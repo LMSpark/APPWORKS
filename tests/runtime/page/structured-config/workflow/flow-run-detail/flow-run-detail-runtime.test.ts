@@ -2,6 +2,9 @@ import {describe, expect, it, onTestFinished, vi} from 'vitest'
 import {DataSet, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 
+import {mount, flushPromises} from '@vue/test-utils'
+import {defineComponent, h} from 'vue'
+import {useFlowRunDetailPage} from '@/views/features/workflow/flow-runtime/detail/ui/use-flow-run-detail-page'
 import {buildFlowDesignScenario} from '../flow-design/flow-design-data.fixture'
 
 const {FLOW_DESIGN_SCENARIO_ID, FLOW_WORKBENCH_SCENARIO_ID, prepareFlowRunDetailPage} = await import('@/platform-adapters/resources/system/workflow/manage')
@@ -9,7 +12,7 @@ const {FLOW_DESIGN_SCENARIO_ID, FLOW_WORKBENCH_SCENARIO_ID, prepareFlowRunDetail
 const MONITOR_SCENARIO_ID = 'E328FBBF518141973C575D612CD75151'
 
 async function createRuntime(multiple = false) {
-  const {ds: design} = buildFlowDesignScenario()
+  const {ds: design, http} = buildFlowDesignScenario()
   const monitor = DataSet.fromJson({scenarioId: MONITOR_SCENARIO_ID, tables: {}})
   const workbench = DataSet.fromJson({scenarioId: FLOW_WORKBENCH_SCENARIO_ID, tables: {}})
   function bind(tableName: string, row: Record<string, string>) {
@@ -31,7 +34,7 @@ async function createRuntime(multiple = false) {
   }})
   onTestFinished(() => runtime.dispose())
   await runtime.load()
-  return {runtime, step, waiting, steps, pending}
+  return {runtime, step, waiting, steps, pending, http}
 }
 
 describe('prepareFlowRunDetailPage', () => {
@@ -211,4 +214,76 @@ it('checks the original waiting evidence between graph construction and subscrip
   const stop = graph.observeHistory(invalidate)
   stop()
   expect(invalidate).toHaveBeenCalledOnce()
+})
+
+async function openGraphProbe(mode?: 'hidden-title' | 'missing-node') {
+  const {runtime, http} = await createRuntime()
+  if (mode === 'hidden-title') http.hiddenFields['WFM_FLOW_NODE'] = ['TITLE']
+  if (mode !== 'missing-node') http.records['WFM_FLOW_NODE']!.push({rowid: 'N2', FLOWID: 'FM-1', TITLE: 'Finish', TYPEID: 12})
+  http.records['WFM_NODE_REALATION']!.push({rowid: 'E1', FLOWID: 'FM-1', UpNodeID: 'N1', NextNodeID: 'N2'})
+  let state!: ReturnType<typeof useFlowRunDetailPage>
+  const wrapper = mount(defineComponent({setup() {
+    state = useFlowRunDetailPage(() => ({wfid: 'WF-1', flowid: 'FM-1'}), () => runtime)
+    return () => h('div')
+  }}))
+  onTestFinished(() => wrapper.unmount())
+  await flushPromises()
+  expect(state.graphError.value).toBe('')
+  const graph = state.prepared.value!
+  const edges = runtime.resolveView(graph.edgeViewKey)!
+  const nodes = runtime.resolveView(graph.nodeViewKey)!
+  const select = (kind: 'node' | 'edge', id: string | number, origin = graph) => {
+    const control = {cancel: false}
+    state.onGraphSelect({kind, id, control, open: true}, origin)
+    return control.cancel
+  }
+  return {state, graph, nodes, edges, select}
+}
+
+it('opens a node and a directed edge from the same original model', async () => {
+  const {state, select} = await openGraphProbe()
+  expect(select('node', 'N1')).toBe(false)
+  expect(state.nodeDialogTitle.value).toContain('Start')
+  state.nodeDialogOpen.value = false
+  expect(select('edge', 'E1')).toBe(false)
+  expect(state.edgeDialogTitle.value).toContain('Start → Finish')
+  expect([state.edgeSourceId.value, state.edgeTargetId.value]).toEqual(['N1', 'N2'])
+})
+
+it.each(['unknown', 'numeric', 'old', 'duplicate', 'endpoint', 'model', 'hidden'])('cancels an invalid graph drilldown before changing the current row (%s)', async fault => {
+  const {state, nodes, edges, graph, select} = await openGraphProbe()
+  if (fault === 'duplicate') nodes.rows.push({...nodes.rows[0]})
+  if (fault === 'endpoint') edges.rows[0]!['NextNodeID'] = 'N1'
+  if (fault === 'model') nodes.rows[0]!['FLOWID'] = 'FM-2'
+  if (fault === 'hidden') {
+    const access = nodes.fieldAccess.bind(nodes)
+    vi.spyOn(nodes, 'fieldAccess').mockImplementation((row, field) => field === 'rowid' ? {...access(row, field), read: 'invisible'} : access(row, field))
+  }
+  const cancelled = fault === 'endpoint' ? select('edge', 'E1')
+    : select('node', fault === 'unknown' ? 'missing' : fault === 'numeric' ? 1 : 'N1', fault === 'old' ? {...graph} : graph)
+  expect(state.nodeDialogOpen.value || state.edgeDialogOpen.value).toBe(false)
+  expect(cancelled).toBe(true)
+})
+
+it('withdraws the open edge dialog when its original endpoint changes', async () => {
+  const {state, edges, select} = await openGraphProbe()
+  select('edge', 'E1')
+  expect(state.edgeDialogOpen.value).toBe(true)
+  edges.rows[0]!['NextNodeID'] = 'N1'
+  edges.events.emit('rowsChanged')
+  expect(state.edgeDialogOpen.value).toBe(false)
+  expect(state.graphReady.value).toBe(false)
+})
+
+it('uses only visible node keys when the original titles are hidden', async () => {
+  const {state, select} = await openGraphProbe('hidden-title')
+  expect(select('edge', 'E1')).toBe(false)
+  expect(state.edgeDialogTitle.value).toBe('N1 → N2 - 步骤信息')
+})
+
+it('rejects an original relation with an unresolved endpoint', async () => {
+  const {state, select} = await openGraphProbe('missing-node')
+  expect(select('edge', 'E1')).toBe(true)
+  expect(state.edgeDialogOpen.value).toBe(false)
+  expect(state.edgeTargetId.value).toBe('')
 })

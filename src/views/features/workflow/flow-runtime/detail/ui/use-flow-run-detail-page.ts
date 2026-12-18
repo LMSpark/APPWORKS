@@ -120,37 +120,61 @@ export function useFlowRunDetailPage(routeQuery: () => FlowRunDetailRouteQuery, 
     }
   }
 
-  function resolveNodeTitle(nodeId: string): string {
+  function onGraphSelect(event: GraphSelection, graph: FlowRunDetailPreparedPage): void {
     const runtime = getRuntime()
-    const view = prepared.value && runtime ? runtime.resolveView(prepared.value.nodeViewKey) : null
-    const row = view?.rows.find(item => String(item['rowid'] ?? '') === nodeId)
-    const title = row && view?.fieldAccess(row, 'TITLE').read === 'visible' ? row['TITLE'] : undefined
-    return typeof title === 'string' && title.trim() ? title.trim() : nodeId
-  }
-
-  function onGraphSelect(event: GraphSelection): void {
-    if (!prepared.value || !getRuntime()) return
-    if (event.kind === 'node') {
-      const nodeId = String(event.id)
-      nodeDialogTitle.value = `${resolveNodeTitle(nodeId)} - 步骤信息`
-      selectedNodeId.value = nodeId
-      nodeActiveTab.value = 'received'
-      nodeShowVoided.value = false
-      nodeDialogOpen.value = true
+    if (event.control.cancel || !runtime || prepared.value !== graph) {
+      event.control.cancel = true
       return
     }
-    const runtime = getRuntime()
-    const edgeView = runtime?.resolveView(prepared.value.edgeViewKey)
-    const row = edgeView?.rows.find(item => String(item['rowid'] ?? item['ROWID'] ?? '') === String(event.id))
-    if (!row || edgeView?.fieldAccess(row, 'UpNodeID').read !== 'visible' || edgeView.fieldAccess(row, 'NextNodeID').read !== 'visible') return
-    const source = String(row['UpNodeID'] ?? '')
-    const target = String(row['NextNodeID'] ?? '')
-    edgeDialogTitle.value = `${resolveNodeTitle(source)} → ${resolveNodeTitle(target)} - 步骤信息`
-    edgeSourceId.value = source; edgeTargetId.value = target
-    edgeActiveTab.value = 'edge'
-    edgeShowVoided.value = false
-    edgeDialogOpen.value = true
+    try {
+      graph.assertHistory()
+      const model = routeQuery().flowid
+      const resolve = (key: string, id: unknown) => {
+        const view = runtime.resolveView(key)
+        if (!view || typeof id !== 'string' || !id.trim() || id.trim() !== id) throw Error('流程图标识无效')
+        const matches = view.rows.filter(row => row['rowid'] === id)
+        const row = matches[0]
+        if (!row || matches.length !== 1 || view.fieldAccess(row, 'rowid').read !== 'visible'
+          || view.fieldAccess(row, 'FLOWID').read !== 'visible' || row['FLOWID'] !== model) throw Error('流程图对象不唯一、不可读或模型不符')
+        const read = (field: string) => view.fieldAccess(row, field).read === 'visible' ? row[field] : undefined
+        return {id, read}
+      }
+      const node = (id: unknown) => {
+        const target = resolve(graph.nodeViewKey, id)
+        const title = target.read('TITLE')
+        return {id: target.id, title: typeof title === 'string' && title.trim() ? title.trim() : target.id}
+      }
+      if (event.kind === 'node') {
+        const target = node(event.id)
+        nodeDialogTitle.value = `${target.title} - 步骤信息`
+        selectedNodeId.value = target.id
+        nodeActiveTab.value = 'received'
+        nodeShowVoided.value = false
+        nodeDialogOpen.value = true
+        return
+      }
+      const edge = resolve(graph.edgeViewKey, event.id)
+      const source = node(edge.read('UpNodeID')), target = node(edge.read('NextNodeID'))
+      edgeDialogTitle.value = `${source.title} → ${target.title} - 步骤信息`
+      edgeSourceId.value = source.id; edgeTargetId.value = target.id
+      edgeActiveTab.value = 'edge'
+      edgeShowVoided.value = false
+      edgeDialogOpen.value = true
+    } catch {
+      event.control.cancel = true
+      expireGraph(graph)
+    }
   }
+
+  function expireGraph(graph: FlowRunDetailPreparedPage): void {
+    if (prepared.value !== graph) return
+    prepared.value = undefined
+    graphReady.value = false
+    nodeDialogOpen.value = false
+    edgeDialogOpen.value = false
+    graphError.value = '流程设计、步骤或待办查询已变化，请重新读取流程图'
+  }
+
 
   watch(() => [getRuntime(), flowRouteSignal(routeQuery)] as const, () => {
     if (getRuntime()) void loadGraph()
@@ -165,14 +189,7 @@ export function useFlowRunDetailPage(routeQuery: () => FlowRunDetailRouteQuery, 
   })
   watch(prepared, (graph, _, cleanup) => {
     if (!graph) return
-    cleanup(graph.observeHistory(() => {
-      if (prepared.value !== graph) return
-      prepared.value = undefined
-      graphReady.value = false
-      nodeDialogOpen.value = false
-      edgeDialogOpen.value = false
-      graphError.value = '流程设计、步骤或待办查询已变化，请重新读取流程图'
-    }))
+    cleanup(graph.observeHistory(() => expireGraph(graph)))
   })
   onBeforeUnmount(withdraw)
 

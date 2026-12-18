@@ -31,6 +31,7 @@ export type FlowRunDetailPreparedPage = Readonly<{
   graphLayout: FlowDesignGraphLayout
   nodeBadgeField: typeof FLOW_RUN_GRAPH_NODE_BADGE_FIELD
   nodeBadges: FlowRunGraphNodeBadges
+  assertHistory: () => void
   observeHistory: (invalidate: () => void) => () => void
 }>
 
@@ -110,7 +111,7 @@ export async function prepareFlowRunDetailPage(
     captureGraphQuery(view) {
       const file = view.tableName === 'FlowDesignDocument'
       if (view.queryContext[file ? 'flowModelId' : 'FLOWID'] !== flowid) throw Error('流程图查询模型已变化')
-      queries.set(view, file ? view.captureReadResult() : captureHistory(view, '设计图'))
+      queries.set(view, file ? view.captureReadResult() : captureDesignHistory(view))
     },
     ...(command.assertCurrent ? {assertCurrent: command.assertCurrent} : {}),
   })
@@ -148,6 +149,8 @@ export async function prepareFlowRunDetailPage(
   const badges = buildFlowRunGraphNodeBadges(badgeSteps, badgeWaiting)
   const designSet = command.runtime.getDataSet(FLOW_DESIGN_SCENARIO_ID)
   const nodeView = requireView(designSet?.getView('WFM_FLOW_NODE', 'default'), 'WFM_FLOW_NODE')
+  const edgeView = requireView(designSet?.getView('WFM_NODE_REALATION', 'default'), 'WFM_NODE_REALATION')
+  if (!queries.has(nodeView) || !queries.has(edgeView)) throw Error('流程图来源已变化')
   applyFlowRunGraphNodeBadges(nodeView, badges)
   return {
     nodeViewKey: design.nodeViewKey,
@@ -157,6 +160,12 @@ export async function prepareFlowRunDetailPage(
     graphLayout: design.graphLayout,
     nodeBadgeField: FLOW_RUN_GRAPH_NODE_BADGE_FIELD,
     nodeBadges: badges,
+    assertHistory() {
+      command.assertCurrent?.()
+      for (const check of queries.values()) check()
+      if (command.runtime.resolveView(design.nodeViewKey) !== nodeView
+        || command.runtime.resolveView(design.edgeViewKey) !== edgeView) throw Error('流程图来源已变化')
+    },
     observeHistory(invalidate) {
       const stops = Array.from(queries, ([view, check]) => observeQuery(view, check, invalidate))
       return () => stops.forEach(stop => stop())
@@ -284,9 +293,24 @@ function captureHistoryRows(view: DataView, check: () => void, waitingInstance?:
   const fields = steps
     ? ['rowid', 'WFOBJID', 'FlowID', 'WFMID', 'STATUS', 'StepState', 'STEPTYPE', 'SendNodeModelId', 'ReceiveNodeModelId', 'SendUserId', 'ReceiveUserId']
     : ['rowid', 'wfid', 'WFOBJID', 'FlowID', 'StepID', 'NodeID', 'UserID']
+  return captureVisibleRows(view, check, {fields, waitingInstance})
+}
+
+function captureDesignHistory(view: DataView): () => void {
+  const check = captureHistory(view, '设计图')
+  if (view.tableName === 'WFM_FLOW_NODE') return captureVisibleRows(view, check, {fields: ['rowid', 'FLOWID', 'TITLE']})
+  if (view.tableName === 'WFM_NODE_REALATION') return captureVisibleRows(view, check, {fields: ['rowid', 'FLOWID', 'UpNodeID', 'NextNodeID']})
+  return check
+}
+
+type HistoryFields = Readonly<{fields: readonly string[]; waitingInstance?: string | undefined}>
+
+/** 只追踪当前可读的正式字段，运行图写入的内存徽标不属于原查询。 */
+function captureVisibleRows(view: DataView, check: () => void, options: HistoryFields): () => void {
+  const {fields, waitingInstance} = options
   const checks = view.rows.map(row => {
     const visible = (field: string) => Object.hasOwn(row, field) && view.fieldAccess(row, field).read === 'visible'
-    const scope = steps || (visible('wfid') && row['wfid'] === waitingInstance) ? fields : ['wfid']
+    const scope = waitingInstance === undefined || (visible('wfid') && row['wfid'] === waitingInstance) ? fields : ['wfid']
     const readable = scope.filter(visible)
     const verify = readable.length ? view.captureReadRow(row, readable) : undefined
     return () => {

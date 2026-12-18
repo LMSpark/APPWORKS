@@ -115,7 +115,7 @@ const host = computed(() => {
         if (!graph) return undefined
         return {dataViewKey: graph.nodeViewKey, edgeDataViewKey: graph.edgeViewKey,
           nodePositions: graph.graphLayout.nodePositions, edgePaths: graph.graphLayout.edgePaths,
-          edgeMarkers: FLOW_RELATION_EDGE_MARKERS, nodeBadgeRules, onSelect: onGraphSelect}
+          edgeMarkers: FLOW_RELATION_EDGE_MARKERS, nodeBadgeRules, onSelect: (event: SparkComponent.GraphSelection) => onGraphSelect(event, graph)}
       },
       drilldown: () => ({
         node: {

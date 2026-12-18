@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/application/smart-bid/response/model/approved-price-reader
  * 职责：从命名视图读取原批准版，并将同次读取证明交动作29。
+ * 边界：原批准、用途许可和计价明细分别核验，缺证时不推断准用。
+ * AI用途：按范围、批准号和版本追踪批准行及其准用证据。
  */
 import {reviewApprovedPrice} from '@/views/features/application/smart-bid/domain/content/references/commercial/approved-price-review'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
@@ -10,8 +12,11 @@ import {readRegisteredApprovedPriceDetail} from './price-sheet-reader'
 const model='ApprovedPrice',viewName='selectedApprovedPrice'
 const keys=['scopeRef','approvalRef','version'] as const
 const fields=['approverRef','value','unit','detailRef','pricingVersion','rateOnly'] as const
+/** 本次批准价的范围、批准版本、用途和费率要求。 */
 type ReviewInput=Parameters<typeof reviewApprovedPrice>[0]
+/** 核验批准价所需的原批准、明细、用途及问题记录。 */
 type ReviewSource=Parameters<typeof reviewApprovedPrice>[1]
+/** 由外部责任方提供的用途与问题证据，原批准和明细由本次视图读取。 */
 type ReviewEvidence=Omit<ReviewSource,'approval'|'detail'>
 
 /** 查询指定业务范围及批准版，禁止默认使用最新批准。 */

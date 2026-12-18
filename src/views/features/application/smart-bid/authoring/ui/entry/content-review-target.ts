@@ -70,6 +70,16 @@ export function preparePublishedBidFindingsCall(route:ContentAuthoringRoute,entr
 /** 将模型运行时及根类型限定在本次有效调用中。 */
 type RootBinding<ClassModel>=Readonly<{classModel:ClassModel;rootKind:string;assertCurrent:()=>void}>
 
+/** 原模型实例或根类型变更时，目录和已读取的指南同时失效。 */
+function captureModelRoot<Model>(scope:Scope,root:RootBinding<Model>){
+ const {classModel,rootKind}=root
+ return ()=>{
+  scope.assertCurrent()
+  root.assertCurrent()
+  if(root.classModel!==classModel||root.rootKind!==rootKind)throw Error('BID_MODEL_ROOT_STALE')
+ }
+}
+
 /** 页16消费正式绑定的知识目录及模型根。 */
 export function preparePublishedKnowledgeDirectoryCall(route:ContentAuthoringRoute,entry:PublishedPageEntry,
  bindRoot:(runtime:PageRuntime,scope:Scope)=>RootBinding<Parameters<typeof createKnowledgeDirectoryScriptHost>[1]>,
@@ -77,7 +87,7 @@ export function preparePublishedKnowledgeDirectoryCall(route:ContentAuthoringRou
  return preparePublishedCall(route,entry,(runtime,scope)=>{
   const root=bindRoot(runtime,scope)
   return createKnowledgeDirectoryScriptHost(runtime,root.classModel,{...scope,rootKind:root.rootKind,
-   assertCurrent:()=>{scope.assertCurrent();root.assertCurrent()}})
+   assertCurrent:captureModelRoot(scope,root)})
  })
 }
 
@@ -88,7 +98,7 @@ export function preparePublishedBidClassModelCatalogCall(route:ContentAuthoringR
  return preparePublishedCall(route,entry,(runtime,scope)=>{
   const root=bindRoot(runtime,scope)
   return createBidClassModelCatalogHost(runtime,root.classModel,{rootKind:root.rootKind,
-   assertCurrent:()=>{scope.assertCurrent();root.assertCurrent()}})
+   assertCurrent:captureModelRoot(scope,root)})
  })
 }
 

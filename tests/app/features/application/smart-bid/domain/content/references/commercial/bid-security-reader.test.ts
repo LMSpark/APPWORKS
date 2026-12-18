@@ -48,5 +48,19 @@ it('reads the specified security requirement before requesting finance receipts'
    {readSecurityReceipts:readReceipts,readPriceEvidence:async()=>{throw Error('UNEXPECTED_PRICE_READ')}})
   const signal=new AbortController().signal
   expect(()=>page.invoke('bid.response.readSecurity',{...target},signal)).toThrow('BID_SECURITY_PAGE_REQUEST')
-}finally{ds.destroy()}
+  for(const field of ['requirement','party','scope','time','reader']){
+   const scope={...host,asOf:10,purposeRef:'BID',rateOnly:false}
+   const sources={readSecurityReceipts:readReceipts,readPriceEvidence:async()=>{throw Error('NO_PRICE')}}
+   const response=createBidResponseScriptHost(host.runtime,scope,sources)
+   const input={requirementVersion:'R1',liablePartyRef:'BIDDER'}
+   const proof=await response.invoke('bid.response.readSecurity',input,signal)
+   expect(proof).toMatchObject({state:'VERIFIED'})
+   if(field==='requirement')input.requirementVersion='R2'
+   if(field==='party')input.liablePartyRef='OTHER'
+   if(field==='scope')scope.scopeRef='OTHER'
+   if(field==='time')scope.asOf=8
+   if(field==='reader')sources.readSecurityReceipts=vi.fn<ReadReceipts>(async()=>[])
+   expect.soft(proof.assertCurrent,field).toThrow('BID_SECURITY_PAGE_STALE')
+  }
+ }finally{ds.destroy()}
 })

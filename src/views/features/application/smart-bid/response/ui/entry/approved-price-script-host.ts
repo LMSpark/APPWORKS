@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/application/smart-bid/response/ui/entry/approved-price-script-host
  * 职责：页10按已核编制范围查指定批准价。
+ * 边界：页面只指定批准号与版本，用途和费率路径由宿主确定。
+ * AI用途：确认批准版选择和本次用途未变后再消费结果。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
@@ -8,6 +10,7 @@ import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readRegisteredApprovedPrice} from '../../model/approved-price-reader'
 
+/** 宿主核定的编制范围、用途和费率条件。 */
 type Scope=Omit<Parameters<typeof readRegisteredApprovedPrice>[0],'runtime'>&Readonly<{
  purposeRef:string;rateOnly:boolean
 }>

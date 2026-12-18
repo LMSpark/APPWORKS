@@ -110,6 +110,16 @@ it('binds page 17 to the model root supplied by the published runtime',async()=>
   const signal=new AbortController().signal
   const catalog=await host.invoke('bid.models.readCatalog',{},signal)
   expect(catalog.rootKind).toBe('OperationRoute')
+  const result=bindRoot.mock.results[0]
+  if(result?.type!=='return')throw Error('TEST_ROOT_REQUIRED')
+  const binding=result.value
+  const original=binding.classModel
+  binding.classModel={executeTool}
+  expect.soft(catalog.assertCurrent).toThrow('BID_MODEL_ROOT_STALE')
+  binding.classModel=original
+  binding.rootKind='OTHER'
+  expect.soft(host.assertCurrent).toThrow('BID_MODEL_ROOT_STALE')
+  binding.rootKind='OperationRoute'
   rootCurrent=false
   expect(()=>catalog.assertCurrent()).toThrow('ROOT_CHANGED')
   await expect(host.invoke('bid.models.readCatalog',{},signal)).rejects.toThrow('ROOT_CHANGED')

@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/application/smart-bid/response/model/response-scenario-views
  * 职责：按正式模型组织页10原报价、分项、担保和答复分工视图。
+ * 边界：只声明命名视图，主键和模型身份由正式登记提供。
+ * AI用途：定位报价、担保及答复分工各自使用的命名视图。
  */
 import {approvedPriceReadView} from './approved-price-reader'
 import {bidSecurityRequirementView} from './bid-security-reader'

@@ -54,7 +54,12 @@ export function createBidResponseScriptHost<Runtime extends Pick<PageRuntime,'re
  const assertOwner=()=>{scope.assertCurrent();sources.assertCurrent?.()}
  const ownedScope={...scope,assertCurrent:assertOwner}
  const {readPriceEvidence}=sources
- const security=createBidSecurityScriptHost(runtime,ownedScope,sources.readSecurityReceipts)
+ const {readSecurityReceipts}=sources
+ const security=createBidSecurityScriptHost(runtime,{...ownedScope,assertCurrent:()=>{
+  assertOwner()
+  if(sources.readSecurityReceipts!==readSecurityReceipts||scope.scenarioId!==ownedScope.scenarioId||
+   scope.scopeRef!==ownedScope.scopeRef||scope.asOf!==ownedScope.asOf)throw Error('BID_SECURITY_PAGE_STALE')
+ }},readSecurityReceipts)
  return {runtime,assertCurrent:assertOwner,invoke(name:string,input:unknown,signal:AbortSignal){
   if(name==='bid.response.reviewCommitment'){
    const basis=sources.commitmentBasis
@@ -97,10 +102,13 @@ export function createBidResponseScriptHost<Runtime extends Pick<PageRuntime,'re
    if(!basis||!isRecord(input)||Object.keys(input).length!==1||!identity(input['appointmentRef']))
     throw Error('BID_RESPONSE_APPOINTMENT_REQUEST')
    const {appointmentRef}=input,current=capturePageRuntimeCall(runtime,signal)
+   const {projectId,enterpriseId,read}=basis,{scenarioId,scopeRef,purposeRef}=scope
    const assertCurrent=()=>{
     assertOwner()
     basis.assertCurrent()
-    if(!current())
+    if(!current()||input['appointmentRef']!==appointmentRef||sources.appointmentBasis!==basis||
+     basis.read!==read||basis.projectId!==projectId||basis.enterpriseId!==enterpriseId||
+     scope.scenarioId!==scenarioId||scope.scopeRef!==scopeRef||scope.purposeRef!==purposeRef)
      throw Error('BID_RESPONSE_APPOINTMENT_STALE')
    }
    assertCurrent()
@@ -110,7 +118,11 @@ export function createBidResponseScriptHost<Runtime extends Pick<PageRuntime,'re
     if(selected.appointmentRef!==appointmentRef||request.projectId!==basis.projectId||request.enterpriseId!==basis.enterpriseId||
      request.scopeRef!==scope.scopeRef||request.purposeRef!==scope.purposeRef)throw Error('BID_RESPONSE_APPOINTMENT_REQUEST')
     const reviewed=reviewPersonAppointment(request,evidence)
-    return Object.freeze({...reviewed,assertCurrent:()=>{assertCurrent();reviewed.assertCurrent()}})
+    return Object.freeze({...reviewed,assertCurrent:()=>{
+     assertCurrent();reviewed.assertCurrent()
+     if(selected.appointmentRef!==appointmentRef||selected.request!==request||selected.evidence!==evidence)
+      throw Error('BID_RESPONSE_APPOINTMENT_STALE')
+    }})
    })
   }
   if(name==='bid.response.readSecurity')return security.invoke(name,input,signal)

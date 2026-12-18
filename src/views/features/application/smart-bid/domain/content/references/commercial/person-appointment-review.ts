@@ -28,7 +28,21 @@ const scopeFields=['personId','employerId','enterpriseId','projectId','positionR
 export function reviewPersonAppointment(request:AppointmentScope&Period,evidence:AppointmentEvidence){
  const {material,appointment,availability}=evidence
  const allocation=availability.restricted?availability.allocation:undefined
- const assertCurrent=()=>{material.assertCurrent();appointment.assertCurrent();availability.assertCurrent();allocation?.assertCurrent()}
+ const original={...request},person={...material}
+ const {start,end,restricted}=availability,assignment=allocation?{...allocation}:undefined
+ const appointed={...appointment}
+ const assertCurrent=()=>{
+  material.assertCurrent();appointment.assertCurrent();availability.assertCurrent();allocation?.assertCurrent()
+  if(evidence.material!==material||evidence.appointment!==appointment||evidence.availability!==availability||
+   material.versionRef!==person.versionRef||material.personId!==person.personId||material.employerId!==person.employerId||
+   appointment.decisionRef!==appointed.decisionRef||appointment.start!==appointed.start||appointment.end!==appointed.end||
+   request.start!==original.start||request.end!==original.end||availability.start!==start||availability.end!==end||
+   availability.restricted!==restricted||(availability.restricted&&availability.allocation!==allocation)||
+   allocation?.decisionRef!==assignment?.decisionRef||allocation?.intent!==assignment?.intent||
+   allocation?.start!==assignment?.start||allocation?.end!==assignment?.end||
+   scopeFields.some(key=>request[key]!==original[key]||appointment[key]!==appointed[key]||allocation?.[key]!==assignment?.[key]))
+   throw Error('BID_PERSON_APPOINTMENT_STALE')
+ }
  assertCurrent()
  if(![...scopeFields.map(key=>request[key]),material.versionRef,appointment.decisionRef].every(identity)||
   material.personId!==request.personId||material.employerId!==request.employerId||

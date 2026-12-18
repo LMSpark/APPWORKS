@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/application/smart-bid/knowledge/class-model-catalog-script-host
  * 职责：页17读取当前授权 ClassModel 根实例的定义目录。
+ * 边界：只读当前根可达定义，目录可见性不授予动作执行权。
+ * AI用途：核对模型、属性与方法是否属于当前根，再按原名读取指南。
  */
 import {CLASS_MODEL_TOOL_NAMES,type ClassModelRuntime} from '@spark-appworks/spark-ai/class-model'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'

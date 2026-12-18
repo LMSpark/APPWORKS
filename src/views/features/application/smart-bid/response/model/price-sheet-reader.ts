@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/application/smart-bid/response/model/price-sheet-reader
  * 职责：从原批准所指范围和计价版读取复算输入。
+ * 边界：复算不改变原批准价，金额沿用原计价精度与舍入规则。
+ * AI用途：按明细引用和计价版本定位分项与批准金额的差异。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
 import {matchApprovedPriceDetail,recalculatePriceLines} from '@/views/features/application/smart-bid/domain/content/references/commercial/price-sheet-recalculation'

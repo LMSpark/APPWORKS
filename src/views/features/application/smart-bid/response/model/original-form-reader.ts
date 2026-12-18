@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/application/smart-bid/response/model/original-form-reader
  * 职责：动作33在原基线固定招标记录上读取原表映射依据。
+ * 边界：现版和对照版分别核对原查询，缺少原表依据时不推断差异。
+ * AI用途：从模板版本追到招标原表单元格，比较字段映射的增删与变更。
  */
 import {findChangedOriginalFormFields,mapOriginalForm} from '@/views/features/application/smart-bid/domain/content/references/response/original-form-mapping'
 import {readTenderRecordReference} from '@/views/features/application/smart-bid/domain/content/references/baseline-tender-records'
@@ -10,7 +12,9 @@ import {originalRegistrationView,readOriginalRegistrationView} from '../../autho
 import {snapshotReferenceFields,snapshotReferenceIdentity as identity,visitSnapshotReferences}
  from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 
+/** 指定项目与原表版本下的填写方和字段映射。 */
 type FormInput=Parameters<typeof mapOriginalForm>[1]
+/** 从原始记录定位的表单引用及单元格信息。 */
 type FormFields=Pick<Parameters<typeof mapOriginalForm>[0],'formRef'|'cells'>
 const templateFields=['baselineId','stageRef','tenderRecordRef','formRef','fillerRef','mappings']
 const templateKeys=['projectId','templateRef','templateVersion']

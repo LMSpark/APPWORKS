@@ -146,6 +146,7 @@ public async ensureSourcePath(sourcePath: string): Promise<DtsFileProjectionDocu
     if (projection.sourcePath !== sourcePath) throw new Error(`DTS shard sourcePath mismatch for ${sourcePath}`)
     await this.verifyShard(raw, entry.sha256, sourcePath)
     this.assertCurrent(generation)
+    verifyComponentProfiles(manifest, projection)
     this.loadedFilePaths.add(sourcePath)
     for (const [className, model] of Object.entries(projection.models)) {
       // 已登记模型只取清单指定的分片。保留未登记的私有声明供运行时解析局部引用。
@@ -228,7 +229,9 @@ public buildLoadedSurface(configPath = ''): DtsClassModelSurfaceDocument {
   }
 
   private async loadManifest(): Promise<DtsClassModelBundleManifest> {
-    this.manifestPromise ??= this.fetchJson(this.manifestUrl).then(readDtsClassModelBundleManifest)
+    this.manifestPromise ??= this.fetchJson(this.manifestUrl)
+      .then(readDtsClassModelBundleManifest)
+      .then(manifest => verifyComponentIndex(manifest, this.manifestUrl))
     const pending = this.manifestPromise
     try {
       const manifest = await pending
@@ -285,6 +288,58 @@ function listLinkedClassNames(manifest: DtsClassModelBundleManifest, model: DtsT
   return [...linked]
 }
 
+const componentBuckets = [
+  ['name', 'byName'], ['type', 'byType'], ['level', 'byLevel'], ['layer', 'byLayer'], ['directory', 'byDirectory'],
+] as const
+
+/** 清单只验一次。倒排索引既不能漏掉登记项，也不能把另一组件列为候选。 */
+function verifyComponentIndex(manifest: DtsClassModelBundleManifest, manifestUrl: string): DtsClassModelBundleManifest {
+  const index = manifest.componentIndex
+  if (!index) return manifest
+  for (const [name, entry] of Object.entries(index.entries)) {
+    const owner = manifest.classIndex[name]
+    const file = manifest.files[entry.sourcePath]
+    if (file) resolveDtsBundleRelativeUrl(manifestUrl, file.file)
+    if (entry.className !== name || owner?.sourcePath !== entry.sourcePath || owner.file !== entry.file
+      || file?.file !== entry.file || file.module.sourcePath !== entry.sourcePath || !file.module.symbols.includes(name)) {
+      throw new Error(`DTS component index owner mismatch: ${name}`)
+    }
+  }
+  for (const [field, bucket] of componentBuckets) {
+    const buckets = index[bucket]
+    const seen = new Set<string>()
+    for (const [value, names] of Object.entries(buckets)) {
+      for (const name of names) {
+        if (seen.has(name) || !Object.hasOwn(index.entries, name) || index.entries[name]?.component[field] !== value) {
+          throw new Error(`DTS component index mismatch: ${field}.${value} / ${name}`)
+        }
+        seen.add(name)
+      }
+    }
+    for (const entry of Object.values(index.entries)) {
+      if (entry.component[field] && !seen.has(entry.className)) {
+        throw new Error(`DTS component index missing ${field} / ${entry.className}`)
+      }
+    }
+  }
+  return manifest
+}
+
+/** 分片摘要只证明内容未变，装载前还要对照同一来源登记的组件身份。 */
+function verifyComponentProfiles(manifest: DtsClassModelBundleManifest, projection: DtsFileProjectionDocument): void {
+  const index = manifest.componentIndex
+  if (!index) return
+  const source = projection.sourcePath
+  for (const name of manifest.files[source]?.module.symbols ?? []) {
+    if (manifest.classIndex[name]?.sourcePath !== source) continue
+    const expected = index.entries[name]?.component
+    const actual = projection.models[name]?.component
+    if ((expected !== undefined && !actual) || componentBuckets.some(([field]) => expected?.[field] !== actual?.[field])) {
+      throw new Error(`DTS component profile mismatch: ${source} / ${name}`)
+    }
+  }
+}
+
 function listManifestComponentEntries(
   manifest: DtsClassModelBundleManifest,
   query: DtsClassModelComponentQuery,
@@ -304,11 +359,10 @@ function candidateComponentClassNames(
   query: DtsClassModelComponentQuery,
 ): readonly string[] {
   const buckets: Array<readonly string[]> = []
-  if (query.name !== undefined) buckets.push(componentIndex.byName[query.name] ?? [])
-  if (query.type !== undefined) buckets.push(componentIndex.byType[query.type] ?? [])
-  if (query.level !== undefined) buckets.push(componentIndex.byLevel[query.level] ?? [])
-  if (query.layer !== undefined) buckets.push(componentIndex.byLayer[query.layer] ?? [])
-  if (query.directory !== undefined) buckets.push(componentIndex.byDirectory[query.directory] ?? [])
+  for (const [field, bucket] of componentBuckets) {
+    const key = query[field]
+    if (key !== undefined) buckets.push(componentIndex[bucket][key] ?? [])
+  }
   if (buckets.length === 0) return Object.keys(componentIndex.entries)
   return intersectClassNameBuckets(buckets)
 }
@@ -324,12 +378,7 @@ function componentEntryMatchesQuery(
   entry: DtsClassModelBundleComponentEntry,
   query: DtsClassModelComponentQuery,
 ): boolean {
-  const component = entry.component
-  return (query.name === undefined || component.name === query.name)
-    && (query.type === undefined || component.type === query.type)
-    && (query.level === undefined || component.level === query.level)
-    && (query.layer === undefined || component.layer === query.layer)
-    && (query.directory === undefined || component.directory === query.directory)
+  return componentBuckets.every(([field]) => query[field] === undefined || entry.component[field] === query[field])
 }
 
 function collectFromDtsType(

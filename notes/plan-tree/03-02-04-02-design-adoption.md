@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1166 批（03-02-04-02-04，本地验证）。工作包 20。[清单读取](../../packages/spark-ai/src/class-model/class-model/bundle/dts-class-model-bundle-loader.ts#L296)核版本目录、声明来源与五类倒排索引，按需取得分片并核摘要后，再对照[组件描述](../../packages/spark-ai/src/class-model/class-model/bundle/dts-class-model-bundle-loader.ts#L329)。[错配和刷新](../../packages/spark-ai/src/tests/class-model/read-dts-class-model-bundle-json.projection-and-shards.test.ts#L842)核旧文件、漏项、重复、异名及失败无缓存。[工作台与 AI](../../tests/scripts/class-model/component-manifest.test.ts#L9)使用同一带版本的清单 URL，拒绝索引和分片描述不一致的组件，刷新后重新取得方法。Edge 本机 HTTP 实测见实施台账第 1166 批。部署地址及正式服务分发待核。
+
 2026-12-19 第 1165 批（03-02-04-02-03，本地验证）。工作包 20。[重载键](../../packages/spark-ai/src/class-model/class-model/schema/class-model-json-schema-def-keys.ts#L13)按同名声明顺序分别保存参数与返回值。单签名仍使用原键。[类与交叉类型](../../tests/scripts/class-model/type-reference-identity.test.ts#L239)的两次派发分别指向本地 Worker 和外部 Worker。旧分片若只有共享签名则[拒绝装载](../../packages/spark-ai/src/tests/class-model/class-model-schema-projection.test.ts#L209)，需一并更新生成数据与消费端。[方法指南](../../packages/spark-ai/src/tests/class-model/dts-surface-to-runtime-api.test.ts#L265)列出两个签名，脚本按名称调用有歧义时不派发，单签名仍可调用。
 
 2026-12-19 第 1164 批（03-02-04-02-02，本地验证）。工作包 20。[声明投影器](../../packages/spark-ai/src/class-model/class-model/schema/class-model-declaration-schema.ts#L59)复用本轮编译程序，先合并交叉对象再按联合分支封闭字段。通过[节点投影](../../packages/spark-ai/src/class-model/class-model/declaration/dts-type-schema.ts#L43)传递至嵌套对象。[工单脚本](../../tests/scripts/class-model/type-reference-identity.test.ts#L100)实际生成、装载后验证公共 ID、分派人与关闭原因，拒绝缺项、串支与未知字段。[同名字段](../../packages/spark-ai/src/tests/class-model/parameter-schema.test.ts#L34)取共同约束，保留必填、零和假。实服采用另核。

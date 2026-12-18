@@ -838,4 +838,52 @@ describe('readDtsClassModelBundleJson', () => {
       rmSync(tempRoot, { recursive: true, force: true })
     }
   })
+
+  it('rejects stale component indexes before caching models and recovers on refresh', async () => {
+    const tempRoot = resolve(tmpdir(), `spark-index-${process.pid}-${Date.now()}`)
+    const source = resolve(tempRoot, 'class-model-emit/packages/spark-component/src/components/fields/data-components/FieldText.props.d.ts')
+    const outputDir = resolve(tempRoot, 'bundle')
+    try {
+      mkdirSync(dirname(source), {recursive:true})
+      writeFileSync(source, 'export type RTextProps = { field?: string }')
+      const {manifest} = buildDtsClassModelBundle({repoRoot:tempRoot, rootFiles:[source], outputDir})
+      const index = manifest.componentIndex
+      const entry = index?.entries['RTextProps']
+      if (!index || !entry) throw new Error('Missing field index')
+      const manifestUrl = 'https://example.test/v2/manifest.json'
+      let active = index
+      const requests: string[] = []
+      const loader = new DtsClassModelBundleLoader({manifestUrl, fetchJson:async url => {
+        requests.push(url)
+        if (url === manifestUrl) return {...manifest, componentIndex:active}
+        return JSON.parse(readFileSync(resolve(outputDir, entry.file), 'utf8'))
+      }})
+      for (const invalid of [
+        {...index, entries:{RTextProps:{...entry, file:'files/old.json'}}},
+        {...index, entries:{RTextProps:{...entry, className:'Other'}}},
+        {...index, entries:{RTextProps:{...entry, sourcePath:'other.ts'}}},
+        {...index, byName:{}},
+        {...index, byType:{'r-text':['RTextProps','RTextProps']}},
+        {...index, byDirectory:{...index.byDirectory, old:['RTextProps']}},
+        {...index, byLayer:{...index.byLayer, old:['Missing']}},
+        {...index, byLevel:{}},
+      ]) {
+        active = invalid
+        await expect(loader.reload()).rejects.toThrow(/component index/i)
+      }
+      expect(requests.every(url => url === manifestUrl)).toBe(true)
+      active = {...index, byType:{'r-old':['RTextProps']},
+        entries:{RTextProps:{...entry, component:{...entry.component, type:'r-old'}}}}
+      await loader.reload()
+      await expect(loader.ensureComponentQuery({type:'r-old'})).rejects.toThrow(/component profile/i)
+      expect(loader.buildLoadedSurface().fileIndex).toEqual({})
+      expect(Object.keys(loader.buildLoadedSurface().models)).toEqual([])
+      active = index
+      await loader.reload()
+      await expect(loader.ensureComponentQuery({type:'r-text'})).resolves.toEqual(['RTextProps'])
+      expect(requests.at(-1)).toBe(new URL(entry.file, manifestUrl).href)
+    } finally {
+      rmSync(tempRoot, {recursive:true, force:true})
+    }
+  })
 })

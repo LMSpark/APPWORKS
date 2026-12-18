@@ -1,4 +1,9 @@
-/** 当前数据库选择在正式首派前仍须匹配原读和本次待新增关系。 */
+/**
+ * @module app:views/features/application/application-manager/model/application-database-selection
+ * 职责：核对数据库候选、本次关系草稿以及回读后的关联目录。
+ * 边界：首次派发前复核原选择，已确认的关系按原应用和关系键续查。
+ * AI用途：区分数据库引用键与关系行键，核对完整目录和精确回读的结果。
+ */
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
 
 /** 数据库正式引用键保留原值及类型。 */

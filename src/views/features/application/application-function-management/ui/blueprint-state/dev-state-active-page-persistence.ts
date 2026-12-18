@@ -5,14 +5,15 @@
  * AI用途：重开时用当前蓝图核对节点及页面，参数和权限均不得从偏好恢复。
  */
 import { lowcodeApi } from '@/platform-adapters/lowcode-http'
+import {requireCurrentEnterpriseId} from '@/platform-adapters/tenant/enterprise-identity'
 
 /** 只保存选择所需的稳定身份，不保留会话对象。身份缺失或冲突时跳过偏好。 */
 function selectionOwner() {
   const session = lowcodeApi.session.get()
-  const enterprise = session?.enterprise.id ?? session?.identity.enterpriseId
+  let enterprise: string
   const user = session?.identity.userId
-  if (!enterprise?.trim() || !user?.trim()) return undefined
-  if (session?.identity.enterpriseId && session.identity.enterpriseId !== enterprise) return undefined
+  if (!user?.trim() || user.trim() !== user) return undefined
+  try {enterprise = requireCurrentEnterpriseId(session)} catch {return undefined}
   return {enterprise, user}
 }
 

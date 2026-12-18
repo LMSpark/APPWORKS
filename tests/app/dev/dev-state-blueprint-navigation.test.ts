@@ -14,7 +14,7 @@ const actor=vi.hoisted(()=>({tenant:'A',user:'P'}))
 vi.mock('@/platform-adapters/lowcode-http', async () => {
   const http=(await import('./dev-state-page-file-closed-loop.fixtures')).createLowcodeHttpMock()
   return {...http,lowcodeApi:{...http.lowcodeApi,session:{get:()=>({
-    enterprise:{id:actor.tenant},identity:{userId:actor.user,enterpriseId:actor.tenant},
+    enterprise:{id:actor.tenant || null},identity:{userId:actor.user,enterpriseId:actor.tenant || 'A'},
   })}}}
 })
 vi.mock('@/platform-adapters/project/project-gateways', async () => (await import('./dev-state-page-file-closed-loop.fixtures')).createProjectGatewaysMock())

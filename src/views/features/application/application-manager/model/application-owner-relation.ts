@@ -2,11 +2,13 @@
  * @module app:views/features/application/application-manager/model/application-owner-relation
  * 职责：以负责人视图自身声明的项目、角色和分类读取唯一原关系。
  * 边界：精确复核使用同表的独立 DataView，不改原表单的查询结果或编辑覆盖。
+ * AI用途：核对应用键、关系键和人员引用，不能凭人员姓名确定负责人。
  */
 import type {DataView} from '@spark-appworks/spark-data'
 import {withQueryView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 
+/** 区分负责人关系原键与其指向的人员引用，人员值由后续流程核验。 */
 export type ApplicationOwnerRelation = Readonly<{id: string | number; person: unknown}>
 
 const ROLE = 'RoleIdField', CATEGORY = 'CategoryID', PERSON = 'UserIdField'

@@ -1,20 +1,29 @@
-/** 原应用开通的依附项。只接纳本批新增回执，独立回读不触碰表单视图。 */
+/**
+ * @module app:views/features/application/application-manager/model/application-create-companion
+ * 职责：核对原应用开通时默认数据库及导航根的新增回执与独立回读。
+ * 边界：只接纳本批原视图的唯一新增分项，独立回读不触碰表单视图。
+ * AI用途：按原提交键追踪正式键和原字段，缺失回执时不能重建依附记录。
+ */
 import type {DataSetSaveChangesViewResult, DataSetSaveJournal, DataView} from '@spark-appworks/spark-data'
 import {withQueryView} from '@spark-appworks/spark-data'
 
+/** 区分可回写正式键的默认数据库关系与必须保留原键的导航根。 */
 type CompanionKind = 'database' | 'navigation'
+/** 保留原提交键的字符串或数值类型，供分项回执精确匹配。 */
 type OriginalKey = string | number
 const proofFields = {
   database: ['sysid', 'type', 'isRef', 'conid', 'conName', 'cnName'],
   navigation: ['SysId', 'prowid', 'modid', 'funCode', 'FromId', 'FunName', 'name', 'caption', 'NavCsrName', 'memo'],
 } satisfies Record<CompanionKind, readonly string[]>
 
+/** 跟踪单项开通记录的回执和字段回读，核实后才提供正式键。 */
 export class ApplicationCreateCompanion {
   private applied = false
   private savedId: OriginalKey | undefined
   private read = false
   private readonly expected: ReadonlyArray<Readonly<{field: string; value: unknown}>>
 
+  /** 从原视图的待新增行捕获核对字段，缺少原草稿时停止。 */
   constructor(private readonly view: DataView, private readonly submittedId: OriginalKey, private readonly kind: CompanionKind) {
     const row = view.getEditingRow(submittedId)
     if (!row || !view.dirtyTracking.isPendingCreate(submittedId)) throw Error(`${this.label}缺少原新增行`)

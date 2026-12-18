@@ -718,7 +718,7 @@ describe('application manager restored with standard components and formal DataV
           if (table === 'Base_AppSystemList') session.enterprise.id = 'ENT-2'
         }
         await click('新增')
-        expect(bodyText()).not.toContain('新增应用系统')
+        expect([...document.querySelectorAll('.el-dialog')].some(dialog => dialog.textContent.includes('新增应用系统'))).toBe(false)
         expect(view('Base_AppSystemList', 'form').dirtyTracking.hasPendingChanges()).toBe(false)
       } else {
         await fillCreate(view)

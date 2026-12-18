@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1067 批（应用管理）。[创建回读](03-01-identity.md#验收标准)核对原企业、本人及登记正文。[负责人选择](../../src/views/features/application/application-manager/model/application-owner-candidates.ts#L36)区分人员表主键与关系引用。[删除核验](../../src/views/features/application/application-manager/model/application-delete-settlement.ts#L39)沿原批次核对已派发项和未应用草稿。核对 10 份分片，应用管理三类阻断从 26 降至 0。
+
 2026-12-18 第 1066 批（应用功能管理）。[节点调用](03-03-03-02-node-invocation.md#验收标准)核对原企业、本人和应用。[工具输入](../../src/views/features/application/application-function-management/ui/page-design/node-target-resources.ts#L56)与正式节点分开。[发布对照](../../src/views/features/application/application-function-management/ui/blueprint-state/page-ai-publication-comparison.ts#L42)按文件区分原稿、候选、决定与发布正文，摘要一致不能证明正式采用。核对 21 份分片，应用功能管理三类阻断从 42 降至 0。
 
 2026-12-18 第 1065 批（服务层）。[交付方式](../../src/services/ai/ai-delivery-port.ts#L11)与保存结果分别核对。[候选检查](../../src/services/page-design/page-design-ai-runner.ts#L461)保留原规则版本、待核场景和冲突。[页面调用](../../src/services/page-design/page-tool-call.ts#L17)按节点主场景和工作区已有配置检查，[冲突清单](../../src/services/page-design/page-tool-call.ts#L111)复制后冻结。[业务首页](../../src/services/project/navigation/project-navigation-guard.ts#L62)在应用选择提交前复核关系和来源。4 份分片已核对，服务层三类阻断从 6 降至 0。

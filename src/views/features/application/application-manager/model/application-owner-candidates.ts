@@ -1,4 +1,9 @@
-/** 应用负责人候选的分页选择及原人员引用精确核验。候选使用既有 FB29 正式人员视图。 */
+/**
+ * @module app:views/features/application/application-manager/model/application-owner-candidates
+ * 职责：使用 FB29 人员视图分页选择应用负责人并按原人员引用核验。
+ * 边界：候选和核验视图须属同一人员表，指派证明仅供本次提交使用。
+ * AI用途：分开核对人员主键 ID 与关系保存的 rowid，引用改指时要求重选。
+ */
 import {buildDataViewKey, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {isKey} from '@/views/features/shared/runtime/use-creator-reference-lookup'
@@ -27,6 +32,7 @@ export class ApplicationOwnerCandidates {
   private readonly picker: DataView
   private readonly lookup: DataView
 
+  /** 从页面运行实例解析同表的分页候选视图与按键核验视图。 */
   constructor(runtime: PageRuntime) {
     const picker = runtime.resolveView(applicationOwnerPickerKey), lookup = runtime.resolveView(lookupKey)
     if (!picker?.dataTable || lookup?.dataTable !== picker.dataTable) throw Error('应用负责人缺少同一正式人员模型的候选与核验视图')

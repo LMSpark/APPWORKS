@@ -152,3 +152,61 @@ it.each(['user', 'enterprise'])('rejects padded %s identity before application c
     session.enterprise.id = id
   }
 })
+
+it.each([
+  {field: 'AppName', value: ' n'},
+  {field: 'AppDesc', value: 'd '},
+  {field: 'AppType', value: ' 1'},
+  {field: 'Memo', value: false},
+  {field: 'Memo', value: ' '},
+])('创建主记录回读的 $field 与提交原文不符时只核原键，确认前不建依附项', async ({field, value}) => {
+  const {view} = await open()
+  await fillCreate(view)
+  http.amendReadResult = (table, response) => {
+    if (table === 'Base_AppSystemList' && http.saves.length === 1 && Array.isArray(response['Items']) && response['Items'].length === 1) {
+      Object.assign(response['Items'][0], {[field]: value})
+    }
+  }
+  try {
+    await click('保存')
+    expect(http.saves.map(save => save.table)).toEqual(['Base_AppSystemList'])
+    expect(bodyText()).toContain('应用主记录回读未确认')
+  } finally {delete http.amendReadResult}
+  await click('核验应用主记录')
+  expect(http.saves).toHaveLength(1)
+  expect(bodyText()).toContain('仍有依附记录待提交')
+  await click('保存')
+  expect(http.saves.map(save => save.table).sort()).toEqual([
+    'Base_AppAndSource_Relation', 'Base_AppSystemList', 'Base_MainBody_RoleUser', 'Base_NavigationInfo',
+  ])
+})
+
+it.each(['opening', 'submit'])('人员所属企业与创建企业不一致时禁止登记应用 %s', async phase => {
+  const {view} = await open()
+  const original = session.identity.enterpriseId
+  try {
+    if (phase === 'submit') await fillCreate(view)
+    session.identity.enterpriseId = 'ENT-2'
+    await click(phase === 'submit' ? '保存' : '新增')
+    expect(http.saves).toHaveLength(0)
+    expect(bodyText()).toContain('无法新增应用系统')
+    if (phase === 'opening') {
+      expect(document.querySelector('.el-dialog__title')?.textContent).not.toBe('新增应用系统')
+      expect(view('Base_AppSystemList', 'form').dirtyTracking.hasPendingChanges()).toBe(false)
+    }
+  } finally {session.identity.enterpriseId = original}
+})
+
+it('主记录原文一致才按显示规则建立导航根，不改登记正文', async () => {
+  const {view} = await open()
+  await fillCreate(view)
+  const main = view('Base_AppSystemList', 'form')
+  const id = main.getPkKey(main.rows[0]!)!
+  const text = {AppName: ' 新系统 ', AppDesc: ' 简称 ', Memo: ' 备注 '}
+  for (const [field, value] of Object.entries(text)) main.updateEditingValue(id, field, value)
+  await click('保存')
+  const added = (table: string) => http.saves.find(save => save.table === table)?.added[0]
+  expect(added('Base_AppSystemList')).toMatchObject({rowid: id, ...text})
+  expect(added('Base_NavigationInfo')).toMatchObject({rowid: id, name: '新系统', FunName: '简称', memo: '备注'})
+  expect(http.saves).toHaveLength(4)
+})

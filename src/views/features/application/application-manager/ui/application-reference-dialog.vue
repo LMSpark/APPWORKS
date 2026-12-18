@@ -2,6 +2,7 @@
 @module app:views/features/application/application-manager/ui/application-reference-dialog
 职责：分页搜索并选择应用负责人。
 边界：使用显式正式候选视图。弹窗只交回原候选行，关系保存归应用记录。
+AI用途：分页切换后按当前候选行核验人员引用，不从显示名推断身份。
 -->
 <template>
   <RendererDialog :model-value="true" :title="title" width="min(1200px, 94vw)" :append-to-body="true" :close-disabled="pending" @update:model-value="close">

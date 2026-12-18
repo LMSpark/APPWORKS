@@ -2,15 +2,20 @@
  * @module app:views/features/application/application-manager/model/application-delete-settlement
  * 职责：在原应用管理实例核验删除批次、精确回读原键及结束未派发阶段。
  * 边界：派发与回执状态以原 DataSet 日志为准。核验、回读与结束不派发写入。
+ * AI用途：先定位未知分项，结束时只撤回仍匹配原快照的未应用删除。
  */
 import type {DataRow, DataSet, DataSetSaveJournalView, DataView} from '@spark-appworks/spark-data'
 import {toErrorMessage} from '@spark-appworks/spark-utils'
 import {readFormalRecordAbsence} from '@/platform-adapters/data-space/formal-record-absence'
 
+/** 删除目标的原生行键，核验时不转换类型。 */
 type RecordId = string | number
+/** 固定本次删除的源视图、行键集合、查询上下文及常驻筛选范围。 */
 type Target = Readonly<{view: DataView; ids: readonly RecordId[]; context: string; scope: string | undefined}>
+/** 保留原待删除行的快照引用，结束办理时保护后来的同键修改。 */
 export type StagedApplicationDelete = Readonly<{view: DataView; id: RecordId; snapshot: DataRow}>
 
+/** 指定原应用、批次、主表及依附目标，提供原运行实例有效性检查。 */
 type ApplicationDeletionInput = Readonly<{
   dataSet: DataSet
   batchId: string
@@ -22,6 +27,7 @@ type ApplicationDeletionInput = Readonly<{
   reason: string
 }>
 
+/** 给出删除办理的后续操作和说明，区分核验、结束和无需处理。 */
 type Outcome = Readonly<{action: 'verify' | 'finish' | 'none'; message: string}>
 
 /** 仅原暂存删除快照仍在时可以撤回，不碰同键后来编辑。 */
@@ -33,6 +39,7 @@ export function isOriginalStagedDelete(item: StagedApplicationDelete): boolean {
 export class ApplicationDeletion {
   private readonly input: ApplicationDeletionInput
 
+  /** 保存本次删除的核验上下文和原快照，不在构造时派发删除。 */
   constructor(input: ApplicationDeletionInput) {this.input = input}
 
   /** 只在用户明确请求时核验未知项。已有完整回执时独立重读原目标。 */

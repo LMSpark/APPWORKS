@@ -1,12 +1,14 @@
 /**
  * @module app:views/features/application/application-manager/model/application-create-main
- * 应用管理员提交新增后，按原应用键核对创建归属、登记状态和导航根输入。只有主表回执与独立查询一致，才允许继续登记负责人、默认数据库与导航根。
+ * 职责：按原应用键核对创建归属、登记状态及导航根所需的主记录文本。
  * 边界：回读使用同表独立视图，保留弹窗中的后来编辑，失败时由原创建入口重试读取。
+ * AI用途：主表新增回执与原文核对一致后才可登记负责人、默认数据库与导航根。
  */
 import type {DataRow, DataView, DataSetSaveChangesViewResult, DataSetSaveJournal} from '@spark-appworks/spark-data'
 import {withQueryView} from '@spark-appworks/spark-data'
 
 const fields = ['AppName', 'AppDesc', 'Memo', 'WebUrl', 'EntId', 'CreateUser', 'AppType'] as const
+/** 记录本次主表创建的登记文本与归属，供独立回读和导航根创建使用。 */
 export type ApplicationCreateMain = Readonly<{
   /** 登记全名，供导航根使用。 */
   AppName: string
@@ -27,8 +29,9 @@ export type ApplicationCreateMain = Readonly<{
 export function applicationCreateMain(row: Readonly<DataRow> | null | undefined): ApplicationCreateMain {
   function text(field: typeof fields[number]): string {
     const value = row?.[field]
-    if (typeof value !== 'string') return ''
-    return field === 'EntId' || field === 'CreateUser' || field === 'WebUrl' ? value : value.trim()
+    if (field === 'Memo' && (value === undefined || value === null)) return ''
+    if (typeof value !== 'string') throw Error(`应用主记录字段 ${field} 必须是文本`)
+    return value
   }
   return {AppName: text('AppName'), AppDesc: text('AppDesc'), Memo: text('Memo'), WebUrl: text('WebUrl'), EntId: text('EntId'),
     CreateUser: text('CreateUser'), AppType: text('AppType')}

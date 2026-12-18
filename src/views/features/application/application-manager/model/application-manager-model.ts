@@ -1,8 +1,8 @@
 /**
  * @module app:views/features/application/application-manager/model/application-manager-model
- * 职责：应用系统的新增、编辑、删除在 0C70 正式 DataView 上的编排：主表、默认数据库关联、负责人关系及导航根。
- * 边界：值与待提交状态只在原 DataView；新增先确认主表再写依附记录，删除先删依附记录再删主表；分阶段非事务，按阶段如实回报。
- * 负责人 RoleIdField/CategoryID 来自视图常驻范围（pagedata），只是数据值，不作任何前端权限判断。
+ * 职责：在 0C70 正式视图分阶段办理应用主表、默认数据库关联、负责人及导航根的新增、编辑和删除。
+ * 边界：值与待提交状态只在原 DataView，新增先确认主表再写依附记录，删除顺序相反，各阶段独立结算。
+ * AI用途：核对原创建人和企业。负责人 RoleIdField 与 CategoryID 来自视图常驻范围，仅作数据值，不授予权限。
  */
 import * as SparkData from '@spark-appworks/spark-data'
 import type {DataRow, DataSet, DataSetSaveJournal, DataSetSaveChangesOptions, DataSetSaveChangesViewResult,
@@ -10,6 +10,7 @@ import type {DataRow, DataSet, DataSetSaveJournal, DataSetSaveChangesOptions, Da
 import type {DataViewEntityPickerProof} from '@spark-appworks/spark-component'
 import {isRecord, toErrorMessage as failure} from '@spark-appworks/spark-utils'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
+import {requireCurrentEnterpriseId} from '@/platform-adapters/tenant/enterprise-identity'
 import {STOPPED_APPLICATION_STATUS} from '@/platform-adapters/application-access/lowcode-application-catalog'
 import {ApplicationDeletion, isOriginalStagedDelete, type StagedApplicationDelete} from './application-delete-settlement'
 import {assertOwnerApplication, readApplicationOwnerRelation, refreshApplicationOwnerRelation, type ApplicationOwnerRelation} from './application-owner-relation'
@@ -84,8 +85,11 @@ function formatNow(): string {
 function readCreatorSession(): Readonly<{userId: string; entId: string}> {
   const session = lowcodeApi.session.get()
   const userId = session?.identity.userId ?? ''
-  const entId = session?.enterprise.id ?? session?.identity.enterpriseId ?? ''
-  if (!userId || !entId || userId.trim() !== userId || entId.trim() !== entId) throw new Error('当前会话用户或企业身份无效，无法新增应用系统')
+  if (userId.length === 0 || userId.trim() !== userId) throw new Error('当前会话用户身份无效，无法新增应用系统')
+  let entId: string
+  try {entId = requireCurrentEnterpriseId(session)} catch (cause) {
+    throw new Error('创建用户或企业已变化，无法新增应用系统', {cause})
+  }
   return {userId, entId}
 }
 
@@ -124,11 +128,13 @@ export function readApplicationId(row: Readonly<DataRow> | null | undefined, vie
   return readText(row, 'rowid')
 }
 
+/** 提供应用管理数据集与同一运行环境的负责人候选读取入口。 */
 type ApplicationManagerSource = Readonly<{dataSet: DataSet; ownerCandidates: ApplicationOwnerCandidates}>
 type ApplicationManagerRecordState = ApplicationManagerSource & Readonly<{
   appId: string; created: boolean; ownerId?: string | number; originalOwner?: ApplicationOwnerRelation
   checkDefaultReference?: ApplicationDefaultReferenceCheck
 }>
+/** 按应用原键核对企业默认应用引用，供停用等操作判断能否继续。 */
 type ApplicationDefaultReferenceCheck = (appId: string) => Promise<void>
 type OwnerChange = Readonly<{relation: ApplicationOwnerRelation; personKey: string | number; added: boolean}>
 type OwnerSaveIntent = Readonly<{change?: OwnerChange; assertCurrent: () => void; assertCandidate?: () => void}>
@@ -174,6 +180,7 @@ export class ApplicationManagerRecord {
   /** 新增记录限原创建用户和企业使用，已观察到的切换不能通过切回恢复。 */
   private readonly assertCreator: (() => void) | undefined
 
+  /** 绑定当前应用的各个正式视图，创建时保留原人员和企业的有效性检查。 */
   private constructor(state: ApplicationManagerRecordState, assertCreator?: () => void) {
     this.assertCreator = assertCreator
     this.ownerCandidates = state.ownerCandidates
@@ -434,8 +441,8 @@ export class ApplicationManagerRecord {
     if (this.rootAdded) return
     const original = this.verifiedCreateMain, root = this.root
     if (!original) throw Error('应用主记录未按原键确认，无法建立导航根')
-    const title = original.AppDesc
-    const values = {FunName: title, caption: title, NavCsrName: title, name: original.AppName, memo: original.Memo || title}
+    const title = original.AppDesc.trim()
+    const values = {FunName: title, caption: title, NavCsrName: title, name: original.AppName.trim(), memo: original.Memo.trim() || title}
     if (root.addActionState() !== 'enabled') throw new Error('当前无新增导航根的权限')
     await root.addRowWithIdentity({field: 'rowid', value: this.appId}, {...values, modid: this.appId, funCode: this.appId, FromId: this.appId,
       conid: '', conType: 'Model', NavigationUrl: '', MobileUrl: '',

@@ -90,7 +90,7 @@ const filter: RFilterProps = {
 const canAudit = ({row, dataSource}: {row?: DataRow | null; dataSource?: DataView | null}) =>
   Boolean(row && dataSource && dataSource.fieldAccess(row, 'CheckState').write === 'allowed')
 const action = (label: string, kind: DialogKind, extra: Record<string, unknown> = {}) => ({type: 'r-button', props: {
-  dataViewKey: viewKey.value, label, link: true, ...extra, onClick: (row: DataRow) => {void openDialog(kind, row)},
+  dataViewKey: viewKey.value, label, link: true, ...extra, onClick: (row: DataRow) => {if (!dialog.value) void openDialog(kind, row)},
 }})
 const actions = {wrap: true, gap: 4, children: [
   action('应用授权', 'auth'),

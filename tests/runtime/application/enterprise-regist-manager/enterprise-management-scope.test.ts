@@ -1,6 +1,6 @@
 import {flushPromises} from '@vue/test-utils'
 import {expect, it, vi} from 'vitest'
-import {clickDialogAction, mountEnterpriseWorkspace, scenarioId} from './enterprise-regist-manager-page.fixture'
+import {clickDialogAction, mountEnterpriseWorkspace, scenarioId, wrapper} from './enterprise-regist-manager-page.fixture'
 
 const configKey = `${scenarioId}@Base_Enterprise_Info@currentEnterprise`
 const internalKey = `${scenarioId}@Base_Enterprise_Info@tenantEnterprise`
@@ -217,3 +217,50 @@ it.each([['通过', '换绑'], ['不通过', '换绑'], ['通过', '改名'], ['
     expect(list.getEditingRow('E-SECOND')?.['CheckState']).toBe('0')
     expect(document.body.textContent).toContain('企业列表查询已更新')
   })
+
+it.each(['应用授权', '配置'])('乙企业配置打开后甲企业旧列表动作不能抢占办理目标（%s）', async action => {
+  const {runtime, row, backend} = await mountEnterpriseWorkspace()
+  const first = wrapper?.findAll('.el-table__body tr').find(item => item.text().includes('甲企业'))
+  const other = first?.findAll('button').find(item => item.text() === action)
+  if (!other) throw Error('缺少甲企业入口')
+  await row.findAll('button').find(item => item.text() === '配置')!.trigger('click')
+  await vi.waitFor(() => expect(document.body.textContent).toContain('企业配置 - 乙企业'))
+  const target = runtime.resolveView(configKey)!
+  if (action === '应用授权') target.updateEditingValue('E-SECOND', 'loginPolicy', 'CLOSED')
+  const before = backend.reads.length
+  await other.trigger('click')
+  await flushPromises()
+  expect(backend.reads).toHaveLength(before)
+  expect(document.body.textContent).toContain('企业配置 - 乙企业')
+  expect(target.queryContext['enterpriseId']).toBe('E-SECOND')
+  expect(backend.saves).toEqual([])
+  if (action === '应用授权') {
+    expect(target.getEditingRow('E-SECOND')?.['loginPolicy']).toBe('CLOSED')
+    await clickDialogAction('保存配置')
+    expect(backend.saves.map(save => save.changed)).toEqual([[{rowid: 'E-SECOND', loginPolicy: 'CLOSED'}]])
+  } else {
+    await clickDialogAction('取消')
+    await other.trigger('click')
+    await vi.waitFor(() => expect(document.body.textContent).toContain('企业配置 - 甲企业'))
+    expect(target.queryContext['enterpriseId']).toBe('E-FIRST')
+    expect(backend.saves).toEqual([])
+  }
+})
+
+it.each(['应用授权', '审核'])('乙企业%s期间不得被甲企业配置抢占办理目标', async action => {
+  const {row, backend} = await mountEnterpriseWorkspace()
+  const first = wrapper?.findAll('.el-table__body tr').find(item => item.text().includes('甲企业'))
+  const other = first?.findAll('button').find(item => item.text() === '配置')
+  if (!other) throw Error('缺少甲企业配置入口')
+  await row.findAll('button').find(item => item.text() === action)!.trigger('click')
+  const title = action === '审核' ? '企业审核 - 乙企业' : '应用授权 - 乙企业'
+  await vi.waitFor(() => expect(document.body.textContent).toContain(title))
+  await flushPromises()
+  const before = backend.reads.length
+  await other.trigger('click')
+  await flushPromises()
+  expect(backend.reads).toHaveLength(before)
+  expect(document.body.textContent).toContain(title)
+  expect(document.body.textContent).not.toContain('企业配置 - 甲企业')
+  expect(backend.saves).toEqual([])
+})

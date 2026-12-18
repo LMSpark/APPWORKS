@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1147 批（02-03-02，本地验证）。工作包 03、19，FR-19-02。[管理列表动作](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L93)在已有办理窗口时不再打开其他目标。[配置窗口](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L221)打开后旧动作不触发读取，乙企业原草稿只提交一次，关闭后可选甲。[授权和审核窗口](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L250)同样保留原目标。尚在[加载时切换](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L326)仍按最后一次选择处理。实服运行租户、受托条件和本人入口尚待逐项证明。
+
 2026-12-19 第 1146 批（02-03-01，本地验证）。工作包 19，FR-19-04。[样例校验](../../src/views/features/governance/desensitization-rule/ui/desensitization-rule-page.vue#L123)先核规则与选项同属当前实例的原场景，按正式模型和视图名比对完整绑定，要求全页且完整读取。[两字典同码互换及另一实例同名选项](../../tests/runtime/application/desensitization-rule/desensitization-rule-page.test.ts#L398)不暂存样例、不提交，恢复后沿用草稿且只写一次。规则持久化、实际引用和运行脱敏分别验收。
 
 第 1092 批（02-03-01，本地验证）。[脱敏选项核验](../../src/views/features/governance/desensitization-rule/ui/desensitization-rule-page.vue#L123)按正式场景登记的无筛选全页查询核实分类和全局替换方式。[局部结果、不可读编码、同码重复和未读全](../../tests/runtime/application/desensitization-rule/desensitization-rule-page.test.ts#L361)均保留草稿与原样例，恢复后仅提交一次。可见范围由正式查询决定。实际规则引用和业务字段脱敏仍待服务方与使用企业独立核验。

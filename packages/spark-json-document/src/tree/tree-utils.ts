@@ -47,11 +47,6 @@ export function inferNodeType(value: JsonValue): JsonNodeType {
   return 'null'
 }
 
-// ── 通用工具 ──────────────────────────────────────────────────
-
-export function objectKeyFromSegment(segment: string | number): string {
-  return typeof segment === 'string' ? segment : String(segment)
-}
 
 // ── 根节点查找 ────────────────────────────────────────────────
 
@@ -134,22 +129,6 @@ export function addNodeToMap(input: {
   return id
 }
 
-/** 将节点子树递归序列化回 JsonValue */
-export function toJsonValue(nodes: ReadonlyMap<string, JsonTreeNode>, uid: string): JsonValue {
-  const n = nodes.get(uid)
-  if (!n) throw new Error(`toJsonValue: node "${uid}" not found`)
-  const children = getChildIds(nodes, uid)
-  if (n.type === 'array') return children.map(c => toJsonValue(nodes, c))
-  if (n.type === 'object') {
-    const obj: JsonObject = {}
-    for (const c of children) {
-      const ch = nodes.get(c)
-      if (ch) defineJsonField(obj, objectKeyFromSegment(ch.segment), toJsonValue(nodes, c))
-    }
-    return obj
-  }
-  return readTreeScalar(n)
-}
 
 // ── 公共工具 ──────────────────────────────────────────────────
 

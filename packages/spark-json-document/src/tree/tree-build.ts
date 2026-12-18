@@ -15,7 +15,8 @@ import { isJsonObject } from '../core/json-types'
 import type { JsonPath } from '../core/json-path'
 import type { TreeModel, JsonTreeNode, TreeDisplayNode, JsonTreePolicy } from './tree-types'
 import { resolvePolicy } from './tree-policy'
-import { addNodeToMap, toJsonValue, getChildIds, rootOf } from './tree-utils'
+import { addNodeToMap, getChildIds, readTreeScalar, rootOf } from './tree-utils'
+import { restoreJsonDocumentFromFlat } from './tree-flatten'
 
 // ═══════════════════════════════════════════════════════════════
 // 构建
@@ -52,7 +53,22 @@ export function exportJsonDocument(model: TreeModel): JsonDocument {
 
 /** 从树导回任意 JSON 值，标量根保持原类型。 */
 export function exportJsonValue(model: TreeModel): JsonValue {
-  return toJsonValue(model, rootOf(model))
+  // 只移除唯一的根。其余行交给平铺还原统一核对父子关系、重复键和可达性。
+  const rootId = rootOf(model)
+  const root = model.get(rootId)
+  if (root?.id !== rootId) throw new Error(`JSON tree root ID mismatch at "${rootId}"`)
+  const rows: JsonTreeNode[] = []
+  for (const [id, row] of model) {
+    if (id === rootId) continue
+    if (row.id !== id) throw new Error(`JSON tree row ID mismatch at "${id}"`)
+    if (row.parentId === null) throw new Error(`JSON tree has multiple roots: "${rootId}", "${id}"`)
+    rows.push(row.parentId === rootId ? {...row, parentId:null} : row)
+  }
+  if (root.type === 'array' || root.type === 'object') {
+    return restoreJsonDocumentFromFlat({rootType:root.type, rows})
+  }
+  if (rows.length) throw new Error(`JSON tree has extra rows under scalar parent "${rootId}"`)
+  return readTreeScalar(root)
 }
 
 // ═══════════════════════════════════════════════════════════════

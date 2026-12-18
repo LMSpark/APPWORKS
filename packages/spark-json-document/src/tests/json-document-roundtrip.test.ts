@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest'
 import {
-  applyAutoPopulatePatches,buildTreeModel,exportJsonDocument,parseJsonDocument,renameNodeKey,
+  applyAutoPopulatePatches,buildTreeModel,buildValueTree,exportJsonDocument,exportJsonValue,parseJsonDocument,renameNodeKey,
   restoreJsonDocumentFromFlat,rootOf,serializeJsonDocument,updateNodeValue,type JsonTreeNode,
 } from '../index'
 
@@ -80,4 +80,26 @@ it.each([null,false,'0',Infinity,NaN])('rejects incompatible numeric rows in bot
   model.set(limit.id,invalid)
   expect(()=>exportJsonDocument(model)).toThrow(limit.id)
   expect(()=>restoreJsonDocumentFromFlat({rootType:'object',rows:[{...invalid,parentId:null}]})).toThrow(limit.id)
+})
+
+it.each(['duplicate','second-root','missing-parent','cycle','scalar-parent','wrong-id'])('refuses lossy tree export (%s)', mode => {
+  const original = buildTreeModel({version:1,items:[0,false,null]})
+  const model = new Map(original)
+  const root = rootOf(model)
+  const version = [...model.values()].find(row=>row.segment==='version')
+  if (!version) throw new Error('missing original version')
+  const id = 'legacy-row'
+  const parentId = mode==='second-root' ? null : mode==='missing-parent' ? 'absent' :
+    mode==='cycle' ? id : mode==='scalar-parent' ? version.id : root
+  model.set(id,{...version,id:mode==='wrong-id' ? version.id : id,parentId,
+    segment:mode==='duplicate' ? 'version' : 'extra',order:3,value:2})
+  expect(()=>exportJsonDocument(model)).toThrow(/legacy-row|absent|scalar parent/)
+  expect(exportJsonDocument(original)).toStrictEqual({version:1,items:[0,false,null]})
+})
+
+it('keeps a scalar root only when it is the entire tree',()=>{
+  const model = new Map(buildValueTree(false))
+  expect(exportJsonValue(model)).toBe(false)
+  model.set('legacy-child',{id:'legacy-child',parentId:rootOf(model),segment:'old',value:0,type:'number',order:0})
+  expect(()=>exportJsonValue(model)).toThrow(/legacy-child|scalar parent/)
 })

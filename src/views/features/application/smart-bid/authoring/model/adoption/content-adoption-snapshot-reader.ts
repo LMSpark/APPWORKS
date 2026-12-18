@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/authoring/model/adoption/content-adoption-snapshot-reader
  * 职责：沿原采用关联的合并修订回读快照及完整节点。
  * 边界：只读历史结果，不从现头重建，不证明原处理是否原子生效。
+ * AI用途：追溯旧采用时核对其合并修订、清单与同版节点，不混入后续编辑。
  */
 import {buildDataViewKey} from '@spark-appworks/spark-data'
 import type {ContentRevisionReadHost,readAdoptedContentRevision} from '../content-revision-reader'

@@ -1,12 +1,15 @@
-/** @module app:views/features/application/smart-bid/authoring/model/content-requirement-reader
+/**
+ * @module app:views/features/application/smart-bid/authoring/model/content-requirement-reader
  * 职责：读取项目内指定谱系及版本的要求原记录。
- * 边界：只返回原DataView证明，基线成员与用途许可由上层确认。
+ * 边界：只返回原 DataView 证明，基线成员与用途许可由上层确认。
+ * AI用途：按谱系和固定版本核原要求摘要，已采用状态不能替代本次用途核验。
  */
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {buildDataViewKey,type DataView,type DataViewFilterTree} from '@spark-appworks/spark-data'
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from './content-revision-reader'
 
+/** 按谱系与版本定位项目内的要求，不按显示文本合并。 */
 export type ContentRequirementSelection=Readonly<{lineageId:string;version:string}>
 /** 原版本可读证明；两个待核标志不因status=ADOPTED而消失。 */
 export type ContentRequirementBinding=Readonly<{

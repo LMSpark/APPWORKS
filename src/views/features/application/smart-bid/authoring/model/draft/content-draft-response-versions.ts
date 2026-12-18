@@ -1,5 +1,8 @@
-/** @module app:views/features/application/smart-bid/authoring/model/draft/content-draft-response-versions
+/**
+ * @module app:views/features/application/smart-bid/authoring/model/draft/content-draft-response-versions
  * 职责：一次精确读取草稿引用的新独立答复版本及其事实占位。
+ * 边界：只取明确选择的版本和节点，不代替候选提交或审定。
+ * AI用途：核对答复、分工、要求谱系和版本，保留结果及逐行证明。
  */
 import {buildDataViewKey,type ViewMetadata} from '@spark-appworks/spark-data'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
@@ -14,6 +17,7 @@ const fields=['id','projectId','assignmentId','lineageId','version','revisionId'
 const optional=['chapterId','anchorNodeId']
 const outputFields=[...fields,...optional]
 const error='CONTENT_DRAFT_RESPONSE_VERSION'
+/** 用答复键、分工键、谱系和版本精确限定草稿引用的答复。 */
 type Selection=Readonly<{responseId:string;assignmentId:string;lineageId:string;version:string}>
 
 function validReviewStamp(reviewer:unknown,time:unknown):boolean{

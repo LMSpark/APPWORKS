@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1069 批（SmartBid 编制）。[原企业和作者](03-05-05-02-01-13-bid-authoring.md#验收标准)限定正文工作区。[三版预演](../../src/views/features/application/smart-bid/authoring/model/content-candidate-reader.ts#L125)区分候选文本来源和当前头目标，[正式制件输入](../../src/views/features/application/smart-bid/authoring/model/adoption/adopted-production-reader.ts#L19)核实原采用、合并修订与提交凭据。14 份分片已核对，不以预演替代正式采用。
+
 2026-12-18 第 1068 批（CRM、导航宿主与企业办理）。[客户设置](../../src/views/features/application/crm/ui/customer-setting-list.vue#L2)区分权限与移交入口。[导航宿主](03-06-05-query-analysis.md#验收标准)核对唯一资源。[应用直授](../../src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts#L25)、[模块撤销](../../src/views/features/application/enterprise-regist-manager/model/enterprise-module-authorization-readback.ts#L14)与[默认应用资格](../../src/views/features/application/enterprise-regist-manager/model/enterprise-default-candidate.ts#L11)分开核对原企业和目标。核对 16 份分片，四个目录三类阻断从 16 降至 0。
 
 2026-12-18 第 1067 批（应用管理）。[创建回读](03-01-identity.md#验收标准)核对原企业、本人及登记正文。[负责人选择](../../src/views/features/application/application-manager/model/application-owner-candidates.ts#L36)区分人员表主键与关系引用。[删除核验](../../src/views/features/application/application-manager/model/application-delete-settlement.ts#L39)沿原批次核对已派发项和未应用草稿。核对 10 份分片，应用管理三类阻断从 26 降至 0。

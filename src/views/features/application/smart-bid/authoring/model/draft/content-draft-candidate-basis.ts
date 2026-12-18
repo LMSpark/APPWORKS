@@ -1,5 +1,8 @@
-/** @module app:views/features/application/smart-bid/authoring/model/draft/content-draft-candidate-basis
+/**
+ * @module app:views/features/application/smart-bid/authoring/model/draft/content-draft-candidate-basis
  * 职责：沿草稿基版回读不可变的正文和分工身份。
+ * 边界：按固定基线核对模板、答复锚点、要求和事实引用，准备请求不提交候选。
+ * AI用途：生成前区分首批候选与已有基版，检查原分工及答复所依赖的版本。
  */
 import {readRevisionBasisResponses} from '@/views/features/application/smart-bid/domain/content/content-scoped-preview'
 import {assertRevisionTemplateBindings} from '@/views/features/application/smart-bid/domain/content/revision-template-bindings'

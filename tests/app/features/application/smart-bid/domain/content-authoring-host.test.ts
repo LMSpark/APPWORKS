@@ -25,10 +25,10 @@ function isAuthoringSession(value:unknown):value is ContentAuthoringScriptSessio
   typeof value['readOriginalSave']==='function'
 }
 
-const auth = vi.hoisted(() => ({token:'session-1', userId:'U', appId:'APP',enterpriseId:'A'}))
+const auth = vi.hoisted(() => ({token:'session-1', userId:'U', appId:'APP',enterpriseId:'A',memberEnterprise:'',missing:false}))
 const load = vi.hoisted(() => vi.fn())
 vi.mock('@/platform-adapters/lowcode-http', () => ({lowcodeApi:{
- session:{get:()=>auth.userId ? {identity:{userId:auth.userId},enterprise:{id:auth.enterpriseId}} : null},
+ session:{get:()=>auth.userId ? {identity:{userId:auth.userId,enterpriseId:auth.memberEnterprise||null},enterprise:{id:auth.missing?null:auth.enterpriseId}} : null},
  readRequestScope:()=>({token:auth.token,headers:{'X-AppId':auth.appId}}),
 }}))
 vi.mock('@/platform-adapters/data-space/runtime', () => ({loadLowcodeRuntimeScenario:load}))
@@ -39,7 +39,7 @@ const projectScope:DataViewFilterTree = {field:'projectId',operator:'eq',value:p
 const draftScope:DataViewFilterTree = {logic:'and',filters:[projectScope,{field:'userId',operator:'eq',value:param('currentUserId')}]}
 const originalStubs={...config.global.stubs}
 let wrapper:VueWrapper|undefined
-beforeEach(()=>{auth.enterpriseId='A';auth.token='session-1';auth.userId='U';auth.appId='APP';load.mockReset()})
+beforeEach(()=>{auth.memberEnterprise='';auth.missing=false;auth.enterpriseId='A';auth.token='session-1';auth.userId='U';auth.appId='APP';load.mockReset()})
 afterEach(()=>{wrapper?.unmount();wrapper=undefined;config.global.stubs=originalStubs})
 function fixture(scoped=true,hiddenProject:boolean|(()=>boolean)=false,draftKey='draftId',scenarioId='SPACE',projectCount=1,
  readDraftAuthor?:(actor:unknown)=>unknown,receipt?:Readonly<Record<string,string>>) {
@@ -580,5 +580,29 @@ it('同一编制目标从配置工具切到原生页时重新装配并独立查�
   expect(load).toHaveBeenCalledTimes(2)
   expect(first.save).not.toHaveBeenCalled()
   expect(second.save).not.toHaveBeenCalled()
+ }finally{host.close()}
+})
+
+it.each(['missing','conflict','author','loading','opened'])('编制宿主拒绝企业身份缺失、冲突和非原作者 %s',async phase=>{
+ const host=new ContentAuthoringHost(),{ds,queries,save}=fixture()
+ try {
+  if(phase==='opened'){
+   const binding=await host.open(target)
+   auth.memberEnterprise='B'
+   expect(binding.assertCurrent).toThrow('BID_AUTHORITY_ENTERPRISE_OWNER_STALE')
+   await expect(binding.readRevisions({candidateRevisionId:'C',expectedHead:null})).rejects.toThrow('BID_AUTHORITY_ENTERPRISE_OWNER_STALE')
+   expect(queries).toHaveBeenCalledTimes(2)
+  }else{
+   if(phase==='missing'){auth.memberEnterprise='A';auth.missing=true}
+   if(phase==='conflict')auth.memberEnterprise='B'
+   if(phase==='author')auth.userId=' U'
+   if(phase==='loading')load.mockReset().mockImplementationOnce(async()=>{auth.memberEnterprise='B';return ds})
+   await expect(host.open(target)).rejects.toThrow(phase==='author'?'CONTENT_AUTHORING_IDENTITY_REQUIRED':
+    phase==='loading'?'BID_AUTHORITY_ENTERPRISE_OWNER_STALE':'BID_AUTHORITY_ENTERPRISE_OWNER_REQUIRED')
+   if(phase!=='loading')expect(load).not.toHaveBeenCalled()
+   expect(queries).not.toHaveBeenCalled()
+   expect(host.binding).toBeUndefined()
+  }
+  expect(save).not.toHaveBeenCalled()
  }finally{host.close()}
 })

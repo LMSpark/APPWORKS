@@ -1,21 +1,27 @@
 /**
  * @module app:views/features/application/smart-bid/authority/published-enterprise-owner
  * 职责：从当前低码认证会话取得已发布企业页的企业身份。
+ * 边界：必须有企业主键，人员所属企业若存在须一致，外部绑定不能覆盖会话。
+ * AI用途：编制和审定共用原企业核验，企业变化或人员归属冲突后停止使用旧证明。
  */
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
+import {requireCurrentEnterpriseId} from '@/platform-adapters/tenant/enterprise-identity'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 
+/** 固定发布页原企业主键及其持续核验入口，企业归属不能替代个人许可。 */
 export type PublishedEnterpriseBinding=Readonly<{enterpriseId:string;assertCurrent:()=>void}>
 
 /** 企业身份只能来自本次认证会话；发布导航及后续绑定不得从 URL 覆盖。 */
 export function readPublishedEnterpriseOwner(assertCurrent:()=>void):PublishedEnterpriseBinding{
- const session=lowcodeApi.session.get()
- const enterpriseId=session?.enterprise.id??session?.identity.enterpriseId
+ function currentEnterprise(){
+  try{return requireCurrentEnterpriseId(lowcodeApi.session.get())}catch{return undefined}
+ }
+ const enterpriseId=currentEnterprise()
  if(!identity(enterpriseId))throw Error('BID_AUTHORITY_ENTERPRISE_OWNER_REQUIRED')
  return Object.freeze({enterpriseId,assertCurrent:()=>{
   assertCurrent()
-  const current=lowcodeApi.session.get()
-  if((current?.enterprise.id??current?.identity.enterpriseId)!==enterpriseId)
+  const current=currentEnterprise()
+  if(current!==enterpriseId)
    throw Error('BID_AUTHORITY_ENTERPRISE_OWNER_STALE')
  }})
 }

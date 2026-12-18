@@ -20,7 +20,7 @@ import style from '@/views/features/application/smart-bid/authoring/page18/style
 import {PageRuntimePool} from '../../../../../../../../packages/spark-app/src/router/page-runtime-pool'
 
 vi.mock('@/platform-adapters/lowcode-http',()=>({lowcodeApi:{
- session:{get:()=>({identity:{userId:'USER'},enterprise:{id:'ORG'}})},readRequestScope:()=>({token:'TOKEN',headers:{'X-AppId':'APP'}}),
+ session:{get:()=>({identity:{userId:'USER',enterpriseId:null},enterprise:{id:'ORG'}})},readRequestScope:()=>({token:'TOKEN',headers:{'X-AppId':'APP'}}),
 }}))
 
 it('keeps technical action discovery separate from business material references',async()=>{

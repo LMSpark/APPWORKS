@@ -29,7 +29,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   hasLowcodeSession: () => true,
   readLowcodePrincipal: () => ({applicationId:state.selected}),
   lowcodeApi:{
-    session:{get:()=>({identity:{userId:'FIXTURE_USER'},enterprise:{id:'ORG'}})},
+    session:{get:()=>({identity:{userId:'FIXTURE_USER',enterpriseId:null},enterprise:{id:'ORG'}})},
     readRequestScope:()=>({token:String(state.generation),headers:{'X-AppId':state.selected}}),
     platform:{captureAuthenticationScope:()=>()=>true,cancelPendingApplicationSelection:()=>undefined},
   },

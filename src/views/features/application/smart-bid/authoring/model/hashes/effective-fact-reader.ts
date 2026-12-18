@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/authoring/model/hashes/effective-fact-reader
  * 职责：一次查询同范围实际使用的固定事实版本并生成原依赖摘要。
  * 边界：不抓取全项目事实，不核本次用途，不写入。
+ * AI用途：按基线定位依赖事实，核对原结果和行证明后再用于显示与审查。
  */
 import {buildDataViewKey,type DataView,type DataViewFilterTree} from '@spark-appworks/spark-data'
 import {EFFECTIVE_FACT_FIELDS,hashEffectiveFactDependencies} from '@/views/features/application/smart-bid/domain/content/hashes/effective-fact-dependencies'

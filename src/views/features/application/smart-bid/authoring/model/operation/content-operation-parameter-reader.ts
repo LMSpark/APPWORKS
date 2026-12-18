@@ -11,6 +11,7 @@ import {snapshotReferenceIdentity as identity} from '@/views/features/applicatio
 import type {SmartBidAgentDispatchResult} from '@/views/features/application/smart-bid/domain/operation/agent-module/smart-bid-agent-dispatch'
 import {conflictingReceiptField,createSmartBidCommand} from '@/views/features/application/smart-bid/domain/operation/agent-module/smart-bid-command'
 
+/** 固定业务项目及当前性检查，返工需要另核原派发结果的来源。 */
 type Scope=Readonly<{
  projectId:string;assertCurrent:()=>void
  verifyOriginal?:(dispatch:SmartBidAgentDispatchResult)=>Promise<boolean>

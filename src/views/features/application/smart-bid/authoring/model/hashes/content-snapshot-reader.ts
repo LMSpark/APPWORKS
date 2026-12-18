@@ -11,6 +11,7 @@ import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevi
 
 /** 精确快照键；必须来自所选修订或冻结首稿，不能由草稿哈希冒充。 */
 export type ContentSnapshotSelection=Readonly<{snapshotHash:string}>
+/** 决定读取基版、当前头、候选或已采用合并版的专用快照视图。 */
 export type ContentSnapshotRole='basis'|'head'|'candidate'|'adoption'
 const snapshotViews={basis:'selectedBasisSnapshot',head:'selectedHeadSnapshot',candidate:'selectedSnapshot',adoption:'selectedAdoptionSnapshot'} as const
 /** 按规范 JSON 对照同版修订携带的项目、基线、阶段和模板。 */

@@ -10,6 +10,7 @@ import type {PageRuntime,PageTool} from '@spark-appworks/spark-project-model'
 import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
+import {snapshotReferenceIdentity} from '../../domain/content/references/snapshot-reference-values'
 import {readPublishedEnterpriseOwner} from '../../authority/published-enterprise-owner'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
 import {hasCompleteSingleContentResult,readContentRevisions,type ContentRevisionSelection,type ContentRevisionReadBinding} from './content-revision-reader'
@@ -76,7 +77,7 @@ function readOwnDraft(view:DataView,target:ContentAuthoringTarget,actorUserId:st
 export function captureContentAuthoringSession(target: Pick<ContentAuthoringTarget,'applicationId'|'scenarioId'>&Readonly<{projectId?:string}>) {
  const actorUserId = lowcodeApi.session.get()?.identity.userId
  const scope = lowcodeApi.readRequestScope()
- if (!actorUserId?.trim() || scope.headers['X-AppId'] !== target.applicationId) {
+ if (!snapshotReferenceIdentity(actorUserId) || scope.headers['X-AppId'] !== target.applicationId) {
   throw Error('CONTENT_AUTHORING_IDENTITY_REQUIRED: 当前作者或应用与目标不符')
  }
  const applicationId = target.applicationId
@@ -93,6 +94,7 @@ export function captureContentAuthoringSession(target: Pick<ContentAuthoringTarg
  }
 }
 
+/** 管理当前企业和作者的正文运行实例，按业务项目与草稿原键装配，未保存编辑阻止切换。 */
 export class ContentAuthoringHost {
  readonly #session=new NativePageRuntimeSession()
  #generation=0

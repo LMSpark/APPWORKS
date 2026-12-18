@@ -88,7 +88,7 @@ it('dispatches the original-save lookup through the standard host-command action
 
 const auth=vi.hoisted(()=>({applicationId:'D8490EC99436A8B9AFDE205BE3153802',token:'candidate-test-session'}))
 vi.mock('@/platform-adapters/lowcode-http',()=>({lowcodeApi:{
- session:{get:()=>({identity:{userId:'U'},enterprise:{id:'ORG'}})},
+ session:{get:()=>({identity:{userId:'U',enterpriseId:null},enterprise:{id:'ORG'}})},
  readRequestScope:()=>({token:auth.token,headers:{'X-AppId':auth.applicationId}}),
 }}))
 

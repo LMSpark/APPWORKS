@@ -1,7 +1,8 @@
 /**
  * @module app:views/features/application/smart-bid/authoring/model/hashes/content-revision-root-reader
  * 职责：沿原修订和快照证明读取同版基线，复核根摘要。
- * 边界：调用方须确认编码合同；只读，不修改原摘要或判定采用许可。
+ * 边界：调用方须确认编码合同，只读，不修改原摘要或判定采用许可。
+ * AI用途：预演时分别核对各版内容根，不以清单摘要代替修订根。
  */
 import {readContentBaselineFactIndex} from '../content-baseline-reader'
 import type {ContentRevisionReadHost} from '../content-revision-reader'

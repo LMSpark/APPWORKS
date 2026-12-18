@@ -3,7 +3,7 @@ import {PageRuntime,PageTool} from '@spark-appworks/spark-project-model'
 import {preparePublishedContentOperationCall,resolvePublishedContentOperationTarget} from '@/views/features/application/smart-bid/authoring/ui/entry/content-operation-target'
 
 vi.mock('@/platform-adapters/lowcode-http',()=>({lowcodeApi:{
- session:{get:()=>({identity:{userId:'USER'},enterprise:{id:'ORG'}})},readRequestScope:()=>({token:'TOKEN',headers:{'X-AppId':'APP'}}),
+ session:{get:()=>({identity:{userId:'USER',enterpriseId:null},enterprise:{id:'ORG'}})},readRequestScope:()=>({token:'TOKEN',headers:{'X-AppId':'APP'}}),
 }}))
 
 it('keeps the published navigation, page, scenario and selected project together',()=>{

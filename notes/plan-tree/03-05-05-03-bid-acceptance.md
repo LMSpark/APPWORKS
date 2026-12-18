@@ -56,7 +56,7 @@
 
 第 876 批（03-05-05-03-06，原问题与复验）。页 15 的[登记](../../src/views/features/application/smart-bid/collaboration/tasks/page15/rule.json#L6)和[复验](../../src/views/features/application/smart-bid/collaboration/tasks/page15/rule.json#L9)回查都要求业务项目。[发布宿主](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L222)按打开时的入口分别核原检查引用、原问题与预期版本，以及各自的请求键和摘要。[本地装配验证](../../tests/runtime/page/smart-bid/finding-original-scope.test.ts#L104)覆盖缺项目隐藏按钮、逐项改值零查询、原参数查询一次且无保存。正式验收待协作服务方提供原登记、问题版本、复验依据和结果，由经办人与接收人独立重开核同一问题及后续处理。
 
-第 875 批（03-05-05-03-05，原采用登记恢复）。[编制宿主](../../src/views/features/application/smart-bid/authoring/ui/entry/content-authoring-script-host.ts#L252)回查原采用时，[读取方](../../src/views/features/application/smart-bid/authoring/model/adoption/content-adoption-reader.ts#L42)在重新查询前核项目、候选、请求键、摘要及预演引用，读取后核本次错误与结果。上次失败撤销旧证明，允许显式重查。[有记录与空结果](../../tests/app/features/application/smart-bid/domain/content/readers/content-adoption-reader.test.ts#L336)两组均验失败不续查合并修订、不自动重试、不保存。原键重查命中后重算合并修订根摘要，查空仍待原结果凭据。待内容服务方交原子采用回执及正式制件，再由复核人按原键独立核两册和修改位置。
+第 875 批（03-05-05-03-05，原采用登记恢复）。[编制宿主](../../src/views/features/application/smart-bid/authoring/ui/entry/content-authoring-script-host.ts#L252)回查原采用时，[读取方](../../src/views/features/application/smart-bid/authoring/model/adoption/content-adoption-reader.ts#L44)在重新查询前核项目、候选、请求键、摘要及预演引用，读取后核本次错误与结果。上次失败撤销旧证明，允许显式重查。[有记录与空结果](../../tests/app/features/application/smart-bid/domain/content/readers/content-adoption-reader.test.ts#L336)两组均验失败不续查合并修订、不自动重试、不保存。原键重查命中后重算合并修订根摘要，查空仍待原结果凭据。待内容服务方交原子采用回执及正式制件，再由复核人按原键独立核两册和修改位置。
 
 第 874 批（03-05-05-03-04，固定基线）。[原基线读取](../../src/views/features/application/smart-bid/authoring/model/content-baseline-reader.ts#L71)在写入项目和基线参数前保护在途读取，仅接受原项目和基线两个约定条件。[修订索引](../../src/views/features/application/smart-bid/authoring/model/content-baseline-reader.ts#L103)持续核对原选版用途、阶段和基线，事实与要求另核[原宿主](../../src/views/features/application/smart-bid/authoring/model/content-baseline-reader.ts#L203)。[并发读取](../../tests/app/features/application/smart-bid/domain/content/readers/content-baseline-reader.test.ts#L339)验原请求未被覆盖、附加筛选零新增派发，[选版反例](../../tests/app/features/application/smart-bid/domain/content/readers/content-baseline-reader.test.ts#L359)验换项目、换基线和候选改为采用均失效。待项目服务方提供页 08–10 正式入口、原阶段基线及同版批准记录，再从商务与编制两端独立重开核版本和递交义务。
 
@@ -95,7 +95,7 @@
 
 仍待正式任务来源提供覆盖、登记准备与复验证据，签署方提供原选件及回执，渠道方提供接收凭据及截止结果。须在已发布版本独立重开，从问题与复验追到原操作及实件，并由服务验证跨实例防重。
 
-第 688 批（03-05-05-03-05，编制实例隔离）。[共用会话](../../src/views/features/application/smart-bid/authoring/model/content-authoring-host.ts#L76)从认证信息取得企业并在后续调用复核，页 11 原生和发布入口、页 12 制件及其他标书页共同消费。企业不经页面参数传入。[原生实例](../../src/views/features/application/smart-bid/authoring/model/content-authoring-host.ts#L126)按企业区分同一作者、应用、项目和草稿键。未保存输入先由原上下文处理，失效回调不能撤销保护。切换后新实例独立读项目与个人草稿。
+第 688 批（03-05-05-03-05，编制实例隔离）。[共用会话](../../src/views/features/application/smart-bid/authoring/model/content-authoring-host.ts#L77)从认证信息取得企业并在后续调用复核，页 11 原生和发布入口、页 12 制件及其他标书页共同消费。企业不经页面参数传入。[原生实例](../../src/views/features/application/smart-bid/authoring/model/content-authoring-host.ts#L128)按企业区分同一作者、应用、项目和草稿键。未保存输入先由原上下文处理，失效回调不能撤销保护。切换后新实例独立读项目与个人草稿。
 
 [两企业同键测试](../../tests/app/features/application/smart-bid/domain/content-authoring-host.test.ts#L528)另验加载中换企业不发业务查询、无企业不开草稿。[发布通知](../../tests/runtime/page-delivery/publication/project-publication-notices.test.ts#L193)复验不同应用的同键工具及版本指针。真实企业仍需各自证明正式草稿、候选、三版比对、采用回执和两册实件按原版本反查，隔离测试不代替正式采用。
 
@@ -103,7 +103,7 @@
 
 [已发布应用分派](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L42)仍缺这三页正式绑定。待发布方提供正式节点、工具、版本和场景，由商务与编制人凭独立会话按原项目、标段、轮次及基线重开。核补遗影响、递交义务、原请求和批准版，变更后再查固定事实实际取用。宿主失效验证不证明批准已办理。
 
-第 686 批（03-05-05-03-03，企业资源宿主）。页 04 主体委托、05 资源版本、06 用途授权和 07 调配在[调用准备](../../src/views/features/application/smart-bid/authoring/model/content-authoring-host.ts#L83)时固定认证企业，切换企业后原调用不能再创建实例。[页 05](../../src/views/features/application/smart-bid/authoring/ui/entry/content-review-target.ts#L209)同时核原资源，[页 07](../../src/views/features/application/smart-bid/authoring/ui/entry/content-review-target.ts#L113)核调配来源的原企业绑定。来源改指其他企业时，旧实例停止查占用。[资源反例](../../tests/app/features/application/smart-bid/domain/content/workspace/content-authoring-target.test.ts#L332)和[调配反例](../../tests/app/features/application/smart-bid/domain/content/workspace/content-authoring-target.test.ts#L354)覆盖准备后换企业、同会话换件及原来源未声明企业后改挂。
+第 686 批（03-05-05-03-03，企业资源宿主）。页 04 主体委托、05 资源版本、06 用途授权和 07 调配在[调用准备](../../src/views/features/application/smart-bid/authoring/model/content-authoring-host.ts#L84)时固定认证企业，切换企业后原调用不能再创建实例。[页 05](../../src/views/features/application/smart-bid/authoring/ui/entry/content-review-target.ts#L209)同时核原资源，[页 07](../../src/views/features/application/smart-bid/authoring/ui/entry/content-review-target.ts#L113)核调配来源的原企业绑定。来源改指其他企业时，旧实例停止查占用。[资源反例](../../tests/app/features/application/smart-bid/domain/content/workspace/content-authoring-target.test.ts#L332)和[调配反例](../../tests/app/features/application/smart-bid/domain/content/workspace/content-authoring-target.test.ts#L354)覆盖准备后换企业、同会话换件及原来源未声明企业后改挂。
 
 [应用分派](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L42)尚未接入上述四个准备函数。发布方须提供正式节点与工具、场景和版本证明，资源方提供当前选择、占用及释放凭据。按原版、用途决定、调配版分别查正式引用，重开核占用与释放，不能用宿主测试代替实际入口及服务验收。
 

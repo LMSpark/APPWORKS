@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/application/smart-bid/authoring/model/adoption/adopted-production-reader
  * 职责：以原采用及同版内容根证明准备正式制件输入。
+ * 边界：只接纳已提交的原采用，独立回读合并修订和册节点，不用后来的头修订替代。
+ * AI用途：制件前后复核原结果、采用引用和提交实核凭据，变更后停止交接。
  */
 import {inspectAdoptionRecovery} from '@/views/features/application/smart-bid/domain/content/adoption/adoption-recovery'
 import {CONTENT_ROOT_HASH_CONTRACT} from '@/views/features/application/smart-bid/domain/content/hashes/content-root-hash'
@@ -8,7 +10,9 @@ import {prepareProductionRequest} from '@/views/features/application/smart-bid/d
 import {readContentAdoption} from './content-adoption-reader'
 import {isRecord} from '@spark-appworks/spark-utils'
 
+/** 沿原请求、结果凭据和提交实核恢复采用时使用的参数组。 */
 type RecoveryInput=Parameters<typeof inspectAdoptionRecovery>
+/** 准备制件所需的请求、同版修订和证据参数，实际输出另行核验。 */
 type Production=Parameters<typeof prepareProductionRequest>
 
 /** 正式制件既需原责任域提交实核，也需本次独立读取同版修订和册节点。 */

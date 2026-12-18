@@ -17,7 +17,7 @@ import {buildFormalModels} from '../structured-config/catalog/structured-config-
 
 const app='D8490EC99436A8B9AFDE205BE3153802'
 vi.mock('@/platform-adapters/lowcode-http',()=>({lowcodeApi:{
-  session:{get:()=>({identity:{userId:'FINDINGS_FIXTURE_USER'},enterprise:{id:'ORG'}})},
+  session:{get:()=>({identity:{userId:'FINDINGS_FIXTURE_USER',enterpriseId:null},enterprise:{id:'ORG'}})},
   readRequestScope:()=>({token:'FINDINGS_FIXTURE_SESSION',headers:{'X-AppId':app}}),
 }}))
 

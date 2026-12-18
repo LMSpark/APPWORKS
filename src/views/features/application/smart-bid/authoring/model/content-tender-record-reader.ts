@@ -1,5 +1,8 @@
-/** @module app:views/features/application/smart-bid/authoring/model/content-tender-record-reader
+/**
+ * @module app:views/features/application/smart-bid/authoring/model/content-tender-record-reader
  * 职责：按固定引用读取同项目已核定的原文解析记录。
+ * 边界：限当前宿主的命名视图及原记录，不按标题检索替代版本。
+ * AI用途：核对原解析记录时保留查询和行证明，项目或来源失效后重新读取。
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {readTenderRecordReference} from '@/views/features/application/smart-bid/domain/content/references/baseline-tender-records'

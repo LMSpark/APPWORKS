@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/authoring/model/adoption/content-adoption-reader
  * 职责：读取原采用记录并对照固定请求。
  * 边界：只提供原记录读取证明，原子结果凭据及执行终结仍须原责任域核实。
+ * AI用途：按项目、候选、请求键、摘要与预演引用查原采用，区分未找到和已登记。
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
@@ -10,6 +11,7 @@ import {assertRegistrationViewRefreshable,matchesOriginalRegistrationScope} from
 import {hasCompleteSingleContentResult,readAdoptedContentRevision,type ContentRevisionReadHost} from '../content-revision-reader'
 import {readAdoptionSnapshot} from './content-adoption-snapshot-reader'
 
+/** 用候选修订、原请求键、请求摘要和预演引用约束同一笔采用。 */
 export type ContentAdoptionSelection=Readonly<{candidateRevisionId:string;requestKey:string;requestDigest:string;previewRef:string}>
 const parameters=['projectId','candidateRevisionId','requestKey'] as const
 const fields=['id',...parameters,'requestDigest','previewRef','mergeRevisionId','commitCheckRef']

@@ -39,6 +39,20 @@ it('reads the original approval by exact identity and refuses an unreadable auth
    checkedUses:[{id:'PRICE',useCheckRef:'USE'}]}],findings:[],assertCurrent:()=>{}})
   const review=await readContentReviewCoverage(selection,[coverage],readChecks)
   expect(review.complete).toBe(true)
+  const finding:{kind:'FILE';targetId:string;effectiveHash:string;id:string;severity:'BLOCK';status:'RESOLVED'|'OPEN'}=
+   {...target,id:'F',severity:'BLOCK',status:'RESOLVED'}
+  const checked={...await readChecks(),findings:[finding]}
+  const approvals=[coverage]
+  const verified=await readContentReviewCoverage(selection,approvals,async()=>checked)
+  expect(verified.complete).toBe(true)
+  finding.status='OPEN'
+  expect.soft(verified.assertCurrent).toThrow('CONTENT_REVIEW_COVERAGE_STALE')
+  finding.status='RESOLVED'
+  target.requiredUseIds.push('NEW')
+  expect.soft(verified.assertCurrent).toThrow('CONTENT_REVIEW_COVERAGE_STALE')
+  target.requiredUseIds.pop()
+  approvals.pop()
+  expect.soft(verified.assertCurrent).toThrow('CONTENT_REVIEW_COVERAGE_STALE')
   const unchecked=await readContentReviewCoverage(selection,[coverage],async()=>({...await readChecks(),completed:[]}))
   expect(unchecked.items[0]?.state).toBe('CHECK_REQUIRED')
   const blocked=await readContentReviewCoverage(selection,[coverage],async()=>({...await readChecks(),

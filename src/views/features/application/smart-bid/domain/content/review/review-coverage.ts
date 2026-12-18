@@ -2,14 +2,20 @@
  * @module app:views/features/application/smart-bid/domain/content/review/review-coverage
  * 职责：逐项比较动作45的本轮审定范围、原批准与阻断检查。
  * 边界：输入来自授权读取；只确定覆盖及差距，不批准或保存。
+ * AI用途：逐文件和栏位定位缺批准、版本变化、阻断和用途缺证。
  */
 import {snapshotReferenceIdentity as identity} from '../references/snapshot-reference-values'
 
+/** 用对象种类、身份和两项摘要区分的审定对象。 */
 type Target=Readonly<{kind:'FILE'|'FIELD';targetId:string;effectiveHash:string;versionHash:string}>
+/** 本轮须逐项核准用途的文件或栏位。 */
 type ReviewTarget=Target&Readonly<{requiredUseIds:readonly string[]}>
+/** 绑定原批准引用和受批版本的目标证据。 */
 type ApprovalEvidence=Target&Readonly<{approvalRef:string}>
+/** 当前版本检查引用、未决阻断及逐项用途凭据。 */
 type ReviewCheck=Target&Readonly<{checkRef:string;openBlockerIds:readonly string[];
  checkedUses:ReadonlyArray<Readonly<{id:string;useCheckRef:string}>>}>
+/** 逐目标的覆盖结果及未通过原因。 */
 type CoverageState='COVERED'|'NO_APPROVAL'|'CHANGED'|'CHECK_REQUIRED'|'BLOCKED'|'USE_CHECK_REQUIRED'
 const key=({kind,targetId}:Target)=>JSON.stringify([kind,targetId])
 const targetKinds=new Set(['FILE','FIELD'])

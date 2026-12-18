@@ -48,6 +48,14 @@ it('accepts complete zero findings and rejects findings from a different checker
   const request={projectId:'P',revisionId:'R',targets:[target],assertCurrent:()=>{}}
   const review=await readContentReviewCoverageFromFindings(host,request,{approvals:[],readCompleted:async()=>coverage})
   expect(review.items[0]?.state).toBe('BLOCKED')
+  coverage.completed.splice(0)
+  expect.soft(review.assertCurrent).toThrow('CONTENT_REVIEW_FINDINGS_STALE')
+  coverage.completed.push({...selection,kind:'FILE',targetId:'D',effectiveHash:target.effectiveHash,
+   versionHash:target.versionHash,checkRef:'CHECK',checkedUses:[]})
+  const pendingReview=readContentReviewCoverageFromFindings(host,request,{approvals:[],readCompleted:async()=>coverage})
+  request.revisionId='NEXT'
+  await expect.soft(pendingReview).rejects.toThrow('CONTENT_REVIEW_COVERAGE_STALE')
+  request.revisionId='R'
   const page=createBidFindingsScriptHost({...host.runtime,generation:1,isLoaded:true,destroyed:false},host,{readCoverage:async()=>coverage})
   const read=()=>page.invoke('bid.tasks.readFindings',{},new AbortController().signal)
   await expect(read()).resolves.toMatchObject({findings:[{id:'F',status:'OPEN'}]})
@@ -87,6 +95,13 @@ it('registers one issue identity across matching observations and requires posit
   checkedAt:'2026-11-18T10:00:00+08:00',finding,observations:[observation,earlier],assertCurrent}
  const prepared=await prepareReviewFindingRegistration(request,source)
  expect(prepared.record).toMatchObject({finding,evidenceRefs:['SOURCE-1','SOURCE-2']})
+ const changing=prepareReviewFindingRegistration(request,source)
+ observation.evidenceRef='REPLACED'
+ await expect.soft(changing).rejects.toThrow('REVIEW_FINDING_REGISTRATION_STALE')
+ expect.soft(prepared.assertCurrent).toThrow('REVIEW_FINDING_REGISTRATION_STALE')
+ observation.evidenceRef='SOURCE-2'
+ await expect.soft(prepareReviewFindingRegistration(request,{...source,checkedAt:'2026-02-30T10:00:00Z'}))
+  .rejects.toThrow('REVIEW_FINDING_REGISTRATION_SCOPE')
  expect((await prepareReviewFindingRegistration(request,{...source,observations:[earlier,observation]})).requestDigest)
   .toBe(prepared.requestDigest)
  await expect(prepareReviewFindingRegistration(request,{...source,observations:[{...observation,positionRef:'OTHER'}]}))
@@ -157,6 +172,14 @@ it('registers one issue identity across matching observations and requires posit
  expect(registered.assertCurrent).toThrow('BID_FINDINGS_PAGE_STALE')
  await expect(recover()).rejects.toThrow('REVIEW_FINDING_REGISTRATION_RESULT_SCOPE')
  expect(readRegistration).not.toHaveBeenCalled()
+ readRegistration.mockImplementationOnce(async()=>{
+  const selected={finding,observations:source.observations,assertCurrent}
+  queueMicrotask(()=>queueMicrotask(()=>{selected.observations=[]}))
+  return selected
+ })
+ await expect.soft(page.invoke('bid.tasks.registerFinding',{checkRef:'CHECK',requestKey:'Q3'},new AbortController().signal))
+  .rejects.toThrow('REVIEW_FINDING_REGISTRATION_STALE')
+ expect(readRegistration).toHaveBeenCalledOnce()
  expect(submitAction).toHaveBeenCalledOnce()
  }finally{ds.destroy()}
 })

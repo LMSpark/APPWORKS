@@ -42,8 +42,14 @@ export async function prepareRegisteredBidFinding(
   throw Error(error)
  const target=Object.freeze({kind,targetId,versionRef:targetVersionRef,effectiveHash})
  const selected=await readFindings(Object.freeze({projectId,target,checkRef,assertCurrent:assertCheck}))
+ const {finding,observations}=selected
+ const assertCurrent=()=>{
+  assertCheck();selected.assertCurrent()
+  if(selected.finding!==finding||selected.observations!==observations||selection.checkRef!==checkRef||
+   selection.requestKey!==requestKey||host.projectId!==projectId)throw Error('REVIEW_FINDING_REGISTRATION_STALE')
+ }
  return prepareReviewFindingRegistration({projectId,requestKey,target},{
-  ...selected,projectId,target,checkRef,ruleRef,authorityRef,reviewerId,checkedAt,assertCurrent:()=>{assertCheck();selected.assertCurrent()},
+  finding,observations,projectId,target,checkRef,ruleRef,authorityRef,reviewerId,checkedAt,assertCurrent,
  })
 }
 

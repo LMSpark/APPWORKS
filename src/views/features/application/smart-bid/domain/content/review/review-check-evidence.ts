@@ -2,12 +2,16 @@
  * @module app:views/features/application/smart-bid/domain/content/review/review-check-evidence
  * 职责：从原检查覆盖和核查问题投影动作45可消费的检查证据。
  * 边界：原检查读取负责权限及完整计数；空问题不能代替已完成覆盖。
+ * AI用途：将同目标的未结及待复验阻断问题交给审定比较。
  */
 import {snapshotReferenceIdentity as identity} from '../references/snapshot-reference-values'
 import type {compareReviewCoverage} from './review-coverage'
 
+/** 审定比较使用的目标检查及未决阻断清单。 */
 type Check=Parameters<typeof compareReviewCoverage>[0]['checks'][number]
+/** 尚未合并问题状态的原检查完成记录。 */
 type CompletedCheck=Omit<Check,'openBlockerIds'>
+/** 按目标和有效摘要关联的单条问题及处理状态。 */
 type Finding=Pick<Check,'kind'|'targetId'|'effectiveHash'>&Readonly<{
  id:string;severity:'BLOCK'|'CONFIRM'|'HINT';status:'OPEN'|'RESOLVED'|'WAIVED'|'STALE'
 }>

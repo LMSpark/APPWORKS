@@ -5,6 +5,7 @@
  * AI用途：按目标摘要和检查器摘要配对问题，单独确认检查是否完成。
  */
 import {buildDataViewKey,type DataViewFilterTree,type ViewMetadata} from '@spark-appworks/spark-data'
+import {canonicalSnapshotValue} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {matchesRegistrationBindings} from '../../../authority/original-registration-view'
 import type {ContentRevisionReadHost} from '../content-revision-reader'
@@ -28,7 +29,14 @@ export function selectedReviewFindingsView():ViewMetadata{
 }
 
 export async function readContentReviewFindings(host:ContentRevisionReadHost,selections:readonly FindingSelection[]){
- const {runtime,scenarioId,projectId,assertCurrent:assertHost}=host
+ const {runtime,scenarioId,projectId}=host
+ const fixed=selections.map(item=>key(item.targetHash,item.checkerHash))
+ const assertHost=()=>{
+  host.assertCurrent()
+  if(host.projectId!==projectId||host.runtime!==runtime||host.scenarioId!==scenarioId||
+   selections.length!==fixed.length||selections.some((item,i)=>key(item.targetHash,item.checkerHash)!==fixed[i]))
+   throw Error('CONTENT_REVIEW_FINDINGS_STALE')
+ }
  assertHost()
  if(!identity(scenarioId)||!identity(projectId)||selections.some(item=>!isDigest(item.targetHash)||!isDigest(item.checkerHash)))
   throw Error('CONTENT_REVIEW_FINDINGS_SCOPE')
@@ -79,7 +87,15 @@ export async function readFindingsForCompletedCoverage(host:ContentRevisionReadH
  const targetKey=(kind:string,targetId:string,selectionKey:string)=>JSON.stringify([kind,targetId,selectionKey])
  const byTarget=new Map(completed.map(item=>[targetKey(item.kind,item.targetId,key(item.targetHash,item.checkerHash)),item]))
  if(byTarget.size!==completed.length)throw Error('CONTENT_REVIEW_FINDINGS_SCOPE')
- const batch=await readContentReviewFindings({...host,assertCurrent:()=>{host.assertCurrent();source.assertCurrent()}},completed)
+ const {projectId,scenarioId,runtime}=host,{resolveAnchor}=source
+ const original=canonicalSnapshotValue(completed)
+ const assertCurrent=()=>{
+  host.assertCurrent();source.assertCurrent()
+  if(host.projectId!==projectId||host.scenarioId!==scenarioId||host.runtime!==runtime||source.projectId!==projectId||
+   source.revisionId!==revisionId||source.resolveAnchor!==resolveAnchor||canonicalSnapshotValue(source.completed)!==original||
+   canonicalSnapshotValue(completed)!==original)throw Error('CONTENT_REVIEW_FINDINGS_STALE')
+ }
+ const batch=await readContentReviewFindings({...host,assertCurrent},completed)
  batch.assertCurrent()
  const findings=batch.records.map((record):ReviewFinding=>{
   const {kind,targetId}=source.resolveAnchor(record['anchor'])

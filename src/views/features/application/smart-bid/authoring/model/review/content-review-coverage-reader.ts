@@ -6,6 +6,7 @@
  */
 import {compareReviewCoverage} from '@/views/features/application/smart-bid/domain/content/review/review-coverage'
 import {projectReviewChecks} from '@/views/features/application/smart-bid/domain/content/review/review-check-evidence'
+import {canonicalSnapshotValue} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import type {readApprovalCoverageEvidence} from './content-approval-coverage'
 import {readFindingsForCompletedCoverage} from './content-review-findings-reader'
@@ -40,10 +41,22 @@ export async function readContentReviewCoverage(selection:CoverageSelection,appr
   approval.assertCurrent()
   if(approval.projectId!==projectId)throw Error('CONTENT_REVIEW_COVERAGE_SCOPE')
  }
+ const original=canonicalSnapshotValue(targets)
+ const approved=canonicalSnapshotValue(proofs.map(item=>item.evidence))
  const current=await readChecks(Object.freeze({projectId,revisionId,targets}))
- const assertCurrent=()=>{selection.assertCurrent();current.assertCurrent();for(const approval of proofs)approval.assertCurrent()}
+ current.assertCurrent()
+ const evidence=()=>canonicalSnapshotValue([current.completed,current.findings])
+ const checked=evidence()
+ const assertCurrent=()=>{
+  selection.assertCurrent();current.assertCurrent()
+  for(const approval of proofs)approval.assertCurrent()
+  if(current.projectId!==projectId||current.revisionId!==revisionId)throw Error('CONTENT_REVIEW_CHECK_REVISION')
+  if(selection.projectId!==projectId||selection.revisionId!==revisionId||canonicalSnapshotValue(selection.targets)!==original||
+   approvals.length!==proofs.length||proofs.some((item,i)=>approvals[i]!==item||item.projectId!==projectId)||
+   canonicalSnapshotValue(proofs.map(item=>item.evidence))!==approved||evidence()!==checked)
+   throw Error('CONTENT_REVIEW_COVERAGE_STALE')
+ }
  assertCurrent()
- if(current.projectId!==projectId||current.revisionId!==revisionId)throw Error('CONTENT_REVIEW_CHECK_REVISION')
  const result=compareReviewCoverage({targets,approvals:proofs.flatMap(approval=>approval.evidence),
   checks:projectReviewChecks(current.completed,current.findings)})
  return Object.freeze({...result,assertCurrent})
@@ -54,9 +67,16 @@ export async function readContentReviewCoverageFromFindings(host:ContentRevision
  sources:Readonly<{approvals:readonly ApprovalProof[];readCompleted:(input:Readonly<{
   projectId:string;revisionId:string;targets:CoverageInput['targets']
  }>)=>Promise<CompletedCoverageSource>}>){
- const assertCurrent=()=>{host.assertCurrent();selection.assertCurrent()}
+ const {projectId,scenarioId,runtime}=host,{revisionId,targets:originalTargets}=selection,{approvals,readCompleted}=sources
+ const assertCurrent=()=>{
+  host.assertCurrent();selection.assertCurrent()
+  if(host.projectId!==projectId||host.scenarioId!==scenarioId||host.runtime!==runtime||selection.revisionId!==revisionId||
+   selection.targets!==originalTargets||sources.approvals!==approvals||sources.readCompleted!==readCompleted)
+   throw Error('CONTENT_REVIEW_COVERAGE_STALE')
+  if(selection.projectId!==projectId)throw Error('CONTENT_REVIEW_COVERAGE_SCOPE')
+ }
  assertCurrent()
- if(host.projectId!==selection.projectId)throw Error('CONTENT_REVIEW_COVERAGE_SCOPE')
+
  return readContentReviewCoverage({...selection,assertCurrent},sources.approvals,async input=>{
   const source=await sources.readCompleted(input)
   assertCurrent();source.assertCurrent()

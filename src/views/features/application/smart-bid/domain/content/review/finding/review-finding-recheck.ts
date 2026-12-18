@@ -2,14 +2,20 @@
  * @module app:views/features/application/smart-bid/domain/content/review/finding/review-finding-recheck
  * 职责：第44项按原问题版本、整改证据和复核权限固定本次复验决定。
  * 边界：只生成待登记决定，不关闭原问题或代写整改结果。
+ * AI用途：核对整改人、复核人、本版证据和豁免凭据，识别失效决定。
  */
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../../revision-snapshot-hash'
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
 
+/** 复验所属项目与原问题身份。 */
 type Scope=Readonly<{projectId:string;findingId:string}>
+/** 含对象种类、身份、版本及有效内容摘要的受检目标。 */
 export type ReviewFindingTarget=Readonly<{kind:'CONTENT'|'FILE'|'FIELD'|'PACKAGE'|'SUBMISSION'|'VALIDATION';targetId:string;versionRef:string;effectiveHash:string}>
+/** 绑定原目标与整改人的现行问题版本。 */
 type Finding=Scope&Readonly<{versionRef:string;target:ReviewFindingTarget;remediatorId:string;assertCurrent:()=>void}>
+/** 同一问题版下待复核目标的整改证据。 */
 type Evidence=Scope&Readonly<{findingVersionRef:string;target:ReviewFindingTarget;evidenceRef:string;assertCurrent:()=>void}>
+/** 限定复核人、权限、规则、独立性及豁免依据的处理结论。 */
 type Decision=Scope&Readonly<{
  findingVersionRef:string;target:ReviewFindingTarget;reviewerId:string;authorityRef:string;ruleRef:string
  outcome:'UNRESOLVED'|'CORRECTED'|'FALSE_POSITIVE'|'WAIVED';waiverRef:string|null;independenceRequired:boolean;assertCurrent:()=>void

@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1195 批（03-04-05-01，本地）。[运行计划](../../src/platform-adapters/data-space/assembler.ts#L318)一次读取模型列表，仅保留计划引用的正式定义快照，按同一份来源和嵌套字段编译。[命名视图配置后](../../src/platform-adapters/data-space/assembler.ts#L363)逐个绑定这些模型，不重读外部列表，缺表拒绝装配。[订单来源对照](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts#L114)覆盖稳定值、列表替换和清空、原地修改数组内容和字段别名、重复读取返回其他定义。原视图实际读取 A，重新装配才读取 B。使用本地数组，无来源目录请求，未验证实服企业资源归属。
+
 2026-12-17 第 825 批（03-04-05-01，本地）。[运行计划的视图配置](../../src/platform-adapters/data-space/assembler.ts#L379)在回调前记录表集合、实例、资源类型和资源 ID，绑定正式执行方前复核。[订单表对照](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts#L81)在配置视图期间替换资源 ID 或改成接口类型均拒绝并销毁候选数据集。小程序入口仍可配置命名视图。未证明服务端企业资源归属和版本有效性。
 
 03-04-05-03 本地联测。[双企业工单](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L393)复用同一页面、场景配置和模型引用，分别注入 A、B 的模型来源。禁用来源目录后，两个实例各自装配列表与详情，查询同键 K。A 选中详情，B 选中列表并保留草稿，B 详情只分派一次。两页销毁后，接单人及 A 分别重开，两视图均无旧选择及草稿，只有接单人看到分派。四次调用在正常确认时共九次查询，回执丢失时在释放前多一次原批核验，共十次查询。两种情况都只写一次。第 831 批按[视图原来源](../../packages/spark-data/src/tests/identity/scenario-model-identity.test.ts#L250)补验[重开后替换资源](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L487)。乙在详情再次编辑后，若共享表的资源标识被改成甲的来源，详情保存和列表读取均在发请求前拒绝。乙的后续草稿仍在，甲同键未变。夹具提供模型来源，按租户请求头分流，未证明正式版本生效、服务端绑定解析或服务端跨源拒绝。正式验收仍依赖[逐资源绑定](03-04-05-02-data-execution.md#03-04-05-02-01)。

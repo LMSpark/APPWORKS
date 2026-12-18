@@ -315,14 +315,14 @@ export class LowcodeDataSpaceAssembler {
    if (input.space.dataSpaceId !== plan.scenarioId || input.space.name !== plan.name && !plan.name.trim()) {
      throw new Error('RUNTIME_DATA_SET_PLAN_SPACE: 正式数据空间身份不匹配')
    }
-   const modelsById = new Map(input.models.map(model => [model.id, model]))
+   const modelsById = new Map<string, FormalModel>()
    const primaryKeys = new Map<string, Map<string, boolean>>()
    const resolveModel = indexFormalModels(input.models, plan.scenarioId)
    for (const planned of plan.models) {
-     const model = resolveModel(planned.id, planned.metaName)
-     if (!model) {
-       throw new Error(`RUNTIME_DATA_SET_PLAN_MODEL: ${planned.metaName} 正式模型身份不匹配`)
-     }
+     const model = structuredClone(resolveModel(planned.id, planned.metaName))
+     if (!model) throw new Error(`RUNTIME_DATA_SET_PLAN_MODEL: ${planned.metaName} 正式模型身份不匹配`)
+     // 只保留计划引用的定义。编译和视图配置后的绑定消费同一份模型及嵌套字段。
+     modelsById.set(planned.id, model)
      // 仅数据库表允许已登记的同义标签。接口与平台接口共享原生类型，但不能互换。
      if (planned.sourceType !== model.sourceType) {
        const declared = DataSpaceDesignApi.resolveTableResource({sourceName: model.sourceName, sourceType: planned.sourceType})
@@ -360,10 +360,10 @@ export class LowcodeDataSpaceAssembler {
    const dataSet = DataSet.fromJson(compiled.metadata)
    try {
      dataSet.setSharedHttpClient(this.http)
-     if (input.configureViews) configureRuntimeViews(dataSet, input.configureViews)
-     for (const model of input.models) {
-       const table = dataSet.getTable(model.metaName)
-       if (!table) continue
+     const configureViews = input.configureViews
+     if (configureViews) configureRuntimeViews(dataSet, configureViews)
+     // 计划中的模型必须找到对应表；缺失时由 bindFormalModel 拒绝整次装配。
+     for (const model of modelsById.values()) {
        this.bindFormalModel({dataSet, tableName: model.metaName, model})
      }
      this.bindOwnersAndValidate(dataSet, input)

@@ -111,7 +111,7 @@ describe('complete formal model schema and view output', () => {
    plan:{...plan,modelFields:plan.modelFields.map(field=>({...field,id:'OTHER'}))},space,models:[model],
   })).toThrow('RUNTIME_DATA_SET_PLAN_FIELD')
  })
- it('binds array rows while resolving a distinct view-field identity by formal field name', async () => {
+ it.each(['stable','replace','remove','items','field','reread'])('binds the original array and formal field through view setup (%s)', async mode => {
   const array = {...model, sourceType: '数组', raw: {items: '[{"rowid":"A"}]'}}
   const text=JSON.stringify({
    schemaVersion:1,kind:'spark.runtimeDataSetPlan',scenarioId:'SCENE',name:'订单正式空间',description:'',type:'数据源',
@@ -133,13 +133,32 @@ describe('complete formal model schema and view output', () => {
   })
   const plan=parseRuntimeDataSetPlanFile(text,'SCENE'),http=new NoRequest(),
    runtime=new DataSpaceRuntimeApi({http,readScope:()=>({token:'scope',headers:{}})})
-  const {dataSet}=new LowcodeDataSpaceAssembler(runtime,http).assembleRuntimePlan({plan,space,models:[array]})
+  const assembler=new LowcodeDataSpaceAssembler(runtime,http)
+  const models=[structuredClone(array)]
+  const other={...array,raw:{items:'[{"rowid":"B"}]'}}
+  let reads=0
+  const {dataSet}=assembler.assembleRuntimePlan({plan,space,
+   get models(){return ++reads>1&&mode==='reread'?[other]:models},
+   configureViews(){
+    if(mode==='replace')models.splice(0,1,other)
+    if(mode==='remove')models.length=0
+    if(mode==='items')models[0]!.raw.items=other.raw.items
+    if(mode==='field')models[0]!.fields[0]!.canonicalName='other'
+   },
+  })
   try {
    const view=dataSet.getView('QueryOrders','VIEW')
    expect(view?.primaryKey).toBe('orderId')
    await view?.loadFromServer()
    expect(view?.rows).toMatchObject([{orderId:'A'}])
+   expect(reads).toBe(1)
   } finally {dataSet.destroy()}
+  const next=assembler.assembleRuntimePlan({plan,space,models:[other]}).dataSet
+  try {
+   const reopened=next.getView('QueryOrders','VIEW')
+   await reopened?.loadFromServer()
+   expect(reopened?.rows).toMatchObject([{orderId:'B'}])
+  } finally {next.destroy()}
  })
  it('assembles a platform interface formal resource through the independent Plan owner', () => {
   const platformInterface = {...model, sourceType: '平台接口', sourceName: 'platform:orders'}

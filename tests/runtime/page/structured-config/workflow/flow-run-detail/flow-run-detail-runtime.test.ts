@@ -177,3 +177,38 @@ it('rejects a node refresh while the design document is loading', async () => {
   })
   await expect(prepareFlowRunDetailPage({runtime, wfid: 'WF-1', flowid: 'FM-1'})).rejects.toThrow()
 })
+
+it.each(['STATUS', 'SendNodeModelId', 'UserID', 'StepID', 'FlowID'])('withdraws a loaded graph after the original %s evidence changes', async field => {
+  const {runtime, steps, pending} = await createRuntime()
+  const graph = await prepareFlowRunDetailPage({runtime, wfid: 'WF-1', flowid: 'FM-1'})
+  const invalidate = vi.fn()
+  const stop = graph.observeHistory(invalidate)
+  try {
+    const source = field === 'STATUS' || field === 'SendNodeModelId' ? steps : pending
+    source.rows[0]![field] = 'changed'
+    source.events.emit('rowsChanged')
+    expect(invalidate).toHaveBeenCalledOnce()
+  } finally { stop() }
+})
+
+it('rejects a changed step value during the design document read even when the original result remains loaded', async () => {
+  const {runtime, steps} = await createRuntime()
+  await prepareFlowRunDetailPage({runtime, wfid: 'WF-1', flowid: 'FM-1'})
+  const document = runtime.getDataSet(FLOW_DESIGN_SCENARIO_ID)!.getView('FlowDesignDocument', 'document-FM-1')!
+  const refresh = document.refresh.bind(document)
+  vi.spyOn(document, 'refresh').mockImplementationOnce(async () => {
+    steps.rows[0]!['SendNodeModelId'] = 'N9'
+    return refresh()
+  })
+  await expect(prepareFlowRunDetailPage({runtime, wfid: 'WF-1', flowid: 'FM-1'})).rejects.toThrow()
+})
+
+it('checks the original waiting evidence between graph construction and subscription', async () => {
+  const {runtime, pending} = await createRuntime()
+  const graph = await prepareFlowRunDetailPage({runtime, wfid: 'WF-1', flowid: 'FM-1'})
+  pending.rows[0]!['NodeID'] = 'N2'
+  const invalidate = vi.fn()
+  const stop = graph.observeHistory(invalidate)
+  stop()
+  expect(invalidate).toHaveBeenCalledOnce()
+})

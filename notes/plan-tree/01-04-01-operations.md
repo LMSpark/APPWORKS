@@ -24,6 +24,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1126 批（01-04-01-02，本地验证）。工作包 18，FR-18-02、DX-15、AT-16。[运行图](../../src/platform-adapters/resources/system/workflow/manage/flow-run-detail/flow-run-detail-runtime.ts#L277)从设计图加载前开始核原步骤和待办可见字段，其他实例待办只核归属。[状态投影](../../tests/runtime/page/structured-config/workflow/flow-run-detail/flow-run-detail-graph-projection.test.ts#L24)只认正式文本键与完成值 1 或其文本，待办优先。[时序反例](../../tests/runtime/page/structured-config/workflow/flow-run-detail/flow-run-detail-runtime.test.ts#L181)验证装配中拒绝变化、订阅间隙补核和展示期撤图。办理入口仍独立核原步骤，图不证明历史执行版本。
+
 2026-12-18 第 1125 批（01-04-01-02，本地验证）。工作包 18，FR-18-02、DX-15、AT-16。[步骤钻取](../../src/platform-adapters/resources/system/workflow/manage/flow-run-detail/flow-run-detail-runtime.ts#L191)以原查询可证明属于本次节点、连线和状态范围的步骤键核缺行，逐行对账步骤状态、两次均可读的端点、参与人 ID 和办理状态。[挂载反例](../../tests/runtime/page/structured-config/workflow/flow-run-detail/flow-run-detail-step-table.test.ts#L194)覆盖总数自洽仍漏行、排序后缺行、状态变化和空节点。[人员对照](../../tests/runtime/page/structured-config/workflow/flow-run-detail/flow-run-detail-step-table.test.ts#L227)同名换键撤下派生明细，隐藏人员不从原行补出。历史执行修订、实际连线关联及日志三路正式查询仍须分别取证。
 
 2026-12-18 第 1124 批（01-04-01-03，本地验证）。工作包 18，FR-18-01、DX-16。[恢复会话](../../src/views/features/system/data-recovery/ui/data-recovery-session.ts#L157)按原应用、库和表保留已确认登记的只读接续，切表清提示不清待办，未决请求仍先核原次。[独立读取](../../src/views/features/system/data-recovery/ui/data-recovery-session.ts#L423)沿用提交时的查询输入，读取期间选择变化即拒收，重读成功只移除本范围待办。[页面切表](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts#L303)、[回执迟到](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts#L999)、[两应用同键](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts#L1033)及[切库再返回](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts#L1054)验证不串读、不重发。仅限同一存活的运行实例，冷重开及业务结果待正式取证。

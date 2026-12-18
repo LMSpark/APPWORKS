@@ -21,3 +21,12 @@ describe('flow run detail graph projection', () => {
     expect(view.rows[1]?.[FLOW_RUN_GRAPH_NODE_BADGE_FIELD]).toBeUndefined()
   })
 })
+it('does not coerce malformed statuses or node references into another graph badge', () => {
+  const badges = buildFlowRunGraphNodeBadges([
+    {STATUS: ['1'], SendNodeModelId: 'A'},
+    {STATUS: ' 1 ', SendNodeModelId: 'B'},
+    {STATUS: '1', SendNodeModelId: ['C'], ReceiveNodeModelId: ' D '},
+    {STATUS: 1, SendNodeModelId: 'E', ReceiveNodeModelId: 5},
+  ], [{NodeID: ['F']}, {NodeID: ' G '}, {NodeID: 'H'}])
+  expect(badges).toEqual({E: 'completed', H: 'waiting'})
+})

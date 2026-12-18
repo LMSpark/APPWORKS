@@ -105,7 +105,7 @@ export async function prepareFlowRunDetailPage(
     command.onStepReady?.(assertStep, invalidate => observeQuery(stepView, assertStep, invalidate))
   }
   const assertWaiting = captureHistory(waitingView, '待办')
-  const queries = new Map<DataView, () => void>([[stepView, assertSteps], [waitingView, assertWaiting]])
+  const queries = new Map<DataView, () => void>([[stepView, captureBadgeRows(stepView, assertSteps, wfid)], [waitingView, captureBadgeRows(waitingView, assertWaiting, wfid)]])
   const design = await prepareFlowDesignViews(command.runtime, flowid, {
     captureGraphQuery(view) {
       const file = view.tableName === 'FlowDesignDocument'
@@ -260,13 +260,38 @@ function observeQuery(view: DataView, check: () => void, invalidate: () => void)
   const stop = () => {
     active = false
     view.events.off('configChanged', changed)
+    view.events.off('rowsChanged', changed)
     view.events.off('requestStateChanged', changed)
     view.events.off('disposing', expired)
   }
   if (view.destroyed) {invalidate(); return () => {}}
   view.events.on('configChanged', changed)
+  view.events.on('rowsChanged', changed)
   view.events.on('requestStateChanged', changed)
   view.events.on('disposing', expired)
   changed()
   return stop
+}
+
+/** 图异步装配及展示期间，核对本次可读字段和原行。其他实例的待办只核归属。 */
+function captureBadgeRows(view: DataView, check: () => void, wfid: string): () => void {
+  const steps = view.tableName === STEP_MODEL
+  const fields = steps
+    ? ['rowid', 'WFOBJID', 'FlowID', 'WFMID', 'STATUS', 'StepState', 'SendNodeModelId', 'ReceiveNodeModelId', 'SendUserId', 'ReceiveUserId']
+    : ['rowid', 'wfid', 'WFOBJID', 'FlowID', 'StepID', 'NodeID', 'UserID']
+  const checks = view.rows.map(row => {
+    const visible = (field: string) => Object.hasOwn(row, field) && view.fieldAccess(row, field).read === 'visible'
+    const scope = steps || (visible('wfid') && row['wfid'] === wfid) ? fields : ['wfid']
+    const readable = scope.filter(visible)
+    const verify = readable.length ? view.captureReadRow(row, readable) : undefined
+    return () => {
+      verify?.()
+      if (scope.some(field => visible(field) !== readable.includes(field))) throw Error('流程图字段可见范围已变化')
+    }
+  })
+  return () => {
+    check()
+    if (checks.length !== view.rows.length) throw Error('流程图记录范围已变化')
+    for (const verify of checks) verify()
+  }
 }

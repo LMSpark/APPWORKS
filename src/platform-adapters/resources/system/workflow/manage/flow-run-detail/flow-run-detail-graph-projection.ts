@@ -19,11 +19,11 @@ export type FlowRunNodeBadge = 'completed' | 'waiting'
 export type FlowRunGraphNodeBadges = Readonly<Record<string, FlowRunNodeBadge>>
 
 function normalizeText(value: unknown): string {
-  return String(value ?? '').trim()
+  return typeof value === 'string' && value.trim() === value ? value : ''
 }
 
 function rowId(row: FlowRunDetailStepRow | FlowRunDetailWaitingRow): string {
-  return normalizeText(row['rowid'] ?? row['ROWID'])
+  return normalizeText(row['rowid'])
 }
 
 /** 推导节点已完成/待办集合，待办优先于已完成。 */
@@ -34,7 +34,7 @@ export function buildFlowRunGraphNodeBadges(
   const completed = new Set<string>()
   const waitingNodes = new Set<string>()
   for (const item of steps) {
-    if (normalizeText(item['STATUS']) !== '1') continue
+    if (item['STATUS'] !== '1' && item['STATUS'] !== 1) continue
     const send = normalizeText(item['SendNodeModelId'])
     const receive = normalizeText(item['ReceiveNodeModelId'])
     if (send) completed.add(send)
@@ -44,12 +44,12 @@ export function buildFlowRunGraphNodeBadges(
     const nodeId = normalizeText(item['NodeID'])
     if (nodeId) waitingNodes.add(nodeId)
   }
-  const badges: Record<string, FlowRunNodeBadge> = {}
+  const badges = new Map<string, FlowRunNodeBadge>()
   for (const id of completed) {
-    if (!waitingNodes.has(id)) badges[id] = 'completed'
+    badges.set(id, 'completed')
   }
-  for (const id of waitingNodes) badges[id] = 'waiting'
-  return badges
+  for (const id of waitingNodes) badges.set(id, 'waiting')
+  return Object.fromEntries(badges)
 }
 
 /** 将徽标字段写入节点行（仅内存展示，不提交）。 */
@@ -57,7 +57,7 @@ export function applyFlowRunGraphNodeBadges(nodeView: DataView, badges: FlowRunG
   for (const row of nodeView.rows) {
     if (!isRecord(row)) continue
     const id = rowId(row)
-    const badge = badges[id]
+    const badge = id && Object.hasOwn(badges, id) ? badges[id] : undefined
     if (badge) row[NODE_BADGE_FIELD] = badge
     else Reflect.deleteProperty(row, NODE_BADGE_FIELD)
   }

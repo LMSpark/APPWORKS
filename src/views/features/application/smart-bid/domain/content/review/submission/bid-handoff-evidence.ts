@@ -1,15 +1,20 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence
  * 职责：第59项核本轮实际签收，按固定事项版本交接后续责任。
+ * 边界：原版签收只覆盖对应事项和接收方，换版须重新签收。
+ * AI用途：检查未结事项的跟踪人、期限和同版签收依据。
  */
 import {readDecisionTime} from '../../decision-time'
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
 
+/** 责任移交所属项目、标段、轮次与阶段。 */
 type Scope=Readonly<{projectId:string;lotId:string;roundId:string;stageId:string}>
+/** 含原责任人、接收方、遗留问题和期限的版本化事项。 */
 type Item=Readonly<{
  id:string;versionRef:string;originalAssigneeId:string;receiverId:string;openIssueRefs:readonly string[]
  followupRef:string|null;nextDueAt:string|null
 }>
+/** 指定事项版本和接收方的签收或退回凭据。 */
 type Receipt=Scope&Readonly<{
  itemId:string;versionRef:string;receiverId:string;taskReceiptRef:string;state:'ACCEPTED'|'RETURNED'
  assertCurrent:()=>void
@@ -24,11 +29,15 @@ export function assessBidHandoff(scope:Scope,source:Readonly<{
  for(const receipt of receipts)receipt.assertCurrent()
  const fields=['projectId','lotId','roundId','stageId','itemId','versionRef','receiverId','taskReceiptRef','state'] as const
  const original=receipts.map(receipt=>fields.map(field=>receipt[field]))
+ const inventory=()=>JSON.stringify([scope.projectId,scope.lotId,scope.roundId,scope.stageId,
+  source.items.map(item=>[item.id,item.versionRef,item.originalAssigneeId,item.receiverId,
+   [...item.openIssueRefs].sort(),item.followupRef,item.nextDueAt])])
+ const originalItems=inventory()
  const assertCurrent=()=>{
   source.assertCurrent()
   for(const receipt of receipts)receipt.assertCurrent()
   const current=source.receipts
-  if(current.length!==receipts.length||receipts.some((receipt,index)=>current[index]!==receipt||
+  if(inventory()!==originalItems||current.length!==receipts.length||receipts.some((receipt,index)=>current[index]!==receipt||
    fields.some((field,position)=>receipt[field]!==original[index]?.[position])))throw Error('BID_HANDOFF_SCOPE')
  }
  const keys=['projectId','lotId','roundId','stageId'] as const

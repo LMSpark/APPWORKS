@@ -1,13 +1,18 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/review/submission/tender-outcome-evidence
  * 职责：第58项按主体和轮次固定可证的正式阶段结果，保留更正前的原记录。
+ * 边界：只依据原件和明确的更正关系，阶段结果不能反推原递交。
+ * AI用途：区分推荐、最终结果和轮次终止，追踪更正及关联通知。
  */
 import {parseDecisionTime} from '../../decision-time'
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
 import type {projectTenderFollowupNotices} from '../../references/followup/tender-followup-notice'
 
+/** 项目、标段、轮次、阶段及投标主体组成的结果范围。 */
 type Scope=Readonly<{projectId:string;lotId:string;roundId:string;stageId:string;subjectId:string}>
+/** 投标主体的资格、推荐及中标结果类别。 */
 type SubjectOutcome='QUALIFIED'|'DISQUALIFIED'|'RECOMMENDED'|'AWARDED'|'NOT_AWARDED'
+/** 主体结果或轮次终止的正式原件与更正引用。 */
 type Event=Omit<Scope,'subjectId'>&Readonly<{
  eventRef:string;issuerRef:string;documentVersionId:string;eventAt:string;knownAt:string
  supersedesRef:string|null;assertCurrent:()=>void
@@ -19,7 +24,16 @@ export function projectTenderOutcome(scope:Scope,source:Readonly<{
  knownAt:string;officialEvents:readonly Event[];assertCurrent:()=>void
 }>){
  const events=[...source.officialEvents]
- const assertCurrent=()=>{source.assertCurrent();for(const event of events)event.assertCurrent()}
+ const identityText=()=>JSON.stringify([scope.projectId,scope.lotId,scope.roundId,scope.stageId,scope.subjectId,source.knownAt,
+  events.map(e=>[e.projectId,e.lotId,e.roundId,e.stageId,e.subjectId,e.eventRef,e.issuerRef,e.documentVersionId,
+   e.eventAt,e.knownAt,e.supersedesRef,e.kind])])
+ const original=identityText()
+ const assertCurrent=()=>{
+  source.assertCurrent()
+  for(const event of events)event.assertCurrent()
+  if(source.officialEvents.length!==events.length||events.some((event,i)=>source.officialEvents[i]!==event)||
+   identityText()!==original)throw Error('TENDER_OUTCOME_SCOPE')
+ }
  assertCurrent()
  const fields=['projectId','lotId','roundId','stageId'] as const
  if(![...fields.map(key=>scope[key]),scope.subjectId].every(identity))throw Error('TENDER_OUTCOME_SCOPE')
@@ -75,7 +89,12 @@ export function linkTenderOutcomeFollowup(outcome:ReturnType<typeof projectTende
  notices:ReturnType<typeof projectTenderFollowupNotices>,link:Readonly<{
  outcomeEventRef:string;noticeId:string;noticeDigest:string;linkRef:string;assertCurrent:()=>void
  }>){
- const assertCurrent=()=>{outcome.assertCurrent();notices.assertCurrent();link.assertCurrent()}
+ const {outcomeEventRef,noticeId,noticeDigest,linkRef}=link
+ const assertCurrent=()=>{
+  outcome.assertCurrent();notices.assertCurrent();link.assertCurrent()
+  if(link.outcomeEventRef!==outcomeEventRef||link.noticeId!==noticeId||link.noticeDigest!==noticeDigest||link.linkRef!==linkRef)
+   throw Error('TENDER_OUTCOME_FOLLOWUP_SCOPE')
+ }
  assertCurrent()
  const fields=['projectId','lotId','roundId','stageId','subjectId'] as const
  if(fields.some(field=>outcome[field]!==notices[field])||

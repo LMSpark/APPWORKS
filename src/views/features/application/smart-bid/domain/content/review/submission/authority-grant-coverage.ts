@@ -1,12 +1,16 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/review/submission/authority-grant-coverage
  * 职责：第27项按办理和获知时点核已有登记委托链的代表权。
+ * 边界：仅判断原委托链对指定办理的覆盖，个人入口与服务授权另核。
+ * AI用途：按办理时点与获知时点检查代表人、动作、对象及撤销版本。
  */
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
 import {canonicalSnapshotValue} from '../../revision-snapshot-hash'
 import {parseGrantTime as time,type prepareAuthorityGrantDecision} from './authority-grant-decision'
 
+/** 供代表权判断的原委托决定记录。 */
 type Grant=Awaited<ReturnType<typeof prepareAuthorityGrantDecision>>['record']
+/** 附登记版本与有效性检查的委托依据。 */
 type Version=Readonly<{versionId:string;record:Grant;assertCurrent:()=>void}>
 /** 按原版本链核指定事项，旧版不覆盖查明已生效的撤销。 */
 export function checkRegisteredAuthorityGrant(input:Readonly<{
@@ -23,9 +27,12 @@ export function checkRegisteredAuthorityGrant(input:Readonly<{
   return canonicalSnapshotValue(versions.map(({versionId,record})=>[versionId,record]))
  }
  const original=chain()
+ const requested={...input}
+ const fields=['enterpriseId','grantId','representativeId','projectId','action','objectRef','actionAt','knownAt'] as const
  const assertCurrent=()=>{
   source.assertCurrent()
   if(chain()!==original)throw Error('AUTHORITY_GRANT_VERSION_CHAIN')
+  if(fields.some(key=>input[key]!==requested[key]))throw Error('AUTHORITY_GRANT_SCOPE')
  }
  const {enterpriseId,grantId,representativeId,projectId,action,objectRef}=input
  if(![enterpriseId,grantId,representativeId,action,objectRef].every(identity)||projectId!==null&&!identity(projectId))

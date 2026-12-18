@@ -16,6 +16,12 @@ it('keeps opening and admissibility independent and binds each to the original o
   .toMatchObject({opening:{state:'OPENED'},admissibility:{state:'EXCLUDED'}})
  expect(()=>projectSubmissionOpeningDisposition(scope,{knownAt:at('14'),records:[{...opening,objectRef:'OTHER'}],assertCurrent}))
   .toThrow('SUBMISSION_DISPOSITION_SCOPE')
+ const records:Parameters<typeof projectSubmissionOpeningDisposition>[1]['records'][number][]=[opening]
+ const assess=()=>projectSubmissionOpeningDisposition(scope,{knownAt:at('14'),records,assertCurrent})
+ const prior=assess()
+ records.push({...opening,eventRef:'FAILED',state:'OPEN_FAILED'})
+ expect.soft(prior.assertCurrent).toThrow('SUBMISSION_DISPOSITION_SCOPE')
+ expect(assess().opening.state).toBe('PENDING_CONFLICT')
  const wrongStage={...opening,state:'EXCLUDED'} as unknown as typeof opening
  expect(()=>projectSubmissionOpeningDisposition(scope,{knownAt:at('14'),records:[wrongStage],assertCurrent}))
   .toThrow('SUBMISSION_DISPOSITION_STAGE')

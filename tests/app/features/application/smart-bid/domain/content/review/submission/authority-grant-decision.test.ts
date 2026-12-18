@@ -28,6 +28,13 @@ it('binds a revocation to its authority, affected scope and original version',as
   .toBe(prepared.requestDigest)
  await expect(prepareAuthorityGrantDecision({...request,expectedVersion:null},source)).rejects.toThrow('AUTHORITY_GRANT_SCOPE')
  await expect(prepareAuthorityGrantDecision(request,{...source,enterpriseId:'OTHER'})).rejects.toThrow('AUTHORITY_GRANT_SCOPE')
+ const changed=prepareAuthorityGrantDecision(request,source)
+ source.actions.push('SIGN')
+ await expect.soft(changed).rejects.toThrow('AUTHORITY_GRANT_SCOPE')
+ expect.soft(prepared.assertCurrent).toThrow('AUTHORITY_GRANT_SCOPE')
+ source.actions.pop()
+ source.actions.reverse()
+ prepared.assertCurrent()
  const earlier='2026-11-18T09:00:00+08:00'
  const first={...request,expectedVersion:null,intent:'REGISTER' as const,decisionRef:'FIRST'}
  const registered=await prepareAuthorityGrantDecision(first,{...source,...first,effectiveAt:earlier,knownAt:earlier})
@@ -39,7 +46,14 @@ it('binds a revocation to its authority, affected scope and original version',as
   objectVersion:'PACK-V1',objectHash:'a'.repeat(64),positionRef:'SEAL'}
  const signatureBasis={...signature,requirementRef:'RULE',coverageRef:'COVERAGE',approved:true,assertCurrent:()=>{}}
  const permitted={...evidence,versions:[{...versions[0]!,record:{...registered.record,actions:['SIGN']}},versions[1]!]}
+ const grant=checkRegisteredAuthorityGrant(scope,evidence)
+ scope.actionAt=source.knownAt
+ expect.soft(grant.assertCurrent).toThrow('AUTHORITY_GRANT_SCOPE')
+ scope.actionAt=earlier
  const signing=await prepareSignatureRequest(signature,signatureBasis,permitted)
+ signature.positionRef='OTHER'
+ expect.soft(signing.assertCurrent).toThrow('BID_SIGNATURE_TARGET_SCOPE')
+ signature.positionRef='SEAL'
  const originalSigning={...signature,requestDigest:signing.requestDigest}
  const signReceipt={request:originalSigning,state:'SIGNED' as const,operationRef:'OP',signatureRecordId:'SIG',
   signedObjectRef:'SIGNED-PACK',signedObjectHash:'c'.repeat(64),assertCurrent:evidence.assertCurrent}
@@ -51,6 +65,10 @@ it('binds a revocation to its authority, affected scope and original version',as
   request:{...originalSigning,objectVersion:'OTHER'},
  })})).rejects.toThrow('BID_SIGNATURE_RECOVERY_SCOPE')
  expect(signing.record).toMatchObject({authorityVersionId:'V1',objectVersion:'PACK-V1',positionRef:'SEAL'})
+ const proof=await recoverSignatureRequest(originalSigning,{...evidence,lookup:async()=>signReceipt})
+ signReceipt.signedObjectRef='REPLACEMENT'
+ expect.soft(proof.assertCurrent).toThrow('BID_SIGNATURE_RECOVERY_RECEIPT')
+ signReceipt.signedObjectRef='SIGNED-PACK'
  const signRow={...originalSigning,objectKind:'PACKAGE' as 'PACKAGE'|'FILE',id:'SIG',state:'SIGNED',operationRef:'OP',signedObjectRef:'SIGNED-PACK',
   signedObjectHash:signReceipt.signedObjectHash,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}
  const signatures=DataSet.fromJson({scenarioId:'S',tables:{SignatureRecord:{
@@ -175,6 +193,9 @@ it('binds a revocation to its authority, affected scope and original version',as
   .resolves.toMatchObject({status:'REJECTED',decisionRef:'REJECT'})
  await expect(lookup({...result,record:{...result.record,representativeId:'OTHER'}})).rejects.toThrow('AUTHORITY_GRANT_REGISTRATION_SCOPE')
  const recovered=await lookup(result)
+ result.versionId='V3'
+ expect.soft(recovered.assertCurrent).toThrow('AUTHORITY_GRANT_REGISTRATION_SCOPE')
+ result.versionId='V2'
  expect(recovered).toMatchObject({status:'REGISTERED',versionId:'V2',record:prepared.record})
  const row={id:'V2',...original,status:'REGISTERED',versionId:'V2',decisionRef:request.decisionRef,decisionRecord:prepared.record}
  const scenarioViews=authorityScenarioViews({AuthorityGrant:'id',ResourceVersion:'id',ResourceUseDecision:'id'})
@@ -271,10 +292,11 @@ it.each(['revoke','replace','scope','unchanged','actionText','objectText'])('签
  if(mode==='unchanged'){
   const prepared=await pending
   expect(prepared.record.authorityVersionId).toBe('V1')
+  const selected={selectionRef:'SIGN',request:input,basis,authority:evidence}
   const submitAction=vi.fn(async()=>({receiptRef:'SIGNED'}))
   const runtime={resolveView:()=>undefined,generation:1,isLoaded:true,destroyed:false}
   const page=createContentSubmissionScriptHost(runtime,{projectId:'P',scenarioId:'S',assertCurrent},{
-   readSignatureSelection:async()=>({selectionRef:'SIGN',request:input,basis,authority:evidence}),submitAction,
+   readSignatureSelection:async()=>selected,submitAction,
   })
   const invoke=(signal:AbortSignal)=>page.invoke('content.submission.submitSignature',{selectionRef:'SIGN'},signal)
   const cancelled=new AbortController()
@@ -289,6 +311,12 @@ it.each(['revoke','replace','scope','unchanged','actionText','objectText'])('签
   await expect.soft(replaced).rejects.toThrow()
   expect.soft(submitAction).not.toHaveBeenCalled()
   input.requestKey='SIGN-1'
+  const moved=invoke(signal)
+  await Promise.resolve()
+  selected.basis={...basis,approved:false}
+  await expect.soft(moved).rejects.toThrow('SUBMISSION_PAGE_SIGNATURE_SCOPE')
+  expect.soft(submitAction).not.toHaveBeenCalled()
+  selected.basis=basis
   const signed=await invoke(signal)
   expect.soft(submitAction).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({operationId:'46',requestKey:'SIGN-1'}),signal)
   runtime.generation++

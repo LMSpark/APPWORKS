@@ -1,13 +1,18 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/review/submission/signature-request
  * 职责：动作46核同版待签对象、签署位置及代表权，生成待办理请求。
+ * 边界：签署请求、回执与签后实件分别确认。
+ * AI用途：将待签文件或包、签署位置、批准及委托版本绑定到原请求。
  */
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../../revision-snapshot-hash'
 import {checkRegisteredAuthorityGrant} from './authority-grant-coverage'
 
+/** 指定项目、对象种类、版本、摘要和签署位置的待签对象。 */
 type Target=Readonly<{projectId:string;objectKind:'FILE'|'PACKAGE';objectRef:string;objectVersion:string;objectHash:string;positionRef:string}>
+/** 限定签署人、企业、委托、原请求键与时点的签署输入。 */
 type Request=Target&Readonly<{requestKey:string;enterpriseId:string;signerRef:string;grantId:string;actionAt:string;knownAt:string}>
+/** 原要求、审定覆盖及本版批准依据。 */
 type Basis=Target&Readonly<{requirementRef:string;coverageRef:string;approved:boolean;assertCurrent:()=>void}>
 const targetKeys=['projectId','objectKind','objectRef','objectVersion','objectHash','positionRef'] as const
 
@@ -27,7 +32,9 @@ export async function prepareSignatureRequest(input:Request,basis:Basis,source:P
   authorityVersionId:grant.versionId,authorityDecisionRef:grant.decisionRef})
  const assertCurrent=()=>{
   basis.assertCurrent();grant.assertCurrent()
-  if(targetKeys.some(key=>basis[key]!==record[key])||basis.requirementRef!==record.requirementRef||
+  if(targetKeys.some(key=>basis[key]!==record[key]||input[key]!==record[key])||basis.requirementRef!==record.requirementRef||
+   input.requestKey!==requestKey||input.enterpriseId!==enterpriseId||input.signerRef!==signerRef||input.grantId!==grantId||
+   input.actionAt!==actionAt||input.knownAt!==knownAt||
    basis.coverageRef!==record.coverageRef||basis.approved!==true)throw Error('BID_SIGNATURE_TARGET_SCOPE')
  }
  const requestDigest=await hashCanonicalSnapshotText(canonicalSnapshotValue(['spark-bid.signature-request/1',record]))
@@ -35,7 +42,9 @@ export async function prepareSignatureRequest(input:Request,basis:Basis,source:P
  return Object.freeze({record,requestDigest,assertCurrent})
 }
 
+/** 按原对象、签署人、请求键及摘要定位的签署请求。 */
 type OriginalSignature=Target&Readonly<{signerRef:string;requestKey:string;requestDigest:string}>
+/** 签后对象与签署凭据、未生效终结或办理中及未知状态。 */
 type SignatureResult=Readonly<{request:OriginalSignature;assertCurrent:()=>void}>&(
  Readonly<{state:'UNKNOWN'|'IN_PROGRESS'}>|
  Readonly<{state:'NOT_EFFECTIVE';terminalRef:string}>|
@@ -52,10 +61,18 @@ export async function recoverSignatureRequest(input:OriginalSignature,source:Rea
   ![request.objectHash,request.requestDigest].every(hash=>/^[a-f0-9]{64}$/u.test(hash)))throw Error('BID_SIGNATURE_RECOVERY_SCOPE')
  source.assertCurrent()
  const result=await source.lookup(request)
+ const status=result?.state
+ const terminal=result?.state==='NOT_EFFECTIVE'?result.terminalRef:undefined
+ const signed=result?.state==='SIGNED'?{...result}:undefined
  const assertCurrent=()=>{
   source.assertCurrent()
   result?.assertCurrent()
-  if(result&&recoveryKeys.some(key=>result.request[key]!==request[key]))throw Error('BID_SIGNATURE_RECOVERY_SCOPE')
+  if(recoveryKeys.some(key=>input[key]!==request[key]||result&&result.request[key]!==request[key]))
+   throw Error('BID_SIGNATURE_RECOVERY_SCOPE')
+  if(result?.state!==status||result?.state==='NOT_EFFECTIVE'&&result.terminalRef!==terminal||
+   result?.state==='SIGNED'&&(result.operationRef!==signed?.operationRef||result.signatureRecordId!==signed.signatureRecordId||
+    result.signedObjectRef!==signed.signedObjectRef||result.signedObjectHash!==signed.signedObjectHash))
+   throw Error('BID_SIGNATURE_RECOVERY_RECEIPT')
  }
  assertCurrent()
  if(result===undefined)return Object.freeze({state:'UNKNOWN' as const,assertCurrent})

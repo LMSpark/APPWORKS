@@ -1,14 +1,20 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/review/submission/submission-receipt-effects
  * 职责：将第53项已配对事件及适用规则判定交给第54项截止对账。
+ * 边界：按已知来源和规则决定计算，渠道事件不直接等于递交生效。
+ * AI用途：把收件、替换或撤回判定交给截止对账并追溯每项来源。
  */
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
 import type {pairOriginalChannelReceipt} from './channel-receipt-pairing'
 import {reconcileSubmissionDeadline,parseSubmissionReconciliationTime as time} from '../submission-reconciliation'
 
+/** 已归并取得来源的渠道事件及配对结果。 */
 type Receipt=ReturnType<typeof pairOriginalChannelReceipt>
+/** 指定截止点、获知时点和应交事项的对账参数。 */
 type DeadlineInput=Parameters<typeof reconcileSubmissionDeadline>[0]
+/** 纳入截止对账的单项递交效力事件。 */
 type Effect=DeadlineInput['effects'][number]
+/** 具备原规则和有效性证明的渠道效力判断。 */
 type Decision=Omit<Effect,'knownAt'|'kind'>&Readonly<{
  knownAt:string;ruleRef:string;assertCurrent:()=>void
 }>&(Readonly<{kind:'RECEIVED'|'WITHDRAWN'}>|Readonly<{kind:'REPLACED';priorAttemptRef:string}>)

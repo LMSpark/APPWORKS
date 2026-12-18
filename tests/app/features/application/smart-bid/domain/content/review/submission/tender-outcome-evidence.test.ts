@@ -15,6 +15,15 @@ it('retains recommendations and prior results while limiting corrections to thei
  expect(()=>assess('2026-12-01T13:00:00+08:00',[award,{...correction,knownAt:'2026-11-31T12:00:00+08:00'}]))
   .toThrow('TENDER_OUTCOME_TIME')
  expect(()=>assess(at('12'),[{...award,knownAt:at('09')}])).toThrow('TENDER_OUTCOME_TIME')
+ const events=[award]
+ const current=assess(at('12'),events)
+ award.documentVersionId='OTHER'
+ expect.soft(current.assertCurrent).toThrow('TENDER_OUTCOME_SCOPE')
+ award.documentVersionId='DOC1'
+ const revised=[award,correction]
+ const later=assess(at('12'),revised)
+ revised.pop()
+ expect.soft(later.assertCurrent).toThrow('TENDER_OUTCOME_SCOPE')
  expect(assess(at('09'),[recommendation,award,correction])).toMatchObject({subjectState:'RECOMMENDED'})
  expect(assess(at('11'),[recommendation,award,correction])).toMatchObject({subjectState:'AWARDED'})
  expect(assess(at('12'),[recommendation,award,correction])).toMatchObject({

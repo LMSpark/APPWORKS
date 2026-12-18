@@ -301,6 +301,9 @@ it.each(['unknown','returned','removed','receiver','version','unchanged'])('ç§»ä
  }
  const result=compare()
  expect(result.items[0]).toMatchObject({acceptanceReceiptRef:'R2',trackingAssigneeId:'FINANCE'})
+ item.openIssueRefs.push('OTHER')
+ expect.soft(result.assertCurrent).toThrow('BID_HANDOFF_SCOPE')
+ item.openIssueRefs.pop()
  if(mode==='returned')Reflect.set(latest,'state','RETURNED')
  if(mode==='removed')source.receipts.length=0
  if(mode==='receiver')latest.receiverId='OTHER'

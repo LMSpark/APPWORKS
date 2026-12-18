@@ -6,6 +6,7 @@
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
+import {capturePageSelection} from '../../../authority/original-registration-view'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {recoverSubmissionAttempt} from '@/views/features/application/smart-bid/domain/content/review/submission-attempt-recovery'
@@ -158,32 +159,26 @@ export function createContentSubmissionScriptHost<Runtime extends Pick<PageRunti
      throw Error('SUBMISSION_PAGE_SIGNATURE_SCOPE')
     return readOriginalSignatureRequest({...host,assertCurrent:()=>{assertCurrent();selected.assertCurrent()}},selected.request)
    }
-   if(name==='content.submission.prepareSignature'&&sources.readSignatureSelection){
-    const {selectionRef}=input
-    if(!identity(selectionRef))throw Error('SUBMISSION_PAGE_SIGNATURE_SCOPE')
-    assertCurrent()
-    const selected=await sources.readSignatureSelection(selectionRef,signal)
-    assertCurrent()
-    if(selected.selectionRef!==selectionRef||selected.request.projectId!==projectId)
+   if((name==='content.submission.prepareSignature'||name==='content.submission.submitSignature')&&sources.readSignatureSelection){
+    const {selectionRef}=input,{readSignatureSelection}=sources
+    if(!identity(selectionRef)||name==='content.submission.submitSignature'&&!submitAction)
      throw Error('SUBMISSION_PAGE_SIGNATURE_SCOPE')
+    assertCurrent()
+    const selected=await readSignatureSelection(selectionRef,signal)
+    const matches=capturePageSelection(selected)
+    const assertSelection=()=>{
+     assertCurrent()
+     if(!matches()||sources.readSignatureSelection!==readSignatureSelection||input['selectionRef']!==selectionRef||
+      scope.projectId!==projectId||scope.scenarioId!==host.scenarioId||selected.selectionRef!==selectionRef||
+      selected.request.projectId!==projectId)throw Error('SUBMISSION_PAGE_SIGNATURE_SCOPE')
+    }
+    assertSelection()
     const prepared=await prepareSignatureRequest(selected.request,selected.basis,selected.authority)
-    assertCurrent()
-    return Object.freeze({...prepared,assertCurrent:()=>{assertCurrent();prepared.assertCurrent()}})
-   }
-   if(name==='content.submission.submitSignature'&&sources.readSignatureSelection&&sources.submitAction){
-    const {selectionRef}=input
-    if(!identity(selectionRef))throw Error('SUBMISSION_PAGE_SIGNATURE_SCOPE')
-    assertCurrent()
-    const selected=await sources.readSignatureSelection(selectionRef,signal)
-    assertCurrent()
-    if(selected.selectionRef!==selectionRef||selected.request.projectId!==projectId)
-     throw Error('SUBMISSION_PAGE_SIGNATURE_SCOPE')
-    const prepared=await prepareSignatureRequest(selected.request,selected.basis,selected.authority)
+    assertSelection()
+    if(name==='content.submission.prepareSignature')
+     return Object.freeze({...prepared,assertCurrent:()=>{assertSelection();prepared.assertCurrent()}})
     return submit(prepared,{operationId:'46',requestKey:prepared.record.requestKey,
-     prompt:'办理签署',inputs:{record:prepared.record}},()=>{
-     if(selected.selectionRef!==selectionRef||selected.request.requestKey!==prepared.record.requestKey)
-      throw Error('SUBMISSION_PAGE_SIGNATURE_SCOPE')
-    })
+     prompt:'办理签署',inputs:{record:prepared.record}},assertSelection)
    }
    if(name==='content.submission.preparePaperPacking'&&sources.readPaperPackingSelection){
     const {selectionRef}=input

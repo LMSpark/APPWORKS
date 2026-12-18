@@ -1,15 +1,20 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/review/submission/channel-receipt-pairing
  * 职责：第53项将接收方回执配回原办理，保留原事件与各取得来源。
+ * 边界：多笔候选无法唯一配对时保留待核，收件效力另行判断。
+ * AI用途：按原渠道、操作和对象引用区分递交及撤回回执。
  */
 import {parseDecisionTime} from '../../decision-time'
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
 
+/** 回执和原办理必须一致的项目、标段、主体和渠道。 */
 type Scope=Readonly<{projectId:string;lotId:string;subjectId:string;channelId:string}>
+/** 含事件与获知时点、来源及对应操作的渠道记录。 */
 type Receipt=Scope&Readonly<{
  eventRef:string;sourceRef:string;kind:'RECEIVED'|'REJECTED'|'WITHDRAWAL_CONFIRMED'
  eventAt:string;knownAt:string;operationRef:string|null;objectRef:string|null
 }>
+/** 可与原回执配对的办理试次及可选撤回目标。 */
 type Candidate=Scope&Readonly<{attemptRef:string;operationRef:string|null;objectRef:string|null;withdrawalTargetRef?:string}>
 const time=(value:string)=>parseDecisionTime(value,'CHANNEL_RECEIPT_TIME')
 

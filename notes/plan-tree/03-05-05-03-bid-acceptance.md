@@ -68,7 +68,7 @@
 
 第 692 批（03-05-05-03-09）。第 684–691 批共 35 个差异文件，git diff --check 通过。候选 3eff03bcc 的全仓用例见第 691 批记录。构建后逐个解析 dist/dts-class-model/manifest.json 的相对文件路径，1870 条指向 1870 份不同 JSON，清单和所有分片与生成源逐字节一致。此项只证明本地发布文件完整，不证明线上 URL 可达或企业已启用。仅主工作树，构建后 Git 状态干净，未写服务数据。正式入口、七组合同、接收人独立签收和原渠道结果仍待对应服务及业务方，留在原项待验。
 
-第 691 批（03-05-05-03-08，联合验收，LC6、LC8）。[原清单](../../src/views/features/application/smart-bid/collaboration/handoff/bid-handoff-reader.ts#L65)返回本次查询的清单号。[页 08 对照](../../src/views/features/application/smart-bid/collaboration/handoff/bid-handoff-script-host.ts#L68)同时交前后两份清单号、项目、标段、轮次及阶段。[按事项对比](../../src/views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence.ts#L90)保留原接收人、原签收和未决事项，新版须按新接收人和版本独立签收。未签收时仍由原经办人跟踪。[签收反查](../../tests/app/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence.test.ts#L157)及[迟到更正](../../tests/app/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence.test.ts#L269)验证改派、原凭据失效和未决退款。没有任务签收或复用途径的正式凭据时，不能从移交推定完成或知识授权。
+第 691 批（03-05-05-03-08，联合验收，LC6、LC8）。[原清单](../../src/views/features/application/smart-bid/collaboration/handoff/bid-handoff-reader.ts#L65)返回本次查询的清单号。[页 08 对照](../../src/views/features/application/smart-bid/collaboration/handoff/bid-handoff-script-host.ts#L68)同时交前后两份清单号、项目、标段、轮次及阶段。[按事项对比](../../src/views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence.ts#L99)保留原接收人、原签收和未决事项，新版须按新接收人和版本独立签收。未签收时仍由原经办人跟踪。[签收反查](../../tests/app/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence.test.ts#L157)及[迟到更正](../../tests/app/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence.test.ts#L269)验证改派、原凭据失效和未决退款。没有任务签收或复用途径的正式凭据时，不能从移交推定完成或知识授权。
 
 本批按 [标书 19 页](../../docs/smart-bid/delivery/pages-scenarios.md#page-design)核本地规则、[启动装配](../../src/main.ts#L337)及[发布宿主](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L43)。下表按 rule.json 内命令按钮出现次数统计，同一命令的不同输入保留各自入口。该数不计入验收分母。
 
@@ -80,7 +80,7 @@
 | 11 | 9 | [正文命令](../../src/views/features/application/smart-bid/authoring/ui/entry/content-authoring-script-host.ts#L97)接草稿、原表、候选和采用查询。制件仍须按正式采用版反查。 |
 | 12 | 10 | 发布分派直接处理纸件观察和两项 41 登记。覆盖、平台和文件实填、制作恢复、导出登记、签后和纸件准备七项仍需原来源接入。 |
 | 13 | 13 | 原请求回查与 48、49、46、51 派发有入口。冻结、封装、签署、原签署、待发、包内、纸包准备及清点八项仍缺正式来源。 |
-| 14 | 4 | 原办理、接收凭据、阶段结果及截止记录可查。缺渠道和履行来源时[截止结果保持未知](../../src/views/features/application/smart-bid/authoring/ui/entry/content-submission-script-host.ts#L347)。 |
+| 14 | 4 | 原办理、接收凭据、阶段结果及截止记录可查。缺渠道和履行来源时[截止结果保持未知](../../src/views/features/application/smart-bid/authoring/ui/entry/content-submission-script-host.ts#L342)。 |
 | 15 | 7 | 登记和复验各有回查与派发。原检查覆盖、登记准备和复验准备三项待任务来源。 |
 | 16–18 | 1、3、6 | 目录、指南和派发分别装配。[本次派发记录](../../src/views/features/application/smart-bid/authoring/ui/entry/content-operation-script-host.ts#L46)不能证明独立重开后的原试次，须由执行方补原结果查询。 |
 | 19 | 6 | 指针与原结果可查，四项启停准备和提交仍需真实决定，见第 690 批。 |

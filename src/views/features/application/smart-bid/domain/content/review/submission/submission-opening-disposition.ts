@@ -1,11 +1,15 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/review/submission/submission-opening-disposition
  * 职责：第54项按可识别原包分别展示开启和准入的正式处置。
+ * 边界：开启和准入分别依据原处置，同阶段冲突不得自行裁决。
+ * AI用途：逐包列出开启与准入的原事件和冲突情况。
  */
 import {parseDecisionTime} from '../../decision-time'
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
 
+/** 开启与准入处置对应的标段、轮次和原试次对象。 */
 type ObjectScope=Readonly<{projectId:string;lotId:string;roundId:string;attemptRef:string;objectRef:string}>
+/** 带出具方和获知时点的开启或准入决定。 */
 type Disposition=ObjectScope&Readonly<{eventRef:string;issuerRef:string;eventAt:string;knownAt:string;assertCurrent:()=>void}>&(
  Readonly<{stage:'OPENING';state:'OPENED'|'OPEN_FAILED'}>|
  Readonly<{stage:'ADMISSIBILITY';state:'ADMITTED'|'EXCLUDED'}>
@@ -21,7 +25,15 @@ export function projectSubmissionOpeningDisposition(scope:ObjectScope,source:Rea
  knownAt:string;records:readonly Disposition[];assertCurrent:()=>void
 }>){
  const records=[...source.records],known=time(source.knownAt)
- const assertCurrent=()=>{source.assertCurrent();for(const record of records)record.assertCurrent()}
+ const identityText=()=>JSON.stringify([scope.projectId,scope.lotId,scope.roundId,scope.attemptRef,scope.objectRef,source.knownAt,
+  records.map(r=>[r.projectId,r.lotId,r.roundId,r.attemptRef,r.objectRef,r.eventRef,r.issuerRef,r.eventAt,r.knownAt,r.stage,r.state])])
+ const original=identityText()
+ const assertCurrent=()=>{
+  source.assertCurrent()
+  for(const record of records)record.assertCurrent()
+  if(source.records.length!==records.length||records.some((record,i)=>source.records[i]!==record)||identityText()!==original)
+   throw Error('SUBMISSION_DISPOSITION_SCOPE')
+ }
  assertCurrent()
  const fields=['projectId','lotId','roundId','attemptRef','objectRef'] as const
  const seen=new Set<string>(),visible:Disposition[]=[]

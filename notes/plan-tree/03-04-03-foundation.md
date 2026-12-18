@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1189 批（03-04-03-03，本地）。[工作流选择模型对话框](../../src/views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-query-source-edit.vue#L28)开始隔离后撤下初始创建说明，[恢复提示](../../src/views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-query-source-edit.vue#L62)分别说明原批核验、已保存待补读与未派发。[挂载工作流设计页](../../tests/runtime/page/structured-config/workflow/workflow-design.nodes.test.ts#L504)以两个节点共享同一模型，输入隔离名并点击创建。丢回执和关系读失败按表和生成键逐项展示，原批核验后才开放来源选择，模型、字段及关系各写一次，两个节点均未提前改绑。无新增关系权限时，核验后可取消且零写入。使用 Vue 测试环境、图控件替身与模拟服务，未验实服与浏览器。
+
 2026-12-19 第 1185 批（03-04-03-01，本地）。[目录读取](../../src/platform-adapters/data-space/metadata.ts#L89)复用 DataView 原查询证明，覆盖缓存、共享在途及空结果。[整批交付](../../src/platform-adapters/data-space/metadata.ts#L36)保留实际读取错误，全部成功后复核每份目录的原视图和查询，拒绝等待期间被替换的结果。[字段和关系目录](../../tests/runtime/data-space/metadata/metadata.load.test.ts#L720)核同键重查、空结果重查、缺失变显式 undefined、正常合并与失效后重新读取。未证明服务端多表一致性。
 
 2026-12-17 第 819 批（03-04-03-03，本地）。[工作流节点绑定](../../src/platform-adapters/resources/structured-config/workflow-definition/source/query-node-create.ts#L158)在读取字段和生成输出后分别复核模型目录与字段的原查询，字段目录须完整，节点独立回读须完整且唯一。[四组中断恢复](../../tests/runtime/page/structured-config/workflow/source/workflow-query-model-create.test.ts#L1004)覆盖模型创建补读、节点字段目录、模型目录同条件重查和节点独立回读。已确认的模型不重建，已写节点只补读，按原节点键重查绑定仍为原模型。使用工作流宿主及模拟服务，未验浏览器交互和实服。

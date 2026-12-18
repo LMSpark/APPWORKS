@@ -4,7 +4,7 @@ import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {describe, expect, it, vi} from 'vitest'
 import {flushPromises, config} from '@vue/test-utils'
 import {FieldText, FieldSelect, FieldJson, FilterExpressionEditor, SparkJsonEditor, RendererButton, RendererDialog, RendererTable, RendererGraph, RendererTabs, RendererTabPane, RendererFilterExpression} from '@spark-appworks/spark-component'
-import {DataSet, DataViewFilter, DataViewFilterCodec, getSparkNodeChildren} from '@spark-appworks/spark-data'
+import {DataSet, DataView, DataViewFilter, DataViewFilterCodec, getSparkNodeChildren} from '@spark-appworks/spark-data'
 import {DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
 import {LowcodeApiError} from '@/platform-adapters/api'
 import {WorkflowExecutionContext} from '@/platform-adapters/resources/structured-config/workflow-definition/execution/execution-context'
@@ -499,5 +499,69 @@ describe('workflow formal design page',()=>{
   expect(state.http.records['Base_DataModel']!.some(row=>row['rowid']==='M1')).toBe(true)
   expect(state.http.records['Base_DataModel_Field']!.some(row=>row['rowid']==='F1')).toBe(true)
   expect(state.dirty[0]?.isDirty).toBe(false)
+ })
+
+ it.each(['lost','readback','denied'])('shows component recovery by target in the source dialog (%s)', async mode=>{
+  const records=state.http.records
+  records['Base_WorkflowNodeDefinition']=['N1','N2'].map(rowid=>({rowid,workflow_id:'W1',name:rowid,position_type:1,node_type:'query',node_config:'M1',output_mapping:'[]'}))
+  records['Base_WorkflowConnectors']=[]
+  Object.assign(records['Base_DataModel']![0]!,{Type:'数据库表',requestType:'query',DbId:'DB',DbName:'database',PrimaryKeyFields:'code'})
+  Object.assign(records['Base_DataModel_Field']![0]!,{type:'dataModel',FieldType:'varchar',IsPKey:1,IsOutput:1})
+  records['Base_DataModel_Relation']=[{rowid:'SELF',dataSetId:'W1',parentModId:'M1',childModId:'M1',parentTable:'ParentAlias',childTable:'ChildAlias',depType:'join',cascadeDel:0,filter:JSON.stringify({Type:'cond',Field:'ChildAlias.code',Operator:'equal',ValueFun:{Type:'GetTableField',Field:'ParentAlias.code'}})}]
+  const original=structuredClone(records['Base_WorkflowNodeDefinition'])
+  const f=await open()
+  await vi.waitFor(()=>expect(f.wrapper.findComponent(RendererGraph).exists()).toBe(true))
+  f.wrapper.getComponent(RendererGraph).props('onSelect')?.({kind:'node',id:'N1',open:true,control:{cancel:false}})
+  await flushPromises()
+  await f.click('选择模型')
+  const source=f.wrapper.getComponent(WorkflowSourceEdit)
+  await vi.waitFor(()=>expect(document.body.textContent).toContain('隔离模型名称'))
+  const name=source.findAllComponents(FieldText).find(field=>field.props('label')==='隔离模型名称')!
+  await name.get('input').setValue('Copy')
+  await flushPromises()
+  expect(document.body.textContent).toContain('1 条模型关系')
+  const refresh=DataView.prototype.refresh
+  let interrupted=false
+  const spy=vi.spyOn(DataView.prototype,'refresh').mockImplementation(async function(this:DataView,...args){
+   if(mode==='readback'&&!interrupted&&this.tableName==='Base_DataModel_Relation'&&this.viewId.startsWith('componentVerify_')){
+    interrupted=true
+    throw Error('关系回读中断')
+   }
+   return refresh.apply(this,args)
+  })
+  state.http.failAfterWrite=mode==='lost'
+  if(mode==='denied')state.http.denyAdd.add('Base_DataModel_Relation')
+  try{
+   await f.click('创建当前节点的隔离模型')
+   const body=()=>document.body.textContent??''
+   expect(body()).toContain('核验原隔离模型、字段及关系')
+   if(mode==='denied'){
+    expect(body()).toContain('隔离创建尚未派发')
+    expect(body()).toContain('：未派发')
+    expect(body()).not.toContain('已保存，请补读')
+    await f.click('核验原隔离模型、字段及关系')
+    expect(body()).toContain('本地意图已放弃')
+    expect(records['Base_WorkflowNodeDefinition']).toEqual(original)
+    expect(state.http.saves).toHaveLength(0)
+    await f.click('取消来源选择')
+    return
+   }
+   const model=records['Base_DataModel']!.find(row=>row['Name']==='Copy')!['rowid']
+   const relation=records['Base_DataModel_Relation']!.find(row=>row['rowid']!=='SELF')!['rowid']
+   expect(body()).toContain(`Base_DataModel · ${model}：${mode==='lost'?'结果未知，待核验原批次':'已一致'}`)
+   expect(body()).toContain(`Base_DataModel_Relation · ${relation}：${mode==='lost'?'结果未知，待核验原批次':'回读失败，待补读'}`)
+   expect(body()).not.toContain('从来源更新字段')
+   expect(body()).not.toContain('当前为共享模型')
+   expect(source.findAllComponents(RendererButton).some(button=>button.props('label')==='创建当前节点的隔离模型')).toBe(false)
+   expect(body()).toContain(mode==='lost'?'创建结果未知，请核验原批次':'隔离记录已保存，请补读原批次')
+   expect(body()).toContain('原节点尚未改绑')
+   expect(records['Base_WorkflowNodeDefinition']).toEqual(original)
+   expect(state.http.saves).toHaveLength(3)
+   await f.click('核验原隔离模型、字段及关系')
+   await vi.waitFor(()=>expect(body()).toContain('从来源更新字段'))
+   expect(body()).not.toContain('核验原隔离模型、字段及关系')
+   expect(records['Base_WorkflowNodeDefinition']).toEqual(original)
+   expect(state.http.saves).toHaveLength(3)
+  }finally{spy.mockRestore()}
  })
 })

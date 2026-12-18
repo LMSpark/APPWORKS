@@ -12,7 +12,7 @@ AI用途：变更查询来源时区分隔离、核验与恢复，沿原操作继
    width="min(1100px, calc(100vw - 32px))" :grid-columns="1" :close-disabled="true" append-to-body>
    <p v-if="error" role="alert">{{ error }}</p>
    <template v-if="state?.shared && !state.source">
-    <p role="status">当前为共享模型。先明确创建当前节点的隔离模型，再选择来源并保存；其他节点保留原模型。</p>
+    <p v-if="!state.isolation" role="status">当前为共享模型。先为当前节点创建隔离模型，再选择来源并保存。其他节点保留原模型。</p>
     <RendererForm :data-view-key="nameKey" context-data-member="currentRow" :auto-columns="false" :show-data-view-meta="false" :grid-columns="1">
      <FieldText field="name" label="隔离模型名称" :readonly="busy || !!state.isolation" />
     </RendererForm>
@@ -25,7 +25,7 @@ AI用途：变更查询来源时区分隔离、核验与恢复，沿原操作继
     <RendererButton v-else label="核验原隔离模型、字段及关系" :disabled="busy" @click="verifyIsolation" />
     <RendererButton v-if="state.isolation?.canAbandonNotApplied" label="放弃已确认未生效的隔离创建" :disabled="busy" @click="recoverIsolation('abandonIsolationNotApplied')" />
     <RendererButton v-if="state.isolation?.canDiscardLocalChanges" label="放弃隔离模型后续修改并核验" :disabled="busy" @click="recoverIsolation('discardIsolationLocalChanges')" />
-    <p v-if="state.isolation" role="status">隔离创建已开始，须核验同一批次；原节点尚未改绑。</p>
+    <p v-if="state.isolation" role="status">{{ isolationMessage }}原节点尚未改绑。</p>
     <details v-if="state.isolation?.fork"><summary>本次隔离记录标识</summary><p>模型：{{ state.isolation.fork.modelId ?? '尚未分配' }}</p><ul><li v-for="item in state.isolation.fork.fieldIds" :key="item.from">{{ item.from }} → {{ item.to }}</li></ul></details>
     <details v-if="state.isolation?.fork && 'models' in state.isolation.fork"><summary>关联模型与关系标识</summary><p v-for="item in state.isolation.fork.models" :key="item.from">{{ item.name }}：{{ item.from }} → {{ item.to }}</p><p v-for="item in state.isolation.fork.relationIds" :key="item.from">关系：{{ item.from }} → {{ item.to }}</p></details>
     <ul><li v-for="item in state.isolation?.verification ?? []" :key="`${item.table}:${item.id}`">{{ item.table }} · {{ item.id }}：{{ item.result }}</li></ul>
@@ -59,6 +59,19 @@ let active=true
 let registration:DataSpaceSourceControls|undefined
 const revision=computed(()=>props.revision+tick.value)
 const state=computed(()=>{revision.value;return owner.value?.getState()})
+const isolationMessage = computed(() => {
+ const isolation = state.value?.isolation
+ if (isolation?.canAbandonNotApplied) return '原批次已确认未生效，可放弃本次创建。'
+ if (isolation?.canDiscardLocalChanges) return '隔离记录已保存，核验前请先处理后续修改。'
+ if (isolation?.fork?.confirmed) return '隔离记录已核验，请继续加载来源。'
+ switch (isolation?.status) {
+  case 'unknown': return '创建结果未知，请核验原批次，避免重复创建。'
+  case 'unsubmitted': return '隔离创建尚未派发，请核验本次暂存记录。'
+  case 'readback': return isolation.fork && 'models' in isolation.fork ? '隔离记录已保存，请补读原批次。' : '请核验原批次的保存和回读结果。'
+  case 'different': return '回读结果与预览不同，请核对原批次。'
+  default: return '正在处理本次隔离创建。'
+ }
+})
 const nameKey=computed(()=>names.value&&registration?registration.key(names.value):'')
 const isolationPreview=computed(()=>{revision.value;const name=names.value?.getEditingRow('registration')?.['name'];if(!owner.value||state.value?.isolation||typeof name!=='string'||!name)return{plan:undefined,error:''};try{return{plan:owner.value.isolationPlan(name),error:''}}catch(cause){return{plan:undefined,error:cause instanceof Error?cause.message:String(cause)}}})
 const sourceHost=computed(()=>{

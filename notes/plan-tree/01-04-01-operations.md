@@ -24,6 +24,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1120 批（01-04-01-01，本地验证）。工作包 18，FR-18-01。[正式分页](../../src/platform-adapters/resources/system/cache-management/cache-page-read-adapter.ts#L33)只把探测结果用于下一页提示。[重复键](../../tests/runtime/data-space/cache/cache-page-read-adapter.test.ts#L50)不并入当前页，翻页时按当时结果显示新行或[空页](../../tests/runtime/data-space/cache/cache-page-read-adapter.test.ts#L79)，不推算总数。[分类切回](../../tests/runtime/data-space/cache/cache-page-read-adapter.test.ts#L65)分别在本页和探测请求中复验，旧结果均未进入视图。正式样本仍须分别核本页、后一页和命令原次结果。
+
 2026-12-18 第 1119 批（01-04-01-01、03，本地验证）。工作包 18，FR-18-01、AT-16。[原键回读](../../src/views/features/system/bug-manage/model/bug-save-readback.ts#L10)按保存时的问题键、处理人键与姓名、状态及实际修改字段发起独立查询，复核原执行范围及新查询可读性。[详情反馈](../../src/views/features/system/bug-manage/ui/bug-detail-dialog.vue#L71)仅在回执和回读均通过时返回 saved。[缺行、旧值、不可读和读取失败](../../tests/runtime/application/bug/bug-detail-dialog.test.ts#L206)保留确认信息，只可重读或关闭。切域后迟到结果不采纳，未决后现态一致仅显示核对结果。正式接续须取得服务端原次证明、原键回读和其他问题未变的实服样本。
 
 2026-12-18 第 1118 批（01-04-01-01，本地验证）。[BUG 详情](../../src/views/features/system/bug-manage/ui/bug-detail-dialog.vue#L55)重开待提交行时使用原视图的 pending 模式，允许核对后保存或放弃本行修改。[处理人指派](../../src/views/features/system/bug-manage/model/bug-handler-assignment.ts#L51)用编辑前快照区分历史人员与新指派。DataTable 仅为新写复核原查询、问题键、暂存行、人员 ID 和姓名，人员重查或页面释放后未发新写被拦。[暂存重试](../../tests/runtime/application/bug/bug-detail-dialog.test.ts#L132)核改名拒绝和恢复后一次提交，[回执中断](../../tests/runtime/application/bug/bug-detail-dialog.test.ts#L182)只核原 BUG，不要求重选或重复写入。回读与反馈见第 1119 批。

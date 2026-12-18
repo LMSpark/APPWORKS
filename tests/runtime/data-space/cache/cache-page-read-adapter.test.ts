@@ -9,13 +9,14 @@ afterEach(()=>sets.splice(0).forEach(ds=>ds.destroy()))
 class CacheHttp extends HttpClientBase{
  readonly requests:RequestConfig[]=[]
  before?: (index:number)=>void
+ keys=['A','B','C']
  failSecond=false
  protected override async executeRequest(request:RequestConfig):Promise<HttpResponse<unknown>>{
   this.requests.push(request);this.before?.(this.requests.length);if(this.failSecond&&this.requests.length===2)throw Error('lookahead failed')
   const body=request.data;if(!isRecord(body)||!Array.isArray(body['Table'])||!isRecord(body['Table'][0]))throw Error('bad query')
   const table=body['Table'][0],inputs=table['inputParams'];if(!Array.isArray(inputs))throw Error('missing inputs')
   const values=Object.fromEntries(inputs.filter(isRecord).map(item=>[String(item['Name']),item['Value']])),page=Number(values['page']),size=Number(values['size'])
-  const records=['A','B','C'].map(key=>({cacheKey:key,cacheValue:'opaque',lingma_sys_params:{r:[],e:[],h:['cacheValue']}}))
+  const records=this.keys.map(key=>({cacheKey:key,cacheValue:'opaque',lingma_sys_params:{r:[],e:[],h:['cacheValue']}}))
   return{status:200,statusText:'OK',headers:{},data:{Code:200,Result:{primaryKeyField:null,data:{Items:records.slice((page-1)*size,page*size)}}}}
  }
 }
@@ -44,4 +45,45 @@ it('rejects a changed query input before accepting either page',async()=>{
  expect(f.view.rows).toEqual([])
  expect(f.view.nextPageAvailable).toBeUndefined()
  expect(f.view.loadingError).toBeNull()
+})
+
+it('uses a repeated key on the next page only as lookahead and reads the actual page afresh',async()=>{
+ const {view,http}=fixture()
+ http.keys=['A','B','A']
+ await view.refresh()
+ expect(view.rows.map(row=>row['cacheKey'])).toEqual(['A','B'])
+ expect(view.nextPageAvailable).toBe(true)
+ expect(view.countReported).toBe(false)
+ expect(http.requests).toHaveLength(2)
+ http.keys=['A','B','D']
+ await view.setPage(2)
+ expect(view.rows.map(row=>row['cacheKey'])).toEqual(['D'])
+ expect(view.nextPageAvailable).toBe(false)
+ expect(http.requests).toHaveLength(4)
+})
+
+it.each([1,2])('drops a superseded category even when restored during request %i',async step=>{
+ const {view,http}=fixture()
+ http.before=index=>{
+  if(index!==step)return
+  view.queryContext={prefix:'OTHER'}
+  view.queryContext={prefix:'USER_INFO'}
+ }
+ await expect(view.loadFromServer()).resolves.toMatchObject({success:false,message:'Request superseded'})
+ expect(http.requests).toHaveLength(step)
+ expect(view.rows).toEqual([])
+ expect(view.nextPageAvailable).toBeUndefined()
+ expect(view.loadingError).toBeNull()
+})
+
+it('does not reuse a positive lookahead when the last row disappears before navigation',async()=>{
+ const {view,http}=fixture()
+ await view.refresh()
+ expect(view.nextPageAvailable).toBe(true)
+ http.keys=['A','B']
+ await view.setPage(2)
+ expect(view.rows).toEqual([])
+ expect(view.nextPageAvailable).toBe(false)
+ expect(view.countReported).toBe(false)
+ expect(http.requests).toHaveLength(4)
 })

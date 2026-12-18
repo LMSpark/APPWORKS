@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/system/workflow/manage/flow-append-user/options-binding
  * 职责：通过原步骤证明查询追加候选配置，保留原响应并匹配明确节点。
  * 边界：只读语义资源；不猜首配置、权限、节点或人数，不派发写命令。
+ * AI用途：按明确节点选择配置，缺失或冲突时停止准备候选。
  */
 import type {BindReadonlyCommandQueryOptions, DataRow, DataView} from '@spark-appworks/spark-data'
 import {captureFlowAppendStep} from './flow-append-user-list'

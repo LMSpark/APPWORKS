@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-workbench/flow-workbench-filters
  * 职责：流程工作台各页签过滤语义（对齐参考 flow-workbench-filters.ts），供 pagedata 与测试核对。
+ * 边界：过滤表达式服务于原视图查询，不在前端重算办理资格。
+ * AI用途：按页签选择当前人的待办、已办、传阅或发起视图。
  */
 export type FlowWorkbenchTab = 'pending' | 'processed' | 'shared' | 'started'
 
@@ -8,18 +10,21 @@ export const FLOW_WORKBENCH_WAITING_META = 'WFOBJ_FLOW_Waiting'
 export const FLOW_WORKBENCH_PROCESSED_META = 'WFOBJ_FLOW_RELATIONLINE_STEP'
 export const FLOW_WORKBENCH_FLOW_META = 'WFOBJ_FLOW'
 
+/** 工作台页签对应的正式模型与命名视图。 */
 export type FlowWorkbenchTabBinding = Readonly<{
   tab: FlowWorkbenchTab
   modelName: string
   viewId: string
 }>
 
+/** 单个工作台过滤条件的字段、运算符与取值。 */
 export type FlowWorkbenchFilterLeaf = Readonly<{
   field: string
   operator: string
   value: unknown
 }>
 
+/** 按逻辑关系组合的工作台页签查询条件。 */
 export type FlowWorkbenchFilterExpression = Readonly<{
   logic: 'and' | 'or'
   filters: ReadonlyArray<FlowWorkbenchFilterLeaf | FlowWorkbenchFilterExpression>

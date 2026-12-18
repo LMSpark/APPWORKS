@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-step-identity
  * 职责：核对原查询行及其在本次步骤视图中的唯一性，不授予办理权限。
+ * 边界：核对原行与当前步骤集合，权限仍由正式查询及动作结果确定。
+ * AI用途：等待确认后重新检查步骤键唯一性和原查询字段。
  */
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
 

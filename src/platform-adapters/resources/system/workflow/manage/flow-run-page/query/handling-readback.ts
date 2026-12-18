@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-run-page/query/handling-readback
  * 职责：确认后按原办理人的待办和已办范围核对可见记录，不据此推断命令归属或实际接收。
+ * 边界：只读本次获准的可见结果，不补写决定或代签接收。
+ * AI用途：区分原办理人可见的待办与已办变化、命令回执及后继接收。
  */
 import {captureUniqueFlowStep} from '../../flow-step-identity'
 import type {DataSet, DataView} from '@spark-appworks/spark-data'

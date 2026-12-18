@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-run-page/flow-run-page-runtime
  * 职责：办理页装配：刷新实例、表单候选与步骤上下文。
+ * 边界：按运行实例核表单和步骤，页面装配不提交审批。
+ * AI用途：按实例及模型装配业务表单与历史，切换目标后重新取得证明。
  */
 import {captureUniqueFlowStep} from '../flow-step-identity'
 import {buildDataViewKey, type DataView} from '@spark-appworks/spark-data'
@@ -16,6 +18,7 @@ const FORM_MODEL = 'WFM_WORKFORM'
 const OBJ_FORM_MODEL = 'WFOBJ_FLOW_FORM'
 const STEP_MODEL = 'WFOBJ_FLOW_RELATIONLINE_STEP'
 
+/** 业务表单页签的身份、标签、来源路径、参数和表单键。 */
 export type FlowRunFormRecord = Readonly<{
   tabKey: string
   label: string
@@ -24,6 +27,7 @@ export type FlowRunFormRecord = Readonly<{
   formKey: string
 }>
 
+/** 办理页本次实例、模型、业务行与步骤身份，以及表单、历史和人员视图的使用条件。 */
 export type FlowRunPreparedPage = Readonly<{
   instanceTitle: string
   flowObjectId: string
@@ -148,6 +152,7 @@ function readDesignForms(view: DataView, instance: DesignFormSource, proofs: Map
   return tabs
 }
 
+/** 原页面和流程实例、模型与适用步骤，含移动表单偏好及宿主检查。 */
 export type PrepareFlowRunPageCommand = Readonly<{
   runtime: PageRuntime
   wfid: string

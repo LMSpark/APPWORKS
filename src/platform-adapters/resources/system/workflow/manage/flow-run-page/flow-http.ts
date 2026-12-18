@@ -1,15 +1,19 @@
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-http
  * 职责：Flow 控制器 AjaxResult 请求，供运行/加签客户端复用；解包由 LowcodeClient 唯一实现。
+ * 边界：写请求关闭自动重试，只接受明确肯定的操作结果。
+ * AI用途：处理写入响应时保留传输失败与未确认回执的区别。
  */
 import { LowcodeClient } from '@/platform-adapters/api/core/lowcode-client'
 import type {HttpClientBase, Method} from '@spark-appworks/spark-utils'
 
+/** 宿主本次流程请求的登录凭据和执行域请求头。 */
 export type FlowRequestScope = Readonly<{
   token: string
   headers: Readonly<Record<string, string>>
 }>
 
+/** 流程服务请求的路径、方法及可选数据、参数与请求头。 */
 type FlowRequestCommand = Readonly<{
   path: string
   method: Method

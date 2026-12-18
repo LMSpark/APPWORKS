@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-design/flow-design-node-auth
  * 职责：刷新设计场景节点权限视图 queryContext（FunctionNodeAuth@nodeAuth）。
+ * 边界：只按选中节点定位权限配置，不由设计权限推导办理资格。
+ * AI用途：切换选中节点后按原模型和节点键更新配置范围。
  */
 import {buildDataViewKey, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
@@ -29,6 +31,7 @@ function requireView(view: DataView | undefined, modelName: string, viewId: stri
   return view
 }
 
+/** 按当前模型、选中节点及宿主有效性检查刷新权限视图的输入。 */
 export type SyncFlowDesignNodeAuthCommand = Readonly<{
   runtime: PageRuntime
   flowModelId: string
@@ -87,6 +90,7 @@ export async function syncFlowDesignNodeAuthView(command: SyncFlowDesignNodeAuth
   return buildDataViewKey('FunctionNodeAuth', 'nodeAuth', FLOW_DESIGN_SCENARIO_ID)
 }
 
+/** 新建节点授权配置时固定归属模型和选中节点的初始值。 */
 export type FlowDesignNodeAuthRowSeed = Readonly<{
   flowModelId: string
   selectedNodeId: string

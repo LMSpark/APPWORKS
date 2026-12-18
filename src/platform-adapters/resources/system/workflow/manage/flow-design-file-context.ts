@@ -2,12 +2,15 @@
  * @module app:lowcode/resources/system/workflow/manage/flow-design-file-context
  * 职责：从本次正式模型和导航查询捕获设计文件目标及原读取证明。
  * 边界：不猜目标、不复制行或权限；只有已确认空sysid/空导航结果才使用SysForm。
+ * AI用途：定位布局文件前核原模型和导航读取证明，查询失败时不可猜路径。
  */
 import {RequestState,type DataSet} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {FLOW_DESIGN_SCENARIO_ID,assertFlowDesignTarget} from './flow-design-client'
 
+/** 按正式模型及导航解析出的设计文件路径和应用标识。 */
 export type FlowDesignFileContext=Readonly<{customPath:string;applicationId:string}>
+/** 解析文件位置使用的页面实例、模型键、可选原模型行与范围检查。 */
 export type ResolveFlowDesignFileContextCommand=Readonly<{runtime:PageRuntime;flowModelId:string;modelRow?:Record<string,unknown>;assertCurrent?:()=>void}>
 /** 当前唯一正式模型行的指定定位字段，不接纳外部副本或编辑覆盖。 */
 export function captureFlowDesignModel(dataSet:DataSet,flowModelId:string,viewId='default'){

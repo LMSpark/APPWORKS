@@ -1,11 +1,14 @@
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-run-page/query/options-binding
  * 职责：将本次办理选项响应交给同DataView只读查询，不复制候选缓存。
+ * 边界：只读办理选项，不持有可编辑人员集合或触发办理。
+ * AI用途：按模型、步骤、业务行和表单限定原查询，结果返回后复核目标。
  */
 import type {BindReadonlyCommandQueryOptions, DataView} from '@spark-appworks/spark-data'
 import type {FlowRunPageClient, FlowRunHandleOptionParams} from '../flow-run-page-client'
 import {isRecord} from '@spark-appworks/spark-utils'
 
+/** 按办理选项参数捕获原目标，返回读取结果前的有效性检查。 */
 type TargetCapture = (params: FlowRunHandleOptionParams) => () => void
 function inputs(value: unknown): FlowRunHandleOptionParams {
   if (!isRecord(value)) throw Error('办理选项查询缺少输入')

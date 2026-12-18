@@ -1,12 +1,15 @@
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-run-page/command/flow-run-command-resource
  * 职责：审批命令通过原DataView提交；缺少权威核验合同时保留未知意图。
+ * 边界：区分未发出、已发未知和明确回执，不能凭待办消失自行重发。
+ * AI用途：区分传输前失败和已派发未知，保留可核验的原命令。
  */
 import type {BindCommandSubmitOptions, DataRow, DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {flowAppendReceiverIds, readFlowAppendReceivers} from '../../flow-append-user/command-input'
 import {readFlowFormParams} from '../flow-run-page-client'
 
+/** 原命令视图、宿主检查、目标及输入捕获能力和实际派发函数。 */
 type Options = Readonly<{
   view: DataView
   guard: () => void
@@ -45,9 +48,11 @@ function nodeSignature(value: unknown): string {
   return JSON.stringify(nodes)
 }
 
+/** 跟踪原审批命令的目标、参数、传输尝试与回执，结果未知时保持待核。 */
 export class FlowRunCommandResource {
   /** 审批命令 DataTable 的正式资源键，由场景声明与 owner 注册共同使用。 */
   static readonly resourceId = 'workflow:approval'
+  /** 在原命令视图上接收目标核验、输入证明和业务派发能力。 */
   public constructor(private readonly input: Options) {}
 
   /** 在原绑定owner校验当次输入；不创建命令、改变查询或执行HTTP。宿主须先经原view.refresh激活owner。 */

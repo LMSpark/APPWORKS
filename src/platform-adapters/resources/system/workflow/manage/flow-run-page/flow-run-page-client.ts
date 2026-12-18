@@ -1,12 +1,15 @@
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-run-page/flow-run-page-client
  * 职责：流程办理 HTTP 命令（选项、提交、退回发起人）。
+ * 边界：只承接正式传输，派发资格与未知结果由原审批命令维护。
+ * AI用途：区分正式提交、历史退回、强制退回和退回发起人的原始参数。
  */
 import type {HttpClientBase} from '@spark-appworks/spark-utils'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {isJsonObject, type JsonObject} from '@spark-appworks/spark-json-document'
 import {requestFlowResult, requestFlowOperationResult, type FlowRequestScope} from './flow-http'
 
+/** 办理客户端使用的传输服务、场景身份及执行范围读取和检查函数。 */
 export type FlowRunPageClientOptions = Readonly<{
   http: HttpClientBase
   scenarioId: string
@@ -14,6 +17,7 @@ export type FlowRunPageClientOptions = Readonly<{
   assertCurrent?: () => void
 }>
 
+/** 办理选项所针对的流程模型、当前步骤、业务行和表单标识。 */
 export type FlowRunHandleOptionParams = Readonly<{
   modelId?: string
   stepId?: string
@@ -21,11 +25,13 @@ export type FlowRunHandleOptionParams = Readonly<{
   formid?: string
 }>
 
+/** 提交时指定的下一节点及对应接收人清单。 */
 export type FlowRunSubmitNode = Readonly<{
   NodeId: string
   ExecUserList?: readonly string[]
 }>
 
+/** 原实例和步骤的办理输入，包含业务表单、后继节点、意见与通知设置。 */
 export type FlowRunSubmitParams = Readonly<{
   type?: string
   nextNode?: readonly FlowRunSubmitNode[]
@@ -41,6 +47,7 @@ export type FlowRunSubmitParams = Readonly<{
   notifyType?: string
 }>
 
+/** 退回命令使用的流程实例、原步骤、适用目标节点和办理意见。 */
 export type FlowRunBackParams = Readonly<{
   flowObjId: string
   curStepId: string
@@ -77,10 +84,12 @@ export function readFlowFormParams(value: unknown): JsonObject {
   return value
 }
 
+/** 在本次办理范围内读取选项和步骤历史，承接提交、退回与撤回请求。 */
 export class FlowRunPageClient {
   readonly #options: FlowRunPageClientOptions
   readonly #scopeToken: string
 
+  /** 绑定宿主提供的请求客户端、正式场景与范围校验函数。 */
   public constructor(options: FlowRunPageClientOptions) {
     this.#options = options
     this.#scopeToken = options.readScope().token

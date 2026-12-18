@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-run-page/command/submit
  * 职责：审批动作只通过原场景命令视图提交，保留未知输入以供核验。
+ * 边界：命令未确认时保留原次，禁止以重复提交代替核验。
+ * AI用途：提交审批动作时保留原命令键和输入，未知结果转入核验。
  */
 import type {DataSet, DataRow} from '@spark-appworks/spark-data'
 import {FlowRunCommandResource, captureApprovalInput} from './flow-run-command-resource'

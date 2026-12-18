@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/system/workflow/manage/flow-runtime-client
  * 职责：解析流程运行身份，组装桌面、移动办理及运行详情路由。
  * 边界：路由只传递原对象标识，入口身份和查询权限由各自宿主核验。
+ * AI用途：构造移动办理地址时传入应用与原步骤，旧链接仅接受单一别名。
  */
 import {SYSTEM_PAGE_NAVIGATION_ID_QUERY} from '@spark-appworks/spark-app'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -16,6 +17,7 @@ export const FLOW_RUN_PAGE_PATH = '/features/workflow/flow-runtime/run-page/ui/f
 
 export const FLOW_RUN_DETAIL_PATH = '/features/workflow/flow-runtime/detail/ui/flow-run-detail-page'
 
+/** 流程寻址的实例键和模型键，解析时两者都必须明确。 */
 export type FlowRuntimeRouteQuery = Readonly<{
   wfid?: string
   flowid?: string
@@ -46,6 +48,7 @@ export function readFlowRuntimeRouteQuery(query: unknown): Required<FlowRuntimeR
   return {wfid, flowid, ...(stepid ? {stepid} : {})}
 }
 
+/** 办理或详情的目标路径与查询参数，携带正式实例和模型标识。 */
 export type FlowRunPageRoute = Readonly<{
   path: string
   query: Required<FlowRuntimeRouteQuery> & Readonly<Record<string, string>>

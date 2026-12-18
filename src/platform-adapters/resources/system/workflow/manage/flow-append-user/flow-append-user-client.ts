@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/system/workflow/manage/flow-append-user/flow-append-user-client
  * 职责：追加办理人候选及添加适配（GetExeUsers / FlowAddReceiveUser）；撤回复用原审批命令适配。
  * 边界：经 lowcode HTTP 与正式执行域请求；列表查询优先消费 DataView 行筛选。
+ * AI用途：在原执行域读取加签候选，提交时沿原步骤和本次人员选择办理。
  */
 import type {HttpClientBase} from '@spark-appworks/spark-utils'
 import {requestFlowResult, requestFlowOperationResult} from '../flow-run-page/flow-http'
@@ -10,11 +11,13 @@ import {
   type FlowAppendUserContext,
 } from './flow-append-user-records'
 
+/** 本次加签请求的登录凭据和执行域请求头，只供正式传输使用。 */
 export type FlowAppendUserRequestScope = Readonly<{
   token: string
   headers: Readonly<Record<string, string>>
 }>
 
+/** 宿主为加签注入的客户端、场景身份、范围读取及当前性检查。 */
 export type FlowAppendUserClientOptions = Readonly<{
   http: HttpClientBase
   scenarioId: string
@@ -22,10 +25,12 @@ export type FlowAppendUserClientOptions = Readonly<{
   assertCurrent?: () => void
 }>
 
+/** 在当前流程步骤范围内读取可追加人员并提交已确认的加签选择。 */
 export class FlowAppendUserClient {
   readonly #options: FlowAppendUserClientOptions
   readonly #scopeToken: string
 
+  /** 接收原场景的传输与范围检查能力，供候选读取和追加命令共用。 */
   public constructor(options: FlowAppendUserClientOptions) {
     this.#options = options
     this.#scopeToken = options.readScope().token

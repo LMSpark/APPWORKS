@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-design/flow-design-graph-edit
  * 职责：设计页会话内增删节点/连线行与布局覆盖，保存仍走 saveFlowDesignInfo。
+ * 边界：编辑只影响原运行实例的图行和布局，持久化交由设计保存流程。
+ * AI用途：新增节点或连线时保留生成的行键，删除时同步调整布局。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -36,6 +38,7 @@ function stripLayoutForIds(
   }
 }
 
+/** 原模型及页面中的待移除节点或连线选择与布局上下文。 */
 export type RemoveFlowDesignGraphSelectionCommand = Readonly<{
   runtime: PageRuntime
   flowModelId: string
@@ -43,6 +46,7 @@ export type RemoveFlowDesignGraphSelectionCommand = Readonly<{
   layoutOverride: FlowDesignLayoutOverride
 }>
 
+/** 移除选中元素后继续用于画布的布局覆盖。 */
 export type RemoveFlowDesignGraphSelectionResult = Readonly<{
   layoutOverride: FlowDesignLayoutOverride
 }>
@@ -80,6 +84,7 @@ export async function removeFlowDesignGraphSelection(
   }
 }
 
+/** 在原模型中添加节点所需的运行实例、布局和画布坐标。 */
 export type AddFlowDesignNodeCommand = Readonly<{
   runtime: PageRuntime
   flowModelId: string
@@ -88,6 +93,7 @@ export type AddFlowDesignNodeCommand = Readonly<{
   y?: number
 }>
 
+/** 本次新增节点的行键及更新后的布局覆盖。 */
 export type AddFlowDesignNodeResult = Readonly<{
   nodeId: string
   layoutOverride: FlowDesignLayoutOverride
@@ -117,6 +123,7 @@ export async function addFlowDesignNode(command: AddFlowDesignNodeCommand): Prom
   }
 }
 
+/** 在原模型中用父节点和子节点标识建立连线的编辑输入。 */
 export type AddFlowDesignEdgeCommand = Readonly<{
   runtime: PageRuntime
   flowModelId: string
@@ -125,6 +132,7 @@ export type AddFlowDesignEdgeCommand = Readonly<{
   layoutOverride: FlowDesignLayoutOverride
 }>
 
+/** 新增连线的行键及供原设计器使用的布局覆盖。 */
 export type AddFlowDesignEdgeResult = Readonly<{
   edgeId: string
   layoutOverride: FlowDesignLayoutOverride

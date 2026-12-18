@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-run-detail-runtime
  * 职责：运行详情页聚合刷新步骤/待办与设计只读图，不发起办理写入。
+ * 边界：按原实例及指定步骤核对查询结果，图形选中状态不授予办理资格。
+ * AI用途：从运行详情进入办理前复核指定步骤的唯一身份和实例归属。
  */
 import {buildDataViewKey, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
@@ -20,6 +22,7 @@ const MONITOR_SCENARIO_ID = FLOW_MONITOR_SCENARIO_ID
 const STEP_MODEL = 'WFOBJ_FLOW_RELATIONLINE_STEP'
 const WAITING_MODEL = 'WFOBJ_FLOW_Waiting'
 
+/** 详情页的节点、连线、步骤和待办视图键，以及图布局、状态标志和历史观察能力。 */
 export type FlowRunDetailPreparedPage = Readonly<{
   nodeViewKey: string
   edgeViewKey: string
@@ -45,6 +48,7 @@ function captureHistory(view: DataView, label: string): () => void {
   return view.captureReadResult()
 }
 
+/** 按实例和模型准备详情，可附带原步骤及其就绪和失效处理。 */
 export type PrepareFlowRunDetailPageCommand = Readonly<{
   runtime: PageRuntime
   wfid: string
@@ -173,6 +177,7 @@ function stepModels(view: DataView, row: DataRow, modelId: string): string[] {
   return fields
 }
 
+/** 按接收、发送和是否显示作废记录限定本次步骤明细。 */
 type StepDrilldown = Readonly<{received: string | undefined; sent: string | undefined; showVoided: boolean | undefined}>
 
 /** 每次派生查询（含排序）均与原完整步骤核对，任一行不符即拒绝整批，不在浏览器补筛。 */

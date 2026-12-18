@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-run-page/command/runtime-bindings
  * 职责：将审批命令绑定原运行工作台DataSet及已读取的实例/步骤。
+ * 边界：绑定时不代替当前人作决定，派发时须复核原目标。
+ * AI用途：根据原场景声明装配命令，派发前重核实例和原输入。
  */
 import {captureUniqueFlowStep} from '../../flow-step-identity'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
@@ -18,6 +20,7 @@ import {captureAppendConfiguration, captureAppendSelection, readFlowAppendReceiv
 import {createFlowAppendUserClient} from '../../flow-append-user/flow-append-user-client'
 import {captureFlowWorkbenchInstance} from '../flow-run-page-runtime'
 
+/** 审批命令装配所需的场景配置、传输服务、请求范围和当前性检查。 */
 type Input = Readonly<{config: ScenarioViewConfig; http: FlowRunPageClientOptions['http']; readScope: FlowRunPageClientOptions['readScope']; assertCurrent: () => void}>
 export function createApprovalCommandBindings(input: Input): Pick<LowcodeDataSpaceAssemblerInput, 'commandBindings'> {
   if (input.config.scenarioId !== FLOW_WORKBENCH_SCENARIO_ID) return {}

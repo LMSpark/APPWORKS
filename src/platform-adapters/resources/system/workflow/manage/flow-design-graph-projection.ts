@@ -2,10 +2,12 @@
  * @module app:lowcode/resources/system/workflow/manage/flow-design-graph-projection
  * 职责：从正式设计文件解析节点坐标与连线路径，投影为 RendererGraph 布局。
  * 边界：不读写平台文件、不修改节点/连线表；解析失败时按节点行顺序兜底排布。
+ * AI用途：展示流程图时合并原文件坐标与当前覆盖，保留正式节点行。
  */
 import type {DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 
+/** 按节点和连线标识组织的画布坐标与折点序列。 */
 export type FlowDesignGraphLayout = Readonly<{
   nodePositions: Readonly<Record<string, {x: number; y: number}>>
   edgePaths: Readonly<Record<string, ReadonlyArray<{x: number; y: number}>>>
@@ -70,11 +72,13 @@ function readPointsList(edge: Readonly<Record<string, unknown>>): ReadonlyArray<
   return points.length >= 2 ? points : undefined
 }
 
+/** 本次设计编辑对节点位置或连线路径的局部覆盖。 */
 export type FlowDesignLayoutOverride = Readonly<{
   nodePositions?: Readonly<Record<string, {x: number; y: number}>>
   edgePaths?: Readonly<Record<string, ReadonlyArray<{x: number; y: number}>>>
 }>
 
+/** 从正式节点与连线视图、原文件文本及可选布局覆盖生成画布。 */
 export type FlowDesignGraphLayoutInput = Readonly<{
   nodeView: DataView
   edgeView: DataView

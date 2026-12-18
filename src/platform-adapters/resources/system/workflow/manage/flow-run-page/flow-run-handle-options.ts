@@ -1,9 +1,12 @@
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-run-page/flow-run-handle-options
  * 职责：解析 GetOptionButtonHandleUserOptionData 返回的节点候选列表与开关字段。
+ * 边界：只解析选项和标志，最终办理须复核原任务及目标。
+ * AI用途：按正式返回的目标节点与退回标志准备动作选项。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
 
+/** 办理选项返回的节点标识、标题、方向和退回标志。 */
 export type FlowRunHandleNodeOption = Readonly<{id: string; title: string; direction?: string; isTurnBack?: boolean}>
 
 function normalizeText(value: unknown): string {

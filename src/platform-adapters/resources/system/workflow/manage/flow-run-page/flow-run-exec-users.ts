@@ -1,8 +1,11 @@
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-run-page/flow-run-exec-users
  * 职责：保留服务端办理人候选范围和明确声明的选择约束，不扩大空候选。
+ * 边界：候选选择受服务声明约束，不以本地人员表替代。
+ * AI用途：校验人员选择时使用节点本次人数限制和扩选标志。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
+/** 节点的默认人员集合、人数上下限及是否允许更改候选范围。 */
 export type FlowRunExecUsers = Readonly<{nodeId: string; minNum?: number; maxNum?: number; allowChange?: boolean; users: ReadonlyArray<Readonly<{id: string; name: string}>>}>
 function limit(value: unknown): number | undefined {
   if (value === undefined || value === null || value === '') return undefined

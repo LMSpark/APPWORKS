@@ -1,3 +1,9 @@
+/**
+ * @module app:platform-adapters/resources/system/workflow/manage/index
+ * 职责：汇集流程模型管理、设计、办理、运行详情及工作台的公共入口。
+ * 边界：只汇集已有公开能力，设计和运行各自保留执行域与保存合同。
+ * AI用途：按设计或办理场景选用入口，保持模型、实例和步骤键独立。
+ */
 export {WorkflowFlowModelManager, type FlowModelListResult} from './flow-model-manager'
 export {FLOW_DESIGN_SCENARIO_ID, assertFlowDesignTarget} from './flow-design-client'
 export {FLOW_RELATION_EDGE_MARKERS, prepareFlowDesignViews, type FlowDesignPreparedViews} from './flow-design-runtime'

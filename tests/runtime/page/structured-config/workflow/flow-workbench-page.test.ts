@@ -14,8 +14,8 @@ import FlowWorkbenchTodoPanel from '@/views/features/workflow/flow-workbench/ui/
 import {captureFlowWorkbenchRoute} from '@/platform-adapters/resources/system/workflow/manage/flow-workbench/flow-workbench-row'
 import {withTestPageService} from '../../../../support/helpers/page-service-host'
 
-it.each(['pending-detail','pending-other','pending-switch','pending-context','pending-step','mobile-other','processed-other','processed-model','processed-switch','shared-other','started-other','pending', 'processed', 'shared', 'started', 'mobile', 'mobile-missing', 'mobile-ambiguous', 'mobile-companion', 'conflict'] as const)('opens the original process from the configured %s tab', async variant => {
-  const negative = variant.endsWith('-other') || variant.endsWith('-switch') || ['pending-context','pending-step','processed-model'].includes(variant)
+it.each(['pending-duplicate','pending-alias','pending-detail','pending-other','pending-switch','pending-context','pending-step','mobile-other','processed-other','processed-model','processed-switch','shared-other','started-other','pending', 'processed', 'shared', 'started', 'mobile', 'mobile-missing', 'mobile-ambiguous', 'mobile-companion', 'conflict'] as const)('opens the original process from the configured %s tab', async variant => {
+  const negative = variant.endsWith('-other') || variant.endsWith('-switch') || ['pending-context','pending-step','processed-model','pending-duplicate','pending-alias'].includes(variant)
   const tab = negative ? variant.split('-')[0] ?? '' : variant
   const owner = variant.endsWith('-other') ? 'U2' : 'U1'
   const scene = FLOW_WORKBENCH_SCENARIO_ID
@@ -42,7 +42,8 @@ it.each(['pending-detail','pending-other','pending-switch','pending-context','pe
       ['WFOBJ_FLOW', 'workbenchStarted', 'started', {rowid: 'WF4', WFMID: 'DEF4', createuser:owner, TITLE: '发起流程'}],
     ] as const
     for (const [model, view, resourceId, row] of bindings) {
-      bindDataSetReadonlyCommandQuery(ds.getView(model, view)!, {resource: {resourceType: 'logical-view', resourceId}, guard: () => {}, loadRows: async () => [{...row}]})
+      bindDataSetReadonlyCommandQuery(ds.getView(model, view)!, {resource: {resourceType: 'logical-view', resourceId}, guard: () => {}, loadRows: async () =>
+        variant === 'pending-duplicate' && view === 'workbenchPending' ? [{...row},{...row,rowid:'R9',StepID:'STEP9'}] : [{...row}]})
     }
     return ds
   }
@@ -118,6 +119,14 @@ it.each(['pending-detail','pending-other','pending-switch','pending-context','pe
       const action = () => wrapper.findAll('button').find(button => button.text() === (tab === 'pending' || mobile ? '办理' : '运行详情'))
       await vi.waitFor(() => expect(action()).toBeDefined())
       if (variant.endsWith('-switch')) principal.mockReturnValue({...lowcode.readLowcodePrincipal()!, userId:'U2'})
+      if (variant === 'pending-duplicate' || variant === 'pending-alias') {
+        const source = loaded[0]?.getView('WFOBJ_FLOW_Waiting','workbenchPending'), row = source?.rows[0]
+        if (!source || !row) throw Error('缺少待办查询')
+        const proof = captureFlowWorkbenchRoute(source,row,'pending')
+        if (variant === 'pending-duplicate') source.rows[1]!['rowid'] = 'R1'
+        else row['FLOWID'] = 'OTHER'
+        expect.soft(proof.assertCurrent).toThrow()
+      }
       if (variant === 'pending-context') {
         const view = loaded[0]?.getView('WFOBJ_FLOW_Waiting', 'workbenchPending')
         if (!view) throw Error('缺少待办查询')

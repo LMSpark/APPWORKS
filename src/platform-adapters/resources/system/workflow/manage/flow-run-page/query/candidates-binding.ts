@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/system/workflow/manage/flow-run-page/query/candidates-binding
  * 职责：从原办理选项查询按节点投影人员候选，供标准字段绑定消费。
  * 边界：仅明确允许扩选时消费宿主已查询的正式目录；不复制可编辑人员草稿或派发审批。
+ * AI用途：为各节点绑定原候选，只在明确允许时接入扩选人员目录。
  */
 import type {BindReadonlyCommandQueryOptions, DataRow, DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'

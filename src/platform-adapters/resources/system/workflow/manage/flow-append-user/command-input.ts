@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/system/workflow/manage/flow-append-user/command-input
  * 职责：核验原追加配置与候选选择，区分正式目标证明和临时输入证明。
  * 边界：不保存业务数据，不生成权限或另建命令状态。
+ * AI用途：确认加签前分开复核正式步骤目标和本次人员输入。
  */
 import {parseDataViewKey, resolveDataViewKey, type DataRow, type DataSet} from '@spark-appworks/spark-data'
 import {captureWorkflowUserSelection} from '../flow-run-page/input/user-selection'

@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/system/workflow/manage/flow-design/flow-design-save
  * 职责：编排当前设计工作区DataView的图变更、取消和保存。
  * 边界：无HTTP/文件上传旁路、无第二份图草稿；数据库和文件分别消费原owner回执。
+ * AI用途：分别判断数据库和布局文件结果，保留仍待回读的原批次。
  */
 import {RequestState,type DataSetSaveJournal,type DataView} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
@@ -12,6 +13,7 @@ import {FLOW_DESIGN_DOCUMENT_TABLE} from './flow-design-document-resource'
 import {captureFlowDesignNodeAuthSelection} from './flow-design-node-auth'
 import {captureDesignRecords,acceptDesignReceipts,takeDesignReadback} from './flow-design-record-readback'
 
+/** 本次设计保存的原实例、模型键、范围守卫及可选的待回读处理。 */
 export type SaveFlowDesignCommand=Readonly<{
  runtime:PageRuntime
  flowModelId:string

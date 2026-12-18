@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/system/workflow/manage/flow-append-user/flow-append-user-list
  * 职责：从宿主原步骤查询定位追加参与人的正式命名视图。
  * 边界：由同一查询owner执行关系过滤；不替换历史视图、不复制列表或授予写权限。
+ * AI用途：从原步骤打开追加列表，保留历史视图筛选和选择。
  */
 import {captureUniqueFlowStep} from '../flow-step-identity'
 import {buildDataViewKey, resolveDataViewKey, type DataView} from '@spark-appworks/spark-data'

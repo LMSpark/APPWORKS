@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/system/workflow/manage/flow-run-page/query/continuation-binding
  * 职责：按原办理选项与步骤身份读取正式自动后继判断，供业务回调消费。
  * 边界：只读判断，不派发后继办理，不把未知结果推断为false。
+ * AI用途：按本次选项和步骤复核后继判断，读取失败时保留未决状态。
  */
 import type {BindReadonlyCommandQueryOptions, DataView} from '@spark-appworks/spark-data'
 import type {FlowRunPageClient} from '../flow-run-page-client'

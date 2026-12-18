@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/system/workflow/manage/flow-design/flow-design-record-readback
  * 职责：按原设计批次和新增回执映射核对数据库分项。
  * 边界：独立查询只读原键和本次字段，不采纳当前分页或后来编辑。
+ * AI用途：核对数据库保存时按原批次与正式新增键逐字段复读。
  */
 import {DataViewFilter, withQueryView, type DataSet, type DataSetSaveChangesViewResult, type DataView} from '@spark-appworks/spark-data'
 

@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/system/workflow/manage/flow-run-page/input/approval-input-workspace
  * 职责：同一DataSet持有办理参数，确认时从原选项核验后捕获不可变命令。
  * 边界：参数视图不保存业务数据；仅明确允许扩选时消费正式人员目录，不缓存另一份可编辑候选。
+ * AI用途：确认意见、接收人和通知选项时保留本次目标及候选依据。
  */
 import {bindDataSetReadonlyCommandQuery, buildDataViewKey, ensureDataSetResourceView, ensureDataSetStaticInputTable, type DataSet, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -10,7 +11,9 @@ import {parseFlowRunExecUsers} from '../flow-run-exec-users'
 import {captureHandlingPeople} from './handling-people'
 import {createFlowRunCandidatesBinding} from '../query/candidates-binding'
 
+/** 一次办理输入所绑定的实例、模型、步骤、业务行及表单。 */
 type Target = Readonly<{flowObjectId: string; modelId: string; stepId: string; busRowId: string; formid: string}>
+/** 确认时固定的原输入、命令载荷与派发前复核函数。 */
 export type ApprovalInputCapture = Readonly<{input: Readonly<DataRow>; payload: Readonly<DataRow>; assertCurrent: () => void}>
 const forceTargetResource = {resourceType: 'logical-view', resourceId: 'workflow:ApprovalForceTargets'}
 
@@ -25,6 +28,7 @@ export function ensureFlowRunApprovalViews(ds: DataSet) {
   return {inputs, nodes, forceTargets}
 }
 
+/** 按原办理目标装配意见、通知和接收人输入，保留原选项与人员查询依据。 */
 export class FlowRunApprovalInputWorkspace {
   readonly inputs: DataView
   readonly nodes: DataView
@@ -33,6 +37,7 @@ export class FlowRunApprovalInputWorkspace {
   private sourceGuard: (() => void) | undefined
   private readonly forceTargets: DataView
   private readonly bound = new Set<DataView>()
+  /** 在同一数据集绑定当前性检查和可选的扩选目录。 */
   constructor(private readonly options: Readonly<{dataSet: DataSet; assertCurrent: () => void; userDirectory?: () => DataView}>) {
     const ds = options.dataSet
     const {inputs, nodes, forceTargets} = ensureFlowRunApprovalViews(ds)

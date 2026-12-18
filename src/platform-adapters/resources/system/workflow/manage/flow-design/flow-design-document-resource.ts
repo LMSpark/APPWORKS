@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/system/workflow/manage/flow-design/flow-design-document-resource
  * 职责：将正式流程模型定位的EJ2文件绑定到同一DataSet的文件资源视图。
  * 边界：保存、冲突、取消和unknown由公共文件适配器承接；不保存数据库或建立图草稿。
+ * AI用途：按目标模型独立打开布局文件，冲突时沿原文件视图处理。
  */
 import {FileMutationNotDispatchedError,isDocumentMutationUnknown} from '@/platform-adapters/api/design/file-mutation-state'
 import {createFileResourceAdapterExecutor,type DataColumn,type DataSet,type DataView,type FileResourceTarget} from '@spark-appworks/spark-data'
@@ -14,6 +15,7 @@ export const FLOW_DESIGN_DOCUMENT_RESOURCE='workflow-flow:design-document'
 export const FLOW_DESIGN_DOCUMENT_COLUMNS:readonly DataColumn[]=Object.freeze([{name:'fileKey',type:'string',isPrimaryKey:true},{name:'flowModelId',type:'string'},{name:'content',type:'string'}])
 export const FLOW_DESIGN_DOCUMENT_VIEWS=Object.freeze({default:Object.freeze({autoLoad:false,autoCurrentFirst:true,commitMode:'staged',queryContext:Object.freeze({flowModelId:''})})})
 export const FLOW_DESIGN_DOCUMENT_PARAMETERS=Object.freeze({default:Object.freeze([{name:'flowModelId',type:'string',label:'流程模型ID',required:true}])})
+/** 原应用的文件读取、删除、工作稿上传能力和当前实例检查。 */
 type Options=Readonly<{applicationId:string;api:Pick<LowcodeDesignApi,'readTextFile'|'removeFile'>;fileUpload:Pick<LowcodeDesignFileUpload,'uploadWorkingText'>;assertCurrent():void}>
 /** 独立目标用原文件模板派生，禁止将已打开视图重新指向另一模型。 */
 export function openFlowDesignDocumentView(dataSet:DataSet,flowModelId:string):DataView{

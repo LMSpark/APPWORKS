@@ -1,15 +1,21 @@
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-run-detail-graph-projection
  * 职责：按运行步骤/待办为设计图节点打上 in-memory 展示字段，供 RendererGraph 徽标规则消费。
+ * 边界：徽标只用于展示，不改正式状态或待办权限。
+ * AI用途：同一节点既有已完成步骤又有待办时优先显示待办。
  */
 import type {DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
+/** 用于识别完成状态及收发节点的运行步骤记录。 */
 type FlowRunDetailStepRow = Readonly<Record<string, unknown>>
+/** 按节点标识投影待办理状态的记录。 */
 type FlowRunDetailWaitingRow = Readonly<Record<string, unknown>>
 
 const NODE_BADGE_FIELD = 'runGraphBadge'
 
+/** 运行图节点的完成或待办标志，待办优先展示。 */
 export type FlowRunNodeBadge = 'completed' | 'waiting'
+/** 从运行步骤及待办派生的节点标识到展示标志的映射。 */
 export type FlowRunGraphNodeBadges = Readonly<Record<string, FlowRunNodeBadge>>
 
 function normalizeText(value: unknown): string {

@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/system/workflow/manage/flow-append-user/input-workspace
  * 职责：同DataSet持有追加参数，按原配置和候选捕获不可变命令。
  * 边界：不复制可编辑人员数组；只释放已确定未派发的本次输入/候选视图。
+ * AI用途：打开加签时绑定原候选，关闭前核对输入是否已经派发。
  */
 import {bindDataSetReadonlyCommandQuery, buildDataViewKey, ensureDataSetStaticInputTable, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {captureFlowAppendStep} from './flow-append-user-list'
@@ -9,12 +10,14 @@ import {normalizeFlowAppendUserContext, type FlowAppendUserContext} from './flow
 import {captureAppendConfiguration, captureAppendSelection, readFlowAppendReceivers} from './command-input'
 import {createFlowRunCandidatesBinding} from '../flow-run-page/query/candidates-binding'
 
+/** 在原数据集中管理本次加签输入及候选，确认时核对步骤和人员。 */
 export class FlowAppendInputWorkspace {
   readonly parameters: DataView
   private target: FlowAppendUserContext | undefined
   private proof: (() => void) | undefined
   private candidateView: DataView | undefined
   private opening = false
+  /** 绑定步骤、列表和当前上下文，在原数据集准备人员输入视图。 */
   constructor(private readonly options: Readonly<{
     dataSet: DataSet; stepView: () => DataView | undefined; listView: () => DataView | undefined
     context: () => Partial<FlowAppendUserContext>; assertCurrent: () => void; userDirectory?: () => DataView

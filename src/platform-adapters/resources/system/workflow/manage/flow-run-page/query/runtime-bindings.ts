@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-run-page/query/runtime-bindings
  * 职责：为原审批工作台装配只读选项投影并捕获正式步骤/实例。
+ * 边界：装配查询能力，写命令另按本人原待办检查。
+ * AI用途：为审批工作台准备选项和候选视图，复核步骤及流程实例归属。
  */
 import {captureUniqueFlowStep} from '../../flow-step-identity'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
@@ -16,6 +18,7 @@ import {createFlowAppendOptionsBinding} from '../../flow-append-user/options-bin
 import {createFlowAppendUserClient} from '../../flow-append-user/flow-append-user-client'
 import {captureFlowWorkbenchInstance} from '../flow-run-page-runtime'
 
+/** 为原工作台注入查询场景、传输、执行范围与宿主有效性检查。 */
 type Input = Readonly<{config: ScenarioViewConfig; http: FlowRunPageClientOptions['http']; readScope: FlowRunPageClientOptions['readScope']; assertCurrent: () => void}>
 export function createApprovalOptionsBindings(input: Input): Pick<LowcodeDataSpaceAssemblerInput, 'projectionBindings'> {
   if (input.config.scenarioId !== FLOW_WORKBENCH_SCENARIO_ID) return {}

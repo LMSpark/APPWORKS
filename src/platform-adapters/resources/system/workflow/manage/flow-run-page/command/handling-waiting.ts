@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/system/workflow/manage/flow-run-page/command/handling-waiting
  * 职责：核对本人本次待办与原流程步骤，历史步骤可见性不授予办理资格。
  * 边界：仅收窄普通办理，不替代服务端的当前状态、动作许可和并发裁决。
+ * AI用途：实际派发前独立重查原步骤和本人待办，拒绝替换目标。
  */
 import {withQueryView, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {captureUniqueFlowStep} from '../../flow-step-identity'

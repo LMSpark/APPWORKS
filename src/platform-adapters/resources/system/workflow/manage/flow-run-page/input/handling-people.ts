@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-run-page/input/handling-people
  * 职责：页面确认与命令派发使用同一节点人数、默认候选和扩选查询证明。
+ * 边界：选择人数和范围仅能收窄，不能借扩选放大权限。
+ * AI用途：复核默认人选与显式扩选来源，人数超界时阻止派发。
  */
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'

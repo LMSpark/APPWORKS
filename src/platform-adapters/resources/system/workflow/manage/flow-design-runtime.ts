@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/system/workflow/manage/flow-design-runtime
  * 职责：在已装配流程设计场景的 PageRuntime 内，按目标模型 rowid 刷新模型/节点/连线视图。
  * 边界：供设计对话框消费父页运行实例，不单独触发场景装载或导航身份校验。
+ * AI用途：打开设计对话框时使用父页面实例中的原模型和命名视图。
  */
 import {buildDataViewKey, type DataView} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
@@ -24,6 +25,7 @@ export const FLOW_RELATION_EDGE_MARKERS = {
   ],
 } as const
 
+/** 设计页装配后的文档、节点、连线和表单视图键，以及模型标题和图布局。 */
 export type FlowDesignPreparedViews = Readonly<{
   documentViewKey: string
   modelTitle: string

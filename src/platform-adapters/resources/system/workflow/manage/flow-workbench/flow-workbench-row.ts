@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-workbench/flow-workbench-row
- * 职责：从工作台各页签行解析办理/详情路由参数。
+ * 职责：从本人当前工作台页签提取实例、模型和适用步骤，复核原行及同页键唯一性。
+ * 边界：仅传递原行身份，办理资格和动作权限由目标页独立查询。
+ * AI用途：跳转前重核当前人、标识字段和同页键冲突，待办行键不能充当步骤键。
  */
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
 import {readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
@@ -17,6 +19,7 @@ function identifier(row: DataRow, keys: readonly string[]): string {
   return result
 }
 
+/** 工作台原行提供的实例、模型与适用步骤标识，发起记录不补造步骤。 */
 export type FlowWorkbenchRowRoute = Readonly<{
   wfid: string
   flowid: string
@@ -42,12 +45,19 @@ export function readFlowWorkbenchRowRoute(row: DataRow, tab: FlowWorkbenchTab = 
 export function captureFlowWorkbenchRoute(view: DataView, row: DataRow, tab: FlowWorkbenchTab) {
   const binding = flowWorkbenchTabBinding(tab)
   const owner = {pending:'UserID', processed:'SendUserId', shared:'ReceiveUserId', started:'createuser'}[tab]
-  const fields = [...primaryKeys, ...instanceKeys, ...modelKeys, 'StepID', owner].filter(field => Object.hasOwn(row, field))
+  const identityFields = [...primaryKeys, ...instanceKeys, ...modelKeys, 'StepID', owner]
+  const fields = identityFields.filter(field => Object.hasOwn(row, field))
   const assertRow = view.captureReadRow(row, fields)
   const assertResult = view.captureReadResult()
   const userId = readLowcodePrincipal()?.userId
+  const id = identifier(row, primaryKeys)
   const assertCurrent = () => {
     assertResult(); assertRow()
+    // 原行证明只覆盖捕获时存在的字段。还须排除新增别名和同页其他行占用原键。
+    if (!id || view.getPkKey(row) !== id || identityFields.some(field => Object.hasOwn(row, field) !== fields.includes(field))
+      || view.rows.some(other => other !== row && (view.getPkKey(other) === id || primaryKeys.some(key => Object.hasOwn(other, key) && other[key] === id)))) {
+      throw Error('流程原行身份已变化或不唯一')
+    }
     if (!userId?.trim() || userId.trim() !== userId || readLowcodePrincipal()?.userId !== userId
       || view.queryContext['currentUserId'] !== userId || row[owner] !== userId
       || view.dataSet?.getView(binding.modelName, binding.viewId) !== view || view.loadingError
@@ -56,8 +66,7 @@ export function captureFlowWorkbenchRoute(view: DataView, row: DataRow, tab: Flo
     }
   }
   assertCurrent()
-  const id = identifier(row, primaryKeys)
   const route = readFlowWorkbenchRowRoute(row, tab)
-  if (!route || !id || view.getPkKey(row) !== id) throw Error('流程原行身份缺失或冲突')
+  if (!route) throw Error('流程原行身份缺失或冲突')
   return {route, assertCurrent}
 }

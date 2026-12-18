@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-run-page/flow-run-auto-submit
  * 职责：解析 CanAutoSubmitAfter 响应，决定是否链式提交。
+ * 边界：仅兼容已有返回格式，解析本身不执行后继命令。
+ * AI用途：读取后继判断时按已知返回字段识别显式允许值。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
 

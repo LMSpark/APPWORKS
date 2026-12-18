@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-run-page/input/user-selection
  * 职责：从原候选DataView捕获人数、值及读取证明；不维护可编辑候选副本。
+ * 边界：只捕获当前选择，不以显示姓名替换正式人员键。
+ * AI用途：在确认和派发间重新检查原候选视图的人员标识。
  */
 import type {DataView} from '@spark-appworks/spark-data'
 

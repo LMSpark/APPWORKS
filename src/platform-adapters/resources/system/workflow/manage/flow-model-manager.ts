@@ -2,17 +2,20 @@
  * @module app:lowcode/resources/system/workflow/manage/flow-model-manager
  * 职责：流程模型目录的正式读取与写入，供模型列表页编排新建、编辑与删除。
  * 边界：经 spark-data DataView 提交变更，不从前端 Vue 直接调用 lowcodeApi。
+ * AI用途：处理模型保存后区分记录回读失败与目录刷新失败。
  */
 import {DataViewFilter, type DataSetSaveChangesViewResult, type DataView, type DataRow, RequestState} from '@spark-appworks/spark-data'
 import {withQueryView} from '@spark-appworks/spark-data'
 import {isRecord, toError} from '@spark-appworks/spark-utils'
 import {readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
 
+/** 流程目录查询的未解析创建人标识及错误信息。 */
 export type FlowModelListResult = Readonly<{
   unresolvedCreateUserIds: ReadonlyArray<string | number>
   error?: Error
 }>
 
+/** 分别报告原流程模型回读和模型列表刷新中的错误。 */
 type FlowModelSaveResult = Readonly<{readbackError?: Error; listRefreshError?: Error}>
 type FlowModelKey = string | number
 type FlowModelSubmission = Readonly<{
@@ -48,6 +51,7 @@ export class WorkflowFlowModelManager {
   #recovery: FlowModelRecovery | undefined
   #settling = false
 
+  /** 绑定原模型视图，可注入用户目录及宿主有效性检查。 */
   constructor(view: DataView, options: Readonly<{userView?: DataView | undefined; assertCurrent?: () => void}> = {}) {
     this.#view = requireView(view, '流程模型')
     this.#userView = options.userView

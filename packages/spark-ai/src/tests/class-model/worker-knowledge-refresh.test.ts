@@ -142,3 +142,19 @@ it.each(['error', 'messageerror'])('rejects all outstanding reads on %s and only
   await expect(provider.query({includeMembers:true})).resolves.toBe('new')
   expect(query).toHaveBeenCalledTimes(2)
 })
+
+it('disposes pending initialization once and never recreates a closed session', async () => {
+  const started = barrier(), finish = barrier()
+  const provider = connect({init: async () => { started.release(); await finish.promise }})
+  const terminate = vi.fn()
+  Object.assign(channels[0]!.port1, {terminate})
+  const reading = provider.query({includeMembers:true})
+  await started.promise
+  try {
+    provider.dispose()
+    provider.dispose()
+    await expect(reading).rejects.toThrow('已释放')
+    await expect(provider.refresh()).rejects.toThrow('已释放')
+    expect(terminate).toHaveBeenCalledOnce()
+  } finally { finish.release() }
+})

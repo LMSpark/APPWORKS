@@ -133,6 +133,7 @@ savedDirtyFileNames: PageToolFileName[]
 }
 
 export async function runPageDesignAiSession(input: PageDesignAiRunCommand): Promise<PageDesignAiRunResult> {
+  const knowledge = new AbortController()
   let invalidated = false
   const release = input.editor.project.subscribe(event => {
     if (event.type === 'blueprint.changed' || event.type === 'selection.changed') invalidated = true
@@ -141,11 +142,11 @@ export async function runPageDesignAiSession(input: PageDesignAiRunCommand): Pro
     return await runBoundPageDesignSession({ ...input, assertCurrent: () => {
       input.assertCurrent?.()
       if (invalidated) throw new Error('PAGE_DESIGN_NODE_CHANGED: 蓝图或入口已切换')
-    } })
-  } finally { release() }
+    } }, knowledge)
+  } finally { knowledge.abort(); release() }
 }
 
-async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise<PageDesignAiRunResult> {
+async function runBoundPageDesignSession(input: PageDesignAiRunCommand, knowledge: AbortController): Promise<PageDesignAiRunResult> {
   const { scenarioId, allowedOperations, ...request } = input
   const limits = allowedOperations === undefined ? undefined : capturePageDesignOperations(allowedOperations)
   const command = {
@@ -212,7 +213,7 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
     options: command, planning,
   }))
   const {host: pageDesignHost, source: definitionSource} = await activatePageDesignAgentWorkflow({
-    pageInput,
+    pageInput, knowledgeSignal: knowledge.signal,
     host: createAiAgentHost({ turnCallbacks: createAiAgentTurnCallbacks(), maxToolRounds: 16 }),
     getPageDesignEditor: (context) => {
       if (context.moduleInstanceId !== requestId) {
@@ -266,6 +267,7 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
     ...(command.beforeFunctionCall === undefined ? {} : { beforeFunctionCall: command.beforeFunctionCall }),
     onAbort: reason => {
       session.aborted = true
+      knowledge.abort()
       command.onAbort?.(reason)
     },
     trace: createPageDesignTraceSink({

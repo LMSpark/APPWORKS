@@ -71,14 +71,30 @@ export class WorkerClassModelKnowledgeProvider implements ClassModelKnowledgePro
     this.ready = this.load()
   }
 
-  /** 线程退出或消息不可解码时 Comlink 可能永远收不到响应，同一连接上的所有等待者都要结束。 */
+  private disconnect: ((reason: Error) => void) | undefined
+  private disposed = false
+
+  /** 本次任务结束后拒绝所有等待读取，显式刷新也不能重新打开已结束的任务。借用的线程仍由调用方释放。 */
+  public dispose(): void {
+    if (this.disposed) return
+    this.disposed = true
+    const error = new Error('ClassModel 知识会话已释放')
+    this.disconnect?.(error)
+    this.fault = error
+  }
+
+  /** 线程故障和主动结束共用一次断开，避免等待没有回执的 Comlink 调用。 */
   private connect(worker: Worker): Remote<ClassModelKnowledgeWorkerApi> {
     const failed = (event: Event) => {
+      this.disconnect?.(new Error(event.type === 'error' ? 'ClassModel 工作线程加载失败' : 'ClassModel 工作线程消息解析失败'))
+    }
+    this.disconnect = reason => {
+      this.disconnect = undefined
       worker.removeEventListener('error', failed)
       worker.removeEventListener('messageerror', failed)
-      this.fault = new Error(event.type === 'error' ? 'ClassModel 工作线程加载失败' : 'ClassModel 工作线程消息解析失败')
+      this.fault = reason
       this.initialized = false
-      for (const reject of this.pending) reject(this.fault)
+      for (const reject of this.pending) reject(reason)
       this.pending.clear()
       if (this.reopen) worker.terminate()
     }
@@ -112,7 +128,7 @@ export class WorkerClassModelKnowledgeProvider implements ClassModelKnowledgePro
   /** 首次失败保留原错误供读取者核对。只有显式刷新才能再次初始化。 */
   private async load(requestedClassName?: string): Promise<{error: unknown} | undefined> {
     try {
-      if (this.fault && this.reopen) {
+      if (!this.disposed && this.fault && this.reopen) {
         this.api = this.connect(this.reopen())
         this.fault = undefined
       }

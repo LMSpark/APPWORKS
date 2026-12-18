@@ -195,6 +195,7 @@ describe('runProjectPlanningAiSession', () => {
       host: aiHost,
     })
 
+    expect(mocks.activateProjectPlanningAgentWorkflow.mock.calls.at(-1)?.[0].knowledgeSignal?.aborted).toBe(true)
     expect(result.definitionSource.sha256).toBe('planning-original')
     expect(result.sawToolCall).toBe(false)
     expect(result.blueprintDirty).toBe(false)
@@ -1005,7 +1006,15 @@ it.each(['foreign','arguments','instance','tool','cancel','late','stable'])('iso
         if (mode === 'arguments') input.args.node.id = 'dispatch'
         if (mode === 'instance') input.instanceId = 'b'
         if (mode === 'tool') input.toolName = 'model_script'
-        if (mode === 'cancel') original?.onAbort?.('cancel A')
+        if (mode === 'cancel') {
+          const activations = mocks.activateProjectPlanningAgentWorkflow.mock.calls
+          const firstSignal = activations.at(-2)?.[0].knowledgeSignal
+          const secondSignal = activations.at(-1)?.[0].knowledgeSignal
+          expect(firstSignal?.aborted).toBe(false)
+          original?.onAbort?.('cancel A')
+          expect(firstSignal?.aborted).toBe(true)
+          expect(secondSignal?.aborted).toBe(false)
+        }
         if (mode === 'late' || mode === 'cancel') {
           original?.trace?.appendToolCall(createToolCallRecord())
           original?.trace?.reset()

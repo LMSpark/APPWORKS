@@ -60,20 +60,26 @@ const PROJECT_PLANNING_GATE_RULE_KINDS = new Set([
   'forbiddenScriptMarkers',
 ])
 
+/** 仅控制本次运行创建的知识线程，外部注入仍由原持有方管理。 */
+type WorkflowKnowledgeLifetime = Readonly<{
+  /** 本轮取消、异常或结束时触发。 */
+  knowledgeSignal?: AbortSignal
+}>
+
 /** 激活页面设计工作流所需的宿主输入和页面设计绑定。 */
 export type ActivatePageDesignAgentWorkflowOptions =
-  PageTaskBinding & Readonly<{
+  PageTaskBinding & WorkflowKnowledgeLifetime & Readonly<{
     host: AiAgentHost
   }>
 
 /** 激活项目策划工作流时使用的宿主输入与策划绑定。 */
 export type ActivateProjectPlanningAgentWorkflowOptions =
-  PlanningTaskBinding & Readonly<{
+  PlanningTaskBinding & WorkflowKnowledgeLifetime & Readonly<{
     host: AiAgentHost
   }>
 
 /** 为页面设计与项目策划分别提供实例和能力来源的组合参数。 */
-export type CreateAppAgentWorkflowRuntimeBindingsOptions = Readonly<{
+export type CreateAppAgentWorkflowRuntimeBindingsOptions = WorkflowKnowledgeLifetime & Readonly<{
   pageDesign?: PageTaskBinding
   projectPlanning?: PlanningTaskBinding
 }>
@@ -95,6 +101,7 @@ export async function activatePageDesignAgentWorkflow(
     definition,
     bindings: createAppAgentWorkflowRuntimeBindings({
       pageDesign: options,
+      ...(options.knowledgeSignal ? {knowledgeSignal: options.knowledgeSignal} : {}),
     }),
   })
   return {host, source}
@@ -109,6 +116,7 @@ export async function activateProjectPlanningAgentWorkflow(
     definition,
     bindings: createAppAgentWorkflowRuntimeBindings({
       projectPlanning: options,
+      ...(options.knowledgeSignal ? {knowledgeSignal: options.knowledgeSignal} : {}),
     }),
   })
   return {host, source}
@@ -309,14 +317,15 @@ function createAgentWorkflowKnowledgeProvider(
     default:
       throw new Error(`Agent workflow modelProjectionRef.rootClassName is not supported: ${rootClassName}`)
   }
-  const dtsClassModelManifestUrl = getDtsClassModelManifestUrl()
-  return {
-    provider: injectedKnowledge ?? createWorkerDtsClassModelKnowledgeProvider({
-      workerUrl: classModelKnowledgeWorkerUrl,
-      dtsClassModelManifestUrl,
-      rootClassName,
-    }),
-  }
+  options.knowledgeSignal?.throwIfAborted()
+  if (injectedKnowledge) return {provider: injectedKnowledge}
+  const provider = createWorkerDtsClassModelKnowledgeProvider({
+    workerUrl: classModelKnowledgeWorkerUrl,
+    dtsClassModelManifestUrl: getDtsClassModelManifestUrl(),
+    rootClassName,
+  })
+  options.knowledgeSignal?.addEventListener('abort', () => provider.dispose(), {once:true})
+  return {provider}
 }
 
 function executeAgentWorkflowGate(

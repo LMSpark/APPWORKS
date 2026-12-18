@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千一百零二批（01-03-01-02，1 批）。** main 改前 5a0d8c2969f1037c8808a7fa820b36937fa41561，三远端已回读。[开发目录](plan-tree/01-03-01-development-access.md#验收标准)两类任务退出后缺自建线程释放。初验 6 项失败，补会话生命周期后 6 项通过，策划并行复验 7 项通过。取消 A 时 B 仍可继续，命令前取消零提交，保存后取消保留原交付。释放不重开初始化，不处置外部提供器。
+
+改前后根类型、定向 ESLint、verify:ai-codegen、verify:file-size、generate:class-model-surface、指南 Schema、语义门禁、verify:class-model（64 项）、verify:cross-layer（包 10 项、宿主 40 项）、spark-ai 全包（36 文件 347 项）、两类运行器、工作流设计、分组策划、页面流程与静态交付（6 文件 328 项）、build 均退出 0。核 9 节点 126 处引用。构建清单 458b2ca2908de07104c3c6cdd6fcb08eed66d75d66aee30fd939d2b6cc6f3fd3，1886 分片、2564 项索引。保留混合导入提示。仅本地验证，未写实服、改分母或提交生成物。
+
 **2026-12-18 第一千一百零一批（01-03-01-02，1 批）。** main 改前 ee46b9c9041874a0c1da2bdf582158605a530faa，三远端已回读。[开发目录](plan-tree/01-03-01-development-access.md#验收标准)初验 4 项失败。原解释器先分配后解析，两个任务未在宿主匹配阶段拒绝异名清单，组合绑定总是优先选页面知识。调整校验顺序，根类与注入按任务配对，补只有策划注入时页面线程故障不借用策划知识。
 
 改前后类型、定向 ESLint、verify:ai-codegen、verify:file-size、generate:class-model-surface、指南 Schema、语义门禁、verify:class-model（64 项）、verify:cross-layer（包 13 项、宿主 39 项）、spark-ai 全包（36 文件 346 项）、运行器、设计页、分组策划、页面流程与静态交付（6 文件 325 项）、build 均退出 0。核 3 节点 17 处引用。构建清单 399045a7254c5fcc92c9d030ecf62bf86cb60f1684704c3c4085478cfff1c5a6，1886 份分片、2564 项索引。保留混合导入提示。仅本地验证，未写实服、改分母或提交生成物。

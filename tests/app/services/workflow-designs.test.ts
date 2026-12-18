@@ -621,3 +621,28 @@ it('keeps planning and page knowledge separate on a shared workflow host', () =>
   expect(knowledgeProviderFactory({...ref, rootClassName:'ProjectBlueprint'}).provider).toBe(planning)
   expect(() => knowledgeProviderFactory({...ref, rootClassName:'Other'})).toThrow('Other')
 })
+
+it('releases only owned knowledge when the runner closes', async () => {
+  const terminate = vi.fn()
+  vi.stubGlobal('Worker', class extends EventTarget {
+    postMessage() {}
+    terminate = terminate
+  })
+  try {
+    const run = new AbortController()
+    const injected = {query: () => ({}), modelGuide: () => '', attributeGuide: () => '', methodGuide: () => '', dispose:vi.fn()}
+    const {knowledgeProviderFactory} = createAppAgentWorkflowRuntimeBindings({
+      knowledgeSignal:run.signal,
+      projectPlanning:{getProjectPlanningEditor:() => {throw Error('unexpected editor')}, knowledge:injected},
+    })
+    const ref = {kind:'dts-class-model',manifestUrlRef:'dts-class-model'} as const
+    knowledgeProviderFactory({...ref,rootClassName:'ProjectBlueprint'})
+    const {provider} = knowledgeProviderFactory({...ref,rootClassName:'ProjectWorkspace'})
+    const reading = Promise.resolve(provider.query({includeMembers:true})).catch(error => error)
+    run.abort()
+    expect(terminate).toHaveBeenCalledOnce()
+    expect(await reading).toEqual(expect.objectContaining({message:expect.stringContaining('已释放')}))
+    expect(injected.dispose).not.toHaveBeenCalled()
+    expect(() => knowledgeProviderFactory({...ref,rootClassName:'ProjectWorkspace'})).toThrow()
+  } finally { vi.unstubAllGlobals() }
+})

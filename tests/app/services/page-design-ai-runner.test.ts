@@ -795,3 +795,23 @@ it('rechecks projected registration after the final host guard before rule dispa
     editor.dispose()
   }
 })
+
+it.each(['complete','cancel','activation'])('releases page knowledge on %s', async mode => {
+  const bindings = await import('@/services/ai/agent-workflow-bindings')
+  const activate = vi.mocked(bindings.activatePageDesignAgentWorkflow)
+  if (mode === 'activation') activate.mockRejectedValueOnce(Error('registration failed'))
+  const adapter = createAdapter(async command => {
+    const signal = activate.mock.calls.at(-1)?.[0].knowledgeSignal
+    expect(signal?.aborted).toBe(false)
+    if (mode === 'cancel') {
+      command.onAbort?.('cancel')
+      expect(signal?.aborted).toBe(true)
+      return 'aborted'
+    }
+    return 'completed'
+  })
+  const result = runPageDesignAiSession({editor:createEditor(), pageId:'orders', description:'编辑订单', adapter})
+  if (mode === 'complete') await result
+  else await expect(result).rejects.toThrow(mode === 'activation' ? 'registration failed' : '已取消')
+  expect(activate.mock.calls.at(-1)?.[0].knowledgeSignal?.aborted).toBe(true)
+})

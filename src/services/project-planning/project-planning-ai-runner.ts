@@ -106,6 +106,19 @@ export type ProjectPlanningAiRunResult = Readonly<{
 export async function runProjectPlanningAiSession(
   command: ProjectPlanningAiRunCommand,
 ): Promise<ProjectPlanningAiRunResult> {
+  const knowledge = new AbortController()
+  try {
+    return await runBoundPlanningSession(command, knowledge)
+  } finally {
+    knowledge.abort()
+  }
+}
+
+/** 知识查询只服务本轮策划，取消不撤销已发出的蓝图命令。 */
+async function runBoundPlanningSession(
+  command: ProjectPlanningAiRunCommand,
+  knowledge: AbortController,
+): Promise<ProjectPlanningAiRunResult> {
   const editor = command.editor
   const dataViewOwner = command.blueprintDataView
   const projectId = editor.project.projectId.trim()
@@ -184,7 +197,7 @@ export async function runProjectPlanningAiSession(
 
   let dataViewRepeatedWriteRejected = false
   const {host: projectPlanningHost, source} = await activateProjectPlanningAgentWorkflow({
-    host: aiAgentHost, planningInput,
+    host: aiAgentHost, planningInput, knowledgeSignal: knowledge.signal,
     assertPlanningInput: session.guard(assertPlanningInput),
     reviewBlueprintChanges: session.review(async change => {
       const candidateId = crypto.randomUUID()
@@ -254,6 +267,7 @@ export async function runProjectPlanningAiSession(
     ...(command.beforeFunctionCall === undefined ? {} : { beforeFunctionCall: session.approval(projectId, command.beforeFunctionCall) }),
     onAbort: reason => {
       if (!session.cancel()) return
+      knowledge.abort()
       command.onAbort?.(reason)
     },
     trace: createProjectPlanningTraceSink({

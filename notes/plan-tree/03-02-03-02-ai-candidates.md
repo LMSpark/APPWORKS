@@ -56,7 +56,7 @@
 
 ## 验收标准
 
-第七百九十批（03-02-03-02-12）。[任务注册前](../../src/services/ai/agent-workflow-bindings.ts#L444)核业务标识、输入与实例定位字段、消息字段、模型根类及执行类。页面设计由请求号定位工作区，项目策划由应用范围定位蓝图。[双任务反例](../../tests/app/services/workflow-designs.test.ts#L554)交换任一声明或成对替换，均在注册前拒绝并释放定义读取方。定义来源摘要仍按读取原文产生，应用候选须另行审批。仅核仓内定义与模拟文件读取，正式发布和部署采用待实证。
+第七百九十批（03-02-03-02-12）。[任务注册前](../../src/services/ai/agent-workflow-bindings.ts#L456)核业务标识、输入与实例定位字段、消息字段、模型根类及执行类。页面设计由请求号定位工作区，项目策划由应用范围定位蓝图。[双任务反例](../../tests/app/services/workflow-designs.test.ts#L554)交换任一声明或成对替换，均在注册前拒绝并释放定义读取方。定义来源摘要仍按读取原文产生，应用候选须另行审批。仅核仓内定义与模拟文件读取，正式发布和部署采用待实证。
 
 第七百八十九批（03-02-03-02-11）。[工具审批](../../src/services/project-planning/project-planning-ai-runner.ts#L476)交付冻结副本，等待前后核会话、模块与应用，返回时比对原实例、工具和参数。取消只通知一次，结束后[工具结果和重置](../../src/services/project-planning/project-planning-ai-runner.ts#L342)不再传给外部记录。[并行策划](../../tests/app/services/project-planning-ai-runner.test.ts#L981)覆盖两个应用独立通过、跨应用误调、换实例、换工具、改嵌套参数、单侧取消和退出后迟回。仅验本地注入适配器，不证明服务端鉴权或跨设备调度。
 
@@ -78,7 +78,7 @@
 
 第七百八十批（03-02-03-02-02）。[逐文件决定](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L450)绑定生成时的策划依据。[发布对照](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L750)复核发现材料变化后，已取得的对照失效，重新取得时不挂接旧决定。原文件和人工稿保留。[版本核对](../../src/services/page-design/page-design-agent-workflow-binding.ts#L72)把未提供版本和正常保存后返回的空版本视为同一未设状态。[采纳、拒绝及人工修改](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L406)均验同内容重载、换版或更换附件引用及恢复原值。此项只核本地决定对照，附件正文版本、正式绑定与持久审批仍待服务证据。
 
-第七百七十九批（03-02-03-02-01）。[页面设计任务](../../src/services/page-design/page-design-ai-runner.ts#L210)在激活前固定本轮输入，交给工作流及实际调用。[提示词](../../src/services/ai/agent-workflow-bindings.ts#L421)核请求、项目、页面、场景、设计模式、交互保留、需求和操作范围。逐域保留显式禁止与未设置的区别。[十二项反例](../../tests/runtime/page/design/page-design-sop.test.ts#L140)覆盖替换同轮材料、改目标、改变操作范围。此项仅核页面设计意图，工具实际执行、采纳与发布分别验收。
+第七百七十九批（03-02-03-02-01）。[页面设计任务](../../src/services/page-design/page-design-ai-runner.ts#L210)在激活前固定本轮输入，交给工作流及实际调用。[提示词](../../src/services/ai/agent-workflow-bindings.ts#L433)核请求、项目、页面、场景、设计模式、交互保留、需求和操作范围。逐域保留显式禁止与未设置的区别。[十二项反例](../../tests/runtime/page/design/page-design-sop.test.ts#L140)覆盖替换同轮材料、改目标、改变操作范围。此项仅核页面设计意图，工具实际执行、采纳与发布分别验收。
 
 2026-12-15 第 592 批（03-02-03-02-12，本地）。[任务注册前](../../src/services/ai/agent-workflow-bindings.ts#L267)要求页面设计、项目策划定义分别声明对应工具检查，拒绝不支持的规则。[两类新会话](../../tests/app/services/workflow-designs.test.ts#L493)从模拟文件来源读取仓内定义，核缺检查、缺主规则及混入未知规则均零注册，更新提示词后按原文分别比对新旧摘要。仍需分别取证正式发布、运行采用与人工采纳。
 
@@ -86,7 +86,7 @@
 
 2026-12-15 第 590 批（03-02-03-02-10，本地）。[交付时](../../src/services/project-planning/project-planning-inline-delivery.ts#L51)记录原蓝图命令是否待核，[工作台](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L720)按本轮回执提示。只有工作区待核时不推定属于本轮。[两种相反状态](../../tests/app/dev/dev-state-project-planning.test.ts#L157)及[中断与回执未知](../../tests/app/services/project-planning-ai-runner.test.ts#L816)核验原请求、候选和调用次数。跨会话原次核验仍需正式服务证据。
 
-2026-12-15 第 589 批（03-02-03-02-09，本地）。[工具调用前](../../src/services/ai/agent-workflow-bindings.ts#L378)核对模块、应用、实例标识和工作区回调。[原输入复核](../../src/services/project-planning/project-planning-ai-runner.ts#L152)在保存前检查原查询，确认后仍检查会话。[五种门禁场景](../../tests/app/services/project-planning/grouped-planning-contract.test.ts#L523)覆盖缺回调、换应用、换模块、撤销及正常调用，核蓝图修订未变。未验实服权限。
+2026-12-15 第 589 批（03-02-03-02-09，本地）。[工具调用前](../../src/services/ai/agent-workflow-bindings.ts#L390)核对模块、应用、实例标识和工作区回调。[原输入复核](../../src/services/project-planning/project-planning-ai-runner.ts#L152)在保存前检查原查询，确认后仍检查会话。[五种门禁场景](../../tests/app/services/project-planning/grouped-planning-contract.test.ts#L523)覆盖缺回调、换应用、换模块、撤销及正常调用，核蓝图修订未变。未验实服权限。
 
 2026-12-15 第 588 批（03-02-03-02-08，本地）。[回读确认](../../src/services/project-planning/project-planning-ai-runner.ts#L215)时即开始[跟踪蓝图来源](../../src/services/project-planning/project-planning-ai-runner.ts#L436)，接收本次同步清洁通知，工作台交接前重载同 ID 蓝图也会使旧关联失效。[回读内嵌套重载、交付前重载及正常切页](../../tests/app/services/project-planning-ai-runner.test.ts#L354)分别核对原请求保存结果和来源有效性。未证明正式发布与企业启用。
 
@@ -150,7 +150,7 @@
 
 2026-12-14 第 296 批（03-02-03-02-12，本地验证）。[设计页](../../src/views/app/WorkflowDesigns.vue#L941)调用[发布正文服务](../../src/services/workflow-design-definition.ts#L84)，编译后复用正式运行校验。[首次发布命令](../../src/platform-adapters/resources/repository/agent-workflow/publication.ts#L102)独立核结构及已保存设计来源。目录键可不同，内部设计 ID 与工作流 ID 按运行合同一致，当前设计 Schema 为 1。[命令反例](../../tests/runtime/agent-workflow/agent-workflow-publication.test.ts#L66)及[页面反例](../../tests/ui/views/workflow-designs.test.ts#L668)核不兼容正文零上传。人工更新与实服采用另验。
 
-2026-12-14 第 295 批（03-02-03-02-12，本地验证）。[定义激活](../../packages/spark-ai/src/agent/workflow/agent-workflow-runtime.ts#L172)须注册本次解释结果，同宿主已有别名时拒绝重复激活，保留旧会话。[并行和串行试运行](../../packages/spark-ai/src/tests/workflow-host/agent-workflow-definition.test.ts#L214)核对新旧提示词。运行校验要求 designVersion 为 1，不能区分同格式的发布正文。首次发布命令允许目录、设计、工作流标识不同，运行校验另要求设计 ID 与工作流 ID 一致，待核两处适用范围。未证明实服定义版本与业务候选采纳。
+2026-12-14 第 295 批（03-02-03-02-12，本地验证）。[定义激活](../../packages/spark-ai/src/agent/workflow/agent-workflow-runtime.ts#L173)须注册本次解释结果，同宿主已有别名时拒绝重复激活，保留旧会话。[并行和串行试运行](../../packages/spark-ai/src/tests/workflow-host/agent-workflow-definition.test.ts#L214)核对新旧提示词。运行校验要求 designVersion 为 1，不能区分同格式的发布正文。首次发布命令允许目录、设计、工作流标识不同，运行校验另要求设计 ID 与工作流 ID 一致，待核两处适用范围。未证明实服定义版本与业务候选采纳。
 
 2026-12-14 第 294 批（03-02-03-02-11，本地验证）。[适配器](../../packages/spark-app/src/ai/ai-run-adapter.ts#L250)启动通知前登记当前运行，流、文本、推理、工具和[审批](../../packages/spark-app/src/ai/ai-run-adapter.ts#L389)核对原运行。A 取消或结束后再运行，旧审批返回中止，旧回调不改新记录，B 仍独立完成。[并行用例](../../packages/spark-app/src/tests/ai/ai-run-adapter.test.ts#L364)及[启动取消](../../packages/spark-app/src/tests/ai/ai-run-adapter.test.ts#L410)采用本地宿主，未验证实服跨应用会话。
 

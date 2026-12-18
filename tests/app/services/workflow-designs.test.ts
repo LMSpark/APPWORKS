@@ -550,11 +550,12 @@ describe('workflow design helpers', () => {
   })
 
   for (const task of ['pageDesign','projectPlanning'] as const) {
-    it.each(['business','input','instance','both','message','model','executable','paired'])(
+    it.each(['business','input','instance','both','message','model','executable','paired','manifest'])(
       `rejects mismatched ${task} host binding before registration (%s)`, async field => {
         const definition = structuredClone(task === 'pageDesign' ? pageDefinition : planningDefinition)
         const binding = definition.workflow.runtimeBinding
         const other = (task === 'pageDesign' ? planningDefinition : pageDefinition).workflow.runtimeBinding
+        if (field === 'manifest') binding.modelProjectionRef.manifestUrlRef = 'other'
         if (field === 'business') binding.registration.businessId = other.registration.businessId
         if (field === 'input' || field === 'both') binding.inputContract.identityField = other.inputContract.identityField
         if (field === 'instance' || field === 'both') binding.resolveInstance.identityField = other.resolveInstance.identityField
@@ -592,7 +593,12 @@ it('rejects page design knowledge reads when the worker cannot start', async () 
     terminate = terminate
   })
   try {
-    const {provider} = createAppAgentWorkflowRuntimeBindings({}).knowledgeProviderFactory({
+    const {provider} = createAppAgentWorkflowRuntimeBindings({
+      projectPlanning: {
+        getProjectPlanningEditor: () => { throw Error('unexpected editor lookup') },
+        knowledge: {query: () => ({}), modelGuide: () => '', attributeGuide: () => '', methodGuide: () => ''},
+      },
+    }).knowledgeProviderFactory({
       ...pageDefinition.workflow.runtimeBinding.modelProjectionRef, kind: 'dts-class-model',
     })
     const reading = Promise.resolve(provider.query({includeMembers:true})).catch(error => error)
@@ -600,4 +606,18 @@ it('rejects page design knowledge reads when the worker cannot start', async () 
     expect(terminate).toHaveBeenCalledOnce()
     expect(await reading).toEqual(Error('ClassModel 工作线程加载失败'))
   } finally { vi.unstubAllGlobals() }
+})
+
+it('keeps planning and page knowledge separate on a shared workflow host', () => {
+  const editor = (): never => { throw Error('unexpected editor lookup') }
+  const knowledge = () => ({query: () => ({}), modelGuide: () => '', attributeGuide: () => '', methodGuide: () => ''})
+  const page = knowledge(), planning = knowledge()
+  const {knowledgeProviderFactory} = createAppAgentWorkflowRuntimeBindings({
+    pageDesign: {knowledge:page, getPageDesignEditor:editor},
+    projectPlanning: {knowledge:planning, getProjectPlanningEditor:editor},
+  })
+  const ref = {kind:'dts-class-model', manifestUrlRef:'dts-class-model'} as const
+  expect(knowledgeProviderFactory({...ref, rootClassName:'ProjectWorkspace'}).provider).toBe(page)
+  expect(knowledgeProviderFactory({...ref, rootClassName:'ProjectBlueprint'}).provider).toBe(planning)
+  expect(() => knowledgeProviderFactory({...ref, rootClassName:'Other'})).toThrow('Other')
 })

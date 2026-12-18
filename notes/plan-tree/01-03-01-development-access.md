@@ -25,7 +25,9 @@
 
 ## 验收标准
 
-2026-12-18 第 1100 批（01-03-01-02，本地验证）。[知识线程](../../packages/spark-ai/src/class-model/knowledge/worker-knowledge-client.ts#L75)装载或消息解码失败时，结束全部等待中的查询，工厂释放故障线程。调用方自带的线程仍由调用方释放。[显式刷新](../../packages/spark-ai/src/class-model/knowledge/worker-knowledge-client.ts#L113)按原清单和根类重建托管线程，不重发旧查询。[并发查询](../../packages/spark-ai/src/tests/class-model/worker-knowledge-refresh.test.ts#L112)和[页面设计任务启动失败](../../tests/app/services/workflow-designs.test.ts#L586)通过本地模拟，未验实服。
+2026-12-18 第 1101 批（01-03-01-02，本地验证）。[工作流解释器](../../packages/spark-ai/src/agent/workflow/agent-workflow-runtime.ts#L112)先解析清单，再创建知识提供器。[应用宿主](../../src/services/ai/agent-workflow-bindings.ts#L300)按 ProjectWorkspace 和 ProjectBlueprint 分别选择页面设计与项目策划知识。未注入时仅加载本任务根类。[清单解析失败](../../packages/spark-ai/src/tests/workflow-host/agent-workflow-definition.test.ts#L249)不分配知识提供器，[同宿主双任务](../../tests/app/services/workflow-designs.test.ts#L611)不串用注入。待正式任务与发布方核实际版本。
+
+2026-12-18 第 1100 批（01-03-01-02，本地验证）。[知识线程](../../packages/spark-ai/src/class-model/knowledge/worker-knowledge-client.ts#L75)装载或消息解码失败时，结束全部等待中的查询，工厂释放故障线程。调用方自带的线程仍由调用方释放。[显式刷新](../../packages/spark-ai/src/class-model/knowledge/worker-knowledge-client.ts#L113)按原清单和根类重建托管线程，不重发旧查询。[并发查询](../../packages/spark-ai/src/tests/class-model/worker-knowledge-refresh.test.ts#L112)和[页面设计任务启动失败](../../tests/app/services/workflow-designs.test.ts#L587)通过本地模拟，未验实服。
 
 2026-12-18 第 1099 批（01-03-01-02，本地验证）。[工作流设计根类](../../src/views/app/WorkflowDesigns.vue#L73)通过标准表单输入，只查询参考知识。[切换设计或根类](../../src/views/app/workflow-designs/workflow-design-class-model.ts#L91)及重查时撤下旧选项和详情，结束时释放独占 Worker。[加载失败恢复](../../tests/ui/views/workflow-designs.test.ts#L191)、[同名重查失败](../../tests/ui/views/workflow-designs.test.ts#L207)和[同根交接、根类往返、卸载](../../tests/ui/views/workflow-designs.test.ts#L225)不回填旧结果。切换查询不写工作稿。正式环境仍需核人工与 AI 的实际选型及发布版本。
 

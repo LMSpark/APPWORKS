@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千一百零一批（01-03-01-02，1 批）。** main 改前 ee46b9c9041874a0c1da2bdf582158605a530faa，三远端已回读。[开发目录](plan-tree/01-03-01-development-access.md#验收标准)初验 4 项失败。原解释器先分配后解析，两个任务未在宿主匹配阶段拒绝异名清单，组合绑定总是优先选页面知识。调整校验顺序，根类与注入按任务配对，补只有策划注入时页面线程故障不借用策划知识。
+
+改前后类型、定向 ESLint、verify:ai-codegen、verify:file-size、generate:class-model-surface、指南 Schema、语义门禁、verify:class-model（64 项）、verify:cross-layer（包 13 项、宿主 39 项）、spark-ai 全包（36 文件 346 项）、运行器、设计页、分组策划、页面流程与静态交付（6 文件 325 项）、build 均退出 0。核 3 节点 17 处引用。构建清单 399045a7254c5fcc92c9d030ecf62bf86cb60f1684704c3c4085478cfff1c5a6，1886 份分片、2564 项索引。保留混合导入提示。仅本地验证，未写实服、改分母或提交生成物。
+
 **2026-12-18 第一千一百批（01-03-01-02，1 批）。** main 改前 f3e157391abb5b551d69a6b22197fcce829bc3fb。[开发目录](plan-tree/01-03-01-development-access.md#验收标准)补知识线程错误交接。初验 4 项失败，其中两项事件环境冲突，改用 Node 消息通道原生事件复现旧结果仍返回。提前校验根类，线程故障拒绝全部在途读取，只有显式刷新才重建托管线程。补齐测试 includeMembers 和异步连接复核后根类型与定向 ESLint 通过。消费测试与生成重叠时 2 项找不到清单，生成完成后按序复验通过。
 
 改前类型、verify:ai-codegen、verify:file-size、generate:class-model-surface、指南 Schema、语义门禁、verify:class-model（64 项）、verify:cross-layer（包 9 项、工作流 36 项）、spark-ai 全包（36 文件 345 项）、页面与项目 AI 运行器、设计页及静态交付（4 文件 247 项）、build、verify:dist 均退出 0。构建清单 837abd8ed1089be2d91d1a4b9392578bd68e2862f82510345529c32cbe125d44，核 1886 分片和 2564 索引，模块、模型与构造器语义阻断 0，其他语义提示 8777。更新 2 节点 8 处引用。保留混合导入和页面序列化审查提示。仅本地模拟和工程证据，未写实服、改分母或提交生成物。

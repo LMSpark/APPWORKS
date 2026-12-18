@@ -246,6 +246,22 @@ describe('AgentWorkflowDefinition', () => {
       .rejects.toThrow(`Agent workflow executable is not registered: ${DEMO_BUSINESS_MODULE_SPECIFIER}#DemoBusiness`)
   })
 
+  it('rejects an unresolved manifest before allocating the knowledge provider', async () => {
+    const original = createRuntimeBindings()
+    let allocations = 0
+    const bindings: AgentWorkflowRuntimeBindings<DemoBusiness> = {
+      ...original,
+      manifestUrlResolver: () => ' ',
+      knowledgeProviderFactory: ref => {
+        allocations++
+        return original.knowledgeProviderFactory(ref)
+      },
+    }
+    await expect(interpretAgentWorkflowDefinition({definition:createDefinition(), bindings}))
+      .rejects.toThrow('modelProjectionRef.manifestUrlRef')
+    expect(allocations).toBe(0)
+  })
+
   it('rejects legacy runtimeBinding fields', () => {
     const broken = JSON.parse(JSON.stringify(createDefinition())) as AgentWorkflowDefinition
     const runtimeBinding = broken.workflow.runtimeBinding as unknown as Record<string, unknown>

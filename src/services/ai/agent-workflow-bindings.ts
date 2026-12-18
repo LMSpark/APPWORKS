@@ -141,7 +141,7 @@ export function createAppAgentWorkflowRuntimeBindings(
     },
     knowledgeProviderFactory: modelProjectionRef => createAgentWorkflowKnowledgeProvider(
       modelProjectionRef.rootClassName,
-      options.pageDesign?.knowledge ?? options.projectPlanning?.knowledge,
+      options,
     ),
     gateExecutor: command => executeAgentWorkflowGate(command, options),
     systemPromptInterpolator: command => {
@@ -293,10 +293,22 @@ async function readTaskDefinition(task: typeof PAGE_DESIGN_EDITOR_SOURCE | typeo
 
 function createAgentWorkflowKnowledgeProvider(
   rootClassName: string,
-  injectedKnowledge: ClassModelKnowledgeProvider | undefined,
+  options: CreateAppAgentWorkflowRuntimeBindingsOptions,
 ): Readonly<{
   provider: ClassModelKnowledgeProvider
 }> {
+  // 两个任务可同时注入知识，未注入的一方仍只加载自己的根模型。
+  let injectedKnowledge: ClassModelKnowledgeProvider | undefined
+  switch (rootClassName) {
+    case taskHostContracts[PAGE_DESIGN_EDITOR_SOURCE].root:
+      injectedKnowledge = options.pageDesign?.knowledge
+      break
+    case taskHostContracts[PROJECT_PLANNING_EDITOR_SOURCE].root:
+      injectedKnowledge = options.projectPlanning?.knowledge
+      break
+    default:
+      throw new Error(`Agent workflow modelProjectionRef.rootClassName is not supported: ${rootClassName}`)
+  }
   const dtsClassModelManifestUrl = getDtsClassModelManifestUrl()
   return {
     provider: injectedKnowledge ?? createWorkerDtsClassModelKnowledgeProvider({
@@ -447,6 +459,7 @@ function matchesTaskHost(task: keyof typeof taskHostContracts, binding: TaskRunt
   return registration.alias === task && registration.moduleId === task && registration.businessId === task &&
     resolveInstance.editorSource === task && resolveInstance.identityField === identity &&
     inputContract.identityField === identity && inputContract.messageField === message &&
+    modelProjectionRef.manifestUrlRef === DTS_CLASS_MODEL_MANIFEST_REF &&
     modelProjectionRef.rootClassName === root && executableRef.exportName === root &&
     executableRef.moduleSpecifier === PROJECT_MODEL_MODULE_SPECIFIER
 }

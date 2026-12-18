@@ -101,7 +101,6 @@ function interpretAgentWorkflowDefinitionNow<TInstance>(
   const runtimeBinding = command.definition.workflow.runtimeBinding
   const moduleClass = resolveExecutableClass(command.bindings, runtimeBinding.executableRef)
   const editorGetter = resolveEditorGetter(command.bindings, runtimeBinding)
-  const knowledge = command.bindings.knowledgeProviderFactory(runtimeBinding.modelProjectionRef)
   const dtsClassModelManifestUrl = normalizeRequiredText(
     command.bindings.manifestUrlResolver(runtimeBinding.modelProjectionRef.manifestUrlRef),
     'modelProjectionRef.manifestUrlRef',
@@ -110,6 +109,8 @@ function interpretAgentWorkflowDefinitionNow<TInstance>(
     runtimeBinding.modelProjectionRef.rootClassName,
     'modelProjectionRef.rootClassName',
   )
+  // 知识工厂可能立即启动 Worker，先完成清单和根类校验。
+  const knowledge = command.bindings.knowledgeProviderFactory({...runtimeBinding.modelProjectionRef, rootClassName})
   const beforeFunctionCall = createBeforeFunctionCall({
     runtimeBinding,
     bindings: command.bindings,

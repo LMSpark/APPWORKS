@@ -81,6 +81,8 @@ type PageFileReview = Readonly<{
   validation: string
   available: () => boolean
   readDraft: () => string | undefined
+  /** 交还审查时工作稿已由本轮以外的编辑替换，拒绝不能撤回该稿。 */
+  independentDraft?: boolean
   decide: (decision: 'accept' | 'modified' | 'reject', reviewedText?: string) => void
 }>
 
@@ -417,7 +419,8 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
               return true
             } catch { return false }
           }
-          const item: PageFileReview = { ...candidate, description, sourceText, planningText, nodeId, requestId: result.requestId, available,
+          const independentDraft = !result.candidateFileNames.includes(name)
+          const item: PageFileReview = { ...candidate, independentDraft, description, sourceText, planningText, nodeId, requestId: result.requestId, available,
             validation: name === 'rule.json' ? `${result.ruleValidation}。运行验证未执行` : '本轮未执行脚本或样式运行验证',
             readDraft: () => reviews.value.includes(item) && available() ? page.getFileText(name) : undefined,
             decide(decision, reviewedText) {
@@ -433,7 +436,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
               if (decision !== 'reject') result.assertReviewTarget(name, decision)
               const current = page.getFileText(name)
               const copied = current !== before && current === proposed
-              const keepDraft = decision === 'reject' && current !== before && !copied
+              const keepDraft = decision === 'reject' && current !== before && (!copied || independentDraft)
               if ((current !== before || reviewedText !== undefined) && reviewedText !== current) {
                 options.addStatus('当前工作稿已变化，请重新核对正文后再确认', 'warning')
                 return
@@ -462,11 +465,12 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
               if (!entries) throw new Error('原审查节点已移除')
               const key = decisionKey(nodeId, pageId, name)
               if (decision === 'accept' && !copied) page.setFileText(name, proposed)
-              if (decision === 'reject' && copied) restoreCandidate(candidate)
-              const decided = decision === 'accept' ? proposed : copied ? before : current
+              if (decision === 'reject' && copied && !keepDraft) restoreCandidate(candidate)
+              const decided = decision === 'accept' ? proposed : decision === 'modified' || keepDraft ? current : before
+              if (page.getFileText(name) !== decided) throw new Error('工作稿已变化，请重新核对后再确认')
               const digest = digestPageAiDecision({requestId:result.requestId, fileName:name, decision,
                 ...(name === 'rule.json' ? {validation: Object.freeze({...result.ruleCheck, decided: checkRule ? '通过' : '未执行'})} : {}),
-                description, planningText, sourceText, before, proposed, decided}, decision === 'reject' ? entries.get(key)?.() : undefined).catch(() => {
+                description, planningText, sourceText, before, proposed, decided, independentDraft}, decision === 'reject' ? entries.get(key)?.() : undefined).catch(() => {
                 if (!disposed && options.currentEditor.value === workspace && options.currentScopeKey() === scope) {
                   options.addStatus('本地决定摘要不可用，无法对照发布正文', 'warning')
                 }

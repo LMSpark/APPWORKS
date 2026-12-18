@@ -23,7 +23,7 @@
 
 ## 验收标准
 
-2026-12-17 第 839 批（03-05-01-02，本地）。[生成前逐件核对](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L224)原行、页面键、文件名与正文读取许可，全部装载后复核先前文件。[输入脱敏](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L588)含读取样式期间脚本页面键变为不可读，均未调用模型。[候选审查](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L416)沿用同一条件，[隐藏页面键或文件名](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L119)后不展示或接受候选，恢复许可后可拒绝并返回人工稿。未验证真实模型和服务下发。
+2026-12-17 第 839 批（03-05-01-02，本地）。[生成前逐件核对](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L226)原行、页面键、文件名与正文读取许可，全部装载后复核先前文件。[输入脱敏](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L588)含读取样式期间脚本页面键变为不可读，均未调用模型。[候选审查](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L418)沿用同一条件，[隐藏页面键或文件名](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L119)后不展示或接受候选，恢复许可后可拒绝并返回人工稿。未验证真实模型和服务下发。
 
 2026-12-17 第 838 批（03-05-01-01，本地）。[配置页预览](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L319)读取规则、脚本、样式前核对原文件行以及页面键、文件名与正文的可读状态。等待场景定义和装配后再次核对。[刷新对照](../../tests/app/dev/dev-preview-tab-loop.test.ts#L670)分别将三文件正文改为脱敏或隐藏，均不挂载渲染器。[装载途中撤权](../../tests/app/dev/dev-preview-tab-loop.test.ts#L693)在主场景返回后停止读取附加场景。测试使用模拟字段许可，未证明实服权限下发。原生 Vue 页仍走独立导航。
 
@@ -31,7 +31,7 @@
 
 第 647 批（03-05-01-02，本地）。[页面设计器](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L442)把同次发布的逐文件对照放进一条消息，任一正文偏离决定稿时提示警告，发布确认独立保留。[三文件联验](../../tests/app/dev/page-publication-ai-review.ts#L247)用三次请求分别模拟规则人工修改、脚本拒绝和样式采纳后替换，核最近三条消息内有发布确认、各文件决定及对应工作流来源，再释放设计器按原指针独立读取。人工决定由夹具注入，未验浏览器排版与正式采用。
 
-第 646 批（03-05-01-02，本地）。[逐文件决定](../../src/views/features/application/application-function-management/ui/blueprint-state/page-ai-publication-comparison.ts#L29)随请求保留当次工作流目录、工作流与设计标识、设计格式及定义原文 SHA-256。发布指针回读确认后，按文件显示该来源与正文对照，需求和文件仍只保留摘要。[人工决定](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L450)核原来源，[回读中断恢复](../../tests/app/dev/page-publication-ai-review.ts#L18)和提交后改判均核对原请求来源。结果未知时不显示已确认对照。限当前工作区，跨会话正式采用记录待验。
+第 646 批（03-05-01-02，本地）。[逐文件决定](../../src/views/features/application/application-function-management/ui/blueprint-state/page-ai-publication-comparison.ts#L41)随请求保留当次工作流目录、工作流与设计标识、设计格式及定义原文 SHA-256。发布指针回读确认后，按文件显示该来源与正文对照，需求和文件仍只保留摘要。[人工决定](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L450)核原来源，[回读中断恢复](../../tests/app/dev/page-publication-ai-review.ts#L18)和提交后改判均核对原请求来源。结果未知时不显示已确认对照。限当前工作区，跨会话正式采用记录待验。
 
 第 645 批（03-05-01-02，本地）。[目录加载器](../../packages/spark-ai/src/class-model/class-model/bundle/dts-class-model-bundle-loader.ts#L367)解析模型引用时沿本分片的私有声明继续查找外部分片。[独立用例](../../packages/spark-ai/src/tests/class-model/read-dts-class-model-bundle-json.bundle-loader-and-reflection.test.ts#L850)从构造参数经私有网关到外部日志类型，仅加载一次日志分片，不取无关文件。重新生成目录后，ProjectWorkspaceOptions → ScenarioViewGateway → ScenarioSubmissionJournal 已可装配运行接口。
 
@@ -49,7 +49,7 @@
 
 第 641 批（03-05-01-01，本地）。[配置页预览](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L313)先按原节点目标解析配置工具身份，与活动页面一致才读取三文件。装载后仍按原目标核对场景调用。[同名 Vue、其他配置页和未知参数](../../tests/app/dev/dev-preview-tab-loop.test.ts#L651)在首次打开与刷新时均显示目标不符，不读取旧工具、不挂载渲染器。[原生页](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L243)另走运行导航，仍需按独立入口验证。
 
-第 640 批（03-05-01-01，本地）。[节点切换](../../src/views/features/application/application-function-management/ui/blueprint-state/useDevState.ts#L801)通过待处理修改检查后递增响应式版本，[策划窗口](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L529)同步关闭并失效旧调用，清空临时需求、反馈和附件引用。[两个节点共用 orders](../../tests/app/dev/dev-state-blueprint-navigation.test.ts#L156)时切到第二个节点不能沿用旧窗口，重新打开从项目读回原需求和附件引用。此处仅验证编辑上下文，原生页面交付另验。
+第 640 批（03-05-01-01，本地）。[节点切换](../../src/views/features/application/application-function-management/ui/blueprint-state/useDevState.ts#L801)通过待处理修改检查后递增响应式版本，[策划窗口](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L533)同步关闭并失效旧调用，清空临时需求、反馈和附件引用。[两个节点共用 orders](../../tests/app/dev/dev-state-blueprint-navigation.test.ts#L156)时切到第二个节点不能沿用旧窗口，重新打开从项目读回原需求和附件引用。此处仅验证编辑上下文，原生页面交付另验。
 
 第 639 批（03-05-01-01，本地）。从[资源分支](03-04-resources.md#工作内容)接收场景定义、模型和命名视图，正式来源绑定与原次回执仍由原执行方核对。配置页预览对每个新装配的场景施加[实例限制](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L358)。[主场景及附加场景](../../tests/app/dev/dev-preview-tab-loop.test.ts#L638)分别查询，视图保存及整组保存均被拒绝，模拟传输只收到两次查询。[数据包](../../packages/spark-data/src/tests/crud/query-source.test.ts#L495)另核来源写入与分阶段提交。[设计器保存](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L271)提示取消本地试填，待核验写入按原提交查证。[切换验证](../../tests/app/dev/dev-preview-tab-loop.test.ts#L353)保留草稿及原实例，取消后解除限制。未证明原生 Vue 来源、正式发布或双企业资源隔离。
 

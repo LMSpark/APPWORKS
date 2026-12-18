@@ -43,7 +43,7 @@ AI用途：调整页面设计页签布局时定位本组件；动作与 saga 在
       <div class="page-design-pane__actions">
         <RendererButton v-if="draft === item.before || copied" v-bind="binding" label="采纳候选" @click="item.decide('accept', draft)" />
         <RendererButton v-else v-bind="binding" label="按原需求确认人工修改" @click="item.decide('modified', draft)" />
-        <RendererButton v-bind="binding" :label="copied ? '拒绝候选，恢复原稿' : draft === item.before ? '拒绝候选' : '拒绝候选，保留人工稿'" @click="item.decide('reject', draft)" />
+        <RendererButton v-bind="binding" :label="copied && !item.independentDraft ? '拒绝候选，恢复原稿' : draft === item.before ? '拒绝候选' : '拒绝候选，保留人工稿'" @click="item.decide('reject', draft)" />
       </div>
     </section>
 

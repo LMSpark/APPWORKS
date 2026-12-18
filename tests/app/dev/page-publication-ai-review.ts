@@ -268,8 +268,9 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
     } finally { wrapper.unmount() }
     await checkIndependentPublication('',1)
   })
-  it.each(['accept','modified','reject','keepAccepted','keepModified','manualReplacement','rejectDraft','keepRejectedDraft','replaceRejectedDraft'] as const)('publishes the reviewed script from guarded candidate through independent reopen %s', async mode => {
-    const rejectedDraft = mode === 'rejectDraft' || mode === 'keepRejectedDraft' || mode === 'replaceRejectedDraft'
+  it.each(['accept','modified','reject','keepAccepted','keepModified','manualReplacement','rejectDraft','keepRejectedDraft','replaceRejectedDraft','independentSame','keepIndependentSame'] as const)('publishes the reviewed script from guarded candidate through independent reopen %s', async mode => {
+    const rebuilt = mode === 'independentSame' || mode === 'keepIndependentSame'
+    const rejectedDraft = rebuilt || mode === 'rejectDraft' || mode === 'keepRejectedDraft' || mode === 'replaceRejectedDraft'
     const replacement = mode === 'manualReplacement' || mode === 'replaceRejectedDraft'
     const decision = rejectedDraft ? 'reject' : mode === 'keepModified' ? 'modified' : mode === 'keepAccepted' || mode === 'manualReplacement' ? 'accept' : mode
     configurePublicationSources('Dataset Plan')
@@ -283,8 +284,8 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
     const activation = vi.spyOn(bindings,'activatePageDesignAgentWorkflow').mockImplementation(async ({host}) => ({host,source}))
     const {state,page,wrapper} = await openReviewed()
     const script = 'function registerOrder() {}'
-    const retrying = mode !== decision && mode !== 'rejectDraft'
-    const draft = decision === 'modified' || rejectedDraft ? 'function manuallyReviewed() {}' : ''
+    const retrying = mode !== decision && mode !== 'rejectDraft' && mode !== 'independentSame'
+    const draft = rebuilt ? script : decision === 'modified' || rejectedDraft ? 'function manuallyReviewed() {}' : ''
     const expected = replacement ? 'function independent() {}' : decision === 'accept' ? script : draft
     const key = 'designfile:homepage/orders-page/script.js'
     const read = httpGet.getMockImplementation()!
@@ -297,6 +298,11 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
     vi.spyOn(adapter,'run').mockImplementationOnce(async () => {
       const context = readPageDesignRunContext('orders-review')!
       guardPageDesignEditor(state.editor,context.allowedOperations,context).project.writePageFile({fileName:'script.js',text:script})
+      if (rebuilt) {
+        const tool = state.project.openPageDesign('orders-page')
+        tool.setFileText('script.js','')
+        tool.setFileText('script.js',script)
+      }
       return 'completed'
     })
     const status = () => state.statusMessages.value.map(item => item.text).join(' ')
@@ -304,8 +310,13 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
       await state.runPageDesignAi({requestId:'orders-review',description:'登记工单'})
       const [review] = state.pageAiReview.value
       expect(review,status()).toMatchObject({name:'script.js',before:'',proposed:script})
-      if (draft) state.project.openPageDesign('orders-page').setFileText('script.js',draft)
+      if (draft && !rebuilt) state.project.openPageDesign('orders-page').setFileText('script.js',draft)
+      if (rebuilt) expect(review!.readDraft()).toBe(script)
       review!.decide(decision,draft)
+      if (rebuilt) {
+        expect(state.project.openPageDesign('orders-page').getFileText('script.js')).toBe(script)
+        expect(status()).toContain('拒绝候选，保留人工稿')
+      }
       expect(state.pageAiReview.value).toHaveLength(0)
       expect(httpPut).not.toHaveBeenCalled()
       if (retrying) {
@@ -350,6 +361,7 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
       expect(comparison).toContain(`发布稿 ${await sha256(expected)}`)
       if (rejectedDraft && !replacement) {
         expect(comparison).toContain('拒绝候选，保留人工稿')
+        if (rebuilt) expect(comparison).toContain('人工稿与已拒绝候选正文相同')
         expect(comparison).not.toContain('采纳候选')
       }
       expect(httpPut).toHaveBeenCalledTimes(expected ? 1 : 0)

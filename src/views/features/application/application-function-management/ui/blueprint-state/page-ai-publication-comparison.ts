@@ -13,30 +13,45 @@ import {sha256} from '@/platform-adapters/sha256-shared'
 type Decision = 'accept' | 'modified' | 'reject'
 /** 生成摘要前的原请求、需求来源、三份正文及可选的规则检查结果。 */
 type DecisionSource = Readonly<{
+  /** 本次生成请求的标识，不按页面名称配对。 */
   requestId: string
+  /** 在同一次请求中分别审查的工具文件。 */
   fileName: PageToolFileName
+  /** 人工明确选择的处理方式，不由正文相等推断。 */
   decision: Decision
+  /** 发起生成时提交的需求。 */
   description: string
+  /** 生成时固定的节点调用与蓝图策划依据。 */
   planningText: string
+  /** 本次使用的工作流定义和版本信息。 */
   sourceText: string
+  /** 生成前的工作稿。 */
   before: string
+  /** 本次生成的候选正文。 */
   proposed: string
+  /** 人工决定后实际留在编辑器的正文。 */
   decided: string
+  /** 交还审查时原候选草稿已被独立替换。 */
+  independentDraft?: boolean
+  /** 规则文件的候选引用检查和决定稿检查结果。 */
   validation?: PageDesignAiRunResult['ruleCheck'] & Readonly<{decided: '通过' | '未执行'}>
 }>
 
 /** 保留工作流来源，需求和文件正文仅保留摘要，避免保留一份可独立读取或写回的工作稿。 */
-async function digestDecision(input: DecisionSource) {
+async function digestDecision(input: DecisionSource): Promise<DecisionRecord> {
   const [requestHash, beforeHash, candidateHash, decidedHash] = await Promise.all([
     sha256(JSON.stringify([input.description, input.planningText, input.sourceText])),
     sha256(input.before), sha256(input.proposed), sha256(input.decided),
   ])
   return Object.freeze({requestId:input.requestId, fileName:input.fileName, decision:input.decision, sourceText:input.sourceText,
-    requestHash, beforeHash, candidateHash, decidedHash, ...(input.validation ? {validation:input.validation} : {})})
+    requestHash, beforeHash, candidateHash, decidedHash, ...(input.independentDraft ? {independentDraft:true} : {}), ...(input.validation ? {validation:input.validation} : {})})
 }
 
 /** 本次决定摘要及拒绝后仍能与原稿匹配的上一份决定。 */
-type DecisionDigest = DecisionRecord & Readonly<{retained?: DecisionRecord}>
+type DecisionDigest = DecisionRecord & Readonly<{
+  /** 拒绝后保留原稿时，与其摘要匹配的前次决定。 */
+  retained?: DecisionRecord
+}>
 
 /** 只在原发布指针已精确回读时调用。拒绝后重新复制候选也不能改写决定。 */
 export function comparePageAiPublication(manifest: PageToolPublicationManifest, decisions: readonly DecisionDigest[], version: number) {
@@ -63,7 +78,28 @@ export function comparePageAiPublication(manifest: PageToolPublicationManifest, 
 }
 
 /** 由原决定生成的只读记录，供发布时按文件比对正文摘要。 */
-type DecisionRecord = Awaited<ReturnType<typeof digestDecision>>
+type DecisionRecord = Readonly<{
+  /** 原始生成请求。 */
+  requestId: string
+  /** 与清单逐项对照的工具文件名。 */
+  fileName: PageToolFileName
+  /** 原请求的人工决定，后续发布不能改写。 */
+  decision: Decision
+  /** 生成候选时使用的工作流来源。 */
+  sourceText: string
+  /** 需求、策划依据和工作流来源的组合摘要。 */
+  requestHash: string
+  /** 生成前工作稿的摘要，连续拒绝时用于核对保留稿。 */
+  beforeHash: string
+  /** AI 候选摘要，不能单独证明采纳。 */
+  candidateHash: string
+  /** 人工确认后保留的正文摘要。 */
+  decidedHash: string
+  /** 独立重建稿可与已拒绝候选同文。 */
+  independentDraft?: boolean
+  /** 保留原轮规则检查，不代表运行验证通过。 */
+  validation?: DecisionSource['validation']
+}>
 
 /** 连续拒绝只保留一份有效的原决定。改稿或更换工作稿后，不能借用旧候选的来源。 */
 export async function digestPageAiDecision(input: DecisionSource, previous?: Promise<DecisionDigest | undefined>): Promise<DecisionDigest> {
@@ -82,12 +118,13 @@ function retainedSource(item: DecisionDigest, publishedHash: string): string {
   return ` · 保留稿来源 ${prior.requestId} · ${label} · ${prior.sourceText} · SHA-256 需求及来源 ${prior.requestHash}，候选 ${prior.candidateHash}，决定稿 ${prior.decidedHash}`
 }
 
-/** 拒绝时仅与生成前原稿及候选都不同的正文可作为独立人工稿追溯。 */
+/** 交还审查前独立重建的工作稿即使与候选同文，也不能因拒绝而丢失来源。 */
 function keptManualDraft(item: DecisionRecord): boolean {
-  return item.decision === 'reject' && item.decidedHash !== item.beforeHash && item.decidedHash !== item.candidateHash
+  return item.decision === 'reject' && item.decidedHash !== item.beforeHash && (item.independentDraft === true || item.decidedHash !== item.candidateHash)
 }
 
 function decisionLabel(item: DecisionRecord): string {
-  if (keptManualDraft(item)) return '拒绝候选，保留人工稿'
+  if (keptManualDraft(item)) return item.decidedHash === item.candidateHash
+    ? '拒绝候选，保留人工稿（人工稿与已拒绝候选正文相同）' : '拒绝候选，保留人工稿'
   return {accept:'采纳候选', modified:'人工修改', reject:'拒绝候选'}[item.decision]
 }

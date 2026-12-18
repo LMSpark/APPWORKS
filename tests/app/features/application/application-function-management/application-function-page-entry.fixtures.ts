@@ -6,6 +6,7 @@ import {flushPromises, mount} from '@vue/test-utils'
 import {afterEach, beforeEach, vi} from 'vitest'
 import ElementPlus from 'element-plus'
 import {DataSet, DataViewFilter, isDataRow, type DataRow, type DataView, type DataViewFilterTree, type DataViewNewRowIdentity} from '@spark-appworks/spark-data'
+import type {DevState} from '@/views/features/application/application-function-management/ui/blueprint-state/useDevState'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {LOWCODE_APPLICATION_CATALOG_FORM_KEY} from '@/platform-adapters/api'
 import {BlueprintWorkspaceDataView, type BlueprintModuleCommand} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
@@ -312,7 +313,7 @@ export async function setup(query: Record<string, string | string[] | undefined>
     get projectId() {return editingProject.value},
     blueprintWorkspaceDataView: shallowRef(owner), blueprintPageRuntime: shallowRef(runtime),
     selectedNode, externalDataViewRevision: revision,
-    activePageId: ref(''), projectRevision: ref(0), aiToolApprovalPending: ref<Array<{id:string;moduleId:string;toolName:string;argsPreview:string}>>([]), pageAiReview: ref([]), hasUnresolvedPageAiFiles: () => false, capturePageAiDecisions: () => ({read: async () => [], assertCurrent: vi.fn()}), pageDesignAiRunning: ref(false),
+    activePageId: ref(''), projectRevision: ref(0), aiToolApprovalPending: ref<Array<{id:string;moduleId:string;toolName:string;argsPreview:string}>>([]), pageAiReview: shallowRef<DevState['pageAiReview']['value']>([]), hasUnresolvedPageAiFiles: () => false, capturePageAiDecisions: () => ({read: async () => [], assertCurrent: vi.fn()}), pageDesignAiRunning: ref(false),
     hasPendingBlueprintWrite: () => false, hasUnconfirmedBlueprintWrite: () => false, allSaving: ref(false), pageIoBusy: ref(false),
     persistedDataSpaceId: computed(() => dataSpaceBinding.value?.persistedId ?? ''),
     sceneBindingPending: computed(() => dataSpaceBinding.value?.pending ?? false),

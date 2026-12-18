@@ -61,7 +61,7 @@
 
 2026-12-15 第 578 批（03-02-01，本地）。[策划输入](../../src/services/project-planning/project-planning-ai-runner.ts#L151)记录显式选择、全节点或按材料自动收集。[核对当前树](../../src/services/project-planning/project-planning-ai-runner.ts#L400)时自动范围还检查原未入选节点，本轮已核验新增与需求更新按输出处理。[五项用例](../../tests/app/services/project-planning-ai-runner.test.ts#L907)覆盖补需求、补附件、全范围新增空节点时拒绝旧答复，显式范围外变化和无材料空白不误拦。[审批复核](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L402)保留蓝图变化的具体提示。仅核附件引用，正文版本、正式任务及产物回读仍待服务合同。
 
-2026-12-14 第 371 批（本地验证）。[本轮生成输入](../../src/services/project-planning/project-planning-ai-runner.ts#L142)在运行前复制项目与节点材料，连同实际指令和原候选差异交给[人工审批](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L674)。项目或节点有附件时提示正文版本未核验。范围分析与完整策划均不假定引用已解析。见[采纳和拒绝](../../tests/app/dev/dev-state-project-planning.test.ts#L229)。本次窗口证据不能替代正式留存与独立回读。
+2026-12-14 第 371 批（本地验证）。[本轮生成输入](../../src/services/project-planning/project-planning-ai-runner.ts#L142)在运行前复制项目与节点材料，连同实际指令和原候选差异交给[人工审批](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L678)。项目或节点有附件时提示正文版本未核验。范围分析与完整策划均不假定引用已解析。见[采纳和拒绝](../../tests/app/dev/dev-state-project-planning.test.ts#L229)。本次窗口证据不能替代正式留存与独立回读。
 
 2026-12-14 第 370 批（本地验证）。[项目需求](../../src/services/project-planning/project-planning-ai-runner.ts#L380)始终核对原根身份。空根未入选时仍核短需求、附件引用，防止项目资料被新材料替代后沿用旧策划。派发前零写入，确认后保留原回执及当前编辑，见[四项反例](../../tests/app/services/project-planning-ai-runner.test.ts#L459)。
 
@@ -79,7 +79,7 @@
 
 2026-12-14 第 266 批（03-02-02，本地验证）。[派发前比对](../../src/services/project-planning/project-planning-ai-runner.ts#L375)原入选节点与当前完整树，需求、标题、附件或类型变化即拒绝旧候选，要求重新生成。已发命令允许本次合法改名和需求更新，仍核原场景。[运行用例](../../tests/app/services/project-planning-ai-runner.test.ts#L459)验证四种变化均零派发。未验实服。
 
-2026-12-14 第 265 批（03-02-01、02，本地验证）。[文档策划返回](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L701)重核原需求，变化后停止旧工具进度提示，保留新需求与窗口。已保存时提示核差异，未确认时先查原提交。[两种迟到回执](../../tests/app/dev/dev-state-project-planning.test.ts#L216)均不计当前需求完成。未证明跨会话原修订存证。
+2026-12-14 第 265 批（03-02-01、02，本地验证）。[文档策划返回](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L705)重核原需求，变化后停止旧工具进度提示，保留新需求与窗口。已保存时提示核差异，未确认时先查原提交。[两种迟到回执](../../tests/app/dev/dev-state-project-planning.test.ts#L216)均不计当前需求完成。未证明跨会话原修订存证。
 
 2026-12-13 第 183 批（03-02-01，[派发前核对](../../src/views/features/application/application-function-management/ui/use-application-function-prototype.ts#L487)及[中断反例](../../tests/app/features/application/application-function-management/application-function-page-entry.ai-and-prototype.test.ts#L844)本地已核）。原型版本应用前重核原版本正文、目标查询、图片和提交字段，只允许原次正文。正式 AI 采纳追溯 blocked。原型版本、蓝图节点和页面版本各有独立用途，[项目场景](../../config/pages/application/project-blueprint/pagedata.json#L112)及[候选命令](../../src/platform-adapters/project/blueprint-workspace/blueprint-module-candidate.ts#L9)未证实需求修订、原候选、人工决定与生效目标的正式关联。待服务责任方提供关联键、读写权限、版本并发条件及原次决定回读合同，再用同名手工替换、拒绝和跨企业独立重开复核。
 
@@ -89,7 +89,7 @@
 
 2026-12-13 第 176 批（03-02-02，[范围核对](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L244)和[启动反例](../../tests/app/services/project-planning-ai-runner.test.ts#L127)本地已核）。局部策划启动前按原选节点逐一核对当次蓝图。缺项、重复或无效选择不得缩为部分材料继续生成。显式空选保持仅项目材料，未指定范围仍按需求和附件筛选。
 
-2026-12-13 第 175 批（03-02-01，[准备与审批](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L644)及[需求变化反例](../../tests/app/dev/dev-state-project-planning.test.ts#L216)本地已核）。项目策划在点击时确定需求和蓝图修订，准备期间变化则停止原次生成，保留新需求供人工确认。
+2026-12-13 第 175 批（03-02-01，[准备与审批](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L648)及[需求变化反例](../../tests/app/dev/dev-state-project-planning.test.ts#L216)本地已核）。项目策划在点击时确定需求和蓝图修订，准备期间变化则停止原次生成，保留新需求供人工确认。
 
 2026-12-13 第九十二批核[删除派发前的执行域变化](../../src/views/features/application/application-function-management/ui/use-application-function-prototype.ts#L330)。原查询仍有效时撤销本次未发出的删除，恢复原版本行。若已重新查询，则旧操作不能清除新查询下同键行的待删除标记。[两项页面反例](../../tests/app/features/application/application-function-management/application-function-page-entry.ai-and-prototype.test.ts#L971)均要求零派发。
 

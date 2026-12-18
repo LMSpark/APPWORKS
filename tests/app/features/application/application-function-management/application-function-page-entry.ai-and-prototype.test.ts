@@ -1423,4 +1423,20 @@ describe('application function page AI and prototype', () => {
     expect(page.ai.formAiPreview.value).toBeUndefined()
     expect(save).not.toHaveBeenCalled()
   })
+
+  it.each([true, false])('shows the rejection effect for an independently replaced draft %s', async independentDraft => {
+    const {state, wrapper} = await setup({nodeId:'NODE-1', blueprintTab:'pageDesign'})
+    const decide = vi.fn()
+    state.pageAiReview.value = [{
+      name:'script.js', nodeId:'NODE-1', requestId:'review', description:'工单',
+      sourceText:'原定义', planningText:'工单登记', validation:'未执行', independentDraft,
+      before:'原稿', proposed:'同文', readDraft:() => '同文', available:() => true, decide,
+    }]
+    await flushPromises()
+    const actions = wrapper.get('.page-design-pane__review').findAll('button')
+    const reject = actions.find(button => button.text().includes('拒绝候选'))
+    expect(reject?.text()).toBe(independentDraft ? '拒绝候选，保留人工稿' : '拒绝候选，恢复原稿')
+    await reject?.trigger('click')
+    expect(decide).toHaveBeenCalledWith('reject','同文')
+  })
 })

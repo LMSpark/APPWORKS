@@ -24,6 +24,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1181 批（03-04-01-01，本地）。[目标确认](../../src/platform-adapters/data-space/view-design/view-design-helpers.ts#L42)保留 Base_DataSet 唯一可读行与原查询证明。[设计入口](../../src/platform-adapters/data-space/view-design/view-design-facade.ts#L108)在采用远端缓存内容前、构造和返回会话前复核。[四种时序](../../tests/runtime/data-space/metadata/design-session.test.ts#L1425)覆盖缓存回读、完整装配期间切换目标或同键重读。旧调用释放元数据和已装配实例，工作稿不被覆盖，零写入。同键重读先证明成功返回原键。未验实服切域和并发修改。
+
 第 1087 批（数据空间预览，本地验证）。[同号历史](../../tests/runtime/page/design/native/design-page/data-space-preview-isolation.test.ts#L17)换空间后清除原预览和恢复入口，读取失败不报空历史。[创建快照后旧列表迟到](../../tests/runtime/page/design/native/design-page/data-space-preview-isolation.test.ts#L50)不能替换新空间记录。视图、关系和级联面板共用[远端预览](../../tests/runtime/page/design/native/design-page/data-space-preview-isolation.test.ts#L79)，换会话、换选择、修订变化或重读失败后不得沿用旧原文。实服版本及正式采用待验。
 
 2026-12-17 第 879 批（03-04-01-02，合并回归）。第 812 批增加的整批证明复核暴露 Excel 换源按提交次序先读字段、再读父配置时，级联使刚取得的字段证明失效。[联合回读](../../src/platform-adapters/data-space/model-source/data-space-definition-save.ts#L453)在丢弃本批草稿前按查询级联排出父子次序，成环即拒绝。仅重排本批读取，保留提交次序、完整性和逐视图原次证明。[换源恢复](../../tests/runtime/page/semi-structured/excel-import/excel-import-target.test.ts#L189)验证显式采用时父配置先于字段读取，无新增写入，不据此确认原命令成功。编辑器、换源和设计客户端三文件 81 例通过。
@@ -50,7 +52,7 @@
 
 2026-12-14 第 321 批（03-04-01-03，本地验证）。[模型改名检查](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L237)遍历页面事件数组、确认及取消分支、后续动作和宿主命令结果视图。[工作与发布对照](../../tests/runtime/page/design/native/model/references/data-space-model-rename.test.ts#L318)核工作文件迁移保留命令输入和其他场景，发布快照仍引用旧模型则阻止数据库和文件写入。解绑清单接入见第 322 批。
 
-2026-12-14 第 320 批（03-04-01-03，本地验证）。[解除模型或文件绑定](../../src/platform-adapters/data-space/view-design/session/design-session-binding.ts#L63)在候选装配后复核原查询、文件身份与提交状态、视图、关系和级联草稿。[六种变化](../../tests/runtime/data-space/metadata/design-session.test.ts#L863)均拒绝旧候选并释放装配实例，保留后续编辑。这里只验证场景内依赖，全应用页面、脚本及发布版本影响清单仍待核。
+2026-12-14 第 320 批（03-04-01-03，本地验证）。[解除模型或文件绑定](../../src/platform-adapters/data-space/view-design/session/design-session-binding.ts#L63)在候选装配后复核原查询、文件身份与提交状态、视图、关系和级联草稿。[六种变化](../../tests/runtime/data-space/metadata/design-session.test.ts#L748)均拒绝旧候选并释放装配实例，保留后续编辑。这里只验证场景内依赖，全应用页面、脚本及发布版本影响清单仍待核。
 
 2026-12-14 第 315 批（03-04-01-02，本地验证）。[发布预检](../../packages/spark-data/src/runtime-data-set-plan/builder.ts#L682)分别核对显式模型关系和字段级联，未声明关系保留正式行来源。验证[字段目标修改与移除](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L90)、[关系条件修改与清空](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L213)后拒绝旧计划，重建、解析、编译后核对新配置。
 

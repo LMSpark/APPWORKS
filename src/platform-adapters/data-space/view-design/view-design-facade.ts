@@ -19,7 +19,7 @@ import type {
   PageDataSpaceViewSelection,
 } from './view-design-types'
 import { LowcodeDataSpaceDesignSession } from './design-session'
-import { assertFormalTarget, readOnlyFileExecutor, record, viewName } from './view-design-helpers'
+import { captureFormalTarget, readOnlyFileExecutor, record, viewName } from './view-design-helpers'
 import { LowcodeDataSpaceQueryPreview } from './preview/query-preview'
 
 /** 通过项目工作区和执行域检查打开设计会话、视图预览与模型预览。 */
@@ -105,7 +105,7 @@ export class LowcodeDataSpaceViewDesign {
     let session: LowcodeDataSpaceDesignSession | undefined
     try {
       this.options.assertScope()
-      assertFormalTarget(metadata, id, this.options.assertScope)
+      const assertTarget = captureFormalTarget(metadata, id, this.options.assertScope)
       if (!metadata.scenarioId) throw new Error('DATA_SPACE_DESIGN_METADATA_IDENTITY: 元数据空间缺少身份')
       resource = new ScenarioDefinitionResource({workspace: this.options.workspace,
         metadataScenarioId: metadata.scenarioId, targetScenarioId: id, assertCurrent: this.options.assertScope,
@@ -141,7 +141,7 @@ export class LowcodeDataSpaceViewDesign {
         }})
       if (refreshCachedSource) {
         const assertCachedClean = () => {
-          this.options.assertScope()
+          assertTarget()
           if (this.options.workspace.getScenarioViews(id) !== cached || cached.revision !== cachedRevision || cached.isDirty) {
             throw new Error('SCENARIO_VIEW_DRAFT_STALE: 重开期间目标配置已改变，保留本地状态')
           }
@@ -153,6 +153,7 @@ export class LowcodeDataSpaceViewDesign {
         assertCachedClean()
         if (remote.content !== cached.getText()) await source.adoptSource(remote)
       }
+      assertTarget()
       session = new LowcodeDataSpaceDesignSession({
         targetId: id, metadataDataSet: metadata, design: this, options: {...this.options, assemble}, definitionResource: resource,
         ...(options.blueprintTreeProjection ? {blueprintTreeProjection: options.blueprintTreeProjection} : {}),
@@ -160,6 +161,7 @@ export class LowcodeDataSpaceViewDesign {
       try { await session.refresh(options) } catch (error) {
         if (session.metadataDataSet.destroyed || session.definitionError !== error) throw error
       }
+      assertTarget()
       return session
     } catch (error) {
       if (session) session.dispose()

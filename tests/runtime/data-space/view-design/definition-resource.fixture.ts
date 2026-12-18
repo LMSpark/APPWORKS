@@ -26,7 +26,7 @@ export function createConfirmedMetadataFixture(targetId: string, tables: Record<
   return DataSet.fromJson({scenarioId, dataSetName: 'metadata', tables: {
     Base_DataSet: {modelBinding,
       columns: [{name: 'rowid', type: 'string', isPrimaryKey: true}],
-      views: {default: {autoLoad: false, queryContext: {dataSpaceId: targetId}}}},
+      views: {default: {...config.tables.Base_DataSet.views.default, queryContext: {dataSpaceId: targetId}}}},
     ...tables,
   }})
 }

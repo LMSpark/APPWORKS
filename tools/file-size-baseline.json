@@ -7,7 +7,6 @@
   "testLimit": 1500,
   "testFiles": {
     "packages/spark-project-model/src/tests/scenario/scenario-view-file.test.ts": 1827,
-    "tests/runtime/data-space/formal-owner/runtime-api.test.ts": 2411,
-    "tests/runtime/data-space/metadata/design-session.test.ts": 1538
+    "tests/runtime/data-space/formal-owner/runtime-api.test.ts": 2411
   }
 }

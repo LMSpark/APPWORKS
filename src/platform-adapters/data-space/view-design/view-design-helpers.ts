@@ -38,18 +38,28 @@ export function projectionConfig(dataSet: SparkData.DataSet): string {
   return JSON.stringify(config)
 }
 
-export function assertFormalTarget(dataSet: SparkData.DataSet, targetId: string, assertCurrent: () => void): void {
+/** 设计会话交付前仍须持有原目录查询。同键重查也不能接替本次打开所依据的结果。 */
+export function captureFormalTarget(dataSet: SparkData.DataSet, targetId: string, assertCurrent: () => void): () => void {
   assertCurrent()
   const view = dataSet.getView('Base_DataSet', 'default')
-  const rows = view?.rows.filter(row => row['rowid'] === targetId) ?? []
-  const row = rows[0]
-  if (dataSet.destroyed || !view || view.destroyed
-    || view.requestState !== SparkData.RequestState.Loaded || view.rows.length !== view.total || view.total !== 1
-    || view.queryContext['dataSpaceId'] !== targetId || rows.length !== 1 || !row
-    || view.fieldAccess(row, 'rowid').read !== 'visible') {
-    throw new Error('DATA_SPACE_DESIGN_TARGET_UNCONFIRMED: 目标数据空间未由正式Base_DataSet唯一确认')
+  const invalid = () => new Error('DATA_SPACE_DESIGN_TARGET_UNCONFIRMED: 目标数据空间未由正式Base_DataSet唯一确认')
+  if (!view) throw invalid()
+  const row = view.rows[0]
+  const check = () => {
+    assertCurrent()
+    if (dataSet.destroyed || view.destroyed || dataSet.getView('Base_DataSet', 'default') !== view
+      || view.requestState !== SparkData.RequestState.Loaded || view.rows.length !== 1 || view.total !== 1
+      || view.queryContext['dataSpaceId'] !== targetId || !row || view.rows[0] !== row
+      || view.fieldAccess(row, 'rowid').read !== 'visible' || row['rowid'] !== targetId) {
+      throw invalid()
+    }
   }
-  assertCurrent()
+  check()
+  const assertResult = view.captureReadResult()
+  return () => {
+    check()
+    assertResult()
+  }
 }
 
 export function record(value: unknown, label: string): Record<string, unknown> {

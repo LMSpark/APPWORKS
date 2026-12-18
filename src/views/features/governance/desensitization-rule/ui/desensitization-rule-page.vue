@@ -1,7 +1,8 @@
 <!--
 @module app:views/features/governance/desensitization-rule/ui/desensitization-rule-page
-职责：脱敏规则列表、筛选、单条维护和样例计算。
-边界：规则及字典均来自本次PageRuntime，修改和原保存核验只经所属DataView/DataSet。
+职责：编排脱敏规则目录、单条维护、样例计算与保存核验。
+边界：规则及字典来自本次页面实例，样例结果不证明业务查询已应用脱敏。
+AI用途：计算样例前核对原字段可读性、完整字典和编码唯一性，再由原记录视图提交。
 -->
 <template>
   <RendererSection title="脱敏规则列表" :bordered="false" :grid-columns="1" :grid-gap="16"
@@ -123,8 +124,15 @@ function selectedOption(key: string, value: unknown): boolean {
   if ((typeof value !== 'string' || value === '') && (typeof value !== 'number' || !Number.isFinite(value))) return false
   const options = view(key)
   options.captureReadResult()()
-  const matches = options.rows.filter(row => options.fieldAccess(row, 'val').read === 'visible'
-    && (typeof row['val'] === 'string' || typeof row['val'] === 'number') && String(row['val']) === String(value))
+  // 两个字典均登记为无筛选的全页查询，局部结果无法证明所选编码唯一。
+  if (options.filterExpression || options.scopeFilter || !options.isCompleteResult()) {
+    throw new Error('脱敏字典未按登记范围完整读取，请重新加载')
+  }
+  const matches = options.rows.filter(row => {
+    if (options.fieldAccess(row, 'val').read !== 'visible') throw new Error('脱敏字典含不可读编码，无法核对所选项')
+    const code = row['val']
+    return (typeof code === 'string' || typeof code === 'number') && String(code) === String(value)
+  })
   if (matches.length > 1) throw new Error('字典选项编码不唯一')
   const option = matches[0]
   return !!option && options.fieldAccess(option, 'txt').read === 'visible' && typeof option['txt'] === 'string' && !!option['txt'].trim()

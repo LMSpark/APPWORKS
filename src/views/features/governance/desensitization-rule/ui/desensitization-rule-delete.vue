@@ -1,3 +1,9 @@
+<!--
+@module app:views/features/governance/desensitization-rule/ui/desensitization-rule-delete
+职责：将当前脱敏规则的删除与回执核验交给标准记录编辑能力。
+边界：操作限定在原视图和记录键，其他批次的待核状态阻止提交。
+AI用途：依据原记录的恢复动作区分首次删除和仅核验原回执。
+-->
 <template>
   <slot />
 </template>

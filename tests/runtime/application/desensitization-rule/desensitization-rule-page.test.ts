@@ -357,3 +357,40 @@ it.each(['脱敏分类', '脱敏全局替换'])('%s 缺少有效名称时保留�
   await vi.waitFor(() => expect(f.http.records['Base_Desensitization_Rule']?.[0]?.['desensitized_sample']).toBe('#ba'))
   expect(f.http.saves).toHaveLength(1)
 })
+
+it.each(['脱敏分类', '脱敏全局替换'])('%s 不能靠局部或不可读的选项证明编码唯一', async model => {
+  const f = await open()
+  const options = f.dataSet.getView(model)!
+  const records = f.http.records[model]!
+  const selected = records[0]!
+  f.action('编辑')(f.rules.rows[0]!)
+  await flushPromises()
+  f.rules.updateEditingValue('R1', 'template', '#')
+  const blocked = async (message: string) => {
+    await f.click('确定')
+    expect(document.body.textContent).toContain(message)
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.rules.getEditingRow('R1')).toMatchObject({template: '#', desensitized_sample: '*ba'})
+  }
+  records.push({...selected, rowid: 'OTHER', txt: '另一个选项'})
+  options.filterExpression = {field: 'rowid', operator: 'eq', value: String(selected['rowid'])}
+  await options.refresh()
+  expect(options.isCompleteResult(1)).toBe(true)
+  await blocked('未按登记范围完整读取')
+  options.filterExpression = undefined
+  f.http.hiddenFieldsById[model] = {OTHER: ['val']}
+  await options.refresh()
+  expect(options.rows).toHaveLength(records.length)
+  await blocked('脱敏字典含不可读编码')
+  delete f.http.hiddenFieldsById[model]
+  await options.refresh()
+  await blocked('字典选项编码不唯一')
+  records.pop()
+  await options.refresh()
+  const incomplete = vi.spyOn(options, 'isCompleteResult').mockReturnValue(false)
+  await blocked('未按登记范围完整读取')
+  incomplete.mockRestore()
+  await f.click('确定')
+  await vi.waitFor(() => expect(f.http.records['Base_Desensitization_Rule']?.[0]?.['desensitized_sample']).toBe('#ba'))
+  expect(f.http.saves).toHaveLength(1)
+})

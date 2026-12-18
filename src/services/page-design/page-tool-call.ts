@@ -1,3 +1,9 @@
+/**
+ * @module app:services/page-design/page-tool-call
+ * 职责：核对节点目标、页面身份和声明场景，按工作区配置检查命名视图及绑定字段。
+ * 边界：只读本地场景，缺失配置由调用者记录待核。引用检查不查询业务数据，也不证明发布或授权。
+ * AI用途：检查候选规则时保留原节点主场景，使用标准组件登记并在交付前复核组件版本。
+ */
 import { parseDataViewKey, visitSparkNodeDataViewBindings } from '@spark-appworks/spark-data'
 import { parseConfigToolPageId, type PageTool, type ScenarioViewConfig } from '@spark-appworks/spark-project-model'
 import { readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
@@ -7,6 +13,7 @@ import { isRecord } from '@spark-appworks/spark-utils'
 /** 只读本次设计工作区已有的场景文件，不触发业务查询。 */
 export type ScenarioConfigReader = (scenarioId: string) => ScenarioViewConfig | undefined
 
+/** 提供原节点显式指定的主场景及可选的工作区场景读取器，未指定主场景时绑定须带场景标识。 */
 type PageCallOptions = Readonly<{
   mainScenarioId: string | undefined
   readScenarioConfig?: ScenarioConfigReader | undefined
@@ -104,6 +111,7 @@ export function resolvePageCandidateCall(tool: PageTool, target: string, options
 export class PageBindingConflictError extends Error {
   readonly conflicts: readonly string[]
 
+  /** 复制并冻结本次检查发现的绑定冲突，供候选审查逐项展示，避免后续编辑改写原结论。 */
   constructor(conflicts: readonly string[]) {
     super(conflicts.join('\n'))
     this.conflicts = Object.freeze([...conflicts])

@@ -457,6 +457,7 @@ function buildPageDesignRunInput(command: BuildPageDesignRunInputCommand): PageD
   return input
 }
 
+/** 记录原候选的引用规则版本、检查结论、待核场景及本地绑定冲突，人工修改后的工作稿须另行检查。 */
 type CandidateRuleCheck = Readonly<{
   version: string
   candidate: '未执行' | '通过' | '待核' | '失败'

@@ -27,7 +27,7 @@
 
 2026-12-16 第 726 批（01-01-02-01，本地反向审核）。已登录但[默认应用](../../src/services/tenant/enterprise-landing.ts#L281)或[应用列表](../../src/services/tenant/enterprise-landing.ts#L298)导航中止且仍在原页时，[重新进入企业](../../src/views/platform/LoginView.vue#L197)按原会话、来源路由和导航代次核验。有效时重新读取配置并导航，不重发认证。重试时上下文失效则提示重新登录并打开空表单。[导航测试](../../tests/app/services/project/enterprise-landing.test.ts#L871)覆盖默认入口中止、异常与目录中止，[页面测试](../../tests/app/views/platform/login-view.test.ts#L437)核对原次可重试、过期阻止和认证次数。未验真实冷登录与企业开通。
 
-2026-12-14 第 350 批（01-01-02-01，本地验证）。[企业落点](../../src/services/tenant/enterprise-landing.ts#L284)进入应用列表前由[路由守卫](../../src/services/project/navigation/project-navigation-guard.ts#L227)捕获即将提交的导航次序，仅原会话、原次导航报告结果。后发同址导航不继承旧提示，换会话或后发导航后的异常不触发重新登录。[落点反例](../../tests/app/services/project/enterprise-landing.test.ts#L327)保留本次异常反馈，[守卫复验](../../tests/runtime/auth-nav/navigation/project-navigation-guard.test.ts#L1335)验证同址两次提交的归属。未验实服。
+2026-12-14 第 350 批（01-01-02-01，本地验证）。[企业落点](../../src/services/tenant/enterprise-landing.ts#L284)进入应用列表前由[路由守卫](../../src/services/project/navigation/project-navigation-guard.ts#L228)捕获即将提交的导航次序，仅原会话、原次导航报告结果。后发同址导航不继承旧提示，换会话或后发导航后的异常不触发重新登录。[落点反例](../../tests/app/services/project/enterprise-landing.test.ts#L327)保留本次异常反馈，[守卫复验](../../tests/runtime/auth-nav/navigation/project-navigation-guard.test.ts#L1335)验证同址两次提交的归属。未验实服。
 
 2026-12-14 第 256 批（01-01-02-01，单企业浏览器烟测）。在主仓 `b13250b2b89b9b02c3c136f8ca83386c21fe66f5` 用 Edge 新浏览器上下文打开 [登录页](../../src/views/platform/LoginView.vue)，本地 Vite 通过同源代理访问已配置的服务。目录中指定企业唯一匹配，手动登录进入应用路由，主区域可见。刷新后完整路由和非空显示名一致，仍可见应用列表。从用户菜单[退出](../../src/App.vue#L381)后到[公共首页](../../config/navigation/vue-pages.json#L7)，刷新仍为首页且无原用户菜单。显示名只用于界面对照。未验证服务端会话撤销、原注册决定、第二企业隔离或线上部署版本。
 

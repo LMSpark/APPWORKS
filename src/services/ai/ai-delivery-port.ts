@@ -7,6 +7,7 @@
 
 import type {DataSetSaveJournalView} from '@spark-appworks/spark-data'
 
+/** 指定由人工确认交付或自动执行保存。实际保存结果以当次交付回执为准。 */
 export type AiDeliveryMode = 'manual' | 'auto'
 
 /** 单次交付涉及的页面文件或项目蓝图变更摘要。 */

@@ -58,6 +58,7 @@ type CatalogRecoveryInput = Readonly<{
 }>
 /** 跳转前再次检查企业配置的默认应用是否仍有效的函数。 */
 type VerifyConfiguredDefault = () => void | Promise<void>
+/** 打开个人业务首页时，由来源提供当前性检查和异步关系复核，应用选择提交前再次确认来源仍有效。 */
 type RelationSource = Readonly<{assertSourceCurrent: () => void; verifyRelation: () => Promise<void>}>
 type ProjectSelectionIntent = Readonly<{signal?: AbortSignal; verifyRelation?: RelationSource['verifyRelation']; verifyConfiguredDefault?: VerifyConfiguredDefault; assertCurrent(): void}>
 /** 按目标应用标识及当前调用条件确定首页的参数。 */

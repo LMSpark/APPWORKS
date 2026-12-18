@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1065 批（服务层）。[交付方式](../../src/services/ai/ai-delivery-port.ts#L11)与保存结果分别核对。[候选检查](../../src/services/page-design/page-design-ai-runner.ts#L461)保留原规则版本、待核场景和冲突。[页面调用](../../src/services/page-design/page-tool-call.ts#L17)按节点主场景和工作区已有配置检查，[冲突清单](../../src/services/page-design/page-tool-call.ts#L111)复制后冻结。[业务首页](../../src/services/project/navigation/project-navigation-guard.ts#L62)在应用选择提交前复核关系和来源。4 份分片已核对，服务层三类阻断从 6 降至 0。
+
 2026-12-18 第 1064 批（系统资源）。[应用授权](../../src/platform-adapters/resources/system/application-authorization/authorization-identity.ts#L8)区分文本标识和原生关系键。[流程设计](../../src/platform-adapters/resources/system/workflow/manage/flow-design/flow-design-save.ts#L141)分别核对数据库和文件。[工作台跳转](03-07-02-workflow-approval.md#验收标准)、[原待办复查](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/command/handling-waiting.ts#L62)、[办理回读](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/query/handling-readback.ts#L32)各自核对当前人和原对象，办理人可见结果无法证明后继已接收。47 份分片已核对，平台适配层三类阻断从 110 降至 0。
 
 2026-12-18 第 1063 批（技术工作流）。[执行合同](../../src/platform-adapters/resources/structured-config/workflow-definition/execution/execution-contract.ts#L31)按首轮记录核对定义和来源，[执行图](../../src/platform-adapters/resources/structured-config/workflow-definition/execution/execution-context.ts#L47)区分可达和必经节点，[执行资源](../../src/platform-adapters/resources/structured-config/workflow-definition/execution/workflow-execution-resource.ts#L33)核对派发前后范围、节点结果和缺项。正式定义不完整时的[回归用例](03-07-02-workflow-approval.md#验收标准)覆盖打开及提交。27 份分片已核对，本范围三类阻断从 60 降至 0。

@@ -4,6 +4,7 @@
  * 边界：纯函数，只消费完整回读的已保存节点行与交付清单；环、不可读字段、子节点未回读均判失败，不以部分结果通过。
  * AI用途：问题码沿参考 blueprint-node-verify；交付清单来自 Vue 页面登记，原地址另核其项目、节点和场景身份。
  */
+import {hasVueNavigationIdentity} from '@/registries/vue-page-registry'
 import {blueprintConTypeToAiKind} from '../application-function-page-contract'
 import {parseConfigToolPageId} from '@spark-appworks/spark-project-model'
 import {buildConfigPageNavigationPath} from '@/platform-adapters/application-access/application-scope'
@@ -113,7 +114,7 @@ export function verifyBlueprintNodeTree(input: BlueprintNodeVerifyInput): Bluepr
     if (pageDuty && !target) push(nodeId, 'PAGE_TARGET_REQUIRED', `发布到菜单的页面节点缺少导航地址：${nodeId}`)
     else if (target) {
       const legacy = input.matchesLegacyTarget?.(node)
-      if (legacy === false || (legacy !== true && !input.targetPattern.test(target))) push(nodeId, 'TARGET_INVALID', `导航地址不符合交付合同：${nodeId}`)
+      if (legacy === false || (legacy !== true && !input.targetPattern.test(target)) || (target.startsWith('vue:') && hasVueNavigationIdentity(target))) push(nodeId, 'TARGET_INVALID', `导航地址不符合交付合同：${nodeId}`)
       else if (target.startsWith('cfg:')) {
         try {
           const tool = parseConfigToolPageId(target)

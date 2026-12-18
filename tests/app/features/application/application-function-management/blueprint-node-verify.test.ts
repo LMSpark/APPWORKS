@@ -140,3 +140,10 @@ describe('verifyBlueprintNodeTree', () => {
     expect(codes('p', [page('p', '', 'vue:/orders')], ['vue:/orders', 'vue:/orders'])).toEqual(['TARGET_NOT_UNIQUE'])
   })
 })
+
+it('checks reserved Vue identity keys only in the saved query', () => {
+  const check = (suffix:string) => codes('p',[page('p','',`vue:/orders${suffix}`)],['vue:/orders'])
+  expect(check('?__sparkNavigationId=OTHER')).toEqual(['TARGET_INVALID'])
+  expect(check('?%5F%5FsparkNavigationId')).toEqual(['TARGET_INVALID'])
+  expect(check('?item=__sparkNavigationId#details?__sparkNavigationId=OTHER')).toEqual([])
+})

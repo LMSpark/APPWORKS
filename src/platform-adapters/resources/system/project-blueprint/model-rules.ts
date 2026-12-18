@@ -8,7 +8,7 @@ import type {DataSet, DataTableQuerySaveRuleGroup} from '@spark-appworks/spark-d
 import {parseConfigToolPageId} from '@spark-appworks/spark-project-model'
 import {readConfigPageScenarioCall} from '@/platform-adapters/application-access/application-scope'
 import {LOWCODE_APPLICATION_CATALOG_FORM_KEY} from '@/platform-adapters/api'
-import {readVuePageTargetScope} from '@/registries/vue-page-registry'
+import {hasVueNavigationIdentity, readVuePageTargetScope} from '@/registries/vue-page-registry'
 
 const NAVIGATION_MODEL = 'Base_NavigationInfo'
 const NAVIGATION_MODEL_ID = '7AB874097A1E8711A42FD845939A6E05p000'
@@ -21,10 +21,10 @@ function assertBlueprintNavigationTargetScope(target: unknown, main: unknown): v
     readConfigPageScenarioCall(target, String(main ?? '').trim())
     return
   }
+  if (target.startsWith('vue:') && hasVueNavigationIdentity(target)) throw Error('蓝图导航地址不能包含宿主保留身份参数')
   const scope = readVuePageTargetScope(target)
   if (scope !== undefined && scope !== 'app') throw Error('蓝图导航地址不属于应用作用域')
 }
-
 const navigationFields = ['NavigationUrl', 'MobileUrl'] as const
 
 /** 子节点整批预检和模型保存使用同一组导航字段。 */

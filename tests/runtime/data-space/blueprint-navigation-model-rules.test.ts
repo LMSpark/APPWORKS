@@ -209,4 +209,13 @@ describe('formal blueprint navigation address save rule', () => {
     const reopened = await openBlueprint()
     expect(reopened.rows.find(row => row['rowid'] === id)?.['NavigationUrl']).toBe(target)
   })
+
+  it.each(['NavigationUrl','MobileUrl'])('rejects a reserved Vue identity before writing %s', async field => {
+    const view = await openBlueprint()
+    const target = `${appPage}?mode=edit&%5F%5FsparkNavigationId=OTHER`
+    view.updateEditingValue(first,field,target)
+    await expect(save(view)).rejects.toThrow('保留身份参数')
+    expect(api.state.http.saves).toHaveLength(0)
+    expect(view.getEditingRow(first)?.[field]).toBe(target)
+  })
 })

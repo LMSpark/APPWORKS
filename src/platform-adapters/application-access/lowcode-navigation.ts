@@ -10,10 +10,10 @@ import type { RuntimeNavigation, RuntimeNavigationItem, RuntimePageNavigationRec
 import { NativePageRuntimeSession, SYSTEM_PAGE_NAVIGATION_ID_QUERY } from '@spark-appworks/spark-app'
 import { parseDataViewKey } from '@spark-appworks/spark-data'
 import * as ProjectModel from '@spark-appworks/spark-project-model'
-import { parseQuery } from 'vue-router'
+
 import { buildConfigPageNavigationPath, parseConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
 import { parsePageToolPublicationManifest } from '@/platform-adapters/page-delivery/page-tool-publication'
-import { isBlueprintVueResource, matchesLegacyVueTarget, readVuePageTargetScope } from '@/registries/vue-page-registry'
+import { hasVueNavigationIdentity, isBlueprintVueResource, matchesLegacyVueTarget, readVuePageTargetScope } from '@/registries/vue-page-registry'
 import { loadLowcodeRuntimeScenario, readLowcodeExecutionProject, readLowcodeSavedBlueprintNode } from '../data-space/runtime'
 import { readLowcodeApplicationById, readLowcodeNavigationRootId } from './lowcode-application-catalog'
 import { lowcodeApi } from '../lowcode-http'
@@ -405,8 +405,8 @@ function systemPageLandingPath(item: RuntimeNavigationItem): string {
   const routeTarget = path.slice(0, hashIndex < 0 ? undefined : hashIndex)
   const hash = path.slice(hashIndex < 0 ? path.length : hashIndex)
   const queryIndex = routeTarget.indexOf('?')
-  const query = queryIndex < 0 ? {} : parseQuery(routeTarget.slice(queryIndex + 1))
-  if (Object.prototype.hasOwnProperty.call(query, SYSTEM_PAGE_NAVIGATION_ID_QUERY)) {
+  // 非蓝图的系统入口也不能自带宿主身份。
+  if (hasVueNavigationIdentity(routeTarget)) {
     throw new Error(`系统页面 landing target 使用保留身份参数：${item.id}`)
   }
   const separator = queryIndex < 0 ? '?' : '&'
@@ -445,7 +445,7 @@ function matchesBlueprintEntryAuthorization(
     if (!path || !isBlueprintVueResource(path)) return false
   }
   if (matchesLegacyVueTarget({target, projectId: record.projectId, nodeId: record.nodeId, scenarioId}) === false) return false
-  if (target?.startsWith('vue:')) return isVuePageNode(record) && matchesVuePageGrant(granted, target, scenarioId)
+  if (target?.startsWith('vue:')) return !hasVueNavigationIdentity(target) && isVuePageNode(record) && matchesVuePageGrant(granted, target, scenarioId)
   const {targetKind} = runtimeTargetProjection(record)
   return granted.targetKind === targetKind && granted.target === (target ?? '')
     && (targetKind !== 'route' || (isLocalPageNode(record) && granted.formKey === (scenarioId ?? null)))

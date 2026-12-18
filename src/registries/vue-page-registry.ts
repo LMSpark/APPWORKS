@@ -12,11 +12,11 @@
  */
 import { parseVuePagesConfig, type PageScope, type VuePageConfigEntry } from './vue-pages-config'
 import { defineAsyncComponent, defineComponent, h, type Component } from 'vue'
-import { normalizeNavRuntimePath, type RuntimeNavigation } from '@spark-appworks/spark-app'
+import { normalizeNavRuntimePath, SYSTEM_PAGE_NAVIGATION_ID_QUERY, type RuntimeNavigation } from '@spark-appworks/spark-app'
 import {getSystemScenarioResource} from './system-scenario-registry'
 import vuePagesDocument from '../../config/navigation/vue-pages.json'
+import { parseQuery } from 'vue-router'
 import PageLoadError from '../components/page-loading/PageLoadError.vue'
-
 export { parseVuePagesConfig, type PageScope } from './vue-pages-config'
 
 /** Vue Page Entry 的语义模型。 */
@@ -181,4 +181,13 @@ function toVuePageModuleKey(source: string): string {
     throw new Error(`Vue page source must start with ${prefix}: ${source}`)
   }
   return `../views/${source.slice(prefix.length)}`
+}
+
+/** 原生入口的导航节点标识只由宿主写入。按路由解码查询键，片段及普通参数值不参与判断。 */
+export function hasVueNavigationIdentity(target: string): boolean {
+  const query = target.indexOf('?')
+  const hash = target.indexOf('#')
+  if (query < 0 || (hash >= 0 && hash < query)) return false
+  const values = parseQuery(target.slice(query + 1, hash < 0 ? undefined : hash))
+  return Object.hasOwn(values, SYSTEM_PAGE_NAVIGATION_ID_QUERY)
 }

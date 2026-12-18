@@ -1,9 +1,9 @@
 import {expect,it} from 'vitest'
 import {defineComponent} from 'vue'
 import {createMemoryHistory,createRouter} from 'vue-router'
-import {createDynamicRouter} from '@spark-appworks/spark-app'
+import {createDynamicRouter,SYSTEM_PAGE_NAVIGATION_ID_QUERY} from '@spark-appworks/spark-app'
 import type {ProjectBlueprintRecord} from '@spark-appworks/spark-project-model'
-import {assembleLowcodeRuntimeNavigation} from '@/platform-adapters/application-access/lowcode-navigation'
+import {assembleLowcodeRuntimeNavigation,readLowcodeBusinessHomeCandidates} from '@/platform-adapters/application-access/lowcode-navigation'
 
 function page(nodeId:string,order:number,parentNodeId:string,target='cfg:orders'):ProjectBlueprintRecord {
   return {nodeId,parentNodeId,projectId:'PROJECT-1',kind:'page',capability:{name:nodeId},
@@ -104,3 +104,33 @@ it.each(['module','service','embedded','unknown'] as const)(
       expect(registered()).toBe(true)
     } finally {dynamic.disposePageRuntimes()}
   })
+
+it.each([0,2])('isolates a Vue call containing a host identity at menu order %i', async order => {
+  const marker = SYSTEM_PAGE_NAVIGATION_ID_QUERY
+  const good = 'vue:/orders?mode=view&mode=history#details?__sparkNavigationId=fragment'
+  const entries = [
+    {id:'BAD',target:'vue:/orders?mode=view&%5F%5FsparkNavigationId=READY',order},
+    {id:'READY',target:good,order:1},
+  ]
+  const navigation = assembleLowcodeRuntimeNavigation({
+    applicationName:'工单',projectId:'PROJECT-1',navigationRootId:'ROOT',
+    records:entries.map(entry => page(entry.id,entry.order,'',entry.target)),
+    authorization:{items:entries.map(({id,target})=>({id,target,targetKind:'vue',formKey:'WORK',children:[]})),contexts:[]},
+  })
+  const path = `/orders?mode=view&mode=history&${marker}=READY#details?__sparkNavigationId=fragment`
+  expect(navigation.items.some(item=>item.id==='BAD')).toBe(false)
+  expect(navigation.homePath).toBe(path)
+  expect(Array.from(readLowcodeBusinessHomeCandidates(navigation))).toEqual([{nodeId:'READY',path}])
+  const router = createRouter({history:createMemoryHistory(),routes:[]})
+  const component = defineComponent({})
+  const dynamic = createDynamicRouter({router,pageComponent:component,applicationPathPrefix:'/apps/:projectId',
+    loadNavigation:async()=>navigation,componentMap:{'/orders':component}})
+  try {
+    await dynamic.registerRoutes()
+    await router.push(`/apps/PROJECT-1${path}`)
+    expect(dynamic.getSystemPageInstance(router.currentRoute.value)).toBeDefined()
+    expect(router.currentRoute.value.query['mode']).toEqual(['view','history'])
+    await router.push(`/apps/PROJECT-1${path.replace('=READY','=BAD')}`)
+    expect(dynamic.getSystemPageInstance(router.currentRoute.value)).toBeUndefined()
+  } finally {dynamic.disposePageRuntimes()}
+})

@@ -277,3 +277,49 @@ it.each(['open','closed','reloaded'])('returns same-key orders only to their ori
     if(!a.runtime.destroyed)expect(a.runtime.getDataSet('DEVICE')).toBeUndefined()
   }finally{release();a.runtime.dispose();b.runtime.dispose()}
 })
+
+it.each(['valid','projection','reference','detail','alert-failure','method-failure','direct','serialize'])(
+  'keeps ticket proof through the last result handoff (%s)',async mode=>{
+    const {ds,view,ctx,service}=await navigationFixture('Bob')
+    let revision=1, detailRevision=1
+    const detail={
+      version:1,
+      assertCurrent(){if(this.version!==detailRevision)throw Error('详情已换版')},
+      record:{id:42,get name(){
+        if(mode==='serialize')detailRevision++
+        return 'Detail'
+      }},
+    }
+    const original={
+      version:1,
+      assertCurrent(){if(this.version!==revision)throw Error('工单已换版')},
+      async detail(){
+        if(mode==='method-failure'){revision++;throw Error('过期方法异常')}
+        return detail
+      },
+    }
+    const replace=view.replaceRows.bind(view)
+    vi.spyOn(view,'replaceRows').mockImplementation(rows=>{
+      replace(rows)
+      if(mode==='projection')revision++
+    })
+    const alert=vi.fn(async()=>{
+      await Promise.resolve()
+      if(mode==='reference'||mode==='alert-failure'){revision++;original.assertCurrent=()=>{}}
+      if(mode==='detail'||mode==='direct'){detailRevision++;detail.assertCurrent=()=>{}}
+      if(mode==='alert-failure')throw Error('过期弹窗异常')
+    })
+    service.showAlert=alert
+    try{
+      await executeActionDescriptor({...command,...(mode==='direct'?{}:{resultMethod:'detail'}),
+        resultPath:'record',resultAlertTitle:'工单详情',resultAlertPath:'record.name',
+        then:{action:'show-message',message:'next'}},{...ctx,invokeHostCommand:async()=>mode==='direct'?detail:original})
+      const projected=mode!=='method-failure'&&mode!=='serialize'
+      expect(view.rows.find(row=>row['id']===42)?.['name']).toBe(projected?'Detail':'Bob')
+      expect(alert).toHaveBeenCalledTimes(projected&&mode!=='projection'?1:0)
+      const messages=vi.mocked(service.showMessage).mock.calls.map(([text])=>text)
+      expect(messages.includes('已读取')).toBe(mode==='valid')
+      expect(messages.includes('next')).toBe(mode==='valid')
+      expect(messages.join(' ')).not.toContain('过期')
+    }finally{ds.destroy()}
+  })

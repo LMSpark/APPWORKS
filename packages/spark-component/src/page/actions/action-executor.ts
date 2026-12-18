@@ -582,13 +582,16 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
         if(!sameRouteValue(current[key], value))throw Error('host-command 路由输入已失效')
        }
       }
-      // 业务回执仍归原调用。异步失败只能提示给仍持有原输入与结果视图的页面。
+      // 原引用和方法结果各保留自己的证明，投影或弹窗让出控制后继续核对。
+      const proofs: Array<() => void> = []
+      const assertDelivery = () => {
+        assertInputsCurrent()
+        assertResultView()
+        for (const check of proofs) check()
+      }
       const reportFailure = (error: unknown): false => {
         if (ctx.isCurrent?.() === false || !target.isLatest()) return false
-        try {
-          assertInputsCurrent()
-          assertResultView()
-        } catch { return false }
+        try { assertDelivery() } catch { return false }
         throw error
       }
       if (descriptor.prompt) {
@@ -621,19 +624,15 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
       if (ctx.isCurrent?.() === false || !target.isLatest()) return false
       assertInputsCurrent()
       assertResultView()
-      // 捕获原证明和接收者，异步期间不能改用替换后的校验方法。
-      const assertOriginal = captureHostResultCheck(result)
-      assertOriginal()
+      proofs.push(captureHostResultCheck(result))
+      assertDelivery()
       if(descriptor.resultMethod) {
-       assertInputsCurrent()
-       assertResultView()
        try { result = await callHostCommandResultMethod(result,descriptor.resultMethod,args) }
        catch (error) { return reportFailure(error) }
        if (ctx.isCurrent?.() === false || !target.isLatest()) return false
-       assertInputsCurrent()
-       // 新结果有效仍须核对原调用返回的引用，避免等待期间换版或释放。
-       assertOriginal()
-       captureHostResultCheck(result)()
+       assertDelivery()
+       proofs.push(captureHostResultCheck(result))
+       assertDelivery()
       }
       if (resultView) {
        assertResultView()
@@ -645,21 +644,22 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
         if(!isRecord(value))throw Error('host-command 结果视图需要单条记录或完整的记录数组')
         rows.push({...value})
        }
-       assertResultView()
+       if (ctx.isCurrent?.() === false || !target.isLatest()) return false
+       assertDelivery()
        resultView.replaceRows(rows)
        target.acceptProjection()
        if (ctx.isCurrent?.() === false || !target.isLatest()) return false
-       assertInputsCurrent()
-       assertResultView()
+       assertDelivery()
       }
       if(descriptor.resultAlertTitle){
        const selected=descriptor.resultAlertPath?readHostCommandResultPath(result,descriptor.resultAlertPath):result
        const text=typeof selected==='string'?selected:serializeHostCommandResult(selected)
+       if (ctx.isCurrent?.() === false || !target.isLatest()) return false
+       assertDelivery()
        try { await ctx.getPageService()?.showAlert(text,descriptor.resultAlertTitle,{}) }
        catch (error) { return reportFailure(error) }
        if (ctx.isCurrent?.() === false || !target.isLatest()) return false
-       assertInputsCurrent()
-       assertResultView()
+       assertDelivery()
       }
       if(descriptor.successMessage)ctx.getPageService()?.showMessage(descriptor.successMessage,'success')
       return true

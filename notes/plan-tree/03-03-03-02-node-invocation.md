@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1179 批（03-03-03-02-04，本地）。[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L587)固定原引用与方法返回对象各自的校验函数和接收者。写入前、投影后、弹窗前后及异步失败时复核。[工单详情](../../tests/ui/component/host-command-result.test.ts#L282)核按原键 42 交付，取值时换版不覆盖原行，投影后换版保留已交付行并停止后续显示。弹窗期间替换证明不能绕过原校验，过期异常不转发，成功提示和下一步仅在有效时继续。未验证实服授权和业务回执。
+
 2026-12-19 第 1178 批（03-03-03-02-03，本地）。[共有查询参数](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L411)每次只取一次，已配置时仅接受普通对象的具名字符串值。[工具准备后再取节点声明](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L191)，防止工具装配期间新加的固定项被共有条件覆盖。[十二例](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L619)核十种无效输入或冲突零装配、零查询。显式空对象和空字符串可用，页面保留 false 与 0。未验实服查询范围。
 
 2026-12-19 第 1177 批（03-03-03-02-02，本地）。[宿主工具来源](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L402)每次装配只取一次。未选用工具的原生页仍用节点身份。已选用的工具提供函数返回空值、假值或同名仿造对象时，在创建实例和读取业务场景前报错。[六种无效来源与恢复](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L578)复核零查询，重试后以独立工具 ID 打开并首读一次。未证实服发布版本和数据授权。
@@ -48,7 +50,7 @@
 
 2026-12-18 第 1066 批（03-03-03-02-03，本地验证）。[设计器重开](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-active-page-persistence.ts#L11-L28)按原企业、登录人及编辑应用隔离选择，仍按当前蓝图核对页面与节点。无归属的历史键不迁移，缺身份或旧工作区迟到不读写偏好。用[同一应用的双节点](../../tests/app/dev/dev-state-blueprint-navigation.test.ts#L26-L88)验证换企业、换人和原工作区迟到写入，仅涉及本地选择，不改变导航授权。
 
-2026-12-17 第 809 批（03-03-03-02-04，本地）。[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L624)固定原结果提供的校验函数及接收对象。异步结果方法返回后，[先复核原引用再核方法结果](../../packages/spark-component/src/page/actions/action-executor.ts#L635)。[工单详情](../../tests/ui/component/host-command-result.test.ts#L195)核原引用有效、换版、释放和换版后替换校验函数。失效时不覆盖结果视图、不弹详情、不提示成功、不串接后续动作。仅核宿主已提供的同步证明，未替代正式服务的个人权限、版本和对象证明。
+2026-12-17 第 809 批（03-03-03-02-04，本地）。[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L627)固定原结果提供的校验函数及接收对象。异步结果方法返回后，[先复核原引用再核方法结果](../../packages/spark-component/src/page/actions/action-executor.ts#L635)。[工单详情](../../tests/ui/component/host-command-result.test.ts#L195)核原引用有效、换版、释放和换版后替换校验函数。失效时不覆盖结果视图、不弹详情、不提示成功、不串接后续动作。仅核宿主已提供的同步证明，未替代正式服务的个人权限、版本和对象证明。
 
 2026-12-17 第 808 批（03-03-03-02-03，本地）。[原生入口](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L390)区分未配置输入函数与本次函数返回无效合同。已配置时只读取一次，必须取得声明和实参对象。[五种无效返回](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L430)均在场景装配前停止，零业务查询。合同内各参数仍按节点声明处理，[合法空值、假值和零](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L370)保持原值，页面专用字段不进入查询。未验实服流程及权限。
 

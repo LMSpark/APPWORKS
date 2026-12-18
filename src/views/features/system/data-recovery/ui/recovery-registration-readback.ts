@@ -9,6 +9,7 @@ import {withQueryView, type DataView, type DataSetSaveChangesViewResult} from '@
 /** 只捕获该次登记的标量字段，新增与撤销分别按回执映射和原登记键定位。 */
 export type RegistrationProof = Readonly<{
   id: string | number
+  context: DataView['queryContext']
   fields: Readonly<{sys_id: unknown; db_id: unknown; table_id: unknown; data_id: unknown; status: 0 | 1}>
 }>
 
@@ -19,11 +20,11 @@ export function registrationReader(target: DataView, proof: RegistrationProof, r
     : mappings?.length === 1 && mappings[0]?.submittedId === proof.id ? mappings[0].savedId : undefined
   if (receipt?.tableName !== target.tableName || receipt.viewId !== target.viewId
     || id === undefined || (typeof id === 'number' ? !Number.isFinite(id) : id.length === 0 || id.trim() !== id)) return undefined
-  const context = {...target.queryContext}
+  const {context, fields: expected} = proof
   return async (assertCurrent: () => void): Promise<void> => {
     assertCurrent()
     await withQueryView(target, 'recoveryRegistration', async probe => {
-      const fields = ['rowid', ...Object.keys(proof.fields)]
+      const fields = ['rowid', ...Object.keys(expected)]
       probe.queryContext = {...context}
       probe.filterExpression = {field: 'rowid', operator: 'eq', value: id}
       probe.queryConfig = {...probe.queryConfig, fields, cacheType: 'none'}
@@ -37,7 +38,7 @@ export function registrationReader(target: DataView, proof: RegistrationProof, r
         throw Error('未读到原登记的唯一记录')
       }
       probe.captureReadRow(row, fields)()
-      if (Object.entries(proof.fields).some(([key, value]) => !Object.hasOwn(row, key) || row[key] !== value)) {
+      if (Object.entries(expected).some(([key, value]) => !Object.hasOwn(row, key) || row[key] !== value)) {
         throw Error('原登记范围、业务键或状态不符')
       }
     })

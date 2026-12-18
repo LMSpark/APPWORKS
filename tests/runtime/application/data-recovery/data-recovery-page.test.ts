@@ -300,6 +300,13 @@ it('isolates pending table fields and blocks navigation release until the origin
     }))
     await vi.waitFor(() => expect(wrapper.text()).toContain('未读到原登记'))
     expect(button('恢复')!.attributes('disabled')).toBeDefined()
+    tables.setCurrentRowById('T1')
+    await flushPromises()
+    expect(button('重新读取原登记')).toBeUndefined()
+    expect(wrapper.text()).not.toContain('未读到原登记')
+    tables.setCurrentRowById('T2')
+    await vi.waitFor(() => expect(button('重新读取原登记')).toBeDefined())
+    expect(button('恢复')!.attributes('disabled')).toBeDefined()
     await button('重新读取原登记')!.trigger('click')
     await vi.waitFor(() => expect(owner.probeRows).toHaveBeenCalledTimes(2))
     await flushPromises()
@@ -985,6 +992,79 @@ it('does not guess a registration key or offer a futile reread without the creat
     await f.session.verify()
     await f.session.restore(f.source.rows[0]!)
     expect(f.owner.probeRows).not.toHaveBeenCalled()
+    expect(f.owner.writes).toHaveBeenCalledOnce()
+  } finally { f.dataSet.destroy() }
+})
+
+it.each(['receipt', 'read', 'retry', 'verified'] as const)('resumes the original registration after switching away during %s', async step => {
+  const f = await recoverySessionFixture()
+  try {
+    const leave = () => {
+      f.application.setCurrentRowById('APP-2')
+      f.session.clearMessage()
+    }
+    if (step === 'receipt') f.owner.writes.mockImplementationOnce(leave)
+    if (step === 'read') f.owner.probeRows.mockImplementationOnce(rows => { leave(); return rows })
+    if (step === 'retry') f.owner.probeRows.mockReturnValueOnce([])
+    if (step === 'verified') f.owner.loseNextReceipt()
+    await f.session.restore(f.source.rows[0]!)
+    if (step === 'retry' || step === 'verified') leave()
+    if (step === 'verified') await f.session.verify()
+    expect(f.session.message).toBe('')
+    expect(f.session.notice).toBe('')
+    expect(f.session.verification().visible).toBe(false)
+    const reads = f.owner.probeRows.mock.calls.length
+    await f.session.verify()
+    expect(f.owner.probeRows).toHaveBeenCalledTimes(reads)
+    f.application.setCurrentRowById('APP-1')
+    f.session.clearMessage()
+    expect(f.session.verification()).toMatchObject({visible: true, label: '重新读取原登记'})
+    expect(f.session.notice).toContain('恢复登记已确认')
+    await f.session.restore(f.source.rows[0]!)
+    expect(f.owner.writes).toHaveBeenCalledOnce()
+    await f.session.verify()
+    expect(f.owner.probeRows).toHaveBeenCalledTimes(reads + 1)
+    expect(f.owner.probeRows.mock.calls.at(-1)?.[0]).toMatchObject([{rowid: 'R1', sys_id: 'APP-1'}])
+    expect(f.session.verification().visible).toBe(false)
+    expect(f.session.message).toBe('')
+  } finally { f.dataSet.destroy() }
+})
+
+it('resumes two pending registration reads independently even for identical directory and business keys', async () => {
+  const f = await recoverySessionFixture()
+  try {
+    for (const app of ['APP-1', 'APP-2']) {
+      f.application.setCurrentRowById(app)
+      f.owner.probeRows.mockReturnValueOnce([])
+      await f.session.restore(f.source.rows[0]!)
+      expect(f.session.message).toContain('未读到原登记')
+    }
+    expect(f.owner.writes).toHaveBeenCalledTimes(2)
+    for (const [app, id] of [['APP-1', 'R1'], ['APP-2', 'R2']] as const) {
+      f.application.setCurrentRowById(app)
+      expect(f.session.verification().visible).toBe(true)
+      await f.session.verify()
+      expect(f.owner.probeRows.mock.calls.at(-1)?.[0]).toMatchObject([{rowid: id, sys_id: app}])
+      expect(f.session.verification().visible).toBe(false)
+    }
+    expect(f.owner.writes).toHaveBeenCalledTimes(2)
+  } finally { f.dataSet.destroy() }
+})
+
+it('keeps a fresh read pending after the selected database switches away and back during the response', async () => {
+  const f = await recoverySessionFixture()
+  try {
+    f.owner.probeRows.mockImplementationOnce(rows => {
+      f.database.setCurrentRowById('DB-ROW-2')
+      f.database.setCurrentRowById('DB-ROW')
+      return rows
+    })
+    await f.session.undo(f.target.rows[0]!)
+    expect(f.session.verification()).toMatchObject({visible: true, label: '重新读取原登记'})
+    expect(f.session.message).toContain('原登记范围已变化')
+    await f.session.verify()
+    expect(f.owner.probeRows).toHaveBeenCalledTimes(2)
+    expect(f.session.verification().visible).toBe(false)
     expect(f.owner.writes).toHaveBeenCalledOnce()
   } finally { f.dataSet.destroy() }
 })

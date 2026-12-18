@@ -2,6 +2,7 @@
 @module app:views/features/data-platform/data-set-management/design/ui/node-panel/DataSpaceModelRequest
 职责：维护正式模型上的默认请求方案（输出类型、过滤、树参、缓存与完成配置），经原 Base_DataModel DataView 提交。
 边界：命名视图的请求细项仍在 DataSpaceViewEditor；此处只编辑模型行上的请求默认值，不另建草稿真源。
+AI用途：核对模型默认请求、过滤字段及原次保存结果。
 -->
 <template>
   <section aria-label="模型请求方案">

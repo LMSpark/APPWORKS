@@ -227,6 +227,7 @@ AI用途：将模型和选定视图接入原生数据空间页面时使用；复
 </template>
 
 <script setup lang="ts">
+import {useRemoteViewPreview} from '../ui/use-remote-view-preview'
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import * as SparkComponent from '@spark-appworks/spark-component'
 import * as SparkData from '@spark-appworks/spark-data'
@@ -279,7 +280,8 @@ function propertyEditingChanged(editing: boolean, editor = 'property'): void {
 }
 const filterPending = ref(false)
 const filterRevision = ref(0)
-const remotePreview = ref<{text: string | null; revision: number} | null>(null)
+const {remote: remotePreview, previewRemote, invalidatePreview} = useRemoteViewPreview(() => props.session, () => active, run)
+watch([() => props.modelId, () => props.rowKey], invalidatePreview, {flush: 'sync'})
 const bindingRemoval = ref<(Parameters<DataSpaceViewEditorProps['session']['removeModelBinding']>[0] & {viewIds: string[]; references: readonly string[]}) | null>(null)
 let active = true
 const describeError = (cause: unknown) => cause instanceof Error ? cause.message : String(cause)
@@ -688,13 +690,6 @@ async function verify(): Promise<void> {
       message.value = localDirty.value ? '原提交已确认，仍有修改待保存'
         : readbackViews.some(item => item.refreshPending) ? '原提交已确认，目录将在当前修改或操作结束后更新' : '已核验并确认保存结果'
     }
-  })
-}
-async function previewRemote(): Promise<void> {
-  return run(async () => {
-    const revision = props.session.viewState?.revision
-    const text = await props.session.previewRemoteViews()
-    if (active && revision !== undefined) remotePreview.value = {text, revision}
   })
 }
 async function adoptRemote(): Promise<void> {

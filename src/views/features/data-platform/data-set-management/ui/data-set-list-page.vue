@@ -1,3 +1,9 @@
+<!--
+@module app:views/features/data-platform/data-set-management/ui/data-set-list-page
+职责：按应用及目录场景列出数据空间，维护目录记录并打开指定目标的设计器。
+边界：通过本次目录和应用视图读取授权结果，导航变化时释放旧实例。
+AI用途：核对目录查询、应用绑定和进入设计器时传入的空间身份。
+-->
 <template>
   <RendererSection class="data-space-catalog" title="数据空间管理" :bordered="false" :grid-columns="1" :grid-gap="16"
     :status="loading ? '正在读取数据空间目录…' : ''" :error="error || listError || (!editing && !bindingsOpen && !deleteOpen ? actionError : '')">

@@ -91,7 +91,8 @@ const editingFilter = computed(() => filterPending.value || repairEditing.value)
 const endpoints = [{key: 'parentTable', label: '父模型绑定'}, {key: 'childTable', label: '子模型绑定'}]
 const flags = [{key: 'cascadeUpdate', label: '级联更新声明'}, {key: 'cascadeDelete', label: '级联删除声明'}]
 let active = true
-const {remote, previewRemote} = useRemoteViewPreview(() => props.session, () => active, run)
+const {remote, previewRemote, invalidatePreview} = useRemoteViewPreview(() => props.session, () => active, run)
+watch(() => props.rowKey, invalidatePreview, {flush: 'sync'})
 const describe = (cause: unknown) => cause instanceof Error ? cause.message : String(cause)
 const text = (value: unknown) => typeof value === 'string' ? value : ''
 const view = computed(() => props.session.metadataDataSet.getView('DataResourceRelationDefinition', 'default'))

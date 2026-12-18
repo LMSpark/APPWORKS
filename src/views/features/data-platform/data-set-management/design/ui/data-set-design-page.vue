@@ -1,3 +1,9 @@
+<!--
+@module app:views/features/data-platform/data-set-management/design/ui/data-set-design-page
+职责：在指定数据空间的设计会话中组织模型、视图、关系、级联、布局和历史操作。
+边界：目录目标与元数据场景分别定位，切换目标时释放原会话。
+AI用途：跟踪设计入口、未完成编辑和共享定义的保存及回读。
+-->
 <template>
   <main class="data-space-design-page" :aria-busy="loading || busy">
     <RendererSection v-if="!session" class="data-space-design-page__gate" title="数据空间设计" :bordered="false" :grid-columns="1" :grid-gap="12"

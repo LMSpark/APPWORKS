@@ -1,3 +1,9 @@
+<!--
+@module app:views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor
+职责：用标准 JSON 字段维护当前记录的输入参数行。
+边界：参数行标识由正式适配器生成，未确认的行编辑通知外层处理。
+AI用途：定位名称、描述及主业务参数的字段绑定。
+-->
 <template>
   <section class="data-space-parameters-editor" aria-label="输入参数编辑器">
     <RendererForm :data-view-key="dataViewKey" data-member="currentRow" :auto-columns="false" :show-data-view-meta="false" :grid-columns="1">

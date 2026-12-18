@@ -124,7 +124,8 @@ const pendingBindings = ref(new Set<string>())
 const incomplete = computed(() => pendingBindings.value.size > 0)
 function bindingPending(id: string, value: boolean): void {if (value) pendingBindings.value.add(id); else pendingBindings.value.delete(id)}
 let active = true
-const {remote, previewRemote} = useRemoteViewPreview(() => props.session, () => active, run)
+const {remote, previewRemote, invalidatePreview} = useRemoteViewPreview(() => props.session, () => active, run)
+watch(() => props.rowKey, invalidatePreview, {flush: 'sync'})
 const text = (value: unknown) => typeof value === 'string' ? value : ''
 const describe = (cause: unknown) => cause instanceof Error ? cause.message : String(cause)
 const record = (value: unknown): Record<string, unknown> => isRecord(value) ? value : {}

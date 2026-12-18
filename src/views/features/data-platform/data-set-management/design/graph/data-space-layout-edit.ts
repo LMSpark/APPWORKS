@@ -22,6 +22,7 @@ type DataSpaceLayoutPosition = Readonly<{
   /** 画布中心纵坐标，须为有限数值。 */
   y: number
 }>
+/** 重建前展示的模型坐标与模型、关系数量，确认时复核原定义和共享文件。 */
 type RebuildPreview = Readonly<{
   positions: Readonly<Record<string, Readonly<{x: number; y: number}>>>
   modelCount: number

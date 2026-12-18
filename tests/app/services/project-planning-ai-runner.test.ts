@@ -324,7 +324,7 @@ describe('runProjectPlanningAiSession', () => {
     expect(editor.project.blueprintDirty).toBe(true)
   })
 
-  it.each(['attachmentRestored', 'nestedReload', 'reloadBeforeDelivery', 'selectBeforeDelivery', 'declineThenAccept', 'sourceDuringLoad', 'queryDuringLoad', 'sameNameDuringReview', 'sourceDuringReview', 'equivalentReview', 'missingReview', 'declined', 'requeryDuringReview', 'name', 'memo', 'staleName', 'staleMemo', 'otherName', 'otherMemo', 'menuChanged', 'menuKept'])('checks updated leaf projection (%s)', async change => {
+  it.each(['attachmentRestored', 'nestedReload', 'reloadBeforeDelivery', 'selectBeforeDelivery', 'declineThenAccept', 'sourceDuringLoad', 'queryDuringLoad', 'sameNameDuringReview', 'sourceDuringReview', 'equivalentReview', 'missingReview', 'declined', 'requeryDuringReview', 'name', 'memo', 'staleName', 'staleMemo', 'otherName', 'otherMemo', 'menuChanged', 'menuKept', 'callVersionBefore', 'callVersion', 'callTarget', 'callMobile', 'callMode', 'callMenu', 'callModels', 'callExtra', 'callStable'])('checks updated leaf projection (%s)', async change => {
     const editor = createEditor('demo')
     editor.project.markBlueprintClean('root')
     const tree = editor.project.blueprintTree
@@ -332,8 +332,12 @@ describe('runProjectPlanningAiSession', () => {
     const source = { rowid: 'orders', SysId: 'demo', prowid: tree.nodeId, name: '订单', memo: '订单页', conType: 'Navitem' }
     let readGeneration = 1
     const menu = {title: '订单中心', order: 1, publishInMenu: true, showChildren: true, beginGroup: false}
-    const original = { ...node, source, ...(change.startsWith('menu') ? {navigation: menu} : {}) }
-    let current = { ...tree, children: [original] }
+    const invocation = change.startsWith('call')
+    const navigation = {...menu, target:'/orders?scope=open', mobileTarget:'/m/orders', openMode:'current' as const}
+    const original = { ...node, source, ...(change.startsWith('menu') ? {navigation: menu} : {}),
+      ...(invocation ? {navigation, source:{...source, VersionId:'r=1;s=1;t=1;m=1'},
+        dataSpace:{scenarioId:'tickets', models:[]}} : {}) }
+    let current: typeof tree = { ...tree, children: [original] }
     const rename = change.startsWith('menu') || ['name', 'staleName', 'otherMemo'].includes(change)
     const name = rename ? '工单' : source.name
     const description = rename ? source.memo : '工单页'
@@ -353,14 +357,26 @@ describe('runProjectPlanningAiSession', () => {
           name: change === 'staleName' ? source.name : change === 'otherName' ? '并发改名' : name,
           description: change === 'staleMemo' ? source.memo : change === 'otherMemo' ? '并发修改' : description,
         }
-        current = { ...tree, children: [{ ...original, capability, source: { ...source, name, memo: description },
+        current = { ...tree, children: [{ ...original, capability, source: { ...original.source, name, memo: description,
+          ...(change === 'callVersion' ? {VersionId:'r=1;s=2;t=1;m=2'} : {}) },
+          ...(change === 'callTarget' ? {navigation:{...navigation,target:'/orders?scope=closed'}} : {}),
+          ...(change === 'callMobile' ? {navigation:{...navigation,mobileTarget:'/m/archive'}} : {}),
+          ...(change === 'callMode' ? {navigation:{...navigation,openMode:'modal' as const}} : {}),
+          ...(change === 'callMenu' ? {navigation:{...navigation,publishInMenu:false}} : {}),
+          ...(change === 'callModels' ? {dataSpace:{scenarioId:'tickets', models:[{metaName:'Team'}]}} : {}),
           ...(change === 'menuChanged' ? {navigation: {...menu, title: '人工调整'}} : {}) }] }
+        if (change === 'callExtra') {
+          current.children.push({...node, nodeId:'outside', capability:{name:'未审批入口'}, source:{}})
+        }
       }),
     }
     mocks.projectPlanningRun.mockImplementationOnce(async () => {
       const activation = mocks.activateProjectPlanningAgentWorkflow.mock.calls.at(-1)?.[0]
       if (!activation) throw new Error('缺少策划宿主')
       const facade = resolveProjectPlanningDomainRoot(activation, { moduleInstanceId: 'demo' })
+      if (change === 'callVersionBefore') {
+        current = {...current, children:[{...original, source:{...source, VersionId:'r=2;s=1;t=1;m=2'}}]}
+      }
       if (change === 'nestedReload') {
         const stop = editor.project.subscribe(event => {
           if (event.type !== 'blueprint.changed' || editor.project.blueprintDirty) return
@@ -372,7 +388,8 @@ describe('runProjectPlanningAiSession', () => {
         await expect(facade.replaceBlueprintChildren({ children: [{ ...original, capability: { name, description } }] })).rejects.toThrow('未采纳')
         expect(owner.saveSelectedNode).not.toHaveBeenCalled()
       }
-      await Promise.resolve(facade.replaceBlueprintChildren({ children: [{ ...original, capability: { name, description } }] }))
+      // 使用派发时实际投影，不能依靠请求的 source 与当前行不同来拦截旧策划。
+      await Promise.resolve(facade.replaceBlueprintChildren({ children: [{ ...current.children[0]!, capability: { name, description } }] }))
       if (change === 'reloadBeforeDelivery') editor.project.replaceBlueprintTree(editor.project.blueprintTree)
       if (change === 'selectBeforeDelivery') editor.project.selectNode(node.nodeId)
       return createRunResult()
@@ -399,6 +416,13 @@ describe('runProjectPlanningAiSession', () => {
     const run = runProjectPlanningAiSession({ adapter: createAiRunAdapter(), editor,
       ...(change === 'missingReview' ? {} : { reviewBlueprintChanges: review }),
       blueprintDataView: owner as never, saveBlueprintAfterRun: true })
+    if (change === 'callVersionBefore') {
+      await expect(run).rejects.toThrow('策划输入已过期')
+      expect(review).not.toHaveBeenCalled()
+      expect(owner.updateNodeData).not.toHaveBeenCalled()
+      expect(owner.saveSelectedNode).not.toHaveBeenCalled()
+      return
+    }
     if (change === 'sourceDuringLoad' || change === 'queryDuringLoad') {
       await expect(run).rejects.toThrow(change === 'queryDuringLoad' ? '原查询已变化' : '蓝图状态已变化')
       expect(owner.load).toHaveBeenCalledOnce()
@@ -433,7 +457,7 @@ describe('runProjectPlanningAiSession', () => {
       expect(owner.saveSelectedNode).not.toHaveBeenCalled()
       return
     }
-    if (change === 'nestedReload' || change === 'reloadBeforeDelivery' || change === 'selectBeforeDelivery' || change === 'menuKept' || change === 'name' || change === 'memo' || change === 'equivalentReview' || change === 'declineThenAccept') {
+    if (change === 'callStable' || change === 'nestedReload' || change === 'reloadBeforeDelivery' || change === 'selectBeforeDelivery' || change === 'menuKept' || change === 'name' || change === 'memo' || change === 'equivalentReview' || change === 'declineThenAccept') {
       const result = await run
       expect(result.requestId).toBeTruthy()
       expect(result.candidateId).toBeTruthy()
@@ -461,6 +485,13 @@ describe('runProjectPlanningAiSession', () => {
         __sparkAiDeliveryExtras: { delivery: { status: 'failed', artifacts: [{ status: 'saved' }] } },
       })
       expect(editor.project.blueprintTree.children[0]?.capability).toEqual(node.capability)
+      if (invocation) {
+        expect(editor.project.blueprintTree.children).toEqual([original])
+        expect(review).toHaveBeenCalledOnce()
+        await expect(run).rejects.toMatchObject({__sparkAiDeliveryExtras:{delivery:{
+          requestId:reviews[0]?.requestId, candidateId:reviews[0]?.candidateId,
+        }}})
+      }
     }
     expect(owner.saveSelectedNode).toHaveBeenCalledOnce()
   })

@@ -10,6 +10,7 @@
  * 统一入口：`runProjectPlanningAiSession` → `AiAgentHost.run('projectPlanning', input)`。
  * 调用方注入 `ProjectWorkspace` 与 Base_NavigationInfo DataView owner。
  */
+import {captureBlueprintInvocation} from './blueprint-invocation'
 import type { WorkflowDefinitionSource } from '@/services/workflow-designs'
 import { createAiRunAdapter, noopTraceSink } from '@spark-appworks/spark-app'
 import type {
@@ -151,6 +152,7 @@ async function runBoundPlanningSession(
     scope: command.scopeNodeIds !== undefined ? 'explicit' : command.includeEmptyRequirement ? 'all' : 'material',
     root: project.readBlueprintNodePlanningInput(root.nodeId),
     projectId,
+    invocations: new Map(project.flatRows.map(node => [node.id, captureBlueprintInvocation(node.toNodeData())])),
     nodes: new Map(input.blueprintNodes.map(node => {
       const original = project.findNodeById(node.nodeId)?.toNodeData()
       return [node.nodeId, {...node, parentNodeId: original?.parentNodeId, capabilityName: original?.capability.name, menuTitle: original?.navigation?.title}]
@@ -367,6 +369,8 @@ function createProjectPlanningTraceSink(
 type PlanningNodeSnapshot = Readonly<{
   scope: 'explicit' | 'all' | 'material'
   root: ReturnType<ProjectBlueprint['readBlueprintNodePlanningInput']>
+  /** 正式回读替换整树，未进入提示词的原节点也不可借本次保存更换页面或数据引用。 */
+  invocations: ReadonlyMap<string, ReturnType<typeof captureBlueprintInvocation>>
   projectId: string
   nodes: ReadonlyMap<string, ProjectPlanningAgentInput['blueprintNodes'][number] & Readonly<{parentNodeId: string | undefined; capabilityName: string | undefined; menuTitle: string | undefined}>>
 }>
@@ -391,13 +395,19 @@ function matchesPlanningNodes(
     if (command.kind === 'move') moves.set(command.nodeId, command.parentNodeId)
     if (command.kind === 'update') updates.set(command.nodeId, command.fields)
   }
+  const remaining = new Map(original.invocations)
   const pending = new Map(original.nodes)
   const nodes: ProjectBlueprintTreeNodeData[] = [tree]
   for (const node of nodes) {
-    if (node.projectId !== original.projectId || !validPlanningAttachment(node, created.has(node.nodeId))) return false
+    const isCreated = created.delete(node.nodeId)
+    if (node.projectId !== original.projectId || !validPlanningAttachment(node, isCreated)) return false
+    if (!isCreated) {
+      if (!remaining.get(node.nodeId)?.(node)) return false
+      remaining.delete(node.nodeId)
+    }
     const input = original.nodes.get(node.nodeId)
     // 自动范围还要发现新入选的材料。本轮已核验的新增和需求更新属于输出。
-    if (!input && original.scope !== 'explicit' && !created.has(node.nodeId)) {
+    if (!input && original.scope !== 'explicit' && !isCreated) {
       const ref = node.source['planningAttachmentRef']
       const attachment = typeof ref === 'string' ? ref.trim() : ''
       const selected = filterBlueprintPlanningRunNodes([{
@@ -424,7 +434,7 @@ function matchesPlanningNodes(
     }
     for (const child of node.children ?? []) nodes.push(child)
   }
-  return pending.size === 0
+  return pending.size === 0 && remaining.size === 0 && created.size === 0
 }
 
 /** 在正式回读装入编辑器时固定策划依据。之后切换页面可复用，替换同名节点则失效。 */
@@ -432,11 +442,11 @@ function captureConfirmedPlan(project: ProjectBlueprint) {
   const material = project.readProjectPlanningInput()
   const nodes = project.flatRows.map(node => {
     const { id, pid, kind, name, title, path, version, description, planningAttachmentRef } = node
-    const scenarioId = node.toNodeData().dataSpace?.scenarioId
+    const matchesInvocation = captureBlueprintInvocation(node.toNodeData())
     return () => project.findNodeById(id) === node && node.pid === pid && node.kind === kind &&
       node.name === name && node.title === title && node.path === path && node.version === version &&
       node.description === description && node.planningAttachmentRef === planningAttachmentRef &&
-      node.toNodeData().dataSpace?.scenarioId === scenarioId
+      matchesInvocation(node.toNodeData())
   })
   return (current: ProjectBlueprint, nodeId: string): boolean => {
     if (current !== project || current.blueprintDirty || !current.findNodeById(nodeId)) return false

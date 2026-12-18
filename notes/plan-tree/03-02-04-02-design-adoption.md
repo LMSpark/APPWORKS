@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1168 批（03-02-04-02-06，本地验证）。工作包 20。[蓝图策划](../../src/services/project-planning/project-planning-ai-runner.ts#L155)和[页面设计](../../src/services/page-design/page-design-agent-workflow-binding.ts#L72)共用[节点调用检查](../../src/services/project-planning/blueprint-invocation.ts#L10)。正式树整体回读时，逐一核对已有节点及本轮批准新增的身份。仅批准修改说明不能替换发布指针、桌面或移动目标、打开方式、菜单发布、场景和模型。[派发前](../../tests/app/services/project-planning-ai-runner.test.ts#L419)变化拦截旧输入。[已确认保存](../../tests/app/services/project-planning-ai-runner.test.ts#L480)后错配保留原请求、候选和已保存状态，拒绝覆盖当前树及交给页面使用。发布指针不代表附件版本。正式身份授权和附件写入仍待服务合同。
+
 2026-12-19 第 1167 批（03-02-04-02-05，本地验证）。工作包 20。[审查交接](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L422)按原次草稿归属区分独立替换和审查时复制。[拒绝按钮](../../src/views/features/application/application-function-management/ui/page-design/page-design-pane.vue#L46)分别提示保留人工稿或恢复原稿。人工重建稿即使与候选同文也保持拒绝，[发布对照](../../src/views/features/application/application-function-management/ui/blueprint-state/page-ai-publication-comparison.ts#L122)明确说明相同正文及保留来源。[工单登记](../../tests/app/dev/page-publication-ai-review.ts#L271)覆盖首次和连续拒绝、单次保存、清单读回与[独立重开](../../tests/app/dev/page-publication-ai-review.ts#L369)。[挂载测试](../../tests/app/features/application/application-function-management/application-function-page-entry.ai-and-prototype.test.ts#L1427)核按钮文案和点击时的稿件。未验跨会话正式采用及企业启用。
 
 2026-12-19 第 1166 批（03-02-04-02-04，本地验证）。工作包 20。[清单读取](../../packages/spark-ai/src/class-model/class-model/bundle/dts-class-model-bundle-loader.ts#L296)核版本目录、声明来源与五类倒排索引，按需取得分片并核摘要后，再对照[组件描述](../../packages/spark-ai/src/class-model/class-model/bundle/dts-class-model-bundle-loader.ts#L329)。[错配和刷新](../../packages/spark-ai/src/tests/class-model/read-dts-class-model-bundle-json.projection-and-shards.test.ts#L842)核旧文件、漏项、重复、异名及失败无缓存。[工作台与 AI](../../tests/scripts/class-model/component-manifest.test.ts#L9)使用同一带版本的清单 URL，拒绝索引和分片描述不一致的组件，刷新后重新取得方法。Edge 本机 HTTP 实测见实施台账第 1166 批。部署地址及正式服务分发待核。
@@ -86,7 +88,7 @@
 
 2026-12-16 第 602 批（03-02-04-02-09，本地）。[按回读版本移交](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L441)时明确应用、节点、页面和完整版本串。[提示](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L991)区分新发布、重开核验原发布和版本未变。[重开反例](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L1387)在工作稿已变化时仅核原指针，不取新稿或再次保存，缺权威回执时不显示确认版本。未单独触发同版本分支。运行入口另测，未证明企业实服启用和同次交付的独立消费。
 
-2026-12-16 第 601 批（03-02-04-02-08，本地）。[固定原任务调用配置](../../src/services/page-design/page-design-agent-workflow-binding.ts#L245)，生成和审查均核对桌面与移动端目标、菜单发布、打开方式、主场景与依赖模型名称。[同页隐藏派工](../../tests/app/services/page-design-ai-runner.test.ts#L558)改为菜单任务、改弹窗方式、换移动端目标或替换同场景依赖时，禁止原候选自动保存、直接接受或修改后采纳。模型重排、同页其他节点变化仍可继续。未覆盖实服入口授权、Vue 登记及动作返回的跨页面验收。
+2026-12-16 第 601 批（03-02-04-02-08，本地）。[固定原任务调用配置](../../src/services/project-planning/blueprint-invocation.ts#L10)，生成和审查均核对桌面与移动端目标、菜单发布、打开方式、主场景与依赖模型名称。[同页隐藏派工](../../tests/app/services/page-design-ai-runner.test.ts#L558)改为菜单任务、改弹窗方式、换移动端目标或替换同场景依赖时，禁止原候选自动保存、直接接受或修改后采纳。模型重排、同页其他节点变化仍可继续。未覆盖实服入口授权、Vue 登记及动作返回的跨页面验收。
 
 2026-12-16 第 600 批（03-02-04-02-07，本地）。[工单页面设计验证](../../tests/app/services/page-design-ai-runner.test.ts#L514)在独立工作区依次装入 A、B、B 撤下字段、A 四套配置。模型 ID、表键和来源字段可不同，页面只绑定 EXTRA@Orders@list 与 orderTitle。组件读取与赋值动作均逐次核输出，允许时保存同一正文，撤下输出后零保存且原文件不变。[正式装配](../../src/platform-adapters/data-space/assembler.ts#L212)另核模型和投影。夹具未切换真实租户，仍需服务方提供企业与来源的权威映射及缺映射样本，按企业独立核验。
 

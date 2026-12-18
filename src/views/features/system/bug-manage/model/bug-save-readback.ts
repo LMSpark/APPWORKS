@@ -7,13 +7,20 @@
 import {withQueryView, type DataRow, type DataView} from '@spark-appworks/spark-data'
 
 /** 只保留本次核对所需的标量，不持有处理人选项或行权限。 */
-export function captureBugReadback(view: DataView, target: DataRow, assertCurrent: () => void): () => Promise<void> {
+export type BugReadback = Readonly<{view: DataView; id: string | number; read: (assertOwner: () => void) => Promise<void>}>
+
+/** 保存时固定问题键、查询范围及提交值。弹窗和目录分别提供当次存活检查。 */
+export function captureBugReadback(view: DataView, target: DataRow, sameScope: () => boolean): BugReadback {
   const id = view.getPkKey(target)
   if (id === undefined || target['rowid'] !== id) throw Error('原 BUG 缺少正式问题键')
   const fields = [...new Set(['rowid','CompleteUserID','CompleteUserName','State',...Object.keys(view.getDirtyChanges(id))])]
   const expected = fields.map(field => ({field, value: target[field]}))
   const context = {...view.queryContext}
-  return async () => {
+  const read: BugReadback['read'] = async assertOwner => {
+    const assertCurrent = () => {
+      assertOwner()
+      if (!sameScope()) throw Error('原 BUG 查询范围已变化')
+    }
     assertCurrent()
     await withQueryView(view, 'bugSaveReadback', async probe => {
       probe.queryContext = {...context}
@@ -33,5 +40,7 @@ export function captureBugReadback(view: DataView, target: DataRow, assertCurren
         throw Error('原 BUG 回读与本次提交不一致')
       }
     })
+    assertCurrent()
   }
+  return {view, id, read}
 }

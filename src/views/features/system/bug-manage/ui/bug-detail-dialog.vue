@@ -34,18 +34,20 @@ AI用途：追踪缺陷处理人选择、姓名同步与原记录保存。
 </template>
 <script setup lang="ts">
 import {computed,ref,onBeforeUnmount} from 'vue'
+import type {BugReadback} from '../model/bug-save-readback'
 import {saveBugAssignment} from '../model/bug-handler-assignment'
 import * as Components from '@spark-appworks/spark-component'
 import type {DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
 const {PAGE_RUNTIME,RendererDialog,RendererForm,RendererButton,FieldText,FieldSelect,FieldRadio,FieldHtmlEditor,useSparkComponent,useDataViewRecordEditing}=Components
 const props=defineProps<{dataViewKey:string;recordId:string|number;systemKey:string;typeKey:string;stateKey:string;userKey:string}>()
-const emit=defineEmits<{close:[result:DataViewRecordEditingFinish]}>()
+const emit=defineEmits<{close:[result:DataViewRecordEditingFinish]; deferRead:[task:BugReadback]}>()
 const {sparkConsume}=useSparkComponent({type:'bug-detail-dialog'})
 const runtime=()=>sparkConsume(PAGE_RUNTIME)
 const phase = ref<'confirmed' | 'recovered'>()
 const reading = ref(false)
 let verifying = false
-let readback: (() => Promise<void>) | undefined
+let readback: BugReadback | undefined
+let ownerCurrent: (() => boolean) | undefined
 function finish(result: DataViewRecordEditingFinish): void {
   if (result === 'saved') phase.value = verifying ? 'recovered' : 'confirmed'
   else emit('close', result)
@@ -64,6 +66,7 @@ onBeforeUnmount(() => { active = false })
 
 function closeDialog(): void {
   if (!active || reading.value || busy.value || ownUnconfirmed.value) return
+  if (phase.value === 'confirmed' && readback && ownerCurrent?.()) emit('deferRead', readback)
   if (phase.value) emit('close', 'preserved')
   else cancel()
 }
@@ -74,7 +77,9 @@ async function reread(): Promise<void> {
   submitError.value = ''
   try {
     if (!readback) throw Error('缺少原 BUG 回读依据')
-    await readback()
+    await readback.read(() => {
+      if (!ownerCurrent?.()) throw Error('原 BUG 执行域已变化')
+    })
     if (active) emit('close', 'saved')
   } catch (cause) {
     if (active) submitError.value = cause instanceof Error ? cause.message : String(cause)
@@ -95,12 +100,14 @@ async function submit(): Promise<void> {
     const key = props.dataViewKey
     const id = props.recordId
     const userKey = props.userKey
+    const isCurrent = () => active && runtime() === source && props.userKey === userKey
+      && props.dataViewKey === key && props.recordId === id && source?.resolveView(key) === view
+    ownerCurrent = isCurrent
     await saveBugAssignment({
       view, id, row: row.value, save,
       onCapture: read => { readback = read },
       readUsers: () => source?.resolveView(userKey) ?? undefined,
-      isCurrent: () => active && runtime() === source && props.userKey === userKey
-        && props.dataViewKey === key && props.recordId === id && source?.resolveView(key) === view,
+      isCurrent,
     })
     await reread()
   } catch (cause) {

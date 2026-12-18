@@ -6,7 +6,7 @@
  */
 import type {DataView, DataRow} from '@spark-appworks/spark-data'
 
-import {captureBugReadback} from './bug-save-readback'
+import {captureBugReadback, type BugReadback} from './bug-save-readback'
 
 const assignments = new WeakMap<DataView, () => void>()
 
@@ -47,7 +47,7 @@ type BugSave = Readonly<{
   row: Readonly<DataRow>
   readUsers: () => DataView | undefined
   isCurrent: () => boolean
-  onCapture: (read: () => Promise<void>) => void
+  onCapture: (read: BugReadback) => void
   save: () => Promise<void>
 }>
 
@@ -80,10 +80,7 @@ export async function saveBugAssignment(input: BugSave): Promise<void> {
       || target['CompleteUserID'] !== selected || target['CompleteUserName'] !== name) {
       throw Error('原 BUG 或处理人已变化，请重新核对')
     }
-    if (!staged) input.onCapture(captureBugReadback(view, target, () => {
-      if (!input.isCurrent()) throw Error('原 BUG 执行域已变化')
-      if (!sameScope()) throw Error('原 BUG 查询范围已变化')
-    }))
+    if (!staged) input.onCapture(captureBugReadback(view, target, sameScope))
     staged = target
   }
   table.bindFormalSaveGuard(captureAssignment)

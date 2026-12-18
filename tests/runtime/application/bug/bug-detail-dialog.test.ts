@@ -59,7 +59,7 @@ async function openDirectory() {
     return {...model, id, fields: model.fields.map(field => ({...field, modelId: id}))}
   })
   const http = new ApiBackend()
-  http.records = {Base_Bug_Info: [{rowid: 'B1', Title: '原BUG'}, {rowid: 'B2', Title: '另一个BUG'}]}
+  http.records = {Base_Bug_Info: [{rowid: 'B1', Title: '原BUG', State: 'open', CompleteUserID: 'U1', CompleteUserName: '原处理人'}, {rowid: 'B2', Title: '另一个BUG', State: 'open', CompleteUserID: 'U1', CompleteUserName: '原处理人'}]}
   const api = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'scope', headers: {'X-AppId': 'APP'}})})
   const ds = new LowcodeDataSpaceAssembler(api, http).assemble({config: scenario,
     space: {dataSpaceId: scenarioId, name: 'Bug'}, models, relations: []}).dataSet
@@ -374,4 +374,93 @@ it.each(['duplicate', 'hidden'])('rejects an invalid BUG target at the dispatch 
   try {await submit(f)} finally {remove()}
   expect(f.http.saves).toHaveLength(0)
   expect(f.bugs.hasUnconfirmedSave).toBe(false)
+})
+
+async function closeConfirmedBug() {
+  const f = await openDirectory()
+  const button = (label: string) => f.wrapper.findAllComponents(RendererButton).find(item => item.props('label') === label)
+  await f.click()
+  await flushPromises()
+  f.bugs.updateEditingValue('B2', 'Title', '本次修改')
+  f.http.beforeDefinitionRead = async table => {
+    if (table === 'Base_Bug_Info') throw Error('offline')
+  }
+  button('保存')!.vm.$emit('click')
+  await flushPromises()
+  expect(f.http.saves).toHaveLength(1)
+  expect(document.body.textContent).toContain('保存已确认')
+  expect(document.body.textContent).toContain('原 BUG 读取失败')
+  button('关闭')!.vm.$emit('click')
+  await flushPromises()
+  delete f.http.beforeDefinitionRead
+  expect(f.wrapper.findComponent(BugDetailDialog).exists()).toBe(false)
+  expect(f.wrapper.text()).toContain('保存已确认')
+  return {...f, button}
+}
+
+it('resumes the confirmed BUG after closing, never resubmits and clears only after exact readback', async () => {
+  const f = await closeConfirmedBug()
+  const reads = f.http.reads.length
+  await f.click()
+  await flushPromises()
+  expect(f.button('保存')).toBeUndefined()
+  expect(f.http.reads).toHaveLength(reads)
+  const saved = f.http.records['Base_Bug_Info']![1]!
+  saved['Title'] = '其他值'
+  const retry = f.button('继续回读')!
+  retry.vm.$emit('click')
+  retry.vm.$emit('click')
+  await flushPromises()
+  expect(f.wrapper.text()).toContain('回读与本次提交不一致')
+  expect(f.http.reads).toHaveLength(reads + 1)
+  saved['Title'] = '本次修改'
+  f.button('继续回读')!.vm.$emit('click')
+  await flushPromises()
+  expect(f.http.reads).toHaveLength(reads + 2)
+  expect(f.button('继续回读')).toBeUndefined()
+  expect(f.wrapper.text()).toContain('原 BUG 回读一致')
+  expect(f.http.saves).toHaveLength(1)
+  expect(f.http.records['Base_Bug_Info']![0]!['Title']).toBe('原BUG')
+})
+
+it.each(['before', 'during'])('keeps a confirmed BUG unresolved across a scope change %s retry', async when => {
+  const f = await closeConfirmedBug()
+  const reads = f.http.reads.length
+  const change = () => { f.bugs.queryContext = {other: 'scope'} }
+  if (when === 'before') change()
+  else f.http.beforeDefinitionRead = async () => change()
+  f.button('继续回读')!.vm.$emit('click')
+  await flushPromises()
+  expect(f.wrapper.text()).toContain('查询范围已变化')
+  expect(f.wrapper.text()).not.toContain('原 BUG 回读一致')
+  expect(f.http.reads).toHaveLength(reads + (when === 'before' ? 0 : 1))
+  expect(f.http.saves).toHaveLength(1)
+})
+
+it('keeps two confirmed BUGs separate and resolves only the selected submission', async () => {
+  const f = await closeConfirmedBug()
+  await f.button('详情')!.trigger('click')
+  await flushPromises()
+  expect(f.wrapper.getComponent(BugDetailDialog).props('recordId')).toBe('B1')
+  f.bugs.updateEditingValue('B1', 'Title', '另一笔')
+  f.http.beforeDefinitionRead = async () => {throw Error('offline')}
+  f.button('保存')!.vm.$emit('click')
+  await flushPromises()
+  f.button('关闭')!.vm.$emit('click')
+  await flushPromises()
+  delete f.http.beforeDefinitionRead
+  const pending = () => f.wrapper.findAllComponents(RendererButton).filter(item => item.props('label') === '继续回读')
+  expect(pending()).toHaveLength(2)
+  expect(f.wrapper.text()).toContain('待核对记录 1')
+  expect(f.wrapper.text()).toContain('待核对记录 2')
+  f.http.records['Base_Bug_Info']![1]!['Title'] = '差异'
+  pending()[1]!.vm.$emit('click')
+  await flushPromises()
+  expect(pending()).toHaveLength(1)
+  expect(f.wrapper.text()).toContain('待核对记录 1')
+  expect(f.wrapper.text()).not.toContain('待核对记录 2')
+  pending()[0]!.vm.$emit('click')
+  await flushPromises()
+  expect(f.wrapper.text()).toContain('回读与本次提交不一致')
+  expect(f.http.saves).toHaveLength(2)
 })

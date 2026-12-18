@@ -2,10 +2,12 @@
  * @module app:views/features/application/smart-bid/domain/content/review/submission-reconciliation
  * 职责：按动作54指定截止与获知时点，逐项归并已经核定效力的渠道事件。
  * 边界：事件的生效条件由原规则和渠道证据核定；本函数不认定开启、准入或审批值相符。
+ * AI用途：按事项和时点归并收件、替换与撤回，标出效力冲突。
  */
 import {parseDecisionTime} from '../decision-time'
 import {snapshotReferenceIdentity as identity} from '../references/snapshot-reference-values'
 
+/** 带生效和获知时点的收件、撤回或替换事实。 */
 type Effect=Readonly<{
  eventRef:string;obligationId:string;attemptRef:string;effectiveAt:string;knownAt:string
 }> & (Readonly<{kind:'RECEIVED'}>|Readonly<{kind:'WITHDRAWN'}>|Readonly<{kind:'REPLACED';priorAttemptRef:string}>)

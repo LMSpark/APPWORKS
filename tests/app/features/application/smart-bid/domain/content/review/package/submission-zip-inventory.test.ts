@@ -62,6 +62,12 @@ it('checks the original ZIP and its exact member paths within the requested read
  expect(reviewed).toMatchObject({membershipMatches:true})
  await expect(packFrozenDeliveryZip({...packInput,openOriginal:async()=>({...originalFile,fileVersionId:'OLD'})}))
   .rejects.toThrow('DELIVERY_PACK_VERSION')
+ packInput.positions[0]='独立另封.txt'
+ expect.soft(candidate.assertCurrent).toThrow('DELIVERY_PACK_POSITION')
+ packInput.positions[0]=position
+ originalFile.fileVersionId='REPLACED'
+ expect.soft(candidate.assertCurrent).toThrow('DELIVERY_PACK_VERSION')
+ originalFile.fileVersionId=record.fileVersionId
  current=false
  expect(()=>release.assertCurrent()).toThrow('FROZEN_STALE')
  expect(()=>linked.assertCurrent()).toThrow('FROZEN_STALE')

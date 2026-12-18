@@ -2,14 +2,18 @@
  * @module app:views/features/application/smart-bid/domain/content/review/delivery-selection-digest
  * 职责：按第48项合同计算固定跨册成员摘要与完整选件摘要。
  * 边界：由权威冻结入口核依赖及并发；此处也供第49、50项独立回读校验。
+ * AI用途：核对逐位置用途及固定依据，分别校验成员和整组选件摘要。
  */
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../revision-snapshot-hash'
 import {snapshotReferenceIdentity as identity} from '../references/snapshot-reference-values'
 
+/** 企业、项目、标段、轮次和阶段内的递交义务组。 */
 type GroupScope=Readonly<{
  enterpriseId:string;projectId:string;lotId:string;roundId:string;stageId:string;obligationGroupId:string
 }>
+/** 清单版本对应的封装位置、文件版本和字节摘要。 */
 type Member=Readonly<{manifestId:string;manifestVersion:string;position:string;fileVersionId:string;fileHash:string}>
+/** 绑定预期前版、目标依据、兼容与核验引用的固定选件。 */
 type Selection=Readonly<{
  requestKey:string;requestDigest:string;selectionId:string;selectionVersion:string;expectedSelectionVersion:string|null
  groupScope:GroupScope;targetBasisRefs:readonly string[];members:readonly Member[]
@@ -17,16 +21,24 @@ type Selection=Readonly<{
 }>
 const isDigest=(value:string)=>/^[a-f0-9]{64}$/u.test(value)
 
+/** 逐位置核对本轮文件用途及准用依据的证明。 */
 type FreezeUse=Readonly<{projectId:string;position:string;fileVersionId:string;fileHash:string;
  evidenceRef:string;usage:string|null;allowed:boolean;assertCurrent:()=>void}>
 
 /** 冻结前逐件核本轮用途，证明随本次固定选件一起进入摘要。 */
 export async function prepareDeliveryFreezeSelection(selection:Selection,uses:readonly FreezeUse[]){
  const record=structuredClone(selection)
+ const original=canonicalSnapshotValue(record)
  const byPosition=new Map(uses.map(use=>[use.position,use]))
+ const evidence=uses.map(({position,evidenceRef,usage})=>({position,evidenceRef,usage}))
  const checkedEvidence=new Set(record.checkedStateRefs)
  if(byPosition.size!==uses.length||byPosition.size!==record.members.length)throw Error('DELIVERY_FREEZE_MEMBER_USE')
  const assertCurrent=()=>{
+  if(uses.length!==byPosition.size||uses.some(use=>byPosition.get(use.position)!==use)||
+   new Set(uses).size!==uses.length||evidence.some(({position,evidenceRef,usage})=>{
+    const proof=byPosition.get(position)
+    return proof?.evidenceRef!==evidenceRef||proof.usage!==usage
+   }))throw Error('DELIVERY_FREEZE_MEMBER_USE')
   for(const member of record.members){
    const use=byPosition.get(member.position)
    if(use?.position!==member.position||use.projectId!==record.groupScope.projectId||
@@ -35,6 +47,7 @@ export async function prepareDeliveryFreezeSelection(selection:Selection,uses:re
     throw Error('DELIVERY_FREEZE_MEMBER_USE')
    use.assertCurrent()
   }
+  if(canonicalSnapshotValue(selection)!==original)throw Error('DELIVERY_FREEZE_SELECTION_CHANGED')
  }
  assertCurrent()
  const digests=await computeDeliverySelectionDigests(record)

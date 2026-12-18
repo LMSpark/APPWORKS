@@ -1,13 +1,18 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/review/delivery-freeze-recovery
  * 职责：核对第48项原冻结结果，随原读取权限和记录版本失效。
+ * 边界：仅依据同一请求与当前可读回执恢复，结果未知时禁止自动重发。
+ * AI用途：按企业、义务组和请求摘要区分冻结、未生效和待核。
  */
 import {verifyDeliverySelectionDigests} from './delivery-selection-digest'
 import {canonicalSnapshotValue} from '../revision-snapshot-hash'
 import {snapshotReferenceIdentity as identity} from '../references/snapshot-reference-values'
 
+/** 含成员及整组选件摘要的冻结回读记录。 */
 type Record=Parameters<typeof verifyDeliverySelectionDigests>[0]
+/** 由义务组范围、原请求键及摘要共同标识的冻结请求。 */
 type Request=Pick<Record,'groupScope'|'requestKey'|'requestDigest'>
+/** 原请求的冻结记录、未生效终结依据或未知状态。 */
 type AuthorityResult=Readonly<{request:Request;assertCurrent:()=>void}>&(
  Readonly<{status:'FROZEN';record:Record}>|
  Readonly<{status:'NOT_EFFECTIVE';terminalRef:string}>|
@@ -26,10 +31,20 @@ export async function readOriginalDeliveryFreeze(input:Request,
   groupScope:value.groupScope,requestKey:value.requestKey,requestDigest:value.requestDigest,
  })
  const result=await source.lookup(request)
- const assertCurrent=()=>{source.assertCurrent();result?.assertCurrent()}
+ const expected=signature(request),status=result?.status
+ const terminal=result?.status==='NOT_EFFECTIVE'?result.terminalRef:undefined
+ const frozen=result?.status==='FROZEN'?canonicalSnapshotValue(result.record):undefined
+ const assertCurrent=()=>{
+  source.assertCurrent()
+  result?.assertCurrent()
+  if(signature(input)!==expected||result?.status!==status||result&&signature(result.request)!==expected)
+   throw Error('DELIVERY_FREEZE_REQUEST_SCOPE')
+  if(result?.status==='NOT_EFFECTIVE'&&result.terminalRef!==terminal)throw Error('DELIVERY_FREEZE_TERMINAL_EVIDENCE')
+  if(result?.status==='FROZEN'&&canonicalSnapshotValue(result.record)!==frozen)throw Error('DELIVERY_FREEZE_SELECTION_CHANGED')
+ }
  assertCurrent()
  if(!result)return Object.freeze({status:'UNKNOWN' as const,assertCurrent})
- if(signature(result.request)!==signature(request))throw Error('DELIVERY_FREEZE_REQUEST_SCOPE')
+
  if(result.status==='UNKNOWN')return Object.freeze({status:result.status,assertCurrent})
  if(result.status==='NOT_EFFECTIVE'){
   if(!identity(result.terminalRef))throw Error('DELIVERY_FREEZE_TERMINAL_EVIDENCE')

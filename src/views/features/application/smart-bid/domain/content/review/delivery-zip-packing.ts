@@ -2,13 +2,17 @@
  * @module app:views/features/application/smart-bid/domain/content/review/delivery-zip-packing
  * 职责：第49项按固定选件和本包指定位置封装电子待核包。
  * 边界：原文件读取方负责授权；生成后另行登记、复核和签署。
+ * AI用途：按指定位置核对原文件版本及实际字节后生成待核包。
  */
 import {Uint8ArrayReader,Uint8ArrayWriter,ZipWriter} from '@zip.js/zip.js'
 import {verifyDeliverySelectionDigests} from './delivery-selection-digest'
-import {hashContentBytes} from '../revision-snapshot-hash'
+import {canonicalSnapshotValue,hashContentBytes} from '../revision-snapshot-hash'
 
+/** 通过原登记读取的完整冻结选件与两份摘要。 */
 type FrozenSelection=Parameters<typeof verifyDeliverySelectionDigests>[0]
+/** 指定封装位置对应的固定清单成员。 */
 type Member=FrozenSelection['members'][number]
+/** 当次获准读取的项目文件版本、字节与有效性检查。 */
 type OriginalFile=Readonly<{
  projectId:string;fileVersionId:string;bytes:ArrayBuffer;assertCurrent:()=>void
 }>
@@ -28,7 +32,15 @@ export async function packFrozenDeliveryZip(input:Readonly<{
   throw Error('DELIVERY_PACK_POSITION')
  await verifyDeliverySelectionDigests(record)
  const reads:Array<()=>void>=[]
- const assertCurrent=()=>{input.assertCurrent();for(const assertRead of reads)assertRead()}
+ const fixed=canonicalSnapshotValue(record)
+ const assertCurrent=()=>{
+  input.assertCurrent()
+  if(input.openOriginal!==openOriginal||input.maxMemberBytes!==maxMemberBytes||
+   input.positions.length!==positions.length||[...input.positions].sort().some((value,i)=>value!==positions[i]))
+   throw Error('DELIVERY_PACK_POSITION')
+  if(canonicalSnapshotValue(input.record)!==fixed)throw Error('DELIVERY_PACK_VERSION')
+  for(const assertRead of reads)assertRead()
+ }
  const writer=new ZipWriter(new Uint8ArrayWriter(),{useWebWorkers:false})
  const packed:Member[]=[]
  let total=0
@@ -46,7 +58,11 @@ export async function packFrozenDeliveryZip(input:Readonly<{
   const bytes=new Uint8Array(original.bytes.slice(0))
   if(await hashContentBytes(bytes)!==expected.fileHash)throw Error('DELIVERY_PACK_HASH')
   original.assertCurrent()
-  reads.push(()=>original.assertCurrent())
+  reads.push(()=>{
+   original.assertCurrent()
+   if(original.projectId!==record.groupScope.projectId||original.fileVersionId!==expected.fileVersionId)
+    throw Error('DELIVERY_PACK_VERSION')
+  })
   await writer.add(position,new Uint8ArrayReader(bytes),{lastModDate:new Date(2000,0,1),extendedTimestamp:false})
   packed.push(expected)
  }

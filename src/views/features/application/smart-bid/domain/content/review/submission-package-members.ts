@@ -2,10 +2,13 @@
  * @module app:views/features/application/smart-bid/domain/content/review/submission-package-members
  * 职责：动作50逐位置核对冻结清单、装封记录和独立实包读取。
  * 边界：包身份、材料准用、审核与签署覆盖由原证据另核。
+ * AI用途：逐位置识别缺件、多件、错版及实件摘要差异。
  */
 import {snapshotReferenceIdentity as identity} from '../references/snapshot-reference-values'
 
+/** 独立读取的实包位置及成员内容摘要。 */
 type ObservedMember=Readonly<{position:string;fileHash:string}>
+/** 原清单或装封登记中的位置、版本及摘要。 */
 type RegisteredMember=ObservedMember&Readonly<{fileVersionId:string}>
 function index<T extends ObservedMember>(records:readonly T[]):Map<string,T>{
  const result=new Map<string,T>()

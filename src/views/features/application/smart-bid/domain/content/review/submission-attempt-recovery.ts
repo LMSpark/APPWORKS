@@ -1,10 +1,14 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/review/submission-attempt-recovery
  * 职责：第52项核对原办理结果，区分上传、实发、撤回及权威未执行。
+ * 边界：原请求回查不能代替渠道收件，组合办理分别核实发和撤回。
+ * AI用途：核对原请求的上传文件、发出对象及撤回目标，保留冲突线索。
  */
 import {snapshotReferenceIdentity as identity} from '../references/snapshot-reference-values'
 
+/** 按项目、标段、主体、渠道、试次及原请求摘要限定的恢复范围。 */
 type Scope=Readonly<{projectId:string;lotId:string;subjectId:string;channelId:string;attemptRef:string;requestDigest:string}>
+/** 同一试次的上传、实发、撤回或权威未执行记录。 */
 type Event=Scope&Readonly<{eventRef:string;assertCurrent:()=>void}>&(
  Readonly<{kind:'UPLOADED';fileVersionId:string}>|
  Readonly<{kind:'DISPATCHED';actualObjectRef:string;uploadEventRef?:string}>|
@@ -34,7 +38,24 @@ function readObservation(event:Event,uploads:ReadonlyMap<string,string>,target:s
 export function recoverSubmissionAttempt(scope:Scope,source:Readonly<{events:readonly Event[];assertCurrent:()=>void;
  combinedWithdrawalTarget?:string}>){
  const events=[...source.events]
- const assertCurrent=()=>{source.assertCurrent();for(const event of events)event.assertCurrent()}
+ const target=source.combinedWithdrawalTarget
+ const fields=['projectId','lotId','subjectId','channelId','attemptRef','requestDigest'] as const
+ const initial={...scope}
+ const snapshots=events.map(event=>({...event}))
+ const assertCurrent=()=>{
+  source.assertCurrent()
+  for(const event of events)event.assertCurrent()
+  if(fields.some(key=>scope[key]!==initial[key]))throw Error('SUBMISSION_ATTEMPT_RECOVERY_SCOPE')
+  if(source.combinedWithdrawalTarget!==target||source.events.length!==events.length||snapshots.some((snapshot,index)=>{
+   const event=source.events[index]
+   if(!event||event!==events[index]||event.eventRef!==snapshot.eventRef||event.kind!==snapshot.kind||
+    fields.some(key=>event[key]!==snapshot[key]))return true
+   if(event.kind==='UPLOADED'&&snapshot.kind==='UPLOADED')return event.fileVersionId!==snapshot.fileVersionId
+   if(event.kind==='WITHDRAWAL_SENT'&&snapshot.kind==='WITHDRAWAL_SENT')return event.targetAttemptRef!==snapshot.targetAttemptRef
+   return event.kind==='DISPATCHED'&&snapshot.kind==='DISPATCHED'&&
+    (event.actualObjectRef!==snapshot.actualObjectRef||event.uploadEventRef!==snapshot.uploadEventRef)
+  }))throw Error('SUBMISSION_ATTEMPT_RECOVERY_EVIDENCE')
+ }
  assertCurrent()
  const {projectId,lotId,subjectId,channelId,attemptRef,requestDigest}=scope
  if(![projectId,lotId,subjectId,channelId,attemptRef].every(identity)||!/^[a-f0-9]{64}$/u.test(requestDigest))
@@ -50,7 +71,6 @@ export function recoverSubmissionAttempt(scope:Scope,source:Readonly<{events:rea
    uploads.set(event.eventRef,event.fileVersionId)
   }
  }
- const target=source.combinedWithdrawalTarget
  const observations=Object.freeze(events.map(item=>readObservation(item,uploads,target)))
  const outcomes=observations.filter(item=>item.kind!=='UPLOADED')
  const event=outcomes.length===1?outcomes[0]:undefined

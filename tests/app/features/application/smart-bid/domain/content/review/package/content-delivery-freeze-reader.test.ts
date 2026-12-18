@@ -44,6 +44,14 @@ it('preserves unknown on a complete empty original read and requires readable te
  try{
   const unknown=await readRegisteredDeliveryFreeze(host,request)
   expect(unknown.status).toBe('UNKNOWN')
+  view.filterExpression={field:'id',operator:'eq',value:'UNRELATED'}
+  expect.soft(unknown.assertCurrent).toThrow('DELIVERY_FREEZE_STALE')
+  await expect.soft(readRegisteredDeliveryFreeze(host,request)).rejects.toThrow('DELIVERY_FREEZE_VIEW_REQUIRED')
+  view.filterExpression=undefined
+  const config=view.queryConfig
+  view.queryConfig={...config,cacheType:'page'}
+  await expect(readRegisteredDeliveryFreeze(host,request)).rejects.toThrow('DELIVERY_FREEZE_VIEW_REQUIRED')
+  view.queryConfig=config
   items=[original]
   const result=await readRegisteredDeliveryFreeze(host,request)
   expect(result).toMatchObject({status:'NOT_EFFECTIVE',terminalRef:'STOP'})

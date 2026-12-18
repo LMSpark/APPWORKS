@@ -10,6 +10,13 @@ it('separates upload, dispatch and unknown without accepting another channel or 
  const terminal={...scope,eventRef:'TERM',kind:'NOT_EXECUTED' as const,assertCurrent}
  const recover=(events:Parameters<typeof recoverSubmissionAttempt>[1]['events'])=>recoverSubmissionAttempt(scope,{events,assertCurrent})
  expect(recover([upload]).status).toBe('UNKNOWN')
+ const events=[upload,sent]
+ const dispatch=recover(events)
+ sent.actualObjectRef='OTHER'
+ expect.soft(dispatch.assertCurrent).toThrow('SUBMISSION_ATTEMPT_RECOVERY_EVIDENCE')
+ sent.actualObjectRef='PACKAGE'
+ events.pop()
+ expect.soft(dispatch.assertCurrent).toThrow('SUBMISSION_ATTEMPT_RECOVERY_EVIDENCE')
  expect(recover([sent]).status).toBe('UNKNOWN')
  expect(recover([upload,sent])).toMatchObject({status:'DISPATCHED',actualObjectRef:'PACKAGE',uploadedFileVersionId:'FILE'})
  expect(recover([terminal])).toMatchObject({status:'NOT_EXECUTED',evidenceRef:'TERM'})

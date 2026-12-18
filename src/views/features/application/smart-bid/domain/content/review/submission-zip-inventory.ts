@@ -1,9 +1,12 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/review/submission-zip-inventory
  * 职责：在内存中读取递交原包的 ZIP 成员，按调用方批准的核验预算限制枚举。
+ * 边界：限于内存中完整读取获准的原包，成员版本与用途由下游另核。
+ * AI用途：在成员数量和展开字节预算内取得完整原路径及实件。
  */
 import {Uint8ArrayReader,ZipReader} from '@zip.js/zip.js'
 
+/** 原包核验允许的总条目数及累计展开字节上限。 */
 type ZipInventoryLimits=Readonly<{maxEntries:number;maxExpandedBytes:number}>
 
 /** 保留原成员路径，仅在完整读取并校验 ZIP 后交回成员。 */

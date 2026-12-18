@@ -705,3 +705,51 @@ describe('formal order model adapter registration', () => {
   expect(bind).not.toHaveBeenCalled()
  })
 })
+
+describe('order binding across projection setup',()=>{
+ const mixed = new ScenarioViewConfig('SCENE',JSON.stringify({scenarioId:'SCENE',tables:{
+  Orders:{modelBinding:{modelId:'MODEL',modelName:'QueryOrders'},views:{default:{autoLoad:false},detail:{autoLoad:false}}},
+  Preview:{resourceType:'logical-view',resourceId:'projection:preview',columns:[{name:'id',type:'string',isPrimaryKey:true}],views:{default:{autoLoad:false}}},
+ }}))
+ const projection = () => ({resource:{resourceType:'logical-view' as const,resourceId:'projection:preview'},guard:()=>{},loadRows:async()=>[]})
+ it.each(['items','field'])('keeps the confirmed order model when the host replaces %s',async mode=>{
+  const http=new NoRequest(),runtime=new DataSpaceRuntimeApi({http,readScope:()=>({token:'scope',headers:{}})})
+  const assembler=new LowcodeDataSpaceAssembler(runtime,http)
+  const model={...structuredClone(formal),sourceType:'数组',raw:{items:'[{"rowid":"A"}]'}}
+  const assemble=()=>assembler.assemble({config:mixed,space,models:[model],relations:[],projectionBindings:{Preview:()=>{
+   model.raw.items='[{"rowid":"B"}]'
+   if(mode==='field')model.fields[0]!.canonicalName='other'
+   return projection()
+  }}}).dataSet
+  for(const expected of ['A','B']){
+   model.fields[0]!.canonicalName='orderId'
+   const ds=assemble()
+   try{
+    for(const id of ['default','detail']){
+     const view=ds.getView('Orders',id)!
+     await view.loadFromServer()
+     expect(view.rows).toMatchObject([{orderId:expected}])
+    }
+   }finally{ds.destroy()}
+  }
+ })
+ it.each([true,false])('holds the original adapter selection until the next assembly (command %s)',registered=>{
+  const http=new NoRequest(),runtime=new DataSpaceRuntimeApi({http,readScope:()=>({token:'scope',headers:{}})})
+  const bind=vi.spyOn(runtime,'bindModelTable')
+  const command={kind:'command'} as const
+  const adapters:Record<string,typeof command>=registered?{MODEL:command}:{}
+  const assemble=()=>new LowcodeDataSpaceAssembler(runtime,http).assemble({
+   config:mixed,space,models:[{...formal,sourceType:'平台接口'}],relations:[],modelAdapters:adapters,
+   projectionBindings:{Preview:()=>{
+    if(registered)Reflect.deleteProperty(adapters,'MODEL')
+    else adapters['MODEL']=command
+    return projection()
+   }},
+  }).dataSet
+  for(const expected of [registered,!registered]){
+   const ds=assemble()
+   try{expect(bind.mock.calls.at(-1)?.[2]?.adapter).toBe(expected?command:undefined)}
+   finally{ds.destroy()}
+  }
+ })
+})

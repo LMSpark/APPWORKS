@@ -43,7 +43,7 @@ function indexFormalModels(models: readonly FormalModel[], scenarioId: string) {
    if (fieldIds.has(field.id)) return undefined
    fieldIds.add(field.id)
   }
-  return model
+  return structuredClone(model)
  }
 }
 
@@ -241,6 +241,7 @@ export class LowcodeDataSpaceAssembler {
     if (input.config.usesNativeResourceRelations || relation.sourceRelationId === undefined) validateRelationFields(relation, dataSet)
    }
    dataSet.setSharedHttpClient(this.http)
+   const owners = captureModelOwners(bindings, input.modelAdapters)
    for (const table of Object.values(dataSet.tables)) {
     if (table.resourceType !== 'logical-view' || table.modelBinding) continue
     const factory = ownProjectionFactory(input.projectionBindings, table.tableName)
@@ -251,7 +252,7 @@ export class LowcodeDataSpaceAssembler {
      bindDataSetReadonlyCommandQuery(view, options)
     })
    }
-   for (const [tableName, model] of bindings) {
+   for (const {tableName, model, options} of owners) {
     const table = dataSet.getTable(tableName)
     if (!table) throw new Error(`场景表缺失: ${tableName}`)
     this.bindFormalModel({dataSet, tableName, model, validateView: view => {
@@ -259,12 +260,11 @@ export class LowcodeDataSpaceAssembler {
      // 装配后还包含框架注入的计算列（如_pk）；不能只校验文件声明的本地计算列。
      validateRemoteReferences({...view.toJson()}, new Set(table.columns
       .filter(column => column.isComputed === true || Boolean(column.computeExpression)).map(column => column.name)), `${tableName}@${view.viewId}`)
-     LowcodeDataSpaceViewFields.validateReferences({...view.toJson()},
-      outputNames,
+     LowcodeDataSpaceViewFields.validateReferences({...view.toJson()}, outputNames,
       new Set(table.columns.filter(column => Boolean(column.computeExpression) && column.name !== '_pk').map(column => column.name)))
      LowcodeDataSpaceViewFields.validateSelection({...view.toJson()},
       new Set(LowcodeDataSpaceViewFields.selectionColumns(view, outputNames).map(column => column.name)))
-    }, ...modelAdapterOptions(input.modelAdapters, model.id)})
+    }, ...options})
    }
    this.bindOwnersAndValidate(dataSet, input)
    return {dataSet, diagnostics: relations.diagnostics}
@@ -319,7 +319,7 @@ export class LowcodeDataSpaceAssembler {
    const primaryKeys = new Map<string, Map<string, boolean>>()
    const resolveModel = indexFormalModels(input.models, plan.scenarioId)
    for (const planned of plan.models) {
-     const model = structuredClone(resolveModel(planned.id, planned.metaName))
+     const model = resolveModel(planned.id, planned.metaName)
      if (!model) throw new Error(`RUNTIME_DATA_SET_PLAN_MODEL: ${planned.metaName} 正式模型身份不匹配`)
      // 只保留计划引用的定义。编译和视图配置后的绑定消费同一份模型及嵌套字段。
      modelsById.set(planned.id, model)
@@ -396,4 +396,9 @@ function modelAdapterOptions(bindings: LowcodeDataSpaceAssemblerInput['modelAdap
   if (adapter) return {adapter}
  }
  throw new Error(`SCENARIO_MODEL_ADAPTER: ${id} 正式模型适配器登记无效`)
+}
+
+/** 投影工厂可能更新下一次装配的登记。本次正式模型只用进入工厂前选定的执行方式。 */
+function captureModelOwners(bindings: ReadonlyMap<string, FormalModel>, adapters: LowcodeDataSpaceAssemblerInput['modelAdapters']) {
+ return Array.from(bindings, ([tableName, model]) => ({tableName, model, options: modelAdapterOptions(adapters, model.id)}))
 }

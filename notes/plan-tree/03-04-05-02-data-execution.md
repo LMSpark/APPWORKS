@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1196 批（03-04-05-02-01，本地装配）。[正式模型解析](../../src/platform-adapters/data-space/assembler.ts#L46)为两条装配路径保留各自引用的模型快照。普通场景在[只读投影工厂运行前](../../src/platform-adapters/data-space/assembler.ts#L244)选定每个正式模型的适配器。[混合场景](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts#L709)让投影工厂修改数组内容、字段别名或增删命令登记。列表和详情均读原值 A，独立重装读 B。命令和普通查询按原登记绑定，下次才使用新登记。此处 A、B 是本地样本值，未证明正式租户资源解析。
+
 2026-12-17 第 830 批（03-04-05-02-05，本地）。[分项核验](../../packages/spark-data/src/tests/crud/validation/query-save-receipt-identity.test.ts#L193)分别保留已生效与未生效结果。[分派发出后释放](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L604)时，原数据集不能借新企业视图核验。原键确认后可释放已结算日志。回执丢失或错键时，即使办理人重开读到变更，原批仍为未知，不能清除或在已销毁数据集再次核验。甲同键及日志未变，三种情况各只写一次。实服仍需原请求的正式结算证据。
 
 2026-12-17 第 829 批（03-04-05-02-04，本地）。[保存前捕获](../../packages/spark-data/src/tests/crud/validation/query-save-validation.test.ts#L199)与[分派后再次编辑](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L705)配对。乙提交工单 K 的办理人 worker，等待回执时改为 other 或改回空串，两者均保留为新草稿。独立重开只见 worker，撤销后原页回到 worker，全程一次写入。[字段与分页](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L559)核原行键与实际改列，撤权拒写，未加载行不删除。普通实体缺权限载荷的正式含义仍待服务方确认。

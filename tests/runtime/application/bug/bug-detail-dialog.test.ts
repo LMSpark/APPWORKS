@@ -1,6 +1,6 @@
 import {afterEach, expect, it, vi} from 'vitest'
 import {readFileSync} from 'node:fs'
-import {defineComponent, h} from 'vue'
+import {defineComponent, h, ref} from 'vue'
 import {config, mount, flushPromises} from '@vue/test-utils'
 import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
 import ElementPlus from 'element-plus'
@@ -34,14 +34,15 @@ async function open(hidden = false) {
   const runtime = new PageRuntime({pageId: 'bug-test', scenarioIds: ['BUG'], loadScenario: async () => ds})
   await runtime.load()
   await Promise.all([ds.getView('Bugs')!.refresh(), ds.getView('Users')!.refresh()])
+  const generation = ref(0)
   const wrapper = mount(defineComponent({setup() {
     useSparkComponent({type: 'bug-host'}).sparkProvide(PAGE_RUNTIME, runtime)
-    return () => h(BugDetailDialog, {dataViewKey: 'BUG@Bugs@default', recordId: 'B',
+    return () => h(BugDetailDialog, {key: generation.value, dataViewKey: 'BUG@Bugs@default', recordId: 'B',
       userKey: 'BUG@Users@default', systemKey: 'BUG@Users@default', typeKey: 'BUG@Users@default', stateKey: 'BUG@Users@default'})
   }}), {global: {stubs: {RendererDialog: {template: '<div><slot/><slot name="footer"/></div>'}}}})
   dispose.push(() => runtime.dispose(), () => wrapper.unmount())
   ds.getView('Bugs')!.updateEditingValue('B', 'CompleteUserID', 'U2')
-  return {http, wrapper, bugs: ds.getView('Bugs')!, users: ds.getView('Users')!}
+  return {http, wrapper, reopen: async () => { generation.value++; await flushPromises() }, bugs: ds.getView('Bugs')!, users: ds.getView('Users')!}
 }
 async function submit(f: Awaited<ReturnType<typeof open>>) {
   f.wrapper.findAllComponents(RendererButton).find(button => button.props('label') === '保存')!.vm.$emit('click')
@@ -88,7 +89,7 @@ it('does not copy an unreadable user name into the bug record', async () => {
 it('saves the selected exact identity and readable name together', async () => {
   const f = await open()
   await submit(f)
-  expect(f.http.records['Bugs']?.[0]).toMatchObject({CompleteUserID: 'U2', CompleteUserName: 'restricted'})
+  expect(f.http.records['Bugs']?.[0], f.wrapper.text()).toMatchObject({CompleteUserID: 'U2', CompleteUserName: 'restricted'})
   expect(f.http.saves).toHaveLength(1)
 })
 it('rejects a stale option query without submitting the bug', async () => {
@@ -126,4 +127,76 @@ it('restores the original name when a rejected submit is followed by reverting t
   f.bugs.updateEditingValue('B', 'CompleteUserID', 'U1')
   await submit(f)
   expect(f.http.records['Bugs']?.[0]).toMatchObject({CompleteUserID: 'U1', CompleteUserName: 'original'})
+})
+
+it('rejects an expired handler query at transport and rechecks the staged assignment before retry', async () => {
+  const f = await open()
+  const remove = f.http.interceptors.request.use({beforeDispatch: () => {
+    f.users.queryContext = {different: 'scope'}
+  }})
+  try { await submit(f) } finally { remove() }
+  expect(f.http.saves).toHaveLength(0)
+  expect(f.bugs.hasUnconfirmedSave).toBe(false)
+  expect(f.bugs.dirtyTracking.hasPendingChanges('B')).toBe(true)
+  await f.reopen()
+  await submit(f)
+  expect(f.http.saves).toHaveLength(0)
+  f.http.records['Users'] = [{rowid: 'U2', ID: 'U2', UserName: 'renamed'}]
+  await f.users.refresh()
+  await submit(f)
+  expect(f.http.saves).toHaveLength(0)
+  f.http.records['Users'] = [{rowid: 'U2', ID: 'U2', UserName: 'restricted'}]
+  await f.users.refresh()
+  await submit(f)
+  expect(f.http.saves).toHaveLength(1)
+  expect(f.http.records['Bugs']?.[0]).toMatchObject({rowid: 'B', CompleteUserID: 'U2', CompleteUserName: 'restricted'})
+})
+
+it('does not use a new query for the same person to finish the original dispatch', async () => {
+  const f = await open()
+  const reads = f.http.reads.length
+  const remove = f.http.interceptors.request.use({onRequest: async request => {
+    if (request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD') await f.users.refresh()
+    return request
+  }})
+  try { await submit(f) } finally { remove() }
+  expect(f.http.saves).toHaveLength(0)
+  expect(f.bugs.hasUnconfirmedSave).toBe(false)
+  expect(f.http.reads).toHaveLength(reads + 1)
+  await f.reopen()
+  f.wrapper.findAllComponents(RendererButton).find(button => button.props('label') === '放弃本条暂存修改')!.vm.$emit('click')
+  await flushPromises()
+  expect(f.bugs.dirtyTracking.hasPendingChanges('B')).toBe(false)
+  expect(f.bugs.rows[0]).toMatchObject({CompleteUserID: 'U1', CompleteUserName: 'original'})
+  expect(f.http.saves).toHaveLength(0)
+})
+
+it('rejects a blank handler name without dispatching', async () => {
+  const f = await open()
+  f.http.records['Users'] = [{rowid: 'U2', ID: 'U2', UserName: '  '}]
+  await f.users.refresh()
+  await submit(f)
+  expect(f.http.saves).toHaveLength(0)
+})
+
+it('verifies the original uncertain write without reassigning or needing the candidate again', async () => {
+  const f = await open()
+  f.http.failAfterWrite = true
+  await submit(f)
+  expect(f.bugs.hasUnconfirmedSave).toBe(true)
+  expect(f.http.saves).toHaveLength(1)
+  const reads = f.http.reads.length
+  f.users.queryContext = {different: 'scope'}
+  f.wrapper.findAllComponents(RendererButton).find(button => button.props('label') === '核验原保存结果')!.vm.$emit('click')
+  await flushPromises()
+  expect(f.http.saves).toHaveLength(1)
+  expect(f.http.reads.slice(reads).map(entry => entry.table)).toEqual(['Bugs'])
+})
+
+it('does not send a pending assignment after the original dialog was released', async () => {
+  const f = await open()
+  const remove = f.http.interceptors.request.use({beforeDispatch: () => { f.wrapper.unmount() }})
+  try { await submit(f) } finally { remove() }
+  expect(f.http.saves).toHaveLength(0)
+  expect(f.bugs.hasUnconfirmedSave).toBe(false)
 })

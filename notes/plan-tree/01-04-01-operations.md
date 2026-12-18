@@ -24,6 +24,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1118 批（01-04-01-01，本地验证）。[BUG 详情](../../src/views/features/system/bug-manage/ui/bug-detail-dialog.vue#L40)重开待提交行时使用原视图的 pending 模式，允许核对后保存或放弃本行修改。[处理人指派](../../src/views/features/system/bug-manage/model/bug-handler-assignment.ts#L48)用编辑前快照区分历史人员与新指派。DataTable 仅为新写复核原查询、问题键、暂存行、人员 ID 和姓名，人员重查或页面释放后未发新写被拦。[暂存重试](../../tests/runtime/application/bug/bug-detail-dialog.test.ts#L132)核改名拒绝和恢复后一次提交，[回执中断](../../tests/runtime/application/bug/bug-detail-dialog.test.ts#L182)只核原 BUG，不要求重选或重复写入。待接续原次回执与独立按键回读、同键旧值及缺行反馈。
+
 第 1095 批（01-04-01-01，本地验证）。[选择缓存行](../../src/views/features/system/cache-management/ui/cache-management-page.vue#L62)时记住导航变更次数，切应用或换节点再返回后，[确认框](../../src/views/features/system/cache-management/ui/cache-delete-confirmation.vue#L29)禁止新派发，仍可取消未发命令。[两项反例](../../tests/ui/cache/cache-management-page.test.ts#L152)均零提交。[已发结果未知](../../tests/ui/cache/cache-management-page.test.ts#L117)保留原命令核验，实服仍缺按该命令查终态的合同及样本。
 
 2026-12-16 第 763 批（01-04-01-03）。[恢复会话](../../src/views/features/system/data-recovery/ui/data-recovery-session.ts#L369)分别保留登记确认、后续处理失败和两个列表的回读异常。[恢复与撤销](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts#L779)经保存完成回调抛错、来源拒读、登记列表返回失败后，仍能同时查看三项原因。再次核验不重发、不重读，切换应用隐藏原诊断。此处核本地登记结果，业务恢复及冷重开仍须原使用者独立核实。

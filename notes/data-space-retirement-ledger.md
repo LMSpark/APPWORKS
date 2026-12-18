@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千一百一十八批（01-04-01-01，工作包 18，1 批）。** main 改前 a720e4206ad55530dab8af38956bb3544ada66dd，上一批三端一致。[BUG 处理人写回](plan-tree/01-04-01-operations.md#验收标准)初测 8/11，按正式 CRUD 端点重核三项反例，传输前失效、同人重查、空白姓名均误发。首改 7/11，误将暂存时行对象替换判为失效。改用原查询和原键核暂存行，保留其引用至派发，重开从编辑前快照核人员，11/11 通过。补验放弃、释放和未知接续，定版 13/13。公共编辑、BUG、缓存及恢复 4 文件 117 项通过。修正测试拦截器返回类型后根类型通过，改前根类型、定向 ESLint、verify:arch、verify:placement、verify:file-size、verify:pages-config、verify:page-thin、verify:lowcode-contracts 退出 0。保留既有 JSON 用途提示。限本地内存服务，未写实服或改分母。FR-18-01 仍须独立原键回读及正式样本。
+
 **2026-12-18 第一千一百一十七批（01-03-02-02～04，合并回归 1 批）。** main 从 da2b06b4e0b7215603d3c08b459afa8a9be258f2 到 0f5b2656800a4a0b793b675ec845af638d165433，上一批三端一致。第 1112～1116 批 39 文件无删除改名。宿主登记、原工作台候选复核、并存版本和退役影响为预期变更。根初验 19303/19304，旧测试监听 Spark.register，漏看 registry.register。[测试修正](../tests/ui/component/sparknode-runtime-contract.test.ts#L130)保留重名和导出断言，核对两种宿主登记与版本，未改产品。3 文件 49 项通过。登记只读元组在模拟调用和 Parameters 中均推为 never，改按公开组件定义描述调用后根类型、定向 ESLint、verify:cross-layer 登记 33 及运行合同 5 项通过。
 
 产品候选 pnpm run verify、build、verify:dist 退出 0，含 611 端点、241 消费者、ClassModel 64 项。清单 823bf98253ccc0ea8d319d737d17b343d40bcbedaf01b445142a2f19db1eeafd，1886 分片、2565 索引均相符，生成目录零跟踪。保留页面 JSON 用途待审和混合导入提示。修正测试后 pnpm run test:run --maxWorkers=6 --silent=true（899 文件 19304 项）与 test:packages:run --maxWorkers=3 --silent=true（7 包 179 文件 3235 项）均退出 0。根复验期间仅调整测试类型标注及记录，最终标注另经上述类型和跨层复测。各组有重叠。本地合并范围未见其他回归，未操作实服或改分母。[公共能力](plan-tree/01-03-02-capability-adoption.md#验收标准)仍待正式分发及各应用采用证据，接续按序核后续可做节点。

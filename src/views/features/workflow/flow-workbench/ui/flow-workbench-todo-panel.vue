@@ -1,6 +1,8 @@
 <!--
 @module app:views/features/workflow/flow-workbench/ui/flow-workbench-todo-panel
 职责：流程工作台四页签列表，消费 pagedata 命名视图并提供办理/详情入口。
+边界：只从当前任务视图进入办理或详情，不直接执行审批。
+AI用途：核对四个标签的视图绑定与办理、详情分流。
 -->
 <template>
   <SparkPageRenderer v-if="runtime && host" :page-runtime="runtime" :route-snapshot="routeSnapshot" :host="host" :auto-load="false" />

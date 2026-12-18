@@ -8,6 +8,7 @@ import {buildDataViewKey} from '@spark-appworks/spark-data'
 import type {PageRuntimeOptions} from '@spark-appworks/spark-project-model'
 import {FLOW_MONITOR_SCENARIO_ID} from '@/platform-adapters/resources/system/workflow/manage'
 
+/** 监控主视图的流程实例键与模型键，禁止将二者作为字典过滤条件。 */
 type FlowIdentity = Readonly<{wfid: string; flowid: string}>
 
 /** 按入口固定字段映射，同一调用只读取一次已解析的流程身份。 */

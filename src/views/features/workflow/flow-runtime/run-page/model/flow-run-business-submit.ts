@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/workflow/flow-runtime/run-page/model/flow-run-business-submit
  * 职责：按业务页生命周期编排提交，区分服务提交与成功后的页面回调错误。
+ * 边界：要求前置保存的表单必须核实原次结果，审批结果未知时不执行明确失败回调。
+ * AI用途：核对审批派发前的表单核验及成功回调异常恢复。
  */
 import type {FlowRunBusinessPageExpose} from './flow-run-business-tab'
 

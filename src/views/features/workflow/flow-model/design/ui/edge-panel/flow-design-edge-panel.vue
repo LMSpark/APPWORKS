@@ -1,6 +1,8 @@
 <!--
 @module app:views/features/workflow/flow-model/design/ui/edge-panel/flow-design-edge-panel
 职责：流程设计连线列表，绑定父级已刷新的 WFM_NODE_REALATION 正式视图。
+边界：沿用设计宿主的连线查询，图上选中项仅用于定位。
+AI用途：核对连线表格与图上选中边的对应关系。
 -->
 <template>
   <RendererSection title="流程连线" :bordered="true" :grid-columns="1">

@@ -1,6 +1,8 @@
 <!--
 @module app:views/features/workflow/flow-model/design/ui/node-panel/flow-design-node-panel
 职责：流程设计节点列表，绑定父级已刷新的 WFM_FLOW_NODE 正式视图。
+边界：节点数据来自本次设计查询，图上选中项不改变节点身份。
+AI用途：定位节点表格与设计图选中项的联动。
 -->
 <template>
   <RendererSection title="流程节点" :bordered="true" :grid-columns="1">

@@ -2,6 +2,7 @@
 @module app:views/features/workflow/flow-model/design/ui/flow-design-page
 职责：把原目录调用的设计工具绑定到正式模型、图、表单、授权和文件视图。
 边界：复用父 PAGE_RUNTIME 和原保存编排，只提供本轮设计所需的动作。
+AI用途：定位流程设计工具的宿主、设计视图与保存入口。
 -->
 <template>
   <SparkPageRenderer v-if="runtime && host" :page-runtime="runtime" :host="host" :route-snapshot="routeSnapshot"

@@ -1,6 +1,8 @@
 <!--
 @module app:views/features/workflow/flow-runtime/bus-detail/ui/bus-flow-detail-page
 职责：业务表单 + 流程摘要只读页，与办理页共用监控场景装配。
+边界：消费原流程实例的监控结果，不提供办理提交入口。
+AI用途：定位只读业务表单与流程摘要的实例来源。
 -->
 <template>
   <SparkPageRenderer v-if="runtime && host" :page-runtime="runtime" :host="host" :route-snapshot="routeSnapshot" :auto-load="false" />

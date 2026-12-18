@@ -1,6 +1,8 @@
 <!--
 @module app:views/features/workflow/flow-runtime/run-page/ui/flow-run-route-renderer
 职责：在办理页内按已解析路由挂载业务 Vue 页，并向注册表暴露 flowSubmit* 回调。
+边界：只挂载已解析的业务表单，宿主负责审批提交及结果分发。
+AI用途：追踪业务表单挂载与审批回调注册。
 -->
 <template>
   <div class="flow-run-route-renderer">

@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/workflow/flow-runtime/detail/ui/use-flow-run-detail-page
  * 职责：运行详情只读图加载与节点/连线步骤钻取弹窗状态。
+ * 边界：按本次实例和模型定位，只读钻取不推进流程。
+ * AI用途：追踪实例、模型与可选步骤参数到运行图的交接。
  */
 import {flowRouteSignal} from '../../flow-monitor-inputs'
 import {onBeforeUnmount, ref, shallowRef, watch} from 'vue'
@@ -13,6 +15,7 @@ import {
   type FlowRunDetailPreparedPage,
 } from '@/platform-adapters/resources/system/workflow/manage'
 
+/** 运行详情以实例和模型共同定位，可选步骤只限定钻取目标。 */
 export type FlowRunDetailRouteQuery = Readonly<{wfid: string; flowid: string; stepid?: string}>
 
 const NODE_BADGE_RULES = [

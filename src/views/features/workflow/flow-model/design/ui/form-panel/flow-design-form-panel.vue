@@ -1,6 +1,8 @@
 <!--
 @module app:views/features/workflow/flow-model/design/ui/form-panel/flow-design-form-panel
 职责：流程设计关联表单列表，绑定 WFM_WORKFORM 正式视图。
+边界：表单关联由设计场景提供，不加载办理实例的业务数据。
+AI用途：查找节点关联表单的配置来源。
 -->
 <template>
   <RendererSection title="关联表单" :bordered="true" :grid-columns="1">

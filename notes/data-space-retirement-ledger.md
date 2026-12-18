@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千零九十六批（01-03-01-02，1 批）。** main 改前 c55a17f6aa1c336d632f45823bfa8a7beb8742b1。[公共开发能力](plan-tree/01-03-01-development-access.md#验收标准)核[流程](plan-tree/03-07-02-workflow-approval.md#验收标准)模块 24 项及类型 7 项，25 个源码文件仅修改注释，按原行复核 9 个节点 80 处引用。生成清单含 1,886 份分片，逐一比对本批来源和说明。模块、模型和构造器门禁从 31 降至 0；另存属性 7021、方法 1756 项待完善。
+
+改前后根类型、定向 ESLint、verify:ai-codegen、verify:file-size、generate:class-model-surface、指南 JSON Schema、verify:class-model（62 项）、独立语义门禁、流程消费者（80 文件 1575 项）均退出 0。生成目录零跟踪，未写实服或改台账分母。接续合并复验。
+
 **2026-12-18 第一千零九十五批（01-03-01、01-04-01-01，1 批）。** main 改前 100f8b42441c73fa6c96f2d4ac64ea318cbd9c5a。[缓存确认](plan-tree/01-04-01-operations.md#验收标准)初验两项提示缺失，等待异步派发后确认两项各误发一次。增加导航变更检查后两项通过，列表失败提示断言一次过早，改为等待原异步结果后 13 项通过。保留未知回执原次核验。[开发能力](plan-tree/01-03-01-development-access.md#验收标准)核 7 份分片、3 个节点 6 处引用。
 
 改前后根类型、定向 ESLint、verify:ai-codegen、verify:file-size、generate:class-model-surface、指南 JSON Schema、verify:class-model（62 项）、缓存、缺陷、登录及登记（8 文件 116 项）均退出 0。独立语义门禁退出 1，总缺口 8808，三类阻断 31，涉及 25 个文件。接续流程设计与运行。仅本地验证，未写实服、提交生成物或调整门禁及台账分母。

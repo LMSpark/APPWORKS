@@ -2,6 +2,7 @@
 @module app:views/features/workflow/flow-model/ui/flow-model-list-page
 职责：流程模型目录查询、分页、新建编辑删除与设计入口。
 边界：列表与选项绑定 87F0 正式 DataView；设计对话框消费 6E462 设计场景。
+AI用途：区分模型目录维护与打开单个模型设计时的场景。
 -->
 <template>
   <RendererSection class="flow-model-page" title="流程模型列表" :bordered="false" :grid-columns="1" :grid-gap="16"

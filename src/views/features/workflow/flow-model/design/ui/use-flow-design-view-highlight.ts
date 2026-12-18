@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/workflow/flow-model/design/ui/use-flow-design-view-highlight
  * 职责：将图选中 id 同步到已绑定 DataView 的当前行（表格高亮）。
+ * 边界：只返回原视图内可读的正式行键，无选中项时清除当前行。
+ * AI用途：排查图表切换时高亮丢失及不可读主键。
  */
 import {watch, toRaw, toValue, type MaybeRefOrGetter} from 'vue'
 import type {DataRow} from '@spark-appworks/spark-data'

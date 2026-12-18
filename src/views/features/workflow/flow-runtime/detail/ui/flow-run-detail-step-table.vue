@@ -1,6 +1,8 @@
 <!--
 @module app:views/features/workflow/flow-runtime/detail/ui/flow-run-detail-step-table
 职责：按需派生原步骤查询视图，标准表格消费原生过滤、请求状态及字段权限。
+边界：沿用原步骤来源和权限，钻取条件只收窄查询范围。
+AI用途：核对步骤钻取的查询条件和可见字段。
 -->
 <template>
   <RendererSection :error="error || (statusError ?? '')" :bordered="false" :grid-columns="1">

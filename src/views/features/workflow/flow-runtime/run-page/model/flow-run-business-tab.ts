@@ -1,10 +1,13 @@
 /**
  * @module app:views/features/workflow/flow-runtime/run-page/model/flow-run-business-tab
  * 职责：办理页业务页签路由解析与业务组件暴露注册。
+ * 边界：表单路径须已登记，单值参数不能覆盖宿主提供的办理身份。
+ * AI用途：排查未登记路径、重复参数和宿主身份冲突。
  */
 import type {RouteLocationResolved} from 'vue-router'
 import type {FlowRunPreparedPage} from '@/platform-adapters/resources/system/workflow/manage'
 
+/** 从本次办理准备结果提取流程模型、实例、步骤和业务行身份。 */
 type FlowFormHost = Pick<FlowRunPreparedPage, 'flowModelId' | 'flowObjectId' | 'stepId' | 'busRowId'>
 
 /** 业务 rowid 可单独寻址。宿主身份在解码后比对，包含 Vue 属性短横线拼法和设计表单的 formkey。 */
@@ -19,6 +22,7 @@ export function conflictsWithFlowHost(query: Readonly<Record<string, unknown>>, 
   })
 }
 
+/** 记录表单解析结果及宿主参数，路由不可用时保留错误供办理页展示。 */
 export type FlowRunBusinessTab = Readonly<{
   tabKey: string
   cacheKey: string
@@ -31,6 +35,7 @@ export type FlowRunBusinessTab = Readonly<{
   routeError: string
 }>
 
+/** 解析前的工作表单标识、标题、来源路径和原始参数，须先核验登记与参数。 */
 export type FlowRunBusinessTabSeed = Readonly<{
   tabKey: string
   label: string
@@ -88,6 +93,7 @@ export function createFlowBusinessTabBuilder(getRegisteredRoutePaths: () => Read
   }
 }
 
+/** 挂载表单向办理宿主提供的提交检查、前置保存核验及审批结果回调。 */
 export type FlowRunBusinessPageExpose = Readonly<{
   flowSubmit?: () => boolean | void | string | Promise<boolean | void | string>
   /** 由挂载的表单声明。为真时，前置保存必须返回原次保存的同步核验函数。 */

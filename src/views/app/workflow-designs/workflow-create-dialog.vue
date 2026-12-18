@@ -2,6 +2,7 @@
 @module app:views/app/workflow-designs/workflow-create-dialog
 职责：标准组件编辑原首稿创建命令行，保存、取消和未知核验复用公共单记录生命周期。
 边界：不创建数据实例，不复制输入，不查询或写文件；确认后由宿主刷新与打开。
+AI用途：追踪首稿创建确认与宿主重读目录的交接。
 -->
 <template>
   <RendererDialog :model-value="true" :data-view-key="dataViewKey" title="新建工作流" :width="520"

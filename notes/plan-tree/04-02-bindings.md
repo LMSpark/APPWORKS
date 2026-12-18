@@ -62,7 +62,7 @@
 
 2026-12-15 第 462 批（本地）。[页面身份解析](../../packages/spark-app/src/router/system-page-identity/system-page-identity-resolver.ts#L202)刷新和读取旧路由时重新匹配全部同路径候选。新增入口导致并列或改选时要求重新选择，显式指定原入口且参数有效或新增入口不匹配时仍可用。[四项复验](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L1046)覆盖当前节点和旧快照。
 
-2026-12-15 第 461 批（本地）。[企业流程办理入口](../../src/views/features/workflow/flow-runtime/run-page/ui/flow-run-page.vue#L50)在创建工具时固定路由快照，路径参数和查询参数独立复制。待核期间保留原实例，地址变化不得把新记录的参数交给原配置渲染器。[切换受阻反例](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L342)固定原办理记录、原核验入口及禁止新操作。此项覆盖原生宿主嵌入配置工具，跨页工单仍须另验。
+2026-12-15 第 461 批（本地）。[企业流程办理入口](../../src/views/features/workflow/flow-runtime/run-page/ui/flow-run-page.vue#L52)在创建工具时固定路由快照，路径参数和查询参数独立复制。待核期间保留原实例，地址变化不得把新记录的参数交给原配置渲染器。[切换受阻反例](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L342)固定原办理记录、原核验入口及禁止新操作。此项覆盖原生宿主嵌入配置工具，跨页工单仍须另验。
 
 2026-12-15 第 460 批（本地生产构建）。[产物复验](../../tools/vite-plugin-vue-page-build.ts#L74)以构建内存清单为准，写入后核页面登记、清单原文及 index.html、脚本和样式实际字节。缺失、内容变化或混入额外脚本样式即阻断构建。[落盘反例](../../tests/scripts/vite-plugin-vue-page-build.test.ts#L31)含 Worker、旧脚本和清单替换。部署后仍需按同一构建版本和实际页面访问分别核验。
 

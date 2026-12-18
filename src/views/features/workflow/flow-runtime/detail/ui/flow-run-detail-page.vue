@@ -2,6 +2,7 @@
 @module app:views/features/workflow/flow-runtime/detail/ui/flow-run-detail-page
 职责：流程运行详情：实例摘要、只读运行图与节点/连线步骤钻取弹窗。
 边界：消费监控场景与伙伴设计场景；不含强退与办理写入。
+AI用途：追踪运行图到步骤明细的只读入口。
 -->
 <template>
   <SparkPageRenderer v-if="runtime && host" :page-runtime="runtime" :host="host" :route-snapshot="routeSnapshot" :auto-load="false" />

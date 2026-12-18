@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/workflow/flow-workbench/model/use-flow-workbench-todo
  * 职责：工作台当前标签、正式查询视图及运行实例装配。
+ * 边界：按当前标签使用登记视图，待办列表不代替办理权限核验。
+ * AI用途：核对切换待办标签后实际消费的查询视图。
  */
 import {computed, ref} from 'vue'
 import type {PageTool} from '@spark-appworks/spark-project-model'

@@ -1,6 +1,8 @@
 <!--
 @module app:views/features/workflow/flow-model/design/ui/node-panel/flow-design-node-auth-panel
 职责：选中节点的 FunctionNodeAuth 授权行，绑定设计场景 nodeAuth 视图。
+边界：展示设计中的节点授权配置，不据此判断当前用户可否办理。
+AI用途：核对选中节点与授权配置行的关联。
 -->
 <template>
   <RendererSection title="节点功能权限" :bordered="true" :grid-columns="1">

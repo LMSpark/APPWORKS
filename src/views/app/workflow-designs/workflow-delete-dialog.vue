@@ -2,6 +2,7 @@
 @module app:views/app/workflow-designs/workflow-delete-dialog
 职责：标准组件编辑整工作流删除命令行，保存、取消和未知核验复用公共单记录生命周期。
 边界：不直接删除文件；确认后由宿主刷新目录并释放设计视图。
+AI用途：区分整工作流删除确认和设计视图释放。
 -->
 <template>
   <RendererDialog :model-value="true" :data-view-key="dataViewKey" title="删除工作流" :width="520"

@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/workflow/flow-append-user/ui/use-flow-append-user
  * 职责：列表、参数及追加/撤回均复用原DataView与命令owner。
+ * 边界：从宿主读取本次步骤及人员目录绑定，结果未知时保留原命令。
+ * AI用途：定位步骤上下文、可选人员目录和追加命令的绑定。
  */
 import {computed, onBeforeUnmount, reactive, ref, shallowRef, toRaw, watch} from 'vue'
 import {buildDataViewKey, type DataView} from '@spark-appworks/spark-data'
@@ -13,6 +15,7 @@ import {captureFlowAppendStep, describeParticipantReadback, queryFlowAppendParti
 import {submitApprovalCommand, verifyApprovalCommand} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/command/submit'
 const STEP_MODEL = 'WFOBJ_FLOW_RELATIONLINE_STEP'
 
+/** 按调用时的宿主上下文解析步骤视图、嵌入方式及可选人员目录。 */
 export type UseFlowAppendUserOptions = Readonly<{
   context: () => FlowAppendUserContext | Partial<FlowAppendUserContext>
   embedded?: () => boolean

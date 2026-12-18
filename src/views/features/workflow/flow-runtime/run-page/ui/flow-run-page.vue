@@ -1,6 +1,8 @@
 <!--
 @module app:views/features/workflow/flow-runtime/run-page/ui/flow-run-page
 职责：流程办理入口，向桌面与移动页面工具提供当前流程参数、动作和回执状态。
+边界：办理权限和提交结果由本次正式视图及命令提供。
+AI用途：核对两种布局共用的办理参数和命令反馈。
 -->
 <template>
   <SparkPageRenderer v-if="runtime && host && routeSnapshot" :page-runtime="runtime" :host="host" :route-snapshot="routeSnapshot" :auto-load="false" />

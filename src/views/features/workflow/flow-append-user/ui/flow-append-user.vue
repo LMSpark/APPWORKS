@@ -2,6 +2,7 @@
 @module app:views/features/workflow/flow-append-user/ui/flow-append-user
 职责：流程参与人追加（列表、加人、撤回）；嵌入办理页或对话框宿主。
 边界：列表、选人、参数及命令统一走原SPARK data，未知结果保留原输入。
+AI用途：核对嵌入与弹窗模式的加人、撤回和未知结果。
 -->
 <template>
   <RendererSection

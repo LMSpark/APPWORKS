@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/workflow/flow-runtime/run-page/ui/use-flow-run-page
  * 职责：办理页装配、办理侧栏与提交流程编排。
+ * 边界：消费本次办理上下文与原命令状态，页面回调不能替代审批回执。
+ * AI用途：定位办理侧栏、表单前置保存与审批命令的调用顺序。
  */
 import {captureHandlingReadback} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/query/handling-readback'
 import {queryHandlingWaiting} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/command/handling-waiting'

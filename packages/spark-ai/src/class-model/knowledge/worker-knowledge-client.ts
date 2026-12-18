@@ -32,17 +32,19 @@ export type CreateWorkerDtsClassModelKnowledgeProviderOptions =
 export function createWorkerDtsClassModelKnowledgeProvider(
   options: CreateWorkerDtsClassModelKnowledgeProviderOptions,
 ): WorkerClassModelKnowledgeProvider {
-  const worker = (options.createWorker ?? createBrowserWorker)(
-    options.workerUrl,
-    options.workerInit ?? DEFAULT_WORKER_OPTIONS,
-  )
-  return new WorkerClassModelKnowledgeProvider(worker, {
+  const create = options.createWorker ?? createBrowserWorker
+  const url = String(options.workerUrl)
+  const useUrlObject = typeof options.workerUrl !== 'string'
+  const settings = {...(options.workerInit ?? DEFAULT_WORKER_OPTIONS)}
+  const open = () => create(useUrlObject ? new URL(url) : url, {...settings})
+  const input = {
     dtsClassModelManifestUrl: normalizeRequiredText(
       options.dtsClassModelManifestUrl,
       'dtsClassModelManifestUrl',
     ),
     rootClassName: normalizeRequiredText(options.rootClassName, 'rootClassName'),
-  })
+  }
+  return new WorkerClassModelKnowledgeProvider(open(), input, open)
 }
 
 /**
@@ -52,26 +54,73 @@ export function createWorkerDtsClassModelKnowledgeProvider(
  * 注意：本文件不得 import spark-json-document，也不得 import generated metadata JSON。
  */
 export class WorkerClassModelKnowledgeProvider implements ClassModelKnowledgeProvider {
-  private readonly api: Remote<ClassModelKnowledgeWorkerApi>
+  private api: Remote<ClassModelKnowledgeWorkerApi>
   private readonly input: ClassModelKnowledgeWorkerInitInput
   private initialized = false
   private ready: Promise<{error: unknown} | undefined>
 
-  /** 连接调用方提供的 Worker，复制清单 URL 与根类名并立即初始化。查询等待初始化结果，失败后由显式刷新重试。 */
-  public constructor(worker: Worker, init: ClassModelKnowledgeWorkerInitInput) {
-    this.api = wrap<ClassModelKnowledgeWorkerApi>(worker)
+  private readonly pending = new Set<(error: Error) => void>()
+  private fault: Error | undefined
+  private readonly reopen: (() => Worker) | undefined
+
+  /** 立即初始化。仅工厂托管的线程提供 reopen，故障时由本实例释放，显式刷新时重建。 */
+  public constructor(worker: Worker, init: ClassModelKnowledgeWorkerInitInput, reopen?: () => Worker) {
+    this.reopen = reopen
+    this.api = this.connect(worker)
     this.input = {...init}
     this.ready = this.load()
+  }
+
+  /** 线程退出或消息不可解码时 Comlink 可能永远收不到响应，同一连接上的所有等待者都要结束。 */
+  private connect(worker: Worker): Remote<ClassModelKnowledgeWorkerApi> {
+    const failed = (event: Event) => {
+      worker.removeEventListener('error', failed)
+      worker.removeEventListener('messageerror', failed)
+      this.fault = new Error(event.type === 'error' ? 'ClassModel 工作线程加载失败' : 'ClassModel 工作线程消息解析失败')
+      this.initialized = false
+      for (const reject of this.pending) reject(this.fault)
+      this.pending.clear()
+      if (this.reopen) worker.terminate()
+    }
+    worker.addEventListener('error', failed)
+    worker.addEventListener('messageerror', failed)
+    return wrap<ClassModelKnowledgeWorkerApi>(worker)
+  }
+
+  /** 异步交接前后都核对连接，避免接受故障线程最后发出的响应。 */
+  private assertConnected(): void {
+    if (this.fault) throw this.fault
+  }
+
+  /** 仅在请求未完成期间登记失败回调。远程业务异常只影响当前调用。 */
+  private async invoke<T>(request: () => Promise<T>): Promise<T> {
+    this.assertConnected()
+    let stop: ((error: Error) => void) | undefined
+    try {
+      const result = await new Promise<T>((resolve, reject) => {
+        stop = reject
+        this.pending.add(reject)
+        void request().then(resolve, reject)
+      })
+      this.assertConnected()
+      return result
+    } finally {
+      if (stop) this.pending.delete(stop)
+    }
   }
 
   /** 首次失败保留原错误供读取者核对。只有显式刷新才能再次初始化。 */
   private async load(requestedClassName?: string): Promise<{error: unknown} | undefined> {
     try {
+      if (this.fault && this.reopen) {
+        this.api = this.connect(this.reopen())
+        this.fault = undefined
+      }
       if (!this.initialized) {
-        await this.api.init(this.input)
+        await this.invoke(() => this.api.init(this.input))
         this.initialized = true
       } else {
-        await this.api.refresh(requestedClassName === undefined ? {} : {requestedClassName})
+        await this.invoke(() => this.api.refresh(requestedClassName === undefined ? {} : {requestedClassName}))
       }
       return undefined
     } catch (error) {
@@ -88,7 +137,7 @@ export class WorkerClassModelKnowledgeProvider implements ClassModelKnowledgePro
     const failure = await ready
     assertCurrent()
     if (failure) throw failure.error
-    const result = await request().catch((error: unknown) => {
+    const result = await this.invoke(request).catch((error: unknown) => {
       assertCurrent()
       throw error
     })

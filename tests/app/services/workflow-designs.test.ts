@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto'
 import planningDefinition from '../../../config/agent-workflows/lmspark/homepage/agent.workflow.projectPlanning/definition.json'
-import {activatePageDesignAgentWorkflow, activateProjectPlanningAgentWorkflow} from '@/services/ai/agent-workflow-bindings'
+import {activatePageDesignAgentWorkflow, activateProjectPlanningAgentWorkflow, createAppAgentWorkflowRuntimeBindings} from '@/services/ai/agent-workflow-bindings'
 import {createAiAgentHost} from '@spark-appworks/spark-ai/agent'
 import pageDefinition from '../../../config/agent-workflows/lmspark/homepage/agent.workflow.pageDesign/definition.json'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -582,3 +582,22 @@ describe('workflow design helpers', () => {
 })
 
 afterEach(()=>{vi.unstubAllEnvs()})
+
+it('rejects page design knowledge reads when the worker cannot start', async () => {
+  const terminate = vi.fn()
+  const workers: EventTarget[] = []
+  vi.stubGlobal('Worker', class extends EventTarget {
+    constructor() { super(); workers.push(this) }
+    postMessage() {}
+    terminate = terminate
+  })
+  try {
+    const {provider} = createAppAgentWorkflowRuntimeBindings({}).knowledgeProviderFactory({
+      ...pageDefinition.workflow.runtimeBinding.modelProjectionRef, kind: 'dts-class-model',
+    })
+    const reading = Promise.resolve(provider.query({includeMembers:true})).catch(error => error)
+    workers[0]?.dispatchEvent(new Event('error'))
+    expect(terminate).toHaveBeenCalledOnce()
+    expect(await reading).toEqual(Error('ClassModel 工作线程加载失败'))
+  } finally { vi.unstubAllGlobals() }
+})

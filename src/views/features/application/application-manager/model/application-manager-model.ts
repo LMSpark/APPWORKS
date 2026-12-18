@@ -14,7 +14,8 @@ import {requireCurrentEnterpriseId} from '@/platform-adapters/tenant/enterprise-
 import {STOPPED_APPLICATION_STATUS} from '@/platform-adapters/application-access/lowcode-application-catalog'
 import {ApplicationDeletion, isOriginalStagedDelete, type StagedApplicationDelete} from './application-delete-settlement'
 import {assertOwnerApplication, readApplicationOwnerRelation, refreshApplicationOwnerRelation, type ApplicationOwnerRelation} from './application-owner-relation'
-import {applicationCreateMain, confirmsApplicationCreate, readCreatedApplicationMain, type ApplicationCreateMain} from './application-create-main'
+import {applicationCreateMain, applicationFlags, confirmsApplicationCreate, creationMarkers,
+  readCreatedApplicationMain, type ApplicationCreateMain} from './application-create-main'
 import {captureApplicationEdit, verifyApplicationEdit, type ApplicationEdit} from './application-edit-readback'
 import {assertApplicationRecovery, pendingApplicationOwnerBatch} from './application-save-recovery'
 import {ApplicationCreateCompanion, companionReceiptKey} from './application-create-companion'
@@ -26,7 +27,7 @@ export const DATABASE_RELATIONS_SCENARIO = '93DF05182084B1F0E8DA7283E83BBE0C'
 /** 参考页只允许删除“停用”状态（AppType=6）的应用。 */
 export const APPLICATION_DELETABLE_STATUS = STOPPED_APPLICATION_STATUS
 const MAIN = 'Base_AppSystemList', RELATION = 'Base_AppAndSource_Relation', OWNER = 'Base_MainBody_RoleUser', NAVIGATION = 'Base_NavigationInfo'
-const FLAGS = ['IsProjectRelation', 'isSass', 'isWeChat'] as const
+const initialFlags = Object.fromEntries(applicationFlags.map(field => [field, 0]))
 
 /** 一次保存的结果；created 时 mainSaved 表示主表已确认、依附记录仍可在同一弹窗再次保存补写。 */
 export type ApplicationManagerSaveOutcome = Readonly<{success: boolean; mainSaved: boolean; message: string}>
@@ -251,7 +252,7 @@ export class ApplicationManagerRecord {
     }
     if (main.addActionState() !== 'enabled') throw new Error('当前无新增应用系统的权限')
     await main.addRowWithIdentity({field: 'rowid', value: appId}, {AppType: appType, CreateUser: userId, EntId: entId,
-      ...typedNumbers(main, {isdel: 0, IsSys: 1, IsProjectRelation: 0, isSass: 0, isWeChat: 0})})
+      ...typedNumbers(main, {...creationMarkers, ...initialFlags})})
     try {
       assertCreator()
       if (owner.addActionState() !== 'enabled') throw new Error('当前无新增负责人关系的权限')
@@ -446,7 +447,7 @@ export class ApplicationManagerRecord {
       const normalized = !creating && raw === '' ? '' : normalizeApplicationWebPath(raw)
       if (normalized !== raw) main.updateEditingValue(this.appId, 'WebUrl', normalized)
     }
-    for (const field of FLAGS) {
+    for (const field of applicationFlags) {
       const value = row?.[field]
       if (typeof value === 'boolean') main.updateEditingValue(this.appId, field, typedNumber(main, field, value ? 1 : 0))
     }
@@ -618,7 +619,12 @@ export class ApplicationManagerRecord {
     const main = this.main, appId = this.appId
     if (this.missingCreateMainIdentity || !main.dirtyTracking.isPendingCreate(appId)) throw Error('应用主记录缺少可提交的原新增记录')
     main.updateEditingValue(appId, 'CreateTime', formatNow())
-    const expected = applicationCreateMain(main.getEditingRow(appId))
+    const row = main.getEditingRow(appId)
+    if (Object.entries(creationMarkers).some(([field, value]) => row?.[field] !== typedNumber(main, field, value))
+      || applicationFlags.some(field => ![0, 1].some(value => row?.[field] === typedNumber(main, field, value)))) {
+      throw Error('应用登记标记或开关不符合原列约定')
+    }
+    const expected = applicationCreateMain(row)
     const creator = readCreatorSession()
     if (expected.EntId !== creator.entId || expected.CreateUser !== creator.userId) throw Error('应用创建归属不可更改')
     const phases = [{views: [{tableName: main.tableName, viewId: main.viewId, ids: [appId]}]}]

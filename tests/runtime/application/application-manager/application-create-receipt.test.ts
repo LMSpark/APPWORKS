@@ -273,3 +273,54 @@ it.each(['Base_AppSystemList', 'Base_AppAndSource_Relation', 'Base_NavigationInf
     expect(main.dirtyTracking.hasPendingChanges()).toBe(true)
   },
 )
+
+it.each([
+  ['IsProjectRelation', 0], ['isSass', false], ['isWeChat', 0], ['Icon', 'old-icon'],
+  ['WeChatUrl', '/old'], ['WeChartimg', '/old.png'], ['isdel', 1], ['IsSys', 0],
+  ['isSass', undefined], ['WeChartimg', '隐藏'],
+] as const)('应用登记附加字段 %s 回读异常 %s 时只核主记录，恢复后再办关联', async (field, replacement) => {
+  const {view} = await open()
+  await fillCreate(view)
+  const table = 'Base_AppSystemList', main = view(table, 'form')
+  const id = main.rows[0]?.['rowid']
+  if (typeof id !== 'string') throw Error('缺少应用键')
+  const extras = {IsProjectRelation: true, isWeChat: true, Icon: 'icon', WeChatUrl: '/mini', WeChartimg: '/image.png'}
+  for (const [key, value] of Object.entries(extras)) main.updateEditingValue(id, key, value)
+  if (replacement === '隐藏') http.hiddenFieldsById = {[table]: {[id]: [field]}}
+  http.amendReadResult = (name, data) => {
+    if (name !== table || replacement === '隐藏' || !http.saves.length || !Array.isArray(data['Items'])) return
+    for (const row of data['Items']) if (row['rowid'] === id) {
+      if (replacement === undefined) delete row[field]
+      else row[field] = replacement
+    }
+  }
+  try {await click('保存')} finally {
+    delete http.amendReadResult
+    http.hiddenFieldsById = {}
+  }
+  expect(http.saves[0]?.added[0]).toMatchObject({...extras, IsProjectRelation: 1, isWeChat: 1, isSass: 0, isdel: 0, IsSys: 1})
+  expect(http.saves.map(item => item.table)).toEqual([table])
+  expect(bodyText()).toContain('应用主记录回读未确认')
+  await click('核验应用主记录')
+  expect(bodyText()).toContain('仍有依附记录待提交')
+  expect(http.saves).toHaveLength(1)
+  await click('保存')
+  expect(http.saves.map(item => item.table).sort()).toEqual([
+    'Base_AppAndSource_Relation', table, 'Base_MainBody_RoleUser', 'Base_NavigationInfo',
+  ])
+  expect(pageUi.showMessage).toHaveBeenCalledWith('新增成功', 'success')
+})
+
+it.each([['IsSys', 0], ['isdel', 1], ['isWeChat', 2], ['IsProjectRelation', '1'], ['isSass', null]] as const)(
+  '应用登记附加字段 %s 与正式初始标记或开关列类型不符时不派发', async (field, value) => {
+    const {view} = await open()
+    await fillCreate(view)
+    const main = view('Base_AppSystemList', 'form'), id = main.rows[0]?.['rowid']
+    if (typeof id !== 'string') throw Error('缺少原应用键')
+    main.updateEditingValue(id, field, value)
+    await click('保存')
+    expect(http.saves).toHaveLength(0)
+    expect(bodyText()).toContain('应用登记标记或开关不符合原列约定')
+    expect(main.dirtyTracking.isPendingCreate(id)).toBe(true)
+  },
+)

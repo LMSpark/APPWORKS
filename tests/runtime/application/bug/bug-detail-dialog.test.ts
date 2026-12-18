@@ -516,3 +516,38 @@ it('reads the original BUG after a new directory filter without replacing the fi
   expect(f.bugs.rows.map(row => row['rowid'])).toEqual(['B1'])
   expect(f.http.saves).toHaveLength(1)
 })
+
+it('keeps a lost BUG receipt distinct from verified field values through retry and dialog close', async () => {
+  const f = await openDirectory()
+  const button = (label: string) => f.wrapper.findAllComponents(RendererButton).find(item => item.props('label') === label)
+  await f.click()
+  await flushPromises()
+  f.bugs.updateEditingValue('B2', 'Title', '回执中断前的修改')
+  f.http.failAfterWrite = true
+  button('保存')!.vm.$emit('click')
+  await vi.waitFor(() => expect(f.bugs.hasUnconfirmedSave).toBe(true))
+  await flushPromises()
+  expect(document.body.textContent).toContain('保存结果未知')
+  expect(button('保存')).toBeUndefined()
+  const reads = f.http.reads.length
+  f.http.beforeDefinitionRead = async () => {throw Error('读取暂不可用')}
+  button('核验原保存结果')!.vm.$emit('click')
+  await flushPromises()
+  expect(f.bugs.hasUnconfirmedSave).toBe(true)
+  expect(document.body.textContent).toContain('保存结果未知')
+  delete f.http.beforeDefinitionRead
+  const verify = button('核验原保存结果')!
+  verify.vm.$emit('click')
+  verify.vm.$emit('click')
+  await flushPromises()
+  expect(document.body.textContent).toContain('未取得原保存回执')
+  expect(button('重新回读')).toBeUndefined()
+  button('关闭')!.vm.$emit('click')
+  await flushPromises()
+  expect(f.wrapper.findComponent(BugDetailDialog).exists()).toBe(false)
+  expect(f.wrapper.text()).toContain('未取得原保存回执')
+  expect(f.wrapper.text()).not.toContain('原 BUG 回读一致')
+  expect(button('继续回读')).toBeUndefined()
+  expect(f.http.reads.slice(reads).map(item => item.table)).toEqual(['Base_Bug_Info','Base_Bug_Info'])
+  expect(f.http.saves).toHaveLength(1)
+})

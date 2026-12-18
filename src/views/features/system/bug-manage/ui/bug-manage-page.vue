@@ -63,9 +63,10 @@ watch(runtime, () => {
 }, {flush: 'sync'})
 
 const reopenHint = '如需再次打开，请先点击列表“查询”，再选择该条详情。'
-function finishDetail(result: DataViewRecordEditingFinish): void {
+function finishDetail(result: DataViewRecordEditingFinish | 'recovered'): void {
   editing.value = undefined
   if (result === 'saved') feedback.value = '原 BUG 回读一致。' + reopenHint
+  if (result === 'recovered') feedback.value = '刚才的 BUG 已核对原提交字段现态，未取得原保存回执。请勿重复提交。' + reopenHint
 }
 
 function remember(task: BugReadback): void {

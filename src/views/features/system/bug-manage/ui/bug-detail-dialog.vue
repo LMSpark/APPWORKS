@@ -8,7 +8,8 @@ AI用途：追踪缺陷处理人选择、姓名同步与原记录保存。
   <RendererDialog :model-value="true" :data-view-key="dataViewKey" title="BUG详情" :width="960" :append-to-body="true" :close-disabled="busy || ownUnconfirmed || reading" @update:model-value="closeDialog">
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="phase" role="status">{{ phase === 'confirmed' ? '保存已确认' : '已核对原提交字段现态，未取得原保存回执' }}{{ reading ? '，正在回读原 BUG' : '' }}</p>
-    <p v-else-if="!current && !ownUnconfirmed" role="status">原BUG记录已变化，请关闭并保留原修改，重开详情后核对。</p>
+    <p v-else-if="ownUnconfirmed" role="alert">保存结果未知。请核验原保存结果，不要重复提交。核验仅检查原提交字段的现态。</p>
+    <p v-else-if="!current" role="status">原BUG记录已变化，请关闭并保留原修改，重开详情后核对。</p>
     <p v-else-if="pending && !ownUnconfirmed" role="status">正在核对本条暂存修改，可重新保存或放弃本条修改。</p>
     <RendererForm v-if="!phase" :data-view-key="dataViewKey" :context-row-id="recordId" :auto-columns="false" :show-data-view-meta="false">
       <FieldText field="Title" label="BUG简述" :readonly="locked" />
@@ -40,7 +41,7 @@ import * as Components from '@spark-appworks/spark-component'
 import type {DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
 const {PAGE_RUNTIME,RendererDialog,RendererForm,RendererButton,FieldText,FieldSelect,FieldRadio,FieldHtmlEditor,useSparkComponent,useDataViewRecordEditing}=Components
 const props=defineProps<{dataViewKey:string;recordId:string|number;systemKey:string;typeKey:string;stateKey:string;userKey:string}>()
-const emit=defineEmits<{close:[result:DataViewRecordEditingFinish]; deferRead:[task:BugReadback]}>()
+const emit=defineEmits<{close:[result:DataViewRecordEditingFinish | 'recovered']; deferRead:[task:BugReadback]}>()
 const {sparkConsume}=useSparkComponent({type:'bug-detail-dialog'})
 const runtime=()=>sparkConsume(PAGE_RUNTIME)
 const phase = ref<'confirmed' | 'recovered'>()
@@ -67,7 +68,7 @@ onBeforeUnmount(() => { active = false })
 function closeDialog(): void {
   if (!active || reading.value || busy.value || ownUnconfirmed.value) return
   if (phase.value === 'confirmed' && readback && ownerCurrent?.()) emit('deferRead', readback)
-  if (phase.value) emit('close', 'preserved')
+  if (phase.value) emit('close', phase.value === 'recovered' && ownerCurrent?.() ? 'recovered' : 'preserved')
   else cancel()
 }
 

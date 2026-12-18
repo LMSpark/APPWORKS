@@ -127,6 +127,8 @@ it('keeps a lost receipt in the original dialog and verifies without a second di
   expect(f.submit).toHaveBeenCalledTimes(1)
   expect(f.commands.hasUnconfirmedSave).toBe(true)
  })
+ expect(f.wrapper.text()).not.toContain('确定删除以下缓存键吗？')
+ expect(f.wrapper.text()).toContain('删除结果未知')
  const destroy=vi.spyOn(f.ds,'destroy')
  route.path='/apps/OTHER/features/system/cache-management/ui/cache-management-page';await flushPromises()
  expect(destroy).not.toHaveBeenCalled();expect(mocks.load).toHaveBeenCalledTimes(1)
@@ -134,6 +136,8 @@ it('keeps a lost receipt in the original dialog and verifies without a second di
  expect(f.wrapper.findAll('button').find(button=>button.text()==='取消删除')!.attributes('disabled')).toBeDefined()
  await f.wrapper.findAll('button').find(button=>button.text()==='核验原删除结果')!.trigger('click');await flushPromises()
  expect(f.verify).toHaveBeenCalledTimes(1);expect(f.submit).toHaveBeenCalledTimes(1);expect(f.commands.hasUnconfirmedSave).toBe(true)
+ expect(f.wrapper.text()).toContain('列表中找不到该键')
+ expect(f.wrapper.text()).not.toContain('删除已确认')
 })
 it('takes the authorized original source row from a real standard table action',async()=>{
  const f=await fixture(true)

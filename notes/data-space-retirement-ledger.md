@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千一百一十七批（01-03-02-02～04，合并回归 1 批）。** main 从 da2b06b4e0b7215603d3c08b459afa8a9be258f2 到 0f5b2656800a4a0b793b675ec845af638d165433，上一批三端一致。第 1112～1116 批 39 文件无删除改名。宿主登记、原工作台候选复核、并存版本和退役影响为预期变更。根初验 19303/19304，旧测试监听 Spark.register，漏看 registry.register。[测试修正](../tests/ui/component/sparknode-runtime-contract.test.ts#L130)保留重名和导出断言，核对两种宿主登记与版本，未改产品。3 文件 49 项通过。登记只读元组在模拟调用和 Parameters 中均推为 never，改按公开组件定义描述调用后根类型、定向 ESLint、verify:cross-layer 登记 33 及运行合同 5 项通过。
+
+产品候选 pnpm run verify、build、verify:dist 退出 0，含 611 端点、241 消费者、ClassModel 64 项。清单 823bf98253ccc0ea8d319d737d17b343d40bcbedaf01b445142a2f19db1eeafd，1886 分片、2565 索引均相符，生成目录零跟踪。保留页面 JSON 用途待审和混合导入提示。修正测试后 pnpm run test:run --maxWorkers=6 --silent=true（899 文件 19304 项）与 test:packages:run --maxWorkers=3 --silent=true（7 包 179 文件 3235 项）均退出 0。根复验期间仅调整测试类型标注及记录，最终标注另经上述类型和跨层复测。各组有重叠。本地合并范围未见其他回归，未操作实服或改分母。[公共能力](plan-tree/01-03-02-capability-adoption.md#验收标准)仍待正式分发及各应用采用证据，接续按序核后续可做节点。
+
 **2026-12-18 第一千一百一十六批（01-03-02-04，工作包 20，1 批）。** main 改前 eaaa2419bb74be9dd863d4543a92b5bf4bcfa3af，上一批三端一致。[指定版本退役](plan-tree/01-03-02-capability-adoption.md#验收标准)初测 10/12，误将全部引用计入待撤版本。改后 verify:cross-layer 登记 33、清单 12 项通过。改前后根类型、定向测试 ESLint（修正两处模板字符串，scripts 按原配置忽略）、verify:arch、verify:file-size 和最终清单及应用表格 2 文件 23 项退出 0。
 
 pnpm run inspect:component-consumers r-table 分别用 --retire-version 0.4.5 和 --retire，均按待核规则退出 2。初次比对误读 pnpm 尾行，取报告正文重核，两次 28 份 56 个文件摘要及指针组合完全相同且唯一。单版显式命中 0，未锁 28 份，整类停用涉及 28 份。另有直接源码 63、间接 18、动态 19 份，不能代替正式分发、授权或实际使用证据。未撤实服版本、未改分母。接续同宿主选版阶段合并回归。

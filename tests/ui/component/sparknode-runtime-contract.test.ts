@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import * as components from '@spark-appworks/spark-component'
 import { version as componentVersion } from '../../../packages/spark-component/package.json'
 import { mount } from '@vue/test-utils'
-import { defineComponent, h } from 'vue'
+import { createApp, defineComponent, h } from 'vue'
 import { Spark, PAGE_COMPONENT_REGISTRY, registerAllRenderers, useSparkComponent } from '@spark-appworks/spark-component'
 import { createPageComponentRegistry } from '../../../packages/spark-component/src/page/context/page-component-registry'
 import { buildPageChildren } from '../../../packages/spark-component/src/page/binding/build-page-children'
@@ -128,14 +128,17 @@ describe('SparkNode runtime contract', () => {
   })
 
   it('shares the registered renderer and package version with each public Vue consumer', () => {
-    const registration = vi.spyOn(Spark, 'register')
+    const registry = Spark.getRegistry()
+    const registration = vi.spyOn(registry, 'register')
     try {
       registerAllRenderers()
       const exports = new Set<unknown>(Object.values(components))
-      const registry = Spark.getRegistry()
       const seen = new Set<string>()
       const missing: string[] = []
-      for (const [type, renderer] of registration.mock.calls) {
+      const calls: ReadonlyArray<readonly [string | components.ComponentDefinition, ...unknown[]]> = registration.mock.calls
+      for (const [input, component] of calls) {
+        const type = typeof input === 'string' ? input : input.type
+        const renderer = typeof input === 'string' ? component : input.component
         expect(seen.has(type), type).toBe(false)
         seen.add(type)
         const definition = registry.get(type)
@@ -145,6 +148,13 @@ describe('SparkNode runtime contract', () => {
         if (type !== 'r-field-scope' && !exports.has(renderer)) missing.push(type)
       }
       expect(missing).toEqual([])
+      const {registry: local, plugin} = createTestPlugin()
+      registerAllRenderers(createApp({}).use(plugin))
+      expect(new Set(local.getAll().keys())).toEqual(seen)
+      for (const type of seen) {
+        expect(local.get(type)?.component, type).toBe(registry.get(type)?.component)
+        expect(local.get(type)?.meta?.['componentVersion'], type).toBe(componentVersion)
+      }
       expect(seen.has('r-field-scope')).toBe(true)
       expect(registry.get('r-editor')?.component).toBe(components.RendererEditor)
       expect(registry.get('r-header')?.component).toBe(components.RendererHeader)

@@ -27,6 +27,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1117 批（01-03-02-02～04，本地合并回归）。第 1112～1116 批核宿主登记、AI 和人工采纳、并存选版、撤版及影响清单。[公开 Vue 消费者](../../tests/ui/component/sparknode-runtime-contract.test.ts#L130)按实际登记调用校验重名、导出身份和版本，另核空白隔离宿主逐项一致，内部字段宿主仍有登记。[实施台账](../data-space-retirement-ledger.md#g2-本地工作令队列)记录根 19304 项和 7 包 3235 项通过。正式采用仍由发布方提供两个应用的正式发布引用、宿主实际装载版本及企业采用记录，独立重开对照实际消费、保留与撤下结果。
+
 2026-12-18 第 1116 批（01-03-02-04，本地验证）。[消费者检查](../../scripts/component-consumers.ts#L213)新增 --retire-version，按原配置逐处区分命中、其他版本、未锁和声明无效。[文件清单](../../scripts/component-consumers.ts#L186)与[双应用对照](../../tests/scripts/component-consumers.test.ts#L111)保留原引用位置及 Vue 待核入口。[工具栏与筛选区](../../tests/scripts/component-consumers.test.ts#L342)对照宿主单版撤下，原版仍可用。仓内 46 份 rule.json 中 r-table 涉及 28 份 56 处，均未锁版。发布方应按默认与并存登记、实际发布引用、在途调用逐项复核，未锁版不能签为零影响。
 
 2026-12-18 第 1115 批（01-03-02-02～04，本地验证）。[宿主](../../packages/spark-component/src/core/system/registry.ts#L104)显式登记默认和并存版本，普通覆盖不留旧版。原节点按 requiredComponentVersion 供[候选与发布](../../packages/spark-component/src/components/component-version.ts#L77)和[渲染](../../packages/spark-component/src/components/SparkComponentRenderer.vue#L556)精确选版。直接投影的列组只核默认实现。[登记](../../packages/spark-component/src/tests/capability/vue-plugin.test.ts#L184)核冲突、撤下及恢复。[工单和标包](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L276)在同一 Vue 宿主先用旧版，工单独立重开新版搜索并按键查详情，撤下新版后工单新实例拒绝降级，标包原表未重挂且仍读本应用详情。[AI 决定](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L637)和[发布](../../tests/app/dev/page-publication-component-contracts.ts#L303)核并存版本撤下时不采纳、不切指针。版本由测试宿主显式装入，仍需发布方提供两应用正式引用、企业采用记录及部署对应实现，再核实际装载、权限、源数据和撤版影响。

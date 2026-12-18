@@ -393,3 +393,35 @@ it('应用开通导航根在关联校验中改指时不得写入新入口', asyn
   expect(http.saves).toHaveLength(4)
   expect(pageUi.showMessage).toHaveBeenCalledWith('新增成功', 'success')
 })
+
+it.each([
+  ['sysid', 'another-app'], ['type', 'file'], ['isRef', 1],
+] as const)('默认库作用范围 %s 改变时分阶段阻止应用登记和开通，恢复不重复创建', async (field, other) => {
+  const {view} = await open()
+  await fillCreate(view)
+  const table = 'Base_AppAndSource_Relation', relation = view(table)
+  const row = relation.rows[0], id = row && relation.getPkKey(row)
+  if (!row || id === undefined) throw Error('缺少默认库关系')
+  const original = relation.getEditingRow(id)?.[field]
+  relation.updateEditingValue(id, field, other)
+  await click('保存')
+  expect(http.saves).toHaveLength(0)
+  expect(bodyText()).toContain('原默认数据库草稿已变化')
+  relation.updateEditingValue(id, field, original)
+  const root = view('Base_NavigationInfo'), add = root.addRowWithIdentity.bind(root)
+  vi.spyOn(root, 'addRowWithIdentity').mockImplementationOnce(async (identity, values) => {
+    const result = await add(identity, values)
+    relation.updateEditingValue(id, field, other)
+    return result
+  })
+  await click('保存')
+  expect(http.saves.map(item => item.table)).toEqual(['Base_AppSystemList'])
+  expect(bodyText()).toContain('原默认数据库草稿已变化')
+  relation.updateEditingValue(id, field, original)
+  await click('保存')
+  expect(http.saves).toHaveLength(4)
+  expect(http.saves.find(item => item.table === table)?.added[0]).toMatchObject({
+    sysid: http.saves[0]?.added[0]?.['rowid'], type: 'database', isRef: 0, conid: 'DATABASE-1',
+  })
+  expect(pageUi.showMessage).toHaveBeenCalledWith('新增成功', 'success')
+})

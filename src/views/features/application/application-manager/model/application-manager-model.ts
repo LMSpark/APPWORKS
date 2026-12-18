@@ -407,7 +407,8 @@ export class ApplicationManagerRecord {
     } else {
       for (const [field, value] of Object.entries(values)) relation.updateEditingValue(this.relationId, field, value)
     }
-    this.databaseSelection = {proof, values}
+    // 选择器只提供数据库资料，默认库关系的范围由原应用和正式场景确定。
+    this.databaseSelection = {proof, values: {...values, sysid: this.appId, type: 'database', isRef: 0}}
   }
 
   private async verifyDatabaseSelection(): Promise<() => void> {

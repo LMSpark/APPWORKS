@@ -4,7 +4,9 @@
  * 边界：只读知识并整理文本，不修改设计稿。
  * AI用途：排查设计页 ClassModel 参考面板的查询或文档内容时，从本模块定位。
  */
-import {createWorkerDtsClassModelKnowledgeProvider, type ClassModelKnowledgeProvider} from '@spark-appworks/spark-ai/class-model'
+import {onBeforeUnmount, ref, watch, type Ref} from 'vue'
+import type {DataView} from '@spark-appworks/spark-data'
+import {WorkerClassModelKnowledgeProvider} from '@spark-appworks/spark-ai/class-model'
 import {classModelKnowledgeWorkerUrl, getDtsClassModelManifestUrl} from '@/services/class-model-artifacts/artifact-urls'
 
 /** 一段可读文档：JSDoc 原文优先，其次摘要。 */
@@ -66,13 +68,77 @@ function doc(value: Record<string, unknown>): ClassModelDoc {
   return {jsdoc: textOf(value, 'jsdoc'), summary: textOf(value, 'summary')}
 }
 
-/** 以根类创建 ClassModel 知识读取器。 */
-export function createClassModelKnowledgeProvider(rootClassName: string): ClassModelKnowledgeProvider {
-  return createWorkerDtsClassModelKnowledgeProvider({
-    workerUrl: classModelKnowledgeWorkerUrl,
-    dtsClassModelManifestUrl: getDtsClassModelManifestUrl(),
-    rootClassName,
+/** 按设计实例隔离知识面板，根类输入只影响查询，不写入工作稿。 */
+export function useWorkflowClassModel(workflowId: Readonly<Ref<string>>, workflow: () => DataView | undefined) {
+  const classModelRoot = ref('')
+  const classModelOptions = ref<ClassModelOption[]>([])
+  const classModelActive = ref<ClassModelOption | null>(null)
+  const classModelLoading = ref(false)
+  const classModelError = ref('')
+  let active = true
+  let knowledgeQuery: AbortController | undefined
+
+  /** 即使两个工作流根类相同，前次详情与未返回的结果也只属于原设计。 */
+  function clearClassModel(): void {
+    knowledgeQuery?.abort()
+    knowledgeQuery = undefined
+    classModelActive.value = null
+    classModelOptions.value = []
+    classModelLoading.value = false
+    classModelError.value = ''
+  }
+
+  watch([workflowId, classModelRoot, workflow], clearClassModel, {flush: 'sync'})
+
+  function selectClassModel(option: ClassModelOption): void {
+    if (active && classModelOptions.value.includes(option)) classModelActive.value = option
+  }
+
+  async function queryClassModel(): Promise<void> {
+    if (!active || !workflow()) return
+    clearClassModel()
+    const root = classModelRoot.value.trim()
+    if (!root) {classModelError.value = 'Root Class 不能为空'; return}
+    const request = new AbortController()
+    knowledgeQuery = request
+    classModelLoading.value = true
+    try {
+      const options = await queryWorkflowClassModel(root, request.signal)
+      if (knowledgeQuery === request) classModelOptions.value = options
+    } catch (error) {
+      if (knowledgeQuery === request) classModelError.value = `ClassModel 读取失败: ${error instanceof Error ? error.message : String(error)}`
+    } finally {
+      if (knowledgeQuery === request) {
+        knowledgeQuery = undefined
+        classModelLoading.value = false
+      }
+    }
+  }
+
+  onBeforeUnmount(() => {
+    active = false
+    clearClassModel()
   })
+  return {classModelRoot, classModelOptions, classModelActive, classModelLoading, classModelError, queryClassModel, selectClassModel}
+}
+
+/** 每次查询独占 Worker。设计切换、脚本装载失败和查询结束都释放本次资源。 */
+async function queryWorkflowClassModel(rootClassName: string, signal: AbortSignal): Promise<ClassModelOption[]> {
+  signal.throwIfAborted()
+  const dtsClassModelManifestUrl = getDtsClassModelManifestUrl()
+  const worker = new Worker(classModelKnowledgeWorkerUrl, {type: 'module'})
+  try {
+    const provider = new WorkerClassModelKnowledgeProvider(worker, {rootClassName, dtsClassModelManifestUrl})
+    return await new Promise<ClassModelOption[]>((resolve, reject) => {
+      const cancel = () => reject(new Error('已取消 ClassModel 查询'))
+      const failed = () => reject(new Error('ClassModel 工作线程加载失败'))
+      signal.addEventListener('abort', cancel, {once: true})
+      worker.addEventListener('error', failed, {once: true})
+      void provider.query({includeMembers: true}).then(readClassModelOptions).then(resolve, reject)
+    })
+  } finally {
+    worker.terminate()
+  }
 }
 
 /** 整理知识查询结果；缺名称的类和成员不列出。 */

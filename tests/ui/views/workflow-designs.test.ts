@@ -1,3 +1,4 @@
+import {WorkerClassModelKnowledgeProvider} from '@spark-appworks/spark-ai/class-model'
 import {buildPublishedWorkflowContent} from '@/services/workflow-design-definition'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {config, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
@@ -173,7 +174,94 @@ function usePublishableDesign() {
     lines: [{id: 'l1', from: {nodeId: 'start', modelId: '$workflow', memberName: 'out'}, to: {nodeId: 'output', modelId: '$workflow', memberName: 'in'}}]}}}))
 }
 
+function mockKnowledgeQuery() {
+  const terminate = vi.fn()
+  const workers: EventTarget[] = []
+  vi.stubGlobal('Worker', class extends EventTarget {
+    constructor() {super(); workers.push(this)}
+    postMessage() {return undefined}
+    terminate = terminate
+  })
+  const query = vi.spyOn(WorkerClassModelKnowledgeProvider.prototype, 'query')
+  restore.push(() => query.mockRestore())
+  return {query, terminate, workers}
+}
+
 describe('WorkflowDesigns on design projection DataViews', () => {
+  it('ClassModel 工作线程加载失败后可重新读取，原设计保持干净', async () => {
+    const {query, terminate, workers} = mockKnowledgeQuery()
+    query.mockImplementationOnce(() => new Promise(() => undefined)).mockResolvedValueOnce({models: [{kind: 'RecoveredCatalog'}]})
+    const wrapper = await mountPage()
+    await button(wrapper, '查询').trigger('click')
+    workers[0]?.dispatchEvent(new Event('error'))
+    await flushPromises()
+    expect(wrapper.text()).toContain('工作线程加载失败')
+    expect(terminate).toHaveBeenCalledTimes(1)
+    await button(wrapper, '查询').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('RecoveredCatalog')
+    expect(wrapper.text()).not.toContain('工作线程加载失败')
+    expect(mocks.dirty()).toBe(false)
+  })
+
+  it('ClassModel 重查失败不沿用旧选项和已打开的说明', async () => {
+    const {query, terminate} = mockKnowledgeQuery()
+    query.mockResolvedValueOnce({models: [{kind: 'FirstCatalog', jsdoc: '旧版本说明'}]})
+      .mockRejectedValueOnce(Error('sha256 mismatch'))
+    const wrapper = await mountPage()
+    await button(wrapper, '查询').trigger('click')
+    await flushPromises()
+    await button(wrapper, 'FirstCatalog').trigger('click')
+    expect(wrapper.text()).toContain('旧版本说明')
+    await button(wrapper, '查询').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('sha256 mismatch')
+    expect(wrapper.text()).not.toContain('FirstCatalog')
+    expect(wrapper.text()).not.toContain('旧版本说明')
+    expect(terminate).toHaveBeenCalledTimes(2)
+    expect(uploads()).toEqual([])
+  })
+
+  it.each(['同根工作流', '根类往返', '卸载'])('ClassModel 切换%s 后撤销旧查询的显示资格', async mode => {
+    const {query, terminate} = mockKnowledgeQuery()
+    mocks.files.set('beta/design.json', JSON.stringify({...design, id: 'beta', workflow: {...design.workflow, id: 'beta'}}))
+    mocks.files.set('beta/definition.json', '{"kind":"beta"}')
+    let release: (() => void) | undefined
+    query.mockImplementationOnce(() => new Promise(resolve => {release = () => resolve({models: [{kind: 'OldCatalog'}]})}))
+      .mockResolvedValueOnce({models: [{kind: 'CurrentCatalog'}]})
+    const wrapper = await mountPage()
+    await button(wrapper, '查询').trigger('click')
+    expect(release).toBeDefined()
+    if (mode === '卸载') {
+      wrapper.unmount()
+      await flushPromises()
+      expect(terminate).toHaveBeenCalledTimes(1)
+      release?.()
+      return
+    }
+    if (mode === '同根工作流') {
+      wrapper.findComponent(RendererTable).props('onRowClick')?.({workflowId:'beta'},undefined,undefined,{cancel:false})
+      await flushPromises()
+    } else {
+      const field = wrapper.findAllComponents(FieldText).find(item => item.props('label') === 'Root Class')
+      if (!field) throw Error('根类字段未挂载')
+      const root = field.get('input')
+      expect(root.attributes('disabled')).toBeUndefined()
+      await root.setValue('AnotherModel')
+      await flushPromises()
+      expect(terminate).toHaveBeenCalledTimes(1)
+      await root.setValue('DemoModel')
+    }
+    expect(terminate).toHaveBeenCalledTimes(1)
+    await button(wrapper, '查询').trigger('click')
+    await flushPromises()
+    release?.()
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('OldCatalog')
+    expect(wrapper.text()).toContain('CurrentCatalog')
+    expect(terminate).toHaveBeenCalledTimes(2)
+    expect(uploads()).toEqual([])
+  })
   it('creates via standard fields bound to the command view and opens the confirmed draft', async () => {
     const wrapper = await mountPage()
     await button(wrapper, '新建工作流').trigger('click'); await flushPromises()

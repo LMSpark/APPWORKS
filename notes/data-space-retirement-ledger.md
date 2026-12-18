@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千零九十九批（01-03-01-02，1 批）。** main 改前 11b75256c5a469d3e637268a96ebd9df911fdb71，三远端与改前提交一致。[开发目录](plan-tree/01-03-01-development-access.md#验收标准)工作流设计查询原先失败时保留旧说明，查询与设计无交接检查，根类字段缺表单宿主而只读。初验 4 项失败，初修 2 项通过。等待卸载异步清理并改用实际字段查找输入后确认缺少输入框。改由标准表单承载后 4 项通过。文件大小检查首次超限，查询状态及资源释放归已有模型读取模块。补工作线程失败后恢复，定向 5 项通过，最终消费者复验含切换后首次重查前的原线程释放断言。
+
+改前后根类型、定向 ESLint、verify:file-size、verify:ai-codegen、verify:page-thin、generate:class-model-surface、指南 Schema、独立语义门禁、verify:class-model（64 项）、工作流设计、Agent Workflow 和静态交付（8 文件 156 项）、build 均退出 0。发布清单 0fe8e68d485fa1235a03526ed10e0c1a6c6943a4ab18678729e4818604486aa4，1886 份分片来源、字节及摘要和 2564 项索引相符。核 4 节点 9 处引用，保留混合导入及页面序列化审查提示。页面测试模拟 Worker 查询与故障，未写实服或提交生成物，未改分母。
+
 **2026-12-18 第一千零九十八批（01-03-01-02，1 批）。** main 改前 090272434839100e7b48bc772b6ee65508a1fecd。[开发目录](plan-tree/01-03-01-development-access.md#验收标准)清单 v2 要求每份分片提供摘要。改前加载反例 2 项失败、构建反例 1 项失败。初修后调整 Worker 断言，区分初始化读清单与按需加载。10 项定向用例及构建反例通过。定向 ESLint 和首次 verify:class-model 的模板字符串、后续安全上下文条件检查修正通过。两份 mjs 由 node --check 及实际生成、构建检查覆盖。
 
 改前后根类型、定向 lint、verify:ai-codegen、verify:file-size、generate:class-model-surface、增量重建及无变化复用、指南 Schema、独立语义门禁、verify:class-model（64 项）、verify:cross-layer（加载器 24、静态交付 10）、spark-ai 包 36 文件 342 项、关联消费者 9 文件 119 项、build、verify:dist、pnpm run test:run --maxWorkers=6 --silent=true（899 文件 19216 项）退出 0。范围重叠不叠加。保留混合导入及页面序列化审查提示。复查 3 节点 12 处引用，生成目录零跟踪。

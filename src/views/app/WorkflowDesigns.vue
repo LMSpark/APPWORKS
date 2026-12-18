@@ -69,10 +69,12 @@ AI用途：排查工作流设计页的画布、属性表单、保存或发布时
       </section>
       <section v-if="design">
         <h3>ClassModel</h3>
-        <FieldText v-model="classModelRoot" label="Root Class" placeholder="Root Class" />
+        <RendererForm :show-data-view-meta="false">
+          <FieldText v-model="classModelRoot" label="Root Class" placeholder="Root Class" />
+        </RendererForm>
         <RendererButton size="small" label="查询" :loading="classModelLoading" @click="queryClassModel" />
         <p v-if="classModelError" role="alert">{{ classModelError }}</p>
-        <RendererButton v-for="option in classModelOptions" :key="option.kind" size="small" :label="option.kind" :link="true" @click="classModelActive = option" />
+        <RendererButton v-for="option in classModelOptions" :key="option.kind" size="small" :label="option.kind" :link="true" @click="selectClassModel(option)" />
       </section>
     </aside>
 
@@ -172,7 +174,7 @@ import {AGENT_WORKFLOW_PUBLICATION_TABLE} from '@/platform-adapters/resources/re
 import {AGENT_WORKFLOW_FILE_TABLE} from '@/platform-adapters/resources/repository/agent-workflow/agent-workflow-file-resource'
 import {buildPublishedWorkflowContent} from '@/services/workflow-design-definition'
 import type {WorkflowDesignNodeCreateKind} from '@/services/workflow-designs'
-import {classModelDocText, createClassModelKnowledgeProvider, readClassModelOptions, type ClassModelOption} from './workflow-designs/workflow-design-class-model'
+import {classModelDocText, useWorkflowClassModel} from './workflow-designs/workflow-design-class-model'
 import {WORKFLOW_NODE_HANDLES, workflowChildGraphPath, workflowEdgeNodeKeys, workflowLineRow, workflowNodeCorner, workflowNodePositions,
   workflowNodeRow} from './workflow-designs/workflow-design-graph'
 
@@ -246,11 +248,6 @@ const definitionOpen = ref(false)
 const leftCollapsed = ref(localStorage.getItem(LEFT_COLLAPSED_KEY) === '1')
 const splitRatio = ref(55)
 const mainGraph = ref<InstanceType<typeof RendererGraph>>()
-const classModelRoot = ref('')
-const classModelOptions = ref<ClassModelOption[]>([])
-const classModelActive = ref<ClassModelOption | null>(null)
-const classModelLoading = ref(false)
-const classModelError = ref('')
 let active = true
 let stopChanges: (() => void) | undefined
 
@@ -259,6 +256,8 @@ const design = computed<AgentWorkflowDesignViews | undefined>(() => {
   if (!owner.value || !workflowId.value) return undefined
   try {return owner.value.design} catch {return undefined}
 })
+const {classModelRoot, classModelOptions, classModelActive, classModelLoading, classModelError, queryClassModel, selectClassModel}
+  = useWorkflowClassModel(workflowId, () => design.value?.workflow)
 const designViews = computed<DataView[]>(() => design.value ? [design.value.workflow, design.value.nodes, design.value.lines, design.value.childNodes,
   design.value.childLines, design.value.variables, design.value.capabilities] : [])
 const pendingIn = (view: DataView) => view.hasUnconfirmedSave || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()
@@ -952,16 +951,6 @@ async function publish(): Promise<void> {
   } catch (error) {
     pageService.showMessage(`发布失败: ${message(error)}`, 'error')
   } finally {publishing.value = false; revision.value++}
-}
-
-async function queryClassModel(): Promise<void> {
-  const root = classModelRoot.value.trim()
-  if (!root) {classModelError.value = 'Root Class 不能为空'; return}
-  classModelLoading.value = true
-  classModelError.value = ''
-  try {classModelOptions.value = readClassModelOptions(await createClassModelKnowledgeProvider(root).query({includeMembers: true}))} catch (error) {
-    classModelError.value = `ClassModel 读取失败: ${message(error)}`
-  } finally {classModelLoading.value = false}
 }
 
 onMounted(async () => {

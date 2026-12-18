@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1099 批（01-03-01-02，本地验证）。[工作流设计根类](../../src/views/app/WorkflowDesigns.vue#L73)通过标准表单输入，只查询参考知识。[切换设计或根类](../../src/views/app/workflow-designs/workflow-design-class-model.ts#L91)及重查时撤下旧选项和详情，结束时释放独占 Worker。[加载失败恢复](../../tests/ui/views/workflow-designs.test.ts#L191)、[同名重查失败](../../tests/ui/views/workflow-designs.test.ts#L207)和[同根交接、根类往返、卸载](../../tests/ui/views/workflow-designs.test.ts#L225)不回填旧结果。切换查询不写工作稿。正式环境仍需核人工与 AI 的实际选型及发布版本。
+
 2026-12-18 第 1098 批（01-03-01-02，同路径混版本地修复）。[清单 v2](../../packages/spark-ai/src/class-model/class-model/bundle/build-dts-class-model-bundle.ts#L248)按紧凑 JSON 登记分片 SHA-256。[加载器](../../packages/spark-ai/src/class-model/class-model/bundle/dts-class-model-bundle-loader.ts#L147)在写入模型缓存前核对内容与原次。缺摘要、错版及[恢复后重读](../../packages/spark-ai/src/tests/class-model/read-dts-class-model-bundle-json.bundle-loader-and-reflection.test.ts#L404)均有验证。内置浏览器复测第 1097 批旧分片，生产 Worker 拒绝混版，正确版本返回 9 个属性及指南。按照[发布说明](../../scripts/README.md)同版部署，旧清单需重新生成。摘要只校验与所读清单的一致性，不能证明该清单获准发布或已被企业采用。
 
 2026-12-18 第 1097 批（01-03-01-02，合并工程检查通过，版本一致性未通过）。[实施台账](../data-space-retirement-ledger.md#g2-本地工作令队列)核第 1056 至 1096 批及 1,886 份分片。内置浏览器以生产 Worker 加载 FlowRunBusinessTab，同版返回 9 个属性和说明。保留新清单，换回同路径旧分片仍可取得指南，说明为空。接续在生成、读取和缓存前核对清单指定的分片内容，覆盖同路径混版、恢复后重读和增量生成。

@@ -39,11 +39,11 @@
 
 第 644 批（03-05-01-02，本地）。[页面工作流](../../config/agent-workflows/lmspark/homepage/agent.workflow.pageDesign/design.json)与[编译定义](../../config/agent-workflows/lmspark/homepage/agent.workflow.pageDesign/definition.json)共用五个节点。入口和 AI 调用均按[同一配置节点](../../packages/spark-project-model/src/project/project-blueprint.ts#L601)定位。[文件盘点](../../packages/spark-project-model/src/page/page-tool.ts#L252)逐个核对 rule.json、script.js、style.css 工作视图及可读正文。数据设计按[原场景](../../src/services/page-design/page-design-operation-guard.ts#L164)核对元数据，未指定时不加载。规则编辑和收尾检查当前文件能否组成页面定义。[完成方法](../../packages/spark-project-model/src/project/project-workspace.ts#L709)仅确认候选可解析，引用完整性、人工接受、保存和发布另验。缺少正式视图、实例释放、同页入口不唯一分别见[模型](../../packages/spark-project-model/src/tests/project-model.test.ts#L45)和[受限编辑器](../../tests/app/services/page-design-ai-runner.test.ts#L607)。
 
-[设计器首发与新宿主](../../tests/ui/views/workflow-designs.test.ts#L866)对两类任务使用模拟文件服务。页面设计的发布结果除独立校验的时间戳外逐字段对照仓内编译定义。新宿主核对本次发布原文摘要，撤下后按原路径拒绝激活。[激活前](../../src/services/ai/agent-workflow-bindings.ts#L278)拒绝校验无效、缺失或错用另一任务完成方法的定义。现有部署须由发布方核对旧定义并发布适用版本。尚需独立验证真实工具轮次、人工采纳、发布后重开及企业实际消费。
+[设计器首发与新宿主](../../tests/ui/views/workflow-designs.test.ts#L954)对两类任务使用模拟文件服务。页面设计的发布结果除独立校验的时间戳外逐字段对照仓内编译定义。新宿主核对本次发布原文摘要，撤下后按原路径拒绝激活。[激活前](../../src/services/ai/agent-workflow-bindings.ts#L278)拒绝校验无效、缺失或错用另一任务完成方法的定义。现有部署须由发布方核对旧定义并发布适用版本。尚需独立验证真实工具轮次、人工采纳、发布后重开及企业实际消费。
 
 第 643 批（03-05-01-02，本地）。[任务宿主](../../src/services/ai/agent-workflow-bindings.ts#L267)按构建配置 VITE_PAGE_DESIGN_WORKFLOW_DIRECTORY 和 VITE_PROJECT_PLANNING_WORKFLOW_DIRECTORY 分别定位当前应用 workflow-designs 下的单段目录。部署方提供各应用实际发布所用的目录键，应用之间仍按执行域隔离，同一构建按任务使用同名目录。禁止用含点的内部 ID 拼目录或回退到仓内文件。[缺少或无效键](../../tests/app/services/workflow-designs.test.ts#L541)在创建文件执行方前失败。定义中的内部工作流、来源设计、工具检查和原文摘要另核。
 
-[策划首发](../../tests/ui/views/workflow-designs.test.ts#L866)在模拟文件服务中通过设计器发布项目策划定义，独立宿主经文件视图激活，来源摘要与发布原文一致。撤下后新宿主按原路径报告文件缺失且零注册。第 643 批发现页面设计样本因五个节点缺少完成方法而无法首发，第 644 批已修复并复验。部署方仍需在真实应用提供目录映射、正式发布回读与新会话证据。
+[策划首发](../../tests/ui/views/workflow-designs.test.ts#L954)在模拟文件服务中通过设计器发布项目策划定义，独立宿主经文件视图激活，来源摘要与发布原文一致。撤下后新宿主按原路径报告文件缺失且零注册。第 643 批发现页面设计样本因五个节点缺少完成方法而无法首发，第 644 批已修复并复验。部署方仍需在真实应用提供目录映射、正式发布回读与新会话证据。
 
 第 642 批（03-05-01-01，本地）。[点击校验](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L904)在预览与打开运行页时重读原节点导航地址，拒绝不可读或已改指的目标。[原生页用例](../../tests/app/dev/page-publication-component-contracts.ts#L208)使用应用功能管理登记路径，正常时只将原节点交给导航一次，不加载配置工具文件、不产生配置预览请求。上级隐藏、错路径、重复节点、错应用、错空间、地址改指、预览或直接打开时地址不可读、实例释放及工作区解除绑定均不跳转。使用模拟导航树及跳转接收方，正式版本、真实个人入口和浏览器落页仍待验证。
 

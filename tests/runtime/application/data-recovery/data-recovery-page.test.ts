@@ -27,11 +27,14 @@ async function bindRecoveryRows(view: DataView, rows: readonly DataRow[], option
   let next = 0
   const stored = structuredClone([...rows])
   let pending = false
+  type Save = NonNullable<Parameters<DataView['bindQueryExecutor']>[0]['save']>
+  let lost: Awaited<ReturnType<Save>> | undefined
   let loseReceipt = false
   const writes = vi.fn()
   const verify = vi.fn()
-  const query = (): RecoveryQueryResult => ({
-    rows: structuredClone(stored), total: stored.length, resultPrimaryKey: 'rowid', countReported: true,
+  const probeRows = vi.fn((items: DataRow[]) => items)
+  const query = (items = stored): RecoveryQueryResult => ({
+    rows: structuredClone(items), total: items.length, resultPrimaryKey: 'rowid', countReported: true,
     assertIdentity: () => undefined,
     rowKey: row => row['rowid'],
     fieldAccess: (_key, field) => ({
@@ -52,18 +55,29 @@ async function bindRecoveryRows(view: DataView, rows: readonly DataRow[], option
     viewActionState: () => 'enabled' as const,
   })
   view.bindQueryExecutor({
-    executeQuery: async () => query(),
+    executeQuery: async probe => {
+      if (probe === view) return query()
+      const filter = probe.filterExpression
+      if (!filter || !('field' in filter) || filter.field !== 'rowid' || filter.operator !== 'eq') throw Error('expected exact registration filter')
+      return query(probeRows(structuredClone(stored.filter(item => item['rowid'] === filter.value))))
+    },
     ...(options.allowAdd ? {
       hasUnconfirmedSave: () => pending,
+      verifyPendingSave: async command => {
+        if (!pending || !lost) throw Error('missing original receipt')
+        verify(command.changes[0])
+        pending = false
+        return lost
+      },
       save: async command => {
         if (options.rejectSave) throw new Error('owner rejected undo')
         const change = command.changes[0]
         if (!change || command.changes.length !== 1) throw new Error('expected one recovery capture')
         const {added = [], changed = [], deleted = []} = change.changes
-        if (pending) verify(change)
+        if (pending) throw Error('unexpected replay')
         else {
           writes(change)
-          stored.push(...structuredClone(added))
+          stored.push(...structuredClone(added).map(row => ({status: 0, ...row})))
           for (const patch of changed) {
             const row = stored.find(item => item['rowid'] === patch['rowid'])
             if (!row) throw new Error('missing recovery row')
@@ -71,6 +85,8 @@ async function bindRecoveryRows(view: DataView, rows: readonly DataRow[], option
           }
           if (loseReceipt) {
             loseReceipt = false
+            lost = [{metaName: view.tableName, added, changed, deleted,
+              changedFields: changed.map(row => Object.keys(row).filter(field => field !== 'rowid')), context: query()}]
             pending = true
             throw new Error('receipt lost')
           }
@@ -83,7 +99,7 @@ async function bindRecoveryRows(view: DataView, rows: readonly DataRow[], option
   })
   await view.refresh()
   if (view.loadingError) throw view.loadingError
-  return {writes, verify, loseNextReceipt: () => {loseReceipt = true}}
+  return {writes, verify, probeRows, loseNextReceipt: () => {loseReceipt = true}}
 }
 
 async function recoverySessionFixture(
@@ -146,7 +162,7 @@ it('isolates pending table fields and blocks navigation release until the origin
     Base_TblField: ['rowid', 'tblid', 'enname', 'cnname'],
     获取软删除的数据: ['rowid', 'before', 'after'],
     获取表数据: ['rowid', 'before', 'after'],
-    Base_TableData_Recovery: ['rowid', 'sys_id', 'db_id', 'data_id', 'recovery_date', 'table_id', 'recovery_userid'],
+    Base_TableData_Recovery: ['rowid', 'sys_id', 'db_id', 'data_id', 'status', 'recovery_date', 'table_id', 'recovery_userid'],
   }
   const directoryModels = new Set(['Base_TblField', '_Base_TblList', 'Base_AppAndSource_Relation'])
   const ds = DataSet.fromJson({scenarioId, tables: Object.fromEntries(Object.entries(models).map(([modelName, names]) => [modelName, {
@@ -274,6 +290,7 @@ it('isolates pending table fields and blocks navigation release until the origin
     expect(wrapper.text()).toContain('恢复登记结果待核验')
     expect(button('恢复')!.attributes('disabled')).toBeDefined()
     expect(owner.verify).not.toHaveBeenCalled()
+    owner.probeRows.mockReturnValueOnce([])
     await button('核验原保存结果')!.trigger('click')
     await vi.waitFor(() => expect(owner.verify).toHaveBeenCalledOnce())
     await flushPromises()
@@ -281,6 +298,14 @@ it('isolates pending table fields and blocks navigation release until the origin
     expect(verify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       batchId, receiptViews: [ds.getView('Base_TableData_Recovery')],
     }))
+    await vi.waitFor(() => expect(wrapper.text()).toContain('未读到原登记'))
+    expect(button('恢复')!.attributes('disabled')).toBeDefined()
+    await button('重新读取原登记')!.trigger('click')
+    await vi.waitFor(() => expect(owner.probeRows).toHaveBeenCalledTimes(2))
+    await flushPromises()
+    expect(button('重新读取原登记')).toBeUndefined()
+    expect(owner.writes).toHaveBeenCalledOnce()
+    expect(owner.verify).toHaveBeenCalledOnce()
     expect(pool.getById(originalId, () => true)?.isDirty).toBe(false)
     expect(() => pool.assertClean()).not.toThrow()
     await selectTab('recovered')
@@ -397,7 +422,7 @@ it.each(['restore', 'undo'] as const)('verifies a lost %s receipt without replay
     await fixture.session.verify()
     expect(save).toHaveBeenCalledOnce()
     expect(verify).toHaveBeenCalledExactlyOnceWith({
-      batchId, receiptViews: [fixture.target], readbackViews: [], discardNotApplied: true,
+      batchId, receiptViews: [fixture.target], readbackViews: [], discardNotApplied: true, requireOriginalReceipt: true,
     })
     expect(fixture.owner.verify).toHaveBeenCalledOnce()
     expect(fixture.owner.writes).toHaveBeenCalledOnce()
@@ -872,5 +897,94 @@ it('rejects an original registration that changed status after confirmation but 
     expect(f.confirmation).toHaveBeenCalledOnce()
     expect(f.owner.writes).not.toHaveBeenCalled()
     expect(f.target.dirtyTracking.hasPendingChanges()).toBe(false)
+  } finally { f.dataSet.destroy() }
+})
+
+it.each(['restore', 'undo'] as const)('reads the exact %s registration independently and retries reads only', async action => {
+  const f = await recoverySessionFixture()
+  try {
+    const row = action === 'restore' ? f.source.rows[0]! : f.target.rows[0]!
+    f.owner.probeRows.mockReturnValueOnce([])
+    await f.session[action](row)
+    expect(f.session.notice).toContain('已确认')
+    expect(f.session.message).toContain('未读到原登记')
+    expect(f.session.verification()).toMatchObject({visible: true, label: '重新读取原登记'})
+    await f.session[action](row)
+    expect(f.confirmation).toHaveBeenCalledOnce()
+    await Promise.all([f.session.verify(), f.session.verify()])
+    expect(f.owner.probeRows).toHaveBeenCalledTimes(2)
+    expect(f.owner.probeRows.mock.calls[1]?.[0]).toEqual([expect.objectContaining(action === 'restore'
+      ? {rowid: 'R1', data_id: 'DATA-1', status: 0} : {rowid: 'REC-1', data_id: 'DATA-2', status: 1})])
+    expect(f.session.message).toBe('')
+    expect(f.session.verification().visible).toBe(false)
+    expect(f.owner.writes).toHaveBeenCalledOnce()
+  } finally { f.dataSet.destroy() }
+})
+
+it.each([{status: 0}, {status: '1'}, {data_id: 'OTHER'}, {db_id: 'DB-2'}, {table_id: 'T-2'}, {sys_id: 'APP-2'}, {rowid: 'REC-2'}])(
+  'rejects the wrong registration after undo %j even if both lists refresh', async patch => {
+    const f = await recoverySessionFixture()
+    try {
+      f.owner.probeRows.mockImplementationOnce(rows => rows.map(row => ({...row, ...patch})))
+      await f.session.undo(f.target.rows[0]!)
+      expect(f.session.message).toContain('原登记')
+      expect(f.owner.writes).toHaveBeenCalledOnce()
+      f.application.setCurrentRowById('APP-2')
+      await f.session.verify()
+      expect(f.owner.probeRows).toHaveBeenCalledOnce()
+      expect(f.session.message).toBe('')
+    } finally { f.dataSet.destroy() }
+  },
+)
+
+it('keeps the original request pending when the owner has matching data but cannot verify the receipt', async () => {
+  const f = await recoverySessionFixture()
+  try {
+    f.owner.loseNextReceipt()
+    await f.session.undo(f.target.rows[0]!)
+    f.owner.verify.mockImplementationOnce(() => { throw Error('原请求终态不可用') })
+    await f.session.verify()
+    expect(f.session.message).toContain('原请求终态不可用')
+    expect(f.session.pendingVerification).toBe(true)
+    expect(f.session.notice).toBe('')
+    expect(f.owner.probeRows).not.toHaveBeenCalled()
+    await f.session.verify()
+    expect(f.session.pendingVerification).toBe(false)
+    expect(f.owner.probeRows).toHaveBeenCalledOnce()
+    expect(f.owner.writes).toHaveBeenCalledOnce()
+  } finally { f.dataSet.destroy() }
+})
+
+it('uses the returned registration key instead of a draft key', async () => {
+  const f = await recoverySessionFixture()
+  try {
+    const save = f.dataSet.saveRecord.bind(f.dataSet)
+    vi.spyOn(f.dataSet, 'saveRecord').mockImplementationOnce(async (...args) => {
+      const result = await save(...args)
+      const view = result.viewResults[0]!
+      return {...result, viewResults: [{...view, createdIdentities: [{submittedId: args[1], savedId: 'SERVER'}]}]}
+    })
+    await f.session.restore(f.source.rows[0]!)
+    expect(f.owner.probeRows).toHaveBeenCalledWith([])
+    expect(f.session.message).toContain('未读到原登记')
+    expect(f.owner.writes).toHaveBeenCalledOnce()
+  } finally { f.dataSet.destroy() }
+})
+
+it('does not guess a registration key or offer a futile reread without the create mapping', async () => {
+  const f = await recoverySessionFixture()
+  try {
+    const save = f.dataSet.saveRecord.bind(f.dataSet)
+    vi.spyOn(f.dataSet, 'saveRecord').mockImplementationOnce(async (...args) => {
+      const result = await save(...args)
+      return {...result, viewResults: [{...result.viewResults[0]!, createdIdentities: []}]}
+    })
+    await f.session.restore(f.source.rows[0]!)
+    expect(f.session.message).toContain('原登记回执缺少唯一正式键')
+    expect(f.session.verification().visible).toBe(false)
+    await f.session.verify()
+    await f.session.restore(f.source.rows[0]!)
+    expect(f.owner.probeRows).not.toHaveBeenCalled()
+    expect(f.owner.writes).toHaveBeenCalledOnce()
   } finally { f.dataSet.destroy() }
 })

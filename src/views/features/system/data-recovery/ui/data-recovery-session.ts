@@ -5,7 +5,8 @@
  * AI用途：追踪确认前后的来源键、登记键和应用库表选择，识别未知结果的核验入口。
  */
 import {ref, shallowRef} from 'vue'
-import type {DataRow, DataView} from '@spark-appworks/spark-data'
+import {registrationReader, type RegistrationProof} from './recovery-registration-readback'
+import type {DataRow, DataView, DataSetSaveChangesViewResult} from '@spark-appworks/spark-data'
 import {toErrorMessage} from '@spark-appworks/spark-utils'
 
 const RECOVERY_TABLE = 'Base_TableData_Recovery'
@@ -32,8 +33,8 @@ type RecoveryScope = Readonly<{tableId: string; dbId: string; appId: string}>
 /** 确认前固定的范围及其原查询行。 */
 type RecoverySelection = Readonly<{scope: RecoveryScope; tableRow: DataRow; databaseRow: DataRow; applicationRow: DataRow}>
 /** 本次登记或撤销的行键、范围及未生效时的清理动作。 */
-type RecoveryCommit = Readonly<{
-  id: string | number
+type RecoveryCommit = RegistrationProof & Readonly<{
+  /** 原操作所在的应用、库和目录。 */
   scope: RecoveryScope
   discard: () => void
   label: '恢复登记' | '撤销恢复登记'
@@ -68,6 +69,8 @@ export class DataRecoverySession {
   private readonly pendingState = shallowRef<PendingRecoveryReceipt>()
   private readonly resultScope = shallowRef<RecoveryScope>()
   private readonly messageState = ref('')
+  private readonly retryRead = shallowRef<ReturnType<typeof registrationReader>>()
+  private readonly readError = ref('')
   private readonly noticeState = ref('')
 
   /** 校验恢复登记目标，阻止向其他表写入。 */
@@ -81,7 +84,7 @@ export class DataRecoverySession {
     const scope = pending?.operation.scope ?? this.resultScope.value
     if (scope && !this.isCurrentScope(scope)) return pending ? '原范围有未确认登记，请核验原保存结果，不要重复提交' : ''
     const detail = this.messageState.value
-    if (!pending) return detail
+    if (!pending) return [detail, this.readError.value].filter(Boolean).join('。')
     const status = `${pending.operation.label}结果待核验，请勿重复提交`
     return detail ? `${status}：${detail}` : status
   }
@@ -97,6 +100,8 @@ export class DataRecoverySession {
   public clearMessage(): void {
     this.messageState.value = ''
     this.noticeState.value = ''
+    this.retryRead.value = undefined
+    this.readError.value = ''
     this.resultScope.value = undefined
   }
 
@@ -141,11 +146,20 @@ export class DataRecoverySession {
     return !this.locked && this.undoBlocker(row) === ''
   }
 
-  public verification(): Readonly<{visible: boolean; disabled: boolean}> {
+  private get registrationHeld(): boolean {
+    const scope = this.resultScope.value
+    return !!this.readError.value && !!scope && this.isCurrentScope(scope)
+  }
+
+  public verification(): Readonly<{visible: boolean; disabled: boolean; label?: string}> {
+    if (this.retryRead.value && this.resultScope.value && this.isCurrentScope(this.resultScope.value)) {
+      return {visible: true, disabled: this.busy, label: '重新读取原登记'}
+    }
     return {visible: this.pendingVerification, disabled: this.busy}
   }
 
   public async restore(row: DataRow): Promise<void> {
+    if (this.registrationHeld) return
     if (this.locked) return
     this.busyState.value = true
     this.clearMessage()
@@ -180,6 +194,7 @@ export class DataRecoverySession {
       const id = this.input.target.getPkKey(created)
       if (id === undefined) throw new Error('恢复记录新增缺少正式行身份')
       await this.commit({
+        fields: {data_id: String(sourceIdentity.id), table_id: scope.tableId, db_id: scope.dbId, sys_id: scope.appId, status: 0},
         id, scope, discard: () => this.input.target.discardPendingChanges([id]), label: '恢复登记',
       }, () => {
         assertSource()
@@ -196,6 +211,7 @@ export class DataRecoverySession {
   }
 
   public async undo(row: DataRow): Promise<void> {
+    if (this.registrationHeld) return
     if (this.locked) return
     this.busyState.value = true
     this.clearMessage()
@@ -232,6 +248,7 @@ export class DataRecoverySession {
       }
       target.updateEditingValue(id, 'status', 1)
       await this.commit({
+        fields: {data_id: row['data_id'], table_id: row['table_id'], db_id: row['db_id'], sys_id: row['sys_id'], status: 1},
         id, scope: selection.scope, discard: () => target.discardPendingChanges([id]), label: '撤销恢复登记',
       }, () => {assertRegistration(); assertSelection()})
     } catch (cause) {
@@ -242,6 +259,13 @@ export class DataRecoverySession {
   }
 
   public async verify(): Promise<void> {
+    const scope = this.resultScope.value
+    if (!this.busy && this.retryRead.value && scope && this.isCurrentScope(scope)) {
+      this.busyState.value = true
+      try { await this.readRegistration(scope, this.retryRead.value) }
+      finally { this.busyState.value = false }
+      return
+    }
     const pending = this.pendingState.value
     if (!pending || this.busy) return
     this.busyState.value = true
@@ -257,11 +281,11 @@ export class DataRecoverySession {
         throw new Error('原保存查询已失效，不能重新派发恢复操作')
       }
       const result = await dataSet.verifySaveJournalAndRead({
-        batchId, receiptViews: [target], readbackViews: [], discardNotApplied: true,
+        batchId, receiptViews: [target], readbackViews: [], discardNotApplied: true, requireOriginalReceipt: true,
       })
       if (result.settlement === 'confirmed') {
         this.pendingState.value = undefined
-        await this.refreshAfterCommit(operation)
+        await this.refreshAfterCommit(operation, result.confirmedViewResults?.[0])
       } else if (result.settlement === 'not-applied') {
         this.pendingState.value = undefined
         this.messageState.value = result.draftCleanup === 'discarded'
@@ -335,6 +359,7 @@ export class DataRecoverySession {
 
   private pendingTargetBlocker(): string {
     const {target} = this.input
+    if (this.registrationHeld) return '请先重新读取原登记'
     if (target.hasUnconfirmedSave || target.mutating || target.hasPendingSavedRowPermissions
       || target.hasEditingChanges() || target.dirtyTracking.hasPendingChanges()) {
       return '原恢复记录提交仍待处理'
@@ -346,6 +371,7 @@ export class DataRecoverySession {
     const {target} = this.input
     const dataSet = target.dataSet
     const previousBatch = dataSet?.saveJournal.batchId
+    let receipt: DataSetSaveChangesViewResult | undefined
     let followUpError: Error | undefined
     try {
       this.input.assertOperationCurrent()
@@ -360,7 +386,9 @@ export class DataRecoverySession {
         if (!this.isCurrentScope(operation.scope)) throw Error('恢复对象已变化，请重新选择')
       })
       try {
-        followUpError = (await dataSet.saveRecord(target, operation.id)).followUpError
+        const result = await dataSet.saveRecord(target, operation.id)
+        receipt = result.viewResults[0]
+        followUpError = result.followUpError
       } finally {
         dispatchChecks.delete(target)
       }
@@ -379,13 +407,30 @@ export class DataRecoverySession {
       }
       throw cause
     }
-    await this.refreshAfterCommit(operation, followUpError)
+    await this.refreshAfterCommit(operation, receipt, followUpError)
   }
 
-  private async refreshAfterCommit(operation: RecoveryCommit, followUpError?: Error): Promise<void> {
+  private async readRegistration(scope: RecoveryScope, read: ReturnType<typeof registrationReader>): Promise<void> {
+    try {
+      if (!read) throw Error('原登记回执缺少唯一正式键，请核实原回执')
+      await read(() => {
+        this.input.assertCurrent()
+        if (!this.isCurrentScope(scope)) throw Error('原登记范围已变化')
+      })
+      this.retryRead.value = undefined
+      this.readError.value = ''
+    } catch (cause) {
+      if (!this.isCurrentScope(scope)) return
+      this.retryRead.value = read
+      this.readError.value = `登记已确认，原登记回读失败：${toErrorMessage(cause)}`
+    }
+  }
+
+  private async refreshAfterCommit(operation: RecoveryCommit, receipt?: Readonly<DataSetSaveChangesViewResult>, followUpError?: Error): Promise<void> {
     if (!this.isCurrentScope(operation.scope)) return
     this.resultScope.value = operation.scope
     this.noticeState.value = `${operation.label}已确认`
+    await this.readRegistration(operation.scope, registrationReader(this.input.target, operation, receipt))
     const lists = [['待恢复数据', this.input.source], ['已恢复数据', this.input.target]] as const
     const diagnostics = await Promise.all(lists.map(async ([label, view]) => {
       if (!this.isCurrentScope(operation.scope)) return undefined

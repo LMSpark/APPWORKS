@@ -12,7 +12,9 @@ import {snapshotReferenceIdentity as identity} from '@/views/features/applicatio
 import type {ContentAuthoringBinding} from '../../model/content-authoring-host'
 import {parseDataViewKey,resolveDataViewKey,type DataView} from '@spark-appworks/spark-data'
 
+/** 绑定当前作者在指定项目中的原草稿、视图和待处理状态。 */
 type Binding=Pick<ContentAuthoringBinding,'runtime'|'dataViewKey'|'projectId'|'draftId'|'actorUserId'|'assertCurrent'|'setPending'>
+/** 限定正文结构和文本编辑命令，不包含发布或远程保存。 */
 type Action='addDocument'|'addChapter'|'addParagraph'|'addList'|'addListItem'|'addQuote'|'addTableOfContents'|'addTable'|'updateTable'|'updateText'|'move'|'remove'
 /** 命令参数沿既有领域方法类型，不另造节点或持久化合同。 */
 export type ContentAuthoringCommand={[K in Action]:Readonly<{action:K;args:Parameters<ContentTreeDraftEditor[K]>}>}[Action]
@@ -26,6 +28,7 @@ export class ContentAuthoringCommands {
  readonly #dirtyKey=`content-authoring-input:${crypto.randomUUID()}`
  #epoch=0
  #active=true
+ /** 核对原草稿行和作者，捕获查询结果并为本次运行实例登记未确认输入守卫。 */
  constructor(private readonly binding:Binding){
   binding.assertCurrent()
   const view=binding.runtime.resolveView(binding.dataViewKey),key=parseDataViewKey(binding.dataViewKey)

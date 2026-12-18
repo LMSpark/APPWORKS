@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/authoring/ui/entry/smart-bid-page-call
  * 职责：按正式发布工具 ID 选择 SmartBid 页面宿主，所有身份仍由导航和本次 PageRuntime 校验。
  * 边界：只接已具备正式宿主的页面；未登记工具继续走普通四文件页面。
+ * AI用途：按发布工具选择业务宿主，区分普通菜单、原请求回查和新办理的参数。
  */
 import {capturePageRuntimeCall,type PageRuntime} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -68,7 +69,7 @@ export function preparePublishedSmartBidPageCall(route:ContentAuthoringRoute){
  if(normalizedPageId===configurationPageId)
   return preparePublishedConfigurationReleaseCall(route,entry,(runtime,scope)=>{
    const assertCurrent=scope.assertCurrent
-   const submitAction=createSmartBidPageActionSubmit(runtime,scope.projectId,assertCurrent)
+   const submitAction=createSmartBidPageActionSubmit(runtime,scope)
    return {
     scopeId:scope.projectId,configurationScope:'PROJECT',assertCurrent,
     submitEnable:async (prepared,signal)=>submitAction({operationId:'60',requestKey:prepared.record.requestKey,
@@ -110,7 +111,7 @@ function preparePublishedSmartBidActionCall(route:ContentAuthoringRoute){
   requireMainScenario:true,
   createHost(runtime:PageRuntime){
    session.assertCurrent()
-   const submit=requestedProjectId===undefined?undefined:createSmartBidPageActionSubmit(runtime,requestedProjectId,session.assertCurrent)
+   const submit=requestedProjectId===undefined?undefined:createSmartBidPageActionSubmit(runtime,{projectId:requestedProjectId,scenarioId,assertCurrent:session.assertCurrent})
    const submission=projectId!==undefined&&entry.pageId===submissionPageId
     ?createContentSubmissionScriptHost(runtime,{projectId,scenarioId,assertCurrent:session.assertCurrent})
     :undefined

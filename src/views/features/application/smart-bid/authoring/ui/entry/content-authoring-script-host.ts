@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/authoring/ui/entry/content-authoring-script-host
  * 职责：将同次正文宿主的业务能力交页11脚本消费。
  * 边界：不创建运行实例、不查询/保存、不持有业务草稿或全局命令表。
+ * AI用途：区分正文编辑、候选预演和原保存回查，使用同次调用的输入和草稿。
  */
 import {ContentAuthoringHost,type ContentAuthoringBinding,type ContentAuthoringTarget} from '../../model/content-authoring-host'
 import {ContentAuthoringCommands} from './content-authoring-commands'
@@ -21,15 +22,19 @@ import {prepareRegisteredDraftCandidateRequest,readDraftCandidateBasis} from '..
 import {readRegisteredOriginalContentDraftSave} from '../../model/content-draft-save-reader'
 import {reconcileSavedContentDraft,type SavedContentDraftComparison} from '@/views/features/application/smart-bid/domain/content/draft/content-draft-save-recovery'
 import {decodeContentDraftPayload} from '@/views/features/application/smart-bid/domain/content-draft-save-rule'
+/** 页11脚本限定的项目、草稿、作者和运行视图绑定。 */
 type Binding=Pick<ContentAuthoringBinding,'runtime'|'dataViewKey'|'projectId'|'draftId'|'actorUserId'|'assertCurrent'|'setPending'>
 /** 定位原保存办理的请求和内容摘要。 */
 type SaveReadInput=Parameters<typeof readRegisteredOriginalContentDraftSave>[1]
 /** 从正式办理记录读取的原保存结果。 */
 type OriginalSave=Awaited<ReturnType<typeof readRegisteredOriginalContentDraftSave>>
+/** 指定候选预演的原目标范围，由当前候选绑定解析。 */
 type CandidatePreviewInput=Parameters<ContentCandidateBinding['previewScope']>[0]
+/** 按请求键和目标范围定位候选，可按首批及索引选取并声明新增节点。 */
 type DraftCandidateInput=Readonly<{
  requestKey:string;targetScope?:unknown;firstBatchId?:string;targetScopeIndex?:number;declaredAddedNodeIds?:readonly string[]
 }>
+/** 已发布正文页按命令名、输入和取消信号调用当前宿主的入口。 */
 type PublishedContentAuthoringInvoke=(name:string,input:unknown,signal:AbortSignal)=>Promise<unknown>
 
 function readDeclaredAddedNodeIds(value:unknown):readonly string[]|undefined{

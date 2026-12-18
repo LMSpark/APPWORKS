@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/application/smart-bid/authoring/ui/entry/content-review-target
  * 职责：按正式发布身份为审定、知识和配置业务页准备业务宿主。
+ * 边界：只装配当前会话和命名场景的业务来源，操作资格仍取本次查询。
+ * AI用途：按页面用途选择项目或企业绑定，检查作用域、原始证据及其失效条件。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
@@ -25,6 +27,7 @@ import {withSmartBidPageActionSubmit} from './publication/smart-bid-action-sourc
 import {bindPublishedPageRuntime,matchesPublishedPageBinding,type PublishedPageEntry} from './publication/published-page-binding'
 
 
+/** 从发布会话取得业务项目、场景及有效性检查。 */
 type Scope=Readonly<{projectId:string;scenarioId:string;assertCurrent:()=>void}>
 
 /** 正式导航绑定和会话固定后，才在实例池所建运行时装配审定数据来源。 */
@@ -32,7 +35,7 @@ export function preparePublishedContentReviewCall(route:ContentAuthoringRoute,en
  createSources:(runtime:PageRuntime,scope:Scope)=>Parameters<typeof createContentReviewScriptHost>[2],
 ){
  return preparePublishedCall(route,entry,(runtime,scope)=>createContentReviewScriptHost(runtime,scope,
-  withSmartBidPageActionSubmit({runtime,projectId:scope.projectId,assertCurrent:scope.assertCurrent,
+  withSmartBidPageActionSubmit({runtime,scope,
    sources:createSources(runtime,scope)})))
 }
 
@@ -41,10 +44,11 @@ export function preparePublishedContentSubmissionCall(route:ContentAuthoringRout
  createSources:(runtime:PageRuntime,scope:Scope)=>NonNullable<Parameters<typeof createContentSubmissionScriptHost>[2]>,
 ){
  return preparePublishedCall(route,entry,(runtime,scope)=>createContentSubmissionScriptHost(runtime,scope,
-  withSmartBidPageActionSubmit({runtime,projectId:scope.projectId,assertCurrent:scope.assertCurrent,
+  withSmartBidPageActionSubmit({runtime,scope,
    sources:createSources(runtime,scope)})))
 }
 
+/** 给递交脚本提供原办理、截止核对与装封等业务来源。 */
 type SubmissionSources=NonNullable<Parameters<typeof createContentSubmissionScriptHost>[2]>
 
 /** 页14从本次运行实例回读原截止记录，正式证据齐备后才计算截止组合。 */
@@ -59,10 +63,11 @@ export function preparePublishedBidFindingsCall(route:ContentAuthoringRoute,entr
  createSources:(runtime:PageRuntime,scope:Scope)=>Parameters<typeof createBidFindingsScriptHost>[2],
 ){
  return preparePublishedCall(route,entry,(runtime,scope)=>createBidFindingsScriptHost(runtime,scope,
-  withSmartBidPageActionSubmit({runtime,projectId:scope.projectId,assertCurrent:scope.assertCurrent,
+  withSmartBidPageActionSubmit({runtime,scope,
    sources:createSources(runtime,scope)})))
 }
 
+/** 将模型运行时及根类型限定在本次有效调用中。 */
 type RootBinding<ClassModel>=Readonly<{classModel:ClassModel;rootKind:string;assertCurrent:()=>void}>
 
 /** 页16消费正式绑定的知识目录及模型根。 */
@@ -87,6 +92,7 @@ export function preparePublishedBidClassModelCatalogCall(route:ContentAuthoringR
  })
 }
 
+/** 配置版本办理脚本所需的运行实例、范围及业务能力。 */
 type ConfigurationHost=Parameters<typeof createConfigurationReleaseScriptHost>
 
 /** 页19配置作用域和影响证据由当前运行实例的正式绑定提供。 */
@@ -133,7 +139,9 @@ export function preparePublishedResourceAllocationCall(route:ContentAuthoringRou
  return prepared
 }
 
+/** 响应脚本接收的本次运行实例、响应上下文及证据来源。 */
 type ResponseHost=Parameters<typeof createBidResponseScriptHost>
+/** 由宿主提供响应上下文和来源，场景身份另取发布入口。 */
 type ResponseBinding=Readonly<{
   context:Omit<ResponseHost[1],'scenarioId'>;sources:ResponseHost[2]
  }>
@@ -154,6 +162,7 @@ export function preparePublishedBidResponseCall(route:ContentAuthoringRoute,entr
  return prepared
 }
 
+/** 把业务选项与原项目及其失效检查共同传给发布页。 */
 type PublishedScopeBinding<Options>=Readonly<{projectId:string;options:Options;assertCurrent:()=>void}>
 
 /** 页08原移交与签收按本轮正式绑定的标段和阶段读取。 */
@@ -189,7 +198,9 @@ function preparePublishedTenderScopeCall<Options,Host>(
  return prepared
 }
 
+/** 企业入口只沿用当前场景和会话检查，不接收业务项目键。 */
 type EnterpriseScope=Omit<Scope,'projectId'>
+/** 从当前有效绑定取得正式企业身份，切换后重新核验。 */
 type EnterpriseBinding=Readonly<{enterpriseId:string;assertCurrent:()=>void}>
 
 /** 页04从企业级发布实例取得委托企业。 */

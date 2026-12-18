@@ -38,12 +38,19 @@ type DeadlineDisposition=Parameters<typeof attachDeadlinePackageDisposition>
 type PackageReview=Parameters<typeof reviewRegisteredDeliveryZipPackage>
 /** 当前实包的原放行规则及证据。 */
 type PackageRelease=Parameters<typeof assessSubmissionPackageRelease>
+/** 固定交付选件版本及范围所需的冻结准备参数。 */
 type FreezePreparation=Parameters<typeof prepareDeliveryFreezeSelection>
+/** 按原冻结记录和当前许可准备电子包的参数组。 */
 type PackingPreparation=Parameters<typeof prepareRegisteredDeliveryZipPackage>
+/** 沿原装封请求回查已登记候选包所需的参数组。 */
 type PackingRecovery=Parameters<typeof recoverRegisteredPackingCandidate>
+/** 准备纸件装封记录所需的冻结清单与实际装入信息。 */
 type PaperPacking=Parameters<typeof preparePaperPackingRecord>
+/** 确定待签对象及签署要求的请求准备参数。 */
 type SignaturePreparation=Parameters<typeof prepareSignatureRequest>
+/** 通过命名视图核查原签署办理时使用的请求身份。 */
 type SignatureRecovery=Parameters<typeof readOriginalSignatureRequest>[1]
+/** 区分本次装封准备与原装封恢复，保留选择引用及有效性检查。 */
 type PackingSelection=Readonly<{
  selectionRef:string;request:PackingPreparation[1];assertCurrent:()=>void
 }>&(

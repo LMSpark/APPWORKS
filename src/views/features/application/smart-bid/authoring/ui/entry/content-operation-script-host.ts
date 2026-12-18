@@ -20,6 +20,7 @@ type Open=Parameters<typeof openContentOperationWorkspace>
 export type ContentOperationDispatch=Readonly<{
  workspace?:ReturnType<typeof openContentOperationWorkspace>;input:SmartBidOperationCommand;signal:AbortSignal
 }>
+/** 页18的作业范围与可选派发能力，限定操作模块和运行实例。 */
 type Scope=Omit<Open[2],'signal'>&Readonly<{
  dispatchOperation?:(command:ContentOperationDispatch)=>Promise<SmartBidAgentDispatchResult>
  operationModule?:SmartBidOperationModule

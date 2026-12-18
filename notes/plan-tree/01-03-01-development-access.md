@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1071 批（SmartBid 页面宿主）。[动作场景绑定](03-05-05-02-01-13-bid-authoring.md#验收标准)沿发布入口交给原运行实例，动作不按场景排序选择数据源。复核 9 份生成分片，覆盖正文编辑、制作审定、递交及页面调用，区分场景定位与办理资格。
+
 2026-12-18 第 1070 批（SmartBid 审定与交付）。[原次证明](03-05-05-02-01-13-bid-authoring.md#验收标准)串联审定目标、冻结选件、实包成员、放行要求、待发登记与渠道接收。23 个模块和 59 个模型已按清单核对生成分片，分别说明批准范围、包内位置和实填观察的取证条件。
 
 2026-12-18 第 1069 批（SmartBid 编制）。[原企业和作者](03-05-05-02-01-13-bid-authoring.md#验收标准)限定正文工作区。[三版预演](../../src/views/features/application/smart-bid/authoring/model/content-candidate-reader.ts#L125)区分候选文本来源和当前头目标，[正式制件输入](../../src/views/features/application/smart-bid/authoring/model/adoption/adopted-production-reader.ts#L19)核实原采用、合并修订与提交凭据。14 份分片已核对，不以预演替代正式采用。

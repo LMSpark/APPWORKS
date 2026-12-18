@@ -1027,6 +1027,22 @@ it.each([
  }finally{mock.mockRestore();runtime.dispose()}
 })
 
+it.each([
+ {ids:['PEER','SPACE'],main:undefined,valid:false},
+ {ids:['PEER','SPACE'],main:'PEER',valid:false},
+ {ids:['PEER'],main:undefined,valid:false},
+ {ids:[],main:undefined,valid:false},
+ {ids:['PEER','SPACE'],main:'SPACE',valid:true},
+ {ids:['SPACE'],main:undefined,valid:true},
+])('binds actions only to the declared scenario in $ids with main $main',({ids,main,valid})=>{
+ const runtime=new PageRuntime({pageId:'PAGE',scenarioIds:ids,...(main?{mainScenarioId:main}:{}),loadScenario:async()=>{throw Error('NO_LOAD')}})
+ try{
+  const bind=()=>page19ActionSource.createSmartBidPageActionSubmit(runtime,{projectId:'PROJECT',scenarioId:'SPACE',assertCurrent:()=>{}})
+  if(valid)expect(bind()).toBeTypeOf('function')
+  else expect(bind).toThrow('SMART_BID_PAGE_ACTION_SCENARIO_CONFLICT')
+ }finally{runtime.dispose()}
+})
+
 it.each(ordinaryPublishedTools)('keeps the generated %s menu separate from a business call',pageId=>{
  const published=toolRoute(pageId,'正式工具')
  const nodeId='NODE'

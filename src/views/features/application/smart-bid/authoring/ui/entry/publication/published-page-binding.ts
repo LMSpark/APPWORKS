@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/authoring/ui/entry/publication/published-page-binding
  * 职责：统一已发布 SmartBid 页面入口的导航身份校验与本次 PageRuntime 绑定。
  * 边界：只处理公共发布身份和生命周期；项目、业务范围、命令及 owner 仍由调用方 policy 提供。
+ * AI用途：按节点、工具和场景核对发布入口，装配前比对本次调用的输入与场景集合。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {sameQueryReplacementValue} from '@spark-appworks/spark-data'
@@ -10,10 +11,12 @@ import {resolveExecutionProjectId} from '@/platform-adapters/application-access/
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import type {ContentAuthoringRoute} from '../content-authoring-target'
 
+/** 正式导航绑定的应用、节点、页面工具和主场景身份。 */
 export type PublishedPageEntry=Readonly<{
  applicationId:string;nodeId:string;pageId:string;scenarioId:string
 }>
 
+/** 规定入口冲突处理、禁止传入的查询字段及场景声明要求。 */
 type PublishedPagePolicy=Readonly<{
  identityError:string
  conflictError:string
@@ -22,6 +25,7 @@ type PublishedPagePolicy=Readonly<{
  requireScenarioQuery?:boolean
 }>
 
+/** 提供发布时固定的场景输入和本次会话有效性检查。 */
 export type PublishedPageSession=Readonly<{
  scenarioInputs:Readonly<Record<string,Readonly<Record<string,unknown>>>>
  assertCurrent:()=>void

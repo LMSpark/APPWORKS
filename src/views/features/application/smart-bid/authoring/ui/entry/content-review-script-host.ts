@@ -26,15 +26,20 @@ import type {SmartBidPageActionSubmit} from './publication/smart-bid-action-sour
 type Review=Parameters<typeof readContentReviewWorkspace>
 /** 平台实填观察和原批准依据的读取合同。 */
 type Observation=Parameters<typeof readPlatformFieldObservation>
+/** 核验原表格文件实填答复所需的定位与证据参数。 */
 type FormVerification=Parameters<typeof verifyOriginalFormFileAnswer>
+/** 用已采用修订准备正式制作的输入参数组。 */
 type FormalProduction=Parameters<typeof prepareAdoptedProduction>
 /** 制作指令来自正式选件。供审取候选，正式取原采用及提交证明，页面不能指定版本。 */
 type ProductionInstruction=Readonly<{
  selectionRef:string;request:FormalProduction[1];assertCurrent:()=>void;readEvidence:FormalProduction[2]['readEvidence']
 }>&(Readonly<{purpose:'REVIEW';selection:Parameters<typeof prepareCandidateProduction>[1]['selection']}>|
  Readonly<{purpose:'FORMAL';adoption:FormalProduction[2]['adoption']}>)
+/** 按原制作请求恢复办理结果的定位与读取参数。 */
 type ProductionRecovery=Parameters<typeof recoverProductionRequest>
+/** 准备签署输出登记时核验签署结果和实件的参数组。 */
 type SignedRegistration=Parameters<typeof prepareSignedOutputRegistration>
+/** 准备纸质输出登记时核对纸件来源与办理的参数组。 */
 type PaperRegistration=Parameters<typeof preparePaperOutputRegistration>
 
 /** 固定审定范围由正式办理记录提供，调用地址只携带引用。 */

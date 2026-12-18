@@ -131,7 +131,19 @@ getChildNodes(nodeId?: string): ProjectBlueprintNode[] { return this.design.getC
   }
 forEachNode(callback: (node: ProjectBlueprintNode) => void): void { this.design.forEachNode(callback) }
 
-replaceProjectInfo(project: ProjectInfoInput): ProjectInfo { return this.design.replaceProjectInfo(project) }
+  replaceProjectInfo(project: ProjectInfoInput): ProjectInfo {
+    // 根节点未提供材料时，项目资料才是策划输入。每次有效变化均使旧审批失效，但不产生待保存的节点编辑。
+    const previous = this.hasLoadedBlueprint && ('description' in project || 'planningAttachmentRef' in project)
+      ? this.readProjectPlanningInput() : undefined
+    const info = this.design.replaceProjectInfo(project)
+    if (previous) {
+      const current = this.readProjectPlanningInput()
+      if (previous.requirement !== current.requirement || previous.planningAttachmentRef !== current.planningAttachmentRef) {
+        this.emitBlueprintChanged({scope: 'root'})
+      }
+    }
+    return info
+  }
 
   /**
    * 替换项目蓝图根节点的 children，返回更新后的蓝图根数据。

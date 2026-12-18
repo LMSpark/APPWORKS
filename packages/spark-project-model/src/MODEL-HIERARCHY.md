@@ -66,7 +66,7 @@ UI 通过 `subscribe` 和 `read*Projection()` 消费 ProjectBlueprint，工作�
 
 | 事件 | 内容 |
 |---|---|
-| blueprint.changed | 蓝图节点、树、草稿和 dirty 变化 |
+| blueprint.changed | 蓝图节点、树、草稿和 dirty 变化。已装载蓝图使用的项目短需求或附件引用变化也发出根级修订，使原审批失效。恢复原值仍是新修订，不产生节点编辑。根节点已有对应材料时，修改未采用的项目备用值不触发。 |
 | selection.changed | 选中节点或活动工具变化 |
 | page.file.changed | 工具三文件编辑、保存或撤销变化 |
 | runtime.changed | 工具装载状态变化 |

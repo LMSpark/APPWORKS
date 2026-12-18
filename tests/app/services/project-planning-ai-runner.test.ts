@@ -315,7 +315,7 @@ describe('runProjectPlanningAiSession', () => {
     expect(editor.project.blueprintDirty).toBe(true)
   })
 
-  it.each(['nestedReload', 'reloadBeforeDelivery', 'selectBeforeDelivery', 'declineThenAccept', 'sourceDuringLoad', 'queryDuringLoad', 'sameNameDuringReview', 'sourceDuringReview', 'equivalentReview', 'missingReview', 'declined', 'requeryDuringReview', 'name', 'memo', 'staleName', 'staleMemo', 'otherName', 'otherMemo', 'menuChanged', 'menuKept'])('checks updated leaf projection (%s)', async change => {
+  it.each(['attachmentRestored', 'nestedReload', 'reloadBeforeDelivery', 'selectBeforeDelivery', 'declineThenAccept', 'sourceDuringLoad', 'queryDuringLoad', 'sameNameDuringReview', 'sourceDuringReview', 'equivalentReview', 'missingReview', 'declined', 'requeryDuringReview', 'name', 'memo', 'staleName', 'staleMemo', 'otherName', 'otherMemo', 'menuChanged', 'menuKept'])('checks updated leaf projection (%s)', async change => {
     const editor = createEditor('demo')
     editor.project.markBlueprintClean('root')
     const tree = editor.project.blueprintTree
@@ -373,6 +373,10 @@ describe('runProjectPlanningAiSession', () => {
       reviews.push(item)
       if (change === 'declineThenAccept') checkReviewMaterial(item, reviews.length)
       expect(owner.load).not.toHaveBeenCalled()
+      if (change === 'attachmentRestored') {
+        editor.project.replaceProjectInfo({planningAttachmentRef: '临时材料.docx'})
+        editor.project.replaceProjectInfo({planningAttachmentRef: undefined})
+      }
       if (change === 'requeryDuringReview') owner.queryRevision++
       if (change === 'sameNameDuringReview') {
         current = {...current, children: [...current.children, {...original, nodeId: 'manual', source: {...source, rowid: 'manual'}}]}
@@ -390,6 +394,13 @@ describe('runProjectPlanningAiSession', () => {
       await expect(run).rejects.toThrow(change === 'queryDuringLoad' ? '原查询已变化' : '蓝图状态已变化')
       expect(owner.load).toHaveBeenCalledOnce()
       expect(owner.updateNodeData).not.toHaveBeenCalled()
+      expect(owner.saveSelectedNode).not.toHaveBeenCalled()
+      return
+    }
+    if (change === 'attachmentRestored') {
+      await expect(run).rejects.toThrow('策划输入已过期')
+      expect(review).toHaveBeenCalledOnce()
+      expect(owner.load).not.toHaveBeenCalled()
       expect(owner.saveSelectedNode).not.toHaveBeenCalled()
       return
     }

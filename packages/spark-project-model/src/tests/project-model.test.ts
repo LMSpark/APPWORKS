@@ -14,6 +14,29 @@ describe('ProjectBlueprint', () => {
     })
   }
 
+  it('只为实际生效的项目策划材料变化发出修订，恢复原值不复用原版本', () => {
+    const {project} = createWorkspace()
+    project.replaceProjectInfo({description: '登记'})
+    project.replaceBlueprintTree(createRoot([]))
+    project.markBlueprintClean()
+    const revision = project.revision
+    const changed = vi.fn()
+    project.subscribe(changed)
+    project.replaceProjectInfo({description: '登记', name: '工单'})
+    expect(changed).not.toHaveBeenCalled()
+    project.replaceProjectInfo({description: '办理'})
+    project.replaceProjectInfo({description: '登记'})
+    expect(project.revision).toBe(revision + 2)
+    expect(changed).toHaveBeenCalledTimes(2)
+    expect(project.blueprintDirty).toBe(false)
+    project.replaceBlueprintTree({...createRoot([]), capability: {name: '工单', description: '根需求'},
+      source: {planningAttachmentRef: 'root.docx'}})
+    changed.mockClear()
+    project.replaceProjectInfo({description: '备用', planningAttachmentRef: 'fallback.docx'})
+    expect(project.readProjectPlanningInput()).toEqual({requirement: '根需求', planningAttachmentRef: 'root.docx'})
+    expect(changed).not.toHaveBeenCalled()
+  })
+
   it('does not expose a ProjectWorkspace-owned page file loading path',()=>{
     expect(ProjectWorkspace.prototype).not.toHaveProperty('selectPage')
     expect(ProjectWorkspace.prototype).not.toHaveProperty('loadPageTool')

@@ -394,3 +394,39 @@ it.each(['removed-visible', 'created-replaced', 'missing-count'] as const)(
     expect(http.saves).toHaveLength(1)
   },
 )
+
+it.each(['relations', 'manager'] as const)('关联库详情在目录失效后撤下原地址和端口，重读只取新值（%s）', async host => {
+  const {wrapper, observed} = await open(true, host)
+  if (host === 'manager') rowButtonFor(wrapper, 'needle description', '关联数据库').click()
+  await vi.waitFor(() => expect(bodyText()).toContain('server 1'))
+  const table = '_base_dbInfo'
+  const catalog = [...observed].find(runtime => runtime.getDataSet(DATABASE_RELATIONS_SCENARIO))
+    ?.getDataSet(DATABASE_RELATIONS_SCENARIO)?.getView(table)
+  if (!catalog) throw Error('缺少关联数据库目录')
+  catalog.filterExpression = {field: 'Id', operator: 'eq', value: 'DATABASE-1'}
+  await settle()
+  expect(bodyText()).not.toContain('server 1')
+  expect(bodyText()).not.toContain('3306')
+  expect((await catalog.requestRefresh({defer: false})).refreshStatus).toBe('read')
+  await settle()
+  expect(bodyText()).not.toContain('server 1')
+  expect(bodyText()).toContain('数据库目录范围已变化')
+  catalog.filterExpression = undefined
+  http.beforeDefinitionRead = async name => {if (name === table) throw Error('目录暂不可用')}
+  expect((await catalog.requestRefresh({defer: false})).success).toBe(false)
+  await settle()
+  expect(bodyText()).not.toContain('server 1')
+  expect(bodyText()).toContain('获取数据库信息失败')
+  delete http.beforeDefinitionRead
+  const record = http.records[table]!.find(row => row['Id'] === 'DATABASE-1')!
+  http.amendReadResult = (name, result) => {if (name === table) delete result['Count']}
+  await click('重读数据库信息')
+  expect(bodyText()).not.toContain('server 1')
+  expect(bodyText()).toContain('重读数据库信息')
+  delete http.amendReadResult
+  record['ServerName'] = 'updated-host'
+  await click('重读数据库信息')
+  await vi.waitFor(() => expect(bodyText()).toContain('updated-host'))
+  expect(bodyText()).not.toContain('server 1')
+  expect(http.saves).toEqual([])
+})

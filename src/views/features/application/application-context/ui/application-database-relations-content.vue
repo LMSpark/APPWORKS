@@ -7,6 +7,9 @@ AI用途：关联数据库页与应用管理弹窗复用本组件；迁移时核
 <template>
   <div class="database-relations-content">
     <p v-if="message && !choosing" role="alert">{{ message }}</p>
+    <p v-if="directoryIssue && !choosing" role="alert">{{ directoryIssue }}
+      <RendererButton v-if="!directoryRestricted" label="重读数据库信息" :disabled="busy" @click="loadDatabases(true)" />
+    </p>
     <RendererButton v-if="receiptBatch" label="核验原提交" :disabled="busy" @click="verifyOriginal" />
     <RendererButton v-if="pendingRead" label="重读原关联" :disabled="busy" @click="retryRead" />
     <RendererTable v-if="currentTarget && !pendingRead" :data-view-key="relationKey" :children="relationFields" :toolbar="toolbar" :stripe="true"
@@ -47,11 +50,26 @@ const text = (row: DataRow | null | undefined, field: string) => {
   return typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim() : ''
 }
 const failure = (cause: unknown) => cause instanceof Error ? cause.message : String(cause)
-/** 关联记录只保存数据库Id，服务器、端口等信息按conid取自正式数据库视图。 */
+/** 关联行不持有数据库详情。仅当前完整目录可证明原引用唯一，筛选后的子集不能代替目录。 */
+const directoryRestricted = computed(() => {
+  revision.value
+  const databases = view(databaseKey)
+  return !!databases.filterExpression || !!databases.scopeFilter || databases.queryConfig.allPages !== true
+})
+const directoryIssue = computed(() => {
+  revision.value
+  const databases = view(databaseKey)
+  if (directoryRestricted.value) return '数据库目录范围已变化，请重新打开关联数据库'
+  if (databases.requestState === RequestState.Preparing || databases.requestState === RequestState.Loading) return ''
+  if (databases.loadingError) return `获取数据库信息失败：${databases.loadingError.message}`
+  if (databases.requestState === RequestState.Failed) return '获取数据库信息失败'
+  return databases.isCompleteResult() ? '' : '数据库目录尚未完整读取'
+})
 const databaseDetail = (conid: unknown, field: string) => {
   revision.value
   const databases = view(databaseKey)
   if (typeof conid === 'string' ? !conid.trim() : typeof conid !== 'number' || !Number.isFinite(conid)) return ''
+  if (databases.requestState !== RequestState.Loaded || directoryIssue.value || !databases.isCompleteResult()) return ''
   const matches = databases.rows.filter(row => row['Id'] === conid)
   const row = matches[0]
   if (!row || matches.length !== 1 || databases.fieldAccess(row, 'Id').read !== 'visible'
@@ -115,7 +133,7 @@ let stops: (() => void)[] = []
 function unbind(): void { for (const stop of stops) stop(); stops = [] }
 function listen(target: DataView): void {
   const bump = () => {revision.value++}
-  for (const event of ['currentRowChanged', 'rowsChanged', 'cleared', 'configChanged', 'mutatingChanged'] as const) {
+  for (const event of ['currentRowChanged', 'rowsChanged', 'cleared', 'configChanged', 'requestStateChanged', 'mutatingChanged'] as const) {
     target.events.on(event, bump); stops.push(() => target.events.off(event, bump))
   }
 }
@@ -142,11 +160,10 @@ async function loadRelations(): Promise<void> {
   }
 }
 /** 嵌入其他页时宿主未装载数据库信息，首次使用时读取；已装载则复用。 */
-async function loadDatabases(): Promise<void> {
+async function loadDatabases(retry = false): Promise<void> {
   const databases = view(databaseKey)
-  if (databases.requestState !== RequestState.Idle) return
-  await databases.refresh()
-  if (databases.loadingError) message.value = `获取数据库信息失败：${databases.loadingError.message}`
+  if (directoryRestricted.value || (retry ? !directoryIssue.value : databases.requestState !== RequestState.Idle)) return
+  await databases.requestRefresh({defer: false})
 }
 onMounted(() => {
   try {

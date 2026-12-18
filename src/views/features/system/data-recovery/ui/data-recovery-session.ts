@@ -102,7 +102,10 @@ export class DataRecoverySession {
 
   public restoreBlocker(row: DataRow | null | undefined): string {
     if (!row || this.dataIdentity(row) === undefined) return '正式查询未返回可读取的唯一来源主键'
-    if (!this.readSelection()) return '恢复缺少当前应用、数据库或数据表身份'
+    const selection = this.readSelection()
+    if (!selection) return '恢复缺少当前应用、数据库或数据表身份'
+    const blocker = this.sourceBlocker(selection)
+    if (blocker) return blocker
     const {target} = this.input
     const pending = this.pendingTargetBlocker()
     if (pending) return pending
@@ -117,6 +120,9 @@ export class DataRecoverySession {
     const pending = this.pendingTargetBlocker()
     if (pending) return pending
     if (!visibleKey(target, row, 'data_id')) return '无法确认恢复记录对应的原数据'
+    if (target.fieldAccess(row, 'status').read !== 'visible' || row['status'] !== 0) {
+      return '未确认登记处于可撤销的已恢复状态'
+    }
     const scope = this.readSelection()?.scope
     if (scope?.tableId !== visibleKey(target, row, 'table_id')
       || visibleKey(target, row, 'db_id') !== scope.dbId || visibleKey(target, row, 'sys_id') !== scope.appId) {
@@ -151,7 +157,16 @@ export class DataRecoverySession {
       const selection = this.readSelection()
       if (!sourceIdentity || !selection) throw new Error('恢复缺少当前来源身份')
       const {scope} = selection
-      const assertSource = this.input.source.captureReadRow(row, [sourceIdentity.field])
+      const checkRow = this.input.source.captureReadRow(row, [sourceIdentity.field])
+      const checkTable = this.input.owners.table.captureReadRow(selection.tableRow, ['tblname', 'dbid'])
+      const checkDatabase = this.input.owners.database.captureReadRow(selection.databaseRow, ['conName'])
+      const assertSource = () => {
+        checkRow()
+        checkTable()
+        checkDatabase()
+        const reason = this.sourceBlocker(selection)
+        if (reason) throw Error(reason)
+      }
       const assertSelection = this.captureSelection(selection)
       if (!await this.input.confirm('确认恢复该条数据吗？')) return
       this.input.assertOperationCurrent()
@@ -199,12 +214,16 @@ export class DataRecoverySession {
       assertSelection()
       const currentBlocker = this.undoBlocker(row)
       if (currentBlocker) throw new Error(currentBlocker)
-      // 本次撤销会修改 status，派发时只复核未修改的原登记身份与业务目标。
+      // 撤销草稿已是 1，派发前另核原查询行和编辑前快照仍为 0。
       const assertQuery = target.captureReadResult()
       const identity = RESTORE_FIELDS.map(field => [field, row[field]] as const)
       const assertRegistration = () => {
         assertQuery()
         const current = target.getEditingRow(id)
+        const baseline = target.dirtyTracking.getOriginal(id) ?? row
+        if (row['status'] !== 0 || baseline['status'] !== 0 || target.fieldAccess(row, 'status').read !== 'visible') {
+          throw Error('原恢复登记状态已变化')
+        }
         if (current?.['status'] !== 1) throw Error('待提交的撤销状态已变化')
         if (target.getPkKey(row) !== id || identity.some(([field, value]) =>
           row[field] !== value || current[field] !== value || target.fieldAccess(current, field).read !== 'visible')) {
@@ -265,6 +284,23 @@ export class DataRecoverySession {
     const id = source.getPkKey(row)
     if (!validIdentity(id)) return undefined
     return {field, id}
+  }
+
+  /** 软删接口按库和表名读取，登记使用目录键，二者须指向同一目标。 */
+  private sourceBlocker(selection: RecoverySelection): string {
+    const {source, owners: {table, database}} = this.input
+    const {tableRow, databaseRow} = selection
+    const context = source.queryContext
+    const name = tableRow['tblname'], dbName = databaseRow['conName'], dbId = databaseRow['conid']
+    if (!visibleKey(table, tableRow, 'tblname') || !visibleKey(database, databaseRow, 'conName')
+      || !visibleKey(table, tableRow, 'dbid') || tableRow['dbid'] !== dbId
+      || context['table'] !== name || context['dbname'] !== dbName || context['dbid'] !== dbId) {
+      return '软删除来源与当前数据库或数据表不一致'
+    }
+    const ambiguous = table.rows.some(item => item !== tableRow
+      && table.fieldAccess(item, 'tblname').read === 'visible' && item['tblname'] === name
+      && (table.fieldAccess(item, 'dbid').read !== 'visible' || item['dbid'] === dbId))
+    return ambiguous ? '当前目录有同库同名表，无法确认软删除来源' : ''
   }
 
   private readSelection(): RecoverySelection | undefined {

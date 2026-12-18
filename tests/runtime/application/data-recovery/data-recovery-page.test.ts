@@ -89,12 +89,12 @@ async function bindRecoveryRows(view: DataView, rows: readonly DataRow[], option
 async function recoverySessionFixture(
   confirm: (message:string)=>Promise<boolean> = async () => true,
   rejectTargetSave = false,
-  recoveredScope: Readonly<Partial<Record<'sys_id' | 'db_id' | 'table_id', string>> & {data_id?: string | number}> = {},
+  {directory, ...recoveredScope}: Readonly<Partial<Record<'sys_id' | 'db_id' | 'table_id', string>> & {data_id?: string | number; status?: unknown; directory?: DataRow[]}> = {},
 ) {
   const models = {
     Base_AppSystemList: ['rowid'],
-    Base_AppAndSource_Relation: ['rowid', 'conid'],
-    _Base_TblList: ['rowid', 'tblname'],
+    Base_AppAndSource_Relation: ['rowid', 'conid', 'conName'],
+    _Base_TblList: ['rowid', 'tblname', 'dbid'],
     获取软删除的数据: ['rowid', 'data'],
     Base_TableData_Recovery: ['rowid', 'sys_id', 'db_id', 'data_id', 'table_id', 'status'],
   }
@@ -115,12 +115,13 @@ async function recoverySessionFixture(
   const table = view('_Base_TblList')
   const source = view('获取软删除的数据')
   const target = view('Base_TableData_Recovery')
+  source.queryContext = {table: 'Example', dbname: 'Main', dbid: 'DB-1'}
   const [owner] = await Promise.all([
     bindRecoveryRows(target, [{rowid: 'REC-1', sys_id: 'APP-1', db_id: 'DB-1', data_id: 'DATA-2',
       table_id: 'T-1', status: 0, ...recoveredScope}], {allowAdd: true, editableFields: ['status'], rejectSave: rejectTargetSave}),
     bindRecoveryRows(application, [{rowid: 'APP-1'}, {rowid: 'APP-2'}]),
-    bindRecoveryRows(database, [{rowid: 'DB-ROW', conid: 'DB-1'}, {rowid: 'DB-ROW-2', conid: 'DB-2'}]),
-    bindRecoveryRows(table, [{rowid: 'T-1', tblname: 'Example'}]),
+    bindRecoveryRows(database, [{rowid: 'DB-ROW', conid: 'DB-1', conName: 'Main'}, {rowid: 'DB-ROW-2', conid: 'DB-2'}]),
+    bindRecoveryRows(table, directory ?? [{rowid: 'T-1', tblname: 'Example', dbid: 'DB-1'}]),
     bindRecoveryRows(source, [{rowid: 'DATA-1', data: 'deleted'}], {editableFields: ['data']}),
   ])
   application.setCurrentRowById('APP-1')
@@ -141,7 +142,7 @@ it('isolates pending table fields and blocks navigation release until the origin
   const models = {
     Base_AppSystemList: ['rowid', 'AppDesc', 'AppName'],
     Base_AppAndSource_Relation: ['rowid', 'conName', 'conid'],
-    _Base_TblList: ['rowid', 'tbldesc', 'tblname'],
+    _Base_TblList: ['rowid', 'tbldesc', 'tblname', 'dbid'],
     Base_TblField: ['rowid', 'tblid', 'enname', 'cnname'],
     获取软删除的数据: ['rowid', 'before', 'after'],
     获取表数据: ['rowid', 'before', 'after'],
@@ -167,10 +168,11 @@ it('isolates pending table fields and blocks navigation release until the origin
     },
   })
   bindDataSetReadonlyCommandQuery(databases, {resource: {resourceType: 'logical-view', resourceId: databases.tableName}, guard: () => {}, loadRows: async () => [{rowid: 'D', conid: 'DB1', conName: '原库'}]})
-  bindDataSetReadonlyCommandQuery(tables, {resource: {resourceType: 'logical-view', resourceId: tables.tableName}, guard: () => {}, loadRows: async () => [{rowid: 'T1', tblname: 'First'}, {rowid: 'T2', tblname: 'Second'}]})
+  bindDataSetReadonlyCommandQuery(tables, {resource: {resourceType: 'logical-view', resourceId: tables.tableName}, guard: () => {}, loadRows: async () => [{rowid: 'T1', tblname: 'First', dbid: 'DB1'}, {rowid: 'T2', tblname: 'Second', dbid: 'DB1'}]})
   await Promise.all([fields.refresh(), databases.refresh(), tables.refresh()])
   const apps = ds.getView('Base_AppSystemList')!
   await bindRecoveryRows(apps, [{rowid: 'APP'}])
+  ds.getView('获取软删除的数据')!.queryContext = {table: 'Second', dbid: 'DB1', dbname: '原库'}
   await bindRecoveryRows(ds.getView('获取软删除的数据')!, [{rowid: 'DEL', after: '已删除'}])
   const owner = await bindRecoveryRows(ds.getView('Base_TableData_Recovery')!, [], {allowAdd: true})
   databases.setCurrentRowById('D')
@@ -802,4 +804,73 @@ it.each(['restore', 'undo'] as const)('retains all follow-up failures after a co
     expect(fixture.session.message).toBe('')
     expect(fixture.session.notice).toBe('')
   } finally {fixture.dataSet.destroy()}
+})
+
+it.each([{dbid: 'DB-2'}, {dbname: 'Other'}, {table: 'Other'}, {table: 'Example '}, {dbid: ''}])(
+  'rejects a freshly loaded but unrelated soft-delete source %j before confirmation', async different => {
+    const f = await recoverySessionFixture()
+    try {
+      f.source.queryContext = {...f.source.queryContext, ...different}
+      await f.source.refresh()
+      const row = f.source.rows[0]!
+      expect(f.session.canRestore(row)).toBe(false)
+      await f.session.restore(row)
+      expect(f.confirmation).not.toHaveBeenCalled()
+      expect(f.owner.writes).not.toHaveBeenCalled()
+      expect(f.session.canUndo(f.target.rows[0])).toBe(true)
+    } finally { f.dataSet.destroy() }
+  },
+)
+
+it.each(['different database', 'duplicate table'])('rejects ambiguous recovery directory: %s', async mode => {
+  const original = {rowid: 'T-1', tblname: 'Example', dbid: 'DB-1'}
+  const directory = mode === 'duplicate table' ? [original, {...original, rowid: 'T-2'}] : [{...original, dbid: 'DB-2'}]
+  const f = await recoverySessionFixture(undefined, false, {directory})
+  try {
+    await f.session.restore(f.source.rows[0]!)
+    expect(f.confirmation).not.toHaveBeenCalled()
+    expect(f.owner.writes).not.toHaveBeenCalled()
+  } finally { f.dataSet.destroy() }
+})
+
+it.each([1, 2, null, false, '0', undefined])('does not offer or send undo for unconfirmed registration status %j', async status => {
+  const f = await recoverySessionFixture(undefined, false, {status})
+  try {
+    const row = f.target.rows[0]!
+    expect(f.session.canUndo(row)).toBe(false)
+    await f.session.undo(row)
+    expect(f.confirmation).not.toHaveBeenCalled()
+    expect(f.owner.writes).not.toHaveBeenCalled()
+  } finally { f.dataSet.destroy() }
+})
+
+it.each(['table', 'database'])('rejects changed %s name after restoration is staged', async kind => {
+  const f = await recoverySessionFixture()
+  try {
+    const save = f.dataSet.saveRecord.bind(f.dataSet)
+    vi.spyOn(f.dataSet, 'saveRecord').mockImplementationOnce((...args) => {
+      f[kind === 'table' ? 'table' : 'database'].currentRow![kind === 'table' ? 'tblname' : 'conName'] = 'Different'
+      return save(...args)
+    })
+    await f.session.restore(f.source.rows[0]!)
+    expect(f.confirmation).toHaveBeenCalledOnce()
+    expect(f.owner.writes).not.toHaveBeenCalled()
+    expect(f.target.dirtyTracking.hasPendingChanges()).toBe(false)
+  } finally { f.dataSet.destroy() }
+})
+
+it('rejects an original registration that changed status after confirmation but before save', async () => {
+  const f = await recoverySessionFixture()
+  try {
+    const row = f.target.rows[0]!
+    const save = f.dataSet.saveRecord.bind(f.dataSet)
+    vi.spyOn(f.dataSet, 'saveRecord').mockImplementationOnce((...args) => {
+      row['status'] = 2
+      return save(...args)
+    })
+    await f.session.undo(row)
+    expect(f.confirmation).toHaveBeenCalledOnce()
+    expect(f.owner.writes).not.toHaveBeenCalled()
+    expect(f.target.dirtyTracking.hasPendingChanges()).toBe(false)
+  } finally { f.dataSet.destroy() }
 })

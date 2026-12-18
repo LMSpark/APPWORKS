@@ -86,8 +86,8 @@ type DefinitionBindingsInput = Readonly<{
 }>
 
 /** 场景视图文件与正式模型的唯一运行装配入口；请求 owner 提供应用及租户身份。 */
-export async function loadScenarioDataSet(input: LoadScenarioDataSetInput): Promise<LowcodeDataSpaceAssembly> {
- const scenarioId = input.scenarioId.trim()
+export async function loadScenarioDataSet(request: LoadScenarioDataSetInput): Promise<LowcodeDataSpaceAssembly> {
+ const input = captureScenarioHost(request), scenarioId = input.scenarioId.trim()
  if (!scenarioId || input.config.scenarioId !== scenarioId) throw new Error('场景视图配置身份不一致')
  const designScenarioId = input.designScenarioId ?? DATA_SPACE_DESIGN_FORM_KEY
  const dataSpace = input.dataSpace ?? lowcodeApi.dataSpace
@@ -155,7 +155,7 @@ export async function loadScenarioDataSet(input: LoadScenarioDataSetInput): Prom
   registerApiModelRules(result.dataSet,{...(input.getPage?{getPage:input.getPage}:{}),...(input.assertCurrent?{assertCurrent:input.assertCurrent}:{})})
   registerNavigationHostModelRules(result.dataSet)
   registerDimensionSourceModelRules(result.dataSet)
-  return result
+  input.assertCurrent?.(); return result
  }
  catch(error){result.dataSet.destroy();throw error}
 }
@@ -565,7 +565,7 @@ export async function loadLowcodeRuntimeScenario(command: Readonly<{
 }
 
 /** Assemble an independent backend-owned Dataset Plan through formal model owners. */
-export async function assembleLowcodeRuntimeDataSetPlan(input: Readonly<{
+export async function assembleLowcodeRuntimeDataSetPlan(request: Readonly<{
  projectId: string
  scenarioId: string
  text: string
@@ -574,7 +574,7 @@ export async function assembleLowcodeRuntimeDataSetPlan(input: Readonly<{
  configureViews?: (dataSet: DataSet) => void
  getPage?: ApiModelRuleHost['getPage']
 }>): Promise<DataSet> {
- const binding = input.modelBinding && {...input.modelBinding}
+ const input = {...request}, binding = input.modelBinding && {...input.modelBinding}
  if (!supportsBindingVersion(binding?.version)) throw new Error('PAGE_PUBLICATION_MODEL_BINDING: 不支持的模型绑定证明版本')
  const plan = parseRuntimeDataSetPlanFile(input.text, input.scenarioId)
  input.assertCurrent()
@@ -760,4 +760,25 @@ export async function loadLowcodeScenarioDefinitions(workspace: ProjectWorkspace
 /** 运行时入口也接收反序列化的证明。只有省略版本才按历史摘要解释。 */
 function supportsBindingVersion(version: unknown): boolean {
  return version === undefined || version === 2
+}
+
+/** 固定本次装配的登记项，不执行访问器。保留原型以便正式模型校验仍能拒绝继承来的登记。 */
+function captureOwnerRegistry<T>(source: Readonly<Record<string, T>>): Readonly<Record<string, T>> {
+ const entries: Record<string, T> = {}
+ Object.setPrototypeOf(entries, Reflect.getPrototypeOf(source))
+ for (const key of Object.getOwnPropertyNames(source)) {
+  const descriptor = Object.getOwnPropertyDescriptor(source, key)
+  Object.defineProperty(entries, key, {value: descriptor?.value, enumerable: descriptor?.enumerable === true})
+ }
+ return entries
+}
+
+/** 元数据读取跨越异步边界。工厂、原页面与执行域检查来自同一次调用，运行权限仍由原检查实时核验。 */
+function captureScenarioHost(request: LoadScenarioDataSetInput): LoadScenarioDataSetInput {
+ const input = {...request}
+ if (input.fileExecutors) input.fileExecutors = captureOwnerRegistry(input.fileExecutors)
+ if (input.projectionBindings) input.projectionBindings = captureOwnerRegistry(input.projectionBindings)
+ if (input.commandBindings) input.commandBindings = captureOwnerRegistry(input.commandBindings)
+ if (input.modelAdapters) input.modelAdapters = captureOwnerRegistry(input.modelAdapters)
+ return input
 }

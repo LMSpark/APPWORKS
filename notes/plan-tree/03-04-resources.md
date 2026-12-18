@@ -53,6 +53,8 @@ DataSet 按场景组织数据。DataTable 持有资源、模型、接口及读�
 
 ## 验收标准
 
+2026-12-19 第 1184 批（03-04-02，本地）。[场景装配](../../src/platform-adapters/data-space/runtime.ts#L89)在读取元数据前固定本次命令、文件、投影和模型适配器登记项，保留原执行域检查，装配期间切域则释放数据集。[Dataset Plan](../../src/platform-adapters/data-space/runtime.ts#L577)同样固定原页面、视图配置及检查函数。[命令](../../tests/runtime/data-space/command-resource-load.test.ts#L25)、[文件查询](../../tests/runtime/data-space/command-resource-load.test.ts#L53)及[视图配置](../../tests/runtime/data-space/command-resource-load.test.ts#L70)验证调用方换登记、替换检查、装配中失效及访问器不放行。仅固定本次登记引用，实际权限仍按原查询核验。未证明实服绑定版本与跨源拒绝。
+
 2026-12-17 第 814 批（03-04-02，本地）。[引用行的宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L745)在异步返回时核对原数据视图。派发后换源或视图释放，旧调用不向新来源提示失败或刷新待办。[同键工单](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L245)在乙提交时切到甲，乙成功仍按乙的原键回读，丢回执保留原调用未确认结果且不重发。两种情况均只写乙一次，甲重查仍待办。使用独立运行实例和模拟服务，未证实正式数据宿主、绑定版本及跨企业引用的服务端校验。
 
 2026-12-16 第 739 批（03-04-02 接收复核）。[平台适配证据](01-01-04-platform-adapters.md#验收标准)覆盖原行、原查询和保存批次。待服务方给出两企业逐模型绑定版本、数据宿主、引用归属和失效结果，建设方交付[独立工单入口](03-05-04-work-order.md#验收标准)后，用同一应用、节点、页面和逻辑场景复验。乙带甲正式引用时在查目标前拒绝，记录目标查询零次；乙自有引用只查乙的 K。撤销后分别复测已开实例下次访问和新实例。仅有模型摘要或同名同键均不得改用乙当前来源。

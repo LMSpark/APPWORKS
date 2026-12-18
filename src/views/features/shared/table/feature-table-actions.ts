@@ -2,6 +2,7 @@
  * @module app:views/features/shared/table/feature-table-actions
  * 职责：行内编辑表格的“新增/删除/保存/取消”标准工具栏及其DataView动作。
  * 边界：只调用原DataView及所属DataSet的新增、删除、提交与放弃能力；权限、规则和回执核验仍由SPARK data承接。
+ * AI用途：区分未提交、结果未知、部分成功和已确认后关联回读失败。
  */
 import type {DataView, SparkNode} from '@spark-appworks/spark-data'
 import type {PageServiceCapability, RToolbarProps} from '@spark-appworks/spark-component'
@@ -14,6 +15,7 @@ type FeatureTableActionOptions = Readonly<{
   readback?: () => DataView | undefined
 }>
 
+/** 行内表格允许选择的新增、移除、保存或取消操作。 */
 export type FeatureTableAction = 'add' | 'remove' | 'save' | 'cancel'
 /** locked为页面忙碌等外部锁；addBlocked只进一步限制新增，例如所属父记录尚未保存。 */
 export type FeatureTableToolbarInput = Readonly<{
@@ -65,7 +67,8 @@ export async function runFeatureTableAction(view: DataView, action: FeatureTable
   }
   try {
     const nextView = readback?.()
-    if (nextView && (await nextView.requestRefresh({defer: false})).refreshStatus !== 'read') {
+    if (nextView && (nextView.destroyed || nextView.dataSet !== dataSet
+      || (await nextView.requestRefresh({defer: false})).refreshStatus !== 'read')) {
       ui.showMessage('保存已确认，关联数据回读失败', 'warning')
       return
     }

@@ -2,16 +2,19 @@
  * @module app:views/features/shared/runtime/use-scoped-record-detail
  * 职责：从原列表查询打开同一场景内的唯一正式详情。
  * 边界：调用者声明详情键及业务校验。关闭、重查或导航变动后释放原读取。
+ * AI用途：核对原行、常驻范围及唯一详情，识别切换后的失效读取。
  */
 import {onBeforeUnmount, ref, shallowRef, toRaw, watch} from 'vue'
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
 import type {useFeaturePageRuntime} from './use-feature-page-runtime'
 
+/** 详情请求所需的常驻参数及原列表和详情共同满足的字段条件。 */
 type RecordDetailScope = Readonly<{
   queryContext: Readonly<Record<string, string>>
   rowConditions: Readonly<Record<string, string>>
 }>
 
+/** 在原视图校验之外对本次详情结果执行的业务核验。 */
 type DetailResultValidator = NonNullable<DataView['validateQueryResult']>
 type DetailRead<Row> = Readonly<{
   rows: readonly Row[]
@@ -19,6 +22,7 @@ type DetailRead<Row> = Readonly<{
   countReported?: boolean | undefined
   nextPageAvailable?: boolean | undefined
 }>
+/** 指定列表入口、详情视图、正式键和范围校验的宿主约定。 */
 type RecordDetailOptions = Readonly<{
   host: Pick<ReturnType<typeof useFeaturePageRuntime>, 'ready' | 'session' | 'viewKey'>
   detailKey: string

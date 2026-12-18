@@ -23,6 +23,8 @@
 
 ## 验收标准
 
+第 1086 批（关系分页，本地验证）。[关系页](../../tests/runtime/organization/master-directory/master-data-relationship-page.test.ts#L17)有正式总数时逐页核条数，显式下一页状态不得与之冲突。未报告总数的投影必须确认下一页状态，超页幅或短页仍称有后续时拒收，已确认越界空页可恢复。
+
 2026-12-16 第 767 批（02-01-02-02）。[负责人关系草稿](../../src/views/features/application/application-manager/model/application-owner-relation.ts#L39)及原关系共用[正式视图范围](../../src/views/features/application/application-manager/model/application-owner-relation.ts#L87)核对 RoleIdField 与 CategoryID。两字段描述关系类型和分类，不能据此推导当前人的权限。[新增和编辑四项反例](../../tests/runtime/application/application-manager/application-owner-selection.test.ts#L95)替换其中一项时全程零写入，恢复原值后只提交一次负责人关系。仍需分别核实跨应用候选资格、任职停用后新选择和历史解释。
 
 2026-12-16 第 766 批（02-01-02-01）。[部门与岗位入口](../../src/views/features/organization/master-directory/ui/department-related-register.vue#L59)和[人员入口](../../src/views/features/organization/master-directory/ui/personnel-appointment-register.vue#L46)用标准只读字段展示本次可见的岗位引用键。[同人同机构同名岗位](../../tests/runtime/organization/master-directory/hr-master-directory-entry.test.ts#L719)按不同岗位引用区分，只按原任职键写一次职责，另一笔不变。模拟服务记录换序后从另一入口重开核对原职责。[岗位键隐藏](../../tests/runtime/organization/master-directory/hr-master-directory-entry.test.ts#L684)时不显示原值，不开详情。[三类列表缺总数](../../tests/runtime/organization/master-directory/hr-master-directory-entry.test.ts#L839)由数据层拒绝，保留原档案，按原条件重查。正式任职生效期、停用及工单候选仍须另验。

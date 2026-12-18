@@ -102,6 +102,31 @@ describe('external API pages assembled through the standard scenario entry', () 
     },
   )
 
+  it('keeps confirmed saves separate from a replacement page with the same table name', async () => {
+    const {runFeatureTableAction} = await import('@/views/features/shared/table/feature-table-actions')
+    const {DataSet} = await import('@spark-appworks/spark-data')
+    const f = await interfaceFixture()
+    f.select('I1')
+    await flushPromises()
+    const view = f.ds.getView('_Base_ParamList')!
+    await vi.waitFor(() => expect(view.rows.some(row => view.getPkKey(row) === 'A1')).toBe(true))
+    view.updateEditingValue('A1', 'pardesc', '原页修改')
+    const {scenarioId} = f.ds
+    if (!scenarioId) throw Error('Expected the published interface scenario')
+    const other = DataSet.fromJson({scenarioId, tables: {
+      _Base_ParamList: {columns: [{name: 'parid', isPrimaryKey: true}], views: {default: {}}},
+    }})
+    try {
+      const foreign = other.getView('_Base_ParamList')!
+      const refresh = vi.spyOn(foreign, 'requestRefresh')
+      const showMessage = vi.fn()
+      await runFeatureTableAction(view, 'save', {ui: {showMessage}, readback: () => foreign})
+      expect(f.http.saves).toHaveLength(1)
+      expect(refresh).not.toHaveBeenCalled()
+      expect(showMessage).toHaveBeenCalledExactlyOnceWith('保存已确认，关联数据回读失败', 'warning')
+    } finally {other.destroy()}
+  })
+
   it('selects the original interface from the configured sidebar',async()=>{
     const f=await interfaceFixture()
     const sidebar=f.wrapper.find('.interface-list__sidebar')

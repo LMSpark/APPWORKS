@@ -2,6 +2,7 @@
 @module app:views/features/shared/record/feature-record-dialog
 职责：按字段清单新增或编辑一条正式记录（维度中心、业务报表等功能页共用）。
 边界：值写入宿主传入的原DataView并由公共记录编辑保存；页面专有校验由宿主validate给出，不另建草稿或提交通道。
+AI用途：核对原记录绑定、待确认保存和恢复操作，避免重发未知提交。
 -->
 <template>
   <RendererDialog v-if="!headless" :model-value="true" :data-view-key="dataViewKey" :title="title" :width="width"

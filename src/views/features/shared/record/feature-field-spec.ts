@@ -2,9 +2,11 @@
  * @module app:views/features/shared/record/feature-field-spec
  * 职责：声明统一记录对话框的一个编辑字段（组件类型、候选来源、必填、只读与显示条件）。
  * 边界：只描述字段；跨记录约束由页面基于正式DataView结果判断并经对话框validate返回。
+ * AI用途：按当前行选择显示和必填条件，核对空值与有效的零或否。
  */
 import type {DataRow} from '@spark-appworks/spark-data'
 
+/** 静态选项的原生字段值及其显示标签。 */
 export type FeatureFieldOption = Readonly<{value: string | number | boolean; label: string}>
 
 /** when 返回 false 时隐藏；requiredWhen 和 readonlyWhen 按当前行判断，optionKey 指向同一PageRuntime的选项DataView。 */

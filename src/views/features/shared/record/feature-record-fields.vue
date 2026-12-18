@@ -1,3 +1,9 @@
+<!--
+@module app:views/features/shared/record/feature-record-fields
+职责：在原记录表单按字段声明选择标准字段组件。
+边界：只消费宿主给定的行、锁定状态及选项来源，不另存编辑值。
+AI用途：核对字段显隐、条件只读、必填和选项视图的标签映射。
+-->
 <template>
   <RendererForm :data-view-key="dataViewKey" :context-row-id="recordId" :auto-columns="false"
     :show-data-view-meta="false" :grid-columns="columns">

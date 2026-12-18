@@ -1,8 +1,14 @@
-/** 解析当前列表中可读的创建人引用，将姓名留在同一页面实例的正式人员视图。 */
+/**
+ * @module app:views/features/shared/runtime/use-creator-reference-lookup
+ * 职责：解析当前列表中可读的创建人引用，将姓名留在同一页面实例的正式人员视图。
+ * 边界：仅查询原列表可见引用，人员引用和正式人员主键分别核验。
+ * AI用途：跟踪来源刷新、人员视图重查和未解析的创建人。
+ */
 import {ref, watch} from 'vue'
 import {DataViewFilter, RequestState, type DataView} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 
+/** 同一页面调用中的来源视图、创建人引用字段和人员视图定位方式。 */
 type CreatorLookup = Readonly<{
   runtime: () => PageRuntime | undefined
   sourceKey: () => string

@@ -2,6 +2,7 @@
 @module app:views/features/integration/report/ui/report-model-dialog
 职责：为报表的启用版本绑定数据模型（数据空间）：按名称分页查找，确定后报表头与启用版本在同一次DataSet保存中写入。
 边界：只修改报表头 version_dataid 与启用版本 DataFormID；候选来自Base_DataSet的picker视图。
+AI用途：确认前检查原报表及启用版本，按选中模型同步两处引用。
 -->
 <template>
   <RendererDialog :model-value="true" :data-view-key="pickerKey" title="选择模型" :width="760" :append-to-body="true" :close-disabled="busy"

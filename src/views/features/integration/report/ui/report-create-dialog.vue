@@ -2,6 +2,7 @@
 @module app:views/features/integration/report/ui/report-create-dialog
 职责：新增报表：报表头（名称、应用系统、描述）与初始版本（合并报表、看板标志）两条待新增记录在同一次DataSet保存中提交。
 边界：两条记录由宿主在正式DataView中预先新增并互相引用；取消时撤销两条待新增，保存结果未确认时保留并提示核验。
+AI用途：按所选应用的原键回填名称，将报表头与初始版本交同一数据集处理。
 -->
 <template>
   <RendererDialog :model-value="true" :data-view-key="infoKey" title="新增报表" :width="640" :append-to-body="true"

@@ -16,6 +16,7 @@ import * as SparkComponent from '@spark-appworks/spark-component'
 import {featureTableToolbar, runFeatureTableAction, type FeatureTableAction} from '@/views/features/shared/table/feature-table-actions'
 import type {ApiConfigPageProps} from './api-config-page.props'
 
+/** 提供商配置页复用的标准工具栏属性，按页签映射所属视图和操作。 */
 type RToolbarProps = SparkComponent.RToolbarProps
 const {PAGE_RUNTIME, useSparkComponent, consumeRequiredPageService} = SparkComponent
 
@@ -28,6 +29,7 @@ const key = (table: string, viewId = 'default') => buildDataViewKey(table, viewI
 const authKey = key('Base_InterfaceProvider', 'authentication'), headerKey = key('Base_InterfaceProvider_Headers')
 const parameterKey = key('Base_Interface_PublicParam'), referencesKey = key('Base_Interface_PublicParam', 'references')
 const accountKey = key('Base_InterfaceProvider_Account'), headerTypeKey = key('接口公共头部信息使用类型')
+/** 按认证配置、请求头、公共参数和账号区分加载与保存范围。 */
 type TabName = 'jwt' | 'headers' | 'publicParams' | 'accounts'
 /** 各页签首次打开时读取的视图；接口与输出字段候选由字段级联按当前值读取。 */
 const tabViews: Readonly<Record<TabName, readonly string[]>> = {

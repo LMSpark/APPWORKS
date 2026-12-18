@@ -2,6 +2,7 @@
  * @module app:views/features/integration/report/ui/report-format
  * 职责：业务报表页面的展示格式与应用名称冗余回填。
  * 边界：只读写调用方传入的正式DataView编辑态，不发起查询或保存。
+ * AI用途：按正式应用键和可读名称核对报表头，展示格式不得用于匹配身份。
  */
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
 
@@ -17,13 +18,21 @@ export function formatDay(value: unknown): string {
 
 export const isOn = (value: unknown): boolean => value === 1 || value === true || value === '1' || value === 'true'
 
+/** 报表头编辑行、原记录键及用于核对所选应用名称的正式目录。 */
 type AppNameSync = Readonly<{info: DataView; apps: DataView; id: string | number; row: Readonly<DataRow>}>
 
 /** 报表头的 modname 随所选应用系统冗余存储，提交前按当前选项回填；未选应用返回提示。 */
 export function syncAppName({info, apps, id, row}: AppNameSync): string | undefined {
-  const app = apps.rows.find(item => textOf(item, 'rowid') === textOf(row, 'modid'))
-  if (!app) return '请选择应用系统'
-  if (textOf(row, 'modname') !== textOf(app, 'AppDesc')) info.updateEditingValue(id, 'modname', textOf(app, 'AppDesc'))
+  const key = row['modid']
+  const validKey = typeof key === 'string' ? key.length > 0 && key.trim() === key : typeof key === 'number' && Number.isFinite(key)
+  if (!validKey) return '请选择应用系统'
+  if (!apps.isCompleteResult() || apps.scopeFilter || apps.filterExpression) return '应用目录未完整读取，请重新加载'
+  const matches = apps.rows.filter(item => apps.fieldAccess(item, 'rowid').read === 'visible' && apps.getPkKey(item) === key)
+  const app = matches[0]
+  if (!app || matches.length !== 1) return '请选择应用系统'
+  const name = apps.fieldAccess(app, 'AppDesc').read === 'visible' ? textOf(app, 'AppDesc') : ''
+  if (!name) return '应用名称不可用，请重新选择'
+  if (row['modname'] !== name) info.updateEditingValue(id, 'modname', name)
   return undefined
 }
 

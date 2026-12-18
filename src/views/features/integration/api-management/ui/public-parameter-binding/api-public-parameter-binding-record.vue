@@ -2,6 +2,7 @@
 @module app:views/features/integration/api-management/ui/public-parameter-binding/api-public-parameter-binding-record
 职责：明确确认原公共参数四字段重绑，或处理其原生待提交修改。
 边界：固定原rowid，复用原DataView及公共记录操作；不新增参数、不持有可编辑草稿。
+AI用途：重绑前核对原接口、输出和参数的可读身份，未知结果仅处理原提交。
 -->
 <template>
   <section>

@@ -1,3 +1,9 @@
+<!--
+@module app:views/features/integration/mp-open/ui/application-detail
+职责：按申请键读取小程序申请详情，核对目录传入的原字段。
+边界：使用详情自身的授权视图，核对失败时保留错误和重试入口。
+AI用途：从原申请行取得目标与预期字段，核对后再显示详情。
+-->
 <template>
   <p v-if="loading" role="status">正在读取申请详情…</p>
   <p v-if="error || proofError" role="alert">{{ error || proofError }}</p>

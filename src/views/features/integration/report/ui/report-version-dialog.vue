@@ -2,6 +2,7 @@
 @module app:views/features/integration/report/ui/report-version-dialog
 职责：报表历史版本：列出本报表的版本，新增/改名/删除版本，启动选中版本（原启用版本停用，报表头切换启用版本及模型）。
 边界：版本列表按 RptID 过滤（修正参考实现未过滤且新增遗漏 RptID 的缺陷）；启动在同一次DataSet保存中提交版本状态与报表头。
+AI用途：切换启用版本前核对原报表和完整版本范围，再同步版本与报表头。
 -->
 <template>
   <RendererDialog :model-value="true" :data-view-key="versionKey" title="报表历史版本" :width="900" :append-to-body="true" :close-disabled="busy"

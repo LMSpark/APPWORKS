@@ -2,6 +2,7 @@
 @module app:views/features/integration/api-management/ui/api-interface-list-page
 职责：按原“接口列表”对话框恢复左侧接口目录与右侧“接口编辑/调用输出/输出内容”工作区。
 边界：经标准场景入口装配，providerId作为场景输入；子定义由查询级联限定，规则、当前行锁定与保存均由SPARK data承接；调用经命令资源提交。
+AI用途：分清定义保存、单次调用和根据原结果重建输出，失效的回执不得继续使用。
 -->
 <template>
   <RendererSection v-if="!ready" :grid-columns="1" :bordered="false" :status="loading ? '正在读取接口方案…' : ''" :error="error" />

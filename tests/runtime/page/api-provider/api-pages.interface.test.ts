@@ -1156,3 +1156,25 @@ it.each(['成功','业务拒绝','传输异常'])('P19 同应用切换企业后�
     expect(second.http.saves).toEqual([])
   }finally{release();disconnect()}
 })
+it.each([true, false])('路径同步区分原值和未绑定参数，保存核对公共引用 %s', async bound => {
+  if (!bound) records('Base_Interface_PublicParam').splice(0)
+  const f = await interfaceFixture()
+  f.select('I1')
+  await flushPromises()
+  const inputs = {empty: null, enabled: false, count: 0, literal: ''}
+  f.interfaces.updateEditingValue('I1', 'PathStr', JSON.stringify(inputs))
+  f.interfaces.updateEditingValue('I1', 'LinkUrl', '/items/{empty}/{enabled}/{count}/{literal}/{toString}/{newKey}')
+  await flushPromises()
+  const expected = JSON.stringify({...inputs, toString: '', newKey: ''})
+  expect(f.interfaces.getEditingRow('I1')?.['PathStr']).toBe(expected)
+  await button(f.wrapper, '保存')!.trigger('click')
+  if (bound) {
+    await vi.waitFor(() => expect(f.wrapper.text()).toContain('API_INTERFACE_PUBLIC'))
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.http.invocations).toHaveLength(0)
+    return
+  }
+  await vi.waitFor(() => expect(f.http.saves).toHaveLength(1))
+  expect(f.http.saves[0]?.changed).toMatchObject([{rowid: 'I1', PathStr: expected}])
+  expect(f.http.invocations).toHaveLength(0)
+})

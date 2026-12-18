@@ -1,7 +1,8 @@
 <!--
 @module app:views/features/integration/api-management/ui/interface-list/interface-json-import-dialog
-职责：按原“JSON输入”对话框整体替换当前接口的请求体：Body/Json直接替换；Body/FormData接受对象数组并规范为原四成员行。
+职责：在当前接口导入 JSON 请求体或按四个字段规范化 FormData 数组。
 边界：输入文本验证通过后才写入当前接口的编辑覆盖，由接口“保存”统一提交。
+AI用途：确认前再次核对原接口、请求类型和正文，导入只修改当前编辑行。
 -->
 <template>
   <RendererDialog v-bind="dialogRule.props" :footer="footerConfig" :model-value="true" @update:model-value="cancel">

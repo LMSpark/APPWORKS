@@ -2,6 +2,7 @@
 @module app:views/features/integration/mp-open/ui/application-deployment
 职责：按申请的部署引用、账号键和原账号渠道在独立授权实例中精确回读。
 边界：不借当前部署列表的分页或权限，不由部署状态推断运行绑定。
+AI用途：用原申请的部署引用核对账号与渠道，独立验证部署记录。
 -->
 <template>
   <p v-if="loading" role="status">正在核对原申请部署…</p>

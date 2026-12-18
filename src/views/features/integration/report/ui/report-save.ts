@@ -2,11 +2,15 @@
  * @module app:views/features/integration/report/ui/report-save
  * 职责：报表多记录修改（删除、启动版本、绑定模型）的提交前检查、同批提交与失败收敛。
  * 边界：只经调用方DataView所属DataSet提交；结果未确认时保留原捕获交目录核验，明确失败才撤销本地修改，不重发、不承诺事务。
+ * AI用途：按原视图和行键提交，区分写入未确认及写入确认后回读失败。
  */
 import type {DataRow, DataSet, DataSetSaveChangesResult, DataView} from '@spark-appworks/spark-data'
 
+/** 同批报表操作中的一个正式视图及其指定行键。 */
 export type ReportSaveTarget = Readonly<{view: DataView; ids: ReadonlyArray<string | number>}>
+/** 一次删除或更新的操作说明和涉及的报表记录范围。 */
 type ReportSaveRequest = Readonly<{label: string; kind: 'delete' | 'update'; targets: readonly ReportSaveTarget[]}>
+/** 报表提交后需要回读的原视图及用于反馈的业务范围。 */
 type ReportReadback = Readonly<{views: readonly DataView[]; scope: string}>
 
 export const UNCONFIRMED_HINT = '结果未确认，请在报表目录点击“核验原保存结果”，勿重复操作'

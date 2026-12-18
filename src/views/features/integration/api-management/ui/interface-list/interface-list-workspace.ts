@@ -1,7 +1,8 @@
 /**
  * @module app:views/features/integration/api-management/ui/interface-list/interface-list-workspace
- * 职责：接口列表工作区的场景视图键，以及原页“路径参数随地址同步”“按调用结果生成输出字段”的业务推导。
- * 边界：只做值推导，写入仍由页面经DataView编辑覆盖和staged保存提交；不发送请求、不持有第二份草稿。
+ * 职责：组织接口视图键、路径参数同步、单次调用命令和输出字段推导。
+ * 边界：定义由页面经原视图编辑，调用交给命令视图，结果未知时不重发。
+ * AI用途：同步参数时区分显式空值和缺失键，按原调用回执推导输出。
  */
 import {buildDataViewKey, type DataView} from '@spark-appworks/spark-data'
 import {currentInterfaceReceipt, type InterfaceReceipt} from '@/platform-adapters/resources/integration/api-management/registered-interface-call-resource'
@@ -31,7 +32,7 @@ export function syncPathParameters(linkUrl: string, pathStr: string): string {
     existing = Object.fromEntries(Object.entries(parsed))
   }
   const names = [...new Set([...linkUrl.matchAll(PATH_PARAMETER)].map(match => (match[1] ?? '').trim()).filter(Boolean))]
-  return names.length ? JSON.stringify(Object.fromEntries(names.map(name => [name, existing[name] ?? '']))) : ''
+  return names.length ? JSON.stringify(Object.fromEntries(names.map(name => [name, Object.hasOwn(existing, name) ? existing[name] : '']))) : ''
 }
 
 /** 结果字段类型须落在“参数类型”字典内：整数int、非整数double、空值按string。 */
@@ -43,6 +44,7 @@ function outputType(value: unknown): string {
   return 'string'
 }
 
+/** 本次接口选择所在的正式视图和同一工作区中的调用命令视图。 */
 export type InterfaceCallViews = Readonly<{calls: DataView; interfaces: DataView}>
 const unconfirmed = (view: DataView) => view.hasUnconfirmedSave
 
@@ -84,6 +86,7 @@ export function abandonInterfaceCall(calls: DataView): void {
   dataSet.abandonPreparedSaveJournal(journal.batchId)
 }
 
+/** 按一次已确认调用的结果成员推导的输出名称和参数类型。 */
 export type InterfaceOutputField = Readonly<{enname: string; DataType: string}>
 
 /** 调用结果须为JSON对象；每个成员生成一个输出字段。 */

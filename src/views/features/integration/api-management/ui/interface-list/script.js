@@ -95,7 +95,7 @@ function bindParameterToolbar() { return {toolbar:interfaces?.parametersToolbar(
 function bindPathAdapter() {
   return {rowAdapter:{
     read:original=>({...original,paramType:'path'}),
-    write:value=>({paramName:value.paramName,valueFun:value.valueFun ?? ''}),
+    write:value=>({paramName:value.paramName,valueFun:value.valueFun === undefined ? '' : value.valueFun}),
   }}
 }
 function isValueFunction(value) {

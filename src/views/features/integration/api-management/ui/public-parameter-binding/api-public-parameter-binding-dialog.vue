@@ -2,6 +2,7 @@
 @module app:views/features/integration/api-management/ui/public-parameter-binding/api-public-parameter-binding-dialog
 职责：通过原命名视图选择公共参数，再固定原记录进入重绑或原pending处理。
 边界：选择交给标准FieldSelect，保存交给固定记录子窗口，不提供候选数组或保存owner。
+AI用途：选择公共参数后按该行原键打开绑定操作，取消后清空本次选择。
 -->
 <template>
   <RendererDialog v-bind="dialogRule.props" :model-value="true" :close-disabled="!!chosen" @update:model-value="close">

@@ -1,3 +1,9 @@
+<!--
+@module app:views/features/integration/mp-open/ui/application-page
+职责：按申请状态查询小程序模板安装申请，选择原行打开详情。
+边界：申请状态独立于部署状态，分页切换不得沿用旧选择。
+AI用途：按原记录进入独立详情，使用申请状态筛选目录。
+-->
 <template>
   <RendererSection title="小程序申请" :grid-columns="1" :bordered="false">
     <p v-if="loading" role="status">正在读取申请列表…</p>

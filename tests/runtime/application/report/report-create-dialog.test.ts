@@ -401,3 +401,39 @@ describe('报表新增的双记录提交', () => {
     expect(f.http.saves).toHaveLength(0)
   })
 })
+
+it.each([' APP', 'APP '])('应用引用 %j 不得借用相近键的名称提交报表和版本', async id => {
+  const f = await open()
+  f.info.updateEditingValue('I', 'modid', id)
+  f.info.updateEditingValue('I', 'modname', '原草稿')
+  await f.click('确定')
+  expect(f.http.saves).toHaveLength(0)
+  expect(f.info.getEditingRow('I')).toMatchObject({modid: id, modname: '原草稿'})
+  expect(f.report.dirtyTracking.isPendingCreate('V')).toBe(true)
+  f.info.updateEditingValue('I', 'modid', 'APP')
+  await f.click('确定')
+  await vi.waitFor(() => expect(f.http.saves).toHaveLength(2))
+  expect(f.http.records['Base_ReportInfo']).toMatchObject([{rowid: 'I', modid: 'APP', modname: '应用'}])
+})
+
+it.each(['隐藏', '空白', '范围收窄'])('应用名称或目录%s时不覆盖原报表头，恢复后再提交', async mode => {
+  const f = await open()
+  const table = 'Base_AppSystemList'
+  const app = f.http.records[table]![0]!
+  f.info.updateEditingValue('I', 'modname', '原草稿')
+  if (mode === '隐藏') f.http.hiddenFields[table] = ['AppDesc']
+  if (mode === '空白') app['AppDesc'] = ' '
+  if (mode === '范围收窄') f.apps.filterExpression = {field: 'rowid', operator: 'eq', value: 'APP'}
+  await f.apps.refresh()
+  await f.click('确定')
+  expect(f.http.saves).toHaveLength(0)
+  expect(f.info.getEditingRow('I')?.['modname']).toBe('原草稿')
+  expect(f.report.dirtyTracking.isPendingCreate('V')).toBe(true)
+  f.apps.filterExpression = undefined
+  delete f.http.hiddenFields[table]
+  app['AppDesc'] = '应用'
+  await f.apps.refresh()
+  await f.click('确定')
+  await vi.waitFor(() => expect(f.http.saves).toHaveLength(2))
+  expect(f.http.records['Base_ReportInfo']).toMatchObject([{rowid: 'I', modname: '应用'}])
+})

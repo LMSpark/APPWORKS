@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千零九十三批（01-03-01、03-07-03-01、03-07-04-01，1 批）。** main 改前 89a67d98b14c89413b51c7af67426db97f350dc8。[接口路径参数](plan-tree/03-07-04-external-services.md#验收标准)和[报表应用引用](plan-tree/03-07-03-reports.md#验收标准)初验 3 项失败。同步参数保留显式空值并区分缺键，应用名称只按正式键回填。初修 2 项通过，另 1 项被公共引用保护拦截，分有无引用复核 4 项通过（按名称跳过 126 项），补验名称不可用及目录收窄。[开发能力](plan-tree/01-03-01-development-access.md#验收标准)核 16 份分片与 8 个类型，复核 6 节点 60 处引用。
+
+改前后根类型、定向 ESLint（调整应用键条件后）、verify:pages-config、verify:ai-codegen、verify:file-size、generate:class-model-surface、指南 JSON Schema、verify:class-model（62 项）、接口、报表、小程序及页面登记（12 文件 401 项）均退出 0。独立语义门禁退出 1，总缺口 8836，三类阻断 59，涉及 49 个文件。接续组织主目录。仅本地验证，未写实服、提交生成物或调整门禁及台账分母。
+
 **2026-12-18 第一千零九十二批（01-03-01、02-03-01，1 批）。** main 改前 e534c1bd4656d0a3f6c23f8cad202af721453746。[脱敏字典](plan-tree/02-03-administration.md#验收标准)两项初验失败（按名称跳过 23 项），同码候选被筛掉后仍写入。校验完整查询、可读编码和唯一性，保留草稿与原样例。定向 25 项通过，补查错误提示。[开发能力](plan-tree/01-03-01-development-access.md#验收标准)核 3 份分片，复查 7 处引用。
 
 改前后根类型、定向 ESLint、verify:ai-codegen、verify:file-size、generate:class-model-surface、指南 JSON Schema、verify:class-model（62 项）、脱敏规则、页面登记与导航、记录编辑及实例释放（5 文件 227 项）均退出 0。独立语义门禁退出 1，总缺口 8859，三类阻断 82，涉及 65 个文件。接续接口管理。仅本地验证，未写实服、提交生成物或调整门禁及台账分母。

@@ -1,3 +1,9 @@
+/**
+ * @module app:views/features/integration/mp-open/ui/application-fields
+ * 职责：声明小程序申请的正式场景和目录、详情展示字段。
+ * 边界：字段标题用于显示，查询资格和业务状态来自原视图。
+ * AI用途：按目录与详情分别选用字段，部署关联使用正式引用。
+ */
 
 export const applicationPageScope = {
   scenarioId: 'B9EB9A416B3AFC711E3787399368D247',

@@ -1,7 +1,8 @@
 /**
  * @module app:views/features/application/application-function-management/ui/page-design/node-target-resources
  * 职责：在当前蓝图运行 DataSet 中装配新工具命令输入视图。
- * 边界：导航候选直接绑定原蓝图 DataView；命令输入不属于正式蓝图保存目标。
+ * 边界：导航候选直接绑定原蓝图 DataView，命令输入不属于正式蓝图保存目标。
+ * AI用途：核对节点和运行实例，切换时释放本次创建的输入资源。
  */
 import {
   buildDataViewKey,
@@ -14,8 +15,10 @@ import type {BlueprintWorkspaceDataView} from '@/platform-adapters/project/bluep
 import {computed, onScopeDispose, ref, shallowRef, watch} from 'vue'
 import type {DevState} from '../blueprint-state/useDevState'
 
+/** 读取节点导航目标所需的树投影、字段许可和数据集身份。 */
 export type NodeTargetTreeOwner = Pick<BlueprintWorkspaceDataView, 'projectId' | 'nodeId' | 'dataSet' | 'hasTreeProjection' | 'canRead' | 'value'>
 
+/** 将新工具输入限定在原运行实例、数据集、应用和节点内。 */
 export type NodeTargetResourceScope = Readonly<{
   dataSet: DataSet
   runtime: PageRuntime
@@ -24,6 +27,7 @@ export type NodeTargetResourceScope = Readonly<{
   nodeId: string
 }>
 
+/** 本次节点目标使用的可选命令视图、绑定键和释放入口。 */
 export type NodeTargetResources = Readonly<{
   scope: NodeTargetResourceScope
   commandInputView?: DataView
@@ -31,6 +35,7 @@ export type NodeTargetResources = Readonly<{
   dispose: () => void
 }>
 
+/** 指定节点范围及是否需要为创建工具装配临时输入。 */
 type CreateNodeTargetResourcesInput = Readonly<{
   scope: NodeTargetResourceScope
   createTool: boolean

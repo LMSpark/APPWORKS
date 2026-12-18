@@ -11,6 +11,7 @@ import type { ToolApprovalDisplayItem } from '@spark-appworks/spark-component'
 import type { StatusMessage } from './dev-state-shared'
 import { toToolApprovalDisplayItem } from './dev-state-ai-tool-display'
 
+/** 向页面设计和策划导入的审批流程提供工作区状态提示入口。 */
 export type DevStateAiRunStateOptions = Readonly<{
   addStatus: (text: string, type?: StatusMessage['type']) => void
 }>

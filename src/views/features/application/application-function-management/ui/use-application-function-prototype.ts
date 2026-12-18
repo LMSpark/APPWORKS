@@ -14,11 +14,13 @@ import {blueprintEditingFields, buildPrototypeVersionName, readBlueprintCurrentT
 
 const VERSION_MODEL = 'Base_Navigation_Desc_Version'
 
+/** 原节点版本列表读取成功后的视图、上下文和有效性复核入口。 */
 type HistoryResult = Readonly<{
   status: 'ready'; context: BlueprintTreeContext; nodeId: string; view: DataView; assertRead: () => void
 }>
 type HistoryState = HistoryResult | Readonly<{status: 'loading' | 'blocked'}>
   | Readonly<{status: 'failed'; message: string}>
+/** 绑定版本列表原次读取、原行及原生主键，应用或删除前复核。 */
 type VersionSelection = Readonly<{history: HistoryResult; row: DataRow; id: string | number; assertRow: () => void}>
 type VersionTarget = Readonly<{selection: VersionSelection; versionName: string}>
 type VersionCommit = Readonly<{id: string | number; expected?: Readonly<{prowid: string; VersionName: string; desc: string}>}>

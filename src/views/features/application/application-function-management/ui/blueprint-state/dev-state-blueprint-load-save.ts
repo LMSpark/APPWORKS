@@ -1,3 +1,9 @@
+/**
+ * @module app:views/features/application/application-function-management/ui/blueprint-state/dev-state-blueprint-load-save
+ * 职责：协调蓝图首载、节点恢复、保存及新工具创建。
+ * 边界：仅按当前工作区的交付投影恢复唯一页面入口，保存期间核对项目、工作区及目标。
+ * AI用途：同页多节点要传原节点标识，入口失效时提示重选。
+ */
 import type { ComputedRef, Ref, ShallowRef } from 'vue'
 import type * as ProjectBlueprintDomain from '@spark-appworks/spark-project-model'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/resources/application/catalog-scenario-identity'
@@ -9,6 +15,7 @@ import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blu
 import type { ExternalDataViewSession, PendingPageOperation, StatusMessage } from './dev-state-shared'
 import type { PageToolSaveOutcome } from './dev-state-workspace-runtime'
 
+/** 提供当前蓝图、编辑目标、变更标记及加载保存所需的视图操作。 */
 export type DevStateBlueprintLoadSaveOptions = Readonly<{
   projectId: ComputedRef<string>
   project: ProjectBlueprintDomain.ProjectBlueprint

@@ -1,3 +1,9 @@
+/**
+ * @module app:views/features/application/application-function-management/ui/blueprint-state/dev-state-tree-mutations
+ * 职责：协调蓝图根节点、子节点与候选模块的变更及树刷新。
+ * 边界：正式写入交给蓝图视图，区分命令结果与导航刷新结果。
+ * AI用途：导航同步失败时先查原命令是否已确认，避免重复新增。
+ */
 import * as ProjectBlueprintDomain from '@spark-appworks/spark-project-model'
 import type { ComputedRef, Ref } from 'vue'
 import type { BlueprintModuleCommand } from '@/platform-adapters/project/blueprint-workspace/blueprint-module-candidate'
@@ -8,6 +14,7 @@ import { findNodeById, findNodeLocation, isConfigNodeKind, normalizePageIdFromPa
 import type { StatusMessage } from './dev-state-shared'
 import type { DevStatePendingState } from './dev-state-workspace-runtime'
 
+/** 提供树变更时的原应用、节点、保存状态和刷新入口。 */
 export type DevStateTreeMutationContext = Readonly<{
   projectId: ComputedRef<string>
   project: ProjectBlueprintDomain.ProjectBlueprint

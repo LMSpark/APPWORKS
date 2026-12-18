@@ -1,3 +1,9 @@
+<!--
+@module app:views/features/application/application-function-management/ui/application-function-page
+职责：组织当前应用的蓝图树、节点表单、需求原型、页面设计和 AI 候选审查。
+边界：界面消费工作区视图，写入与回读经各自节点或文件流程。
+AI用途：从选中节点追踪设计目标，区分预览、人工决定与已回读的结果。
+-->
 <template>
   <main class="application-function-page">
     <header class="application-function-page__header">

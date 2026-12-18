@@ -1,3 +1,9 @@
+/**
+ * @module app:views/features/application/application-function-management/ui/blueprint-state/dev-state-scenario-helpers
+ * 职责：定位场景定义和同源历史视图，比较视图身份与编辑基线。
+ * 边界：核对数据集、资源、查询上下文和未结编辑，不执行历史写入。
+ * AI用途：历史操作失效时检查视图替换、释放或预览期间的变更。
+ */
 import type { DataView } from '@spark-appworks/spark-data'
 import * as ProjectBlueprintDomain from '@spark-appworks/spark-project-model'
 

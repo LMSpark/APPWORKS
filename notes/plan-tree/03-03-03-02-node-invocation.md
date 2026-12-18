@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1066 批（03-03-03-02-03，本地验证）。[设计器重开](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-active-page-persistence.ts#L10-L27)按原企业、登录人及编辑应用隔离选择，仍按当前蓝图核对页面与节点。无归属的历史键不迁移，缺身份或旧工作区迟到不读写偏好。用[同一应用的双节点](../../tests/app/dev/dev-state-blueprint-navigation.test.ts#L26-L88)验证换企业、换人和原工作区迟到写入，仅涉及本地选择，不改变导航授权。
+
 2026-12-17 第 809 批（03-03-03-02-04，本地）。[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L624)固定原结果提供的校验函数及接收对象。异步结果方法返回后，[先复核原引用再核方法结果](../../packages/spark-component/src/page/actions/action-executor.ts#L635)。[工单详情](../../tests/ui/component/host-command-result.test.ts#L195)核原引用有效、换版、释放和换版后替换校验函数。失效时不覆盖结果视图、不弹详情、不提示成功、不串接后续动作。仅核宿主已提供的同步证明，未替代正式服务的个人权限、版本和对象证明。
 
 2026-12-17 第 808 批（03-03-03-02-03，本地）。[原生入口](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L390)区分未配置输入函数与本次函数返回无效合同。已配置时只读取一次，必须取得声明和实参对象。[五种无效返回](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L430)均在场景装配前停止，零业务查询。合同内各参数仍按节点声明处理，[合法空值、假值和零](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L370)保持原值，页面专用字段不进入查询。未验实服流程及权限。
@@ -56,7 +58,7 @@
 
 2026-12-15 第 445 批（03-03-03-02-03，本地验证）。[配置页调用](../../packages/spark-app/src/router/page-runtime-pool.ts#L229-L255)拒绝通过 URL 提供 nodeInputs、viewInputs、pageInputs，保留普通查询及原场景合同。[包内直达](../../packages/spark-app/src/tests/page-runtime-pool-inputs.test.ts#L6-L31)核原文、解析结果和零装配，[发布导航](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L561-L590)核首次登记与运行中改动后的原调用失效。宿主仍从 preparePageCall 交接声明，未增加动态蓝图存储字段。
 
-2026-12-15 第 444 批（03-03-03-02-03，本地验证）。[设计器记录项目内页面与节点](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-active-page-persistence.ts#L5-L24)，[重开核对当前配置页投影](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-blueprint-load-save.ts#L91-L106)。原节点删除、改绑或旧记录对应多个节点时清空选择并提示重选。参数仍取当前蓝图，旧单页记录仅唯一时恢复。[独立重开六例](../../tests/app/dev/dev-state-blueprint-navigation.test.ts#L20-L56)覆盖同页双节点、更新参数与失效分支。动态配置页仍只接收现有场景调用合同，未新增服务字段。
+2026-12-15 第 444 批（03-03-03-02-03，本地验证）。[设计器记录项目内页面与节点](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-active-page-persistence.ts#L28-L47)，[重开核对当前配置页投影](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-blueprint-load-save.ts#L98-L113)。原节点删除、改绑或旧记录对应多个节点时清空选择并提示重选。参数仍取当前蓝图，仅在可核对本人及企业的范围内按唯一入口恢复单页记录，项目旧键的处理见第 1066 批。[独立重开用例](../../tests/app/dev/dev-state-blueprint-navigation.test.ts#L26-L88)覆盖同页双节点、更新参数与失效分支。动态配置页仍只接收现有场景调用合同，未新增服务字段。
 
 2026-12-14 第 398 批（本地验证）。[交付声明](../../src/platform-adapters/application-access/application-scope.ts#L80)拒绝无场景却显式携带空场景输入的节点，允许仅有附加场景的调用。正式入口仍按原声明返回缺场景回执。[蓝图保存](../../tests/runtime/data-space/blueprint-navigation-model-rules.test.ts#L152)保留草稿且零写入，[预览](../../tests/app/dev/dev-preview-tab-loop.test.ts#L263)不挂载，[发布](../../tests/app/dev/page-publication-component-contracts.ts#L51)不归档或切指针。静态引用检查升至 v3。实服待验。
 

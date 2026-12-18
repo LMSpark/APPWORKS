@@ -1,3 +1,9 @@
+/**
+ * @module app:views/features/application/application-function-management/ui/blueprint-state/dev-state-scenario-document
+ * 职责：随选中节点加载、编辑和保存场景定义，提供历史快照预览和恢复。
+ * 边界：对照已保存的空间标识及定义视图，恢复只更新草稿。
+ * AI用途：核对预览与恢复正文一致，提示用户复查后显式保存。
+ */
 import type { ComputedRef, Ref, ShallowRef } from 'vue'
 import type { DataView } from '@spark-appworks/spark-data'
 import * as ProjectBlueprintDomain from '@spark-appworks/spark-project-model'
@@ -11,6 +17,7 @@ import {
   assertScenarioHistoryViewsCurrent,
 } from './dev-state-scenario-helpers'
 
+/** 绑定当前场景文档、加载代次和已保存的空间标识，防止旧响应覆盖新选择。 */
 export type DevStateScenarioDocumentOptions = Readonly<{
   scenarioDefinitionDocument: ShallowRef<ProjectBlueprintDomain.ScenarioDefinitionDocument | null>
   scenarioDefinitionRevision: Ref<number>

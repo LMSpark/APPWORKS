@@ -2,6 +2,7 @@
  * @module app:views/features/application/application-function-management/ui/page-design/use-working-file-notices
  * 职责：按活动工作区核验工具文件提示，反馈工作文件基线变化。
  * 边界：只预览已经装配的原文件来源，不接纳远端正文、重绑视图或结算原提交。
+ * AI用途：按应用、页面、原数据集和本次请求排除迟到通知。
  */
 import {onScopeDispose, watch, type Ref} from 'vue'
 import type {DataSet} from '@spark-appworks/spark-data'
@@ -10,6 +11,7 @@ import {createPageFileResourceTarget} from '@/platform-adapters/page-delivery/pa
 import {onPageConfigChange, type FileChangeEvent} from '@/services/sse-events'
 import type {DevState} from '../blueprint-state/useDevState'
 
+/** 用应用、页面和原数据集识别文件变化提示所属的工作区。 */
 type WorkingFileScope = Readonly<{
   projectId: string
   pageId: string

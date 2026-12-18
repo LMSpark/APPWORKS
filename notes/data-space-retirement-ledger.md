@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千零六十六批（01-03-01、03-03-03-02-03 应用功能管理，1 批）。** main 改前 25b78f105c4a992fbb53fcb514bde9a2ce79b7a0。[蓝图选择](plan-tree/03-03-03-02-node-invocation.md#验收标准)原来仅按应用记忆入口。切换企业或本人可能沿用上一人的选择，旧工作区能覆盖原选择。扩展重开用例及调整旧键夹具后初验 7 项失败，按原企业、本人和编辑应用隔离后导航 18 项通过。无归属旧键保留且忽略。[公共开发能力](plan-tree/01-03-01-development-access.md#验收标准)核对 15 个模块、27 个模型以及 9 份计划的源码引用。
+
+改前后根类型、修正后定向 ESLint、verify:ai-codegen、verify:file-size、generate:class-model-surface、指南 JSON Schema、verify:class-model（62 项）、verify:page-design（872 项）和其余工作区及应用功能消费者（421 项）均退出 0。独立语义门禁退出 1，总缺口 9670，三类阻断 885，涉及 357 个文件。接续应用管理。仅本地夹具验证，未验实服隔离，未提交生成物或调整门禁及台账分母。
+
 **2026-12-18 第一千零六十五批（01-03-01 服务层，1 批）。** main 改前 cbc4eb150d07bc604e42251d8a769b8c21f70799。[公共开发能力](plan-tree/01-03-01-development-access.md#验收标准)补齐 AI 交付、原候选、页面调用和导航服务 1 个模块、4 个模型和 1 个构造器的说明。去除 JSDoc 后比对源码一致，核对 9 份计划 36 处引用。
 
 改前后根类型、定向 ESLint、verify:ai-codegen、verify:file-size、generate:class-model-surface、指南 JSON Schema、verify:class-model（62 项）、verify:page-design（872 项）及应用切换、导航、AI 交付和发布（306 项）均退出 0。独立语义门禁退出 1，总缺口 9712，三类阻断 927，均在页面层 378 个文件。接续应用功能管理。仅本地验证，未写实服、提交生成物或调整门禁和台账分母。

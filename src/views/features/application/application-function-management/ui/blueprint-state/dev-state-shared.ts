@@ -1,3 +1,9 @@
+/**
+ * @module app:views/features/application/application-function-management/ui/blueprint-state/dev-state-shared
+ * 职责：汇集蓝图场景登记、工作区代理和租约中暂存的页面操作。
+ * 边界：未完成的创建或删除按原项目、节点和文件阶段续办。
+ * AI用途：区分已有节点挂载和新增子页，先核对原阶段再决定能否继续。
+ */
 import type * as ProjectBlueprintDomain from '@spark-appworks/spark-project-model'
 import { getSystemScenarioResource } from '@/registries/system-scenario-registry'
 import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
@@ -62,6 +68,7 @@ export type ExternalDataViewSession = Readonly<{
   childCreateActionState?: (parentNodeId: string) => 'enabled' | 'hidden' | 'disabled' | 'unknown'
 }>
 
+/** 记录为已有节点创建工具时的目标、文件创建进度和待核验的绑定阶段。 */
 export type PendingPageBindingCreate = {
   kind: 'binding'
   pageId: string
@@ -73,6 +80,7 @@ export type PendingPageBindingCreate = {
   fileCreation: PageToolFileCreation
   stage: 'files' | 'blueprint' | 'submitting' | 'verify' | 'rejected' | 'compensate' | 'done'
 }
+/** 记录新子页的父节点、子节点输入及文件创建与补偿阶段。 */
 export type PendingChildPageCreate = {
   kind: 'child'
   pageId: string
@@ -83,7 +91,9 @@ export type PendingChildPageCreate = {
   fileCreation: PageToolFileCreation
   stage: 'files' | 'blueprint' | 'compensate' | 'done'
 }
+/** 按创建方式区分原节点绑定与新增子页，续办时保留各自的阶段。 */
 export type PendingPageOperation = PendingPageBindingCreate | PendingChildPageCreate
+/** 保存待删除挂载页的原路径、父节点和目标，区分蓝图移除与文件清理。 */
 export type PendingMountedPageDelete = {
   pageId: string
   customPath: string

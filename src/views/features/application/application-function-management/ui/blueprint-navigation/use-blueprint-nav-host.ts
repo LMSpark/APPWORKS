@@ -14,6 +14,7 @@ import {BlueprintNodeSave, createBlueprintNodeScope} from './blueprint-node-save
 
 const HOST_TABLE = 'Base_Navigation_DataRelation'
 const HOST_VIEW = 'byNode'
+/** 导航宿主关系行的原生主键，保留字符串或数值类型。 */
 type Id = string | number
 
 /** 页面向导航宿主提供的上下文。 */

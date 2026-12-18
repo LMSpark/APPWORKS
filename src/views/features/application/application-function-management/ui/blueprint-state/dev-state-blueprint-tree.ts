@@ -1,8 +1,15 @@
+/**
+ * @module app:views/features/application/application-function-management/ui/blueprint-state/dev-state-blueprint-tree
+ * 职责：从工作区视图读取蓝图树，处理分支加载、定位和节点移动。
+ * 边界：树投影随原视图刷新，纳入外部编辑会话的变更检查。
+ * AI用途：定位移动失败时核对原节点、目标位置及当前工作区。
+ */
 import type * as ProjectBlueprintDomain from '@spark-appworks/spark-project-model'
 import type { ComputedRef, Ref, ShallowRef } from 'vue'
 import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import type { ExternalDataViewSession } from './dev-state-shared'
 
+/** 绑定当前编辑器、树投影与外部视图会话，供加载和移动节点时核对。 */
 export type DevStateBlueprintTreeContext = Readonly<{
   blueprintDirty: ComputedRef<boolean>
   externalDataViewSessions: Set<ExternalDataViewSession>

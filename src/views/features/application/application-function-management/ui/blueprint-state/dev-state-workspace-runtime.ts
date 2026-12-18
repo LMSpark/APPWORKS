@@ -1,5 +1,8 @@
 /**
  * @module app:views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime
+ * 职责：管理蓝图工作区运行会话、文件视图装配和工具创建删除的分步执行。
+ * 边界：核对当前工作区、租约及页面对象，文件写入与节点变更分别结算。
+ * AI用途：按原文件和回执定位未完成步骤，区分未提交、已确认及后续处理失败。
  */
 import { NativePageRuntimeSession } from '@spark-appworks/spark-app'
 import * as ProjectBlueprintDomain from '@spark-appworks/spark-project-model'
@@ -37,11 +40,13 @@ import {
   type StatusMessage,
 } from './dev-state-shared'
 
+/** 在工作区内跟踪未结束的挂载页删除或页面创建操作。 */
 export type DevStatePendingState = {
   pendingMountedPageDelete: PendingMountedPageDelete | undefined
   pendingPageBindingCreate: PendingPageOperation | undefined
 }
 
+/** 为蓝图运行会话提供工作区租约、视图、实例和当前目标检查。 */
 export type DevStateWorkspaceRuntime = Readonly<{
   workspaceScope: { active: boolean } | undefined
   ownerSession: BlueprintOwnerSession
@@ -77,6 +82,7 @@ export type DevStateWorkspaceRuntime = Readonly<{
   notifyExternalDataViewChanged: () => void
 }>
 
+/** 区分文件原次写入结果、未提交和后续失败，确认时保留回执与正文。 */
 export type PageToolSaveOutcome = DataViewSourceWriteAttemptStatus
   | Readonly<{state:'confirmed'; receipt:DataSetSaveChangesResult; text:string; message:null}>
   | Readonly<{ state: 'not-submitted' }>

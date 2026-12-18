@@ -11,6 +11,7 @@ import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blu
 import type { BlueprintNodeFormData } from '@/platform-adapters/project/blueprint-workspace/blueprint-node-form'
 import { NODE_FORM_GROUP_FIELDS, nodeFormGroup } from './dev-state-node-form-fields'
 
+/** 提供选中节点、当前蓝图视图和变更代次，供表单读取与字段许可检查。 */
 export type DevStateNodeFormOptions = Readonly<{
   projectId: ComputedRef<string>
   selectedNode: ComputedRef<ProjectBlueprintDomain.ProjectBlueprintTreeNodeData | null>

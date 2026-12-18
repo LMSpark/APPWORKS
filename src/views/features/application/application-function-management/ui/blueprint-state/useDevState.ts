@@ -44,7 +44,7 @@ import { createDevStateBlueprintLoadSave } from './dev-state-blueprint-load-save
 import { scenarioHistoryViews } from './dev-state-scenario-helpers'
 import { createDevStateNodeForm } from './dev-state-node-form'
 import { createDevStateAiRunState } from './dev-state-ai-run-state'
-import { readPersistedPageSelection, persistActivePageId as persistActivePageIdForProject } from './dev-state-active-page-persistence'
+import { captureSelectionKey, readPersistedPageSelection, persistActivePageId as persistActivePageIdForProject } from './dev-state-active-page-persistence'
 
 export {
   BLUEPRINT_NODE_STATUS_SCENARIO_ID,
@@ -71,6 +71,7 @@ const {
 
 export function useDevState() {
   const workspaceScope=getCurrentScope()
+  const selectionKey = captureSelectionKey()
   const initialPrincipal = readLowcodePrincipal()
   const initialScope: ProjectWorkspaceScope = {
     projectId: initialPrincipal?.applicationId ?? APPLICATION_CATALOG_PROJECT_ID,
@@ -226,7 +227,7 @@ export function useDevState() {
       installScenarioDocument(null)
       currentEditor.value = getAppProjectBlueprintWorkspace(nextScope)
       bindProjectBlueprintEvents()
-      await loadBlueprint(readPersistedPageSelection(projectId.value))
+      await loadBlueprint(readPersistedPageSelection(selectionKey(projectId.value)))
       return true
     } finally {resume()}
   }
@@ -348,7 +349,7 @@ export function useDevState() {
   }
 
   function persistActivePageId(pageId: string): void {
-    persistActivePageIdForProject(projectId.value, pageId, selectedNode.value?.nodeId)
+    persistActivePageIdForProject(selectionKey(projectId.value), pageId, selectedNode.value?.nodeId)
   }
 
   function hasPendingBlueprintWrite(): boolean {
@@ -839,7 +840,7 @@ export function useDevState() {
   // ═══════════════════════════════════════════════════════════
 
   async function initialize(): Promise<void> {
-    await loadBlueprint(readPersistedPageSelection(projectId.value))
+    await loadBlueprint(readPersistedPageSelection(selectionKey(projectId.value)))
   }
 
   return {

@@ -1,8 +1,8 @@
 /**
  * @module app:views/features/application/application-function-management/ui/use-application-function-ai
- * 职责：项目蓝图页的 AI 生成/预览/确认流程；候选、表单预览与逐项结果仅存于当前 owner DataSet 的命名 DataView。
- * 边界：AI 草稿只经严格协议校验；写入候选身份、保存回执与 unknown 续办由 BlueprintWorkspaceDataView 拥有。
- * 取消、节点或上下文切换会作废迟到结果；unknown 后只能沿原候选身份核验，不能重新生成节点。
+ * 职责：协调项目蓝图的 AI 生成、预览与确认，候选、表单预览及逐项结果仅存于当前工作区的命名视图。
+ * 边界：AI 草稿须经严格协议校验，候选身份、保存回执与未知结果续办归 BlueprintWorkspaceDataView。
+ * AI用途：取消或切换节点与上下文后丢弃迟到结果，结果未知时只按原候选身份核验，不能重新生成节点。
  */
 import {computed, onScopeDispose, ref, shallowRef, watch, type Ref} from 'vue'
 import {buildDataViewKey, ensureDataSetStaticInputTable, type DataRow, type DataSet, type DataView, type SparkNode} from '@spark-appworks/spark-data'

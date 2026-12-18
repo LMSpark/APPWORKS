@@ -8,6 +8,7 @@ import { buildDataViewKey, DataViewFilter, isDataRow, type DataRow, type DataVie
 import type { PageRuntime } from '@spark-appworks/spark-project-model'
 import { BLUEPRINT_APPLICATION_MEMBER_SCENARIO_ID, BLUEPRINT_NODE_STATUS_SCENARIO_ID } from './blueprint-state/useDevState'
 
+/** 蓝图节点类型选项的显示名称与保存值。 */
 type NodeOption = Readonly<{label: string; value: string}>
 
 export function readNodeId(row: unknown): string {

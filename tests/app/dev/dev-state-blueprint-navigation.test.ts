@@ -10,15 +10,23 @@ import {
 vi.mock('@/platform-adapters/data-space/runtime', async importOriginal => (await import('./dev-state-page-file-closed-loop.fixtures')).createDataSpaceRuntimeMock(importOriginal))
 vi.mock('@/services/ai/agent-workflow-bindings', async importOriginal => (await import('./dev-state-page-file-closed-loop.fixtures')).createPageDesignWorkflowMock(importOriginal))
 vi.mock('@spark-appworks/spark-app', async () => (await import('./dev-state-page-file-closed-loop.fixtures')).createSparkAppMock())
-vi.mock('@/platform-adapters/lowcode-http', async () => (await import('./dev-state-page-file-closed-loop.fixtures')).createLowcodeHttpMock())
+const actor=vi.hoisted(()=>({tenant:'A',user:'P'}))
+vi.mock('@/platform-adapters/lowcode-http', async () => {
+  const http=(await import('./dev-state-page-file-closed-loop.fixtures')).createLowcodeHttpMock()
+  return {...http,lowcodeApi:{...http.lowcodeApi,session:{get:()=>({
+    enterprise:{id:actor.tenant},identity:{userId:actor.user,enterpriseId:actor.tenant},
+  })}}}
+})
 vi.mock('@/platform-adapters/project/project-gateways', async () => (await import('./dev-state-page-file-closed-loop.fixtures')).createProjectGatewaysMock())
 vi.mock('@/platform-adapters/page-delivery/file-transport', async () => (await import('./dev-state-page-file-closed-loop.fixtures')).createFileTransportMock())
 
 describe('蓝图写入后的导航同步',()=>{
   beforeEach(resetDevStatePageFileFixture)
 
-  it.each(['same','updated','removed','rebound','legacy','unique'])('restores the original blueprint call for a shared tool (%s)',async mode=>{
-    const key='project-blueprint:active-page:homepage'
+  it.each(['same','updated','removed','rebound','legacy','unique','tenant','person','missing','unscoped','late'])('restores the original blueprint call for a shared tool (%s)',async mode=>{
+    const legacyKey='project-blueprint:active-page:homepage'
+    const key=`project-blueprint:selection:v2:${JSON.stringify(['A','P','homepage'])}`
+    if(mode==='missing')actor.tenant=''
     const first=node('FIRST','First','cfg:orders')
     const second=node('SECOND','Second','cfg:orders?additionalScenarioIds=LOOKUP&scenarioInputs=%7B%22LOOKUP%22%3A%7B%22limit%22%3A0%7D%7D')
     const open=(children:typeof first[])=>{
@@ -35,7 +43,19 @@ describe('蓝图写入后的导航同步',()=>{
       await original.state.loadBlueprint()
       await original.state.selectNode(second)
       expect(original.state.selectedNode.value?.nodeId).toBe('SECOND')
+      if(mode==='late'){
+        actor.tenant='B'
+        await original.state.selectNode(first)
+        expect(localStorage.getItem('project-blueprint:selection:v2:["B","P","homepage"]')).toBeNull()
+        actor.tenant='A'
+      }
       original.scope.stop()
+      if(mode==='tenant')actor.tenant='B'
+      if(mode==='person')actor.user='Q'
+      if(mode==='unscoped'){
+        localStorage.removeItem(key)
+        localStorage.setItem(legacyKey,'orders/SECOND')
+      }
       await resetDevStatePageFileFixture()
       if(mode==='legacy'||mode==='unique') localStorage.setItem(key,'orders')
       const next=mode==='rebound'?node('SECOND','Second','cfg:other')
@@ -44,7 +64,11 @@ describe('蓝图写入后的导航同步',()=>{
       try {
         await reopened.state.initialize()
         const selected=reopened.state.selectedNode.value
-        if(mode==='same'||mode==='unique'||mode==='updated'){
+        if(['tenant','person','missing','unscoped'].includes(mode)){
+          expect(selected?.nodeId).not.toBe('SECOND')
+          if(mode==='missing')expect(localStorage.getItem(legacyKey)).toBeNull()
+          if(mode==='tenant'||mode==='person')expect(localStorage.getItem(key)).toBe('orders/SECOND')
+        }else if(mode==='same'||mode==='unique'||mode==='updated'||mode==='late'){
           expect(selected?.nodeId).toBe(mode==='unique'?'FIRST':'SECOND')
           expect(selected?.navigation?.target).toBe(mode==='unique'?first.navigation?.target:next.navigation?.target)
         }else{
@@ -52,7 +76,15 @@ describe('蓝图写入后的导航同步',()=>{
           expect(reopened.state.activePageId.value).toBeFalsy()
         }
       } finally {reopened.scope.stop()}
-    } finally {original.scope.stop();localStorage.removeItem(key)}
+    } finally {
+      original.scope.stop()
+      actor.tenant='A'
+      actor.user='P'
+      localStorage.removeItem(legacyKey)
+      for(const pair of [['A','P'],['B','P'],['A','Q']]){
+        localStorage.removeItem(`project-blueprint:selection:v2:${JSON.stringify([...pair,'homepage'])}`)
+      }
+    }
   })
 
   it.each(['root','module','candidate'])('preserves the confirmed node on navigation failure after %s creation',async mode=>{

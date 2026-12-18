@@ -1,13 +1,17 @@
 /**
  * @module app:views/features/application/application-function-management/ui/blueprint-state/page-ai-publication-comparison
- * 工作区内逐文件对照最近一次人工决定与发布清单。摘要相等只说明正文一致，不证明正式采用关系。
+ * 职责：工作区内逐文件对照最近一次人工决定与发布清单。
+ * 边界：摘要相等只说明正文一致，不证明正式采用关系。
+ * AI用途：核对生成前、候选、决定和发布正文，拒绝后应单独标识保留稿来源。
  */
 import type {PageDesignAiRunResult} from '@/services/page-design/page-design-ai-runner'
 import type {PageToolFileName} from '@spark-appworks/spark-project-model'
 import type {PageToolPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
 import {sha256} from '@/platform-adapters/sha256-shared'
 
+/** 对单个候选文件作出的采纳、修改或拒绝决定。 */
 type Decision = 'accept' | 'modified' | 'reject'
+/** 生成摘要前的原请求、需求来源、三份正文及可选的规则检查结果。 */
 type DecisionSource = Readonly<{
   requestId: string
   fileName: PageToolFileName
@@ -31,6 +35,7 @@ async function digestDecision(input: DecisionSource) {
     requestHash, beforeHash, candidateHash, decidedHash, ...(input.validation ? {validation:input.validation} : {})})
 }
 
+/** 本次决定摘要及拒绝后仍能与原稿匹配的上一份决定。 */
 type DecisionDigest = DecisionRecord & Readonly<{retained?: DecisionRecord}>
 
 /** 只在原发布指针已精确回读时调用。拒绝后重新复制候选也不能改写决定。 */
@@ -57,6 +62,7 @@ export function comparePageAiPublication(manifest: PageToolPublicationManifest, 
   })
 }
 
+/** 由原决定生成的只读记录，供发布时按文件比对正文摘要。 */
 type DecisionRecord = Awaited<ReturnType<typeof digestDecision>>
 
 /** 连续拒绝只保留一份有效的原决定。改稿或更换工作稿后，不能借用旧候选的来源。 */

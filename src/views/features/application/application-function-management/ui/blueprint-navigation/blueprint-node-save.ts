@@ -144,6 +144,7 @@ function verifyReadback(original:OriginalSave,savedId:RecordKey):void{
  readResult()
 }
 
+/** 提供树上下文、选中节点和存活检查，限定单条节点提交后的原目标回读。 */
 type BlueprintNodeScopeInput = Readonly<{
   context: () => BlueprintTreeContext | undefined
   active: () => boolean

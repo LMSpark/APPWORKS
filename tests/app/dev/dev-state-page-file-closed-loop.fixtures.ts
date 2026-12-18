@@ -138,6 +138,7 @@ export const createLowcodeHttpMock = () => ({
   lowcodeRequestHeaders: () => ({}),
   readLowcodePrincipal: () => null,
   lowcodeApi: {
+    session: {get: () => null},
     readRequestScope: () => ({token:httpFns.scopeToken,headers:{'X-AppId':httpFns.executionProjectId}}),
     readAuthenticatedRequestScope: () => ({token: httpFns.scopeToken, headers: {'X-AppId': httpFns.executionProjectId}}),
     platform: {captureAuthenticationScope: () => {

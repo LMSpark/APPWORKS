@@ -894,3 +894,20 @@ it.each(['clean','stale','version','detached','dirty'])('releases only clean pag
     expect(write).not.toHaveBeenCalled()
   }finally{ds.destroy()}
 })
+
+it('takes each scenario and view input once for the validated invocation',()=>{
+  let shared=0, direct=0, main=0, optional=0
+  const runtime=new PageRuntime({pageId:'orders',scenarioIds:['A','B'],loadScenario:async id=>data(id),
+    get mainScenarioId(){return ++main===1?'A':'B'},
+    get optionalViewKeys(){return [++optional===1?'A@Orders@edit':'B@Orders@edit']},
+    get scenarioInputs(){return {A:{active:++shared!==1}}},
+    get viewInputs(){return {'A@Orders@list':{limit:++direct===1?0:9}}},
+  })
+  try {
+    expect(runtime.call.scenarioInputs).toEqual({A:{active:false}})
+    expect(runtime.call.viewInputs).toEqual({'A@Orders@list':{limit:0}})
+    expect(runtime.call.mainScenarioId).toBe('A')
+    expect(runtime.call.optionalViewKeys).toEqual(['A@Orders@edit'])
+    expect([main,optional,shared,direct]).toEqual([1,1,1,1])
+  } finally {runtime.dispose()}
+})

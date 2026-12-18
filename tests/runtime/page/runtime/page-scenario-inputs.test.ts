@@ -516,3 +516,51 @@ it.each(['shared','view','independent'])('protects fixed page-only inputs before
     expect(http.requests).toHaveLength(1)
   }finally{pool.invalidatePageRuntimes()}
 })
+
+it('validates the first host delivery before caching either invocation of the shared tool',async()=>{
+  const {load,http}=fixture()
+  const page=defineComponent({render:()=>h('div')})
+  const router=createRouter({history:createMemoryHistory(),routes:['pending','all'].map(nodeId=>({
+    path:`/${nodeId}`,component:page,meta:{type:'config-page',nodeId,blueprintScenarioId:'META',tool:{projectId:'APP',pageId:'shared'}},
+  }))})
+  let invalid=true, loads=0
+  const pool=new PageRuntimePool({
+    pageComponent:page,readNavTree:()=>null,refreshRoutes:async()=>undefined,
+    readPageFile:async ({fileName})=>fileName==='rule.json'?'[]':'',
+    loadScenario:({scenarioId})=>{loads++;return load(scenarioId)},
+    preparePageCall:route=>{
+      const node=route.meta['nodeId']
+      let nodes=0,views=0
+      return {scenarioInputs:{},assertCurrent(){},
+        get viewInputs(){return {'META@Records@detail':{limit:++views===1?0:9}}},
+        get nodeInputs(){
+          const first=++nodes===1
+          return {declarations:{formid:{type:'string' as const,viewKey:'META@Records@default'}},
+            args:{formid:first ? (node==='all'&&invalid?false:node) : 'replacement'}}
+        },
+      }
+    },
+  })
+  const open=()=>pool.getPageRuntime(router.currentRoute.value)!
+  try {
+    for(const node of ['pending','all']){
+      await router.push(`/${node}`)
+      if(node==='all'){
+        expect(open).toThrow('nodeInputs.args["formid"]')
+        expect(pool.getPageRuntimeNames()).toHaveLength(1)
+        expect(loads).toBe(1)
+        expect(http.requests).toHaveLength(1)
+        invalid=false
+      }
+      const runtime=open()
+      await runtime.load()
+      const list=runtime.resolveView('META@Records@default')!
+      await list.loadFromServer()
+      expect(list.rows[0]?.['id']).toBe(node)
+      expect(runtime.resolveView('META@Records@detail')?.queryContext['limit']).toBe(0)
+    }
+    await router.push('/pending')
+    expect(open().resolveView('META@Records@default')?.rows[0]?.['id']).toBe('pending')
+    expect(http.requests).toHaveLength(2)
+  } finally {pool.invalidatePageRuntimes()}
+})

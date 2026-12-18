@@ -127,11 +127,11 @@ export class PageRuntime {
     if (!options.tool && options.loadTool) throw new Error('系统页不能加载三文件工具')
     const ids=options.scenarioIds.map(id=>id.trim())
     if(ids.some(id=>!id || id.includes('@') || id.startsWith('#')) || new Set(ids).size!==ids.length)throw new Error('页面调用场景身份非法或重复')
-    if(options.mainScenarioId && !ids.includes(options.mainScenarioId))throw new Error('主场景不属于本次调用')
-    const optional=options.optionalViewKeys===undefined ? undefined : snapshotOptionalViews(options.optionalViewKeys,ids)
-    const deferred=options.deferredScenarioIds
+    const {mainScenarioId,optionalViewKeys,deferredScenarioIds:deferred,scenarioInputs:sharedInputs}=options
+    if(mainScenarioId && !ids.includes(mainScenarioId))throw new Error('主场景不属于本次调用')
+    const optional=optionalViewKeys===undefined ? undefined : snapshotOptionalViews(optionalViewKeys,ids)
     if(deferred && (new Set(deferred).size!==deferred.length || deferred.some(id=>!ids.includes(id))))throw new Error('延后装配空间身份未声明或重复')
-    const scenarioInputs=options.scenarioInputs===undefined ? undefined : PageRuntime.#snapshotInputs(options.scenarioInputs)
+    const scenarioInputs=sharedInputs===undefined ? undefined : PageRuntime.#snapshotInputs(sharedInputs)
     if(scenarioInputs && Object.keys(scenarioInputs).some(id=>!ids.includes(id)))throw new Error('scenarioInputs 引用了未声明的场景')
     if(options.source && options.resolveSource)throw new Error('页面运行来源不能同时使用静态配置和异步解析')
     const source=options.source ?? {mode:'design' as const,sourceRevision:'working',publicationRef:null,scenarioIds:ids}
@@ -139,8 +139,8 @@ export class PageRuntime {
     this.#bindScenarioGuard=options.bindScenarioGuard
     this.#tool=options.tool;this.#loadScenario=options.loadScenario;this.#loadTool=options.loadTool
     this.#resolveSource=options.resolveSource;this.#verifyLoad=options.verifyLoad ?? options.verifyLoadedSource
-    const direct=options.viewInputs===undefined ? undefined : PageRuntime.#snapshotInputs(options.viewInputs,'viewInputs')
-    const inputs=options.nodeInputs
+    const {viewInputs:requestedViews,nodeInputs:inputs}=options
+    const direct=requestedViews===undefined ? undefined : PageRuntime.#snapshotInputs(requestedViews,'viewInputs')
     const resolved=inputs===undefined ? undefined : resolveNodeInputs(PageRuntime.#copyInput(inputs,new Set(),'nodeInputs'),ids,{shared:scenarioInputs,views:direct})
     const viewInputs=resolved?.views??direct
     for(const [key,values] of Object.entries(viewInputs??{})){
@@ -148,7 +148,7 @@ export class PageRuntime {
       const shared=scenarioInputs?.[scope]
       if(shared && Object.keys(values).some(field=>Object.hasOwn(shared,field)))throw new Error(`viewInputs 不能覆盖场景共用输入: ${key}`)
     }
-    this.call=Object.freeze({instanceId:options.instanceId ?? crypto.randomUUID(),pageId,scenarioIds:Object.freeze(ids),...(deferred===undefined ? {} : {deferredScenarioIds:Object.freeze([...deferred])}),...(options.mainScenarioId ? {mainScenarioId:options.mainScenarioId} : {}),...(scenarioInputs===undefined ? {} : {scenarioInputs}),
+    this.call=Object.freeze({instanceId:options.instanceId ?? crypto.randomUUID(),pageId,scenarioIds:Object.freeze(ids),...(deferred===undefined ? {} : {deferredScenarioIds:Object.freeze([...deferred])}),...(mainScenarioId ? {mainScenarioId} : {}),...(scenarioInputs===undefined ? {} : {scenarioInputs}),
       ...(optional===undefined ? {} : {optionalViewKeys:optional}),
       ...(viewInputs===undefined ? {} : {viewInputs}),...(resolved ? {pageInputs:resolved.page} : {})})
   }

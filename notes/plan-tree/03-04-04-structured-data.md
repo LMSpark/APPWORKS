@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1194 批（03-04-04-03，本地）。[页面池](../../packages/spark-app/src/router/page-runtime-pool.ts#L364)只读取一次宿主提供的场景、视图和节点输入。[调用构造](../../packages/spark-project-model/src/page/runtime-page.ts#L130)校验和保存同一次读取的主场景、可选视图和查询输入。[包内对照](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L898)核对每个取值次数与原始 false、零。[同页双入口](../../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L520)让重复读取返回不同目标，按实际查询结果核对 pending 和 all。第二次调用首值错型时定位 formid，不新增缓存、装配或请求，纠正后独立查询，返回原页仍保留原行。仅本地装配和 HTTP 夹具，实服授权及企业采用待验。
+
 2026-12-19 第 1190 批（03-04-04-01，本地）。[原生页](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L237)装配时记录节点声明值和键是否存在。[独立首读](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L303)与[共同首读](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L318)逐视图派发前核对，返回时再核必需视图。[可选区块](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L292)首读结束时复核原视图与声明，失效只撤下该区块。[七组对照](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L671)覆盖并行读取中默认零被替换、未给字段变为显式 undefined、独立筛选和稳定声明。
 
 2026-12-17 第 824 批（03-04-04-03，本地）。[输入快照](../../packages/spark-project-model/src/page/runtime-page.ts#L170)按节点声明、节点实参、场景或指定视图区分 JSON 诊断来源，递归保留字段名与数组下标。[包内对照](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L749)检查带点键、嵌套数组和无效固定值。[同页双入口](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L798)中第二个入口传入无穷时定位 limit 实参，不增加发布回执、场景装配或缓存实例。纠正后两入口分别读取同键行，撤下第二入口不影响第一入口。未验实服发布与企业启用。

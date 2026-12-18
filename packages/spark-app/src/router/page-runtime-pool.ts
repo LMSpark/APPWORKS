@@ -361,7 +361,7 @@ export class PageRuntimePool {
     const inputText = route.query['scenarioInputs']
     if (prepared && inputText !== undefined) throw new Error('此页面调用参数由宿主提供')
     if (inputText !== undefined && (typeof inputText !== 'string' || !inputText.trim())) throw new Error('scenarioInputs 必须是单个非空 JSON 参数')
-    const scenarioInputs = prepared?.scenarioInputs ?? (inputText === undefined ? undefined : PageRuntime.parseScenarioInputs(inputText))
+    const {scenarioInputs, viewInputs, nodeInputs} = prepared ?? {scenarioInputs: inputText === undefined ? undefined : PageRuntime.parseScenarioInputs(inputText)}
     const page = new PageTool({ pageId })
     const reader = this.options.readPageFile
     let pagedata = new Map<string, RuntimePagePublicationPagedata>()
@@ -548,8 +548,8 @@ export class PageRuntimePool {
     const runtime: PageRuntime = markRaw(new PageRuntime({
       tool: page, scenarioIds: call.ids, ...(call.main === undefined ? {} : { mainScenarioId: call.main }),
       ...(scenarioInputs === undefined ? {} : { scenarioInputs }),
-      ...(prepared?.viewInputs === undefined ? {} : {viewInputs: prepared.viewInputs}),
-      ...(prepared?.nodeInputs === undefined ? {} : {nodeInputs: prepared.nodeInputs}),
+      ...(viewInputs === undefined ? {} : {viewInputs}),
+      ...(nodeInputs === undefined ? {} : {nodeInputs}),
       ...(published ? {verifyLoad: async () => {
         const original = publication
         const recheck = receipt?.recheck

@@ -5,12 +5,20 @@
  * AI用途：需要追踪 method/constructor schema 如何写入或从 $defs 恢复时，用本模块确认稳定 key。
  */
 
+import type { MethodMeta } from '../types'
+
 export const CLASS_MODEL_CONSTRUCTOR_PARAMS_DEF_KEY = 'constructor.params'
 
-export function classModelMethodParamsDefKey(methodName: string): string {
-  return `method.${methodName}.params`
-}
-
-export function classModelMethodReturnDefKey(methodName: string): string {
-  return `method.${methodName}.return`
+/** 同名声明按各自的出现次序成对存取，单签名继续使用原键。 */
+export function indexMethodSchemas(methods: readonly MethodMeta[]) {
+  const counts = new Map<string, number>()
+  for (const {name} of methods) counts.set(name, (counts.get(name) ?? 0) + 1)
+  const ordinals = new Map<string, number>()
+  return methods.map(method => {
+    const ordinal = (ordinals.get(method.name) ?? 0) + 1
+    ordinals.set(method.name, ordinal)
+    const overloaded = counts.get(method.name) !== 1
+    const prefix = overloaded ? `overload.${ordinal}.method.${method.name}` : `method.${method.name}`
+    return {method, overloaded, paramsKey: `${prefix}.params`, returnKey: `${prefix}.return`}
+  })
 }

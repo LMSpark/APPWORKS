@@ -133,15 +133,7 @@ export function methodsFromTypeNode(command: TypeNodeMethodsCommand): MethodMeta
     return methodsFromTypeNode({ site, typeNode: transparentType })
   }
   if (ts.isIntersectionTypeNode(typeNode)) {
-    const methods: MethodMeta[] = []
-    const seen = new Set<string>()
-    for (const child of typeNode.types) {
-      for (const method of methodsFromTypeNode({ site, typeNode: child })) {
-        if (seen.has(method.name)) continue
-        seen.add(method.name)
-        methods.push(method)
-      }
-    }
+    const methods = typeNode.types.flatMap(child => methodsFromTypeNode({site, typeNode: child}))
     return methods
   }
   return []

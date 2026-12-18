@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import ts from 'typescript'
 
 import { buildDtsClassModelBundle } from '../../class-model/class-model/bundle/build-dts-class-model-bundle'
+import { ClassModelKnowledgeService } from '../../class-model/knowledge/class-model-knowledge-service'
 import { DtsClassModelBundleLoader } from '../../class-model/class-model/bundle/dts-class-model-bundle-loader'
 import { createRuntimeApiMetadataFromSurface } from '../../class-model/class-model/dts-surface-to-runtime-api'
 import { readDtsFileProjectionDocument } from '../../class-model/class-model/bundle/read-dts-class-model-bundle-json'
@@ -258,6 +259,33 @@ describe('dts-surface-to-runtime-api', () => {
       expect(loader.buildLoadedSurface().models['ScriptContractChild']).toBeDefined()
     } finally {
       rmSync(tempRoot, { recursive: true, force: true })
+    }
+  })
+
+  it('documents both overloads without dispatching a name-only script action', async () => {
+    const tempRoot = resolve(tmpdir(), `spark-overloads-${process.pid}-${Date.now()}`)
+    const sourcePath = resolve(tempRoot, 'class-model-emit/src/dispatch.d.ts')
+    try {
+      mkdirSync(dirname(sourcePath), {recursive: true})
+      writeFileSync(sourcePath, 'export class Dispatch { assign(code: string): number; assign(id: number): string; read(): number }')
+      const bundle = buildDtsClassModelBundle({repoRoot: tempRoot, rootFiles: [sourcePath], outputDir: resolve(tempRoot, 'bundle')})
+      const options = {manifestUrl: pathToFileURL(bundle.manifestPath).href,
+        fetchJson: async (url: string): Promise<unknown> => JSON.parse(readFileSync(fileURLToPath(url), 'utf8'))}
+      const loader = new DtsClassModelBundleLoader(options)
+      const rootClassName = 'Dispatch'
+      const {rootApi} = await loader.buildRuntimeApiMetadata(rootClassName)
+      expect(rootApi.actions.map(action => action.name)).toEqual(['read'])
+      const service = new ClassModelKnowledgeService({surface: loader.buildLoadedSurface(), rootClassName})
+      const guide = service.methodGuide({kind: rootClassName, methodName: 'assign'})
+      expect(guide).toMatch(/assign.*code[\s\S]*assign.*id/u)
+      let calls = 0
+      const instance = {assign: () => ++calls, read: () => 7}
+      const command = {...options, rootClassName, instance}
+      expect(await executeDtsNativeScript({...command, script: 'return await this.assign("a")'})).toMatchObject({ok:false})
+      expect(calls).toBe(0)
+      expect(await executeDtsNativeScript({...command, script: 'return await this.read()'})).toMatchObject({ok:true, data:7})
+    } finally {
+      rmSync(tempRoot, {recursive:true, force:true})
     }
   })
 })

@@ -135,14 +135,14 @@ export function renderAttributeGuide(input: AttributeGuideRenderInput): Attribut
 
 export function renderMethodGuide(input: MethodGuideRenderInput): MethodGuide {
   const model = projectClassModelForGuide(input.document, input.kind)
-  const method = declarationMethods(model).find(candidate => candidate.name === input.methodName)
-  if (method === undefined) throw new Error(`DtsTypeDeclarationModel method not found: ${input.kind}.${input.methodName}`)
+  const methods = declarationMethods(model).filter(candidate => candidate.name === input.methodName)
+  if (methods.length === 0) throw new Error(`DtsTypeDeclarationModel method not found: ${input.kind}.${input.methodName}`)
 
-  const declarationLine = renderMethodDeclarationLine(input.document, input.kind, method)
+  const declarationLine = methods.map(method => renderMethodDeclarationLine(input.document, input.kind, method)).join('\n')
   const text = [
     renderJsDocMeta(model.jsdoc),
     `${modelDeclarationHeader(model)} {`,
-    indent(renderMethodDeclaration(input.document, input.kind, method)),
+    ...methods.map(method => indent(renderMethodDeclaration(input.document, input.kind, method))),
     '}',
   ].join('\n')
   return {

@@ -30,8 +30,7 @@ import {
 } from './json-schema-emit'
 import {
   CLASS_MODEL_CONSTRUCTOR_PARAMS_DEF_KEY,
-  classModelMethodParamsDefKey,
-  classModelMethodReturnDefKey,
+  indexMethodSchemas,
 } from './class-model-json-schema-def-keys'
 
 function schemaTitleMeta(model: DtsTypeDeclarationModel): Readonly<{ title: string; description?: string }> {
@@ -109,12 +108,12 @@ function executableSchemaDefsForModel(model: DtsTypeDeclarationModel): Record<st
     defs[CLASS_MODEL_CONSTRUCTOR_PARAMS_DEF_KEY] = standardizeJsonSchema(constructorParamsSchema)
   }
 
-  for (const method of declarationMethods(model)) {
+  for (const {method, paramsKey, returnKey} of indexMethodSchemas(declarationMethods(model))) {
     if (method.paramsSchema !== undefined) {
-      defs[classModelMethodParamsDefKey(method.name)] = standardizeJsonSchema(method.paramsSchema)
+      defs[paramsKey] = standardizeJsonSchema(method.paramsSchema)
     }
     if (method.returnSchema !== undefined) {
-      defs[classModelMethodReturnDefKey(method.name)] = standardizeJsonSchema(method.returnSchema)
+      defs[returnKey] = standardizeJsonSchema(method.returnSchema)
     }
   }
   return defs

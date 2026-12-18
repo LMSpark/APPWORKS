@@ -215,6 +215,11 @@ function assertGuideShardExecutableSchemas(bundleRoot, manifest) {
         }
       }
 
+      const counts = new Map()
+      const ordinals = new Map()
+      for (const method of declarationMembers.methods) {
+        counts.set(method?.name, (counts.get(method?.name) ?? 0) + 1)
+      }
       for (const method of declarationMembers.methods) {
         if (method === null || typeof method !== 'object') continue
         const methodName = typeof method.name === 'string' ? method.name : '<anonymous>'
@@ -227,8 +232,15 @@ function assertGuideShardExecutableSchemas(bundleRoot, manifest) {
         if (Object.hasOwn(method, 'provenance')) {
           violations.push(`${sourcePath}#${typeName}.${methodName}.provenance: compile-time source metadata must not be persisted`)
         }
-        if (!isExecutableParamsSchema(defs[`method.${methodName}.params`])) {
-          violations.push(`${sourcePath}#${typeName}.${methodName}: missing jsonSchema.$defs["method.${methodName}.params"]`)
+        const ordinal = (ordinals.get(methodName) ?? 0) + 1
+        ordinals.set(methodName, ordinal)
+        const overloaded = counts.get(methodName) > 1
+        const prefix = overloaded ? `overload.${ordinal}.method.${methodName}` : `method.${methodName}`
+        if (!isExecutableParamsSchema(defs[`${prefix}.params`])) {
+          violations.push(`${sourcePath}#${typeName}.${methodName}: missing jsonSchema.$defs["${prefix}.params"]`)
+        }
+        if (overloaded && !Object.hasOwn(defs, `${prefix}.return`)) {
+          violations.push(`${sourcePath}#${typeName}.${methodName}: missing jsonSchema.$defs["${prefix}.return"]`)
         }
       }
     }

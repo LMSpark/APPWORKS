@@ -265,4 +265,26 @@ describe('class-model-bundle-assert', () => {
       rmSync(root, { recursive: true, force: true })
     }
   })
+
+  it('requires each overload to have its own pair of schemas', () => {
+    const root = mkdtempSync(join(tmpdir(), 'spark-overload-'))
+    try {
+      const $schema = 'https://json-schema.org/draft/2020-12/schema'
+      const params = {type:'object', properties:{}}
+      const methods = [{name:'run'}, {name:'run'}]
+      const models = {Demo:{name:'Demo', declarationKind:'interface', interfaceDecl:{members:{attributes:[], methods}}}}
+      writeFileSync(join(root, 'manifest.json'), JSON.stringify({files:{'demo.ts':{file:'demo.json'}}}))
+      const check = ($defs: Record<string, unknown>) => {
+        writeFileSync(join(root, 'demo.json'), JSON.stringify({$schema, models, $defs:{Demo:{$schema, type:'object', $defs}}}))
+        assertClassModelGuideExecutableSchemas(root)
+      }
+      expect(() => check({'method.run.params':params})).toThrow(/overload.1.method.run.params/u)
+      const partial = {'overload.1.method.run.params':params, 'overload.1.method.run.return':true,
+        'overload.2.method.run.params':params}
+      expect(() => check(partial)).toThrow(/overload.2.method.run.return/u)
+      check({...partial, 'overload.2.method.run.return':false})
+    } finally {
+      rmSync(root, {recursive:true, force:true})
+    }
+  })
 })

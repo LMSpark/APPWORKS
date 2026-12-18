@@ -13,6 +13,7 @@ import type {
 } from '../metadata'
 import { resolveMethodReturnType } from './declaration/dts-type-meta-ops'
 import { parseModelJsonSchemaRef, decodeJsonPointerToken } from './schema/model-json-schema-ref'
+import { indexMethodSchemas } from './schema/class-model-json-schema-def-keys'
 import { ClassModelRuntimeSchema } from './schema/class-model-runtime-schema'
 import type { DtsClassModelSurfaceDocument } from './dts-surface-types'
 import type { ConstructorMeta, DtsTypeMeta, MethodMeta } from './types'
@@ -100,9 +101,10 @@ function createApiObjectMetadataFromSurface(
       ...apiRefProperty(surface, attribute.schema ?? true, toApi),
     }))
 
-    api.actions = declarationMethods(model)
-      .filter(method => !method.name.startsWith('static '))
-      .map((method) => {
+    // 脚本仅按名称分派，无法选择重载时不暴露该动作。
+    api.actions = indexMethodSchemas(declarationMethods(model))
+      .filter(({method, overloaded}) => !overloaded && !method.name.startsWith('static '))
+      .map(({method}) => {
         const paramsSchema = schemas.bind(requiredMethodParamsSchema(model.name, method))
         return {
           name: method.name,

@@ -232,4 +232,25 @@ describe('schema model links follow the declaration visible at the type use', ()
     expect(members?.methods[0]).toMatchObject({paramsSchema:{properties:{input:local}}, returnSchema:remote})
     expect(members?.methods[1]).toMatchObject({paramsSchema:{properties:{input:remote}}, returnSchema:local})
   })
+
+  it.each([
+    'export declare class Dispatch { assign(input: Worker): External; assign(input: External): Worker }',
+    'export type Dispatch = { assign(input: Worker): External } & { assign(input: External): Worker }',
+  ])('preserves the owner of every overload in %s', declaration => {
+    const shard = project(new Map([
+      [provider, 'export type Worker = { externalId: number };'],
+      [barrel, 'export { Worker } from "./provider.js";'],
+      [entry, ['import type { Worker as External } from "@domain/api";',
+        'export type Worker = { code: string };', declaration].join('\n')],
+    ]))
+    const model = readDtsFileProjectionDocument(shard).models['Dispatch']
+    const methods = model?.declarationKind === 'class' ? model.classDecl.members.methods
+      : model?.declarationKind === 'typeAlias' ? model.typeAlias.members?.methods : undefined
+    const local = expect.objectContaining({$ref:'#/$defs/Worker'})
+    const remote = expect.objectContaining({$ref:'../packages/domain/provider.ts.json#/$defs/Worker'})
+    expect(methods).toMatchObject([
+      {paramsSchema:{properties:{input:local}}, returnSchema:remote},
+      {paramsSchema:{properties:{input:remote}}, returnSchema:local},
+    ])
+  })
 })

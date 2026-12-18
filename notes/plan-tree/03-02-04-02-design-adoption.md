@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1165 批（03-02-04-02-03，本地验证）。工作包 20。[重载键](../../packages/spark-ai/src/class-model/class-model/schema/class-model-json-schema-def-keys.ts#L13)按同名声明顺序分别保存参数与返回值。单签名仍使用原键。[类与交叉类型](../../tests/scripts/class-model/type-reference-identity.test.ts#L239)的两次派发分别指向本地 Worker 和外部 Worker。旧分片若只有共享签名则[拒绝装载](../../packages/spark-ai/src/tests/class-model/class-model-schema-projection.test.ts#L209)，需一并更新生成数据与消费端。[方法指南](../../packages/spark-ai/src/tests/class-model/dts-surface-to-runtime-api.test.ts#L265)列出两个签名，脚本按名称调用有歧义时不派发，单签名仍可调用。
+
 2026-12-19 第 1164 批（03-02-04-02-02，本地验证）。工作包 20。[声明投影器](../../packages/spark-ai/src/class-model/class-model/schema/class-model-declaration-schema.ts#L59)复用本轮编译程序，先合并交叉对象再按联合分支封闭字段。通过[节点投影](../../packages/spark-ai/src/class-model/class-model/declaration/dts-type-schema.ts#L43)传递至嵌套对象。[工单脚本](../../tests/scripts/class-model/type-reference-identity.test.ts#L100)实际生成、装载后验证公共 ID、分派人与关闭原因，拒绝缺项、串支与未知字段。[同名字段](../../packages/spark-ai/src/tests/class-model/parameter-schema.test.ts#L34)取共同约束，保留必填、零和假。实服采用另核。
 
 2026-12-19 第 1163 批（03-02-04-02-01，本地验证）。工作包 20、02。[声明投影](../../packages/spark-ai/src/class-model/class-model/declaration/dts-type-schema.ts#L64)保留普通必填参数和内联解构对象的必填字段。this 不作为调用参数，选填、初始化与普通剩余参数可省略。[参数校验](../../packages/spark-ai/src/tests/class-model/parameter-schema.test.ts)区分漏项和零、假。[工作台](../../tests/app/services/project-planning/grouped-planning-contract.test.ts#L158)读正式生成分片，替换子树和读节点分别要求 input、nodeId，完成策划可省略输入。本地生成与验证，不证明线上已采用。

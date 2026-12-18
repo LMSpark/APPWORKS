@@ -205,4 +205,14 @@ describe('class-model-schema-projection', () => {
     })
     expect(hydrated.classDecl.members.methods[0]?.returnSchema).toEqual({ type: 'boolean' })
   })
+
+  it('rejects a legacy shared schema for two overloads', () => {
+    const model = makeInterfaceModel()
+    const run = makeMethod({name: 'run'})
+    expect(() => hydrateModelSchemasFromJsonSchema({
+      ...model,
+      interfaceDecl: {members: {attributes: [], methods: [run, run]}},
+      jsonSchema: {type: 'object', $defs: {'method.run.params': {type: 'object'}, 'method.run.return': true}},
+    })).toThrow(/overload.*run/u)
+  })
 })

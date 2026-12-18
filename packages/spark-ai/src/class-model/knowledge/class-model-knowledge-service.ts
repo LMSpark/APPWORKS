@@ -242,13 +242,13 @@ public attributeGuide(input: ClassModelAttributeGuideInput): string {
 public methodGuide(input: ClassModelMethodGuideInput): string {
     if (this.backend.mode === 'surface') {
       const model = readSurfaceModel(this.backend.surface, input.kind)
-      const method = declarationMethods(model).find(candidate => candidate.name === input.methodName)
-      if (method === undefined) throw new Error(`DtsTypeDeclarationModel method not found: ${input.kind}.${input.methodName}`)
+      const methods = declarationMethods(model).filter(candidate => candidate.name === input.methodName)
+      if (methods.length === 0) throw new Error(`DtsTypeDeclarationModel method not found: ${input.kind}.${input.methodName}`)
       const chunks = [
         renderComponentProfile(model),
         model.jsdoc.trim(),
         `${modelDeclarationHeader(model)} {`,
-        indent(renderSurfaceMethod(method)),
+        ...methods.map(method => indent(renderSurfaceMethod(method))),
         '}',
       ]
       return chunks.filter(line => line.length > 0).join('\n')

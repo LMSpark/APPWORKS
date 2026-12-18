@@ -9,8 +9,7 @@ import { isJsonLiteralValue, standardizeJsonSchema } from '@spark-appworks/spark
 import type { AttributeMeta, DtsTypeDeclarationModel, ConstructorMeta, MethodMeta } from '../types'
 import {
   CLASS_MODEL_CONSTRUCTOR_PARAMS_DEF_KEY,
-  classModelMethodParamsDefKey,
-  classModelMethodReturnDefKey,
+  indexMethodSchemas,
 } from './class-model-json-schema-def-keys'
 import { isJsonSchemaObject } from '../json-schema-object-shared'
 
@@ -237,15 +236,18 @@ function hydrateMethods(
   methods: readonly MethodMeta[],
   defs: Readonly<Record<string, JsonSchema>>,
 ): readonly MethodMeta[] {
-  return methods.map(method => ({
-    ...method,
-    ...(method.paramsSchema === undefined
-      ? readObjectDefProperty(defs, classModelMethodParamsDefKey(method.name), method.name)
-      : {}),
-    ...(method.returnSchema === undefined && defs[classModelMethodReturnDefKey(method.name)] !== undefined
-      ? { returnSchema: defs[classModelMethodReturnDefKey(method.name)] }
-      : {}),
-  }))
+  return indexMethodSchemas(methods).map(({method, overloaded, paramsKey, returnKey}) => {
+    const result = method.returnSchema ?? defs[returnKey]
+    const params = method.paramsSchema ?? readObjectDefProperty(defs, paramsKey, method.name).paramsSchema
+    if (overloaded && (params === undefined || result === undefined)) {
+      throw new Error(`Incomplete overload schema: ${paramsKey} / ${returnKey}`)
+    }
+    return {
+      ...method,
+      ...(params === undefined ? {} : {paramsSchema: params}),
+      ...(result === undefined ? {} : {returnSchema: result}),
+    }
+  })
 }
 
 function readSchemaDefs(jsonSchema: JsonSchemaObject): Readonly<Record<string, JsonSchema>> {

@@ -15,6 +15,8 @@ type UseHtmlEditorStateOptions = {
 editorRef: Ref<HTMLElement | null>
     /** 捕获视图、行和字段的当前绑定代次。 */
 captureBindingGuard: () => () => boolean
+  /** 原上传仍需收尾，插入内容另核本次编辑是否仍有效。 */
+  captureWriteGuard: () => () => boolean
     /** field Value 字段。 */
 fieldValue: ValueRef<unknown>
     /** 是否 is Current Field Editable。 */
@@ -112,9 +114,9 @@ export function useHtmlEditorState(options: UseHtmlEditorStateOptions) {
    */
   const imageUploadPending = ref(0)
   const imageUploadError = ref('')
-  type ImageInsertion = Readonly<{isCurrent: () => boolean; file: File; baseline: string; surface: HTMLElement}>
+  type ImageInsertion = Readonly<{isCurrent: () => boolean; canInsert: () => boolean; file: File; baseline: string; surface: HTMLElement}>
   const failedImage = shallowRef<ImageInsertion>()
-  const canRetryImage = computed(() => failedImage.value !== undefined)
+  const canRetryImage = computed(() => failedImage.value?.canInsert() === true)
   function reportImageState(): void {
     options.onImageUploadState?.({pending: imageUploadPending.value, error: imageUploadError.value})
   }
@@ -130,12 +132,12 @@ export function useHtmlEditorState(options: UseHtmlEditorStateOptions) {
     reportImageState()
   })
   function assertImageTarget(insertion: ImageInsertion): void {
-    if (!insertion.isCurrent() || options.editorRef.value !== insertion.surface || sourceMode.value || !options.isCurrentFieldEditable.value
+    if (!insertion.canInsert() || options.editorRef.value !== insertion.surface || sourceMode.value
       || (htmlValue.value !== insertion.baseline && lastEmitted !== htmlValue.value)) throw new Error('原编辑字段已变化，图片未插入')
   }
   async function uploadImage(insertion: ImageInsertion): Promise<void> {
     const upload = options.readImageUploader?.()
-    if (!insertion.isCurrent() || !upload || imageUploadPending.value > 0) return
+    if (!insertion.canInsert() || !upload || imageUploadPending.value > 0) return
     imageUploadPending.value++
     imageUploadError.value = ''
     reportImageState()
@@ -155,7 +157,7 @@ export function useHtmlEditorState(options: UseHtmlEditorStateOptions) {
     } catch (error) {
       if (insertion.isCurrent()) {
         if (confirmed && failedImage.value === insertion) failedImage.value = undefined
-        if (!confirmed) failedImage.value ??= insertion
+        if (!confirmed && !failedImage.value?.canInsert()) failedImage.value = insertion
         imageUploadError.value = error instanceof Error ? error.message : String(error)
       }
     } finally {
@@ -174,7 +176,7 @@ export function useHtmlEditorState(options: UseHtmlEditorStateOptions) {
       reportImageState()
       return
     }
-    await uploadImage({file, isCurrent: options.captureBindingGuard(), baseline: htmlValue.value, surface})
+    await uploadImage({file, isCurrent: options.captureBindingGuard(), canInsert: options.captureWriteGuard(), baseline: htmlValue.value, surface})
   }
 
   function retryImage(): void {

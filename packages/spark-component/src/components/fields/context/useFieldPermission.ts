@@ -304,8 +304,17 @@ export function useFieldPermission<TValue>(options: UseFieldPermissionOptions<TV
     return () => bound() && revision === memberRevision.value
   }
 
+  // 交互锁切换后旧操作不能续写。只读展示与原上传回执仍按绑定身份核对。
+  const lockRevision = shallowRef(0)
+  watch(() => props.readonly === true || formDisabled.value, () => { lockRevision.value++ }, {flush: 'sync'})
+  function captureInteractionGuard(): () => boolean {
+    const revision = lockRevision.value
+    const bound = captureBindingGuard()
+    return () => revision === lockRevision.value && bound()
+  }
+
   function captureWriteGuard(): () => boolean {
-    const valid = captureBindingGuard()
+    const valid = captureInteractionGuard()
     return () => valid() && isCurrentFieldEditable.value
   }
 
@@ -348,6 +357,7 @@ export function useFieldPermission<TValue>(options: UseFieldPermissionOptions<TV
     captureWriteGuard,
     saveEditingRow,
     captureBindingGuard,
+    captureInteractionGuard,
     writeField,
   }
 }

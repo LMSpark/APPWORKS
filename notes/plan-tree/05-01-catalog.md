@@ -46,7 +46,7 @@
 
 ## 验收标准
 
-2026-12-18 第 1043 批（05-01-02，本地验证）。[文件字段反馈](../../packages/spark-component/src/components/fields/actions/useFileFieldActions.ts#L45)随字段作用域释放。[共用消息服务](../../packages/spark-component/src/tests/runtime/file-field-actions.test.ts#L7)时只展示有效实例的失败。[同页双开](../../tests/ui/field/file/field-file-lifecycle.test.ts#L137)逐一验证上传、图片、路径和文件浏览。先卸载一侧，再让两侧请求失败，已卸载侧无提示，另一侧只报自身错误一次，两侧均无编辑。仍在用的字段清空后继续显示原上传的已确认和未确认文件。
+2026-12-18 第 1043 批（05-01-02，本地验证）。[文件字段反馈](../../packages/spark-component/src/components/fields/actions/useFileFieldActions.ts#L45)随字段作用域释放。[共用消息服务](../../packages/spark-component/src/tests/runtime/file-field-actions.test.ts#L7)时只展示有效实例的失败。[同页双开](../../tests/ui/field/file/field-file-lifecycle.test.ts#L138)逐一验证上传、图片、路径和文件浏览。先卸载一侧，再让两侧请求失败，已卸载侧无提示，另一侧只报自身错误一次，两侧均无编辑。仍在用的字段清空后继续显示原上传的已确认和未确认文件。
 
 2026-12-18 第 1042 批（05-01-01，本地验证）。[人工发布](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L559)与[AI 候选](../../src/services/page-design/page-tool-call.ts#L98)共用标准组件检查。人工发布按当前宿主实际登记复核，AI 工作台按应用登记检查。未指定版本的标准组件也必须存在，显式版本仍须精确匹配。原提交回执核验独立于新发布检查。
 
@@ -56,9 +56,9 @@
 
 2026-12-16 第 710 批（05-01-01，本地验证）。[版本检查](../../packages/spark-component/src/components/component-version.ts#L35)纳入表格筛选对象生成的 r-filter 和工具栏插槽生成的 r-toolbar。[登记测试](../../packages/spark-component/src/tests/capability/vue-plugin.test.ts#L128)覆盖缺失、恢复、移除和版本变化。[AI 交付](../../tests/app/services/page-design-ai-runner.test.ts#L687)缺少任一实际组件时保留候选、原规则不写入。[影响分析](../../tests/scripts/component-consumers.test.ts#L280)覆盖配置与 Vue 引用。r-filter 停用检查退出 2，涉及 15 个配置页、3 处直接引用、7 处间接引用，另有 40 个文件待核，保留登记。
 
-2026-12-15 第 427 批（05-01-02，本地验证）。[富文本格式命令](../../packages/spark-component/src/components/fields/data-components/composables/state/useHtmlEditorState.ts#L81)在聚焦后复核绑定、焦点和完整选区，命令期间同步 input 合并为一次回写。[双编辑器](../../tests/ui/renderer/renderer-field-advanced.test.ts#L177)先复现焦点已到右侧时左侧仍派发加粗，修后转焦与跨区均零派发，本地选区更新一次。使用 DOM 测试环境和模拟格式命令，真实浏览器、跨企业及双应用正式复验未覆盖。
+2026-12-15 第 427 批（05-01-02，本地验证）。[富文本格式命令](../../packages/spark-component/src/components/fields/data-components/composables/state/useHtmlEditorState.ts#L83)在聚焦后复核绑定、焦点和完整选区，命令期间同步 input 合并为一次回写。[双编辑器](../../tests/ui/renderer/renderer-field-advanced.test.ts#L177)先复现焦点已到右侧时左侧仍派发加粗，修后转焦与跨区均零派发，本地选区更新一次。使用 DOM 测试环境和模拟格式命令，真实浏览器、跨企业及双应用正式复验未覆盖。
 
-2026-12-15 第 426 批（05-01-02，本地验证）。[富文本组件](../../packages/spark-component/src/components/fields/data-components/text/FieldHtmlEditor/FieldHtmlEditor.vue#L130)复用字段绑定守卫。[切换绑定](../../packages/spark-component/src/components/fields/data-components/composables/state/useHtmlEditorState.ts#L122)重置草稿、错误与重试，上传前后及反馈时核对原绑定。[同值切换](../../tests/ui/renderer/renderer-field-advanced.test.ts#L336)先复现旧图片误入另一字段，修后旧回执不改变新上传的等待状态，仅新地址写入。切走再返回不恢复迟到错误，当前失败仍可重试。仅验证本地编辑和宿主反馈，未证明服务存储或跨企业验收。
+2026-12-15 第 426 批（05-01-02，本地验证）。[富文本组件](../../packages/spark-component/src/components/fields/data-components/text/FieldHtmlEditor/FieldHtmlEditor.vue#L130)复用字段绑定守卫。[切换绑定](../../packages/spark-component/src/components/fields/data-components/composables/state/useHtmlEditorState.ts#L124)重置草稿、错误与重试，上传前后及反馈时核对原绑定。[同值切换](../../tests/ui/renderer/renderer-field-advanced.test.ts#L336)先复现旧图片误入另一字段，修后旧回执不改变新上传的等待状态，仅新地址写入。切走再返回不恢复迟到错误，当前失败仍可重试。仅验证本地编辑和宿主反馈，未证明服务存储或跨企业验收。
 
 2026-12-15 第 425 批（05-01-02，本地验证）。[图画布](../../packages/spark-component/src/components/containers/data-views/RendererGraph/GraphCanvas.vue#L286)按实例记录发起拖动的指针，仅原指针可更新与结束。取消、失焦、切换绑定和卸载清理监听与预览。[双实例同键连线](../../tests/ui/renderer/renderer-graph.test.ts#L715)先复现左侧预览 230 被右侧覆盖成 250，修后分别保持 230、250，左侧提交一次路径事件，右侧取消未派发，再次拖动独立成功。未涉及业务保存，正式跨企业与跨应用验收仍待取证。
 

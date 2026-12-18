@@ -94,7 +94,7 @@ describe('standard file field DataView lifecycle', () => {
     expect(f.a.getEditingRow('one')?.['path']).toBe('/A/one')
   })
 
-  for (const change of ['row', 'view', 'field', 'ABA', 'unmount', 'readonly', 'query invalidation'] as const) {
+  for (const change of ['row', 'view', 'field', 'ABA', 'unmount', 'readonly', 'reopened', 'query invalidation'] as const) {
     it.each(components)(`$name ignores a late result after ${change}`, async ({component}) => {
       const f = await fixture(component)
       await start(f.wrapper)
@@ -102,10 +102,11 @@ describe('standard file field DataView lifecycle', () => {
       if (change === 'view' || change === 'ABA') f.props.dataViewKey = 'B@Files@default'
       if (change === 'field') f.props.dataField = 'alternate'
       if (change === 'unmount') f.wrapper.unmount()
-      if (change === 'readonly') f.props.readonly = true
+      if (change === 'readonly' || change === 'reopened') f.props.readonly = true
       if (change === 'query invalidation') f.invalidateQuery()
       await flushPromises()
       if (change === 'ABA') {f.props.dataViewKey = 'A@Files@default'; await flushPromises()}
+      if (change === 'reopened') {f.props.readonly = false; await flushPromises()}
       f.pending.resolve([uploaded()]); await flushPromises()
       expect(f.a.hasEditingChanges()).toBe(false)
       expect(f.b.hasEditingChanges()).toBe(false)

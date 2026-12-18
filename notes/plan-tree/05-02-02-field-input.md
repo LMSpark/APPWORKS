@@ -23,6 +23,10 @@
 
 ## 验收标准
 
+2026-12-18 第 1051 批（05-02-02-01，本地验证）。[字段写入](../../packages/spark-component/src/components/fields/context/useFieldPermission.ts#L310)在只读或表单禁用切换后拒绝旧操作，解锁后重新发起才可编辑。[选择框](../../tests/ui/field/choice/field-select-lifecycle.test.ts#L458)分别核对值和记录模式的旧回调与新选择。[四类文件字段](../../tests/ui/field/file/field-file-lifecycle.test.ts#L97)解锁后不写入旧结果。
+
+[富文本图片](../../packages/spark-component/src/components/fields/data-components/composables/state/useHtmlEditorState.ts#L134)按原绑定接收上传结果，插入时另核本次编辑许可。[编辑器用例](../../tests/ui/renderer/renderer-field-advanced.test.ts#L813)验证锁定再解锁后原请求仍显示等待，完成后提示未插入，正文不变。旧图片失败后解锁，新图片失败仍可手动重试，仅发送新文件。
+
 2026-12-16 第 720 批（05-02-02-02，本地验证）。[数字字段](../../packages/spark-component/src/components/fields/data-components/value/FieldNumber/FieldNumber.vue#L118)将传入空值与有效零分开，超限时以占位提示原值，不把原生控件的边界修正写成编辑。范围两端分别显示，修改一端保留另一端原值。[真实控件](../../tests/ui/field/value/field-basic-value-controls.test.ts#L645)验证 null、未定义、空串、零和清空；[单值与范围](../../tests/ui/field/value/field-basic-value-controls.test.ts#L664)验证接收超限值不发更新、只读不回传、解锁后修改起点保留超限终点。DOM 模拟，未验实服。
 
 2026-12-16 第 719 批（05-02-02-01，本地验证）。[提及选择](../../packages/spark-component/src/components/fields/data-components/text/FieldMention/FieldMention.vue#L193)要求正文可编辑、前缀匹配、候选唯一可用且持久化值相符。搜索后复核原绑定与回写字段。附加字段仍由原视图独立判断写许可。[原查询夹具](../../tests/ui/field/value/field-basic-value-controls.test.ts#L624)验证仅正文可写、仅附加字段可写和两者均可写，正文必填不扩大写许可。[交互复验](../../tests/ui/field/field-standard-data-contract.test.ts#L110)覆盖切行、前缀不符、禁用、移除、同名、改回写字段和新行重新搜索。未验实服。

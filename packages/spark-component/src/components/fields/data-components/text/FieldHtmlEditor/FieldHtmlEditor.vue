@@ -128,6 +128,7 @@ const {
 } = useHtmlEditorState({
   editorRef,
   captureBindingGuard: permission.captureBindingGuard,
+  captureWriteGuard: permission.captureWriteGuard,
   fieldValue,
   isCurrentFieldEditable,
   syncValue,

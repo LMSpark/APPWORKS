@@ -107,7 +107,7 @@ const creationEnabled = computed(() => props.allowCreate === true && props.filte
 const controlIntent = computed(() => {
   void permission.dataSource.value; void permission.currentRow.value; void permission.fieldName.value; void props.optionDataViewKey; void options.value
   void props.allowCreate; void props.filterable; void props.presentation
-  const binding = permission.captureBindingGuard(), option = permission.captureOptionsGuard()
+  const binding = permission.captureInteractionGuard(), option = permission.captureOptionsGuard()
   const key=Symbol(), enforce=props.allowCreate===true&&!selectionMember.value
   return {key, change: async (value: string | number) => {
     if (binding() && option()) await handleChange(value,enforce?()=>key===controlIntent.value.key&&binding()&&option():()=>true)
@@ -126,7 +126,7 @@ const {handleControlledChange: changeSelection} = useControlledFieldChange<strin
   emitUpdate: value => emitFieldValueUpdate(emit, value),
   handlerSource: props,
   captureWriteGuard: () => {
-    const valid = permission.captureBindingGuard(), optionsCurrent = permission.captureOptionsGuard()
+    const valid = permission.captureInteractionGuard(), optionsCurrent = permission.captureOptionsGuard()
     return () => valid() && optionsCurrent() && selectionMember.value && isCurrentFieldEditable.value
   },
   syncValue: value => {

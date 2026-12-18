@@ -32,7 +32,7 @@ async function fixture(value: string | number = 'first', selection = false, inhe
   const runtime = new PageRuntime({pageId: 'select-lifecycle', scenarioIds: ['S', 'PEER'], mainScenarioId: 'S',
     loadScenario: async id => id === 'PEER' ? peer : dataSet})
   await runtime.load(); runtimes.push(runtime)
-  const view = dataSet.getView('Inputs')!, choices = dataSet.getView('Choices')!, readonly = ref(false)
+  const view = dataSet.getView('Inputs')!, choices = dataSet.getView('Choices')!, readonly = ref(false), disabled = ref(false)
   const selectionKey = ref('S@Choices@default'), optionKey = ref('S@Choices@default')
   const formKey=ref(inherited?'S@Choices@default':'S@Inputs@default')
   const allowCreate=ref(false),filterable=ref(true),staticOptions=ref<unknown[]>(),optionValueTrim=ref(false), optionValueField = ref<string>()
@@ -44,7 +44,7 @@ async function fixture(value: string | number = 'first', selection = false, inhe
   const wrapper = mount(defineComponent({setup() {
     const {sparkProvide} = useSparkComponent({type: 'select-lifecycle'})
     sparkProvide(PAGE_RUNTIME, runtime)
-    return () => h(RendererForm, {dataViewKey: formKey.value, children: [{type: 'r-select', props: {
+    return () => h(RendererForm, {dataViewKey: formKey.value, formProps: {disabled: disabled.value}, children: [{type: 'r-select', props: {
       ...(selection ? {...(inherited?{}:{dataViewKey: selectionKey.value}), dataMember: 'value'} : {field: 'choice'}),
       ...(staticOptions.value?{options:staticOptions.value}:{optionDataViewKey:optionKey.value}), optionDisabledField:'disabled', filterable: filterable.value, allowCreate:allowCreate.value, readonly: readonly.value,
       ...(optionValueTrim.value ? {optionValueTrim: true, optionValueField: 'id'} : {optionValueField: optionValueField.value}),
@@ -52,7 +52,7 @@ async function fixture(value: string | number = 'first', selection = false, inhe
     }}]})
   }}), {global: {stubs: {transition: false}, plugins: [ElementPlus, Spark.createPlugin()]}})
   wrappers.push(wrapper); await flushPromises()
-  return {wrapper, view, choices, peer, readonly, selectionKey, optionKey, onChange,formKey,dataSet,allowCreate,filterable,staticOptions,optionValueTrim,optionValueField}
+  return {wrapper, view, choices, peer, readonly, disabled, selectionKey, optionKey, onChange,formKey,dataSet,allowCreate,filterable,staticOptions,optionValueTrim,optionValueField}
 }
 
 describe('FieldSelect native option lifecycle', () => {
@@ -451,4 +451,34 @@ it.each([false, true])('keeps a newer clear after a delayed choice completes, re
   release()
   await flushPromises()
   checkClear()
+})
+
+it.each([
+  ['readonly', false], ['readonly', true], ['disabled', false], ['disabled', true],
+] as const)('retires a choice across a %s cycle and accepts a new choice, record mode %s', async (lock, selection) => {
+  const page = await fixture('first', selection)
+  let release!: () => void
+  const pending = new Promise<void>(resolve => {release = resolve})
+  const change = vi.fn(() => pending)
+  page.onChange.value = change
+  await flushPromises()
+  const choose = async () => {
+    page.wrapper.getComponent(ElSelect).vm.$emit('update:modelValue', 'second')
+    await flushPromises()
+  }
+  await choose()
+  page[lock].value = true
+  await flushPromises()
+  await choose()
+  expect(change).toHaveBeenCalledTimes(1)
+  page[lock].value = false
+  await flushPromises()
+  release()
+  await flushPromises()
+  expect(page.view.hasEditingChanges()).toBe(false)
+  expect(page.choices.getSelectedValues()).toEqual([])
+  await choose()
+  expect(change).toHaveBeenCalledTimes(2)
+  expect(page.view.getEditingPatch('a')).toEqual(selection ? undefined : {choice: 'second'})
+  expect(page.choices.getSelectedValues()).toEqual(selection ? ['second'] : [])
 })

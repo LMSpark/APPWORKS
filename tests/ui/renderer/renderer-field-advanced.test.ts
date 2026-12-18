@@ -809,3 +809,62 @@ describe('advanced renderer fields', async () => {
     expect(model['content']).toEqual(['sku-1', 'sku-2'])
   })
 })
+
+it('does not insert a previous upload after the editor locks and unlocks', async () => {
+  let finish!: (url: string) => void
+  const imageUploader = vi.fn(() => new Promise<string>(resolve => {finish = resolve}))
+  const update = vi.fn(), onImageUploadState = vi.fn()
+  const props = reactive({readonly: false, imageUploader, onImageUploadState, 'onUpdate:modelValue': update})
+  const model = createEditableFieldModel('original')
+  const wrapper = await mountWithFieldContext(FieldHtmlEditor, model, undefined, props)
+  try {
+    const input = wrapper.get('input.html-editor-image-input')
+    Object.defineProperty(input.element, 'files', {value: [new File(['x'], 'old.png', {type: 'image/png'})]})
+    await input.trigger('change')
+    expect(imageUploader).toHaveBeenCalledTimes(1)
+    props.readonly = true
+    await flushPromises()
+    props.readonly = false
+    await flushPromises()
+    expect(onImageUploadState).toHaveBeenLastCalledWith({pending: 1, error: ''})
+    finish('/Files/old.png')
+    await flushPromises()
+    expect(update).not.toHaveBeenCalled()
+    expect(model['content']).toBe('original')
+    expect(onImageUploadState).toHaveBeenLastCalledWith({pending: 0, error: expect.stringContaining('图片未插入')})
+  } finally {wrapper.unmount()}
+})
+
+it('retries only the new failed image after an edit lock cycle', async () => {
+  const imageUploader = vi.fn<(file: File) => Promise<string>>()
+    .mockRejectedValueOnce(Error('old failure')).mockRejectedValueOnce(Error('new failure'))
+    .mockResolvedValueOnce('/Files/new.png')
+  const props = reactive({readonly: false, imageUploader})
+  const model = createEditableFieldModel('original')
+  const wrapper = await mountWithFieldContext(FieldHtmlEditor, model, undefined, props)
+  try {
+    const input = wrapper.get('input.html-editor-image-input')
+    async function choose(file: File): Promise<void> {
+      Object.defineProperty(input.element, 'files', {value: [file], configurable: true})
+      await input.trigger('change')
+      await flushPromises()
+    }
+    await choose(new File(['a'], 'old.png', {type: 'image/png'}))
+    expect(wrapper.text()).toContain('重试原图片')
+    props.readonly = true
+    await flushPromises()
+    props.readonly = false
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('重试原图片')
+    expect(imageUploader).toHaveBeenCalledTimes(1)
+    const file = new File(['b'], 'new.png', {type: 'image/png'})
+    await choose(file)
+    expect(wrapper.text()).toContain('new failure')
+    expect(wrapper.text()).toContain('重试原图片')
+    await wrapper.findAll('button').find(button => button.text() === '重试原图片')!.trigger('click')
+    await flushPromises()
+    expect(imageUploader).toHaveBeenCalledTimes(3)
+    expect(imageUploader.mock.calls[2]?.[0]).toBe(file)
+    expect(model['content']).toBe('original<img src="/Files/new.png" alt="new.png">')
+  } finally {wrapper.unmount()}
+})

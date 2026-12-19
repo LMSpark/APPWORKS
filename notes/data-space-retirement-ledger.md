@@ -44,6 +44,15 @@
 
 ### G2 本地工作令队列
 
+<a id="appworks-deployment-1220"></a>
+
+**2026-12-19 第一千二百二十批（01-01-05-02-05，工作包 01 主责，20 协作，1 批）。** main 改前及本轮产品提交 `2271c0c9754aaa2d09d97ace4ef3ac1b3d2edc75`。首推两个 GitHub 连接中断，重读两支均保留上一版，按原目标正常补推。`git ls-remote` 独立回读 `origin/main`、`gitlab/1031`、`github/master` 三支完整提交相同。修复[交付运行记录](plan-tree/01-01-05-02-platform-assembly.md#验收标准)的本地构建核验入口。范围限现行指南、台账、计划及度量，退出条件为按完整产品提交选择可信构建，正确接受对应版本、拒绝缺件和错版。
+
+- **已消除的断点**　照原命令读取报 `ItemNotFoundException`，即使给现行路径也只接受历史版。现在[核验命令](formal-acceptance-recovery.md#a-的留存对照与正式部署关联)读取本文件的[构建指纹](#appworks-build-digests)，不从待验目录推算期望值。清单按 SHA-256 核原字节。整包按相对路径小写分段排序，逐项累加原 POSIX 路径的 UTF-8、零字节、文件 SHA-256 二进制值，最后取 SHA-256。
+- **实测**　从指南提取 PowerShell 原命令，现版三项、整包和自检均退出 0。按 Git 映射恢复旧版 1,833 份并与 418 份留存原件合并，上一版按压缩原件复核。三个版本整包及各四个内存反例均通过。两套历史副本各缺清单时均拒绝，已按原字节核对并移除全部临时副本。错版、未登记和短提交均退出 1，内存注入同提交多行、指纹不全和异常表头均拒绝。产品输入未变，复用[第 1219 批](#appworks-runtime-1219)全量及七包证据，计划树、文档和差异检查另验。
+- **部署取证**　对历史候选站 `appworks.lingmacn.com` 匿名读取，`/apps/appworks` 与 `/dts-class-model/manifest.json` 均为 404。`/` 与 `/index.html` 为 200，均为 308 字节、指向公司首页的跳转文档，无主模块，SHA-256 `a42f6bd1597c7c33f2f6093d640f82abb3e21a615eb023c4f5d818052d8710cd`。未向该站发送登录资料。两个 GitHub 仓库对本轮产品提交均返回 0 条可见 push 工作流和 0 条提交状态。以上无法判定现网部署位置或是否已发布。
+- **恢复顺序**　发布方提供生效站点、在服构建与产品提交对应、原应用映射及获准入口，先核 SPA 直链与各真实静态响应，再按同版同项目核本人菜单、场景和首笔查询。企业方独立提供已配置有效默认应用的普通成员，按企业配置、可见目录、首页和实际查询顺序核对。工单方和两企业提供正式应用、同次需求修订、采用与发布版本、双方启用和本人许可，按同键已授权样本分别核重开及隔离。正式写入仍按授权和原回执接续。[其余阶段及责任方](#appworks-formal-acceptance-resume)不变。
+
 <a id="appworks-runtime-1219"></a>
 
 **2026-12-19 第一千二百一十九批（04-01-03-02-01，工作包 01、20，1 批）。** main 改前 `73d510d190ba9dcb82fde3eb600305ec08722c8a`，三个正式引用一致。按新增清理与深入排障要求，沿[页面运行实例](plan-tree/04-01-03-02-page-runtime.md#验收标准)核第 1030 批和 WO-07 的发布来源交接。仅改项目模型、同层用例与直接引用的锚点。退出条件为旧回调无消费者、缺复核零装载、正常复核仍在交付前发生、合并门禁和实服读取分开验收。
@@ -2966,7 +2975,7 @@ generate:class-model-surface、verify、build、verify:dist 和指南 JSON Schem
 
 从[唯一计划树的八项交付](plan-tree/00-appworks-plan.md#八项交付的证据边界)进入。实际进度取[工作令记录](#g2-本地工作令队列)、主责节点的验收日志和当前主仓。旧聊天与历史批次末尾的接续建议只供回查。
 
-- **剩余工作**　[第 1219 批](#appworks-runtime-1219)已补发布配置页缺少来源复核时的装载守卫，下一项修复交付运行记录中失效的构建核对命令。沿用第 1217 批的[20 包矩阵](#工作包矩阵g2-本地范围已确认)及 19 个任务分支。01～05 的已验范围沿用各阶段记录。包 05 的复制和同步、包 18 的运维只按可复现的实际差额恢复。扩展交互待业务方明确，其他待决事项见[决策与阻断](../docs/architecture/appworks-project-planning/project-governance-contracts.md#决策与阻断)。新证据到达时，按实际依赖选择最早受影响的交付点。
+- **剩余工作**　[第 1219 批](#appworks-runtime-1219)已补发布配置页复核，[第 1220 批](#appworks-deployment-1220)已恢复跨版本构建对照。现有证据可核交付包，正式部署、默认登录和工单办理分别按责任方接续。沿用第 1217 批的[20 包矩阵](#工作包矩阵g2-本地范围已确认)及 19 个任务分支。01～05 的已验范围沿用各阶段记录。包 05 的复制和同步、包 18 的运维只按可复现的实际差额恢复。扩展交互待业务方明确，其他待决事项见[决策与阻断](../docs/architecture/appworks-project-planning/project-governance-contracts.md#决策与阻断)。新证据到达时，按实际依赖选择最早受影响的交付点。
 - **本地合并验收**　[第 1219 批](#appworks-runtime-1219)根项目 907 文件 19,889 项和七包 183 文件 3,318 项分别通过，范围重叠。首轮失败及复验在该批分列。保留[第 19 批原对照](#n7-n8-precheck-20261210)，不再用其版本判定当前排期。
 - **正式验收（N9）**　A、D 已用本地构建核空默认配置登录、目录往返、原键菜单和数据空间首屏。企业方仍须提供有效默认应用的普通成员。发布方补齐同部署的在服版本、获准入口和原应用正式键映射后，按原候选独立冷开，核对实际应用键与本人入口。其他事项分别按[A–F 恢复条件](#appworks-formal-acceptance-resume)接收输入。DOCX 上传仍受文件合同阻断。工单候选的本人菜单无业务目标。工单方补同一需求修订、正式应用和 Vue 分派版本，两企业补各自启用、本人入口、绑定和同键样本。[SmartBid](plan-tree/03-05-05-03-bid-acceptance.md#验收标准)另由投标方和渠道交签后实件、递交记录与原回执。
 - **到期复查**　按[第 19 批清单](#n7-n8-precheck-20261210)，北京时间 2027-01-06 23:30 核 N7 的维度目录和流程监控计划，2027-01-08 23:30 核 N8 的 30 天留存。按届时主仓回填本台账及度量记录。[维度回填](#n7-dimension-directory-readback)。日期是复查安排，未核实自动化运行状态。
@@ -3004,13 +3013,15 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 
 **2026-12-09 A 阶段交付提交的本地产物复核。** 提交 `607523774` 经三个远端回读，17 个输入文件与合并候选指纹一致。`pnpm run verify:dist` 重建 7 个包并退出 0，ClassModel 52 项通过。正式包入口加载成功，生成并解析的 Plan 未保留已解绑模型。生产前端构建退出 0，共 2,251 个文件，36 个入口资源引用完整，ClassModel manifest 和 DataView、Plan 生成器的声明分片与仓内生成物一致。产物 SHA-256 为 `fd45e7f6766f60bba2ae27ea1e3da5384a46c9e1640bc440cf62428f917bc22d`。隔离浏览器 5 个用例通过，覆盖三个匿名入口、获准首页和直链、授权撤下后回目录、主场景不匹配回落。实服业务请求为零。主远端未找到该提交的推送构建或提交状态，GitLab 部署元数据返回 401。正式部署仍由发布方提供构建标识、地址及获准直链核验。[产物门禁](../artifacts/appworks-implementation-takeover/607523774-verify-dist.log) · [产物指纹](../artifacts/appworks-implementation-takeover/607523774-entry-integrity.log) · [匿名入口](../artifacts/appworks-implementation-takeover/607523774-anonymous-browser.log) · [登录后导航](../artifacts/appworks-implementation-takeover/607523774-authenticated-browser.log)
 
-**2026-12-10 A 阶段正式应用地址回读。** 用获准账号经 `Base_AppSystemList@form` 按原应用键读取可见字段 `WebUrl`，完整结果为 `/apps/appworks`。交付提交 `607523774` 用 `window.location.origin` 解析相对路径，生产站点由部署侧确定。GitLab 环境页需要登录，匿名部署查询返回 401。个人菜单、首页和直链待正式环境验收，本次业务写入为零。正式登记回读和部署链路原记录留在本机 `artifacts/appworks-implementation-takeover/`。该候选的三项 SHA-256 如下。
+**2026-12-10 A 阶段正式应用地址回读。** 用获准账号经 `Base_AppSystemList@form` 按原应用键读取可见字段 `WebUrl`，完整结果为 `/apps/appworks`。交付提交 `607523774` 用 `window.location.origin` 解析相对路径，生产站点由部署侧确定。GitLab 环境页需要登录，匿名部署查询返回 401。个人菜单、首页和直链待正式环境验收，本次业务写入为零。正式登记回读和部署链路原记录留在本机 `artifacts/appworks-implementation-takeover/`。按[构建指纹](#appworks-build-digests)取该候选完整提交对应的一行。
 
-| 构建文件 | SHA-256 |
-| --- | --- |
-| `index.html` | `4d2942f45454d9c2783d6f1736188f08073e23f7dc3c78a933ee8478b83b6da3` |
-| `js/index-DLR7WSM-.js` | `71723be85bd838eec3f4cd6b746d039c4c52e78609f81cc8b3db61eda3dcf03c` |
-| `dts-class-model/manifest.json` | `3cc4af7253832917af87fe6b0e5b172ef1d69f7a4ec3799711d29ae8c8b8b765` |
+<a id="appworks-build-digests"></a>
+
+| 产品提交 | 入口 HTML | 主模块路径 | 主模块 | ClassModel 清单 | 文件数 | 引用数 | 整包 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `60752377430d17c85a56913d63cd85b3367079ce` | `4d2942f45454d9c2783d6f1736188f08073e23f7dc3c78a933ee8478b83b6da3` | `js/index-DLR7WSM-.js` | `71723be85bd838eec3f4cd6b746d039c4c52e78609f81cc8b3db61eda3dcf03c` | `3cc4af7253832917af87fe6b0e5b172ef1d69f7a4ec3799711d29ae8c8b8b765` | 2251 | 36 | `fd45e7f6766f60bba2ae27ea1e3da5384a46c9e1640bc440cf62428f917bc22d` |
+| `316902c10e5a96055c4656450ad10d0e384308e0` | `835d57f9fd98c1042e73423f5e5a53ff1ce8d9180124139f0948f44160b2386c` | `js/index-CDiHXcIN.js` | `6857ac78a9fa1208e087cc1566ac79faab474ddf3da90561ad4b4166e6c4375c` | `52e04e9552019db9fbbd1772babcfe0812d24346e3617422237a1f45431fb799` | 2328 | 39 | `1d39852f5500c8ef7db45deb8bb27010093e73b816fb5094e4fa6367626abf6b` |
+| `2271c0c9754aaa2d09d97ace4ef3ac1b3d2edc75` | `0ee39c5991edfddecacac8c0ead816802736f8c5a2a1db783a3a1b6081f605ad` | `js/index-GTIsqfHk.js` | `1e82028bbc7c2ba4c655983398a85a85f7a78f16c20fc376ac8ed43a80f6b800` | `91da552d043b9c19e054cfd03aa485ad9ed67480c530bdcc6c6e4825ed85c060` | 2328 | 39 | `a8b2f8466e99efd9b60dab8c70450888218cfed0606532d370ac808fccd80cc2` |
 
 **2026-12-09 候选及工作令收口对账。** 本地 `main` 和 `origin/main` 跟踪引用均为 `a64fd59d0`。74 个已跟踪修改、12 个未跟踪路径，暂存 0。已固化 82 个非笔记变更路径的当前 SHA-256 及原测试日志摘要。上述路径的文件时间未晚于 WO-10 全量日志，当时未留完整源码指纹，保留各日志原验收范围。本次复核沿用 WO-04 联接复验 12/12、WO-05 定版全量 14,543/14,543，保留 WO-06 定版 14,548/14,549 退出 1 和单项 1/1。WO-07 至 WO-10 本地出口均已记录。当前拟排的整表绑定范围须另行排定，A–F 实服按上表独立验收。[候选与日志指纹](../artifacts/appworks-implementation-takeover/g2-delivery-candidate-fingerprint.json)
 

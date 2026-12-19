@@ -84,26 +84,29 @@ F-2 的 AT-14 若原审批已确认但成功回调失败，保留原回执，获
 
 | 留存证据 | 可确认的范围 |
 | --- | --- |
-| 三远端原引用及候选文件 | 留存三次远端回读对应 `607523774`。本地三项原字节、2,251 文件整包和 36 个 HTML 入口引用可独立复算。其他候选用发布方确认的原版本及配套指纹。 [原 Git 交付](data-space-retirement-ledger.md#工作包矩阵g2-本地范围已确认) |
+| 三远端原引用及候选文件 | 按[实施台账的构建指纹](data-space-retirement-ledger.md#appworks-build-digests)选完整产品提交。Git 交付、构建字节相符、在服版本和本人可进入分别取证。 |
 | 原目录及个人入口 | 2026-12-10 从正式 `Base_AppSystemList@form` 按原应用键读到 `WebUrl=/apps/appworks`，只签该次正式登记读取。`607523774` 的首页、直链、授权撤下及错误主场景路径来自隔离浏览器，实服业务请求为零。留存 `WebUrl` 的 `appworks` 与同次获准登记的应用正式键不同，前端原生路由会按路径段精确查项目。发布方给正式入口到原项目的映射和获准原直链。个人菜单、实际主场景及首笔业务查询依同部署另取证。 [目录证据](data-space-retirement-ledger.md#appworks-formal-acceptance-resume) · [同一人入口对账](https://github.com/LMSpark/spark-view-vue/blob/8a21ca4c7540e838ef8d77d273131dfc6eb304cb/notes/02-01-plan-appworks-functional-requirements-optimization-enterprise-entry.md#3-a-的菜单首页直链对账) |
 | 较早的 HR 原入口复验 | `9da1d5841` 本机静态构建转发正式认证、目录、个人导航及模型元数据，并核原测试项目、节点和场景。业务行请求在转发前拦截，业务行读取及写入为零。此证据限该候选和获准范围。 [HR 原入口留存](https://github.com/LMSpark/spark-view-vue/blob/eee6bd5de4faf17bbc122b2790de3fa8b65a520b/notes/plan-responsibility-based-directory-layout.md#2026-12-06-c-人力资源原入口实服复验) |
 | 历史同路径的 HTTP 200 | 留存两次可读取的响应中，入口 HTML 与实际引用的 JS 字节均不匹配；清单地址返回与入口同摘要的 `text/html`，构建身份缺失。源记录只支持既有站点行为，当前正式站点及生效部署仍待发布方确认。 |
 
 正式接续需要发布方在同一部署记录中给出生效站点、部署标识、对应产物身份及获准原应用入口。在同一在服基线上逐项核原字节和该入口实际加载资源。若两个项目共用同一构建且资源指纹一致，仍须按发布方映射核最终应用地址及实际项目键。只在同一原项目使用获准菜单、业务首页和原直链取实际主场景与首笔正式查询。
 
-在主仓运行。下面的工具固定核验 `607523774`，预期 SHA-256、文件数和入口引用数来自唯一实施台账。发布方确认正式站点和在服版本后，可比对获准取得的同版原字节。保留 HTML 实际引用的路径。在服版本不同时，从发布方取得该版本对应的可信产物、指纹及验收依据。旧指纹与另一版本的差异只用于定位比错版本。
+在主仓运行。发布方确认生效站点、构建标识和对应产品提交后，将同一次部署取得的原字节按实际相对路径放在独立目录。脚本只读台账。未登记、同提交存在多份构建或指纹不全时，先由发布方补齐可追溯的版本映射。绝不能按待验目录反填预期值，也不能拿本地文件补足在服样本。
 
-在命令中把 `$packageRoot` 填为获准取得的同版产物目录。仅取得三个入口文件时把 `$mode` 设为空字符串，结果只覆盖这三项。有完整部署包时用 `--full`，核完整相对路径及每个文件原字节。回放留存构建用 `--self-test`，同时核完整包，检查入口缺失、清单变动、入口 HTML 回落到清单地址和动态文件替换四个内存反例。命令只读取本地材料，不生成临时文件。
+把 `$packageRoot` 设为获准取得的产物目录，`$revision` 设为表中 40 位产品提交。仅取得入口 HTML、主模块和 ClassModel 清单时将 `$mode` 设为空字符串，只验这三项。有完整包时用 `--full`，核文件总数、入口引用及整包原字节。留存构建用 `--self-test`，在整包核验后模拟入口缺失、清单变动、清单返回入口 HTML、替换非入口脚本。命令只读本地材料，不生成临时文件。
+
+历史回查时，`607523774` 留存目录只保留 418 个独有文件。按清理提交 `9ebd807acf21d1b12e6e196d94bd0fcf4702367e` 的 `AppWorks-ClassModel-Projection-V1` 和 `AppWorks-Mapped-Copies-V1` 映射恢复 1,824 份模型文件和 9 份其他文件，逐组核原路径、换行和摘要。残包不能通过整包核验。第 1216 批构建的压缩原件见[第 1219 批](data-space-retirement-ledger.md#appworks-runtime-1219)。
 
 正式响应采样的证据范围限于实际记录的资源。记录文档的最终应用地址和实际应用键，逐资源记请求 URL、重定向后的最终地址、发布方批准的资源来源、状态、响应类型及浏览器实际接纳。指纹用解压后的字节，不做字符集或换行替换。按可信同版产物对账预加载和动态文件。另取相同字节但资源类型错误或浏览器拒收的反例。路由未实际请求 ClassModel 清单时单列指纹探测，实际模型采用沿具体下游证明。SPA 回退到 HTML 的资源响应、跨构建缓存或实际未加载的脚本均须定位后再验。三项和整包分别登记，菜单与数据权限仍在获准入口独立取证。
 
 ```powershell
-$leaf = 'notes/07-04-plan-appworks-functional-requirements-optimization-blocked-evidence-recovery.md'
+$leaf = 'notes/formal-acceptance-recovery.md'
 $packageRoot = '<获准的同版产物目录>'
+$revision = '<台账内的完整产品提交>'
 $mode = '--full'
-$artifactArgs = @((Resolve-Path -LiteralPath $packageRoot -ErrorAction Stop).Path)
+$artifactArgs = @((Resolve-Path -LiteralPath $packageRoot -ErrorAction Stop).Path, $revision)
 if ($mode) { $artifactArgs += $mode }
-$document = Get-Content -LiteralPath $leaf -Raw -Encoding UTF8
+$document = Get-Content -LiteralPath $leaf -Raw -Encoding UTF8 -ErrorAction Stop
 $check = [regex]::Match($document, '(?ms)^\x60\x60\x60js\r?\n(?<source>.*?)\r?\n^\x60\x60\x60[ \t]*\r?$')
 if (-not $check.Success) { throw '未找到产物核验代码' }
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
@@ -114,33 +117,49 @@ exit $LASTEXITCODE
 ```js
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {existsSync, readFileSync, readdirSync} from 'node:fs';
+import {lstatSync, readFileSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
 
-const [packageRoot, mode, ...extra] = process.argv.slice(2);
-assert(packageRoot && extra.length === 0 && [undefined, '--full', '--self-test'].includes(mode),
-  '用法：产物目录 [--full | --self-test]');
+const [packageRoot, revision, mode, ...extra] = process.argv.slice(2);
+assert(packageRoot && /^[0-9a-f]{40}$/u.test(revision) && extra.length === 0 &&
+  [undefined, '--full', '--self-test'].includes(mode), '用法：产物目录 完整产品提交 [--full | --self-test]');
 const ledger = readFileSync('notes/data-space-retirement-ledger.md', 'utf8').replace(/\r\n/g, '\n');
-const marker = '该候选的三项 SHA-256 如下。';
-const context = ledger.split(marker);
-assert(context.length === 2 && context[0].split('\n').at(-1).includes('607523774'),
-  '台账缺 607523774 的独立三项指纹');
-const section = context[1].split(/\n\n\*\*/u, 1)[0];
-const expected = [...section.matchAll(/^\| \x60(index\.html|js\/index-[\w-]+\.js|dts-class-model\/manifest\.json)\x60 \| \x60([a-f0-9]{64})\x60 \|$/gmu)];
-const paths = expected.map(([, name]) => name);
-assert(paths.length === 3 && paths.includes('index.html') && paths.includes('dts-class-model/manifest.json') &&
-  paths.filter(name => name.startsWith('js/')).length === 1, '台账未给全三个产物');
+const sections = ledger.split('<a id="appworks-build-digests"></a>\n\n');
+assert.equal(sections.length, 2, '台账应有且仅有一张构建指纹表');
+const table = sections[1].split('\n\n', 1)[0].split('\n');
+assert.equal(table[0], '| 产品提交 | 入口 HTML | 主模块路径 | 主模块 | ClassModel 清单 | 文件数 | 引用数 | 整包 |', '构建指纹列发生变化');
+const rows = table.slice(2).map(line =>
+  line.split('|').slice(1, -1).map(field => field.trim().replace(/^\x60([^\x60]+)\x60$/u, '$1')));
+const matches = rows.filter(row => row[0] === revision);
+assert.equal(matches.length, 1, '指定产品提交未登记或存在多个构建，须先核对发布映射');
+const [record] = matches;
+const [, htmlHash, mainFile, jsHash, manifestHash, fileCount, referenceCount, referenceDigest] = record;
+assert(record.length === 8 && /^js\/index-[\w-]+\.js$/u.test(mainFile) &&
+  [htmlHash, jsHash, manifestHash, referenceDigest].every(x => /^[0-9a-f]{64}$/u.test(x)) &&
+  [fileCount, referenceCount].every(x => /^[1-9]\d*$/u.test(x)), '该版本的台账指纹不完整');
+const expected = [['index.html', htmlHash], [mainFile, jsHash], ['dts-class-model/manifest.json', manifestHash]];
+const paths = expected.map(([name]) => name);
+assert(lstatSync(packageRoot).isDirectory(), '产物根目录必须是普通目录');
 const originals = new Map(paths.map(name => {
+  const parts = name.split('/');
+  if (parts.length > 1) {
+    const dir = lstatSync(join(packageRoot, parts[0]), {throwIfNoEntry: false});
+    if (!dir) return [name, undefined];
+    assert(dir.isDirectory(), '非普通目录 ' + parts[0]);
+  }
   const file = join(packageRoot, name);
-  return [name, existsSync(file) ? readFileSync(file) : undefined];
+  const info = lstatSync(file, {throwIfNoEntry: false});
+  if (info) assert(info.isFile(), '非普通产物文件 ' + name);
+  return [name, info ? readFileSync(file) : undefined];
 }));
+console.log('对照产品提交 ' + revision);
 
 function digest(bytes) {
   return createHash('sha256').update(bytes).digest();
 }
 
 function compare(read) {
-  return expected.map(([, name, sha]) => {
+  return expected.map(([name, sha]) => {
     const bytes = read(name);
     if (bytes === undefined) return {name, status: 'missing'};
     return {name, status: digest(bytes).toString('hex') === sha ? 'match' : 'mismatch'};
@@ -178,17 +197,16 @@ function bundleDigest(assets) {
 const results = compare(name => originals.get(name));
 for (const {name, status} of results) console.log(name + ' ' + status);
 assert(results.every(result => result.status === 'match'), '缺文件或指纹不一致，待核对应部署版本');
+const html = originals.get('index.html').toString('utf8');
+const modules = [...html.matchAll(/<script\b[^>]*\bsrc="\/([^"]+)"/gu)].map(([, name]) => name);
+assert(modules.includes(mainFile), 'HTML 未引用登记的主模块');
 if (mode === undefined) console.log('入口三项匹配');
 
 if (mode !== undefined) {
-  const bundle = ledger.match(/^\*\*2026-12-09 A 阶段交付提交的本地产物复核。\*\*[^\r\n]*?共 ([\d,]+) 个文件，(\d+) 个入口资源引用完整[^\r\n]*?产物 SHA-256 为 \x60([a-f0-9]{64})\x60/mu);
-  assert(bundle && bundle[0].includes('607523774'), '台账缺此构建的整包依据');
-  const [, fileCount, referenceCount, referenceDigest] = bundle;
   const names = listFiles();
   assert.equal(new Set(names.map(name => name.toLowerCase())).size, names.length, '大小写不唯一');
-  assert.equal(names.length, Number(fileCount.replaceAll(',', '')), '完整包文件数不一致');
+  assert.equal(names.length, Number(fileCount), '完整包文件数不一致');
   const assets = new Map(names.map(name => [name, digest(readFileSync(join(packageRoot, name)))]));
-  const html = originals.get('index.html').toString('utf8');
   const references = [...html.matchAll(/(?:src|href)="\/([^"]+)"/gu)].map(([, name]) => name);
   assert.equal(references.length, Number(referenceCount), 'HTML 入口引用数不一致');
   assert(references.every(name => assets.has(name)), 'HTML 引用缺失');
@@ -203,14 +221,14 @@ if (mode !== undefined) {
     assert.equal(mixed.find(result => result.name === 'dts-class-model/manifest.json')?.status, 'mismatch');
     const fallback = compare(name => name === 'dts-class-model/manifest.json' ? originals.get('index.html') : originals.get(name));
     assert.equal(fallback.find(result => result.name === 'dts-class-model/manifest.json')?.status, 'mismatch');
-    const lazy = names.find(name => /^js\/hr-workbench-page-[\w-]+\.js$/u.test(name));
+    const lazy = names.find(name => name.startsWith('js/') && name.endsWith('.js') && !references.includes(name) && !paths.includes(name));
     assert(lazy && !references.includes(lazy) && !paths.includes(lazy), '缺少待测动态文件');
     const replacement = Buffer.concat([readFileSync(join(packageRoot, lazy)), Buffer.from('\n')]);
     const changed = new Map(assets).set(lazy, digest(replacement));
     assert(compare(name => name === lazy ? replacement : originals.get(name))
       .every(result => result.status === 'match'));
     assert.notEqual(bundleDigest(changed), referenceDigest);
-    console.log('四种内存反例通过；清单返回入口 HTML 时拒绝，替换动态文件时三项匹配、整包拒绝');
+    console.log('四项反例通过。清单返回入口 HTML 会被拒绝，替换非入口脚本也无法通过整包核对');
   }
 }
 ```

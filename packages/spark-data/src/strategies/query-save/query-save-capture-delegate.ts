@@ -6,7 +6,7 @@
  * AI用途：比较派发前后的行键、变化签名与原查询基线，定位后续输入被误纳入提交的原因。
  */
 
-import {sameQuerySaveValue} from '../../query/query-save-value'
+import {assertFiniteSaveRow, sameQuerySaveValue} from '../../query/query-save-value'
 import { saveRecoveryDigest } from '../../core/save-recovery-evidence'
 import { dataRowFromPartial } from '../../data-view/data-view-rows'
 import type { DataRow } from '../../types'
@@ -38,7 +38,7 @@ export class QuerySaveCaptureDelegate {
       [...rowIds].filter(id => selected === undefined || selected.has(id)).map(id => {
         const row = deleted ? this.host.dirtyTracking().getPendingDeleteSnapshot(id) : this.host.getRowById(id)
         if (row === null || row === undefined) throw new Error(`DATA_VIEW_SAVE_ROW: 未找到待提交行 ${String(id)}`)
-        return { id, row: dataRowFromPartial(this.host.stripComputedColumns(structuredClone(row))) }
+        return { id, row: this.captureRow(row, deleted) }
       })
     const added = capture(this.host.dirtyTracking().pendingCreateIds)
     const changed = capture(this.host.dirtyTracking().dirtyRowIds).filter(item => {
@@ -270,7 +270,7 @@ export class QuerySaveCaptureDelegate {
       const current = this.host.getRowById(id)
       if (current === null) throw new Error(`DATA_VIEW_SAVE_ROW: 未找到待提交行 ${String(id)}`)
       const overlay = input.includeEditingRows ? editingDelegate.getEditingPatchForOverlay(id) : undefined
-      return dataRowFromPartial(this.host.stripComputedColumns(structuredClone({ ...current, ...overlay })))
+      return this.captureRow({ ...current, ...overlay }, false)
     }
     const added = addedIds.map(id => ({ id, row: rowFor(id) }))
     const changed = [...changedIds].filter(id => !this.host.dirtyTracking().pendingCreateIds.has(id) && !deletedIds.has(id))
@@ -280,6 +280,13 @@ export class QuerySaveCaptureDelegate {
       return row === undefined ? [] : [{ id, row: dataRowFromPartial(structuredClone(row)) }]
     })
     return { context, added, changed, deleted }
+  }
+
+  /** 预检与实际捕获在比较差异前检查提交值，删除仍沿用原查询快照。 */
+  private captureRow(source: DataRow, deleted: boolean): DataRow {
+    const row = dataRowFromPartial(this.host.stripComputedColumns(structuredClone(source)))
+    if (!deleted && this.requiresQuerySaveRowRecovery) assertFiniteSaveRow(row)
+    return row
   }
 
   querySaveKey(context: DataViewQueryResult, row: DataViewQueryRow): string {

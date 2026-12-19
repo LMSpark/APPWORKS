@@ -857,3 +857,34 @@ it('切企重开同键工单，缺设备编辑视图仍可用详情，旧装配�
     expect(second.destroyed).toBe(true)
   }finally{release();await old;a.page.dispose()}
 })
+
+it('工单原查询拒绝无法原样传输的分派值，修正后仅派发一次', async () => {
+  const http = new TicketHttp()
+  const api = activeApi(http)
+  enterSecondTenant(api)
+  const runtime = api.dataSpace.runtime
+  const context = await runtime.query(model)
+  const assign = (assignee: unknown) => runtime.save({changes: [{identity: model, context,
+    changes: {changed: [{rowid: 'K', assignee}]}}]})
+  expect(() => context.buildSaveRequest({added: [{assignee: [NaN]}]})).toThrow('DATA_VIEW_SAVE_NON_FINITE')
+  expect(context.prepareSaveChanges({changed: [{rowid: 'K', assignee: null}]}).changed).toEqual([{rowid: 'K', assignee: null}])
+  expect(context.prepareSaveChanges({added: [{amount: 0, active: false}]}).added).toEqual([{amount: 0, active: false}])
+  await expect(assign(Infinity)).rejects.toThrow('DATA_VIEW_SAVE_NON_FINITE')
+  await expect(assign({ids: [-Infinity]})).rejects.toThrow('DATA_VIEW_SAVE_NON_FINITE')
+  expect(http.saveRequests).toHaveLength(0)
+  const receipts = await assign('worker')
+  expect(receipts[0]?.context.rows).toEqual([{rowid: 'K', assignee: 'worker'}])
+  expect(http.saveRequests).toHaveLength(1)
+})
+
+it('原值为 null 时不丢弃嵌套溢出差异，也不夹带同笔有效更新', async () => {
+  const http = new DataSpaceFixtureHttpClient()
+  const runtime = activeApi(http).dataSpace.runtime
+  http.queryResults = [{primaryKeyField: 'rowid', data: {Count: 1, Items: [{rowid: 'K', amount: [null], status: 'open',
+    lingma_sys_key: 'fixture', lingma_sys_params: {e: ['amount', 'status'], d: false}}]}}]
+  const context = await runtime.query(model)
+  const changes = {changed: [{rowid: 'K', amount: [NaN], status: 'closed'}]}
+  await expect(runtime.save({changes: [{identity: model, context, changes}]})).rejects.toThrow('DATA_VIEW_SAVE_NON_FINITE')
+  expect(http.saveRequests).toHaveLength(0)
+  expect(runtime.hasUnconfirmedSave(context)).toBe(false)
+})

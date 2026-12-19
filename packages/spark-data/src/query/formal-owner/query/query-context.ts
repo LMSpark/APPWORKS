@@ -4,7 +4,7 @@
  * 边界：消费者不能替换凭据；保存回执创建独立基线，_pk 不提交。
  * AI用途：从实际查询行消费权限并构造可验证的保存请求。
  */
-import {sameQuerySaveValue} from '../../query-save-value'
+import {assertFiniteSaveRow, sameQuerySaveValue} from '../../query-save-value'
 import type { DataViewNewRowIdentity } from '../../../data-view/data-view'
 import { canonicalSaveRecoveryValue, saveRecoveryDigest } from '../../../core/save-recovery-evidence'
 import type { DataColumn } from '../../../types'
@@ -781,6 +781,9 @@ export class DataSpaceQueryContext {
   public buildSaveRequest(changes: DataSpaceSaveChanges): DataSpaceSaveRequest[] {
     this.assertCurrent()
     this.assertModelSaveAllowed(changes)
+    // 先由运行 owner 判定是否只核验原批，只有新写入才在封包前拒绝非法值。
+    changes.added?.forEach(assertFiniteSaveRow)
+    changes.changed?.forEach(assertFiniteSaveRow)
     this.captureSaveRecovery(changes)
     const order = Object.hasOwn(changes, 'actionOrder') ? snapshotDataSpaceSaveActionOrder(changes.actionOrder) : undefined
     const added = (changes.added ?? []).map(row => this.prepareSaveRow(row, 'add'))

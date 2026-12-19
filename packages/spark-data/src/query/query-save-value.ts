@@ -8,8 +8,30 @@
 export function sameQuerySaveValue(left: unknown, right: unknown): boolean {
   if (Object.is(left, right)) return true
   try {
-    return JSON.stringify(left) === JSON.stringify(right)
+    return JSON.stringify(left, finiteJsonValue) === JSON.stringify(right, finiteJsonValue)
   } catch {
     return false
+  }
+}
+
+/** 比较时保留无效候选差异，让原批核验先决定是否允许新写入。 */
+function finiteJsonValue(field: string, value: unknown): unknown {
+  if (typeof value === 'number' && !Number.isFinite(value)) {
+    throw new Error(`DATA_VIEW_SAVE_NON_FINITE: ${field} 包含不能提交的非有限数`)
+  }
+  return value
+}
+
+/** 保存前检查原生字段及嵌套 JSON，避免非有限数序列化成 null 后误清空或漏报变化。 */
+export function assertFiniteSaveRow(row: Readonly<Record<string, unknown>>): void {
+  const seen = new WeakSet<object>()
+  const check = (value: unknown, field: string): void => {
+    finiteJsonValue(field, value)
+    if (value === null || typeof value !== 'object' || seen.has(value)) return
+    seen.add(value)
+    for (const child of Object.values(value)) check(child, field)
+  }
+  for (const [field, value] of Object.entries(row)) {
+    if (field !== '_pk' && !field.startsWith('lingma_sys_')) check(value, field)
   }
 }

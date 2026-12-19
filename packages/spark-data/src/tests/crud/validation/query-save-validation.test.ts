@@ -1015,3 +1015,19 @@ it('ordinary receipt verification keeps the unsent branch pending', async () => 
     f.dataSet.destroy()
   }
 })
+
+it('rejects non-finite edits before either owner writes and retains the batch for correction', async () => {
+  const f = await resourceOwners(undefined, true)
+  try {
+    f.items.updateEditingValue('1', 'title', 'first')
+    f.orders.dataTable!.columns.find(column => column.name === 'title')!.type = 'json'
+    f.orders.updateEditingValue('1', 'title', {amounts: [0, Number.NaN]})
+    await expect(f.dataSet.saveChanges()).rejects.toThrow('DATA_VIEW_SAVE_NON_FINITE')
+    expect(f.batches).toEqual([])
+    expect(f.items.getEditingRow('1')?.['title']).toBe('first')
+    expect(f.orders.getEditingRow('1')?.['title']).toEqual({amounts: [0, Number.NaN]})
+    f.orders.updateEditingValue('1', 'title', 'corrected')
+    expect((await f.dataSet.saveChanges()).success).toBe(true)
+    expect(f.batches).toEqual([['Items'], ['Orders']])
+  } finally {f.dataSet.destroy()}
+})

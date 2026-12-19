@@ -40,6 +40,8 @@
 
 2026-12-19 第 1198 批（03-04-05-02-03，本地）。[级联输入](../../packages/spark-data/src/strategies/cascade/query-cascade-inputs.ts#L163)在改写活动配置前与 GetInputParam 共用 [JSON 值校验](../../packages/spark-data/src/query/filter/data-view-filter.ts#L326)。[包内反例](../../packages/spark-data/src/tests/query-input-cascade.test.ts#L328)验证嵌套数值溢出或原生单键无穷大时，保留原参数且不发请求，修正后保留 0、false、null。[订单查询](../../tests/runtime/data-space/formal-owner/data-space-view-input.test.ts#L87)核对恢复后的筛选常量和调用参数均为数值 0。HTTP 为夹具，未核实服。
 
+2026-12-19 第 1199 批（03-04-05-02-04，本地）。[实体预检与捕获](../../packages/spark-data/src/strategies/query-save/query-save-capture-delegate.ts#L286)和[原查询封包](../../packages/spark-data/src/query/formal-owner/query/query-context.ts#L785)在比较差异或派发前[检查非有限数](../../packages/spark-data/src/query/query-save-value.ts#L26)，避免误清空或漏报变化。[两个执行方](../../packages/spark-data/src/tests/crud/validation/query-save-validation.test.ts#L1019)遇订单嵌套 NaN 均未写，保留草稿，修正后分别提交。[工单分派](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L861)拒绝正负无穷大，新增和修改保留合法 0、false 和显式 null，修正后按原键只发一次。数组原值 `[null]` 换成 `[NaN]` 时不漏报差异，阻止同行其他列单独派发。普通实体缺权限载荷的语义仍待服务方确认。
+
 ## 验收标准
 
 2026-12-19 第 1197 批（03-04-05-02-02，本地）。[正式数组绑定](../../packages/spark-data/src/query/formal-owner/request/runtime-api.ts#L248)先核数组内容是否提供，再登记模型。[数组查询工厂](../../packages/spark-data/src/query/formal-owner/request/runtime-api.ts#L873)按绑定时的原行和字段投影创建各命名视图的只读查询。已有显式投影继续生效。[包内对照](../../packages/spark-data/src/tests/data-view/query/data-view-array-query.test.ts#L95)绑定后修改行数、值和字段输出标记，后加视图仍只读原行和原字段，默认视图不接收其结果。[订单详情](../../tests/runtime/data-space/formal-owner/data-space-model-alias.test.ts#L741)验证缺少内容后可纠正、同键原值、别名、禁止新增及切域失效。未据此认定企业正式资源权限。

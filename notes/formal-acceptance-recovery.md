@@ -107,7 +107,7 @@ F-2 的 AT-14 若原审批已确认但成功回调失败，保留原回执，获
 在主仓根目录运行。示例为本次留存包，正式对照须换成发布方确认过的产品提交和相应目录。模板命令只向标准输出打印 JSON。
 
 ```powershell
-$revision = '518cc1448cd6be078b775880d9411666d1f4003d'
+$revision = 'c06fc6ced99d575693c3f3af955fc2af762cd024'
 node tools/verify-appworks-delivery.mjs .\dist $revision
 node tools/verify-appworks-delivery.mjs .\dist $revision --full
 node tools/verify-appworks-delivery.mjs .\dist $revision --self-test

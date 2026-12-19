@@ -1,7 +1,8 @@
 // @vitest-environment node
 import {afterEach,expect,it,vi} from 'vitest'
 import {DataSet,bindDataSetCommandSubmit,bindDataSetReadonlyCommandQuery} from '@spark-appworks/spark-data'
-import { LowcodeApiError, PlatformAuthResource } from '@/platform-adapters/api'
+import { LowcodeApi, LowcodeApiError, PlatformAuthResource } from '@/platform-adapters/api'
+import {HttpClientBase, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
 
 const command=(resourceId:string,fields:readonly string[])=>({resourceType:'command',resourceId,
  columns:[{name:'commandId',type:'string',isPrimaryKey:true},...fields.map(name=>({name,type:'string'}))],
@@ -10,8 +11,9 @@ const R=PlatformAuthResource.resources
 const sets:DataSet[]=[]
 afterEach(()=>sets.splice(0).forEach(ds=>ds.destroy()))
 
-function fixture(assertCurrent: () => void = () => undefined){
+function fixture(assertCurrent: () => void = () => undefined, api?: LowcodeApi){
  const platform={
+  captureAuthenticationScope:()=>()=>true,
   login:vi.fn(async()=>({})),
   listEnterprises:vi.fn(async()=>[{id:'E1',name:'领码科技',shortName:'lingma',shortCode:'LM'}]),
   registerUser:vi.fn(async()=>({raw:{id:'U1'}})),
@@ -27,7 +29,7 @@ function fixture(assertCurrent: () => void = () => undefined){
   VerificationCodeRequest:command(R.verificationCode,['enterpriseName','channel','account','scene','outcome']),
  }})
  sets.push(ds)
- const resource=new PlatformAuthResource({platform,assertCurrent})
+ const resource=new PlatformAuthResource({platform:api?.platform ?? platform,assertCurrent})
  const view=(name:string)=>{const found=ds.getView(name);if(!found)throw Error(name);return found}
  bindDataSetReadonlyCommandQuery(view('EnterpriseCatalog'),resource.enterpriseCatalog(view('EnterpriseCatalog')))
  bindDataSetCommandSubmit(view('LoginRequest'),resource.login(view('LoginRequest')))
@@ -125,4 +127,104 @@ it('sends verification codes repeatedly with the declared scene',async()=>{
  for(let attempt=0;attempt<2;attempt++)await (await f.add('VerificationCodeRequest',{enterpriseName:'lingma',channel:'EMAIL',account:'a@example.com',scene:'REGISTER'})).save()
  expect(f.platform.sendVerificationCode).toHaveBeenCalledTimes(2)
  expect(f.platform.sendVerificationCode).toHaveBeenLastCalledWith({enterpriseName:'lingma',channel:'EMAIL',account:'a@example.com',scene:'REGISTER'})
+})
+
+/** 只在内存中排定回执次序，走正式门面与命令提交，禁止其他请求。 */
+class RegistrationHttp extends HttpClientBase {
+  readonly replies: unknown[] = []
+  readonly requests: string[] = []
+  protected override async executeRequest(config: RequestConfig): Promise<HttpResponse<unknown>> {
+    this.requests.push(config.url)
+    if (!this.replies.length) throw Error('Unexpected authentication request')
+    return {data: await this.replies.shift(), status: 200, statusText: 'OK', headers: {}}
+  }
+}
+
+function loginReply(account: string, membership: Record<string, unknown> = {EntId:'E2'}) {
+  return {Code:200,Result:{token:'fixture',refreshToken:'fixture-refresh',expire:Date.now()+60000,refreshExpire:Date.now()+120000,
+    userinfo:{ROWID:`user-${account}`,LoginName:account,...membership},entinfo:{rowid:'E2',ShortName:'Next'}}}
+}
+
+/** 与浏览器使用同一存储合同，先证明后继应用确已选中，再让旧操作返回。 */
+function registrationApi(http: RegistrationHttp) {
+  const data = new Map<string, string>()
+  return new LowcodeApi({http, sessionStorage: {
+    getItem: key => data.get(key) ?? null,
+    setItem: (key, value) => {data.set(key, value)},
+    removeItem: key => {data.delete(key)},
+  }})
+}
+
+const nextLogin = {enterpriseName:'Next',account:'next',password:'fixture'}
+const selected = {application:{id:'app-next',name:'Next',enterpriseId:'E2'},navigationRootId:'root-next'}
+
+it.each(registrationCases)('preserves the newer login and application when $table returns late',async({table,input})=>{
+  const http=new RegistrationHttp(), api=registrationApi(http)
+  let release!:()=>void
+  const response=new Promise<void>(resolve=>{release=resolve})
+  http.replies.push(response.then(()=>({Code:200,Result:{accepted:true}})),loginReply('next'),loginReply('older'))
+  const {target,id,save}=await fixture(undefined,api).add(table,input)
+  const pending=save()
+  await vi.waitFor(()=>expect(http.requests).toHaveLength(1))
+  const current=await api.platform.login(nextLogin)
+  api.application.save(selected)
+  expect(api.application.get()).toMatchObject(selected)
+  release()
+  const result=await pending
+  expect(result.success).toBe(true)
+  expect.soft(api.session.get()).toBe(current)
+  expect.soft(api.application.get()).toMatchObject(selected)
+  expect.soft(http.requests).toHaveLength(2)
+  expect(target.rows.find(r=>target.getPkKey(r)===id)).toMatchObject({outcome:'registered',message:expect.stringContaining('登录状态已变化')})
+})
+
+it.each(registrationCases)('does not resume automatic login after logout while $table is pending',async({table,input})=>{
+  const http=new RegistrationHttp(), api=registrationApi(http)
+  let release!:()=>void
+  const response=new Promise<void>(resolve=>{release=resolve})
+  http.replies.push(response.then(()=>({Code:200,Result:{accepted:true}})),loginReply('older'))
+  const {target,id,save}=await fixture(undefined,api).add(table,input)
+  const pending=save()
+  await vi.waitFor(()=>expect(http.requests).toHaveLength(1))
+  await api.platform.logout()
+  release()
+  expect((await pending).success).toBe(true)
+  expect(api.session.get()).toBeNull()
+  expect(http.requests).toHaveLength(1)
+  expect(target.rows.find(r=>target.getPkKey(r)===id)).toMatchObject({outcome:'registered'})
+})
+
+it.each([{EntId:'other'}, {EntId:' E2 '}, {EntId:42}])('rejects incompatible membership $EntId before replacing the current application',async membership=>{
+  const http=new RegistrationHttp(), api=registrationApi(http)
+  http.replies.push(loginReply('next',{}),loginReply('invalid',membership))
+  const current=await api.platform.login(nextLogin)
+  api.application.save(selected)
+  expect(api.application.get()).toMatchObject(selected)
+  await expect(api.platform.login({...nextLogin,account:'invalid'})).rejects.toThrow(/企业|EntId/)
+  expect(api.session.get()).toBe(current)
+  expect(api.application.get()).toMatchObject(selected)
+})
+
+it.each(registrationCases)('keeps missing or negative $table receipts pending without automatic login',async({table,input})=>{
+  for(const raw of [false,null,undefined,'  ',{},[]]){
+    const http=new RegistrationHttp(), api=registrationApi(http)
+    http.replies.push({Code:200,Result:raw},loginReply('unexpected'))
+    const {target,id,save}=await fixture(undefined,api).add(table,input)
+    await expect(save()).rejects.toThrow('结果未知')
+    expect(target.hasUnconfirmedSaveFor([id])).toBe(true)
+    await expect(save()).rejects.toThrow('仍未确认')
+    expect(http.requests).toHaveLength(1)
+    expect(api.session.get()).toBeNull()
+  }
+})
+
+it.each(registrationCases)('does not resend $table on an overflowed response code',async({table,input})=>{
+  const http=new RegistrationHttp(), api=registrationApi(http)
+  http.replies.push(JSON.parse('{"Code":1e400,"Message":"rejected"}'))
+  const {target,id,save}=await fixture(undefined,api).add(table,input)
+  await expect(save()).rejects.toThrow('结果未知')
+  expect(target.hasUnconfirmedSaveFor([id])).toBe(true)
+  await expect(save()).rejects.toThrow('仍未确认')
+  expect(http.requests).toHaveLength(1)
+  expect(api.session.get()).toBeNull()
 })

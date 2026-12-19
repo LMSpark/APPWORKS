@@ -11,10 +11,11 @@ import {FieldSelect, FieldText, PAGE_SERVICE, RendererButton, RendererDrawer, Sp
 import LoginView from '@/views/platform/LoginView.vue'
 
 const state = vi.hoisted(() => ({
+  captureAuthenticationScope: vi.fn(() => (): boolean => true),
   login: vi.fn(async (_credentials: unknown) => ({})),
   listEnterprises: vi.fn(async () => [{id: 'E1', name: '领码科技', shortName: 'lingma', shortCode: 'LM'}]),
-  registerUser: vi.fn(async (_input: unknown) => ({})),
-  registerEnterprise: vi.fn(async (_input: unknown) => ({})),
+  registerUser: vi.fn(async (_input: unknown) => ({raw: {userId: 'U1'}})),
+  registerEnterprise: vi.fn(async (_input: unknown) => ({raw: {rowid: 'E1'}})),
   sendVerificationCode: vi.fn(async (_request: unknown) => undefined),
   reload: vi.fn(async () => undefined),
   landing: vi.fn(async (): Promise<void | (() => boolean)> => undefined),
@@ -277,6 +278,22 @@ describe('LoginView on the public login scenario', () => {
       expect.stringContaining('企业开通状态请向平台核实'), 'warning'))
     expect(state.registerEnterprise).toHaveBeenCalledOnce()
     expect(state.login).toHaveBeenCalledOnce()
+  })
+
+  it('shows the tenant receipt without navigating when a newer login takes over', async () => {
+    let current = true
+    state.captureAuthenticationScope.mockImplementationOnce(() => () => current)
+    state.registerEnterprise.mockImplementationOnce(async () => {
+      current = false
+      return {raw: {rowid: 'E1'}}
+    })
+    const {f} = await submitTenant()
+    await vi.waitFor(() => expect(f.pageService.showMessage).toHaveBeenCalledWith(
+      expect.stringContaining('登录状态已变化'), 'warning'))
+    expect(state.registerEnterprise).toHaveBeenCalledOnce()
+    expect(state.login).not.toHaveBeenCalled()
+    expect(state.landing).not.toHaveBeenCalled()
+    expect(f.wrapper.findAllComponents(RendererDrawer)).toHaveLength(0)
   })
 
   it('keeps the tenant drawer open after an explicit rejection with the non-secret inputs and an empty password', async () => {

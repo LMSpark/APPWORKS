@@ -45,7 +45,7 @@ AI用途：需要理解 json tree editor 的实际渲染结构、slot/toolbar/�
 
     <div v-if="parseError" class="vxe-json-tree-editor__notice vxe-json-tree-editor__notice--warning">
       {{ parseError }}
-      <el-input :model-value="repairText" type="textarea" :rows="6" data-json-repair-input aria-label="JSON 原文修复"
+      <el-input v-if="typeof effectiveFieldInput === 'string'" :model-value="repairText" type="textarea" :rows="6" data-json-repair-input aria-label="JSON 原文修复"
         :readonly="!canRepairText" @update:model-value="repairHandlers.input" />
       <div v-if="canRepairText" class="vxe-json-tree-editor__toolbar-actions">
         <el-button size="small" @click="repairHandlers.apply">应用修复</el-button>
@@ -133,7 +133,8 @@ AI用途：需要理解 json tree editor 的实际渲染结构、slot/toolbar/�
               </template>
               <el-input-number
                 v-else-if="row.type === 'number' && isRowActive(row)"
-                :model-value="row.numberValue ?? 0"
+                :model-value="row.numberValue"
+                :value-on-clear="row.numberValue"
                 size="small"
                 controls-position="right"
                 :disabled="!isEditable"
@@ -293,6 +294,7 @@ const isEditable = computed(() =>
  * 也可能是 object/array（已解析文档）→ 直接使用。
  */
 const effectiveFieldInput = computed<string | Sjd.JsonDocument>(() => {
+  if (props.documentValue !== null) return props.documentValue
   if (props.field) {
     const raw: unknown = fieldValue.value
     if (isJsonDocument(raw)) return raw
@@ -332,7 +334,7 @@ const stringInputDrafts = ref<Record<string, string>>({})
 const repairDraft = ref<string | null>(null)
 const repairGeneration = ref(0)
 const repairText = computed(() => repairDraft.value ?? (typeof effectiveFieldInput.value === 'string' ? effectiveFieldInput.value : ''))
-const canRepairText = computed(() => isEditable.value && props.schema === null
+const canRepairText = computed(() => typeof effectiveFieldInput.value === 'string' && isEditable.value && props.schema === null
   && Object.entries(mergedPolicy.value).every(([key,value]) => key === 'rootLabel' || value === undefined))
 const repairHandlers = computed(() => {
   const context = captureRepairContext()
@@ -439,18 +441,13 @@ const displayRows = computed(() => filteredRows.value)
 
 // ── 外部同步 ─────────────────────────────────────────────────
 
-watch(() => props.documentValue, (value) => {
-  if (value === null) return
-  syncDocumentValue(value)
-}, { immediate: true })
-
 watch(effectiveFieldInput, (value) => {
-  if (props.documentValue !== null) return
   if (typeof value === 'string') {
     if (lastEmittedValue !== null && value === lastEmittedValue) {
       lastEmittedValue = null
       return
     }
+    lastEmittedValue = null
     syncDocument(value)
   } else {
     syncDocumentValue(value)
@@ -505,15 +502,17 @@ function syncDocument(rawText: string): void {
 
 function syncDocumentValue(value: Sjd.JsonDocument): void {
   invalidateRepair()
-  const nextDocument = deepClone(value)
-  const nextText = Sjd.serializeJsonDocument(nextDocument)
-  if (lastEmittedValue !== null && nextText === lastEmittedValue) {
-    lastEmittedValue = null
-    return
+  const previous = lastEmittedValue
+  lastEmittedValue = null
+  try {
+    const nextDocument = Sjd.normalizeJsonDocument(value)
+    if (previous !== null && Sjd.serializeJsonDocument(nextDocument) === previous) return
+    captureTreeState()
+    treeModelRef.value = Sjd.buildTreeModel(nextDocument, mergedPolicy.value)
+    parseError.value = null
+  } catch (error) {
+    parseError.value = error instanceof Error ? error.message : String(error)
   }
-  captureTreeState()
-  treeModelRef.value = Sjd.buildTreeModel(nextDocument, mergedPolicy.value)
-  parseError.value = null
 }
 
 // ── 工具栏交互 ──────────────────────────────────────────────
@@ -669,8 +668,10 @@ function handleStringChange(row: DisplayRow, value: string | number): void {
 }
 
 function handleNumberChange(row: DisplayRow, value: string | number | null | undefined): void {
-  const nextValue = typeof value === 'number' ? value : Number(value)
-  mutateModel((current) => Sjd.updateNodeValue(current, row.id, Number.isFinite(nextValue) ? nextValue : 0))
+  if (value == null || (typeof value === 'string' && !value.trim())) return
+  const nextValue = Number(value)
+  if (!Number.isFinite(nextValue)) return
+  mutateModel((current) => Sjd.updateNodeValue(current, row.id, nextValue))
 }
 
 function handleBooleanChange(row: DisplayRow, value: boolean): void {

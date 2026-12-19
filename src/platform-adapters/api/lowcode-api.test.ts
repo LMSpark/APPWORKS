@@ -3,6 +3,7 @@ import type { HttpResponse, RequestConfig } from '@spark-appworks/spark-utils'
 import { HttpClientBase } from '@spark-appworks/spark-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { LowcodeApi } from './lowcode-api.js'
+import { LowcodePersistedSessionError } from './platform/lowcode-session-store.js'
 
 class ScopeHttpClient extends HttpClientBase {
   protected override async executeRequest(_config: RequestConfig): Promise<HttpResponse<unknown>> {
@@ -161,11 +162,44 @@ describe('LowcodeApi request scopes', () => {
       expect(invalidate).toHaveBeenCalledOnce()
       return
     }
+    if (change === 'refresh-tenant' || change === 'refresh-membership') {
+      // 代次失效后两端都要拒绝不一致的企业资料，不能把同一份异常记录作为新的登录依据。
+      for (const api of [first, second]) expect(() => api.session.get()).toThrow(LowcodePersistedSessionError)
+      expect(invalidate).toHaveBeenCalledOnce()
+      return
+    }
     expect(first.session.get()?.enterprise.id).toBe(second.session.get()?.enterprise.id)
     expect(first.session.get()?.identity.enterpriseId).toBe(second.session.get()?.identity.enterpriseId)
     expect(first.session.get()?.identity.userId).toBe(second.session.get()?.identity.userId)
     expect(first.session.get()?.accessExpiresAt).toBe(second.session.get()?.accessExpiresAt)
     expect(invalidate).toHaveBeenCalledTimes(sameLogin ? 0 : 1)
+  })
+
+  it.each([
+    {kind: 'missing', tenant: null, member: 'enterprise-1'},
+    {kind: 'padded', tenant: ' enterprise-1 ', member: 'enterprise-1'},
+    {kind: 'conflicting', tenant: 'enterprise-1', member: 'another'},
+  ])('rejects $kind enterprise identity before restoring a directory scope', ({tenant, member}) => {
+    const storage = new ScopeStorage()
+    const original = session()
+    const first = new LowcodeApi({http: new ScopeHttpClient(), sessionStorage: storage})
+    const record = {...original, enterprise: {...original.enterprise, id: tenant},
+      identity: {...original.identity, enterpriseId: member}}
+    first.session.save(record)
+    expect(() => first.readAuthenticatedRequestScope()).toThrow(/企业/)
+    const restored = new LowcodeApi({http: new ScopeHttpClient(), sessionStorage: storage})
+    expect(() => restored.session.get()).toThrow(LowcodePersistedSessionError)
+    expect(() => restored.readAuthenticatedRequestScope()).toThrow(LowcodePersistedSessionError)
+  })
+
+  it('uses the formal enterprise key on restoration when membership is absent', () => {
+    const storage = new ScopeStorage()
+    const original = session()
+    const first = new LowcodeApi({http: new ScopeHttpClient(), sessionStorage: storage})
+    first.session.save({...original, identity: {...original.identity, enterpriseId: null}})
+    const restored = new LowcodeApi({http: new ScopeHttpClient(), sessionStorage: storage})
+    expect(restored.session.isAuthenticated()).toBe(true)
+    expect(restored.readAuthenticatedRequestScope().headers).toEqual({})
   })
 
   it('preserves the existing selected-application scope contract', () => {

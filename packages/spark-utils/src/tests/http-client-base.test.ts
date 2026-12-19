@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { requestAjaxResult } from '../http/ajax-result'
 import { HttpClientBase } from '../http/HttpClientBase'
 import type { HttpResponse, RequestConfig, RequestError } from '../http/types'
 
@@ -73,5 +74,35 @@ describe('HttpClientBase request URL ownership', () => {
     const failure = onResponseError.mock.calls[0]?.[0]
     expect(failure?.name).toBe('RequestError')
     expect(onResponseError).toHaveBeenCalledExactlyOnceWith(failure, dispatched ? prepared : undefined)
+  })
+})
+
+describe('AjaxResult outcome classification', () => {
+  const config = {url: '/command', method: 'POST', retry: 0, meta: {silentHttpError: true}} as const
+
+  it.each([Number.NaN, Infinity, -Infinity])('keeps invalid Code %s distinct from a service refusal', async Code => {
+    const client = new CapturingHttpClient()
+    client.responseData = {Code, Message: 'rejected'}
+    await expect(requestAjaxResult(client, config)).rejects.toMatchObject({name: 'AjaxResultError', code: 0})
+  })
+
+  it('classifies an HTTP error body by the same rule unless the caller needs the original error', async () => {
+    const client = new CapturingHttpClient()
+    const failure = Object.assign(new Error('transport'), {
+      name: 'RequestError', config, status: 500, response: JSON.parse('{"Code":1e400}'),
+    })
+    client.transportError = failure
+    await expect(requestAjaxResult(client, config)).rejects.toMatchObject({code: 0})
+    await expect(requestAjaxResult(client, config, {preserveHttpError: true})).rejects.toBe(failure)
+  })
+
+  it('preserves a finite refusal and successful falsy payloads', async () => {
+    const client = new CapturingHttpClient()
+    client.responseData = {Code: 409, Message: 'conflict'}
+    await expect(requestAjaxResult(client, config)).rejects.toMatchObject({code: 409, message: 'conflict'})
+    for (const Result of [false, 0, null]) {
+      client.responseData = {Code: 200, Result}
+      await expect(requestAjaxResult(client, config)).resolves.toBe(Result)
+    }
   })
 })

@@ -29,7 +29,7 @@
 
 2026-12-16 第 724 批（01-01-01-02，审核目标本地验证）。[入口](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L124)、[原行确认](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-audit-dialog.vue#L133)和[初始化命令](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource.ts#L59)共用[唯一企业键检查](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-audit-readback.ts#L10)。列表同键有两行时，即使简称不同也不能取首行。确认后重核原行和审核字段写许可。[通过与拒绝](../../tests/runtime/application/enterprise-regist-manager/enterprise-approval-recovery.test.ts#L95)均不派发，消除冲突后可重新选择。[命令反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-initialization.test.ts#L231)分准备和派发前复核。仅覆盖本次列表，不证明跨页唯一性、服务端并发决定或申请人已获告知。
 
-2026-12-16 第 723 批（01-01-01-01，反向审核企业接入，正式受理待取证）。[账号](../../src/views/platform/login/user-registration-drawer.vue#L21)与[租户](../../src/views/platform/login/tenant-registration-drawer.vue#L21)注册共用[发送按钮](../../src/views/platform/login/verification-code-button.vue#L24)，按[命令视图](../../config/pages/platform/login/pagedata.json#L63)的原行经[公开适配器](../../src/platform-adapters/api/platform/resources/auth/platform-auth-resource.ts#L147)发送。命令创建期间退出或更换目标，撤掉本次未派发行。已发后变更目标，提示原账号的结果，成功保留重发等待。[五项反例](../../tests/app/views/platform/login-view.test.ts#L383)覆盖关闭、换号、换回、迟到成功与失败。发送回执只证明该命令结果。企业受理去重与申请人查原决定仍依赖第 164 批所列正式合同和样本。
+2026-12-16 第 723 批（01-01-01-01，反向审核企业接入，正式受理待取证）。[账号](../../src/views/platform/login/user-registration-drawer.vue#L21)与[租户](../../src/views/platform/login/tenant-registration-drawer.vue#L21)注册共用[发送按钮](../../src/views/platform/login/verification-code-button.vue#L24)，按[命令视图](../../config/pages/platform/login/pagedata.json#L63)的原行经[公开适配器](../../src/platform-adapters/api/platform/resources/auth/platform-auth-resource.ts#L158)发送。命令创建期间退出或更换目标，撤掉本次未派发行。已发后变更目标，提示原账号的结果，成功保留重发等待。[五项反例](../../tests/app/views/platform/login-view.test.ts#L400)覆盖关闭、换号、换回、迟到成功与失败。发送回执只证明该命令结果。企业受理去重与申请人查原决定仍依赖第 164 批所列正式合同和样本。
 
 2026-12-14 第 349 批（01-01-01-03，企业接入本地验证）。[审核窗口](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-audit-dialog.vue#L93)打开或提交后固定本企业待核命令与批次。核验前只接受原视图唯一待核项，返回时复核原批次、命令、完成状态、确认数与结算结果。[七项反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-approval-recovery.test.ts#L22)覆盖换批、换命令、多项、回执异批、零确认、部分完成及批次未完成。异常保留原核验入口，恢复后初始化累计只发一次。仅证明夹具中的原命令受理与入驻观察，开通终态、本人登录与实服防重仍待独立证明。
 
@@ -39,15 +39,15 @@
 
 2026-12-13 第 165 批（01-01-01-03，[本地反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-initialization.test.ts#L201)已核，正式开通待验）。[初始化命令](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource.ts)只按原企业可读的正式简称原值派发。首尾空白导致目标不确定时拒绝，回读原键同名才确认。已收到受理回执并观察到入驻后，同一办理实例不得因列表滞后再次初始化该企业，其他企业仍独立办理。
 
-2026-12-13 第 164 批（01-01-01-01，本地已核，申请查询 blocked）。[注册适配器](../../src/platform-adapters/api/platform/lowcode-platform-api.ts#L200)只保留原始结果。账号、企业及申请身份分开。用同一响应中不同键值验证不派生通用编号。申请人查原决定仍需服务方明确受理键、查询范围和可读原因，取得两笔正式样本后按各自原键独立重开验证。
+2026-12-13 第 164 批（01-01-01-01，本地已核，申请查询 blocked）。[注册适配器](../../src/platform-adapters/api/platform/lowcode-platform-api.ts#L201)只保留原始结果。账号、企业及申请身份分开。用同一响应中不同键值验证不派生通用编号。申请人查原决定仍需服务方明确受理键、查询范围和可读原因，取得两笔正式样本后按各自原键独立重开验证。
 
 2026-12-13 第 158 批核[拒绝回读](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-audit-dialog.vue#L219)与[三项反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1047)。01-01-01-02 审核拒绝与初始化共用原企业审核状态回读，要求正式模型、查询目标、完整唯一记录和可读决定一致。列表换读或结果不完整时保留已保存事实，只允许重新核验。
 
 2026-12-13 第 157 批核[审核窗口](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-audit-dialog.vue#L147)与[提交和核验迟到反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1007)。01-01-01-03 初始化提交和原次核验返回时按原企业、原查询和审核实例决定界面更新。列表已重新查询时保留原命令结果，不以迟到响应刷新新列表或显示新审核结论。
 
-2026-12-13 第 156 批核[注册命令创建](../../src/views/platform/LoginView.vue#L244)、[并发打开与账号拒绝](../../tests/app/views/platform/login-view.test.ts#L337)及[租户拒绝](../../tests/app/views/platform/login-view.test.ts#L282)。01-01-01-01 在同一公开页面内按账号、租户分别合并并发打开请求。明确拒绝后新命令只保留非凭据资料，清除验证码和密码。结果未知仍保留原命令，不以本地防重代替正式受理去重。
+2026-12-13 第 156 批核[注册命令创建](../../src/views/platform/LoginView.vue#L244)、[并发打开与账号拒绝](../../tests/app/views/platform/login-view.test.ts#L354)及[租户拒绝](../../tests/app/views/platform/login-view.test.ts#L299)。01-01-01-01 在同一公开页面内按账号、租户分别合并并发打开请求。明确拒绝后新命令只保留非凭据资料，清除验证码和密码。结果未知仍保留原命令，不以本地防重代替正式受理去重。
 
-2026-12-13 第八十一批（1 批）注册已发出后，原公开页面释放或命令视图失效时，迟到结果不得发起管理员或账号自动登录，不重发原注册。租户注册已返回而自动登录未完成时，单列注册回执与待核开通状态。[原页面释放](../../src/platform-adapters/api/platform/resources/auth/tests/platform-auth-resource.test.ts#L93)与[企业待审核](../../tests/app/views/platform/login-view.test.ts#L273)使用本地替身。
+2026-12-13 第八十一批（1 批）注册已发出后，原公开页面释放或命令视图失效时，迟到结果不得发起管理员或账号自动登录，不重发原注册。租户注册已返回而自动登录未完成时，单列注册回执与待核开通状态。[原页面释放](../../src/platform-adapters/api/platform/resources/auth/tests/platform-auth-resource.test.ts#L95)与[企业待审核](../../tests/app/views/platform/login-view.test.ts#L274)使用本地替身。
 
 A 审核通过但初始化失败，B 被拒绝。分别由申请人查原决定，再由 A 成员在修复后重新登录，确认只生成一家企业。
 

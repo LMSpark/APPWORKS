@@ -727,13 +727,13 @@
     {
       "expression": "/api/users",
       "sourceFile": "packages/spark-utils/src/tests/http-client-base.test.ts",
-      "sourceLine": 22,
+      "sourceLine": 23,
       "scope": "tooling"
     },
     {
       "expression": "/api/users",
       "sourceFile": "packages/spark-utils/src/tests/http-client-base.test.ts",
-      "sourceLine": 24,
+      "sourceLine": 25,
       "scope": "tooling"
     },
     {
@@ -1141,43 +1141,43 @@
     {
       "expression": "/api/LoginAuthority/UserLoginByEnt",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 289,
+      "sourceLine": 291,
       "scope": "app-composition"
     },
     {
       "expression": "/api/DataOperation/GetBaseData",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 323,
+      "sourceLine": 327,
       "scope": "app-composition"
     },
     {
       "expression": "/api/message/code/send/public",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 334,
+      "sourceLine": 338,
       "scope": "app-composition"
     },
     {
       "expression": "/api/LoginAuthority/register",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 349,
+      "sourceLine": 353,
       "scope": "app-composition"
     },
     {
       "expression": "/api/Ent/AddEnterprise",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 373,
+      "sourceLine": 377,
       "scope": "app-composition"
     },
     {
       "expression": "/api/LoginAuthority/refresh",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 422,
+      "sourceLine": 426,
       "scope": "app-composition"
     },
     {
       "expression": "/api/LoginAuthority/UserLogoutByEnt",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 452,
+      "sourceLine": 456,
       "scope": "app-composition"
     },
     {

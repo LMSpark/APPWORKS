@@ -78,7 +78,7 @@
 
 2026-12-14 第 306 批（03-01-02，本地验证）。[应用壳](../../src/App.vue#L254)用会话企业 ID 与应用 ID 隔离布局、主题和配色，平台另分范围，不从旧的应用单键迁移无归属偏好。[两企业同名联测](../../tests/app/services/project/application-switch.test.ts#L241)核 A、B、重开 A 的布局与切换后迟到写入。此项只覆盖本机外观。企业 ent_config.defaultApplicationId 仅提供登录落点，应用登记状态也不能充当启用版本。
 
-2026-12-14 第 305 批（03-01-01，本地验证）。[创建检查](../../src/views/features/application/application-manager/model/application-manager-model.ts#L233)复用[宿主登录代次](../../src/platform-adapters/api/platform/lowcode-session-store.ts#L122)。[主表回读期间](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L691)同身份重新登录后旧记录禁止继续写入；关闭原页面释放数据集，迟到结果不触发依附提交。
+2026-12-14 第 305 批（03-01-01，本地验证）。[创建检查](../../src/views/features/application/application-manager/model/application-manager-model.ts#L233)复用[宿主登录代次](../../src/platform-adapters/api/platform/lowcode-session-store.ts#L127)。[主表回读期间](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L691)同身份重新登录后旧记录禁止继续写入；关闭原页面释放数据集，迟到结果不触发依附提交。
 
 2026-12-14 第 304 批（03-01-01，本地验证）。[创建会话](../../src/views/features/application/application-manager/model/application-manager-model.ts#L234)在查询返回、暂存、提交和主记录核验时检查原创建人及企业。[三项切换](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L712)验证查询中换企业不留新增草稿，提交前换人及切回不写，主表回读时换企业不再提交依附项。已派发的原交易仍按原键结算。
 

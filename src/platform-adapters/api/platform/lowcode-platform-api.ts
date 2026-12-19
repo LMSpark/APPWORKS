@@ -11,6 +11,7 @@
  */
 import { isRecord, type HttpClientBase } from '@spark-appworks/spark-utils'
 
+import { requireCurrentEnterpriseId } from '../../tenant/enterprise-identity.js'
 import { LowcodeApiError } from '../core/lowcode-api-error.js'
 import { requiredText as requiredInput } from '../request-input-shared.js'
 import { LowcodeClient } from '../core/lowcode-client.js'
@@ -220,7 +221,8 @@ function parseIdentity(
     userId,
     account: firstString(userInfo, ['LoginName']) ?? credentials.account,
     displayName: firstString(userInfo, ['UserName', 'RealName', 'LoginName']) ?? credentials.account,
-    enterpriseId: firstString(userInfo, ['EntId']),
+    enterpriseId: userInfo['EntId'] === undefined || userInfo['EntId'] === null
+      ? null : readRequiredString(userInfo, 'EntId', '登录响应 userinfo'),
     enterpriseShortName: firstString(userInfo, ['EntShortName']) ?? credentials.enterpriseName,
     role: firstString(userInfo, ['role']),
     raw: userInfo,
@@ -309,6 +311,8 @@ export class LowcodePlatformApi {
         identity: parseIdentity(userInfo, credentials),
         enterprise: parseEnterprise(enterpriseInfo, credentials),
       }
+      // 先核对原企业归属。无效回包不能替换会话或清空当前应用。
+      requireCurrentEnterpriseId(session)
       this.application.clear()
       this.session.save(session)
       return session

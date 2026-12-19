@@ -52,27 +52,38 @@ export function defineJsonField(target: JsonObject, key: string, value: JsonValu
 
 /** 将未知值安全收窄为 JsonValue；不符合时返回 null */
 export function asJsonValue(value: unknown): JsonValue | null {
+  return readJsonValue(value) ?? null
+}
+
+/** 读取一次原值并生成独立副本。undefined 表示读取失败，仅在失败回溯时记录首个无效位置。 */
+export function readJsonValue(value: unknown, invalidPath?: Array<string | number>): JsonValue | undefined {
   if (typeof value === 'string' || typeof value === 'boolean' || value === null) return value
-  if (typeof value === 'number') return Number.isFinite(value) ? value : null
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined
   if (Array.isArray(value)) {
     const items: JsonValue[] = []
-    for (const item of value) {
-      const narrowed = asJsonValue(item)
-      if (narrowed === null && item !== null) return null
-      items.push(narrowed ?? null)
+    for (let index = 0; index < value.length; index++) {
+      const next = Object.hasOwn(value, index) ? readJsonValue(value[index], invalidPath) : undefined
+      if (next === undefined) {
+        invalidPath?.unshift(index)
+        return undefined
+      }
+      items.push(next)
     }
     return items
   }
   if (isRecord(value)) {
     const obj: JsonObject = {}
-    for (const [k, v] of Object.entries(value)) {
-      const narrowed = asJsonValue(v)
-      if (narrowed === null && v !== null) return null
-      defineJsonField(obj, k, narrowed)
+    for (const [key, item] of Object.entries(value)) {
+      const next = readJsonValue(item, invalidPath)
+      if (next === undefined) {
+        invalidPath?.unshift(key)
+        return undefined
+      }
+      defineJsonField(obj, key, next)
     }
     return obj
   }
-  return null
+  return undefined
 }
 
 /** 已知非容器值收窄为原始类型 */

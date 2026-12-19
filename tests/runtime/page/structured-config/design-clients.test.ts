@@ -123,11 +123,7 @@ function bindLogicDesign(dataSet: DataSet, viewId = 'V1') {
 const declaredLogicDesign = () => logicCatalog.tables.LogicViewDesignEdit
 
 it('edits, cancels and saves a real design array through the existing DataSet owner without losing nested fields', async () => {
-  const dataSet = DataSet.fromJson({scenarioId:'SPACE',tables:{Base_DataViewList:{resourceType:'static-data',
-    columns:[{name:'rowid',type:'string',isPrimaryKey:true}],views:{default:{},editorTarget:{rows:[{rowid:'V1'}]}}},
-    [LOGIC_VIEW_DESIGN_VIEW]:declaredLogicDesign()}})
-  sets.push(dataSet)
-  vi.spyOn(dataSet.getView('Base_DataViewList','editorTarget')!,'editActionState').mockReturnValue('enabled')
+  const dataSet = editableLogicDesign()
   let stored = [{Name: 'Orders', Fields: [{Name: 'id', IsOutput: 0}], ChildTables: [{Name: 'Lines', Fields: []}], custom: {keep: false}}]
   const writes: unknown[] = []
   http.request = async <T>(config: RequestConfig): Promise<T> => {
@@ -385,4 +381,33 @@ it.each(['missing','reordered','null','zero','false'])('keeps the original defin
     expect(batch.verified).toBe(false)
   }
   expect(persist).toHaveBeenCalledOnce()
+})
+
+/** 通过原目录的编辑许可打开同一个逻辑视图。 */
+function editableLogicDesign() {
+  const dataSet = DataSet.fromJson({scenarioId:'SPACE',tables:{Base_DataViewList:{resourceType:'static-data',
+    columns:[{name:'rowid',type:'string',isPrimaryKey:true}],views:{default:{},editorTarget:{rows:[{rowid:'V1'}]}}},
+    [LOGIC_VIEW_DESIGN_VIEW]:declaredLogicDesign()}})
+  sets.push(dataSet)
+  vi.spyOn(dataSet.getView('Base_DataViewList','editorTarget')!,'editActionState').mockReturnValue('enabled')
+  return dataSet
+}
+
+it('keeps the original SaveView pending on numeric overflow and only reads it again', async () => {
+  const dataSet = editableLogicDesign()
+  const request = vi.spyOn(http, 'request')
+    .mockResolvedValueOnce({Code: 200, Result: []})
+    .mockResolvedValueOnce(JSON.parse('{"Code":-1e400,"Message":"rejected"}'))
+    .mockResolvedValueOnce({Code: 200, Result: [{Name: 'Orders'}]})
+  const view = bindLogicDesign(dataSet)
+  await view.refresh()
+  view.updateEditingValue('V1', 'designJson', '[{"Name":"Orders"}]')
+  const save = () => dataSet.saveChanges({views: [{tableName: LOGIC_VIEW_DESIGN_VIEW, viewId: 'default'}]})
+  await expect(save()).rejects.toThrow()
+  expect(view.hasUnconfirmedSave).toBe(true)
+  await expect(save()).rejects.toThrow('DESIGN_SAVE_UNCONFIRMED')
+  expect(view.hasUnconfirmedSave).toBe(true)
+  expect(request.mock.calls.map(([config]) => config.url)).toEqual([
+    '/api/ViewData/GetView', '/api/ViewData/SaveView', '/api/ViewData/GetView',
+  ])
 })

@@ -160,7 +160,7 @@ function parseJsonDocument(rawText: string): JsonDocument
 function serializeJsonDocument(value: JsonDocument): string
 ```
 
-将 `JsonDocument` 序列化为格式化 JSON 字符串（2 空格缩进 + 尾换行）。
+将 `JsonDocument` 序列化为格式化 JSON 字符串（2 空格缩进 + 尾换行）。读取和写出都检查成员值，遇到非有限数字、数组空位或显式 `undefined` 时抛错并指出首个无效路径。显式 `null`、`false` 和 `0` 原样保留。
 
 #### `normalizeJsonDocument(value)`
 

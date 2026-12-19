@@ -108,7 +108,7 @@
 
 2026-12-16 第 595 批（03-02-04-02-01，本地）。[签名渲染](../../packages/spark-ai/src/class-model/class-model/signature-renderer.ts#L138)保留联合和交集中的回调分组，剩余参数写作 ...args: T[]。[组合类型](../../packages/spark-ai/src/tests/class-model/dts-type-meta.test.ts#L225)覆盖可选回调、回调数组、联合交集和元组剩余参数。[声明到方法指南](../../tests/scripts/class-model/declaration-host.test.ts#L105)经清单 URL 及分片验证参数含义。正式生成后以本地文件 URL 读取 LoggerApi.debug，指南与源码签名一致。未核实服分发。
 
-2026-12-15 第 537 批（03-02-04-02-09，本地）。已选应用的[数据空间请求](../../src/platform-adapters/api/lowcode-api.ts#L157)复用企业配置的当前企业主键检查，人员企业键允许缺省，存在时须逐字一致。应用所属企业不替代运行企业。[异常键](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L764)不读蓝图、授权及发布文件。[同应用切换企业](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L936)释放 A 在途场景，B 独立重开，分别核同版与不同版的清单、指针和两个场景。版本由夹具提供，未证企业正式启用或业务数据宿主映射。
+2026-12-15 第 537 批（03-02-04-02-09，本地）。已选应用的[数据空间请求](../../src/platform-adapters/api/lowcode-api.ts#L158)复用企业配置的当前企业主键检查，人员企业键允许缺省，存在时须逐字一致。应用所属企业不替代运行企业。[异常键](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L764)不读蓝图、授权及发布文件。[同应用切换企业](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L936)释放 A 在途场景，B 独立重开，分别核同版与不同版的清单、指针和两个场景。版本由夹具提供，未证企业正式启用或业务数据宿主映射。
 
 2026-12-15 第 536 批（03-02-04-02-09，本地）。[原发布日志](../../src/platform-adapters/page-delivery/page-tool-publication.ts#L712)区分待核快照与指针。[核验入口](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L295)允许新审查期间单独核验旧指针，按原调用、原保存回执与实际版本核对。缺回执仍待核，不以同值追认。[原工作区](../../tests/app/dev/page-publication-ai-review.ts#L18)保留原决定对照，[重开](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L1387)不读取新决定或工作稿，不重传、不代签跨会话采用。
 

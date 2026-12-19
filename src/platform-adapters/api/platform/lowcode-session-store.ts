@@ -10,6 +10,7 @@
  */
 import { isRecord } from '@spark-appworks/spark-utils'
 
+import { requireCurrentEnterpriseId } from '../../tenant/enterprise-identity.js'
 import { LowcodeApiError } from '../core/lowcode-api-error.js'
 import type { LowcodeSession } from './lowcode-platform-api.js'
 
@@ -73,7 +74,7 @@ function parseSession(value: unknown): LowcodeSession {
   if (!isRecord(value)) throw new LowcodePersistedSessionError('持久化 lowcode 会话不是对象')
   const identity = requiredRecord(value, 'identity', '持久化会话')
   const enterprise = requiredRecord(value, 'enterprise', '持久化会话')
-  return {
+  const session: LowcodeSession = {
     accessToken: requiredString(value, 'accessToken', '持久化会话'),
     refreshToken: requiredString(value, 'refreshToken', '持久化会话'),
     accessExpiresAt: requiredNumber(value, 'accessExpiresAt', '持久化会话'),
@@ -96,6 +97,10 @@ function parseSession(value: unknown): LowcodeSession {
       raw: requiredRecord(enterprise, 'raw', '持久化会话.enterprise'),
     },
   }
+  // 冷启动和其他实例换入的记录共用登录时的企业归属规则。只将记录自身的问题交给启动恢复流程。
+  try {requireCurrentEnterpriseId(session)}
+  catch (cause) {throw new LowcodePersistedSessionError(cause instanceof Error ? cause.message : '持久化会话的企业身份无效')}
+  return session
 }
 
 /** 仅在共享同一存储对象的实例间标记登录代次，不保存会话或凭据。 */

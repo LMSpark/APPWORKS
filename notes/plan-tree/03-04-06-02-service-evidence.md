@@ -52,7 +52,7 @@
 
 2026-12-17 第 834 批（03-04-06-02-02，本地）。[行权限解析](../../packages/spark-data/src/query/formal-owner/model/row-permission.ts#L46)拒绝标量和数组，避免异常格式被当作缺载荷或空集合。[四种缺载荷策略](../../packages/spark-data/src/tests/identity/formal-row-permission.test.ts#L4)均拒绝异常格式。[混合结果](../../tests/runtime/data-space/formal-owner/data-space-permission-parity.test.ts#L304)中前一行正常，后一行格式错误，整个上下文构造失败。缺失、null、空对象以及对象内各权限通道的既有语义保持不变，实服缺载荷含义仍待核定。
 
-2026-12-17 第 833 批（03-04-06-02-01，本地）。[正式选择](../../src/platform-adapters/api/platform/lowcode-platform-api.ts#L637)读取应用和导航根后，须等宿主复核完毕，再检查本次选择与登录是否仍有效。[异步复核四例](../../src/platform-adapters/api/platform/lowcode-platform-api.test.ts#L1449)在等待期间分别换企业、换登录人、返回目录及同登录续期。前三者均拒绝旧选择且不保存，返回目录的新凭据仍有效。仅续期时保存一次，应用与导航根一致。夹具未证明实服个人入口或委派范围。
+2026-12-17 第 833 批（03-04-06-02-01，本地）。[正式选择](../../src/platform-adapters/api/platform/lowcode-platform-api.ts#L641)读取应用和导航根后，须等宿主复核完毕，再检查本次选择与登录是否仍有效。[异步复核四例](../../src/platform-adapters/api/platform/lowcode-platform-api.test.ts#L1449)在等待期间分别换企业、换登录人、返回目录及同登录续期。前三者均拒绝旧选择且不保存，返回目录的新凭据仍有效。仅续期时保存一次，应用与导航根一致。夹具未证明实服个人入口或委派范围。
 
 第 637 批（03-04-06-02-04，本地）。[原次核验](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L180)返回后重新核对当前日志、原批次、原视图及唯一对象分项。[审核八例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L108)覆盖换批、重复、结论冲突、日志替换、零确认、错视图、错动作及原次成功。明确未生效且日志已释放时保留后续草稿。夹具模拟查证结果，服务方仍须提供按原提交键核验及独立回读证据。
 

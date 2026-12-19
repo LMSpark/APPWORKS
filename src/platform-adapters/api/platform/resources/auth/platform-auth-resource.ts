@@ -7,14 +7,15 @@
 import type {BindCommandSubmitOptions, BindReadonlyCommandQueryOptions, DataRow, DataView} from '@spark-appworks/spark-data'
 import {LowcodeApiError} from '../../../core/lowcode-api-error'
 import type {LowcodeEnterpriseCatalogItem} from '../../lowcode-enterprise'
-import type {LowcodeEnterpriseRegistration, LowcodeLoginCredentials, LowcodeUserRegistration, LowcodeVerificationRequest} from '../../lowcode-platform-api'
+import type {LowcodeEnterpriseRegistration, LowcodeLoginCredentials, LowcodeRegistrationResult, LowcodeUserRegistration, LowcodeVerificationRequest} from '../../lowcode-platform-api'
 
 /** 公开平台门面中本资源使用的方法；返回值除企业目录外不进入回执。 */
 type PlatformAuthApi = Readonly<{
+  captureAuthenticationScope: () => () => boolean
   login: (credentials: LowcodeLoginCredentials) => Promise<unknown>
   listEnterprises: () => Promise<readonly LowcodeEnterpriseCatalogItem[]>
-  registerUser: (input: LowcodeUserRegistration) => Promise<unknown>
-  registerEnterprise: (input: LowcodeEnterpriseRegistration) => Promise<unknown>
+  registerUser: (input: LowcodeUserRegistration) => Promise<LowcodeRegistrationResult>
+  registerEnterprise: (input: LowcodeEnterpriseRegistration) => Promise<LowcodeRegistrationResult>
   sendVerificationCode: (request: LowcodeVerificationRequest) => Promise<void>
 }>
 
@@ -27,6 +28,16 @@ type PlatformAuthCommand = Readonly<{
   inputFields: readonly string[]
   submit: (row: DataRow, assertCurrent: () => void) => Promise<DataRow>
   verify?: (row: DataRow) => Promise<DataRow>
+}>
+
+/** 账号与企业注册各自构造提交内容和可回显的身份列，凭据只用于本次自动登录。 */
+type RegistrationCommand = Readonly<{
+  row: DataRow
+  credentials: LowcodeLoginCredentials
+  identity: DataRow
+  assertCurrent: () => void
+  label: string
+  register: () => Promise<LowcodeRegistrationResult>
 }>
 
 /** 注册请求已发出但结果无法判定；保留原捕获，登录不能确认原注册。 */
@@ -117,8 +128,8 @@ export class PlatformAuthResource {
           displayName: required(row, 'displayName', '显示名称'), sex: oneOf(row, 'sex', sexes), channel,
           phone: channel === 'MOBILE' ? contact : '', email: channel === 'EMAIL' ? contact : '',
           verificationCode: required(row, 'verificationCode', '验证码')}
-        try {await this.input.platform.registerUser(registration)} catch (error) {throw classifyRegistration(error, '注册')}
-        return this.#signInAfterRegistration({row, credentials: login, identity: identity(login), assertCurrent})
+        return this.#registerAndSignIn({row, credentials: login, identity: identity(login), assertCurrent,
+          label: '注册', register: () => this.input.platform.registerUser(registration)})
       },
       verify: this.#verifyRegistration})
   }
@@ -137,8 +148,8 @@ export class PlatformAuthResource {
           chineseShortName: required(row, 'chineseShortName', '企业中文简称'), channel, verificationAccount: account,
           verificationCode: required(row, 'verificationCode', '验证码'),
           phone: channel === 'MOBILE' ? account : '', email: channel === 'EMAIL' ? account : ''}
-        try {await this.input.platform.registerEnterprise(registration)} catch (error) {throw classifyRegistration(error, '注册租户')}
-        return this.#signInAfterRegistration({row, credentials: login, identity: identity(login), assertCurrent})
+        return this.#registerAndSignIn({row, credentials: login, identity: identity(login), assertCurrent,
+          label: '注册租户', register: () => this.input.platform.registerEnterprise(registration)})
       },
       verify: this.#verifyRegistration})
   }
@@ -175,17 +186,23 @@ export class PlatformAuthResource {
         : {verify, isUnconfirmed: (error: unknown) => error instanceof PlatformAuthUnknown, allowAbandonUnconfirmed: false})}
   }
 
-  /** identity 为本命令表自己的企业与账号列；回执只回这些列与结果，不含密码。 */
-  async #signInAfterRegistration(input: Readonly<{
-    row: DataRow
-    credentials: LowcodeLoginCredentials
-    identity: DataRow
-    assertCurrent: () => void
-  }>): Promise<DataRow> {
+  /** 注册回执属于原命令。只有原页面、原视图及派发时的认证状态仍有效，才可接续自动登录。 */
+  async #registerAndSignIn(input: RegistrationCommand): Promise<DataRow> {
+    const authenticationIsCurrent = this.input.platform.captureAuthenticationScope()
+    let result: LowcodeRegistrationResult
+    try {result = await input.register()} catch (error) {throw classifyRegistration(error, input.label)}
+    // 服务尚未提供原申请终态合同。空载荷或否定值不能用于自动登录，也不能据此开放重提。
+    const raw = result.raw
+    if (raw === false || raw === null || raw === undefined || (typeof raw === 'string' && !raw.trim())
+      || (typeof raw === 'object' && Object.keys(raw).length === 0)) {
+      throw new PlatformAuthUnknown(`${input.label}结果未知，未取得有效回执，请联系平台核对原注册`)
+    }
     const receipt = {commandId: input.row['commandId'], ...input.identity}
     try {
-      // 注册已获回执，自动登录是独立的后续操作，须重新核对原公开实例和命令视图。
       input.assertCurrent()
+      if (!authenticationIsCurrent()) {
+        return {...receipt, outcome: 'registered', message: '登录状态已变化，已跳过本次自动登录。'}
+      }
       await this.input.platform.login(input.credentials)
       return {...receipt, outcome: 'signed-in', message: ''}
     } catch (error) {

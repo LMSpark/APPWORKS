@@ -142,8 +142,9 @@ export class LowcodeApi {
   /** 已认证登录身份的请求范围；Bearer 由共享 HTTP 拦截器注入，不包含应用头或凭据。 */
   public readAuthenticatedRequestScope(): DataSpaceRequestScope {
     const session = this.authenticatedSession()
+    const enterpriseId = requireCurrentEnterpriseId(session)
     return {
-      token: JSON.stringify([session.identity.userId, session.identity.enterpriseId, session.enterprise.id, this.session.revision]),
+      token: JSON.stringify([session.identity.userId, session.identity.enterpriseId, enterpriseId, this.session.revision]),
       headers: {},
     }
   }

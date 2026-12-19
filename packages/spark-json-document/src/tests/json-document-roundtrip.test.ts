@@ -103,3 +103,20 @@ it('keeps a scalar root only when it is the entire tree',()=>{
   model.set('legacy-child',{id:'legacy-child',parentId:rootOf(model),segment:'old',value:0,type:'number',order:0})
   expect(()=>exportJsonValue(model)).toThrow(/legacy-child|scalar parent/)
 })
+
+it.each([Infinity, -Infinity, NaN])('refuses to serialize %s as a valid null and reports the exact field', value => {
+  const source = {'a.b': [{limit: value, enabled: false}]}
+  expect(() => serializeJsonDocument(source)).toThrow('$["a.b"][0].limit')
+  expect(source['a.b'][0]?.limit).toBe(value)
+  expect(() => parseJsonDocument('{"a.b":[{"limit":1e400}]}')).toThrow('$["a.b"][0].limit')
+})
+
+it('serializes the checked values once and never fills an array hole with null', () => {
+  const missing = new Array<number>(2)
+  missing[0] = 0
+  expect(() => serializeJsonDocument({limits: missing})).toThrow('$.limits[1]')
+  let reads = 0
+  const doc = {get limits() {return [++reads === 1 ? 0 : Infinity, false, null]}}
+  expect(serializeJsonDocument(doc)).toBe('{\n  "limits": [\n    0,\n    false,\n    null\n  ]\n}\n')
+  expect(reads).toBe(1)
+})

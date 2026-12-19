@@ -1,6 +1,6 @@
 import {afterEach,expect,it} from 'vitest'
 import {mount,flushPromises,type VueWrapper} from '@vue/test-utils'
-import ElementPlus,{ElInput,ElSelect} from 'element-plus'
+import ElementPlus,{ElInput,ElInputNumber,ElSelect} from 'element-plus'
 import VXETable,{VxeTable} from 'vxe-table'
 import JsonTreeEditor from '../../components/editors/JsonTreeEditor.vue'
 
@@ -47,4 +47,34 @@ it('retains the document root contract when scalar text is supplied',async()=>{
  const wrapper=await editor('false','document')
  expect(wrapper.text()).toContain('JSON 顶层必须是对象或数组')
  expect(wrapper.findComponent(VxeTable).exists()).toBe(false)
+})
+
+it('shows an invalid document path without offering to replace it from unrelated text, then recovers',async()=>{
+ const wrapper=await editor('{"other":true}','document')
+ const original={limits:[0,Infinity]}
+ await wrapper.setProps({documentValue:original})
+ expect(wrapper.text()).toContain('$.limits[1]')
+ expect(wrapper.findComponent(VxeTable).exists()).toBe(false)
+ expect(wrapper.find('[data-json-repair-input]').exists()).toBe(false)
+ expect(wrapper.text()).not.toContain('应用修复')
+ expect(original.limits[1]).toBe(Infinity)
+ await wrapper.setProps({documentValue:{limits:[0,false,null]}})
+ expect(wrapper.getComponent(VxeTable).props('data')?.map(row=>row.type)).toEqual(['object','array','number','boolean','null'])
+ await wrapper.setProps({documentValue:null})
+ expect(wrapper.getComponent(VxeTable).props('data')?.map(row=>row.type)).toEqual(['object','boolean'])
+ expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+ expect(wrapper.emitted('update:documentValue')).toBeUndefined()
+})
+
+it('does not publish a fabricated zero for a cleared or invalid number and accepts an explicit zero',async()=>{
+ const wrapper=await editor('17')
+ for(const invalid of [null,undefined,'',NaN,Infinity,-Infinity]){
+  wrapper.getComponent(ElInputNumber).vm.$emit('change',invalid)
+  await flushPromises()
+  expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  expect(wrapper.getComponent(ElInputNumber).props('modelValue')).toBe(17)
+ }
+ wrapper.getComponent(ElInputNumber).vm.$emit('change',0)
+ await flushPromises()
+ expect(wrapper.emitted('update:modelValue')).toEqual([['0\n']])
 })

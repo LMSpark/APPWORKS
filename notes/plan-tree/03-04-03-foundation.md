@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1221 批（03-04-03-03，本地）。[公共响应分类](03-04-03-02-identity-results.md#验收标准)分别交[注册命令](01-01-02-identity-session.md#验收标准)和逻辑视图设计。同一批提交遇数字溢出，两处均保持待核，重复操作只产生一次写入。真实拒绝及原次确认仍需服务回执。
+
 2026-12-19 第 1189 批（03-04-03-03，本地）。[工作流选择模型对话框](../../src/views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-query-source-edit.vue#L28)开始隔离后撤下初始创建说明，[恢复提示](../../src/views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-query-source-edit.vue#L62)分别说明原批核验、已保存待补读与未派发。[挂载工作流设计页](../../tests/runtime/page/structured-config/workflow/workflow-design.nodes.test.ts#L504)以两个节点共享同一模型，输入隔离名并点击创建。丢回执和关系读失败按表和生成键逐项展示，原批核验后才开放来源选择，模型、字段及关系各写一次，两个节点均未提前改绑。无新增关系权限时，核验后可取消且零写入。使用 Vue 测试环境、图控件替身与模拟服务，未验实服与浏览器。
 
 2026-12-19 第 1185 批（03-04-03-01，本地）。[目录读取](../../src/platform-adapters/data-space/metadata.ts#L89)复用 DataView 原查询证明，覆盖缓存、共享在途及空结果。[整批交付](../../src/platform-adapters/data-space/metadata.ts#L36)保留实际读取错误，全部成功后复核每份目录的原视图和查询，拒绝等待期间被替换的结果。[字段和关系目录](../../tests/runtime/data-space/metadata/metadata.load.test.ts#L720)核同键重查、空结果重查、缺失变显式 undefined、正常合并与失效后重新读取。未证明服务端多表一致性。
@@ -50,7 +52,7 @@
 
 [未结批次占用公开日志](../../packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts#L139)时，独立提交可能没有可比的日志增量。核验原提交只认可原待核视图，未投影的确认数无法独立核对。独立提交无日志增量或仅提供 DataSetContract 时仍核原目标、分项和汇总，无法仅据此证明实际写入。正式结果仍需按原次和原键回读。
 
-2026-12-16 第 616 批（03-04-03-01，本地）。[数据包现有查询标识](../../packages/spark-data/src/index.ts#L118)供[定义批次](../../src/platform-adapters/data-space/model-source/data-space-definition-save.ts#L123)和[输入参数会话](../../src/platform-adapters/data-space/input-parameters/input-parameter-session.ts#L45)在内存中比较原查询范围，不写入请求或持久化记录，不替代资源身份。查询属性仅换顺序允许核验。缺失与显式 undefined、null、零、false 均区分。[包内对照](../../packages/spark-data/src/tests/crud/query-result-replacement.test.ts#L77)覆盖同键不同范围及数组空位。[设计客户端](../../tests/runtime/page/structured-config/design-clients.test.ts#L348)核未确认写入在范围变化时不进入再次核验，原范围重排后可确认未生效，均只派发一次。未证明实服分项结果。
+2026-12-16 第 616 批（03-04-03-01，本地）。[数据包现有查询标识](../../packages/spark-data/src/index.ts#L118)供[定义批次](../../src/platform-adapters/data-space/model-source/data-space-definition-save.ts#L123)和[输入参数会话](../../src/platform-adapters/data-space/input-parameters/input-parameter-session.ts#L45)在内存中比较原查询范围，不写入请求或持久化记录，不替代资源身份。查询属性仅换顺序允许核验。缺失与显式 undefined、null、零、false 均区分。[包内对照](../../packages/spark-data/src/tests/crud/query-result-replacement.test.ts#L77)覆盖同键不同范围及数组空位。[设计客户端](../../tests/runtime/page/structured-config/design-clients.test.ts#L359)核未确认写入在范围变化时不进入再次核验，原范围重排后可确认未生效，均只派发一次。未证明实服分项结果。
 
 供给核对见[运行输入与视图接收](04-02-bindings.md#04-02-01)（[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · [页面与数据](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-09)），接收复验见[事件与动作配置](04-03-actions.md#04-03-01)（[工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06) · [原次操作及恢复](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-12)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p01)分别留证。
 

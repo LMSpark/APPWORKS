@@ -36,6 +36,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1222 批（03-04-04-02-02、03-04-04-02-03，本地）。第 823、1193 批覆盖建树与平铺导出。本批补[文档序列化](../../packages/spark-json-document/src/core/parse.ts#L24)和[原生成员读取](../../packages/spark-json-document/src/core/json-types.ts#L59)。读取与写出按原键和数组下标报告首个无效值，非有限数、空位不得落成 null。[往返对照](../../packages/spark-json-document/src/tests/json-document-roundtrip.test.ts#L107)核带点字段、数组和单次取值。标准树编辑器[接收文档](../../packages/spark-component/src/components/editors/JsonTreeEditor.vue#L503)失败时隐藏旧树，禁止拿另一份文本修复。纠正后重新装载。[数字输入](../../packages/spark-component/src/components/editors/JsonTreeEditor.vue#L670)清空或溢出不改成零。[挂载对照](../../packages/spark-component/src/tests/filter/json-tree-value-root.test.ts#L52)核有效零、false、null 与切回文本。未验证正式发布或生产文档。
+
 2026-12-19 第 1193 批（03-04-04-02-03，本地）。[树导出](../../packages/spark-json-document/src/tree/tree-build.ts#L55)核对行标识和唯一根，容器根的子项由[平铺还原](../../packages/spark-json-document/src/tree/tree-flatten.ts#L22)统一检查。重复字段、多根、缺父项、孤立循环、标量带子项、行标识错配均抛错，防止保存时覆盖旧字段或丢行。[七项对照](../../packages/spark-json-document/src/tests/json-document-roundtrip.test.ts#L85)核对失败后原树、合法标量根与空值。[页面重开](../../tests/runtime/page/semi-structured/json-data-page.test.ts#L523)复核仅改标题，保留原版本与未知字段。限本地文件夹具，未验证生产历史版本全集。
 
 2026-12-19 第 1192 批（03-04-04-02-02，本地）。[JSON 校验](../../packages/spark-json-document/src/schema/schema-validator.ts#L50)只按自身字段判定存在性。[嵌套字段](../../packages/spark-json-document/src/tests/json-schema-validator.test.ts#L72)覆盖 constructor、toString 和 valueOf，缺失必填项报告具体行与字段，可选省略不报类型错误。[原生动作](../../packages/spark-ai/src/agent/native-runtime/native-script-context.ts#L693)只使用本次提供的回调，[位置参数](../../packages/spark-ai/src/agent/native-runtime/native-script-context.ts#L725)保留空位。[动作实测](../../packages/spark-ai/src/tests/script-runtime/ai-api-script-context.test.ts#L432)核对拒绝时零派发及显式 false、null、0 原值。

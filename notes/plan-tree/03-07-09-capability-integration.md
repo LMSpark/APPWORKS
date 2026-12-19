@@ -48,7 +48,7 @@
 
 [调用输出](../../src/views/features/integration/api-management/ui/interface-list/rule.json#L114)和[挂载用例](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L974)区分本次接口返回、结果未知和外部终态。放弃本地等待不撤销外部操作，后续明确新调用会产生新请求。现行 [FormData](../../backend-api-contracts/endpoints.ts#L321) 与 [Body](../../backend-api-contracts/endpoints.ts#L335) 返回未约定外部终态，不能从任意业务字段推导已完成。服务方补原请求、外部操作和接收记录的正式关联后，再按原域核查实际次数、终态及下游使用。
 
-第 1020 批（03-07-09-03）。[运行域](../../src/platform-adapters/api/lowcode-api.ts#L152)区分当前企业、登录人、应用及会话代次。[登记命令](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L127)在派发后遇到异常时先记原次待核，再核原域及原输入的读取证明。已失效时只提示回到原域核对原请求，不把旧错误原文或异常对象交给当前页面。原域、输入仍有效时保留本次错误说明。两种情况均不重发。
+第 1020 批（03-07-09-03）。[运行域](../../src/platform-adapters/api/lowcode-api.ts#L153)区分当前企业、登录人、应用及会话代次。[登记命令](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L127)在派发后遇到异常时先记原次待核，再核原域及原输入的读取证明。已失效时只提示回到原域核对原请求，不把旧错误原文或异常对象交给当前页面。原域、输入仍有效时保留本次错误说明。两种情况均不重发。
 
 [同一应用的两次挂载](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L1104)使用相同提供方、接口键及输入。A 发出后等待，B 在独立实例调用并先收到结果，随后 A 成功、业务拒绝或传输异常。仅原命令保留待核，两个页面都不显示 A 的迟到内容。B 采用自己的回执生成输出草稿，核两次派发的企业头各一次、应用头相同、无额外写入。[输入或执行域变化](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L415)另核原命令键与日志。命令底座验证见[SPARK Data 提交用例](../../packages/spark-data/src/tests/dataset/command/data-set-command-submit.test.ts#L95)。
 

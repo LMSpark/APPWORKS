@@ -47,6 +47,8 @@ export async function requestAjaxResult(
   if (!isRecord(response)) throw new ErrorType(0, 'lowcode 响应不是 AjaxResult 对象')
   const code = response['Code']
   if (typeof code !== 'number') throw new ErrorType(0, 'lowcode 响应缺少数字 Code')
+  // JSON 数字溢出后仍是 number。协议异常不能作为已拒绝的凭据让提交方重发。
+  if (!Number.isFinite(code)) throw new ErrorType(0, 'lowcode 响应 Code 不是有限数字')
   if (code !== 200) {
     const message = response['Message']
     throw new ErrorType(code, typeof message === 'string' && message.trim() !== '' ? message : 'lowcode 请求失败')

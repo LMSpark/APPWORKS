@@ -6,7 +6,7 @@
  */
 import { readJsonProperty } from '@spark-appworks/spark-json-document'
 import { deepClone, isRecord } from '@spark-appworks/spark-utils'
-import { JsonSchemaValidator, type JsonParams, type JsonSchemaValidateOptions } from '@spark-appworks/spark-json-document'
+import { JsonSchemaValidator, type JsonParams, type JsonSchema, type JsonSchemaValidateOptions } from '@spark-appworks/spark-json-document'
 import { AiAgentToolResult, type AiAgentRuntimeHostContext } from '../tool-runtime'
 import type { AiApiActionMetadata, AiApiObjectMetadata, AiApiResultApiRef } from '../../class-model'
 
@@ -86,7 +86,7 @@ type CreateResolvedApiSurfaceCommand = Readonly<{
 
 type WrapResultApisCommand = Readonly<{
   value: unknown
-  resultApis: readonly AiApiResultApiRef[]
+  action: AiApiActionMetadata
   ctx: AiNativePathContext
   validateOptions: JsonSchemaValidateOptions
 }>
@@ -333,41 +333,35 @@ function createApiSurface(
           const invoke = (target: unknown) => callApiActionInScriptValue({target, action, prepared, ctx})
           return wrapResultApis({
             value: state.resolved.settled ? invoke(state.resolved.value) : state.value.then(invoke),
-            resultApis: action.resultApis ?? [],
+            action,
             ctx,
             validateOptions: state.validateOptions,
           })
         }
       }
 
-      const propertyApi = resolvePropertyApi(state.api, property)
-      if (state.resolved.settled) {
-        const propertyValue = readJsonProperty(state.resolved.value, property)
-        return propertyApi === undefined
-          ? snapshotScriptData(propertyValue)
-          : createResolvedApiSurface({
-            target: propertyValue,
-            api: propertyApi,
-            ctx,
-            options,
-            validateOptions: state.validateOptions,
-          })
-      }
-
-      return createApiSurface(
-        createApiProxyState(
-          state.value.then(target => readJsonProperty(target, property)),
-          propertyApi ?? state.api,
-          state.validateOptions,
-        ),
-        ctx,
-        options,
-      )
+      const read = (target: unknown) => readModelProperty(target, property)
+      return projectModelProperty({
+        target: state.resolved.settled ? read(state.resolved.value) : state.value.then(read),
+        api: state.api, ctx, options, validateOptions: state.validateOptions,
+      }, property)
     },
   })
 }
 
+/** 原生实例按单个成员取值。JSON 路径查询会把缺省的 undefined 归并为 null。 */
+function readModelProperty(target: unknown, property: string): unknown {
+  return isMethodTarget(target) ? Reflect.get(target, property) : undefined
+}
+
+/** API 描述模型本身或集合中的元素。缺失与标量沿用原值，集合只复制容器。 */
 function createResolvedApiSurface(command: CreateResolvedApiSurfaceCommand): unknown {
+  if (!isMethodTarget(command.target)) return command.target
+  if (Array.isArray(command.target)) {
+    return command.target.map((target: unknown) => createResolvedApiSurface({
+      ...command, target, options: {awaitable: false},
+    }))
+  }
   return new Proxy({}, {
     get(_target, property) {
       if (command.options.awaitable && property === 'then') {
@@ -418,24 +412,13 @@ function createResolvedApiSurface(command: CreateResolvedApiSurfaceCommand): unk
             prepared: prepareActionArgs(action, args, command.validateOptions),
             ctx: command.ctx,
           }),
-          resultApis: action.resultApis ?? [],
+          action,
           ctx: command.ctx,
           validateOptions: command.validateOptions,
         })
       }
 
-      const propertyValue = readJsonProperty(command.target, property)
-      const propertyApi = resolvePropertyApi(command.api, property)
-      if (propertyApi !== undefined) {
-        return createResolvedApiSurface({
-          target: propertyValue,
-          api: propertyApi,
-          ctx: command.ctx,
-          options: command.options,
-          validateOptions: command.validateOptions,
-        })
-      }
-      return snapshotScriptData(propertyValue)
+      return projectModelProperty({...command, target: readModelProperty(command.target, property)}, property)
     },
   })
 }
@@ -456,27 +439,47 @@ function unwrapActionResult(actionName: string, result: AiAgentToolResult<unknow
 }
 
 function wrapResultApis(command: WrapResultApisCommand): unknown {
-  if (command.resultApis.length === 0) {
-    return isPromiseLike(command.value)
-      ? Promise.resolve(command.value).then(snapshotScriptData)
-      : snapshotScriptData(command.value)
+  const resultApis = command.action.resultApis ?? []
+  const api = resultApis.find(ref => ref.resultPath.length === 0)?.api
+  if (api !== undefined) {
+    return projectModelValue({
+      target: command.value, api, ctx: command.ctx, options: {awaitable: true}, validateOptions: command.validateOptions,
+    }, command.action.resultSchema)
   }
-  if (!isPromiseLike(command.value)) {
-    return createResolvedResultProxy({
-      value: command.value,
-      resultApis: command.resultApis,
-      path: [],
-      ctx: command.ctx,
-      validateOptions: command.validateOptions,
-    })
+  if (resultApis.length === 0) return projectScriptData(command.value)
+  const path = {resultApis, path: [], ctx: command.ctx, validateOptions: command.validateOptions}
+  return isPromiseLike(command.value)
+    ? createResultProxy({...path, value: Promise.resolve(command.value)})
+    : createResolvedResultProxy({...path, value: command.value})
+}
+
+/** 普通字段只交付值，不能把父模型的方法套在尚未返回的字段上。 */
+function projectModelProperty(command: CreateResolvedApiSurfaceCommand, property: string): unknown {
+  const attribute = command.api.attributes?.find(item => item.name === property)
+  const api = attribute?.api ?? resolveActionPropertyApi(command.api, property)
+  if (api === undefined) return projectScriptData(command.target)
+  return projectModelValue({...command, api}, attribute?.schema)
+}
+
+/** 当前分片把 Record 的原声明保存在 title，只有值类型与声明的子模型完全一致才逐键装配。 */
+function projectModelValue(command: CreateResolvedApiSurfaceCommand, schema: JsonSchema | undefined): unknown {
+  const {target, api, ctx, validateOptions} = command
+  if (typeof schema === 'object' && schema.type === 'object'
+    && schema.title?.replace(/\s/gu, '') === `Record<string,${api.kind}>`) {
+    const project = (value: unknown) => {
+      if (!isMethodTarget(value)) return value
+      return Object.fromEntries(Object.entries(value).map(([key, item]) => [
+        key, createResolvedApiSurface({...command, target: item, options: {awaitable: false}}),
+      ]))
+    }
+    return isPromiseLike(target) ? Promise.resolve(target).then(project) : project(target)
   }
-  return createResultProxy({
-    value: Promise.resolve(command.value),
-    resultApis: command.resultApis,
-    path: [],
-    ctx: command.ctx,
-    validateOptions: command.validateOptions,
-  })
+  if (!isPromiseLike(target)) return createResolvedApiSurface(command)
+  return createApiSurface(createApiProxyState(Promise.resolve(target), api, validateOptions), ctx, {awaitable: true})
+}
+
+function projectScriptData(value: unknown): unknown {
+  return isPromiseLike(value) ? Promise.resolve(value).then(snapshotScriptData) : snapshotScriptData(value)
 }
 
 function snapshotScriptData(value: unknown): unknown {
@@ -508,7 +511,14 @@ function createResultProxy(command: CreateResultProxyCommand): unknown {
   })
 }
 
+/** 只有通向已声明模型的路径需要继续代理，旁支字段保持普通数据语义。 */
+function hasResultApiAtOrBelow(command: CreateResolvedResultProxyCommand): boolean {
+  return command.resultApis.some(ref => ref.api !== undefined
+    && command.path.every((part, index) => part === ref.resultPath[index]))
+}
+
 function createResultPathSurface(command: CreateResultPathSurfaceCommand): unknown {
+  if (!hasResultApiAtOrBelow(command)) return command.value.then(snapshotScriptData)
   const api = command.resultApis.find(ref => samePath(ref.resultPath, command.path))?.api
   if (api !== undefined) {
     return createApiSurface(
@@ -574,6 +584,7 @@ function createResultPathSurface(command: CreateResultPathSurfaceCommand): unkno
 }
 
 function createResolvedResultPathSurface(command: CreateResolvedResultPathSurfaceCommand): unknown {
+  if (!isMethodTarget(command.value) || !hasResultApiAtOrBelow(command)) return snapshotScriptData(command.value)
   const api = command.resultApis.find(ref => samePath(ref.resultPath, command.path))?.api
   if (api !== undefined) {
     return createResolvedApiSurface({
@@ -640,9 +651,7 @@ function createResolvedResultPathSurface(command: CreateResolvedResultPathSurfac
   })
 }
 
-function resolvePropertyApi(api: AiApiObjectMetadata, property: string): AiApiObjectMetadata | undefined {
-  const attributeApi = api.attributes?.find(attribute => attribute.name === property)?.api
-  if (attributeApi !== undefined) return attributeApi
+function resolveActionPropertyApi(api: AiApiObjectMetadata, property: string): AiApiObjectMetadata | undefined {
   for (const action of api.actions) {
     const found = action.resultApis?.find(ref => ref.resultPath.length === 1 && ref.resultPath[0] === property)
     if (found !== undefined) return found.api

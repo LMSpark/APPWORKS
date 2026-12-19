@@ -655,8 +655,14 @@ it('页面设计正式定义经工具轮次交出原稿和候选，人工审查�
     ['model_action_guide',{kind:'PageTool',actionName:'editNodeTree'}],
     ['model_action_guide',{kind:'SparkNodeTree',actionName:'replaceRoot'}],
     ['model_action_guide',{kind:'ProjectBlueprint',actionName:'readPageFileText'}],
+    ['model_action_guide',{kind:'ProjectBlueprint',actionName:'findPageTool'}],
+    ['model_action_guide',{kind:'ProjectBlueprint',actionName:'getChildNodes'}],
     ['model_script',{script:`
       const page = this.getActivePageTool()
+      if (this.project.findPageTool('unopened') !== null) throw Error('未打开的页面不能进入编辑')
+      const children = this.project.getChildNodes('root')
+      if (!Array.isArray(children) || children.map(child => child.id).join() !== page.pageId) throw Error('候选目标与蓝图不符')
+      if (this.project.getChildNodes(page.pageId).length !== 0) throw Error('末级页面不应有子节点')
       const previous = this.project.readPageFileText('script.js')
       if (previous !== 'baseline') throw Error('工作文件与原稿不符')
       await page.editNodeTree(async tree => {
@@ -685,6 +691,8 @@ it('页面设计正式定义经工具轮次交出原稿和候选，人工审查�
     expect(replies[2]).toMatch(/tree: SparkNodeTree\)/u)
     expect(replies[3]).toContain('replaceRoot(newRoot: SparkNode)')
     expect(replies[4]).toContain('pageId?: string')
+    expect(replies[5]).toContain('findPageTool')
+    expect(replies[6]).toContain('getChildNodes')
     expect(result.definitionSource.directoryKey).toBe(directory)
     const rule=files[0]!
     const ruleText=rule.view.getEditingRow(rule.id)?.['text']

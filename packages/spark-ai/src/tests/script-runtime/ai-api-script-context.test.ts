@@ -510,3 +510,23 @@ it('captures parameters before an asynchronous child API becomes available', asy
   await pending
   expect(apply).toHaveBeenCalledExactlyOnceWith({rows:[1]})
 })
+
+it('delivers scalar and nested path results without adopting the parent API', async () => {
+  const getFileText = vi.fn((name: string) => name)
+  const page = {id:'orders', enabled:false, count:0, getFileText}
+  const metadata = {schemaVersion:1,rootApi:{...projectApi,actions:[...projectApi.actions,{
+    name:'summary',methodName:'summary',description:'Page summary',takesContext:false,
+    paramsSchema:paramsSchema({}),resultApis:[{resultPath:['details','page'],api:configPageApi}],
+  }]}} as const
+  const instance = {openPageDesign:async () => page, summary:async () => ({id:'summary',details:{page, note:null}})}
+  const result = await executeAiNativeScript({instance,metadata,script:`
+    const id = await this.openPageDesign('orders').id
+    const enabled = await this.openPageDesign('orders').enabled
+    const count = await this.openPageDesign('orders').count
+    const info = await this.summary()
+    return [id, enabled, count, info.id, info.details.note === null, await this.summary().id,
+      await this.summary().details.page.getFileText('script.js')]
+  `})
+  expect(result).toMatchObject({ok:true, data:['orders',false,0,'summary',true,'summary','script.js']})
+  expect(getFileText).toHaveBeenCalledExactlyOnceWith('script.js')
+})

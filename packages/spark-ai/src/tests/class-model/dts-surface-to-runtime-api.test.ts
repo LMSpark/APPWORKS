@@ -15,6 +15,66 @@ import { ClassModelRuntimeSchema } from '../../class-model/class-model/schema/cl
 import { JsonSchemaValidator } from '@spark-appworks/spark-json-document'
 
 describe('dts-surface-to-runtime-api', () => {
+  it('preserves optional models, array order and element contracts in generated scripts', async () => {
+    const tempRoot = resolve(tmpdir(), `spark-model-results-${process.pid}-${Date.now()}`)
+    const sourcePath = resolve(tempRoot, 'class-model-emit/src/results.d.ts')
+    try {
+      mkdirSync(dirname(sourcePath), {recursive:true})
+      writeFileSync(sourcePath, `
+        export class Item { id: string; read(prefix: string): string }
+        export class Catalog {
+          active: Item | null
+          missing?: Item
+          rows: Item[]
+          index: Record<string, Item>
+          byId(): Record<string, Item>
+          find(): Item | undefined
+          load(): Promise<Item | null>
+          list(): ReadonlyArray<Item>
+          query(): Promise<Item[]>
+        }
+      `)
+      const bundle = buildDtsClassModelBundle({repoRoot:tempRoot, rootFiles:[sourcePath], outputDir:resolve(tempRoot,'bundle')})
+      const reads: string[] = []
+      const rows = ['b','a'].map(id => ({id, read(prefix: string) { reads.push(id); return prefix + this.id }}))
+      const index = {b:rows[0],a:rows[1]}
+      const instance = {active:null, index, byId:() => index, rows, list:() => rows, query:async () => rows, find:() => undefined, load:async () => null}
+      const command = {instance, rootClassName:'Catalog', manifestUrl:pathToFileURL(bundle.manifestPath).href,
+        fetchJson:async (url: string): Promise<unknown> => JSON.parse(readFileSync(fileURLToPath(url),'utf8'))}
+      const run = (script: string) => executeDtsNativeScript({...command,script})
+      expect.soft(await run(`
+        return [this.active === null, this.missing === undefined, this.find() === undefined,
+          (await this.find()) === undefined, (await this.load()) === null, this.find()?.id ?? 'absent']
+      `)).toMatchObject({ok:true, data:[true,true,true,true,true,'absent']})
+      expect.soft(await run(`
+        const local = this.rows
+        local.reverse()
+        const list = this.list()
+        const loaded = await this.query()
+        return [Array.isArray(list), local[0].id, list.length, list[0].read('first-'), loaded.map(row => row.id)]
+      `)).toMatchObject({ok:true, data:[true,'a',2,'first-b',['b','a']]})
+      for (const path of ['this.rows', 'this.list()', '(await this.query())']) {
+        expect.soft(await run(`return ${path}[0].read(2)`)).toMatchObject({ok:false,
+          checks:expect.arrayContaining([expect.objectContaining({code:'SCHEMA_VALIDATION_FAILED'})])})
+      }
+      expect.soft(await run(`
+        const map = this.byId()
+        delete map.a
+        return [Object.keys(this.index), Object.keys(map), this.index.a.read('second-')]
+      `)).toMatchObject({ok:true, data:[['b','a'],['b'],'second-a']})
+      for (const path of ['this.index','this.byId()']) {
+        expect.soft(await run(`return ${path}.b.read(2)`)).toMatchObject({ok:false,
+          checks:expect.arrayContaining([expect.objectContaining({code:'SCHEMA_VALIDATION_FAILED'})])})
+      }
+      expect(reads).toEqual(['b','a'])
+      expect(Object.keys(index)).toEqual(['b','a'])
+      expect(rows.map(row => row.id)).toEqual(['b','a'])
+    } finally {
+      if (dirname(tempRoot) !== resolve(tmpdir())) throw new Error('unsafe test cleanup path')
+      rmSync(tempRoot, {recursive:true, force:true})
+    }
+  })
+
   it('delivers optional, destructured and rest inputs by their declared calling convention', async () => {
     const tempRoot = resolve(tmpdir(), `spark-dts-arguments-${process.pid}-${Date.now()}`)
     const sourcePath = resolve(tempRoot, 'class-model-emit/src/arguments.d.ts')

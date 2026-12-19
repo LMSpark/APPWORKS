@@ -11,7 +11,10 @@ import {snapshotReferenceIdentity as identity} from '@/views/features/applicatio
 import {readRegisteredBidSecurity} from '../../model/bid-security-reader'
 
 /** 宿主提供的担保场景、编制范围及观察时点。 */
-type Scope=Omit<Parameters<typeof readRegisteredBidSecurity>[0],'runtime'>&Readonly<{asOf:number}>
+type Scope=Omit<Parameters<typeof readRegisteredBidSecurity>[0],'runtime'>&Readonly<{
+  /** 核对状态时采用的业务时点。 */
+  asOf:number
+}>
 
 /** 页面只传担保要求版本及承担方；实际范围由编制宿主给定。 */
 export function createBidSecurityScriptHost<Runtime extends Pick<PageRuntime,'resolveView'|'generation'|'isLoaded'|'destroyed'>>(

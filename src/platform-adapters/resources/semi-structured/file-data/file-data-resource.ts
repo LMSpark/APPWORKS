@@ -42,8 +42,11 @@ type SaveCommand = Parameters<NonNullable<Executor['save']>>[0]
 type SaveReceipt = Awaited<ReturnType<NonNullable<Executor['save']>>>[number]
 /** 文件区执行器依赖：目录/删除接口、二进制上传核验链及会话校验。 */
 type FileDataResourceInput = Readonly<{
+  /** 本次资源执行所依赖的正式服务适配器。 */
   api: Pick<LowcodeDesignApi, 'listFiles' | 'removeFile' | 'readFileBytes'>
+  /** 将本次已选文件交给正式上传能力。 */
   fileUpload: Pick<LowcodeDesignFileUpload, 'uploadBinaryVersion' | 'verifyBinaryVersion'>
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent: () => void
 }>
 
@@ -68,6 +71,7 @@ export class FileDataResource {
   /** 注入文件列举、删除、字节读取、版本上传与核验能力以及当前范围检查。 */
   constructor(input: FileDataResourceInput) {this.#input = input}
 
+  /** 按绑定资源取得本次视图查询结果。 */
   async executeQuery(view: DataView, params: QueryParams): Promise<QueryResult> {
     this.assertView(view)
     if (view.viewId === 'download') return this.readDownload(view)
@@ -77,6 +81,7 @@ export class FileDataResource {
     return this.result(view, selected)
   }
 
+  /** 向本次资源执行方提交已捕获的修改。 */
   async save(command: SaveCommand): Promise<SaveReceipt[]> {
     this.#input.assertCurrent()
     const change = command.changes.length === 1 ? command.changes[0] : undefined
@@ -142,7 +147,9 @@ export class FileDataResource {
       context: this.result(view, {rows, total: rows.length})}]
   }
 
+  /** 检查是否仍有结果待核验的写入。 */
   hasUnconfirmedSave(context: QueryResult): boolean {return this.#pending.has(context)}
+  /** 通知适配器原提交结果已处理。 */
   acknowledgeSave(context: QueryResult): undefined {this.#pending.delete(context);return undefined}
 
   private async readDownload(view: DataView): Promise<QueryResult> {

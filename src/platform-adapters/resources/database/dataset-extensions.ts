@@ -16,8 +16,11 @@ type DataSetCommandScopeGuard = SparkData.DataSetCommandScopeGuard
 
 /** 命令装配共用的原数据集、传输客户端与执行范围检查。 */
 type DatabaseCommandAttachInput = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet: SparkData.DataSet
+  /** 供资源适配器使用的请求客户端，执行域由宿主提供。 */
   http: HttpClientBase
+  /** 继续访问前核对原执行域。 */
   assertScope: DataSetCommandScopeGuard
 }>
 
@@ -85,6 +88,7 @@ function assertCatalogInput(dataSet: SparkData.DataSet, identity: CatalogInputId
 
 /** 目录命令输入表及按需装配的未登记库名、表名和视图名结果表。 */
 export type AttachCatalogCommandViewsInput = DatabaseCommandAttachInput & Readonly<{
+  /** 本次目录读取所涉及的数据库表。 */
   tables: Readonly<{commandInput: string; unregisteredDbNames?: string; unregisteredTableNames?: string; unregisteredViewNames?: string}>
 }>
 
@@ -311,8 +315,11 @@ async function verifyRegistrationQuery(options: Readonly<{
  * 结果未知时按前端生成的 rowid 重新读取服务器目录核验，不重放注册。
  */
 export type AttachServerRegisterViewInput = DatabaseCommandAttachInput & Readonly<{
+  /** 承载服务器登记数据的视图。 */
   register: string
+  /** 用于选择目标资源的目录上下文。 */
   catalog: string
+  /** 约束当前视图可用字段的列声明。 */
   columns: DataColumn[]
 }>
 
@@ -369,7 +376,9 @@ export function attachServerRegisterView(input: AttachServerRegisterViewInput): 
  * 注册物理表写命令；默认字段完成须精确成功回执，正式目录回读不能代替默认字段执行证据。
  */
 export type AttachTableRegisterCommandViewInput = DatabaseCommandAttachInput & Readonly<{
+  /** 承载服务器登记数据的视图。 */
   register: string
+  /** 目录查询绑定的正式模型。 */
   catalogModel: string
 }>
 
@@ -443,7 +452,9 @@ export function attachTableRegisterCommandView(input: AttachTableRegisterCommand
 
 /** 视图登记命令表及核对登记结果使用的目录模型。 */
 export type AttachViewRegisterCommandViewInput = DatabaseCommandAttachInput & Readonly<{
+  /** 承载服务器登记数据的视图。 */
   register: string
+  /** 目录查询绑定的正式模型。 */
   catalogModel: string
 }>
 
@@ -493,6 +504,7 @@ export function attachViewRegisterCommandView(input: AttachViewRegisterCommandVi
 
 /** 指定元数据同步命令表，执行范围由原数据集宿主检查。 */
 export type AttachTableSyncMetaDataViewInput = DatabaseCommandAttachInput & Readonly<{
+  /** 按当前来源刷新关联的登记内容。 */
   sync: string
 }>
 
@@ -553,11 +565,13 @@ export function attachTableSyncMetaDataView(input: AttachTableSyncMetaDataViewIn
 
 /** 服务器注册时使用的连接参数输入表和测试结果表。 */
 export type AttachServerConnectionTestViewsInput = DatabaseCommandAttachInput & Readonly<{
+  /** 本次目录读取所涉及的数据库表。 */
   tables: Readonly<{commandInput: string; testResult: string}>
 }>
 
 /** 数据库目录中按原库与服务器核对连接目标的输入表和测试结果表。 */
 export type AttachDatabaseDirectoryConnectionTestViewsInput = DatabaseCommandAttachInput & Readonly<{
+  /** 本次目录读取所涉及的数据库表。 */
   tables: Readonly<{commandInput: string; testResult: string}>
 }>
 

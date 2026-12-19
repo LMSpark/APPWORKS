@@ -24,9 +24,13 @@ type PageScenarioInputs = Readonly<Record<string, DataViewQueryContext>>
 export type PageRuntimeMode = 'design' | 'preview' | 'published'
 /** Immutable source identity for one complete runtime configuration. */
 export type PageRuntimeSource = Readonly<{
+  /** 区分本次调用加载内容的方式。 */
   mode: PageRuntimeMode
+  /** 本次运行所依据的来源修订。 */
   sourceRevision: string
+  /** 定位经过核对的发布版本。 */
   publicationRef: string | null
+  /** 当前调用明确声明的数据场景集合。 */
   scenarioIds: readonly string[]
 }>
 /** 一次页面调用的工具、明确场景列表及真实装配回调；局部绑定仅使用显式主场景。 */
@@ -35,9 +39,11 @@ export type PageRuntimeOptions = {
   tool?: PageTool
   /** 已注册Vue系统页的稳定身份；无三文件工具，仍复用同一数据运行链。 */
   pageId?: string
+  /** 当前调用明确声明的数据场景集合。 */
   scenarioIds: readonly string[]
   /** 已声明但由业务工作区显式按需装配的空间；不影响未配置此项的原装载行为。 */
   deferredScenarioIds?: readonly string[]
+  /** 允许省略场景前缀的显式主场景。 */
   mainScenarioId?: string
   /** 按已声明空间 ID 提供 JSON 业务输入，覆盖该空间各视图的同名 queryContext。 */
   scenarioInputs?: PageScenarioInputs
@@ -47,6 +53,7 @@ export type PageRuntimeOptions = {
   optionalViewKeys?: readonly string[]
   /** 当前节点的输入声明及宿主传递的调用实参。 */
   nodeInputs?: NodeInputs
+  /** 本次页面调用的独立身份，隔离同页多次打开。 */
   instanceId?: string
   /** Static design/preview source. Published routes resolve the source before loading any file. */
   source?: PageRuntimeSource
@@ -62,7 +69,15 @@ export type PageRuntimeOptions = {
   verifyLoad?: () => Promise<void>
 }
 /** 不可变调用身份快照，重载保持 instanceId，场景身份不能取默认首空间。 */
-export type PageRuntimeCall = Readonly<{ instanceId: string; pageId: string; scenarioIds: readonly string[]; mainScenarioId?: string;
+export type PageRuntimeCall = Readonly<{
+  /** 本次页面调用的独立身份，隔离同页多次打开。 */
+  instanceId: string;
+  /** 定位页面工具及其文件的标识，独立于调用实例。 */
+  pageId: string;
+  /** 当前调用明确声明的数据场景集合。 */
+  scenarioIds: readonly string[];
+  /** 允许省略场景前缀的显式主场景。 */
+  mainScenarioId?: string;
   /** 本次调用固定的按需空间身份，必须属于scenarioIds。 */
   deferredScenarioIds?: readonly string[];
   /** 深冻结的调用输入快照；不包含数据权限，reload 保持原值。 */
@@ -74,7 +89,12 @@ export type PageRuntimeCall = Readonly<{ instanceId: string; pageId: string; sce
   /** 按节点声明核对后的页面参数，不自动广播给数据视图。 */
   pageInputs?: DataViewQueryContext }>
 /** 页面外部编辑源提供的未保存标记和订阅解除函数，供实例汇总离开前的待处理状态。 */
-type ExternalDirtySource = Readonly<{ isDirty: boolean; subscribe(listener: () => void): () => void }>
+type ExternalDirtySource = Readonly<{
+  /** 检查当前内容是否含尚未确认的修改。 */
+  isDirty: boolean;
+  /** 订阅本实例的变更通知。 */
+  subscribe(listener: () => void): () => void
+}>
 /** 一次页面调用拥有自身数据空间、代次和销毁边界；工具定义不持业务数据。 */
 export class PageRuntime {
   // 每个运行数据集仅能交付一次。弱引用不延长页面生命周期，不按场景名或行键合并。
@@ -102,6 +122,7 @@ export class PageRuntime {
     return Object.freeze({mode:source.mode,sourceRevision:source.sourceRevision,publicationRef:source.publicationRef,
       scenarioIds:Object.freeze([...source.scenarioIds])})
   }
+  /** 本次调用绑定的工具、实例与场景。 */
   readonly call: PageRuntimeCall
   #source: PageRuntimeSource | undefined
   readonly #resolveSource: PageRuntimeOptions['resolveSource']
@@ -190,15 +211,21 @@ export class PageRuntime {
       return Object.freeze(Object.fromEntries(Object.entries(descriptors).map(([name,descriptor])=>[name,PageRuntime.#copyInput(descriptor.value,ancestors,inputMemberPath(path,name))])))
     } finally { ancestors.delete(value) }
   }
+  /** 本次页面调用的独立身份，隔离同页多次打开。 */
   get instanceId():string { return this.call.instanceId }
+  /** 定位页面工具及其文件的标识，独立于调用实例。 */
   get pageId():string { return this.call.pageId }
+  /** 本次实例实际加载的配置来源。 */
   get source():PageRuntimeSource {
     this.#assertAlive()
     if(!this.#source)throw new Error('PAGE_RUNTIME_SOURCE_PENDING: 页面运行来源尚未解析')
     return this.#source
   }
+  /** 实例异步加载的轮次，识别过期结果。 */
   get generation():number { return this.#generation }
+  /** 标记本次配置是否仍待处理。 */
   get configPending():boolean { return this.#configPending }
+  /** 更新本次配置的待处理标记。 */
   markConfigPending():void { this.#assertAlive();this.#configPending=true }
   /** 三文件工具的干净实例允许刷新；系统页由宿主重开完整会话，不能仅重建数据集。 */
   async reload():Promise<void> {
@@ -215,8 +242,11 @@ export class PageRuntime {
     this.#dataSets.clear()
     await this.load()
   }
+  /** 指示实例是否已释放。 */
   get destroyed():boolean { return this.#destroyed }
+  /** 检查本次调用所需内容是否已装入。 */
   get isLoaded():boolean { return this.#loaded && !this.#destroyed }
+  /** 检查当前内容是否含尚未确认的修改。 */
   get isDirty(): boolean { return this.#exitBlock() !== undefined }
 
   /** 关闭、切域和刷新前检查原调用，禁止把已派发的提交当作可丢弃的草稿。 */
@@ -243,6 +273,7 @@ export class PageRuntime {
     if (readback) return '新增行已保存，请先回读原行权限，勿重复提交'
     return draft ? '页面有未保存修改，请保存或明确放弃草稿' : undefined
   }
+  /** 接入工具以外的编辑状态变化。 */
   setExternalDirtySource(key:string,source:ExternalDirtySource|null):void {
     this.#assertAlive();if(!key.trim())throw new Error('PAGE_RUNTIME_EXTERNAL_DIRTY_KEY: 配置 owner 身份不能为空')
     const previous=this.#externalDirtySources.get(key)
@@ -264,7 +295,9 @@ export class PageRuntime {
     this.#externalDirtySources.clear()
     for(const entry of entries)detachDirtySource(entry.unsubscribe)
   }
+  /** 读取当前实例持有的页面内容。 */
   getContent(key:string):PageContentRuntime { this.#assertAlive();if(!key)throw new Error('页面内容身份不能为空');let content=this.#content.get(key);if(!content){content=new PageContentRuntime();content.subscribe(()=>{notifyContentObservers(this.#contentListeners)});this.#content.set(key,content)}return content }
+  /** 订阅本实例的内容变化。 */
   onContentChange(listener:()=>void):()=>void { this.#assertAlive();this.#contentListeners.add(listener);return ()=>this.#contentListeners.delete(listener) }
   /** 装载工具与非延后声明场景；迟到或身份错误的数据集销毁并显式失败。 */
   async load():Promise<void> {
@@ -391,6 +424,7 @@ export class PageRuntime {
       if(Object.keys(values).length)view.queryContext=deepClone({...view.queryContext,...values})
     }
   }
+  /** 按已声明的场景标识取得本次调用所属的数据空间。 */
   getDataSet(scenarioId:string):DataSet|undefined { this.#assertAlive();return this.#dataSets.get(scenarioId) }
   /** 按场景、模型名称、视图 ID 解析绑定；局部绑定须声明主场景，模型名称必须唯一。 */
   resolveView(binding:string):DataView|undefined {

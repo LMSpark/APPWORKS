@@ -24,8 +24,11 @@ type DataSpaceLayoutPosition = Readonly<{
 }>
 /** 重建前展示的模型坐标与模型、关系数量，确认时复核原定义和共享文件。 */
 type RebuildPreview = Readonly<{
+  /** 按节点标识保存关系图坐标。 */
   positions: Readonly<Record<string, Readonly<{x: number; y: number}>>>
+  /** 当前空间包含的模型数。 */
   modelCount: number
+  /** 图中已有的资源关系数。 */
   relationCount: number
 }>
 type RebuildEdge = {rowid: string; source: string; target: string}

@@ -12,11 +12,26 @@ import {hasCompleteSingleContentResult,type ContentRevisionReadHost} from '../co
 import type {recoverProductionRequest} from '@/views/features/application/smart-bid/domain/content/review/production/production-recovery'
 
 /** 项目内按制作请求和实件键定位原登记。 */
-type FileSelection=Readonly<{projectId:string;producedFileId:string;productionRequestRef:string}>
+type FileSelection=Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 精确定位本轮生成的产出文件。 */
+    producedFileId:string;
+    /** 追溯该文件对应的原始制作请求。 */
+    productionRequestRef:string
+  }>
 /** 原登记给出的制作文件身份和资源版本，用于授权重开。 */
 type RegisteredFile=FileSelection&Readonly<{
- revisionId:string;documentId:string;fileHash:string
- assertCurrent:()=>void;reopen:()=>Promise<ArrayBuffer>
+ /** 定位本次明确采用的修订，不能按最近更新时间替换。 */
+ revisionId:string;
+   /** 标识要检查或交付的文档，版本另行核对。 */
+   documentId:string;
+   /** 核对目标文件内容是否发生变化的摘要。 */
+   fileHash:string
+ /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+ assertCurrent:()=>void;
+   /** 以原目标身份重新打开检查材料。 */
+   reopen:()=>Promise<ArrayBuffer>
 }>
 /** 在已限定项目内指定制作文件和原请求。 */
 type FileTarget=Omit<FileSelection,'projectId'>

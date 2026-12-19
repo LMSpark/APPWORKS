@@ -24,16 +24,30 @@ type Target = Readonly<{
   assertRead: () => void
 }>
 /** 一次删除的规则主视图、按条件与结果排序的子视图和目标规则键。 */
-type DeleteCommand = Readonly<{rule: DataView; children: readonly DataView[]; id: Id}>
+type DeleteCommand = Readonly<{
+  /** 本次移除的维度规则原记录。 */
+  rule: DataView;
+  /** 当前目标下需要一并核对的下级记录。 */
+  children: readonly DataView[];
+  /** 用于操作及回读本次原记录的正式行键。 */
+  id: Id
+}>
 
 /** 跨子项及主规则的删除进度，保存原批次和失败信息以支持核验、明确续办或仅回读。 */
 export type DimensionRuleDeletion = {
+  /** 用于操作及回读本次原记录的正式行键。 */
   id: Id
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet: DataSet
+  /** 本次提交明确包含的目标记录。 */
   targets: readonly Target[]
+  /** 区分本轮删除的提交与恢复阶段。 */
   phase: 'continue' | 'pending' | 'verify' | 'settle' | 'reload' | 'broken' | 'done'
+  /** 保存原提交或回读未完成的依据。 */
   failure?: Error | undefined
+  /** 向调用方说明当前处理结果或阻断原因。 */
   message: string
+  /** 在保存日志中定位本次提交的批次。 */
   batchId?:string
 }
 

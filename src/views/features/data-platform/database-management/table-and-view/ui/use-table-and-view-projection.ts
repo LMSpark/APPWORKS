@@ -37,7 +37,10 @@ import {databaseCatalogHasWorkflowCatalog} from '@/platform-adapters/resources/d
 import type {TableAndViewState} from './use-table-and-view-state'
 
 /** 投影簇输入：共享页面状态。 */
-export type TableAndViewProjectionOptions = Readonly<{state: TableAndViewState}>
+export type TableAndViewProjectionOptions = Readonly<{
+  /** 数据库目录与当前编辑目标共享的页面状态。 */
+  state: TableAndViewState
+}>
 
 /** 创建只读投影簇。 */
 export function useTableAndViewProjection(options: TableAndViewProjectionOptions) {
@@ -215,12 +218,68 @@ export function useTableAndViewProjection(options: TableAndViewProjectionOptions
     return busy.value || !ds || !fields || !databaseCatalogDesignCanSave(fields, designObjectView.value, designExtraViews.value)
   })
   return {
-    fieldGridChildren, designObjectView, designExtraViews, selectedTableContext, relationPeerField, designFieldHint,
-    relationListError, previewChildren, viewPreviewListError, workflowListFields, workflowListError,
-    objectRegisterHasUnconfirmed, objectRegisterHasPending, objectRegisterRequiresCancel, activeFieldView, activeFieldParentSelected,
-    dbListError, tableEditing, tableCreateFormFields, selectedDatabaseLabel, canLoadUnregisteredTables, selectedTableLabel,
-    selectedViewLabel, tableListError, viewListError, fieldListError, databaseSelected, resourceSelected, canDeleteSelectedTable,
-    canDeleteSelectedView, designSaveDisabled,
+    /** 字段表格按列登记的子组件。 */
+    fieldGridChildren,
+      /** 承载被设计对象的查询视图。 */
+      designObjectView,
+      /** 保存时需一并检查的辅助视图。 */
+      designExtraViews,
+      /** 保留所选表及其原始查询身份。 */
+      selectedTableContext,
+      /** 关系另一端用于匹配的字段。 */
+      relationPeerField,
+      /** 向用户解释当前字段设计条件。 */
+      designFieldHint,
+    /** 读取关联定义时出现的异常。 */
+    relationListError,
+      /** 用于展示预览字段的子组件。 */
+      previewChildren,
+      /** 读取数据库视图预览时的异常。 */
+      viewPreviewListError,
+      /** 工作流列表需要展示的列声明。 */
+      workflowListFields,
+      /** 读取当前关联流程的异常。 */
+      workflowListError,
+    /** 原登记是否仍有写入结果待核验。 */
+    objectRegisterHasUnconfirmed,
+      /** 对象登记是否尚有待处理项目。 */
+      objectRegisterHasPending,
+      /** 判断是否需先撤销当前登记选择。 */
+      objectRegisterRequiresCancel,
+      /** 当前展示字段所依附的查询视图。 */
+      activeFieldView,
+      /** 检查字段所属表或视图是否已选定。 */
+      activeFieldParentSelected,
+    /** 数据库目录读取失败的原因。 */
+    dbListError,
+      /** 当前表记录所处的编辑状态。 */
+      tableEditing,
+      /** 新建表时允许输入的字段声明。 */
+      tableCreateFormFields,
+      /** 显示当前选定数据库的名称。 */
+      selectedDatabaseLabel,
+      /** 当前选择是否允许读取未登记表。 */
+      canLoadUnregisteredTables,
+      /** 显示当前选中的数据表。 */
+      selectedTableLabel,
+    /** 显示当前选中的数据库视图。 */
+    selectedViewLabel,
+      /** 数据表列表读取异常。 */
+      tableListError,
+      /** 数据库视图目录读取异常。 */
+      viewListError,
+      /** 装载字段目录时出现的异常。 */
+      fieldListError,
+      /** 检查是否已选中明确的数据库。 */
+      databaseSelected,
+      /** 检查当前是否已选定目标资源。 */
+      resourceSelected,
+      /** 按原表记录核对删除许可。 */
+      canDeleteSelectedTable,
+    /** 按原视图记录核对删除许可。 */
+    canDeleteSelectedView,
+      /** 当前设计未满足保存要求时禁用提交。 */
+      designSaveDisabled,
   }
 }
 

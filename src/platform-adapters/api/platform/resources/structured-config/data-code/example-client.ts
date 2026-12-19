@@ -9,9 +9,21 @@ import type {DataSpaceRequestScope} from '@spark-appworks/spark-data'
 import {requestDesignResult} from '../../shared/http-record-guards.js'
 
 /** 编码示例中按序号和节点类型声明的规则片段。 */
-export type CodeExampleNode=Readonly<{NodeNo:number;NodeType:number;CodeNodeDesignJson:string}>
+export type CodeExampleNode=Readonly<{
+  /** 编码节点的排列序号。 */
+  NodeNo:number;
+  /** 决定编码片段生成方式的节点类别。 */
+  NodeType:number;
+  /** 按节点类型解释的编码设计内容。 */
+  CodeNodeDesignJson:string
+}>
 /** 目标业务表与参与生成示例的有序编码节点。 */
-export type CodeExampleInput=Readonly<{busTableId:string;nodes:readonly CodeExampleNode[]}>
+export type CodeExampleInput=Readonly<{
+  /** 编码规则所关联的业务表标识。 */
+  busTableId:string;
+  /** 组成编码规则的节点定义集合。 */
+  nodes:readonly CodeExampleNode[]
+}>
 /** 只读取规则产生的示例文本，不占用正式流水号。 */
 export class CodeExampleClient {
   /** 接入示例生成所需的传输和当前执行域检查。 */

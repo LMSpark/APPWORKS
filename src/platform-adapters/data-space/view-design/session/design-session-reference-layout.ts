@@ -10,9 +10,13 @@ import type { DesignSessionState } from './design-session-state'
 
 /** 提供目标空间、元数据视图和布局读取的有效性检查。 */
 export type DesignSessionReferenceLayoutHost = Readonly<{
+  /** 核对当前对象仍由发起操作的实例持有。 */
   assertOwner(): void
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 承载设计元数据的空间，独立于被设计的目标空间。 */
   metadataDataSet: SparkData.DataSet
+  /** 各设计委托共享的会话状态，记录当前目标和编辑进度。 */
   state: DesignSessionState
 }>
 

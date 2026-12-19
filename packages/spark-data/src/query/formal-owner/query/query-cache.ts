@@ -35,9 +35,13 @@ type DataSpaceQueryCacheQueryInput = Readonly<{
   isInvocationCurrent?: () => boolean
   /** 正式模型图生成的本次结果列及守卫；独立于页面结果缓存策略。 */
   projection?: DataSpaceQueryProjection
+  /** 定位本次操作所绑定的查询或记录身份。 */
   identity: DataSpaceQueryIdentity
+  /** 本次查询使用的投影、筛选及分页选项。 */
   options?: DataSpaceQueryOptions
+  /** 构造正式请求时采用的接口配置。 */
   config?: DataSpaceRequestConfig
+  /** 控制本次结果在查询缓存中的复用。 */
   cache?: ResultCacheRequest
   /** 可能提供写入权限的正式结果由本次 DataView 持有。 */
   queryOwner?: object
@@ -81,6 +85,7 @@ export class DataSpaceQueryCache {
   /** 保存资源配置，后续按场景建立执行器并检查当前 scope。 */
   public constructor(options: DataSpaceQueryCacheOptions) { this.#options = options }
 
+  /** 使已持有的查询结果或缓存失效。 */
   public invalidate(): void {
     this.invalidateResults()
     this.#resources.forEach(resource => resource.dispose())
@@ -93,11 +98,13 @@ export class DataSpaceQueryCache {
   /** 页面释放时删除对应DataSet的缓存引用。 */
   public releaseResults(page: object): void {this.#results.release(page)}
 
+  /** 释放当前查询占用的资源，终止后续复用。 */
   public dispose(): void {
     this.#disposed = true
     this.invalidate()
   }
 
+  /** 按查询身份与输入选择复用或重新装载结果。 */
   public async query(input: DataSpaceQueryCacheQueryInput): Promise<DataSpaceQueryContext> {
     input.projection?.assertCurrent()
     input.assertQueryCurrent?.()

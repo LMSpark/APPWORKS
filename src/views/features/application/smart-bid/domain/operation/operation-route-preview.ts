@@ -11,9 +11,21 @@ import {validateOperationTreeStructure,type OperationStructureNode} from './oper
 /** 工序分类按同一规范载荷归一；身份与父引用仍保留原精确字符串。 */
 type PreviewNode=OperationStructureNode&Readonly<{classes:readonly string[]}>
 /** task本身或最近phase的分类来源；无phase时不借root或其它容器的类。 */
-export type OperationTaskClasses=Readonly<{taskId:string;sourceId:string|null;classes:readonly string[]}>
+export type OperationTaskClasses=Readonly<{
+  /** 定位本轮操作所属的业务任务。 */
+  taskId:string;
+  /** 追溯本项输入的业务来源。 */
+  sourceId:string|null;
+  /** 限定当前对象适用的内容类别。 */
+  classes:readonly string[]
+}>
 /** 结构预演；即便errors为空，仍须继续工位、条件、引用、交接和发布核验。 */
-export type OperationRoutePreview=Readonly<{errors:readonly string[];taskClasses:readonly OperationTaskClasses[]}>
+export type OperationRoutePreview=Readonly<{
+  /** 按输入或目标收集的失败原因。 */
+  errors:readonly string[];
+  /** 限定本次配置可处理的任务类型。 */
+  taskClasses:readonly OperationTaskClasses[]
+}>
 
 function nodeList(value:unknown):value is readonly unknown[]{return Array.isArray(value)}
 function stringList(value:unknown):value is readonly string[]{return Array.isArray(value)&&value.every(item=>typeof item==='string')}

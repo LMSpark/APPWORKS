@@ -20,9 +20,21 @@ function displayLookup(facts:DisplayFacts){
 }
 
 /** 按节点、出现次序和占位名称定位一处事实显示。 */
-type Position=Readonly<{nodeId:string;occurrence:number;name:string}>
+type Position=Readonly<{
+  /** 在当前内容树的指定修订中定位节点。 */
+  nodeId:string;
+  /** 区分同一内容在原文中的多次出现。 */
+  occurrence:number;
+  /** 区分当前结构中各项的业务名称。 */
+  name:string
+}>
 /** 固定事实身份和版本号，供显示摘要对照原版。 */
-type FixedFact=Readonly<{factId:string;version:number}>
+type FixedFact=Readonly<{
+  /** 在指定基线内定位被引用的事实。 */
+  factId:string;
+  /** 与对象身份配对使用的版本值，核对时保持原版本。 */
+  version:number
+}>
 
 /** 用原基线版本逐处核对模板指定的共用事实，显示摘要仍只用于显示比较。 */
 export function projectFactDisplayOccurrences(nodes:readonly unknown[],facts:Readonly<{
@@ -52,7 +64,13 @@ export function projectFactDisplayOccurrences(nodes:readonly unknown[],facts:Rea
    return binding
   }))
  }
- return Object.freeze({nodeDisplayRefs,nodeFactBindings:bindings,verifySharedFact})
+ return Object.freeze({
+   /** 按节点保留正文展示依据的引用。 */
+   nodeDisplayRefs,
+   /** 按内容节点记录实际采用的事实来源。 */
+   nodeFactBindings:bindings,
+   /** 核对复用事实的版本、范围及使用依据。 */
+   verifySharedFact})
 }
 export function projectResponseFactDisplayOccurrences(occurrences:readonly IndependentResponseFactOccurrence[],facts:DisplayFacts){
  const displayHash=displayLookup(facts)

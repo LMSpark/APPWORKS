@@ -11,7 +11,9 @@ const AUTH_SCOPE_MOVED = '蓝图 owner 认证请求作用域已变化'
 
 /** 检查蓝图工作区租约时读取的会话标识及应用执行域。 */
 export type BlueprintOwnerRequestScope = Readonly<{
+  /** 当前会话发起蓝图请求使用的认证信息。 */
   token: string
+  /** 明确指定请求关联的应用身份，独立于企业身份。 */
   appId: string | undefined
 }>
 
@@ -27,10 +29,12 @@ export class BlueprintOwnerSession {
     this.#readRequestScope = readRequestScope
   }
 
+  /** 本次持有的蓝图工作区租约。 */
   get lease(): BlueprintOwnerLease | undefined {
     return this.#lease
   }
 
+  /** 标记本次会话轮次，识别失效操作。 */
   get generation(): number {
     return this.#generation
   }

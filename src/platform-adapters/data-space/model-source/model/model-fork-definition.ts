@@ -12,7 +12,20 @@ import {LowcodeDataSpaceModelNameProjection} from '../rename/model-name-projecti
 /** 生成单模型副本时只读的原始定义行。 */
 type Row=Readonly<Record<string,unknown>>
 /** 提供原模型、所属字段及新名称，生成单模型复制定义。 */
-type Input=Readonly<{dataSpaceId:string;modelId:string;name:string;models:readonly Row[];model:Row;fields:readonly Row[]}>
+type Input=Readonly<{
+  /** 定位目标数据空间，独立于页面运行实例。 */
+  dataSpaceId:string;
+  /** 定位正式模型，独立于显示名和场景内表键。 */
+  modelId:string;
+  /** 在当前设计范围内识别模型、字段或来源的名称。 */
+  name:string;
+  /** 用于定位模型声明并保留原查询的模型视图。 */
+  models:readonly Row[];
+  /** 本次字段或来源操作所属的模型记录。 */
+  model:Row;
+  /** 本次设计引用的模型字段及其约束。 */
+  fields:readonly Row[]
+}>
 const maintained=new Set(['rowid','datasetid','datamodelid','createuser','createtime','updateuser','updatetime','wfid','flowstate','reportid','_pk'])
 /** 正式定义复制边界，不包含原身份、查询凭据及自动维护成员。 */
 export function isModelForkBusinessMember(key:string):boolean{const normalized=key.toLowerCase();return !maintained.has(normalized)&&!normalized.startsWith('lingma_sys_')}
@@ -20,6 +33,7 @@ export function isModelForkBusinessMember(key:string):boolean{const normalized=k
 export function copy(row:Row):Record<string,unknown>{return structuredClone(Object.fromEntries(Object.entries(row).filter(([key,value])=>value!==undefined&&isModelForkBusinessMember(key))))}
 /** 返回不可编辑的创建值与原字段顺序，真正新身份仍由原DataView.addRow生成。 */
 export class LowcodeDataSpaceModelForkDefinition{
+ /** 在实际变更前解析目标与依赖。 */
  static prepare(input:Input):{model:Readonly<Record<string,unknown>>;fields:ReadonlyArray<Readonly<Record<string,unknown>>>;sourceFieldIds:readonly string[]}{
   const {dataSpaceId,modelId,name,model,models,fields}=input,oldName=model['Name']
   if(!dataSpaceId.trim()||!modelId.trim()||model['rowid']!==modelId||model['dataSetId']!==dataSpaceId||typeof oldName!=='string'||!oldName||typeof name!=='string'||!name.trim()||name!==name.trim()||name.includes('@')||name.startsWith('#'))throw Error('原模型或隔离模型注册身份无效')

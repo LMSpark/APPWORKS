@@ -24,45 +24,69 @@ import type {TableAndViewState} from './use-table-and-view-state'
 
 /** 关系预检输入：共享页面状态与投影。 */
 export type TableAndViewRelationValidationOptions = Readonly<{
+  /** 数据库目录与当前编辑目标共享的页面状态。 */
   state: TableAndViewState
+  /** 把已读目录状态映射为页面展示内容。 */
   projection: TableAndViewProjection
 }>
 
 /** 核对关系编辑会话与原数据空间、视图及当前表的身份。 */
 type RelationSessionMatchOptions = Readonly<{
+  /** 保留当前关系及其查询基线的编辑会话。 */
   session: DatabaseCatalogRelationSession
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet: DataSet
+  /** 持有当前查询与编辑状态的视图实例。 */
   view: DataView
+  /** 限定关系编辑所属的数据库表。 */
   context: DatabaseCatalogTableContext
 }>
 
 /** 生成待保存快照所需的原行视图、会话、当前表和选择代次。 */
 type RelationSnapshotOptions = Readonly<{
+  /** 持有当前查询与编辑状态的视图实例。 */
   view: DataView
+  /** 保留当前关系及其查询基线的编辑会话。 */
   session: DatabaseCatalogRelationSession
+  /** 限定关系编辑所属的数据库表。 */
   context: DatabaseCatalogTableContext
+  /** 标识当前选中对象及其切换状态。 */
   selection: number
 }>
 
 /** 异步预检后用于比对原关系草稿的快照与读取范围。 */
-type RelationSnapshotAssertOptions = RelationSnapshotOptions & Readonly<{expected: string}>
+type RelationSnapshotAssertOptions = RelationSnapshotOptions & Readonly<{
+  /** 提交时应仍然匹配的原选择。 */
+  expected: string
+}>
 
 /** 正式端点和字段预检所用的数据空间、关系行和选择范围。 */
 type RelationValidateOptions = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet: DataSet
+  /** 持有当前查询与编辑状态的视图实例。 */
   view: DataView
+  /** 保留当前关系及其查询基线的编辑会话。 */
   session: DatabaseCatalogRelationSession
+  /** 限定关系编辑所属的数据库表。 */
   context: DatabaseCatalogTableContext
+  /** 标识当前选中对象及其切换状态。 */
   selection: number
 }>
 
 /** 核对关系表达式所需的主从表名、物理字段及已映射类型的从表字段。 */
 type RelationExpressionReferenceOptions = Readonly<{
+  /** 关联父子表的完整过滤条件。 */
   expression: string
+  /** 关系中被匹配的子表。 */
   childTable: string
+  /** 提供关联值的父表。 */
   parentTable: string
+  /** 子表可供引用的字段名称。 */
   childNames: ReadonlySet<string>
+  /** 已有明确映射的子表字段集合。 */
   mappedChildNames: ReadonlySet<string>
+  /** 允许从父表引用的字段名称。 */
   parentNames: ReadonlySet<string>
 }>
 
@@ -232,8 +256,20 @@ export function useTableAndViewRelationValidation(options: TableAndViewRelationV
     }
   }
   return {
-    sameTableContext, relationText, relationExpressionColumnType, expressionReferenceError, relationSessionMatches,
-    assertRelationValidationSnapshot, validateRelationBeforeSave,
+    /** 比较两次选择是否仍对应同一张表。 */
+    sameTableContext,
+      /** 取得界面展示的关系说明。 */
+      relationText,
+      /** 解析参与关系比较的字段类型。 */
+      relationExpressionColumnType,
+      /** 检查关系表达式中是否存在失效引用。 */
+      expressionReferenceError,
+      /** 检查当前目标与原关系会话是否匹配。 */
+      relationSessionMatches,
+    /** 校验结束后检查关系会话与选择是否仍一致。 */
+    assertRelationValidationSnapshot,
+      /** 保存前核验关系两端与字段引用。 */
+      validateRelationBeforeSave,
   }
 }
 

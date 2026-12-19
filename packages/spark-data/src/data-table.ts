@@ -30,6 +30,7 @@ type DataTableQueryExecutorFactory = (view: DataView) => DataTableQueryExecutor
 type DataTableFormalSaveGuard = (view: DataView) => () => void
 /** 将表级执行器绑定到视图时需要保持一致的资源身份。 */
 type DataTableQueryBindingOptions = Readonly<{
+  /** 绑定查询或提交能力所对应的目标资源。 */
   resource: NonNullable<Parameters<DataView['bindQueryExecutor']>[1]>['resource']
 }>
 /** 模型表对查询和保存统一提供的接口及操作策略。 */

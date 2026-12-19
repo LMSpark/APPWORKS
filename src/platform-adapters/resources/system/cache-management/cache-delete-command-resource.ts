@@ -9,7 +9,18 @@ import type {DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
 import {DataSpaceModelCommandNotDispatchedError} from '@spark-appworks/spark-data'
 import {LowcodeApiError} from '@/platform-adapters/api'
 /** 同实例列表、命令定义及当次执行域检查。 */
-type Options=Readonly<{list:DataView;definition:DataView;runtime:Pick<DataSpaceRuntimeApi,'executeModelCommand'>;resourceId:string;assertCurrent:()=>void}>
+type Options=Readonly<{
+  /** 按范围读取配置目录。 */
+  list:DataView;
+  /** 当前编辑或执行所对应的流程定义。 */
+  definition:DataView;
+  /** 本次实例用于装配视图或执行数据操作的运行环境。 */
+  runtime:Pick<DataSpaceRuntimeApi,'executeModelCommand'>;
+  /** 定位本次读写所指向的资源，独立于视图名称。 */
+  resourceId:string;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 type Intent={key:string;row:DataRow;assertRead:()=>void;attempt:DataSetCommandAttempt}
 class CacheDeleteUnknown extends Error{}
 /** 逐命令保留原行与派发状态，未知结果只允许核验。 */

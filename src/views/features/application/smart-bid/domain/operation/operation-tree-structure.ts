@@ -7,7 +7,16 @@
 import {isRecord} from '@spark-appworks/spark-utils'
 
 /** 工序节点的结构投影；根有自己的稳定id，parentId为null。 */
-export type OperationStructureNode=Readonly<{id:string;parentId:string|null;index:number;type:string}>
+export type OperationStructureNode=Readonly<{
+  /** 在本次对象集合内定位具体记录的标识。 */
+  id:string;
+  /** 当前节点对应的直接父级标识。 */
+  parentId:string|null;
+  /** 用于定位快照内指定对象的索引。 */
+  index:number;
+  /** 决定本次业务记录适用的处理规则。 */
+  type:string
+}>
 
 /** 工序结构闭合词表；候选输出类型与结构校验共同消费。 */
 export const OPERATION_NODE_TYPES=['route','phase','sequence','parallel','choice','call','task'] as const
@@ -19,6 +28,7 @@ function nodeList(value:unknown):value is readonly unknown[]{return Array.isArra
 
 /** 工序结构检查输入；历史身份与当前候选分别提供。 */
 export type OperationTreeStructureInput=Readonly<{
+ /** 当前范围内纳入处理的内容节点。 */
  nodes:readonly OperationStructureNode[]
  /** 已取得的历史身份与类型；不能用当前候选冒充历史真源。 */
  previousNodes?:ReadonlyArray<Pick<OperationStructureNode,'id'|'type'>>

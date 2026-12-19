@@ -21,8 +21,18 @@ import {captureEnterpriseLandingNavigation, replaceEnterpriseDefaultApplication}
 
 /** 保留企业默认应用期望值，区分原批回执核验与已提交后的只读回查。 */
 type DefaultApplicationRecovery =
-  | Readonly<{kind: 'receipt'; batchId: string; desired: DefaultApplicationExpectation}>
-  | Readonly<{kind: 'readback'; desired: DefaultApplicationExpectation}>
+  | Readonly<{
+    /** 标记按原保存回执恢复的处理分支。 */
+    kind: 'receipt'; batchId: string;
+    /** 原提交期望的默认应用身份与匹配条件。 */
+    desired: DefaultApplicationExpectation
+  }>
+  | Readonly<{
+    /** 标记按原保存回执恢复的处理分支。 */
+    kind: 'readback';
+    /** 原提交期望的默认应用身份与匹配条件。 */
+    desired: DefaultApplicationExpectation
+  }>
 
 /** 本企业默认应用配置；持有目录作用域 DataSet，使用后须 destroy。 */
 export class EnterpriseDefaultApplication {
@@ -37,6 +47,7 @@ export class EnterpriseDefaultApplication {
     private readonly assertCurrent: () => void,
   ) {}
 
+  /** 按当前企业和登录人读取默认应用配置。 */
   static async load(assertCurrent: () => void): Promise<EnterpriseDefaultApplication> {
     const authenticationIsCurrent = lowcodeApi.platform.captureAuthenticationScope()
     const assertActive = (): void => {
@@ -81,6 +92,7 @@ export class EnterpriseDefaultApplication {
     return value
   }
 
+  /** 当前正式查询是否允许修改默认应用配置。 */
   get writable(): boolean {
     return this.view.fieldAccess(this.row, ENTERPRISE_DEFAULT_APPLICATION.field).write === 'allowed'
   }
@@ -234,13 +246,19 @@ export class EnterpriseDefaultApplication {
     if (!matches) throw Error('默认应用已提交，但回读结果与提交不一致，请按当前配置核对')
   }
 
+  /** 释放该次企业默认应用查询与编辑资源。 */
   destroy(): void {
     this.dataSet.destroy()
   }
 }
 
 /** 默认应用成员随整个企业配置字段提交，原次回读也须核对随写的其它配置。 */
-type DefaultApplicationExpectation = Readonly<{id: string; matches: ReturnType<typeof configValueMatch>}>
+type DefaultApplicationExpectation = Readonly<{
+  /** 预期应在独立回读中匹配的应用标识。 */
+  id: string;
+  /** 按正式配置值匹配本次提交的默认应用。 */
+  matches: ReturnType<typeof configValueMatch>
+}>
 
 type EnterpriseLanding = Readonly<{applicationId: string; config: EnterpriseDefaultApplication} | {level: 'info' | 'warning'; message: string}>
 

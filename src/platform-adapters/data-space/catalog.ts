@@ -39,10 +39,17 @@ function validate(result: QueryResult, keyField: string, options: Readonly<{fiel
   }
 }
 
-/** 正式目录DataSet的业务协调；查询、选择、过滤、分页和权限由原生DataView承载。 */
+/**
+ * 正式目录DataSet的业务协调；查询、选择、过滤、分页和权限由原生DataView承载。
+ * @property dataSet 当前调用装配的空间实例，按表和视图定位数据。
+ * @property appCatalog 读取应用目录所用的查询入口。
+ */
 export class LowcodeDataSpaceCatalog {
+  /** 持有当前查询与编辑状态的视图实例。 */
   public readonly view: DataView
+  /** 当前可读取的应用记录。 */
   public readonly apps: DataView
+  /** 本次目录查询可见的用户记录。 */
   public readonly users: DataView
   #disposed = false
   #revision = 0
@@ -116,6 +123,7 @@ export class LowcodeDataSpaceCatalog {
     } catch (error) {for (const dataSet of loaded) dataSet.destroy(); throw error}
   }
 
+  /** 按当前执行域装载目录并建立匹配关系。 */
   public async initialize(): Promise<void> {await Promise.all([this.view.refresh(), this.apps.refresh()])}
 
   /**
@@ -396,6 +404,7 @@ export class LowcodeDataSpaceCatalog {
 
   /** 只用于已通过源字段权限检查的显示；原创建人字段和用户目录记录不改写。 */
   public creatorLabel(value: unknown): string {return this.creator(value).label}
+  /** 统计尚未匹配到创建人的记录数。 */
   public get unresolvedCreatorCount(): number {
     if (!this.isCurrent() || this.view.requestState !== RequestState.Loaded) return 0
     const ids = new Set(this.view.rows.flatMap(row => this.view.fieldAccess(row, 'createuser').read === 'visible'
@@ -428,8 +437,10 @@ export class LowcodeDataSpaceCatalog {
   }
 
   private assertCurrent(): void {if (!this.isCurrent()) throw new Error('SPARK_EXECUTION_SCOPE_STALE: 数据空间目录执行域已变化')}
+  /** 检查本次装载是否仍对应当前目标。 */
   public isCurrent(): boolean {
     try {return !this.#disposed && lowcodeApi.readRequestScope().token === this.scopeToken} catch {return false}
   }
+  /** 解除本次设计会话持有的订阅和资源。 */
   public dispose(): void {this.#disposed = true; this.closeBindings(); this.#unsubscribe(); this.dataSet.destroy(); this.appCatalog.destroy()}
 }

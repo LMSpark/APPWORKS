@@ -21,7 +21,10 @@ export type DataFieldMemberRef = Readonly<{
   format?: DataFieldMemberFormat
 }>
 /** 一次成员写入；value 为 undefined 时移除对象成员。 */
-export type DataFieldMemberEdit = DataFieldMemberRef & Readonly<{value: unknown}>
+export type DataFieldMemberEdit = DataFieldMemberRef & Readonly<{
+  /** 按所属字段合同传递的原始值。 */
+  value: unknown
+}>
 /** 严格成员路径可继续向下定位的对象或数组容器。 */
 type MemberContainer = Record<string, unknown> | unknown[]
 

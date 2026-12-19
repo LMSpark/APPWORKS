@@ -14,7 +14,13 @@ function hasRouteValue(query: Readonly<Record<string, unknown>>, key: string): b
 
 /** 按钮支持的四类查询条件，分别要求全部有效、任一有效、键不存在或值精确匹配。 */
 type RouteKey = 'routeQueryRequired' | 'routeQueryAny' | 'routeQueryAbsent' | 'routeQueryMatches'
-/** 从按钮属性选取的只读条件。已声明的各类条件必须同时满足，缺少查询上下文时只显示无条件入口。 */
+/**
+ * 从按钮属性选取的只读条件。已声明的各类条件必须同时满足，缺少查询上下文时只显示无条件入口。
+ * @property routeQueryAbsent 要求指定的查询参数均不存在。
+ * @property routeQueryAny 要求候选查询参数中至少一项满足条件。
+ * @property routeQueryMatches 按配置核对具名查询参数的值。
+ * @property routeQueryRequired 要求逐一提供指定查询参数。
+ */
 type RouteConditions = { readonly [K in RouteKey]?: RButtonProps[K] | undefined }
 
 /** 仅控制入口展示。显式空值仍表示参数存在，命令执行前由宿主独立核验。 */

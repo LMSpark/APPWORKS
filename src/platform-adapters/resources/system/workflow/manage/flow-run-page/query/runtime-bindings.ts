@@ -19,7 +19,16 @@ import {createFlowAppendUserClient} from '../../flow-append-user/flow-append-use
 import {captureFlowWorkbenchInstance} from '../flow-run-page-runtime'
 
 /** 为原工作台注入查询场景、传输、执行范围与宿主有效性检查。 */
-type Input = Readonly<{config: ScenarioViewConfig; http: FlowRunPageClientOptions['http']; readScope: FlowRunPageClientOptions['readScope']; assertCurrent: () => void}>
+type Input = Readonly<{
+  /** 装配当前资源及其视图时使用的配置。 */
+  config: ScenarioViewConfig;
+  /** 供资源适配器使用的请求客户端，执行域由宿主提供。 */
+  http: FlowRunPageClientOptions['http'];
+  /** 使用前读取当前会话的请求范围，避免切域后沿用旧值。 */
+  readScope: FlowRunPageClientOptions['readScope'];
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent: () => void
+}>
 export function createApprovalOptionsBindings(input: Input): Pick<LowcodeDataSpaceAssemblerInput, 'projectionBindings'> {
   if (input.config.scenarioId !== FLOW_WORKBENCH_SCENARIO_ID) return {}
   const tables = input.config.toJSON()['tables'], declared = isRecord(tables) ? tables['ApprovalOptions'] : undefined

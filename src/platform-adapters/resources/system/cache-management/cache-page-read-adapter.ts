@@ -7,13 +7,22 @@
 import type {DataSpaceModelReadAdapter} from '@spark-appworks/spark-data'
 
 /** 正式场景、模型ID与查询名称共同定位一个缓存列表来源。 */
-type CachePageIdentity=Readonly<{scenarioId:string;modelId:string;modelName:string}>
+type CachePageIdentity=Readonly<{
+  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
+  scenarioId:string;
+  /** 定位正式模型，独立于显示名和场景内表键。 */
+  modelId:string;
+  /** 绑定正式模型时采用的模型名，独立于展示标题。 */
+  modelName:string
+}>
 /** 将缓存分页与下一页探测限制在原模型和同一次查询输入内。 */
 export class CachePageReadAdapter implements DataSpaceModelReadAdapter{
+ /** 标明本次引用或变更所属的资源类别。 */
  readonly kind='paged-read'
  readonly #identity:CachePageIdentity
  /** 固定场景和模型身份，避免后续配置变动改指查询。 */
  constructor(identity:CachePageIdentity){this.#identity=Object.freeze({...identity})}
+ /** 调用本次已装配的命令执行能力。 */
  async execute(input:Parameters<DataSpaceModelReadAdapter['execute']>[0]):ReturnType<DataSpaceModelReadAdapter['execute']>{
   const {view,params,read}=input,identity=this.#identity,model=view.dataTable?.modelBinding
   if(view.dataSet?.scenarioId!==identity.scenarioId||model?.modelId!==identity.modelId||model.modelName!==identity.modelName)throw Error('CACHE_PAGE_IDENTITY: 缓存列表正式身份不符')

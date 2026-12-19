@@ -8,9 +8,25 @@ import type {AiAgentToolSpec} from '@spark-appworks/spark-ai/agent'
 import type {ContentTableData} from '../content-node-links'
 
 /** 本次工位固定的计算结果身份。 */
-export type ComputedQueryInput=Readonly<{projectId:string;revisionId:string;nodeId:string;inputHash:string}>
+export type ComputedQueryInput=Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 定位本次明确采用的修订，不能按最近更新时间替换。 */
+    revisionId:string;
+    /** 在当前内容树的指定修订中定位节点。 */
+    nodeId:string;
+    /** 核对计算输入是否发生变化的摘要。 */
+    inputHash:string
+  }>
 /** 将只读计算表结果与原节点及输入摘要共同交给调用方。 */
-export type ComputedQueryOutput=Readonly<{nodeId:string;inputHash:string;data:ContentTableData}>
+export type ComputedQueryOutput=Readonly<{
+  /** 在当前内容树的指定修订中定位节点。 */
+  nodeId:string;
+  /** 核对计算输入是否发生变化的摘要。 */
+  inputHash:string;
+  /** 本次处理使用的结构化内容，保持原数据形状。 */
+  data:ContentTableData
+}>
 
 /** 工位绑定的只读 ClassModel 根，每次读取前复核宿主授权。 */
 export class ComputedQueryRoot {

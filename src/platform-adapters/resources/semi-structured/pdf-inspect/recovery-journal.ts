@@ -7,10 +7,35 @@
 import {isRecord} from '@spark-appworks/spark-utils'
 
 /** 稳定拥有者分区，不得使用登录令牌代替任一身份。 */
-export type PdfInspectionRecoveryOwner=Readonly<{enterpriseId:string;enterpriseShortName:string;actorId:string;applicationId:string;scenarioId:string}>
+export type PdfInspectionRecoveryOwner=Readonly<{
+  /** 定位目标企业的正式标识，不能由企业名称推断。 */
+  enterpriseId:string;
+    /** 服务会话返回的企业简称，独立于授权判断。 */
+    enterpriseShortName:string;
+    /** 标识发起原请求的登录人。 */
+    actorId:string;
+  /** 定位本次操作所属应用的正式标识。 */
+  applicationId:string;
+  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
+  scenarioId:string
+}>
 /** 只保存原请求和同站恢复链接；它不是任务接纳回执。 */
-export type PdfInspectionRecoveryPointer=Readonly<{version:1;requestId:string;recoveryUrl:string}>
-/** 恢复记录所需的键枚举、读取、写入与移除能力。 */
+export type PdfInspectionRecoveryPointer=Readonly<{
+  /** 定位所依据的文件或记录版本。 */
+  version:1;
+  /** 用于将检查请求与服务任务配对的标识。 */
+  requestId:string;
+  /** 用于只读核验原提交的资源地址。 */
+  recoveryUrl:string
+}>
+/**
+ * 恢复记录所需的键枚举、读取、写入与移除能力。
+ * @property getItem 按键读取本地保存的恢复记录。
+ * @property key 按位置取得本地存储键。
+ * @property length 枚举恢复记录前读取的存储键总数，包含其他执行域的键。
+ * @property removeItem 按键移除已处理的恢复记录。
+ * @property setItem 按键保存供独立恢复使用的记录。
+ */
 export type PdfInspectionRecoveryStorage=Pick<Storage,'length'|'key'|'getItem'|'setItem'|'removeItem'>
 function identity(value:string):void{if(typeof value!=='string'||!/^[-A-Za-z0-9_]{1,128}$/u.test(value))throw Error('PDF_RECOVERY_ID')}
 function url(value:string,requestId:string):void{

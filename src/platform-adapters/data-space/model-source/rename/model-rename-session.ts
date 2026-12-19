@@ -20,52 +20,83 @@ import {LowcodeDataSpaceModelDependencies} from '../model/model-dependencies'
 
 /** 原场景文件owner提供的绑定变更计划，不提供第二条文件写入通道。 */
 export type ModelRenameFilePlan = Readonly<{
+  /** 可能受当前引用改写影响的数据表。 */
   tables: string[]
+  /** 需要核对场景引用的页面工具。 */
   tools: string[]
+  /** 本次更名需要同步的下游引用。 */
   references: ModelNameChange[]
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent(): Promise<void>
+  /** 记录本轮处理是否已涵盖全部目标。 */
   complete(reconcile: boolean): Promise<void>
 }>
 
 /** 保留改名进度、定义变更和后续配置保存状态。 */
 export type ModelRenameFlow = {
+  /** 区分当前编辑尝试所处的处理阶段。 */
   status: ModelChangeStatus
+  /** 本次编辑需要应用的差异项目。 */
   changes: ModelNameChange[]
+  /** 捕获修改前的值，供比较后续变更与回读结果。 */
   baseline: string
+  /** 在当前设计范围内识别模型、字段或来源的名称。 */
   name: string
+  /** 本次编辑关联的共享场景文件。 */
   file: ModelRenameFilePlan | null
+  /** 本次提交前捕获的定义变更，供回读核验。 */
   capture: DataSpaceDefinitionCaptureBatch | null
+  /** 保留提交前逐项计算的签名。 */
   captureSignatures: Array<{view: DataView; ids: string[]; signature: string}> | null
+  /** 保留核验本次变更所需的目标与预期信息。 */
   verification: Array<{table: string; id: string; property: string; result: string}>
+  /** 登记独立回读已核实的目标。 */
   verified: string
 }
 
 /** 改名前验证当前工作区并记录分派时点。 */
 export type ModelRenameLifecycle = Readonly<{
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent(): void
+  /** 记录请求已实际发出，供后续区分未提交与结果未知。 */
   onDispatch(): void
+  /** 标记本项编辑流程是否结束。 */
   completed(): void
+  /** 按改名范围准备待修改文件。 */
   prepareFile(oldName: string, nextName: string): Promise<ModelRenameFilePlan>
 }>
 
 /** 协调目标模型、引用视图和工具配置的改名处理。 */
 export type ModelRenameHost = {
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   readonly dataSet: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   readonly targetId: string
+  /** 定位正式模型，独立于显示名和场景内表键。 */
   readonly modelId: string
+  /** 跟踪本次编辑的有效期与释放状态。 */
   readonly lifecycle: ModelRenameLifecycle
+  /** 当前编辑流程接收的输入或来源视图。 */
   readonly input: DataView
+  /** 承载变更记录的视图。 */
   readonly changesView: DataView
+  /** 列出本次定义变更需要核对的依赖。 */
   readonly dependencies: LowcodeDataSpaceModelDependencies
+  /** 需要同步或复核的命名视图集合。 */
   readonly views: DataView[]
+  /** 本项编辑持有的草稿、提交与核验进度。 */
   flow: ModelRenameFlow
 }
 
 /** 以原元数据集和空间身份初始化注册名编辑。 */
 export type ModelRenameHostInput = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 定位正式模型，独立于显示名和场景内表键。 */
   modelId: string
+  /** 跟踪本次编辑的有效期与释放状态。 */
   lifecycle: ModelRenameLifecycle
 }>
 
@@ -391,15 +422,25 @@ export function modelRenameRelease(host: ModelRenameHost): void {
 
 /** 通过输入视图和差异视图提供改名预览与提交入口。 */
 export type ModelRenameHandle = {
+  /** 当前编辑流程接收的输入或来源视图。 */
   readonly input: DataView
+  /** 承载变更记录的视图。 */
   readonly changesView: DataView
+  /** 需要逐个核对写入目标的视图。 */
   readonly targetViews: readonly DataView[]
+  /** 读取当前编辑尝试的进度和核验状态。 */
   getState(): ReturnType<typeof modelRenameGetState>
+  /** 准备本次来源或字段变更的预览。 */
   preview(): Promise<void>
+  /** 放弃当前未提交的编辑并释放占用。 */
   cancel(): void
+  /** 仅提交本次编辑捕获的变更，结果不明时保留原尝试。 */
   save(): Promise<void>
+  /** 核对原提交是否生效，避免重复写入。 */
   verify(options?: Readonly<{discardLocalChanges?: boolean}>): Promise<boolean>
+  /** 确认原写入未生效后结束该次尝试。 */
   abandonNotApplied(): void
+  /** 释放本次编辑持有的目标与监听。 */
   release(): void
 }
 

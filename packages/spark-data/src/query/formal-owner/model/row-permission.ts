@@ -11,16 +11,23 @@ export type DataSpaceMissingAuthPolicy = 'allow' | 'deny' | 'deny-when-system-ke
 
 /** 字段的读取表现、写入许可、组件状态与必填约束。 */
 export type DataSpaceFieldAccess = Readonly<{
+  /** 本次查询允许的字段读取方式，独立于写入许可。 */
   read: 'invisible' | 'masked' | 'visible'
+  /** 当前查询下是否允许修改该字段。 */
   write: 'denied' | 'allowed'
+  /** 字段权限对应的组件呈现约束。 */
   component: 'hidden' | 'readonly' | 'editable'
+  /** 标记输入必填，不授予读取能力。 */
   required: boolean
+  /** 区分必填、可编辑与只读三种写入状态。 */
   writeMode: 'required' | 'editable' | 'readonly'
 }>
 
 /** 待解析的原查询行及缺失授权时的处理策略。 */
 type FormalRowPermissionOptions = Readonly<{
+  /** 本项校验或处理所对应的行数据。 */
   row?: Readonly<Record<string, unknown>> | null
+  /** 服务未提供权限信息时适用的处理策略。 */
   missingAuthPolicy?: DataSpaceMissingAuthPolicy
 }>
 
@@ -52,6 +59,7 @@ export class DataSpaceRowPermission {
     this.#systemKey = Boolean(options.row?.['lingma_sys_key'])
   }
 
+  /** 读取当前查询对指定行和字段的访问约束。 */
   public fieldAccess(fieldName: string): DataSpaceFieldAccess {
     const auth = this.#auth
     const writable = auth ? auth.e.includes(fieldName) : this.allowWithoutAuth()
@@ -64,10 +72,13 @@ export class DataSpaceRowPermission {
       writeMode: writable ? required ? 'required' : 'editable' : 'readonly' })
   }
 
+  /** 判定当前目标是否允许删除。 */
   public allowDelete(): boolean { return this.#auth ? this.#auth.d : this.allowWithoutAuth() }
 
+  /** 核对当前父行能否新增子项。 */
   public allowAddChild(): boolean { return this.#auth?.c === true }
 
+  /** 按本次查询判断该行能否编辑。 */
   public allowEdit(): boolean { return this.#auth ? this.#auth.e.length > 0 : this.allowWithoutAuth() }
 
   private allowWithoutAuth(): boolean {

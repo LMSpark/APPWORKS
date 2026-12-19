@@ -10,8 +10,20 @@ import {matchApprovedPriceDetail} from '../../references/commercial/price-sheet-
 
 /** 原生计价件的导入记录、计价范围、版本和资源摘要。 */
 type NativeImport=Readonly<{
- projectId:string;scopeRef:string;pricingVersion:string;importRef:string;resourceVersionId:string
- fileHash:string;assertCurrent:()=>void
+ /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+ projectId:string;
+   /** 指向原操作允许覆盖的范围。 */
+   scopeRef:string;
+   /** 固定本次核查所采用的报价版本。 */
+   pricingVersion:string;
+   /** 定位形成当前数据的原始导入记录。 */
+   importRef:string;
+   /** 标识所引用资源的具体版本，禁止按名称代换。 */
+   resourceVersionId:string
+ /** 核对目标文件内容是否发生变化的摘要。 */
+ fileHash:string;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 
 /** 企业获准件以原导入、同计价版复算及批准为依据。 */

@@ -9,7 +9,13 @@ import type { JsonParams, JsonSchemaObject, JsonValue } from '@spark-appworks/sp
 /** Ai Agent Tool Check Level 的语义模型。 */
 export type AiAgentToolCheckLevel = 'error' | 'warn' | 'info'
 
-/** Ai Agent Tool Check 的语义模型。 */
+/**
+ * Ai Agent Tool Check 的语义模型。
+ * @property level 区分工具检查结果的严重程度。
+ * @property code 供调用方识别具体问题的分类码。
+ * @property message 说明校验失败原因或待处理事项。
+ * @property hint 用于纠正工具输入的提示。
+ */
 export class AiAgentToolCheck {
     /** 创建 Ai Agent Tool Check 实例。 */
 public constructor(

@@ -20,10 +20,15 @@ const runtimeRequests=new WeakMap<PageRuntime,Set<string>>()
 
 /** 同一请求的参数摘要、派发状态与可用动作回执。 */
 export type SmartBidAgentDispatchResult=Readonly<{
+ /** 关联本轮操作及返回结果的标识。 */
  operationId:string
+ /** 用于关联本次请求、回执和独立复核的正式键。 */
  requestKey:string
+ /** 按动作签名组织的参数值。 */
  parameters:SmartBidOperationCommand
+ /** 匹配本次执行所依据的输入摘要。 */
  inputDigest:string
+ /** 记录该项核验或处理的实际结论。 */
  outcome:Readonly<{
    sessionId:string
    turnId:string
@@ -37,10 +42,15 @@ export type SmartBidAgentDispatchResult=Readonly<{
 
 /** 当前实例的模型运行时、根模块、命令派发与有效性检查入口。 */
 export type SmartBidAgentDispatcher=Readonly<{
+ /** 用于解析本次调用约束的正式模型。 */
  classModel:ClassModelRuntime
+ /** 决定从哪类根模型进入业务对象。 */
  rootKind:string
+ /** 提供本次业务操作的模块登记。 */
  operationModule:SmartBidOperationModule
+ /** 按本次目标和输入派发已登记的业务动作。 */
  dispatch(command:SmartBidOperationCommand,signal:AbortSignal):Promise<SmartBidAgentDispatchResult>
+ /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
  assertCurrent:()=>void
 }>
 

@@ -45,7 +45,12 @@ function outputType(value: unknown): string {
 }
 
 /** 本次接口选择所在的正式视图和同一工作区中的调用命令视图。 */
-export type InterfaceCallViews = Readonly<{calls: DataView; interfaces: DataView}>
+export type InterfaceCallViews = Readonly<{
+  /** 承载接口调用记录的视图。 */
+  calls: DataView;
+  /** 用于解析已登记接口的目录视图。 */
+  interfaces: DataView
+}>
 const unconfirmed = (view: DataView) => view.hasUnconfirmedSave
 
 /** 经调用命令资源对当前接口发起一次真实调用；明确失败时移除本次命令行，结果未知时保留待放弃，从不重新发送。 */
@@ -87,7 +92,12 @@ export function abandonInterfaceCall(calls: DataView): void {
 }
 
 /** 按一次已确认调用的结果成员推导的输出名称和参数类型。 */
-export type InterfaceOutputField = Readonly<{enname: string; DataType: string}>
+export type InterfaceOutputField = Readonly<{
+  /** 接口输出字段在记录中的键名。 */
+  enname: string;
+  /** 服务声明的输出字段类型。 */
+  DataType: string
+}>
 
 /** 调用结果须为JSON对象；每个成员生成一个输出字段。 */
 export function outputFieldsOf(result: string): readonly InterfaceOutputField[] {

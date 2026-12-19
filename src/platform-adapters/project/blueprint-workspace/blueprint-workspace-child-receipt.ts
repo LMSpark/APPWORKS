@@ -11,11 +11,18 @@ export type BlueprintChildReceiptState='pending'|'unknown'|'accepted'|undefined
 
 /** 批量新增/更新原命令的冻结快照：保留原 ids、期望字段与派发时的 wire 载荷，只用于核验，不用于重放新请求。 */
 export type PendingChildCreateBatch=Readonly<{
+  /** 本批准备新增的子节点集合。 */
   children:readonly BlueprintChildNodeCreateAtParent[]
+  /** 随新增一并处理的现有行变化。 */
   updates:ReadonlyArray<Readonly<{nodeId:string;parentNodeId:string;patch:Readonly<Record<string,unknown>>}>>
+  /** 用于精确回读本批操作目标的行键。 */
   ids:ReadonlyArray<string|number>
+  /** 回读时应逐项符合的目标内容。 */
   expected:ReadonlyMap<string|number,Readonly<Record<string,unknown>>>
+  /** 本次实际派发的子节点输入。 */
   outgoing:ReadonlyMap<string|number,Readonly<Record<string,unknown>>>
+  /** 子项创建请求的派发和核验状态。 */
   state:'unknown'|'accepted'|'not-applied'|'blocked'
+  /** 标记本批请求是否已经提交。 */
   submitted:boolean
 }>

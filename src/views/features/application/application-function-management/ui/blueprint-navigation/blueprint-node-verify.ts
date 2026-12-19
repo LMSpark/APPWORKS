@@ -24,11 +24,30 @@ export type BlueprintNodeVerifyIssueCode =
   | 'TARGET_NOT_UNIQUE'
 
 /** 单个失败节点的正式键、问题码与可展示原因。 */
-export type BlueprintNodeVerifyIssue = Readonly<{nodeId: string; code: BlueprintNodeVerifyIssueCode; message: string}>
+export type BlueprintNodeVerifyIssue = Readonly<{
+  /** 在应用蓝图中定位目标节点。 */
+  nodeId: string;
+  /** 识别蓝图检查问题的分类码。 */
+  code: BlueprintNodeVerifyIssueCode;
+  /** 向设计者说明本次检查结论。 */
+  message: string
+}>
 /** 本次已保存子树的遍历范围和所有交付问题。 */
-export type BlueprintNodeVerifyResult = Readonly<{ok: boolean; visitedNodeIds: readonly string[]; issues: readonly BlueprintNodeVerifyIssue[]}>
+export type BlueprintNodeVerifyResult = Readonly<{
+  /** 表示本轮蓝图检查是否通过。 */
+  ok: boolean;
+  /** 已遍历的节点标识，用于核对检查覆盖范围。 */
+  visitedNodeIds: readonly string[];
+  /** 按节点收集的蓝图问题。 */
+  issues: readonly BlueprintNodeVerifyIssue[]
+}>
 /** 一条完整回读的已保存节点行及其不可读字段。 */
-export type BlueprintVerifyNode = Readonly<{row: Readonly<Record<string, unknown>>; hidden: readonly string[]}>
+export type BlueprintVerifyNode = Readonly<{
+  /** 保留原始查询身份的节点或版本记录。 */
+  row: Readonly<Record<string, unknown>>;
+  /** 标记节点是否从导航隐藏。 */
+  hidden: readonly string[]
+}>
 /** 同一已保存节点解析出的工具调用，核对时沿用原行场景和版本。 */
 type BlueprintToolDelivery = Readonly<{
   /** 已保存节点的正式标识，用于查找唯一可用菜单项。 */
@@ -41,7 +60,16 @@ type BlueprintToolDelivery = Readonly<{
   saved: BlueprintVerifyNode
 }>
 /** 新目标沿用场景中的导航规范；当前保存的原入口可按正式身份核验。 */
-export type BlueprintNodeVerifyInput = Readonly<{rootNodeId: string; nodes: readonly BlueprintVerifyNode[]; deliveryResources: readonly string[]; targetPattern: RegExp;
+export type BlueprintNodeVerifyInput = Readonly<{
+  /** 指定本轮蓝图检查的起点。 */
+  rootNodeId: string;
+  /** 本次参与检查的节点集合。 */
+  nodes: readonly BlueprintVerifyNode[];
+  /** 核对页面交付所需的工具与场景资源。 */
+  deliveryResources: readonly string[];
+  /** 匹配蓝图入口目标时采用的模式。 */
+  targetPattern: RegExp;
+  /** 检查当前地址是否仍匹配旧版入口。 */
   matchesLegacyTarget?: (node: BlueprintVerifyNode) => boolean | undefined
   /** 由宿主核对当前应用菜单、工具、场景与原次发布指针。 */
   deliveredTool?: (delivery: BlueprintToolDelivery) => boolean}>

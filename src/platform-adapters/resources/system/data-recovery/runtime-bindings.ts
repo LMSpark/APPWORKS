@@ -12,7 +12,12 @@ import type {LowcodeDataSpaceAssemblerInput} from '../../../data-space/assembler
 const scenarioId='70D5D8FACCC201A822F64B16A441BE8F'
 const deleted={modelId:'4e488cbc-9673-4b29-b856-84aad912d774',modelName:'获取软删除的数据'} as const
 /** 当前恢复场景配置与运行身份复核函数。 */
-type Input=Readonly<{config:ScenarioViewConfig;assertCurrent:()=>void}>
+type Input=Readonly<{
+  /** 装配当前资源及其视图时使用的配置。 */
+  config:ScenarioViewConfig;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 /** 首次绑定前选择本次来源适配；其他场景不受影响。 */
 export function createDataRecoveryScenarioBindings(input:Input):Pick<LowcodeDataSpaceAssemblerInput,'modelAdapters'>{
  if(input.config.scenarioId!==scenarioId)return{}

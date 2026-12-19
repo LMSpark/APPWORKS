@@ -11,15 +11,20 @@ import {fingerprint} from '../../../../request-input-shared.js'
 
 /** 宿主捕获的原业务目标；须持本次正式新增已确认事实及当前写编码权限，不能由空coding推断尚未分配。 */
 export type PreparedBusinessCodeAssignment=Readonly<{
+ /** 定位本次装配或读取的场景，区别于页面工具标识。 */
  scenarioId:string
+ /** 关联本次检查的正式行键。 */
  rowId:string
+ /** 定位实际采用的检查规则。 */
  ruleId:string
  /** 核原新增事实、业务行身份、绑定及编码写权限；不得用新目标替换原捕获。 */
  assertCurrent():void
 }>
 /** 已保存业务行申请正式编码所需的执行依赖与目标输入。 */
 export type BusinessCodeAssignmentResourceInput=Readonly<{
+ /** 供资源适配器使用的请求客户端，执行域由宿主提供。 */
  http:HttpClientBase
+ /** 使用前读取当前会话的请求范围，避免切域后沿用旧值。 */
  readScope:()=>DataSpaceRequestScope
  /** 同步核本次已保存的新行及固定规则；无本次新增凭据时拒绝，不把历史空编码当作可重领。 */
  prepare(view:DataView,row:Readonly<DataRow>):PreparedBusinessCodeAssignment
@@ -31,6 +36,7 @@ function text(value:unknown,label:string):string{if(typeof value!=='string'||!va
 
 /** 一个实例只绑定一个DataSet，同目标/规则仅保留一个活动意图；命令ID不是后端幂等键。 */
 export class BusinessCodeAssignmentResource{
+ /** 定位本次读写所指向的资源，独立于视图名称。 */
  static readonly resourceId='business-code:assignment'
  readonly #scope:string
  readonly #bound=new WeakSet<DataView>()

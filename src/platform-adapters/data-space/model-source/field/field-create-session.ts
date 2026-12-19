@@ -17,45 +17,73 @@ export type FieldCreateStatus = 'idle' | 'editing' | 'saving' | 'unknown' | 'rea
 
 /** 记录新增字段时的模型身份、提交状态与核验依据。 */
 export type FieldCreateFlow = {
+  /** 区分当前编辑尝试所处的处理阶段。 */
   status: FieldCreateStatus
+  /** 锁定本次编辑涉及的原模型身份。 */
   modelIdentity: string
+  /** 在本次元数据查询中定位目标记录的键。 */
   id: string | null
+  /** 用于核对保存后回读结果的预期内容。 */
   expected: DataRow | null
+  /** 进入暂存阶段时的修改快照。 */
   stagedSnapshot: string
+  /** 保留核验本次变更所需的目标与预期信息。 */
   verification: string
+  /** 本次提交前捕获的定义变更，供回读核验。 */
   capture: DataSpaceDefinitionCaptureBatch | null
+  /** 提取原提交用于回读比较的签名。 */
   captureSignature: string
 }
 
 /** 新增字段前复核当前上下文并通知实际分派。 */
 export type FieldCreateLifecycle = Readonly<{
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent(): void
+  /** 记录请求已实际发出，供后续区分未提交与结果未知。 */
   onDispatch(): void
+  /** 读取当前设计对应的场景定义。 */
   readDefinition?(): DataSet | ScenarioViewConfig | null
+  /** 在暂存前检查当前输入与引用约束。 */
   validate(values: DataRow): Promise<() => void>
+  /** 核对草稿仍处于可暂存的阶段。 */
   assertStaging?(): void
 }>
 
 /** 汇集目标模型、字段工作视图及新增过程状态。 */
 export type FieldCreateHost = {
+  /** 当前编辑流程接收的输入或来源视图。 */
   readonly input: DataView
+  /** 本次设计引用的模型字段及其约束。 */
   readonly fields: DataView
+  /** 用于定位模型声明并保留原查询的模型视图。 */
   readonly models: DataView
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   readonly dataSet: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   readonly targetId: string
+  /** 定位正式模型，独立于显示名和场景内表键。 */
   readonly modelId: string
+  /** 在目标表内精确定位命名视图。 */
   readonly viewId: 'default' | 'modelFields'
+  /** 保留各视图独立的查询上下文。 */
   readonly contexts: string
+  /** 本项编辑持有的草稿、提交与核验进度。 */
   flow: FieldCreateFlow
+  /** 跟踪本次编辑的有效期与释放状态。 */
   lifecycle: FieldCreateLifecycle
 }
 
 /** 以原空间元数据集和目标身份初始化计算字段新增。 */
 export type FieldCreateHostInput = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 定位正式模型，独立于显示名和场景内表键。 */
   modelId: string
+  /** 跟踪本次编辑的有效期与释放状态。 */
   lifecycle: FieldCreateLifecycle
+  /** 在目标表内精确定位命名视图。 */
   viewId?: 'default' | 'modelFields'
 }>
 
@@ -366,16 +394,27 @@ export async function fieldCreateDiscardLocalChangesAndVerify(host: FieldCreateH
 
 /** 页面与测试沿用的句柄；方法委托会话 host，不单独持有命令类 FSM。 */
 export type FieldCreateHandle = {
+  /** 当前编辑流程接收的输入或来源视图。 */
   readonly input: DataView
+  /** 建立当前目标的编辑上下文。 */
   begin(): void
+  /** 放弃当前未提交的编辑并释放占用。 */
   cancel(): void
+  /** 读取当前编辑尝试的进度和核验状态。 */
   getState(): ReturnType<typeof fieldCreateGetState>
+  /** 读取字段已配置的取值函数。 */
   readValueFunction(): ReturnType<typeof fieldCreateReadValueFunction>
+  /** 暂存本次取值函数修改。 */
   stageValueFunction(value: string): void
+  /** 将编辑内容加入当前待提交范围。 */
   stage(): Promise<string>
+  /** 仅提交本次编辑捕获的变更，结果不明时保留原尝试。 */
   save(): Promise<string>
+  /** 核对原提交是否生效，避免重复写入。 */
   verify(): Promise<string | null>
+  /** 确认原写入未生效后结束该次尝试。 */
   abandonNotApplied(): void
+  /** 放弃本地修改并检查原提交结果。 */
   discardLocalChangesAndVerify(): Promise<string | null>
 }
 

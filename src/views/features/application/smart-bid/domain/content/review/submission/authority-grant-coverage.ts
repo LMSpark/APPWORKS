@@ -11,7 +11,14 @@ import {parseGrantTime as time,type prepareAuthorityGrantDecision} from './autho
 /** 供代表权判断的原委托决定记录。 */
 type Grant=Awaited<ReturnType<typeof prepareAuthorityGrantDecision>>['record']
 /** 附登记版本与有效性检查的委托依据。 */
-type Version=Readonly<{versionId:string;record:Grant;assertCurrent:()=>void}>
+type Version=Readonly<{
+  /** 定位原始对象的特定版本。 */
+  versionId:string;
+  /** 本次决策所依据的原始业务记录。 */
+  record:Grant;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 /** 按原版本链核指定事项，旧版不覆盖查明已生效的撤销。 */
 export function checkRegisteredAuthorityGrant(input:Readonly<{
  enterpriseId:string;grantId:string;representativeId:string;projectId:string|null;action:string;objectRef:string

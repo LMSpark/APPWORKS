@@ -29,7 +29,9 @@ export const PAGE_DESIGN_MODULE_ID = 'pageDesign'
 
 /** Page Design Run Input 的输入数据。 */
 export type PageDesignRunInput = {
+  /** 配对本次智能任务、候选成果与交付回执。 */
   requestId: string
+  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
   scenarioId?: string
     /** page Id 标识。 */
 pageId: string

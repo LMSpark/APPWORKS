@@ -7,7 +7,14 @@
 import { LowcodeApiError } from '../core/lowcode-api-error.js'
 
 /** 用版本号和文件名共同定位的历史文件身份。 */
-export type FileSnapshotIdentity = Readonly<{version: number; fileName: string; snapshotFileName: string}>
+export type FileSnapshotIdentity = Readonly<{
+  /** 定位文件的指定历史版本。 */
+  version: number;
+  /** 在目标资源或版本内定位文件的名称。 */
+  fileName: string;
+    /** 定位本次版本快照的文件名称。 */
+    snapshotFileName: string
+  }>
 
 export function formatFileSnapshotName(version: number, fileName: string): string {
   if (!Number.isSafeInteger(version) || version < 0) throw new LowcodeApiError(0, '快照编号必须是非负安全整数')

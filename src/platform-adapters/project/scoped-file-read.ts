@@ -9,8 +9,11 @@ import { lowcodeApi } from '../lowcode-http'
 
 /** 文件读取操作、所属项目和执行域失效时的提示。 */
 type ScopedRuntimeFileReadOptions = Readonly<{
+  /** 定位本次业务所属的应用，不能替代认证租户。 */
   projectId: string
+  /** 执行域变化导致读取失效时的提示。 */
   staleMessage: string
+  /** 在原请求范围内读取文件内容。 */
   readText: () => Promise<string>
 }>
 

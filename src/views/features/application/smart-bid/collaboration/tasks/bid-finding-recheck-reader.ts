@@ -10,7 +10,11 @@ import {originalRegistrationView,readOriginalRegistrationView} from '../../autho
 
 /** 按预期问题版本准备复验所需的请求与证据参数。 */
 type Recheck=Parameters<typeof prepareReviewFindingRecheck>
-/** 原问题之外的整改依据与复核决定，须匹配同一问题和目标。 */
+/**
+ * 原问题之外的整改依据与复核决定，须匹配同一问题和目标。
+ * @property decision 有关申请或操作的正式决定。
+ * @property evidence 支撑本次结论的原始材料与回执。
+ */
 type EvidenceSource=Omit<Recheck[1],'finding'>
 const keys=['projectId','findingId','versionRef']
 const fields=['targetKind','targetId','targetVersionRef','effectiveHash','remediatorId']

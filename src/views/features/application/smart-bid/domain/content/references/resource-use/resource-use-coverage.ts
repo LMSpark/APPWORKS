@@ -70,8 +70,17 @@ export function checkRegisteredResourceUse(input:Scope&Readonly<{
 
 /** 使用资料时须同时满足的调配条件。 */
 type AllocationRequirement=Readonly<{
+ /** 标明原声明是否对指定用途另设限制。 */
  unrestricted?:false
- start:string;end:string;units:number;assertCurrent:()=>void
+ /** 用于定位目标片段的起始位置。 */
+ start:string;
+   /** 限定目标片段范围的结束位置。 */
+   end:string;
+   /** 本次分配或占用的资源单位数。 */
+   units:number;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
+ /** 有关申请或操作的正式决定。 */
  decision?:Readonly<{
   enterpriseId:string;projectId:string;resourceVersionId:string;allocationRef:string
   intent:'ASSIGN'|'ADJUST'|'RELEASE'

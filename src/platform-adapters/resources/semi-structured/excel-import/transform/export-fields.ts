@@ -30,7 +30,12 @@ export type ExcelTransformExportSource=Readonly<{
 }>
 const sourceId='34BDBE645F461A3D83282A941D6037F4'
 /** 原规则和本批规则分别产生的真实查询初始字段。 */
-export type ExcelTransformExportProjection=Readonly<{before:string[];after:string[]}>
+export type ExcelTransformExportProjection=Readonly<{
+  /** 本次变更之前的原始内容。 */
+  before:string[];
+  /** 按本次修改预计得到的内容。 */
+  after:string[]
+}>
 function projection(rules:ReadonlyArray<Readonly<DataRow>>,mapped:readonly string[]):Set<string>{
  const fields=new Set(mapped),synthetic=new Set<string>(),produced=new Set<string>(),initial=new Set<string>()
  for(const row of [...rules].sort((a,b)=>Number(a['sort_order']??0)-Number(b['sort_order']??0))){

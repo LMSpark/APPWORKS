@@ -30,8 +30,11 @@ export const BLUEPRINT_NODE_FIELDS = Object.freeze([
 
 /** 已保存蓝图的项目范围、执行域检查及可选字段清单。 */
 type SavedBlueprintQuery = Readonly<{
+  /** 定位本次业务所属的应用，不能替代认证租户。 */
   projectId: string
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent: () => void
+  /** 本次蓝图查询明确要求返回的字段。 */
   fields?: readonly string[]
 }>
 
@@ -132,9 +135,13 @@ const ENTRY_LABEL_FIELDS = ['prowid', 'conType', 'FunName', 'name'] as const
 
 /** 以原节点键在指定项目查询，按需请求发布字段。 */
 export type SavedBlueprintNodeQuery = Readonly<{
+  /** 定位本次业务所属的应用，不能替代认证租户。 */
   projectId: string
+  /** 在应用蓝图中定位原始节点。 */
   nodeId: string
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent: () => void
+  /** 是否同时读取节点的发布引用。 */
   includePublication?: true
 }>
 
@@ -166,9 +173,13 @@ export async function readSavedBlueprintNodeRecord(dataSet: DataSet, input: Save
 
 /** 将原视图输出许可应用到指定项目的行，允许按原键读编辑覆盖。 */
 type BlueprintProjection = Readonly<{
+  /** 持有当前查询与编辑状态的视图实例。 */
   view: DataView
+  /** 定位本次业务所属的应用，不能替代认证租户。 */
   projectId: string
+  /** 核对原查询是否实际返回指定字段。 */
   hasOutput: (field: string) => boolean
+  /** 读取叠加本地修改后的目标行。 */
   readEditingRow?: (key: string | number) => Readonly<DataRow> | undefined
 }>
 

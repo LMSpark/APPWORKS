@@ -12,19 +12,27 @@ import { sameWireValue } from './blueprint-workspace-shared'
 type OptionalFormFields<T> = { [Key in keyof T]?: T[Key] | undefined }
 /** 节点表单的业务分组，保存前需与原行比较并转换字段。 */
 export type BlueprintNodeFormData = Omit<ProjectBlueprintTreeNodeData, 'capability' | 'navigation' | 'dataSpace' | 'prototype'> & {
+  /** 节点的名称、职责和交付信息。 */
   capability: OptionalFormFields<ProjectBlueprintTreeNodeData['capability']>
   /** 已计划的叶节点更新仅供重载后预检，不进入正式记录。 */
   expectedUpdate?: Readonly<{ name: string, memo: string, fields: Readonly<Record<string, unknown>> }>
+  /** 节点关联的导航位置与展示配置。 */
   navigation?: OptionalFormFields<NonNullable<ProjectBlueprintTreeNodeData['navigation']>> | undefined
+  /** 节点引用的场景和正式模型。 */
   dataSpace?: OptionalFormFields<NonNullable<ProjectBlueprintTreeNodeData['dataSpace']>> | undefined
+  /** 节点的原型与内容说明。 */
   prototype?: OptionalFormFields<NonNullable<ProjectBlueprintTreeNodeData['prototype']>> | undefined
 }
 
 /** Fully preflighted target identity and patch, ready for synchronous overlay staging. */
 export type BlueprintNodeDataBatchItem = Readonly<{
+  /** 在应用蓝图中定位原始节点。 */
   nodeId: string
+  /** 在当前执行范围定位原始操作对象的键。 */
   key: string | number
+  /** 仅包含本次需要写回的蓝图字段。 */
   patch: Readonly<Record<string, unknown>>
+  /** 本次处理所对应的蓝图节点。 */
   node: BlueprintNodeFormData
 }>
 

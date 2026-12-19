@@ -27,12 +27,14 @@ export class DataViewFilterLocal {
     this.inspect(this.#tree)
   }
 
+  /** 核对本地表达式引用的字段。 */
   public validateFields(fields: ReadonlySet<string>): void {
     for (const field of this.#fields) {
       if (!fields.has(field)) throw new Error(`过滤表达式引用了不存在的字段 "${field}"`)
     }
   }
 
+  /** 按本地表达式判断给定行是否命中。 */
   public matches(row: DataViewFilterLocalRow): boolean { return this.matchNode(this.#tree, row) }
 
   private inspect(node: DataViewFilterTree): void {

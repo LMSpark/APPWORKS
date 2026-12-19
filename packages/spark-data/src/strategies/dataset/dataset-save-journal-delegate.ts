@@ -56,6 +56,7 @@ export class DataSetSaveJournalDelegate {
     }))))
   }
 
+  /** 捕获原始草稿以核对恢复后的差异。 */
   captureSaveJournalDraft(view: DataView, ids: ReadonlyArray<string | number>, includeEditing = true): (allowWithdrawn?: boolean) => boolean {
     const captures = ids.map(id => ({
       id,
@@ -96,6 +97,7 @@ export class DataSetSaveJournalDelegate {
     }
   }
 
+  /** 为新批次建立分阶段的保存日志。 */
   createSaveJournal(phases: readonly DataSetSaveChangesOptions[]): DataSetSaveJournalRecord {
     if (this.host.getScenarioId() === undefined && phases.some(options => options.requireCompletePhase)) {
       throw Error('DATA_SET_SAVE_JOURNAL_SCOPE: 整组预检需要正式场景保存')
@@ -136,6 +138,7 @@ export class DataSetSaveJournalDelegate {
     }
   }
 
+  /** 按批次及目标选择对应的保存日志。 */
   selectSaveJournal(phases: readonly DataSetSaveChangesOptions[], prepare = false): DataSetSaveJournalRecord {
     const current = this.state.journal
     if (current && !current.completed) {
@@ -171,6 +174,7 @@ export class DataSetSaveJournalDelegate {
     return this.host.readSaveJournal()
   }
 
+  /** 提取比较两次保存选项的签名。 */
   saveJournalOptionSignature(options:DataSetSaveChangesOptions):string{
     const canonical=(value:unknown):unknown=>{
       if(Array.isArray(value))return value.map(canonical)
@@ -193,6 +197,7 @@ export class DataSetSaveJournalDelegate {
     })
   }
 
+  /** 解析保存日志中指定视图的处理范围。 */
   journalViewOptions(
     options: DataSetSaveChangesOptions,
     records: readonly DataSetSaveJournalViewRecord[],
@@ -200,6 +205,7 @@ export class DataSetSaveJournalDelegate {
     return { ...options, views: records.map(({ tableName, viewId, ids }) => ({ tableName, viewId, ids: [...ids] })) }
   }
 
+  /** 检查目标视图与日志登记是否一致。 */
   assertJournalViews(records: readonly DataSetSaveJournalViewRecord[], checkDraft: boolean): void {
     for (const record of records) {
       const view = this.host.getView(record.tableName, record.viewId)
@@ -257,6 +263,7 @@ export class DataSetSaveJournalDelegate {
     return this.host.readSaveJournal()
   }
 
+  /** 按实际回执核定批次的处理结果。 */
   settleSaveJournal(
     execution: DataSetSaveExecution,
     error?: unknown,
@@ -295,6 +302,7 @@ export class DataSetSaveJournalDelegate {
     }
   }
 
+  /** 重新检查各项确认状态并更新批次进度。 */
   refreshSaveJournalCompletion(journal = this.state.journal): void {
     if (!journal) return
     let completed = 0

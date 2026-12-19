@@ -10,7 +10,15 @@ import {snapshotReferenceFields,snapshotReferenceIdentity,visitSnapshotReference
 type BasisEntry=Readonly<{owner:string;scopeRef:unknown;scopeVersion:string;records:readonly string[]}>
 /** 按责任方和检查范围记录缺项、新增、版本或依据变化。 */
 type BasisIssue=Readonly<{
- owner:string;scopeRef:unknown;expectedVersion:string|null;actualVersion:string|null
+ /** 当前操作所归属的业务对象或持有方。 */
+ owner:string;
+   /** 指向原操作允许覆盖的范围。 */
+   scopeRef:unknown;
+   /** 提交前要求目标仍保持的版本。 */
+   expectedVersion:string|null;
+   /** 本次核对实际读到的版本。 */
+   actualVersion:string|null
+ /** 用于区分问题或结果的业务码。 */
  code:'SCOPE_CHECK_MISSING'|'SCOPE_CHECK_ADDED'|'SCOPE_VERSION_CHANGED'|'SCOPE_EVIDENCE_CHANGED'
 }>
 function reference(value:unknown):string{

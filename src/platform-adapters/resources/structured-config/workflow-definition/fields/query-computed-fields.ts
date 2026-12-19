@@ -10,7 +10,16 @@ import {validateWorkflowQueryInputChanges} from './query-inputs'
 import {buildComputedFieldDefinition,createComputedFieldDraft} from '@/platform-adapters/data-space/model-source/field/computed-field-definition'
 import {assertWorkflowFieldStructureChanges} from './query-field-references'
 /** 计算字段草稿的名称、说明、值函数及可选输出标记。 */
-type Values=Readonly<{Name:string;description:string;ValueFun:string;IsOutput?:0|1}>
+type Values=Readonly<{
+  /** 查询字段在服务中的名称。 */
+  Name:string;
+  /** 说明当前声明的业务用途。 */
+  description:string;
+  /** 输入值的取值函数定义。 */
+  ValueFun:string;
+  /** 该列是否随查询结果输出。 */
+  IsOutput?:0|1
+}>
 /** 校验实际新增内容，不能把来源字段伪装为新计算字段或覆盖既有输出。 */
 export function validateWorkflowComputedField(parameters:Readonly<{dataSet:DataSet;workflowId:string;nodeId:string;row:DataRow;ownId?:string|undefined}>):void{
  const {dataSet,workflowId,nodeId,row,ownId}=parameters

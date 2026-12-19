@@ -12,19 +12,47 @@ import type {readApprovalCoverageEvidence} from './content-approval-coverage'
 import {readFindingsForCompletedCoverage} from './content-review-findings-reader'
 import type {ContentRevisionReadHost} from '../content-revision-reader'
 
-/** 覆盖比较所需的固定目标及其原证明集合。 */
+/**
+ * 覆盖比较所需的固定目标及其原证明集合。
+ * @property targets 本轮检查或提交必须覆盖的目标。
+ * @property approvals 本次核验所依据的审批记录。
+ * @property checks 当前目标要求逐项执行的检查。
+ */
 type CoverageInput=Parameters<typeof compareReviewCoverage>[0]
 /** 确定本轮项目、修订和目标清单，并保留失效检查。 */
-type CoverageSelection=Readonly<{projectId:string;revisionId:string;targets:CoverageInput['targets'];assertCurrent:()=>void}>
+type CoverageSelection=Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 定位本次明确采用的修订，不能按最近更新时间替换。 */
+    revisionId:string;
+    /** 本轮检查或提交必须覆盖的目标。 */
+    targets:CoverageInput['targets'];
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 /** 同一修订的已完成检查和问题记录，二者须分别确认。 */
 type CoverageChecks=Readonly<{
- projectId:string;revisionId:string
- completed:Parameters<typeof projectReviewChecks>[0];findings:Parameters<typeof projectReviewChecks>[1]
+ /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+ projectId:string;
+   /** 定位本次明确采用的修订，不能按最近更新时间替换。 */
+   revisionId:string
+ /** 记录本次实际完成的处理范围。 */
+ completed:Parameters<typeof projectReviewChecks>[0];
+   /** 记录待整改或进一步核对的问题。 */
+   findings:Parameters<typeof projectReviewChecks>[1]
+ /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
  assertCurrent:()=>void
 }>
 /** 原批准与判定共同确认的覆盖范围。 */
 type ApprovalProof=Awaited<ReturnType<typeof readApprovalCoverageEvidence>>
-/** 为已完成检查提供可核对的问题查询输入。 */
+/**
+ * 为已完成检查提供可核对的问题查询输入。
+ * @property projectId 定位本次投标业务项目，独立于承载页面的应用标识。
+ * @property revisionId 定位本次明确采用的修订，不能按最近更新时间替换。
+ * @property completed 记录本次实际完成的处理范围。
+ * @property assertCurrent 在采用结果或发起下一步前核对原调用仍有效，失效即中止。
+ * @property resolveAnchor 按原文和版本定位证据锚点。
+ */
 type CompletedCoverageSource=Parameters<typeof readFindingsForCompletedCoverage>[1]
 
 /** 当前检查必须来自所选修订；旧批准沿原判定证据比较有效摘要。 */

@@ -19,11 +19,15 @@ export type DataSetLinkHost = Readonly<{
   readonly getDataSet: () => DataSet
   /** 已释放空间抛错，与 DataSet 结构变更入口一致。 */
   readonly assertNotDestroyed: () => void
+  /** 列出当前空间中的表实例。 */
   readonly getTables: () => Record<string, DataTable>
+  /** 按空间内的表名查找表实例。 */
   readonly getTable: (name: string) => DataTable | undefined
+  /** 读取空间声明的资源间关系。 */
   readonly getResourceRelations: () => DataResourceRelation[] | undefined
   /** 写入 `resourceRelations`：仅资源关系的新增、更新与删除使用。 */
   readonly setResourceRelations: (relations: DataResourceRelation[]) => void
+  /** 读取视图间显式配置的级联关系。 */
   readonly getViewCascades: () => DataViewCascade[] | undefined
   /** 写入 `viewCascades`：仅级联的新增、更新与删除使用。 */
   readonly setViewCascades: (cascades: DataViewCascade[]) => void

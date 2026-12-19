@@ -10,10 +10,15 @@ import {RegisteredInterfaceCallApi,type RegisteredInterfaceCallRequest} from '@/
 import {apiAnd,apiEqual,readApiDefinitionRows} from './queries'
 /** interfaces为接口列表视图，parameters为按所选接口级联的输入参数视图，二者与命令视图须属同一DataSet。 */
 type RegisteredInterfaceCallOptions=Readonly<{
+ /** 当前资源可绑定的接口声明。 */
  interfaces:DataView
+ /** 调用或编辑时使用的具名参数。 */
  parameters:DataView
+ /** 供资源适配器使用的请求客户端，执行域由宿主提供。 */
  http:HttpClientBase
+ /** 使用前读取当前会话的请求范围，避免切域后沿用旧值。 */
  readScope:()=>Readonly<{token:string;headers:Readonly<Record<string,string>>}>
+ /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
  assertCurrent:()=>void
 }>
 type Intent={interfaceId:string;request:RegisteredInterfaceCallRequest;assertRead:()=>void;attempt:DataSetCommandAttempt;result?:string}
@@ -47,6 +52,7 @@ function captureParameters(parameters:DataView,interfaces:DataView,interfaceId:s
 
 /** 命令行ID只标识本次本地捕获；放弃未知结果只结束本地等待，不撤销外部操作。 */
 export class RegisteredInterfaceCallResource{
+ /** 定位本次读写所指向的资源，独立于视图名称。 */
  static readonly resourceId='integration:registered-interface-call'
  readonly #api:RegisteredInterfaceCallApi
  readonly #scope:string
@@ -59,6 +65,7 @@ export class RegisteredInterfaceCallResource{
   if(!this.#scope.trim())throw Error('接口调用scope缺失')
   this.#api=new RegisteredInterfaceCallApi(input.http)
  }
+ /** 把目标记录与正式来源关联的绑定声明。 */
  binding(command:DataView):BindCommandSubmitOptions{
   const {interfaces,parameters,readScope,assertCurrent}=this.input,intents=new Map<string,Intent>()
   const guard=()=>{
@@ -141,7 +148,12 @@ export class RegisteredInterfaceCallResource{
 }
 
 /** 仅保留原命令视图最近确认的调用证明，供展示及输出定义在异步读取后再次核验。 */
-export type InterfaceReceipt=Readonly<{result:string;assertCurrent():void}>
+export type InterfaceReceipt=Readonly<{
+  /** 当前资源操作返回的处理结果。 */
+  result:string;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent():void
+}>
 const receipts=new WeakMap<DataView,InterfaceReceipt>()
 
 /** 原执行域、输入查询、编辑值和当前命令必须同时对应，旧回执仍留在原命令行。 */

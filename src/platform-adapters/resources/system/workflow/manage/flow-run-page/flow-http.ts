@@ -9,16 +9,23 @@ import type {HttpClientBase, Method} from '@spark-appworks/spark-utils'
 
 /** 宿主本次流程请求的登录凭据和执行域请求头。 */
 export type FlowRequestScope = Readonly<{
+  /** 当前请求使用的认证信息，仅供本次执行域传输。 */
   token: string
+  /** 随本次执行域传递的请求头。 */
   headers: Readonly<Record<string, string>>
 }>
 
 /** 流程服务请求的路径、方法及可选数据、参数与请求头。 */
 type FlowRequestCommand = Readonly<{
+  /** 执行当前流程操作的服务路径。 */
   path: string
+  /** 传输本次请求所用的方法。 */
   method: Method
+  /** 随流程请求提交的正文。 */
   data?: unknown
+  /** 流程调用使用的查询参数。 */
   params?: Readonly<Record<string, unknown>>
+  /** 随本次执行域传递的请求头。 */
   headers?: Readonly<Record<string, string>>
 }>
 

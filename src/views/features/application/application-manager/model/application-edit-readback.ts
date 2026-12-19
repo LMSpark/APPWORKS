@@ -8,7 +8,9 @@ import {withQueryView, type DataView} from '@spark-appworks/spark-data'
 
 /** 本次提交的字段和值在派发前固定，供回执恢复和独立查询使用。 */
 export type ApplicationEdit = Readonly<{
+  /** 界面显示的应用或人员名称。 */
   label: string
+  /** 当前记录实际需要提交的字段变化。 */
   changes: ReadonlyArray<Readonly<{field: string; value: unknown}>>
 }>
 

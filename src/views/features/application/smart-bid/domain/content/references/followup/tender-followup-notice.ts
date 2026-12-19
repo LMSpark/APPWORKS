@@ -9,14 +9,48 @@ import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../../revision-s
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
 /** 原项目、标段、轮次、投标主体和办理阶段。 */
-type Scope=Readonly<{projectId:string;lotId:string;roundId:string;subjectId:string;stageId:string}>
+type Scope=Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 区分同一项目不同标段的范围。 */
+    lotId:string;
+    /** 限定当前招投标业务所属的轮次。 */
+    roundId:string;
+    /** 定位本次决定或责任所涉及的主体。 */
+    subjectId:string;
+    /** 标识项目内当前所处的业务阶段。 */
+    stageId:string
+  }>
 /** 含原件版本、发出与获知时点、前件和许可引用的正式来件。 */
 type Notice=Scope&Readonly<{
- noticeId:string;documentVersionId:string;sourceRef:string;issuerRef:string;channelId:string
+ /** 定位当前处理的正式通知。 */
+ noticeId:string;
+   /** 锁定本次材料所依据的文档版本。 */
+   documentVersionId:string;
+   /** 指向变更前所依据的原对象。 */
+   sourceRef:string;
+   /** 指向原通知的签发方。 */
+   issuerRef:string;
+   /** 标识提交或接收记录所使用的渠道。 */
+   channelId:string
+ /** 区分本次判断所依据的业务对象类型。 */
  kind:'INQUIRY'|'CLARIFICATION'|'REVIEW'|'REPRICE_INVITATION'|'OTHER'
- change:'INITIAL'|'SUPPLEMENT'|'CORRECTION'|'CANCELLATION';previousNoticeRef:string|null
- originalObjectRef:string|null;issuedAt:string;knownAt:string;replyDueAt:string|null
- permittedScopeRef:string|null;assertCurrent:()=>void
+ /** 原通知或目标对象发生的实际变化。 */
+ change:'INITIAL'|'SUPPLEMENT'|'CORRECTION'|'CANCELLATION';
+   /** 关联本次变更所承接的原通知。 */
+   previousNoticeRef:string|null
+ /** 定位本次操作发生前的原始对象。 */
+ originalObjectRef:string|null;
+   /** 原通知或决定正式发出的时间。 */
+   issuedAt:string;
+   /** 记录该事实何时已知，独立于业务生效时间。 */
+   knownAt:string;
+   /** 按本次要求应完成回复的截止时间。 */
+   replyDueAt:string|null
+ /** 指向明确获准的操作范围。 */
+ permittedScopeRef:string|null;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 const times=(value:string)=>parseDecisionTime(value,'TENDER_FOLLOWUP_TIME')
 const noticeFields=['noticeId','documentVersionId','sourceRef','issuerRef','channelId','kind','change','previousNoticeRef',
@@ -130,5 +164,11 @@ export function projectTenderFollowupNotices(scope:Scope,source:Readonly<{
   state:status(event),
  }))
  assertCurrent()
- return Object.freeze({...scope,knownAt,items:Object.freeze(items),assertCurrent})
+ return Object.freeze({...scope,
+   /** 记录该事实何时已知，独立于业务生效时间。 */
+   knownAt,
+   /** 本次明细检查需要逐项匹配的记录。 */
+   items:Object.freeze(items),
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent})
 }

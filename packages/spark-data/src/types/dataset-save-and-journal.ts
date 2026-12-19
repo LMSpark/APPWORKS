@@ -120,6 +120,7 @@ export type DataSetSaveCompletionHandler = (
 
 /** DataSet.discardAndReload 的目标视图，按顺序丢弃后重新查询。 */
 export type DataSetDiscardAndReloadOptions = {
+  /** 纳入本次处理范围的命名视图。 */
   views: ReadonlyArray<Readonly<{ tableName: string; viewId: string }>>
 }
 
@@ -135,10 +136,15 @@ export type DataSetPhasedSaveResult = {
 
 /** 当前 DataSet 实例中同一批次的原视图、选择范围及实际结算状态。 */
 export type DataSetSaveJournalView = Readonly<{
+  /** 在所属数据空间内定位表的键。 */
   tableName: string
+  /** 在所属表内定位命名视图。 */
   viewId: string
+  /** 限定本次处理范围的原始行键集合。 */
   ids: ReadonlyArray<string | number>
+  /** 区分数据资源的执行方式，决定交给哪类执行器。 */
   resourceType: TableResourceType | undefined
+  /** 实际承担本项写入与核验的资源方。 */
   owner: 'database' | 'file' | 'command' | 'pagedata'
   /** 正式回执已接纳，或本项明确未写入且原草稿已处理。 */
   completed: boolean
@@ -146,16 +152,21 @@ export type DataSetSaveJournalView = Readonly<{
   state: 'pending' | 'applied' | 'not-applied' | 'unknown'
   /** 已接纳原回执的新增、更新和删除行数。原选择范围仍由 ids 表达。 */
   confirmedCount: number
+  /** 保留首次执行异常，供恢复时区分后续核验失败。 */
   originalError: Error | undefined
 }>
 
 /** One explicit DataSet save phase, with its original target projection retained. */
 export type DataSetSaveJournalPhase = Readonly<{
+  /** 节点在父级子列表中的位置。 */
   index: number
+  /** 标记本批次或阶段是否已完成。 */
   completed: boolean
   /** 该阶段已交给原 owner 派发，此后不能当作零派发批次取消。 */
   dispatched?: true
+  /** 记录当前保存阶段的执行与核验状态。 */
   state: 'pending' | 'completed' | 'not-applied' | 'unknown'
+  /** 纳入本次处理范围的命名视图。 */
   views: readonly DataSetSaveJournalView[]
 }>
 
@@ -169,20 +180,31 @@ export type DataSetSaveRecoverableAction =
 
 /** Read-only projection of the original DataSet save capture and its current recovery facts. */
 export type DataSetSaveJournal = Readonly<{
+  /** 在保存日志中定位原始批次。 */
   batchId: string | null
+  /** 标记本批次或阶段是否已完成。 */
   completed: boolean
+  /** 记录已完成的阶段，恢复时避免重复提交。 */
   completedPhases: number
+  /** 保留首次执行异常，供恢复时区分后续核验失败。 */
   originalError: Error | undefined
+  /** 依据确认状态给出本批可执行的恢复方式。 */
   currentRecoverableAction: DataSetSaveRecoverableAction
+  /** 标记是否还有需保留的草稿。 */
   retainedDraft: boolean
+  /** 按执行顺序保存各阶段的目标和状态。 */
   phases: readonly DataSetSaveJournalPhase[]
+  /** 纳入本次处理范围的命名视图。 */
   views: readonly DataSetSaveJournalView[]
 }>
 
 /** 原保存核验范围与其后由调用者指定的独立读取目标，均使用当次 DataSet 的视图实例。 */
 export type DataSetSaveJournalReadOptions = Readonly<{
+  /** 在保存日志中定位原始批次。 */
   batchId: string
+  /** 指定需要核验原始回执的视图。 */
   receiptViews: readonly DataView[]
+  /** 指定需要重新读取的视图。 */
   readbackViews: readonly DataView[]
   /** 必须由原来源给出请求终态。仅按键读到当前业务值仍保留原批次。 */
   requireOriginalReceipt?: boolean
@@ -192,16 +214,23 @@ export type DataSetSaveJournalReadOptions = Readonly<{
 
 /** 原回执、可执行的恢复动作及读取结果分别保留。后置读取失败不会改写原回执。 */
 export type DataSetSaveJournalReadResult = Readonly<{
+  /** 追踪原批次各阶段执行与核验状态的保存日志。 */
   journal: DataSetSaveJournal
+  /** 核验各阶段回执后得到的处理结论。 */
   settlement: 'confirmed' | 'partial' | 'not-applied' | 'unknown' | 'pending'
+  /** 已确认目标的草稿清理结果。 */
   draftCleanup: 'untouched' | 'discarded' | 'retained'
+  /** 指示原批次日志是否已释放。 */
   journalReleased: boolean
   /** 本次核验实际接纳的原视图分项回执，包含回执所提供的创建键映射。无新回执时省略。 */
   confirmedViewResults?: ReadonlyArray<Readonly<DataSetSaveChangesViewResult>>
   /** 本次原提交核验的来源诊断。日志中的 originalError 仍保留首次失败。 */
   verificationError?: Error
+  /** 清理已处理草稿时出现的异常。 */
   cleanupError?: Error
+  /** 释放原保存日志时出现的异常。 */
   releaseError?: Error
+  /** 按目标视图收集的独立回读结果。 */
   readbacks: ReadonlyArray<Readonly<DataViewRefreshResult & {view: DataView}>>
 }>
 
@@ -257,8 +286,19 @@ export type DataSetSaveChangesResult = {
 
 /** 单视图实际提交的结算。后续失败保留已确认的原回执。 */
 export type DataSetViewSaveOutcome =
-  | Readonly<{state: 'not-submitted'}>
-  | Readonly<{state: 'failed' | 'unknown'; error: Error}>
-  | Readonly<{state: 'partial'; receipt: DataSetSaveChangesResult; error: Error}>
-  | Readonly<{state: 'confirmed'; receipt: DataSetSaveChangesResult}>
-  | Readonly<{state: 'follow-up-failed'; receipt: DataSetSaveChangesResult; error: Error}>
+  | Readonly<{
+    /** 记录当前保存阶段的执行与核验状态。 */
+    state: 'not-submitted'
+  }>
+  | Readonly<{
+    /** 记录当前保存阶段的执行与核验状态。 */
+    state: 'failed' | 'unknown'; error: Error}>
+  | Readonly<{
+    /** 记录当前保存阶段的执行与核验状态。 */
+    state: 'partial'; receipt: DataSetSaveChangesResult; error: Error}>
+  | Readonly<{
+    /** 记录当前保存阶段的执行与核验状态。 */
+    state: 'confirmed'; receipt: DataSetSaveChangesResult}>
+  | Readonly<{
+    /** 记录当前保存阶段的执行与核验状态。 */
+    state: 'follow-up-failed'; receipt: DataSetSaveChangesResult; error: Error}>

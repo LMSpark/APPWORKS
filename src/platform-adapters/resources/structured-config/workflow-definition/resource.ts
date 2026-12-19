@@ -10,8 +10,11 @@ import {loadLowcodeRuntimeScenario} from '../../../data-space/runtime'
 
 /** 工作流定义静态入口，加载目录和设计并核对原定义版本，无需构造实例。 */
 export class LowcodeWorkflowDefinition {
+  /** 目录入口引用的导航场景标识。 */
   static readonly navigationScenarioId = '5E9676B1E38860B023921F48FB4370DE'
+  /** 承载配置设计数据的场景身份。 */
   static readonly designScenarioId = '0DD8D28D462F51C5790AA6FBFAE39366'
+  /** 装配资源目录时使用的正式模型名。 */
   static readonly catalogMetaName = 'Base_WorkflowDefinition'
 
   /** 按已确认的原定义核本次目录投影。后续编辑覆盖不参与回读，也不证明调度已采用该版本。 */
@@ -113,6 +116,7 @@ export class LowcodeWorkflowDefinition {
     }
   }
 
+  /** 按当前执行域装载可读取的资源目录。 */
   static async loadCatalog(scenarioId: string): Promise<DataSet> {
     if (scenarioId !== this.navigationScenarioId) throw new Error('工作流目录场景身份不匹配')
     const projectId = lowcodeApi.readRequestScope().headers['X-AppId']
@@ -120,6 +124,7 @@ export class LowcodeWorkflowDefinition {
     return loadLowcodeRuntimeScenario({projectId, scenarioId})
   }
 
+  /** 按目标目录项装配编辑工作区。 */
   static async loadEditor(scenarioId: string): Promise<DataSet> {
     if (scenarioId !== this.designScenarioId) throw new Error('工作流设计场景身份不匹配')
     const projectId = lowcodeApi.readRequestScope().headers['X-AppId']

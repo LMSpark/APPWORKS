@@ -25,6 +25,7 @@ export class DataSetSaveTransactionDelegate {
   /** @param host 本 DataSet 的窄宿主。 */
   constructor(private readonly host: DataSetSaveHost) {}
 
+  /** 按事务范围提交已捕获的变更。 */
   async saveChangesInTransaction(
     targets: DataSetSaveChangesTarget[],
     options?: DataSetSaveChangesOptions,

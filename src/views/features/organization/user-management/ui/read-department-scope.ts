@@ -47,9 +47,13 @@ export function captureSelectedDepartment(options: DataView, code: string) {
 
 /** 任职查询的机构根、下级查询视图、是否展开下级及本次选择有效性检查。 */
 type DepartmentScopeRead = Readonly<{
+  /** 本次读取指定的部门。 */
   selected: ReturnType<typeof captureSelectedDepartment>
+  /** 当前目标下需要一并核对的下级记录。 */
   children: DataView
+  /** 是否同时读取所选部门下级。 */
   includeChildren: boolean
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent: () => void
 }>
 

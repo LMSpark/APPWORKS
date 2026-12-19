@@ -12,15 +12,50 @@ import {readRegisteredDeliveryFreeze} from './content-delivery-freeze-reader'
 type Host=Parameters<typeof readRegisteredDeliveryFreeze>[0]
 /** 制包前用于重新核查冻结结果的原请求。 */
 type Request=Parameters<typeof readRegisteredDeliveryFreeze>[1]
-/** 指定封装位置、原件读取方式与单件字节上限。 */
+/**
+ * 指定封装位置、原件读取方式与单件字节上限。
+ * @property record 本次决策所依据的原始业务记录。
+ * @property positions 按清单列出需要核对的目标位置。
+ * @property maxMemberBytes 单个包成员允许的最大字节数。
+ * @property assertCurrent 在采用结果或发起下一步前核对原调用仍有效，失效即中止。
+ * @property openOriginal 按原始版本打开待核验材料。
+ */
 type Packing=Parameters<typeof packFrozenDeliveryZip>[0]
 /** 本轮用途核验限定的选件版本、摘要和封装位置。 */
-type UseScope=Readonly<{request:Request;selectionId:string;selectionVersion:string;selectionHash:string;positions:readonly string[]}>
+type UseScope=Readonly<{
+  /** 本次需要与回执逐项配对的原请求。 */
+  request:Request;
+  /** 标识本次明确锁定的选择范围。 */
+  selectionId:string;
+  /** 区分同一选择集合的不同修订。 */
+  selectionVersion:string;
+  /** 核对原选择集合与提交时内容是否一致的摘要。 */
+  selectionHash:string;
+  /** 按清单列出需要核对的目标位置。 */
+  positions:readonly string[]
+}>
 /** 逐位置核对实际文件版本及其允许用途。 */
-type MemberUse=Readonly<{position:string;fileVersionId:string;usage:string|null}>
+type MemberUse=Readonly<{
+  /** 定位目标在指定结构或交付清单中的位置。 */
+  position:string;
+  /** 定位本次所依据的文件版本。 */
+  fileVersionId:string;
+    /** 限定来源材料本次被引用的业务用途。 */
+    usage:string|null
+  }>
 /** 保留本次许可、位置覆盖及逐件用途，制包期间重核。 */
-type UseProof=Readonly<{allowed:boolean;selectionHash:string;positions:readonly string[];
- members:readonly MemberUse[];assertCurrent:()=>void}>
+type UseProof=Readonly<{
+  /** 标记本次用途或动作的核验结论。 */
+  allowed:boolean;
+  /** 核对原选择集合与提交时内容是否一致的摘要。 */
+  selectionHash:string;
+  /** 按清单列出需要核对的目标位置。 */
+  positions:readonly string[];
+ /** 纳入本次交付或核验的成员集合。 */
+ members:readonly MemberUse[];
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
+ }>
 
 /** 原冻结成功只证明历史结果，当前封装仍须核同一选件及位置。 */
 export async function prepareRegisteredDeliveryZipPackage(host:Host,request:Request,input:Pick<Packing,'positions'|'maxMemberBytes'|'openOriginal'>&Readonly<{

@@ -11,7 +11,12 @@ import type {DataSetDesignPending} from './use-data-set-design-pending'
 import type {DataSetDesignState} from './use-data-set-design-state'
 
 /** 布局簇输入：共享页面状态与待处理判定。 */
-export type DataSetDesignLayoutOptions = Readonly<{state: DataSetDesignState; pending: DataSetDesignPending}>
+export type DataSetDesignLayoutOptions = Readonly<{
+  /** 本次设计会话持有的选择与编辑状态。 */
+  state: DataSetDesignState;
+  /** 当前尚未完成的编辑或写入。 */
+  pending: DataSetDesignPending
+}>
 
 /** 创建布局簇。 */
 export function useDataSetDesignLayout(options: DataSetDesignLayoutOptions) {
@@ -118,9 +123,38 @@ export function useDataSetDesignLayout(options: DataSetDesignLayoutOptions) {
     }
   }
   return {
-    layoutState, layoutPending, unboundViewKey, unboundEdgeViewKey, unboundEdgeSelectedId, unboundSelectedId, rebuildPreview,
-    rebuildEdgeViewKey, addModelNode, removeUnboundNode, removeUnboundEdge, moveLayout, arrangeLayout, layoutAction,
-    rebuildLayout, selectCreatedModel,
+    /** 记录当前布局编辑状态。 */
+    layoutState,
+      /** 关系图布局是否仍有待处理的变更。 */
+      layoutPending,
+      /** 定位未绑定节点的视图地址。 */
+      unboundViewKey,
+      /** 定位未绑定连线的视图地址。 */
+      unboundEdgeViewKey,
+      /** 当前选中的未绑定连线标识。 */
+      unboundEdgeSelectedId,
+      /** 当前未绑定节点的选择标识。 */
+      unboundSelectedId,
+      /** 刷新重建操作的预览。 */
+      rebuildPreview,
+    /** 定位重新生成的连线视图。 */
+    rebuildEdgeViewKey,
+      /** 向关系图加入模型节点。 */
+      addModelNode,
+      /** 移除没有模型绑定的图节点。 */
+      removeUnboundNode,
+      /** 移除没有正式关系绑定的连线。 */
+      removeUnboundEdge,
+      /** 更新选中节点的位置。 */
+      moveLayout,
+      /** 按当前节点与关系排列图形。 */
+      arrangeLayout,
+      /** 发起指定的布局操作。 */
+      layoutAction,
+    /** 按当前模型关系重建布局。 */
+    rebuildLayout,
+      /** 定位新建并确认的模型。 */
+      selectCreatedModel,
   }
 }
 

@@ -9,7 +9,12 @@ import {withQueryView} from '@spark-appworks/spark-data'
 import {changed, formalBit, refreshView, type FieldKind, type Id} from './view-support'
 
 /** 原正式行键与本次回读需要逐项核对的字段值。 */
-export type ExpectedSourceRow = Readonly<{id: Id; fields: ReadonlyArray<readonly [string, unknown]>}>
+export type ExpectedSourceRow = Readonly<{
+  /** 在所属资源内定位本次操作的原始记录。 */
+  id: Id;
+  /** 当前模型或来源声明涉及的字段集合。 */
+  fields: ReadonlyArray<readonly [string, unknown]>
+}>
 
 function integer(value: unknown): number {
   return typeof value === 'number' || (typeof value === 'string' && /^-?\d+$/u.test(value)) ? Number(value) : Number.NaN
@@ -63,7 +68,14 @@ export async function readCompleteSourceView(view: DataView, assertRead: () => v
 
 /** 独立引用查询所需的模板视图、查询上下文、当前范围检查及失败提示。 */
 type ReferenceRead = Readonly<{
-  template: DataView; queryContext: DataView['queryContext']; assertCurrent: () => void; failure: string
+  /** 解析引用时采用的输入模板。 */
+  template: DataView;
+    /** 保留原始查询结果与访问约束的上下文。 */
+    queryContext: DataView['queryContext'];
+    /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+    assertCurrent: () => void;
+      /** 原始读取或核验失败的依据。 */
+      failure: string
 }>
 
 /** 在同一 PageRuntime 所属表上独立执行维度引用查询，只消费本次查询的结果。 */
@@ -89,7 +101,15 @@ export async function readDimensionReference<T>({template, queryContext, assertC
 
 /** 将正式回读行与原期望按字段类型比对，允许指定字段使用专用比较方法。 */
 type SourceRowInspection = Readonly<{
-  view: DataView; row: DataRow; expected: ExpectedSourceRow; kinds: Readonly<Partial<Record<string, FieldKind>>>
+  /** 持有当前查询与编辑状态的视图实例。 */
+  view: DataView;
+    /** 保存原查询身份的目标记录。 */
+    row: DataRow;
+    /** 核验当前来源记录时应匹配的内容。 */
+    expected: ExpectedSourceRow;
+    /** 本次检查接受的来源类型。 */
+    kinds: Readonly<Partial<Record<string, FieldKind>>>
+  /** 按正式字段比较实际记录与目标值。 */
   compare?: Readonly<Partial<Record<string, (expected: unknown, actual: unknown) => boolean>>>
 }>
 

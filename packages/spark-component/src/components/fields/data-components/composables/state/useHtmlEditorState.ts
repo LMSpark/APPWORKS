@@ -31,7 +31,12 @@ readImageUploader?: () => ((file: File) => Promise<string>) | undefined
 onImageUploadState?: ((state: RichTextImageUploadState) => void) | undefined}
 
 /** 富文本图片上传状态：pending 为进行中的上传数，error 为最近一次失败原因（成功开始新上传时清空）。 */
-export type RichTextImageUploadState = Readonly<{pending: number; error: string}>
+export type RichTextImageUploadState = Readonly<{
+  /** 尚未结束的图片上传数。 */
+  pending: number;
+  /** 向编辑者显示的图片上传错误。 */
+  error: string
+}>
 
 export function stripHtml(value: unknown): string {
   return String(value ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()

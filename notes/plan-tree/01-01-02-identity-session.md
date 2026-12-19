@@ -23,15 +23,15 @@
 
 ## 验收标准
 
-2026-12-19 第 1221 批（01-01-02-01、01-01-02-02，本地）。在第 81、167 批基础上，补验同页交错与恢复。两类[注册命令](../../src/platform-adapters/api/platform/resources/auth/platform-auth-resource.ts#L191)遇后继登录或退出只交还原注册回执，不续登。[登录接收](../../src/platform-adapters/api/platform/lowcode-platform-api.ts#L315)、[冷恢复](../../src/platform-adapters/api/platform/lowcode-session-store.ts#L101)和[无应用目录](../../src/platform-adapters/api/lowcode-api.ts#L145)共用企业原键校验。有人员归属时须一致，缺省时仍须有正式企业键。[命令](../../src/platform-adapters/api/platform/resources/auth/tests/platform-auth-resource.test.ts#L161)、[登录页](../../tests/app/views/platform/login-view.test.ts#L283)与[存量会话](../../src/platform-adapters/api/lowcode-api.test.ts#L178)验证后继应用未被清除，异常记录不可进入目录。否定、空结果或[无法判定的回执](03-04-03-02-identity-results.md#验收标准)保留待核，再保存不重发。未验证真实注册和跨企业切换。
+2026-12-19 第 1221 批（01-01-02-01、01-01-02-02，本地）。在第 81、167 批基础上，补验同页交错与恢复。两类[注册命令](../../src/platform-adapters/api/platform/resources/auth/platform-auth-resource.ts#L203)遇后继登录或退出只交还原注册回执，不续登。[登录接收](../../src/platform-adapters/api/platform/lowcode-platform-api.ts#L372)、[冷恢复](../../src/platform-adapters/api/platform/lowcode-session-store.ts#L101)和[无应用目录](../../src/platform-adapters/api/lowcode-api.ts#L156)共用企业原键校验。有人员归属时须一致，缺省时仍须有正式企业键。[命令](../../src/platform-adapters/api/platform/resources/auth/tests/platform-auth-resource.test.ts#L161)、[登录页](../../tests/app/views/platform/login-view.test.ts#L283)与[存量会话](../../src/platform-adapters/api/lowcode-api.test.ts#L178)验证后继应用未被清除，异常记录不可进入目录。否定、空结果或[无法判定的回执](03-04-03-02-identity-results.md#验收标准)保留待核，再保存不重发。未验证真实注册和跨企业切换。
 
 2026-12-19 第 1218 批（01-01-02-01、01-01-02-02，实服只读烟测）。同一冷会话经一次认证进入[应用列表](../../src/views/app/AppList.vue#L181)，从原应用返回目录再切入另一应用。两次目录均为 73 个不同正式键、73 张卡片，目录查询未附带应用身份。所选两应用的路由和菜单请求分别匹配各自原键。详见[本批记录](../data-space-retirement-ledger.md#appworks-smoke-1218)。仅覆盖同人同企业，跨企业和撤权后旧响应待验。
 
 2026-12-16 第 727 批（01-01-02-02，应用目录本地验证）。[目录请求范围](../../src/platform-adapters/api/lowcode-api.test.ts#L34)不附加业务应用身份。[应用列表](../../src/views/app/AppList.vue#L117)在视图事件及选择结束时复核原登录与读取，失效后撤下旧卡片，解除订阅并释放原实例。重新读取不沿用前次选择。[同键应用反例](../../tests/app/views/app/app-list-dataview.test.ts#L354)覆盖点击前换企业、切换过程中换企业后返回或报错，重读只显示新企业内容。[交错返回](../../tests/app/views/app/app-list-dataview.test.ts#L377)核原选择不得释放新目录。仅验证上述触发点，未做双企业实服联验。
 
-2026-12-16 第 726 批（01-01-02-01，本地反向审核）。已登录但[默认应用](../../src/services/tenant/enterprise-landing.ts#L291)或[应用列表](../../src/services/tenant/enterprise-landing.ts#L308)导航中止且仍在原页时，[重新进入企业](../../src/views/platform/LoginView.vue#L197)按原会话、来源路由和导航代次核验。有效时重新读取配置并导航，不重发认证。重试时上下文失效则提示重新登录并打开空表单。[导航测试](../../tests/app/services/project/enterprise-landing.test.ts#L949)覆盖默认入口中止、异常与目录中止，[页面测试](../../tests/app/views/platform/login-view.test.ts#L454)核对原次可重试、过期阻止和认证次数。未验真实冷登录与企业开通。
+2026-12-16 第 726 批（01-01-02-01，本地反向审核）。已登录但[默认应用](../../src/services/tenant/enterprise-landing.ts#L309)或[应用列表](../../src/services/tenant/enterprise-landing.ts#L326)导航中止且仍在原页时，[重新进入企业](../../src/views/platform/LoginView.vue#L197)按原会话、来源路由和导航代次核验。有效时重新读取配置并导航，不重发认证。重试时上下文失效则提示重新登录并打开空表单。[导航测试](../../tests/app/services/project/enterprise-landing.test.ts#L949)覆盖默认入口中止、异常与目录中止，[页面测试](../../tests/app/views/platform/login-view.test.ts#L454)核对原次可重试、过期阻止和认证次数。未验真实冷登录与企业开通。
 
-2026-12-14 第 350 批（01-01-02-01，本地验证）。[企业落点](../../src/services/tenant/enterprise-landing.ts#L294)进入应用列表前由[路由守卫](../../src/services/project/navigation/project-navigation-guard.ts#L228)捕获即将提交的导航次序，仅原会话、原次导航报告结果。后发同址导航不继承旧提示，换会话或后发导航后的异常不触发重新登录。[落点反例](../../tests/app/services/project/enterprise-landing.test.ts#L329)保留本次异常反馈，[守卫复验](../../tests/runtime/auth-nav/navigation/project-navigation-guard.test.ts#L1335)验证同址两次提交的归属。未验实服。
+2026-12-14 第 350 批（01-01-02-01，本地验证）。[企业落点](../../src/services/tenant/enterprise-landing.ts#L312)进入应用列表前由[路由守卫](../../src/services/project/navigation/project-navigation-guard.ts#L259)捕获即将提交的导航次序，仅原会话、原次导航报告结果。后发同址导航不继承旧提示，换会话或后发导航后的异常不触发重新登录。[落点反例](../../tests/app/services/project/enterprise-landing.test.ts#L329)保留本次异常反馈，[守卫复验](../../tests/runtime/auth-nav/navigation/project-navigation-guard.test.ts#L1335)验证同址两次提交的归属。未验实服。
 
 2026-12-14 第 256 批（01-01-02-01，单企业浏览器烟测）。在主仓 `b13250b2b89b9b02c3c136f8ca83386c21fe66f5` 用 Edge 新浏览器上下文打开 [登录页](../../src/views/platform/LoginView.vue)，本地 Vite 通过同源代理访问已配置的服务。目录中指定企业唯一匹配，手动登录进入应用路由，主区域可见。刷新后完整路由和非空显示名一致，仍可见应用列表。从用户菜单[退出](../../src/App.vue#L381)后到[公共首页](../../config/navigation/vue-pages.json#L7)，刷新仍为首页且无原用户菜单。显示名只用于界面对照。未验证服务端会话撤销、原注册决定、第二企业隔离或线上部署版本。
 
@@ -49,7 +49,7 @@
 
 2026-12-13 第六十九批（1 批）同一应用更换正式导航根使原执行代次失效。切回原根后迟到结果仍不得接纳，改名不失效，登录身份保持不变。[执行代次和缓存](../../src/platform-adapters/api/lowcode-api.test.ts#L81)及[原生入口迟到授权](../../tests/runtime/auth-nav/navigation/lowcode-runtime-navigation.test.ts#L1423)两项反例改前失败，改后通过。
 
-2026-12-13 第六十三批（01-01-02-01，1 批）核公开登录场景装配。两个同场景实例各用自己的企业目录和命令，跨实例复用工厂、释放后再绑定均应拒绝。[登录绑定](../../src/platform-adapters/resources/system/platform-auth/runtime-bindings.ts#L40)按首次有效视图固定实例。[双实例用例](../../tests/runtime/auth-nav/platform-login/public-scenario.test.ts#L74)分别从目录和命令开始，验证原实例可用、跨实例拒绝、释放后不可改绑。
+2026-12-13 第六十三批（01-01-02-01，1 批）核公开登录场景装配。两个同场景实例各用自己的企业目录和命令，跨实例复用工厂、释放后再绑定均应拒绝。[登录绑定](../../src/platform-adapters/resources/system/platform-auth/runtime-bindings.ts#L47)按首次有效视图固定实例。[双实例用例](../../tests/runtime/auth-nav/platform-login/public-scenario.test.ts#L74)分别从目录和命令开始，验证原实例可用、跨实例拒绝、释放后不可改绑。
 
 注册后切换账号，再让旧请求返回。核当前账号、企业及应用未被覆盖，退出后不能沿用原入口。
 

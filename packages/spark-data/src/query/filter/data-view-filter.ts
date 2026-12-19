@@ -23,8 +23,12 @@ import type {
 } from './data-view-filter-contract'
 
 /** 解析成功返回完整冻结过滤树；失败只返回问题列表，没有部分树。 */
-export type DataViewFilterParseResult = Readonly<{ ok: true; value: DataViewFilter }>
-  | Readonly<{ ok: false; issues: readonly DataViewFilterIssue[] }>
+export type DataViewFilterParseResult = Readonly<{
+  /** 区分解析成功与携带问题的失败结果。 */
+  ok: true; value: DataViewFilter }>
+  | Readonly<{
+    /** 区分解析成功与携带问题的失败结果。 */
+    ok: false; issues: readonly DataViewFilterIssue[] }>
 
 type FilterReadContext = {
   path: string
@@ -158,6 +162,7 @@ export class DataViewFilter {
   /** 只持有已校验冻结的树；外部通过解析或构造入口建立过滤器。 */
   private constructor(private readonly tree: DataViewFilterTree) { Object.freeze(this) }
 
+  /** 从输入解析过滤表达式，保留失败信息。 */
   static parse(input: unknown): DataViewFilterParseResult {
     let source: unknown = input
     if (typeof input === 'string') {
@@ -174,16 +179,20 @@ export class DataViewFilter {
       : Object.freeze({ ok: true, value: new DataViewFilter(tree) })
   }
 
+  /** 以单个字段比较条件构造过滤器。 */
   static condition(command: DataViewFilterCondition): DataViewFilter {
     return DataViewFilter.require(command)
   }
 
+  /** 将多个条件按指定逻辑组合为过滤器。 */
   static group(command: DataViewFilterGroup): DataViewFilter {
     return DataViewFilter.require(command)
   }
 
+  /** 输出供服务协议使用的结构化过滤条件。 */
   toJSON(): DataViewFilterTree { return this.tree }
 
+  /** 将过滤条件编码为可传输的文本。 */
   serialize(): string { return JSON.stringify(this.tree) }
 
   /** 返回值函数显式引用的模型名称，去重保序；仅识别正式表参数，不递归猜测常量或未知扩展。 */
@@ -253,6 +262,7 @@ export class DataViewFilter {
     return DataViewFilter.require(bind(this.tree))
   }
 
+  /** 按字段及复杂度约束检查表达式。 */
   validate(context: DataViewFilterValidationContext): readonly DataViewFilterIssue[] {
     const issues: DataViewFilterIssue[] = []
     let rules = 0

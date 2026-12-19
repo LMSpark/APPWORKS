@@ -13,10 +13,15 @@ import {isRecord} from '@spark-appworks/spark-utils'
 type FormalModel = Awaited<ReturnType<DataSpaceDesignApi['readModel']>>
 /** 按表名和配置将正式模型字段投影到目标视图。 */
 type ViewFieldProjectInput = Readonly<{
+  /** 本次字段或来源操作所属的模型记录。 */
   model: FormalModel
+  /** 按所属空间定位数据表的名称。 */
   tableName: string
+  /** 标明目标是否已有生效配置。 */
   configured: unknown
+  /** 在目标表内精确定位命名视图。 */
   viewId: string
+  /** 当前装配或修改的场景定义。 */
   definition: Record<string, unknown>
 }>
 

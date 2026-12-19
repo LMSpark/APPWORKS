@@ -12,9 +12,12 @@ import {APPLICATION_CATALOG_PROJECT_ID} from '@/platform-adapters/application-ac
 
 /** PDF 核验的静态目录入口，按场景和应用装配配置数据集，无需创建实例。 */
 export class LowcodePdfInspect {
+  /** 目录入口引用的导航场景标识。 */
   static readonly navigationScenarioId = PDF_INSPECTION_SCENARIO_ID
+  /** 装配资源目录时使用的正式模型名。 */
   static readonly catalogMetaName = 'Base_FileInspectConfig'
 
+  /** 按当前执行域装载可读取的资源目录。 */
   static async loadCatalog(scenarioId: string, expectedProjectId?: string): Promise<DataSet> {
     if (scenarioId !== this.navigationScenarioId) throw new Error('PDF目录场景身份不匹配')
     const projectId = expectedProjectId === APPLICATION_CATALOG_PROJECT_ID
@@ -24,6 +27,7 @@ export class LowcodePdfInspect {
     return loadLowcodeRuntimeScenario({projectId, scenarioId})
   }
 
+  /** 按目标目录项装配编辑工作区。 */
   static async loadEditor(scenarioId: string, expectedProjectId?: string): Promise<DataSet> {
     if (expectedProjectId === APPLICATION_CATALOG_PROJECT_ID) throw new Error('请进入已授权应用后设计 PDF 规则')
     return this.loadCatalog(scenarioId, expectedProjectId)

@@ -34,7 +34,12 @@ const LEGACY_ICON_ALIASES: Readonly<Record<string, string>> = Object.freeze({
 })
 
 /** 解析结果：icon 为可渲染的图标名；text 为无对应图标时直接显示的文本（如 emoji）。 */
-export type DisplayIconName = Readonly<{icon?: string; text?: string}>
+export type DisplayIconName = Readonly<{
+  /** 配合文本显示的图标名称。 */
+  icon?: string;
+  /** 与图标一起呈现的说明。 */
+  text?: string
+}>
 
 /** 依次取直接图标名、旧类名别名、显式 fallback；旧类名无对应时退到 Document，其余非标识符名称按文本显示。 */
 export function resolveDisplayIconName(name: string | undefined, fallback: string | undefined): DisplayIconName {

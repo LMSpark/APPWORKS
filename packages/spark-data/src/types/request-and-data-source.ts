@@ -272,8 +272,11 @@ export type DataSetContract = {
   removeCascade(selector: DataViewCascadeSelector): void
   /** 将 DataView 输入级联解析为目标视图过滤表达式；返回 null 表示源 DataView 输入不满足 */
   resolveCascadeFilter(rel: DataViewQueryCascade): DataViewFilterTree | undefined | null
+  /** 读取指定视图字段的联动状态及候选结果。 */
   getFieldCascadeState(address: DataViewFieldCascadeAddress): DataViewFieldCascadeState
+  /** 按当前父级输入重新计算字段候选。 */
   refreshFieldCascade(address: DataViewFieldCascadeAddress): Promise<DataViewFieldCascadeState>
+  /** 订阅指定字段的级联状态变化。 */
   onFieldCascadeChange(listener: (address: DataViewFieldCascadeAddress, state: DataViewFieldCascadeState) => void): () => void
   /** 获取数据表 */
   getTable(name: string): DataTable | undefined

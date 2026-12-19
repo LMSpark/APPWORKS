@@ -14,24 +14,67 @@ import {compareRevisionResponses} from './revision-response-comparison'
 import {snapshotReferenceIdentity,snapshotReferenceRecord,visitSnapshotReferences} from './references/snapshot-reference-values'
 
 /** 由宿主从实际响应变更提取，不得由AI另交一份无关的“通过清单”。 */
-export type ContentResponseChangeIdentity=Readonly<{assignmentId:string;basisResponseId:string|null;responseId:string|null}>
+export type ContentResponseChangeIdentity=Readonly<{
+  /** 定位本次责任分派，核对应答和任务的归属。 */
+  assignmentId:string;
+  /** 原比较基线中采用的应答标识。 */
+  basisResponseId:string|null;
+  /** 精确定位所核对的应答项，避免与同一要求下其他轮次混用。 */
+  responseId:string|null
+}>
 /** 完整树及变更清单都须显式取得，空数组与缺失不同。 */
 export type ScopedContentPreviewInput=Readonly<{
- projectId:string;basis:unknown;current:unknown;candidate:unknown;targetScope:unknown
- responses:readonly ContentScopeResponse[];declaredAddedNodeIds:unknown;responseChanges:unknown
+ /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+ projectId:string;
+   /** 保留本次判断所依据的原版本与范围。 */
+   basis:unknown;
+   /** 作为差异比较基准的当前生效内容。 */
+   current:unknown;
+   /** 待与当前版本逐项对照的候选内容。 */
+   candidate:unknown;
+   /** 限定本次允许修改或核对的对象范围。 */
+   targetScope:unknown
+ /** 本次修订中与要求匹配的应答内容。 */
+ responses:readonly ContentScopeResponse[];
+   /** 本次明确申请新增的节点标识集合。 */
+   declaredAddedNodeIds:unknown;
+   /** 本次拟应用的应答内容差异。 */
+   responseChanges:unknown
 }>
 /** 确定的范围错误；scopeCheckPassed只汇总这些错误，不授予采用权。 */
 export type ContentScopeViolation=Readonly<{
+ /** 用于区分问题或结果的业务码。 */
  code:'NODE_OUTSIDE_SCOPE'|'STRUCTURE_PARENT_OUTSIDE_SCOPE'|'ADDITION_OUTSIDE_SCOPE'|'UNDECLARED_ADDITION'
   |'UNEXPECTED_ADDITION_DECLARATION'|'RESPONSE_OUTSIDE_SCOPE'|'RESPONSE_BASIS_MISMATCH'|'RESPONSE_ID_REUSE'
- ownerKind:'NODE'|'RESPONSE';ownerId:string;relatedId:string|null
+ /** 标识内容归属对象的类别。 */
+ ownerKind:'NODE'|'RESPONSE';
+   /** 定位内容所属的原对象。 */
+   ownerId:string;
+   /** 指向与本项相关的另一条记录。 */
+   relatedId:string|null
 }>
 /** 业务范围与三方冲突分别展示；不得把本结果作为服务端采用/授权凭据。 */
 export type ScopedContentPreview=Readonly<{
- targetScope:ContentTargetScope;comparison:ContentTreeComparison;scopeCheckPassed:boolean
- violations:readonly ContentScopeViolation[];changedNodeIds:readonly string[];addedNodeIds:readonly string[]
+ /** 限定本次允许修改或核对的对象范围。 */
+ targetScope:ContentTargetScope;
+   /** 当前版本与候选版本的差异结果。 */
+   comparison:ContentTreeComparison;
+   /** 明确核对变更是否全部落在许可范围内。 */
+   scopeCheckPassed:boolean
+ /** 列出本次未满足的业务约束。 */
+ violations:readonly ContentScopeViolation[];
+   /** 实际改变已有内容的节点集合。 */
+   changedNodeIds:readonly string[];
+   /** 与原版本比较后新出现的节点标识集合。 */
+   addedNodeIds:readonly string[]
+ /** 本次拟应用的应答内容差异。 */
  responseChanges:readonly ContentResponseChangeIdentity[]
- requiresCurrentAuthorityChecks:true;requiresResponsePayloadChecks:true;requiresMergedSnapshotValidation:true
+ /** 要求按操作时的实际授权重新核验。 */
+ requiresCurrentAuthorityChecks:true;
+   /** 要求核验引用所指向的实际应答内容。 */
+   requiresResponsePayloadChecks:true;
+   /** 要求对合并后的整体快照再次验证。 */
+   requiresMergedSnapshotValidation:true
 }>
 type CapturedNode=Readonly<{payload:unknown;shape:ContentStructureNode;canonical:string}>
 

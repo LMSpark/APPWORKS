@@ -45,7 +45,9 @@ export async function readEffectiveFactsFromBaseline(host:ContentRevisionReadHos
  if(!usedFactIds.length){
   const result=await hashEffectiveFactDependencies({projectId,factVersions,usedFactIds,records:[]})
   assertBaseline()
-  return Object.freeze({...result,assertCurrent:assertBaseline})
+  return Object.freeze({...result,
+    /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+    assertCurrent:assertBaseline})
  }
  const versions=readBaselineFactMembers(factVersions),filter:DataViewFilterTree={logic:'or',filters:usedFactIds.map(key=>{
   const version=versions.get(key)

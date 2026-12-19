@@ -25,18 +25,28 @@ import type {
 
 /** 视图操作委托宿主。 */
 type CrudToolViewsHost = Readonly<{
+  /** 取得当前工具操作所属的数据空间实例。 */
   readonly getDataSet: () => DataSet
+  /** 在配置变更后同步相关状态。 */
   readonly afterWrite: () => void
+  /** 按表键定位目标，缺失即中止操作。 */
   readonly getTableOrThrow: (tableName: string) => DataTable
+  /** 按表与视图标识定位实例，找不到时显式报错。 */
   readonly getViewOrThrow: (tableName: string, viewId?: string) => DataView
+  /** 拒绝缺失或空白的名称参数。 */
   readonly requireNonEmptyString: (value: string | undefined, label: string) => string
+  /** 检查调用参数是否为对象。 */
   readonly requireObjectArg: <T extends object>(value: T, label: string) => T
+  /** 规范化工具输入中的表定位参数。 */
   readonly normalizeTableNameArg: (
     tableNameOrParams: string | DataSetCrudToolTableNameParams,
     methodName: string,
   ) => string
+  /** 将声明的视图配置应用到对应实例。 */
   readonly applyViewMetadata: (table: DataTable, view: DataView, metadata: Partial<ViewMetadata>) => void
+  /** 按列名取得目标表的字段声明。 */
   readonly getColumn: (params: DataSetCrudToolColumnSelectorParams) => DataColumn | undefined
+  /** 按定位参数修改表中列。 */
   readonly updateColumn: (params: DataSetCrudToolUpdateColumnParams) => DataTable
 }>
 
@@ -45,15 +55,18 @@ export class CrudToolViewsDelegate {
   /** 从工具宿主取得视图和表达式操作所需的表。 */
   constructor(private readonly host: CrudToolViewsHost) {}
 
+  /** 列出已声明的表内命名视图。 */
   listViews(tableNameOrParams: string | DataSetCrudToolTableNameParams): DataView[] {
     return Object.values(this.host.getTableOrThrow(this.host.normalizeTableNameArg(tableNameOrParams, 'listViews')).views)
   }
 
+  /** 取得当前操作所绑定的命名视图。 */
   getView(params: DataSetCrudToolViewSelectorParams): DataView | undefined {
     const tableName = this.host.requireNonEmptyString(params.tableName, 'getView.tableName')
     return this.host.getDataSet().getView(tableName, params.viewId ?? 'default')
   }
 
+  /** 按配置创建表内命名视图。 */
   createView(params: DataSetCrudToolCreateViewParams): DataView {
     const tableName = this.host.requireNonEmptyString(params.tableName, 'createView.tableName')
     const viewId = this.host.requireNonEmptyString(params.viewId, 'createView.viewId')
@@ -70,6 +83,7 @@ export class CrudToolViewsDelegate {
     return view
   }
 
+  /** 按定位参数修改表内命名视图。 */
   updateView(params: DataSetCrudToolUpdateViewParams): DataView {
     const tableName = this.host.requireNonEmptyString(params.tableName, 'updateView.tableName')
     const viewId = params.viewId ?? 'default'
@@ -81,6 +95,7 @@ export class CrudToolViewsDelegate {
     return view
   }
 
+  /** 按定位参数删除表内命名视图。 */
   deleteView(params: DataSetCrudToolDeleteViewParams): void {
     const tableName = this.host.requireNonEmptyString(params.tableName, 'deleteView.tableName')
     const viewId = this.host.requireNonEmptyString(params.viewId, 'deleteView.viewId')
@@ -98,12 +113,14 @@ export class CrudToolViewsDelegate {
     this.host.afterWrite()
   }
 
+  /** 列出已声明的视图聚合规则。 */
   listAggregates(params: DataSetCrudToolViewSelectorParams): Record<string, AggregateColumnConfig> {
     const tableName = this.host.requireNonEmptyString(params.tableName, 'listAggregates.tableName')
     const view = this.host.getViewOrThrow(tableName, params.viewId ?? 'default')
     return { ...view.aggregates }
   }
 
+  /** 按标识查找指定的视图聚合规则。 */
   getAggregate(params: DataSetCrudToolAggregateSelectorParams): AggregateColumnConfig | undefined {
     const tableName = this.host.requireNonEmptyString(params.tableName, 'getAggregate.tableName')
     const key = this.host.requireNonEmptyString(params.key, 'getAggregate.key')
@@ -111,6 +128,7 @@ export class CrudToolViewsDelegate {
     return view.aggregates[key]
   }
 
+  /** 在当前视图追加视图聚合规则。 */
   addAggregate(params: DataSetCrudToolAddAggregateParams): void {
     const tableName = this.host.requireNonEmptyString(params.tableName, 'addAggregate.tableName')
     const key = this.host.requireNonEmptyString(params.key, 'addAggregate.key')
@@ -123,6 +141,7 @@ export class CrudToolViewsDelegate {
     this.host.afterWrite()
   }
 
+  /** 按定位参数修改视图聚合规则。 */
   updateAggregate(params: DataSetCrudToolUpdateAggregateParams): void {
     const tableName = this.host.requireNonEmptyString(params.tableName, 'updateAggregate.tableName')
     const key = this.host.requireNonEmptyString(params.key, 'updateAggregate.key')
@@ -142,6 +161,7 @@ export class CrudToolViewsDelegate {
     this.host.afterWrite()
   }
 
+  /** 移除选定的视图聚合规则。 */
   removeAggregate(params: DataSetCrudToolAggregateSelectorParams): void {
     const tableName = this.host.requireNonEmptyString(params.tableName, 'removeAggregate.tableName')
     const key = this.host.requireNonEmptyString(params.key, 'removeAggregate.key')
@@ -154,10 +174,12 @@ export class CrudToolViewsDelegate {
     this.host.afterWrite()
   }
 
+  /** 读取目标列声明的计算表达式。 */
   getComputeExpression(params: DataSetCrudToolColumnSelectorParams): string | undefined {
     return this.host.getColumn(params)?.computeExpression
   }
 
+  /** 为指定列设置计算表达式。 */
   setComputeExpression(params: DataSetCrudToolSetComputeExpressionParams): DataTable {
     const expression = this.host.requireNonEmptyString(params.expression, 'setComputeExpression.expression')
     return this.host.updateColumn({
@@ -167,6 +189,7 @@ export class CrudToolViewsDelegate {
     })
   }
 
+  /** 清除目标列的计算规则。 */
   clearComputeExpression(params: DataSetCrudToolColumnSelectorParams): DataTable {
     const tableName = this.host.requireNonEmptyString(params.tableName, 'clearComputeExpression.tableName')
     const columnName = this.host.requireNonEmptyString(params.columnName, 'clearComputeExpression.columnName')

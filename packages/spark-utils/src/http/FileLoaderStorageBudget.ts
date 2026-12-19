@@ -66,6 +66,7 @@ export class FileLoaderStorageBudget {
     return (key.length + value.length) * 2
   }
 
+  /** 键与内容的估算字节数超过单项上限时跳过持久化。 */
   shouldSkipPersistentWrite(key: string, payload: string): boolean {
     if (this.config.storage === 'memory' || !Number.isFinite(this.config.maxEntryStorageBytes)) return false
     const bytes = this.estimateStorageBytes(key, payload)
@@ -73,6 +74,7 @@ export class FileLoaderStorageBudget {
     return true
   }
 
+  /** 保留当前写入项，按缓存前缀清理超出总字节预算的旧项。 */
   enforceStorageByteBudget(protectedKey: string, protectedPayload: string): void {
     if (this.config.storage === 'memory') return
     const prefix = this.resolveStorageBudgetPrefix(protectedKey)
@@ -149,6 +151,7 @@ export class FileLoaderStorageBudget {
     return protectedKey.startsWith('spark_page_') ? 'spark_page_' : this.config.cachePrefix
   }
 
+  /** 写入空间不足时按最近使用时间淘汰旧项，保留本次目标键。 */
   evictLeastRecentlyUsedStorageEntriesForWrite(
     protectedKey: string,
     protectedPayload: string,
@@ -240,6 +243,7 @@ export class FileLoaderStorageBudget {
     }
   }
 
+  /** 尝试移除指定持久化键，失败只记调试日志。 */
   storageRemove(key: string): void {
     if (this.config.storage !== 'memory') {
       try { this.storage?.removeItem(key) } catch (e) { logger.debug('缓存移除失败', { key, error: e }) }
@@ -343,6 +347,7 @@ export class FileLoaderStorageBudget {
     }
   }
 
+  /** 倒序删除当前缓存前缀下的持久化项。 */
   storageClearPrefix(): void {
     if (this.config.storage === 'memory') return
     const s = this.storage

@@ -9,9 +9,19 @@ import {validateContentReference} from '../../content-reference'
 import {snapshotReferenceIdentity,snapshotReferenceRecord,visitSnapshotReferences} from './snapshot-reference-values'
 
 /** 按分工和原响应身份定位独立答复。 */
-export type IndependentResponseFactTarget=Readonly<{assignmentId:string;responseId:string}>
+export type IndependentResponseFactTarget=Readonly<{
+  /** 定位本次责任分派，核对应答和任务的归属。 */
+  assignmentId:string;
+  /** 精确定位所核对的应答项，避免与同一要求下其他轮次混用。 */
+  responseId:string
+}>
 /** 在指定答复中按事实键和出现次序定位一次使用。 */
-export type IndependentResponseFactOccurrence=IndependentResponseFactTarget&Readonly<{factId:string;occurrence:number}>
+export type IndependentResponseFactOccurrence=IndependentResponseFactTarget&Readonly<{
+  /** 在指定基线内定位被引用的事实。 */
+  factId:string;
+  /** 区分同一内容在原文中的多次出现。 */
+  occurrence:number
+}>
 
 /** 从已核原快照的独立答复，读取实际事实占位及原分工身份。 */
 export function readIndependentResponseFactOccurrences(value:unknown,targets:readonly IndependentResponseFactTarget[]):readonly IndependentResponseFactOccurrence[]{

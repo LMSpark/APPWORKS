@@ -14,9 +14,13 @@ import {isRecord} from '@spark-appworks/spark-utils'
 
 /** Opens the exact catalog record in the tool's existing scenario. */
 export type JsonDataScriptHostOptions=Readonly<{
+ /** 为本次页面提供独立视图的运行实例。 */
  runtime:PageRuntime
+ /** 定位本次装配或读取的场景，区别于页面工具标识。 */
  scenarioId:string
+ /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
  assertCurrent:()=>void
+ /** 在本次查询许可范围内能否进入编辑。 */
  editable?:boolean
 }>
 export function createJsonDataScriptHost({runtime,scenarioId,assertCurrent,editable=false}:JsonDataScriptHostOptions){

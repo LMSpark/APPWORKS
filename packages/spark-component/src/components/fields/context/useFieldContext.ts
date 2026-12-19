@@ -74,6 +74,7 @@ validationRules: FormItemRule[]}
 
 /** Field Permission For Context 的运行上下文。 */
 type FieldPermissionForContext = {
+  /** 请求原视图保存当前编辑行。 */
   saveEditingRow?: (row: DataRow) => Promise<void>
   /** 停算配置的只读诊断，不改变字段值可见性。 */
   bindingError?: ComputedRef<string | undefined>

@@ -20,23 +20,41 @@ import type { DataViewFilterTree } from '../../query/filter/data-view-filter-con
 
 /** 选项查询宿主：仅暴露编排所需的窄入口。 */
 type OptionQueryHost = Readonly<{
+  /** 取得当前操作所绑定的命名视图。 */
   readonly getView: () => DataView
+  /** 核对视图生命周期，实例已释放则中止。 */
   readonly checkDestroyed: () => void
+  /** 建立派生查询前核对原视图状态。 */
   readonly assertDerivedQueryAllowed: (kind: 'options' | 'named-view') => void
+  /** 读取当前装载轮次，用于丢弃迟到结果。 */
   readonly getCurrentLoadRequestId: () => number
+  /** 取得视图所属的表实例。 */
   readonly getDataTable: () => DataTable | null
+  /** 取得当前表为视图装配的查询执行器。 */
   readonly getQueryExecutor: () => DataViewQueryExecutor | undefined
+  /** 区分本地配置数据与正式查询结果。 */
   readonly isLocalConfiguration: () => boolean
+  /** 定位本次查询的模型与执行上下文。 */
   readonly queryIdentity: () => DataViewQueryIdentity
+  /** 合并查询范围与当前视图的筛选条件。 */
   readonly mergeRemoteFilters: (cascade: DataViewFilterTree | undefined, user: DataViewFilterTree | undefined) => DataViewFilterTree | undefined
+  /** 读取计算字段依赖的运行上下文。 */
   readonly getComputedContext: () => unknown
+  /** 为临时视图配置计算上下文。 */
   readonly applyTemporaryComputedContext: (view: DataView) => void
+  /** 取得候选查询所绑定的资源身份。 */
   readonly getResourceIdentity: () => DataViewResourceIdentity | undefined
+  /** 向指定视图挂接候选查询表。 */
   readonly attachOptionQueryTableOn: (view: DataView, table: DataTable, primaryKey: string) => void
+  /** 更新指定视图的本地筛选结果。 */
   readonly replaceLocalFilterRowsOn: (view: DataView, rows: DataRow[]) => void
+  /** 按指定视图的条件筛选本地记录。 */
   readonly filteredLocalRowsOn: (view: DataView, filter: DataViewFilter | undefined, context: DataViewQueryContext) => DataRow[]
+  /** 为独立查询建立临时视图。 */
   readonly createTemporaryView: (config: ViewMetadata, tableName: string, viewId: string) => DataView
+  /** 将查询执行器绑定到指定视图。 */
   readonly bindQueryExecutorOn: (temporary: DataView, executor: DataViewQueryExecutor, resource?: DataViewResourceIdentity) => void
+  /** 关联候选查询所用的数据表。 */
   readonly bindOptionQueryTable: (table: DataTable, primaryKey: string) => void
 }>
 
@@ -135,10 +153,12 @@ export class OptionQueryDelegate {
     }
   }
 
+  /** 为当前候选查询装配表实例。 */
   attachOptionQueryTable(table: DataTable, primaryKey: string): void {
     this.host.bindOptionQueryTable(table, primaryKey)
   }
 
+  /** 用于判断候选查询上下文是否改变的签名。 */
   optionContextSignature(context: unknown): string {
     const seen = new Set<object>()
     const visit = (value: unknown): void => {

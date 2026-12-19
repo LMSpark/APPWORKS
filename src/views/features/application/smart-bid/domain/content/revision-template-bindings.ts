@@ -8,7 +8,16 @@ import type {ContentStructureNode} from '../content-tree-structure'
 import {snapshotReferenceFields,snapshotReferenceIdentity,visitSnapshotReferences} from './references/snapshot-reference-values'
 
 /** 新清单的固定模板引用；版本是精确字符串标识，不作版本号大小比较。 */
-export type RevisionTemplateRef=Readonly<{documentId:string;key:string;version:string;hash:string}>
+export type RevisionTemplateRef=Readonly<{
+  /** 标识要检查或交付的文档，版本另行核对。 */
+  documentId:string;
+  /** 在本次操作范围内匹配业务对象的键。 */
+  key:string;
+  /** 与对象身份配对使用的版本值，核对时保持原版本。 */
+  version:string;
+  /** 用于检查对象内容是否一致的摘要。 */
+  hash:string
+}>
 function reference(value:unknown):RevisionTemplateRef {
  const fields=snapshotReferenceFields(value,['documentId','key','version','hash'],'SNAPSHOT_TEMPLATE_MODEL')
  const documentId=fields['documentId'],key=fields['key'],version=fields['version'],hash=fields['hash']

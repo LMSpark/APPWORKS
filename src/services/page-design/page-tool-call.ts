@@ -15,7 +15,9 @@ export type ScenarioConfigReader = (scenarioId: string) => ScenarioViewConfig | 
 
 /** 提供原节点显式指定的主场景及可选的工作区场景读取器，未指定主场景时绑定须带场景标识。 */
 type PageCallOptions = Readonly<{
+  /** 本次页面可省略场景前缀的主场景。 */
   mainScenarioId: string | undefined
+  /** 按场景身份读取共享视图配置。 */
   readScenarioConfig?: ScenarioConfigReader | undefined
 }>
 
@@ -115,6 +117,7 @@ export function resolvePageCandidateCall(tool: PageTool, target: string, options
 
 /** 仅传递本地绑定检查产生的冲突，不将其他异常正文作为候选证据。 */
 export class PageBindingConflictError extends Error {
+  /** 按绑定位置列出的不一致项。 */
   readonly conflicts: readonly string[]
 
   /** 复制并冻结本次检查发现的绑定冲突，供候选审查逐项展示，避免后续编辑改写原结论。 */

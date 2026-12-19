@@ -34,7 +34,9 @@ const copyInputFields = {
 
 /** 发起复制时指定的源表键和数据库键，供原表及字段快照核对。 */
 type CopyBeginInput = Readonly<{
+  /** 关联定义中提供字段的来源表标识。 */
   sourceTableId: string
+  /** 当前资源所属的数据库标识。 */
   dbId: string
 }>
 type CopyReadbackInput = Readonly<{

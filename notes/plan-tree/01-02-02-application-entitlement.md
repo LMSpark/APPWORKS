@@ -45,9 +45,9 @@
 
 2026-12-15 第 478 批（本地）。[标准容器](../../packages/spark-component/src/components/containers/data-views/view-runtime-state.ts#L216)消费 DataView 的拒读状态，停止展示旧行、选中项与列表操作。[配置及 Vue 页挂载](../../tests/runtime/page/standard-component-consumers.test.ts#L85)核拒读和重试失败后表单旧值、详情旧值、列表按钮均消失，成功重读后显示新标题，按原键 K 触发一次宿主命令。
 
-2026-12-15 第 477 批（本地）。[读取状态](../../packages/spark-data/src/strategies/query/read-result-delegate.ts#L79)明确收到 403 后，保留内部基线，字段和行动作停用旧查询结果，失败重试不恢复。[双企业工单](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L246)核 B 同键拒读后旧证明失效、详情编辑禁用、字段不可见，成功重读后只分派一次，A 独立重开未变。未验界面实际重绘及实服撤销传播。
+2026-12-15 第 477 批（本地）。[读取状态](../../packages/spark-data/src/strategies/query/read-result-delegate.ts#L113)明确收到 403 后，保留内部基线，字段和行动作停用旧查询结果，失败重试不恢复。[双企业工单](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L246)核 B 同键拒读后旧证明失效、详情编辑禁用、字段不可见，成功重读后只分派一次，A 独立重开未变。未验界面实际重绘及实服撤销传播。
 
-2026-12-15 第 476 批（本地）。[引用页装配](../../packages/spark-app/src/router/cross-project-ref-page.ts#L29)只认当前来源应用的唯一有效引用，旧路由信息不能补回失效节点。跨应用路径与登记共用显式项目优先规则，本应用路径保留调用参数。[装配回归](../../tests/runtime/auth-nav/navigation/cross-project-ref-page.test.ts#L32)覆盖撤销、重复、父级禁用、损坏、切域、改类及目标变更。
+2026-12-15 第 476 批（本地）。[引用页装配](../../packages/spark-app/src/router/cross-project-ref-page.ts#L32)只认当前来源应用的唯一有效引用，旧路由信息不能补回失效节点。跨应用路径与登记共用显式项目优先规则，本应用路径保留调用参数。[装配回归](../../tests/runtime/auth-nav/navigation/cross-project-ref-page.test.ts#L32)覆盖撤销、重复、父级禁用、损坏、切域、改类及目标变更。
 
 2026-12-15 第 475 批（本地）。[跨应用引用点击](../../packages/spark-app/src/navigation/useNavigation.ts#L449)在导航刷新后核原应用、路由和唯一可用的引用目标。[九种反例](../../tests/runtime/auth-nav/navigation/navigation-platform-paths.test.ts#L397)覆盖读取失败、空树、移除、父级禁用、失效、重复、切域及目标替换。正常引用可改标题；切页后迟到的有效结果不得跳转。仍须独立核目标业务视图。
 
@@ -57,9 +57,9 @@
 
 2026-12-15 第 472 批（本地）。[模块撤销](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L520)在父应用或模块原键复核失败后，只刷新对应且无待处理变更的列表。刷新失败收起授权列表，提示重开。[六种情形](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1260)核对原关系、显示及其他企业记录。
 
-2026-12-15 第 471 批（本地）。[新增直授](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L405)随原企业键保留本次提交的企业简称，[按回执关系键重查](../../src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts#L66)还要核应用键、授权状态和原简称。简称不可读或不一致时只核原结果，[恢复可读后不重复写入](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1344)。恢复旧关系与撤销不要求未提交的简称。模块撤销另核原模块和同节点生效关系，初始化另取办理证据。
+2026-12-15 第 471 批（本地）。[新增直授](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L405)随原企业键保留本次提交的企业简称，[按回执关系键重查](../../src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts#L83)还要核应用键、授权状态和原简称。简称不可读或不一致时只核原结果，[恢复可读后不重复写入](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1344)。恢复旧关系与撤销不要求未提交的简称。模块撤销另核原模块和同节点生效关系，初始化另取办理证据。
 
-2026-12-14 第 263 批（01-02-02-04，本地验证）。[撤销确认](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L466)只携带本次修改的说明供[原关系回读](../../src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts#L33)核对。授权值仅接受对应数字或字符串。回读旧说明或数组状态时保留已保存事实，不报撤销成功；[恢复用例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1148)核实重查后仅一次保存。
+2026-12-14 第 263 批（01-02-02-04，本地验证）。[撤销确认](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L466)只携带本次修改的说明供[原关系回读](../../src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts#L50)核对。授权值仅接受对应数字或字符串。回读旧说明或数组状态时保留已保存事实，不报撤销成功；[恢复用例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1148)核实重查后仅一次保存。
 
 2026-12-14 第 262 批（01-02-02-03，本地验证）。[申请结果入口](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry.vue#L46)在缓存页停用时废止原点击，关系复核返回和导航实际提交均核对激活期。[两项反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L79)验证往返后旧选择零提交、旧错误不显示，新点击发现初始化中时停止进入，业务零写入。
 
@@ -69,11 +69,11 @@
 
 2026-12-13 第 173 批（01-02-02-04，[删除检查](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L525)和[恢复反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1174)本地已核）。模块取消必须派发确认时的删除操作。按原关系、企业、节点、父节点及生效状态复核待删除记录。删除已撤回、变更为编辑或待删对象变化时，不派发、不签收。后续结果仍由原批次处理。
 
-2026-12-13 第 172 批（[授权字段校验](../../src/platform-adapters/resources/system/application-authorization/authorization-relation-save.ts#L26)、[派发前改写](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1121)及[原说明提交](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1148)本地已核）。直授新增核原企业、简称、应用及授权值；已有关系重新授权只改授权值，撤销只额外允许本次确认的说明。首次派发前若出现替代目标、不同操作或额外编辑，不得发送。原回执未知时仍只核原次。
+2026-12-13 第 172 批（[授权字段校验](../../src/platform-adapters/resources/system/application-authorization/authorization-relation-save.ts#L31)、[派发前改写](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1121)及[原说明提交](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1148)本地已核）。直授新增核原企业、简称、应用及授权值；已有关系重新授权只改授权值，撤销只额外允许本次确认的说明。首次派发前若出现替代目标、不同操作或额外编辑，不得发送。原回执未知时仍只核原次。
 
 2026-12-13 第 171 批（[共用标识校验](../../src/platform-adapters/resources/system/application-authorization/authorization-identity.ts#L7)、[原键反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1060)本地已核）。直授、撤销和模块取消保留正式关系键的值及类型，整数模型的数字零仍是有效键。带首尾空白的应用、模块或关系键不参与匹配。回执与原关系类型不一致时不签收，不重发。
 
-2026-12-13 第 169 批（[派发检查](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L145)和[中止后重开](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-dispatch.test.ts#L6)本地已核）。审核与申请状态变更在首次派发前复核原关系、本次决定、办理人及实际变更字段。拒绝意见发生变化不得提交替代内容，留空不将申请说明改称拒绝原因。已发结果仍沿原批次核验。
+2026-12-13 第 169 批（[派发检查](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L178)和[中止后重开](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-dispatch.test.ts#L6)本地已核）。审核与申请状态变更在首次派发前复核原关系、本次决定、办理人及实际变更字段。拒绝意见发生变化不得提交替代内容，留空不将申请说明改称拒绝原因。已发结果仍沿原批次核验。
 
 2026-12-13 第 168 批（[撤销与重开](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L38)、[回执与申请](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L613)、[审核](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L964)本地已核）。申请目标取已发布行的正式字符串主键，显示名只作展示。申请、撤销、重开和审核共用原值判定，关系键保留原生数字或字符串。异常目标不建草稿、不写关系、不进入应用。回执键不可核对时保留保存事实，不查询替代申请。
 

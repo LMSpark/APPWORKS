@@ -19,13 +19,34 @@ type SavedObservation=Parameters<typeof comparePlatformFieldObservation>[2]
 /** 针对指定包摘要及选件的放行评估结果。 */
 type Release=ReturnType<typeof assessSubmissionPackageRelease>
 /** 指定分工、栏位、版本摘要及是否必须回读保存值。 */
-type FieldRequirement=Readonly<{assignmentId:string;fieldId:string;versionHash:string;savedReadbackRequired:boolean}>
+type FieldRequirement=Readonly<{
+  /** 定位本次责任分派，核对应答和任务的归属。 */
+  assignmentId:string;
+  /** 在所属模型内定位目标字段的标识。 */
+  fieldId:string;
+    /** 锁定指定来源版本的核验摘要。 */
+    versionHash:string;
+    /** 要求按目标身份回读已保存内容。 */
+    savedReadbackRequired:boolean
+  }>
 /** 同一次原办理回查所得的撤换目标证据。 */
 type AttemptProof=ReturnType<typeof recoverSubmissionAttempt>
 /** 仅由同一事项的原规则、原批次及撤回授权提供。 */
 type CombinedWithdrawal=Readonly<{
- target:AttemptProof;ruleRef:string;allowed:boolean
- grantId:string;knownAt:string;authority:Parameters<typeof checkRegisteredAuthorityGrant>[1];assertCurrent:()=>void
+ /** 本次操作需按原始身份精确匹配的对象。 */
+ target:AttemptProof;
+   /** 定位本次核查实际采用的业务规则。 */
+   ruleRef:string;
+   /** 标记本次用途或动作的核验结论。 */
+   allowed:boolean
+ /** 用于回读原授权关系的正式标识。 */
+ grantId:string;
+   /** 记录该事实何时已知，独立于业务生效时间。 */
+   knownAt:string;
+   /** 当前操作必须满足的授权依据。 */
+   authority:Parameters<typeof checkRegisteredAuthorityGrant>[1];
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 const fieldKey=({assignmentId,fieldId}:Pick<FieldRequirement,'assignmentId'|'fieldId'>)=>JSON.stringify([assignmentId,fieldId])
 
@@ -47,7 +68,13 @@ export async function prepareSubmissionRequest(start:ReturnType<typeof checkSubm
   package:contents.package,fields,...(withdrawal??{})})
  const requestDigest=await hashCanonicalSnapshotText(canonicalSnapshotValue(['spark-bid.submission-request/1',record]))
  start.assertCurrent()
- return Object.freeze({record,requestDigest,assertCurrent:start.assertCurrent})
+ return Object.freeze({
+   /** 本次决策所依据的原始业务记录。 */
+   record,
+   /** 用于确认核验对象与原请求内容一致的摘要。 */
+   requestDigest,
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:start.assertCurrent})
 }
 
 /** 在实际发起前再核适用窗口和原办理查重，未知时保留原办理待查。 */

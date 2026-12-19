@@ -14,7 +14,14 @@ import {collectDataSpaceQueryPages} from '@spark-appworks/spark-data'
 type Row = Readonly<Record<string, unknown>>
 /** 应用字典来源和宿主执行域；不接受场景/模型身份。 */
 export type ApplicationDictionaryResourceOptions = Readonly<{
-  http: HttpClientBase; readScope: () => DataSpaceRequestScope; name: string; assertCurrent?: () => void
+  /** 供资源适配器使用的请求客户端，执行域由宿主提供。 */
+  http: HttpClientBase;
+    /** 使用前读取当前会话的请求范围，避免切域后沿用旧值。 */
+    readScope: () => DataSpaceRequestScope;
+      /** 服务登记并用于定位对象的名称。 */
+      name: string;
+    /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+    assertCurrent?: () => void
 }>
 export function captureApplicationDictionaryQuery(options: ApplicationDictionaryResourceOptions): Readonly<{readRows: () => Promise<readonly Row[]>; assertCurrent: () => void}> {
   return captureDictionaryQuery(options, true)

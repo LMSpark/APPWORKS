@@ -84,8 +84,8 @@ export type ProjectPlanningAgentInput = Readonly<{
 
 /** 已逐目标核验的同次正式回读，供策划宿主检查其余输入。 */
 export type PlanningReadback = Readonly<{
-  tree: ProjectBlueprint['blueprintTree']
-  commands: readonly ProjectBlueprintReplacementCommand[]
+  /** 回读后得到的项目节点树。 */ tree: ProjectBlueprint['blueprintTree']
+  /** 本次蓝图替换涉及的有序操作明细。 */ commands: readonly ProjectBlueprintReplacementCommand[]
 }>
 
 /** Blueprint Planning Agent Input 的输入数据。 */
@@ -150,17 +150,17 @@ export type ProjectPlanningAgentWorkflowBindingOptions = Readonly<{
 
 /** Read-only ProjectBlueprint surface exposed to dynamic planning scripts. */
 export type ProjectPlanningBlueprintFacade = Readonly<{
-  projectId: string
-  blueprintTree: ProjectBlueprint['blueprintTree']
-  flatRows: readonly unknown[]
-  readProjectPlanningInput: ProjectBlueprint['readProjectPlanningInput']
-  readBlueprintPlanningInputs: ProjectBlueprint['readBlueprintPlanningInputs']
-  readBlueprintNodePlanningInput: ProjectBlueprint['readBlueprintNodePlanningInput']
-  readPlanningProjection: ProjectBlueprint['readPlanningProjection']
-  getChildNodes: (nodeId?: string) => readonly unknown[]
-  findNodeById: (nodeId: string) => unknown
-  completeProjectPlanning: ProjectBlueprint['completeProjectPlanning']
-  replaceBlueprintChildren: ProjectBlueprint['replaceBlueprintChildren']
+  /** 定位本次业务所属的应用，不能替代认证租户。 */ projectId: string
+  /** 按父子关系组织的当前蓝图。 */ blueprintTree: ProjectBlueprint['blueprintTree']
+  /** 将蓝图展开为便于逐项核对的节点记录。 */ flatRows: readonly unknown[]
+  /** 读取本次项目策划的输入与边界。 */ readProjectPlanningInput: ProjectBlueprint['readProjectPlanningInput']
+  /** 取得参与策划的节点输入集合。 */ readBlueprintPlanningInputs: ProjectBlueprint['readBlueprintPlanningInputs']
+  /** 按节点标识读取单项策划上下文。 */ readBlueprintNodePlanningInput: ProjectBlueprint['readBlueprintNodePlanningInput']
+  /** 提取策划检查需要的蓝图摘要。 */ readPlanningProjection: ProjectBlueprint['readPlanningProjection']
+  /** 取得目标节点下的直接子项。 */ getChildNodes: (nodeId?: string) => readonly unknown[]
+  /** 按正式标识查找项目节点。 */ findNodeById: (nodeId: string) => unknown
+  /** 汇总本轮策划完成情况与待处理项。 */ completeProjectPlanning: ProjectBlueprint['completeProjectPlanning']
+  /** 替换指定父级的子树并保留其他分支。 */ replaceBlueprintChildren: ProjectBlueprint['replaceBlueprintChildren']
 }> & Readonly<Record<string, unknown>>
 
 type ProjectPlanningBlueprintGuardOptions = Pick<ProjectPlanningAgentWorkflowBindingOptions,

@@ -20,20 +20,37 @@ import {
 } from '@/platform-adapters/application-access/application-scope'
 import { recoverCommittedHistoryEntry } from '@/services/application-entry/application-history-recovery'
 
-/** 导航守卫解析目标、检查当前路由和执行跳转所需的路由能力。 */
+/**
+ * 导航守卫解析目标、检查当前路由和执行跳转所需的路由能力。
+ * @property afterEach 登记路由切换完成后的处理。
+ * @property currentRoute 读取当前已匹配的路由快照。
+ * @property onError 登记导航异常处理。
+ * @property options 路由实例装配时采用的配置。
+ * @property push 打开目标路由并保留当前历史项。
+ * @property replace 用目标路由替换当前历史项。
+ * @property resolve 按路由配置解析目标地址。
+ */
 type NavigationRouter = Pick<Router, 'resolve' | 'options' | 'push' | 'replace' | 'currentRoute' | 'afterEach' | 'onError'>
-/** 进入默认落点时使用的当前路由读取与替换入口。 */
+/**
+ * 进入默认落点时使用的当前路由读取与替换入口。
+ * @property currentRoute 读取当前已匹配的路由快照。
+ * @property replace 用目标路由替换当前历史项。
+ */
 type DefaultLandingRouter = Pick<NavigationRouter, 'replace' | 'currentRoute'>
 
 /** 导航守卫使用的路由、公共入口、启动条件和恢复回调。 */
 type ProjectNavigationGuardOptions = {
   /** 在当前路由注册表解析恢复目标，确认其仍有实际匹配记录。 */
   router: NavigationRouter
+  /** 允许以公开页面方式进入的路径集合。 */
   publicPaths: ReadonlySet<string>
+  /** 公开执行域的首页路径。 */
   publicHomePath: string
+  /** 检查目标是否属于平台工作区。 */
   isPlatformWorkspacePath: (path: string) => boolean
   /** 损坏的启动会话已清除，首次进入根地址或受保护地址时直接显示登录。 */
   requiresStartupLogin?: boolean
+  /** 按当前应用和用户入口读取首页候选。 */
   readBusinessHomeCandidates?: (navigation: RuntimeNavigation) => Iterable<BusinessHomeCandidate>
   /** 由仍有效的切换报告原始失败，供界面展示恢复原因。 */
   reportRecovery: (cause: unknown) => void
@@ -59,11 +76,25 @@ type CatalogRecoveryInput = Readonly<{
 /** 跳转前再次检查企业配置的默认应用是否仍有效的函数。 */
 type VerifyConfiguredDefault = () => void | Promise<void>
 /** 打开个人业务首页时，由来源提供当前性检查和异步关系复核，应用选择提交前再次确认来源仍有效。 */
-type RelationSource = Readonly<{assertSourceCurrent: () => void; verifyRelation: () => Promise<void>}>
+type RelationSource = Readonly<{
+  /** 核对引用来源与当前执行域仍然一致。 */
+  assertSourceCurrent: () => void;
+  /** 按原关系身份核实入口引用。 */
+  verifyRelation: () => Promise<void>
+}>
 type ProjectSelectionIntent = Readonly<{signal?: AbortSignal; verifyRelation?: RelationSource['verifyRelation']; verifyConfiguredDefault?: VerifyConfiguredDefault; assertCurrent(): void}>
 /** 按目标应用标识及当前调用条件确定首页的参数。 */
-type ApplicationHomeOptions = Readonly<{projectId: string} & (
-  ({mode: 'push'; businessHomeOnly: true} & RelationSource) | {mode: 'push'; businessHomeOnly: false; assertSourceCurrent: () => void} | {mode: 'replace'; verifyConfiguredDefault: VerifyConfiguredDefault}
+type ApplicationHomeOptions = Readonly<{
+  /** 定位本次业务所属的应用，不能替代认证租户。 */
+  projectId: string
+} & (
+  ({
+    /** 以新增历史项的方式进入应用首页。 */
+    mode: 'push'; businessHomeOnly: true} & RelationSource) | {
+    /** 以新增历史项的方式进入应用首页。 */
+    mode: 'push'; businessHomeOnly: false; assertSourceCurrent: () => void} | {
+    /** 以新增历史项的方式进入应用首页。 */
+    mode: 'replace'; verifyConfiguredDefault: VerifyConfiguredDefault}
 )>
 
 const catalogHome = buildApplicationPath({ projectId: APPLICATION_CATALOG_PROJECT_ID }, '/app-list')
@@ -279,6 +310,7 @@ export class ProjectNavigationGuard {
     this.defaultHomeIntent = undefined
   }
 
+  /** 按已核对的业务入口进入应用首页。 */
   async navigateApplicationHome(options: ApplicationHomeOptions): Promise<NavigationFailure | void> {
     const {projectId, mode} = options
     const router = this.options.router
@@ -434,6 +466,7 @@ export class ProjectNavigationGuard {
     return prepared.location
   }
 
+  /** 按目标地址和当前执行域解析导航去向。 */
   public async resolve(to: RouteLocationNormalized, from: RouteLocationNormalized): Promise<NavigationGuardReturn> {
     const resolution = {generation:this.externalSubmission, source:from}
     this.resolvingNavigation = resolution

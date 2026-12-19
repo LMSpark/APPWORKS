@@ -12,11 +12,17 @@ import type {SmartBidOperationCommand} from './smart-bid-operation-module'
 
 /** 宿主固定的业务对象、可选注册与运行实例及校验选项。 */
 type SmartBidCommandScope=Readonly<{
+ /** 区分同一业务模块中并行办理的实例。 */
  businessInstanceId:string
+ /** 定位原始业务登记的标识。 */
  registrationId?:string
+ /** 将处理结果限定在发起任务的运行实例。 */
  runtimeInstanceId?:string
+ /** 在执行前报告输入不满足的条件。 */
  inputError?:string
+ /** 执行范围与预期目标不一致时的提示。 */
  scopeError?:string
+ /** 在继续执行前核对必需的业务身份。 */
  requireIdentity?:boolean
 }>
 

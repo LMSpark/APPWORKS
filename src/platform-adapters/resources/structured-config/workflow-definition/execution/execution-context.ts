@@ -295,5 +295,6 @@ export class WorkflowExecutionContext{
   }
   return {workflowId:this.workflowId,nodeIds:graph.nodeIds,route:{start:graph.start,links:graph.links},requiredNodeIds:graph.nodeIds.filter(id=>required.has(id)),conditional:[...conditions.values()].some(Boolean)}
  }
+ /** 释放工作区持有的订阅与视图引用。 */
  dispose():void{if(!this.ds.destroyed)this.#conditions.dataTable?.destroyView(this.#conditions.viewId)}
 }

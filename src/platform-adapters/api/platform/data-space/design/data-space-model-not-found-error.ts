@@ -6,7 +6,11 @@
  */
 import {LowcodeApiError} from '../../../core/lowcode-api-error.js'
 
-/** 仅由正式模型精确查询在rows与total均为零时产生；不表示其他来源获得业务写权限。 */
+/**
+ * 仅由正式模型精确查询在rows与total均为零时产生；不表示其他来源获得业务写权限。
+ * @property dataSpaceId 定位目标数据空间，独立于页面运行实例。
+ * @property metaName 装配查询视图所用的正式模型名。
+ */
 export class DataSpaceModelNotFoundError extends LowcodeApiError {
   /** 记录已完成精确查询的场景及未找到的模型身份。 */
   constructor(public readonly dataSpaceId: string, public readonly metaName: string) {

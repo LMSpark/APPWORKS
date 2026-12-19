@@ -10,7 +10,10 @@ import type { FieldMemberRef, FieldPermissionProps } from '../../../context/useF
 import type { FieldComposableProps } from '../../../context/field-composable-props'
 import { useFieldControlState } from './useFieldControlState'
 
-/** Basic Field Props 的属性契约。 */
+/**
+ * Basic Field Props 的属性契约。
+ * @property editOnDblclick 是否允许双击字段进入编辑态。
+ */
 type BasicFieldProps<TValue> = FieldPermissionProps<TValue> & FieldComposableProps<Pick<SparkNodeProps,
     | 'type' | 'children'
   >> & FieldComposableProps<Pick<SparkFieldSemanticProps,

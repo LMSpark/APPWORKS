@@ -53,10 +53,13 @@ type FieldOptionProps = FieldComposableProps<Pick<
   | 'valueSeparator'
   | 'valueMode'
 >> & {
+  /** 允许同时选择多个候选。 */
   multiple?: boolean | undefined
   /** r-select 显式启用的平面选项值修剪。 */
   optionValueTrim?: boolean
+  /** 在控件与数据源间转换数字和数字文本。 */
   optionNumericText?: boolean
+  /** 在候选对象内读取实际值的路径。 */
   valuePath?: Array<string | number>
 }
 
@@ -78,13 +81,17 @@ formatOptionValue: (value: unknown) => string
 formatCascaderValue: (value: unknown) => string
     /** transfer Data 字段。 */
 transferData: ComputedRef<FieldTransferOption[]>
+  /** 候选加载或解析失败时的原因。 */
   optionError: ComputedRef<string | undefined>
+  /** 标明候选来源是否已可用。 */
   optionsAvailable: ComputedRef<boolean>
   /** 选项已可用且远端命名视图完成查询；本地静态来源不要求请求。用于显式自定义文本输入，不改变原候选选择合同。 */
   optionsReady: ComputedRef<boolean>
   /** 捕获当前选项绑定与直接查询代次；异步默认写回前再次核对，不能提交旧查询的选择。 */
   captureOptionsGuard: () => () => boolean
+  /** 将数据源原值转换为控件可识别的值。 */
   toControlValue: (value: unknown, multiple: boolean) => unknown
+  /** 将控件选择转换回来源字段的表示。 */
   toSourceValue: (value: unknown) => unknown
 }
 

@@ -10,12 +10,47 @@ import {isRecord} from '@spark-appworks/spark-utils'
 import type {DataSetDesignState} from './use-data-set-design-state'
 
 /** 一个设计记录字段的读取位置；source 省略时使用 table 的默认视图。 */
-export type DataSetDesignCell = Readonly<{table: string; row: DataRow; field: string; source?: DataView | undefined}>
+export type DataSetDesignCell = Readonly<{
+  /** 当前操作所对应的数据表。 */
+  table: string;
+  /** 从原视图取得的目标行。 */
+  row: DataRow;
+  /** 在所属模型中定位所选字段。 */
+  field: string;
+  /** 当前模型读取数据的来源。 */
+  source?: DataView | undefined
+}>
 /** 设计层次树的一个节点；rowKey 与 recordIndex 只定位本次读取。 */
-export type DataSetDesignNode = {id: string; label: string; table?: string; viewId?: string; rowKey?: string | number; workspace?: 'views' | 'fields'; description?: string; children?: DataSetDesignNode[]; recordIndex?: number; unplacedReason?: string; removalModelId?: string}
+export type DataSetDesignNode = {
+  /** 按原始身份定位设计对象。 */
+  id: string;
+  /** 向使用者展示的对象名称。 */
+  label: string;
+  /** 当前操作所对应的数据表。 */
+  table?: string;
+  /** 在目标表内精确定位命名视图。 */
+  viewId?: string;
+    /** 在元数据视图中定位目标的行键。 */
+    rowKey?: string | number;
+    /** 承载模型与视图编辑的工作区。 */
+    workspace?: 'views' | 'fields';
+    /** 展示所选设计对象的用途。 */
+    description?: string;
+    /** 当前节点下的直接子项。 */
+    children?: DataSetDesignNode[];
+    /** 用于定位记录所在位置的索引。 */
+    recordIndex?: number;
+    /** 说明当前声明无法放入关系树的原因。 */
+    unplacedReason?: string;
+    /** 本次准备移除的模型标识。 */
+    removalModelId?: string
+  }
 
 /** 层次簇输入：共享页面状态。 */
-export type DataSetDesignHierarchyOptions = Readonly<{state: DataSetDesignState}>
+export type DataSetDesignHierarchyOptions = Readonly<{
+  /** 本次设计会话持有的选择与编辑状态。 */
+  state: DataSetDesignState
+}>
 
 /** 创建层次投影簇；先注册工作台刷新观察，再注册导航行同步观察。 */
 export function useDataSetDesignHierarchy(options: DataSetDesignHierarchyOptions) {
@@ -224,7 +259,26 @@ export function useDataSetDesignHierarchy(options: DataSetDesignHierarchyOptions
     catch {return false}
   })
   return {
-    readable, text, title, bindingRows, tree, treeMessages, findNode, relationDisplayView, definitionMessages, definitionNotice,
+    /** 标记该项是否可由当前查询读取。 */
+    readable,
+      /** 当前选择的说明或文档正文。 */
+      text,
+      /** 当前设计区域展示的标题。 */
+      title,
+      /** 原查询中与当前资源绑定的行。 */
+      bindingRows,
+      /** 供目录定位的层级节点。 */
+      tree,
+      /** 构建目录树时保留的诊断信息。 */
+      treeMessages,
+      /** 按原标识定位树节点。 */
+      findNode,
+      /** 承载关系展示数据的视图。 */
+      relationDisplayView,
+      /** 装载或检查定义时产生的提示。 */
+      definitionMessages,
+      /** 向当前定义编辑者展示的结果。 */
+      definitionNotice,
   }
 }
 

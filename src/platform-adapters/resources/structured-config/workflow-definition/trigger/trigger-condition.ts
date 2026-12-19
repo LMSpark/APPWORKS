@@ -24,6 +24,7 @@ export class WorkflowTriggerCondition{
   if(typeof value!=='string'||!value.trim())throw Error('触发表身份无效')
   return value
  }
+ /** 装载当前节点或条件对应的配置。 */
  static async load(ds:DataSet,id:string):Promise<void>{
   const tableId=this.tableId(ds,id),fields=resolveDataViewKey(fieldsKey,ds)
   if(!tableId)throw Error('请先选择触发表')
@@ -32,6 +33,7 @@ export class WorkflowTriggerCondition{
   if(fields.loadingError)throw fields.loadingError
   if(this.tableId(ds,id)!==tableId)throw Error('触发表已变化，旧字段目录不再使用')
  }
+ /** 约束当前视图可用字段的列声明。 */
  static columns(ds:DataSet,id:string):DataColumn[]{
   const tableId=this.tableId(ds,id),fields=resolveDataViewKey(fieldsKey,ds)
   if(!tableId||fields?.requestState!==RequestState.Loaded||fields.loadingError||fields.queryContext['triggerTableId']!==tableId)throw Error('触发表字段目录尚未就绪')

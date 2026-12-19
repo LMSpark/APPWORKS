@@ -99,9 +99,13 @@ export function normalizeSparkNodeWithComponentIds(root: SparkNode, fillMissingC
 
 /** 当前节点、补齐标识开关、已使用标识集合和节点路径。 */
 export type NormalizeSparkNodeRecursiveInput = Readonly<{
+  /** 待复制或规范化的组件节点。 */
   node: SparkNode
+  /** 是否为缺少标识的组件补建标识。 */
   fillMissingComponentId: boolean
+  /** 已占用的节点标识集合，用于避免重复。 */
   usedIds: Set<string>
+  /** 当前节点在组件树中的递归路径。 */
   path: number[]
 }>
 

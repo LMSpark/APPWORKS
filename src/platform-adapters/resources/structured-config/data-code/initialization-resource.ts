@@ -17,7 +17,16 @@ type PhysicalChange=Parameters<SparkData.DataSpaceRuntimeApi['save']>[0]['change
 type Expected=Readonly<{key:string;value:string;recordId:string;storedCode:string|null;nodeOwner:unknown}>
 type Attempt={signature:string;physical:PhysicalChange;expected:readonly Expected[];written:boolean}
 /** 绑定原数据集与运行服务，由只读客户端获取组合，并在操作时重读初始化目标。 */
-type Options=Readonly<{dataSet:SparkData.DataSet;runtime:SparkData.DataSpaceRuntimeApi;client:Pick<CodeInitializationClient,'read'>;readTarget:()=>CodeInitializationTarget}>
+type Options=Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
+  dataSet:SparkData.DataSet;
+    /** 本次实例用于装配视图或执行数据操作的运行环境。 */
+    runtime:SparkData.DataSpaceRuntimeApi;
+    /** 向本次操作提供正式资源访问能力的客户端。 */
+    client:Pick<CodeInitializationClient,'read'>;
+    /** 取得当前需要初始化的目标。 */
+    readTarget:()=>CodeInitializationTarget
+  }>
 const name='CodeInitialization',resource={resourceType:'code-initialization',resourceId:'CodeInitDataList'}
 /** @param options 本次原生运行空间及已确认的服务/模型责任方。 @returns 唯一初始化语义视图，不自动查询或保存。 */
 export function createCodeInitializationView(options:Options):SparkData.DataView {

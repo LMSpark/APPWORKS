@@ -17,7 +17,32 @@ export type WorkflowConfirmedSource=Readonly<{
  fields:ReadonlyArray<Readonly<DataRow>>
 }>
 /** 原节点与字段基线、模型迁移身份、已确认来源及字段映射，用于独立核对改绑结果。 */
-type Input=Readonly<{dataSet:DataSet;workflowId:string;nodeId:string;fromModelId:string;modelId:string;expectedSource:WorkflowConfirmedSource;operation?:'add'|'edit'|'delete'|'copy';nodeBefore:Readonly<DataRow>;fieldsBefore:ReadonlyArray<Readonly<DataRow>>;fieldIds:ReadonlyArray<Readonly<{from:string;to:string}>>;removedIds:readonly string[];assertCurrent():void}>
+type Input=Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
+  dataSet:DataSet;
+  /** 定位当前执行或设计所依据的工作流定义。 */
+  workflowId:string;
+    /** 标识当前编码或流程图中的目标节点。 */
+    nodeId:string;
+    /** 定位转换前提供字段的来源模型。 */
+    fromModelId:string;
+  /** 定位正式模型，独立于显示名和场景内表键。 */
+  modelId:string;
+    /** 提交前要求仍然匹配的来源。 */
+    expectedSource:WorkflowConfirmedSource;
+    /** 本次节点或查询模型变更的种类。 */
+    operation?:'add'|'edit'|'delete'|'copy';
+    /** 修改前捕获的节点声明。 */
+    nodeBefore:Readonly<DataRow>;
+    /** 修改前保留的字段集。 */
+    fieldsBefore:ReadonlyArray<Readonly<DataRow>>;
+  /** 本次操作明确涉及的字段标识集合。 */
+  fieldIds:ReadonlyArray<Readonly<{from:string;to:string}>>;
+    /** 本次明确移除的原记录键。 */
+    removedIds:readonly string[];
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent():void
+}>
 function read(view:DataView,row:DataRow,key:string):unknown{if(view.fieldAccess(row,key).read!=='visible')throw Error(`来源节点收口定义不可读: ${view.tableName}.${key}`);return row[key]}
 function proof(row:Readonly<DataRow>,keys:readonly string[]):string{return JSON.stringify(keys.map(key=>[key,row[key]===undefined?['absent']:['value',row[key]]]))}
 /** 一个已确认来源对应的原节点批次；记录值只用于不可编辑的原意图/回读证据。 */
@@ -154,6 +179,7 @@ export class WorkflowModelSourceNodeCommit{
    if(outcome==='not-applied'){this.#notApplied=true;this.#notAppliedDraft=definitionTargetDraftSignature(this.#nodes,[this.input.nodeId]);throw Error('原节点切换已确认未生效，不会自动重放')}await this.readback()
   }finally{this.#busy=false}
  }
+ /** 读取当前工作区的操作进度。 */
  getState(){return{complete:this.#done,notApplied:this.#notApplied,dispatched:!!this.#capture,canAcceptCurrent:this.#capture?.receiptInvalid===true,canDiscardLocalChanges:this.#lateEdit,nodeId:this.input.nodeId,modelId:this.input.modelId}}
  private release():void{this.#stopWatching?.();this.#stopWatching=undefined;for(const view of [this.#models,this.#fields])if(!view.hasUnconfirmedSave&&!view.hasEditingChanges()&&!view.dirtyTracking.hasPendingChanges())view.dataTable?.destroyView(view.viewId)}
  /** 捕获正式原节点身份，尚不暂存或提交。 */

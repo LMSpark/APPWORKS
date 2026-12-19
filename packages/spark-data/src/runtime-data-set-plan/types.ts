@@ -12,10 +12,15 @@ export const RUNTIME_DATA_SET_PLAN_KIND = 'spark.runtimeDataSetPlan' as const
 
 /** 可重开的资源声明，执行器、工作流身份和命令状态由新实例注入。 */
 export type RuntimeDataSetPlanResource = Readonly<{
+  /** 在所属数据空间内定位表的键。 */
   tableName: string
+  /** 区分数据资源的执行方式，决定交给哪类执行器。 */
   resourceType: 'file' | 'command'
+  /** 定位正式资源的标识，独立于场景内表名。 */
   resourceId: string
+  /** 本次处理涉及的列声明。 */
   columns: ReadonlyArray<Readonly<{name: string; type: 'string'; isPrimaryKey?: boolean}>>
+  /** 以视图名索引待装配的视图配置。 */
   views: Readonly<Record<string, Readonly<{
     autoLoad: false
     commitMode: 'staged'
@@ -145,6 +150,7 @@ export type RuntimeDataSetPlanModelField = Readonly<{
 export type RuntimeDataSetPlanModelViewOptions = Readonly<Pick<ViewMetadata,
   'queryContext' | 'scopeFilter' | 'filterExpression' | 'sortExpression' | 'autoLoad' | 'autoCurrentFirst'
   | 'autoSelectFirst' | 'selectionDelimiter' | 'valueField' | 'labelField' | 'commitMode'> & {
+  /** 装配模型视图时使用的查询选项。 */
   queryConfig?: Readonly<Pick<NonNullable<ViewMetadata['queryConfig']>, 'fields' | 'maxRows'>>
 }>
 

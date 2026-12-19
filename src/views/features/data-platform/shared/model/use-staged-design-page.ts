@@ -12,11 +12,15 @@ import {NativePageRuntimeSession, useSystemPageDirtySource} from '@spark-appwork
 
 /** 设计页宿主的场景、目标键、文件视图和装配回调，支持领域查询和未决意图检查。 */
 export type StagedDesignPageConfig = Readonly<{
+  /** 标识本次操作涉及的页面工具，独立于运行实例标识。 */
   pageId: string
+  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
   scenarioId: ComputedRef<string>
+  /** 本次设计所限定的目标标识。 */
   scopeId: ComputedRef<string | undefined>
   /** 设计视图 queryContext 中的目标字段。 */
   scopeField: string
+  /** 承载设计声明的元数据表。 */
   designViewTable: string
   /** 本次正式场景、输入和装配回调；唯一PageRuntime由公共会话创建并释放。 */
   runtimeOptions: (input: Readonly<{scenarioId: string; scopeId: string}>) => PageRuntimeOptions
@@ -24,6 +28,7 @@ export type StagedDesignPageConfig = Readonly<{
   prepareRuntime?: (runtime: PageRuntime) => Promise<void>
   /** 原视图已干净但领域提交意图尚未结束时，保留原运行实例及目标。 */
   hasPendingIntent?: () => boolean
+  /** 缺少必要目标身份时展示的提示。 */
   missingScopeMessage: string
 }>
 

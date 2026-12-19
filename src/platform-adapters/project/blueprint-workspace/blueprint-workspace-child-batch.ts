@@ -18,9 +18,13 @@ import {sameWireValue} from '@/platform-adapters/project/blueprint-workspace/blu
 
 /** 批量协作者的宿主：单节点预检、已有节点更新暂存与树重读仍经主类及其他协作者调用，保证覆盖与间谍有效。 */
 export type BlueprintChildBatchHost = BlueprintWorkspaceHost & Readonly<{
+  /** 核对添加目标仍是当前父节点。 */
   requireCurrentParent: (parentNodeId:string) => DataRow
+  /** 取得蓝图视图当前行。 */
   currentRow: () => DataRow
+  /** 按原查询取得正式行键，缺失则中止。 */
   requireRowKey: (row:DataRow) => string|number
+  /** 读取当前应用范围内的蓝图记录。 */
   queryProjectRows: (revision:number,selectedNodeId:string) => Promise<DataRow[]>
   /** 单节点新增的回执或回读尚未确认。 */
   hasPendingChildNode: () => boolean
@@ -261,6 +265,7 @@ export class BlueprintWorkspaceChildBatch {
     return children.map(child=>child.nodeId)
   }
 
+  /** 按原提交键核对子节点批次结果。 */
   async verifyPendingChildBatch():Promise<void>{
     const pending=this.#pendingChildBatch
     if(!pending)throw new Error('蓝图 DataView 批量新增原命令缺失')

@@ -7,11 +7,32 @@
 import {snapshotReferenceIdentity as identity} from '../references/snapshot-reference-values'
 
 /** 同一纸件封装与已冻结交付范围的身份。 */
-type Scope=Readonly<{projectId:string;packageId:string;sealRef:string;selectionHash:string}>
+type Scope=Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 定位本次组包或递交针对的交付包。 */
+    packageId:string;
+    /** 定位本次用印所涉及的原始依据。 */
+    sealRef:string;
+    /** 核对原选择集合与提交时内容是否一致的摘要。 */
+    selectionHash:string
+  }>
 /** 纸件分配位置、版本和份次。 */
-type Member=Readonly<{position:string;paperRef:string;versionRef:string;copies:number}>
+type Member=Readonly<{
+  /** 定位目标在指定结构或交付清单中的位置。 */
+  position:string;
+  /** 关联本次纸质交付的原始记录。 */
+  paperRef:string;
+  /** 指向本次采用的具体版本。 */
+  versionRef:string;
+  /** 指明需要核对的纸质交付份本。 */
+  copies:number
+}>
 /** 保留原业务来源有效性检查的证据。 */
-type Evidence<T>=T&Readonly<{assertCurrent:()=>void}>
+type Evidence<T>=T&Readonly<{
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 const scopeKeys=['projectId','packageId','sealRef','selectionHash'] as const
 
 function index(members:readonly Member[]){

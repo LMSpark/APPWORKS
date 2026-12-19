@@ -15,7 +15,14 @@ import {readStoredDesign} from './publication-inputs'
 import type {LogicViewOutputEdit} from './publication-edit'
 
 /** 原页面运行实例、目标逻辑视图标识和宿主有效性检查。 */
-type Input=Readonly<{page:PageRuntime;viewId:string;assertCurrent:()=>void}>
+type Input=Readonly<{
+  /** 本次检索所需的分页信息。 */
+  page:PageRuntime;
+  /** 在目标表内精确定位命名视图。 */
+  viewId:string;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 type Phase='new'|'prepared'|'output-pending'|'done'|'cancelled'
 type RecoveryValues=ReadonlyArray<Readonly<{present:boolean;value:unknown}>>
 type RecoveryProof=Readonly<{target:DataSpaceDefinitionCapture;query:string;draft:string;rows:ReadonlyArray<Readonly<{id:string;row:DataRow|undefined;values:RecoveryValues}>>}>

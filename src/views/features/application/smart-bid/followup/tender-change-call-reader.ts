@@ -14,7 +14,16 @@ const fields=['actualRequirementReads']
 const dispositionField='changeDispositions'
 const error='TENDER_CHANGE_CALL_EVIDENCE'
 /** 绑定项目、运行、试次与请求键的调用范围。 */
-type Scope=Readonly<{projectId:string;runId:string;attemptRef:string;requestKey:string}>
+type Scope=Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 关联同一轮执行与结果的标识。 */
+    runId:string;
+    /** 按原始尝试关联请求、回执和后续核验。 */
+    attemptRef:string;
+  /** 用于关联本次请求、回执和独立复核的正式键。 */
+  requestKey:string
+}>
 
 function captureReference(value:unknown){
  const {callRef,resultRef,fieldPath,lineageId,version}=snapshotReferenceFields(value,

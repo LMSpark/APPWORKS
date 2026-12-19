@@ -15,16 +15,27 @@ import {singleSelectedStringId} from '../database-shared'
 const createFields = ['serverId', 'Name', 'Type', 'ServerName', 'SchemaName', 'Remark'] as const
 const existingEditFields = ['Name', 'SchemaName', 'Remark'] as const
 /** 数据库目录单行编辑的原键、模式和行对象，保存确认后另记正式键以恢复回读。 */
-export type DatabaseCatalogDbEditState = Readonly<{id: string | number; mode: 'add' | 'edit'; row: DataRow}> & {
+export type DatabaseCatalogDbEditState = Readonly<{
+  /** 在所属资源内定位本次操作的原始记录。 */
+  id: string | number;
+  /** 区分当前工作区使用的编辑或执行方式。 */
+  mode: 'add' | 'edit';
+  /** 保存原查询身份的目标记录。 */
+  row: DataRow
+}> & {
   /** 保存已确认、回读尚未完成时保留正式回执身份；后续只查询，不再次提交。 */
   savedId?: string | number
 }
 
 /** 向页面区分保存结果待核验与保存已确认但回读失败的数据库编辑状态。 */
 export type DatabaseCatalogDbEditingUi = Readonly<{
+  /** 在所属资源内定位本次操作的原始记录。 */
   id: string | number
+  /** 区分当前工作区使用的编辑或执行方式。 */
   mode: 'add' | 'edit'
+  /** 原提交尚未确认，继续前须先核验。 */
   unconfirmed: boolean
+  /** 标记提交后的独立回读是否失败。 */
   readbackFailed: boolean
 }>
 

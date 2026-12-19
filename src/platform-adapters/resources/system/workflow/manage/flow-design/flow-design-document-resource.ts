@@ -16,7 +16,16 @@ export const FLOW_DESIGN_DOCUMENT_COLUMNS:readonly DataColumn[]=Object.freeze([{
 export const FLOW_DESIGN_DOCUMENT_VIEWS=Object.freeze({default:Object.freeze({autoLoad:false,autoCurrentFirst:true,commitMode:'staged',queryContext:Object.freeze({flowModelId:''})})})
 export const FLOW_DESIGN_DOCUMENT_PARAMETERS=Object.freeze({default:Object.freeze([{name:'flowModelId',type:'string',label:'流程模型ID',required:true}])})
 /** 原应用的文件读取、删除、工作稿上传能力和当前实例检查。 */
-type Options=Readonly<{applicationId:string;api:Pick<LowcodeDesignApi,'readTextFile'|'removeFile'>;fileUpload:Pick<LowcodeDesignFileUpload,'uploadWorkingText'>;assertCurrent():void}>
+type Options=Readonly<{
+  /** 定位本次操作所属应用的正式标识。 */
+  applicationId:string;
+    /** 本次资源执行所依赖的正式服务适配器。 */
+    api:Pick<LowcodeDesignApi,'readTextFile'|'removeFile'>;
+    /** 将本次已选文件交给正式上传能力。 */
+    fileUpload:Pick<LowcodeDesignFileUpload,'uploadWorkingText'>;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent():void
+}>
 /** 独立目标用原文件模板派生，禁止将已打开视图重新指向另一模型。 */
 export function openFlowDesignDocumentView(dataSet:DataSet,flowModelId:string):DataView{
  captureFlowDesignModel(dataSet,flowModelId)

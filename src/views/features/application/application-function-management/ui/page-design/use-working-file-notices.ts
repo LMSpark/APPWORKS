@@ -13,8 +13,11 @@ import type {DevState} from '../blueprint-state/useDevState'
 
 /** 用应用、页面和原数据集识别文件变化提示所属的工作区。 */
 type WorkingFileScope = Readonly<{
+  /** 定位本次业务所属的应用，不能替代认证租户。 */
   projectId: string
+  /** 标识本次操作涉及的页面工具，独立于运行实例标识。 */
   pageId: string
+  /** 原查询及其资源操作的持有方。 */
   owner: {dataSet: DataSet}
 }>
 type WorkingFileState = ReturnType<DevState['pageToolFileDataViewState']>

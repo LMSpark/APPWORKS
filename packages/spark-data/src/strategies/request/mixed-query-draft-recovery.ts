@@ -34,7 +34,14 @@ type PublishedDraft = Readonly<{
   editing: Partial<DataRow>
 }>
 /** 编辑草稿恢复的候选行集及其应用和还原入口。 */
-type DraftPublication = Readonly<{rows: DataRow[]; apply(): void; restore(): void}>
+type DraftPublication = Readonly<{
+  /** 本次操作涉及的行集，分页时只代表已取得的范围。 */
+  rows: DataRow[];
+  /** 将已准备的草稿合入目标结果。 */
+  apply(): void;
+  /** 恢复应用草稿前的行状态。 */
+  restore(): void
+}>
 function stagedValues(view: DataView, {id, row}: Pick<Draft, 'id' | 'row'>): Partial<DataRow> {
   return Object.fromEntries(Object.entries(view.dirtyTracking.getDiff(id, row)).map(([name, value]) => [name, value.to]))
 }
@@ -52,6 +59,7 @@ export class MixedQueryDraftRecovery {
     private readonly entries: Readonly<{updates: readonly Draft[]; structural: MixedStructuralDrafts}>,
   ) {}
 
+  /** 负责收集保存所需的目标与变更内容。 */
   static capture(host: QueryRequestHost, identity: string): MixedQueryDraftRecovery | undefined {
     const view = host.getView(), {context, refreshIdentity} = host.captureQueryResultBaseline()
     const proof = context && getQueryInputProof(view, context)
@@ -85,14 +93,17 @@ export class MixedQueryDraftRecovery {
     return recovery
   }
 
+  /** 核对回读范围是否对应原草稿。 */
   matchesReadbackScope(): boolean {
     return !this.sourceInvalidated && this.origin.isCurrent() && (this.origin.cascade?.isCurrent() ?? true)
   }
 
+  /** 跟踪恢复期间上游输入的变化。 */
   watchCascade(): (() => void) | undefined {
     return this.origin.cascade?.watch(() => {this.sourceInvalidated = true})
   }
 
+  /** 继续处理前核对执行域与请求仍然有效，失效即中止。 */
   assertCurrent(): void {
     const host = this.host, view = host.getView(), tracking = view.dirtyTracking, editing = host.editingRows()
     if (!this.matchesReadbackScope() || host.captureQueryResultBaseline().context !== this.origin.proof.result
@@ -115,6 +126,7 @@ export class MixedQueryDraftRecovery {
     }
   }
 
+  /** 确认本次恢复对应的派发阶段。 */
   confirmDispatch(input: QueryParams): QueryParams {
     this.assertCurrent()
     const matched = matchOriginalTreeSelection(this.origin.proof.input, input)
@@ -122,6 +134,7 @@ export class MixedQueryDraftRecovery {
     return matched
   }
 
+  /** 准备回读结果与本地草稿的合并内容。 */
   preparePublication(context: DataViewQueryResult, rows: DataRow[]): DraftPublication {
     this.assertCurrent()
     const view = this.host.getView(), tracking = view.dirtyTracking, editing = this.host.editingRows()

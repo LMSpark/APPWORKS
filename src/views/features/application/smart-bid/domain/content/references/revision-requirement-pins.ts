@@ -8,7 +8,14 @@ import type {ContentStructureNode} from '../../content-tree-structure'
 import {snapshotReferenceFields,snapshotReferenceIdentity,visitSnapshotReferences} from './snapshot-reference-values'
 
 /** 新清单按精确版本字符串引用要求，不存原文/格式副本。 */
-export type RevisionRequirementPin=Readonly<{chapterId:string;lineageId:string;version:string}>
+export type RevisionRequirementPin=Readonly<{
+  /** 原文中定位目标章节的标识。 */
+  chapterId:string;
+  /** 关联同一来源对象的不同修订。 */
+  lineageId:string;
+  /** 与对象身份配对使用的版本值，核对时保持原版本。 */
+  version:string
+}>
 /** 允许编辑稿保留待处置旧版；跨版适用和ADOPTED状态必须由固定基线实核。 */
 export function assertRevisionRequirementPins(value:unknown,nodes:ReadonlyArray<Pick<ContentStructureNode,'nodeId'|'type'>>):void {
  const chapters=new Set(nodes.filter(node=>node.type==='chapter').map(node=>node.nodeId)),seen=new Set<string>()

@@ -20,9 +20,13 @@ import {compileLogicViewOutputFields} from './output/publication-plan'
 
 /** 逻辑视图的静态装配入口，按场景加载设计与元数据并准备输出登记，无需构造实例。 */
 export class LowcodeLogicView {
+ /** 目录入口引用的导航场景标识。 */
  static readonly navigationScenarioId='EB720370EF06A5A656838F87E0716D6B'
+ /** 装配资源目录时使用的正式模型名。 */
  static readonly catalogMetaName='Base_DataViewList'
+ /** 承载参数配置的场景标识。 */
  static readonly parameterScenarioId=DATA_SPACE_DESIGN_FORM_KEY
+ /** 参数视图绑定的正式模型名。 */
  static readonly parameterModelName='_Base_ParamList'
  /** 视图自身参数与接口来源参数共用模型，使用独立命名视图保留各自查询和编辑身份。 */
  static readonly parameterViewId='logicViewParameters'

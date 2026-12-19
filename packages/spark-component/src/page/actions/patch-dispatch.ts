@@ -11,12 +11,19 @@ import type {ActionExecutionContext, ActionExecutionScope, PatchAction, SetField
 
 /** 已在确认后校验过的单行输入。 */
 export type PatchDispatch<T extends PatchAction | SetFieldAction = PatchAction> = Readonly<{
+  /** 提供当前动作可用的视图与宿主能力。 */
   ctx: ActionExecutionContext
+  /** 限定本次动作生效的执行上下文。 */
   scope: ActionExecutionScope | undefined
+  /** 本次动作需要核验的原始行。 */
   row: DataRow
+  /** 应用补丁时附加的处理逻辑。 */
   decorator: T
+  /** 持有目标行与本次查询权限的视图。 */
   view: DataView
+  /** 在目标视图中定位待操作行的键。 */
   id: string | number
+  /** 仅包含本次动作要更新的字段。 */
   patch: Partial<DataRow>
 }>
 
@@ -60,7 +67,10 @@ export async function dispatchSinglePatch({view, id, patch, ctx, scope, row, dec
 }
 
 /** 批量操作按原顺序保留每一行身份；只有本次编辑回调可替换已处理的行。 */
-type SelectionDispatch = Pick<PatchDispatch, 'ctx' | 'view' | 'decorator'> & Readonly<{rows: readonly DataRow[]}>
+type SelectionDispatch = Pick<PatchDispatch, 'ctx' | 'view' | 'decorator'> & Readonly<{
+  /** 本次动作明确选取的目标行。 */
+  rows: readonly DataRow[]
+}>
 
 export function capturePatchSelection({ctx, view, decorator, rows}: SelectionDispatch) {
   const {dataViewKey} = decorator

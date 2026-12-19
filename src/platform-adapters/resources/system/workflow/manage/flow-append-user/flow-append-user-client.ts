@@ -13,15 +13,21 @@ import {
 
 /** 本次加签请求的登录凭据和执行域请求头，只供正式传输使用。 */
 export type FlowAppendUserRequestScope = Readonly<{
+  /** 当前请求使用的认证信息，仅供本次执行域传输。 */
   token: string
+  /** 随本次执行域传递的请求头。 */
   headers: Readonly<Record<string, string>>
 }>
 
 /** 宿主为加签注入的客户端、场景身份、范围读取及当前性检查。 */
 export type FlowAppendUserClientOptions = Readonly<{
+  /** 供资源适配器使用的请求客户端，执行域由宿主提供。 */
   http: HttpClientBase
+  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
   scenarioId: string
+  /** 使用前读取当前会话的请求范围，避免切域后沿用旧值。 */
   readScope: () => FlowAppendUserRequestScope
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent?: () => void
 }>
 
@@ -46,6 +52,7 @@ export class FlowAppendUserClient {
     return scope
   }
 
+  /** 读取指定流程步骤可供选择的执行人。 */
   async getExecutionUsers(
     context: Partial<FlowAppendUserContext> | null | undefined,
   ): Promise<readonly unknown[]> {
@@ -70,6 +77,7 @@ export class FlowAppendUserClient {
     return rows
   }
 
+  /** 向当前步骤追加已选接收人。 */
   async addReceiveUsers(
     context: Partial<FlowAppendUserContext> | null | undefined,
     receiveUserList: readonly string[],

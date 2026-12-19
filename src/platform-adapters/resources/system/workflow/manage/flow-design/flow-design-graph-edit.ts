@@ -40,14 +40,19 @@ function stripLayoutForIds(
 
 /** 原模型及页面中的待移除节点或连线选择与布局上下文。 */
 export type RemoveFlowDesignGraphSelectionCommand = Readonly<{
+  /** 本次实例用于装配视图或执行数据操作的运行环境。 */
   runtime: PageRuntime
+  /** 流程实例或节点所属的流程模型标识。 */
   flowModelId: string
+  /** 本次准备移除的图元素。 */
   selection: Readonly<{kind: 'node' | 'edge'; id: string}>
+  /** 本次操作显式提供的画布布局。 */
   layoutOverride: FlowDesignLayoutOverride
 }>
 
 /** 移除选中元素后继续用于画布的布局覆盖。 */
 export type RemoveFlowDesignGraphSelectionResult = Readonly<{
+  /** 本次操作显式提供的画布布局。 */
   layoutOverride: FlowDesignLayoutOverride
 }>
 
@@ -86,16 +91,23 @@ export async function removeFlowDesignGraphSelection(
 
 /** 在原模型中添加节点所需的运行实例、布局和画布坐标。 */
 export type AddFlowDesignNodeCommand = Readonly<{
+  /** 本次实例用于装配视图或执行数据操作的运行环境。 */
   runtime: PageRuntime
+  /** 流程实例或节点所属的流程模型标识。 */
   flowModelId: string
+  /** 本次操作显式提供的画布布局。 */
   layoutOverride: FlowDesignLayoutOverride
+  /** 节点在画布中的水平位置。 */
   x?: number
+  /** 节点在画布中的垂直位置。 */
   y?: number
 }>
 
 /** 本次新增节点的行键及更新后的布局覆盖。 */
 export type AddFlowDesignNodeResult = Readonly<{
+  /** 标识当前编码或流程图中的目标节点。 */
   nodeId: string
+  /** 本次操作显式提供的画布布局。 */
   layoutOverride: FlowDesignLayoutOverride
 }>
 
@@ -125,16 +137,23 @@ export async function addFlowDesignNode(command: AddFlowDesignNodeCommand): Prom
 
 /** 在原模型中用父节点和子节点标识建立连线的编辑输入。 */
 export type AddFlowDesignEdgeCommand = Readonly<{
+  /** 本次实例用于装配视图或执行数据操作的运行环境。 */
   runtime: PageRuntime
+  /** 流程实例或节点所属的流程模型标识。 */
   flowModelId: string
+  /** 连线的上游节点标识。 */
   parentId: string
+  /** 连线的下游节点标识。 */
   childId: string
+  /** 本次操作显式提供的画布布局。 */
   layoutOverride: FlowDesignLayoutOverride
 }>
 
 /** 新增连线的行键及供原设计器使用的布局覆盖。 */
 export type AddFlowDesignEdgeResult = Readonly<{
+  /** 在当前流程中定位连线的标识。 */
   edgeId: string
+  /** 本次操作显式提供的画布布局。 */
   layoutOverride: FlowDesignLayoutOverride
 }>
 

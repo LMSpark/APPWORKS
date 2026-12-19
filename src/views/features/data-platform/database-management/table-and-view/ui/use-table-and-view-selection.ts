@@ -13,8 +13,11 @@ import type {TableAndViewState} from './use-table-and-view-state'
 
 /** 选择簇输入：共享页面状态、刷新簇与页面存活读取（卸载后迟到结果不得再写入）。 */
 export type TableAndViewSelectionOptions = Readonly<{
+  /** 数据库目录与当前编辑目标共享的页面状态。 */
   state: TableAndViewState
+  /** 按当前选择重新装载目录。 */
   refresh: TableAndViewRefresh
+  /** 检查当前目录实例是否仍有效。 */
   isActive: () => boolean
 }>
 
@@ -129,8 +132,20 @@ export function useTableAndViewSelection(options: TableAndViewSelectionOptions) 
     }
   }
   return {
-    syncSelectedTableCurrentRow, assertDatabaseSelectionReplaceable, guardCatalogCurrentChange, chooseDatabase,
-    chooseRelation, chooseTable, chooseView,
+    /** 同步已选表与视图当前行指针。 */
+    syncSelectedTableCurrentRow,
+      /** 切换数据库前核对未完成的编辑。 */
+      assertDatabaseSelectionReplaceable,
+      /** 切换目录当前行前检查原目标是否可离开。 */
+      guardCatalogCurrentChange,
+      /** 将目录切换至选定数据库。 */
+      chooseDatabase,
+    /** 定位选定关系及其另一端记录。 */
+    chooseRelation,
+      /** 切换当前表并同步相关字段。 */
+      chooseTable,
+      /** 切换当前数据库视图及字段范围。 */
+      chooseView,
   }
 }
 

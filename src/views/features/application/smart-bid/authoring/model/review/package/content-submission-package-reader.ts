@@ -12,12 +12,28 @@ import type {readFrozenDeliveryZipPackageMembers} from './content-package-review
 import type {packFrozenDeliveryZip} from '@/views/features/application/smart-bid/domain/content/review/delivery-zip-packing'
 import {hashContentBytes} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 
-/** 重开冻结交付包时使用的已定位原包来源。 */
+/**
+ * 重开冻结交付包时使用的已定位原包来源。
+ * @property selectionId 标识本次明确锁定的选择范围。
+ * @property selectionVersion 区分同一选择集合的不同修订。
+ * @property selectionHash 核对原选择集合与提交时内容是否一致的摘要。
+ * @property requiredPositions 原交付要求中必须覆盖的位置集合。
+ */
 type Source=Parameters<typeof readFrozenDeliveryZipPackageMembers>[0]
 /** 按包键和原装封请求共同定位登记。 */
-type Selection=Readonly<{packageId:string;packingRequestRef:string}>
+type Selection=Readonly<{
+  /** 定位本次组包或递交针对的交付包。 */
+  packageId:string;
+  /** 关联本次装包操作的原始请求。 */
+  packingRequestRef:string
+}>
 /** 限定项目、原装封登记与待重开的资源版本。 */
-type ResourceScope=Selection&Readonly<{projectId:string;resourceVersionId:string}>
+type ResourceScope=Selection&Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 标识所引用资源的具体版本，禁止按名称代换。 */
+    resourceVersionId:string
+  }>
 const scopeFields=[['id','packageId'],['projectId','projectId'],['packingRequestRef','packingRequestRef']] as const
 const fields=['id','projectId','packingRequestRef','format','packageHash','resourceVersionId',
  'selectionId','selectionVersion','selectionHash','requiredPositions','packed']
@@ -67,7 +83,9 @@ export async function readPackingRegistrationIdentity(host:ContentRevisionReadHo
 
 /** 保留候选包元数据及授权读取入口，原字节另行取得。 */
 type PackingEvidence=Readonly<{
+ /** 待与当前版本逐项对照的候选内容。 */
  candidate:Omit<Awaited<ReturnType<typeof packFrozenDeliveryZip>>,'bytes'>
+ /** 核实本次用途与授权后打开目标材料。 */
  openAuthorized:Parameters<typeof readRegisteredSubmissionZipSource>[2]
 }>
 

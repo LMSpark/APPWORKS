@@ -9,16 +9,27 @@ import * as Sjd from '@spark-appworks/spark-json-document'
 
 /** JSON 树编辑器的展示行：树展示节点加上预渲染的值、Schema 与搜索字段。 */
 export type DisplayRow = Sjd.TreeDisplayNode & {
+  /** 树中供用户辨识节点的显示键。 */
   displayKey: string
+    /** 用于列表快速浏览的节点值摘要。 */
     valuePreview: string
+    /** 字符串节点的编辑值。 */
     stringValue: string
+    /** 数值节点供数字控件使用的原生值。 */
     numberValue: number | null
+    /** 布尔节点供开关使用的原生值。 */
     booleanValue: boolean
+    /** 用于节点搜索匹配的文本。 */
     _searchText: string
+    /** 来自对应结构声明的节点标题。 */
     _schemaTitle: string
+    /** 来自结构声明的字段说明。 */
     _schemaDescription: string
+    /** 标识父对象是否要求该成员存在。 */
     _schemaRequired: boolean
+    /** 结构声明允许写入的枚举值。 */
     _schemaEnumValues: string[]
+    /** 与可选枚举值对应的显示名称。 */
     _schemaEnumLabels: Record<string, string>}
 
 function isJsonValue(value: unknown): value is Sjd.JsonValue {
@@ -50,9 +61,13 @@ export function serializePath(path: Sjd.JsonPath): string {
 
 /** 行增强上下文：schemaCache 跨行复用同一次计算；schema 为编辑器当前 JSON Schema。 */
 export type EnrichRowContext = Readonly<{
+  /** 复用节点路径对应的结构解析结果。 */
   schemaCache: Map<string, ReturnType<typeof Sjd.resolveSchemaInfoForPath>>,
+  /** 根节点在树上的显示名称。 */
   rootLabel: string,
+  /** 限制当前节点编辑行为的树策略。 */
   policy: Partial<Sjd.JsonTreePolicy>,
+  /** 描述节点类型和可选值的结构约束。 */
   schema: { [key: string]: unknown } | null
 }>
 

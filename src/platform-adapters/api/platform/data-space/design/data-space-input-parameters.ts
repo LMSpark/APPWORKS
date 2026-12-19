@@ -8,8 +8,11 @@ import {isRecord} from '@spark-appworks/spark-utils'
 
 /** 声明行的纯编辑适配；所有写入仍由绑定字段及原DataSet承接。 */
 export type InputParameterRowAdapter = {
+  /** 按参数字段从原行取得输入值。 */
   read: (original: Readonly<Record<string, unknown>>) => Record<string, unknown>
+  /** 把核对后的输入值写回对应参数字段。 */
   write: (value: Readonly<Record<string, unknown>>, original: Readonly<Record<string, unknown>> | undefined) => Record<string, unknown>
+  /** 按本次查询结果判断参数是否可修改。 */
   canEdit: (original: Readonly<Record<string, unknown>> | undefined) => boolean
 }
 

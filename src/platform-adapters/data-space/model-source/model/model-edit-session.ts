@@ -21,17 +21,25 @@ type ModelEditStatus = 'idle' | 'pending' | 'unsubmitted' | 'unknown' | 'readbac
 
 /** 在指定空间的元数据集上建立模型属性编辑会话。 */
 export type ModelEditSessionInput = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 定位正式模型，独立于显示名和场景内表键。 */
   modelId: string
+  /** 跟踪本次编辑的有效期与释放状态。 */
   lifecycle: ModelEditLifecycle
 }>
 
 /** 核对模型编辑会话并记录实际分派时机。 */
 export type ModelEditLifecycle = Readonly<{
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent(): void
+  /** 记录请求已实际发出，供后续区分未提交与结果未知。 */
   onDispatch(): void
+  /** 检查主键引用是否仍指向有效字段。 */
   validatePrimaryKey?(model: ReturnType<typeof DataSpaceDesignApi.projectModel>): Promise<() => void>
+  /** 标记本次编辑是否变更了主键。 */
   primaryKeyChanged?(retainedFieldView?: string): void
 }>
 
@@ -463,8 +471,11 @@ export class ModelEditSession {
 
   /** 工作区先核验一次原联合批次，再按原参与selector显式放弃；绝不猜当前dirty行。 */
   hasRecoveryCapture(): boolean {return this.#recoveryCapture !== undefined}
+  /** 取得恢复原提交所需的变更快照。 */
   getRecoveryCapture(): DataSpaceDefinitionCaptureBatch | undefined {return this.#recoveryCapture}
+  /** 检查保存回执是否无法匹配原提交。 */
   hasInvalidReceipt(): boolean {return this.#recoveryCapture?.receiptInvalid === true}
+  /** 判断是否需先恢复原工作区的提交结果。 */
   requiresWorkspaceRecovery(): boolean {
     const capture = this.#recoveryCapture
     if (!capture) return false
@@ -476,6 +487,7 @@ export class ModelEditSession {
     })
   }
 
+  /** 按原始快照核对恢复结果。 */
   async verifyRecovery(discardPending: boolean): Promise<'adopted-current' | 'verified'> {
     this.assertOwner()
     if (!this.#recoveryCapture) throw new Error('缺少原联合批次身份；请从字段工作区统一核验')

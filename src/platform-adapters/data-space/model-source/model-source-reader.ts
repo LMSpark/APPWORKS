@@ -228,6 +228,7 @@ export class LowcodeDataSpaceModelSourceReader implements PageDataSpaceModelSour
     return view
   }
 
+  /** 按给定模型与条件读取来源记录。 */
   public async query(input: PageDataSpaceModelSourceQuery, dataSet: DataSet): Promise<Readonly<{rows: readonly PageDataSpaceModelSource[]; total: number}>> {
     const spec = LowcodeDataSpaceSourceCatalog.config(input.type)
     const page = input.page ?? 1
@@ -251,6 +252,7 @@ export class LowcodeDataSpaceModelSourceReader implements PageDataSpaceModelSour
     return Object.freeze({rows: Object.freeze(rows), total: context.total})
   }
 
+  /** 在实际变更前解析目标与依赖。 */
   public async prepare(source: PageDataSpaceModelSource, dataSet: DataSet, options:NonNullable<Parameters<PageDataSpaceModelSourceReader['prepare']>[2]>={}): Promise<PageDataSpaceModelSourcePrepared> {
     if (source.type === 'platformApi') {
       if (!scalar(source.id)) throw new Error('平台接口来源缺少稳定身份')

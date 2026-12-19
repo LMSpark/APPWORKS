@@ -11,11 +11,28 @@ import {readContentNodeLinks,type ContentTableData} from './content/content-node
 
 type Node = {nodeId: string; parentId: string; index: number; type: string; class: string[]; value: string; data: Record<string, unknown>}
 /** 新增章节时分别指定章节和标题节点的身份及标题文字。 */
-type ChapterInput = Readonly<{chapterId: string; headingId: string; title: string}>
+type ChapterInput = Readonly<{
+  /** 原文中定位目标章节的标识。 */
+  chapterId: string;
+  /** 定位需匹配的标题节点。 */
+  headingId: string;
+  /** 用于展示所选内容的标题。 */
+  title: string
+}>
 /** 新增段落时给出节点身份、正文和可选占位数据。 */
-type ParagraphInput = Readonly<{paragraphId: string; value: string; data?: Readonly<Record<string, unknown>>}>
+type ParagraphInput = Readonly<{
+  /** 定位原文中目标段落的标识。 */
+  paragraphId: string;
+  /** 按当前业务对象合同解释的原始值。 */
+  value: string;
+  /** 本次处理使用的结构化内容，保持原数据形状。 */
+  data?: Readonly<Record<string, unknown>>
+}>
 /** 普通表只有语义表头和原生单元格，不携带列宽、边框或文件格式。 */
-export type ContentTableInput=ContentTableData&Readonly<{nodeId:string}>
+export type ContentTableInput=ContentTableData&Readonly<{
+  /** 在当前内容树的指定修订中定位节点。 */
+  nodeId:string
+}>
 function node(input: Readonly<{nodeId: string; parentId: string; type: string; value?: string}>): Node {
   return {...input, index: 0, class: [], value: input.value ?? '', data: {}}
 }

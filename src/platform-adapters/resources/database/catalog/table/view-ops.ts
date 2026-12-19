@@ -45,13 +45,24 @@ export function databaseCatalogTableCreateFormFields(view: DataView): SparkNode[
 }
 
 /** 表目录新增草稿的行键和行对象，模式固定为新增。 */
-export type DatabaseCatalogTableEditState = Readonly<{id: string; mode: 'add'; row: DataRow}>
+export type DatabaseCatalogTableEditState = Readonly<{
+  /** 在所属资源内定位本次操作的原始记录。 */
+  id: string;
+  /** 区分当前工作区使用的编辑或执行方式。 */
+  mode: 'add';
+  /** 保存原查询身份的目标记录。 */
+  row: DataRow
+}>
 
 /** 表新增界面使用的目标键及待核验、回读失败状态。 */
 export type DatabaseCatalogTableEditingUi = Readonly<{
+  /** 在所属资源内定位本次操作的原始记录。 */
   id: string
+  /** 区分当前工作区使用的编辑或执行方式。 */
   mode: 'add'
+  /** 原提交尚未确认，继续前须先核验。 */
   unconfirmed: boolean
+  /** 标记提交后的独立回读是否失败。 */
   readbackFailed: boolean
 }>
 

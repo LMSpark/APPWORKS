@@ -35,9 +35,13 @@ async function commitSync(dataSet: DataSet, syncView: DataView, id: string): Pro
  * 对选中物理表执行一次同步元数据写命令，成功后刷新字段目录视图。
  */
 export type DatabaseCatalogSyncTableMetadataInput = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet: DataSet
+  /** 当前资源所属的数据库标识。 */
   dbId: string
+  /** 定位正式数据表记录的标识。 */
   tableId: string
+  /** 承载字段声明变更的视图。 */
   fieldView: DataView
 }>
 

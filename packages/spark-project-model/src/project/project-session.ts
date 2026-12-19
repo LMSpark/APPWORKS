@@ -45,18 +45,22 @@ export class ProjectSession {
 
 constructor(private readonly owner: ProjectSessionOwner) {}
 
+  /** 当前项目正在使用的编辑会话。 */
   get session(): Readonly<ProjectSessionState> {
     return this.state
   }
 
+  /** 本次编辑持有的蓝图草稿。 */
   get blueprintDraft(): BlueprintNodeDraft | null {
     return this.blueprintDraftValue
   }
 
+  /** 指示是否正处于草稿编辑过程。 */
   get isBlueprintEditing(): boolean {
     return this.blueprintDraftValue !== null
   }
 
+  /** 检查蓝图编辑是否仍有待保存内容。 */
   get blueprintDirty(): boolean {
     return this.state.blueprintDirty
   }
@@ -66,16 +70,19 @@ setBlueprintDraft(draft: BlueprintNodeDraft | null): void {
     this.blueprintDraftValue = draft
   }
 
+/** 建立本次蓝图编辑使用的草稿。 */
 beginBlueprintDraft(draft: BlueprintNodeDraft): BlueprintNodeDraft {
     this.blueprintDraftValue = draft
     return this.blueprintDraftValue
   }
 
+/** 丢弃尚未提交的蓝图修改。 */
 discardBlueprintDraft(): void {
     this.blueprintDraftValue = null
     this.markBlueprintClean()
   }
 
+/** 登记本地蓝图已有待保存修改。 */
 markBlueprintDirty(scope: ProjectBlueprintDirtyScope): void {
     this.state.blueprintDirty = true
     this.state.blueprintDirtyScope = scope === 'root'
@@ -83,6 +90,7 @@ markBlueprintDirty(scope: ProjectBlueprintDirtyScope): void {
       : (this.state.blueprintDirtyScope ?? 'node')
   }
 
+/** 清除已确认的蓝图变更标记。 */
 markBlueprintClean(): void {
     this.state.blueprintDirty = false
     this.state.blueprintDirtyScope = null
@@ -124,6 +132,7 @@ setActivePageId(pageId: string | null | undefined): void {
     this.state.activePageId = normalized
   }
 
+/** 按当前项目模型同步编辑状态。 */
 syncWithModel(): void {
     const selectedNodeId = this.state.selectedNodeId
     if (selectedNodeId && !this.owner.findNodeById(selectedNodeId)) {

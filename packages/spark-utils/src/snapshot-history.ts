@@ -62,10 +62,12 @@ constructor(private readonly _limit = 50) {
     return this._snapshots[this._cursor] ?? null
   }
 
+  /** 历史游标前还有可恢复的快照。 */
   get canUndo(): boolean {
     return this._cursor > 0
   }
 
+  /** 历史游标后还有可重做的快照。 */
   get canRedo(): boolean {
     return this._cursor < this._snapshots.length - 1
   }

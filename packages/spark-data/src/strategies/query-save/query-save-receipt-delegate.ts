@@ -19,6 +19,7 @@ export class QuerySaveReceiptDelegate {
   /** 配对原视图与其捕获委托，依据相同的行身份和基线校验回执。 */
   constructor(private readonly host: QuerySaveHost, private readonly capture: QuerySaveCaptureDelegate) {}
 
+  /** 对照原提交逐项检查回执。 */
   validateQuerySaveReceipt(command: DataViewQuerySaveAcceptance, detached = false): void {
     const { identity, context, added, changed, deleted, receipt } = command
     receipt.assertAcceptance?.()
@@ -150,6 +151,7 @@ export class QuerySaveReceiptDelegate {
     }
   }
 
+  /** 采纳已核验的回执并更新本地状态。 */
   acceptQuerySaveReceipt(command: DataViewQuerySaveAcceptance): CrudResult<SaveChangesData> {
     const { context, added, changed, deleted, receipt } = command
     receipt.assertAcceptance?.()

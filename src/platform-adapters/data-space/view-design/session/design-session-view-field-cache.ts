@@ -20,24 +20,35 @@ export type DesignSessionViewFieldsSnapshot = ReturnType<typeof designSessionVie
 export type DesignSessionModelFieldSnapshot = ReturnType<typeof designSessionModelFieldSnapshot>
 /** 按快照键保存已装载的列与可选输出投影。 */
 export type DesignSessionViewFieldsState = Readonly<{
+  /** 标识本次字段工作区的查询范围。 */
   key: string
+  /** 视图装配所用的当前列集合。 */
   columns: readonly SparkData.DataColumn[]
+  /** 用于预览和校验的输出字段投影。 */
   outputProjection?: ReturnType<typeof LowcodeDataSpaceViewFields.project>['outputProjection']
 }>
 
 /** 提供视图快照、目录读取及元数据选项更新的宿主。 */
 export type DesignSessionViewFieldCacheHost = Readonly<{
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 变更前的视图字段快照。 */
   viewFieldSnapshot(input: NativeViewSelection): DesignSessionViewFieldsSnapshot
+  /** 变更前的模型字段快照。 */
   modelFieldSnapshot(tableName: string): DesignSessionModelFieldSnapshot
+  /** 取得筛选表达式可用的字段与取值上下文。 */
   readFilterContext(
     input: Pick<SessionSelection, 'modelId' | 'modelName'> & {tableName?: string} | Readonly<{tableName: string; fileResourceId: string}>,
     assertCurrent: () => void,
     currentColumns?: readonly SparkData.DataColumn[],
   ): Promise<SparkData.DataViewFilterFunctionContext>
+  /** 读取当前命名视图的字段目录。 */
   readViewFieldCatalog(input: NativeViewSelection): Promise<{snapshot: DesignSessionViewFieldsSnapshot; catalog: LowcodeDataSpaceViewFieldCatalog}>
+  /** 核对当前对象仍由发起操作的实例持有。 */
   assertOwner(): void
+  /** 各设计委托共享的会话状态，记录当前目标和编辑进度。 */
   state: DesignSessionState
+  /** 用于读取并维护命名视图声明的元数据视图。 */
   viewMetadata: LowcodeDataSpaceViewMetadata
 }>
 

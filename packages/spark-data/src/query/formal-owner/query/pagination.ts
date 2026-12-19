@@ -10,15 +10,30 @@ import { DEFAULT_DATA_VIEW_MAX_ROWS } from '../../data-view-query'
 export const DATA_SPACE_MAX_PAGE_SIZE = 1000
 
 /** 单页的原始行与待校验总量，缺少行集不表示查无数据。 */
-type DataSpacePageResponse<T> = Readonly<{rows?: readonly T[]; total?: unknown}>
+type DataSpacePageResponse<T> = Readonly<{
+  /** 本次操作涉及的行集，分页时只代表已取得的范围。 */
+  rows?: readonly T[];
+  /** 查询条件下的总行数，须区分服务报告值与本地计数。 */
+  total?: unknown
+}>
 /** 完成分页一致性检查后返回的行集和总数。 */
-type DataSpacePageCollection<T> = Readonly<{rows: readonly T[]; total: number}>
+type DataSpacePageCollection<T> = Readonly<{
+  /** 本次操作涉及的行集，分页时只代表已取得的范围。 */
+  rows: readonly T[];
+  /** 查询条件下的总行数，须区分服务报告值与本地计数。 */
+  total: number
+}>
 /** 分页大小、最大行数、取消信号、当前性检查及行键提取方式。 */
 type DataSpacePageCollectionOptions<T> = Readonly<{
+  /** 每页请求的行数上限。 */
   pageSize?: number
+  /** 限制本次读取允许收集的行数。 */
   maxRows?: number
+  /** 调用方用于中止在途请求的信号。 */
   signal?: AbortSignal
+  /** 继续处理前核对执行域与请求仍然有效，失效即中止。 */
   assertCurrent?: () => void
+  /** 提取分页收集时用于识别同一行的键。 */
   key?: (row: T) => unknown
 }>
 /** 依据本次页码与页容量异步读取一页原始结果的函数。 */

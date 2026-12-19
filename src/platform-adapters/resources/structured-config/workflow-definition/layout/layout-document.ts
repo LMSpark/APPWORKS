@@ -6,9 +6,23 @@
  */
 import {isRecord} from '@spark-appworks/spark-utils'
 /** 布局文件中节点位置或连线折点的横纵坐标。 */
-type Point=Readonly<{x:number;y:number}>
+type Point=Readonly<{
+  /** 节点在画布中的水平位置。 */
+  x:number;
+  /** 节点在画布中的垂直位置。 */
+  y:number
+}>
 /** 一次移动的原节点键和新坐标，以及需同步更新的连线键与折点序列。 */
-type Move=Readonly<{id:string|number;x:number;y:number;edges:ReadonlyArray<Readonly<{id:string|number;pointsList:readonly Point[]}>>}>
+type Move=Readonly<{
+  /** 在所属资源内定位本次操作的原始记录。 */
+  id:string|number;
+  /** 节点在画布中的水平位置。 */
+  x:number;
+  /** 节点在画布中的垂直位置。 */
+  y:number;
+  /** 维护节点间连接的边集合。 */
+  edges:ReadonlyArray<Readonly<{id:string|number;pointsList:readonly Point[]}>>
+}>
 /** 工作流独立布局文本的纯投影；每次从传入文本解析，不持有第二份草稿。 */
 export class WorkflowLayoutDocument{
  private static parse(text:string):{root:Record<string,unknown>;nodes:Array<Record<string,unknown>>;edges:Array<Record<string,unknown>>} {

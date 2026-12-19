@@ -9,7 +9,12 @@ import {DesignResourceRejection, requestDesignResult} from '../../shared/http-re
 import type {DataSpaceRequestScope} from '@spark-appworks/spark-data'
 
 /** 按正式逻辑视图标识提交的设计内容。 */
-export type LogicViewDesignPayload = Readonly<{viewId: string; data: unknown}>
+export type LogicViewDesignPayload = Readonly<{
+  /** 在目标表内精确定位命名视图。 */
+  viewId: string;
+    /** 随命令提交的请求正文。 */
+    data: unknown
+  }>
 
 /** 只核传输结构，保留节点、字段、子树和未知业务成员，不重建设计。 */
 function parseLogicViewDesign(value: unknown): Array<Record<string, unknown>> {
@@ -43,6 +48,7 @@ export class LogicViewDesignClient {
     }
   }
 
+  /** 按参数字段从原行取得输入值。 */
   public async read(viewId: string, purpose: 'open' | 'readback' = 'open'): Promise<LogicViewDesignPayload> {
     const id = viewId.trim()
     if (!id) throw new Error('逻辑视图 viewId 不能为空')
@@ -67,6 +73,7 @@ export class LogicViewDesignClient {
     return {viewId: id, data: parseLogicViewDesign(data)}
   }
 
+  /** 把核对后的输入值写回对应参数字段。 */
   public async write(payload: LogicViewDesignPayload): Promise<void> {
     const id = payload.viewId.trim()
     if (!id) throw new Error('逻辑视图 viewId 不能为空')

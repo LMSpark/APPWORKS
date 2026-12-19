@@ -31,8 +31,8 @@
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |
 | [03-07-08-02-01](#03-07-08-02-01) 选择模板 | 报表目录有版本维护及删除处理。[report-management-page.vue 321](../../src/views/features/integration/report/ui/report-management-page.vue#L321)、[report-version-dialog.vue 278](../../src/views/features/integration/report/ui/report-version-dialog.vue#L278) | 核定合同 | 目录版本不能证明正式模板、参数和运行入口齐备 | 报表责任方确认模板来源及适用范围，核未加载旧版和并发新增 |
-| [03-07-08-02-02](#03-07-08-02-02) 生成正式成果 | 可提交报表元数据并读回启用版本。[report-save.ts 93](../../src/views/features/integration/report/ui/report-save.ts#L93)、[report-version-dialog.vue 278](../../src/views/features/integration/report/ui/report-version-dialog.vue#L278) | 核定合同 | 未证正式渲染、完整授权过滤与原产物身份 | 先取得正式运行合同，跨页过滤后核实际输出内容，不以目录保存签收 |
-| [03-07-08-02-03](#03-07-08-02-03) 交付与再访问 | 有报表元数据保存和通用文件核验两个接点。[report-save.ts 119](../../src/views/features/integration/report/ui/report-save.ts#L119)、[file-resource-adapter.ts 761](../../packages/spark-data/src/query/file-resource-adapter.ts#L761) | 补齐功能 | 尚缺从生成任务到可重新访问产物的联合凭据 | 按原生成任务记录产物版本，接收方独立打开，撤权后再次核验 |
+| [03-07-08-02-02](#03-07-08-02-02) 生成正式成果 | 可提交报表元数据并读回启用版本。[report-save.ts 110](../../src/views/features/integration/report/ui/report-save.ts#L110)、[report-version-dialog.vue 278](../../src/views/features/integration/report/ui/report-version-dialog.vue#L278) | 核定合同 | 未证正式渲染、完整授权过滤与原产物身份 | 先取得正式运行合同，跨页过滤后核实际输出内容，不以目录保存签收 |
+| [03-07-08-02-03](#03-07-08-02-03) 交付与再访问 | 有报表元数据保存和通用文件核验两个接点。[report-save.ts 136](../../src/views/features/integration/report/ui/report-save.ts#L136)、[file-resource-adapter.ts 793](../../packages/spark-data/src/query/file-resource-adapter.ts#L793) | 补齐功能 | 尚缺从生成任务到可重新访问产物的联合凭据 | 按原生成任务记录产物版本，接收方独立打开，撤权后再次核验 |
 
 第 1014 批（03-07-08-02-01，模板选择的目录前提）。[模型选择](../../src/views/features/integration/report/ui/report-model-dialog.vue#L63)从报表头固定可读应用归属、原启用版本、同一报表版本键集合，保留两侧独立修正模型的能力。确认前复核原版本和当前查询中选定的空间。提交范围仅含报表头及启用版本实际变更的空间字段。目录归属不授予应用使用权，也不证明空间可供模板运行。
 

@@ -17,15 +17,25 @@ import { LowcodeDataSpaceModelRenameTools } from '../../model-source/rename/mode
 
 /** 核对原场景及绑定目标，提供解除引用后的重新装配能力。 */
 export type DesignSessionBindingRemovalHost = Readonly<{
+  /** 核对当前对象仍由发起操作的实例持有。 */
   assertOwner(): void
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 承载设计元数据的空间，独立于被设计的目标空间。 */
   metadataDataSet: SparkData.DataSet
+  /** 各设计委托共享的会话状态，记录当前目标和编辑进度。 */
   state: DesignSessionState
+  /** 用于读取并维护命名视图声明的元数据视图。 */
   viewMetadata: LowcodeDataSpaceViewMetadata
+  /** 用于维护模型间显式关系的元数据视图。 */
   relationMetadata: LowcodeDataSpaceRelationMetadata
+  /** 用于维护视图间级联声明的元数据视图。 */
   cascadeMetadata: LowcodeDataSpaceCascadeMetadata
+  /** 本次设计操作使用的工作区与装配选项。 */
   options: ViewDesignOptions
+  /** 缺少有效视图状态时中止操作。 */
   requireViewState(): PageDataSpaceViewState
+  /** 按场景声明装配数据表和命名视图。 */
   assemble(config: Parameters<ViewDesignOptions['assemble']>[0]): Promise<LowcodeDataSpaceAssembly>
 }>
 

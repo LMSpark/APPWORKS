@@ -9,5 +9,6 @@ import type { DataTable } from '../../data-table'
 
 /** 视图订阅宿主：由 DataSet 的懒 getter 以闭包对象构造；`tables` 会被整体替换，故每次调用即时读取。 */
 export type DataSetSubscriptionHost = Readonly<{
+  /** 列出当前空间中的表实例。 */
   readonly getTables: () => Record<string, DataTable>
 }>

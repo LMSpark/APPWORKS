@@ -9,13 +9,36 @@ import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../../revision-s
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
 /** 按配置种类、业务键及适用范围定位一个配置指针。 */
-type Scope=Readonly<{kind:string;key:string;scopeId:string}>
+type Scope=Readonly<{
+  /** 区分本次判断所依据的业务对象类型。 */
+  kind:string;
+  /** 在本次操作范围内匹配业务对象的键。 */
+  key:string;
+  /** 在原登记中定位适用范围的标识。 */
+  scopeId:string
+}>
 /** 不可变配置版本的编号及其内容摘要。 */
-type Version=Readonly<{versionId:string;digest:string}>
+type Version=Readonly<{
+  /** 定位原始对象的特定版本。 */
+  versionId:string;
+  /** 核对目标内容是否与原记录一致的摘要。 */
+  digest:string
+}>
 /** 启用决定提供候选编审证明，停用决定提供原版、范围和生效时刻。 */
-type Decision=Scope&Readonly<{decisionRef:string;authorityRef:string;assertCurrent:()=>void}>&(
- Readonly<{action:'ENABLE';candidate:Version;typeCheckRef:string;closureCheckRef:string;reviewRef:string}>|
- Readonly<{action:'DISABLE';original:Version;effectiveAt:string;stopScope:'NEW_SELECTION'|'UNEXECUTED'}>
+type Decision=Scope&Readonly<{
+  /** 定位本次操作所依据的正式决定。 */
+  decisionRef:string;
+  /** 指向应独立核验的授权依据，仅持有引用不能放行。 */
+  authorityRef:string;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>&(
+ Readonly<{
+   /** 本次明确要求执行的业务动作。 */
+   action:'ENABLE';candidate:Version;typeCheckRef:string;closureCheckRef:string;reviewRef:string}>|
+ Readonly<{
+   /** 本次明确要求执行的业务动作。 */
+   action:'DISABLE';original:Version;effectiveAt:string;stopScope:'NEW_SELECTION'|'UNEXECUTED'}>
 )
 const digest=(value:string)=>/^[a-f0-9]{64}$/u.test(value)
 
@@ -77,5 +100,11 @@ export async function prepareConfigurationRelease(scope:Scope,input:Readonly<{
   version:Object.freeze({versionId:version.versionId,digest:version.digest}),...change})
  const requestDigest=await hashCanonicalSnapshotText(canonicalSnapshotValue(['spark-bid.configuration-release/1',record]))
  decision.assertCurrent()
- return Object.freeze({record,requestDigest,assertCurrent:()=>decision.assertCurrent()})
+ return Object.freeze({
+   /** 本次决策所依据的原始业务记录。 */
+   record,
+   /** 用于确认核验对象与原请求内容一致的摘要。 */
+   requestDigest,
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>decision.assertCurrent()})
 }

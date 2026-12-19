@@ -11,7 +11,12 @@ import {EXCEL_TRANSFORM_ROW_SHAPES,excelTransformEnumValue} from './definition'
 import {visitExcelTransformExpression} from './expression'
 import {validateExcelTransformRule} from './validation'
 /** 同一时点两种执行方向的真实初始字段。 */
-export type ExcelTransformReferenceFields=Readonly<{IMPORT:readonly string[];EXPORT:readonly string[]}>
+export type ExcelTransformReferenceFields=Readonly<{
+  /** 导入时绑定的资源标识。 */
+  IMPORT:readonly string[];
+  /** 导出时绑定的资源标识。 */
+  EXPORT:readonly string[]
+}>
 /** 正式规则批次的变更前后投影，不含编辑或查询owner。 */
 export type ExcelTransformReferenceTransition = Readonly<{
  /** 两种执行方向各自的正式初始字段。 */

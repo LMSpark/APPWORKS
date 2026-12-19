@@ -10,7 +10,9 @@ export type BlueprintLedgerRowId = string | number
 
 /** 暂存原绑定快照时禁止再次应用编辑行。 */
 type BlueprintLedgerStageOptions = Readonly<{
+  /** 保留修改前的场景绑定供异常恢复。 */
   originalDataSpaceBindings: Map<BlueprintLedgerRowId, string | null>
+  /** 是否将仍在编辑的补丁纳入本次保存。 */
   applyEditingRows: false
 }>
 
@@ -22,13 +24,16 @@ export class BlueprintUnconfirmedLedger {
   /** 批量暂存回滚未确认：保存与取消必须先清理原目标。 */
   #stageBlocked = false
 
+  /** 用于精确回读本批操作目标的行键。 */
   get ids(): BlueprintLedgerRowId[] {return this.#ids}
 
+  /** 按原行保存待核验的修改明细。 */
   get patches(): ReadonlyMap<BlueprintLedgerRowId, Record<string, unknown>> {return this.#patches}
 
   /** 原 DataSet 提交的暂存选项，核验时必须保持一致。 */
   get applyEditingRows(): false | undefined {return this.#options?.applyEditingRows}
 
+  /** 标记当前是否因待核验提交而暂停暂存。 */
   get stageBlocked(): boolean {return this.#stageBlocked}
 
   /** 字段待回读时，保留该原查询已确认的空间身份。 */
@@ -60,7 +65,9 @@ export class BlueprintUnconfirmedLedger {
     this.#options?.originalDataSpaceBindings.delete(id)
   }
 
+  /** 阻止新草稿覆盖原提交依据。 */
   blockStage(): void {this.#stageBlocked = true}
 
+  /** 在核实原结果后恢复暂存。 */
   releaseStageBlock(): void {this.#stageBlocked = false}
 }

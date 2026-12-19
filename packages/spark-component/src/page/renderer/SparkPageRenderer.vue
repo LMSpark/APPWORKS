@@ -55,20 +55,39 @@ const logger = Logger('SparkPageRenderer')
 /** 页面调用失败所处阶段，区分装载、脚本编译、初始化、函数执行和渲染。 */
 type PageRuntimeErrorPhase = 'load' | 'script-compile' | 'init' | 'script-function' | 'render'
 /** 当前页面运行失败诊断；包含阶段、工具身份和发生时间，不携带业务行或权限凭据。 */
-type PageRuntimeErrorPayload = { phase: PageRuntimeErrorPhase; message: string; pageId: string; at: string }
+type PageRuntimeErrorPayload = {
+  /** 定位出错的页面加载或运行阶段。 */
+  phase: PageRuntimeErrorPhase;
+  /** 供宿主展示的错误说明。 */
+  message: string;
+  /** 发生异常的页面工具标识。 */
+  pageId: string;
+  /** 记录运行时错误发生的时间。 */
+  at: string
+}
 /** 渲染器调用输入；运行实例与路由快照必须由宿主提供，回调用于装载和错误呈现。 */
 type Props = {
+ /** 本次页面调用持有的独立运行实例。 */
  pageRuntime: PageRuntime
+ /** 页面运行时按实例注入的宿主能力。 */
  host?: NonNullable<Parameters<typeof buildPageContext>[0]['host']>
+ /** 本次调用解析使用的路由快照。 */
  routeSnapshot: PageRoute
+ /** 是否按当前实例隔离页面样式。 */
  enableCssScope?: boolean
  /** 原生宿主已按业务范围装配视图时，可关闭渲染器的自动查询与初始选择。 */
  autoLoad?: boolean
+ /** 注入页面提示的宿主实现。 */
  messageService?: PageServiceOverrides['messageService']
+ /** 注入需要用户确认时使用的交互实现。 */
  confirmService?: PageServiceOverrides['confirmService']
+ /** 装载工具文件前按页面标识调用。 */
  beforeLoad?: (pageId: string) => void | Promise<void>
+ /** 工具定义装载完成后交给调用方处理。 */
  afterLoad?: (state: PageToolDefinition) => void | Promise<void>
+ /** 向调用方报告页面异常。 */
  onError?: (error: Error) => void
+ /** 按阶段和页面身份上报运行时错误。 */
  onRuntimeError?: (payload: PageRuntimeErrorPayload) => void
 }
 // 缓存标签停用只结束本次交互，保留页面草稿和已发请求的归属。

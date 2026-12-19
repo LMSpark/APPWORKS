@@ -105,6 +105,7 @@ async function checkConnector(input:ConnectorCheck){
 }
 /** 只编排当前正式连接器视图；新增先形成可取消草稿，保存由显式命令触发。 */
 export class WorkflowConnectors{
+ /** 在当前条件组中新增条件。 */
  static async add(ds:DataSet,workflowId:string,edge:Readonly<{source:string|number;target:string|number}>):Promise<string>{
   const {edges}=validate({ds,workflowId,edge})
   if(edges.hasUnconfirmedSave||edges.hasEditingChanges()||edges.dirtyTracking.hasPendingChanges())throw Error('请先处理原连线修改或未知提交')
@@ -115,6 +116,7 @@ export class WorkflowConnectors{
   if(!row||typeof id!=='string'||read(edges,row,'workflow_id')!==workflowId)throw Error('新增连线未获得当前流程正式身份')
   scope(ds,workflowId);edges.setCurrentRow(row);return id
  }
+ /** 向本次资源执行方提交已捕获的修改。 */
  static async save(ds:DataSet,workflowId:string,edgeId:string):ReturnType<DataSet['saveChanges']>{
   const {edges,nodes}=scope(ds,workflowId)
   if(edges.hasUnconfirmedSave){await settleWorkflowSave(edges,edgeId);return {success:true}}

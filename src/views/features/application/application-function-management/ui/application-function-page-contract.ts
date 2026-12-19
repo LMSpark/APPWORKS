@@ -9,10 +9,15 @@ import type {BlueprintWorkspaceDataView} from '@/platform-adapters/project/bluep
 
 /** 一条经严格校验的 AI 蓝图节点草案（树下一级节点或当前节点表单回填）。 */
 export type BlueprintAiDraft = Readonly<{
+  /** 蓝图节点投影到导航时的标题。 */
   navigationTitle: string
+  /** 节点声明的业务能力名称。 */
   capabilityName: string
+  /** 蓝图能力的职责说明。 */
   description: string
+  /** 区分待处理的蓝图节点或创建步骤。 */
   kind: string
+  /** 当前能力的交付进度。 */
   deliveryStatus: string
 }>
 

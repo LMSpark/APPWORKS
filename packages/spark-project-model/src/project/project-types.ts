@@ -20,29 +20,41 @@ export type ProjectBlueprintDirtyScope = 'node' | 'root'
 /** Project Blueprint Event 的事件载荷。 */
 export type ProjectBlueprintEvent =
   | {
+      /** 标识蓝图发生变更的通知。 */
       type: 'blueprint.changed'
+      /** 标识蓝图所属应用，区别于页面与节点标识。 */
       projectId: string
+      /** 识别同一对象的不同修订，防止过期结果覆盖新内容。 */
       revision: number
       scope: ProjectBlueprintDirtyScope
       nodeId?: string
     }
   | {
+      /** 标识蓝图发生变更的通知。 */
       type: 'selection.changed'
+      /** 标识蓝图所属应用，区别于页面与节点标识。 */
       projectId: string
+      /** 识别同一对象的不同修订，防止过期结果覆盖新内容。 */
       revision: number
       nodeId: string | null
       pageId: string | null
     }
   | {
+      /** 标识蓝图发生变更的通知。 */
       type: 'page.file.changed'
+      /** 标识蓝图所属应用，区别于页面与节点标识。 */
       projectId: string
+      /** 识别同一对象的不同修订，防止过期结果覆盖新内容。 */
       revision: number
       pageId: string
       fileName: PageToolFileName
     }
   | {
+      /** 标识蓝图发生变更的通知。 */
       type: 'runtime.changed'
+      /** 标识蓝图所属应用，区别于页面与节点标识。 */
       projectId: string
+      /** 识别同一对象的不同修订，防止过期结果覆盖新内容。 */
       revision: number
       pageId?: string
     }
@@ -138,12 +150,14 @@ export type ProjectPlanningCompletionInput = Readonly<{
 
 /** 项目策划完成动作结果；失败结果会回灌给 LLM 继续补查/补执行。 */
 export type ProjectPlanningCompletionResult = Readonly<{
+  /** 说明策划完整性检查是否通过。 */
   ok: true
   completed: true
   summary: string
   nodeCount: number
   blueprintKinds: readonly ProjectBlueprintNodeKind[]
 }> | Readonly<{
+  /** 说明策划完整性检查是否通过。 */
   ok: false
   code: string
   msg: string

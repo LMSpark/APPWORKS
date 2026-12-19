@@ -34,7 +34,7 @@
 
 工单登记、查询、分派和接单均能回到同一原对象。另核两家企业同键工单隔离。
 
-第 1216 批（03，应用合并验收，本地通过）。沿用第 1021 批的 177 个叶节点归属，合验第 1149～1215 批变化。保留[第 1201 批正式行身份](03-04-05-data-space.md#03-04-05-03)限制，[表格事件](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L584)剥离 Vue 代理后传给应用，恢复 Excel 导入目标、引用选择和编码设计。沿用[第 1199 批预检](03-04-05-02-data-execution.md#03-04-05-02-04)，[非有限数错误](../../packages/spark-data/src/strategies/query-save/query-save-capture-delegate.ts#L288)定位到表、视图和字段。回归及构建见[实施台账](../data-space-retirement-ledger.md)。下表正式交接条件未变，工单和标书仍待各自获准样本及真实服务回执。
+第 1216 批（03，应用合并验收，本地通过）。沿用第 1021 批的 177 个叶节点归属，合验第 1149～1215 批变化。保留[第 1201 批正式行身份](03-04-05-data-space.md#03-04-05-03)限制，[表格事件](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L584)剥离 Vue 代理后传给应用，恢复 Excel 导入目标、引用选择和编码设计。沿用[第 1199 批预检](03-04-05-02-data-execution.md#03-04-05-02-04)，[非有限数错误](../../packages/spark-data/src/strategies/query-save/query-save-capture-delegate.ts#L300)定位到表、视图和字段。回归及构建见[实施台账](../data-space-retirement-ledger.md)。下表正式交接条件未变，工单和标书仍待各自获准样本及真实服务回执。
 
 ### 第 1021 批应用层反向审核
 

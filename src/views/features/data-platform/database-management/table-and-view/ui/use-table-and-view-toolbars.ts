@@ -21,14 +21,23 @@ import type {TableAndViewState} from './use-table-and-view-state'
 
 /** 工具栏簇输入：共享页面状态与各前序簇（只读取其操作与判定）。 */
 export type TableAndViewToolbarsOptions = Readonly<{
+  /** 数据库目录与当前编辑目标共享的页面状态。 */
   state: TableAndViewState
+  /** 基于当前选择执行的目录操作。 */
   action: TableAndViewAction
+  /** 把已读目录状态映射为页面展示内容。 */
   projection: TableAndViewProjection
+  /** 按当前选择重新装载目录。 */
   refresh: TableAndViewRefresh
+  /** 标识当前选中对象及其切换状态。 */
   selection: TableAndViewSelection
+  /** 负责数据库对象登记和回读的操作集合。 */
   register: TableAndViewRegister
+  /** 当前目录中按类型组织的数据库对象。 */
   objects: TableAndViewObjects
+  /** 提供关联条件的编辑和验证能力。 */
   relation: TableAndViewRelation
+  /** 处理所选数据库对象的设计修改。 */
   design: TableAndViewDesign
 }>
 
@@ -204,8 +213,24 @@ export function useTableAndViewToolbars(options: TableAndViewToolbarsOptions) {
   const designFieldToolbar = computed<RToolbarProps>(() => buildDesignFieldToolbar(true))
   const tableDesignFieldToolbar = computed<RToolbarProps>(() => buildDesignFieldToolbar(false))
   return {
-    relationToolbar, viewPreviewToolbar, workflowToolbar, dbToolbar, tableToolbar, viewToolbar, childToolbar,
-    designFieldToolbar, tableDesignFieldToolbar,
+    /** 为资源关系提供当前可用的操作入口。 */
+    relationToolbar,
+      /** 为视图预览提供当前可用的操作入口。 */
+      viewPreviewToolbar,
+      /** 为关联流程提供当前可用的操作入口。 */
+      workflowToolbar,
+      /** 为数据库目录提供当前可用的操作入口。 */
+      dbToolbar,
+      /** 为数据表提供当前可用的操作入口。 */
+      tableToolbar,
+      /** 为数据库视图提供当前可用的操作入口。 */
+      viewToolbar,
+      /** 为下级对象提供当前可用的操作入口。 */
+      childToolbar,
+    /** 为设计字段提供当前可用的操作入口。 */
+    designFieldToolbar,
+      /** 为表设计字段提供当前可用的操作入口。 */
+      tableDesignFieldToolbar,
   }
 }
 

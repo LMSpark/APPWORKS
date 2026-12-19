@@ -21,6 +21,7 @@ import { captureDetachedCreateDrafts, discardDetachedCreateDrafts, hasDetachedCr
 type DiscardPendingHost = Readonly<{
   /** 视图自身；委托只经它访问公开成员（events、mutation、hasUnconfirmedSave 等）。 */
   readonly getView: () => DataView
+  /** 核对视图生命周期，实例已释放则中止。 */
   readonly checkDestroyed: () => void
   /** 对应 `#queryExecutor` 是否存在；丢弃只需要“有原 owner”，不使用 owner 本身。 */
   readonly hasQueryExecutor: () => boolean
@@ -30,12 +31,19 @@ type DiscardPendingHost = Readonly<{
   readonly hasPendingTrackedChanges: () => boolean | undefined
   /** 对应 `_mutatingCount`。 */
   readonly getMutatingCount: () => number
+  /** 保存尚在编辑的行及其补丁。 */
   readonly editingRows: () => EditingRowsDelegate
+  /** 跟踪基线与当前修改间的差异。 */
   readonly dirtyTracking: () => DirtyTrackingDelegate
+  /** 按列声明更新行内计算值。 */
   readonly applyComputedColumns: (rows: DataRow[]) => void
+  /** 撤销新行时清除显式身份记录。 */
   readonly forgetExplicitNewRowId: (id: string | number) => void
+  /** 清除子行对应的新增父行依据。 */
   readonly forgetChildCreateParent: (id: string | number) => void
+  /** 从当前行集同步树管理器。 */
   readonly syncTreeManagerFromRows: () => void
+  /** 发布本次编辑状态变化。 */
   readonly emitEditingChanged: () => void
 }>
 

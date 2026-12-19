@@ -9,11 +9,15 @@ import type {DataRow, QueryParams} from '../../../types'
 import type {DataSpaceQueryContext} from '../query/query-context'
 /** 只读分页来源适配；回执未报告总数时，下一页须由来源实际探测确认；报告总数时省略nextPageAvailable。结果必须来自本次read能力。 */
 export type DataSpaceModelReadAdapter=Readonly<{
+ /** 标明适配器按页提供只读结果。 */
  kind:'paged-read'
+ /** 按绑定的模型与分页参数取得当前页。 */
  execute(input:Readonly<{view:DataView;params:Readonly<QueryParams>;read:(params:QueryParams)=>Promise<DataSpaceQueryContext>}>):Promise<Readonly<{result:DataSpaceQueryContext;nextPageAvailable?:boolean}>>
 }>
 /** 数组与服务适配互斥；命令模式不能通过普通查询入口执行。 */
 export type DataSpaceModelBindingOptions=Readonly<{
+ /** 描述数组行的解析方式。 */
  arrayRows?:readonly DataRow[]
+ /** 负责装载模型结果的读取适配器。 */
  adapter?:DataSpaceModelReadAdapter|Readonly<{kind:'command'}>
 }>

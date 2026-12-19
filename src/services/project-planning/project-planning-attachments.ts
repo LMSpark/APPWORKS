@@ -6,17 +6,25 @@
  */
 
 export type ProjectPlanningAttachmentUploadResult = Readonly<{
+  /** 关联策划输入与原附件的引用。 */
   planningAttachmentRef: string
+  /** 上传前的附件名称。 */
   originalFilename: string
+  /** 描述附件媒体类型的声明。 */
   contentType?: string
+  /** 以字节计量的附件大小。 */
   sizeBytes: number
+  /** 附件记录建立的时间。 */
   createdAt?: string
+  /** 附件最近变更时间。 */
   updatedAt?: string
 }>
 
 /** 指定目标项目和本地文件的上传意图，当前入口拒绝派发。 */
 export type UploadProjectPlanningAttachmentCommand = Readonly<{
+  /** 定位本次业务所属的应用，不能替代认证租户。 */
   projectId: string
+  /** 本次实际提交的策划附件。 */
   file: File
 }>
 

@@ -54,11 +54,20 @@ export async function settleWorkflowSave(view:DataView,id?:string|number):Promis
 
 /** 一次多视图保存的发起入口。模型可供多个节点共用，不能单独标识原操作。 */
 type WorkflowBatch=Readonly<{
+ /** 当前调用装配的空间实例，按表和视图定位数据。 */
  dataSet:DataSet
+ /** 定位当前执行或设计所依据的工作流定义。 */
  workflowId:string
+ /** 标识当前编码或流程图中的目标节点。 */
  nodeId:string
+ /** 本次操作按职责分别使用的视图集合。 */
  views:readonly DataView[]
-}> & (Readonly<{kind:'start'}>|Readonly<{kind:'query'|'operation';modelId:string}>)
+}> & (Readonly<{
+  /** 标明本次引用或变更所属的资源类别。 */
+  kind:'start'
+}>|Readonly<{
+  /** 标明本次引用或变更所属的资源类别。 */
+  kind:'query'|'operation';modelId:string}>)
 
 /** 只记发起方和批次号，原始行键、变更及回执由 DataSet 日志持有。 */
 const batches=new WeakMap<DataSet,{batchId:string;owner:WorkflowBatch}>()

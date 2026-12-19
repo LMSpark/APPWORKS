@@ -19,22 +19,35 @@ type KeyChange = {
 
 /** 限定主键调整可检查的空间、模型和字段视图。 */
 export type PrimaryKeyScopeInput = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 定位正式模型，独立于显示名和场景内表键。 */
   modelId: string
+  /** 在当前设计范围内识别模型、字段或来源的名称。 */
   name: string
+  /** 用于定位模型声明并保留原查询的模型视图。 */
   models: DataView
+  /** 操作前确认原实例尚未释放或失效。 */
   assertLive: () => void
+  /** 当前主键配置关联的工作视图。 */
   workspace?: DataView | undefined
 }>
 
 /** 用目标模型与拟选名称准备主键标记差异，检查工作区是否有效。 */
 export type PrimaryKeyPrepareInput = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 定位正式模型，独立于显示名和场景内表键。 */
   modelId: string
+  /** 在当前设计范围内识别模型、字段或来源的名称。 */
   name: string
+  /** 操作前确认原实例尚未释放或失效。 */
   assertLive: () => void
+  /** 当前主键配置关联的工作视图。 */
   workspace?: DataView | undefined
 }>
 

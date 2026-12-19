@@ -9,7 +9,10 @@ import { isRequestError } from './guards.js'
 import type { HttpClientBase } from './HttpClientBase.js'
 import type { RequestConfig } from './types.js'
 
-/** `code` comes from AjaxResult.Code; zero denotes a local validation or protocol error. */
+/**
+ * `code` comes from AjaxResult.Code; zero denotes a local validation or protocol error.
+ * @property code 服务返回的业务码，零表示本地校验或协议错误。
+ */
 export class AjaxResultError extends Error {
   /** 保留服务拒绝码与说明，零值表示本地校验或协议异常。 */
   public constructor(

@@ -9,7 +9,12 @@ import {requireCurrentEnterpriseId} from '@/platform-adapters/tenant/enterprise-
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 
 /** 固定发布页原企业主键及其持续核验入口，企业归属不能替代个人许可。 */
-export type PublishedEnterpriseBinding=Readonly<{enterpriseId:string;assertCurrent:()=>void}>
+export type PublishedEnterpriseBinding=Readonly<{
+  /** 定位目标企业的正式标识，不能由企业名称推断。 */
+  enterpriseId:string;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 
 /** 企业身份只能来自本次认证会话；发布导航及后续绑定不得从 URL 覆盖。 */
 export function readPublishedEnterpriseOwner(assertCurrent:()=>void):PublishedEnterpriseBinding{

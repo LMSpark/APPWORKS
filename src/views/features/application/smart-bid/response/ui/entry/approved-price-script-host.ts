@@ -12,7 +12,10 @@ import {readRegisteredApprovedPrice} from '../../model/approved-price-reader'
 
 /** 宿主核定的编制范围、用途和费率条件。 */
 type Scope=Omit<Parameters<typeof readRegisteredApprovedPrice>[0],'runtime'>&Readonly<{
- purposeRef:string;rateOnly:boolean
+ /** 指向明确登记的业务用途。 */
+ purposeRef:string;
+   /** 标记该报价是否仅按费率表达。 */
+   rateOnly:boolean
 }>
 
 /** 页面只指定批准号及版本，准用用途与费率路径由本轮已核依据确定。 */

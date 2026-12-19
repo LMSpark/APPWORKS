@@ -7,13 +7,40 @@
 import {snapshotReferenceIdentity as identity} from '../references/snapshot-reference-values'
 
 /** 按项目、标段、主体、渠道、试次及原请求摘要限定的恢复范围。 */
-type Scope=Readonly<{projectId:string;lotId:string;subjectId:string;channelId:string;attemptRef:string;requestDigest:string}>
+type Scope=Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 区分同一项目不同标段的范围。 */
+    lotId:string;
+    /** 定位本次决定或责任所涉及的主体。 */
+    subjectId:string;
+    /** 标识提交或接收记录所使用的渠道。 */
+    channelId:string;
+    /** 按原始尝试关联请求、回执和后续核验。 */
+    attemptRef:string;
+  /** 用于确认核验对象与原请求内容一致的摘要。 */
+  requestDigest:string
+}>
 /** 同一试次的上传、实发、撤回或权威未执行记录。 */
-type Event=Scope&Readonly<{eventRef:string;assertCurrent:()=>void}>&(
- Readonly<{kind:'UPLOADED';fileVersionId:string}>|
- Readonly<{kind:'DISPATCHED';actualObjectRef:string;uploadEventRef?:string}>|
- Readonly<{kind:'WITHDRAWAL_SENT';targetAttemptRef:string}>|
- Readonly<{kind:'NOT_EXECUTED'}>
+type Event=Scope&Readonly<{
+  /** 定位本次处理所关联的原始事件。 */
+  eventRef:string;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>&(
+ Readonly<{
+   /** 区分本次判断所依据的业务对象类型。 */
+   kind:'UPLOADED';fileVersionId:string}>|
+ Readonly<{
+   /** 区分本次判断所依据的业务对象类型。 */
+   kind:'DISPATCHED';actualObjectRef:string;uploadEventRef?:string}>|
+ Readonly<{
+   /** 区分本次判断所依据的业务对象类型。 */
+   kind:'WITHDRAWAL_SENT';targetAttemptRef:string}>|
+ Readonly<{
+   /** 区分本次判断所依据的业务对象类型。 */
+   kind:'NOT_EXECUTED'
+ }>
 )
 
 /** 留存逐笔可读线索。冲突时不得从这些线索推断唯一结果或重新派发。 */

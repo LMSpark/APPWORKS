@@ -88,6 +88,7 @@ export class DimensionSourceEventEditor {
     return ['template_code', 'template_name', 'biz_category', 'priority', 'status', 'biz_no_field', 'biz_date_field', 'description']
   }
 
+  /** 检查是否还存在未提交的配置修改。 */
   hasDraft(): boolean {
     const id = this.#eventId
     return id !== undefined && changed(this.template, id)

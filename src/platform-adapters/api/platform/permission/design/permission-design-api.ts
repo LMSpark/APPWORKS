@@ -24,44 +24,76 @@ import {
 
 /** 功能标签节点；对应 _Base_FunctionNode。 */
 export type PermissionFeatureTag = Readonly<{
+  /** 唯一定位当前功能标签。 */
   tagId: string
+  /** 定位上级功能标签。 */
   parentId: string
+  /** 功能标签在配置中的可读名称。 */
   title: string
+  /** 目录或标签所附的用途说明。 */
   description: string
+  /** 区分正式对象的业务编码。 */
   code: string
+  /** 同一父级下的排列顺序。 */
   order: number
 }>
 
 /** 数据对象字段级策略；对应 Base_FunctionDetail。 */
 export type PermissionDataObjectPolicy = Readonly<{
+  /** 定位原数据对象策略的标识。 */
   policyId: string
+  /** 当前策略所属功能标签的标识。 */
   featureTagId: string
+  /** 关联策略或目录项所指向的资源名。 */
   resourceName: string
+  /** 限定对象策略所作用的数据库。 */
   databaseName: string
+  /** 配置为可读的字段范围。 */
   readableFields: readonly string[]
+  /** 配置为可编辑的字段范围。 */
   editableFields: readonly string[]
+  /** 按策略需要脱敏展示的字段。 */
   maskedFields: readonly string[]
+  /** 限定可查看记录的过滤条件。 */
   showFilter: string
+  /** 约束新增记录的配置条件。 */
   addFilter: string
+  /** 限定允许编辑记录的策略条件。 */
   editFilter: string
+  /** 限定允许删除记录的策略条件。 */
   deleteFilter: string
+  /** 保存时须核对的策略条件。 */
   saveFilter: string
 }>
 
 /** 组织范围；fixed-organization 或 business-field-organization 二选一，否则 unscoped。 */
 export type PermissionGrantOrganizationScope =
-  | Readonly<{ kind: 'unscoped' }>
-  | Readonly<{ kind: 'fixed-organization'; organizationId: string }>
-  | Readonly<{ kind: 'business-field-organization'; field: string }>
+  | Readonly<{
+    /** 区分授权主体范围或配置操作的类型。 */
+    kind: 'unscoped'
+  }>
+  | Readonly<{
+    /** 区分授权主体范围或配置操作的类型。 */
+    kind: 'fixed-organization'; organizationId: string }>
+  | Readonly<{
+    /** 区分授权主体范围或配置操作的类型。 */
+    kind: 'business-field-organization'; field: string }>
 
 /** 服务端对象授权配置；对应 FunctionNodeAuth，不派生前端角色或运行权限。 */
 export type PermissionObjectGrant = Readonly<{
+  /** 用于回读原授权关系的正式标识。 */
   grantId: string
+  /** 标识本次操作涉及的页面工具，独立于运行实例标识。 */
   pageId: string
+  /** 本条授权涉及的功能标签标识集合。 */
   featureTagIds: readonly string[]
+  /** 正式授权记录指向的主体集合。 */
   subjectIds: readonly string[]
+  /** 限定本条配置的组织范围。 */
   organizationScope: PermissionGrantOrganizationScope
+  /** 关联授权适用的业务对象。 */
   businessId: string
+  /** 标记该项授权配置是否启用。 */
   enabled: boolean
   /** 服务端 granttype 的数值；无效输入为 null，未识别码保留并记入 diagnostics。 */
   rawGrantType: number | null
@@ -69,10 +101,15 @@ export type PermissionObjectGrant = Readonly<{
 
 /** 权限设计态完整快照；作为 mutation 写前镜像与读回验收基准。 */
 export type PermissionDesignSnapshot = Readonly<{
+  /** 定位当前授权或运行快照所属的表单。 */
   formKey: string
+  /** 表单登记的功能标签集合。 */
   featureTags: readonly PermissionFeatureTag[]
+  /** 按功能标签关联的数据对象策略。 */
   dataObjectPolicies: readonly PermissionDataObjectPolicy[]
+  /** 需要逐项维护和核对的授权关系。 */
   grants: readonly PermissionObjectGrant[]
+  /** 记录配置解析或完整性检查中的问题。 */
   diagnostics: readonly string[]
 }>
 
@@ -149,6 +186,7 @@ export class PermissionDesignApi {
     this.reader = new PermissionDesignReader(http)
   }
 
+  /** 按参数字段从原行取得输入值。 */
   public async read(formKey: string): Promise<PermissionDesignSnapshot> {
     const normalizedFormKey = requiredPermissionText(formKey, 'formKey')
     const [featureTagRows, grantRows] = await Promise.all([
@@ -172,6 +210,7 @@ export class PermissionDesignApi {
     }
   }
 
+  /** 按当前配置和维护许可准备待提交变更。 */
   public prepareMutation(input: PermissionDesignMutationInput): PermissionDesignMutationCommand {
     return preparePermissionDesignMutation(input)
   }

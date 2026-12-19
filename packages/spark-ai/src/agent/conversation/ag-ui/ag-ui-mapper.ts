@@ -301,24 +301,43 @@ function eventMetadataFields(metadata: SparkAgUiEventMetadata): SparkAgUiEventMe
 }
 
 export const sparkAgUi = Object.freeze({
+  /** 将业务事件封装成具名自定义事件。 */
   createSparkAgUiCustomEvent,
+  /** 标记本次推理事件序列结束。 */
   createSparkAgUiReasoningEndEvent,
+  /** 为指定推理消息追加增量内容。 */
   createSparkAgUiReasoningMessageContentEvent,
+  /** 标记对应推理消息的内容已结束。 */
   createSparkAgUiReasoningMessageEndEvent,
+  /** 建立接收后续增量的推理消息。 */
   createSparkAgUiReasoningMessageStartEvent,
+  /** 标记本轮推理事件序列开始。 */
   createSparkAgUiReasoningStartEvent,
+  /** 将本次运行错误转为终止事件。 */
   createSparkAgUiRunErrorEvent,
+  /** 发出本轮运行正常结束的事件。 */
   createSparkAgUiRunFinishedEvent,
+  /** 用会话与运行标识建立本轮事件起点。 */
   createSparkAgUiRunStartedEvent,
+  /** 将流式业务通知映射为自定义事件。 */
   createSparkAgUiStreamCustomEvent,
+  /** 将增量正文关联到已开始的文本消息。 */
   createSparkAgUiTextMessageContentEvent,
+  /** 结束指定文本消息的增量接收。 */
   createSparkAgUiTextMessageEndEvent,
+  /** 标记一条新文本消息的起点。 */
   createSparkAgUiTextMessageStartEvent,
+  /** 按发生顺序投影一次工具调用的相关事件。 */
   createSparkAgUiToolCallEvents,
+  /** 将事件载荷转换为协议可传输的文本。 */
   stringifySparkAgUiPayload,
+  /** 生成串联同一助手消息各段内容的标识。 */
   toSparkAgUiAssistantMessageId,
+  /** 为推理消息生成区别于正文的标识。 */
   toSparkAgUiReasoningMessageId,
+  /** 将单个工具声明转换为协议使用的工具描述。 */
   toSparkAgUiTool,
+  /** 批量投影本次运行可用的工具声明。 */
   toSparkAgUiTools,
 })
 

@@ -30,9 +30,13 @@ import type {TableAndViewObjectKind, TableAndViewState} from './use-table-and-vi
 
 /** 注册簇输入：共享页面状态、操作包装、投影与页面存活读取（卸载后迟到结果不得再写入）。 */
 export type TableAndViewRegisterOptions = Readonly<{
+  /** 数据库目录与当前编辑目标共享的页面状态。 */
   state: TableAndViewState
+  /** 基于当前选择执行的目录操作。 */
   action: TableAndViewAction
+  /** 把已读目录状态映射为页面展示内容。 */
   projection: TableAndViewProjection
+  /** 检查当前目录实例是否仍有效。 */
   isActive: () => boolean
 }>
 
@@ -150,7 +154,17 @@ export function useTableAndViewRegister(options: TableAndViewRegisterOptions) {
     }, '已取消未提交注册项')
   }
   return {
-    openObjectRegister, closeObjectRegister, loadObjectRegisterList, confirmObjectRegister, verifyObjectRegister,
+    /** 打开所选对象类别的登记工作区。 */
+    openObjectRegister,
+      /** 核对未决操作后关闭对象登记。 */
+      closeObjectRegister,
+      /** 装载当前数据库可登记的对象集合。 */
+      loadObjectRegisterList,
+      /** 按当前选择提交对象登记。 */
+      confirmObjectRegister,
+      /** 按原登记目标核对提交结果。 */
+      verifyObjectRegister,
+    /** 撤回尚未提交的登记项。 */
     discardPendingObjectRegister,
   }
 }

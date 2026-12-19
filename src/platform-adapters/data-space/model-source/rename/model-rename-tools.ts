@@ -11,21 +11,33 @@ import type {ModelNameChange} from './model-rename-references'
 
 /** 约束工具引用核对所用的空间和元数据实例。 */
 export type ModelRenameToolsScopeInput = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 本次改写前用于校验的值。 */
   before: string
+  /** 应用本次改写后预期的值。 */
   after: string
+  /** 操作前确认原实例尚未释放或失效。 */
   assertLive: () => void
+  /** 需要核对输出及下游引用的字段名集合。 */
   fieldNames: ReadonlyMap<string, string>
 }>
 
 /** 指定改名前后名称和字段范围，读取工具时复核原工作区。 */
 export type ModelRenameToolsPrepareInput = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 本次改写前用于校验的值。 */
   before: string
+  /** 应用本次改写后预期的值。 */
   after: string
+  /** 操作前确认原实例尚未释放或失效。 */
   assertLive: () => void
+  /** 需要核对输出及下游引用的字段名集合。 */
   fieldNames?: ReadonlyMap<string, string>
 }>
 

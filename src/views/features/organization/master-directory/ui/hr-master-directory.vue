@@ -45,7 +45,12 @@ import OrganizationRecordEditor from './organization-record-editor.vue'
 import type {OrganizationRecordEditField, OrganizationRecordEditorSpec} from './organization-record-editor.props'
 
 /** 主档目录和详情使用的正式字段名与显示标题。 */
-type DirectoryField = Readonly<{name: string; label: string}>
+type DirectoryField = Readonly<{
+  /** 原始记录中读取或写入的字段名称。 */
+  name: string;
+  /** 面向用户展示的字段或业务对象名称。 */
+  label: string
+}>
 const props = defineProps<{
   entryPath: string
   title: string

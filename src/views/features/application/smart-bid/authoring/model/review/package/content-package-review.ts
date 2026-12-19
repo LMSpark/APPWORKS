@@ -12,12 +12,29 @@ import {readRegisteredDeliveryFreeze} from './content-delivery-freeze-reader'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readRegisteredSubmissionZipSource} from './content-submission-package-reader'
 
-/** 交给成员比较的预期清单与实包成员输入。 */
+/**
+ * 交给成员比较的预期清单与实包成员输入。
+ * @property expected 按原记录应当匹配的预期内容。
+ * @property packed 本次核对使用的实际装包内容。
+ * @property observed 从目标实际读取或检查得到的内容。
+ */
 type Members=Parameters<typeof compareSubmissionPackageMembers>[0]
 /** 为原包核验提供授权字节及成员枚举依据。 */
 type PackageSource=Readonly<{
- projectId:string;packageId:string;packageHash:string;expected:Members['expected'];packed:Members['packed']
- reopen:()=>Promise<ArrayBuffer>;assertCurrent:()=>void
+ /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+ projectId:string;
+   /** 定位本次组包或递交针对的交付包。 */
+   packageId:string;
+   /** 用于确认交付包内容未变化的摘要。 */
+   packageHash:string;
+   /** 按原记录应当匹配的预期内容。 */
+   expected:Members['expected'];
+   /** 本次核对使用的实际装包内容。 */
+   packed:Members['packed']
+ /** 以原目标身份重新打开检查材料。 */
+ reopen:()=>Promise<ArrayBuffer>;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 
 /** 从原冻结请求出发核包，保留未知或终结未生效的查询状态。 */
@@ -86,5 +103,13 @@ export async function readSubmissionPackageMembers(source:PackageSource,
  })))
  source.assertCurrent()
  const result=compareSubmissionPackageMembers({expected,packed,observed})
- return Object.freeze({projectId,packageId,packageHash,...result,assertCurrent:()=>source.assertCurrent()})
+ return Object.freeze({
+   /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+   projectId,
+     /** 定位本次组包或递交针对的交付包。 */
+     packageId,
+     /** 用于确认交付包内容未变化的摘要。 */
+     packageHash,...result,
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>source.assertCurrent()})
 }

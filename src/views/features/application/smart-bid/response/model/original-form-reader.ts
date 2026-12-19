@@ -12,7 +12,14 @@ import {originalRegistrationView,readOriginalRegistrationView} from '../../autho
 import {snapshotReferenceFields,snapshotReferenceIdentity as identity,visitSnapshotReferences}
  from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 
-/** 指定项目与原表版本下的填写方和字段映射。 */
+/**
+ * 指定项目与原表版本下的填写方和字段映射。
+ * @property projectId 定位本次投标业务项目，独立于承载页面的应用标识。
+ * @property formRef 定位本次填报使用的原表单。
+ * @property formVersion 锁定当前表单所采用的模板版本。
+ * @property fillerRef 标识承担该项填写工作的主体。
+ * @property mappings 声明各来源与目标间的对应关系。
+ */
 type FormInput=Parameters<typeof mapOriginalForm>[1]
 /** 从原始记录定位的表单引用及单元格信息。 */
 type FormFields=Pick<Parameters<typeof mapOriginalForm>[0],'formRef'|'cells'>

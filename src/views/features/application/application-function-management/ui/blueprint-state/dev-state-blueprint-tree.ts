@@ -11,15 +11,25 @@ import type { ExternalDataViewSession } from './dev-state-shared'
 
 /** 绑定当前编辑器、树投影与外部视图会话，供加载和移动节点时核对。 */
 export type DevStateBlueprintTreeContext = Readonly<{
+  /** 当前蓝图是否有未提交的修改。 */
   blueprintDirty: ComputedRef<boolean>
+  /** 跟踪已接入当前编辑器的外部视图会话。 */
   externalDataViewSessions: Set<ExternalDataViewSession>
+  /** 用于识别外接视图的变更轮次。 */
   externalDataViewRevision: Ref<number>
+  /** 区分当前项目工作区的执行范围。 */
   currentScopeKey: () => string
+  /** 持有当前蓝图稿件及选择状态的编辑器。 */
   currentEditor: ShallowRef<ProjectBlueprintDomain.ProjectWorkspace>
+  /** 当前项目工作区的修订号。 */
   projectRevision: Ref<number>
+  /** 记录无法取得蓝图树的执行域。 */
   blueprintTreeUnavailableScope: Ref<string>
+  /** 承载本次设计的项目蓝图。 */
   project: ProjectBlueprintDomain.ProjectBlueprint
+  /** 按当前应用与会话装载蓝图工作视图。 */
   loadBlueprintWorkspaceDataView: () => Promise<BlueprintWorkspaceDataView>
+  /** 通知工作区外接视图的编辑状态已变化。 */
   notifyExternalDataViewChanged: () => void
 }>
 

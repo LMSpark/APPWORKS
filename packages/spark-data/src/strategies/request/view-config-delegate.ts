@@ -26,14 +26,23 @@ type ViewConfigHost = Readonly<{
   readonly getQueryExecutor: () => DataViewQueryExecutor | undefined
   /** 写入 `appliedScopeFilter`：视图配置给出的常驻范围，不经 setFilter 替换。 */
   readonly setAppliedScopeFilter: (scope: DataViewFilter) => void
+  /** 解析视图传入的筛选条件。 */
   readonly parseFilter: (input: unknown) => DataViewFilter
+  /** 判断当前条件能否直接同步匹配。 */
   readonly shouldApplySynchronousLocalFilter: () => boolean
+  /** 判断是否需要对静态本地记录筛选。 */
   readonly shouldApplyStaticLocalFilter: () => boolean
+  /** 提交查询前检查远端过滤所引用的字段。 */
   readonly validateRemoteFilterFields: (tree: DataViewFilterTree) => void
+  /** 在条件变化后同步静态筛选结果。 */
   readonly syncStaticLocalFilterRows: () => void
+  /** 合并查询范围与当前视图的筛选条件。 */
   readonly mergeRemoteFilters: (cascade: DataViewFilterTree | undefined, user: DataViewFilterTree | undefined) => DataViewFilterTree | undefined
+  /** 用新配置替换当前层级规则。 */
   readonly replaceTreeConfig: (treeConfig: TreeConfig) => void
+  /** 按当前列定义重建查找索引。 */
   readonly rebuildColumnMap: () => void
+  /** 通知视图配置已变化。 */
   readonly emitConfigChanged: () => void
 }>
 
@@ -52,6 +61,7 @@ export class ViewConfigDelegate {
     this.host.emitConfigChanged()
   }
 
+  /** 合并表查询参数和视图默认值。 */
   withViewQueryDefaults(params: QueryParams): QueryParams {
     const view = this.view
     params.viewId ??= view.viewId

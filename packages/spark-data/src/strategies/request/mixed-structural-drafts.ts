@@ -26,9 +26,23 @@ type CreateDraft = Readonly<{
 }>
 type DeleteDraft = Readonly<{id: RowId; original: DataViewQueryRow; snapshot: DataRow; values: DataRow}>
 /** 回读结果、候选行和按正式行键建立的位置索引。 */
-type CandidateRows = Readonly<{context: DataViewQueryResult; rows: DataRow[]; positions: Map<RowId, number>}>
+type CandidateRows = Readonly<{
+  /** 保留本次结果的查询上下文，用于核对行身份与权限。 */
+  context: DataViewQueryResult;
+  /** 本次操作涉及的行集，分页时只代表已取得的范围。 */
+  rows: DataRow[];
+  /** 按行键记录目标记录在候选行集中的位置。 */
+  positions: Map<RowId, number>
+}>
 /** 结构草稿合入后的候选行集和本地应用、还原操作。 */
-type StructuralPublication = Readonly<{rows: DataRow[]; apply(): void; restore(): void}>
+type StructuralPublication = Readonly<{
+  /** 本次操作涉及的行集，分页时只代表已取得的范围。 */
+  rows: DataRow[];
+  /** 将已准备的草稿合入目标结果。 */
+  apply(): void;
+  /** 恢复应用草稿前的行状态。 */
+  restore(): void
+}>
 
 export function mixedDraftError(reason: string): DataViewUnsavedChangesError {
   return new DataViewUnsavedChangesError(`DATA_VIEW_MIXED_DRAFT: ${reason}，原草稿已保留`)
@@ -70,6 +84,7 @@ export class MixedStructuralDrafts {
     private readonly drafts: Readonly<{creates: readonly CreateDraft[]; deletes: readonly DeleteDraft[]}>,
   ) {}
 
+  /** 负责收集保存所需的目标与变更内容。 */
   static capture(host: QueryRequestHost, context: DataViewQueryResult): MixedStructuralDrafts {
     const view = host.getView(), tracking = view.dirtyTracking, editing = host.editingRows(), creator = host.newRows()
     if (!tracking.pendingCreateIds.size && !tracking.pendingDeleteIds.size) {
@@ -95,8 +110,10 @@ export class MixedStructuralDrafts {
     return new MixedStructuralDrafts(host, context, {creates, deletes})
   }
 
+  /** 判断是否缺少待恢复的结构变更。 */
   get empty(): boolean {return this.drafts.creates.length === 0 && this.drafts.deletes.length === 0}
 
+  /** 继续处理前核对执行域与请求仍然有效，失效即中止。 */
   assertCurrent(positions: Map<RowId, number>): void {
     const {creates, deletes} = this.drafts
     const view = this.host.getView(), tracking = view.dirtyTracking, editing = this.host.editingRows(), creator = this.host.newRows()
@@ -112,6 +129,7 @@ export class MixedStructuralDrafts {
     }
   }
 
+  /** 准备在新结果中恢复结构草稿。 */
   prepare({context, rows, positions}: CandidateRows): StructuralPublication {
     const view = this.host.getView(), tracking = view.dirtyTracking, editing = this.host.editingRows(), creator = this.host.newRows()
     const keys = formalKeyCounts(context), deleting = new Set(this.drafts.deletes.map(draft => draft.id))

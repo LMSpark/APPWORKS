@@ -14,7 +14,9 @@ import type { DataView } from '../data-view/data-view'
 
 /** 用于确定历史记录归属范围的数据来源信息。 */
 export type DataSetHistoryScopeSource = {
+  /** 区分历史记录所属的数据空间。 */
   dataSetName: string
+  /** 限定历史记录所属的页面工具。 */
   pageId?: string | undefined
 }
 

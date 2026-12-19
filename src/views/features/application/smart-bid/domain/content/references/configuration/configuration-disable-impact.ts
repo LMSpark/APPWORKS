@@ -7,13 +7,43 @@
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
 /** 限定停用影响核验的配置类型、配置键、作用域及原版本摘要。 */
-type Scope=Readonly<{kind:string;key:string;scopeId:string;versionId:string;digest:string}>
+type Scope=Readonly<{
+  /** 区分本次判断所依据的业务对象类型。 */
+  kind:string;
+  /** 在本次操作范围内匹配业务对象的键。 */
+  key:string;
+  /** 在原登记中定位适用范围的标识。 */
+  scopeId:string;
+  /** 定位原始对象的特定版本。 */
+  versionId:string;
+  /** 核对目标内容是否与原记录一致的摘要。 */
+  digest:string
+}>
 /** 原停用办理引用和影响范围，区分后续选用与尚未执行的操作。 */
-type Stop=Scope&Readonly<{releaseRef:string;stopScope:'NEW_SELECTION'|'UNEXECUTED';assertCurrent:()=>void}>
+type Stop=Scope&Readonly<{
+  /** 关联本次材料或交付包的放行依据。 */
+  releaseRef:string;
+  /** 限定暂停或终止决定所涉及的范围。 */
+  stopScope:'NEW_SELECTION'|'UNEXECUTED';
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 /** 已锁定配置的原操作、责任人、执行状态及当前许可凭据。 */
 type Use=Scope&Readonly<{
- operationRef:string;lockRef:string;ownerId:string;state:'UNEXECUTED'|'EXECUTED'|'UNKNOWN'
- permission:'ALLOWED'|'DENIED'|'UNKNOWN';permissionRef:string|null;assertCurrent:()=>void
+ /** 指向结果所对应的原始操作。 */
+ operationRef:string;
+   /** 追溯锁定本次内容或范围的记录。 */
+   lockRef:string;
+   /** 定位内容所属的原对象。 */
+   ownerId:string;
+   /** 本次业务处理所处的阶段。 */
+   state:'UNEXECUTED'|'EXECUTED'|'UNKNOWN'
+ /** 本次业务动作所需核对的许可。 */
+ permission:'ALLOWED'|'DENIED'|'UNKNOWN';
+   /** 定位对应的正式许可依据。 */
+   permissionRef:string|null;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 
 /** 历史实发保留，未知查原操作；旧锁继续执行还须核当前用途。 */

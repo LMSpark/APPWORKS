@@ -38,12 +38,19 @@ type RuntimePlanFilter = Readonly<Record<string, unknown>>
 
 /** 构建独立 Plan 所需的正式元数据与已保存文件配置。 */
 export type BuildRuntimeDataSetPlanInput = RuntimePlanResourceSelection & Readonly<{
+  /** 定位本次装配或查询所属的数据场景。 */
   scenarioId: string
+  /** 提供空间身份与配置的正式记录。 */
   space: RuntimePlanRecord
+  /** 用于装配数据表的正式模型记录。 */
   models: readonly RuntimePlanRecord[]
+  /** 按模型归属装配的正式字段记录。 */
   fields: readonly RuntimePlanRecord[]
+  /** 正式资源关系的来源记录。 */
   relations: readonly RuntimePlanRecord[]
+  /** 声明视图与级联的数据场景配置。 */
   scenarioConfig: RuntimePlanRecord
+  /** 本次场景配置对应的保存时间。 */
   savedAt?: string
 }>
 
@@ -522,6 +529,7 @@ function requirePlanQueryCascadeBindings(cascade: RuntimePlanRecord, index: numb
 
 /** 发布前核对资源、既有计划和可选运行实例的输入。 */
 type RuntimePlanPreflightInput = RuntimePlanResourceInput & Readonly<{
+  /** 待检查并装配的运行时数据空间定义。 */
   plan?: RuntimeDataSetPlanFile
   /** 发布预检可传入按正式服务模型装配的实例，复核节点字段的实际解析结果。 */
   runtimeDataSet?: Pick<DataSet, 'getView'>

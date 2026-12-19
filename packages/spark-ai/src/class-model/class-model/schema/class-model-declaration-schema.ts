@@ -7,7 +7,7 @@
 import ts from 'typescript'
 import { dirname, resolve } from 'node:path'
 import type { JsonSchema, JsonSchemaObject } from '@spark-appworks/spark-json-document'
-import { isPrivateMember } from '../declaration/dts-ast-utils'
+import { isPrivateMember, readMemberName } from '../declaration/dts-ast-utils'
 import { extractConstOrSingleEnumValue } from './json-schema-emit'
 
 type DeclarationLiteral = string | number | boolean | null
@@ -401,13 +401,20 @@ export class ClassModelDeclarationSchema {
     return binding !== undefined && binding.flags & ts.SymbolFlags.Alias ? this.checker.getAliasedSymbol(binding) : binding
   }
 
-  /** 只返回唯一同名属性声明。交叉类型的多个同名来源不能任选一个作为成员说明。 */
-  public propertyDeclaration(node: ts.TypeNode, name: string): ts.PropertySignature | undefined {
+  /** 只返回项目内唯一的同名成员声明。交叉类型的多个同名来源不能任选一个作为成员说明。 */
+  public propertyDeclaration(node: ts.TypeNode, name: string): ts.Declaration | undefined {
     const type = this.checker.getTypeFromTypeNode(node)
-    const declarations = this.checker.getPropertyOfType(type, name)?.declarations
-    const declaration = declarations?.length === 1 ? declarations[0] : undefined
-    if (!declaration || !ts.isPropertySignature(declaration) || declaration.name.getText() !== name) return undefined
-    if (this.program.isSourceFileFromExternalLibrary(declaration.getSourceFile())) return undefined
+    const declarations = this.checker.getPropertyOfType(type, name)?.declarations ?? []
+    // 同一声明体中的读写访问器描述同一属性，跨类型的同名成员仍视为歧义。
+    const getter = declarations.find(ts.isGetAccessorDeclaration)
+    const setter = declarations.find(ts.isSetAccessorDeclaration)
+    const declaration = declarations.length === 1 ? declarations[0]
+      : declarations.length === 2 && getter?.parent === setter?.parent ? getter : undefined
+    if (!declaration || !(ts.isPropertySignature(declaration) || ts.isMethodSignature(declaration)
+      || ts.isPropertyDeclaration(declaration) || ts.isMethodDeclaration(declaration)
+      || ts.isGetAccessorDeclaration(declaration)) || readMemberName(declaration.name) !== name) return undefined
+    const source = declaration.getSourceFile()
+    if (this.program.isSourceFileDefaultLibrary(source) || this.program.isSourceFileFromExternalLibrary(source)) return undefined
     return declaration
   }
 

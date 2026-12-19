@@ -89,14 +89,126 @@ export function useDataSetDesignState(options: DataSetDesignStateOptions) {
   const fileFieldEditing = ref(false)
   const targetId = computed(() => options.targetId())
   return {
-    session, historyDocument, historyOpen, historyPending, loading, definitionLoading, workspaceLoading, busy, error, gateStatus,
-    actionError, actionMessage, apiMessage, selectedId, graphRemovalOnly, treeOptions, navigationView, navigationViewKey, revision,
-    showDirectory, workbench, workbenchError, workbenchKey, layoutEdit, layoutError, layoutMessage, layoutPreview,
-    viewEditorPending, sourceEditorPending, fieldEditorPending, fieldCreatePending, modelEditorPending, modelRequestPending,
-    computedConfigPending, modelRenamePending, dataProcessPending, arrayEditorPending, modelConfigPending, modelCreatePending,
-    modelSourcePending, activeRemovalId, activeFieldRemovalId, activeFieldRemovalViewId, removalMessage, modelRemovalPending,
-    relationEditorPending, cascadeEditorPending, parameterOpen, parameterRowEditing, modelPreviewOpen, detailOpen,
-    targetId, readError, changed, view, fileBindingDirty, activeFileSection, fileFieldEditing, isActive, currentGeneration,
+    /** 本次打开定义创建的设计会话。 */
+    session,
+      /** 历史版本编辑所依据的文档。 */
+      historyDocument,
+      /** 标记版本历史是否已打开。 */
+      historyOpen,
+      /** 历史版本是否仍有待处理的变更。 */
+      historyPending,
+      /** 标记当前选择的资源是否仍在装载。 */
+      loading,
+      /** 场景定义装载是否尚未完成。 */
+      definitionLoading,
+      /** 标记目标设计工作区是否仍在装载。 */
+      workspaceLoading,
+      /** 指示当前工作区是否仍在处理任务。 */
+      busy,
+      /** 保留当前操作的异常原因。 */
+      error,
+      /** 记录当前设计命令是否满足执行条件。 */
+      gateStatus,
+    /** 保留本次操作失败的原因。 */
+    actionError,
+      /** 展示当前操作的处理结果。 */
+      actionMessage,
+      /** 展示接口配置核对结果。 */
+      apiMessage,
+      /** 当前目录选中记录的正式标识。 */
+      selectedId,
+      /** 标记当前关系图是否仅允许移除操作。 */
+      graphRemovalOnly,
+      /** 用于构建当前目录树的配置。 */
+      treeOptions,
+      /** 承载当前设计目录的导航视图。 */
+      navigationView,
+      /** 定位导航目录的视图地址。 */
+      navigationViewKey,
+      /** 用于核对当前编辑基线的修订号。 */
+      revision,
+    /** 控制空间目录是否可见。 */
+    showDirectory,
+      /** 承载当前数据空间各编辑模块的工作台。 */
+      workbench,
+      /** 工作台装配或操作时出现的异常。 */
+      workbenchError,
+      /** 切换目标后用于区分工作台实例的键。 */
+      workbenchKey,
+      /** 本次布局尚未保存的变化。 */
+      layoutEdit,
+      /** 记录布局处理失败的原因。 */
+      layoutError,
+      /** 展示当前布局操作的结果。 */
+      layoutMessage,
+      /** 提交前供核对的布局预览。 */
+      layoutPreview,
+    /** 命名视图是否仍有待处理的变更。 */
+    viewEditorPending,
+      /** 数据源配置是否仍有待处理的变更。 */
+      sourceEditorPending,
+      /** 字段编辑是否仍有待处理的变更。 */
+      fieldEditorPending,
+      /** 新增字段是否仍有待处理的变更。 */
+      fieldCreatePending,
+      /** 模型编辑是否仍有待处理的变更。 */
+      modelEditorPending,
+      /** 模型请求配置是否仍有待处理的变更。 */
+      modelRequestPending,
+    /** 计算列配置是否仍有待处理的变更。 */
+    computedConfigPending,
+      /** 模型更名是否仍有待处理的变更。 */
+      modelRenamePending,
+      /** 数据处理规则是否仍有待处理的变更。 */
+      dataProcessPending,
+      /** 数组定义是否仍有待处理的变更。 */
+      arrayEditorPending,
+      /** 模型配置是否仍有待处理的变更。 */
+      modelConfigPending,
+      /** 新建模型是否仍有待处理的变更。 */
+      modelCreatePending,
+    /** 模型来源是否仍有待处理的变更。 */
+    modelSourcePending,
+      /** 当前准备移除的模型标识。 */
+      activeRemovalId,
+      /** 正在移除的字段标识。 */
+      activeFieldRemovalId,
+      /** 本次字段移除关联的视图标识。 */
+      activeFieldRemovalViewId,
+      /** 解释移除操作的影响或结果。 */
+      removalMessage,
+      /** 删除模型是否仍有待处理的变更。 */
+      modelRemovalPending,
+    /** 模型关系是否仍有待处理的变更。 */
+    relationEditorPending,
+      /** 视图级联是否仍有待处理的变更。 */
+      cascadeEditorPending,
+      /** 控制输入参数编辑器的开关。 */
+      parameterOpen,
+      /** 标记是否仍有参数行处于编辑中。 */
+      parameterRowEditing,
+      /** 控制模型查询预览的显示。 */
+      modelPreviewOpen,
+      /** 标记对象详情是否可见。 */
+      detailOpen,
+    /** 目录传入的目标数据空间标识。 */
+    targetId,
+      /** 保留最近一次正式读取异常。 */
+      readError,
+      /** 标明本次编辑是否改变原始内容。 */
+      changed,
+      /** 持有当前查询与编辑状态的视图实例。 */
+      view,
+        /** 文件绑定是否存在未保存的修改。 */
+        fileBindingDirty,
+        /** 当前文件配置的编辑分区。 */
+        activeFileSection,
+        /** 标记文件字段是否处于编辑中。 */
+        fileFieldEditing,
+        /** 检查当前实例仍处于有效会话。 */
+        isActive,
+        /** 区分当前编辑与过期异步工作的轮次。 */
+        currentGeneration,
   }
 }
 

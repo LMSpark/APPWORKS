@@ -8,10 +8,15 @@
 export type DataViewActionState = 'hidden' | 'disabled' | 'enabled'
 /** 字段读取、写入和组件呈现的独立通道；必填事实与写白名单由查询 owner 提供。 */
 export type DataViewFieldAccess = Readonly<{
+  /** 本次查询允许的字段读取方式，独立于写入许可。 */
   read: 'invisible' | 'masked' | 'visible'
+  /** 当前查询下是否允许修改该字段。 */
   write: 'denied' | 'allowed'
+  /** 字段权限对应的组件呈现约束。 */
   component: 'hidden' | 'readonly' | 'editable'
+  /** 标记输入必填，不授予读取能力。 */
   required: boolean
+  /** 区分必填、可编辑与只读三种写入状态。 */
   writeMode: 'required' | 'editable' | 'readonly'
 }>
 

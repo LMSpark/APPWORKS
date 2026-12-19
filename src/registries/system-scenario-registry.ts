@@ -14,7 +14,16 @@ export type SystemScenarioName = keyof typeof system
 /** 登录前可定位的公开场景登记名称。 */
 export type PublicScenarioName = keyof typeof publicScenarios
 /** 把系统场景名称关联到已登记的资源路径。 */
-export type SystemScenarioResource = Readonly<{name: SystemScenarioName | PublicScenarioName; scenarioId: string; resourceId: string; path: string}>
+export type SystemScenarioResource = Readonly<{
+  /** 在系统场景登记表中的可读名称。 */
+  name: SystemScenarioName | PublicScenarioName;
+  /** 系统配置绑定使用的场景标识。 */
+  scenarioId: string;
+  /** 定位共享场景内容的资源标识。 */
+  resourceId: string;
+  /** 系统场景配置文件的登记位置。 */
+  path: string
+}>
 
 const scenarios = new Map<string, SystemScenarioResource>()
 const scenariosByName = new Map<string, SystemScenarioResource>()

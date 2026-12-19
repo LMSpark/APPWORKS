@@ -19,9 +19,13 @@ import type { NewRowDelegate } from '../query/new-row-delegate'
 
 /** 接纳新查询结果之前的状态备忘：仅供摄取失败时原样恢复，委托不读取其中的值。 */
 export type QueryResultIngestBaseline = Readonly<{
+  /** 保留本次结果的查询上下文，用于核对行身份与权限。 */
   context: DataViewQueryResult | undefined
+  /** 定位本次刷新所对应的查询范围。 */
   refreshIdentity: string | undefined
+  /** 识别本次结果使用的计算上下文。 */
   computedToken: object | undefined
+  /** 装入新结果前保留的原始行集。 */
   originalRows: WeakMap<DataRow, DataViewQueryRow>
 }>
 
@@ -39,6 +43,7 @@ export type QueryResultIngestBaseline = Readonly<{
 export type QueryRequestHost = Readonly<{
   /** 视图自身；委托只经它访问公开成员，不读取其私有状态。 */
   readonly getView: () => DataView
+  /** 核对视图生命周期，实例已释放则中止。 */
   readonly checkDestroyed: () => void
   /** 对应 `_isDisposing`。 */
   readonly isDisposing: () => boolean
@@ -56,7 +61,9 @@ export type QueryRequestHost = Readonly<{
   readonly advanceLoadRequestId: () => number
   /** `_resultStale = true`。 */
   readonly markResultStale: () => void
+  /** 更新视图请求的执行状态。 */
   readonly setRequestState: (state: RequestState) => void
+  /** 向订阅方发布请求结束通知。 */
   readonly emitRequestCompleted: () => void
   /** 对应 `_dirtyTrackingDelegate?.hasPendingChanges()`：委托未创建时为 undefined，不为此装配委托。 */
   readonly hasPendingTrackedChanges: () => boolean | undefined
@@ -66,27 +73,45 @@ export type QueryRequestHost = Readonly<{
   readonly getParentResultGuard: () => (() => void) | undefined
   /** 写入 `#parentResultGuard`：安装本次结果的守卫，或在摄取失败时恢复原守卫。 */
   readonly replaceParentResultGuard: (guard: (() => void) | undefined) => void
+  /** 定位本次查询的模型与执行上下文。 */
   readonly queryIdentity: () => DataViewQueryIdentity
+  /** 标记请求已被新输入取代，阻止旧结果生效。 */
   readonly createRequestSupersededResult: <T = unknown>() => CrudResult<T>
+  /** 保存尚在编辑的行及其补丁。 */
   readonly editingRows: () => EditingRowsDelegate
+  /** 当前查询范围内尚待处理的新增行。 */
   readonly newRows: () => NewRowDelegate
+  /** 将查询诊断信息交给宿主记录。 */
   readonly logDebug: (message: string) => void
+  /** 向宿主记录本次处理异常。 */
   readonly logError: (message: string) => void
+  /** 通知视图配置已变化。 */
   readonly emitConfigChanged: () => void
+  /** 判断是否需要对静态本地记录筛选。 */
   readonly shouldApplyStaticLocalFilter: () => boolean
+  /** 判断当前条件能否直接同步匹配。 */
   readonly shouldApplySynchronousLocalFilter: () => boolean
+  /** 在条件变化后同步静态筛选结果。 */
   readonly syncStaticLocalFilterRows: () => void
+  /** 比较两次筛选表达式是否等价。 */
   readonly isSameFilterExpression: (left: DataViewFilterTree | undefined, right: DataViewFilterTree | undefined) => boolean
+  /** 按当前级联输入限定匹配的行。 */
   readonly filterCascadeRows: (filter: DataViewFilterTree | undefined) => DataRow[]
+  /** 按声明加载带有子级的树结果。 */
   readonly fetchNestedTree: TreeDelegate['fetchNestedTree']
+  /** 合并查询范围与当前视图的筛选条件。 */
   readonly mergeRemoteFilters: (cascade: DataViewFilterTree | undefined, user: DataViewFilterTree | undefined) => DataViewFilterTree | undefined
   /** 对应 selectionDelegate.applyAutoFirst。 */
   readonly applyAutoFirst: () => void
   /** 对应 cascadeDelegate.applyInputs。 */
   readonly applyCascadeInputs: () => boolean
+  /** 按列声明更新行内计算值。 */
   readonly applyComputedColumns: (rows: DataRow[]) => void
+  /** 从当前行集同步树管理器。 */
   readonly syncTreeManagerFromRows: () => void
+  /** 按当前列定义重建查找索引。 */
   readonly rebuildColumnMap: () => void
+  /** 核对结果包含定位行所需的主键列。 */
   readonly ensurePrimaryKeyColumn: () => void
   /** `#queryResult = undefined`：父视图无选中行时的空结果路径。 */
   readonly clearQueryResult: () => void
@@ -104,7 +129,9 @@ export type QueryRequestHost = Readonly<{
   readonly finishQueryResultIngest: () => void
   /** 仅在正式原查询已校验并装入全部保留草稿时发布行。 */
   readonly publishRebasedServerRows: (data: DataViewServerRowsPayload) => void
+  /** 合并表查询参数和视图默认值。 */
   readonly withViewQueryDefaults: (params: QueryParams) => QueryParams
+  /** 将当前执行范围纳入查询过滤。 */
   readonly withScopeFilter: (params: QueryParams) => QueryParams
   /** 对应 crudDelegate.list。 */
   readonly crudList: (params: QueryParams) => Promise<CrudResult>
@@ -112,6 +139,7 @@ export type QueryRequestHost = Readonly<{
   readonly crudRetrieveRecord: (pk: Record<string, unknown>) => Promise<CrudResult<DataRow>>
   /** 对应 getRowById（DataView 内私有）。 */
   readonly getRowById: (id: string | number) => DataRow | null
+  /** 把回读的目标行同步到当前视图。 */
   readonly syncRetrievedRow: (row: DataRow, options?: RetrieveRecordOptions, fallbackId?: string | number) => void
   /** 对应 requestData 公开方法。 */
   readonly requestData: () => Promise<void>

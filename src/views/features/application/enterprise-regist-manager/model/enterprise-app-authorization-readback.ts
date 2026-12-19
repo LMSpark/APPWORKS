@@ -9,8 +9,11 @@ import {withQueryView} from '@spark-appworks/spark-data'
 
 /** 授权或撤销回执所对应的原目标和预期生效值。 */
 export type EnterpriseAppAuthorizationTarget = Readonly<{
+  /** 定位目标企业的正式标识，不能由企业名称推断。 */
   enterpriseId: string
+  /** 明确指定请求关联的应用身份，独立于企业身份。 */
   appId: string
+  /** 记录目标企业对本应用的正式使用授权结果。 */
   authorized: '0' | '1'
   /** 新增直授时与企业主键一起提交的原简称，恢复和撤销不写入。 */
   submittedShortName?: string
@@ -19,10 +22,24 @@ export type EnterpriseAppAuthorizationTarget = Readonly<{
 }>
 
 /** 撤销前额外验证当次字段写权限，回执确认后的读取只核对原目标。 */
-type OriginalAuthorizationRelation = EnterpriseAppAuthorizationTarget & Readonly<{relationId: string | number; beforeRevoke?: boolean}>
+type OriginalAuthorizationRelation = EnterpriseAppAuthorizationTarget & Readonly<{
+  /** 在所属范围内关联原关系记录的标识。 */
+  relationId: string | number;
+    /** 标记当前读取用于撤销前检查，需核对原记录及写入许可。 */
+    beforeRevoke?: boolean
+  }>
 
 /** 指定直授前的企业和应用，新增时须无关系，恢复时须核对唯一的原关系键。 */
-type GrantCheck = Readonly<{enterpriseId: string; appId: string; beforeGrant: true; relationId?: string | number}>
+type GrantCheck = Readonly<{
+  /** 定位目标企业的正式标识，不能由企业名称推断。 */
+  enterpriseId: string;
+  /** 明确指定请求关联的应用身份，独立于企业身份。 */
+  appId: string;
+    /** 标明本次检查在授权提交之前进行。 */
+    beforeGrant: true;
+  /** 在所属范围内关联原关系记录的标识。 */
+  relationId?: string | number
+}>
 
 /** 直授前查目标的所有关系，新增须为空，恢复须唯一。其他核验查原键及同目标生效关系。 */
 export async function readOriginalAppAuthorization(

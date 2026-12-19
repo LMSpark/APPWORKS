@@ -11,7 +11,17 @@ import { readScopedRuntimeFile } from '../project/scoped-file-read'
 
 /** 指定应用、文件路径、版本与原文的快照请求，可在传输前复核来源。 */
 type PageToolVersionUpload = Readonly<{
-  appId: string; customPath: string; fileName: string; version: number; text: string
+  /** 明确指定请求关联的应用身份，独立于企业身份。 */
+  appId: string;
+    /** 本次文件资源的自定义位置。 */
+    customPath: string;
+    /** 在目标资源或版本内定位文件的名称。 */
+    fileName: string;
+      /** 标识当前快照或声明的版本。 */
+      version: number;
+      /** 按目标文件读取或提交的正文。 */
+      text: string
+  /** 上传前确认目标与本次调用仍一致。 */
   assertReady?: () => void
 }>
 

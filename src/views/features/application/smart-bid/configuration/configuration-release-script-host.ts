@@ -31,7 +31,14 @@ function matchesReleaseAction(decision:Prepare[2],expected:Prepare[2]['action'])
  return decision.action===expected
 }
 /** 当前作用域指针版本与已选配置版本，新建指针时可为空。 */
-type Pointer=Prepare[0]&Readonly<{pointerVersion:string|null;version:Readonly<{versionId:string;digest:string}>|null;assertCurrent:()=>void}>
+type Pointer=Prepare[0]&Readonly<{
+  /** 核验当前生效指向是否改变的版本。 */
+  pointerVersion:string|null;
+  /** 与对象身份配对使用的版本值，核对时保持原版本。 */
+  version:Readonly<{versionId:string;digest:string}>|null;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 /** 按指定候选版本读取启用决定和同次指针依据。 */
 type CandidateReader=(selection:Prepare[0]&Readonly<{versionId:string}>,signal:AbortSignal)=>Promise<Readonly<{
  decision:Extract<Prepare[2],{action:'ENABLE'}>
@@ -45,7 +52,9 @@ type DisableReader=(selection:Prepare[0]&Readonly<{versionId:string;decisionRef:
 type PreparedRelease=Awaited<ReturnType<typeof prepareConfigurationRelease>>
 /** 当前宿主提供的启用和停用提交入口，分别核实是否可用。 */
 type ReleaseOwner=Readonly<{
+ /** 按原配置身份提交启用请求。 */
  submitEnable?:(prepared:PreparedRelease,signal:AbortSignal)=>Promise<JsonValue>
+ /** 按原配置身份提交停用请求。 */
  submitDisable?:(prepared:PreparedRelease,signal:AbortSignal)=>Promise<JsonValue>
 }>
 

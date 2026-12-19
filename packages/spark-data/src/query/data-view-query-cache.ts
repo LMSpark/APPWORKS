@@ -5,9 +5,13 @@
  * AI用途：为数据资源查询适配器复用页面或浏览器会话结果，保持身份检查和存储协议在原适配器内。
  */
 export type DataViewQueryCacheQueryInput<T> = Readonly<{
+  /** 区分可复用查询结果的缓存键。 */
   key: string
+  /** 本次查询指定的分页参数。 */
   page?: object | undefined
+  /** 缓存未命中时装载本次结果。 */
   load: () => Promise<T>
+  /** 检查调用是否仍有效，防止迟到结果覆盖新输入。 */
   isCurrent: () => boolean
 }>
 

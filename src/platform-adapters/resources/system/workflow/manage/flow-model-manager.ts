@@ -11,12 +11,19 @@ import {readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
 
 /** 流程目录查询的未解析创建人标识及错误信息。 */
 export type FlowModelListResult = Readonly<{
+  /** 当前未能匹配到用户的创建人标识。 */
   unresolvedCreateUserIds: ReadonlyArray<string | number>
+  /** 记录本次操作未完成的原因。 */
   error?: Error
 }>
 
 /** 分别报告原流程模型回读和模型列表刷新中的错误。 */
-type FlowModelSaveResult = Readonly<{readbackError?: Error; listRefreshError?: Error}>
+type FlowModelSaveResult = Readonly<{
+  /** 原提交后的按键回读错误。 */
+  readbackError?: Error;
+  /** 刷新模型列表时出现的异常。 */
+  listRefreshError?: Error
+}>
 type FlowModelKey = string | number
 type FlowModelSubmission = Readonly<{
   key: FlowModelKey
@@ -59,6 +66,7 @@ export class WorkflowFlowModelManager {
     Object.freeze(this)
   }
 
+  /** 按当前范围重新读取流程模型目录。 */
   async refresh(): Promise<void> {
     this.#assertCurrent()
     await this.#view.refresh()
@@ -67,18 +75,22 @@ export class WorkflowFlowModelManager {
     if (this.#view.requestState !== RequestState.Loaded) throw new Error('流程模型列表尚未加载')
   }
 
+  /** 本次正式查询是否允许新增流程模型。 */
   canAdd(): boolean {
     return this.#view.newRowFieldAccess('TITLE').write === 'allowed'
   }
 
+  /** 核对指定行是否具有编辑许可。 */
   canEditRow(row: DataRow): boolean {
     return this.#view.getPkKey(row) !== undefined && this.#view.fieldAccess(row, 'TITLE').write === 'allowed'
   }
 
+  /** 核对指定行是否允许删除。 */
   canDeleteRow(row: DataRow): boolean {
     return this.#view.deleteActionState(row) === 'enabled'
   }
 
+  /** 为新流程模型建立编辑草稿。 */
   async beginAdd(): Promise<void> {
     this.#assertCanChangeDraft()
     if (!this.canAdd()) throw new Error('当前不允许新增流程模型')
@@ -94,6 +106,7 @@ export class WorkflowFlowModelManager {
     this.#view.setCurrentRow(row)
   }
 
+  /** 按原记录启动当前行的编辑。 */
   beginEdit(row: DataRow): void {
     this.#assertCanChangeDraft()
     if (!this.canEditRow(row)) throw new Error('当前不允许编辑该流程模型')
@@ -112,6 +125,7 @@ export class WorkflowFlowModelManager {
     this.#editingKey = undefined
   }
 
+  /** 提交当前模型已捕获的修改。 */
   async saveCurrent(): Promise<FlowModelSaveResult> {
     this.#assertCanChangeDraft()
     const key = this.#editingKey, current = this.#view.currentRow
@@ -142,6 +156,7 @@ export class WorkflowFlowModelManager {
     return this.#settle(() => this.#dispatch(submission))
   }
 
+  /** 按原始行键移除指定模型。 */
   async removeRow(row: DataRow): Promise<FlowModelSaveResult> {
     this.#assertCanChangeDraft()
     if (!this.canDeleteRow(row)) throw new Error('当前不允许删除该流程模型')
@@ -284,12 +299,14 @@ export class WorkflowFlowModelManager {
     })
   }
 
+  /** 按模型记录的正式主键取得身份。 */
   readModelKey(row: DataRow): string {
     this.#assertCurrent()
     this.#view.captureReadRow(row, ['rowid'])()
     return String(this.#requireKey(row))
   }
 
+  /** 提取当前流程绑定的办理表单标识。 */
   readWorkFormId(row: DataRow): string {
     this.readModelKey(row)
     const fields = ['workFormId', 'WorkFormId', 'WORKFORMID'].filter(field => this.#view.getColumn(field))

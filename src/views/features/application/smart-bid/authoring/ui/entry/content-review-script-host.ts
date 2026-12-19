@@ -33,9 +33,20 @@ type FormVerification=Parameters<typeof verifyOriginalFormFileAnswer>
 type FormalProduction=Parameters<typeof prepareAdoptedProduction>
 /** 制作指令来自正式选件。供审取候选，正式取原采用及提交证明，页面不能指定版本。 */
 type ProductionInstruction=Readonly<{
- selectionRef:string;request:FormalProduction[1];assertCurrent:()=>void;readEvidence:FormalProduction[2]['readEvidence']
-}>&(Readonly<{purpose:'REVIEW';selection:Parameters<typeof prepareCandidateProduction>[1]['selection']}>|
- Readonly<{purpose:'FORMAL';adoption:FormalProduction[2]['adoption']}>)
+ /** 指向本轮锁定的选择记录。 */
+ selectionRef:string;
+   /** 本次需要与回执逐项配对的原请求。 */
+   request:FormalProduction[1];
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void;
+     /** 按证据引用取得核验所需材料。 */
+     readEvidence:FormalProduction[2]['readEvidence']
+}>&(Readonly<{
+  /** 明确说明本次材料的使用目的。 */
+  purpose:'REVIEW';selection:Parameters<typeof prepareCandidateProduction>[1]['selection']}>|
+ Readonly<{
+   /** 明确说明本次材料的使用目的。 */
+   purpose:'FORMAL';adoption:FormalProduction[2]['adoption']}>)
 /** 按原制作请求恢复办理结果的定位与读取参数。 */
 type ProductionRecovery=Parameters<typeof recoverProductionRequest>
 /** 准备签署输出登记时核验签署结果和实件的参数组。 */

@@ -30,7 +30,11 @@ const MAIN = 'Base_AppSystemList', RELATION = 'Base_AppAndSource_Relation', OWNE
 const initialFlags = Object.fromEntries(applicationFlags.map(field => [field, 0]))
 
 /** 一次保存的结果；created 时 mainSaved 表示主表已确认、依附记录仍可在同一弹窗再次保存补写。 */
-export type ApplicationManagerSaveOutcome = Readonly<{success: boolean; mainSaved: boolean; message: string}>
+export type ApplicationManagerSaveOutcome = Readonly<{
+  /** 标记本次保存涉及的目标是否均已处理成功。 */ success: boolean;
+  /** 单独记录应用主体的保存是否已确认。 */ mainSaved: boolean;
+  /** 向用户反馈本次提交及核验结论。 */ message: string
+}>
 
 export function readText(row: Readonly<DataRow> | null | undefined, field: string): string {
   const raw = row?.[field]
@@ -132,7 +136,10 @@ export function readApplicationId(row: Readonly<DataRow> | null | undefined, vie
 }
 
 /** 提供应用管理数据集与同一运行环境的负责人候选读取入口。 */
-type ApplicationManagerSource = Readonly<{dataSet: DataSet; ownerCandidates: ApplicationOwnerCandidates}>
+type ApplicationManagerSource = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */ dataSet: DataSet;
+    /** 提供可被选作应用负责人的人员记录。 */ ownerCandidates: ApplicationOwnerCandidates
+  }>
 type ApplicationManagerRecordState = ApplicationManagerSource & Readonly<{
   appId: string; created: boolean; ownerId?: string | number; originalOwner?: ApplicationOwnerRelation
   checkDefaultReference?: ApplicationDefaultReferenceCheck
@@ -154,9 +161,9 @@ type DatabaseSelection = Readonly<{proof: DataViewEntityPickerProof; values: Rea
  * 负责人视图当前行指向本记录的负责人行，表单中的负责人字段经该视图当前行读写。
  */
 export class ApplicationManagerRecord {
-  readonly dataSet: DataSet
-  readonly appId: string
-  readonly created: boolean
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */ readonly dataSet: DataSet
+  /** 明确指定请求关联的应用身份，独立于企业身份。 */ readonly appId: string
+  /** 标记当前应用是否为新建项。 */ readonly created: boolean
   private ownerRecordId: string | number | undefined
   private relationId: string | number | undefined
   private databaseSelection: DatabaseSelection | undefined
@@ -196,11 +203,11 @@ export class ApplicationManagerRecord {
     this.checkDefaultReference = state.checkDefaultReference
   }
 
-  get main(): DataView { return requireView(this.dataSet, MAIN, 'form') }
-  get ownerId(): string | number | undefined { return this.ownerRecordId }
-  get relation(): DataView { return requireView(this.dataSet, RELATION) }
-  get owner(): DataView { return requireView(this.dataSet, OWNER) }
-  get root(): DataView { return requireView(this.dataSet, NAVIGATION) }
+  /** 承载应用主体信息的原始记录。 */ get main(): DataView { return requireView(this.dataSet, MAIN, 'form') }
+  /** 定位当前负责人记录的正式标识。 */ get ownerId(): string | number | undefined { return this.ownerRecordId }
+  /** 应用与负责人的关联记录。 */ get relation(): DataView { return requireView(this.dataSet, RELATION) }
+  /** 关联记录指向的负责人。 */ get owner(): DataView { return requireView(this.dataSet, OWNER) }
+  /** 当前编辑对象的根记录。 */ get root(): DataView { return requireView(this.dataSet, NAVIGATION) }
 
   private get saveViews(): DataView[] {
     return this.created ? [this.main, this.relation, this.owner, this.root] : [this.main, this.owner]
@@ -225,7 +232,7 @@ export class ApplicationManagerRecord {
   /** 默认数据库原提交待结算或已确认时，保留原选择供核验。 */
   get canChooseCreationDatabase(): boolean { return this.created && !this.hasUnconfirmedSave && !this.databaseCreate?.accepted }
 
-  static async openCreate(source: ApplicationManagerSource, appType: string): Promise<ApplicationManagerRecord> {
+  /** 为新增应用建立草稿。 */ static async openCreate(source: ApplicationManagerSource, appType: string): Promise<ApplicationManagerRecord> {
     const {dataSet} = source
     const main = requireView(dataSet, MAIN, 'form'), relation = requireView(dataSet, RELATION)
     const owner = requireView(dataSet, OWNER), root = requireView(dataSet, NAVIGATION)
@@ -266,7 +273,7 @@ export class ApplicationManagerRecord {
     }
   }
 
-  static async openEdit(source: ApplicationManagerSource, appId: string, checkDefaultReference: ApplicationDefaultReferenceCheck): Promise<ApplicationManagerRecord> {
+  /** 按所选应用的原查询进入编辑。 */ static async openEdit(source: ApplicationManagerSource, appId: string, checkDefaultReference: ApplicationDefaultReferenceCheck): Promise<ApplicationManagerRecord> {
     const {dataSet} = source
     const main = requireView(dataSet, MAIN, 'form'), relation = requireView(dataSet, RELATION), owner = requireView(dataSet, OWNER)
     assertIdle([main, relation, owner])
@@ -289,7 +296,7 @@ export class ApplicationManagerRecord {
     return row && this.owner.fieldAccess(row, 'UserIdField').read === 'visible' ? row['UserIdField'] : undefined
   }
 
-  get ownerSummary(): string {
+  /** 汇总当前关联负责人的展示信息。 */ get ownerSummary(): string {
     const display = this.ownerDisplay
     try {
       if (!display || !Object.is(this.ownerPerson, display.id)) return ''
@@ -298,7 +305,7 @@ export class ApplicationManagerRecord {
     } catch { return '' }
   }
 
-  get canChooseOwner(): boolean {
+  /** 核对当前查询能否调整负责人。 */ get canChooseOwner(): boolean {
     const id = this.ownerId, owner = this.owner
     if (id === undefined || this.hasUnconfirmedSave || this.needsOwnerReadback) return false
     const row = owner.getEditingRow(id)
@@ -351,7 +358,7 @@ export class ApplicationManagerRecord {
     }
   }
 
-  async chooseOwner(row: Readonly<DataRow>, isCurrent: () => boolean): Promise<void> {
+  /** 从本次候选中选择负责人。 */ async chooseOwner(row: Readonly<DataRow>, isCurrent: () => boolean): Promise<void> {
     if (!isCurrent()) throw Error('原负责人办理目标已变化，请重开选择')
     const id = this.requireEditableOwnerId(), owner = this.owner
     const candidate = await this.ownerCandidates.choose(row)
@@ -367,7 +374,7 @@ export class ApplicationManagerRecord {
     return this.created ? undefined : this.relation.rows[0]
   }
 
-  get databaseSummary(): string {
+  /** 展示应用所关联的数据库范围。 */ get databaseSummary(): string {
     const row = this.defaultDatabase, name = readText(row, 'conName'), remark = readText(row, 'cnName')
     return name && remark ? `${name} / ${remark}` : name
   }
@@ -686,7 +693,7 @@ export class ApplicationManagerRecord {
     return {checkDefaultReference: () => checkDefaultReference(this.appId), assertCurrent}
   }
 
-  async save(): Promise<ApplicationManagerSaveOutcome> {
+  /** 分别处理应用主体及关联修改的提交结果。 */ async save(): Promise<ApplicationManagerSaveOutcome> {
     try { this.assertCreator?.() } catch (cause) {
       return {success: false, mainSaved: this.mainConfirmed, message: failure(cause)}
     }

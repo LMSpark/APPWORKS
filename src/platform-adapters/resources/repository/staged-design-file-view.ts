@@ -14,21 +14,30 @@ import { isRecord } from '@spark-appworks/spark-utils'
 import { DesignResourceRejection } from '@/platform-adapters/api'
 
 /** 单文件行的列名及可选主键标记，回读时逐列核对提交内容。 */
-export type StagedDesignColumn = Readonly<{name: string; primary?: boolean}>
+export type StagedDesignColumn = Readonly<{
+  /** 供目录定位或展示的资源名称。 */
+  name: string;
+  /** 标记用于唯一定位记录的主键列。 */
+  primary?: boolean
+}>
 
 /** 设计文件执行器选项；表与视图由正式场景声明，执行器只负责读写本次 queryContext 目标。 */
 export type StagedDesignExecutorOptions = Readonly<{
   /** 视图 queryContext 中的目标字段，同时是设计行的同名字段。 */
   scopeField: string
+  /** 定位本次读写所指向的资源，独立于视图名称。 */
   resourceId: string
   /** 原请求缺少终态时，回读只说明现态，不能按当前值结算。 */
   requireOriginalReceipt?: true
+  /** 约束当前视图可用字段的列声明。 */
   columns: readonly StagedDesignColumn[]
   /** JSON文本字段按解析后的结构核验，其他字段逐值比较。 */
   jsonFields?: readonly string[]
   /** 文件定义字段的编辑授权由当次正式目录查询提供；省略仍为只读查询结果。不能用于数据库权限推导。 */
   editing?: Readonly<{fields: readonly string[]; allowed: (scopeId: string, view: DataView) => boolean}>
+  /** 按目标身份装入本次编辑所需的原行。 */
   loadRow: (scopeId: string, purpose: 'open' | 'readback') => Promise<Record<string, unknown>>
+  /** 将本次暂存变化交给资源写入方。 */
   persistRow: (row: Readonly<DataRow>) => Promise<void>
 }>
 

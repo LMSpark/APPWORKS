@@ -16,7 +16,16 @@ const read=(view:DataView,row:DataRow,field:string):unknown=>{
 }
 const integer=(value:unknown):number=>typeof value==='number'||typeof value==='string'&&value.trim()!==''?Number(value):Number.NaN
 /** 一次示例请求的设计标识、有效输入、业务签名与原示例值，供返回后比对。 */
-export type CodeExamplePlan=Readonly<{id:string;input:CodeExampleInput;signature:string;previous:unknown}>
+export type CodeExamplePlan=Readonly<{
+  /** 在所属资源内定位本次操作的原始记录。 */
+  id:string;
+  /** 当前调用捕获的业务输入。 */
+  input:CodeExampleInput;
+  /** 用于核对两次输入或编码规则是否一致的签名。 */
+  signature:string;
+  /** 变更前保留的原始编码输入。 */
+  previous:unknown
+}>
 /** @param dataSet 当前原生编码设计实例。 @returns 完整有效输入及用于异步核验的业务签名。 */
 export function getCodeExamplePlan(dataSet:DataSet):CodeExamplePlan{
   const main=dataSet.getView('Base_CodeDesign'),nodes=dataSet.getView('Base_CodeNodeDesign')

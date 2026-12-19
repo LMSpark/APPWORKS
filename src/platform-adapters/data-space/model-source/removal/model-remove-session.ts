@@ -14,12 +14,23 @@ import {LowcodeDataSpaceModelRemoveReferences} from './model-remove-references'
 import {LowcodeDataSpaceModelDependencies} from '../model/model-dependencies'
 
 /** 原删除目标的视图、行键、记录与变更前快照。 */
-type Removal = {view: DataView; id: string; row: DataRow; snapshot: string}
+type Removal = {
+  /** 持有当前查询与编辑状态的视图实例。 */
+  view: DataView;
+  /** 在本次元数据查询中定位目标记录的键。 */
+  id: string;
+  /** 持有原查询身份的目标元数据行。 */
+  row: DataRow;
+  /** 保留操作开始时的状态供后续核验。 */
+  snapshot: string
+}
 /** 按视图和行键集合保留删除前的本地修改签名。 */
 type RemovalDraftSignatures = ReadonlyArray<readonly [DataView, readonly string[], string]>
 /** 在恢复模型删除时识别原批与后续草稿之间的变化。 */
 type ModelRemoveRecoverySignatures = Readonly<{
+  /** 本次需要逐项确认的变更目标。 */
   targets: ReadonlyArray<readonly [DataView, readonly string[], string]>
+  /** 限定本次变更适用的模型和查询上下文。 */
   scope: RemovalDraftSignatures
 }>
 
@@ -69,51 +80,81 @@ function watchRemovalEdits(host: ModelRemoveHost): {assertUnchanged(): void; dis
 
 /** 删除预览的场景文件基线及数据库删除后的局部收尾。 */
 export type LowcodeDataSpaceModelRemovalFilePlan = Readonly<{
+  /** 捕获修改前的值，供比较后续变更与回读结果。 */
   baseline: string | null
+  /** 标记本次变更是否涉及布局。 */
   layout: boolean
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent(): void
+  /** 记录本轮处理是否已涵盖全部目标。 */
   complete(reconcile: boolean): Promise<void>
 }>
 
 /** 跟踪本次模型、字段和关系删除条目及配置续办进度。 */
 export type ModelRemoveFlow = {
+  /** 区分当前编辑尝试所处的处理阶段。 */
   status: ModelChangeStatus
+  /** 需要按项核验的变更明细。 */
   entries: Removal[]
+  /** 标记本次修改是否已经进入待保存范围。 */
   staged: Set<Removal>
+  /** 捕获修改前的值，供比较后续变更与回读结果。 */
   baseline: string
+  /** 在当前设计范围内识别模型、字段或来源的名称。 */
   name: string
+  /** 标明本次提交是否已得到确认。 */
   confirmed: boolean
+  /** 标记数据库变更是否全部处理完毕。 */
   databaseComplete: boolean
+  /** 与元数据变更配套的文件写入方案。 */
   filePlan: LowcodeDataSpaceModelRemovalFilePlan | null
+  /** 保留核验本次变更所需的目标与预期信息。 */
   verification: Array<{table: string; id: string; result: string}>
+  /** 待恢复的原始变更与目标集合。 */
   recoveryCapture?: DataSpaceDefinitionCaptureBatch
+  /** 按正式回读核验后的内容快照。 */
   verifiedSnapshot: string
+  /** 供恢复时逐项比对的原始签名。 */
   recoverySignatures?: ModelRemoveRecoverySignatures
 }
 
 /** 删除前核对原域和受影响视图的文件配置。 */
 export type ModelRemoveLifecycle = Readonly<{
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent(): void
+  /** 核对配套文件与当前模型定义是否一致。 */
   validateFile(views: readonly DataView[]): Promise<LowcodeDataSpaceModelRemovalFilePlan>
+  /** 记录请求已实际发出，供后续区分未提交与结果未知。 */
   onDispatch(): void
 }>
 
 /** 汇集模型、字段和关系的删除视图与原批状态。 */
 export type ModelRemoveHost = {
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   readonly dataSet: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   readonly targetId: string
+  /** 定位正式模型，独立于显示名和场景内表键。 */
   readonly modelId: string
+  /** 跟踪本次编辑的有效期与释放状态。 */
   readonly lifecycle: ModelRemoveLifecycle
+  /** 列出本次定义变更需要核对的依赖。 */
   readonly dependencies: LowcodeDataSpaceModelDependencies
+  /** 需要同步或复核的命名视图集合。 */
   readonly views: DataView[]
+  /** 本项编辑持有的草稿、提交与核验进度。 */
   flow: ModelRemoveFlow
 }
 
 /** 通过目标空间与元数据集初始化模型删除预览。 */
 export type ModelRemoveHostInput = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 定位正式模型，独立于显示名和场景内表键。 */
   modelId: string
+  /** 跟踪本次编辑的有效期与释放状态。 */
   lifecycle: ModelRemoveLifecycle
 }>
 
@@ -435,11 +476,17 @@ export async function modelRemoveDiscardNotApplied(host: ModelRemoveHost): Promi
 
 /** 提供删除预览、办理和原批状态查询入口。 */
 export type ModelRemoveHandle = {
+  /** 读取当前编辑尝试的进度和核验状态。 */
   getState(): ReturnType<typeof modelRemoveGetState>
+  /** 准备本次来源或字段变更的预览。 */
   preview(): Promise<void>
+  /** 放弃当前未提交的编辑并释放占用。 */
   cancel(): void
+  /** 仅提交本次编辑捕获的变更，结果不明时保留原尝试。 */
   save(): Promise<boolean>
+  /** 核对原提交是否生效，避免重复写入。 */
   verify(): Promise<boolean>
+  /** 仅在核验为未生效后放弃原尝试。 */
   discardNotApplied(): Promise<void>
 }
 

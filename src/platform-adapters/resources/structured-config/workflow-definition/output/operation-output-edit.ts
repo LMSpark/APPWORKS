@@ -12,7 +12,16 @@ import {assertWorkflowNodeOutputChanges} from './node-output-references'
 import {workflowFieldChanges} from '../fields/query-field-context'
 
 /** 生成操作输出的原工作流、节点和数据集，可附加宿主范围检查。 */
-type Target=Readonly<{dataSet:DataSet;workflowId:string;nodeId:string;assertCurrent?:()=>void}>
+type Target=Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
+  dataSet:DataSet;
+  /** 定位当前执行或设计所依据的工作流定义。 */
+  workflowId:string;
+    /** 标识当前编码或流程图中的目标节点。 */
+    nodeId:string;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent?:()=>void
+}>
 type Capture=Readonly<{formal:string;output:string;target:string}>
 const captures=new WeakMap<DataView,Map<string,Capture>>()
 const keys=['rowid','workflow_id','position_type','node_type','dataOperateModId','output_mapping']

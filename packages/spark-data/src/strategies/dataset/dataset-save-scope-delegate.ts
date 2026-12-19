@@ -17,10 +17,12 @@ export class DataSetSaveScopeDelegate {
   /** @param host 本 DataSet 的窄宿主。 */
   constructor(private readonly host: DataSetSaveHost) {}
 
+  /** 判断待恢复视图是否仍归本空间持有。 */
   ownsSaveRecoveryView(view: DataView): boolean {
     return !this.host.isDestroyed() && !view.destroyed && view.dataSet === this.host.getDataSet() && this.host.getView(view.tableName, view.viewId) === view
   }
 
+  /** 把提交范围解析为视图及行键。 */
   resolveSaveChangesTargets(options?: DataSetSaveChangesOptions): DataSetSaveChangesTarget[] {
     const targets: DataSetSaveChangesTarget[] = []
     const seen = new Set<string>()
@@ -91,6 +93,7 @@ export class DataSetSaveScopeDelegate {
     return new Map(ordered.map((tableName, index) => [tableName, index]))
   }
 
+  /** 核对目标是否属于本次场景的可提交范围。 */
   assertScenarioSaveTargets(
     targets: DataSetSaveChangesTarget[],
     mode: NonNullable<DataSetSaveChangesOptions['mode']>,
@@ -134,6 +137,7 @@ export class DataSetSaveScopeDelegate {
     }
   }
 
+  /** 在处理期间暂停级联联动。 */
   async withCascadeSuspended<T>(work: () => Promise<T>): Promise<T> {
     const views: DataView[] = []
     for (const table of Object.values(this.host.getTables())) {

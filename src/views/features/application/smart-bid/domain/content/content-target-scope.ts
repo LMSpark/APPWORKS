@@ -8,22 +8,59 @@ import {validateContentTreeStructure} from '../content-tree-structure'
 import type {ContentStructureNode} from '../content-tree-structure'
 
 /** 节点范围须显式选择，首个独立答复以null明确表示基准中无版。 */
-export type ContentTarget=Readonly<{kind:'PROJECT'}>
- |Readonly<{kind:'NODE';nodeId:string;extent:'NODE'|'SUBTREE'}>
- |Readonly<{kind:'RESPONSE';assignmentId:string;responseId:string|null}>
+export type ContentTarget=Readonly<{
+  /** 区分本次判断所依据的业务对象类型。 */
+  kind:'PROJECT'
+}>
+ |Readonly<{
+   /** 区分本次判断所依据的业务对象类型。 */
+   kind:'NODE';nodeId:string;extent:'NODE'|'SUBTREE'}>
+ |Readonly<{
+   /** 区分本次判断所依据的业务对象类型。 */
+   kind:'RESPONSE';assignmentId:string;responseId:string|null}>
 /** 新业务V2正式目标；不承接旧节点专用签名或默认范围。 */
-export type ContentTargetScope=Readonly<{schemaVersion:2;projectId:string;targets:readonly ContentTarget[]}>
+export type ContentTargetScope=Readonly<{
+  /** 标识当前内容结构适用的协议版本。 */
+  schemaVersion:2;
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 本轮检查或提交必须覆盖的目标。 */
+    targets:readonly ContentTarget[]
+  }>
 /** 宿主从固定基准取得的分工及响应身份投影；不是可由候选提供的归属证明。 */
-export type ContentScopeResponse=Readonly<{projectId:string;assignmentId:string;responseId:string|null}>
+export type ContentScopeResponse=Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 定位本次责任分派，核对应答和任务的归属。 */
+    assignmentId:string;
+    /** 精确定位所核对的应答项，避免与同一要求下其他轮次混用。 */
+    responseId:string|null
+  }>
 /** 基准必须完整取得；空树与未加载不同。 */
 export type ContentTargetScopeInput=Readonly<{
- projectId:string;scope:unknown;basisNodes:readonly ContentStructureNode[];responses:readonly ContentScopeResponse[]
+ /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+ projectId:string;
+   /** 限定当前操作适用的项目、对象和阶段。 */
+   scope:unknown;
+   /** 作为差异比较基线的原始节点。 */
+   basisNodes:readonly ContentStructureNode[];
+   /** 本次修订中与要求匹配的应答内容。 */
+   responses:readonly ContentScopeResponse[]
 }>
 /** 仅固定基准中的目标，不是变更授权，也不包含拟新增节点。 */
 export type ResolvedContentTargetScope=Readonly<{
- scope:ContentTargetScope;projectWide:boolean;nodeIds:readonly string[]
+ /** 限定当前操作适用的项目、对象和阶段。 */
+ scope:ContentTargetScope;
+   /** 标明目标范围是否覆盖整个项目。 */
+   projectWide:boolean;
+   /** 限定操作涉及的节点标识集合。 */
+   nodeIds:readonly string[]
+ /** 本次操作明确涉及的应答对象。 */
  responseTargets:ReadonlyArray<Readonly<{assignmentId:string;responseId:string|null}>>
- requiresCurrentAuthorityChecks:true;requiresAdditionScopeChecks:true
+ /** 要求按操作时的实际授权重新核验。 */
+ requiresCurrentAuthorityChecks:true;
+   /** 要求逐个确认新增对象是否落在允许范围。 */
+   requiresAdditionScopeChecks:true
 }>
 
 function object(value:unknown):Record<string,unknown> {

@@ -9,17 +9,85 @@ import {LowcodeClient} from '../../../../core/lowcode-client'
 import type {DataSpaceRequestScope} from '@spark-appworks/spark-data'
 
 /** 路径须来自已核验上传ACK，不由文件展示名称拼接。 */
-export type PdfInspectionFileInput=Readonly<{fileId:string;appType:string;filePath:string}>
+export type PdfInspectionFileInput=Readonly<{
+  /** 定位已上传的检查文件。 */
+  fileId:string;
+  /** 文件所在的应用资源类别。 */
+  appType:string;
+  /** 检查输入在所属资源内的文件路径。 */
+  filePath:string
+}>
 /** 同一请求编号的输入固定，不在异常后换号重发。 */
-export type PdfInspectionInitInput=Readonly<{requestId:string;configId:string;files:readonly PdfInspectionFileInput[]}>
+export type PdfInspectionInitInput=Readonly<{
+  /** 关联初始化请求与后续核验的标识。 */
+  requestId:string;
+  /** 指向本次检查使用的规则配置。 */
+  configId:string;
+  /** 本次文档检查涉及的文件集合。 */
+  files:readonly PdfInspectionFileInput[]
+}>
 /** init无须回显请求与规则键，显式回显时须与原命令相符。 */
-export type PdfInspectionInitReceipt=Readonly<{inspectJobId:string;status:string;fileCount:number;protocolVersion:'2.0'}>
+export type PdfInspectionInitReceipt=Readonly<{
+  /** 用于重新读取检查结果的任务标识。 */
+  inspectJobId:string;
+  /** 保留服务报告的对象或任务状态。 */
+  status:string;
+  /** 服务接受的文件数量。 */
+  fileCount:number;
+  /** 决定本次检查采用的输入及结果结构。 */
+  protocolVersion:'2.0'
+}>
 /** 读取服务当前限制，不固化默认大小。 */
-export type PdfInspectionLimits=Readonly<{protocolVersion:'2.0';maxFiles:number;maxFileBytes:number;maxTotalFileBytes:number;maxTotalSourceBytes:number;maxZipBytes:number;maxZipEntries:number;maxPages:number;maxTextCharsPerPage:number;maxRenderedPixels:number}>
+export type PdfInspectionLimits=Readonly<{
+  /** 决定本次检查采用的输入及结果结构。 */
+  protocolVersion:'2.0';
+  /** 一次允许检查的文件数上限。 */
+  maxFiles:number;
+  /** 单个输入文件允许的最大字节数。 */
+  maxFileBytes:number;
+  /** 本批输入文件的合计字节上限。 */
+  maxTotalFileBytes:number;
+  /** 所有原始来源合计的字节限制。 */
+  maxTotalSourceBytes:number;
+  /** 限制压缩文件的字节大小。 */
+  maxZipBytes:number;
+  /** 限定压缩包内允许的条目数。 */
+  maxZipEntries:number;
+  /** 限制检查所能处理的页数。 */
+  maxPages:number;
+  /** 每页允许提取的字符数上限。 */
+  maxTextCharsPerPage:number;
+  /** 限定渲染页面的像素数量。 */
+  maxRenderedPixels:number
+}>
 /** 服务已分页的历史；不能再在当前页上执行一次本地分页。 */
-export type PdfInspectionHistory=Readonly<{page:number;pageSize:number;total:number;items:ReadonlyArray<Readonly<Record<string,unknown>>>}>
+export type PdfInspectionHistory=Readonly<{
+  /** 本次请求的历史记录页码。 */
+  page:number;
+  /** 每页最多返回的历史条数。 */
+  pageSize:number;
+  /** 服务报告的历史记录总数。 */
+  total:number;
+  /** 当前页实际返回的检查记录。 */
+  items:ReadonlyArray<Readonly<Record<string,unknown>>>
+}>
 /** 完整文件/规则证据保留服务原JSON字段，不把状态等同结论。 */
-export type PdfInspectionJob=Readonly<{inspectJobId:string;requestId:string;configId?:string;status:string;protocolVersion:'2.0';progress:Readonly<{total:number;finished:number}>;files:ReadonlyArray<Readonly<Record<string,unknown>>>}>
+export type PdfInspectionJob=Readonly<{
+  /** 用于重新读取检查结果的任务标识。 */
+  inspectJobId:string;
+  /** 关联初始化请求与后续核验的标识。 */
+  requestId:string;
+  /** 指向本次检查使用的规则配置。 */
+  configId?:string;
+  /** 保留服务报告的对象或任务状态。 */
+  status:string;
+  /** 决定本次检查采用的输入及结果结构。 */
+  protocolVersion:'2.0';
+  /** 服务报告的处理进度。 */
+  progress:Readonly<{total:number;finished:number}>;
+  /** 本次文档检查涉及的文件集合。 */
+  files:ReadonlyArray<Readonly<Record<string,unknown>>>
+}>
 function id(value:unknown):string{if(typeof value!=='string'||!/^[-A-Za-z0-9_]{1,128}$/u.test(value))throw Error('PDF_INSPECTION_ID: 缺少有效任务身份');return value}
 function count(value:unknown):number{if(typeof value!=='number'||!Number.isSafeInteger(value)||value<0)throw Error('PDF_INSPECTION_RECEIPT: 数量无效');return value}
 function text(value:unknown):string{if(typeof value!=='string'||!value.trim())throw Error('PDF_INSPECTION_RECEIPT: 文本缺失');return value}

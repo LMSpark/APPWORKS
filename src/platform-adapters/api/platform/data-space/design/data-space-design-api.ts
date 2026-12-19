@@ -27,16 +27,25 @@ const RELATION_DEPENDENCY_DICTIONARY = '数据关系依赖'
 type DataSpaceFormalRow = Readonly<Record<string, unknown>>
 /** designScenarioId 查询元数据，dataSpaceId 校验模型归属；二者不从菜单或请求应用推导。 */
 type DataSpaceFormalReadInput = Readonly<{
+  /** 为设计查询提供正式定义的场景。 */
   designScenarioId: string
+  /** 定位目标数据空间，独立于页面运行实例。 */
   dataSpaceId: string
+  /** 装配查询视图所用的正式模型名。 */
   metaName: string
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent?: () => void
 }>
 /** name 是正式字段 Name，canonicalName 是输出别名；type 是原 FieldType，未知时保持空值。
  * computed 仅表示 ValueFun 派生输出；Expression 是脱敏规则ID，原值保留在raw，不产生计算或写入权限。
  */
 /** 正式模型输出合同；来源名与查询模型 Name 分离，primaryKey 空字符串表示无键只读。 */
-type DataSpaceFormalTableResource = Readonly<{ resourceType: SparkData.TableResourceType; resourceId: string }>
+type DataSpaceFormalTableResource = Readonly<{
+  /** 标识来源对象的资源种类。 */
+  resourceType: SparkData.TableResourceType;
+  /** 定位本次读写所指向的资源，独立于视图名称。 */
+  resourceId: string
+}>
 /** 单场景模型目录或关系读取身份；调用方 guard 与请求 scope 共同拒绝迟到结果。 */
 type DataSpaceFormalScenarioReadInput = Omit<DataSpaceFormalReadInput, 'metaName'>
 /** 同一空间中明确命名的正式模型集合；空集合不查询，返回顺序按名称排序。 */
@@ -45,15 +54,24 @@ type DataSpaceFormalBatchReadInput = DataSpaceFormalScenarioReadInput & Readonly
   metaNames: readonly string[]
 }>
 /** 正式场景标识与名称等定义字段，供元数据投影使用。 */
-type DataSpaceFormalSpaceDefinition = Readonly<{ dataSpaceId: string; name: string }>
+type DataSpaceFormalSpaceDefinition = Readonly<{
+  /** 定位目标数据空间，独立于页面运行实例。 */
+  dataSpaceId: string;
+    /** 服务登记并用于定位对象的名称。 */
+    name: string
+  }>
 /** 正式关系消费合同；过滤由唯一 codec 解码，视图和字段引用由场景装配验证。 */
 type DataSpaceFormalRelation = Omit<LowcodeModelRelationRecord, 'filterExpression'> & Readonly<{
+  /** 按服务记录保存的完整关系过滤条件。 */
   filterExpression: SparkData.DataViewFilter
 }>
 /** 注入既有 HTTP、共享 query/save owner 与实时应用登录 scope，不另造身份来源。 */
 type DataSpaceDesignApiOptions = Readonly<{
+  /** 供资源适配器使用的请求客户端，执行域由宿主提供。 */
   http: HttpClientBase
+  /** 将服务合同装配到数据表的运行能力。 */
   runtime: SparkData.DataSpaceRuntimeApi
+  /** 使用前读取当前会话的请求范围，避免切域后沿用旧值。 */
   readScope: () => SparkData.DataSpaceRequestScope
 }>
 type DataSpaceFormalQueryCommand = Readonly<{

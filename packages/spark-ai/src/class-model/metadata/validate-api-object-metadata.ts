@@ -24,7 +24,11 @@ export type ApiObjectValidationFinding = Readonly<{
   fix?: string
 }>
 
-/** Ai Api Object Metadata Validation Error 的错误信息。 */
+/**
+ * Ai Api Object Metadata Validation Error 的错误信息。
+ * @property kind 用于选择本项声明所遵循的解释规则。
+ * @property findings 逐项列出元数据未满足的约束。
+ */
 export class AiApiObjectMetadataValidationError extends Error {
     /** 创建 Ai Api Object Metadata Validation Error 实例。 */
 public constructor(

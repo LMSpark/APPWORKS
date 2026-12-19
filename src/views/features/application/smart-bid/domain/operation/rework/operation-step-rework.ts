@@ -14,13 +14,43 @@ const routes={
 type Cause=keyof typeof routes
 /** 参与返工定位的原调用事实。 */
 type Call=Readonly<{
- callRef:string;ownerRef:string;effect:'COMPUTE'|'SIGN'|'SUBMIT'|'WITHDRAW'|'OTHER_EXTERNAL'
- state:'NOT_STARTED'|'COMPLETE'|'PARTIAL'|'UNKNOWN';inputRef:string|null;returnRef:string|null;assertCurrent:()=>void
+ /** 追溯本次结果所对应的原始调用。 */
+ callRef:string;
+   /** 指向本次操作的责任主体。 */
+   ownerRef:string;
+   /** 本次动作会对已有内容产生的影响。 */
+   effect:'COMPUTE'|'SIGN'|'SUBMIT'|'WITHDRAW'|'OTHER_EXTERNAL'
+ /** 本次业务处理所处的阶段。 */
+ state:'NOT_STARTED'|'COMPLETE'|'PARTIAL'|'UNKNOWN';
+   /** 定位本轮执行实际采用的输入记录。 */
+   inputRef:string|null;
+   /** 指向原调用的返回记录。 */
+   returnRef:string|null;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 /** 本次返工检查记录及其证据引用。 */
-type Finding=Readonly<{cause:Cause;callRef:string;evidenceRef:string;affectedRefs:readonly string[];assertCurrent:()=>void}>
+type Finding=Readonly<{
+  /** 说明本次处理产生对应结果的原因。 */
+  cause:Cause;
+  /** 追溯本次结果所对应的原始调用。 */
+  callRef:string;
+  /** 定位支撑本次结论的证据材料。 */
+  evidenceRef:string;
+  /** 列出本次变化涉及的关联对象。 */
+  affectedRefs:readonly string[];
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 /** 可供本次返工核对的原结果。 */
-type PriorResult=Readonly<{resultRef:string;applicabilityRef:string;assertCurrent:()=>void}>
+type PriorResult=Readonly<{
+  /** 用于重新读取本次实际结果的引用。 */
+  resultRef:string;
+  /** 定位判断当前规则是否适用的依据。 */
+  applicabilityRef:string;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 
 /** 原调用按办理顺序传入，影响及可沿用依据来自原试次核验、正式变更追查或执行记录。 */
 export function prepareOperationStepRework(source:Readonly<{

@@ -15,19 +15,33 @@ import type {
 
 /** 树委托宿主。 */
 type TreeDelegateHost = Readonly<{
+  /** 判断视图实例是否已释放。 */
   readonly isDestroyed: () => boolean
+  /** 取得维护当前层级关系的实例。 */
   readonly getTreeManager: () => TreeManager | undefined
+  /** 替换视图使用的树管理器。 */
   readonly setTreeManager: (manager: TreeManager | undefined) => void
+  /** 读取当前父子关系与层级配置。 */
   readonly getTreeConfig: () => TreeConfig | undefined
+  /** 更新视图的树配置。 */
   readonly setTreeConfig: (config: TreeConfig) => void
+  /** 恢复变更前的树配置。 */
   readonly rollbackTreeConfig: (previous: TreeConfig | undefined) => void
+  /** 读取当前已装载行数。 */
   readonly getRowsLength: () => number
+  /** 递归访问各层记录。 */
   readonly visitRowsDeep: (visit: (row: DataRow) => void) => void
+  /** 读取当前查询对指定行和字段的访问约束。 */
   readonly fieldAccess: (row: DataRow, field: string) => { readonly read: string }
+  /** 检查视图是否已取得查询结果。 */
   readonly hasQueryResult: () => boolean
+  /** 取得视图所属的表实例。 */
   readonly getDataTable: () => DataTable | null
+  /** 用已核验的新结果替换当前行集。 */
   readonly replaceRows: (rows: DataRow[]) => void
+  /** 按原行键在当前结果内定位记录。 */
   readonly getRowById: (id: string | number) => DataRow | null
+  /** 在编辑前确认结果仍有效且可写。 */
   readonly assertResultWritable: () => void
 }>
 
@@ -36,6 +50,7 @@ export class TreeDelegate {
   /** 接入当前视图的树配置和行集，供树管理器按需初始化。 */
   constructor(private readonly host: TreeDelegateHost) {}
 
+  /** 收集建立树结构所需的初始记录。 */
   collectTreeSeedRowsFromRows(): FlatTreeNode[] {
     const config = this.host.getTreeConfig()
     if (!config) return []
@@ -54,6 +69,7 @@ export class TreeDelegate {
     return result
   }
 
+  /** 从当前行集同步树管理器。 */
   syncTreeManagerFromRows(): void {
     if (!this.host.getTreeConfig()) return
     if (this.host.getRowsLength() === 0) {
@@ -67,6 +83,7 @@ export class TreeDelegate {
     treeManager.addNodesToCache(nodes)
   }
 
+  /** 用新配置替换当前层级规则。 */
   replaceTreeConfig(treeConfig: TreeConfig): void {
     const previousConfig = this.host.getTreeConfig()
     const previousManager = this.host.getTreeManager()
@@ -81,6 +98,7 @@ export class TreeDelegate {
     }
   }
 
+  /** 将树管理器中的层级记录同步回视图。 */
   syncRowsFromTreeManager(): void {
     const manager = this.host.getTreeManager()
     if (!manager) return
@@ -107,6 +125,7 @@ export class TreeDelegate {
     return manager
   }
 
+  /** 核对当前树管理器仍对应本次操作。 */
   assertTreeManagerCurrent(manager: TreeManager): void {
     if (this.host.isDestroyed() || this.host.getTreeManager() !== manager) throw new Error('TREE_RESULT_STALE: 树视图或配置已失效')
   }

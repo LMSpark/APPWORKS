@@ -23,7 +23,9 @@ export type DataViewSourceAdoptOptions = Readonly<{
 
 /** 来源采用生命周期钩子；异步校验后须核对调用方仍有效，存储确认可同步应用后调用 beforeApply。 */
 export type DataViewSourceAdoptHooks = Readonly<{
+  /** 继续处理前核对执行域与请求仍然有效，失效即中止。 */
   assertCurrent(): void
+  /** 采纳源内容前执行的检查或准备工作。 */
   beforeApply(): void
 }>
 
@@ -36,22 +38,35 @@ export type DataViewSourceVersion = Readonly<{
 
 /** 不可变来源快照 attempt 的可见状态；文本与 scope 留在资源适配器内。 */
 export type DataViewSourceHistoryStatus = Readonly<{
+  /** 历史版本操作所处的核验状态。 */
   state: 'idle' | 'pending' | 'unknown' | 'confirmed' | 'not-applied'
+  /** 定位本次操作关联的版本。 */
   version: string | number | null
+  /** 定位版本记录所属的文件。 */
   fileName: string | null
+  /** 向调用方解释当前处理结果或失败原因。 */
   message: string | null
 }>
 
 /** 状态由文件资源适配器持有的正文保存 attempt；供重开后的 DataView 核验原提交。 */
 export type DataViewSourceWriteAttemptStatus = Readonly<{
+  /** 文件写入的确认状态，结果未知时须先核验。 */
   state: 'idle' | 'unknown' | 'confirmed' | 'not-applied'
+  /** 本次写入尝试所关联的内容。 */
   text: string | null
+  /** 向调用方解释当前处理结果或失败原因。 */
   message: string | null
+  /** 当前结果是否允许再次尝试写入。 */
   retryable?: true
 }>
 
 /** 创建回调在任何可能写入的请求发出前冻结的具体历史编号。 */
-export type DataViewSourceHistoryAttempt = Readonly<{version: string | number; fileName: string}>
+export type DataViewSourceHistoryAttempt = Readonly<{
+  /** 定位本次操作关联的版本。 */
+  version: string | number;
+  /** 定位版本记录所属的文件。 */
+  fileName: string
+}>
 
 /** 查询执行器可选的来源适配；具体存储保留冲突、作用域及未知结果核验责任。 */
 export type DataViewSourceAdapter = Readonly<{
@@ -84,6 +99,7 @@ export type DataViewSourceAdapter = Readonly<{
   verifyWriteAttempt?(view: DataView, hooks: Readonly<{assertCurrent(): void}>): Promise<DataViewSourceWriteAttemptStatus>
   /** 用户显式补偿原 working replacement；必须仅同目标、同正文，适配器自行证明可重试。 */
   retryWriteAttempt?(view: DataView, hooks: Readonly<{assertCurrent(): void}>): Promise<DataViewSourceWriteAttemptStatus>
+  /** 确认已处理本次写入的核验结果。 */
   acknowledgeWriteAttempt?(view: DataView): void
 }>
 
@@ -135,6 +151,7 @@ export class DataViewSource {
     return Object.freeze({...result})
   }
 
+  /** 确认已处理历史版本操作的核验结果。 */
   acknowledgeHistoryAttempt(): void {
     const baseline=this.identity(this.view),history=this.history(),acknowledge=history.acknowledge
     if(!acknowledge)throw new Error('DATA_VIEW_SOURCE_UNSUPPORTED: 来源未提供历史回执交付确认')

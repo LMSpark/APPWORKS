@@ -22,20 +22,29 @@ import type {
 
 /** 表操作委托宿主。 */
 type CrudToolTablesHost = Readonly<{
+  /** 取得当前工具操作所属的数据空间实例。 */
   readonly getDataSet: () => DataSet
+  /** 在配置变更后同步相关状态。 */
   readonly afterWrite: () => void
+  /** 导出当前空间的配置表示，供本地编辑与恢复。 */
   readonly toJson: () => DataSetMetadata
+  /** 用给定配置重建当前编辑对象。 */
   readonly replaceFromJson: (
     snapshot: DataSetMetadata | Record<string, unknown> | string,
     options?: DataSetCrudToolReplaceFromJsonOptions,
   ) => void
+  /** 按表键定位目标，缺失即中止操作。 */
   readonly getTableOrThrow: (tableName: string) => DataTable
+  /** 按表与视图标识定位实例，找不到时显式报错。 */
   readonly getViewOrThrow: (tableName: string, viewId?: string) => DataView
+  /** 拒绝缺失或空白的名称参数。 */
   readonly requireNonEmptyString: (value: string | undefined, label: string) => string
+  /** 规范化工具输入中的表定位参数。 */
   readonly normalizeTableNameArg: (
     tableNameOrParams: string | DataSetCrudToolTableNameParams,
     methodName: string,
   ) => string
+  /** 将声明的视图配置应用到对应实例。 */
   readonly applyViewMetadata: (table: DataTable, view: DataView, metadata: Partial<ViewMetadata>) => void
 }>
 
@@ -44,6 +53,7 @@ export class CrudToolTablesDelegate {
   /** 限定表结构操作使用当前工具所属的数据集。 */
   constructor(private readonly host: CrudToolTablesHost) {}
 
+  /** 按配置创建空间内数据表。 */
   createTable(options: DataSetCrudToolCreateTableOptions): DataTable {
     const table = this.host.getDataSet().addTable(options.tableName, options.columns)
 
@@ -69,6 +79,7 @@ export class CrudToolTablesDelegate {
     return table
   }
 
+  /** 按定位参数修改空间内数据表。 */
   updateTable(params: DataSetCrudToolUpdateTableParams): DataTable {
     const tableName = this.host.requireNonEmptyString(params.tableName, 'updateTable.tableName')
     const table = this.host.getTableOrThrow(tableName)
@@ -107,6 +118,7 @@ export class CrudToolTablesDelegate {
     return table
   }
 
+  /** 更名并同步关联的空间内数据表。 */
   renameTable(params: DataSetCrudToolRenameTableParams): DataTable {
     const tableName = params.tableName.trim()
     const newTableName = params.newTableName.trim()
@@ -189,6 +201,7 @@ export class CrudToolTablesDelegate {
     return this.host.getTableOrThrow(newTableName)
   }
 
+  /** 按定位参数删除空间内数据表。 */
   deleteTable(tableNameOrParams: string | DataSetCrudToolTableNameParams): void {
     this.host.getDataSet().removeTable(this.host.normalizeTableNameArg(tableNameOrParams, 'deleteTable'))
     this.host.afterWrite()

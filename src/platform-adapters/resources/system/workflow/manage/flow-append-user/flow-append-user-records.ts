@@ -5,11 +5,17 @@
  * AI用途：准备加签时核对原步骤和实例，撤回时另验原记录的业务状态。
  */
 export type FlowAppendUserContext = Readonly<{
+  /** 服务返回的正式行键，供后续精确定位。 */
   rowid: string
+  /** 此次加签所关联的流程对象标识。 */
   WFOBJID: string
+  /** 发出任务的流程节点模型标识。 */
   SendNodeModelId: string
+  /** 本次接收任务的节点模型标识。 */
   ReceiveNodeModelId: string
+  /** 关联上一步处理记录的正式标识。 */
   LastStepID: string
+  /** 本次流程任务的显示标题。 */
   TITLE: string
 }>
 

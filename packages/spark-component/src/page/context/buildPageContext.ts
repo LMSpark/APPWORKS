@@ -35,11 +35,13 @@ function createScriptConsole(): Pick<Console, 'log' | 'info' | 'warn' | 'error' 
 type PageContextDeps = {
   /** 当前页面调用及其场景数据 owner。 */
   pageRuntime: PageRuntime
+  /** 页面运行时按实例注入的宿主能力。 */
   host?: Readonly<{
     runtime: PageRuntime
     assertCurrent(): void
     invoke(name: string, input: unknown, signal: AbortSignal): unknown
   }>
+  /** 关闭实例或切换查询时使用的取消信号。 */
   signal: AbortSignal
   /** 固定发起交互或宿主命令的标签激活期，停用或重载后丢弃原结果。 */
   captureInteraction?: () => () => void

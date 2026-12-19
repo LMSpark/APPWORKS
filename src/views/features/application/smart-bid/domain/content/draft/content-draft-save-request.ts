@@ -25,6 +25,23 @@ export async function prepareContentDraftSaveRequest(input:Readonly<{
   hashCanonicalSnapshotText(`["spark-bid.draft-save/1",${envelope}]`),hashCanonicalSnapshotText(draft),
  ])
  input.assertCurrent()
- return Object.freeze({projectId,draftId,baseRevisionId,expectedDraftVersion,requestKey,
-  requestJson:envelope,requestDigest,contentDigest,assertCurrent:()=>input.assertCurrent()})
+ return Object.freeze({
+   /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+   projectId,
+     /** 定位本次编辑所用草稿，独立于已发布修订。 */
+     draftId,
+     /** 派生该草稿所依据的原修订。 */
+     baseRevisionId,
+     /** 提交前需要仍然匹配的原草稿版本。 */
+     expectedDraftVersion,
+   /** 用于关联本次请求、回执和独立复核的正式键。 */
+   requestKey,
+  /** 保留原请求的结构化内容，供核验使用。 */
+  requestJson:envelope,
+    /** 用于确认核验对象与原请求内容一致的摘要。 */
+    requestDigest,
+      /** 核对待采纳内容与预览是否一致的摘要。 */
+      contentDigest,
+    /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+    assertCurrent:()=>input.assertCurrent()})
 }

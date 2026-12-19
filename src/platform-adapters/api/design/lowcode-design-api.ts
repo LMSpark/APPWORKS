@@ -15,42 +15,59 @@ import type { DataSpaceRequestScope } from '@spark-appworks/spark-data'
 
 /** 实际 HTTP 通道与请求身份读取器；token 变化使迟到响应失效。 */
 type LowcodeDesignApiOptions = Readonly<{
+  /** 供资源适配器使用的请求客户端，执行域由宿主提供。 */
   http: HttpClientBase
+  /** 使用前读取当前会话的请求范围，避免切域后沿用旧值。 */
   readScope: () => DataSpaceRequestScope
 }>
 
 /** 单文件读取定位；appType/customPath/fileName 组合须与后端文件命名空间一致，跨企业读需显式 `isCrossEnterprise`。 */
 export type LowcodeFileLocator = Readonly<{
+  /** 文件所在的应用资源类别。 */
   appType: string
+  /** 指定资源相对于所属目录的自定义路径。 */
   customPath: string
+  /** 在目标资源或版本内定位文件的名称。 */
   fileName: string
+  /** 标记本次文件访问是否跨企业，仍需正式授权。 */
   isCrossEnterprise?: boolean
 }>
 
 /** 目录列表查询键；folderPath 可为空字符串表示根级，appType 必填。 */
 export type LowcodeFileDirectory = Readonly<{
+  /** 文件所在的应用资源类别。 */
   appType: string
+  /** 指定目标文件夹的资源路径。 */
   folderPath: string
 }>
 
 /** 后端实际文件名和修改时间；未知时间保留 null，不生成伪时间。 */
 export type LowcodeFileEntry = Readonly<{
+  /** 服务登记并用于定位对象的名称。 */
   name: string
+  /** 服务记录的最近修改时间。 */
   lastModified: number | null
 }>
 
 /** 实际存在的规范 N__filename 快照及非负安全编号；最大编号只供调用方分配候选，不代表当前或发布版本。 */
 export type LowcodeFileVersionSummary = Readonly<{
+  /** 定位文件的指定历史版本。 */
   version: number
+  /** 在目标资源或版本内定位文件的名称。 */
   fileName: string
+  /** 服务记录的最近修改时间。 */
   lastModified: number | null
 }>
 
 /** File V2 实际元数据；etag 为空时不能用它充当内容证明。 */
 export type LowcodeFileStat = Readonly<{
+  /** 服务返回的文件大小。 */
   size: number | null
+  /** 描述文件内容的媒体类型。 */
   contentType: string | null
+  /** 服务记录的最近修改时间。 */
   lastModified: number | string | null
+  /** 用于比较资源版本的服务实体标记。 */
   etag: string | null
 }>
 

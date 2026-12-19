@@ -17,100 +17,163 @@ import type { DataSpaceDatabaseResourceType } from '../platform/data-space/data-
 
 /** 目录返回的数据库服务器标识、类型、连接位置和说明。 */
 export type LowcodeCatalogServerRecord = Readonly<{
+  /** 服务目录中用于精确定位原记录的标识。 */
   id: string
+  /** 区分服务目录中的服务器或数据库种类。 */
   type: string
+  /** 服务登记并用于定位对象的名称。 */
   name: string
+  /** 数据库服务器在目录登记的主机地址。 */
   host: string
+  /** 服务登记使用的连接端口。 */
   port: string
+  /** 目录或标签所附的用途说明。 */
   description: string
 }>
 
 /** 通过服务器标识定位的数据库目录记录及其模式和状态。 */
 export type LowcodeDatabase = Readonly<{
+  /** 服务目录中用于精确定位原记录的标识。 */
   id: string
+  /** 在连接目录中引用所属服务器的标识。 */
   serverId: string
+  /** 服务登记并用于定位对象的名称。 */
   name: string
+  /** 区分服务目录中的服务器或数据库种类。 */
   type: string
+  /** 关联服务器的显示名称。 */
   serverName: string
+  /** 数据库对象所属的模式名称。 */
   schemaName: string
+  /** 服务报告的数据库状态值。 */
   state: number | null
+  /** 数据库登记的补充说明。 */
   remark: string
 }>
 
 /** 归属于指定数据库的表对象、名称和状态信息。 */
 export type LowcodeDatabaseTable = Readonly<{
+  /** 服务目录中用于精确定位原记录的标识。 */
   id: string
+  /** 定位目录中的目标数据库。 */
   databaseId: string
+  /** 服务登记并用于定位对象的名称。 */
   name: string
+  /** 目录或标签所附的用途说明。 */
   description: string
+  /** 数据库对象所属的模式名称。 */
   schemaName: string
+  /** 保留服务报告的对象或任务状态。 */
   status: number | null
+  /** 数据库内部用于定位对象的标识。 */
   objectId: number | null
+  /** 标记数据表的多租户配置。 */
   multiTenancy: boolean | null
 }>
 
 /** 数据库中的视图对象及所属模式与来源标识。 */
 export type LowcodeDatabaseView = Readonly<{
+  /** 服务目录中用于精确定位原记录的标识。 */
   id: string
+  /** 定位目录中的目标数据库。 */
   databaseId: string
+  /** 服务登记并用于定位对象的名称。 */
   name: string
+  /** 目录或标签所附的用途说明。 */
   description: string
+  /** 数据库对象所属的模式名称。 */
   schemaName: string
+  /** 保留服务报告的对象或任务状态。 */
   status: number | null
+  /** 数据库内部用于定位对象的标识。 */
   objectId: string
 }>
 
 /** 所属表、字段名称、显示标签和正式数据类型描述。 */
 export type LowcodeDatabaseField = Readonly<{
+  /** 服务目录中用于精确定位原记录的标识。 */
   id: string
+  /** 定位正式数据表记录的标识。 */
   tableId: string
+  /** 按所属空间定位数据表的名称。 */
   tableName: string
+  /** 服务登记并用于定位对象的名称。 */
   name: string
+  /** 向调用方显示的可读名称。 */
   label: string
+  /** 服务返回的字段类型名称。 */
   dataTypeName: string
+  /** 字段对应的底层类型编码。 */
   dataType: string
+  /** 字段声明允许的长度。 */
   length: string
+  /** 字段是否允许空值。 */
   nullable: boolean | null
+  /** 字段是否参与表主键。 */
   primaryKey: boolean | null
+  /** 字段是否声明唯一性约束。 */
   unique: boolean | null
+  /** 用于区分系统字段的元数据标记。 */
   system: boolean | null
+  /** 未显式提供时的字段默认值。 */
   defaultValue: string
+  /** 原字段记录附带的业务说明。 */
   memo: string
+  /** 同一父级下的排列顺序。 */
   order: number | null
 }>
 
 /** 一次目录聚合结果；`sourceErrors` 非空表示部分底层表未成功读取，下游解析可能缺项或应 fail-fast。 */
 export type LowcodeDatabaseCatalog = Readonly<{
+  /** 本次目录读取返回的服务器集合。 */
   servers: readonly LowcodeCatalogServerRecord[]
+  /** 按服务器归属组织的数据库集合。 */
   databases: readonly LowcodeDatabase[]
+  /** 数据库目录中的表记录。 */
   tables: readonly LowcodeDatabaseTable[]
+  /** 数据库目录中的视图记录。 */
   views: readonly LowcodeDatabaseView[]
+  /** 当前资源对应的正式字段声明。 */
   fields: readonly LowcodeDatabaseField[]
+  /** 按目录来源保留的装载错误。 */
   sourceErrors: readonly LowcodeCatalogSourceError[]
+  /** 提供该目录的原始数据空间。 */
   sourceDataSpaces: Readonly<Record<string, string>>
 }>
 
 /** 单张目录源表读取失败记录；`source` 为内部 CatalogTable 标识，便于与 resolve 报错对齐。 */
 export type LowcodeCatalogSourceError = Readonly<{
+  /** 标识产生当前记录或错误的来源。 */
   source: string
+  /** 向调用方解释操作失败的原因。 */
   message: string
 }>
 
 /** 按数据库标识、资源名和资源类别定位目录对象的输入。 */
 export type LowcodeDatabaseResourceSelector = Readonly<{
+  /** 定位目录中的目标数据库。 */
   databaseId: string
+  /** 关联策略或目录项所指向的资源名。 */
   resourceName: string
+  /** 标识来源对象的资源种类。 */
   resourceType: DataSpaceDatabaseResourceType
 }>
 
 /** 解析后的表/视图资源快照，含去歧义后的字段列表。 */
 export type LowcodeDatabaseResource = Readonly<{
+  /** 服务目录中用于精确定位原记录的标识。 */
   id: string
+  /** 定位目录中的目标数据库。 */
   databaseId: string
+  /** 服务登记并用于定位对象的名称。 */
   name: string
+  /** 目录或标签所附的用途说明。 */
   description: string
+  /** 数据库对象所属的模式名称。 */
   schemaName: string
+  /** 标识来源对象的资源种类。 */
   resourceType: DataSpaceDatabaseResourceType
+  /** 当前资源对应的正式字段声明。 */
   fields: readonly LowcodeDatabaseField[]
 }>
 

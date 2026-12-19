@@ -18,8 +18,11 @@ import type {TableAndViewState} from './use-table-and-view-state'
 
 /** 表达式目录簇输入：共享页面状态、投影与关系预检簇。 */
 export type TableAndViewRelationExpressionOptions = Readonly<{
+  /** 数据库目录与当前编辑目标共享的页面状态。 */
   state: TableAndViewState
+  /** 把已读目录状态映射为页面展示内容。 */
   projection: TableAndViewProjection
+  /** 记录本次关系表达式的校验结果。 */
   validation: TableAndViewRelationValidation
 }>
 
@@ -141,8 +144,23 @@ export function useTableAndViewRelationExpression(options: TableAndViewRelationE
   }
   watch(() => relationEndpointSignature(), () => {void loadRelationExpressionCatalog()}, {flush: 'post'})
   return {
-    relationExpressionColumns, relationExpressionContext, relationExpressionLoading, relationExpressionError,
-    relationExpressionWarning, relationExpressionGeneration, relationExpressionEditing, relationEditorBusy,
+    /** 关系两端可供表达式选择的列。 */
+    relationExpressionColumns,
+      /** 限定本次关系表达式所属的表和字段。 */
+      relationExpressionContext,
+      /** 表达式需要的字段是否仍在装载。 */
+      relationExpressionLoading,
+      /** 关系条件解析或校验失败的原因。 */
+      relationExpressionError,
+    /** 提示关系表达式中需复核的情况。 */
+    relationExpressionWarning,
+      /** 区分各次关系字段请求的轮次。 */
+      relationExpressionGeneration,
+      /** 当前是否正在编辑关系表达式。 */
+      relationExpressionEditing,
+      /** 标记关系编辑器是否正在装载或提交。 */
+      relationEditorBusy,
+    /** 切换关系条件的编辑状态。 */
     setRelationExpressionEditing,
   }
 }

@@ -23,9 +23,13 @@ import { hasDetachedCreateDrafts } from '../query-save/detached-create-drafts'
 
 /** 构造核验委托所需的协作者。 */
 export type DataSetSaveVerificationDelegateOptions = Readonly<{
+  /** 为当前委托提供视图或空间操作的宿主。 */
   host: DataSetSaveHost
+  /** 记录当前保存阶段的执行与核验状态。 */
   state: DataSetSaveState
+  /** 追踪原批次各阶段执行与核验状态的保存日志。 */
   journal: DataSetSaveJournalDelegate
+  /** 解析并约束本次请求的目标范围。 */
   scope: DataSetSaveScopeDelegate
 }>
 
@@ -217,6 +221,7 @@ export class DataSetSaveVerificationDelegate {
     }
   }
 
+  /** 通知调用方哪些写入已确认，哪些尚未完成。 */
   notifyPartialSave(journal: DataSetSaveJournalRecord, execution: DataSetSaveExecution): void {
     if (!this.state.completion?.onRecovered) return
     const receipts = new Map<DataView, SaveChangesData>()

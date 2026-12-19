@@ -20,7 +20,10 @@ function scalar(value: unknown): value is Scalar {
     || (typeof value === 'number' && Number.isFinite(value))
 }
 
-/** 行定位只在绑定边界存在；运行级联持有值快照和失效检查。 */
+/**
+ * 行定位只在绑定边界存在；运行级联持有值快照和失效检查。
+ * @property definition 决定联动来源与目标的字段级联配置。
+ */
 export class DataViewFieldCascadeBinding {
   /** 将一条字段级联定义绑定到负责解析两端视图的数据集。 */
   constructor(private readonly dataSet: DataSet, readonly definition: DataViewFieldCascade) {}
@@ -35,12 +38,14 @@ export class DataViewFieldCascadeBinding {
     return DataViewCascadeValueBinding.read(this.dataSet, source)
   }
 
+  /** 检查该联动是否引用指定表和视图。 */
   references(tableName: string, viewId: string): boolean {
     const definition = this.definition
     return (definition.tableName === tableName && definition.viewId === viewId)
       || definition.parents.some(parent => parent.tableName === tableName && parent.viewId === viewId)
   }
 
+  /** 判断字段编辑是否发生在当前级联目标。 */
   isTargetEdit(tableName: string, viewId: string, event: DataViewEditingFieldChangeEvent): boolean {
     const definition = this.definition
     if (tableName !== definition.tableName || viewId !== definition.viewId || event.field !== definition.targetField) return false
@@ -48,6 +53,7 @@ export class DataViewFieldCascadeBinding {
     return view.currentRow !== null && view.getPkKey(view.currentRow) === event.rowId
   }
 
+  /** 检查本次联动是否会丢弃目标值。 */
   discardsTarget(tableName: string, viewId: string, ids: ReadonlyArray<string | number> | undefined): boolean {
     const definition = this.definition
     const affectsField = (definition.tableName === tableName && definition.viewId === viewId)
@@ -58,16 +64,19 @@ export class DataViewFieldCascadeBinding {
     return ids === undefined || (row !== null && ids.includes(view.getPkKey(row) ?? ''))
   }
 
+  /** 提供级联输入的上游视图。 */
   parents(): readonly unknown[] | undefined {
     return DataViewCascadeValueBinding.inputs(this.dataSet, this.definition.parents)
   }
 
+  /** 判断目标是否已具备接收候选的条件。 */
   targetReady(): boolean {
     const view = this.view(this.definition.tableName, this.definition.viewId)
     return view.requestState !== RequestState.Loading && view.requestState !== RequestState.Preparing
       && view.currentRow !== null && view.getPkKey(view.currentRow) !== undefined
   }
 
+  /** 保留当前目标信息，供异步加载后核对。 */
   captureTarget() {
     const definition = this.definition
     const view = this.view(definition.tableName, definition.viewId)
@@ -89,6 +98,7 @@ export class DataViewFieldCascadeBinding {
     } }
   }
 
+  /** 读取本次联动生成的候选项。 */
   options() {
     const reference = this.definition.optionsView
     const view = this.dataSet.resolveOptionView(reference)

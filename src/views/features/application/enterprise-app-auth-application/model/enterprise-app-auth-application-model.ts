@@ -20,35 +20,47 @@ export const APP_AUTH_SCENARIOS = {
 
 /** 已确认的一次新增提交。关系键缺失时，由页面呈现已确认且无法精确读取。 */
 export type ConfirmedAppAuthSubmission = Readonly<{
+  /** 明确指定请求关联的应用身份，独立于企业身份。 */
   appId: string
+  /** 申请企业的展示简称，核对关系仍使用正式身份。 */
   entShortName: string
+  /** 定位相关用户的正式身份，不能据此推导权限。 */
   userId: string
   /** 原办理登录的存活检查，仅随本次运行实例传递。 */
   authenticationIsCurrent: () => boolean
+  /** 在所属范围内关联原关系记录的标识。 */
   relationId?: string | number
 }>
 
 /** 已收到原审核行的更新回执。查询范围为办理来源，目标企业继续按原值核对。 */
 export type ConfirmedAppAuthDecision = ConfirmedAppAuthSubmission & Readonly<{
+  /** 在所属范围内关联原关系记录的标识。 */
   relationId: string | number
+  /** 本次申请所对应的审批决定。 */
   decision: 'approve' | 'reject'
   /** 仅本次实际写入的拒绝意见，用于原键回读比对，不作显示来源。 */
   submittedComment?: string
+  /** 原申请指定的企业标识。 */
   targetEnterpriseId: string
+  /** 用于展示审批目标的企业简称。 */
   targetEntShortName: string
 }>
 
 /** 申请方更新原关系的已确认动作；当前关系状态由正式视图另读。 */
 export type ConfirmedAppAuthRequestUpdate = ConfirmedAppAuthSubmission & Readonly<{
+  /** 在所属范围内关联原关系记录的标识。 */
   relationId: string | number
   /** 原申请列表中本次获准读取的来源企业。 */
   sourceEnt: string
+  /** 本次决定要写回原申请的内容。 */
   requestUpdate: 'CANCELLED' | 'PENDING'
 }>
 
 /** 原关系键及本次必须与原申请一致的可读字段。 */
 type AppAuthRelationReadTarget = Readonly<{
+  /** 定位本笔授权关系或原申请的正式键。 */
   id: string | number
+  /** 精确回读原关系时需要核对的字段。 */
   fields: Readonly<Record<string, string>>
 }>
 
@@ -64,13 +76,27 @@ export function verifyAppAuthRelationRead(view: DataView, target: AppAuthRelatio
   if (conditions.some(([field, value]) => row[field] !== value)) throw Error('读回的关系与原申请范围不一致')
   const status = row['auth_status']
   if (!isAppAuthTextKey(status)) throw Error('未取得可读的当前关系状态')
-  return {row, status, assertRow}
+  return {
+    /** 保留正式查询身份的原关系行。 */
+    row,
+    /** 核验时实际读取到的关系状态。 */
+    status,
+    /** 检查原行归属及身份仍符合本次审核目标。 */
+    assertRow}
 }
 
 /** 以原查询范围和目标关系组成独立核验请求。 */
-type AppAuthRelationQuery = Readonly<{queryContext: DataView['queryContext']; target: AppAuthRelationReadTarget}>
+type AppAuthRelationQuery = Readonly<{
+  /** 本次关系读取持有的查询上下文。 */
+  queryContext: DataView['queryContext'];
+  /** 本次审核与回读需要匹配的原始对象。 */
+  target: AppAuthRelationReadTarget
+}>
 /** 只在临时视图存活期间消费本次读取和行权限。 */
-type AppAuthRelationInspection = Readonly<{view: DataView}> & ReturnType<typeof verifyAppAuthRelationRead>
+type AppAuthRelationInspection = Readonly<{
+  /** 持有当前查询与编辑状态的视图实例。 */
+  view: DataView
+}> & ReturnType<typeof verifyAppAuthRelationRead>
 
 /** 在同一模型的派生视图核原关系。检查在视图仍存活时完成，只可返回值或结束检查。 */
 export async function readAppAuthRelation<Result extends string | void>(
@@ -139,7 +165,14 @@ export async function confirmAppAuth(
 }
 
 /** 审核或申请状态变更允许提交的原次值。仅明确填写的拒绝意见可以覆盖备注。 */
-type AppAuthUpdate = Readonly<{auth_status: string; operator: string; review_comment?: string}>
+type AppAuthUpdate = Readonly<{
+  /** 本次审核拟写入的服务状态值。 */
+  auth_status: string;
+  /** 原审批记录对应的办理人。 */
+  operator: string;
+  /** 随本次决定记录的审核意见。 */
+  review_comment?: string
+}>
 
 /** 在正式保存守卫中核对原关系与本次变更，避免同一行的后来编辑随本次决定发出。 */
 export function assertAppAuthUpdate(view: DataView, id: string | number, expected: AppAuthUpdate): void {
@@ -165,14 +198,33 @@ export async function commitAppAuthRecord(view: DataView, id: string | number, a
 
 /** 原批次中本视图单条记录的核验结论。applied 附本次接纳的原回执；unknown 附仍未确认的原因。 */
 export type AppAuthReceiptVerification =
-  | Readonly<{state: 'applied'; id: string | number; receipt?: DataSetSaveChangesViewResult}>
-  | Readonly<{state: 'draft-pending'; id: string | number; message: string}>
-  | Readonly<{state: 'not-applied'; id: string | number}>
-  | Readonly<{state: 'unknown'; id: string | number; message: string}>
+  | Readonly<{
+    /** 区分已确认结果与未解决的回执状态。 */
+    state: 'applied';
+    /** 定位本笔授权关系或原申请的正式键。 */
+    id: string | number; receipt?: DataSetSaveChangesViewResult}>
+  | Readonly<{
+    /** 区分已确认结果与未解决的回执状态。 */
+    state: 'draft-pending';
+    /** 定位本笔授权关系或原申请的正式键。 */
+    id: string | number; message: string}>
+  | Readonly<{
+    /** 区分已确认结果与未解决的回执状态。 */
+    state: 'not-applied';
+    /** 定位本笔授权关系或原申请的正式键。 */
+    id: string | number
+  }>
+  | Readonly<{
+    /** 区分已确认结果与未解决的回执状态。 */
+    state: 'unknown';
+    /** 定位本笔授权关系或原申请的正式键。 */
+    id: string | number; message: string}>
 
 /** 将原业务目标和本次核验入口一起保留，结算状态仍由原 DataSet 管理。 */
 export type PendingAppAuthReceipt<T> = Readonly<{
+  /** 本次审核与回读需要匹配的原始对象。 */
   target: T
+  /** 按原关系身份回读已提交的决定。 */
   verify: (current: DataView) => Promise<AppAuthReceiptVerification>
 }>
 

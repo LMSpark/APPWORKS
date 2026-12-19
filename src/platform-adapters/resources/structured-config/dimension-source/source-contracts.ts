@@ -10,24 +10,37 @@ type DimensionSourceContractFieldRole = 'identity' | 'attribute' | 'dimension' |
 
 /** 平台事件载荷字段。 */
 export type DimensionSourceContractField = Readonly<{
+  /** 在所属资源内定位本次操作的原始记录。 */
   id: string
+  /** 供目录定位或展示的资源名称。 */
   name: string
+  /** 约束维度字段使用的值类型。 */
   valueType: 'string' | 'number' | 'boolean' | 'datetime'
+  /** 标明字段在来源合同中的用途。 */
   semanticRole: DimensionSourceContractFieldRole
   /** dimension 角色字段对应的维度定义编码。 */
   dimensionCode?: string
+  /** 指示是否必须提供该项输入。 */
   required: boolean
 }>
 
 /** 平台注册事件来源合同。 */
 export type DimensionSourceContract = Readonly<{
+  /** 在所属资源内定位本次操作的原始记录。 */
   id: string
+  /** 供目录定位或展示的资源名称。 */
   name: string
+  /** 划分来源合同所对应的业务范围。 */
   businessCategory: string
+  /** 区分该合同使用的维度类别。 */
   dimensionCategory: string
+  /** 标识触发本次映射的业务事件。 */
   eventCode: string
+  /** 决定如何解释输入数据结构的合同版本。 */
   payloadVersion: number
+  /** 确定应用哪版字段投影规则。 */
   projectionVersion: number
+  /** 当前模型或来源声明涉及的字段集合。 */
   fields: readonly DimensionSourceContractField[]
 }>
 

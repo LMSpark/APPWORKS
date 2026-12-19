@@ -14,7 +14,15 @@ type Prepared=Awaited<ReturnType<typeof prepareProductionRequest>>
 type Origin=Pick<Prepared['request'],'projectId'|'documentId'|'revisionId'|'requestKey'|'inputDigest'>
 /** 原制作记录关联的输出、资源版本与文件摘要。 */
 type ExportReceipt=Origin&Readonly<{
- productionRequestRef:string;outputRef:string;resourceVersionId:string;fileHash:string
+ /** 追溯该文件对应的原始制作请求。 */
+ productionRequestRef:string;
+   /** 指向本次执行实际产出的结果。 */
+   outputRef:string;
+   /** 标识所引用资源的具体版本，禁止按名称代换。 */
+   resourceVersionId:string;
+   /** 核对目标文件内容是否发生变化的摘要。 */
+   fileHash:string
+ /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
  assertCurrent:()=>void
 }>
 const scope=['projectId','documentId','revisionId','requestKey','inputDigest'] as const

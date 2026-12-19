@@ -82,9 +82,13 @@ export type SparkOptions = {
 export type PageNodeOptions = {
   /** 注入式页面四文件读取器，不绑定服务器路径。 */
   readPageFile?: PageFileReader
+  /** 读取本次页面工具的规则、脚本与样式。 */
   readPageFiles?: (commands: ReadonlyArray<Parameters<PageFileReader>[0]>) => Promise<readonly string[]>
+  /** 按正式发布引用解析页面清单及场景来源。 */
   resolvePagePublication?: NonNullable<PageRuntimePoolOptions['resolvePagePublication']>
+  /** 核对蓝图、个人入口与发布证明，返回本次导航检查结果。 */
   resolvePageNavigationReceipt?: NonNullable<PageRuntimePoolOptions['resolvePageNavigationReceipt']>
+  /** 按目标路由准备本次页面调用的显式输入。 */
   preparePageCall?: NonNullable<PageRuntimePoolOptions['preparePageCall']>
   /** 认证状态检查（DynamicRouter 据此决定使用远程导航树还是 preAuthNavTree） */
   isAuthenticated?: () => boolean

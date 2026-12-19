@@ -12,8 +12,22 @@ type NodeKey = string | number
 /** 节点绑定的场景标识，空绑定用 null 表示。 */
 type DataSpaceBinding = string | null
 /** 同一节点改绑前的正式来源与本次目标绑定。 */
-type BindingChange = Readonly<{previous: DataSpaceBinding; desired: DataSpaceBinding}>
-/** 按原节点键索引改绑差异，供提交前逐行复核。 */
+type BindingChange = Readonly<{
+  /** 变更前绑定的原场景。 */
+  previous: DataSpaceBinding;
+  /** 本次希望绑定的目标场景。 */
+  desired: DataSpaceBinding
+}>
+/**
+ * 按原节点键索引改绑差异，供提交前逐行复核。
+ * @property entries 逐项访问绑定键和对应变更。
+ * @property forEach 按登记顺序处理每项绑定变化。
+ * @property get 按键查找指定的绑定变化。
+ * @property has 检查指定绑定是否在变更集中。
+ * @property keys 迭代本次变化涉及的绑定键。
+ * @property size 本次涉及的不同绑定数量。
+ * @property values 迭代本批原始绑定和目标绑定的差异。
+ */
 type BindingChanges = ReadonlyMap<NodeKey, BindingChange>
 const BINDING_FIELDS = ['rowid', 'SysId', 'conid'] as const
 

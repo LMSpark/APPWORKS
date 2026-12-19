@@ -17,11 +17,17 @@ import { encodeDataSpaceQueryOptions } from './query-options'
 type QueryFieldProjection = Record<string, unknown>
 /** 冻结的后端原行、总数及权限凭据；countReported 区分实际总数与行数推导。 */
 type DataSpaceQuerySnapshot = Readonly<{
+  /** 本次操作涉及的行集，分页时只代表已取得的范围。 */
   rows: ReadonlyArray<Readonly<Record<string, unknown>>>
+  /** 查询条件下的总行数，须区分服务报告值与本地计数。 */
   total: number
+  /** 标记总数是否由服务明确返回。 */
   countReported: boolean
+  /** 定位记录所用的主键定义。 */
   primaryKey: string
+  /** 本次查询是否允许新增记录。 */
   allowAdd: boolean
+  /** 服务返回的系统键，用于识别本次查询记录。 */
   systemKey: string
 }>
 
@@ -179,8 +185,10 @@ export class DataSpaceQueryTable {
     })
   }
 
+  /** 定位本次操作所绑定的查询或记录身份。 */
   public get identity(): DataSpaceQueryIdentity { return this.#identity }
 
+  /** 将已核对的结果应用到查询表。 */
   public applyResult(result: unknown): DataSpaceQuerySnapshot {
     const {payload, data} = readQueryEnvelope(result)
     const rows = queryRows(data).map(row => {

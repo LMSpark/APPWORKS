@@ -15,24 +15,43 @@ import type { CrudResult, DataColumn, DataRow, DataViewQueryContext } from '../.
 
 /** 本地过滤宿主。 */
 type LocalFilterHost = Readonly<{
+  /** 取得视图所属的表实例。 */
   readonly getDataTable: () => DataTable | null
+  /** 检查是否已绑定查询执行器。 */
   readonly hasQueryExecutor: () => boolean
+  /** 取得当前视图已装载的行。 */
   readonly getViewRows: () => readonly DataRow[]
+  /** 读取本地过滤所依据的表记录。 */
   readonly getTableRows: () => readonly DataRow[]
+  /** 判断筛选是否依赖额外查找。 */
   readonly hasFilterLookups: () => boolean
+  /** 判断视图实例是否已释放。 */
   readonly isDestroyed: () => boolean
+  /** 判断所属数据空间是否仍有效。 */
   readonly isDataSetAlive: () => boolean
+  /** 检查视图是否已取得查询结果。 */
   readonly hasQueryResult: () => boolean
+  /** 读取按列名建立的索引。 */
   readonly getColumnMap: () => Map<string, DataColumn> | undefined
+  /** 按列声明更新行内计算值。 */
   readonly applyComputedColumns: (rows: DataRow[]) => void
+  /** 按列名取得目标表的字段声明。 */
   readonly getColumn: (name: string) => DataColumn | undefined
+  /** 读取视图字段与来源字段的投影关系。 */
   readonly getFieldProjection: () => readonly DataViewFieldProjection[]
+  /** 取得当前结果实际采用的范围过滤。 */
   readonly getAppliedScopeFilter: () => DataViewFilter | undefined
+  /** 获取当前查询的身份与运行上下文。 */
   readonly getQueryContext: () => DataViewQueryContext
+  /** 读取生成当前结果的筛选条件。 */
   readonly getAppliedFilter: () => DataViewFilter | undefined
+  /** 用已核验的新结果替换当前行集。 */
   readonly replaceRows: (rows: DataRow[]) => void
+  /** 根据当前记录同步树结构。 */
   readonly syncTreeFromRows: () => void
+  /** 更新当前查询匹配总数。 */
   readonly setTotal: (total: number) => void
+  /** 替换结果前检查能否保留未完成的编辑。 */
   readonly assertResultReplacementAllowed: () => void
 }>
 
@@ -41,6 +60,7 @@ export class LocalFilterDelegate {
   /** 使用宿主提供的视图与字段信息解析过滤条件。 */
   constructor(private readonly host: LocalFilterHost) {}
 
+  /** 判断是否需要对静态本地记录筛选。 */
   shouldApplyStaticLocalFilter(): boolean {
     const table = this.host.getDataTable()
     if (!table) return false
@@ -49,6 +69,7 @@ export class LocalFilterDelegate {
     return table.resourceType === 'static-data' || (table.api?.list === undefined && (viewRows.length > 0 || table.rows.length > 0))
   }
 
+  /** 判断当前条件能否直接同步匹配。 */
   shouldApplySynchronousLocalFilter(): boolean {
     return this.shouldApplyStaticLocalFilter() && !this.host.hasFilterLookups()
   }
@@ -69,6 +90,7 @@ export class LocalFilterDelegate {
     return table.resourceType !== undefined || table.api?.list !== undefined
   }
 
+  /** 取得静态本地筛选的原始行集。 */
   getStaticLocalFilterSourceRows(): DataRow[] {
     const table = this.host.getDataTable()
     const sourceRows = table?.rows ?? [...this.host.getViewRows()]
@@ -77,6 +99,7 @@ export class LocalFilterDelegate {
     return clonedRows
   }
 
+  /** 列出本地筛选可引用的字段。 */
   getAvailableLocalFilterFields(): ReadonlySet<string> {
     const fields = new Set<string>()
     const columnMap = this.host.getColumnMap()
@@ -90,6 +113,7 @@ export class LocalFilterDelegate {
     return fields
   }
 
+  /** 核对条件中引用的字段已有定义。 */
   assertKnownFilterFieldExists(fieldName: string): void {
     if ((this.host.getColumnMap()?.size ?? 0) === 0) return
     if (this.host.getColumn(fieldName) !== undefined) return
@@ -99,25 +123,30 @@ export class LocalFilterDelegate {
     throw new Error(`过滤表达式引用了不存在的字段 "${fieldName}"`)
   }
 
+  /** 解析视图传入的筛选条件。 */
   parseFilter(input: unknown): DataViewFilter {
     const result = DataViewFilter.parse(input)
     if (!result.ok) throw new Error(result.issues.map(issue => `${issue.path}: ${issue.message}`).join('\n'))
     return result.value
   }
 
+  /** 提交查询前检查远端过滤所引用的字段。 */
   validateRemoteFilterFields(tree: DataViewFilterTree): void {
     if ('logic' in tree) tree.filters.forEach(child => this.validateRemoteFilterFields(child))
     else this.assertKnownFilterFieldExists(tree.field)
   }
 
+  /** 比较两次筛选表达式是否等价。 */
   isSameFilterExpression(left: DataViewFilterTree | undefined, right: DataViewFilterTree | undefined): boolean {
     return left === right || JSON.stringify(left) === JSON.stringify(right)
   }
 
+  /** 标记请求已被新输入取代，阻止旧结果生效。 */
   createRequestSupersededResult<T = unknown>(): CrudResult<T> {
     return { success: false, message: REQUEST_SUPERSEDED_MESSAGE }
   }
 
+  /** 合并查询范围与当前视图的筛选条件。 */
   mergeRemoteFilters(cascadeFilter: DataViewFilterTree | undefined, userFilter: DataViewFilterTree | undefined): DataViewFilterTree | undefined {
     if (!cascadeFilter) return userFilter
     if (!userFilter) return cascadeFilter
@@ -133,6 +162,7 @@ export class LocalFilterDelegate {
     return source.filter(row => local.matches(row))
   }
 
+  /** 按当前条件取出匹配的本地记录。 */
   filteredLocalRows(input: DataViewFilter | undefined, context = this.host.getQueryContext()): DataRow[] {
     const sourceRows = this.getStaticLocalFilterSourceRows()
     const scope = this.host.getAppliedScopeFilter()
@@ -143,12 +173,14 @@ export class LocalFilterDelegate {
     return sourceRows.filter(row => local.matches(row))
   }
 
+  /** 用筛选后的记录更新本地视图。 */
   replaceLocalFilterRows(rows: DataRow[]): void {
     this.host.replaceRows(rows)
     this.host.syncTreeFromRows()
     this.host.setTotal(rows.length)
   }
 
+  /** 在条件变化后同步静态筛选结果。 */
   syncStaticLocalFilterRows(): void {
     if (!this.shouldApplySynchronousLocalFilter()) return
     this.host.assertResultReplacementAllowed()

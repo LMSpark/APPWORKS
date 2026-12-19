@@ -12,13 +12,36 @@ import {snapshotReferenceIdentity as identity} from '../../references/snapshot-r
 type Request=Pick<Awaited<ReturnType<typeof prepareProductionRequest>>['request'],
  'projectId'|'documentId'|'revisionId'|'requestKey'|'inputDigest'|'purpose'>
 /** 待核文件的登记键、制作引用、摘要与完成范围。 */
-type File=Readonly<{producedFileId:string;productionRequestRef:string;fileHash:string;completedScopeRefs:readonly string[]}>
+type File=Readonly<{
+  /** 精确定位本轮生成的产出文件。 */
+  producedFileId:string;
+  /** 追溯该文件对应的原始制作请求。 */
+  productionRequestRef:string;
+  /** 核对目标文件内容是否发生变化的摘要。 */
+  fileHash:string;
+    /** 保留已经逐项完成的范围依据。 */
+    completedScopeRefs:readonly string[]
+  }>
 /** 原请求的办理状态及对应文件、缺项或终结凭据。 */
-type Outcome=Readonly<{request:Request;assertCurrent:()=>void}>&(
- Readonly<{state:'UNKNOWN'|'IN_PROGRESS'}>|
- Readonly<{state:'COMPLETED';files:readonly File[]}>|
- Readonly<{state:'PARTIAL';files:readonly File[];missingScopeRefs:readonly string[]}>|
- Readonly<{state:'NOT_EFFECTIVE';terminalRef:string}>
+type Outcome=Readonly<{
+  /** 本次需要与回执逐项配对的原请求。 */
+  request:Request;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>&(
+ Readonly<{
+   /** 本次业务处理所处的阶段。 */
+   state:'UNKNOWN'|'IN_PROGRESS'
+ }>|
+ Readonly<{
+   /** 本次业务处理所处的阶段。 */
+   state:'COMPLETED';files:readonly File[]}>|
+ Readonly<{
+   /** 本次业务处理所处的阶段。 */
+   state:'PARTIAL';files:readonly File[];missingScopeRefs:readonly string[]}>|
+ Readonly<{
+   /** 本次业务处理所处的阶段。 */
+   state:'NOT_EFFECTIVE';terminalRef:string}>
 )
 const keys=['projectId','documentId','revisionId','requestKey','inputDigest','purpose'] as const
 

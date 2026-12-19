@@ -43,12 +43,19 @@ function resolveHandler(readUsers: () => DataView | undefined, selected: unknown
 
 /** 固定原问题视图、行键与处理人选择，在原次保存派发前复核查询并捕获回读依据。 */
 type BugSave = Readonly<{
+  /** 持有当前查询与编辑状态的视图实例。 */
   view: DataView
+  /** 用于操作及回读本次原记录的正式行键。 */
   id: string | number
+  /** 保留本次查询身份的原始记录。 */
   row: Readonly<DataRow>
+  /** 读取本次缺陷处理可用的人员目录。 */
   readUsers: () => DataView | undefined
+  /** 检查操作仍对应发起时的记录。 */
   isCurrent: () => boolean
+  /** 在派发前登记本次提交内容。 */
   onCapture: (read: BugReadback) => void
+  /** 提交本次捕获的缺陷记录变化。 */
   save: () => Promise<void>
 }>
 

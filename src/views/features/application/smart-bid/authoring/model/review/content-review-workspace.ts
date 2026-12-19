@@ -11,7 +11,10 @@ import {readContentReviewCoverageFromFindings} from './content-review-coverage-r
 import {bindReviewVersions} from './content-review-versions'
 import type {ContentRevisionReadHost} from '../content-revision-reader'
 
-/** 本轮待绑定版本的审定目标和修订范围。 */
+/**
+ * 本轮待绑定版本的审定目标和修订范围。
+ * @property targets 本轮检查或提交必须覆盖的目标。
+ */
 type ReviewSelection=Parameters<typeof bindReviewVersions>[0]
 /** 本轮批读制作登记时需要的单件定位信息。 */
 type FileTarget=Parameters<typeof readRegisteredProducedFileReviewVersions>[1][number]

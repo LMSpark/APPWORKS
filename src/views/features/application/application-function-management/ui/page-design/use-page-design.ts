@@ -39,11 +39,11 @@ const PAGE_DESIGN_PROMPT_ROW = 'page-design-prompt'
 const DELIVERY_FILES = ProjectModel.PAGE_TOOL_FILE_NAMES
 /** 预览请求：只在同一项目、节点、工具与运行实例下被预览页签接受。 */
 export type DevPreviewRequest = Readonly<{
-  projectId: string
-  nodeId: string
-  pageId: string
-  runtimeId: string
-  sequence: number
+  /** 定位本次业务所属的应用，不能替代认证租户。 */ projectId: string
+  /** 在应用蓝图中定位目标节点。 */ nodeId: string
+  /** 标识本次操作涉及的页面工具，独立于运行实例标识。 */ pageId: string
+  /** 区分并行打开的运行实例。 */ runtimeId: string
+  /** 区分同一工作区内多次请求的序号。 */ sequence: number
 }>
 
 export function usePageDesign(state: DevState) {

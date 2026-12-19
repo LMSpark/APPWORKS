@@ -319,8 +319,10 @@ constructor(private readonly host: DataView) {}
     return (this._namesCache ??= new Set([...this._registeredColumns.keys(), ...this._configuredColumns.keys()]))
   }
 
+  /** 检查指定列是否声明了计算规则。 */
   isConfigured(name: string): boolean { return this._configuredColumns.has(name) }
 
+  /** 读取计算列配置中的可见性约束。 */
   configuredReadAccess(row: DataRow, name: string, queryToken: object): boolean {
     return this._readable.get(row)?.get(name) === queryToken
   }

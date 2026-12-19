@@ -28,43 +28,43 @@ type DataSpaceRow = Readonly<Record<string, unknown>>
 type DataSpaceSaveRow = Record<string, unknown>
 /** 按动作分组的候选行变更；更新和删除必须对应唯一原查询行。 */
 type DataSpaceSaveChanges = Readonly<{
-  added?: readonly DataSpaceRow[]
-  changed?: readonly DataSpaceRow[]
-  deleted?: readonly DataSpaceRow[]
-  actionOrder?: ReturnType<typeof snapshotDataSpaceSaveActionOrder>
+  /** 本批新增的行，按新增项单独核对。 */ added?: readonly DataSpaceRow[]
+  /** 本批更新的行，核对时保留原行键。 */ changed?: readonly DataSpaceRow[]
+  /** 本批显式删除的行，未加载的行不计入删除。 */ deleted?: readonly DataSpaceRow[]
+  /** 保留本次增删改操作的执行次序。 */ actionOrder?: ReturnType<typeof snapshotDataSpaceSaveActionOrder>
 }>
 /** 原提交中按正式主键字段保存的行标识。 */
 type DataSpaceSaveRecoveryIdentity = Readonly<Record<string, unknown>>
 /** 一项行操作的动作、正式键、变更字段清单与核验摘要。 */
 type DataSpaceSaveRecoveryEntry = Readonly<{
-  action: 'added' | 'changed' | 'deleted'
-  identity: DataSpaceSaveRecoveryIdentity
-  changedFields: readonly string[]
-  changeDigest: string
+  /** 区分待核验行的新增、修改或删除操作。 */ action: 'added' | 'changed' | 'deleted'
+  /** 定位本次操作所绑定的查询或记录身份。 */ identity: DataSpaceSaveRecoveryIdentity
+  /** 按实际变更限定要核对的字段。 */ changedFields: readonly string[]
+  /** 核验恢复对象是否对应原始变更内容。 */ changeDigest: string
 }>
 /** 原批主键、分动作目标、逐行核验条目与整体变更摘要。 */
 type DataSpaceSaveRecovery = Readonly<{
-  primaryKey: string
-  primaryKeyFields: readonly string[]
-  expectedIdentities: Readonly<{
+  /** 定位记录所用的主键定义。 */ primaryKey: string
+  /** 按主键组成顺序列出的字段。 */ primaryKeyFields: readonly string[]
+  /** 原提交要求逐项核对的目标身份。 */ expectedIdentities: Readonly<{
     added: readonly DataSpaceSaveRecoveryIdentity[]
     changed: readonly DataSpaceSaveRecoveryIdentity[]
     deleted: readonly DataSpaceSaveRecoveryIdentity[]
   }>
-  entries: readonly DataSpaceSaveRecoveryEntry[]
-  changeDigest: string
+  /** 按操作与行身份保存的核验明细。 */ entries: readonly DataSpaceSaveRecoveryEntry[]
+  /** 核验恢复对象是否对应原始变更内容。 */ changeDigest: string
 }>
 /** 单模型 CRUD 协议分组；系统凭据从私有原查询基线重新附入。 */
 type DataSpaceSaveRequest = Readonly<{
-  TableName: string
-  CrudModel: Readonly<{ Added: DataSpaceSaveRow[]; Changed: DataSpaceSaveRow[]; Deleted: DataSpaceSaveRow[] }>
+  /** 用于提交变更的目标表名。 */ TableName: string
+  /** 按正式协议组织的增删改内容。 */ CrudModel: Readonly<{ Added: DataSpaceSaveRow[]; Changed: DataSpaceSaveRow[]; Deleted: DataSpaceSaveRow[] }>
 }>
 /** 后端实际动作行回执，尚需上下文核对模型与行身份。 */
 type DataSpaceSaveReceipt = ReturnType<typeof readDataSpaceSaveReceipt>[number]
 /** 提交范围与实际回执的配对，用于核对动作数量和原行身份。 */
 type DataSpaceSaveReceiptCommand = Readonly<{
-  requested: DataSpaceSaveChanges
-  receipt: DataSpaceSaveReceipt
+  /** 待与服务回执逐项核对的原始请求。 */ requested: DataSpaceSaveChanges
+  /** 供逐项核对的服务回执。 */ receipt: DataSpaceSaveReceipt
   /** 同模型多笔更新分散在不同视图时，单个视图也不能按位置补键。 */
   requireUpdateKey?: boolean
 }>
@@ -72,18 +72,18 @@ type DataSpaceSaveReceiptCommand = Readonly<{
 type DataSpaceSaveChangedFields = ReadonlyArray<readonly string[]>
 /** 核对后的动作回执、新独立上下文及实际更新字段；原上下文不被就地改写。 */
 type DataSpaceSaveAcceptedReceipt = DataSpaceSaveReceipt & Readonly<{
-  context: DataSpaceQueryContext
-  changedFields: DataSpaceSaveChangedFields
+  /** 保留本次结果的查询上下文，用于核对行身份与权限。 */ context: DataSpaceQueryContext
+  /** 按实际变更限定要核对的字段。 */ changedFields: DataSpaceSaveChangedFields
 }>
 /** 原结果快照及执行域读取器；scope 非空且后续访问必须仍然匹配。 */
 type DataSpaceQueryContextOptions = Readonly<{
   /** 原来源探测已确认的下一页状态；不从本页长度推算。 */
   nextPageAvailable?: boolean
-  identity: DataSpaceQueryIdentity
-  snapshot: ReturnType<DataSpaceQueryTable['applyResult']>
-  scope: string
-  readScope: () => string
-  missingAuthPolicy?: DataSpaceMissingAuthPolicy
+  /** 定位本次操作所绑定的查询或记录身份。 */ identity: DataSpaceQueryIdentity
+  /** 本次查询返回的行、计数和主键信息。 */ snapshot: ReturnType<DataSpaceQueryTable['applyResult']>
+  /** 创建查询上下文时捕获的执行域。 */ scope: string
+  /** 在调用时读取当前执行域，防止切域后复用旧上下文。 */ readScope: () => string
+  /** 服务未提供权限信息时适用的处理策略。 */ missingAuthPolicy?: DataSpaceMissingAuthPolicy
   /** 显式连接、导航和层级结果是只读投影，不把重复根键当成实体身份。 */
   resultKind?: 'entity' | 'join' | 'navigation' | 'hierarchy'
   /** 原层级owner按精确公开父行引用读取直接子结果；不接纳同键副本。 */
@@ -184,7 +184,7 @@ export class DataSpaceQueryContext {
     return this.#readChild(parent, modelName)
   }
 
-  public bindFormalModel(model: FormalModelDescriptor, options: Readonly<{aggregateResult?: boolean}> = {}): void {
+  /** 将正式模型元数据绑定到本次结果。 */ public bindFormalModel(model: FormalModelDescriptor, options: Readonly<{aggregateResult?: boolean}> = {}): void {
     this.assertIdentity({scenarioId: this.#identity.scenarioId, metaName: model.metaName})
     if (this.#newRowFields !== undefined) {
       resolveFormalNewRowFields(model, this.#newRowFields)
@@ -339,10 +339,10 @@ export class DataSpaceQueryContext {
   /** 本结果可用于实体操作的键；连接及汇总为空，来源报告键另由reportedPrimaryKey保留。 */
   public get resultPrimaryKey(): string { return this.keyField }
 
-  public get rows(): readonly DataSpaceRow[] { this.assertCurrent(); return this.#rows }
-  public get total(): number { this.assertCurrent(); return this.#snapshot.total }
-  public get countReported(): boolean { this.assertCurrent(); return this.#snapshot.countReported }
-  public get allowAdd(): boolean { this.assertCurrent(); return this.keyField === '' ? false : this.#snapshot.allowAdd }
+  /** 本次操作涉及的行集，分页时只代表已取得的范围。 */ public get rows(): readonly DataSpaceRow[] { this.assertCurrent(); return this.#rows }
+  /** 查询条件下的总行数，须区分服务报告值与本地计数。 */ public get total(): number { this.assertCurrent(); return this.#snapshot.total }
+  /** 标记总数是否由服务明确返回。 */ public get countReported(): boolean { this.assertCurrent(); return this.#snapshot.countReported }
+  /** 本次查询是否允许新增记录。 */ public get allowAdd(): boolean { this.assertCurrent(); return this.keyField === '' ? false : this.#snapshot.allowAdd }
 
   /** 新行只显示本地输入；正式行读取仍由原输出和逐行权限决定，范围本身不授予新增许可。 */
   public newRowFieldAccess(fieldName: string): Pick<DataSpaceFieldAccess, 'read' | 'write' | 'required'> {
@@ -358,7 +358,7 @@ export class DataSpaceQueryContext {
     return {read: supported ? 'visible' : 'invisible', write: allowed ? 'allowed' : 'denied', required: false}
   }
 
-  public prepareNewRow(input: DataSpaceRow): Record<string, unknown> {
+  /** 依当前查询上下文准备待新增行的提交值。 */ public prepareNewRow(input: DataSpaceRow): Record<string, unknown> {
     this.assertCurrent()
     const keyField = this.keyField
     if (!keyField || keyField === '_pk' || /[,+]/.test(keyField)) throw new Error('SPARK_NEW_ROW_KEY: 新增缺少唯一正式 keyField')
@@ -398,11 +398,11 @@ export class DataSpaceQueryContext {
     return row
   }
 
-  public rowKey(row: DataSpaceRow): unknown { this.assertCurrent(); return this.rowKeyValue(row) }
+  /** 按原查询的主键合同取行键。 */ public rowKey(row: DataSpaceRow): unknown { this.assertCurrent(); return this.rowKeyValue(row) }
 
-  public invalidate(): void { this.#invalid = true }
+  /** 使已持有的查询结果或缓存失效。 */ public invalidate(): void { this.#invalid = true }
 
-  public assertIdentity(identity: DataSpaceQueryIdentity): void {
+  /** 核对查询身份，拒绝跨模型或失效上下文的复用。 */ public assertIdentity(identity: DataSpaceQueryIdentity): void {
     assertModelSource(identity)
     this.assertCurrent()
     if (identity.scenarioId !== this.#identity.scenarioId || identity.metaName !== this.#identity.metaName) {
@@ -410,30 +410,30 @@ export class DataSpaceQueryContext {
     }
   }
 
-  public addActionState(available = true): DataSpaceActionState {
+  /** 按本次查询返回新增入口的可用状态。 */ public addActionState(available = true): DataSpaceActionState {
     this.assertCurrent()
     return this.allowAdd ? available ? 'enabled' : 'disabled' : 'hidden'
   }
 
-  public editActionState(rowKey: unknown, available = true): DataSpaceActionState {
+  /** 核对目标行在本次查询中的编辑状态。 */ public editActionState(rowKey: unknown, available = true): DataSpaceActionState {
     return this.rowAction(rowKey, available, 'edit')
   }
 
-  public deleteActionState(rowKey: unknown, available = true): DataSpaceActionState {
+  /** 核对目标行在本次查询中的删除许可。 */ public deleteActionState(rowKey: unknown, available = true): DataSpaceActionState {
     return this.rowAction(rowKey, available, 'delete')
   }
 
-  public createChildActionState(rowKey: unknown, available = true): DataSpaceActionState {
+  /** 按指定父行的权限判断能否新增子项。 */ public createChildActionState(rowKey: unknown, available = true): DataSpaceActionState {
     return this.rowAction(rowKey, available, 'child')
   }
 
-  public viewActionState(rowKey: unknown, available = true): DataSpaceActionState {
+  /** 读取本次查询下视图动作的可用状态。 */ public viewActionState(rowKey: unknown, available = true): DataSpaceActionState {
     this.assertCurrent()
     const key = canonicalKey(rowKey)
     return available && key && this.#permissions.get(key) ? 'enabled' : 'disabled'
   }
 
-  public fieldAccess(rowKey: unknown, fieldName: string): DataSpaceFieldAccess {
+  /** 读取当前查询对指定行和字段的访问约束。 */ public fieldAccess(rowKey: unknown, fieldName: string): DataSpaceFieldAccess {
     this.assertCurrent()
     const permission = this.#permissions.get(canonicalKey(rowKey))
     const access = permission ? permission.fieldAccess(fieldName) : denied
@@ -495,7 +495,7 @@ export class DataSpaceQueryContext {
     return original
   }
 
-  public resolveSaveReceipt(command: DataSpaceSaveReceiptCommand): DataSpaceSaveReceipt {
+  /** 依据原查询和实际变更核对保存回执。 */ public resolveSaveReceipt(command: DataSpaceSaveReceiptCommand): DataSpaceSaveReceipt {
     this.assertCurrent()
     const requested = command.requested
     const receipt = {...command.receipt, added: command.receipt.added.map(row => this.canonicalReceiptRow(row)),

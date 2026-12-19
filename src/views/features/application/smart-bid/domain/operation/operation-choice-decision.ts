@@ -8,20 +8,48 @@ import {isRecord} from '@spark-appworks/spark-utils'
 import {identity} from '../identity-shared'
 
 /** 运行条件的固定使用对象；artifactHash属于本次稿，不借用历史检查。 */
-export type OperationChoiceContext=Readonly<{runId:string;targetId:string;artifactHash:string}>
+export type OperationChoiceContext=Readonly<{
+  /** 关联同一轮执行与结果的标识。 */
+  runId:string;
+  /** 在当前业务范围内精确定位操作对象。 */
+  targetId:string;
+  /** 核对产出物内容与原记录的摘要。 */
+  artifactHash:string
+}>
 /** 条件解释器或检查责任方的结果；未知不转成false，引用仍须由正式记录解析。 */
 export type OperationConditionEvaluation=OperationChoiceContext&Readonly<{
- state:'CURRENT'|'PENDING'|'MISSING'|'STALE';value:boolean|null;evidenceRefs:readonly string[]
+ /** 本次业务处理所处的阶段。 */
+ state:'CURRENT'|'PENDING'|'MISSING'|'STALE';
+   /** 按当前业务对象合同解释的原始值。 */
+   value:boolean|null;
+   /** 支撑本次判断的各项证据引用。 */
+   evidenceRefs:readonly string[]
 }>
 /** required表示本次子树存在必办义务，须由路线及本次适用性核定，不只看容器自身。 */
-export type OperationChoiceBranch=Readonly<{id:string;required:boolean;evaluation:OperationConditionEvaluation}>
+export type OperationChoiceBranch=Readonly<{
+  /** 在本次对象集合内定位具体记录的标识。 */
+  id:string;
+  /** 标记当前交付或填写项是否必须提供。 */
+  required:boolean;
+  /** 本次条件判断或内容评估所得结论。 */
+  evaluation:OperationConditionEvaluation
+}>
 /** branches顺序是已核路线index顺序，不按字母或证据时间另排。 */
-export type OperationChoiceInput=OperationChoiceContext&Readonly<{branches:readonly OperationChoiceBranch[]}>
+export type OperationChoiceInput=OperationChoiceContext&Readonly<{
+  /** 按业务条件选择的可用分支。 */
+  branches:readonly OperationChoiceBranch[]
+}>
 /** 纯裁决结果；EXECUTE仍须由运行负责人核交接并派发，不是已执行凭据。 */
 export type OperationChoiceDecision=
- |Readonly<{status:'EXECUTE';selectedBranchId:string;skippedBranchIds:readonly string[]}>
- |Readonly<{status:'SKIP';skippedBranchIds:readonly string[]}>
- |Readonly<{status:'WAIT'|'CONFLICT'|'REQUIRED';branchIds:readonly string[]}>
+ |Readonly<{
+   /** 用于区分当前处理结果与未决情况。 */
+   status:'EXECUTE';selectedBranchId:string;skippedBranchIds:readonly string[]}>
+ |Readonly<{
+   /** 用于区分当前处理结果与未决情况。 */
+   status:'SKIP';skippedBranchIds:readonly string[]}>
+ |Readonly<{
+   /** 用于区分当前处理结果与未决情况。 */
+   status:'WAIT'|'CONFLICT'|'REQUIRED';branchIds:readonly string[]}>
 
 function record(value:unknown,keys:readonly string[]):value is Record<string,unknown>{
  if(!isRecord(value))return false

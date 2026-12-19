@@ -11,47 +11,71 @@ import {requestFlowResult, requestFlowOperationResult, type FlowRequestScope} fr
 
 /** 办理客户端使用的传输服务、场景身份及执行范围读取和检查函数。 */
 export type FlowRunPageClientOptions = Readonly<{
+  /** 供资源适配器使用的请求客户端，执行域由宿主提供。 */
   http: HttpClientBase
+  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
   scenarioId: string
+  /** 使用前读取当前会话的请求范围，避免切域后沿用旧值。 */
   readScope: () => FlowRequestScope
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent?: () => void
 }>
 
 /** 办理选项所针对的流程模型、当前步骤、业务行和表单标识。 */
 export type FlowRunHandleOptionParams = Readonly<{
+  /** 定位正式模型，独立于显示名和场景内表键。 */
   modelId?: string
+  /** 关联本次办理或回读的原步骤标识。 */
   stepId?: string
+  /** 关联业务单据的原始行键。 */
   busRowId?: string
+  /** 标识当前办理所对应的表单。 */
   formid?: string
 }>
 
 /** 提交时指定的下一节点及对应接收人清单。 */
 export type FlowRunSubmitNode = Readonly<{
+  /** 指定接收任务的目标节点。 */
   NodeId: string
+  /** 本次明确选定的执行人集合。 */
   ExecUserList?: readonly string[]
 }>
 
 /** 原实例和步骤的办理输入，包含业务表单、后继节点、意见与通知设置。 */
 export type FlowRunSubmitParams = Readonly<{
+  /** 区分本次流程提交方式。 */
   type?: string
+  /** 本次办理选定的后续节点。 */
   nextNode?: readonly FlowRunSubmitNode[]
+  /** 本次提交关联的流程标识。 */
   flowId: string
+  /** 在办理实例内定位对应表单的键。 */
   formKey?: string
   /** 正式命令的 JSON 对象。与实例表单寻址用的 FormParams 查询串独立。 */
   formParams?: JsonObject
+  /** 本次提交关联的业务单据行键。 */
   busRowid?: string
+  /** 提交时要求仍有效的当前步骤标识。 */
   curStepId?: string
+  /** 本次处理涉及的流程对象标识。 */
   flowObjId?: string
+  /** 标记本次操作是否涉及退回。 */
   isReturn?: boolean
+  /** 本次流程办理填写的意见。 */
   idea?: string
+  /** 本次办理要求的通知方式。 */
   notifyType?: string
 }>
 
 /** 退回命令使用的流程实例、原步骤、适用目标节点和办理意见。 */
 export type FlowRunBackParams = Readonly<{
+  /** 本次处理涉及的流程对象标识。 */
   flowObjId: string
+  /** 提交时要求仍有效的当前步骤标识。 */
   curStepId: string
+  /** 标识当前编码或流程图中的目标节点。 */
   nodeId?: string
+  /** 本次流程办理填写的意见。 */
   idea?: string
 }>
 
@@ -107,6 +131,7 @@ export class FlowRunPageClient {
     return {...scope.headers, 'X-FormKey': this.#options.scenarioId.trim()}
   }
 
+  /** 读取当前可选节点与办理人。 */
   async getHandleOptionData(params: FlowRunHandleOptionParams = {}): Promise<Record<string, unknown>> {
     const scope = this.#guard()
     const value = await requestFlowResult(this.#options.http, {
@@ -124,6 +149,7 @@ export class FlowRunPageClient {
     return isRecord(value) ? value : {}
   }
 
+  /** 按当前实例状态提交或发起流程。 */
   async submitOrStart(params: FlowRunSubmitParams, onTransportAttempt?: (started: boolean) => void): Promise<void> {
     const scope = this.#guard()
     await requestFlowOperationResult(this.#options.http, {
@@ -147,6 +173,7 @@ export class FlowRunPageClient {
     this.#options.assertCurrent?.()
   }
 
+  /** 按原办理历史选择退回目标。 */
   async backByHistory(params: FlowRunBackParams, onTransportAttempt?: (started: boolean) => void): Promise<void> {
     const scope = this.#guard()
     await requestFlowOperationResult(this.#options.http, {
@@ -162,6 +189,7 @@ export class FlowRunPageClient {
     this.#options.assertCurrent?.()
   }
 
+  /** 按已确认的退回目标执行强制退回。 */
   async forceBack(params: FlowRunBackParams, onTransportAttempt?: (started: boolean) => void): Promise<void> {
     const scope = this.#guard()
     const nodeId = normalizeText(params.nodeId)
@@ -180,6 +208,7 @@ export class FlowRunPageClient {
     this.#options.assertCurrent?.()
   }
 
+  /** 将当前流程退回发起人。 */
   async rejectToCreator(params: FlowRunBackParams, onTransportAttempt?: (started: boolean) => void): Promise<void> {
     const scope = this.#guard()
     await requestFlowOperationResult(this.#options.http, {
@@ -195,6 +224,7 @@ export class FlowRunPageClient {
     this.#options.assertCurrent?.()
   }
 
+  /** 判断后续步骤是否具备自动提交条件。 */
   async canAutoSubmitAfter(curStepId: string): Promise<unknown> {
     const stepId = normalizeText(curStepId)
     if (!stepId) throw new Error('自动提交判断缺少步骤 ID')
@@ -209,6 +239,7 @@ export class FlowRunPageClient {
     return value
   }
 
+  /** 撤销当前办理步骤。 */
   async revokeCurrentStep(flowObjectId: string, curStepId: string, onTransportAttempt?: (started: boolean) => void): Promise<void> {
     const wfid = normalizeText(flowObjectId)
     const stepId = normalizeText(curStepId)

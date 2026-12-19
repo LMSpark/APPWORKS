@@ -8,11 +8,22 @@ import { deepClone } from '@spark-appworks/spark-utils'
 import type { ProjectBlueprintNodePatch, ProjectBlueprintTreeNodeData } from './project-blueprint-node'
 
 /** 以node包裹一个正式节点的编辑草稿。 */
-export type BlueprintNodeDraft = { node: ProjectBlueprintTreeNodeData }
+export type BlueprintNodeDraft = {
+  /** 本次定位或编辑所针对的蓝图节点。 */
+  node: ProjectBlueprintTreeNodeData
+}
 /** 草稿应用的正式组补丁和诊断，不代表远端保存回执。 */
-export type BlueprintNodeDraftApplyResult = { patch: ProjectBlueprintNodePatch; warnings: string[] }
+export type BlueprintNodeDraftApplyResult = {
+  /** 仅包含草稿中发生变化的节点属性。 */
+  patch: ProjectBlueprintNodePatch;
+  /** 应用修改时需要保留的提示。 */
+  warnings: string[]
+}
 /** 可应用正式分组补丁的内存节点边界。 */
-type BlueprintNodePatchTarget = { applyBlueprintPatch(patch: ProjectBlueprintNodePatch): void }
+type BlueprintNodePatchTarget = {
+  /** 把已核对的变更合入当前节点。 */
+  applyBlueprintPatch(patch: ProjectBlueprintNodePatch): void
+}
 export function blueprintDraftContentKey(draft: BlueprintNodeDraft): string { return JSON.stringify(draft) }
 export function createBlueprintNodeDraft(node: ProjectBlueprintTreeNodeData): BlueprintNodeDraft { const copy = deepClone(node); delete copy.children; return { node: copy } }
 export function createBlueprintNodePatch(input: BlueprintNodeDraft): BlueprintNodeDraftApplyResult {

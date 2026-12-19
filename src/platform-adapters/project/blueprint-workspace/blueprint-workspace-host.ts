@@ -14,6 +14,7 @@ import type {ProjectBlueprintTreeData} from '@spark-appworks/spark-project-model
 export type BlueprintWorkspaceHost = Readonly<{
   /** 蓝图 owner 的唯一 DataView；构造后不再替换。 */
   view: DataView
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet: DataSet
   /** 构造时已校验的项目身份；构造后不变。 */
   projectId: string
@@ -27,10 +28,15 @@ export type BlueprintWorkspaceHost = Readonly<{
   isTreeQueryLoaded: () => boolean
   /** 写入 `#treeQueryLoaded`。 */
   setTreeQueryLoaded: (loaded: boolean) => void
+  /** 核对当前工作区仍有效。 */
   assertUsable: () => void
+  /** 检查原查询与当前目标是否可写。 */
   assertWritable: () => void
+  /** 继续处理前核对目标仍属于原调用。 */
   assertTarget: (revision: number, nodeId: string) => void
+  /** 使当前行指针与所选节点保持一致。 */
   synchronizeCurrentRow: () => void
+  /** 核对原查询是否实际返回指定字段。 */
   hasOutput: (field: string) => boolean
   /** 对应公开 `isBusy`。 */
   isBusy: () => boolean

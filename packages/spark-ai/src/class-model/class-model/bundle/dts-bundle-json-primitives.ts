@@ -9,25 +9,37 @@ import { isRecord } from '@spark-appworks/spark-utils'
 
 /** 按允许的声明类别集合校验指定 JSON 字段并保留错误路径。 */
 export type DeclarationKindReadCommand<T extends string> = Readonly<{
+  /** 包含待解析字段的原始对象。 */
   record: Record<string, unknown>
+  /** 本次读取或校验的成员名称。 */
   field: string
+  /** 在输入或定义文档中定位待检查的成员。 */
   path: string
+  /** 允许解析的声明类别集合。 */
   allowed: ReadonlySet<T>
 }>
 
 /** 逐键解析对象字段并向条目解析器传递定位信息。 */
 export type StringKeyedRecordReadCommand<T> = Readonly<{
+  /** 包含待解析字段的原始对象。 */
   record: Record<string, unknown>
+  /** 本次读取或校验的成员名称。 */
   field: string
+  /** 在输入或定义文档中定位待检查的成员。 */
   path: string
+  /** 按成员位置逐项解析并校验输入。 */
   parseEntry: (value: unknown, entryPath: string) => T
 }>
 
 /** 按数组顺序解析字段中的每个条目并保留索引路径。 */
 export type ArrayReadCommand<T> = Readonly<{
+  /** 包含待解析字段的原始对象。 */
   record: Record<string, unknown>
+  /** 本次读取或校验的成员名称。 */
   field: string
+  /** 在输入或定义文档中定位待检查的成员。 */
   path: string
+  /** 按成员位置逐项解析并校验输入。 */
   parseEntry: (value: unknown, entryPath: string) => T
 }>
 

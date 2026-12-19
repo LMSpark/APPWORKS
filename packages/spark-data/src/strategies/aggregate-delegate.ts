@@ -139,7 +139,9 @@ constructor(options: AggregateDelegateOptions) {
     this.emitSelectionSummaryChanged = options.emitSelectionSummaryChanged
   }
 
+  /** 提供按当前范围计算的聚合结果。 */
   get aggregateResult(): Readonly<AggregateResultRow> { return this._summaryRow }
+  /** 仅针对选中记录的聚合结果。 */
   get selectionAggregateResult(): Readonly<AggregateResultRow> { return this._selectionSummaryRow }
 
   /**

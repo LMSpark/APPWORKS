@@ -113,8 +113,8 @@ import { designSessionReadReferenceLayout } from './session/design-session-refer
 
 /** 一个目标空间的设计会话，协调原元数据视图、定义文件修订和独立预览。 */
 export class LowcodeDataSpaceDesignSession {
-  readonly targetId: string
-  readonly metadataDataSet: SparkData.DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */ readonly targetId: string
+  /** 承载设计元数据的空间，独立于被设计的目标空间。 */ readonly metadataDataSet: SparkData.DataSet
   private readonly state = new DesignSessionState()
   readonly #metadata: LowcodeDataSpaceMetadata
   readonly #viewMetadata: LowcodeDataSpaceViewMetadata
@@ -404,7 +404,7 @@ export class LowcodeDataSpaceDesignSession {
     designSessionAttach({state: this.state, invalidate: opts => this.invalidate(opts)}, file)
   }
 
-  get viewState(): PageDataSpaceViewState | null {
+  /** 当前选定视图的字段与配置状态。 */ get viewState(): PageDataSpaceViewState | null {
     this.assertOwner()
     return this.state.file ? state(this.state.file) : null
   }
@@ -530,7 +530,7 @@ export class LowcodeDataSpaceDesignSession {
     return designInputParameterHost(this.commandGate())
   }
 
-  stageInputParameters(input: Readonly<{expectedValue: unknown; value: unknown}>): void {
+  /** 暂存模型本次输入参数变化。 */ stageInputParameters(input: Readonly<{expectedValue: unknown; value: unknown}>): void {
     inputParameterStage(this.inputParameterHost(), input)
   }
 
@@ -552,7 +552,7 @@ export class LowcodeDataSpaceDesignSession {
     return inputParameterSave(this.inputParameterHost(), input)
   }
 
-  async reloadInputParameters(input: Readonly<{discardPending: boolean}>): Promise<Array<Record<string, unknown>>> {
+  /** 重新读取当前模型的输入参数。 */ async reloadInputParameters(input: Readonly<{discardPending: boolean}>): Promise<Array<Record<string, unknown>>> {
     return inputParameterReload(this.inputParameterHost(), input)
   }
 
@@ -752,7 +752,7 @@ export class LowcodeDataSpaceDesignSession {
     return this.definitionDataSet
   }
 
-  get definitionDataSet(): SparkData.DataSet | null {
+  /** 承载场景声明的配置数据空间。 */ get definitionDataSet(): SparkData.DataSet | null {
     this.assertOwner()
     if (this.state.definitionError) throw this.state.definitionError
     if (this.state.file && !this.state.definition) throw new Error('DATA_SPACE_DESIGN_SESSION_STALE: 定义投影已失效，请刷新')
@@ -893,7 +893,7 @@ export class LowcodeDataSpaceDesignSession {
     }, input)
   }
 
-  async previewRemoteViews(): Promise<string | null> {
+  /** 先读取远端配置供比较，保留本地编辑。 */ async previewRemoteViews(): Promise<string | null> {
     this.assertOwner()
     const result = await this.definitionSourceView().previewSource()
     this.assertOwner()
@@ -931,7 +931,7 @@ export class LowcodeDataSpaceDesignSession {
     }, input, refreshGraph)
   }
 
-  dispose(): void {
+  /** 解除本次设计会话持有的订阅和资源。 */ dispose(): void {
     designSessionDispose({state: this.state, invalidate: () => this.invalidate(), destroyMetadataDataSet: () => this.metadataDataSet.destroy()})
   }
 }

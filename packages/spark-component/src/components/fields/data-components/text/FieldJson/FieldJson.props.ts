@@ -18,7 +18,9 @@ export type JsonArrayRowAdapter = {
 }
 /** rows模式的对象成员来源：每个成员一行，keyField列为成员名、valueField列为成员值；写回对象并保持行次序。成员名须为非空且不重复的字符串。 */
 export type JsonObjectEntryRows = {
+  /** 行中用于保存对象成员名的列。 */
   keyField: string
+  /** 行中承载对象成员值的列。 */
   valueField: string
 }
 /** modelValue及更新事件保持编辑器JSON文本；绑定字段可显式选择原生值格式，业务有效性仍由所属合同核定。 */

@@ -8,13 +8,42 @@ import {snapshotReferenceIdentity as identity} from '../../references/snapshot-r
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../../revision-snapshot-hash'
 
 /** 制作所依据的项目、文档、修订及基线。 */
-type Scope=Readonly<{projectId:string;documentId:string;revisionId:string;baselineId:string}>
+type Scope=Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 标识要检查或交付的文档，版本另行核对。 */
+    documentId:string;
+    /** 定位本次明确采用的修订，不能按最近更新时间替换。 */
+    revisionId:string;
+    /** 锁定本次引用、比较和审查所依据的业务基线。 */
+    baselineId:string
+  }>
 /** 带内容根摘要与采用状态的修订证明。 */
-type Version=Scope&Readonly<{state:'CANDIDATE'|'ADOPTED';rootHash:string;assertCurrent:()=>void}>
+type Version=Scope&Readonly<{
+  /** 本次业务处理所处的阶段。 */
+  state:'CANDIDATE'|'ADOPTED';
+  /** 核对整棵内容树的根摘要。 */
+  rootHash:string;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 /** 本轮制作的模板、规则、表单、事实和附件依据。 */
 type Evidence=Scope&Readonly<{
- templateVersionRef:string;ruleVersionRef:string;factRefs:readonly string[]
- formRequired:boolean;formVersionRef:string|null;requiredAttachmentRefs:readonly string[];attachmentRefs:readonly string[]
+ /** 锁定本次生成所采用的模板版本。 */
+ templateVersionRef:string;
+   /** 锁定校验时采用的规则版本。 */
+   ruleVersionRef:string;
+   /** 指向构成正文依据的原始事实。 */
+   factRefs:readonly string[]
+ /** 标明本次交付是否必须附带表单。 */
+ formRequired:boolean;
+   /** 定位本次填报应采用的具体表单版本。 */
+   formVersionRef:string|null;
+   /** 逐项核对交付要求中必须包含的附件。 */
+   requiredAttachmentRefs:readonly string[];
+   /** 实际随本次内容提交的附件引用。 */
+   attachmentRefs:readonly string[]
+ /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
  assertCurrent:()=>void
 }>
 const scopeFields=['projectId','documentId','revisionId','baselineId'] as const
@@ -43,7 +72,17 @@ export async function prepareProductionRequest(input:Scope&Readonly<{
   [factRefs,requiredAttachmentRefs,attachmentRefs].some(refs=>new Set(refs).size!==refs.length||!refs.every(identity))||
   requiredAttachmentRefs.some(ref=>!attachmentRefs.includes(ref)))throw Error('BID_PRODUCTION_EVIDENCE')
  const {projectId,documentId,revisionId,baselineId,requestKey,purpose,toolVersionRef}=input
- const payload={projectId,documentId,revisionId,baselineId,requestKey,purpose,toolVersionRef,
+ const payload={
+   /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+   projectId,
+     /** 标识要检查或交付的文档，版本另行核对。 */
+     documentId,
+     /** 定位本次明确采用的修订，不能按最近更新时间替换。 */
+     revisionId,baselineId,
+   /** 用于关联本次请求、回执和独立复核的正式键。 */
+   requestKey,
+     /** 明确说明本次材料的使用目的。 */
+     purpose,toolVersionRef,
   outputOptions:structuredClone(input.outputOptions),rootHash:version.rootHash,
   templateVersionRef:evidence.templateVersionRef,ruleVersionRef:evidence.ruleVersionRef,formVersionRef,
   factRefs:Object.freeze([...factRefs].sort()),attachmentRefs:Object.freeze([...attachmentRefs].sort())}
@@ -61,5 +100,11 @@ export async function prepareProductionRequest(input:Scope&Readonly<{
  }
  const inputDigest=await hashCanonicalSnapshotText(inputText)
  assertPrepared()
- return Object.freeze({request:Object.freeze({...payload,inputDigest}),assertCurrent:assertPrepared})
+ return Object.freeze({
+   /** 本次需要与回执逐项配对的原请求。 */
+   request:Object.freeze({...payload,
+   /** 匹配本次执行所依据的输入摘要。 */
+   inputDigest}),
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:assertPrepared})
 }

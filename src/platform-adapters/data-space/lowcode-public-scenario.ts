@@ -15,7 +15,14 @@ import {createPlatformAuthBindings} from '../resources/system/platform-auth/runt
 import {LowcodeDataSpaceAssembler} from './assembler'
 
 /** name 定位公开场景登记；scenarioId 是 PageRuntime 本次请求的场景身份，二者须一致。 */
-type LoadPublicScenarioInput = Readonly<{name: PublicScenarioName; scenarioId: string; assertCurrent: () => void}>
+type LoadPublicScenarioInput = Readonly<{
+  /** 在当前设计范围内识别模型、字段或来源的名称。 */
+  name: PublicScenarioName;
+  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
+  scenarioId: string;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent: () => void
+}>
 
 const publicBindings = {
   platformLogin: (config: ScenarioViewConfig, assertCurrent: () => void) => createPlatformAuthBindings({config, assertCurrent,

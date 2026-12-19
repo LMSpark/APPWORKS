@@ -16,21 +16,41 @@ const VERSION_MODEL = 'Base_Navigation_Desc_Version'
 
 /** 原节点版本列表读取成功后的视图、上下文和有效性复核入口。 */
 type HistoryResult = Readonly<{
-  status: 'ready'; context: BlueprintTreeContext; nodeId: string; view: DataView; assertRead: () => void
+  /** 标记当前记录的处理状态。 */
+  status: 'ready';
+    /** 提供本次读取与编辑所需的蓝图树上下文。 */
+    context: BlueprintTreeContext;
+    /** 在应用蓝图中定位目标节点。 */
+    nodeId: string;
+    /** 持有当前查询与编辑状态的视图实例。 */
+    view: DataView;
+      /** 核对本次查询仍可读取目标记录。 */
+      assertRead: () => void
 }>
 type HistoryState = HistoryResult | Readonly<{status: 'loading' | 'blocked'}>
   | Readonly<{status: 'failed'; message: string}>
 /** 绑定版本列表原次读取、原行及原生主键，应用或删除前复核。 */
-type VersionSelection = Readonly<{history: HistoryResult; row: DataRow; id: string | number; assertRow: () => void}>
+type VersionSelection = Readonly<{
+  /** 当前目标对应的历史版本记录。 */
+  history: HistoryResult;
+  /** 保留原始查询身份的节点或版本记录。 */
+  row: DataRow;
+  /** 用于回读原记录的正式行键。 */
+  id: string | number;
+  /** 核对当前行与原始查询目标仍相同。 */
+  assertRow: () => void
+}>
 type VersionTarget = Readonly<{selection: VersionSelection; versionName: string}>
 type VersionCommit = Readonly<{id: string | number; expected?: Readonly<{prowid: string; VersionName: string; desc: string}>}>
 type PendingVersionCommand = VersionCommit & Readonly<{contextKey: string; nodeId: string; view: DataView; batchId: string}>
 
 /** 页面向原型流程提供的上下文与保存入口。 */
 export type ApplicationFunctionPrototypeInput = Readonly<{
+  /** 提供本次读取与编辑所需的蓝图树上下文。 */
   context: () => BlueprintTreeContext | undefined
   /** 上下文仍是当前树且选中节点仍为 nodeId。 */
   isLive: (context: BlueprintTreeContext, nodeId: string) => boolean
+  /** 当前选中的节点标识，切换节点后按新值重新定位。 */
   selectedNodeId: Readonly<Ref<string>>
   /** 当前页签是否为需求原型；仅在该页签装载版本列表。 */
   active: Readonly<Ref<boolean>>
@@ -38,15 +58,19 @@ export type ApplicationFunctionPrototypeInput = Readonly<{
   createUploader: (context: BlueprintTreeContext) => Readonly<{upload: (file: File) => Promise<string>}>
   /** 沿 owner 保存全部编辑覆盖；成功返回 true，失败已写入 error。 */
   saveOwner: () => Promise<boolean>
+  /** 通知外部工作区当前编辑已变化。 */
   notifyChanged: () => void
   /** 外部 DataView 修订号，供计算属性感知编辑状态变化。 */
   revision: Readonly<Ref<number>>
+  /** 读取当前登录人的显示名称。 */
   userName: () => string
   /** 页面输入 DataView 当前值（requirement / versionDescription）。 */
   readInput: (field: string) => string
   /** 清空页面输入 DataView 的指定字段。 */
   resetInput: (field: string) => void
+  /** 最近一次处理失败的原因。 */
   error: Ref<string>
+  /** 向工作区展示本次处理结果。 */
   notice: Ref<string>
 }>
 

@@ -27,9 +27,9 @@
 
 [记录编辑](../../tests/runtime/component/data-view-record-editing.test.ts#L319)同时修改 A、B 两行。A 输入正负无穷或 NaN 时，错误定位到 Records@default.caption，保留原输入，保存请求为零。更正为零后只提交 A 一次，清除错误，B 仍在编辑。使用本地服务夹具。
 
-2026-12-18 第 1051 批（05-02-02-01，本地验证）。[字段写入](../../packages/spark-component/src/components/fields/context/useFieldPermission.ts#L310)在只读或表单禁用切换后拒绝旧操作，解锁后重新发起才可编辑。[选择框](../../tests/ui/field/choice/field-select-lifecycle.test.ts#L458)分别核对值和记录模式的旧回调与新选择。[四类文件字段](../../tests/ui/field/file/field-file-lifecycle.test.ts#L97)解锁后不写入旧结果。
+2026-12-18 第 1051 批（05-02-02-01，本地验证）。[字段写入](../../packages/spark-component/src/components/fields/context/useFieldPermission.ts#L315)在只读或表单禁用切换后拒绝旧操作，解锁后重新发起才可编辑。[选择框](../../tests/ui/field/choice/field-select-lifecycle.test.ts#L458)分别核对值和记录模式的旧回调与新选择。[四类文件字段](../../tests/ui/field/file/field-file-lifecycle.test.ts#L97)解锁后不写入旧结果。
 
-[富文本图片](../../packages/spark-component/src/components/fields/data-components/composables/state/useHtmlEditorState.ts#L134)按原绑定接收上传结果，插入时另核本次编辑许可。[编辑器用例](../../tests/ui/renderer/renderer-field-advanced.test.ts#L813)验证锁定再解锁后原请求仍显示等待，完成后提示未插入，正文不变。旧图片失败后解锁，新图片失败仍可手动重试，仅发送新文件。
+[富文本图片](../../packages/spark-component/src/components/fields/data-components/composables/state/useHtmlEditorState.ts#L139)按原绑定接收上传结果，插入时另核本次编辑许可。[编辑器用例](../../tests/ui/renderer/renderer-field-advanced.test.ts#L813)验证锁定再解锁后原请求仍显示等待，完成后提示未插入，正文不变。旧图片失败后解锁，新图片失败仍可手动重试，仅发送新文件。
 
 2026-12-16 第 720 批（05-02-02-02，本地验证）。[数字字段](../../packages/spark-component/src/components/fields/data-components/value/FieldNumber/FieldNumber.vue#L118)将传入空值与有效零分开，超限时以占位提示原值，不把原生控件的边界修正写成编辑。范围两端分别显示，修改一端保留另一端原值。[真实控件](../../tests/ui/field/value/field-basic-value-controls.test.ts#L645)验证 null、未定义、空串、零和清空；[单值与范围](../../tests/ui/field/value/field-basic-value-controls.test.ts#L664)验证接收超限值不发更新、只读不回传、解锁后修改起点保留超限终点。DOM 模拟，未验实服。
 

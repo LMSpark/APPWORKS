@@ -7,13 +7,33 @@
 import {snapshotReferenceIdentity as identity} from '../references/snapshot-reference-values'
 
 /** 用对象种类、身份和两项摘要区分的审定对象。 */
-type Target=Readonly<{kind:'FILE'|'FIELD';targetId:string;effectiveHash:string;versionHash:string}>
+type Target=Readonly<{
+  /** 区分本次判断所依据的业务对象类型。 */
+  kind:'FILE'|'FIELD';
+  /** 在当前业务范围内精确定位操作对象。 */
+  targetId:string;
+  /** 用于匹配当前实际生效内容的摘要。 */
+  effectiveHash:string;
+  /** 锁定指定来源版本的核验摘要。 */
+  versionHash:string
+}>
 /** 本轮须逐项核准用途的文件或栏位。 */
-type ReviewTarget=Target&Readonly<{requiredUseIds:readonly string[]}>
+type ReviewTarget=Target&Readonly<{
+  /** 本轮必须覆盖的使用场景标识。 */
+  requiredUseIds:readonly string[]
+}>
 /** 绑定原批准引用和受批版本的目标证据。 */
-type ApprovalEvidence=Target&Readonly<{approvalRef:string}>
+type ApprovalEvidence=Target&Readonly<{
+  /** 定位本次动作所依据的审批记录。 */
+  approvalRef:string
+}>
 /** 当前版本检查引用、未决阻断及逐项用途凭据。 */
-type ReviewCheck=Target&Readonly<{checkRef:string;openBlockerIds:readonly string[];
+type ReviewCheck=Target&Readonly<{
+  /** 定位本次检查所对应的原记录。 */
+  checkRef:string;
+  /** 尚未解决且会阻止继续处理的问题标识。 */
+  openBlockerIds:readonly string[];
+ /** 已经完成核验的实际用途集合。 */
  checkedUses:ReadonlyArray<Readonly<{id:string;useCheckRef:string}>>}>
 /** 逐目标的覆盖结果及未通过原因。 */
 type CoverageState='COVERED'|'NO_APPROVAL'|'CHANGED'|'CHECK_REQUIRED'|'BLOCKED'|'USE_CHECK_REQUIRED'

@@ -47,13 +47,27 @@ export type AiAgentRunTraceReasoning = Readonly<{
 
 /** Ai Agent Run Trace Entry 的语义模型。 */
 export type AiAgentRunTraceEntry =
-  | Readonly<{ kind: 'user-message'; content: string; timestamp: number }>
-  | Readonly<{ kind: 'assistant-delta'; content: string; turnId: string }>
-  | Readonly<{ kind: 'assistant-complete'; content: string; turnId: string }>
-  | Readonly<{ kind: 'reasoning'; item: AiAgentRunTraceReasoning }>
-  | Readonly<{ kind: 'tool-call'; item: AiAgentRunTraceToolCall }>
-  | Readonly<{ kind: 'error'; message: string; timestamp: number }>
-  | Readonly<{ kind: 'system-message'; content: string; timestamp: number }>
+  | Readonly<{
+    /** 区分运行轨迹中各类事件。 */
+    kind: 'user-message'; content: string; timestamp: number }>
+  | Readonly<{
+    /** 区分运行轨迹中各类事件。 */
+    kind: 'assistant-delta'; content: string; turnId: string }>
+  | Readonly<{
+    /** 区分运行轨迹中各类事件。 */
+    kind: 'assistant-complete'; content: string; turnId: string }>
+  | Readonly<{
+    /** 区分运行轨迹中各类事件。 */
+    kind: 'reasoning'; item: AiAgentRunTraceReasoning }>
+  | Readonly<{
+    /** 区分运行轨迹中各类事件。 */
+    kind: 'tool-call'; item: AiAgentRunTraceToolCall }>
+  | Readonly<{
+    /** 区分运行轨迹中各类事件。 */
+    kind: 'error'; message: string; timestamp: number }>
+  | Readonly<{
+    /** 区分运行轨迹中各类事件。 */
+    kind: 'system-message'; content: string; timestamp: number }>
 
 /** run trace 快照：headless 消费者订阅获得的完整只读投影 */
 export type AiAgentRunTraceSnapshot = Readonly<{

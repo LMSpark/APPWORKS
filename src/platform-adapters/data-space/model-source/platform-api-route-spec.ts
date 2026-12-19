@@ -9,9 +9,13 @@ import {text} from '@/platform-adapters/wire-text-shared'
 
 /** 从平台接口路由说明解析的输入或输出字段及其类型。 */
 export type PlatformApiRouteField = Readonly<{
+  /** 在当前设计范围内识别模型、字段或来源的名称。 */
   name: string
+  /** 用于说明模型或字段用途的描述。 */
   description: string
+  /** 决定字段取值与转换方式的声明类型。 */
   fieldType: string
+  /** 为本次映射提供原始字段的来源。 */
   source: string
 }>
 

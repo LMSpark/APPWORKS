@@ -25,7 +25,9 @@ import type { DataRow } from './foundation'
  * 条件 field 属于子资源，GetTableField.Field 属于父资源。
  */
 export type DataResourceRelationFieldMapping = Readonly<{
+  /** 父资源提供关联值的字段。 */
   parentResourceField: string
+  /** 子资源用于匹配关联值的字段。 */
   childResourceField: string
 }>
 
@@ -54,10 +56,15 @@ export type DataResourceRelation = {
 
 /** DataSet 输入边界接受的历史关系形式；归一输出仅使用 DataResourceRelation。 */
 export type DataResourceRelationInput = Omit<DataResourceRelation, 'filterExpression'> & {
+  /** 用于匹配父子资源的完整过滤条件。 */
   filterExpression?: DataViewFilterTree
+  /** 接收上游关联值的子表字段。 */
   childField?: string
+  /** 从父行提取关联值的字段。 */
   parentField?: string
+  /** 按字段对声明父子资源之间的匹配关系。 */
   fieldMappings?: readonly DataResourceRelationFieldMapping[]
+  /** 以单个字段比较条件构造过滤器。 */
   condition?: Record<string, unknown>
 }
 
@@ -110,6 +117,7 @@ export type DataViewCascadeInputBinding = Readonly<{
 
 /** 原生输入值约束目标视图查询；不引用 DataResourceRelation。 */
 export type DataViewQueryCascade = {
+  /** 标识由上游输入驱动查询的级联。 */
   kind?: 'query'
   /** AppWorks 级联身份。 */
   cascadeId?: string
@@ -135,17 +143,29 @@ export type DataViewQueryCascade = {
 
 /** 由父输入和子字段目标组成的显式字段联动规则。 */
 export type DataViewFieldCascade = Readonly<{
+  /** 标识用于更新字段候选或值的级联。 */
   kind: 'field'
+  /** 在级联配置中定位本条规则。 */
   cascadeId: string
+  /** 在所属数据空间内定位表的键。 */
   tableName: string
+  /** 在所属表内定位命名视图。 */
   viewId: string
+  /** 接收级联结果的字段。 */
   targetField: string
   /** 原生字段值，或按选项 DataView 配置编码的选中值字符串。 */
   valueFormat: 'native' | 'selection-string'
   /** field 缺省时取该视图选中主键数组；指针和编辑覆盖仅属于取值绑定。 */
-  parents: ReadonlyArray<Readonly<{ tableName: string; viewId: string; field?: string; parameter: string }>>
+  parents: ReadonlyArray<Readonly<{
+    /** 在所属数据空间内定位表的键。 */
+    tableName: string;
+    /** 在所属表内定位命名视图。 */
+    viewId: string;
+    /** 在所属行或字段配置中定位目标列。 */
+    field?: string; parameter: string }>>
   /** scope 为同伴空间 ID 时 tableName 为其正式模型名称；父输入与目标仍属本 DataSet。 */
   optionsView: Readonly<{ scope?: string; tableName: string; viewId: string }>
+  /** 约束候选变化时保留或清除选值的方式。 */
   valuePolicy: Readonly<{ mode: 'retain' } | { mode: 'clear' | 'retain-valid';
     clearValue: string | number | boolean | null | ReadonlyArray<string | number | boolean> }>
 }>
@@ -155,30 +175,47 @@ export type DataViewCascade = DataViewQueryCascade | DataViewFieldCascade
 
 /** 数据集中定位字段级联端点的视图与字段地址。 */
 export type DataViewFieldCascadeAddress = Readonly<{
+  /** 在所属数据空间内定位表的键。 */
   tableName: string
+  /** 在所属表内定位命名视图。 */
   viewId: string
+  /** 在所属行或字段配置中定位目标列。 */
   field: string
 }>
 
 /** 一次字段级联的运行状态，供消费者判断输入和选项是否可用。 */
 export type DataViewFieldCascadeState = Readonly<{
+  /** 字段候选的加载与失败状态。 */
   status: 'idle' | 'loading' | 'ready' | 'error'
+  /** 本次查询使用的投影、筛选及分页选项。 */
   options: readonly DataRow[]
+  /** 当前选值与最新候选的匹配状态。 */
   valueStatus: 'empty' | 'valid' | 'invalid' | 'unverified'
+  /** 本次处理未完成时保留的异常信息。 */
   error?: string
 }>
 
 /** 唯一定位一个 DataView 输入级联。 */
 export type DataViewCascadeSelector = Readonly<{
+  /** 在级联配置中定位本条规则。 */
   cascadeId: string
+  /** 关系或级联中提供输入的父表。 */
   parentTable?: never
+  /** 在父表内定位提供输入的视图。 */
   parentViewId?: never
+  /** 关系或级联中接收输入的子表。 */
   childTable?: never
+  /** 在子表内定位接收输入的视图。 */
   childViewId?: never
 } | {
+  /** 关系或级联中提供输入的父表。 */
   parentTable: string
+  /** 在父表内定位提供输入的视图。 */
   parentViewId: string
+  /** 关系或级联中接收输入的子表。 */
   childTable: string
+  /** 在子表内定位接收输入的视图。 */
   childViewId: string
+  /** 在级联配置中定位本条规则。 */
   cascadeId?: string
 }>

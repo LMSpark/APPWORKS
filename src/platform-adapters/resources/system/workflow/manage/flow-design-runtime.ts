@@ -27,11 +27,17 @@ export const FLOW_RELATION_EDGE_MARKERS = {
 
 /** 设计页装配后的文档、节点、连线和表单视图键，以及模型标题和图布局。 */
 export type FlowDesignPreparedViews = Readonly<{
+  /** 定位流程设计文档的视图地址。 */
   documentViewKey: string
+  /** 当前流程模型的显示名称。 */
   modelTitle: string
+  /** 定位当前流程节点视图的地址。 */
   nodeViewKey: string
+  /** 定位流程连线视图的地址。 */
   edgeViewKey: string
+  /** 定位关联办理表单的视图地址。 */
   workFormViewKey: string
+  /** 流程图所采用的节点位置和连线路径。 */
   graphLayout: FlowDesignGraphLayout
 }>
 

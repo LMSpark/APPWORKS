@@ -12,7 +12,9 @@ export const LOWCODE_APPLICATION_CATALOG_FORM_KEY = '7AB874097A1E8711A42FD845939
  * 可选目录元信息仅在正式来源返回且当前调用可读时提供；缺省表示未知/不可用，不从登录会话补造归属。
  */
 export type LowcodeApplication = Readonly<{
+  /** 服务目录中用于精确定位原记录的标识。 */
   id: string
+  /** 服务登记并用于定位对象的名称。 */
   name: string
   /** 可读的正式 AppName 代码。 */
   code?: string

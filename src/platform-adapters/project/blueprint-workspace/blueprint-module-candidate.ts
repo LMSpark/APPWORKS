@@ -7,8 +7,11 @@
 
 /** Stable module identity and wire payload read from one exact candidate DataView row at dispatch. */
 export type BlueprintModuleCreateCandidate = Readonly<{
+  /** 配对模块创建与回读结果的候选标识。 */
   candidateId: string
+  /** 标识所属树结构中的直接父级。 */
   parentNodeId: string | null
+  /** 本次记录读写涉及的正式字段。 */
   fields: Readonly<Record<string, string>>
 }>
 

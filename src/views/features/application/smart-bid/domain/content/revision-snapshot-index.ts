@@ -5,12 +5,25 @@
  * AI用途：正式快照读取后取得完整节点成员清单，继续由原视图装配并核业务引用。
  */
 /** 快照中的节点版本引用；nodeId保留精确身份，nodeHash指向独立版本载荷。 */
-export type SnapshotNodeVersion=Readonly<{nodeId:string;nodeHash:string}>
+export type SnapshotNodeVersion=Readonly<{
+  /** 在当前内容树的指定修订中定位节点。 */
+  nodeId:string;
+  /** 用于核对指定内容节点的摘要。 */
+  nodeHash:string
+}>
 /** 本次新清单的持久摘要合同；无版本旧清单不自动补值或改写。 */
 export const SNAPSHOT_HASH_CONTRACT='spark-bid.revision-snapshot/1' as const
 /** 仅清单索引投影；业务分组待核不能被用于放行采用或交付。 */
 export type RevisionSnapshotNodeIndex=Readonly<{
- projectId:string;baselineId:string;nodes:readonly SnapshotNodeVersion[];hashContract:typeof SNAPSHOT_HASH_CONTRACT
+ /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+ projectId:string;
+   /** 锁定本次引用、比较和审查所依据的业务基线。 */
+   baselineId:string;
+   /** 当前范围内纳入处理的内容节点。 */
+   nodes:readonly SnapshotNodeVersion[];
+   /** 约定内容摘要所覆盖的范围与格式。 */
+   hashContract:typeof SNAPSHOT_HASH_CONTRACT
+ /** 要求按业务章节范围核对内容归属。 */
  requiresBusinessSectionChecks:true
 }>
 function object(value:unknown,error:string):Record<string,unknown> {

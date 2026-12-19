@@ -8,10 +8,20 @@ import type {ContentStructureNode} from '../../content-tree-structure'
 import {assertRevisionRequirementPins,type RevisionRequirementPin} from './revision-requirement-pins'
 import {snapshotReferenceFields,snapshotReferenceIdentity,visitSnapshotReferences} from './snapshot-reference-values'
 /** 基线成员只引用谱系及精确版本字符串。 */
-export type BaselineRequirementMember=Readonly<{lineageId:string;version:string}>
+export type BaselineRequirementMember=Readonly<{
+  /** 关联同一来源对象的不同修订。 */
+  lineageId:string;
+  /** 与对象身份配对使用的版本值，核对时保持原版本。 */
+  version:string
+}>
 /** 诊断只带引用，未入基线不等于已有撤回决定。 */
 export type BaselineRequirementPinIssue=RevisionRequirementPin&Readonly<
- {reason:'VERSION_CHANGED';selectedVersion:string}|{reason:'NOT_IN_BASELINE'}>
+ {
+   /** 解释本次判断或处理未通过的原因。 */
+   reason:'VERSION_CHANGED';selectedVersion:string}|{
+   /** 解释本次判断或处理未通过的原因。 */
+   reason:'NOT_IN_BASELINE'
+ }>
 /** 读取完整的固定要求谱系和版本索引。 */
 export function readBaselineRequirementMembers(members:unknown):ReadonlyMap<string,string>{
  const versions=new Map<string,string>()

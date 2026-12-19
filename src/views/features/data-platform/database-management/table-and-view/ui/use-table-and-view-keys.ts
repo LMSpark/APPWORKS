@@ -39,7 +39,10 @@ import {
 import type {TableAndViewState} from './use-table-and-view-state'
 
 /** 键簇输入：共享页面状态。 */
-export type TableAndViewKeysOptions = Readonly<{state: TableAndViewState}>
+export type TableAndViewKeysOptions = Readonly<{
+  /** 数据库目录与当前编辑目标共享的页面状态。 */
+  state: TableAndViewState
+}>
 
 /** 创建键与过滤配置簇。 */
 export function useTableAndViewKeys(options: TableAndViewKeysOptions) {
@@ -110,8 +113,39 @@ export function useTableAndViewKeys(options: TableAndViewKeysOptions) {
   ))
   const objectRegisterListKey = computed(() => objectRegisterType.value === 'table' ? unregisteredTableNamesKey.value : unregisteredViewNamesKey.value)
   return {
-    dbListFilter, tableListFilter, viewListFilter, relationPeerKey, dbKey, tableKey, viewKey, fieldKey, relationKey, previewKey,
-    viewPreviewKey, workflowKey, workflowFilter, commandInputKey, copyInputKey, objectRegisterProgressKey,
+    /** 限定数据库目录的查询范围。 */
+    dbListFilter,
+      /** 筛选当前库中的表记录。 */
+      tableListFilter,
+      /** 筛选当前库中的视图记录。 */
+      viewListFilter,
+      /** 定位关联对端的视图地址。 */
+      relationPeerKey,
+      /** 定位数据库目录的视图地址。 */
+      dbKey,
+      /** 定位数据表目录的视图地址。 */
+      tableKey,
+      /** 定位数据库视图目录的视图地址。 */
+      viewKey,
+      /** 定位字段列表的视图地址。 */
+      fieldKey,
+      /** 定位资源关系的视图地址。 */
+      relationKey,
+      /** 定位表数据预览的视图地址。 */
+      previewKey,
+    /** 定位数据库视图预览的视图地址。 */
+    viewPreviewKey,
+      /** 定位关联流程的视图地址。 */
+      workflowKey,
+      /** 按所选表筛选流程定义。 */
+      workflowFilter,
+      /** 定位目录命令输入的视图地址。 */
+      commandInputKey,
+      /** 定位表复制输入的视图地址。 */
+      copyInputKey,
+      /** 定位对象登记进度的视图地址。 */
+      objectRegisterProgressKey,
+    /** 定位对象登记候选的视图地址。 */
     objectRegisterListKey,
   }
 }

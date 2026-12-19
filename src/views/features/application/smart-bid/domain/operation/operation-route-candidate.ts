@@ -11,18 +11,55 @@ import {previewOperationRoute} from './operation-route-preview'
 /** 工序业务JSON值；数字以规范字符串承载，index另按结构模型处理。 */
 export type OperationDataValue=string|boolean|null|readonly OperationDataValue[]|{readonly [key:string]:OperationDataValue}
 /** 条件只留声明数据；其表达式、证据与适用性另由正式条件合同核验。 */
-type ControlData=Readonly<{when?:OperationDataValue;required?:boolean}>
+type ControlData=Readonly<{
+  /** 决定该分支何时适用的条件。 */
+  when?:OperationDataValue;
+  /** 标记当前交付或填写项是否必须提供。 */
+  required?:boolean
+}>
 /** 工序节点输出，不含排版、文件格式、子树缓存或模型自报摘要。 */
 export type OperationCandidateNode=Readonly<{
- id:string;parentId:string|null;index:number;class:readonly string[];value:string
+ /** 在本次对象集合内定位具体记录的标识。 */
+ id:string;
+   /** 当前节点对应的直接父级标识。 */
+   parentId:string|null;
+   /** 用于定位快照内指定对象的索引。 */
+   index:number;
+   /** 当前候选内容所涉及的类别集合。 */
+   class:readonly string[];
+   /** 按当前业务对象合同解释的原始值。 */
+   value:string
 }>&(
- | Readonly<{type:'route';data:Readonly<Record<string,never>>}>
- | Readonly<{type:Exclude<OperationNodeType,'route'|'call'|'task'>;data:ControlData}>
- | Readonly<{type:'call';data:ControlData&Readonly<{routeRef:OperationDataValue}>}>
- | Readonly<{type:'task';data:ControlData&Readonly<{stationRef:string;maxTimes?:string}>}>
+ | Readonly<{
+   /** 决定本次业务记录适用的处理规则。 */
+   type:'route';
+   /** 本次处理使用的结构化内容，保持原数据形状。 */
+   data:Readonly<Record<string,never>>
+ }>
+ | Readonly<{
+   /** 决定本次业务记录适用的处理规则。 */
+   type:Exclude<OperationNodeType,'route'|'call'|'task'>;
+   /** 本次处理使用的结构化内容，保持原数据形状。 */
+   data:ControlData
+ }>
+ | Readonly<{
+   /** 决定本次业务记录适用的处理规则。 */
+   type:'call';
+   /** 本次处理使用的结构化内容，保持原数据形状。 */
+   data:ControlData&Readonly<{routeRef:OperationDataValue}>
+ }>
+ | Readonly<{
+   /** 决定本次业务记录适用的处理规则。 */
+   type:'task';
+   /** 本次处理使用的结构化内容，保持原数据形状。 */
+   data:ControlData&Readonly<{stationRef:string;maxTimes?:string}>
+ }>
 )
 /** 工艺编排的候选JSON输出。版本、hash及发布效力由正式办理生成，不由模型输出。 */
-export type OperationRouteCandidate=Readonly<{nodes:readonly OperationCandidateNode[]}>
+export type OperationRouteCandidate=Readonly<{
+  /** 当前范围内纳入处理的内容节点。 */
+  nodes:readonly OperationCandidateNode[]
+}>
 
 function recordKeys(value:unknown,allowed:readonly string[],required:readonly string[]):value is Record<string,unknown>{
  if(!isRecord(value))return false

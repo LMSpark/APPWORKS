@@ -10,10 +10,24 @@ import {buildDataViewKey,type DataView,type DataViewFilterTree} from '@spark-app
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from './content-revision-reader'
 
 /** 按谱系与版本定位项目内的要求，不按显示文本合并。 */
-export type ContentRequirementSelection=Readonly<{lineageId:string;version:string}>
+export type ContentRequirementSelection=Readonly<{
+  /** 关联同一来源对象的不同修订。 */
+  lineageId:string;
+  /** 与对象身份配对使用的版本值，核对时保持原版本。 */
+  version:string
+}>
 /** 原版本可读证明；两个待核标志不因status=ADOPTED而消失。 */
 export type ContentRequirementBinding=Readonly<{
- dataViewKey:string;requirementContentHash:string;requiresBaselineMembershipCheck:true;requiresUseCheck:true;assertCurrent:()=>void
+ /** 在本次页面调用内定位已声明视图的绑定地址。 */
+ dataViewKey:string;
+   /** 用于核对要求原文是否变化的内容摘要。 */
+   requirementContentHash:string;
+   /** 要求检查对象确实属于所选基线。 */
+   requiresBaselineMembershipCheck:true;
+   /** 要求按本次用途重新核验可用性，历史通过记录不能代替。 */
+   requiresUseCheck:true;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 const contentFields=['projectId','lineageId','version','kind','text','score','sourceSpan','supportingSpans','sourceRecord','parseQuality','checks','constraint','applicability']
 const fields=['id',...contentFields,'status']

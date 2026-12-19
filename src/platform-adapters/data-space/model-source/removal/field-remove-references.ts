@@ -46,11 +46,17 @@ export type FieldRename = {
 
 /** 按明确的字段改名对应关系准备引用修改范围。 */
 export type FieldRemoveReferencesPrepareRenamesInput = Readonly<{
+  /** 区分字段在模型内的具体用途。 */
   fieldPurpose?:'dataModel'|'inputParams'
+  /** 记录模型筛选条件的变化。 */
   modelFilterChange?:Readonly<{before:string;after:string}>
+  /** 需要同步或复核的命名视图集合。 */
   views: ReadonlyArray<DataView | undefined>
+  /** 定位正式模型，独立于显示名和场景内表键。 */
   modelId: string
+  /** 按原字段与目标字段组织的映射。 */
   mappings: readonly FieldRename[]
+  /** 删除原主键字段时明确指定的替代项。 */
   primaryReplacement: string
 }>
 

@@ -19,14 +19,23 @@ import {
 
 /** 绑定当前场景文档、加载代次和已保存的空间标识，防止旧响应覆盖新选择。 */
 export type DevStateScenarioDocumentOptions = Readonly<{
+  /** 本次设计所用的共享场景定义。 */
   scenarioDefinitionDocument: ShallowRef<ProjectBlueprintDomain.ScenarioDefinitionDocument | null>
+  /** 区分同一场景定义的不同编辑版本。 */
   scenarioDefinitionRevision: Ref<number>
+  /** 保留页面数据场景的装配错误。 */
   pageDataError: Ref<string | null>
+  /** 跟踪当前选择的场景读取进度。 */
   scenarioLoad: { value: number }
+  /** 最近确认保存的数据空间标识。 */
   persistedDataSpaceId: ComputedRef<string>
+  /** 标记场景引用是否尚待确认。 */
   sceneBindingPending: ComputedRef<boolean>
+  /** 蓝图树中当前选中的节点。 */
   selectedNode: ComputedRef<ProjectBlueprintDomain.ProjectBlueprintTreeNodeData | null>
+  /** 持有当前蓝图稿件及选择状态的编辑器。 */
   currentEditor: ShallowRef<ProjectBlueprintDomain.ProjectWorkspace>
+  /** 向当前工作区追加有类别的进度消息。 */
   addStatus: (text: string, type?: StatusMessage['type']) => void
 }>
 

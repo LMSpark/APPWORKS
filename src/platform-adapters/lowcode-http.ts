@@ -12,10 +12,15 @@ import { createRequest } from '@spark-appworks/spark-utils'
 
 /** 当前真实登录身份与选中应用；未选中应用时 applicationId 为 null。 */
 export type LowcodePrincipal = Readonly<{
+  /** 定位相关用户的正式身份，不能据此推导权限。 */
   userId: string
+  /** 会话返回的登录用户名，不用于推断权限。 */
   username: string
+  /** 当前登录人在应用壳的显示名。 */
   displayName: string
+  /** 本次会话所属企业的展示名称。 */
   enterpriseName: string
+  /** 定位本次操作所属应用的正式标识。 */
   applicationId: string | null
 }>
 

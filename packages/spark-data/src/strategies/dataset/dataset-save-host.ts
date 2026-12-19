@@ -24,17 +24,25 @@ import type {
 export type DataSetSaveHost = Readonly<{
   /** DataSet 自身；仅作身份比较实参，委托不读取其私有状态。 */
   readonly getDataSet: () => DataSet
+  /** 读取空间对应的正式场景标识。 */
   readonly getScenarioId: () => string | undefined
+  /** 获取保存日志对应的空间名。 */
   readonly getDataSetName: () => string
   /** 对应 DataSet.destroyed。 */
   readonly isDestroyed: () => boolean
+  /** 列出当前空间中的表实例。 */
   readonly getTables: () => Record<string, DataTable>
   /** 对应 DataSet.getView：只读取，不创建视图。 */
   readonly getView: (tableName: string, viewId: string) => DataView | undefined
+  /** 读取空间声明的资源间关系。 */
   readonly getResourceRelations: () => DataResourceRelation[] | undefined
+  /** 读取本次保存采用的提交配置。 */
   readonly getSaveChangesConfig: () => DataSetSaveChangesConfig | undefined
+  /** 取得由宿主共享的请求客户端。 */
   readonly getSharedHttpClient: () => HttpClientBase | undefined
+  /** 取得请求模板替换所需的参数。 */
   readonly getRequestTemplateParams: () => Record<string, unknown>
+  /** 向宿主记录本次处理异常。 */
   readonly logError: (message: string) => void
   /** 选项回填仍在途时返回其结算 Promise，否则 undefined；保存不得在无在途时插入额外异步步骤。 */
   readonly settleOptionFill: () => Promise<void> | undefined

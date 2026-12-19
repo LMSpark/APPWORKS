@@ -13,9 +13,13 @@ import type {DataSetDesignState} from './use-data-set-design-state'
 
 /** 选择簇输入：共享页面状态与前序簇。 */
 export type DataSetDesignSelectionOptions = Readonly<{
+  /** 本次设计会话持有的选择与编辑状态。 */
   state: DataSetDesignState
+  /** 按父子层级组织的模型结构。 */
   hierarchy: DataSetDesignHierarchy
+  /** 当前尚未完成的编辑或写入。 */
   pending: DataSetDesignPending
+  /** 保存关系图节点与连线的布局。 */
   layout: DataSetDesignLayout
 }>
 
@@ -98,7 +102,23 @@ export function useDataSetDesignSelection(options: DataSetDesignSelectionOptions
       if (findNode(model)) {selectedId.value = model; changed()}
     }
   })
-  return {selectTreeNode, openDefinition, closeDefinition, selectDirectoryNode, selectNode, selected, canCloseDefinition, definitionVisible}
+  return {
+    /** 按树节点定位对象详情。 */
+    selectTreeNode,
+    /** 按目录原始身份打开目标定义。 */
+    openDefinition,
+    /** 退出当前定义设计。 */
+    closeDefinition,
+    /** 按目录节点切换目标空间。 */
+    selectDirectoryNode,
+    /** 选择关系图中的目标节点。 */
+    selectNode,
+    /** 当前选中的空间或模型记录。 */
+    selected,
+    /** 核对定义是否还有待处理变更。 */
+    canCloseDefinition,
+    /** 控制定义编辑区的显示。 */
+    definitionVisible}
 }
 
 /** 选择簇的返回形状。 */

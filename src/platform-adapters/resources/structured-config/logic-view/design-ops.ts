@@ -16,8 +16,11 @@ export const LOGIC_VIEW_DESIGN_RESOURCE_ID = 'logic-view-design'
 type LogicViewDesignExecutorInput = Readonly<{
   /** 设计目录所在的正式场景，作为 GetView/SaveView 的 X-FormKey。 */
   scenarioId: string
+  /** 供资源适配器使用的请求客户端，执行域由宿主提供。 */
   http: HttpClientBase
+  /** 在访问或提交前检查当前调用是否仍有效。 */
   guard: () => void
+  /** 使用前读取当前会话的请求范围，避免切域后沿用旧值。 */
   readScope: ConstructorParameters<typeof LogicViewDesignClient>[1]['readScope']
 }>
 

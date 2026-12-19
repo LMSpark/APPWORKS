@@ -22,18 +22,27 @@ import { dtsSourcePathToBundleRelativeJson } from './dts-bundle-url'
 
 /** 单个 shard 内可被 $ref 指向的跨文件类型声明目标。 */
 export type TypeReferenceTarget = Readonly<{
+  /** 引用所指向的原声明名称。 */
   targetName: string
+  /** 定位被引用声明的来源文件。 */
   targetSourcePath: string
 }>
 
 /** shard 压缩时解析 $ref 所需的构建上下文。 */
 type BundleSchemaRefContext = Readonly<{
+  /** 将源文件定位转换为仓内相对路径的根目录。 */
   repoRoot: string
+  /** 复用当前编译程序进行声明类型解析的服务。 */
   declarationSchema: ClassModelDeclarationSchema
+  /** 当前投影所对应的源码路径。 */
   currentSourcePath: string
+  /** 构造相对引用时所在的目录分片文件。 */
   currentBundleFile: string
+  /** 按来源文件索引已投影的模型名。 */
   projectedClassNamesBySourcePath: ReadonlyMap<string, ReadonlySet<string>>
+  /** 按来源文件索引可作结构引用的模型名。 */
   schemaClassNamesBySourcePath: ReadonlyMap<string, ReadonlySet<string>>
+  /** 从引用位置追踪到原始类型声明的索引。 */
   typeReferenceIndex: ReadonlyMap<string, ReadonlyMap<string, TypeReferenceTarget>>
 }>
 

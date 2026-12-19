@@ -15,14 +15,19 @@ import type {TableAndViewState} from './use-table-and-view-state'
 
 /** 页面模板 ref 持有的、设计簇需要读取的工作流设计器状态句柄。 */
 export type TableAndViewDesignEditors = Readonly<{
+  /** 维护表关联的工作流定义。 */
   workflowDesigner: Readonly<{value: Readonly<{hasPending: boolean; busy: boolean; unconfirmed: boolean}> | undefined}>
 }>
 
 /** 设计簇输入：共享页面状态、操作包装、投影与模板 ref 句柄。 */
 export type TableAndViewDesignOptions = Readonly<{
+  /** 数据库目录与当前编辑目标共享的页面状态。 */
   state: TableAndViewState
+  /** 基于当前选择执行的目录操作。 */
   action: TableAndViewAction
+  /** 把已读目录状态映射为页面展示内容。 */
   projection: TableAndViewProjection
+  /** 当前表、视图及关联对象的编辑工作区。 */
   editors: TableAndViewDesignEditors
 }>
 
@@ -98,8 +103,22 @@ export function useTableAndViewDesign(options: TableAndViewDesignOptions) {
     tableDesignOpen.value = false
   }
   return {
-    workflowDesignPending, closeWorkflowDesign, chooseTableWorkflow, openWorkflowDesign, saveDesignFields, syncDesignMetadata,
-    closeViewDesign, closeTableDesign,
+    /** 检查流程设计是否仍有待处理修改。 */
+    workflowDesignPending,
+      /** 结束本次关联流程编辑。 */
+      closeWorkflowDesign,
+      /** 选择目标表所关联的工作流。 */
+      chooseTableWorkflow,
+      /** 按选定对象打开流程定义。 */
+      openWorkflowDesign,
+      /** 提交当前设计中的字段修改。 */
+      saveDesignFields,
+      /** 将最新查询结果同步到设计上下文。 */
+      syncDesignMetadata,
+    /** 退出所选数据库视图的设计。 */
+    closeViewDesign,
+      /** 离开前检查并关闭当前表设计。 */
+      closeTableDesign,
   }
 }
 

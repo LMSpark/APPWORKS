@@ -12,7 +12,13 @@ export const PAGE_TOOL_PUBLICATION_FILE_NAMES = [...PAGE_TOOL_FILE_NAMES, 'publi
 export type PageToolPublicationFileName = typeof PAGE_TOOL_PUBLICATION_FILE_NAMES[number]
 /** VersionId 的具名发布引用分段。 */
 type PageToolPublicationVersionKey = 'rule' | 'script' | 'style' | 'manifest'
-/** 各工具文件的非负快照编号或缺失引用；不是实际历史列表。 */
+/**
+ * 各工具文件的非负快照编号或缺失引用；不是实际历史列表。
+ * @property manifest 用于核对整组页面文件的清单版本。
+ * @property rule 本次发布引用的规则文件版本。
+ * @property script 本次发布引用的脚本版本。
+ * @property style 本次发布引用的样式版本。
+ */
 type PageToolPublicationVersions = Readonly<Record<PageToolPublicationVersionKey, number | null>>
 
 const FILE_VERSION_KEYS: readonly PageToolPublicationVersionKey[] = ['rule', 'script', 'style', 'manifest']

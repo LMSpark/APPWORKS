@@ -8,11 +8,43 @@ import {parseDecisionTime} from '../../decision-time'
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
 
 /** 开启与准入处置对应的标段、轮次和原试次对象。 */
-type ObjectScope=Readonly<{projectId:string;lotId:string;roundId:string;attemptRef:string;objectRef:string}>
+type ObjectScope=Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 区分同一项目不同标段的范围。 */
+    lotId:string;
+    /** 限定当前招投标业务所属的轮次。 */
+    roundId:string;
+    /** 按原始尝试关联请求、回执和后续核验。 */
+    attemptRef:string;
+    /** 定位本次事件所作用的原始对象。 */
+    objectRef:string
+  }>
 /** 带出具方和获知时点的开启或准入决定。 */
-type Disposition=ObjectScope&Readonly<{eventRef:string;issuerRef:string;eventAt:string;knownAt:string;assertCurrent:()=>void}>&(
- Readonly<{stage:'OPENING';state:'OPENED'|'OPEN_FAILED'}>|
- Readonly<{stage:'ADMISSIBILITY';state:'ADMITTED'|'EXCLUDED'}>
+type Disposition=ObjectScope&Readonly<{
+  /** 定位本次处理所关联的原始事件。 */
+  eventRef:string;
+  /** 指向原通知的签发方。 */
+  issuerRef:string;
+  /** 业务事件实际发生的时间。 */
+  eventAt:string;
+  /** 记录该事实何时已知，独立于业务生效时间。 */
+  knownAt:string;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>&(
+ Readonly<{
+   /** 记录本次材料或观测所处的业务阶段。 */
+   stage:'OPENING';
+   /** 本次业务处理所处的阶段。 */
+   state:'OPENED'|'OPEN_FAILED'
+ }>|
+ Readonly<{
+   /** 记录本次材料或观测所处的业务阶段。 */
+   stage:'ADMISSIBILITY';
+   /** 本次业务处理所处的阶段。 */
+   state:'ADMITTED'|'EXCLUDED'
+ }>
 )
 const stageStates={
  OPENING:['OPENED','OPEN_FAILED'],

@@ -18,8 +18,11 @@ const wireOperators = {
 
 /** SPARK保存和请求使用的过滤格式；由数据层统一转换。 */
 export type DataViewFilterWire = Readonly<{
+  /** 服务协议用来区分表达式或取值函数的类型标记。 */
   Type: 'cond'; Field: string; Operator: typeof wireOperators[keyof typeof wireOperators]; Value: null; ValueFun: DataViewFilterValueFunction
-}> | Readonly<{ Type: 'and' | 'or'; Filters: readonly DataViewFilterWire[] }>
+}> | Readonly<{
+  /** 服务协议用来区分表达式或取值函数的类型标记。 */
+  Type: 'and' | 'or'; Filters: readonly DataViewFilterWire[] }>
 
 function encodeTree(tree: DataViewFilterTree): DataViewFilterWire {
   if ('logic' in tree) return { Type: tree.logic, Filters: tree.filters.map(encodeTree) }

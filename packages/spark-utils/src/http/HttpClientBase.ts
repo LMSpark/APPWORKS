@@ -58,7 +58,10 @@ const DEFAULT_CACHE_EXPIRY = 5 * 60 * 1000
 
 // ==================== 抽象基类 ====================
 
-/** Http Client Base 的语义模型。 */
+/**
+ * Http Client Base 的语义模型。
+ * @property defaults 构造请求时合并的默认配置，可被本次请求覆盖。
+ */
 export abstract class HttpClientBase {
   private cache = new Map<string, CacheItem>()
   private reqInterceptors: RequestInterceptor[] = []

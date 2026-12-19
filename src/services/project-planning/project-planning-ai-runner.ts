@@ -54,10 +54,15 @@ export type ProjectPlanningAiRunEvents = Readonly<{
 
 /** 原轮次的生成材料与待采纳差异一并交给审核人，引用不代表附件正文版本。 */
 type PlanningReview = Parameters<ReviewBlueprintChanges>[0] & Readonly<{
+  /** 配对本次智能任务、候选成果与交付回执。 */
   requestId: string
+  /** 定位本轮待复核的策划候选。 */
   candidateId: string
+  /** 追溯本次任务所采用的定义来源。 */
   definitionSource: WorkflowDefinitionSource
+  /** 提交给策划工作流的项目及节点输入。 */
   planningInput: ProjectPlanningAgentInput
+  /** 本次策划审查所依据的用户输入。 */
   userMessage: string
 }>
 
@@ -89,6 +94,7 @@ export type ProjectPlanningAiRunCommand = ProjectPlanningAiRunOptions & Readonly
 export type ProjectPlanningAiRunResult = Readonly<{
   /** 本地运行和实际进入写入阶段的候选标识，独立于正式应用版本。 */
   requestId: string
+  /** 定位本轮待复核的策划候选。 */
   candidateId?: string
   /** 本轮宿主实际注册的定义，与应用候选版本分开。 */
   definitionSource: WorkflowDefinitionSource

@@ -8,11 +8,30 @@ import {hashContentBytes} from '../../revision-snapshot-hash'
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
 /** 资源、资料版本与文件版本的联合身份。 */
-type OriginalFileIdentity=Readonly<{resourceId:string;resourceVersionId:string;fileVersionId:string}>
+type OriginalFileIdentity=Readonly<{
+  /** 定位本次读写所指向的资源，独立于视图名称。 */
+  resourceId:string;
+    /** 标识所引用资源的具体版本，禁止按名称代换。 */
+    resourceVersionId:string;
+  /** 定位本次所依据的文件版本。 */
+  fileVersionId:string
+}>
 /** 登记的原件长度、摘要及有效性检查。 */
-type OriginalFileRegistration=OriginalFileIdentity&Readonly<{byteLength:number;fileHash:string;assertCurrent:()=>void}>
+type OriginalFileRegistration=OriginalFileIdentity&Readonly<{
+  /** 以字节计量的内容长度。 */
+  byteLength:number;
+  /** 核对目标文件内容是否发生变化的摘要。 */
+  fileHash:string;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 /** 当次获准读取的原版字节与复核入口。 */
-type AuthorizedOriginalFile=OriginalFileIdentity&Readonly<{bytes:ArrayBuffer;assertCurrent:()=>void}>
+type AuthorizedOriginalFile=OriginalFileIdentity&Readonly<{
+  /** 本次文件核验所使用的字节数据。 */
+  bytes:ArrayBuffer;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 
 /** 从登记的版本打开原件；由读取方提供当次文件授权证明。 */
 export async function verifyResourceOriginalFile(

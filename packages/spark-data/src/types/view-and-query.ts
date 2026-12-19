@@ -94,21 +94,37 @@ export type AggregateColumnConfig = {
 
 /** DataView 对一个 DataTable 资源字段或派生字段的稳定投影。 */
 export type DataViewFieldProjection = Readonly<{
+  /** 在投影中定位字段声明。 */
   fieldId: string
+  /** 区分直接引用资源字段与派生字段。 */
   source: 'resource' | 'derived'
+  /** 关联原资源字段的正式标识。 */
   resourceFieldId: string | null
+  /** 资源端提供原值的字段名。 */
   resourceField: string
+  /** 视图消费投影值时使用的列名。 */
   viewField: string
+  /** 确定当前声明所采用的值类型或解释规则。 */
   type: ColumnType
+  /** 供界面显示的名称，与实际存储值分开。 */
   label: string
+  /** 是否将该字段投影到查询结果。 */
   output: boolean
+  /** 多个排序字段的优先级。 */
   sortOrder: number
+  /** 指定该列按升序或降序排列。 */
   sortDirection: SortDirection | null
+  /** 字段在分组投影中的位置。 */
   group: number
+  /** 是否对投影结果去重。 */
   distinct: boolean
+  /** 标记投影字段是否参与主键。 */
   primaryKey: boolean
+  /** 投影声明保存的取值文本。 */
   value: string
+  /** 声明如何从输入或上下文取得目标值。 */
   valueFunction: string
+  /** 用于派生取值或判断关联的表达式。 */
   expression: string
 }>
 
@@ -273,6 +289,7 @@ export type CrudResult<T = unknown> = {
 
 /** 本次 DataView 刷新调用的结果。延期的 success 表示已登记，实际读取仍待执行。 */
 export type DataViewRefreshResult = Readonly<CrudResult & {
+  /** 说明刷新是否生效及是否需要后续处理。 */
   refreshStatus: 'read' | 'deferred' | 'failed' | 'invalidated'
 }>
 

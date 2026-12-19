@@ -23,8 +23,11 @@ import type {
 
 /** 关系与级联委托宿主。 */
 type CrudToolRelationsHost = Readonly<{
+  /** 取得当前工具操作所属的数据空间实例。 */
   readonly getDataSet: () => DataSet
+  /** 在配置变更后同步相关状态。 */
   readonly afterWrite: () => void
+  /** 检查调用参数是否为对象。 */
   readonly requireObjectArg: <T extends object>(value: T, label: string) => T
 }>
 
@@ -33,6 +36,7 @@ export class CrudToolRelationsDelegate {
   /** 接入当前数据集的关系和级联维护入口。 */
   constructor(private readonly host: CrudToolRelationsHost) {}
 
+  /** 列出已声明的资源关联条件。 */
   listResourceRelations(filter?: Partial<Pick<DataResourceRelation, 'parentTable' | 'childTable'>>): DataResourceRelation[] {
     return (this.host.getDataSet().resourceRelations ?? []).filter((relation) => {
       if (filter?.parentTable !== undefined && relation.parentTable !== filter.parentTable) return false
@@ -41,6 +45,7 @@ export class CrudToolRelationsDelegate {
     })
   }
 
+  /** 按标识查找指定的资源关联条件。 */
   getResourceRelation(selector: ResourceRelationSelector): DataResourceRelation | undefined {
     const matches = (this.host.getDataSet().resourceRelations ?? []).filter((relation) => {
       if (relation.parentTable !== selector.parentTable || relation.childTable !== selector.childTable) return false
@@ -61,12 +66,14 @@ export class CrudToolRelationsDelegate {
     return matches[0]
   }
 
+  /** 按配置创建资源关联条件。 */
   createResourceRelation(params: DataResourceRelationInput): DataResourceRelation {
     const relation = this.host.getDataSet().addResourceRelation(params)
     this.host.afterWrite()
     return relation
   }
 
+  /** 按定位参数修改资源关联条件。 */
   updateResourceRelation(params: DataSetCrudToolUpdateResourceRelationParams): DataResourceRelation {
     const updates = this.host.requireObjectArg(params.updates, 'updateResourceRelation.updates')
     const result = this.host.getDataSet().updateResourceRelation(params.selector, updates)
@@ -74,11 +81,13 @@ export class CrudToolRelationsDelegate {
     return result
   }
 
+  /** 按定位参数删除资源关联条件。 */
   deleteResourceRelation(selector: ResourceRelationSelector): void {
     this.host.getDataSet().removeResourceRelation(selector)
     this.host.afterWrite()
   }
 
+  /** 列出已声明的视图级联规则。 */
   listCascades(filter?: DataSetCrudToolCascadeFilter): DataViewCascade[] {
     return (this.host.getDataSet().viewCascades ?? []).filter(cascade => {
       if (filter?.kind !== undefined && (cascade.kind ?? 'query') !== filter.kind) return false
@@ -92,10 +101,12 @@ export class CrudToolRelationsDelegate {
     })
   }
 
+  /** 按标识查找指定的视图级联规则。 */
   getCascade(params: DataViewCascadeSelector): DataViewCascade | undefined {
     return this.host.getDataSet().getCascade(params)
   }
 
+  /** 按配置创建视图级联规则。 */
   createCascade(params: DataSetCrudToolCreateCascadeParams): DataViewCascade {
     const cascadeInput = this.host.requireObjectArg(params.cascade, 'createCascade.cascade')
     const cascade = this.host.getDataSet().addCascade(cascadeInput)
@@ -103,6 +114,7 @@ export class CrudToolRelationsDelegate {
     return cascade
   }
 
+  /** 按定位参数修改视图级联规则。 */
   updateCascade(params: DataSetCrudToolUpdateCascadeParams): DataViewCascade {
     const {updates, ...selector} = params
     const result = this.host.getDataSet().updateCascade(selector, updates)
@@ -110,6 +122,7 @@ export class CrudToolRelationsDelegate {
     return result
   }
 
+  /** 按定位参数删除视图级联规则。 */
   deleteCascade(params: DataViewCascadeSelector): void {
     this.host.getDataSet().removeCascade(params)
     this.host.afterWrite()

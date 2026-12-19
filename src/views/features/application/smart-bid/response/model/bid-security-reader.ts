@@ -15,7 +15,11 @@ const fields=['clauseRef','terms']
 const error='BID_SECURITY_REQUIREMENT_EVIDENCE'
 /** 按原条款确定的豁免、附条件豁免或应办担保要求。 */
 type Requirement=Parameters<typeof reviewBidSecurity>[0]
-/** 本次观察时点及可用于核验的财务凭据。 */
+/**
+ * 本次观察时点及可用于核验的财务凭据。
+ * @property asOf 核对状态时采用的业务时点。
+ * @property receipts 用于确认本次处理结果的原始回执。
+ */
 type Observation=Parameters<typeof reviewBidSecurity>[1]
 type Milestone=Extract<Requirement,{kind:'REQUIRED'}>['milestones'][number]
 

@@ -7,17 +7,59 @@
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
 /** 报价复核前后用于确认原证据仍有效的检查。 */
-type Proof=Readonly<{assertCurrent:()=>void}>
+type Proof=Readonly<{
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 /** 按商务范围、批准引用及版本共同定位报价。 */
-type Target=Readonly<{scopeRef:string;approvalRef:string;version:string}>
+type Target=Readonly<{
+  /** 指向原操作允许覆盖的范围。 */
+  scopeRef:string;
+  /** 定位本次动作所依据的审批记录。 */
+  approvalRef:string;
+  /** 与对象身份配对使用的版本值，核对时保持原版本。 */
+  version:string
+}>
 /** 原批准人确认的价格、单位、明细引用及费率口径。 */
-type Price=Target&Proof&Readonly<{approverRef:string;value:string;unit:string;detailRef:string|null;rateOnly:boolean}>
+type Price=Target&Proof&Readonly<{
+  /** 定位作出原审批决定的主体。 */
+  approverRef:string;
+  /** 按当前业务对象合同解释的原始值。 */
+  value:string;
+  /** 解释业务数值时采用的计量单位。 */
+  unit:string;
+  /** 追溯本次结果的明细依据。 */
+  detailRef:string|null;
+  /** 标记该报价是否仅按费率表达。 */
+  rateOnly:boolean
+}>
 /** 原报价版本所附明细与批准值的一致性证据。 */
-type Detail=Target&Proof&Readonly<{detailRef:string;matchesApproval:boolean}>
+type Detail=Target&Proof&Readonly<{
+  /** 追溯本次结果的明细依据。 */
+  detailRef:string;
+  /** 核对当前内容与原审批目标是否一致。 */
+  matchesApproval:boolean
+}>
 /** 针对该批准版本和本次用途的准用或限制决定。 */
-type Use=Target&Proof&Readonly<{purposeRef:string;decisionRef:string;state:'USABLE'|'RESTRICTED'}>
+type Use=Target&Proof&Readonly<{
+  /** 指向明确登记的业务用途。 */
+  purposeRef:string;
+  /** 定位本次操作所依据的正式决定。 */
+  decisionRef:string;
+  /** 本次业务处理所处的阶段。 */
+  state:'USABLE'|'RESTRICTED'
+}>
 /** 限定问题所指目标、证据及是否阻断本次使用。 */
-type Finding=Target&Proof&Readonly<{findingRef:string;evidenceRef:string;targetRef:string;blocksUse:boolean}>
+type Finding=Target&Proof&Readonly<{
+  /** 关联检查中发现的具体问题。 */
+  findingRef:string;
+  /** 定位支撑本次结论的证据材料。 */
+  evidenceRef:string;
+  /** 关联本次处理所针对的具体对象。 */
+  targetRef:string;
+  /** 标记该问题是否阻止当前用途。 */
+  blocksUse:boolean
+}>
 const targetFields=['scopeRef','approvalRef','version'] as const
 
 /** 仅固定本次核价消费的字段，避免同额换版或覆盖原准用决定。 */

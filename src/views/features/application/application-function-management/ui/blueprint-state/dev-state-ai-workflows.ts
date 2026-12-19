@@ -34,33 +34,59 @@ import {sha256} from '@/platform-adapters/sha256-shared'
  * 当前编辑器和节点代次共同限定一次调用，异步结果不能借用后续会话的租约。
  */
 export type DevStateAiWorkflowOptions = Readonly<{
+  /** 定位本次业务所属的应用，不能替代认证租户。 */
   projectId: ComputedRef<string>
+  /** 当前设计所定位的页面工具标识。 */
   activePageId: ComputedRef<string>
+  /** 持有当前蓝图稿件及选择状态的编辑器。 */
   currentEditor: ShallowRef<ProjectBlueprintDomain.ProjectWorkspace>
+  /** 负责本次节点与页面编辑的实例。 */
   editor: ProjectBlueprintDomain.ProjectWorkspace
+  /** 承载本次设计的项目蓝图。 */
   project: ProjectBlueprintDomain.ProjectBlueprint
+  /** 页面工具需要逐项处理的文件名称。 */
   pageFileNames: readonly ProjectBlueprintDomain.PageToolFileName[]
+  /** 持有原蓝图查询与操作权限的会话。 */
   ownerSession: BlueprintOwnerSession
+  /** 节点切换时递增的修订号，防止迟到结果覆盖当前选择。 */
   nodeSelectionRevision: Ref<number>
+  /** 将页面设计任务绑定到当前工具的适配器。 */
   pageDesignAiAdapter: ReturnType<typeof createAiRunAdapter>
+  /** 标记页面设计任务是否仍在执行。 */
   pageDesignAiRunning: Ref<boolean>
+  /** 检查蓝图保存是否仍在进行。 */
   isBlueprintSaving: () => boolean
+  /** 检查蓝图是否存在结果待核验的原提交。 */
   hasUnconfirmedBlueprintWrite: () => boolean
+  /** 通知工作区外接视图的编辑状态已变化。 */
   notifyExternalDataViewChanged: () => void
   /** 文件 DataView 编辑或权限刷新时，重新核验原候选是否仍可审查。 */
   externalDataViewRevision: Ref<number>
+  /** 向智能策划任务提供当前项目上下文。 */
   projectPlanningAdapter: ReturnType<typeof createAiRunAdapter>
+  /** 指示项目策划任务是否尚未结束。 */
   projectPlanningAiRunning: Ref<boolean>
+  /** 区分不同轮次的智能策划任务。 */
   projectPlanningAiRunRevision: Ref<number>
+  /** 控制策划文档导入对话框的显示。 */
   projectPlanningDocumentImportDialogVisible: Ref<boolean>
+  /** 标记策划附件是否正在上传。 */
   projectPlanningDocumentUploading: Ref<boolean>
+  /** 本次选定的策划文件名。 */
   projectPlanningDocumentFileName: Ref<string>
+  /** 上传后供策划任务引用的附件身份。 */
   projectPlanningAttachmentRef: Ref<string>
+  /** 记录本次智能工具调用的审批情况。 */
   aiToolApprovals: ReturnType<typeof createAiToolApprovalBridge>
+  /** 向当前工作区追加有类别的进度消息。 */
   addStatus: (text: string, type?: StatusMessage['type']) => void
+  /** 区分当前项目工作区的执行范围。 */
   currentScopeKey: () => string
+  /** 按当前应用与会话装载蓝图工作视图。 */
   loadBlueprintWorkspaceDataView: () => Promise<BlueprintWorkspaceDataView>
+  /** 按目标页面及文件名装载文件视图。 */
   loadPageToolFileDataView: (input: { pageId: string; fileName: ProjectBlueprintDomain.PageToolFileName }) => Promise<DataView>
+  /** 经原文件视图提交选定工具文件。 */
   savePageToolFile: (input: { pageId: string; fileName: ProjectBlueprintDomain.PageToolFileName; submittedText?: string }) => Promise<PageToolSaveOutcome | undefined>
 }>
 

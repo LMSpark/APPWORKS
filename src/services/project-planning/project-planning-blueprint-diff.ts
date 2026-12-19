@@ -13,25 +13,37 @@ type WireFields = Record<string, string | number | null>
 
 /** 针对原节点标识的新增、修改、移动、排序或删除命令，保留父级和同级位置。 */
 export type ProjectBlueprintReplacementCommand = Readonly<{
+  /** 区分新增、更新、移动、重排与删除。 */
   kind: 'create' | 'update' | 'move' | 'reorder' | 'delete'
+  /** 在当前蓝图或工作流图中定位目标节点。 */
   nodeId: string
+  /** 标识所属树结构中的直接父级。 */
   parentNodeId: string
+  /** 移动前的直属父级标识。 */
   previousParentNodeId?: string
+  /** 目标节点相对根的层级深度。 */
   depth: number
+  /** 节点在同级列表中的目标位置。 */
   siblingIndex: number
+  /** 本次命令明确写入的服务字段。 */
   fields: Readonly<WireFields>
 }>
 
 /** 指定项目与根节点的有序变更命令及供重读核对的预期树。 */
 export type ProjectBlueprintReplacementPlan = Readonly<{
+  /** 定位本次业务所属的应用，不能替代认证租户。 */
   projectId: string
+  /** 限定本次替换作用范围的根节点。 */
   rootNodeId: string
+  /** 本次蓝图替换涉及的有序操作明细。 */
   commands: readonly ProjectBlueprintReplacementCommand[]
+  /** 执行后用于逐项比对的预期树结构。 */
   expectedTree: ProjectBlueprintTreeData
 }>
 
 /** 计算替换计划所需的项目标识和可写字段范围。 */
 type PlanOptions = Readonly<{
+  /** 定位本次业务所属的应用，不能替代认证租户。 */
   projectId: string
   /** Fields output by the current formal DataView query; omit for structural-only planning. */
   availableFields?: readonly string[]

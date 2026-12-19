@@ -19,7 +19,11 @@ import { encodeDataSpaceQueryTree } from './query-tree'
 import { parseDataSpaceValueFunction } from './value-function'
 
 /** 从视图绑定和参数捕获的场景模型身份与查询选项快照。 */
-type DataSpaceViewQueryCommand = Readonly<{ identity: DataSpaceQueryIdentity; options: DataSpaceQueryOptions;
+type DataSpaceViewQueryCommand = Readonly<{
+  /** 定位本次操作所绑定的查询或记录身份。 */
+  identity: DataSpaceQueryIdentity;
+  /** 本次查询使用的投影、筛选及分页选项。 */
+  options: DataSpaceQueryOptions;
   /** 已校验的前端来源入参模式，不属于GetData协议。 */
   sourceInputMode?: QueryParams['sourceInputMode'] }>
 type DataSpaceViewQueryField = Exclude<NonNullable<DataSpaceQueryOptions['fields']>[number], string>

@@ -12,11 +12,25 @@ import {readRegisteredApprovedPriceDetail} from './price-sheet-reader'
 const model='ApprovedPrice',viewName='selectedApprovedPrice'
 const keys=['scopeRef','approvalRef','version'] as const
 const fields=['approverRef','value','unit','detailRef','pricingVersion','rateOnly'] as const
-/** 本次批准价的范围、批准版本、用途和费率要求。 */
+/**
+ * 本次批准价的范围、批准版本、用途和费率要求。
+ * @property purposeRef 指向明确登记的业务用途。
+ * @property rateOnly 标记该报价是否仅按费率表达。
+ */
 type ReviewInput=Parameters<typeof reviewApprovedPrice>[0]
-/** 核验批准价所需的原批准、明细、用途及问题记录。 */
+/**
+ * 核验批准价所需的原批准、明细、用途及问题记录。
+ * @property approval 本次处理采用的原始审批结论。
+ * @property detail 供核对本项业务结论的具体明细。
+ * @property use 本次需要核验的实际用途或使用记录。
+ * @property findings 记录待整改或进一步核对的问题。
+ */
 type ReviewSource=Parameters<typeof reviewApprovedPrice>[1]
-/** 由外部责任方提供的用途与问题证据，原批准和明细由本次视图读取。 */
+/**
+ * 由外部责任方提供的用途与问题证据，原批准和明细由本次视图读取。
+ * @property findings 由复核方提供的报价问题，用于判定是否仍有事项阻止使用。
+ * @property use 本次调用声明的报价用途，需与原批准范围逐项核对。
+ */
 type ReviewEvidence=Omit<ReviewSource,'approval'|'detail'>
 
 /** 查询指定业务范围及批准版，禁止默认使用最新批准。 */

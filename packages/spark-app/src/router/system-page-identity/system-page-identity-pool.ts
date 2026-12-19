@@ -130,6 +130,7 @@ export class SystemPageIdentityPool {
     this.#instances = new Map()
   }
 
+  /** 按页面身份查找对应的系统页实例。 */
   get(route: RouteLocationNormalizedLoaded, owner: SystemPageIdentityOwner): SystemPageInstance {
     const projectId = typeof route.params['projectId'] === 'string' ? route.params['projectId'] : owner.projectId
     const key = canonicalSystemPageRouteKey({
@@ -183,6 +184,7 @@ export class SystemPageIdentityPool {
     }
   }
 
+  /** 关闭指定的系统页面实例。 */
   close(instanceId: string): boolean {
     for (const [key, instance] of this.#instances) {
       if (instance.instanceId !== instanceId) continue
@@ -193,6 +195,7 @@ export class SystemPageIdentityPool {
     return false
   }
 
+  /** 按最新登记核对仍可保留的系统页实例。 */
   reconcile(owners: readonly SystemPageIdentityOwner[]): boolean {
     let changed = false
     for (const [key, instance] of this.#instances) {
@@ -206,6 +209,7 @@ export class SystemPageIdentityPool {
     return changed
   }
 
+  /** 清空本执行域的系统页实例。 */
   reset(): boolean {
     const changed = this.#instances.size > 0
     this.#instances.clear()

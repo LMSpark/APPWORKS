@@ -12,7 +12,9 @@ import {resolvePageNodePageId, resolveProjectPageSurface} from '../blueprint/pro
 
 /** 本次注入的已加载蓝图视图树（含编辑覆盖）的只读工具投影；不证明后台工具或发布依赖全集。工具文件是独立 FileResource。 */
 export class ProjectToolResource {
+  /** 项目工具使用的资源标识集合。 */
   static readonly resources = {ProjectToolCatalog: 'project:tool-catalog', ProjectToolFile: 'project:tool-file'} as const
+  /** 返回项目工具目录的资源声明。 */
   static readonly catalogResource = Object.freeze({resourceType: 'logical-view', resourceId: 'project:tool-catalog'} as const)
   readonly #projectId: string
 
@@ -22,6 +24,7 @@ export class ProjectToolResource {
     this.#projectId = options.workspace.project.projectId
   }
 
+  /** 构造检索工具所需的范围参数。 */
   static queryParameters(resourceId: string): ReadonlyArray<Pick<DataColumn, 'name' | 'type' | 'label' | 'required'>> {
     if (resourceId !== this.resources.ProjectToolFile) throw new Error('PROJECT_TOOL_RESOURCE: 未注册的工具资源')
     return [

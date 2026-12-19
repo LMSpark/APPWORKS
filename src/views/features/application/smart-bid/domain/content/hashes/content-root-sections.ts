@@ -8,7 +8,12 @@ import {canonicalRevisionSnapshot,canonicalSnapshotValue,hashCanonicalSnapshotTe
 import {snapshotReferenceFields,snapshotReferenceIdentity,snapshotReferenceRecord,visitSnapshotReferences} from '../references/snapshot-reference-values'
 
 /** 空答复保留原分工，只适用于尚无答复的任务。 */
-export type ScopedResponseTarget=Readonly<{assignmentId:string;responseId:string|null}>
+export type ScopedResponseTarget=Readonly<{
+  /** 定位本次责任分派，核对应答和任务的归属。 */
+  assignmentId:string;
+  /** 精确定位所核对的应答项，避免与同一要求下其他轮次混用。 */
+  responseId:string|null
+}>
 
 function compare(left:string,right:string):number{return left<right?-1:left>right?1:0}
 /** Read the exact requirement references stored in the manifest. */

@@ -30,9 +30,23 @@ export type DimensionSourceTarget = Readonly<{
 }>
 
 /** 同一保存中的一个正式视图及本次提交的行。 */
-export type DimensionSourceSaveTarget = Readonly<{view: DataView; ids: readonly Id[]}>
+export type DimensionSourceSaveTarget = Readonly<{
+  /** 持有当前查询与编辑状态的视图实例。 */
+  view: DataView;
+    /** 明确限定处理范围的记录键集合。 */
+    ids: readonly Id[]
+  }>
 /** 一次维度来源保存：label 用于提示，assertCurrent 在保存回执后核验目标未切换。 */
-export type DimensionSourceSave = Readonly<{dataSet: DataSet; targets: readonly DimensionSourceSaveTarget[]; label: string; assertCurrent: () => void}>
+export type DimensionSourceSave = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
+  dataSet: DataSet;
+    /** 本次需要逐个核对的操作对象。 */
+    targets: readonly DimensionSourceSaveTarget[];
+    /** 展示给使用者的名称，独立于关联键。 */
+    label: string;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent: () => void
+}>
 
 function assertCompleteSave(journal: DataSetSaveJournal, batchId: string, label: string): void {
   if (journal.batchId !== batchId || !journal.completed || journal.views.length === 0

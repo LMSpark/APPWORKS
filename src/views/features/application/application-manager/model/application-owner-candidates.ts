@@ -15,7 +15,16 @@ const lookupKey = buildDataViewKey('Base_UserInfo', 'applicationOwnerByKey', PER
 const fields = ['rowid', 'UserName']
 
 /** personKey 是 Base_UserInfo.ID，id 是负责人关系保存的 rowid。 */
-type Candidate = Readonly<{personKey: string | number; id: string | number; label: string; assertCurrent: () => void}>
+type Candidate = Readonly<{
+  /** 在候选目录中定位人员的正式键。 */
+  personKey: string | number;
+  /** 在原视图定位当前记录的正式键。 */
+  id: string | number;
+  /** 界面显示的应用或人员名称。 */
+  label: string;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent: () => void
+}>
 
 function readCandidate(view: DataView, row: Readonly<DataRow>): Candidate {
   const primaryKey = view.primaryKey, key = view.getPkKey(row)
@@ -41,6 +50,7 @@ export class ApplicationOwnerCandidates {
     this.lookup = lookup
   }
 
+  /** 按选择键解析负责人候选。 */
   async choose(row: Readonly<DataRow>): Promise<Candidate> {
     const selected = readCandidate(this.picker, row)
     const verified = await this.read(selected.id, selected)
@@ -48,6 +58,7 @@ export class ApplicationOwnerCandidates {
     return verified
   }
 
+  /** 读取本次查询可用的人员候选。 */
   async read(id: unknown, expected?: Candidate): Promise<Candidate> {
     if (!isKey(id)) throw Error('负责人缺少正式人员引用')
     const view = this.lookup

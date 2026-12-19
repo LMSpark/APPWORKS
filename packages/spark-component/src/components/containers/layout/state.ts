@@ -152,8 +152,11 @@ export function useUnifiedValueBridge<TValue>(options: UnifiedValueBridgeOptions
 
 /** 浮层可见状态与关闭约束。关闭被禁用时，用户操作不能向宿主提交关闭值。 */
 type OverlayVisibilityProps = Readonly<{
+  /** 调用方控制弹层是否显示的绑定值。 */
   modelValue?: boolean | undefined
+  /** 控制弹层可见性的兼容输入。 */
   value?: boolean | undefined
+  /** 为真时限制用户主动关闭弹层。 */
   closeDisabled?: boolean | undefined
 }>
 

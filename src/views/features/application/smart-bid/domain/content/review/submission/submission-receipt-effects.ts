@@ -10,14 +10,30 @@ import {reconcileSubmissionDeadline,parseSubmissionReconciliationTime as time} f
 
 /** 已归并取得来源的渠道事件及配对结果。 */
 type Receipt=ReturnType<typeof pairOriginalChannelReceipt>
-/** 指定截止点、获知时点和应交事项的对账参数。 */
+/**
+ * 指定截止点、获知时点和应交事项的对账参数。
+ * @property cutoffAt 限定纳入本轮判断的截止时间。
+ * @property knownAt 记录该事实何时已知，独立于业务生效时间。
+ * @property obligationIds 本次需要覆盖的履约要求标识。
+ * @property effects 本次决定对已有业务对象产生的影响。
+ */
 type DeadlineInput=Parameters<typeof reconcileSubmissionDeadline>[0]
 /** 纳入截止对账的单项递交效力事件。 */
 type Effect=DeadlineInput['effects'][number]
 /** 具备原规则和有效性证明的渠道效力判断。 */
 type Decision=Omit<Effect,'knownAt'|'kind'>&Readonly<{
- knownAt:string;ruleRef:string;assertCurrent:()=>void
-}>&(Readonly<{kind:'RECEIVED'|'WITHDRAWN'}>|Readonly<{kind:'REPLACED';priorAttemptRef:string}>)
+ /** 记录该事实何时已知，独立于业务生效时间。 */
+ knownAt:string;
+   /** 定位本次核查实际采用的业务规则。 */
+   ruleRef:string;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
+}>&(Readonly<{
+  /** 区分本次判断所依据的业务对象类型。 */
+  kind:'RECEIVED'|'WITHDRAWN'
+}>|Readonly<{
+  /** 区分本次判断所依据的业务对象类型。 */
+  kind:'REPLACED';priorAttemptRef:string}>)
 
 /** 交接当时已知的渠道事件。已判定仅覆盖列出的义务，截止效力仍由逐项对账给出。 */
 function reviewReceipts(receipts:readonly Receipt[],effects:readonly Effect[],known:number){

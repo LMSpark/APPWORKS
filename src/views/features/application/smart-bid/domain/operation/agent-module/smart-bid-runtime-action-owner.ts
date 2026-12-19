@@ -11,7 +11,14 @@ import {commandFields,conflictingReceiptField} from './smart-bid-command'
 import type {SmartBidActionExecutor} from './smart-bid-action-module'
 
 /** 当前运行实例用于定位场景命令视图的执行上下文。 */
-type RuntimeOwner=Readonly<{runtime:Pick<PageRuntime,'getDataSet'|'destroyed'|'isLoaded'>;scenarioId:string;assertCurrent:()=>void}>
+type RuntimeOwner=Readonly<{
+  /** 在当前页面调用内解析场景和视图的运行实例。 */
+  runtime:Pick<PageRuntime,'getDataSet'|'destroyed'|'isLoaded'>;
+  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
+  scenarioId:string;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 
 function resolveActionView(source:RuntimeOwner){
   source.assertCurrent()

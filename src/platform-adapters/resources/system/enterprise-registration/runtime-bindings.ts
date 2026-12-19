@@ -13,8 +13,16 @@ import type {LowcodeDataSpaceAssemblerInput} from '../../../data-space/assembler
 const scenarioId='5914FF981A7DF228ED88BBDB71353470',commandTable='EnterpriseInitializationRequest'
 const enterprise={modelId:'fd8f5854-4169-4597-9d8e-80f3bbe54e73',modelName:'Base_Enterprise_Info'} as const
 /** 入驻场景配置、传输能力与本次执行域的读取和核验入口。 */
-type Input=Readonly<{config:ScenarioViewConfig;http:HttpClientBase
- readScope:ConstructorParameters<typeof EnterpriseInitializationResource>[0]['readScope'];assertCurrent:()=>void}>
+type Input=Readonly<{
+  /** 装配当前资源及其视图时使用的配置。 */
+  config:ScenarioViewConfig;
+  /** 供资源适配器使用的请求客户端，执行域由宿主提供。 */
+  http:HttpClientBase
+ /** 使用前读取当前会话的请求范围，避免切域后沿用旧值。 */
+ readScope:ConstructorParameters<typeof EnterpriseInitializationResource>[0]['readScope'];
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
+ }>
 /** 非入驻场景返回空绑定；命令factory执行时才从原DataSet解析列表与回读视图。 */
 export function createEnterpriseRegistrationBindings(input:Input):Pick<LowcodeDataSpaceAssemblerInput,'commandBindings'>{
  if(input.config.scenarioId!==scenarioId)return{}

@@ -13,7 +13,14 @@ type Deadline=ReturnType<typeof reconcileSubmissionDeadline>
 /** 同次接收回执覆盖的已提交栏位读取结果。 */
 type Batch=Awaited<ReturnType<typeof readSubmittedPlatformFields>>
 /** 按义务、分工和栏位标识对齐本批实填值。 */
-type Field=Readonly<{obligationId:string;assignmentId:string;fieldId:string}>
+type Field=Readonly<{
+  /** 定位原始履约要求，供核对交付覆盖范围。 */
+  obligationId:string;
+  /** 定位本次责任分派，核对应答和任务的归属。 */
+  assignmentId:string;
+  /** 在所属模型内定位目标字段的标识。 */
+  fieldId:string
+}>
 const key=(attemptRef:string,assignmentId:string,fieldId:string)=>JSON.stringify([attemptRef,assignmentId,fieldId])
 
 /** 只沿截止有效批次匹配原栏位；已有送达但缺同批值时保持待核。 */

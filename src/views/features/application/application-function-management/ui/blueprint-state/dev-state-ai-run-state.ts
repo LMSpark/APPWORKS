@@ -13,6 +13,7 @@ import { toToolApprovalDisplayItem } from './dev-state-ai-tool-display'
 
 /** 向页面设计和策划导入的审批流程提供工作区状态提示入口。 */
 export type DevStateAiRunStateOptions = Readonly<{
+  /** 向当前工作区追加有类别的进度消息。 */
   addStatus: (text: string, type?: StatusMessage['type']) => void
 }>
 

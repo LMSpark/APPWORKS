@@ -45,47 +45,111 @@ import {previewContentTextSnapshot,type ContentResponseTextSnapshot,type Content
 import {captureContentTextSpan,type ContentTextSelection,type VerifiedContentTextSpan} from '@/views/features/application/smart-bid/domain/content/content-text-span'
 
 /** 原候选及同版清单已证明基线身份；冻结和用途许可仍不在读取层推断。 */
-export type ContentCandidateFactBinding=Omit<ContentBaselineFactBinding,'requiresRevisionMatchCheck'>&Readonly<{requiresRevisionMatchCheck:false}>
+export type ContentCandidateFactBinding=Omit<ContentBaselineFactBinding,'requiresRevisionMatchCheck'>&Readonly<{
+  /** 要求核对所选记录仍属于目标修订。 */
+  requiresRevisionMatchCheck:false
+}>
 /** 候选固定基线的挂接诊断；要求原记录及准用另核。 */
-export type ContentCandidateRequirementPinsBinding=Omit<ContentBaselineRequirementPinsBinding,'requiresRevisionMatchCheck'>&Readonly<{requiresRevisionMatchCheck:false}>
+export type ContentCandidateRequirementPinsBinding=Omit<ContentBaselineRequirementPinsBinding,'requiresRevisionMatchCheck'>&Readonly<{
+  /** 要求核对所选记录仍属于目标修订。 */
+  requiresRevisionMatchCheck:false
+}>
 /** 候选章节、固定基线和原要求记录已匹配；用途另核。 */
-export type ContentCandidateRequirementBinding=Omit<Awaited<ReturnType<typeof readContentBaselineRequirement>>,'requiresRevisionMatchCheck'>&Readonly<{requiresRevisionMatchCheck:false}>
+export type ContentCandidateRequirementBinding=Omit<Awaited<ReturnType<typeof readContentBaselineRequirement>>,'requiresRevisionMatchCheck'>&Readonly<{
+  /** 要求核对所选记录仍属于目标修订。 */
+  requiresRevisionMatchCheck:false
+}>
 /** 将一版清单索引和同版节点集合配对，供正文预演定位内容。 */
-type PreviewVersion=Readonly<{snapshot:ContentSnapshotIndexBinding;nodes:ContentSnapshotNodesBinding}>
+type PreviewVersion=Readonly<{
+  /** 冻结本次计算或比较所依据的内容。 */
+  snapshot:ContentSnapshotIndexBinding;
+  /** 当前范围内纳入处理的内容节点。 */
+  nodes:ContentSnapshotNodesBinding
+}>
 /** 固定计算模板的引用、分类和有效性复核入口。 */
-type FixedCalculationTemplate=RevisionTemplateRef&Readonly<{classes:unknown;assertCurrent:()=>void}>
+type FixedCalculationTemplate=RevisionTemplateRef&Readonly<{
+  /** 限定当前对象适用的内容类别。 */
+  classes:unknown;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 /** 按指定模板引用读取同版计算依据，不按名称选用最新版。 */
 type ReadFixedCalculationTemplate=(ref:RevisionTemplateRef)=>Promise<FixedCalculationTemplate>
 /** 在固定模板上附加默认交付标记与规则限制，供子树审查。 */
-type FixedRulesTemplate=FixedCalculationTemplate&Readonly<{defaultDeliverable:boolean;restrictions:unknown}>
+type FixedRulesTemplate=FixedCalculationTemplate&Readonly<{
+  /** 未另行指定时采用的交付物定义。 */
+  defaultDeliverable:boolean;
+  /** 限制当前内容可用范围的条件。 */
+  restrictions:unknown
+}>
 /** 按原模板引用异步取得规则及有效性证明。 */
 type ReadFixedRulesTemplate=(ref:RevisionTemplateRef)=>Promise<FixedRulesTemplate>
 /** 提供固定模板、可选生成器和计算输入的有效性复核入口。 */
 type CalculationSources=Readonly<{
+ /** 按指定版本读取内容模板。 */
  readTemplate:ReadFixedCalculationTemplate
+ /** 读取当前计算所绑定的生成器声明。 */
  readGenerator?:(key:string)=>Readonly<{key:string;version:string;assertCurrent:()=>void}>|undefined
+ /** 产出结果前核对原始输入与版本仍一致。 */
  assertInputsCurrent:()=>void
 }>
-/** 内置计算表展开结果，供核对表格中实际生成的内容。 */
+/**
+ * 内置计算表展开结果，供核对表格中实际生成的内容。
+ * @property nodeId 对应原内容树中需要展开的计算表节点。
+ * @property generatorKey 回查本表采用的内置生成器。
+ * @property generatorVersion 复算时必须匹配的生成器版本。
+ * @property inputHash 用来判别原计算输入是否仍然一致的摘要。
+ * @property data 展开后用于检查表头和单元格的计算结果。
+ * @property presentationNode 用于预览本次计算结果的内容节点。
+ */
 type ComputedTable=ReturnType<typeof expandBuiltInCalculationTable>
-/** 合并有效事实依赖及正文和独立答复中各次显示位置的引用。 */
+/**
+ * 合并有效事实依赖及正文和独立答复中各次显示位置的引用。
+ * @property displayHashes 比较同一事实在正文与独立应答中的展示内容。
+ * @property factDependencyHash 识别本次核查所依赖的事实集合是否变化。
+ * @property fixedVersions 本次正文实际引用的固定事实版本。
+ * @property requiresUseCheck 要求在采纳时按当前用途再次核对事实。
+ */
 type EffectiveFactsWithDisplays=Awaited<ReturnType<typeof readEffectiveFactDependencies>>&
  ReturnType<typeof projectFactDisplayOccurrences>&Readonly<{
+ /** 按应答项保留展示位置的引用。 */
  responseDisplayRefs:ReturnType<typeof projectResponseFactDisplayOccurrences>
 }>
 type ReviewBaseline=Awaited<ReturnType<typeof readContentReviewBaseline>>
 /** 以明确的节点和独立答复限定本次审查范围。 */
-type ReviewScope=Readonly<{nodeIds:readonly string[];responses:readonly ScopedResponseTarget[]}>
+type ReviewScope=Readonly<{
+  /** 限定操作涉及的节点标识集合。 */
+  nodeIds:readonly string[];
+    /** 本次修订中与要求匹配的应答内容。 */
+    responses:readonly ScopedResponseTarget[]
+  }>
 /** 要求绑定摘要只证明对应关系，仍须核实本次使用资格。 */
-type RequirementBindingDigest=Readonly<{requirementBindingHash:string;requiresUseCheck:true;assertCurrent:()=>void}>
+type RequirementBindingDigest=Readonly<{
+  /** 核对应答与原要求绑定关系的摘要。 */
+  requirementBindingHash:string;
+  /** 要求按本次用途重新核验可用性，历史通过记录不能代替。 */
+  requiresUseCheck:true;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 /** 保存事实、要求和答复三类依赖摘要及联合有效性检查。 */
 type ReviewDependencies=Readonly<{
- facts:EffectiveFactsWithDisplays;requirements:RequirementBindingDigest;responseDependencyHash:string;assertCurrent:()=>void
+ /** 作为本次投标内容依据的事实集合。 */
+ facts:EffectiveFactsWithDisplays;
+   /** 本次需逐项应答的原始要求。 */
+   requirements:RequirementBindingDigest;
+   /** 核对应答所引用内容是否发生变化的摘要。 */
+   responseDependencyHash:string;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 /** 为选中子树提供规则模板、资格、显示引用与计算表等补充来源。 */
 type SubtreeReviewSources=Readonly<{
+ /** 提供内容前核对消费方仍属于原应用与目标。 */
  assertConsumer?:()=>void
+ /** 按指定版本读取内容模板。 */
  readTemplate:ReadFixedRulesTemplate
+ /** 读取当前基线内相关的补充材料。 */
  readSupplement:(nodeIds:readonly string[])=>Promise<Readonly<{
   qualificationIds:readonly string[];displayRefs:unknown;calculations:ReadonlyArray<Readonly<{
    table:ComputedTable;assertCurrent:()=>void
@@ -93,51 +157,105 @@ type SubtreeReviewSources=Readonly<{
  }>>
 }>
 /** 联合核对基版、当前头与候选版，缺少的版本显式保留为空。 */
-type PreviewVersions=Readonly<{basis:PreviewVersion|null;head:PreviewVersion|null;candidate:PreviewVersion;assertCurrent:()=>void}>
+type PreviewVersions=Readonly<{
+  /** 保留本次判断所依据的原版本与范围。 */
+  basis:PreviewVersion|null;
+  /** 比较时取得的当前生效内容版本。 */
+  head:PreviewVersion|null;
+  /** 待与当前版本逐项对照的候选内容。 */
+  candidate:PreviewVersion;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 /** 预演声明新增节点时可同时指定分册去向与原表模板版本。 */
 type PreviewScopeInput=Pick<ScopedContentPreviewInput,'declaredAddedNodeIds'>&Readonly<{
+ /** 声明内容应归入的目标分册。 */
  volumeDestinations?:Parameters<typeof prepareBidVolumePlan>[0]['destinations']
+ /** 原始表单要求使用的模板。 */
  originalFormTemplate?:Readonly<{documentId:string;templateRef:string;templateVersion:string}>
 }>
 /** 保留范围预演结果及适用的分册或原表依据，使用前复核来源。 */
 type CandidateScopePreview=Readonly<ReturnType<typeof previewScopedRevisionChanges>&{
+ /** 记录分册安排与原依据的核对结果。 */
  volumeBasisCheck?:ReturnType<ContentCandidateBinding['verifyVolumePlan']>['basisCheck']
+ /** 记录原表单模板及版本的核对结果。 */
  originalFormBasisCheck?:Readonly<{owner:'DocumentTemplate';scopeRef:Readonly<{projectId:string;baselineId:string;documentId:string}>
   scopeVersion:string;recordRefs:unknown}>
+ /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
  assertCurrent:()=>void
 }>
 /** 在候选或当前头的指定节点内按路径、区间和模式选择文本。 */
-type CandidateNodeSelection=Pick<ContentTextSelection,'path'|'start'|'end'|'mode'>&Readonly<{role:'candidate'|'head';nodeId:string}>
+type CandidateNodeSelection=Pick<ContentTextSelection,'path'|'start'|'end'|'mode'>&Readonly<{
+  /** 区分当前正式版本和待采纳候选版本。 */
+  role:'candidate'|'head';
+  /** 在当前内容树的指定修订中定位节点。 */
+  nodeId:string
+}>
 /** 标识节点内文本路径及起止位置，具体版本由本次预演指定。 */
 type NodeTextCoordinates=Omit<CandidateNodeSelection,'role'|'mode'>
 /** 删除仅指定当前头的目标区间，插入或替换还须从候选版指定来源文本。 */
-type NodeTextChange=Readonly<{operation:'delete';target:NodeTextCoordinates}>
- |Readonly<{operation:'insert'|'replace';source:NodeTextCoordinates;target:NodeTextCoordinates}>
+type NodeTextChange=Readonly<{
+  /** 决定如何将本段变化应用到原正文。 */
+  operation:'delete';
+  /** 本次操作需按原始身份精确匹配的对象。 */
+  target:NodeTextCoordinates
+}>
+ |Readonly<{
+   /** 决定如何将本段变化应用到原正文。 */
+   operation:'insert'|'replace';source:NodeTextCoordinates;
+   /** 本次操作需按原始身份精确匹配的对象。 */
+   target:NodeTextCoordinates
+ }>
 /** 将正文预演结果与本次版本有效性证明一起交给使用方。 */
-type TextPreviewBinding=Readonly<ContentTextSnapshotPreview&{assertCurrent:()=>void}>
+type TextPreviewBinding=Readonly<ContentTextSnapshotPreview&{
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 /** 已核实的文本范围，引用前须复核原版本及选区。 */
-type TextSelectionBinding=Readonly<VerifiedContentTextSpan&{assertCurrent:()=>void}>
+type TextSelectionBinding=Readonly<VerifiedContentTextSpan&{
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 /** 按声明的编码合同核验单版可读修订内容根所得的证明。 */
 type RevisionRootProof=Awaited<ReturnType<typeof verifyReadableRevisionRoot>>
 /** 按三版分别保留根证明和联合复核入口，缺失的版本不得借用其他版。 */
-type PreviewRootProofs=Readonly<{candidate:RevisionRootProof;basis:RevisionRootProof|null;head:RevisionRootProof|null;assertCurrent:()=>void}>
+type PreviewRootProofs=Readonly<{
+  /** 待与当前版本逐项对照的候选内容。 */
+  candidate:RevisionRootProof;
+  /** 保留本次判断所依据的原版本与范围。 */
+  basis:RevisionRootProof|null;
+  /** 比较时取得的当前生效内容版本。 */
+  head:RevisionRootProof|null;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 /** 在同组版本上提供文本选区、插入、替换和删除预演以及内容根校验。 */
 type PreviewVersionSession=PreviewVersions&Readonly<{
+ /** 供采纳前逐字核对的候选正文。 */
  previewText:(changes:unknown)=>Promise<TextPreviewBinding>
+ /** 记录本次修改指向的节点及原文范围。 */
  captureNodeTextSelection:(input:CandidateNodeSelection)=>Promise<TextSelectionBinding>
+ /** 在应用前比较所选范围的正文变化。 */
  previewNodeTextChange:(change:NodeTextChange)=>Promise<TextPreviewBinding>
+ /** 逐个核对参与比较的内容树根摘要。 */
  verifyRootHashes:(contract:string)=>Promise<PreviewRootProofs>
 }>
 
 
 /** 候选链保留各原视图证明；其它业务分组、当前依据、rootHash和采用必须继续核验。 */
 export type ContentCandidateBinding=Readonly<{
+ /** 在当前页面调用内解析场景和视图的运行实例。 */
  runtime:ContentRevisionReadHost['runtime']
+ /** 按原始引用读取锁定版本的事实。 */
  readFixedFact:(selection:Readonly<{factId:string;version?:number}>,assertConsumer?:()=>void)=>Promise<ContentCandidateFactBinding>
+ /** 按节点范围解析本次可用的事实。 */
  readNodeEffectiveFacts:(nodeIds:readonly string[],assertConsumer?:()=>void)=>Promise<EffectiveFactsWithDisplays>
+ /** 为节点本轮计算的实际输入生成摘要。 */
  hashNodeCalculationInputs:(nodeIds:readonly string[],tables:unknown,sources:CalculationSources)=>
   Promise<Awaited<ReturnType<typeof hashCalculationInputs>>&Readonly<{assertCurrent:()=>void}>>
+ /** 读取计算表依赖的指定模板。 */
  readCalculationTemplates:(nodeIds:readonly string[])=>ReturnType<typeof readCalculationTableTemplateRefs>
+ /** 展开本次交付涉及的附件索引。 */
  expandAttachmentIndex:(nodeId:string,source:Readonly<{entries:unknown;assertCurrent:()=>void}>,readTemplate:ReadFixedCalculationTemplate)=>
   Promise<Readonly<{
    table:ComputedTable;calculationInputsHash:string;assertCurrent:()=>void
@@ -146,41 +264,85 @@ export type ContentCandidateBinding=Readonly<{
    computedGetTool:typeof computedGetTool
    createComputedQueryRoot:(assertAllowed:()=>void)=>ComputedQueryRoot
   }>>
+ /** 按登记键与版本解析所需计算能力。 */
  resolveCalculationGenerators:(nodeIds:readonly string[],readTemplate:ReadFixedCalculationTemplate)=>Promise<Readonly<{
   tables:ReadonlyArray<Readonly<{nodeId:string;generatorKey:string}>>;assertCurrent:()=>void
  }>>
+ /** 按本次用途读取仍有效的事实依据。 */
  readEffectiveFacts:(scope:ReviewScope,assertConsumer?:()=>void)=>Promise<EffectiveFactsWithDisplays>
+ /** 查找锁定要求的缺失和版本不符项。 */
  readRequirementPinIssues:(assertConsumer?:()=>void,nodeIds?:readonly string[])=>Promise<ContentCandidateRequirementPinsBinding>
+ /** 读取用于比较要求绑定的摘要。 */
  readRequirementBindingHash:(nodeIds:readonly string[],assertConsumer?:()=>void)=>Promise<RequirementBindingDigest>
+ /** 读取本轮采用的内容规则摘要。 */
  readContentRulesHash:(nodeIds:readonly string[],readTemplate:ReadFixedRulesTemplate)=>
   Promise<Readonly<{contentRulesHash:string;assertCurrent:()=>void}>>
+ /** 读取资格条件及其依据的核验摘要。 */
  readQualificationHash:(reviewIds:readonly string[],assertConsumer?:()=>void)=>Promise<Readonly<{
   qualificationHash:string;requiresUseCheck:true;assertCurrent:()=>void
  }>>
+ /** 读取本次复核所依赖的版本与对象。 */
  readReviewDependencies:(scope:ReviewScope,assertConsumer?:()=>void)=>Promise<ReviewDependencies>
+ /** 收集目标子树引用的复核依据。 */
  readSubtreeReviewDependencies:(nodeId:string,responses:readonly ScopedResponseTarget[],assertConsumer?:()=>void)=>
   Promise<ReviewDependencies&Readonly<{subtreeHash:string;nodeIds:readonly string[]}>>
+ /** 读取目标子树生效内容的摘要。 */
  readSubtreeEffectiveHash:(nodeId:string,responses:readonly ScopedResponseTarget[],sources:SubtreeReviewSources)=>
   Promise<Readonly<{effectiveHash:string;requiresUseCheck:true;assertCurrent:()=>void}>>
+ /** 按锁定的要求版本读取原文。 */
  readFixedRequirement:(pin:RevisionRequirementPin,assertConsumer?:()=>void)=>Promise<ContentCandidateRequirementBinding>
+ /** 核对应答是否仍对应已审查的内容。 */
  verifyReviewedResponse:(responseId:string,reviewed:Awaited<ReturnType<typeof readReviewedResponseForCandidate>>)=>
   Readonly<{responseId:string;reviewHash:string;reviewRecord:Awaited<ReturnType<typeof readReviewedResponseForCandidate>>['reviewRecord'];assertCurrent:()=>void}>
+ /** 核查分册目标和所引用内容。 */
  verifyVolumePlan:(plan:Parameters<typeof verifyBidVolumePlanPlacement>[0])=>
   ReturnType<typeof verifyBidVolumePlanPlacement>&Readonly<{basisCheck:Readonly<{
    owner:string;scopeRef:Readonly<{projectId:string;baselineId:string;candidateRevisionId:string}>
    scopeVersion:string;recordRefs:Parameters<typeof verifyBidVolumePlanPlacement>[0]['destinations']
   }>}>
+ /** 对照指定基线重新核验分册规划。 */
  verifyVolumePlanFromBaseline:(destinations:Parameters<typeof prepareBidVolumePlan>[0]['destinations'])=>
   Promise<ReturnType<ContentCandidateBinding['verifyVolumePlan']>>
+ /** 按锁定版本读取招标记录。 */
  readFixedTenderRecord:(reference:unknown,assertConsumer?:()=>void)=>ReturnType<typeof readContentTenderRecord>
+ /** 读取本次预览明确引用的版本集合。 */
  readPreviewVersions:(assertConsumer?:()=>void)=>Promise<PreviewVersionSession>
+ /** 核对目标内容树与原根摘要是否相符。 */
  verifyRootHash:(contract:string)=>ReturnType<typeof verifyReadableRevisionRoot>
+ /** 限定本次预览与确认覆盖的节点和应答。 */
  previewScope:(input:PreviewScopeInput,assertConsumer?:()=>void)=>Promise<CandidateScopePreview>
+ /** 供采纳前逐字核对的候选正文。 */
  previewText:(changes:unknown,assertConsumer?:()=>void)=>Promise<TextPreviewBinding>
+ /** 记录本次修改指向的节点及原文范围。 */
  captureNodeTextSelection:(input:CandidateNodeSelection,assertConsumer?:()=>void)=>Promise<TextSelectionBinding>
- revisions:ContentRevisionReadBinding;snapshot:ContentSnapshotIndexBinding;nodes:ContentSnapshotNodesBinding
- revisionMatchVerified:true;templateBindingsVerified:true;requirementBindingsVerified:true;responseAnchorsVerified:true;responseTextVerified:true
- requiresResponseReferenceChecks:true;requiresResponsePayloadChecks:true;requiresTemplateResourceChecks:true;requiresRequirementVersionChecks:true;requiresBusinessSectionChecks:true;assertCurrent:()=>void
+ /** 本次要比较的修订集合。 */
+ revisions:ContentRevisionReadBinding;
+   /** 冻结本次计算或比较所依据的内容。 */
+   snapshot:ContentSnapshotIndexBinding;
+   /** 当前范围内纳入处理的内容节点。 */
+   nodes:ContentSnapshotNodesBinding
+ /** 标记修订身份是否已经核对。 */
+ revisionMatchVerified:true;
+   /** 模板引用及其版本是否已经确认。 */
+   templateBindingsVerified:true;
+   /** 原要求和当前应答的绑定是否已核验。 */
+   requirementBindingsVerified:true;
+   /** 应答在目标内容中的引用位置是否有效。 */
+   responseAnchorsVerified:true;
+   /** 当前应答正文是否与核验内容一致。 */
+   responseTextVerified:true
+ /** 要求逐项核对应答引用是否仍可定位。 */
+ requiresResponseReferenceChecks:true;
+   /** 要求核验引用所指向的实际应答内容。 */
+   requiresResponsePayloadChecks:true;
+   /** 要求检查模板资源及其适用版本。 */
+   requiresTemplateResourceChecks:true;
+   /** 要求核对应答所依据的具体要求版本。 */
+   requiresRequirementVersionChecks:true;
+   /** 要求按业务章节范围核对内容归属。 */
+   requiresBusinessSectionChecks:true;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 
 /** 只装配候选；头/基准须另用正式角色视图，不能覆盖本次单个快照视图后沿用旧证明。 */

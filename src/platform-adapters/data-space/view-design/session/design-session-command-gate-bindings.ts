@@ -10,7 +10,9 @@ import type { DesignSessionState } from './design-session-state'
 
 /** 将会话状态和必要服务引用组合成命令绑定输入。 */
 export type DesignSessionCommandGateBindingInput = Readonly<{
+  /** 各设计委托共享的会话状态，记录当前目标和编辑进度。 */
   state: DesignSessionState
+  /** 引用当前设计会话持有的元数据对象。 */
   refs: Pick<DesignSessionCommandGateRefs, 'metadata' | 'viewMetadata' | 'relationMetadata' | 'cascadeMetadata' | 'inputParameterBaseline' | 'blueprintTreeProjection'>
 }>
 

@@ -9,11 +9,46 @@ import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../../revision-s
 import {checkRegisteredAuthorityGrant} from './authority-grant-coverage'
 
 /** 指定项目、对象种类、版本、摘要和签署位置的待签对象。 */
-type Target=Readonly<{projectId:string;objectKind:'FILE'|'PACKAGE';objectRef:string;objectVersion:string;objectHash:string;positionRef:string}>
+type Target=Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 区分本次核验所针对的对象类别。 */
+    objectKind:'FILE'|'PACKAGE';
+    /** 定位本次事件所作用的原始对象。 */
+    objectRef:string;
+    /** 锁定本次处理所依据的对象版本。 */
+    objectVersion:string;
+    /** 核对实际对象与原始记录的内容摘要。 */
+    objectHash:string;
+    /** 定位本次核验所关联的原始位置。 */
+    positionRef:string
+  }>
 /** 限定签署人、企业、委托、原请求键与时点的签署输入。 */
-type Request=Target&Readonly<{requestKey:string;enterpriseId:string;signerRef:string;grantId:string;actionAt:string;knownAt:string}>
+type Request=Target&Readonly<{
+  /** 用于关联本次请求、回执和独立复核的正式键。 */
+  requestKey:string;
+  /** 定位目标企业的正式标识，不能由企业名称推断。 */
+  enterpriseId:string;
+    /** 指向本次签署对应的签署主体。 */
+    signerRef:string;
+  /** 用于回读原授权关系的正式标识。 */
+  grantId:string;
+    /** 原业务动作实际执行的时间。 */
+    actionAt:string;
+    /** 记录该事实何时已知，独立于业务生效时间。 */
+    knownAt:string
+  }>
 /** 原要求、审定覆盖及本版批准依据。 */
-type Basis=Target&Readonly<{requirementRef:string;coverageRef:string;approved:boolean;assertCurrent:()=>void}>
+type Basis=Target&Readonly<{
+  /** 指向交付或应答所依据的原始要求。 */
+  requirementRef:string;
+  /** 追溯要求与交付内容间的覆盖依据。 */
+  coverageRef:string;
+  /** 记录该项目标是否已获审批通过。 */
+  approved:boolean;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 const targetKeys=['projectId','objectKind','objectRef','objectVersion','objectHash','positionRef'] as const
 
 /** 实际签署由获准工具办理，此处固定同一请求及使用依据。 */
@@ -43,12 +78,31 @@ export async function prepareSignatureRequest(input:Request,basis:Basis,source:P
 }
 
 /** 按原对象、签署人、请求键及摘要定位的签署请求。 */
-type OriginalSignature=Target&Readonly<{signerRef:string;requestKey:string;requestDigest:string}>
+type OriginalSignature=Target&Readonly<{
+  /** 指向本次签署对应的签署主体。 */
+  signerRef:string;
+  /** 用于关联本次请求、回执和独立复核的正式键。 */
+  requestKey:string;
+  /** 用于确认核验对象与原请求内容一致的摘要。 */
+  requestDigest:string
+}>
 /** 签后对象与签署凭据、未生效终结或办理中及未知状态。 */
-type SignatureResult=Readonly<{request:OriginalSignature;assertCurrent:()=>void}>&(
- Readonly<{state:'UNKNOWN'|'IN_PROGRESS'}>|
- Readonly<{state:'NOT_EFFECTIVE';terminalRef:string}>|
- Readonly<{state:'SIGNED';operationRef:string;signatureRecordId:string;signedObjectRef:string;signedObjectHash:string}>
+type SignatureResult=Readonly<{
+  /** 本次需要与回执逐项配对的原请求。 */
+  request:OriginalSignature;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>&(
+ Readonly<{
+   /** 本次业务处理所处的阶段。 */
+   state:'UNKNOWN'|'IN_PROGRESS'
+ }>|
+ Readonly<{
+   /** 本次业务处理所处的阶段。 */
+   state:'NOT_EFFECTIVE';terminalRef:string}>|
+ Readonly<{
+   /** 本次业务处理所处的阶段。 */
+   state:'SIGNED';operationRef:string;signatureRecordId:string;signedObjectRef:string;signedObjectHash:string}>
 )
 const recoveryKeys=[...targetKeys,'signerRef','requestKey','requestDigest'] as const
 
@@ -84,7 +138,21 @@ export async function recoverSignatureRequest(input:OriginalSignature,source:Rea
   const {operationRef,signatureRecordId,signedObjectRef,signedObjectHash}=result
   if(![operationRef,signatureRecordId,signedObjectRef].every(identity)||!/^[a-f0-9]{64}$/u.test(signedObjectHash))
    throw Error('BID_SIGNATURE_RECOVERY_RECEIPT')
-  return Object.freeze({state:result.state,request,operationRef,signatureRecordId,signedObjectRef,signedObjectHash,assertCurrent})
+  return Object.freeze({
+    /** 本次业务处理所处的阶段。 */
+    state:result.state,
+    /** 本次需要与回执逐项配对的原请求。 */
+    request,
+    /** 指向结果所对应的原始操作。 */
+    operationRef,
+    /** 定位本次签署产生的正式记录。 */
+    signatureRecordId,
+    /** 定位签署完成的目标对象。 */
+    signedObjectRef,
+    /** 核验签署结果与递交对象是否一致的摘要。 */
+    signedObjectHash,
+    /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+    assertCurrent})
  }
  return Object.freeze({state:result.state,assertCurrent})
 }

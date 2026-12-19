@@ -42,43 +42,75 @@ import {
 
 /** 在工作区内跟踪未结束的挂载页删除或页面创建操作。 */
 export type DevStatePendingState = {
+  /** 尚待核验的已挂载页面删除记录。 */
   pendingMountedPageDelete: PendingMountedPageDelete | undefined
+  /** 保留尚待确认的页面绑定创建尝试。 */
   pendingPageBindingCreate: PendingPageOperation | undefined
 }
 
 /** 为蓝图运行会话提供工作区租约、视图、实例和当前目标检查。 */
 export type DevStateWorkspaceRuntime = Readonly<{
+  /** 限定本次编辑所属的应用与执行域。 */
   workspaceScope: { active: boolean } | undefined
+  /** 持有原蓝图查询与操作权限的会话。 */
   ownerSession: BlueprintOwnerSession
+  /** 持有正式蓝图原行及权限的工作视图。 */
   blueprintWorkspaceDataView: ShallowRef<BlueprintWorkspaceDataView | undefined>
+  /** 为蓝图工作区装配视图的页面实例。 */
   blueprintPageRuntime: ShallowRef<PageRuntime | undefined>
+  /** 当前持有工作区的编辑会话。 */
   activeBlueprintSession: { value: NativePageRuntimeSession | undefined }
+  /** 当前未决变更的阶段与目标。 */
   pendingState: DevStatePendingState
+  /** 跟踪当前蓝图工作区的异步加载。 */
   blueprintWorkspaceLoad: { value: Promise<BlueprintWorkspaceDataView> | undefined }
+  /** 识别本次工作区加载是否仍有效的轮次。 */
   blueprintWorkspaceLoadRevision: { value: number }
+  /** 解除原工作区与编辑会话的登记。 */
   unregisterBlueprintWorkspaceSession: { value: (() => void) | undefined }
+  /** 定位本次业务所属的应用，不能替代认证租户。 */
   projectId: ComputedRef<string>
+  /** 持有当前蓝图稿件及选择状态的编辑器。 */
   currentEditor: ShallowRef<ProjectBlueprintDomain.ProjectWorkspace>
+  /** 限定当前编辑实际生效的项目范围。 */
   activeEditScope: Ref<ProjectWorkspaceScope>
+  /** 启动工作区时捕获的原始执行域。 */
   initialScope: ProjectWorkspaceScope
+  /** 跟踪已接入当前编辑器的外部视图会话。 */
   externalDataViewSessions: Set<ExternalDataViewSession>
+  /** 用于识别外接视图的变更轮次。 */
   externalDataViewRevision: Ref<number>
+  /** 蓝图树中当前选中的节点。 */
   selectedNode: ComputedRef<ProjectBlueprintDomain.ProjectBlueprintTreeNodeData | null>
+  /** 当前设计所定位的页面工具标识。 */
   activePageId: ComputedRef<string>
   /** 工作区批量保存逐次核对 AI 编辑与待审查文件，原回执核验不产生新提交。 */
   assertPageFileSaveAllowed: (target?: PageFileSaveTarget) => void
+  /** 承载本次设计的项目蓝图。 */
   project: ProjectBlueprintDomain.ProjectBlueprint
+  /** 向当前工作区追加有类别的进度消息。 */
   addStatus: (text: string, type?: StatusMessage['type']) => void
+  /** 区分当前项目工作区的执行范围。 */
   currentScopeKey: () => string
+  /** 路由变化后重新定位设计目标。 */
   handlePathChange: (val: string) => void
+  /** 使受影响的页面缓存失效。 */
   bumpPageCache: (pageId: string, filename: ProjectBlueprintDomain.PageToolFileName | '__created' | '__deleted' | '__bulk') => void
+  /** 登记当前工具与设计场景。 */
   setActivePageContext: (pageId: string, forceReset?: boolean) => boolean
+  /** 释放当前设计页面的调用上下文。 */
   clearActivePageContext: () => void
+  /** 仅在当前设计对应默认项目时同步运行导航。 */
   syncRuntimeNavigationIfDefaultProject: (outcome?: string) => Promise<void>
+  /** 判断当前操作是否对应登录人的默认项目。 */
   isDefaultUserProjectScope: () => boolean
+  /** 从当前查询重建蓝图树的展示数据。 */
   refreshBlueprintTreeProjection: (session?: ExternalDataViewSession) => void
+  /** 将其他编辑视图纳入本次工作区的状态检查。 */
   registerExternalDataViewSession: (session: ExternalDataViewSession) => () => void
+  /** 当前蓝图草稿的修订号。 */
   blueprintDraftRevision: Ref<number>
+  /** 通知工作区外接视图的编辑状态已变化。 */
   notifyExternalDataViewChanged: () => void
 }>
 
@@ -667,4 +699,9 @@ async function resumePendingPageBindingCreate():Promise<void>{
 }
 
 /** 用原页面与文件名核对历史恢复目标的待审状态。 */
-type PageFileSaveTarget = Readonly<{pageId: string; fileName: ProjectBlueprintDomain.PageToolFileName}>
+type PageFileSaveTarget = Readonly<{
+  /** 标识本次操作涉及的页面工具，独立于运行实例标识。 */
+  pageId: string;
+  /** 在目标资源或版本内定位文件的名称。 */
+  fileName: ProjectBlueprintDomain.PageToolFileName
+}>

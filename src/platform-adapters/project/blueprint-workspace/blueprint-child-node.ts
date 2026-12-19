@@ -15,6 +15,7 @@ export type BlueprintChildNodeCreate = Readonly<{
 
 /** A preflighted leaf row whose parent is an existing row in the current DataView. */
 export type BlueprintChildNodeCreateAtParent = BlueprintChildNodeCreate & Readonly<{
+  /** 标识所属树结构中的直接父级。 */
   parentNodeId: string
 }>
 

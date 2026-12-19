@@ -20,21 +20,37 @@ import type { DesignSessionValidation } from './design-session-validation'
 
 /** 为正式字段编辑提供原视图、模型读取、函数定义与会话校验。 */
 export type DesignSessionFieldWorkspaceHost = Readonly<{
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 承载设计元数据的空间，独立于被设计的目标空间。 */
   metadataDataSet: SparkData.DataSet
+  /** 各设计委托共享的会话状态，记录当前目标和编辑进度。 */
   state: DesignSessionState
+  /** 检查当前设计变更的字段与依赖约束。 */
   validation: DesignSessionValidation
+  /** 操作前确认原实例尚未释放或失效。 */
   assertLive(): void
+  /** 核对当前对象仍由发起操作的实例持有。 */
   assertOwner(): void
+  /** 继续设计操作前检查尚未处理的元数据变更。 */
   assertMetadataClean(): void
+  /** 使旧读取或旧编辑状态失效，防止切换后继续使用。 */
   invalidate(): void
+  /** 在执行设计命令前核对会话与编辑条件。 */
   commandGate(): DesignSessionCommandGate
+  /** 按正式标识定位当前模型记录。 */
   readModel(input: PageDataSpaceViewModelInput): Promise<DesignSessionFormalModel>
+  /** 取得当前模型关联的函数定义。 */
   readFunctionDefinition(): SparkData.DataSet | ScenarioViewConfig | null
+  /** 定位目标模型尚未结束的编辑。 */
   getModelEdit(modelId: string): ModelEditSession
+  /** 读取目标模型声明的数据源参数。 */
   getModelSourceInputs(modelId: string): SourceInputHandle[]
+  /** 检查是否仍有模型删除等待处理。 */
   hasPendingModelRemovals(): boolean
+  /** 检查是否仍有模型创建等待确认。 */
   hasPendingModelCreate(): boolean
+  /** 检查是否仍有模型来源编辑尚未确认。 */
   hasPendingModelSourceEdits(): boolean
 }>
 

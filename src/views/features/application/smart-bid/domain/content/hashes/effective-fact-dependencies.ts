@@ -43,5 +43,13 @@ export async function hashEffectiveFactDependencies(input:unknown){
   if(version===undefined)throw Error('EFFECTIVE_FACT_SCOPE')
   return Object.freeze({factId,version})
  }))
- return Object.freeze({factDependencyHash,displayHashes:Object.freeze(displayHashes),fixedVersions,requiresUseCheck:true})
+ return Object.freeze({
+   /** 核验依赖事实集合是否变化的摘要。 */
+   factDependencyHash,
+   /** 按目标记录展示内容摘要，供复核差异。 */
+   displayHashes:Object.freeze(displayHashes),
+   /** 本次选择明确锁定的来源版本。 */
+   fixedVersions,
+   /** 要求按本次用途重新核验可用性，历史通过记录不能代替。 */
+   requiresUseCheck:true})
 }

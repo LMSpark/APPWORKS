@@ -17,8 +17,11 @@ import type {PageRuntime} from '@spark-appworks/spark-project-model'
 
 /** Excel 设计的静态入口，按应用装配目录、设计模型及引用来源，无需创建实例。 */
 export class LowcodeExcelImport {
+  /** 目录入口引用的导航场景标识。 */
   static readonly navigationScenarioId = '36B01771C627B9BF5CD493DC75B996A1'
+  /** 装配资源目录时使用的正式模型名。 */
   static readonly catalogMetaName = 'Base_Import_solution'
+  /** 承载配置设计数据的场景身份。 */
   static readonly designScenarioId = '0F93B82141CF40852021D704B0E30BF4'
   /** 原PageRuntime按需装配的正式表来源空间，不创建独立选择器数据链。 */
   static readonly referenceScenarioId = '34BDBE645F461A3D83282A941D6037F4'

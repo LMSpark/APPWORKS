@@ -13,11 +13,17 @@ import { NODE_FORM_GROUP_FIELDS, nodeFormGroup } from './dev-state-node-form-fie
 
 /** 提供选中节点、当前蓝图视图和变更代次，供表单读取与字段许可检查。 */
 export type DevStateNodeFormOptions = Readonly<{
+  /** 定位本次业务所属的应用，不能替代认证租户。 */
   projectId: ComputedRef<string>
+  /** 蓝图树中当前选中的节点。 */
   selectedNode: ComputedRef<ProjectBlueprintDomain.ProjectBlueprintTreeNodeData | null>
+  /** 持有正式蓝图原行及权限的工作视图。 */
   blueprintWorkspaceDataView: ShallowRef<BlueprintWorkspaceDataView | undefined>
+  /** 当前蓝图草稿的修订号。 */
   blueprintDraftRevision: Ref<number>
+  /** 用于识别外接视图的变更轮次。 */
   externalDataViewRevision: Ref<number>
+  /** 从当前查询重建蓝图树的展示数据。 */
   refreshBlueprintTreeProjection: () => void
 }>
 

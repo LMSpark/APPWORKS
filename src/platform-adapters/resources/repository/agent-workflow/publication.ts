@@ -17,10 +17,15 @@ export const AGENT_WORKFLOW_PUBLICATION_RESOURCE = 'agent-workflow-publication'
 
 /** 首次发布的场景与应用范围，宿主提供文件读取、版本上传和实例有效性检查。 */
 type Input = Readonly<{
+  /** 装配当前资源及其视图时使用的配置。 */
   config: ScenarioViewConfig
+  /** 定位本次操作所属应用的正式标识。 */
   applicationId: string
+  /** 本次资源执行所依赖的正式服务适配器。 */
   api: Pick<LowcodeDesignApi, 'readTextFile' | 'readFileBytes'>
+  /** 将本次已选文件交给正式上传能力。 */
   fileUpload: Pick<LowcodeDesignFileUpload, 'uploadTextVersion'>
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent: () => void
 }>
 type Attempt = Readonly<{row: DataRow; customPath: string; designContent: string; definitionContent: string}>

@@ -61,6 +61,7 @@ function directoryView(model: Awaited<ReturnType<typeof lowcodeApi.dataSpace.des
 
 /** 数据库主列表仅装配本页正式服务器/数据库模型；不扫描其他空间或默认选择服务器。 */
 export class LowcodeDatabaseDirectory {
+  /** 按当前执行域装载可读取的资源目录。 */
   public static async loadCatalog(dataSpaceIdInput: string): Promise<DataSet> {
     const dataSpaceId = dataSpaceIdInput.trim()
     if (!dataSpaceId) throw new Error('数据库管理页面缺少正式数据空间 ID')
@@ -125,6 +126,7 @@ export class LowcodeDatabaseDirectory {
     }
   }
 
+  /** 核对本次处理需要的视图均已装配。 */
   public static requireViews(dataSet: DataSet): Readonly<{servers: DataView; databases: DataView}> {
     const servers = dataSet.getView(DATABASE_SERVER_MODEL, 'default')
     const databases = dataSet.getView(DATABASE_CATALOG_DB_MODEL, 'default')

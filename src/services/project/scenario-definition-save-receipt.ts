@@ -9,19 +9,32 @@ import type {DataSet, DataSetSaveJournal, DataView} from '@spark-appworks/spark-
 import {ScenarioDefinitionRecords} from '@spark-appworks/spark-project-model'
 
 /** 在原数据集内按表、视图和可选行键限定本次定义提交。 */
-type DefinitionSelector = Readonly<{tableName: string; viewId: string; ids?: Array<string | number>}>
+type DefinitionSelector = Readonly<{
+  /** 按所属空间定位数据表的名称。 */
+  tableName: string;
+  /** 在目标表内精确定位命名视图。 */
+  viewId: string;
+    /** 限定待处理的场景定义标识。 */
+    ids?: Array<string | number>
+  }>
 /** 场景定义提交所属的数据集、场景身份、视图范围和有效性检查。 */
 type ScenarioDefinitionSaveInput = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet: DataSet
+  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
   scenarioId: string
+  /** 本次需要保存并核验的场景视图。 */
   views: readonly DefinitionSelector[]
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent?: () => void
   /** 本地接收原次快照，在失败批次释放前保留分项。 */
   onJournal?: (journal: DataSetSaveJournal) => void
 }>
 /** 区分已确认与未提交，并单独记录确认后的后续处理错误。 */
 type ScenarioDefinitionSaveResult = Readonly<{
+  /** 区分已核实写入与未提交。 */
   state: 'confirmed' | 'not-submitted'
+  /** 原提交后续处理发生的异常。 */
   followUpError?: Error
 }>
 

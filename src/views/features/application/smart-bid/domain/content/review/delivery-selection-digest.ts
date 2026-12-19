@@ -9,21 +9,76 @@ import {snapshotReferenceIdentity as identity} from '../references/snapshot-refe
 
 /** 企业、项目、标段、轮次和阶段内的递交义务组。 */
 type GroupScope=Readonly<{
- enterpriseId:string;projectId:string;lotId:string;roundId:string;stageId:string;obligationGroupId:string
+ /** 定位目标企业的正式标识，不能由企业名称推断。 */
+ enterpriseId:string;
+   /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+   projectId:string;
+     /** 区分同一项目不同标段的范围。 */
+     lotId:string;
+     /** 限定当前招投标业务所属的轮次。 */
+     roundId:string;
+     /** 标识项目内当前所处的业务阶段。 */
+     stageId:string;
+     /** 将需要一并核验的履约要求归入同组。 */
+     obligationGroupId:string
 }>
 /** 清单版本对应的封装位置、文件版本和字节摘要。 */
-type Member=Readonly<{manifestId:string;manifestVersion:string;position:string;fileVersionId:string;fileHash:string}>
+type Member=Readonly<{
+  /** 定位本次交付所依据的原清单。 */
+  manifestId:string;
+  /** 锁定本次核对采用的清单版本。 */
+  manifestVersion:string;
+  /** 定位目标在指定结构或交付清单中的位置。 */
+  position:string;
+  /** 定位本次所依据的文件版本。 */
+  fileVersionId:string;
+  /** 核对目标文件内容是否发生变化的摘要。 */
+  fileHash:string
+}>
 /** 绑定预期前版、目标依据、兼容与核验引用的固定选件。 */
 type Selection=Readonly<{
- requestKey:string;requestDigest:string;selectionId:string;selectionVersion:string;expectedSelectionVersion:string|null
- groupScope:GroupScope;targetBasisRefs:readonly string[];members:readonly Member[]
- compatibilityRefs:readonly string[];checkedStateRefs:readonly string[]
+ /** 用于关联本次请求、回执和独立复核的正式键。 */
+ requestKey:string;
+   /** 用于确认核验对象与原请求内容一致的摘要。 */
+   requestDigest:string;
+     /** 标识本次明确锁定的选择范围。 */
+     selectionId:string;
+     /** 区分同一选择集合的不同修订。 */
+     selectionVersion:string;
+     /** 提交前必须仍然匹配的原选择版本。 */
+     expectedSelectionVersion:string|null
+ /** 限定同一组对象共同适用的范围。 */
+ groupScope:GroupScope;
+   /** 列明每个目标对应的原始依据。 */
+   targetBasisRefs:readonly string[];
+   /** 纳入本次交付或核验的成员集合。 */
+   members:readonly Member[]
+ /** 定位不同交付项能否同时使用的核验依据。 */
+ compatibilityRefs:readonly string[];
+   /** 保留本次实际核过的对象状态引用。 */
+   checkedStateRefs:readonly string[]
 }>
 const isDigest=(value:string)=>/^[a-f0-9]{64}$/u.test(value)
 
 /** 逐位置核对本轮文件用途及准用依据的证明。 */
-type FreezeUse=Readonly<{projectId:string;position:string;fileVersionId:string;fileHash:string;
- evidenceRef:string;usage:string|null;allowed:boolean;assertCurrent:()=>void}>
+type FreezeUse=Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 定位目标在指定结构或交付清单中的位置。 */
+    position:string;
+  /** 定位本次所依据的文件版本。 */
+  fileVersionId:string;
+  /** 核对目标文件内容是否发生变化的摘要。 */
+  fileHash:string;
+ /** 定位支撑本次结论的证据材料。 */
+ evidenceRef:string;
+   /** 限定来源材料本次被引用的业务用途。 */
+   usage:string|null;
+   /** 标记本次用途或动作的核验结论。 */
+   allowed:boolean;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
+ }>
 
 /** 冻结前逐件核本轮用途，证明随本次固定选件一起进入摘要。 */
 export async function prepareDeliveryFreezeSelection(selection:Selection,uses:readonly FreezeUse[]){

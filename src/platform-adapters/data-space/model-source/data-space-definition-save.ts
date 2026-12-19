@@ -29,30 +29,45 @@ import type {SessionLoadOptions} from '../view-design/view-design'
 
 /** 按表名和视图定位一次保存捕获的原定义变更。 */
 export type DataSpaceDefinitionCapture = Readonly<{
+  /** 按所属空间定位数据表的名称。 */
   tableName: string
+  /** 在目标表内精确定位命名视图。 */
   viewId: string
+  /** 限定本次精确定位的记录标识集合。 */
   ids: readonly string[]
+  /** 持有当前查询与编辑状态的视图实例。 */
   view: DataView
+  /** 保留本次元数据查询的身份与权限信息。 */
   queryContext: string
+  /** 本次涉及的新增项数。 */
   createdCount: number
+  /** 本次已记录保存结果的项数。 */
   savedCount: number
+  /** 本次涉及的删除项数。 */
   deletedCount: number
 }>
 
 /** 将同次捕获的定义目标与核验进度保存在一起。 */
 export type DataSpaceDefinitionCaptureBatch = {
+  /** 本次需要逐项确认的变更目标。 */
   readonly targets: readonly DataSpaceDefinitionCapture[]
+  /** 标记本批变更是否已经独立核验。 */
   verified: boolean
   /** Proof of how the original operation was resolved; capture disappearance alone proves nothing. */
   resolution?: 'confirmed' | 'not-applied' | 'accepted-current'
+  /** 标记回执与原提交范围不符。 */
   receiptInvalid?: boolean
+  /** 记录是否已采用当前回读结果。 */
   acceptedCurrent?: boolean
+  /** 标记该编辑尝试是否已撤销。 */
   discarded?: boolean
 }
 
 /** 明确决定异常回执时是否接纳现状、是否放弃本地修改。 */
 export type DataSpaceDefinitionRecoveryOptions = Readonly<{
+  /** 在回执无效后按实际读取结果处理当前版本。 */
   acceptCurrentOnInvalidReceipt?: boolean
+  /** 撤回本次未提交的本地修改。 */
   discardLocalChanges?: boolean
 }>
 
@@ -293,67 +308,129 @@ export async function verifyAndDiscardDataSpaceDefinitionCapture(dataSet: DataSe
 /** 正式模型读取返回的设计描述，供视图装配核对。 */
 export type DesignFormalModel = Awaited<ReturnType<DataSpaceDesignApi['readModel']>>
 /** 按场景、模型键及注册名定位需要读取的模型。 */
-type DesignModelInput = Readonly<{scenarioId: string; modelId: string; modelName: string}>
+type DesignModelInput = Readonly<{
+  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
+  scenarioId: string;
+  /** 定位正式模型，独立于显示名和场景内表键。 */
+  modelId: string;
+  /** 绑定正式模型时采用的模型名，独立于展示标题。 */
+  modelName: string
+}>
 /** 保留原表、命名视图与模型身份，供设计选择恢复。 */
-type DesignNativeSelection = Readonly<{tableName: string; viewId: string; modelId: string; modelName: string}> | Readonly<{tableName: string; viewId: string; fileResourceId: string}>
+type DesignNativeSelection = Readonly<{
+  /** 按所属空间定位数据表的名称。 */
+  tableName: string;
+  /** 在目标表内精确定位命名视图。 */
+  viewId: string; modelId: string; modelName: string}> | Readonly<{
+  /** 按所属空间定位数据表的名称。 */
+  tableName: string;
+  /** 在目标表内精确定位命名视图。 */
+  viewId: string; fileResourceId: string}>
 /** 指定是否允许缺少定义以及需要预览的模型。 */
 type DesignReadOptions = Readonly<{
+  /** 限定未找到定义文件时能否继续装配。 */
   allowMissingDefinition?: boolean
+  /** 当前预览绑定的模型标识。 */
   previewModelId?: string
+  /** 确认预览仍属于原字段和查询。 */
   fieldPreviewGuard?: () => void
+  /** 尚未形成正式视图的新建草稿。 */
   newViewDraft?: Readonly<{id: string; signature: string}>
+  /** 核对预览是否仍指向原目标的身份。 */
   previewIdentity?: DesignNativeSelection
+  /** 装配元数据时用于定位各声明的名称。 */
   metadataNames?: readonly string[]
 }>
 /** 依据预期修订号和预览文本决定能否接纳设计结果。 */
 type DesignAdopt = Readonly<{
+  /** 采纳远端内容前需保持一致的本地修订。 */
   expectedRevision: number
+  /** 已核对并准备采纳的远端正文。 */
   previewText: string | null
+  /** 放弃本地修改涉及的视图范围。 */
   discardViews?: ReadonlyArray<{tableName: string; viewId: string}>
 }>
 
 /** 设计会话交给已有文件的命令入口。只暴露本次准备和校验要读写的状态，不把会话类引进这些文件。 */
 export type DesignSessionCommandGate = {
+  /** 承载设计元数据的空间，独立于被设计的目标空间。 */
   readonly metadataDataSet: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   readonly targetId: string
+  /** 标记设计实例是否已释放。 */
   readonly disposed: boolean
+  /** 本次编辑关联的共享场景文件。 */
   readonly file: ScenarioViewFile | null
+  /** 区分同一会话内不同轮次的操作。 */
   readonly generation: number
+  /** 当前装配或修改的场景定义。 */
   readonly definition: DataSet | null
+  /** 读取或解析场景定义时保留的异常。 */
   definitionError: Error | null
+  /** 收集空间装配过程的异常与提示。 */
   diagnostics: readonly string[]
+  /** 定位本次模型关系定义的键。 */
   relationDefinitionKey: string | null
+  /** 识别关系读取轮次，阻止过期结果写回。 */
   relationDefinitionReadVersion: number
+  /** 为本次设计提供正式模型与字段信息的元数据。 */
   readonly metadata: LowcodeDataSpaceMetadata
+  /** 用于读取并维护命名视图声明的元数据视图。 */
   readonly viewMetadata: LowcodeDataSpaceViewMetadata
+  /** 用于维护模型间显式关系的元数据视图。 */
   readonly relationMetadata: LowcodeDataSpaceRelationMetadata
+  /** 用于维护视图间级联声明的元数据视图。 */
   readonly cascadeMetadata: LowcodeDataSpaceCascadeMetadata
+  /** 编辑输入参数前保存的原始内容。 */
   readonly inputParameterBaseline: unknown
+  /** 向参数编辑提供当前查询和提交能力的宿主。 */
   inputParameterHost: InputParameterEditHost | null
+  /** 按模型跟踪来源输入配置。 */
   readonly sourceInputs: Map<string, SourceInputHandle>
+  /** 按目标模型跟踪尚未确认的编辑。 */
   readonly modelEdits: Map<string, ModelEditSession>
+  /** 当前未结束的数组字段编辑。 */
   readonly arrayEdits: Map<string, ArrayEditHandle>
+  /** 保留模型更名及其引用改写尝试。 */
   readonly modelRenames: Map<string, ModelRenameHandle>
+  /** 保存当前字段的编辑会话及待提交内容。 */
   readonly fieldEdits: Map<string, FieldEditSession>
+  /** 跟踪已启动的字段创建及其确认状态。 */
   readonly fieldCreates: Map<string, FieldCreateHandle>
+  /** 跟踪待移除字段及其核验状态。 */
   readonly fieldRemovals: Map<string, FieldRemoveHandle>
+  /** 当前模型所绑定的来源配置。 */
   readonly modelSources: Map<string, ModelSourceEditHandle>
+  /** 移除来源前必须检查的下游引用。 */
   readonly sourceRemovalDependencies: Map<string, LowcodeDataSpaceModelDependencies>
+  /** 更改输出字段前需检查的使用位置。 */
   readonly fieldOutputDependencies: Map<string, LowcodeDataSpaceModelDependencies>
+  /** 跟踪各模型的字段装载，隔离迟到结果。 */
   readonly modelFieldReads: Map<string, {key: string; model?: DesignFormalModel; columns?: readonly DataColumn[]; task: Promise<readonly DataColumn[]>}>
+  /** 预览范围失效时需要通知的订阅方。 */
   readonly previewInvalidationListeners: Set<() => void>
+  /** 供设计器选择节点的蓝图树投影。 */
   readonly blueprintTreeProjection: (() => ProjectBlueprintTreeData | Promise<ProjectBlueprintTreeData>) | undefined
+  /** 最近请求写入的运行方案修订号。 */
   readonly runtimePlanRequested: number
+  /** 最近获写入确认的运行方案修订号。 */
   runtimePlanConfirmed: number
+  /** 标记运行方案是否仍待处理。 */
   runtimePlanPending: boolean
+  /** 生成或持久化运行方案时出现的异常。 */
   runtimePlanError: string | undefined
+  /** 用于核对运行方案文件的修订号。 */
   runtimePlanFileRevision: number | undefined
+  /** 记录本轮元数据保存的范围与处理进度。 */
   metadataSave: Readonly<{intent: symbol; batchId: string}> | undefined
+  /** 本次设计操作使用的工作区与装配选项。 */
   readonly options: {
     workspace: ProjectWorkspace
     publishRuntimeDataSetPlan?(input: PublishRuntimeDataSetPlanInput): Promise<void>
   }
+  /** 定位共享场景定义的文件资源。 */
   readonly definitionResource: ScenarioDefinitionResource
+  /** 承接当前会话设计与预览能力的宿主。 */
   readonly design: {
     openPreview(input: object, options?: {
       assertCurrent?: () => void
@@ -363,41 +440,77 @@ export type DesignSessionCommandGate = {
     }): Promise<LowcodeDataSpaceQueryPreview>
     openModelPreview(input: object, assertCurrent?: () => void, subscribe?: (listener: () => void) => () => void): Promise<LowcodeDataSpaceQueryPreview>
   }
+  /** 当前选定视图的字段与配置状态。 */
   readonly viewState: Pick<PageDataSpaceViewState, 'saveStatus'> | null
+  /** 核对当前对象仍由发起操作的实例持有。 */
   assertOwner(): void
+  /** 操作前确认原实例尚未释放或失效。 */
   assertLive(): void
+  /** 核对输入参数仍属于当前模型。 */
   assertInputParameterContext(): void
+  /** 继续设计操作前检查尚未处理的元数据变更。 */
   assertMetadataClean(): void
+  /** 检查是否存在未处理的投影修改。 */
   assertProjectionClean(): void
+  /** 核验目标模型字段草稿的处理条件。 */
   assertModelFieldDrafts(modelId: string, viewId: string): void
+  /** 核对预览所依赖的元数据身份。 */
   assertPreviewMetadataIdentity(input: DesignNativeSelection): void
+  /** 按正式标识定位当前模型记录。 */
   readModel(input: DesignModelInput): Promise<DesignFormalModel>
+  /** 读取指定模型的列声明。 */
   readModelColumns(tableName: string): Promise<readonly DataColumn[]>
+  /** 取得当前模型关联的函数定义。 */
   readFunctionDefinition(): DataSet | ScenarioViewConfig | null
+  /** 先读取远端配置供比较，保留本地编辑。 */
   previewRemoteViews(): Promise<string | null>
+  /** 检查是否存在需要核验的原元数据提交。 */
   hasMetadataSaveToVerify(intent: symbol): boolean
+  /** 检查运行方案依赖的元数据是否仍待处理。 */
   hasPendingRuntimePlanMetadata(): boolean
+  /** 检查来源输入是否仍有未确认变更。 */
   hasPendingSourceInputs(): boolean
+  /** 检查字段编辑是否尚未结束。 */
   hasPendingFieldEdits(): boolean
+  /** 检查模型是否仍有待处理的修改。 */
   hasPendingModelEdits(): boolean
+  /** 检查是否仍有模型删除等待处理。 */
   hasPendingModelRemovals(): boolean
+  /** 检查是否仍有模型创建等待确认。 */
   hasPendingModelCreate(): boolean
+  /** 检查是否仍有模型来源编辑尚未确认。 */
   hasPendingModelSourceEdits(): boolean
+  /** 按元数据确认进度推进运行方案处理。 */
   advanceRuntimeDataSetPlan(): Promise<void>
+  /** 保存按当前定义生成的运行时数据集方案。 */
   persistRuntimeDataSetPlan(revision: number): Promise<boolean>
+  /** 保留本次关系声明供后续比对。 */
   relationDefinitionSnapshot(): string
+  /** 按字段标识取得当前编辑会话。 */
   getFieldEdit(fieldId: string, viewId?: 'default' | 'modelFields'): FieldEditSession
+  /** 定位目标模型尚未结束的编辑。 */
   getModelEdit(modelId: string): ModelEditSession
+  /** 读取目标模型声明的数据源参数。 */
   getModelSourceInputs(modelId: string): SourceInputHandle[]
+  /** 检查模型与视图引用是否匹配。 */
   validateModelViewConfiguration(model: DesignFormalModel, configuration?: ScenarioViewConfig, validateViews?: boolean): Promise<() => void>
+  /** 检查数据来源配置是否足以装配。 */
   validateSourceConfiguration(): Promise<() => void>
+  /** 按当前选择刷新设计数据。 */
   refresh(options?: SessionLoadOptions): Promise<void>
+  /** 核对修订后采纳读取的视图配置。 */
   adoptViews(input: DesignAdopt): Promise<unknown>
+  /** 采用场景定义中声明的命名视图。 */
   adoptDefinitionViews(input: DesignAdopt, refreshGraph: boolean): Promise<unknown>
+  /** 保留本次模型字段预览的目标和输入。 */
   captureModelFieldPreview(modelId: string): {assertCurrent(): void; apply(view: DataView): void} | undefined
+  /** 新建视图预览前捕获当前草稿。 */
   captureNewViewPreviewDraft(input: DesignNativeSelection): {id: string; signature: string; config: ScenarioViewConfig} | undefined
+  /** 在读取结果生效前核对定义版本。 */
   definitionReadGuard(options?: DesignReadOptions): () => void
+  /** 订阅预览失效通知。 */
   subscribePreviewGuard(assertCurrent: () => void, listener: () => void): () => void
+  /** 准备预览所需的默认字段目录。 */
   ensureDefaultFieldCatalogForPreview(): Promise<void>
 }
 

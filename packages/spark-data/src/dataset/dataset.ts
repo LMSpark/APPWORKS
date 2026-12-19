@@ -607,15 +607,15 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
     this.linkDelegate.definition.removeCascade(selector)
   }
 
-  getFieldCascadeState(address: DataViewFieldCascadeAddress): DataViewFieldCascadeState {
+  /** 读取指定视图字段的联动状态及候选结果。 */ getFieldCascadeState(address: DataViewFieldCascadeAddress): DataViewFieldCascadeState {
     return this.linkDelegate.index.getFieldCascadeState(address)
   }
 
-  refreshFieldCascade(address: DataViewFieldCascadeAddress): Promise<DataViewFieldCascadeState> {
+  /** 按当前父级输入重新计算字段候选。 */ refreshFieldCascade(address: DataViewFieldCascadeAddress): Promise<DataViewFieldCascadeState> {
     return this.linkDelegate.index.refreshFieldCascade(address)
   }
 
-  onFieldCascadeChange(listener: (address: DataViewFieldCascadeAddress, state: DataViewFieldCascadeState) => void): () => void {
+  /** 订阅指定字段的级联状态变化。 */ onFieldCascadeChange(listener: (address: DataViewFieldCascadeAddress, state: DataViewFieldCascadeState) => void): () => void {
     return this.linkDelegate.index.onFieldCascadeChange(listener)
   }
 

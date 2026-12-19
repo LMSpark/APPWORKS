@@ -9,14 +9,26 @@ import type { DataView } from '../../data-view/data-view'
 import type { DataViewQuerySaveCapture } from '../../data-view/data-view-query-save-types'
 
 /** 原始实际派发批中的一个视图及其捕获；保留上下文集合及次序。 */
-export type QuerySaveBatchEntry = Readonly<{view: DataView; capture: DataViewQuerySaveCapture}>
+export type QuerySaveBatchEntry = Readonly<{
+  /** 持有本次查询与编辑状态的目标视图。 */
+  view: DataView;
+  /** 该视图实际参与本次提交的变更快照。 */
+  capture: DataViewQuerySaveCapture
+}>
 
 /** 将首次提交失败和最近核验诊断归到同一原捕获。 */
-export type QuerySaveUnconfirmedFailure = Readonly<{ original: Error; latest: Error }>
+export type QuerySaveUnconfirmedFailure = Readonly<{
+  /** 首次提交结果不明时记录的异常。 */
+  original: Error;
+  /** 最近一次核验产生的异常。 */
+  latest: Error
+}>
 
 /** 一次 `replaceUnconfirmed` 所写入的伴随状态。 */
 export type QuerySaveUnconfirmedUpdate = Readonly<{
+  /** 标记现有证据是否不足以核验结果。 */
   unverifiable: boolean
+  /** 保留原写入或后续核验的失败信息。 */
   failure: QuerySaveUnconfirmedFailure | undefined
 }>
 
@@ -31,17 +43,22 @@ export class QuerySaveState {
   /** 原始实际派发批，保留上下文集合及次序；不同调用即使共用错误对象也不合批。 */
   #unconfirmedQuerySaveBatch: readonly QuerySaveBatchEntry[] | undefined
 
+  /** 区分不同保存轮次的修订号。 */
   get domainSaveRevision(): number { return this.#domainSaveRevision }
 
   /** 登记一次新的引用预检并返回其版本号。 */
   nextDomainSaveRevision(): number { return ++this.#domainSaveRevision }
 
+  /** 保留结果未知的原提交内容。 */
   get unconfirmed(): DataViewQuerySaveCapture | undefined { return this.#unconfirmedQuerySave }
 
+  /** 保留原写入或后续核验的失败信息。 */
   get failure(): QuerySaveUnconfirmedFailure | undefined { return this.#unconfirmedQuerySaveFailure }
 
+  /** 标记现有证据是否不足以核验结果。 */
   get unverifiable(): boolean { return this.#unconfirmedQuerySaveUnverifiable }
 
+  /** 关联本次共同提交的视图记录。 */
   get batch(): readonly QuerySaveBatchEntry[] | undefined { return this.#unconfirmedQuerySaveBatch }
 
   /** 记录本次实际派发批；仅非恢复派发使用。 */

@@ -10,19 +10,64 @@ import {snapshotReferenceIdentity as identity} from '../../references/snapshot-r
 import type {ReviewFindingTarget} from './review-finding-recheck'
 
 /** 指定项目、原请求键与受检对象版本的登记输入。 */
-type Request=Readonly<{projectId:string;requestKey:string;target:ReviewFindingTarget}>
+type Request=Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+  /** 用于关联本次请求、回执和独立复核的正式键。 */
+  requestKey:string;
+    /** 本次操作需按原始身份精确匹配的对象。 */
+    target:ReviewFindingTarget
+  }>
 /** 同一受检位置和问题代码下的单份证据。 */
 type Observation=Readonly<{
- projectId:string;target:ReviewFindingTarget;positionRef:string;code:string;evidenceRef:string;assertCurrent:()=>void
+ /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+ projectId:string;
+   /** 本次操作需按原始身份精确匹配的对象。 */
+   target:ReviewFindingTarget;
+   /** 定位本次核验所关联的原始位置。 */
+   positionRef:string;
+   /** 用于区分问题或结果的业务码。 */
+   code:string;
+   /** 定位支撑本次结论的证据材料。 */
+   evidenceRef:string;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 /** 问题身份、位置、严重性及可选整改人。 */
 type Finding=Readonly<{
- findingId:string;positionRef:string;code:string;severity:'BLOCK'|'CONFIRM'|'HINT';remediatorId:string|null
+ /** 精确定位需要跟踪的检查问题。 */
+ findingId:string;
+   /** 定位本次核验所关联的原始位置。 */
+   positionRef:string;
+   /** 用于区分问题或结果的业务码。 */
+   code:string;
+   /** 区分问题对使用或交付造成的影响程度。 */
+   severity:'BLOCK'|'CONFIRM'|'HINT';
+   /** 标识负责修正当前问题的人员。 */
+   remediatorId:string|null
 }>
 /** 已完成检查的规则、权限、时间与问题观察集合。 */
 type Source=Readonly<{
- projectId:string;target:ReviewFindingTarget;checkRef:string;ruleRef:string;authorityRef:string
- reviewerId:string;checkedAt:string;finding:Finding|null;observations:readonly Observation[];assertCurrent:()=>void
+ /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+ projectId:string;
+   /** 本次操作需按原始身份精确匹配的对象。 */
+   target:ReviewFindingTarget;
+   /** 定位本次检查所对应的原记录。 */
+   checkRef:string;
+   /** 定位本次核查实际采用的业务规则。 */
+   ruleRef:string;
+   /** 指向应独立核验的授权依据，仅持有引用不能放行。 */
+   authorityRef:string
+ /** 标识本次独立复核的人员。 */
+ reviewerId:string;
+   /** 本次核验实际发生的时间。 */
+   checkedAt:string;
+   /** 本项检查要求处理的具体问题。 */
+   finding:Finding|null;
+   /** 支撑结论的实际观察结果。 */
+   observations:readonly Observation[];
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 const kinds=['CONTENT','FILE','FIELD','PACKAGE','SUBMISSION','VALIDATION']
 const sameTarget=(a:ReviewFindingTarget,b:ReviewFindingTarget)=>

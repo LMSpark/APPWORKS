@@ -14,12 +14,18 @@ import { QuerySaveState } from './query-save-state'
 import { QuerySaveValidationDelegate } from './query-save-validation-delegate'
 import { discardDetachedCreateDrafts } from './detached-create-drafts'
 
-/** 单视图查询保存协调委托。 */
+/**
+ * 单视图查询保存协调委托。
+ * @property host 为当前委托提供视图或空间操作的宿主。
+ */
 export class QuerySaveDelegate {
   /** 本视图的未确认保存状态；跨视图派发经本委托读写，不绕过。 */
   readonly state = new QuerySaveState()
+  /** 负责收集保存所需的目标与变更内容。 */
   readonly capture: QuerySaveCaptureDelegate
+  /** 提交前核对待写列与变更范围。 */
   readonly validation: QuerySaveValidationDelegate
+  /** 供逐项核对的服务回执。 */
   readonly receipt: QuerySaveReceiptDelegate
 
   /** @param host 本视图的窄宿主；跨视图派发通过它读取目标视图的生命周期、变更计数与查询身份。 */
@@ -58,6 +64,7 @@ export class QuerySaveDelegate {
       || this.querySavePendingState(capture) !== false)
   }
 
+  /** 读取待提交及待核验记录的状态。 */
   querySavePendingState(capture: DataViewQuerySaveCapture): boolean | undefined {
     try {return capture.executor.hasUnconfirmedSave?.(capture.context) ?? false}
     catch {
@@ -113,14 +120,17 @@ export class QuerySaveDelegate {
     return this.validation.prepareQuerySave(input)
   }
 
+  /** 检查保存列是否属于可写范围。 */
   assertQuerySaveColumns(input: DataViewQuerySaveValidationInput): void {
     this.validation.assertQuerySaveColumns(input)
   }
 
+  /** 取得本次保存涉及的行键。 */
   getQuerySaveRowKeys(input: DataViewQuerySaveValidationInput): readonly string[] {
     return this.capture.getQuerySaveRowKeys(input)
   }
 
+  /** 保留提交前的编辑意图以便回填时核对。 */
   captureSaveIntent(input: DataViewQuerySaveValidationInput, completeScope?: () => boolean): DataViewSaveIntent {
     if (!completeScope) {
       const matches = this.capture.captureSaveIntent(input)
@@ -131,18 +141,22 @@ export class QuerySaveDelegate {
       recordWriteback: write => {if (completeScope()) intent.recordWriteback(write)}}
   }
 
+  /** 按当前查询归属提供新行初始值。 */
   queryOwnershipDefaults(): Record<string, unknown> {
     return this.validation.queryOwnershipDefaults()
   }
 
+  /** 按保存合同判断字段值是否发生变化。 */
   sameQuerySaveValue(left: unknown, right: unknown): boolean {
     return this.capture.sameQuerySaveValue(left, right)
   }
 
+  /** 按确认结果更新基线，保留后续修改。 */
   rebaseQuerySaveDirty(id: string | number, baseline: Readonly<Record<string, unknown>>): void {
     this.capture.rebaseQuerySaveDirty(id, baseline)
   }
 
+  /** 判断该记录是否需要按原行恢复。 */
   get requiresQuerySaveRowRecovery(): boolean {
     return this.capture.requiresQuerySaveRowRecovery
   }

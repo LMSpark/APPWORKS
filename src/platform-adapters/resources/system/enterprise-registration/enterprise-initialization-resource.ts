@@ -12,10 +12,15 @@ import {readEnterpriseAuditState, uniqueEnterpriseRow} from './enterprise-audit-
 
 /** list为审核列表视图，readback为按enterpriseId输入参数过滤的同模型回读视图，二者与命令视图须属同一DataSet。 */
 type EnterpriseInitializationOptions=Readonly<{
+ /** 按范围读取配置目录。 */
  list:DataView
+ /** 按原始目标回读提交后的结果。 */
  readback:DataView
+ /** 供资源适配器使用的请求客户端，执行域由宿主提供。 */
  http:HttpClientBase
+ /** 使用前读取当前会话的请求范围，避免切域后沿用旧值。 */
  readScope:()=>Readonly<{token:string;headers:Readonly<Record<string,string>>}>
+ /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
  assertCurrent:()=>void
 }>
 type Intent={enterpriseId:string;shortName:string;assertRead:()=>void;attempt:DataSetCommandAttempt;accepted:boolean}
@@ -30,6 +35,7 @@ export function hasObservedAdmission(command: DataView, enterpriseId: string): b
 
 /** 命令行ID只标识本次本地捕获，不作为后端幂等键或初始化任务ID。 */
 export class EnterpriseInitializationResource{
+ /** 定位本次读写所指向的资源，独立于视图名称。 */
  static readonly resourceId='enterprise:initialization'
  readonly #api:EnterpriseInitializationApi
  readonly #scope:string

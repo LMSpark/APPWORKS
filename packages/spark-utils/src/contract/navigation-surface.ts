@@ -47,8 +47,12 @@ export type NavigationLinkTarget = (typeof NAVIGATION_LINK_TARGETS)[number]
 
 /** 动态导航上下文配置；source 可为远端名或内联 ContextItem 列表。 */
 export type NavigationContextConfig = {
+  /** 导航上下文的远端数据源名或内联候选列表。 */
   source: string | readonly ContextItem[]
+  /** 尚未选定上下文时显示的提示。 */
   placeholder?: string
+  /** 上下文控件的初始选值。 */
   defaultValue?: string | number
+  /** 传递所选上下文值时使用的参数名。 */
   paramName?: string
 }

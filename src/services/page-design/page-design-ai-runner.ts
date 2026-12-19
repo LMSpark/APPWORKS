@@ -54,7 +54,9 @@ import {
 export type PageDesignAiRunOptions = {
     /** description 字段。 */
 description: string
+  /** 配对本次智能任务、候选成果与交付回执。 */
   requestId?: string
+  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
   scenarioId?: string
     /** mode 字段。 */
 mode?: PageDesignRunMode
@@ -113,10 +115,15 @@ export type PageDesignAiRunResult = {
   assertReviewTarget: (name: PageToolFileName, decision: 'accept' | 'modified') => void
   /** 原请求候选的静态引用检查记录，不代表预览或发布结果。 */
   ruleValidation: string
+  /** 配对本次智能任务、候选成果与交付回执。 */
   requestId: string
+  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
   scenarioId?: string
+  /** 本次页面设计任务的实际交付结果。 */
   delivery: AiDeliveryResult
+  /** 检查组件规则和场景绑定所得的结论。 */
   ruleCheck: CandidateRuleCheck
+  /** 仅标记是否观察到工具调用，独立于交付确认。 */
   sawToolCall: boolean
     /** files 字段。 */
 files: ProjectActivePageProjection
@@ -478,9 +485,13 @@ function buildPageDesignRunInput(command: BuildPageDesignRunInputCommand): PageD
 
 /** 记录原候选的引用规则版本、检查结论、待核场景及本地绑定冲突，人工修改后的工作稿须另行检查。 */
 type CandidateRuleCheck = Readonly<{
+  /** 用于识别候选或设计文档的版本。 */
   version: string
+  /** 本轮尚待审查的规则或策划候选。 */
   candidate: '未执行' | '通过' | '待核' | '失败'
+  /** 核对规则前仍需解析的场景。 */
   pendingScenes?: readonly string[]
+  /** 按绑定位置列出的不一致项。 */
   conflicts?: readonly string[]
 }>
 

@@ -7,13 +7,37 @@
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
 /** 原项目基线下的要求谱系及版本。 */
-type Scope=Readonly<{projectId:string;baselineId:string;lineageId:string;version:string}>
+type Scope=Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 锁定本次引用、比较和审查所依据的业务基线。 */
+    baselineId:string;
+    /** 关联同一来源对象的不同修订。 */
+    lineageId:string;
+    /** 与对象身份配对使用的版本值，核对时保持原版本。 */
+    version:string
+  }>
 /** 由交付类型、目标和职责区分的应答位置。 */
-type Destination=Readonly<{kind:'DOCUMENT'|'FORM_CELL'|'PLATFORM_FIELD';targetRef:string;duty:'LEAD'|'SEPARATE'|'EVIDENCE'}>
+type Destination=Readonly<{
+  /** 区分本次判断所依据的业务对象类型。 */
+  kind:'DOCUMENT'|'FORM_CELL'|'PLATFORM_FIELD';
+  /** 关联本次处理所针对的具体对象。 */
+  targetRef:string;
+  /** 明确本次分派要求履行的职责。 */
+  duty:'LEAD'|'SEPARATE'|'EVIDENCE'
+}>
 /** 具体职责的承办人和截止时间。 */
-type Assignment=Destination&Readonly<{assigneeRef:string;dueAt:number}>
+type Assignment=Destination&Readonly<{
+  /** 定位接受本轮任务的执行人。 */
+  assigneeRef:string;
+  /** 当前任务要求完成的时间上限。 */
+  dueAt:number
+}>
 /** 重新核验分工清单来源的入口。 */
-type Proof=Readonly<{assertCurrent:()=>void}>
+type Proof=Readonly<{
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 const destinationKey=(item:Destination)=>JSON.stringify([item.kind,item.targetRef,item.duty])
 const validDestination=(item:Destination)=>['DOCUMENT','FORM_CELL','PLATFORM_FIELD'].includes(item.kind)&&identity(item.targetRef)&&
  ['LEAD','SEPARATE','EVIDENCE'].includes(item.duty)

@@ -56,6 +56,7 @@ export class ProjectToolVersionResource {
     return {pageId, fileName}
   }
 
+  /** 按绑定资源取得本次视图查询结果。 */
   async executeQuery(view: DataView, params: QueryParams): Promise<Result> {
     this.assertView(view)
     const identity = this.identity(params)

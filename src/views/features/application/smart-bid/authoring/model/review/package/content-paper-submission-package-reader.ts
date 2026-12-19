@@ -12,7 +12,12 @@ import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevi
 
 /** 纸件清点原范围和来源的业务合同。 */
 type Review=Parameters<typeof reviewPaperSubmissionPackage>
-/** 同封装的应装、实装与清点证据。 */
+/**
+ * 同封装的应装、实装与清点证据。
+ * @property frozen 已冻结并用于比较的交付范围。
+ * @property packed 本次核对使用的实际装包内容。
+ * @property observed 从目标实际读取或检查得到的内容。
+ */
 type Source=Review[1]
 /** 原装封明细中的一笔纸件和份数。 */
 type Member=Source['packed']['members'][number]

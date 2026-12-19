@@ -16,7 +16,9 @@ type DataSpaceApiOptions = ConstructorParameters<typeof DataSpaceRuntimeApi>[0]
 
 /** 数据空间 API 聚合根；设计合同读取与业务查询共享 HTTP、请求范围和实际查询 owner。 */
 export class DataSpaceApi {
+  /** 提供元数据设计所需的服务能力。 */
   public readonly design: DataSpaceDesignApi
+  /** 将服务合同装配到数据表的运行能力。 */
   public readonly runtime: DataSpaceRuntimeApi
 
   /** 以同一宿主依赖分别装配设计元数据和运行查询能力。 */

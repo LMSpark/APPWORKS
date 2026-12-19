@@ -15,44 +15,71 @@ export type FieldRemoveStatus = DataSetCommandStatus | 'staged'
 
 /** 持有原字段行、删除进度与后续核验依据。 */
 export type FieldRemoveFlow = {
+  /** 区分当前编辑尝试所处的处理阶段。 */
   status: FieldRemoveStatus
+  /** 持有原查询身份的目标元数据行。 */
   row: DataRow | null
+  /** 捕获修改前的值，供比较后续变更与回读结果。 */
   baseline: string
+  /** 标记本次修改是否已经进入待保存范围。 */
   staged: boolean
+  /** 标明本次提交是否已得到确认。 */
   confirmed: boolean
+  /** 保留核验本次变更所需的目标与预期信息。 */
   verification: string
+  /** 按正式回读核验后的内容快照。 */
   verifiedSnapshot: string
 }
 
 /** 删除字段前检查会话并标记原批分派。 */
 export type FieldRemoveLifecycle = Readonly<{
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent(): void
+  /** 记录请求已实际发出，供后续区分未提交与结果未知。 */
   onDispatch(): void
+  /** 在暂存前检查当前输入与引用约束。 */
   validate(row: DataRow, views: readonly DataView[]): Promise<() => void>
+  /** 按模型组织字段编辑工作区。 */
   fieldWorkspaces?(modelId: string): ReadonlyArray<Readonly<{view: DataView; ids: readonly string[]; allowPending?: boolean}>>
 }>
 
 /** 绑定待删字段、原查询视图与依赖检查状态。 */
 export type FieldRemoveHost = {
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   readonly dataSet: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   readonly targetId: string
+  /** 在所属模型内定位目标字段的标识。 */
   readonly fieldId: string
+  /** 在字段表内定位本次编辑所用的视图。 */
   readonly fieldViewId: 'default' | 'modelFields'
+  /** 跟踪本次编辑的有效期与释放状态。 */
   readonly lifecycle: FieldRemoveLifecycle
+  /** 需要同步或复核的命名视图集合。 */
   views: DataView[]
+  /** 为本次映射提供原始字段的来源。 */
   readonly source: DataView
+  /** 读取来源记录时持有的查询上下文。 */
   readonly sourceContext: string
+  /** 列出本次定义变更需要核对的依赖。 */
   dependencies: LowcodeDataSpaceModelDependencies | undefined
+  /** 待恢复的原始变更与目标集合。 */
   recoveryCapture?: DataSpaceDefinitionCaptureBatch
+  /** 本项编辑持有的草稿、提交与核验进度。 */
   flow: FieldRemoveFlow
 }
 
 /** 指定删除计算字段所用的元数据集及目标空间。 */
 export type FieldRemoveHostInput = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 在所属模型内定位目标字段的标识。 */
   fieldId: string
+  /** 跟踪本次编辑的有效期与释放状态。 */
   lifecycle: FieldRemoveLifecycle
+  /** 在字段表内定位本次编辑所用的视图。 */
   fieldViewId?: 'default' | 'modelFields'
 }>
 
@@ -280,15 +307,25 @@ export function fieldRemoveAcceptCurrent(host: FieldRemoveHost): void {
 
 /** 供调用者检查删除状态、异常回执并办理核验。 */
 export type FieldRemoveHandle = {
+  /** 读取当前编辑尝试的进度和核验状态。 */
   getState(): ReturnType<typeof fieldRemoveGetState>
+  /** 检查保存回执是否无法匹配原提交。 */
   hasInvalidReceipt(): boolean
+  /** 取得恢复原提交所需的变更快照。 */
   getRecoveryCapture(): DataSpaceDefinitionCaptureBatch | undefined
+  /** 准备本次来源或字段变更的预览。 */
   preview(): Promise<void>
+  /** 放弃当前未提交的编辑并释放占用。 */
   cancel(): void
+  /** 将编辑内容加入当前待提交范围。 */
   stage(): Promise<void>
+  /** 提交前准备变更快照与回读依据。 */
   prepareSave(): DataSpaceDefinitionSavePart
+  /** 仅提交本次编辑捕获的变更，结果不明时保留原尝试。 */
   save(): Promise<boolean>
+  /** 核对原提交是否生效，避免重复写入。 */
   verify(): Promise<boolean>
+  /** 采纳已核验的当前定义作为编辑基线。 */
   acceptCurrent(): void
 }
 

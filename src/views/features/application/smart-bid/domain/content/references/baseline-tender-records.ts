@@ -14,7 +14,17 @@ export function readTenderRecordReference(item:unknown){
   if(!snapshotReferenceIdentity(runId)||!snapshotReferenceIdentity(type)||!snapshotReferenceIdentity(recordVersion)
    ||typeof ordinal!=='number'||!Number.isSafeInteger(ordinal)||ordinal<0
    ||typeof recordHash!=='string'||!/^[0-9a-f]{64}$/u.test(recordHash))throw Error(error)
- return Object.freeze({runId,type,ordinal,recordVersion,recordHash})
+ return Object.freeze({
+   /** 关联同一轮执行与结果的标识。 */
+   runId,
+   /** 决定本次业务记录适用的处理规则。 */
+   type,
+   /** 同组明细中用于还原先后次序的序号。 */
+   ordinal,
+   /** 配对原始记录和独立回读的版本。 */
+   recordVersion,
+   /** 用于比较原记录与回读内容的摘要。 */
+   recordHash})
 }
 /** 基线固定的来源批次、记录类型、序号、版本及内容摘要。 */
 type TenderRecord=ReturnType<typeof readTenderRecordReference>

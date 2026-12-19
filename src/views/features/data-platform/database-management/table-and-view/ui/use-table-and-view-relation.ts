@@ -36,11 +36,17 @@ import type {TableAndViewState} from './use-table-and-view-state'
 
 /** 关系会话簇输入：共享页面状态、操作包装、投影、刷新簇与前序关系簇。 */
 export type TableAndViewRelationOptions = Readonly<{
+  /** 数据库目录与当前编辑目标共享的页面状态。 */
   state: TableAndViewState
+  /** 基于当前选择执行的目录操作。 */
   action: TableAndViewAction
+  /** 把已读目录状态映射为页面展示内容。 */
   projection: TableAndViewProjection
+  /** 按当前选择重新装载目录。 */
   refresh: TableAndViewRefresh
+  /** 记录本次关系表达式的校验结果。 */
   validation: TableAndViewRelationValidation
+  /** 关联父子表的完整过滤条件。 */
   expression: TableAndViewRelationExpression
 }>
 
@@ -200,7 +206,19 @@ export function useTableAndViewRelation(options: TableAndViewRelationOptions) {
     }, '关系已删除')
   }
   return {
-    beginRelationCreate, beginRelationEdit, onRelationPeerChange, switchRelationRole, cancelRelationDialog, saveRelationDialog,
+    /** 按当前表建立新关系草稿。 */
+    beginRelationCreate,
+      /** 从目标关系记录进入编辑。 */
+      beginRelationEdit,
+      /** 选择另一端表后更新可用字段。 */
+      onRelationPeerChange,
+      /** 切换当前表作为关系父方或子方的身份。 */
+      switchRelationRole,
+      /** 放弃未提交的关系编辑。 */
+      cancelRelationDialog,
+      /** 提交本次核验过的关系修改。 */
+      saveRelationDialog,
+    /** 按选中的原关系键提交移除。 */
     deleteSelectedRelation,
   }
 }

@@ -99,10 +99,15 @@ export async function resolveDatabaseCatalogScenarioId(input: ResolveDatabaseCat
 
 /** loadCatalog 统一确认 DataSpace 身份；预检值只能与当前页面目标相同。 */
 export type ResolveDatabaseCatalogDataSpaceIdInput = Readonly<{
+  /** 提供目录设计数据的数据空间。 */
   dataSpace: DataSpaceApi
+  /** 解析目标时优先核对的场景标识。 */
   preferredScenarioId: string
+  /** 用于核对场景适用性的元数据名称。 */
   metaNames: readonly string[]
+  /** 限定资源装配或本次目录读取的选项。 */
   options: DatabaseCatalogLoadOptions
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent: () => void
 }>
 

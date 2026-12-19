@@ -83,33 +83,53 @@ readonly session: ProjectSession
     })
   }
 
+  /** 区分尚未装载蓝图与已加载的空树。 */
   get hasLoadedBlueprint(): boolean { return this.design.rootNode !== null }
+  /** 标明该对象代表项目蓝图。 */
   get family(): 'project' { return 'project' }
+  /** 识别同一对象的不同修订，防止过期结果覆盖新内容。 */
   get revision(): number { return this.revisionCounter }
   /** 项目唯一标识，作为工作区存储锚点。 */
   get projectId(): string { return this.design.projectId }
+  /** 当前应用蓝图的项目标识。 */
   get id(): string { return this.projectId }
+  /** 项目或节点在来源记录中的名称。 */
   get name(): string { return this.design.name }
+  /** 供导航或项目摘要展示的标题。 */
   get title(): string { return this.design.name }
+  /** 区分应用所属的项目类型。 */
   get projectType(): string { return this.design.projectType }
+  /** 显示该入口时采用的图标引用。 */
   get icon(): string | undefined { return this.design.icon }
+  /** 供设计与策划读取的文字说明。 */
   get description(): string { return this.design.description }
+  /** 指定应用首页节点的蓝图标识。 */
   get homeNodeId(): string | undefined { return this.design.homeNodeId }
+  /** 按首页引用解析得到的节点。 */
   get homeNode(): ProjectBlueprintNode | null { return this.design.homeNode }
+  /** 作为树遍历起点的根节点。 */
   get rootNode(): ProjectBlueprintNode | null { return this.design.rootNode }
+  /** 项目在同级目录中的展示次序。 */
   get order(): number { return this.design.order }
+  /** 当前项目首次建立的时间。 */
   get createdAt(): string | undefined { return this.design.createdAt }
+  /** 项目最近更新的时间。 */
   get updatedAt(): string | undefined { return this.design.updatedAt }
+  /** 描述应用基本信息的项目记录。 */
   get projectInfo(): ProjectInfo { return this.design.projectInfo }
 
   /** 项目蓝图根 DTO，含子节点树与输出布局元数据。
    *
    */
   get blueprintTree(): ProjectBlueprintTreeData { return this.design.blueprintTree }
+  /** 本次编辑持有的蓝图草稿。 */
   get blueprintDraft(): BlueprintNodeDraft | null { return this.session.blueprintDraft }
+  /** 指示是否正处于草稿编辑过程。 */
   get isBlueprintEditing(): boolean { return this.session.isBlueprintEditing }
+  /** 检查蓝图编辑是否仍有待保存内容。 */
   get blueprintDirty(): boolean { return this.session.blueprintDirty }
 
+/** 订阅本实例的变更通知。 */
 subscribe(listener: ProjectBlueprintEventListener): () => void {
     this.listeners.add(listener)
     return () => {
@@ -129,8 +149,10 @@ getChildNodes(nodeId?: string): ProjectBlueprintNode[] { return this.design.getC
   get activePage(): PageTool | null {
     return this.getActivePage()
   }
+/** 按蓝图结构遍历节点。 */
 forEachNode(callback: (node: ProjectBlueprintNode) => void): void { this.design.forEachNode(callback) }
 
+  /** 采用新的项目记录更新应用信息。 */
   replaceProjectInfo(project: ProjectInfoInput): ProjectInfo {
     // 根节点未提供材料时，项目资料才是策划输入。每次有效变化均使旧审批失效，但不产生待保存的节点编辑。
     const previous = this.hasLoadedBlueprint && ('description' in project || 'planningAttachmentRef' in project)
@@ -160,8 +182,11 @@ forEachNode(callback: (node: ProjectBlueprintNode) => void): void { this.design.
     return root
   }
 
+/** 按蓝图标识查找节点。 */
 findNodeById(nodeId: string): ProjectBlueprintNode | null { return this.design.findNodeById(nodeId) }
+/** 按节点标识定位父级与同级位置。 */
 findNodeLocation(nodeId: string): ProjectBlueprintTreeNodeLocation | null { return this.design.findNodeLocation(nodeId) }
+/** 按工具标识定位已关联的页面工具。 */
 findPageTool(pageId: string): PageTool | null {
     return this.design.findPageTool(pageId)
   }
@@ -172,6 +197,7 @@ findPageTool(pageId: string): PageTool | null {
    * @param pageId 目标配置页 pageId，必须来自输入。
    */
   openPageDesign(pageId: string): PageTool { return this.design.openPageDesign(pageId) }
+/** 结束指定页面的设计会话。 */
 closePageDesign(pageId: string): void { this.design.closePageDesign(pageId) }
 
   /**
@@ -300,12 +326,14 @@ closePageDesign(pageId: string): void { this.design.closePageDesign(pageId) }
     return result
   }
 
+/** 在根层插入模块节点。 */
 addRootModule(createId: () => string): ProjectBlueprintTreeNodeData {
     const node = this.design.addRootModule(createId)
     this.session.markBlueprintDirty('root')
     this.emitBlueprintChanged({ scope: 'root', nodeId: node.nodeId })
     return node
   }
+/** 在指定父节点下建立页面。 */
 addChildPage(createId: () => string, parent?: ProjectBlueprintTreeNodeData | null): ProjectBlueprintTreeNodeData {
     const node = this.design.addChildPage(createId, parent ?? null)
     this.session.markBlueprintDirty('root')
@@ -320,9 +348,12 @@ removeNode(nodeId: string): ProjectBlueprintTreeNodeData | null {
     this.emitBlueprintChanged({ scope: 'root', nodeId })
     return removed
   }
+/** 按当前蓝图重新解析导航引用。 */
 refreshNavRefs(): void { this.design.refreshNavRefs() }
+/** 导出保留父子关系的蓝图树。 */
 toTree(): ProjectBlueprintTreeNodeData[] { return this.design.toTree() }
 
+/** 用已装载的完整蓝图更新节点树。 */
 replaceBlueprintTree(
     root: ProjectBlueprintTreeData,
     options: { selectedNodeId?: string | null; dirty?: boolean } = {},
@@ -343,6 +374,7 @@ replaceBlueprintTree(
     return result
   }
 
+/** 更新设计会话当前定位的节点。 */
 selectNode(nodeId: string | null): void {
     this.session.setSelectedNodeId(nodeId)
     this.session.setBlueprintDraft(null)
@@ -377,21 +409,25 @@ getActivePage(): PageTool | null {
     return this.design.findPageTool(activePageId)
   }
 
+/** 建立本次蓝图编辑使用的草稿。 */
 beginBlueprintDraft(): BlueprintNodeDraft {
     const node = this.requireSelectedNode('未选中蓝图节点，无法开始蓝图编辑')
     return this.session.beginBlueprintDraft(createBlueprintNodeDraft(node))
   }
 
+/** 丢弃尚未提交的蓝图修改。 */
 discardBlueprintDraft(): void {
     this.session.discardBlueprintDraft()
     this.emitBlueprintChanged({ scope: 'node' })
   }
 
+/** 清除已确认的蓝图变更标记。 */
 markBlueprintClean(scope: 'root' | 'node' = 'node'): void {
     this.session.markBlueprintClean()
     this.emitBlueprintChanged({ scope })
   }
 
+/** 对指定节点应用已核对的编辑内容。 */
 applyBlueprintNodeEdit(draft: BlueprintNodeDraft): BlueprintNodeDraftApplyResult {
     const selected = this.requireSelectedNode('未选中蓝图节点，无法编辑蓝图属性')
     if (selected.nodeId !== draft.node.nodeId) {
@@ -448,10 +484,12 @@ getNodeTree(): SparkNodeTreeModel | null {
     await page.editNodeTree(run)
   }
 
+/** 登记页面工具文件的内容变化。 */
 markPageFileChanged(pageId: string, fileName: PageToolFileName): void {
     this.emitPageFileChanged(pageId, fileName)
   }
 
+/** 同步页面工具的加载状态。 */
 markPageLoadedChanged(pageId: string, loaded: boolean): void {
     const page = this.design.findPageTool(pageId)
     if (page) {
@@ -491,6 +529,7 @@ markPageLoadedChanged(pageId: string, loaded: boolean): void {
     }
   }
 
+/** 读取当前设计页面的摘要。 */
 readActivePageProjection(): ProjectActivePageProjection {
     const activePage = this.getActivePage()
     const pageId = activePage?.pageId ?? ''
@@ -515,6 +554,7 @@ readActivePageProjection(): ProjectActivePageProjection {
     }
   }
 
+/** 汇总项目与页面未保存内容的状态。 */
 readDirtyProjection(): ProjectDirtyProjection {
     const activePage = this.getActivePage()
     const dirtyFiles = new Set<PageToolFileName>()

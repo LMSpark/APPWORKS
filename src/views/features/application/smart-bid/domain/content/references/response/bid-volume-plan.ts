@@ -8,13 +8,39 @@ import {snapshotReferenceIdentity as identity} from '../snapshot-reference-value
 import {validateContentTreeStructure,type ContentStructureNode} from '../../../content-tree-structure'
 
 /** 分册策划对应的项目及固定基线。 */
-type Scope=Readonly<{projectId:string;baselineId:string}>
+type Scope=Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 锁定本次引用、比较和审查所依据的业务基线。 */
+    baselineId:string
+  }>
 /** 关联应交义务、实际交付位置与披露引用的目标。 */
-type Destination=Readonly<{obligationRef:string;targetRef:string;disclosureRefs:readonly string[]}>&(
- Readonly<{kind:'DOCUMENT';documentId:string}>|Readonly<{kind:'INDEPENDENT'}>
+type Destination=Readonly<{
+  /** 定位具体需要履行的原要求。 */
+  obligationRef:string;
+  /** 关联本次处理所针对的具体对象。 */
+  targetRef:string;
+  /** 列出本次涉及的实际披露记录。 */
+  disclosureRefs:readonly string[]
+}>&(
+ Readonly<{
+   /** 区分本次判断所依据的业务对象类型。 */
+   kind:'DOCUMENT';documentId:string}>|Readonly<{
+   /** 区分本次判断所依据的业务对象类型。 */
+   kind:'INDEPENDENT'
+ }>
 )
 /** 约束交付类型、必交性和披露范围的义务。 */
-type Obligation=Readonly<{obligationRef:string;kind:Destination['kind'];required:boolean;allowedDisclosureRefs:readonly string[]}>
+type Obligation=Readonly<{
+  /** 定位具体需要履行的原要求。 */
+  obligationRef:string;
+  /** 区分本次判断所依据的业务对象类型。 */
+  kind:Destination['kind'];
+  /** 标记当前交付或填写项是否必须提供。 */
+  required:boolean;
+  /** 当前授权范围明确覆盖的披露引用。 */
+  allowedDisclosureRefs:readonly string[]
+}>
 
 /** 策划可先固定新册ID；实际树结构仍须在首次采用时核归属。 */
 export function prepareBidVolumePlan(input:Scope&Readonly<{destinations:readonly Destination[]}>,source:Scope&Readonly<{

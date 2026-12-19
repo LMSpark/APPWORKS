@@ -15,10 +15,15 @@ import { DataSetSaveVerificationDelegate } from './dataset-save-verification-del
 
 /** 单 DataSet 保存协调委托。 */
 export class DataSetSaveDelegate {
+  /** 解析并约束本次请求的目标范围。 */
   readonly scope: DataSetSaveScopeDelegate
+  /** 追踪原批次各阶段执行与核验状态的保存日志。 */
   readonly journal: DataSetSaveJournalDelegate
+  /** 核验原批次的提交结果与保存日志。 */
   readonly verification: DataSetSaveVerificationDelegate
+  /** 负责组织同一事务范围内的保存操作。 */
   readonly transaction: DataSetSaveTransactionDelegate
+  /** 按计划调度各阶段的实际写入。 */
   readonly execution: DataSetSaveExecutionDelegate
 
   /** @param host 本 DataSet 的窄宿主。 */

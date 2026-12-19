@@ -15,25 +15,41 @@ export type SourceInputStatus = 'idle' | 'pending' | 'unsubmitted' | 'unknown' |
 
 /** 核验参数编辑上下文并通知实际分派。 */
 export type SourceInputLifecycle = Readonly<{
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent(): void
+  /** 记录请求已实际发出，供后续区分未提交与结果未知。 */
   onDispatch(): void
+  /** 检查目标和编辑会话当前仍允许修改。 */
   assertEditable?(): void
+  /** 重新读取当前目标的元数据目录。 */
   refreshDirectory?(): Promise<void>
 }>
 
 /** 关联正式入参视图与取值函数编辑范围。 */
 export type SourceInputHost = {
+  /** 在所属模型内定位目标字段的标识。 */
   readonly fieldId: string
+  /** 持有当前查询与编辑状态的视图实例。 */
   readonly view: DataView
+  /** 保留本次元数据查询的身份与权限信息。 */
   readonly queryContext: string
+  /** 定位正式模型，独立于显示名和场景内表键。 */
   readonly modelId: string
+  /** 在当前设计范围内识别模型、字段或来源的名称。 */
   readonly name: string
+  /** 捕获修改前的值，供比较后续变更与回读结果。 */
   baseline: unknown
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   readonly dataSet: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   readonly targetId: string
+  /** 在目标表内精确定位命名视图。 */
   readonly viewId: 'default' | 'sourceInputFields'
+  /** 本项编辑持有的草稿、提交与核验进度。 */
   flow: {status: SourceInputStatus}
+  /** 待恢复的原始变更与目标集合。 */
   recoveryCapture?: DataSpaceDefinitionCaptureBatch
+  /** 跟踪本次编辑的有效期与释放状态。 */
   lifecycle: SourceInputLifecycle
 }
 
@@ -41,10 +57,15 @@ const hostByHandle = new WeakMap<SourceInputHandle, SourceInputHost>()
 
 /** 用原元数据集和空间键建立来源入参编辑上下文。 */
 export type SourceInputHostInput = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 在所属模型内定位目标字段的标识。 */
   fieldId: string
+  /** 跟踪本次编辑的有效期与释放状态。 */
   lifecycle: SourceInputLifecycle
+  /** 在目标表内精确定位命名视图。 */
   viewId?: 'default' | 'sourceInputFields'
 }>
 
@@ -140,9 +161,13 @@ export function sourceInputRead(host: SourceInputHost) {
 
 /** 在目标空间核对指定参数名与待保存的取值配置。 */
 export type SourceInputValidateValueInput = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 在当前设计范围内识别模型、字段或来源的名称。 */
   name: string
+  /** 按当前字段约束处理的输入值。 */
   value: unknown
 }>
 
@@ -316,15 +341,25 @@ export function sourceInputPrepareReloadBatch(owners: readonly SourceInputHandle
 
 /** 提供来源入参编辑状态、回执检查和提交核验入口。 */
 export type SourceInputHandle = {
+  /** 读取当前编辑尝试的进度和核验状态。 */
   getState(): ReturnType<typeof sourceInputGetState>
+  /** 检查保存回执是否无法匹配原提交。 */
   hasInvalidReceipt(): boolean
+  /** 取得恢复原提交所需的变更快照。 */
   getRecoveryCapture(): DataSpaceDefinitionCaptureBatch | undefined
+  /** 读取当前绑定的来源输入。 */
   read(): ReturnType<typeof sourceInputRead>
+  /** 将编辑内容加入当前待提交范围。 */
   stage(value: string): void
+  /** 放弃当前尚未提交的本地修改。 */
   discard(): void
+  /** 仅提交本次编辑捕获的变更，结果不明时保留原尝试。 */
   save(): Promise<void>
+  /** 检查输入编辑是否仍归目标模型。 */
   belongsTo(modelId: string, viewId: 'default' | 'sourceInputFields'): boolean
+  /** 核对工作区中尚未完成的定义变更。 */
   assertWorkspaceChanges(): void
+  /** 按当前目标重新载入输入配置。 */
   reload(discardPending: boolean): Promise<void>
 }
 

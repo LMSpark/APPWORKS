@@ -9,18 +9,33 @@ import type {RevisionRequirementPin} from './revision-requirement-pins'
 
 /** 要求选版变化前后的对应成员，允许单侧新增或撤下。 */
 type RequirementChange =
- | Readonly<{previous:BaselineRequirementMember;current:BaselineRequirementMember|null}>
- | Readonly<{previous:null;current:BaselineRequirementMember}>
+ | Readonly<{
+   /** 用于对比的上一份已知记录。 */
+   previous:BaselineRequirementMember;
+   /** 作为差异比较基准的当前生效内容。 */
+   current:BaselineRequirementMember|null
+ }>
+ | Readonly<{
+   /** 用于对比的上一份已知记录。 */
+   previous:null;
+   /** 作为差异比较基准的当前生效内容。 */
+   current:BaselineRequirementMember
+ }>
 
 /** 提供原要求变更集合及其来源有效性检查。 */
 type RequirementChangeEvidence = Readonly<{
+ /** 按目标列出的内容改动明细。 */
  changes:readonly RequirementChange[]
+ /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
  assertCurrent:()=>void
 }>
 /** 限定原修订与章节挂接清单的可复核依据。 */
 type ChapterPinEvidence = Readonly<{
+ /** 定位本次明确采用的修订，不能按最近更新时间替换。 */
  revisionId:string
+ /** 本次操作明确锁定的引用及版本。 */
  pins:readonly RevisionRequirementPin[]
+ /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
  assertCurrent:()=>void
 }>
 

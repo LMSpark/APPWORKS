@@ -102,6 +102,7 @@ function defaultView(model: Awaited<ReturnType<typeof lowcodeApi.dataSpace.desig
 
 /** 库→表/视图只读专题：装配 DataSet 并 bind runtime query owner；页面只消费 spark-data。 */
 export class LowcodeDatabaseTableView {
+  /** 按当前执行域装载可读取的资源目录。 */
   public static async loadCatalog(scenarioId: string, options: DatabaseCatalogLoadOptions = {}): Promise<DataSet> {
     if (!scenarioId.trim()) throw new Error('表和视图管理入口缺少导航绑定的数据空间 ID（Base_DataSet.rowid）')
     const {dataSpace, runtime, assertCurrent, readScope} = readDatabaseCatalogScope()

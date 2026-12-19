@@ -38,9 +38,9 @@
 
 | WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
 | --- | --- | --- | --- | --- | --- | --- |
-| [04-02-01](#04-02-01) 运行输入与视图接收 | [FR-C01](../../docs/architecture/appworks-functional-requirements.md#fr-c01) 入口与调用身份 <a id="fr-c01"></a> | 可追 | [runtime-call.ts 18](../../packages/spark-project-model/src/page/runtime-call.ts#L18)、[runtime-page.ts 371](../../packages/spark-project-model/src/page/runtime-page.ts#L371-L418)、[application-scope.ts 53](../../src/platform-adapters/application-access/application-scope.ts#L53) | 调用代次、显式视图和入口场景参数有对应实现 | 同页双节点分别验证固定参数、缺失、空值、零、可选视图与静态零请求，销毁后拒绝旧回调 | — |
-| [04-02-02](#04-02-02) 页面与组件组织 | 策划补充 | 可追 | [SparkPageRenderer.vue 361](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L361)、[register-renderers.ts 247](../../packages/spark-component/src/components/register-renderers.ts#L247-L253)、[data-view-key.ts 230](../../packages/spark-data/src/core/data-view-key.ts#L230) | 页面装载使用组件登记，绑定键单独解析 | 核标准表格、表单和字段子组件只消费当前实例的命名视图，缺失与歧义必须报错 | — |
-| [04-02-03](#04-02-03) 数据查询与展示 | [NFR-02](../../docs/architecture/appworks-functional-requirements.md#nfr-02) 响应与一致性 <a id="nfr-02"></a> | 可追 | [data-view.ts 1915](../../packages/spark-data/src/data-view/data-view.ts#L1915-L1916)、[cascade-delegate.ts 97](../../packages/spark-data/src/strategies/cascade/cascade-delegate.ts#L97)、[RendererTable.vue 16](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L16) | 视图刷新、级联监听和表格行读取可追踪 | 乱序返回、分页和撤权后不得残留上次行或权限，空、无权、未完成分别显示 | — |
+| [04-02-01](#04-02-01) 运行输入与视图接收 | [FR-C01](../../docs/architecture/appworks-functional-requirements.md#fr-c01) 入口与调用身份 <a id="fr-c01"></a> | 可追 | [runtime-call.ts 18](../../packages/spark-project-model/src/page/runtime-call.ts#L18)、[runtime-page.ts 404](../../packages/spark-project-model/src/page/runtime-page.ts#L404-L452)、[application-scope.ts 56](../../src/platform-adapters/application-access/application-scope.ts#L56) | 调用代次、显式视图和入口场景参数有对应实现 | 同页双节点分别验证固定参数、缺失、空值、零、可选视图与静态零请求，销毁后拒绝旧回调 | — |
+| [04-02-02](#04-02-02) 页面与组件组织 | 策划补充 | 可追 | [SparkPageRenderer.vue 380](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L380)、[register-renderers.ts 247](../../packages/spark-component/src/components/register-renderers.ts#L247-L253)、[data-view-key.ts 230](../../packages/spark-data/src/core/data-view-key.ts#L230) | 页面装载使用组件登记，绑定键单独解析 | 核标准表格、表单和字段子组件只消费当前实例的命名视图，缺失与歧义必须报错 | — |
+| [04-02-03](#04-02-03) 数据查询与展示 | [NFR-02](../../docs/architecture/appworks-functional-requirements.md#nfr-02) 响应与一致性 <a id="nfr-02"></a> | 可追 | [data-view.ts 1915](../../packages/spark-data/src/data-view/data-view.ts#L1915-L1916)、[cascade-delegate.ts 98](../../packages/spark-data/src/strategies/cascade/cascade-delegate.ts#L98)、[RendererTable.vue 16](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L16) | 视图刷新、级联监听和表格行读取可追踪 | 乱序返回、分页和撤权后不得残留上次行或权限，空、无权、未完成分别显示 | — |
 
 ## 验收标准
 
@@ -54,13 +54,13 @@
 
 2026-12-16 第 705 批（04-02-02，本地验证）。[标准表单异步校验](../../packages/spark-component/src/components/containers/data-views/RendererForm/zero-code.ts#L64)期间跟踪视图、原生表单和镜像原行身份。任一切换后再恢复，原校验结果失效，新校验独立执行。结束时移除监听。[包内三种往返](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L223)在改前均误报成功，改后均拒绝旧结果。[同键同值工单挂载](../../tests/ui/renderer/renderer-form-detail.test.ts#L1121)覆盖两个命名视图往返、延迟回调及重验，改前后均通过。校验结果不授予保存权限。
 
-2026-12-15 第 465 批（本地）。[流程引用](../../src/platform-adapters/resources/system/workflow/manage/flow-runtime-client.ts#L31)统一核实例、模型和可选步骤，拒绝重复值、同时出现的别名及非字符串，保留单个旧名称与原有空步骤兼容。[路由反例](../../tests/runtime/page/structured-config/workflow/flow-run-detail/flow-runtime-route.test.ts#L43)覆盖解析及两个入口构造。[办理页挂载](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L1061)核重复实例不读业务行，纠正后重新加载。
+2026-12-15 第 465 批（本地）。[流程引用](../../src/platform-adapters/resources/system/workflow/manage/flow-runtime-client.ts#L33)统一核实例、模型和可选步骤，拒绝重复值、同时出现的别名及非字符串，保留单个旧名称与原有空步骤兼容。[路由反例](../../tests/runtime/page/structured-config/workflow/flow-run-detail/flow-runtime-route.test.ts#L43)覆盖解析及两个入口构造。[办理页挂载](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L1061)核重复实例不读业务行，纠正后重新加载。
 
 2026-12-15 第 464 批（本地）。[声明式动作跳转](../../packages/spark-component/src/page/services/providePageRuntimeServices.ts#L57)核原目标完整路径、重定向和原生页身份后才允许续办。[原行传参](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L1100)核当前行 1、触发行 42，含分隔符字段作为单值接收，固定参数冲突与重定向到 1 均停止成功提示。路由接收不证明后页业务重查。
 
 2026-12-15 第 463 批（本地）。[配置路由进入原生页](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L1079)保留本次 0 和 false，拒绝缺失、改写、同值或异值重复的固定参数及重复身份标记。[主场景准入](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L961)将模块加载移至用例外。仅验路由和实例，组件动作与实服另核。
 
-2026-12-15 第 462 批（本地）。[页面身份解析](../../packages/spark-app/src/router/system-page-identity/system-page-identity-resolver.ts#L202)刷新和读取旧路由时重新匹配全部同路径候选。新增入口导致并列或改选时要求重新选择，显式指定原入口且参数有效或新增入口不匹配时仍可用。[四项复验](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L1046)覆盖当前节点和旧快照。
+2026-12-15 第 462 批（本地）。[页面身份解析](../../packages/spark-app/src/router/system-page-identity/system-page-identity-resolver.ts#L221)刷新和读取旧路由时重新匹配全部同路径候选。新增入口导致并列或改选时要求重新选择，显式指定原入口且参数有效或新增入口不匹配时仍可用。[四项复验](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L1046)覆盖当前节点和旧快照。
 
 2026-12-15 第 461 批（本地）。[企业流程办理入口](../../src/views/features/workflow/flow-runtime/run-page/ui/flow-run-page.vue#L52)在创建工具时固定路由快照，路径参数和查询参数独立复制。待核期间保留原实例，地址变化不得把新记录的参数交给原配置渲染器。[切换受阻反例](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L342)固定原办理记录、原核验入口及禁止新操作。此项覆盖原生宿主嵌入配置工具，跨页工单仍须另验。
 
@@ -68,13 +68,13 @@
 
 2026-12-15 第 459 批（生产构建）。[原生页面构建清单](../../tools/vite-plugin-vue-page-build.ts#L15)从同一登记解析页面路径、作用域、源码和产物脚本，随构建输出 dist/vue-page-build.json。按 pages[].fileName 关联 assets 的 SHA-256。对 schemaVersion、pages、assets 依次紧凑 JSON 编码后计算 buildSha256，涵盖共享脚本、Worker 及样式。[反例](../../tests/scripts/vite-plugin-vue-page-build.test.ts#L13)核缺源、重复、同源多入口和共享依赖改变。配置页仍核原发布清单，Vue 页需另核部署实际文件与适用入口，不能用本地构建代签企业启用。
 
-2026-12-15 第 458 批（本地）。[原生工作来源](../../src/platform-adapters/data-space/runtime.ts#L470)保留入口守卫和来源，执行原守卫前后核对应用、节点、路径、主场景及来源版本。文件读取期间复用调用或替换守卫即停止，不让新守卫接管旧实例。[八种变化](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L1463)均未读取正式模型元数据或发出业务请求。工作文件通过身份校验不证明原生页已正式发布。
+2026-12-15 第 458 批（本地）。[原生工作来源](../../src/platform-adapters/data-space/runtime.ts#L491)保留入口守卫和来源，执行原守卫前后核对应用、节点、路径、主场景及来源版本。文件读取期间复用调用或替换守卫即停止，不让新守卫接管旧实例。[八种变化](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L1463)均未读取正式模型元数据或发出业务请求。工作文件通过身份校验不证明原生页已正式发布。
 
 2026-12-15 第 414 批（04-02-03，本地验证）。[六类容器共享状态栏](../../packages/spark-component/src/components/containers/data-views/DataViewMetaBar.vue#L97)在读取失败、拒读或查询失效时撤下计数、选区与汇总，读写失败可同时反馈。单独保存失败保留有效查询。分页未报告总数时仍显示页码与页容量。[失败与恢复](../../tests/ui/renderer/data-view-errors.test.ts#L107)验证恢复、非分页和已报告零条。未据此签收实服权限或跨企业运行。
 
 2026-12-15 第 413 批（04-02-02，本地验证）。[表单脚本赋值](../../packages/spark-component/src/components/containers/data-views/RendererForm/zero-code.ts#L106)按原视图原行及字段写许可更新草稿。[拒写](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L195)覆盖同键副本及无许可行。[挂载验证](../../tests/ui/renderer/renderer-form-detail.test.ts#L1073)固定 K 时游标移到 L，改动只进入 K，切回后同视图详情可见，另一命名视图同键未变。丢弃后恢复，重查后旧固定行拒写。
 
-2026-12-14 第 390 批（本地验证）。预览、发布和正式运行在[页面装配](../../packages/spark-project-model/src/page/runtime-page.ts#L410)统一核对显式、继承和动作字段；[失效首页](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L483)在接管前释放。保留动态模型仅有系统键时的延迟判定。[JSON 数组项](../../packages/spark-data/src/tests/node-tree/row-bindings.test.ts#L78)不继承外层行字段，外层字段和显式视图仍校验。静态检查升至 v2。实服待验。
+2026-12-14 第 390 批（本地验证）。预览、发布和正式运行在[页面装配](../../packages/spark-project-model/src/page/runtime-page.ts#L444)统一核对显式、继承和动作字段；[失效首页](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L483)在接管前释放。保留动态模型仅有系统键时的延迟判定。[JSON 数组项](../../packages/spark-data/src/tests/node-tree/row-bindings.test.ts#L78)不继承外层行字段，外层字段和显式视图仍校验。静态检查升至 v2。实服待验。
 
 用两个节点打开同一页，再以 A、B 打开同一节点。核固定参数、实际绑定、字段状态和交给分派页的正式引用。
 

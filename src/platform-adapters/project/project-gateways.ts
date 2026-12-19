@@ -18,8 +18,11 @@ import { readScopedRuntimeFile } from './scoped-file-read'
 
 /** 固定应用工作区的工具、场景、蓝图与引用 IO；运行时仍核对当前请求 scope。 */
 export type LowcodeProjectGateways = Readonly<{
+  /** 本次登记所持有的项目蓝图实例。 */
   blueprint: ProjectModel.ProjectBlueprintGateway
+  /** 读取其他项目中可引用的页面摘要。 */
   projectReferences: ProjectModel.ProjectReferenceGateway
+  /** 装配共享场景文件的读写能力。 */
   scenarioViews: NonNullable<ProjectModel.ProjectWorkspaceOptions['scenarioViews']>
 }>
 

@@ -9,7 +9,12 @@ import type {DataViewFilterFunctionContext} from '@spark-appworks/spark-data'
 import {useFieldOptions} from './useFieldOptions'
 
 /** 可选的输入参数视图键与已有函数上下文。按当前视图可读范围补充候选。 */
-type Input=Readonly<{inputParameterDataViewKey?:string|undefined;functionContext?:DataViewFilterFunctionContext|undefined}>
+type Input=Readonly<{
+  /** 解析函数输入参数所使用的视图地址。 */
+  inputParameterDataViewKey?:string|undefined;
+  /** 为取值函数提供字段和参数候选。 */
+  functionContext?:DataViewFilterFunctionContext|undefined
+}>
 /** 精确值去重，已绑定视图的标题及禁用状态优先；未声明视图时保持原显式目录。 */
 export function useInputParameterFunctionContext(props:Input){
  const options=useFieldOptions({get optionDataViewKey(){return props.inputParameterDataViewKey}})

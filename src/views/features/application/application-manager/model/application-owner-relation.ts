@@ -9,7 +9,12 @@ import {withQueryView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 
 /** 区分负责人关系原键与其指向的人员引用，人员值由后续流程核验。 */
-export type ApplicationOwnerRelation = Readonly<{id: string | number; person: unknown}>
+export type ApplicationOwnerRelation = Readonly<{
+  /** 在原视图定位当前记录的正式键。 */
+  id: string | number;
+  /** 当前负责人关系所指向的人员记录。 */
+  person: unknown
+}>
 
 const ROLE = 'RoleIdField', CATEGORY = 'CategoryID', PERSON = 'UserIdField'
 

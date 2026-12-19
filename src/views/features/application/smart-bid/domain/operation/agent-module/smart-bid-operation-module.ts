@@ -11,19 +11,29 @@ import {resolveSmartBidModel} from './smart-bid-model-resolver'
 
 /** 同次 Agent turn 固定的业务动作输入。 */
 export type SmartBidOperationCommand=Readonly<{
+ /** 关联本轮操作及返回结果的标识。 */
  operationId:string
+ /** 定位原始业务登记的标识。 */
  registrationId:string
+ /** 区分同一业务模块中并行办理的实例。 */
  businessInstanceId:string
+ /** 将处理结果限定在发起任务的运行实例。 */
  runtimeInstanceId:string
+ /** 用于关联本次请求、回执和独立复核的正式键。 */
  requestKey:string
+ /** 本次任务提供给智能助手的业务指令。 */
  prompt:string
+ /** 任务声明接收的实际输入。 */
  inputs:JsonParams
 }>
 
 /** 当前 PageRuntime owner 的一次权威执行结果；具体 owner 再补行、文件或命令回执。 */
 export type SmartBidOperationResult=Readonly<{
+ /** 关联本轮操作及返回结果的标识。 */
  operationId:string
+ /** 用于关联本次请求、回执和独立复核的正式键。 */
  requestKey:string
+ /** 记录该项核验或处理的实际结论。 */
  outcome:JsonValue
 }>
 

@@ -171,6 +171,7 @@ function normalizeLowcodeNavigationAuthorization(value: unknown): LowcodeNavigat
 /** Bind the existing host HTTP client; the owning DataView fences both sides of the request. */
 export function createNavigationAuthorizationReader(http: HttpClientBase) {
   return {
+    /** 按当前用户与执行域读取正式入口授权。 */
     async readNavigationAuthorization(projectId: string, beginNodeId: string): Promise<LowcodeNavigationAuthorizationEvidence> {
       const normalizedProjectId = projectId.trim()
       const normalizedBeginNodeId = beginNodeId.trim()

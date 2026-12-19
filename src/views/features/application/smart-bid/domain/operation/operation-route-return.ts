@@ -12,11 +12,32 @@ import type {verifyOriginalOperationRouteDispatch} from './operation-route-dispa
 
 /** 项目内一次运行试次的请求身份、目标摘要及配置版本锁。 */
 type Scope=Readonly<{
- runId:string;attemptRef:string;requestKey:string;projectId:string;targetDigest:string;configurationLockHash:string
+ /** 关联同一轮执行与结果的标识。 */
+ runId:string;
+   /** 按原始尝试关联请求、回执和后续核验。 */
+   attemptRef:string;
+   /** 用于关联本次请求、回执和独立复核的正式键。 */
+   requestKey:string;
+   /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+   projectId:string;
+     /** 本轮处理目标相对原记录的核对摘要。 */
+     targetDigest:string;
+     /** 用于判定任务配置在执行期间是否变化的摘要。 */
+     configurationLockHash:string
 }>
 /** 原试次返回凭据，仅完整状态可以提供待核路线输出。 */
-type Receipt=Scope&Readonly<{receiptRef:string;assertCurrent:()=>void}>&(
- Readonly<{state:'COMPLETE';output:unknown}>|Readonly<{state:'PARTIAL'|'FAILED'|'UNKNOWN'}>
+type Receipt=Scope&Readonly<{
+  /** 关联本次提交取得的正式回执。 */
+  receiptRef:string;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>&(
+ Readonly<{
+   /** 本次业务处理所处的阶段。 */
+   state:'COMPLETE';output:unknown}>|Readonly<{
+   /** 本次业务处理所处的阶段。 */
+   state:'PARTIAL'|'FAILED'|'UNKNOWN'
+ }>
 )
 const fields=['runId','attemptRef','requestKey','projectId','targetDigest','configurationLockHash'] as const
 /** 实发目录缺失或路线引用超出实发目录时的候选拒收原因。 */

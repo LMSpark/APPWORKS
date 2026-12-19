@@ -9,7 +9,12 @@ import {LowcodeDataSpaceModelSourceReader} from '@/platform-adapters/data-space/
 import {buildWorkflowOperationOutput,workflowOperationOutputTarget} from './operation-output'
 
 /** 操作模型与字段投影输入，附原数据集和有效性检查，物理列由本次查询补齐。 */
-type Input=Omit<Parameters<typeof buildWorkflowOperationOutput>[0],'physical'>&Readonly<{dataSet:DataSet;assertCurrent():void}>
+type Input=Omit<Parameters<typeof buildWorkflowOperationOutput>[0],'physical'>&Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
+  dataSet:DataSet;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent():void
+}>
 /** 返回正式模型字段ID的目录；来源查询期间及返回后继续使用同一首轮守卫。 */
 export async function resolveWorkflowOperationOutput(input:Input):Promise<Array<Record<string,unknown>>>{
  input.assertCurrent()

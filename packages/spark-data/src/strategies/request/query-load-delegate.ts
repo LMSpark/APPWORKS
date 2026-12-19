@@ -268,6 +268,7 @@ export class QueryLoadDelegate {
     }
   }
 
+  /** 按树模式构造查询参数。 */
   buildTreeModeParams(params?: QueryParams, treeMode?: 'flat' | 'nested'): QueryParams {
     return {
       ...(params ?? {}),

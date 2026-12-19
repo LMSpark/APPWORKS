@@ -9,14 +9,47 @@ import {snapshotReferenceIdentity as identity} from '../../references/snapshot-r
 import type {projectTenderFollowupNotices} from '../../references/followup/tender-followup-notice'
 
 /** 项目、标段、轮次、阶段及投标主体组成的结果范围。 */
-type Scope=Readonly<{projectId:string;lotId:string;roundId:string;stageId:string;subjectId:string}>
+type Scope=Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 区分同一项目不同标段的范围。 */
+    lotId:string;
+    /** 限定当前招投标业务所属的轮次。 */
+    roundId:string;
+    /** 标识项目内当前所处的业务阶段。 */
+    stageId:string;
+    /** 定位本次决定或责任所涉及的主体。 */
+    subjectId:string
+  }>
 /** 投标主体的资格、推荐及中标结果类别。 */
 type SubjectOutcome='QUALIFIED'|'DISQUALIFIED'|'RECOMMENDED'|'AWARDED'|'NOT_AWARDED'
 /** 主体结果或轮次终止的正式原件与更正引用。 */
 type Event=Omit<Scope,'subjectId'>&Readonly<{
- eventRef:string;issuerRef:string;documentVersionId:string;eventAt:string;knownAt:string
- supersedesRef:string|null;assertCurrent:()=>void
-}>&(Readonly<{subjectId:string;kind:SubjectOutcome}>|Readonly<{subjectId:null;kind:'ROUND_TERMINATED'}>)
+ /** 定位本次处理所关联的原始事件。 */
+ eventRef:string;
+   /** 指向原通知的签发方。 */
+   issuerRef:string;
+   /** 锁定本次材料所依据的文档版本。 */
+   documentVersionId:string;
+   /** 业务事件实际发生的时间。 */
+   eventAt:string;
+   /** 记录该事实何时已知，独立于业务生效时间。 */
+   knownAt:string
+ /** 指向本次正式取代的原记录。 */
+ supersedesRef:string|null;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
+}>&(Readonly<{
+  /** 定位本次决定或责任所涉及的主体。 */
+  subjectId:string;
+  /** 区分本次判断所依据的业务对象类型。 */
+  kind:SubjectOutcome
+}>|Readonly<{
+  /** 定位本次决定或责任所涉及的主体。 */
+  subjectId:null;
+  /** 区分本次判断所依据的业务对象类型。 */
+  kind:'ROUND_TERMINATED'
+}>)
 const time=(value:string)=>parseDecisionTime(value,'TENDER_OUTCOME_TIME')
 
 /** 仅按正式原件确定结果，公告日期或总价不用于反推递交事实。 */

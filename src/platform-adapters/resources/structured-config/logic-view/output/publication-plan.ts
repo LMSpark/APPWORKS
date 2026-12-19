@@ -9,7 +9,18 @@ import {empty, text} from '@/platform-adapters/resources/wire-value-shared'
 import {LowcodeDataSpaceSourceCatalog,type PageDataSpaceModelSourcePrepared} from '../../../../data-space/model-source/source-catalog'
 
 /** 正式Base_TblField的可发布成员；身份与所属viewId由原DataView承接。 */
-export type LogicViewOutputField=Readonly<{enname:string;cnname:string;description:string;DataType:string;IsPKey:number}>
+export type LogicViewOutputField=Readonly<{
+  /** 作为查询输出键的字段名称。 */
+  enname:string;
+  /** 面向使用者显示的字段中文名。 */
+  cnname:string;
+  /** 说明当前声明的业务用途。 */
+  description:string;
+  /** 声明逻辑视图输出值的类型。 */
+  DataType:string;
+  /** 标明输出字段是否参与主键。 */
+  IsPKey:number
+}>
 function flag(value:unknown,required=false):boolean{
  if(required&&(value===undefined||value===null||value===''))throw Error('输出标记必须明确声明0或1')
  if(value===1||value==='1'||value===true)return true

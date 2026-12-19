@@ -7,9 +7,17 @@
 import {snapshotReferenceIdentity as identity} from '../references/snapshot-reference-values'
 
 /** 独立读取的实包位置及成员内容摘要。 */
-type ObservedMember=Readonly<{position:string;fileHash:string}>
+type ObservedMember=Readonly<{
+  /** 定位目标在指定结构或交付清单中的位置。 */
+  position:string;
+  /** 核对目标文件内容是否发生变化的摘要。 */
+  fileHash:string
+}>
 /** 原清单或装封登记中的位置、版本及摘要。 */
-type RegisteredMember=ObservedMember&Readonly<{fileVersionId:string}>
+type RegisteredMember=ObservedMember&Readonly<{
+  /** 定位本次所依据的文件版本。 */
+  fileVersionId:string
+}>
 function index<T extends ObservedMember>(records:readonly T[]):Map<string,T>{
  const result=new Map<string,T>()
  for(const item of records){
@@ -38,5 +46,9 @@ export function compareSubmissionPackageMembers(input:Readonly<{
   return Object.freeze({position,expectedVersionId:planned?.fileVersionId??null,packedVersionId:sealed?.fileVersionId??null,
    expectedHash:planned?.fileHash??null,packedHash:sealed?.fileHash??null,observedHash:actual?.fileHash??null,issues:Object.freeze(issues)})
  })
- return Object.freeze({members:Object.freeze(members),membershipMatches:members.length>0&&members.every(item=>!item.issues.length)})
+ return Object.freeze({
+   /** 纳入本次交付或核验的成员集合。 */
+   members:Object.freeze(members),
+   /** 核实实际成员是否与锁定范围一致。 */
+   membershipMatches:members.length>0&&members.every(item=>!item.issues.length)})
 }

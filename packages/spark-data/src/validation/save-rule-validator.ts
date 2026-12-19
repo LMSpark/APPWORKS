@@ -10,26 +10,37 @@ import type { DataColumn, DataColumnOptionSource, DataRow } from '../types'
 
 /** 一条待提交行；fields 为相对原查询行的修改字段，新增行为全部输入字段。 */
 type SaveRuleRow = Readonly<{
+  /** 在本次操作范围内关联原行的键。 */
   id: string | number
+  /** 本项校验或处理所对应的行数据。 */
   row: DataRow
+  /** 标记该行是否为本批新建。 */
   created: boolean
+  /** 本次查询涉及的字段范围。 */
   fields: ReadonlySet<string>
 }>
 
 /** 规则作用的视图范围；label 形如 `表@视图`，用于统一错误格式。 */
 type SaveRuleScope = Readonly<{
+  /** 供界面显示的名称，与实际存储值分开。 */
   label: string
+  /** 本次处理涉及的列声明。 */
   columns: readonly DataColumn[]
+  /** 本次操作涉及的行集，分页时只代表已取得的范围。 */
   rows: readonly SaveRuleRow[]
 }>
 
 /** 同步规则输入；retained 是保存后本视图保留的全部已知行。 */
 type SaveRuleCheck = SaveRuleScope & Readonly<{
+  /** 本次保存规则校验所考虑的保留记录。 */
   retained: readonly DataRow[]
+  /** 限制本次规则可写入的字段。 */
   allowedFields?: ReadonlySet<string>
   /** 新增行由视图范围填充的归属字段，不受 allowedFields 限制。 */
   createdExemptFields: ReadonlySet<string>
+  /** 本次保存涉及的删除数量。 */
   deletes: number
+  /** 判定当前目标是否允许删除。 */
   allowDelete: boolean
 }>
 
@@ -38,10 +49,20 @@ type SaveRuleOptionQuery = {
   (source: DataColumnOptionSource, fields: readonly string[], context?: Record<string, unknown>): Promise<DataRow[]>}
 
 /** 异步规则输入，选项读取复用来源视图的正式查询。 */
-type SaveRuleReferenceCheck = SaveRuleScope & Readonly<{ query: SaveRuleOptionQuery }>
+type SaveRuleReferenceCheck = SaveRuleScope & Readonly<{
+  /** 按规则引用条件查询候选记录。 */
+  query: SaveRuleOptionQuery
+}>
 
 /** 保存前需写回本行的字段值。 */
-type SaveRuleWrite = Readonly<{ id: string | number; field: string; value: unknown }>
+type SaveRuleWrite = Readonly<{
+  /** 在本次操作范围内关联原行的键。 */
+  id: string | number;
+  /** 在所属行或字段配置中定位目标列。 */
+  field: string;
+  /** 按所属字段合同传递的原始值。 */
+  value: unknown
+}>
 
 const empty = (value: unknown): boolean => value === null || value === undefined || value === ''
 

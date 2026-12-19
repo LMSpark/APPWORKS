@@ -18,20 +18,35 @@ type QueryFieldAccessHost = Readonly<{
   readonly currentQueryResult: () => DataViewQueryResult | undefined
   /** 读取 `_resultStale`。 */
   readonly isResultStale: () => boolean
+  /** 判断父记录是否仍待新增确认。 */
   readonly queryParentPendingCreate: () => boolean
+  /** 取得本次实际用于构造行键的字段序列。 */
   readonly getEffectivePkFields: () => string[]
+  /** 区分本地配置数据与正式查询结果。 */
   readonly isLocalConfiguration: () => boolean
+  /** 取得当前视图直接提交或暂存的策略。 */
   readonly getCommitMode: () => CommitMode
+  /** 按列名取得目标表的字段声明。 */
   readonly getColumn: (name: string) => DataColumn | undefined
+  /** 读取当前模型的列定义。 */
   readonly getColumns: () => readonly DataColumn[]
+  /** 取得视图所属的表实例。 */
   readonly getDataTable: () => DataTable | null
+  /** 取得允许用于准备新行的字段。 */
   readonly getNewRowFields: () => readonly string[] | undefined
+  /** 取得表的主键定义。 */
   readonly getPrimaryKey: () => string
+  /** 取得当前视图已装载的记录。 */
   readonly getRows: () => DataRow[]
+  /** 按有效主键定义提取记录键。 */
   readonly getPkKey: (row: DataRow) => string | number | undefined
+  /** 按原行键在当前结果内定位记录。 */
   readonly getRowById: (id: string | number) => DataRow | null
+  /** 读取叠加编辑内容后的行。 */
   readonly getEditingRow: (id: string | number) => DataRow | null
+  /** 判断指定行是否为尚未确认的新增行。 */
   readonly isPendingCreate: (id: string | number) => boolean
+  /** 读取目标的删除许可。 */
   readonly getAllowDelete: () => boolean
   /** 读取 `#childCreateParents`。 */
   readonly getChildCreateParent: (id: string | number) => DataViewChildCreateProof | undefined
@@ -39,10 +54,13 @@ type QueryFieldAccessHost = Readonly<{
   readonly getQueryOriginalRow: (row: DataRow) => DataViewQueryRow | undefined
   /** 读取 `#computedQueryToken`。 */
   readonly getComputedQueryToken: () => object | undefined
+  /** 检查目标字段是否配置了计算规则。 */
   readonly isComputedConfigured: (field: string) => boolean
+  /** 读取计算列配置中的可见性约束。 */
   readonly configuredReadAccess: (row: DataRow, field: string, token: object) => boolean
   /** 读取 `#queryResultRefreshIdentity`。 */
   readonly getQueryResultRefreshIdentity: () => string | undefined
+  /** 定位本次刷新所对应的查询范围。 */
   readonly refreshIdentity: () => string
 }>
 
@@ -58,6 +76,7 @@ export class QueryFieldAccessDelegate {
   /** 从宿主读取本次查询和草稿身份，每次按目标字段或动作取得访问状态。 */
   constructor(private readonly host: QueryFieldAccessHost) {}
 
+  /** 取得新增行对应字段的访问约束。 */
   newRowFieldAccess(field: string): DataViewFieldAccess {
     if (this.host.isResultStale()) return DENIED_FIELD_ACCESS
     const context = this.host.currentQueryResult()
@@ -67,6 +86,7 @@ export class QueryFieldAccessDelegate {
     return this.queryNewRowFieldAccess(context, field)
   }
 
+  /** 判断当前查询是否接受显式指定新行身份。 */
   supportsExplicitIdentityCreate(): boolean {
     const context = this.host.currentQueryResult()
     const keyField = context?.resultPrimaryKey
@@ -74,6 +94,7 @@ export class QueryFieldAccessDelegate {
       && context.prepareNewRowWithIdentity !== undefined && this.host.getEffectivePkFields().includes(keyField)
   }
 
+  /** 检查提交时是否必须携带明确的新行身份。 */
   requiresExplicitIdentitySubmission(): boolean {
     const context = this.host.currentQueryResult()
     return context !== undefined && !this.host.isResultStale() && context.resultPrimaryKey !== undefined
@@ -84,6 +105,7 @@ export class QueryFieldAccessDelegate {
     return isQueryRow(row) && !this.host.getQueryOriginalRow(row)
   }
 
+  /** 读取当前查询对指定行和字段的访问约束。 */
   fieldAccess(row: DataRow | null, field: string): DataViewFieldAccess {
     if (row && this.foreignRow(row)) return DENIED_FIELD_ACCESS
     const context = this.host.currentQueryResult()
@@ -127,6 +149,7 @@ export class QueryFieldAccessDelegate {
       component: access.read === 'invisible' ? 'hidden' : 'readonly' }
   }
 
+  /** 查找新增行所适用的字段声明。 */
   queryNewRowColumn(context: DataViewQueryResult, field: string): DataColumn | undefined {
     const newRowFields = this.host.getNewRowFields()
     if (newRowFields === undefined) return this.host.getColumn(field)
@@ -177,6 +200,7 @@ export class QueryFieldAccessDelegate {
       && !context.rows.some(original => context.rowKey(original) === key)
   }
 
+  /** 核对计算依赖的输入是否允许读取。 */
   computedInputIsVisible(row: DataRow, field: string): boolean {
     if (this.foreignRow(row)) return false
     const context = this.host.currentQueryResult()
@@ -190,10 +214,12 @@ export class QueryFieldAccessDelegate {
     return context.fieldAccess(key, field).read === 'visible'
   }
 
+  /** 按本次查询返回新增入口的可用状态。 */
   addActionState(available = true): DataViewActionState {
     return this.host.currentQueryResult()?.addActionState(available && !this.host.isResultStale() && !this.host.queryParentPendingCreate()) ?? 'hidden'
   }
 
+  /** 核对目标行在本次查询中的编辑状态。 */
   editActionState(row: DataRow | null, available = true): DataViewActionState {
     if (row && this.foreignRow(row)) return 'disabled'
     const context = this.host.currentQueryResult()
@@ -203,18 +229,21 @@ export class QueryFieldAccessDelegate {
     return context && row ? context.editActionState(context.rowKey(row), available && !this.host.isResultStale()) : 'disabled'
   }
 
+  /** 核对目标行在本次查询中的删除许可。 */
   deleteActionState(row: DataRow | null, available = true): DataViewActionState {
     if (row && this.foreignRow(row)) return 'disabled'
     const context = this.host.currentQueryResult()
     return context && row ? context.deleteActionState(context.rowKey(row), available && !this.host.isResultStale() && this.host.getAllowDelete()) : 'disabled'
   }
 
+  /** 按指定父行的权限判断能否新增子项。 */
   createChildActionState(row: DataRow | null, available = true): DataViewActionState {
     if (row && this.foreignRow(row)) return 'disabled'
     const context = this.host.currentQueryResult()
     return context && row ? context.createChildActionState(context.rowKey(row), available && !this.host.isResultStale()) : 'disabled'
   }
 
+  /** 读取本次查询下视图动作的可用状态。 */
   viewActionState(row: DataRow | null, available = true): DataViewActionState {
     if (row && this.foreignRow(row)) return 'disabled'
     const context = this.host.currentQueryResult()

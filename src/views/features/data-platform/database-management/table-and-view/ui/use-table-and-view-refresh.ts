@@ -21,8 +21,11 @@ import type {TableAndViewState} from './use-table-and-view-state'
 
 /** 刷新簇输入：共享页面状态、操作包装与投影。 */
 export type TableAndViewRefreshOptions = Readonly<{
+  /** 数据库目录与当前编辑目标共享的页面状态。 */
   state: TableAndViewState
+  /** 基于当前选择执行的目录操作。 */
   action: TableAndViewAction
+  /** 把已读目录状态映射为页面展示内容。 */
   projection: TableAndViewProjection
 }>
 
@@ -116,7 +119,19 @@ export function useTableAndViewRefresh(options: TableAndViewRefreshOptions) {
     })
   }
   return {
-    refreshTableWorkflows, refreshViewPreview, refreshTablePreview, refreshTableRelations, refreshChildren, refreshFields,
+    /** 刷新所选表绑定的流程定义。 */
+    refreshTableWorkflows,
+      /** 按所选数据库视图重新读取预览。 */
+      refreshViewPreview,
+      /** 读取所选数据表的预览行。 */
+      refreshTablePreview,
+      /** 重新读取所选表的资源关系。 */
+      refreshTableRelations,
+      /** 按当前父项刷新其下级目录。 */
+      refreshChildren,
+      /** 按当前选中的表或视图重读字段。 */
+      refreshFields,
+    /** 刷新目标定义的可编辑字段。 */
     refreshDesignFields,
   }
 }

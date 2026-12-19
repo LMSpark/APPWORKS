@@ -9,6 +9,7 @@ import {LowcodeDataSpaceViewFields, type LowcodeDataSpaceViewFieldCatalog} from 
 
 /** 定义视图及字段候选的业务接线；变更状态只由原DataView持有。 */
 export class LowcodeDataSpaceViewMetadata {
+  /** 按所属空间定位数据表的名称。 */
   static readonly tableName = 'DataViewDefinition'
   readonly #view: DataView
   readonly #bindings: DataView
@@ -70,6 +71,7 @@ export class LowcodeDataSpaceViewMetadata {
       ? [this.dataSet.refreshFieldCascade({tableName: cascade.tableName, viewId: cascade.viewId, field: cascade.targetField})] : []))
   }
 
+  /** 核对当前实例没有未处理的修改。 */
   assertClean(): void { this.#view.assertResultReplacementAllowed(); this.#bindings.assertResultReplacementAllowed() }
   /** Permit one newly inserted view definition while a disposable read preview consumes it. */
   assertCleanExceptNewViewDraft(id: string, targetId: string): void {
@@ -83,6 +85,7 @@ export class LowcodeDataSpaceViewMetadata {
   /** 绑定删除命令允许继续合并绑定变更，但不能覆盖视图属性编辑。 */
   assertViewsClean(): void {this.#view.assertResultReplacementAllowed()}
 
+  /** 清除当前选择及其关联的临时状态。 */
   async reset(): Promise<void> {
     for (const view of [this.#view, this.#bindings]) {
       await view.refresh()

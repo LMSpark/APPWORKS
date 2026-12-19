@@ -9,16 +9,49 @@ import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../../revision-s
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
 
 /** 企业与委托链的联合身份。 */
-type GrantScope=Readonly<{enterpriseId:string;grantId:string}>
+type GrantScope=Readonly<{
+  /** 定位目标企业的正式标识，不能由企业名称推断。 */
+  enterpriseId:string;
+  /** 用于回读原授权关系的正式标识。 */
+  grantId:string
+}>
 /** 指定办理意图、决定引用、原请求键及预期前版的登记输入。 */
 type Request=GrantScope&Readonly<{
- requestKey:string;expectedVersion:string|null;intent:'REGISTER'|'CHANGE'|'REVOKE';decisionRef:string
+ /** 用于关联本次请求、回执和独立复核的正式键。 */
+ requestKey:string;
+   /** 提交前要求目标仍保持的版本。 */
+   expectedVersion:string|null;
+   /** 本次申请或操作明确声明的意图。 */
+   intent:'REGISTER'|'CHANGE'|'REVOKE';
+   /** 定位本次操作所依据的正式决定。 */
+   decisionRef:string
 }>
 /** 限定代表人、项目、对象和有效期的原授权决定。 */
 type DecisionSource=GrantScope&Readonly<{
- decisionRef:string;intent:Request['intent'];decisionMakerId:string;decisionAuthorityRef:string;representativeId:string
- projectId:string|null;actions:readonly string[];objectRefs:readonly string[]
- effectiveAt:string;expiresAt:string;knownAt:string;assertCurrent:()=>void
+ /** 定位本次操作所依据的正式决定。 */
+ decisionRef:string;
+   /** 本次申请或操作明确声明的意图。 */
+   intent:Request['intent'];
+   /** 定位作出业务决定的具体人员。 */
+   decisionMakerId:string;
+   /** 指向作出本次决定所依据的权限记录。 */
+   decisionAuthorityRef:string;
+   /** 定位在当前业务范围内受托办理的人员。 */
+   representativeId:string
+ /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+ projectId:string|null;
+   /** 本次明确要求或允许执行的动作集合。 */
+   actions:readonly string[];
+   /** 限定本次操作所涉及的对象引用。 */
+   objectRefs:readonly string[]
+ /** 标识该记录实际开始生效的时点。 */
+ effectiveAt:string;
+   /** 相关授权或材料的有效截止时间。 */
+   expiresAt:string;
+   /** 记录该事实何时已知，独立于业务生效时间。 */
+   knownAt:string;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 export const parseGrantTime=(value:string)=>parseDecisionTime(value,'AUTHORITY_GRANT_TIME')
 
@@ -43,8 +76,37 @@ export async function prepareAuthorityGrantDecision(request:Request,source:Decis
  if(!actions.length||[actions,objectRefs].some(values=>!values.every(identity)||new Set(values).size!==values.length)||
   parseGrantTime(expiresAt)<=parseGrantTime(effectiveAt))throw Error('AUTHORITY_GRANT_EVIDENCE')
  parseGrantTime(knownAt)
- const record=Object.freeze({enterpriseId,grantId,requestKey,expectedVersion,intent,decisionRef,
-  decisionMakerId,decisionAuthorityRef,representativeId,projectId,actions,objectRefs,effectiveAt,expiresAt,knownAt})
+ const record=Object.freeze({
+   /** 定位目标企业的正式标识，不能由企业名称推断。 */
+   enterpriseId,
+   /** 用于回读原授权关系的正式标识。 */
+   grantId,
+   /** 用于关联本次请求、回执和独立复核的正式键。 */
+   requestKey,
+     /** 提交前要求目标仍保持的版本。 */
+     expectedVersion,
+     /** 本次申请或操作明确声明的意图。 */
+     intent,
+     /** 定位本次操作所依据的正式决定。 */
+     decisionRef,
+  /** 定位作出业务决定的具体人员。 */
+  decisionMakerId,
+    /** 指向作出本次决定所依据的权限记录。 */
+    decisionAuthorityRef,
+    /** 定位在当前业务范围内受托办理的人员。 */
+    representativeId,
+    /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+    projectId,
+      /** 本次明确要求或允许执行的动作集合。 */
+      actions,
+      /** 限定本次操作所涉及的对象引用。 */
+      objectRefs,
+      /** 标识该记录实际开始生效的时点。 */
+      effectiveAt,
+      /** 相关授权或材料的有效截止时间。 */
+      expiresAt,
+      /** 记录该事实何时已知，独立于业务生效时间。 */
+      knownAt})
  const requestDigest=await hashCanonicalSnapshotText(canonicalSnapshotValue(record))
  const assertCurrent=()=>{
   source.assertCurrent()
@@ -56,18 +118,39 @@ export async function prepareAuthorityGrantDecision(request:Request,source:Decis
    throw Error('AUTHORITY_GRANT_SCOPE')
  }
  assertCurrent()
- return Object.freeze({record,requestDigest,assertCurrent})
+ return Object.freeze({
+   /** 本次决策所依据的原始业务记录。 */
+   record,
+   /** 用于确认核验对象与原请求内容一致的摘要。 */
+   requestDigest,
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent})
 }
 
 /** 附请求摘要和有效性检查的待登记委托。 */
 type Prepared=Awaited<ReturnType<typeof prepareAuthorityGrantDecision>>
 /** 绑定原委托链、请求键和摘要的回查身份。 */
-type RegistrationIdentity=GrantScope&Readonly<{requestKey:string;requestDigest:string}>
+type RegistrationIdentity=GrantScope&Readonly<{
+  /** 用于关联本次请求、回执和独立复核的正式键。 */
+  requestKey:string;
+  /** 用于确认核验对象与原请求内容一致的摘要。 */
+  requestDigest:string
+}>
 /** 原请求的登记版本、拒绝决定或待确认结果。 */
-type RegistrationResult=RegistrationIdentity&Readonly<{assertCurrent:()=>void}>&(
- Readonly<{status:'REGISTERED';versionId:string;record:Prepared['record']}>|
- Readonly<{status:'REJECTED';decisionRef:string}>|
- Readonly<{status:'UNKNOWN'}>
+type RegistrationResult=RegistrationIdentity&Readonly<{
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>&(
+ Readonly<{
+   /** 用于区分当前处理结果与未决情况。 */
+   status:'REGISTERED';versionId:string;record:Prepared['record']}>|
+ Readonly<{
+   /** 用于区分当前处理结果与未决情况。 */
+   status:'REJECTED';decisionRef:string}>|
+ Readonly<{
+   /** 用于区分当前处理结果与未决情况。 */
+   status:'UNKNOWN'
+ }>
 )
 
 /** 丢失回执后只查原请求，已登记结果须能复算同一决定摘要。 */

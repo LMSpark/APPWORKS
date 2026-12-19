@@ -10,20 +10,32 @@ import { buildProjectPageSummaries } from '../blueprint/project-blueprint-tree'
 
 /** 引用候选项目的只读目录摘要。 */
 export type ProjectSummary = Readonly<{
+  /** 标识蓝图所属应用，区别于页面与节点标识。 */
   projectId: string
+  /** 项目或节点在来源记录中的名称。 */
   name: string
+  /** 显示该入口时采用的图标引用。 */
   icon: string
+  /** 供设计与策划读取的文字说明。 */
   description: string
 }>
 
 /** 附带目标项目身份的交付摘要，不进入当前编辑owner。 */
-export type ProjectPageReference = ProjectPageNodeSummary & { projectId: string }
+export type ProjectPageReference = ProjectPageNodeSummary & {
+  /** 标识蓝图所属应用，区别于页面与节点标识。 */
+  projectId: string
+}
 /** 明确排除当前项目的引用查询条件。 */
-export type ListProjectReferencesOptions = Readonly<{ excludeProjectId?: string }>
+export type ListProjectReferencesOptions = Readonly<{
+  /** 列举可引用项目时排除的应用标识。 */
+  excludeProjectId?: string
+}>
 
 /** 宿主提供的跨项目目录及正式蓝图读取能力。 */
 export type ProjectReferenceGateway = Readonly<{
+  /** 列出本次可供引用的项目摘要。 */
   listProjects(): Promise<unknown>
+  /** 按项目标识读取被引用的蓝图。 */
   loadProjectBlueprint(projectId: string): Promise<Partial<ProjectBlueprintTreeData>>
 }>
 
@@ -32,6 +44,7 @@ export class ProjectReferenceClient {
   /** 绑定宿主目录及正式蓝图读取能力。 */
   public constructor(private readonly gateway: ProjectReferenceGateway) {}
 
+  /** 列出本次可供引用的项目摘要。 */
   public async listProjects(options: ListProjectReferencesOptions = {}): Promise<ProjectSummary[]> {
     const rows = await this.gateway.listProjects()
     const excludeProjectId = options.excludeProjectId?.trim()
@@ -39,6 +52,7 @@ export class ProjectReferenceClient {
       .filter((project) => project.projectId !== '' && project.projectId !== excludeProjectId)
   }
 
+  /** 从目标蓝图取得可引用的页面摘要。 */
   public async listProjectPages(projectId: string): Promise<ProjectPageReference[]> {
     const normalizedProjectId = projectId.trim()
     if (!normalizedProjectId) throw new Error('projectId 不能为空')

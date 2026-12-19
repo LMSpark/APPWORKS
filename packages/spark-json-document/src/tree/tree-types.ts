@@ -59,7 +59,16 @@ export type TreeDisplayNode = JsonTreeNode & {
 
 // ── 树模型 ────────────────────────────────────────────────────
 
-/** Tree Model 的语义模型。 */
+/**
+ * 以节点唯一标识为键的只读树索引。
+ * @property entries 按插入顺序迭代节点标识与节点的配对。
+ * @property forEach 按插入顺序将节点、标识和只读索引交给回调。
+ * @property get 按节点标识读取，未命中返回 undefined。
+ * @property has 检查该节点标识是否还在当前树中。
+ * @property keys 迭代当前树中的节点标识。
+ * @property size 当前索引包含的节点数。
+ * @property values 按索引插入顺序迭代节点，层级顺序由父子关系决定。
+ */
 export type TreeModel = ReadonlyMap<string, JsonTreeNode>
 
 // ── Mutation 结果 ─────────────────────────────────────────────

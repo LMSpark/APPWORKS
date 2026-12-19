@@ -32,6 +32,63 @@ describe('schema model links follow the declaration visible at the type use', ()
     return JSON.parse(readFileSync(join(outputDir, shard.file), 'utf8'))
   }
 
+  it('uses only the unique declaration or an explicit local property description for projected members', () => {
+    const shard = project(new Map([[entry, [
+      'export type Policy = {',
+      '  /** Check the parent before adding a child. */',
+      '  add?(): boolean;',
+      '};',
+      'export type RequiredPolicy = Required<Policy>;',
+      '/** Key for a typed service.',
+      ' * @property name Registry key.',
+      ' */',
+      'export declare class Key {',
+      '  readonly name: string;',
+      '  /** Check the candidate value. */',
+      '  read(value: unknown): boolean;',
+      '  /** Current key length. */',
+      '  get length(): number;',
+      '}',
+      'export type Alias = Key;',
+      'export type Session = {',
+      '  /** Confirmed revision. */',
+      '  get revision(): number;',
+      '  set revision(value: number);',
+      '};',
+      '/** Only the listed counters are exposed.',
+      ' * @property active Count of live instances.',
+      ' * @property pending One.',
+      ' * @property pending Two.',
+      ' */',
+      'export type Counts = Record<"active" | "pending" | "other", number>;',
+      'export type Conflict = Required<Policy & {',
+      '  /** Second signature. */',
+      '  add(): boolean;',
+      '}>;',
+      'export type External = Pick<ReadonlyMap<string, string>, "get">;',
+    ].join('\n')]]))
+    const {models} = readDtsFileProjectionDocument(shard)
+    const description = (owner: string, key: string) => {
+      const model = models[owner]
+      const members = model?.declarationKind === 'typeAlias' ? model.typeAlias.members
+        : model?.declarationKind === 'class' ? model.classDecl.members : undefined
+      const attribute = members?.attributes.find(item => item.name === key)
+      if (!attribute) throw new Error(`Missing ${owner}.${key}`)
+      return attribute.jsdoc
+    }
+    expect(description('RequiredPolicy', 'add')).toBe('Check the parent before adding a child.')
+    expect(description('Key', 'name')).toBe('Registry key.')
+    expect(description('Alias', 'name')).toBe('Registry key.')
+    expect(description('Alias', 'read')).toBe('Check the candidate value.')
+    expect(description('Alias', 'length')).toBe('Current key length.')
+    expect(description('Session', 'revision')).toBe('Confirmed revision.')
+    expect(description('Counts', 'active')).toBe('Count of live instances.')
+    expect(description('Counts', 'pending')).toBe('')
+    expect(description('Counts', 'other')).toBe('')
+    expect(description('Conflict', 'add')).toBe('')
+    expect(description('External', 'get')).toBe('')
+  })
+
   it('preserves the builtin Record and DOM File when an unrelated module declares both names', () => {
     const shard = project(new Map([
       [external, 'type File = { fileHash: string }; type Record = { scope: string }; type ForeignObject = object; export declare const install: string;'],

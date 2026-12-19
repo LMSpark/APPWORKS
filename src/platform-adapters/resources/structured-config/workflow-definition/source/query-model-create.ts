@@ -10,9 +10,13 @@ import {createModelCreateHandle,createModelCreateHost,type ModelCreateHandle} fr
 
 /** 当前工作流的查询模型新增输入；来源读取器已绑定同一实例及执行应用。 */
 type WorkflowQueryModelCreateInput=Readonly<{
+ /** 当前调用装配的空间实例，按表和视图定位数据。 */
  dataSet:DataSet
+ /** 定位当前执行或设计所依据的工作流定义。 */
  workflowId:string
+ /** 本次节点读取的来源集合。 */
  sources:PageDataSpaceModelSourceReader
+ /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
  assertCurrent():void
 }>
 /** 已核定数据库表目标的行写操作类型；输入由所属模型的inputParams字段承接。 */

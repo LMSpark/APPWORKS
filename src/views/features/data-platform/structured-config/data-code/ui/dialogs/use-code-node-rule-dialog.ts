@@ -12,7 +12,14 @@ import {codeNodeTypeLabel} from '@/platform-adapters/resources/structured-config
 import {readCodeRuleBusinessTable} from '@/platform-adapters/resources/structured-config/data-code/rule-target'
 
 /** 编码规则弹窗打开时的命名视图、编码段原键及所属业务表键。 */
-type RuleTarget = Readonly<{dataViewKey: string; nodeId: string | number; busTableRowid: string}>
+type RuleTarget = Readonly<{
+  /** 在本次页面调用内定位已声明视图的绑定地址。 */
+  dataViewKey: string;
+    /** 在当前规则或工作流图中定位目标节点。 */
+    nodeId: string | number;
+    /** 指向关联业务表记录的行键。 */
+    busTableRowid: string
+  }>
 /** @param props 本次原节点绑定及业务表身份。 @param kind 规则类型。 @param close 释放弹窗，不提交后端。 */
 export function useCodeNodeRuleDialog(props: RuleTarget, kind: 'time' | 'parent', close: () => void) {
   const {sparkConsume} = useSparkComponent({type: `${kind}-code-node-rule`})

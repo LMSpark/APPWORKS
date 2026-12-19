@@ -21,8 +21,11 @@ function identifier(row: DataRow, keys: readonly string[]): string {
 
 /** 工作台原行提供的实例、模型与适用步骤标识，发起记录不补造步骤。 */
 export type FlowWorkbenchRowRoute = Readonly<{
+  /** 从工作台入口传递的工作流标识。 */
   wfid: string
+  /** 定位当前工作台关联的流程记录。 */
   flowid: string
+  /** 关联本次办理或回读的原步骤标识。 */
   stepId: string
 }>
 

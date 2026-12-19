@@ -32,9 +32,9 @@
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |
 | [05-01-03-02-01](#05-01-03-02-01) 登记能力 | 构建侧选扫描范围并命名，运行侧注册渲染器。[vite.config.ts 148](../../vite.config.ts#L148)、[vite-plugin-spark-components.ts 274](../../tools/vite-plugin-spark-components.ts#L274)、[register-renderers.ts 247](../../packages/spark-component/src/components/register-renderers.ts#L247) | 验证复用 | 构建命中不能证明目录和运行组件一致 | 逐项核扫描、排除、重名、注册与指南，人工和 AI 选用同版组件 |
-| [05-01-03-02-02](#05-01-03-02-02) 实例与视图 | 有视图键解析、本次调用查视图和表格消费。[data-view-key.ts 230](../../packages/spark-data/src/core/data-view-key.ts#L230)、[runtime-page.ts 396](../../packages/spark-project-model/src/page/runtime-page.ts#L396)、[RendererTable.vue 16](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L16) | 验证复用 | 缺场景、重名视图及跨实例引用需联验 | 让两个页面同时绑定同名视图，错键拒绝，编辑只影响原实例 |
-| [05-01-03-02-03](#05-01-03-02-03) 展示与输入 | 行许可、字段访问和文本输入有实际消费者。[row-permission.ts 45](../../packages/spark-data/src/query/formal-owner/model/row-permission.ts#L45)、[useFieldPermission.ts 93](../../packages/spark-component/src/components/fields/context/useFieldPermission.ts#L93)、[FieldText.vue 56](../../packages/spark-component/src/components/fields/data-components/text/FieldText/FieldText.vue#L56) | 核定合同 | 缺授权结果与显式空授权的行为需正式确认 | 按字段逐项验隐藏、脱敏、只读、必填和写入，禁止自行扩大许可 |
-| [05-01-03-02-04](#05-01-03-02-04) 事件与销毁 | 表格捕获选择，按钮调用处理函数，运行实例可释放。[RendererTable.vue 614](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L614)、[RendererButton.vue 271](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L271)、[runtime-page.ts 441](../../packages/spark-project-model/src/page/runtime-page.ts#L441) | 验证复用 | 异步确认后原目标可能变化 | 触发行与当前行设为不同对象，确认时切行或销毁，核零误提交 |
+| [05-01-03-02-02](#05-01-03-02-02) 实例与视图 | 有视图键解析、本次调用查视图和表格消费。[data-view-key.ts 230](../../packages/spark-data/src/core/data-view-key.ts#L230)、[runtime-page.ts 430](../../packages/spark-project-model/src/page/runtime-page.ts#L430)、[RendererTable.vue 16](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L16) | 验证复用 | 缺场景、重名视图及跨实例引用需联验 | 让两个页面同时绑定同名视图，错键拒绝，编辑只影响原实例 |
+| [05-01-03-02-03](#05-01-03-02-03) 展示与输入 | 行许可、字段访问和文本输入有实际消费者。[row-permission.ts 52](../../packages/spark-data/src/query/formal-owner/model/row-permission.ts#L52)、[useFieldPermission.ts 98](../../packages/spark-component/src/components/fields/context/useFieldPermission.ts#L98)、[FieldText.vue 56](../../packages/spark-component/src/components/fields/data-components/text/FieldText/FieldText.vue#L56) | 核定合同 | 缺授权结果与显式空授权的行为需正式确认 | 按字段逐项验隐藏、脱敏、只读、必填和写入，禁止自行扩大许可 |
+| [05-01-03-02-04](#05-01-03-02-04) 事件与销毁 | 表格捕获选择，按钮调用处理函数，运行实例可释放。[RendererTable.vue 614](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L614)、[RendererButton.vue 271](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L271)、[runtime-page.ts 475](../../packages/spark-project-model/src/page/runtime-page.ts#L475) | 验证复用 | 异步确认后原目标可能变化 | 触发行与当前行设为不同对象，确认时切行或销毁，核零误提交 |
 
 ## 验收标准
 
@@ -42,11 +42,11 @@
 
 [包内测试](../../packages/spark-component/src/tests/runtime/controlled-field-change.test.ts#L28)核对写入、更新通知及后续回调。[选择后清空](../../tests/ui/field/choice/field-select-lifecycle.test.ts#L427)分别保留字段空值及空选择集，记录模式当前行保持为空。[同页双开](../../tests/ui/field/choice/field-independent-binding.test.ts#L218)等待期间卸载一侧，另一侧连续输入只应用最后一次，已卸载侧没有草稿。
 
-2026-12-18 第 1047 批（05-01-03-02-03，本地验证）。[备用展示字段](../../packages/spark-component/src/components/fields/context/field-display-fallback.ts#L10)逐项核可读性。源字段配置了成员路径时，重复列入候选也只展示该成员。空串、空值或缺失的叶可继续找获准候选，0 与 false 保留。可见来源格式错误单独提示。[隐藏或脱敏的只读来源](../../packages/spark-component/src/components/fields/context/useFieldPermission.ts#L128)不解析成员做展示诊断。
+2026-12-18 第 1047 批（05-01-03-02-03，本地验证）。[备用展示字段](../../packages/spark-component/src/components/fields/context/field-display-fallback.ts#L10)逐项核可读性。源字段配置了成员路径时，重复列入候选也只展示该成员。空串、空值或缺失的叶可继续找获准候选，0 与 false 保留。可见来源格式错误单独提示。[隐藏或脱敏的只读来源](../../packages/spark-component/src/components/fields/context/useFieldPermission.ts#L133)不解析成员做展示诊断。
 
 [表单、详情与表格](../../tests/ui/field/field-value-path-member.test.ts#L148)共用一行。编辑标题、清空回退、撤销时，格式化函数始终收不到同一 JSON 的备注，备注仍保存在原数据中。[包内用例](../../packages/spark-component/src/tests/runtime/field-display-fallback.test.ts#L62)覆盖原生与文本格式、禁止读取的候选和损坏来源。[查询夹具](../../tests/ui/field/choice/field-independent-binding.test.ts#L205)复核不可见与脱敏均不显示原值格式错误。
 
-2026-12-18 第 1046 批（05-01-03-02-02，本地验证）。[直接选项绑定](../../packages/spark-component/src/components/fields/options/useFieldOptions.ts#L150)在候选视图、成员或选项字段映射变化时废止原选择。切回原来源也要重新选择。声明变化同步记录，视图实例在父级更新后核对。级联仍按数据空间声明和就绪状态复核。
+2026-12-18 第 1046 批（05-01-03-02-02，本地验证）。[直接选项绑定](../../packages/spark-component/src/components/fields/options/useFieldOptions.ts#L157)在候选视图、成员或选项字段映射变化时废止原选择。切回原来源也要重新选择。声明变化同步记录，视图实例在父级更新后核对。级联仍按数据空间声明和就绪状态复核。
 
 [两次调用同页](../../tests/ui/field/choice/field-select-lifecycle.test.ts#L382)同时选择同键 second。第一处等待时切到同伴空间候选再切回，旧结果不写草稿、不移动当前行或选择集。第二处照常完成，第一处重新选择也可生效。[取值字段切换](../../tests/ui/field/choice/field-select-lifecycle.test.ts#L411)从主键改为标题再恢复，旧选择同样不得写入。
 
@@ -54,7 +54,7 @@
 
 [Vite 加载测试](../../tests/app/config/spark-components-loading.test.ts#L178)用登记和异步加载夹具逐项核实八个来源，含数字开头、保留字、辅助函数同名、引号及 Order2 与 Order-2 的同步和异步组合。按本批主仓配置复扫 303 个公共名称，同步 119、异步 184。逐个对照导入路径、实际登记语句与类型顺序。扫描统计不代表发布或正式应用采用。
 
-2026-12-18 第 1044 批（05-01-03-02-02 至 05-01-03-02-04，本地验证）。[字段绑定守卫](../../packages/spark-component/src/components/fields/context/useFieldPermission.ts#L294)按路径各段与格式识别成员。原视图、行和源字段相同也要重核。成员变化使原绑定失效，仍按原查询核写入许可。
+2026-12-18 第 1044 批（05-01-03-02-02 至 05-01-03-02-04，本地验证）。[字段绑定守卫](../../packages/spark-component/src/components/fields/context/useFieldPermission.ts#L299)按路径各段与格式识别成员。原视图、行和源字段相同也要重核。成员变化使原绑定失效，仍按原查询核写入许可。
 
 [文本输入](../../tests/ui/field/field-value-path-member.test.ts#L32)等待期间切换成员、切回、改绑整个字段或切换格式后恢复，均无编辑和更新事件。等价路径新数组仍写原标题且保留备注。[允许新建的选择框](../../tests/ui/field/field-value-path-member.test.ts#L62)原位修改路径后，旧弹层选择无效，新弹层只改目标成员。
 
@@ -70,7 +70,7 @@
 
 2026-12-15 第 432 批（05-01-03-02-04，本地验证）。[按钮](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L230-L247)当批按挂载时的 PageRuntime 校验，迟到实例的处理已由[第 438 批](05-component.md#验收标准)修正，点击和内置动作续接均受约束。[双实例](../../tests/ui/renderer/layout/button-row-callback.test.ts#L92)释放一页后另一页当前行 B，点击 A 仍收到原 A。[命令](../../tests/ui/renderer/layout/button-row-callback.test.ts#L114)原先页面销毁后仍显示成功，本地行监听也仍可触发；修后旧点击零派发，已发命令仍仅一次，返回后仅存活页面反馈。模拟宿主回执，未验证实服写入。
 
-2026-12-15 第 431 批（05-01-03-02-03，本地验证）。[富文本输入](../../packages/spark-component/src/components/fields/data-components/composables/state/useHtmlEditorState.ts#L56)向宿主发送更新前核字段可写和原绑定，回调后只允许原绑定继续，由字段层重核写入。只读时恢复可展示内容，停止保留未完成源码。[必填只读与锁定](../../tests/ui/renderer/renderer-field-advanced.test.ts#L229)先复现只读仍派发和残留草稿，修后均通过。[同值两行](../../tests/ui/renderer/renderer-form-detail.test.ts#L508)宿主回调切行未复现误写，保留回归。权限使用查询夹具，缺授权与显式空授权的正式服务行为仍待确认。
+2026-12-15 第 431 批（05-01-03-02-03，本地验证）。[富文本输入](../../packages/spark-component/src/components/fields/data-components/composables/state/useHtmlEditorState.ts#L61)向宿主发送更新前核字段可写和原绑定，回调后只允许原绑定继续，由字段层重核写入。只读时恢复可展示内容，停止保留未完成源码。[必填只读与锁定](../../tests/ui/renderer/renderer-field-advanced.test.ts#L229)先复现只读仍派发和残留草稿，修后均通过。[同值两行](../../tests/ui/renderer/renderer-form-detail.test.ts#L508)宿主回调切行未复现误写，保留回归。权限使用查询夹具，缺授权与显式空授权的正式服务行为仍待确认。
 
 2026-12-15 第 430 批（05-01-03-02-02，本地验证）。[容器视图](../../packages/spark-component/src/components/containers/data-views/view-data-source.ts#L113)显式键以本次 PageRuntime 为准，同时提供的视图必须同一对象。无键时保留宿主直传或继承。[表单与详情](../../packages/spark-component/src/components/containers/runtime/container-form-detail.ts#L207)成员没有单行结果时保持为空。[双实例反例](../../tests/ui/renderer/renderer-form-detail.test.ts#L214)在两个页面复用 SCENE@Inputs@default 和行 K，原先跨实例覆盖未报错、集合错误显示当前行。修后错键与同键异源分别拒绝，B 编辑不影响 A，按键和直传的 selectedRows 均不借用当前行。本地静态数据，未验实服授权。
 
@@ -84,15 +84,15 @@
 
 2026-12-14 第 245 批（05-01-03-02-04，本地验证）。[新增目标](../../packages/spark-component/src/page/actions/action-data.ts#L107)在外层确认或输入前固定视图、配置与继承来源，派发前复核触发行、原查询、可读字段和新增许可。[继承反例](../../tests/runtime/data-view/append-action-cases.ts#L15)区分原触发行与当前行，输入或目标失效不得新增。[跨视图返回](../../tests/runtime/data-view/append-action-cases.ts#L103)已派发一次后，父视图、目标视图切换或页面释放不再定位、提示或续接。
 
-2026-12-14 第 244 批（05-01-03-02，本地验证）。[保存确认](../../packages/spark-component/src/page/actions/action-data.ts#L976)固定原空间、请求键策略和保存参数。[数据层](../../packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts#L72)按实际保存范围核对视图、待提交行及草稿，不预建批次。指定表未指定视图时只核默认视图。[十五项用例](../../tests/runtime/page/save-dataset-recovery.test.ts#L462)核查改值、同值重写、增行、换空间、请求键与模式变化、取消和嵌套分支，保留未选行编辑及未选视图隔离。
+2026-12-14 第 244 批（05-01-03-02，本地验证）。[保存确认](../../packages/spark-component/src/page/actions/action-data.ts#L976)固定原空间、请求键策略和保存参数。[数据层](../../packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts#L73)按实际保存范围核对视图、待提交行及草稿，不预建批次。指定表未指定视图时只核默认视图。[十五项用例](../../tests/runtime/page/save-dataset-recovery.test.ts#L462)核查改值、同值重写、增行、换空间、请求键与模式变化、取消和嵌套分支，保留未选行编辑及未选视图隔离。
 
-2026-12-14 第 243 批（05-01-03-02，本地验证）。[确认分支](../../packages/spark-component/src/page/actions/action-executor.ts#L824)固定视图与撤销范围，[数据层](../../packages/spark-data/src/strategies/request/discard-pending-delegate.ts#L75)复用原草稿校验。单行撤销只核原行，整表撤销另核全部待处理键与[暂离视图的后续意图](../../packages/spark-data/src/tests/dataset/dataset-save-journal-projection.test.ts#L52)。[十二项用例](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L952)覆盖范围变化、换行、同值重写、换视图及嵌套、取消和成功续接。目标变化时保留编辑并停止续接。
+2026-12-14 第 243 批（05-01-03-02，本地验证）。[确认分支](../../packages/spark-component/src/page/actions/action-executor.ts#L824)固定视图与撤销范围，[数据层](../../packages/spark-data/src/strategies/request/discard-pending-delegate.ts#L83)复用原草稿校验。单行撤销只核原行，整表撤销另核全部待处理键与[暂离视图的后续意图](../../packages/spark-data/src/tests/dataset/dataset-save-journal-projection.test.ts#L52)。[十二项用例](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L952)覆盖范围变化、换行、同值重写、换视图及嵌套、取消和成功续接。目标变化时保留编辑并停止续接。
 
 2026-12-14 第 242 批（05-01-03-02，本地验证）。[清空列表](../../packages/spark-component/src/page/actions/action-clear-rows.ts#L13)作用于原视图整组行，单独移动当前行不改变列表。直接确认和[外层确认](../../packages/spark-component/src/page/actions/action-executor.ts#L845)均固定原绑定、查询、行对象和主键字段，执行前重核逐行许可。[十项用例](../../tests/ui/component/zero-code-events.test.ts#L1343)覆盖正常清空、移动当前行、同键替换、换视图、外层及取消分支、嵌套确认、页面释放、换键、许可收回。失效时保留列表，不执行成功续接。
 
-2026-12-14 第 241 批（05-01-03-02，本地验证）。[负责人办理目标](../../src/views/features/application/application-manager/model/application-manager-model.ts#L330)在打开时核对原应用、关系、原人员和字段许可。[候选查询](../../src/views/features/application/application-manager/ui/application-reference-dialog.vue#L53)在派发前复核，按人员引用读回后再次复核才允许暂存。[五项反例](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L112)覆盖撤销后的搜索、翻页、确认，人员核验迟回及编辑时原负责人已变。保留人员主键 ID 与关系引用 rowid 的独立核验。
+2026-12-14 第 241 批（05-01-03-02，本地验证）。[负责人办理目标](../../src/views/features/application/application-manager/model/application-manager-model.ts#L337)在打开时核对原应用、关系、原人员和字段许可。[候选查询](../../src/views/features/application/application-manager/ui/application-reference-dialog.vue#L53)在派发前复核，按人员引用读回后再次复核才允许暂存。[五项反例](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L112)覆盖撤销后的搜索、翻页、确认，人员核验迟回及编辑时原负责人已变。保留人员主键 ID 与关系引用 rowid 的独立核验。
 
-2026-12-14 第 240 批（05-01-03-02，本地验证）。[默认数据库选择](../../src/views/features/application/application-manager/ui/application-manager-form-dialog.vue#L118)捕获打开时的应用记录，[办理目标](../../src/views/features/application/application-manager/model/application-manager-model.ts#L364)区分新增草稿和主记录已确认后的依附补办。原应用或关联变化后停止候选请求，异步暂存返回时复核，失败只撤本次匹配的待新增关联。[六项用例](../../tests/runtime/application/application-manager/application-database-picker.test.ts#L110)覆盖撤销后搜索、翻页、确认，同键替换，暂存期间撤销及原草稿正常重选。
+2026-12-14 第 240 批（05-01-03-02，本地验证）。[默认数据库选择](../../src/views/features/application/application-manager/ui/application-manager-form-dialog.vue#L118)捕获打开时的应用记录，[办理目标](../../src/views/features/application/application-manager/model/application-manager-model.ts#L371)区分新增草稿和主记录已确认后的依附补办。原应用或关联变化后停止候选请求，异步暂存返回时复核，失败只撤本次匹配的待新增关联。[六项用例](../../tests/runtime/application/application-manager/application-database-picker.test.ts#L110)覆盖撤销后搜索、翻页、确认，同键替换，暂存期间撤销及原草稿正常重选。
 
 2026-12-14 第 239 批（05-01-03-02，本地验证）。[视图设计](../../src/views/features/data-platform/database-management/table-and-view/ui/use-view-application-picker.ts#L95)将原查询、设计行、选择代次及 modid 读写与草稿检查用于候选派发，暂存时复核原键。[原路由测试](../../tests/runtime/page/database/catalog/table-and-view-page.catalog-and-dialogs.test.ts#L1340)确认修改草稿已有关闭保护。单独模拟字段转为只读时，刷新、选择原先各多发一次请求，现均零请求且未暂存。
 
@@ -102,7 +102,7 @@
 
 2026-12-14 第 236 批（05-01-03-02，本地验证）。[候选浏览](../../packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.vue#L67)在重置查询前核对页面调用，[原键回读](../../packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts#L39)的校验函数持续核对原调用。失效后禁止选择或重开，已核标签于[下次更新或重新打开](../../packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/FieldEntityPicker.vue#L82)清理，原字段按读取权限显示。[反例](../../packages/spark-component/src/tests/runtime/data-view-entity-picker-readback.test.ts#L258)覆盖回读后确认前失效和标签展示后失效。无更新事件时未验证即时撤屏。应用管理的[数据库候选](../../tests/runtime/application/application-manager/application-database-picker.test.ts)另核保存和重开，均为本地验证。
 
-2026-12-14 第 235 批（05-01-03-02，本地验证）。[候选复核](../../packages/spark-component/src/components/fields/options/useFieldOptions.ts#L348)按原来源、目标及级联状态判断本次操作。已失效时停止触发变更，等待回调后失效时不写入字段或移动[记录指针](../../packages/spark-component/src/components/fields/data-components/choice/FieldSelect/FieldSelect.vue#L124)。[双空间](../../tests/ui/field/choice/field-select-lifecycle.test.ts#L59)、[级联多选](../../tests/ui/field/choice/field-cascade-options.test.ts#L231)和[实体确认](../../tests/ui/renderer/renderer-field-advanced.test.ts#L706)覆盖已展示候选及异步返回。弹窗使用本地选择服务，正式服务端候选另验。
+2026-12-14 第 235 批（05-01-03-02，本地验证）。[候选复核](../../packages/spark-component/src/components/fields/options/useFieldOptions.ts#L355)按原来源、目标及级联状态判断本次操作。已失效时停止触发变更，等待回调后失效时不写入字段或移动[记录指针](../../packages/spark-component/src/components/fields/data-components/choice/FieldSelect/FieldSelect.vue#L124)。[双空间](../../tests/ui/field/choice/field-select-lifecycle.test.ts#L59)、[级联多选](../../tests/ui/field/choice/field-cascade-options.test.ts#L231)和[实体确认](../../tests/ui/renderer/renderer-field-advanced.test.ts#L706)覆盖已展示候选及异步返回。弹窗使用本地选择服务，正式服务端候选另验。
 
 同一表格在 X 和 Y 分别绑定不同视图，触发行与当前行不同时核真实目标，关闭一个实例不改变另一个。
 

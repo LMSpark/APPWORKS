@@ -31,60 +31,84 @@ export type AgentWorkflowModuleConstructor<TInstance> = new (...args: never[]) =
 
 /** 解释工作流时提供模型知识的服务入口。 */
 export type AgentWorkflowRuntimeKnowledge = Readonly<{
+  /** 提供本次运行所需知识的实现。 */
   provider: ClassModelKnowledgeProvider
 }>
 
 /** 工具调用前的放行结论、拒绝原因与修正建议。 */
 export type AgentWorkflowRuntimeGateResult = Readonly<{
+  /** 标记本次解析、检查或请求是否成功。 */
   ok: boolean
+  /** 说明执行条件未满足的原因。 */
   reason?: string
+  /** 针对当前阻断原因的修正提示。 */
   fix?: string
 }>
 
 /** 提供编辑器来源、待检查规则与调用选项的检查请求。 */
 export type AgentWorkflowRuntimeGateCommand = Readonly<{
+  /** 从宿主定位编辑器实例的来源标识。 */
   editorSource: string
+  /** 执行前需要检查的条件集合。 */
   rules: readonly AgentWorkflowNodeGateRule[]
+  /** 控制本次校验范围与严格程度的选项。 */
   options: AiAgentBeforeFunctionCallOptions
 }>
 
 /** 将提示模板、条件提示和实际输入交给宿主插值的参数。 */
 export type AgentWorkflowRuntimeSystemPromptCommand = Readonly<{
+  /** 从宿主定位编辑器实例的来源标识。 */
   editorSource: string
+  /** 生成系统提示所用的文本模板。 */
   template: string
+  /** 依当前输入补充到模板的条件提示。 */
   hints: readonly AgentWorkflowNodeConditionalHint[]
+  /** 本次试运行或提示插值的实际输入。 */
   input: JsonParams
 }>
 
 /** 由宿主注入的清单解析、模块登记、实例定位、知识和检查能力。 */
 export type AgentWorkflowRuntimeBindings<TInstance> = Readonly<{
+  /** 按登记引用解析正式模型清单地址。 */
   manifestUrlResolver: (ref: string) => string
   /** 宿主允许的可执行类白名单，键为 `moduleSpecifier#exportName`；definition 不能据此加载任意模块。 */
   executableRegistry: Readonly<Record<string, AgentWorkflowModuleConstructor<TInstance>>>
+  /** 按编辑器来源登记的实例读取能力。 */
   editorGetterRegistry: Readonly<Record<string, (context: AiAgentRuntimeContext) => TInstance>>
+  /** 为工作流运行创建知识提供方。 */
   knowledgeProviderFactory: (config: AgentWorkflowNodeModelProjectionRef) => AgentWorkflowRuntimeKnowledge
+  /** 执行节点调用前的条件核验。 */
   gateExecutor?: (command: AgentWorkflowRuntimeGateCommand) => AgentWorkflowRuntimeGateResult
+  /** 将运行时输入插入系统提示模板。 */
   systemPromptInterpolator: (command: AgentWorkflowRuntimeSystemPromptCommand) => string
 }>
 
 /** 将正式定义和宿主能力组合为可解释注册信息的输入。 */
 export type InterpretAgentWorkflowDefinitionCommand<TInstance> = Readonly<{
+  /** 本次解释或激活使用的工作流定义。 */
   definition: AgentWorkflowDefinition
+  /** 解析节点运行能力时可用的宿主绑定。 */
   bindings: AgentWorkflowRuntimeBindings<TInstance>
 }>
 
 /** 在目标代理宿主中解释和激活正式定义的命令。 */
 export type ActivateAgentWorkflowFromDefinitionCommand<TInstance> =
   InterpretAgentWorkflowDefinitionCommand<TInstance> & Readonly<{
+  /** 承载工作流登记与运行的宿主。 */
   host: AiAgentHost
 }>
 
 /** 解释后得到的工作流身份、根类和可交给宿主的注册信息。 */
 export type AgentWorkflowInterpretedRegistration = Readonly<{
+  /** 定位已登记工作流的稳定标识。 */
   workflowId: string
+  /** 宿主注册并解析运行能力时使用的别名。 */
   alias: string
+  /** 标识宿主中登记的执行模块。 */
   moduleId: string
+  /** 本次模型投影使用的根类名。 */
   rootClassName: string
+  /** 把节点绑定到宿主模块与业务登记的声明。 */
   registration: AiAgentRegistration
 }>
 

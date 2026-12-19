@@ -22,9 +22,22 @@ export type ValidationRuleType = 'required' | 'type' | 'minLength' | 'maxLength'
 
 /** 框架无关的验证规则描述符 */
 export type ColumnValidationRule =
-  | { type: 'required' | 'type'; message: string }
-  | { type: 'minLength' | 'maxLength' | 'min' | 'max'; message: string; value: number }
-  | { type: 'pattern'; message: string; value: string }
+  | {
+    /** 确定当前声明所采用的值类型或解释规则。 */
+    type: 'required' | 'type';
+    /** 向调用方解释当前处理结果或失败原因。 */
+    message: string
+  }
+  | {
+    /** 确定当前声明所采用的值类型或解释规则。 */
+    type: 'minLength' | 'maxLength' | 'min' | 'max';
+    /** 向调用方解释当前处理结果或失败原因。 */
+    message: string; value: number }
+  | {
+    /** 确定当前声明所采用的值类型或解释规则。 */
+    type: 'pattern';
+    /** 向调用方解释当前处理结果或失败原因。 */
+    message: string; value: string }
 
 // ===== 字符串类型集合 =====
 const STRING_TYPES = new Set(['string', 'varchar', 'text'])

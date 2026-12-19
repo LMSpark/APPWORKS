@@ -15,7 +15,9 @@ import type { DataSpaceRequestScope } from '@spark-appworks/spark-data'
 
 /** 上传和回读共用的 HTTP 与请求 scope 来源，身份变化不能确认旧写入。 */
 type LowcodeDesignFileUploadOptions = Readonly<{
+  /** 供资源适配器使用的请求客户端，执行域由宿主提供。 */
   http: HttpClientBase
+  /** 使用前读取当前会话的请求范围，避免切域后沿用旧值。 */
   readScope: () => DataSpaceRequestScope
 }>
 
@@ -23,8 +25,11 @@ type LowcodeDesignFileUploadOptions = Readonly<{
 export type LowcodeDesignFileUploadCommand = Readonly<{
   /** 明确文件区；默认designfile保持既有工具合同，JSON文档使用已核实的jsondatapath。 */
   appType?: 'designfile' | 'jsondatapath'
+  /** 指定资源相对于所属目录的自定义路径。 */
   customPath: string
+  /** 在目标资源或版本内定位文件的名称。 */
   fileName: string
+  /** 本次读取或写入的文件正文。 */
   text: string
   /** 在每次实际派发前重核工作来源，拒绝时上传尚未进入传输。 */
   assertReady?: () => void
@@ -34,7 +39,22 @@ export type LowcodeDesignFileUploadCommand = Readonly<{
 export type LowcodeDesignFileUploadResult = Readonly<Record<string, unknown>>
 
 /** 原生二进制File上传的已核定文件区：Excel模板目录、文件管理的filedata根目录，或站点wwwroot下的需求原型图片目录。 */
-type LowcodeBinaryFileArea=Readonly<{appType:'xlsxtemp';customPath:'xlsxtemp'}>|Readonly<{appType:'filedata';customPath:''}>|Readonly<{appType:'wwwroot';customPath:'ApplicationFunMan/Prototype'}>
+type LowcodeBinaryFileArea=Readonly<{
+  /** 文件所在的应用资源类别。 */
+  appType:'xlsxtemp';
+  /** 指定资源相对于所属目录的自定义路径。 */
+  customPath:'xlsxtemp'
+}>|Readonly<{
+  /** 文件所在的应用资源类别。 */
+  appType:'filedata';
+  /** 指定资源相对于所属目录的自定义路径。 */
+  customPath:''
+}>|Readonly<{
+  /** 文件所在的应用资源类别。 */
+  appType:'wwwroot';
+  /** 指定资源相对于所属目录的自定义路径。 */
+  customPath:'ApplicationFunMan/Prototype'
+}>
 /** 本次原File输入；只接受已核定的原目录/字段合同，不转文本或重建Blob。 */
 export type LowcodeBinaryFileUploadCommand=LowcodeBinaryFileArea&Readonly<{
   /** 用户本次选择的原生File，保留其文件名和二进制内容，不从JSON重建。 */
@@ -84,12 +104,14 @@ export class LowcodeDesignFileUpload {
     this.design = new LowcodeDesignApi(options)
   }
 
+  /** 将文本写入目标工作文件。 */
   public async uploadWorkingText(
     command: LowcodeDesignFileUploadCommand,
   ): Promise<LowcodeDesignFileUploadResult> {
     return this.uploadText(command, true)
   }
 
+  /** 把文本保存为指定资源的版本。 */
   public async uploadTextVersion(
     command: LowcodeDesignFileUploadCommand,
   ): Promise<LowcodeDesignFileUploadResult> {

@@ -51,9 +51,13 @@ function readCandidateScope(view: DataView) {
 
 /** 待复核的原候选视图、原行、实际消费字段及本次取消信号。独立回读不得替换浏览结果。 */
 type VerifyEntityPickerRowOptions = {
+  /** 持有目标行与本次查询权限的视图。 */
   view: DataView
+  /** 本次动作需要核验的原始行。 */
   row: DataRow
+  /** 回填前必须可取得的字段集合。 */
   requiredFields: readonly string[]
+  /** 关闭实例或切换查询时使用的取消信号。 */
   signal: AbortSignal
 }
 

@@ -14,19 +14,33 @@ import type { DesignSessionState } from './design-session-state'
 
 /** 通过原会话核对文件版本、挂接新定义并刷新关联状态。 */
 export type DesignSessionAdoptHost = Readonly<{
+  /** 核对当前对象仍由发起操作的实例持有。 */
   assertOwner(): void
+  /** 操作前确认原实例尚未释放或失效。 */
   assertLive(): void
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 承载设计元数据的空间，独立于被设计的目标空间。 */
   metadataDataSet: SparkData.DataSet
+  /** 各设计委托共享的会话状态，记录当前目标和编辑进度。 */
   state: DesignSessionState
+  /** 本次设计操作使用的工作区与装配选项。 */
   options: ViewDesignOptions
+  /** 将会话与当前模型和视图关联。 */
   attach(file: ScenarioViewFile | null): void
+  /** 使旧读取或旧编辑状态失效，防止切换后继续使用。 */
   invalidate(options?: {preserveModelInputs?: boolean}): void
+  /** 用于读取并维护命名视图声明的元数据视图。 */
   viewMetadata: LowcodeDataSpaceViewMetadata
+  /** 用于维护模型间显式关系的元数据视图。 */
   relationMetadata: LowcodeDataSpaceRelationMetadata
+  /** 用于维护视图间级联声明的元数据视图。 */
   cascadeMetadata: LowcodeDataSpaceCascadeMetadata
+  /** 读入关系图所需的正式资源关系。 */
   loadGraphRelations(): Promise<void>
+  /** 读取场景定义所用的来源视图。 */
   definitionSourceView(): SparkData.DataView
+  /** 取得当前选择的视图状态。 */
   getViewState(): PageDataSpaceViewState | null
 }>
 

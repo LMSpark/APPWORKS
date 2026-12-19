@@ -15,9 +15,13 @@ import {captureDesignRecords,acceptDesignReceipts,takeDesignReadback} from './fl
 
 /** 本次设计保存的原实例、模型键、范围守卫及可选的待回读处理。 */
 export type SaveFlowDesignCommand=Readonly<{
+ /** 本次实例用于装配视图或执行数据操作的运行环境。 */
  runtime:PageRuntime
+ /** 流程实例或节点所属的流程模型标识。 */
  flowModelId:string
+ /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
  assertCurrent?:()=>void
+ /** 保留独立回读结果供后续核对。 */
  retainReadback?:(verify:(assertCurrent:()=>void)=>Promise<void>)=>void
 }>
 

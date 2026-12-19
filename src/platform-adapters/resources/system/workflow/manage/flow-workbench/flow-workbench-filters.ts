@@ -12,21 +12,29 @@ export const FLOW_WORKBENCH_FLOW_META = 'WFOBJ_FLOW'
 
 /** 工作台页签对应的正式模型与命名视图。 */
 export type FlowWorkbenchTabBinding = Readonly<{
+  /** 定位工作台中当前所选分类。 */
   tab: FlowWorkbenchTab
+  /** 绑定正式模型时采用的模型名，独立于展示标题。 */
   modelName: string
+  /** 在目标表内精确定位命名视图。 */
   viewId: string
 }>
 
 /** 单个工作台过滤条件的字段、运算符与取值。 */
 export type FlowWorkbenchFilterLeaf = Readonly<{
+  /** 筛选条件要比较的目标字段。 */
   field: string
+  /** 决定当前条件的比较方式。 */
   operator: string
+  /** 按当前字段或输入合同解释的原始值。 */
   value: unknown
 }>
 
 /** 按逻辑关系组合的工作台页签查询条件。 */
 export type FlowWorkbenchFilterExpression = Readonly<{
+  /** 控制组内条件按全部或任一命中。 */
   logic: 'and' | 'or'
+  /** 本层包含的比较条件或嵌套组。 */
   filters: ReadonlyArray<FlowWorkbenchFilterLeaf | FlowWorkbenchFilterExpression>
 }>
 

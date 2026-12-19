@@ -14,7 +14,16 @@ import {WorkflowLayoutDocument} from './layout/layout-document'
 import {WORKFLOW_LAYOUT_TABLE} from './layout/layout-resource'
 
 /** 删除预览绑定的原数据集、工作流、查询节点和宿主有效性检查。 */
-type Input=Readonly<{dataSet:DataSet;workflowId:string;nodeId:string;assertCurrent():void}>
+type Input=Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
+  dataSet:DataSet;
+  /** 定位当前执行或设计所依据的工作流定义。 */
+  workflowId:string;
+    /** 标识当前编码或流程图中的目标节点。 */
+    nodeId:string;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent():void
+}>
 type Selection=Readonly<{view:DataView;ids:readonly string[]}>
 type Summary=Readonly<{nodeId:string;modelId:string;deleteModel:boolean;modelContractConfirmed:boolean;edgeCount:number;conditionCount:number;modelRelationCount:number;fieldCount:number;layoutChanges:boolean}>
 /** 区分预览、暂存、数据库与布局处理、完成、取消及明确未生效的阶段。 */

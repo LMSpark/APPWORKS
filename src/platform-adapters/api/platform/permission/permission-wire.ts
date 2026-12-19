@@ -90,6 +90,7 @@ export class PermissionDesignReader {
     this.client = new LowcodeClient(http)
   }
 
+  /** 按目标资源读取本次运行的表级权限。 */
   public async readTable(
     tableName: string,
     field: string,

@@ -21,8 +21,11 @@ import type { QuerySaveHost } from './query-save-host'
 
 /** 校验委托装配项：同视图捕获委托，以及由协调委托提供的未确认提交判定。 */
 type QuerySaveValidationOptions = Readonly<{
+  /** 为当前委托提供视图或空间操作的宿主。 */
   readonly host: QuerySaveHost
+  /** 负责收集保存所需的目标与变更内容。 */
   readonly capture: QuerySaveCaptureDelegate
+  /** 检查是否仍有原提交待核验。 */
   readonly hasUnconfirmedSave: () => boolean
 }>
 
@@ -39,6 +42,7 @@ export class QuerySaveValidationDelegate {
     this.hasUnconfirmedSave = options.hasUnconfirmedSave
   }
 
+  /** 核对实际提交列的合法性与可写性。 */
   validateQuerySaveColumns(capture: DataViewQuerySavePreview, includeEditingRows = false): void {
     this.capture.captureQuerySaveRecovery(capture)
     const validator = this.host.getValidator()

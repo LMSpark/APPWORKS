@@ -18,10 +18,24 @@ const publishedAuthoringToolId='smart-bid-authoring-page11'
 const originalSaveReceiptDataViewKey=`${scenarioId}@SaveReceipt@originalSave`
 
 /** 消费正式工具导航元信息；调用场景由正式工具运行时同样读取的query明确声明。 */
-export type ContentAuthoringRoute=Readonly<{path:string;meta:Readonly<Record<string,unknown>>;query:Readonly<Record<string,unknown>>}>
+export type ContentAuthoringRoute=Readonly<{
+  /** 定位本次处理的目标路径。 */
+  path:string;
+  /** 描述目标的附加登记信息。 */
+  meta:Readonly<Record<string,unknown>>;
+  /** 本次进入目标时携带的查询输入。 */
+  query:Readonly<Record<string,unknown>>
+}>
 
 /** 生产绑定已登记正文工具。显式入口提供隔离夹具自己的正式节点及工具身份。 */
-export type ContentAuthoringPublishedEntry = Readonly<{nodeId:string;pageId:string;receiptDataViewKey?:string}>
+export type ContentAuthoringPublishedEntry = Readonly<{
+  /** 在当前内容树的指定修订中定位节点。 */
+  nodeId:string;
+  /** 标识本次操作涉及的页面工具，独立于运行实例标识。 */
+  pageId:string;
+    /** 按原请求读取回执所用的视图地址。 */
+    receiptDataViewKey?:string
+  }>
 
 /** Prepare the published route with the session inputs expected by the runtime pool. */
 export function preparePublishedContentAuthoringCall(route:ContentAuthoringRoute, entry?:ContentAuthoringPublishedEntry) {

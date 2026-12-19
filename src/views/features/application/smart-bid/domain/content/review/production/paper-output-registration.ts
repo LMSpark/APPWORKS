@@ -13,9 +13,23 @@ type Prepared=Awaited<ReturnType<typeof prepareProductionRequest>>
 /** 纸件清点对应的项目、文档、修订和请求摘要。 */
 type Scope=Pick<Prepared['request'],'projectId'|'documentId'|'revisionId'|'requestKey'|'inputDigest'>
 /** 一个编号副本及其按顺序登记的页面。 */
-type Copy=Readonly<{copyRef:string;pageRefs:readonly string[]}>
+type Copy=Readonly<{
+  /** 区分纸质交付物的不同份本。 */
+  copyRef:string;
+  /** 按原页定位本次核验所依据的材料。 */
+  pageRefs:readonly string[]
+}>
 /** 原印制请求下的纸件身份和逐份清单。 */
-type Paper=Scope&Readonly<{productionRequestRef:string;paperRef:string;copies:readonly Copy[];assertCurrent:()=>void}>
+type Paper=Scope&Readonly<{
+  /** 追溯该文件对应的原始制作请求。 */
+  productionRequestRef:string;
+  /** 关联本次纸质交付的原始记录。 */
+  paperRef:string;
+  /** 指明需要核对的纸质交付份本。 */
+  copies:readonly Copy[];
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 const keys=['projectId','documentId','revisionId','requestKey','inputDigest'] as const
 const paperIdentity=(source:Paper)=>[...keys.map(key=>source[key]),source.productionRequestRef,source.paperRef,
  source.copies.map(({copyRef,pageRefs})=>[copyRef,pageRefs])]

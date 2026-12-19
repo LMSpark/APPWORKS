@@ -12,13 +12,22 @@ export type DataSpaceDatabaseResourceType = Extract<DataSpaceResourceType, 'tabl
 
 /** lowcode Base_DataModel_Relation 的只读原始合同。 */
 export type LowcodeModelRelationRecord = Readonly<{
+  /** 追溯本条关系对应的来源标识。 */
   sourceRelationId: string
+  /** 定位目标数据空间，独立于页面运行实例。 */
   dataSpaceId: string
+  /** 关系中提供关联值的父模型标识。 */
   parentModelId: string
+  /** 关系中接收匹配条件的子模型标识。 */
   childModelId: string
+  /** 父模型绑定的资源名称。 */
   parentResourceName: string
+  /** 子模型绑定的资源名称。 */
   childResourceName: string
+  /** 按服务记录保存的完整关系过滤条件。 */
   filterExpression: string
+  /** 说明父子资源的依赖类型。 */
   dependencyType: string
+  /** 声明删除父项时是否联动子项。 */
   cascadeDelete: boolean
 }>

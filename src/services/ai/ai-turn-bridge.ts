@@ -61,7 +61,9 @@ type PendingContinuation = Readonly<{
 
 /** 一轮代理请求的总时限、空闲时限及请求被接受后的通知。 */
 export type AiAgentTurnBridgeOptions = Readonly<{
+  /** 单次任务允许等待的总毫秒数。 */
   timeoutMs?: number
+  /** 未收到新事件时允许持续等待的毫秒数。 */
   idleTimeoutMs?: number
   /** /api/ai/turns 正式 ACK；只有 bridge 已配对 session/turn 后交付。 */
   onAccepted?: (identity: Readonly<{sessionId:string;turnId:string;localTurnId:string}>) => void

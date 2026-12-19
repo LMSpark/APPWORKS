@@ -7,9 +7,23 @@
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
 /** 资源占用区间、数量和排他要求。 */
-type Occupancy=Readonly<{start:number;end:number;units:number;exclusive:boolean}>
+type Occupancy=Readonly<{
+  /** 用于定位目标片段的起始位置。 */
+  start:number;
+  /** 限定目标片段范围的结束位置。 */
+  end:number;
+  /** 本次分配或占用的资源单位数。 */
+  units:number;
+  /** 标明当前分配是否排斥同时占用。 */
+  exclusive:boolean
+}>
 /** 关联原调配及可选修订的占用记录。 */
-type RegisteredOccupancy=Occupancy&Readonly<{allocationRef:string;revisionRef?:string}>
+type RegisteredOccupancy=Occupancy&Readonly<{
+  /** 定位本次资源分配的正式记录。 */
+  allocationRef:string;
+  /** 指向本次操作锁定的修订。 */
+  revisionRef?:string
+}>
 
 function validOccupancy(item:Occupancy){
  return Number.isSafeInteger(item.start)&&Number.isSafeInteger(item.end)&&item.start<item.end&&

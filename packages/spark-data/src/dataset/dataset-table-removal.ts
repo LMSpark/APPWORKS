@@ -10,10 +10,15 @@ import { ResourceRelationDefinition } from '../query/resource-relation-definitio
 
 /** 删表预检入参；table 为 DataSet 中按 tableName 取到的实例（不存在时为 undefined）。 */
 export type DataSetTableRemovalCheckOptions = Readonly<{
+  /** 在所属数据空间内定位表的键。 */
   tableName: string
+  /** 区分历史记录所属的数据空间。 */
   dataSetName: string
+  /** 承载目标视图及资源合同的数据表。 */
   table: DataTable | undefined
+  /** 按资源字段和过滤条件描述的模型间关系。 */
   resourceRelations: readonly DataResourceRelation[] | undefined
+  /** 显式声明视图间的查询或字段联动。 */
   viewCascades: readonly DataViewCascade[] | undefined
 }>
 

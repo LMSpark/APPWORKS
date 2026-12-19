@@ -22,7 +22,16 @@ type RetainedOutcome='not-dispatched'|'assigned'|'written'
 type Intent={id:string;phase:Phase;retained?:RetainedOutcome;commandId:string|undefined;signature:string|undefined;allocationGuard:(()=>void)|undefined;codingConfirmed:boolean}
 type State={ds:DataSet;catalog:DataView;target:DataView;command:DataView;scope:()=>void;intent:Intent|undefined;busy:boolean;permit:boolean}
 /** 目录装配所用场景配置、请求客户端、执行域读取和当前实例检查。 */
-type Input=Readonly<{config:ScenarioViewConfig;http:HttpClientBase;readScope:ConstructorParameters<typeof BusinessCodeAssignmentResource>[0]['readScope'];assertCurrent:()=>void}>
+type Input=Readonly<{
+  /** 装配当前资源及其视图时使用的配置。 */
+  config:ScenarioViewConfig;
+  /** 供资源适配器使用的请求客户端，执行域由宿主提供。 */
+  http:HttpClientBase;
+  /** 使用前读取当前会话的请求范围，避免切域后沿用旧值。 */
+  readScope:ConstructorParameters<typeof BusinessCodeAssignmentResource>[0]['readScope'];
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 const states=new WeakMap<DataSet,State>()
 function stateFor(ds:DataSet):State{const state=states.get(ds);if(!state)throw Error('Excel新增命令尚未正式绑定');state.scope();return state}
 function clean(view:DataView):boolean{return !view.hasUnconfirmedSave&&!view.hasEditingChanges()&&!view.dirtyTracking.hasPendingChanges()&&!view.mutating}

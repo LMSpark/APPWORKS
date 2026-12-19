@@ -12,6 +12,7 @@ import {createFlowRunCandidatesBinding} from '../flow-run-page/query/candidates-
 
 /** 在原数据集中管理本次加签输入及候选，确认时核对步骤和人员。 */
 export class FlowAppendInputWorkspace {
+  /** 调用或编辑时使用的具名参数。 */
   readonly parameters: DataView
   private target: FlowAppendUserContext | undefined
   private proof: (() => void) | undefined
@@ -28,15 +29,21 @@ export class FlowAppendInputWorkspace {
     if (!view) throw Error('追加参数未装配')
     view.commitMode = 'staged'; this.parameters = view
   }
+  /** 当前输入工作区是否已启用。 */
   get active(): boolean {return this.target !== undefined}
+  /** 标记所需候选或记录是否仍在读取。 */
   get loading(): boolean {return this.opening}
+  /** 检查当前输入相对已读基线是否有修改。 */
   get dirty(): boolean {return this.parameters.hasEditingChanges() || this.parameters.dirtyTracking.hasPendingChanges()}
+  /** 供页面展示的业务标题。 */
   get title(): string {return this.target?.TITLE ?? ''}
+  /** 在本次候选集中定位选中记录的键。 */
   get candidateKey(): string {return this.candidateView ? buildDataViewKey('AppendCandidates', this.candidateView.viewId, this.options.dataSet.scenarioId) : ''}
   private assertCleanCommand(): void {
     const view = this.options.dataSet.getView('ApprovalCommand')
     if (view && (view.mutating || view.hasUnconfirmedSave || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())) throw Error('请先处理或核验原审批命令')
   }
+  /** 按当前任务建立独立的输入工作区。 */
   async open(assertInputCurrent: () => void): Promise<void> {
     this.options.assertCurrent(); this.assertCleanCommand()
     if (this.active || this.dirty || this.opening) throw Error('请先确认或取消原追加参数')
@@ -84,6 +91,7 @@ export class FlowAppendInputWorkspace {
       throw error
     } finally {this.opening = false}
   }
+  /** 保留本次实际选择的对象和提交输入。 */
   capture(): Readonly<{input: Readonly<DataRow>; assertCurrent: () => void}> {
     this.assertCleanCommand()
     return this.captureParameters()
@@ -99,6 +107,7 @@ export class FlowAppendInputWorkspace {
       if (this.proof !== proof || JSON.stringify(input) !== signature || JSON.stringify(this.captureParameters().input) !== signature) throw Error('原追加参数已变化')
     }}
   }
+  /** 结束本次工作区并释放编辑状态。 */
   close(): void {
     this.assertCleanCommand()
     if (this.opening) throw Error('原追加参数仍在加载')

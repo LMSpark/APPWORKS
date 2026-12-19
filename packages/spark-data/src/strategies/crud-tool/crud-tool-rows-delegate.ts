@@ -22,10 +22,15 @@ import type {
 
 /** 行操作委托宿主。 */
 type CrudToolRowsHost = Readonly<{
+  /** 按表键定位目标，缺失即中止操作。 */
   readonly getTableOrThrow: (tableName: string) => DataTable
+  /** 按表与视图标识定位实例，找不到时显式报错。 */
   readonly getViewOrThrow: (tableName: string, viewId?: string) => DataView
+  /** 拒绝缺失或空白的名称参数。 */
   readonly requireNonEmptyString: (value: string | undefined, label: string) => string
+  /** 检查调用参数是否为对象。 */
   readonly requireObjectArg: <T extends object>(value: T, label: string) => T
+  /** 拒绝空的批量操作输入。 */
   readonly requireNonEmptyArray: <T>(value: T[] | undefined, label: string) => T[]
 }>
 
@@ -34,11 +39,13 @@ export class CrudToolRowsDelegate {
   /** 通过工具宿主取得处理行操作的目标视图。 */
   constructor(private readonly host: CrudToolRowsHost) {}
 
+  /** 列出当前视图已持有的记录。 */
   listRows(params: DataSetCrudToolViewSelectorParams): DataRow[] {
     const tableName = this.host.requireNonEmptyString(params.tableName, 'listRows.tableName')
     return [...this.host.getViewOrThrow(tableName, params.viewId ?? 'default').rows]
   }
 
+  /** 按行键取得视图中的记录，未命中返回空值。 */
   getRow(params: DataSetCrudToolRowSelectorParams): DataRow | undefined {
     const tableName = this.host.requireNonEmptyString(params.tableName, 'getRow.tableName')
     const viewId = params.viewId ?? 'default'
@@ -47,6 +54,7 @@ export class CrudToolRowsDelegate {
     return this.findRowById(view.rows, params.id, row => view.getPkKey(row))
   }
 
+  /** 在指定视图新增一行。 */
   async createRow(params: DataSetCrudToolCreateRowParams): Promise<DataRow | CrudResult<DataRow>> {
     const tableName = this.host.requireNonEmptyString(params.tableName, 'createRow.tableName')
     const data = this.host.requireObjectArg(params.data, 'createRow.data')
@@ -59,6 +67,7 @@ export class CrudToolRowsDelegate {
     return result
   }
 
+  /** 向目标视图批量添加输入行。 */
   async createRows(params: DataSetCrudToolCreateRowsParams): Promise<CrudResult<BatchResult>> {
     const tableName = this.host.requireNonEmptyString(params.tableName, 'createRows.tableName')
     const items = this.host.requireNonEmptyArray(params.items, 'createRows.items')
@@ -74,6 +83,7 @@ export class CrudToolRowsDelegate {
     return result
   }
 
+  /** 按行键修改指定字段。 */
   async updateRow(params: DataSetCrudToolUpdateRowParams): Promise<boolean | CrudResult<DataRow>> {
     const tableName = this.host.requireNonEmptyString(params.tableName, 'updateRow.tableName')
     const data = this.host.requireObjectArg(params.data, 'updateRow.data')
@@ -86,6 +96,7 @@ export class CrudToolRowsDelegate {
     return result
   }
 
+  /** 逐行匹配目标并应用各自的修改。 */
   async updateRows(params: DataSetCrudToolUpdateRowsParams): Promise<CrudResult<BatchResult>> {
     const tableName = this.host.requireNonEmptyString(params.tableName, 'updateRows.tableName')
     const items = this.host.requireNonEmptyArray(params.items, 'updateRows.items')
@@ -102,6 +113,7 @@ export class CrudToolRowsDelegate {
     return result
   }
 
+  /** 按行键删除指定记录。 */
   async deleteRow(params: DataSetCrudToolRowSelectorParams): Promise<boolean | CrudResult<boolean>> {
     const tableName = this.host.requireNonEmptyString(params.tableName, 'deleteRow.tableName')
     const viewId = params.viewId ?? 'default'
@@ -112,6 +124,7 @@ export class CrudToolRowsDelegate {
     return result
   }
 
+  /** 按给定的键集合删除目标记录。 */
   async deleteRows(params: DataSetCrudToolDeleteRowsParams): Promise<CrudResult<BatchResult>> {
     const tableName = this.host.requireNonEmptyString(params.tableName, 'deleteRows.tableName')
     const ids = this.host.requireNonEmptyArray(params.ids, 'deleteRows.ids')

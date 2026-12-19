@@ -49,7 +49,10 @@ export type { RuntimeScenarioLoadCommand } from './page-runtime-pool'
 type SystemPageInstanceView = Pick<SystemPageInstance, 'instanceId' | 'componentName' | 'view' | 'isDirty'>
 
 /** 宿主确认的应用及执行代次。scopeKey 不含凭据，且在同一身份续期时保持稳定。 */
-type NavigationExecutionScope = Readonly<{projectId: string; scopeKey: string}>
+type NavigationExecutionScope = Readonly<{
+  /** 本次路由或页面实际所属的应用标识。 */ projectId: string;
+  /** 区分导航加载与缓存所属的执行域。 */ scopeKey: string
+}>
 
 function sameNavigationScope(left: NavigationExecutionScope | undefined, right: NavigationExecutionScope | undefined): boolean {
   if (left === undefined || right === undefined) return false
@@ -69,12 +72,11 @@ export type DynamicRouterOptions = {
   /** Vue Router 实例 */
   router: Router
 
-  /** 工具三文件读取器；缺省时打开配置页会明确失败。 */
-  readPageFile?: PageFileReader
-  readPageFiles?: NonNullable<PageRuntimePoolOptions['readPageFiles']>
-  resolvePagePublication?: NonNullable<PageRuntimePoolOptions['resolvePagePublication']>
-  resolvePageNavigationReceipt?: NonNullable<PageRuntimePoolOptions['resolvePageNavigationReceipt']>
-  preparePageCall?: NonNullable<PageRuntimePoolOptions['preparePageCall']>
+  /** 工具三文件读取器，缺省时打开配置页会明确失败。 */ readPageFile?: PageFileReader
+  /** 读取本次页面工具的规则、脚本与样式。 */ readPageFiles?: NonNullable<PageRuntimePoolOptions['readPageFiles']>
+  /** 按正式发布引用解析页面清单及场景来源。 */ resolvePagePublication?: NonNullable<PageRuntimePoolOptions['resolvePagePublication']>
+  /** 核对蓝图、个人入口与发布证明，返回本次导航检查结果。 */ resolvePageNavigationReceipt?: NonNullable<PageRuntimePoolOptions['resolvePageNavigationReceipt']>
+  /** 按目标路由准备本次页面调用的显式输入。 */ preparePageCall?: NonNullable<PageRuntimePoolOptions['preparePageCall']>
 
   /**
    * 动态页面组件（必需）
@@ -161,8 +163,8 @@ export type DynamicRouterOptions = {
 
 /** 伴随页借用宿主路径上的导航节点，自身路径单独注册为系统页宿主。 */
 export type SystemPageIdentityCompanion = Readonly<{
-  path: string
-  hostPath: string
+  /** 页面在所属执行域内的路由路径。 */ path: string
+  /** 伴随页所依附的宿主路径。 */ hostPath: string
   /** 已登记的伴随页业务主场景；省略时消费原宿主已解析的正式场景。 */
   scenarioId?: string
 }>
@@ -281,7 +283,7 @@ constructor(options: DynamicRouterOptions) {
   private assertPageScope(): void {
     if (!this.isNavigationScopeCurrent(this.committedNavigationScope)) throw Error('PAGE_RUNTIME_STALE: 页面所属登录或应用范围已失效')
   }
-  getPageRuntime(route: RouteLocationNormalizedLoaded): PageRuntime | undefined {
+  /** 按当前路由查找已建立的页面运行实例。 */ getPageRuntime(route: RouteLocationNormalizedLoaded): PageRuntime | undefined {
     return this.isNavigationScopeCurrent(this.committedNavigationScope) ? this.runtimePool.getPageRuntime(route) : undefined
   }
 
@@ -290,13 +292,13 @@ constructor(options: DynamicRouterOptions) {
     return this.runtimePool.preparePageRuntime(route, assertPendingRoute)
   }
 
-  get systemPageRevision(): Readonly<Ref<number>> { return this.systemPages.revision }
+  /** 跟踪系统页身份集合变化的只读修订号。 */ get systemPageRevision(): Readonly<Ref<number>> { return this.systemPages.revision }
 
-  getSystemPageInstance(route: RouteLocationNormalizedLoaded): SystemPageInstanceView | undefined {
+  /** 按路由解析当前系统页实例。 */ getSystemPageInstance(route: RouteLocationNormalizedLoaded): SystemPageInstanceView | undefined {
     return this.systemPages.getInstance(route)
   }
 
-  getSystemPageInstanceById(instanceId: string): SystemPageInstanceView | undefined {
+  /** 按调用标识查找已开启的系统页面。 */ getSystemPageInstanceById(instanceId: string): SystemPageInstanceView | undefined {
     return this.systemPages.getInstanceById(instanceId)
   }
 
@@ -305,37 +307,37 @@ constructor(options: DynamicRouterOptions) {
     this.systemPages.assertClean(instanceId)
   }
 
-  closeSystemPageInstance(instanceId: string): void {
+  /** 按实例标识关闭指定系统页。 */ closeSystemPageInstance(instanceId: string): void {
     this.systemPages.closeInstance(instanceId)
   }
 
-  resetSystemPageInstances(): void {
+  /** 释放当前执行域内的系统页实例。 */ resetSystemPageInstances(): void {
     this.registrationGeneration += 1
     this.systemPages.resetInstances()
   }
 
-  getPageRuntimeView(route: RouteLocationNormalizedLoaded): Component | undefined {
+  /** 取得承载该路由运行实例的视图组件。 */ getPageRuntimeView(route: RouteLocationNormalizedLoaded): Component | undefined {
     return this.isNavigationScopeCurrent(this.committedNavigationScope) ? this.runtimePool.getPageRuntimeView(route) : undefined
   }
 
-  getPageRuntimeNames(): string[] {
+  /** 列出当前持有的页面运行组件名称。 */ getPageRuntimeNames(): string[] {
     return this.isNavigationScopeCurrent(this.committedNavigationScope) ? this.runtimePool.getPageRuntimeNames() : []
   }
 
-  getPageRuntimeById(instanceId: string): PageRuntime | undefined {
+  /** 按调用标识查找独立页面实例。 */ getPageRuntimeById(instanceId: string): PageRuntime | undefined {
     return this.isNavigationScopeCurrent(this.committedNavigationScope) ? this.runtimePool.getPageRuntimeById(instanceId) : undefined
   }
 
-  closePageRuntime(instanceId: string): void {
+  /** 关闭指定页面调用并释放相关资源。 */ closePageRuntime(instanceId: string): void {
     this.runtimePool.closePageRuntime(instanceId)
   }
 
-  assertPageRuntimesClean(): void {
+  /** 离开执行域前检查是否存在未保存的页面内容。 */ assertPageRuntimesClean(): void {
     this.runtimePool.assertPageRuntimesClean()
     this.systemPages.assertClean()
   }
 
-  disposePageRuntimes(): void {
+  /** 释放应用壳持有的页面运行实例。 */ disposePageRuntimes(): void {
     this.runtimePool.disposePageRuntimes()
   }
 

@@ -18,17 +18,34 @@ export function notifyContentObservers(listeners: ReadonlySet<() => void>): void
 
 /** 某一修订时刻的内容快照。基线未读取为 undefined，读取确认不存在为 null。 */
 export type PageContentState = Readonly<{
+  /** 提交或编辑前用于比对的已知内容。 */
   baseline: string | null | undefined
+  /** 当前尚未确认的本地编辑内容。 */
   draft: string | undefined
+  /** 区分空闲、写入中与结果未知。 */
   status: 'idle' | 'pending' | 'unknown'
+  /** 本次实际送交写入的内容。 */
   submitted: string | undefined
+  /** 识别同一对象的不同修订，防止过期结果覆盖新内容。 */
   revision: number
 }>
 
 /** 远端原文和读取代次。采纳时须交回本实例最近一次提供且未失效的读取对象。 */
-export type PageContentRemoteRead = Readonly<{content: string | null; revision: number}>
+export type PageContentRemoteRead = Readonly<{
+  /** 从远端读回的文件正文。 */
+  content: string | null;
+  /** 识别同一对象的不同修订，防止过期结果覆盖新内容。 */
+  revision: number
+}>
 /** 一次创建或更新的原文条件、固定提交文本和宿主执行函数，创建要求原文不存在。 */
-export type PageContentWrite = Readonly<{kind: 'save' | 'create'; submitted: string; expectedContent: string | null;
+export type PageContentWrite = Readonly<{
+  /** 区分首次创建与保存已有内容。 */
+  kind: 'save' | 'create';
+  /** 本次实际送交写入的内容。 */
+  submitted: string;
+  /** 写入前预期存在的原内容，供核对并发变更。 */
+  expectedContent: string | null;
+  /** 执行已捕获的本次文件写入。 */
   run: () => Promise<void>}>
 
 /** Opaque text and one real host request owned by a page call, not its renderer. */
@@ -42,14 +59,21 @@ export class PageContentRuntime {
   #remoteRead: PageContentRemoteRead | undefined
   readonly #listeners = new Set<() => void>()
 
+  /** 提交或编辑前用于比对的已知内容。 */
   get baseline(): string | null | undefined { return this.#baseline }
+  /** 当前尚未确认的本地编辑内容。 */
   get draft(): string | undefined { return this.#draft }
+  /** 当前内容写入的确认状态。 */
   get status(): PageContentState['status'] { return this.#status }
+  /** 识别同一对象的不同修订，防止过期结果覆盖新内容。 */
   get revision(): number { return this.#revision }
+  /** 检查当前内容是否含尚未确认的修改。 */
   get isDirty(): boolean { return this.#status !== 'idle' || this.#draft !== undefined && this.#draft !== this.#baseline }
+  /** 取得当前基线、草稿与写入状态。 */
   snapshot(): PageContentState { return Object.freeze({baseline: this.#baseline, draft: this.#draft,
     status: this.#status, submitted: this.#submitted, revision: this.#revision}) }
 
+  /** 订阅本实例的变更通知。 */
   subscribe(listener: () => void): () => void {
     if (this.#disposed) throw new Error('PAGE_CONTENT_DISPOSED')
     this.#listeners.add(listener)
@@ -59,6 +83,7 @@ export class PageContentRuntime {
   #change(): void { this.#revision++;this.#remoteRead=undefined;notifyContentObservers(this.#listeners) }
   #assertAlive(): void { if(this.#disposed)throw new Error('PAGE_CONTENT_DISPOSED') }
 
+  /** 核对修订后接纳读取结果。 */
   acceptRead(text: string | null, expectedRevision = this.#revision): boolean {
     this.#assertAlive()
     if (expectedRevision !== this.#revision || this.#status !== 'idle' || this.isDirty) return false
@@ -68,6 +93,7 @@ export class PageContentRuntime {
     return true
   }
 
+  /** 更新当前编辑内容并保留原基线。 */
   setDraft(text: string): void {
     this.#assertAlive()
     if (this.#baseline === undefined) throw new Error('PAGE_CONTENT_UNLOADED: 内容尚未读取')
@@ -76,6 +102,7 @@ export class PageContentRuntime {
     this.#change()
   }
 
+  /** 撤销尚未提交的本地编辑。 */
   discardDraft(): void {
     this.#assertAlive()
     if (this.#status !== 'idle') throw new Error('PAGE_CONTENT_BUSY: 内容请求尚未确认')
@@ -84,6 +111,7 @@ export class PageContentRuntime {
     this.#change()
   }
 
+  /** 捕获当前内容并启动一次写入。 */
   async startWrite(command: PageContentWrite): Promise<void> {
     const {kind, submitted, expectedContent, run} = command
     this.#assertAlive()
@@ -113,6 +141,7 @@ export class PageContentRuntime {
     }
   }
 
+  /** 将新读到的远端内容作为待采纳版本。 */
   offerRemote(content: string | null, expectedRevision: number): PageContentRemoteRead {
     this.#assertAlive()
     if (expectedRevision !== this.#revision || this.#status === 'pending') throw new Error('PAGE_CONTENT_STALE: 内容状态已变化')
@@ -121,6 +150,7 @@ export class PageContentRuntime {
     return read
   }
 
+  /** 采用已核对的远端内容。 */
   adoptRemote(read: PageContentRemoteRead, expectedRevision: number): void {
     this.#assertAlive()
     if (expectedRevision !== this.#revision || this.#remoteRead !== read || this.#status === 'pending') {
@@ -133,5 +163,6 @@ export class PageContentRuntime {
     this.#change()
   }
 
+  /** 释放实例及其订阅。 */
   dispose(): void { this.#disposed=true;this.#remoteRead=undefined;this.#listeners.clear() }
 }

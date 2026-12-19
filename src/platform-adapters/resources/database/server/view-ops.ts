@@ -18,13 +18,24 @@ const editSaveIgnoredFields = new Set<string>(['Password'])
 const registerRequired = [['Type', '请选择类型'], ['ServerName', '请输入服务器名称'], ['ip_address', '请输入服务器IP地址'], ['UserName', '请输入服务器账号']] as const
 
 /** target：注册时为命令视图，编辑时为目录视图。 */
-export type DatabaseServerEditState = Readonly<{id: string; mode: 'add' | 'edit'; target: DataView}>
+export type DatabaseServerEditState = Readonly<{
+  /** 在所属资源内定位本次操作的原始记录。 */
+  id: string;
+  /** 区分当前工作区使用的编辑或执行方式。 */
+  mode: 'add' | 'edit';
+  /** 本次编辑关联的原始对象。 */
+  target: DataView
+}>
 
 /** 向服务器页面提供当前办理键、注册或编辑模式及确认和回读状态。 */
 export type DatabaseServerEditingUi = Readonly<{
+  /** 在所属资源内定位本次操作的原始记录。 */
   id: string
+  /** 区分当前工作区使用的编辑或执行方式。 */
   mode: 'add' | 'edit'
+  /** 原提交尚未确认，继续前须先核验。 */
   unconfirmed: boolean
+  /** 标记提交后的独立回读是否失败。 */
   readbackFailed: boolean
 }>
 

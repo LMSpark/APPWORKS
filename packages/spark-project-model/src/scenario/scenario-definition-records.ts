@@ -20,9 +20,13 @@ type ScenarioDefinitionProjectInput = Readonly<{
  * legacyResolved 表示旧关系来源已完整读取并显式转换，默认 false。
  */
 export type ScenarioDefinitionWriteInput = Readonly<{
+  /** 本次要序列化的场景视图声明。 */
   config: ScenarioViewConfig
+  /** 场景配置对应的文件资源。 */
   resource: string
+  /** 写入场景声明时使用的来源行。 */
   rows: readonly DataRow[]
+  /** 标记旧格式引用是否已解析。 */
   legacyResolved?: boolean
 }>
 

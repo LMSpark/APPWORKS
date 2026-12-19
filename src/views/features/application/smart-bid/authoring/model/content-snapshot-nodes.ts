@@ -19,10 +19,23 @@ const memberViews:Record<ContentSnapshotRole,string>={basis:'basisSnapshotMember
 
 /** 整批原成员绑定；空节点清单不绑定旧视图，也不发空IN查询。 */
 export type ContentSnapshotNodesBinding=Readonly<{
- dataViewKey:string|null;nodeMembershipVerified:true;requiresBusinessSectionChecks:true;assertCurrent:()=>void
- subtreeHashContract:typeof SUBTREE_HASH_CONTRACT;subtreeHashes:readonly ContentSubtreeHash[]
+ /** 在本次页面调用内定位已声明视图的绑定地址。 */
+ dataViewKey:string|null;
+   /** 标记目标节点是否属于指定版本。 */
+   nodeMembershipVerified:true;
+   /** 要求按业务章节范围核对内容归属。 */
+   requiresBusinessSectionChecks:true;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
+ /** 规定子树摘要涵盖的内容及比较方式。 */
+ subtreeHashContract:typeof SUBTREE_HASH_CONTRACT;
+   /** 按子树身份存储待核对的内容摘要。 */
+   subtreeHashes:readonly ContentSubtreeHash[]
+ /** 提取目标内容明确引用的事实标识。 */
  readFactIds:(nodeIds:readonly string[])=>readonly string[]
+ /** 列出内容所依赖的计算表标识。 */
  readCalculationTableIds:(nodeIds:readonly string[])=>readonly string[]
+ /** 读取本次内容涉及的资源引用。 */
  readResourceReferences:(nodeIds:readonly string[])=>ReadonlyArray<Readonly<{nodeId:string;resourceVersionId:string}>>
 }>
 function validScope(view:DataView):boolean {

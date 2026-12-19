@@ -10,15 +10,29 @@ import type {DataViewQueryCascade} from '../../types'
 import {DataViewQueryCascadeInputs} from '../cascade/query-cascade-inputs'
 
 /** 一次级联读取的父视图和已解析输入。 */
-type CascadeSource = Readonly<{parent: DataView; inputs: unknown}>
+type CascadeSource = Readonly<{
+  /** 当前节点的直接父节点。 */
+  parent: DataView;
+  /** 捕获上游视图提供的级联输入。 */
+  inputs: unknown
+}>
 /** 目标视图与此次查询所依赖的全部父输入。 */
-export type QueryCascadeIdentity = Readonly<{view: DataView; sources: readonly CascadeSource[]}>
+export type QueryCascadeIdentity = Readonly<{
+  /** 持有本次查询与编辑状态的目标视图。 */
+  view: DataView;
+  /** 提供输入值的来源声明。 */
+  sources: readonly CascadeSource[]
+}>
 
-/** 回读证明只保留父视图身份与已解析输入。正式可见字段和选中键仍从原视图读取。 */
+/**
+ * 回读证明只保留父视图身份与已解析输入。正式可见字段和选中键仍从原视图读取。
+ * @property identity 捕获本次级联的视图与输入，用于识别过期结果。
+ */
 export class QueryCascadeProof {
   /** 配对已解析的级联身份与本次读取检查函数。 */
   private constructor(readonly identity: QueryCascadeIdentity, private readonly assertReads: ReadonlyArray<() => void>) {}
 
+  /** 负责收集保存所需的目标与变更内容。 */
   static capture(view: DataView): QueryCascadeProof | undefined {
     const dataSet = view.dataSet
     const cascades = dataSet?.getParentCascades(view.tableName, view.viewId)
@@ -45,6 +59,7 @@ export class QueryCascadeProof {
     return new QueryCascadeProof({view, sources: captures.map(capture => capture.source)}, captures.map(capture => capture.assertRead))
   }
 
+  /** 对照先前捕获的身份检查级联范围是否仍一致。 */
   matches(previous: QueryCascadeIdentity | undefined): boolean {
     const {view, sources} = this.identity
     return previous?.view === view && sources.length === previous.sources.length && sources.every((source, index) => {

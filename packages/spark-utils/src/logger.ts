@@ -49,7 +49,9 @@ const _transports: LogTransport[] = []
 
 /** 日志调用点：首个外部栈帧与截断后的外部调用栈。 */
 export type LogCaller = {
+  /** 排除日志实现后定位到的调用栈帧。 */
   frame: string
+  /** 裁剪后的调用路径，供定位日志来源。 */
   stack: string}
 
 const MAX_CALLER_FRAMES = 8
@@ -222,7 +224,14 @@ export function removeLogTransport(transport: LogTransport): void {
 }
 
 /** 一条待分发的结构化日志。 */
-export type LogDispatchEntry = Readonly<{ level: LogLevel; message: string; meta?: Record<string, unknown> | undefined }>
+export type LogDispatchEntry = Readonly<{
+  /** 分发时用于筛选日志的严重级别。 */
+  level: LogLevel;
+  /** 交给日志接收端的消息正文。 */
+  message: string;
+  /** 随消息分发的结构化上下文。 */
+  meta?: Record<string, unknown> | undefined
+}>
 
 /**
  * 将一条结构化日志发送到附加传输器与全局传输器；传输失败只写控制台，不影响日志主流程。

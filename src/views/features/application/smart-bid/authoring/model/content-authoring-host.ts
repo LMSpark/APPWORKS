@@ -24,12 +24,33 @@ import {readContentAdoption,type ContentAdoptionSelection} from './adoption/cont
 
 /** 导航宿主核实的应用、页面和数据空间，以及本次明确选中的业务目标。作者不由调用参数提供。 */
 export type ContentAuthoringTarget = Readonly<{
- applicationId:string; pageId:string; scenarioId:string; projectId:string; draftId:string
+ /** 定位本次操作所属应用的正式标识。 */
+ applicationId:string;
+   /** 标识本次操作涉及的页面工具，独立于运行实例标识。 */
+   pageId:string;
+   /** 定位本次装配或读取的场景，区别于页面工具标识。 */
+   scenarioId:string;
+   /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+   projectId:string;
+     /** 定位本次编辑所用草稿，独立于已发布修订。 */
+     draftId:string
 }>
 /** 直接交给正文组件的原实例绑定；pending只表示尚未写回字段的交互，不保存业务数据。 */
 export type ContentAuthoringBinding = Readonly<{
- runtime:PageRuntime; dataViewKey:string; projectId:string; draftId:string; actorUserId:string
- assertCurrent:()=>void; setPending:(value:boolean)=>void
+ /** 在当前页面调用内解析场景和视图的运行实例。 */
+ runtime:PageRuntime;
+   /** 在本次页面调用内定位已声明视图的绑定地址。 */
+   dataViewKey:string;
+   /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+   projectId:string;
+     /** 定位本次编辑所用草稿，独立于已发布修订。 */
+     draftId:string;
+     /** 执行本次业务动作的登录人标识。 */
+     actorUserId:string
+ /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+ assertCurrent:()=>void;
+   /** 登记当前未决操作，供切换与离开检查。 */
+   setPending:(value:boolean)=>void
  /** 查询原候选/头修订索引；完整快照与采用另核。 */
  readRevisions:(selection:ContentRevisionSelection)=>Promise<ContentRevisionReadBinding>
  /** 原节点版本读取；完整快照成员关系仍由快照装配核对。 */
@@ -42,6 +63,7 @@ export type ContentAuthoringBinding = Readonly<{
  readCandidateContent:(selection:ContentRevisionSelection)=>Promise<ContentCandidateBinding>
  /** 只读原事实键版本；基线归属和本次使用准用仍须原责任域核验。 */
  readFactVersion:(selection:ContentFactVersionSelection)=>Promise<ContentFactVersionBinding>
+ /** 按基线及事实身份读取已锁定内容。 */
  readBaselineFact:(selection:ContentBaselineFactSelection)=>Promise<ContentBaselineFactBinding>
  /** 只读原请求关联的采用行；实际原办理结果另核。 */
  readOriginalAdoption:(selection:ContentAdoptionSelection)=>ReturnType<typeof readContentAdoption>
@@ -104,7 +126,9 @@ export class ContentAuthoringHost {
  #pending=false
  /** 由导航实例池传入时，运行实例继续由实例池负责装载和释放。 */
  constructor(private readonly borrowedRuntime?:PageRuntime){}
+ /** 将当前业务输入定位到正式视图的绑定。 */
  get binding():ContentAuthoringBinding|undefined{return this.#binding}
+ /** 检查本次调用是否仍有待处理操作。 */
  get hasPending():boolean{return this.#pending || (this.borrowedRuntime??this.#session.runtime)?.isDirty===true}
 
  /** 装配正式空间，按本次项目、认证作者和正式草稿键查询；目标或认证代次变化创建新实例。 */

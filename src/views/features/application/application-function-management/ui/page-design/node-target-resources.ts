@@ -20,24 +20,35 @@ export type NodeTargetTreeOwner = Pick<BlueprintWorkspaceDataView, 'projectId' |
 
 /** 将新工具输入限定在原运行实例、数据集、应用和节点内。 */
 export type NodeTargetResourceScope = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet: DataSet
+  /** 提供当前节点资源视图的页面实例。 */
   runtime: PageRuntime
+  /** 原查询及其资源操作的持有方。 */
   owner: NodeTargetTreeOwner
+  /** 定位本次业务所属的应用，不能替代认证租户。 */
   projectId: string
+  /** 在应用蓝图中定位目标节点。 */
   nodeId: string
 }>
 
 /** 本次节点目标使用的可选命令视图、绑定键和释放入口。 */
 export type NodeTargetResources = Readonly<{
+  /** 限定目标节点在本次调用中的作用范围。 */
   scope: NodeTargetResourceScope
+  /** 承载当前工具命令输入的视图。 */
   commandInputView?: DataView
+  /** 用于绑定命令输入的视图地址。 */
   commandInputViewKey?: string
+  /** 解除当前工作区持有的监听和实例。 */
   dispose: () => void
 }>
 
 /** 指定节点范围及是否需要为创建工具装配临时输入。 */
 type CreateNodeTargetResourcesInput = Readonly<{
+  /** 限定目标节点在本次调用中的作用范围。 */
   scope: NodeTargetResourceScope
+  /** 是否为当前目标节点建立工具实例。 */
   createTool: boolean
 }>
 

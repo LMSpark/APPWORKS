@@ -11,10 +11,30 @@ import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevi
 import {readPlatformSubmissionReceipt} from './submission/content-submission-receipt-reader'
 
 /** 用项目、修订、分工与栏位四项共同定位拟填目标。 */
-type FieldSelection=Readonly<{projectId:string;revisionId:string;assignmentId:string;fieldId:string}>
+type FieldSelection=Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 定位本次明确采用的修订，不能按最近更新时间替换。 */
+    revisionId:string;
+    /** 定位本次责任分派，核对应答和任务的归属。 */
+    assignmentId:string;
+  /** 在所属模型内定位目标字段的标识。 */
+  fieldId:string
+}>
 /** 把当前栏位与采用答复及拟填内容关联，供核算版本。 */
 type ProposedField=FieldSelection&Readonly<{
- responseId:string;fieldRuleRef:string;approvalRef:string;value:unknown;unit:string|null;assertCurrent:()=>void
+ /** 精确定位所核对的应答项，避免与同一要求下其他轮次混用。 */
+ responseId:string;
+   /** 该字段适用的校验规则引用。 */
+   fieldRuleRef:string;
+   /** 定位本次动作所依据的审批记录。 */
+   approvalRef:string;
+   /** 按当前业务对象合同解释的原始值。 */
+   value:unknown;
+   /** 解释业务数值时采用的计量单位。 */
+   unit:string|null;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 const hashFieldValue=(value:unknown,unit:string|null)=>hashCanonicalSnapshotText(
  canonicalSnapshotValue(['spark-bid.platform-field-value/1',value,unit]))
@@ -34,7 +54,26 @@ export async function readPlatformFieldReviewVersion(selection:FieldSelection,re
   hashFieldValue(value,unit),
  ])
  original.assertCurrent()
- return Object.freeze({projectId,revisionId,assignmentId,fieldId,responseId,fieldRuleRef,approvalRef,versionHash,valueHash,
+ return Object.freeze({
+   /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+   projectId,
+     /** 定位本次明确采用的修订，不能按最近更新时间替换。 */
+     revisionId,
+     /** 定位本次责任分派，核对应答和任务的归属。 */
+     assignmentId,
+   /** 在所属模型内定位目标字段的标识。 */
+   fieldId,
+     /** 精确定位所核对的应答项，避免与同一要求下其他轮次混用。 */
+     responseId,
+     /** 该字段适用的校验规则引用。 */
+     fieldRuleRef,
+     /** 定位本次动作所依据的审批记录。 */
+     approvalRef,
+     /** 锁定指定来源版本的核验摘要。 */
+     versionHash,
+     /** 比较字段内容是否发生变化的摘要。 */
+     valueHash,
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent:()=>original.assertCurrent()})
 }
 
@@ -42,14 +81,43 @@ export async function readPlatformFieldReviewVersion(selection:FieldSelection,re
 type ApprovedField=Awaited<ReturnType<typeof readPlatformFieldReviewVersion>>
 /** 保留办理批次、观察阶段、原值和单位，区分保存与提交。 */
 type FieldObservation=FieldSelection&Readonly<{
- stage:'DRAFT'|'SAVED'|'SUBMITTED';attemptRef:string;observationRef:string;value:unknown;unit:string|null;assertCurrent:()=>void
+ /** 记录本次材料或观测所处的业务阶段。 */
+ stage:'DRAFT'|'SAVED'|'SUBMITTED';
+   /** 按原始尝试关联请求、回执和后续核验。 */
+   attemptRef:string;
+   /** 定位实际检查所得的观测记录。 */
+   observationRef:string;
+   /** 按当前业务对象合同解释的原始值。 */
+   value:unknown;
+   /** 解释业务数值时采用的计量单位。 */
+   unit:string|null;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 /** 原办理接收回执明确列出的观察引用及有效性检查。 */
 type SubmissionEvidence=Readonly<{
- projectId:string;revisionId:string;attemptRef:string;receiptRef:string;observationRefs:readonly string[];assertCurrent:()=>void
+ /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+ projectId:string;
+   /** 定位本次明确采用的修订，不能按最近更新时间替换。 */
+   revisionId:string;
+   /** 按原始尝试关联请求、回执和后续核验。 */
+   attemptRef:string;
+   /** 关联本次提交取得的正式回执。 */
+   receiptRef:string;
+   /** 列出结论依据的各项独立观测。 */
+   observationRefs:readonly string[];
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 /** 按保存或提交阶段选择原办理，提交时须对证回执。 */
-type ExpectedObservation=Readonly<{stage:'SAVED'|'SUBMITTED';attemptRef:string;submission?:SubmissionEvidence}>
+type ExpectedObservation=Readonly<{
+  /** 记录本次材料或观测所处的业务阶段。 */
+  stage:'SAVED'|'SUBMITTED';
+  /** 按原始尝试关联请求、回执和后续核验。 */
+  attemptRef:string;
+  /** 本次实际送交受理的业务内容。 */
+  submission?:SubmissionEvidence
+}>
 
 /** 回读值须属于同一办理和栏位，保存值不能证明提交态。 */
 export async function comparePlatformFieldObservation(approved:ApprovedField,expected:ExpectedObservation,observation:FieldObservation){
@@ -189,8 +257,21 @@ export async function readSubmittedPlatformFields(host:ContentRevisionReadHost,i
  }))
  const assertCurrent=()=>{for(const result of results)result.assertCurrent()}
  assertCurrent()
- return Object.freeze({projectId,revisionId,attemptRef,receiptRef,results:Object.freeze(results),
-  allSelectedFieldsMatched:results.every(item=>item.state==='MATCHED'),assertCurrent})
+ return Object.freeze({
+   /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+   projectId,
+     /** 定位本次明确采用的修订，不能按最近更新时间替换。 */
+     revisionId,
+     /** 按原始尝试关联请求、回执和后续核验。 */
+     attemptRef,
+     /** 关联本次提交取得的正式回执。 */
+     receiptRef,
+     /** 各核验目标对应的实际结果。 */
+     results:Object.freeze(results),
+  /** 标记全部指定字段是否均与原值匹配。 */
+  allSelectedFieldsMatched:results.every(item=>item.state==='MATCHED'),
+    /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+    assertCurrent})
 }
 
 /** 按原回执和原观察双向固定同次提交的栏位值。 */

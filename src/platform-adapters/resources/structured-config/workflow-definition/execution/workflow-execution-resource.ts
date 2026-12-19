@@ -11,18 +11,47 @@ import {fingerprint} from '@/platform-adapters/api/request-input-shared'
 import {WorkflowExecutionApi} from '@/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-api'
 
 /** 本次执行从正式定义捕获的可达节点与必经结果；条件分支未核定时不能宣称整流完整。 */
-export type WorkflowExecutionGraph=Readonly<{workflowId:string;nodeIds:readonly string[];requiredNodeIds:readonly string[];conditional:boolean;route?:WorkflowReceiptRoute}>
+export type WorkflowExecutionGraph=Readonly<{
+  /** 定位当前执行或设计所依据的工作流定义。 */
+  workflowId:string;
+  /** 限定操作涉及的节点标识集合。 */
+  nodeIds:readonly string[];
+    /** 运行前必须能定位的节点集合。 */
+    requiredNodeIds:readonly string[];
+    /** 标记当前路径是否受条件控制。 */
+    conditional:boolean;
+    /** 选择本次执行所需的路线。 */
+    route?:WorkflowReceiptRoute
+  }>
 /** 原命令行的身份及解析后输入；执行目标由本次首轮合同返回。 */
-type WorkflowExecutionCommandInput=Readonly<{commandId:string;mode:'node'|'workflow';nodeId:string;input:unknown}>
+type WorkflowExecutionCommandInput=Readonly<{
+  /** 标识当前命令，供提交后关联执行结果。 */
+  commandId:string;
+  /** 区分当前工作区使用的编辑或执行方式。 */
+  mode:'node'|'workflow';
+  /** 标识当前编码或流程图中的目标节点。 */
+  nodeId:string;
+  /** 当前调用捕获的业务输入。 */
+  input:unknown
+}>
 /** 异步准备后仍须在派发前及回执接纳前复核的原执行合同。 */
-type PreparedWorkflowExecution=Readonly<{workflowId:string;graph?:WorkflowExecutionGraph;assertCurrent():void}>
+type PreparedWorkflowExecution=Readonly<{
+  /** 定位当前执行或设计所依据的工作流定义。 */
+  workflowId:string;
+    /** 提供节点依赖和连线的执行图。 */
+    graph?:WorkflowExecutionGraph;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent():void
+}>
 /** 由宿主提供命令输入捕获、派发前定义核验、请求范围读取与原实例检查。 */
 type WorkflowExecutionResourceInput=Readonly<{
+ /** 供资源适配器使用的请求客户端，执行域由宿主提供。 */
  http:HttpClientBase
  /** 同步固定已准备的首轮合同；不接收替代命令行。 */
  onPrepareInput:NonNullable<BindCommandSubmitOptions['onPrepareInput']>
  /** 校验原命令、目标及正式定义，返回本次捕获的目标与执行图。 */
  prepare(input:WorkflowExecutionCommandInput):Promise<PreparedWorkflowExecution>
+ /** 使用前读取当前会话的请求范围，避免切域后沿用旧值。 */
  readScope:()=>Readonly<{token:string;headers:Readonly<Record<string,string>>}>
  /** 只核本次装配及请求scope；不要求装配时已注入工作流ID或读取定义。 */
  guard():void
@@ -31,6 +60,7 @@ class WorkflowExecutionUnknown extends Error{}
 function rows(value:unknown):value is Array<Record<string,unknown>> {return Array.isArray(value)&&value.every(isRecord)}
 /** 命令行ID只标识本次本地捕获，不作为后端幂等键或执行实例ID。 */
 export class WorkflowExecutionResource{
+ /** 定位本次读写所指向的资源，独立于视图名称。 */
  static readonly resourceId='workflow:execution-test'
  readonly #scope:string
  readonly #headers:Readonly<Record<string,string>>
@@ -137,7 +167,12 @@ export class WorkflowExecutionResource{
 }
 
 /** 仅本次正式图中的起点与连线，不携带条件值，也不发送到执行服务。 */
-type WorkflowReceiptRoute=Readonly<{start:string;links:ReadonlyArray<Readonly<{source:string;target:string}>>}>
+type WorkflowReceiptRoute=Readonly<{
+  /** 定位本次执行的起始节点。 */
+  start:string;
+  /** 节点间声明的关联路径。 */
+  links:ReadonlyArray<Readonly<{source:string;target:string}>>
+}>
 
 /** 返回的每一步至少有一条连续回执路径。存在路径仍不能证明实际命中哪条分支。 */
 function missingReceiptPath(route:WorkflowReceiptRoute|undefined,ids:ReadonlySet<string>):boolean{

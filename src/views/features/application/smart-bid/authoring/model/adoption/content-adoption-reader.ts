@@ -12,7 +12,16 @@ import {hasCompleteSingleContentResult,readAdoptedContentRevision,type ContentRe
 import {readAdoptionSnapshot} from './content-adoption-snapshot-reader'
 
 /** 用候选修订、原请求键、请求摘要和预演引用约束同一笔采用。 */
-export type ContentAdoptionSelection=Readonly<{candidateRevisionId:string;requestKey:string;requestDigest:string;previewRef:string}>
+export type ContentAdoptionSelection=Readonly<{
+  /** 定位本次预览或采纳的候选修订，独立于当前正式版本。 */
+  candidateRevisionId:string;
+  /** 用于关联本次请求、回执和独立复核的正式键。 */
+  requestKey:string;
+  /** 用于确认核验对象与原请求内容一致的摘要。 */
+  requestDigest:string;
+    /** 将用户看到的预览与后续采纳请求配对。 */
+    previewRef:string
+  }>
 const parameters=['projectId','candidateRevisionId','requestKey'] as const
 const fields=['id',...parameters,'requestDigest','previewRef','mergeRevisionId','commitCheckRef']
 function validScope(view:DataView):boolean{

@@ -53,10 +53,19 @@ type SignaturePreparation=Parameters<typeof prepareSignatureRequest>
 type SignatureRecovery=Parameters<typeof readOriginalSignatureRequest>[1]
 /** 区分本次装封准备与原装封恢复，保留选择引用及有效性检查。 */
 type PackingSelection=Readonly<{
- selectionRef:string;request:PackingPreparation[1];assertCurrent:()=>void
+ /** 指向本轮锁定的选择记录。 */
+ selectionRef:string;
+   /** 本次需要与回执逐项配对的原请求。 */
+   request:PackingPreparation[1];
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>&(
- Readonly<{state:'PREPARE';options:PackingPreparation[2]}>|
- Readonly<{state:'RECOVER';packingRequestRef:PackingRecovery[1]}>&PackingRecovery[2]
+ Readonly<{
+   /** 本次业务处理所处的阶段。 */
+   state:'PREPARE';options:PackingPreparation[2]}>|
+ Readonly<{
+   /** 本次业务处理所处的阶段。 */
+   state:'RECOVER';packingRequestRef:PackingRecovery[1]}>&PackingRecovery[2]
 )
 /** 读取原截止记录对应的回执和核对证据。 */
 type ReadDeadline=(record:Awaited<ReturnType<typeof readRegisteredDeadlineRecord>>,signal:AbortSignal)=>Promise<Readonly<{

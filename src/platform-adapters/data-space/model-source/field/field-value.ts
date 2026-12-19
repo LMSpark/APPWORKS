@@ -13,9 +13,13 @@ import {LowcodeModelRelationAdapter} from '../../lowcode-model-relation-adapter'
 
 /** 元数据实例、目标空间及正式模型 ID；modelFields 消费本模型工作区。 */
 export type FieldValueScope = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 定位正式模型，独立于显示名和场景内表键。 */
   modelId: string
+  /** 在目标表内精确定位命名视图。 */
   viewId?: 'default' | 'modelFields'
   /** field-output 引用数据库资源；operation-input 保留操作映射的模型引用合同。 */
   usage?: 'field-output' | 'operation-input'

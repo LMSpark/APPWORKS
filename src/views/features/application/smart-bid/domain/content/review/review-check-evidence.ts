@@ -13,7 +13,12 @@ type Check=Parameters<typeof compareReviewCoverage>[0]['checks'][number]
 type CompletedCheck=Omit<Check,'openBlockerIds'>
 /** 按目标和有效摘要关联的单条问题及处理状态。 */
 type Finding=Pick<Check,'kind'|'targetId'|'effectiveHash'>&Readonly<{
- id:string;severity:'BLOCK'|'CONFIRM'|'HINT';status:'OPEN'|'RESOLVED'|'WAIVED'|'STALE'
+ /** 在本次对象集合内定位具体记录的标识。 */
+ id:string;
+   /** 区分问题对使用或交付造成的影响程度。 */
+   severity:'BLOCK'|'CONFIRM'|'HINT';
+   /** 用于区分当前处理结果与未决情况。 */
+   status:'OPEN'|'RESOLVED'|'WAIVED'|'STALE'
 }>
 const findingKinds=new Set(['BLOCK','CONFIRM','HINT']),findingStates=new Set(['OPEN','RESOLVED','WAIVED','STALE'])
 const key=({kind,targetId,effectiveHash}:Pick<Check,'kind'|'targetId'|'effectiveHash'>)=>JSON.stringify([kind,targetId,effectiveHash])

@@ -26,16 +26,24 @@ import type {
 
 /** 列操作委托宿主。 */
 type CrudToolColumnsHost = Readonly<{
+  /** 取得当前工具操作所属的数据空间实例。 */
   readonly getDataSet: () => DataSet
+  /** 在配置变更后同步相关状态。 */
   readonly afterWrite: () => void
+  /** 导出当前空间的配置表示，供本地编辑与恢复。 */
   readonly toJson: () => DataSetMetadata
+  /** 用给定配置重建当前编辑对象。 */
   readonly replaceFromJson: (
     snapshot: DataSetMetadata | Record<string, unknown> | string,
     options?: DataSetCrudToolReplaceFromJsonOptions,
   ) => void
+  /** 按表键定位目标，缺失即中止操作。 */
   readonly getTableOrThrow: (tableName: string) => DataTable
+  /** 拒绝缺失或空白的名称参数。 */
   readonly requireNonEmptyString: (value: string | undefined, label: string) => string
+  /** 检查调用参数是否为对象。 */
   readonly requireObjectArg: <T extends object>(value: T, label: string) => T
+  /** 规范化工具输入中的表定位参数。 */
   readonly normalizeTableNameArg: (
     tableNameOrParams: string | DataSetCrudToolTableNameParams,
     methodName: string,
@@ -47,16 +55,19 @@ export class CrudToolColumnsDelegate {
   /** 绑定可定位目标表和列引用的工具宿主。 */
   constructor(private readonly host: CrudToolColumnsHost) {}
 
+  /** 列出已声明的表中列。 */
   listColumns(tableNameOrParams: string | DataSetCrudToolTableNameParams): DataColumn[] {
     return [...this.host.getTableOrThrow(this.host.normalizeTableNameArg(tableNameOrParams, 'listColumns')).columns]
   }
 
+  /** 按列名取得目标表的字段声明。 */
   getColumn(params: DataSetCrudToolColumnSelectorParams): DataColumn | undefined {
     const tableName = this.host.requireNonEmptyString(params.tableName, 'getColumn.tableName')
     const columnName = this.host.requireNonEmptyString(params.columnName, 'getColumn.columnName')
     return this.host.getTableOrThrow(tableName).columns.find(column => column.name === columnName)
   }
 
+  /** 按配置创建表中列。 */
   createColumn(params: DataSetCrudToolCreateColumnParams): DataTable {
     const tableName = this.host.requireNonEmptyString(params.tableName, 'createColumn.tableName')
     const column = this.host.requireObjectArg(params.column, 'createColumn.column')
@@ -67,6 +78,7 @@ export class CrudToolColumnsDelegate {
     return table
   }
 
+  /** 按定位参数修改表中列。 */
   updateColumn(params: DataSetCrudToolUpdateColumnParams): DataTable {
     const tableName = this.host.requireNonEmptyString(params.tableName, 'updateColumn.tableName')
     const columnName = this.host.requireNonEmptyString(params.columnName, 'updateColumn.columnName')
@@ -78,6 +90,7 @@ export class CrudToolColumnsDelegate {
     return table
   }
 
+  /** 更名并同步关联的表中列。 */
   renameColumn(params: DataSetCrudToolRenameColumnParams): DataTable {
     const tableName = params.tableName.trim()
     const columnName = params.columnName.trim()
@@ -198,6 +211,7 @@ export class CrudToolColumnsDelegate {
     return this.host.getTableOrThrow(tableName)
   }
 
+  /** 按定位参数删除表中列。 */
   deleteColumn(params: DataSetCrudToolColumnSelectorParams): void {
     const tableName = this.host.requireNonEmptyString(params.tableName, 'deleteColumn.tableName')
     const columnName = this.host.requireNonEmptyString(params.columnName, 'deleteColumn.columnName')

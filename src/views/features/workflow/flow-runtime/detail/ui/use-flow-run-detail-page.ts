@@ -16,7 +16,14 @@ import {
 } from '@/platform-adapters/resources/system/workflow/manage'
 
 /** 运行详情以实例和模型共同定位，可选步骤只限定钻取目标。 */
-export type FlowRunDetailRouteQuery = Readonly<{wfid: string; flowid: string; stepid?: string}>
+export type FlowRunDetailRouteQuery = Readonly<{
+  /** 本次工作流入口使用的正式标识。 */
+  wfid: string;
+  /** 在当前运行域内定位流程记录。 */
+  flowid: string;
+  /** 路由中用于定位办理步骤的参数。 */
+  stepid?: string
+}>
 
 const NODE_BADGE_RULES = [
   {field: FLOW_RUN_GRAPH_NODE_BADGE_FIELD, value: 'waiting', label: '待办', tone: 'warning' as const},

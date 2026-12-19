@@ -26,18 +26,22 @@ export class DataSetLinkState {
   #optionFillRuntime: DataViewOptionFillRuntime | undefined
   #fieldCascadeListeners = new Map<DataSetFieldCascadeListener, () => void>()
 
+  /** 按父视图查找受其驱动的查询级联。 */
   childCascades(parentTable: string, parentViewId: string): DataViewQueryCascade[] {
     return this.#childCascadeIdx.get(`${parentTable}:${parentViewId}`) ?? []
   }
 
+  /** 按子视图查找提供条件的上游级联。 */
   parentCascades(childTable: string, childViewId: string): DataViewQueryCascade[] {
     return this.#parentCascadeIdx.get(`${childTable}:${childViewId}`) ?? []
   }
 
+  /** 查找以当前资源为父项的关系。 */
   resourceChildRelations(parentTable: string): DataResourceRelation[] {
     return this.#resourceChildRelationIdx.get(parentTable) ?? []
   }
 
+  /** 查询当前资源依赖的父级关系。 */
   resourceParentRelations(childTable: string): DataResourceRelation[] {
     return this.#resourceParentRelationIdx.get(childTable) ?? []
   }
@@ -80,8 +84,10 @@ export class DataSetLinkState {
     }
   }
 
+  /** 按字段地址管理候选项联动。 */
   get fieldCascade(): DataViewFieldCascadeRuntime | undefined { return this.#fieldCascadeRuntime }
 
+  /** 选择候选后按映射回填目标列的运行实例。 */
   get optionFill(): DataViewOptionFillRuntime | undefined { return this.#optionFillRuntime }
 
   /** 逐个调用既有监听的取消函数，不清空登记（重建运行时前使用）。 */
@@ -108,6 +114,7 @@ export class DataSetLinkState {
     this.#fieldCascadeRuntime = runtime
   }
 
+  /** 接入当前空间使用的候选回填实例。 */
   installOptionFill(runtime: DataViewOptionFillRuntime): void {
     this.#optionFillRuntime = runtime
   }
@@ -125,6 +132,7 @@ export class DataSetLinkState {
     this.#fieldCascadeListeners.set(listener, runtime.onChange(listener))
   }
 
+  /** 取消此前注册的联动监听。 */
   unsubscribeListener(listener: DataSetFieldCascadeListener): void {
     this.#fieldCascadeListeners.get(listener)?.()
     this.#fieldCascadeListeners.delete(listener)

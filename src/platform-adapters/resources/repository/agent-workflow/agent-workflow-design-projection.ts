@@ -18,7 +18,14 @@ export const AGENT_WORKFLOW_ROOT_GRAPH = 'workflow.graph'
 export type AgentWorkflowDesignTableName = typeof AGENT_WORKFLOW_DESIGN_TABLE | typeof AGENT_WORKFLOW_NODE_TABLE
   | typeof AGENT_WORKFLOW_LINE_TABLE | typeof AGENT_WORKFLOW_VARIABLE_TABLE | typeof AGENT_WORKFLOW_CAPABILITY_TABLE
 
-/** 一份 design.json 的全部投影行，按表名分组；节点和连线含所有子图。 */
+/**
+ * 一份 design.json 的全部投影行，按表名分组；节点和连线含所有子图。
+ * @property AgentWorkflowCapabilities 工作流中可供节点引用的能力声明。
+ * @property AgentWorkflowDesign 工作流设计的主记录。
+ * @property AgentWorkflowLines 描述节点连接和分支的连线记录。
+ * @property AgentWorkflowNodes 承载业务逻辑的工作流节点记录。
+ * @property AgentWorkflowVariables 定义输入输出的变量记录。
+ */
 export type AgentWorkflowDesignRows = Readonly<Record<AgentWorkflowDesignTableName, DataRow[]>>
 
 /** 一张表提交的行变更；修改行是按表主键定位的完整行。 */
@@ -31,7 +38,14 @@ export type AgentWorkflowDesignTableChanges = Readonly<{
   deleted?: readonly DataRow[]
 }>
 
-/** 一次保存涉及的各表变更；未出现的表保持基线不变。 */
+/**
+ * 一次保存涉及的各表变更；未出现的表保持基线不变。
+ * @property AgentWorkflowCapabilities 工作流中可供节点引用的能力声明。
+ * @property AgentWorkflowDesign 工作流设计的主记录。
+ * @property AgentWorkflowLines 描述节点连接和分支的连线记录。
+ * @property AgentWorkflowNodes 承载业务逻辑的工作流节点记录。
+ * @property AgentWorkflowVariables 定义输入输出的变量记录。
+ */
 export type AgentWorkflowDesignChanges = Readonly<Partial<Record<AgentWorkflowDesignTableName, AgentWorkflowDesignTableChanges>>>
 
 /** design.json 中的普通 JSON 对象。 */

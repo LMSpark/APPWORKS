@@ -17,21 +17,67 @@ import type {ScopedContentPreview} from './content-scoped-preview'
 
 /** 从指定版回读的独立响应文字投影，不代替完整Response业务模型。 */
 export type ContentResponseTextSnapshot=Readonly<{
- projectId:string;assignmentId:string;responseId:string;statement:string;data:Readonly<Record<string,unknown>>
+ /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+ projectId:string;
+   /** 定位本次责任分派，核对应答和任务的归属。 */
+   assignmentId:string;
+   /** 精确定位所核对的应答项，避免与同一要求下其他轮次混用。 */
+   responseId:string;
+   /** 本次拟核对的应答陈述。 */
+   statement:string;
+   /** 本次处理使用的结构化内容，保持原数据形状。 */
+   data:Readonly<Record<string,unknown>>
 }>
 /** 两份完整内容树及响应文字投影来自宿主固定版，变更仍用V2 sourceRef/targetRef。 */
 export type ContentTextSnapshotInput=Readonly<{
- projectId:string;candidateRevisionId:string;expectedHead:string;candidateNodes:unknown;currentNodes:unknown
- candidateResponses:readonly ContentResponseTextSnapshot[];currentResponses:readonly ContentResponseTextSnapshot[]
- targetScope:unknown;changes:unknown
+ /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+ projectId:string;
+   /** 定位本次预览或采纳的候选修订，独立于当前正式版本。 */
+   candidateRevisionId:string;
+   /** 用于防止覆盖后来变更的预期当前版本。 */
+   expectedHead:string;
+   /** 候选修订中的内容节点。 */
+   candidateNodes:unknown;
+   /** 当前生效修订中的内容节点。 */
+   currentNodes:unknown
+ /** 候选修订包含的应答项。 */
+ candidateResponses:readonly ContentResponseTextSnapshot[];
+   /** 正式版本中已有的应答项。 */
+   currentResponses:readonly ContentResponseTextSnapshot[]
+ /** 限定本次允许修改或核对的对象范围。 */
+ targetScope:unknown;
+   /** 按目标列出的内容改动明细。 */
+   changes:unknown
 }>
 /** 旧响应身份只定位预演头；正式采用必须分配实际新响应版，不能原地覆盖。 */
-export type CheckedResponseText=Readonly<{assignmentId:string;responseId:string;before:string;after:string}>
+export type CheckedResponseText=Readonly<{
+  /** 定位本次责任分派，核对应答和任务的归属。 */
+  assignmentId:string;
+  /** 精确定位所核对的应答项，避免与同一要求下其他轮次混用。 */
+  responseId:string;
+  /** 本次变更前用于核对的原始内容。 */
+  before:string;
+  /** 应用本次变更后预计得到的内容。 */
+  after:string
+}>
 /** 已检查树结构/引用形状/占位一致性，不代表外部依赖、句意或正式采用通过。 */
 export type ContentTextSnapshotPreview=Readonly<{
- textPreview:ContentTextPatchPreview;nodeScopePreview:ScopedContentPreview;checkedResponseTexts:readonly CheckedResponseText[]
- requiresResponsePayloadChecks:true;requiresNewResponseVersionAllocation:boolean;requiresCurrentAuthorityChecks:true
- requiresMeaningChecks:true;requiresExternalReferenceChecks:true
+ /** 正文改动在采纳前的预览内容。 */
+ textPreview:ContentTextPatchPreview;
+   /** 供确认的受影响节点范围。 */
+   nodeScopePreview:ScopedContentPreview;
+   /** 本次逐条核验过的应答正文。 */
+   checkedResponseTexts:readonly CheckedResponseText[]
+ /** 要求核验引用所指向的实际应答内容。 */
+ requiresResponsePayloadChecks:true;
+   /** 要求为本次应答修改另行分配版本。 */
+   requiresNewResponseVersionAllocation:boolean;
+   /** 要求按操作时的实际授权重新核验。 */
+   requiresCurrentAuthorityChecks:true
+ /** 要求核对修改后是否仍保留原业务含义。 */
+ requiresMeaningChecks:true;
+   /** 要求核对范围之外仍在引用本对象的记录。 */
+   requiresExternalReferenceChecks:true
 }>
 type RecordValue=Record<string,unknown>
 type Slot=Readonly<{record:RecordValue;key:'value'|'statement';data:RecordValue}>

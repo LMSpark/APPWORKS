@@ -20,7 +20,16 @@ import {checkFixedFactUse} from '@/views/features/application/smart-bid/domain/c
 
 /** 原基线挂接诊断；不是要求原记录或当前用途证明。 */
 export type ContentBaselineRequirementPinsBinding=Readonly<{
- baselineDataViewKey:string;issues:readonly BaselineRequirementPinIssue[];requiresRevisionMatchCheck:true;requiresUseCheck:true;assertCurrent:()=>void
+ /** 定位本次基线记录的视图地址。 */
+ baselineDataViewKey:string;
+   /** 按对象列出本次核对发现的问题。 */
+   issues:readonly BaselineRequirementPinIssue[];
+   /** 要求核对所选记录仍属于目标修订。 */
+   requiresRevisionMatchCheck:true;
+   /** 要求按本次用途重新核验可用性，历史通过记录不能代替。 */
+   requiresUseCheck:true;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 /** 固定基线成员与调用方的章节挂接比较。 */
 export async function readContentBaselineRequirementPins(host:ContentRevisionReadHost,input:Readonly<{
@@ -33,10 +42,32 @@ export async function readContentBaselineRequirementPins(host:ContentRevisionRea
 }
 
 /** 阶段引用来自目标修订；不是权限或冻结证明。 */
-export type ContentBaselineFactSelection=Readonly<{factId:string;version?:number;baselineId:string;stageRef:unknown}>
+export type ContentBaselineFactSelection=Readonly<{
+  /** 在指定基线内定位被引用的事实。 */
+  factId:string;
+  /** 与对象身份配对使用的版本值，核对时保持原版本。 */
+  version?:number;
+  /** 锁定本次引用、比较和审查所依据的业务基线。 */
+  baselineId:string;
+  /** 定位本次内容生产所处的业务阶段。 */
+  stageRef:unknown
+}>
 /** 仅原基线成员和原事实版本读取成立；准用继续由责任域核验。 */
 export type ContentBaselineFactBinding=Readonly<{
- baselineDataViewKey:string;factDataViewKey:string;sourceDataViewKey?:string;baselineMembershipVerified:true;requiresRevisionMatchCheck:true;requiresUseCheck:true;assertCurrent:()=>void
+ /** 定位本次基线记录的视图地址。 */
+ baselineDataViewKey:string;
+   /** 在本次调用中定位事实记录的视图地址。 */
+   factDataViewKey:string;
+   /** 定位原始业务来源的视图地址。 */
+   sourceDataViewKey?:string;
+   /** 标记是否已确认目标属于指定基线。 */
+   baselineMembershipVerified:true;
+   /** 要求核对所选记录仍属于目标修订。 */
+   requiresRevisionMatchCheck:true;
+   /** 要求按本次用途重新核验可用性，历史通过记录不能代替。 */
+   requiresUseCheck:true;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 function stage(value:unknown,ancestors=new Set<object>()):string {
  if(typeof value==='string'&&snapshotReferenceIdentity(value))return JSON.stringify(value)
@@ -180,8 +211,21 @@ export async function readContentBaselineRequirement(
  host:ContentRevisionReadHost,
  input:ContentRequirementSelection&Readonly<{baselineId:string;stageRef:unknown}>,
 ):Promise<Readonly<{
- baselineDataViewKey:string;requirementDataViewKey:string;requirementContentHash:string;sourceDataViewKey?:string;baselineMembershipVerified:true
- requiresRevisionMatchCheck:true;requiresUseCheck:true;assertCurrent:()=>void
+ /** 定位本次基线记录的视图地址。 */
+ baselineDataViewKey:string;
+   /** 定位投标要求的视图地址。 */
+   requirementDataViewKey:string;
+   /** 用于核对要求原文是否变化的内容摘要。 */
+   requirementContentHash:string;
+   /** 定位原始业务来源的视图地址。 */
+   sourceDataViewKey?:string;
+   /** 标记是否已确认目标属于指定基线。 */
+   baselineMembershipVerified:true
+ requiresRevisionMatchCheck:true;
+   /** 要求按本次用途重新核验可用性，历史通过记录不能代替。 */
+   requiresUseCheck:true;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>>{
  const {lineageId,version}=input
  const assertSelection=()=>{

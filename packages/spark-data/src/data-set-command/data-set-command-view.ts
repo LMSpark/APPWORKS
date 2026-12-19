@@ -14,7 +14,12 @@ import type {DataColumn, DataRow, QueryParams} from '../types'
 
 /** 创建时保留字段元数据；重复装配核资源、类型、主键及显式必填/枚举声明。 */
 export type DataSetCommandColumnSpec = Readonly<Partial<Omit<DataColumn, 'name' | 'isPrimaryKey'>>
-  & {name: string; primary?: boolean}>
+  & {
+    /** 供命令视图读写的列名。 */
+    name: string;
+    /** 标记用于标识命令行的主键列。 */
+    primary?: boolean
+  }>
 
 /** 命令执行前后检查所属执行域是否仍有效的函数。 */
 export type DataSetCommandScopeGuard = () => void
@@ -123,18 +128,36 @@ export type DataSetCommandRowsLoader = (view: DataView, params: Readonly<QueryPa
 export type DataSetCommandPageLoader=(view:DataView,params:Readonly<QueryParams>)=>Promise<Readonly<{rows:readonly DataRow[];total:number}>>
 
 /** 真实资源身份；file仅用于文件，服务命令、查询及应用投影声明自身语义类型，不伪造文件或后端模型。 */
-export type DataSetCommandResourceIdentity = Readonly<{resourceType: string; resourceId: string}>
+export type DataSetCommandResourceIdentity = Readonly<{
+  /** 区分数据资源的执行方式，决定交给哪类执行器。 */
+  resourceType: string;
+  /** 定位正式资源的标识，独立于场景内表名。 */
+  resourceId: string
+}>
 
 /** 只读命令查询所需的资源、输入捕获与执行约束。 */
 export type BindReadonlyCommandQueryOptions = Readonly<{
   /** 显式探测只允许原绑定视图调用，不可作为选项来源或隐式克隆；普通只读资源省略。 */
   derivedQueries?: 'bound-view-only'
+  /** 绑定查询或提交能力所对应的目标资源。 */
   resource: DataSetCommandResourceIdentity
+  /** 执行前核验当前调用仍可访问该资源。 */
   guard: DataSetCommandScopeGuard
   /** 每次实际查询派发时捕获输入，两个loader共享同一隔离参数快照；准备/预检不调用。 */
   captureQueryInputs?: (view: DataView, params: Readonly<QueryParams>) => DataSetCommandScopeGuard
+  /** 声明本次查询可返回的列。 */
   queryColumns?: (view: DataView) => readonly DataColumn[]
-}&({loadRows:DataSetCommandRowsLoader;loadPage?:never}|{loadPage:DataSetCommandPageLoader;loadRows?:never})>
+}&({
+  /** 装载只读命令视图的结果行。 */
+  loadRows:DataSetCommandRowsLoader;
+  /** 按本次分页条件装载结果及总数。 */
+  loadPage?:never
+}|{
+  /** 按本次分页条件装载结果及总数。 */
+  loadPage:DataSetCommandPageLoader;
+  /** 装载只读命令视图的结果行。 */
+  loadRows?:never
+})>
 
 function columnDefs(columns: readonly DataSetCommandColumnSpec[]) {
   return columns.map(({primary, ...column}) => ({
@@ -199,10 +222,13 @@ export function ensureDataSetStaticInputTable(
 
 /** 在所属数据集中创建或复用资源视图的身份及结构声明。 */
 export type EnsureDataSetResourceViewInput = Readonly<{
+  /** 持有目标数据表及其命名视图的空间实例。 */
   dataSet: DataSet
+  /** 在所属数据空间内定位表的键。 */
   tableName: string
   /** 运行时扩展类型不自动获得正式场景配置或后端协议支持。 */
   resource: DataSetCommandResourceIdentity
+  /** 本次处理涉及的列声明。 */
   columns: readonly DataSetCommandColumnSpec[]
 }>
 
@@ -260,7 +286,9 @@ type SaveReceipt = Awaited<ReturnType<NonNullable<QueryExecutor['save']>>>[numbe
 
 /** 首次派发前固定、且每次核验复用的普通命令请求证明；owner 不得在 HTTP 适配中重建。 */
 export type DataSetCommandRequestProof = Readonly<{
+  /** 关联原命令提交与后续核验的请求键。 */
   requestKey: string
+  /** 核对同一请求键对应的提交内容。 */
   requestDigest: string
 }>
 
@@ -294,14 +322,21 @@ async function commandRequestProof(row: Readonly<DataRow>, key: unknown): Promis
  * verify — 结果未知后的下一次保存只调用它核验原提交，返回已生效行或 undefined（确认未生效），不重放 submit
  */
 export type BindCommandSubmitOptions = Readonly<{
+  /** 绑定查询或提交能力所对应的目标资源。 */
   resource: DataSetCommandResourceIdentity & Readonly<{resourceType: 'command'}>
+  /** 执行前核验当前调用仍可访问该资源。 */
   guard: DataSetCommandScopeGuard
+  /** 限定命令接受的输入字段。 */
   inputFields: readonly string[]
+  /** 为一次提交创建后续核验复用的请求键。 */
   createKey: () => string
   /** 生成本地命令键后、接纳行前同步校验/捕获独立只读参数快照；不得异步或返回替代行。异常不接纳命令行。 */
   onPrepareInput?: (row: Readonly<DataRow>) => void
+  /** 提交已捕获的命令输入。 */
   submit: (row: DataRow, proof?: DataSetCommandRequestProof) => Promise<DataRow>
+  /** 核对原提交的执行结果，避免重复发送。 */
   verify: (row: DataRow, proof?: DataSetCommandRequestProof) => Promise<DataRow | undefined>
+  /** 判断异常是否意味着提交结果待核实。 */
   isUnconfirmed?: (error: unknown) => boolean
   /** false时不提供放弃未知捕获的能力；没有按请求核验合同的命令须保留原捕获，不能通过放弃再重发。 */
   allowAbandonUnconfirmed?: boolean

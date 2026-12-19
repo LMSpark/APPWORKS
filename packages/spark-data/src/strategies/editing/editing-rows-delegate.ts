@@ -16,33 +16,61 @@ import type { DataViewQueryResult } from '../../data-view/data-view-query-save-t
 
 /** 编辑行委托宿主。 */
 type EditingRowsHost = Readonly<{
+  /** 核对视图生命周期，实例已释放则中止。 */
   readonly checkDestroyed: () => void
+  /** 在编辑前确认结果仍有效且可写。 */
   readonly assertResultWritable: () => void
+  /** 读取所属表在数据空间内的名称。 */
   readonly getTableName: () => string
+  /** 取得当前表内的视图标识。 */
   readonly getViewId: () => string
+  /** 按原行键在当前结果内定位记录。 */
   readonly getRowById: (id: string | number) => DataRow | null
+  /** 取得本次实际用于构造行键的字段序列。 */
   readonly getEffectivePkFields: () => readonly string[]
+  /** 读取当前模型的列定义。 */
   readonly getColumns: () => readonly DataColumn[]
+  /** 取得视图当前持有的查询结果上下文。 */
   readonly currentQueryResult: () => DataViewQueryResult | undefined
+  /** 获取当前查询的身份与运行上下文。 */
   readonly getQueryContext: () => unknown
+  /** 检查当前是否仍有写入在执行。 */
   readonly isMutating: () => boolean
+  /** 读取视图当前请求的运行状态。 */
   readonly getRequestState: () => RequestState
+  /** 判断指定行是否为尚未确认的新增行。 */
   readonly isPendingCreate: (id: string | number) => boolean
+  /** 检查是否存在尚未提交的变更。 */
   readonly hasDirtyPendingChanges: (id: string | number) => boolean
+  /** 检查行键是否已登记待删除。 */
   readonly pendingDeleteHas: (id: string | number) => boolean
+  /** 按列声明更新行内计算值。 */
   readonly applyComputedColumns: (rows: DataRow[]) => void
+  /** 通知订阅方指定编辑字段已经变化。 */
   readonly emitEditingFieldChanged: (event: DataViewEditingFieldChangeEvent) => void
+  /** 发布本次编辑状态变化。 */
   readonly emitEditingChanged: () => void
+  /** 通知观察方相应草稿已撤销。 */
   readonly emitEditingDiscarded: (ids?: Array<string | number>) => void
+  /** 按行键进入目标记录的编辑过程。 */
   readonly editRowById: (id: string | number, patch: Partial<DataRow>) => Promise<boolean | CrudResult<DataRow>>
+  /** 判断视图实例是否已释放。 */
   readonly isDestroyed: () => boolean
+  /** 检查视图是否处于释放过程中。 */
   readonly isDisposing: () => boolean
+  /** 取得当前视图已装载的记录。 */
   readonly getRows: () => readonly DataRow[]
+  /** 按有效主键定义提取记录键。 */
   readonly getPkKey: (row: DataRow) => string | number | undefined
 }>
 
 /** 编辑检查点保留的原始行和局部修改，用于恢复指定字段。 */
-type EditingDraftState = Readonly<{original: DataRow | undefined; patch: Partial<DataRow> | undefined}>
+type EditingDraftState = Readonly<{
+  /** 启动编辑时保留的原始记录。 */
+  original: DataRow | undefined;
+  /** 仅携带本次编辑需要覆盖的字段。 */
+  patch: Partial<DataRow> | undefined
+}>
 
 /** 编辑态行缓冲委托。 */
 export class EditingRowsDelegate {
@@ -53,6 +81,7 @@ export class EditingRowsDelegate {
   /** 绑定当前视图的查询、行定位与编辑入口，让缓冲应用沿原视图的编辑管线执行。 */
   constructor(private readonly host: EditingRowsHost) {}
 
+  /** 应用草稿前检查是否有其他写回在执行。 */
   assertEditingApplyIdle(ids?: ReadonlyArray<string | number>): void {
     if (ids === undefined ? this.applyingEditingIds.size > 0 : ids.some(id => this.applyingEditingIds.has(id))) {
       throw new Error('DATA_VIEW_EDITING_APPLY_BUSY: 正在应用的编辑不能重复应用或取消')
@@ -97,6 +126,7 @@ export class EditingRowsDelegate {
     }
   }
 
+  /** 清空本地编辑记录及原值索引。 */
   clearEditingState(): boolean {
     if (this.editingPatches.size === 0 && this.editingOriginalRows.size === 0) return false
     this.editingPatches.clear()
@@ -104,40 +134,49 @@ export class EditingRowsDelegate {
     return true
   }
 
+  /** 定位当前补丁所属的编辑实例。 */
   getEditingPatchIdentity(id: string | number): Partial<DataRow> | undefined {
     return this.editingPatches.get(id)
   }
 
+  /** 迭代有字段补丁的行键。 */
   getEditingPatchKeys(): IterableIterator<string | number> {
     return this.editingPatches.keys()
   }
 
+  /** 迭代已保留原值的行键。 */
   getEditingOriginalKeys(): IterableIterator<string | number> {
     return this.editingOriginalRows.keys()
   }
 
+  /** 取出用于覆盖展示值的待编辑字段。 */
   getEditingPatchForOverlay(id: string | number): Partial<DataRow> | undefined {
     return this.editingPatches.get(id)
   }
 
+  /** 读取指定行编辑前的基线。 */
   getEditingOriginalRow(id: string | number): DataRow | undefined {
     return this.editingOriginalRows.get(id)
   }
 
+  /** 检查指定记录是否已有编辑补丁。 */
   hasEditingPatch(id: string | number): boolean {
     return this.editingPatches.has(id)
   }
 
+  /** 判断当前行是否需要叠加编辑值。 */
   hasEditingOverlay(id: string | number): boolean {
     return this.editingPatches.has(id) || this.editingOriginalRows.get(id) !== undefined
   }
 
+  /** 按行键移除本地编辑记录。 */
   removeEditingStateForId(id: string | number): boolean {
     const hadPatch = this.editingPatches.delete(id)
     const hadOriginal = this.editingOriginalRows.delete(id)
     return hadPatch || hadOriginal
   }
 
+  /** 登记目标行开始编辑时的原值。 */
   setEditingOriginalRow(id: string | number, row: DataRow): void {
     this.editingOriginalRows.set(id, row)
   }
@@ -158,6 +197,7 @@ export class EditingRowsDelegate {
     this.editingPatches.set(id, structuredClone(changes))
   }
 
+  /** 行键变化后迁移对应的编辑索引。 */
   rekeyEditingState(fromId: string | number, toId: string | number, acceptedBaseline: DataRow): void {
     const editing = this.editingPatches.get(fromId)
     if (editing !== undefined) {
@@ -183,6 +223,7 @@ export class EditingRowsDelegate {
     }
   }
 
+  /** 整理当前含编辑内容的记录列表。 */
   buildEditingRowsList(): DataRow[] {
     if (this.editingPatches.size === 0) return []
     const result: DataRow[] = []

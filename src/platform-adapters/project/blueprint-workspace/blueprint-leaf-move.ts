@@ -20,6 +20,7 @@ export type BlueprintLeafMoveBatchCommand = Readonly<{
   previousParentNodeId?: string
   /** Target depth and sibling position from the explicit replacement plan. */
   depth: number
+  /** 移动后目标节点在同级中的位置。 */
   siblingIndex: number
   /** Exact formal wire fields for this command; only `prowid` and `FunOrderValue` are accepted. */
   fields: Readonly<Record<string, string | number>>
@@ -38,12 +39,21 @@ export type BlueprintLeafMoveBatchOptions = Readonly<{
 }>
 
 /** 一条重排写入所指向的正式行及其变更字段。 */
-export type PlannedMoveWrite = Readonly<{ rowid: string; fields: Readonly<Record<string, unknown>> }>
+export type PlannedMoveWrite = Readonly<{
+  /** 定位要改写的原始蓝图记录。 */
+  rowid: string;
+  /** 本次记录读写涉及的正式字段。 */
+  fields: Readonly<Record<string, unknown>>
+}>
 
 /** 追加时指定父节点和顺序，重排时列出各受影响行。 */
 export type PlannedMove =
-  | Readonly<{ mode: 'append'; rowid: string; parent: string; order: number }>
-  | Readonly<{ mode: 'reorder'; writes: readonly PlannedMoveWrite[] }>
+  | Readonly<{
+    /** 区分本次移动采用的处理方式。 */
+    mode: 'append'; rowid: string; parent: string; order: number }>
+  | Readonly<{
+    /** 区分本次移动采用的处理方式。 */
+    mode: 'reorder'; writes: readonly PlannedMoveWrite[] }>
 
 function normalizedParent(row: DataRow): string {
   return String(row['prowid'] ?? '000000').trim() || '000000'
@@ -153,7 +163,14 @@ function nodeFields(node: ProjectBlueprintTreeNodeData): Record<string, unknown>
 }
 
 /** 已核对的叶子移动补丁，同时携带节点身份和视图行键。 */
-export type PreparedLeafMove = Readonly<{ id: string; key: string | number; patch: Record<string, unknown> }>
+export type PreparedLeafMove = Readonly<{
+  /** 标识准备移动的目标节点。 */
+  id: string;
+  /** 在当前执行范围定位原始操作对象的键。 */
+  key: string | number;
+  /** 仅包含本次需要写回的蓝图字段。 */
+  patch: Record<string, unknown>
+}>
 
 /** 核对原树、目标树和命令，返回可暂存的正式补丁。权限由 canEdit 拒绝。 */
 export function prepareLeafMoveBatch(input: Readonly<{

@@ -34,6 +34,7 @@ function scalar(value: unknown, path: string): string | number | boolean | null 
 
 /** 字段输入级联的唯一形状、引用和依赖图校验。 */
 export class DataViewFieldCascadeDefinition {
+  /** 把声明解析为可核验的字段级联配置。 */
   static parse(input: unknown): DataViewFieldCascade {
     const value = object(input, 'viewCascades.field')
     exactKeys(value, ['kind', 'cascadeId', 'tableName', 'viewId', 'valueFormat', 'targetField',
@@ -90,6 +91,7 @@ export class DataViewFieldCascadeDefinition {
       targetField, parents, optionsView, valuePolicy }
   }
 
+  /** 检查整组字段级联声明的引用与约束。 */
   static validateAll(cascades: readonly unknown[]): DataViewFieldCascade[] {
     const fields: DataViewFieldCascade[] = []
     const ids = new Set<string>()
@@ -139,6 +141,7 @@ export class DataViewFieldCascadeDefinition {
     }
   }
 
+  /** 按已装配实例检查级联源和目标。 */
   static validateRuntime(definitions: readonly DataViewFieldCascade[], dataSet: DataSet): void {
     this.validateViews(definitions, (tableName, viewId) => dataSet.getView(tableName, viewId) !== undefined)
     for (const definition of definitions) {

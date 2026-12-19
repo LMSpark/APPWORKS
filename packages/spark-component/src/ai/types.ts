@@ -48,13 +48,27 @@ export type ReasoningDisplayItem = Readonly<{
  * 真正的状态机在 spark-ai，UI 只消费这个简版投影。
  */
 export type StreamDisplayEntry =
-  | Readonly<{ kind: 'user-message'; content: string; timestamp: number }>
-  | Readonly<{ kind: 'assistant-delta'; content: string; turnId: string }>
-  | Readonly<{ kind: 'assistant-complete'; content: string; turnId: string }>
-  | Readonly<{ kind: 'reasoning'; item: ReasoningDisplayItem }>
-  | Readonly<{ kind: 'tool-call'; item: ToolCallDisplayItem }>
-  | Readonly<{ kind: 'error'; message: string; timestamp: number }>
-  | Readonly<{ kind: 'system-message'; content: string; timestamp: number }>
+  | Readonly<{
+    /** 区分记录或条件在当前结构中的类别。 */
+    kind: 'user-message'; content: string; timestamp: number }>
+  | Readonly<{
+    /** 区分记录或条件在当前结构中的类别。 */
+    kind: 'assistant-delta'; content: string; turnId: string }>
+  | Readonly<{
+    /** 区分记录或条件在当前结构中的类别。 */
+    kind: 'assistant-complete'; content: string; turnId: string }>
+  | Readonly<{
+    /** 区分记录或条件在当前结构中的类别。 */
+    kind: 'reasoning'; item: ReasoningDisplayItem }>
+  | Readonly<{
+    /** 区分记录或条件在当前结构中的类别。 */
+    kind: 'tool-call'; item: ToolCallDisplayItem }>
+  | Readonly<{
+    /** 区分记录或条件在当前结构中的类别。 */
+    kind: 'error'; message: string; timestamp: number }>
+  | Readonly<{
+    /** 区分记录或条件在当前结构中的类别。 */
+    kind: 'system-message'; content: string; timestamp: number }>
 
 /** AG-UI 事件 timeline 的展示投影：每条事件为摘要行，不含完整 payload */
 export type SparkAgentTimelineEvent = Readonly<{
@@ -84,28 +98,47 @@ export type SessionDiagnosticIssue = Readonly<{
 
 /** 会话摘要展示投影；组件包不依赖 spark-ai 内部 session 类型。 */
 export type SessionSummaryDisplayData = Readonly<{
+  /** 显示该会话或消息的处理进度。 */
   status: string | null
+  /** 纳入会话摘要的历史条目数。 */
   historyCount: number
+  /** 当前会话统计的消息条数。 */
   messageCount: number
+  /** 会话中发起工具调用的次数。 */
   toolCallCount: number
+  /** 已记录失败的工具调用数。 */
   failedToolCallCount: number
+  /** 对话中涉及的函数名称列表。 */
   functionNames: readonly string[]
+  /** 摘要中预览的最近一条助手正文。 */
   lastAssistantText: string
 }>
 
 /** 会话转写展示投影；只保留诊断面板实际展示需要的字段。 */
 export type SessionTranscriptDisplayEntry = Readonly<{
+  /** 将会话记录按发生顺序排列的序号。 */
   seq: number | null
+  /** 区分同一会话内不同记录的标识。 */
   id: string
+  /** 原消息或调用发生的时间。 */
   timestamp: string | null
+  /** 区分记录或条件在当前结构中的类别。 */
   kind: 'message' | 'functionCall' | 'unknown'
+  /** 区分消息流入与流出的方向。 */
   direction: string
+  /** 标识该段对话的发言方。 */
   role?: string
+  /** 追溯记录产生的来源。 */
   source?: string
+  /** 关联的工具调用名称。 */
   toolName?: string
+  /** 显示该会话或消息的处理进度。 */
   status?: string
+  /** 转录视图展示的消息内容。 */
   content?: string
+  /** 本次工具调用提交的参数。 */
   args?: string
+  /** 展示原调用返回的结果。 */
   result?: string
 }>
 

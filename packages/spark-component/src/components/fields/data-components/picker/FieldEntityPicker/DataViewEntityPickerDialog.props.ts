@@ -28,6 +28,7 @@ export type DataViewEntityPickerSource = {
 export type DataViewEntityPickerDialogProps = Omit<DataViewEntityPickerSource, 'fields'> & {
   /** 显式字段沿用传入的标准子组件；省略时表格按本次 DataView 的正式列显示。 */
   fields?: SparkNode[]
+  /** 选择实体时显示的对话框标题。 */
   title: string
   /** Fields the caller will consume. The formal key is always verified. */
   requiredFields: readonly string[]
@@ -43,8 +44,10 @@ export type DataViewEntityPickerDialogProps = Omit<DataViewEntityPickerSource, '
   issue?: string
   /** 正常浏览时也显示手动刷新按钮，刷新当前候选页。 */
   showRefresh?: boolean
+  /** 确认所选实体的动作文本。 */
   chooseLabel?: string
   /** Show a footer button that verifies the current row. */
   confirmLabel?: string
+  /** 缺少有效选择时显示的提示。 */
   missingSelectionMessage?: string
 }

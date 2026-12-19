@@ -8,17 +8,65 @@ import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../../revision-s
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
 
 /** 复验所属项目与原问题身份。 */
-type Scope=Readonly<{projectId:string;findingId:string}>
+type Scope=Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 精确定位需要跟踪的检查问题。 */
+    findingId:string
+  }>
 /** 含对象种类、身份、版本及有效内容摘要的受检目标。 */
-export type ReviewFindingTarget=Readonly<{kind:'CONTENT'|'FILE'|'FIELD'|'PACKAGE'|'SUBMISSION'|'VALIDATION';targetId:string;versionRef:string;effectiveHash:string}>
+export type ReviewFindingTarget=Readonly<{
+  /** 区分本次判断所依据的业务对象类型。 */
+  kind:'CONTENT'|'FILE'|'FIELD'|'PACKAGE'|'SUBMISSION'|'VALIDATION';
+  /** 在当前业务范围内精确定位操作对象。 */
+  targetId:string;
+  /** 指向本次采用的具体版本。 */
+  versionRef:string;
+  /** 用于匹配当前实际生效内容的摘要。 */
+  effectiveHash:string
+}>
 /** 绑定原目标与整改人的现行问题版本。 */
-type Finding=Scope&Readonly<{versionRef:string;target:ReviewFindingTarget;remediatorId:string;assertCurrent:()=>void}>
+type Finding=Scope&Readonly<{
+  /** 指向本次采用的具体版本。 */
+  versionRef:string;
+  /** 本次操作需按原始身份精确匹配的对象。 */
+  target:ReviewFindingTarget;
+  /** 标识负责修正当前问题的人员。 */
+  remediatorId:string;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 /** 同一问题版下待复核目标的整改证据。 */
-type Evidence=Scope&Readonly<{findingVersionRef:string;target:ReviewFindingTarget;evidenceRef:string;assertCurrent:()=>void}>
+type Evidence=Scope&Readonly<{
+  /** 核对整改与复核对应的问题版本。 */
+  findingVersionRef:string;
+  /** 本次操作需按原始身份精确匹配的对象。 */
+  target:ReviewFindingTarget;
+  /** 定位支撑本次结论的证据材料。 */
+  evidenceRef:string;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 /** 限定复核人、权限、规则、独立性及豁免依据的处理结论。 */
 type Decision=Scope&Readonly<{
- findingVersionRef:string;target:ReviewFindingTarget;reviewerId:string;authorityRef:string;ruleRef:string
- outcome:'UNRESOLVED'|'CORRECTED'|'FALSE_POSITIVE'|'WAIVED';waiverRef:string|null;independenceRequired:boolean;assertCurrent:()=>void
+ /** 核对整改与复核对应的问题版本。 */
+ findingVersionRef:string;
+   /** 本次操作需按原始身份精确匹配的对象。 */
+   target:ReviewFindingTarget;
+   /** 标识本次独立复核的人员。 */
+   reviewerId:string;
+   /** 指向应独立核验的授权依据，仅持有引用不能放行。 */
+   authorityRef:string;
+   /** 定位本次核查实际采用的业务规则。 */
+   ruleRef:string
+ /** 记录该项核验或处理的实际结论。 */
+ outcome:'UNRESOLVED'|'CORRECTED'|'FALSE_POSITIVE'|'WAIVED';
+   /** 关联明确批准的例外处理记录。 */
+   waiverRef:string|null;
+   /** 标记是否要求复核人与原经办人相互独立。 */
+   independenceRequired:boolean;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 const kinds=['CONTENT','FILE','FIELD','PACKAGE','SUBMISSION','VALIDATION']
 const outcomes=['UNRESOLVED','CORRECTED','FALSE_POSITIVE','WAIVED']

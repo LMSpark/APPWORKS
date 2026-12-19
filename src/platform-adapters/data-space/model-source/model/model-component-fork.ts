@@ -11,7 +11,22 @@ import {LowcodeDataSpaceModelForkGraph} from './model-fork-graph'
 import type {ModelCreateStatus} from './model-create-session'
 
 /** 限定本次复制的元数据视图、节点范围和执行域核验。 */
-type Input=Readonly<{dataSet:DataSet;targetId:string;models:DataView;fields:DataView;relations:DataView;nodeIds:readonly string[];assertCurrent():void}>
+type Input=Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
+  dataSet:DataSet;
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
+  targetId:string;
+  /** 用于定位模型声明并保留原查询的模型视图。 */
+  models:DataView;
+  /** 本次设计引用的模型字段及其约束。 */
+  fields:DataView;
+  /** 按字段与模型维护的资源关系数据。 */
+  relations:DataView;
+  /** 限定操作涉及的节点标识集合。 */
+  nodeIds:readonly string[];
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent():void
+}>
 type Row=Readonly<Record<string,unknown>>
 type Item={view:DataView;id:string;from:string;values:Row}
 function id(view:DataView,row:DataRow):string{const key=view.getPkKey(row);if(typeof key!=='string'||!key||row['rowid']!==key)throw Error('隔离新增记录身份无效');return key}

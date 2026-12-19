@@ -9,7 +9,9 @@ import {isRecord} from '@spark-appworks/spark-utils'
 
 /** 按节点和连线标识组织的画布坐标与折点序列。 */
 export type FlowDesignGraphLayout = Readonly<{
+  /** 按节点标识索引画布坐标。 */
   nodePositions: Readonly<Record<string, {x: number; y: number}>>
+  /** 各条连线在画布中的路径。 */
   edgePaths: Readonly<Record<string, ReadonlyArray<{x: number; y: number}>>>
 }>
 
@@ -74,15 +76,21 @@ function readPointsList(edge: Readonly<Record<string, unknown>>): ReadonlyArray<
 
 /** 本次设计编辑对节点位置或连线路径的局部覆盖。 */
 export type FlowDesignLayoutOverride = Readonly<{
+  /** 按节点标识索引画布坐标。 */
   nodePositions?: Readonly<Record<string, {x: number; y: number}>>
+  /** 各条连线在画布中的路径。 */
   edgePaths?: Readonly<Record<string, ReadonlyArray<{x: number; y: number}>>>
 }>
 
 /** 从正式节点与连线视图、原文件文本及可选布局覆盖生成画布。 */
 export type FlowDesignGraphLayoutInput = Readonly<{
+  /** 持有流程节点记录的视图。 */
   nodeView: DataView
+  /** 持有流程连线记录的视图。 */
   edgeView: DataView
+  /** 用于解析流程布局的文档正文。 */
   documentText: string
+  /** 本次操作显式提供的画布布局。 */
   layoutOverride?: FlowDesignLayoutOverride
 }>
 

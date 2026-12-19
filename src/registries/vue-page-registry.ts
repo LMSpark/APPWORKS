@@ -26,7 +26,10 @@ type VuePageEntry = Readonly<Omit<VuePageConfigEntry, 'path'> & {
 }>
 
 /** 页面元数据（不含组件引用），供菜单生成消费。 */
-export type VuePageOption = Readonly<Omit<VuePageConfigEntry, 'source' | 'identityHost' | 'legacyProjectId'> & { source: string }>
+export type VuePageOption = Readonly<Omit<VuePageConfigEntry, 'source' | 'identityHost' | 'legacyProjectId'> & {
+  /** 解析原生页面组件模块时使用的来源路径。 */
+  source: string
+}>
 
 const vuePageModules = import.meta.glob<{ default: Component }>('../views/**/*.vue')
 const vuePagesConfig = parseVuePagesConfig(vuePagesDocument)

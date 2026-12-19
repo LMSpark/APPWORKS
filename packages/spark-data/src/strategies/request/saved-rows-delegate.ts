@@ -25,6 +25,7 @@ import type { EditingRowsDelegate } from '../editing/editing-rows-delegate'
 type SavedRowsHost = Readonly<{
   /** 视图自身；委托只经它访问公开成员（hasUnconfirmedSave、queryConfig、validateQueryResult 等）。 */
   readonly getView: () => DataView
+  /** 核对视图生命周期，实例已释放则中止。 */
   readonly checkDestroyed: () => void
   /** 对应 `_isDisposing`。 */
   readonly isDisposing: () => boolean
@@ -32,13 +33,17 @@ type SavedRowsHost = Readonly<{
   readonly isResultStale: () => boolean
   /** 对应 `currentLoadRequestId`。 */
   readonly getLoadRequestId: () => number
+  /** 定位本次刷新所对应的查询范围。 */
   readonly refreshIdentity: () => string
   /** 对应 currentQueryResult：校验结果身份后返回当前结果。 */
   readonly currentQueryResult: () => DataViewQueryResult | undefined
+  /** 定位本次查询的模型与执行上下文。 */
   readonly queryIdentity: () => DataViewQueryIdentity
   /** 读取 `#queryResult` 原值，不做身份复核。 */
   readonly getQueryResult: () => DataViewQueryResult | undefined
+  /** 取得当前表为视图装配的查询执行器。 */
   readonly getQueryExecutor: () => DataViewQueryExecutor | undefined
+  /** 取得结果生成时采用的刷新身份。 */
   readonly getQueryResultRefreshIdentity: () => string | undefined
   /** 读取 `#queryOriginalRows`。 */
   readonly getQueryOriginalRow: (row: DataRow) => DataViewQueryRow | undefined
@@ -52,22 +57,39 @@ type SavedRowsHost = Readonly<{
   readonly acceptRefreshedQueryResult: (result: DataViewQueryResult) => void
   /** `#queryResult = merged; #queryOriginalRows = originals`：增量装载后接纳合并结果与新的原行登记。 */
   readonly acceptAppendedQueryResult: (merged: DataViewQueryResult, originals: WeakMap<DataRow, DataViewQueryRow>) => void
+  /** 更新写入进度与异常状态。 */
   readonly updateMutatingState: (delta: 1 | -1, error?: Error | null) => void
+  /** 跟踪写入开始与结束，维护在途状态。 */
   readonly trackMutating: (delta: 1 | -1, error?: Error | null) => void
+  /** 按原行键在当前结果内定位记录。 */
   readonly getRowById: (id: string | number) => DataRow | null
+  /** 按保存合同判断字段值是否发生变化。 */
   readonly sameQuerySaveValue: (left: unknown, right: unknown) => boolean
+  /** 应用底层返回的行更新。 */
   readonly applyNativeRowUpdate: (id: string | number, data: Partial<DataRow>) => boolean
+  /** 保存尚在编辑的行及其补丁。 */
   readonly editingRows: () => EditingRowsDelegate
+  /** 跟踪基线与当前修改间的差异。 */
   readonly dirtyTracking: () => DirtyTrackingDelegate
+  /** 按确认结果更新基线，保留后续修改。 */
   readonly rebaseQuerySaveDirty: (id: string | number, baseline: DataViewQueryRow) => void
+  /** 按当前列定义重建查找索引。 */
   readonly rebuildColumnMap: () => void
+  /** 通知订阅方当前行集已变化。 */
   readonly emitRowsChanged: () => void
+  /** 解析视图传入的筛选条件。 */
   readonly parseFilter: (input: unknown) => DataViewFilter
+  /** 提交查询前检查远端过滤所引用的字段。 */
   readonly validateRemoteFilterFields: (tree: DataViewFilterTree) => void
+  /** 按树模式构造查询参数。 */
   readonly buildTreeModeParams: (params: QueryParams) => QueryParams
+  /** 合并表查询参数和视图默认值。 */
   readonly withViewQueryDefaults: (params: QueryParams) => QueryParams
+  /** 将当前执行范围纳入查询过滤。 */
   readonly withScopeFilter: (params: QueryParams) => QueryParams
+  /** 将新增的结果行追加到当前视图。 */
   readonly appendRows: (rows: DataRow[], total: number) => void
+  /** 从当前行集同步树管理器。 */
   readonly syncTreeManagerFromRows: () => void
 }>
 

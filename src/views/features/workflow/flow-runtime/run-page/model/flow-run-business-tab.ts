@@ -24,22 +24,35 @@ export function conflictsWithFlowHost(query: Readonly<Record<string, unknown>>, 
 
 /** 记录表单解析结果及宿主参数，路由不可用时保留错误供办理页展示。 */
 export type FlowRunBusinessTab = Readonly<{
+  /** 定位本次打开的业务表单标签。 */
   tabKey: string
+  /** 区分不同流程表单缓存实例的键。 */
   cacheKey: string
+  /** 面向用户展示的字段或业务对象名称。 */
   label: string
+  /** 业务表单登记的原始地址。 */
   sourcePath: string
+  /** 解析后进入目标表单的路由路径。 */
   routePath: string
+  /** 标记当前表单地址是否匹配已登记路由。 */
   routeFound: boolean
+  /** 交给业务表单的宿主输入。 */
   hostProps: Readonly<Record<string, string>>
+  /** 本次表单实际解析得到的路由位置。 */
   routeLocation: RouteLocationResolved | null
+  /** 无法定位或装载表单时的原因。 */
   routeError: string
 }>
 
 /** 解析前的工作表单标识、标题、来源路径和原始参数，须先核验登记与参数。 */
 export type FlowRunBusinessTabSeed = Readonly<{
+  /** 定位本次打开的业务表单标签。 */
   tabKey: string
+  /** 面向用户展示的字段或业务对象名称。 */
   label: string
+  /** 业务表单登记的原始地址。 */
   sourcePath: string
+  /** 打开目标表单所需的查询参数文本。 */
   queryString: string
 }>
 
@@ -95,11 +108,15 @@ export function createFlowBusinessTabBuilder(getRegisteredRoutePaths: () => Read
 
 /** 挂载表单向办理宿主提供的提交检查、前置保存核验及审批结果回调。 */
 export type FlowRunBusinessPageExpose = Readonly<{
+  /** 要求当前业务表单提交办理输入。 */
   flowSubmit?: () => boolean | void | string | Promise<boolean | void | string>
   /** 由挂载的表单声明。为真时，前置保存必须返回原次保存的同步核验函数。 */
   flowSaveRequired?: boolean
+  /** 在本次办理结束时清理提交状态。 */
   flowSubmitEnd?: (payload: unknown) => FormPreparation | Promise<FormPreparation>
+  /** 向原业务表单报告提交失败。 */
   flowSubmitFailed?: (payload: unknown) => void | Promise<void>
+  /** 在办理提交确认后通知原业务表单。 */
   flowSubmitSucceeded?: (payload: unknown) => void | Promise<void>
 }>
 

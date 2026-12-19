@@ -9,10 +9,15 @@ import { isRecord } from '@spark-appworks/spark-utils'
 
 /** 对比原始定义和布局候选配置时需要核对的模型范围。 */
 type LayoutAssertModelsInput = Readonly<{
+  /** 应用变更前的原始配置。 */
   base: Readonly<Record<string, unknown>>
+  /** 用于装配本次场景视图的配置声明。 */
   config: Readonly<Record<string, unknown>>
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 用于定位模型声明并保留原查询的模型视图。 */
   models: DataView | undefined
+  /** 本次操作涉及的配置文件集合。 */
   files?: DataView
 }>
 

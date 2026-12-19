@@ -12,14 +12,26 @@ import {buildDataViewKey} from '../core/data-view-key'
  * 目录声明：tableName 省略时生成实例私有名；声明时供 pagedata 列或视图 optionsView 按名引用，同一 DataSet 内不得已存在。
  * fields 是 value/label 之外的文本列，可作为 optionsView.fill 的来源字段。
  */
-export type DataViewOptionCatalogOptions = Readonly<{tableName?: string; fields?: readonly string[]}>
+export type DataViewOptionCatalogOptions = Readonly<{
+  /** 在所属数据空间内定位表的键。 */
+  tableName?: string;
+  /** 候选目录额外开放的列。 */
+  fields?: readonly string[]
+}>
 
 /** 一条目录项；value 为唯一身份，附加列须为声明的文本字段。 */
-export type DataViewOptionCatalogItem = Readonly<{value: string; label: string} & Record<string, string>>
+export type DataViewOptionCatalogItem = Readonly<{
+  /** 选中候选时实际提交的值。 */
+  value: string;
+  /** 供界面显示的名称，与实际存储值分开。 */
+  label: string
+} & Record<string, string>>
 
 /** 输入、函数及代码登记常量的临时目录；不参与正式模型身份、权限生成或持久化。 */
 export class DataViewOptionCatalog{
+  /** 持有本次查询与编辑状态的目标视图。 */
   readonly view:DataView
+  /** 绑定候选目录所用的视图地址。 */
   readonly dataViewKey:string
   readonly #tableName:string
   readonly #fields:readonly string[]

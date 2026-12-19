@@ -9,7 +9,14 @@ import type {DataSpaceRequestScope} from '@spark-appworks/spark-data'
 import {requireRecord,requestDesignResult} from '../../shared/http-record-guards.js'
 
 /** 按编码定义、节点和日期定位初始化候选值的输入。 */
-export type CodeInitializationInput=Readonly<{codeId:string;nodeId:string;date:string}>
+export type CodeInitializationInput=Readonly<{
+  /** 需要初始化的编码规则标识。 */
+  codeId:string;
+  /** 本次操作指向的规则或流程节点。 */
+  nodeId:string;
+  /** 本次编码初始化采用的日期。 */
+  date:string
+}>
 /** 查询服务生成的前段组合与候选值，供初始化设计使用。 */
 export class CodeInitializationClient {
   /** 接入初始化候选读取所需的传输与作用域检查。 */

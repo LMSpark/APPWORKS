@@ -10,16 +10,52 @@ import {snapshotReferenceIdentity as identity} from '../snapshot-reference-value
 
 /** 收发企业、项目、申请、资源版本和决定链。 */
 type Scope=Readonly<{
- sourceEnterpriseId:string;recipientEnterpriseId:string;projectId:string;applicationRef:string;resourceVersionId:string;decisionChainId:string
+ /** 定位提供原始材料的企业。 */
+ sourceEnterpriseId:string;
+   /** 标识被允许接收该内容的企业。 */
+   recipientEnterpriseId:string;
+   /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+   projectId:string;
+     /** 追溯本次决定所依据的原申请。 */
+     applicationRef:string;
+     /** 标识所引用资源的具体版本，禁止按名称代换。 */
+     resourceVersionId:string;
+     /** 用于串联同一事项各次决定的标识。 */
+     decisionChainId:string
 }>
 /** 许可、拒绝、变更或撤销的办理意图。 */
 type Intent='ALLOW'|'DENY'|'CHANGE'|'REVOKE'
 /** 指定接收人和用途可用的字段及截止时间。 */
-type Use=Readonly<{purposeId:string;recipientId:string;fieldIds:readonly string[];expiresAt:string}>
+type Use=Readonly<{
+  /** 定位本次使用所声明的用途。 */
+  purposeId:string;
+  /** 明确本次披露或移交的接收对象。 */
+  recipientId:string;
+  /** 本次操作明确涉及的字段标识集合。 */
+  fieldIds:readonly string[];
+    /** 相关授权或材料的有效截止时间。 */
+    expiresAt:string
+  }>
 /** 来源企业的决定人、权限依据、生效与知悉时间及用途。 */
 type Decision=Scope&Readonly<{
- decisionRef:string;decisionEnterpriseId:string;decisionMakerId:string;authorityRef:string;intent:Intent
- effectiveAt:string;knownAt:string;uses:readonly Use[];assertCurrent:()=>void
+ /** 定位本次操作所依据的正式决定。 */
+ decisionRef:string;
+   /** 定位作出本次决定的企业。 */
+   decisionEnterpriseId:string;
+   /** 定位作出业务决定的具体人员。 */
+   decisionMakerId:string;
+   /** 指向应独立核验的授权依据，仅持有引用不能放行。 */
+   authorityRef:string;
+   /** 本次申请或操作明确声明的意图。 */
+   intent:Intent
+ /** 标识该记录实际开始生效的时点。 */
+ effectiveAt:string;
+   /** 记录该事实何时已知，独立于业务生效时间。 */
+   knownAt:string;
+   /** 需要逐项检查的材料使用记录。 */
+   uses:readonly Use[];
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 export const parseResourceUseTime=(value:string)=>parseDecisionTime(value,'RESOURCE_USE_DECISION_TIME')
 const scopeFields=['sourceEnterpriseId','recipientEnterpriseId','projectId','applicationRef','resourceVersionId','decisionChainId'] as const
@@ -27,7 +63,14 @@ const useKey=({purposeId,recipientId}:Pick<Use,'purposeId'|'recipientId'>)=>JSON
 
 /** 含原请求键和预期前版的决定登记输入。 */
 type DecisionRequest=Scope&Readonly<{
- decisionRef:string;requestKey:string;expectedVersion:string|null;intent:Intent
+ /** 定位本次操作所依据的正式决定。 */
+ decisionRef:string;
+   /** 用于关联本次请求、回执和独立复核的正式键。 */
+   requestKey:string;
+     /** 提交前要求目标仍保持的版本。 */
+     expectedVersion:string|null;
+     /** 本次申请或操作明确声明的意图。 */
+     intent:Intent
 }>
 
 /** 登记和使用均核对决定来源、链首或前版、用途和字段范围。 */
@@ -56,9 +99,39 @@ export function buildResourceUseRecord(request:DecisionRequest,source:Omit<Decis
   return a<b?-1:a>b?1:0
  })
  const {sourceEnterpriseId,recipientEnterpriseId,projectId,applicationRef,resourceVersionId,decisionChainId}=request
- return Object.freeze({sourceEnterpriseId,recipientEnterpriseId,projectId,applicationRef,resourceVersionId,decisionChainId,
-  decisionRef,requestKey,expectedVersion,intent,decisionEnterpriseId,decisionMakerId,
-  authorityRef,effectiveAt,knownAt,uses:Object.freeze(uses)})
+ return Object.freeze({
+   /** 定位提供原始材料的企业。 */
+   sourceEnterpriseId,
+   /** 标识被允许接收该内容的企业。 */
+   recipientEnterpriseId,
+   /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+   projectId,
+     /** 追溯本次决定所依据的原申请。 */
+     applicationRef,
+     /** 标识所引用资源的具体版本，禁止按名称代换。 */
+     resourceVersionId,
+     /** 用于串联同一事项各次决定的标识。 */
+     decisionChainId,
+  /** 定位本次操作所依据的正式决定。 */
+  decisionRef,
+    /** 用于关联本次请求、回执和独立复核的正式键。 */
+    requestKey,
+      /** 提交前要求目标仍保持的版本。 */
+      expectedVersion,
+      /** 本次申请或操作明确声明的意图。 */
+      intent,
+      /** 定位作出本次决定的企业。 */
+      decisionEnterpriseId,
+      /** 定位作出业务决定的具体人员。 */
+      decisionMakerId,
+  /** 指向应独立核验的授权依据，仅持有引用不能放行。 */
+  authorityRef,
+    /** 标识该记录实际开始生效的时点。 */
+    effectiveAt,
+    /** 记录该事实何时已知，独立于业务生效时间。 */
+    knownAt,
+    /** 需要逐项检查的材料使用记录。 */
+    uses:Object.freeze(uses)})
 }
 
 /** 正式登记只对已核的原版决定计算请求摘要。 */
@@ -73,18 +146,39 @@ export async function prepareResourceUseDecision(request:DecisionRequest,source:
  }
  const requestDigest=await hashCanonicalSnapshotText(canonicalSnapshotValue(['spark-bid.resource-use-decision/1',record]))
  assertCurrent()
- return Object.freeze({record,requestDigest,assertCurrent})
+ return Object.freeze({
+   /** 本次决策所依据的原始业务记录。 */
+   record,
+   /** 用于确认核验对象与原请求内容一致的摘要。 */
+   requestDigest,
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent})
 }
 
 /** 登记前已计算摘要的资料使用决定。 */
 type Prepared=Awaited<ReturnType<typeof prepareResourceUseDecision>>
 /** 按原范围、请求键和摘要对应登记结果。 */
-type RegistrationKey=Scope&Readonly<{requestKey:string;requestDigest:string}>
+type RegistrationKey=Scope&Readonly<{
+  /** 用于关联本次请求、回执和独立复核的正式键。 */
+  requestKey:string;
+  /** 用于确认核验对象与原请求内容一致的摘要。 */
+  requestDigest:string
+}>
 /** 附原次有效性检查的分状态登记结果。 */
-type RegistrationOutcome=RegistrationKey&Readonly<{assertCurrent:()=>void}>&(
- Readonly<{status:'REGISTERED';versionId:string;record:Prepared['record']}>|
- Readonly<{status:'REJECTED';receiptRef:string}>|
- Readonly<{status:'UNKNOWN'}>
+type RegistrationOutcome=RegistrationKey&Readonly<{
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>&(
+ Readonly<{
+   /** 用于区分当前处理结果与未决情况。 */
+   status:'REGISTERED';versionId:string;record:Prepared['record']}>|
+ Readonly<{
+   /** 用于区分当前处理结果与未决情况。 */
+   status:'REJECTED';receiptRef:string}>|
+ Readonly<{
+   /** 用于区分当前处理结果与未决情况。 */
+   status:'UNKNOWN'
+ }>
 )
 
 /** 原登记未知只回查同一请求；已登记的拒绝决定仍保留其正式版本。 */

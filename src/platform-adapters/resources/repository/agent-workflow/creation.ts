@@ -15,9 +15,18 @@ export const AGENT_WORKFLOW_CREATE_TABLE = 'AgentWorkflowCreation'
 export const AGENT_WORKFLOW_CREATE_RESOURCE = 'agent-workflow-create'
 export const AGENT_WORKFLOW_SCENARIO = '01000B6C7F84B4F1A85C91C4FC28E875'
 /** 既有正式文件SDK与本次应用作用域；不增加HTTP协议。 */
-type Input = Readonly<{config: ScenarioViewConfig; applicationId: string;
+type Input = Readonly<{
+  /** 装配当前资源及其视图时使用的配置。 */
+  config: ScenarioViewConfig;
+  /** 定位本次操作所属应用的正式标识。 */
+  applicationId: string;
+  /** 本次资源执行所依赖的正式服务适配器。 */
   api: Pick<LowcodeDesignApi, 'readTextFile' | 'readFileBytes'>;
-  fileUpload: Pick<LowcodeDesignFileUpload, 'uploadTextVersion'>; assertCurrent: () => void}>
+  /** 将本次已选文件交给正式上传能力。 */
+  fileUpload: Pick<LowcodeDesignFileUpload, 'uploadTextVersion'>;
+    /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+    assertCurrent: () => void
+  }>
 type Attempt = {row: DataRow; text: string; customPath: string}
 
 function uncertain(cause: unknown): Error {

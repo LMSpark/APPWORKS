@@ -17,9 +17,13 @@ const STEP_MODEL = 'WFOBJ_FLOW_RELATIONLINE_STEP'
 
 /** 按调用时的宿主上下文解析步骤视图、嵌入方式及可选人员目录。 */
 export type UseFlowAppendUserOptions = Readonly<{
+  /** 取得本次加签关联的流程与步骤信息。 */
   context: () => FlowAppendUserContext | Partial<FlowAppendUserContext>
+  /** 是否在已有流程页面中嵌入显示。 */
   embedded?: () => boolean
+  /** 定位接收人候选的目录视图。 */
   userDirectoryViewKey?: () => string | undefined
+  /** 定位当前办理步骤的视图。 */
   stepViewKey: () => string
 }>
 

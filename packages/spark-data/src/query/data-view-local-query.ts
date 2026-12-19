@@ -13,17 +13,31 @@ import {DataViewQuery, DEFAULT_DATA_VIEW_MAX_ROWS} from './data-view-query'
 /** 本地只读查询交给视图执行器的结果形状。 */
 type DataViewQueryResult=Awaited<ReturnType<Parameters<DataView['bindQueryExecutor']>[0]['executeQuery']>>
 /** 只读结果所属的场景和模型名称，用于核对当前来源。 */
-type DataViewLocalReadonlyIdentity=Readonly<{scenarioId:string;metaName:string}>
+type DataViewLocalReadonlyIdentity=Readonly<{
+  /** 定位本次装配或查询所属的数据场景。 */
+  scenarioId:string;
+  /** 服务识别的模型元数据名称。 */
+  metaName:string
+}>
 /** 已获准读取的行集投影为本次只读视图结果所需的输入。 */
 export type DataViewLocalReadonlyResultOptions=Readonly<{
+ /** 持有本次查询与编辑状态的目标视图。 */
  view:DataView
+ /** 本次操作涉及的行集，分页时只代表已取得的范围。 */
  rows:readonly DataRow[]
+ /** 本地只读结果允许访问的字段集合。 */
  fields:ReadonlySet<string>
+ /** 定位记录所用的主键定义。 */
  primaryKey:string
+ /** 构造只读结果所用的查询参数。 */
  params:QueryParams
+ /** 执行前核验当前调用仍可访问该资源。 */
  guard:()=>void
+ /** 核对查询身份，拒绝跨模型或失效上下文的复用。 */
  assertIdentity?:(identity:DataViewLocalReadonlyIdentity)=>void
+ /** 是否在消费结果时继续校验调用上下文。 */
  guardConsumers?:boolean
+ /** 服务明确返回的匹配总数。 */
  serverTotal?:number
 }>
 

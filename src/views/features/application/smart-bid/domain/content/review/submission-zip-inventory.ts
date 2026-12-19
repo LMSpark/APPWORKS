@@ -7,7 +7,12 @@
 import {Uint8ArrayReader,ZipReader} from '@zip.js/zip.js'
 
 /** 原包核验允许的总条目数及累计展开字节上限。 */
-type ZipInventoryLimits=Readonly<{maxEntries:number;maxExpandedBytes:number}>
+type ZipInventoryLimits=Readonly<{
+  /** 限制可接受的包内条目数量。 */
+  maxEntries:number;
+  /** 限制包内容展开后的总字节数。 */
+  maxExpandedBytes:number
+}>
 
 /** 保留原成员路径，仅在完整读取并校验 ZIP 后交回成员。 */
 export async function readSubmissionZipInventory(bytes:ArrayBuffer,limits:ZipInventoryLimits){

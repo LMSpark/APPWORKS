@@ -34,9 +34,9 @@ A、B 按各自配置和数据宿主启用同一正式定义。由[04-03 页面�
 - 两家企业各自交启用依据、有效配置和各模型的正式绑定。按获准场景分别取同键 K，B 持 A 的引用须在目标查询前被拒绝。
 - 具备资格的登记人独立完成正向登记。隔离用例中 A 只读且零派发。B 只提交已变字段一次，接单人独立回读 B 的原键，A 重开仍未变化。按原绑定验换版、撤销、迟回和恢复。
 
-2026-12-19 第 1212 批（03-05-04-01，本地）。[再次生成前](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L363)核前次决定所在节点、原文件绑定与原稿。[拒绝候选时](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L481)复核本轮审查稿，只有延续同一稿件才向发布对照交接前次来源。换稿或丢失原稿连续性时仅记录当轮决定。[工单脚本对照](../../tests/app/dev/page-publication-ai-review.ts#L271)在重新生成前、交还审查后分别人工重建同文稿，连续拒绝两轮后不借用旧采纳来源。原稿未换时保留来源。均核正式指针格式及独立重开后的查询动作，服务、模型与发布存储由夹具模拟。A 创建的 X、B 的正式需求修订及独立 Vue 分派版本待建设方提供，未签收实际采用。
+2026-12-19 第 1212 批（03-05-04-01，本地）。[再次生成前](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L389)核前次决定所在节点、原文件绑定与原稿。[拒绝候选时](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L507)复核本轮审查稿，只有延续同一稿件才向发布对照交接前次来源。换稿或丢失原稿连续性时仅记录当轮决定。[工单脚本对照](../../tests/app/dev/page-publication-ai-review.ts#L271)在重新生成前、交还审查后分别人工重建同文稿，连续拒绝两轮后不借用旧采纳来源。原稿未换时保留来源。均核正式指针格式及独立重开后的查询动作，服务、模型与发布存储由夹具模拟。A 创建的 X、B 的正式需求修订及独立 Vue 分派版本待建设方提供，未签收实际采用。
 
-2026-12-19 第 1213 批（03-05-04-02，本地）。[运行租户请求头](../../src/platform-adapters/api/lowcode-api.ts#L159)按原会话企业取值，拒绝首尾空白和控制字符。[工单联验](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1496)固定应用归属 A，登记、查询与[同键分派](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1288)按运行企业取数。[同一发布清单重开](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L339)核 B 的异常标识在读取空间和模型前失败，缺少工单模型时零业务查询，正常时按 B 的三个租户头查询 K。四组均在切回 A 后独立装配并查询 A 的 K。使用模拟会话、正式格式清单及模拟模型服务，未证实正式启用记录、实际资源归属与授权。
+2026-12-19 第 1213 批（03-05-04-02，本地）。[运行租户请求头](../../src/platform-adapters/api/lowcode-api.ts#L170)按原会话企业取值，拒绝首尾空白和控制字符。[工单联验](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1496)固定应用归属 A，登记、查询与[同键分派](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1288)按运行企业取数。[同一发布清单重开](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L339)核 B 的异常标识在读取空间和模型前失败，缺少工单模型时零业务查询，正常时按 B 的三个租户头查询 K。四组均在切回 A 后独立装配并查询 A 的 K。使用模拟会话、正式格式清单及模拟模型服务，未证实正式启用记录、实际资源归属与授权。
 
 ## 验收标准
 
@@ -66,7 +66,7 @@ A、B 按各自配置和数据宿主启用同一正式定义。由[04-03 页面�
 
 第 649 批（03-05-04-03，本地集成）。[登记与查询视图](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L53)用 B 的 WORK 应用和同一份 TICKETS 计划分别装配 registration 与 lookup。首次查询不允许新增时，直接执行 append-row 取消，零草稿、零写入。获准时仅提交一条新增，回执给出正式键 K，登记视图按 K 自动回读。销毁后新实例按 K 等值查询，取得独立正文和只读字段状态。四次请求含一次写入。模型与 HTTP 响应均为夹具，未加载正式配置页，未证明真实登记、发布启用或与分派共用服务记录。
 
-2026-12-15 第 528 批（03-05-04-03，本地集成）。[目标查询前隔离](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1334)在 A 装配未查询的工单视图。切 B 或切回 A 后旧视图均零业务请求，新实例按当前企业、WORK、TICKETS 和 K 查询一次。B 同名模型换数据库或换正式模型 ID 时，A 的预期绑定不能通过装配。模型元数据使用夹具。[模型摘要](../../src/platform-adapters/data-space/runtime.ts#L398)只核模型及执行配置，同摘要可以在新企业重新装配。服务方仍须给出两企业正式引用、归属与授权核验合同。需用同摘要不同归属复验 B 持 A 引用零目标查询、B 自有引用查 K、撤销后已开与新开均拒绝。
+2026-12-15 第 528 批（03-05-04-03，本地集成）。[目标查询前隔离](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1334)在 A 装配未查询的工单视图。切 B 或切回 A 后旧视图均零业务请求，新实例按当前企业、WORK、TICKETS 和 K 查询一次。B 同名模型换数据库或换正式模型 ID 时，A 的预期绑定不能通过装配。模型元数据使用夹具。[模型摘要](../../src/platform-adapters/data-space/runtime.ts#L419)只核模型及执行配置，同摘要可以在新企业重新装配。服务方仍须给出两企业正式引用、归属与授权核验合同。需用同摘要不同归属复验 B 持 A 引用零目标查询、B 自有引用查 K、撤销后已开与新开均拒绝。
 
 2026-12-15 第 527 批（03-05-04-03，本地集成）。[宿主装配](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1235)沿用 WORK、TICKETS、Tickets 和 K。只读 A 直触 patch 不产生草稿，绕过动作直接暂存也无法保存。[B 持 A 的渲染行](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1297)不触发编辑或额外请求，改用 B 原行后仅提交一次 assignee。模拟服务从实际请求取分派值，[接单人重开](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1320)按 K 读到该值且不可改派，A 重开未变。此处只验证查询后的行引用，未证明查询前拒绝跨企业资源引用，未验证正式 Vue 入口、服务持久化或接单确认。
 
@@ -78,9 +78,9 @@ A、B 按各自配置和数据宿主启用同一正式定义。由[04-03 页面�
 
 2026-12-15 第 457 批（请求层夹具）。[分派后切换企业](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L125)分别模拟 B 的写入生效后回执迟到、丢失。原请求保留待核状态，切到 A 后不能核验 B 的提交，A 的同键工单仍未分派。B 独立接单会话以原键等值查询读到分派结果。每例只有一次写入。此回读仅证明模拟业务状态，正式请求终态与接单动作需分别取证。
 
-2026-12-15 第 456 批（请求层夹具）。[正式保存](../../packages/spark-data/src/query/formal-owner/request/request.ts#L166)保留完整差异，发送前按原查询逐行检查实际修改字段，任一未授权则整批拒绝。[同模型同键测试](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L79)固定应用、用户、场景、模型和 K，A 只读直提、B 借 A 原查询提交及 B 混入禁写字段均零发送。B 合法分派一次，A 的迟回被拒绝，B 重查已变，A 重开仍未变。仅验证请求范围和本地模拟回执，未验证正式引用跨页、独立接单人与服务端强校验。
+2026-12-15 第 456 批（请求层夹具）。[正式保存](../../packages/spark-data/src/query/formal-owner/request/request.ts#L184)保留完整差异，发送前按原查询逐行检查实际修改字段，任一未授权则整批拒绝。[同模型同键测试](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L79)固定应用、用户、场景、模型和 K，A 只读直提、B 借 A 原查询提交及 B 混入禁写字段均零发送。B 合法分派一次，A 的迟回被拒绝，B 重查已变，A 重开仍未变。仅验证请求范围和本地模拟回执，未验证正式引用跨页、独立接单人与服务端强校验。
 
-2026-12-15 第 455 批（本地）。[正式模型入口](../../packages/spark-data/src/query/formal-owner/query/query-table.ts#L175)在规范化前拒绝显式资源，[查询结果](../../packages/spark-data/src/query/formal-owner/query/query-context.ts#L406)按同一规则拒绝异类来源。[运行时反例](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L14)覆盖零目标查询、不接收同名结果、零保存。此检查不能区分两家企业各自绑定的同类模型。
+2026-12-15 第 455 批（本地）。[正式模型入口](../../packages/spark-data/src/query/formal-owner/query/query-table.ts#L181)在规范化前拒绝显式资源，[查询结果](../../packages/spark-data/src/query/formal-owner/query/query-context.ts#L406)按同一规则拒绝异类来源。[运行时反例](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L14)覆盖零目标查询、不接收同名结果、零保存。此检查不能区分两家企业各自绑定的同类模型。
 
 尚未在宿主源码、页面配置与服务合同目录定位工单登记、查询、独立分派的正式登记及原资源引用合同。建设方需核原需求、已采用候选和发布清单，服务方需提供两域正式绑定、引用与条件分派合同。恢复时先核对同一应用两域的有效版本，B 持 A 引用须零目标查询，再用 B 自有引用查 K 并验证原键分派和接收。
 

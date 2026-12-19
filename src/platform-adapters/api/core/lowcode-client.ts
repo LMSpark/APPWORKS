@@ -39,11 +39,17 @@ export class LowcodeClient {
 
 /** 单次 lowcode 请求描述；path 为相对 API 路径，method 受底层 HttpClient 约束。 */
 export type LowcodeClientCommand = Readonly<{
+  /** 本次命令访问的服务路径。 */
   path: string
+  /** 发送本次请求采用的方法。 */
   method: Method
+  /** 随命令提交的请求正文。 */
   data?: unknown
+  /** 附加到本次请求的查询参数。 */
   params?: Readonly<Record<string, unknown>>
+  /** 传给本次调用的请求头。 */
   headers?: Readonly<Record<string, string>>
+  /** 标记该调用是否需要使用认证会话。 */
   authenticated?: boolean
   /** Override HttpClientBase retry defaults for this request only. */
   retry?: number

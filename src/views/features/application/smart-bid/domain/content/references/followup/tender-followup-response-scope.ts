@@ -7,14 +7,30 @@
 import type {projectTenderFollowupNotices} from './tender-followup-notice'
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
-/** 按获知时点投影的原通知及替代关系。 */
+/**
+ * 按获知时点投影的原通知及替代关系。
+ * @property lotId 限定时间线所属的标段。
+ * @property projectId 限定通知与替代关系所属的项目。
+ * @property roundId 隔离同一事项不同轮次的通知。
+ * @property stageId 本轮跟进所处的业务阶段。
+ * @property subjectId 用于匹配同一责任主体收到的通知。
+ */
 type Timeline=ReturnType<typeof projectTenderFollowupNotices>
 /** 须逐项核定的解释、修正或重新报价动作。 */
 type Action='EXPLAIN'|'CORRECT'|'REPRICE'
 /** 由原通知摘要、许可范围、规则及各动作目标组成的独立核定依据。 */
 type Proof=Readonly<{
- noticeId:string;eventDigest:string;permittedScopeRef:string;ruleRef:string
+ /** 定位当前处理的正式通知。 */
+ noticeId:string;
+   /** 核对本次事件内容的摘要。 */
+   eventDigest:string;
+   /** 指向明确获准的操作范围。 */
+   permittedScopeRef:string;
+   /** 定位本次核查实际采用的业务规则。 */
+   ruleRef:string
+ /** 标记本次用途或动作的核验结论。 */
  allowed:ReadonlyArray<Readonly<{action:Action;targetRefs:readonly string[]}>>
+ /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
  assertCurrent:()=>void
 }>
 

@@ -14,10 +14,15 @@ const FILES=PAGE_TOOL_FILE_NAMES
 const WORKING_FILES=new Set<string>([...FILES,'publication-manifest.json'])
 /** The command guard belongs to the current caller. The optional binding survives owner handoff for recovery. */
 export type PageFileOperationScope=Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet:DataSet
+  /** 明确指定请求关联的应用身份，独立于企业身份。 */
   appId:string
+  /** 标识本次操作涉及的页面工具，独立于运行实例标识。 */
   pageId:string
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent:()=>void
+  /** 本次文件视图绑定的执行范围。 */
   viewScope?:PageToolFileBindingScope
 }>
 
@@ -144,11 +149,23 @@ async function loadFileForDeletion(input:PageFileOperationScope,fileName:string)
 }
 
 /** 结果待核验的单文件新增，保留原视图、行键和提交批次。 */
-type PendingPageToolFileCreate=Readonly<{fileName:PageToolFileName;viewId:string;id:string|number;batchId:string}>
+type PendingPageToolFileCreate=Readonly<{
+  /** 在目标资源或版本内定位文件的名称。 */
+  fileName:PageToolFileName;
+  /** 在目标表内精确定位命名视图。 */
+  viewId:string;
+    /** 定位待确认的文件创建记录。 */
+    id:string|number;
+    /** 用于恢复本次创建的提交批次。 */
+    batchId:string
+  }>
 /** 本次工具命令确认的文件身份，以及仍需按原 DataSet 保存批次核验的单次新增。 */
 export type PageToolFileCreation={
+  /** 本次创建所针对的页面文件。 */
   readonly target:Pick<PageFileOperationScope,'dataSet'|'appId'|'pageId'>
+  /** 本次已有创建确认的文件。 */
   readonly created:Map<PageToolFileName,string|number>
+  /** 创建结果仍需核实的文件。 */
   pending:PendingPageToolFileCreate|undefined
 }
 

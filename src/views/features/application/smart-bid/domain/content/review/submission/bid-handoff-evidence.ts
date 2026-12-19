@@ -8,15 +8,46 @@ import {readDecisionTime} from '../../decision-time'
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
 
 /** 责任移交所属项目、标段、轮次与阶段。 */
-type Scope=Readonly<{projectId:string;lotId:string;roundId:string;stageId:string}>
+type Scope=Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 区分同一项目不同标段的范围。 */
+    lotId:string;
+    /** 限定当前招投标业务所属的轮次。 */
+    roundId:string;
+    /** 标识项目内当前所处的业务阶段。 */
+    stageId:string
+  }>
 /** 含原责任人、接收方、遗留问题和期限的版本化事项。 */
 type Item=Readonly<{
- id:string;versionRef:string;originalAssigneeId:string;receiverId:string;openIssueRefs:readonly string[]
- followupRef:string|null;nextDueAt:string|null
+ /** 在本次对象集合内定位具体记录的标识。 */
+ id:string;
+   /** 指向本次采用的具体版本。 */
+   versionRef:string;
+   /** 移交之前承担原任务的人员标识。 */
+   originalAssigneeId:string;
+   /** 明确接收本次工作或材料的人员。 */
+   receiverId:string;
+   /** 保留移交时尚未解决的问题引用。 */
+   openIssueRefs:readonly string[]
+ /** 用于回查本次后续跟进的正式记录。 */
+ followupRef:string|null;
+   /** 下一次跟进要求完成的截止时间。 */
+   nextDueAt:string|null
 }>
 /** 指定事项版本和接收方的签收或退回凭据。 */
 type Receipt=Scope&Readonly<{
- itemId:string;versionRef:string;receiverId:string;taskReceiptRef:string;state:'ACCEPTED'|'RETURNED'
+ /** 定位本次明细核验的目标条目。 */
+ itemId:string;
+   /** 指向本次采用的具体版本。 */
+   versionRef:string;
+   /** 明确接收本次工作或材料的人员。 */
+   receiverId:string;
+   /** 关联任务受理或执行所取得的回执。 */
+   taskReceiptRef:string;
+   /** 本次业务处理所处的阶段。 */
+   state:'ACCEPTED'|'RETURNED'
+ /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
  assertCurrent:()=>void
 }>
 

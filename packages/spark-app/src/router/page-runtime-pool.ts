@@ -21,31 +21,47 @@ import type { RuntimeNavigation, RuntimeNavigationItem } from '../navigation/run
 
 /** 为一次页面调用装配指定应用中的一个场景；应用身份由请求层校验。 */
 export type RuntimeScenarioLoadCommand = Readonly<{
+  /** 本次路由或页面实际所属的应用标识。 */
   projectId: string
+  /** 与本次场景装配或清单条目对应的场景标识。 */
   scenarioId: string
+  /** 本次调用装配使用的内容来源。 */
   source: PageRuntimeSource
+  /** 第一版清单使用的共享场景文件快照。 */
   pagedata?: RuntimePagePublicationPagedata
+  /** 第二或第三版清单使用的数据集方案快照。 */
   dataset?: RuntimePagePublicationDataset
 }>
 
 /** 按场景 ID 定位的共享场景文件快照，携带原文、版本、来源修订和内容摘要。 */
 export type RuntimePagePublicationPagedata = Readonly<{
+  /** 与本次场景装配或清单条目对应的场景标识。 */
   scenarioId: string
+  /** 清单指定的场景文件版本。 */
   version: number
+  /** 与清单摘要逐项核对的文件名称。 */
   fileName: string
+  /** 用于比对发布文件内容是否一致的摘要。 */
   sha256: string
+  /** 装配前需与整组发布一致的来源修订。 */
   sourceRevision: string
+  /** 按清单版本取得的共享场景原文。 */
   text: string
 }>
 
 /** 按场景 ID 定位的数据集方案快照，按清单版本核验模型绑定和执行规则摘要。 */
 export type RuntimePagePublicationDataset = Readonly<{
+  /** 与本次场景装配或清单条目对应的场景标识。 */
   scenarioId: string
+  /** 与清单摘要逐项核对的文件名称。 */
   fileName: string
+  /** 用于比对发布文件内容是否一致的摘要。 */
   sha256: string
+  /** 装配前需与整组发布一致的来源修订。 */
   sourceRevision: string
   /** 正式模型绑定证明。显式版本 2 同时覆盖正式执行规则。 */
   modelBindingSha256?: string
+  /** 决定模型绑定证明是否同时覆盖正式执行规则。 */
   modelBindingVersion?: 2
   /** 第三版发布清单交付的原 Plan 文本，由场景装配器核验并使用。 */
   text?: string
@@ -53,9 +69,13 @@ export type RuntimePagePublicationDataset = Readonly<{
 
 /** 页面工具、声明场景、整组来源修订与三文件版本摘要的公共发布合同。 */
 type RuntimePagePublicationManifestCommon = Readonly<{
+  /** 定位本次调用关联的页面工具标识。 */
   pageId: string
+  /** 本次调用显式声明的场景集合。 */
   scenarioIds: readonly string[]
+  /** 装配前需与整组发布一致的来源修订。 */
   sourceRevision: string
+  /** 页面三文件对应的版本与摘要。 */
   files: ReadonlyArray<Readonly<{
     fileName: 'rule.json' | 'script.js' | 'style.css'
     version: number
@@ -64,15 +84,32 @@ type RuntimePagePublicationManifestCommon = Readonly<{
 }>
 /** 发布清单按版本选择场景来源。第一版读取共享场景文件，第二、三版读取数据集方案，两种来源互斥。 */
 export type RuntimePagePublicationManifest = RuntimePagePublicationManifestCommon
-  & Readonly<{schemaVersion: 1; pagedata: readonly RuntimePagePublicationPagedata[]; dataset?: never}
-    | {schemaVersion: 2 | 3; dataset: readonly RuntimePagePublicationDataset[]; pagedata?: never}>
+  & Readonly<{
+    /** 决定读取共享场景文件还是数据集方案的清单版本。 */
+    schemaVersion: 1;
+    /** 第一版清单使用的共享场景文件快照。 */
+    pagedata: readonly RuntimePagePublicationPagedata[];
+    /** 第二或第三版清单使用的数据集方案快照。 */
+    dataset?: never
+  }
+    | {
+      /** 决定读取共享场景文件还是数据集方案的清单版本。 */
+      schemaVersion: 2 | 3;
+      /** 第二或第三版清单使用的数据集方案快照。 */
+      dataset: readonly RuntimePagePublicationDataset[];
+      /** 第一版清单使用的共享场景文件快照。 */
+      pagedata?: never
+    }>
 
 /** 从正式发布引用解析的清单与有效性检查。异步装载后仍须确认原身份和发布目标。 */
 export type RuntimePagePublicationResolution = Readonly<{
+  /** 指向本次正式发布的引用。 */
   publicationRef: string
+  /** 按正式引用取得的整组发布清单。 */
   manifest: RuntimePagePublicationManifest
   /** 从正式指针解析的清单文件位置及本次登录身份。 */
   manifestFile?: Readonly<{version: number; canonicalPublicationRef: string; authenticationIsCurrent(): boolean}>
+  /** 采纳装载结果前核对身份、入口和发布目标仍然有效。 */
   assertCurrent(): void
 }>
 
@@ -87,20 +124,25 @@ export type RuntimePageNavigationReceiptState =
 
 /** 本次导航检查的状态及原因。只有明确不可用的入口才允许自动落点继续尝试其他候选。 */
 export type RuntimePageNavigationReceipt = Readonly<{
+  /** 记录导航是否具备装载条件及缺失环节。 */
   state: RuntimePageNavigationReceiptState
+  /** 向调用方解释入口无法进入的原因。 */
   reason?: string
   /** 读取或解析失败的原始原因，界面提示仍读取 reason。 */
   cause?: unknown
   /** 正式入口已撤下或没有可选的发布版本，自动落点可继续判断下一候选。 */
   unavailableForLanding?: true
+  /** 本次导航检查已解析的正式发布信息。 */
   publication?: RuntimePagePublicationResolution
   /** 仅重读同一发布的原节点与个人入口，仍可交付时返回 undefined。 */
   recheck?: () => Promise<RuntimePageNavigationReceipt | undefined>
+  /** 与当前发布版本配对的工具三文件正文。 */
   files?: ReadonlyArray<Readonly<{
     fileName: 'rule.json' | 'script.js' | 'style.css'
     version: number
     text: string
   }>>
+  /** 采纳装载结果前核对身份、入口和发布目标仍然有效。 */
   assertCurrent(): void
 }>
 
@@ -118,8 +160,11 @@ type ManifestObservation = Readonly<{sourceRevision: string; conflict: boolean}>
 
 /** 暂未登记的配置页。只有同一个导航成功提交后才能移交给运行池。 */
 export type PreparedPageRuntime = Readonly<{
+  /** 采纳装载结果前核对身份、入口和发布目标仍然有效。 */
   assertCurrent(route: RouteLocationNormalizedLoaded): void
+  /** 将准备完毕的实例交给当前路由使用。 */
   adopt(): void
+  /** 释放未继续使用的本次调用资源。 */
   dispose(): void
 }>
 
@@ -155,12 +200,14 @@ export type PageRuntimePoolOptions = Readonly<{
   readPageFile: PageFileReader | undefined
   /** One scoped read session for the complete tool. Results correspond to the input order. */
   readPageFiles?: (commands: ReadonlyArray<Parameters<PageFileReader>[0]>) => Promise<readonly string[]>
+  /** 按正式发布引用解析页面清单及场景来源。 */
   resolvePagePublication?: (command: Readonly<{
     projectId: string
     pageId: string
     nodeId?: string
     scenarioIds: readonly string[]
   }>) => Promise<RuntimePagePublicationResolution | undefined>
+  /** 核对蓝图、个人入口与发布证明，返回本次导航检查结果。 */
   resolvePageNavigationReceipt?: (command: Readonly<{
     projectId: string
     pageId: string
@@ -173,6 +220,7 @@ export type PageRuntimePoolOptions = Readonly<{
   readCurrentRoute?: () => RouteLocationNormalizedLoaded
   /** 已提交的应用授权投影，独立于平台或公开导航的当前展示。 */
   readApplicationNavTree?: () => RuntimeNavigation | null
+  /** 按目标路由准备本次页面调用的显式输入。 */
   preparePageCall?: (route: RouteLocationNormalizedLoaded) => Readonly<{
     scenarioInputs: NonNullable<PageRuntimeOptions['scenarioInputs']>
     /** 仅由宿主按完整视图键提供的本次查询输入。 */

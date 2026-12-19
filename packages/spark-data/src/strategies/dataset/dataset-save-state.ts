@@ -18,6 +18,7 @@ export class DataSetSaveState {
   #dispatchOwner: symbol | undefined
   #completion: DataSetSaveCompletionRegistration | undefined
 
+  /** 追踪原批次各阶段执行与核验状态的保存日志。 */
   get journal(): DataSetSaveJournalRecord | undefined { return this.#journal }
 
   /** 设置或清除当前日志指针。 */
@@ -26,17 +27,24 @@ export class DataSetSaveState {
   /** 领取下一批次序号。 */
   nextBatchSequence(): number { return ++this.#batchSequence }
 
+  /** 当前尚未结束的保存尝试。 */
   get inFlight(): number { return this.#inFlight }
 
+  /** 登记在途保存以协调并发调用。 */
   beginInFlight(): void { this.#inFlight++ }
 
+  /** 结束本次保存占用的在途状态。 */
   endInFlight(): void { this.#inFlight-- }
 
+  /** 标记持有本次请求派发权的执行方。 */
   get dispatchOwner(): symbol | undefined { return this.#dispatchOwner }
 
+  /** 更新当前批次的派发归属。 */
   setDispatchOwner(owner: symbol | undefined): void { this.#dispatchOwner = owner }
 
+  /** 当前批次登记的完成通知。 */
   get completion(): DataSetSaveCompletionRegistration | undefined { return this.#completion }
 
+  /** 登记或清除保存完成回调。 */
   setCompletion(completion: DataSetSaveCompletionRegistration | undefined): void { this.#completion = completion }
 }

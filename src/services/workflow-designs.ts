@@ -37,9 +37,13 @@ export type WorkflowDefinitionReadResult = Readonly<{
 
 /** 带设计身份、版本、流程内容与扩展信息的可编辑文档。 */
 export type WorkflowDesignDocument = {
+  /** 标识智能工作流设计文档的固定类型。 */
   kind: 'agent.workflow.design'
+  /** 用于识别候选或设计文档的版本。 */
   version: number
+  /** 在所属工作流内定位该声明的唯一标识。 */
   id: string
+  /** 设计文档所承载的工作流主体。 */
   workflow: {
     id: string
     version: number
@@ -49,6 +53,7 @@ export type WorkflowDesignDocument = {
     graph: WorkflowDesignGraph
     [key: string]: unknown
   }
+  /** 保留工作流设计使用的扩展元数据。 */
   x_spark: {
     schema?: string
     designer?: JsonRecord
@@ -62,31 +67,47 @@ export type WorkflowDesignDocument = {
 
 /** 设计阶段声明的流程变量、值约束与默认值。 */
 export type WorkflowDesignVariable = {
+  /** 输入输出引用使用的变量名。 */
   name: string
+  /** 设计画布中展示的名称。 */
   title?: string
+  /** 标明运行时是否必须提供变量。 */
   required?: boolean
+  /** 变量值必须满足的结构约束。 */
   schema?: JsonRecord
+  /** 缺少输入时采用的变量初始值。 */
   defaultValue?: unknown
   [key: string]: unknown
 }
 
 /** 描述能力适用范围、输入输出和限制的设计信息，不授予执行权。 */
 export type WorkflowDesignCapability = {
+  /** 在所属工作流内定位该声明的唯一标识。 */
   id: string
+  /** 设计画布中展示的名称。 */
   title: string
+  /** 限制当前能力可用的范围。 */
   scope: string
+  /** 说明能力适用的业务用途。 */
   description: string
+  /** 节点或能力接收的输入声明。 */
   inputs?: JsonRecord
+  /** 提供给下游节点的结果声明。 */
   outputs?: JsonRecord
+  /** 调用本能力前需要满足的限制。 */
   constraints?: string[]
   [key: string]: unknown
 }
 
 /** 设计画布中的节点、步骤线与视口信息。 */
 export type WorkflowDesignGraph = {
+  /** 在所属工作流内定位该声明的唯一标识。 */
   id?: string
+  /** 按图组织的工作流节点。 */
   nodes: WorkflowDesignGraphNode[]
+  /** 连接图中不同端点的连线。 */
   lines: WorkflowDesignGraphLine[]
+  /** 画布保存的可见区域与缩放状态。 */
   viewport?: {
     x?: number
     y?: number
@@ -98,22 +119,30 @@ export type WorkflowDesignGraph = {
 
 /** 以节点标识关联类别、画布位置和业务配置的图元素。 */
 export type WorkflowDesignGraphNode = {
+  /** 在所属工作流内定位该声明的唯一标识。 */
   id: string
+  /** 选择图元素对应的配置合同。 */
   type: string
+  /** 节点在画布上的坐标。 */
   position?: {
     x?: number
     y?: number
     [key: string]: unknown
   }
+  /** 当前图元素所携带的设计属性。 */
   data?: WorkflowDesignNodeData
   [key: string]: unknown
 }
 
 /** 用节点、模型和成员定位的步骤线连接端点。 */
 export type WorkflowDesignLineEndpoint = {
+  /** 在当前蓝图或工作流图中定位目标节点。 */
   nodeId: string
+  /** 定位正式模型，独立于显示名和场景内表键。 */
   modelId: string
+  /** 连线端点指向的模型成员名。 */
   memberName: string
+  /** 指定连线依附的连接位置。 */
   dock?: number
   [key: string]: unknown
 }
@@ -123,63 +152,92 @@ export type WorkflowDesignLineType = 'orthogonal' | 'straight' | 'bezier'
 
 /** 调整步骤线绘制路径的二维控制点。 */
 export type WorkflowDesignLineControlPoint = Readonly<{
+  /** 控制点在画布中的横坐标。 */
   x: number
+  /** 控制点在画布中的纵坐标。 */
   y: number
 }>
 
 /** 步骤线的显示形式和控制点，不影响业务分支判断。 */
 export type WorkflowDesignLineVisual = {
+  /** 决定绘制连线的方式。 */
   lineType?: WorkflowDesignLineType
+  /** 按路径顺序存放连线控制点。 */
   controlPoints?: WorkflowDesignLineControlPoint[]
   [key: string]: unknown
 }
 
 /** 步骤线附加的设计信息及可选视觉配置。 */
 export type WorkflowDesignLineData = {
+  /** 独立于业务连接关系的连线样式。 */
   visual?: WorkflowDesignLineVisual
   [key: string]: unknown
 }
 
 /** 将两个成员端点关联起来的有向步骤线及其设计属性。 */
 export type WorkflowDesignGraphLine = {
+  /** 在所属工作流内定位该声明的唯一标识。 */
   id?: string
+  /** 连线的起始端点。 */
   from: WorkflowDesignLineEndpoint
+  /** 连线的接收端点。 */
   to: WorkflowDesignLineEndpoint
+  /** 选择图元素对应的配置合同。 */
   type?: string
+  /** 当前图元素所携带的设计属性。 */
   data?: WorkflowDesignLineData
   [key: string]: unknown
 }
 
 /** 节点角色、输入输出、模型和任务配置构成的设计数据。 */
 export type WorkflowDesignNodeData = {
+  /** 选择图元素对应的配置合同。 */
   type?: string
+  /** 设计画布中展示的名称。 */
   title?: string
+  /** 设计人员填写的节点用途说明。 */
   desc?: string
+  /** 节点或能力接收的输入声明。 */
   inputs?: JsonRecord
+  /** 提供给下游节点的结果声明。 */
   outputs?: JsonRecord
+  /** 当前节点能引用的能力声明。 */
   capabilities?: WorkflowDesignCapability[]
+  /** 参与节点业务处理的模型集合。 */
   models?: JsonRecord[]
+  /** 该节点交给语言模型的任务配置。 */
   llm?: JsonRecord
+  /** 节点校验动作及其结果。 */
   validation?: JsonRecord
+  /** 节点记录的运行状态定义。 */
   state?: JsonRecord
+  /** 节点处理完毕后的结果声明。 */
   result?: JsonRecord
+  /** 控制子图循环执行的配置。 */
   loop?: WorkflowDesignNestedGraphCarrier
+  /** 控制子图按输入项迭代的配置。 */
   iteration?: WorkflowDesignNestedGraphCarrier
+  /** 保留工作流设计使用的扩展元数据。 */
   x_spark?: WorkflowDesignSparkNodeMeta
   [key: string]: unknown
 }
 
 /** 携带子图、运行模式、循环次数上限和退出节点的设计配置。 */
 export type WorkflowDesignNestedGraphCarrier = {
+  /** 子图采用的循环执行方式。 */
   mode?: string
+  /** 约束子图最多重复执行的次数。 */
   maxLoopCount?: number
+  /** 用来判断子图退出位置的节点标识。 */
   exitNodeId?: string
+  /** 由当前节点承载的嵌套执行图。 */
   subGraph?: WorkflowDesignGraph
   [key: string]: unknown
 }
 
 /** 节点在工作流设计中承担的角色标记。 */
 export type WorkflowDesignSparkNodeMeta = {
+  /** 声明当前节点在子图中承担的职责。 */
   nodeRole?: string
   [key: string]: unknown
 }
@@ -189,10 +247,15 @@ export type WorkflowDesignNodeCreateKind = 'node' | 'start' | 'output'
 
 /** 新节点的类别、身份、标题、说明与画布位置。 */
 export type WorkflowDesignNodeCreateInput = {
+  /** 指定要创建的节点类别。 */
   nodeKind: WorkflowDesignNodeCreateKind
+  /** 在所属工作流内定位该声明的唯一标识。 */
   id?: string
+  /** 设计画布中展示的名称。 */
   title?: string
+  /** 设计人员填写的节点用途说明。 */
   desc?: string
+  /** 节点在画布上的坐标。 */
   position?: {
     x?: number
     y?: number

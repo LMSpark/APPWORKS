@@ -7,15 +7,37 @@
 
 /** 顺序必须来自明确已取得的同一父节点快照，空数组与未加载不同。 */
 export type ContentSiblingOrderInput=Readonly<{
- parentId:string;basis:readonly string[];current:readonly string[];candidate:readonly string[]
+ /** 当前节点对应的直接父级标识。 */
+ parentId:string;
+   /** 保留本次判断所依据的原版本与范围。 */
+   basis:readonly string[];
+   /** 作为差异比较基准的当前生效内容。 */
+   current:readonly string[];
+   /** 待与当前版本逐项对照的候选内容。 */
+   candidate:readonly string[]
 }>
 /** 共同成员顺序结果；有新到或缺席成员时仍须解析其生命周期与落点。 */
 export type ContentSiblingOrderComparison=Readonly<{
- parentId:string;status:'UNCHANGED'|'CURRENT_ORDER'|'CANDIDATE_ORDER'|'SAME_ORDER'|'CONFLICT'
+ /** 当前节点对应的直接父级标识。 */
+ parentId:string;
+   /** 用于区分当前处理结果与未决情况。 */
+   status:'UNCHANGED'|'CURRENT_ORDER'|'CANDIDATE_ORDER'|'SAME_ORDER'|'CONFLICT'
+ /** 已解决排序冲突的共有节点次序。 */
  resolvedCommonOrder:readonly string[]|null
- currentNewAtParent:readonly string[];candidateNewAtParent:readonly string[]
- currentMissing:readonly string[];candidateMissing:readonly string[]
- requiresPresenceResolution:boolean;requiresCurrentBasisChecks:true;requiresFullSnapshotValidation:true
+ /** 当前版本在该父级下新增的节点。 */
+ currentNewAtParent:readonly string[];
+   /** 候选版本在该父级下增加的节点。 */
+   candidateNewAtParent:readonly string[]
+ /** 在当前版本中找不到的比较目标。 */
+ currentMissing:readonly string[];
+   /** 在候选版本中找不到的比较目标。 */
+   candidateMissing:readonly string[]
+ /** 要求明确决定缺失或新增对象的保留方式。 */
+ requiresPresenceResolution:boolean;
+   /** 要求核对当前依据相对预览是否变化。 */
+   requiresCurrentBasisChecks:true;
+   /** 要求检查整个目标快照的引用和结构。 */
+   requiresFullSnapshotValidation:true
 }>
 
 function identity(value:unknown):string {

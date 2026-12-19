@@ -12,9 +12,11 @@ import type { AiAgentRuntimeContext } from './scope-types'
 
 /** 从完成工具参数解析出的成功标记及工作摘要。 */
 type ParsedAgentCompleteArgs = Readonly<{
+  /** 标记本次解析、检查或请求是否成功。 */
   ok: true
   summary: string
 }> | Readonly<{
+  /** 标记本次解析、检查或请求是否成功。 */
   ok: false
   result: AiAgentToolResult<JsonValue>
 }>
@@ -24,16 +26,23 @@ type AgentCompleteMethod = (...args: readonly unknown[]) => unknown
 
 /** 绑定原业务实例、完成方法、调用上下文与本次摘要的调用参数。 */
 type CallAgentCompleteMethodCommand<T> = Readonly<{
+  /** 实际接收完成方法调用的运行实例。 */
   instance: T
+  /** 任务完成时调用的目标方法。 */
   method: AgentCompleteMethod
+  /** 执行完成方法所需的智能体运行上下文。 */
   context: AiAgentRuntimeContext
+  /** 按方法签名排列的调用参数。 */
   args: Readonly<Record<string, JsonValue>>
+  /** 本次任务的完成摘要。 */
   summary: string
 }>
 
 /** 完成校验需要重新定位模型知识时使用的根类型和元数据。 */
 export type AgentCompleteKnowledgeRecoveryContext = Readonly<{
+  /** 恢复知识时定位根模型所属类别。 */
   rootKind: string
+  /** 恢复任务知识所需的原始元数据。 */
   metadata?: AiRuntimeApiMetadataJson
 }>
 

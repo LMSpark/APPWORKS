@@ -49,8 +49,29 @@ function bindApproval(view:DataView,row:DataView['rows'][number],selection:Reado
   throw Error('CONTENT_APPROVAL_EVIDENCE')
  const assertCurrent=()=>{assertScope();assertResult();assertRow()}
  assertCurrent()
- return Object.freeze({dataViewKey,projectId,approvalRef:approvalId,scope,nodeId,effectiveHash,revisionId,authorityRef,decisionTraceRef,
-  requiresCurrentCoverageCheck:true,assertCurrent})
+ return Object.freeze({
+   /** 在本次页面调用内定位已声明视图的绑定地址。 */
+   dataViewKey,
+   /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+   projectId,
+     /** 定位本次动作所依据的审批记录。 */
+     approvalRef:approvalId,
+     /** 限定当前操作适用的项目、对象和阶段。 */
+     scope,
+     /** 在当前内容树的指定修订中定位节点。 */
+     nodeId,
+     /** 用于匹配当前实际生效内容的摘要。 */
+     effectiveHash,
+     /** 定位本次明确采用的修订，不能按最近更新时间替换。 */
+     revisionId,
+     /** 指向应独立核验的授权依据，仅持有引用不能放行。 */
+     authorityRef,
+     /** 追溯原始决定及其产生过程。 */
+     decisionTraceRef,
+  /** 要求按当前对象集合重新核对覆盖范围。 */
+  requiresCurrentCoverageCheck:true,
+    /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+    assertCurrent})
 }
 
 /** 固定同一次审核所需的全部原批准，使其共同依赖同一读回代次。 */

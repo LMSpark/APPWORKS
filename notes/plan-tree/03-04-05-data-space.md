@@ -40,13 +40,13 @@
 
 ## 验收标准
 
-2026-12-19 第 1195 批（03-04-05-01，本地）。[运行计划](../../src/platform-adapters/data-space/assembler.ts#L318)一次读取模型列表，仅保留计划引用的正式定义快照，按同一份来源和嵌套字段编译。[命名视图配置后](../../src/platform-adapters/data-space/assembler.ts#L363)逐个绑定这些模型，不重读外部列表，缺表拒绝装配。[订单来源对照](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts#L114)覆盖稳定值、列表替换和清空、原地修改数组内容和字段别名、重复读取返回其他定义。原视图实际读取 A，重新装配才读取 B。使用本地数组，无来源目录请求，未验证实服企业资源归属。
+2026-12-19 第 1195 批（03-04-05-01，本地）。[运行计划](../../src/platform-adapters/data-space/assembler.ts#L332)一次读取模型列表，仅保留计划引用的正式定义快照，按同一份来源和嵌套字段编译。[命名视图配置后](../../src/platform-adapters/data-space/assembler.ts#L377)逐个绑定这些模型，不重读外部列表，缺表拒绝装配。[订单来源对照](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts#L114)覆盖稳定值、列表替换和清空、原地修改数组内容和字段别名、重复读取返回其他定义。原视图实际读取 A，重新装配才读取 B。使用本地数组，无来源目录请求，未验证实服企业资源归属。
 
-2026-12-17 第 825 批（03-04-05-01，本地）。[运行计划的视图配置](../../src/platform-adapters/data-space/assembler.ts#L379)在回调前记录表集合、实例、资源类型和资源 ID，绑定正式执行方前复核。[订单表对照](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts#L81)在配置视图期间替换资源 ID 或改成接口类型均拒绝并销毁候选数据集。小程序入口仍可配置命名视图。未证明服务端企业资源归属和版本有效性。
+2026-12-17 第 825 批（03-04-05-01，本地）。[运行计划的视图配置](../../src/platform-adapters/data-space/assembler.ts#L393)在回调前记录表集合、实例、资源类型和资源 ID，绑定正式执行方前复核。[订单表对照](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts#L81)在配置视图期间替换资源 ID 或改成接口类型均拒绝并销毁候选数据集。小程序入口仍可配置命名视图。未证明服务端企业资源归属和版本有效性。
 
 03-04-05-03 本地联测。[双企业工单](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L393)复用同一页面、场景配置和模型引用，分别注入 A、B 的模型来源。禁用来源目录后，两个实例各自装配列表与详情，查询同键 K。A 选中详情，B 选中列表并保留草稿，B 详情只分派一次。两页销毁后，接单人及 A 分别重开，两视图均无旧选择及草稿，只有接单人看到分派。四次调用在正常确认时共九次查询，回执丢失时在释放前多一次原批核验，共十次查询。两种情况都只写一次。第 831 批按[视图原来源](../../packages/spark-data/src/tests/identity/scenario-model-identity.test.ts#L250)补验[重开后替换资源](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L487)。乙在详情再次编辑后，若共享表的资源标识被改成甲的来源，详情保存和列表读取均在发请求前拒绝。乙的后续草稿仍在，甲同键未变。夹具提供模型来源，按租户请求头分流，未证明正式版本生效、服务端绑定解析或服务端跨源拒绝。正式验收仍依赖[逐资源绑定](03-04-05-02-data-execution.md#03-04-05-02-01)。
 
-03-04-05-01 本地验证。[运行计划装配](../../src/platform-adapters/data-space/assembler.ts#L326)在配置视图前核对计划与正式模型来源类型。[同键同名反例](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts#L74)覆盖数据库表换接口、两种接口互换、数据库视图换逻辑视图。表、table 与数据库表按登记别名解析，保留正式来源名。此检查只证明类型一致，具体企业资源归属和本次权限仍需按正式绑定验证。
+03-04-05-01 本地验证。[运行计划装配](../../src/platform-adapters/data-space/assembler.ts#L340)在配置视图前核对计划与正式模型来源类型。[同键同名反例](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts#L74)覆盖数据库表换接口、两种接口互换、数据库视图换逻辑视图。表、table 与数据库表按登记别名解析，保留正式来源名。此检查只证明类型一致，具体企业资源归属和本次权限仍需按正式绑定验证。
 
 2026-12-13 第 190 批（03-04-05-01，[查询预览实例](../../src/platform-adapters/data-space/view-design/preview/query-preview.ts#L43)、[同表视图](../../tests/runtime/data-space/view-design/view-design.test.ts#L363)与[模型试填](../../tests/runtime/page/design/native/query-preview/data-space-model-preview-scope.test.ts#L161)本地已核）。命名视图及模型默认预览在交付标准组件前限制整个预览空间的来源写入。已查询行试填后保存被拒，未新增请求，保留编辑且无待核验提交。设计元数据由独立实例按原流程保存。
 

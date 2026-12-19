@@ -11,7 +11,12 @@ import { LowcodePersistedSessionError, type LowcodeApi, type LowcodeSession } fr
 export const LOGIN_STARTUP_NOTICE: InjectionKey<() => string | undefined> = Symbol('login-startup-notice')
 
 /** 启动阶段恢复的会话或空值，以及本地会话损坏时的一次性登录提示。 */
-type StartupSession = Readonly<{session: LowcodeSession | null; loginNotice?: string}>
+type StartupSession = Readonly<{
+  /** 启动时解析的当前认证会话。 */
+  session: LowcodeSession | null;
+  /** 启动时需要向登录人提示的信息。 */
+  loginNotice?: string
+}>
 
 /** 在导航读取会话前恢复已证实的本地格式错误。续期、权限和服务故障由各自入口处理。 */
 export function restoreEnterpriseSessionAtStartup(api: Pick<LowcodeApi, 'session' | 'application'>): StartupSession {

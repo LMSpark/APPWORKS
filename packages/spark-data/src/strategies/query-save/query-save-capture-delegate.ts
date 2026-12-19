@@ -21,13 +21,23 @@ import { isTreeReadback } from '../request/tree-draft-readback'
 import type { QuerySaveHost } from './query-save-host'
 
 /** 提交行及其修改字段；新增行取非空输入字段，既有行与唯一原查询行比较。 */
-export type QuerySaveRuleRow = { id: string | number; row: DataRow; created: boolean; fields: ReadonlySet<string> }
+export type QuerySaveRuleRow = {
+  /** 在本次操作范围内关联原行的键。 */
+  id: string | number;
+  /** 本项校验或处理所对应的行数据。 */
+  row: DataRow;
+  /** 标记该行是否为本批新建。 */
+  created: boolean;
+  /** 本次查询涉及的字段范围。 */
+  fields: ReadonlySet<string>
+}
 
 /** 查询保存的捕获、恢复证据与基线对账委托。 */
 export class QuerySaveCaptureDelegate {
   /** 从同一视图取得编辑状态和原查询行，供预览与正式捕获共同使用。 */
   constructor(private readonly host: QuerySaveHost) {}
 
+  /** 按视图和行键冻结本次待提交的修改。 */
   captureQuerySave(ids?: Array<string | number>): DataViewQuerySaveCapture {
     this.host.assertResultWritable()
     const executor = this.host.getQueryExecutor()
@@ -87,11 +97,13 @@ export class QuerySaveCaptureDelegate {
     }
   }
 
+  /** 判断该记录是否需要按原行恢复。 */
   get requiresQuerySaveRowRecovery(): boolean {
     const resourceType = this.host.getDataTable()?.resourceType
     return resourceType !== 'file' && resourceType !== 'command'
   }
 
+  /** 保留待核验的身份与字段变更摘要。 */
   captureQuerySaveRecovery(capture: DataViewQuerySavePreview): DataViewQuerySaveRecovery | undefined {
     if (!this.requiresQuerySaveRowRecovery) return undefined
     const primaryKey = capture.context.resultPrimaryKey ?? this.host.getPrimaryKey()
@@ -289,15 +301,18 @@ export class QuerySaveCaptureDelegate {
     return row
   }
 
+  /** 生成保存时用于匹配原记录的键。 */
   querySaveKey(context: DataViewQueryResult, row: DataViewQueryRow): string {
     const value = context.rowKey(row)
     return value === undefined || value === null ? '' : String(value).trim()
   }
 
+  /** 按保存合同判断字段值是否发生变化。 */
   sameQuerySaveValue(left: unknown, right: unknown): boolean {
     return sameQuerySaveValue(left, right)
   }
 
+  /** 按确认结果更新基线，保留后续修改。 */
   rebaseQuerySaveDirty(id: string | number, baseline: DataViewQueryRow): void {
     const row = this.host.getRowById(id)
     if (row === null) return
@@ -305,6 +320,7 @@ export class QuerySaveCaptureDelegate {
     if (this.querySaveHasChanges(row, baseline)) this.host.dirtyTracking().markDirty(id, structuredClone(baseline))
   }
 
+  /** 判断捕获范围内是否存在待提交差异。 */
   querySaveHasChanges(row: DataViewQueryRow, baseline: DataViewQueryRow, context = this.host.getQueryResult()): boolean {
     return Object.entries(this.host.stripComputedColumns(row)).some(([field, value]) =>
       !field.startsWith('lingma_sys_') && (value !== undefined || context?.undefinedChanges === 'clear') && !this.host.getEffectivePkFields().includes(field)

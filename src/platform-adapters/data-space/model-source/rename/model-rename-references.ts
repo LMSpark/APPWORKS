@@ -26,10 +26,15 @@ export type ModelNameChange = Readonly<{
 
 /** 用原注册名和目标名称准备本空间的结构化引用差异。 */
 export type ModelRenameReferencesPrepareInput = Readonly<{
+  /** 需要同步或复核的命名视图集合。 */
   views: readonly DataView[]
+  /** 定位正式模型，独立于显示名和场景内表键。 */
   modelId: string
+  /** 更名后所有受影响引用应采用的新名称。 */
   nextName: string
+  /** 更名前用于查找旧引用的原名称。 */
   previousName?: string
+  /** 按本次变更推演得到的声明结果。 */
   projected?: readonly ModelNameChange[]
 }>
 

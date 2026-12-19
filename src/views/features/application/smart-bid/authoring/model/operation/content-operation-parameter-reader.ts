@@ -13,7 +13,11 @@ import {conflictingReceiptField,createSmartBidCommand} from '@/views/features/ap
 
 /** 固定业务项目及当前性检查，返工需要另核原派发结果的来源。 */
 type Scope=Readonly<{
- projectId:string;assertCurrent:()=>void
+ /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+ projectId:string;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
+ /** 按原始引用和版本核对本次证据。 */
  verifyOriginal?:(dispatch:SmartBidAgentDispatchResult)=>Promise<boolean>
 }>
 type TurnState=SmartBidAgentDispatchResult['outcome']['state']

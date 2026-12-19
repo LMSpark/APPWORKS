@@ -21,7 +21,9 @@ import { DataSpaceRequestConfig } from '../request/request-config'
 
 /** 查询请求的 HTTP 与 scope 来源，执行域包含资源失效代次。 */
 type DataSpaceQueryResourceOptions = Readonly<{
+  /** 向正式接口发送请求的共享传输客户端。 */
   http: HttpClientBase
+  /** 在调用时读取当前执行域，防止切域后复用旧上下文。 */
   readScope: () => DataSpaceRequestScope
 }>
 /** 结果投影仅由正式绑定提供，与请求配置同属本次执行捕获。 */
@@ -49,11 +51,13 @@ export class DataSpaceQueryResource {
     this.#request = new DataSpaceRequest(options)
   }
 
+  /** 使已持有的查询结果或缓存失效。 */
   public invalidate(): void {
     this.#generation += 1
     this.#request.invalidate()
   }
 
+  /** 释放当前查询占用的资源，终止后续复用。 */
   public dispose(): void {
     this.#disposed = true
     this.#generation += 1

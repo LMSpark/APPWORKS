@@ -20,8 +20,11 @@ import {
 
 /** 运行态功能权限快照；childFun 与 allowAdd 来自 GetFormUserFunction。 */
 export type PermissionRuntimeSnapshot = Readonly<{
+  /** 定位当前授权或运行快照所属的表单。 */
   formKey: string
+  /** 服务确认当前人可用的功能标签。 */
   authorizedFeatureTags: readonly string[]
+  /** 按资源区分的本次新增许可。 */
   allowAddByResource: Readonly<Record<string, boolean>>
 }>
 
@@ -47,6 +50,7 @@ export class PermissionRuntimeApi {
     this.client = new LowcodeClient(http)
   }
 
+  /** 按参数字段从原行取得输入值。 */
   public async read(formKey: string): Promise<PermissionRuntimeSnapshot> {
     const normalizedFormKey = requiredPermissionText(formKey, 'formKey')
     const result = await this.client.requestResult({

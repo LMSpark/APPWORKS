@@ -10,13 +10,21 @@ import {isRecord} from '@spark-appworks/spark-utils'
 
 /** 按模型与具体结构操作确定需要核查的依赖范围。 */
 export type ModelDependenciesInput = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 定位正式模型，独立于显示名和场景内表键。 */
   modelId: string
+  /** 区分本次模型或字段变更的动作。 */
   operation: 'rename' | 'remove' | 'sourceRemoval' | `fieldRemove:${string}` | `fieldOutput:${string}` | `array:${string}`
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent: () => void
+  /** 标记当前对象是否仍处在编辑过程。 */
   editing?: Readonly<{view: DataView; id: string}>
+  /** 跟踪字段的编辑占用状态。 */
   fieldEditing?: Readonly<{view: DataView; ids: readonly string[]; allowPending?: boolean}>
+  /** 按模型组织字段编辑工作区。 */
   fieldWorkspaces?: () => ReadonlyArray<Readonly<{view: DataView; ids: readonly string[]; allowPending?: boolean}>>
 }>
 

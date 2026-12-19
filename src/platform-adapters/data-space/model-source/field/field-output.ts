@@ -16,30 +16,47 @@ type FormalModel = Awaited<ReturnType<DataSpaceDesignApi['readModel']>>
 
 /** 同批模型声明；省略仍按原正式主键保护，不能单独改变字段标记。 */
 export type FieldOutputValidateInput = Readonly<{
+  /** 本次字段或来源操作所属的模型记录。 */
   model: FormalModel
+  /** 本次修改前的原始记录。 */
   original: DataRow
+  /** 按实际修改限定的字段补丁。 */
   patch: Readonly<Record<string, unknown>>
+  /** 指定承担主键身份的字段名称。 */
   primaryKeyName?: string
+  /** 区分本次模型或字段变更的动作。 */
   operation?: 'update' | 'remove'
   /** 实际读取的模型、字段、旧关系视图；不隐式要求全目录预载。 */
   definitionViews?: ReadonlyArray<DataView | undefined>
   /** 本次字段编辑的正式查询视图，用于对照原始定义及同批草稿。 */
   fieldView?: DataView
+  /** 本次编辑需要应用的差异项目。 */
   changes?: ReadonlyArray<{original: DataRow; patch: Readonly<Record<string, unknown>>}>
+  /** 用于装配本次场景视图的配置声明。 */
   config: ScenarioViewConfig | null
+  /** 为本次设计提供正式模型与字段信息的元数据。 */
   metadata: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
 }>
 
 /** 已完成范围与权限检查的命令视图，顺序为模型、字段、旧关系。 */
 export type FieldOutputValidateReferencesInput = Readonly<{
+  /** 本次字段或来源操作所属的模型记录。 */
   model: FormalModel
+  /** 本次修改前的原始记录。 */
   original: DataRow
+  /** 按实际修改限定的字段补丁。 */
   patch: Readonly<Record<string, unknown>>
+  /** 区分本次模型或字段变更的动作。 */
   operation?: 'update' | 'remove'
+  /** 用于装配本次场景视图的配置声明。 */
   config: ScenarioViewConfig | null
+  /** 为本次设计提供正式模型与字段信息的元数据。 */
   metadata: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 承载模型定义的查询视图。 */
   definitionViews?: ReadonlyArray<DataView | undefined>
   /** 同一正式批次已解析的引用变更，仅用于确认对应数据库依赖已一起处理。 */
   definitionChanges?: readonly FieldReferenceUpdate[]

@@ -12,7 +12,9 @@ import type { DataSetCommitSnapshotOptions, DataSetHistorySnapshot } from './dat
 
 /** 提交快照入参；commitOptions 与 DataSet.commitSnapshot 的 options 一致。 */
 export type DataSetVersionedSnapshotCommand = Readonly<{
+  /** 持有目标数据表及其命名视图的空间实例。 */
   dataSet: DataSet
+  /** 提交版本化快照时使用的选项。 */
   commitOptions: DataSetCommitSnapshotOptions | undefined
 }>
 

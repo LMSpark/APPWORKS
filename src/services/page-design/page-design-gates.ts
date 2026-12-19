@@ -56,6 +56,7 @@ export function capturePageDesignOperations(input: unknown): PageDesignAllowedOp
 
 /** 页面设计运行上下文：绑定到 requestId，控制本次 run 的操作域与输出约束 */
 export type PageDesignRunContext = Readonly<{
+  /** 标识本次操作涉及的页面工具，独立于运行实例标识。 */
   pageId: string
   /** 本轮原蓝图入口 */
   nodeId?: string
@@ -63,7 +64,9 @@ export type PageDesignRunContext = Readonly<{
   assertCurrent?: () => void
   /** 在受限脚本写入前核对原稿，成功后由宿主记录实际文件内容。 */
   beginFileWrite?: (name: PageToolFileName) => () => void
+  /** 本轮页面设计引用的场景定义草稿。 */
   definitionDrafts?: DefinitionDrafts
+  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
   scenarioId?: string
   /** 操作域白名单，非空时 model_script 中的 API 调用受 marker 硬拦截 */
   allowedOperations?: PageDesignAllowedOperations

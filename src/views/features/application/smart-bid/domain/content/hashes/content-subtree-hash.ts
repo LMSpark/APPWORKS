@@ -9,9 +9,19 @@ import {validateContentTreeStructure,type ContentStructureNode} from '../../cont
 /** 新派生投影的明确编码版本；无版本历史摘要不自动重算覆盖。 */
 export const SUBTREE_HASH_CONTRACT='spark-bid.content-subtree/1' as const
 /** 固定结构与已由调用方核对的节点摘要，不携带正文或样式。 */
-export type ContentSubtreeInput=Readonly<{projectId:string;nodes:ReadonlyArray<ContentStructureNode&{nodeHash:string}>}>
+export type ContentSubtreeInput=Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 当前范围内纳入处理的内容节点。 */
+    nodes:ReadonlyArray<ContentStructureNode&{nodeHash:string}>
+  }>
 /** 可重建摘要索引；原数据和查询证明仍归所属DataView。 */
-export type ContentSubtreeHash=Readonly<{nodeId:string;subtreeHash:string}>
+export type ContentSubtreeHash=Readonly<{
+  /** 在当前内容树的指定修订中定位节点。 */
+  nodeId:string;
+  /** 用于核对当前节点及其后代的整体摘要。 */
+  subtreeHash:string
+}>
 async function hash(nodeHash:string,children:readonly string[]):Promise<string>{
  const bytes=new TextEncoder().encode(JSON.stringify([SUBTREE_HASH_CONTRACT,nodeHash,children]))
  const digest=await globalThis.crypto.subtle.digest('SHA-256',bytes)

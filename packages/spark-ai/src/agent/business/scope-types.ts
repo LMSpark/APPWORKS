@@ -22,6 +22,8 @@ import type {
  * 业务定位基类，用两个 ID 精确定位一个顶层业务实例：
  * businessRegistrationId — 顶层 kind（对应 BusinessRegistry 中的注册项）
  * businessInstanceId     — 顶层实例 ID（同一次会话内不变）
+ * @property businessRegistrationId 定位宿主登记的业务能力。
+ * @property businessInstanceId 本次任务实际操作的业务实例身份。
  */
 export class AiAgentTarget {
     /** 创建 Ai Agent Target 实例。 */
@@ -49,6 +51,8 @@ public constructor(
  *
  * Scope 是 tool-loop-runner 的核心持有对象，贯穿整个会话生命周期，
  * 同时也是 turnKey / streamKey 的数据来源。
+ * @property instanceId 在当前作用域内区分本次调用的实例标识。
+ * @property runtimeInstanceId 绑定本次执行的运行时实例。
  */
 export class AiAgentScope extends AiAgentTarget {
     /** 创建 Ai Agent Scope 实例。 */
@@ -82,6 +86,9 @@ public constructor(
  *
  * 与 Scope 的区别：不含 businessRegistrationId / businessInstanceId，
  * 因为生命周期回调已在具体业务实例内部执行，无需重复定位。
+ * @property moduleId 标识宿主中登记的执行模块。
+ * @property moduleInstanceId 区分同一模块的不同运行实例。
+ * @property instanceId 在当前作用域内区分本次调用的实例标识。
  */
 export class AiAgentRuntimeContext {
     /** 创建 Ai Agent Runtime Context 实例。 */

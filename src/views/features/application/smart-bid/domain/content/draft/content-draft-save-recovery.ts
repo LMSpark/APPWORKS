@@ -12,12 +12,25 @@ import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../revision-snap
 type Prepared=Awaited<ReturnType<typeof prepareContentDraftSaveRequest>>
 /** 原作者按项目、草稿、请求键、版本及两项摘要回查保存结果。 */
 type Request=Pick<Prepared,'projectId'|'draftId'|'requestKey'|'requestDigest'|'expectedDraftVersion'|'contentDigest'>&
- Readonly<{authorId:string}>
+ Readonly<{
+   /** 标识本项内容的编制人。 */
+   authorId:string
+ }>
 /** 区分已保存版本与回执、未保存终结凭据和结果未知。 */
-type Receipt=Request&Readonly<{assertCurrent:()=>void}>&(
- Readonly<{state:'SAVED';draftVersion:string;receiptRef:string}>|
- Readonly<{state:'NOT_SAVED';terminalRef:string}>|
- Readonly<{state:'UNKNOWN'}>
+type Receipt=Request&Readonly<{
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>&(
+ Readonly<{
+   /** 本次业务处理所处的阶段。 */
+   state:'SAVED';draftVersion:string;receiptRef:string}>|
+ Readonly<{
+   /** 本次业务处理所处的阶段。 */
+   state:'NOT_SAVED';terminalRef:string}>|
+ Readonly<{
+   /** 本次业务处理所处的阶段。 */
+   state:'UNKNOWN'
+ }>
 )
 
 /** 当前正式草稿与原保存回执的版本和内容核验结果。 */

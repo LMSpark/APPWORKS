@@ -14,9 +14,25 @@ export const JSON_DOCUMENT_COLUMNS:readonly DataColumn[]=Object.freeze([{name:'j
 export const JSON_DOCUMENT_VIEWS=Object.freeze({default:Object.freeze({autoLoad:false,autoCurrentFirst:true,commitMode:'staged',queryContext:Object.freeze({jsonId:'',create:false})})})
 export const JSON_DOCUMENT_QUERY_PARAMETERS=Object.freeze({default:Object.freeze([{name:'jsonId',type:'string',label:'JSON目录ID',required:true},{name:'create',type:'boolean',label:'创建自身ID文件'}])})
 /** JSON 正文的读取、工作稿与版本上传能力，执行前核对当前范围。 */
-type DocumentTransport=Readonly<{api:Pick<LowcodeDesignApi,'readTextFile'>;fileUpload:Pick<LowcodeDesignFileUpload,'uploadWorkingText'|'uploadTextVersion'>;assertCurrent():void}>
+type DocumentTransport=Readonly<{
+  /** 本次资源执行所依赖的正式服务适配器。 */
+  api:Pick<LowcodeDesignApi,'readTextFile'>;
+  /** 将本次已选文件交给正式上传能力。 */
+  fileUpload:Pick<LowcodeDesignFileUpload,'uploadWorkingText'|'uploadTextVersion'>;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent():void
+}>
 /** 同一数据集中的正式目录视图、目标 JSON 标识及可选新建意图。 */
-type OpenOptions=Readonly<{dataSet:DataSet;catalog:DataView;jsonId:string;create?:boolean}>
+type OpenOptions=Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
+  dataSet:DataSet;
+    /** 用于选择目标资源的目录上下文。 */
+    catalog:DataView;
+    /** 定位结构化文档的正式标识。 */
+    jsonId:string;
+    /** 控制本次是否进入新建文档流程。 */
+    create?:boolean
+  }>
 function locate(catalog:DataView,jsonId:string){
  if(jsonId.length===0||jsonId.trim()!==jsonId||catalog.dataSet?.destroyed||catalog.tableName!=='Base_JsonData')throw new Error('JSON_DOCUMENT_TARGET: 目录实例身份不匹配')
  const rows=catalog.rows.filter(row=>catalog.getPkKey(row)===jsonId),row=rows[0]

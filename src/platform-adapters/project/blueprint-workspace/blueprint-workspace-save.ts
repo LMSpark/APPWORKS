@@ -15,18 +15,30 @@ import {assertBlueprintBindingChanges, captureBlueprintBindingChanges, readOrigi
 import {verifyBlueprintBindingCandidates} from './blueprint-binding-catalog'
 
 /** 单节点交付进度。accepted 只在一条更新的回执已核对后通知，随后仍需正式回读。 */
-export type SelectedNodeSaveProgress = Readonly<{beforeSubmit(): void; accepted(): void; rejected(): void}>
+export type SelectedNodeSaveProgress = Readonly<{
+  /** 提交前核对目标及实际变更。 */
+  beforeSubmit(): void;
+  /** 记录本次已被接受的变更。 */
+  accepted(): void;
+  /** 登记本次被明确拒绝的修改。 */
+  rejected(): void
+}>
 
 /** 保存协作者的宿主：刷新、懒加载等待与根模块待核验标记仍由主类及其他协作者提供。 */
 export type BlueprintSaveHost = BlueprintWorkspaceHost & Readonly<{
+  /** 确认延迟装载过程所处的空闲状态。 */
   lazyIdle: () => Promise<void>
+  /** 按当前项目刷新原蓝图视图。 */
   refreshView: () => Promise<void>
+  /** 取得蓝图视图当前行。 */
   currentRow: () => DataRow
+  /** 按原查询取得正式行键，缺失则中止。 */
   requireRowKey: (row:DataRow) => string|number
   /** 编辑工作区提供其已装配的正式场景目录。 */
   dataSpaceCatalog: () => DataView | undefined
   /** 恢复路径确认原根模块已读回后撤销其待核验标记。 */
   hasPendingRoot: () => boolean
+  /** 清除已经处理的根节点创建记录。 */
   clearPendingRoot: () => void
 }>
 
@@ -122,6 +134,7 @@ export class BlueprintWorkspaceSave {
     }
   }
 
+  /** 仅提交本次明确指定的行键。 */
   async saveIds(targetIds?:Array<string|number>,expectedSavedCount?:number,progress?:SelectedNodeSaveProgress): Promise<void> {
     this.host.assertWritable()
     const verifyEdit = progress && !this.host.hasUnconfirmedSave() && !this.ledger.ids.length

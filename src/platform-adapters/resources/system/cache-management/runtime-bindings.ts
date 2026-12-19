@@ -19,7 +19,14 @@ const formal={
 } as const
 const resourceId='system:cache-delete'
 /** 缓存场景配置、模型执行器及本次运行身份校验。 */
-type Input=Readonly<{config:ScenarioViewConfig;runtime:DataSpaceRuntimeApi;assertCurrent:()=>void}>
+type Input=Readonly<{
+  /** 装配当前资源及其视图时使用的配置。 */
+  config:ScenarioViewConfig;
+  /** 本次实例用于装配视图或执行数据操作的运行环境。 */
+  runtime:DataSpaceRuntimeApi;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 /** 首次绑定前选择本次资源实例；命令factory执行时才从原DataSet解析兄弟视图。 */
 export function createCacheScenarioBindings(input:Input):Pick<LowcodeDataSpaceAssemblerInput,'commandBindings'|'modelAdapters'>{
  if(input.config.scenarioId!==scenarioId)return{}

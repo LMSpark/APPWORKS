@@ -8,13 +8,24 @@ import {Uint8ArrayReader,Uint8ArrayWriter,ZipWriter} from '@zip.js/zip.js'
 import {verifyDeliverySelectionDigests} from './delivery-selection-digest'
 import {canonicalSnapshotValue,hashContentBytes} from '../revision-snapshot-hash'
 
-/** 通过原登记读取的完整冻结选件与两份摘要。 */
+/**
+ * 通过原登记读取的完整冻结选件与两份摘要。
+ * @property memberSetHash 装包前核对冻结成员集合与实际取件范围的摘要。
+ * @property selectionHash 将本次装包请求与原冻结选择配对的摘要。
+ */
 type FrozenSelection=Parameters<typeof verifyDeliverySelectionDigests>[0]
 /** 指定封装位置对应的固定清单成员。 */
 type Member=FrozenSelection['members'][number]
 /** 当次获准读取的项目文件版本、字节与有效性检查。 */
 type OriginalFile=Readonly<{
- projectId:string;fileVersionId:string;bytes:ArrayBuffer;assertCurrent:()=>void
+ /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+ projectId:string;
+   /** 定位本次所依据的文件版本。 */
+   fileVersionId:string;
+     /** 本次文件核验所使用的字节数据。 */
+     bytes:ArrayBuffer;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 
 /** 逐件核登记版本和实件摘要，任何不符都不给出待核包。 */

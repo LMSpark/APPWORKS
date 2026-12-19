@@ -19,16 +19,30 @@ import {assertReadable, bit, catalogView, changed, columnValue, formalBit, liveI
 export type DimensionSourceKind = 'data-model' | 'platform-event'
 /** 已保存且无草稿的来源绑定身份，供数据模型事件与来源提交协议编辑器复核。 */
 export type DimensionSourceSavedBinding = Readonly<{
+  /** 在所属资源内定位本次操作的原始记录。 */
   id: string
+  /** 区分维度数据的来源种类。 */
   sourceKind: DimensionSourceKind
+  /** 标识触发本次映射的业务事件。 */
   eventCode: string
+  /** 区分来源绑定的修订版本。 */
   bindingVersion: number
+  /** 标明模型在投影中的用途。 */
   projectionRole: string
+  /** 定位正式模型，独立于显示名和场景内表键。 */
   modelId: string
+  /** 绑定的正式模型元数据名称。 */
   modelMetaName: string
 }>
 /** 节点数据空间中的正式模型（7AB Base_DataModel 行）：rowid、注册名 Name 与来源名 MetaName。 */
-export type DimensionSourceModel = Readonly<{id: string; name: string; sourceName: string}>
+export type DimensionSourceModel = Readonly<{
+  /** 在所属资源内定位本次操作的原始记录。 */
+  id: string;
+  /** 供目录定位或展示的资源名称。 */
+  name: string;
+  /** 为维度提供数据的来源名称。 */
+  sourceName: string
+}>
 
 const BINDING_TABLE = 'Bil_Dimension_Source_Binding'
 const MAPPING_TABLE = 'Bil_Dimension_Source_Mapping'

@@ -11,7 +11,14 @@ import {isRecord} from '@spark-appworks/spark-utils'
 import type {LowcodeDataSpaceAssemblerInput} from '../../../data-space/assembler'
 
 /** 本次公开配置、认证资源及宿主提供的实例有效性检查。 */
-type Input = Readonly<{config: ScenarioViewConfig; resource: PlatformAuthResource; assertCurrent: () => void}>
+type Input = Readonly<{
+  /** 装配当前资源及其视图时使用的配置。 */
+  config: ScenarioViewConfig;
+  /** 本次执行所绑定的正式资源。 */
+  resource: PlatformAuthResource;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent: () => void
+}>
 type CommandKey = 'login' | 'userRegistration' | 'enterpriseRegistration' | 'verificationCode'
 
 const catalogTable = 'EnterpriseCatalog'

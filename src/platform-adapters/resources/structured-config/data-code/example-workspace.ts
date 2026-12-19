@@ -9,7 +9,12 @@ import type {CodeExampleClient} from '@/platform-adapters/api'
 import {getCodeExamplePlan} from './example-plan'
 
 /** 同一设计数据集与只读示例服务，供装配示例查询视图。 */
-type Options=Readonly<{dataSet:DataSet;client:Pick<CodeExampleClient,'read'>}>
+type Options=Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
+  dataSet:DataSet;
+    /** 向本次操作提供正式资源访问能力的客户端。 */
+    client:Pick<CodeExampleClient,'read'>
+  }>
 const name='CodeExamplePreview',resource={resourceType:'code-example',resourceId:'TestGetCodeString'}
 /** 相同输入可能来自新一轮查询，预览只对发起时的主定义、分段及类型字典有效。 */
 function capturePreview(dataSet:DataSet){
@@ -23,6 +28,7 @@ function capturePreview(dataSet:DataSet){
 }
 /** 按当前设计生成示例，复核原输入和目标后只更新主视图草稿。 */
 export class CodeExampleWorkspace {
+  /** 持有当前查询与编辑状态的视图实例。 */
   readonly view:DataView
   /** 在原数据集登记唯一示例表和手动刷新的单行视图。 */
   constructor(private readonly options:Options){

@@ -19,7 +19,12 @@ import {registerBlueprintNavigationModelRules} from '../resources/system/project
 /** readModel 返回的正式模型定义，持有模型身份及规范输出字段。 */
 type FormalModel = Awaited<ReturnType<DataSpaceDesignApi['readModel']>>
 /** 装配正式场景所需的空间标识与名称，名称仅用于展示。 */
-type FormalSpace = Readonly<{dataSpaceId: string; name: string}>
+type FormalSpace = Readonly<{
+  /** 定位目标数据空间，独立于页面运行实例。 */
+  dataSpaceId: string;
+  /** 在当前设计范围内识别模型、字段或来源的名称。 */
+  name: string
+}>
 /** 两种装配入口共用正式目录。只核对本次引用的模型，重复身份不能由行序决定。 */
 function indexFormalModels(models: readonly FormalModel[], scenarioId: string) {
  const byId = new Map<string, FormalModel | null>()
@@ -56,9 +61,13 @@ type FormalModelBindingInput = Readonly<{
 }>
 /** 装配输入：同场景视图配置与后端正式模型、关系，不从物理资源猜定义。 */
 export type LowcodeDataSpaceAssemblerInput = Readonly<{
+ /** 用于装配本次场景视图的配置声明。 */
  config: ScenarioViewConfig
+ /** 提供目标空间基本信息的正式记录。 */
  space: FormalSpace
+ /** 用于定位模型声明并保留原查询的模型视图。 */
  models: readonly FormalModel[]
+ /** 按字段与模型维护的资源关系数据。 */
  relations: Awaited<ReturnType<DataSpaceDesignApi['readRelations']>>
  /** 显式文件表的既有资源owner，按配置表键注入；缺失即拒绝装配，不生成权限或另选HTTP接口。 */
  fileExecutors?: Readonly<Record<string, Parameters<SparkData.DataView['bindQueryExecutor']>[0]>>
@@ -70,7 +79,12 @@ export type LowcodeDataSpaceAssemblerInput = Readonly<{
  modelAdapters?: Readonly<Record<string,NonNullable<NonNullable<Parameters<DataSpaceRuntimeApi['bindModelView']>[2]>['adapter']>>>
 }>
 /** 独立场景运行空间及无法解析结构关系的诊断；空间生命周期归调用方。 */
-export type LowcodeDataSpaceAssembly = Readonly<{ dataSet: DataSet; diagnostics: readonly string[] }>
+export type LowcodeDataSpaceAssembly = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
+  dataSet: DataSet;
+  /** 收集空间装配过程的异常与提示。 */
+  diagnostics: readonly string[]
+}>
 
 /** 用正式资源身份查找本次装配允许的命令工厂。 */
 export function resolveLowcodeCommandBinding(bindings: LowcodeDataSpaceAssemblerInput['commandBindings'], resourceId: unknown) {

@@ -12,9 +12,13 @@ import type {BlueprintUnconfirmedLedger} from './blueprint-workspace-ledger'
 
 /** Exact tree target and a final upstream precondition before a fresh local deletion is staged. */
 export type BlueprintLeafDeleteCommand=Readonly<{
+  /** 在应用蓝图中定位原始节点。 */
   nodeId:string
+  /** 定位本次业务所属的应用，不能替代认证租户。 */
   projectId:string
+  /** 标识所属树结构中的直接父级。 */
   parentNodeId:string
+  /** 在变更进入待提交区之前复核操作条件。 */
   beforeStage?():void
 }>
 
@@ -30,13 +34,17 @@ type StageMoveFromRowsCommand=Readonly<{
 export type BlueprintLeafCommandsHost = BlueprintWorkspaceHost & Readonly<{
   /** 写入 `#nodeId`：删除确认后若选中节点正是被删目标则清空。 */
   clearNodeId: () => void
+  /** 读取当前用于树投影的已装载记录。 */
   readTreeRows: (revision:number,selectedNodeId:string,parents?:readonly string[]) => Promise<DataRow[]>
+  /** 读取当前应用范围内的蓝图记录。 */
   queryProjectRows: (revision:number,selectedNodeId:string) => Promise<DataRow[]>
   /** 撤销懒加载父节点的已装载登记。 */
   forgetLazyParent: (parentId:string) => void
   /** 是否存在尚未核验的子节点批次原命令。 */
   hasPendingChildBatch: () => boolean
+  /** 仅提交本次明确指定的行键。 */
   saveIds: (targetIds:Array<string|number>,expectedSavedCount:number) => Promise<void>
+  /** 确定目标节点的同级排序值。 */
   orderValue: (order:number) => number|string
 }>
 

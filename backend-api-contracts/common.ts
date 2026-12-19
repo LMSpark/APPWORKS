@@ -189,20 +189,20 @@ export type LowcodeLoginWireInput = Readonly<Login>
 
 /** lowcode 登录成功 wire 结果；userinfo/entinfo 仍是后端原始对象。 */
 export type LowcodeLoginWireResult = Readonly<{
-  token: string
-  refreshToken: string
-  expire: number
-  refreshExpire: number
-  userinfo: Readonly<Record<string, unknown>>
-  entinfo: Readonly<Record<string, unknown>>
+  /** 服务签发的访问令牌，仅供当前认证会话使用。 */ token: string
+  /** 用于向认证服务续期的令牌，不得进入业务日志。 */ refreshToken: string
+  /** 服务返回的访问令牌有效期信息。 */ expire: number
+  /** 单独约束刷新令牌有效期的服务值。 */ refreshExpire: number
+  /** 本次登录返回的用户原始资料，需按会话合同解析。 */ userinfo: Readonly<Record<string, unknown>>
+  /** 登录返回的企业原始资料，不能据此推断个人数据权限。 */ entinfo: Readonly<Record<string, unknown>>
 }>
 
 /** 刷新令牌 wire 结果；不包含用户信息。 */
 export type LowcodeRefreshWireResult = Readonly<{
-  token: string
-  refreshToken: string
-  expire: number
-  refreshExpire: number
+  /** 服务签发的访问令牌，仅供当前认证会话使用。 */ token: string
+  /** 用于向认证服务续期的令牌，不得进入业务日志。 */ refreshToken: string
+  /** 服务返回的访问令牌有效期信息。 */ expire: number
+  /** 单独约束刷新令牌有效期的服务值。 */ refreshExpire: number
 }>
 
 /** 验证码发送/校验命令。 */

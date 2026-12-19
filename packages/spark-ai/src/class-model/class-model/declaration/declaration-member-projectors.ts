@@ -13,7 +13,7 @@ import {
   isPrivateMember,
   readMemberName,
 } from './dts-ast-utils'
-import { readJsDoc } from './dts-jsdoc-reader'
+import { readJsDoc, readMemberDoc } from './dts-jsdoc-reader'
 import { paramsSchemaFromParameters, typeNodeToJsonSchema } from './dts-type-schema'
 import { createProvenance } from './component-provenance'
 import {
@@ -68,7 +68,7 @@ export function projectPropertyMember(command: PropertyMemberCommand): Attribute
     schema: typeNodeToJsonSchema(member.type, sourceFile, context.declarationSchema),
     readable: true,
     writable: member.questionToken === undefined && !hasReadonlyModifier(member),
-    jsdoc: readJsDoc(member, sourceFile),
+    jsdoc: readMemberDoc(member, memberName),
     provenance: createProvenance({
       file: sourceFileFromEmitPath(normalizeRepoPath(sourceFile.fileName, context.repoRoot)),
       line,

@@ -110,7 +110,9 @@ export type AiAgentHostOrchestrationSummary = Readonly<{
 /** Ai Agent Host Dry Run Result 的返回结果。 */
 export type AiAgentHostDryRunResult = Readonly<
   | {
+    /** 标记本次解析、检查或请求是否成功。 */
     ok: true
+    /** 宿主注册并解析运行能力时使用的别名。 */
     alias: string
     moduleId: string
     normalizedInput: JsonParams
@@ -119,14 +121,18 @@ export type AiAgentHostDryRunResult = Readonly<
     orchestrationSummary: AiAgentHostOrchestrationSummary
     tools: readonly string[]
     inspectReport: AiAgentToolRuntimeInspectReport
+    /** 试运行收集的诊断信息。 */
     diagnostics: readonly AiAgentHostDryRunDiagnostic[]
   }
   | {
+    /** 标记本次解析、检查或请求是否成功。 */
     ok: false
+    /** 宿主注册并解析运行能力时使用的别名。 */
     alias: string
     error: Readonly<{
       message: string
     }>
+    /** 试运行收集的诊断信息。 */
     diagnostics: readonly AiAgentHostDryRunDiagnostic[]
   }
 >

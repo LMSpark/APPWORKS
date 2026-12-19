@@ -11,9 +11,13 @@ import type { DesignSessionState } from './design-session-state'
 
 /** 清理派生设计状态所需的原空间与元数据引用。 */
 export type DesignSessionInvalidateHost = Readonly<{
+  /** 各设计委托共享的会话状态，记录当前目标和编辑进度。 */
   state: DesignSessionState
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 承载设计元数据的空间，独立于被设计的目标空间。 */
   metadataDataSet: SparkData.DataSet
+  /** 用于读取并维护命名视图声明的元数据视图。 */
   viewMetadata: LowcodeDataSpaceViewMetadata
 }>
 
@@ -40,14 +44,19 @@ export function designSessionInvalidate(host: DesignSessionInvalidateHost, optio
 
 /** 挂接新定义时管理会话状态及旧内容失效。 */
 export type DesignSessionAttachHost = Readonly<{
+  /** 各设计委托共享的会话状态，记录当前目标和编辑进度。 */
   state: DesignSessionState
+  /** 使旧读取或旧编辑状态失效，防止切换后继续使用。 */
   invalidate(options?: {preserveModelInputs?: boolean}): void
 }>
 
 /** 结束会话时使状态失效并销毁所属元数据实例。 */
 export type DesignSessionDisposeHost = Readonly<{
+  /** 各设计委托共享的会话状态，记录当前目标和编辑进度。 */
   state: DesignSessionState
+  /** 使旧读取或旧编辑状态失效，防止切换后继续使用。 */
   invalidate(): void
+  /** 释放本轮设计装配的元数据空间。 */
   destroyMetadataDataSet(): void
 }>
 

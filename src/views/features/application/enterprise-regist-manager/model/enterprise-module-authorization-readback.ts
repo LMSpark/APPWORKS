@@ -8,11 +8,24 @@ import type {DataView} from '@spark-appworks/spark-data'
 import {withQueryView} from '@spark-appworks/spark-data'
 
 /** 原模块关系撤销所指的企业与蓝图节点。 */
-export type EnterpriseModuleRevocationTarget = Readonly<{enterpriseId: string; navId: string}>
+export type EnterpriseModuleRevocationTarget = Readonly<{
+  /** 定位目标企业的正式标识，不能由企业名称推断。 */
+  enterpriseId: string;
+    /** 精确定位本次撤销涉及的模块入口。 */
+    navId: string
+  }>
 
 /** 固定原企业、模块节点和关系键，撤销前核对父节点，撤销后核查是否仍有生效授权。 */
-type ModuleReadTarget = EnterpriseModuleRevocationTarget & Readonly<{relationId: string | number}> &
-  ({phase: 'before'; parentId: string} | {phase: 'after'})
+type ModuleReadTarget = EnterpriseModuleRevocationTarget & Readonly<{
+  /** 在所属范围内关联原关系记录的标识。 */
+  relationId: string | number
+}> &
+  ({
+    /** 区分授权调整前后各次读取的目的。 */
+    phase: 'before'; parentId: string} | {
+    /** 区分授权调整前后各次读取的目的。 */
+    phase: 'after'
+  })
 
 /** 撤销前必须唯一匹配原关系和父节点，撤销后原键及同节点都不能再有生效关系。 */
 export async function verifyModuleRevocation(

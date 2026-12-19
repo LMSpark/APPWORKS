@@ -11,9 +11,17 @@ import type {verifyOperationRouteReturn} from './operation-route-return'
 /** 原试次的项目、请求、目标摘要与配置锁，和返回核验共用。 */
 type Scope=Parameters<typeof verifyOperationRouteReturn>[0]
 /** 原派发回读结果，区分未知与已登记，实际输入明细按读权提供。 */
-type Readback=Scope&Readonly<{assertCurrent:()=>void}>&(
- Readonly<{state:'DISPATCH_RECORDED';dispatchRef:string;actualInputDigest:string;input?:unknown}>|
- Readonly<{state:'UNKNOWN'}>
+type Readback=Scope&Readonly<{
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>&(
+ Readonly<{
+   /** 本次业务处理所处的阶段。 */
+   state:'DISPATCH_RECORDED';dispatchRef:string;actualInputDigest:string;input?:unknown}>|
+ Readonly<{
+   /** 本次业务处理所处的阶段。 */
+   state:'UNKNOWN'
+ }>
 )
 
 /** 空回读保留未知；仅有摘要也只证明摘要匹配，明细仍按原读权。 */

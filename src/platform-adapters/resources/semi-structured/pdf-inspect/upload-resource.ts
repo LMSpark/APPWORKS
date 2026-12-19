@@ -8,21 +8,35 @@ import type {BindCommandSubmitOptions,DataRow,DataView} from '@spark-appworks/sp
 import type {LowcodeDesignFileUpload,LowcodeBinaryFileUploadReceipt} from '../../../api/design/lowcode-design-file-upload'
 import type {PdfInspectionFileInput} from '../../../api/platform/resources/semi-structured/pdf-inspect/task-api'
 /** 本次上传的场景、用户选定的原文件及派发前检查。 */
-type Prepared=Readonly<{scenarioId:string;file:File;assertReady:()=>void;assertBatch?:()=>void}>
+type Prepared=Readonly<{
+  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
+  scenarioId:string;
+    /** 本次待核验或上传的原文件。 */
+    file:File;
+    /** 发起检查前确认输入、文件和会话仍然有效。 */
+    assertReady:()=>void;
+    /** 核对文件仍属于本次捕获的提交批次。 */
+    assertBatch?:()=>void
+  }>
 type Intent={prepared:Prepared;ack?:LowcodeBinaryFileUploadReceipt;attempted:boolean;confirmed:boolean}
 class UploadUnknown extends Error{}
 /** 原宿主提供用户选择的File及限制/原配置证明，不在这里读取第二份业务数据。 */
 export type PdfInspectionUploadResourceInput=Readonly<{
+ /** 提交本批已经核验的文件。 */
  upload:Pick<LowcodeDesignFileUpload,'uploadBinaryVersion'|'verifyBinaryVersion'>
+ /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
  assertCurrent:()=>void
+ /** 派发前整理并核验本次输入。 */
  prepare:(view:DataView,row:Readonly<DataRow>)=>Prepared
 }>
 /** 跟踪 PDF 或压缩包的原次上传，依据原回执核对字节，结果未知时禁止重传。 */
 export class PdfInspectionUploadResource{
+ /** 定位本次读写所指向的资源，独立于视图名称。 */
  static readonly resourceId='pdf-inspect:upload'
  private readonly intents=new WeakMap<DataView,Map<string,Intent>>()
  /** 注入版本上传和字节验证能力，由原命令视图准备文件并检查当前范围。 */
  constructor(private readonly input:PdfInspectionUploadResourceInput){}
+ /** 把目标记录与正式来源关联的绑定声明。 */
  binding(view:DataView):BindCommandSubmitOptions{
   if(this.intents.has(view))throw Error('PDF_UPLOAD_OWNER: 视图已绑定')
   const dataSet=view.dataSet,intents=new Map<string,Intent>();this.intents.set(view,intents)

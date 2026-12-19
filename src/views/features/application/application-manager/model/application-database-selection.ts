@@ -51,9 +51,13 @@ export async function withApplicationDatabaseSelection<T>(view: DataView, check:
 
 /** 单个运行视图内已确认但尚未完成两次读取的原关系。弹窗重开仍须按原应用核对。 */
 export type DatabaseRelationReadback = Readonly<{
+  /** 数据库关系所归属的应用身份。 */
   sysid: string
+  /** 在原视图定位当前记录的正式键。 */
   id: string | number
+  /** 定位目录中的目标数据库。 */
   databaseId?: string | number
+  /** 区分本次数据库关系的变更动作。 */
   operation: '关联' | '删除' | '原关联提交'
 }>
 

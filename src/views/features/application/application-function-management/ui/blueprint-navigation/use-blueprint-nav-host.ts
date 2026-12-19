@@ -19,11 +19,15 @@ type Id = string | number
 
 /** 页面向导航宿主提供的上下文。 */
 export type BlueprintNavHostInput = Readonly<{
+  /** 提供本次读取与编辑所需的蓝图树上下文。 */
   context: () => BlueprintTreeContext | undefined
+  /** 当前选中的节点标识，切换节点后按新值重新定位。 */
   selectedNodeId: Readonly<Ref<string>>
+  /** 检查异步操作所属的页面调用是否仍然有效。 */
   isLive: (context: BlueprintTreeContext, nodeId: string) => boolean
   /** 导航配置页签处于激活状态。 */
   active: () => boolean
+  /** 向工作区展示本次处理结果。 */
   notice: Ref<string>
 }>
 

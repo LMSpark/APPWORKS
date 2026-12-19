@@ -8,9 +8,29 @@ import {DataViewFilter,type DataSet,type DataSpaceRuntimeApi,type DataView} from
 import {getCodeInitializationPlan,readInitializationNodes,type CodeInitializationPlan,type InitializationNode} from './initialization-plan'
 
 /** 初始化日期控件的可见性、显示和取值格式、日期粒度及初始值。 */
-export type InitializationDate=Readonly<{visible:boolean;format:string;valueFormat:string;dateType:'year'|'month'|'date';value:string}>
+export type InitializationDate=Readonly<{
+  /** 是否展示初始化日期输入。 */
+  visible:boolean;
+  /** 用于生成编码的格式声明。 */
+  format:string;
+  /** 日期控件向模型传递值时采用的格式。 */
+  valueFormat:string;
+  /** 决定日期输入采用的时间粒度。 */
+  dateType:'year'|'month'|'date';
+  /** 按当前字段或输入合同解释的原始值。 */
+  value:string
+}>
 /** 按已保存规则读取日期条件所需的数据集、运行服务、初始化计划与可选当前时间。 */
-type Options=Readonly<{dataSet:DataSet;runtime:DataSpaceRuntimeApi;plan:CodeInitializationPlan;now?:Date}>
+type Options=Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
+  dataSet:DataSet;
+    /** 本次实例用于装配视图或执行数据操作的运行环境。 */
+    runtime:DataSpaceRuntimeApi;
+    /** 初始化操作所依据的编码方案。 */
+    plan:CodeInitializationPlan;
+    /** 计算初始化日期时采用的时间来源。 */
+    now?:Date
+  }>
 function dateInput(raw:string,now:Date):InitializationDate {
   const format=raw.replace(/yyyy/g,'YYYY').replace(/yy/g,'YY').replace(/dd/g,'DD')
   if(!format||/[A-Za-z]/.test(format.replace(/YYYY|YY|MM|DD/g,'')))throw new Error('初始化日期格式尚无法确认')

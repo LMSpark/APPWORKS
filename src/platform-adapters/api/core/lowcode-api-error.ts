@@ -7,6 +7,7 @@
 /**
  * lowcode 客户端统一业务/协议错误。
  * `code` 取自 AjaxResult.Code；`0` 表示响应体不符合合同或本地校验失败，与 HTTP 状态码无关。
+ * @property code 区分正式对象的业务编码。
  */
 export class LowcodeApiError extends Error {
   /** 保留协议解析或业务拒绝对应的错误码与原因。 */

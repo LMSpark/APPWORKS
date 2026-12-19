@@ -34,9 +34,67 @@ export const PROJECT_BLUEPRINT_MUTABLE_FIELDS = [
 
 /** 蓝图可提交的既有 wire 字段；实际写权限仍由原查询上下文 E 白名单决定。 */
 type ProjectBlueprintMutableField = typeof PROJECT_BLUEPRINT_MUTABLE_FIELDS[number]
-/** 单节点字段变更；不接受权限、签名或请求应用身份作为业务 patch。 */
+/**
+ * 单节点字段变更；不接受权限、签名或请求应用身份作为业务 patch。
+ * @property BeginGroup 记录当前导航项是否开启新分组。
+ * @property ChildItemLocation 服务记录中子导航的位置。
+ * @property conid 关联节点所引用的数据场景。
+ * @property conType 节点在正式记录中的类型编码。
+ * @property DifficultyFactor 保留策划估算使用的难度系数。
+ * @property funCode 正式记录中标识能力的功能编码。
+ * @property FunName 节点导航项的显示标题。
+ * @property FunOrderValue 同级功能在导航中的排序值。
+ * @property HorizontalAlignment 导航内容的水平对齐设置。
+ * @property htmlDesc 原型说明的富文本内容。
+ * @property IsShowAtNav 是否把该节点投影到导航。
+ * @property IsShowChildItem 是否显示下级导航项。
+ * @property Manhour 策划记录中保存的工时值。
+ * @property memo 存放能力的文字说明。
+ * @property MobileUrl 记录移动终端的导航地址。
+ * @property name 节点声明的业务能力名称。
+ * @property NavigationImageWxz 未选中时使用的导航图标。
+ * @property NavigationShowType 服务记录中定义的导航呈现形式。
+ * @property NavigationType 服务记录中的导航打开方式。
+ * @property NavigationUrl 记录功能入口指向的目标。
+ * @property Number 沿用原记录中的数量值。
+ * @property personCharge 关联功能交付负责人的标识。
+ * @property prowid 关联上级节点的原始行键。
+ * @property status 记录功能交付状态。
+ * @property Sum 按原记录保留的汇总值，前端不重算。
+ * @property Total 随策划变更提交的总量值，以服务回读为准。
+ * @property VersionId 用于定位本次蓝图记录的版本。
+ */
 type BlueprintPatchFields = Partial<Record<ProjectBlueprintMutableField, string | number>>
-/** 一次节点修改提交的只读字段集合，仅包含调用方实际提供的可变字段。 */
+/**
+ * 一次节点修改提交的只读字段集合，仅包含调用方实际提供的可变字段。
+ * @property BeginGroup 记录当前导航项是否开启新分组。
+ * @property ChildItemLocation 服务记录中子导航的位置。
+ * @property conid 关联节点所引用的数据场景。
+ * @property conType 节点在正式记录中的类型编码。
+ * @property DifficultyFactor 保留策划估算使用的难度系数。
+ * @property funCode 正式记录中标识能力的功能编码。
+ * @property FunName 节点导航项的显示标题。
+ * @property FunOrderValue 同级功能在导航中的排序值。
+ * @property HorizontalAlignment 导航内容的水平对齐设置。
+ * @property htmlDesc 原型说明的富文本内容。
+ * @property IsShowAtNav 是否把该节点投影到导航。
+ * @property IsShowChildItem 是否显示下级导航项。
+ * @property Manhour 策划记录中保存的工时值。
+ * @property memo 存放能力的文字说明。
+ * @property MobileUrl 记录移动终端的导航地址。
+ * @property name 节点声明的业务能力名称。
+ * @property NavigationImageWxz 未选中时使用的导航图标。
+ * @property NavigationShowType 服务记录中定义的导航呈现形式。
+ * @property NavigationType 服务记录中的导航打开方式。
+ * @property NavigationUrl 记录功能入口指向的目标。
+ * @property Number 沿用原记录中的数量值。
+ * @property personCharge 关联功能交付负责人的标识。
+ * @property prowid 关联上级节点的原始行键。
+ * @property status 记录功能交付状态。
+ * @property Sum 按原记录保留的汇总值，前端不重算。
+ * @property Total 随策划变更提交的总量值，以服务回读为准。
+ * @property VersionId 用于定位本次蓝图记录的版本。
+ */
 type ProjectBlueprintRecordPatch = Readonly<BlueprintPatchFields>
 
 function isMutableField(field: string): field is ProjectBlueprintMutableField {
@@ -46,7 +104,12 @@ function isMutableField(field: string): field is ProjectBlueprintMutableField {
 /** 蓝图记录使用的查询和保存执行能力，提交仍须沿用原查询授予的字段范围。 */
 type BlueprintRecordOwner = Pick<DataSpaceRuntimeApi, 'query' | 'save'>
 /** 将记录存储绑定到一组查询身份与执行能力，节点补丁不能重定向请求。 */
-type BlueprintRecordStoreOptions = Readonly<{owner: BlueprintRecordOwner; identity: DataSpaceQueryIdentity}>
+type BlueprintRecordStoreOptions = Readonly<{
+  /** 承接蓝图记录读写的资源执行方。 */
+  owner: BlueprintRecordOwner;
+  /** 限定本次访问的正式记录身份。 */
+  identity: DataSpaceQueryIdentity
+}>
 
 function readbackValue(record: ProjectBlueprintRecord, field: ProjectBlueprintMutableField): unknown {
   if (field === 'VersionId') return record.source['VersionId'] ?? record.source['versionId']
@@ -157,6 +220,7 @@ export class ProjectBlueprintRecordStore {
     return Object.keys(patch).length ? this.updateNodeFields(projectId, node.nodeId, patch) : before
   }
 
+  /** 按所属应用与父级信息创建蓝图节点。 */
   public async createNode(projectId: string, node: ProjectBlueprintRecord): Promise<ProjectBlueprintRecord> {
     if (node.projectId !== projectId || !node.nodeId.trim()) throw new Error('新增蓝图节点身份不属于当前项目')
     const {context, records} = await this.readQuery(projectId)
@@ -176,6 +240,7 @@ export class ProjectBlueprintRecordStore {
     return readback
   }
 
+  /** 按原记录键删除指定蓝图节点。 */
   public async deleteNode(projectId: string, nodeId: string): Promise<ProjectBlueprintRecord> {
     const {context, records} = await this.readQuery(projectId)
     const before = records.find(record => record.nodeId === nodeId)

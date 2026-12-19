@@ -21,8 +21,11 @@ export function submitBlueprintDocument(
 
 /** 一次导出任务的目标应用、文档种类与可选输出设置。只有设计文档分支使用层级、文本和 HTML 选项。 */
 type BlueprintDocumentCommand = Readonly<{
+  /** 定位本次业务所属的应用，不能替代认证租户。 */
   projectId: string
+  /** 标明本次引用或变更所属的资源类别。 */
   kind: ProjectBlueprintDocumentKind
+  /** 限定资源装配或本次目录读取的选项。 */
   options?: ProjectBlueprintDocumentSubmitOptions
 }>
 

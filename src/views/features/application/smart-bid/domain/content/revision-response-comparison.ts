@@ -11,8 +11,18 @@ import {snapshotReferenceIdentity,snapshotReferenceRecord,visitSnapshotReference
 type ResponseVersion=Readonly<{id:string;payload:string}>
 /** 按分工保留基准、当前及候选响应身份和差异，使用前须重核依据。 */
 export type RevisionResponseComparison=Readonly<{
- assignmentId:string;basisResponseId:string|null;currentResponseId:string|null;candidateResponseId:string|null
- delta:ContentVersionDelta;requiresCurrentBasisChecks:true
+ /** 定位本次责任分派，核对应答和任务的归属。 */
+ assignmentId:string;
+   /** 原比较基线中采用的应答标识。 */
+   basisResponseId:string|null;
+   /** 定位当前生效的应答记录。 */
+   currentResponseId:string|null;
+   /** 定位拟替换或新增的候选应答。 */
+   candidateResponseId:string|null
+ /** 按原版本比较得到的变化内容。 */
+ delta:ContentVersionDelta;
+   /** 要求核对当前依据相对预览是否变化。 */
+   requiresCurrentBasisChecks:true
 }>
 
 /** 使用快照规范编码比较载荷，保留响应身份用于后续定位和重核。 */

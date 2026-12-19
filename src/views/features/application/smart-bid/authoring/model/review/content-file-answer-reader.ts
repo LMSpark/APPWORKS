@@ -82,8 +82,18 @@ export async function readRegisteredFileAnswer(host:ContentRevisionReadHost,obse
 
 /** 绑定实际文件版本和填报位置的原观察结果。 */
 type FileAnswer=Readonly<{
+ /** 本次核查或交付涉及的文件。 */
  file:Awaited<ReturnType<typeof readRegisteredProducedFileReviewVersion>>
- observationId:string;locationRef:string;observedValueJson:string;unit:string|null;assertCurrent:()=>void
+ /** 用于关联独立检查结果的观察记录标识。 */
+ observationId:string;
+   /** 定位证据在原材料中的具体位置。 */
+   locationRef:string;
+   /** 按结构化文本保留实际观测值。 */
+   observedValueJson:string;
+   /** 解释业务数值时采用的计量单位。 */
+   unit:string|null;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 
 /** 只有同版同位置的批准依据才能用于比对；原观察值和批准值各自保留出处。 */

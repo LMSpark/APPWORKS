@@ -27,34 +27,48 @@ export type FilterExpressionEditorProps = {
   autoFullscreenBelow?: number | undefined
   /** 未应用草稿或编辑弹窗存在时为true；接受应用、取消及释放后为false，不表示已保存。 */
   onEditingChange?: (editing: boolean) => void
+  /** 由调用方绑定的过滤表达式树。 */
   modelValue?: Data.DataViewFilterTree | undefined
   /** 字段名称是条件身份，label用于显示；排除isComputed框架列及computeExpression本地计算列，树和JSON应用共用此查询字段目录。type选择常量输入类型。 */
   columns: readonly Data.DataColumn[]
   /** 消费端支持的运算符子集，与字段类型规则取交集；省略沿用字段默认值，空数组不允许条件应用。原不支持的条件保留并诊断，JSON和条件树共用校验。 */
   allowedOperators?: readonly Data.DataViewFilterOperator[]
+  /** 为取值函数提供字段和参数候选。 */
   functionContext?: Data.DataViewFilterFunctionContext
+  /** 限制条件组可嵌套的层数。 */
   maxDepth?: number
+  /** 限制草稿可包含的条件数量。 */
   maxRules?: number
+  /** 禁止用户在当前交互中修改或选择。 */
   disabled?: boolean
   /** 可浏览完整条件树和JSON，但不得修改、清空或应用；不会通知存在待提交编辑。disabled仍禁止打开。 */
   readonly?: boolean
+  /** 表达式通过本地编辑后应用失败的原因。 */
   applyError?: string | null | undefined
 }
 
 /** 条件编辑草稿；内部 id 定位节点，valueText 原样保留尚未合法的 JSON。 */
 export type FilterExpressionEditorCondition = {
+  /** 编辑草稿内定位单条条件的标识。 */
   id: number
+  /** 区分记录或条件在当前结构中的类别。 */
   kind: 'condition'
+  /** 当前条件要比较的字段名。 */
   field: string
+  /** 按字段类型选择的比较规则。 */
   operator: Data.DataViewFilterOperator
   /** 未输入与显式空字符串不同；文本保留无效 JSON 草稿。 */
   valueText: string
 }
 /** AND/OR 分组草稿；区分原有空组与尚未补全的新组。 */
 export type FilterExpressionEditorGroup = {
+  /** 编辑草稿内定位嵌套条件组的标识。 */
   id: number
+  /** 区分记录或条件在当前结构中的类别。 */
   kind: 'group'
+  /** 声明组内条件满足全部或任一。 */
   logic: 'and' | 'or'
+  /** 保留编辑顺序的子组和比较条件。 */
   children: FilterExpressionEditorNode[]
   /** 只允许已存在的空分组原样保存，新空分组须补全或显式删除。 */
   existing: boolean
@@ -62,8 +76,12 @@ export type FilterExpressionEditorGroup = {
 /** 递归编辑节点，由条件或分组组成，不能直接提交为正式过滤树。 */
 export type FilterExpressionEditorNode = FilterExpressionEditorCondition | FilterExpressionEditorGroup
 /** 草稿检查结果；仅成功分支提供可应用的正式树，失败分支保留路径诊断。 */
-type FilterExpressionEditorCheck = { ok: true; tree: Data.DataViewFilterTree }
-  | { ok: false; issues: readonly Data.DataViewFilterIssue[] }
+type FilterExpressionEditorCheck = {
+  /** 检查是否通过当前表达式约束。 */
+  ok: true; tree: Data.DataViewFilterTree }
+  | {
+    /** 检查是否通过当前表达式约束。 */
+    ok: false; issues: readonly Data.DataViewFilterIssue[] }
 
 /** 编辑草稿只负责交互及不完整状态；公开树校验始终由 DataViewFilter 执行。 */
 export class FilterExpressionEditorDraft {
@@ -105,6 +123,7 @@ export class FilterExpressionEditorDraft {
     return `${definition?.label ?? value['Type']}${detail ? `（${detail}）` : ''}`
   }
 
+  /** 所有编辑条件所属的顶层分组。 */
   readonly root: FilterExpressionEditorGroup
   private sequence = 0
   private readonly syntheticRoot: boolean
@@ -137,10 +156,12 @@ export class FilterExpressionEditorDraft {
     this.addCondition(child,fields);group.children.push(child)
   }
 
+  /** 递归统计草稿中的比较条件数。 */
   countRules(node: FilterExpressionEditorNode = this.root): number {
     return node.kind === 'condition' ? 1 : node.children.reduce((sum, child) => sum + this.countRules(child), 0)
   }
 
+  /** 校验草稿的字段引用与分组约束。 */
   check(context: Data.DataViewFilterValidationContext): FilterExpressionEditorCheck {
     const issues: Data.DataViewFilterIssue[] = []
     const source = this.write(this.root, '$', issues)
@@ -152,6 +173,7 @@ export class FilterExpressionEditorDraft {
       ? { ok: true, tree: tree.filters[0] } : { ok: true, tree }
   }
 
+  /** 检查输入能否作为有效过滤条件。 */
   checkInput(source: unknown, context: Data.DataViewFilterValidationContext): FilterExpressionEditorCheck {
     const parsed = DataViewFilter.parse(source)
     if (!parsed.ok) return parsed

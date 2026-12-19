@@ -18,27 +18,54 @@ import {reviewPersonAppointment} from '@/views/features/application/smart-bid/do
 
 import {checkCommitmentApprovalCoverage,prepareApprovedCommitmentFacts} from '@/views/features/application/smart-bid/domain/content/references/commercial/commitment-approval-coverage'
 
-/** 当前项目和用途下待逐项核对的承诺字段及批准记录。 */
+/**
+ * 当前项目和用途下待逐项核对的承诺字段及批准记录。
+ * @property projectId 定位本次投标业务项目，独立于承载页面的应用标识。
+ * @property scopeRef 指向原操作允许覆盖的范围。
+ * @property purposeRef 指向明确登记的业务用途。
+ * @property fields 当前内容需要逐项处理的字段集合。
+ * @property approvals 本次核验所依据的审批记录。
+ * @property assertCurrent 在采用结果或发起下一步前核对原调用仍有效，失效即中止。
+ */
 type Commitment=Parameters<typeof checkCommitmentApprovalCoverage>[0]
-/** 提供事实来源清单、主张身份与有效性检查的宿主依据。 */
+/**
+ * 提供事实来源清单、主张身份与有效性检查的宿主依据。
+ * @property projectId 定位本次投标业务项目，独立于承载页面的应用标识。
+ * @property scopeRef 指向原操作允许覆盖的范围。
+ * @property sourceIds 限定本次实际采用的来源集合。
+ * @property claimId 标识需要核对证据的具体主张。
+ * @property assertCurrent 在采用结果或发起下一步前核对原调用仍有效，失效即中止。
+ */
 type CommitmentSource=Parameters<typeof prepareApprovedCommitmentFacts>[1]
 /** 按拟任请求和原证据复核人员安排所需的参数组。 */
 type Appointment=Parameters<typeof reviewPersonAppointment>
 
-/** 页10共同使用的报价范围、担保场景和业务时点。 */
+/**
+ * 页10共同使用的报价范围、担保场景和业务时点。
+ * @property assertCurrent 在采用结果或发起下一步前核对原调用仍有效，失效即中止。
+ * @property scenarioId 定位本次装配或读取的场景，区别于页面工具标识。
+ * @property scopeRef 指向原操作允许覆盖的范围。
+ */
 type Scope=Parameters<typeof createApprovedPriceScriptHost>[1]&Parameters<typeof createBidSecurityScriptHost>[1]
 /** 由当前宿主提供的商务证据、分工及固定事实读取能力。 */
 type Sources=Readonly<{
+ /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
  assertCurrent?:()=>void
+ /** 按原报价与版本读取价格依据。 */
  readPriceEvidence:Parameters<typeof createApprovedPriceScriptHost>[2]
+ /** 读取本次保证事项对应的原始回执。 */
  readSecurityReceipts:Parameters<typeof createBidSecurityScriptHost>[2]
+ /** 核实人员任用所依据的证明。 */
  appointmentBasis?:Readonly<{projectId:string;enterpriseId:string;assertCurrent:()=>void;
   read:(appointmentRef:string,signal:AbortSignal)=>Promise<Readonly<{appointmentRef:string;request:Appointment[0];evidence:Appointment[1]}>>}>
+ /** 本项承诺所依据的原始记录。 */
  commitmentBasis?:Readonly<{projectId:string;assertCurrent:()=>void;
   read:(commitmentRef:string,signal:AbortSignal)=>Promise<Readonly<{
    commitmentRef:string;coverage:Commitment;source:CommitmentSource
   }>>}>
+ /** 追溯责任分派所采用的依据。 */
  assignmentBasis?:Readonly<{projectId:string;baselineId:string;assertCurrent:()=>void}>
+ /** 本次内容明确锁定的事实及版本。 */
  fixedFacts?:Readonly<{
   projectId:string
   basis:Omit<Parameters<typeof readContentBaselineFactUse>[1],'factId'|'version'|'purposeRef'|'useAt'>

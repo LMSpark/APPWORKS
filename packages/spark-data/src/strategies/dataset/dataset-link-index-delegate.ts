@@ -140,18 +140,21 @@ export class DataSetLinkIndexDelegate {
     return runtime?.pending === true ? runtime.settled() : undefined
   }
 
+  /** 读取指定视图字段的联动状态及候选结果。 */
   getFieldCascadeState(address: DataViewFieldCascadeAddress): DataViewFieldCascadeState {
     const runtime = this.state.fieldCascade
     if (!runtime) throw new Error('FIELD_CASCADE_RUNTIME: 未初始化')
     return runtime.getState(address)
   }
 
+  /** 按当前父级输入重新计算字段候选。 */
   refreshFieldCascade(address: DataViewFieldCascadeAddress): Promise<DataViewFieldCascadeState> {
     const runtime = this.state.fieldCascade
     if (!runtime) throw new Error('FIELD_CASCADE_RUNTIME: 未初始化')
     return runtime.refresh(address)
   }
 
+  /** 订阅指定字段的级联状态变化。 */
   onFieldCascadeChange(listener: DataSetFieldCascadeListener): () => void {
     const runtime = this.state.fieldCascade
     if (!runtime) throw new Error('FIELD_CASCADE_RUNTIME: 未初始化')

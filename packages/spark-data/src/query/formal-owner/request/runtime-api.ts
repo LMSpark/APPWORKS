@@ -40,21 +40,23 @@ import { DataSpaceSourceInput } from './source-input'
 
 /** 运行 owner 的 HTTP 通道和请求身份读取器；scope 变更使旧基线失效。 */
 type DataSpaceRuntimeApiOptions = Readonly<{
-  http: HttpClientBase
-  readScope: () => DataSpaceRequestScope
+  /** 向正式接口发送请求的共享传输客户端。 */ http: HttpClientBase
+  /** 在调用时读取当前执行域，防止切域后复用旧上下文。 */ readScope: () => DataSpaceRequestScope
 }>
 /** 统一保存命令；每个目标携带本 owner 的原查询上下文与候选变更。 */
 type DataSpaceRuntimeSaveChange = Parameters<DataSpaceRequest['save']>[0]['changes'][number]
-  & Readonly<{tableConfig?: Pick<TableMetadata, 'api' | 'crudConfig'>}>
+  & Readonly<{
+    /** 本次查询和保存采用的表级接口配置。 */ tableConfig?: Pick<TableMetadata, 'api' | 'crudConfig'>
+  }>
 type DataSpaceRuntimePreparedSaveChange = DataSpaceRuntimeSaveChange & Readonly<{
   recovery: NonNullable<DataSpaceRuntimeSaveChange['recovery']>
 }>
 /** 保留逐组原查询的提交输入，以及取消、派发前和新写入前的检查入口。 */
 type DataSpaceRuntimeSaveCommand = Readonly<{
-  changes: readonly DataSpaceRuntimeSaveChange[]
-  signal?: AbortSignal
-  assertDispatchCurrent?: () => void
-  assertNewWriteCurrent?: () => void
+  /** 按目标收集的变更，提交范围以捕获时为准。 */ changes: readonly DataSpaceRuntimeSaveChange[]
+  /** 调用方用于中止在途请求的信号。 */ signal?: AbortSignal
+  /** 发出请求前再次核对目标与执行域仍有效。 */ assertDispatchCurrent?: () => void
+  /** 发起新写入前复核执行域与目标，防止过期提交。 */ assertNewWriteCurrent?: () => void
 }>
 /** 实际保存回执和推进后的独立上下文；失败不产生确认结果。 */
 type DataSpaceRuntimeSaveResult = Awaited<ReturnType<DataSpaceRequest['save']>>
@@ -603,7 +605,7 @@ export class DataSpaceRuntimeApi {
     if (record) for (const item of record.captures) this.#unconfirmed.delete(item.context)
   }
 
-  public save(command: DataSpaceRuntimeSaveCommand): Promise<DataSpaceRuntimeSaveResult> {
+  /** 按原查询上下文提交已捕获的变更并返回回执。 */ public save(command: DataSpaceRuntimeSaveCommand): Promise<DataSpaceRuntimeSaveResult> {
     return this.runSave(command)
   }
 

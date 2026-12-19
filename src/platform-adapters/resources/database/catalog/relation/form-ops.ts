@@ -9,8 +9,11 @@ import {text} from '@/platform-adapters/wire-text-shared'
 
 /** 关系操作发起表的库键、表键及表名，用于确定主从端点的本表一侧。 */
 export type DatabaseCatalogTableContext = Readonly<{
+  /** 定位正式数据表记录的标识。 */
   tableId: string
+  /** 按所属空间定位数据表的名称。 */
   tableName: string
+  /** 当前资源所属的数据库标识。 */
   dbId: string
 }>
 
@@ -20,11 +23,17 @@ export const DATABASE_CATALOG_RELATION_EDIT_FIELDS = [
 
 /** 绑定关系键、当前表角色和原查询的编辑会话，取消或释放时处理本次检查点。 */
 export type DatabaseCatalogRelationSession = Readonly<{
+  /** 服务返回的正式行键，供后续精确定位。 */
   rowid: string
+  /** 区分当前工作区使用的编辑或执行方式。 */
   mode: 'add' | 'edit'
+  /** 记录当前关联项在关系中的位置。 */
   currentRole: 'master' | 'child'
+  /** 原始查询持有的执行上下文。 */
   context: DatabaseCatalogTableContext
+  /** 核对操作与原查询是否属于同一目标。 */
   queryIdentity: string
+  /** 本次关系编辑的恢复位置。 */
   checkpoint?: {restore(): void; release(): void}
 }>
 

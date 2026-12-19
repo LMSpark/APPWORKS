@@ -14,12 +14,19 @@ import {decodeContentDraftPayload} from './content-draft-save-rule'
 
 /** 本次宿主的正式绑定及临时选择；结构操作后宿主须清除选择。 */
 export type ContentTreeEditorLayoutInput = Readonly<{
+  /** 持有当前查询与编辑状态的视图实例。 */
   view: DataView
+  /** 在本次页面调用内定位已声明视图的绑定地址。 */
   dataViewKey: string
+  /** 定位本次编辑所用草稿，独立于已发布修订。 */
   draftId: string | number
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
   projectId: string
+  /** 当前选中内容在编辑树中的位置。 */
   selectedPath: JsonPath | null
+  /** 编辑目标切换后同步新位置。 */
   onSelectedPathChange: (path: JsonPath | null) => void
+  /** 向宿主报告编辑状态的变化。 */
   onEditingChange: (editing: boolean) => void
 }>
 
@@ -66,7 +73,14 @@ export function contentTreeEditorLayout(input: ContentTreeEditorLayoutInput): RF
 
 /** 结构操作仅产生原草稿编辑；宿主核本次会话与未确认输入，失败由同一工作区展示。 */
 export type ContentTreeDraftActionHooks=Readonly<{
- pending:boolean;beforeChange:()=>void;afterChange:()=>void;onError:(cause:unknown)=>void
+ /** 标记本次变更是否仍待处理。 */
+ pending:boolean;
+   /** 修改前核验当前选择和草稿状态。 */
+   beforeChange:()=>void;
+   /** 在编辑内容变化后同步工作区。 */
+   afterChange:()=>void;
+   /** 把本次编辑错误交给宿主处理。 */
+   onError:(cause:unknown)=>void
 }>
 /** 标准表单固定原草稿行，按钮继承同一行权限；新增身份是本次本地节点UUID，不是资源模型身份。 */
 export function contentTreeDraftActionLayout(input:ContentTreeEditorLayoutInput,hooks:ContentTreeDraftActionHooks):RFormProps {

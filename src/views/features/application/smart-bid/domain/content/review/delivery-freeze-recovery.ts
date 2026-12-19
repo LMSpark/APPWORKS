@@ -8,15 +8,31 @@ import {verifyDeliverySelectionDigests} from './delivery-selection-digest'
 import {canonicalSnapshotValue} from '../revision-snapshot-hash'
 import {snapshotReferenceIdentity as identity} from '../references/snapshot-reference-values'
 
-/** 含成员及整组选件摘要的冻结回读记录。 */
+/**
+ * 含成员及整组选件摘要的冻结回读记录。
+ * @property memberSetHash 核对成员集合是否完整一致的摘要。
+ * @property selectionHash 核对原选择集合与提交时内容是否一致的摘要。
+ */
 type Record=Parameters<typeof verifyDeliverySelectionDigests>[0]
 /** 由义务组范围、原请求键及摘要共同标识的冻结请求。 */
 type Request=Pick<Record,'groupScope'|'requestKey'|'requestDigest'>
 /** 原请求的冻结记录、未生效终结依据或未知状态。 */
-type AuthorityResult=Readonly<{request:Request;assertCurrent:()=>void}>&(
- Readonly<{status:'FROZEN';record:Record}>|
- Readonly<{status:'NOT_EFFECTIVE';terminalRef:string}>|
- Readonly<{status:'UNKNOWN'}>
+type AuthorityResult=Readonly<{
+  /** 本次需要与回执逐项配对的原请求。 */
+  request:Request;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>&(
+ Readonly<{
+   /** 用于区分当前处理结果与未决情况。 */
+   status:'FROZEN';record:Record}>|
+ Readonly<{
+   /** 用于区分当前处理结果与未决情况。 */
+   status:'NOT_EFFECTIVE';terminalRef:string}>|
+ Readonly<{
+   /** 用于区分当前处理结果与未决情况。 */
+   status:'UNKNOWN'
+ }>
 )
 
 /** 空回读保持未知，只有原请求的权威终结才能确认未生效。 */

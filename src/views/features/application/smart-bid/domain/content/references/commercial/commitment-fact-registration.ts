@@ -11,11 +11,30 @@ import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../../revision-s
 /** 从已核承诺字段生成的待追加事实与来源检查。 */
 type Prepared=ReturnType<typeof prepareApprovedCommitmentFacts>
 /** 以项目、原请求键和摘要唯一定位一批承诺事实。 */
-type Request=Readonly<{projectId:string;requestKey:string;requestDigest:string}>
+type Request=Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+  /** 用于关联本次请求、回执和独立复核的正式键。 */
+  requestKey:string;
+  /** 用于确认核验对象与原请求内容一致的摘要。 */
+  requestDigest:string
+}>
 /** 原登记返回的全量版本、未生效终结依据或未知状态。 */
-type AuthorityResult=Readonly<{request:Request;assertCurrent:()=>void}>&(
- Readonly<{state:'REGISTERED';versions:ReadonlyArray<Readonly<{key:string;id:string;version:number}>>}>|
- Readonly<{state:'NOT_EFFECTIVE';terminalRef:string}>|Readonly<{state:'UNKNOWN'}>
+type AuthorityResult=Readonly<{
+  /** 本次需要与回执逐项配对的原请求。 */
+  request:Request;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>&(
+ Readonly<{
+   /** 本次业务处理所处的阶段。 */
+   state:'REGISTERED';versions:ReadonlyArray<Readonly<{key:string;id:string;version:number}>>}>|
+ Readonly<{
+   /** 本次业务处理所处的阶段。 */
+   state:'NOT_EFFECTIVE';terminalRef:string}>|Readonly<{
+   /** 本次业务处理所处的阶段。 */
+   state:'UNKNOWN'
+ }>
 )
 
 /** 请求摘要独立于字段输入顺序，覆盖项目、事实正文与全部来源。 */

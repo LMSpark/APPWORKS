@@ -59,7 +59,11 @@ export function createDefinitionDrafts(scene: DataSet) {
       return ids.length ? [{ tableName: view.tableName, viewId: view.viewId, ids }] : []
     })
   }
-  return { begin, select }
+  return {
+    /** 启动本轮场景定义草稿。 */
+    begin,
+    /** 按场景选取本轮草稿。 */
+    select }
 }
 
 /** 本次页面设计持有的定义草稿管理入口，不能跨实例复用。 */

@@ -18,10 +18,15 @@ export function clampInsertIndex(index: number | undefined, length: number): num
 
 /** 定位目标所需的当前节点、父节点、同级位置与深度。 */
 export type FindLocationRecursiveState = {
+  /** 本轮递归正在访问的节点。 */
   current: SparkNode
+  /** 按唯一标识匹配目标节点。 */
   targetNodeId: string
+  /** 当前节点的直接父节点。 */
   parent: SparkNode | null
+  /** 节点在父级子列表中的位置。 */
   index: number
+  /** 当前节点所处的递归层级。 */
   depth: number}
 
 export function findLocationRecursive(state: FindLocationRecursiveState): SparkNodeLocation | null {
@@ -98,11 +103,17 @@ export function resolveParentNode(root: SparkNode, parentId: string | null | und
  * 当提供 limit 且已收集足够结果时提前终止遍历。
  */
 export type FindByTypeRecursiveState = {
+  /** 本轮递归正在访问的节点。 */
   current: SparkNode
+  /** 限定需要收集的组件类型。 */
   targetType: string
+  /** 定位当前节点所属的父节点。 */
   parentId: string | null | undefined
+  /** 当前节点所处的递归层级。 */
   depth: number
+  /** 累积本次递归命中的节点。 */
   out: SparkNodeFindByTypeMatch[]
+  /** 限制最多收集的匹配数。 */
   limit: number | undefined}
 
 export function findByTypeRecursive(state: FindByTypeRecursiveState): boolean {

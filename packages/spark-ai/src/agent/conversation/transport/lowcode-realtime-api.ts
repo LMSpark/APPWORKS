@@ -8,63 +8,93 @@ import { AjaxResultError, isRecord, requestAjaxResult, type HttpClientBase } fro
 
 /** SSE 原始事件；data 经 JSON 解析失败时保留字符串。 */
 export type LowcodeRealtimeEvent = Readonly<{
+  /** 实时通道用来分发消息的事件标记。 */
   event: string
+  /** 随实时事件传输的内容。 */
   data: unknown
 }>
 
 /** SparkEnvelope v4 协议壳；ok=false 或 protocolVersion≠4 时解码 fail-fast。 */
 export type LowcodeSparkEnvelope<TData = unknown> = Readonly<{
+  /** 确定实时消息解码所遵循的协议版本。 */
   protocolVersion: number
+  /** 标记本次解析、检查或请求是否成功。 */
   ok: boolean
+  /** 请求成功后交给业务方的响应内容。 */
   data?: TData
+  /** 失败时由服务返回的异常信息。 */
   error?: Readonly<{ code?: string; message?: string }>
+  /** 服务随响应提供的调用上下文。 */
   context?: Readonly<Record<string, unknown>>
+  /** 实时通道用来分发消息的事件标记。 */
   event?: Readonly<{ channel?: string; name?: string; terminal?: boolean }>
 }>
 
 /** Agent turn 启动输入；sessionId 可空表示由服务端分配新会话。 */
 export type LowcodeAgentTurnInput = Readonly<{
+  /** 指定本次对话使用的智能体。 */
   agentId: string
+  /** 定位本轮对话所属的服务会话。 */
   sessionId?: string
+  /** 发起本轮对话的用户消息。 */
   message: string
 }>
 
 /** Agent turn 启动回执；后续 SSE 与 append 须使用同一 sessionId/turnId。 */
 export type LowcodeAgentTurnAck = Readonly<{
+  /** 定位本轮对话所属的服务会话。 */
   sessionId: string
+  /** 将后续事件与工具结果关联到原轮次。 */
   turnId: string
 }>
 
 /** 单条 Agent 工具执行结果；toolCallId/toolName 提交前 trim 并校验非空。 */
 export type LowcodeAgentToolResult = Readonly<{
+  /** 将工具返回值配对到具体调用。 */
   toolCallId: string
+  /** 被调用工具的登记名称。 */
   toolName: string
+  /** 该次工具调用实际返回的内容。 */
   result: string
 }>
 
 /** Agent 工具结果追加输入；走 /api/ai/sessions/{sessionId}/turn/append，toolResults 不可空。 */
 export type LowcodeAgentToolAppendInput = Readonly<{
+  /** 定位本轮对话所属的服务会话。 */
   sessionId: string
+  /** 将后续事件与工具结果关联到原轮次。 */
   turnId: string
+  /** 本轮需要追加到原调用链的工具结果。 */
   toolResults: readonly LowcodeAgentToolResult[]
 }>
 
 /** 从 AI SSE 解码的结构化 Agent 事件；非 AI messageType 时 decodeAgentEvent 返回 null。 */
 export type LowcodeAgentEvent = Readonly<{
+  /** 用于分派本轮智能体事件的名称。 */
   name: string
+  /** 定位本轮对话所属的服务会话。 */
   sessionId: string
+  /** 将后续事件与工具结果关联到原轮次。 */
   turnId: string
+  /** 标记收到该事件后本轮是否结束。 */
   terminal: boolean
+  /** 用于还原同一轮内的事件次序。 */
   sequence?: number
+  /** 已从本次通知解析的业务载荷。 */
   data: unknown
+  /** 保留收到的事件原文供协议核对。 */
   raw: LowcodeSparkEnvelope
 }>
 
 /** SYSTEM_DOWNLOAD SSE 解码结果；filePath/fileName/appType 缺失时抛错。 */
 export type LowcodeSystemDownload = Readonly<{
+  /** 面向使用者展示的标题。 */
   title: string
+  /** 系统下载通知中定位目标文件的路径。 */
   filePath: string
+  /** 下载内容使用的文件名称。 */
   fileName: string
+  /** 区分下载通知所针对的应用类别。 */
   appType: string
 }>
 
@@ -79,30 +109,43 @@ export type LowcodeNotificationMessageType = (typeof LOWCODE_NOTIFICATION_MESSAG
  * messageLogId 只出现在离线查询结果中，confirmMessages 只接受它。
  */
 export type LowcodeNotificationMessage = Readonly<{
+  /** 用于区分通知的业务种类。 */
   messageType: LowcodeNotificationMessageType
+  /** 面向使用者展示的标题。 */
   title: string
+  /** 接收方读取的消息正文。 */
   content: string
+  /** 通知产生的时间。 */
   createdAt?: number
+  /** 关联原始通知内容的标识。 */
   messageId?: string
+  /** 定位该次消息投递记录的标识。 */
   messageLogId?: string
 }>
 
 /** SSE 订阅句柄；close 触发 AbortController，closed 在流结束或中断后 resolve。 */
 export type LowcodeRealtimeSubscription = Readonly<{
+  /** 标记订阅是否已结束。 */
   closed: Promise<void>
+  /** 停止当前订阅的事件接收。 */
   close(): void
 }>
 
 /** SSE 连接选项；scope 可选，映射 /api/sse/connect?scope= 查询参数。 */
 export type LowcodeRealtimeConnectOptions = Readonly<{
+  /** 限定本次任务或能力可用的运行范围。 */
   scope?: string
+  /** 接收并处理当前连接的实时事件。 */
   onEvent(event: LowcodeRealtimeEvent): void
 }>
 
 /** AI chat 输入；POST /api/ai/chat，taskId 与 query 均须非空。 */
 export type LowcodeAiChatInput = Readonly<{
+  /** 关联本次智能对话请求的任务。 */
   taskId: string
+  /** 将后续消息关联至同一段对话。 */
   conversationId?: string
+  /** 交给智能对话处理的用户输入。 */
   query: string
 }>
 
@@ -114,15 +157,21 @@ export type LowcodeFetch = (
 
 /** Current identity and token projected from the host's session; never stored by the transport. */
 type LowcodeRealtimeSession = Readonly<{
+  /** 本次实时连接使用的认证信息，禁止写入日志。 */
   accessToken: string
+  /** 服务会话使用的企业简称，不作权限判据。 */
   entShortName: string
+  /** 当前认证用户的正式标识。 */
   userId: string
 }>
 
 /** Host dependencies for Agent HTTP and SSE; readSession is called for each connection or notification request. */
 type LowcodeRealtimeDependencies = Readonly<{
+  /** 实时服务调用复用的传输客户端。 */
   http: HttpClientBase
+  /** 在连接时获取当前认证会话。 */
   readSession: () => LowcodeRealtimeSession | null
+  /** 建立流式请求时使用的传输实现。 */
   fetcher?: LowcodeFetch
 }>
 

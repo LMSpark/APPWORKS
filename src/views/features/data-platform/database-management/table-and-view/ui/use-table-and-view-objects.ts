@@ -24,9 +24,13 @@ import type {TableAndViewState} from './use-table-and-view-state'
 
 /** 对象簇输入：共享页面状态、操作包装、投影与刷新簇。 */
 export type TableAndViewObjectsOptions = Readonly<{
+  /** 数据库目录与当前编辑目标共享的页面状态。 */
   state: TableAndViewState
+  /** 基于当前选择执行的目录操作。 */
   action: TableAndViewAction
+  /** 把已读目录状态映射为页面展示内容。 */
   projection: TableAndViewProjection
+  /** 按当前选择重新装载目录。 */
   refresh: TableAndViewRefresh
 }>
 
@@ -151,8 +155,26 @@ export function useTableAndViewObjects(options: TableAndViewObjectsOptions) {
     })
   }
   return {
-    openDeleteSelectedTable, openDeleteSelectedView, confirmObjectDelete, openCopyTable, cancelCopyTable, saveCopyTable,
-    beginTableRegister, cancelTableRegister, saveTableRegister, loadUnregisteredTableNames,
+    /** 打开所选数据表的删除确认。 */
+    openDeleteSelectedTable,
+      /** 打开所选数据库视图的删除确认。 */
+      openDeleteSelectedView,
+      /** 核对选定对象后执行删除。 */
+      confirmObjectDelete,
+      /** 以选中的表初始化复制输入。 */
+      openCopyTable,
+      /** 取消本次表复制输入。 */
+      cancelCopyTable,
+      /** 提交已核对的表复制参数。 */
+      saveCopyTable,
+    /** 准备登记已存在的物理表。 */
+    beginTableRegister,
+      /** 撤销尚未提交的表登记。 */
+      cancelTableRegister,
+      /** 按物理表身份提交目录登记。 */
+      saveTableRegister,
+      /** 读取当前库中尚未登记的物理表名。 */
+      loadUnregisteredTableNames,
   }
 }
 

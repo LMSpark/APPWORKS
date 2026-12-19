@@ -9,7 +9,12 @@ import type {DataSetDesignHistory} from './use-data-set-design-history'
 import type {DataSetDesignState} from './use-data-set-design-state'
 
 /** 待处理判定输入：共享页面状态与历史簇的只读状态。 */
-export type DataSetDesignPendingOptions = Readonly<{state: DataSetDesignState; history: DataSetDesignHistory}>
+export type DataSetDesignPendingOptions = Readonly<{
+  /** 本次设计会话持有的选择与编辑状态。 */
+  state: DataSetDesignState;
+  /** 当前配置的历史操作与版本。 */
+  history: DataSetDesignHistory
+}>
 
 /** 创建待处理判定簇。 */
 export function useDataSetDesignPending(options: DataSetDesignPendingOptions) {
@@ -56,7 +61,15 @@ export function useDataSetDesignPending(options: DataSetDesignPendingOptions) {
   }
   const hasPending = computed(() => {revision.value; return isPending()})
   const definitionPending = computed(() => {revision.value; return isPending(false)})
-  return {releasedSession, isPending, hasPending, definitionPending}
+  return {
+    /** 已经结束的原设计会话。 */
+    releasedSession,
+    /** 判断指定操作是否仍待确认。 */
+    isPending,
+    /** 检查本次会话是否存在未决编辑。 */
+    hasPending,
+    /** 场景定义是否仍有待处理的变更。 */
+    definitionPending}
 }
 
 /** 待处理判定簇的返回形状。 */

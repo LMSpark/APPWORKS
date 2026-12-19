@@ -9,40 +9,67 @@ import type { DataViewFilterValueFunction } from '../../filter/data-view-filter-
 
 /** 所属模型中的正式字段、规范名、主键标记、输出属性和原始声明。 */
 export type FormalModelField = Readonly<{
+  /** 字段在正式模型中的标识。 */
   id: string
+  /** 指向字段所属或绑定的正式模型标识。 */
   modelId: string
+  /** 供表达式引用的名称，与显示标签分开。 */
   name: string
+  /** 用于匹配元数据的规范字段名。 */
   canonicalName: string
+  /** 确定当前声明所采用的值类型或解释规则。 */
   type: string
+  /** 标记字段是否参与主键。 */
   primaryKey: boolean
+  /** 面向模型使用方的字段含义。 */
   description: string
+  /** 是否将该字段投影到查询结果。 */
   output: boolean
+  /** 该字段是否按计算规则生成。 */
   computed: boolean
+  /** 排序时各字段的优先次序。 */
   order: number
+  /** 指定该字段采用的排序方向。 */
   orderType: string
+  /** 字段元数据中声明的智能新增约束。 */
   allowAIAdd?: boolean
+  /** 保留服务原始记录，便于追溯规范化结果。 */
   raw: Readonly<Record<string, unknown>>
 }>
 
 /** 来源输入的登记标识、名称及可选的取值函数。 */
 export type DataSpaceSourceInputBinding = Readonly<{
+  /** 源输入参数绑定所关联的标识。 */
   id: string
+  /** 供表达式引用的名称，与显示标签分开。 */
   name: string
+  /** 声明如何从输入或上下文取得目标值。 */
   valueFunction?: DataViewFilterValueFunction
 }>
 
 /** 正式模型与来源、主键、字段清单及来源输入的绑定信息。 */
 export type FormalModelDescriptor = Readonly<{
+  /** 由服务分配的正式模型标识。 */
   id: string
+  /** 服务识别的模型元数据名称。 */
   metaName: string
+  /** 供表达式引用的名称，与显示标签分开。 */
   name: string
+  /** 映射正式模型的数据源名称。 */
   sourceName: string
+  /** 追溯模型绑定的数据源标识。 */
   sourceId: string
+  /** 区分模型读取所采用的数据源类型。 */
   sourceType: string
+  /** 定位记录所用的主键定义。 */
   primaryKey: string
+  /** 标记该模型是否为业务主模型。 */
   businessMain: boolean
+  /** 模型正式字段及其输出和主键约束。 */
   fields: readonly FormalModelField[]
+  /** 保留服务原始记录，便于追溯规范化结果。 */
   raw: Readonly<Record<string, unknown>>
+  /** 将运行时输入映射到数据源参数的规则。 */
   sourceInputBindings?: readonly DataSpaceSourceInputBinding[]
 }>
 

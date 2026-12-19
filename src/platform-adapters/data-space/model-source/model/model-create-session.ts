@@ -18,9 +18,23 @@ type Source = Parameters<NonNullable<SourceReader>['prepare']>[0]
 /** 已核验的正式来源及其模型、字段配置。 */
 type Prepared = Awaited<ReturnType<NonNullable<SourceReader>['prepare']>>
 /** 将拟用注册名与已核验来源匹配的创建候选。 */
-type Candidate = {name: string; prepared: Prepared}
+type Candidate = {
+  /** 在当前设计范围内识别模型、字段或来源的名称。 */
+  name: string;
+  /** 已经核对、可供下一步使用的变更内容。 */
+  prepared: Prepared
+}
 /** 原视图中的暂存目标键和本次准备写入的值。 */
-type Staged = {view: DataView; id: string; values: Readonly<Record<string, unknown>>; snapshot: string}
+type Staged = {
+  /** 持有当前查询与编辑状态的视图实例。 */
+  view: DataView;
+  /** 在本次元数据查询中定位目标记录的键。 */
+  id: string;
+  /** 本次操作涉及的输入值集合。 */
+  values: Readonly<Record<string, unknown>>;
+  /** 保留操作开始时的状态供后续核验。 */
+  snapshot: string
+}
 /** 跟踪候选预览、可提交、保存和未确认状态。 */
 export type ModelCreateStatus = 'idle' | 'previewing' | 'ready' | 'saving' | 'unsubmitted' | 'unknown' | 'readback' | 'different'
 
@@ -28,39 +42,67 @@ export type ModelCreateStatus = 'idle' | 'previewing' | 'ready' | 'saving' | 'un
 export type ModelCreateFlow = {
   /** 已捕获的正式fork身份对应，确认与未知恢复共用，不承载第二份编辑定义。 */
   fork: {sourceModelId:string;modelId:string|null;fieldIds:Array<{from:string;to:string}>;confirmed:boolean}|null
+  /** 区分当前编辑尝试所处的处理阶段。 */
   status: ModelCreateStatus
+  /** 区分同一会话内不同轮次的操作。 */
   generation: number
+  /** 准备本次来源或字段变更的预览。 */
   preview: Candidate | null
+  /** 标记本次修改是否已经进入待保存范围。 */
   staged: Staged[]
+  /** 本次提交前捕获的定义变更，供回读核验。 */
   capture: DataSpaceDefinitionCaptureBatch | null
+  /** 保留提交前逐项计算的签名。 */
   captureSignatures: Array<{view: DataView; ids: string[]; signature: string}> | null
+  /** 按回读记录生成用于比对的签名。 */
   readbackSignatures: Array<{view: DataView; ids: string[]; signature: string}> | null
+  /** 标记本次创建是否仍有未确认的目标。 */
   unresolved: boolean
+  /** 保留核验本次变更所需的目标与预期信息。 */
   verification: Array<{table: string; id: string; result: string}>
 }
 
 /** 创建前核对当前会话并通知原次提交已派发。 */
-export type ModelCreateLifecycle = Readonly<{assertCurrent(): void; onDispatch(): void}>
+export type ModelCreateLifecycle = Readonly<{
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent(): void;
+  /** 记录请求已实际发出，供后续区分未提交与结果未知。 */
+  onDispatch(): void
+}>
 
 /** 持有来源读取能力、目标元数据视图和创建状态。 */
 export type ModelCreateHost = {
+  /** 用于定位模型声明并保留原查询的模型视图。 */
   readonly models: DataView
+  /** 字段声明所依据的数据来源。 */
   readonly fieldSource: DataView
+  /** 本次设计引用的模型字段及其约束。 */
   fields: DataView | undefined
+  /** 保留字段查询的原始上下文。 */
   fieldContext: string
+  /** 保留模型查询的原始上下文。 */
   readonly modelContext: string
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   readonly dataSet: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   readonly targetId: string
+  /** 本次装配可选择的模型来源。 */
   readonly sources: ModelCreateSources
+  /** 本项编辑持有的草稿、提交与核验进度。 */
   flow: ModelCreateFlow
+  /** 跟踪本次编辑的有效期与释放状态。 */
   lifecycle: ModelCreateLifecycle
 }
 
 /** 以目标空间及原数据集装配模型创建依赖。 */
 export type ModelCreateHostInput = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 本次装配可选择的模型来源。 */
   sources: ModelCreateSources
+  /** 跟踪本次编辑的有效期与释放状态。 */
   lifecycle: ModelCreateLifecycle
   /** 宿主同一DataSet内的完整模型目录与所属字段查询模板；省略时沿用设计页正式视图。 */
   views?: Readonly<{models: string; fields: string}>
@@ -556,14 +598,23 @@ export async function modelCreateDiscardLocalChanges(host: ModelCreateHost): Pro
 export type ModelCreateHandle = {
   /** fork身份与字段对应可从getState读取；失败后沿同一verify恢复，不重复创建。 */
   fork(input:Readonly<{modelId:string;name:string;fields:DataView}>):Promise<string>
+  /** 读取当前编辑尝试的进度和核验状态。 */
   getState(): ReturnType<typeof modelCreateGetState>
+  /** 更新草稿中的名称并保留原身份。 */
   setName(name: string): void
+  /** 准备本次来源或字段变更的预览。 */
   preview(source: Source): Promise<void>
+  /** 放弃当前尚未提交的本地修改。 */
   discard(): void
+  /** 仅提交本次编辑捕获的变更，结果不明时保留原尝试。 */
   save(): Promise<string>
+  /** 按当前声明建立数组字段编辑。 */
   createArray(input: ArrayDefinition): Promise<string>
+  /** 核对原提交是否生效，避免重复写入。 */
   verify(): Promise<Readonly<{confirmed: boolean; modelId: string | null}>>
+  /** 确认原写入未生效后结束该次尝试。 */
   abandonNotApplied(): Promise<void>
+  /** 撤回本次未提交的本地修改。 */
   discardLocalChanges(): Promise<string>
 }
 

@@ -7,7 +7,14 @@
 import {withQueryView, type DataRow, type DataView} from '@spark-appworks/spark-data'
 
 /** 只保留本次核对所需的标量，不持有处理人选项或行权限。 */
-export type BugReadback = Readonly<{view: DataView; id: string | number; read: (assertOwner: () => void) => Promise<void>}>
+export type BugReadback = Readonly<{
+  /** 持有当前查询与编辑状态的视图实例。 */
+  view: DataView;
+    /** 用于操作及回读本次原记录的正式行键。 */
+    id: string | number;
+    /** 按原行键回读本次缺陷修改。 */
+    read: (assertOwner: () => void) => Promise<void>
+  }>
 
 /** 保存时固定问题键、查询范围及提交值。弹窗和目录分别提供当次存活检查。 */
 export function captureBugReadback(view: DataView, target: DataRow, sameScope: () => boolean): BugReadback {

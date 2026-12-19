@@ -56,7 +56,9 @@ export function inputScenario(key:string, ids:readonly string[], source=''):stri
 
 /** 场景共用参数与视图专用参数均须在声明解析时检查重名。 */
 type InputContexts = Readonly<{
+  /** 可由多个视图共享的查询上下文。 */
   shared: Readonly<Record<string, DataViewQueryContext>> | undefined
+  /** 按视图区分的查询上下文。 */
   views: Readonly<Record<string, DataViewQueryContext>> | undefined
 }>
 

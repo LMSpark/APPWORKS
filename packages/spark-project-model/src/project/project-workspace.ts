@@ -32,23 +32,38 @@ import {
 /** 按不透明请求scope读写共享场景文件；null仅表示宿主已确认文件不存在。 */
 /** 宿主在任何可能写请求发出前交付的不可变快照身份。 */
 export type ScenarioViewVersionAttempt = Readonly<{
+  /** 定位多个页面可共享的数据场景。 */
   scenarioId: string
+  /** 定位共享场景配置所在的文件资源。 */
   resourceId: string
+  /** 发起原操作时所处的执行域。 */
   scope: string
+  /** 与原文件配对使用的版本编号。 */
   version: number
+  /** 定位工具或场景中指定的文件。 */
   fileName: string
+  /** 对应本次编辑、预览或写入的文件正文。 */
   text: string
 }>
 
 /** 页面可见的快照状态；原文本、scope和owner身份留在工作区。 */
 export type ScenarioViewVersionAttemptStatus = Readonly<{
+  /** 记录历史版本操作的派发与确认进度。 */
   state: 'idle' | 'pending' | 'unknown' | 'confirmed' | 'not-applied'
+  /** 与原文件配对使用的版本编号。 */
   version: number | null
+  /** 定位工具或场景中指定的文件。 */
   fileName: string | null
+  /** 供调用方展示的任务或核验结果。 */
   message: string | null
 }>
 
-/** 资源适配只在可证明本次固定N未应用时抛出。 */
+/**
+ * 资源适配只在可证明本次固定N未应用时抛出。
+ * @property resourceId 定位共享场景配置所在的文件资源。
+ * @property scope 发起原操作时所处的执行域。
+ * @property version 与原文件配对使用的版本编号。
+ */
 export class ScenarioViewVersionNotAppliedError extends Error {
   /** 记录已明确未应用的资源、执行范围和固定快照编号，无法核实结果时不得据此重试。 */
   constructor(readonly resourceId: string, readonly scope: string, readonly version: number,
@@ -62,15 +77,20 @@ export class ScenarioViewVersionNotAppliedError extends Error {
 type ScenarioViewGateway = Readonly<{
   /** 派发前同步保存原捕获；重开仅核验，不恢复权限凭据或自动写入。 */
   submissionJournal?: ScenarioSubmissionJournal
+  /** 读取当前场景访问所用执行域。 */
   readScope: () => string
+  /** 按目标资源读取场景配置正文。 */
   readText: (scenarioId: string) => Promise<string | null>
   /**
    * 写入已加载场景；expectedText 是 ProjectWorkspace 刚捕获并核对的原文，未持久化草稿时为 null。
    * 仅资源适配器明确证明本次提交尚未应用且资源身份匹配时，才可抛 ScenarioViewWriteNotAppliedError；回读失败或超时必须保持未知。
    */
   writeText?: (scenarioId: string, text: string, expectedText?: string | null) => Promise<void>
+  /** 列出指定场景文件的历史版本。 */
   listVersions?: (scenarioId: string) => Promise<PageToolFileVersionSummary[]>
+  /** 按原文件与版本号读取历史内容。 */
   readVersion?: (scenarioId: string, version: number) => Promise<string>
+  /** 为目标场景文件建立历史版本。 */
   createVersion?: (command: ScenarioViewVersionCreateCommand) => Promise<PageToolFileVersionSummary>
 }>
 /**
@@ -91,21 +111,52 @@ export type ScenarioViewVersionCreateCommand = Readonly<{
   assertDispatchCurrent?: () => void
 }>
 /** 读取明确场景文件，强制重载不得覆盖dirty。 */
-type ScenarioViewLoadCommand = Readonly<{ scenarioId: string; forceReload?: boolean }>
+type ScenarioViewLoadCommand = Readonly<{
+  /** 定位多个页面可共享的数据场景。 */
+  scenarioId: string;
+  /** 是否忽略已加载内容重新读取。 */
+  forceReload?: boolean
+}>
 /** 用户显式新建的单场景合法文本，远端必须确认不存在。 */
-type ScenarioViewCreateCommand = Readonly<{ scenarioId: string; text: string; assertCurrent?: () => void }>
+type ScenarioViewCreateCommand = Readonly<{
+  /** 定位多个页面可共享的数据场景。 */
+  scenarioId: string;
+  /** 对应本次编辑、预览或写入的文件正文。 */
+  text: string;
+  /** 检查调用仍属于原实例和执行域，失效即中止。 */
+  assertCurrent?: () => void
+}>
 /** 保存已持有场景owner，写前比较基线并写后真实读回。 */
-type ScenarioViewSaveCommand = Readonly<{ scenarioId: string; assertCurrent?: () => void
+type ScenarioViewSaveCommand = Readonly<{
+  /** 定位多个页面可共享的数据场景。 */
+  scenarioId: string;
+  /** 检查调用仍属于原实例和执行域，失效即中止。 */
+  assertCurrent?: () => void
+  /** 记录派发前捕获的场景提交信息。 */
   onAttempt?: (attempt: Readonly<{version: number; fileName: string}>) => void
+  /** 派发写入前复核场景、调用和执行域。 */
   assertDispatchCurrent?: () => void }>
 /** 接纳已展示的远端原文；异步读取前后核对调用方，失效时保留本地文件。 */
-type ScenarioViewAdoptCommand = Readonly<{ scenarioId: string; expectedRevision: number; previewText: string | null; assertCurrent?: () => void
+type ScenarioViewAdoptCommand = Readonly<{
+  /** 定位多个页面可共享的数据场景。 */
+  scenarioId: string;
+  /** 采纳预览前应匹配的本地修订号。 */
+  expectedRevision: number;
+  /** 已供核对的远端场景正文。 */
+  previewText: string | null;
+  /** 检查调用仍属于原实例和执行域，失效即中止。 */
+  assertCurrent?: () => void
   /** 远端原文、格式、作用域与修订均确认后，紧邻替换同步执行；用于取消明确批准的原生视图修改。失败时不接纳远端。 */
   beforeApply?: () => void
 }>
 
 /** 场景编号快照操作，版本为非负安全整数，不是工具发布VersionId。 */
-type ScenarioViewVersionCommand = Readonly<{ scenarioId: string; version: number }>
+type ScenarioViewVersionCommand = Readonly<{
+  /** 定位多个页面可共享的数据场景。 */
+  scenarioId: string;
+  /** 与原文件配对使用的版本编号。 */
+  version: number
+}>
 /** 版本操作捕获的场景owner、请求scope和工作文本基线。 */
 type ScenarioViewVersionContext = Readonly<{ scenarioId: string; scope: string; file: ScenarioViewFile; text: string; revision: number; key: string }>
 type ScenarioVersionAttemptRecord = Readonly<{
@@ -232,6 +283,7 @@ constructor(options: ProjectWorkspaceOptions) {
     this.scenarioFiles.clear(); this.scenarioLoads.clear()
   }
 
+  /** 按场景标识取得已载入的共享配置文件。 */
   public getScenarioViews(scenarioId: string): ScenarioViewFile | null {
     this.currentScenarioScope()
     return this.scenarioFiles.get(this.requireScenarioId(scenarioId)) ?? null
@@ -243,6 +295,7 @@ constructor(options: ProjectWorkspaceOptions) {
     return file !== null && file.saveStatus === 'unknown' && this.recoveredScenarioSubmissions.has(file)
   }
 
+  /** 装载共享场景的视图与关系配置。 */
   public async loadScenarioViews(command: ScenarioViewLoadCommand): Promise<ScenarioViewFile> {
     const scenarioId = this.requireScenarioId(command.scenarioId)
     const scope = this.currentScenarioScope()
@@ -269,6 +322,7 @@ constructor(options: ProjectWorkspaceOptions) {
     return file
   }
 
+  /** 为指定场景建立初始配置文件。 */
   public async createScenarioViews(command: ScenarioViewCreateCommand): Promise<ScenarioViewFile> {
     const scenarioId = this.requireScenarioId(command.scenarioId)
     const scope = this.currentScenarioScope()
@@ -312,6 +366,7 @@ constructor(options: ProjectWorkspaceOptions) {
         .some(table => table.viewList.some(view => view.hasUnconfirmedSave || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()))).map(([id]) => id)))]
   }
 
+  /** 提交当前共享场景的配置修改。 */
   public async saveScenarioViews(command: ScenarioViewSaveCommand): Promise<void> {
     const scenarioId = this.requireScenarioId(command.scenarioId)
     const scope = this.currentScenarioScope()
@@ -369,6 +424,7 @@ constructor(options: ProjectWorkspaceOptions) {
     }
   }
 
+  /** 核对上次提交的场景内容是否已落地。 */
   public async verifyScenarioViews(command: ScenarioViewSaveCommand): Promise<'confirmed'> {
     const scenarioId = this.requireScenarioId(command.scenarioId)
     const scope = this.currentScenarioScope()
@@ -393,6 +449,7 @@ constructor(options: ProjectWorkspaceOptions) {
     throw new Error('SCENARIO_VIEW_CONFLICT: 远端与提交文本及写前基线均不一致')
   }
 
+  /** 仅读取远端内容供采纳前比较。 */
   public async previewScenarioViewsRemote(command: ScenarioViewSaveCommand): Promise<string | null> {
     const scenarioId = this.requireScenarioId(command.scenarioId)
     const scope = this.currentScenarioScope()
@@ -402,6 +459,7 @@ constructor(options: ProjectWorkspaceOptions) {
     return remote
   }
 
+  /** 核对修订后采用预览过的远端配置。 */
   public async adoptScenarioViews(command: ScenarioViewAdoptCommand): Promise<void> {
     const scenarioId = this.requireScenarioId(command.scenarioId)
     const scope = this.currentScenarioScope()
@@ -643,6 +701,7 @@ constructor(options: ProjectWorkspaceOptions) {
     if (this.currentScenarioScope() !== scope) throw new Error('SCENARIO_VIEW_SCOPE_STALE: 场景文件所属请求代次已失效')
   }
 
+  /** 读取当前设计会话选中的页面工具。 */
   public getActivePageTool(): PageTool | null { return this.project.getActivePage() }
 
   /** 只读远端正式蓝图，不覆盖本地策划草稿或活动页。 */
@@ -656,6 +715,7 @@ ingestBlueprintTree(
     })
   }
 
+/** 向工作区报告指定工具的文件变化。 */
 notifyPageFileChanged(
     pageId: string,
     filename: PageToolFileName | '__created' | '__deleted' | '__bulk',
@@ -667,18 +727,21 @@ notifyPageFileChanged(
     this.project.markPageFileChanged(pageId, filename)
   }
 
+/** 检查指定目标能否内嵌打开。 */
 probeLink(url: string): Promise<{ embeddable: boolean; reason: string }> {
     const probe = this.blueprintGateway.probeLink
     if (!probe) throw new Error('当前平台未提供蓝图 probeLink 能力')
     return probe(url)
   }
 
+/** 列出允许引用的项目摘要。 */
 async listReferenceProjects(): Promise<ProjectSummary[]> {
     return this.requireProjectReferenceClient().listProjects({
       excludeProjectId: this.project.projectId,
     })
   }
 
+/** 列出目标项目内可引用的页面。 */
 async listReferenceProjectPages(projectId: string): Promise<ProjectPageReference[]> {
     return this.requireProjectReferenceClient().listProjectPages(projectId)
   }

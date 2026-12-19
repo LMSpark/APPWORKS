@@ -12,17 +12,29 @@ import type { DesignSessionState } from './design-session-state'
 
 /** 提供接口信息读取前所需的原域与待提交编辑检查。 */
 export type DesignSessionApiInfoHost = Readonly<{
+  /** 核对当前对象仍由发起操作的实例持有。 */
   assertOwner(): void
+  /** 继续设计操作前检查尚未处理的元数据变更。 */
   assertMetadataClean(): void
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 承载设计元数据的空间，独立于被设计的目标空间。 */
   metadataDataSet: SparkData.DataSet
+  /** 各设计委托共享的会话状态，记录当前目标和编辑进度。 */
   state: DesignSessionState
+  /** 检查模型是否仍有待处理的修改。 */
   hasPendingModelEdits(): boolean
+  /** 检查字段编辑是否尚未结束。 */
   hasPendingFieldEdits(): boolean
+  /** 检查来源输入是否仍有未确认变更。 */
   hasPendingSourceInputs(): boolean
+  /** 检查是否仍有模型创建等待确认。 */
   hasPendingModelCreate(): boolean
+  /** 检查是否仍有模型来源编辑尚未确认。 */
   hasPendingModelSourceEdits(): boolean
+  /** 检查是否仍有模型删除等待处理。 */
   hasPendingModelRemovals(): boolean
+  /** 按正式标识定位当前模型记录。 */
   readModel(input: PageDataSpaceViewModelInput): Promise<DesignSessionFormalModel>
 }>
 

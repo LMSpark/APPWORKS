@@ -9,9 +9,23 @@ import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {FLOW_DESIGN_SCENARIO_ID,assertFlowDesignTarget} from './flow-design-client'
 
 /** 按正式模型及导航解析出的设计文件路径和应用标识。 */
-export type FlowDesignFileContext=Readonly<{customPath:string;applicationId:string}>
+export type FlowDesignFileContext=Readonly<{
+  /** 服务声明的自定义资源路径。 */
+  customPath:string;
+  /** 定位本次操作所属应用的正式标识。 */
+  applicationId:string
+}>
 /** 解析文件位置使用的页面实例、模型键、可选原模型行与范围检查。 */
-export type ResolveFlowDesignFileContextCommand=Readonly<{runtime:PageRuntime;flowModelId:string;modelRow?:Record<string,unknown>;assertCurrent?:()=>void}>
+export type ResolveFlowDesignFileContextCommand=Readonly<{
+  /** 本次实例用于装配视图或执行数据操作的运行环境。 */
+  runtime:PageRuntime;
+  /** 流程实例或节点所属的流程模型标识。 */
+  flowModelId:string;
+    /** 流程设计所依据的正式模型行。 */
+    modelRow?:Record<string,unknown>;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent?:()=>void
+}>
 /** 当前唯一正式模型行的指定定位字段，不接纳外部副本或编辑覆盖。 */
 export function captureFlowDesignModel(dataSet:DataSet,flowModelId:string,viewId='default'){
  const id=assertFlowDesignTarget({flowModelId}),view=dataSet.getView('WFM_FLOW_MODLE',viewId)

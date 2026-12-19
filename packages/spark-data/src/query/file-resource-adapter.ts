@@ -14,13 +14,22 @@ import {recordConfirmedFileDeletion} from '../core/save-recovery-evidence'
 
 /** 文件正式定位键、来源字段及可选的历史操作互斥范围。 */
 export type FileResourceTarget=Readonly<{
+  /** 区分文件资源目标的稳定键。 */
   key:string
+  /** 解析文件位置时所需的目标字段。 */
   fields:Readonly<DataRow>
   /** 声明同一资源内需要互斥的新删除与快照创建范围，随原目标冻结。 */
   historyScope?:string
 }>
 /** 文件正文和版本基线，可携带本次读取的附加字段。 */
-export type FileResourceSnapshot=Readonly<{text:string;revision:string|null;fields?:Readonly<DataRow>}>
+export type FileResourceSnapshot=Readonly<{
+  /** 本次读取的文件正文。 */
+  text:string;
+  /** 用于检测并发变更的原内容版本。 */
+  revision:string|null;
+  /** 随本次快照返回的文件属性。 */
+  fields?:Readonly<DataRow>
+}>
 /**
  * 只确认已回读到本次目标状态；null目标表示删除，空文本仍是文件内容。
  * false仅表示尚未确认，不能据旧基线或暂时缺失推断未应用。
@@ -30,19 +39,32 @@ export function isFileResourceReadbackConfirmed(expectedText:string|null,snapsho
   return expectedText===null?snapshot===null:snapshot?.text===expectedText
 }
 /** 一次历史操作定位的版本与文件名称。 */
-export type FileResourceHistoryAttempt=Readonly<{version:string|number;fileName:string}>
+export type FileResourceHistoryAttempt=Readonly<{
+  /** 定位本次操作关联的版本。 */
+  version:string|number;
+  /** 定位版本记录所属的文件。 */
+  fileName:string
+}>
 /** 登记原编号仍用回调，支持异步准备的传输在实际写入前调用其派发校验。 */
-type FileResourceHistoryCapture = ((attempt: FileResourceHistoryAttempt) => void) & Readonly<{assertDispatchCurrent(): void}>
+type FileResourceHistoryCapture = ((attempt: FileResourceHistoryAttempt) => void) & Readonly<{
+  /** 发出请求前再次核对目标与执行域仍有效。 */
+  assertDispatchCurrent(): void
+}>
 /** 由宿主注入的文件读写、结果核验与可选历史操作能力。 */
 export type FileResourceTransport=Readonly<{
+  /** 按目标键读取文件快照，缺失时返回空值。 */
   read(target:FileResourceTarget):Promise<FileResourceSnapshot|null>
+  /** 携带原始快照基线写入文件内容。 */
   write(input:Readonly<{target:FileResourceTarget;text:string;baseline:FileResourceSnapshot|null}>):Promise<void>
+  /** 按捕获的目标和基线移除文件。 */
   remove?(input:Readonly<{target:FileResourceTarget;baseline:FileResourceSnapshot}>):Promise<void>
   /** 投影已确认的工作文件结果；必须是同步、幂等的本地状态通知，不执行第二次保存。 */
   onWriteConfirmed?(target:FileResourceTarget,text:string,baseline:FileResourceSnapshot|null):void
+  /** 判断已发出的操作是否仍待核验。 */
   isUnknown(error:unknown):boolean
   /** 仅供已确认目标、operation、baseline 与text相同的working replacement显式补偿；缺省代表禁止重试。 */
   retryEquivalentWrite?(input:Readonly<{target:FileResourceTarget;text:string;baseline:FileResourceSnapshot}>):Promise<void>
+  /** 与当前文件关联的历史版本能力。 */
   history?:Readonly<{
     assertCanCreate?(target:FileResourceTarget):void|Promise<void>
     /** 仅来源明确拒绝或传输证实零派发时作未应用结算；其他已登记尝试保留未知。 */
@@ -55,8 +77,11 @@ export type FileResourceTransport=Readonly<{
 }>
 /** 文件视图的资源标识、正文与版本字段、目标解析及操作约束。 */
 export type BindFileResourceAdapterOptions=Readonly<{
+  /** 定位正式资源的标识，独立于场景内表名。 */
   resourceId:string
+  /** 承载文件正文的视图列名。 */
   contentField:string
+  /** 承载文件版本基线的视图列名。 */
   revisionField?:string
   /** 由资源适配器按目标限制写入；用于只读快照及本地工具草稿冲突。 */
   canWrite?(target:FileResourceTarget):boolean
@@ -64,15 +89,22 @@ export type BindFileResourceAdapterOptions=Readonly<{
   canCreate?(target:FileResourceTarget):boolean
   /** 删除与内容写入分开授权；目录资源可只允许删除而不允许改正文。 */
   canDelete?(target:FileResourceTarget):boolean
+  /** 从调用视图解析本次文件目标。 */
   target(view:DataView):FileResourceTarget
+  /** 执行本资源读写的传输实现。 */
   transport:FileResourceTransport
+  /** 继续处理前核对执行域与请求仍然有效，失效即中止。 */
   assertCurrent?(target?:FileResourceTarget):void
 }>
 /** 只读目录的来源标识、目标定位、完整名称列举及有效性检查。 */
 export type BindFileDirectoryQueryAdapterOptions=Readonly<{
+  /** 定位正式资源的标识，独立于场景内表名。 */
   resourceId:string
+  /** 从当前视图确定待列出的目录。 */
   target(view:DataView):Readonly<{key:string;fields:Readonly<DataRow>}>
+  /** 按已解析的目录目标列出文件。 */
   list(target:Readonly<{key:string;fields:Readonly<DataRow>}>):Promise<readonly string[]>
+  /** 继续处理前核对执行域与请求仍然有效，失效即中止。 */
   assertCurrent?():void
 }>
 

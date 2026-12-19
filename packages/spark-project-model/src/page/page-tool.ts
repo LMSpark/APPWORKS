@@ -11,22 +11,59 @@ import {parseRuleText, serializeRuleTree} from './page-file'
 import {PAGE_TOOL_FILE_NAMES, type PageToolFileName} from './page-file'
 
 /** 创建独立页面工具的稳定 pageId；不包含蓝图节点身份或运行数据。 */
-export type PageToolOptions=Readonly<{pageId:string}>
+export type PageToolOptions=Readonly<{
+  /** 定位页面工具及其文件的标识，独立于调用实例。 */
+  pageId:string
+}>
 /** 三文件编译输出，供一次页面调用物化；场景视图配置由场景文件独立提供。 */
-export type PageToolDefinition=Readonly<{pageId:string;rule:SparkNode[];script:string|undefined;css:string|undefined}>
+export type PageToolDefinition=Readonly<{
+  /** 定位页面工具及其文件的标识，独立于调用实例。 */
+  pageId:string;
+  /** 描述组件、绑定和动作的规则树。 */
+  rule:SparkNode[];
+  /** 仅编排该工具所需的业务逻辑。 */
+  script:string|undefined;
+  /** 当前工具的样式文本。 */
+  css:string|undefined
+}>
 /** 绑定一个文件视图时注入的宿主有效性检查与编辑通知，写入前仍核对原行和字段许可。 */
-export type PageToolFileBindingOptions=Readonly<{assertCurrent?:()=>void;onChanged?:()=>void}>
+export type PageToolFileBindingOptions=Readonly<{
+  /** 检查调用仍属于原实例和执行域，失效即中止。 */
+  assertCurrent?:()=>void;
+  /** 文件内容变化后通知绑定方。 */
+  onChanged?:()=>void
+}>
 type FileBinding=Readonly<{view:DataView;signature:string;source:symbol;assertCurrent:()=>void;onChanged:()=>void}>
 /** 脚本或样式的只读访问面，文本和未保存状态取自同一工具文件。 */
-type PageTextProjection=Readonly<{readonly text:string;readonly isDirty:boolean;getText():string}>
+type PageTextProjection=Readonly<{
+  /** 对应本次编辑、预览或写入的文件正文。 */
+  readonly text:string;
+  /** 检查当前内容是否含尚未确认的修改。 */
+  readonly isDirty:boolean;
+  /** 取得当前编辑版本的完整文本。 */
+  getText():string
+}>
 /** 规则文件的只读节点投影，提供根、子节点、树和对应文件的编辑状态。 */
-type PageRuleProjection=Readonly<{readonly root:SparkNode;readonly children:SparkNode[];readonly isDirty:boolean;getTree():SparkNodeTreeModel}>
+type PageRuleProjection=Readonly<{
+  /** 规则树的根节点。 */
+  readonly root:SparkNode;
+  /** 规则树根节点下的直接组件。 */
+  readonly children:SparkNode[];
+  /** 检查当前内容是否含尚未确认的修改。 */
+  readonly isDirty:boolean;
+  /** 读取当前页面的组件规则树。 */
+  getTree():SparkNodeTreeModel
+}>
 
 /** 页面工具只投影正文；编辑状态与提交状态均由正式 ProjectToolFile DataView 持有。 */
 export class PageTool{
+  /** 定位页面工具及其文件的标识，独立于调用实例。 */
   readonly pageId:string
+  /** 页面工具的组件规则投影。 */
   readonly rule:PageRuleProjection
+  /** 页面工具的编排脚本文本投影。 */
   readonly script:PageTextProjection
+  /** 当前工具按实例加载的样式内容。 */
   readonly style:PageTextProjection
   readonly #projections=new Map<PageToolFileName,string>()
   readonly #unreadableProjections=new Set<PageToolFileName>()
@@ -53,8 +90,11 @@ export class PageTool{
     this.style=this.createTextProjection('style.css')
   }
 
+  /** 检查本次调用所需内容是否已装入。 */
   get isLoaded():boolean{return this.#loaded}
+  /** 将工具标记为已完成加载。 */
   markLoaded():void{this.#loaded=true}
+  /** 撤销当前工具的加载标记。 */
   markUnloaded():void{this.#loaded=false}
 
   /** 装载只读投影文本；绑定视图时所有读取仍以 DataView 当前行及编辑覆盖为准。 */
@@ -116,6 +156,7 @@ export class PageTool{
     this.#ruleProjection=undefined
   }
 
+  /** 按文件名取得对应的工具内容。 */
   getFileText(name:PageToolFileName):string{
     const binding=this.#bindings.get(name)
     if(binding!==undefined){
@@ -191,7 +232,9 @@ export class PageTool{
     }
   }
 
+  /** 仅列出有本地修改的文件。 */
   getDirtyFileNames():PageToolFileName[]{return PAGE_TOOL_FILE_NAMES.filter(name=>this.isFileDirty(name))}
+  /** 检查指定文件是否有待保存修改。 */
   isFileDirty(name:PageToolFileName):boolean{
     const binding=this.#bindings.get(name)
     if(binding===undefined)return false
@@ -200,8 +243,10 @@ export class PageTool{
     return binding.view.hasUnconfirmedSave||binding.view.hasEditingChanges(located.id)
       ||binding.view.dirtyTracking.hasPendingChanges(located.id)
   }
+  /** 检查当前内容是否含尚未确认的修改。 */
   isDirty():boolean{return this.getDirtyFileNames().length>0}
 
+  /** 当前工具持有的组件节点树。 */
   get nodeTree():SparkNodeTreeModel{return this.getNodeTree()}
   /** 返回从 DataView 当前文本解析的独立快照；修改快照不会改写视图。 */
   getNodeTree():SparkNodeTreeModel{

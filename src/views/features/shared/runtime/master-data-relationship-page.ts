@@ -13,13 +13,19 @@ type RelationQueryRow = RelationQueryResult['rows'][number]
 
 /** 按当前分页、正式主键与业务范围核对关系行的输入。 */
 type RelationPageCheck = Readonly<{
+  /** 持有当前查询与编辑状态的视图实例。 */
   view: Pick<DataView, 'page' | 'pageSize'>
   /** 正式投影未声明主键时传 null，仅核对本次结果范围。 */
   primaryKey: string | null
+  /** 提供本次关系核对所需的查询结果。 */
   result: RelationQueryResult
+  /** 展示本次操作对象的标题。 */
   title: string
+  /** 核对原关系归属所需的字段。 */
   scopeFields: readonly string[]
+  /** 检查实际记录是否属于预期范围。 */
   matchesScope: (row: RelationQueryRow) => boolean
+  /** 遇到不匹配的记录时显示的原因。 */
   invalidRowMessage: string
 }>
 

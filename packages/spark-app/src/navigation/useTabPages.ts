@@ -11,21 +11,34 @@ import { SYSTEM_PAGE_NAVIGATION_ID_QUERY, type RuntimeNavigationItem } from './r
 
 /** 一个已打开页面的标签投影；工具实例用 instanceId 定位，fullPath 保留调用参数。 */
 export type TabPage = {
+  /** 在标签页集合中区分独立打开项的标识。 */
   id: string
+  /** 页面在所属执行域内的路由路径。 */
   path: string
+  /** 应用壳展示入口或页面时使用的标题。 */
   title: string
+  /** 应用壳展示时使用的图标。 */
   icon?: string
+  /** 匹配路由登记的名称。 */
   name?: string
+  /** 用于区分运行实例的组件名称。 */
   runtimeName?: string
+  /** 标明该标签页关联的系统页面。 */
   systemPage?: boolean
+  /** 本次路由或页面实际所属的应用标识。 */
   projectId?: string
+  /** 是否允许用户关闭当前标签页。 */
   closable: boolean
+  /** 含本次路由查询参数的完整地址。 */
   fullPath: string
 }
 /** 单页或多标签显示方式；切换模式仍遵守实例脏状态检查。 */
 export type PageMode = 'single' | 'multi'
 /** 标签导航入口配置；注入的导航必须等待完成，失败不得释放原实例。 */
-export type UseTabPagesOptions = { navigate?: (fullPath: string) => Promise<void> | void }
+export type UseTabPagesOptions = {
+  /** 把标签页切换交给宿主导航。 */
+  navigate?: (fullPath: string) => Promise<void> | void
+}
 const tabs = ref<TabPage[]>([])
 const activeTab = ref('')
 const mode = ref<PageMode>('multi')

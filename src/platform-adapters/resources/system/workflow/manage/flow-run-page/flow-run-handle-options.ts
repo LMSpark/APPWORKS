@@ -7,7 +7,16 @@
 import {isRecord} from '@spark-appworks/spark-utils'
 
 /** 办理选项返回的节点标识、标题、方向和退回标志。 */
-export type FlowRunHandleNodeOption = Readonly<{id: string; title: string; direction?: string; isTurnBack?: boolean}>
+export type FlowRunHandleNodeOption = Readonly<{
+  /** 在所属资源内定位本次操作的原始记录。 */
+  id: string;
+  /** 供页面展示的业务标题。 */
+  title: string;
+  /** 标记所选节点的流程流转方向。 */
+  direction?: string;
+  /** 标明该办理选项是否为退回节点。 */
+  isTurnBack?: boolean
+}>
 
 function normalizeText(value: unknown): string {
   return String(value ?? '').trim()

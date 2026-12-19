@@ -18,9 +18,13 @@ export type PageToolFileName = typeof PAGE_TOOL_FILE_NAMES[number]
 
 /** One formal page-file read, optionally pinned to a publication reference. */
 export type PageFileReadCommand = Readonly<{
+  /** 指定读取的页面文件版本。 */
   versionId?: string
+  /** 标识蓝图所属应用，区别于页面与节点标识。 */
   projectId: string
+  /** 定位页面工具及其文件的标识，独立于调用实例。 */
   pageId: string
+  /** 定位工具或场景中指定的文件。 */
   fileName: PageToolFileName
 }>
 
@@ -29,8 +33,11 @@ export type PageFileReader = (command: PageFileReadCommand) => Promise<string>
 
 /** N__filename快照摘要；缺少修改时间为null，编号不代表发布引用。 */
 export type PageToolFileVersionSummary = {
+  /** 与原文件配对使用的版本编号。 */
   version: number
+  /** 定位工具或场景中指定的文件。 */
   fileName: string
+  /** 文件版本最后更新的时间。 */
   lastModified: number | null
 }
 

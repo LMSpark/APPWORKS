@@ -146,9 +146,13 @@ function verifyReadback(original:OriginalSave,savedId:RecordKey):void{
 
 /** 提供树上下文、选中节点和存活检查，限定单条节点提交后的原目标回读。 */
 type BlueprintNodeScopeInput = Readonly<{
+  /** 提供本次读取与编辑所需的蓝图树上下文。 */
   context: () => BlueprintTreeContext | undefined
+  /** 标识当前入口是否仍处于活动状态。 */
   active: () => boolean
+  /** 当前选中的节点标识，切换节点后按新值重新定位。 */
   selectedNodeId: Readonly<Ref<string>>
+  /** 检查异步操作所属的页面调用是否仍然有效。 */
   isLive: (context: BlueprintTreeContext, nodeId: string) => boolean
 }>
 

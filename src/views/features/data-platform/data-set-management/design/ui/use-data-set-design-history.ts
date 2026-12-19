@@ -11,7 +11,10 @@ import {prepareScenarioDefinitionSave} from '@/services/project/scenario-definit
 import type {DataSetDesignState} from './use-data-set-design-state'
 
 /** 历史簇输入：共享页面状态。 */
-export type DataSetDesignHistoryOptions = Readonly<{state: DataSetDesignState}>
+export type DataSetDesignHistoryOptions = Readonly<{
+  /** 本次设计会话持有的选择与编辑状态。 */
+  state: DataSetDesignState
+}>
 
 const DEFINITION_CHANGE_EVENTS = ['rowsChanged', 'configChanged', 'requestStateChanged', 'mutatingChanged', 'cleared',
   'editingChanged', 'editingFieldChanged', 'editingDiscarded'] as const
@@ -100,8 +103,22 @@ export function useDataSetDesignHistory(options: DataSetDesignHistoryOptions) {
     changed()
   }
   return {
-    historyView, historyDefinitionViews, historyDraftDirty, historyCanCreate,
-    restoreHistoryDraft, saveHistoryDraft, undoHistoryDraft, redoHistoryDraft,
+    /** 提供已保存版本的视图。 */
+    historyView,
+      /** 供版本检查使用的定义视图。 */
+      historyDefinitionViews,
+      /** 历史草稿是否偏离原始内容。 */
+      historyDraftDirty,
+      /** 是否允许为当前配置建立新版本。 */
+      historyCanCreate,
+    /** 采用指定版本恢复本地编辑内容。 */
+    restoreHistoryDraft,
+      /** 保存已核对的历史版本草稿。 */
+      saveHistoryDraft,
+      /** 撤回最近一次版本草稿编辑。 */
+      undoHistoryDraft,
+      /** 重做最近撤销的版本草稿修改。 */
+      redoHistoryDraft,
   }
 }
 

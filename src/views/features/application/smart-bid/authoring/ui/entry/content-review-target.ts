@@ -28,7 +28,14 @@ import {bindPublishedPageRuntime,matchesPublishedPageBinding,type PublishedPageE
 
 
 /** 从发布会话取得业务项目、场景及有效性检查。 */
-type Scope=Readonly<{projectId:string;scenarioId:string;assertCurrent:()=>void}>
+type Scope=Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
+  scenarioId:string;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 
 /** 正式导航绑定和会话固定后，才在实例池所建运行时装配审定数据来源。 */
 export function preparePublishedContentReviewCall(route:ContentAuthoringRoute,entry:PublishedPageEntry,
@@ -48,7 +55,21 @@ export function preparePublishedContentSubmissionCall(route:ContentAuthoringRout
    sources:createSources(runtime,scope)})))
 }
 
-/** 给递交脚本提供原办理、截止核对与装封等业务来源。 */
+/**
+ * 给递交脚本提供原办理、截止核对与装封等业务来源。
+ * @property assertCurrent 在采用结果或发起下一步前核对原调用仍有效，失效即中止。
+ * @property readDeadline 读取本次递交适用的时限。
+ * @property readPackageSelection 按选择记录取得交付包清单。
+ * @property paperEvidence 本次纸质交付所需的证明材料。
+ * @property readPaperPackingSelection 获取纸质封装范围与份本选择。
+ * @property readPackageRelease 核对原交付包的放行记录。
+ * @property readSubmissionPreparation 读取当前递交前的准备记录。
+ * @property readSignatureSelection 按原选择定位待签署材料。
+ * @property readOriginalSignatureSelection 读取原签署请求指定的材料与位置。
+ * @property readFreezeSelection 取得冻结时明确选定的对象范围。
+ * @property readPackingSelection 获取本次装包操作选定的成员。
+ * @property submitAction 提交本轮已经核验的业务动作。
+ */
 type SubmissionSources=NonNullable<Parameters<typeof createContentSubmissionScriptHost>[2]>
 
 /** 页14从本次运行实例回读原截止记录，正式证据齐备后才计算截止组合。 */
@@ -68,7 +89,14 @@ export function preparePublishedBidFindingsCall(route:ContentAuthoringRoute,entr
 }
 
 /** 将模型运行时及根类型限定在本次有效调用中。 */
-type RootBinding<ClassModel>=Readonly<{classModel:ClassModel;rootKind:string;assertCurrent:()=>void}>
+type RootBinding<ClassModel>=Readonly<{
+  /** 用于解析本次调用约束的正式模型。 */
+  classModel:ClassModel;
+  /** 决定从哪类根模型进入业务对象。 */
+  rootKind:string;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 
 /** 原模型实例或根类型变更时，目录和已读取的指南同时失效。 */
 function captureModelRoot<Model>(scope:Scope,root:RootBinding<Model>){
@@ -153,7 +181,10 @@ export function preparePublishedResourceAllocationCall(route:ContentAuthoringRou
 type ResponseHost=Parameters<typeof createBidResponseScriptHost>
 /** 由宿主提供响应上下文和来源，场景身份另取发布入口。 */
 type ResponseBinding=Readonly<{
-  context:Omit<ResponseHost[1],'scenarioId'>;sources:ResponseHost[2]
+  /** 保留当前操作所对应的执行范围与输入。 */
+  context:Omit<ResponseHost[1],'scenarioId'>;
+    /** 追溯本轮判断所引用的业务来源。 */
+    sources:ResponseHost[2]
  }>
 
 /** 页10绑定已发布项目及本轮响应范围，原证据由同一实例读取。 */
@@ -173,7 +204,14 @@ export function preparePublishedBidResponseCall(route:ContentAuthoringRoute,entr
 }
 
 /** 把业务选项与原项目及其失效检查共同传给发布页。 */
-type PublishedScopeBinding<Options>=Readonly<{projectId:string;options:Options;assertCurrent:()=>void}>
+type PublishedScopeBinding<Options>=Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 限定本次读取或业务操作采用的选项。 */
+    options:Options;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 
 /** 页08原移交与签收按本轮正式绑定的标段和阶段读取。 */
 export function preparePublishedBidHandoffCall(route:ContentAuthoringRoute,entry:PublishedPageEntry,
@@ -211,7 +249,12 @@ function preparePublishedTenderScopeCall<Options,Host>(
 /** 企业入口只沿用当前场景和会话检查，不接收业务项目键。 */
 type EnterpriseScope=Omit<Scope,'projectId'>
 /** 从当前有效绑定取得正式企业身份，切换后重新核验。 */
-type EnterpriseBinding=Readonly<{enterpriseId:string;assertCurrent:()=>void}>
+type EnterpriseBinding=Readonly<{
+  /** 定位目标企业的正式标识，不能由企业名称推断。 */
+  enterpriseId:string;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 
 /** 页04从企业级发布实例取得委托企业。 */
 export function preparePublishedAuthorityGrantCall(route:ContentAuthoringRoute,entry:PublishedPageEntry,

@@ -8,8 +8,11 @@ import {withQueryView, type DataView, type DataSetSaveChangesViewResult} from '@
 
 /** 只捕获该次登记的标量字段，新增与撤销分别按回执映射和原登记键定位。 */
 export type RegistrationProof = Readonly<{
+  /** 用于操作及回读本次原记录的正式行键。 */
   id: string | number
+  /** 保留原登记查询的身份和访问范围。 */
   context: DataView['queryContext']
+  /** 限定当前配置或核验所涉及的字段。 */
   fields: Readonly<{sys_id: unknown; db_id: unknown; table_id: unknown; data_id: unknown; status: 0 | 1}>
 }>
 

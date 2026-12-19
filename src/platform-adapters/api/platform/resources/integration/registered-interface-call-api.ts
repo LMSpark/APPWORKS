@@ -9,17 +9,25 @@ import {LowcodeClient} from '../../../core/lowcode-client'
 
 /** 指定登记的服务提供方、接口、表单、输入值及结果筛选的调用描述。 */
 export type RegisteredInterfaceCallRequest = Readonly<{
+  /** 标明正式登记接口的提供方。 */
   provider: string
+  /** 服务登记并用于定位对象的名称。 */
   name: string
+  /** 为真时以 FormData 发送参数，否则通过普通请求体提交。 */
   form: boolean
+  /** 按调用参数名传递的实际输入。 */
   values: Readonly<Record<string, unknown>>
+  /** 限定本次调用需要取得的结果范围。 */
   resultFilter: string
 }>
 
 /** 本次登记接口请求、传输头和进入派发前的检查函数。 */
 type CallOptions = Readonly<{
+  /** 本次正式接口调用的请求声明。 */
   request: RegisteredInterfaceCallRequest
+  /** 传给本次调用的请求头。 */
   headers: Readonly<Record<string, string>>
+  /** 在发送前最后核对调用上下文。 */
   beforeDispatch(): void
 }>
 
@@ -45,6 +53,7 @@ export class RegisteredInterfaceCallApi {
     }
   }
 
+  /** 按登记合同执行当前接口请求。 */
   call(options: CallOptions): Promise<unknown> {
     const {provider, name, form, values, resultFilter} = options.request
     let data: unknown = {qy_client_param: values, [resultFilterField]: resultFilter}

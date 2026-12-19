@@ -8,6 +8,7 @@ export const FLOW_DESIGN_SCENARIO_ID = '6E462C4A39EE0D96F4D1A28FFE887C89'
 
 /** 打开设计目标所需的流程模型键及可选的宿主有效性检查。 */
 export type FlowDesignClientOptions = Readonly<{
+  /** 流程实例或节点所属的流程模型标识。 */
   flowModelId: string
   /** 检查本次原目标及运行实例；失效时抛错中止后续读取或保存。 */
   assertCurrent?: () => void

@@ -13,10 +13,15 @@ import {isTreeReadback, TreeDraftReadback} from '../request/tree-draft-readback'
 
 /** 原行键、来源校验与尚未应用的编辑或删除意图。 */
 type DetachedCreateDraft = Readonly<{
+  /** 在本次操作范围内关联原行的键。 */
   id: string | number
+  /** 定位本次刷新所对应的查询范围。 */
   refreshIdentity: string
+  /** 供新增草稿重新定位的原回读依据。 */
   readback?: DataViewQuerySaveCapture['originalDraft']['readback']
+  /** 恢复前核对草稿仍来自原提交。 */
   assertOrigin: () => void
+  /** 当前草稿对应的变更项。 */
   change: Readonly<{action: 'edit'; patch: Partial<DataRow>}> | Readonly<{action: 'remove'}>
 }>
 const detached = new WeakMap<DataView, Set<DetachedCreateDraft>>()
@@ -70,12 +75,19 @@ export function discardDetachedCreateDrafts(view: DataView): number {
 
 /** 回读装入后、结果发布前用于核对来源并恢复本地草稿的上下文。 */
 type DraftRestoreInput = Readonly<{
+  /** 持有本次查询与编辑状态的目标视图。 */
   view: DataView
+  /** 保留本次结果的查询上下文，用于核对行身份与权限。 */
   context: DataViewQueryResult
+  /** 定位本次刷新所对应的查询范围。 */
   refreshIdentity: string
+  /** 重新定位结果所用的原查询输入。 */
   queryInput: QueryParams | undefined
+  /** 保存尚在编辑的行及其补丁。 */
   editingRows: () => EditingRowsDelegate
+  /** 按行键移除指定记录。 */
   removeRow: (id: string | number) => void
+  /** 检查调用是否仍有效，防止迟到结果覆盖新输入。 */
   isCurrent: () => boolean
 }>
 

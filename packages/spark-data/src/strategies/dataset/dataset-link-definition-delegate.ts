@@ -16,10 +16,15 @@ import type { DataSetLinkHost } from './dataset-link-host'
 
 /** 资源关系选择器；多个同端点关系时须以 relationId 或字段消歧。 */
 export type DataSetResourceRelationSelector = {
+  /** 关系或级联中提供输入的父表。 */
   parentTable: string
+  /** 关系或级联中接收输入的子表。 */
   childTable: string
+  /** 在关系集合中定位待处理的声明。 */
   relationId?: string
+  /** 从父行提取关联值的字段。 */
   parentField?: string
+  /** 接收上游关联值的子表字段。 */
   childField?: string
 }
 

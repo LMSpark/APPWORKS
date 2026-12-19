@@ -9,9 +9,37 @@ import {isRecord} from '@spark-appworks/spark-utils'
 import {codeNodeTypeLabel} from './design-ops'
 
 /** 已保存分段的正式标识、次序、标签、解析规则和原始规则文本。 */
-export type InitializationNode=Readonly<{id:string;number:number;label:string;rule:Readonly<Record<string,unknown>>;raw:string}>
+export type InitializationNode=Readonly<{
+  /** 在所属资源内定位本次操作的原始记录。 */
+  id:string;
+  /** 节点在编码规则中的序号。 */
+  number:number;
+  /** 展示给使用者的名称，独立于关联键。 */
+  label:string;
+  /** 决定该节点如何参与编码的规则。 */
+  rule:Readonly<Record<string,unknown>>;
+  /** 供核对编码节点的原始记录。 */
+  raw:string
+}>
 /** 锁定应用、设计、顺序号节点、格式、增量与循环列的初始化基线，签名用于复核目标。 */
-export type CodeInitializationPlan=Readonly<{codeId:string;applicationId:string;nodeId:string;format:string;increment:number;loopColumns:readonly string[];nodes:readonly InitializationNode[];signature:string}>
+export type CodeInitializationPlan=Readonly<{
+  /** 定位本次初始化涉及的编码定义。 */
+  codeId:string;
+  /** 定位本次操作所属应用的正式标识。 */
+  applicationId:string;
+    /** 标识当前编码或流程图中的目标节点。 */
+    nodeId:string;
+    /** 用于生成编码的格式声明。 */
+    format:string;
+    /** 每次生成后使用的递增步长。 */
+    increment:number;
+    /** 决定循环计数范围的列集合。 */
+    loopColumns:readonly string[];
+    /** 当前规则或流程涉及的节点集合。 */
+    nodes:readonly InitializationNode[];
+    /** 用于核对两次输入或编码规则是否一致的签名。 */
+    signature:string
+  }>
 /** @param view 原正式节点视图。 @returns 获准读取并按段号排序的保存规则。 */
 export function readInitializationNodes(view:DataView):InitializationNode[]{
   return view.rows.map(row=>{

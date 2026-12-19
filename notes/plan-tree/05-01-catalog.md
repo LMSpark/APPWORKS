@@ -42,13 +42,13 @@
 | WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
 | --- | --- | --- | --- | --- | --- | --- |
 | [05-01-01](#05-01-01) 组件能力管理 | [NFR-03](../../docs/architecture/appworks-functional-requirements.md#nfr-03) 合同与向后兼容 <a id="nfr-03"></a> | 可追 | [artifact-urls.ts 17](../../src/services/class-model-artifacts/artifact-urls.ts#L17-L23)、[register-renderers.ts 247](../../packages/spark-component/src/components/register-renderers.ts#L247-L253)、[data-view-key.ts 230](../../packages/spark-data/src/core/data-view-key.ts#L230) | 目录 URL、登记和绑定解析可定位 | 核公开接口、清单兼容版本、新旧绑定边界与实际消费。生成 JSON 与源码分离 | — |
-| [05-01-02](#05-01-02) 复用与实例隔离 | 策划补充 | 可追 | [page-runtime-pool.ts 446](../../packages/spark-app/src/router/page-runtime-pool.ts#L446)、[runtime-call.ts 18](../../packages/spark-project-model/src/page/runtime-call.ts#L18)、[native-page-runtime-session.ts 111](../../packages/spark-app/src/router/native-page-runtime-session.ts#L111-L113) | 调用代次和实例释放有守卫 | 同一组件多实例交错切企、重复开关和迟回复验，不能共享编辑与许可 | — |
+| [05-01-02](#05-01-02) 复用与实例隔离 | 策划补充 | 可追 | [page-runtime-pool.ts 494](../../packages/spark-app/src/router/page-runtime-pool.ts#L494)、[runtime-call.ts 18](../../packages/spark-project-model/src/page/runtime-call.ts#L18)、[native-page-runtime-session.ts 123](../../packages/spark-app/src/router/native-page-runtime-session.ts#L123-L125) | 调用代次和实例释放有守卫 | 同一组件多实例交错切企、重复开关和迟回复验，不能共享编辑与许可 | — |
 
 ## 验收标准
 
 2026-12-18 第 1043 批（05-01-02，本地验证）。[文件字段反馈](../../packages/spark-component/src/components/fields/actions/useFileFieldActions.ts#L45)随字段作用域释放。[共用消息服务](../../packages/spark-component/src/tests/runtime/file-field-actions.test.ts#L7)时只展示有效实例的失败。[同页双开](../../tests/ui/field/file/field-file-lifecycle.test.ts#L138)逐一验证上传、图片、路径和文件浏览。先卸载一侧，再让两侧请求失败，已卸载侧无提示，另一侧只报自身错误一次，两侧均无编辑。仍在用的字段清空后继续显示原上传的已确认和未确认文件。
 
-2026-12-18 第 1042 批（05-01-01，本地验证）。[人工发布](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L577)与[AI 候选](../../src/services/page-design/page-tool-call.ts#L111)共用标准组件检查。人工发布按当前宿主实际登记复核，AI 工作台按应用登记检查。未指定版本的标准组件也必须存在，显式版本仍须精确匹配。原提交回执核验独立于新发布检查。
+2026-12-18 第 1042 批（05-01-01，本地验证）。[人工发布](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L577)与[AI 候选](../../src/services/page-design/page-tool-call.ts#L113)共用标准组件检查。人工发布按当前宿主实际登记复核，AI 工作台按应用登记检查。未指定版本的标准组件也必须存在，显式版本仍须精确匹配。原提交回执核验独立于新发布检查。
 
 [两类场景来源](../../tests/app/dev/page-publication-component-contracts.ts#L275)各核五种情况。缺少宿主、直接使用未登记的 r-input 或缺少由表格筛选区生成的 r-filter 时，快照与指针均零写入。快照读回期间移除筛选组件则保留已确认快照、停止切换指针。登记齐全时指针写一次并读回。正式停用仍须核所有实际消费者。
 
@@ -56,15 +56,15 @@
 
 2026-12-16 第 710 批（05-01-01，本地验证）。[版本检查](../../packages/spark-component/src/components/component-version.ts#L35)纳入表格筛选对象生成的 r-filter 和工具栏插槽生成的 r-toolbar。[登记测试](../../packages/spark-component/src/tests/capability/vue-plugin.test.ts#L128)覆盖缺失、恢复、移除和版本变化。[AI 交付](../../tests/app/services/page-design-ai-runner.test.ts#L687)缺少任一实际组件时保留候选、原规则不写入。[影响分析](../../tests/scripts/component-consumers.test.ts#L292)覆盖配置与 Vue 引用。r-filter 停用检查退出 2，涉及 15 个配置页、3 处直接引用、7 处间接引用，另有 40 个文件待核，保留登记。
 
-2026-12-15 第 427 批（05-01-02，本地验证）。[富文本格式命令](../../packages/spark-component/src/components/fields/data-components/composables/state/useHtmlEditorState.ts#L83)在聚焦后复核绑定、焦点和完整选区，命令期间同步 input 合并为一次回写。[双编辑器](../../tests/ui/renderer/renderer-field-advanced.test.ts#L177)先复现焦点已到右侧时左侧仍派发加粗，修后转焦与跨区均零派发，本地选区更新一次。使用 DOM 测试环境和模拟格式命令，真实浏览器、跨企业及双应用正式复验未覆盖。
+2026-12-15 第 427 批（05-01-02，本地验证）。[富文本格式命令](../../packages/spark-component/src/components/fields/data-components/composables/state/useHtmlEditorState.ts#L88)在聚焦后复核绑定、焦点和完整选区，命令期间同步 input 合并为一次回写。[双编辑器](../../tests/ui/renderer/renderer-field-advanced.test.ts#L177)先复现焦点已到右侧时左侧仍派发加粗，修后转焦与跨区均零派发，本地选区更新一次。使用 DOM 测试环境和模拟格式命令，真实浏览器、跨企业及双应用正式复验未覆盖。
 
-2026-12-15 第 426 批（05-01-02，本地验证）。[富文本组件](../../packages/spark-component/src/components/fields/data-components/text/FieldHtmlEditor/FieldHtmlEditor.vue#L130)复用字段绑定守卫。[切换绑定](../../packages/spark-component/src/components/fields/data-components/composables/state/useHtmlEditorState.ts#L124)重置草稿、错误与重试，上传前后及反馈时核对原绑定。[同值切换](../../tests/ui/renderer/renderer-field-advanced.test.ts#L336)先复现旧图片误入另一字段，修后旧回执不改变新上传的等待状态，仅新地址写入。切走再返回不恢复迟到错误，当前失败仍可重试。仅验证本地编辑和宿主反馈，未证明服务存储或跨企业验收。
+2026-12-15 第 426 批（05-01-02，本地验证）。[富文本组件](../../packages/spark-component/src/components/fields/data-components/text/FieldHtmlEditor/FieldHtmlEditor.vue#L130)复用字段绑定守卫。[切换绑定](../../packages/spark-component/src/components/fields/data-components/composables/state/useHtmlEditorState.ts#L129)重置草稿、错误与重试，上传前后及反馈时核对原绑定。[同值切换](../../tests/ui/renderer/renderer-field-advanced.test.ts#L336)先复现旧图片误入另一字段，修后旧回执不改变新上传的等待状态，仅新地址写入。切走再返回不恢复迟到错误，当前失败仍可重试。仅验证本地编辑和宿主反馈，未证明服务存储或跨企业验收。
 
 2026-12-15 第 425 批（05-01-02，本地验证）。[图画布](../../packages/spark-component/src/components/containers/data-views/RendererGraph/GraphCanvas.vue#L286)按实例记录发起拖动的指针，仅原指针可更新与结束。取消、失焦、切换绑定和卸载清理监听与预览。[双实例同键连线](../../tests/ui/renderer/renderer-graph.test.ts#L715)先复现左侧预览 230 被右侧覆盖成 250，修后分别保持 230、250，左侧提交一次路径事件，右侧取消未派发，再次拖动独立成功。未涉及业务保存，正式跨企业与跨应用验收仍待取证。
 
-2026-12-15 第 424 批（05-01-01，本地验证）。运行时与[消费者检查](../../scripts/component-consumers.ts#L162)共用[登记解析](../../src/registries/vue-pages-config.ts#L53)。[多入口测试](../../tests/scripts/component-consumers.test.ts#L62)保留隐藏页和身份宿主，来源缺失或宿主错误中止。r-section 退役检查退出 2，62 个登记入口直接命中 41、间接 9，含隐藏 21、指定宿主 5。待核 10 与已命中重叠 7，动态选择仍需核实，未放行退役。
+2026-12-15 第 424 批（05-01-01，本地验证）。运行时与[消费者检查](../../scripts/component-consumers.ts#L162)共用[登记解析](../../src/registries/vue-pages-config.ts#L56)。[多入口测试](../../tests/scripts/component-consumers.test.ts#L62)保留隐藏页和身份宿主，来源缺失或宿主错误中止。r-section 退役检查退出 2，62 个登记入口直接命中 41、间接 9，含隐藏 21、指定宿主 5。待核 10 与已命中重叠 7，动态选择仍需核实，未放行退役。
 
-2026-12-15 第 423 批（05-01-01，本地验证）。[导出链](../../scripts/lib/component-source-references.ts#L61)跟踪本地导入转发和来源一致的星号转发，[加载器](../../scripts/lib/component-source-references.ts#L97)识别直接返回固定路径的函数与对象式 loader。[对照](../../tests/scripts/component-consumers.test.ts#L186)核歧义、循环、缺失、同名遮蔽与运行时覆盖。r-section 复扫仍为 41 配置、71 直接、12 间接、19 动态。按源码路径与[页面登记](../../config/navigation/vue-pages.json)对账，62 条中 50 条命中，含 21 条隐藏、5 条借用宿主身份。[运行时加载](../../src/registries/vue-page-registry.ts#L101)单列待核。未验线上启用或授权。
+2026-12-15 第 423 批（05-01-01，本地验证）。[导出链](../../scripts/lib/component-source-references.ts#L61)跟踪本地导入转发和来源一致的星号转发，[加载器](../../scripts/lib/component-source-references.ts#L97)识别直接返回固定路径的函数与对象式 loader。[对照](../../tests/scripts/component-consumers.test.ts#L186)核歧义、循环、缺失、同名遮蔽与运行时覆盖。r-section 复扫仍为 41 配置、71 直接、12 间接、19 动态。按源码路径与[页面登记](../../config/navigation/vue-pages.json)对账，62 条中 50 条命中，含 21 条隐藏、5 条借用宿主身份。[运行时加载](../../src/registries/vue-page-registry.ts#L104)单列待核。未验线上启用或授权。
 
 2026-12-15 第 422 批（05-01-01，本地验证）。[具名转发](../../scripts/lib/component-source-references.ts#L13)按文件和导出名追踪，[异步组件](../../scripts/lib/component-source-references.ts#L221)从实际使用位置连到本地组件。[同名、循环和未使用](../../tests/scripts/component-consumers.test.ts#L51)及[包导出别名](../../tests/scripts/component-consumers.test.ts#L174)通过。r-section 停用复核命中[蓝图弹窗](../../src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-nav-host-dialog.vue#L55)异步加载的数据空间设计页。41 份配置、71 份直接源码、12 份间接源码，19 份动态待核。星号导出、复杂加载器和远端发布仍需另核。
 

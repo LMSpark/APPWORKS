@@ -7,7 +7,12 @@
 import {snapshotReferenceFields,snapshotReferenceIdentity,visitSnapshotReferences} from '../snapshot-reference-values'
 
 /** 项目及阶段归基线原记录；成员只引用事实键和显式原版本。 */
-export type BaselineFactMember=Readonly<{factId:string;version:number}>
+export type BaselineFactMember=Readonly<{
+  /** 在指定基线内定位被引用的事实。 */
+  factId:string;
+  /** 与对象身份配对使用的版本值，核对时保持原版本。 */
+  version:number
+}>
 function validVersion(value:unknown):value is number{return typeof value==='number'&&Number.isSafeInteger(value)&&value>=0}
 /** 读取完整固定版本索引，缺失或重复成员均拒绝。 */
 export function readBaselineFactMembers(members:unknown):ReadonlyMap<string,number>{

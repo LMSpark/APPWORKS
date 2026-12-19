@@ -16,11 +16,17 @@ import { QueryScopeDelegate } from './query-scope-delegate'
 
 /** 单视图查询请求协调委托。 */
 export class QueryRequestDelegate {
+  /** 解析并约束本次请求的目标范围。 */
   readonly scope: QueryScopeDelegate
+  /** 负责派发与跟踪本次查询。 */
   readonly run: QueryRunDelegate
+  /** 负责把有效结果应用到当前视图。 */
   readonly ingest: QueryIngestDelegate
+  /** 缓存未命中时装载本次结果。 */
   readonly load: QueryLoadDelegate
+  /** 负责按记录处理查询行。 */
   readonly record: QueryRecordDelegate
+  /** 负责分页、排序与过滤变化后的重新装载。 */
   readonly refresh: QueryRefreshDelegate
 
   /** @param host 本视图的窄宿主；委托经它读取查询 owner、结果与请求代次，各写入入口均为单一窄方法。 */

@@ -21,7 +21,7 @@
 
 实现分工见[03-07-08 报表与导出包](03-07-08-capability-reporting.md)、[03-06-09 文件与引用包](03-06-09-capability-files.md)。各项的正式要求、源码位置和待验条件按本表编号回查[上级的需求与源码覆盖](03-07-business-options.md#需求与源码覆盖)。
 
-第 976 批（03-07-03-01，报表模型绑定）。[打开和提交](../../src/views/features/integration/report/ui/report-model-dialog.vue#L63)以原报表头、启用版本和模型字段为准，在完整版本查询中核唯一启用行。[正式引用和版本状态](../../src/views/features/integration/report/ui/report-format.ts#L40)与历史版本窗共用。[模型候选](../../src/views/features/integration/report/ui/report-model-dialog.vue#L128)须来自当前页原查询，核正式主键字段与唯一行。目标已有修改则保留草稿，重新选择一致模型时仅提交有差异的一侧。[已确认后双表回读](../../src/views/features/integration/report/ui/report-model-dialog.vue#L148)逐项核报表、启用版本及两侧模型，偏离时提示复核，不重发。
+第 976 批（03-07-03-01，报表模型绑定）。[打开和提交](../../src/views/features/integration/report/ui/report-model-dialog.vue#L63)以原报表头、启用版本和模型字段为准，在完整版本查询中核唯一启用行。[正式引用和版本状态](../../src/views/features/integration/report/ui/report-format.ts#L49)与历史版本窗共用。[模型候选](../../src/views/features/integration/report/ui/report-model-dialog.vue#L128)须来自当前页原查询，核正式主键字段与唯一行。目标已有修改则保留草稿，重新选择一致模型时仅提交有差异的一侧。[已确认后双表回读](../../src/views/features/integration/report/ui/report-model-dialog.vue#L148)逐项核报表、启用版本及两侧模型，偏离时提示复核，不重发。
 
 [绑定前反例](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L915)核重复键、双启用、不完整结果及已有草稿。[绑定后反例](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L933)分别核报表头、版本、两表改写和切换启用版本。正式模板消费、生成及交付仍归 03-07-03-02。
 
@@ -35,7 +35,7 @@
 
 ## 验收标准
 
-第 1093 批（03-07-03-01，本地验证）。[应用名称回填](../../src/views/features/integration/report/ui/report-format.ts#L25)按原生应用键唯一匹配，使用正式目录的可读名称。[近似键](../../tests/runtime/application/report/report-create-dialog.test.ts#L405)和[隐藏、空白名称或目录范围收窄](../../tests/runtime/application/report/report-create-dialog.test.ts#L419)保留原报表头和初始版本草稿，修正后再提交两条记录。未验证正式导出。
+第 1093 批（03-07-03-01，本地验证）。[应用名称回填](../../src/views/features/integration/report/ui/report-format.ts#L34)按原生应用键唯一匹配，使用正式目录的可读名称。[近似键](../../tests/runtime/application/report/report-create-dialog.test.ts#L405)和[隐藏、空白名称或目录范围收窄](../../tests/runtime/application/report/report-create-dialog.test.ts#L419)保留原报表头和初始版本草稿，修正后再提交两条记录。未验证正式导出。
 
 第 977 批复核 03-07-03-02，正式接入受阻。[导出端点](../../backend-api-contracts/lowcode-endpoint-ledger.json#L3304)仅有源码记录，[管理入口](../../src/views/features/integration/report/ui/report-management-page.vue#L4)未提供报表引擎。待报表服务方交付 ReportHost、已发布模板及版本、预览授权、导出任务键与产物查询合同。恢复后按原过滤和完整授权范围分别核预览、任务受理、生成终态及产物登记。超时查原任务，接收人独立重开原产物，再验撤权。模型绑定和通用文件导出不能代签。
 

@@ -9,9 +9,23 @@ import type {DataSpaceQueryContext} from '@spark-appworks/spark-data'
 import type {CodeInitializationInput} from '@/platform-adapters/api/platform/resources/structured-config/data-code/initialization-client'
 
 /** 按本次组合查询条件和原规则的格式、增量、循环列确定的初始化目标。 */
-export type CodeInitializationTarget=CodeInitializationInput&Readonly<{format:string;increment:number;loopColumns:readonly string[]}>
+export type CodeInitializationTarget=CodeInitializationInput&Readonly<{
+  /** 用于生成编码的格式声明。 */
+  format:string;
+  /** 每次生成后使用的递增步长。 */
+  increment:number;
+  /** 决定循环计数范围的列集合。 */
+  loopColumns:readonly string[]
+}>
 /** 组合视图的一行及其正式记录标识和前缀，标识为空时须核对新增权限。 */
-export type InitializationCandidate=Readonly<{row:DataRow;recordId:string;prefix:string}>
+export type InitializationCandidate=Readonly<{
+  /** 保存原查询身份的目标记录。 */
+  row:DataRow;
+  /** 关联初始化候选的正式记录键。 */
+  recordId:string;
+  /** 匹配编码范围的前缀。 */
+  prefix:string
+}>
 /** 与新行字段访问结果同形的能力描述，已有记录沿原查询取得权限。 */
 type Access=ReturnType<DataView['newRowFieldAccess']>
 export const initializationDenied:Access={read:'invisible',write:'denied',component:'hidden',required:false,writeMode:'readonly'}

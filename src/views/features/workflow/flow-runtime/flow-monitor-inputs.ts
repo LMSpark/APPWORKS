@@ -9,7 +9,12 @@ import type {PageRuntimeOptions} from '@spark-appworks/spark-project-model'
 import {FLOW_MONITOR_SCENARIO_ID} from '@/platform-adapters/resources/system/workflow/manage'
 
 /** 监控主视图的流程实例键与模型键，禁止将二者作为字典过滤条件。 */
-type FlowIdentity = Readonly<{wfid: string; flowid: string}>
+type FlowIdentity = Readonly<{
+  /** 本次工作流入口使用的正式标识。 */
+  wfid: string;
+  /** 在当前运行域内定位流程记录。 */
+  flowid: string
+}>
 
 /** 按入口固定字段映射，同一调用只读取一次已解析的流程身份。 */
 export function flowMonitorInputs(query: FlowIdentity, mode: 'instance' | 'model'): NonNullable<PageRuntimeOptions['nodeInputs']> {

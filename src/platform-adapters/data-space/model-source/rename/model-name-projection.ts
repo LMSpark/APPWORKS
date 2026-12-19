@@ -6,7 +6,18 @@
  */
 type Row=Readonly<Record<string,unknown>>
 /** 提供改名前后注册名及解析结构化引用所需的模型、字段集合。 */
-type Input=Readonly<{models:readonly Row[];fields:readonly Row[];previousName:string;nextName:string;nextModels?:readonly Row[]}>
+type Input=Readonly<{
+  /** 用于定位模型声明并保留原查询的模型视图。 */
+  models:readonly Row[];
+  /** 本次设计引用的模型字段及其约束。 */
+  fields:readonly Row[];
+  /** 更名前用于查找旧引用的原名称。 */
+  previousName:string;
+  /** 更名后所有受影响引用应采用的新名称。 */
+  nextName:string;
+  /** 应用变更后需要核对的模型集合。 */
+  nextModels?:readonly Row[]
+}>
 /** 按注册名映射投影结构化引用，拒绝猜测不透明代码中的替换位置。 */
 export class LowcodeDataSpaceModelNameProjection{
  /** 传入原模型与字段集合、改名前后名称及可选目标模型集合。 */

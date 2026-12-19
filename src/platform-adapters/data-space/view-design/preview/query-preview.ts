@@ -82,6 +82,7 @@ export class LowcodeDataSpaceQueryPreview {
     return result
   }
 
+  /** 标记设计实例是否已释放。 */
   get disposed(): boolean {return this.#disposed}
 
   /**
@@ -187,16 +188,39 @@ function treeRelationMode(value: unknown): 'child' | 'parent' {
 }
 
 /** 当前空间内的表键、命名视图和正式模型身份。 */
-type SessionSelection = Readonly<{tableName: string; viewId: string; modelId: string; modelName: string}>
+type SessionSelection = Readonly<{
+  /** 按所属空间定位数据表的名称。 */
+  tableName: string;
+  /** 在目标表内精确定位命名视图。 */
+  viewId: string;
+  /** 定位正式模型，独立于显示名和场景内表键。 */
+  modelId: string;
+  /** 绑定正式模型时采用的模型名，独立于展示标题。 */
+  modelName: string
+}>
 /** 查询预览的命名视图目标，模型身份与文件资源身份互斥。 */
-type DesignNativeViewSelection = Readonly<{tableName: string; viewId: string; modelId: string; modelName: string}> | Readonly<{tableName: string; viewId: string; fileResourceId: string}>
+type DesignNativeViewSelection = Readonly<{
+  /** 按所属空间定位数据表的名称。 */
+  tableName: string;
+  /** 在目标表内精确定位命名视图。 */
+  viewId: string; modelId: string; modelName: string}> | Readonly<{
+  /** 按所属空间定位数据表的名称。 */
+  tableName: string;
+  /** 在目标表内精确定位命名视图。 */
+  viewId: string; fileResourceId: string}>
 /** 描述预览所需的定义范围及允许缺少定义的条件。 */
 type DesignDefinitionReadOptions = Readonly<{
+  /** 限定未找到定义文件时能否继续装配。 */
   allowMissingDefinition?: boolean
+  /** 当前预览绑定的模型标识。 */
   previewModelId?: string
+  /** 确认预览仍属于原字段和查询。 */
   fieldPreviewGuard?: () => void
+  /** 尚未形成正式视图的新建草稿。 */
   newViewDraft?: Readonly<{id: string; signature: string}>
+  /** 核对预览是否仍指向原目标的身份。 */
   previewIdentity?: DesignNativeViewSelection
+  /** 装配元数据时用于定位各声明的名称。 */
   metadataNames?: readonly string[]
 }>
 

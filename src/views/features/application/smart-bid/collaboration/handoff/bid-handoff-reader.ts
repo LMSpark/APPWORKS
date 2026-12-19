@@ -12,7 +12,12 @@ import type {ContentRevisionReadHost} from '../../authoring/model/content-revisi
 
 /** 项目、标段、轮次和阶段共同限定移交核对范围。 */
 type Scope=Parameters<typeof assessBidHandoff>[0]
-/** 原清单事项及正式任务签收记录，使用前复核来源有效性。 */
+/**
+ * 原清单事项及正式任务签收记录，使用前复核来源有效性。
+ * @property items 本次明细检查需要逐项匹配的记录。
+ * @property receipts 用于确认本次处理结果的原始回执。
+ * @property assertCurrent 在采用结果或发起下一步前核对原调用仍有效，失效即中止。
+ */
 type Source=Parameters<typeof assessBidHandoff>[1]
 /** 单项移交的原负责人、接收人、版本及待跟进问题。 */
 type Item=Source['items'][number]

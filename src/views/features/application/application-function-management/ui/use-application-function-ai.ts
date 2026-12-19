@@ -37,18 +37,29 @@ export const BLUEPRINT_AI_RESULT_COLUMNS:readonly SparkNode[]=Object.freeze([
 
 /** 页面向 AI 流程提供的上下文与正式 owner 入口。 */
 export type ApplicationFunctionAiInput = Readonly<{
+  /** 提供本次读取与编辑所需的蓝图树上下文。 */
   context:()=>BlueprintTreeContext|undefined
+  /** 当前选中的节点标识，切换节点后按新值重新定位。 */
   selectedNodeId:Readonly<Ref<string>>
+  /** 检查异步操作所属的页面调用是否仍然有效。 */
   isLive:(context:BlueprintTreeContext,nodeId:string)=>boolean
+  /** 显示本次编辑的应用名称。 */
   applicationLabel:()=>string
+  /** 建立当前任务所需的执行器。 */
   createRunner:(context:BlueprintTreeContext)=>Readonly<{run:(message:string,signal?:AbortSignal)=>Promise<string>}>
   /** 提交精确候选 DataView 行构成的证明，并返回确认后的正式节点 ID。 */
   createNode:(candidate:BlueprintModuleCommand)=>Promise<string>
+  /** 展开选定节点的下级内容。 */
   expand:(nodeId:string)=>void
+  /** 通知外部工作区当前编辑已变化。 */
   notifyChanged:()=>void
+  /** 读取本次命令的实际输入。 */
   readInput:(field:string)=>string
+  /** 清除当前工具的临时输入。 */
   resetInput:(field:string)=>void
+  /** 最近一次处理失败的原因。 */
   error:Ref<string>
+  /** 向工作区展示本次处理结果。 */
   notice:Ref<string>
 }>
 

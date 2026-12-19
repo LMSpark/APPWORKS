@@ -11,10 +11,24 @@ import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../../revision-s
 /** 经任务和引用检查的原拟答结果。 */
 type Draft=ReturnType<typeof prepareResponseDraft>
 /** 绑定内容摘要和人工智能验证要求的复核位置。 */
-type Position=Readonly<{positionRef:string;contentHash:string;requiresAiVerification:boolean}>
+type Position=Readonly<{
+  /** 定位本次核验所关联的原始位置。 */
+  positionRef:string;
+  /** 用于核对提交内容与复核内容的摘要。 */
+  contentHash:string;
+  /** 标记该项内容是否仍需核验智能生成结果。 */
+  requiresAiVerification:boolean
+}>
 /** 对应本版位置的复核结论及验证凭据。 */
 type Check=Pick<Position,'positionRef'|'contentHash'>&Readonly<{
- accepted:boolean;reviewRef:string;aiVerificationRef:string|null;assertCurrent:()=>void
+ /** 标记本次提交或移交是否已被受理。 */
+ accepted:boolean;
+   /** 指向本次审查结论的原记录。 */
+   reviewRef:string;
+   /** 定位智能生成内容的专项核验记录。 */
+   aiVerificationRef:string|null;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 
 /** 明确复核的每个位置须关联本版原文及证据，制件后位置另列。 */

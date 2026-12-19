@@ -11,9 +11,22 @@ import {projectSubmissionOpeningDisposition} from '@/views/features/application/
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import type {prepareTenderFollowupNotice} from '@/views/features/application/smart-bid/domain/content/references/followup/tender-followup-notice'
 
-/** 提供同批已提交栏位与批准值的比较输入。 */
+/**
+ * 提供同批已提交栏位与批准值的比较输入。
+ * @property projectId 定位本次投标业务项目，独立于承载页面的应用标识。
+ * @property deadline 判断当前操作是否还在时限内的截止点。
+ * @property requiredFields 本次校验必须覆盖的字段集合。
+ * @property assertCurrent 在采用结果或发起下一步前核对原调用仍有效，失效即中止。
+ */
 type FieldSource=Parameters<typeof reconcileDeadlineFieldValues>[0]
-/** 提供同批实包、原办理及成员位置的核对输入。 */
+/**
+ * 提供同批实包、原办理及成员位置的核对输入。
+ * @property projectId 定位本次投标业务项目，独立于承载页面的应用标识。
+ * @property deadline 判断当前操作是否还在时限内的截止点。
+ * @property requiredMembers 交付规则要求齐备的成员集合。
+ * @property links 记录交付要求与实际成员的对应关系。
+ * @property assertCurrent 在采用结果或发起下一步前核对原调用仍有效，失效即中止。
+ */
 type PackageSource=Parameters<typeof reconcileDeadlinePackageMembers>[0]
 
 /** 来件中的包引用只在已核截止组合唯一指出原实包时配对。 */

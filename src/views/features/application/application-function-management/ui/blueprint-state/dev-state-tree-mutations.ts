@@ -16,24 +16,43 @@ import type { DevStatePendingState } from './dev-state-workspace-runtime'
 
 /** 提供树变更时的原应用、节点、保存状态和刷新入口。 */
 export type DevStateTreeMutationContext = Readonly<{
+  /** 定位本次业务所属的应用，不能替代认证租户。 */
   projectId: ComputedRef<string>
+  /** 承载本次设计的项目蓝图。 */
   project: ProjectBlueprintDomain.ProjectBlueprint
+  /** 蓝图树中当前选中的节点。 */
   selectedNode: ComputedRef<ProjectBlueprintDomain.ProjectBlueprintTreeNodeData | null>
+  /** 按节点父子关系构造的树数据。 */
   treeData: ComputedRef<readonly ProjectBlueprintDomain.ProjectBlueprintTreeNodeData[]>
+  /** 当前蓝图提交是否仍在处理中。 */
   blueprintSaving: Ref<boolean>
+  /** 用于识别外接视图的变更轮次。 */
   externalDataViewRevision: Ref<number>
+  /** 当前未决变更的阶段与目标。 */
   pendingState: DevStatePendingState
+  /** 向当前工作区追加有类别的进度消息。 */
   addStatus: (text: string, type?: StatusMessage['type']) => void
+  /** 检查外接视图是否存在未提交修改。 */
   hasExternalDataViewChanges: () => boolean
+  /** 按当前应用与会话装载蓝图工作视图。 */
   loadBlueprintWorkspaceDataView: () => Promise<BlueprintWorkspaceDataView>
+  /** 从当前查询重建蓝图树的展示数据。 */
   refreshBlueprintTreeProjection: () => void
+  /** 仅在当前设计对应默认项目时同步运行导航。 */
   syncRuntimeNavigationIfDefaultProject: (outcome?: string) => Promise<void>
+  /** 核对外接视图是否允许离开当前上下文。 */
   prepareExternalContextChange: () => () => void
+  /** 释放当前设计页面的调用上下文。 */
   clearActivePageContext: () => void
+  /** 核对原页面删除并完成后续清理。 */
   completePendingMountedPageDelete: () => Promise<void>
+  /** 按原请求继续核验待确认的页面绑定。 */
   resumePendingPageBindingCreate: () => Promise<void>
+  /** 为文件操作捕获项目与本次页面身份。 */
   pageFileOperationScope: (pageId: string) => ReturnType<typeof blueprintPageFileOperationScope>
+  /** 将节点位置变化应用到原查询视图。 */
   moveBlueprintNodeInDataView: (nodeId: string, parentId: string | null, index: number) => Promise<void>
+  /** 持有正式蓝图原行及权限的工作视图。 */
   blueprintWorkspaceDataView: { value: BlueprintWorkspaceDataView | undefined }
 }>
 

@@ -16,16 +16,33 @@ export type ContentNodePresence='ABSENT'|'PRESENT'|'CURRENT_ADDITION'|'CANDIDATE
 export type ContentNodeConflict='TYPE_CHANGED'|'CONTENT'|'PARENT'|'DELETE_EDIT'|'ADD_COLLISION'|'REFERENCED_DELETE'
 /** 节点比较输入；null是明确缺席，undefined不得冒充删除或未加载。 */
 export type ContentNodeComparisonInput=Readonly<{
- basis:unknown;current:unknown;candidate:unknown
+ /** 保留本次判断所依据的原版本与范围。 */
+ basis:unknown;
+   /** 作为差异比较基准的当前生效内容。 */
+   current:unknown;
+   /** 待与当前版本逐项对照的候选内容。 */
+   candidate:unknown
  /** 当前引用检查的完整已取结果；省略表示尚未检查，不是无引用。 */
  deletionReferencedBy?:readonly string[]
 }>
 /** 固定比较结果；不包含合并稿、采用许可或头指针。 */
 export type ContentNodeComparison=Readonly<{
- nodeId:string|null;presence:ContentNodePresence
- content:ContentVersionDelta|null;parent:ContentVersionDelta|null;position:ContentVersionDelta|null
+ /** 在当前内容树的指定修订中定位节点。 */
+ nodeId:string|null;
+   /** 区分对象在各比较版本中的存在情况。 */
+   presence:ContentNodePresence
+ /** 当前对象参与比较的正文内容。 */
+ content:ContentVersionDelta|null;
+   /** 定位原节点在树中的上级。 */
+   parent:ContentVersionDelta|null;
+   /** 定位目标在指定结构或交付清单中的位置。 */
+   position:ContentVersionDelta|null
+ /** 本次合并必须处理的冲突项。 */
  conflicts:readonly ContentNodeConflict[]
- deletionReferenceCheck:'NOT_APPLICABLE'|'REQUIRED'|'CLEAR'|'REFERENCED';referencedBy:readonly string[]
+ /** 删除内容前对外部引用的核验结果。 */
+ deletionReferenceCheck:'NOT_APPLICABLE'|'REQUIRED'|'CLEAR'|'REFERENCED';
+   /** 仍指向待处理对象的引用来源。 */
+   referencedBy:readonly string[]
  /** 插入与重排须结合完整同级集合，不能从单节点index自动裁决。 */
  requiresSiblingOrderReview:boolean
  /** 即使节点相同，当前基线、绑定、模板、所选来源及权限仍由正式预演责任方核验。 */

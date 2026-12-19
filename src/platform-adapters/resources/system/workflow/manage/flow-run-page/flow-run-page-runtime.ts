@@ -20,24 +20,37 @@ const STEP_MODEL = 'WFOBJ_FLOW_RELATIONLINE_STEP'
 
 /** 业务表单页签的身份、标签、来源路径、参数和表单键。 */
 export type FlowRunFormRecord = Readonly<{
+  /** 在本次调用内定位办理标签页。 */
   tabKey: string
+  /** 展示给使用者的名称，独立于关联键。 */
   label: string
+  /** 表单登记采用的来源路径。 */
   sourcePath: string
+  /** 打开表单时附带的查询内容。 */
   queryString: string
+  /** 在办理实例内定位对应表单的键。 */
   formKey: string
 }>
 
 /** 办理页本次实例、模型、业务行与步骤身份，以及表单、历史和人员视图的使用条件。 */
 export type FlowRunPreparedPage = Readonly<{
+  /** 当前流程实例的展示标题。 */
   instanceTitle: string
+  /** 定位本次办理所对应的流程对象。 */
   flowObjectId: string
+  /** 流程实例或节点所属的流程模型标识。 */
   flowModelId: string
+  /** 关联业务单据的原始行键。 */
   busRowId: string
+  /** 关联本次办理或回读的原步骤标识。 */
   stepId: string
+  /** 当前办理页可打开的表单标签。 */
   formTabs: readonly FlowRunFormRecord[]
   /** 办理时重核原表单来源与可读字段。空键仅适用于原查询确无可用表单。 */
   assertFormCurrent: (key: string) => void
+  /** 用于选择办理人的用户目录视图地址。 */
   userDirectoryViewKey: string
+  /** 用于读取办理历史的视图地址。 */
   stepHistoryViewKey: string
   /** 撤回依赖原实例和指定步骤的查询，不要求业务表单参与。 */
   assertStepCurrent: () => void
@@ -154,12 +167,17 @@ function readDesignForms(view: DataView, instance: DesignFormSource, proofs: Map
 
 /** 原页面和流程实例、模型与适用步骤，含移动表单偏好及宿主检查。 */
 export type PrepareFlowRunPageCommand = Readonly<{
+  /** 本次实例用于装配视图或执行数据操作的运行环境。 */
   runtime: PageRuntime
+  /** 从工作台入口传递的工作流标识。 */
   wfid: string
+  /** 定位当前工作台关联的流程记录。 */
   flowid: string
+  /** 关联本次办理或回读的原步骤标识。 */
   stepId?: string
   /** 移动入口对已证为空的实例表单，优先读取设计表单的移动地址。 */
   preferMobileForm?: boolean
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent?: () => void
 }>
 

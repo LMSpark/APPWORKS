@@ -9,26 +9,45 @@ import type { DataTable } from '../../../data-table'
 import type { HttpEndpoint, TableMetadata } from '../../../types'
 
 /** 按新增、修改和删除划分的变更集合，用于选择适用的请求配置。 */
-type DataSpaceRequestConfigChanges = Readonly<{added?: readonly unknown[]; changed?: readonly unknown[]; deleted?: readonly unknown[]}>
+type DataSpaceRequestConfigChanges = Readonly<{
+  /** 本批新增的行，按新增项单独核对。 */
+  added?: readonly unknown[];
+  /** 本批更新的行，核对时保留原行键。 */
+  changed?: readonly unknown[];
+  /** 本批显式删除的行，未加载的行不计入删除。 */
+  deleted?: readonly unknown[]
+}>
 /** 解析正式请求时从数据表读取的接口及增删改查策略。 */
 type DataSpaceRequestTableConfig = Pick<TableMetadata, 'api' | 'crudConfig'>
 /** 保存请求解析所需的表级配置和本次实际动作集合。 */
-type DataSpaceRequestConfigInput = Readonly<{tableConfig?: DataSpaceRequestTableConfig; changes: DataSpaceRequestConfigChanges}>
+type DataSpaceRequestConfigInput = Readonly<{
+  /** 本次查询和保存采用的表级接口配置。 */
+  tableConfig?: DataSpaceRequestTableConfig;
+  /** 按目标收集的变更，提交范围以捕获时为准。 */
+  changes: DataSpaceRequestConfigChanges
+}>
 
 const DEFAULT_ENDPOINT: HttpEndpoint = {url: '/api/DataOperation/BatchTableOperateRequestByCRUD', method: 'POST'}
 
-/** 表级端点与策略的捕获值；查询、保存继续使用正式 owner 的协议、身份及权限。 */
+/**
+ * 表级端点与策略的捕获值；查询、保存继续使用正式 owner 的协议、身份及权限。
+ * @property endpoint 按操作选择正式请求地址。
+ * @property timeout 请求超时时限，写入超时仍须核验原提交。
+ */
 export class DataSpaceRequestConfig {
   /** 封装已解析的正式端点和可选超时时间。 */
   private constructor(readonly endpoint: HttpEndpoint, readonly timeout?: number) {}
 
+  /** 使用前检查接口配置是否完整。 */
   public static validate(table: DataTable): void { FormalTableRequestConfig.parse(table) }
 
+  /** 解析本次查询的端点和请求参数。 */
   public static resolveQuery(table?: DataSpaceRequestTableConfig): DataSpaceRequestConfig {
     const config = FormalTableRequestConfig.parse(table)
     return new DataSpaceRequestConfig(config.endpoints.list ?? {url: '/api/DataOperation/GetData', method: 'POST'}, config.timeout)
   }
 
+  /** 按实际变更解析保存请求配置。 */
   public static resolveSave(inputs: readonly DataSpaceRequestConfigInput[]): DataSpaceRequestConfig {
     let selected: DataSpaceRequestConfig | undefined
     let key: string | undefined
@@ -49,6 +68,7 @@ export class DataSpaceRequestConfig {
     return selected ?? new DataSpaceRequestConfig({...DEFAULT_ENDPOINT})
   }
 
+  /** 合并请求配置与本次调用的请求头。 */
   public mergeHeaders(scope: Record<string, string>): Record<string, string> {
     const keys = new Set(Object.keys(scope).map(key => key.toLowerCase()))
     for (const key of Object.keys(this.endpoint.headers ?? {})) {

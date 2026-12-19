@@ -11,22 +11,54 @@ import {validateContentReference} from '../content-reference'
 
 /** 原节点身份和JSON路径；保留精确目标身份，不用NFC替换引用对象。 */
 export type ContentNodeLink=Readonly<{
- ownerNodeId:string;path:readonly string[];kind:'page'|'xref';targetNodeId:string
+ /** 指明当前片段所归属的内容节点。 */
+ ownerNodeId:string;
+   /** 定位本次处理的目标路径。 */
+   path:readonly string[];
+   /** 区分本次判断所依据的业务对象类型。 */
+   kind:'page'|'xref';
+   /** 本次改写或重新绑定的目标节点。 */
+   targetNodeId:string
 }>
 /** 空计算表须另核模板类；没有链接不等于所有领域引用已核。 */
 export type ContentNodeLinks=Readonly<{
- links:readonly ContentNodeLink[];requiresTableGeneratorCheck:boolean
+ /** 记录交付要求与实际成员的对应关系。 */
+ links:readonly ContentNodeLink[];
+   /** 要求重新核对计算表生成依据。 */
+   requiresTableGeneratorCheck:boolean
 }>
 
 /** 普通表和已展开计算表共用的正文 JSON 结构。 */
 export type ContentTableData=Readonly<{
+ /** 用于解释表格各列的表头。 */
  header:readonly string[]
+ /** 参与本次处理的表格行。 */
  rows:ReadonlyArray<ReadonlyArray<Readonly<{value:string;data:Readonly<Record<string,unknown>>}>>>
 }>
 /** 位置按原文 UTF-16 左闭右开区间，表格位置由 path 中的行列标识。 */
-export type ContentNodeLinkOccurrence=ContentNodeLink&Readonly<{occurrence:number;start:number;end:number;show?:'title'|'number'}>
+export type ContentNodeLinkOccurrence=ContentNodeLink&Readonly<{
+  /** 区分同一内容在原文中的多次出现。 */
+  occurrence:number;
+  /** 用于定位目标片段的起始位置。 */
+  start:number;
+  /** 限定目标片段范围的结束位置。 */
+  end:number;
+  /** 控制该项内容是否参与呈现。 */
+  show?:'title'|'number'
+}>
 /** 以节点、路径、名称和出现次序区分同一事实的多个使用位置。 */
-export type ContentFactOccurrence=Readonly<{nodeId:string;factId:string;occurrence:number;name:string;path:readonly string[]}>
+export type ContentFactOccurrence=Readonly<{
+  /** 在当前内容树的指定修订中定位节点。 */
+  nodeId:string;
+  /** 在指定基线内定位被引用的事实。 */
+  factId:string;
+  /** 区分同一内容在原文中的多次出现。 */
+  occurrence:number;
+  /** 区分当前结构中各项的业务名称。 */
+  name:string;
+  /** 定位本次处理的目标路径。 */
+  path:readonly string[]
+}>
 type NodeReferences={links:ContentNodeLink[];factIds:Set<string>;resourceVersionIds:Set<string>;
  linkOccurrences:ContentNodeLinkOccurrence[];factOccurrences:ContentFactOccurrence[];supplementalDisplayPositions:number[];occurrenceCount:number}
 const containers=new Set(['document','toc','chapter','list','item','figure','quote'])

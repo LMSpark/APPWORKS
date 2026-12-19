@@ -11,12 +11,25 @@ import type {prepareConfigurationRelease} from './configuration-release-decision
 type Prepared=Awaited<ReturnType<typeof prepareConfigurationRelease>>
 /** 回查时须共同匹配的办理键、动作、版本、期望指针和请求摘要。 */
 type Request=Pick<Prepared['record'],'kind'|'key'|'scopeId'|'requestKey'|'action'|'version'|'expectedPointerVersion'>&
- Readonly<{requestDigest:string}>
+ Readonly<{
+   /** 用于确认核验对象与原请求内容一致的摘要。 */
+   requestDigest:string
+ }>
 /** 区分生效指针回执、未生效终结凭据及未知结果，并保留原次有效性检查。 */
-type Receipt=Request&Readonly<{assertCurrent:()=>void}>&(
- Readonly<{status:'APPLIED';releaseRef:string;resultPointerVersion:string;state:'ENABLED'|'DISABLED'}>|
- Readonly<{status:'NOT_APPLIED';terminalRef:string}>|
- Readonly<{status:'UNKNOWN'}>
+type Receipt=Request&Readonly<{
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>&(
+ Readonly<{
+   /** 用于区分当前处理结果与未决情况。 */
+   status:'APPLIED';releaseRef:string;resultPointerVersion:string;state:'ENABLED'|'DISABLED'}>|
+ Readonly<{
+   /** 用于区分当前处理结果与未决情况。 */
+   status:'NOT_APPLIED';terminalRef:string}>|
+ Readonly<{
+   /** 用于区分当前处理结果与未决情况。 */
+   status:'UNKNOWN'
+ }>
 )
 
 /** 空记录保持未知；历史成功只证明当次原指针更新。 */

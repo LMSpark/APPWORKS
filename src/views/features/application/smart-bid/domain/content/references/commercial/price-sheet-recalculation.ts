@@ -9,7 +9,20 @@ import {snapshotReferenceIdentity as identity} from '../snapshot-reference-value
 /** 计价规则指定的四舍五入或截断方式。 */
 type Rounding='HALF_UP'|'TRUNCATE'
 /** 原计价行的数量、单价、申报金额、单位与来源定位。 */
-type PriceLine=Readonly<{lineRef:string;quantity:string;unitPrice:string;reportedAmount:string;unit:string;sourceRef:string}>
+type PriceLine=Readonly<{
+  /** 关联本项报价的原清单行。 */
+  lineRef:string;
+  /** 按当前计量单位声明的数量。 */
+  quantity:string;
+  /** 对应计量单位的单价。 */
+  unitPrice:string;
+  /** 来源实际填报的金额，供与计算结果比对。 */
+  reportedAmount:string;
+  /** 解释业务数值时采用的计量单位。 */
+  unit:string;
+  /** 指向变更前所依据的原对象。 */
+  sourceRef:string
+}>
 
 function decimal(value:string){
  if(!/^-?\d+(?:\.\d+)?$/u.test(value))throw Error('BID_PRICE_DECIMAL')

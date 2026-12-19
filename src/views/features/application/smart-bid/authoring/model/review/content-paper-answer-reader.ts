@@ -13,9 +13,25 @@ import {assertRegistrationViewRefreshable,matchesOriginalRegistrationScope} from
 import {hasCompleteSingleContentResult,type ContentRevisionReadHost} from '../content-revision-reader'
 
 /** 原纸件登记的项目、纸件、份次和修订身份。 */
-type PaperScope=Readonly<{projectId:string;paperRef:string;copyRef:string;revisionId:string}>
+type PaperScope=Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 关联本次纸质交付的原始记录。 */
+    paperRef:string;
+    /** 区分纸质交付物的不同份本。 */
+    copyRef:string;
+    /** 定位本次明确采用的修订，不能按最近更新时间替换。 */
+    revisionId:string
+  }>
 /** 已登记纸件及可证明属于该份次的页。 */
-type RegisteredPaper=PaperScope&Readonly<{registrationRef:string;pageRefs:readonly string[];assertCurrent:()=>void}>
+type RegisteredPaper=PaperScope&Readonly<{
+  /** 按原登记记录追溯交付材料。 */
+  registrationRef:string;
+  /** 按原页定位本次核验所依据的材料。 */
+  pageRefs:readonly string[];
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 const keys=[['projectId','projectId'],['id','observationId']] as const
 const fields=['id','projectId','paperRef','copyRef','producedFileId','revisionId','pageRef','locationRef','evidenceRef','value','unit']
 

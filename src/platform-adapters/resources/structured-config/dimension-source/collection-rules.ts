@@ -8,18 +8,31 @@ import {formalPrimaryField, text, type FormalModel} from './view-support'
 
 /** 一条来源子集合配置（已归一）。 */
 export type DimensionSourceCollection = Readonly<{
+  /** 在所属资源内定位本次操作的原始记录。 */
   id: string
+  /** 该集合所属的正式绑定标识。 */
   binding_id: string
+  /** 定位上级集合的正式标识。 */
   parent_collection_id: string
+  /** 集合在原始声明中使用的名称。 */
   collection_name: string
+  /** 来源模型的正式标识。 */
   source_model_id: string
+  /** 从来源模型读取数据时使用的元数据名。 */
   source_model_meta_name: string
+  /** 父集合用于关联的字段标识。 */
   parent_key_field_id: string
+  /** 提供父项关联值的字段名。 */
   parent_key_field_name: string
+  /** 子集合接收关联值的字段标识。 */
   child_key_field_id: string
+  /** 子集合匹配父项所用的字段名。 */
   child_key_field_name: string
+  /** 定位子集合主键的字段标识。 */
   child_pk_field_id: string
+  /** 子集合用于识别单项的主键字段名。 */
   child_pk_field_name: string
+  /** 集合在同级配置中的顺序。 */
   sort_no: number
 }>
 

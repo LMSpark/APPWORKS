@@ -101,6 +101,7 @@ export class DataViewOptionFillRuntime {
     }
   }
 
+  /** 释放持有的监听与级联状态。 */
   destroy(): void {
     if (this.#disposed) return
     this.#disposed = true

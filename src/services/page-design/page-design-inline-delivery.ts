@@ -48,12 +48,17 @@ export type PageDesignDeliveryContext = Readonly<{
   pageId: string
   /** 运行器只移交本次发生变化的文件，直接人工交付沿用显式保存范围。 */
   changedFileNames?: readonly PageToolFileName[]
+  /** 本轮页面设计引用的场景定义草稿。 */
   definitionDrafts?: DefinitionDrafts
   /** 选中规则时先做整批预检，规则实际派发前在宿主复核之后再次检查。 */
   assertRuleReady?: () => void
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent?: () => void
+  /** 配对本次智能任务、候选成果与交付回执。 */
   requestId?: string
+  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
   scenarioId?: string
+  /** 通过工具原保存入口提交指定文件。 */
   savePageFile?: SavePageDesignFile
 }>
 
@@ -65,14 +70,21 @@ export type CreatePageDesignDeliveryPortOptions = Readonly<{
   shouldSave: boolean
   /** 限定保存的文件名列表（省略则保存全部 dirty 文件）。 */
   saveFileNames?: readonly PageToolFileName[]
+  /** 限定本轮可采用的交付动作。 */
   allowedOperations?: PageDesignAllowedOperations
+  /** 通过工具原保存入口提交指定文件。 */
   savePageFile?: SavePageDesignFile
 }>
 
 /** 本次交付的明确文件范围及允许操作；省略范围与非法空范围语义不同。 */
 type PageDesignDeliverySelection = Pick<CreatePageDesignDeliveryPortOptions, 'saveFileNames' | 'allowedOperations'>
 /** 内联交付设置；沿用已确定的目标范围并显式决定是否实际保存。 */
-type PageDesignInlineDeliveryOptions = PageDesignDeliverySelection & Readonly<{ autoSave: boolean; savePageFile?: SavePageDesignFile }>
+type PageDesignInlineDeliveryOptions = PageDesignDeliverySelection & Readonly<{
+  /** 控制采纳后是否触发文件保存。 */
+  autoSave: boolean;
+  /** 通过工具原保存入口提交指定文件。 */
+  savePageFile?: SavePageDesignFile
+}>
 
 export function createPageDesignInlineDeliveryPort(options: PageDesignInlineDeliveryOptions): AiDeliveryPort<PageDesignDeliveryContext> {
   const mode: AiDeliveryMode = options.autoSave ? 'auto' : 'manual'

@@ -17,12 +17,15 @@
 export type CapabilityReader<T> = {
   (value: unknown): value is T}
 
-/** 带运行时校验的能力键。 */
+/**
+ * 带运行时校验的能力键。
+ * @property name 能力在全局符号注册表中的名称。
+ */
 export class CapabilityKey<T> {
-    /** token 字段。 */
+    /** 通过 Symbol.for 取得同名共享的注册符号。 */
 readonly token: symbol
 
-    /** 创建 Capability Key 实例。 */
+    /** 以注册名和运行时类型守卫创建能力键。 */
 constructor(
     readonly name: string,
     private readonly reader: CapabilityReader<T>,
@@ -30,12 +33,12 @@ constructor(
     this.token = Symbol.for(name)
   }
 
-    /** 执行 read 操作。 */
+    /** 用注册时的类型守卫检查候选值，校验失败返回 null。 */
 read(value: unknown): T | null {
     return this.reader(value) ? value : null
   }
 
-    /** 执行 to String 操作。 */
+    /** 返回注册名称，供日志和诊断使用。 */
 toString(): string {
     return this.name
   }

@@ -26,7 +26,16 @@ function identity(view:DataView,row:DataRow):string{
  return id
 }
 /** 尚未改绑节点时使用的正式模型范围；不覆盖节点记录或制造临时模型身份。 */
-export type WorkflowQueryModelProjection=Readonly<{fromModelId:string;modelId:string;models:DataView;fields:DataView}>
+export type WorkflowQueryModelProjection=Readonly<{
+  /** 定位转换前提供字段的来源模型。 */
+  fromModelId:string;
+  /** 定位正式模型，独立于显示名和场景内表键。 */
+  modelId:string;
+    /** 查询节点关联的模型集合。 */
+    models:DataView;
+    /** 当前模型或来源声明涉及的字段集合。 */
+    fields:DataView
+  }>
 function projectedViews(dataSet:DataSet,workflowId:string,projection:WorkflowQueryModelProjection):void{
  if(!projection.fromModelId.trim()||!projection.modelId.trim())throw Error('查询输入拟切换身份缺失')
  const fieldView=projection.fields,ids=fieldView.queryContext['modelIds'],filter=fieldView.filterExpression
@@ -195,7 +204,9 @@ export function validateWorkflowOperationInputTarget(input:Readonly<{dataSet:Dat
 
 /** 本次查询节点的候选投影；定义与草稿仍属于原视图，临时目录只供标准组件绑定读取。 */
 export class WorkflowQueryInputs{
+ /** 持有当前查询与编辑状态的视图实例。 */
  readonly view:DataView
+ /** 在本次页面调用内定位已声明视图的绑定地址。 */
  readonly dataViewKey:string
  readonly #catalog:DataViewOptionCatalog
  /** 绑定原数据集、工作流与节点，用于从正式祖先和模型目录解析可用输入。 */

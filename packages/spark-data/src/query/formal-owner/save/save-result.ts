@@ -14,15 +14,21 @@ export type DataSpaceSavePlan = ReadonlyArray<Readonly<{
 
 /** 一个正式模型按动作拆分的新增、修改与删除回执行。 */
 export type DataSpaceSaveReceipt = Readonly<{
+  /** 服务识别的模型元数据名称。 */
   metaName: string
+  /** 本批新增的行，按新增项单独核对。 */
   added: Array<Record<string, unknown>>
+  /** 本批更新的行，核对时保留原行键。 */
   changed: Array<Record<string, unknown>>
+  /** 本批显式删除的行，未加载的行不计入删除。 */
   deleted: Array<Record<string, unknown>>
 }>
 
 /** 正式结果缺少错误说明时的备用消息与错误消息判定策略。 */
 type FormalSaveSuccessOptions = Readonly<{
+  /** 服务未提供可用错误说明时采用的提示。 */
   fallback?: string
+  /** 是否将服务返回的错误信息视为写入失败。 */
   treatErrorMessageAsFailure?: boolean
 }>
 

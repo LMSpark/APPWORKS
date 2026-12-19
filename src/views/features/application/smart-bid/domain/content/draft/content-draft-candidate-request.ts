@@ -16,13 +16,43 @@ import {readBaselineFactMembers,type BaselineFactMember} from '../references/bas
 
 /** 固定当前作者已保存的草稿版本、基准修订和规范内容。 */
 type Draft=Readonly<{
- projectId:string;draftId:string;actorUserId:string;draftVersion:string;baseRevisionId:string|null
- draftJson:string;contentDigest:string;assertCurrent:()=>void
+ /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+ projectId:string;
+   /** 定位本次编辑所用草稿，独立于已发布修订。 */
+   draftId:string;
+   /** 执行本次业务动作的登录人标识。 */
+   actorUserId:string;
+   /** 本次编辑采用的草稿修订号。 */
+   draftVersion:string;
+   /** 派生该草稿所依据的原修订。 */
+   baseRevisionId:string|null
+ /** 保留原始草稿的结构化文本。 */
+ draftJson:string;
+   /** 核对待采纳内容与预览是否一致的摘要。 */
+   contentDigest:string;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 /** 限定候选生成的基准树、阶段、基线事实及适用的首批锁定依据。 */
 type Basis=Readonly<Omit<Parameters<typeof resolveContentTargetScope>[0],'scope'>&{
- revisionId:string|null;baselineId:string;stageRef:unknown;inputSnapshotHash?:string;batchId?:string;lockHash?:string
- nodePayloads:readonly unknown[];factVersions:readonly BaselineFactMember[];assertCurrent:()=>void
+ /** 定位本次明确采用的修订，不能按最近更新时间替换。 */
+ revisionId:string|null;
+   /** 锁定本次引用、比较和审查所依据的业务基线。 */
+   baselineId:string;
+   /** 定位本次内容生产所处的业务阶段。 */
+   stageRef:unknown;
+   /** 核对本次输入快照是否改变的摘要。 */
+   inputSnapshotHash?:string;
+   /** 将本批变更与后续回执配对的标识。 */
+   batchId?:string;
+   /** 用于核对锁定范围与内容是否仍一致的摘要。 */
+   lockHash?:string
+ /** 按节点身份组织的实际提交内容。 */
+ nodePayloads:readonly unknown[];
+   /** 锁定本次使用的各项事实版本。 */
+   factVersions:readonly BaselineFactMember[];
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 
 /** 请求只引用已保存草稿；独立答复合并和原子登记按正式执行证据办理。 */

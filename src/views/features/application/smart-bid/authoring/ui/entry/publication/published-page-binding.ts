@@ -13,21 +13,35 @@ import type {ContentAuthoringRoute} from '../content-authoring-target'
 
 /** 正式导航绑定的应用、节点、页面工具和主场景身份。 */
 export type PublishedPageEntry=Readonly<{
- applicationId:string;nodeId:string;pageId:string;scenarioId:string
+ /** 定位本次操作所属应用的正式标识。 */
+ applicationId:string;
+   /** 在当前内容树的指定修订中定位节点。 */
+   nodeId:string;
+   /** 标识本次操作涉及的页面工具，独立于运行实例标识。 */
+   pageId:string;
+   /** 定位本次装配或读取的场景，区别于页面工具标识。 */
+   scenarioId:string
 }>
 
 /** 规定入口冲突处理、禁止传入的查询字段及场景声明要求。 */
 type PublishedPagePolicy=Readonly<{
+ /** 目标身份缺失或不一致时的原因。 */
  identityError:string
+ /** 记录目标已发生并发变更的原因。 */
  conflictError:string
+ /** 入口不允许携带的查询参数。 */
  forbiddenQuery?:readonly string[]
+ /** 明确限定是否接受未声明场景的蓝图入口。 */
  allowMissingBlueprintScenario?:boolean
+ /** 控制进入页面是否必须提供场景查询条件。 */
  requireScenarioQuery?:boolean
 }>
 
 /** 提供发布时固定的场景输入和本次会话有效性检查。 */
 export type PublishedPageSession=Readonly<{
+ /** 按场景区分的本次装载输入。 */
  scenarioInputs:Readonly<Record<string,Readonly<Record<string,unknown>>>>
+ /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
  assertCurrent:()=>void
 }>
 

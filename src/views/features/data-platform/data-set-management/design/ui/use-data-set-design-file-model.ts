@@ -15,9 +15,13 @@ import type {DataSetDesignState} from './use-data-set-design-state'
 
 /** 文件模型簇输入：共享页面状态与前序簇。 */
 export type DataSetDesignFileModelOptions = Readonly<{
+  /** 本次设计会话持有的选择与编辑状态。 */
   state: DataSetDesignState
+  /** 按父子层级组织的模型结构。 */
   hierarchy: DataSetDesignHierarchy
+  /** 当前尚未完成的编辑或写入。 */
   pending: DataSetDesignPending
+  /** 当前作业所定位的模型或连线。 */
   selection: DataSetDesignSelection
 }>
 
@@ -201,8 +205,24 @@ export function useDataSetDesignFileModel(options: DataSetDesignFileModelOptions
     catch (cause) {error.value = readError(cause)}
   }
   return {
-    fileContext, fileBindingKey, availableFileResources, fileDefinitionStatus, fileModelCanVerify, fileFieldChildren,
-    addFileResourceBinding, saveFileModel, discardFileModel,
+    /** 当前文件模型的操作上下文。 */
+    fileContext,
+      /** 定位文件绑定记录所用的键。 */
+      fileBindingKey,
+      /** 提供本次可选的文件资源。 */
+      availableFileResources,
+      /** 文件资源定义的加载与保存进度。 */
+      fileDefinitionStatus,
+      /** 检查是否具备核验原文件提交的条件。 */
+      fileModelCanVerify,
+      /** 用于渲染文件字段的子组件声明。 */
+      fileFieldChildren,
+    /** 为当前模型增加文件资源绑定。 */
+    addFileResourceBinding,
+      /** 提交当前文件资源定义。 */
+      saveFileModel,
+      /** 撤销未提交的文件模型修改。 */
+      discardFileModel,
   }
 }
 

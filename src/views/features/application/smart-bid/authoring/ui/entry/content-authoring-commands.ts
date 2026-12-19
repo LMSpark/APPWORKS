@@ -47,9 +47,11 @@ export class ContentAuthoringCommands {
    subscribe(listener){listeners.add(listener);return()=>{listeners.delete(listener)}},
   })
  }
+ /** 区分同一执行范围内的不同生效轮次。 */
  get epoch():number{return this.#epoch}
  /** 输入编辑只核本次原身份，不在开始输入时改写草稿。 */
  assertInputCurrent(epoch:number):void{this.assertCurrent(epoch)}
+ /** 检查当前输入是否仍有未处理修改。 */
  get hasPendingInput():boolean{return this.#inputs.size>0}
  /** 固定用于生成候选的已保存个人草稿，避免将本地编辑覆盖层当作持久证据。 */
  async captureCandidateDraft(epoch:number){
@@ -105,7 +107,9 @@ export class ContentAuthoringCommands {
   if(this.#inputs.size)throw Error('CONTENT_COMMAND_PENDING_INPUT')
   this.#epoch++
  }
+ /** 检查是否允许离开当前任务范围。 */
  get canLeave():boolean{return this.#inputs.size===0&&!this.binding.runtime.isDirty&&!this.#view.mutating&&!this.#view.hasUnconfirmedSave&&!this.#view.hasPendingSavedRowPermissions}
+ /** 核对当前阶段能否取消尚未完成的操作。 */
  get canCancel():boolean{
   return !this.#view.mutating&&!this.#view.hasUnconfirmedSave&&!this.#view.hasPendingSavedRowPermissions&&
    (this.#inputs.size>0||this.#view.hasEditingChanges(this.binding.draftId))
@@ -116,6 +120,7 @@ export class ContentAuthoringCommands {
   if(this.binding.runtime.resolveView(this.binding.dataViewKey)!==this.#view)throw Error('CONTENT_COMMAND_STALE')
   if(this.#view.mutating||this.#view.hasUnconfirmedSave||this.#view.hasPendingSavedRowPermissions)throw Error('CONTENT_COMMAND_MUTATING')
  }
+ /** 按已确认的业务输入执行本轮任务。 */
  run(command:ContentAuthoringCommand,epoch:number):void{
   this.assertCurrent(epoch)
   if(this.#inputs.size)throw Error('CONTENT_COMMAND_PENDING_INPUT')
@@ -137,6 +142,7 @@ export class ContentAuthoringCommands {
   }
   this.#epoch++
  }
+ /** 跟踪当前输入是否需要继续处理。 */
  setInputPending(source:string,pending:boolean,epoch:number):void{
   this.assertCurrent(epoch)
   if(typeof source!=='string'||source.length===0||source.trim()!==source)throw Error('CONTENT_COMMAND_INPUT_SOURCE_REQUIRED')
@@ -145,6 +151,7 @@ export class ContentAuthoringCommands {
   this.binding.setPending(this.#inputs.size>0)
   for(const listener of this.#listeners)listener()
  }
+ /** 取消尚未提交的本轮输入。 */
  cancel(epoch:number):void{
   if(!this.#active||epoch!==this.#epoch||this.binding.runtime.destroyed)throw Error('CONTENT_COMMAND_STALE')
   let discardRows=true
@@ -160,6 +167,7 @@ export class ContentAuthoringCommands {
   this.#inputs.clear();this.#epoch++;this.binding.setPending(false)
   for(const listener of this.#listeners)listener()
  }
+ /** 释放本次业务调用持有的资源。 */
  dispose():void{
   this.#active=false;this.#epoch++
   if(this.#inputs.size===0&&!this.binding.runtime.destroyed)this.binding.runtime.setExternalDirtySource(this.#dirtyKey,null)

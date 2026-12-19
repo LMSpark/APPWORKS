@@ -9,7 +9,12 @@ import type { PageRuntime } from '@spark-appworks/spark-project-model'
 import { BLUEPRINT_APPLICATION_MEMBER_SCENARIO_ID, BLUEPRINT_NODE_STATUS_SCENARIO_ID } from './blueprint-state/useDevState'
 
 /** 蓝图节点类型选项的显示名称与保存值。 */
-type NodeOption = Readonly<{label: string; value: string}>
+type NodeOption = Readonly<{
+  /** 用于展示选项的可读名称。 */
+  label: string;
+  /** 选择后传给业务操作的实际值。 */
+  value: string
+}>
 
 export function readNodeId(row: unknown): string {
   if (!isDataRow(row)) return ''

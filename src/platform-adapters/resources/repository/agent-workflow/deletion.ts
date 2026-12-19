@@ -16,9 +16,13 @@ export const AGENT_WORKFLOW_DELETION_RESOURCE = 'agent-workflow-deletion'
 
 /** 删除命令的原场景、应用、列举与读删能力及当前实例检查，供派发与原目标核验共用。 */
 type Input = Readonly<{
+  /** 装配当前资源及其视图时使用的配置。 */
   config: ScenarioViewConfig
+  /** 定位本次操作所属应用的正式标识。 */
   applicationId: string
+  /** 本次资源执行所依赖的正式服务适配器。 */
   api: Pick<LowcodeDesignApi, 'listFiles' | 'removeFile' | 'readTextFile'>
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent: () => void
 }>
 

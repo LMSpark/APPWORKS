@@ -18,7 +18,9 @@ const DEFAULT_APPLICATION_KEY = 'spark_lowcode_application'
 
 /** 已选应用及其导航根身份；navigationRootId 来自 Base_NavigationInfo 唯一根节点。 */
 export type LowcodeApplicationContext = Readonly<{
+  /** 提供应用选择与入口查询能力。 */
   application: LowcodeApplication
+  /** 定位当前应用的导航根节点。 */
   navigationRootId: string
 }>
 
@@ -26,7 +28,9 @@ export type LowcodeApplicationContext = Readonly<{
 export type LowcodeApplicationStoreOptions = Readonly<{
   /** 应用身份变化时清理该身份的运行资源。 */
   onScopeChange?: () => void
+  /** 本次会话状态使用的存储实现。 */
   storage?: LowcodeSessionStorage
+  /** 在宿主存储中定位应用选择的键。 */
   applicationKey?: string
 }>
 

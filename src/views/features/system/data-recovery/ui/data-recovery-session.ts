@@ -27,7 +27,14 @@ function captureRecoveryDispatch(view: DataView): () => void {
 }
 
 /** 当前应用、库和表选择的原视图。 */
-type DataRecoveryOwners = Readonly<{table: DataView; database: DataView; application: DataView}>
+type DataRecoveryOwners = Readonly<{
+  /** 对应目标表的资源处理方。 */
+  table: DataView;
+  /** 对应数据库范围的资源处理方。 */
+  database: DataView;
+  /** 对应应用范围的资源处理方。 */
+  application: DataView
+}>
 /** 恢复登记对应的三个正式范围键。 */
 type RecoveryScope = Readonly<{tableId: string; dbId: string; appId: string}>
 /** 确认前固定的范围及其原查询行。 */
@@ -50,12 +57,19 @@ type RegistrationRead = Readonly<{
 type PendingRecoveryReceipt = Readonly<{batchId: string; operation: RecoveryCommit}>
 /** 恢复会话的视图来源、确认入口和运行范围检查。 */
 export type DataRecoverySessionInput = Readonly<{
+  /** 承载本次恢复目标的视图。 */
   target: DataView
+  /** 提供恢复依据的原始来源。 */
   source: DataView
+  /** 按恢复范围选择相应资源处理方。 */
   owners: DataRecoveryOwners
+  /** 执行前向用户说明并确认当前恢复范围。 */
   confirm: (message: string) => Promise<boolean>
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent: () => void
+  /** 派发或采纳结果前核对原目标仍有效。 */
   assertOperationCurrent: () => void
+  /** 检查当前表与原恢复目标是否一致。 */
   isCurrentTable: (tableId: string) => boolean
 }>
 
@@ -84,7 +98,9 @@ export class DataRecoverySession {
     if (input.target.tableName !== RECOVERY_TABLE) throw new Error(`DATA_RECOVERY_VIEW: 恢复会话必须绑定 ${RECOVERY_TABLE}`)
   }
 
+  /** 标记是否仍有恢复操作在途。 */
   public get busy(): boolean { return this.busyState.value }
+  /** 向调用方说明当前处理结果或阻断原因。 */
   public get message(): string {
     const pending = this.pendingState.value
     const scope = pending?.operation.scope ?? this.resultScope.value
@@ -95,17 +111,21 @@ export class DataRecoverySession {
     const status = `${pending.operation.label}结果待核验，请勿重复提交`
     return detail ? `${status}：${detail}` : status
   }
+  /** 展示恢复进度或核验提示。 */
   public get notice(): string {
     const held = this.registrationHeld
     if (held) return held.notice
     const scope = this.resultScope.value
     return scope && this.isCurrentScope(scope) ? this.noticeState.value : ''
   }
+  /** 原操作中仍待独立回读的目标。 */
   public get pendingVerification(): boolean { return this.pendingState.value !== undefined }
+  /** 当前操作是否需暂时锁定交互。 */
   public get locked(): boolean {
     return this.busy || this.pendingVerification || this.input.target.hasUnconfirmedSave
   }
 
+  /** 清除当前会话的临时提示。 */
   public clearMessage(): void {
     this.messageState.value = ''
     this.noticeState.value = ''
@@ -113,6 +133,7 @@ export class DataRecoverySession {
     this.resultScope.value = undefined
   }
 
+  /** 解释本次恢复不能执行的原因。 */
   public restoreBlocker(row: DataRow | null | undefined): string {
     if (!row || this.dataIdentity(row) === undefined) return '正式查询未返回可读取的唯一来源主键'
     const selection = this.readSelection()
@@ -127,6 +148,7 @@ export class DataRecoverySession {
     return denied ? `恢复记录字段不可新增：${denied}` : ''
   }
 
+  /** 解释当前撤销条件尚未满足的原因。 */
   public undoBlocker(row: DataRow | null | undefined): string {
     const {target} = this.input
     if (!row || !target.rows.includes(row) || !validIdentity(target.getPkKey(row))) return '恢复记录身份已失效'
@@ -146,10 +168,12 @@ export class DataRecoverySession {
       : '当前无撤销该恢复记录的权限'
   }
 
+  /** 检查本次目标是否允许发起恢复。 */
   public canRestore(row: DataRow | null | undefined): boolean {
     return !this.locked && this.restoreBlocker(row) === ''
   }
 
+  /** 检查最近一次恢复是否允许撤销。 */
   public canUndo(row: DataRow | null | undefined): boolean {
     return !this.locked && this.undoBlocker(row) === ''
   }
@@ -159,6 +183,7 @@ export class DataRecoverySession {
     return this.heldReads.value.find(item => this.isCurrentScope(item.scope))
   }
 
+  /** 跟踪原请求及其核验结果。 */
   public verification(): Readonly<{visible: boolean; disabled: boolean; label?: string}> {
     if (this.registrationHeld?.read) {
       return {visible: true, disabled: this.busy, label: '重新读取原登记'}
@@ -166,6 +191,7 @@ export class DataRecoverySession {
     return {visible: this.pendingVerification, disabled: this.busy}
   }
 
+  /** 按已确认的目标范围发起恢复。 */
   public async restore(row: DataRow): Promise<void> {
     if (this.registrationHeld) return
     if (this.locked) return
@@ -219,6 +245,7 @@ export class DataRecoverySession {
     }
   }
 
+  /** 按原恢复身份申请撤销。 */
   public async undo(row: DataRow): Promise<void> {
     if (this.registrationHeld) return
     if (this.locked) return
@@ -268,6 +295,7 @@ export class DataRecoverySession {
     }
   }
 
+  /** 核对原始操作的实际结果，避免重复提交。 */
   public async verify(): Promise<void> {
     const held = this.registrationHeld
     if (!this.busy && held?.read) {

@@ -8,14 +8,36 @@ import {ScenarioViewConfig} from './scenario-view-config'
 import {isRecord} from '@spark-appworks/spark-utils'
 
 /** 由宿主按租户、用户、应用划分的存储，不包含凭据。 */
-export type ScenarioSubmissionStorage = Readonly<{length: number; key(index: number): string | null;
-  getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void}>
+export type ScenarioSubmissionStorage = Readonly<{
+  /** 本地存储当前保留的条目数。 */
+  length: number;
+  /** 按索引查询存储键，越界返回空值。 */
+  key(index: number): string | null;
+  /** 按键读取原提交记录。 */
+  getItem(key: string): string | null;
+    /** 按键保存本次提交的核验依据。 */
+    setItem(key: string, value: string): void;
+    /** 按键移除已处理的提交记录。 */
+    removeItem(key: string): void
+  }>
 /** 本地attempt身份只关联原捕获，不能当成服务端幂等键。 */
-export type ScenarioSubmissionCapture = Readonly<{attemptId: string; scenarioId: string; text: string; baseline: string | null}>
+export type ScenarioSubmissionCapture = Readonly<{
+  /** 区分同一场景的不同提交尝试。 */
+  attemptId: string;
+  /** 定位多个页面可共享的数据场景。 */
+  scenarioId: string;
+  /** 对应本次编辑、预览或写入的文件正文。 */
+  text: string;
+  /** 提交或编辑前用于比对的已知内容。 */
+  baseline: string | null
+}>
 /** 文件存储责任层的恢复记录；完成记录保留审计，未决记录不能被下一提交覆盖。 */
 export type ScenarioSubmissionJournal = Readonly<{
+  /** 按场景定位待核验的原提交。 */
   read(scenarioId: string): ScenarioSubmissionCapture | null
+  /** 在派发前登记本次场景提交内容。 */
   begin(scenarioId: string, text: string, baseline: string | null): ScenarioSubmissionCapture
+  /** 按确认结果结束原提交记录。 */
   settle(capture: ScenarioSubmissionCapture, outcome: 'confirmed' | 'not-applied'): void
 }>
 

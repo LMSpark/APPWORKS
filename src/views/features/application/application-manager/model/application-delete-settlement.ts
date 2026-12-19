@@ -11,24 +11,53 @@ import {readFormalRecordAbsence} from '@/platform-adapters/data-space/formal-rec
 /** 删除目标的原生行键，核验时不转换类型。 */
 type RecordId = string | number
 /** 固定本次删除的源视图、行键集合、查询上下文及常驻筛选范围。 */
-type Target = Readonly<{view: DataView; ids: readonly RecordId[]; context: string; scope: string | undefined}>
+type Target = Readonly<{
+  /** 持有当前查询与编辑状态的视图实例。 */
+  view: DataView;
+    /** 限定当前删除目标涉及的记录键。 */
+    ids: readonly RecordId[];
+    /** 标识本次删除所关联的查询上下文。 */
+    context: string;
+    /** 限制删除操作的原执行范围。 */
+    scope: string | undefined
+  }>
 /** 保留原待删除行的快照引用，结束办理时保护后来的同键修改。 */
-export type StagedApplicationDelete = Readonly<{view: DataView; id: RecordId; snapshot: DataRow}>
+export type StagedApplicationDelete = Readonly<{
+  /** 持有当前查询与编辑状态的视图实例。 */
+  view: DataView;
+    /** 在原视图定位当前记录的正式键。 */
+    id: RecordId;
+    /** 暂存删除时捕获的原记录内容。 */
+    snapshot: DataRow
+  }>
 
 /** 指定原应用、批次、主表及依附目标，提供原运行实例有效性检查。 */
 type ApplicationDeletionInput = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet: DataSet
+  /** 跟踪本次删除提交与回读的批次标识。 */
   batchId: string
+  /** 明确指定请求关联的应用身份，独立于企业身份。 */
   appId: string
+  /** 承载应用主体信息的原始记录。 */
   main: DataView
+  /** 本次操作需逐项核对的全部目标。 */
   targets: readonly Target[]
+  /** 保留已经进入待提交区的删除项。 */
   staged: readonly StagedApplicationDelete[]
+  /** 核对当前对象仍由发起操作的实例持有。 */
   assertOwner: () => void
+  /** 说明本次删除尚不能结束的原因。 */
   reason: string
 }>
 
 /** 给出删除办理的后续操作和说明，区分核验、结束和无需处理。 */
-type Outcome = Readonly<{action: 'verify' | 'finish' | 'none'; message: string}>
+type Outcome = Readonly<{
+  /** 按回执状态确定继续核验或结束操作。 */
+  action: 'verify' | 'finish' | 'none';
+  /** 向用户反馈本次提交及核验结论。 */
+  message: string
+}>
 
 /** 仅原暂存删除快照仍在时可以撤回，不碰同键后来编辑。 */
 export function isOriginalStagedDelete(item: StagedApplicationDelete): boolean {

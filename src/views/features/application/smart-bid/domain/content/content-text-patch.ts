@@ -8,25 +8,73 @@ import {contentTextRangeConflict,readContentTextOwner,verifyContentTextSpan} fro
 import type {ContentTextOwner,ContentTextSpan,VerifiedContentTextSpan} from './content-text-span'
 
 /** 宿主从固定修订读回的对象，不能用当前屏幕文字代替。 */
-export type ContentTextPatchObject=Readonly<{owner:ContentTextOwner;object:unknown}>
+export type ContentTextPatchObject=Readonly<{
+  /** 当前操作所归属的业务对象或持有方。 */
+  owner:ContentTextOwner;
+  /** 本项操作指向的具体业务对象。 */
+  object:unknown
+}>
 /** 所有目标都属于同一expectedHead；删除不能夹带sourceRef。 */
 export type ContentTextPatchInput=Readonly<{
- projectId:string;candidateRevisionId:string;expectedHead:string
- sources:readonly ContentTextPatchObject[];targets:readonly ContentTextPatchObject[];changes:unknown
+ /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+ projectId:string;
+   /** 定位本次预览或采纳的候选修订，独立于当前正式版本。 */
+   candidateRevisionId:string;
+   /** 用于防止覆盖后来变更的预期当前版本。 */
+   expectedHead:string
+ /** 追溯本轮判断所引用的业务来源。 */
+ sources:readonly ContentTextPatchObject[];
+   /** 本轮检查或提交必须覆盖的目标。 */
+   targets:readonly ContentTextPatchObject[];
+   /** 按目标列出的内容改动明细。 */
+   changes:unknown
 }>
 /** 预览串中的实际位置；正式采用后仍须按新修订核定并生成来源记录。 */
 export type ContentTextPatchPart=Readonly<{
- changeIndex:number;operation:'replace'|'insert'|'delete';sourceRef:ContentTextSpan|null;targetRef:ContentTextSpan
- resultStart:number;resultEnd:number
+ /** 在当前变更序列中定位对应项。 */
+ changeIndex:number;
+   /** 决定如何将本段变化应用到原正文。 */
+   operation:'replace'|'insert'|'delete';
+   /** 指向变更前所依据的原对象。 */
+   sourceRef:ContentTextSpan|null;
+   /** 关联本次处理所针对的具体对象。 */
+   targetRef:ContentTextSpan
+ /** 本段文字在修改结果中的起始位置。 */
+ resultStart:number;
+   /** 本段文字在修改结果中的结束位置。 */
+   resultEnd:number
 }>
 /** 此处after只是待核文字，不自动写回绑定DataView。 */
 export type ContentTextPatch=Readonly<{
- owner:ContentTextOwner;path:string;before:string;after:string;parts:readonly ContentTextPatchPart[]
+ /** 当前操作所归属的业务对象或持有方。 */
+ owner:ContentTextOwner;
+   /** 定位本次处理的目标路径。 */
+   path:string;
+   /** 本次变更前用于核对的原始内容。 */
+   before:string;
+   /** 应用本次变更后预计得到的内容。 */
+   after:string;
+   /** 组成当前内容变化的有序片段。 */
+   parts:readonly ContentTextPatchPart[]
 }>
 /** 独立的文字预览，语义、绑定、删除依据、范围和授权均不得据此跳过。 */
 export type ContentTextPatchPreview=Readonly<{
- patches:readonly ContentTextPatch[];containsSelectedPlaceholders:boolean;requiresFieldBindingChecks:true;requiresDeletionDifferenceChecks:boolean
- requiresMeaningChecks:true;requiresTargetScopeChecks:true;requiresCurrentAuthorityChecks:true;requiresMergedSnapshotValidation:true
+ /** 本次需要按位置应用的局部修改。 */
+ patches:readonly ContentTextPatch[];
+   /** 标记选中范围内是否包含待绑定的占位内容。 */
+   containsSelectedPlaceholders:boolean;
+   /** 要求核对所引用字段的正式绑定。 */
+   requiresFieldBindingChecks:true;
+   /** 要求单独复核删除部分相对原文的差异。 */
+   requiresDeletionDifferenceChecks:boolean
+ /** 要求核对修改后是否仍保留原业务含义。 */
+ requiresMeaningChecks:true;
+   /** 要求核对编辑目标是否仍属于本次范围。 */
+   requiresTargetScopeChecks:true;
+   /** 要求按操作时的实际授权重新核验。 */
+   requiresCurrentAuthorityChecks:true;
+   /** 要求对合并后的整体快照再次验证。 */
+   requiresMergedSnapshotValidation:true
 }>
 type Pair=Readonly<{index:number;operation:'replace'|'insert'|'delete';source:VerifiedContentTextSpan|null;target:VerifiedContentTextSpan}>
 type Reference=Readonly<{value:Record<string,unknown>;owner:ContentTextOwner}>

@@ -17,41 +17,77 @@ import type { PageToolSaveOutcome } from './dev-state-workspace-runtime'
 
 /** 提供当前蓝图、编辑目标、变更标记及加载保存所需的视图操作。 */
 export type DevStateBlueprintLoadSaveOptions = Readonly<{
+  /** 定位本次业务所属的应用，不能替代认证租户。 */
   projectId: ComputedRef<string>
+  /** 承载本次设计的项目蓝图。 */
   project: ProjectBlueprintDomain.ProjectBlueprint
+  /** 蓝图树中当前选中的节点。 */
   selectedNode: ComputedRef<ProjectBlueprintDomain.ProjectBlueprintTreeNodeData | null>
+  /** 当前蓝图是否有未提交的修改。 */
   blueprintDirty: ComputedRef<boolean>
+  /** 检查蓝图、页面与关联视图是否仍有草稿。 */
   hasAnyDirty: ComputedRef<boolean>
+  /** 蓝图树是否正在读取。 */
   blueprintLoading: Ref<boolean>
+  /** 当前蓝图提交是否仍在处理中。 */
   blueprintSaving: Ref<boolean>
+  /** 用于拒绝过期蓝图响应的装载轮次。 */
   blueprintLoadRevision: { value: number }
+  /** 记录无法取得蓝图树的执行域。 */
   blueprintTreeUnavailableScope: Ref<string>
+  /** 已经完成蓝图装配的执行域集合。 */
   loadedBlueprintScopeKeys: Set<string>
+  /** 按域跟踪仍在进行的蓝图装载。 */
   blueprintTreeLoadFlights: Map<string, Promise<void>>
+  /** 整组保存是否正在进行。 */
   allSaving: Ref<boolean>
+  /** 页面工具是否仍有文件读写未结束。 */
   pageIoBusy: Ref<boolean>
+  /** 保留尚待确认的页面绑定创建尝试。 */
   pendingPageBindingCreate: { value: PendingPageOperation | undefined }
+  /** 持有正式蓝图原行及权限的工作视图。 */
   blueprintWorkspaceDataView: ShallowRef<BlueprintWorkspaceDataView | undefined>
+  /** 跟踪已接入当前编辑器的外部视图会话。 */
   externalDataViewSessions: Set<ExternalDataViewSession>
+  /** 区分同一场景定义的不同编辑版本。 */
   scenarioDefinitionRevision: Ref<number>
+  /** 持有当前蓝图稿件及选择状态的编辑器。 */
   currentEditor: ShallowRef<ProjectBlueprintDomain.ProjectWorkspace>
+  /** 向当前工作区追加有类别的进度消息。 */
   addStatus: (text: string, type?: StatusMessage['type']) => void
+  /** 区分当前项目工作区的执行范围。 */
   currentScopeKey: () => string
+  /** 读取蓝图视图实际返回的投影。 */
   readBlueprintProjection: () => Pick<ReturnType<ProjectBlueprintDomain.ProjectBlueprint['readBlueprintProjection']>, 'tree' | 'pageDeliveries'>
+  /** 按最新蓝图结果同步草稿引用。 */
   refreshBlueprintDraftBindings: () => void
+  /** 从当前查询重建蓝图树的展示数据。 */
   refreshBlueprintTreeProjection: () => void
+  /** 通知工作区外接视图的编辑状态已变化。 */
   notifyExternalDataViewChanged: () => void
+  /** 仅在当前设计对应默认项目时同步运行导航。 */
   syncRuntimeNavigationIfDefaultProject: () => Promise<void>
+  /** 从正式蓝图视图装载树节点。 */
   loadBlueprintTreeFromDataView: () => Promise<ProjectBlueprintDomain.ProjectBlueprintTreeData>
+  /** 按当前应用与会话装载蓝图工作视图。 */
   loadBlueprintWorkspaceDataView: () => Promise<BlueprintWorkspaceDataView>
+  /** 提交前检查文件目标、实例与写入条件。 */
   assertPageFileSaveAllowed: () => void
+  /** 经原文件视图提交选定工具文件。 */
   savePageToolFile: (input: { pageId: string; fileName: ProjectBlueprintDomain.PageToolFileName; requireActive?: boolean; fileBatch?: PageFileBatchCheck }) => Promise<PageToolSaveOutcome | undefined>
+  /** 按原请求继续核验待确认的页面绑定。 */
   resumePendingPageBindingCreate: () => Promise<void>
+  /** 为文件操作捕获项目与本次页面身份。 */
   pageFileOperationScope: (pageId: string) => ReturnType<typeof blueprintPageFileOperationScope>
+  /** 检查外接视图是否存在未提交修改。 */
   hasExternalDataViewChanges: () => boolean
+  /** 按原始节点标识查找蓝图记录。 */
   findNodeById: (tree: readonly ProjectBlueprintDomain.ProjectBlueprintTreeNodeData[], nodeId: string) => ProjectBlueprintDomain.ProjectBlueprintTreeNodeData | null
+  /** 解析蓝图节点实际关联的工具标识。 */
   resolvePageNodePageId: (node: ProjectBlueprintDomain.ProjectBlueprintTreeNodeData) => string
+  /** 释放当前设计页面的调用上下文。 */
   clearActivePageContext: () => void
+  /** 将蓝图选择切换到目标节点。 */
   selectNode: (node: ProjectBlueprintDomain.ProjectBlueprintTreeNodeData) => Promise<void>
 }>
 

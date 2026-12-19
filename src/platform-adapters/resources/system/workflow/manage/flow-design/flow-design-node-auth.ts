@@ -33,9 +33,13 @@ function requireView(view: DataView | undefined, modelName: string, viewId: stri
 
 /** 按当前模型、选中节点及宿主有效性检查刷新权限视图的输入。 */
 export type SyncFlowDesignNodeAuthCommand = Readonly<{
+  /** 本次实例用于装配视图或执行数据操作的运行环境。 */
   runtime: PageRuntime
+  /** 流程实例或节点所属的流程模型标识。 */
   flowModelId: string
+  /** 当前选中的节点标识，切换节点后按新值重新定位。 */
   selectedNodeId: string | number
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent?: () => void
 }>
 
@@ -92,7 +96,9 @@ export async function syncFlowDesignNodeAuthView(command: SyncFlowDesignNodeAuth
 
 /** 新建节点授权配置时固定归属模型和选中节点的初始值。 */
 export type FlowDesignNodeAuthRowSeed = Readonly<{
+  /** 流程实例或节点所属的流程模型标识。 */
   flowModelId: string
+  /** 当前选中的节点标识，切换节点后按新值重新定位。 */
   selectedNodeId: string
 }>
 

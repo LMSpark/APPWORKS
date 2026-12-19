@@ -21,31 +21,49 @@ export type SystemPageIdentityScope = 'public' | 'application' | 'platform'
 
 /** 系统页匹配完成后的导航归属、页面组件和显式参数，保留蓝图与伴随页各自的场景身份。 */
 export type SystemPageIdentityOwner = Readonly<{
+  /** 限定页面登记所属的执行域。 */
   scope: SystemPageIdentityScope
+  /** 页面在所属执行域内的路由路径。 */
   path: string
+  /** 本次路由或页面实际所属的应用标识。 */
   projectId?: string
+  /** 在所属蓝图或系统登记中定位入口节点。 */
   nodeId: string
+  /** 应用壳展示入口或页面时使用的标题。 */
   title: string
+  /** 定位本次调用关联的页面工具标识。 */
   pageId: string
+  /** 向用户解释该入口的用途。 */
   description?: string
+  /** 应用壳展示时使用的图标。 */
   icon?: string
+  /** 用于确定入口如何消费正式权限结果。 */
   permissionMode?: RuntimeNavigationItem['permissionMode']
+  /** 本次系统页调用显式携带的路由参数。 */
   explicitQuery: LocationQuery
+  /** 蓝图节点所关联的场景标识。 */
   blueprintScenarioId?: string
   /** 已登记的伴随页主场景。正式宿主节点及蓝图场景仍由授权导航确定。 */
   companionScenarioId?: string
+  /** 该入口使用的原生页面组件。 */
   component: Component
 }>
 
 /** 宿主登记的实际导航节点与原生组件，附带路径、执行范围和可选伴随页主场景。 */
 export type SystemPageIdentityOwnerInput = Readonly<{
+  /** 限定页面登记所属的执行域。 */
   scope: SystemPageIdentityScope
+  /** 页面在所属执行域内的路由路径。 */
   path: string
+  /** 本次路由或页面实际所属的应用标识。 */
   projectId?: string
+  /** 登记系统页身份所依据的导航节点。 */
   node: RuntimeNavigationItem
+  /** 定位本次调用关联的页面工具标识。 */
   pageId: string
   /** 从已匹配的伴随页登记传入，供页面装配核对实际请求的主场景。 */
   companionScenarioId?: string
+  /** 该入口使用的原生页面组件。 */
   component: Component
 }>
 
@@ -188,6 +206,7 @@ export class SystemPageIdentityResolver {
     return resolver
   }
 
+  /** 按最新入口登记替换页面身份来源。 */
   replaceOwners(owners: readonly SystemPageIdentityOwner[]): void {
     const previousOwners = this.#owners
     this.#owners = owners
@@ -215,11 +234,13 @@ export class SystemPageIdentityResolver {
     if (!this.#locked) this.replaceOwners(this.#owners.filter(owner => owner.scope !== 'platform'))
   }
 
+  /** 反映页面身份登记或实例变化的修订值。 */
   get revision(): Readonly<Ref<number>> { return this.#revision }
 
   /** 应用范围切换中：旧页面已释放、新页面身份尚未提交；随 revision 变化。 */
   get switching(): boolean { return this.#locked }
 
+  /** 按匹配路由解析系统页面实例。 */
   getInstance(route: RouteLocationNormalizedLoaded): SystemPageInstance | undefined {
     if (this.#locked || route.meta['systemPageIdentityState'] !== 'resolved') return undefined
     const scope = route.meta['systemPageIdentityScope']
@@ -241,10 +262,12 @@ export class SystemPageIdentityResolver {
     return owner && owner.nodeId === route.meta['nodeId'] ? owner : undefined
   }
 
+  /** 按实例标识查找系统页面。 */
   getInstanceById(instanceId: string): SystemPageInstance | undefined {
     return this.#locked ? undefined : this.#pool.getById(instanceId, this.#isProtectedNavigationCurrent)
   }
 
+  /** 结束指定系统页面的调用。 */
   closeInstance(instanceId: string): void {
     if (this.#pool.close(instanceId)) this.#revision.value++
   }
@@ -252,6 +275,7 @@ export class SystemPageIdentityResolver {
   /** 主动切换应用前检查所有系统页的原owner状态；不影响强制失效。 */
   assertClean(instanceId?: string): void { this.#pool.assertClean(instanceId) }
 
+  /** 释放当前解析器管理的系统页面。 */
   resetInstances(): void {
     this.#locked = true
     this.#pool.reset()
@@ -262,6 +286,7 @@ export class SystemPageIdentityResolver {
     this.#revision.value++
   }
 
+  /** 按登记节点与执行域构造页面身份。 */
   createOwner(input: SystemPageIdentityOwnerInput): SystemPageIdentityOwner {
     const explicitQuery = readExplicitQuery(input.node.path ?? input.path)
     if (Object.prototype.hasOwnProperty.call(explicitQuery, SYSTEM_PAGE_NAVIGATION_ID_QUERY)) {
@@ -284,10 +309,12 @@ export class SystemPageIdentityResolver {
     }
   }
 
+  /** 解析系统页宿主使用的路由名称。 */
   hostRouteName(scope: SystemPageIdentityScope, path: string): string {
     return `spark-system-page-host:${scope}:${path}`
   }
 
+  /** 取得当前系统页宿主的路由元数据。 */
   hostRouteMeta(scope: SystemPageIdentityScope, path: string): Record<string, unknown> {
     return {
       type: 'system-page',
@@ -297,6 +324,7 @@ export class SystemPageIdentityResolver {
     }
   }
 
+  /** 按已登记的页面身份定位对应组件。 */
   resolveComponent(route: RouteLocationNormalizedLoaded): Component | undefined {
     return this.getInstance(route)?.view
   }

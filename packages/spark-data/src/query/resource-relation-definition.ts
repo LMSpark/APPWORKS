@@ -11,15 +11,56 @@ import { DataViewFilter } from './filter/data-view-filter'
 import { DataViewFilterLocal } from './filter/data-view-filter-local'
 
 /** 在父子记录之间求值的稳定关系表达式和行输入。 */
-type RelationMatcherOptions = Readonly<{expression: DataViewFilterTree; parentTable: string; childTable: string; parent: Readonly<Record<string, unknown>>; parentFields: ReadonlySet<string>; childFields: ReadonlySet<string>}>
+type RelationMatcherOptions = Readonly<{
+  /** 用于派生取值或判断关联的表达式。 */
+  expression: DataViewFilterTree;
+  /** 关系或级联中提供输入的父表。 */
+  parentTable: string;
+  /** 关系或级联中接收输入的子表。 */
+  childTable: string;
+  /** 当前节点的直接父节点。 */
+  parent: Readonly<Record<string, unknown>>;
+  /** 允许从父表引用的字段。 */
+  parentFields: ReadonlySet<string>;
+  /** 允许从子表引用的字段。 */
+  childFields: ReadonlySet<string>
+}>
 /** 检查指定表字段是否被结构化关系表达式引用的输入。 */
-type RelationFieldReferenceOptions = Readonly<{expression: DataViewFilterTree; parentTable: string; childTable: string; tableName: string; fieldName: string}>
+type RelationFieldReferenceOptions = Readonly<{
+  /** 用于派生取值或判断关联的表达式。 */
+  expression: DataViewFilterTree;
+  /** 关系或级联中提供输入的父表。 */
+  parentTable: string;
+  /** 关系或级联中接收输入的子表。 */
+  childTable: string;
+  /** 在所属数据空间内定位表的键。 */
+  tableName: string;
+  /** 按原名称匹配需要检查的字段。 */
+  fieldName: string
+}>
 /** 定位原字段引用并指定替换名称的关系更新参数。 */
-type RelationFieldRenameOptions = RelationFieldReferenceOptions & Readonly<{newFieldName: string}>
+type RelationFieldRenameOptions = RelationFieldReferenceOptions & Readonly<{
+  /** 引用改写后使用的目标字段名。 */
+  newFieldName: string
+}>
 /** 表改名时重写父子表引用所需的旧名称、新名称与关系表达式。 */
-type RelationTableRenameOptions = Readonly<{expression: DataViewFilterTree; parentTable: string; childTable: string; tableName: string; newTableName: string}>
+type RelationTableRenameOptions = Readonly<{
+  /** 用于派生取值或判断关联的表达式。 */
+  expression: DataViewFilterTree;
+  /** 关系或级联中提供输入的父表。 */
+  parentTable: string;
+  /** 关系或级联中接收输入的子表。 */
+  childTable: string;
+  /** 在所属数据空间内定位表的键。 */
+  tableName: string;
+  /** 更新关联引用时使用的新表名。 */
+  newTableName: string
+}>
 /** 关系定义校验所需的表列元数据。 */
-type RelationTableMetadata = Readonly<{columns: ReadonlyArray<Readonly<{name: string; isPrimaryKey?: boolean}>>}>
+type RelationTableMetadata = Readonly<{
+  /** 本次处理涉及的列声明。 */
+  columns: ReadonlyArray<Readonly<{name: string; isPrimaryKey?: boolean}>>
+}>
 
 const knownFunctions = new Set(['GetConstValue', 'GetTableField', 'GetRefData', 'GetGroupData', 'GetExpData'])
 
@@ -28,6 +69,7 @@ export class ResourceRelationDefinition {
   /** 关系操作只依赖每次传入的表达式与表定义，不创建有状态的关系对象。 */
   private constructor() {}
 
+  /** 同步改写关系表达式中的表引用。 */
   public static renameTable(options: RelationTableRenameOptions): DataViewFilterTree {
     const {expression, parentTable, childTable, tableName, newTableName} = options
     if (ResourceRelationDefinition.hasUnsafeFunction(expression)
@@ -50,6 +92,7 @@ export class ResourceRelationDefinition {
     }
     return rename(expression)
   }
+  /** 按所属表改写关系表达式中的字段引用。 */
   public static renameField(options: RelationFieldRenameOptions): DataViewFilterTree {
     const {expression, parentTable, childTable, tableName, fieldName, newFieldName} = options
     if (ResourceRelationDefinition.hasUnsafeFunction(expression)
@@ -85,6 +128,7 @@ export class ResourceRelationDefinition {
     return rename(expression)
   }
 
+  /** 判断关联表达式是否使用目标字段。 */
   public static referencesField(options: RelationFieldReferenceOptions): boolean {
     const {expression, parentTable, childTable, tableName, fieldName} = options
     if (ResourceRelationDefinition.hasOpaqueExpression(expression, tableName)
@@ -105,6 +149,7 @@ export class ResourceRelationDefinition {
     return inspect(expression)
   }
 
+  /** 判断关联表达式是否引用指定表。 */
   public static referencesTable(expression: DataViewFilterTree, tableName: string): boolean {
     if (ResourceRelationDefinition.hasUnsafeFunction(expression) || ResourceRelationDefinition.hasOpaqueExpression(expression, tableName)) {
       throw new Error(`relation contains an unresolvable value function for ${tableName}`)
@@ -161,6 +206,7 @@ export class ResourceRelationDefinition {
     }
     return inspect(expression)
   }
+  /** 按父行值与字段关系构造子行匹配条件。 */
   public static createMatcher(options: RelationMatcherOptions): (child: Readonly<Record<string, unknown>>) => boolean {
     const {expression, parentTable, childTable, parent, parentFields, childFields} = options
     const parentReferences = new Set<string>()
@@ -204,6 +250,7 @@ export class ResourceRelationDefinition {
       return matcher.matches(row)
     }
   }
+  /** 将关系定义整理为统一的过滤表达式。 */
   public static normalize(value: unknown, tables: Readonly<Record<string, RelationTableMetadata>>): DataResourceRelation {
     if (!isRecord(value)) throw new Error('resource relation must be an object')
     const raw = value

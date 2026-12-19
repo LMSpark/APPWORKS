@@ -19,11 +19,32 @@ type Mode='node'|'workflow'
 type Capture={workflowId:string;mode:Mode;nodeId:string;commandId:string|undefined;contract:WorkflowExecutionContract;declaration:string;commandScope:string;blockedReason:string|undefined}
 type State={view:DataView;dataSet:DataSet;scope:()=>void;preparing:boolean;inputPermit:boolean;capture:Capture|undefined}
 /** 宿主装配命令所需的正式场景、请求客户端、执行域读取和当前实例检查。 */
-type Input=Readonly<{config:ScenarioViewConfig;http:HttpClientBase;readScope:ConstructorParameters<typeof WorkflowExecutionResource>[0]['readScope'];assertCurrent:()=>void}>
+type Input=Readonly<{
+  /** 装配当前资源及其视图时使用的配置。 */
+  config:ScenarioViewConfig;
+  /** 供资源适配器使用的请求客户端，执行域由宿主提供。 */
+  http:HttpClientBase;
+  /** 使用前读取当前会话的请求范围，避免切域后沿用旧值。 */
+  readScope:ConstructorParameters<typeof WorkflowExecutionResource>[0]['readScope'];
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 /** 一次明确打开测试的目标工作流与模式，单节点模式还须指定节点键。 */
-type OpenInput=Readonly<{workflowId:string;mode:Mode;nodeId?:string}>
+type OpenInput=Readonly<{
+  /** 定位当前执行或设计所依据的工作流定义。 */
+  workflowId:string;
+    /** 区分当前工作区使用的编辑或执行方式。 */
+    mode:Mode;
+    /** 标识当前编码或流程图中的目标节点。 */
+    nodeId?:string
+  }>
 /** 原命令的结构化输入呈现，不携带可编辑输入副本。 */
-export type WorkflowExecutionPresentation=Readonly<{groups:readonly WorkflowTestInputGroup[];blockedReason:string|undefined}>
+export type WorkflowExecutionPresentation=Readonly<{
+  /** 按条件组组织的筛选声明。 */
+  groups:readonly WorkflowTestInputGroup[];
+  /** 解释当前操作无法继续的原因。 */
+  blockedReason:string|undefined
+}>
 const states=new WeakMap<DataView,State>()
 function stateFor(view:DataView):State{const state=states.get(view);if(!state)throw Error('工作流执行命令尚未正式绑定');state.scope();return state}
 function commandScope(view:DataView):string{return JSON.stringify([view.queryContext,view.queryConfig,view.filterExpression])}

@@ -10,8 +10,11 @@ import {LowcodeApiError} from './lowcode-api-error.js'
 
 /** 解析查询条目时允许的包裹键、错误标签和记录形状要求。 */
 type LowcodeQueryItemsOptions=Readonly<{
+ /** 向调用方显示的可读名称。 */
  label:string
+ /** 解析响应时查找列表内容的候选键。 */
  itemKeys:readonly string[]
+ /** 控制是否要求列表元素均为记录对象。 */
  requireRecords?:boolean
 }>
 

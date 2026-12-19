@@ -11,7 +11,10 @@ import { findNavigationReference } from '../navigation/runtime-target'
 import { readReferenceTarget } from './cross-project-ref-route'
 
 /** 本次引用调用的路由快照；保留场景 query 和 hash 传给实际目标。 */
-type CrossProjectRefPageRouteProps = { route: RouteLocationNormalizedLoaded }
+type CrossProjectRefPageRouteProps = {
+  /** 本次引用入口匹配的路由快照。 */
+  route: RouteLocationNormalizedLoaded
+}
 
 export function createCrossProjectRefRouteProps() {
   return (route: RouteLocationNormalizedLoaded): CrossProjectRefPageRouteProps => ({ route })

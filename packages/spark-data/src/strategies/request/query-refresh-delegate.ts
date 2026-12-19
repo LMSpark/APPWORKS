@@ -44,11 +44,13 @@ export class QueryRefreshDelegate {
     return this.host.requestData()
   }
 
+  /** 按更新后的查询条件重新装载。 */
   async reloadQuery(): Promise<void> {
     this.prepareQueryReload()
     return this.host.requestData()
   }
 
+  /** 切换查询页码。 */
   async setPage(page: number): Promise<void> {
     const view = this.view
     view.assertResultReplacementAllowed()
@@ -57,6 +59,7 @@ export class QueryRefreshDelegate {
     if (!this.host.shouldApplySynchronousLocalFilter()) await this.reloadQuery()
   }
 
+  /** 更新每页记录数。 */
   async setPageSize(pageSize: number): Promise<void> {
     const view = this.view
     view.assertResultReplacementAllowed()
@@ -66,6 +69,7 @@ export class QueryRefreshDelegate {
     if (!this.host.shouldApplySynchronousLocalFilter()) await this.reloadQuery()
   }
 
+  /** 设置查询的排序字段与方向。 */
   async setSort(sort: SortExpression | undefined): Promise<void> {
     const view = this.view
     if (!view.supportsQuerySorting) throw new Error('DATA_VIEW_PARENT_QUERY: 子结果排序须修改父查询计划')
@@ -76,6 +80,7 @@ export class QueryRefreshDelegate {
     if (!this.host.shouldApplySynchronousLocalFilter()) await this.reloadQuery()
   }
 
+  /** 设置视图本次筛选条件。 */
   async setFilter(filter: DataViewFilterTree | undefined): Promise<void> {
     const view = this.view
     if (!view.supportsQueryFiltering) throw new Error('DATA_VIEW_PARENT_QUERY: 子结果过滤须修改父查询计划')
@@ -84,6 +89,7 @@ export class QueryRefreshDelegate {
     if (!this.host.shouldApplySynchronousLocalFilter()) await this.reloadQuery()
   }
 
+  /** 按已设置的筛选条件更新结果。 */
   async executeFilter(filter: DataViewFilterTree | undefined, firstPage: boolean): Promise<void> {
     const view = this.view
     if (!view.supportsQueryFiltering) throw new Error('DATA_VIEW_PARENT_QUERY: 子结果过滤须修改父查询计划')
@@ -103,6 +109,7 @@ export class QueryRefreshDelegate {
     await view.refresh()
   }
 
+  /** 刷新前准备查询输入与当前结果状态。 */
   prepareQueryReload(invalidateCache = false, recovery?: MixedQueryDraftRecovery): number {
     const view = this.view
     if (recovery) recovery.assertCurrent()

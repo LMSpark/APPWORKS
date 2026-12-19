@@ -360,6 +360,7 @@ idField?: string
 export type SaveDataSetAction = ActionDescriptorBase & ActionUiDecorator & {
     /** action 字段。 */
 action: 'save-dataset'
+/** 指定本次保存所属的数据场景。 */
 scenarioId: string
         /** mode 字段。 */
 mode?: DataSetSaveChangesMode
@@ -374,23 +375,37 @@ views?: DataSetSaveChangesViewSelector[]}
 
 /** 针对指定视图当前项或全部项撤销未提交编辑，不能撤销已派发请求。 */
 export type DiscardChangesAction = ActionDescriptorBase & ActionUiDecorator & {
+  /** 标明动作只撤销未提交的修改。 */
   action:'discard-changes'
+  /** 限定动作所作用的视图地址。 */
   dataViewKey?:string
+  /** 限定本次撤销覆盖的编辑对象。 */
   target?:'current'|'all'
 }
 
 /** 按声明的命令名和输入调用当前页面宿主，动作本身不声明后端接口。 */
 export type HostCommandAction = ActionDescriptorBase & ActionUiDecorator & {
+  /** 标识由宿主执行的声明式命令。 */
   action:'host-command'
+  /** 宿主已登记的命令名。 */
   command:string
+  /** 发给宿主命令的输入内容。 */
   input?:unknown
+  /** 用于处理命令结果的已声明方法名。 */
   resultMethod?:string
+  /** 调用结果处理方法时传入的参数。 */
   methodArgs?:unknown[]
+  /** 命令执行前向用户展示的确认信息。 */
   prompt?:Readonly<{message:string;title?:string}>
+  /** 定位接收命令结果的视图。 */
   resultDataViewKey?:string
+  /** 在命令结果中提取目标数据的路径。 */
   resultPath?:string
+  /** 展示命令结果时使用的提示标题。 */
   resultAlertTitle?:string
+  /** 从结果中取得提示内容的路径。 */
   resultAlertPath?:string
+  /** 动作确认完成后显示的提示。 */
   successMessage?:string
 }
 
@@ -423,6 +438,7 @@ export type ActionExecutionContext = {
   captureEvent?: () => ActionExecutionContext
   /** 获取当前页面的 DataSet 实例（用于 DataViewKey 解析）；页面未就绪时返回 null */
   getDataSet: (scenarioId: string) => DataSetContract | null
+  /** 在当前调用内按绑定地址解析视图。 */
   resolveView: (binding: string) => DataView | null
   /**
    * 可选：获取容器作用域 DataView（调用方已确定 DataView 时提供）。
@@ -433,9 +449,11 @@ export type ActionExecutionContext = {
   getDataSource?: () => DataView | null
   /** 获取页面服务能力（消息/确认/弹窗等 UI 交互）；未注册时返回 null */
   getPageService: () => PageServiceCapability | null
+  /** 将声明的命令及输入交给宿主。 */
   invokeHostCommand?: (name:string,input:unknown)=>Promise<unknown>
   /** 读取当前页面调用的节点参数。缺少声明时禁止从路由补值。 */
   getPageInputs?: () => Readonly<Record<string, unknown>>
+  /** 读取本次路由快照中的查询参数。 */
   getRouteQuery?: () => Readonly<Record<string,unknown>>
   /** 获取路由器（navigate 动作使用）；非路由环境返回 null */
   getRouter: () => RouterLike | null}

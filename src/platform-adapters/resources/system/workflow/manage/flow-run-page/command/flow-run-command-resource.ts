@@ -11,9 +11,13 @@ import {readFlowFormParams} from '../flow-run-page-client'
 
 /** 原命令视图、宿主检查、目标及输入捕获能力和实际派发函数。 */
 type Options = Readonly<{
+  /** 持有当前查询与编辑状态的视图实例。 */
   view: DataView
+  /** 在访问或提交前检查当前调用是否仍有效。 */
   guard: () => void
+  /** 派发已核对目标的流程请求。 */
   dispatch: (row: Readonly<DataRow>, onTransportAttempt: (started: boolean) => void) => Promise<void>
+  /** 派发前捕获本次流程及步骤身份。 */
   captureTarget: (row: Readonly<DataRow>) => () => void
   /** 多来源目标单独跟踪步骤查询。只重查实例或候选不能释放已确认动作。 */
   captureStepQuery?: () => () => void
@@ -69,6 +73,7 @@ export class FlowRunCommandResource {
     return owner.registerInputProof(key, assertInput)
   }
 
+  /** 把目标记录与正式来源关联的绑定声明。 */
   public binding(): BindCommandSubmitOptions {
     const {view, guard, dispatch} = this.input
     const captures = new Map<unknown, Readonly<{row: Readonly<DataRow>; assertTarget: () => void; assertStepQuery: () => void; assertInput?: () => void}>>()

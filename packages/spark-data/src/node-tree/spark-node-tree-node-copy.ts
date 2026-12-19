@@ -33,9 +33,13 @@ export function buildSparkNode(params: {
  * 基于旧节点复制出一个新节点，并允许对部分字段做定点替换。
  */
 export type CopySparkNodeInput = Readonly<{
+  /** 待复制或规范化的组件节点。 */
   node: SparkNode
+  /** 复制后采用的组件类型。 */
   nextType?: string | SparkNodeTreeKeepCopyValue | undefined
+  /** 替换副本的组件属性。 */
   nextProps?: Record<string, unknown> | undefined | SparkNodeTreeKeepCopyValue
+  /** 替换副本的子节点列表。 */
   nextChildren?: SparkNodeChildren | undefined | SparkNodeTreeKeepCopyValue
 }>
 

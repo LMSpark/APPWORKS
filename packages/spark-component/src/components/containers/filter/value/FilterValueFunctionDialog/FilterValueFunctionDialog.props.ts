@@ -8,7 +8,10 @@ import type { DataViewFilterFunctionContext, DataViewFilterValueFunction } from 
 
 /** 值函数编辑输入；可见状态由父级控制，原值与上下文用于恢复草稿和验证可用函数。 */
 export type FilterValueFunctionDialogProps = {
+  /** 调用方控制弹层是否显示的绑定值。 */
   modelValue: boolean
+  /** 打开对话框时待编辑的取值函数。 */
   value?: DataViewFilterValueFunction | undefined
+  /** 解析函数候选及参数约束的上下文。 */
   context: DataViewFilterFunctionContext
 }

@@ -15,14 +15,23 @@ import type { DesignSessionState } from './design-session-state'
 
 /** 用当前元数据和宿主执行能力装配定义并核对有效性。 */
 export type DesignSessionDefinitionAssemblyHost = Readonly<{
+  /** 核对当前对象仍由发起操作的实例持有。 */
   assertOwner(): void
+  /** 继续设计操作前检查尚未处理的元数据变更。 */
   assertMetadataClean(): void
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 承载设计元数据的空间，独立于被设计的目标空间。 */
   metadataDataSet: SparkData.DataSet
+  /** 本次设计操作使用的工作区与装配选项。 */
   options: ViewDesignOptions
+  /** 定位共享场景定义的文件资源。 */
   definitionResource: ScenarioDefinitionResource
+  /** 各设计委托共享的会话状态，记录当前目标和编辑进度。 */
   state: DesignSessionState
+  /** 用于维护模型间显式关系的元数据视图。 */
   relationMetadata: LowcodeDataSpaceRelationMetadata
+  /** 用于读取并维护命名视图声明的元数据视图。 */
   viewMetadata: LowcodeDataSpaceViewMetadata
 }>
 

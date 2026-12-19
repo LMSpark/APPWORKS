@@ -24,7 +24,11 @@ import type { AiAgentTransportMessage } from '../conversation/transport/transpor
  *   · JSON 根节点非对象   → 抛 ToolArgsParseError，工具参数必须是 object
  * ----------------------------------------------------------------------------- */
 
-/** Tool Args Parse Error 的错误信息。 */
+/**
+ * Tool Args Parse Error 的错误信息。
+ * @property code 供调用方识别具体问题的分类码。
+ * @property raw 参数解析失败时保留的原始输入。
+ */
 export class ToolArgsParseError extends Error {
     /** 创建 Tool Args Parse Error 实例。 */
 public constructor(

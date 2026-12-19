@@ -46,42 +46,71 @@ export type ArrayEditStatus = 'idle' | 'saving' | 'unknown' | 'readback' | 'diff
 
 /** 分派前检查数组编辑域，通知宿主本次写入已经发出。 */
 export type ArraySessionLifecycle = Readonly<{
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent(): void
+  /** 记录请求已实际发出，供后续区分未提交与结果未知。 */
   onDispatch(): void
+  /** 标记本项编辑流程是否结束。 */
   completed(): void
+  /** 在暂存前检查当前输入与引用约束。 */
   validate(change: ArrayDefinitionChange, views: readonly DataView[]): Promise<() => void>
+  /** 在更名前解析关联字段及其引用。 */
   prepareRename(change: ArrayDefinitionChange): Promise<ModelRenameFilePlan>
 }>
 
 /** 跟踪原数组身份、待核对的成员和保存进度。 */
 export type ArraySessionFlow = {
+  /** 区分当前编辑尝试所处的处理阶段。 */
   status: ArrayEditStatus
+  /** 标识编辑开始时绑定的对象与来源。 */
   identity: string
+  /** 改名后用于重新定位同一对象的身份。 */
   renamedIdentity: string | undefined
+  /** 按已核对的引用范围应用名称变更。 */
   rename: {plan: ModelRenameFilePlan; before: string; after: string} | undefined
+  /** 捕获修改前的值，供比较后续变更与回读结果。 */
   baseline: string
+  /** 本次操作明确涉及的字段标识集合。 */
   fieldIds: Set<string>
+  /** 标记本次修改是否已经进入待保存范围。 */
   staged: Array<{view: DataView; id: string; after: string; values: Record<string, unknown> | null; created?: true}>
+  /** 本次提交前捕获的定义变更，供回读核验。 */
   capture: DataSpaceDefinitionCaptureBatch | undefined
+  /** 标明本次提交是否已得到确认。 */
   confirmed: boolean
+  /** 登记独立回读已核实的目标。 */
   verified: string
+  /** 保留核验本次变更所需的目标与预期信息。 */
   verification: string[]
+  /** 按原字段定位待同步的名称变化。 */
   fieldRenames: FieldRename[]
+  /** 变更前捕获的引用关系，供核验影响范围。 */
   referenceSnapshot: string
 }
 
 /** 关联数组模型、列定义与成员编辑所用的原元数据视图。 */
 export type ArraySessionHost = {
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   readonly dataSet: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   readonly targetId: string
+  /** 定位正式模型，独立于显示名和场景内表键。 */
   readonly modelId: string
+  /** 在字段表内定位本次编辑所用的视图。 */
   readonly fieldViewId: 'default' | 'modelFields'
+  /** 用于定位模型声明并保留原查询的模型视图。 */
   readonly models: DataView
+  /** 本次设计引用的模型字段及其约束。 */
   readonly fields: DataView
+  /** 需要同步或复核的命名视图集合。 */
   views: DataView[]
+  /** 保留各视图独立的查询上下文。 */
   readonly contexts: string[]
+  /** 跟踪本次编辑的有效期与释放状态。 */
   readonly lifecycle: ArraySessionLifecycle
+  /** 列出本次定义变更需要核对的依赖。 */
   dependencies: LowcodeDataSpaceModelDependencies | undefined
+  /** 本项编辑持有的草稿、提交与核验进度。 */
   flow: ArraySessionFlow
 }
 
@@ -89,10 +118,15 @@ type ArrayPlan = ReturnType<typeof arrayPlan>
 
 /** 以目标空间和元数据集建立数组编辑上下文。 */
 export type ArraySessionHostInput = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 定位正式模型，独立于显示名和场景内表键。 */
   modelId: string
+  /** 跟踪本次编辑的有效期与释放状态。 */
   lifecycle: ArraySessionLifecycle
+  /** 在字段表内定位本次编辑所用的视图。 */
   fieldViewId?: 'default' | 'modelFields'
 }>
 
@@ -619,14 +653,23 @@ function arrayRelease(host: ArraySessionHost): void {
 }
 /** 查询表头、编辑成员和核验原数组提交的调用入口。 */
 export type ArrayEditHandle = {
+  /** 读取当前编辑尝试的进度和核验状态。 */
   getState(): ReturnType<typeof arrayGetState>
+  /** 读取数组字段的表头定义。 */
   headers(): ReturnType<typeof arrayHeaders>
+  /** 开始一轮表头编辑并保留原值。 */
   beginHeaders(): ReturnType<typeof arrayBeginHeaders>
+  /** 核对表头变化后应用到当前数组定义。 */
   applyHeaders(definition: ArrayDefinition): Promise<void>
+  /** 放弃当前尚未提交的本地修改。 */
   discard(): void
+  /** 仅提交本次编辑捕获的变更，结果不明时保留原尝试。 */
   save(): Promise<void>
+  /** 核对原提交是否生效，避免重复写入。 */
   verify(options?: DataSpaceDefinitionRecoveryOptions): Promise<boolean>
+  /** 采纳已核验的当前定义作为编辑基线。 */
   acceptCurrent(): void
+  /** 释放本次编辑持有的目标与监听。 */
   release(): void
 }
 

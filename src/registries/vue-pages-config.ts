@@ -48,9 +48,13 @@ export type VuePageConfigEntry = Readonly<{
 
 /** 原生页面登记的协议、格式版本和页面集合，不含个人授权结果。 */
 type VuePagesConfig = Readonly<{
+  /** 校验页面登记文件结构的模式引用。 */
   $schema?: string
+  /** 解析系统页面登记所遵循的协议。 */
   protocol: typeof VUE_PAGES_PROTOCOL
+  /** 选择登记文件结构的版本。 */
   schemaVersion: typeof VUE_PAGES_SCHEMA_VERSION
+  /** 由宿主投影为系统入口的页面声明集合。 */
   pages: readonly VuePageConfigEntry[]
 }>
 

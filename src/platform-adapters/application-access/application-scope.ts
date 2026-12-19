@@ -7,7 +7,10 @@
 import { PageRuntime } from '@spark-appworks/spark-project-model'
 
 /** Application Path Scope 的语义模型。 */
-export type ApplicationPathScope = { projectId: string }
+export type ApplicationPathScope = {
+  /** 定位本次业务所属的应用，不能替代认证租户。 */
+  projectId: string
+}
 
 /** 未选中具体应用时的应用目录作用域项目 ID。 */
 export const APPLICATION_CATALOG_PROJECT_ID = 'homepage'

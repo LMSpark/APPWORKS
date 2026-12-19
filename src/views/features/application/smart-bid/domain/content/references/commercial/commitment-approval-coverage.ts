@@ -9,12 +9,36 @@ import type {reviewApprovedPrice} from './approved-price-review'
 import type {reviewPersonAppointment} from './person-appointment-review'
 
 /** 待核承诺的字段键、类别、原值与计量单位。 */
-type Field=Readonly<{key:string;kind:'PRICE'|'PERSON'|'OTHER';value:string;unit:string|null}>
+type Field=Readonly<{
+  /** 在本次操作范围内匹配业务对象的键。 */
+  key:string;
+  /** 区分本次判断所依据的业务对象类型。 */
+  kind:'PRICE'|'PERSON'|'OTHER';
+  /** 按当前业务对象合同解释的原始值。 */
+  value:string;
+  /** 解释业务数值时采用的计量单位。 */
+  unit:string|null
+}>
 /** 限定字段、范围和用途的批准依据及其准用状态。 */
 type Approval=Field&Readonly<{
- scopeRef:string;purposeRef:string;decisionRefs:readonly string[]
- usable:boolean;sourceVersion?:string;assertCurrent:()=>void
-}>&(Readonly<{kind:'PERSON';projectId:string}>|Readonly<{kind:'PRICE'|'OTHER'}>)
+ /** 指向原操作允许覆盖的范围。 */
+ scopeRef:string;
+   /** 指向明确登记的业务用途。 */
+   purposeRef:string;
+   /** 共同支持本次结论的决定记录。 */
+   decisionRefs:readonly string[]
+ /** 判断材料对指定用途是否仍可使用。 */
+ usable:boolean;
+   /** 锁定所采用来源的具体版本。 */
+   sourceVersion?:string;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
+}>&(Readonly<{
+  /** 区分本次判断所依据的业务对象类型。 */
+  kind:'PERSON';projectId:string}>|Readonly<{
+  /** 区分本次判断所依据的业务对象类型。 */
+  kind:'PRICE'|'OTHER'
+}>)
 
 /** 动作30保留动作29的原批准和本次用途决定，不重新判定准用。 */
 export function priceCommitmentApproval(key:string,review:ReturnType<typeof reviewApprovedPrice>):Approval|undefined{
@@ -115,5 +139,9 @@ export function prepareApprovedCommitmentFacts(
   claimId,sourceIds:frozenSources,decisionRefs:field.decisionRefs,
   dependencyRefs:Object.freeze(field.sourceVersion===undefined?[]:[field.sourceVersion]),
  })))
- return Object.freeze({facts,assertCurrent})
+ return Object.freeze({
+   /** 作为本次投标内容依据的事实集合。 */
+   facts,
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent})
 }

@@ -5,7 +5,14 @@
  * AI用途：核验创建结果时检查首稿中的创建命令标识，不以同名工作流代替原命令。
  */
 /** 首稿的明确身份与标题；commandId用于派发后原目标核验。 */
-type Input = Readonly<{workflowId: string; title: string; commandId: string}>
+type Input = Readonly<{
+  /** 定位当前执行或设计所依据的工作流定义。 */
+  workflowId: string;
+    /** 供页面展示的业务标题。 */
+    title: string;
+    /** 标识当前命令，供提交后关联执行结果。 */
+    commandId: string
+  }>
 
 /** 按原领域模板生成三个节点和两条端口连线；占位绑定必须经设计后才能发布。 */
 export function createAgentWorkflowScaffold(input: Input): string {

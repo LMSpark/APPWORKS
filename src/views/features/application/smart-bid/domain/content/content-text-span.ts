@@ -8,22 +8,70 @@ import {canonicalContentNode} from '../content-node-hash'
 import {validateContentPlaceholders} from '../content-placeholders'
 
 /** 内容坐标与原件fragmentRef分开，响应不能冒充正文节点。 */
-export type ContentTextOwner=Readonly<{kind:'NODE';nodeId:string}>
- |Readonly<{kind:'RESPONSE';assignmentId:string;responseId:string}>
+export type ContentTextOwner=Readonly<{
+  /** 区分本次判断所依据的业务对象类型。 */
+  kind:'NODE';nodeId:string}>
+ |Readonly<{
+   /** 区分本次判断所依据的业务对象类型。 */
+   kind:'RESPONSE';assignmentId:string;responseId:string}>
 /** 同一固定版本内的原串坐标；摘要不进行NFC、去空白或换行转换。 */
 export type ContentTextSpan=Readonly<{
- schemaVersion:2;projectId:string;revisionId:string;owner:ContentTextOwner;path:string
- start:number;end:number;unit:'utf16';textDigest:string
+ /** 标识当前内容结构适用的协议版本。 */
+ schemaVersion:2;
+   /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+   projectId:string;
+     /** 定位本次明确采用的修订，不能按最近更新时间替换。 */
+     revisionId:string;
+     /** 当前操作所归属的业务对象或持有方。 */
+     owner:ContentTextOwner;
+     /** 定位本次处理的目标路径。 */
+     path:string
+ /** 用于定位目标片段的起始位置。 */
+ start:number;
+   /** 限定目标片段范围的结束位置。 */
+   end:number;
+   /** 解释业务数值时采用的计量单位。 */
+   unit:'utf16';
+   /** 核对显示文本与实际提交正文的一致性摘要。 */
+   textDigest:string
 }>
 /** 对象须由宿主从指定修订回读；模式由source/target的实际操作语义决定。 */
 export type ContentTextSpanInput=Readonly<{
- projectId:string;revisionId:string;owner:ContentTextOwner;object:unknown;reference:unknown;mode:'TEXT'|'INSERTION'
+ /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+ projectId:string;
+   /** 定位本次明确采用的修订，不能按最近更新时间替换。 */
+   revisionId:string;
+   /** 当前操作所归属的业务对象或持有方。 */
+   owner:ContentTextOwner;
+   /** 本项操作指向的具体业务对象。 */
+   object:unknown;
+   /** 指向原材料或原对象的业务引用。 */
+   reference:unknown;
+   /** 决定本次编辑、比较或使用方式。 */
+   mode:'TEXT'|'INSERTION'
 }>
 /** 由固定版原字段和用户选区生成 V2 引用。 */
-export type ContentTextSelection=Omit<ContentTextSpanInput,'reference'>&Readonly<{path:string;start:number;end:number}>
+export type ContentTextSelection=Omit<ContentTextSpanInput,'reference'>&Readonly<{
+  /** 定位本次处理的目标路径。 */
+  path:string;
+  /** 用于定位目标片段的起始位置。 */
+  start:number;
+  /** 限定目标片段范围的结束位置。 */
+  end:number
+}>
 /** 只证明此版本此位置的原文，完整占位仍须核当前字段引用及事实键。 */
 export type VerifiedContentTextSpan=Readonly<{
- reference:ContentTextSpan;text:string;containerText:string;containsPlaceholders:boolean;requiresFieldBindingChecks:boolean
+ /** 指向原材料或原对象的业务引用。 */
+ reference:ContentTextSpan;
+   /** 本次处理实际依据的正文。 */
+   text:string;
+   /** 包含当前选区的完整原文。 */
+   containerText:string;
+   /** 检查内容是否仍含待解析的占位项。 */
+   containsPlaceholders:boolean;
+   /** 要求核对所引用字段的正式绑定。 */
+   requiresFieldBindingChecks:boolean
+ /** 要求按操作时的实际授权重新核验。 */
  requiresCurrentAuthorityChecks:true
 }>
 

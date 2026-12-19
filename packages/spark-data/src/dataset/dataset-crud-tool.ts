@@ -218,15 +218,15 @@ export class DataSetCrudTool {
   // Undo / Redo
   // ====================
 
-  get canUndo(): boolean {
+  /** 当前历史位置之前是否还有可恢复版本。 */ get canUndo(): boolean {
     return this._history.canUndo
   }
 
-  get canRedo(): boolean {
+  /** 当前历史位置之后是否还有可重做版本。 */ get canRedo(): boolean {
     return this._history.canRedo
   }
 
-  get historyCursor(): number {
+  /** 当前快照在撤销与重做历史中的位置。 */ get historyCursor(): number {
     return this._history.cursor
   }
 

@@ -213,8 +213,8 @@ export class ScenarioViewConfig {
     Object.freeze(this)
   }
 
-  public get scenarioId(): string { return this.#scenarioId }
-  public toJSON(): ScenarioConfigObject { return this.#config }
+  /** 定位多个页面可共享的数据场景。 */ public get scenarioId(): string { return this.#scenarioId }
+  /** 导出共享场景声明供序列化。 */ public toJSON(): ScenarioConfigObject { return this.#config }
 
   /**
    * 列出当前场景内仍引用指定模型绑定的配置路径，供删除预览和存储适配共同校验。

@@ -28,14 +28,20 @@ export class DataSpaceSaveUnconfirmedError extends Error {
 
 /** 实际 HTTP 通道及请求 scope 读取器，供请求前后核对执行域。 */
 type DataSpaceRequestOptions = Readonly<{
+  /** 向正式接口发送请求的共享传输客户端。 */
   http: HttpClientBase
+  /** 在调用时读取当前执行域，防止切域后复用旧上下文。 */
   readScope: () => DataSpaceRequestScope
 }>
 /** 模型查询表、执行选项与可选取消信号的请求命令。 */
 type DataSpaceRequestQueryCommand = Readonly<{
+  /** 待提交查询的目标表及查询身份。 */
   table: DataSpaceQueryTable
+  /** 本次查询使用的投影、筛选及分页选项。 */
   options: DataSpaceQueryOptions
+  /** 构造正式请求时采用的接口配置。 */
   config?: DataSpaceRequestConfig
+  /** 调用方用于中止在途请求的信号。 */
   signal?: AbortSignal
   /** 原查询调用的检查，在封包完成和实际传输前复核。 */
   assertQueryCurrent?: () => void
@@ -45,17 +51,26 @@ type DataSpaceRequestQueryCommand = Readonly<{
 type DataSpaceRequestCapture = Readonly<{ token: string; generation: number; signal?: AbortSignal }>
 /** 单模型候选变更及其原查询上下文；身份必须与上下文一致。 */
 type DataSpaceRequestSaveChange = Readonly<{
+  /** 定位本次操作所绑定的查询或记录身份。 */
   identity: DataSpaceQueryIdentity
+  /** 保留本次结果的查询上下文，用于核对行身份与权限。 */
   context: DataSpaceQueryContext
+  /** 按目标收集的变更，提交范围以捕获时为准。 */
   changes: Parameters<DataSpaceQueryContext['buildSaveRequest']>[0]
+  /** 原提交的恢复依据，用于核验未知结果。 */
   recovery?: ReturnType<DataSpaceQueryContext['captureSaveRecovery']>
 }>
 /** 同场景且模型不重复的批量保存目标；无实际变更不能提交。 */
 type DataSpaceRequestSaveCommand = Readonly<{
+  /** 按目标收集的变更，提交范围以捕获时为准。 */
   changes: readonly DataSpaceRequestSaveChange[]
+  /** 构造正式请求时采用的接口配置。 */
   config?: DataSpaceRequestConfig
+  /** 调用方用于中止在途请求的信号。 */
   signal?: AbortSignal
+  /** 发出请求前再次核对目标与执行域仍有效。 */
   assertDispatchCurrent?: () => void
+  /** 发起新写入前复核执行域与目标，防止过期提交。 */
   assertNewWriteCurrent?: () => void
 }>
 /** 逐模型实际动作回执及新基线，不以 HTTP 成功代替保存确认。 */
@@ -83,13 +98,16 @@ export class DataSpaceRequest {
     this.#readScope = options.readScope
   }
 
+  /** 使已持有的查询结果或缓存失效。 */
   public invalidate(): void { this.#generation += 1 }
 
+  /** 释放当前查询占用的资源，终止后续复用。 */
   public dispose(): void {
     this.#disposed = true
     this.invalidate()
   }
 
+  /** 按表声明与查询条件发起读取。 */
   public async query(command: DataSpaceRequestQueryCommand): Promise<unknown> {
     const scope = this.#readScope()
     if (!scope.token.trim()) throw new Error('SPARK_EXECUTION_SCOPE_STALE: 请求层未提供有效 scope token')

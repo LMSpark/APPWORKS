@@ -283,5 +283,6 @@ export type DataSetCrudToolUpdateCascadeParams = DataViewCascadeSelector & {
 
 /** 按查询级联来源和目标筛选定义的可选条件。 */
 export type DataSetCrudToolCascadeFilter = Partial<Pick<DataViewQueryCascade, 'parentTable' | 'childTable'>> & {
+  /** 按查询级联或字段级联筛选配置。 */
   kind?: DataViewCascade['kind']
 }

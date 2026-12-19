@@ -25,7 +25,12 @@ export type DataViewServerRowsPayload = {
 }
 
 /** 显式新增时独立提交的正式行身份，不作为普通 DataView 字段写入。 */
-export type DataViewNewRowIdentity = Readonly<{field: string; value: string | number}>
+export type DataViewNewRowIdentity = Readonly<{
+  /** 在所属行或字段配置中定位目标列。 */
+  field: string;
+  /** 新增时明确指定的行键值。 */
+  value: string | number
+}>
 /** Parent-linked child creation using the current query result and a formal parent-to-child FK mapping. */
 export type DataViewChildRowInput = Readonly<{
   /** Candidate parent; its key is resolved back to the canonical current DataView row before use. */

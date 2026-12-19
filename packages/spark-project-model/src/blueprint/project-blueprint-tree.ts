@@ -61,7 +61,10 @@ export function appendProjectDescriptionContext(context: readonly ProjectDescrip
   return node && description ? [...context, { nodeId: node.nodeId, title: node.capability.name, nodeKind: node.kind, description }] : [...context]
 }
 /** 页面摘要的祖先策划说明上下文。 */
-type SummaryOptions = { descriptionContext?: readonly ProjectDescriptionContext[] }
+type SummaryOptions = {
+  /** 生成节点说明时使用的上下文。 */
+  descriptionContext?: readonly ProjectDescriptionContext[]
+}
 export function buildProjectPageSummaries(nodes: readonly ProjectBlueprintTreeNodeData[], options: SummaryOptions = {}): ProjectPageNodeSummary[] {
   const result: ProjectPageNodeSummary[] = []
   const visit = (list: readonly ProjectBlueprintTreeNodeData[], context: readonly ProjectDescriptionContext[]): void => {
@@ -83,7 +86,14 @@ export function flattenProjectBlueprintTree(root: ProjectBlueprintTreeData): Arr
   return result
 }
 /** 内存树重建所需节点身份、父身份与正式数据出口。 */
-type TreeNodeLike = { readonly id: string; readonly pid: string; toNodeData(): ProjectBlueprintTreeNodeData }
+type TreeNodeLike = {
+  /** 节点在所属蓝图内的唯一标识。 */
+  readonly id: string;
+  /** 指向父节点，用于重建树结构。 */
+  readonly pid: string;
+  /** 导出供蓝图树使用的节点数据。 */
+  toNodeData(): ProjectBlueprintTreeNodeData
+}
 export function buildProjectBlueprintTree(nodes: Iterable<TreeNodeLike>): ProjectBlueprintTreeNodeData[] {
   const byParent = new Map<string, ProjectBlueprintTreeNodeData[]>()
   for (const model of nodes) { const data = model.toNodeData(); const bucket = byParent.get(model.pid) ?? []; bucket.push(data); byParent.set(model.pid, bucket) }

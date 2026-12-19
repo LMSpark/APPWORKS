@@ -21,18 +21,27 @@ export const DATABASE_VIEW_PREVIEW_RESULT_TABLE = 'DatabaseViewPreviewRows'
 
 /** 物理表预览所需的数据库键、物理表名、登记表键与可选分页。 */
 export type DatabaseCatalogPreviewParams = Readonly<{
+  /** 当前资源所属的数据库标识。 */
   dbId: string
+  /** 按所属空间定位数据表的名称。 */
   tableName: string
+  /** 定位要预览的数据库表。 */
   tblid: string
+  /** 预览请求的页序号。 */
   pageIndex?: number
+  /** 每次预览载入的记录数。 */
   pageSize?: number
 }>
 
 /** 视图预览的数据库键、视图名及分页参数，不借用表预览的登记表键。 */
 export type DatabaseCatalogViewPreviewParams = Readonly<{
+  /** 当前资源所属的数据库标识。 */
   dbId: string
+  /** 要读取的数据库视图名称。 */
   viewName: string
+  /** 预览请求的页序号。 */
   pageIndex?: number
+  /** 每次预览载入的记录数。 */
   pageSize?: number
 }>
 
@@ -128,7 +137,12 @@ function capturePreviewSource(binding: PreviewBinding): PreviewSource {
 }
 
 /** 预览字段的取值名称和展示标签，不能据此推定来源主键或写许可。 */
-export type DatabaseCatalogPreviewColumn = Readonly<{name: string; label: string}>
+export type DatabaseCatalogPreviewColumn = Readonly<{
+  /** 供目录定位或展示的资源名称。 */
+  name: string;
+  /** 展示给使用者的名称，独立于关联键。 */
+  label: string
+}>
 
 /** 目录加载期间不展示上次字段，正式预览由同一字段检查报告失败原因。 */
 export function databaseCatalogPreviewColumns(dataSet: SparkData.DataSet, tblid: string): DatabaseCatalogPreviewColumn[] {

@@ -9,11 +9,29 @@ import {captureOutputBytes} from './verified-output-bytes'
 
 /** 披露主体、原发布记录和发布包所属项目。 */
 type Publication=Readonly<{
- projectId:string;publicationRef:string;subjectId:string;packageRef:string;assertCurrent:()=>void
+ /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+ projectId:string;
+   /** 指向本次采用的正式发布记录。 */
+   publicationRef:string;
+   /** 定位本次决定或责任所涉及的主体。 */
+   subjectId:string;
+   /** 关联本次交付包的原始记录。 */
+   packageRef:string;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 /** 从原包读取的成员身份、版本、摘要和授权字节。 */
 type Member=Readonly<Omit<Publication,'assertCurrent'>&{
- memberRef:string;resourceVersionId:string;fileHash:string;bytes:ArrayBuffer;assertCurrent:()=>void
+ /** 在原交付清单内定位具体成员。 */
+ memberRef:string;
+   /** 标识所引用资源的具体版本，禁止按名称代换。 */
+   resourceVersionId:string;
+   /** 核对目标文件内容是否发生变化的摘要。 */
+   fileHash:string;
+     /** 本次文件核验所使用的字节数据。 */
+     bytes:ArrayBuffer;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 
 /** 附件名供查找，只有原发布包中实际取得的成员可以登记。 */

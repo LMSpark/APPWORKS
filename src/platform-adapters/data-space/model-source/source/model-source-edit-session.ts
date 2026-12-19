@@ -654,17 +654,29 @@ export function modelSourceEditAcceptCurrent(host: ModelSourceEditHost) {
 export type ModelSourceEditHandle = {
   /** 操作目标专用：明确随目标变更清空旧Filter，重新选择来源或取消会撤销此选择。 */
   setInputTargetFilterReset?(clear:boolean):Promise<void>
+  /** 读取当前编辑尝试的进度和核验状态。 */
   getState(): ReturnType<typeof modelSourceEditGetState>
+  /** 确认所选来源与新字段合同的对应关系。 */
   confirmFieldContract(input: Readonly<{fieldId: string; accepted: boolean}>): void
+  /** 预览已绑定来源的输出内容。 */
   previewBoundSource(): Promise<void>
+  /** 指定来源字段与目标字段的对应关系。 */
   mapField(input: Readonly<{fieldId: string; sourceName: string}>): Promise<void>
+  /** 将选定来源字段纳入模型。 */
   includeField(input: Readonly<{sourceName: string; included: boolean}>): Promise<void>
+  /** 从当前编辑范围移除指定字段。 */
   removeField(input: Readonly<{fieldId: string; removed: boolean}>): Promise<void>
+  /** 按来源名称配置输入值。 */
   configureInput(input: Readonly<{sourceName: string; value: string}>): void
+  /** 准备本次来源或字段变更的预览。 */
   preview(source: Parameters<Reader['prepare']>[0]): Promise<void>
+  /** 放弃当前尚未提交的本地修改。 */
   discard(): void
+  /** 仅提交本次编辑捕获的变更，结果不明时保留原尝试。 */
   save(): Promise<string>
+  /** 核对原提交是否生效，避免重复写入。 */
   verify(options?: ModelSourceEditRecoveryOptions): Promise<Readonly<{confirmed: boolean; modelId: string | null}>>
+  /** 采纳已核验的当前定义作为编辑基线。 */
   acceptCurrent(): void
 }
 

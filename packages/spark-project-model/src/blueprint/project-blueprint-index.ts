@@ -9,9 +9,13 @@ import { buildProjectBlueprintTree, findFlatNodeLocation } from './project-bluep
 
 /** 索引节点最小契约：可比较顺序，并可还原为完整树节点数据。 */
 export type ProjectBlueprintTreeNodeLike = {
+  /** 节点在所属蓝图内的唯一标识。 */
   readonly id: string
+  /** 指向父节点，用于重建树结构。 */
   readonly pid: string
+  /** 同级展示时的排序值。 */
   readonly order: number
+  /** 导出供蓝图树使用的节点数据。 */
   toNodeData(): ProjectBlueprintTreeNodeData
 }
 
@@ -33,6 +37,7 @@ export class ProjectBlueprintIndex<TNode extends ProjectBlueprintTreeNodeLike> {
     this.nodesById = nodesById
   }
 
+  /** 按当前节点集重建位置与父子索引。 */
   rebuild(): void {
     this.childrenByPid.clear()
     this.treeCache = null
@@ -50,14 +55,17 @@ export class ProjectBlueprintIndex<TNode extends ProjectBlueprintTreeNodeLike> {
     }
   }
 
+  /** 使已缓存的树结构失效。 */
   invalidateTree(): void {
     this.treeCache = null
   }
 
+  /** 按父节点标识读取直接下级。 */
   getChildren(pid: string): readonly TNode[] {
     return this.childrenByPid.get(pid.trim()) ?? []
   }
 
+  /** 递归收集目标节点的后代。 */
   collectDescendants(nodeId: string): TNode[] {
     const result: TNode[] = []
     const stack = [...this.getChildren(nodeId)]
@@ -70,6 +78,7 @@ export class ProjectBlueprintIndex<TNode extends ProjectBlueprintTreeNodeLike> {
     return result
   }
 
+  /** 计算新子项在同级的排序值。 */
   nextChildOrder(pid: string): number {
     const siblings = this.getChildren(pid)
     let max = -1
@@ -77,12 +86,14 @@ export class ProjectBlueprintIndex<TNode extends ProjectBlueprintTreeNodeLike> {
     return max + 1
   }
 
+  /** 按父节点引用构建蓝图层级。 */
   buildTree(): ProjectBlueprintTreeNodeData[] {
     if (this.treeCache !== null) return this.treeCache
     this.treeCache = buildProjectBlueprintTree(this.nodesById.values())
     return this.treeCache
   }
 
+  /** 按节点标识定位父级与同级位置。 */
   findNodeLocation(targetId: string): ProjectBlueprintTreeNodeLocation | null {
     return findFlatNodeLocation(this.nodesById, (pid) => this.getChildren(pid), targetId)
   }

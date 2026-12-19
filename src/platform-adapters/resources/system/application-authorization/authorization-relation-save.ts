@@ -20,7 +20,12 @@ function captureDispatchCheck(view: DataView): () => void {
 }
 
 /** 本次授权关系允许写入的字段和值，新增和更新分别核对。 */
-type RelationChange = Readonly<{added: boolean; values: Readonly<Record<string, unknown>>}>
+type RelationChange = Readonly<{
+  /** 区分新增授权关系与调整既有记录。 */
+  added: boolean;
+  /** 准备交给服务处理的输入值。 */
+  values: Readonly<Record<string, unknown>>
+}>
 
 /** 只校验当前行，不把同视图其他关系的编辑纳入本次办理。 */
 export function matchesAuthorizationChange(view: DataView, id: string | number, change: RelationChange): boolean {

@@ -40,11 +40,15 @@ export class ApplicationCreateCompanion {
     }
   }
 
+  /** 标记应用主记录是否已有受理依据。 */
   get accepted(): boolean {return this.applied}
+  /** 标记继续处理前是否还需按原键回读。 */
   get needsReadback(): boolean {return !this.read}
+  /** 由正式回执确认的应用标识。 */
   get confirmedId(): OriginalKey | undefined {return this.read ? this.savedId : undefined}
   private get label(): string {return this.kind === 'database' ? '默认数据库' : '导航根'}
 
+  /** 核对回执后记录创建结果。 */
   accept(journal: DataSetSaveJournal, receipts: ReadonlyArray<Readonly<DataSetSaveChangesViewResult>>): void {
     const {view, submittedId} = this
     const matchesView = (item: Readonly<{tableName: string; viewId: string}>) => item.tableName === view.tableName && item.viewId === view.viewId
@@ -55,6 +59,7 @@ export class ApplicationCreateCompanion {
     if (this.kind === 'database' || savedId === submittedId) this.savedId = savedId
   }
 
+  /** 按确认的原始应用标识核验关联记录。 */
   async verify(appId: string): Promise<void> {
     if (this.read) return
     const id = this.savedId

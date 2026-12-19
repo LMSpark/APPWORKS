@@ -12,7 +12,12 @@ import type {ContentRevisionReadHost} from '../content-revision-reader'
 import type {projectReviewChecks} from '@/views/features/application/smart-bid/domain/content/review/review-check-evidence'
 
 /** 用目标和检查器两项摘要限定本次问题读取。 */
-type FindingSelection=Readonly<{targetHash:string;checkerHash:string}>
+type FindingSelection=Readonly<{
+  /** 核对当前受检对象是否仍与原对象一致。 */
+  targetHash:string;
+  /** 用于识别执行本次核查的规则或检查实现。 */
+  checkerHash:string
+}>
 /** 交给审定检查投影的单项问题记录。 */
 type ReviewFinding=Parameters<typeof projectReviewChecks>[1][number]
 /** 把已完成检查绑定到对应目标与检查器版本。 */

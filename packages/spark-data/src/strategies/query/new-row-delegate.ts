@@ -16,9 +16,13 @@ import { withoutPermissionWireFields } from '../../data-view/data-view-rows'
 
 /** 新行宿主：读取与调用入口；对共享私有状态没有写入入口（登记归本委托自己持有）。 */
 type NewRowHost = Readonly<{
+  /** 读取所属表在数据空间内的名称。 */
   readonly getTableName: () => string
+  /** 取得当前表内的视图标识。 */
   readonly getViewId: () => string
+  /** 在编辑前确认结果仍有效且可写。 */
   readonly assertResultWritable: () => void
+  /** 判断父记录是否仍待新增确认。 */
   readonly queryParentPendingCreate: () => boolean
   /** 读取 `#queryExecutor` 是否已绑定。 */
   readonly hasQueryExecutor: () => boolean
@@ -26,49 +30,85 @@ type NewRowHost = Readonly<{
   readonly getQueryResult: () => DataViewQueryResult | undefined
   /** 复核身份后的当前结果；已销毁或身份不一致时抛错。 */
   readonly currentQueryResult: () => DataViewQueryResult | undefined
+  /** 定位本次查询的模型与执行上下文。 */
   readonly queryIdentity: () => DataViewQueryIdentity
+  /** 按当前查询归属提供新行初始值。 */
   readonly queryOwnershipDefaults: () => Record<string, unknown>
+  /** 按保存合同判断字段值是否发生变化。 */
   readonly sameQuerySaveValue: (left: unknown, right: unknown) => boolean
+  /** 判断该记录是否需要按原行恢复。 */
   readonly requiresQuerySaveRowRecovery: () => boolean
+  /** 判断行操作是否需要立即提交。 */
   readonly shouldDirectCommitCrud: (operation: 'create' | 'update' | 'delete') => boolean
+  /** 通过已配置的资源入口新增记录。 */
   readonly createRecord: (row: DataRow) => Promise<CrudResult<DataRow>>
+  /** 通过已配置的资源入口删除记录。 */
   readonly deleteRecord: (id: string | number) => Promise<CrudResult<boolean>>
+  /** 检查并准备行操作所需的主键。 */
   readonly ensurePrimaryKey: (data: Partial<DataRow>) => DataRow
+  /** 取得表的主键定义。 */
   readonly getPrimaryKey: () => string
+  /** 取得本次实际用于构造行键的字段序列。 */
   readonly getEffectivePkFields: () => string[]
+  /** 按列名取得目标表的字段声明。 */
   readonly getColumn: (name: string) => DataColumn | undefined
+  /** 读取当前模型的列定义。 */
   readonly getColumns: () => readonly DataColumn[]
+  /** 取得当前视图已装载的记录。 */
   readonly getRows: () => DataRow[]
+  /** 按有效主键定义提取记录键。 */
   readonly getPkKey: (row: DataRow) => string | number | undefined
+  /** 读取目标的删除许可。 */
   readonly getAllowDelete: () => boolean
+  /** 检查目标字段是否配置了计算规则。 */
   readonly isComputedConfigured: (field: string) => boolean
+  /** 按本次查询返回新增入口的可用状态。 */
   readonly addActionState: () => DataViewActionState
+  /** 按指定父行的权限判断能否新增子项。 */
   readonly createChildActionState: (row: DataRow | null) => DataViewActionState
+  /** 取得新增行对应字段的访问约束。 */
   readonly newRowFieldAccess: (field: string) => DataViewFieldAccess
+  /** 按回读后的新上下文核对字段能力。 */
   readonly newRowFieldAccessAfterReadback: (context: DataViewQueryResult, field: string, parentKey?: unknown) => DataViewFieldAccess
+  /** 查找新增行所适用的字段声明。 */
   readonly queryNewRowColumn: (context: DataViewQueryResult, field: string) => DataColumn | undefined
+  /** 向当前结果追加一行。 */
   readonly appendRow: (row: DataRow) => void
+  /** 按行键移除目标记录。 */
   readonly deleteRowById: (id: string | number) => boolean
+  /** 判断指定行是否为尚未确认的新增行。 */
   readonly isPendingCreate: (id: string | number) => boolean
+  /** 登记待确认的新增行。 */
   readonly trackCreate: (id: string | number, row: DataRow) => void
+  /** 登记本次明确删除的记录。 */
   readonly trackDelete: (id: string | number, snapshot: DataRow) => void
+  /** 检查是否仍有原提交待核验。 */
   readonly hasUnconfirmedSave: () => boolean
+  /** 放弃未提交的编辑补丁。 */
   readonly discardEditingRows: (ids: Array<string | number>) => number
 }>
 
 /** 原查询中的新增行身份、行值、待写补丁与可选子行证明。 */
 type QueryCreateDraftInput = Readonly<{
+  /** 保留本次结果的查询上下文，用于核对行身份与权限。 */
   context: DataViewQueryResult
+  /** 在本次操作范围内关联原行的键。 */
   id: string | number
+  /** 本项校验或处理所对应的行数据。 */
   row: DataRow
+  /** 仅携带本次编辑需要覆盖的字段。 */
   patch: Partial<DataRow> | undefined
+  /** 保留新增子行所需的父行依据。 */
   child: DataViewChildCreateProof | undefined
 }>
 
 /** 重核子行证明所需的前后两次结果与目标行。 */
 type ChildProofRebaseInput = Readonly<{
+  /** 重新绑定前的查询上下文。 */
   previous: DataViewQueryResult
+  /** 重新绑定时采用的查询上下文。 */
   next: DataViewQueryResult
+  /** 本项校验或处理所对应的行数据。 */
   row: DataRow
 }>
 
@@ -149,6 +189,7 @@ export class NewRowDelegate {
     if (this.host.addActionState() !== 'enabled') throw new Error('DATA_VIEW_ADD_DISABLED: 当前正式查询不允许新增')
   }
 
+  /** 按当前查询的新增约束创建一行。 */
   async addRow(data: Partial<DataRow>): Promise<DataRow | CrudResult<DataRow>> {
     this.host.assertResultWritable()
     let row: DataRow
@@ -169,6 +210,7 @@ export class NewRowDelegate {
     return this.acceptNewRow(row)
   }
 
+  /** 按明确指定的身份创建记录。 */
   async addRowWithIdentity(
     identity: DataViewNewRowIdentity,
     data: Partial<DataRow>,
@@ -216,6 +258,7 @@ export class NewRowDelegate {
       ? {context, parentKey: options.parentKey, parentField: options.parentField, foreignKey: options.expectedField.field} : undefined)
   }
 
+  /** 核对父行许可后在其下新增记录。 */
   async addChildRow(input: DataViewChildRowInput): Promise<DataRow | CrudResult<DataRow>> {
     this.host.assertResultWritable()
     const context = this.host.currentQueryResult()
@@ -263,6 +306,7 @@ export class NewRowDelegate {
     return this.acceptNewRow(row, false, {context, parentKey, parentField: input.parentField, foreignKey: input.childForeignKey})
   }
 
+  /** 写入前核验新行各字段的输入约束。 */
   preflightNewRowFields(context: DataViewQueryResult, data: Partial<DataRow>, parentKey?: unknown): void {
     context.assertIdentity(this.host.queryIdentity())
     for (const field of Object.keys(data)) {
@@ -332,6 +376,7 @@ export class NewRowDelegate {
     return row
   }
 
+  /** 按行键移除指定记录。 */
   async removeRow(id: string | number): Promise<boolean | CrudResult<boolean>> {
     this.host.assertResultWritable()
     if (this.host.shouldDirectCommitCrud('delete')) {

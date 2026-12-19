@@ -15,7 +15,9 @@ import { PermissionRuntimeApi } from './runtime/permission-runtime-api.js'
 
 /** 权限 API 聚合根；{@link design} 与 {@link runtime} 各自持有独立 HTTP 客户端实例。 */
 export class PermissionApi {
+  /** 提供元数据设计所需的服务能力。 */
   public readonly design: PermissionDesignApi
+  /** 将服务合同装配到数据表的运行能力。 */
   public readonly runtime: PermissionRuntimeApi
 
   /** 用同一宿主传输装配彼此独立的设计与运行入口。 */

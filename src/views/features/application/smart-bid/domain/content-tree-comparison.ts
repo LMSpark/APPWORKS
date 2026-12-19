@@ -16,20 +16,45 @@ import type {ContentNodeLink} from './content/content-node-links'
 
 /** 引用只在所属固定快照内定位，不把另一版存在当作本版有效。 */
 export type ContentTreeLinkCheck=ContentNodeLink & Readonly<{
- snapshot:'BASIS'|'CURRENT'|'CANDIDATE';targetExists:boolean
+ /** 冻结本次计算或比较所依据的内容。 */
+ snapshot:'BASIS'|'CURRENT'|'CANDIDATE';
+   /** 标记拟修改的对象在目标版本中是否存在。 */
+   targetExists:boolean
 }>
 /** 空表是否计算表须核该版模板，不从空数组或类名猜生成器。 */
-export type ContentTreeGeneratorCheck=Readonly<{snapshot:'BASIS'|'CURRENT'|'CANDIDATE';nodeId:string}>
+export type ContentTreeGeneratorCheck=Readonly<{
+  /** 冻结本次计算或比较所依据的内容。 */
+  snapshot:'BASIS'|'CURRENT'|'CANDIDATE';
+  /** 在当前内容树的指定修订中定位节点。 */
+  nodeId:string
+}>
 
 /** 三份已完整取得的树；undefined不表示空树，允许首次建稿明确传空数组。 */
 export type ContentTreeComparisonInput=Readonly<{
- projectId:string;basis:unknown;current:unknown;candidate:unknown
+ /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+ projectId:string;
+   /** 保留本次判断所依据的原版本与范围。 */
+   basis:unknown;
+   /** 作为差异比较基准的当前生效内容。 */
+   current:unknown;
+   /** 待与当前版本逐项对照的候选内容。 */
+   candidate:unknown
 }>
 /** 逐节点和逐父节点的诊断；不是完整修订语义校验或可提交的合并结果。 */
 export type ContentTreeComparison=Readonly<{
- projectId:string;nodes:readonly ContentNodeComparison[];siblings:readonly ContentSiblingOrderComparison[]
- linkChecks:readonly ContentTreeLinkCheck[];tableGeneratorChecks:readonly ContentTreeGeneratorCheck[]
+ /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+ projectId:string;
+   /** 当前范围内纳入处理的内容节点。 */
+   nodes:readonly ContentNodeComparison[];
+   /** 用于核对层级位置的同级节点。 */
+   siblings:readonly ContentSiblingOrderComparison[]
+ /** 对本次变更涉及的链接逐项核验的结果。 */
+ linkChecks:readonly ContentTreeLinkCheck[];
+   /** 检查当前计算表生成来源的结果。 */
+   tableGeneratorChecks:readonly ContentTreeGeneratorCheck[]
+ /** 要求核对范围之外仍在引用本对象的记录。 */
  requiresExternalReferenceChecks:true
+ /** 要求核对当前依据相对预览是否变化。 */
  requiresCurrentBasisChecks:true
  /** 最终合并尚未形成，必须再对合并后的完整快照执行适用检查。 */
  requiresMergedSnapshotValidation:true

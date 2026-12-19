@@ -10,9 +10,13 @@ import type {PageRuntime} from '@spark-appworks/spark-project-model'
 
 /** 同一页面调用中的来源视图、创建人引用字段和人员视图定位方式。 */
 type CreatorLookup = Readonly<{
+  /** 为本次页面提供独立视图的运行实例。 */
   runtime: () => PageRuntime | undefined
+  /** 定位创建人信息的来源视图。 */
   sourceKey: () => string
+  /** 在候选记录中用于匹配身份的键。 */
   lookupKey: string
+  /** 原记录中引用创建人的字段。 */
   referenceField: string
 }>
 

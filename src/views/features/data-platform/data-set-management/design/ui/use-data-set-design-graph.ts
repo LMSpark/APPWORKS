@@ -19,9 +19,13 @@ import type {DataSetDesignState} from './use-data-set-design-state'
 
 /** 页面模板 ref 持有的、画布簇需要调用的子组件句柄。 */
 export type DataSetDesignGraphEditors = Readonly<{
+  /** 承载模型关系的设计图。 */
   graph: Readonly<{value: RendererGraphApi | undefined}>
+  /** 编辑文件视图的查询与展示声明。 */
   fileViewEditor: Readonly<{value: Readonly<{previewBindingRemoval: () => Promise<void>}> | undefined}>
+  /** 检查删除模型的目标与依赖。 */
   modelRemovalEditor: Readonly<{value: Readonly<{preview: () => Promise<void>}> | undefined}>
+  /** 编辑资源间的关联条件。 */
   relationEditor: Readonly<{value: Readonly<{remove: () => Promise<void>}> | undefined}>
 }>
 
@@ -36,13 +40,21 @@ function readViewState(session: LowcodeDataSpaceDesignSession) {return session.v
 
 /** 画布簇输入：共享页面状态、前序簇、模板 ref 句柄与页面重新打开动作。 */
 export type DataSetDesignGraphOptions = Readonly<{
+  /** 本次设计会话持有的选择与编辑状态。 */
   state: DataSetDesignState
+  /** 按父子层级组织的模型结构。 */
   hierarchy: DataSetDesignHierarchy
+  /** 当前尚未完成的编辑或写入。 */
   pending: DataSetDesignPending
+  /** 保存关系图节点与连线的布局。 */
   layout: DataSetDesignLayout
+  /** 当前作业所定位的模型或连线。 */
   selection: DataSetDesignSelection
+  /** 当前文件来源所对应的模型。 */
   fileModel: DataSetDesignFileModel
+  /** 当前数据源涉及的输入参数。 */
   parameters: DataSetDesignParameters
+  /** 按设计职责组织的编辑实例。 */
   editors: DataSetDesignGraphEditors
   /** 页面重新打开动作（工具栏“重新打开”）。 */
   load: () => Promise<void>
@@ -304,7 +316,23 @@ export function useDataSetDesignGraph(options: DataSetDesignGraphOptions) {
     selectNode(id, event.open)
     event.control.cancel = selectedId.value !== id
   }
-  return {graphBinding, graphToolbar, graphCurrent, graphConnectKeys, connectGraph, selectGraph, selectEdgeModel, openPendingEdge}
+  return {
+    /** 将关系图选择关联到视图的绑定。 */
+    graphBinding,
+    /** 为当前图操作提供的动作入口。 */
+    graphToolbar,
+    /** 当前图中定位的对象。 */
+    graphCurrent,
+    /** 允许参与连接的图元素键集合。 */
+    graphConnectKeys,
+    /** 按当前选择建立模型间的连线。 */
+    connectGraph,
+    /** 更新当前关系图选择。 */
+    selectGraph,
+    /** 定位连线所关联的模型。 */
+    selectEdgeModel,
+    /** 打开尚未绑定关系的连线。 */
+    openPendingEdge}
 }
 
 /** 画布簇的返回形状。 */

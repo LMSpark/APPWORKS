@@ -19,21 +19,43 @@ import {sha256} from '@/platform-adapters/sha256-shared'
 /** 一项发布步骤处于等待核验或已经确认的状态。 */
 type Progress = 'pending' | 'confirmed'
 /** 工具文件快照的原版本号、处理状态及可选内容摘要。 */
-type Snapshot = Readonly<{version: number; state: Progress; sha256?: string}>
+type Snapshot = Readonly<{
+  /** 标识当前快照或声明的版本。 */
+  version: number;
+  /** 区分当前快照的写入与核验阶段。 */
+  state: Progress;
+  /** 用于核对原文件与发布快照的内容摘要。 */
+  sha256?: string
+}>
 /** 按场景保留的原始文本、来源修订和内容摘要，用于恢复同一次发布。 */
-type ScenarioSnapshot = Snapshot & Readonly<{sha256: string; sourceRevision: string; text: string}>
+type ScenarioSnapshot = Snapshot & Readonly<{
+  /** 用于核对原文件与发布快照的内容摘要。 */
+  sha256: string;
+  /** 核对装载内容与来源记录是否处于同一修订。 */
+  sourceRevision: string;
+    /** 按目标文件读取或提交的正文。 */
+    text: string
+  }>
 /** 恢复待确认快照时定位原调用、工具文件和场景视图并检查目标的输入。 */
 type PublicationSnapshotRecovery = Readonly<{
+  /** 绑定本次发布的页面与调用身份。 */
   call: string
+  /** 仍待核对的发布草稿。 */
   draft?: Readonly<{digest: string; baseline: string}>
+  /** 在原执行域解析工具文件视图。 */
   resolveFileView(fileName: PageToolPublicationFileName): DataView
+  /** 按场景身份解析共享文件视图。 */
   resolveScenarioView(scenarioId: string): Promise<DataView>
+  /** 继续处理前核对目标仍属于原调用。 */
   assertTarget(): void
 }>
 /** 一次发布的基线、内容摘要、场景和文件进度，以及待核验的指针回执。 */
 export type PageToolPublicationIntent = {
+  /** 绑定本次发布的页面与调用身份。 */
   call: string
+  /** 用于匹配同一发布意图的内容摘要。 */
   digest: string
+  /** 本次发布前需核对的原始版本。 */
   baseline: string
   /** 新发布写入调用证明。旧的在途快照继续使用原字节恢复。 */
   callProof?: true
@@ -43,64 +65,114 @@ export type PageToolPublicationIntent = {
   datasetModelBindingVersion?: 2
   /** 首次写入前锁定 Dataset 原文发布格式，旧的在途快照沿用原格式。 */
   datasetPlanSnapshot?: true
+  /** 页面三文件分别捕获的版本快照。 */
   snapshots: Partial<Record<PageToolPublicationFileName, Snapshot>>
+  /** 按场景标识组织的独立发布快照。 */
   scenarioSnapshots: Record<string, ScenarioSnapshot>
   /** 原保存回执经过蓝图 owner 接纳后才登记来源；旧记录可能缺失此成员。 */
   pointer: {value: string; state: Progress; receiptSource?: 'original-save'} | null
 }
 /** 工具三文件中一项的文件名、正式版本和原始文本。 */
-export type PageToolPublicationFileSource = Readonly<{fileName: 'rule.json'|'script.js'|'style.css'; version: number; text: string}>
+export type PageToolPublicationFileSource = Readonly<{
+  /** 在目标资源或版本内定位文件的名称。 */
+  fileName: 'rule.json'|'script.js'|'style.css';
+    /** 标识当前快照或声明的版本。 */
+    version: number;
+    /** 按目标文件读取或提交的正文。 */
+    text: string
+  }>
 /** 发布时按场景取得的原文及其版本来源。 */
 export type PageToolPublicationScenarioSource = Readonly<{
+  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
   scenarioId: string
+  /** 标识当前快照或声明的版本。 */
   version: number
+  /** 核对装载内容与来源记录是否处于同一修订。 */
   sourceRevision: string
+  /** 按目标文件读取或提交的正文。 */
   text: string
 }>
 /** 第一版发布清单保存的场景文件定位、摘要与原文。 */
 export type PageToolPublicationPagedataSnapshot = Readonly<{
+  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
   scenarioId: string
+  /** 标识当前快照或声明的版本。 */
   version: number
+  /** 在目标资源或版本内定位文件的名称。 */
   fileName: string
+  /** 用于核对原文件与发布快照的内容摘要。 */
   sha256: string
+  /** 核对装载内容与来源记录是否处于同一修订。 */
   sourceRevision: string
+  /** 按目标文件读取或提交的正文。 */
   text: string
 }>
 /** 核对数据集模型绑定的摘要与证明格式版本。 */
 type DatasetModelBindingProof = Readonly<{
+  /** 核验正式模型绑定内容的摘要。 */
   modelBindingSha256?: string
+  /** 决定绑定证明覆盖范围的协议版本。 */
   modelBindingVersion?: 2
 }>
 /** 数据集计划的来源修订、内容摘要及模型绑定证明，第三版同时固化原文。 */
 export type PageToolPublicationDatasetSnapshot = DatasetModelBindingProof & Readonly<{
+  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
   scenarioId: string
+  /** 在目标资源或版本内定位文件的名称。 */
   fileName: string
+  /** 用于核对原文件与发布快照的内容摘要。 */
   sha256: string
+  /** 核对装载内容与来源记录是否处于同一修订。 */
   sourceRevision: string
   /** 第三版清单固定发布时的 Plan 原文，第二版仅引用工作文件。 */
   text?: string
 }>
 /** 独立版本的调用证明。清单摘要同时绑定此证明及场景清单。 */
 export type PageToolPublicationCall = Readonly<{
+  /** 标识当前快照或声明的版本。 */
   version: 1
+  /** 定位本次业务所属的应用，不能替代认证租户。 */
   projectId: string
+  /** 在应用蓝图中定位原始节点。 */
   nodeId: string
+  /** 允许本次页面调用采用短绑定的主场景。 */
   mainScenarioId: string | null
+  /** 核对发布与原导航定义是否一致的摘要。 */
   navigationSha256: string
 }>
 /** 各清单版本共享的页面、场景、调用证明、来源修订和工具文件版本摘要。 */
 type PageToolPublicationManifestCommon = Readonly<{
+  /** 标识页面工具发布清单采用的格式。 */
   format: 'spark-page-tool-publication'
+  /** 标识本次操作涉及的页面工具，独立于运行实例标识。 */
   pageId: string
+  /** 调用明确声明的场景集合。 */
   scenarioIds: readonly string[]
+  /** 绑定本次发布的页面与调用身份。 */
   call?: PageToolPublicationCall
+  /** 核对装载内容与来源记录是否处于同一修订。 */
   sourceRevision: string
+  /** 规则、脚本与样式对应的版本信息。 */
   files: ReadonlyArray<Readonly<{fileName: PageToolPublicationFileSource['fileName']; version: number; sha256: string}>>
 }>
 /** 按格式版本区分早期场景文件与后续数据集计划的发布清单。 */
 export type PageToolPublicationManifest = PageToolPublicationManifestCommon & Readonly<
-  {schemaVersion: 1; pagedata: readonly PageToolPublicationPagedataSnapshot[]; dataset?: never}
-  | {schemaVersion: 2 | 3; dataset: readonly PageToolPublicationDatasetSnapshot[]; pagedata?: never}
+  {
+    /** 决定读取哪种场景快照的清单版本。 */
+    schemaVersion: 1;
+    /** 按场景登记的共享配置文件快照。 */
+    pagedata: readonly PageToolPublicationPagedataSnapshot[];
+    /** 按场景登记的数据集运行方案快照。 */
+    dataset?: never
+  }
+  | {
+    /** 决定读取哪种场景快照的清单版本。 */
+    schemaVersion: 2 | 3;
+    /** 按场景登记的数据集运行方案快照。 */
+    dataset: readonly PageToolPublicationDatasetSnapshot[];
+    /** 按场景登记的共享配置文件快照。 */
+    pagedata?: never
+  }
 >
 const active = new Set<string>()
 const validState = (value: unknown): value is Progress => value === 'pending' || value === 'confirmed'
@@ -479,6 +551,7 @@ export class PageToolPublication {
     return previous.pointer.value
   }
 
+  /** 按页面与场景范围打开发布上下文。 */
   open(call: string, digest: string, baseline: string): PageToolPublicationIntent {
     const previous = this.raw === null ? null : decode(this.raw)
     if (previous?.pointer) throw Error('请先核验原发布指针')
@@ -521,6 +594,7 @@ export class PageToolPublication {
     return {files: pendingFiles.length, scenarios: pendingScenarios.length}
   }
 
+  /** 按已捕获的发布意图写入目标内容。 */
   write(intent: PageToolPublicationIntent): void {
     if (this.storage.getItem(this.key) !== this.raw) throw Error('发布恢复记录已变化')
     const next = JSON.stringify(intent)
@@ -679,6 +753,7 @@ export class PageToolPublication {
     return {scenarioId, version: snapshot.version, sourceRevision, text}
   }
 
+  /** 核对整组发布结果并结束本次尝试。 */
   finish(): void {
     if (this.storage.getItem(this.key) !== this.raw) throw Error('发布恢复记录已变化')
     this.storage.removeItem(this.key)

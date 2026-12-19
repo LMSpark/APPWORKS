@@ -13,13 +13,41 @@ import {LowcodeDataSpaceFilterMigration} from '../migration/filter-migration'
 /** 复制关系分量时按原键核查的只读元数据行。 */
 type Row=Readonly<Record<string,unknown>>
 /** 用起始模型、空间及关系集合界定待复制的连通分量。 */
-type ScopeInput=Readonly<{dataSpaceId:string;modelId:string;models:readonly Row[];relations:readonly Row[];nodeIds:readonly string[]}>
+type ScopeInput=Readonly<{
+  /** 定位目标数据空间，独立于页面运行实例。 */
+  dataSpaceId:string;
+  /** 定位正式模型，独立于显示名和场景内表键。 */
+  modelId:string;
+  /** 用于定位模型声明并保留原查询的模型视图。 */
+  models:readonly Row[];
+  /** 按字段与模型维护的资源关系数据。 */
+  relations:readonly Row[];
+  /** 限定操作涉及的节点标识集合。 */
+  nodeIds:readonly string[]
+}>
 /** 将原模型键映射到已分配的目标模型键与新注册名。 */
-type Binding=Readonly<{from:string;to:string;name:string}>
+type Binding=Readonly<{
+  /** 字段映射的来源名称。 */
+  from:string;
+  /** 字段映射的目标名称。 */
+  to:string;
+  /** 在当前设计范围内识别模型、字段或来源的名称。 */
+  name:string
+}>
 /** 将连通范围、字段集合和完整身份映射组合成复制输入。 */
-type Input=ScopeInput&Readonly<{fields:readonly Row[];bindings:readonly Binding[]}>
+type Input=ScopeInput&Readonly<{
+  /** 本次设计引用的模型字段及其约束。 */
+  fields:readonly Row[];
+  /** 本次投影引用的来源绑定集合。 */
+  bindings:readonly Binding[]
+}>
 /** 保留原记录键以及按目标身份重建的定义值。 */
-type Projection=Readonly<{from:string;value:Row}>
+type Projection=Readonly<{
+  /** 字段映射的来源名称。 */
+  from:string;
+  /** 按当前字段约束处理的输入值。 */
+  value:Row
+}>
 function identity(row:Row,key:string):string{const value=row[key];if(typeof value!=='string'||!value.trim())throw Error(`隔离定义身份缺失：${key}`);return value}
 
 /** 原图与副本图完全分离；节点条件不属于模型关系图。 */

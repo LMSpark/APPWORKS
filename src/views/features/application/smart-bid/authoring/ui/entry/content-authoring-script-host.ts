@@ -32,7 +32,16 @@ type OriginalSave=Awaited<ReturnType<typeof readRegisteredOriginalContentDraftSa
 type CandidatePreviewInput=Parameters<ContentCandidateBinding['previewScope']>[0]
 /** 按请求键和目标范围定位候选，可按首批及索引选取并声明新增节点。 */
 type DraftCandidateInput=Readonly<{
- requestKey:string;targetScope?:unknown;firstBatchId?:string;targetScopeIndex?:number;declaredAddedNodeIds?:readonly string[]
+ /** 用于关联本次请求、回执和独立复核的正式键。 */
+ requestKey:string;
+   /** 限定本次允许修改或核对的对象范围。 */
+   targetScope?:unknown;
+   /** 定位首次提交所形成的保存批次。 */
+   firstBatchId?:string;
+   /** 按目标身份查找已声明的操作范围。 */
+   targetScopeIndex?:number;
+   /** 本次明确申请新增的节点标识集合。 */
+   declaredAddedNodeIds?:readonly string[]
 }>
 /** 已发布正文页按命令名、输入和取消信号调用当前宿主的入口。 */
 type PublishedContentAuthoringInvoke=(name:string,input:unknown,signal:AbortSignal)=>Promise<unknown>
@@ -135,18 +144,41 @@ export function createPublishedContentAuthoringHost(runtime:PageRuntime,target:C
 }
 /** 脚本句柄只有业务能力和选择代次，没有业务数据副本。 */
 export type ContentAuthoringScriptSession=Readonly<{
- assertCurrent:()=>void;select:()=>void;cancel:()=>void;setInputPending:(pending:boolean)=>void
- canLeave:boolean;canCancel:boolean;canEditDraft:boolean
+ /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+ assertCurrent:()=>void;
+   /** 按正式身份选取本次操作目标。 */
+   select:()=>void;
+   /** 取消尚未提交的本轮输入。 */
+   cancel:()=>void;
+   /** 跟踪当前输入是否需要继续处理。 */
+   setInputPending:(pending:boolean)=>void
+ /** 检查是否允许离开当前任务范围。 */
+ canLeave:boolean;
+   /** 核对当前阶段能否取消尚未完成的操作。 */
+   canCancel:boolean;
+   /** 核对当前草稿是否仍符合编辑条件。 */
+   canEditDraft:boolean
+ /** 为当前业务动作提供的组件绑定。 */
  actionProps:(label:string,path:JsonPath|null)=>Readonly<{disabled:boolean;onClick:()=>void}>
+ /** 本次内容编辑器接收的状态与事件。 */
  editorProps:(path:JsonPath)=>Readonly<Record<string,unknown>>
+ /** 回读本次操作对应的原保存记录。 */
  readOriginalSave:(input:SaveReadInput)=>Promise<OriginalSave&Readonly<{comparison?:SavedContentDraftComparison}>>
+ /** 读取分册规划需要覆盖的交付要求。 */
  readVolumePlanningObligations:()=>ReturnType<typeof readBaselineSubmissionObligations>
+ /** 定位本次候选原有的采纳记录。 */
  readOriginalAdoption:(input:ContentAdoptionSelection)=>ReturnType<typeof inspectRegisteredAdoption>
+ /** 读取当前生效修订用于并发核对。 */
  readCurrentHead:()=>Promise<Readonly<{headRevisionId:string|null;assertCurrent:()=>void}>>
+ /** 按原始引用取得表单内容。 */
  readOriginalForm:(selection:Parameters<typeof readRegisteredOriginalForm>[1])=>ReturnType<typeof readRegisteredOriginalForm>
+ /** 对照原始表单查找版本和内容差异。 */
  compareOriginalForms:(selection:Parameters<typeof compareRegisteredOriginalForms>[1])=>ReturnType<typeof compareRegisteredOriginalForms>
+ /** 在正式采纳前预览候选变更。 */
  previewCandidate:(selection:ContentRevisionSelection,options:CandidatePreviewInput)=>ReturnType<ContentCandidateBinding['previewScope']>
+ /** 冻结当前候选草稿及其依据。 */
  captureCandidateDraft:()=>ReturnType<ContentAuthoringCommands['captureCandidateDraft']>
+ /** 按已核对的原始输入准备候选草稿。 */
  prepareDraftCandidate:(input:DraftCandidateInput)=>ReturnType<typeof prepareRegisteredDraftCandidateRequest>
 }>
 /** 供正式SparkPageRenderer.host使用；命令对象仍归原薄宿主释放。 */

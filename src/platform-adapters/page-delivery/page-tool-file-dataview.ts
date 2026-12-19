@@ -18,7 +18,9 @@ type PageFileIo=ReturnType<typeof createPageToolFilesIo>
 class PageToolSnapshotNotAppliedError extends Error {}
 /** A binding can outlive a workspace holder. Capture the holder separately for each file request. */
 export type PageToolFileBindingScope=Readonly<{
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent:()=>void
+  /** 在异步文件操作前保留执行域与目标。 */
   captureOperationScope?:()=>()=>void
 }>
 /** 允许进入发布流程的工具文件名或独立发布清单名。 */
@@ -143,9 +145,13 @@ const FILE_VIEW_ROW_MISSING = 'PAGE_TOOL_FILE_VIEW_ROW: 当前文件 DataView �
 
 /** 原页面中待处理的工具文件名称和待核对内容。 */
 export type PendingPageToolFileTarget = Readonly<{
+  /** 持有当前查询与编辑状态的视图实例。 */
   view: DataView
+  /** 标识本次操作涉及的页面工具，独立于运行实例标识。 */
   pageId: string
+  /** 在目标资源或版本内定位文件的名称。 */
   fileName: PageToolFileName
+  /** 按目标文件读取或提交的正文。 */
   text: unknown
 }>
 

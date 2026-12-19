@@ -8,29 +8,41 @@ import {PageRuntime, type PageRuntimeOptions} from '@spark-appworks/spark-projec
 
 /** 原生页一次调用的固定身份；targetId 是业务目标，不是第二个场景身份。tool 与 pageId 二选一。 */
 export type NativePageRuntimeIdentity = Readonly<{
+  /** 定位本次调用关联的页面工具标识。 */
   pageId?: string
+  /** 原生页面实例使用的页面工具身份。 */
   tool?: PageRuntimeOptions['tool']
+  /** 本次调用显式声明的场景集合。 */
   scenarioIds: readonly string[]
+  /** 允许使用短绑定的主场景标识。 */
   mainScenarioId?: string
+  /** 本次调用声明但推迟加载的场景。 */
   deferredScenarioIds?: readonly string[]
   /** 由页面指定的可选视图完整键，缺失只阻断对应区块。 */
   optionalViewKeys?: readonly string[]
+  /** 本次原生页面处理的业务目标标识，独立于场景身份。 */
   targetId?: string
+  /** 分别传给已声明场景的装载输入。 */
   scenarioInputs?: PageRuntimeOptions['scenarioInputs']
   /** 宿主核定的节点声明与实参，按声明分别交给页面和命名视图。 */
   nodeInputs?: PageRuntimeOptions['nodeInputs']
+  /** 本次调用装配使用的内容来源。 */
   source?: PageRuntimeOptions['source']
+  /** 装配前解析当前调用的真实来源。 */
   resolveSource?: PageRuntimeOptions['resolveSource']
 }>
 
 /** 创建原生 PageRuntime 所需的调用身份与装配回调。 */
 export type NativePageRuntimeAcquireInput = NativePageRuntimeIdentity & Readonly<{
+  /** 为指定场景创建本次调用独有的数据空间。 */
   loadScenario: PageRuntimeOptions['loadScenario']
 }>
 
 /** 把当前实例提供给页面能力树；换目标或释放时先 remove。 */
 export type NativePageRuntimeBinder = Readonly<{
+  /** 向当前原生页面提供已装配的运行实例。 */
   provide(runtime: PageRuntime): void
+  /** 解绑原生页面先前持有的运行实例。 */
   remove(): void
 }>
 

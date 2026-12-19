@@ -28,14 +28,21 @@ type ConfigValueMatch = (value: unknown) => boolean
 
 /** 当前单次提交的企业键、已读取的原值和本次拟保存的值。 */
 export type EnterpriseConfigSubmission = Readonly<{
+  /** 定位目标企业的正式标识，不能由企业名称推断。 */
   enterpriseId: string
+  /** 当前模型或来源声明涉及的字段集合。 */
   fields: ReadonlyArray<Readonly<{field: ConfigField; original: ConfigValueMatch; submitted: ConfigValueMatch}>>
 }>
 
 /** 区分提交前的原值核验和提交后的目标值回读。 */
 type ConfigComparison = 'original' | 'submitted'
 /** 指定本次比较基线和异步回读期间的作用域检查。 */
-type ConfigReadCheck = Readonly<{against: ConfigComparison; assertCurrent: () => void}>
+type ConfigReadCheck = Readonly<{
+  /** 指定本次核验所依据的原记录。 */
+  against: ConfigComparison;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent: () => void
+}>
 
 /** 只接纳本次原企业查询返回的唯一正式行。 */
 export function readEnterpriseConfigRow(view: DataView, enterpriseId: string): DataRow | undefined {

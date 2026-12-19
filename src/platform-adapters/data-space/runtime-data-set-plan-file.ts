@@ -37,17 +37,24 @@ export function runtimePlanResourceTableNames(scenarioId: string): readonly stri
 
 /** 以目标场景的元数据集与场景配置发布结构文件，写入前复核来源。 */
 export type PublishRuntimeDataSetPlanInput = Readonly<{
+  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
   scenarioId: string
+  /** 承载设计元数据的空间，独立于被设计的目标空间。 */
   metadataDataSet: DataSet
+  /** 供装配器读取的共享场景配置。 */
   scenarioConfig: Readonly<Record<string, unknown>>
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent: () => void
   /** 仅阻止失效来源的新写入，原文件回读和已派发回执仍由执行域校验。 */
   assertSourceCurrent: () => void
 }>
 /** 将运行计划文件操作限定到指定场景、数据集和当前执行域。 */
 type RuntimeDataSetPlanFileInput=Readonly<{
+  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
   scenarioId:string
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet:DataSet
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent:()=>void
 }>
 

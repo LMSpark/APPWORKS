@@ -8,11 +8,44 @@ import {snapshotReferenceIdentity as identity} from '../snapshot-reference-value
 import {canonicalSnapshotValue} from '../../revision-snapshot-hash'
 
 /** 原表行栏、填写方、单位及展示语义。 */
-type Cell=Readonly<{cellRef:string;rowRef:string;columnRef:string;meaningRef:string;fillerRef:string;unit:string|null;displayRef:string}>
+type Cell=Readonly<{
+  /** 定位原始表单中的目标单元格。 */
+  cellRef:string;
+  /** 追溯单元格所在的原始行。 */
+  rowRef:string;
+  /** 追溯单元格对应的原始列。 */
+  columnRef:string;
+  /** 指向字段业务含义的原始声明。 */
+  meaningRef:string;
+  /** 标识承担该项填写工作的主体。 */
+  fillerRef:string;
+  /** 解释业务数值时采用的计量单位。 */
+  unit:string|null;
+  /** 锁定核对时实际展示的内容。 */
+  displayRef:string
+}>
 /** 业务字段与原单元格共享的含义及对应关系。 */
-type Mapping=Readonly<{fieldRef:string;cellRef:string;meaningRef:string}>
+type Mapping=Readonly<{
+  /** 关联所填值对应的字段声明。 */
+  fieldRef:string;
+  /** 定位原始表单中的目标单元格。 */
+  cellRef:string;
+  /** 指向字段业务含义的原始声明。 */
+  meaningRef:string
+}>
 /** 可再次确认版本的项目原表及单元格清单。 */
-type Original=Readonly<{projectId:string;formRef:string;formVersion:string;cells:readonly Cell[];assertCurrent:()=>void}>
+type Original=Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 定位本次填报使用的原表单。 */
+    formRef:string;
+    /** 锁定当前表单所采用的模板版本。 */
+    formVersion:string;
+    /** 组成当前表单内容的单元格集合。 */
+    cells:readonly Cell[];
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 
 /** 按已核原表版和业务栏意匹配，映射只传显示规则和单位。 */
 export function mapOriginalForm(original:Original,input:Readonly<{

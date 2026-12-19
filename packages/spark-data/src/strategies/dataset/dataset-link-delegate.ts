@@ -12,7 +12,9 @@ import { DataSetLinkState } from './dataset-link-state'
 
 /** 单 DataSet 级联与资源关系协调委托。 */
 export class DataSetLinkDelegate {
+  /** 节点在父级子列表中的位置。 */
   readonly index: DataSetLinkIndexDelegate
+  /** 决定联动来源与目标的字段级联配置。 */
   readonly definition: DataSetLinkDefinitionDelegate
 
   /** @param host 本 DataSet 的窄宿主。 */

@@ -10,7 +10,9 @@ import type {useFeaturePageRuntime} from './use-feature-page-runtime'
 
 /** 详情请求所需的常驻参数及原列表和详情共同满足的字段条件。 */
 type RecordDetailScope = Readonly<{
+  /** 保留用于本次详情读取的原查询上下文。 */
   queryContext: Readonly<Record<string, string>>
+  /** 限定允许载入的目标记录条件。 */
   rowConditions: Readonly<Record<string, string>>
 }>
 
@@ -24,15 +26,21 @@ type DetailRead<Row> = Readonly<{
 }>
 /** 指定列表入口、详情视图、正式键和范围校验的宿主约定。 */
 type RecordDetailOptions = Readonly<{
+  /** 向当前详情页提供视图解析的宿主。 */
   host: Pick<ReturnType<typeof useFeaturePageRuntime>, 'ready' | 'session' | 'viewKey'>
+  /** 定位详情数据所需的声明键。 */
   detailKey: string
+  /** 从页面输入取得目标行键的参数名。 */
   keyParameter: string
+  /** 按记录合同定位目标的主键字段。 */
   primaryKey: string
+  /** 用于编辑和回读提示的对象名称。 */
   recordName: string
   /** 可显式纳入同表的另一命名视图，并沿该视图核对原行。 */
   alternateSourceKey?: string
   /** 常驻范围参与详情请求及两次原行的核对，不传列表临时筛选。 */
   readScope?: (list: DataView, original: Readonly<DataRow>) => RecordDetailScope
+  /** 读取后核对详情记录身份与范围。 */
   validateDetail?: DetailResultValidator
 }>
 

@@ -19,6 +19,7 @@ export class QueryIngestDelegate {
 
   private get view(): DataView { return this.host.getView() }
 
+  /** 核对请求有效性后将查询结果装入视图。 */
   ingestQueryResult(context: DataViewQueryResult, refreshIdentity: string, recovery?: MixedQueryDraftRecovery): void {
     const view = this.view
     context.assertIdentity(this.host.queryIdentity())

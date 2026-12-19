@@ -12,10 +12,20 @@ import type {ContentStructureNode} from '@/views/features/application/smart-bid/
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from './content-revision-reader'
 
 /** 固定快照交出的精确节点版本；节点稳定身份不按NFC另找替代行。 */
-export type ContentNodeVersionSelection=Readonly<{nodeId:string;nodeHash:string}>
+export type ContentNodeVersionSelection=Readonly<{
+  /** 在当前内容树的指定修订中定位节点。 */
+  nodeId:string;
+  /** 用于核对指定内容节点的摘要。 */
+  nodeHash:string
+}>
 /** 原视图读取证明；消费者须继续核本节点属于本次完整清单。 */
 export type ContentNodeVersionBinding=Readonly<{
- dataViewKey:string;requiresSnapshotMembershipCheck:true;assertCurrent:()=>void
+ /** 在本次页面调用内定位已声明视图的绑定地址。 */
+ dataViewKey:string;
+   /** 要求检查目标仍在锁定快照的成员集合中。 */
+   requiresSnapshotMembershipCheck:true;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 const fields=['projectId','nodeId','nodeHash','payload']
 function identity(value:unknown):value is string {

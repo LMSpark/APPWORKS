@@ -21,10 +21,15 @@ type FieldEditStatus = 'idle' | 'pending' | 'unsubmitted' | 'unknown' | 'readbac
 
 /** 绑定字段编辑所需的元数据集和目标空间。 */
 export type FieldEditSessionInput = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 在所属模型内定位目标字段的标识。 */
   fieldId: string
+  /** 跟踪本次编辑的有效期与释放状态。 */
   lifecycle: FieldEditLifecycle
+  /** 在目标表内精确定位命名视图。 */
   viewId?: 'default' | 'modelFields'
 }>
 
@@ -37,22 +42,35 @@ type AssertEditableInput = Readonly<{
 
 /** 维护字段编辑域检查和原次分派通知。 */
 export type FieldEditLifecycle = Readonly<{
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent(): void
+  /** 记录请求已实际发出，供后续区分未提交与结果未知。 */
   onDispatch(): void
+  /** 读取当前设计对应的场景定义。 */
   readDefinition?(): DataSet | ScenarioViewConfig | null
+  /** 按正式标识定位当前模型记录。 */
   readModel(modelId: string, modelName: string): ReturnType<DataSpaceDesignApi['readModel']>
+  /** 核对输出字段与下游绑定的兼容性。 */
   validateOutputs(changes: ReadonlyArray<{original: DataRow; patch: Readonly<Record<string, unknown>>; creating?: boolean}>, modelPatch?: Readonly<Record<string, unknown>>): Promise<() => void>
+  /** 暂存目标模型主键配置。 */
   stagePrimaryKey?(modelId: string, name: string): void
+  /** 重新读取当前目标的元数据目录。 */
   refreshDirectory?(): Promise<void>
+  /** 检查目标和编辑会话当前仍允许修改。 */
   assertEditable?(): void
 }>
 
 /** 正式字段配置流程；所有数据、delta及权限留在原元数据视图。 */
 export class FieldEditSession {
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   readonly dataSet: DataSet
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   readonly targetId: string
+  /** 在所属模型内定位目标字段的标识。 */
   readonly fieldId: string
+  /** 跟踪本次编辑的有效期与释放状态。 */
   readonly lifecycle: FieldEditLifecycle
+  /** 在目标表内精确定位命名视图。 */
   readonly viewId: 'default' | 'modelFields'
   /** 这些列属性不改变字段身份、输出结构或查询语义，直接消费原数据层字段回执。 */
   private static readonly receiptFields = new Set(['description', 'Expression', 'allowAIAdd'])
@@ -157,7 +175,9 @@ export class FieldEditSession {
 
   /** 状态仅描述流程；未决提交即使没有delta仍需保留核验入口。 */
   getState() {return {status: this.flowStatus(), pending: this.#view.hasEditingChanges(this.fieldId) || this.#view.dirtyTracking.hasPendingChanges(this.fieldId)}}
+  /** 检查保存回执是否无法匹配原提交。 */
   hasInvalidReceipt(): boolean {return this.#recoveryCapture?.receiptInvalid === true}
+  /** 取得恢复原提交所需的变更快照。 */
   getRecoveryCapture(): DataSpaceDefinitionCaptureBatch | undefined {return this.#recoveryCapture}
 
   /**

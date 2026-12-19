@@ -7,17 +7,44 @@
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
 /** 共同定位拟任人员及其用人单位。 */
-type PersonScope=Readonly<{personId:string;employerId:string}>
+type PersonScope=Readonly<{
+  /** 关联具体人员的正式标识。 */
+  personId:string;
+  /** 定位该人员任职的企业。 */
+  employerId:string
+}>
 /** 将人员限定于申报企业、项目、岗位和本次使用范围。 */
-type AppointmentScope=PersonScope&Readonly<{enterpriseId:string;projectId:string;positionRef:string;scopeRef:string;purposeRef:string}>
+type AppointmentScope=PersonScope&Readonly<{
+  /** 定位目标企业的正式标识，不能由企业名称推断。 */
+  enterpriseId:string;
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 定位本次核验所关联的原始位置。 */
+    positionRef:string;
+    /** 指向原操作允许覆盖的范围。 */
+    scopeRef:string;
+    /** 指向明确登记的业务用途。 */
+    purposeRef:string
+  }>
 /** 本次拟任关系须覆盖的起止时点。 */
-type Period=Readonly<{start:number;end:number}>
+type Period=Readonly<{
+  /** 用于定位目标片段的起始位置。 */
+  start:number;
+  /** 限定目标片段范围的结束位置。 */
+  end:number
+}>
 /** 使用拟任材料和用人决定前复核原依据的检查。 */
-type Proof=Readonly<{assertCurrent:()=>void}>
+type Proof=Readonly<{
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 /** 核对拟任资格所需的人员、企业决定及调配证明。 */
 type AppointmentEvidence=Readonly<{
+ /** 本次核验所用的证明材料。 */
  material:PersonScope&Proof&Readonly<{versionRef:string}>
+ /** 确认本次人员任用的依据。 */
  appointment:AppointmentScope&Period&Proof&Readonly<{decisionRef:string}>
+ /** 标明相关人员或资源在目标范围内的可用情况。 */
  availability:(Period&Proof&Readonly<{restricted:false}>)|(Period&Proof&Readonly<{restricted:true
   allocation?:AppointmentScope&Period&Proof&Readonly<{decisionRef:string;intent:'ASSIGN'|'ADJUST'|'RELEASE'}>
  }>)

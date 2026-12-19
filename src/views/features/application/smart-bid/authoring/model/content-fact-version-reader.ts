@@ -11,10 +11,22 @@ import {identity} from '@/views/features/application/smart-bid/domain/identity-s
 import type {prepareApprovedCommitmentFacts} from '@/views/features/application/smart-bid/domain/content/references/commercial/commitment-approval-coverage'
 
 /** factId为项目内事实键；version是显式原版本，不从状态或当前项目指针推导。 */
-export type ContentFactVersionSelection=Readonly<{factId:string;version:number}>
+export type ContentFactVersionSelection=Readonly<{
+  /** 在指定基线内定位被引用的事实。 */
+  factId:string;
+  /** 与对象身份配对使用的版本值，核对时保持原版本。 */
+  version:number
+}>
 /** 原版本可读证明；两个待核标志不因status=ADOPTED而消失。 */
 export type ContentFactVersionBinding=Readonly<{
- dataViewKey:string;requiresBaselineMembershipCheck:true;requiresUseCheck:true;assertCurrent:()=>void
+ /** 在本次页面调用内定位已声明视图的绑定地址。 */
+ dataViewKey:string;
+   /** 要求检查对象确实属于所选基线。 */
+   requiresBaselineMembershipCheck:true;
+   /** 要求按本次用途重新核验可用性，历史通过记录不能代替。 */
+   requiresUseCheck:true;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 const fields=['id','projectId','key','version','kind','value','unit','sourceIds','claimId','scopeRef','decisionRefs','dependencyRefs','promiseTerms','sourceRecord','status']
 function validScope(view:DataView):boolean{

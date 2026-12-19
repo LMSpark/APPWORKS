@@ -17,10 +17,14 @@ import type { AiAgentFunctionCallResult } from '../session/session-types'
 
 /** 单条聊天消息（对齐 OpenAI message 格式），判别联合：role='tool' 必须有 tool_call_id */
 export type AiAgentChatMessage = Readonly<{
+  /** 区分用户、助手与系统消息。 */
   role: 'user' | 'assistant' | 'system'
+  /** 接收方读取的消息正文。 */
   content: string
 }> | Readonly<{
+  /** 区分用户、助手与系统消息。 */
   role: 'tool'
+  /** 接收方读取的消息正文。 */
   content: string
   tool_call_id: string
 }>

@@ -11,8 +11,26 @@ import {hashCanonicalSnapshotText} from '../../content/revision-snapshot-hash'
 import {readOperationActionGuide} from './operation-action-guide'
 
 /** 技术动作由 ClassModel 定义，材料引用只取已核目录条目。 */
-type Entry=Readonly<{guideRef:string;versionRef:string;guideDigest:string;kind:string;actionName:string;pathRefs:readonly string[];
- materialRefs:readonly string[];state:'REACHABLE';assertCurrent:()=>void}>
+type Entry=Readonly<{
+  /** 指向本次任务使用的操作指南。 */
+  guideRef:string;
+  /** 指向本次采用的具体版本。 */
+  versionRef:string;
+  /** 核对读取到的指南与指定版本是否一致。 */
+  guideDigest:string;
+  /** 区分本次判断所依据的业务对象类型。 */
+  kind:string;
+  /** 在登记模块中定位本次需要执行的动作。 */
+  actionName:string;
+  /** 列出本次操作明确引用的内容路径。 */
+  pathRefs:readonly string[];
+ /** 生成或核验时实际采用的材料引用。 */
+ materialRefs:readonly string[];
+   /** 本次业务处理所处的阶段。 */
+   state:'REACHABLE';
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
+ }>
 /** 目录提供的指南版本、动作与材料引用，可达性由当前根模型查询确认。 */
 type EntryInput=Readonly<Omit<Entry,'state'>>
 

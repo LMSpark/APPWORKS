@@ -17,19 +17,27 @@ import {isBlueprintRootParent, sameWireValue} from '@/platform-adapters/project/
 
 /** 人工已采纳的新增命令必须在等待结束后复核原会话，不能接管其他待核验命令。 */
 export type BlueprintChildReview = Readonly<{
+  /** 在变更进入待提交区之前复核操作条件。 */
   beforeStage: () => void
   /** 每行异步准备返回后复核会话。此时本次草稿已存在，不能再要求视图无修改。 */
   afterCreate: () => void
 }>
 
 /** 人工采纳的单节点新增命令。固定目标节点 ID，暂存前与创建草稿后分别复核原会话，不接管已有待核验命令。 */
-export type ReviewedChildCreate = BlueprintChildReview & Readonly<{nodeId: string}>
+export type ReviewedChildCreate = BlueprintChildReview & Readonly<{
+  /** 在应用蓝图中定位原始节点。 */
+  nodeId: string
+}>
 
 /** 单子节点协作者的宿主：刷新、懒加载登记与公开命令仍经主类调用，保证覆盖与间谍有效。 */
 export type BlueprintChildNodesHost = BlueprintWorkspaceHost & Readonly<{
+  /** 确认延迟装载过程所处的空闲状态。 */
   lazyIdle: () => Promise<void>
+  /** 按当前项目刷新原蓝图视图。 */
   refreshView: () => Promise<void>
+  /** 核对添加目标仍是当前父节点。 */
   requireCurrentParent: (parentNodeId:string) => DataRow
+  /** 确定目标节点的同级排序值。 */
   orderValue: (order:number,field?:string) => number|string
   /** 写入懒加载登记：子节点新增确认后其父节点已装载直接子行。 */
   markLazyParentLoaded: (parentNodeId:string) => void
@@ -45,6 +53,7 @@ export type BlueprintChildNodesHost = BlueprintWorkspaceHost & Readonly<{
   verifyChildBindings: (fields: Iterable<Readonly<DataRow>>) => Promise<void>
   /** 对应公开 `addChildNode()`。 */
   addChildNode: (parentNodeId:string,input:Record<string,unknown>,explicitNodeId?:string) => Promise<string|number>
+  /** 核对已派发模块候选的创建结果。 */
   settleDispatchedModuleCandidate: (id:string|number) => void
 }>
 
@@ -68,6 +77,7 @@ export class BlueprintWorkspaceChildNodes {
   /** 待核验的单节点新增身份。 */
   get pendingChildId(): string | number | undefined {return this.#unconfirmedChildId}
 
+  /** 按原父行核验新增子节点的许可。 */
   assertCanAddChild(parentNodeId:string):void{
     this.host.assertWritable()
     if(this.host.isBusy()||this.host.hasUnconfirmedSave())throw new Error('蓝图 DataView 正在保存或回执待核验')
@@ -77,6 +87,7 @@ export class BlueprintWorkspaceChildNodes {
     if(this.view.createChildActionState(parent)!=='enabled')throw new Error('蓝图 DataView 当前查询不允许在该父节点下新增子节点')
   }
 
+  /** 在新增前校验父节点、字段与目标身份。 */
   preflightChildNode(parentNodeId:string,input:Record<string,unknown>):Record<string,unknown>{
     this.host.assertCanAddChild(parentNodeId)
     if(!this.view.supportsExplicitIdentityCreate||this.view.primaryKey!=='rowid')throw new Error('蓝图 DataView 当前查询不支持显式正式身份新增')
@@ -98,6 +109,7 @@ export class BlueprintWorkspaceChildNodes {
     return expected
   }
 
+  /** 在已核对的父节点下新增正式子项。 */
   async addChildNode(parentNodeId:string,input:Record<string,unknown>,target?:string | ReviewedChildCreate):Promise<string|number>{
     const reviewed = typeof target === 'object' ? target : undefined
     const explicitNodeId = typeof target === 'string' ? target : reviewed?.nodeId

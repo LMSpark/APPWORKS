@@ -8,18 +8,36 @@ import {SparkData, buildDataViewKey, type DataRow, type DataSet, type DataView} 
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 
 /** 本地列；首列为主键。 */
-export type HostLocalColumn = Readonly<{name: string; type: 'string' | 'boolean'}>
+export type HostLocalColumn = Readonly<{
+  /** 本地表中用于绑定视图的列名。 */
+  name: string;
+  /** 限定本地列采用字符串或布尔值。 */
+  type: 'string' | 'boolean'
+}>
 /** 本地表：列定义与初始行。 */
-export type HostLocalTable = Readonly<{columns: readonly HostLocalColumn[]; rows: DataRow[]}>
+export type HostLocalTable = Readonly<{
+  /** 本地视图可用的列声明。 */
+  columns: readonly HostLocalColumn[];
+  /** 装配视图时载入的本地记录。 */
+  rows: DataRow[]
+}>
 /** scenarioId 只标识本次宿主本地空间，不对应正式数据空间。 */
-export type HostLocalRuntimeInput = Readonly<{scenarioId: string; tables: Readonly<Record<string, HostLocalTable>>}>
+export type HostLocalRuntimeInput = Readonly<{
+  /** 为当前宿主调用声明的场景标识。 */
+  scenarioId: string;
+  /** 按表键组织的本地列定义与初始行。 */
+  tables: Readonly<Record<string, HostLocalTable>>
+}>
 /** 字段编辑回调：field 为字段名，value 为编辑后的值。 */
 export type HostLocalFieldEdit = (field: string, value: unknown) => void
 
 const VIEW_ID = 'default'
 const LOCAL_PAGE_SIZE = 1000
 
-/** 将宿主界面状态装配为本地场景与页面实例，统一处理字段回传和释放。 */
+/**
+ * 将宿主界面状态装配为本地场景与页面实例，统一处理字段回传和释放。
+ * @property runtime 本次调用独占的页面运行实例。
+ */
 export class HostLocalRuntime {
   private writing = false
 
@@ -30,6 +48,7 @@ export class HostLocalRuntime {
     private readonly scenarioId: string,
   ) {}
 
+  /** 按声明创建本地空间并向实例装入各表记录。 */
   static async create(input: HostLocalRuntimeInput): Promise<HostLocalRuntime> {
     const tables = Object.fromEntries(Object.entries(input.tables).map(([tableName, table]) => [tableName, {
       tableName, resourceType: 'static-data',
@@ -55,6 +74,7 @@ export class HostLocalRuntime {
     return buildDataViewKey(tableName, VIEW_ID, this.scenarioId)
   }
 
+  /** 按本地表名解析本实例下的视图。 */
   view(tableName: string): DataView {
     const view = this.dataSet.getView(tableName, VIEW_ID)
     if (!view) throw new Error(`HOST_LOCAL_VIEW_MISSING: ${tableName}`)
@@ -87,6 +107,7 @@ export class HostLocalRuntime {
     }})
   }
 
+  /** 释放本地页面调用持有的资源。 */
   dispose(): void {
     this.runtime.dispose()
     if (!this.dataSet.destroyed) this.dataSet.destroy()

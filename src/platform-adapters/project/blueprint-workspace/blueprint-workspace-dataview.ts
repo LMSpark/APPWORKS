@@ -38,7 +38,10 @@ export type {BlueprintLeafMoveBatchCommand, BlueprintLeafMoveBatchOptions} from 
 const MODEL_NAME = BLUEPRINT_WORKSPACE_MODEL_NAME
 const VIEW_NAME = BLUEPRINT_WORKSPACE_VIEW_NAME
 
-/** 一个已查询目标的 DataView 编辑入口；正式元数据和查询权限均由原 DataSpace owner 提供。 */
+/**
+ * 一个已查询目标的 DataView 编辑入口；正式元数据和查询权限均由原 DataSpace owner 提供。
+ * @property dataSet 当前调用装配的空间实例，按表和视图定位数据。
+ */
 export class BlueprintWorkspaceDataView {
   static readonly #ownerLeases = new BlueprintOwnerLeaseIssuer()
   /** 创建编辑 owner，场景目录与蓝图视图都属于同一个页面运行实例。 */
@@ -77,6 +80,7 @@ export class BlueprintWorkspaceDataView {
   static ownerLeasePageFileScope(lease: BlueprintOwnerLease) {
     return BlueprintWorkspaceDataView.#ownerLeases.pageFileScope(lease)
   }
+  /** 持有当前查询与编辑状态的视图实例。 */
   readonly view: DataView
   #projectId: string
   #tableName = MODEL_NAME
@@ -186,6 +190,7 @@ export class BlueprintWorkspaceDataView {
     }, this.#ledger)
   }
 
+  /** 定位本次业务所属的应用，不能替代认证租户。 */
   public get projectId(): string {return this.#projectId}
   /** Standard component binding for this owner's formal model view. */
   public get standardComponentBinding(): Readonly<{dataViewKey?: string}> {
@@ -199,7 +204,9 @@ export class BlueprintWorkspaceDataView {
     if (this.#disposed) throw new Error('蓝图 DataView owner 已释放，不能重新绑定作用域')
     this.assertCurrent = assertCurrent
   }
+  /** 在应用蓝图中定位原始节点。 */
   public get nodeId(): string {return this.#nodeId}
+  /** 当前节点所对应的元数据原行。 */
   public get row(): DataRow | undefined {
     const row=this.view.currentRow
     return row?.['rowid']===this.#nodeId&&row['SysId']===this.#projectId?row:undefined
@@ -217,7 +224,9 @@ export class BlueprintWorkspaceDataView {
     const original = awaitingReadback ? this.#ledger.originalDataSpaceBinding(id) : staged ? staged.from : row['conid']
     return {persistedId: typeof original === 'string' ? original.trim() : '', pending}
   }
+  /** 检查当前查询是否具备构造树所需的字段。 */
   public get hasTreeProjection(): boolean {return this.#treeQueryLoaded}
+  /** 标记蓝图是否有未提交的编辑。 */
   public get dirty(): boolean {
     if(this.#ledger.ids.length>0)return true
     if(this.#ledger.stageBlocked)return true
@@ -226,6 +235,7 @@ export class BlueprintWorkspaceDataView {
     if (this.hasUnconfirmedSave) return true
     return this.view.rows.some(row => {const id=this.view.getPkKey(row);return id!==undefined&&(this.view.hasEditingChanges(id)||this.view.dirtyTracking.hasPendingChanges(id))})
   }
+  /** 检查是否仍有待核验的原提交。 */
   public get hasUnconfirmedSave(): boolean {return this.view.hasUnconfirmedSave}
   /**
    * 仅匹配原单节点绑定提交。回执未知或已接收但尚待回读时保留工具文件。
@@ -243,8 +253,10 @@ export class BlueprintWorkspaceDataView {
     return this.hasUnconfirmedSave || this.#modules.hasPendingRoot || this.#children.hasPendingChild
       || this.#batch.hasPendingBatch || this.#leaf.pendingDeleteId !== undefined || this.#ledger.ids.length > 0 || this.#ledger.stageBlocked
   }
+  /** 标记视图是否还在读取或处理变更。 */
   public get isBusy(): boolean {return this.view.mutating || this.view.requestState === RequestState.Loading}
 
+  /** 按应用范围装入蓝图记录。 */
   public async load(nodeId: string): Promise<void> {
     this.assertUsable()
     const targetNodeId = nodeId.trim()
@@ -362,13 +374,16 @@ export class BlueprintWorkspaceDataView {
     return this.#modules.addRootModule(fields, explicitNodeId)
   }
 
+  /** 核对原查询是否实际返回指定字段。 */
   public hasOutput(field: string): boolean {
     return this.#queryOutputFields.has(field)
   }
 
+  /** 检查是否仍有待确认的根模块创建。 */
   public get hasPendingRootCreate(): boolean {return this.#modules.hasPendingRoot}
   /** 原根模块已收到单条新增回执，仍须按原键回读。 */
   public get rootReadbackPending(): boolean {return this.#modules.hasPendingRoot && this.#saves.acceptedReceiptPending}
+  /** 检查子项创建是否仍需核验。 */
   public get hasPendingChildCreate():boolean{return this.#children.hasPendingChild||this.#batch.hasPendingBatch}
 
   /** Allocate a stable formal node identity before rendering one page candidate DataView row. */
@@ -402,14 +417,17 @@ export class BlueprintWorkspaceDataView {
     return this.#batch.addAndUpdateChildNodes(children,updates,review)
   }
 
+  /** 按原父行核验新增子节点的许可。 */
   public assertCanAddChild(parentNodeId:string):void{
     this.#children.assertCanAddChild(parentNodeId)
   }
 
+  /** 在新增前校验父节点、字段与目标身份。 */
   public preflightChildNode(parentNodeId:string,input:Record<string,unknown>):Record<string,unknown>{
     return this.#children.preflightChildNode(parentNodeId,input)
   }
 
+  /** 在已核对的父节点下新增正式子项。 */
   public addChildNode(parentNodeId:string,input:Record<string,unknown>,target?:string | ReviewedChildCreate):Promise<string|number>{
     return this.#children.addChildNode(parentNodeId,input,target)
   }
@@ -536,6 +554,7 @@ export class BlueprintWorkspaceDataView {
       hasOutput: field => this.hasOutput(field), readEditingRow: key => this.view.getEditingRow(key) ?? undefined})
   }
 
+  /** 读取本次父行允许新增子项的动作状态。 */
   public childCreateActionState(parentNodeId:string):'enabled'|'hidden'|'disabled'|'unknown'{
     this.assertUsable()
     if(!this.#treeQueryLoaded)return 'unknown'
@@ -545,6 +564,7 @@ export class BlueprintWorkspaceDataView {
     return this.view.createChildActionState(parent)
   }
 
+  /** 核对指定字段在原查询中的可读性。 */
   public canRead(field: string): boolean {
     this.assertUsable()
     const row = this.row
@@ -552,6 +572,7 @@ export class BlueprintWorkspaceDataView {
     return this.hasOutput(field) && Object.hasOwn(row, field) && this.view.fieldAccess(row, field).read === 'visible'
   }
 
+  /** 核对目标行的字段写入许可。 */
   public canWrite(field: string): boolean {
     if (!this.canRead(field)) return false
     const row = this.row
@@ -561,6 +582,7 @@ export class BlueprintWorkspaceDataView {
       && this.view.editActionState(row) === 'enabled' && this.view.fieldAccess(row, field).write === 'allowed'
   }
 
+  /** 逐个核对本次需要变更的字段。 */
   public canWriteFields(fields:readonly string[]):boolean{return fields.length>0&&fields.every(field=>this.canWrite(field))}
 
   /** 按正式列类型表示新增节点的排序或标志：数值列写 number，其余列写字符串。 */
@@ -569,12 +591,14 @@ export class BlueprintWorkspaceDataView {
     return type!==undefined&&['number','int','integer','decimal','float','double'].includes(type)?order:String(order)
   }
 
+  /** 按原行和字段读取当前值。 */
   public value(field: string): unknown {
     const row = this.row
     if (!row || !this.canRead(field)) return undefined
     return this.canRead(field) ? this.view.getEditingRow(this.requireRowKey(row))?.[field] : undefined
   }
 
+  /** 按实际修改范围更新目标蓝图行。 */
   public update(field: string, value: unknown): void {
     this.assertWritable()
     if (this.isBusy) throw new Error('查询或保存期间不能编辑蓝图字段')
@@ -605,6 +629,7 @@ export class BlueprintWorkspaceDataView {
     this.synchronizeCurrentRow()
   }
 
+  /** 提交已捕获的蓝图变更并核对写入结果。 */
   public async save(): Promise<void> {
     this.assertWritable()
     if(this.isBusy)throw new Error('蓝图 DataView 正在查询或保存')
@@ -650,6 +675,7 @@ export class BlueprintWorkspaceDataView {
     return this.#saves.readSavedProjectNodes(fields,assertCurrent)
   }
 
+  /** 结束工作区并释放所持有的视图。 */
   public dispose(): void {
     this.#disposed = true
     this.#revision++

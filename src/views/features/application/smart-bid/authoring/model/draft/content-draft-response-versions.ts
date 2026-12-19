@@ -18,7 +18,16 @@ const optional=['chapterId','anchorNodeId']
 const outputFields=[...fields,...optional]
 const error='CONTENT_DRAFT_RESPONSE_VERSION'
 /** 用答复键、分工键、谱系和版本精确限定草稿引用的答复。 */
-type Selection=Readonly<{responseId:string;assignmentId:string;lineageId:string;version:string}>
+type Selection=Readonly<{
+  /** 精确定位所核对的应答项，避免与同一要求下其他轮次混用。 */
+  responseId:string;
+  /** 定位本次责任分派，核对应答和任务的归属。 */
+  assignmentId:string;
+  /** 关联同一来源对象的不同修订。 */
+  lineageId:string;
+  /** 与对象身份配对使用的版本值，核对时保持原版本。 */
+  version:string
+}>
 
 function validReviewStamp(reviewer:unknown,time:unknown):boolean{
  return reviewer===null&&time===null||identity(reviewer)&&(

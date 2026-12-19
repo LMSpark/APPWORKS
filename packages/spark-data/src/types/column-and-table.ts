@@ -101,7 +101,9 @@ export type ComputedColumnFn = {
 export type DataColumnOptionSource = {
   /** 同一页面运行实例中的同伴空间 ID；声明时 tableName 为该空间的正式模型名称。 */
   scope?: string
+  /** 在所属数据空间内定位表的键。 */
   tableName: string
+  /** 在所属表内定位命名视图。 */
   viewId?: string
   /** 与列值比较的选项字段。 */
   valueField: string
@@ -111,7 +113,9 @@ export type DataColumnOptionSource = {
 
 /** 列值引用核对配置；context 为选项查询参数名到本行字段名，fill 为本行目标字段到选项字段。 */
 export type DataColumnOptionsView = DataColumnOptionSource & {
+  /** 为候选查询指定上下文字段映射。 */
   context?: Record<string, string>
+  /** 从候选行取值并回填目标字段的映射。 */
   fill?: Record<string, string>
 }
 
@@ -120,8 +124,11 @@ export type DataColumnOptionsView = DataColumnOptionSource & {
  * 其中字符串节点按值函数核对。sources 提供输入参数及接口公共参数候选。
  */
 export type DataColumnValueFunction = {
+  /** 区分文本、序列化文档与对象形式的输入。 */
   format: 'text' | 'json' | 'json-object'
+  /** 限定当前环境支持的取值能力。 */
   capabilities?: DataViewFilterFunctionCapability[]
+  /** 提供输入值的来源声明。 */
   sources?: {
     inputParams?: DataColumnOptionSource
     apiPublicParams?: DataColumnOptionSource
@@ -298,7 +305,9 @@ export const TABLE_BUSINESS_CATEGORY_RECOMMENDED_VALUES: readonly TableBusinessC
 
 /** 表绑定的后端模型身份；modelName 是查询用的模型 Name，不是物理资源名。 */
 export type TableModelBinding = Readonly<{
+  /** 指向字段所属或绑定的正式模型标识。 */
   modelId: string
+  /** 正式模型的绑定名称，独立于场景内部表键。 */
   modelName: string
 }>
 

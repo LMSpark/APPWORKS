@@ -18,8 +18,11 @@ import {
 
 /** 来源生命周期宿主：仅暴露适配器绑定与身份核对所需入口。 */
 type SourceLifecycleHost = Readonly<{
+  /** 取得当前操作所绑定的命名视图。 */
   readonly getView: () => DataView
+  /** 取得处理该视图来源的适配器。 */
   readonly getSourceAdapter: () => DataViewSourceAdapter | undefined
+  /** 核对源操作仍指向发起时的视图与资源。 */
   readonly assertViewSourceIdentity: (view: DataView, adapter: DataViewSourceAdapter) => void
 }>
 
@@ -37,47 +40,58 @@ export class SourceLifecycleDelegate {
     })
   }
 
+  /** 在采纳前读取来源内容。 */
   async preview(): Promise<DataViewSourceSnapshot> {
     return this.sourceLifecycle().preview()
   }
 
+  /** 列出本资源可读取的历史版本。 */
   async listVersions(): Promise<readonly DataViewSourceVersion[]> {
     return this.sourceLifecycle().listVersions()
   }
 
+  /** 预览指定历史版本的内容。 */
   async previewVersion(version: string | number): Promise<string> {
     return this.sourceLifecycle().previewVersion(version)
   }
 
+  /** 查询最近一次历史版本操作的确认状态。 */
   historyStatus(): DataViewSourceHistoryStatus {
     return this.sourceLifecycle().historyStatus()
   }
 
+  /** 核实原有版本操作是否生效。 */
   async verifyHistoryAttempt(): Promise<DataViewSourceHistoryStatus> {
     return this.sourceLifecycle().verifyHistoryAttempt()
   }
 
+  /** 确认已处理历史版本操作的核验结果。 */
   acknowledgeHistoryAttempt(): void {
     this.sourceLifecycle().acknowledgeHistoryAttempt()
   }
 
+  /** 核对结果未知的原写入，不重复派发。 */
   async verifyWriteAttempt(): Promise<DataViewSourceWriteAttemptStatus> {
     return this.sourceLifecycle().verifyWriteAttempt()
   }
 
+  /** 在确认可重试后重新发起文件写入。 */
   async retryWriteAttempt(): Promise<DataViewSourceWriteAttemptStatus> {
     return this.sourceLifecycle().retryWriteAttempt()
   }
 
+  /** 确认已处理本次写入的核验结果。 */
   acknowledgeWriteAttempt(): void {
     this.sourceLifecycle().acknowledgeWriteAttempt()
   }
 
+  /** 为当前资源建立历史版本。 */
   async createVersion(onAttempt?: (attempt: DataViewSourceHistoryStatus) => void,
     assertDispatchCurrent?: () => void): Promise<DataViewSourceHistoryStatus> {
     return this.sourceLifecycle().createVersion(onAttempt, assertDispatchCurrent)
   }
 
+  /** 将核对后的来源内容应用到视图。 */
   async adopt(snapshot: DataViewSourceSnapshot, options: DataViewSourceAdoptOptions = {}): Promise<void> {
     await this.sourceLifecycle().adopt(snapshot, options)
   }

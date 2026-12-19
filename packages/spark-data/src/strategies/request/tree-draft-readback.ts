@@ -11,7 +11,12 @@ import type {DataViewQueryResult, DataViewQueryRow} from '../../data-view/data-v
 import type {DataRow, QueryParams, TreeFieldSelector} from '../../types'
 
 /** 树节点所在的正式查询结果及该次查询中的原行。 */
-type NodeSnapshot = Readonly<{context: DataViewQueryResult; row: DataViewQueryRow}>
+type NodeSnapshot = Readonly<{
+  /** 保留本次结果的查询上下文，用于核对行身份与权限。 */
+  context: DataViewQueryResult;
+  /** 本项校验或处理所对应的行数据。 */
+  row: DataViewQueryRow
+}>
 
 export function isTreeReadback(view: DataView, input?: QueryParams): boolean {
   return input?.tree !== undefined || input?.outputType === 'SelfRefData'
@@ -54,16 +59,19 @@ export class TreeDraftReadback {
     this.links = [...this.keys, ...links]
   }
 
+  /** 核对回读后仍是原来选定的树节点。 */
   assertSameNode(previous: NodeSnapshot, current: NodeSnapshot): void {
     const before = this.readLinks(previous), after = this.readLinks(current)
     if (!sameQueryReplacementValue(before, after)) throw topologyError('原节点键或父节点已变化')
   }
 
+  /** 检查恢复草稿后父子结构是否保持一致。 */
   retainsTopology(row: DataViewQueryRow, patch: Partial<DataRow>): boolean {
     const edited = {...row, ...patch}
     return this.links.every(link => sameQueryReplacementValue(DataTreeField.read(row, link), DataTreeField.read(edited, link)))
   }
 
+  /** 核对平铺记录是否符合树恢复要求。 */
   assertFlatRows(rows: ReadonlySet<DataViewQueryRow>): void {
     if ([...rows].some(row => Array.isArray(row['children']))) throw topologyError('嵌套记录需要独立的正式行归属')
     for (const field of this.keys) {

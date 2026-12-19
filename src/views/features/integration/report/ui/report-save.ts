@@ -7,11 +7,28 @@
 import type {DataRow, DataSet, DataSetSaveChangesResult, DataView} from '@spark-appworks/spark-data'
 
 /** 同批报表操作中的一个正式视图及其指定行键。 */
-export type ReportSaveTarget = Readonly<{view: DataView; ids: ReadonlyArray<string | number>}>
+export type ReportSaveTarget = Readonly<{
+  /** 持有当前查询与编辑状态的视图实例。 */
+  view: DataView;
+    /** 限定本次保存需要处理的行键。 */
+    ids: ReadonlyArray<string | number>
+  }>
 /** 一次删除或更新的操作说明和涉及的报表记录范围。 */
-type ReportSaveRequest = Readonly<{label: string; kind: 'delete' | 'update'; targets: readonly ReportSaveTarget[]}>
+type ReportSaveRequest = Readonly<{
+  /** 面向用户展示的字段或业务对象名称。 */
+  label: string;
+  /** 区分本次需要保存的报表目标。 */
+  kind: 'delete' | 'update';
+  /** 本次提交明确包含的目标记录。 */
+  targets: readonly ReportSaveTarget[]
+}>
 /** 报表提交后需要回读的原视图及用于反馈的业务范围。 */
-type ReportReadback = Readonly<{views: readonly DataView[]; scope: string}>
+type ReportReadback = Readonly<{
+  /** 接收回读结果的视图集合。 */
+  views: readonly DataView[];
+  /** 本次报表提交所属的执行范围。 */
+  scope: string
+}>
 
 export const UNCONFIRMED_HINT = '结果未确认，请在报表目录点击“核验原保存结果”，勿重复操作'
 

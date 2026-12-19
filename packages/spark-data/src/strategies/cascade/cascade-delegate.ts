@@ -39,6 +39,7 @@ export class CascadeDelegate {
     return true
   }
 
+  /** 按显式配置建立视图间的联动监听。 */
   setupCascade(): void {
     this.teardownCascade()
     const dataSet = this.host.dataSet
@@ -143,12 +144,14 @@ export class CascadeDelegate {
     }
   }
 
+  /** 解除本视图安装的级联监听。 */
   teardownCascade(): void {
     this.generation++
     for (const unsubscribe of this.cascadeUnsubscribers) unsubscribe()
     this.cascadeUnsubscribers = []
   }
 
+  /** 释放持有的监听与级联状态。 */
   destroy(): void {
     this.teardownCascade()
   }

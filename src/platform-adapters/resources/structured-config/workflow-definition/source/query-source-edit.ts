@@ -21,7 +21,20 @@ import {assertWorkflowNodeOutputChanges} from '../output/node-output-references'
 import type {WorkflowDataOperation} from './query-model-create'
 
 /** 定位原工作流节点及来源读取器，按查询或操作用途核验换源范围。 */
-type Input=Readonly<{dataSet:DataSet;workflowId:string;nodeId:string;operation?:boolean;sources:PageDataSpaceModelSourceReader;assertCurrent():void}>
+type Input=Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
+  dataSet:DataSet;
+  /** 定位当前执行或设计所依据的工作流定义。 */
+  workflowId:string;
+    /** 标识当前编码或流程图中的目标节点。 */
+    nodeId:string;
+    /** 标记当前正在修改增删改节点的目标模型。 */
+    operation?:boolean;
+    /** 本次节点读取的来源集合。 */
+    sources:PageDataSpaceModelSourceReader;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent():void
+}>
 function read(view:DataView,row:DataRow,key:string):unknown{if(view.fieldAccess(row,key).read!=='visible')throw Error(`来源定义不可读: ${view.tableName}.${key}`);return row[key]}
 function text(view:DataView,row:DataRow,key:string):string{const value=read(view,row,key);if(typeof value!=='string'||!value)throw Error(`来源定义身份缺失: ${view.tableName}.${key}`);return value}
 function clean(view:DataView):void{if(view.destroyed||view.mutating||view.hasUnconfirmedSave||view.hasEditingChanges()||view.dirtyTracking.hasPendingChanges())throw Error('来源编辑存在未处理修改或原始捕获')}
@@ -46,6 +59,7 @@ export class WorkflowModelSourceEdit{
  readonly #initialSource:string
  readonly #graph:string
  readonly #contexts:string
+ /** 检查其他流程节点是否也引用当前模型，用于判断是否需要隔离修改。 */
  readonly shared:boolean
  #fork:ModelCreateHandle|LowcodeDataSpaceModelComponentFork|undefined
  #host:ModelSourceEditHost|undefined
@@ -242,6 +256,7 @@ export class WorkflowModelSourceEdit{
    if(result.confirmed){this.confirmSource();await this.completeNode()}return result
   }finally{this.#busy=false}
  }
+ /** 读取当前工作区的操作进度。 */
  getState(){const complete=this.#sourceUnchanged||this.#node?.getState().complete===true;return{shared:this.shared,modelId:this.modelId,isolation:this.#fork?.getState(),source:this.#public?.getState(),node:this.#node?.getState(),complete,pending:!this.#closed&&!complete}}
  /** 未派发预览可以取消；已创建隔离模型或已确认来源须保留后续收口入口。 */
  cancel():void{this.guard();if(this.#busy||this.#fork||this.#sourceConfirmed)throw Error('已创建隔离定义或来源阶段已确认，须继续核验');this.#source?.discard();this.release();this.#closed=true}

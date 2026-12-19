@@ -19,7 +19,16 @@ export function formatDay(value: unknown): string {
 export const isOn = (value: unknown): boolean => value === 1 || value === true || value === '1' || value === 'true'
 
 /** 报表头编辑行、原记录键及用于核对所选应用名称的正式目录。 */
-type AppNameSync = Readonly<{info: DataView; apps: DataView; id: string | number; row: Readonly<DataRow>}>
+type AppNameSync = Readonly<{
+  /** 提供当前应用信息的来源视图。 */
+  info: DataView;
+  /** 同步应用名称所用的目录视图。 */
+  apps: DataView;
+  /** 用于操作及回读本次原记录的正式行键。 */
+  id: string | number;
+  /** 保留本次查询身份的原始记录。 */
+  row: Readonly<DataRow>
+}>
 
 /** 报表头的 modname 随所选应用系统冗余存储，提交前按当前选项回填；未选应用返回提示。 */
 export function syncAppName({info, apps, id, row}: AppNameSync): string | undefined {

@@ -107,8 +107,11 @@ api: unknown}
 
 /** 页面内组件实例/API 注册表能力接口 */
 export type PageComponentRegistry = {
+  /** 按组件名称登记页面渲染实现。 */
   registerRender(name: string, component: object): void
+  /** 按注册名查找组件实现，缺失时返回空值。 */
   getRender(name: string): object | null
+  /** 清空当前页面登记的渲染实现。 */
   clearRenders(): void
   /** 注册组件实例元数据。 */
   registerInstance(entry: ComponentInstanceSnapshot): void

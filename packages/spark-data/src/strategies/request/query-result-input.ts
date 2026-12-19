@@ -10,7 +10,14 @@ import type {QueryParams} from '../../types'
 import type {QueryCascadeIdentity} from './query-cascade-proof'
 
 /** 将实际派发参数和可选级联来源关联到原结果的读取证明。 */
-export type QueryInputProof = Readonly<{result: DataViewQueryResult; input: QueryParams; cascade?: QueryCascadeIdentity}>
+export type QueryInputProof = Readonly<{
+  /** 本次捕获所对应的原查询结果。 */
+  result: DataViewQueryResult;
+  /** 捕获发起查询时的实际输入。 */
+  input: QueryParams;
+  /** 保留原请求使用的级联依据。 */
+  cascade?: QueryCascadeIdentity
+}>
 const acceptedInputs = new WeakMap<DataViewQueryResult, WeakMap<DataView, QueryInputProof>>()
 
 /** 记录 owner 本次实际收到的查询参数，用于区分命名查询和一次性覆盖参数。 */

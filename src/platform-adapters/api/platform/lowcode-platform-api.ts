@@ -27,8 +27,11 @@ import type { SendCodeType, SendCodeScene } from '../../../../backend-api-contra
 
 /** 企业域登录凭据；请求体映射为 strUser、strPwd、entName（大小写固定）。 */
 export type LowcodeLoginCredentials = Readonly<{
+  /** 登录或注册表单提交的企业名称。 */
   enterpriseName: string
+  /** 本次登录或验证所用的账号。 */
   account: string
+  /** 用于当前认证或注册请求，禁止写入运行日志。 */
   password: string
 }>
 
@@ -40,40 +43,67 @@ type ApplicationActivationCheck = (application: Pick<LowcodeApplication, 'id' | 
 
 /** 发送验证码请求；wire 字段 ent、type、account、scene。 */
 export type LowcodeVerificationRequest = Readonly<{
+  /** 登录或注册表单提交的企业名称。 */
   enterpriseName: string
+  /** 本次验证码使用的发送渠道。 */
   channel: SendCodeType
+  /** 本次登录或验证所用的账号。 */
   account: string
+  /** 限定验证码用途的业务场景。 */
   scene: LowcodeVerificationScene
 }>
 
 /** 用户注册输入；wire 含 loginName、username、user_types、depId、jobId 等固定键名。 */
 export type LowcodeUserRegistration = Readonly<{
+  /** 登录或注册表单提交的企业名称。 */
   enterpriseName: string
+  /** 本次登录或验证所用的账号。 */
   account: string
+  /** 当前用户向界面展示的名称。 */
   displayName: string
+  /** 用于当前认证或注册请求，禁止写入运行日志。 */
   password: string
+  /** 用户登记时提交的性别值。 */
   sex: 'F' | 'M'
+  /** 本次验证码使用的发送渠道。 */
   channel: SendCodeType
+  /** 登记的联系电话。 */
   phone: string
+  /** 登记的电子邮箱。 */
   email: string
+  /** 与本次渠道及用途配对的验证码。 */
   verificationCode: string
+  /** 服务登记的用户类别。 */
   userType?: string
+  /** 注册用户关联的部门标识。 */
   departmentId?: string
+  /** 注册用户关联的岗位标识。 */
   jobId?: string
 }>
 
 /** 企业注册输入；ent 子对象 wire 键为 PascalCase（Name、CName、ShortName、ShortCName 等）。 */
 export type LowcodeEnterpriseRegistration = Readonly<{
+  /** 企业登记使用的英文名称。 */
   englishName: string
+  /** 企业登记使用的中文全称。 */
   chineseName: string
+  /** 定位企业登记域的键。 */
   domainKey: string
+  /** 企业登记使用的中文简称。 */
   chineseShortName: string
+  /** 随企业注册建立的管理账号。 */
   administratorAccount: string
+  /** 仅随本次企业注册提交的初始认证信息。 */
   administratorPassword: string
+  /** 本次验证码使用的发送渠道。 */
   channel: SendCodeType
+  /** 本次接收验证消息的账号。 */
   verificationAccount: string
+  /** 与本次渠道及用途配对的验证码。 */
   verificationCode: string
+  /** 登记的联系电话。 */
   phone: string
+  /** 登记的电子邮箱。 */
   email: string
 }>
 
@@ -85,22 +115,35 @@ export type LowcodeRegistrationResult = Readonly<{
 
 /** 登录后会话身份；由 userinfo 的 ROWID/ID、LoginName、EntId 等 wire 字段归一化。 */
 export type LowcodeIdentity = Readonly<{
+  /** 定位相关用户的正式身份，不能据此推导权限。 */
   userId: string
+  /** 本次登录或验证所用的账号。 */
   account: string
+  /** 当前用户向界面展示的名称。 */
   displayName: string
+  /** 定位目标企业的正式标识，不能由企业名称推断。 */
   enterpriseId: string | null
+  /** 当前会话返回的企业简称。 */
   enterpriseShortName: string
+  /** 保留服务返回的身份描述，不供前端推算权限。 */
   role: string | null
+  /** 原始服务记录，用于核对本次身份解析。 */
   raw: Readonly<Record<string, unknown>>
 }>
 
 /** 登录后会话企业快照；由 entinfo 的 rowid、Name、CName、ShortName 等 wire 字段归一化。 */
 export type LowcodeEnterprise = Readonly<{
+  /** 服务目录中用于精确定位原记录的标识。 */
   id: string | null
+  /** 服务登记并用于定位对象的名称。 */
   name: string | null
+  /** 区分正式对象的业务编码。 */
   code: string | null
+  /** 目录返回的简称，独立于正式身份。 */
   shortName: string
+  /** 企业目录中的短编码。 */
   shortCode: string | null
+  /** 原始服务记录，用于核对本次身份解析。 */
   raw: Readonly<Record<string, unknown>>
 }>
 
@@ -109,11 +152,17 @@ export type LowcodeEnterprise = Readonly<{
  * accessToken/refreshToken 已剥离 Bearer 前缀；刷新时 Authorization 与 X-Authorization 分别携带二者。
  */
 export type LowcodeSession = Readonly<{
+  /** 仅供当前会话发送认证请求的访问令牌。 */
   accessToken: string
+  /** 用于当前会话续期的令牌。 */
   refreshToken: string
+  /** 访问令牌失效的时间。 */
   accessExpiresAt: number
+  /** 会话续期凭据失效的时间。 */
   refreshExpiresAt: number
+  /** 此次认证确认的登录人信息。 */
   identity: LowcodeIdentity
+  /** 当前会话所绑定的企业。 */
   enterprise: LowcodeEnterprise
 }>
 
@@ -146,8 +195,11 @@ type ApplicationSelectionExpectation = Readonly<{
  * asynchronous metadata/query work. Omitting it makes activation fail closed; activation never falls back to HTTP.
  */
 export type LowcodePlatformApiOptions = Readonly<{
+  /** 供资源适配器使用的请求客户端，执行域由宿主提供。 */
   http: HttpClientBase
+  /** 持有当前认证身份与执行范围的会话。 */
   session: LowcodeSessionStore
+  /** 提供应用选择与入口查询能力。 */
   application: LowcodeApplicationStore
   /** Formal host-owned DataView reader. Must propagate the supplied fence assertion around async work. */
   readApplicationById?: (applicationId: string, assertCurrent: () => void) => Promise<LowcodeApplication>
@@ -157,12 +209,15 @@ export type LowcodePlatformApiOptions = Readonly<{
 
 /** 同步校验某次应用选择或目录选择是否仍是平台当前意图。 */
 export type LowcodeApplicationSelectionReceipt = Readonly<{
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent(): void
 }>
 
 /** 正式应用条目和与之匹配的唯一导航根标识。 */
 type LowcodeApplicationActivation = Readonly<{
+  /** 提供应用选择与入口查询能力。 */
   application: LowcodeApplication
+  /** 定位当前应用的导航根节点。 */
   navigationRootId: string
 }> & LowcodeApplicationSelectionReceipt
 
@@ -277,7 +332,9 @@ export class LowcodePlatformApi {
     this.readNavigationRootId = readers.readNavigationRootId
   }
 
+  /** 持有当前认证身份与执行范围的会话。 */
   public readonly session: LowcodeSessionStore
+  /** 提供应用选择与入口查询能力。 */
   public readonly application: LowcodeApplicationStore
 
   /** 企业域登录；响应须含 userinfo、entinfo、token、refreshToken、expire、refreshExpire，成功后清空应用上下文。 */

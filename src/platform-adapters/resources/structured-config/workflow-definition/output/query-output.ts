@@ -12,9 +12,29 @@ import {id} from '../workflow-definition-shared'
 /** 查询输出投影使用的字段记录，读取前由调用方核对原视图权限。 */
 type Row=Record<string,unknown>
 /** 调用方完成正式引用检查与独立回读后提供的身份迁移；候选身份不能进入持久输出。 */
-type Transition=Readonly<{fromModelId:string;fields:ReadonlyArray<Readonly<Row>>;removedIds:readonly string[];fieldIds:ReadonlyArray<Readonly<{from:string;to:string}>>}>
+type Transition=Readonly<{
+  /** 定位转换前提供字段的来源模型。 */
+  fromModelId:string;
+  /** 当前模型或来源声明涉及的字段集合。 */
+  fields:ReadonlyArray<Readonly<Row>>;
+  /** 本次明确移除的原记录键。 */
+  removedIds:readonly string[];
+  /** 本次操作明确涉及的字段标识集合。 */
+  fieldIds:ReadonlyArray<Readonly<{from:string;to:string}>>
+}>
 /** 查询节点所属工作流和模型、正式字段集合，以及可选的原输出和字段迁移关系。 */
-type Input=Readonly<{workflowId:string;modelId:string;fields:ReadonlyArray<Readonly<Row>>;original?:unknown;transition?:Transition}>
+type Input=Readonly<{
+  /** 定位当前执行或设计所依据的工作流定义。 */
+  workflowId:string;
+  /** 定位正式模型，独立于显示名和场景内表键。 */
+  modelId:string;
+    /** 当前模型或来源声明涉及的字段集合。 */
+    fields:ReadonlyArray<Readonly<Row>>;
+    /** 用于比较差异的原始定义。 */
+    original?:unknown;
+    /** 从旧来源到新来源的变更计划。 */
+    transition?:Transition
+  }>
 function mapping(value:unknown):Row[]{
  const parsed=value===undefined||value===null||value===''?[]:typeof value==='string'?parseJsonDocument(value):value
  if(!Array.isArray(parsed)||!parsed.every(isRecord))throw Error('查询输出必须是对象数组')

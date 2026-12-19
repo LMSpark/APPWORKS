@@ -9,26 +9,39 @@ export const REPOSITORY_SCENARIO_ENDPOINT = '/__spark/repository-scenarios'
 
 /** 成功读取或写入时返回的仓内资源身份、精确原文及其 SHA-256 修订值。 */
 export type RepositoryScenarioSuccess = Readonly<{
+  /** 定位本次读写所指向的资源，独立于视图名称。 */
   resourceId: string
+  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
   scenarioId: string
+  /** 文件在当前版本下的正文。 */
   text: string
+  /** 核对装载内容与来源记录是否处于同一修订。 */
   sourceRevision: string
 }>
 
 /** 仓内场景历史目录中的真实编号清单。 */
 export type RepositoryScenarioHistoryList = Readonly<{
+  /** 定位本次读写所指向的资源，独立于视图名称。 */
   resourceId: string
+  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
   scenarioId: string
+  /** 按资源定位的历史版本记录。 */
   versions: ReadonlyArray<Readonly<{version: number; fileName: string; lastModified: number | null}>>
 }>
 
 /** 精确编号的只读历史原文。 */
 export type RepositoryScenarioVersionSuccess = Readonly<{
+  /** 定位本次读写所指向的资源，独立于视图名称。 */
   resourceId: string
+  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
   scenarioId: string
+  /** 定位所依据的文件或记录版本。 */
   version: number
+  /** 在目标资源或版本内定位文件的名称。 */
   fileName: string
+  /** 文件在当前版本下的正文。 */
   text: string
+  /** 核对装载内容与来源记录是否处于同一修订。 */
   sourceRevision: string
 }>
 
@@ -37,10 +50,15 @@ export type RepositoryScenarioVersionSuccess = Readonly<{
  * resourceId 为 null 表示服务端尚未确认目标身份，客户端不得据此清除某个资源的待保存状态。
  */
 export type RepositoryScenarioFailure = Readonly<{
+  /** 定位本次读写所指向的资源，独立于视图名称。 */
   resourceId: string | null
+  /** 区分已知失败与仍需核验的结果。 */
   outcome: 'not-applied' | 'unknown'
+  /** 供调用方区分失败原因的业务码。 */
   code: string
+  /** 说明本次资源操作失败的原因。 */
   message: string
+  /** 定位所依据的文件或记录版本。 */
   version?: number
 }>
 

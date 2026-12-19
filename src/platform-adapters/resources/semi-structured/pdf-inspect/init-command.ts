@@ -21,13 +21,19 @@ class DuplicateUploadPath extends Error {}
 export const PDF_INSPECTION_INIT_TABLE = 'PdfInspectionInit'
 /** 一次核验的原数据集、规则身份、文件限制、派发前检查与恢复地址解析。 */
 export type PdfInspectionExecutionInput=Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet:DataSet
+  /** 定位本次检查所采用的配置。 */
   configId:string
+  /** 发起检查前确认输入、文件和会话仍然有效。 */
   assertReady:()=>void
   /** 只在新上传和首次初始化前复读规则。已派发的未知请求按原次恢复。 */
   verifyRule:()=>Promise<void>
+  /** 本次文件检查所适用的输入限制。 */
   limits:Readonly<{maxFiles:number;maxFileBytes:number;maxTotalFileBytes:number;maxZipBytes:number}>
+  /** 按原请求定位核验结果的地址。 */
   resolveRecoveryUrl:(requestId:string)=>string
+  /** 检查进度变化时通知调用方。 */
   onChange?:()=>void
 }>
 
@@ -36,7 +42,9 @@ export class PdfInspectionExecutionSession{
   private readonly stagedIds:string[]=[]
   /** 调用方只读取本次已暂存的文件编号，不能替换或删减待提交清单。 */
   get uploadIds():readonly string[]{return [...this.stagedIds]}
+  /** 用于将检查请求与服务任务配对的标识。 */
   requestId?:string
+  /** 记录初始化请求是否已经发出。 */
   dispatched=false
   private requiresPreparation=false
   private ruleChanged=false
@@ -47,16 +55,25 @@ export class PdfInspectionExecutionSession{
       throw error
     }
   }
+  /** 标记原请求回执是否已登记。 */
   receiptRecorded=false
+  /** 本次检查回执所处的确认状态。 */
   receiptStatus?:string
+  /** 根据当前处理阶段显示的提交文字。 */
   submitLabel='开始核验'
+  /** 当前是否正在处理请求。 */
   busy=false
+  /** 标记取消操作是否仍待处理。 */
   cancellationPending=false
   /** 固定本次核验输入，供文件上传和任务初始化共用。 */
   constructor(private readonly input:PdfInspectionExecutionInput){}
+  /** 本次文件检查所适用的输入限制。 */
   get limits():PdfInspectionExecutionInput['limits']{return this.input.limits}
+  /** 发起检查前确认输入、文件和会话仍然有效。 */
   assertReady():void{this.input.assertReady()}
+  /** 检查本轮任务是否仍处于待处理状态。 */
   get pending():boolean{return this.busy||(!this.requiresPreparation&&this.stagedIds.length>0)}
+  /** 把本批已准备好的文件纳入暂存范围。 */
   async stageAll(files:readonly File[]):Promise<void>{
     this.assertReady()
     if(this.busy||this.cancellationPending||this.stagedIds.length>0)throw new Error('PDF_INSPECTION_EXECUTION: 原批次仍待处理')
@@ -85,6 +102,7 @@ export class PdfInspectionExecutionSession{
       this.input.onChange?.()
     }
   }
+  /** 取消尚未提交的本轮操作。 */
   cancel():void{
     if(this.dispatched||this.busy)return
     this.cancellationPending=true
@@ -178,19 +196,36 @@ export class PdfInspectionExecutionSession{
 export const PDF_INSPECTION_RECOVERY_TABLE = 'PdfInspectionRecovery'
 
 /** 正式请求只能使用同一实例的原配置和已核对的上传编号。 */
-type InitInput = Readonly<{configId: string; uploadIds: readonly string[]; assertRule: () => void; verifyRule: () => Promise<void>;
+type InitInput = Readonly<{
+  /** 定位本次检查所采用的配置。 */
+  configId: string;
+  /** 本批待检查文件对应的正式上传标识。 */
+  uploadIds: readonly string[];
+  /** 提交前核对检查规则仍适用。 */
+  assertRule: () => void;
+  /** 按原规则与版本复核本次检查配置。 */
+  verifyRule: () => Promise<void>;
+  /** 按原请求定位核验结果的地址。 */
   resolveRecoveryUrl: (requestId: string) => string}>
 /** 初始化适配与当前命令视图，只暂存一次原输入许可。 */
 type Binding = {view: DataView; resource: PdfInspectionInitResource; openJournal: (resolveUrl: InitInput['resolveRecoveryUrl']) => PdfInspectionRecoveryJournal; pending?: InitInput; activeId?: string; staging: boolean}
 /** 按原请求确认的任务身份和文件证据，单列恢复记录的清理结果。 */
 export type PdfInspectionRecoveryResult = Readonly<{
+  /** 保留原文件与上传结果的对应依据。 */
   fileEvidence:string
+  /** 用于将检查请求与服务任务配对的标识。 */
   requestId: string
+  /** 服务接受检查后分配的任务标识。 */
   inspectJobId: string
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent: () => void
+  /** 追踪原检查请求及其恢复结果的日志。 */
   journal: Readonly<{state: 'settled' | 'not-pending'}> | Readonly<{state: 'failed'; error: unknown}>
 }>
-/** 无法确认原核验请求时的错误，调用方据此保留待核验状态。 */
+/**
+ * 无法确认原核验请求时的错误，调用方据此保留待核验状态。
+ * @property reason 说明本次结果或阻断条件。
+ */
 export class PdfInspectionRecoveryProofError extends Error {
   /** 区分请求标识无效与当前无法取得恢复证据。 */
   constructor(readonly reason: 'invalid-request' | 'unavailable') {
@@ -206,7 +241,13 @@ type RecoveryProof = Readonly<{
 }>
 /** 正式场景和当前认证域提供初始化及恢复存储。 */
 type Options = ConstructorParameters<typeof PdfInspectionApi>[0] & Readonly<{
-  config: ScenarioViewConfig; assertCurrent: () => void; readOwner: () => PdfInspectionRecoveryOwner;
+  /** 装配当前资源及其视图时使用的配置。 */
+  config: ScenarioViewConfig;
+    /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+    assertCurrent: () => void;
+      /** 取得原检查所属的用户及执行范围。 */
+      readOwner: () => PdfInspectionRecoveryOwner;
+  /** 读取用于恢复原尝试的存储实例。 */
   readStorage: () => PdfInspectionRecoveryStorage
 }>
 
@@ -319,9 +360,13 @@ function asRequestId(value: unknown): string {
 
 /** 按原请求查询所需的数据集、请求标识、地址解析与当前范围检查。 */
 type RecoverPdfInspectionInput=Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet:DataSet
+  /** 用于将检查请求与服务任务配对的标识。 */
   requestId:unknown
+  /** 按检查任务定位结果地址。 */
   resolveUrl:InitInput['resolveRecoveryUrl']
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent:()=>void
 }>
 

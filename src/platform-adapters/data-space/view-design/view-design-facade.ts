@@ -279,6 +279,7 @@ export class LowcodeDataSpaceViewDesign {
     } catch (cause) {preview?.dispose(); assembled.dataSet.destroy(); throw cause}
   }
 
+  /** 准备本次来源或字段变更的预览。 */
   async preview(input: PageDataSpaceViewSelection) {
     const preview = await this.openPreview(input)
     try {await preview.query({context: {}}); return preview.snapshot()}

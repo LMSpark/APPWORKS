@@ -26,13 +26,24 @@ export type DataViewQueryIdentity = Readonly<{
   resource?: DataViewResourceIdentity
 }>
 /** Internal explicit-identity staging mode; child permissions are supplied by the canonical parent's current query result. */
-export type DataViewIdentityCreateOptions = Readonly<{mode: 'root'}> | Readonly<{
+export type DataViewIdentityCreateOptions = Readonly<{
+  /** 指定创建记录时使用的身份策略。 */
+  mode: 'root'
+}> | Readonly<{
+  /** 指定创建记录时使用的身份策略。 */
   mode: 'child'; parentKey: string | number; parentField: string
   expectedField: Readonly<{field: string; value: unknown}>
 }>
 /** 原生子行创建的父身份及外键映射证明；不复制行数据或权限凭据。 */
 export type DataViewChildCreateProof = Readonly<{
-  context: DataViewQueryResult; parentKey: string | number; parentField: string; foreignKey: string
+  /** 保留本次结果的查询上下文，用于核对行身份与权限。 */
+  context: DataViewQueryResult;
+    /** 创建子行时核验的原父行键。 */
+    parentKey: string | number;
+    /** 从父行提取关联值的字段。 */
+    parentField: string;
+    /** 子行接收父键值的关联字段。 */
+    foreignKey: string
 }>
 /** 非后端模型资源的显式身份；与所属 DataTable 声明一致，不能借此覆盖正式模型绑定。 */
 export type DataViewResourceIdentity = Readonly<{
@@ -60,6 +71,7 @@ export type DataViewQueryResult = Readonly<{
   nextPageAvailable?: boolean | undefined
   /** 保存已确认，但新增行尚待原查询返回正式行权限。 */
   hasPendingSavedRowPermissions?: boolean
+  /** 保存后仍需刷新查询状态的行键。 */
   pendingSavedRowIds?: readonly unknown[]
   /** 结果语义由查询owner声明；连接及聚合不能作为实体编辑基线。 */
   resultKind?: 'entity' | 'join' | 'navigation' | 'hierarchy' | 'aggregate'
@@ -71,10 +83,15 @@ export type DataViewQueryResult = Readonly<{
   resultPrimaryKey?: string
   /** 原层级owner按精确父行引用返回直接子结果。 */
   childResult?(parent: DataViewQueryRow | null, modelName: string): DataViewQueryResult
+  /** 本次操作涉及的行集，分页时只代表已取得的范围。 */
   rows: readonly DataViewQueryRow[]
+  /** 查询条件下的总行数，须区分服务报告值与本地计数。 */
   total: number
+  /** 核对查询身份，拒绝跨模型或失效上下文的复用。 */
   assertIdentity(identity: DataViewQueryIdentity): void
+  /** 按原查询的主键合同取行键。 */
   rowKey(row: DataViewQueryRow): unknown
+  /** 依当前查询上下文准备待新增行的提交值。 */
   prepareNewRow?(row: DataViewQueryRow): Record<string, unknown>
   /** 原查询owner提供新增字段的读取/写入范围；DataView仍收窄失效、动作、主键与计算列限制。 */
   newRowFieldAccess?(field: string): Pick<DataViewFieldAccess, 'read' | 'write' | 'required'>
@@ -82,12 +99,19 @@ export type DataViewQueryResult = Readonly<{
   prepareNewRowWithIdentity?(row: DataViewQueryRow, identity: DataViewNewRowIdentity): Record<string, unknown>
   /** 查询owner的字段结构只读约束，供新增输入消费；缺省不增加约束，false不授予数据权限。 */
   isFieldReadOnly?(field: string): boolean
+  /** 读取当前查询对指定行和字段的访问约束。 */
   fieldAccess(rowKey: unknown, field: string): DataViewFieldAccess
+  /** 读取字段的可见范围，独立于写入许可。 */
   readFieldAccess(row: DataViewQueryRow, field: string): DataViewFieldAccess['read']
+  /** 按本次查询返回新增入口的可用状态。 */
   addActionState(available?: boolean): DataViewActionState
+  /** 核对目标行在本次查询中的编辑状态。 */
   editActionState(rowKey: unknown, available?: boolean): DataViewActionState
+  /** 核对目标行在本次查询中的删除许可。 */
   deleteActionState(rowKey: unknown, available?: boolean): DataViewActionState
+  /** 按指定父行的权限判断能否新增子项。 */
   createChildActionState(rowKey: unknown, available?: boolean): DataViewActionState
+  /** 读取本次查询下视图动作的可用状态。 */
   viewActionState(rowKey: unknown, available?: boolean): DataViewActionState
 }>
 /** 一次运行绑定的查询保存 owner；保存消费原查询上下文，数据层不依赖具体 API 包。 */
@@ -108,6 +132,7 @@ export type DataViewQueryExecutor = Readonly<{
   queryColumns?(view: DataView): readonly DataColumn[]
   /** 正式查询可在实际传输前复核本次视图调用，准备期间失效时停止派发。 */
   executeQuery(view: DataView, params: QueryParams, isInvocationCurrent?: () => boolean): Promise<DataViewQueryResult>
+  /** 按原查询上下文提交已捕获的变更并返回回执。 */
   save?(command: DataViewQuerySaveCommand): Promise<DataViewQuerySaveReceipt[]>
   /** 只核验原批次。原捕获消失、执行域失效或缺少权威回执时失败，绝不发起写入。 */
   verifyPendingSave?(command: DataViewQuerySaveCommand): Promise<DataViewQuerySaveReceipt[]>
@@ -135,41 +160,59 @@ export type DataViewOptionQueryOptions = Readonly<{
 }>
 /** 按新增、更新、删除分组的待保存业务行，捕获时已经剥离前端计算字段。 */
 export type DataViewQuerySaveChanges = Readonly<{
+  /** 本批新增的行，按新增项单独核对。 */
   added?: readonly DataViewQueryRow[]
+  /** 本批更新的行，核对时保留原行键。 */
   changed?: readonly DataViewQueryRow[]
+  /** 本批显式删除的行，未加载的行不计入删除。 */
   deleted?: readonly DataViewQueryRow[]
 }>
 /** 原提交按正式主键字段捕获的行身份。 */
 export type DataViewQuerySaveRecoveryIdentity = Readonly<Record<string, unknown>>
 /** 单行操作对应的正式键、实际变更字段与核验摘要。 */
 export type DataViewQuerySaveRecoveryEntry = Readonly<{
+  /** 区分待核验行的新增、修改或删除操作。 */
   action: 'added' | 'changed' | 'deleted'
+  /** 定位本次操作所绑定的查询或记录身份。 */
   identity: DataViewQuerySaveRecoveryIdentity
+  /** 按实际变更限定要核对的字段。 */
   changedFields: readonly string[]
+  /** 核验恢复对象是否对应原始变更内容。 */
   changeDigest: string
 }>
 /** 按动作汇总原次目标及摘要的只读恢复依据。 */
 export type DataViewQuerySaveRecovery = Readonly<{
+  /** 定位记录所用的主键定义。 */
   primaryKey: string
+  /** 按主键组成顺序列出的字段。 */
   primaryKeyFields: readonly string[]
+  /** 原提交要求逐项核对的目标身份。 */
   expectedIdentities: Readonly<{
     added: readonly DataViewQuerySaveRecoveryIdentity[]
     changed: readonly DataViewQuerySaveRecoveryIdentity[]
     deleted: readonly DataViewQuerySaveRecoveryIdentity[]
   }>
+  /** 按操作与行身份保存的核验明细。 */
   entries: readonly DataViewQuerySaveRecoveryEntry[]
+  /** 核验恢复对象是否对应原始变更内容。 */
   changeDigest: string
 }>
 /** 单模型保存输入，明确绑定原查询身份、私有上下文与当前变更。 */
 export type DataViewQuerySaveChange = Readonly<{
+  /** 定位本次操作所绑定的查询或记录身份。 */
   identity: DataViewQueryIdentity
+  /** 本次查询和保存采用的表级接口配置。 */
   tableConfig?: Pick<TableMetadata, 'api' | 'crudConfig'>
+  /** 保留本次结果的查询上下文，用于核对行身份与权限。 */
   context: DataViewQueryResult
+  /** 按目标收集的变更，提交范围以捕获时为准。 */
   changes: DataViewQuerySaveChanges
+  /** 原提交的恢复依据，用于核验未知结果。 */
   recovery?: DataViewQuerySaveRecovery
 }>
 /** 同场景视图的一次保存命令；同模型各视图的记录须不重叠，保留独立查询基线，不承诺事务。 */
 export type DataViewQuerySaveCommand = Readonly<{
+  /** 按目标收集的变更，提交范围以捕获时为准。 */
   changes: readonly DataViewQuerySaveChange[]
   /** 核当前正式页面调用，并在新的写入或核验读取派发前复核。 */
   assertDispatchCurrent?: () => void
@@ -178,25 +221,39 @@ export type DataViewQuerySaveCommand = Readonly<{
 }>
 /** 模型保存回执；真实接受行、逐行更新字段和新上下文用于接纳结果并保留在途新编辑。 */
 export type DataViewQuerySaveReceipt = Readonly<{
+  /** 服务识别的模型元数据名称。 */
   metaName: string
+  /** 本批新增的行，按新增项单独核对。 */
   added: readonly DataViewQueryRow[]
+  /** 本批更新的行，核对时保留原行键。 */
   changed: readonly DataViewQueryRow[]
+  /** 本批显式删除的行，未加载的行不计入删除。 */
   deleted: readonly DataViewQueryRow[]
+  /** 按实际变更限定要核对的字段。 */
   changedFields: ReadonlyArray<readonly string[]>
   /** 原回执已确认时，本次提交中须保留为后续编辑而不覆盖的新值字段。 */
   deferredAddedFields?: ReadonlyArray<readonly string[]>
   /** 原回执已确认时，本次提交中须保留为后续编辑而不覆盖的新值字段。 */
   deferredChangedFields?: ReadonlyArray<readonly string[]>
+  /** 保留本次结果的查询上下文，用于核对行身份与权限。 */
   context: DataViewQueryResult
   /** 回执接纳前复核来源自身的请求 generation；不改变接纳后长期 context 的 live binding。 */
   assertAcceptance?(): void
 }>
 /** 本次提交捕获的行键和对应业务行。 */
-export type DataViewQuerySaveRow = Readonly<{ id: string | number; row: DataRow }>
+export type DataViewQuerySaveRow = Readonly<{
+  /** 在本次操作范围内关联原行的键。 */
+  id: string | number;
+  /** 本项校验或处理所对应的行数据。 */
+  row: DataRow
+}>
 /** 保存目标视图及可选本地行定位集合；省略 ids 时捕获全部待提交变更。 */
 export type DataViewQuerySaveTarget = Readonly<{
+  /** 持有本次查询与编辑状态的目标视图。 */
   view: DataView
+  /** 限定本次处理范围的原始行键集合。 */
   ids?: Array<string | number>
+  /** 记录实际发出请求的凭据，供失败后判断恢复路径。 */
   recordDispatch?: (proof: DataViewSaveDispatchProof) => void
   /** 整组首次派发前的同一断言，在引用预检和同步通知之后执行。 */
   assertFirstDispatch?: () => void
@@ -207,26 +264,42 @@ export type DataViewSaveDispatchState = 'applied' | 'not-applied' | 'unknown'
 
 /** @internal 只读定位一次实际派发的原捕获，调用方不读取业务行或凭据。 */
 export type DataViewSaveDispatchProof = Readonly<{
+  /** 检查待核验项是否仍对应原派发记录。 */
   matchesUnconfirmed(view: DataView): boolean
+  /** 读取本次派发已知的执行结论。 */
   outcome(): DataViewSaveDispatchState
   /** 实际接纳的分项回执，在后续来源失败时仍属于原派发。 */
   receipt(): SaveChangesData | undefined
 }>
 /** 保存预检选中的行范围和相关约束。 */
-export type DataViewQuerySaveValidationInput = Readonly<{ ids?: Array<string | number>; includeEditingRows: boolean }>
+export type DataViewQuerySaveValidationInput = Readonly<{
+  /** 限定本次处理范围的原始行键集合。 */
+  ids?: Array<string | number>;
+  /** 是否将尚在编辑中的行纳入保存前校验。 */
+  includeEditingRows: boolean
+}>
 /** 用于判断当前修改是否仍对应原捕获并记录合法写回的检查入口。 */
 export type DataViewSaveIntent = Readonly<{
+  /** 检查当前草稿是否仍符合已捕获的保存意图。 */
   matches(includeEditingRows?: boolean): boolean
+  /** 登记确认结果回填到本地的字段值。 */
   recordWriteback?(write: DataViewSaveWriteback): void
 }>
 /** 保留原查询、执行器和三类行变化的提交快照。 */
 export type DataViewQuerySaveCapture = Readonly<{
+  /** 负责原查询及保存的执行器。 */
   executor: DataViewQueryExecutor
+  /** 定位本次操作所绑定的查询或记录身份。 */
   identity: DataViewQueryIdentity
+  /** 本次查询和保存采用的表级接口配置。 */
   tableConfig?: DataViewQuerySaveChange['tableConfig']
+  /** 保留本次结果的查询上下文，用于核对行身份与权限。 */
   context: DataViewQueryResult
+  /** 本批新增的行，按新增项单独核对。 */
   added: readonly DataViewQuerySaveRow[]
+  /** 本批更新的行，核对时保留原行键。 */
   changed: readonly DataViewQuerySaveRow[]
+  /** 本批显式删除的行，未加载的行不计入删除。 */
   deleted: readonly DataViewQuerySaveRow[]
   /** 本地暂存对象的原引用，仅供确认后区分同键后来意图。 */
   originalDraft: Readonly<{
@@ -265,8 +338,15 @@ export type DataViewDomainReferenceGroup = {
 }
 /** 已捕获的提交及接纳服务结果所需的回执信息。 */
 export type DataViewQuerySaveAcceptance = DataViewQuerySaveCapture & Readonly<{
+  /** 供逐项核对的服务回执。 */
   receipt: DataViewQuerySaveReceipt
+  /** 说明本次确认是否来自原提交的恢复核验。 */
   recovered: boolean
 }>
 /** 延期刷新所绑定的输入身份及原表，恢复时重新核对。 */
-export type DataViewRefreshRequest = Readonly<{identity: string; table: DataTable | null}>
+export type DataViewRefreshRequest = Readonly<{
+  /** 定位本次操作所绑定的查询或记录身份。 */
+  identity: string;
+  /** 承载目标视图及资源合同的数据表。 */
+  table: DataTable | null
+}>

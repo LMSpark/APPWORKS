@@ -13,30 +13,59 @@ import type {DataSetDesignSelection} from './use-data-set-design-selection'
 import type {DataSetDesignState} from './use-data-set-design-state'
 
 /** 可保存子编辑器的最小公开句柄（对应其 defineExpose）。 */
-export type DataSetDesignSavableHandle = Readonly<{busy: boolean; canSave: boolean; save: () => Promise<void>}>
+export type DataSetDesignSavableHandle = Readonly<{
+  /** 指示当前工作区是否仍在处理任务。 */
+  busy: boolean;
+  /** 检查当前变更是否满足保存条件。 */
+  canSave: boolean;
+  /** 对本次编辑范围提交保存请求。 */
+  save: () => Promise<void>
+}>
 /** 模型编辑器句柄：另含来源对话框是否打开。 */
-export type DataSetDesignModelEditorHandle = DataSetDesignSavableHandle & Readonly<{dialogOpen: boolean}>
+export type DataSetDesignModelEditorHandle = DataSetDesignSavableHandle & Readonly<{
+  /** 控制设计对话框是否显示。 */
+  dialogOpen: boolean
+}>
 /** 模型字段编辑器句柄：另含编辑器是否就绪与交互锁。 */
-export type DataSetDesignModelFieldsHandle = DataSetDesignSavableHandle & Readonly<{hasEditor: boolean; interactionLocked: boolean}>
+export type DataSetDesignModelFieldsHandle = DataSetDesignSavableHandle & Readonly<{
+  /** 检查当前选择是否已建立编辑会话。 */
+  hasEditor: boolean;
+  /** 标记是否需暂停交互以保留原处理上下文。 */
+  interactionLocked: boolean
+}>
 /** 表配置编辑器句柄：另含交互锁。 */
-export type DataSetDesignTableConfigurationHandle = DataSetDesignSavableHandle & Readonly<{interactionLocked: boolean}>
+export type DataSetDesignTableConfigurationHandle = DataSetDesignSavableHandle & Readonly<{
+  /** 标记是否需暂停交互以保留原处理上下文。 */
+  interactionLocked: boolean
+}>
 
 /** 页面模板 ref 持有的五个子编辑器；由页面创建后传入。 */
 export type DataSetDesignWorkspaceEditors = Readonly<{
+  /** 维护模型的请求参数及接口声明。 */
   modelRequestEditor: Readonly<{value: DataSetDesignSavableHandle | undefined}>
+  /** 编辑模型的正式字段定义。 */
   metaFieldsEditor: Readonly<{value: DataSetDesignModelFieldsHandle | undefined}>
+  /** 管理当前模型的配置草稿。 */
   modelEditor: Readonly<{value: DataSetDesignModelEditorHandle | undefined}>
+  /** 维护模型的数据处理配置。 */
   processEditor: Readonly<{value: DataSetDesignTableConfigurationHandle | undefined}>
+  /** 维护计算字段及计算规则。 */
   computedEditor: Readonly<{value: DataSetDesignTableConfigurationHandle | undefined}>
 }>
 
 /** 模型工作区簇输入：共享页面状态、前序簇与模板 ref 编辑器。 */
 export type DataSetDesignModelWorkspaceOptions = Readonly<{
+  /** 本次设计会话持有的选择与编辑状态。 */
   state: DataSetDesignState
+  /** 按父子层级组织的模型结构。 */
   hierarchy: DataSetDesignHierarchy
+  /** 当前尚未完成的编辑或写入。 */
   pending: DataSetDesignPending
+  /** 当前作业所定位的模型或连线。 */
   selection: DataSetDesignSelection
+  /** 当前文件来源所对应的模型。 */
   fileModel: DataSetDesignFileModel
+  /** 按设计职责组织的编辑实例。 */
   editors: DataSetDesignWorkspaceEditors
 }>
 
@@ -194,9 +223,44 @@ export function useDataSetDesignModelWorkspace(options: DataSetDesignModelWorksp
       .map(column => ({name: column.name, value: text({table, row, field: column.name, source: currentView})}))
   })
   return {
-    sourceFieldId, dataFieldId, fieldModelId, fieldEditorId, viewContext, modelViewKey, sourceLabelParts, activeModelSection,
-    modelToolbar, removalModelId, beginModelRemoval, beginFieldRemoval, endFieldRemoval, endModelRemoval, selectView,
-    selectRelation, selectCascade, detail, workspaceBusy,
+    /** 投影引用的来源字段标识。 */
+    sourceFieldId,
+      /** 当前数据字段的正式标识。 */
+      dataFieldId,
+      /** 当前字段所属的模型标识。 */
+      fieldModelId,
+      /** 区分当前字段编辑实例。 */
+      fieldEditorId,
+      /** 当前命名视图的设计上下文。 */
+      viewContext,
+      /** 定位模型记录的视图地址。 */
+      modelViewKey,
+      /** 组成来源说明的各段名称。 */
+      sourceLabelParts,
+      /** 当前模型编辑器中显示的分区。 */
+      activeModelSection,
+    /** 按所选模型提供编辑动作。 */
+    modelToolbar,
+      /** 本次准备移除的模型标识。 */
+      removalModelId,
+      /** 启动模型删除前的依赖核对。 */
+      beginModelRemoval,
+      /** 捕获待删字段及其引用范围。 */
+      beginFieldRemoval,
+      /** 结束当前字段删除尝试。 */
+      endFieldRemoval,
+      /** 结束当前模型删除尝试。 */
+      endModelRemoval,
+      /** 切换当前设计的命名视图。 */
+      selectView,
+    /** 选择要维护的资源关系。 */
+    selectRelation,
+      /** 选择要维护的视图联动。 */
+      selectCascade,
+      /** 所选模型或字段的详情。 */
+      detail,
+      /** 工作区内是否尚有操作在执行。 */
+      workspaceBusy,
   }
 }
 

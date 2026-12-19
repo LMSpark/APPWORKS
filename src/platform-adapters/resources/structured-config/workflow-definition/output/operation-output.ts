@@ -13,9 +13,35 @@ type Row=Readonly<Record<string,unknown>>
 /** 输出目录按新增、编辑或删除操作分别核对实际目标列。 */
 type Operation='add'|'edit'|'delete'
 /** 换源前的模型与字段，以及已确认的新旧字段键对应关系和移除清单。 */
-type Transition=Readonly<{fromModelId:string;fields:readonly Row[];fieldIds:ReadonlyArray<Readonly<{from:string;to:string}>>;removedIds:readonly string[]}>
+type Transition=Readonly<{
+  /** 定位转换前提供字段的来源模型。 */
+  fromModelId:string;
+  /** 当前模型或来源声明涉及的字段集合。 */
+  fields:readonly Row[];
+  /** 本次操作明确涉及的字段标识集合。 */
+  fieldIds:ReadonlyArray<Readonly<{from:string;to:string}>>;
+    /** 本次明确移除的原记录键。 */
+    removedIds:readonly string[]
+  }>
 /** 操作输出投影所需的工作流、模型、操作类型、字段和物理列，可带原输出与迁移依据。 */
-type Input=Readonly<{workflowId:string;modelId:string;operation:Operation;model:Row;fields:readonly Row[];physical:readonly Row[];original?:unknown;transition?:Transition}>
+type Input=Readonly<{
+  /** 定位当前执行或设计所依据的工作流定义。 */
+  workflowId:string;
+  /** 定位正式模型，独立于显示名和场景内表键。 */
+  modelId:string;
+    /** 本次节点或查询模型变更的种类。 */
+    operation:Operation;
+    /** 操作所对应的模型记录。 */
+    model:Row;
+    /** 当前模型或来源声明涉及的字段集合。 */
+    fields:readonly Row[];
+    /** 标明本次操作涉及的物理来源。 */
+    physical:readonly Row[];
+    /** 用于比较差异的原始定义。 */
+    original?:unknown;
+    /** 从旧来源到新来源的变更计划。 */
+    transition?:Transition
+  }>
 function text(value:unknown):string{if(typeof value!=='string'||value.length===0||value!==value.trim())throw Error('操作输出字段名称、类型或身份无效');return value}
 function flag(value:unknown):number{if(value!==0&&value!==1&&value!=='0'&&value!=='1')throw Error('操作输出字段标记无效');return Number(value)}
 /** 仅接受已核定平面叶；旧mapList树及模糊路径原文保留并拒绝解释。 */

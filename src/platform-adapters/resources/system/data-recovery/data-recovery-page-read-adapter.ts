@@ -7,13 +7,22 @@
 import type {DataSpaceModelReadAdapter} from '@spark-appworks/spark-data'
 
 /** 正式场景、模型ID与查询名称共同定位一个软删除数据来源。 */
-type DataRecoveryPageIdentity=Readonly<{scenarioId:string;modelId:string;modelName:string}>
+type DataRecoveryPageIdentity=Readonly<{
+  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
+  scenarioId:string;
+  /** 定位正式模型，独立于显示名和场景内表键。 */
+  modelId:string;
+  /** 绑定正式模型时采用的模型名，独立于展示标题。 */
+  modelName:string
+}>
 /** 将软删除记录的原生分页映射到所选表的来源查询。 */
 export class DataRecoveryPageReadAdapter implements DataSpaceModelReadAdapter{
+ /** 标明本次引用或变更所属的资源类别。 */
  readonly kind='paged-read'
  readonly #identity:DataRecoveryPageIdentity
  /** 固定本次绑定的场景及模型身份。 */
  constructor(identity:DataRecoveryPageIdentity){this.#identity=Object.freeze({...identity})}
+ /** 调用本次已装配的命令执行能力。 */
  async execute(input:Parameters<DataSpaceModelReadAdapter['execute']>[0]):ReturnType<DataSpaceModelReadAdapter['execute']>{
   const {view,params,read}=input,identity=this.#identity,model=view.dataTable?.modelBinding
   if(view.dataSet?.scenarioId!==identity.scenarioId||model?.modelId!==identity.modelId||model.modelName!==identity.modelName)throw Error('DATA_RECOVERY_PAGE_IDENTITY: 软删除数据正式身份不符')

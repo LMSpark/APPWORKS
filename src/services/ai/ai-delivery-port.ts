@@ -22,12 +22,15 @@ export type AiDeliveryArtifact = Readonly<{
 
 /** Agent Run 结束后的交付回执，包含模式、状态与产物列表。 */
 export type AiDeliveryResult = Readonly<{
+  /** 配对本次智能任务、候选成果与交付回执。 */
   requestId?: string
   /** 本地获得人工许可并进入写入阶段的候选，不能替代正式提交键。 */
   candidateId?: string
+  /** 标识本次操作涉及的页面工具，独立于运行实例标识。 */
   pageId?: string
   /** 页面 AI 交付对应的蓝图入口 */
   nodeId?: string
+  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
   scenarioId?: string
   /** 原场景 DataSet 实际准备的批次，供原次核对，不能据此判断已保存。 */
   scenarioBatchId?: string

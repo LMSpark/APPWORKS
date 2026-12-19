@@ -196,7 +196,9 @@ export function getSelectedRows(view: DataView): DataRow[] {
 
 /** 一次动作解析出的目标行集合和主目标，行触发时不得用其他当前行替换原对象。 */
 export type ActionTargetRows = Readonly<{
+  /** 本次动作明确选取的目标行。 */
   rows: DataRow[]
+  /** 本次动作的主目标行，可能为空。 */
   primary: DataRow | null
 }>
 
@@ -500,8 +502,11 @@ function _canEditFields(view: DataView, row: DataRow, fields: readonly string[])
 
 /** 保存前核验的原视图、限定行键及是否应用编辑覆盖，按实际提交范围检查许可。 */
 export type DataViewSavePermissionInput = Readonly<{
+  /** 持有目标行与本次查询权限的视图。 */
   view: DataView
+  /** 限定保存检查范围的原行键。 */
   ids?: ReadonlyArray<string | number>
+  /** 是否把仍在编辑的补丁纳入保存检查。 */
   applyEditingRows?: boolean
 }>
 

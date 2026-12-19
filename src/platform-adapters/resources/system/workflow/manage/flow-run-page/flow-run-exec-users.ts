@@ -6,7 +6,18 @@
  */
 import {isRecord} from '@spark-appworks/spark-utils'
 /** 节点的默认人员集合、人数上下限及是否允许更改候选范围。 */
-export type FlowRunExecUsers = Readonly<{nodeId: string; minNum?: number; maxNum?: number; allowChange?: boolean; users: ReadonlyArray<Readonly<{id: string; name: string}>>}>
+export type FlowRunExecUsers = Readonly<{
+  /** 标识当前编码或流程图中的目标节点。 */
+  nodeId: string;
+  /** 本步骤至少要选择的执行人数。 */
+  minNum?: number;
+  /** 本步骤允许选择的最大人数。 */
+  maxNum?: number;
+  /** 是否允许调整执行人选择。 */
+  allowChange?: boolean;
+  /** 当前节点可用的执行人候选。 */
+  users: ReadonlyArray<Readonly<{id: string; name: string}>>
+}>
 function limit(value: unknown): number | undefined {
   if (value === undefined || value === null || value === '') return undefined
   if (typeof value !== 'number' && typeof value !== 'string' || typeof value === 'string' && !value.trim()) throw Error('审批办理人数限制无效')

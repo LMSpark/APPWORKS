@@ -18,13 +18,22 @@ import {prepareOperationReworkParameter,readDispatch,readOperationDispatchParame
 type Open=Parameters<typeof openContentOperationWorkspace>
 /** 当前可信宿主把已注册 Agent SSE 派发器注入同一 PageRuntime；四文件只提交精确输入。 */
 export type ContentOperationDispatch=Readonly<{
- workspace?:ReturnType<typeof openContentOperationWorkspace>;input:SmartBidOperationCommand;signal:AbortSignal
+ /** 承载本轮编辑与预览的工作区。 */
+ workspace?:ReturnType<typeof openContentOperationWorkspace>;
+   /** 发起本次业务操作时捕获的输入。 */
+   input:SmartBidOperationCommand;
+   /** 调用结束或切换目标时用于取消在途读取的信号。 */
+   signal:AbortSignal
 }>
 /** 页18的作业范围与可选派发能力，限定操作模块和运行实例。 */
 type Scope=Omit<Open[2],'signal'>&Readonly<{
+ /** 按已登记动作派发本次请求。 */
  dispatchOperation?:(command:ContentOperationDispatch)=>Promise<SmartBidAgentDispatchResult>
+ /** 提供本次业务操作的模块登记。 */
  operationModule?:SmartBidOperationModule
+ /** 定位原始业务登记的标识。 */
  registrationId?:string
+ /** 将处理结果限定在发起任务的运行实例。 */
  runtimeInstanceId?:string
 }>
 

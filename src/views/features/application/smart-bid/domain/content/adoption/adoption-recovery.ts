@@ -8,22 +8,58 @@ import {snapshotReferenceIdentity} from '../references/snapshot-reference-values
 
 /** 用项目、候选修订、预演引用及原请求键和摘要定位一次采用。 */
 type AdoptionRequest=Readonly<{
- projectId:string;candidateRevisionId:string;requestKey:string;requestDigest:string;previewRef:string
+ /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+ projectId:string;
+   /** 定位本次预览或采纳的候选修订，独立于当前正式版本。 */
+   candidateRevisionId:string;
+   /** 用于关联本次请求、回执和独立复核的正式键。 */
+   requestKey:string;
+   /** 用于确认核验对象与原请求内容一致的摘要。 */
+   requestDigest:string;
+     /** 将用户看到的预览与后续采纳请求配对。 */
+     previewRef:string
 }>
 /** 区分已提交、已证实未提交与尚待查证的结果。 */
 type Effect='COMMITTED'|'NOT_COMMITTED'|'UNKNOWN'
 /** 原责任域报告的采用状态及其结果凭据引用。 */
-type Observation=AdoptionRequest&Readonly<{effect:Effect;resultEvidenceRef?:string}>
+type Observation=AdoptionRequest&Readonly<{
+  /** 本次动作会对已有内容产生的影响。 */
+  effect:Effect;
+  /** 定位能够证明处理结果的材料。 */
+  resultEvidenceRef?:string
+}>
 /** 已经从原业务域取得的事实投影。终结凭据含同笔请求的旧执行许可失效依据。 */
-type Evidence=AdoptionRequest&Readonly<{resultEvidenceRef:string}>&(
- Readonly<{kind:'COMMITTED';adoptionRef:string;mergeRevisionId:string;commitCheckRef?:string}>
- |Readonly<{kind:'NOT_COMMITTED';executionFenceRef:string}>
+type Evidence=AdoptionRequest&Readonly<{
+  /** 定位能够证明处理结果的材料。 */
+  resultEvidenceRef:string
+}>&(
+ Readonly<{
+   /** 区分本次判断所依据的业务对象类型。 */
+   kind:'COMMITTED';adoptionRef:string;mergeRevisionId:string;commitCheckRef?:string}>
+ |Readonly<{
+   /** 区分本次判断所依据的业务对象类型。 */
+   kind:'NOT_COMMITTED';executionFenceRef:string}>
 )
 /** 给出原采用结论及缺失证据，区分终结未提交和已提交但缺检查记录。 */
 type Recovery=Readonly<
- {effect:'UNKNOWN';missing:ReadonlyArray<'ORIGINAL_RESULT'|'RESULT_EVIDENCE'>}
- |{effect:'NOT_COMMITTED';resultEvidenceRef:string;executionFenceRef:string;missing:readonly []}
- |{effect:'COMMITTED';resultEvidenceRef:string;adoptionRef:string;mergeRevisionId:string;commitCheckRef?:string;missing:ReadonlyArray<'COMMIT_CHECK'>}
+ {
+   /** 本次动作会对已有内容产生的影响。 */
+   effect:'UNKNOWN';
+   /** 本次核对未能取得的必要对象。 */
+   missing:ReadonlyArray<'ORIGINAL_RESULT'|'RESULT_EVIDENCE'>
+ }
+ |{
+   /** 本次动作会对已有内容产生的影响。 */
+   effect:'NOT_COMMITTED';resultEvidenceRef:string;executionFenceRef:string;
+   /** 本次核对未能取得的必要对象。 */
+   missing:readonly []
+ }
+ |{
+   /** 本次动作会对已有内容产生的影响。 */
+   effect:'COMMITTED';resultEvidenceRef:string;adoptionRef:string;mergeRevisionId:string;commitCheckRef?:string;
+   /** 本次核对未能取得的必要对象。 */
+   missing:ReadonlyArray<'COMMIT_CHECK'>
+ }
 >
 const identityFields=['projectId','candidateRevisionId','requestKey','requestDigest','previewRef'] as const
 function sameRequest(expected:AdoptionRequest,actual:AdoptionRequest):boolean{

@@ -18,8 +18,11 @@ import type {
 
 /** 宿主选择窗口可展示的标签、原生选项值和禁用状态。 */
 type EntityPickerSelectOption = {
+  /** 候选实体在界面中的显示名称。 */
   label: string
+  /** 选择实体时保留的原始标识值。 */
   value: PageSelectorOption['value']
+  /** 禁止用户在当前交互中修改或选择。 */
   disabled?: boolean
 }
 
@@ -45,7 +48,9 @@ type EntityPickerSelectCommand = {
 
 /** 选择窗口返回的标签与值，须在原字段与候选仍有效时才能回填。 */
 type EntityPickerSelectedOption = {
+  /** 候选实体在界面中的显示名称。 */
   label: string
+  /** 选择实体时保留的原始标识值。 */
   value: PageSelectorOption['value']
 }
 

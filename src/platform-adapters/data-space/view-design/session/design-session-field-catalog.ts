@@ -15,17 +15,25 @@ import type { LowcodeDataSpaceMetadata } from '../../metadata'
 
 /** 在原空间读取模型和当前文件，跟踪模型字段的在途任务。 */
 export type DesignSessionFieldCatalogHost = Readonly<{
+  /** 核对当前对象仍由发起操作的实例持有。 */
   assertOwner(): void
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 承载设计元数据的空间，独立于被设计的目标空间。 */
   metadataDataSet: SparkData.DataSet
+  /** 取得当前场景对应的定义文件。 */
   getFile(): ScenarioViewFile | null
+  /** 为本次设计提供正式模型与字段信息的元数据。 */
   metadata: LowcodeDataSpaceMetadata
+  /** 跟踪各模型的字段装载，隔离迟到结果。 */
   modelFieldReads: Map<string, {key: string; model?: DesignSessionFormalModel; columns?: readonly SparkData.DataColumn[]; task: Promise<readonly SparkData.DataColumn[]>}>
+  /** 按正式标识定位当前模型记录。 */
   readModel(input: PageDataSpaceViewModelInput): Promise<DesignSessionFormalModel>
 }>
 
 /** 在字段目录宿主上补充按场景表读取模型列的能力。 */
 export type DesignSessionFieldCatalogReadHost = DesignSessionFieldCatalogHost & Readonly<{
+  /** 读取指定模型的列声明。 */
   readModelColumns(tableName: string): Promise<readonly SparkData.DataColumn[]>
 }>
 
@@ -201,8 +209,11 @@ export async function designSessionLoadRelationFields(host: DesignSessionFieldCa
 
 /** 指定过滤表达式所依赖的模型或文件身份及读取期间的有效性检查。 */
 export type DesignSessionReadFilterContextCommand = Readonly<{
+  /** 当前编辑流程接收的输入或来源视图。 */
   input: Pick<SessionSelection, 'modelId' | 'modelName'> & {tableName?: string} | Readonly<{tableName: string; fileResourceId: string}>
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent(): void
+  /** 按当前选中模型解析列声明。 */
   currentColumns?: readonly SparkData.DataColumn[]
 }>
 

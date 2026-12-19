@@ -9,9 +9,13 @@ import {withQueryView} from '@spark-appworks/spark-data'
 
 /** 原模型视图、删除目标键集合、原查询上下文和执行域复核回调。 */
 type FormalRecordAbsence = Readonly<{
+  /** 持有当前查询与编辑状态的视图实例。 */
   view: DataView
+  /** 限定本次精确定位的记录标识集合。 */
   ids: ReadonlyArray<string | number>
+  /** 保留本次元数据查询的身份与权限信息。 */
   queryContext: DataView['queryContext']
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent: () => void
 }>
 

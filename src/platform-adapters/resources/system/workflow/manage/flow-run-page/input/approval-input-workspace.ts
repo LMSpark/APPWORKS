@@ -12,9 +12,27 @@ import {captureHandlingPeople} from './handling-people'
 import {createFlowRunCandidatesBinding} from '../query/candidates-binding'
 
 /** 一次办理输入所绑定的实例、模型、步骤、业务行及表单。 */
-type Target = Readonly<{flowObjectId: string; modelId: string; stepId: string; busRowId: string; formid: string}>
+type Target = Readonly<{
+  /** 定位本次办理所对应的流程对象。 */
+  flowObjectId: string;
+  /** 定位正式模型，独立于显示名和场景内表键。 */
+  modelId: string;
+    /** 关联本次办理或回读的原步骤标识。 */
+    stepId: string;
+    /** 关联业务单据的原始行键。 */
+    busRowId: string;
+    /** 标识当前办理所对应的表单。 */
+    formid: string
+  }>
 /** 确认时固定的原输入、命令载荷与派发前复核函数。 */
-export type ApprovalInputCapture = Readonly<{input: Readonly<DataRow>; payload: Readonly<DataRow>; assertCurrent: () => void}>
+export type ApprovalInputCapture = Readonly<{
+  /** 当前调用捕获的业务输入。 */
+  input: Readonly<DataRow>;
+  /** 从当前工作区捕获的提交正文。 */
+  payload: Readonly<DataRow>;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent: () => void
+}>
 const forceTargetResource = {resourceType: 'logical-view', resourceId: 'workflow:ApprovalForceTargets'}
 
 /** Register empty, instance-owned views without reading approval options. */
@@ -30,7 +48,9 @@ export function ensureFlowRunApprovalViews(ds: DataSet) {
 
 /** 按原办理目标装配意见、通知和接收人输入，保留原选项与人员查询依据。 */
 export class FlowRunApprovalInputWorkspace {
+  /** 本次工作区收集的输入内容。 */
   readonly inputs: DataView
+  /** 当前规则或流程涉及的节点集合。 */
   readonly nodes: DataView
   private target: Target | undefined
   private source: DataRow | undefined
@@ -45,7 +65,9 @@ export class FlowRunApprovalInputWorkspace {
     this.inputs = inputs; this.nodes = nodes
     for (const view of [inputs, nodes]) view.configure({commitMode: 'staged'})
   }
+  /** 当前输入工作区是否已启用。 */
   get active(): boolean {return this.target !== undefined}
+  /** 检查当前输入相对已读基线是否有修改。 */
   get dirty(): boolean {return [this.inputs, this.nodes].some(view => view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())}
   private assertCommandClean(): void {
     const view = this.options.dataSet.getView('ApprovalCommand')
@@ -56,6 +78,7 @@ export class FlowRunApprovalInputWorkspace {
     if (!this.target || !this.sourceGuard || !isRecord(this.source?.['payload'])) throw Error('办理参数尚未打开或原选项已失效')
     return this.source['payload']
   }
+  /** 按当前任务建立独立的输入工作区。 */
   async open(target: Target, assertInputCurrent: () => void = () => {}): Promise<void> {
     this.options.assertCurrent(); this.assertCommandClean()
     if (this.active || this.dirty) throw Error('请先确认或取消原办理参数')
@@ -108,6 +131,7 @@ export class FlowRunApprovalInputWorkspace {
     this.inputs.setCurrentRowById('current')
     this.source = row; this.sourceGuard = () => {assertInputCurrent(); assertSource()}; this.target = Object.freeze({...target})
   }
+  /** 按最新办理结果刷新后续输入。 */
   async refreshContinuation(): Promise<void> {
     this.payload()
     const view = this.options.dataSet.getView('ApprovalContinuation')
@@ -123,6 +147,7 @@ export class FlowRunApprovalInputWorkspace {
     const assertCurrent = view.captureReadRow(row, ['enableNext'])
     return {enableNext: row['enableNext'], assertCurrent}
   }
+  /** 保留本次实际选择的对象和提交输入。 */
   capture(action: 'submit' | 'back' | 'forceBack' | 'toCreator'): ApprovalInputCapture {
     this.assertCommandClean()
     return this.captureParameters(action)
@@ -174,6 +199,7 @@ export class FlowRunApprovalInputWorkspace {
       if (this.sourceGuard !== sourceGuard || this.target !== target || JSON.stringify(input) !== signature || JSON.stringify(this.captureParameters(action).input) !== signature) throw Error('办理参数已变化')
     }}
   }
+  /** 结束本次工作区并释放编辑状态。 */
   close(): void {
     this.assertCommandClean()
     for (const view of [this.inputs, this.nodes]) {view.discardEditingRows(); view.discardPendingChanges(); view.replaceRows([])}

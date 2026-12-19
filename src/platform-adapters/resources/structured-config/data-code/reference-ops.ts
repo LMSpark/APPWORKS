@@ -7,11 +7,40 @@
 import {buildDataViewKey, RequestState, resolveDataViewKey, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {getSystemScenarioResource} from '@/registries/system-scenario-registry'
 /** 表选择器交回的正式表键、表名、显示字段、值字段及说明。 */
-export type CodeTableSelection = Readonly<{TableRowid: string; TableName: string; TextFieldName: string; ValueFieldName: string; description: string}>
+export type CodeTableSelection = Readonly<{
+  /** 定位所选来源表的正式记录键。 */
+  TableRowid: string;
+  /** 所选来源表在服务中的名称。 */
+  TableName: string;
+  /** 作为候选显示文本的来源字段。 */
+  TextFieldName: string;
+  /** 作为实际选择值的来源字段。 */
+  ValueFieldName: string;
+  /** 说明当前声明的业务用途。 */
+  description: string
+}>
 /** 从原分类或业务表配置读取的表身份和字段引用。 */
-export type CodeStoredReference = Readonly<{tableId: string; tableName: string; textField: string; valueField: string}>
+export type CodeStoredReference = Readonly<{
+  /** 定位正式数据表记录的标识。 */
+  tableId: string;
+  /** 按所属空间定位数据表的名称。 */
+  tableName: string;
+    /** 提供界面显示文本的来源列。 */
+    textField: string;
+    /** 提供实际提交值的来源列。 */
+    valueField: string
+  }>
 /** 在原来源数据集中恢复分类或业务表选择所需的已存引用和有效性检查。 */
-type CodeStoredReferenceRestore = Readonly<{dataSet: DataSet; reference: CodeStoredReference; kind: 'class' | 'business'; check: () => void}>
+type CodeStoredReferenceRestore = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
+  dataSet: DataSet;
+    /** 待通过原始身份核对的已存引用。 */
+    reference: CodeStoredReference;
+    /** 标明本次引用或变更所属的资源类别。 */
+    kind: 'class' | 'business';
+    /** 按原始绑定检查引用是否仍有效。 */
+    check: () => void
+  }>
 type SelectedSource = Readonly<{view: DataView; row: DataRow; projected: DataRow}>
 function sourceView(dataSet: DataSet, model: string, viewId = 'default'): DataView {
   const scenarioId = getSystemScenarioResource('businessTableSelector').scenarioId

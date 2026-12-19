@@ -9,8 +9,25 @@ import {snapshotReferenceIdentity as identity} from '../references/snapshot-refe
 
 /** 带生效和获知时点的收件、撤回或替换事实。 */
 type Effect=Readonly<{
- eventRef:string;obligationId:string;attemptRef:string;effectiveAt:string;knownAt:string
-}> & (Readonly<{kind:'RECEIVED'}>|Readonly<{kind:'WITHDRAWN'}>|Readonly<{kind:'REPLACED';priorAttemptRef:string}>)
+ /** 定位本次处理所关联的原始事件。 */
+ eventRef:string;
+   /** 定位原始履约要求，供核对交付覆盖范围。 */
+   obligationId:string;
+   /** 按原始尝试关联请求、回执和后续核验。 */
+   attemptRef:string;
+   /** 标识该记录实际开始生效的时点。 */
+   effectiveAt:string;
+   /** 记录该事实何时已知，独立于业务生效时间。 */
+   knownAt:string
+}> & (Readonly<{
+  /** 区分本次判断所依据的业务对象类型。 */
+  kind:'RECEIVED'
+}>|Readonly<{
+  /** 区分本次判断所依据的业务对象类型。 */
+  kind:'WITHDRAWN'
+}>|Readonly<{
+  /** 区分本次判断所依据的业务对象类型。 */
+  kind:'REPLACED';priorAttemptRef:string}>)
 /** 截止、获知和生效时点必须带时区，避免按浏览器本地时间解释。 */
 export function parseSubmissionReconciliationTime(value:string):number{
  return parseDecisionTime(value,'SUBMISSION_RECONCILIATION_TIME')
@@ -72,5 +89,11 @@ export function reconcileSubmissionDeadline(input:Readonly<{
   return Object.freeze({obligationId,state,attemptRef:needsResolution?null:current,
    eventRefs:Object.freeze(events.map(item=>item.event.eventRef))})
  })
- return Object.freeze({cutoffAt:input.cutoffAt,knownAt:input.knownAt,items:Object.freeze(items)})
+ return Object.freeze({
+   /** 限定纳入本轮判断的截止时间。 */
+   cutoffAt:input.cutoffAt,
+   /** 记录该事实何时已知，独立于业务生效时间。 */
+   knownAt:input.knownAt,
+   /** 本次明细检查需要逐项匹配的记录。 */
+   items:Object.freeze(items)})
 }

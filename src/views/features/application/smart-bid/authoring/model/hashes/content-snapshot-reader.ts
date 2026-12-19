@@ -10,7 +10,10 @@ import {canonicalRevisionSnapshot,hashRevisionSnapshot} from '@/views/features/a
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from '../content-revision-reader'
 
 /** 精确快照键；必须来自所选修订或冻结首稿，不能由草稿哈希冒充。 */
-export type ContentSnapshotSelection=Readonly<{snapshotHash:string}>
+export type ContentSnapshotSelection=Readonly<{
+  /** 核对冻结快照内容是否一致的摘要。 */
+  snapshotHash:string
+}>
 /** 决定读取基版、当前头、候选或已采用合并版的专用快照视图。 */
 export type ContentSnapshotRole='basis'|'head'|'candidate'|'adoption'
 const snapshotViews={basis:'selectedBasisSnapshot',head:'selectedHeadSnapshot',candidate:'selectedSnapshot',adoption:'selectedAdoptionSnapshot'} as const
@@ -24,7 +27,18 @@ export function assertRevisionManifest(manifest:unknown,row:Readonly<Record<stri
 }
 /** 原清单绑定和索引；修订阶段/模板/基线匹配及完整校验另核。 */
 export type ContentSnapshotIndexBinding=Readonly<{
- dataViewKey:string;role:ContentSnapshotRole;index:RevisionSnapshotNodeIndex;manifestHashVerified:true;requiresRevisionMatchCheck:true;assertCurrent:()=>void
+ /** 在本次页面调用内定位已声明视图的绑定地址。 */
+ dataViewKey:string;
+   /** 区分当前正式版本和待采纳候选版本。 */
+   role:ContentSnapshotRole;
+   /** 用于定位快照内指定对象的索引。 */
+   index:RevisionSnapshotNodeIndex;
+   /** 标记清单内容与原摘要是否一致。 */
+   manifestHashVerified:true;
+   /** 要求核对所选记录仍属于目标修订。 */
+   requiresRevisionMatchCheck:true;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 function validScope(view:DataView):boolean {
  return view.dataTable?.modelBinding?.modelName==='RevisionSnapshot'&&view.commitMode==='staged'

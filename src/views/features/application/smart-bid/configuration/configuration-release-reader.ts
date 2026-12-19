@@ -8,7 +8,16 @@ import {snapshotReferenceIdentity as identity} from '@/views/features/applicatio
 import {readOriginalConfigurationRelease} from '@/views/features/application/smart-bid/domain/content/references/configuration/configuration-release-recovery'
 import {originalRegistrationView,readOriginalRegistrationView} from '../authority/original-registration-view'
 
-/** 按配置范围、原请求及版本摘要核验历史启停结果的输入。 */
+/**
+ * 按配置范围、原请求及版本摘要核验历史启停结果的输入。
+ * @property requestKey 用于关联本次请求、回执和独立复核的正式键。
+ * @property action 本次明确要求执行的业务动作。
+ * @property expectedPointerVersion 变更指向前必须匹配的原指针版本。
+ * @property key 在本次操作范围内匹配业务对象的键。
+ * @property kind 区分本次判断所依据的业务对象类型。
+ * @property scopeId 在原登记中定位适用范围的标识。
+ * @property version 与对象身份配对使用的版本值，核对时保持原版本。
+ */
 type Request=Parameters<typeof readOriginalConfigurationRelease>[0]
 const keys=['kind','key','scopeId','requestKey']
 const versionFields=['requestDigest','action','versionId','versionDigest','expectedPointerVersion','status']

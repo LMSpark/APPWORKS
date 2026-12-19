@@ -9,8 +9,11 @@ import {LowcodeClient} from '../../../core/lowcode-client'
 
 /** 企业初始化所用的目标简称、传输头与派发前检查。 */
 type SubmitOptions = Readonly<{
+  /** 目录返回的简称，独立于正式身份。 */
   shortName: string
+  /** 传给本次调用的请求头。 */
   headers: Readonly<Record<string, string>>
+  /** 在发送前最后核对调用上下文。 */
   beforeDispatch(): void
 }>
 
@@ -23,6 +26,7 @@ export class EnterpriseInitializationApi {
     this.#client = new LowcodeClient(http)
   }
 
+  /** 提交当前已经准备好的命令输入。 */
   submit(options: SubmitOptions): Promise<unknown> {
     return this.#client.requestResult({
       path: '/api/Enterprise/initEnt',

@@ -17,12 +17,19 @@ import type { ViewDesignOptions } from '../view-design-types'
 
 /** 按目标模型管理编辑句柄和设计状态失效的宿主。 */
 export type DesignSessionModelWorkspaceHost = Readonly<{
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 承载设计元数据的空间，独立于被设计的目标空间。 */
   metadataDataSet: SparkData.DataSet
+  /** 本次设计操作使用的工作区与装配选项。 */
   options: ViewDesignOptions
+  /** 各设计委托共享的会话状态，记录当前目标和编辑进度。 */
   state: DesignSessionState
+  /** 检查当前设计变更的字段与依赖约束。 */
   validation: DesignSessionValidation
+  /** 操作前确认原实例尚未释放或失效。 */
   assertLive(): void
+  /** 使旧读取或旧编辑状态失效，防止切换后继续使用。 */
   invalidate(options?: {preserveModelInputs?: boolean}): void
 }>
 

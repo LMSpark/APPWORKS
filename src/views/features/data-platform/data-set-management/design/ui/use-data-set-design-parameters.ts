@@ -11,7 +11,12 @@ import type {DataSetDesignPending} from './use-data-set-design-pending'
 import type {DataSetDesignState} from './use-data-set-design-state'
 
 /** 参数簇输入：共享页面状态与待处理判定。 */
-export type DataSetDesignParametersOptions = Readonly<{state: DataSetDesignState; pending: DataSetDesignPending}>
+export type DataSetDesignParametersOptions = Readonly<{
+  /** 本次设计会话持有的选择与编辑状态。 */
+  state: DataSetDesignState;
+  /** 当前尚未完成的编辑或写入。 */
+  pending: DataSetDesignPending
+}>
 
 /** 创建输入参数簇。 */
 export function useDataSetDesignParameters(options: DataSetDesignParametersOptions) {
@@ -108,8 +113,28 @@ export function useDataSetDesignParameters(options: DataSetDesignParametersOptio
     if (!parameterState.value.pending) parameterOpen.value = false
   }
   return {
-    canCloseParameters, parameterVisible, parameterViewKey, runtimePlanLabels, runtimePlanState, parameterState, inspection,
-    resumeRuntimeDataSetPlan, saveParameters, verifyParameters, closeParameters,
+    /** 检查参数草稿能否安全关闭。 */
+    canCloseParameters,
+      /** 标记参数区域是否可见。 */
+      parameterVisible,
+      /** 定位输入参数的视图地址。 */
+      parameterViewKey,
+      /** 向使用者解释运行方案各阶段的名称。 */
+      runtimePlanLabels,
+      /** 运行方案的生成与持久化进度。 */
+      runtimePlanState,
+      /** 维护参数编辑与提交状态。 */
+      parameterState,
+      /** 记录当前参数检查的结果。 */
+      inspection,
+    /** 按原提交状态继续核验运行方案。 */
+    resumeRuntimeDataSetPlan,
+      /** 提交当前输入参数修改。 */
+      saveParameters,
+      /** 核对原参数提交的正式结果。 */
+      verifyParameters,
+      /** 结束当前输入参数编辑。 */
+      closeParameters,
   }
 }
 

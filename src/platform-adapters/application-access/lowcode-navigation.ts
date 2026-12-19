@@ -29,11 +29,17 @@ import { findAvailableBlueprintEntryGrant, isBlueprintNodeInMaintenance, isVuePa
 
 /** 核验指定应用、节点、页面和场景输入所需的导航回执参数。 */
 type LowcodePageNavigationReceiptCommand = Readonly<{
+  /** 定位本次业务所属的应用，不能替代认证租户。 */
   projectId: string
+  /** 标识本次操作涉及的页面工具，独立于运行实例标识。 */
   pageId: string
+  /** 在应用蓝图中定位原始节点。 */
   nodeId: string
+  /** 允许本次页面调用采用短绑定的主场景。 */
   mainScenarioId?: string
+  /** 调用明确声明的场景集合。 */
   scenarioIds: readonly string[]
+  /** 随本次入口传入的场景参数原文。 */
   scenarioInputText?: string
 }>
 
@@ -292,10 +298,15 @@ export async function resolveLowcodePageNavigationReceipt(
 
 /** 正式蓝图记录和后端授权证据，按节点身份投影宿主导航。 */
 export type LowcodeRuntimeNavigationAssemblyInput = Readonly<{
+  /** 当前应用在导航中的显示名称。 */
   applicationName: string
+  /** 定位本次业务所属的应用，不能替代认证租户。 */
   projectId: string
+  /** 解析业务入口所依据的根节点标识。 */
   navigationRootId: string
+  /** 本次用于投影导航的蓝图记录。 */
   records: readonly ProjectModel.ProjectBlueprintRecord[]
+  /** 当前人正式入口查询返回的授权节点。 */
   authorization: LowcodeNavigationAuthorizationEvidence
 }>
 
@@ -414,7 +425,12 @@ function systemPageLandingPath(item: RuntimeNavigationItem): string {
 }
 
 /** 以授权节点标识和可寻址路径表示的业务首页候选。 */
-export type BusinessHomeCandidate = Readonly<{nodeId: string; path: string}>
+export type BusinessHomeCandidate = Readonly<{
+  /** 在应用蓝图中定位原始节点。 */
+  nodeId: string;
+  /** 进入候选首页时使用的应用内路径。 */
+  path: string
+}>
 const businessHomeNodes = new WeakMap<RuntimeNavigation, readonly RuntimeNavigationItem[]>()
 
 /** 登录自动落点只消费该次正式导航中的授权业务候选，保持原菜单顺序。 */

@@ -7,10 +7,28 @@
 import {RequestState,withQueryView,type DataSet,type DataView} from '@spark-appworks/spark-data'
 
 /** 定义核验的原数据集、工作流标识和范围检查，可指定视图集合及目标节点。 */
-type Input=Readonly<{dataSet:DataSet;workflowId:string;guard:()=>void;views?:readonly DataView[];nodeId?:string}>
+type Input=Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
+  dataSet:DataSet;
+  /** 定位当前执行或设计所依据的工作流定义。 */
+  workflowId:string;
+    /** 在访问或提交前检查当前调用是否仍有效。 */
+    guard:()=>void;
+    /** 本次操作按职责分别使用的视图集合。 */
+    views?:readonly DataView[];
+    /** 标识当前编码或流程图中的目标节点。 */
+    nodeId?:string
+  }>
 type Snapshot=Readonly<{view:DataView;fields:readonly string[];signature:string;scope:string}>
 /** 一次打开或提交准备的读取核对；失败的pass不封存、替换或扩大首轮来源。 */
-export type WorkflowExecutionPass=Readonly<{assertCurrent():void;acceptSource(key:string,signature:string):void;finish():void}>
+export type WorkflowExecutionPass=Readonly<{
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent():void;
+    /** 核对后采用本次选择的来源。 */
+    acceptSource(key:string,signature:string):void;
+    /** 结束当前编辑并登记处理结果。 */
+    finish():void
+  }>
 
 function signature(view:DataView,fields:readonly string[],nodeId?:string):string{
   const ids=new Set<string|number>()

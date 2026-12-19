@@ -22,16 +22,27 @@ const WAITING_MODEL = 'WFOBJ_FLOW_Waiting'
 
 /** 详情页的节点、连线、步骤和待办视图键，以及图布局、状态标志和历史观察能力。 */
 export type FlowRunDetailPreparedPage = Readonly<{
+  /** 定位当前流程节点视图的地址。 */
   nodeViewKey: string
+  /** 定位流程连线视图的地址。 */
   edgeViewKey: string
+  /** 定位已办理步骤的视图地址。 */
   stepViewKey: string
+  /** 定位待办理记录的视图地址。 */
   waitingViewKey: string
+  /** 流程图所采用的节点位置和连线路径。 */
   graphLayout: FlowDesignGraphLayout
+  /** 承载节点状态标记的字段名。 */
   nodeBadgeField: typeof FLOW_RUN_GRAPH_NODE_BADGE_FIELD
+  /** 按流程节点索引办理状态。 */
   nodeBadges: FlowRunGraphNodeBadges
+  /** 提示流程设计与运行记录的匹配情况。 */
   designNotice: string
+  /** 控制是否展示尚待办理的步骤。 */
   showsWaitingStep: (detail: DataView, row: DataRow) => boolean
+  /** 检查历史记录是否属于当前流程实例。 */
   assertHistory: () => void
+  /** 订阅当前流程的历史记录变化。 */
   observeHistory: (invalidate: () => void) => () => void
 }>
 
@@ -51,11 +62,17 @@ function captureHistory(view: DataView, label: string): () => void {
 
 /** 按实例和模型准备详情，可附带原步骤及其就绪和失效处理。 */
 export type PrepareFlowRunDetailPageCommand = Readonly<{
+  /** 本次实例用于装配视图或执行数据操作的运行环境。 */
   runtime: PageRuntime
+  /** 从工作台入口传递的工作流标识。 */
   wfid: string
+  /** 定位当前工作台关联的流程记录。 */
   flowid: string
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent?: () => void
+  /** 关联本次办理或回读的原步骤标识。 */
   stepId?: string
+  /** 步骤记录完成装载后通知调用方。 */
   onStepReady?: (assertStep: () => void, observe: (invalidate: () => void) => () => void) => void
 }>
 
@@ -192,7 +209,14 @@ function stepModels(view: DataView, row: DataRow, modelId: string): string[] {
 }
 
 /** 按接收、发送和是否显示作废记录限定本次步骤明细。 */
-type StepDrilldown = Readonly<{received: string | undefined; sent: string | undefined; showVoided: boolean | undefined}>
+type StepDrilldown = Readonly<{
+  /** 按接收方向读取的步骤信息。 */
+  received: string | undefined;
+  /** 按发出方向读取的步骤信息。 */
+  sent: string | undefined;
+  /** 控制是否显示已作废记录。 */
+  showVoided: boolean | undefined
+}>
 
 /** 每次派生查询（含排序）均与原完整步骤核对，任一行不符即拒绝整批，不在浏览器补筛。 */
 export function assertFlowStepDrilldown(source: DataView, detail: DataView, scope: StepDrilldown): () => void {

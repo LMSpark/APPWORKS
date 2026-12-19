@@ -54,9 +54,13 @@ export async function databaseCatalogFieldSavePending(dataSet: DataSet, view: Da
 
 /** 本次设计保存的字段视图和可选对象、附加视图，按所属数据集的原批次核验。 */
 export type DatabaseCatalogDesignSavePendingInput = Readonly<{
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   dataSet: DataSet
+  /** 承载字段声明变更的视图。 */
   fieldView: DataView
+  /** 承载目标对象定义的视图。 */
   objectView?: DataView
+  /** 本批保存需要一并核验的其他视图。 */
   extraViews?: readonly DataView[]
 }>
 

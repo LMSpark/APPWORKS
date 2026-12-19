@@ -17,6 +17,7 @@ export class LogicViewSourceViews {
  readonly #reader=new LowcodeDataSpaceModelSourceReader()
  /** 固定来源数据集并复核场景、登录会话与应用，切域后拒绝继续读取。 */
  constructor(private readonly dataSet:DataSet){this.assertCurrent()}
+ /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
  assertCurrent():void{
   const current=lowcodeApi.readRequestScope()
   if(this.dataSet.destroyed||this.dataSet.scenarioId!==DATA_SPACE_DESIGN_FORM_KEY||!this.#scope.headers['X-AppId']||current.token!==this.#scope.token||current.headers['X-AppId']!==this.#scope.headers['X-AppId'])throw Error('LOGIC_SOURCE_STALE: 来源空间或应用身份已变化')

@@ -7,7 +7,10 @@
 import type {TableAndViewState} from './use-table-and-view-state'
 
 /** 操作包装输入：共享页面状态。 */
-export type TableAndViewActionOptions = Readonly<{state: TableAndViewState}>
+export type TableAndViewActionOptions = Readonly<{
+  /** 数据库目录与当前编辑目标共享的页面状态。 */
+  state: TableAndViewState
+}>
 
 /** 创建操作包装簇。 */
 export function useTableAndViewAction(options: TableAndViewActionOptions) {
@@ -23,7 +26,9 @@ export function useTableAndViewAction(options: TableAndViewActionOptions) {
     catch (cause) {if (current()) actionError.value = cause instanceof Error ? cause.message : String(cause)}
     finally {if (current()) {busy.value = false; revision.value++}}
   }
-  return {act}
+  return {
+    /** 按操作类型调用当前工作区的动作。 */
+    act}
 }
 
 /** 操作包装簇的返回形状。 */

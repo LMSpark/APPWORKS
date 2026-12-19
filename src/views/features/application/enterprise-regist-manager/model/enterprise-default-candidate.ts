@@ -8,7 +8,12 @@ import type {DataView} from '@spark-appworks/spark-data'
 import {STOPPED_APPLICATION_STATUS} from '@/platform-adapters/application-access/lowcode-application-catalog'
 
 /** 绑定本次默认应用选择的企业和应用原键，用于候选列表及提交前资格复查。 */
-type Candidate = Readonly<{enterpriseId: string; applicationId: string}>
+type Candidate = Readonly<{
+  /** 定位目标企业的正式标识，不能由企业名称推断。 */
+  enterpriseId: string;
+  /** 定位本次操作所属应用的正式标识。 */
+  applicationId: string
+}>
 
 /** 两个候选视图都按企业过滤，返回结果必须能逐行证明企业归属。 */
 export function assertEnterpriseCandidates(view: DataView, enterpriseId: string): void {

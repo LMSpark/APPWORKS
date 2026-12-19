@@ -13,17 +13,41 @@ import {checkResourceAllocationConflict} from '@/views/features/application/smar
 
 import {checkResourceAllocationRelease} from '@/views/features/application/smart-bid/domain/content/references/resource-use/resource-allocation-release'
 
-/** 核算本次申请与既有占用在重叠时段内的份额及独占约束。 */
+/**
+ * 核算本次申请与既有占用在重叠时段内的份额及独占约束。
+ * @property limit 限制本次操作可处理的数量。
+ * @property requested 原请求明确要求的对象或数量。
+ * @property occupancies 计算剩余可用范围时考虑的占用记录。
+ * @property assertCurrent 在采用结果或发起下一步前核对原调用仍有效，失效即中止。
+ * @property replacement 本次拟替换原对象的目标内容。
+ */
 type Allocation=Parameters<typeof checkResourceAllocationConflict>[0]
 /** 在企业和项目内按资源版本与申请引用定位占用检查。 */
-type Selection=Readonly<{enterpriseId:string;projectId:string;resourceVersionId:string;requestRef:string}>
+type Selection=Readonly<{
+  /** 定位目标企业的正式标识，不能由企业名称推断。 */
+  enterpriseId:string;
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 标识所引用资源的具体版本，禁止按名称代换。 */
+    resourceVersionId:string;
+    /** 追溯本次处理所对应的原始请求。 */
+    requestRef:string
+  }>
 /** 记录本次占用清单的完整性和容量依据，调整时另核原占用及修订。 */
 type Snapshot=Selection&Omit<Allocation,'replacement'>&Readonly<{
+ /** 标记核验是否已经覆盖所有必要目标。 */
  complete:boolean
  /** 由本次调整申请给出的原占用和修订，须与当前占用快照分别对账。 */
  previous?:Selection&NonNullable<Allocation['replacement']>&Readonly<{assertCurrent:()=>void}>
 }>
-/** 以原占用、释放时点、义务和终结证据判断能否释放。 */
+/**
+ * 以原占用、释放时点、义务和终结证据判断能否释放。
+ * @property allocation 明确分配给当前对象的范围。
+ * @property obligationRefs 本次判断依据的交付义务引用。
+ * @property effectiveAt 标识该记录实际开始生效的时点。
+ * @property evidence 支撑本次结论的原始材料与回执。
+ * @property assertCurrent 在采用结果或发起下一步前核对原调用仍有效，失效即中止。
+ */
 type Release=Parameters<typeof checkResourceAllocationRelease>[0]
 /** 按指定占用读取释放依据和完整性，响应本次页面的取消信号。 */
 type ReleaseReader=(allocation:Release['allocation'],signal:AbortSignal)=>Promise<Release&Readonly<{complete:boolean}>>

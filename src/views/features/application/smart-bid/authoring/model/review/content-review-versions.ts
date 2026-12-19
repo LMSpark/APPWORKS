@@ -13,8 +13,18 @@ type CoverageSelection=Parameters<typeof readContentReviewCoverage>[0]
 /** 待由实件或栏位原证据补齐版本摘要的目标。 */
 type ReviewTarget=Omit<CoverageSelection['targets'][number],'versionHash'>
 /** 区分文件重开证明和栏位拟填证明，按目标类型绑定。 */
-type ReviewVersion=Readonly<{kind:'FILE';source:Awaited<ReturnType<typeof readProducedFileReviewVersion>>}>|
- Readonly<{kind:'FIELD';source:Awaited<ReturnType<typeof readPlatformFieldReviewVersion>>}>
+type ReviewVersion=Readonly<{
+  /** 区分本次判断所依据的业务对象类型。 */
+  kind:'FILE';
+  /** 追溯本次复核使用的原始依据。 */
+  source:Awaited<ReturnType<typeof readProducedFileReviewVersion>>
+}>|
+ Readonly<{
+   /** 区分本次判断所依据的业务对象类型。 */
+   kind:'FIELD';
+   /** 追溯本次复核使用的原始依据。 */
+   source:Awaited<ReturnType<typeof readPlatformFieldReviewVersion>>
+ }>
 const key=(kind:string,targetId:string)=>JSON.stringify([kind,targetId])
 
 /** 拟填栏和文件分别保持原身份，即便两个来源恰好同名。 */

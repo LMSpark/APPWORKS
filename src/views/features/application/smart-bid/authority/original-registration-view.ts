@@ -10,11 +10,21 @@ import {snapshotReferenceIdentity as identity} from '@/views/features/applicatio
 
 /** 在指定运行实例与场景解析原登记视图，并提供原调用的有效性检查。 */
 type RegistrationViewHost=Readonly<{
- scenarioId:string;runtime:{resolveView:(key:string)=>DataView|undefined};assertCurrent:()=>void
+ /** 定位本次装配或读取的场景，区别于页面工具标识。 */
+ scenarioId:string;
+   /** 在当前页面调用内解析场景和视图的运行实例。 */
+   runtime:{resolveView:(key:string)=>DataView|undefined};
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 /** 业务可沿现有错误合同呈现查询范围失效。 */
 type RegistrationViewTarget=Readonly<{
- model:string;viewName?:string;scopeError?:string
+ /** 当前绑定所指向的业务模型。 */
+ model:string;
+   /** 在模型内定位指定业务视图的名称。 */
+   viewName?:string;
+   /** 执行范围与预期目标不一致时的提示。 */
+   scopeError?:string
 }>
 const error='ORIGINAL_REGISTRATION_VIEW_REQUIRED'
 

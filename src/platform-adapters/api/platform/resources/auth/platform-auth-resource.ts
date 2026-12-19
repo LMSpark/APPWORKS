@@ -11,16 +11,27 @@ import type {LowcodeEnterpriseRegistration, LowcodeLoginCredentials, LowcodeRegi
 
 /** 公开平台门面中本资源使用的方法；返回值除企业目录外不进入回执。 */
 type PlatformAuthApi = Readonly<{
+  /** 捕获当前登录会话身份供异步返回后核对。 */
   captureAuthenticationScope: () => () => boolean
+  /** 按本次提交的登录信息建立正式会话。 */
   login: (credentials: LowcodeLoginCredentials) => Promise<unknown>
+  /** 读取可用于登录选择的企业目录。 */
   listEnterprises: () => Promise<readonly LowcodeEnterpriseCatalogItem[]>
+  /** 提交当前企业下的用户登记信息。 */
   registerUser: (input: LowcodeUserRegistration) => Promise<LowcodeRegistrationResult>
+  /** 提交企业及初始账号的注册信息。 */
   registerEnterprise: (input: LowcodeEnterpriseRegistration) => Promise<LowcodeRegistrationResult>
+  /** 按已选渠道和业务用途申请验证码。 */
   sendVerificationCode: (request: LowcodeVerificationRequest) => Promise<void>
 }>
 
 /** platform为公开平台门面；assertCurrent在页面实例释放后抛错，阻止迟到命令写回。 */
-type PlatformAuthResourceInput = Readonly<{platform: PlatformAuthApi; assertCurrent: () => void}>
+type PlatformAuthResourceInput = Readonly<{
+  /** 提供平台级业务所需的适配能力。 */
+  platform: PlatformAuthApi;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent: () => void
+}>
 
 /** 一个命令视图的资源身份、可录入字段与提交/核验适配。 */
 type PlatformAuthCommand = Readonly<{
@@ -81,6 +92,7 @@ function classifyRegistration(error: unknown, label: string): Error {
 
 /** 将公开企业目录与认证类命令装配到登录前的资源视图。 */
 export class PlatformAuthResource {
+  /** 本次服务装配所依赖的资源集合。 */
   static readonly resources = Object.freeze({
     enterpriseCatalog: 'platform:enterprise-catalog',
     login: 'platform:login',

@@ -50,10 +50,10 @@ type BlueprintTab = 'basic' | 'navAttr' | 'dataSpace' | 'prototype' | 'pageDesig
 type CreatePosition = 'root' | 'sibling' | 'child'
 /** 当前有效的蓝图树上下文：同一 PageRuntime、目标应用与 owner 的组合身份。 */
 export type BlueprintTreeContext = Readonly<{
-  key: string
-  projectId: string
-  owner: BlueprintWorkspaceDataView
-  runtime: PageRuntime
+  /** 按当前工作区定位原始对象的键。 */ key: string
+  /** 定位本次业务所属的应用，不能替代认证租户。 */ projectId: string
+  /** 原查询及其资源操作的持有方。 */ owner: BlueprintWorkspaceDataView
+  /** 提供当前节点资源视图的页面实例。 */ runtime: PageRuntime
 }>
 type DeleteTarget = Readonly<{
   contextKey: string

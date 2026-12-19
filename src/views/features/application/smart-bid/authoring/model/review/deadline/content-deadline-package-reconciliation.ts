@@ -10,14 +10,34 @@ import type {readSubmissionPackageMembers} from '../package/content-package-revi
 
 /** 限定原实包成员核对所用的截止办理范围。 */
 type Deadline=ReturnType<typeof reconcileSubmissionDeadline>
-/** 原包解包后经核对的成员及其来源证明。 */
+/**
+ * 原包解包后经核对的成员及其来源证明。
+ * @property members 原包实际解出的成员及其逐项问题。
+ * @property membershipMatches 核对实装成员与选定清单是否相符的结论。
+ */
 type ReviewedPackage=Awaited<ReturnType<typeof readSubmissionPackageMembers>>
 /** 将义务和装入位置绑定到原办理、包身份及摘要。 */
 type PackageLink=Readonly<{
- obligationId:string;attemptRef:string;packageId:string;packageHash:string;position:string;assertCurrent:()=>void
+ /** 定位原始履约要求，供核对交付覆盖范围。 */
+ obligationId:string;
+   /** 按原始尝试关联请求、回执和后续核验。 */
+   attemptRef:string;
+   /** 定位本次组包或递交针对的交付包。 */
+   packageId:string;
+   /** 用于确认交付包内容未变化的摘要。 */
+   packageHash:string;
+   /** 定位目标在指定结构或交付清单中的位置。 */
+   position:string;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 /** 按义务与包内位置共同识别应交成员。 */
-type RequiredMember=Readonly<{obligationId:string;position:string}>
+type RequiredMember=Readonly<{
+  /** 定位原始履约要求，供核对交付覆盖范围。 */
+  obligationId:string;
+  /** 定位目标在指定结构或交付清单中的位置。 */
+  position:string
+}>
 const memberKey=({obligationId,position}:RequiredMember)=>JSON.stringify([obligationId,position])
 const linkKey=({obligationId,position}:RequiredMember,attemptRef:string)=>JSON.stringify([obligationId,position,attemptRef])
 

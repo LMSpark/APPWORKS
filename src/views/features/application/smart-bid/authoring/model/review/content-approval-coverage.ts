@@ -11,7 +11,21 @@ import type {readContentApproval} from './content-approval-reader'
 type OriginalApproval=Awaited<ReturnType<typeof readContentApproval>>
 /** 固定修订、授权、判定轨迹及批准目标，使用前须重核有效性。 */
 type OriginalDecision=Readonly<{
- projectId:string;revisionId:string;approvalRef:string;authorityRef:string;decisionTraceRef:string;approvalEffectiveHash:string;approvedTargets:unknown
+ /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+ projectId:string;
+   /** 定位本次明确采用的修订，不能按最近更新时间替换。 */
+   revisionId:string;
+   /** 定位本次动作所依据的审批记录。 */
+   approvalRef:string;
+   /** 指向应独立核验的授权依据，仅持有引用不能放行。 */
+   authorityRef:string;
+   /** 追溯原始决定及其产生过程。 */
+   decisionTraceRef:string;
+   /** 核对获批内容是否与实际采用内容一致的摘要。 */
+   approvalEffectiveHash:string;
+   /** 原审批明确覆盖的操作目标。 */
+   approvedTargets:unknown
+ /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
  assertCurrent:()=>void
 }>
 
@@ -37,5 +51,11 @@ export async function readApprovalCoverageEvidence(approval:OriginalApproval,
   seen.add(key)
   evidence.push(Object.freeze({kind,targetId,effectiveHash,versionHash,approvalRef:approval.approvalRef}))
  },error)
- return Object.freeze({projectId:approval.projectId,evidence:Object.freeze(evidence),assertCurrent})
+ return Object.freeze({
+   /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+   projectId:approval.projectId,
+     /** 支撑本次结论的原始材料与回执。 */
+     evidence:Object.freeze(evidence),
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent})
 }

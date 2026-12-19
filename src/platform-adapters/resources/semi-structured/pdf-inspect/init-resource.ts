@@ -10,22 +10,37 @@ import type {PdfInspectionApi,PdfInspectionInitInput} from '../../../api/platfor
 import type {PdfInspectionRecoveryJournal,PdfInspectionRecoveryPointer} from './recovery-journal'
 class Unconfirmed extends Error{}
 /** 初始化前固定的请求、压缩包标志和就绪及文件核验函数。 */
-type Prepared=Readonly<{input:PdfInspectionInitInput;hasArchive:boolean;assertReady:()=>void;verifyFiles:()=>Promise<void>}>
+type Prepared=Readonly<{
+  /** 当前调用捕获的业务输入。 */
+  input:PdfInspectionInitInput;
+  /** 标记本次输入是否包含压缩文件。 */
+  hasArchive:boolean;
+  /** 发起检查前确认输入、文件和会话仍然有效。 */
+  assertReady:()=>void;
+  /** 按原上传清单逐项核验目标文件。 */
+  verifyFiles:()=>Promise<void>
+}>
 type Intent={prepared:Prepared;pointer:PdfInspectionRecoveryPointer;mayHaveDispatched:boolean;receipt?:DataRow}
 type Binding={guard:()=>void;intents:Map<string,Intent>}
 /** prepare只同步核原配置/上传ACK；恢复定位由原命令适配捕获，不改活实例路由。 */
 export type PdfInspectionInitResourceInput=Readonly<{
+ /** 本次资源执行所依赖的正式服务适配器。 */
  api:Pick<PdfInspectionApi,'init'|'recover'>
+ /** 关联原请求并恢复核验所需的信息。 */
  recovery:Pick<PdfInspectionRecoveryJournal,'begin'|'assertCurrent'|'settle'>
+ /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
  assertCurrent:()=>void
+ /** 派发前整理并核验本次输入。 */
  prepare:(view:DataView,row:Readonly<DataRow>)=>Prepared
 }>
 /** 每个绑定视图持有本次不可变命令证明，编辑仍由DataView负责。 */
 export class PdfInspectionInitResource{
+ /** 定位本次读写所指向的资源，独立于视图名称。 */
  static readonly resourceId='pdf-inspect:init'
  private readonly bindings=new WeakMap<DataView,Binding>()
  /** 绑定初始化和恢复服务、恢复记录、命令准备及当前范围检查。 */
  constructor(private readonly input:PdfInspectionInitResourceInput){}
+ /** 把目标记录与正式来源关联的绑定声明。 */
  binding(view:DataView):BindCommandSubmitOptions{
   if(this.bindings.has(view))throw Error('PDF_INSPECTION_OWNER: 原命令视图已绑定')
   const dataSet=view.dataSet,intents=new Map<string,Intent>()

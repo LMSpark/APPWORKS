@@ -29,11 +29,17 @@ import type { DataSetSaveVerificationDelegate } from './dataset-save-verificatio
 
 /** 构造执行委托所需的协作者。 */
 export type DataSetSaveExecutionDelegateOptions = Readonly<{
+  /** 为当前委托提供视图或空间操作的宿主。 */
   host: DataSetSaveHost
+  /** 记录当前保存阶段的执行与核验状态。 */
   state: DataSetSaveState
+  /** 追踪原批次各阶段执行与核验状态的保存日志。 */
   journal: DataSetSaveJournalDelegate
+  /** 解析并约束本次请求的目标范围。 */
   scope: DataSetSaveScopeDelegate
+  /** 核验原批次的提交结果与保存日志。 */
   verification: DataSetSaveVerificationDelegate
+  /** 负责组织同一事务范围内的保存操作。 */
   transaction: DataSetSaveTransactionDelegate
 }>
 

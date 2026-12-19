@@ -33,5 +33,11 @@ export async function verifyReadableRevisionRoot(input:Readonly<{
   baseline:{id:source['id'],projectId:source['projectId'],stageRef:source['stageRef'],factVersions:source['factVersions']}})
  assertCurrent()
  if(rootHash!==expected)throw Error('CONTENT_ROOT_HASH_MISMATCH')
- return Object.freeze({rootHash,rootHashVerified:true,assertCurrent})
+ return Object.freeze({
+   /** 核对整棵内容树的根摘要。 */
+   rootHash,
+   /** 标记当前内容与声明的根摘要是否一致。 */
+   rootHashVerified:true,
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent})
 }

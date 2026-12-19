@@ -84,4 +84,9 @@ export function projectFlowRunDesign(nodeView: DataView, modelId: string, input:
 }
 
 /** 仅将本次可见步骤及待办标记叠加到当前设计图，不能据此还原历史执行路径。 */
-type FlowRunDesignInput = Readonly<{steps: readonly FlowRunDetailStepRow[]; badges: FlowRunGraphNodeBadges}>
+type FlowRunDesignInput = Readonly<{
+  /** 按流程实例组织的处理步骤。 */
+  steps: readonly FlowRunDetailStepRow[];
+  /** 跟踪节点对应的状态标记。 */
+  badges: FlowRunGraphNodeBadges
+}>

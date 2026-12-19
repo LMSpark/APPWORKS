@@ -15,10 +15,15 @@ type BlueprintModel = BlueprintDataSpace['models'][number]
 
 /** 无 children 的四组消费记录；source 只保留可读投影，不包含原查询签名或权限。 */
 export type ProjectBlueprintRecord = Readonly<BlueprintIdentity & {
+  /** 节点的业务说明、编码与交付信息。 */
   capability: Readonly<ProjectBlueprintTreeNodeData['capability']>
+  /** 用于投影应用入口的导航声明。 */
   navigation?: Readonly<NonNullable<ProjectBlueprintTreeNodeData['navigation']>>
+  /** 节点引用的场景与模型范围。 */
   dataSpace?: Readonly<BlueprintDataSpace & { models: ReadonlyArray<Readonly<BlueprintModel>> }>
+  /** 节点关联的原型说明。 */
   prototype?: Readonly<NonNullable<ProjectBlueprintTreeNodeData['prototype']>>
+  /** 用于追溯蓝图节点的原始记录信息。 */
   source: Readonly<ProjectBlueprintTreeNodeData['source']>
 }>
 

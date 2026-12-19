@@ -69,18 +69,22 @@ type WorkflowKnowledgeLifetime = Readonly<{
 /** 激活页面设计工作流所需的宿主输入和页面设计绑定。 */
 export type ActivatePageDesignAgentWorkflowOptions =
   PageTaskBinding & WorkflowKnowledgeLifetime & Readonly<{
+    /** 提供当前工作流登记与执行能力的宿主。 */
     host: AiAgentHost
   }>
 
 /** 激活项目策划工作流时使用的宿主输入与策划绑定。 */
 export type ActivateProjectPlanningAgentWorkflowOptions =
   PlanningTaskBinding & WorkflowKnowledgeLifetime & Readonly<{
+    /** 提供当前工作流登记与执行能力的宿主。 */
     host: AiAgentHost
   }>
 
 /** 为页面设计与项目策划分别提供实例和能力来源的组合参数。 */
 export type CreateAppAgentWorkflowRuntimeBindingsOptions = WorkflowKnowledgeLifetime & Readonly<{
+  /** 装配页面设计任务所需的运行绑定。 */
   pageDesign?: PageTaskBinding
+  /** 为策划任务解析项目工作区的绑定。 */
   projectPlanning?: PlanningTaskBinding
 }>
 
@@ -418,7 +422,10 @@ function checkPlanningTool(command: AgentWorkflowRuntimeGateCommand, binding?: P
 }
 
 /** 正式运行器传入与人工审批共用的冻结材料，定义预览可单独校验输入。 */
-type PlanningTaskBinding = ProjectPlanningAgentWorkflowBindingOptions & Readonly<{planningInput?: ProjectPlanningAgentInput}>
+type PlanningTaskBinding = ProjectPlanningAgentWorkflowBindingOptions & Readonly<{
+  /** 提交给策划工作流的项目及节点输入。 */
+  planningInput?: ProjectPlanningAgentInput
+}>
 
 /** 局部工具和审批分别固定材料，任务与任一方不一致都不能生成提示词。 */
 type PlanningMaterials = Pick<ProjectPlanningAgentInput, 'projectId' | 'requirement' | 'planningAttachmentRef'> & {
@@ -445,7 +452,10 @@ function planningTaskPrompt(input: JsonParams, binding?: PlanningTaskBinding): s
 }
 
 /** 正式运行时使用宿主选定的页面任务，定义预览仍可独立校验输入。 */
-type PageTaskBinding = PageDesignAgentWorkflowBindingOptions & Readonly<{pageInput?: PageDesignRunInput}>
+type PageTaskBinding = PageDesignAgentWorkflowBindingOptions & Readonly<{
+  /** 确定设计目标与场景范围的页面输入。 */
+  pageInput?: PageDesignRunInput
+}>
 
 function pageTaskPrompt(input: JsonParams, original?: PageDesignRunInput): string {
   const parsed = createPageDesignPromptInput(input)

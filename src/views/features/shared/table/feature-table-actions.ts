@@ -19,10 +19,15 @@ type FeatureTableActionOptions = Readonly<{
 export type FeatureTableAction = 'add' | 'remove' | 'save' | 'cancel'
 /** locked为页面忙碌等外部锁；addBlocked只进一步限制新增，例如所属父记录尚未保存。 */
 export type FeatureTableToolbarInput = Readonly<{
+  /** 持有当前查询与编辑状态的视图实例。 */
   view: DataView
+  /** 工具条中各项的排列次序。 */
   order: readonly FeatureTableAction[]
+  /** 当前操作是否需暂时锁定交互。 */
   locked: boolean
+  /** 在绑定的执行域内调用所选动作。 */
   run: (action: FeatureTableAction) => unknown
+  /** 标记新增动作是否受当前业务条件限制。 */
   addBlocked?: boolean
 }>
 

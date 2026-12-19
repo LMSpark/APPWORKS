@@ -27,9 +27,13 @@ import {
 
 /** 根门面构造选项；`http` 为唯一必填项，会话与应用存储键可覆盖默认值以支持多租户隔离。 */
 export type LowcodeApiOptions = Readonly<{
+  /** 供资源适配器使用的请求客户端，执行域由宿主提供。 */
   http: HttpClientBase
+  /** 由宿主提供的会话存储实现。 */
   sessionStorage?: LowcodeSessionStorage
+  /** 在会话存储中定位登录状态的键。 */
   sessionKey?: string
+  /** 在宿主存储中定位应用选择的键。 */
   applicationKey?: string
   /**
    * Host-owned formal DataView directory reader used by activateApplication. It receives the active selection-fence
@@ -49,12 +53,19 @@ type LowcodeRequestOwnership = Readonly<{
 
 /** lowcode 平台统一入口，按子域划分只读/读写能力，共享同一 `HttpClientBase` 与 `LowcodeSessionStore`。 */
 export class LowcodeApi {
+  /** 提供目录查询的适配能力。 */
   public readonly catalog: LowcodeCatalogApi
+  /** 提供数据空间查询与模型装配能力。 */
   public readonly dataSpace: DataSpaceApi
+  /** 提供元数据设计所需的服务能力。 */
   public readonly design: LowcodeDesignApi
+  /** 提供应用选择与入口查询能力。 */
   public readonly application: LowcodeApplicationStore
+  /** 提供平台级业务所需的适配能力。 */
   public readonly platform: LowcodePlatformApi
+  /** 负责装配正式权限结果的适配能力。 */
   public readonly permission: PermissionApi
+  /** 持有当前认证身份与执行范围的会话。 */
   public readonly session: LowcodeSessionStore
   private readonly requestOwners = new WeakMap<RequestConfig, LowcodeRequestOwnership>()
 

@@ -161,24 +161,29 @@ export class WorkerClassModelKnowledgeProvider implements ClassModelKnowledgePro
     return result
   }
 
+  /** 重新装载供后续查询使用的模型知识。 */
   public async refresh(requestedClassName?: string): Promise<void> {
     this.ready = this.ready.then(() => this.load(requestedClassName))
     const failure = await this.ready
     if (failure) throw failure.error
   }
 
+  /** 按查询条件检索已装载的模型信息。 */
   public query(input: ClassModelKnowledgeQueryInput): Promise<JsonValue> {
     return this.read<JsonValue>(() => this.api.query(input))
   }
 
+  /** 读取指定模型的整体使用说明。 */
   public modelGuide(input: ClassModelModelGuideInput): Promise<string> {
     return this.read(() => this.api.modelGuide(input))
   }
 
+  /** 按模型与属性名称读取字段说明及约束。 */
   public attributeGuide(input: ClassModelAttributeGuideInput): Promise<string> {
     return this.read(() => this.api.attributeGuide(input))
   }
 
+  /** 读取指定方法的调用签名和参数说明。 */
   public methodGuide(input: ClassModelMethodGuideInput): Promise<string> {
     return this.read(() => this.api.methodGuide(input))
   }

@@ -14,9 +14,13 @@ import {readLowcodeQueryItems} from '../core/lowcode-query-items.js'
 
 /** 企业目录条目；shortName 为登录 entName 与域标识。 */
 export type LowcodeEnterpriseCatalogItem = Readonly<{
+  /** 服务目录中用于精确定位原记录的标识。 */
   id: string
+  /** 服务登记并用于定位对象的名称。 */
   name: string
+  /** 目录返回的简称，独立于正式身份。 */
   shortName: string
+  /** 企业目录中的短编码。 */
   shortCode: string
 }>
 

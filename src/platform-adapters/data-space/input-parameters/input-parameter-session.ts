@@ -12,29 +12,45 @@ import type {DesignSessionCommandGate} from '../model-source/data-space-definiti
 export type ParameterEditStatus = 'idle' | 'pending' | 'unsubmitted' | 'unknown' | 'readback'
 /** baseline 是最近一次由正式读取或回读确认的 inputParams 原文；省略 expectedValue 的命令以它为乐观并发基线。 */
 export type InputParameterEditFlow = {
+  /** 标记继续编辑前是否必须先核验原提交。 */
   verificationRequired: boolean
+  /** 标记原请求是否仍在执行。 */
   inFlight: boolean
+  /** 保留本次元数据查询的身份与权限信息。 */
   queryContext: string
+  /** 捕获修改前的值，供比较后续变更与回读结果。 */
   baseline: unknown
 }
 
 /** 仅省略 expectedValue 时采用最近确认的输入参数原文。 */
-export type InputParameterCommand = Readonly<{expectedValue?: unknown}>
+export type InputParameterCommand = Readonly<{
+  /** 提交后应与正式回读匹配的输入值。 */
+  expectedValue?: unknown
+}>
 
 /** 在同一目标空间上协调编辑视图、所属数据集、作用域检查与提交状态。 */
 export type InputParameterEditHost = {
+  /** 持有当前查询与编辑状态的视图实例。 */
   readonly view: DataView
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   readonly targetId: string
+  /** 当前调用装配的空间实例，按表和视图定位数据。 */
   readonly dataSet: DataSet
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   readonly assertCurrent: () => void
+  /** 本项编辑持有的草稿、提交与核验进度。 */
   flow: InputParameterEditFlow
 }
 
 /** 用本次查询视图、目标键和正式参数原文初始化编辑会话。 */
 export type InputParameterEditHostConstruction = Readonly<{
+  /** 持有当前查询与编辑状态的视图实例。 */
   view: DataView
+  /** 定位被设计的目标对象，不能用元数据场景标识替代。 */
   targetId: string
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent: () => void
+  /** 捕获修改前的值，供比较后续变更与回读结果。 */
   baseline: unknown
 }>
 

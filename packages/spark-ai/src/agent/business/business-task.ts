@@ -70,6 +70,10 @@ type AiAgentTaskRegistry<TInput extends JsonParams = JsonParams> = Readonly<{
  *
  * 持有归一化输入、scope 和编排计划。通过 toChatRequest 生成
  * 标准 LLM 对话请求，自动拼接业务 systemPrompt + 编排 systemPrompt。
+ * @property kindID 用于选择任务处理逻辑的种类标识。
+ * @property normalizedInput 经输入合同规范化后的任务参数。
+ * @property scope 限定本次任务或能力可用的运行范围。
+ * @property orchestration 安排任务执行步骤的编排计划。
  */
 export class AiAgentTask<TInput extends JsonParams = JsonParams> {
     /** 目标对象。 */

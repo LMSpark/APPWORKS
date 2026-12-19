@@ -23,7 +23,10 @@ const targets={
  Baseline:{viewName:'originalProjectBaseline',fields:['stageRef']},
 } as const
 /** 在指定项目的运行场景内读取项目指针和基线原记录。 */
-type Host=Parameters<typeof readOriginalRegistrationView>[0]&Readonly<{projectId:string}>
+type Host=Parameters<typeof readOriginalRegistrationView>[0]&Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string
+}>
 
 /** 据正式模型主键装配项目与两个独立原指针目标的视图。 */
 export function bidProjectScopeScenarioViews(primaryKeys:Readonly<Record<'ContentProject'|'ContentRevision'|'Baseline',string>>){

@@ -135,18 +135,21 @@ export class DataViewFieldCascadeRuntime {
     }
   }
 
+  /** 按字段地址取得当前级联状态。 */
   getState(address: DataViewFieldCascadeAddress): DataViewFieldCascadeState {
     const entry = this.entry(address)
     this.recompute(entry)
     return copyState(entry.state)
   }
 
+  /** 订阅字段联动状态的变化。 */
   onChange(listener: (address: DataViewFieldCascadeAddress, state: DataViewFieldCascadeState) => void): () => void {
     if (this.#disposed) throw new Error('FIELD_CASCADE_DISPOSED')
     this.#listeners.add(listener)
     return () => { this.#listeners.delete(listener) }
   }
 
+  /** 按地址重新加载目标字段候选。 */
   refresh(address: DataViewFieldCascadeAddress): Promise<DataViewFieldCascadeState> {
     return this.run(this.entry(address), false)
   }
@@ -234,6 +237,7 @@ export class DataViewFieldCascadeRuntime {
     }
   }
 
+  /** 释放持有的监听与级联状态。 */
   destroy(): void {
     if (this.#disposed) return
     this.#disposed = true

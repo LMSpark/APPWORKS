@@ -16,9 +16,13 @@ const exampleWorkspaces=new WeakMap<DataSet,CodeExampleWorkspace>()
 
 /** 编码设计的静态入口，按场景装配数据集并按实例复用示例与初始化工作区，无需构造对象。 */
 export class LowcodeDataCode {
+  /** 目录入口引用的导航场景标识。 */
   static readonly navigationScenarioId = 'A133D679691178F192D7E9DA06829506'
+  /** 装配资源目录时使用的正式模型名。 */
   static readonly catalogMetaName = 'Base_CodeDesign'
+  /** 承载配置设计数据的场景身份。 */
   static readonly designScenarioId = '868E62F90DB8118C74CDC9F6BCA61157'
+  /** 读取引用候选时采用的独立场景。 */
   static readonly referenceScenarioId = '34BDBE645F461A3D83282A941D6037F4'
 
   /** 同一实例复用只读示例资源；生成值回写原主视图草稿，不保存定义。 */
@@ -46,6 +50,7 @@ export class LowcodeDataCode {
     return loadLowcodeRuntimeScenario({projectId, scenarioId: this.referenceScenarioId})
   }
 
+  /** 按当前执行域装载可读取的资源目录。 */
   static async loadCatalog(scenarioId: string): Promise<DataSet> {
     if (scenarioId !== this.navigationScenarioId) throw new Error('编码目录场景身份不匹配')
     const projectId = lowcodeApi.readRequestScope().headers['X-AppId']
@@ -53,6 +58,7 @@ export class LowcodeDataCode {
     return loadLowcodeRuntimeScenario({projectId, scenarioId})
   }
 
+  /** 按目标目录项装配编辑工作区。 */
   static async loadEditor(scenarioId: string): Promise<DataSet> {
     if (scenarioId !== this.designScenarioId) throw new Error('编码设计场景身份不匹配')
     const projectId = lowcodeApi.readRequestScope().headers['X-AppId']

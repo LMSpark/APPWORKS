@@ -31,8 +31,11 @@ import {
  * 路径重写的内部返回结构。
  */
 export type NodeRewriteResult<TResult> = {
+  /** 改写后接替当前位置的节点。 */
   next: SparkNode | null
+  /** 本次重写是否实际改变了节点树。 */
   changed: boolean
+  /** 由改写回调返回的业务结果。 */
   result: TResult | null
 }
 
@@ -212,11 +215,17 @@ export function applyRemoveNode(
 
 /** 沿当前分支定位目标并返回新节点与业务结果的改写请求。 */
 export type RewriteNodeByIdRequest<TResult> = {
+  /** 本轮递归正在访问的节点。 */
   current: SparkNode,
+  /** 按唯一标识匹配目标节点。 */
   targetNodeId: string
+  /** 命中目标后应用的节点改写函数。 */
   updater: (location: SparkNodeLocation) => { nextNode: SparkNode | null; result: TResult }
+  /** 当前节点的直接父节点。 */
   parent?: SparkNode | null
+  /** 节点在父级子列表中的位置。 */
   index?: number
+  /** 当前节点所处的递归层级。 */
   depth?: number}
 
 export function rewriteNodeById<TResult>(request: RewriteNodeByIdRequest<TResult>): NodeRewriteResult<TResult> {

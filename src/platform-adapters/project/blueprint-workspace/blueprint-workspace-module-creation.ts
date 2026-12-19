@@ -17,9 +17,13 @@ import {isBlueprintRootParent, sameWireValue} from './blueprint-workspace-shared
 
 /** 模块新增协作者的宿主：保存、刷新与公开命令仍经主类调用，保证覆盖与间谍有效。 */
 export type BlueprintModuleCreationHost = BlueprintWorkspaceHost & Readonly<{
+  /** 确认延迟装载过程所处的空闲状态。 */
   lazyIdle: () => Promise<void>
+  /** 按新根节点身份接纳创建回执。 */
   acceptRootReceipt: (result:BlueprintSaveResult) => void
+  /** 仅提交本次明确指定的行键。 */
   saveIds: (targetIds?:Array<string|number>) => Promise<void>
+  /** 确定目标节点的同级排序值。 */
   orderValue: (order:number,field?:string) => number|string
   /** 对应公开 `hasPendingBlueprintCommand`。 */
   hasPendingBlueprintCommand: () => boolean

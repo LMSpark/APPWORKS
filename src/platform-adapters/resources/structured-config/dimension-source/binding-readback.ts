@@ -10,8 +10,18 @@ import {liveIds, type FieldKind, type Id} from './view-support'
 
 /** 原绑定键、绑定及子项视图和可选台账检查，供提交前捕获与确认后核验。 */
 type ReadbackInput = Readonly<{
+  /** 核对来源配置是否已进入对应台账。 */
   checkLedger: ((id: string, assertCurrent: () => void) => Promise<boolean>) | undefined
-  binding: DataView; bindingId: Id; mapping: DataView; collection: DataView; collectionParents: DataView
+  /** 把目标记录与正式来源关联的绑定声明。 */
+  binding: DataView;
+    /** 定位原始绑定关系的标识。 */
+    bindingId: Id;
+    /** 来源字段与投影字段的对应关系。 */
+    mapping: DataView;
+    /** 当前读取的维度集合声明。 */
+    collection: DataView;
+    /** 用于恢复上下级关系的父集合索引。 */
+    collectionParents: DataView
 }>
 
 const KINDS: Readonly<Partial<Record<string, FieldKind>>> = {

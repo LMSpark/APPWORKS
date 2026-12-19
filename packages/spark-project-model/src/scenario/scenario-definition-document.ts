@@ -40,7 +40,9 @@ export class ScenarioDefinitionDocument {
   #persisted: boolean
   readonly #release: Array<() => void> = []
 
+  /** 装配场景定义时使用的数据空间。 */
   readonly dataSet: DataSet
+  /** 定位多个页面可共享的数据场景。 */
   readonly scenarioId: string
   private readonly baseline: ScenarioViewConfig
   private readonly definitions: readonly DefinitionView[]

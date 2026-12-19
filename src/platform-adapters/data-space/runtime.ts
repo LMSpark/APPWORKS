@@ -47,8 +47,11 @@ import {createPdfInspectionProjectionBindings} from '../resources/semi-structure
 
 /** 场景装配命令；配置身份必须匹配 scenarioId，可指定正式设计场景并检查调用是否仍有效。 */
 export type LoadScenarioDataSetInput = Readonly<{
+ /** 定位本次装配或读取的场景，区别于页面工具标识。 */
  scenarioId: string
+ /** 装载设计元数据的场景身份，与被设计空间分开。 */
  designScenarioId?: string
+ /** 用于装配本次场景视图的配置声明。 */
  config: Parameters<LowcodeDataSpaceAssembler['assemble']>[0]['config']
  /** 可选运行范围的模型表键；先核完整关系依赖，再读取所需模型详情，不更改正式配置或业务数据。 */
  modelScope?: string
@@ -62,6 +65,7 @@ export type LoadScenarioDataSetInput = Readonly<{
  modelAdapters?: Parameters<LowcodeDataSpaceAssembler['assemble']>[0]['modelAdapters']
  /** 活动数据空间设计会话持有的元数据DataSet；正式定义读取复用其中相应模型的查询owner。 */
  metadataDataSet?: DataSet
+ /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
  assertCurrent?: () => void
  /** 本次原页面宿主，仅供明确跨空间引用校验按需访问；不会在装配时读取。 */
  getPage?: ApiModelRuleHost['getPage']
@@ -184,12 +188,19 @@ export async function readLowcodeSavedBlueprintNode(input: SavedBlueprintNodeQue
 
 /** 用已解析的场景配置装配运行 DataSet。预览传入未保存定义，正式入口先读已保存文件再调用。 */
 export type AssembleLowcodeRuntimeScenarioInput = Readonly<{
+ /** 定位本次业务所属的应用，不能替代认证租户。 */
  projectId: string
+ /** 定位本次装配或读取的场景，区别于页面工具标识。 */
  scenarioId: string
+ /** 用于装配本次场景视图的配置声明。 */
  config: ScenarioViewConfig
+ /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
  assertCurrent: () => void
+ /** 按当前条件取得指定页。 */
  getPage?: ApiModelRuleHost['getPage']
+ /** 负责当前资源装载或提交的执行方。 */
  owner?: ProjectWorkspace
+ /** 供设计器选择节点的蓝图树投影。 */
  blueprintTreeProjection?: () => ProjectBlueprintTreeData | Promise<ProjectBlueprintTreeData>
 }>
 
@@ -335,7 +346,14 @@ function configureMiniappTemplateViews(dataSet: DataSet, usage: 'catalog'|'insta
 }
 
 /** 原生页明确选用已知应用工作 Plan，实例 guard 约束导航变更期间迟到的已派发读取。 */
-type NativeWorkingPlanSource = Readonly<{nodeId: string; routePath: string; assertCurrent: () => void}>
+type NativeWorkingPlanSource = Readonly<{
+  /** 定位当前入口对应的蓝图节点。 */
+  nodeId: string;
+  /** 装配运行配置时采用的目标路由路径。 */
+  routePath: string;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent: () => void
+}>
 
 /** 正式 Dataset 模型与发布捕获的绑定证明不再一致。 */
 export class RuntimeDataSetPlanModelBindingChangedError extends Error {
@@ -347,8 +365,11 @@ export class RuntimeDataSetPlanModelBindingChangedError extends Error {
 
 /** 发布时捕获模型绑定摘要，运行时按版本与预期摘要核对。 */
 type RuntimeDataSetPlanModelBinding = Readonly<{
+ /** 决定正式模型绑定证明的结构版本。 */
  version?: 2
+ /** 装载时须与发布记录核对的内容摘要。 */
  expectedSha256?: string
+ /** 接收本次模型绑定证明的摘要。 */
  capture?: (sha256: string) => void
 }>
 

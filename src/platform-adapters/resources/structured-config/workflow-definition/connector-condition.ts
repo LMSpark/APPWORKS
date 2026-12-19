@@ -61,12 +61,14 @@ async function saveConditionView(view:SparkData.DataView):ReturnType<SparkData.D
 }
 /** 同一正式模型下的专用条件视图；原模型关系视图及连接器记录保持独立。 */
 export class WorkflowConnectorCondition{
+ /** 装载当前节点或条件对应的配置。 */
  static async load(dataSet:SparkData.DataSet,workflowId:string,edgeId:string|number):Promise<SparkData.DataView>{
   const context=scope(dataSet,workflowId,edgeId),{view}=context
   view.queryContext={...view.queryContext,workflowId,sourceNodeId:context.sourceId,targetNodeId:context.targetId}
   await view.refresh();if(view.loadingError)throw view.loadingError
   loaded(scope(dataSet,workflowId,edgeId));return view
  }
+ /** 约束当前视图可用字段的列声明。 */
  static columns(dataSet:SparkData.DataSet,workflowId:string,edgeId:string|number):SparkData.DataColumn[]{
   const {nodes,source}=scope(dataSet,workflowId,edgeId),raw=read(nodes,source,'output_mapping')
   const entries=workflowOutputFields({nodeId:String(nodes.getPkKey(source)),position:read(nodes,source,'position_type'),nodeType:read(nodes,source,'node_type'),mapping:raw})
@@ -75,12 +77,14 @@ export class WorkflowConnectorCondition{
    return{name,label:typeof value['Description']==='string'&&value['Description']?value['Description']:name,type:typeof value['FieldType']==='string'?value['FieldType'].toLowerCase():'string'}
   })
  }
+ /** 界面呈现当前条件所需的信息。 */
  static presentation(dataSet:SparkData.DataSet,workflowId:string,edgeId:string|number){
   const context=scope(dataSet,workflowId,edgeId),row=loaded(context)
   let columns:SparkData.DataColumn[]=[],outputError=''
   try{columns=this.columns(dataSet,workflowId,edgeId)}catch(cause){outputError=cause instanceof Error?cause.message:String(cause)}
   return{row,columns,outputError,functionContext,allowedOperators}
  }
+ /** 在当前条件组中新增条件。 */
  static async add(dataSet:SparkData.DataSet,workflowId:string,edgeId:string|number):Promise<SparkData.DataRow>{
   const context=scope(dataSet,workflowId,edgeId),{view,nodes,source,target}=context
   if(loaded(context))throw Error('当前连线端点已有条件')
@@ -93,6 +97,7 @@ export class WorkflowConnectorCondition{
   const row=view.rows.find(candidate=>view.getPkKey(candidate)===view.getPkKey(result))
   if(!row)throw Error('条件草稿未进入原视图');view.setCurrentRow(row);return row
  }
+ /** 向本次资源执行方提交已捕获的修改。 */
  static async save(dataSet:SparkData.DataSet,workflowId:string,edgeId:string|number):ReturnType<SparkData.DataSet['saveChanges']>{
   const context=scope(dataSet,workflowId,edgeId),{view}=context
   if(view.hasUnconfirmedSave){loaded(context);await settleWorkflowSave(view);return {success:true}}

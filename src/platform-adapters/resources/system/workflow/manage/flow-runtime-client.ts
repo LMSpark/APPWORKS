@@ -19,7 +19,9 @@ export const FLOW_RUN_DETAIL_PATH = '/features/workflow/flow-runtime/detail/ui/f
 
 /** 流程寻址的实例键和模型键，解析时两者都必须明确。 */
 export type FlowRuntimeRouteQuery = Readonly<{
+  /** 从工作台入口传递的工作流标识。 */
   wfid?: string
+  /** 定位当前工作台关联的流程记录。 */
   flowid?: string
 }>
 
@@ -50,7 +52,9 @@ export function readFlowRuntimeRouteQuery(query: unknown): Required<FlowRuntimeR
 
 /** 办理或详情的目标路径与查询参数，携带正式实例和模型标识。 */
 export type FlowRunPageRoute = Readonly<{
+  /** 执行当前流程操作的服务路径。 */
   path: string
+  /** 限定本次读取范围的查询条件。 */
   query: Required<FlowRuntimeRouteQuery> & Readonly<Record<string, string>>
 }>
 

@@ -16,14 +16,19 @@ import {
 
 /** 单个待登记物理表的名称、说明及是否补充默认字段的明确选择。 */
 export type DatabaseCatalogRegisterTableItem = Readonly<{
+  /** 按所属空间定位数据表的名称。 */
   tableName: string
+  /** 数据库表的业务说明。 */
   tableComment: string
+  /** 创建数据表时是否附加默认字段。 */
   addDefaultFields: boolean
 }>
 
 /** 单个待登记视图的名称和说明，使用视图登记命令。 */
 export type DatabaseCatalogRegisterViewItem = Readonly<{
+  /** 要读取的数据库视图名称。 */
   viewName: string
+  /** 数据库视图用途说明。 */
   viewComment: string
 }>
 

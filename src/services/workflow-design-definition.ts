@@ -33,6 +33,7 @@ import type {
 
 /** 从设计稿生成定义时指定的发布时刻。 */
 export type CreateAgentWorkflowDefinitionFromDesignOptions = {
+  /** 从设计生成发布定义时记录的时间。 */
   publishedAt?: string
 }
 

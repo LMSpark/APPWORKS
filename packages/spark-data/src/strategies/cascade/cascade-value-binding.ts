@@ -14,6 +14,7 @@ type ValueSource = Pick<DataViewFieldCascade['parents'][number], 'tableName' | '
 
 /** 级联共享值边界：字段值或选中主键数组，行定位由原生绑定处理。 */
 export class DataViewCascadeValueBinding {
+  /** 比较两次级联输入是否等价。 */
   static equal(left: unknown, right: unknown): boolean {
     if (Object.is(left, right)) return true
     if (Array.isArray(left) && Array.isArray(right)) {
@@ -26,11 +27,13 @@ export class DataViewCascadeValueBinding {
     return false
   }
 
+  /** 按级联源提取原生字段值或选中行键。 */
   static read(dataSet: DataSet, source: ValueSource): unknown {
     return resolveDataViewMember({dataViewKey: `${source.tableName}@${source.viewId}`,
       dataMember: DataMember.Value, dataField: source.field}, dataSet)
   }
 
+  /** 按声明顺序取出各级联源的当前值。 */
   static inputs(dataSet: DataSet, sources: readonly ValueSource[]): readonly unknown[] | undefined {
     const values: unknown[] = []
     for (const source of sources) {

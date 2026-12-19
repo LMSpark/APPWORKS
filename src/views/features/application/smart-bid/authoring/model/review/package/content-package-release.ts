@@ -8,20 +8,60 @@ import {snapshotReferenceIdentity as identity} from '@/views/features/applicatio
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {hasContentScopeCondition,type ContentRevisionReadHost} from '../../content-revision-reader'
 /** Identity of the registered original package and its frozen selection. */
-type Scope=Readonly<{projectId:string;packageId:string;packageHash:string;selectionHash:string}>
+type Scope=Readonly<{
+  /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+  projectId:string;
+    /** 定位本次组包或递交针对的交付包。 */
+    packageId:string;
+    /** 用于确认交付包内容未变化的摘要。 */
+    packageHash:string;
+    /** 核对原选择集合与提交时内容是否一致的摘要。 */
+    selectionHash:string
+  }>
 /** Current member comparison from an independently observed final package. */
-type PackageProof=Scope&Readonly<{membershipMatches:boolean;assertCurrent:()=>void}>
+type PackageProof=Scope&Readonly<{
+  /** 核实实际成员是否与锁定范围一致。 */
+  membershipMatches:boolean;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 /** 按目标区分选件使用、审定批准及签署三类要求。 */
-type Requirement=Readonly<{kind:'SELECTION_USE'|'APPROVAL'|'SIGNATURE';targetId:string}>
+type Requirement=Readonly<{
+  /** 区分本次判断所依据的业务对象类型。 */
+  kind:'SELECTION_USE'|'APPROVAL'|'SIGNATURE';
+  /** 在当前业务范围内精确定位操作对象。 */
+  targetId:string
+}>
 /** 同一实包与选件下针对特定要求的证据引用及决定。 */
-type Evidence=Scope&Requirement&Readonly<{evidenceRef:string;accepted:boolean;assertCurrent:()=>void}>
+type Evidence=Scope&Requirement&Readonly<{
+  /** 定位支撑本次结论的证据材料。 */
+  evidenceRef:string;
+  /** 标记本次提交或移交是否已被受理。 */
+  accepted:boolean;
+  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+  assertCurrent:()=>void
+}>
 const key=({kind,targetId}:Requirement)=>JSON.stringify([kind,targetId])
 
 /** 指定签署对象、签署人及签署位置，防止错用签名。 */
-type SignatureTarget=Readonly<{targetId:string;signerRef:string;positionRef:string}>
+type SignatureTarget=Readonly<{
+  /** 在当前业务范围内精确定位操作对象。 */
+  targetId:string;
+  /** 指向本次签署对应的签署主体。 */
+  signerRef:string;
+  /** 定位本次核验所关联的原始位置。 */
+  positionRef:string
+}>
 /** 把签署结果与当前包范围和指定签署目标一并核验。 */
 type SignatureCheck=Scope&SignatureTarget&Readonly<{
- signatureRef:string;verificationRef:string;valid:boolean;assertCurrent:()=>void
+ /** 定位需要核验的签署记录。 */
+ signatureRef:string;
+   /** 追溯针对原对象进行的核验记录。 */
+   verificationRef:string;
+   /** 标记目标是否满足本次校验条件。 */
+   valid:boolean;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 
 const signatureScope=['projectId','packageId','packageHash','selectionHash'] as const
@@ -116,6 +156,19 @@ export function assessSubmissionPackageRelease(pack:PackageProof,rules:Scope&Rea
   const proof=matched.get(key(requirement))
   return Object.freeze({...requirement,evidenceRef:proof?.evidenceRef??null,accepted:proof?.accepted===true})
  }))
- return Object.freeze({projectId,packageId,packageHash,selectionHash,decisions,
-  deliverable:pack.membershipMatches&&decisions.every(item=>item.accepted),assertCurrent})
+ return Object.freeze({
+   /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+   projectId,
+     /** 定位本次组包或递交针对的交付包。 */
+     packageId,
+     /** 用于确认交付包内容未变化的摘要。 */
+     packageHash,
+     /** 核对原选择集合与提交时内容是否一致的摘要。 */
+     selectionHash,
+     /** 保留本轮判断依赖的正式决定。 */
+     decisions,
+  /** 本次核对要求交付的成果对象。 */
+  deliverable:pack.membershipMatches&&decisions.every(item=>item.accepted),
+    /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+    assertCurrent})
 }

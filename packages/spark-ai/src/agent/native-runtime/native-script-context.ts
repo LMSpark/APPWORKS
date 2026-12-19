@@ -244,7 +244,11 @@ function wrapRawActionResult(raw: unknown): AiAgentToolResult<unknown> {
   return AiAgentToolResult.ok(raw)
 }
 
-/** Ai Api Script Action Failure 的语义模型。 */
+/**
+ * Ai Api Script Action Failure 的语义模型。
+ * @property actionName 在所属模型中定位声明的动作。
+ * @property result 触发失败判定的原动作结果。
+ */
 export class AiApiScriptActionFailure extends Error {
     /** 创建 Ai Api Script Action Failure 实例。 */
 public constructor(

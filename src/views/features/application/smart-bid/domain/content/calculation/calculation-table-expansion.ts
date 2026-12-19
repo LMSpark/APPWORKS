@@ -37,6 +37,17 @@ export function expandCalculationTable(input:Readonly<{
  const presentationNode={...structuredClone(placeholder),data}
  freezeJson(presentationNode)
  input.assertCurrent()
- return Object.freeze({nodeId,generatorKey:input.generatorKey,generatorVersion:input.generatorVersion,inputHash:input.inputHash,
-  data,presentationNode})
+ return Object.freeze({
+   /** 在当前内容树的指定修订中定位节点。 */
+   nodeId,
+   /** 在登记表中定位计算表生成器。 */
+   generatorKey:input.generatorKey,
+   /** 锁定本次计算采用的生成器版本。 */
+   generatorVersion:input.generatorVersion,
+   /** 核对计算输入是否发生变化的摘要。 */
+   inputHash:input.inputHash,
+  /** 本次处理使用的结构化内容，保持原数据形状。 */
+  data,
+    /** 为内容预览准备的展示节点。 */
+    presentationNode})
 }

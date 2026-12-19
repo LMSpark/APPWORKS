@@ -11,13 +11,30 @@ import {identity} from '@/views/features/application/smart-bid/domain/identity-s
 
 /** 当前正文宿主提供的运行实例和作用域，不从候选重建认证信息。 */
 export type ContentRevisionReadHost=Readonly<{
- runtime:Pick<PageRuntime,'resolveView'>;scenarioId:string;projectId:string;assertCurrent:()=>void
+ /** 在当前页面调用内解析场景和视图的运行实例。 */
+ runtime:Pick<PageRuntime,'resolveView'>;
+   /** 定位本次装配或读取的场景，区别于页面工具标识。 */
+   scenarioId:string;
+   /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
+   projectId:string;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 /** 空项目首稿必须明确传null；非空头只接受完整精确ID。 */
-export type ContentRevisionSelection=Readonly<{candidateRevisionId:string;expectedHead:string|null}>
+export type ContentRevisionSelection=Readonly<{
+  /** 定位本次预览或采纳的候选修订，独立于当前正式版本。 */
+  candidateRevisionId:string;
+  /** 用于防止覆盖后来变更的预期当前版本。 */
+  expectedHead:string|null
+}>
 /** 下游继续绑定原视图；这只是修订索引，完整快照及当次采用另核。 */
 export type ContentRevisionReadBinding=Readonly<{
- candidateDataViewKey:string;headDataViewKey:string|null;assertCurrent:()=>void
+ /** 定位候选修订记录的视图地址。 */
+ candidateDataViewKey:string;
+   /** 定位当前生效版本的视图地址。 */
+   headDataViewKey:string|null;
+   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
+   assertCurrent:()=>void
 }>
 
 /** 编制读取所需的AND常驻条件；不解释成额外授权或替代正式查询过滤。 */

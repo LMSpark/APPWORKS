@@ -144,6 +144,11 @@ export class NewRowDelegate {
     this.#childCreateParents.clear()
   }
 
+  /** 空输入没有字段可校验，普通新增保留 owner 的专属失败原因，接纳草稿前再核当次许可。 */
+  private assertRootAddAllowed(): void {
+    if (this.host.addActionState() !== 'enabled') throw new Error('DATA_VIEW_ADD_DISABLED: 当前正式查询不允许新增')
+  }
+
   async addRow(data: Partial<DataRow>): Promise<DataRow | CrudResult<DataRow>> {
     this.host.assertResultWritable()
     let row: DataRow
@@ -159,6 +164,7 @@ export class NewRowDelegate {
         this.preflightNewRowFields(context, data)
       }
       row = context.prepareNewRow({ ...this.host.queryOwnershipDefaults(), ...data })
+      this.assertRootAddAllowed()
     } else row = this.host.ensurePrimaryKey(data)
     return this.acceptNewRow(row)
   }
@@ -185,7 +191,7 @@ export class NewRowDelegate {
       || Object.hasOwn(data, identity.field)) {
       throw new Error('DATA_VIEW_NEW_ROW_IDENTITY_MISMATCH: 显式身份必须是当前正式结果主键且与普通字段分离')
     }
-    if (options.mode === 'root' && this.host.addActionState() !== 'enabled') throw new Error('DATA_VIEW_ADD_DISABLED: 当前正式查询不允许新增')
+    if (options.mode === 'root') this.assertRootAddAllowed()
     this.preflightNewRowFields(context, data, options.mode === 'child' ? options.parentKey : undefined)
     const defaults = this.host.queryOwnershipDefaults()
     for (const [field, value] of Object.entries(defaults)) {

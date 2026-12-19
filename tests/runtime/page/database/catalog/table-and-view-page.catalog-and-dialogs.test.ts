@@ -1185,11 +1185,11 @@ describe('table-and-view-page', () => {
     const dialog = await openTableDesignOnTable(wrapper, 'Orders')
     await dialog.findAll('.el-tabs__item').find(item => item.text() === '数据流')!.trigger('click')
     await flushPromises()
-    const row = dialog.findAll('tbody tr').find(item => item.text().includes('订单流'))
-    expect(row).toBeDefined()
+    const key = buildDataViewKey(DATABASE_CATALOG_WORKFLOW_MODEL, DATABASE_CATALOG_WORKFLOW_TABLE_VIEW, DATABASE_TABLE_VIEW_SCENARIO_ID)
+    const workflowTable = wrapper.findAllComponents(RendererTable).find(table => table.props('dataViewKey') === key)!
+    const row = workflowTable.findAll('tbody tr').find(item => item.text().includes('订单流'))
     await row!.trigger('click')
     await flushPromises()
-    const workflowTable = wrapper.findAllComponents(RendererTable).find(table => String(table.props('dataViewKey')).endsWith('@forTable'))!
     const workflowButton = (label: string) => workflowTable.findAll('button').find(button => button.text() === label)!
     expect(workflowButton('设计').attributes('disabled')).toBeUndefined()
     await workflowButton('刷新').trigger('click')

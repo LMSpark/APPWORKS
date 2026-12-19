@@ -4,7 +4,7 @@
  * 边界：保存经 databaseCatalogDesignSavePending（正式 DataView 提交，结果由其回执表达）；工作流编辑器有未提交/忙碌/未确认状态时不得关闭；关系会话或工作流窗口打开期间不关闭表设计。
  * AI用途：设计保存无反应、同步元数据报“请先选择…”或工作流设计窗口关不掉时从这里入手。
  */
-import {computed} from 'vue'
+import {computed, toRaw} from 'vue'
 import type {DataRow} from '@spark-appworks/spark-data'
 import {databaseCatalogDesignSavePending} from '@/platform-adapters/resources/database/catalog/table/field-view-ops'
 import {databaseCatalogDbSelectedId} from '@/platform-adapters/resources/database/catalog/table/view-ops'
@@ -43,7 +43,7 @@ export function useTableAndViewDesign(options: TableAndViewDesignOptions) {
     if (!open && !workflowDesignPending.value) workflowDesignId.value = ''
   }
   function chooseTableWorkflow(row: DataRow): void {
-    workflowView.value?.setSelectedRows([row])
+    workflowView.value?.setSelectedRows([toRaw(row)])
     revision.value++
   }
   function openWorkflowDesign(): void {

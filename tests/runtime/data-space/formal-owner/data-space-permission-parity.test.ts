@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DataRow } from '@spark-appworks/spark-data'
-import { DataSpaceRowPermission } from '@spark-appworks/spark-data'
-import { DataSpaceQueryTable } from '@spark-appworks/spark-data'
-import { DataSpaceQueryContext } from '@spark-appworks/spark-data'
+import { DataSpaceRowPermission, DataSpaceQueryTable, DataSpaceQueryContext } from '@spark-appworks/spark-data'
+import { DataSpaceFixtureHttpClient, connectedView } from './runtime-api.fixture'
 
 function queryContext(rows: readonly Record<string, unknown>[], allowAdd = false) {
   const table = new DataSpaceQueryTable({ scenarioId: 'SCENE', metaName: 'Orders' })
@@ -308,3 +307,31 @@ it.each([false, 0, '', '{}', []].map(raw => ({raw})))('同批次有非法权限�
     {id: 'second', lingma_sys_key: 'fixture', lingma_sys_params: raw},
   ])).toThrow('SPARK_ROW_PERMISSION_FORMAT')
 })
+
+it.each([true, false, 'false', 1, null, undefined])('separates root grant %j from explicit parent permission', raw => {
+  const table = new DataSpaceQueryTable({scenarioId: 'SCENE', metaName: 'Orders'})
+  const snapshot = table.applyResult({Result: {primaryKeyField: 'id', allowAdd: raw,
+    data: [{id: 'P', lingma_sys_params: {c: true}}, {id: 'Q', lingma_sys_params: {c: false}}]}})
+  const context = new DataSpaceQueryContext({identity: table.identity, snapshot, scope: 'scope', readScope: () => 'scope'})
+  expect(context.newRowFieldAccess('name').write).toBe(raw === true ? 'allowed' : 'denied')
+  expect(context.createChildActionState('P')).toBe('enabled')
+  expect(context.createChildActionState('Q')).toBe('hidden')
+})
+
+it.each(['false', 'true', '0', 1, {}, [true]].map(raw => ({raw})))(
+  'does not create a draft from a non-boolean table grant %j', async ({raw}) => {
+    const http = new DataSpaceFixtureHttpClient()
+    http.result = {primaryKeyField: 'rowid', allowAdd: raw, lingma_sys_key: 'TABLE-KEY',
+      data: {Items: [{rowid: 'ROW-1', salary: 100, lingma_sys_params: {e: ['salary'], c: true}}], Count: 1}}
+    const {ds, view} = connectedView(http)
+    try {
+      await view.loadFromServer()
+      expect(view.addActionState()).toBe('hidden')
+      await expect(view.addRow({})).rejects.toThrow('DATA_VIEW_ADD_DISABLED')
+      await expect(view.addRow({salary: 200})).rejects.toThrow('DATA_VIEW_NEW_ROW_FIELD_DENIED')
+      await expect(view.addRowWithIdentity({field: 'rowid', value: 'NEW'}, {salary: 300})).rejects.toThrow('DATA_VIEW_ADD_DISABLED')
+      expect(view.dirtyTracking.hasPendingChanges()).toBe(false)
+      expect(view.rows).toHaveLength(1)
+      expect(http.saveRequests).toHaveLength(0)
+    } finally {ds.destroy()}
+  })

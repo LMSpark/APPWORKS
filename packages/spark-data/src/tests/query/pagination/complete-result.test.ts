@@ -172,3 +172,12 @@ it('keeps status-like business fields inside rows and accepts equivalent success
   const row = {Code: 403, Status: 'closed', Type: 'error', success: false}
   expect(table.applyResult({Code: 0, status: '200', Type: null, Result: {data: {Items: [row]}}}).rows).toEqual([row])
 })
+
+it.each([true, false, undefined, null, 'false', 'true', '0', 1, 0, {}, [true]].map(raw => ({raw})))(
+  'only takes explicit table add permission from the query envelope %j', ({raw}) => {
+    const table = new DataSpaceQueryTable({scenarioId: 'SPACE', metaName: 'Rows'})
+    const snapshot = table.applyResult({Result: {primaryKeyField: 'id', allowAdd: raw,
+      data: {Items: [{id: 'K', allowAdd: true}], Count: 1}}})
+    expect(snapshot.allowAdd).toBe(raw === true)
+    expect(snapshot.rows).toEqual([{id: 'K', allowAdd: true}])
+  })

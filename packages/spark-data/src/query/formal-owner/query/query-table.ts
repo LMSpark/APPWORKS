@@ -201,7 +201,7 @@ export class DataSpaceQueryTable {
     const primaryKey = metadata['primaryKeyField'] ?? descriptor['PrimaryKeyFields'] ?? descriptor['primaryKeyFields']
       ?? metadata['PrimaryKeyFields'] ?? metadata['primaryKeyFields'] ?? nested['PrimaryKeyFields'] ?? nested['primaryKeyFields']
     return Object.freeze({ rows: Object.freeze(rows), total: countReported ? total : rows.length, countReported,
-      primaryKey: primaryKey === null || primaryKey === undefined ? '' : String(primaryKey).trim(), allowAdd: Boolean(metadata['allowAdd']),
+      primaryKey: primaryKey === null || primaryKey === undefined ? '' : String(primaryKey).trim(), allowAdd: metadata['allowAdd'] === true,
       systemKey: typeof metadata['lingma_sys_key'] === 'string' ? metadata['lingma_sys_key'] : '' })
   }
 

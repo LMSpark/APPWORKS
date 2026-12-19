@@ -9,7 +9,7 @@ import type { SparkNodeProps, SparkOptionFieldProps } from '../../../../shared-t
 /** Transfer 已选值数组；每一项对应穿梭框选项的 value。 */
 export type TransferValue = Array<string | number>
 
-/** RTransfer Props 的属性契约。 */
+/** 配置候选与已选两栏的标题、筛选提示及选项移入后的排序方式。 */
 export type RTransferProps = SparkNodeProps & SparkOptionFieldProps<TransferValue> & {
   /** 左右面板标题。 */
     titles?: [string, string]

@@ -1,8 +1,8 @@
 /**
  * @module @spark-appworks/spark-component:components/fields/createPickerPreset
- * 职责：维护 @spark-appworks/spark-component 中 components/fields/createPickerPreset 的模块能力，围绕 PickerPresetDefaults 提供稳定的公开契约。
- * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
- * AI用途：需要定位 components/fields/createPickerPreset 的声明、导出和使用边界时，从本模块开始。
+ * 职责：按预设默认值创建选择器组件，将有效的字段和选项属性传给实际控件。
+ * 边界：预设负责属性映射，候选读取和写回沿用选择器逻辑。
+ * AI用途：核对字段名、默认提示和候选配置如何传递。
  */
 /**
  * Picker 变体工厂 —— 配置驱动生成 EntityPicker 的预设包装组件。
@@ -22,11 +22,11 @@ import FieldEntityPicker from './data-components/picker/FieldEntityPicker/FieldE
 type PickerPresetDefaults = {
     /** 占位提示文本。 */
 placeholder: string
-    /** button Text 文本。 */
+    /** 可编辑时选择实体的默认按钮文案。 */
 buttonText: string
-    /** readonly Button Text 文本。 */
+    /** 只读时查看实体的默认按钮文案。 */
 readonlyButtonText: string
-    /** entity Name 名称。 */
+    /** 选择器面向的业务实体名称，用于预设组件命名和显示。 */
 entityName: string}
 
 function isSparkOptionValueMode(value: unknown): value is SparkOptionValueMode {

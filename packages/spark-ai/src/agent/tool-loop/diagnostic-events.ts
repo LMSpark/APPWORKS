@@ -11,7 +11,7 @@ import type { AiAgentScope } from '../business/scope-types'
 import type { AiAgentChatRequest, AiAgentStreamEvent, AiAgentTurnMeta } from '../conversation/chat/chat-types'
 import { stringifyAiAgentPayload } from './payload-codec'
 
-/** Ai Agent Diagnostic Event Input 的输入数据。 */
+/** 把模型请求或追加内容关联到对应的会话请求、作用域和轮次。 */
 type AiAgentDiagnosticEventInput = Readonly<{
   /** 当前 chat 请求，含 onStreamEvent 回调。 */
   request: AiAgentChatRequest
@@ -25,7 +25,7 @@ type AiAgentDiagnosticEventInput = Readonly<{
   data: unknown
 }>
 
-/** Tool Result Event Input 的输入数据。 */
+/** 标明工具结果所属模块，并携带本轮请求、作用域和返回数据。 */
 type ToolResultEventInput = Readonly<{
   /** 当前 chat 请求，含 onStreamEvent 回调。 */
   request: AiAgentChatRequest

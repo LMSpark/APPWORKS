@@ -6,7 +6,7 @@
  */
 import type { SparkNodeProps, SparkTemporalPickerProps } from '../../../../shared-types'
 
-/** RTime Picker Props 的属性契约。 */
+/** 控制时间选择器使用单个时间或区间，并可切换为箭头调节。 */
 export type RTimePickerProps = SparkNodeProps & SparkTemporalPickerProps<string | Date> & {
   /** 是否启用时间范围选择。 */
     isRange?: boolean

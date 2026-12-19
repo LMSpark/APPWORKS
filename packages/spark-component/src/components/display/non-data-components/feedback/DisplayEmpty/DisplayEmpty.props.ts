@@ -6,7 +6,7 @@
  */
 import type { SparkNodeProps } from '../../../../shared-types'
 
-/** REmpty Props 的属性契约。 */
+/** 为空内容区指定说明文字、插图及其尺寸。 */
 export type REmptyProps = SparkNodeProps & {
   /** 空状态图片地址 */
     image?: string

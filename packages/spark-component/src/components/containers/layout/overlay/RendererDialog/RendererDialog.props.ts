@@ -13,7 +13,7 @@ import type { RHeaderProps } from '../../../zones/RendererHeader.types'
 import type { LayoutDataContextProps } from '../../../runtime/layout-data-context'
 import type { DialogFullscreenOptions } from './FullscreenDialog.props'
 
-/** RDialog Props 的属性契约。 */
+/** 控制对话框的显隐、尺寸和挂载位置，可配置页眉、页脚及关闭行为。 */
 export type RDialogProps = LayoutDataContextProps & SparkVisibilityContainerProps & SparkGridLayoutProps & DialogFullscreenOptions & {
   /** 结构化头部 */
     header?: RHeaderProps

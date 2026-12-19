@@ -7,16 +7,16 @@
 import type { InjectionKey } from 'vue'
 import type { RuntimeNavigationItem } from './runtime-navigation'
 
-/** Navigation Action Context 的运行上下文。 */
+/** 标明要执行的导航命令、触发入口及可选的导航节点。 */
 export type NavigationActionContext = {
-    /** command 字段。 */
+    /** 本次导航动作要查找的已登记命令名。 */
 command: string
-    /** node 字段。 */
+    /** 触发命令的运行时导航项，未关联节点时可省略。 */
 node?: RuntimeNavigationItem
     /** 来源对象。 */
 source?: 'navigation' | 'toolbar' | 'user-menu' | 'app-shell'}
 
-/** Navigation Action Handler 的回调函数契约。 */
+/** 处理一次导航命令及其来源，可同步完成或返回异步结果。 */
 export type NavigationActionHandler = {
   (context: NavigationActionContext): void | Promise<void>}
 

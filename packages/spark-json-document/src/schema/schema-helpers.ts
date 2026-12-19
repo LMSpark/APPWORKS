@@ -14,7 +14,7 @@ import type {
 // 第 2 节 · 基础类型构造器 — 标量类型的快捷创建
 // ═══════════════════════════════════════════════════════════════
 
-/** String Schema Options 的调用配置。 */
+/** 生成字符串校验规则时指定是否接受 null 以及最短长度。 */
 export type StringSchemaOptions = Readonly<{
   /** 是否允许 null 值（type 变为 ['string', 'null']）。 */
   nullable?: boolean
@@ -22,7 +22,7 @@ export type StringSchemaOptions = Readonly<{
   minLength?: number
 }>
 
-/** Number Schema Options 的调用配置。 */
+/** 生成数值校验规则时指定是否接受 null。 */
 export type NumberSchemaOptions = Readonly<{
   /** 是否允许 null 值（type 变为 ['number', 'null']）。 */
   nullable?: boolean
@@ -68,7 +68,7 @@ export function arraySchema(items: JsonSchema = anySchema(), description?: strin
   }
 }
 
-/** Object Schema Options 的调用配置。 */
+/** 构建对象校验规则时声明必填字段、用途和额外属性的约束。 */
 export type ObjectSchemaOptions = Readonly<{
   /** 必填属性名列表。 */
   required?: readonly string[]

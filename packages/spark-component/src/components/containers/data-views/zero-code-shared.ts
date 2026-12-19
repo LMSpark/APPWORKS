@@ -9,11 +9,11 @@ import { isDataRow, type DataView } from '@spark-appworks/spark-data'
 import { createBaseCrudMethods, createCrudDispatcher } from '../support/index.js'
 import type { ValueRef } from '../../shared-types.js'
 
-/** Create Container Crud Context Options 的调用配置。 */
+/** 用容器属性和已解析的视图创建增删改交互环境，可指定默认事件处理。 */
 type CreateContainerCrudContextOptions = {
     /** 组件属性集合。 */
 props: Readonly<Record<string, unknown>>
-    /** resolved View 字段。 */
+    /** 容器增删改查共用的动态视图引用，异步操作返回时核对实例是否仍有效。 */
 resolvedView: ValueRef<DataView | null>
   /** CRUD 事件默认处理器；直接沿用 createCrudDispatcher 的第二个参数契约。 */
   eventDefaults?: Parameters<typeof createCrudDispatcher>[1]}

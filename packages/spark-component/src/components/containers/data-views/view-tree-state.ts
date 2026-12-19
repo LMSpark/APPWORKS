@@ -215,7 +215,7 @@ function sortTreeProjectionRows(
   })
 }
 
-/** Tree Table Rows Input 的输入数据。 */
+/** 按树配置和主键把视图中的数据行组织成树表行。 */
 export type TreeTableRowsInput = Readonly<{
   /** 目标 DataView 实例；若已持有 treeManager 则直接用其 buildNestedTree，否则从 rows + treeConfig 重建。 */
   view: DataView | null | undefined,
@@ -249,7 +249,7 @@ export function buildTreeTableRows(input: TreeTableRowsInput): DataRow[] {
   return toTreeRows(buildNestedTreeRows(fields, seedNodes, treeConfig), collectTreeOrigins(view, fields.idField))
 }
 
-/** Renderer Tree View State Options 的调用配置。 */
+/** 从视图运行状态派生树组件展示的节点和加载状态。 */
 type RendererTreeViewStateOptions = {
     /** 已有的 DataView 状态（rows / treeConfig / resolvedView 等）。 */
 dataState: DataViewState

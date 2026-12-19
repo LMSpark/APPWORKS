@@ -9,15 +9,15 @@ import type { ProjectBlueprintNode } from '../blueprint/project-blueprint-node'
 import type { PageTool } from '../page/page-tool'
 import type { ProjectBlueprintDirtyScope } from './project-types'
 
-/** Project Session State 的运行状态。 */
+/** 记录本次编辑会话的选中节点、活动页面及蓝图尚未保存的变更范围。 */
 export type ProjectSessionState = {
-    /** selected Node Id 标识。 */
+    /** 设计会话当前选中的蓝图节点标识，未选中时为空。 */
 selectedNodeId: string | null
-    /** active Page Id 标识。 */
+    /** 当前活动页面工具的标识，与蓝图节点标识分别维护。 */
 activePageId: string | null
-    /** navigation Dirty 字段。 */
+    /** 当前设计会话是否仍有未保存的蓝图变更，页面文件另行记录。 */
 blueprintDirty: boolean
-    /** navigation Dirty Scope 字段。 */
+    /** 蓝图修改涉及根结构还是局部节点，清除修改标记时重置为空。 */
 blueprintDirtyScope: ProjectBlueprintDirtyScope | null
 }
 
@@ -97,7 +97,7 @@ markBlueprintClean(): void {
     this.blueprintDraftValue = null
   }
 
-    /** set Selected Node Id 标识。 */
+    /** 规范化并核对蓝图节点标识后更新本次选择，空输入清除选择。 */
 setSelectedNodeId(
     nodeId: string | null | undefined,
     options?: { silentIfMissing?: boolean },
@@ -118,7 +118,7 @@ setSelectedNodeId(
     this.state.selectedNodeId = normalized
   }
 
-    /** set Active Page Id 标识。 */
+    /** 更新活动页面工具的标识，空输入清除当前活动页面。 */
 setActivePageId(pageId: string | null | undefined): void {
     const normalized = pageId?.trim() ?? ''
     if (!normalized) {

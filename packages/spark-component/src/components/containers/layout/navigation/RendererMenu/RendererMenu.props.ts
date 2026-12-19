@@ -31,7 +31,7 @@ export type MenuItem = {
   /** 子菜单或分组的子项 */
   children?: MenuItem[]}
 
-/** RMenu Props 的属性契约。 */
+/** 配置菜单项、排列方向、当前选中项及子菜单的展开行为。 */
 export type RMenuProps = SparkNodeProps & {
   /** 菜单项树 */
     items?: MenuItem[]

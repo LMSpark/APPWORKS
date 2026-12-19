@@ -6,7 +6,7 @@
  */
 import type { SparkFieldMemberProps, SparkMultilineFieldProps, SparkNodeProps } from '../../../../shared-types'
 
-/** RTextarea Props 的属性契约。 */
+/** 为多行文本设定自动高度、字数限制和计数显示，可通知文本选择范围。 */
 export type RTextareaProps = SparkNodeProps & SparkMultilineFieldProps<string> & SparkFieldMemberProps & {
   /** 是否根据内容自动伸缩高度。 */
     autosize?: boolean | { minRows?: number; maxRows?: number }

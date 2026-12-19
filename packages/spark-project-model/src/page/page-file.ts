@@ -41,11 +41,11 @@ export type PageToolFileVersionSummary = {
   lastModified: number | null
 }
 
-/** Page File Create Options 的调用配置。 */
+/** 创建页面文件时可指定用于展示的标题和图标。 */
 export type PageFileCreateOptions = {
     /** 显示标题。 */
 title?: string
-    /** icon 字段。 */
+    /** 创建页面文件时关联的展示图标。 */
 icon?: string
 }
 

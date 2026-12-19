@@ -1,8 +1,8 @@
 /**
  * @module @spark-appworks/spark-component:components/containers/support/scope/row-mirror-sync
- * 职责：维护 @spark-appworks/spark-component 中 components/containers/support/row-mirror-sync 的模块能力，围绕 模块入口、副作用注册或内部组合逻辑 提供稳定的公开契约。
- * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
- * AI用途：需要定位 components/containers/support/row-mirror-sync 的声明、导出和使用边界时，从本模块开始。
+ * 职责：同步渲染用行和来源记录，并在视图中解析对应的数据行。
+ * 边界：来源失效时允许返回空结果，不猜测替代行。
+ * AI用途：确认渲染行如何追溯到可操作的视图记录。
  */
 import {isDataRow, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import {toRaw} from 'vue'

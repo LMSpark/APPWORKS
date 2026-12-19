@@ -22,16 +22,16 @@ row?: DataRow | null
 
 /** 字段渲染状态（脚本可用） */
 export type FieldRenderState = {
-    /** field 字段。 */
+    /** 当前行中要判断展示状态的字段名。 */
 field: string
-    /** visibility 字段。 */
+    /** 本次查询对字段给出的可见、隐藏或脱敏状态。 */
 visibility: FieldVisibility
-    /** readable 字段。 */
+    /** 当前行是否允许读取字段原值。 */
 readable: boolean
-    /** editable 字段。 */
+    /** 当前行字段是否允许进入编辑，独立于可读性。 */
 editable: boolean
-    /** display Value 字段。 */
+    /** 按字段访问状态处理后可交付给组件的展示值。 */
 displayValue: string | undefined
-    /** 是否 should Render。 */
+    /** 当前字段是否需要渲染，隐藏时跳过输出。 */
 shouldRender: boolean
 }

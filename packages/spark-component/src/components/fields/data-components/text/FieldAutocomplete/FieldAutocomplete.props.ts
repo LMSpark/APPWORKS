@@ -10,7 +10,7 @@ import type { SparkFieldSemanticProps, SparkNodeProps } from '../../../../shared
 export type FetchSuggestionsCallback = {
   (suggestions: Array<Record<string, unknown>>): void}
 
-/** RAutocomplete Props 的属性契约。 */
+/** 根据输入文字通过回调提供建议，可控制聚焦触发、首项高亮和取值字段。 */
 export type RAutocompleteProps = SparkNodeProps & SparkFieldSemanticProps<string> & {
   /** 弹出建议面板前是否先基于当前焦点触发一次拉取。 */
     fetchSuggestions?: (queryString: string, cb: FetchSuggestionsCallback) => void

@@ -32,9 +32,9 @@ const ServerEventType = Object.freeze({
 
 // Payload contracts ---------------------------------------------------------
 
-/** File Change Event 的事件载荷。 */
+/** 通过页面标识、文件名和时间戳通知订阅方哪个页面文件已变更。 */
 export type FileChangeEvent = {
-    /** page Id 标识。 */
+    /** 文件变更事件关联的页面标识，供订阅方定位受影响的页面。 */
 pageId: string
     /** 文件路径或文件对象。 */
 file: string

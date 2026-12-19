@@ -223,7 +223,7 @@ export class DynamicRouter {
   private readonly systemPages: SystemPageIdentityResolver
   private registrationGeneration = 0
 
-    /** 创建 Dynamic Router 实例。 */
+    /** 绑定宿主路由和导航装载器，按应用路径前缀解析页面。缺少页面渲染组件时抛错。 */
 constructor(options: DynamicRouterOptions) {
     this.router = options.router
     this.systemPages = SystemPageIdentityResolver.forRouter(options.router, scope =>

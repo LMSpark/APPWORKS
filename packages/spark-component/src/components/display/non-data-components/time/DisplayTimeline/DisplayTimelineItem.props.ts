@@ -6,7 +6,7 @@
  */
 import type { SparkNodeProps } from '../../../../shared-types'
 
-/** RTimeline Item Props 的属性契约。 */
+/** 为时间线上的单个事件指定内容、时间戳位置和节点样式。 */
 export type RTimelineItemProps = SparkNodeProps & {
   /** 时间戳文本 */
     timestamp?: string

@@ -102,7 +102,7 @@ export type PageComponentApiEntry = {
 id: string
     /** 类型标识。 */
 type: string
-    /** api 字段。 */
+    /** 组件实例向本页登记、供同页调用的操作对象。 */
 api: unknown}
 
 /** 页面内组件实例/API 注册表能力接口 */

@@ -15,7 +15,7 @@ type MethodTarget = Readonly<Record<string, unknown>>
 type ScriptCallback = (...args: readonly unknown[]) => unknown
 /** 脚本调用动作时可提供的 JSON 参数对象或回调，由动作签名区分用途。 */
 type ScriptActionArg = JsonParams | ScriptCallback
-/** Ai Native Path Context 的运行上下文。 */
+/** 记录脚本访问的逐段成员路径及所属宿主，供后续成员解析沿用。 */
 type AiNativePathContext = Readonly<{
   /** 从 root 到当前 API 对象的路径段（属性/action 名序列）。 */
   segments: readonly string[]
@@ -36,7 +36,7 @@ type ResolvedValue = {
   value?: unknown
 }
 
-/** Ai Api Script Context Command 的命令参数。 */
+/** 按 API 元数据将实例映射为脚本可访问的对象，并携带访问路径与校验选项。 */
 export type AiApiScriptContextCommand = Readonly<{
   /** 业务实例对象，作为 script 上下文的 root target。 */
   instance: unknown
@@ -48,7 +48,7 @@ export type AiApiScriptContextCommand = Readonly<{
   validateOptions?: JsonSchemaValidateOptions
 }>
 
-/** Execute Ai Api Action Command 的命令参数。 */
+/** 在目标对象上调用已声明的动作，将脚本实参和当前路径交给校验及执行逻辑。 */
 export type ExecuteAiApiActionCommand = Readonly<{
   /** 接收 action 调用的业务 target 对象。 */
   target: unknown
@@ -257,7 +257,7 @@ function wrapRawActionResult(raw: unknown): AiAgentToolResult<unknown> {
  * @property result 触发失败判定的原动作结果。
  */
 export class AiApiScriptActionFailure extends Error {
-    /** 创建 Ai Api Script Action Failure 实例。 */
+    /** 保存失败动作和原始工具结果，优先用首项检查的代码及消息生成异常说明。 */
 public constructor(
     public readonly actionName: string,
     public readonly result: AiAgentToolResult<unknown>,

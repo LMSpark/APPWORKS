@@ -56,7 +56,7 @@ function isPureLeafMoveBatch(commands:readonly ProjectBlueprintReplacementComman
   return commands.length>0&&commands.some(command=>command.kind==='move')&&commands.every(command=>command.kind==='move'||command.kind==='reorder')
 }
 
-/** Project Planning Run Input 的输入数据。 */
+/** 提交项目策划需求及参与本轮策划的蓝图节点，可附带策划附件引用。 */
 export type ProjectPlanningRunInput = Readonly<{
   /** 项目唯一标识。 */
   projectId: string
@@ -88,7 +88,7 @@ export type PlanningReadback = Readonly<{
   /** 本次蓝图替换涉及的有序操作明细。 */ commands: readonly ProjectBlueprintReplacementCommand[]
 }>
 
-/** Blueprint Planning Agent Input 的输入数据。 */
+/** 传入单个蓝图节点的标识、类型、标题和策划要求，可关联场景或附件。 */
 export type BlueprintPlanningAgentInput = Readonly<{
   /** 蓝图节点 id。 */
   nodeId: string
@@ -104,7 +104,7 @@ export type BlueprintPlanningAgentInput = Readonly<{
   planningAttachmentRef?: string
 }>
 
-/** Resolve Project Planning Run Input Options 的调用配置。 */
+/** 生成项目策划输入时可覆盖原需求或指定策划附件引用。 */
 export type ResolveProjectPlanningRunInputOptions = Readonly<{
   /** Agent Run 可注入一次性需求，不写回 ProjectBlueprint。 */
   requirementOverride?: string
@@ -112,7 +112,7 @@ export type ResolveProjectPlanningRunInputOptions = Readonly<{
   planningAttachmentRef?: string
 }>
 
-/** Filter Blueprint Planning Nodes Options 的调用配置。 */
+/** 按节点标识限定蓝图策划范围，并决定是否保留未填写需求的节点。 */
 export type FilterBlueprintPlanningNodesOptions = Readonly<{
   /** 仅包含这些 nodeId；未传则按 includeEmptyRequirement 规则过滤。 */
   scopeNodeIds?: readonly string[]
@@ -120,11 +120,11 @@ export type FilterBlueprintPlanningNodesOptions = Readonly<{
   includeEmptyRequirement?: boolean
 }>
 
-/** Resolve Scoped Project Planning Run Input Options 的调用配置。 */
+/** 组合节点选择范围和需求覆盖设置，生成本轮局部策划的输入。 */
 export type ResolveScopedProjectPlanningRunInputOptions =
   ResolveProjectPlanningRunInputOptions & FilterBlueprintPlanningNodesOptions
 
-/** Project Planning Agent Workflow Binding Options 的调用配置。 */
+/** 将项目策划工作流绑定到工作区，可接入蓝图视图、变更审阅与模型知识查询。 */
 export type ProjectPlanningAgentWorkflowBindingOptions = Readonly<{
   /** 显式范围只开放本轮入选的材料快照。 */
   scopedPlanning?: ProjectPlanningBlueprintFacade
@@ -747,7 +747,7 @@ export function evaluateProjectPlanningBeforeFunctionCall(
   }
 }
 
-/** Project Planning Gate Validation Result 的返回结果。 */
+/** 标明项目策划检查是否通过，失败时可给出原因和修正建议。 */
 export type ProjectPlanningGateValidationResult = Readonly<{
   /** 是否通过 tool gate 校验。 */
   ok: boolean

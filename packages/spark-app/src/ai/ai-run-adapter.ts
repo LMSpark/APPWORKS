@@ -56,7 +56,7 @@ export type AiRunErrorFormatter = (error: unknown) => string
 export type AiRunBeforeFunctionCall = (
   options: SparkAgent.AiAgentBeforeFunctionCallOptions,
 ) => SparkAgent.AiAgentBeforeFunctionCallDirective | Promise<SparkAgent.AiAgentBeforeFunctionCallDirective>
-/** Ai Run Abort Handler 的回调函数契约。 */
+/** 接收中止原因，通知当前 AI 运行处理取消。 */
 export type AiRunAbortHandler = (reason: string) => void
 /** 区分适配器结束运行时的正常完成与主动中止。 */
 export type AiRunAdapterRunStatus = 'completed' | 'aborted'

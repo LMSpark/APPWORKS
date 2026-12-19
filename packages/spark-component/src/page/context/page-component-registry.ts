@@ -1,8 +1,8 @@
 /**
  * @module @spark-appworks/spark-component:page/context/page-component-registry
- * 职责：维护 @spark-appworks/spark-component 中 page/context/page-component-registry 的模块能力，围绕 模块入口、副作用注册或内部组合逻辑 提供稳定的公开契约。
- * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
- * AI用途：需要定位 page/context/page-component-registry 的声明、导出和使用边界时，从本模块开始。
+ * 职责：维护页面内的渲染对象、组件实例和公开操作，并按名称解析浮层。
+ * 边界：登记和释放限定在创建该注册表的页面范围。
+ * AI用途：定位组件标识对应的实例、操作和浮层目标。
  */
 import type {
   PageComponentApiEntry,

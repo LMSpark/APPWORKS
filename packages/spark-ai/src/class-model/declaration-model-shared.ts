@@ -35,6 +35,8 @@ export function modelDeclarationHeader(model: DtsTypeDeclarationModel): string {
 
 /** 判断类型文本是否以完整单词引用给定类名。 */
 export function containsTypeReference(typeText: string, className: string): boolean {
+  // 只有文本含原名才需要构造正则，命中后仍核对完整单词边界。
+  if (!typeText.includes(className)) return false
   const escaped = className.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   return new RegExp(`\\b${escaped}\\b`, 'u').test(typeText)
 }

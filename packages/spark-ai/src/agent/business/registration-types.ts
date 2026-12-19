@@ -24,7 +24,7 @@ export type AiAgentToolLoopNudgeReason =
   | 'execution_phase'
   | 'model_script_retry'
 
-/** Ai Agent Tool Loop Nudge Context 的运行上下文。 */
+/** 记录需要引导下一轮工具调用的原因、目标模块实例及当次运行环境。 */
 export type AiAgentToolLoopNudgeContext = Readonly<{
   /** 触发 nudge 的原因：plan_without_tool = LLM 未调用工具即产出计划，execution_phase = 已进入执行阶段，model_script_retry = model_script 失败重试。 */
   reason: AiAgentToolLoopNudgeReason
@@ -41,7 +41,7 @@ export type AiAgentToolLoopNudgeContext = Readonly<{
  * 所有回调函数均为可选——不传则跳过对应生命周期节点。
  * ----------------------------------------------------------------------------- */
 
-/** Ai Agent Registration Options 的调用配置。 */
+/** 将模块标识绑定到工具运行时和会话存储，并声明输入与提示词的生成方式。 */
 export type AiAgentRegistrationOptions<TInput extends JsonParams = JsonParams> = Readonly<{
   /** 业务模块唯一标识，对应注册 runtime 的根业务 ID */
   moduleId: string
@@ -112,11 +112,11 @@ export type AiAgentRegistrationOptions<TInput extends JsonParams = JsonParams> =
 export class AiAgentRegistration<TInput extends JsonParams = JsonParams> {
   /* ── 基础标识 ─────────────────────────────────────────── */
 
-    /** module Id 标识。 */
+    /** 业务模块的登记标识，同一模块的各业务实例另用实例标识区分。 */
 public readonly moduleId: string
     /** 显示或业务名称。 */
 public readonly name: string
-    /** description 字段。 */
+    /** 向宿主说明模块承接的业务用途，供选择登记项时参考。 */
 public readonly description: string
 
   /* ── 能力运行时 ───────────────────────────────────────── */
@@ -154,16 +154,16 @@ public readonly description: string
   public readonly releaseModuleInstance?: (moduleInstanceId: string) => void
   /** tool-loop 业务纠偏 */
   public readonly toolLoopNudge?: (context: AiAgentToolLoopNudgeContext) => string | undefined
-    /** execution Tool Names 字段。 */
+    /** 识别本轮已调用执行工具所用的名称集合，供工具循环判断是否已落实计划。 */
 public readonly executionToolNames?: ReadonlySet<string>
-    /** plan Without Tool Markers 字段。 */
+    /** 标识回复中只列计划的措辞，供缺少工具调用时判断是否需要继续执行。 */
 public readonly planWithoutToolMarkers?: readonly string[]
-    /** enrich Recovery Hints 回调。 */
+    /** 工具调用失败时根据本次错误和参数补充恢复建议，供后续轮次修正输入。 */
 public readonly enrichRecoveryHints?: (command: EnrichFunctionCallFailureCommand) => readonly string[]
 
   /* ── 构造函数 ─────────────────────────────────────────── */
 
-    /** 创建 Ai Agent Registration 实例。 */
+    /** 绑定模块说明、工具运行时和会话存储，保留调用方提供的输入合同与可选生命周期钩子。 */
 public constructor(options: AiAgentRegistrationOptions<TInput>) {
     this.moduleId = options.moduleId
     this.name = options.name

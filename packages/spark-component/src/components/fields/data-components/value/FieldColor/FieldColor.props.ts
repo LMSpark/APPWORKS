@@ -6,5 +6,5 @@
  */
 import type { SparkFieldSemanticProps, SparkNodeProps } from '../../../../shared-types'
 
-/** RColor Props 的属性契约。 */
+/** 用字符串字段保存颜色选择器的取值，沿用字段的读写和显示设置。 */
 export type RColorProps = SparkNodeProps & SparkFieldSemanticProps<string>

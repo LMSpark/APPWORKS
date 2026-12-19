@@ -69,7 +69,7 @@ export abstract class HttpClientBase {
     /** 诊断日志接口。 */
 protected readonly logger: ReturnType<typeof Logger>
 
-    /** 创建 Http Client Base 实例。 */
+    /** 保存请求默认配置并按给定名称初始化日志，供具体传输实现复用。 */
 constructor(
     protected defaults: Partial<RequestConfig> = {},
     loggerName = 'Http',
@@ -103,7 +103,7 @@ constructor(
 
   // ==================== 拦截器 ====================
 
-    /** interceptors 字段。 */
+    /** 用于登记请求发出前和响应返回后的处理器。 */
 readonly interceptors = {
     request: {
       use: (interceptor: RequestInterceptor): (() => void) => {
@@ -134,7 +134,7 @@ async request<T = unknown>(config: RequestConfig): Promise<T>
     return res.data
   }
 
-    /** 执行 request Full 操作。 */
+    /** 跳过本地响应缓存执行请求，返回包含状态码、响应头和数据的完整响应。 */
 async requestFull<T = unknown>(config: RequestConfig): Promise<HttpResponse<T>>
   async requestFull(config: RequestConfig): Promise<HttpResponse<unknown>> {
     return this.requestWithRetry(config, false)
@@ -219,31 +219,31 @@ async requestFull<T = unknown>(config: RequestConfig): Promise<HttpResponse<T>>
 
   // ==================== HTTP 快捷方法（单一来源） ====================
 
-    /** 执行 get 操作。 */
+    /** 将查询参数随 GET 请求发送并返回响应数据。 */
 async get<T = unknown>(url: string, params?: Record<string, unknown>, config?: Partial<RequestConfig>): Promise<T>
   async get(url: string, params?: Record<string, unknown>, config?: Partial<RequestConfig>): Promise<unknown> {
     return this.request({ ...config, url, method: 'GET', ...(params !== undefined ? { params } : {}) })
   }
 
-    /** 执行 post 操作。 */
+    /** 将正文随 POST 请求提交并返回响应数据。 */
 async post<T = unknown>(url: string, data?: unknown, config?: Partial<RequestConfig>): Promise<T>
   async post(url: string, data?: unknown, config?: Partial<RequestConfig>): Promise<unknown> {
     return this.request({ ...config, url, method: 'POST', data })
   }
 
-    /** 执行 put 操作。 */
+    /** 将正文随 PUT 请求发送并返回响应数据。 */
 async put<T = unknown>(url: string, data?: unknown, config?: Partial<RequestConfig>): Promise<T>
   async put(url: string, data?: unknown, config?: Partial<RequestConfig>): Promise<unknown> {
     return this.request({ ...config, url, method: 'PUT', data })
   }
 
-    /** 执行 patch 操作。 */
+    /** 通过 PATCH 发送局部变更并返回响应数据。 */
 async patch<T = unknown>(url: string, data?: unknown, config?: Partial<RequestConfig>): Promise<T>
   async patch(url: string, data?: unknown, config?: Partial<RequestConfig>): Promise<unknown> {
     return this.request({ ...config, url, method: 'PATCH', data })
   }
 
-    /** 执行 delete 操作。 */
+    /** 将查询参数随 DELETE 请求发送并返回响应数据。 */
 async delete<T = unknown>(url: string, params?: Record<string, unknown>, config?: Partial<RequestConfig>): Promise<T>
   async delete(url: string, params?: Record<string, unknown>, config?: Partial<RequestConfig>): Promise<unknown> {
     return this.request({ ...config, url, method: 'DELETE', ...(params !== undefined ? { params } : {}) })
@@ -251,7 +251,7 @@ async delete<T = unknown>(url: string, params?: Record<string, unknown>, config?
 
   // ==================== 缓存管理（单一来源） ====================
 
-    /** 清空 Cache。 */
+    /** 按指定地址清除匹配的缓存项，省略地址时清空本实例的响应缓存。 */
 clearCache(url?: string): void {
     if (url !== undefined) {
       for (const key of this.cache.keys()) {
@@ -268,7 +268,7 @@ clearCache(url?: string): void {
 
   // ==================== 拦截器链（单一来源） ====================
 
-    /** 执行 apply Request Interceptors 操作。 */
+    /** 按登记顺序处理请求配置，下一项接收前一项的处理结果。 */
 protected async applyRequestInterceptors(config: RequestConfig): Promise<RequestConfig> {
     let cfg = config
     for (const i of this.reqInterceptors) {
@@ -288,7 +288,7 @@ protected async applyRequestInterceptors(config: RequestConfig): Promise<Request
     return cfg
   }
 
-    /** 执行 apply Response Interceptors 操作。 */
+    /** 按登记顺序处理完整响应，返回最后一次转换后的响应。 */
 protected async applyResponseInterceptors<T>(response: HttpResponse<T>): Promise<HttpResponse<T>> {
     let res = response
     for (const i of this.resInterceptors) {
@@ -311,7 +311,7 @@ protected async applyResponseInterceptors<T>(response: HttpResponse<T>): Promise
 
   // ==================== 配置合并 ====================
 
-    /** merge Config 配置。 */
+    /** 以本次请求覆盖默认配置，单独合并两者的请求头。 */
 protected mergeConfig(config: RequestConfig): RequestConfig {
     const result: RequestConfig = {
       ...this.defaults,
@@ -327,12 +327,12 @@ protected mergeConfig(config: RequestConfig): RequestConfig {
 
   // ==================== 错误工具（单一来源） ====================
 
-    /** 是否 is Request Error。 */
+    /** 检查异常是否为名称为 RequestError 的错误实例。 */
 protected isRequestError(err: unknown): err is RequestError {
     return err instanceof Error && err.name === 'RequestError'
   }
 
-    /** build Request Error 错误信息。 */
+    /** 将请求配置与可用的错误代码、状态码和响应附到统一请求错误上。 */
 protected buildRequestError(
     message: string,
     config: RequestConfig,
@@ -348,7 +348,7 @@ protected buildRequestError(
     return result
   }
 
-    /** 执行 extract Api Envelope Error Message 操作。 */
+    /** 从符合协议的响应中取得错误文案，无法识别时返回 undefined。 */
 protected extractApiEnvelopeErrorMessage(body: unknown): string | undefined {
     if (!this.isApiEnvelope(body)) return undefined
     const message = body.error?.message
@@ -470,7 +470,7 @@ protected extractApiEnvelopeErrorMessage(body: unknown): string | undefined {
 
   // ==================== 延时工具（单一来源） ====================
 
-    /** 执行 delay 操作。 */
+    /** 按毫秒等待下一次执行，收到取消信号时立即拒绝等待。 */
 protected delay(ms: number, signal?: AbortSignal): Promise<void> {
     return new Promise((resolve, reject) => {
       if (signal?.aborted === true) { reject(signal.reason ?? new DOMException('Aborted', 'AbortError')); return }

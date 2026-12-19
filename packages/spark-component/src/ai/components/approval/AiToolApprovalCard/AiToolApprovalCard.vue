@@ -1,8 +1,8 @@
 <!--
 @module @spark-appworks/spark-component:ai/components/approval/AiToolApprovalCard/AiToolApprovalCard
-职责：维护 @spark-appworks/spark-component 中 ai/components/AiToolApprovalCard 的模块能力，围绕 模块入口、副作用注册或内部组合逻辑 提供稳定的公开契约。
-边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
-AI用途：需要定位 ai/components/AiToolApprovalCard 的声明、导出和使用边界时，从本模块开始。
+职责：展示调用工具、所属模块和参数预览，收集用户的审批决定。
+边界：只发送当前请求的操作事件，工具执行由宿主负责。
+AI用途：检查拒绝原因及请求标识如何随决定发出。
 -->
 <template>
   <el-card :class="$style['approval-card']" shadow="never">

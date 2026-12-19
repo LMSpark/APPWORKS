@@ -107,7 +107,7 @@ export type AiAgentHostOrchestrationSummary = Readonly<{
   readonlyStepCount: number
 }>
 
-/** Ai Agent Host Dry Run Result 的返回结果。 */
+/** 按 ok 区分预演结果，成功时列出规范化输入、作用域、编排和可用工具，失败时提供诊断。 */
 export type AiAgentHostDryRunResult = Readonly<
   | {
     /** 标记本次解析、检查或请求是否成功。 */

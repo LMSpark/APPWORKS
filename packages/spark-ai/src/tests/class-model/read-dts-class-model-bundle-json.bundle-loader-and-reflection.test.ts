@@ -678,6 +678,10 @@ describe('readDtsClassModelBundleJson', () => {
     try {
       mkdirSync(dirname(absolutePath), { recursive: true })
       writeFileSync(absolutePath, [
+        '/** @module demo:field',
+        ' * 职责：维护 @spark-appworks/spark-component 中 old/field 的模块能力，围绕 Field 提供稳定的公开契约。',
+        ' * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。',
+        ' * AI用途：需要定位 old/field 的声明、导出和使用边界时，从本模块开始。 */',
         'export type RTextProps = {',
         '  /** Bound data field name. */',
         '  field?: string',
@@ -693,13 +697,46 @@ describe('readDtsClassModelBundleJson', () => {
         '}',
         '/** Query Scope 的语义模型。 */',
         'export type QueryScope = string',
+        '/** Editor Options 的调用配置。 */',
+        'export type RefreshInput = string',
+        '/** Result Props 的属性契约。 */',
+        'export type ResultProps = string',
         '/** Page Limits 的语义模型。',
         ' * @property total 可见记录数。 */',
         'export type PageLimits = {total: number}',
         '/** 供调用方核对每页最多可读取的记录数。 */',
         'export type PageSize = number',
+        '/** Demo API */ export type DemoApi = string',
         '/** Query Filter 的语义模型。按字段条件过滤可见记录。 */',
         'export type QueryFilter = string',
+        '/** 当前工作区的页面选择和本地历史。 */',
+        'export class DraftHistory {',
+        '  /** 创建 Draft History 实例。 */',
+        '  constructor()',
+        '  /** 是否 is Loaded。 */',
+        '  isLoaded: boolean',
+        '  /** navigation Dirty 字段。 */',
+        '  blueprintDirty: boolean',
+        '  /** currentRowChanged 事件回调。 */',
+        '  onCurrentRowChanged: () => void',
+        '  /** 执行 restore Snapshot 操作。 */',
+        '  restoreSnapshot(): void',
+        '  /** 读取 Child Nodes。 */',
+        '  getChildNodes(): string[]',
+        '  /** 读取 Child Nodes。省略父节点标识时返回顶层节点。 */',
+        '  getRootNodes(): string[]',
+        '  /** 企业 ID。 */',
+        '  tenantId: string',
+        '  /** IP 地址。 */',
+        '  ipAddress: string',
+        '}',
+        '/** 区分视图中可绑定的数据。 */',
+        'export enum Member {',
+        '  /** Request State 状态。 */',
+        "  RequestState = 'requestState',",
+        '  /** 本次查询已装载的数据行。 */',
+        "  Rows = 'rows',",
+        '}',
       ].join('\n'), 'utf8')
 
       const result = buildDtsClassModelBundle({
@@ -723,18 +760,31 @@ describe('readDtsClassModelBundleJson', () => {
       const gapIds = report.gaps.map(gap => `${gap.kind}:${gap.className}.${gap.memberName ?? '<model>'}`)
 
       expect(report.gapCount).toBe(result.semanticGapCount)
+      expect(report.gaps.find(gap => gap.kind === 'module')?.reason).toBe('weak-module-jsdoc')
       expect(gapIds).toContain('model:RTextProps.<model>')
       expect(gapIds).toContain('model:DemoModel.<model>')
       expect(gapIds).toContain('attribute:RTextProps.missingLabel')
       expect(gapIds).toContain('attribute:DemoModel.missingCount')
       expect(gapIds).toContain('method:DemoModel.reset')
-      for (const name of ['QueryScope','PageLimits']) {
+      for (const name of ['QueryScope','PageLimits','RefreshInput','ResultProps','DemoApi']) {
         expect(report.gaps.find(gap => gap.kind === 'model' && gap.className === name)).toMatchObject({
           reason: 'weak-model-jsdoc', sourceFile: 'packages/spark-component/src/components/fields/data-components/FieldText.props.ts',
         })
       }
       expect(gapIds).not.toContain('model:PageSize.<model>')
       expect(gapIds).not.toContain('model:QueryFilter.<model>')
+      expect(report.gaps.filter(gap => gap.className === 'Member')).toMatchObject([
+        {kind:'attribute',memberName:'RequestState',reason:'weak-member-jsdoc'},
+      ])
+      const weak = report.gaps.filter(gap => gap.className === 'DraftHistory')
+      expect(weak.map(gap => gap.memberName).sort()).toEqual([
+        'blueprintDirty','constructor','getChildNodes','isLoaded','onCurrentRowChanged','restoreSnapshot',
+      ])
+      for (const gap of weak) {
+        expect(gap.reason).toBe('weak-member-jsdoc')
+        expect(gap.chainBreak).toContain('模板')
+        expect(gap.chainBreak).toContain(`DraftHistory.${gap.memberName}`)
+      }
       expect(report.gaps.find(gap => gap.className === 'RTextProps' && gap.kind === 'model')).toMatchObject({
         reason: 'missing-jsdoc',
       })

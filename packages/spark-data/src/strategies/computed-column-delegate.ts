@@ -295,7 +295,7 @@ export class ComputedColumnDelegate {
   private _recomputingRelations = false
   private _aggregateErrors = new Map<string, Error>()
 
-    /** 创建 Computed Column Delegate 实例。 */
+    /** 绑定所属视图，按该视图的列定义解析计算字段和聚合错误。 */
 constructor(private readonly host: DataView) {}
 
   /** 原解析器在实际调用聚合时记录诊断；不把公式中的字符串文本误判为聚合执行。 */

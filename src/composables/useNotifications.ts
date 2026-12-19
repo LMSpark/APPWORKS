@@ -17,9 +17,9 @@ id: number
 title: string
     /** 用户可读消息。 */
 message: string
-    /** time 字段。 */
+    /** 通知列表展示的发生时间。 */
 time: number
-    /** read 字段。 */
+    /** 该通知当前是否已读，确认失败时恢复未读状态。 */
 read: boolean
     /** 后端消息 rowId；离线与实时重复到达时据此去重。 */
 remoteId?: string

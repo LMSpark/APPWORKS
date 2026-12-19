@@ -73,7 +73,7 @@ export type TreeModel = ReadonlyMap<string, JsonTreeNode>
 
 // ── Mutation 结果 ─────────────────────────────────────────────
 
-/** Mutation Result 的返回结果。 */
+/** 返回变更后的 JSON 树、应聚焦的节点及需要展开的节点，无需展开时为 null。 */
 export type MutationResult = {
   /** 变更后的新树模型 */
   readonly model: TreeModel
@@ -85,7 +85,7 @@ export type MutationResult = {
 
 // ── 变更输入类型 ──────────────────────────────────────────────
 
-/** Rename Node Key Input 的输入数据。 */
+/** 按节点唯一标识在指定 JSON 树中修改键名，可附带编辑限制。 */
 export type RenameNodeKeyInput = Readonly<{
   /** 待操作的目标树模型；函数返回新的不可变模型，不修改原实例。 */
   model: TreeModel
@@ -97,7 +97,7 @@ export type RenameNodeKeyInput = Readonly<{
   policy?: Partial<JsonTreePolicy>
 }>
 
-/** Update Node Type Input 的输入数据。 */
+/** 为指定 JSON 树节点选择目标值类型，并按传入的编辑策略处理变更。 */
 export type UpdateNodeTypeInput = Readonly<{
   /** 待操作的目标树模型；函数返回新的不可变模型，不修改原实例。 */
   model: TreeModel
@@ -144,9 +144,9 @@ export type JsonTreePolicy = {
  * - 若某 key 已存在且不都是 object，跳过（不覆盖）
  */
 export type AutoPopulateEntry = {
-    /** target Path 路径。 */
+    /** 触发联动填充后接收字段的目标对象路径。 */
 targetPath: JsonPath
-    /** entries 字段。 */
+    /** 写入目标对象的字段及其对应 JSON 值。 */
 entries: Record<string, JsonValue>
 }
 
@@ -154,7 +154,7 @@ entries: Record<string, JsonValue>
 
 /** 以根容器类型和有序节点行保存 JSON 文档，供树编辑后按父子关系重建原结构。 */
 export type FlatJsonTreeDocument = {
-    /** root Type 字段。 */
+    /** 还原平铺节点时确定根容器为对象或数组，空文档也保留该区别。 */
 readonly rootType: 'object' | 'array'
     /** 行数据集合。 */
 readonly rows: JsonTreeNode[]

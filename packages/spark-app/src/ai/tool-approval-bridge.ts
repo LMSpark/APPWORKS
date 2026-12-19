@@ -43,7 +43,7 @@ export type AiToolApprovalRequestIdFactory = Readonly<{
   createId(options: AiAgentBeforeFunctionCallOptions, sequence: number): string
 }>
 
-/** Ai Tool Approval Bridge Options 的调用配置。 */
+/** 为工具审批请求提供时间来源和请求标识生成方式。 */
 export type AiToolApprovalBridgeOptions = Readonly<{
   /** 自定义当前时间戳来源（默认 Date.now）。 */
   now?: () => number
@@ -66,13 +66,13 @@ export class AiToolApprovalBridge {
   private readonly idFactory: AiToolApprovalRequestIdFactory
   private nextSequence = 1
 
-    /** 创建 Ai Tool Approval Bridge 实例。 */
+    /** 为每次工具审批绑定请求编号生成器和计时来源，可注入自定义实现。 */
 public constructor(options: AiToolApprovalBridgeOptions = {}) {
     this.now = options.now ?? Date.now
     this.idFactory = options.idFactory ?? defaultApprovalRequestIdFactory
   }
 
-    /** before Function Call 字段。 */
+    /** 登记本次工具调用并通知订阅者，等待对应请求的审批指令。 */
 public readonly beforeFunctionCall = (
     options: AiAgentBeforeFunctionCallOptions,
   ): Promise<AiAgentBeforeFunctionCallDirective> => {
@@ -90,12 +90,12 @@ public readonly beforeFunctionCall = (
     })
   }
 
-    /** 执行 list Pending 操作。 */
+    /** 按登记顺序返回当前未决定的请求列表，调用方修改列表不改变待审队列。 */
 public listPending(): readonly AiToolApprovalRequest[] {
     return [...this.pending.values()].map((item) => item.request)
   }
 
-    /** 执行 decide 操作。 */
+    /** 仅对仍在等待的请求交付一次指令，找不到对应编号时返回 false。 */
 public decide(requestId: string, directive: AiAgentBeforeFunctionCallDirective): boolean {
     const item = this.pending.get(requestId)
     if (item === undefined) return false
@@ -105,7 +105,7 @@ public decide(requestId: string, directive: AiAgentBeforeFunctionCallDirective):
     return true
   }
 
-    /** cancel Pending 字段。 */
+    /** 以指定原因中止所有待审请求并返回实际取消数量。 */
 public readonly cancelPending = (reason = DEFAULT_ABORT_REASON): number => {
     const items = [...this.pending.values()]
     for (const item of items) {
@@ -116,7 +116,7 @@ public readonly cancelPending = (reason = DEFAULT_ABORT_REASON): number => {
     return items.length
   }
 
-    /** 执行 subscribe 操作。 */
+    /** 订阅审批队列变化并立即接收当前快照，返回解除本次订阅的函数。 */
 public subscribe(listener: AiToolApprovalBridgeListener): () => void {
     this.listeners.add(listener)
     listener(this.createSnapshot())

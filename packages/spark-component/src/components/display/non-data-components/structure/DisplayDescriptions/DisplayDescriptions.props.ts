@@ -6,7 +6,7 @@
  */
 import type { SparkNodeProps } from '../../../../shared-types'
 
-/** RDescriptions Props 的属性契约。 */
+/** 将多项说明按指定方向和列数排版，可设置标题、附加文字及边框。 */
 export type RDescriptionsProps = SparkNodeProps & {
   /** 描述列表标题 */
     title?: string

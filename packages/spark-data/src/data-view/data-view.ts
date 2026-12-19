@@ -702,7 +702,7 @@ page = 1
     /** 分页大小。 */
 pageSize = 20
 
-    /** loading Error 错误信息。 */
+    /** 最近一次装载失败的错误信息，调用方据此区分查询失败与空结果。 */
 loadingError: Error | null = null
   /** 请求状态机，见 {@link RequestState}。唯一状态源，勿另设布尔标志。 */
   requestState: RequestState = RequestState.Idle
@@ -744,7 +744,7 @@ loadingError: Error | null = null
     if (localRows !== undefined) this._replaceLocalFilterRows(localRows)
     this.emitConfigChanged()
   }
-    /** sort Expression 字段。 */
+    /** 当前视图查询所用的排序表达式。 */
 sortExpression?: SortExpression
   /** 请求成功后是否自动 currentRow = rows[0]（默认 true） */
   autoCurrentFirst = true
@@ -1042,7 +1042,7 @@ sortExpression?: SortExpression
     return this._aggregateDelegate?.selectionAggregateResult ?? {}
   }
 
-    /** tree Manager 字段。 */
+    /** 当前视图管理树节点及层级关系的实例。 */
 treeManager?: TreeManager | undefined
 
   // ─────────────────────────────────────────────
@@ -2543,7 +2543,7 @@ protected logger = Logger('DataView')
   expandTreeToNode(targetId: string | number): Promise<void> { return this.treeDelegate.expandTreeToNode(targetId) }
 
   // 内部树缓存写入入口；当前 ClassModel action 面不暴露该方法，避免和 SparkNodeTree.moveNode 混淆。
-  /** 执行 move Tree Node 操作。 */
+  /** 将指定节点移动到新父级和可选位置，返回同步后的目标行或空值。 */
   async moveTreeNode(nodeId: string | number, newParentId: string | number | null, index?: number): Promise<DataRow | null> {
     return this.treeDelegate.moveTreeNode(nodeId, newParentId, index)
   }
@@ -2790,12 +2790,12 @@ protected logger = Logger('DataView')
     this.viewConfigDelegate.applyViewConfig(vc)
   }
 
-    /** 执行 configure 操作。 */
+    /** 按传入的部分视图元数据应用查询和显示配置。 */
 configure(config: Partial<ViewMetadata>): void {
     this.applyViewConfig(config)
   }
 
-    /** 设置 Aggregates。 */
+    /** 按当前表的列定义检查并设置聚合项，引用不存在的字段时拒绝配置。 */
 setAggregates(aggregates: Record<string, AggregateColumnConfig>): void {
     const table = this.checkDataTableAttached()
     const columnNames = new Set(table.columns.map((column) => column.name))
@@ -2837,7 +2837,7 @@ setTreeConfig(treeConfig: TreeConfig): void {
     this.selectionDelegate.applyAutoFirst()
   }
 
-    /** 执行 to Json 操作。 */
+    /** 导出视图元数据，远端查询行不随配置复制，本地行排除计算列和权限传输字段。 */
 toJson(): ViewMetadata {
     const serializedRows = this._holdsRemoteRows()
       ? []
@@ -2874,7 +2874,7 @@ toJson(): ViewMetadata {
     return result
   }
 
-    /** 执行 from Json 操作。 */
+    /** 按指定表名与视图标识解析配置并创建视图实例，数据表装配另行完成。 */
 static fromJson(
     data: ViewMetadata | Record<string, unknown> | string,
     tableName: string,

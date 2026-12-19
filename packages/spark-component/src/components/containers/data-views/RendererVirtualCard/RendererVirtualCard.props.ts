@@ -14,7 +14,7 @@ import type {
 import type { RowClickHandler } from '../../support'
 import type { RToolbarProps } from '../../layout/action/RendererToolbar/RendererToolbar.types'
 
-/** RVirtual Card Props 的属性契约。 */
+/** 为虚拟卡片列表指定数据视图、行键、工具栏及不同屏幕下的分页和视口尺寸。 */
 export type RVirtualCardProps = SparkNodeProps & SparkCrudDataContainerProps & SparkGridLayoutProps & {
   /** 显式收窄为虚拟卡片容器使用的 DataView 数据线。 */
   dataSource?: DataView

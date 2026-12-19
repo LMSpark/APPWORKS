@@ -149,7 +149,7 @@ export type DtsClassModelBundleManifest = Readonly<{
   duplicates?: readonly DtsClassModelDuplicateRecord[]
 }>
 
-/** Dts Class Model Duplicate Record 的记录结构。 */
+/** 记录同名模型进入索引时保留和跳过的两个文件，便于追溯来源。 */
 export type DtsClassModelDuplicateRecord = Readonly<{
   /** 发生冲突的 DtsTypeDeclarationModel 符号名。 */
   className: string
@@ -177,8 +177,8 @@ export type DtsClassModelSemanticGap = Readonly<{
   moduleName?: string
   /** 成员级缺口时的属性/方法/constructor 名；module 和 model 级缺口时为 undefined。 */
   memberName?: string
-  /** 区分缺少说明、根据路径推导、模块说明过弱和模型正文仅重复名称。 */
-  reason: 'missing-jsdoc' | 'inferred-module-jsdoc' | 'weak-module-jsdoc' | 'weak-model-jsdoc'
+  /** 区分缺少说明、根据路径推导、模块说明过弱及模型或成员仅使用名称模板。 */
+  reason: 'missing-jsdoc' | 'inferred-module-jsdoc' | 'weak-module-jsdoc' | 'weak-model-jsdoc' | 'weak-member-jsdoc'
   /** 人类可读的语义链断点描述；说明哪一环缺少 JSDoc 或语义不足。 */
   chainBreak: string
   /** 修复指引：指向应补 JSDoc 的源文件路径和后续 generate 命令。 */
@@ -213,7 +213,7 @@ export type DtsClassModelSemanticGapReport = Readonly<{
   gaps: readonly DtsClassModelSemanticGap[]
 }>
 
-/** Project Dts File Projection Options 的调用配置。 */
+/** 按仓库根目录和声明文件绝对路径定位单文件投影，可限于导出声明。 */
 export type ProjectDtsFileProjectionOptions = Readonly<{
   /** monorepo 仓库根目录绝对路径；用于将 absolutePath 归一化为仓库相对 sourcePath。 */
   repoRoot: string

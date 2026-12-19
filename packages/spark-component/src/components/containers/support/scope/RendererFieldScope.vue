@@ -1,8 +1,8 @@
 <!--
 @module @spark-appworks/spark-component:components/containers/support/scope/RendererFieldScope
-职责：维护 @spark-appworks/spark-component 中 components/containers/support/RendererFieldScope 的模块能力，围绕 RendererFieldScopeProps 提供稳定的公开契约。
-边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
-AI用途：需要定位 components/containers/support/RendererFieldScope 的声明、导出和使用边界时，从本模块开始。
+职责：为一组字段提供局部视图和布局，支持行内与网格展示。
+边界：建立字段作用域时隔离外层行上下文。
+AI用途：核对嵌套字段从哪个视图和布局读取值。
 -->
 <template>
   <el-form

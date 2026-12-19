@@ -83,7 +83,7 @@ export type SaveChangesData = {
 /** 跟踪新增、修改和删除的本地行，按原键和字段保留待提交变化，支持取消和结算。 */
 export class DirtyTrackingDelegate {
 
-    /** 创建 Dirty Tracking Delegate 实例。 */
+    /** 绑定列定义、计算字段名和主键字段读取器，供识别实际修改的持久化字段。 */
 constructor(
     private readonly getColumns: () => readonly DataColumn[] | undefined,
     private readonly getComputedColumnNames: () => ReadonlySet<string>,

@@ -8,11 +8,11 @@
 
 /** AI 可编辑模型协议基类。协议只强制 toJson；save/load/fromJson 由子类按需添加。 */
 export abstract class SparkAIModel {
-    /** 创建 Spark AIModel 实例。 */
+    /** 接收子类的构造选项，基类不保存选项，具体状态由各模型初始化。 */
 constructor(_options: Record<string, unknown>) {
     void _options
   }
 
-    /** 执行 to Json 操作。 */
+    /** 由子类导出模型的可序列化配置，持久化操作由使用方另行办理。 */
 abstract toJson(): Record<string, unknown>
 }

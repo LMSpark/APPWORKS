@@ -9,7 +9,7 @@ import type { SparkNodeProps, SparkOptionFieldProps } from '../../../../shared-t
 /** 多选字段值数组；每一项是最终写入业务字段的候选值。 */
 export type MultiValue = Array<string | number | boolean>
 
-/** RMulti Select Props 的属性契约。 */
+/** 绑定多个选项值，可折叠已选标签并限制露出的标签数量。 */
 export type RMultiSelectProps = SparkNodeProps & SparkOptionFieldProps<MultiValue> & {
   /** 选中项较多时是否折叠标签。 */
     collapseTags?: boolean

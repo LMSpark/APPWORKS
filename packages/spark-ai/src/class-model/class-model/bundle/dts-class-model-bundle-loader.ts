@@ -1,8 +1,8 @@
 /**
  * @module @spark-appworks/spark-ai:class-model/class-model/bundle/dts-class-model-bundle-loader
- * 职责：维护 DTS DtsTypeDeclarationModel 知识链路中的 dts-class-model-bundle-loader 能力，围绕 DtsClassModelBundleLoaderOptions、DtsClassModelBundleLoader 提供声明投影、协议读取、知识查询或运行时适配。
- * 边界：只服务 .d.ts => JSON => guide 的知识索引链路，不直接执行业务页面逻辑。
- * AI用途：当需要判断 DtsTypeDeclarationModel 在 class-model/class-model/dts-class-model-bundle-loader 这一段如何生成、加载或投影时，用本模块定位职责。
+ * 职责：根据清单定位并校验分片，按模型引用加载所需声明。
+ * 边界：从当前清单解析相对地址，不把内部声明放入公开索引。
+ * AI用途：排查模型查找、分片摘要或递归引用加载失败。
  */
 import {parseModelJsonSchemaRef} from '../schema/model-json-schema-ref'
 import type { JsonSchema } from '@spark-appworks/spark-json-document'
@@ -34,7 +34,7 @@ import {
 import { createRuntimeApiMetadataFromSurface } from '../dts-surface-to-runtime-api'
 import type { AiRuntimeApiMetadataJson } from '../../metadata'
 
-/** Dts Class Model Bundle Loader Options 的调用配置。 */
+/** 从清单地址解析模型分片，可注入 JSON 读取函数。 */
 export type DtsClassModelBundleLoaderOptions = Readonly<{
   /** bundle manifest.json 的 URL，loader 从此文件发现所有 shard 路径。 */
   manifestUrl: string
@@ -73,7 +73,7 @@ export class DtsClassModelBundleLoader {
     this.fetchJson = options.fetchJson ?? defaultFetchJson
   }
 
-    /** 执行 init 操作。 */
+    /** 读取或复用模型清单，具体声明分片在后续查询时装载。 */
 public async init(): Promise<DtsClassModelBundleManifest> {
     return await this.loadManifest()
   }
@@ -93,7 +93,7 @@ public async reload(): Promise<DtsClassModelBundleManifest> {
     return await this.loadManifest()
   }
 
-    /** ensure Class Name 名称。 */
+    /** 按公开模型名定位清单分片并返回声明，名称缺失或分片不含该模型时抛错。 */
 public async ensureClassName(className: string): Promise<DtsTypeDeclarationModel> {
     const generation = this.generation
     const cached = this.loadedModels.get(className)
@@ -112,7 +112,7 @@ public async ensureClassName(className: string): Promise<DtsTypeDeclarationModel
     return model
   }
 
-    /** ensure Source Path 路径。 */
+    /** 按清单中的源码路径装载分片，合并并发读取，失败后允许重试。 */
 public async ensureSourcePath(sourcePath: string): Promise<DtsFileProjectionDocument> {
     const existing = this.filePromises.get(sourcePath)
     if (existing !== undefined) return await existing
@@ -158,12 +158,14 @@ public async ensureSourcePath(sourcePath: string): Promise<DtsFileProjectionDocu
     return projection
   }
 
-    /** 执行 ensure Reachable Closure 操作。 */
+    /** 从根模型广度优先装载可达声明并按首次访问顺序返回名称，刷新后拒收旧请求。 */
   public async ensureReachableClosure(rootClassName: string): Promise<readonly string[]> {
     const generation = this.generation
     await this.ensureClassName(rootClassName)
     this.assertCurrent(generation)
     const manifest = await this.loadManifest()
+    // 本次遍历使用同一版公开索引，保持清单中的原始匹配顺序。
+    const classNames = Object.keys(manifest.classIndex)
     const visited = new Set<string>()
     const reachable: string[] = []
     const queue = [rootClassName]
@@ -174,7 +176,7 @@ public async ensureSourcePath(sourcePath: string): Promise<DtsFileProjectionDocu
       reachable.push(className)
       const model = await this.ensureClassName(className)
       this.assertCurrent(generation)
-      for (const linked of listLinkedClassNames(manifest, model, this.shardModels.get(model))) {
+      for (const linked of listLinkedClassNames({ manifest, classNames, local: this.shardModels.get(model) }, model)) {
         if (!visited.has(linked)) queue.push(linked)
       }
     }
@@ -213,7 +215,7 @@ public async ensureSourcePath(sourcePath: string): Promise<DtsFileProjectionDocu
     return createRuntimeApiMetadataFromSurface(this.buildLoadedSurface(), rootClassName)
   }
 
-    /** 执行 build Loaded Surface 操作。 */
+    /** 用当前已装载的模型和源码索引构造投影文档，不发起分片读取。 */
 public buildLoadedSurface(configPath = ''): DtsClassModelSurfaceDocument {
     const models: Record<string, DtsTypeDeclarationModel> = {}
     for (const [className, model] of this.loadedModels.entries()) models[className] = model
@@ -253,17 +255,20 @@ public buildLoadedSurface(configPath = ''): DtsClassModelSurfaceDocument {
   }
 }
 
-type SchemaSource = Readonly<{manifest: DtsClassModelBundleManifest; local: DtsFileProjectionDocument['models'] | undefined}>
+type SchemaSource = Readonly<{
+  manifest: DtsClassModelBundleManifest
+  classNames: readonly string[]
+  local: DtsFileProjectionDocument['models'] | undefined
+}>
 
-function listLinkedClassNames(manifest: DtsClassModelBundleManifest, model: DtsTypeDeclarationModel, local: SchemaSource['local']): readonly string[] {
-  const source = {manifest, local}
+function listLinkedClassNames(source: SchemaSource, model: DtsTypeDeclarationModel): readonly string[] {
   const linked = new Set<string>()
   collectFromSchema(source, linked, model.jsonSchema)
   const constructorMeta = declarationConstructor(model)
   if (constructorMeta !== undefined) {
-    collectFromTypeText(manifest, linked, constructorMeta.signatureText)
+    collectFromTypeText(source.classNames, linked, constructorMeta.signatureText)
     for (const parameter of constructorMeta.parameters ?? []) {
-      collectFromDtsType(manifest, linked, parameter.type)
+      collectFromDtsType(source, linked, parameter.type)
     }
     if (constructorMeta.paramsSchema !== undefined) {
       for (const schema of Object.values(constructorMeta.paramsSchema.properties ?? {})) {
@@ -273,11 +278,11 @@ function listLinkedClassNames(manifest: DtsClassModelBundleManifest, model: DtsT
   }
   for (const attribute of declarationAttributes(model)) collectFromSchema(source, linked, attribute.schema ?? true)
   for (const method of declarationMethods(model)) {
-    collectFromTypeText(manifest, linked, method.signatureText)
+    collectFromTypeText(source.classNames, linked, method.signatureText)
     for (const parameter of method.parameters ?? []) {
-      collectFromDtsType(manifest, linked, parameter.type)
+      collectFromDtsType(source, linked, parameter.type)
     }
-    collectFromDtsType(manifest, linked, resolveMethodReturnType(method))
+    collectFromDtsType(source, linked, resolveMethodReturnType(method))
     collectFromSchema(source, linked, method.returnSchema)
     if (method.paramsSchema !== undefined) {
       for (const schema of Object.values(method.paramsSchema.properties ?? {})) {
@@ -382,27 +387,27 @@ function componentEntryMatchesQuery(
 }
 
 function collectFromDtsType(
-  manifest: DtsClassModelBundleManifest,
+  source: SchemaSource,
   linked: Set<string>,
   typeMeta: DtsTypeMeta | undefined,
 ): void {
   visitDtsTypeMeta(typeMeta, (node) => {
     if (node.type !== 'reference' || node.refersToTypeParameter === true) return
-    if (manifest.classIndex[node.name] !== undefined) {
+    if (source.manifest.classIndex[node.name] !== undefined) {
       linked.add(node.name)
       return
     }
-    collectFromTypeText(manifest, linked, node.name)
+    collectFromTypeText(source.classNames, linked, node.name)
   })
 }
 
 function collectFromTypeText(
-  manifest: DtsClassModelBundleManifest,
+  classNames: readonly string[],
   linked: Set<string>,
   typeText: string | undefined,
 ): void {
   if (typeText === undefined) return
-  for (const className of Object.keys(manifest.classIndex)) {
+  for (const className of classNames) {
     if (containsTypeReference(typeText, className)) linked.add(className)
   }
 }
@@ -418,7 +423,7 @@ function collectFromSchema(
     if (name && (Object.hasOwn(source.manifest.classIndex, name)
       || (schema.$ref.startsWith('#') && source.local && Object.hasOwn(source.local, name)))) linked.add(name)
   }
-  if (typeof schema.title === 'string') collectFromTypeText(source.manifest, linked, schema.title)
+  if (typeof schema.title === 'string') collectFromTypeText(source.classNames, linked, schema.title)
   if (schema.items !== undefined) collectFromSchema(source, linked, schema.items)
   if (schema.additionalProperties !== undefined) collectFromSchema(source, linked, schema.additionalProperties)
   for (const child of schema.prefixItems ?? []) collectFromSchema(source, linked, child)

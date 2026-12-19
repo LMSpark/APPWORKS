@@ -330,21 +330,21 @@ export type TableSemanticMetadata = {
 
 /** 字段可见性枚举 */
 export enum FieldVisibility {
-    /** Visible 字段。 */
+    /** 字段可按本次查询结果正常显示，写入许可另行核对。 */
 Visible = 'visible',
-    /** Masked 字段。 */
+    /** 仅展示按授权处理过的脱敏值，不能据此读取原文。 */
 Masked = 'masked',
-    /** Hidden 字段。 */
+    /** 当前字段不应展示，也不能将原值作为回退内容。 */
 Hidden = 'hidden'
 }
 
 /** 组件级别枚举 */
 export enum ComponentLevel {
-    /** Model 字段。 */
+    /** 以整个模型为对象的组件层级。 */
 Model = 'model',
-    /** Instance 字段。 */
+    /** 针对一次组件实例的配置层级。 */
 Instance = 'instance',
-    /** Field 字段。 */
+    /** 针对模型中具体字段的组件层级。 */
 Field = 'field'
 }
 

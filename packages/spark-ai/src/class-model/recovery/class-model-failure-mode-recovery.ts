@@ -16,7 +16,7 @@ import type {
   AiRuntimeApiMetadataJson,
 } from '../metadata'
 
-/** Class Model Failure Mode Recovery Command 的命令参数。 */
+/** 从失败调用的错误码、消息和可选模块实例标识推导恢复建议。 */
 export type ClassModelFailureModeRecoveryCommand = Readonly<{
   /** 触发恢复的动作调用返回结果，code 用于匹配 failureMode.code，msg 用于 when 条件文本匹配 */
   callResult: Readonly<{
@@ -27,7 +27,7 @@ export type ClassModelFailureModeRecoveryCommand = Readonly<{
   moduleInstanceId?: string
 }>
 
-/** Class Model Failure Mode Recovery Context 的运行上下文。 */
+/** 关联模型、动作名称和已声明的失败情形，供匹配恢复规则。 */
 export type ClassModelFailureModeRecoveryContext = Readonly<{
   /** API 对象的 kind 标识，用于定位失败动作所属的 ClassModel API 类别 */
   kind: string

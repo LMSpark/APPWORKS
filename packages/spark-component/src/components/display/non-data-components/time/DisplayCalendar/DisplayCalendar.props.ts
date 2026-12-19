@@ -6,7 +6,7 @@
  */
 import type { SparkNodeProps } from '../../../../shared-types'
 
-/** RDisplay Calendar Props 的属性契约。 */
+/** 为日历指定当前日期，可用两个日期限定展示区间。 */
 export type RDisplayCalendarProps = SparkNodeProps & {
   /** 当前日期 */
     value?: Date

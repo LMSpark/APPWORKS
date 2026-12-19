@@ -31,31 +31,31 @@ import type {
 export enum DataMember {
   /** 原生绑定值：有 dataField 时为字段值，无 dataField 时为选中主键数组；不使用 DataView.value 的字符串序列化。 */
   Value = 'value',
-    /** Rows 字段。 */
+    /** 当前视图已装载的数据行，分页时只代表当前结果页。 */
 Rows = 'rows',
-    /** Columns 字段。 */
+    /** 当前视图提供的列定义，供组件解析字段信息。 */
 Columns = 'columns',
-    /** Current Row 字段。 */
+    /** 作为当前取值指针的记录，独立于选中行集合。 */
 CurrentRow = 'currentRow',
-    /** Selected Rows 字段。 */
+    /** 当前选择的行记录集合，区别于主键数组和当前行。 */
 SelectedRows = 'selectedRows',
-    /** Aggregate Result 结果。 */
+    /** 本次查询范围的聚合结果，不能按当前分页行自行代算。 */
 AggregateResult = 'aggregateResult',
-    /** Selection Aggregate Result 结果。 */
+    /** 选中记录范围的聚合结果，区别于整个查询范围的汇总。 */
 SelectionAggregateResult = 'selectionAggregateResult',
-    /** Total 字段。 */
+    /** 本次查询返回的记录总数，分页时可大于已装载行数。 */
 Total = 'total',
-    /** Page 字段。 */
+    /** 当前视图查询使用的页码。 */
 Page = 'page',
-    /** Page Size 大小。 */
+    /** 每页请求的记录条数。 */
 PageSize = 'pageSize',
-    /** Request State 状态。 */
+    /** 当前视图查询所在的请求阶段，供展示准备、装载和失败等状态。 */
 RequestState = 'requestState',
-    /** Mutating 字段。 */
+    /** 视图当前是否正在执行数据变更。 */
 Mutating = 'mutating',
-    /** Loading Error 错误信息。 */
+    /** 装载数据时产生的错误，用于区分读取失败和正常空结果。 */
 LoadingError = 'loadingError',
-    /** Mutating Error 错误信息。 */
+    /** 执行数据变更时记录的错误，独立于查询装载错误。 */
 MutatingError = 'mutatingError',
 }
 
@@ -79,7 +79,7 @@ export type DataViewMemberDescriptor = DataViewKeyDescriptor & {
     /** Optional business field/path inside object-shaped members. */
     dataField?: string}
 
-/** Data View Member Input 的输入数据。 */
+/** 组合视图键、数据成员和可选字段名，供解析组件所绑定的具体数据。 */
 export type DataViewMemberInput = {
     /** DataView 定位键。 */
 dataViewKey: string | undefined
@@ -318,7 +318,7 @@ kind: 'value'
 value: DataViewMemberValue
     /** 来源对象。 */
 source: DataSource
-    /** descriptor 字段。 */
+    /** 解析后的视图身份与成员定位信息，供本次绑定取值。 */
 descriptor: DataViewMemberDescriptor}
 
 export function resolveDataViewMemberBinding(
@@ -351,15 +351,15 @@ export type DataViewKeyDiagnosticStatus =
   | 'missing-table'
   | 'missing-view'
 
-/** Data View Key Diagnostic 的诊断信息。 */
+/** 保留原始视图键和解析状态，返回可用的视图描述或失败原因。 */
 export type DataViewKeyDiagnostic = {
-    /** ok 字段。 */
+    /** 原视图键是否通过解析和定位检查。 */
 ok: boolean
     /** 当前状态。 */
 status: DataViewKeyDiagnosticStatus
-    /** raw Key 键。 */
+    /** 调用方提供的视图键，保留用于错误定位。 */
 rawKey: string
-    /** descriptor 字段。 */
+    /** 解析得到的视图身份，无法解析时为空。 */
 descriptor: DataViewKeyDescriptor | null
     /** 用户可读消息。 */
 message: string}
@@ -374,15 +374,15 @@ export type DataViewMemberDiagnosticStatus =
   | 'unsupported-data-field'
   | 'value-unavailable'
 
-/** Data View Member Diagnostic 的诊断信息。 */
+/** 报告视图成员绑定的解析结果，关联原始键、成员描述和诊断信息。 */
 export type DataViewMemberDiagnostic = {
-    /** ok 字段。 */
+    /** 视图键和成员组合是否符合绑定要求。 */
 ok: boolean
     /** 当前状态。 */
 status: DataViewMemberDiagnosticStatus
-    /** raw Key 键。 */
+    /** 本次成员诊断对应的原视图键。 */
 rawKey: string
-    /** descriptor 字段。 */
+    /** 成员绑定的解析结果，无法确定时为空。 */
 descriptor: DataViewMemberDescriptor | null
     /** 用户可读消息。 */
 message: string}

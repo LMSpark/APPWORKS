@@ -11,7 +11,7 @@ import {classModelKnowledgeWorkerUrl, getDtsClassModelManifestUrl} from '@/servi
 
 /** 一段可读文档：JSDoc 原文优先，其次摘要。 */
 type ClassModelDoc = {
-  /** JSDoc 原文。 */
+  /** 从当前声明读取的完整说明原文，供工作流设计器展示成员用法。 */
   jsdoc: string
   /** 摘要。 */
   summary: string

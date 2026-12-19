@@ -97,7 +97,7 @@ function resolveRemoteSource(source: string): { url: string } {
   return { url: source }
 }
 
-/** Use Navigation Options 的调用配置。 */
+/** 配置跨应用跳转、请求头读取和导航命令注册表。 */
 type UseNavigationOptions = {
   /** 跨应用导航回调：检测到 @app:projectId/path 格式时调用，由调用方实现项目切换逻辑 */
   onCrossAppNavigate?: (projectId: string, path: string) => Promise<void>

@@ -19,7 +19,7 @@ export type DropdownItem = {
   /** 图标名称 */
   icon?: string}
 
-/** RDropdown Props 的属性契约。 */
+/** 指定下拉命令项、触发方式与收起时机，选择后通知命令处理方。 */
 export type RDropdownProps = SparkNodeProps & SparkFloatingLayerProps & {
   /** 菜单项列表 */
     items?: DropdownItem[]

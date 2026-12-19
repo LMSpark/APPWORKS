@@ -21,7 +21,7 @@ export type TourStep = {
   /** 是否显示箭头 */
   showArrow?: boolean}
 
-/** RTour Props 的属性契约。 */
+/** 按步骤组织操作引导，控制开启状态、遮罩、定位和滚动行为。 */
 export type RTourProps = SparkNodeProps & {
   /** 步骤配置列表 */
     steps?: TourStep[]

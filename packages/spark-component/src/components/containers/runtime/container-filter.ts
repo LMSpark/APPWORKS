@@ -42,14 +42,14 @@ type FilterPanelDataView = {
 readonly rows: ReadonlyArray<Record<string, unknown>>
     /** 列定义集合。 */
 readonly columns?: readonly unknown[]
-    /** filter Expression 字段。 */
+    /** 筛选面板当前使用的视图过滤表达式。 */
 readonly filterExpression?: DataViewFilterTree | undefined
-    /** data Table 字段。 */
+    /** 视图所属数据表，提供字段配置及类型来源。 */
 readonly dataTable?: {
     readonly api?: { readonly list?: unknown } | undefined
     readonly resourceType?: string | undefined
   } | null | undefined
-    /** get Column 回调。 */
+    /** 按字段名查找筛选条件使用的列定义。 */
 getColumn?: (field: string) => unknown
   /** 由 DataView 同步过滤并按数据来源决定本地执行或远端刷新。 */
   setFilter(expr: DataViewFilterTree | undefined): Promise<void>
@@ -427,7 +427,7 @@ async function applyFilterSafely(params: ApplyFilterSafelyOptions): Promise<stri
 // § useFilterPanel
 // ============================================================
 
-/** Use Filter Panel Options 的调用配置。 */
+/** 把筛选子项和初值关联到目标视图，控制自动查询及搜索时是否回到第一页。 */
 type UseFilterPanelOptions = {
   /** 已声明筛选输入首次建立时的值。 */
   initialValues?: () => Readonly<Record<string, DataViewFilterJsonValue>> | undefined

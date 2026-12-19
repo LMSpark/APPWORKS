@@ -46,20 +46,20 @@ function confirmationChoice(choice: unknown): boolean {
 
 /** 可选的外部 UI 服务注入（测试或宿主覆盖用） */
 export type PageServiceOverrides = {
-    /** message Service 回调。 */
+    /** 按消息类型调用的宿主提示实现。 */
 messageService?: {
     success: (msg: string) => void
     warning: (msg: string) => void
     error: (msg: string) => void
     info: (msg: string) => void
   } | undefined
-    /** confirm Service 回调。 */
+    /** 宿主提供的确认、输入和警告弹窗服务。 */
 confirmService?: {
     confirm: (msg: string, title?: string) => Promise<unknown>
     alert: (msg: string, title?: string) => Promise<unknown>
     prompt?: (msg: string, title?: string) => Promise<string | null>
   } | undefined
-    /** page Service 字段。 */
+    /** 合并到页面默认服务中的宿主扩展。 */
 pageService?: Partial<PageServiceCapability> | undefined}
 
 function mapFile(file: File): PageSelectedFile {

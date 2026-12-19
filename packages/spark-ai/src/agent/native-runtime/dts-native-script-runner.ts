@@ -13,7 +13,7 @@ import { executeModuleScript } from './native-script-sandbox'
 import { createAiApiScriptContext } from './native-script-context'
 import { createNativePathContext } from './native-runtime-shared'
 
-/** Dts Native Script Run Command 的命令参数。 */
+/** 从声明清单定位根模型，使用给定实例和宿主上下文运行脚本。 */
 export type DtsNativeScriptRunCommand<TInstance = unknown> = Readonly<{
   /** 脚本执行时 this 绑定的业务根实例；DTS 模型中 rootClassName 对应的运行时对象 */
   instance: TInstance

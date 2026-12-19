@@ -11,7 +11,7 @@ export type CascaderPath = Array<string | number | boolean>
 /** 级联字段的绑定值，单选为一条路径，多选为多条路径的数组。 */
 export type CascaderValue = CascaderPath | CascaderPath[]
 
-/** RCascader Props 的属性契约。 */
+/** 为级联选择提供分层选项，并指定返回完整路径还是所选项的值。 */
 export type RCascaderProps = SparkNodeProps & SparkHierarchicalOptionFieldProps<CascaderValue> & {
   /** 选中结果是否保留完整路径。 */
     emitPath?: boolean}

@@ -16,7 +16,7 @@ export class SnapshotHistory<T> {
   private readonly _snapshots: T[] = []
   private _cursor = -1
 
-    /** 创建 Snapshot History 实例。 */
+    /** 设置历史记录容量，缺省、负数或非整数时采用 50 条。 */
 constructor(private readonly _limit = 50) {
     if (!Number.isInteger(_limit) || _limit < 0) {
       this._limit = 50

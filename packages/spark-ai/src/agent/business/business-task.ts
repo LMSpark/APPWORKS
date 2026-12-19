@@ -79,7 +79,7 @@ export class AiAgentTask<TInput extends JsonParams = JsonParams> {
     /** 目标对象。 */
 public readonly target: AiAgentTarget
 
-    /** 创建 Ai Agent Task 实例。 */
+    /** 保存任务类型、规范化输入和编排方案，从作用域确定业务目标供组装聊天请求。 */
 public constructor(
     public readonly kindID: string,
     public readonly normalizedInput: TInput,

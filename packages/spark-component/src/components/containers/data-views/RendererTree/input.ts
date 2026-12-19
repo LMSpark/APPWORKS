@@ -11,18 +11,18 @@ import type { RToolbarProps } from '../../layout/action/RendererToolbar/Renderer
 import { useContainerToolbar } from '../../runtime/container-ui'
 import { type SparkNode, getSparkNodeChildren } from '@spark-appworks/spark-data'
 
-/** Renderer Tree Input Props 的属性契约。 */
+/** 将树组件的子节点、工具栏、行操作和编辑器归集为可选输入。 */
 type RendererTreeInputProps = {
     /** 子节点集合。 */
 children?: SparkNode['children'] | undefined
-    /** toolbar 字段。 */
+    /** 树容器的公共工具条配置，控制整棵树可见的工具。 */
 toolbar?: RToolbarProps | undefined
-    /** actions 字段。 */
+    /** 节点操作区的工具条配置，决定每个树节点提供的动作。 */
 actions?: RToolbarProps | undefined
-    /** editor 字段。 */
+    /** 节点编辑区的内容、位置和宽度配置。 */
 editor?: REditorProps | undefined}
 
-/** Renderer Tree Input Options 的调用配置。 */
+/** 传入树组件声明，供解析子节点和工具栏等交互配置。 */
 type RendererTreeInputOptions = {
     /** 组件属性集合。 */
 props: RendererTreeInputProps}

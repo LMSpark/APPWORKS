@@ -1,8 +1,8 @@
 /**
  * @module @spark-appworks/spark-component:components/fields/context/useFieldPermission
- * 职责：维护 @spark-appworks/spark-component 中 components/fields/context/useFieldPermission 的字段权限投影。
- * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
- * AI用途：需要定位 components/fields/context/useFieldPermission 的声明、导出和使用边界时，从本模块开始。
+ * 职责：解析当前行字段的可见与可编辑状态，连接绑定值的读取、转换和写回。
+ * 边界：只消费视图给出的访问结果，业务只读设置可进一步限制编辑。
+ * AI用途：检查字段被隐藏、只读或无法写回的具体条件。
  */
 import { computed, getCurrentInstance, shallowRef, watch } from 'vue'
 import { useFormDisabled } from 'element-plus'
@@ -21,16 +21,16 @@ import { writeDataViewEditingMember, writeDataViewEditingValue } from './dataVie
 import type { FieldComposableProps } from './field-composable-props'
 import { resolveReadableDisplayFallback } from './field-display-fallback'
 
-/** Field Permission Props 的属性契约。 */
+/** 指定字段绑定、受控值和只读要求，可列出用于回退显示的字段。 */
 export type FieldPermissionProps<TValue> = FieldComposableProps<Omit<Pick<SparkFieldSemanticProps, 'field' | 'dataViewKey' | 'dataMember' | 'dataField' | 'label' | 'modelValue' | 'value' | 'readonly' | 'editOnDblclick'>, 'modelValue' | 'value'>> & {
-    /** model Value 字段。 */
+    /** 外部显式传入的绑定值，已提供有效值时优先用于当前字段。 */
 modelValue?: TValue | undefined
         /** 当前值。 */
 value?: TValue | undefined
     /** 有序只读呈现回退字段，由本次绑定 DataView 对每个字段单独授权。 */
 displayFallbackFields?: string[] | undefined}
 
-/** Use Field Permission Options 的调用配置。 */
+/** 结合当前行绑定与字段属性解析可见性和编辑状态，并配置读写值的转换方式。 */
 type UseFieldPermissionOptions<TValue> = {
   /** 选项字段共享的值绑定上下文。 */
   binding?: ReturnType<typeof useActiveFieldRow>
@@ -38,9 +38,9 @@ type UseFieldPermissionOptions<TValue> = {
 props: FieldPermissionProps<TValue>
     /** 类型标识。 */
 type: string
-    /** fallback Value 字段。 */
+    /** 未取得可用成员值时采用的控件初始值，不代表允许读取原字段。 */
 fallbackValue: TValue
-    /** format Display 回调。 */
+    /** 将可展示的字段值转换为用户看到的文本。 */
 formatDisplay?: (value: unknown) => string
   /**
    * 运行时类型校正函数。

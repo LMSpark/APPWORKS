@@ -6,7 +6,7 @@
  */
 import type { SparkNodeProps } from '../../../../shared-types'
 
-/** RBreadcrumb Props 的属性契约。 */
+/** 指定面包屑路径各级之间使用的文字或图标分隔符。 */
 export type RBreadcrumbProps = SparkNodeProps & {
   /** 分隔符文本，例如 `/` 或 `>` */
     separator?: string

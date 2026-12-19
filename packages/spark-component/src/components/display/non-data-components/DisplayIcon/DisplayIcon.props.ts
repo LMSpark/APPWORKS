@@ -6,7 +6,7 @@
  */
 import type { SparkNodeProps } from '../../../shared-types'
 
-/** RDisplay Icon Props 的属性契约。 */
+/** 指定要展示的图标、备用图标、尺寸和颜色。 */
 export type RDisplayIconProps = SparkNodeProps & {
   /** 图标名称：Element Plus 图标名或历史导航图标类名；非标识符名称（如 emoji）按文本显示。 */
     icon?: string

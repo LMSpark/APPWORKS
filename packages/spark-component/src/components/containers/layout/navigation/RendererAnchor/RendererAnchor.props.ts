@@ -6,7 +6,7 @@
  */
 import type { SparkNodeProps } from '../../../../shared-types'
 
-/** RAnchor Props 的属性契约。 */
+/** 设置页内锚点的滚动容器、定位偏移、方向和当前位置标记。 */
 export type RAnchorProps = SparkNodeProps & {
   /** 滚动容器选择器 */
     container?: string

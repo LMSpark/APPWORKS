@@ -102,7 +102,7 @@ type AiAgentToolLoopInput<TInput extends JsonParams = JsonParams> = Readonly<{
 export class AiAgentToolLoopRunner {
   private readonly toolCallExecutor = new AiAgentToolCallExecutor()
 
-    /** 创建 Ai Agent Tool Loop Runner 实例。 */
+    /** 绑定模型轮次回调和可选的工具轮数上限，实际轮次在运行时开始。 */
 public constructor(
     private readonly callbacks: AiAgentTurnCallbacks,
     private readonly maxToolRounds: number | undefined,

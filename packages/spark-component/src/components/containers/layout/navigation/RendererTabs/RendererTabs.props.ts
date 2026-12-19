@@ -7,13 +7,13 @@
 import type { LayoutDataContextProps } from '../../../runtime/layout-data-context'
 import type { RToolbarProps } from '../../action/RendererToolbar/RendererToolbar.types'
 
-/** Tabs Click Event 的事件载荷。 */
+/** 记录点击的标签页名称，允许携带组件传出的附加事件字段。 */
 export type TabsClickEvent = {
   /** 当前点击标签页的 paneName */
   paneName?: string | number
   [key: string]: unknown}
 
-/** RTabs Props 的属性契约。 */
+/** 按绑定值选择标签页，配置工具栏位置并分别处理点击和切换。 */
 export type RTabsProps = LayoutDataContextProps & {
   /** 结构化工具栏 */
     toolbar?: RToolbarProps

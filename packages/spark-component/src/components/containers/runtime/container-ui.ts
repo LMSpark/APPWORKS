@@ -57,7 +57,7 @@ export function useContainerModuleContext(
 /** 工具栏位置枚举。 */
 export type ToolbarPosition = 'top' | 'bottom' | 'left' | 'right'
 
-/** Use Container Toolbar Options 的调用配置。 */
+/** 从工具栏声明解析布局，可指定默认样式类和摆放位置。 */
 type UseContainerToolbarOptions = {
   /** 标准工具栏完整属性；不能只传 children 而丢失尾区、绑定或布局。 */
   toolbarNode: MaybeRefOrGetter<RToolbarProps | null | undefined>

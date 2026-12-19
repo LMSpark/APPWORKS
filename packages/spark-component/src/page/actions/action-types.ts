@@ -85,9 +85,9 @@ export type ActionFormApi = {
 export type ActionExecutionScope = {
     /** 当前行数据。 */
 row?: DataRow
-    /** index 字段。 */
+    /** 本次操作关联的行位置，不能代替原查询的主键。 */
 index?: number
-    /** form Api 字段。 */
+    /** 当前表单提供的校验和操作能力。 */
 formApi?: ActionFormApi}
 
 // ── ActionDescriptor 联合类型（判别联合，14 种动作） ──────────────────────
@@ -162,7 +162,7 @@ type ActionDescriptorBase = {
 
 /** 展示一条消息通知（不阻塞，立即返回）。 */
 export type ShowMessageAction = ActionDescriptorBase & {
-    /** action 字段。 */
+    /** 选择消息提示动作，向使用者显示配置的文案。 */
 action: 'show-message'
     /** 消息文案（不支持插值） */
     message: string
@@ -171,7 +171,7 @@ action: 'show-message'
 
 /** 展示确认对话框（阻塞，等待用户选择后执行对应分支）。 */
 export type ShowConfirmAction = ActionDescriptorBase & {
-    /** action 字段。 */
+    /** 选择确认动作，等待使用者作出决定。 */
 action: 'confirm'
     /** 确认对话框正文 */
     message: string
@@ -186,7 +186,7 @@ action: 'confirm'
 
 /** 展示 Alert 对话框（只有"确认"按钮，阻塞）。 */
 export type ShowAlertAction = ActionDescriptorBase & {
-    /** action 字段。 */
+    /** 选择提示框动作，显示需确认的通知。 */
 action: 'alert'
         /** 用户可读消息。 */
 message: string
@@ -195,7 +195,7 @@ title?: string}
 
 /** 路由跳转（通过 RouterLike 接口，不直接依赖 vue-router）。 */
 export type NavigateAction = ActionDescriptorBase & {
-    /** action 字段。 */
+    /** 选择导航动作，交给当前页的导航能力执行。 */
 action: 'navigate'
     /**
      * 目标路径。动态路径以事件首参为行，显式空值拒绝跳转。无参数时依次使用宿主行和当前行。
@@ -207,7 +207,7 @@ action: 'navigate'
 
 /** 发射自定义事件，触发容器（如 Drawer/Dialog）打开指定目标。 */
 export type OpenAction = ActionDescriptorBase & {
-    /** action 字段。 */
+    /** 选择打开目标的动作，目标由本次配置提供。 */
 action: 'open'
     /** 容器标识，由容器的 `name` prop 匹配 */
     target: string}
@@ -219,7 +219,7 @@ action: 'open'
  * 与 patch 的区别：不带 ActionUiDecorator，语义上是"配置驱动的字段赋值"。
  */
 export type SetFieldAction = ActionDescriptorBase & {
-    /** action 字段。 */
+    /** 选择字段赋值动作，按绑定定位目标字段。 */
 action: 'set-field'
     /** 可选 DataViewKey，省略时使用容器作用域 DataView 的 currentRow */
     dataViewKey?: string
@@ -250,7 +250,7 @@ export type ActionPromptConfig = {
 
 /** 追加新行动作。 */
 export type AppendRowAction = ActionDescriptorBase & ActionUiDecorator & {
-    /** action 字段。 */
+    /** 选择追加行的动作，向目标视图添加记录。 */
 action: 'append-row'
     /** 目标 DataViewKey；省略时使用容器作用域 DataView */
     dataViewKey?: string
@@ -269,24 +269,24 @@ action: 'append-row'
 
 /** 删除行动作（支持单行/当前行/选中行批量）。 */
 export type DeleteAction = ActionDescriptorBase & ActionUiDecorator & {
-    /** action 字段。 */
+    /** 选择删除动作，按本次行定位处理目标。 */
 action: 'delete'
     /** 删除目标：`scope`=行内当前行，`current`=视图 currentRow，`selected`=批量删除 */
     target: ActionRowTarget
         /** DataView 定位键。 */
 dataViewKey?: string
-        /** id Field 字段。 */
+        /** 删除动作使用的标识字段名，仍须核对目标行。 */
 idField?: string}
 
 /** 更新行字段动作（支持静态 patch、单字段赋值、Prompt 输入三种模式）。 */
 export type PatchAction = ActionDescriptorBase & ActionUiDecorator & {
-    /** action 字段。 */
+    /** 选择局部更新动作，只修改提供的字段。 */
 action: 'patch'
         /** 目标对象。 */
 target: ActionRowTarget
         /** DataView 定位键。 */
 dataViewKey?: string
-        /** id Field 字段。 */
+        /** 局部更新时用于定位目标记录的标识字段名。 */
 idField?: string
     /** 静态 patch 对象（多字段批量赋值，与 field/value 互斥） */
     patch?: Record<string, unknown>
@@ -299,13 +299,13 @@ idField?: string
 
 /** 移动树节点动作（要求 DataView 是树视图并实现 moveTreeNode API）。 */
 export type MoveAction = ActionDescriptorBase & ActionUiDecorator & {
-    /** action 字段。 */
+    /** 选择移动动作，按配置调整目标节点位置。 */
 action: 'move'
     /** 移动目标：`scope`=行内当前行，`current`=视图 currentRow */
     target: 'scope' | 'current'
         /** DataView 定位键。 */
 dataViewKey?: string
-        /** id Field 字段。 */
+        /** 移动节点时读取目标标识的字段名。 */
 idField?: string
     /** 静态目标父节点 ID（null 表示移到根节点） */
     newParentId?: string | number | null
@@ -318,7 +318,7 @@ idField?: string
 
 /** 展示行数据消息（适合调试/只读信息场景）。 */
 export type MessageRowAction = ActionDescriptorBase & ActionUiDecorator & {
-    /** action 字段。 */
+    /** 选择行消息动作，按当前行提供提示内容。 */
 action: 'message-row'
         /** 目标对象。 */
 target: 'scope' | 'current'
@@ -333,44 +333,44 @@ dataViewKey?: string
 
 /** 刷新数据视图（重新触发远程加载）。 */
 export type RefreshAction = ActionDescriptorBase & ActionUiDecorator & {
-    /** action 字段。 */
+    /** 选择刷新动作，重新读取目标视图。 */
 action: 'refresh'
         /** DataView 定位键。 */
 dataViewKey?: string}
 
 /** 清空数据视图的所有行（本地操作，不发远程请求）。 */
 export type ClearRowsAction = ActionDescriptorBase & ActionUiDecorator & {
-    /** action 字段。 */
+    /** 选择清空行集合的动作，作用于指定视图。 */
 action: 'clear-rows'
         /** DataView 定位键。 */
 dataViewKey?: string}
 
 /** 提交当前表单（读取 formApi 数据，调用 editRowById 保存）。 */
 export type SubmitCurrentFormAction = ActionDescriptorBase & ActionUiDecorator & {
-    /** action 字段。 */
+    /** 选择当前表单提交动作，使用本次表单上下文。 */
 action: 'submit-current-form'
         /** DataView 定位键。 */
 dataViewKey?: string
-        /** id Field 字段。 */
+        /** 表单提交时用于读取记录标识的字段名。 */
 idField?: string
     /** 表单校验失败时的提示文案 */
     validateMessage?: string}
 
 /** 提交当前 DataSet 范围内的 staged/editing 变更。 */
 export type SaveDataSetAction = ActionDescriptorBase & ActionUiDecorator & {
-    /** action 字段。 */
+    /** 选择数据集保存动作，按指定范围提交变更。 */
 action: 'save-dataset'
 /** 指定本次保存所属的数据场景。 */
 scenarioId: string
-        /** mode 字段。 */
+        /** 传给数据集的变更保存模式，影响本次提交的处理方式。 */
 mode?: DataSetSaveChangesMode
-        /** request Id 标识。 */
+        /** 本次保存使用的请求标识，用于关联原提交与结果。 */
 requestId?: string
-        /** request Id Strategy 字段。 */
+        /** 设为 auto 时由执行器为本次保存生成请求标识。 */
 requestIdStrategy?: 'auto'
-        /** apply Editing Rows 字段。 */
+        /** 指定保存时是否应用编辑中的行。 */
 applyEditingRows?: boolean
-        /** views 字段。 */
+        /** 限定本次保存涉及的视图和行，按选择器逐项定位。 */
 views?: DataSetSaveChangesViewSelector[]}
 
 /** 针对指定视图当前项或全部项撤销未提交编辑，不能撤销已派发请求。 */
@@ -464,7 +464,7 @@ export type ActionExecutionContext = {
  * 通知容器跳过其内置处理（例如内联编辑的行确认）。
  */
 export type ActionExecutionControl = {
-    /** cancel 字段。 */
+    /** 设为 true 时取消当前动作的后续默认处理。 */
 cancel: CancellableControl['cancel']}
 
 /**

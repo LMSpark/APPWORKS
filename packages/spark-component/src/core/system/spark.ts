@@ -29,9 +29,9 @@ import { type SparkNode, normalizeSparkNode, SPARK_NODE_STRUCT_KEYS, nodeId } fr
 
 /** Spark.createSystem() 返回的隔离测试系统 */
 export type SparkSystem = {
-    /** registry 字段。 */
+    /** 按组件类型登记和查找实现的注册表。 */
 registry: ComponentRegistry
-    /** root Context 字段。 */
+    /** 在没有显式上级时提供公共能力的根上下文。 */
 rootContext: CapabilityContext
   /** 在测试系统中创建新的能力上下文；可指定 type 与 id（不指定则自动生成），可选挂载到 parent 上下文（默认 rootContext） */
   createContext(config: Partial<CapabilityContext> & { type: string }, parent?: CapabilityContext): CapabilityContext}

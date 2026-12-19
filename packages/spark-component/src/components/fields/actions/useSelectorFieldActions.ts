@@ -1,8 +1,8 @@
 /**
  * @module @spark-appworks/spark-component:components/fields/actions/useSelectorFieldActions
- * 职责：维护 @spark-appworks/spark-component 中 components/fields/actions/useSelectorFieldActions 的模块能力，围绕 UseSelectorFieldActionsOptions 提供稳定的公开契约。
- * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
- * AI用途：需要定位 components/fields/actions/useSelectorFieldActions 的声明、导出和使用边界时，从本模块开始。
+ * 职责：根据页面实体选择能力和字段编辑状态组织选择器操作。
+ * 边界：候选选择由页面服务执行，操作模式不授予写入权限。
+ * AI用途：核对只读和编辑状态下可选的实体操作。
  */
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
@@ -13,11 +13,11 @@ import type {
 } from '../../internal'
 import { useFieldActionMode } from './useFieldActionMode'
 
-/** Use Selector Field Actions Options 的调用配置。 */
+/** 为选择器操作提供所在页面的服务和当前字段可编辑状态。 */
 type UseSelectorFieldActionsOptions = {
-    /** page Service 字段。 */
+    /** 本次页面为选择器提供的交互服务。 */
 pageService: PageServiceCapability | null
-    /** 是否 is Editable。 */
+    /** 当前字段是否允许写回选择结果。 */
 isEditable: ComputedRef<boolean>}
 
 export function useSelectorFieldActions(options: UseSelectorFieldActionsOptions) {

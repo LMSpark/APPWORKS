@@ -22,66 +22,66 @@ export type DataSetHistoryStorageAdapter = {
 
 /** 用命名空间、数据集名、页面和作用域限定历史快照的存储范围。 */
 export type DataSetHistoryScope = {
-    /** data Set Name 名称。 */
+    /** 未指定独立作用域或页面时用于定位历史记录的数据集名称。 */
 dataSetName?: string
-    /** page Id 标识。 */
+    /** 按页面保存快照时用于区分历史记录的页面标识。 */
 pageId?: string
-    /** scope Id 标识。 */
+    /** 显式指定的历史作用域，优先于页面标识和数据集名称。 */
 scopeId?: string
-    /** namespace 字段。 */
+    /** 隔离不同历史记录集合的存储键前缀。 */
 namespace?: string}
 
 /** 按记录 ID 或版本查找历史快照，指定记录 ID 时优先按该 ID 匹配。 */
 export type DataSetSnapshotSelector = {
-    /** entry Id 标识。 */
+    /** 精确定位一份快照的条目标识，提供时优先于版本号。 */
 entryId?: string
-    /** version 字段。 */
+    /** 未指定条目标识时查找的快照版本。 */
 version?: number}
 
 /** 保存一次数据集元数据及可选来源数据，附带记录 ID、版本、时间和展示摘要。 */
 export type DataSetHistorySnapshot = {
     /** 唯一标识。 */
 id: string
-    /** version 字段。 */
+    /** 生成这份历史记录时的数据集版本。 */
 version: number
     /** 事件时间戳。 */
 timestamp: number
-    /** data Set Name 名称。 */
+    /** 创建快照时的数据集名称。 */
 dataSetName: string
-    /** page Id 标识。 */
+    /** 创建快照时关联的页面标识。 */
 pageId?: string
     /** 展示标签。 */
 label?: string
-    /** summary 字段。 */
+    /** 供历史列表展示的本次变更概述。 */
 summary?: string
-    /** snapshot 字段。 */
+    /** 恢复时用于替换当前配置的数据集元数据。 */
 snapshot: DataSetMetadata
-    /** source Data 字段。 */
+    /** 提交时额外保留的来源资料副本，供回查当次输入。 */
 sourceData?: Record<string, unknown>}
 
-/** Data Set History List Options 的调用配置。 */
+/** 按数据集历史范围读取快照列表，可指定使用的存储适配器。 */
 export type DataSetHistoryListOptions = DataSetHistoryScope & {
-    /** adapter 字段。 */
+    /** 读取历史记录的存储适配器，缺省时尝试浏览器本地存储。 */
 adapter?: DataSetHistoryStorageAdapter | null}
 
-/** Data Set Snapshot Commit Options 的调用配置。 */
+/** 记录快照的版本、时间及来源数据，可指定摘要和历史保留上限。 */
 export type DataSetSnapshotCommitOptions = DataSetHistoryListOptions & {
-    /** max Entries 字段。 */
+    /** 当前历史范围保留的快照条数上限。 */
 maxEntries?: number
         /** 展示标签。 */
 label?: string
-        /** summary 字段。 */
+        /** 本次快照在历史记录中显示的说明。 */
 summary?: string
-        /** source Data 字段。 */
+        /** 随本次快照额外复制的来源信息。 */
 sourceData?: Record<string, unknown>
-        /** version 字段。 */
+        /** 写入本条快照的内容版本号。 */
 version?: number
         /** 事件时间戳。 */
 timestamp?: number}
 
-/** Data Set Commit Snapshot Options 的调用配置。 */
+/** 提交当前数据集快照时控制是否递增版本，并沿用历史范围和存储设置。 */
 export type DataSetCommitSnapshotOptions = Omit<DataSetSnapshotCommitOptions, 'version'> & {
-    /** bump Version 字段。 */
+    /** 提交快照时是否推进内容版本，显式设为 false 保留原版本。 */
 bumpVersion?: boolean}
 
 type DataSetHistoryEnvelope = {

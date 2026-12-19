@@ -1,8 +1,8 @@
 /**
  * @module @spark-appworks/spark-component:components/fields/options/useFieldOptions
- * 职责：维护 @spark-appworks/spark-component 中 components/fields/options/useFieldOptions 的字段选项解析合同。
- * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
- * AI用途：需要定位 components/fields/options/useFieldOptions 的声明、导出和使用边界时，从本模块开始。
+ * 职责：解析字段候选来源、选中值和展示标签，并提供多选与穿梭框所需的转换。
+ * 边界：选项转换和字段编辑分别沿用候选来源与字段权限。
+ * AI用途：检查数值、文本和多值在选择与显示之间的映射。
  */
 import { computed, shallowRef, watch } from 'vue'
 import type { ComputedRef } from 'vue'
@@ -36,7 +36,7 @@ label: string
     /** 是否禁用。 */
 disabled?: boolean}
 
-/** Field Option Props 的属性契约。 */
+/** 配置静态或视图候选项的值、标签、禁用和子项字段，并指定选值的转换规则。 */
 type FieldOptionProps = FieldComposableProps<Pick<
   SparkOptionFieldProps,
   'field' | 'dataViewKey' | 'dataMember' | 'dataField' | 'options'
@@ -67,19 +67,19 @@ type FieldOptionProps = FieldComposableProps<Pick<
 type UseFieldOptionsReturn = {
     /** 调用配置项。 */
 options: ComputedRef<FieldOption[]>
-    /** flat Options 配置项。 */
+    /** 把层级选项展开为按值查找的列表。 */
 flatOptions: ComputedRef<FieldOption[]>
-    /** normalize Option Values 回调。 */
+    /** 将单选或多选值整理为逐项匹配的列表。 */
 normalizeOptionValues: (value: unknown) => Array<string | number | boolean>
-    /** find Option Label 回调。 */
+    /** 查找一个绑定值的显示标签。 */
 findOptionLabel: (value: unknown) => string
-    /** find Option Labels 回调。 */
+    /** 按输入顺序逐项查找显示标签。 */
 findOptionLabels: (value: unknown) => string[]
-    /** format Option Value 回调。 */
+    /** 将选择结果转换为字段展示文本。 */
 formatOptionValue: (value: unknown) => string
-    /** format Cascader Value 回调。 */
+    /** 按层级路径组织级联选择的展示文本。 */
 formatCascaderValue: (value: unknown) => string
-    /** transfer Data 字段。 */
+    /** 按穿梭框需要的键和标签投影的候选数据。 */
 transferData: ComputedRef<FieldTransferOption[]>
   /** 候选加载或解析失败时的原因。 */
   optionError: ComputedRef<string | undefined>
@@ -95,17 +95,17 @@ transferData: ComputedRef<FieldTransferOption[]>
   toSourceValue: (value: unknown) => unknown
 }
 
-/** Use Option Field Options 的调用配置。 */
+/** 结合选项配置和字段权限读取候选值，提供取值转换、空值回退和显示格式化方法。 */
 type UseOptionFieldOptions<TValue> = {
     /** 组件属性集合。 */
 props: FieldOptionProps & FieldPermissionProps<TValue>
     /** 类型标识。 */
 type: string
-    /** fallback Value 字段。 */
+    /** 未取得选项字段值时采用的默认值。 */
 fallbackValue: TValue
-    /** coerce 回调。 */
+    /** 把原始绑定值转换成控件所需类型。 */
 coerce: (rawValue: unknown) => TValue
-    /** format Display 回调。 */
+    /** 结合选项生成当前值的只读文本。 */
 formatDisplay?: (value: unknown, helpers: UseFieldOptionsReturn) => string
   /** 绑定源字段内 JSON 成员；记录选择模式不适用。 */
   member?: () => FieldMemberRef | undefined}

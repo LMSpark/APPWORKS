@@ -242,7 +242,7 @@ export function shardToJsonSchemas(
   return result
 }
 
-/** Project Dts Root Files To Json Schemas Options 的调用配置。 */
+/** 选取参与 JSON Schema 投影的根声明文件，可复用编译宿主。 */
 export type ProjectDtsRootFilesToJsonSchemasOptions = Readonly<{
   /** 仓库根目录绝对路径，用于将 rootFiles 相对路径解析为绝对路径 */
   repoRoot: string

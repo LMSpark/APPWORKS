@@ -25,12 +25,12 @@ export type ApiObjectValidationFinding = Readonly<{
 }>
 
 /**
- * Ai Api Object Metadata Validation Error 的错误信息。
+ * API 对象的元数据未通过检查时，汇集对应模型的全部诊断项，供调用方逐项定位。
  * @property kind 用于选择本项声明所遵循的解释规则。
  * @property findings 逐项列出元数据未满足的约束。
  */
 export class AiApiObjectMetadataValidationError extends Error {
-    /** 创建 Ai Api Object Metadata Validation Error 实例。 */
+    /** 保留未通过检查的 API 标识及全部诊断项，便于定位登记错误。 */
 public constructor(
     public readonly kind: string,
     public readonly findings: readonly ApiObjectValidationFinding[],

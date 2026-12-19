@@ -6,5 +6,5 @@
  */
 import type { SparkButtonOptionFieldProps, SparkNodeProps } from '../../../../shared-types'
 
-/** RRadio Props 的属性契约。 */
+/** 从候选项中单选，将选中的字符串或数值写入绑定字段。 */
 export type RRadioProps = SparkNodeProps & SparkButtonOptionFieldProps<string | number>

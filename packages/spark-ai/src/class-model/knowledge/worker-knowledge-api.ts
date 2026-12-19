@@ -12,7 +12,7 @@ import type {
   ClassModelModelGuideInput,
 } from './class-model-knowledge-service'
 
-/** Class Model Knowledge Worker Init Input 的输入数据。 */
+/** 向知识查询 Worker 传入模型清单地址和根模型，建立查询范围。 */
 export type ClassModelKnowledgeWorkerInitInput = Readonly<{
   /** DtsTypeDeclarationModel bundle 分片 manifest.json。 */
   dtsClassModelManifestUrl: string
@@ -20,7 +20,7 @@ export type ClassModelKnowledgeWorkerInitInput = Readonly<{
   rootClassName: string
 }>
 
-/** Class Model Knowledge Worker Refresh Input 的输入数据。 */
+/** 通知知识查询 Worker 刷新内容，可指定触发刷新的模型。 */
 export type ClassModelKnowledgeWorkerRefreshInput = Readonly<{
   /** 需要增量刷新的类名；省略时从 rootClassName 全量重建。 */
   requestedClassName?: string

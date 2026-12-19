@@ -8,7 +8,7 @@ import type { AiAgentTurnCallbacks } from '../../conversation/transport/transpor
 import type { JsonParams } from '@spark-appworks/spark-json-document'
 import type { AiAgentRegistration } from '../registration-types'
 
-/** Ai Agent Options 的调用配置。 */
+/** 为任务提供模块查询和轮次回调，并可限制工具调用轮数。 */
 export type AiAgentOptions<TInput extends JsonParams = JsonParams> = Readonly<{
   /** 业务注册查找表；host.run() 通过 moduleId 查找对应 AiAgentRegistration，找不到则 throw。 */
   registry: {

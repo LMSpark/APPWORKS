@@ -1,12 +1,12 @@
 /**
  * @module @spark-appworks/spark-component:ai/components/approval/AiToolApprovalCard/AiToolApprovalCard.props
- * 职责：维护 @spark-appworks/spark-component 中 ai/components/AiToolApprovalCard.props 的模块能力，围绕 AiToolApprovalCardProps、AiToolApprovalCardEmits 提供稳定的公开契约。
- * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
- * AI用途：需要定位 ai/components/AiToolApprovalCard.props 的声明、导出和使用边界时，从本模块开始。
+ * 职责：声明单项工具审批所需的请求信息以及允许、拒绝和中止事件。
+ * 边界：事件携带原请求标识，由宿主处理决定。
+ * AI用途：核对哪些操作需要连同原因一起回传。
  */
 import type { ToolApprovalDisplayItem } from '../../../types'
 
-/** Ai Tool Approval Card Props 的属性契约。 */
+/** 向单张审批卡片提供待用户核对的工具调用请求。 */
 export type AiToolApprovalCardProps = Readonly<{
   /** 待审批的工具调用请求，包含工具名、参数摘要和风险描述。 */
   request: ToolApprovalDisplayItem

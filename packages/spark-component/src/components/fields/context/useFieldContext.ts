@@ -1,8 +1,8 @@
 /**
  * @module @spark-appworks/spark-component:components/fields/context/useFieldContext
- * 职责：维护 @spark-appworks/spark-component 中 components/fields/context/useFieldContext 的字段上下文投影。
- * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
- * AI用途：需要定位 components/fields/context/useFieldContext 的声明、导出和使用边界时，从本模块开始。
+ * 职责：组合行权限、字段布局、编辑设置和子节点，形成字段渲染上下文。
+ * 边界：使用传入的可编辑结果和行保存方法。
+ * AI用途：追踪列标题、编辑行及单元格行为所用的输入。
  */
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
@@ -13,7 +13,7 @@ import type { SparkFieldSemanticProps, SparkNodeProps } from '../../shared-types
 import type { SparkNode } from '@spark-appworks/spark-data'
 import type { FieldComposableProps } from './field-composable-props'
 
-/** Field Context Props 的属性契约。 */
+/** 汇集字段绑定结果、当前编辑行、编辑方式和列布局信息，供字段组件渲染。 */
 export type FieldContextProps = {
   /** 数据绑定的配置诊断，独立于值和权限呈现。 */
   bindingError?: string
@@ -29,11 +29,11 @@ type: string
   editingContextRow: DataRow | null
   /** 当前字段经权限和交互锁定后是否可编辑。 */
   isCurrentFieldEditable: boolean
-    /** display Label 字段。 */
+    /** 字段上下文提供的显示标题。 */
 displayLabel: string
     /** 绑定字段名。 */
 fieldName: string
-    /** width 字段。 */
+    /** 表格当前列的宽度。 */
 width: number | undefined
   /** 表格字段的最小宽度，由标准字段属性显式传递；未配置时由表格分配。 */
   minWidth?: number
@@ -41,38 +41,38 @@ width: number | undefined
   showOverflowTooltip?: boolean
   /** 标题下的标准组件区域，由所属组件提供自己的数据绑定。 */
   header?: SparkNode
-    /** resizable 字段。 */
+    /** 是否允许拖动调整当前列宽。 */
 resizable?: boolean
-    /** title Align 字段。 */
+    /** 表头标题的水平对齐方式。 */
 titleAlign?: 'left' | 'center' | 'right'
-    /** value Align 字段。 */
+    /** 数据单元格的水平对齐方式。 */
 valueAlign?: 'left' | 'center' | 'right'
-    /** header Cell Class Name 名称。 */
+    /** 当前列表头单元格的样式类。 */
 headerCellClassName?: string
-    /** cell Class Name 名称。 */
+    /** 当前列数据单元格的样式类。 */
 cellClassName?: string
-    /** title Class Name 名称。 */
+    /** 字段标题区域的样式类。 */
 titleClassName?: string
-    /** value Class Name 名称。 */
+    /** 字段值区域的样式类。 */
 valueClassName?: string
-    /** sortable 字段。 */
+    /** 当前列的排序开关或排序方式。 */
 sortable: boolean | 'custom'
-    /** merged Children 字段。 */
+    /** 合并配置后交给字段容器渲染的子节点。 */
 mergedChildren: SparkNode[]
-    /** 是否 is Current Field Hidden。 */
+    /** 字段当前是否因可见性规则而隐藏。 */
 isCurrentFieldHidden: boolean
-    /** 是否 should Render Current Field。 */
+    /** 按当前字段权限判断是否渲染字段内容。 */
 shouldRenderCurrentField: boolean
-    /** current Display Value 字段。 */
+    /** 当前行按访问状态及格式生成的展示文本。 */
 currentDisplayValue: string
-    /** 是否 is Table Cell Hidden。 */
+    /** 根据传入行的访问状态判断本列单元格是否隐藏。 */
 isTableCellHidden: (row: DataRow) => boolean
-    /** get Table Cell Display Value 回调。 */
+    /** 按传入行的字段权限和格式取得单元格展示文本。 */
 getTableCellDisplayValue: (row: DataRow) => string
-    /** validation Rules 字段。 */
+    /** 供表单校验使用的字段规则集合。 */
 validationRules: FormItemRule[]}
 
-/** Field Permission For Context 的运行上下文。 */
+/** 为字段上下文提供行数据、字段名称、可见与可编辑状态以及可选的行保存方法。 */
 type FieldPermissionForContext = {
   /** 请求原视图保存当前编辑行。 */
   saveEditingRow?: (row: DataRow) => Promise<void>
@@ -84,22 +84,22 @@ type FieldPermissionForContext = {
   isCurrentFieldEditable: ComputedRef<boolean>
     /** 绑定字段名。 */
 fieldName: ComputedRef<string>
-    /** display Label 字段。 */
+    /** 随列及字段配置更新的显示标题。 */
 displayLabel: ComputedRef<string>
-    /** 是否 is Current Field Hidden。 */
+    /** 字段当前是否因可见性规则而隐藏。 */
 isCurrentFieldHidden: ComputedRef<boolean>
-    /** 是否 should Render Current Field。 */
+    /** 按当前字段权限判断是否渲染字段内容。 */
 shouldRenderCurrentField: ComputedRef<boolean>
-    /** current Display Value 字段。 */
+    /** 当前行按访问状态及格式生成的展示文本。 */
 currentDisplayValue: ComputedRef<string>
-    /** 是否 is Table Cell Hidden。 */
+    /** 根据传入行的访问状态判断本列单元格是否隐藏。 */
 isTableCellHidden: (row: DataRow) => boolean
-    /** get Table Cell Display Value 回调。 */
+    /** 按传入行的字段权限和格式取得单元格展示文本。 */
 getTableCellDisplayValue: (row: DataRow) => string
-    /** validation Rules 字段。 */
+    /** 供表单校验使用的字段规则集合。 */
 validationRules: ComputedRef<FormItemRule[]>}
 
-/** Field Context Input Props 的属性契约。 */
+/** 从节点和字段声明提取构建字段上下文所需的布局、标题及交互设置。 */
 type FieldContextInputProps = FieldComposableProps<Pick<SparkNodeProps,
   | 'type' | 'children'
 >> & FieldComposableProps<Pick<SparkFieldSemanticProps,

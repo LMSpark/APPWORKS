@@ -48,93 +48,93 @@ function mixColor(c1: string, c2: string, weight: number): string {
 export type PrimaryPreset = {
     /** 显示或业务名称。 */
 name: string
-    /** color 字段。 */
+    /** 主色预设用于预览和应用的颜色值。 */
 color: string}
 
 /** 导航区域在一种明暗模式下使用的页头、侧栏和文字配色。 */
 export type NavColorSet = {
-    /** header Bg 字段。 */
+    /** 导航顶栏的背景色。 */
 headerBg: string
-    /** sidebar Bg 字段。 */
+    /** 侧边导航区域的背景色。 */
 sidebarBg: string
-    /** text Color 字段。 */
+    /** 顶栏和侧边导航的文字颜色。 */
 textColor: string}
 
 /** 一套命名的导航配色，提供预览色及浅色、深色两组实际颜色。 */
 export type NavPreset = {
     /** 显示或业务名称。 */
 name: string
-    /** color 字段。 */
+    /** 导航预设在配色选择器中展示的代表色。 */
 color: string
-    /** light 字段。 */
+    /** 浅色模式下使用的顶栏、侧栏和文字配色。 */
 light: NavColorSet
-    /** dark 字段。 */
+    /** 深色模式下使用的顶栏、侧栏和文字配色。 */
 dark: NavColorSet}
 
 /** 界面在一种明暗模式下使用的背景、文字、边框、控件状态及阴影等样式值。 */
 export type StyleColorSet = {
-    /** bg 字段。 */
+    /** 页面工作区的基础背景色。 */
 bg: string
     /** 当前页码。 */
 page: string
-    /** overlay 字段。 */
+    /** 浮层表面的背景色。 */
 overlay: string
-    /** soft 字段。 */
+    /** 弱化背景区域使用的浅对比底色。 */
 soft: string
-    /** sunken 字段。 */
+    /** 下沉区域的底色，用于区分内外层次。 */
 sunken: string
-    /** hover 字段。 */
+    /** 指针悬停时的背景色。 */
 hover: string
-    /** selected 字段。 */
+    /** 选中项的背景色。 */
 selected: string
-    /** text Primary 字段。 */
+    /** 标题和高强调内容的文字颜色。 */
 textPrimary: string
-    /** text Regular 字段。 */
+    /** 常规正文颜色。 */
 textRegular: string
-    /** text Secondary 字段。 */
+    /** 辅助说明文字的颜色。 */
 textSecondary: string
-    /** text Placeholder 字段。 */
+    /** 未输入内容时的占位提示色。 */
 textPlaceholder: string
-    /** border 字段。 */
+    /** 普通区域的边框颜色。 */
 border: string
-    /** border Light 字段。 */
+    /** 低对比度边框颜色。 */
 borderLight: string
-    /** divider 字段。 */
+    /** 相邻内容区之间的分隔线颜色。 */
 divider: string
-    /** chrome Border 字段。 */
+    /** 应用外框与内容区之间的边界颜色。 */
 chromeBorder: string
-    /** control Bg 字段。 */
+    /** 输入控件的默认背景色。 */
 controlBg: string
-    /** control Border 字段。 */
+    /** 输入控件静止时的边框色。 */
 controlBorder: string
-    /** control Border Hover 字段。 */
+    /** 指针悬停在输入控件上时的边框色。 */
 controlBorderHover: string
-    /** shadow 字段。 */
+    /** 常规浮起表面使用的阴影样式。 */
 shadow: string
-    /** shadow Light 字段。 */
+    /** 轻微层次区分使用的阴影样式。 */
 shadowLight: string
-    /** shadow Panel 字段。 */
+    /** 面板边缘使用的阴影样式。 */
 shadowPanel: string
-    /** scrollbar Thumb 字段。 */
+    /** 滚动条滑块的默认颜色。 */
 scrollbarThumb: string
-    /** scrollbar Thumb Hover 字段。 */
+    /** 指针悬停在滚动条滑块上时的颜色。 */
 scrollbarThumbHover: string}
 
 /** 一套完整的风格预设，将主色和导航方案与两种明暗模式的界面样式关联。 */
 export type StylePreset = {
     /** 显示或业务名称。 */
 name: string
-    /** description 字段。 */
+    /** 选择风格时展示的视觉特征说明。 */
 description: string
-    /** icon 字段。 */
+    /** 用于区分风格预设的展示图标。 */
 icon: string
-    /** primary Color 字段。 */
+    /** 切换到该风格时同步采用的主色。 */
 primaryColor: string
-    /** nav Index 字段。 */
+    /** 切换风格时同步选择的导航配色在预设列表中的位置。 */
 navIndex: number
-    /** light 字段。 */
+    /** 该风格在浅色模式下应用的页面、文字和控件配色。 */
 light: StyleColorSet
-    /** dark 字段。 */
+    /** 该风格在深色模式下应用的页面、文字和控件配色。 */
 dark: StyleColorSet}
 
 export const PRIMARY_PRESETS: readonly PrimaryPreset[] = [

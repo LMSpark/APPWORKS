@@ -13,20 +13,20 @@ import { isDataViewEditingSource } from '../../../context/dataViewEditing'
 type BoundBooleanColumn = {
     /** 类型标识。 */
 type: string
-    /** 是否 allow DBNull。 */
+    /** 仅明确允许空值的布尔列可将空值保留为 null。 */
 allowDBNull?: boolean | undefined}
 
-/** Use Switch Null Value Options 的调用配置。 */
+/** 根据布尔列、当前行和字段定位处理开关的空值，保留布尔值与 null 的区别。 */
 type UseSwitchNullValueOptions = {
-    /** bound Column 字段。 */
+    /** 开关绑定的列定义，决定空值处理规则。 */
 boundColumn: ValueRef<BoundBooleanColumn | null | undefined>
-    /** context Data 字段。 */
+    /** 承载当前开关值的行，缺行时跳过回填。 */
 contextData: ValueRef<DataRow | null>
-    /** data Source 字段。 */
+    /** 开关绑定的视图，供同步时定位字段。 */
 dataSource: ValueRef<unknown>
     /** 绑定字段名。 */
 fieldName: ValueRef<string>
-    /** sync Value 回调。 */
+    /** 按列的空值约束同步布尔值或 null。 */
 syncValue: (value: boolean | null) => void}
 
 export function useSwitchNullValue(options: UseSwitchNullValueOptions) {

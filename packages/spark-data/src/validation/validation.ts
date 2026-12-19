@@ -60,7 +60,7 @@ export type DataSchema = {
  * 基于数据模式（列定义 + 自定义规则）校验行数据
  */
 export class DataValidator {
-    /** 创建 Data Validator 实例。 */
+    /** 绑定本次数据校验使用的结构定义，后续按其中的字段规则检查输入。 */
 constructor(private schema: DataSchema) {}
 
   /**

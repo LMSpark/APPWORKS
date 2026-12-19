@@ -32,7 +32,7 @@ export type FileLoaderStorageBudgetConfig = Readonly<Pick<
   | 'maxEntryStorageBytes'
 >>
 
-/** File Loader Storage Budget 的构造参数。 */
+/** 向文件缓存清理逻辑提供容量配置、实际存储和内存条目，以及解析和过期判断方法。 */
 export type FileLoaderStorageBudgetOptions = Readonly<{
   /** 已归一化的存储与过期配置。 */
   config: FileLoaderStorageBudgetConfig

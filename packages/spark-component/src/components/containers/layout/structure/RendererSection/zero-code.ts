@@ -7,11 +7,11 @@
 import type { RendererSectionApi } from './types'
 import type { ValueRef } from '../../../../shared-types.js'
 
-/** Renderer Section Zero Code Options 的调用配置。 */
+/** 为分区展开与收起操作提供当前折叠状态及是否允许折叠。 */
 type RendererSectionZeroCodeOptions = {
-    /** collapsed 字段。 */
+    /** 区块当前是否收起，展开或折叠时更新该引用。 */
 collapsed: ValueRef<boolean>
-    /** collapsible 字段。 */
+    /** 决定区块是否允许执行展开和折叠操作。 */
 collapsible: ValueRef<boolean>}
 
 export function createRendererSectionZeroCode(options: RendererSectionZeroCodeOptions) {

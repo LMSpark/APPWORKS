@@ -239,17 +239,17 @@ export class DataSet extends SparkAIModel implements DataSetContract {
     this._sharedHttpClient = client
   }
 
-    /** 设置 App Services。 */
+    /** 为当前数据集注入应用服务，供请求模板读取宿主上下文。 */
 setAppServices(appServices: DataSetAppServices): void {
     this._appServices = appServices
   }
 
-    /** 设置 Page Route。 */
+    /** 记录当前页面路由，供组装本次请求的模板参数。 */
 setPageRoute(route: unknown): void {
     this._pageRoute = route
   }
 
-    /** 读取 Request Template Params。 */
+    /** 汇集应用服务和页面路由提供的租户、项目等可用模板参数。 */
 getRequestTemplateParams(): Record<string, unknown> {
     const result: Record<string, unknown> = {}
     const appServices = this._appServices
@@ -412,7 +412,7 @@ getRequestTemplateParams(): Record<string, unknown> {
     this.linkDelegate.index.rebuildDataLinks()
   }
 
-    /** 执行 replace From Json 操作。 */
+    /** 先解析并验证候选元数据，场景一致后替换当前定义并重绑现有订阅。 */
 replaceFromJson(json: DataSetMetadata | Record<string, unknown> | string): void {
     this._assertNotDestroyed()
     const candidate = DataSet.fromJson(json)
@@ -431,22 +431,22 @@ replaceFromJson(json: DataSetMetadata | Record<string, unknown> | string): void 
     this.subscriptionDelegate.rebindActiveSubscriptions()
   }
 
-    /** 执行 list Snapshots 操作。 */
+    /** 按当前历史作用域列出快照，较新的记录排在前面。 */
 listSnapshots(options?: DataSetHistoryListOptions): DataSetHistorySnapshot[] {
     return listDataSetSnapshots(buildDataSetHistoryScope(this, options), options)
   }
 
-    /** 读取 Snapshot。 */
+    /** 按条目标识或版本查找当前作用域内的快照，未命中返回 null。 */
 getSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListOptions): DataSetHistorySnapshot | null {
     return getDataSetSnapshot(buildDataSetHistoryScope(this, options), selector, options)
   }
 
-    /** 执行 commit Snapshot 操作。 */
+    /** 将当前配置按版本写入历史记录，返回本次快照。 */
 commitSnapshot(options?: DataSetCommitSnapshotOptions): DataSetHistorySnapshot {
     return commitDataSetVersionedSnapshot({ dataSet: this, commitOptions: options })
   }
 
-    /** 执行 restore Snapshot 操作。 */
+    /** 按选择条件查找快照，未找到返回 null。命中后替换当前数据集定义并恢复对应版本。 */
 restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListOptions): DataSetHistorySnapshot | null {
     const entry = this.getSnapshot(selector, options)
     if (!entry) return null

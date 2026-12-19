@@ -17,7 +17,7 @@ export type AiAgentToolCheckLevel = 'error' | 'warn' | 'info'
  * @property hint 用于纠正工具输入的提示。
  */
 export class AiAgentToolCheck {
-    /** 创建 Ai Agent Tool Check 实例。 */
+    /** 按级别和代码记录本次检查消息，可附供下一轮修正的提示。 */
 public constructor(
     public readonly level: AiAgentToolCheckLevel,
     public readonly code: string,
@@ -30,18 +30,18 @@ public static error(code: string, message: string, hint?: string): AiAgentToolCh
     return new AiAgentToolCheck('error', code, message, hint)
   }
 
-    /** 执行 warn 操作。 */
+    /** 生成警告级检查项，供工具结果提示需复核的条件。 */
 public static warn(code: string, message: string, hint?: string): AiAgentToolCheck {
     return new AiAgentToolCheck('warn', code, message, hint)
   }
 
-    /** 执行 info 操作。 */
+    /** 生成信息级检查项，可附后续操作提示。 */
 public static info(code: string, message: string, hint?: string): AiAgentToolCheck {
     return new AiAgentToolCheck('info', code, message, hint)
   }
 }
 
-/** Ai Agent Tool Result Options 的调用配置。 */
+/** 构造工具返回值时指定执行状态，可附带业务数据、检查项和状态变化。 */
 export type AiAgentToolResultOptions<TData> = Readonly<{
   /** 工具是否执行成功。 */
   ok: boolean
@@ -53,7 +53,7 @@ export type AiAgentToolResultOptions<TData> = Readonly<{
   state?: Record<string, unknown>
 }>
 
-/** Ai Agent Tool Result 的返回结果。 */
+/** 向调用方返回工具执行状态，并保留显式提供的数据、检查结果和状态。 */
 export class AiAgentToolResult<TData = unknown> {
     /** 工具是否执行成功。 */
 public readonly ok: boolean
@@ -64,7 +64,7 @@ public readonly checks?: readonly AiAgentToolCheck[]
     /** 当前运行状态。 */
 public readonly state?: Record<string, unknown>
 
-    /** 创建 Ai Agent Tool Result 实例。 */
+    /** 按执行状态封装工具结果，保留已提供的数据、检查项与执行状态信息。 */
 public constructor(options: AiAgentToolResultOptions<TData>) {
     this.ok = options.ok
     if ('data' in options) this.data = options.data
@@ -87,7 +87,7 @@ public constructor(options: AiAgentToolResultOptions<TData>) {
     })
   }
 
-    /** 执行 fail 操作。 */
+    /** 用至少一条检查项构造失败结果，可保留本次状态。空检查列表会抛错。 */
 public static fail(
     checks: readonly AiAgentToolCheck[],
     state?: Record<string, unknown>,
@@ -102,12 +102,12 @@ public static fail(
     })
   }
 
-    /** 执行 fail Code 操作。 */
+    /** 以一个错误代码及消息生成失败结果，可附恢复建议。 */
 public static failCode(code: string, message: string, hint?: string): AiAgentToolResult<never> {
     return AiAgentToolResult.fail([AiAgentToolCheck.error(code, message, hint)])
   }
 
-    /** 执行 passthrough Failure 操作。 */
+    /** 把原检查项与状态转交给调用方，结果标为失败且不携带原数据。 */
 public static passthroughFailure(result: AiAgentToolResult<unknown>): AiAgentToolResult<never> {
     return new AiAgentToolResult({
       ok: false,
@@ -130,7 +130,7 @@ export type AiAgentToolSpec = Readonly<{
   }
 }>
 
-/** Ai Agent Runtime Host Context 的运行上下文。 */
+/** 分别标识模块、模块实例与本次运行实例，供工具关联宿主。 */
 export type AiAgentRuntimeHostContext = Readonly<{
   /** 业务模块 ID。 */
   moduleId: string

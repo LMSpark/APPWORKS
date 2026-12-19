@@ -1,8 +1,8 @@
 /**
  * @module @spark-appworks/spark-ai:class-model/knowledge/projection/dts-renderer
- * 职责：维护 DTS DtsTypeDeclarationModel 知识链路中的 dts-renderer 能力，围绕 ModelGuideRenderInput、ModelGuide、AttributeGuideRenderInput 等 6 个公开契约 提供声明投影、协议读取、知识查询或运行时适配。
- * 边界：只服务 .d.ts => JSON => guide 的知识索引链路，不直接执行业务页面逻辑。
- * AI用途：当需要判断 DtsTypeDeclarationModel 在 class-model/projection/dts-renderer 这一段如何生成、加载或投影时，用本模块定位职责。
+ * 职责：将模型、属性和方法声明渲染为含签名与说明的知识指南。
+ * 边界：以模型文档的签名和注释为准，不执行所描述的方法。
+ * AI用途：核对查询返回的正文与原声明是否一致。
  */
 import type { AttributeMeta, DtsTypeDeclarationModel, ClassModelDocument, JsDocMeta, MethodMeta } from '../../class-model/types'
 import { projectClassModelForGuide } from '../../class-model/model-projection'
@@ -18,7 +18,7 @@ import {
   modelDeclarationHeader,
 } from '../../declaration-model-shared'
 
-/** Model Guide Render Input 的输入数据。 */
+/** 从指定知识文档中选取一个模型，生成该模型的指南正文。 */
 export type ModelGuideRenderInput = Readonly<{
   /** 完整 ClassModelDocument，供类型解析与签名渲染。 */
   document: ClassModelDocument
@@ -36,7 +36,7 @@ export type ModelGuide = Readonly<{
   text: string
 }>
 
-/** Attribute Guide Render Input 的输入数据。 */
+/** 按模型及属性名从知识文档渲染单个属性的说明。 */
 export type AttributeGuideRenderInput = Readonly<{
   /** 完整 ClassModelDocument，供类型解析与签名渲染。 */
   document: ClassModelDocument
@@ -58,7 +58,7 @@ export type AttributeGuide = Readonly<{
   text: string
 }>
 
-/** Method Guide Render Input 的输入数据。 */
+/** 按模型及方法名从知识文档渲染调用指南。 */
 export type MethodGuideRenderInput = Readonly<{
   /** 完整 ClassModelDocument，供类型解析与签名渲染。 */
   document: ClassModelDocument

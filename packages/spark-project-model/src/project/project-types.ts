@@ -17,7 +17,7 @@ import type { PageToolFileName } from '../page/page-file'
 /** 节点编辑或根结构编辑的保存范围。 */
 export type ProjectBlueprintDirtyScope = 'node' | 'root'
 
-/** Project Blueprint Event 的事件载荷。 */
+/** 按项目和修订号通知蓝图、选择或页面文件的变化，由事件类型区分具体内容。 */
 export type ProjectBlueprintEvent =
   | {
       /** 标识蓝图发生变更的通知。 */
@@ -62,7 +62,7 @@ export type ProjectBlueprintEvent =
 /** 项目领域代次事件订阅，用于驱动UI投影更新。 */
 export type ProjectBlueprintEventListener = (event: ProjectBlueprintEvent) => void
 
-/** Project Page File Write Command 的命令参数。 */
+/** 指定要写入的页面工具文件及完整文本，可明确目标页面标识。 */
 export type ProjectPageFileWriteCommand = {
   /** 目标配置页 pageId；省略时使用当前 activePage。 */
   pageId?: string | undefined
@@ -78,9 +78,9 @@ export type ProjectBlueprintProjection = {
 blueprint: ProjectBlueprintTreeData
     /** 蓝图树节点投影。 */
 tree: ProjectBlueprintTreeNodeData[]
-    /** selected Node 字段。 */
+    /** 本次设计选中的蓝图节点投影。 */
 selectedNode: ProjectBlueprintTreeNodeData | null
-    /** selected Node Id 标识。 */
+    /** 当前选择对应的蓝图节点标识。 */
 selectedNodeId: string | null
     /** 当前节点在项目蓝图中的位置。 */
 blueprintLocation: ProjectBlueprintTreeNodeLocation | null
@@ -92,29 +92,29 @@ pageDeliveries: ProjectPageNodeSummary[]
 
 /** 当前独立PageTool三文件文本与装载状态投影。 */
 export type ProjectActivePageProjection = {
-    /** page Id 标识。 */
+    /** 当前页面工具的标识，供页面文件定位。 */
 pageId: string
-    /** rule Json 字段。 */
+    /** 活动页面的组件规则正文。 */
 ruleJson: string
-    /** script 字段。 */
+    /** 活动页面工具的脚本正文。 */
 script: string
-    /** style 字段。 */
+    /** 当前页面调用所用的样式正文。 */
 style: string
-    /** parse Errors 字段。 */
+    /** 读取页面配置时收集的解析错误，供修正原文件。 */
 parseErrors: Record<PageToolFileName, string | null>
-    /** 是否 is Loaded。 */
+    /** 当前页面工具的文件是否已加载。 */
 isLoaded: boolean
 }
 
 /** 活动文件和所有工具、蓝图编辑的dirty投影；场景dirty另由Workspace持有。 */
 export type ProjectDirtyProjection = {
-    /** dirty Files 字段。 */
+    /** 尚有本地修改的页面文件集合。 */
 dirtyFiles: Set<PageToolFileName>
-    /** 是否 has Any File Dirty。 */
+    /** 是否至少有一份页面文件尚未保存。 */
 hasAnyFileDirty: boolean
     /** 项目蓝图是否存在未保存变更。 */
 blueprintDirty: boolean
-    /** 是否 has Any Dirty。 */
+    /** 蓝图或页面文件等设计内容是否仍有未保存变更。 */
 hasAnyDirty: boolean
 }
 
@@ -192,7 +192,7 @@ export type ProjectInfo = {
   updatedAt?: string | undefined
 }
 
-/** Project Info Input 的输入数据。 */
+/** 提供创建或补充项目信息所需的可选字段，可显式指定项目标识。 */
 export type ProjectInfoInput = Partial<Omit<ProjectInfo, 'projectId'>> & {
   /** 可选项目 ID；未提供时由 ProjectBlueprint 构造参数补齐。 */
   projectId?: string | undefined

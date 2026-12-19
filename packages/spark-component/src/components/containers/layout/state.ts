@@ -37,24 +37,24 @@ export function useDefaultedSelection<TItem, TValue>(options: {
   return state
 }
 
-/** Unified Value Bridge Options 的调用配置。 */
+/** 在外部值与组件状态间同步数据，可指定空值回退、规范化、判等和防抖方式。 */
 export type UnifiedValueBridgeOptions<TValue> = {
     /** 当前值。 */
 value: ValueRef<TValue | undefined>
-    /** fallback Value 字段。 */
+    /** 未提供自定义归一化函数且输入为空时采用的值。 */
 fallbackValue: TValue
-    /** debounce Ms 字段。 */
+    /** 向外发送值变更的防抖间隔，单位毫秒，非正值即时发送。 */
 debounceMs?: number
-    /** normalize 回调。 */
+    /** 将外部输入和缺省值转换为内部使用的值。 */
 normalize?: (value: TValue | undefined) => TValue
-    /** equals 回调。 */
+    /** 判断两次值是否相同，默认采用 Object.is。 */
 equals?: (a: TValue, b: TValue) => boolean
-    /** emit Value 回调。 */
+    /** 接收去重及防抖处理后的值变更通知。 */
 emitValue?: (value: TValue) => void}
 
-/** Commit Value Options 的调用配置。 */
+/** 控制本次值更新是否同时向外发送变化事件。 */
 type CommitValueOptions = {
-    /** emit 字段。 */
+    /** 设为 false 时仅同步内部值，避免再次通知外部。 */
 emit?: boolean}
 
 export function useUnifiedValueBridge<TValue>(options: UnifiedValueBridgeOptions<TValue>): {

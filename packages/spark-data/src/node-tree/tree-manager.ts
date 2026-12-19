@@ -85,7 +85,7 @@ function parseFlatTreeNodesInput(
   throw new Error('TreeManager.fromJson: 无法识别的输入结构')
 }
 
-/** Tree Manager Options 的调用配置。 */
+/** 用树结构配置初始化节点管理器，可提供初始节点或读取树数据所需的接口和请求上下文。 */
 export type TreeManagerOptions = {
     /** 树结构配置：idField / parentIdField / textField / treeMode / lazy 等。 */
 config: TreeConfig
@@ -98,7 +98,7 @@ httpClient?: HttpClientBase
     /** 端点上下文提供者（tenantId / projectId 等），用于 scoped URL 归一化。 */
 endpointContextProvider?: () => Record<string, unknown>}
 
-/** Fetch Nested Input 的输入数据。 */
+/** 指定读取子树的根标识、数量与深度上限，以及平铺或嵌套的返回形式。 */
 export type FetchNestedInput = Readonly<{
   /** 子树根节点 ID；缺省则从全局根节点开始拉取。 */
   rootId?: string | number | null | undefined
@@ -403,7 +403,7 @@ export class TreeManager {
     this.addNodesToCache(Object.values(result))
   }
 
-    /** 执行 move Node 操作。 */
+    /** 检查目标节点和父级后执行树移动，按可选位置调整顺序并返回移动后的节点。 */
 async moveNode(nodeId: string | number, newParentId: string | number | null, index?: number): Promise<FlatTreeNode> {
     this.assertRemoteTreeOperation()
     const existing = this.cache[nodeId]

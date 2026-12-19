@@ -17,7 +17,7 @@ export type RMentionOption = {
   /** @internal 供 trigger.writebackField 使用的持久化值，例如选项 ID。 */
   persistedValue?: string | number | boolean}
 
-/** RMention Props 的属性契约。 */
+/** 为多行输入指定提及触发符、候选来源和写回字段，可分别启用检索。 */
 export type RMentionProps = SparkNodeProps & SparkMultilineFieldProps & {
   /**
      * 完整的提及触发规则列表。

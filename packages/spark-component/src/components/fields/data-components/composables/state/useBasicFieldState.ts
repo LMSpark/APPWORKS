@@ -11,7 +11,7 @@ import type { FieldComposableProps } from '../../../context/field-composable-pro
 import { useFieldControlState } from './useFieldControlState'
 
 /**
- * Basic Field Props 的属性契约。
+ * 组合基础字段的绑定、读写约束和单元格展示设置，供字段状态与编辑逻辑共用。
  * @property editOnDblclick 是否允许双击字段进入编辑态。
  */
 type BasicFieldProps<TValue> = FieldPermissionProps<TValue> & FieldComposableProps<Pick<SparkNodeProps,
@@ -30,19 +30,19 @@ type BasicFieldProps<TValue> = FieldPermissionProps<TValue> & FieldComposablePro
     | 'saveOnCellExit'
   >>
 
-/** Use Basic Field State Options 的调用配置。 */
+/** 初始化基础字段的值和显示状态，并指定原始值转换、空值回退和更新通知。 */
 type UseBasicFieldStateOptions<TValue> = {
     /** 组件属性集合。 */
 props: BasicFieldProps<TValue>
-    /** field Type 字段。 */
+    /** 参与字段状态装配的控件类型。 */
 fieldType: string
-    /** fallback Value 字段。 */
+    /** 取不到可用字段值时提供的缺省值。 */
 fallbackValue: TValue
-    /** emit Update 回调。 */
+    /** 通知外部绑定采用更新后的字段值。 */
 emitUpdate: (value: TValue) => void
-    /** format Display 回调。 */
+    /** 将允许显示的值转为只读文本。 */
 formatDisplay?: (value: unknown) => string
-    /** coerce 回调。 */
+    /** 将原始字段值转换为控件需要的值类型。 */
 coerce: (rawValue: unknown) => TValue
   /** Explicit conversion at the field write boundary; editing and permissions remain with the same DataView. */
   toSourceValue?: (value: TValue) => unknown

@@ -7,7 +7,7 @@
 import type { SparkMultilineFieldProps, SparkNodeProps } from '../../../../shared-types'
 import type { RichTextImageUploadState } from '../../composables/state/useHtmlEditorState'
 
-/** RHtml Editor Props 的属性契约。 */
+/** 将富文本内容绑定到字符串字段，可提供图片上传方法及状态回调。 */
 export type RHtmlEditorProps = SparkNodeProps & SparkMultilineFieldProps<string> & {
   /** 宿主图片上传器：接收用户选择的原生图片 File，返回已持久化且可经富文本安全策略的图片地址；缺省时不显示图片按钮。 */
   imageUploader?: (file: File) => Promise<string>

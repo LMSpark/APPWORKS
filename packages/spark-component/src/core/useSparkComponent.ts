@@ -1,8 +1,8 @@
 /**
  * @module @spark-appworks/spark-component:core/useSparkComponent
- * 职责：维护 @spark-appworks/spark-component 中 core/useSparkComponent 的模块能力，围绕 CapabilityKey、CapabilityContext、LoggerApi 等 11 个公开契约 提供稳定的公开契约。
- * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
- * AI用途：需要定位 core/useSparkComponent 的声明、导出和使用边界时，从本模块开始。
+ * 职责：为组件建立能力上下文，解析父级、运行属性和页面实例登记。
+ * 边界：组件能力沿当前实例的上下文查找，卸载时清理登记。
+ * AI用途：追踪组件如何取得上级提供的数据或服务。
  */
 /**
  * 文件概述：
@@ -56,31 +56,31 @@ function toSparkRuntimeOwner(instance: ReturnType<typeof getCurrentInstance>): S
  * 子级独立自决：收到能力后，自己决定何时消费、如何使用，保持渲染自主权。
  */
 export type UseSparkComponentReturn = {
-    /** provider 字段。 */
+    /** 当前组件向下级提供能力的上下文。 */
 provider: {
     nearestCapabilityProvider<T>(name: CapabilityKey<T>): CapabilityContext | null
     nearestCapabilityProviderByKeys(keys: ReadonlyArray<CapabilityKey<unknown>>): CapabilityContext | null
   }
-    /** 是否 is Visible。 */
+    /** 组件是否按配置显示，仅显式关闭 visible 时隐藏。 */
 isVisible: { readonly value: boolean }
-    /** 是否 is Disabled。 */
+    /** 当前组件是否被配置为禁用，只有 disabled 为 true 时禁用。 */
 isDisabled: { readonly value: boolean }
-    /** resolved Props 字段。 */
+    /** 合并处理后供当前组件使用的属性值。 */
 resolvedProps: { readonly value: Record<string, unknown> }
-    /** spark Provide 字段。 */
+    /** 按能力键向当前上下文提供实现。 */
 sparkProvide: {
     <T>(name: CapabilityKey<T>, implementation: T): void
   }
-    /** spark Remove 回调。 */
+    /** 移除当前上下文中指定能力的登记。 */
 sparkRemove: <T>(name: CapabilityKey<T>) => void
-    /** spark Consume 字段。 */
+    /** 按能力键取得当前上下文可见的实现。 */
 sparkConsume: SparkCapabilityConsumer
     /** 诊断日志接口。 */
 logger: LoggerApi}
 
 /** 页面组件在通用组件上下文之外获得的实例接口登记能力，供本次页面调用查找。 */
 export type UseSparkPageComponentReturn = UseSparkComponentReturn & {
-    /** register Api 回调。 */
+    /** 按组件实例标识和类型向本页登记操作对象。 */
 registerApi: (api: unknown) => void}
 
 /**
@@ -88,32 +88,32 @@ registerApi: (api: unknown) => void}
  * 由 `useSparkConsume()` 返回，供只需读取上下文的组件使用。
  */
 export type UseSparkCapabilityReaderReturn = {
-    /** provider 字段。 */
+    /** 供读取方查找能力的上下文引用。 */
 provider: {
     nearestCapabilityProvider<T>(name: CapabilityKey<T>): CapabilityContext | null
     nearestCapabilityProviderByKeys(keys: ReadonlyArray<CapabilityKey<unknown>>): CapabilityContext | null
   }
-    /** spark Consume 字段。 */
+    /** 根据能力键从可见范围取得实现。 */
 sparkConsume: SparkCapabilityConsumer}
 
-/** Use Spark Component Options 的调用配置。 */
+/** 创建组件能力上下文时可显式指定继承的父上下文。 */
 export type UseSparkComponentOptions = {
-    /** parent Context 字段。 */
+    /** 为当前组件指定上层能力来源。 */
 parentContext?: CapabilityContext}
 
-/** Host Type Resolver Options 的调用配置。 */
+/** 按允许的宿主类型筛选从上下文解析出的组件类型。 */
 type HostTypeResolverOptions = {
-    /** host Types 字段。 */
+    /** 限定可以被识别为宿主的组件类型。 */
 hostTypes?: readonly string[]}
 
 /** 宿主解析结果，分别保留查到的宿主类型和父级能力上下文，允许缺失。 */
 type ResolvedHostType = {
-    /** host Type 字段。 */
+    /** 匹配到的宿主组件类型，未匹配时为空。 */
 hostType: string | null
-    /** parent Context 字段。 */
+    /** 查找宿主时定位到的父级能力上下文。 */
 parentContext: CapabilityContext | null}
 
-/** Spark Node Input 的输入数据。 */
+/** 声明组件节点的类型、属性、子节点和可选标识，供运行时组装有效配置。 */
 export type SparkNodeInput = {
     /** 类型标识。 */
 type: string

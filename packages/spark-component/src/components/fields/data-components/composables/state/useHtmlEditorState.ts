@@ -9,21 +9,21 @@ import type { Ref } from 'vue'
 import type { ValueRef } from '../../../../shared-types.js'
 import { sanitizeRichTextHtml } from '../value/richTextHtmlPolicy.js'
 
-/** Use Html Editor State Options 的调用配置。 */
+/** 连接富文本编辑区域与绑定值，为异步图片上传提供状态通知和绑定、写入检查。 */
 type UseHtmlEditorStateOptions = {
-    /** editor Ref 字段。 */
+    /** 可编辑正文的元素引用，插入内容前复核原元素。 */
 editorRef: Ref<HTMLElement | null>
     /** 捕获视图、行和字段的当前绑定代次。 */
 captureBindingGuard: () => () => boolean
   /** 原上传仍需收尾，插入内容另核本次编辑是否仍有效。 */
   captureWriteGuard: () => () => boolean
-    /** field Value 字段。 */
+    /** 供源码模式和可视编辑区同步的字段内容。 */
 fieldValue: ValueRef<unknown>
-    /** 是否 is Current Field Editable。 */
+    /** 决定当前是否允许编辑和插入内容。 */
 isCurrentFieldEditable: ValueRef<boolean>
-    /** sync Value 回调。 */
+    /** 将清理后的 HTML 同步至仍有效的绑定。 */
 syncValue: (value: string) => void
-    /** emit Update 回调。 */
+    /** 向外部通知清理后的 HTML 更新。 */
 emitUpdate: (value: string) => void
     /** 读取当前宿主图片上传器（随 props 变化）；上传器返回已持久化的图片地址，缺省时不提供图片插入。 */
 readImageUploader?: () => ((file: File) => Promise<string>) | undefined

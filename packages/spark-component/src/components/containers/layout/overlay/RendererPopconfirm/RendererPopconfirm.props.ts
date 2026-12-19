@@ -6,7 +6,7 @@
  */
 import type { SparkNodeProps } from '../../../../shared-types'
 
-/** RPopconfirm Props 的属性契约。 */
+/** 定义二次确认提示及确认、取消按钮的文字和样式。 */
 export type RPopconfirmProps = SparkNodeProps & {
   /** 确认框标题 */
     title?: string

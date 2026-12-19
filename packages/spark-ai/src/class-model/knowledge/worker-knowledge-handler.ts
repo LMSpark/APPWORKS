@@ -16,7 +16,7 @@ import type {
   ClassModelKnowledgeWorkerInitInput,
 } from './worker-knowledge-api'
 
-/** Create Class Model Knowledge Worker Api Options 的调用配置。 */
+/** 在 Worker 内配置知识包的读取方法和刷新策略。 */
 export type CreateClassModelKnowledgeWorkerApiOptions = Readonly<{
   /** 远程 JSON 获取函数，用于 Worker 内部拉取 manifest/shard；默认使用 fetch()。 */
   fetchJson?: (url: string) => Promise<unknown>

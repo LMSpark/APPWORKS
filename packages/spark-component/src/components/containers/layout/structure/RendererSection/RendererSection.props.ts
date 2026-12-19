@@ -8,7 +8,7 @@ import type { SparkGridLayoutProps } from '../../../../shared-types'
 import type { LayoutDataContextProps } from '../../../runtime/layout-data-context'
 import type { RHeaderProps } from '../../../zones/RendererHeader.types'
 
-/** RSection Props 的属性契约。 */
+/** 组织分区标题和正文布局，可配置折叠、延迟加载及边框样式。 */
 export type RSectionProps = LayoutDataContextProps & SparkGridLayoutProps & {
   /** 结构化头部 */
     header?: RHeaderProps

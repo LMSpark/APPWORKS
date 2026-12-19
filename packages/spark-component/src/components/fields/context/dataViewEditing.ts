@@ -1,8 +1,8 @@
 /**
  * @module @spark-appworks/spark-component:components/fields/context/dataViewEditing
- * 职责：维护 @spark-appworks/spark-component 中 components/fields/context/dataViewEditing 的模块能力，围绕 DataViewEditingEventName、DataViewEditingEvents、DataViewEditingSource 等 4 个公开契约 提供稳定的公开契约。
- * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
- * AI用途：需要定位 components/fields/context/dataViewEditing 的声明、导出和使用边界时，从本模块开始。
+ * 职责：按视图行键解析编辑行，转交字段值和嵌套成员的修改。
+ * 边界：缺行、缺键或数据源不支持时返回失败，成员修改交给 DataView。
+ * AI用途：排查控件值未进入视图编辑记录的原因。
  */
 import { DataView, type DataFieldMemberFormat, type DataFieldMemberPath, type DataRow } from '@spark-appworks/spark-data'
 import { isRecord } from '@spark-appworks/spark-utils'
@@ -53,7 +53,7 @@ export function resolveDataViewEditingRow(source: unknown, row: DataRow | null):
   return source.getEditingRow(rowId)
 }
 
-/** Data View Editing Write Input 的输入数据。 */
+/** 把数据来源、目标行、字段名和新值交给视图编辑逻辑处理。 */
 export type DataViewEditingWriteInput = Readonly<{
   /** DataView 编辑源对象。 */
   source: unknown

@@ -6,7 +6,7 @@
  */
 import type { SparkNodeProps, SparkOptionFieldProps } from '../../../../shared-types'
 
-/** RIcon Props 的属性契约。 */
+/** 将图标选项绑定到字符串字段，可设置图标样式类的前缀。 */
 export type RIconProps = SparkNodeProps & SparkOptionFieldProps<string> & {
   /** 图标名称解析时使用的 class 前缀。 */
     classPrefix?: string}

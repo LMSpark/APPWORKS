@@ -7,17 +7,17 @@
 import { useOptionFieldState } from './useOptionFieldState'
 import type { OptionFieldStateProps } from './useOptionFieldState'
 
-/** Use Choice Field State Options 的调用配置。 */
+/** 初始化选择类字段的选项与值状态，通过指定的转换和回调同步选择结果。 */
 type UseChoiceFieldStateOptions<TValue> = {
     /** 组件属性集合。 */
 props: OptionFieldStateProps<TValue>
-    /** field Type 字段。 */
+    /** 参与选择字段状态装配的控件类型。 */
 fieldType: string
-    /** fallback Value 字段。 */
+    /** 未取得可用选中值时采用的缺省值。 */
 fallbackValue: TValue
-    /** emit Update 回调。 */
+    /** 将选择结果通知外部绑定。 */
 emitUpdate: (value: TValue) => void
-    /** coerce 回调。 */
+    /** 把原始选项值转换为控件使用的值类型。 */
 coerce: (rawValue: unknown) => TValue}
 
 export function useChoiceFieldState<TValue>(

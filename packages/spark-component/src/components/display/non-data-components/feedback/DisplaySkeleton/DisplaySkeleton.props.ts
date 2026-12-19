@@ -6,7 +6,7 @@
  */
 import type { SparkNodeProps } from '../../../../shared-types'
 
-/** RSkeleton Props 的属性契约。 */
+/** 在加载期间以指定行数和组数展示占位内容，可配置动画及延迟。 */
 export type RSkeletonProps = SparkNodeProps & {
   /** 骨架屏段落行数 */
     rows?: number

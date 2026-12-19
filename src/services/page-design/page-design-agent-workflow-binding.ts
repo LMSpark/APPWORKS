@@ -27,33 +27,33 @@ export type { PageDesignAllowedOperations, PageDesignRunMode }
 
 export const PAGE_DESIGN_MODULE_ID = 'pageDesign'
 
-/** Page Design Run Input 的输入数据。 */
+/** 按请求和页面标识传递设计要求，保留原始描述、实际采用的描述及允许的操作范围。 */
 export type PageDesignRunInput = {
   /** 配对本次智能任务、候选成果与交付回执。 */
   requestId: string
   /** 定位本次装配或读取的场景，区别于页面工具标识。 */
   scenarioId?: string
-    /** page Id 标识。 */
+    /** 此次工作流获准编辑的页面工具标识。 */
 pageId: string
-    /** description 字段。 */
+    /** 使用者本轮提出的页面设计目标，保留其原始要求。 */
 description: string
   /** readPlanningProjection 的 effectiveDescription；runner 必填。 */
   effectiveDescription: string
   /** 项目根 path 段 id；用于 systemPrompt 给出 concrete /project[id] 示例。 */
   projectId?: string
-    /** planning Title 字段。 */
+    /** 从蓝图策划取得的目标页面标题。 */
 planningTitle?: string
-    /** planning Path 路径。 */
+    /** 定位本次页面策划来源的路径。 */
 planningPath?: string
-    /** mode 字段。 */
+    /** 本轮页面设计采用的执行模式。 */
 mode?: PageDesignRunMode
-    /** allowed Operations 字段。 */
+    /** 限定本轮允许的操作类别，不授予正式数据权限。 */
 allowedOperations?: PageDesignAllowedOperations
-    /** preserve Existing Interactions 字段。 */
+    /** 指示生成时是否保留原页面已有的交互行为。 */
 preserveExistingInteractions?: boolean
 }
 
-/** Resolve Page Design Planning Context Options 的调用配置。 */
+/** 在解析页面策划上下文时提供可供回退的需求描述。 */
 export type ResolvePageDesignPlanningContextOptions = {
   /** 仅 e2e/脚手架：投影为空时用本轮 description 兜底。生产 runner 勿传。 */
   fallbackDescription?: string
@@ -166,13 +166,13 @@ function pageDesignScriptSopLines(input: PageDesignRunInput): readonly string[] 
   ]
 }
 
-/** Page Design Editor Getter Options 的调用配置。 */
+/** 按模块实例标识取得本次页面设计关联的项目工作区。 */
 export type PageDesignEditorGetterOptions = Readonly<{
   /** 按 moduleInstanceId（即 requestId）返回 pageDesign 编辑器。 */
   getPageDesignEditor: (context: { moduleInstanceId: string }) => ProjectWorkspace
 }>
 
-/** Page Design Agent Workflow Binding Options 的调用配置。 */
+/** 将页面设计工作流绑定到实例对应的编辑器，可注入模型知识查询能力。 */
 export type PageDesignAgentWorkflowBindingOptions = PageDesignEditorGetterOptions & Readonly<{
   /** Node/E2E 可注入非 Worker knowledge provider；浏览器生产默认使用 Worker provider。 */
   knowledge?: ClassModelKnowledgeProvider

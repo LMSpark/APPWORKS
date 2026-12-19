@@ -1,25 +1,25 @@
 /**
  * @module @spark-appworks/spark-component:components/containers/support/visibility-container-zero-code
- * 职责：维护 @spark-appworks/spark-component 中 components/containers/support/visibility-container-zero-code 的模块能力，围绕 VisibilityContainerZeroCodeOptions 提供稳定的公开契约。
- * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
- * AI用途：需要定位 components/containers/support/visibility-container-zero-code 的声明、导出和使用边界时，从本模块开始。
+ * 职责：向显隐容器提供打开、关闭和切换操作，并连接显隐事件。
+ * 边界：值变更由容器提交，过渡完成另行通知。
+ * AI用途：区分发起开关操作与收到动画完成回调。
  */
 import type { ValueRef } from '../../shared-types.js'
 import type { VisibilityContainerApi } from './crud/base-container-api.js'
 
-/** Visibility Container Zero Code Options 的调用配置。 */
+/** 将可见状态与显隐操作关联，分别处理打开、关闭及过渡完成事件。 */
 export type VisibilityContainerZeroCodeOptions = {
-    /** visible Value 字段。 */
+    /** 面板当前的可见状态，供打开、关闭和切换动作读取。 */
 visibleValue: ValueRef<boolean>
-    /** commit Visible Value 回调。 */
+    /** 将目标可见状态交给容器的值绑定处理。 */
 commitVisibleValue: (value: boolean) => void
-    /** on Open 事件回调。 */
+    /** 面板开始打开时通知调用方。 */
 onOpen: (() => void) | undefined
-    /** on Close 事件回调。 */
+    /** 面板开始关闭时通知调用方。 */
 onClose: (() => void) | undefined
-    /** on Opened 事件回调。 */
+    /** 面板完成打开后触发的回调。 */
 onOpened: (() => void) | undefined
-    /** on Closed 事件回调。 */
+    /** 面板完成关闭后触发的回调。 */
 onClosed: (() => void) | undefined
 }
 

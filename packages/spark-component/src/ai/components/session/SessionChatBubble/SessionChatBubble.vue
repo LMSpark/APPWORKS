@@ -1,8 +1,8 @@
 <!--
 @module @spark-appworks/spark-component:ai/components/session/SessionChatBubble/SessionChatBubble
-职责：维护 @spark-appworks/spark-component 中 ai/components/SessionChatBubble 的模块能力，围绕 模块入口、副作用注册或内部组合逻辑 提供稳定的公开契约。
-边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
-AI用途：需要定位 ai/components/SessionChatBubble 的声明、导出和使用边界时，从本模块开始。
+职责：按消息角色渲染气泡、时间和输入光标。
+边界：只展示当前消息，不组装整轮对话。
+AI用途：检查角色标签和生成中提示的显示条件。
 -->
 <template>
   <div :class="[$style['chat-bubble'], $style[`chat-bubble--${role}`]]">

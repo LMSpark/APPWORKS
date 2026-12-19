@@ -20,27 +20,27 @@ import { ResourceRelationDefinition } from '../query/resource-relation-definitio
 import { DataViewFieldCascadeDefinition } from '../strategies/cascade/field-cascade-definition'
 import { DataViewQueryCascadeInputs } from '../strategies/cascade/query-cascade-inputs'
 
-/** Data Set Config 的配置结构。 */
+/** 用表定义、资源关系和视图级联描述一个数据集的装配方式，可标明所属场景与版本。 */
 export type DataSetConfig = {
-  /** data Set Name 名称。 */
+  /** 还原数据集时使用的名称，场景身份由 scenarioId 单独提供。 */
   dataSetName: string
   /** SPARK 场景身份。 */
   scenarioId?: string | undefined
-  /** tables 字段。 */
+  /** 按场景内部表键组织的表定义集合，每表保存自己的列和视图配置。 */
   tables: Record<string, TableMetadata>
-  /** schema Version 字段。 */
+  /** 读取历史结构时用于区分元数据格式的版本号。 */
   schemaVersion?: number | undefined
-  /** table Relations 字段。 */
+  /** 资源之间稳定的过滤关系，与视图查询和字段赋值级联分别声明。 */
   resourceRelations?: DataResourceRelationInput[] | undefined
-  /** view Dependencies 字段。 */
+  /** 按命名视图声明查询或字段值联动，不能根据资源关系自动推断。 */
   viewCascades?: DataViewCascade[] | undefined
-  /** version 字段。 */
+  /** 本次数据集内容对应的版本号，与结构格式版本分开。 */
   version?: number | undefined
-  /** page Id 标识。 */
+  /** 与此数据集配置关联的页面标识。 */
   pageId?: string | undefined
-  /** save Changes 字段。 */
+  /** 数据集提交变更时采用的保存配置。 */
   saveChanges?: DataSetSaveChangesConfig | undefined
-  /** layout 字段。 */
+  /** 随数据集元数据保存的设计布局。 */
   layout?: DataSetMetadata['layout'] | undefined
 }
 

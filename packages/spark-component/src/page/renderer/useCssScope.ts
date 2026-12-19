@@ -1,8 +1,8 @@
 /**
  * @module @spark-appworks/spark-component:page/renderer/useCssScope
- * 职责：维护 @spark-appworks/spark-component 中 page/renderer/useCssScope 的模块能力，围绕 UseCssScopeOptions 提供稳定的公开契约。
- * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
- * AI用途：需要定位 page/renderer/useCssScope 的声明、导出和使用边界时，从本模块开始。
+ * 职责：根据当前配置处理页面样式的作用域，并维护可用的样式文本。
+ * 边界：只处理传入的样式和标识，不保存页面文件。
+ * AI用途：检查样式隔离开关和作用域前缀的应用位置。
  */
 /**
  * CSS 作用域 Composable
@@ -12,7 +12,7 @@ import { ref, onUnmounted } from 'vue'
 import { scopeCSS, removeScopedStyle } from './scopeCSS'
 
 type UseCssScopeOptions = {
-    /** 是否 enable Scope。 */
+    /** 是否限制本次页面样式的作用范围，默认开启。 */
 enableScope?: boolean}
 
 /**

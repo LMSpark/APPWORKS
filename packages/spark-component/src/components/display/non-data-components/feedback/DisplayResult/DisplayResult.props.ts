@@ -6,7 +6,7 @@
  */
 import type { SparkNodeProps } from '../../../../shared-types'
 
-/** RResult Props 的属性契约。 */
+/** 用状态图标、标题和副标题向用户说明操作结果。 */
 export type RResultProps = SparkNodeProps & {
   /** 结果图标类型 */
     icon?: 'success' | 'warning' | 'info' | 'error'

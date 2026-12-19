@@ -50,19 +50,19 @@ import {
   readPageDesignRunContext,
 } from '@/services/page-design/page-design-gates'
 
-/** Page Design Ai Run Options 的调用配置。 */
+/** 指定页面设计需求和运行方式，可限定允许的修改并要求保留已有交互。 */
 export type PageDesignAiRunOptions = {
-    /** description 字段。 */
+    /** 本次提交给页面设计任务的需求描述。 */
 description: string
   /** 配对本次智能任务、候选成果与交付回执。 */
   requestId?: string
   /** 定位本次装配或读取的场景，区别于页面工具标识。 */
   scenarioId?: string
-    /** mode 字段。 */
+    /** 本轮页面设计采用的执行模式。 */
 mode?: PageDesignRunMode
-    /** allowed Operations 字段。 */
+    /** 限制当前任务可执行的页面操作范围。 */
 allowedOperations?: PageDesignAllowedOperations
-    /** preserve Existing Interactions 字段。 */
+    /** 是否要求本次生成保留已有交互。 */
 preserveExistingInteractions?: boolean
 }
 
@@ -72,32 +72,32 @@ preserveExistingInteractions?: boolean
 export type PageDesignAiRunEvents = {
   /** 交付前中断时仅交回本轮受限脚本改过的文件，由宿主核原行后恢复。 */
   onInterruptedFiles?: (files: PageDesignAiRunResult['fileCandidates']) => void
-    /** on Tool Call 事件回调。 */
+    /** 收到工具调用记录时通知工作台展示本次执行情况。 */
 onToolCall?: (record: AiAgentToolCallRecord) => void
 }
 
-/** Page Design Ai Run Command 的命令参数。 */
+/** 为指定页面的 AI 设计任务提供工作区、候选管理、场景读取及运行事件处理。 */
 export type PageDesignAiRunCommand = PageDesignAiRunOptions & PageCandidateRegistry & {
   /** 宿主用于交付前核对已装载的工作配置。 */
   readScenarioConfig?: ScenarioConfigReader
-    /** page Id 标识。 */
+    /** 本次候选必须归属的页面工具标识。 */
 pageId: string
-    /** editor 字段。 */
+    /** 提供当前项目蓝图和页面工具的工作区实例。 */
 editor: ProjectWorkspace
   /** 宿主固定本次工作区与owner lease；不暴露为用户需求输入。 */
   assertCurrent?:()=>void
 
-    /** events 字段。 */
+    /** 供工作台订阅本轮执行进展的回调集合。 */
 events?: PageDesignAiRunEvents
-    /** trace 字段。 */
+    /** 接收本次运行的跟踪信息，供回看工具调用过程。 */
 trace?: AiRunTraceSink
-    /** adapter 字段。 */
+    /** 承接本轮模型执行、取消和状态查询的宿主适配器。 */
 adapter?: AiRunAdapterState
-    /** before Function Call 字段。 */
+    /** 工具执行前由宿主核对本次调用并返回审批决定。 */
 beforeFunctionCall?: AiRunBeforeFunctionCall
-    /** on Abort 事件回调。 */
+    /** 本轮运行中止时接收中止原因。 */
 onAbort?: AiRunAbortHandler
-    /** user Message 字段。 */
+    /** 发给模型的本轮用户消息，缺省时使用页面设计需求。 */
 userMessage?: string
   /** 只有宿主显式启用后才在 inline run 结束时交付；蓝图 默认手动保存。 */
   saveDirtyFilesAfterRun?: boolean
@@ -107,7 +107,7 @@ userMessage?: string
   savePageFile?: SavePageDesignFile
 }
 
-/** Page Design Ai Run Result 的返回结果。 */
+/** 返回页面设计候选及规则检查和交付结果，并提供审阅目标核对方法。 */
 export type PageDesignAiRunResult = {
   /** 本轮宿主实际注册的定义，与应用候选版本分开。 */
   definitionSource: WorkflowDefinitionSource
@@ -125,9 +125,9 @@ export type PageDesignAiRunResult = {
   ruleCheck: CandidateRuleCheck
   /** 仅标记是否观察到工具调用，独立于交付确认。 */
   sawToolCall: boolean
-    /** files 字段。 */
+    /** 本次运行完成时读取的页面文件内容。 */
 files: ProjectActivePageProjection
-    /** dirty File Names 字段。 */
+    /** 返回结果时工作区仍有本地修改的文件名。 */
   dirtyFileNames: PageToolFileName[]
   /** 相对于进入本轮时内容有变化的文件，区别于历史草稿和只读工具调用。 */
   changedFileNames: PageToolFileName[]
@@ -135,7 +135,7 @@ files: ProjectActivePageProjection
   candidateFileNames: PageToolFileName[]
   /** 本轮脚本最终候选与启动时原稿，仅用于本地人工复核。 */
   fileCandidates: ReadonlyArray<Readonly<{ name: PageToolFileName; before: string; proposed: string }>>
-    /** saved Dirty File Names 字段。 */
+    /** 本次交付流程已确认保存的文件名，不含仅生成的候选。 */
 savedDirtyFileNames: PageToolFileName[]
 }
 

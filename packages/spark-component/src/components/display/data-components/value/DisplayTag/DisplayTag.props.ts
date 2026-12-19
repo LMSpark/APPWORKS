@@ -9,7 +9,7 @@ import type { SparkDataDisplayProps, SparkNodeProps } from '../../../../shared-t
 /** 标签支持的状态样式，区分成功、普通提示、警告和危险。 */
 export type TagType = 'success' | 'info' | 'warning' | 'danger'
 
-/** RTag Props 的属性契约。 */
+/** 显示标签内容，可按数据值切换标签类型并控制关闭按钮。 */
 export type RTagProps = SparkNodeProps & SparkDataDisplayProps<string> & {
   /** 显式内容，优先级高于 value/field */
     content?: string

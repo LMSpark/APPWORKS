@@ -254,7 +254,7 @@ const logger = Logger('action-executor')
 
 // ── 公开执行入口 ──────────────────────────────────────────────────────────
 
-/** Action Execution Options 的调用配置。 */
+/** 为本次声明式动作指定事件实参、执行控制和作用域。 */
 export type ActionExecutionOptions = {
   /** 原始事件参数（如行数据、CancellableControl 等） */
   eventArgs?: unknown[]

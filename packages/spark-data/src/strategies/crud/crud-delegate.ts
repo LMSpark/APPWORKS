@@ -51,7 +51,7 @@ function dataRowFromPartial(row: Partial<DataRow>): DataRow {
  */
 export class CrudDelegate {
 
-    /** 创建 Crud Delegate 实例。 */
+    /** 绑定所属视图、增删改查状态及生命周期通知，供一次视图操作协调执行。 */
 constructor(
     private host: DataView,
     private emitCrudLifecycle: EmitCrudLifecycleFn,

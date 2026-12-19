@@ -104,7 +104,7 @@ function buildErrorConsoleMessage(message: string, meta: Record<string, unknown>
 
 // ─── 批量 HTTP 传输器配置 ─────────────────────────────────────────────────────
 
-/** Batch Transport Options 的调用配置。 */
+/** 设置日志上报地址、最低级别、每批数量和发送间隔，并关联页面与会话。 */
 export type BatchTransportOptions = {
   /** 远程端点 URL */
   endpoint: string
@@ -229,7 +229,7 @@ class AppLogger {
   private config: Required<Pick<AppLoggerConfig, 'level' | 'enableColors' | 'showTimestamp' | 'prefix' | 'suppressErrorConsoleTrace'>>
   private transports: AppLogTransport[] = []
 
-    /** 创建 App Logger 实例。 */
+    /** 合并日志格式和级别选项，未指定级别时生产环境从 info 输出，其他环境从 debug 输出。 */
 constructor(config: AppLoggerConfig = {}) {
     this.config = {
       level: config.level ?? (import.meta.env.PROD ? 'info' : 'debug'),

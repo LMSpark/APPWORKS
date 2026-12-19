@@ -283,7 +283,7 @@ export function useContainerGrid(options: UseContainerGridOptions): ContainerGri
 // § useCompositeItemGrid
 // ============================================================
 
-/** Use Composite Item Grid Options 的调用配置。 */
+/** 读取组合项的子节点与容器样式，计算网格列、行高和间距。 */
 type UseCompositeItemGridOptions = {
     /** 子节点集合。 */
 children?: () => SparkNode['children'] | undefined
@@ -298,13 +298,13 @@ children?: () => SparkNode['children'] | undefined
 
 /** `useCompositeItemGrid` 返回状态。 */
 export type CompositeItemGridState = {
-    /** content Children 字段。 */
+    /** 筛选后参与内容区布局的子节点，保持配置顺序。 */
 contentChildren: ComputedRef<SparkNode[]>
-    /** content Body Class 字段。 */
+    /** 内容区容器使用的布局样式类。 */
 contentBodyClass: ComputedRef<string>
-    /** content Grid Style 字段。 */
+    /** 为内容区计算的网格列、行和间距样式。 */
 contentGridStyle: ComputedRef<CSSProperties>
-    /** get Content Child Grid Style 回调。 */
+    /** 根据子节点的布局配置计算其在内容网格中的占位样式。 */
 getContentChildGridStyle: (child: SparkNode, index?: number) => CSSProperties}
 
 /**

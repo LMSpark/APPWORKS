@@ -11,7 +11,7 @@ export function readJsDoc(node: ts.Node, sourceFile?: ts.SourceFile): string {
   if (jsDocNodes.length > 0) {
     return jsDocNodes
       .map(jsDoc => renderJsDocNode(jsDoc, sourceFile))
-      .filter(text => text.length > 0)
+      .filter(isDeclarationDoc)
       .join('\n')
       .trim()
   }
@@ -23,9 +23,14 @@ export function readJsDoc(node: ts.Node, sourceFile?: ts.SourceFile): string {
     .map(range => fullText.slice(range.pos, range.end))
     .filter(text => text.trim().startsWith('/**'))
     .map(cleanJsDocBlock)
-    .filter(text => text.length > 0)
+    .filter(isDeclarationDoc)
     .join('\n')
     .trim()
+}
+
+/** 文件头可能同时附在首条声明上，模块说明单独由模块投影读取。 */
+function isDeclarationDoc(text: string): boolean {
+  return text.length > 0 && !/^@module\b/u.test(text)
 }
 
 /** 只读取当前类或别名显式列出的 @property 名称和说明。重名标签无法唯一定位，保留缺口。 */

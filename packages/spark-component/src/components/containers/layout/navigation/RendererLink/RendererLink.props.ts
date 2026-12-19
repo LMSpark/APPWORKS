@@ -6,7 +6,7 @@
  */
 import type { SparkNodeProps } from '../../../../shared-types'
 
-/** RLink Props 的属性契约。 */
+/** 指定链接文字、目的地址、打开位置及下划线样式。 */
 export type RLinkProps = SparkNodeProps & {
   /** 链接文本 */
     label?: string

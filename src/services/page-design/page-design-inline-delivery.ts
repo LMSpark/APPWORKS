@@ -62,7 +62,7 @@ export type PageDesignDeliveryContext = Readonly<{
   savePageFile?: SavePageDesignFile
 }>
 
-/** Create Page Design Delivery Port Options 的调用配置。 */
+/** 指定页面候选的交付方式、可保存文件范围和保存方法。 */
 export type CreatePageDesignDeliveryPortOptions = Readonly<{
   /** 交付模式（manual 或 auto）。 */
   mode: AiDeliveryMode

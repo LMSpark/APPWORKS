@@ -37,7 +37,7 @@
 
 第 646 批（03-05-01-02，本地）。[逐文件决定](../../src/views/features/application/application-function-management/ui/blueprint-state/page-ai-publication-comparison.ts#L41)随请求保留当次工作流目录、工作流与设计标识、设计格式及定义原文 SHA-256。发布指针回读确认后，按文件显示该来源与正文对照，需求和文件仍只保留摘要。[人工决定](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L450)核原来源，[回读中断恢复](../../tests/app/dev/page-publication-ai-review.ts#L18)和提交后改判均核对原请求来源。结果未知时不显示已确认对照。限当前工作区，跨会话正式采用记录待验。
 
-第 645 批（03-05-01-02，本地）。[目录加载器](../../packages/spark-ai/src/class-model/class-model/bundle/dts-class-model-bundle-loader.ts#L367)解析模型引用时沿本分片的私有声明继续查找外部分片。[独立用例](../../packages/spark-ai/src/tests/class-model/read-dts-class-model-bundle-json.bundle-loader-and-reflection.test.ts#L866)从构造参数经私有网关到外部日志类型，仅加载一次日志分片，不取无关文件。重新生成目录后，ProjectWorkspaceOptions → ScenarioViewGateway → ScenarioSubmissionJournal 已可装配运行接口。
+第 645 批（03-05-01-02，本地）。[目录加载器](../../packages/spark-ai/src/class-model/class-model/bundle/dts-class-model-bundle-loader.ts#L424)解析模型引用时沿本分片的私有声明继续查找外部分片。[独立用例](../../packages/spark-ai/src/tests/class-model/read-dts-class-model-bundle-json.bundle-loader-and-reflection.test.ts#L968)从构造参数经私有网关到外部日志类型，仅加载一次日志分片，不取无关文件。重新生成目录后，ProjectWorkspaceOptions → ScenarioViewGateway → ScenarioSubmissionJournal 已可装配运行接口。
 
 [页面工具轮次](../../tests/app/services/page-design-ai-runner.test.ts#L625)以正式 Definition 和生成清单启动宿主，查询 getActivePageTool 与 setFileText 的方法指南，通过 model_script 写入原 script.js 视图，agent_complete 返回后按原请求交出原稿和候选，保存清单为空，存储原文未变。模型回复和文件服务由夹具提供，清单与分片 URL 由本地文件响应。未验证真实模型服务、浏览器 Worker、人工采纳或正式发布。
 

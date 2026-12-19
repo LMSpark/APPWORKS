@@ -41,7 +41,7 @@ type AiAgentSendInput = Readonly<{
   scope: AiAgentScope
 }>
 
-/** Ai Agent Run Command 的命令参数。 */
+/** 指定要运行的模块、业务输入和宿主依赖，可随任务传入本轮对话参数。 */
 export type AiAgentRunCommand<TInput extends JsonParams = JsonParams> = Readonly<{
   /** Host 配置（含 registry、turnCallbacks、maxToolRounds），用于创建 session 和 tool-loop。 */
   options: AiAgentOptions<TInput>
@@ -53,7 +53,7 @@ export type AiAgentRunCommand<TInput extends JsonParams = JsonParams> = Readonly
   chat?: AiAgentTaskChatOptions
 }>
 
-/** Ai Agent Run Result 的返回结果。 */
+/** 同时返回本次运行的任务对象及其关联会话，供后续跟踪与对话使用。 */
 export type AiAgentRunResult<TInput extends JsonParams = JsonParams> = Readonly<{
   /** 已构造的 task，含归一化输入、scope、编排计划和 toChatRequest 方法。 */
   task: AiAgentTask<TInput>
@@ -210,13 +210,13 @@ export class AiAgentSession {
 public readonly target: AiAgentTarget
     /** 业务作用域。 */
 public readonly scope: AiAgentScope
-    /** session Id 标识。 */
+    /** 从规范化目标生成的会话标识，同一业务目标据此定位消息记录。 */
 public readonly sessionId: string
 
   private readonly senderCore: AiAgentMessageSender
   private readonly state = new AiAgentMessageSendState()
 
-    /** 创建 Ai Agent Session 实例。 */
+    /** 按登记项与业务实例规范化目标，建立会话作用域和消息发送器。首次启动另行执行登记钩子。 */
 public constructor(
     private readonly options: AiAgentOptions,
     targetInput: AiAgentTarget,

@@ -7,7 +7,7 @@
 import type { SparkFieldSemanticProps, SparkNodeProps } from '../../../../shared-types'
 import type {DataRow} from '@spark-appworks/spark-data'
 
-/** RCheckbox Props 的属性契约。 */
+/** 将勾选状态映射为字段值，分别配置空值显示、行内只读和状态文字。 */
 export type RCheckboxProps = SparkNodeProps & SparkFieldSemanticProps<boolean> & {
   /** Checked value written to the bound field. Defaults to true; configure 1 explicitly for numeric flags. */
   trueValue?: boolean | string | number

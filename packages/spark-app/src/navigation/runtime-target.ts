@@ -14,7 +14,7 @@ export type NavNodeRouteTargetKind = 'page' | 'external-link' | 'cross-project-r
 export type NavNodeRouteTarget = {
     /** 类型判别字段。 */
 kind: 'route'
-    /** route Kind 字段。 */
+    /** 路由指向的页面、外链或跨项目引用类型，决定其对应的渲染方式。 */
 routeKind: NavNodeRouteTargetKind
     /** 资源路径。 */
 path: string}
@@ -26,23 +26,23 @@ export type NavNodeExternalLinkMode = Exclude<NavigationLinkTarget, 'iframe'>
 export type NavNodeExternalTarget = {
     /** 类型判别字段。 */
 kind: 'external'
-    /** mode 字段。 */
+    /** 浏览器打开外链的方式，嵌入框架由路由目标处理。 */
 mode: NavNodeExternalLinkMode
-    /** href 字段。 */
+    /** 浏览器实际打开的外链地址。 */
 href: string}
 
 /** 导航触发的已命名命令，交由动作注册表查找执行方。 */
 export type NavNodeActionTarget = {
     /** 类型判别字段。 */
 kind: 'action'
-    /** command 字段。 */
+    /** 点击动作节点时用于查找处理器的命令名。 */
 command: string}
 
 /** 组织下级节点的导航容器，可提供进入容器时使用的重定向地址。 */
 export type NavNodeContainerTarget = {
     /** 类型判别字段。 */
 kind: 'container'
-    /** redirect 字段。 */
+    /** 进入分组节点后转往的路径，未配置时保留容器目标。 */
 redirect?: string}
 
 /** 导航节点解析后的去向，按种类分别交给路由、外链、动作或容器处理。 */

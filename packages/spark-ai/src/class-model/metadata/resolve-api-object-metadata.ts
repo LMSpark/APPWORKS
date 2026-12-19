@@ -19,7 +19,7 @@ import type {
 } from './ai-api-object-metadata-schema'
 import { dereferenceRuntimeApiMetadataSchemas } from './json-schema-dereference'
 
-/** Resolve Runtime API Metadata Json Options 的调用配置。 */
+/** 解析运行时 API 的 Schema 引用时提供共享定义，并决定是否展开引用。 */
 export type ResolveRuntimeApiMetadataJsonOptions = Readonly<{
   /** 可供 $ref 内联的外部 JSON Schema 定义集；键为 $ref 路径（如 "#/$defs/Foo"），值为对应 Schema 对象。仅在 inlineSchemaRefs=true 时消费 */
   schemaDefs?: JsonSchemaDefs

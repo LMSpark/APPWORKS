@@ -6,7 +6,7 @@
  */
 import type { SparkDataDisplayProps, SparkNodeProps } from '../../../../shared-types'
 
-/** RStatistic Props 的属性契约。 */
+/** 按精度、分组符和小数点格式化统计值，可添加标题和前后缀。 */
 export type RStatisticProps = SparkNodeProps & SparkDataDisplayProps<number | string> & {
   /** 统计标题 */
     title?: string

@@ -1,12 +1,12 @@
 /**
  * @module @spark-appworks/spark-component:ai/components/session/SessionStreamView/SessionStreamView.props
- * 职责：维护 @spark-appworks/spark-component 中 ai/components/SessionStreamView.props 的模块能力，围绕 SessionStreamViewProps 提供稳定的公开契约。
- * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
- * AI用途：需要定位 ai/components/SessionStreamView.props 的声明、导出和使用边界时，从本模块开始。
+ * 职责：声明会话条目序列、流式接收状态、推理状态和空列表提示。
+ * 边界：条目顺序由提供方确定。
+ * AI用途：给消息流配置进行中标识和无内容提示。
  */
 import type { StreamDisplayEntry } from '../../../types'
 
-/** Session Stream View Props 的属性契约。 */
+/** 按顺序展示会话条目，同时标明当前是否仍在接收内容或推理。 */
 export type SessionStreamViewProps = Readonly<{
   /** 流式显示条目数组：每条包含文本增量、推理过程或工具调用结果。 */
   entries: readonly StreamDisplayEntry[]

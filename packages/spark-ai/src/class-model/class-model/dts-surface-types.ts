@@ -25,7 +25,7 @@ export type DtsClassModelSurfaceDocument = Readonly<{
   generatedAt?: string
 }>
 
-/** Project Dts Class Model Surface Options 的调用配置。 */
+/** 指定类型工程配置，并控制 Vue 声明、导出范围和重名处理方式。 */
 export type ProjectDtsClassModelSurfaceOptions = Readonly<{
   /** 投影配置文件路径，决定 rootFiles 与 emit 范围。 */
   configPath: string

@@ -6,7 +6,7 @@
  */
 import type { SparkDataDisplayProps, SparkNodeProps } from '../../../../shared-types'
 
-/** RBadge Props 的属性契约。 */
+/** 用数据值或圆点展示徽标，可设置显示上限、零值显隐和位置偏移。 */
 export type RBadgeProps = SparkNodeProps & SparkDataDisplayProps<string | number> & {
   /** 徽标显示值（优先使用该字段渲染角标）。 */
     badgeValue?: string | number

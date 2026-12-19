@@ -31,7 +31,7 @@ type PostMutationFn = {
 
 /** 负责视图内的行增删改和查询结果替换，维护行索引并通知当前行、选择及数据变化。 */
 export class LocalMutationDelegate {
-    /** 创建 Local Mutation Delegate 实例。 */
+    /** 绑定本地修改所属的视图和行变更通知，可附加修改后的处理函数。 */
 constructor(
     private readonly host: DataView,
     private readonly emitRowsChanged: EmitRowsChangedFn,

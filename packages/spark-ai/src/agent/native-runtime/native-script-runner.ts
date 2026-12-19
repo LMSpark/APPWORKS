@@ -23,7 +23,7 @@ import { createNativePathContext } from './native-runtime-shared'
 /** 按定义名组织原生运行时的共享 Schema，供校验动作参数时解析引用。 */
 export type AiNativeRuntimeSchemaDefs = Readonly<Record<string, JsonSchema>>
 
-/** Ai Native Script Context Command 的命令参数。 */
+/** 以实例和运行时元数据构造脚本上下文，可注入宿主标识和校验定义。 */
 export type AiNativeScriptContextCommand<TInstance = unknown> = Readonly<{
   /** 脚本执行时 this 绑定的业务根实例；脚本通过 this.xxx 访问实例上的 API 方法 */
   instance: TInstance
@@ -35,7 +35,7 @@ export type AiNativeScriptContextCommand<TInstance = unknown> = Readonly<{
   schemaDefs?: AiNativeRuntimeSchemaDefs
 }>
 
-/** Ai Native Script Run Command 的命令参数。 */
+/** 在指定实例的元数据约束下运行传入的脚本文本。 */
 export type AiNativeScriptRunCommand<TInstance = unknown> =
   AiNativeScriptContextCommand<TInstance> & Readonly<{
     /** LLM 生成的 JavaScript async function body，脚本沙箱直接执行此文本；禁止包含 TS/JSX/import/export/函数包裹 */

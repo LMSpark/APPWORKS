@@ -1,8 +1,8 @@
 /**
  * @module @spark-appworks/spark-component:ai/index
- * 职责：维护 @spark-appworks/spark-component 中 ai/index 的模块能力，围绕 模块入口、副作用注册或内部组合逻辑 提供稳定的公开契约。
- * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
- * AI用途：需要定位 ai/index 的声明、导出和使用边界时，从本模块开始。
+ * 职责：汇总工具审批、会话轨迹、智能助手面板和数据录入组件的导出。
+ * 边界：提供界面入口，任务编排与工具执行交给宿主。
+ * AI用途：选择展示会话或收集审批决定的组件和配套类型。
  */
 // ── 组件 ──
 export { default as AiSessionTracePanel } from './components/diagnostics/AiSessionTracePanel/AiSessionTracePanel.vue'

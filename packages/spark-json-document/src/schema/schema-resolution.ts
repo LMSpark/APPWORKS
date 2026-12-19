@@ -20,11 +20,11 @@ import { isJsonObject } from '../core/json-types'
 export type JsonSchemaInfo = {
     /** 显示标题。 */
 title: string
-    /** description 字段。 */
+    /** 从当前结构约束中提取的用途说明，供字段提示展示。 */
 description: string
     /** 是否必填。 */
 required: boolean
-    /** enum Values 字段。 */
+    /** 当前结构允许选择的枚举值，保留各项的原始类型。 */
 enumValues: string[]
 }
 

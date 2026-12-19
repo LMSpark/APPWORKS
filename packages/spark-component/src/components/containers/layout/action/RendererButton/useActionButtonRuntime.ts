@@ -52,7 +52,7 @@ function resolveActionNode(
 
 // ── 公共接口 ──────────────────────────────────────────────────────────────
 
-/** Action Button Runtime Options 的调用配置。 */
+/** 在按钮触发时解析当前节点所属视图、所在行及动作上下文，并报告配置问题。 */
 export type ActionButtonRuntimeOptions = {
   /** 当前节点（来自 resolvedProps） */
   currentNode: ComputedRef<SparkNode>
@@ -67,7 +67,7 @@ export type ActionButtonRuntimeOptions = {
 
 /** 汇集按钮的内置动作描述、宿主禁用状态和触发入口，供按钮按当前上下文执行动作。 */
 export type ActionButtonRuntime = {
-    /** 是否 has Builtin Action。 */
+    /** 当前按钮节点是否声明内置动作，决定是否生成并执行动作描述。 */
 hasBuiltinAction: ComputedRef<boolean>
   /** 当前解析后的 ActionDescriptor（null 表示非内置或未识别） */
   actionDescriptor: ComputedRef<ActionDescriptor | null>

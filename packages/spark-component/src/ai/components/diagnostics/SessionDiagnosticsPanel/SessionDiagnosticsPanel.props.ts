@@ -1,12 +1,12 @@
 /**
  * @module @spark-appworks/spark-component:ai/components/diagnostics/SessionDiagnosticsPanel/SessionDiagnosticsPanel.props
- * 职责：维护 @spark-appworks/spark-component 中 ai/components/SessionDiagnosticsPanel.props 的模块能力，围绕 SessionDiagnosticsPanelProps 提供稳定的公开契约。
- * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
- * AI用途：需要定位 ai/components/SessionDiagnosticsPanel.props 的声明、导出和使用边界时，从本模块开始。
+ * 职责：指定会话诊断面板接收的统计摘要、问题明细和加载状态。
+ * 边界：加载标志独立于诊断结果。
+ * AI用途：准备诊断面板数据时核对空摘要和加载中的区别。
  */
 import type { SessionDiagnosticsData } from '../../../types'
 
-/** Session Diagnostics Panel Props 的属性契约。 */
+/** 给会话诊断面板提供本次诊断数据和加载状态。 */
 export type SessionDiagnosticsPanelProps = Readonly<{
   /** 诊断数据投影（永远非 null，由外部 runtime 生成）；loading 期间内容可能不完整 */
   data: SessionDiagnosticsData

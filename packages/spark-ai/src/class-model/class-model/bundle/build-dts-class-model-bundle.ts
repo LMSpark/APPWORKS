@@ -59,7 +59,7 @@ export type BuildDtsClassModelBundleProgress = Readonly<{
   sourcePath?: string
 }>
 
-/** Build Dts Class Model Bundle Options 的调用配置。 */
+/** 指定要投影的声明文件、仓库根目录和输出位置，可控制导出范围和进度通知。 */
 export type BuildDtsClassModelBundleOptions = Readonly<{
   /** 仓库根目录，用于规范化相对路径。 */
   repoRoot: string
@@ -81,7 +81,7 @@ export type BuildDtsClassModelBundleOptions = Readonly<{
   knownProjectedClassNamesBySourcePath?: ReadonlyMap<string, ReadonlySet<string>>
 }>
 
-/** Build Dts Class Model Bundle Result 的返回结果。 */
+/** 返回生成的清单、语义报告位置及文件、模型和缺口数量。 */
 export type BuildDtsClassModelBundleResult = Readonly<{
   /** 生成的 manifest 对象（未落盘前的内存快照）。 */
   manifest: DtsClassModelBundleManifest
@@ -97,7 +97,13 @@ export type BuildDtsClassModelBundleResult = Readonly<{
   modelCount: number
 }>
 
+type DocumentedMember = Readonly<{
+  jsdoc: string
+  provenance?: SourceProvenanceMeta
+}>
+
 type CreateSemanticGapCommand = Readonly<{
+  weakMember?: boolean
   kind: Exclude<DtsClassModelSemanticGapKind, 'module'>
   model: DtsTypeDeclarationModel
   provenance: SourceProvenanceMeta | undefined
@@ -500,38 +506,18 @@ function collectSemanticGaps(projection: DtsFileProjectionDocument): readonly Dt
     gaps.push(createModuleSemanticGap(projection.module))
   }
   for (const model of Object.values(projection.models)) {
-    if (isMissingJsDoc(model.jsdoc) || repeatsModelLabel(model.jsdoc)) {
+    if (isMissingJsDoc(model.jsdoc) || repeatsModelLabel(model)) {
       gaps.push(createSemanticGap({ kind: 'model', model, provenance: model.provenance }))
     }
+    const addMember = (kind: 'constructor' | 'attribute' | 'method', name: string, member: DocumentedMember) => {
+      const weakMember = isMemberTemplate(kind === 'constructor' ? model.name : name, member.jsdoc)
+      if (!weakMember && !isMissingJsDoc(member.jsdoc)) return
+      gaps.push(createSemanticGap({kind, model, provenance: member.provenance, memberName: name, weakMember}))
+    }
     const constructorMeta = model.declarationKind === 'class' ? model.classDecl.constructorMeta : undefined
-    if (constructorMeta !== undefined && isMissingJsDoc(constructorMeta.jsdoc)) {
-      gaps.push(createSemanticGap({
-        kind: 'constructor',
-        model,
-        provenance: constructorMeta.provenance,
-        memberName: 'constructor',
-      }))
-    }
-    for (const attribute of declarationAttributes(model)) {
-      if (isMissingJsDoc(attribute.jsdoc)) {
-        gaps.push(createSemanticGap({
-          kind: 'attribute',
-          model,
-          provenance: attribute.provenance,
-          memberName: attribute.name,
-        }))
-      }
-    }
-    for (const method of declarationMethods(model)) {
-      if (isMissingJsDoc(method.jsdoc)) {
-        gaps.push(createSemanticGap({
-          kind: 'method',
-          model,
-          provenance: method.provenance,
-          memberName: method.name,
-        }))
-      }
-    }
+    if (constructorMeta !== undefined) addMember('constructor', 'constructor', constructorMeta)
+    for (const attribute of declarationAttributes(model)) addMember('attribute', attribute.name, attribute)
+    for (const method of declarationMethods(model)) addMember('method', method.name, method)
   }
   return gaps
 }
@@ -564,8 +550,11 @@ function createSemanticGap(command: CreateSemanticGapCommand): DtsClassModelSema
     kind,
     className: model.name,
     ...(memberName === undefined ? {} : { memberName }),
-    reason: kind === 'model' && repeatsModelLabel(model.jsdoc) ? 'weak-model-jsdoc' : 'missing-jsdoc',
-    chainBreak: describeSemanticGapChainBreak(kind, model, memberName),
+    reason: command.weakMember ? 'weak-member-jsdoc'
+      : kind === 'model' && repeatsModelLabel(model) ? 'weak-model-jsdoc' : 'missing-jsdoc',
+    chainBreak: command.weakMember
+      ? `${model.name}.${memberName} 仍使用名称模板，请按原声明说明用途、取值或调用结果。`
+      : describeSemanticGapChainBreak(kind, model, memberName),
     fixHint: `在 ${sourceFile} 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。`,
     declarationFile,
     declarationLine,
@@ -579,20 +568,38 @@ function createSemanticGap(command: CreateSemanticGapCommand): DtsClassModelSema
   }
 }
 
+/** 只匹配完整的名称模板。补有业务约束的正文和正常的短说明按原文保留。 */
+function isMemberTemplate(name: string, jsdoc: string): boolean {
+  const text = jsdoc.trim()
+  // 旧字段改名后，机械拆词生成的字段标签仍可能指向旧名称。
+  if (/^[a-z][\w$]*(?: [A-Z][\w$]*)+ 字段。$/u.test(text)) return true
+  const noun = /^([A-Za-z_$][\w$: -]*) (?:字段|标识|名称|路径|地址|事件回调|回调|文本|配置项|大小|键|错误信息|配置|原文|结果|状态)。$/u.exec(text)
+  const verb = /^(?:创建|执行|读取|设置|清空|删除|是否) ([A-Za-z_$][\w$: -]*)(?: 实例| 操作)?。$/u.exec(text)
+  const label = noun?.[1] ?? verb?.[1]
+  if (!label) return false
+  const normalize = (value: string) => value.replace(/[\s_:$-]/gu, '').toLowerCase()
+  const key = normalize(label)
+  return normalize(name) === key || normalize(name.replace(/^(?:get|set|remove|clear|create|on)(?=[A-Z])/u, '')) === key
+}
+
 function isMissingJsDoc(jsdoc: string): boolean {
   return jsdoc.trim().length === 0
 }
 
 /** 只识别已核实的空泛模板。成员标签不能充当模型说明，带有用途的正文保留。 */
-function repeatsModelLabel(jsdoc: string): boolean {
-  const summary = jsdoc.split(/^\s*@/mu, 1)[0]?.trim() ?? ''
-  return /^[A-Za-z_$][A-Za-z0-9_$ ]* 的语义模型。$/u.test(summary)
+function repeatsModelLabel(model: DtsTypeDeclarationModel): boolean {
+  const summary = model.jsdoc.split(/^\s*@/mu, 1)[0]?.trim() ?? ''
+  const label = summary.replace(/ 根组件 (Props|Emits)。$/u, '$1').replace(/[。.]$/u, '')
+  if (label.replace(/ /gu, '').toLowerCase() === model.name.toLowerCase()) return true
+  return /^[A-Za-z_$][A-Za-z0-9_$ ]* 的(?:语义模型|构造参数|调用配置|属性契约|输入数据|运行上下文|命令参数|返回结果|回调函数契约|事件载荷|运行状态|诊断信息|配置结构|错误信息|记录结构|刷新策略|刷新函数|引用结构)。$/u.test(summary)
 }
 
 function isWeakModuleJsDoc(jsdoc: string): boolean {
   const normalized = jsdoc.trim()
   if (normalized.length === 0) return false
   if (!hasModuleSemanticSections(normalized)) return true
+  if (normalized.includes('边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。')
+    && normalized.includes('的声明、导出和使用边界时，从本模块开始。')) return true
   return /^@module\s+[^\n]+\n(?:@spark-appworks\/[^\s]+|app|workspace) 的 [^\n]+ 模块。\n导出 DtsTypeDeclarationModel symbol:/u.test(normalized)
     || /^@module\s+[^\n]+\n[^\n]+ 模块，属于 SPARK component [^\n]+。\n组件目录:/u.test(normalized)
     || /^@module\s+[^\n]+\n[^\n]+\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。$/u.test(normalized)
@@ -627,7 +634,7 @@ function describeSemanticGapChainBreak(
   memberName: string | undefined,
 ): string {
   if (kind === 'model') {
-    if (repeatsModelLabel(model.jsdoc)) return `${model.name} 的说明只重复名称，请在首次声明补充用途与输入输出约束。`
+    if (repeatsModelLabel(model)) return `${model.name} 的说明只重复名称，请在首次声明补充用途与输入输出约束。`
     return `${model.name} 的模型语义链在首次声明处断开：声明没有 JSDoc。`
   }
   if (kind === 'constructor') {

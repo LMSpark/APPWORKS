@@ -6,7 +6,7 @@
  */
 import type { SparkDataDisplayProps, SparkNodeProps } from '../../../../shared-types'
 
-/** RAvatar Props 的属性契约。 */
+/** 指定头像的图源、外形与尺寸，可配置替代文字或图标。 */
 export type RAvatarProps = SparkNodeProps & SparkDataDisplayProps<string> & {
   /** 头像尺寸 */
     avatarSize?: number | 'large' | 'default' | 'small'

@@ -19,7 +19,7 @@ import type {
  * 此文件仅保留 Vue 特有的类型。
  * ══════════════════════════════════════════════════════════ */
 
-/** Navigation Context 的运行上下文。 */
+/** 向导航组件提供当前路径、各区域可见项目、模块上下文与跳转方法。 */
 export type NavigationContext = {
   /** 从根到当前叶子的节点路径 */
   activePath: ComputedRef<RuntimeNavigationItem[]>

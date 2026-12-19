@@ -62,9 +62,9 @@ export type {
 
 /** 正式项目蓝图根，组合五种节点的四组领域、独立页面工具与编辑会话；远程保存归 Workspace。 */
 export class ProjectBlueprint {
-    /** design 字段。 */
+    /** 管理当前应用蓝图节点、设计引用和页面工具的设计对象。 */
 readonly design: ProjectBlueprintDesign
-    /** session 字段。 */
+    /** 维护选中节点、活动页面及未保存标记的本次设计会话。 */
 readonly session: ProjectSession
 
   private revisionCounter = 0
@@ -137,7 +137,7 @@ subscribe(listener: ProjectBlueprintEventListener): () => void {
     }
   }
 
-    /** 读取 Child Nodes。 */
+    /** 按父节点标识返回直接子节点的列表副本，省略标识时读取顶层节点。 */
 getChildNodes(nodeId?: string): ProjectBlueprintNode[] { return this.design.getChildNodes(nodeId) }
   /** 项目蓝图扁平节点列表，按遍历顺序排列。 */
   get flatRows(): ProjectBlueprintNode[] { return this.design.flatRows }
@@ -340,7 +340,7 @@ addChildPage(createId: () => string, parent?: ProjectBlueprintTreeNodeData | nul
     this.emitBlueprintChanged({ scope: 'root', nodeId: node.nodeId })
     return node
   }
-    /** 删除 Node。 */
+    /** 移除指定节点并同步会话选择，返回移除的节点数据或空值。 */
 removeNode(nodeId: string): ProjectBlueprintTreeNodeData | null {
     const removed = this.design.removeNode(nodeId)
     this.session.syncWithModel()
@@ -381,7 +381,7 @@ selectNode(nodeId: string | null): void {
     this.emitSelectionChanged()
   }
 
-    /** 设置 Active Page。 */
+    /** 打开并激活指定页面工具，空标识清除当前选择，可要求重开同页。 */
 setActivePage(pageId: string, options: { forceReset?: boolean } = {}): void {
     const normalizedPageId = pageId.trim()
     if (!normalizedPageId) {
@@ -396,13 +396,13 @@ setActivePage(pageId: string, options: { forceReset?: boolean } = {}): void {
     this.emitSelectionChanged()
   }
 
-    /** 清空 Active Page。 */
+    /** 清除本次会话的活动页面标识并通知选择变化，保留已打开的页面工具。 */
 clearActivePage(): void {
     this.session.setActivePageId(null)
     this.emitSelectionChanged()
   }
 
-    /** 读取 Active Page。 */
+    /** 按本次会话的活动页面标识查找已打开工具，无活动页面或未命中返回 null。 */
 getActivePage(): PageTool | null {
     const activePageId = this.session.session.activePageId
     if (!activePageId) return null
@@ -465,7 +465,7 @@ applyBlueprintNodeEdit(draft: BlueprintNodeDraft): BlueprintNodeDraftApplyResult
     return this.findPageDesign(pageId)?.getFileText(fileName) ?? ''
   }
 
-    /** 是否 is Active Page Loaded。 */
+    /** 当前活动页面工具已存在且标记为加载完成时才返回真。 */
 isActivePageLoaded(): boolean {
     return this.getActivePage()?.isLoaded === true
   }

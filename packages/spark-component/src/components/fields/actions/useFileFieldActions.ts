@@ -1,8 +1,8 @@
 /**
  * @module @spark-appworks/spark-component:components/fields/actions/useFileFieldActions
- * 职责：维护 @spark-appworks/spark-component 中 components/fields/actions/useFileFieldActions 的模块能力，围绕 UseFileFieldActionsOptions 提供稳定的公开契约。
- * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
- * AI用途：需要定位 components/fields/actions/useFileFieldActions 的声明、导出和使用边界时，从本模块开始。
+ * 职责：解析文件浏览和上传能力，结合字段状态提供可用操作。
+ * 边界：文件处理委托页面服务，字段可编辑条件另行核对。
+ * AI用途：判断浏览或上传入口所需的服务方法。
  */
 import { computed, onScopeDispose } from 'vue'
 import type { ComputedRef } from 'vue'
@@ -16,11 +16,11 @@ import type {
 import { PageUploadError } from '../../../runtime/app-services'
 import { useFieldActionMode } from './useFieldActionMode'
 
-/** Use File Field Actions Options 的调用配置。 */
+/** 为文件字段操作提供页面服务和当前编辑许可状态，页面服务可能为空。 */
 type UseFileFieldActionsOptions = {
-    /** page Service 字段。 */
+    /** 本次页面提供的文件交互服务。 */
 pageService: PageServiceCapability | null
-    /** 是否 is Editable。 */
+    /** 当前字段是否允许执行会变更文件绑定的动作。 */
 isEditable: ComputedRef<boolean>}
 
 export function useFileFieldActions(options: UseFileFieldActionsOptions) {

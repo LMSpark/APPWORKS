@@ -57,7 +57,7 @@ export class DefaultAiAgentSessionStore extends AiAgentSessionStore {
   /** 时间源（默认 Date.now，可注入用于测试） */
   private readonly now: () => number
 
-    /** 创建 Default Ai Agent Session Store 实例。 */
+    /** 建立内存会话存储，用注入的时钟记录会话时间，未提供时取系统时间。 */
 public constructor(options: DefaultAiAgentSessionStoreOptions = {}) {
     super()
     this.now = options.now ?? Date.now

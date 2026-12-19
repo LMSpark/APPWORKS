@@ -48,11 +48,11 @@ export type PageContext = ScriptContext & {
     h: typeof h
 
     // Timer API（沙箱白名单）
-        /** set Timeout 回调。 */
+        /** 为本次页面调用登记一次性延时任务。 */
 setTimeout: (handler: (...args: unknown[]) => void, timeout?: number) => number
-        /** clear Timeout 回调。 */
+        /** 取消本次页面的指定延时任务。 */
 clearTimeout: (id?: number) => void
-        /** set Interval 回调。 */
+        /** 为本次页面调用登记周期任务。 */
 setInterval: (handler: (...args: unknown[]) => void, timeout?: number) => number
-        /** clear Interval 回调。 */
+        /** 停止本次页面的指定周期任务。 */
 clearInterval: (id?: number) => void}

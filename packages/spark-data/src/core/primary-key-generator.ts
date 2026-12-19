@@ -80,7 +80,7 @@ export class PrimaryKeyGenerator {
   private config: PrimaryKeyGeneratorConfig
   private autoIncrementCounter: number
 
-    /** 创建 Primary Key Generator 实例。 */
+    /** 按指定主键策略初始化生成器，自增计数从配置的起始值开始，缺省为 1。 */
 constructor(config: PrimaryKeyGeneratorConfig) {
     this.config = config
     this.autoIncrementCounter = config.startValue ?? 1

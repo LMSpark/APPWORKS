@@ -13,7 +13,7 @@ import {
 import { listClassModelToolSpecs, type ClassModelToolSpec } from '../tools/class-model-tool-specs'
 import { CLASS_MODEL_TOOL_NAMES, isClassModelToolName, type ClassModelToolName } from '../tools'
 
-/** Class Model Script Command 的命令参数。 */
+/** 向模型运行时提交脚本，可携带本次执行使用的宿主。 */
 export type ClassModelScriptCommand = Readonly<{
   /** 待执行的 model_script 源码字符串。 */
   script: string
@@ -21,7 +21,7 @@ export type ClassModelScriptCommand = Readonly<{
   host?: unknown
 }>
 
-/** Class Model Runtime Options 的调用配置。 */
+/** 注入脚本执行器，并提供本地模型文档或知识查询能力。 */
 export type ClassModelRuntimeOptions = Readonly<{
   /** 内存 ClassModelDocument；未提供 knowledge 时用于默认 provider。 */
   document?: ClassModelDocument
@@ -58,7 +58,7 @@ const COMPONENT_LAYERS = new Set<ComponentClassModelLayer>([
   'support',
 ])
 
-/** Class Model Tool Result 的返回结果。 */
+/** 返回模型工具的执行状态，可附带 JSON 数据、检查明细和运行状态。 */
 export type ClassModelToolResult = Readonly<{
   /** 工具是否执行成功。 */
   ok: boolean
@@ -82,7 +82,7 @@ export type ClassModelToolCheck = Readonly<{
   hint?: string
 }>
 
-/** Class Model Script Executor Result 的返回结果。 */
+/** 脚本执行器可直接返回 JSON 值，也可返回含检查与状态的工具结果。 */
 export type ClassModelScriptExecutorResult = JsonValue | ClassModelToolResult
 
 /** 由宿主提供的脚本执行函数，接收本次模型脚本命令并同步或异步返回结果。 */
@@ -100,18 +100,18 @@ export class ClassModelRuntime {
   private readonly knowledge: ClassModelKnowledgeProvider
   private readonly scriptExecutor: ClassModelScriptExecutor
 
-    /** 创建 Class Model Runtime 实例。 */
+    /** 绑定知识来源与脚本执行器，未注入知识服务时按配置创建默认提供方。 */
 public constructor(options: ClassModelRuntimeOptions) {
     this.knowledge = options.knowledge ?? createDefaultKnowledgeProvider(options)
     this.scriptExecutor = options.scriptExecutor
   }
 
-    /** 读取 Tools。 */
+    /** 列出 ClassModel 支持的查询、指南和脚本工具规格，供宿主登记。 */
 public getTools(): readonly ClassModelToolSpec[] {
     return listClassModelToolSpecs()
   }
 
-    /** 执行 execute Tool 操作。 */
+    /** 按工具名校验并分派参数，未登记工具与无效参数分别返回对应的失败结果。 */
 public async executeTool(
     toolName: string,
     rawArgs: ClassModelToolArgs,

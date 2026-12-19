@@ -1,8 +1,8 @@
 /**
  * @module @spark-appworks/spark-component:components/fields/context/useResolvedFieldContext
- * 职责：维护 @spark-appworks/spark-component 中 components/fields/context/useResolvedFieldContext 的模块能力，围绕 模块入口、副作用注册或内部组合逻辑 提供稳定的公开契约。
- * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
- * AI用途：需要定位 components/fields/context/useResolvedFieldContext 的声明、导出和使用边界时，从本模块开始。
+ * 职责：沿父组件能力上下文定位字段所在的展示或编辑模式。
+ * 边界：只解析宿主类型和上下文，不改变行权限。
+ * AI用途：排查同一字段在表格、表单和详情中的模式差异。
  */
 import { computed, getCurrentInstance } from 'vue'
 import type { CapabilityContext } from '@spark-appworks/spark-utils'

@@ -59,21 +59,21 @@ type FormDetailContainerProps = {
   gridMinWidth?: string | undefined
     /** DataView 定位键。 */
 dataViewKey?: string | undefined
-        /** context Data Member 字段。 */
+        /** 容器读取的视图成员，决定展示当前行、汇总或选中行汇总。 */
 contextDataMember?: DataMember | `${DataMember}` | undefined
-        /** context Data Field 字段。 */
+        /** 在所选视图成员中定位上下文值的字段名。 */
 contextDataField?: string | undefined
 /** 固定原行身份，仅表单声明该能力。 */
 contextRowId?: string | number | undefined
-        /** data Source 字段。 */
+        /** 供表单或详情解析当前数据视图的来源。 */
 dataSource?: DataView | undefined
-        /** auto Columns 字段。 */
+        /** 是否依据列定义自动生成展示字段。 */
 autoColumns?: boolean | undefined
-        /** grid Columns 字段。 */
+        /** 表单或详情字段网格的列布局。 */
 gridColumns?: number | undefined
-        /** grid Gap 字段。 */
+        /** 字段网格相邻单元的间距。 */
 gridGap?: number | string | undefined
-        /** grid Auto Rows 字段。 */
+        /** 网格自动生成行时使用的行高规则。 */
 gridAutoRows?: string | undefined}
 
 // ============================================================

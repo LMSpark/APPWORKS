@@ -1,8 +1,8 @@
 /**
  * @module @spark-appworks/spark-data:strategies/crud/types
- * 职责：提供数据层 types 能力，围绕 CrudOperation、CrudLifecycleEvent、CrudLifecycleEventInput 描述 DataSet、DataTable、DataView、策略委托或数据绑定键。
- * 边界：保持框架无关，只处理数据模型、校验和本地策略，不依赖 Vue、路由或 Element Plus。
- * AI用途：生成页面数据绑定、DataViewKey 或数据策略调用时，用本模块确认 strategies/types 的数据语义。
+ * 职责：声明数据操作名称及执行前后的事件内容，创建带可选结果的生命周期事件。
+ * 边界：事件描述操作阶段，是否成功仍需检查实际回执。
+ * AI用途：确认处理方接收的数据、结果和执行阶段。
  */
 import type { CrudResult } from '../../types'
 
@@ -36,7 +36,7 @@ readonly phase: 'before' | 'after'
   /** 取消操作（仅 before 阶段调用） */
   cancel(): void}
 
-/** Crud Lifecycle Event Input 的输入数据。 */
+/** 标明数据操作及其执行阶段，携带输入内容和可选的处理结果。 */
 export type CrudLifecycleEventInput = Readonly<{
   /** CRUD 操作类型：retrieve / create / update / delete / batchCreate / batchUpdate / batchDelete / import。 */
   operation: CrudOperation

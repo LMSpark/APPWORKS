@@ -292,7 +292,7 @@ export class CrudService {
     }
   }
 
-    /** 执行 execute Transaction 操作。 */
+    /** 使用指定端点或资源登记的事务端点提交变更请求，并返回服务执行结果。 */
 async executeTransaction<T = DataSetTransactionResponse>(
     request: DataSetTransactionRequest,
     endpoint?: HttpEndpoint,

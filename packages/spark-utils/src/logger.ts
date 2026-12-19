@@ -21,7 +21,7 @@ import { isRecord } from './internal/guards.js'
 /** 日志级别 */
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 
-/** Logger API */
+/** 按调试、信息、警告和错误四种级别记录消息，各方法可接收多个参数。 */
 export type LoggerApi = {
   /** 输出调试级别日志；仅开发环境可见，用于排查内部状态流转。 */
   debug(...args: unknown[]): void

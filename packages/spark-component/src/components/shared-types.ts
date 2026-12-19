@@ -21,7 +21,7 @@ import type {
   CurrentRowChangeHandler,
 } from './containers/support'
 
-/** Value Ref 的引用结构。 */
+/** 通过 value 读取共享的当前值，供组件组合函数接收不同来源的引用。 */
 export type ValueRef<T> = {
   /**
    * 当前持有的值。

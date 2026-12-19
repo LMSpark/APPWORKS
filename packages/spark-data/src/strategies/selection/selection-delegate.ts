@@ -31,7 +31,7 @@ export class SelectionDelegate {
   private _cachedRows: DataRow[] | undefined
   private _cachedIdToRowMap: Map<string | number, DataRow> | undefined
 
-    /** 创建 Selection Delegate 实例。 */
+    /** 绑定当前视图及当前行、选中行两类独立的变更通知。 */
 constructor(
     private host: DataView,
     private emitCurrentRowChanged: EmitCurrentRowChangedFn,

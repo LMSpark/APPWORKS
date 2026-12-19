@@ -25,12 +25,12 @@ import type { AiAgentTransportMessage } from '../conversation/transport/transpor
  * ----------------------------------------------------------------------------- */
 
 /**
- * Tool Args Parse Error 的错误信息。
+ * 工具实参无法解析为 JSON 对象时抛出，保留原文并区分语法错误和根类型错误。
  * @property code 供调用方识别具体问题的分类码。
  * @property raw 参数解析失败时保留的原始输入。
  */
 export class ToolArgsParseError extends Error {
-    /** 创建 Tool Args Parse Error 实例。 */
+    /** 保留参数原文和错误代码，区分无效 JSON 与解析后不是对象的输入。 */
 public constructor(
     public readonly code: 'TOOL_ARGS_INVALID_JSON' | 'TOOL_ARGS_NOT_OBJECT',
     message: string,

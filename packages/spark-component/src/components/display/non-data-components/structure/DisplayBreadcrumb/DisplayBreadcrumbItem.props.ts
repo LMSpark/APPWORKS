@@ -6,7 +6,7 @@
  */
 import type { SparkNodeProps } from '../../../../shared-types'
 
-/** RBreadcrumb Item Props 的属性契约。 */
+/** 设置一级路径的名称与路由目标，并控制跳转是否替换当前历史记录。 */
 export type RBreadcrumbItemProps = SparkNodeProps & {
   /** 面包屑文本 */
     label?: string

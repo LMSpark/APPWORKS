@@ -4,6 +4,7 @@
  * 边界：不查询、不聚合、不保存；null表示尚无已用值，不把最小值减成无效字母。
  * AI用途：初始化语义资源提交InitVal时使用，禁止固定减1或浮点转换长整数。
  */
+/** 按编号区间的格式与步长校验候选值，计算初始化用的前驱并保留补位规则。 */
 export class CodeSequenceRange {
   private readonly kind: 'decimal'|'hex'|'letter'|'letters'
   private readonly first: string

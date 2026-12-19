@@ -976,7 +976,7 @@ export function useDevState() {
   }
 }
 
-/** Dev State 的运行状态。 */
+/** 向应用功能管理界面提供工作区和蓝图编辑状态，并暴露页面设计候选的审阅能力。 */
 export type DevState = Omit<ReturnType<typeof useDevState>, 'pageAiReview'> & {
   /** 当前节点可审查的页面文件候选。逐文件决定只影响工作稿，不代表正式发布。 */
   readonly pageAiReview: ReturnType<typeof createDevStateAiWorkflows>['pageAiReview']

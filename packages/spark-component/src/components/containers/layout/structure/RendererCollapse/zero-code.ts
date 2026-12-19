@@ -8,17 +8,17 @@ import type { RendererCollapseApi } from './types'
 import type { ValueRef } from '../../../../shared-types.js'
 import type { SparkNode } from '@spark-appworks/spark-data'
 
-/** Renderer Collapse Zero Code Options 的调用配置。 */
+/** 按面板标识解析当前展开项，并提交折叠变化和调用变更回调。 */
 type RendererCollapseZeroCodeOptions = {
-    /** current Value 字段。 */
+    /** 当前展开项的名称，单项模式为单值，多项模式使用名称数组。 */
 currentValue: ValueRef<string | number | Array<string | number> | undefined>
-    /** commit Collapse Value 回调。 */
+    /** 将展开状态交给值绑定，可关闭对外通知以避免重复触发。 */
 commitCollapseValue: (value: string | number | Array<string | number>, options?: { emit?: boolean }) => void
-    /** item Configs 字段。 */
+    /** 按配置顺序提供折叠项，全部展开时据此取得名称。 */
 itemConfigs: ValueRef<SparkNode[]>
-    /** get Item Name 名称。 */
+    /** 按折叠项节点及位置确定其展开标识。 */
 getItemName: (item: SparkNode, index: number) => string | number
-    /** on Change 事件回调。 */
+    /** 接收用户操作后的展开项名称或名称数组。 */
 onChange: ((value: string | number | Array<string | number>) => void) | undefined}
 
 export function createRendererCollapseZeroCode(options: RendererCollapseZeroCodeOptions) {

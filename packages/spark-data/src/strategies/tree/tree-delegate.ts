@@ -178,7 +178,7 @@ export class TreeDelegate {
     })
   }
 
-  /** 执行 move Tree Node 操作。 */
+  /** 在结果可写时移动树节点，完成后核对原树实例并同步视图行。 */
   async moveTreeNode(nodeId: string | number, newParentId: string | number | null, index?: number): Promise<DataRow | null> {
     this.host.assertResultWritable()
     const manager = this.ensureTreeManager()

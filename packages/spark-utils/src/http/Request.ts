@@ -21,7 +21,7 @@ import type { RequestConfig, Method, HttpResponse, RequestError } from './types'
 export class Request extends HttpClientBase {
   private ax: AxiosInstance
 
-    /** 创建 Request 实例。 */
+    /** 应用默认请求配置并建立本实例专用的 Axios 传输对象。 */
 constructor(defaults: Partial<RequestConfig> = {}) {
     super(defaults, 'Http')
     // 所有实际请求配置均6 toAxios() 中完整提供，无需在实例层重复设置
@@ -30,13 +30,13 @@ constructor(defaults: Partial<RequestConfig> = {}) {
 
   // ==================== 模板方法实现 ====================
 
-    /** 执行 execute Request 操作。 */
+    /** 将通用请求配置转换为 Axios 参数，把传输结果转换为统一 HTTP 响应。 */
 protected override async executeRequest(config: RequestConfig): Promise<HttpResponse<unknown>> {
     const res: AxiosResponse<unknown> = await this.ax.request(this.toAxios(config))
     return this.toHttpResponse(res)
   }
 
-    /** normalize Transport Error 错误信息。 */
+    /** 将底层传输异常整理为请求错误，保留可用的响应和请求上下文。 */
 protected override normalizeTransportError(err: unknown, config?: RequestConfig): RequestError {
     const base = err instanceof Error ? err : new Error(String(err))
 

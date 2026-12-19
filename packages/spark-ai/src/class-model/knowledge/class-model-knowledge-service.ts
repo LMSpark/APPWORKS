@@ -42,7 +42,7 @@ import {
   renderModelGuide,
 } from './projection'
 
-/** Class Model Knowledge Query Input 的输入数据。 */
+/** 按模型、关键词或组件分类检索知识目录，并指定是否包含成员。 */
 export type ClassModelKnowledgeQueryInput = Readonly<{
   /** 限定查询的 DtsTypeDeclarationModel kind；省略则查可达闭包。 */
   kind?: string
@@ -62,13 +62,13 @@ export type ClassModelKnowledgeQueryInput = Readonly<{
   includeMembers: boolean
 }>
 
-/** Class Model Model Guide Input 的输入数据。 */
+/** 通过模型标识读取该模型的用途和声明指南。 */
 export type ClassModelModelGuideInput = Readonly<{
   /** 目标模型的 kind（className）。 */
   kind: string
 }>
 
-/** Class Model Attribute Guide Input 的输入数据。 */
+/** 用模型标识和属性名定位字段的取值与使用说明。 */
 export type ClassModelAttributeGuideInput = Readonly<{
   /** 属性所属模型的 kind。 */
   kind: string
@@ -76,7 +76,7 @@ export type ClassModelAttributeGuideInput = Readonly<{
   attributeName: string
 }>
 
-/** Class Model Method Guide Input 的输入数据。 */
+/** 用模型标识和方法名定位调用说明、参数和返回信息。 */
 export type ClassModelMethodGuideInput = Readonly<{
   /** 方法所属模型的 kind。 */
   kind: string
@@ -98,7 +98,7 @@ export type ClassModelKnowledgeProvider = Readonly<{
   methodGuide(input: ClassModelMethodGuideInput): string | Promise<string>
 }>
 
-/** Class Model Knowledge Service Options 的调用配置。 */
+/** 为知识查询提供模型文档或声明投影，可指定检索起点。 */
 export type ClassModelKnowledgeServiceOptions = Readonly<{
   /** 内存 ClassModelDocument 后端；与 surface 二选一。 */
   document?: ClassModelDocument
@@ -116,7 +116,7 @@ type KnowledgeBackend =
 export class ClassModelKnowledgeService implements ClassModelKnowledgeProvider {
   private readonly backend: KnowledgeBackend
 
-    /** 创建 Class Model Knowledge Service 实例。 */
+    /** 绑定已加载的声明投影或运行时模型文档，后续指南从同一来源读取。 */
 public constructor(options: ClassModelKnowledgeServiceOptions) {
     this.backend = resolveBackend(options)
   }
@@ -202,7 +202,7 @@ public query(input: ClassModelKnowledgeQueryInput): JsonValue {
     }
   }
 
-    /** 执行 model Guide 操作。 */
+    /** 按模型标识返回该模型的声明、用途和成员指南。 */
 public modelGuide(input: ClassModelModelGuideInput): string {
     if (this.backend.mode === 'surface') {
       return renderSurfaceClassModel(readSurfaceModel(this.backend.surface, input.kind))
@@ -213,7 +213,7 @@ public modelGuide(input: ClassModelModelGuideInput): string {
     }).text
   }
 
-    /** 执行 attribute Guide 操作。 */
+    /** 按所属模型与属性名读取属性类型和使用说明。 */
 public attributeGuide(input: ClassModelAttributeGuideInput): string {
     if (this.backend.mode === 'surface') {
       const model = readSurfaceModel(this.backend.surface, input.kind)
@@ -238,7 +238,7 @@ public attributeGuide(input: ClassModelAttributeGuideInput): string {
     }).text
   }
 
-    /** 执行 method Guide 操作。 */
+    /** 按所属模型与方法名列出匹配签名及调用说明，保留同名重载。 */
 public methodGuide(input: ClassModelMethodGuideInput): string {
     if (this.backend.mode === 'surface') {
       const model = readSurfaceModel(this.backend.surface, input.kind)

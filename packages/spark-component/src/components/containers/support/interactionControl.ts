@@ -1,8 +1,8 @@
 /**
  * @module @spark-appworks/spark-component:components/containers/support/interactionControl
- * 职责：维护 @spark-appworks/spark-component 中 components/containers/support/interactionControl 的模块能力，围绕 CancellableControl、InteractionControl、CancelableHandler 等 9 个公开契约 提供稳定的公开契约。
- * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
- * AI用途：需要定位 components/containers/support/interactionControl 的声明、导出和使用边界时，从本模块开始。
+ * 职责：向行事件处理方传递取消标志，等待其完成后决定是否调用默认动作。
+ * 边界：处理方取消时跳过默认动作，取消本身不撤销已发生的操作。
+ * AI用途：检查异步处理、默认行为与取消结果的先后顺序。
  */
 import type { CrudResult, DataRow } from '@spark-appworks/spark-data'
 import { isRecord } from '@spark-appworks/spark-utils'
@@ -11,7 +11,7 @@ import { isRecord } from '@spark-appworks/spark-utils'
 
 /** 可取消操作与处理方共享的标志，处理方通过设置 cancel 请求停止后续动作。 */
 export type CancellableControl = {
-    /** cancel 字段。 */
+    /** 处理器设为 true 时中止后续默认交互。 */
 cancel: boolean}
 
 export function createCancellableControl(): CancellableControl {
@@ -26,11 +26,11 @@ export function isCancellableControl(value: unknown): value is CancellableContro
 
 /** 交互处理函数接收的取消状态，派发完成后由调用方检查是否继续默认行为。 */
 export type InteractionControl = {
-    /** cancel 字段。 */
+    /** 记录本轮交互是否已被取消，取消后跳过默认处理。 */
 cancel: boolean
 }
 
-/** Cancelable Handler 的回调函数契约。 */
+/** 在业务实参末尾接收交互控制对象，处理结束前可设置 cancel 跳过默认动作。 */
 export type CancelableHandler<TArgs extends unknown[]> = {
   (...args: [...TArgs, InteractionControl]): void | Promise<void>}
 
@@ -56,15 +56,15 @@ export function createCancelledCrudResult<T>(message: string): CrudResult<T> {
   }
 }
 
-/** Row Click Handler 的回调函数契约。 */
+/** 接收点击行、附加上下文和可选的原始事件，可取消默认点击行为。 */
 export type RowClickHandler = CancelableHandler<[DataRow, unknown, Event | undefined]>
-/** Row Selection Handler 的回调函数契约。 */
+/** 接收本次选中的行集合，可在默认选择动作前取消处理。 */
 export type RowSelectionHandler = CancelableHandler<[DataRow[]]>
-/** Current Row Change Handler 的回调函数契约。 */
+/** 接收切换后的当前行及原行，可取消默认切换，清空时新行为 null。 */
 export type CurrentRowChangeHandler = CancelableHandler<[DataRow | null, DataRow | null | undefined]>
-/** Add Row Handler 的回调函数契约。 */
+/** 接收待新增行的初始字段，可在默认新增动作执行前取消。 */
 export type AddRowHandler = CancelableHandler<[Partial<DataRow>]>
-/** Edit Row Handler 的回调函数契约。 */
+/** 根据行键和待修改字段处理编辑请求，可取消默认更新。 */
 export type EditRowHandler = CancelableHandler<[string | number, Partial<DataRow>]>
-/** Remove Row Handler 的回调函数契约。 */
+/** 根据目标行键处理移除请求，可在执行默认删除前取消。 */
 export type RemoveRowHandler = CancelableHandler<[string | number]>

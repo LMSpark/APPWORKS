@@ -18,7 +18,7 @@ import type {
   ClassModelKnowledgeWorkerInitInput,
 } from './worker-knowledge-api'
 
-/** Create Worker Dts Class Model Knowledge Provider Options 的调用配置。 */
+/** 指定 Worker 脚本、启动参数及模型清单，可替换 Worker 创建函数。 */
 export type CreateWorkerDtsClassModelKnowledgeProviderOptions =
   ClassModelKnowledgeWorkerInitInput & Readonly<{
     /** Worker 脚本的 URL，用于在主线程创建 Web Worker 实例；必须指向知识链路的 worker 入口文件。 */

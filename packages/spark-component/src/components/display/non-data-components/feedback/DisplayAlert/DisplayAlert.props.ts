@@ -6,7 +6,7 @@
  */
 import type { SparkNodeProps } from '../../../../shared-types'
 
-/** RAlert Props 的属性契约。 */
+/** 按消息级别展示标题与说明，可配置图标和关闭方式。 */
 export type RAlertProps = SparkNodeProps & {
   /** 标题 */
     title?: string

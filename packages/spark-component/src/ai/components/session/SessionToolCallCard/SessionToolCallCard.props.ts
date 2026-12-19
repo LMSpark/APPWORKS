@@ -1,12 +1,12 @@
 /**
  * @module @spark-appworks/spark-component:ai/components/session/SessionToolCallCard/SessionToolCallCard.props
- * 职责：维护 @spark-appworks/spark-component 中 ai/components/SessionToolCallCard.props 的模块能力，围绕 SessionToolCallCardProps 提供稳定的公开契约。
- * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
- * AI用途：需要定位 ai/components/SessionToolCallCard.props 的声明、导出和使用边界时，从本模块开始。
+ * 职责：声明工具调用卡片所需的单次调用展示数据。
+ * 边界：展示数据与审批请求分开传递。
+ * AI用途：组织工具参数预览和结果摘要的输入。
  */
 import type { ToolCallDisplayItem } from '../../../types'
 
-/** Session Tool Call Card Props 的属性契约。 */
+/** 向会话卡片传入单次工具调用的展示信息。 */
 export type SessionToolCallCardProps = Readonly<{
   /** 当前要展示的工具调用条目，包含工具名、参数预览、调用状态、耗时等渲染所需的投影数据 */
   toolCall: ToolCallDisplayItem

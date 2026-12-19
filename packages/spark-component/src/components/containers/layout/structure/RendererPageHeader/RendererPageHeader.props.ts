@@ -7,7 +7,7 @@
 import type { SparkTitleContentProps } from '../../../../shared-types'
 import type { LayoutDataContextProps } from '../../../runtime/layout-data-context'
 
-/** RPage Header Props 的属性契约。 */
+/** 为页面标题栏提供标题内容、图标和所在布局的数据上下文。 */
 export type RPageHeaderProps = LayoutDataContextProps & SparkTitleContentProps & {
   /** 图标名称 */
     icon?: string}

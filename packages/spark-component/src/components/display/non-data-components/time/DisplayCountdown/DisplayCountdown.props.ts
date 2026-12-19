@@ -7,7 +7,7 @@
 import type { CSSProperties } from 'vue'
 import type { SparkNodeProps } from '../../../../shared-types'
 
-/** RDisplay Countdown Props 的属性契约。 */
+/** 按指定的目标时间和格式显示倒计时，可配置标题、前后缀及数值样式。 */
 export type RDisplayCountdownProps = SparkNodeProps & {
   /** 目标时间（时间戳或 Date） */
     value?: number | Date

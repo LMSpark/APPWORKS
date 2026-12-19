@@ -38,7 +38,7 @@ import { attachAiDeliveryResult, createAiDeliveryFailureError } from '@/services
 import { createAiAgentTurnCallbacks } from '@/services/ai/ai-turn-bridge'
 import { createProjectPlanningInlineDeliveryPort } from '@/services/project-planning/project-planning-inline-delivery'
 
-/** Project Planning Ai Run Options 的调用配置。 */
+/** 指定本轮策划的范围、蓝图视图及运行结束后是否保存蓝图。 */
 export type ProjectPlanningAiRunOptions = ResolveScopedProjectPlanningRunInputOptions & Readonly<{
   /** inline 宿主显式启用后在 run 结束时保存蓝图；默认 false。 */
   saveBlueprintAfterRun?: boolean
@@ -66,7 +66,7 @@ type PlanningReview = Parameters<ReviewBlueprintChanges>[0] & Readonly<{
   userMessage: string
 }>
 
-/** Project Planning Ai Run Command 的命令参数。 */
+/** 在指定工作区运行策划任务，可检查任务是否仍有效并交由调用方审阅蓝图变更。 */
 export type ProjectPlanningAiRunCommand = ProjectPlanningAiRunOptions & Readonly<{
   /** 项目工作区编辑器实例。 */
   editor: ProjectWorkspace
@@ -90,7 +90,7 @@ export type ProjectPlanningAiRunCommand = ProjectPlanningAiRunOptions & Readonly
   userMessage?: string
 }>
 
-/** Project Planning Ai Run Result 的返回结果。 */
+/** 关联本轮请求、策划输入和候选标识，分别报告工具调用、蓝图修改和保存状态。 */
 export type ProjectPlanningAiRunResult = Readonly<{
   /** 本地运行和实际进入写入阶段的候选标识，独立于正式应用版本。 */
   requestId: string

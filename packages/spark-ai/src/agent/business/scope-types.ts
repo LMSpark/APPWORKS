@@ -26,7 +26,7 @@ import type {
  * @property businessInstanceId 本次任务实际操作的业务实例身份。
  */
 export class AiAgentTarget {
-    /** 创建 Ai Agent Target 实例。 */
+    /** 用登记标识与业务实例标识共同定位会话目标。 */
 public constructor(
     public readonly businessRegistrationId: string,
     public readonly businessInstanceId: string,
@@ -55,7 +55,7 @@ public constructor(
  * @property runtimeInstanceId 绑定本次执行的运行时实例。
  */
 export class AiAgentScope extends AiAgentTarget {
-    /** 创建 Ai Agent Scope 实例。 */
+    /** 在业务目标上补充实例和运行时实例标识，供本次调用定位上下文。 */
 public constructor(
     businessRegistrationId: string,
     businessInstanceId: string,
@@ -91,7 +91,7 @@ public constructor(
  * @property instanceId 在当前作用域内区分本次调用的实例标识。
  */
 export class AiAgentRuntimeContext {
-    /** 创建 Ai Agent Runtime Context 实例。 */
+    /** 记录运行模块及其实例标识，供会话存储定位本次读写对象。 */
 public constructor(
     public readonly moduleId: string,
     public readonly moduleInstanceId: string,
@@ -106,7 +106,7 @@ public constructor(
  * 继承自 RuntimeContext（确定写入哪个会话），追加消息体字段。
  * ----------------------------------------------------------------------------- */
 
-/** Ai Agent Append Message Options 的调用配置。 */
+/** 为当前运行的会话追加指定角色的消息，可保留内容来源和附加信息。 */
 export type AiAgentAppendMessageOptions = AiAgentRuntimeContext & Readonly<{
   /** 消息角色：user / assistant / system / tool */
   role: AiAgentMessageRole

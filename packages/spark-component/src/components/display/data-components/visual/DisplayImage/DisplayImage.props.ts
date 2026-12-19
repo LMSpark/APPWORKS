@@ -6,7 +6,7 @@
  */
 import type { SparkDataDisplayProps, SparkNodeProps } from '../../../../shared-types'
 
-/** RDisplay Image Props 的属性契约。 */
+/** 配置展示图源、缩放与延迟加载，可按字段或图片列表组织预览内容。 */
 export type RDisplayImageProps = SparkNodeProps & SparkDataDisplayProps<string> & {
   /** 图片 URL（静态传入）。 */
     src?: string

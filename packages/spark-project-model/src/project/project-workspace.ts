@@ -173,9 +173,9 @@ function scenarioVersionStatus(state: ScenarioViewVersionAttemptStatus['state'],
   return Object.freeze({state, version: attempt.version, fileName: attempt.fileName, message})
 }
 
-/** Project Workspace Options 的调用配置。 */
+/** 将工作区绑定到指定项目的蓝图读写服务，并按需提供项目引用和场景装配能力。 */
 export type ProjectWorkspaceOptions = {
-    /** project Id 标识。 */
+    /** 当前工作区绑定的应用标识，用于装配该应用的设计上下文。 */
 projectId: string
     /** 项目蓝图语义网关。 */
 blueprint: ProjectBlueprintGateway
@@ -191,7 +191,7 @@ projectReferences?: ProjectReferenceGateway
  * 项目 IO 编排层：将 ProjectBlueprint 的操作委托到远端 API。
  */
 export class ProjectWorkspace {
-    /** project 字段。 */
+    /** 本工作区持有的应用蓝图实例，供本次页面设计与节点操作共同使用。 */
 readonly project: ProjectBlueprint
   private readonly projectReferenceClient: ProjectReferenceClient | null
   private readonly blueprintGateway: ProjectBlueprintGateway

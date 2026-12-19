@@ -29,15 +29,15 @@ function isNativeFormLike(value: unknown): value is NativeFormLike {
     && (!('clearValidate' in value) || typeof value.clearValidate === 'function')
 }
 
-/** Renderer Form Zero Code Options 的调用配置。 */
+/** 将表单的声明式操作关联到当前视图、表单数据和原生表单实例。 */
 type RendererFormZeroCodeOptions = {
     /** 组件属性集合。 */
 props: Readonly<Record<string, unknown>>
-    /** resolved View 字段。 */
+    /** 当前表单操作所针对的视图引用，切换视图后需重新校验。 */
 resolvedView: ValueRef<DataView | null>
-    /** form Model 字段。 */
+    /** 表单绑定的当前行模型，原生校验与字段读取使用同一份数据。 */
 formModel: Record<string, unknown>
-    /** native Form Ref 字段。 */
+    /** 原生表单实例引用，校验期间实例变化会使本次结果失效。 */
 nativeFormRef: ValueRef<unknown>
     /** 诊断日志接口。 */
 logger: LoggerApi}

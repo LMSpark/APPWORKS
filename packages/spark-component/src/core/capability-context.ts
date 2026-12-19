@@ -23,9 +23,9 @@ import type { CapabilityContext } from '@spark-appworks/spark-utils'
 
 /** 运行组件向上查找页面根对象时沿用的所属关系，可从当前节点追溯父级。 */
 export type SparkRuntimeOwner = {
-    /** parent 字段。 */
+    /** 供逐级查找上层能力的父级运行对象。 */
 parent?: SparkRuntimeOwner | null
-    /** page Root 字段。 */
+    /** 本次页面的根元素，用于定位页面绑定的能力上下文。 */
 pageRoot?: unknown}
 
 const OWNER_CONTEXTS = new WeakMap<object, CapabilityContext>()

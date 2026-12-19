@@ -62,7 +62,7 @@ export type AiAgentSessionTranscriptEntry = Readonly<{
   result?: string
 }>
 
-/** Ai Agent Session Transcript Options 的调用配置。 */
+/** 限制会话记录中展示的消息内容长度。 */
 export type AiAgentSessionTranscriptOptions = Readonly<{
   /** 单个字段最大字符数，超出部分截断并追加 truncation 标记；默认 12000。 */
   contentLimit?: number

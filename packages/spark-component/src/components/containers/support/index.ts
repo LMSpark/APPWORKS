@@ -1,8 +1,8 @@
 /**
  * @module @spark-appworks/spark-component:components/containers/support/index
- * 职责：维护 @spark-appworks/spark-component 中 components/containers/support/index 的模块能力，围绕 模块入口、副作用注册或内部组合逻辑 提供稳定的公开契约。
- * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
- * AI用途：需要定位 components/containers/support/index 的声明、导出和使用边界时，从本模块开始。
+ * 职责：汇集可取消交互、事件默认行为、行编辑与增删改操作的公共方法。
+ * 边界：将事件和编辑方法提供给容器，持久化依赖数据视图。
+ * AI用途：为多种容器复用同一套行操作流程。
  */
 export {
   runControlledInteraction,

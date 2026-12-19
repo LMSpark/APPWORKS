@@ -6,7 +6,7 @@
  */
 import type { SparkNodeProps } from '../../../../shared-types'
 
-/** RAnchor Link Props 的属性契约。 */
+/** 用目标地址和标题定义一个可跳转的页内锚点。 */
 export type RAnchorLinkProps = SparkNodeProps & {
   /** 锚点链接 */
     href?: string

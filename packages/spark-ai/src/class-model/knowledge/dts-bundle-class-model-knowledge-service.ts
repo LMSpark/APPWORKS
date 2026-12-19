@@ -18,7 +18,7 @@ import {
   type ClassModelModelGuideInput,
 } from './class-model-knowledge-service'
 
-/** Dts Bundle Class Model Knowledge Service Options 的调用配置。 */
+/** 刷新知识包时给出根模型，并可指定本次请求触发刷新的目标模型。 */
 export type DtsBundleClassModelKnowledgeRefreshInput = Readonly<{
   /** 知识闭包的根 className，决定可达模型范围。 */
   rootClassName: string
@@ -26,18 +26,18 @@ export type DtsBundleClassModelKnowledgeRefreshInput = Readonly<{
   requestedClassName?: string
 }>
 
-/** Dts Bundle Class Model Knowledge Refresh Policy 的刷新策略。 */
+/** 决定是否刷新知识包，可停用刷新、仅首次装载前刷新或每次刷新。 */
 export type DtsBundleClassModelKnowledgeRefreshPolicy =
   | 'never'
   | 'before-first-load'
   | 'always'
 
-/** Dts Bundle Class Model Knowledge Refresh Function 的刷新函数。 */
+/** 按根模型和可选的目标模型异步更新知识包，调用方等待刷新完成。 */
 export type DtsBundleClassModelKnowledgeRefreshFunction = (
   input: DtsBundleClassModelKnowledgeRefreshInput,
 ) => Promise<void>
 
-/** Dts Bundle Class Model Knowledge Service Options 的调用配置。 */
+/** 指定分片加载器和知识查询的根模型，可配置刷新回调及其触发时机。 */
 export type DtsBundleClassModelKnowledgeServiceOptions = Readonly<{
   /** bundle shard 加载器，负责 manifest 与按需拉取。 */
   loader: DtsClassModelBundleLoader
@@ -49,7 +49,7 @@ export type DtsBundleClassModelKnowledgeServiceOptions = Readonly<{
   refreshPolicy?: DtsBundleClassModelKnowledgeRefreshPolicy
 }>
 
-/** Create Dts Bundle Class Model Knowledge Provider Options 的调用配置。 */
+/** 按清单地址和根模型创建知识提供方，可定制 JSON 读取与刷新策略。 */
 export type CreateDtsBundleClassModelKnowledgeProviderOptions = Readonly<{
   /** manifest.json 的 URL，loader 入口。 */
   dtsClassModelManifestUrl: string
@@ -87,7 +87,7 @@ export function createDtsBundleClassModelKnowledgeProvider(
 export class DtsBundleClassModelKnowledgeService implements ClassModelKnowledgeProvider {
   private refreshPromise?: Promise<void>
 
-    /** 创建 Dts Bundle Class Model Knowledge Service 实例。 */
+    /** 保留清单装载选项，按后续知识查询的目标加载声明。 */
 public constructor(private readonly options: DtsBundleClassModelKnowledgeServiceOptions) {}
 
     /** 初始化 manifest，保持动态加载入口 fail-fast。 */
@@ -119,19 +119,19 @@ public async query(input: ClassModelKnowledgeQueryInput): Promise<JsonValue> {
     return (await this.delegate(kinds)).query(input)
   }
 
-    /** 执行 model Guide 操作。 */
+    /** 加载目标模型对应的分片后，返回该模型的用途和成员指南。 */
 public async modelGuide(input: ClassModelModelGuideInput): Promise<string> {
     await this.loadForInput(input.kind)
     return (await this.delegate([input.kind])).modelGuide(input)
   }
 
-    /** 执行 attribute Guide 操作。 */
+    /** 按模型标识加载声明，再查指定属性的类型和约束。 */
 public async attributeGuide(input: ClassModelAttributeGuideInput): Promise<string> {
     await this.loadForInput(input.kind)
     return (await this.delegate([input.kind])).attributeGuide(input)
   }
 
-    /** 执行 method Guide 操作。 */
+    /** 按模型标识加载声明，再查指定方法的签名和调用说明。 */
 public async methodGuide(input: ClassModelMethodGuideInput): Promise<string> {
     await this.loadForInput(input.kind)
     return (await this.delegate([input.kind])).methodGuide(input)

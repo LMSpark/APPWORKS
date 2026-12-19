@@ -14,13 +14,13 @@ import type {
   AiAgentOrchestrationPlan,
 } from './business-task'
 
-/** Ai Business Id Options 的调用配置。 */
+/** 用业务标识关联同一模块的输入约定和注册信息。 */
 export type AiBusinessIdOptions = Readonly<{
   /** 业务模块唯一标识，对应 scope.businessRegistrationId，与 registration.moduleId 一致。 */
   businessId: string
 }>
 
-/** Ai Business Input Options 的调用配置。 */
+/** 指定业务输入的校验结构、身份字段和消息字段，并按规范化后的输入生成会话提示。 */
 export type AiBusinessInputOptions<TInput extends JsonParams = JsonParams> = Readonly<{
   /** 输入参数的 JSON Schema，用于 normalize 前后双次校验。 */
   paramsSchema: JsonSchemaObject
@@ -38,7 +38,7 @@ export type AiBusinessInputOptions<TInput extends JsonParams = JsonParams> = Rea
   readonlySteps?: readonly string[] | ((input: TInput) => readonly string[] | undefined)
 }>
 
-/** Create Simple Input Contract Options 的调用配置。 */
+/** 将业务标识与字段映射、校验及提示词组合为可注册的输入合同。 */
 export type CreateSimpleInputContractOptions<TInput extends JsonParams = JsonParams> =
   AiBusinessIdOptions & AiBusinessInputOptions<TInput>
 

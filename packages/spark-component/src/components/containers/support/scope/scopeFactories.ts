@@ -1,8 +1,8 @@
 /**
  * @module @spark-appworks/spark-component:components/containers/support/scope/scopeFactories
- * 职责：维护 @spark-appworks/spark-component 中 components/containers/support/scopeFactories 的模块能力，围绕 BaseScopeContext 提供稳定的公开契约。
- * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
- * AI用途：需要定位 components/containers/support/scopeFactories 的声明、导出和使用边界时，从本模块开始。
+ * 职责：创建工具栏、指定行和当前行使用的上下文对象。
+ * 边界：继承数据源与模块上下文，按各自的使用范围补充行信息。
+ * AI用途：选择向子组件传递行数据和行索引的方式。
  */
 import type { DataRow } from '@spark-appworks/spark-data'
 import type { ContextSnapshot } from '@spark-appworks/spark-utils'
@@ -10,11 +10,11 @@ import type { ValueRef } from '../../../shared-types'
 
 // ── 通用作用域结构 ───────────────────────────────────────────────────────────
 
-/** Base Scope Context 的运行上下文。 */
+/** 向子组件作用域传递当前数据源和可选的模块上下文快照。 */
 export type BaseScopeContext<TSource> = {
-    /** data Source 字段。 */
+    /** 当前交互绑定的数据源，未绑定时允许为空。 */
 dataSource: TSource | null | undefined
-    /** module Context 字段。 */
+    /** 发起交互时的模块上下文快照，随本次作用域传递。 */
 moduleContext?: ContextSnapshot | null | undefined}
 
 // ── 作用域构建辅助函数 ───────────────────────────────────────────────────────

@@ -1,8 +1,8 @@
 /**
  * @module @spark-appworks/spark-component:page/services/pageLogger
- * 职责：维护 @spark-appworks/spark-component 中 page/services/pageLogger 的模块能力，围绕 模块入口、副作用注册或内部组合逻辑 提供稳定的公开契约。
- * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
- * AI用途：需要定位 page/services/pageLogger 的声明、导出和使用边界时，从本模块开始。
+ * 职责：为页面渲染流程提供统一的日志记录器。
+ * 边界：使用 PageRenderer 标签，日志传输由公共日志服务处理。
+ * AI用途：追踪页面渲染阶段的诊断输出。
  */
 import { Logger } from '@spark-appworks/spark-utils'
 

@@ -6,7 +6,7 @@
  */
 import type { SparkMaxNumericFieldProps, SparkNodeProps } from '../../../../shared-types'
 
-/** RRate Props 的属性契约。 */
+/** 为数值型评分字段指定最高分，并控制是否允许半分。 */
 export type RRateProps = SparkNodeProps & SparkMaxNumericFieldProps<number> & {
   /** 是否允许选择半星。 */
     allowHalf?: boolean}

@@ -6,7 +6,7 @@
  */
 import type { SparkFloatingLayerProps, SparkNodeProps } from '../../../../shared-types'
 
-/** RTooltip Props 的属性契约。 */
+/** 配置悬停提示的内容、鼠标能否移入及是否按 HTML 解析。 */
 export type RTooltipProps = SparkNodeProps & SparkFloatingLayerProps & {
   /** 提示内容文本。 */
     content?: string

@@ -34,13 +34,13 @@ data?: unknown
 timeout?: number
   /** 响应类型（默认 json） */
   responseType?: 'arraybuffer' | 'blob' | 'document' | 'json' | 'text' | 'formdata'
-    /** base URL 地址。 */
+    /** 与相对请求路径组合的服务基地址。 */
 baseURL?: string
 
   // 缓存（仅 GET）
-    /** cache 字段。 */
+    /** 本次请求是否启用本地响应缓存。 */
 cache?: boolean
-    /** cache Key 键。 */
+    /** 区分缓存记录的自定义键，供同一资源复用已缓存的响应。 */
 cacheKey?: string
   /** 缓存过期（ms，默认 300000） */
   cacheExpiry?: number
@@ -74,16 +74,16 @@ export type HttpResponse<T = unknown> = {
 data: T
     /** 当前状态。 */
 status: number
-    /** status Text 文本。 */
+    /** 传输层返回的 HTTP 状态说明，业务结果由响应正文另行判定。 */
 statusText: string
     /** 请求头集合。 */
 headers: Record<string, string>}
 
 /** SPARK v4 API envelope。 */
 export type ApiEnvelope<T = unknown> = {
-    /** protocol Version 字段。 */
+    /** 标识响应信封所用的协议版本，当前声明固定为 4。 */
 protocolVersion: 4
-    /** ok 字段。 */
+    /** 服务对本次请求给出的成功标记，分项结果需另行核对。 */
 ok: boolean
     /** 业务数据载荷。 */
 data?: T | null
@@ -91,33 +91,33 @@ data?: T | null
 error?: ApiEnvelopeError | null
     /** 运行上下文。 */
 context?: ApiEnvelopeContext
-    /** event 字段。 */
+    /** 流式或事件响应所附的传输和顺序信息。 */
 event?: ApiEnvelopeEvent}
 
-/** Api Envelope Error 的错误信息。 */
+/** 用错误码、消息和类别描述接口失败，可附加严重程度、重试策略和明细。 */
 export type ApiEnvelopeError = {
     /** 稳定错误码或诊断码。 */
 code: string
     /** 用户可读消息。 */
 message: string
-    /** category 字段。 */
+    /** 服务提供的错误分类，供调用方选择处理方式。 */
 category: string
-    /** severity 字段。 */
+    /** 服务对本次错误影响程度的分级。 */
 severity?: string
-    /** retry Policy 字段。 */
+    /** 服务声明的重试建议，结果未明的写入仍需先核验原请求。 */
 retryPolicy?: string
-    /** details 字段。 */
+    /** 服务提供的结构化错误明细，供定位失败的对象和条件。 */
 details?: Record<string, unknown>}
 
-/** Api Envelope Context 的运行上下文。 */
+/** 为接口消息关联请求、租户、项目及可选的会话和对话轮次信息。 */
 export type ApiEnvelopeContext = {
-    /** request Id 标识。 */
+    /** 关联原始服务请求和本次响应的标识。 */
 requestId?: string
-    /** tenant Id 标识。 */
+    /** 服务返回的本次请求所属租户标识。 */
 tenantId?: string
-    /** project Id 标识。 */
+    /** 服务返回的当前应用标识，供核对本次执行域。 */
 projectId?: string
-    /** username 字段。 */
+    /** 服务回传的登录账户名，不能用于推断操作许可。 */
 username?: string
     /** 业务作用域。 */
 scope?: {
@@ -126,37 +126,37 @@ scope?: {
     instanceId?: string
     runtimeInstanceId?: string
   }
-    /** session 字段。 */
+    /** 与本次响应关联的会话信息。 */
 session?: { sessionId?: string }
-    /** turn 字段。 */
+    /** 定位本次会话中对应轮次的上下文。 */
 turn?: {
     turnId?: string
     turnKey?: string
     seq?: number
     baseRevision?: number
   }
-    /** stream 字段。 */
+    /** 定位同一响应流及相关消息的上下文。 */
 stream?: {
     streamId?: string
     streamKey?: string
   }
 }
 
-/** Api Envelope Event 的事件载荷。 */
+/** 标记接口消息的传输方式、事件名、序号以及是否为终止事件。 */
 export type ApiEnvelopeEvent = {
-    /** transport 字段。 */
+    /** 本次事件通过普通 HTTP 还是服务端事件流交付。 */
 transport?: 'http' | 'sse'
     /** 显示或业务名称。 */
 name?: string
-    /** terminal 字段。 */
+    /** 标明本事件是否为该响应流的最后一项。 */
 terminal?: boolean
-    /** sequence 字段。 */
+    /** 事件在本次响应流中的次序，供接收方核对顺序。 */
 sequence?: number
 }
 
 // ==================== 错误 ====================
 
-/** Request Error 的错误信息。 */
+/** 保留请求失败时的请求配置，可附带错误码、响应状态和原始响应。 */
 export type RequestError = Error & {
     /** 配置对象。 */
 config: RequestConfig
@@ -173,7 +173,7 @@ response?: unknown}
 export type RequestInterceptor = {
     /** 显示或业务名称。 */
 name?: string
-    /** on Request 事件回调。 */
+    /** 在发送前接收请求配置并返回继续执行所用的配置。 */
 onRequest?: (config: RequestConfig) => RequestConfig | Promise<RequestConfig>
     /** 在所有异步请求准备完成后、调用传输适配器前同步复核最终配置。抛错时本次未进入适配器。 */
 beforeDispatch?: (config: RequestConfig) => undefined
@@ -189,7 +189,7 @@ beforeDispatch?: (config: RequestConfig) => undefined
 export type ResponseInterceptor = {
     /** 显示或业务名称。 */
 name?: string
-    /** on Response 事件回调。 */
+    /** 接收完整响应并返回交给后续处理器的响应。 */
 onResponse?: <T>(response: HttpResponse<T>) => HttpResponse<T> | Promise<HttpResponse<T>>
   /** 错误回调。第二参数是交给传输适配器的当次配置，派发前失败时为空。 */
   onResponseError?: (error: RequestError, dispatchedConfig?: RequestConfig) => RequestError | Promise<RequestError>
@@ -209,7 +209,7 @@ export type CacheExpirationTier = {
   /** 级别说明 */
   description?: string}
 
-/** File Load Options 的调用配置。 */
+/** 配置文件读取的基础地址、请求方式及缓存位置，可指定过期和读取失败后的回退策略。 */
 export type FileLoadOptions = {
   /** API 基础路径（文件 HTTP 加载使用） */
   baseUrl: string
@@ -263,19 +263,19 @@ export type CacheEntry<T = string> = {
   /** 过期级别（0=永不过期, 1=3天, 2=7天, 3=15天, 4=30天） */
   expirationLevel: number}
 
-/** File Load Result 的返回结果。 */
+/** 区分文件加载成功与失败，保留数据来源、缓存命中情况、更新时间和失败原因。 */
 export type FileLoadResult<T = unknown> = {
-    /** success 字段。 */
+    /** 文件装载是否成功，失败时需结合错误或缺失情况处理。 */
 success: boolean
     /** 业务数据载荷。 */
 data?: T
   /** 来源时间戳 */
   timestamp?: string
-    /** from Cache 字段。 */
+    /** 本次文件内容是否取自缓存。 */
 fromCache: boolean
     /** 错误对象或错误信息。 */
 error?: string
-    /** not Modified 字段。 */
+    /** 服务是否确认文件自上次读取后未修改。 */
 notModified?: boolean
   /** 失败状态码（如 404） */
   status?: number
@@ -284,20 +284,20 @@ notModified?: boolean
 
 /** FileLoader 事件映射（用于全链路订阅消费） */
 export type FileLoaderEventMap = {
-    /** file loaded 字段。 */
+    /** 文件装载完成后通知资源及其缓存状态。 */
 'file-loaded': {
     fileName: string
     fromCache: boolean
     timestamp?: string
     notModified?: boolean
   }
-    /** file missing 字段。 */
+    /** 请求的文件不存在时通知调用方处理缺失。 */
 'file-missing': {
     fileName: string
     status?: number
     reason: 'not-found'
   }
-    /** file error 字段。 */
+    /** 文件读取异常时向监听方传递失败信息。 */
 'file-error': {
     fileName: string
     status?: number

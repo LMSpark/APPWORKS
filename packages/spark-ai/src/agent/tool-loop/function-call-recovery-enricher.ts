@@ -95,7 +95,7 @@ const GLOBAL_ERROR_RECOVERY: Readonly<Record<string, readonly string[]>> = {
   ],
 }
 
-/** Enrich Function Call Failure Command 的命令参数。 */
+/** 按协议工具名、实参及原始失败结果定位本次调用的恢复提示。 */
 export type EnrichFunctionCallFailureCommand = Readonly<{
   /** ClassModel 协议工具名（如 model_query / model_action_guide / model_script），用于匹配协议级恢复策略。 */
   protocolToolName: string
@@ -107,7 +107,7 @@ export type EnrichFunctionCallFailureCommand = Readonly<{
   moduleInstanceId?: string
 }>
 
-/** Enrich Function Call Result Options 的调用配置。 */
+/** 为失败的函数调用提供可选的恢复建议生成器。 */
 export type EnrichFunctionCallResultOptions = Readonly<{
   /** 业务方注入的自定义恢复提示回调；接收失败命令，返回追加到 checks 的提示文本数组。 */
   enrichRecoveryHints?: (command: EnrichFunctionCallFailureCommand) => readonly string[]

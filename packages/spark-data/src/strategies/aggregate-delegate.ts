@@ -15,7 +15,7 @@
 
 import type { DataRow, AggregateColumnConfig, AggregateType, AggregateResultRow } from '../types'
 
-/** Aggregate Delegate Options 的调用配置。 */
+/** 向聚合逻辑提供列配置读取函数，并分别通知整体汇总和选中行汇总的变化。 */
 type AggregateDelegateOptions = {
   /** 返回当前视图聚合配置（每次调用时读取，支持运行时动态配置）。 */
   readonly getAggregates: () => Record<string, AggregateColumnConfig>
@@ -25,9 +25,9 @@ type AggregateDelegateOptions = {
   readonly emitSelectionSummaryChanged: () => void
 }
 
-/** Aggregate Recompute Options 的调用配置。 */
+/** 控制重新计算汇总后是否发出变更通知。 */
 type AggregateRecomputeOptions = {
-    /** emit 字段。 */
+    /** 设为 false 时重算汇总但不发送汇总变化通知。 */
 readonly emit?: boolean
 }
 
@@ -132,7 +132,7 @@ export class AggregateDelegate {
   private readonly emitSummaryChanged: () => void
   private readonly emitSelectionSummaryChanged: () => void
 
-    /** 创建 Aggregate Delegate 实例。 */
+    /** 绑定聚合定义读取器及全量和选择范围的汇总变化通知。 */
 constructor(options: AggregateDelegateOptions) {
     this.getAggregates = options.getAggregates
     this.emitSummaryChanged = options.emitSummaryChanged

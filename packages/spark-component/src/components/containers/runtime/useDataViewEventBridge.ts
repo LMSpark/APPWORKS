@@ -39,105 +39,105 @@ export type DataViewBridgeEventName =
 
 type NoArgBridgeEventName = Extract<DataViewBridgeEventName, 'rowsChanged' | 'cleared' | 'summaryChanged' | 'selectionSummaryChanged' | 'configChanged' | 'editingChanged'>
 type OriginatorBridgeEventName = Extract<DataViewBridgeEventName, 'currentRowChanged' | 'selectedRowsChanged'>
-/** Data View Request State 的运行状态。 */
+/** 沿用当前数据视图的请求状态，供组件接收请求变化通知。 */
 type DataViewRequestState = DataView['requestState']
 
 /** 桥接层基础上下文：用于统一错误处理、诊断与日志。 */
 export type DataViewBridgeBaseContext = {
-    /** view 字段。 */
+    /** 发出本次桥接通知的原视图，回调只处理本次绑定的实例。 */
 view: DataView
-    /** event Name 名称。 */
+    /** 标明本次回调对应本次桥接通知，供分派和错误定位。 */
 eventName: DataViewBridgeEventName}
 
-/** Current Row Changed Context 的运行上下文。 */
+/** 当前行变化时传入来源视图和新行，清空指针时新行为 null，可附带发起方标识。 */
 export type CurrentRowChangedContext = {
     /** 当前行数据。 */
 row: DataRow | null
-    /** originator Id 标识。 */
+    /** 触发本次行或选择变化的来源标识，供订阅方过滤自身触发的回传。 */
 originatorId?: string
-    /** view 字段。 */
+    /** 发出当前行切换通知的原视图，回调只处理本次绑定的实例。 */
 view: DataView
-    /** event Name 名称。 */
+    /** 标明本次回调对应当前行切换，供分派和错误定位。 */
 eventName: 'currentRowChanged'}
 
-/** Selected Rows Changed Context 的运行上下文。 */
+/** 选中行集合改变时传递本次选择、所属视图及可选的发起方标识。 */
 export type SelectedRowsChangedContext = {
     /** 行数据集合。 */
 rows: DataRow[]
-    /** originator Id 标识。 */
+    /** 触发本次行或选择变化的来源标识，供订阅方过滤自身触发的回传。 */
 originatorId?: string
-    /** view 字段。 */
+    /** 发出选中行集合变化通知的原视图，回调只处理本次绑定的实例。 */
 view: DataView
-    /** event Name 名称。 */
+    /** 标明本次回调对应选中行集合变化，供分派和错误定位。 */
 eventName: 'selectedRowsChanged'}
 
-/** Rows Changed Context 的运行上下文。 */
+/** 通知组件从事件所属视图重新读取变化后的行集合。 */
 export type RowsChangedContext = {
-    /** view 字段。 */
+    /** 发出数据行集合变化通知的原视图，回调只处理本次绑定的实例。 */
 view: DataView
-    /** event Name 名称。 */
+    /** 标明本次回调对应数据行集合变化，供分派和错误定位。 */
 eventName: 'rowsChanged'}
 
-/** Cleared Context 的运行上下文。 */
+/** 指出已清空的数据视图，供组件同步清除依赖该视图的展示状态。 */
 export type ClearedContext = {
-    /** view 字段。 */
+    /** 发出清空数据通知的原视图，回调只处理本次绑定的实例。 */
 view: DataView
-    /** event Name 名称。 */
+    /** 标明本次回调对应清空数据，供分派和错误定位。 */
 eventName: 'cleared'}
 
-/** Request State Changed Context 的运行上下文。 */
+/** 关联发生请求变化的视图与该次通知携带的请求状态。 */
 export type RequestStateChangedContext = {
     /** 当前运行状态。 */
 state: DataViewRequestState
-    /** view 字段。 */
+    /** 发出请求状态变化通知的原视图，回调只处理本次绑定的实例。 */
 view: DataView
-    /** event Name 名称。 */
+    /** 标明本次回调对应请求状态变化，供分派和错误定位。 */
 eventName: 'requestStateChanged'}
 
-/** Summary Changed Context 的运行上下文。 */
+/** 通知组件从指定视图读取更新后的汇总结果。 */
 export type SummaryChangedContext = {
-    /** view 字段。 */
+    /** 发出汇总结果变化通知的原视图，回调只处理本次绑定的实例。 */
 view: DataView
-    /** event Name 名称。 */
+    /** 标明本次回调对应汇总结果变化，供分派和错误定位。 */
 eventName: 'summaryChanged'}
 
-/** Selection Summary Changed Context 的运行上下文。 */
+/** 指明选中行汇总发生变化的视图，供组件刷新选择范围内的统计。 */
 export type SelectionSummaryChangedContext = {
-    /** view 字段。 */
+    /** 发出选中行汇总变化通知的原视图，回调只处理本次绑定的实例。 */
 view: DataView
-    /** event Name 名称。 */
+    /** 标明本次回调对应选中行汇总变化，供分派和错误定位。 */
 eventName: 'selectionSummaryChanged'}
 
-/** Mutating Changed Context 的运行上下文。 */
+/** 通知组件指定视图是否正在执行数据变更。 */
 export type MutatingChangedContext = {
-    /** mutating 字段。 */
+    /** 标明视图当前是否处于数据修改过程。 */
 mutating: boolean
-    /** view 字段。 */
+    /** 发出修改状态变化通知的原视图，回调只处理本次绑定的实例。 */
 view: DataView
-    /** event Name 名称。 */
+    /** 标明本次回调对应修改状态变化，供分派和错误定位。 */
 eventName: 'mutatingChanged'}
 
-/** Config Changed Context 的运行上下文。 */
+/** 标明配置已更新的视图，供绑定组件重新读取配置。 */
 export type ConfigChangedContext = {
-    /** view 字段。 */
+    /** 发出视图配置变化通知的原视图，回调只处理本次绑定的实例。 */
 view: DataView
-    /** event Name 名称。 */
+    /** 标明本次回调对应视图配置变化，供分派和错误定位。 */
 eventName: 'configChanged'}
 
-/** Editing Changed Context 的运行上下文。 */
+/** 标明编辑状态发生变化的视图，供组件同步当前编辑界面。 */
 export type EditingChangedContext = {
-    /** view 字段。 */
+    /** 发出编辑状态变化通知的原视图，回调只处理本次绑定的实例。 */
 view: DataView
-    /** event Name 名称。 */
+    /** 标明本次回调对应编辑状态变化，供分派和错误定位。 */
 eventName: 'editingChanged'}
 
-/** Originator Filter Context 的运行上下文。 */
+/** 用发起方标识、来源视图和事件名识别当前行或选中行变更的来源。 */
 export type OriginatorFilterContext = {
-    /** originator Id 标识。 */
+    /** 触发本次行或选择变化的来源标识，供订阅方过滤自身触发的回传。 */
 originatorId: string | undefined
-    /** view 字段。 */
+    /** 发出当前行或选择变化的来源过滤通知的原视图，回调只处理本次绑定的实例。 */
 view: DataView
-    /** event Name 名称。 */
+    /** 标明本次回调对应当前行或选择变化的来源过滤，供分派和错误定位。 */
 eventName: 'currentRowChanged' | 'selectedRowsChanged'}
 
 /**
@@ -160,25 +160,25 @@ export type DataViewEventBridgeOptions = {
   onDetached?: () => void
   /** 每次成功绑定到 view 时触发。 */
   onAttached?: (view: DataView) => void
-  /** currentRowChanged 事件回调。 */
+  /** 当前行切换并通过来源检查后，接收新行与触发方标识。 */
   onCurrentRowChanged?: (context: CurrentRowChangedContext) => void | Promise<void>
-  /** selectedRowsChanged 事件回调。 */
+  /** 选中行变化并通过来源检查后，接收本次选择集合和触发方标识。 */
   onSelectedRowsChanged?: (context: SelectedRowsChangedContext) => void | Promise<void>
-  /** rowsChanged 事件回调。 */
+  /** 视图数据行变化时通知当前容器重新读取行集合。 */
   onRowsChanged?: (context: RowsChangedContext) => void | Promise<void>
-  /** cleared 事件回调。 */
+  /** 视图清空时通知绑定容器同步清除展示状态。 */
   onCleared?: (context: ClearedContext) => void | Promise<void>
-  /** requestStateChanged 事件回调。 */
+  /** 查询请求状态变化时接收新状态及对应的视图。 */
   onRequestStateChanged?: (context: RequestStateChangedContext) => void | Promise<void>
-  /** summaryChanged 事件回调。 */
+  /** 全局汇总变化时通知容器读取更新后的汇总值。 */
   onSummaryChanged?: (context: SummaryChangedContext) => void | Promise<void>
-  /** selectionSummaryChanged 事件回调。 */
+  /** 选择范围汇总变化时通知容器刷新选中行统计。 */
   onSelectionSummaryChanged?: (context: SelectionSummaryChangedContext) => void | Promise<void>
-  /** mutatingChanged 事件回调。 */
+  /** 视图开始或结束修改时接收新的修改状态。 */
   onMutatingChanged?: (context: MutatingChangedContext) => void | Promise<void>
-  /** configChanged 事件回调。 */
+  /** 当前视图配置变化时通知容器重新读取配置。 */
   onConfigChanged?: (context: ConfigChangedContext) => void | Promise<void>
-  /** editingChanged 事件回调。 */
+  /** 视图编辑状态发生变化时通知当前容器同步草稿展示。 */
   onEditingChanged?: (context: EditingChangedContext) => void | Promise<void>
   /** 事件被 originatorId 过滤时触发。 */
   onIgnoredByOriginatorId?: (context: OriginatorFilterContext) => void

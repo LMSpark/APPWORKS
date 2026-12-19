@@ -12,9 +12,9 @@
  * CSS 作用域选项
  */
 export type CssScopeOptions = {
-    /** page Id 标识。 */
+    /** 用于限定样式选择范围和标记样式节点的页面标识。 */
 pageId: string
-    /** css 字段。 */
+    /** 待处理的页面样式正文，按页面范围改写选择器。 */
 css: string}
 
 /**

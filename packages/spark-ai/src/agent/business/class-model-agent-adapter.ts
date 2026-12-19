@@ -161,7 +161,7 @@ export type ClassModelAgentCompleteActionResult =
   | ClassModelAgentCompleteRejected
   | JsonValue
 
-/** Class Model Agent Adapter Register Command 的命令参数。 */
+/** 在指定宿主上按别名注册模型类，允许传入预先解析的 API 元数据。 */
 export type ClassModelAgentAdapterRegisterCommand<T> = Readonly<{
   /** 目标 Agent Host，registration 将注册到其 alias 路由表。 */
   host: AiAgentHost
@@ -175,7 +175,7 @@ export type ClassModelAgentAdapterRegisterCommand<T> = Readonly<{
   options: ClassModelAgentAdapterRegisterOptions<T>
 }>
 
-/** Class Model Agent Adapter Registration Command 的命令参数。 */
+/** 根据模型类、元数据和实例来源生成注册信息，供宿主绑定。 */
 export type ClassModelAgentAdapterRegistrationCommand<T> = Readonly<{
   /** 业务根模型构造函数，用于实例化或 resolveInstance 缺省构造。 */
   moduleClass: ClassModelAgentAdapterConstructor<T>
@@ -185,7 +185,7 @@ export type ClassModelAgentAdapterRegistrationCommand<T> = Readonly<{
   options: ClassModelAgentAdapterRegisterOptions<T>
 }>
 
-/** Class Model Agent Adapter Register Options 的调用配置。 */
+/** 指定运行实例的取得方式，以及校验和装载模型指南所需的定义与清单。 */
 export type ClassModelAgentAdapterRegisterOptions<T> = Readonly<{
   /** 业务模块唯一标识；省略时使用 metadata.rootApi.kind 或 rootClassName。 */
   moduleId?: string
@@ -250,7 +250,7 @@ export type ClassModelAgentAdapterRegisterOptions<T> = Readonly<{
 
 /** 把模型投影、实例解析和脚本执行接入 Agent，按登记命令向宿主提供模型查询与调用工具。 */
 export class ClassModelAgentAdapter {
-    /** 执行 register 操作。 */
+    /** 为模块创建注册项，按给定别名登记到宿主并返回宿主。 */
 public static register<T>(command: ClassModelAgentAdapterRegisterCommand<T>): AiAgentHost {
     const registration = ClassModelAgentAdapter.createRegistration({
       moduleClass: command.moduleClass,
@@ -260,7 +260,7 @@ public static register<T>(command: ClassModelAgentAdapterRegisterCommand<T>): Ai
     return command.host.register(command.alias, registration)
   }
 
-    /** 创建 Registration。 */
+    /** 从模块、实例来源和模型声明装配工具运行时及生命周期回调，返回尚未登记的注册项。 */
 public static createRegistration<T>(
     command: ClassModelAgentAdapterRegistrationCommand<T>,
   ): AiAgentRegistration {

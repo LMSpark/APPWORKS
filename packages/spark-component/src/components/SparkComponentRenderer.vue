@@ -1,8 +1,8 @@
 <!--
 @module @spark-appworks/spark-component:components/SparkComponentRenderer
-职责：维护 @spark-appworks/spark-component 中 components/SparkComponentRenderer 的模块能力，围绕 RendererProps 提供稳定的公开契约。
-边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
-AI用途：需要定位 components/SparkComponentRenderer 的声明、导出和使用边界时，从本模块开始。
+职责：按节点类型解析组件，整理属性、事件和子节点并生成渲染内容。
+边界：在当前运行上下文内装配节点，数据和操作能力由宿主提供。
+AI用途：排查节点解析、子节点递归和事件传递。
 -->
 <template>
   <div v-if="versionMismatch" role="alert">组件版本不匹配，无法加载 {{ normalizedNode.type }}</div>

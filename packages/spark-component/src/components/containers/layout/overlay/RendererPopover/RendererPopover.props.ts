@@ -11,7 +11,7 @@ import type {
   SparkTitleContentProps,
 } from '../../../../shared-types'
 
-/** RPopover Props 的属性契约。 */
+/** 设置浮层的触发方式与宽度，可用子节点组织弹出内容。 */
 export type RPopoverProps = SparkNodeProps & SparkFloatingLayerProps & SparkTitleContentProps & {
   /** 浮层正文节点列表。 */
     contentChildren?: SparkNode[]

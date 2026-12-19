@@ -63,7 +63,7 @@ export type FilterItemConfig = {
   options?: Array<{ label: string; value: unknown }>
   /** 选项字段映射（options 来自 DataView 成员时使用） */
   optionLabelField?: string
-    /** option Value Field 字段。 */
+    /** 筛选项从候选记录提取实际过滤值的字段名。 */
 optionValueField?: string
   /** 与其他条件的逻辑关系（覆盖全局 filter.logic，默认继承） */
   logic?: 'and' | 'or'
@@ -90,7 +90,7 @@ export type ComponentRegistry = {
   getAll(): ReadonlyMap<string, ComponentDefinition>
 }
 
-/** Component Registration Input 的输入数据。 */
+/** 按类型名称注册组件实现，可附加元数据并指定注册行为。 */
 export type ComponentRegistrationInput = Readonly<{
   /** 组件类型标识（kebab-case）。 */
   type: string

@@ -19,23 +19,23 @@ import type { BuiltinActionName } from './index.js'
 
 // ── 模板属性类型 ──────────────────────────────────────────────────────────
 
-/** Button Template Props 的属性契约。 */
+/** 指定按钮模板的视觉类型、尺寸、图标及边框、形状等样式。 */
 export type ButtonTemplateProps = {
-    /** button Type 字段。 */
+    /** 模板指定的按钮视觉类别。 */
 buttonType?: 'primary' | 'success' | 'warning' | 'danger' | 'info'
-    /** plain 字段。 */
+    /** 是否采用朴素按钮外观。 */
 plain?: boolean
     /** 展示文本。 */
 text?: boolean
-    /** link 字段。 */
+    /** 是否使用链接样式。 */
 link?: boolean
-    /** round 字段。 */
+    /** 是否采用圆角轮廓。 */
 round?: boolean
-    /** circle 字段。 */
+    /** 是否采用圆形轮廓。 */
 circle?: boolean
-    /** button Size 大小。 */
+    /** 模板指定的按钮尺寸。 */
 buttonSize?: 'large' | 'default' | 'small'
-    /** icon 字段。 */
+    /** 按钮旁显示的图标标识。 */
 icon?: string}
 
 // ── 通用模板 ──────────────────────────────────────────────────────────────
@@ -117,21 +117,21 @@ const ACTION_TEMPLATE_MAP: Record<BuiltinActionName, ActionDefaults> = {
 
 /** 合并按钮配置后的展示参数，包括规格、填充方式、形状、图标和文字。 */
 export type ResolvedButtonStyle = {
-    /** button Type 字段。 */
+    /** 合并配置后确定的按钮视觉类别。 */
 buttonType: string
-    /** button Size 大小。 */
+    /** 实际交给按钮渲染器的控件尺寸。 */
 buttonSize: string
-    /** plain 字段。 */
+    /** 最终是否使用朴素外观。 */
 plain: boolean
     /** 展示文本。 */
 text: boolean
-    /** link 字段。 */
+    /** 最终是否使用链接外观。 */
 link: boolean
-    /** round 字段。 */
+    /** 最终是否显示圆角轮廓。 */
 round: boolean
-    /** circle 字段。 */
+    /** 最终是否显示圆形轮廓。 */
 circle: boolean
-    /** icon 字段。 */
+    /** 合并配置后采用的按钮图标。 */
 icon: string | undefined
     /** 展示标签。 */
 label: string | undefined}

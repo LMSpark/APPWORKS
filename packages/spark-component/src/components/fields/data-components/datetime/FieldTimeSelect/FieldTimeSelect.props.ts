@@ -6,7 +6,7 @@
  */
 import type { SparkFieldSemanticProps, SparkNodeProps } from '../../../../shared-types'
 
-/** RTime Select Props 的属性契约。 */
+/** 以开始时间、结束时间和步长生成可选时刻，可另设最早和最晚可选时间。 */
 export type RTimeSelectProps = SparkNodeProps & SparkFieldSemanticProps<string> & {
   /** 可选时间段的起始时间。 */
     start?: string

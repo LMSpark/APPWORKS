@@ -7,7 +7,7 @@
 import type { SparkNodeProps } from '../../../../shared-types'
 import type { ActionDescriptor, BuiltinActionName } from '../../../../../page/actions'
 
-/** RButton Props 的属性契约。 */
+/** 声明按钮触发的动作和目标视图，可指定权限检查项、行标识字段及附加数据。 */
 export type RButtonProps = SparkNodeProps & {
   /** 自定义业务点击回调；普通命令接收点击事件，集合行项动作在匹配所属DataView时接收原行作为首参，失效行不调用回调。显式绑定其它视图不采用外层行；无DataView的局部行项保留原行。 */
   onClick?: (...args: unknown[]) => unknown

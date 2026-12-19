@@ -1,8 +1,8 @@
 /**
  * @module @spark-appworks/spark-component:components/fields/actions/useFieldActionMode
- * 职责：维护 @spark-appworks/spark-component 中 components/fields/actions/useFieldActionMode 的模块能力，围绕 FieldActionMode、UseFieldActionModeOptions、UseFieldActionModeReturn 提供稳定的公开契约。
- * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
- * AI用途：需要定位 components/fields/actions/useFieldActionMode 的声明、导出和使用边界时，从本模块开始。
+ * 职责：根据当前可编辑状态选择字段的编辑或只读操作。
+ * 边界：只消费已有的可编辑结果，不计算访问权限。
+ * AI用途：为同一字段按状态切换操作或提示文字。
  */
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
@@ -10,16 +10,16 @@ import type { ComputedRef } from 'vue'
 /** 字段动作可用的两种交互模式，分别对应允许编辑和只读查看。 */
 export type FieldActionMode = 'editable' | 'readonly'
 
-/** Use Field Action Mode Options 的调用配置。 */
+/** 向字段操作提供随当前绑定变化的可编辑状态。 */
 type UseFieldActionModeOptions = {
-    /** 是否 is Editable。 */
+    /** 当前行字段是否可编辑，决定动作采用的交互模式。 */
 isEditable: ComputedRef<boolean>}
 
 /** 返回随字段状态更新的动作模式，并提供按模式选取编辑或查看配置的函数。 */
 type UseFieldActionModeReturn = {
-    /** action Mode 字段。 */
+    /** 随字段可编辑状态变化的动作模式。 */
 actionMode: ComputedRef<FieldActionMode>
-    /** choose By Mode 回调。 */
+    /** 按当前模式响应式选择编辑值或只读值。 */
 chooseByMode: <T>(editableValue: T, readonlyValue: T) => ComputedRef<T>}
 
 export function useFieldActionMode(options: UseFieldActionModeOptions): UseFieldActionModeReturn {

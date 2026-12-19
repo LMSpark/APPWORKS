@@ -13,7 +13,7 @@ import type {
   SparkReadonlyActionTextProps,
 } from '../../../../shared-types'
 
-/** REntity Picker Props 的属性契约。 */
+/** 按实体选择候选值，可配置检索、服务端候选来源和操作文字。 */
 export type REntityPickerProps = SparkNodeProps & SparkOptionFieldProps<PageSelectorOption['value'] | Array<PageSelectorOption['value']> | string> & SparkPrimaryActionTextProps & SparkReadonlyActionTextProps & {
   /** 是否允许对实体候选项执行搜索。 */
     searchable?: boolean

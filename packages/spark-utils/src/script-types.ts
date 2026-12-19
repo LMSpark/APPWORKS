@@ -13,15 +13,15 @@
 
 /** 字段渲染配置（脚本可见） */
 export type FieldRenderConfig = {
-    /** field 字段。 */
+    /** 当前渲染项对应的数据字段名。 */
 field: string
     /** 是否可见。 */
 visible?: boolean
-    /** editable 字段。 */
+    /** 渲染配置是否允许编辑，实际写入仍受当前字段权限约束。 */
 editable?: boolean
     /** 展示标签。 */
 label?: string
-    /** width 字段。 */
+    /** 字段控件或列使用的展示宽度。 */
 width?: number | string
 }
 
@@ -45,10 +45,10 @@ title: string
 
 /** 模块级上下文快照 */
 export type ContextSnapshot = {
-    /** selected 字段。 */
+    /** 上下文中当前选中的项标识，未选中时为空。 */
 selected: string | number | null
-    /** items 字段。 */
+    /** 本次上下文快照可引用的项目列表。 */
 items: readonly ContextItem[]
-    /** node Id 标识。 */
+    /** 提供此快照的节点标识，供定位交互来源。 */
 nodeId: string
 }

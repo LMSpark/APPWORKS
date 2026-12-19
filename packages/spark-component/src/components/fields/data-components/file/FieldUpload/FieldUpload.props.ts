@@ -6,7 +6,7 @@
  */
 import type { SparkNodeProps, SparkUploadFieldProps } from '../../../../shared-types'
 
-/** RUpload Props 的属性契约。 */
+/** 控制文件选取后是否自动上传、数量上限及文件列表的展示方式。 */
 export type RUploadProps = SparkNodeProps & SparkUploadFieldProps & {
   /** 选择文件后是否立即开始上传。 */
     autoUpload?: boolean

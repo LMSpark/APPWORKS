@@ -12,7 +12,7 @@ export type FieldValueUpdateEmitter<TValue> = {
 
 /** 字段组件声明的模型更新事件及单个值参数，供 Vue 校验事件签名。 */
 export type FieldValueUpdateEmits<TValue> = {
-    /** update:model Value 字段。 */
+    /** 模型值更新事件的参数列表，只传本次提交给外部绑定的新值。 */
 'update:modelValue': [value: TValue]}
 
 export function emitFieldValueUpdate<TValue>(
@@ -22,19 +22,19 @@ export function emitFieldValueUpdate<TValue>(
   emit('update:modelValue', value)
 }
 
-/** Use Controlled Field Change Options 的调用配置。 */
+/** 在受控字段变化时读取旧值、检查写入条件、同步新值，并可在默认行为后通知调用方。 */
 type UseControlledFieldChangeOptions<TValue> = {
   /** 等待业务回调后，核对视图、行指针与字段是否仍属于本次交互。 */
   captureWriteGuard?: () => () => boolean
-    /** get Value 回调。 */
+    /** 修改前读取原值供变更回调比较。 */
 getValue: () => TValue
-    /** emit Update 回调。 */
+    /** 把新值发送到外部绑定。 */
 emitUpdate: (value: TValue) => void
-    /** sync Value 回调。 */
+    /** 将已接受的输入同步至当前字段。 */
 syncValue: (value: TValue) => void
-    /** after Default 回调。 */
+    /** 默认处理完成后接收新值和旧值，可异步执行。 */
 afterDefault?: (nextValue: TValue, previousValue: TValue) => void | Promise<void>
-    /** handler Source 字段。 */
+    /** 定位字段变更处理器的来源，缺省为空配置。 */
 handlerSource?: Readonly<Record<string, unknown>>}
 
 /**

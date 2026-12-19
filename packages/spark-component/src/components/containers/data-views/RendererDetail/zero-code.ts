@@ -10,13 +10,13 @@ import { createContainerCrudContext } from '../zero-code-shared.js'
 import type { RendererDetailApi } from './types'
 import type { ValueRef } from '../../../shared-types.js'
 
-/** Renderer Detail Zero Code Options 的调用配置。 */
+/** 为详情组件的声明式操作提供已解析的视图、详情数据和日志记录器。 */
 type RendererDetailZeroCodeOptions = {
     /** 组件属性集合。 */
 props: Readonly<Record<string, unknown>>
-    /** resolved View 字段。 */
+    /** 详情容器当前绑定的视图引用，未解析时为空。 */
 resolvedView: ValueRef<DataView | null>
-    /** detail Data 字段。 */
+    /** 详情读取的展示数据，按字段名访问当前记录的值。 */
 detailData: Record<string, unknown>
     /** 诊断日志接口。 */
 logger: LoggerApi}

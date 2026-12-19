@@ -6,7 +6,7 @@
  */
 import type { SparkNodeProps } from '../../../../shared-types'
 
-/** RSpace Props 的属性契约。 */
+/** 指定子元素的排列方向、间距、对齐和换行方式。 */
 export type RSpaceProps = SparkNodeProps & {
   /** 主轴方向 */
     direction?: 'horizontal' | 'vertical'

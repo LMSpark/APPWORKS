@@ -78,7 +78,7 @@ type LoadOptionBase = {
   /** 过期级别（覆盖全局默认值），对应 expirationTiers 中的 level */
   expirationLevel?: number}
 
-/** File Loader Store Input 的输入数据。 */
+/** 按缓存键存放已加载内容及来源时间戳，可指定过期级别。 */
 export type FileLoaderStoreInput = Readonly<{
   /** 缓存键（通常为文件路径）。 */
   key: string
@@ -97,17 +97,17 @@ type FileLoaderWriteInput = Readonly<{
   expirationLevel: number
 }>
 
-/** Json Load Options 的调用配置。 */
+/** 按 JSON 读取文件，可省略解析开关或明确设为 true。 */
 export type JsonLoadOptions = LoadOptionBase & {
     /** 是否将响应体按 JSON 解析（默认 true）。 */
 parseJSON?: true}
 
-/** Text Load Options 的调用配置。 */
+/** 将解析开关设为 false，以原始文本读取文件。 */
 export type TextLoadOptions = LoadOptionBase & {
     /** 是否将响应体按 JSON 解析（false=返回原始字符串）。 */
 parseJSON: false}
 
-/** Transform Load Options 的调用配置。 */
+/** 将原始文件内容传给自定义的同步或异步转换函数。 */
 export type TransformLoadOptions<T> = LoadOptionBase & {
   /**
      * 对原始文件内容应用变换，结果自动缓存（缓存键=文件路径）。
@@ -118,7 +118,7 @@ export type TransformLoadOptions<T> = LoadOptionBase & {
 /** load() 选项 */
 export type LoadOptions<T = unknown> = JsonLoadOptions | TextLoadOptions | TransformLoadOptions<T>
 
-/** Transformed File Load Options 的调用配置。 */
+/** 读取已转换的文件内容时可要求强制刷新。 */
 export type TransformedFileLoadOptions = Pick<LoadOptionBase, 'forceRefresh'>
 
 /** 复用文件读取结果并按源版本缓存转换后的值，批量读取时按文件名返回各自的加载结果。 */
@@ -227,7 +227,7 @@ export class FileLoader {
     'file-error': [],
   }
 
-    /** 创建 File Loader 实例。 */
+    /** 按文件装载选项初始化缓存策略和键前缀，未指定存储方式时使用浏览器本地存储。 */
 constructor(options: FileLoadOptions) {
     this.opts = {
       storage: 'localStorage',

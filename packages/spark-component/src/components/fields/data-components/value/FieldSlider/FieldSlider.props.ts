@@ -6,7 +6,7 @@
  */
 import type { SparkBoundedFieldProps, SparkNodeProps } from '../../../../shared-types'
 
-/** RSlider Props 的属性契约。 */
+/** 在字段上下限内按步长调节数值，可同时显示输入框。 */
 export type RSliderProps = SparkNodeProps & SparkBoundedFieldProps<number> & {
   /** 滑块步进值。 */
     step?: number

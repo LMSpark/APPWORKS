@@ -26,7 +26,7 @@ import { usePermission } from '../../permission'
 import { useDataViewEventBridge } from '../containers/runtime/useDataViewEventBridge'
 import {resolveReactiveRow} from '../containers/support/scope/row-mirror-sync'
 
-/** Display Data Props 的属性契约。 */
+/** 向展示组件提供视图、成员与字段定位信息，也可直接提供待展示值。 */
 type DisplayDataProps = {
     /** DataView 定位键。 */
 dataViewKey?: string | undefined
@@ -34,7 +34,7 @@ dataViewKey?: string | undefined
 dataMember?: DataMember | `${DataMember}` | undefined
     /** DataView 成员字段路径。 */
 dataField?: string | undefined
-    /** field 字段。 */
+    /** 从当前行展示的字段名，取值时遵循字段权限。显式 dataField 优先用于视图绑定。 */
 field?: string | undefined
     /** 当前值。 */
 value?: unknown}

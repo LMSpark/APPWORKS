@@ -6,7 +6,7 @@
  */
 import type { SparkDataDisplayProps, SparkNodeProps } from '../../../../shared-types'
 
-/** RText Display Props 的属性契约。 */
+/** 将绑定值格式化为数字、货币、百分比或日期，可指定空值占位文字。 */
 export type RTextDisplayProps = SparkNodeProps & SparkDataDisplayProps<unknown> & {
   /** 包裹标签名，如 span/div */
     tag?: string

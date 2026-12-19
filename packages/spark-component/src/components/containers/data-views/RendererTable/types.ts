@@ -16,9 +16,9 @@ export function toSortDirection(order: ElementPlusTableSortOrder): SortDirection
 
 /** 树表定位节点所需的有序键路径，可附带沿途已解析的节点行。 */
 export type RendererTreePath = {
-    /** path Ids 字段。 */
+    /** 按树路径顺序排列的节点标识，用于逐级定位目标行。 */
 pathIds: Array<string | number>
-    /** path Nodes 字段。 */
+    /** 已取得的路径节点行，顺序与路径标识对应，可省略。 */
 pathNodes?: DataRow[]}
 
 /** 表格容器对外提供查询、行值与选择读取、树路径加载和节点操作，实际数据来自所绑定的视图。 */

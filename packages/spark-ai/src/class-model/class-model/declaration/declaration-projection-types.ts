@@ -42,7 +42,7 @@ export type ProjectionSite = Readonly<{
   className: string
 }>
 
-/** Project Dts Source File Projection Options 的调用配置。 */
+/** 为已解析的 TypeScript 源文件提供声明结构和路径，供提取模型元数据。 */
 export type ProjectDtsSourceFileProjectionOptions = Readonly<{
   /** 仓库根目录的绝对路径，用于归一化 .d.ts 文件路径为 repo 相对路径。 */
   repoRoot: string

@@ -1,13 +1,13 @@
 /**
  * @module @spark-appworks/spark-component:ai/components/diagnostics/AiSessionTracePanel/AiSessionTracePanel.props
- * 职责：维护 @spark-appworks/spark-component 中 ai/components/AiSessionTracePanel.props 的模块能力，围绕 AiSessionTracePanelProps 提供稳定的公开契约。
- * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
- * AI用途：需要定位 ai/components/AiSessionTracePanel.props 的声明、导出和使用边界时，从本模块开始。
+ * 职责：声明会话轨迹面板的流式条目、生成状态、诊断摘要及展示尺寸。
+ * 边界：即使没有消息也须提供诊断数据。
+ * AI用途：区分只有诊断结果与完全无内容的输入。
  */
 import type { StreamDisplayEntry, SessionDiagnosticsData } from '../../../types'
 
 /**
- * AiSessionTracePanel 根组件 Props。
+ * 将会话流条目与诊断结果传入轨迹面板，可同时标记流式接收和推理状态。
  */
 export type AiSessionTracePanelProps = Readonly<{
   /** 外部 AI runtime 传入的 live 流展示条目。 */

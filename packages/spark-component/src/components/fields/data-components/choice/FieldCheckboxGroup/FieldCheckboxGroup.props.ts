@@ -9,5 +9,5 @@ import type { SparkButtonOptionFieldProps, SparkNodeProps } from '../../../../sh
 /** 复选框组选中值的数组，每项保留原始字符串、数值或布尔类型。 */
 export type CheckboxGroupMultiValue = Array<string | number | boolean>
 
-/** RCheckbox Group Props 的属性契约。 */
+/** 将一组选项呈现为复选项，用多值字段承接所选结果。 */
 export type RCheckboxGroupProps = SparkNodeProps & SparkButtonOptionFieldProps<CheckboxGroupMultiValue>

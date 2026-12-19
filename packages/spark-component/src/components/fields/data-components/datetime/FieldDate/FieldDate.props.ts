@@ -11,7 +11,7 @@ export type DatePickerType =
   | 'year' | 'month' | 'date' | 'dates' | 'datetime'
   | 'week' | 'datetimerange' | 'daterange' | 'monthrange' | 'yearrange'
 
-/** RDate Props 的属性契约。 */
+/** 配置日期选择方式及写回字段时采用的日期格式。 */
 export type RDateProps = SparkNodeProps & SparkRangeTemporalFieldProps<string | Date | Array<string | Date>> & {
   /** 日期选择器模式。 */
     dateType?: DatePickerType

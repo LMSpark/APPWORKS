@@ -6,7 +6,7 @@
  */
 import type { SparkNodeProps, SparkDataDisplayProps } from '../../../../shared-types'
 
-/** RDescriptions Item Props 的属性契约。 */
+/** 为单项说明指定标签与内容、占用列数和两者各自的对齐方式。 */
 export type RDescriptionsItemProps = SparkNodeProps & SparkDataDisplayProps & {
   /** 描述项标签文本 */
     label?: string

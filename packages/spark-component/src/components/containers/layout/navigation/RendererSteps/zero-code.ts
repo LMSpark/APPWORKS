@@ -12,19 +12,19 @@ import type { SparkNode } from '@spark-appworks/spark-data'
 type StepsEmit = {
   (event: 'update:modelValue', value: string | number): void}
 
-/** Renderer Steps Zero Code Options 的调用配置。 */
+/** 按步骤名称和序号定位当前步骤，并在切换时通知事件接收方。 */
 type RendererStepsZeroCodeOptions = {
-    /** emit 字段。 */
+    /** 将切换后的步骤名称通知外部双向绑定。 */
 emit: StepsEmit
-    /** step Configs 字段。 */
+    /** 按显示顺序排列的步骤节点，供索引定位和前后切换。 */
 stepConfigs: ValueRef<SparkNode[]>
-    /** active Step Name 名称。 */
+    /** 当前激活步骤的绑定值，未选定时可为空。 */
 activeStepName: ValueRef<string | number | undefined>
-    /** active Step Index 字段。 */
+    /** 当前步骤在配置列表中的位置，供上一步和下一步计算边界。 */
 activeStepIndex: ValueRef<number>
-    /** get Step Name 名称。 */
+    /** 根据步骤节点和位置解析可用于绑定的步骤名称。 */
 getStepName: (step: SparkNode, index: number) => string | number
-    /** on Step Change 事件回调。 */
+    /** 激活步骤后通知调用方处理步骤切换。 */
 onStepChange: ((value: string | number, step: SparkNode, index: number) => void) | undefined}
 
 export function createRendererStepsZeroCode(options: RendererStepsZeroCodeOptions) {

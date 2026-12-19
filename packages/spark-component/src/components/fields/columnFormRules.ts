@@ -23,17 +23,17 @@ export type FormItemRule = {
 required?: boolean
     /** 用户可读消息。 */
 message?: string
-    /** trigger 字段。 */
+    /** 执行表单校验的交互时机，如字段失焦。 */
 trigger?: string | string[]
     /** 类型标识。 */
 type?: string
-    /** min 字段。 */
+    /** 校验允许的长度或数值下界。 */
 min?: number
-    /** max 字段。 */
+    /** 校验允许的长度或数值上界。 */
 max?: number
-    /** pattern 字段。 */
+    /** 匹配输入格式的正则表达式。 */
 pattern?: RegExp
-    /** validator 回调。 */
+    /** 执行自定义检查并通过回调报告校验错误。 */
 validator?: (rule: unknown, value: unknown, callback: (error?: Error) => void) => void}
 
 /**

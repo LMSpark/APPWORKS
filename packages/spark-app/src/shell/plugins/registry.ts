@@ -68,7 +68,7 @@ export type PluginInstance = {
 export class PluginRegistry {
   private readonly loaders = new Map<string, PluginLoader>()
 
-    /** 执行 register 操作。 */
+    /** 按插件标识登记加载器，同名时记录警告并用新登记替换原项。 */
 register(id: string, loader: Omit<PluginLoader, 'id'>): void {
     if (this.loaders.has(id)) {
       pluginLogger.warn(`Plugin "${id}" already registered, will be overwritten`)
@@ -76,7 +76,7 @@ register(id: string, loader: Omit<PluginLoader, 'id'>): void {
     this.loaders.set(id, { id, ...loader })
   }
 
-    /** 执行 register All 操作。 */
+    /** 逐项登记以插件标识为键的加载器映射，空输入不改变现有登记。 */
 registerAll(entries: Record<string, Omit<PluginLoader, 'id'>> | null | undefined): void {
     if (entries === null || entries === undefined) return
     for (const [id, loader] of Object.entries(entries)) {
@@ -84,37 +84,37 @@ registerAll(entries: Record<string, Omit<PluginLoader, 'id'>> | null | undefined
     }
   }
 
-    /** 执行 get 操作。 */
+    /** 按标识查找插件加载器，未登记时返回 undefined。 */
 get(id: string): PluginLoader | undefined {
     return this.loaders.get(id)
   }
 
-    /** 执行 has 操作。 */
+    /** 判断给定标识是否已有加载器，不代表插件已安装或运行。 */
 has(id: string): boolean {
     return this.loaders.has(id)
   }
 
-    /** 读取 All。 */
+    /** 按登记顺序返回当前加载器列表的副本。 */
 getAll(): PluginLoader[] {
     return Array.from(this.loaders.values())
   }
 
-    /** 读取 All Ids。 */
+    /** 按登记顺序列出当前可查找的插件标识。 */
 getAllIds(): string[] {
     return Array.from(this.loaders.keys())
   }
 
-    /** 执行 unregister 操作。 */
+    /** 移除指定插件的加载器登记，返回本次是否实际删除。 */
 unregister(id: string): boolean {
     return this.loaders.delete(id)
   }
 
-    /** 执行 clear 操作。 */
+    /** 清空加载器登记表，不调用插件卸载钩子。 */
 clear(): void {
     this.loaders.clear()
   }
 
-    /** 读取 Stats。 */
+    /** 返回当前登记总数和对应的插件标识列表。 */
 getStats(): { total: number; plugins: string[] } {
     return { total: this.loaders.size, plugins: Array.from(this.loaders.keys()) }
   }

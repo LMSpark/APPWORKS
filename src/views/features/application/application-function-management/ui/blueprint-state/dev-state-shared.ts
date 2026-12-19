@@ -41,17 +41,17 @@ export type StatusMessage = {
   text: string
   /** 类型标识。 */
   type: 'success' | 'warning' | 'error' | 'info'
-  /** time 字段。 */
+  /** 开发工作台展示这条状态消息的时间。 */
   time: string
 }
 
-/** Dev Context Config 的配置结构。 */
+/** 指定开发上下文的参数名、输入占位提示和默认值。 */
 export type DevContextConfig = {
   /** 占位提示文本。 */
   placeholder: string
-  /** default Value 字段。 */
+  /** 未传入上下文参数时采用的配置值。 */
   defaultValue: string
-  /** param Name 名称。 */
+  /** 读取开发上下文参数时使用的名称。 */
   paramName: string
 }
 

@@ -55,39 +55,39 @@ export type StandardJsonSchema = boolean | StandardJsonSchemaObject
 /** 按关键字组织的对象模式，可声明引用、类型和组合约束，保留未专门建模的扩展关键字。 */
 export type StandardJsonSchemaObject = {
   [keyword: string]: unknown
-    /** $schema 字段。 */
+    /** 标明当前文档采用的 JSON Schema 方言。 */
 $schema?: string
-    /** $ref 字段。 */
+    /** 指向复用约束的引用地址，按当前文档作用域解析。 */
 $ref?: string
     /** 类型标识。 */
 type?: JsonSchemaType | readonly JsonSchemaType[]
-    /** properties 字段。 */
+    /** 按对象成员名组织约束，是否必填另由 required 指定。 */
 properties?: Readonly<Record<string, StandardJsonSchema>>
     /** 是否必填。 */
 required?: readonly string[]
-    /** items 字段。 */
+    /** 约束数组中不由前缀位置规则覆盖的其余元素。 */
 items?: StandardJsonSchema
-    /** prefix Items 字段。 */
+    /** 按索引约束数组开头各位置的元素。 */
 prefixItems?: readonly StandardJsonSchema[]
-    /** additional Properties 字段。 */
+    /** 决定如何校验未被已声明属性规则覆盖的对象成员。 */
 additionalProperties?: StandardJsonSchema
-    /** enum 字段。 */
+    /** 可接受的值集合，匹配时保留原始 JSON 类型。 */
 enum?: readonly JsonLiteralValue[]
-    /** const 字段。 */
+    /** 限制输入必须与指定的单个 JSON 值相等。 */
 const?: JsonLiteralValue
-    /** any Of 字段。 */
+    /** 至少满足一个候选约束即可通过。 */
 anyOf?: readonly StandardJsonSchema[]
-    /** one Of 字段。 */
+    /** 必须恰好满足一个候选约束。 */
 oneOf?: readonly StandardJsonSchema[]
-    /** all Of 字段。 */
+    /** 输入须同时满足列表中的全部约束。 */
 allOf?: readonly StandardJsonSchema[]
-    /** not 字段。 */
+    /** 排除满足该子约束的输入。 */
 not?: StandardJsonSchema
     /** 显示标题。 */
 title?: string
-    /** description 字段。 */
+    /** 供使用方阅读的约束用途说明，不参与值的匹配。 */
 description?: string
-    /** $defs 字段。 */
+    /** 在当前文档中按名称存放可被引用的子约束。 */
 $defs?: Readonly<Record<string, StandardJsonSchema>>
 }
 

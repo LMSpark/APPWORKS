@@ -12,17 +12,17 @@ import type { SparkNode } from '@spark-appworks/spark-data'
 type TabsEmit = {
   (event: 'update:modelValue', value: string | number): void}
 
-/** Renderer Tabs Zero Code Options 的调用配置。 */
+/** 从标签页配置解析选中名称，并将变化传给事件和切换回调。 */
 type RendererTabsZeroCodeOptions = {
-    /** emit 字段。 */
+    /** 将标签切换后的名称通知外部双向绑定。 */
 emit: TabsEmit
-    /** current Active Name 名称。 */
+    /** 当前激活页签的名称，供程序切换和查询。 */
 currentActiveName: ValueRef<string | number | undefined>
-    /** pane Configs 字段。 */
+    /** 按显示次序提供各页签的节点配置。 */
 paneConfigs: ValueRef<SparkNode[]>
-    /** get Pane Name 名称。 */
+    /** 由页签配置及其位置确定用于切换的名称。 */
 getPaneName: (pane: SparkNode, index: number) => string | number
-    /** on Tab Change 事件回调。 */
+    /** 切换活动页签后通知使用方。 */
 onTabChange: ((name: string | number) => void) | undefined}
 
 export function createRendererTabsZeroCode(options: RendererTabsZeroCodeOptions) {

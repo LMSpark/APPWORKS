@@ -9,11 +9,11 @@ import { createItemCrudContext } from '../zero-code-shared.js'
 import type { RendererListApi } from './types'
 import type { ValueRef } from '../../../shared-types.js'
 
-/** Renderer List Zero Code Options 的调用配置。 */
+/** 将列表的声明式操作关联到已解析的视图和当前展示的行。 */
 type RendererListZeroCodeOptions = {
     /** 组件属性集合。 */
 props: Readonly<Record<string, unknown>>
-    /** resolved View 字段。 */
+    /** 列表增删改查动作共享的当前视图引用，未绑定时为空。 */
 resolvedView: ValueRef<DataView | null>
     /** 行数据集合。 */
 rows: ValueRef<readonly DataRow[]>}

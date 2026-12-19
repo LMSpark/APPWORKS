@@ -5,6 +5,7 @@
  * AI用途：核对附件引用所需字段，不能据文件识别成功认定模型已收到附件。
  */
 
+/** 约定上传完成后应返回的策划附件引用与文件信息，当前上传入口尚未开放。 */
 export type ProjectPlanningAttachmentUploadResult = Readonly<{
   /** 关联策划输入与原附件的引用。 */
   planningAttachmentRef: string

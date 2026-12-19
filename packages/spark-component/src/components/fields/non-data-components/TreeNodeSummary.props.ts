@@ -6,7 +6,7 @@
  */
 import type { SparkNodeProps } from '../../shared-types'
 
-/** RTree Node Summary Props 的属性契约。 */
+/** 指定从树节点哪些字段读取名称、类型、状态和负责人，并控制附加信息的显隐。 */
 export type RTreeNodeSummaryProps = SparkNodeProps & {
   /** 名称字段名 */
     nameField?: string

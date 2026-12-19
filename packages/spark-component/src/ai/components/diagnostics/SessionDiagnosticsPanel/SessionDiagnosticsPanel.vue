@@ -1,8 +1,8 @@
 <!--
 @module @spark-appworks/spark-component:ai/components/diagnostics/SessionDiagnosticsPanel/SessionDiagnosticsPanel
-职责：维护 @spark-appworks/spark-component 中 ai/components/SessionDiagnosticsPanel 的模块能力，围绕 模块入口、副作用注册或内部组合逻辑 提供稳定的公开契约。
-边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
-AI用途：需要定位 ai/components/SessionDiagnosticsPanel 的声明、导出和使用边界时，从本模块开始。
+职责：展示会话统计、失败工具调用和问题明细，加载期间显示占位内容。
+边界：按输入摘要显示结果，不重新执行工具调用。
+AI用途：核对工具失败次数和诊断条目在面板中的位置。
 -->
 <template>
   <el-card :class="$style['diagnostics-panel']" shadow="never">

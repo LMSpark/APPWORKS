@@ -6,7 +6,7 @@
  */
 import type { SparkNodeProps } from '../../../../shared-types'
 
-/** RDivider Props 的属性契约。 */
+/** 设置分隔线方向和线型，可在指定位置显示文字。 */
 export type RDividerProps = SparkNodeProps & {
   /** 分割方向 */
     direction?: 'horizontal' | 'vertical'

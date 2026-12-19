@@ -1,8 +1,8 @@
 /**
  * @module @spark-appworks/spark-component:components/fields/options/option-normalization
- * 职责：维护 @spark-appworks/spark-component 中 components/fields/options/option-normalization 的模块能力，围绕 FieldOption、NormalizeOptionFields 提供稳定的公开契约。
- * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
- * AI用途：需要定位 components/fields/options/option-normalization 的声明、导出和使用边界时，从本模块开始。
+ * 职责：把原始候选转换为统一的值、标签、禁用标记及子项结构。
+ * 边界：转换依赖提供的字段映射，不查询数据。
+ * AI用途：检查层级项、组合标签和多选值如何规范化。
  */
 // 这里不再为 JS 基础类型保留导出别名，选项值直接使用原生联合类型。
 
@@ -22,13 +22,13 @@ children?: FieldOption[]}
 
 /** 指定候选记录中充当显示名称、值、子项集合及禁用标记的字段。 */
 export type NormalizeOptionFields = {
-    /** label Field 字段。 */
+    /** 选项记录中提供显示文本的字段名。 */
 labelField: string
-    /** value Field 字段。 */
+    /** 选项记录中提供绑定值的字段名。 */
 valueField: string
-    /** children Field 字段。 */
+    /** 层级选项中存放下级记录的字段名。 */
 childrenField: string
-    /** disabled Field 字段。 */
+    /** 标记单个选项不可选的字段名。 */
 disabledField: string}
 
 export function normalizeOption(

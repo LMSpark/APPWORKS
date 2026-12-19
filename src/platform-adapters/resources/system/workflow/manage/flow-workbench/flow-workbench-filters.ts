@@ -4,6 +4,7 @@
  * 边界：过滤表达式服务于原视图查询，不在前端重算办理资格。
  * AI用途：按页签选择当前人的待办、已办、传阅或发起视图。
  */
+/** 标识工作台的待办、已办、传阅和发起页签，供选择对应的模型、视图和过滤条件。 */
 export type FlowWorkbenchTab = 'pending' | 'processed' | 'shared' | 'started'
 
 export const FLOW_WORKBENCH_WAITING_META = 'WFOBJ_FLOW_Waiting'

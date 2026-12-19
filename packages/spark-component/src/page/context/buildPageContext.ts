@@ -47,11 +47,11 @@ type PageContextDeps = {
   captureInteraction?: () => () => void
   /** 仅用于可撤销的页面选择器。重新激活时按次获取新信号。 */
   getSelectionSignal?: () => AbortSignal | undefined
-    /** page Route 字段。 */
+    /** 本次页面调用向脚本提供的路由信息。 */
 pageRoute: PageRoute
-    /** page Container 字段。 */
+    /** 承载当前页面内容的元素引用，尚未挂载时可为空。 */
 pageContainer: Ref<HTMLElement | null>
-    /** page Service 字段。 */
+    /** 宿主装配给本次页面的消息、交互和导航等服务。 */
 pageService: PageServiceCapability
   /** 页面级组件注册中心 getter（可选） */
   getComponentRegistry?: () => PageComponentRegistry | null

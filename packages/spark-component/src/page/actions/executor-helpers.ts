@@ -65,15 +65,15 @@ export function readString(value: unknown): string | undefined {
 
 const INTERPOLATION = /\{(\w+(?:\.\w+)*)\}/g
 
-/** Pick Action Text Input 的输入数据。 */
+/** 从动作的界面配置中按键选取提示文字，用当前行和变量填充内容，并提供缺省文案。 */
 export type PickActionTextInput = {
-    /** decorator 字段。 */
+    /** 本次动作的提示和确认文案配置。 */
 decorator: ActionUiDecorator | undefined
     /** 定位键。 */
 key: keyof ActionUiDecorator
-    /** fallback 字段。 */
+    /** 没有配置相应文案时参与插值的默认文本。 */
 fallback: string
-    /** vars 字段。 */
+    /** 按名称提供的插值变量，优先于行字段。 */
 vars?: Record<string, string | number | undefined>
     /** 当前行数据。 */
 row?: DataRow | null}

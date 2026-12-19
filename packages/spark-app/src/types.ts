@@ -26,30 +26,30 @@ export type AppEnvironment = 'development' | 'production' | 'test'
  * 用户信息
  */
 export type UserInfo = {
-    /** user Id 标识。 */
+    /** 当前用户的正式标识，用于区分同名用户。 */
 userId: string
-    /** username 字段。 */
+    /** 登录账户名称，展示名称由 displayName 单独提供。 */
 username: string
-    /** display Name 名称。 */
+    /** 界面向使用者展示的姓名或昵称。 */
 displayName?: string
-    /** email 字段。 */
+    /** 用户资料中的电子邮件地址。 */
 email?: string
-    /** avatar 字段。 */
+    /** 用户资料中用于展示头像的资源地址。 */
 avatar?: string
-    /** permissions 字段。 */
+    /** 宿主提供的用户权限标记，不能代替当前 DataView 查询的行和字段权限。 */
 readonly permissions: string[]}
 
 /**
  * 环境信息
  */
 export type EnvironmentInfo = {
-    /** mode 字段。 */
+    /** 应用实际运行的环境模式，供宿主选择环境配置。 */
 mode: AppEnvironment
-    /** api Base Url 地址。 */
+    /** 当前环境访问接口时使用的基础地址。 */
 apiBaseUrl: string
-    /** version 字段。 */
+    /** 本次运行所用的应用版本号。 */
 version: string
-    /** build Time 字段。 */
+    /** 生成当前应用构建产物的时间。 */
 buildTime?: string}
 
 /**
@@ -188,15 +188,15 @@ export type ErrorContext = {
  * 错误类型
  */
 export enum ErrorType {
-    /** Auth 字段。 */
+    /** 当前身份认证失败或登录状态无效。 */
 Auth = 'AUTH',
-    /** Permission 字段。 */
+    /** 已识别身份但不具备本次操作所需的许可。 */
 Permission = 'PERMISSION',
-    /** Network 字段。 */
+    /** 请求传输或网络连接失败，不能据此断定写入结果。 */
 Network = 'NETWORK',
-    /** Validation 字段。 */
+    /** 输入未通过校验，需依据原错误修正数据。 */
 Validation = 'VALIDATION',
-    /** Unknown 字段。 */
+    /** 缺少明确分类的异常，保留原始错误供进一步定位。 */
 Unknown = 'UNKNOWN'
 }
 

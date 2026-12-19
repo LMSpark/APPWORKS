@@ -138,14 +138,19 @@ describe('tool and shared scenario editing owners',()=>{
   const document=state.scenarioDefinitionDocument.value!, graph=document.dataSet.getView('DataResourceRelationDefinition','graph')!
   const graphRead=await graph.loadFromServer({allPages:true})
   expect(graphRead.success).toBe(true)
-  await graph.addRow({definitionKey:'graph-draft',dataSetId:'scene'})
-  expect(graph.dirtyTracking.pendingCreateIds).toHaveLength(1)
+  await expect(graph.addRow({definitionKey:'graph-draft',dataSetId:'scene'})).rejects.toThrow('DATA_VIEW_ADD_DISABLED')
+  expect(graph.dirtyTracking.pendingCreateIds).toHaveLength(0)
+  const editor=document.dataSet.getView('DataResourceRelationDefinition','relationEditor')!
+  expect((await editor.loadFromServer({allPages:true})).success).toBe(true)
+  expect(editor.addActionState()).toBe('enabled')
+  await editor.addRow({definitionKey:'relation-draft',dataSetId:'scene'})
+  expect(editor.dirtyTracking.pendingCreateIds).toHaveLength(1)
   vi.spyOn(state.editor,'previewScenarioVersion').mockResolvedValue(fixtureText(50))
 
   await expect(state.restoreScenarioVersion(1,fixtureText(50))).rejects.toThrow('UNSAVED')
 
-  expect(graph.dirtyTracking.pendingCreateIds).toHaveLength(1)
-  expect(graph.rows.some(row=>row['definitionKey']==='graph-draft')).toBe(true)
+  expect(editor.dirtyTracking.pendingCreateIds).toHaveLength(1)
+  expect(editor.rows.some(row=>row['definitionKey']==='relation-draft')).toBe(true)
   expect(state.pageDataDirty.value).toBe(true)
   expect(httpPut).not.toHaveBeenCalled()
  })

@@ -70,7 +70,7 @@
 
 2026-12-15 第 444 批（03-03-03-02-03，本地验证）。[设计器记录项目内页面与节点](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-active-page-persistence.ts#L29-L48)，[重开核对当前配置页投影](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-blueprint-load-save.ts#L98-L113)。原节点删除、改绑或旧记录对应多个节点时清空选择并提示重选。参数仍取当前蓝图，仅在可核对本人及企业的范围内按唯一入口恢复单页记录，项目旧键的处理见第 1066 批。[独立重开用例](../../tests/app/dev/dev-state-blueprint-navigation.test.ts#L26-L88)覆盖同页双节点、更新参数与失效分支。动态配置页仍只接收现有场景调用合同，未新增服务字段。
 
-2026-12-14 第 398 批（本地验证）。[交付声明](../../src/platform-adapters/application-access/application-scope.ts#L80)拒绝无场景却显式携带空场景输入的节点，允许仅有附加场景的调用。正式入口仍按原声明返回缺场景回执。[蓝图保存](../../tests/runtime/data-space/blueprint-navigation-model-rules.test.ts#L152)保留草稿且零写入，[预览](../../tests/app/dev/dev-preview-tab-loop.test.ts#L263)不挂载，[发布](../../tests/app/dev/page-publication-component-contracts.ts#L51)不归档或切指针。静态引用检查升至 v3。实服待验。
+2026-12-14 第 398 批（本地验证）。[交付声明](../../src/platform-adapters/application-access/application-scope.ts#L80)拒绝无场景却显式携带空场景输入的节点，允许仅有附加场景的调用。正式入口仍按原声明返回缺场景回执。[蓝图保存](../../tests/runtime/data-space/blueprint-navigation-model-rules.test.ts#L152)保留草稿且零写入，[预览](../../tests/app/dev/dev-preview-tab-loop.test.ts#L269)不挂载，[发布](../../tests/app/dev/page-publication-component-contracts.ts#L51)不归档或切指针。静态引用检查升至 v3。实服待验。
 
 2026-12-14 第 397 批（本地验证）。[清单发布入口](../../packages/spark-app/src/router/page-runtime-pool.ts#L416)按节点登记地址核固定场景输入，拒绝漏传、替换和额外注入；保留无显式场景地址按发布清单核场景的兼容路径。已登记的附加场景撤销后旧实例停止访问。[路由交付](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L561)核 false、0、null 原值及挂载后变化。未引入新的地址参数，实服待验。
 

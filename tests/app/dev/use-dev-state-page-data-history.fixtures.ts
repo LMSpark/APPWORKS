@@ -158,6 +158,8 @@ export const createRuntimeMock = async (importOriginal: ImportOriginal) => ({
     await catalog.refresh()
     const resource = new ScenarioDefinitionResource({workspace, metadataScenarioId: metadataConfig.scenarioId,
       targetScenarioId: scenarioId, assertCurrent, validate: async () => {}})
+    // 关系图只读，另用同一文件资源上的命名编辑视图验证跨视图草稿保护。
+    dataSet.getTable('DataResourceRelationDefinition')!.addView('relationEditor').commitMode = 'staged'
     for (const name of Object.keys(definitions)) {
       const table = dataSet.getTable(name)!
       for (const view of table.viewList) {

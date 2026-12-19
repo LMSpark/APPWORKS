@@ -196,7 +196,7 @@ async function mountFormalPreview() {
       definitions.get(id)?.dispose()
       definitions.set(id,makePreviewDefinitions(id,37))
     }
-    return {runtime,view,reopen,dispose,net,state,replaceDefinition}
+    return {runtime,view,reopen,dispose,net,state,replaceDefinition,wrapper}
   } catch (error) {
     dispose()
     throw error
@@ -747,5 +747,23 @@ describe('DevPreviewTab live refresh', () => {
       expect(wrapper.findComponent(RendererStub).exists()).toBe(false)
       expect(wrapper.html()).toContain('PAGE_PREVIEW_FILE_ACCESS')
     } finally {wrapper.unmount(); source.dispose()}
+  })
+
+  it.each(['NavigationUrl', 'conid'] as const)('刷新发现节点 %s 不再可读时释放旧预览，恢复后独立重开', async field => {
+    const fixture = await mountFormalPreview()
+    try {
+      const previous = fixture.runtime()
+      const owner = fixture.state.blueprintWorkspaceDataView.value!
+      const canRead = owner.canRead.bind(owner)
+      const access = vi.spyOn(owner, 'canRead').mockImplementation(key => key !== field && canRead(key))
+      await fixture.reopen()
+      expect(previous.destroyed).toBe(true)
+      expect(fixture.wrapper.findComponent(RendererStub).exists()).toBe(false)
+      expect(fixture.net).not.toHaveBeenCalled()
+      access.mockRestore()
+      await fixture.wrapper.setProps({refreshToken: 2})
+      await flushPromises()
+      expect(fixture.runtime()).not.toBe(previous)
+    } finally {fixture.dispose()}
   })
 })

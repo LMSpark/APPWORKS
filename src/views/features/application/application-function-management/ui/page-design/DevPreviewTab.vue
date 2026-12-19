@@ -290,11 +290,11 @@ async function refresh():Promise<void> {
   if(awaitingReview.value)return
   if(contextSuspended.value){parseError.value='工作区目标正在切换，暂不能刷新预览';return}
   if(hasPendingPreview()){previewRuntime.value?.markConfigPending();parseError.value='预览仍有未保存业务数据或待核验写入，请处理后刷新';return}
-  if(_liveTimer!==null){clearTimeout(_liveTimer);_liveTimer=null}
+  invalidatePendingPreview()
+  releasePreviewRuntime()
   const target=currentTarget()
   if(!target){parseError.value='当前编辑工作区尚未就绪，无法创建预览';return}
-  const current = ++generation
-  releasePreviewRuntime()
+  const current = generation
   loading.value = true
   parseError.value = null
   let runtime:PageRuntime | undefined

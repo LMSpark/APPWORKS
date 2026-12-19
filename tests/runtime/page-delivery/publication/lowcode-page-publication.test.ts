@@ -13,7 +13,7 @@ import { assembleLowcodeRuntimeNavigation, resolveLowcodePageNavigationReceipt }
 import {lowcodeNavigationAuthorization} from '@/platform-adapters/resources/shared/navigation-authorization-resource'
 import {createPageToolDatasetPublicationManifest, createPageToolPublicationManifest, parsePageToolPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
 
-function saveExecutionScope(applicationId: string, enterpriseId = 'TENANT'): void {
+function saveExecutionScope(applicationId: string, enterpriseId = 'TENANT', ownerId = enterpriseId): void {
   const shortName = enterpriseId === 'TENANT' ? 'tenant' : `tenant-${enterpriseId}`
   lowcodeApi.session.save({
     accessToken: 'access', refreshToken: 'refresh',
@@ -25,7 +25,7 @@ function saveExecutionScope(applicationId: string, enterpriseId = 'TENANT'): voi
   })
   lowcodeApi.application.save({
     application: {id: applicationId, code: applicationId, name: applicationId, description: '',
-      enterpriseId, enterpriseShortName: shortName, isDefault: false},
+      enterpriseId: ownerId, enterpriseShortName: ownerId === enterpriseId ? shortName : `tenant-${ownerId}`, isDefault: false},
     navigationRootId: 'ROOT',
   })
 }
@@ -1285,7 +1285,7 @@ it.each(['B', 'A again', 'read-only A'])('checks tenant assignment boundaries fo
       await expect(old.saveChanges()).rejects.toThrow('DATA_VIEW_SAVE_FIELD_DENIED: Tickets@default.assignee')
       expect(request).toHaveBeenCalledOnce()
     } else expect(await old.editRowById('K', {assignee: 'Stale'})).toBe(true)
-    saveExecutionScope(projectId, 'B')
+    saveExecutionScope(projectId, 'B', 'A')
     const current = await open('B', true)
     const rejectOld = async () => {
       const count = request.mock.calls.length
@@ -1348,7 +1348,7 @@ it.each(['old instance','switched back','other database','other model'])(
     const capture = vi.fn<(hash:string)=>void>()
     const old = await runtimeSpace.assembleLowcodeRuntimeDataSetPlan({...source,modelBinding:{version:2,capture}})
     try {
-      saveExecutionScope(projectId,'B')
+      saveExecutionScope(projectId,'B','A')
       if (mode === 'switched back') saveExecutionScope(projectId,'A')
       if (mode.startsWith('other')) {
         const other = mode === 'other database' ? {...model,DbId:'SECOND'} : {...model,rowid:'SECOND'}
@@ -1487,4 +1487,4 @@ it.each(['module','service','embedded','unknown'] as const)('withdraws the regis
 })
 
 import {registerWorkOrderCases} from './work-order-registration'
-registerWorkOrderCases(saveExecutionScope, blueprintRecord)
+registerWorkOrderCases((app, tenant) => saveExecutionScope(app, tenant, 'A'), blueprintRecord)

@@ -10,7 +10,7 @@ import {createMemoryHistory, createRouter} from 'vue-router'
 import {createDynamicRouter} from '@spark-appworks/spark-app'
 import type {PageRuntime,ProjectBlueprintRecord} from '@spark-appworks/spark-project-model'
 import {sha256} from '@/platform-adapters/sha256-shared'
-import {createPageToolDatasetPublicationManifest,createPageToolPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
+import {createPageToolDatasetPublicationManifest,createPageToolPublicationManifest,parsePageToolPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
 import {assembleLowcodeRuntimeNavigation,resolveLowcodePageNavigationReceipt} from '@/platform-adapters/application-access/lowcode-navigation'
 import {lowcodeNavigationAuthorization} from '@/platform-adapters/resources/shared/navigation-authorization-resource'
 import ElementPlus from 'element-plus'
@@ -334,5 +334,62 @@ export function registerWorkOrderCases(saveScope: (app:string, tenant:string) =>
     expect(readFiles).not.toHaveBeenCalled()
     expect((await open('NODE')).state).toBe('READY')
     expect(readFiles).toHaveBeenCalledOnce()
+  })
+
+  it.each(['padded','control','missing','ready'])('工单应用归属 A，B 按本企业来源启用，A 可独立重开 %s', async mode => {
+    const projectId = 'WORK', scenarioId = 'TICKETS'
+    saveScope(projectId, 'A')
+    const model = {rowid:'MODEL',Name:'Tickets',MetaName:'tickets',DbId:'DB',Type:'数据库表',PrimaryKeyFields:'id'}
+    const fields = [{rowid:'FIELD',dataModelId:'MODEL',type:'dataModel',Name:'id',FieldType:'varchar',IsOutput:1,IsPKey:1}]
+    const text = buildRuntimeDataSetPlanText({scenarioId,space:{rowid:scenarioId,Name:'Tickets'},
+      models:[model],fields,relations:[],scenarioConfig:{scenarioId,tables:{Tickets:{
+        modelBinding:{modelId:'MODEL',modelName:'Tickets'},views:{default:{}},
+      }}}})
+    const space = vi.spyOn(lowcodeApi.dataSpace.design,'readSpaceDefinition').mockResolvedValue({dataSpaceId:scenarioId,name:'Tickets'})
+    const models = vi.spyOn(lowcodeApi.dataSpace.design,'readModelBatch').mockResolvedValue([DataSpaceDesignApi.projectModel(model,fields,'id')])
+    const request = vi.spyOn(lowcodeHttp,'request').mockRejectedValue(Error('unexpected business query'))
+    const capture = vi.fn<(hash:string)=>void>()
+    const design = await assembleLowcodeRuntimeDataSetPlan({projectId,scenarioId,text,assertCurrent:()=>undefined,modelBinding:{version:2,capture}})
+    design.destroy()
+    const manifest = await createPageToolDatasetPublicationManifest({pageId:'query',snapshotPlan:true,
+      call:{version:1,projectId,nodeId:'query-node',mainScenarioId:scenarioId,navigationSha256:await sha256('cfg:query')},
+      files:[{fileName:'rule.json',version:1,text:'[]'},{fileName:'script.js',version:1,text:''},{fileName:'style.css',version:1,text:''}],
+      dataset:[{scenarioId,text,sourceRevision:parseRuntimeDataSetPlanFile(text,scenarioId).contentHash,
+        modelBindingVersion:2,modelBindingSha256:capture.mock.calls[0]![0]}]})
+    const released = await parsePageToolPublicationManifest(JSON.stringify(manifest))
+    const dataset = released.dataset?.[0]
+    if (!dataset) throw Error('缺少工单发布计划')
+    const published = {projectId,scenarioId,dataset,source:{mode:'published' as const,sourceRevision:released.sourceRevision,
+      publicationRef:'r=1;s=1;t=1;m=1',scenarioIds:released.scenarioIds}}
+    const open = async (tenant:string) => {
+      const ds = await loadLowcodeRuntimeScenario(published)
+      try {
+        request.mockResolvedValueOnce({status:200,statusText:'OK',headers:{},data:{Code:200,Result:{
+          primaryKeyField:'id',data:{Count:1,Items:[{id:'K',lingma_sys_key:'ROW',lingma_sys_params:{r:['id']}}]},
+        }}})
+        const view = ds.getView('Tickets')!
+        await view.loadFromServer({filter:{field:'id',operator:'eq',value:'K'}})
+        expect(request.mock.calls.at(-1)?.[0]).toMatchObject({headers:{'tenant-id':tenant,'visit-tenant-id':tenant,'x-FirstFolder':tenant,'X-AppId':projectId}})
+        expect(view.rows.map(row=>row['id'])).toEqual(['K'])
+      } finally { ds.destroy() }
+    }
+    saveScope(projectId,'B')
+    expect(lowcodeApi.application.get()?.application.enterpriseId).toBe('A')
+    space.mockClear()
+    models.mockClear()
+    if (mode==='padded' || mode==='control') {
+      const session = lowcodeApi.session.get()!
+      lowcodeApi.session.save({...session,enterprise:{...session.enterprise,shortName:mode==='padded'?' tenant-A ':'tenant\tB'}})
+      await expect(loadLowcodeRuntimeScenario(published).then(ds=>ds.destroy())).rejects.toThrow('租户标识格式无效')
+      expect(space).not.toHaveBeenCalled()
+      expect(models).not.toHaveBeenCalled()
+    } else if (mode==='missing') {
+      models.mockResolvedValueOnce([])
+      await expect(loadLowcodeRuntimeScenario(published).then(ds=>ds.destroy())).rejects.toThrow('PAGE_PUBLICATION_MODEL_BINDING')
+    } else await open('tenant-B')
+    expect(request).toHaveBeenCalledTimes(mode==='ready'?1:0)
+    saveScope(projectId,'A')
+    await open('tenant-A')
+    expect(request).toHaveBeenCalledTimes(mode==='ready'?2:1)
   })
 }

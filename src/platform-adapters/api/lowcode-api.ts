@@ -155,8 +155,13 @@ export class LowcodeApi {
     if (context === null) throw new Error('SPARK_EXECUTION_SCOPE_REQUIRED: 数据空间请求需要明确选中应用')
     // 运行企业来自会话，跨企业复用时应用所属企业可以不同。
     const enterpriseId = requireCurrentEnterpriseId(session)
-    const tenant = session.enterprise.shortName.trim()
-    if (!tenant) throw new Error('SPARK_EXECUTION_SCOPE_REQUIRED: 数据空间请求缺少租户身份')
+    const tenant = session.enterprise.shortName
+    if (!tenant.trim()) throw new Error('SPARK_EXECUTION_SCOPE_REQUIRED: 数据空间请求缺少租户身份')
+    // 三个路由头必须使用会话原值，不能靠裁剪得到另一个可用租户。
+    if (tenant !== tenant.trim() || /[\u0000-\u001f\u007f]/.test(tenant)) {
+      throw new Error('SPARK_EXECUTION_SCOPE_REQUIRED: 数据空间请求租户标识格式无效')
+    }
+
     return {
       token: JSON.stringify([tenant, enterpriseId, session.identity.userId,
         session.identity.enterpriseId, context.application.id, context.application.enterpriseId,

@@ -5,6 +5,7 @@
  * AI用途：核对回执行与提交行的对应关系，检查接纳结果时如何保留提交后的编辑。
  */
 
+import { isSaveReceiptKey } from '../../query/query-save-value'
 import { dataViewRowFromRecord } from '../../data-view/data-view-rows'
 import type { CrudResult, DataRow } from '../../types'
 import type { DataViewQuerySaveAcceptance } from '../../data-view/data-view-query-save-types'
@@ -37,7 +38,9 @@ export class QuerySaveReceiptDelegate {
       const expected = new Set(submitted.map(item => this.capture.querySaveKey(context, item.row)))
       const accepted = new Set<string>()
       for (const row of rows) {
-        const key = this.capture.querySaveKey(context, row)
+        const raw = context.rowKey(row)
+        if (!isSaveReceiptKey(raw)) throw new Error('DATA_VIEW_SAVE_RECEIPT: 原行回执主键无效')
+        const key = String(raw).trim()
         if (!key || !expected.has(key) || accepted.has(key)) {
           throw new Error('DATA_VIEW_SAVE_RECEIPT: 行身份重复或不属于提交')
         }

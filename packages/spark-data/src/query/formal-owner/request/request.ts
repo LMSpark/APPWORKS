@@ -164,9 +164,12 @@ export class DataSpaceRequest {
       + (target.changes.changed?.length ?? 0) + (target.changes.deleted?.length ?? 0) === 0)
     if (ineffective !== undefined) failDataSpaceMutationWithoutEffect('保存', ineffective.identity.metaName)
     // 同模型的不同视图保留各自原查询基线和回执；按正式主键拒绝跨组重复操作。
+    const updateCounts = new Map<string, number>()
     const records = new Map<string, Set<string>>()
     for (const target of prepared) {
-      const previous = records.get(target.identity.metaName) ?? new Set<string>()
+      const model = target.identity.metaName
+      updateCounts.set(model, (updateCounts.get(model) ?? 0) + (target.changes.changed?.length ?? 0))
+      const previous = records.get(model) ?? new Set<string>()
       for (const row of [...target.changes.added ?? [], ...target.changes.changed ?? [], ...target.changes.deleted ?? []]) {
         const value = target.context.rowKey(row)
         const key = value === undefined || value === null ? '' : String(value).trim()
@@ -227,7 +230,8 @@ export class DataSpaceRequest {
       const accepted = prepared.map((target, index) => {
         const receipt = receipts[index]
         if (receipt === undefined) throw new Error('SPARK 保存缺少模型回执')
-        return target.context.acceptSaveReceipt({ requested: target.changes, receipt })
+        return target.context.acceptSaveReceipt({ requested: target.changes, receipt,
+          requireUpdateKey: updateCounts.get(target.identity.metaName) !== 1 })
       })
       this.assertCurrent(captured)
       targets.forEach(target => target.context.assertIdentity(target.identity))

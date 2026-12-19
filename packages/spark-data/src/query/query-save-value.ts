@@ -35,3 +35,8 @@ export function assertFiniteSaveRow(row: Readonly<Record<string, unknown>>): voi
     if (field !== '_pk' && !field.startsWith('lingma_sys_')) check(value, field)
   }
 }
+
+/** 正式回执只接收非空文本或有限数值键，不能用数组等值的字符串表示匹配原行。 */
+export function isSaveReceiptKey(value: unknown): value is string | number {
+  return typeof value === 'string' && value.trim() !== '' || typeof value === 'number' && Number.isFinite(value)
+}

@@ -4,7 +4,7 @@
  * 边界：消费者不能替换凭据；保存回执创建独立基线，_pk 不提交。
  * AI用途：从实际查询行消费权限并构造可验证的保存请求。
  */
-import {assertFiniteSaveRow, sameQuerySaveValue} from '../../query-save-value'
+import {assertFiniteSaveRow, isSaveReceiptKey, sameQuerySaveValue} from '../../query-save-value'
 import type { DataViewNewRowIdentity } from '../../../data-view/data-view'
 import { canonicalSaveRecoveryValue, saveRecoveryDigest } from '../../../core/save-recovery-evidence'
 import type { DataColumn } from '../../../types'
@@ -65,6 +65,8 @@ type DataSpaceSaveReceipt = ReturnType<typeof readDataSpaceSaveReceipt>[number]
 type DataSpaceSaveReceiptCommand = Readonly<{
   requested: DataSpaceSaveChanges
   receipt: DataSpaceSaveReceipt
+  /** 同模型多笔更新分散在不同视图时，单个视图也不能按位置补键。 */
+  requireUpdateKey?: boolean
 }>
 /** 逐更新回执行的实际字段名，用于消费者确认已返回的字段。 */
 type DataSpaceSaveChangedFields = ReadonlyArray<readonly string[]>
@@ -506,6 +508,7 @@ export class DataSpaceQueryContext {
     for (const [index, actual] of receipt.added.entries()) {
       const submitted = requested.added?.[index]
       if (submitted === undefined) throw new Error('SPARK 保存回执行身份数量不匹配')
+      if (!isSaveReceiptKey(this.rowKeyValue(actual))) throw new Error('SPARK 新增回执行身份缺失或重复')
       const submittedId = submitted[keyField]
       if ((typeof submittedId === 'string' || typeof submittedId === 'number') && this.#explicitNewRowIds.has(submittedId)
         && !Object.is(this.rowKeyValue(actual), submittedId)) {
@@ -515,10 +518,11 @@ export class DataSpaceQueryContext {
     const resolveExisting = (action: 'changed' | 'deleted'): DataSpaceSaveRow[] => {
       const selected = new Set((requested[action] ?? []).map(row => canonicalKey(this.rowKeyValue(row))))
       const received = new Set<string>()
-      return receipt[action].map((row, index) => {
-        const actualKey = canonicalKey(this.rowKeyValue(row))
-        const fallback = action === 'changed' ? requested.changed?.[index] : undefined
-        const key = actualKey || canonicalKey(fallback === undefined ? undefined : this.rowKeyValue(fallback))
+      return receipt[action].map(row => {
+        const singlePatch = action === 'changed' && !command.requireUpdateKey && requested.changed?.length === 1
+          && !Object.hasOwn(row, keyField)
+        const raw = singlePatch ? requested.changed[0]?.[keyField] : this.rowKeyValue(row)
+        const key = isSaveReceiptKey(raw) ? canonicalKey(raw) : ''
         if (!key || !selected.has(key) || received.has(key)) throw new Error('SPARK 保存回执行身份缺失、重复或超出提交范围')
         received.add(key)
         const original = this.originalMutationRow({ [keyField]: key })

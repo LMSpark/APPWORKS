@@ -40,7 +40,7 @@ it('does not submit a model row against a different source with the same name', 
 /** 按实际请求头隔离两份同键业务行。仅在收到 B 的精确变更后更新 B。 */
 class TicketHttp extends DataSpaceFixtureHttpClient {
   private assigned = false
-  receiptKey = 'K'
+  receiptKey: unknown = 'K'
   protected override async executeRequest(config: RequestConfig): Promise<HttpResponse<unknown>> {
     const tenant = config.headers?.['tenant-id']
     expect(config.headers).toMatchObject({'X-AppId': 'APP-A', 'visit-tenant-id': tenant, 'x-FormKey': model.scenarioId})
@@ -601,7 +601,7 @@ it('同键工单只提交分派列，重查按新权限处理撤权和缺载荷�
   } finally {ds.destroy()}
 })
 
-it.each(['confirmed', 'lost', 'wrong-key'])('工单分派发出后释放页面，原批次独立结算且新企业同键不受影响 (%s)', async outcome => {
+it.each(['confirmed', 'lost', 'wrong-key', 'empty-key', 'array-key'])('工单分派发出后释放页面，原批次独立结算且新企业同键不受影响 (%s)', async outcome => {
   const http = new TicketHttp()
   const instances = new Set<string>()
   const open = ticketPageLoader(instances)
@@ -615,6 +615,8 @@ it.each(['confirmed', 'lost', 'wrong-key'])('工单分派发出后释放页面�
   const started = new Promise<void>(resolve => {http.saveStarted = resolve})
   if (outcome === 'lost') http.saveError = Error('fixture receipt lost')
   if (outcome === 'wrong-key') http.receiptKey = 'OTHER'
+  if (outcome === 'empty-key') http.receiptKey = ' '
+  if (outcome === 'array-key') http.receiptKey = ['K']
   const pending = Promise.allSettled([ds.saveRecord(original.view, 'K')])
   try {
     await Promise.race([started, pending.then(() => {throw Error('未发出分派')})])
@@ -887,4 +889,18 @@ it('原值为 null 时不丢弃嵌套溢出差异，也不夹带同笔有效更�
   await expect(runtime.save({changes: [{identity: model, context, changes}]})).rejects.toThrow('DATA_VIEW_SAVE_NON_FINITE')
   expect(http.saveRequests).toHaveLength(0)
   expect(runtime.hasUnconfirmedSave(context)).toBe(false)
+})
+
+it('两行工单回执缺少原键时不按返回位置配对', async () => {
+  const http = new DataSpaceFixtureHttpClient()
+  const runtime = activeApi(http).dataSpace.runtime
+  const changed = ['A', 'B'].map(rowid => ({rowid, assignee: `worker-${rowid}`}))
+  http.queryResults = [{primaryKeyField: 'rowid', data: {Count: 2, Items: changed.map(({rowid}) => ({
+    rowid, assignee: '', lingma_sys_key: `fixture-${rowid}`, lingma_sys_params: {e: ['assignee'], d: false},
+  }))}}]
+  const context = await runtime.query(model)
+  http.saveResult = {maplistedit: [{orders: [{assignee: 'worker-B'}, {assignee: 'worker-A'}]}]}
+  await expect(runtime.save({changes: [{identity: model, context, changes: {changed}}]})).rejects.toThrow('SPARK_SAVE_UNCONFIRMED')
+  expect(runtime.hasUnconfirmedSave(context)).toBe(true)
+  expect(http.saveRequests).toHaveLength(1)
 })

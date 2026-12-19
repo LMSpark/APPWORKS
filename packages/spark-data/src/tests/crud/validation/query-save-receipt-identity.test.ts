@@ -666,4 +666,16 @@ describe('formal query-save receipt identity', () => {
       expect(f.view.rows.map(row => row['id'])).toEqual(['A', 'B', 'CREATED1', 'CREATED2'])
     } finally {f.dataSet.destroy()}
   })
+
+  it.each(['changed', 'deleted'] as const)('does not confirm an array masquerading as a %s key', async action => {
+    const f = await open()
+    try {
+      f.transform(receipt => ({...receipt, [action]: [{...receipt[action][0], id: ['A']}]}))
+      if (action === 'changed') f.view.updateEditingValue('A', 'title', 'Edited A')
+      else await f.view.removeRow('A')
+      await expect(f.dataSet.saveChanges()).rejects.toThrow('DATA_VIEW_SAVE_RECEIPT')
+      expect(f.view.hasUnconfirmedSave).toBe(true)
+      expect(f.save).toHaveBeenCalledOnce()
+    } finally {f.dataSet.destroy()}
+  })
 })

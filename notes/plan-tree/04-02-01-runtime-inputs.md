@@ -43,7 +43,7 @@
 
 2026-12-16 第 704 批（04-02-01-04，本地验证）。[设备详情与编辑](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L183)共用延后装配的设备空间。分别让详情、编辑排在前面，缺编辑视图时只给编辑区返回错误，主区保持就绪，详情按原参数读一次 D1。退出后主视图、设备视图和设备空间均释放，区块引用清空。若编辑是入口必需项，缺失则在首读前释放。若[延后空间的必需输入](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L580)指向缺失视图，则释放该空间并保留主空间。未验证正式设备共享关系。
 
-2026-12-16 第 703 批（04-02-01-03，本地验证）。[工单详情跳转](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L662)以两个独立页面查询相同键 K。B 已选 K 时分别传 A 原行和浅副本，均提示错误，路由与目标查询各零次。传 B 本次原行才跳转一次，路由夹具将路径中的 K 交给 B 新页面独立查询。全程零保存。这里验证声明式动作派发前的来源核对，单独的 URL 键不能证明资源归属。正式对象引用及目标端核验仍待第 411 批外部合同。
+2026-12-16 第 703 批（04-02-01-03，本地验证）。[工单详情跳转](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L664)以两个独立页面查询相同键 K。B 已选 K 时分别传 A 原行和浅副本，均提示错误，路由与目标查询各零次。传 B 本次原行才跳转一次，路由夹具将路径中的 K 交给 B 新页面独立查询。全程零保存。这里验证声明式动作派发前的来源核对，单独的 URL 键不能证明资源归属。正式对象引用及目标端核验仍待第 411 批外部合同。
 
 2026-12-16 第 702 批（04-02-01-02，本地验证）。[运行绑定](../../packages/spark-data/src/core/data-view-key.ts#L266)核对视图身份和存活状态。表内保留的已释放引用不能再交给组件。[成员与能力](../../packages/spark-data/src/tests/data-view/data-view-key.test.ts#L331)不返回旧行或旧来源，显式读取 Value 保持 DATA_VIEW_VALUE_SOURCE 错误，诊断报告不可用。[订单详情失效](../../tests/runtime/page/runtime/page-model-view-binding.test.ts#L427)后完整键、短键和旧格式均不回落到其他表或列表，依赖该视图的表单停止装载。原模型的列表和另一模型的详情仍可用。未验正式企业资源和授权。
 

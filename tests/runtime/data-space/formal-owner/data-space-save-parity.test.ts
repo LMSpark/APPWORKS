@@ -223,6 +223,15 @@ describe('SPARK same-scenario save request', () => {
     expect(http.calls).toHaveLength(0)
   })
 
+  it('rejects keyless patches across two views of the same model', async () => {
+    const {http, request, change} = fixture()
+    http.response = {Code: 200, Result: {maplistedit: [
+      {'db@orders': [{value: 'Second'}]}, {'db@orders': [{value: 'First'}]},
+    ]}}
+    await expect(request.save({changes: [change(), change('Orders', 'SCENE', 2)]})).rejects.toThrow('SPARK_SAVE_UNCONFIRMED')
+    expect(http.calls).toHaveLength(1)
+  })
+
   it('saves disjoint rows of one model with separate original query signatures and receipts', async () => {
     const {http, request, change} = fixture()
     const first = change(), second = change('Orders', 'SCENE', 2)
@@ -583,6 +592,12 @@ describe('SPARK save private query baseline', () => {
     const { context } = fixture()
     expect(() => context.resolveSaveReceipt({ requested: { deleted: [{ id: 0 }] },
       receipt: { metaName: 'Orders', added: [], changed: [], deleted: [deleted] } })).toThrow('身份')
+  })
+
+  it.each([{id: [1]}, {id: false}, {id: Infinity}, {id: null}])('rejects invalid allocated keys %j', added => {
+    const {context} = fixture()
+    expect(() => context.resolveSaveReceipt({requested: {added: [{name: 'New'}]},
+      receipt: {metaName: 'Orders', added: [added], changed: [], deleted: []}})).toThrow('身份')
   })
 
   it('returns consumer-safe added and deleted rows without changing the baseline', () => {

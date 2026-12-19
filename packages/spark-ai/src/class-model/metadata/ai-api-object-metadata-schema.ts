@@ -124,6 +124,8 @@ export type AiApiActionMetadata = Readonly<{
   provenance?: AiApiSourceProvenanceMetadata
   /** 调用参数 JSON Schema（object 形态）。 */
   paramsSchema: JsonSchemaObject
+  /** 仅单个必需的 run 函数参数按原生回调调用。false 表示同名数据，缺省兼容显式注册的 run: true。 */
+  runCallback?: boolean
   /** 是否将 AiNativePathContext 作为首参注入 method。 */
   takesContext?: boolean
   /** 返回值 JSON Schema。 */

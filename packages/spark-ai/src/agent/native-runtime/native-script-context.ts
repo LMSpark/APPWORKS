@@ -189,13 +189,13 @@ function executeAiApiActionValue(
   command: ExecuteAiApiActionValueCommand,
 ): AiAgentToolResult<unknown> | Promise<AiAgentToolResult<unknown>> {
   const normalizedArgs = normalizeScriptActionArgs(command.action, command.args)
-  // 原生动作的 run: true 声明允许传入回调。仅向 JSON 校验器投影该键的存在性，
-  // 调用端仍只接收同一次读取的原函数，其他字段和额外参数照常校验。
-  const acceptsCallback = command.action.paramsSchema.properties?.['run'] === true
+  // 函数本身不属于 JSON。结构化回调用空对象，显式注册保留 null 占位，
+  // 只在原生分派时交出同一次读取的函数，指南和普通数据仍使用原 schema。
+  const acceptsCallback = actionRequiresRun(command.action)
   const args = acceptsCallback ? {...normalizedArgs} : normalizedArgs
   const callback = acceptsCallback && Object.hasOwn(args, 'run') && isScriptCallable(args['run'])
   const validation = JsonSchemaValidator.validateDeserializedParams(
-    callback ? {...args, run: null} : args,
+    callback ? {...args, run: command.action.runCallback ? {} : null} : args,
     command.action.paramsSchema,
     command.validateOptions,
   )
@@ -726,8 +726,8 @@ function callApiMethod(command: CallApiMethodCommand): unknown {
 }
 
 function actionRequiresRun(action: AiApiActionMetadata): boolean {
-  return action.paramsSchema.required?.includes('run') === true
-    || action.paramsSchema.properties?.['run'] !== undefined
+  // 手工注册的 run: true 可另带待校验字段。DTS 则以声明为准，包括同名的 unknown 数据。
+  return action.runCallback ?? (action.paramsSchema.properties?.['run'] === true)
 }
 
 
@@ -744,6 +744,13 @@ function normalizeScriptActionArgList(
 ): JsonParams {
   if (args.length === 0) return normalizeScriptActionArgs(action, {})
   if (args.length === 1) return normalizeScriptActionArgs(action, args[0])
+  if (actionRequiresRun(action) && args.length > actionParamNames(action).length) {
+    throw new AiApiScriptActionFailure(action.name, AiAgentToolResult.failCode(
+      'SCHEMA_VALIDATION_FAILED',
+      `${action.name} 的位置参数超过声明数量。`,
+      '请按动作指南传入回调及已声明的参数。',
+    ))
+  }
   return normalizePositionalScriptArgs(action, args)
 }
 
@@ -752,10 +759,8 @@ function normalizeScriptActionArgs(
   action: AiApiActionMetadata,
   args: unknown,
 ): JsonParams {
-  if (typeof args === 'function') {
-    if (actionRequiresRun(action)) return paramsFromRecord({ run: args })
-    return {}
-  }
+  // 非回调动作也必须保留误传的函数，让 JSON 校验拒绝它，不能当成空参数执行。
+  if (typeof args === 'function') return paramsFromRecord({ run: args })
   const paramNames = actionParamNames(action)
   const paramName = paramNames[0]
   if (paramName !== undefined && paramNames.length === 1 && shouldWrapSingleNativeArgument(action, args)) {

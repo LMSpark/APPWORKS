@@ -15,6 +15,60 @@ import { ClassModelRuntimeSchema } from '../../class-model/class-model/schema/cl
 import { JsonSchemaValidator } from '@spark-appworks/spark-json-document'
 
 describe('dts-surface-to-runtime-api', () => {
+  it('uses the declared callback signature without converting JSON named run into a mutator', async () => {
+    const tempRoot = resolve(tmpdir(), `spark-dts-callback-${process.pid}-${Date.now()}`)
+    const sourcePath = resolve(tempRoot, 'class-model-emit/src/edit.d.ts')
+    try {
+      mkdirSync(dirname(sourcePath), {recursive: true})
+      writeFileSync(sourcePath, `
+        export class Tree { append(id: string): void }
+        export class Editor {
+          edit(run: (tree: Tree) => void | Promise<void>): Promise<void>
+          select(run: { id: string }): string
+          label(run: string, suffix: string): string
+          value(run: unknown): unknown
+          finish(): void
+        }
+      `)
+      const bundle = buildDtsClassModelBundle({repoRoot: tempRoot, rootFiles: [sourcePath], outputDir: resolve(tempRoot, 'bundle')})
+      const appended: string[] = []
+      let edits = 0
+      const instance = {
+        async edit(run: (tree: {append: (id: string) => void}) => void | Promise<void>) {
+          edits++
+          await run({append: id => appended.push(id)})
+        },
+        select: (run: {id: string}) => run.id,
+        label: (run: string, suffix: string) => run + suffix,
+        value: (run: unknown) => run,
+        finish: () => edits++,
+      }
+      const command = {instance, rootClassName: 'Editor', manifestUrl: pathToFileURL(bundle.manifestPath).href,
+        fetchJson: async (url: string): Promise<unknown> => JSON.parse(readFileSync(fileURLToPath(url), 'utf8'))}
+      const loader = new DtsClassModelBundleLoader(command)
+      const metadata = await loader.buildRuntimeApiMetadata(command.rootClassName)
+      const action = metadata.rootApi.actions.find(item => item.name === 'edit')
+      const model = loader.buildLoadedSurface().models['Editor']
+      if (model?.declarationKind !== 'class') throw Error('missing Editor')
+      expect(action?.paramsSchema).toEqual(model.classDecl.members.methods.find(method => method.name === 'edit')?.paramsSchema)
+      expect(await executeDtsNativeScript({...command, script: `
+        await this.edit(tree => tree.append('a'))
+        await this.edit({run: async tree => {await Promise.resolve(); tree.append('b')}})
+        return [this.select({id: 'c'}), this.label('d', 'e'), this.value(0)]
+      `})).toMatchObject({ok: true, data: ['c', 'de', 0]})
+      expect(appended).toEqual(['a', 'b'])
+      for (const call of ['edit()', 'edit({run: {}})', 'edit({run: false})', 'edit({run: () => {}, extra: 1})',
+        'edit(() => {}, 1)', 'select(() => {})', 'select({run: () => {}})', 'value(() => {})', 'finish(() => {})']) {
+        expect(await executeDtsNativeScript({...command, script: `await this.${call}; return true`}), call)
+          .toMatchObject({ok: false, checks: expect.arrayContaining([expect.objectContaining({code: 'SCHEMA_VALIDATION_FAILED'})])})
+      }
+      expect(edits).toBe(2)
+    } finally {
+      if (dirname(tempRoot) !== resolve(tmpdir())) throw new Error('unsafe test cleanup path')
+      rmSync(tempRoot, {recursive: true, force: true})
+    }
+  })
+
   it('returns declared data as data while keeping callable child objects controlled', async () => {
     const tempRoot = resolve(tmpdir(), `spark-dts-data-results-${String(process.pid)}-${String(Date.now())}`)
     const sourcePath = resolve(tempRoot, 'class-model-emit/packages/spark-ai/src/tests/data-results.d.ts')

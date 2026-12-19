@@ -5,7 +5,7 @@
  * AI用途：编辑工具定义时定位到当前 pageId 的正式文件 DataView。
  */
 import {getSparkNodeChildren, SparkNodeTree} from '@spark-appworks/spark-data'
-import type {DataRow, DataView, SparkNode, SparkNodeTree as SparkNodeTreeModel} from '@spark-appworks/spark-data'
+import type {DataRow, DataView, SparkNode} from '@spark-appworks/spark-data'
 import {ProjectToolResource} from '../page-tool/project-tool-resource'
 import {parseRuleText, serializeRuleTree} from './page-file'
 import {PAGE_TOOL_FILE_NAMES, type PageToolFileName} from './page-file'
@@ -52,7 +52,7 @@ type PageRuleProjection=Readonly<{
   /** 检查当前内容是否含尚未确认的修改。 */
   readonly isDirty:boolean;
   /** 读取当前页面的组件规则树。 */
-  getTree():SparkNodeTreeModel
+  getTree():SparkNodeTree
 }>
 
 /** 页面工具只投影正文；编辑状态与提交状态均由正式 ProjectToolFile DataView 持有。 */
@@ -69,7 +69,7 @@ export class PageTool{
   readonly #unreadableProjections=new Set<PageToolFileName>()
   readonly #bindings=new Map<PageToolFileName,FileBinding>()
   #loaded=false
-  #ruleProjection:{text:string;tree:SparkNodeTreeModel}|undefined
+  #ruleProjection:{text:string;tree:SparkNodeTree}|undefined
 
   /** 校验工具 ID 并初始化空白三文件投影，只有绑定文件 DataView 后才能编辑。 */
   constructor(options:PageToolOptions){
@@ -247,23 +247,25 @@ export class PageTool{
   isDirty():boolean{return this.getDirtyFileNames().length>0}
 
   /** 当前工具持有的组件节点树。 */
-  get nodeTree():SparkNodeTreeModel{return this.getNodeTree()}
+  get nodeTree():SparkNodeTree{return this.getNodeTree()}
   /** 返回从 DataView 当前文本解析的独立快照；修改快照不会改写视图。 */
-  getNodeTree():SparkNodeTreeModel{
+  getNodeTree():SparkNodeTree{
     const text=this.getFileText('rule.json')
     if(this.#ruleProjection?.text!==text)this.#ruleProjection={text,tree:SparkNodeTree.fromJson(parseRuleText(text))}
     return SparkNodeTree.fromJson(structuredClone(this.#ruleProjection.tree.root))
   }
 
-  /** 在临时树上完成一次结构编辑，确认来源视图与文本未变后再写入同一 DataView。 */
-  async editNodeTree(run:(tree:SparkNodeTreeModel)=>void|Promise<void>):Promise<void>{
+  /** 在临时树上完成一次结构编辑，仅在原查询、草稿和规则正文仍一致时写回同一 DataView。 */
+  async editNodeTree(run:(tree:SparkNodeTree)=>void|Promise<void>):Promise<void>{
     const binding=this.#requireBinding('rule.json')
+    const matchesSource=this.captureFileEditSource('rule.json')
+    if(!matchesSource())throw new Error('PAGE_TOOL_FILE_TREE_STALE: 规则文件缺少可编辑的原稿')
     const before=this.getFileText('rule.json')
     const tree=this.getNodeTree()
     const originalTreeShape=JSON.stringify(tree.root)
     await run(tree)
     binding.assertCurrent()
-    if(this.#bindings.get('rule.json')!==binding||this.getFileText('rule.json')!==before)
+    if(!matchesSource()||this.getFileText('rule.json')!==before)
       throw new Error('PAGE_TOOL_FILE_TREE_STALE: 规则文件在树编辑期间已变化')
     if(JSON.stringify(tree.root)===originalTreeShape)return
     const editedTreeText=serializeRuleTree(tree.root)

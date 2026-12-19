@@ -114,6 +114,7 @@ function createApiObjectMetadataFromSurface(
           ...(method.jsdoc.trim().length === 0 ? {} : { jsdoc: method.jsdoc }),
           ...(method.provenance === undefined ? {} : { provenance: method.provenance }),
           paramsSchema,
+          ...(Object.hasOwn(paramsSchema.properties ?? {}, 'run') ? {runCallback: declaresRunCallback(method)} : {}),
           takesContext: false,
           ...(method.returnSchema === undefined ? {} : { resultSchema: method.returnSchema }),
           ...resultApiProperty(surface, method, toApi),
@@ -122,6 +123,14 @@ function createApiObjectMetadataFromSurface(
 
     return api
   }
+}
+
+/** 仅按结构化声明确定脚本回调。JSON Schema 中函数与普通对象都可能投影为 object。 */
+function declaresRunCallback(method: MethodMeta): boolean {
+  const parameter = method.parameters?.[0]
+  return method.parameterStyle !== 'named' && method.parameters?.length === 1
+    && parameter?.name === 'run' && !parameter.flags?.isOptional
+    && parameter.type.type === 'reflection' && parameter.type.declaration.signatures.length === 1
 }
 
 function collectApiRegistry(rootApi: AiApiObjectMetadata): Readonly<Record<string, AiApiObjectMetadata>> {

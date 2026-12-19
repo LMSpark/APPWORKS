@@ -11,7 +11,7 @@
  */
 import type { NavigationRootPlacement, ProjectBlueprintNodeKind } from '@spark-appworks/spark-utils'
 import { isProjectBlueprintNodeKind } from '@spark-appworks/spark-utils'
-import type { SparkNodeTree as SparkNodeTreeModel } from '@spark-appworks/spark-data'
+import type { SparkNodeTree } from '@spark-appworks/spark-data'
 import type { ProjectBlueprintNode } from '../blueprint/project-blueprint-node'
 import { ProjectBlueprintDesign } from './project-design'
 import {
@@ -471,7 +471,7 @@ isActivePageLoaded(): boolean {
   }
 
     /** 读取当前 rule.json 的独立树快照；修改快照不会改写 DataView。 */
-getNodeTree(): SparkNodeTreeModel | null {
+getNodeTree(): SparkNodeTree | null {
     return this.getActivePage()?.getNodeTree() ?? null
   }
 
@@ -479,7 +479,7 @@ getNodeTree(): SparkNodeTreeModel | null {
    * 通过 SparkNodeTree 修改当前 active 页的 rule.json 节点树。
    *
    */
-  async editNodeTree(run: (tree: SparkNodeTreeModel) => void | Promise<void>): Promise<void> {
+  async editNodeTree(run: (tree: SparkNodeTree) => void | Promise<void>): Promise<void> {
     const page = this.requireActivePageDesign()
     await page.editNodeTree(run)
   }

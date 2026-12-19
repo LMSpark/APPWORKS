@@ -648,10 +648,19 @@ it('页面设计正式定义经工具轮次交出原稿和候选，人工审查�
   const editor=createEditor()
   const files=await Promise.all((['rule.json','script.js','style.css'] as const).map(name=>bindScriptFile(editor,name)))
   const proposed='const workOrder = true'
+  const node={type:'r-text',id:'work-order',props:{label:'工单'}}
   const calls=[
     ['model_action_guide',{kind:'ProjectWorkspace',actionName:'getActivePageTool'}],
     ['model_action_guide',{kind:'PageTool',actionName:'setFileText'}],
-    ['model_script',{script:`this.getActivePageTool().setFileText('script.js', '${proposed}')`}],
+    ['model_action_guide',{kind:'PageTool',actionName:'editNodeTree'}],
+    ['model_action_guide',{kind:'SparkNodeTree',actionName:'replaceRoot'}],
+    ['model_script',{script:`
+      const page = this.getActivePageTool()
+      await page.editNodeTree(async tree => {
+        tree.replaceRoot({type:'spark-page',id:'spark-page-root',children:[${JSON.stringify(node)}]})
+      })
+      page.setFileText('script.js', '${proposed}')
+    `}],
     ['agent_complete',{summary:'已准备工单脚本候选'}],
   ] as const
   let round=0
@@ -666,11 +675,21 @@ it('页面设计正式定义经工具轮次交出原稿和候选，人工审查�
   })
   try{
     const result=await runPageDesignAiSession({editor,requestId:'orders-draft',pageId:'orders',description:'准备工单脚本候选',saveDirtyFilesAfterRun:false})
-    expect(round).toBe(4)
+    expect(round).toBe(calls.length)
     expect(replies[0]).toContain('getActivePageTool')
     expect(replies[1]).toContain('setFileText')
+    expect(replies[2]).toMatch(/tree: SparkNodeTree\)/u)
+    expect(replies[3]).toContain('replaceRoot(newRoot: SparkNode)')
     expect(result.definitionSource.directoryKey).toBe(directory)
-    expect(result.fileCandidates,replies.join(' ').slice(-650)).toEqual([{name:'script.js',before:'baseline',proposed}])
+    const rule=files[0]!
+    const ruleText=rule.view.getEditingRow(rule.id)?.['text']
+    expect(result.fileCandidates,replies.join(' ').slice(-650)).toHaveLength(2)
+    expect(result.fileCandidates).toEqual(expect.arrayContaining([
+      {name:'script.js',before:'baseline',proposed},
+      {name:'rule.json',before:'[]',proposed:ruleText},
+    ]))
+    expect(JSON.parse(String(ruleText))).toEqual({...node,children:[]})
+    expect(storage.files.get('demo/orders/rule.json')).toBe('[]')
     expect(result.savedDirtyFileNames).toEqual([])
     expect(storage.files.get('demo/orders/script.js')).toBe('baseline')
     expect(readPageDesignRunContext('orders-draft')).toBeUndefined()
@@ -885,5 +904,38 @@ it.each(['stable','retyped','refresh','rebind','lateBinding'])('pins the source 
       expect(page.getFileText('script.js')).toBe(original)
       expect(storage.files.get('demo/orders/script.js')).toBe('baseline')
     }
+  } finally { dataSet.destroy(); editor.dispose() }
+})
+
+it.each(['refresh','retype','rebind'])('keeps an asynchronous tree edit on its original file query and draft (%s)', async mode => {
+  const editor = createEditor()
+  const {dataSet,view,id,savePageFile} = await bindScriptFile(editor,'rule.json')
+  const page = editor.project.openPageDesign('orders')
+  const save = vi.fn(savePageFile), interrupted = vi.fn()
+  try {
+    if (mode === 'retype') page.setFileText('rule.json','[ ]')
+    const original = page.getFileText('rule.json')
+    const run = runPageDesignAiSession({
+      editor, requestId:'source-test', pageId:'orders', description:'更新工单标题',
+      saveDirtyFilesAfterRun:mode !== 'retype', savePageFile:save, events:{onInterruptedFiles:interrupted},
+      adapter:createAdapter(async () => {
+        await scriptEditor(editor).project.editNodeTree(async tree => {
+          tree.replaceRoot({type:'spark-page',id:'spark-page-root',children:[{type:'r-text',id:'late'}]})
+          if (mode === 'refresh') await view.refresh()
+          if (mode === 'retype') {
+            view.discardEditingRows([id])
+            page.setFileText('rule.json', original)
+          }
+          if (mode === 'rebind') page.bindFileDataView('rule.json',view)
+        })
+        return 'completed'
+      }),
+    })
+    await expect(run).rejects.toThrow(mode === 'refresh' ? 'DATA_VIEW_READ_RESULT' : 'PAGE_TOOL_FILE_TREE_STALE')
+    expect(save).not.toHaveBeenCalled()
+    expect(interrupted.mock.calls.flat(2)).toEqual([])
+    expect(page.getFileText('rule.json')).toBe(original)
+    expect(view.hasEditingChanges(id)).toBe(mode === 'retype')
+    expect(storage.files.get('demo/orders/rule.json')).toBe('[]')
   } finally { dataSet.destroy(); editor.dispose() }
 })

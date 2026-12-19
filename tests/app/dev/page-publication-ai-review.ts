@@ -268,11 +268,12 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
     } finally { wrapper.unmount() }
     await checkIndependentPublication('',1)
   })
-  it.each(['accept','modified','reject','keepAccepted','keepModified','manualReplacement','rejectDraft','keepRejectedDraft','replaceRejectedDraft','independentSame','keepIndependentSame'] as const)('publishes the reviewed script from guarded candidate through independent reopen %s', async mode => {
+  it.each(['accept','modified','reject','keepAccepted','keepModified','manualReplacement','rejectDraft','keepRejectedDraft','replaceRejectedDraft','independentSame','keepIndependentSame','retypedBefore','retypedReview'] as const)('publishes the reviewed script from guarded candidate through independent reopen %s', async mode => {
     const rebuilt = mode === 'independentSame' || mode === 'keepIndependentSame'
     const rejectedDraft = rebuilt || mode === 'rejectDraft' || mode === 'keepRejectedDraft' || mode === 'replaceRejectedDraft'
-    const replacement = mode === 'manualReplacement' || mode === 'replaceRejectedDraft'
-    const decision = rejectedDraft ? 'reject' : mode === 'keepModified' ? 'modified' : mode === 'keepAccepted' || mode === 'manualReplacement' ? 'accept' : mode
+    const retyped = mode === 'retypedBefore' || mode === 'retypedReview'
+    const replacement = retyped || mode === 'manualReplacement' || mode === 'replaceRejectedDraft'
+    const decision = rejectedDraft ? 'reject' : mode === 'keepModified' ? 'modified' : retyped || mode === 'keepAccepted' || mode === 'manualReplacement' ? 'accept' : mode
     configurePublicationSources('Dataset Plan')
     const app = await import('@spark-appworks/spark-app')
     const bindings = await import('@/services/ai/agent-workflow-bindings')
@@ -286,7 +287,7 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
     const script = orderScript('candidate')
     const retrying = mode !== decision && mode !== 'rejectDraft' && mode !== 'independentSame'
     const draft = rebuilt ? script : decision === 'modified' || rejectedDraft ? orderScript('manual') : orderScript('original')
-    const expected = replacement ? orderScript('independent') : decision === 'accept' ? script : draft
+    const expected = replacement && !retyped ? orderScript('independent') : decision === 'accept' ? script : draft
     const key = 'designfile:homepage/orders-page/script.js'
     const read = httpGet.getMockImplementation()!
     let stored = orderScript('original')
@@ -320,7 +321,12 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
       expect(state.pageAiReview.value).toHaveLength(0)
       expect(httpPut).not.toHaveBeenCalled()
       if (retrying) {
-        if (replacement) state.project.openPageDesign('orders-page').setFileText('script.js',orderScript('independent'))
+        const replaceDraft = () => {
+          const tool = state.project.openPageDesign('orders-page')
+          tool.setFileText('script.js', orderScript('original'))
+          tool.setFileText('script.js', expected)
+        }
+        if (replacement && mode !== 'retypedReview') replaceDraft()
         const revised = {...source,sha256:await sha256('revised definition')}
         activation.mockImplementation(async ({host}) => ({host,source:revised}))
         for (const requestId of ['retry-one','retry-two']) {
@@ -332,6 +338,7 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
           await state.runPageDesignAi({requestId,description:'重新生成工单登记'})
           const [retry] = state.pageAiReview.value
           expect(retry?.requestId,status()).toBe(requestId)
+          if (mode === 'retypedReview' && requestId === 'retry-one') replaceDraft()
           retry!.decide('reject')
           expect(state.pageAiReview.value).toHaveLength(0)
         }

@@ -1,7 +1,7 @@
 import {expect, it, vi} from 'vitest'
 import {resourceOwners} from './query-save.fixture'
 
-it.each(['operation', 'count', 'failed-view', 'failed-id', 'failed-error', 'created-key', 'original'])(
+it.each(['operation', 'count', 'failed-view', 'failed-id', 'failed-error', 'created-key', 'edited-total', 'edited-excess', 'edited-fraction', 'invalid-failed', 'invalid-edit-failure', 'invalid-success', 'original'])(
   '原记录更新只接纳批次与唯一分项一致的回执 %s', async mode => {
     const f = await resourceOwners()
     try {
@@ -10,11 +10,17 @@ it.each(['operation', 'count', 'failed-view', 'failed-id', 'failed-error', 'crea
         const result = await save(options)
         const batch = result.data!
         const item = batch.viewResults[0]!
+        if (mode === 'invalid-success') Reflect.set(result, 'success', 'false')
         if (mode === 'operation') {
           batch.createdCount = item.createdCount = 1
           batch.savedCount = item.savedCount = 0
         }
         if (mode === 'count') batch.savedCount = 2
+        if (mode === 'edited-total') batch.appliedEditingRows = item.appliedEditingRows === 0 ? 1 : 0
+        if (mode === 'edited-excess') batch.appliedEditingRows = item.appliedEditingRows = 2
+        if (mode === 'edited-fraction') batch.appliedEditingRows = item.appliedEditingRows = 0.5
+        if (mode === 'invalid-failed') item.failedCount = Number.NaN
+        if (mode === 'invalid-edit-failure') item.failedEditingRows = Number.NaN
         if (mode === 'failed-view') batch.failedViews.push({tableName: item.tableName, viewId: item.viewId})
         if (mode === 'failed-id') item.failedIds.push('1')
         if (mode === 'failed-error') item.failedErrors['1'] = '未生效'

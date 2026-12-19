@@ -293,4 +293,37 @@ describe('formal new-row inputs separate from query output', () => {
       expect(http.saves).toHaveLength(1)
     } finally {ds.destroy()}
   })
+
+  it.each(['blank', 'infinite', 'missing', 'empty', 'duplicate', 'foreign', 'original', 'remapped'])(
+    'settles one created order only with a valid supplied identity mapping %s', async mode => {
+      const {ds, view, http} = fixture(['caption'])
+      try {
+        await view.refresh()
+        const row = await view.addRow({caption: 'new'})
+        if ('success' in row) throw Error('Expected staged row')
+        const id = view.getPkKey(row)!
+        http.renameAddition = mode === 'remapped'
+        const save = ds.saveChanges.bind(ds)
+        vi.spyOn(ds, 'saveChanges').mockImplementationOnce(async options => {
+          const result = await save(options)
+          const item = result.data!.viewResults[0]!
+          const entry = item.createdIdentities![0]!
+          if (mode === 'blank') item.createdIdentities = [{...entry, savedId: '  '}]
+          if (mode === 'infinite') item.createdIdentities = [{...entry, savedId: Infinity}]
+          if (mode === 'missing') Reflect.deleteProperty(entry, 'savedId')
+          if (mode === 'empty') item.createdIdentities = []
+          if (mode === 'duplicate') item.createdIdentities = [entry, entry]
+          if (mode === 'foreign') item.createdIdentities = [{...entry, submittedId: 'other'}]
+          return result
+        })
+        const pending = ds.saveRecord(view, id)
+        if (mode === 'original' || mode === 'remapped') {
+          expect((await pending).viewResults[0]?.createdIdentities).toEqual([
+            {submittedId: id, savedId: mode === 'original' ? id : 'DIFFERENT'},
+          ])
+        } else await expect(pending).rejects.toThrow('原记录没有已确认的保存回执')
+        expect(http.saves).toHaveLength(1)
+        expect(view.dirtyTracking.isPendingCreate(id)).toBe(false)
+      } finally {ds.destroy()}
+    })
 })

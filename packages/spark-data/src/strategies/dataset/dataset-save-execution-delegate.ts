@@ -19,7 +19,7 @@ import type {
   DataSetScenarioSavePlan,
 } from '../../dataset/dataset-save-journal-types'
 import { DataSetSavePreflightError } from '../../dataset/dataset-save-journal-types'
-import { emptyDataSetSaveChangesResult, hasEditingChanges, hasPendingChanges, mergeViewResult } from '../../dataset/dataset-save-journal-support'
+import { emptyDataSetSaveChangesResult, hasEditingChanges, hasPendingChanges, matchesSingleRecordReceipt, mergeViewResult } from '../../dataset/dataset-save-journal-support'
 import type { DataSetSaveHost } from './dataset-save-host'
 import type { DataSetSaveJournalDelegate } from './dataset-save-journal-delegate'
 import type { DataSetSaveScopeDelegate } from './dataset-save-scope-delegate'
@@ -72,16 +72,13 @@ export class DataSetSaveExecutionDelegate {
       const result = await this.host.saveChanges(selection)
       const batch = result.data
       const receipt = batch?.viewResults[0]
-      if (!result.success || receipt?.failedCount || receipt?.failedEditingRows) {
+      if (result.success === false || receipt?.failedCount || receipt?.failedEditingRows) {
         throw Error(receipt?.failedErrors[String(id)] ?? result.message ?? result.error?.message ?? '原记录保存失败')
       }
-      if (batch?.viewCount !== 1 || batch.viewResults.length !== 1 || receipt?.tableName !== view.tableName || receipt.viewId !== view.viewId
-        || batch.failedCount !== 0 || batch.failedEditingRows !== 0 || batch.failedViews.length !== 0
-        || receipt.failedIds.length !== 0 || Object.keys(receipt.failedErrors).length !== 0
-        || batch.createdCount !== receipt.createdCount || batch.savedCount !== receipt.savedCount || batch.deletedCount !== receipt.deletedCount
+      if (!Object.is(result.success, true) || batch?.viewCount !== 1 || batch.viewResults.length !== 1 || receipt?.tableName !== view.tableName || receipt.viewId !== view.viewId
+        || !matchesSingleRecordReceipt(batch, receipt, id)
         || receipt.deletedCount !== (deleting ? 1 : 0) || receipt.createdCount !== (creating ? 1 : 0)
-        || receipt.savedCount !== (deleting || creating ? 0 : 1)
-        || (receipt.createdIdentities?.length && (!creating || receipt.createdIdentities.length !== 1 || receipt.createdIdentities[0]?.submittedId !== id))) {
+        || receipt.savedCount !== (deleting || creating ? 0 : 1)) {
         throw Error('原记录没有已确认的保存回执')
       }
       return batch

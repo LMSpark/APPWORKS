@@ -95,3 +95,24 @@ export function buildDataSetHistoryScope(
     ...(options?.namespace !== undefined ? { namespace: options.namespace } : {}),
   }
 }
+
+/** 单记录只允许应用零或一行编辑。提供新增映射时必须恰好覆盖原提交，不能补猜正式键。 */
+export function matchesSingleRecordReceipt(
+  batch: DataSetSaveChangesResult, receipt: DataSetSaveChangesViewResult, id: string | number,
+): boolean {
+  if (batch.failedCount !== 0 || batch.failedEditingRows !== 0 || batch.failedViews.length !== 0
+    || receipt.failedCount !== 0 || receipt.failedEditingRows !== 0
+    || receipt.failedIds.length !== 0 || Object.keys(receipt.failedErrors).length !== 0
+    || batch.appliedEditingRows !== receipt.appliedEditingRows
+    || (receipt.appliedEditingRows !== 0 && receipt.appliedEditingRows !== 1)
+    || batch.createdCount !== receipt.createdCount || batch.savedCount !== receipt.savedCount
+    || batch.deletedCount !== receipt.deletedCount) return false
+  const mappings = receipt.createdIdentities
+  if (mappings === undefined) return true
+  if (!Array.isArray(receipt.createdIdentities) || mappings.length !== receipt.createdCount) return false
+  if (mappings.length === 0) return true
+  const mapping = mappings[0]
+  if (mappings.length !== 1 || mapping?.submittedId !== id) return false
+  const key = mapping.savedId
+  return typeof key === 'string' ? key.trim() !== '' : typeof key === 'number' && Number.isFinite(key)
+}

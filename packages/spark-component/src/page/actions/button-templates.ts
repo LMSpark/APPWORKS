@@ -115,7 +115,7 @@ const ACTION_TEMPLATE_MAP: Record<BuiltinActionName, ActionDefaults> = {
 
 // ── 解析入口 ──────────────────────────────────────────────────────────────
 
-/** Resolved Button Style 的语义模型。 */
+/** 合并按钮配置后的展示参数，包括规格、填充方式、形状、图标和文字。 */
 export type ResolvedButtonStyle = {
     /** button Type 字段。 */
 buttonType: string

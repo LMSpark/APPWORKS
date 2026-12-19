@@ -26,7 +26,7 @@ export type ClassModelKnowledgeWorkerRefreshInput = Readonly<{
   requestedClassName?: string
 }>
 
-/** Class Model Knowledge Worker Api 的语义模型。 */
+/** 浏览器知识 Worker 对外提供的异步接口，负责初始化、刷新、查询及按需读取成员指南。 */
 export type ClassModelKnowledgeWorkerApi = Readonly<{
   /** 一次性初始化：加载 manifest、创建知识提供者；必须先于其他方法调用。 */
   init(input: ClassModelKnowledgeWorkerInitInput): Promise<{ initialized: true }>

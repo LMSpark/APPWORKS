@@ -9,7 +9,7 @@ import type { ClassModelEmitSource } from './bundle/class-model-emit-path'
 
 export const DTS_CLASS_MODEL_SURFACE_VERSION = 1 as const
 
-/** Dts Class Model Surface Document 的语义模型。 */
+/** 记录一次类型声明投影采用的来源和配置，用文件索引组织可供反射读取的模型。 */
 export type DtsClassModelSurfaceDocument = Readonly<{
   /** surface 文档格式版本，与 bundle shard 的 schemaVersion 独立演进。 */
   schemaVersion: typeof DTS_CLASS_MODEL_SURFACE_VERSION

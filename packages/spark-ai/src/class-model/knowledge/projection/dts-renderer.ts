@@ -26,7 +26,7 @@ export type ModelGuideRenderInput = Readonly<{
   kind: string
 }>
 
-/** Model Guide 的语义模型。 */
+/** 模型指南的返回内容，包含种类、声明和供人及 AI 阅读的说明文本。 */
 export type ModelGuide = Readonly<{
   /** 模型 kind 标识。 */
   kind: string
@@ -46,7 +46,7 @@ export type AttributeGuideRenderInput = Readonly<{
   attributeName: string
 }>
 
-/** Attribute Guide 的语义模型。 */
+/** 针对指定属性返回的指南，保留属性名、声明和使用说明。 */
 export type AttributeGuide = Readonly<{
   /** 属性所属模型的 kind。 */
   kind: string
@@ -68,7 +68,7 @@ export type MethodGuideRenderInput = Readonly<{
   methodName: string
 }>
 
-/** Method Guide 的语义模型。 */
+/** 针对指定方法返回的指南，保留方法名、调用声明和使用说明。 */
 export type MethodGuide = Readonly<{
   /** 方法所属模型的 kind。 */
   kind: string

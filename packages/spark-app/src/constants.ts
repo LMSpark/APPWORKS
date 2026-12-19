@@ -65,5 +65,5 @@ export const ErrorCodes = {
   DATA_VALIDATION_FAILED: 6003,
 } as const
 
-/** Error Code 的语义模型。 */
+/** 从应用壳统一错误码表提取的允许值，供调用方按错误类别处理。 */
 export type ErrorCode = typeof ErrorCodes[keyof typeof ErrorCodes]

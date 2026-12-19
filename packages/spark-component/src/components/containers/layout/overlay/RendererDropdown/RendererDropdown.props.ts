@@ -6,7 +6,7 @@
  */
 import type { SparkFloatingLayerProps, SparkNodeProps } from '../../../../shared-types'
 
-/** Dropdown Item 的语义模型。 */
+/** 下拉菜单中的一项，携带显示名称及可选命令、禁用状态、分隔线和图标。 */
 export type DropdownItem = {
   /** 菜单项文本 */
   label: string

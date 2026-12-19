@@ -6,7 +6,7 @@
  */
 import type { SparkNodeProps } from '../../../../shared-types'
 
-/** Tour Step 的语义模型。 */
+/** 引导中的单步说明，可定位选择器或页面元素，并单独设置提示位置、遮罩和箭头。 */
 export type TourStep = {
   /** CSS 选择器或元素引用（运行时解析） */
   target?: string | HTMLElement | null

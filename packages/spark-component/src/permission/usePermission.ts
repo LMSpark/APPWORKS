@@ -31,7 +31,7 @@ import {
 import type { FieldRenderConfig } from '@spark-appworks/spark-utils'
 import type { FieldRenderState } from '@spark-appworks/spark-data'
 
-/** Use Permission Return 的语义模型。 */
+/** 返回组件权限模式和子树字段策略，并按绑定模型、目标行和字段分别查询可操作状态。 */
 export type UsePermissionReturn = {
   /** 当前页面权限模式（后端下发），undefined 表示能力未注入；渲染器默认提供 'masked'。 */
   readonly permissionMode: PermissionMode | undefined

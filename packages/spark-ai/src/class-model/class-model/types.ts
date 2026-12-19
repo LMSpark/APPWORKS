@@ -27,7 +27,7 @@ export type ClassModelDocument = Readonly<{
   $defs?: Readonly<Record<string, JsonSchemaObject>>
 }>
 
-/** Source Provenance Meta 的语义模型。 */
+/** 将模型或成员追溯到声明文件、行号及类型入口，可附对应的组件名称与目录归属。 */
 export type SourceProvenanceMeta = Readonly<{
   /** 声明在 class-model-emit `.d.ts` 中的文件路径（仓库相对）；gap 报告和 loader 溯源的主键。 */
   file: string
@@ -67,7 +67,7 @@ export type ComponentProfileMeta = Readonly<{
   directory?: string
 }>
 
-/** Component Class Model Level 的语义模型。 */
+/** 区分表、行、容器、字段、展示及基础设施等组件作用范围，供模型目录按层次检索。 */
 export type ComponentClassModelLevel =
   | 'table-level'
   | 'row-level'
@@ -76,7 +76,7 @@ export type ComponentClassModelLevel =
   | 'display'
   | 'infrastructure'
 
-/** Component Class Model Layer 的语义模型。 */
+/** 按实际组件职责划分数据视图容器、行作用域、布局及字段等目录类别。 */
 export type ComponentClassModelLayer =
   | 'data-view-container'
   | 'row-scope'
@@ -89,7 +89,7 @@ export type ComponentClassModelLayer =
   | 'editor'
   | 'support'
 
-/** Class Model Declaration Relation Kind 的语义模型。 */
+/** 描述声明与来源类型的关系，区分别名、交集、联合、继承和实现。 */
 export type ClassModelDeclarationRelationKind =
   | 'alias'
   | 'intersection'
@@ -97,7 +97,7 @@ export type ClassModelDeclarationRelationKind =
   | 'extends'
   | 'implements'
 
-/** Class Model Declaration Relation 的语义模型。 */
+/** 记录一条声明关系的种类与原始类型文本，能定位名称时同时保留目标名称。 */
 export type ClassModelDeclarationRelation = Readonly<{
   /** 关系种类：extends/implements 表示继承，alias/union/intersection 表示类型组合。 */
   kind: ClassModelDeclarationRelationKind
@@ -130,7 +130,7 @@ export type DtsTypeDeclarationBase<TDeclarationKind extends DtsTypeDeclarationKi
   provenance?: SourceProvenanceMeta
 }>
 
-/** Class Declaration Members 的语义模型。 */
+/** 类声明中供反射读取的属性和方法集合，构造签名单独保存。 */
 export type ClassDeclarationMembers = Readonly<{
   /** class 实例属性/字段的 AttributeMeta 列表；含 public/protected 及 accessor。 */
   attributes: readonly AttributeMeta[]
@@ -138,7 +138,7 @@ export type ClassDeclarationMembers = Readonly<{
   methods: readonly MethodMeta[]
 }>
 
-/** Interface Declaration Members 的语义模型。 */
+/** 接口声明投影得到的属性和方法，用于读取结构约束与调用签名。 */
 export type InterfaceDeclarationMembers = Readonly<{
   /** interface 属性签名列表；对应 TypeDoc PropertySignature。 */
   attributes: readonly AttributeMeta[]
@@ -146,7 +146,7 @@ export type InterfaceDeclarationMembers = Readonly<{
   methods: readonly MethodMeta[]
 }>
 
-/** Type Alias Declaration Members 的语义模型。 */
+/** 类型别名解析出的属性和方法集合，供指南按成员查询组合类型。 */
 export type TypeAliasDeclarationMembers = Readonly<{
   /** 从 type alias 对象类型/交叉类型解构出的属性列表；纯别名无成员时为空数组。 */
   attributes: readonly AttributeMeta[]
@@ -154,7 +154,7 @@ export type TypeAliasDeclarationMembers = Readonly<{
   methods: readonly MethodMeta[]
 }>
 
-/** Class Declaration Payload 的语义模型。 */
+/** 保存类的构造信息、声明关系和成员，供反射层区分实例构造和成员调用。 */
 export type ClassDeclarationPayload = Readonly<{
   /** 构造函数元数据：签名、参数 schema 和 JSDoc；class 声明必有且仅有一个。 */
   constructorMeta: ConstructorMeta
@@ -164,7 +164,7 @@ export type ClassDeclarationPayload = Readonly<{
   members: ClassDeclarationMembers
 }>
 
-/** Interface Declaration Payload 的语义模型。 */
+/** 保存接口的成员列表及其声明关系，供调用方追溯接口结构来源。 */
 export type InterfaceDeclarationPayload = Readonly<{
   /** extends 关系列表；interface 仅支持 extends，不支持 implements。 */
   declarationRelations?: readonly ClassModelDeclarationRelation[]
@@ -172,7 +172,7 @@ export type InterfaceDeclarationPayload = Readonly<{
   members: InterfaceDeclarationMembers
 }>
 
-/** Type Alias Declaration Payload 的语义模型。 */
+/** 保留类型别名的原始表达式、关联声明和可解析成员，使组合类型可按来源回查。 */
 export type TypeAliasDeclarationPayload = Readonly<{
   /** 类型别名右侧的原始 TypeScript 类型文本；无法解构成员时 LLM 回退阅读此字段。 */
   declarationTypeText: string
@@ -182,13 +182,13 @@ export type TypeAliasDeclarationPayload = Readonly<{
   members: TypeAliasDeclarationMembers
 }>
 
-/** Enum Declaration Payload 的语义模型。 */
+/** 把枚举项记录为有名称和说明的成员列表，供模型指南逐项展示。 */
 export type EnumDeclarationPayload = Readonly<{
   /** 枚举成员列表；每个成员复用 AttributeMeta 承载 name、literal schema 和 JSDoc。 */
   members: readonly AttributeMeta[]
 }>
 
-/** Class Declaration Model 的语义模型。 */
+/** 以 class 为声明种类的模型记录，将通用来源信息与类构造器、关系和成员关联。 */
 export type ClassDeclarationModel =
   & DtsTypeDeclarationBase<'class'>
   & Readonly<{
@@ -196,7 +196,7 @@ export type ClassDeclarationModel =
     classDecl: ClassDeclarationPayload
   }>
 
-/** Interface Declaration Model 的语义模型。 */
+/** 以 interface 为声明种类的模型记录，将接口来源与成员及继承关系关联。 */
 export type InterfaceDeclarationModel =
   & DtsTypeDeclarationBase<'interface'>
   & Readonly<{
@@ -204,7 +204,7 @@ export type InterfaceDeclarationModel =
     interfaceDecl: InterfaceDeclarationPayload
   }>
 
-/** Type Alias Declaration Model 的语义模型。 */
+/** 以 typeAlias 为声明种类的模型记录，可读取别名表达式及投影出的成员。 */
 export type TypeAliasDeclarationModel =
   & DtsTypeDeclarationBase<'typeAlias'>
   & Readonly<{
@@ -212,7 +212,7 @@ export type TypeAliasDeclarationModel =
     typeAlias: TypeAliasDeclarationPayload
   }>
 
-/** Enum Declaration Model 的语义模型。 */
+/** 以 enum 为声明种类的模型记录，按枚举来源和成员列表生成指南。 */
 export type EnumDeclarationModel =
   & DtsTypeDeclarationBase<'enum'>
   & Readonly<{
@@ -227,10 +227,10 @@ export type DtsTypeDeclarationModel =
   | TypeAliasDeclarationModel
   | EnumDeclarationModel
 
-/** Js Doc Meta 的语义模型。 */
+/** 从声明提取的说明文本，随类型和成员元数据交给指南展示。 */
 export type JsDocMeta = string
 
-/** Constructor Meta 的语义模型。 */
+/** 记录构造器的参数形态、结构化参数和来源说明，可附参数校验约束及展示签名。 */
 export type ConstructorMeta = Readonly<{
   /** 构造函数完整签名字符串；与 emit `.d.ts` 中 constructor 声明文本一致。 */
   signatureText?: string
@@ -246,7 +246,7 @@ export type ConstructorMeta = Readonly<{
   provenance?: SourceProvenanceMeta
 }>
 
-/** Attribute Meta 的语义模型。 */
+/** 按属性名提供读取与写入能力、值约束和来源说明，供属性指南与调用校验使用。 */
 export type AttributeMeta = Readonly<{
   /** 属性/字段/枚举成员名；与 emit `.d.ts` 中的标识符一致。 */
   name: string
@@ -318,7 +318,7 @@ export type MethodParameterMeta = Readonly<{
   defaultValue?: string | number | boolean | null
 }>
 
-/** Method Meta 的语义模型。 */
+/** 按方法名记录参数结构、上下文要求、返回约束和说明，供动作指南与执行入口共同使用。 */
 export type MethodMeta = Readonly<{
   /** 方法名；与 emit `.d.ts` 中的标识符一致。 */
   name: string

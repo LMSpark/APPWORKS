@@ -691,6 +691,15 @@ describe('readDtsClassModelBundleJson', () => {
         '  save(): void',
         '  reset(): void',
         '}',
+        '/** Query Scope 的语义模型。 */',
+        'export type QueryScope = string',
+        '/** Page Limits 的语义模型。',
+        ' * @property total 可见记录数。 */',
+        'export type PageLimits = {total: number}',
+        '/** 供调用方核对每页最多可读取的记录数。 */',
+        'export type PageSize = number',
+        '/** Query Filter 的语义模型。按字段条件过滤可见记录。 */',
+        'export type QueryFilter = string',
       ].join('\n'), 'utf8')
 
       const result = buildDtsClassModelBundle({
@@ -719,6 +728,13 @@ describe('readDtsClassModelBundleJson', () => {
       expect(gapIds).toContain('attribute:RTextProps.missingLabel')
       expect(gapIds).toContain('attribute:DemoModel.missingCount')
       expect(gapIds).toContain('method:DemoModel.reset')
+      for (const name of ['QueryScope','PageLimits']) {
+        expect(report.gaps.find(gap => gap.kind === 'model' && gap.className === name)).toMatchObject({
+          reason: 'weak-model-jsdoc', sourceFile: 'packages/spark-component/src/components/fields/data-components/FieldText.props.ts',
+        })
+      }
+      expect(gapIds).not.toContain('model:PageSize.<model>')
+      expect(gapIds).not.toContain('model:QueryFilter.<model>')
       expect(report.gaps.find(gap => gap.className === 'RTextProps' && gap.kind === 'model')).toMatchObject({
         reason: 'missing-jsdoc',
       })

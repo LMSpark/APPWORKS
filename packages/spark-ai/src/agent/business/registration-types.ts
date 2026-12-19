@@ -18,7 +18,7 @@ import type {
 } from './lifecycle-types'
 import type { AiAgentRuntimeContext } from './scope-types'
 
-/** Ai Agent Tool Loop Nudge Reason 的语义模型。 */
+/** 触发工具循环提示的原因，区分仅给出计划、已进入执行阶段和模型脚本需要重试。 */
 export type AiAgentToolLoopNudgeReason =
   | 'plan_without_tool'
   | 'execution_phase'
@@ -108,7 +108,7 @@ export type AiAgentRegistrationOptions<TInput extends JsonParams = JsonParams> =
  * 可选回调仅在传入时才挂载（避免 undefined 属性干扰运行时判断）。
  * ----------------------------------------------------------------------------- */
 
-/** Ai Agent Registration 的语义模型。 */
+/** 登记业务模块的工具运行时、输入合同、会话存储、提示词和生命周期回调，供宿主创建会话。 */
 export class AiAgentRegistration<TInput extends JsonParams = JsonParams> {
   /* ── 基础标识 ─────────────────────────────────────────── */
 

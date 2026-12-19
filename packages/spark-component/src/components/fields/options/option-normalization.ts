@@ -9,7 +9,7 @@
 import { isRecord } from '@spark-appworks/spark-utils'
 import { isPrimitiveOptionValue } from '../../option-value-shared.js'
 
-/** Field Option 的语义模型。 */
+/** 标准字段的候选项，保留显示文案、原始值、禁用状态及可选的层级子项。 */
 export type FieldOption = {
     /** 展示标签。 */
 label: string
@@ -20,7 +20,7 @@ disabled?: boolean
     /** 子节点集合。 */
 children?: FieldOption[]}
 
-/** Normalize Option Fields 的语义模型。 */
+/** 指定候选记录中充当显示名称、值、子项集合及禁用标记的字段。 */
 export type NormalizeOptionFields = {
     /** label Field 字段。 */
 labelField: string

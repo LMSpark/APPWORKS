@@ -6,7 +6,7 @@
  */
 import { PageRuntime } from '@spark-appworks/spark-project-model'
 
-/** Application Path Scope 的语义模型。 */
+/** 从应用路径提取的项目定位信息，租户与实际访问许可仍由本次认证会话确定。 */
 export type ApplicationPathScope = {
   /** 定位本次业务所属的应用，不能替代认证租户。 */
   projectId: string

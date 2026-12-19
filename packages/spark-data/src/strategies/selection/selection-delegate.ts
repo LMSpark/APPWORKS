@@ -14,14 +14,14 @@ import { DataViewSelectionValue } from './data-view-selection-value'
 
 const logger = Logger('DataView:Selection')
 
-/** Emit Current Row Changed Fn 的语义模型。 */
+/** 通知订阅方当前行指针已变化，可带发起方标识以识别联动来源。 */
 type EmitCurrentRowChangedFn = {
   (originatorId?: string): void}
-/** Emit Selected Rows Changed Fn 的语义模型。 */
+/** 通知订阅方选择集合已变化，可带发起方标识以区分主动操作和联动。 */
 type EmitSelectedRowsChangedFn = {
   (originatorId?: string): void}
 
-/** Selection Delegate 的语义模型。 */
+/** 按行键管理当前行和选中行，处理数据重载后的定位与同步，区分当前指针和业务选择。 */
 export class SelectionDelegate {
 
   /** @internal 抑制单选同步（applyAutoFirst 内部用） */

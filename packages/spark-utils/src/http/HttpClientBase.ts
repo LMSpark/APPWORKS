@@ -59,7 +59,7 @@ const DEFAULT_CACHE_EXPIRY = 5 * 60 * 1000
 // ==================== 抽象基类 ====================
 
 /**
- * Http Client Base 的语义模型。
+ * 封装请求配置合并、拦截、重试和缓存，由子类执行具体传输。调用方可选择读取响应体或完整响应。
  * @property defaults 构造请求时合并的默认配置，可被本次请求覆盖。
  */
 export abstract class HttpClientBase {

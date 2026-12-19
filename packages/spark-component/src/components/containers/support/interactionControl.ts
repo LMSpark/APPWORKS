@@ -9,7 +9,7 @@ import { isRecord } from '@spark-appworks/spark-utils'
 
 // ── 可取消控制器（从 core/cancellable-control 内聚至此） ──────────────────
 
-/** Cancellable Control 的语义模型。 */
+/** 可取消操作与处理方共享的标志，处理方通过设置 cancel 请求停止后续动作。 */
 export type CancellableControl = {
     /** cancel 字段。 */
 cancel: boolean}
@@ -24,7 +24,7 @@ export function isCancellableControl(value: unknown): value is CancellableContro
     && typeof value['cancel'] === 'boolean'
 }
 
-/** Interaction Control 的语义模型。 */
+/** 交互处理函数接收的取消状态，派发完成后由调用方检查是否继续默认行为。 */
 export type InteractionControl = {
     /** cancel 字段。 */
 cancel: boolean

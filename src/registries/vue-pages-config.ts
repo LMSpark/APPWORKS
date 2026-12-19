@@ -16,7 +16,7 @@ const VUE_PAGES_SCHEMA_VERSION = 1
 /** 页面层级：public 登录前；platform 平台管理；enterprise 未进入应用时的企业菜单；app 当前应用的“应用设计”。 */
 export type PageScope = 'public' | 'platform' | 'enterprise' | 'app'
 
-/** Vue Page Config Entry 的语义模型。 */
+/** 系统 Vue 页的静态登记，声明路由、适用范围和组件来源，可关联导航节点、数据空间及身份宿主。 */
 export type VuePageConfigEntry = Readonly<{
   /** 页面路由路径；必须以 / 开头，作为 URL 路由和注册表键。 */
   path: string

@@ -82,7 +82,7 @@ function coercePkValue(
   return String(value)
 }
 
-/** Primary Key Delegate 的语义模型。 */
+/** 解析视图结果的主键配置和组合键字段，为本次行定位提供一致的键值。 */
 export class PrimaryKeyDelegate {
   /** 显式覆盖的主键字段名（undefined = 从 DataTable 列定义推导） */
   private _primaryKeyOverride?: string | undefined

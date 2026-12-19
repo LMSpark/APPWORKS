@@ -7,7 +7,7 @@
 import type { DataRow } from '@spark-appworks/spark-data'
 import type { BaseCrudContainerApi } from '../../support/crud/base-container-api.js'
 
-/** Renderer Tree Api 的语义模型。 */
+/** 树容器在通用增删改查能力上提供当前节点、勾选集合、展开、过滤及节点移动等操作。 */
 export type RendererTreeApi = BaseCrudContainerApi & {
   /** 获取当前树组件绑定的全部节点数据。 */
   getTreeData(): DataRow[]

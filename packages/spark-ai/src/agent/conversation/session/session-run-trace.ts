@@ -45,7 +45,7 @@ export type AiAgentRunTraceReasoning = Readonly<{
   collapsed: boolean
 }>
 
-/** Ai Agent Run Trace Entry 的语义模型。 */
+/** 一次运行中带时间戳的追踪事件，按事件种类记录对话及执行过程。 */
 export type AiAgentRunTraceEntry =
   | Readonly<{
     /** 区分运行轨迹中各类事件。 */
@@ -95,7 +95,7 @@ export type AiAgentRunTraceOptions = Readonly<{
   resultPreviewLimit?: number
 }>
 
-/** Ai Agent Run Trace Listener 的语义模型。 */
+/** 运行轨迹更新时接收当前快照的监听函数。 */
 export type AiAgentRunTraceListener = (snapshot: AiAgentRunTraceSnapshot) => void
 
 /** headless run trace 接口：UI 无关的活跃 run 状态投影，不持有持久化历史 */

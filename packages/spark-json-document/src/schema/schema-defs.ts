@@ -18,7 +18,7 @@ import { attachJsonSchemaDefs } from './schema-attach'
 import { standardizeJsonSchema } from './schema-standardize'
 import type { JsonSchema } from './schema-types'
 
-/** Json Schema Local Defs Extraction 的语义模型。 */
+/** 拆分内联定义后的 Schema 与局部定义表，供调用方按文档范围合并引用。 */
 export type JsonSchemaLocalDefsExtraction = Readonly<{
   /** 移除 $defs 后的 schema 树（引用 #/$defs/* 的 $ref 仍保留原路径） */
   schema: unknown

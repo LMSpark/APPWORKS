@@ -20,7 +20,7 @@ source?: 'navigation' | 'toolbar' | 'user-menu' | 'app-shell'}
 export type NavigationActionHandler = {
   (context: NavigationActionContext): void | Promise<void>}
 
-/** Navigation Action Registry 的语义模型。 */
+/** 按命令名登记和执行导航动作，允许查询可用命令及解除已有登记。 */
 export type NavigationActionRegistry = {
   /** 注册 command 到 handler 的映射；返回卸载函数，调用即反注册；重复注册会覆盖 */
   register(command: string, handler: NavigationActionHandler): () => void

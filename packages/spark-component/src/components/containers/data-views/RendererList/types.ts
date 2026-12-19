@@ -7,7 +7,7 @@
 import type { DataRow } from '@spark-appworks/spark-data'
 import type { BaseContainerApi } from '../../support/crud/base-container-api.js'
 
-/** Renderer List Api 的语义模型。 */
+/** 列表容器暴露当前渲染行及条目数，调用方可据此读取本次列表内容。 */
 export type RendererListApi = BaseContainerApi & {
   /** 读取列表当前所有行数据（快照副本） */
   getRows(): DataRow[]

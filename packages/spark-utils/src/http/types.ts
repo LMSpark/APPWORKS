@@ -13,7 +13,7 @@ import type { HttpClientBase } from './HttpClientBase'
 
 // ==================== 请求配置 ====================
 
-/** Method 的语义模型。 */
+/** 请求配置支持的五种 HTTP 方法，用于确定传输动作。 */
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 /**
@@ -169,7 +169,7 @@ response?: unknown}
 
 // ==================== 拦截器 ====================
 
-/** Request Interceptor 的语义模型。 */
+/** 在请求准备或每次实际发送前检查配置并处理请求阶段的异常，允许异步返回新配置。 */
 export type RequestInterceptor = {
     /** 显示或业务名称。 */
 name?: string
@@ -185,7 +185,7 @@ beforeDispatch?: (config: RequestConfig) => undefined
    */
   onRequestError?: (error: RequestError) => void | Promise<void>}
 
-/** Response Interceptor 的语义模型。 */
+/** 在传输返回后处理完整响应或响应异常，保留调用方声明的响应体类型。 */
 export type ResponseInterceptor = {
     /** 显示或业务名称。 */
 name?: string

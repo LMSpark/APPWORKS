@@ -108,7 +108,7 @@ type ResolveBeforeFunctionCallDirectiveInput<TInput extends JsonParams = JsonPar
 
 /* ── 工具调用执行器 ────────────────────────────────────────── */
 
-/** Ai Agent Tool Call Executor 的语义模型。 */
+/** 执行一次工具调用，处理参数解析和执行前后回调，将本次调用结果交回工具循环。 */
 export class AiAgentToolCallExecutor {
   /**
    * 执行单次工具调用。

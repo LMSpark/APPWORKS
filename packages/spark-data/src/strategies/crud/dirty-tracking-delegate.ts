@@ -80,7 +80,7 @@ export type SaveChangesData = {
 // DirtyTrackingDelegate
 // ─────────────────────────────────────────────
 
-/** Dirty Tracking Delegate 的语义模型。 */
+/** 跟踪新增、修改和删除的本地行，按原键和字段保留待提交变化，支持取消和结算。 */
 export class DirtyTrackingDelegate {
 
     /** 创建 Dirty Tracking Delegate 实例。 */

@@ -21,7 +21,7 @@
 
 import type { CapabilityContext } from '@spark-appworks/spark-utils'
 
-/** Spark Runtime Owner 的语义模型。 */
+/** 运行组件向上查找页面根对象时沿用的所属关系，可从当前节点追溯父级。 */
 export type SparkRuntimeOwner = {
     /** parent 字段。 */
 parent?: SparkRuntimeOwner | null

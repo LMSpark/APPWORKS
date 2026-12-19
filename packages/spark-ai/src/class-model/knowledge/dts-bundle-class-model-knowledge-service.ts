@@ -83,7 +83,7 @@ export function createDtsBundleClassModelKnowledgeProvider(
   })
 }
 
-/** Dts Bundle Class Model Knowledge Service 的语义模型。 */
+/** 根据请求的模型名装载声明包及其引用，合并并发刷新后委托知识服务生成指南。 */
 export class DtsBundleClassModelKnowledgeService implements ClassModelKnowledgeProvider {
   private refreshPromise?: Promise<void>
 

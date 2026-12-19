@@ -6,7 +6,7 @@
  */
 import type { SparkDataDisplayProps, SparkNodeProps } from '../../../../shared-types'
 
-/** Tag Type 的语义模型。 */
+/** 标签支持的状态样式，区分成功、普通提示、警告和危险。 */
 export type TagType = 'success' | 'info' | 'warning' | 'danger'
 
 /** RTag Props 的属性契约。 */

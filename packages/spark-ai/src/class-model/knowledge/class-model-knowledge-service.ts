@@ -84,7 +84,7 @@ export type ClassModelMethodGuideInput = Readonly<{
   methodName: string
 }>
 
-/** Class Model Knowledge Provider 的语义模型。 */
+/** 模型知识的查询接口，支持按需刷新及读取模型、属性和方法指南。 */
 export type ClassModelKnowledgeProvider = Readonly<{
   /** 可选刷新钩子，重新加载 surface 或 bundle。 */
   refresh?: (requestedClassName?: string) => Promise<void>
@@ -112,7 +112,7 @@ type KnowledgeBackend =
   | Readonly<{ mode: 'document'; document: ClassModelDocument }>
   | Readonly<{ mode: 'surface'; surface: DtsClassModelSurfaceDocument; rootClassName: string }>
 
-/** Class Model Knowledge Service 的语义模型。 */
+/** 通过选定的知识来源执行模型检索，按模型和成员生成声明与使用说明。 */
 export class ClassModelKnowledgeService implements ClassModelKnowledgeProvider {
   private readonly backend: KnowledgeBackend
 

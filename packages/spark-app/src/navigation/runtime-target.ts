@@ -7,10 +7,10 @@
 import type { NavigationLinkTarget } from '@spark-appworks/spark-utils'
 import type { RuntimeNavigationItem } from './runtime-navigation'
 
-/** Nav Node Route Target Kind 的语义模型。 */
+/** 标明路由目标来自普通页面、外部链接或跨项目引用，供导航解析器区分路径含义。 */
 export type NavNodeRouteTargetKind = 'page' | 'external-link' | 'cross-project-ref'
 
-/** Nav Node Route Target 的语义模型。 */
+/** 已解析为应用内路由的导航目标，保留路径和原导航种类。 */
 export type NavNodeRouteTarget = {
     /** 类型判别字段。 */
 kind: 'route'
@@ -22,7 +22,7 @@ path: string}
 /** 外链打开方式；NavigationLinkTarget 去掉 iframe（iframe 走壳内路由宿主）。 */
 export type NavNodeExternalLinkMode = Exclude<NavigationLinkTarget, 'iframe'>
 
-/** Nav Node External Target 的语义模型。 */
+/** 需要打开外部地址的导航目标，同时声明链接地址和打开方式。 */
 export type NavNodeExternalTarget = {
     /** 类型判别字段。 */
 kind: 'external'
@@ -31,21 +31,21 @@ mode: NavNodeExternalLinkMode
     /** href 字段。 */
 href: string}
 
-/** Nav Node Action Target 的语义模型。 */
+/** 导航触发的已命名命令，交由动作注册表查找执行方。 */
 export type NavNodeActionTarget = {
     /** 类型判别字段。 */
 kind: 'action'
     /** command 字段。 */
 command: string}
 
-/** Nav Node Container Target 的语义模型。 */
+/** 组织下级节点的导航容器，可提供进入容器时使用的重定向地址。 */
 export type NavNodeContainerTarget = {
     /** 类型判别字段。 */
 kind: 'container'
     /** redirect 字段。 */
 redirect?: string}
 
-/** Nav Node Runtime Target 的语义模型。 */
+/** 导航节点解析后的去向，按种类分别交给路由、外链、动作或容器处理。 */
 export type NavNodeRuntimeTarget =
   | NavNodeRouteTarget
   | NavNodeExternalTarget

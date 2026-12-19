@@ -16,7 +16,7 @@ import type {
 // 第 1 节 · 公共 DTO
 // ═══════════════════════════════════════════════════════════════
 
-/** Ai Agent Session Summary 的语义模型。 */
+/** 按会话汇总历史条数、消息和工具调用情况，提供失败次数、调用名称及最近的助手文本。 */
 export type AiAgentSessionSummary = Readonly<{
   /** 会话状态，如 'running' / 'stopped' / 'completed'；sessionRecord 为空时为 null。 */
   status: string | null
@@ -34,7 +34,7 @@ export type AiAgentSessionSummary = Readonly<{
   lastAssistantText: string
 }>
 
-/** Ai Agent Session Transcript Entry 的语义模型。 */
+/** 把消息或函数调用整理成可按顺序回看的会话条目，分别保留消息来源或调用参数、状态与结果。 */
 export type AiAgentSessionTranscriptEntry = Readonly<{
   /** 历史条目的序号，与 session history 中的 seq 对应；解析失败时为 null。 */
   seq: number | null

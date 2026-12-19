@@ -6,7 +6,7 @@
  */
 import type { BaseContainerApi } from '../../support/crud/base-container-api.js'
 
-/** Renderer Detail Api 的语义模型。 */
+/** 详情容器向页面提供的读取接口，可取完整详情或按字段名取单值。 */
 export type RendererDetailApi = BaseContainerApi & {
   /** 读取当前详情行完整数据对象；无当前行时返回空对象 */
   getDetailData(): Record<string, unknown>

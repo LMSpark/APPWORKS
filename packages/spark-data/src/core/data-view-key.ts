@@ -27,7 +27,7 @@ import type {
   DataSource,
 } from '../types'
 
-/** Data Member 的语义模型。 */
+/** 组件可从命名视图读取的成员，涵盖值、行、列、选择、汇总、分页和请求状态。 */
 export enum DataMember {
   /** 原生绑定值：有 dataField 时为字段值，无 dataField 时为选中主键数组；不使用 DataView.value 的字符串序列化。 */
   Value = 'value',
@@ -59,7 +59,7 @@ LoadingError = 'loadingError',
 MutatingError = 'mutatingError',
 }
 
-/** Data View Key Descriptor 的语义模型。 */
+/** 拆解视图键得到的作用域、表名与视图名，保留原键和旧式跨页前缀标记。 */
 export type DataViewKeyDescriptor = {
   /** 完整绑定的数据空间身份；不能用显示名称或目标输入参数代替。 */
   scope?: string
@@ -72,7 +72,7 @@ export type DataViewKeyDescriptor = {
   /** Whether this key uses the cross-page `#scope` prefix. */
   crossPage?: boolean}
 
-/** Data View Member Descriptor 的语义模型。 */
+/** 在已解析的视图键上指定要读取的成员及可选字段，供绑定和诊断使用。 */
 export type DataViewMemberDescriptor = DataViewKeyDescriptor & {
   /** DataView output member. */
     dataMember: DataMember
@@ -88,12 +88,12 @@ dataMember: DataMember | `${DataMember}` | undefined
     /** DataView 成员字段路径。 */
 dataField?: string | undefined}
 
-/** Data View Member Object 的语义模型。 */
+/** 按字符串键读取的对象成员值，字段的实际类型须由消费方收窄。 */
 export type DataViewMemberObject = {
   [key: string]: unknown}
 
 // 这里不再为 JS 基础类型保留导出别名，DataView 标量成员直接在联合类型中内联。
-/** Data View Member Value 的语义模型。 */
+/** 视图成员可能返回的行、列、汇总、标量或运行错误，空值与未取得值分别保留。 */
 export type DataViewMemberValue =
   | DataRow
   | AggregateResultRow
@@ -310,7 +310,7 @@ export function resolveDataViewMember(
   )
 }
 
-/** Data View Member Binding 的语义模型。 */
+/** 一次成功的成员取值，携带解析描述、数据来源和本次读取的值。 */
 export type DataViewMemberBinding = {
     /** 类型判别字段。 */
 kind: 'value'
@@ -343,7 +343,7 @@ export function resolveDataViewMemberBinding(
   }
 }
 
-/** Data View Key Diagnostic Status 的语义模型。 */
+/** 区分视图键有效、键格式不合法以及数据集、表或视图缺失的定位结果。 */
 export type DataViewKeyDiagnosticStatus =
   | 'ok'
   | 'invalid-key'
@@ -364,7 +364,7 @@ descriptor: DataViewKeyDescriptor | null
     /** 用户可读消息。 */
 message: string}
 
-/** Data View Member Diagnostic Status 的语义模型。 */
+/** 在视图定位结果上区分成员错误、当前行或选择为空、字段缺失和成员值不可取。 */
 export type DataViewMemberDiagnosticStatus =
   | DataViewKeyDiagnosticStatus
   | 'invalid-member'
@@ -534,7 +534,7 @@ export function getDataViewIdentity(descriptor: DataViewKeyDescriptor): string {
   return `${descriptor.tableName}.${descriptor.viewId}`
 }
 
-/** Resolved Data View Capabilities 的语义模型。 */
+/** 从绑定上下文解析出的视图及行对象，缺少对应能力时各自返回 null。 */
 export type ResolvedDataViewCapabilities = {
   /** Resolved DataView, or null when unavailable. */
   dataSource: DataView | null

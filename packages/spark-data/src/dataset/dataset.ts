@@ -61,7 +61,7 @@ import { parseRuntimeDataSetPlanFile } from '../runtime-data-set-plan/parser'
 
 const dsLogger = Logger('DataSet')
 
-/** Data Set 的语义模型。 */
+/** 按场景组织数据表、模型关系和命名视图，协调查询级联、变更提交与原批次回执核验。 */
 export class DataSet extends SparkAIModel implements DataSetContract {
 
   // ===== 属性定义 =====

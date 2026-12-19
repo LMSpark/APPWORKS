@@ -65,7 +65,7 @@ export type ActionButtonRuntimeOptions = {
   /** 日志警告 */
   warn: (msg: string) => void}
 
-/** Action Button Runtime 的语义模型。 */
+/** 汇集按钮的内置动作描述、宿主禁用状态和触发入口，供按钮按当前上下文执行动作。 */
 export type ActionButtonRuntime = {
     /** 是否 has Builtin Action。 */
 hasBuiltinAction: ComputedRef<boolean>

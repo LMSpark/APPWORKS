@@ -22,14 +22,14 @@ import type { DataRow } from '../../types'
 import type { DataView } from '../../data-view/data-view'
 import { buildPkSet, pruneInvalidSelections } from '../../core/utils'
 
-/** Emit Rows Changed Fn 的语义模型。 */
+/** 通知视图本地行集合发生变化，并标明是否需要同步更新选择。 */
 type EmitRowsChangedFn = {
   (options?: { selectionChanged?: boolean }): void}
-/** Post Mutation Fn 的语义模型。 */
+/** 本地变更后的通知，按受影响行、全部行或空标记限定后续处理范围。 */
 type PostMutationFn = {
   (affectedRows: DataRow[] | 'all' | null): void}
 
-/** Local Mutation Delegate 的语义模型。 */
+/** 负责视图内的行增删改和查询结果替换，维护行索引并通知当前行、选择及数据变化。 */
 export class LocalMutationDelegate {
     /** 创建 Local Mutation Delegate 实例。 */
 constructor(

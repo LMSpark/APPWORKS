@@ -13,7 +13,7 @@
 import { isRecord } from '@spark-appworks/spark-utils'
 import type { JsonSchema, JsonSchemaObject } from './schema-types'
 
-/** Json Schema Defs 的语义模型。 */
+/** 按引用名索引可展开的 Schema 对象，解引用时用于查找被引用的定义。 */
 export type JsonSchemaDefs = Readonly<Record<string, JsonSchemaObject>>
 
 export function dereferenceJsonSchema(

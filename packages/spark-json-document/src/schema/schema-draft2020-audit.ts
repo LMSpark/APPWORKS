@@ -28,7 +28,7 @@ const REF_ANNOTATION_SIBLINGS = new Set([
   'writeOnly',
 ])
 
-/** Draft2020 Audit Issue 的语义模型。 */
+/** 记录 Draft 2020-12 审计未通过的位置、命中的规则及具体原因，供调用方定位原声明。 */
 export type Draft2020AuditIssue = Readonly<{
   /** 审计问题在 JSON Schema 中的路径，格式为 $.properties.fieldName 等。 */
   path: string

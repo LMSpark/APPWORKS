@@ -7,7 +7,7 @@
 import type { DataRow } from '@spark-appworks/spark-data'
 import type { BaseContainerApi } from '../../support/crud/base-container-api.js'
 
-/** Renderer Virtual Card Api 的语义模型。 */
+/** 虚拟卡片列表暴露已缓存、待加载与可见的页码，以及当前滚动位置和翻页控制。 */
 export type RendererVirtualCardApi = BaseContainerApi & {
   /** 获取当前虚拟卡片列表的全部行数据。 */
   getRows(): DataRow[]

@@ -34,7 +34,7 @@ type ErrorLoggerLike = {
   /** 记录错误消息及可选异常对象，用于过滤同步/应用失败时的非侵入式日志。 */
   error(message: string, error?: unknown): void}
 
-/** Filter Panel Data View 的语义模型。 */
+/** 过滤面板需要的最小视图能力，用于读取字段和已有条件，按视图能力应用过滤或刷新查询。 */
 type FilterPanelDataView = {
   /** 正式DataView禁止独立查询过滤时，自动与手动过滤均不执行。 */
   readonly supportsQueryFiltering?: boolean

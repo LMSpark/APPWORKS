@@ -44,14 +44,14 @@ function mixColor(c1: string, c2: string, weight: number): string {
 
 // ── Preset definitions ──
 
-/** Primary Preset 的语义模型。 */
+/** 可供选择的主色预设，由显示名称和颜色值组成。 */
 export type PrimaryPreset = {
     /** 显示或业务名称。 */
 name: string
     /** color 字段。 */
 color: string}
 
-/** Nav Color Set 的语义模型。 */
+/** 导航区域在一种明暗模式下使用的页头、侧栏和文字配色。 */
 export type NavColorSet = {
     /** header Bg 字段。 */
 headerBg: string
@@ -60,7 +60,7 @@ sidebarBg: string
     /** text Color 字段。 */
 textColor: string}
 
-/** Nav Preset 的语义模型。 */
+/** 一套命名的导航配色，提供预览色及浅色、深色两组实际颜色。 */
 export type NavPreset = {
     /** 显示或业务名称。 */
 name: string
@@ -71,7 +71,7 @@ light: NavColorSet
     /** dark 字段。 */
 dark: NavColorSet}
 
-/** Style Color Set 的语义模型。 */
+/** 界面在一种明暗模式下使用的背景、文字、边框、控件状态及阴影等样式值。 */
 export type StyleColorSet = {
     /** bg 字段。 */
 bg: string
@@ -120,7 +120,7 @@ scrollbarThumb: string
     /** scrollbar Thumb Hover 字段。 */
 scrollbarThumbHover: string}
 
-/** Style Preset 的语义模型。 */
+/** 一套完整的风格预设，将主色和导航方案与两种明暗模式的界面样式关联。 */
 export type StylePreset = {
     /** 显示或业务名称。 */
 name: string

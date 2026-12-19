@@ -6,7 +6,7 @@
  */
 import type { SparkButtonOptionFieldProps, SparkNodeProps } from '../../../../shared-types'
 
-/** Checkbox Group Multi Value 的语义模型。 */
+/** 复选框组选中值的数组，每项保留原始字符串、数值或布尔类型。 */
 export type CheckboxGroupMultiValue = Array<string | number | boolean>
 
 /** RCheckbox Group Props 的属性契约。 */

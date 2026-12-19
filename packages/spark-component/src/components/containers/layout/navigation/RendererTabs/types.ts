@@ -4,7 +4,7 @@
  * 边界：只提供 container/layout-container 的类型层语义，不创建组件实例、不执行 IO，也不承载具体 UI 渲染。
  * AI用途：需要判断 renderer tabs 的状态结构、事件参数或 zero-code API 形状时，用本模块作为类型入口。
  */
-/** Renderer Tabs Api 的语义模型。 */
+/** 选项卡容器提供当前页签的读取和切换，以及已登记页签的名称与数量。 */
 export type RendererTabsApi = {
   /** 获取当前激活标签页的 name；无激活时返回 undefined。 */
   getActiveTab(): string | number | undefined

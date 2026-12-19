@@ -7,7 +7,7 @@
 import type { JsonSchemaObject } from '@spark-appworks/spark-json-document'
 import { CLASS_MODEL_TOOL_NAMES, type ClassModelToolName } from './tool-names'
 
-/** Class Model Tool Spec 的语义模型。 */
+/** 模型运行时向调用方公布的函数工具名称、用途和参数约束。 */
 export type ClassModelToolSpec = Readonly<{
   /** 工具类型，固定为 'function'，对齐 OpenAI function calling 协议。 */
   type: 'function'

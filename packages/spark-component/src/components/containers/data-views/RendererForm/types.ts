@@ -7,7 +7,7 @@
 import type { InjectionKey } from 'vue'
 import type { BaseContainerApi } from '../../support/crud/base-container-api.js'
 
-/** Renderer Form Api 的语义模型。 */
+/** 表单容器对外提供字段读写、表单取值、校验、重置和清除校验结果的操作。 */
 export type RendererFormApi = BaseContainerApi & {
   /** 获取表单可编辑数据模型（与 el-form :model 绑定的 shallowReactive 对象，同一引用）。 */
   getFormData(): Record<string, unknown>

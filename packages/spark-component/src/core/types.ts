@@ -76,7 +76,7 @@ optionValueField?: string
 // 注册表接口
 // ============================================================================
 
-/** Component Registry 的语义模型。 */
+/** 按组件类型与版本登记和查找组件，支持存在性检查、枚举及注销。 */
 export type ComponentRegistry = {
   /** 注册一个或多个组件定义到注册表。 */
   register(...args: ComponentRegistrationArgs): void
@@ -102,7 +102,7 @@ export type ComponentRegistrationInput = Readonly<{
   options?: { silent?: boolean; pinnedOnly?: boolean } | undefined
 }>
 
-/** Component Registration Args 的语义模型。 */
+/** 组件登记的两种调用形态，接受完整登记对象或按顺序传入类型、组件与可选元数据。 */
 export type ComponentRegistrationArgs =
   | readonly [input: ComponentRegistrationInput]
   | readonly [

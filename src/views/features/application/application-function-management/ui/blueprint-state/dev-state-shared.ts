@@ -35,7 +35,7 @@ export const BLUEPRINT_OPTION_SCENARIO_IDS: readonly string[] = [
   BLUEPRINT_DIMENSION_LEDGER_SCENARIO_ID,
 ]
 
-/** Status Message 的语义模型。 */
+/** 蓝图工作区向用户展示的一条带类型和时间的操作反馈。 */
 export type StatusMessage = {
   /** 展示文本。 */
   text: string

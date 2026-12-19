@@ -17,7 +17,7 @@ import { isRecord } from '../internal/guards.js'
 import { HttpClientBase, DEFAULT_TIMEOUT } from './HttpClientBase'
 import type { RequestConfig, Method, HttpResponse, RequestError } from './types'
 
-/** Request 的语义模型。 */
+/** 用 Axios 承接公共 HTTP 客户端的发送步骤，把一次请求配置转换为带状态和响应体的统一响应。 */
 export class Request extends HttpClientBase {
   private ax: AxiosInstance
 

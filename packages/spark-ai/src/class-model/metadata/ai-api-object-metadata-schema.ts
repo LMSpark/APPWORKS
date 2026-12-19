@@ -7,7 +7,7 @@
 
 import type { JsonSchema, JsonSchemaObject, JsonValue } from '@spark-appworks/spark-json-document'
 
-/** Ai Api Action Failure Mode 的语义模型。 */
+/** 描述动作可能失败的条件、错误码和调用方可采取的修正方法。 */
 export type AiApiActionFailureMode = Readonly<{
   /** 错误码（LLM 可见，用于识别失败类型）。 */
   code: string
@@ -17,7 +17,7 @@ export type AiApiActionFailureMode = Readonly<{
   fix: string
 }>
 
-/** Ai Api Action Example 的语义模型。 */
+/** 动作的正向用例，可将用户意图与参数或具体调用配对展示。 */
 export type AiApiActionExample = Readonly<{
   /** 用户输入示例，可用于判断触发条件。 */
   user?: string
@@ -29,7 +29,7 @@ export type AiApiActionExample = Readonly<{
   call?: JsonValue
 }>
 
-/** Ai Api Action Anti Example 的语义模型。 */
+/** 说明某组动作参数为何不适用，可同时保留对应的用户表达。 */
 export type AiApiActionAntiExample = Readonly<{
   /** 用户输入或场景示例。 */
   user?: string

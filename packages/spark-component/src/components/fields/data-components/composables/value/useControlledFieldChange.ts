@@ -6,11 +6,11 @@
  */
 import { useEventDefaults } from '../../../../containers/support/index.js'
 
-/** Field Value Update Emitter 的语义模型。 */
+/** 向父组件发出字段模型更新的函数，携带约定类型的新值。 */
 export type FieldValueUpdateEmitter<TValue> = {
   (event: 'update:modelValue', value: TValue): void}
 
-/** Field Value Update Emits 的语义模型。 */
+/** 字段组件声明的模型更新事件及单个值参数，供 Vue 校验事件签名。 */
 export type FieldValueUpdateEmits<TValue> = {
     /** update:model Value 字段。 */
 'update:modelValue': [value: TValue]}

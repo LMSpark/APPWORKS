@@ -12,7 +12,7 @@ export type AiToolApprovalCardProps = Readonly<{
   request: ToolApprovalDisplayItem
 }>
 
-/** Ai Tool Approval Card Emits 的语义模型。 */
+/** 审批卡向宿主报告允许、拒绝或中止的事件参数，按请求 ID 关联本次操作，拒绝时附原因。 */
 export type AiToolApprovalCardEmits = Readonly<{
   /** 用户批准执行该工具调用；参数为工具调用的唯一标识。 */
   allow: [id: string]

@@ -27,7 +27,7 @@ import {
 
 export type { FieldOption } from './option-normalization.js'
 
-/** Field Transfer Option 的语义模型。 */
+/** 穿梭框使用的候选项，以字符串或数值键识别，附文案与可选禁用标记。 */
 export type FieldTransferOption = {
     /** 定位键。 */
 key: string | number
@@ -63,7 +63,7 @@ type FieldOptionProps = FieldComposableProps<Pick<
   valuePath?: Array<string | number>
 }
 
-/** Use Field Options Return 的语义模型。 */
+/** 提供响应式候选树、平铺项和穿梭框数据，并支持值规整、文案查找与错误读取。 */
 type UseFieldOptionsReturn = {
     /** 调用配置项。 */
 options: ComputedRef<FieldOption[]>

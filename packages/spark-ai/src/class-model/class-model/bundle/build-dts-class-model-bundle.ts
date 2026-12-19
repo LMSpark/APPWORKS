@@ -39,7 +39,7 @@ import { projectDtsSourceFileProjection } from '../declaration/project-from-decl
 import { attachModelJsonSchemas } from '../schema/class-model-to-json-schema'
 import { ClassModelDeclarationSchema } from '../schema/class-model-declaration-schema'
 
-/** Build Dts Class Model Bundle Progress Phase 的语义模型。 */
+/** 声明包构建的进度阶段，从读取和投影源文件到写入缺口报告、清单及完成通知。 */
 export type BuildDtsClassModelBundleProgressPhase =
   | 'read-files'
   | 'project-file'
@@ -47,7 +47,7 @@ export type BuildDtsClassModelBundleProgressPhase =
   | 'write-manifest'
   | 'done'
 
-/** Build Dts Class Model Bundle Progress 的语义模型。 */
+/** 一次声明包构建进度通知，按阶段附当前文件、已处理数和总数。 */
 export type BuildDtsClassModelBundleProgress = Readonly<{
   /** 当前 bundle 构建阶段。 */
   phase: BuildDtsClassModelBundleProgressPhase
@@ -500,7 +500,7 @@ function collectSemanticGaps(projection: DtsFileProjectionDocument): readonly Dt
     gaps.push(createModuleSemanticGap(projection.module))
   }
   for (const model of Object.values(projection.models)) {
-    if (isMissingJsDoc(model.jsdoc)) {
+    if (isMissingJsDoc(model.jsdoc) || repeatsModelLabel(model.jsdoc)) {
       gaps.push(createSemanticGap({ kind: 'model', model, provenance: model.provenance }))
     }
     const constructorMeta = model.declarationKind === 'class' ? model.classDecl.constructorMeta : undefined
@@ -564,7 +564,7 @@ function createSemanticGap(command: CreateSemanticGapCommand): DtsClassModelSema
     kind,
     className: model.name,
     ...(memberName === undefined ? {} : { memberName }),
-    reason: 'missing-jsdoc',
+    reason: kind === 'model' && repeatsModelLabel(model.jsdoc) ? 'weak-model-jsdoc' : 'missing-jsdoc',
     chainBreak: describeSemanticGapChainBreak(kind, model, memberName),
     fixHint: `在 ${sourceFile} 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。`,
     declarationFile,
@@ -581,6 +581,12 @@ function createSemanticGap(command: CreateSemanticGapCommand): DtsClassModelSema
 
 function isMissingJsDoc(jsdoc: string): boolean {
   return jsdoc.trim().length === 0
+}
+
+/** 只识别已核实的空泛模板。成员标签不能充当模型说明，带有用途的正文保留。 */
+function repeatsModelLabel(jsdoc: string): boolean {
+  const summary = jsdoc.split(/^\s*@/mu, 1)[0]?.trim() ?? ''
+  return /^[A-Za-z_$][A-Za-z0-9_$ ]* 的语义模型。$/u.test(summary)
 }
 
 function isWeakModuleJsDoc(jsdoc: string): boolean {
@@ -621,6 +627,7 @@ function describeSemanticGapChainBreak(
   memberName: string | undefined,
 ): string {
   if (kind === 'model') {
+    if (repeatsModelLabel(model.jsdoc)) return `${model.name} 的说明只重复名称，请在首次声明补充用途与输入输出约束。`
     return `${model.name} 的模型语义链在首次声明处断开：声明没有 JSDoc。`
   }
   if (kind === 'constructor') {

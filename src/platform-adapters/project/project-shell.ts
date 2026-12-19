@@ -37,7 +37,7 @@ function matchesCommittedPage(route: RouteLocationNormalizedLoaded, projectId: s
 
 // --- project-workspace ---
 
-/** Project Workspace Scope 的语义模型。 */
+/** 应用壳按项目 ID 定位当前工作区所用的范围，供项目切换与已提交的蓝图读取使用。 */
 export type ProjectWorkspaceScope = {
   /** 应用 ID，标识 ProjectWorkspace 绑定的应用；未提供时回退到用户当前应用或 homepage。 */
   projectId: string
@@ -113,7 +113,7 @@ export function resetAppProjectWorkspace(): void {
 
 // --- navigation-sync ---
 
-/** Shell Nav Root Listener 的语义模型。 */
+/** 接收应用壳当前运行导航树的回调，清除导航时接收 null。 */
 export type ShellNavRootListener = (navData: RuntimeNavigation | null) => void
 
 let shellNavRootListener: ShellNavRootListener | null = null

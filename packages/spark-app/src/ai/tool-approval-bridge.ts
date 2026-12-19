@@ -10,7 +10,7 @@ import type {
 } from '@spark-appworks/spark-ai/agent'
 import type { JsonParams } from '@spark-appworks/spark-json-document'
 
-/** Ai Tool Approval Request 的语义模型。 */
+/** 一笔待人工决定的工具调用，按请求 ID 关联模块、实例、工具名称、原参数与请求时间。 */
 export type AiToolApprovalRequest = Readonly<{
   /** 审批请求唯一标识。 */
   id: string
@@ -28,16 +28,16 @@ export type AiToolApprovalRequest = Readonly<{
   requestedAt: number
 }>
 
-/** Ai Tool Approval Bridge Snapshot 的语义模型。 */
+/** 提供当前仍待人工处理的请求列表，供订阅方更新审批界面。 */
 export type AiToolApprovalBridgeSnapshot = Readonly<{
   /** 当前待审批请求列表。 */
   pending: readonly AiToolApprovalRequest[]
 }>
 
-/** Ai Tool Approval Bridge Listener 的语义模型。 */
+/** 待处理工具请求发生变化时接收最新审批快照的回调。 */
 export type AiToolApprovalBridgeListener = (snapshot: AiToolApprovalBridgeSnapshot) => void
 
-/** Ai Tool Approval Request Id Factory 的语义模型。 */
+/** 根据执行前的调用上下文和序号生成审批请求 ID，供异步决定匹配原调用。 */
 export type AiToolApprovalRequestIdFactory = Readonly<{
   /** 为 tool call 审批请求生成唯一 id。 */
   createId(options: AiAgentBeforeFunctionCallOptions, sequence: number): string
@@ -58,7 +58,7 @@ type PendingToolApproval = Readonly<{
 
 const DEFAULT_ABORT_REASON = '审批已取消。'
 
-/** Ai Tool Approval Bridge 的语义模型。 */
+/** 在工具执行前挂起需要审批的调用，维护待处理列表，并按请求 ID 接收决定或取消等待。 */
 export class AiToolApprovalBridge {
   private readonly pending = new Map<string, PendingToolApproval>()
   private readonly listeners = new Set<AiToolApprovalBridgeListener>()

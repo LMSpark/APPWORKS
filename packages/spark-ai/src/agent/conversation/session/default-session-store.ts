@@ -46,7 +46,7 @@ type MutableSession = {
 // 第 2 节 · DefaultAiAgentSessionStore class
 // ═══════════════════════════════════════════════════════════════
 
-/** Default Ai Agent Session Store 的语义模型。 */
+/** 在内存中管理会话的启动与停止，并按会话记录消息和函数调用历史。 */
 export class DefaultAiAgentSessionStore extends AiAgentSessionStore {
   /** key → MutableSession */
   private readonly sessions = new Map<string, MutableSession>()

@@ -14,14 +14,14 @@ export function toSortDirection(order: ElementPlusTableSortOrder): SortDirection
   return order === 'ascending' ? 'asc' : 'desc'
 }
 
-/** Renderer Tree Path 的语义模型。 */
+/** 树表定位节点所需的有序键路径，可附带沿途已解析的节点行。 */
 export type RendererTreePath = {
     /** path Ids 字段。 */
 pathIds: Array<string | number>
     /** path Nodes 字段。 */
 pathNodes?: DataRow[]}
 
-/** Renderer Table Api 的语义模型。 */
+/** 表格容器对外提供查询、行值与选择读取、树路径加载和节点操作，实际数据来自所绑定的视图。 */
 export type RendererTableApi = BaseContainerApi & {
   /** 列表组件的原生选择值数组，直接消费绑定DataView；单选也返回数组，空选择为[]。不使用当前行或返回显示文本，不序列化成字符串。 */
   getValue(): Array<string | number | boolean>

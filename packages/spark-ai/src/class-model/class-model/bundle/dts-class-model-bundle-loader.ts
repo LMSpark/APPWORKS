@@ -56,7 +56,7 @@ export type DtsClassModelComponentQuery = Readonly<{
   directory?: string
 }>
 
-/** Dts Class Model Bundle Loader 的语义模型。 */
+/** 按清单加载模型分片和可达引用，管理重载代次与缓存，防止旧请求替换新目录。 */
 export class DtsClassModelBundleLoader {
   private generation = 0
   private manifestPromise: Promise<DtsClassModelBundleManifest> | undefined

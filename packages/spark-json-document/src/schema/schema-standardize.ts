@@ -49,10 +49,10 @@ const SCHEMA_KEY_ORDER = [
   '$defs',
 ] as const
 
-/** Standard Json Schema 的语义模型。 */
+/** 标准化后的完整约束，保留布尔模式和对象模式，false 表示不允许任何值。 */
 export type StandardJsonSchema = boolean | StandardJsonSchemaObject
 
-/** Standard Json Schema Object 的语义模型。 */
+/** 按关键字组织的对象模式，可声明引用、类型和组合约束，保留未专门建模的扩展关键字。 */
 export type StandardJsonSchemaObject = {
   [keyword: string]: unknown
     /** $schema 字段。 */

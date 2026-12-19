@@ -430,7 +430,7 @@ export const BUILTIN_ACTION_META = {
   'host-command': { label: '执行' },
 } satisfies Record<string, BuiltinActionMeta>
 
-/** Builtin Action Name 的语义模型。 */
+/** 从内置动作元数据表提取的合法动作名，供声明式配置引用。 */
 export type BuiltinActionName = keyof typeof BUILTIN_ACTION_META
 
 /** 判断字符串是否为已注册的内置动作名（BuiltinActionName 类型守卫）。 */

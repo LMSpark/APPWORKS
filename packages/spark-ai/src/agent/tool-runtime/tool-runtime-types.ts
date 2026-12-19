@@ -6,11 +6,11 @@
  */
 import type { JsonParams, JsonSchemaObject, JsonValue } from '@spark-appworks/spark-json-document'
 
-/** Ai Agent Tool Check Level 的语义模型。 */
+/** 工具检查结果的严重程度，区分错误、警告和提示。 */
 export type AiAgentToolCheckLevel = 'error' | 'warn' | 'info'
 
 /**
- * Ai Agent Tool Check 的语义模型。
+ * 携带级别、分类码、消息和可选修正建议的工具检查结果。
  * @property level 区分工具检查结果的严重程度。
  * @property code 供调用方识别具体问题的分类码。
  * @property message 说明校验失败原因或待处理事项。
@@ -117,7 +117,7 @@ public static passthroughFailure(result: AiAgentToolResult<unknown>): AiAgentToo
   }
 }
 
-/** Ai Agent Tool Spec 的语义模型。 */
+/** 提交给模型的函数工具定义，包括调用名称、用途、参数 Schema 和可选严格模式。 */
 export type AiAgentToolSpec = Readonly<{
   /** OpenAI function tool 类型标识，固定为 'function'。 */
   type: 'function'
@@ -140,13 +140,13 @@ export type AiAgentRuntimeHostContext = Readonly<{
   instanceId: string
 }>
 
-/** Ai Agent Tool Runtime Knowledge Projection 的语义模型。 */
+/** 供提示词组装使用的工具知识快照。 */
 export type AiAgentToolRuntimeKnowledgeProjection = Readonly<{
   /** 注入 LLM system prompt 的知识快照文本。 */
   promptSnapshot: string
 }>
 
-/** Ai Agent Tool Runtime Inspect Finding 的语义模型。 */
+/** 运行时自检发现的一项问题，附级别、分类码、说明及可选修正方法。 */
 export type AiAgentToolRuntimeInspectFinding = Readonly<{
   /** 发现项等级：error / warn / info。 */
   level: 'error' | 'warn' | 'info'
@@ -158,7 +158,7 @@ export type AiAgentToolRuntimeInspectFinding = Readonly<{
   fix?: string
 }>
 
-/** Ai Agent Tool Runtime Inspect Report 的语义模型。 */
+/** 汇总工具运行时的根类型、模块数和检查结果，给出整体可用状态。 */
 export type AiAgentToolRuntimeInspectReport = Readonly<{
   /** 自检总体状态：ok / warning / error。 */
   status: 'ok' | 'warning' | 'error'
@@ -170,7 +170,7 @@ export type AiAgentToolRuntimeInspectReport = Readonly<{
   findings: readonly AiAgentToolRuntimeInspectFinding[]
 }>
 
-/** Ai Agent Tool Runtime 的语义模型。 */
+/** 宿主接入工具的运行合同，负责提供工具清单、执行调用、投影提示知识及报告自检结果。 */
 export type AiAgentToolRuntime = Readonly<{
   /** 返回当前可用的 OpenAI function tool 规格列表。 */
   getTools(): readonly AiAgentToolSpec[]

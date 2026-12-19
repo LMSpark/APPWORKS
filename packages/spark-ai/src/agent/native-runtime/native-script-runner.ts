@@ -20,7 +20,7 @@ import { executeModuleScript } from './native-script-sandbox'
 import { createAiApiScriptContext } from './native-script-context'
 import { createNativePathContext } from './native-runtime-shared'
 
-/** Ai Native Runtime Schema Defs 的语义模型。 */
+/** 按定义名组织原生运行时的共享 Schema，供校验动作参数时解析引用。 */
 export type AiNativeRuntimeSchemaDefs = Readonly<Record<string, JsonSchema>>
 
 /** Ai Native Script Context Command 的命令参数。 */

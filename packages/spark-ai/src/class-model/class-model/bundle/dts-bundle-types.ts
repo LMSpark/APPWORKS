@@ -17,7 +17,7 @@ export const DTS_FILE_PROJECTION_VERSION = 3 as const
 export const DTS_CLASS_MODEL_BUNDLE_PROTOCOL = 'spark-appworks.dts-class-model.bundle' as const
 export const DTS_CLASS_MODEL_BUNDLE_VERSION = 2 as const
 
-/** Dts File Projection Document 的语义模型。 */
+/** 单份声明文件的投影结果，用源路径关联模块说明、符号和模型，记录生成版本及时间。 */
 export type DtsFileProjectionDocument = Readonly<{
   /** per-file 投影协议版本；与 bundle manifest 的 schemaVersion 独立演进。 */
   schemaVersion: typeof DTS_FILE_PROJECTION_VERSION
@@ -85,7 +85,7 @@ export type DtsFileModuleSemanticMeta = Readonly<{
   componentDirectory?: string
 }>
 
-/** Dts Class Model Bundle File Entry 的语义模型。 */
+/** 清单中每份源文件对应的分片路径、内容摘要和模块说明，供加载器定位与校验。 */
 export type DtsClassModelBundleFileEntry = Readonly<{
   /** 分片按 JSON.parse 后的属性顺序以 JSON.stringify 紧凑编码，取 UTF-8 的小写 SHA-256。 */
   sha256: string
@@ -95,7 +95,7 @@ export type DtsClassModelBundleFileEntry = Readonly<{
   module: DtsFileModuleSemanticMeta
 }>
 
-/** Dts Class Model Bundle Class Entry 的语义模型。 */
+/** 从模型名称定位其声明源路径和所属 JSON 分片的索引项。 */
 export type DtsClassModelBundleClassEntry = Readonly<{
   /** 声明所在 shard 的 emit `.d.ts` 仓库相对路径；classIndex 的主键之一。 */
   sourcePath: string
@@ -131,7 +131,7 @@ export type DtsClassModelBundleComponentIndex = Readonly<{
   byDirectory: Readonly<Record<string, readonly string[]>>
 }>
 
-/** Dts Class Model Bundle Manifest 的语义模型。 */
+/** 标明声明包版本和协议，汇集文件清单、模型与组件索引及同名冲突记录。 */
 export type DtsClassModelBundleManifest = Readonly<{
   /** bundle 协议版本；loader 据此判断是否需要迁移或拒绝不兼容 manifest。 */
   schemaVersion: typeof DTS_CLASS_MODEL_BUNDLE_VERSION
@@ -159,7 +159,7 @@ export type DtsClassModelDuplicateRecord = Readonly<{
   skippedFile: string
 }>
 
-/** Dts Class Model Semantic Gap Kind 的语义模型。 */
+/** 标记说明缺口出现在模块、模型、构造器、属性或方法中的哪一层。 */
 export type DtsClassModelSemanticGapKind =
   | 'module'
   | 'model'
@@ -167,7 +167,7 @@ export type DtsClassModelSemanticGapKind =
   | 'attribute'
   | 'method'
 
-/** Dts Class Model Semantic Gap 的语义模型。 */
+/** 一条说明缺口的来源、成员定位和中断原因，可附修正提示及组件归属。 */
 export type DtsClassModelSemanticGap = Readonly<{
   /** 缺口层级：module = 模块 JSDoc，model = 类型声明，constructor/attribute/method = 成员级。 */
   kind: DtsClassModelSemanticGapKind
@@ -177,8 +177,8 @@ export type DtsClassModelSemanticGap = Readonly<{
   moduleName?: string
   /** 成员级缺口时的属性/方法/constructor 名；module 和 model 级缺口时为 undefined。 */
   memberName?: string
-  /** 缺口原因：missing-jsdoc = 无注释，inferred-module-jsdoc = 路径推导，weak-module-jsdoc = 注释过弱。 */
-  reason: 'missing-jsdoc' | 'inferred-module-jsdoc' | 'weak-module-jsdoc'
+  /** 区分缺少说明、根据路径推导、模块说明过弱和模型正文仅重复名称。 */
+  reason: 'missing-jsdoc' | 'inferred-module-jsdoc' | 'weak-module-jsdoc' | 'weak-model-jsdoc'
   /** 人类可读的语义链断点描述；说明哪一环缺少 JSDoc 或语义不足。 */
   chainBreak: string
   /** 修复指引：指向应补 JSDoc 的源文件路径和后续 generate 命令。 */
@@ -203,7 +203,7 @@ export type DtsClassModelSemanticGap = Readonly<{
   declarationKind?: NonNullable<SourceProvenanceMeta['declarationKind']>
 }>
 
-/** Dts Class Model Semantic Gap Report 的语义模型。 */
+/** 生成结束时汇总各类说明缺口的总数、判定说明和逐条定位信息。 */
 export type DtsClassModelSemanticGapReport = Readonly<{
   /** gaps 数组长度；与 manifest 构建或 audit 扫描结果一致。 */
   gapCount: number

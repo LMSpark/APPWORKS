@@ -4,7 +4,7 @@
  * 边界：只提供 container/layout-container 的类型层语义，不创建组件实例、不执行 IO，也不承载具体 UI 渲染。
  * AI用途：需要判断 renderer section 的状态结构、事件参数或 zero-code API 形状时，用本模块作为类型入口。
  */
-/** Renderer Section Api 的语义模型。 */
+/** 区块容器提供自身收起状态的读取、设置与切换。 */
 export type RendererSectionApi = {
   /** 查询当前折叠状态；返回 true 表示 section 内容已收起。 */
   isCollapsed(): boolean

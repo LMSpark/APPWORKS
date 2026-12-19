@@ -73,12 +73,12 @@ export type EventDefaultDeclaration<TArgs extends readonly unknown[] = readonly 
 export type EventArgsMap = {
   [eventName: string]: readonly unknown[]}
 
-/** Event Default Declarations 的语义模型。 */
+/** 按组件事件名关联对应默认处理声明，保留各事件独立的参数约束。 */
 export type EventDefaultDeclarations<TEvents extends EventArgsMap> = Readonly<{
   [TName in keyof TEvents]: EventDefaultDeclaration<NoInfer<TEvents[TName]>>
 }>
 
-/** Event Dispatcher 的语义模型。 */
+/** 按声明的事件名及参数异步派发组件事件，完成后返回本次交互的取消状态。 */
 export type EventDispatcher<TEvents extends EventArgsMap = Record<string, readonly unknown[]>> = {
   <TName extends Extract<keyof TEvents, string>>(eventName: TName, ...args: TEvents[TName]): Promise<InteractionControl>}
 

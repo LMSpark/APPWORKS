@@ -6,7 +6,7 @@
  */
 import type { SparkNodeProps, SparkRangeTemporalFieldProps } from '../../../../shared-types'
 
-/** Date Picker Type 的语义模型。 */
+/** 日期选择器支持的取值粒度与单值、多值和范围模式。 */
 export type DatePickerType =
   | 'year' | 'month' | 'date' | 'dates' | 'datetime'
   | 'week' | 'datetimerange' | 'daterange' | 'monthrange' | 'yearrange'

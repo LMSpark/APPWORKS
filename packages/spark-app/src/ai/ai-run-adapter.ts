@@ -50,15 +50,15 @@ export const noopTraceSink: AiRunTraceSink = Object.freeze({
   reset: () => undefined,
 })
 
-/** Ai Run Error Formatter 的语义模型。 */
+/** 将一次 AI 运行抛出的未知错误转换为界面可显示的文本。 */
 export type AiRunErrorFormatter = (error: unknown) => string
-/** Ai Run Before Function Call 的语义模型。 */
+/** 工具执行前接收本次调用上下文，同步或异步返回是否继续执行的指令。 */
 export type AiRunBeforeFunctionCall = (
   options: SparkAgent.AiAgentBeforeFunctionCallOptions,
 ) => SparkAgent.AiAgentBeforeFunctionCallDirective | Promise<SparkAgent.AiAgentBeforeFunctionCallDirective>
 /** Ai Run Abort Handler 的回调函数契约。 */
 export type AiRunAbortHandler = (reason: string) => void
-/** Ai Run Adapter Run Status 的语义模型。 */
+/** 区分适配器结束运行时的正常完成与主动中止。 */
 export type AiRunAdapterRunStatus = 'completed' | 'aborted'
 
 /** AI 运行宿主接口：封装 AiAgentHost.run() 调用，便于 adapter 在不依赖具体 Host 实现的情况下发起 run */

@@ -8,7 +8,7 @@ import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import { isRecord } from '@spark-appworks/spark-utils'
 import type { DataSetMetadata, TableMetadata, TableModelBinding, ViewMetadata } from './types'
 
-/** Table Metadata Like 的语义模型。 */
+/** 导入表元数据时允许暂缺表名的输入形态，由装配上下文确定目标表。 */
 type TableMetadataLike = Omit<TableMetadata, 'tableName'> & {
     /** 数据表名。 */
 tableName?: string}

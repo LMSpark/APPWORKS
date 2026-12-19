@@ -6,7 +6,7 @@
  */
 import type { SparkFieldSemanticProps, SparkNodeProps } from '../../../../shared-types'
 
-/** Fetch Suggestions Callback 的语义模型。 */
+/** 自动完成字段取得候选记录后调用的回调，按数组一次交付当前建议项。 */
 export type FetchSuggestionsCallback = {
   (suggestions: Array<Record<string, unknown>>): void}
 

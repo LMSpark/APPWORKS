@@ -6,9 +6,9 @@
  */
 import type { SparkHierarchicalOptionFieldProps, SparkNodeProps } from '../../../../shared-types'
 
-/** Cascader Path 的语义模型。 */
+/** 级联选择中的一条节点值路径，各级保留原值类型和从父到子的顺序。 */
 export type CascaderPath = Array<string | number | boolean>
-/** Cascader Value 的语义模型。 */
+/** 级联字段的绑定值，单选为一条路径，多选为多条路径的数组。 */
 export type CascaderValue = CascaderPath | CascaderPath[]
 
 /** RCascader Props 的属性契约。 */

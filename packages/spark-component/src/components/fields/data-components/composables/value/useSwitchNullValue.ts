@@ -9,7 +9,7 @@ import type { DataRow } from '@spark-appworks/spark-data'
 import type { ValueRef } from '../../../../shared-types.js'
 import { isDataViewEditingSource } from '../../../context/dataViewEditing'
 
-/** Bound Boolean Column 的语义模型。 */
+/** 布尔字段从绑定列读取的类型和可空信息，用于判断能否表达未设置状态。 */
 type BoundBooleanColumn = {
     /** 类型标识。 */
 type: string

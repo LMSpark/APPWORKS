@@ -18,7 +18,7 @@ import type { SparkOptionValueMode } from '../shared-types'
 import { emitFieldValueUpdate } from './data-components/composables/value/useControlledFieldChange'
 import FieldEntityPicker from './data-components/picker/FieldEntityPicker/FieldEntityPicker.vue'
 
-/** Picker Preset Defaults 的语义模型。 */
+/** 选择器预设提供的占位文字、编辑和只读按钮文案及实体名称。 */
 type PickerPresetDefaults = {
     /** 占位提示文本。 */
 placeholder: string

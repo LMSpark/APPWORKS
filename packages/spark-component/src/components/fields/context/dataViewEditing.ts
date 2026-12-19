@@ -7,7 +7,7 @@
 import { DataView, type DataFieldMemberFormat, type DataFieldMemberPath, type DataRow } from '@spark-appworks/spark-data'
 import { isRecord } from '@spark-appworks/spark-utils'
 
-/** Data View Editing Event Name 的语义模型。 */
+/** 字段绑定需要监听的视图事件，包括编辑、数据行、当前行、选择变化和清空。 */
 export type DataViewEditingEventName =
   | 'editingFieldChanged'
   | 'editingChanged'
@@ -16,7 +16,7 @@ export type DataViewEditingEventName =
   | 'selectedRowsChanged'
   | 'cleared'
 
-/** Data View Editing Events 的语义模型。 */
+/** 字段组件订阅与解除订阅视图编辑事件时使用的成对接口。 */
 export type DataViewEditingEvents = {
   /** 订阅 DataView 编辑态事件。 */
   on(eventName: DataViewEditingEventName, handler: () => void): void
@@ -24,7 +24,7 @@ export type DataViewEditingEvents = {
   off(eventName: DataViewEditingEventName, handler: () => void): void
 }
 
-/** Data View Editing Source 的语义模型。 */
+/** 字段编辑所需的视图能力，按行键读取草稿、写入字段并监听变化。 */
 export type DataViewEditingSource = {
   /** 从行数据中提取主键值。 */
   getPkKey(row: DataRow): string | number | undefined

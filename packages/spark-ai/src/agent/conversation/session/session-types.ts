@@ -62,13 +62,13 @@ export type AiAgentFunctionCallResult<TData> = Readonly<{
 // 第 2 节 · 会话状态与条目基础类型
 // ═══════════════════════════════════════════════════════════════
 
-/** Ai Agent Session Status 的语义模型。 */
+/** 标识会话处于已启动或已停止状态，供会话存储和宿主检查生命周期。 */
 export type AiAgentSessionStatus = 'Started' | 'Stopped'
-/** Ai Agent Message Role 的语义模型。 */
+/** 消息在对话中承担的系统、用户或助手角色。 */
 export type AiAgentMessageRole = 'system' | 'user' | 'assistant'
-/** Ai Agent Message Source 的语义模型。 */
+/** 标明消息来自系统、用户界面还是模型，便于追溯同一对话角色的不同输入来源。 */
 export type AiAgentMessageSource = 'system' | 'ui' | 'llm'
-/** Ai Agent Function Call History Status 的语义模型。 */
+/** 函数调用在会话历史中的请求、完成或失败状态。 */
 export type AiAgentFunctionCallHistoryStatus = 'requested' | 'completed' | 'failed'
 
 /** 历史条目公共字段：会话定位、序号与时间戳。 */

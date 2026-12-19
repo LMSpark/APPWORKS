@@ -64,7 +64,7 @@ export type PluginInstance = {
   /** 加载器信息 */
   loader: PluginLoader}
 
-/** Plugin Registry 的语义模型。 */
+/** 按插件 ID 管理应用壳的加载器，支持批量登记、查询、注销和统计。 */
 export class PluginRegistry {
   private readonly loaders = new Map<string, PluginLoader>()
 

@@ -7,7 +7,7 @@
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 
-/** Field Action Mode 的语义模型。 */
+/** 字段动作可用的两种交互模式，分别对应允许编辑和只读查看。 */
 export type FieldActionMode = 'editable' | 'readonly'
 
 /** Use Field Action Mode Options 的调用配置。 */
@@ -15,7 +15,7 @@ type UseFieldActionModeOptions = {
     /** 是否 is Editable。 */
 isEditable: ComputedRef<boolean>}
 
-/** Use Field Action Mode Return 的语义模型。 */
+/** 返回随字段状态更新的动作模式，并提供按模式选取编辑或查看配置的函数。 */
 type UseFieldActionModeReturn = {
     /** action Mode 字段。 */
 actionMode: ComputedRef<FieldActionMode>

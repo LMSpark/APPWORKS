@@ -8,7 +8,7 @@ import type { RendererTabsApi } from './types'
 import type { ValueRef } from '../../../../shared-types.js'
 import type { SparkNode } from '@spark-appworks/spark-data'
 
-/** Tabs Emit 的语义模型。 */
+/** 切换页签时通知绑定方新的页签标识，保留标识原有的字符串或数值类型。 */
 type TabsEmit = {
   (event: 'update:modelValue', value: string | number): void}
 

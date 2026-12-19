@@ -96,7 +96,7 @@ export type ModuleContextCapability = {
 
 // ── 页面组件注册表能力 ─────────────────────────────────────────────────────
 
-/** Page Component Api Entry 的语义模型。 */
+/** 页面实例登记的一项组件能力，通过组件 ID 和类型定位该实例公开的操作对象。 */
 export type PageComponentApiEntry = {
     /** 唯一标识。 */
 id: string

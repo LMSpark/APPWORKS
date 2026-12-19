@@ -41,7 +41,7 @@ import { createPageComponentRegistry } from '../context/page-component-registry'
 
 // ─── 公共接口 ────────────────────────────────────────────────────────────────
 
-/** Renderer Setup Return 的语义模型。 */
+/** 渲染器初始化后提供的路由、能力注入与消费、组件登记以及页面加载状态和执行入口。 */
 type RendererSetupReturn = {
   /** 路由能力实例（消费方如 buildPageService / 页面动作可能需要） */
   router: Router

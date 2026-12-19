@@ -12,7 +12,7 @@
 
 import type { AiApiObjectMetadata } from './ai-api-object-metadata-schema'
 
-/** Api Object Validation Finding 的语义模型。 */
+/** 接口对象校验发现的问题，按规则和严重程度报告原因及可选修正建议。 */
 export type ApiObjectValidationFinding = Readonly<{
   /** 严重程度：error 阻断注册，warn 仅告警。 */
   level: 'error' | 'warn'

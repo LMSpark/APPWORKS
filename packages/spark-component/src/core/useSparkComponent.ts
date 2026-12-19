@@ -78,7 +78,7 @@ sparkConsume: SparkCapabilityConsumer
     /** 诊断日志接口。 */
 logger: LoggerApi}
 
-/** Use Spark Page Component Return 的语义模型。 */
+/** 页面组件在通用组件上下文之外获得的实例接口登记能力，供本次页面调用查找。 */
 export type UseSparkPageComponentReturn = UseSparkComponentReturn & {
     /** register Api 回调。 */
 registerApi: (api: unknown) => void}
@@ -106,7 +106,7 @@ type HostTypeResolverOptions = {
     /** host Types 字段。 */
 hostTypes?: readonly string[]}
 
-/** Resolved Host Type 的语义模型。 */
+/** 宿主解析结果，分别保留查到的宿主类型和父级能力上下文，允许缺失。 */
 type ResolvedHostType = {
     /** host Type 字段。 */
 hostType: string | null

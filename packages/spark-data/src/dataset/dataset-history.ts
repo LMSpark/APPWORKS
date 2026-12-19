@@ -11,7 +11,7 @@ import type { DataSetContract, DataSetMetadata } from '../types'
 const DEFAULT_HISTORY_NAMESPACE = 'spark:data-history'
 const DEFAULT_HISTORY_LIMIT = 20
 
-/** Data Set History Storage Adapter 的语义模型。 */
+/** 为数据集历史记录提供按键读、写和删除字符串的存储接口。 */
 export type DataSetHistoryStorageAdapter = {
   /** 按存储键读取持久化内容；键不存在时返回 null。 */
   getItem(key: string): string | null
@@ -20,7 +20,7 @@ export type DataSetHistoryStorageAdapter = {
   /** 按存储键删除持久化内容；键不存在时静默忽略。 */
   removeItem(key: string): void}
 
-/** Data Set History Scope 的语义模型。 */
+/** 用命名空间、数据集名、页面和作用域限定历史快照的存储范围。 */
 export type DataSetHistoryScope = {
     /** data Set Name 名称。 */
 dataSetName?: string
@@ -31,14 +31,14 @@ scopeId?: string
     /** namespace 字段。 */
 namespace?: string}
 
-/** Data Set Snapshot Selector 的语义模型。 */
+/** 按记录 ID 或版本查找历史快照，指定记录 ID 时优先按该 ID 匹配。 */
 export type DataSetSnapshotSelector = {
     /** entry Id 标识。 */
 entryId?: string
     /** version 字段。 */
 version?: number}
 
-/** Data Set History Snapshot 的语义模型。 */
+/** 保存一次数据集元数据及可选来源数据，附带记录 ID、版本、时间和展示摘要。 */
 export type DataSetHistorySnapshot = {
     /** 唯一标识。 */
 id: string

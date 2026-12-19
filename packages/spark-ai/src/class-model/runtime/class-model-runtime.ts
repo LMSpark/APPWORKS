@@ -31,7 +31,7 @@ export type ClassModelRuntimeOptions = Readonly<{
   scriptExecutor: ClassModelScriptExecutor
 }>
 
-/** Class Model Tool Args 的语义模型。 */
+/** 按参数名传给模型工具的只读 JSON 值集合。 */
 export type ClassModelToolArgs = Readonly<Record<string, JsonValue>>
 
 export type { ClassModelToolSpec } from '../tools/class-model-tool-specs'
@@ -70,7 +70,7 @@ export type ClassModelToolResult = Readonly<{
   state?: Readonly<Record<string, unknown>>
 }>
 
-/** Class Model Tool Check 的语义模型。 */
+/** 模型工具返回的一项检查结论，包含级别、分类码、说明和可选提示。 */
 export type ClassModelToolCheck = Readonly<{
   /** 检查等级：error 阻断，warn/info 提示。 */
   level: 'error' | 'warn' | 'info'
@@ -85,7 +85,7 @@ export type ClassModelToolCheck = Readonly<{
 /** Class Model Script Executor Result 的返回结果。 */
 export type ClassModelScriptExecutorResult = JsonValue | ClassModelToolResult
 
-/** Class Model Script Executor 的语义模型。 */
+/** 由宿主提供的脚本执行函数，接收本次模型脚本命令并同步或异步返回结果。 */
 export type ClassModelScriptExecutor =
   (command: ClassModelScriptCommand) => ClassModelScriptExecutorResult | Promise<ClassModelScriptExecutorResult>
 

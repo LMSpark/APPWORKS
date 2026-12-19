@@ -19,10 +19,10 @@ import { createCrudLifecycleEvent } from './types'
 
 const logger = Logger('DataView:CRUD')
 
-/** Emit Crud Lifecycle Fn 的语义模型。 */
+/** 向视图上报一次增删改操作的生命周期事件，供订阅方跟踪执行阶段。 */
 type EmitCrudLifecycleFn = {
   (event: CrudLifecycleEvent): void}
-/** Mutating Fn 的语义模型。 */
+/** 用增量维护视图正在写入的操作数，结束时可携带本次错误。 */
 type MutatingFn = {
   (delta: 1 | -1, error?: Error | null): void}
 

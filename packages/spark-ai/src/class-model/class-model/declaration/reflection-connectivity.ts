@@ -12,7 +12,7 @@ import {
   resolveModuleApi,
 } from '../model-projection'
 
-/** Class Model Reflection Connectivity Issue 的语义模型。 */
+/** 反射关系检查发现的断点，记录问题分类、引用路径和定位说明。 */
 export type ClassModelReflectionConnectivityIssue = Readonly<{
   /** 问题编码：REFLECTION_MODEL_PROJECTION_FAILED = 投影失败，REFLECTION_KIND_UNREACHABLE_VIA_ATTRIBUTES = 不可达，REFLECTION_ATTRIBUTE_API_DISCONNECTED = 属性链断路。 */
   code: string

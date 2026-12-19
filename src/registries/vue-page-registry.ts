@@ -19,7 +19,7 @@ import { parseQuery } from 'vue-router'
 import PageLoadError from '../components/page-loading/PageLoadError.vue'
 export { parseVuePagesConfig, type PageScope } from './vue-pages-config'
 
-/** Vue Page Entry 的语义模型。 */
+/** 将系统页配置解析成可异步加载 Vue 组件的登记项，供运行时按已登记入口打开页面。 */
 type VuePageEntry = Readonly<Omit<VuePageConfigEntry, 'path'> & {
   /** 懒加载 Vue 组件；通过 Vite import.meta.glob 绑定，首次调用时按需加载。 */
   load: () => Promise<{ default: Component }>

@@ -14,12 +14,12 @@ import type { JsonPath, JsonValue, JsonObject } from '../core'
 
 // ── 节点类型枚举 ───────────────────────────────────────────────
 
-/** Json Node Type 的语义模型。 */
+/** 文档树节点的六种 JSON 类型，用于区分容器与标量编辑方式。 */
 export type JsonNodeType = 'object' | 'array' | 'string' | 'number' | 'boolean' | 'null'
 
 // ── 树节点（纯模型，6 字段）─────────────────────────────────
 
-/** Tree Node 的语义模型。 */
+/** 用父节点、路径片段和顺序表达一个对象字段或数组项，保留标量值及节点身份。 */
 export type JsonTreeNode = {
   /** 节点 UUID */
   readonly id: string
@@ -37,7 +37,7 @@ export type JsonTreeNode = {
 
 // ── 显示行（toDisplayRows 输出）──────────────────────────────
 
-/** Tree Display Node 的语义模型。 */
+/** 在原节点上补充完整路径、层深、子项数和可用的编辑操作，供树形界面直接显示。 */
 export type TreeDisplayNode = JsonTreeNode & {
   /** 嵌套深度（根 = 0） */
   readonly depth: number
@@ -111,7 +111,7 @@ export type UpdateNodeTypeInput = Readonly<{
 
 // ── 策略接口 ─────────────────────────────────────────────────
 
-/** Json Tree Policy 的语义模型。 */
+/** 按路径限制键名、类型和子项编辑，并为新增节点提供默认值、候选和联动规则。 */
 export type JsonTreePolicy = {
   /** 根节点显示标签。默认 '$' */
   rootLabel?: string
@@ -152,7 +152,7 @@ entries: Record<string, JsonValue>
 
 // ── 平铺文档类型 ──────────────────────────────────────────────
 
-/** Flat Json Tree Document 的语义模型。 */
+/** 以根容器类型和有序节点行保存 JSON 文档，供树编辑后按父子关系重建原结构。 */
 export type FlatJsonTreeDocument = {
     /** root Type 字段。 */
 readonly rootType: 'object' | 'array'

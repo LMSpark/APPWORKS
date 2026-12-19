@@ -17,7 +17,7 @@ import {
   type DataView,
   type DataRow,
 } from '@spark-appworks/spark-data'
-/** Permission Action Name 的语义模型。 */
+/** 权限解析器内建的动作名称，区分模型新增、导入导出、父行新增子项及行编辑和删除。 */
 type PermissionActionName =
   | 'create'
   | 'import'
@@ -26,7 +26,7 @@ type PermissionActionName =
   | 'delete'
   | 'edit'
 
-/** Permission Action 的语义模型。 */
+/** 待检查的内置或扩展动作名，由当前查询返回的动作许可决定能否执行。 */
 type PermissionAction = PermissionActionName | (string & {})
 
 type ResolvedPermAction = {

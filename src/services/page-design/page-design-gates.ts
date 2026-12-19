@@ -118,7 +118,7 @@ function normalizeDeliverySaveFileNames(value:unknown):readonly PageToolFileName
   return Object.freeze(names)
 }
 
-/** Page Design Run Mode 的语义模型。 */
+/** 区分页面设计的首次创建、既有配置更新和问题修复，供运行前检查采用相应输入。 */
 export type PageDesignRunMode = 'create' | 'update' | 'fix'
 
 /** 页面设计闸门状态：三重校验（策划就绪 + 实现闸门 + 上游契约），全部通过才允许运行 */

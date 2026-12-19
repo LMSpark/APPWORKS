@@ -9,7 +9,7 @@ import type { LowcodeNotificationMessage } from '@spark-appworks/spark-ai/agent'
 import { lowcodeRealtime } from '@/platform-adapters/lowcode-http'
 import { onNotificationEvent } from '@/services/sse-events'
 
-/** Notification Item 的语义模型。 */
+/** 通知列表中的单条消息，记录展示内容、时间和已读状态，可关联远端通知及消息日志。 */
 export type NotificationItem = {
     /** 唯一标识。 */
 id: number

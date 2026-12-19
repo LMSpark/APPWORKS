@@ -20,7 +20,7 @@ export const CLASS_MODEL_TOOL_NAMES = Object.freeze({
   agentComplete: 'agent_complete',
 } as const)
 
-/** Class Model Tool Name 的语义模型。 */
+/** 从模型工具名称表提取的可用调用名，供工具登记与派发保持一致。 */
 export type ClassModelToolName = typeof CLASS_MODEL_TOOL_NAMES[keyof typeof CLASS_MODEL_TOOL_NAMES]
 
 export function isClassModelToolName(name: string): name is ClassModelToolName {

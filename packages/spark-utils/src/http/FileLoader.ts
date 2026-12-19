@@ -70,7 +70,7 @@ type FileLoaderListeners = {
   [K in keyof FileLoaderEventMap]: Array<(payload: FileLoaderEventMap[K]) => void>
 }
 
-/** Load Option Base 的语义模型。 */
+/** 单个或批量加载文件时可覆盖刷新方式和缓存过期级别，具体时长由加载器的分级策略决定。 */
 type LoadOptionBase = {
   /** false = 返回原始字符串，不 JSON.parse（默认 true） */
   /** 跳过缓存强制重新请求（默认 false） */
@@ -121,7 +121,7 @@ export type LoadOptions<T = unknown> = JsonLoadOptions | TextLoadOptions | Trans
 /** Transformed File Load Options 的调用配置。 */
 export type TransformedFileLoadOptions = Pick<LoadOptionBase, 'forceRefresh'>
 
-/** Transformed File Loader 的语义模型。 */
+/** 复用文件读取结果并按源版本缓存转换后的值，批量读取时按文件名返回各自的加载结果。 */
 export class TransformedFileLoader<T> {
   private readonly transformedCache = new Map<string, CacheEntry<T>>()
 
@@ -213,7 +213,7 @@ export class TransformedFileLoader<T> {
   }
 }
 
-/** File Loader 的语义模型。 */
+/** 按文件名加载文本、JSON 或自定义转换结果，结合源时间戳和过期策略复用缓存，允许强制刷新。 */
 export class FileLoader {
   private opts: Required<Omit<FileLoadOptions, 'getHeaders' | 'request'>> & Pick<FileLoadOptions, 'getHeaders' | 'request'>
   private memCache = new Map<string, CacheEntry<unknown>>()

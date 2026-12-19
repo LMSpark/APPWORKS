@@ -46,7 +46,7 @@ export type ProjectPlanningAiRunOptions = ResolveScopedProjectPlanningRunInputOp
   blueprintDataView?: BlueprintWorkspaceDataView
 }>
 
-/** Project Planning Ai Run Events 的语义模型。 */
+/** 项目策划会话向调用方报告工具调用记录的可选回调集合。 */
 export type ProjectPlanningAiRunEvents = Readonly<{
   /** tool call 发生时的回调。 */
   onToolCall?: (record: AiAgentToolCallRecord) => void

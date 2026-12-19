@@ -8,7 +8,7 @@ import type { RendererStepsApi } from './types'
 import type { ValueRef } from '../../../../shared-types.js'
 import type { SparkNode } from '@spark-appworks/spark-data'
 
-/** Steps Emit 的语义模型。 */
+/** 步骤切换后发出模型更新事件，参数为当前步骤的字符串或数值标识。 */
 type StepsEmit = {
   (event: 'update:modelValue', value: string | number): void}
 

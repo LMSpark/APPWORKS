@@ -64,7 +64,7 @@ import {
   type AgentCompleteKnowledgeRecoveryContext,
 } from './class-model-agent-complete-result'
 
-/** Class Model Agent Adapter Constructor 的语义模型。 */
+/** 约束适配器接收的模型构造器，使注册的根类型与宿主实际提供的实例类型一致。 */
 type ClassModelAgentAdapterConstructor<T> = new (...args: never[]) => T
 
 /** agent_complete 调用领域完成方法时的输入。 */
@@ -248,7 +248,7 @@ export type ClassModelAgentAdapterRegisterOptions<T> = Readonly<{
   enrichRecoveryHints?: (command: EnrichFunctionCallFailureCommand) => readonly string[]
 }>
 
-/** Class Model Agent Adapter 的语义模型。 */
+/** 把模型投影、实例解析和脚本执行接入 Agent，按登记命令向宿主提供模型查询与调用工具。 */
 export class ClassModelAgentAdapter {
     /** 执行 register 操作。 */
 public static register<T>(command: ClassModelAgentAdapterRegisterCommand<T>): AiAgentHost {

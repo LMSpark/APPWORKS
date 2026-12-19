@@ -11,9 +11,9 @@ import { AiAgentToolResult, type AiAgentRuntimeHostContext } from '../tool-runti
 import type { AiApiActionMetadata, AiApiObjectMetadata, AiApiResultApiRef } from '../../class-model'
 
 type MethodTarget = Readonly<Record<string, unknown>>
-/** Script Callback 的语义模型。 */
+/** 原生脚本传入的回调，按实际动作约定接收参数并返回处理结果。 */
 type ScriptCallback = (...args: readonly unknown[]) => unknown
-/** Script Action Arg 的语义模型。 */
+/** 脚本调用动作时可提供的 JSON 参数对象或回调，由动作签名区分用途。 */
 type ScriptActionArg = JsonParams | ScriptCallback
 /** Ai Native Path Context 的运行上下文。 */
 type AiNativePathContext = Readonly<{
@@ -250,7 +250,7 @@ function wrapRawActionResult(raw: unknown): AiAgentToolResult<unknown> {
 }
 
 /**
- * Ai Api Script Action Failure 的语义模型。
+ * 脚本动作执行失败时抛出的异常，保留动作名称和原始结果，供调用方定位失败步骤。
  * @property actionName 在所属模型中定位声明的动作。
  * @property result 触发失败判定的原动作结果。
  */

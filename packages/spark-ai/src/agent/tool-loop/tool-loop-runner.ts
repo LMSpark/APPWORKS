@@ -98,7 +98,7 @@ type AiAgentToolLoopInput<TInput extends JsonParams = JsonParams> = Readonly<{
 
 /* ── 工具循环执行器 ────────────────────────────────────────── */
 
-/** Ai Agent Tool Loop Runner 的语义模型。 */
+/** 在一个对话轮次内编排工具执行与结果回传，根据生命周期指令及轮次限制决定是否继续。 */
 export class AiAgentToolLoopRunner {
   private readonly toolCallExecutor = new AiAgentToolCallExecutor()
 

@@ -13,7 +13,7 @@
 import type { JsonTreePolicy } from './tree-types'
 import { ensureUniqueObjectKey } from './tree-utils'
 
-/** Resolved Policy 的语义模型。 */
+/** 将文档树编辑策略与默认实现合并后的完整回调集合，按节点路径判断可执行的编辑操作。 */
 type ResolvedPolicy = Required<JsonTreePolicy>
 
 const DEFAULT_POLICY: ResolvedPolicy = {

@@ -158,7 +158,8 @@ constructor(
   /**
    * 底层：按主键数组设置多选行（幂等：集合相同则跳过）
    */
-  private _setSelectedIds(ids: Array<string | number>, originatorId?: string): void {
+  private _setSelectedIds(input: Array<string | number>, originatorId?: string): void {
+    const ids = [...new Set(input)]
     const host = this.host
     const oldIds = host._selectedRowIds
     if (host._keylessSelectedRows.length) {
@@ -173,7 +174,7 @@ constructor(
       if (ids.every(id => oldSet.has(id))) return
     }
 
-    host._selectedRowIds = [...ids]
+    host._selectedRowIds = ids
     this.emitSelectedRowsChanged(originatorId)
   }
 
@@ -181,10 +182,21 @@ constructor(
   // 当前行 / 多选行 setter（行对象入口）
   // ─────────────────────────────────────────────
 
+  /** 正式模型的行对象必须属于本次结果，混入其他视图的同键行时拒绝整次选择。 */
+  private acceptsRows(rows: readonly DataRow[]): boolean {
+    const host = this.host
+    if (!host.hasQueryExecutorBinding() || !host.dataTable?.modelBinding) return true
+    const current = this.getIdToRowMap()
+    return rows.every(row => {
+      const key = host.getPkKey(row)
+      return key !== undefined && current.get(key) === row
+    })
+  }
+
   /**
    * 设置当前行（通过行对象）
    *
-   * 有主键时提取 PK；无主键时仅接受本次 rows 中的原始对象作为只读指针。
+   * 已绑定查询的正式模型先核原行再提取主键。无主键时仅接受本次 rows 中的原始对象作为只读指针。
    * 单选模式同步选择集合；无主键选择以显式valueField取值，跨查询不得复用，也不产生写入身份。
    */
   setCurrentRow(row: DataRow | null, originatorId?: string): void {
@@ -203,6 +215,7 @@ constructor(
       this._setCurrentId(null, originatorId)
       return
     }
+    if (!this.acceptsRows([row])) return
     const pk = this.host.getPkKey(row) ?? null
     if (pk === null) {
       logger.warn('setCurrentRow: 行缺少主键，无法存储', { tableName: this.host.tableName, viewId: this.host.viewId })
@@ -214,7 +227,7 @@ constructor(
   /**
    * 设置多选行（通过行对象数组）
    *
-   * 内部提取 PK 后委托给 {@link _setSelectedIds}。
+   * 正式模型查询先核整组原行，再按键去重并委托给 {@link _setSelectedIds}。
    * 外部 UI 层推荐使用 {@link setSelectedRowsById}。
    */
   setSelectedRows(rows: DataRow[], originatorId?: string): void {
@@ -233,6 +246,7 @@ constructor(
       this.emitSelectedRowsChanged(originatorId)
       return
     }
+    if (!this.acceptsRows(rows)) return
     const ids: Array<string | number> = []
     for (const r of rows) {
       const pk = host.getPkKey(r)
@@ -304,7 +318,7 @@ constructor(
     const validIds: Array<string | number> = []
     const notFoundIds: Array<string | number> = []
 
-    for (const id of ids) {
+    for (const id of new Set(ids)) {
       if (idToRow.has(id)) {
         validIds.push(id)
       } else {
@@ -368,11 +382,15 @@ constructor(
       return host.selectedRows.length - before
     }
 
+    if (!this.acceptsRows(rows)) return 0
     const selectedSet = new Set(host._selectedRowIds)
     const toAddIds: Array<string | number> = []
     for (const r of rows) {
       const pk = host.getPkKey(r)
-      if (pk !== undefined && !selectedSet.has(pk)) toAddIds.push(pk)
+      if (pk !== undefined && !selectedSet.has(pk)) {
+        selectedSet.add(pk)
+        toAddIds.push(pk)
+      }
     }
     if (toAddIds.length === 0) return 0
 
@@ -401,6 +419,7 @@ constructor(
     }
     if (rows.length === 0 || host._selectedRowIds.length === 0) return 0
 
+    if (!this.acceptsRows(rows)) return 0
     const toRemoveSet = new Set<string | number>()
     for (const r of rows) {
       const pk = host.getPkKey(r)
@@ -444,6 +463,7 @@ constructor(
     for (const id of ids) {
       if (selectedSet.has(id)) continue
       if (idToRow.has(id)) {
+        selectedSet.add(id)
         toAddIds.push(id)
       } else {
         notFoundIds.push(id)

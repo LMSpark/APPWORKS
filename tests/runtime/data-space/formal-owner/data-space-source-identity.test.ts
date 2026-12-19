@@ -904,3 +904,45 @@ it('两行工单回执缺少原键时不按返回位置配对', async () => {
   expect(runtime.hasUnconfirmedSave(context)).toBe(true)
   expect(http.saveRequests).toHaveLength(1)
 })
+
+it('企业和调用之间的同键工单不能借行对象切换选择或取消本次选择', async () => {
+  const http = new TicketHttp(), instances = new Set<string>()
+  const open = ticketPageLoader(instances)
+  const api = activeApi(http)
+  enterSecondTenant(api)
+  const a = await open(activeApi(http))
+  const previous = await open(api)
+  const old = previous.view.rows[0]!
+  previous.page.dispose()
+  const b = await open(api)
+  try {
+    const stale = b.view.rows[0]!
+    await b.view.loadFromServer()
+    const local = b.view.rows[0]!
+    expect(local).not.toBe(stale)
+    const other = b.page.resolveView('SCENE@Orders@default')!
+    other.bindQueryExecutor(api.dataSpace.runtime)
+    await other.loadFromServer()
+    b.view.setCurrentRow(null)
+    b.view.clearSelectedRows()
+    b.view.updateEditingValue('K', 'assignee', 'draft')
+    for (const row of [a.view.rows[0]!, {...a.view.rows[0]!}, old, stale, other.rows[0]!]) {
+      b.view.setCurrentRow(row)
+      expect(b.view.currentRow).toBeNull()
+      b.view.setSelectedRows([local, row])
+      expect(b.view.selectedRows).toEqual([])
+      expect(b.view.addSelectedRows([row])).toBe(0)
+      b.view.setSelectedRows([local])
+      expect(b.view.removeSelectedRows([row])).toBe(0)
+      expect(b.view.selectedRows[0]).toBe(local)
+      b.view.clearSelectedRows()
+    }
+    expect(b.view.setCurrentRowById('K')).toBe(true)
+    expect(b.view.currentRow).toBe(local)
+    expect(b.view.getEditingPatch('K')).toEqual({assignee: 'draft'})
+    expect(a.view.hasEditingChanges()).toBe(false)
+    expect(other.hasEditingChanges()).toBe(false)
+    expect(http.saveRequests).toHaveLength(0)
+    expect(instances.size).toBe(3)
+  } finally {a.page.dispose(); b.page.dispose()}
+})

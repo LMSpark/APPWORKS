@@ -324,4 +324,28 @@ describe('DataView.primaryKey 边缘用例', () => {
     const gridView = table.getView('grid')!
     expect(gridView.primaryKey).toBe('sku')
   })
+
+  it('keeps only distinct selected keys when a duplicate replaces a different target', () => {
+    const ds = SparkData.createDataSet({scenarioId: 'SPACE', dataSetName: 'Orders', tables: {Items: {
+      tableName: 'Items', columns: [{name: 'id', type: 'number', isPrimaryKey: true}], resourceType: 'static-data',
+      views: {default: {autoSelectFirst: false}},
+    }}})
+    try {
+      const view = ds.getView('Items')!
+      view.replaceRows([{id: 0}, {id: 2}])
+      const [a, b] = view.rows
+      view.setSelectedRows([a!, b!])
+      view.setSelectedRows([a!, a!])
+      expect(view.getSelectedValues()).toEqual([0])
+      expect(view.value).toBe('0')
+      expect(view.addSelectedRows([b!, b!])).toBe(1)
+      expect(view.getSelectedValues()).toEqual([0, 2])
+      view.clearSelectedRows()
+      expect(view.selection.addSelectedRowsById([0, 0])).toBe(1)
+      expect(view.selection.setSelectedRowsById([2, 2])).toBe(1)
+      expect(view.getSelectedValues()).toEqual([2])
+      view.value = '0,0,2'
+      expect(view.value).toBe('0,2')
+    } finally {ds.destroy()}
+  })
 })

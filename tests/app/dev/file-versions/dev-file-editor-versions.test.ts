@@ -72,7 +72,12 @@ function setup(hasFormalVersionBinding = true, activeFile: 'script.js' | 'style.
     hasFormalVersionBinding && versionResource.tableName === tableName ? view : undefined)}
   const fileDataSet = dataSet
   const fileRow:{id:string;pageId:string;fileName:string;text:string}={id:'file-A',pageId:'page-A',fileName:activeFile,text:fixture.text}
-  const fileView={tableName:'ProjectToolFile',viewId:`page-page-A-${activeFile}`,dataSet:fileDataSet,rows:[fileRow],get currentRow(){return this.rows[0]??null},hasUnconfirmedSave:false,dirtyTracking:{hasPendingChanges:()=>false},getPkKey:()=>undefined,createSourceVersion:vi.fn().mockResolvedValue({state:'confirmed',version:1,fileName:'1__script.js',message:null}),acknowledgeSourceHistoryAttempt:vi.fn()}
+  const fileView={tableName:'ProjectToolFile',viewId:`page-page-A-${activeFile}`,dataSet:fileDataSet,rows:[fileRow],get currentRow(){return this.rows[0]??null},hasUnconfirmedSave:false,dirtyTracking:{hasPendingChanges:()=>false},getPkKey:()=>undefined,createSourceVersion:vi.fn(async (capture?: (item: {version:number;fileName:string})=>void, assertCurrent?:()=>void)=>{
+    const item={version:1,fileName:'1__script.js'}
+    capture?.(item)
+    assertCurrent?.()
+    return {...item,state:'confirmed',message:null}
+  }),acknowledgeSourceHistoryAttempt:vi.fn()}
   let currentFileView = fileView
   const fileViews=new Map([[`page-A/${activeFile}`,fileView]])
   const runtime = {instanceId: 'runtime-A', isLoaded: true, getDataSet: vi.fn((_scenarioId: string) => fileDataSet),
@@ -119,7 +124,7 @@ function setup(hasFormalVersionBinding = true, activeFile: 'script.js' | 'style.
 }
 
 describe('DevFileEditor snapshot identity', () => {
-  beforeEach(() => { fixture.save.mockReset().mockResolvedValue(undefined); fixture.refresh.mockReset().mockResolvedValue(undefined); fixture.sparkProvide.mockReset(); fixture.sparkRemove.mockReset(); fixture.buttonMountIds.length = 0; fixture.text = 'saved file contents' })
+  beforeEach(() => { fixture.save.mockReset().mockResolvedValue(true); fixture.refresh.mockReset().mockResolvedValue(undefined); fixture.sparkProvide.mockReset(); fixture.sparkRemove.mockReset(); fixture.buttonMountIds.length = 0; fixture.text = 'saved file contents' })
 
   it('loads script.js into a DataView and renders the standard bound code field', async () => {
     const {state, wrapper, fileView} = setup()
@@ -310,7 +315,7 @@ describe('DevFileEditor snapshot identity', () => {
     expect(fixture.save).toHaveBeenCalledOnce()
     expect(state.loadPageToolFileDataView).toHaveBeenCalledWith({pageId:'page-A',fileName:'script.js'})
     expect(fileView.createSourceVersion).toHaveBeenCalledOnce()
-    expect(state.addStatus).toHaveBeenCalledWith('script.js 已创建新版本快照', 'success')
+    expect(state.addStatus).toHaveBeenCalledWith('script.js 已创建新版本快照 v1', 'success')
     wrapper.unmount()
   })
 
@@ -396,4 +401,35 @@ it.each(['refresh', 'changed', 'current'])('恢复提交前复核点击时版本
     expect(dispatch).toHaveBeenCalledTimes(mode === 'current' ? 1 : 0)
     if (mode !== 'current') expect(state.addStatus).toHaveBeenCalledWith(expect.stringContaining('DATA_VIEW_READ_ROW'), 'error')
   } finally { wrapper.unmount() }
+})
+
+it.each(['save','runtime','dispatch','file','version','prior','current'])('存档按原文件与原回执确认 %s',async mode=>{
+  fixture.save.mockReset().mockResolvedValue(mode!=='save')
+  const {state,wrapper,click,fileView}=setup()
+  const dispatch=vi.fn()
+  try{
+    await click('版本')
+    await flushPromises()
+    if(mode==='runtime')fixture.save.mockImplementationOnce(async()=>{
+      state.blueprintPageRuntime.value={...state.blueprintPageRuntime.value,instanceId:'runtime-B'}
+      return true
+    })
+    fileView.createSourceVersion.mockImplementationOnce(async(capture,assertCurrent)=>{
+      if(mode!=='prior'){
+        capture?.({version:3,fileName:'3__script.js'})
+        if(mode==='dispatch')state.selectedNode.value.nodeId='node-B'
+        assertCurrent?.()
+        dispatch()
+      }
+      const version=mode==='version'?4:3
+      return {state:'confirmed',version,fileName:mode==='file'?'3__style.css':`${version}__script.js`,message:null}
+    })
+    await click('存档')
+    await flushPromises()
+    expect(dispatch).toHaveBeenCalledTimes(['save','runtime','dispatch','prior'].includes(mode)?0:1)
+    expect(fileView.acknowledgeSourceHistoryAttempt).toHaveBeenCalledTimes(['prior','current'].includes(mode)?1:0)
+    if(mode==='prior')expect(state.addStatus).toHaveBeenCalledWith('script.js 原快照 v3 已核验，本轮未新建', 'info')
+    if(mode==='current')expect(state.addStatus).toHaveBeenCalledWith('script.js 已创建新版本快照 v3', 'success')
+    else expect(state.addStatus).not.toHaveBeenCalledWith(expect.stringContaining('已创建新版本快照'),'success')
+  }finally{wrapper.unmount()}
 })

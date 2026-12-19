@@ -372,12 +372,18 @@ async function createVersion() {
   const selectedNode = props.state.selectedNode.value
   const nodeId = selectedNode?.nodeId
   const navigationTarget = selectedNode?.navigation?.target
+  const runtime = props.state.blueprintPageRuntime.value
+  const original = fileDataView.value
+  const revision = fileViewRevision
+  if (!original || !resolveCurrentFileViewKey(original)) return
   creatingVersion.value = true
   try {
-    await fileEditor.save()
+    if (!await fileEditor.save()) return
     const assertCurrent = () => {
       const currentNode = props.state.selectedNode.value
-      if (disposed || pageId !== props.state.activePageId.value || projectId !== props.state.projectId
+      if (disposed || runtime !== props.state.blueprintPageRuntime.value || revision !== fileViewRevision
+        || original !== fileDataView.value || !resolveCurrentFileViewKey(original)
+        || pageId !== props.state.activePageId.value || projectId !== props.state.projectId
         || fileName !== resolvedActiveFile.value || nodeId !== currentNode?.nodeId
         || navigationTarget !== currentNode?.navigation?.target) throw new Error('快照期间编辑目标已切换')
     }
@@ -385,11 +391,23 @@ async function createVersion() {
     if (fileEditor.isFileDirty(fileName)) throw new Error('保存期间文件已修改，请先保存最新修改')
     const view=await props.state.loadPageToolFileDataView({pageId,fileName})
     assertCurrent()
-    const receipt=await view.createSourceVersion()
+    if (view !== original) throw new Error('存档的工作文件视图已更换')
+    let attempted: number | undefined
+    const receipt = await view.createSourceVersion(attempt => {
+      assertCurrent()
+      const version = attempt.version
+      if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1
+        || attempt.fileName !== formatFileSnapshotName(version, fileName)) throw new Error('快照提交身份无效')
+      attempted = version
+    }, assertCurrent)
     assertCurrent()
-    if(receipt.state!=='confirmed')throw new Error('来源未确认快照回执')
+    const version = receipt.version
+    if (receipt.state !== 'confirmed' || typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1
+      || receipt.fileName !== formatFileSnapshotName(version, fileName)
+      || (attempted !== undefined && attempted !== version)) throw new Error('来源未确认原文件快照回执')
     view.acknowledgeSourceHistoryAttempt()
-    props.state.addStatus(`${fileName} 已创建新版本快照`, 'success')
+    if (attempted === undefined) props.state.addStatus(`${fileName} 原快照 v${version} 已核验，本轮未新建`, 'info')
+    else props.state.addStatus(`${fileName} 已创建新版本快照 v${version}`, 'success')
     if (!disposed && pageId === props.state.activePageId.value && fileName === resolvedActiveFile.value && showVersionPanel.value) await loadVersions()
   } catch (e) {
     props.state.addStatus(`创建版本快照失败: ${String(e)}`, 'error')

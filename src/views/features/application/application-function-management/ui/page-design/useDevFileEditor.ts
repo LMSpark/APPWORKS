@@ -47,24 +47,26 @@ export function useDevFileEditor(state: DevState, activeFile: Readonly<Ref<PageT
     return fileState(name)?.dirty ?? false
   }
 
-  async function save() {
-    if (state.pageIoBusy.value || state.allSaving.value) return
+  /** 仅当前工作稿可继续存档时返回 true。干净文件无需重复写入。 */
+  async function save(): Promise<boolean> {
+    if (state.pageIoBusy.value || state.allSaving.value) return false
     const pageId = state.activePageId.value
     const fileName = activeFile.value
-    if (!pageId || !alignActivePage()) return
+    if (!pageId || !alignActivePage()) return false
 
+    const clean = !isFileDirty(fileName) && !isUnconfirmed.value
     state.pageIoBusy.value = true
     try {
       const recovered=await state.savePageToolFile({pageId,fileName,reportUnconfirmed:true})
       if(recovered?.state==='follow-up-failed'){
         retryableUnconfirmed.value=false
         state.addStatus(`页面 ${pageId}/${fileName} 提交已确认，后续处理失败：${recovered.message}`, 'warning')
-        return
+        return false
       }
       if(recovered?.state==='not-submitted'){
         retryableUnconfirmed.value=false
         state.addStatus(`页面 ${pageId}/${fileName} 本轮未提交更改`, 'warning')
-        return
+        return clean && !isFileDirty(fileName) && !isUnconfirmed.value
       }
       if(recovered?.state==='unknown'||recovered?.state==='idle'){
         retryableUnconfirmed.value=recovered.retryable===true
@@ -73,10 +75,11 @@ export function useDevFileEditor(state: DevState, activeFile: Readonly<Ref<PageT
             ? `${fileName} 原提交仍无法确认，但远端仍是写前基线；可使用单独的同内容补偿重试`
             : `${fileName} 原提交仍无法确认：${recovered.message ?? '远端状态不是原正文'}`, 'warning')
         }else state.addStatus(`${fileName} 原提交状态已清空，未提交新正文`, 'warning')
-        return
+        return false
       }
       retryableUnconfirmed.value=false
       state.addStatus(`页面 ${pageId}/${fileName} 本轮提交已确认${isFileDirty(fileName) ? '，仍有新修改待保存' : ''}`, 'success')
+      return !isFileDirty(fileName) && !isUnconfirmed.value
     } catch (e) {
       state.addStatus(`保存 ${fileName} 失败: ${String(e)}${isUnconfirmed.value ? '；再次保存先核验原提交' : ''}`, 'error')
       throw e

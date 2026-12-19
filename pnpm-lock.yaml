@@ -438,6 +438,9 @@ importers:
 
   packages/spark-data:
     dependencies:
+      '@spark-appworks/spark-json-document':
+        specifier: workspace:*
+        version: link:../spark-json-document
       '@spark-appworks/spark-utils':
         specifier: workspace:*
         version: link:../spark-utils

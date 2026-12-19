@@ -601,7 +601,7 @@ it('does not submit a default application when a newer navigation is still on th
 it.each(['set-sibling','clear-sibling','retry-sibling','clear-null','reformatted','rebind-login','clear-login','rebind-during-login','changed-landing-target','changed-reference-target','stale-dispatch-query','stale-dispatch-set','stale-dispatch-clear','missing-config-before-write','missing-config-after-clear','explicit-empty-config',
   'zero-write','deferred-reload','extra-enterprise','missing-enterprise','wrong-enterprise','hidden-config','different-value','confirmed',
   'clear-retired', 'clear-conflict', 'unknown-batch','unknown-owner','unknown-incomplete','unknown-wrong-rejection','unknown-target',
-  'unknown-next-login','unknown-next-hidden','unknown-same-value', 'unknown-same-clear', 'unknown-different-config', 'unknown-changed-login', 'confirmed-readback-retry'] as const)(
+  'unknown-next-login','unknown-next-hidden','unknown-same-value', 'unknown-same-clear', 'unknown-different-config', 'unknown-changed-login', 'confirmed-readback-retry','set-overflow','clear-overflow'] as const)(
   'keeps actual enterprise default receipts distinct (%s)', async mode => {
   const {DataSet,DataSpaceRuntimeApi}=await import('@spark-appworks/spark-data')
   const {ApiBackend}=await import('../../../runtime/page/api-provider/api-provider.fixture')
@@ -848,6 +848,25 @@ it.each(['set-sibling','clear-sibling','retry-sibling','clear-null','reformatted
       expect(config.recoveryAction).toBeNull()
       expect(config.applicationId).toBe('APP-A')
       expect(backend.saves).toHaveLength(1)
+    } else if (mode === 'set-overflow' || mode === 'clear-overflow') {
+      const clear = mode === 'clear-overflow'
+      const initial = clear ? '"defaultApplicationId":"APP-A",' : ''
+      const original = `{${initial}"policy":{"limits":[false,1e400]}}`
+      backend.records[model] = [{rowid:id,ent_config:original}]
+      const save = () => config.save(clear ? null : 'APP-A',clear ? 'APP-A' : '')
+      await expect(save()).rejects.toThrow('$.policy.limits[1]')
+      expect(backend.saves).toHaveLength(0)
+      expect(formal.hasEditingChanges(id)).toBe(false)
+      expect(backend.records[model]?.[0]?.['ent_config']).toBe(original)
+      expect(config.recoveryAction).toBeNull()
+      backend.records[model] = [{rowid:id,ent_config:original.replace('1e400','0,null')}]
+      await expect(save()).resolves.toBeUndefined()
+      expect(backend.saves).toHaveLength(1)
+      expect(backend.saves[0]?.changed[0]?.['rowid']).toBe(id)
+      expect(JSON.parse(String(backend.saves[0]?.changed[0]?.['ent_config']))).toStrictEqual({
+        policy:{limits:[false,0,null]}, ...(clear ? {} : {defaultApplicationId:'APP-A'}),
+      })
+      expect(config.applicationId).toBe(clear ? '' : 'APP-A')
     }else if(mode==='zero-write'){
       const original=ds.saveChanges.bind(ds)
       vi.spyOn(ds,'saveChanges').mockImplementationOnce(options=>{

@@ -46,6 +46,45 @@ describe('DataView JSON field member', () => {
     expect(view.hasEditingChanges(1)).toBe(false)
   })
 
+  it('keeps an invalid sibling distinct from null before merging and during readback', () => {
+    const raw = '{"target":"A","policy":{"limit":1e400}}'
+    const view = setup(raw)
+    expect(() => view.updateEditingMember(1, {field:'cfg', path:['target'], value:'B'})).toThrow('$.policy.limit')
+    expect(view.hasEditingChanges(1)).toBe(false)
+    expect(view.rows[0]?.['cfg']).toBe(raw)
+    expect(DataFieldMember.equivalent(raw, '{"target":"A","policy":{"limit":null}}')).toBe(false)
+    expect(DataFieldMember.equivalent(raw, raw)).toBe(false)
+    expect(DataFieldMember.equivalent({limit:NaN}, {limit:null}, 'native')).toBe(false)
+  })
+
+  it('rejects lossy member edits without touching the pending source or converting holes to null', () => {
+    const view = setup('{"keep":true}')
+    view.updateEditingMember(1, {field:'cfg', path:['policy'], value:[0,false,null]})
+    for (const value of [Infinity, {nested:undefined}, [NaN], new Array(1)]) {
+      expect(() => view.updateEditingMember(1, {field:'cfg', path:['policy'], value})).toThrow('DATA_FIELD_MEMBER')
+      expect(view.getEditingRow(1)?.['cfg']).toBe('{"keep":true,"policy":[0,false,null]}')
+    }
+    const invalid = {policy:[false, Infinity]}
+    expect(() => DataFieldMember.merge(invalid, {path:['target'], value:'A', format:'native'})).toThrow('$.policy[1]')
+    expect(invalid.policy[1]).toBe(Infinity)
+  })
+
+  it('reads only own leaves and retains a real member named like a built-in method', () => {
+    expect(DataFieldMember.read('{}', {path:['toString']})).toBeUndefined()
+    const value = {nested:[false,0,null]}
+    const next = DataFieldMember.merge('{"toString":"old"}', {path:['policy'], value})
+    value.nested[0] = true
+    expect(DataFieldMember.read(next, {path:['toString']})).toBe('old')
+    expect(DataFieldMember.read(next, {path:['policy','nested']})).toStrictEqual([false,0,null])
+  })
+
+  it('refuses to round an unrelated identifier or erase a native date during field updates', () => {
+    const id = '{"template":9007199254740993}'
+    expect(() => DataFieldMember.merge(id, {path:['app'], value:'X'})).toThrow('精度')
+    expect(DataFieldMember.equivalent(id, '{"template":9007199254740992}')).toBe(false)
+    expect(() => DataFieldMember.merge({date:new Date(0)}, {path:['app'], value:'X', format:'native'})).toThrow('$.date')
+  })
+
   it('keeps native objects native and fails on malformed sources or missing parents', () => {
     expect(DataFieldMember.merge({a: {b: 1}}, {path: ['a', 'b'], value: 2, format: 'native'})).toEqual({a: {b: 2}})
     expect(() => DataFieldMember.read('not-json', {path: ['a']})).toThrow('DATA_FIELD_MEMBER')

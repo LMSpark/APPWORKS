@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest'
 import {
-  applyAutoPopulatePatches,buildTreeModel,buildValueTree,exportJsonDocument,exportJsonValue,parseJsonDocument,renameNodeKey,
+  applyAutoPopulatePatches,buildTreeModel,buildValueTree,exportJsonDocument,exportJsonValue,normalizeJsonDocument,parseJsonDocument,parseJsonValue,renameNodeKey,
   restoreJsonDocumentFromFlat,rootOf,serializeJsonDocument,updateNodeValue,type JsonTreeNode,
 } from '../index'
 
@@ -119,4 +119,19 @@ it('serializes the checked values once and never fills an array hole with null',
   const doc = {get limits() {return [++reads === 1 ? 0 : Infinity, false, null]}}
   expect(serializeJsonDocument(doc)).toBe('{\n  "limits": [\n    0,\n    false,\n    null\n  ]\n}\n')
   expect(reads).toBe(1)
+})
+
+it.each(['9007199254740993','0.1234567890123456789','-1e-500'])('refuses to silently rewrite the number %s', rawNumber => {
+  expect(() => parseJsonDocument(`{"ref":${rawNumber}}`)).toThrow('精度')
+  expect(() => parseJsonValue(rawNumber)).toThrow('精度')
+})
+
+it('retains numeric-looking strings, exact exponents and decimal padding', () => {
+  const input = String.raw`{"code":"\"9007199254740993","n":[1.2300,0.000,1.23e2,1e-7,1e+21,9007199254740992]}`
+  expect(parseJsonDocument(input)).toEqual({code:'"9007199254740993',n:[1.23,0,123,1e-7,1e21,9007199254740992]})
+})
+
+it('rejects native dates and maps before they can replace a stored member with an empty object', () => {
+  expect(() => normalizeJsonDocument({policy:[new Date(0)]})).toThrow('$.policy[0]')
+  expect(() => normalizeJsonDocument({policy:new Map()})).toThrow('$.policy')
 })

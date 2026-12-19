@@ -42,6 +42,7 @@ flowchart BT
   utils["spark-utils"]
   json["spark-json-document"] --> utils
   data["spark-data"] --> utils
+  data --> json
   contracts["backend-api-contracts<br/>wire / endpoint facts"]
   ai["spark-ai"] --> json
   ai --> utils

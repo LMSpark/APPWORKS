@@ -71,7 +71,8 @@ export function readJsonValue(value: unknown, invalidPath?: Array<string | numbe
     }
     return items
   }
-  if (isRecord(value)) {
+  // Date、Map 等原生容器没有可往返的 JSON 成员，不能按空记录写回。
+  if (isRecord(value) && Object.prototype.toString.call(value) === '[object Object]') {
     const obj: JsonObject = {}
     for (const [key, item] of Object.entries(value)) {
       const next = readJsonValue(item, invalidPath)

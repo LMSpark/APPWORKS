@@ -46,6 +46,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1224 批（03-04-05-02-04、05，工作包 01、03 接收，本地通过）。第 1139 批整字段核验和第 1222 批文档校验之间，字段成员仍可在写入前把溢出数改成 null，又把两者判为相等。[合并](../../packages/spark-data/src/core/data-field-member.ts#L91)与[回读比较](../../packages/spark-data/src/core/data-field-member.ts#L81)现在直接复用结构化数据包，非法源或成员不改原草稿。按路径只读原生值，保留树原有排序判断。[包内反例](../../packages/spark-data/src/tests/data-view/data-view-field-member.test.ts#L49)与[默认应用接收](02-01-organization.md#验收标准)核编辑和原键回读，外部条件沿用原节点。[合验](../data-space-retirement-ledger.md#appworks-member-1224)
+
 2026-12-19 第 1197 批（03-04-05-02-02，本地）。[正式数组绑定](../../packages/spark-data/src/query/formal-owner/request/runtime-api.ts#L248)先核数组内容是否提供，再登记模型。[数组查询工厂](../../packages/spark-data/src/query/formal-owner/request/runtime-api.ts#L873)按绑定时的原行和字段投影创建各命名视图的只读查询。已有显式投影继续生效。[包内对照](../../packages/spark-data/src/tests/data-view/query/data-view-array-query.test.ts#L95)绑定后修改行数、值和字段输出标记，后加视图仍只读原行和原字段，默认视图不接收其结果。[订单详情](../../tests/runtime/data-space/formal-owner/data-space-model-alias.test.ts#L741)验证缺少内容后可纠正、同键原值、别名、禁止新增及切域失效。未据此认定企业正式资源权限。
 
 2026-12-19 第 1196 批（03-04-05-02-01，本地装配）。[正式模型解析](../../src/platform-adapters/data-space/assembler.ts#L46)为两条装配路径保留各自引用的模型快照。普通场景在[只读投影工厂运行前](../../src/platform-adapters/data-space/assembler.ts#L244)选定每个正式模型的适配器。[混合场景](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts#L709)让投影工厂修改数组内容、字段别名或增删命令登记。列表和详情均读原值 A，独立重装读 B。命令和普通查询按原登记绑定，下次才使用新登记。此处 A、B 是本地样本值，未证明正式租户资源解析。

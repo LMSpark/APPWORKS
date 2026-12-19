@@ -23,6 +23,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1218 批（01-01-02-01、01-01-02-02，实服只读烟测）。同一冷会话经一次认证进入[应用列表](../../src/views/app/AppList.vue#L181)，从原应用返回目录再切入另一应用。两次目录均为 73 个不同正式键、73 张卡片，目录查询未附带应用身份。所选两应用的路由和菜单请求分别匹配各自原键。详见[本批记录](../data-space-retirement-ledger.md#appworks-smoke-1218)。仅覆盖同人同企业，跨企业和撤权后旧响应待验。
+
 2026-12-16 第 727 批（01-01-02-02，应用目录本地验证）。[目录请求范围](../../src/platform-adapters/api/lowcode-api.test.ts#L33)不附加业务应用身份。[应用列表](../../src/views/app/AppList.vue#L117)在视图事件及选择结束时复核原登录与读取，失效后撤下旧卡片，解除订阅并释放原实例。重新读取不沿用前次选择。[同键应用反例](../../tests/app/views/app/app-list-dataview.test.ts#L354)覆盖点击前换企业、切换过程中换企业后返回或报错，重读只显示新企业内容。[交错返回](../../tests/app/views/app/app-list-dataview.test.ts#L377)核原选择不得释放新目录。仅验证上述触发点，未做双企业实服联验。
 
 2026-12-16 第 726 批（01-01-02-01，本地反向审核）。已登录但[默认应用](../../src/services/tenant/enterprise-landing.ts#L291)或[应用列表](../../src/services/tenant/enterprise-landing.ts#L308)导航中止且仍在原页时，[重新进入企业](../../src/views/platform/LoginView.vue#L197)按原会话、来源路由和导航代次核验。有效时重新读取配置并导航，不重发认证。重试时上下文失效则提示重新登录并打开空表单。[导航测试](../../tests/app/services/project/enterprise-landing.test.ts#L901)覆盖默认入口中止、异常与目录中止，[页面测试](../../tests/app/views/platform/login-view.test.ts#L437)核对原次可重试、过期阻止和认证次数。未验真实冷登录与企业开通。

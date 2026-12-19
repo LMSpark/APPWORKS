@@ -146,9 +146,11 @@
 | [能力选配与复用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-07) · 89 | [第 1117 批能力采用](01-03-02-capability-adoption.md#验收标准)核登记身份、并存选版、撤版与影响范围。 | 发布方交两个不同应用的引用与企业采用记录。能力变化前后分别核实际版本、参数与结果。同应用双企业用例不计入。 |
 | [运维移交](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-08) · 78 | [第 1138 批运维合验](01-04-01-operations.md#验收标准)覆盖故障处理、缓存命令、恢复登记与跨域接续。 | 运维及服务方交运行版本、原请求终态、恢复样本及获准人员。按原绑定核撤销、未知结果不重发、独立恢复和下游影响。 |
 
-**本地接续**　截至第 1217 批，20 包矩阵中没有已确认且具备条件的未结开发令，也没有待合并的产品改动。保留[工单正式交接](04-01-03-page-delivery.md#04-01-03-03)和 [SmartBid 独立验收](03-05-05-03-bid-acceptance.md#验收标准)。[实施台账](../data-space-retirement-ledger.md#appworks-codex-handoff)列出恢复条件。取得新输入后，从受影响的最早交付点接续。
+**本地接续**　截至第 1218 批，20 包矩阵中没有已确认且具备条件的未结开发令，也没有待合并的产品改动。保留[工单正式交接](04-01-03-page-delivery.md#04-01-03-03)和 [SmartBid 独立验收](03-05-05-03-bid-acceptance.md#验收标准)。[实施台账](../data-space-retirement-ledger.md#appworks-codex-handoff)列出恢复条件。取得新输入后，从受影响的最早交付点接续。
 
 ### 企业接入交付复核
+
+2026-12-19 第 1218 批以本地构建接真实网关，补验[冷登录及目录往返](01-01-02-identity-session.md#验收标准)和[按应用键切换后的菜单与首屏查询](01-01-03-02-navigation-entry.md#验收标准)。当前企业未设默认应用。名称含工单的候选应用只进入设计页，个人菜单中没有可寻址的业务页。[正式工单](03-05-04-work-order.md#验收标准)仍待建设方确认应用身份及发布版本，由企业提供获准办理人。未签收在服部署、企业启用或工单办理。
 
 2026-12-15 第 439 批按八个交付阶段复核。企业接入的[配置页切换](01-01-03-02-navigation-entry.md#验收标准)补验同应用换会话。[认证范围](../../src/platform-adapters/api/lowcode-api.ts#L143-L149)与[导航范围](../../src/main.ts#L344-L348)分别核人、企业、会话与应用代次。此结果只覆盖企业启用和工单办理的页面入口前置。
 

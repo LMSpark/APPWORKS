@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1218 批（01-01-03-02-02、01-01-03-02-03，实服只读烟测）。原应用 94 个蓝图节点中，个人菜单含子项共 61 个不同节点，全部能按键对上。其中 48 项的非空目标及场景与蓝图一致。手动进入后落在数据编码，转到[数据空间管理](../../src/views/features/data-platform/data-set-management/ui/data-set-list-page.vue#L21)并刷新，应用键保持一致。[工单候选](03-05-04-work-order.md#验收标准)只命中无目标节点，按[首页选择规则](../../src/platform-adapters/application-access/lowcode-navigation.ts#L485)进入项目蓝图。正式部署直链、逐页打开及撤权待验。
+
 2026-12-16 第 732 批（01-01-03-02-04，本地反向审核）。[刷新与退出联验](../../tests/runtime/auth-nav/navigation/navigation-refresh-lifecycle.test.ts#L16)先打开工单并加载 WORK 数据集，挂起旧导航刷新，再分别切企业、同企业换人或退出。新范围提交时旧调用和数据集已销毁。旧导航随后返回，菜单仍属于新范围，原路由和迟到路由都不存在，原实例按 ID 不可取。换人或换企业后同址重开取得新实例及可用数据集，退出只留登录路由且不再读取应用菜单。范围由夹具注入，未核实服会话。
 
 2026-12-16 第 731 批（01-01-03-02-03，部分已验，非导航入口 blocked）。[蓝图读写](../../packages/spark-project-model/src/io/project-blueprint-record-codec.ts#L65)支持 modal 和 embedded，但[菜单装配](../../src/platform-adapters/application-access/lowcode-navigation.ts#L355)到[运行导航项](../../packages/spark-app/src/navigation/runtime-navigation.ts#L33)未传递 openMode。[发布文件读取期间撤权](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L840)后不交付文件。[流程页专用嵌入](04-02-bindings.md#验收标准)仅证明该宿主，不覆盖通用弹窗或嵌入。配置首页预装也不能证明收藏地址已实际打开。

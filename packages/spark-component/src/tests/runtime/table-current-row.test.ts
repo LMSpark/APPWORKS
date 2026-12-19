@@ -1,5 +1,5 @@
 import {expect, it, vi} from 'vitest'
-import {flushPromises, mount} from '@vue/test-utils'
+import {config, flushPromises, mount} from '@vue/test-utils'
 import {markRaw} from 'vue'
 import ElementPlus from 'element-plus'
 import {DataSet} from '@spark-appworks/spark-data'
@@ -13,11 +13,19 @@ it('定位与清空只同步高亮，实际点击仍派发一次当前行事件'
   }}})
   const view = dataSet.getView('Items')!
   const change = vi.fn<NonNullable<RTableProps['onCurrentChange']>>()
-  const wrapper = mount(RendererTable, {
-    props: {dataSource: markRaw(view), highlightCurrentRow: true, onCurrentChange: change, showPagination: false},
+  const click = vi.fn<NonNullable<RTableProps['onRowClick']>>()
+  const defaults = config.global.stubs
+  const stubs = {...defaults}
+  delete stubs['el-table']
+  delete stubs['el-table-column']
+  config.global.stubs = stubs
+  const render = () => mount(RendererTable, {
+    props: {dataSource: markRaw(view), highlightCurrentRow: true, onCurrentChange: change, onRowClick: click, showPagination: false},
     global: {plugins: [ElementPlus, Spark.createPlugin({registry: Spark.createRegistry()})]},
   })
+  let wrapper: ReturnType<typeof render> | undefined
   try {
+    wrapper = render()
     await flushPromises()
     const rows = wrapper.findAll('.el-table__body tr')
     expect(rows).toHaveLength(2)
@@ -31,10 +39,14 @@ it('定位与清空只同步高亮，实际点击仍派发一次当前行事件'
     await rows[0]!.trigger('click')
     await flushPromises()
     expect(change).toHaveBeenCalledTimes(1)
+    expect(click).toHaveBeenCalledOnce()
+    expect(change.mock.calls[0]?.[0]).toBe(view.rows[0])
+    expect(click.mock.calls[0]?.[0]).toBe(view.rows[0])
     expect(view.currentRow?.['id']).toBe('A')
     expect(rows[0]!.classes()).toContain('current-row')
   } finally {
-    wrapper.unmount()
+    config.global.stubs = defaults
+    wrapper?.unmount()
     dataSet.destroy()
     vi.unstubAllGlobals()
   }

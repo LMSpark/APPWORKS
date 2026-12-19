@@ -786,8 +786,8 @@ export class DataSpaceQueryContext {
     this.assertCurrent()
     this.assertModelSaveAllowed(changes)
     // 先由运行 owner 判定是否只核验原批，只有新写入才在封包前拒绝非法值。
-    changes.added?.forEach(assertFiniteSaveRow)
-    changes.changed?.forEach(assertFiniteSaveRow)
+    changes.added?.forEach(row => assertFiniteSaveRow(row))
+    changes.changed?.forEach(row => assertFiniteSaveRow(row))
     this.captureSaveRecovery(changes)
     const order = Object.hasOwn(changes, 'actionOrder') ? snapshotDataSpaceSaveActionOrder(changes.actionOrder) : undefined
     const added = (changes.added ?? []).map(row => this.prepareSaveRow(row, 'add'))

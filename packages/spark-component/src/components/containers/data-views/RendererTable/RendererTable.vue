@@ -581,7 +581,7 @@ async function handleCurrentChange(currentRow: DataRow | null, oldCurrentRow?: D
   if (currentRow && !presented.value.has(toRaw(currentRow))) return
   const origin = captureTableEvent(false, currentRow ? [currentRow] : [])
   if (!origin) return
-  const control = await dispatch('current-change', currentRow ?? null, oldCurrentRow)
+  const control = await dispatch('current-change', toRaw(currentRow) ?? null, toRaw(oldCurrentRow))
   if (!origin.current()) return
   if (!control.cancel && origin.sameKeys()) {
     origin.view.selection.setCurrentRow(toRaw(resolveReactiveRow(currentRow)))
@@ -608,7 +608,8 @@ async function handleRowClick(row: DataRow, column?: unknown, event?: Event) {
   if (!row || !presented.value.has(toRaw(row))) return
   const origin = captureTableEvent(false, [row])
   if (!origin) return
-  const control = await dispatch('row-click', row, column, event)
+  // Element Plus 的 Vue 代理不能代替正式查询原行，业务回调与选择必须收到同一对象。
+  const control = await dispatch('row-click', toRaw(row), column, event)
   if (!origin.current()) return
   if (control.cancel || !origin.sameKeys()) await restoreCurrentHighlight(origin.current)
   else origin.view.selection.setCurrentRow(toRaw(resolveReactiveRow(row)))
@@ -625,7 +626,7 @@ async function handleSelectionChange(selection: DataRow[]) {
   const selected = [...hidden, ...selection]
   const targets = selected.map(row => toRaw(resolveReactiveRow(row))).filter(SparkData.isDataRow)
   if (targets.length !== selected.length) return
-  const control = await dispatch('selection-change', selected)
+  const control = await dispatch('selection-change', selected.map(row => toRaw(row)))
   if (!origin.current()) return
   // 原生复选框已先变化。取消时视图没有选择事件，需主动恢复当前展示范围内的勾选。
   if (control.cancel || !origin.sameKeys()) await syncNativeSelection()

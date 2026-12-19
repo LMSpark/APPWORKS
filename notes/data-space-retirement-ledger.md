@@ -44,6 +44,14 @@
 
 ### G2 本地工作令队列
 
+**2026-12-19 第一千二百一十六批（03，合并验收，1 批）。** main 改前 65d35fc58ae167408fdf0b5bbccdf6f4555bdbd6，三端一致。从 3d0f27b5713857c7dbfeb95bf7a765e17e53ebe4 起第 1149～1215 批的 67 条改前记录与 Git 父提交一致。208 文件含产品 88、测试 78、工具 2、记录 40，无删除改名。登记、蓝图、查询原行、保存及发布约束变化有意，去除一条文件大小豁免，未降门禁。[应用合并](plan-tree/03-application.md#验收标准)复用第 1021 批，按变化查实际消费者。
+
+首轮 pnpm run test:run --maxWorkers=5 --silent=true 907 文件 19889 项中 5 文件 19 项失败。修复第 1201 批严格校验原行后代理对象选不中、第 1199 批保存错误丢失视图定位及第 1158 批表格测试在根环境被替身拦截。保持同键异源拒绝及非法值零提交。定向五文件 84 项通过。pnpm run verify:cross-layer packages/spark-component/src/tests/runtime/table-current-row.test.ts tests/runtime/page/structured-config/data-code/data-code-list.test.ts 为 1 和 12 项，pnpm run verify:cross-layer packages/spark-data/src/tests/crud/validation/query-save-validation.test.ts tests/runtime/component/data-view-record-editing.test.ts 为 54 和 42 项，均通过。两包类型检查通过。
+
+定版 pnpm run verify、pnpm run build、pnpm run verify:dist 均退出 0。按 test:all 顺序执行 pnpm run test:run --maxWorkers=5 --silent=true（907 文件 19889 项）与 pnpm run test:packages:run --maxWorkers=3 --silent=true（7 包 183 文件 3318 项），两段通过，重叠不累加。pnpm run generate:class-model-surface、语义与 Schema 门禁、pnpm run verify:class-model（66 项）通过，成员说明缺口 8779。清单 SHA-256 52e04e9552019db9fbbd1772babcfe0812d24346e3617422237a1f45431fb799。清单及 1892 分片与生成源逐字节一致，分片按相对 URL 解析，摘要按 JSON 序列化合同核对。保留薄页与动态导入提示。无真实业务写入或分母变更。
+
+接续按[八项交付](plan-tree/00-appworks-plan.md#八项交付的证据边界)和 A–F 恢复条件核增量。复用平台第 764、1117、1138 批、企业第 1148 批、应用第 1021 和本批、页面第 1041 批、组件第 1055 批。页面第 411 批工单正式交接缺口仍待服务证据。无新增事实不重开已验分支。
+
 **2026-12-19 第一千二百一十五批（03-05-05-02-01-15，1 批）。** main 改前 5e263083dce29477b2acf6741dc2531dc9eff284，三端一致。按[截止对账交付行](plan-tree/03-05-05-02-01-bid-project.md#03-05-05-02-01-15)纠正上批建议。复用第 868、879 批及上批根类型基线。pnpm exec vitest run tests/app/features/application/smart-bid/domain/content/review/content-deadline-field-reconciliation.test.ts --silent=true 改前 2 项中 1 项三处断言失败，改后 2 项通过。首次 SmartBid 回归 1273 项中 3 项仍要求仅核验一次，与 7888a62ab 公共命令在返回、提示前后复核的行为不符。页 11、18 保留一次派发，核三次有效性，页 11 另核提示顺序。修复变量遮蔽及多余可选链后 pnpm exec vitest run tests/app/features/application/smart-bid tests/runtime/page/smart-bid --maxWorkers=3 --silent=true 定版 141 文件 1291 项通过。根类型、定向 ESLint、大小、架构、低代码、页面配置、放置、薄页和 AI 生成退出 0。未写实服或改分母。
 
 **接续纠偏。** 第 1149 至 1214 批标题涉及 58 个不同的 03 子节点，57 个有更早记录。66 次提交中 64 次涉及 src 或 packages。重访次数不能代替新增交付量。工单 03-05-04-03 复用第 493、842、1214 批，不再重复同键模拟。标书已有第 879 批本地复核和第 1082 批增量记录，后续先对照唯一计划树验收项、节点日志和矩阵查未交付差额，不从 03-05-05-01 重排整支。

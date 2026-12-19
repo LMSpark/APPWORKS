@@ -285,7 +285,7 @@ export class QuerySaveCaptureDelegate {
   /** 预检与实际捕获在比较差异前检查提交值，删除仍沿用原查询快照。 */
   private captureRow(source: DataRow, deleted: boolean): DataRow {
     const row = dataRowFromPartial(this.host.stripComputedColumns(structuredClone(source)))
-    if (!deleted && this.requiresQuerySaveRowRecovery) assertFiniteSaveRow(row)
+    if (!deleted && this.requiresQuerySaveRowRecovery) assertFiniteSaveRow(row, `${this.host.getTableName()  }@${  this.host.getViewId()}`)
     return row
   }
 

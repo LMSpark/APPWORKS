@@ -23,7 +23,7 @@ function finiteJsonValue(field: string, value: unknown): unknown {
 }
 
 /** 保存前检查原生字段及嵌套 JSON，避免非有限数序列化成 null 后误清空或漏报变化。 */
-export function assertFiniteSaveRow(row: Readonly<Record<string, unknown>>): void {
+export function assertFiniteSaveRow(row: Readonly<Record<string, unknown>>, viewKey?: string): void {
   const seen = new WeakSet<object>()
   const check = (value: unknown, field: string): void => {
     finiteJsonValue(field, value)
@@ -32,7 +32,7 @@ export function assertFiniteSaveRow(row: Readonly<Record<string, unknown>>): voi
     for (const child of Object.values(value)) check(child, field)
   }
   for (const [field, value] of Object.entries(row)) {
-    if (field !== '_pk' && !field.startsWith('lingma_sys_')) check(value, field)
+    if (field !== '_pk' && !field.startsWith('lingma_sys_')) check(value, viewKey ? `${viewKey  }.${  field}` : field)
   }
 }
 

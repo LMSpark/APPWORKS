@@ -51,7 +51,7 @@
 - **交付与复验**　[结构化数据包](plan-tree/03-04-04-02-schema-validation.md#验收标准)读取原值一次，序列化已校验的独立副本。首个无效位置保留原键与数组下标。标准树编辑器接收失败不回写、不展示旧树，不把另一份文本当作原文。合法文档重装后可切回文本。清空或无效数字不触发写回，显式零可写。原公共导出路径不变，不增设业务保存入口。
 - **反例与通过范围**　改前文档 4 项、组件 2 项失败。改后 `pnpm run verify:cross-layer packages/spark-json-document/src/tests/json-document-roundtrip.test.ts packages/spark-component/src/tests/filter/json-tree-value-root.test.ts` 两层分别 24/24、13/13，退出 0。两个包的 typecheck 和涉及文件 ESLint 均退出 0。未验证特定生产文档和独立发布。
 
-**两批共同出口。** 改前 `pnpm run typecheck` 退出 0。仅认证首版根项目 907 文件 19,899 项通过。恢复及包代码变更后，过渡构建的 `verify:dist` 因新增测试导入使两处消费者行号过期而退出 1。运行 `pnpm run generate:lowcode-contracts` 后只变更 9 处行号（含登录门面 7 处），611 端点和 241 引用复核通过。以下为定版，不能用过渡构建代替。
+**两批共同出口。** 产品提交 `518cc1448cd6be078b775880d9411666d1f4003d` 已推送，分别以 `git ls-remote` 回读 `origin/main`、`gitlab/1031`、`github/master`，三个完整提交相同。已按[本版构建指纹](#appworks-build-digests)执行指南中的入口、整包与四项反例自检，均退出 0。错配上一版、未登记及短提交均退出 1。改前 `pnpm run typecheck` 退出 0。仅认证首版根项目 907 文件 19,899 项通过。恢复及包代码变更后，过渡构建的 `verify:dist` 因新增测试导入使两处消费者行号过期而退出 1。运行 `pnpm run generate:lowcode-contracts` 后只变更 9 处行号（含登录门面 7 处），611 端点和 241 引用复核通过。以下为定版，不能用过渡构建代替。
 
 - `pnpm run generate:class-model-surface`、指南 Schema、语义核验、`pnpm run verify:class-model`（5 文件 66 项）、`pnpm run verify`、`pnpm run build`、`pnpm run verify:dist` 均退出 0。复核编辑器、目录与认证声明，生成目录和产物清单、1,892 份分片逐字节一致。入口 39 个引用齐全，整包 2,328 份。构建仍有既有体积与工具选项提示。
 - `pnpm run test:run --maxWorkers=5 --silent=true` 907 文件 19,917 项。`pnpm run test:packages:run --maxWorkers=3 --silent=true` 183 文件 3,329 项。两条均退出 0。两套收集有重叠，不加总。计划树、文档及 `git diff HEAD --check` 另核。
@@ -2996,7 +2996,7 @@ generate:class-model-surface、verify、build、verify:dist 和指南 JSON Schem
 从[唯一计划树的八项交付](plan-tree/00-appworks-plan.md#八项交付的证据边界)进入。实际进度取[工作令记录](#g2-本地工作令队列)、主责节点的验收日志和当前主仓。旧聊天与历史批次末尾的接续建议只供回查。
 
 - **剩余工作**　先按[公共包依赖](plan-tree/00-appworks-plan.md#包项目功能与计划)确定供给方，依赖相同按文件名的数字段与表内直属编号展开。已核 93 个文件及 263 个末级项，19 个包项目对应 87 项建设内容，另有组合宿主 5 项。建设动作含复用和合同核定，不作未完工作令计数。第 1221、1222 批共处理两个可复现的公共缺口，含已在办的认证接收。两批定向和合并验收后，当前已确认待实施的本地工作令为 0。沿用第 1217 批的[20 包矩阵](#工作包矩阵g2-本地范围已确认)及 19 个任务分支。01～05 的已验范围沿用各阶段记录。包 05 的复制和同步、包 18 的运维只按可复现的实际差额恢复。扩展交互待业务方明确，其他待决事项见[决策与阻断](../docs/architecture/appworks-project-planning/project-governance-contracts.md#决策与阻断)。新证据到达时，按实际依赖选择最早受影响的交付点。
-- **本地合并验收**　[第 1221、1222 批](#appworks-common-1222)根项目 907 文件 19,917 项 和七包 183 文件 3,329 项 分别通过，范围重叠。保留[第 19 批原对照](#n7-n8-precheck-20261210)，不再用其版本判定当前排期。
+- **本地合并验收**　[第 1221、1222 批](#appworks-common-1222)根项目 907 文件 19,917 项和七包 183 文件 3,329 项分别通过，范围重叠。保留[第 19 批原对照](#n7-n8-precheck-20261210)，不再用其版本判定当前排期。
 - **正式验收（N9）**　A、D 已用本地构建核空默认配置登录、目录往返、原键菜单和数据空间首屏。企业方仍须提供有效默认应用的普通成员。发布方补齐同部署的在服版本、获准入口和原应用正式键映射后，按原候选独立冷开，核对实际应用键与本人入口。其他事项分别按[A–F 恢复条件](#appworks-formal-acceptance-resume)接收输入。DOCX 上传仍受文件合同阻断。工单候选的本人菜单无业务目标。工单方补同一需求修订、正式应用和 Vue 分派版本，两企业补各自启用、本人入口、绑定和同键样本。[SmartBid](plan-tree/03-05-05-03-bid-acceptance.md#验收标准)另由投标方和渠道交签后实件、递交记录与原回执。
 - **到期复查**　按[第 19 批清单](#n7-n8-precheck-20261210)，北京时间 2027-01-06 23:30 核 N7 的维度目录和流程监控计划，2027-01-08 23:30 核 N8 的 30 天留存。按届时主仓回填本台账及度量记录。[维度回填](#n7-dimension-directory-readback)。日期是复查安排，未核实自动化运行状态。
 
@@ -3042,6 +3042,7 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 | `60752377430d17c85a56913d63cd85b3367079ce` | `4d2942f45454d9c2783d6f1736188f08073e23f7dc3c78a933ee8478b83b6da3` | `js/index-DLR7WSM-.js` | `71723be85bd838eec3f4cd6b746d039c4c52e78609f81cc8b3db61eda3dcf03c` | `3cc4af7253832917af87fe6b0e5b172ef1d69f7a4ec3799711d29ae8c8b8b765` | 2251 | 36 | `fd45e7f6766f60bba2ae27ea1e3da5384a46c9e1640bc440cf62428f917bc22d` |
 | `316902c10e5a96055c4656450ad10d0e384308e0` | `835d57f9fd98c1042e73423f5e5a53ff1ce8d9180124139f0948f44160b2386c` | `js/index-CDiHXcIN.js` | `6857ac78a9fa1208e087cc1566ac79faab474ddf3da90561ad4b4166e6c4375c` | `52e04e9552019db9fbbd1772babcfe0812d24346e3617422237a1f45431fb799` | 2328 | 39 | `1d39852f5500c8ef7db45deb8bb27010093e73b816fb5094e4fa6367626abf6b` |
 | `2271c0c9754aaa2d09d97ace4ef3ac1b3d2edc75` | `0ee39c5991edfddecacac8c0ead816802736f8c5a2a1db783a3a1b6081f605ad` | `js/index-GTIsqfHk.js` | `1e82028bbc7c2ba4c655983398a85a85f7a78f16c20fc376ac8ed43a80f6b800` | `91da552d043b9c19e054cfd03aa485ad9ed67480c530bdcc6c6e4825ed85c060` | 2328 | 39 | `a8b2f8466e99efd9b60dab8c70450888218cfed0606532d370ac808fccd80cc2` |
+| `518cc1448cd6be078b775880d9411666d1f4003d` | `81b723ee3a570f64b58695636ca62ecc7461a7749b2e4806c5bee7e276524aaf` | `js/index-tP0HRgkB.js` | `ded82e8bb3d73c9ff5376fe059e90de6744ed8f37dcdf8146ee1f7b2606b7c21` | `785249a7335041c5b1624be391daa4efcece66c8c668de9142b609646daa59a6` | 2328 | 39 | `19acd3fc4efaf36993c1be5ca0cdc998ca89cbaa1b29eb1a68bfd705a0ad6a89` |
 
 **2026-12-09 候选及工作令收口对账。** 本地 `main` 和 `origin/main` 跟踪引用均为 `a64fd59d0`。74 个已跟踪修改、12 个未跟踪路径，暂存 0。已固化 82 个非笔记变更路径的当前 SHA-256 及原测试日志摘要。上述路径的文件时间未晚于 WO-10 全量日志，当时未留完整源码指纹，保留各日志原验收范围。本次复核沿用 WO-04 联接复验 12/12、WO-05 定版全量 14,543/14,543，保留 WO-06 定版 14,548/14,549 退出 1 和单项 1/1。WO-07 至 WO-10 本地出口均已记录。当前拟排的整表绑定范围须另行排定，A–F 实服按上表独立验收。[候选与日志指纹](../artifacts/appworks-implementation-takeover/g2-delivery-candidate-fingerprint.json)
 

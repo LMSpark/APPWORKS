@@ -294,3 +294,33 @@ it.each(['hash', 'preview', 'current'])('场景快照恢复按原发布目标确
     expect(preview).toHaveBeenCalledTimes(phase === 'hash' ? 0 : 1)
   })
 })
+
+it.each(['pendingScene','missingManifest','extraManifest','mixedSources','invalidProof','invalidDigest','confirmed'])(
+  '发布指针重开核对整组来源 %s', async mode => {
+    const hash = await sha256(ordersText)
+    const version = 'r=1;s=2;t=3;m=4'
+    await withPageToolPublication(owner, async journal => {
+      const intent = journal.open(call, digest, '')
+      intent.snapshots = {'rule.json': {state:'confirmed',version:1}, 'script.js': {state:'confirmed',version:2},
+        'style.css': {state:'confirmed',version:3}, 'publication-manifest.json': {state:'confirmed',version:4}}
+      intent.scenarioSnapshots['orders'] = {state:'confirmed', version:0, sourceRevision:'v1', sha256:hash, text:ordersText}
+      intent.pointer = {state:'confirmed', value:version, receiptSource:'original-save'}
+      journal.write(intent)
+    })
+    const key = sessionStorage.key(0)!
+    const data = JSON.parse(sessionStorage.getItem(key)!)
+    if (mode === 'pendingScene') data.scenarioSnapshots.orders.state = 'pending'
+    if (mode === 'missingManifest' || mode === 'extraManifest') data.pointer.value = 'r=1;s=2;t=3'
+    if (mode === 'missingManifest') Reflect.deleteProperty(data.snapshots, 'publication-manifest.json')
+    if (mode === 'extraManifest') data.scenarioSnapshots = {}
+    if (mode === 'mixedSources') data.datasetModelBindings = {orders:hash}
+    if (mode === 'invalidProof') data.callProof = 'true'
+    if (mode === 'invalidDigest') data.scenarioSnapshots.orders.sha256 = [hash]
+    const original = JSON.stringify(data)
+    sessionStorage.setItem(key, original)
+    await withPageToolPublication(owner, async journal => {
+      if (mode === 'confirmed') expect(journal.confirmedPointer(call)).toBe(version)
+      else expect(() => journal.confirmedPointer(call)).toThrow('恢复')
+    })
+    expect(sessionStorage.getItem(key)).toBe(original)
+  })

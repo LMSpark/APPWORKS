@@ -1384,7 +1384,7 @@ describe('tool and shared scenario editing owners',()=>{
    expect(previewLoad).not.toHaveBeenCalled()
   } finally {wrapper.unmount()}
  })
- it.each(['same','cold','cold-unknown','review','review-unknown'] as const)('recovers a publication pointer according to its original receipt, %s workspace',async kind=>{
+ it.each(['same','cold','cold-unknown','review','review-unknown','inconsistent'] as const)('recovers a publication pointer according to its original receipt, %s workspace',async kind=>{
   httpGet.mockImplementation(async(url:string)=>({content:url.endsWith('/rule.json')?'[]':''}))
   const state=createDevStateWithConfigPages()
   await selectPreviewNode(state,undefined,true)
@@ -1429,6 +1429,25 @@ describe('tool and shared scenario editing owners',()=>{
     const readback=vi.spyOn(fresh,'rereadSelectedNode')
     wrapper=mount(defineComponent({setup(){page=usePageDesign(reopened);return ()=>h('div')}}))
     const decisions=vi.spyOn(reopened,'capturePageAiDecisions')
+    if(kind==='inconsistent'){
+      const key=sessionStorage.key(0)!
+      const log=JSON.parse(sessionStorage.getItem(key)!)
+      log.snapshots['publication-manifest.json'].state='pending'
+      const retained=JSON.stringify(log)
+      sessionStorage.setItem(key,retained)
+      reopened.notifyExternalDataViewChanged()
+      expect(page.canVerifyPendingWrites.value).toBe(true)
+      expect(page.pendingWriteActionLabel.value).toBe('核验发布恢复记录')
+      expect(page.canSaveDelivery.value).toBe(false)
+      page.verifyPendingWrites()
+      await vi.waitFor(()=>expect(reopened.statusMessages.value.some(status=>status.text.includes('发布指针恢复定位无效'))).toBe(true))
+      expect(sessionStorage.getItem(key)).toBe(retained)
+      expect(newSave).not.toHaveBeenCalled()
+      expect(files).not.toHaveBeenCalled()
+      expect(readback).not.toHaveBeenCalled()
+      expect(decisions).not.toHaveBeenCalled()
+      return
+    }
     if(kind.startsWith('review')){
       vi.spyOn(reopened,'hasUnresolvedPageAiFiles').mockReturnValue(true)
       reopened.notifyExternalDataViewChanged()

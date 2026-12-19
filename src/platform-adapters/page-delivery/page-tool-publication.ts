@@ -400,14 +400,18 @@ function decode(raw: string): PageToolPublicationIntent {
     if (!isRecord(rawScenarios)) throw Error('发布场景快照恢复定位无效')
     for (const [scenarioId, item] of Object.entries(rawScenarios)) {
       if (!identity(scenarioId) || !isRecord(item) || typeof item['version'] !== 'number' || !Number.isSafeInteger(item['version'])
-        || item['version'] < 0 || !validState(item['state']) || !digestPattern.test(String(item['sha256']))
+        || item['version'] < 0 || !validState(item['state']) || !isDigest(item['sha256'])
         || !identity(item['sourceRevision']) || typeof item['text'] !== 'string') throw Error('发布场景快照恢复定位无效')
       scenarioSnapshots[scenarioId] = {
-        version: item['version'], state: item['state'], sha256: String(item['sha256']),
+        version: item['version'], state: item['state'], sha256: item['sha256'],
         sourceRevision: item['sourceRevision'], text: item['text'],
       }
     }
   }
+  const bindings = value['datasetModelBindings']
+  const scenes = Object.values(scenarioSnapshots)
+  if (bindings !== undefined && scenes.length) throw Error('发布恢复记录混用了 Dataset 和场景文件来源')
+  if (value['callProof'] !== undefined && value['callProof'] !== true) throw Error('发布调用证明恢复标记无效')
   let pointer: PageToolPublicationIntent['pointer'] = null
   const saved = value['pointer']
   if (saved !== null) {
@@ -420,6 +424,11 @@ function decode(raw: string): PageToolPublicationIntent {
       throw Error('发布指针恢复记录的回执来源无效')
     }
     const parsed = parsePageToolPublicationVersions(pointerValue)
+    // 旧三文件指针不携带清单或场景证明。有场景的发布须先确认整组快照。
+    if (scenes.some(scene => scene.state !== 'confirmed')
+      || (parsed.manifest === null && (snapshots[MANIFEST_FILE] || scenes.length || bindings !== undefined))) {
+      throw Error('发布指针恢复记录与快照组不一致')
+    }
     const required = parsed.manifest === null
       ? fileNames.filter(file => file !== MANIFEST_FILE)
       : fileNames
@@ -430,7 +439,6 @@ function decode(raw: string): PageToolPublicationIntent {
     }
     pointer = {value: pointerValue, state, ...(receiptSource === undefined ? {} : {receiptSource})}
   }
-  const bindings = value['datasetModelBindings']
   if (bindings !== undefined && (!isRecord(bindings) || Object.keys(bindings).length === 0
     || Object.entries(bindings).some(([key, hash]) => !identity(key) || typeof hash !== 'string' || !digestPattern.test(hash)))) {
     throw Error('发布 Dataset 模型绑定恢复定位无效')
@@ -701,10 +709,12 @@ function publicationLocks(): LockManager | undefined {
 }
 
 /** 仅用于显示核验入口。读取或结算原尝试须重新取得同一发布锁。 */
-export function pendingPageToolPublication(owner: readonly string[]): 'pointer' | 'snapshots' | undefined {
+export function pendingPageToolPublication(owner: readonly string[]): 'pointer' | 'snapshots' | 'invalid' | undefined {
   const raw = (publicationLocks() ? window.localStorage : window.sessionStorage).getItem(publicationKey(owner))
   if (raw === null) return undefined
-  const previous = decode(raw)
+  let previous: PageToolPublicationIntent
+  // 展示核验入口，具体失败原因由持锁的原记录读取返回。
+  try { previous = decode(raw) } catch { return 'invalid' }
   if (previous.pointer) return 'pointer'
   return [...Object.values(previous.snapshots), ...Object.values(previous.scenarioSnapshots)]
     .some(snapshot => snapshot.state === 'pending') ? 'snapshots' : undefined

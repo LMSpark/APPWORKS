@@ -287,6 +287,7 @@ export function usePageDesign(state: DevState) {
   })
   const pendingWriteActionLabel = computed(() => {
     const action=saveJournal.value?.currentRecoverableAction
+    if (verifyOriginalPublication.value && pendingPublication.value === 'invalid') return '核验发布恢复记录'
     if (verifyOriginalPublication.value) return pendingPublication.value === 'pointer' ? '核验原发布指针' : '核验原发布快照'
     return action==='verify-original-receipt'?'核验原保存回执'
       :action==='continue-phase'?'继续原保存阶段':'核验待定提交'
@@ -312,7 +313,7 @@ export function usePageDesign(state: DevState) {
   const canSaveDelivery = computed(() => {
     void state.externalDataViewRevision.value
     const owner=actionScope.value?.owner
-    return !state.pageDesignAiRunning.value && !!owner && !!actionScope.value.pageId && !state.hasUnresolvedPageAiFiles(actionScope.value.pageId) && currentNavigationTarget.value.startsWith('cfg:') && owner.canRead('VersionId') && owner.canWrite('VersionId')
+    return pendingPublication.value !== 'invalid' && !state.pageDesignAiRunning.value && !!owner && !!actionScope.value.pageId && !state.hasUnresolvedPageAiFiles(actionScope.value.pageId) && currentNavigationTarget.value.startsWith('cfg:') && owner.canRead('VersionId') && owner.canWrite('VersionId')
   })
 
   /** 四文件交付：工具、pagedata与发布说明均经原 DataView owner 生成不可覆盖快照，再切换 VersionId。 */

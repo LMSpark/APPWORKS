@@ -4,6 +4,7 @@
  * 边界：不发请求、不写 DataView；只读取 owner 的 DataView 编辑状态。AI 草案必须先经本模块严格校验，未通过不得写入。
  * AI用途：生成或修改蓝图 AI/原型流程时，以本模块的字段集合、取值范围和提示词为唯一协议来源。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {BlueprintWorkspaceDataView} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 
@@ -37,7 +38,7 @@ const KIND_TO_CON_TYPE: Readonly<Record<string, string>> = Object.freeze({
 function parseObject(text: string): Record<string, unknown> {
   let value: unknown
   try {
-    value = JSON.parse(text.trim())
+    value = parseJsonValue(text.trim())
   } catch (cause) {
     throw new Error('AI 输出不是单个 JSON 对象', {cause})
   }

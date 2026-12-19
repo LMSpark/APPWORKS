@@ -222,6 +222,8 @@ describe('lowcode page publication resolver', () => {
     const legacy = await createPageToolDatasetPublicationManifest(input)
     const released = await createPageToolDatasetPublicationManifest({...input, snapshotPlan: true,
       call: {version: 1, projectId, nodeId: 'NODE', mainScenarioId: scenarioId, navigationSha256: 'a'.repeat(64)}})
+    await expect(parsePageToolPublicationManifest(JSON.stringify(released).replace('{', '{"pageId":"other",'))).rejects.toThrow()
+    expect(() => parseRuntimeDataSetPlanFile(original.replace('{', '{"schemaVersion":0,'), scenarioId)).toThrow()
     async function coldOpen(manifest: typeof released, action: 'read' | 'submit' | 'reopen' = 'read') {
       const parsed = await parsePageToolPublicationManifest(JSON.stringify(manifest))
       const dataset = parsed.dataset?.[0]

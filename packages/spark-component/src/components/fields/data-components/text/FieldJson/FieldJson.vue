@@ -37,7 +37,7 @@ AI用途：通过r-json维护JSON配置字段，不在业务页面手传值或�
 </template>
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, watch} from 'vue'
-import {asJsonValue, parseJsonDocument, serializeJsonDocument, type JsonPath} from '@spark-appworks/spark-json-document'
+import {parseJsonValue, asJsonValue, parseJsonDocument, serializeJsonDocument, type JsonPath} from '@spark-appworks/spark-json-document'
 import {useBasicFieldState} from '../../composables/state/useBasicFieldState'
 import FieldContextRenderer from '../../../non-data-components/FieldContextRenderer.vue'
 import SparkJsonEditor from '../../../../editors/SparkJsonEditor.vue'
@@ -79,9 +79,7 @@ function editorValue(text: string): unknown {
     if(Array.isArray(document) || !Object.hasOwn(document,'value') || Object.keys(document).length !== 1) throw new Error('请在value节点中编辑此项配置')
     return document['value']
   }
-  const parsed: unknown=JSON.parse(text), value=asJsonValue(parsed)
-  if(value === null && parsed !== null) throw new Error('输入超出有效JSON值范围')
-  return value
+  return parseJsonValue(text)
 }
 function toSource(text: string): unknown {
   const value = editorValue(text), path = props.valuePath
@@ -90,7 +88,7 @@ function toSource(text: string): unknown {
   if (!path?.length) return value
   const raw = props.modelValue ?? props.value ?? permission.currentRow.value?.[permission.fieldName.value]
   // 合并最新原字段，保留未由当前子路径编辑的成员。
-  const next: unknown = props.valueFormat === 'native' ? value : JSON.parse(text)
+  const next: unknown = props.valueFormat === 'native' ? value : parseJsonValue(text)
   const root = JsonFieldPath.replace({raw:pathRoot(raw),path:path,value:next})
   return props.valueFormat === 'native' ? root : serializeJsonDocument(root)
 }

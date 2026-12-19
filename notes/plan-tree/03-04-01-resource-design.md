@@ -36,21 +36,21 @@
 
 2026-12-17 第 813 批（03-04-01-03，本地）。[工具依赖读取](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L126)在已读行数等于总数但仍有后续页时拒绝确认完整。[清单和文件两组反例](../../tests/runtime/page/design/native/model/references/data-space-model-rename.test.ts#L1026)用另一空间同名模型排除已有引用干扰，模拟后续页标志，确认解绑及改名预览都被阻止，无数据库或工具文件写入。未验证实服清单覆盖及企业版本采用。
 
-2026-12-17 第 812 批（03-04-01-02，本地）。原回执无效且明确采用当前结果时，[联合回读](../../src/platform-adapters/data-space/model-source/data-space-definition-save.ts#L231)核文件投影总数及后续页标志，其他来源核正式完整结果。整批接受前逐个复核原查询证明。[同表双视图](../../tests/runtime/page/structured-config/design-clients.test.ts#L305)补测首份仍有后续页时不读第二份、读取第二份期间首份同条件重查时不确认整批，两者均保留核验状态，不重发保存。测试用文件视图和模拟分页标志，未验实服分页、删除及多行文件投影。
+2026-12-17 第 812 批（03-04-01-02，本地）。原回执无效且明确采用当前结果时，[联合回读](../../src/platform-adapters/data-space/model-source/data-space-definition-save.ts#L231)核文件投影总数及后续页标志，其他来源核正式完整结果。整批接受前逐个复核原查询证明。[同表双视图](../../tests/runtime/page/structured-config/design-clients.test.ts#L325)补测首份仍有后续页时不读第二份、读取第二份期间首份同条件重查时不确认整批，两者均保留核验状态，不重发保存。测试用文件视图和模拟分页标志，未验实服分页、删除及多行文件投影。
 
 2026-12-17 第 811 批（03-04-01-01，本地）。[接收设计会话](../../src/views/features/data-platform/data-set-management/design/ui/data-set-design-page.vue#L499)时逐字核目录目标，关系图加载前后和布局返回后复核当前项目、目标及页面代次。[目录选 B 却收到 A、关系图或布局期间项目失效](../../tests/runtime/page/design/native/design-page/data-space-design-page.entry-parameters-invalidation.test.ts#L1089)均停止后续装配且无写入。失效会话无待办时释放，模拟仍有字段编辑时保留原会话，未验证真实切域和草稿恢复。
 
 2026-12-16 第 614 批（03-04-01-03，本地）。[过滤表达式及值函数](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L227)的字段目录、输入参数和公共参数按组件类型检查，覆盖对话框底部区域。[工作稿和发布快照](../../tests/runtime/page/design/native/model/references/data-space-model-rename.test.ts#L971)仍引用原模型时拒绝解绑。改名只迁移目标空间工作稿，独立重开核新键，保留另一空间同名绑定。[运行时遍历复核](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L281)仍发现未迁移引用时阻止写入，例如弹出层内容需先人工迁移。[页面运行时](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L431)验证显式主场景下的短键补全和缺视图拒绝。未验证服务端并发变更和企业实际采用。
 
-2026-12-16 第 613 批（03-04-01-02，本地）。定义批次回执无效且明确选择采用当前结果时，[联合回读](../../src/platform-adapters/data-space/model-source/data-space-definition-save.ts#L220)在首读前和每次返回后核整批视图实例及原查询上下文。[同表 default 与 detail](../../tests/runtime/page/structured-config/design-clients.test.ts#L305)分别验证稳定时采用、未读视图切域时不发下一请求、已读视图切域时不确认整批，均无业务写入。未取实服回执。
+2026-12-16 第 613 批（03-04-01-02，本地）。定义批次回执无效且明确选择采用当前结果时，[联合回读](../../src/platform-adapters/data-space/model-source/data-space-definition-save.ts#L220)在首读前和每次返回后核整批视图实例及原查询上下文。[同表 default 与 detail](../../tests/runtime/page/structured-config/design-clients.test.ts#L325)分别验证稳定时采用、未读视图切域时不发下一请求、已读视图切域时不确认整批，均无业务写入。未取实服回执。
 
 2026-12-16 第 612 批（03-04-01-01，本地）。[设计器打开目标空间](../../src/views/features/data-platform/data-set-management/design/ui/data-set-design-page.vue#L478)时先核原项目、目标和页面代次再接收蓝图数据集。元数据返回及运行时装配后复核原作用域，调用只加载原蓝图目录及元数据场景，目标 ID 单独传入。旧调用失败不释放后来接管的会话。[关闭后迟到及原项目失效](../../tests/runtime/page/design/native/design-page/data-space-design-page.entry-parameters-invalidation.test.ts#L1060)分别验证释放蓝图且不开元数据、销毁元数据且不写入。项目失效由夹具模拟，未验证真实服务切域。
 
-2026-12-14 第 325 批（03-04-01-03，本地验证）。[页面实例池](../../packages/spark-app/src/router/page-runtime-pool.ts#L678)固定第三版清单中的场景快照，装配前逐项核文件名、执行证明版本及摘要格式、正文摘要和来源修订。[主从场景对照](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L289)用生成计划重开两个独立数据集，伴随场景任一证明异常时加载器零调用。正式模型执行摘要仍由加载器结合当前元数据核验，未证明实服采用。
+2026-12-14 第 325 批（03-04-01-03，本地验证）。[页面实例池](../../packages/spark-app/src/router/page-runtime-pool.ts#L679)固定第三版清单中的场景快照，装配前逐项核文件名、执行证明版本及摘要格式、正文摘要和来源修订。[主从场景对照](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L289)用生成计划重开两个独立数据集，伴随场景任一证明异常时加载器零调用。正式模型执行摘要仍由加载器结合当前元数据核验，未证明实服采用。
 
-2026-12-14 第 324 批（03-04-01-03，本地验证）。[发布提示检查](../../packages/spark-app/src/router/page-runtime-pool.ts#L572)仅在同一装配代次内合并。[三次装配](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L327)核第一版回执挂起时，第二版立即检查并提示第三版，第一版迟到结果不影响第二版数据，显式重载才转入第三版并释放第二版。未验企业正式采用。
+2026-12-14 第 324 批（03-04-01-03，本地验证）。[发布提示检查](../../packages/spark-app/src/router/page-runtime-pool.ts#L573)仅在同一装配代次内合并。[三次装配](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L327)核第一版回执挂起时，第二版立即检查并提示第三版，第一版迟到结果不影响第二版数据，显式重载才转入第三版并释放第二版。未验企业正式采用。
 
-2026-12-14 第 323 批（03-04-01-03，本地验证）。[原生场景发布预检](../../packages/spark-data/src/runtime-data-set-plan/builder.ts#L723)核对普通视图集合、所属模型和运行名称。[发布入口](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L567)验证仅删除 detail 也拒发旧计划，不写快照或切指针。[独立重开](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L576)对照新旧计划，旧实例保留 detail，新实例只装配 default。未验证企业正式采用。
+2026-12-14 第 323 批（03-04-01-03，本地验证）。[原生场景发布预检](../../packages/spark-data/src/runtime-data-set-plan/builder.ts#L724)核对普通视图集合、所属模型和运行名称。[发布入口](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L567)验证仅删除 detail 也拒发旧计划，不写快照或切指针。[独立重开](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L576)对照新旧计划，旧实例保留 detail，新实例只装配 default。未验证企业正式采用。
 
 2026-12-14 第 322 批（03-04-01-03，本地验证）。[解除前](../../src/platform-adapters/data-space/view-design/session/design-session-binding.ts#L80)与[定义保存前](../../src/platform-adapters/data-space/view-design/view-design-facade.ts#L130)通过 [ProjectToolCatalog 与 ProjectToolFile](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L94)检查工作规则、脚本和目录指向的发布版本，复查目录及指针。缺目录、读取失败或发现静态引用均拒绝。[六种页面条件](../../tests/runtime/page/design/native/model/references/data-space-model-rename.test.ts#L289)覆盖待保存期间新增引用及其他场景同名不拦截，[缺目录](../../tests/runtime/data-space/view-design/view-metadata.test.ts#L329)单验。脚本按名称文本保守匹配，可能误报同名常量或漏掉动态拼接，未证明服务端原子性与新版本实际采用。
 
@@ -58,19 +58,19 @@
 
 2026-12-14 第 320 批（03-04-01-03，本地验证）。[解除模型或文件绑定](../../src/platform-adapters/data-space/view-design/session/design-session-binding.ts#L73)在候选装配后复核原查询、文件身份与提交状态、视图、关系和级联草稿。[六种变化](../../tests/runtime/data-space/metadata/design-session.test.ts#L748)均拒绝旧候选并释放装配实例，保留后续编辑。这里只验证场景内依赖，全应用页面、脚本及发布版本影响清单仍待核。
 
-2026-12-14 第 315 批（03-04-01-02，本地验证）。[发布预检](../../packages/spark-data/src/runtime-data-set-plan/builder.ts#L690)分别核对显式模型关系和字段级联，未声明关系保留正式行来源。验证[字段目标修改与移除](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L90)、[关系条件修改与清空](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L213)后拒绝旧计划，重建、解析、编译后核对新配置。
+2026-12-14 第 315 批（03-04-01-02，本地验证）。[发布预检](../../packages/spark-data/src/runtime-data-set-plan/builder.ts#L691)分别核对显式模型关系和字段级联，未声明关系保留正式行来源。验证[字段目标修改与移除](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L90)、[关系条件修改与清空](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L213)后拒绝旧计划，重建、解析、编译后核对新配置。
 
-2026-12-14 第 314 批（03-04-01-02，本地验证）。[端点核验](../../packages/spark-data/src/runtime-data-set-plan/builder.ts#L276)拒绝丢失的源或目标查询视图，生成与[新发布预检](../../packages/spark-data/src/runtime-data-set-plan/builder.ts#L758)共用查询条件生成规则。[变更对照](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L735)核移除、更换来源及目标、变更运算符，另核空条件与重复依赖键。
+2026-12-14 第 314 批（03-04-01-02，本地验证）。[端点核验](../../packages/spark-data/src/runtime-data-set-plan/builder.ts#L277)拒绝丢失的源或目标查询视图，生成与[新发布预检](../../packages/spark-data/src/runtime-data-set-plan/builder.ts#L759)共用查询条件生成规则。[变更对照](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L735)核移除、更换来源及目标、变更运算符，另核空条件与重复依赖键。
 
-2026-12-14 第 313 批（03-04-01-02，本地验证）。[树字段解析](../../packages/spark-data/src/runtime-data-set-plan/compiler.ts#L190)在发布预检和重开时核唯一输出主键、父字段及已配置的子项标记。无投影的旧计划使用模型输出规范列名及宿主核定键。[树视图测试](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L487)覆盖遗漏、关闭输出和模型别名。
+2026-12-14 第 313 批（03-04-01-02，本地验证）。[树字段解析](../../packages/spark-data/src/runtime-data-set-plan/compiler.ts#L191)在发布预检和重开时核唯一输出主键、父字段及已配置的子项标记。无投影的旧计划使用模型输出规范列名及宿主核定键。[树视图测试](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L487)覆盖遗漏、关闭输出和模型别名。
 
-2026-12-14 第 312 批（03-04-01-02，本地验证）。[工作投影](../../packages/spark-data/src/runtime-data-set-plan/builder.ts#L256)不能增删模型主键或更改其规范名。[独立编译](../../packages/spark-data/src/runtime-data-set-plan/compiler.ts#L157)缺正式覆盖时拒绝模型与视图相互矛盾的主键标记。[宿主装配](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts#L64)沿正式字段键纠正计划误标，核列和视图同时生效。
+2026-12-14 第 312 批（03-04-01-02，本地验证）。[工作投影](../../packages/spark-data/src/runtime-data-set-plan/builder.ts#L257)不能增删模型主键或更改其规范名。[独立编译](../../packages/spark-data/src/runtime-data-set-plan/compiler.ts#L158)缺正式覆盖时拒绝模型与视图相互矛盾的主键标记。[宿主装配](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts#L64)沿正式字段键纠正计划误标，核列和视图同时生效。
 
-2026-12-14 第 311 批（03-04-01-02，本地验证）。[发布预检](../../packages/spark-data/src/runtime-data-set-plan/builder.ts#L731)复用生成时的投影规则，[独立重开](../../packages/spark-data/src/runtime-data-set-plan/compiler.ts#L165)分别使用模型资源列名和视图别名。[五项对照](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L129)核普通字段改名、换源、取消输出、移除投影和新增列。旧计划不能用于变更后的新发布，原文件独立重开保留原投影。
+2026-12-14 第 311 批（03-04-01-02，本地验证）。[发布预检](../../packages/spark-data/src/runtime-data-set-plan/builder.ts#L732)复用生成时的投影规则，[独立重开](../../packages/spark-data/src/runtime-data-set-plan/compiler.ts#L166)分别使用模型资源列名和视图别名。[五项对照](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L129)核普通字段改名、换源、取消输出、移除投影和新增列。旧计划不能用于变更后的新发布，原文件独立重开保留原投影。
 
-2026-12-14 第 310 批（03-04-01-02，本地验证）。[生成器](../../packages/spark-data/src/runtime-data-set-plan/builder.ts#L221)要求资源键与名称指向同一字段，损坏投影不能丢项或转为全部字段。按[重开规则](../../packages/spark-data/src/runtime-data-set-plan/compiler.ts#L142)复核写出的原名。[反例和回读](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L153)覆盖失效键、矛盾名称、缺引用、损坏声明、原名冲突与合法别名的独立视图记录键。
+2026-12-14 第 310 批（03-04-01-02，本地验证）。[生成器](../../packages/spark-data/src/runtime-data-set-plan/builder.ts#L222)要求资源键与名称指向同一字段，损坏投影不能丢项或转为全部字段。按[重开规则](../../packages/spark-data/src/runtime-data-set-plan/compiler.ts#L143)复核写出的原名。[反例和回读](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L153)覆盖失效键、矛盾名称、缺引用、损坏声明、原名冲突与合法别名的独立视图记录键。
 
-2026-12-14 第 309 批（03-04-01-02，本地验证）。[公共编译器](../../packages/spark-data/src/runtime-data-set-plan/compiler.ts#L130)核模型内字段键唯一性，[视图投影](../../packages/spark-data/src/runtime-data-set-plan/compiler.ts#L153)只接收唯一匹配。宿主保留正式来源和主键核验。[独立入口](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L177)核两种排列及重复记录键，宿主与直接编译共用规则。
+2026-12-14 第 309 批（03-04-01-02，本地验证）。[公共编译器](../../packages/spark-data/src/runtime-data-set-plan/compiler.ts#L131)核模型内字段键唯一性，[视图投影](../../packages/spark-data/src/runtime-data-set-plan/compiler.ts#L154)只接收唯一匹配。宿主保留正式来源和主键核验。[独立入口](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L177)核两种排列及重复记录键，宿主与直接编译共用规则。
 
 2026-12-14 第 308 批（03-04-01-02，本地验证）。[宿主](../../src/platform-adapters/data-space/assembler.ts#L333)按模型和正式字段键保留主键标记，拒绝重复声明及歧义引用。[顺序对照](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts#L72)核未投影的排序字段别名不改变主键，两项同时入计划且名称歧义时停止装配。
 
@@ -78,7 +78,7 @@
 
 2026-12-13 第 196 批（03-04-01-02，[结构化区域](../../packages/spark-data/src/node-tree/spark-node-tree-visit-bindings.ts#L18)、[继承与隔离](../../packages/spark-data/src/tests/node-tree/row-bindings.test.ts#L37)、[预览](../../tests/app/dev/use-dev-state-page-data-history.scene-history-and-preview.test.ts#L642)、[发布](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L951)）。工具栏、行操作、页头、页脚、尾区子字段按最近的视图及成员核对。表格工具栏默认当前行，区域显式配置优先。筛选模型及独立局部模型的字段不按父视图输出列判定。缺少行字段时预览不渲染，场景文件和 Dataset Plan 两种来源均应阻止发布写入。
 
-2026-12-13 第 195 批（03-04-01-02，[继承和改绑](../../packages/spark-data/src/tests/node-tree/row-bindings.test.ts#L17)、[装配校验](../../packages/spark-project-model/src/page/runtime-page.ts#L444)、[预览](../../tests/app/dev/use-dev-state-page-data-history.scene-history-and-preview.test.ts#L641)、[发布](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L951)）。表格、列表、表单、详情和支持数据上下文的布局按最近的视图核行字段。子组件显式改绑优先，聚合成员单独处理。装配后有输出列才核字段路径首段，缺失即阻止渲染或发布写入。动态无列视图待查询验证，列存在不证明个人权限。
+2026-12-13 第 195 批（03-04-01-02，[继承和改绑](../../packages/spark-data/src/tests/node-tree/row-bindings.test.ts#L17)、[装配校验](../../packages/spark-project-model/src/page/runtime-page.ts#L447)、[预览](../../tests/app/dev/use-dev-state-page-data-history.scene-history-and-preview.test.ts#L641)、[发布](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L951)）。表格、列表、表单、详情和支持数据上下文的布局按最近的视图核行字段。子组件显式改绑优先，聚合成员单独处理。装配后有输出列才核字段路径首段，缺失即阻止渲染或发布写入。动态无列视图待查询验证，列存在不证明个人权限。
 
 2026-12-13 第 194 批（03-04-01-02，[输出核对](../../src/services/page-design/page-tool-call.ts#L46)、[同视图字段](../../tests/app/services/page-design-ai-runner.test.ts#L365)及[选项与动作](../../packages/spark-data/src/tests/node-tree/row-bindings.test.ts#L4)本地已核）。交付和采纳时逐项核已载入配置的显式行绑定。视图声明字段投影时只用输出别名和本地计算列，嵌套路径先核首段，聚合结果另查。无投影的正式模型需装配后核实际列，字段存在不授予读写权。
 

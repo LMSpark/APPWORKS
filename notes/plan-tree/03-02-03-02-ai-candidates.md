@@ -114,7 +114,7 @@
 
 2026-12-14 第 387 批（本地验证）。[场景装配](../../src/platform-adapters/data-space/runtime.ts#L568)复核发布 pagedata 的原场景、快照编号、文件名、修订及正文摘要，再核执行域后读取模型。缺正文或 Dataset 显式空正文不回退工作稿。[跨企业切换](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L536)验证摘要等待期间旧调用止于模型读取前。
 
-2026-12-14 第 386 批（本地验证）。[三版清单](../../tests/app/services/project/page-tool-publication.test.ts#L95)在计算摘要前捕获原页面、调用、文件和场景，解析拒绝非字符串摘要。[导航回执](../../src/platform-adapters/application-access/lowcode-navigation.ts#L292)固定已核文件、清单与版本指针。[独立重开](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1171)重新取当次授权与原版本文件，撤权或缺失不交付。
+2026-12-14 第 386 批（本地验证）。[三版清单](../../tests/app/services/project/page-tool-publication.test.ts#L95)在计算摘要前捕获原页面、调用、文件和场景，解析拒绝非字符串摘要。[导航回执](../../src/platform-adapters/application-access/lowcode-navigation.ts#L292)固定已核文件、清单与版本指针。[独立重开](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1173)重新取当次授权与原版本文件，撤权或缺失不交付。
 
 2026-12-14 第 385 批（本地验证）。[单文件保存](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L408)从点击起固定工作区租约、文件绑定、查询行、待核状态及工作稿，提交前后改或撤回不派发，已派发后新编辑留待下次。原次核验不顺带保存新稿。[六种时序](../../tests/app/dev/page-design-file-notices.test.ts#L183)覆盖无修改后新增、改稿、撤回、重绑、正常提交和上传期间编辑。
 
@@ -150,7 +150,7 @@
 
 2026-12-14 第 298 批（03-02-03-02-12，本地验证）。[正式读取](../../src/services/workflow-designs.ts#L282)对未重排的 UTF-8 文本取 SHA-256，分别记录目录、工作流、设计 ID 与格式版本。[激活](../../src/services/ai/agent-workflow-bindings.ts#L279)核任务别名、模块、编辑器来源，[页面设计](../../src/services/page-design/page-design-ai-runner.ts#L380)和[项目策划](../../src/services/project-planning/project-planning-ai-runner.ts#L339)运行结果返回同次来源。[宿主装配测试](../../tests/app/services/workflow-designs.test.ts#L452)以本地定义、注入知识和独立摘要核对。读取文本摘要不证明服务发布修订、实际下发的完整提示词或候选采纳。
 
-2026-12-14 第 297 批（03-02-03-02-12，本地验证）。[人工更新](../../src/platform-adapters/resources/repository/agent-workflow/agent-workflow-file-resource.ts#L193)从同目录读取已保存设计，与首发共用[来源和结构校验](../../src/platform-adapters/resources/repository/agent-workflow/agent-workflow-shared.ts#L12)。[无效、错源、缺件和设计版本不符](../../tests/runtime/agent-workflow/agent-workflow-file-resource.test.ts#L243)均未上传，[界面保留草稿](../../tests/ui/views/workflow-designs.test.ts#L833)。[原基线重新出现](../../tests/runtime/agent-workflow/agent-workflow-file-resource.test.ts#L305)继续待核，不重传。原提交与同字节他次写入的区分仍待服务合同。
+2026-12-14 第 297 批（03-02-03-02-12，本地验证）。[人工更新](../../src/platform-adapters/resources/repository/agent-workflow/agent-workflow-file-resource.ts#L193)从同目录读取已保存设计，与首发共用[来源和结构校验](../../src/platform-adapters/resources/repository/agent-workflow/agent-workflow-shared.ts#L13)。[无效、错源、缺件和设计版本不符](../../tests/runtime/agent-workflow/agent-workflow-file-resource.test.ts#L243)均未上传，[界面保留草稿](../../tests/ui/views/workflow-designs.test.ts#L833)。[原基线重新出现](../../tests/runtime/agent-workflow/agent-workflow-file-resource.test.ts#L305)继续待核，不重传。原提交与同字节他次写入的区分仍待服务合同。
 
 2026-12-14 第 296 批（03-02-03-02-12，本地验证）。[设计页](../../src/views/app/WorkflowDesigns.vue#L941)调用[发布正文服务](../../src/services/workflow-design-definition.ts#L85)，编译后复用正式运行校验。[首次发布命令](../../src/platform-adapters/resources/repository/agent-workflow/publication.ts#L107)独立核结构及已保存设计来源。目录键可不同，内部设计 ID 与工作流 ID 按运行合同一致，当前设计 Schema 为 1。[命令反例](../../tests/runtime/agent-workflow/agent-workflow-publication.test.ts#L66)及[页面反例](../../tests/ui/views/workflow-designs.test.ts#L668)核不兼容正文零上传。人工更新与实服采用另验。
 
@@ -166,7 +166,7 @@
 
 2026-12-14 第 290 批（03-02-03-02-09，本地验证）。[执行器](../../packages/spark-ai/src/agent/tool-loop/tool-call-executor.ts#L164)在两级审批前及派发前检查本次取消信号，未发则记录原调用中止，已发保留实际结果。[四种时序](../../packages/spark-ai/src/tests/tool-loop/tool-loop-nudge-hooks.test.ts#L43)覆盖初始取消、两级审批期间取消及已派发。未证明宿主换人或撤权必然触发取消。
 
-2026-12-14 第 289 批（03-02-03-02-08，本地验证）。[导航回执](../../src/platform-adapters/application-access/lowcode-navigation.ts#L119)固定原项目、节点、工具、主场景、场景列表及输入，读取和装配复核沿用原调用。[共享页面反例](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L866)覆盖两个同版本且均获授权的节点，文件读取中换参及取得回执后改节点均使原调用失效。生产运行池逐次构造请求，未验实服。
+2026-12-14 第 289 批（03-02-03-02-08，本地验证）。[导航回执](../../src/platform-adapters/application-access/lowcode-navigation.ts#L119)固定原项目、节点、工具、主场景、场景列表及输入，读取和装配复核沿用原调用。[共享页面反例](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L868)覆盖两个同版本且均获授权的节点，文件读取中换参及取得回执后改节点均使原调用失效。生产运行池逐次构造请求，未验实服。
 
 2026-12-14 第 288 批（03-02-03-02-08，本地验证）。[工作文件查询](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L358)按原 DataView 实例和查询代次复核，[快照](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L748)复用原视图，[提交指针前](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L904)再次核对。[清单回读期间同文重查](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L352)停止切换，新一轮复用确认快照并仅提交一次。未验实服及企业启用。
 

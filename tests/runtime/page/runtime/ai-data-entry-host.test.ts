@@ -146,6 +146,14 @@ describe('AiDataEntryHost persistent owner and attachments', () => {
     expect(original.session.input.getEditingRow('input')?.['businessPrompt']).toBe('保留在原目标的提示')
   })
 
+  it('stops before opening a turn when the tenant mapping has two entries for one tenant', async () => {
+    vi.stubEnv('VITE_AI_DATA_ENTRY_AGENTS', '{"tenant-a":"OTHER","tenant-a":"AGENT-TENANT-A"}')
+    const f = await createDataSet('SPACE-A')
+    const host = createHost(f.dataSet)
+    expect(() => host.openSession(f.target)).toThrow(/JSON|映射/)
+    expect(runtimeState.requests).toHaveLength(0)
+  })
+
   it('maps the exact tenant shortName to the configured Agent and rejects missing or malformed maps', async () => {
     const f = await createDataSet('SPACE-A')
     const host = createHost(f.dataSet)

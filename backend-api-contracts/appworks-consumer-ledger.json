@@ -25,31 +25,31 @@
     {
       "expression": "/api/ai/chat",
       "sourceFile": "packages/spark-ai/src/agent/conversation/transport/lowcode-realtime-api.ts",
-      "sourceLine": 217,
+      "sourceLine": 219,
       "scope": "tooling"
     },
     {
       "expression": "/api/ai/turns",
       "sourceFile": "packages/spark-ai/src/agent/conversation/transport/lowcode-realtime-api.ts",
-      "sourceLine": 233,
+      "sourceLine": 235,
       "scope": "tooling"
     },
     {
       "expression": "/api/message/offlineMessages",
       "sourceFile": "packages/spark-ai/src/agent/conversation/transport/lowcode-realtime-api.ts",
-      "sourceLine": 339,
+      "sourceLine": 341,
       "scope": "tooling"
     },
     {
       "expression": "/api/message/confirmMessages",
       "sourceFile": "packages/spark-ai/src/agent/conversation/transport/lowcode-realtime-api.ts",
-      "sourceLine": 360,
+      "sourceLine": 362,
       "scope": "tooling"
     },
     {
       "expression": "/api/sse/connect",
       "sourceFile": "packages/spark-ai/src/agent/conversation/transport/lowcode-realtime-api.ts",
-      "sourceLine": 382,
+      "sourceLine": 384,
       "scope": "tooling"
     },
     {

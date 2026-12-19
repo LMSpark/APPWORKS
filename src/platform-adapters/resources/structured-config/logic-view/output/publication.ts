@@ -4,6 +4,7 @@
  * 边界：仅持原运行实例、原捕获及只读证明；草稿、查询、提交与未知核验仍归SPARK data。
  * AI用途：先核设计文件再核输出登记，回执未知时只验证原次并等待明确续办。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import {RequestState,type DataRow,type DataSet,type DataView,type DataViewEditingFieldChangeEvent} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {DataSpaceDefinitionSave,definitionTargetDraftSignature,verifyDataSpaceDefinitionCapture,verifyAndDiscardDataSpaceDefinitionCapture,type DataSpaceDefinitionCapture,type DataSpaceDefinitionCaptureBatch,type DataSpaceDefinitionSavePart} from '../../../../data-space/model-source/data-space-definition-save'
@@ -33,7 +34,7 @@ function canonical(value:unknown):unknown{
 }
 function designProof(value:unknown):string{
  if(typeof value!=='string')throw Error('逻辑视图设计文本缺失')
- return JSON.stringify(canonical(JSON.parse(value)))
+ return JSON.stringify(canonical(parseJsonValue(value)))
 }
 
 /** 原发布意图；核验动作只恢复原捕获，不在同次动作继续下一次提交。 */
@@ -182,7 +183,7 @@ export class LogicViewPublication{
     if(this.#output)throw Error('原输出暂存未完成，请先明确取消原意图')
     this.checkDesign()
     this.#output=await LowcodeLogicView.prepareOutputPublication({page:this.input.page,
-     design:JSON.parse(String(this.#file.getEditingRow(this.input.viewId)?.['designJson'])),assertCurrent:()=>this.scope()})
+     design:parseJsonValue(String(this.#file.getEditingRow(this.input.viewId)?.['designJson'])),assertCurrent:()=>this.scope()})
     this.#metadata=this.input.page.getDataSet(LowcodeLogicView.parameterScenarioId)
     this.#outputView=this.#metadata?.getView('Base_TblField',LowcodeLogicView.outputFieldViewId)
     if(!this.#metadata||!this.#outputView)throw Error('原输出发布视图未装配')

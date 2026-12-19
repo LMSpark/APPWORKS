@@ -36,7 +36,7 @@ A、B 按各自配置和数据宿主启用同一正式定义。由[04-03 页面�
 
 2026-12-19 第 1212 批（03-05-04-01，本地）。[再次生成前](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L389)核前次决定所在节点、原文件绑定与原稿。[拒绝候选时](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L507)复核本轮审查稿，只有延续同一稿件才向发布对照交接前次来源。换稿或丢失原稿连续性时仅记录当轮决定。[工单脚本对照](../../tests/app/dev/page-publication-ai-review.ts#L271)在重新生成前、交还审查后分别人工重建同文稿，连续拒绝两轮后不借用旧采纳来源。原稿未换时保留来源。均核正式指针格式及独立重开后的查询动作，服务、模型与发布存储由夹具模拟。A 创建的 X、B 的正式需求修订及独立 Vue 分派版本待建设方提供，未签收实际采用。
 
-2026-12-19 第 1213 批（03-05-04-02，本地）。[运行租户请求头](../../src/platform-adapters/api/lowcode-api.ts#L170)按原会话企业取值，拒绝首尾空白和控制字符。[工单联验](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1496)固定应用归属 A，登记、查询与[同键分派](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1288)按运行企业取数。[同一发布清单重开](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L339)核 B 的异常标识在读取空间和模型前失败，缺少工单模型时零业务查询，正常时按 B 的三个租户头查询 K。四组均在切回 A 后独立装配并查询 A 的 K。使用模拟会话、正式格式清单及模拟模型服务，未证实正式启用记录、实际资源归属与授权。
+2026-12-19 第 1213 批（03-05-04-02，本地）。[运行租户请求头](../../src/platform-adapters/api/lowcode-api.ts#L170)按原会话企业取值，拒绝首尾空白和控制字符。[工单联验](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1498)固定应用归属 A，登记、查询与[同键分派](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1290)按运行企业取数。[同一发布清单重开](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L339)核 B 的异常标识在读取空间和模型前失败，缺少工单模型时零业务查询，正常时按 B 的三个租户头查询 K。四组均在切回 A 后独立装配并查询 A 的 K。使用模拟会话、正式格式清单及模拟模型服务，未证实正式启用记录、实际资源归属与授权。
 
 ## 验收标准
 
@@ -46,7 +46,7 @@ A、B 按各自配置和数据宿主启用同一正式定义。由[04-03 页面�
 
 2026-12-19 第 1218 批（03-05-04-01、03-05-04-02，正式身份与启用待验）。[实服目录](../data-space-retirement-ledger.md#appworks-smoke-1218)中找到一个名称含工单且可点击进入的候选。5 个蓝图节点中有 3 个带目标地址，当前人的菜单仅命中另一个无地址节点。进入及刷新均见项目蓝图，未取得办理入口。先由工单负责人将候选与 A 创建的 X、B 的需求修订及正式版本对账。两企业分别提供启用关系、获准人员及原节点，按原查询与分派入口核同键样本。未将候选认定为 X，未派发登记、分派或办理。
 
-2026-12-19 第 1214 批（03-05-04-03，本地）。[工单分派交接](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1318)沿用 A 创建、B 使用的同一应用。B 分派一次后，分派人单独装配视图按 K 回读。换为接单人后，旧视图重查在请求发出前被拒绝，新视图按 K 读到本人且不能改派。A 重开 K 未变。每组共五次按键查询、一次写入。模拟服务按提交字段生成回读样本，独立 Vue 入口、真实回执和实际接单仍待工单业务负责人提供正式版本与办理记录。
+2026-12-19 第 1214 批（03-05-04-03，本地）。[工单分派交接](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1320)沿用 A 创建、B 使用的同一应用。B 分派一次后，分派人单独装配视图按 K 回读。换为接单人后，旧视图重查在请求发出前被拒绝，新视图按 K 读到本人且不能改派。A 重开 K 未变。每组共五次按键查询、一次写入。模拟服务按提交字段生成回读样本，独立 Vue 入口、真实回执和实际接单仍待工单业务负责人提供正式版本与办理记录。
 
 2026-12-17 第 842 批（03-05-04-03，本地集成）。[分派回执丢失后换人与独立登录对照](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L732)中，B 接单人新开同键 K 读到分派结果，自己的保存日志为空。原分派会话有效时，原批次可查询核验并确认一笔。同会话换人再切回时，两次核验均无新增查询，原批次保持未知，重新打开 K 能读到分派结果仍不结清旧批次。两组均只提交一次，A 重开 K 未变。模拟会话和服务仅验证客户端行为。跨会话核销待服务方提供按原提交定位的正式合同，恢复后需以原次回执和接单人的独立办理记录分别核验。
 
@@ -66,9 +66,9 @@ A、B 按各自配置和数据宿主启用同一正式定义。由[04-03 页面�
 
 第 649 批（03-05-04-03，本地集成）。[登记与查询视图](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L53)用 B 的 WORK 应用和同一份 TICKETS 计划分别装配 registration 与 lookup。首次查询不允许新增时，直接执行 append-row 取消，零草稿、零写入。获准时仅提交一条新增，回执给出正式键 K，登记视图按 K 自动回读。销毁后新实例按 K 等值查询，取得独立正文和只读字段状态。四次请求含一次写入。模型与 HTTP 响应均为夹具，未加载正式配置页，未证明真实登记、发布启用或与分派共用服务记录。
 
-2026-12-15 第 528 批（03-05-04-03，本地集成）。[目标查询前隔离](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1334)在 A 装配未查询的工单视图。切 B 或切回 A 后旧视图均零业务请求，新实例按当前企业、WORK、TICKETS 和 K 查询一次。B 同名模型换数据库或换正式模型 ID 时，A 的预期绑定不能通过装配。模型元数据使用夹具。[模型摘要](../../src/platform-adapters/data-space/runtime.ts#L419)只核模型及执行配置，同摘要可以在新企业重新装配。服务方仍须给出两企业正式引用、归属与授权核验合同。需用同摘要不同归属复验 B 持 A 引用零目标查询、B 自有引用查 K、撤销后已开与新开均拒绝。
+2026-12-15 第 528 批（03-05-04-03，本地集成）。[目标查询前隔离](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1336)在 A 装配未查询的工单视图。切 B 或切回 A 后旧视图均零业务请求，新实例按当前企业、WORK、TICKETS 和 K 查询一次。B 同名模型换数据库或换正式模型 ID 时，A 的预期绑定不能通过装配。模型元数据使用夹具。[模型摘要](../../src/platform-adapters/data-space/runtime.ts#L419)只核模型及执行配置，同摘要可以在新企业重新装配。服务方仍须给出两企业正式引用、归属与授权核验合同。需用同摘要不同归属复验 B 持 A 引用零目标查询、B 自有引用查 K、撤销后已开与新开均拒绝。
 
-2026-12-15 第 527 批（03-05-04-03，本地集成）。[宿主装配](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1235)沿用 WORK、TICKETS、Tickets 和 K。只读 A 直触 patch 不产生草稿，绕过动作直接暂存也无法保存。[B 持 A 的渲染行](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1297)不触发编辑或额外请求，改用 B 原行后仅提交一次 assignee。模拟服务从实际请求取分派值，[接单人重开](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1320)按 K 读到该值且不可改派，A 重开未变。此处只验证查询后的行引用，未证明查询前拒绝跨企业资源引用，未验证正式 Vue 入口、服务持久化或接单确认。
+2026-12-15 第 527 批（03-05-04-03，本地集成）。[宿主装配](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1237)沿用 WORK、TICKETS、Tickets 和 K。只读 A 直触 patch 不产生草稿，绕过动作直接暂存也无法保存。[B 持 A 的渲染行](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1299)不触发编辑或额外请求，改用 B 原行后仅提交一次 assignee。模拟服务从实际请求取分派值，[接单人重开](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1322)按 K 读到该值且不可改派，A 重开未变。此处只验证查询后的行引用，未证明查询前拒绝跨企业资源引用，未验证正式 Vue 入口、服务持久化或接单确认。
 
 2026-12-15 第 499 批（03-05-04-03，本地集成）。[双企业原待办动作链](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L245)以触发行键调用测试宿主，模拟 B 分派并核原键回读，改由声明式 refresh 刷新 B。丢回执时原次待核，回读失败时不刷新，刷新失败不显示待办更新，四种情况各只提交一次，A 重查仍有 K。此处由测试宿主抛错中止动作，尚未证明正式 Vue 宿主或接单人实际接收。
 
@@ -86,7 +86,7 @@ A、B 按各自配置和数据宿主启用同一正式定义。由[04-03 页面�
 
 2026-12-15 第 454 批（本地）。[宿主动作](../../packages/spark-component/src/page/actions/action-executor.ts#L759)对正式查询的行键及整行参数，通过原 DataView 核验主键字段可读且与原查询一致。[同键反例](../../tests/ui/component/host-command-result.test.ts#L90)覆盖两个独立视图，异源同键行及点击前换键均零派发，本视图原行派发一次。此处验证的是派发前的来源，跨页正式引用和目标资源的服务核验仍待取证。
 
-2026-12-15 第 453 批（本地夹具）。[同一应用跨企业重开](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L934)固定应用、节点、页面、主场景、伴随场景和发布版本。A 装配伴随场景时切到 B，旧实例不可取，原装配拒绝并释放两个数据集。按应用选择流程刷新后，B 重读清单与工具文件，主场景和伴随场景均在 B 请求范围内重新装配。夹具只验证装载隔离，未证明企业启用记录、正式资源绑定及同键办理。
+2026-12-15 第 453 批（本地夹具）。[同一应用跨企业重开](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L936)固定应用、节点、页面、主场景、伴随场景和发布版本。A 装配伴随场景时切到 B，旧实例不可取，原装配拒绝并释放两个数据集。按应用选择流程刷新后，B 重读清单与工具文件，主场景和伴随场景均在 B 请求范围内重新装配。夹具只验证装载隔离，未证明企业启用记录、正式资源绑定及同键办理。
 
 B 仅分派一次，按原键回读并由接单人实际接收。A 只读且同键状态不变。保留本次输入、实际版本、作用范围和接收人核验记录。对照隔离时 A 可看详情，直接触发分派零派发。正向登记另用具备资格的人员，不能借 A 的只读身份。
 

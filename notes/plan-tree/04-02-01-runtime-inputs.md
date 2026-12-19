@@ -27,13 +27,13 @@
 
 ## 验收标准
 
-2026-12-18 第 1035 批（04-02-01，四项本地合并复验）。[页面声明](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L201)经[原生会话](../../packages/spark-app/src/router/native-page-runtime-session.ts#L55)把完整可选视图键交给[页面装配](../../packages/spark-project-model/src/page/runtime-page.ts#L417)。参数可省略与视图可缺失分别判断。未显式选为可选的目标仍须存在，节点固定值及类型仍逐项校验。
+2026-12-18 第 1035 批（04-02-01，四项本地合并复验）。[页面声明](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L201)经[原生会话](../../packages/spark-app/src/router/native-page-runtime-session.ts#L55)把完整可选视图键交给[页面装配](../../packages/spark-project-model/src/page/runtime-page.ts#L420)。参数可省略与视图可缺失分别判断。未显式选为可选的目标仍须存在，节点固定值及类型仍逐项校验。
 
 - [详情与编辑共用设备空间](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L183)。两种声明顺序下，缺少已声明可选的编辑视图只停编辑区。详情保留 active=false，只读一次，编辑键不进详情或主视图。
 - [首次和延后装配](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L833)。同名补建或替换不能沿用旧调用，新装配后才取得原声明输入。[同一目标改为必需](../../packages/spark-app/src/tests/native-page-runtime-session.test.ts#L269)不复用旧会话。
 - [双企业同键工单](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L820)。A 的设备装配尚未结束时释放原页，再切 B 打开 K。B 缺设备编辑视图，设备详情仍保留自己的条件。A 迟到的数据集销毁，B 原详情与工单视图不变。两次工单查询分别属于 A、B，零保存。设备为本地数据集，企业切换由夹具驱动，未证明正式设备共享或目标端跨企业授权。
 
-2026-12-18 第 1034 批（04-02-01-04，本地跨包验证）。[首次装配](../../packages/spark-project-model/src/page/runtime-page.ts#L342)按原场景 ID 收取数据集，全部必需场景、发布复核和输入检查通过后统一交付。[缺失、重载与退出](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L764)立即回收已取得的未交付数据集，迟到结果只清理自身。发布复核仍在等待时关闭页面也释放已取得的资源。[原生切换目标](../../packages/spark-app/src/tests/native-page-runtime-session.test.ts#L245)无需等旧查询返回，新目标继续持有自己的主空间。[延后装配通知](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L816)期间若前一监听器退出或重载，停止旧通知并拒绝交付已销毁的空间。缺编辑视图时可用详情仍按第 704 批独立读取。释放页面不撤销已发业务操作。
+2026-12-18 第 1034 批（04-02-01-04，本地跨包验证）。[首次装配](../../packages/spark-project-model/src/page/runtime-page.ts#L345)按原场景 ID 收取数据集，全部必需场景、发布复核和输入检查通过后统一交付。[缺失、重载与退出](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L764)立即回收已取得的未交付数据集，迟到结果只清理自身。发布复核仍在等待时关闭页面也释放已取得的资源。[原生切换目标](../../packages/spark-app/src/tests/native-page-runtime-session.test.ts#L245)无需等旧查询返回，新目标继续持有自己的主空间。[延后装配通知](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L816)期间若前一监听器退出或重载，停止旧通知并拒绝交付已销毁的空间。缺编辑视图时可用详情仍按第 704 批独立读取。释放页面不撤销已发业务操作。
 
 2026-12-18 第 1033 批（04-02-01-03，本地工单引用）。[动态路径](../../packages/spark-component/src/page/actions/action-executor.ts#L202)按事件首参、宿主显式行、当前行区分来源。确认前后核同一来源、对象和原查询字段。[空行](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L118)不能借当前选择取键。[同键 K](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L778)在 B 查询后切换企业或登录人、显式空行、撤回事件行、删除或清空宿主行时均零跳转、零目标查询。B 原行有效或起初无传行且当前行有效时，分别打开一次新页面并以 B 的范围重查，全程零保存。仅证明发起端和夹具重查，不凭 URL 的 K 认定企业归属。目标端正式资源引用与授权沿用第 411 批前置。
 
@@ -59,7 +59,7 @@
 
 2026-12-15 第 411 批（04-02-01-01、02，本地验证）。[原生宿主](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L191)接收宿主核定的节点声明与参数，禁止共有查询参数覆盖声明。[会话](../../packages/spark-app/src/router/native-page-runtime-session.ts#L100)复用前由 PageRuntime 校验实参并按页面、视图快照区分调用。[同键切换](../../packages/spark-app/src/tests/native-page-runtime-session.test.ts#L101)验证来源参数不同不复用、非法覆盖不破坏原实例。[Vue 首读](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L127)验证页面 false、命名视图键、地址同名值及冲突零请求。来源参数不证明正式绑定或授权。
 
-2026-12-13 第一百零九批验证零场景配置页。配置节点无数据空间，个人授权同节点同工具且 FormKey 为空，调用不带场景和场景输入。[发布入口](../../src/platform-adapters/application-access/lowcode-navigation.ts#L147)须核对清单场景集合为空、call 明确 mainScenarioId 为 null、项目与节点及导航摘要一致。仍须读取正式授权、清单与工具文件。[导航至运行实例联测](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L705)验证第一、二版清单装载且场景加载零次，拒绝无证明、夹带场景和授权错配。第三版必须有 Dataset 原文，不用于静态页。测试采用本地服务替身。
+2026-12-13 第一百零九批验证零场景配置页。配置节点无数据空间，个人授权同节点同工具且 FormKey 为空，调用不带场景和场景输入。[发布入口](../../src/platform-adapters/application-access/lowcode-navigation.ts#L147)须核对清单场景集合为空、call 明确 mainScenarioId 为 null、项目与节点及导航摘要一致。仍须读取正式授权、清单与工具文件。[导航至运行实例联测](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L707)验证第一、二版清单装载且场景加载零次，拒绝无证明、夹带场景和授权错配。第三版必须有 Dataset 原文，不用于静态页。测试采用本地服务替身。
 
 2026-12-13 第一百零三批核[配置页脚本接收参数](../../packages/spark-component/src/page/context/buildPageContext.ts#L128)。`$page.inputs` 只读取本次调用的页面快照，路由同名值不覆盖，场景和视图条件不混入。[同页双节点脚本](../../tests/runtime/page/runtime/page-script-lifetime.test.ts#L127)分别读到待处理和全部模式，静态调用不加载场景，释放其一后旧脚本再次读取失败，另一调用保持有效。与[节点声明](03-03-03-02-node-invocation.md#验收标准)分层验证，未验正式业务节点发布。
 

@@ -4,6 +4,7 @@
  * 边界：只执行传输协议；宿主提供 HTTP、fetch 和当前会话，不负责身份存储、业务数据读写或订阅分发。
  * AI用途：查找 Agent 事件、启动回执及 SSE 消息的 wire 合同；Agent 响应须为 SparkEnvelope v4。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import { AjaxResultError, isRecord, requestAjaxResult, type HttpClientBase } from '@spark-appworks/spark-utils'
 
 /** SSE 原始事件；data 经 JSON 解析失败时保留字符串。 */
@@ -187,8 +188,9 @@ function decodeEventData(value: string): unknown {
   const normalized = value.trim()
   if (!normalized) return ''
   try {
-    return JSON.parse(normalized)
-  } catch {
+    return parseJsonValue(normalized)
+  } catch (cause) {
+    if (!(cause instanceof SyntaxError)) throw cause
     return normalized
   }
 }
@@ -274,7 +276,7 @@ export class LowcodeRealtimeApi {
     if (content === undefined) return null
     let parsed: unknown
     try {
-      parsed = JSON.parse(content)
+      parsed = parseJsonValue(content)
     } catch {
       throw new AjaxResultError(0, 'lowcode AI SSE content 不是有效 JSON')
     }
@@ -308,7 +310,7 @@ export class LowcodeRealtimeApi {
     if (content === undefined) throw new AjaxResultError(0, 'SYSTEM_DOWNLOAD 缺少 content')
     let parsed: unknown
     try {
-      parsed = JSON.parse(content)
+      parsed = parseJsonValue(content)
     } catch {
       throw new AjaxResultError(0, 'SYSTEM_DOWNLOAD content 不是有效 JSON')
     }

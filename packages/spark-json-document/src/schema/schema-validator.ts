@@ -8,6 +8,7 @@
 import Ajv2020, { type ErrorObject, type ValidateFunction } from 'ajv/dist/2020.js'
 import { isRecord } from '@spark-appworks/spark-utils'
 import { formatJsonPath, type JsonPath } from '../core/json-path'
+import { readJsonValue } from '../core/json-types'
 import { attachJsonSchemaDefs } from './schema-attach'
 import { ensureJsonSchema } from './schema-defs'
 import type { JsonSchema, JsonSchemaObject } from './schema-types'
@@ -135,7 +136,7 @@ function unknownArrayParam(error: ErrorObject, key: string): readonly unknown[] 
 // 第 5 节 · JsonSchemaValidator — 核心校验器（全 static）
 // ═══════════════════════════════════════════════════════════════
 
-/** Json Schema Validator 的语义模型。 */
+/** 先核对业务值能否逐项表示为 JSON，再按文档级 Schema 校验同一快照，返回原始字段路径。 */
 export class JsonSchemaValidator {
   /** 静态工具类禁止实例化。 */
   private constructor() {}
@@ -147,7 +148,7 @@ export class JsonSchemaValidator {
    *
    * 调用时序：
    *   1. LLM 返回 function call arguments（JSON 字符串）
-   *   2. Host 层 JSON.parse → params
+   *   2. Host 层 parseJsonValue → params
    *   3. FunctionInvoker 调用本方法校验 params 是否符合 function.paramsSchema
    */
   static validateDeserializedParams(
@@ -188,12 +189,17 @@ export class JsonSchemaValidator {
     } catch (cause) {
       return {ok: false, issues: referenceIssues(document, cause)}
     }
-    if (validate(value)) {
+    const issues: JsonValidationIssue[] = []
+    const snapshot = readJsonValue(value, path => {
+      issues.push({path: formatJsonPath(path), message: '该成员无法表示为 JSON 值'})
+    })
+    if (snapshot === undefined) return {ok: false, issues}
+    if (validate(snapshot)) {
       return { ok: true, issues: [] }
     }
     return {
       ok: false,
-      issues: (validate.errors ?? []).map(error => JsonSchemaValidator.issueFromAjvError(error, value)),
+      issues: (validate.errors ?? []).map(error => JsonSchemaValidator.issueFromAjvError(error, snapshot)),
     }
   }
 

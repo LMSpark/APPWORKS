@@ -4,6 +4,7 @@
  * 边界：正式Agent轮次仍经同DataSet的AiTurnResource；租户映射只读部署配置；不读取管理端Agent配置、不保存业务DataView。
  * AI用途：将当前已配置Agent与精确目标DataView组合成可安全重挂、停止和清理的通用录入owner。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import {AiDataEntrySession, AiTurnDraftRunner, AiTurnResource, type AiDataEntryAdapter} from '@spark-appworks/spark-ai/agent'
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
 import {lowcodeApi, lowcodeHttp} from '@/platform-adapters/lowcode-http'
@@ -32,7 +33,7 @@ function parseTenantAgentMap(): ReadonlyMap<string, string> {
   if (typeof raw !== 'string' || raw.trim() === '') throw new Error('AI录入缺少VITE_AI_DATA_ENTRY_AGENTS部署映射')
   let parsed: unknown
   try {
-    parsed = JSON.parse(raw)
+    parsed = parseJsonValue(raw)
   } catch (error) { throw new Error('AI录入租户Agent映射不是有效JSON', {cause: error}) }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new Error('AI录入租户Agent映射必须是对象')
   const entries = Object.entries(parsed)

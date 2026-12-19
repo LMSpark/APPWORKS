@@ -4,6 +4,7 @@
  * 边界：复用值绑定及DataViewQuery，不发送请求，不持有权限或页面草稿。
  * AI用途：通过viewCascades.inputBindings配置多父值查询，不在业务页拼查询参数。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {DataSet} from '../../dataset/dataset'
 import type {DataView} from '../../data-view/data-view'
@@ -156,7 +157,7 @@ export class DataViewQueryCascadeInputs {
       if (binding.omitEmpty && (value === '' || value === null)) value = undefined
       if (binding.format === 'json' && value !== undefined) {
         if (typeof value !== 'string') throw new Error('QUERY_CASCADE_INPUT: JSON输入必须是文本')
-        try {value = JSON.parse(value)} catch {throw new Error('QUERY_CASCADE_INPUT: 调用参数必须是合法JSON对象')}
+        try {value = parseJsonValue(value)} catch {throw new Error('QUERY_CASCADE_INPUT: 调用参数必须是合法JSON对象')}
       }
       const parameter = binding.target === 'queryContext' || this.contextKey(binding.target) !== undefined
       const snapshot = parameter && value !== undefined

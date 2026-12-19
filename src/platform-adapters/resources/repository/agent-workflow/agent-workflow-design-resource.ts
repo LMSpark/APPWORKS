@@ -4,6 +4,7 @@
  * 边界：文件读写、基线冲突、回读与待核验复用 AgentWorkflowFileCommit；投影规则在 agent-workflow-design-projection。
  * AI用途：设计页节点/连线/变量的查询或保存失败、回执或待核验异常时，用本模块定位投影执行器。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import type {DataColumn, DataRow, DataView} from '@spark-appworks/spark-data'
 import {
   AGENT_WORKFLOW_CAPABILITY_TABLE,
@@ -169,7 +170,7 @@ export class AgentWorkflowDesignResource {
     const baseline = await this.#files.readText(workflowId, 'design.json')
     if (typeof workflowId !== 'string') throw new Error('AGENT_WORKFLOW_DESIGN_QUERY: 查询必须提供有效工作流身份')
     const target: QueryTarget = {view, tableName, workflowId, baseline, ...(graphPath === undefined ? {} : {graphPath})}
-    const rows = graphPath === '' ? [] : rowsFor(projectWorkflowDesign(JSON.parse(baseline), workflowId), target)
+    const rows = graphPath === '' ? [] : rowsFor(projectWorkflowDesign(parseJsonValue(baseline), workflowId), target)
     return this.result(rows, target)
   }
 
@@ -205,7 +206,7 @@ export class AgentWorkflowDesignResource {
       merged.deleted.push(...(change.changes.deleted ?? []))
       changes[target.tableName] = merged
     })
-    const nextDocument = applyWorkflowDesignChanges(JSON.parse(head.baseline), head.workflowId, changes satisfies AgentWorkflowDesignChanges)
+    const nextDocument = applyWorkflowDesignChanges(parseJsonValue(head.baseline), head.workflowId, changes satisfies AgentWorkflowDesignChanges)
     const content = JSON.stringify(nextDocument, null, 2)
     for (const change of command.changes) this.#pendingBatches.set(change.context, batch)
     try {

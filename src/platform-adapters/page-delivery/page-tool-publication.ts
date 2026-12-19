@@ -4,6 +4,7 @@
  * 边界：恢复记录含场景原文和摘要，不能替代正式文件回读、发布指针或本次数据授权。
  * AI用途：核对跨工作区重开时的原调用、场景修订、模型绑定证明与发布回执。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import {parseRuntimeDataSetPlanFile as parseRuntimeDataSetPlan, type DataView} from '@spark-appworks/spark-data'
 import {
   PAGE_TOOL_PUBLICATION_FILE_NAMES as fileNames,
@@ -287,7 +288,7 @@ function freezeManifest(manifest: PageToolPublicationManifest): PageToolPublicat
 /** 摘要只证明字节一致。第一版共享场景在归档、清单生成和重开时均须与原调用一致。 */
 function assertPagedataDefinition(scenarioId: string, text: string): void {
   let definition: unknown
-  try { definition = JSON.parse(text) }
+  try { definition = parseJsonValue(text) }
   catch (cause) { throw Error(`发布 manifest pagedata 场景定义无效：${scenarioId}`, {cause}) }
   if (!isRecord(definition) || definition['scenarioId'] !== scenarioId || !isRecord(definition['tables'])) {
     throw Error(`发布 manifest pagedata 场景定义无效：${scenarioId}`)
@@ -367,7 +368,7 @@ export async function createPageToolDatasetPublicationManifest(input: Readonly<{
 
 /** Parses and verifies the complete manifest contract without accepting additional ambiguity. */
 export async function parsePageToolPublicationManifest(text: string): Promise<PageToolPublicationManifest> {
-  const value: unknown = JSON.parse(text)
+  const value: unknown = parseJsonValue(text)
   if (!isRecord(value) || value['format'] !== 'spark-page-tool-publication'
     || (value['schemaVersion'] !== 1 && value['schemaVersion'] !== 2 && value['schemaVersion'] !== 3)
     || !identity(value['pageId']) || !isDigest(value['sourceRevision'])
@@ -453,7 +454,7 @@ export async function parsePageToolPublicationManifest(text: string): Promise<Pa
 }
 
 function decode(raw: string): PageToolPublicationIntent {
-  const value: unknown = JSON.parse(raw)
+  const value: unknown = parseJsonValue(raw)
   if (!isRecord(value) || typeof value['call'] !== 'string' || !/^[a-f0-9]{64}$/.test(value['call'])
     || typeof value['digest'] !== 'string' || !/^[a-f0-9]{64}$/.test(value['digest'])
     || typeof value['baseline'] !== 'string' || !isRecord(value['snapshots'])) throw Error('发布恢复记录不可读')

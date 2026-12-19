@@ -10,6 +10,7 @@
  * 依赖方向：DataView → TreeManager（单向）
  */
 
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import type {
   TreeConfig,
   TreeApi,
@@ -59,7 +60,7 @@ function parseFlatTreeNodesInput(
   if (typeof json === 'string') {
     let parsed: unknown
     try {
-      parsed = JSON.parse(json)
+      parsed = parseJsonValue(json)
     } catch {
       throw new Error('TreeManager.fromJson: 无效的 JSON 数据')
     }

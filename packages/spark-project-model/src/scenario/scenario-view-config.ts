@@ -4,6 +4,7 @@
  * 边界：后端模型真源与运行数据不属于此文件，显式文件、命令与只读投影须由对应owner承接。
  * AI用途：校验模型绑定或明确语义资源、命名视图与显式级联。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import * as SparkData from '@spark-appworks/spark-data'
 import { isRecord } from '@spark-appworks/spark-utils'
 import {ProjectToolResource} from '../page-tool/project-tool-resource'
@@ -105,7 +106,7 @@ export class ScenarioViewConfig {
 
   public constructor(scenarioId: string, text: string) {
     this.#scenarioId = name(scenarioId, 'scenarioId')
-    const input: unknown = JSON.parse(text)
+    const input: unknown = parseJsonValue(text)
     const config = record(input, 'pagedata')
     this.#usesNativeResourceRelations = typeof config['schemaVersion'] === 'number' && config['schemaVersion'] >= 2
       && Object.hasOwn(config, 'resourceRelations')
@@ -256,7 +257,7 @@ export class ScenarioViewConfig {
         }
         for (const field of configObjects(view['fieldProjection'])) {
           if (typeof field['valueFunction'] === 'string' && field['valueFunction'].trim()) {
-            const value: unknown = JSON.parse(field['valueFunction'])
+            const value: unknown = parseJsonValue(field['valueFunction'])
             filter({field: '_', operator: 'eq', value}, `${path}.fieldProjection.${String(field['viewField'])}.valueFunction`)
           }
         }

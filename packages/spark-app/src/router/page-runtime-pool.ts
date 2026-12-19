@@ -4,6 +4,7 @@
  * 边界：不注册路由、不加载导航；工具文件读取与场景装配由 DynamicRouter 注入。
  * AI用途：排查页面调用实例生命周期或多标签实例隔离时，用本模块定位。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import type { RouteLocationNormalizedLoaded, LocationQuery, RouteParams } from 'vue-router'
 import { parseQuery } from 'vue-router'
 import { isRecord } from '@spark-appworks/spark-utils'
@@ -698,7 +699,7 @@ export class PageRuntimePool {
             await this.proofText(text, snapshot.sha256, `${scenarioId}/pagedata.json`)
             try {
               // 表内模型与视图由宿主装配器验证，发布入口只认共享场景身份和表集合。
-              const definition: unknown = JSON.parse(text)
+              const definition: unknown = parseJsonValue(text)
               if (!isRecord(definition) || definition['scenarioId'] !== scenarioId || !isRecord(definition['tables'])) {
                 throw new Error('场景身份或表集合不符')
               }

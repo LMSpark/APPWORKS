@@ -26,7 +26,7 @@ AI用途：由r-json properties模式按Schema呈现参数对象，字段绑定�
 </template>
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, watch} from 'vue'
-import {asJsonValue, isJsonObject, parseJsonDocument, type JsonObject, type JsonSchemaObject, type JsonValue} from '@spark-appworks/spark-json-document'
+import {parseJsonValue, isJsonObject, parseJsonDocument, type JsonObject, type JsonSchemaObject, type JsonValue} from '@spark-appworks/spark-json-document'
 
 const props = defineProps<{
   /** 原字段JSON文本；无效对象不被空值覆盖。 */
@@ -62,11 +62,11 @@ const members = computed(() => Object.entries(props.schema?.properties ?? {}).ma
 function parse(text: string): JsonValue {
   const value = text.trim()
   if (!value) return ''
-  let parsed: unknown
-  try {parsed = JSON.parse(value)} catch {return value}
-  const normalized = asJsonValue(parsed)
-  if (normalized === null && parsed !== null) throw new Error('输入超出有效JSON值范围')
-  return normalized
+  try {return parseJsonValue(value)} catch (cause) {
+    if (cause instanceof SyntaxError) return value
+    if (cause instanceof Error && cause.message.startsWith('JSON 值无效')) throw new Error('输入超出有效JSON值范围', {cause})
+    throw cause
+  }
 }
 function memberValue(name: string): JsonValue | undefined {
   const object = content.value.value

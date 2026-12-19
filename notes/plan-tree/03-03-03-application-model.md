@@ -38,7 +38,7 @@
 
 ## 验收标准
 
-2026-12-19 第 1180 批（03-03-03-03，本地）。[运行池](../../packages/spark-app/src/router/page-runtime-pool.ts#L406)在准备宿主调用前固定原节点、工具、场景与路由参数。装配期间按完整调用键复核，后台查询继续核原节点。[同页双节点](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L865)复用同一路由对象，原查询节点撤下后零查询，仍获准时后台可查。回执期间换节点不装配原场景。分派入口按自己的固定模式和独立实例打开，关闭原页不影响新页。正式发布回执、导航和数据源由夹具提供，未验双企业实服。
+2026-12-19 第 1180 批（03-03-03-03，本地）。[运行池](../../packages/spark-app/src/router/page-runtime-pool.ts#L407)在准备宿主调用前固定原节点、工具、场景与路由参数。装配期间按完整调用键复核，后台查询继续核原节点。[同页双节点](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L865)复用同一路由对象，原查询节点撤下后零查询，仍获准时后台可查。回执期间换节点不装配原场景。分派入口按自己的固定模式和独立实例打开，关闭原页不影响新页。正式发布回执、导航和数据源由夹具提供，未验双企业实服。
 
 2026-12-19 第 1175 批（03-03-03-01，本地）。[工作台目标](../../src/views/features/application/application-function-management/ui/page-design/node-target-resources.ts#L228)按当前蓝图 DataView 可读字段和应用模型正式分类核页面种类。预览、打开运行页和 AI 编辑不能沿用非页面地址。[发布](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L393)在异步交接时复核，原回执恢复独立。[工单反例](../../tests/app/dev/page-publication-ai-review.ts#L685)保留原工具地址和页面选择，改为分组、服务、嵌入、未知或撤下种类读取许可时不产生新快照。清单快照读取期间改成服务，保留已写快照，不切指针。未验证实服并发条件或已开页面主动撤下。
 
@@ -48,7 +48,7 @@
 
 2026-12-16 第 611 批（03-03-03-03，本地）。[两个节点调用同一 orders 工具](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L183)，各自取得固定模式和不同实例，页面模式不进入查询。切换节点时若需保留原实例，[撤下原可选视图](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L153)，解除保留后重新装配。原设备空间迟到时释放且不发起查询，新节点保留自己的来源错误。仅验证原生页面夹具，未取双企业实服证据。
 
-2026-12-16 第 606 批（03-03-03-01，本地）。[配置页面运行入口](../../src/platform-adapters/application-access/lowcode-navigation.ts#L645)按正式节点种类和项目模型的交付分类核对个人授权，未知种类不能创建配置调用。[工单节点变更](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1422)保留目标、场景、指针和授权，分别改为分组、服务、外链和未知种类。菜单撤下配置入口，原调用复核失效，再次直达无文件且不重复读取清单或快照。未验证实服、已运行组件主动卸载或 Vue 入口。
+2026-12-16 第 606 批（03-03-03-01，本地）。[配置页面运行入口](../../src/platform-adapters/application-access/lowcode-navigation.ts#L645)按正式节点种类和项目模型的交付分类核对个人授权，未知种类不能创建配置调用。[工单节点变更](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1424)保留目标、场景、指针和授权，分别改为分组、服务、外链和未知种类。菜单撤下配置入口，原调用复核失效，再次直达无文件且不重复读取清单或快照。未验证实服、已运行组件主动卸载或 Vue 入口。
 
 供给核对见[应用蓝图管理](03-03-blueprint.md#03-03-01)（[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · [导航和两类页面](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-10)），接收复验见[运行输入与视图接收](04-02-bindings.md#04-02-01)（[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · [导航和两类页面](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-10)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p04)分别留证。
 

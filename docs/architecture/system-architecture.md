@@ -47,6 +47,7 @@ flowchart BT
   ai["spark-ai"] --> json
   ai --> utils
   pm["spark-project-model"] --> data
+  pm --> json
   pm --> utils
   comp["spark-component"] --> data
   comp --> json

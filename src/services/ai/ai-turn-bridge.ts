@@ -5,6 +5,7 @@
  * AI用途：追踪请求受理、实时事件与前端工具回执分别对应哪一轮对话。
  */
 
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import type {
   AiAgentAppSseEvent,
   AiAgentStreamTurnInput,
@@ -350,7 +351,7 @@ function readLowcodeToolCall(data: unknown): AiAgentTransportToolCall | null {
   if (toolCallId === undefined || toolName === undefined || toolCallJson === undefined) return null
   let parsed: unknown
   try {
-    parsed = JSON.parse(toolCallJson)
+    parsed = parseJsonValue(toolCallJson)
   } catch {
     return null
   }

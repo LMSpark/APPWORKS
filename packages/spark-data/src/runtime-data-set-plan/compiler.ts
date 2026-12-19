@@ -4,6 +4,7 @@
  * 边界：不读取 HTTP、文件或业务 rows；正式资源 owner 由 lowcode 装配层注入，Plan 不授予权限。
  * AI用途：PageRuntime 需要消费 `{scenarioId}.dataset.json` 时，用此模块核 Plan 到 DataTable/DataView 的映射。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import { isRecord } from '@spark-appworks/spark-utils'
 import type { DataViewFilterJsonValue } from '../query/filter/data-view-filter-contract'
 import type {
@@ -55,7 +56,7 @@ function filterOperator(value: unknown, path: string): DataViewFilterOperator {
 
 function parseWireFilter(raw: string, path: string): unknown {
   if (!raw.trim()) return undefined
-  try { return JSON.parse(raw) } catch { throw new Error(`RUNTIME_DATA_SET_PLAN.${path}: 不是有效 Filter JSON`) }
+  try { return parseJsonValue(raw) } catch { throw new Error(`RUNTIME_DATA_SET_PLAN.${path}: 不是有效 Filter JSON`) }
 }
 
 function jsonValue(value: unknown, path: string): DataViewFilterJsonValue {

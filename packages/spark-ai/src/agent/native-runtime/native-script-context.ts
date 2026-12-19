@@ -189,8 +189,13 @@ function executeAiApiActionValue(
   command: ExecuteAiApiActionValueCommand,
 ): AiAgentToolResult<unknown> | Promise<AiAgentToolResult<unknown>> {
   const normalizedArgs = normalizeScriptActionArgs(command.action, command.args)
+  // 原生动作的 run: true 声明允许传入回调。仅向 JSON 校验器投影该键的存在性，
+  // 调用端仍只接收同一次读取的原函数，其他字段和额外参数照常校验。
+  const acceptsCallback = command.action.paramsSchema.properties?.['run'] === true
+  const args = acceptsCallback ? {...normalizedArgs} : normalizedArgs
+  const callback = acceptsCallback && Object.hasOwn(args, 'run') && isScriptCallable(args['run'])
   const validation = JsonSchemaValidator.validateDeserializedParams(
-    normalizedArgs,
+    callback ? {...args, run: null} : args,
     command.action.paramsSchema,
     command.validateOptions,
   )
@@ -221,7 +226,7 @@ function executeAiApiActionValue(
     target: command.target,
     action: command.action,
     ctx: command.ctx,
-    args: normalizedArgs,
+    args,
   })
   if (isPromiseLike(raw)) {
     return Promise.resolve(raw).then(value => wrapRawActionResult(value))

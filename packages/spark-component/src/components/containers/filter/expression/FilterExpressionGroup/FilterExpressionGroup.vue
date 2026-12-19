@@ -66,6 +66,7 @@
 </template>
 
 <script setup lang="ts">
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { getDataViewFilterFieldOperators, isUnaryDataViewFilterOperator, type DataViewFilterOperator, type DataViewFilterJsonValue } from '@spark-appworks/spark-data'
 import type { FilterExpressionGroupProps } from './FilterExpressionGroup.props'
@@ -102,7 +103,7 @@ const jsonUpdates = computed(() => {
 })
 function field(node: FilterExpressionEditorCondition) {return props.fields.find(item => item.name === node.field)}
 function literalValue(node: FilterExpressionEditorCondition): DataViewFilterJsonValue | undefined {
-  try { return JSON.parse(node.valueText) } catch { return undefined }
+  try { return parseJsonValue(node.valueText) } catch { return undefined }
 }
 function valueMode(node: FilterExpressionEditorCondition): ValueMode {
   if (valueModes[node.id] === 'json') return 'json'

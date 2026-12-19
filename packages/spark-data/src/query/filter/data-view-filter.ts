@@ -4,6 +4,7 @@
  * 边界：任何非法节点都拒绝整树，不暴露部分解析结果。
  * AI用途：构造、序列化和校验完整字段过滤树。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import { isRecord } from '@spark-appworks/spark-utils'
 import { DATA_VIEW_FILTER_OPERATORS, getDataViewFilterFieldOperators, getDataViewFilterFunctionDefinitions, isUnaryDataViewFilterOperator } from './data-view-filter-catalog'
 import type {DataColumn} from '../../types'
@@ -167,7 +168,7 @@ export class DataViewFilter {
     let source: unknown = input
     if (typeof input === 'string') {
       try {
-        source = JSON.parse(input)
+        source = parseJsonValue(input)
       } catch {
         return { ok: false, issues: Object.freeze([{ code: 'invalid-json', path: '$', message: '过滤表达式不是有效 JSON' }]) }
       }

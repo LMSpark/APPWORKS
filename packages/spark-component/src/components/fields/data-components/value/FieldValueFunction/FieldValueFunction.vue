@@ -33,6 +33,7 @@ AI用途：业务页通过r-value-function配置，不复制值函数草稿和�
   </FieldContextRenderer>
 </template>
 <script setup lang="ts">
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import {computed, inject, onBeforeUnmount, ref, watch} from 'vue'
 import {DataViewFilter, getDataViewFilterFunctionDefinitions, type DataViewFilterJsonValue, type DataViewFilterValueFunction} from '@spark-appworks/spark-data'
 import {useFieldPermission} from '../../../context/useFieldPermission'
@@ -61,10 +62,10 @@ const context = computed(() => {
 })
 const state = useFieldPermission<string>({props, type: 'r-value-function', fallbackValue: '',
   coerce: value => props.valueFormat==='native' ? value===null||value===undefined?'':JSON.stringify(value)??'' : typeof value === 'string' ? value : '',
-  toSourceValue: value => {if(props.valueFormat!=='native')return value;if(!value)return null;const parsed:unknown=JSON.parse(value);return parsed},
+  toSourceValue: value => {if(props.valueFormat!=='native')return value;if(!value)return null;const parsed:unknown=parseJsonValue(value);return parsed},
   formatDisplay: value => {
     if (!value) return ''
-    try {const parsed: unknown = props.valueFormat==='native'&&typeof value!=='string'?value:JSON.parse(String(value)); return parsed && typeof parsed === 'object' && 'Type' in parsed ? String(parsed.Type) : '原始文本'}
+    try {const parsed: unknown = props.valueFormat==='native'&&typeof value!=='string'?value:parseJsonValue(String(value)); return parsed && typeof parsed === 'object' && 'Type' in parsed ? String(parsed.Type) : '原始文本'}
     catch {return '原始文本'}
   }})
 const {fieldCtx, handleControlledChange} = useFieldControlState({props, fieldType: 'r-value-function', state, emitUpdate: value => emit('update:modelValue', value)})
@@ -75,7 +76,7 @@ function isValueFunction(value: DataViewFilterJsonValue | undefined): value is D
 const parsed = computed<DataViewFilterValueFunction>(() => {
   if (!state.fieldValue.value) return {Type: 'GetConstValue'}
   try {
-    const value: unknown = JSON.parse(state.fieldValue.value)
+    const value: unknown = parseJsonValue(state.fieldValue.value)
     const result = DataViewFilter.parse({field: 'value', operator: 'eq', value})
     const tree = result.ok ? result.value.toJSON() : undefined
     if (tree && 'field' in tree && isValueFunction(tree.value)) return tree.value

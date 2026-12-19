@@ -4,6 +4,7 @@
  * 边界：不改设计、不查询组合、不存草稿；显示标题不替代可执行规则JSON。
  * AI用途：初始化入口和资源目标读取器共用，拒绝新增、修改及未知结果。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import {RequestState,type DataSet,type DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {codeNodeTypeLabel} from './design-ops'
@@ -47,7 +48,7 @@ export function readInitializationNodes(view:DataView):InitializationNode[]{
     const id=view.getPkKey(row),storedNumber=read('NodeNo'),type=read('NodeType'),raw=read('CodeNodeDesignJson')
     const number=typeof storedNumber==='number'||typeof storedNumber==='string'&&storedNumber.trim()!==''?Number(storedNumber):Number.NaN
     if(typeof id!=='string'||!id||!Number.isSafeInteger(number)||number<0||typeof raw!=='string')throw new Error('编码初始化节点身份或规则无效')
-    const rule:unknown=raw?JSON.parse(raw):{}
+    const rule:unknown=raw?parseJsonValue(raw):{}
     if(!isRecord(rule))throw new Error('编码初始化节点规则须为JSON对象')
     const label=view.dataSet?codeNodeTypeLabel(view.dataSet,type):''
     if(!label)throw new Error('编码初始化节点类型无法解析')

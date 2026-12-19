@@ -4,6 +4,7 @@
  * 边界：只读取调用方给出的提交行与选项查询结果，不修改视图状态、不发起保存；写回由 DataView 经编辑通道应用。
  * AI用途：外部接口等配置页把业务规则声明在 pagedata 列/视图上，由同一 SPARK data 保存链执行。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import { DataViewFilter } from '../query/filter/data-view-filter'
 import type { DataViewFilterFunctionContext } from '../query/filter/data-view-filter-contract'
 import type { DataColumn, DataColumnOptionSource, DataRow } from '../types'
@@ -182,8 +183,11 @@ export class SaveRuleValidator {
   private static valueFunctionError(raw: unknown, format: 'text' | 'json' | 'json-object', context: DataViewFilterFunctionContext): string | null {
     const functionError = (text: unknown): string | null => {
       if (typeof text !== 'string') return '值函数必须保存为文本'
+      if (!text.trimStart().startsWith('{')) return null
       let value: unknown
-      try { value = JSON.parse(text) } catch { return null }
+      try { value = parseJsonValue(text) } catch (cause) {
+        return cause instanceof SyntaxError ? null : '值函数存在重复字段或无效数值'
+      }
       if (value === null || typeof value !== 'object' || !('Type' in value)) return null
       const parsed = DataViewFilter.parse({ field: 'value', operator: 'eq', value })
       if (!parsed.ok) return parsed.issues.map(issue => issue.message).join('\n')
@@ -194,7 +198,7 @@ export class SaveRuleValidator {
     if (raw === '') return null
     if (typeof raw !== 'string') return '必须保存为JSON文本'
     let value: unknown
-    try { value = JSON.parse(raw) } catch { return '不是有效JSON' }
+    try { value = parseJsonValue(raw) } catch { return '不是有效JSON' }
     if (value === null || typeof value !== 'object' || (format === 'json-object' && Array.isArray(value))) {
       return format === 'json-object' ? '须为JSON对象' : '须为JSON对象或数组'
     }

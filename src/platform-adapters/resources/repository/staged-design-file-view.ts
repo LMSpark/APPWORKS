@@ -10,6 +10,7 @@ import {
   type DataRow,
   type DataView,
 } from '@spark-appworks/spark-data'
+import { parseJsonValue as readJsonText } from '@spark-appworks/spark-json-document'
 import { isRecord } from '@spark-appworks/spark-utils'
 import { DesignResourceRejection } from '@/platform-adapters/api'
 
@@ -42,9 +43,7 @@ export type StagedDesignExecutorOptions = Readonly<{
 }>
 
 export function parseJsonObject(raw: string): Record<string, unknown> {
-  const trimmed = raw.trim()
-  if (!trimmed) return {}
-  const value: unknown = JSON.parse(trimmed)
+  const value = parseJsonValue(raw, {})
   if (!isRecord(value)) throw new DesignResourceRejection('设计内容必须是JSON对象')
   return value
 }
@@ -52,7 +51,7 @@ export function parseJsonObject(raw: string): Record<string, unknown> {
 export function parseJsonValue(raw: string, empty: unknown): unknown {
   const trimmed = raw.trim()
   if (!trimmed) return empty
-  try {return JSON.parse(trimmed)} catch {throw new DesignResourceRejection('设计内容不是有效的 JSON')}
+  try {return readJsonText(trimmed)} catch {throw new DesignResourceRejection('设计内容不是有效的 JSON')}
 }
 
 /** 绑定到原设计视图的查询执行器合同，承接目标读取、修改保存及待核验操作。 */
@@ -93,7 +92,7 @@ export function createStagedDesignExecutor(options: StagedDesignExecutorOptions,
     if (!options.jsonFields?.includes(field)) return JSON.stringify(left) === JSON.stringify(right)
     try {
       if (typeof left !== 'string' || typeof right !== 'string') return false
-      return JSON.stringify(canonical(JSON.parse(left))) === JSON.stringify(canonical(JSON.parse(right)))
+      return JSON.stringify(canonical(readJsonText(left))) === JSON.stringify(canonical(readJsonText(right)))
     } catch {return false}
   }
 
@@ -151,6 +150,12 @@ export function createStagedDesignExecutor(options: StagedDesignExecutorOptions,
         if (original.length !== 1 || !baseline) throw new Error('DESIGN_SCOPE_STALE: 原设计查询基线不唯一')
         const captured = pending.get(change.context) ?? {row: structuredClone(row), baseline: structuredClone(baseline), scope}
         if (!recovering) {
+          // 在登记待核验提交前检查原文。已有提交只核验原件，不受后改草稿影响。
+          for (const field of options.jsonFields ?? []) {
+            const text = captured.row[field]
+            if (typeof text !== 'string') throw new DesignResourceRejection('设计内容必须是 JSON 文本')
+            parseJsonValue(text, undefined)
+          }
           pending.set(change.context, captured)
           try {await options.persistRow(captured.row)}
           catch (error) {

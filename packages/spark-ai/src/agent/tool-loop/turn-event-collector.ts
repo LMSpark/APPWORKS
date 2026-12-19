@@ -5,6 +5,7 @@
  * AI用途：排查工具调用为什么继续、完成、失败或被映射成回调事件时，用本模块定位 loop 内部语义。
  */
 
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import type { AiAgentStreamEvent } from '../conversation/chat/chat-types'
 import type { AiAgentAppSseEvent } from '../conversation/transport/app-sse-events'
 import { isRecord } from '@spark-appworks/spark-utils'
@@ -383,7 +384,7 @@ function recoverJsonToolCallsFromText(text: string): readonly AiAgentTransportTo
   const calls: AiAgentTransportToolCall[] = []
   for (const jsonText of extractJsonCandidates(text)) {
     try {
-      const parsed: unknown = JSON.parse(jsonText)
+      const parsed: unknown = parseJsonValue(jsonText)
       const toolCalls = readTextToolCalls(parsed)
       if (toolCalls !== null) calls.push(...toolCalls)
     } catch {
@@ -489,12 +490,14 @@ function recoverDsmlToolCallsFromText(text: string): readonly AiAgentTransportTo
     const body = match[2] ?? ''
     const name = readDsmlAttr(attrs, 'name')
     if (name === null || name.trim() === '') continue
+    const params = readDsmlParameters(body)
+    if (params === null) continue
     calls.push({
       id: `call_dsml_${String(calls.length + 1)}`,
       type: 'function',
       function: {
         name,
-        arguments: JSON.stringify(readDsmlParameters(body)),
+        arguments: JSON.stringify(params),
       },
     })
   }
@@ -556,16 +559,21 @@ function recoverBareObjectToolCallsFromText(text: string): readonly AiAgentTrans
 }
 
 function parseRecoveredObjectArgs(text: string): Record<string, unknown> | null {
-  const strict = parseJsonObjectArgs(text)
-  if (strict !== null) return strict
-  const normalized = normalizeLenientObjectLiteral(text)
-  if (normalized === null) return null
-  return parseJsonObjectArgs(normalized)
+  try {
+    const parsed = parseJsonValue(text)
+    return isRecord(parsed) ? parsed : null
+  } catch (cause) {
+    // 只修复非标准语法，不能把重复键或精度错误修成另一份参数。
+    if (!(cause instanceof SyntaxError)) return null
+    const normalized = normalizeLenientObjectLiteral(text)
+    if (normalized === null) return null
+    return parseJsonObjectArgs(normalized)
+  }
 }
 
 function parseJsonObjectArgs(text: string): Record<string, unknown> | null {
   try {
-    const parsed: unknown = JSON.parse(text)
+    const parsed: unknown = parseJsonValue(text)
     return isRecord(parsed) ? parsed : null
   } catch {
     return null
@@ -734,35 +742,36 @@ function recoverArgKeyTagToolCallsFromText(text: string): readonly AiAgentTransp
     const nameEnd = inner.search(/<arg_key>/i)
     const rawName = (nameEnd >= 0 ? inner.slice(0, nameEnd) : inner).trim()
     if (rawName.length === 0 || rawName.includes('(')) continue
-    const args: Record<string, unknown> = {}
     const argsSection = nameEnd >= 0 ? inner.slice(nameEnd) : ''
-    const pairPattern = /<arg_key>\s*([\s\S]*?)\s*<\/arg_key>\s*<arg_value>\s*([\s\S]*?)\s*<\/arg_value>/gi
-    for (const pair of argsSection.matchAll(pairPattern)) {
-      const key = pair[1]?.trim() ?? ''
-      if (key.length === 0) continue
-      args[key] = pair[2]?.trim() ?? ''
-    }
-    Object.assign(args, readMalformedArgKeyArguments(argsSection))
+    const args = readArgKeyArguments(argsSection)
+    if (args === null) continue
     calls.push(createRecoveredToolCall({ name: rawName, args, index: calls.length, idPrefix: 'call_argtag' }))
   }
   return calls
 }
 
-function readMalformedArgKeyArguments(argsSection: string): Record<string, unknown> {
-  const args: Record<string, unknown> = {}
-  const malformedPattern = /<arg_key>\s*([\s\S]*?)\s*<\/arg_value>/gi
-  for (const match of argsSection.matchAll(malformedPattern)) {
+/** 同一次调用中的正常标签和兼容片段共用键集合，任何冲突都放弃这一次调用。 */
+function readArgKeyArguments(section: string): Record<string, unknown> | null {
+  const args = new Map<string, unknown>()
+  const pattern = /<arg_key>\s*([\s\S]*?)\s*<\/arg_value>/gi
+  for (const match of section.matchAll(pattern)) {
     const fragment = match[1]?.trim() ?? ''
-    if (fragment.length === 0 || fragment.includes('</arg_key>')) continue
-    Object.assign(args, parseMalformedArgFragment(fragment))
+    const pair = /^([\s\S]*?)\s*<\/arg_key>\s*<arg_value>\s*([\s\S]*)$/i.exec(fragment)
+    if (pair) {
+      const key = pair[1]?.trim()
+      if (!key || args.has(key)) return null
+      args.set(key, pair[2]?.trim() ?? '')
+      continue
+    }
+    const repaired = repairMalformedArgFragment(fragment)
+    const parsed = repaired ? parseRecoveredObjectArgs(`{${repaired}}`) : null
+    if (!parsed) return null
+    for (const [key, value] of Object.entries(parsed)) {
+      if (args.has(key)) return null
+      args.set(key, value)
+    }
   }
-  return args
-}
-
-function parseMalformedArgFragment(fragment: string): Record<string, unknown> {
-  const repaired = repairMalformedArgFragment(fragment)
-  if (repaired.length === 0) return {}
-  return parseRecoveredObjectArgs(`{${repaired}}`) ?? {}
+  return Object.fromEntries(args)
 }
 
 function repairMalformedArgFragment(fragment: string): string {
@@ -800,25 +809,27 @@ function normalizeRecoveredToolArguments(
   return args
 }
 
-function readDsmlParameters(body: string): Record<string, unknown> {
-  const params: Record<string, unknown> = {}
+function readDsmlParameters(body: string): Record<string, unknown> | null {
+  const params = new Map<string, unknown>()
   const paramPattern = /<[|｜]DSML[|｜]parameter\b([^>]*)>([\s\S]*?)<\/[|｜]DSML[|｜]parameter>/g
   for (const match of body.matchAll(paramPattern)) {
     const attrs = match[1] ?? ''
     const name = readDsmlAttr(attrs, 'name')
-    if (name === null || name.trim() === '') continue
-    params[name] = readDsmlParameterValue(match[2] ?? '', readDsmlAttr(attrs, 'string'))
+    if (!name?.trim() || params.has(name)) return null
+    const value = readDsmlParameterValue(match[2] ?? '', readDsmlAttr(attrs, 'string'))
+    if (value === undefined) return null
+    params.set(name, value)
   }
-  return params
+  return Object.fromEntries(params)
 }
 
 function readDsmlParameterValue(rawValue: string, stringFlag: string | null): unknown {
   const value = rawValue.trim()
   if (stringFlag === 'false') {
     try {
-      return JSON.parse(value)
-    } catch {
-      return value
+      return parseJsonValue(value)
+    } catch (cause) {
+      return cause instanceof SyntaxError ? value : undefined
     }
   }
   return value

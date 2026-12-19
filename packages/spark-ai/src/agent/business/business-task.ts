@@ -170,12 +170,8 @@ function createRegisteredTaskSystemPrompt(task: AiAgentTask): string {
 /** 生成 prompt 用输入摘要（过滤掉与 userMessage 重复的字段） */
 function createRegisteredTaskPromptInput(task: AiAgentTask): AiAgentTaskInput {
   const userMessage = task.orchestration.userMessage.trim()
-  const out: Record<string, JsonValue> = {}
-  for (const [key, value] of Object.entries(task.normalizedInput)) {
-    if (typeof value === 'string' && value.trim() === userMessage) continue
-    out[key] = value
-  }
-  return out
+  return Object.fromEntries(Object.entries(task.normalizedInput)
+    .filter(([, value]) => typeof value !== 'string' || value.trim() !== userMessage))
 }
 
 /** 用 JSON Schema 校验 Task 输入 */
@@ -221,15 +217,15 @@ function coerceInputRecord(input: unknown, label: string): AiAgentTaskInput {
   if (!isPlainRecord(input)) {
     throw new Error(`AI host business task ${label} must be a JSON object.`)
   }
-  const out: Record<string, JsonValue> = {}
+  const fields: Array<[string, JsonValue]> = []
   for (const [key, value] of Object.entries(input)) {
     const coerced = coerceStrictJsonValue(value)
     if (coerced === undefined) {
       throw new Error(`AI host business task ${label}.${key} must be JSON-serializable.`)
     }
-    out[key] = coerced
+    fields.push([key, coerced])
   }
-  return out
+  return Object.fromEntries(fields)
 }
 
 /** 判断值是否为普通 JSON 对象（非 null、非数组、非自定义实例） */

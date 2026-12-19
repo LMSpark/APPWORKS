@@ -7,6 +7,7 @@
  *   协议模型的类型、同源与实体列结构经数据空间设计 API 读取正式模型核验。
  * AI用途：调整来源提交协议约束时在此修改，页面只负责打开、绑定视图与提示。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import type {DataRow, DataSet, DataView} from '@spark-appworks/spark-data'
 import type {DataSpaceDesignApi} from '@/platform-adapters/api'
 import type {DimensionSourceSavedBinding} from './binding-editor'
@@ -70,7 +71,7 @@ function optionalPath(value: unknown): readonly string[] | undefined {
   let parsed: unknown = value
   if (typeof value === 'string') {
     if (!value.trim()) return undefined
-    try { parsed = JSON.parse(value) } catch { throw new Error('来源字段路径不是有效 JSON') }
+    try { parsed = parseJsonValue(value) } catch { throw new Error('来源字段路径不是有效 JSON') }
   }
   if (!Array.isArray(parsed)) throw new Error('来源字段路径必须是结构化字符串数组')
   const path = parsed.map((segment: unknown) => {

@@ -4,6 +4,7 @@
  * 边界：仅检查本视图，不推断其他调用方或服务端并发条件。
  * AI用途：修改或删除参数前核对本视图引用，保留其他调用方独立验证的边界。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import type {DataView} from '@spark-appworks/spark-data'
 import {logicViewParameterReferences, readParameterNames, readStoredDesign} from './publication-inputs'
 
@@ -25,7 +26,7 @@ export function bindParameterRules(view: DataView, id: string, currentFile: () =
         if (file !== currentFile()) throw Error('参数所在设计已变化')
         const design = await readStoredDesign(file,id)
         if (file !== currentFile() || file.hasUnconfirmedSave) throw Error('参数所在设计未确认')
-        const references = logicViewParameterReferences(JSON.parse(design))
+        const references = logicViewParameterReferences(parseJsonValue(design))
         const occupied = new Set(names.keys())
         for (const change of changes) {
           const original = change.originalValues?.['parname']

@@ -4,6 +4,7 @@
  * 边界：独立读取原视图参数，不消费未提交的名称、测试值或来源接口的同名参数。
  * AI用途：发布前核对已保存的参数绑定，分开处理来源接口入参与视图自身参数。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import {DataViewFilter, RequestState, withQueryView, type DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {PageDataSpaceModelSourcePrepared} from '../../../../data-space/model-source/source-catalog'
@@ -40,7 +41,7 @@ export function logicViewParameterReferences(design: unknown): ReadonlySet<strin
     for (const key of ['Fields','inputParams','ChildTables','Filter','JoinFilter','Filters','filters','ValueFun','valueFun','value']) {
       const child = value[key]
       if (typeof child === 'string' && ['ValueFun','valueFun','Filter','JoinFilter'].includes(key) && child.trim().startsWith('{')) {
-        visit(JSON.parse(child))
+        visit(parseJsonValue(child))
       } else visit(child)
     }
   }

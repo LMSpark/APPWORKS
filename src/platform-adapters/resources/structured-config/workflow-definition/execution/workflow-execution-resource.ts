@@ -4,6 +4,7 @@
  * 边界：执行可能产生业务副作用；不重试、不伪造幂等或核验协议，不把失败节点当成功。
  * AI用途：按模式校验输入和返回节点，区分失败、缺项与未能对账，丢失回执时禁止重跑。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import {DataSetCommandAttempt,type BindCommandSubmitOptions,type DataRow,type DataView} from '@spark-appworks/spark-data'
 import {isRecord,type HttpClientBase} from '@spark-appworks/spark-utils'
 import {LowcodeApiError} from '@/platform-adapters/api'
@@ -113,7 +114,7 @@ export class WorkflowExecutionResource{
   if(mode!=='node'&&mode!=='workflow')throw Error('请选择单节点或完整工作流测试')
   if(mode==='workflow'&&nodeId!=='')throw Error('整流测试不能指定节点')
   if(typeof text!=='string')throw Error('执行输入必须为JSON文本')
-  const parsed:unknown=JSON.parse(text)
+  const parsed:unknown=parseJsonValue(text)
   if(mode==='node'){
    if(typeof nodeId!=='string'||!nodeId.trim()||!isRecord(parsed)||!Object.values(parsed).every(rows))throw Error('单节点输入须为节点ID到业务行数组的映射')
   }else if(!rows(parsed))throw Error('整流启动参数须为完整业务行数组，不能把各字段拆为单独行')

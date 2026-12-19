@@ -4,6 +4,7 @@
  * 边界：坐标变动不能替换正式模型身份。
  * AI用途：保存布局前比对原定义与候选配置涉及的模型。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import {RequestState, type DataView} from '@spark-appworks/spark-data'
 import { isRecord } from '@spark-appworks/spark-utils'
 
@@ -26,7 +27,7 @@ export class LowcodeDataSpaceViewLayout {
   /** 读取旧图的节点坐标；身份归属由调用方当前正式模型查询校验，不把边转为原生关系。 */
   static positions(text: string): Record<string, {x: number; y: number}> {
     let graph: unknown
-    try { graph = JSON.parse(text) } catch { throw new Error('DATA_SPACE_LAYOUT_INVALID: 旧布局不是有效 JSON') }
+    try { graph = parseJsonValue(text) } catch { throw new Error('DATA_SPACE_LAYOUT_INVALID: 旧布局不是有效 JSON') }
     if (!isRecord(graph) || graph['graphVersion'] !== 1 || !Array.isArray(graph['nodes']) || !Array.isArray(graph['edges'])) {
       throw new Error('DATA_SPACE_LAYOUT_INVALID: 旧布局结构无效')
     }

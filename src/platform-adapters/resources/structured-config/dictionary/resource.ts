@@ -4,6 +4,7 @@
  * 边界：保留数据库模型真源，视图来自应用内场景配置；读写由原runtime owner执行。
  * AI用途：原路径列表绑定导航场景，设置/条目共用已有字典数据编辑场景。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import {DataViewFilter, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import type {AiDataEntryAdapter} from '@spark-appworks/spark-ai/agent'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -23,7 +24,7 @@ type CatalogModelIdentity = Readonly<{id: string; metaName: string}>
 
 function catalogDocument(source: string): Record<string, unknown> {
   let parsed: unknown
-  try {parsed = JSON.parse(source)} catch {throw new Error('字典目录配置不是JSON')}
+  try {parsed = parseJsonValue(source)} catch {throw new Error('字典目录配置不是JSON')}
   if (!isRecord(parsed) || parsed['scenarioId'] !== CATALOG_SCENARIO_TOKEN || !isRecord(parsed['tables'])) {
     throw new Error('字典目录配置场景占位无效')
   }

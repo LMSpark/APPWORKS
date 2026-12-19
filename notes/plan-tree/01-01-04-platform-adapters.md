@@ -46,7 +46,7 @@
 
 2026-12-16 第 739 批（01-01-04-03，本地复验，实服待核）。[同键工单](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L196)核四个独立页面实例。甲只读，直接保存零派发；乙仅提交一次分派变更，乙回读、接单人独立查询、甲重开都按 K 限定，甲未变。[混合批次](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L364)拒绝跨查询上下文。[释放后的回执](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L604)仅在原批次确认或保留未知。[乙已选同键行](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L664)时传入甲行或副本均无跳转、无新增查询，乙原行作正对照。
 
-**正式验收缺口。** 上述跳转夹具仅传行键，不能证明正式跨页引用归属。[旧装配与换源](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1334)能拒绝旧实例或不同模型绑定，同一摘要仍可在另一企业重新装配。按[工单交付](03-05-04-work-order.md#验收标准)补独立 Vue 入口和服务方正式引用后，由[数据空间](03-04-resources.md#03-04-02)在相同模型摘要、不同企业来源下复验，不能以行副本拒绝代替正式引用拒绝。
+**正式验收缺口。** 上述跳转夹具仅传行键，不能证明正式跨页引用归属。[旧装配与换源](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1336)能拒绝旧实例或不同模型绑定，同一摘要仍可在另一企业重新装配。按[工单交付](03-05-04-work-order.md#验收标准)补独立 Vue 入口和服务方正式引用后，由[数据空间](03-04-resources.md#03-04-02)在相同模型摘要、不同企业来源下复验，不能以行副本拒绝代替正式引用拒绝。
 
 2026-12-16 第 734 批（01-01-04-01，本地合同复核）。[目标与执行范围分离](../../tests/runtime/auth-nav/navigation/navigation-authorization-resource.test.ts#L31)、[同页换人](../../tests/runtime/auth-nav/navigation/navigation-refresh-lifecycle.test.ts#L69)、[工单同键保存及两端重开](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L185)、[文件视图](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L27)、[命令绑定](../../tests/runtime/data-space/command-resource-assembly.test.ts#L30)及[未知命令不重复提交](../../tests/runtime/page/structured-config/workflow/flow-run-page/command/flow-run-command-resource.test.ts#L7)均由本地夹具验证。未证明投影职责已移交、实服双企业隔离或未知结果可正式查证。
 

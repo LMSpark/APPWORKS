@@ -4,6 +4,7 @@
  * 边界：只生成结构 Plan，不执行查询、文件上传、权限判断或业务行读写。
  * AI用途：数据空间设计保存确认后，用正式行和 pagedata 定义导出唯一运行文件。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {DataSet} from '../dataset/dataset'
 import {DEFAULT_DATA_VIEW_MAX_ROWS} from '../query/data-view-query'
@@ -82,7 +83,7 @@ function serialized(value: unknown): string {
 function inputParams(value: unknown): RuntimeDataSetPlanInputParam[] {
   let raw = value
   if (typeof raw === 'string' && raw.trim()) {
-    try {raw = JSON.parse(raw)} catch {throw new Error('RUNTIME_DATA_SET_PLAN_BUILD.inputParams: 不是有效 JSON')}
+    try {raw = parseJsonValue(raw)} catch {throw new Error('RUNTIME_DATA_SET_PLAN_BUILD.inputParams: 不是有效 JSON')}
   }
   if (raw === undefined || raw === null || raw === '') return []
   if (!Array.isArray(raw) || !raw.every(isRecord)) throw new Error('RUNTIME_DATA_SET_PLAN_BUILD.inputParams: 必须是数组')

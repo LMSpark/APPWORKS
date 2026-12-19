@@ -4,6 +4,7 @@
  * 边界：场景身份只读，场景保存使用既有查询 owner 且不保证事务，多空间由 PageRuntime 持有。
  * AI用途：解析视图、组织级联或保存场景内多个模型时确认数据集的不变量。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import { assertSourceWriteAllowed } from './preview'
 import type { DataViewFilterTree } from '../query/filter/data-view-filter-contract'
 
@@ -890,7 +891,7 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
     if (typeof json === 'string') {
       let parsed: unknown
       try {
-        parsed = JSON.parse(json)
+        parsed = parseJsonValue(json)
       } catch {
         throw new Error('DataSet.fromJson: 无效的 JSON 数据')
       }

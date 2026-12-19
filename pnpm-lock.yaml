@@ -521,6 +521,9 @@ importers:
       '@spark-appworks/spark-data':
         specifier: workspace:*
         version: link:../spark-data
+      '@spark-appworks/spark-json-document':
+        specifier: workspace:*
+        version: link:../spark-json-document
       '@spark-appworks/spark-utils':
         specifier: workspace:*
         version: link:../spark-utils

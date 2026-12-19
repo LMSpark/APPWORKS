@@ -5,14 +5,15 @@
  * AI用途：排查工作流文件回读核验为何判定内容不一致时，用本模块确认唯一比较规则。
  */
 
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import {assertAgentWorkflowDefinition} from '@spark-appworks/spark-ai/agent'
 import {isRecord} from '@spark-appworks/spark-utils'
 
 /** 首发和更新均须通过宿主结构校验，并匹配同目录已保存的设计来源。 */
 export function assertDefinitionIdentity(designText: string, definitionText: string): void {
   let design: unknown, definition: unknown
-  try {design = JSON.parse(designText)} catch (error) {throw new Error('AGENT_WORKFLOW_PUBLICATION_INPUT: 已保存设计不是有效 JSON', {cause: error})}
-  try {definition = JSON.parse(definitionText)} catch (error) {throw new Error('AGENT_WORKFLOW_PUBLICATION_INPUT: Definition 不是有效 JSON', {cause: error})}
+  try {design = parseJsonValue(designText)} catch (error) {throw new Error('AGENT_WORKFLOW_PUBLICATION_INPUT: 已保存设计不是有效 JSON', {cause: error})}
+  try {definition = parseJsonValue(definitionText)} catch (error) {throw new Error('AGENT_WORKFLOW_PUBLICATION_INPUT: Definition 不是有效 JSON', {cause: error})}
   assertAgentWorkflowDefinition(definition)
   if (!isRecord(design) || !isRecord(design['workflow'])
     || definition.workflowId !== design['workflow']['id'] || definition.source.designId !== design['id']

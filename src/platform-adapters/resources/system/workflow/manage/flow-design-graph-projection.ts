@@ -4,6 +4,7 @@
  * 边界：不读写平台文件、不修改节点/连线表；解析失败时按节点行顺序兜底排布。
  * AI用途：展示流程图时合并原文件坐标与当前覆盖，保留正式节点行。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import type {DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 
@@ -38,8 +39,8 @@ function readGraph(content: string) {
   const text = normalizeText(content)
   if (!text) return null
   try {
-    let parsed: unknown = JSON.parse(text)
-    if (typeof parsed === 'string') parsed = JSON.parse(parsed)
+    let parsed: unknown = parseJsonValue(text)
+    if (typeof parsed === 'string') parsed = parseJsonValue(parsed)
     if (!isRecord(parsed) || !isGraphList(parsed['nodes']) || !isGraphList(parsed['edges'])) return null
     return {original:parsed, nodes:parsed['nodes'], edges:parsed['edges']}
   } catch {

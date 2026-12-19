@@ -452,6 +452,8 @@ describe('AiDataEntrySession native DataSet contract', () => {
 
   it.each([
     ['array envelope', '[{"name":"invalid"}]'],
+    ['duplicate field', '{"entries":[{"count":1,"co\\u0075nt":2}]}'],
+    ['rounded field', '{"entries":[{"count":9007199254740993}]}'],
     ['extra key', '{"entries":[{"name":"valid","count":1,"unexpected":"reject"}]}'],
     ['non-finite number', '{"entries":[{"name":"valid","count":1,"amount":1e999}]}'],
     ['fractional integer', '{"entries":[{"name":"valid","count":1.5}]}'],

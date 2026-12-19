@@ -4,6 +4,7 @@
  * 边界：保持框架无关，只处理数据模型、校验和本地策略，不依赖 Vue、路由或 Element Plus。
  * AI用途：生成页面数据绑定、DataViewKey 或数据策略调用时，用本模块确认 metadata 的数据语义。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import { isRecord } from '@spark-appworks/spark-utils'
 import type { DataSetMetadata, TableMetadata, TableModelBinding, ViewMetadata } from './types'
 
@@ -35,7 +36,7 @@ export function parseTableMetadataInput(
   if (typeof data === 'string') {
     let parsed: unknown
     try {
-      parsed = JSON.parse(data)
+      parsed = parseJsonValue(data)
     } catch {
       throw new Error('DataTable.fromJson: 无效的 JSON 数据')
     }
@@ -61,7 +62,7 @@ export function parseViewMetadataInput(
   if (typeof data === 'string') {
     let parsed: unknown
     try {
-      parsed = JSON.parse(data)
+      parsed = parseJsonValue(data)
     } catch {
       throw new Error('DataView.fromJson: 无效的 JSON 数据')
     }

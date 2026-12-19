@@ -264,6 +264,26 @@ describe('staged design storage confirmation', () => {
     expect(persist).toHaveBeenCalledTimes(1)
   })
 
+  it.each(['{"n":1,"n":2}', '{"n":9007199254740993}'])('rejects ambiguous design input before dispatch %s', async content => {
+    const {view, persist, save} = await open({content:'{"n":0}',json:true})
+    await view.editRowById('A', {content})
+    await expect(save()).rejects.toThrow()
+    expect(persist).not.toHaveBeenCalled()
+    expect(view.hasUnconfirmedSave).toBe(false)
+    expect(view.getEditingRow('A')?.['content']).toBe(content)
+  })
+
+  it('does not confirm duplicate readback fields and resolves the original write without replay', async () => {
+    const {view, persist, load, save} = await open({content:'{"n":0}',json:true})
+    await view.editRowById('A', {content:'{"n":2}'})
+    load.mockResolvedValueOnce({rowid:'A',targetId:'A',content:'{"n":1,"n":2}'})
+    await expect(save()).rejects.toThrow('DESIGN_SAVE_UNCONFIRMED')
+    expect(view.hasUnconfirmedSave).toBe(true)
+    await expect(save()).resolves.toMatchObject({success:true})
+    expect(persist).toHaveBeenCalledTimes(1)
+    expect(view.hasUnconfirmedSave).toBe(false)
+  })
+
   it('compares the original JSON baseline structurally without accepting a different document', async () => {
     const {view, persist, load, save} = await open({content:'{"a":1,"b":false}',json:true})
     persist.mockResolvedValue(undefined)

@@ -34,6 +34,7 @@
 </template>
 
 <script setup lang="ts">
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import FullscreenDialog from '../../../layout/overlay/RendererDialog/FullscreenDialog.vue'
 import { DataViewFilter, type DataViewFilterIssue, type DataViewFilterTree, type DataViewFilterValueFunction } from '@spark-appworks/spark-data'
@@ -199,7 +200,7 @@ function openFunction(condition: FilterExpressionEditorCondition): void {
   // 草稿文本先作为 JSON 解读，不能把普通字符串推断为函数。
   if (condition.valueText) {
     try {
-      const value: unknown = JSON.parse(condition.valueText)
+      const value: unknown = parseJsonValue(condition.valueText)
       const parsed = DataViewFilter.parse({ field: 'value', operator: 'eq', value })
       if (parsed.ok) {
         const tree = parsed.value.toJSON()

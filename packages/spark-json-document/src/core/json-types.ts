@@ -55,36 +55,49 @@ export function asJsonValue(value: unknown): JsonValue | null {
   return readJsonValue(value) ?? null
 }
 
-/** 读取一次原值并生成独立副本。undefined 表示读取失败，仅在失败回溯时记录首个无效位置。 */
-export function readJsonValue(value: unknown, invalidPath?: Array<string | number>): JsonValue | undefined {
-  if (typeof value === 'string' || typeof value === 'boolean' || value === null) return value
-  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined
-  if (Array.isArray(value)) {
-    const items: JsonValue[] = []
-    for (let index = 0; index < value.length; index++) {
-      const next = Object.hasOwn(value, index) ? readJsonValue(value[index], invalidPath) : undefined
-      if (next === undefined) {
-        invalidPath?.unshift(index)
-        return undefined
-      }
-      items.push(next)
+/** 按自身字段生成一次 JSON 快照。报告原位置，任一成员无效时不返回部分结果。 */
+export function readJsonValue(value: unknown, onInvalid?: (path: Array<string | number>) => void): JsonValue | undefined {
+  const ancestors = new Set<object>()
+  const path: Array<string | number> = []
+
+  function visit(item: unknown): JsonValue | undefined {
+    if (typeof item === 'string' || typeof item === 'boolean' || item === null) return item
+    if (typeof item === 'number' && Number.isFinite(item)) return item
+    // Date、Map 等原生容器不能按空记录写回。
+    if (typeof item !== 'object' || ancestors.has(item)
+      || !(Array.isArray(item) || (isRecord(item) && Object.prototype.toString.call(item) === '[object Object]'))) {
+      onInvalid?.([...path])
+      return undefined
     }
-    return items
-  }
-  // Date、Map 等原生容器没有可往返的 JSON 成员，不能按空记录写回。
-  if (isRecord(value) && Object.prototype.toString.call(value) === '[object Object]') {
-    const obj: JsonObject = {}
-    for (const [key, item] of Object.entries(value)) {
-      const next = readJsonValue(item, invalidPath)
-      if (next === undefined) {
-        invalidPath?.unshift(key)
-        return undefined
+    ancestors.add(item)
+    try {
+      let valid = true
+      if (Array.isArray(item)) {
+        const rows: JsonValue[] = []
+        for (let index = 0; index < item.length; index++) {
+          path.push(index)
+          const next = visit(Object.hasOwn(item, index) ? item[index] : undefined)
+          path.pop()
+          if (next === undefined) valid = false
+          else rows.push(next)
+        }
+        return valid ? rows : undefined
       }
-      defineJsonField(obj, key, next)
+      const record: JsonObject = {}
+      for (const [key, member] of Object.entries(item)) {
+        path.push(key)
+        const next = visit(member)
+        path.pop()
+        if (next === undefined) valid = false
+        else defineJsonField(record, key, next)
+      }
+      return valid ? record : undefined
+    } finally {
+      ancestors.delete(item)
     }
-    return obj
   }
-  return undefined
+
+  return visit(value)
 }
 
 /** 已知非容器值收窄为原始类型 */

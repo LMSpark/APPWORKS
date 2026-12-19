@@ -5,8 +5,8 @@
  * AI用途：排查工具调用为什么继续、完成、失败或被映射成回调事件时，用本模块定位 loop 内部语义。
  */
 
-import type { JsonObject, JsonParams, JsonValue } from '@spark-appworks/spark-json-document'
-import { coerceStrictJsonValue } from '@spark-appworks/spark-json-document'
+import type { JsonParams, JsonValue } from '@spark-appworks/spark-json-document'
+import { isJsonObject, parseJsonValue } from '@spark-appworks/spark-json-document'
 import { toErrorMessage } from '@spark-appworks/spark-utils'
 import { latestUserInput } from '../business/business-scope'
 import type { AiAgentChatRequest } from '../conversation/chat/chat-types'
@@ -43,9 +43,9 @@ public constructor(
 
 export function parseToolArgs(raw: string | undefined): JsonParams {
   if (raw === undefined || raw.trim() === '') return {}
-  let parsed: unknown
+  let parsed: JsonValue
   try {
-    parsed = JSON.parse(raw)
+    parsed = parseJsonValue(raw)
   } catch (error) {
     throw new ToolArgsParseError(
       'TOOL_ARGS_INVALID_JSON',
@@ -54,15 +54,14 @@ export function parseToolArgs(raw: string | undefined): JsonParams {
     )
   }
 
-  const coerced = coerceStrictJsonValue(parsed)
-  if (!isJsonObject(coerced)) {
+  if (!isJsonObject(parsed)) {
     throw new ToolArgsParseError(
       'TOOL_ARGS_NOT_OBJECT',
       '工具调用参数必须是 JSON object 根节点',
       raw,
     )
   }
-  return coerced
+  return parsed
 }
 
 /* -------------------------------------------------------------------------------
@@ -105,14 +104,4 @@ export function stringifyAiAgentPayload(data: unknown): string {
     return item
   })
   return text
-}
-
-/* -------------------------------------------------------------------------------
- * 四、内部辅助：值规整
- * -------------------------------------------------------------------------------
- * 将 JSON.parse 产出的 unknown 值确认为 JsonValue 记录。
- * ----------------------------------------------------------------------------- */
-
-function isJsonObject(value: JsonValue | undefined): value is JsonObject {
-  return value !== null && value !== undefined && typeof value === 'object' && !Array.isArray(value)
 }

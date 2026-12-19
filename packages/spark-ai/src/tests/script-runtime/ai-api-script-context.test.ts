@@ -460,3 +460,22 @@ it('requires the callback to belong to the supplied action arguments', async () 
   expect(result.ok).toBe(false)
   expect(apply).not.toHaveBeenCalled()
 })
+
+it('keeps native callbacks out of JSON values while validating every sibling before invocation', async () => {
+  const apply = vi.fn()
+  const run = vi.fn()
+  const invoke = (args:Record<string, unknown>, callback = true) => executeAiApiAction({
+    target:{apply}, ctx:{segments:[]}, args:testJsonParams(args),
+    action:{name:'apply',methodName:'apply',description:'Apply',takesContext:false,
+      paramsSchema:paramsSchema({run:callback ? true : {type:'number'}, value:true}, ['run'])},
+  })
+  expect((await invoke({run},false)).ok).toBe(false)
+  for (const value of [Infinity, {nested:run}, [1,undefined,2]]) {
+    const result = await invoke({run,value})
+    expect(result.ok).toBe(false)
+    expect(result.checks?.[0]?.message).toContain('$.value')
+  }
+  expect(apply).not.toHaveBeenCalled()
+  expect((await invoke({run,value:0})).ok).toBe(true)
+  expect(apply).toHaveBeenCalledExactlyOnceWith(run)
+})

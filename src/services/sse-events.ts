@@ -12,6 +12,7 @@
  * 页面配置、数据任务、通知和 lowcode Agent turn 等业务动作在各自订阅方处理。
  */
 
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import { Logger, isRecord, toErrorMessage, type ApiEnvelopeContext, type ApiEnvelopeEvent } from '@spark-appworks/spark-utils'
 import type {
   AiAgentAppSseEvent,
@@ -288,8 +289,9 @@ function parseEventContent(content: string): unknown {
   const normalized = content.trim()
   if (normalized === '') return ''
   try {
-    return JSON.parse(normalized)
-  } catch {
+    return parseJsonValue(normalized)
+  } catch (cause) {
+    if (!(cause instanceof SyntaxError)) throw cause
     return content
   }
 }

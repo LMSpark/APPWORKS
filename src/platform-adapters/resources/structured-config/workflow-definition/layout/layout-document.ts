@@ -4,6 +4,7 @@
  * 边界：文件中的节点属性和边端点不作为数据库业务真源；不读写视图或文件。
  * AI用途：从DataView当前content派生图坐标，移动后把新文本写回同一content字段。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
 /** 布局文件中节点位置或连线折点的横纵坐标。 */
 type Point=Readonly<{
@@ -26,7 +27,7 @@ type Move=Readonly<{
 /** 工作流独立布局文本的纯投影；每次从传入文本解析，不持有第二份草稿。 */
 export class WorkflowLayoutDocument{
  private static parse(text:string):{root:Record<string,unknown>;nodes:Array<Record<string,unknown>>;edges:Array<Record<string,unknown>>} {
-  const root:unknown=JSON.parse(text)
+  const root:unknown=parseJsonValue(text)
   if(!isRecord(root)||!Array.isArray(root['nodes'])||!Array.isArray(root['edges']))throw new SyntaxError('工作流布局必须包含nodes和edges数组')
   const records=(input:unknown[]):Array<Record<string,unknown>>=>{
    const ids=new Set<string>()

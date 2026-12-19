@@ -262,6 +262,16 @@ describe('bound JSON object properties',()=>{
     expect(f.view.hasEditingChanges()).toBe(false)
     expect(f.editing.value).toBe(false)
   })
+  it.each(['{"active":false,"active":true}', '9007199254740993'])('keeps rejected JSON member text %s editable in the original row',async text=>{
+    const f=await fixture('{"arg":0,"other":false}')
+    const input=f.wrapper.get<HTMLInputElement>('[data-json-property="arg"]')
+    await input.setValue(text);await flushPromises()
+    expect(input.element.value).toBe(text)
+    expect(f.wrapper.find('[role="alert"]').exists()).toBe(true)
+    expect(f.view.hasEditingChanges()).toBe(false)
+    await input.setValue('"9007199254740993"');await flushPromises()
+    expect(JSON.parse(String(f.view.getEditingRow('a')?.['json']))).toEqual({arg:'9007199254740993',other:false})
+  })
   it('retains invalid JSON text for correction without changing the bound field',async()=>{
     const f=await fixture('{"payload":{"keep":0}}',{type:'object',properties:{payload:{}}})
     const input=f.wrapper.get<HTMLTextAreaElement>('[data-json-member="payload"] textarea')

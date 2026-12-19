@@ -4,6 +4,7 @@
  * 边界：查询、草稿、权限及提交由原 DataSet 与 DataView 管理。
  * AI用途：选择分类或顺序号时核对目标节点，保存未结清时先处理原批次。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import type {CrudResult, DataRow, DataSet, DataSetSaveChangesResult, DataView} from '@spark-appworks/spark-data'
 
 const SCENE = '868E62F90DB8118C74CDC9F6BCA61157'
@@ -103,7 +104,7 @@ function applyCodeNodeRule(input:CodeNodeRulePatch):void{
   }
   const raw=editableRow(view,row)['CodeNodeDesignJson']
   let original:unknown={}
-  try{if(raw!==undefined&&raw!==null&&raw!=='')original=typeof raw==='string'?JSON.parse(raw):null}
+  try{if(raw!==undefined&&raw!==null&&raw!=='')original=typeof raw==='string'?parseJsonValue(raw):null}
   catch{throw new Error('编码节点规则JSON无效，请先纠正')}
   if(original===null||typeof original!=='object'||Array.isArray(original))throw new Error('编码节点规则必须是JSON对象')
   const checkpoint=view.createEditingCheckpoint(id,['CodeNodeDesignJson','ParameterName'])
@@ -233,7 +234,7 @@ export async function saveDataCodeDesign(dataSet: DataSet) {
       if (nodes.fieldAccess(row, 'CodeNodeDesignJson').read !== 'visible') throw new Error('编码节点规则不可读')
       const original = text(row['CodeNodeDesignJson'])
       let parsed: unknown
-      try {parsed = original ? JSON.parse(original) : {}}
+      try {parsed = original ? parseJsonValue(original) : {}}
       catch {throw new Error('编码节点规则JSON无效，请先纠正')}
       if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('编码节点规则必须是JSON对象')
       if (nodes.fieldAccess(row, 'CodeNodeDesignJson').write !== 'allowed') throw new Error('编码节点规则不可写')

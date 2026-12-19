@@ -4,6 +4,7 @@
  * 边界：实例身份固定，数据集独占，代次失效必须销毁。
  * AI用途：装配明确场景、物化绑定及刷新干净实例。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import { deepClone, isRecord, Logger } from '@spark-appworks/spark-utils'
 import { buildDataViewKey, hasDetachedCreateDrafts, parseDataViewKey, resolveDataViewKey, visitSparkNodeDataViewBindings, type DataSet, type DataView, type DataViewQueryContext } from '@spark-appworks/spark-data'
 import {inputScenario, resolveNodeInputs, type NodeInputs} from './node-inputs'
@@ -176,8 +177,10 @@ export class PageRuntime {
   /** 解析 URL 的单个 scenarioInputs JSON；场景归属由构造本次调用时校验。 */
   static parseScenarioInputs(text:string):PageScenarioInputs {
     let value:unknown
-    try { value=JSON.parse(text) } catch { throw new TypeError('scenarioInputs 必须是有效 JSON 对象') }
-    assertUniqueScenarioInputKeys(text)
+    try { value = parseJsonValue(text) } catch (cause) {
+      const repeated = cause instanceof Error && cause.message.startsWith('JSON 字段重复')
+      throw new TypeError(repeated ? 'scenarioInputs 存在重复键' : 'scenarioInputs 必须是有效 JSON 对象', {cause})
+    }
     return PageRuntime.#snapshotInputs(value)
   }
   static #snapshotInputs(value:unknown,source='scenarioInputs'):PageScenarioInputs {
@@ -485,22 +488,6 @@ function assertSourceRevision({mode,sourceRevision}:PageRuntimeSource):void {
   }
   if(mode==='published'&&(revision.startsWith('preview:')||revision==='working'||revision.startsWith('working:'))){
     throw new Error('PAGE_RUNTIME_SOURCE_CONFLICT: 发布运行不能使用预览或工作稿版本')
-  }
-}
-
-/** 仅扫描已通过 JSON.parse 的原文。整段跳过字符串值，按对象分别核对解码后的键，避免后值覆盖前值。 */
-function assertUniqueScenarioInputKeys(text:string):void {
-  const objects:Array<Set<string>>=[]
-  for (const match of text.matchAll(/[{}]|("(?:[^"\\]|\\.)*")\s*(:)?/gu)) {
-    if (match[0]==='{') objects.push(new Set())
-    else if (match[0]==='}') objects.pop()
-    else if (match[1] && match[2]) {
-      const keys=objects.at(-1)
-      const key:unknown=JSON.parse(match[1])
-      if (typeof key!=='string') throw new TypeError('scenarioInputs 键必须为字符串')
-      if (keys?.has(key)) throw new TypeError('scenarioInputs 存在重复键')
-      keys?.add(key)
-    }
   }
 }
 

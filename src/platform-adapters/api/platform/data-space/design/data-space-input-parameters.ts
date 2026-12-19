@@ -4,6 +4,7 @@
  * 边界：保留旧项与未知属性，不管理调用值、权限或持久化。
  * AI用途：复用声明编辑合同，避免页面与设计会话各自规范化。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
 
 /** 声明行的纯编辑适配；所有写入仍由绑定字段及原DataSet承接。 */
@@ -77,7 +78,7 @@ export class DataSpaceInputParameters {
   static read(value: unknown, editable = false): Array<Record<string, unknown>> {
     if (value === null || value === undefined || (typeof value === 'string' && !value.trim())) return []
     let parsed: unknown
-    try { parsed = JSON.parse(typeof value === 'string' ? value : this.json(value)) } catch {
+    try { parsed = parseJsonValue(typeof value === 'string' ? value : this.json(value)) } catch {
       throw new Error('输入参数不是有效 JSON 数据')
     }
     if (!Array.isArray(parsed)) throw new Error('输入参数必须是数组')

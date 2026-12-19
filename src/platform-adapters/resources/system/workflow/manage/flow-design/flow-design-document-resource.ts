@@ -4,6 +4,7 @@
  * 边界：保存、冲突、取消和unknown由公共文件适配器承接；不保存数据库或建立图草稿。
  * AI用途：按目标模型独立打开布局文件，冲突时沿原文件视图处理。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import {FileMutationNotDispatchedError,isDocumentMutationUnknown} from '@/platform-adapters/api/design/file-mutation-state'
 import {createFileResourceAdapterExecutor,type DataColumn,type DataSet,type DataView,type FileResourceTarget} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -61,7 +62,7 @@ export function createFlowDesignDocumentExecutor(options:Options):Parameters<Dat
   transport:{
    read:async target=>{const context=capture(target);try{const text=await options.api.readTextFile({appType:'designfile',customPath:context.customPath,fileName:context.fileName});options.assertCurrent();context.assertCurrent();return {text,revision:null}}catch(error){options.assertCurrent();context.assertCurrent();if(error instanceof LowcodeApiError&&error.code===404)return null;throw error}},
    write:async({target,text})=>{const context=capture(target);let parsed:unknown
-    try{parsed=JSON.parse(text)}catch{throw new FileMutationNotDispatchedError('流程设计文件不是JSON')}
+    try{parsed=parseJsonValue(text)}catch{throw new FileMutationNotDispatchedError('流程设计文件不是JSON')}
     if(!isRecord(parsed)||!Array.isArray(parsed['nodes'])||!Array.isArray(parsed['edges']))throw new FileMutationNotDispatchedError('流程设计文件必须包含节点和连线')
     await options.fileUpload.uploadWorkingText({appType:'designfile',customPath:context.customPath,fileName:context.fileName,text});options.assertCurrent();context.assertCurrent()},
    remove:async({target})=>{const context=capture(target);await options.api.removeFile({appType:'designfile',customPath:context.customPath,fileName:context.fileName});options.assertCurrent();context.assertCurrent()},

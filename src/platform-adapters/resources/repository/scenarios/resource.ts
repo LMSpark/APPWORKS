@@ -4,6 +4,7 @@
  * 边界：开发态场景每次查询经host client读取新鲜文本；构建态消费打包文件。状态与持久化仍由SPARK data资源适配承接。
  * AI用途：系统应用程序定义统一从本模块读取，不能直接读取配置文件或改走lowcode补救。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import {DataSet, DataViewLocalQuery, type DataRow, type DataView, type QueryParams} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {SystemScenarioResource} from '@/registries/system-scenario-registry'
@@ -21,7 +22,7 @@ export function materializeRepositoryScenarioText(scenarioId: string, text: stri
   if (!id) throw new Error('REPOSITORY_SCENARIO_ID_INVALID: 场景身份不能为空')
   if (!text.includes(REPOSITORY_SCENARIO_TOKEN)) return text
   let parsed: unknown
-  try {parsed = JSON.parse(text)} catch {return text}
+  try {parsed = parseJsonValue(text)} catch {return text}
   if (!isRecord(parsed)) return text
   const config = parsed
   if (config['scenarioId'] !== REPOSITORY_SCENARIO_TOKEN) return text

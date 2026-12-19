@@ -4,6 +4,7 @@
  * 边界：已有标识必须保留，生成时需避开已占用的标识。
  * AI用途：定位导入规则时的节点路径和标识冲突。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import { isSparkNode, normalizeSparkNode, type SparkNode } from './spark-node.js'
 import {
   SPARK_PAGE_NODE_TYPE,
@@ -78,7 +79,7 @@ export function parseSparkNodeJsonInput(json: SparkNodeTreeJsonInput | SparkNode
   }
 
   try {
-    return JSON.parse(trimmed)
+    return parseJsonValue(trimmed)
   } catch {
     throw new Error('fromJson.json must be valid JSON')
   }

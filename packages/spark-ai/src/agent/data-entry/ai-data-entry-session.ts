@@ -4,6 +4,7 @@
  * 边界：轮次命令沿同 DataSet 的 AiTurnResource/DataView 提交；确认只向原目标 DataView 暂存新增行，不保存业务数据，也不自建权限或字段真源。
  * AI用途：页面或标准组件需要创建、查询、停止并确认一批 AI 候选时，使用本会话公共合同；组件卸载只应 detach 订阅，不得销毁仍有待核验状态的 owner。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import {RequestState, bindDataSetReadonlyCommandQuery, ensureDataSetStaticInputTable, ensureDataSetResourceView,
   type DataColumn, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 
@@ -532,7 +533,7 @@ export class AiDataEntrySession {
   private parseCandidateDraft(draft: string, fields: readonly AiDataEntryField[]): readonly DataRow[] {
     if (new TextEncoder().encode(draft).byteLength > MAX_DRAFT_BYTES) throw new Error('AI候选结果超过200KB')
     let parsed: unknown
-    try { parsed = JSON.parse(draft) } catch (error) { throw new Error('AI候选结果不是有效JSON', {cause: error}) }
+    try { parsed = parseJsonValue(draft) } catch (error) { throw new Error('AI候选结果不是有效JSON', {cause: error}) }
     if (!isRecord(parsed) || Object.keys(parsed).length !== 1 || !Object.hasOwn(parsed, 'entries') || !Array.isArray(parsed['entries'])) {
       throw new Error('AI候选结果必须严格使用 {"entries":[...]} 格式')
     }

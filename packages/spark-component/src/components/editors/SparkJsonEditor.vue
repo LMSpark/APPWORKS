@@ -28,6 +28,7 @@ AI用途：需要理解 spark json editor 的实际渲染结构、slot/toolbar/�
 /**
  * @description JSON 编辑器组件，基于 CodeMirror 集成 JSON Schema 校验和树形视图，用于配置数据编辑。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import type {
   AjvValidatorOptions,
@@ -107,7 +108,7 @@ const rootStyle = computed(() => ({
 
 function toEditorContent(rawText: string): Content {
   try {
-    return { json: JSON.parse(rawText) }
+    return { json: parseJsonValue(rawText) }
   } catch {
     return { text: rawText }
   }

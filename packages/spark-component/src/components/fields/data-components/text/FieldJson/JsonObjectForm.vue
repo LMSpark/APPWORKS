@@ -64,7 +64,7 @@ AI用途：通过r-json form模式编辑配置，复用外层字段权限、草�
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, watch} from 'vue'
 import JsonDataViewChoice from './JsonDataViewChoice.vue'
-import {asJsonValue, isJsonObject, parseJsonDocument, type JsonSchemaObject, type JsonValue} from '@spark-appworks/spark-json-document'
+import {parseJsonValue, asJsonValue, isJsonObject, parseJsonDocument, type JsonSchemaObject, type JsonValue} from '@spark-appworks/spark-json-document'
 
 const props = defineProps<{
   /** 原字段或所属对象的JSON文本。 */
@@ -132,7 +132,7 @@ function choiceLabel(options: ReturnType<typeof choices>, value: unknown, fallba
   return options.find(option => option.value === value)?.label ?? fallback
 }
 async function writeJson(name: string, text: string): Promise<void> {
-  try {await write(name, JSON.parse(text))}
+  try {await write(name, parseJsonValue(text))}
   catch (cause) {if (active) errors.value.set(name, cause instanceof Error ? cause.message : String(cause))}
 }
 async function write(name: string, nextValue: unknown, isCurrentIntent: () => boolean = () => true): Promise<boolean> {

@@ -34,3 +34,8 @@ describe('SPARK filter storage owned by spark-data', () => {
     }
   })
 })
+
+it('rejects repeated operands in both editable filters and stored wire conditions', () => {
+  expect(DataViewFilter.parse('{"field":"qty","operator":"eq","value":0,"value":99}').ok).toBe(false)
+  expect(() => DataViewFilterCodec.parseStored('{"Type":"cond","Field":"Qty","Operator":"equal","Value":null,"ValueFun":{"Type":"GetConstValue","Value":1,"Value":2}}')).toThrow()
+})

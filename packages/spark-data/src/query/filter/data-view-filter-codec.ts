@@ -4,6 +4,7 @@
  * 边界：完整校验全部子项与值函数，拒绝循环和残缺条件。
  * AI用途：在 API 边界保留显式空值并转换运算符。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import { isRecord as isWireRecord } from '@spark-appworks/spark-utils'
 import { DataViewFilter } from './data-view-filter'
 import type { DataViewFilterTree, DataViewFilterValueFunction } from './data-view-filter-contract'
@@ -77,7 +78,7 @@ function decodeTree(input: unknown, context: FilterDecodeContext): unknown {
 function decodeFilter(input: unknown): DataViewFilter {
   let source = input
   if (typeof input === 'string') {
-    try { source = JSON.parse(input) } catch { throw new Error('$: 过滤定义不是有效 JSON') }
+    try { source = parseJsonValue(input) } catch { throw new Error('$: 过滤定义不是有效 JSON') }
   }
   const result = DataViewFilter.parse(decodeTree(source, { path: '$', ancestors: new Set() }))
   if (!result.ok) throw new Error(result.issues.map(item => `${item.path}: ${item.message}`).join('\n'))

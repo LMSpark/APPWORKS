@@ -4,6 +4,7 @@
  * 边界：只校验 Plan JSON、身份与引用完整性，不读取模型 rows、权限或文件。
  * AI用途：装配独立 Dataset 前，先用同一解析器确认 schemaVersion、scenarioId、views 与 dependencies。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import { FormalTableRequestConfig } from '../core/formal-table-request-config'
 import { DataViewFieldCascadeDefinition } from '../strategies/cascade/field-cascade-definition'
 import { DataViewFilter } from '../query/filter/data-view-filter'
@@ -330,7 +331,7 @@ export function parseRuntimeDataSetPlanResource(declaration: unknown, path: stri
 export function parseRuntimeDataSetPlanFile(raw: string, expectedScenarioId?: string): RuntimeDataSetPlanFile {
   if (!raw.trim()) throw new Error('RUNTIME_DATA_SET_PLAN: 文件内容为空')
   let input: unknown
-  try { input = JSON.parse(raw) } catch { throw new Error('RUNTIME_DATA_SET_PLAN: 文件不是合法 JSON') }
+  try { input = parseJsonValue(raw) } catch { throw new Error('RUNTIME_DATA_SET_PLAN: 文件不是合法 JSON') }
   const root = object(input, 'root')
   const schemaVersion = root['schemaVersion']
   if (schemaVersion !== RUNTIME_DATA_SET_PLAN_SCHEMA_VERSION && schemaVersion !== RUNTIME_DATA_SET_PLAN_RESOURCE_VERSION) {

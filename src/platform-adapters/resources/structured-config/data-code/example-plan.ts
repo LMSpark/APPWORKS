@@ -4,6 +4,7 @@
  * 边界：沿原查询核对名称、来源、节点归属、规则与结果字段权限，不改节点或保存记录。
  * AI用途：捕获输入签名和原示例，供异步返回时判断是否仍可写回。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import {RequestState,type DataRow,type DataSet,type DataView} from '@spark-appworks/spark-data'
 import type {CodeExampleInput,CodeExampleNode} from '@/platform-adapters/api'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -43,7 +44,7 @@ export function getCodeExamplePlan(dataSet:DataSet):CodeExamplePlan{
     if(!Number.isSafeInteger(number)||number<0||numbers.has(number)||!Number.isSafeInteger(type)||!codeNodeTypeLabel(dataSet,type))throw new Error('编码分段序号或类型无效')
     numbers.add(number)
     if(typeof raw!=='string')throw new Error('编码节点规则必须是JSON对象')
-    const rule:unknown=raw?JSON.parse(raw):{};if(!isRecord(rule))throw new Error('编码节点规则必须是JSON对象')
+    const rule:unknown=raw?parseJsonValue(raw):{};if(!isRecord(rule))throw new Error('编码节点规则必须是JSON对象')
     const value=isFixedCodeNode(dataSet,{NodeType:type})?{...rule,ConstString:String(read(nodes,row,'ParameterName')??'').trim()}:rule
     return {NodeNo:number,NodeType:type,CodeNodeDesignJson:JSON.stringify(value)}
   }).sort((a,b)=>a.NodeNo-b.NodeNo)

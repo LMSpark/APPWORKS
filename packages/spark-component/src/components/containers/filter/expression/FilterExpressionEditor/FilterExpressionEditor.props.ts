@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-component:components/containers/filter/expression/FilterExpressionEditor/FilterExpressionEditor.props
  * 职责：完整过滤编辑器的输入和可保留不完整状态的草稿。边界：正式树解析与校验归 DataViewFilter；AI用途：可用此入口理解编辑与应用的区别。
  */
+import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import { reactive } from 'vue'
 import { isRecord } from '@spark-appworks/spark-utils'
 import {
@@ -213,7 +214,7 @@ export class FilterExpressionEditorDraft {
     if (isUnaryDataViewFilterOperator(node.operator)) return { field: node.field, operator: node.operator }
     if (node.valueText === '') return { field: node.field, operator: node.operator }
     try {
-      const value: unknown = JSON.parse(node.valueText)
+      const value: unknown = parseJsonValue(node.valueText)
       return { field: node.field, operator: node.operator, value }
     } catch {
       issues.push({ code: 'invalid-json', path: `${path}.value`, message: '条件值不是有效 JSON' })

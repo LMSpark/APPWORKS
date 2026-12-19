@@ -38,7 +38,7 @@
 
 | WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
 | --- | --- | --- | --- | --- | --- | --- |
-| [04-02-01](#04-02-01) 运行输入与视图接收 | [FR-C01](../../docs/architecture/appworks-functional-requirements.md#fr-c01) 入口与调用身份 <a id="fr-c01"></a> | 可追 | [runtime-call.ts 18](../../packages/spark-project-model/src/page/runtime-call.ts#L18)、[runtime-page.ts 368](../../packages/spark-project-model/src/page/runtime-page.ts#L368-L415)、[application-scope.ts 53](../../src/platform-adapters/application-access/application-scope.ts#L53) | 调用代次、显式视图和入口场景参数有对应实现 | 同页双节点分别验证固定参数、缺失、空值、零、可选视图与静态零请求，销毁后拒绝旧回调 | — |
+| [04-02-01](#04-02-01) 运行输入与视图接收 | [FR-C01](../../docs/architecture/appworks-functional-requirements.md#fr-c01) 入口与调用身份 <a id="fr-c01"></a> | 可追 | [runtime-call.ts 18](../../packages/spark-project-model/src/page/runtime-call.ts#L18)、[runtime-page.ts 371](../../packages/spark-project-model/src/page/runtime-page.ts#L371-L418)、[application-scope.ts 53](../../src/platform-adapters/application-access/application-scope.ts#L53) | 调用代次、显式视图和入口场景参数有对应实现 | 同页双节点分别验证固定参数、缺失、空值、零、可选视图与静态零请求，销毁后拒绝旧回调 | — |
 | [04-02-02](#04-02-02) 页面与组件组织 | 策划补充 | 可追 | [SparkPageRenderer.vue 361](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L361)、[register-renderers.ts 247](../../packages/spark-component/src/components/register-renderers.ts#L247-L253)、[data-view-key.ts 230](../../packages/spark-data/src/core/data-view-key.ts#L230) | 页面装载使用组件登记，绑定键单独解析 | 核标准表格、表单和字段子组件只消费当前实例的命名视图，缺失与歧义必须报错 | — |
 | [04-02-03](#04-02-03) 数据查询与展示 | [NFR-02](../../docs/architecture/appworks-functional-requirements.md#nfr-02) 响应与一致性 <a id="nfr-02"></a> | 可追 | [data-view.ts 1915](../../packages/spark-data/src/data-view/data-view.ts#L1915-L1916)、[cascade-delegate.ts 97](../../packages/spark-data/src/strategies/cascade/cascade-delegate.ts#L97)、[RendererTable.vue 16](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L16) | 视图刷新、级联监听和表格行读取可追踪 | 乱序返回、分页和撤权后不得残留上次行或权限，空、无权、未完成分别显示 | — |
 
@@ -74,7 +74,7 @@
 
 2026-12-15 第 413 批（04-02-02，本地验证）。[表单脚本赋值](../../packages/spark-component/src/components/containers/data-views/RendererForm/zero-code.ts#L106)按原视图原行及字段写许可更新草稿。[拒写](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L195)覆盖同键副本及无许可行。[挂载验证](../../tests/ui/renderer/renderer-form-detail.test.ts#L1073)固定 K 时游标移到 L，改动只进入 K，切回后同视图详情可见，另一命名视图同键未变。丢弃后恢复，重查后旧固定行拒写。
 
-2026-12-14 第 390 批（本地验证）。预览、发布和正式运行在[页面装配](../../packages/spark-project-model/src/page/runtime-page.ts#L407)统一核对显式、继承和动作字段；[失效首页](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L483)在接管前释放。保留动态模型仅有系统键时的延迟判定。[JSON 数组项](../../packages/spark-data/src/tests/node-tree/row-bindings.test.ts#L78)不继承外层行字段，外层字段和显式视图仍校验。静态检查升至 v2。实服待验。
+2026-12-14 第 390 批（本地验证）。预览、发布和正式运行在[页面装配](../../packages/spark-project-model/src/page/runtime-page.ts#L410)统一核对显式、继承和动作字段；[失效首页](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L483)在接管前释放。保留动态模型仅有系统键时的延迟判定。[JSON 数组项](../../packages/spark-data/src/tests/node-tree/row-bindings.test.ts#L78)不继承外层行字段，外层字段和显式视图仍校验。静态检查升至 v2。实服待验。
 
 用两个节点打开同一页，再以 A、B 打开同一节点。核固定参数、实际绑定、字段状态和交给分派页的正式引用。
 

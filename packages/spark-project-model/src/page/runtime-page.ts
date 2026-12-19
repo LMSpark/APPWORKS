@@ -52,13 +52,13 @@ export type PageRuntimeOptions = {
   source?: PageRuntimeSource
   /** Resolves a published source atomically before tool or scenario materialization. */
   resolveSource?: () => Promise<PageRuntimeSource>
-  /** 原名称。仅在未传入 verifyLoad 时，装配后、交付前复核本次来源。 */
-  verifyLoadedSource?: () => Promise<void>
+  /** 为本次调用返回独占的场景实例。装配失败或来源复核被拒绝时由运行实例回收。 */
   loadScenario: (scenarioId: string) => Promise<DataSet>
   /** 仅对本代次独占的场景同步绑定宿主查询守卫，失败由页面调用回收。 */
   bindScenarioGuard?: (dataSet: DataSet, generation: number) => void
+  /** 已发布配置页须先确定来源和复核能力，再读取同一工具的文件。 */
   loadTool?: () => Promise<PageTool>
-  /** 整组场景装配成功后、向页面交付之前，复核本次调用的正式来源。两个名称同时传入时采用本回调。 */
+  /** 已发布配置页必填。整组场景装配后、交付前复核本次调用的正式来源。 */
   verifyLoad?: () => Promise<void>
 }
 /** 不可变调用身份快照，重载保持 instanceId，场景身份不能取默认首空间。 */
@@ -138,7 +138,7 @@ export class PageRuntime {
     if(!options.resolveSource) this.#source=PageRuntime.#snapshotSource(source,ids)
     this.#bindScenarioGuard=options.bindScenarioGuard
     this.#tool=options.tool;this.#loadScenario=options.loadScenario;this.#loadTool=options.loadTool
-    this.#resolveSource=options.resolveSource;this.#verifyLoad=options.verifyLoad ?? options.verifyLoadedSource
+    this.#resolveSource=options.resolveSource;this.#verifyLoad=options.verifyLoad
     const {viewInputs:requestedViews,nodeInputs:inputs}=options
     const direct=requestedViews===undefined ? undefined : PageRuntime.#snapshotInputs(requestedViews,'viewInputs')
     const resolved=inputs===undefined ? undefined : resolveNodeInputs(PageRuntime.#copyInput(inputs,new Set(),'nodeInputs'),ids,{shared:scenarioInputs,views:direct})
@@ -300,6 +300,9 @@ export class PageRuntime {
       const resolved=await this.#resolveSource()
       this.#assertGeneration(generation)
       this.#source=PageRuntime.#snapshotSource(resolved,this.call.scenarioIds)
+    }
+    if(this.#tool && this.#source?.mode==='published' && typeof this.#verifyLoad!=='function'){
+      throw new Error('PAGE_RUNTIME_VERIFIER_REQUIRED: 已发布配置页缺少装配后的来源复核')
     }
     if(this.#loadTool){const tool=await this.#loadTool();this.#assertGeneration(generation);if(tool!==this.tool)throw new Error('页面工具装载身份改变')}
     this.#tool?.toDefinition()

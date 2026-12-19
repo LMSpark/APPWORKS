@@ -31,7 +31,7 @@
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |
 | [03-04-03-02-01](#03-04-03-02-01) 范围与引用 | 应用模型消费工具包的蓝图种类校验。[project-blueprint-tree.ts 32](../../packages/spark-project-model/src/blueprint/project-blueprint-tree.ts#L32)、[spark-utils/index.ts 109](../../packages/spark-utils/src/index.ts#L109) | 补齐功能 | 数据包已核本地装配及原表来源，正式跨企业引用仍缺服务证据 | 按[原视图来源验证](#验收标准)复验重装前后同键隔离，再取双企业服务端原次拒绝和回读证据 |
-| [03-04-03-02-02](#03-04-03-02-02) 缺值与类型 | 基础类型守卫可用，运行输入检查属性是否存在。[spark-utils/index.ts 15](../../packages/spark-utils/src/index.ts#L15)、[runtime-page.ts 375](../../packages/spark-project-model/src/page/runtime-page.ts#L375) | 验证复用 | 已核命名视图及请求载荷，实服回读待验 | 以[节点实参对照](#验收标准)核服务接收与回读，区分缺失、空、零和 false |
+| [03-04-03-02-02](#03-04-03-02-02) 缺值与类型 | 基础类型守卫可用，运行输入检查属性是否存在。[spark-utils/index.ts 15](../../packages/spark-utils/src/index.ts#L15)、[runtime-page.ts 378](../../packages/spark-project-model/src/page/runtime-page.ts#L378) | 验证复用 | 已核命名视图及请求载荷，实服回读待验 | 以[节点实参对照](#验收标准)核服务接收与回读，区分缺失、空、零和 false |
 | [03-04-03-02-03](#03-04-03-02-03) 分项结果 | 数据包记录分项结果，动作端核保存回执。[dataset-save-journal-delegate.ts 269](../../packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts#L269)、[action-data.ts 905](../../packages/spark-component/src/page/actions/action-data.ts#L905) | 验证复用 | 数据包保留分项，页面已核[成功回执一致性](#验收标准)，实服待验 | 让数据包和页面分别处理失败、部分完成、未知和回读失败，核同一原次 |
 
 ## 验收标准

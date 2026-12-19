@@ -826,7 +826,7 @@ describe('tool and shared scenario editing owners',()=>{
    expect(runtime.destroyed).toBe(true)
   } finally {wrapper.unmount()}
  })
- it.each(['draft','generating','review'])('previews the latest file draft when it changes during scenario loading %s',async mode=>{
+ it.each(['draft','generating','review','unresolved'])('previews the latest file draft when it changes during scenario loading %s',async mode=>{
   vi.useFakeTimers()
   httpGet.mockImplementation(async(url:string)=>({content:url.startsWith('scenario:')?fixtureText(20):url.endsWith('/rule.json')?'[]':url.endsWith('/script.js')?'console.log("old")':''}))
   const state=createDevStateWithConfigPages([], '')
@@ -845,9 +845,16 @@ describe('tool and shared scenario editing owners',()=>{
     state.pageDesignAiRunning.value=true
     const reviewing=ref(true)
     const pending=vi.spyOn(state.pageAiReview,'value','get')
+    let unresolved=false
+    const files=vi.spyOn(state,'hasUnresolvedPageAiFiles').mockImplementation(pageId=>pageId==='orders-page'&&unresolved)
     try{
      view.updateEditingValue(view.getPkKey(view.currentRow!)!,'text','console.log("unreviewed")')
      state.notifyExternalDataViewChanged()
+     unresolved=mode==='review'||mode==='unresolved'
+     if(mode==='unresolved'){
+      state.pageDesignAiRunning.value=false
+      expect(state.pageAiReview.value).toHaveLength(0)
+     }
      if(mode==='review'){
       pending.mockImplementation(()=>reviewing.value?[{sourceText:'测试定义',planningText:'工单策划',description:'工单',name:'script.js',nodeId:'orders-page-node',requestId:'review',
        before:'',proposed:'return 1',validation:'未执行',available:()=>true,readDraft:()=>'',decide:vi.fn()}]:[])
@@ -857,7 +864,7 @@ describe('tool and shared scenario editing owners',()=>{
      await vi.advanceTimersByTimeAsync(600);await flushPromises()
      expect(previewLoad).toHaveBeenCalledTimes(1)
      expect(wrapper.findComponent(Renderer).exists()).toBe(false)
-    } finally {reviewing.value=false;pending.mockRestore();state.pageDesignAiRunning.value=false}
+    } finally {unresolved=false;reviewing.value=false;pending.mockRestore();files.mockRestore();state.pageDesignAiRunning.value=false}
    }
    view.updateEditingValue(view.getPkKey(view.currentRow!)!,'text','console.log("latest")')
    state.notifyExternalDataViewChanged()

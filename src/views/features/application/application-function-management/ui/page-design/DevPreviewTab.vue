@@ -284,8 +284,13 @@ const unregisterExternalSession=props.state.registerExternalDataViewSession({
     }
   },
 })
-const awaitingReview = computed(() => props.state.pageDesignAiRunning.value || props.state.pageAiReview.value.length > 0)
-const reviewMessage = '请先完成页面 AI 编辑和文件审查，再刷新预览'
+const awaitingReview = computed(() => {
+  const state = props.state
+  // 撤回待核文件可能没有可见审查项，原文件变更后须重新核对本页。
+  void state.externalDataViewRevision.value
+  return state.pageDesignAiRunning.value || state.hasUnresolvedPageAiFiles(state.activePageId.value)
+})
+const reviewMessage = '请先完成页面 AI 编辑，核对待审查或未撤回的文件，再刷新预览'
 async function refresh():Promise<void> {
   if(awaitingReview.value)return
   if(contextSuspended.value){parseError.value='工作区目标正在切换，暂不能刷新预览';return}

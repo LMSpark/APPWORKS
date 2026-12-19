@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-19 第一千二百零九批（03-05-01-02，1 批）。** main 改前 e2d72b47a1d01e20ee5e11e963ba12f5d61bc543，上批三端一致。[页面 AI 审查交接](plan-tree/03-05-01-page-production.md#03-05-01-02)核当前页未决文件阻止刷新。pnpm exec vitest run tests/app/dev/use-dev-state-page-data-history.scene-history-and-preview.test.ts -t 'previews the latest file draft' --silent=true 改前 4 项中未决项失败，改后 4 项通过。pnpm exec vitest run tests/app/dev --maxWorkers=2 --silent=true 定版 18 文件 852 项通过。沿用上批根类型基线，根类型、定向 ESLint、大小、架构、低代码、页面配置、放置、薄页和 AI 生成退出 0。未改分母，未写实服。接续 03-05-02。
+
 **2026-12-19 第一千二百零八批（03-05-01-01，1 批）。** main 改前 94260f4f5ea2b45a1dd18ac42fed1611fc837683，上批三端一致。[页面组织与隔离预览](plan-tree/03-05-01-page-production.md#03-05-01-01)核刷新发现节点不可读时的释放与恢复。pnpm exec vitest run tests/app/dev/dev-preview-tab-loop.test.ts -t '刷新发现节点' --silent=true 改前 2 项均失败，改后 2 项通过。pnpm exec vitest run tests/app/dev --maxWorkers=2 --silent=true 初验 850 过、1 失败。原用例在只读 endpoints 投影新增，改用同资源的独立命名编辑视图并保留图上拒绝断言，定向 1 项通过，同命令定版 18 文件 851 项通过。沿用上批根类型基线，根类型、定向 ESLint、大小、架构、低代码、页面配置、放置、薄页和 AI 生成退出 0。未改分母，未写实服。接续 03-05-01-02。
 
 **2026-12-19 第一千二百零七批（03-04-06-03，1 批）。** main 改前 3c7c295f5d4beccd4fb3f7e2bda558c106fc3882，上批三端一致。[验证实际使用](plan-tree/03-04-06-service-contracts.md#03-04-06-03)核保存回执与办理后刷新。pnpm exec vitest run tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts -t '列表读取标记|确认申请后原表单' --silent=true 改前 9 项中 8 项失败，修复后 9 项通过，再补结果失效对照后 11 项通过。pnpm exec vitest run tests/runtime/application/project-blueprint tests/runtime/application/enterprise-app-auth tests/runtime/application/enterprise-regist-manager tests/runtime/application/application-manager/data-menu-resource.test.ts --maxWorkers=2 --silent=true 定版 14 文件 501 项通过。沿用上批根类型基线，根类型、定向 ESLint、大小、架构、低代码、页面配置、放置、薄页和 AI 生成退出 0。未改分母，未写实服。接续 03-05-01-01。

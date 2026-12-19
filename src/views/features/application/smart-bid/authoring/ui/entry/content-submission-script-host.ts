@@ -356,11 +356,19 @@ export function createContentSubmissionScriptHost<Runtime extends Pick<PageRunti
       receipts.some((receipt,index)=>evidence.receipts[index]!==receipt))throw Error('SUBMISSION_PAGE_DEADLINE_SCOPE')
      for(const receipt of receipts)receipt.assertCurrent()
     }},selected.options)
-    const attachments=(selected.dispositions??[]).map(({binding,source})=>attachDeadlinePackageDisposition(delivery,binding,source))
-    return Object.freeze({...delivery,dispositions:Object.freeze(attachments.map(item=>item.disposition)),assertCurrent:()=>{
+    // 截止结论与后续开标处置分别取证，清单换项后不得沿用旧包的处置。
+    const inputs=(selected.dispositions??[]).map(({binding,source})=>({binding,source}))
+    const attachments=inputs.map(({binding,source})=>attachDeadlinePackageDisposition(delivery,binding,source))
+    const assertDelivery=()=>{
      delivery.assertCurrent()
      for(const item of attachments)item.assertCurrent()
-    }})
+     const latest=selected.dispositions??[]
+     if(latest.length!==inputs.length||inputs.some(({binding,source},index)=>
+      latest[index]?.binding!==binding||latest[index].source!==source))throw Error('SUBMISSION_PAGE_DEADLINE_SCOPE')
+    }
+    assertDelivery()
+    return Object.freeze({...delivery,deadlineRef:record.deadlineRef,stageId:record.stageId,
+     dispositions:Object.freeze(attachments.map(item=>item.disposition)),assertCurrent:assertDelivery})
    }
    // 两段查询共用原定位。切换对象后，旧回执不能触发候选查询或交给新对象。
    const fields=name==='content.submission.readReceipt'?['receiptRef']:['attemptRef','requestKey','requestDigest']

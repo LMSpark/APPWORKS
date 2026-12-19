@@ -70,7 +70,7 @@ it('parses strict route JSON and dispatches through the PageRuntime host command
  expect(invokeHostCommand).toHaveBeenCalledExactlyOnceWith('content.operation.dispatch',{
   operationId:'39',requestKey:'Q',prompt:'采用候选',inputs:{revisionId:'REV'},
  })
- expect(assertCurrent).toHaveBeenCalledOnce()
+ expect(assertCurrent).toHaveBeenCalledTimes(3)
  query.operationInputs='{'
  await executeActionDescriptor(descriptor('派发当前操作'),context(invokeHostCommand,query))
  expect(invokeHostCommand).toHaveBeenCalledTimes(1)

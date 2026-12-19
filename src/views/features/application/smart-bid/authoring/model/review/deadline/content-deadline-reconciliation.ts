@@ -45,7 +45,14 @@ export function attachDeadlinePackageDisposition(delivery:ReturnType<typeof reco
   !delivery.packageChecks.some(pack=>pack.attemptRef===attemptRef&&pack.packageId===objectRef&&pack.packageHash===packageHash))
   throw Error('SUBMISSION_DEADLINE_DISPOSITION_SCOPE')
  const disposition=projectSubmissionOpeningDisposition({projectId,lotId,roundId,attemptRef,objectRef},source)
- const assertCurrent=()=>{delivery.assertCurrent();binding.assertCurrent();disposition.assertCurrent()}
+ const assertCurrent=()=>{
+  delivery.assertCurrent()
+  binding.assertCurrent()
+  disposition.assertCurrent()
+  if(binding.projectId!==projectId||binding.lotId!==lotId||binding.roundId!==roundId||
+   binding.attemptRef!==attemptRef||binding.objectRef!==objectRef||binding.packageHash!==packageHash)
+   throw Error('SUBMISSION_DEADLINE_DISPOSITION_SCOPE')
+ }
  assertCurrent()
  return Object.freeze({delivery,disposition,assertCurrent})
 }

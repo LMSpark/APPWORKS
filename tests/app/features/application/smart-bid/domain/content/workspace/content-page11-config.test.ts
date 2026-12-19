@@ -82,7 +82,9 @@ it('dispatches the original-save lookup through the standard host-command action
   requestKey:'Q',requestDigest:query.saveRequestDigest,contentDigest:query.saveContentDigest,
   expectedDraftVersion:'V1',
  })
- expect(assertCurrent).toHaveBeenCalledOnce()
+ expect(assertCurrent).toHaveBeenCalledTimes(3)
+ expect(assertCurrent.mock.invocationCallOrder[1]).toBeLessThan(showAlert.mock.invocationCallOrder[0]!)
+ expect(assertCurrent.mock.invocationCallOrder[2]).toBeGreaterThan(showAlert.mock.invocationCallOrder[0]!)
  expect(showAlert).toHaveBeenCalledWith(expect.any(String),'原保存结果',{})
 })
 
@@ -183,6 +185,8 @@ it('displays the verified comparison summary for the two requested template vers
  expect(invokeHostCommand).toHaveBeenCalledExactlyOnceWith('content.authoring.compareOriginalForms',{
   templateRef:'T',previousVersion:'V0',currentVersion:'V1',
  })
- expect(assertCurrent).toHaveBeenCalledOnce()
+ expect(assertCurrent).toHaveBeenCalledTimes(3)
+ expect(assertCurrent.mock.invocationCallOrder[1]).toBeLessThan(showAlert.mock.invocationCallOrder[0]!)
+ expect(assertCurrent.mock.invocationCallOrder[2]).toBeGreaterThan(showAlert.mock.invocationCallOrder[0]!)
  expect(showAlert).toHaveBeenCalledExactlyOnceWith(summary,'换表差异',{})
 })

@@ -41,7 +41,7 @@ it('retains deadline reception while leaving nonmatching attempts and missing fi
 it('shows the deadline batch separately from pending content and retains receipt proof',async()=>{
  const time='2026-11-18T10:00:00+08:00',scope={projectId:'P',lotId:'LOT',subjectId:'ENT',channelId:'PORTAL'}
  const receiptCurrent=true
- const includeDisposition=false
+ let includeDisposition=false
  const current=()=>{}
  const receipt={...pairOriginalChannelReceipt(scope,[{...scope,eventRef:'EVENT',sourceRef:'SOURCE',kind:'RECEIVED',
   eventAt:time,knownAt:time,operationRef:'OP',objectRef:null}],[{...scope,attemptRef:'A',operationRef:'OP',objectRef:null}]),
@@ -51,6 +51,7 @@ it('shows the deadline batch separately from pending content and retains receipt
  const binding={...scope,roundId:'R',attemptRef:'A',objectRef:'PKG',packageHash,assertCurrent:current}
  const disposition={binding,source:{knownAt:later,assertCurrent:current,records:[{...binding,eventRef:'OPEN',
   issuerRef:'ISSUER',eventAt:later,knownAt:later,stage:'OPENING' as const,state:'OPEN_FAILED' as const}]}}
+ const dispositions=[disposition]
  const pageViews=contentSubmissionScenarioViews({SubmissionAttempt:'id',ChannelReceipt:'id',SubmissionReconciliation:'id',TenderOutcome:'id'})
  const ds=DataSet.fromJson({scenarioId:'S',tables:{SubmissionReconciliation:{
   modelBinding:{modelId:'M',modelName:'SubmissionReconciliation'},
@@ -68,7 +69,7 @@ it('shows the deadline batch separately from pending content and retains receipt
   generation:1,isLoaded:true,destroyed:false},{scenarioId:'S',projectId:'P',assertCurrent:current},{readDeadline:async record=>{
   expect(record).toMatchObject({scope,roundId:'R',stageId:'STAGE',input:{cutoffAt:time,knownAt:time,obligationIds:['O']}})
   return {
-   ...(includeDisposition?{dispositions:[disposition]}:{}),
+   ...(includeDisposition?{dispositions}:{}),
    receipts:{scope,receipts:[receipt],decisions:[{kind:'RECEIVED',eventRef:'EVENT',obligationId:'O',attemptRef:'A',
     knownAt:time,effectiveAt:time,ruleRef:'RULE',assertCurrent:current}],assertCurrent:current},
    options:{contents:{projectId:'P',requiredMembers:[{obligationId:'O',position:'商务册'}],
@@ -82,8 +83,8 @@ it('shows the deadline batch separately from pending content and retains receipt
  await expect(page.invoke('content.submission.readDeadline',{deadlineRef:'DL'},signal)).rejects.toThrow('SUBMISSION_DEADLINE_VIEW_REQUIRED')
  view.filterExpression=undefined
  await expect(page.invoke('content.submission.readDeadline',{deadlineRef:'OTHER'},signal)).rejects.toThrow('SUBMISSION_DEADLINE_READ_SCOPE')
- await expect(page.invoke('content.submission.readDeadline',{deadlineRef:'DL'},signal)).resolves.toMatchObject({
-  scope,roundId:'R',cutoffAt:time,knownAt:time,
+ await expect.soft(page.invoke('content.submission.readDeadline',{deadlineRef:'DL'},signal)).resolves.toMatchObject({
+  deadlineRef:'DL',stageId:'STAGE',scope,roundId:'R',cutoffAt:time,knownAt:time,
   items:[{obligationId:'O',state:'EFFECTIVE_ATTEMPT',attemptRef:'A',contentState:'PENDING'}],
  })
  const selection={deadlineRef:'DL'}
@@ -94,5 +95,21 @@ it('shows the deadline batch separately from pending content and retains receipt
  const result=await page.invoke('content.submission.readDeadline',selection,signal)
  selection.deadlineRef='NEXT'
  expect.soft(result.assertCurrent).toThrow('SUBMISSION_PAGE_DEADLINE_SCOPE')
+ selection.deadlineRef='DL'
+ includeDisposition=true
+ const attached=await page.invoke('content.submission.readDeadline',selection,signal)
+ expect(attached.assertCurrent).not.toThrow()
+ expect(attached).toMatchObject({deadlineRef:'DL',stageId:'STAGE',roundId:'R',
+  dispositions:[{objectRef:'PKG',attemptRef:'A',opening:{state:'OPEN_FAILED'}}]})
+ dispositions[0]={binding,source:{...disposition.source}}
+ expect.soft(attached.assertCurrent).toThrow('SUBMISSION_PAGE_DEADLINE_SCOPE')
+ dispositions[0]=disposition
+ const removed=await page.invoke('content.submission.readDeadline',selection,signal)
+ dispositions.pop()
+ expect.soft(removed.assertCurrent).toThrow('SUBMISSION_PAGE_DEADLINE_SCOPE')
+ dispositions.push(disposition)
+ const original=await page.invoke('content.submission.readDeadline',selection,signal)
+ binding.packageHash='b'.repeat(64)
+ expect.soft(original.assertCurrent).toThrow('SUBMISSION_DEADLINE_DISPOSITION_SCOPE')
  ds.destroy()
 })

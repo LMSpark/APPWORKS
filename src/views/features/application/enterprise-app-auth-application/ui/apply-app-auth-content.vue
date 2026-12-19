@@ -24,7 +24,7 @@ import {RendererButton, SparkPageRenderer} from '@spark-appworks/spark-component
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {isAppAuthRelationId, isAppAuthTextKey} from '@/platform-adapters/resources/system/application-authorization/authorization-identity'
-import {APP_AUTH_SCENARIOS, createAppAuthListScope, commitAppAuthRecord, captureAppAuthReceipt, type PendingAppAuthReceipt,
+import {APP_AUTH_SCENARIOS, createAppAuthListScope, refreshAppAuthView, commitAppAuthRecord, captureAppAuthReceipt, type PendingAppAuthReceipt,
   type ConfirmedAppAuthSubmission} from '../model/enterprise-app-auth-application-model'
 import AppAuthSubmissionResult from './app-auth-submission-result.vue'
 import rule from './apply-tool/rule.json?raw'
@@ -113,11 +113,11 @@ function publishedApplicationId(view: DataView, row: DataRow): string | undefine
 function canApply(row: unknown): boolean {
   const view = published.value
   return Boolean(view && isDataRow(row) && publishedApplicationId(view, toRaw(row)) && !unconfirmed()
-    && auths.value?.addActionState() === 'enabled')
+    && failedFormRefresh?.view !== auths.value && auths.value?.addActionState() === 'enabled')
 }
 async function open(row: unknown): Promise<void> {
   const runtime = session.runtime, source = published.value, view = auths.value
-  if (!runtime || !source || !view || !isDataRow(row) || busy.value || applyId.value !== undefined) return
+  if (!runtime || !source || !view || failedFormRefresh?.view === view || !isDataRow(row) || busy.value || applyId.value !== undefined) return
   busy.value = true
   error.value = ''
   applyError.value = ''
@@ -261,14 +261,15 @@ async function verifyOriginalReceipt(): Promise<void> {
 async function refreshConfirmedForm(view: DataView, authenticationIsCurrent: () => boolean): Promise<boolean> {
   const runtime = session.runtime
   if (!runtime || auths.value !== view || !session.isCurrent(runtime) || !authenticationIsCurrent()) return false
-  const readback = await view.requestRefresh({defer: false})
+  const failure = await refreshAppAuthView(view)
   if (!session.isCurrent(runtime) || auths.value !== view || !authenticationIsCurrent()) return false
-  if (readback.refreshStatus === 'read') {
+  if (failure === undefined) {
     if (failedFormRefresh?.view === view) error.value = ''
     failedFormRefresh = undefined
   } else {
     failedFormRefresh = {view, authenticationIsCurrent}
-    error.value = `申请已提交，申请表单刷新失败：${readback.message ?? '读取未完成'}。请重新打开页面后继续`
+    error.value = `申请已提交，申请表单刷新失败：${failure}。请重新打开页面后继续`
+    return false
   }
   return true
 }

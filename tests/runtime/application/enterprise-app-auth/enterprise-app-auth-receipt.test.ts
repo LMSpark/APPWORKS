@@ -275,3 +275,52 @@ function projectVerification(
   vi.spyOn(ds, 'saveJournal', 'get').mockReturnValue(current)
   return result
 }
+
+it.each([operations[1], operations[2], {...operations[2], submit: '通过'}])(
+  '已收到 $submit 回执时列表读取标记与失败结论冲突仍暂停操作', async operation => {
+    const {runtime, wrapper} = await open(operation.page, operation.scope)
+    if (operation.start) await click(operation.start)
+    const list = runtime().resolveView(`${operation.scope}@enterprise_app_auth@default`)
+    if (!list) throw Error('缺少办理列表')
+    vi.spyOn(list, 'requestRefresh').mockResolvedValueOnce({success: false, refreshStatus: 'read', message: '读取失败'})
+    await click(operation.submit)
+    expect(wrapper.find('.app-auth-submission-result').exists()).toBe(true)
+    expect(document.body.textContent).toContain('保存已确认，列表刷新失败')
+    const label = operation.scope === REVIEW ? '审核' : '重新申请'
+    expect(buttons(label).filter(button => !button.disabled)).toHaveLength(0)
+    expect(await list.requestRefresh({defer: false})).toMatchObject({success: true, refreshStatus: 'read'})
+    await settle()
+    expect(document.body.textContent).not.toContain('列表刷新失败')
+    expect(http.saves).toHaveLength(1)
+  })
+
+it.each(['conflict', 'throw', 'deferred', 'stale'].flatMap(mode => [false, true].map(embedded => ({mode, embedded}))))(
+  '确认申请后原表单 $mode 不开放旧新增，内嵌=$embedded', async ({mode, embedded}) => {
+    const {runtime, observed, wrapper} = await open(embedded ? MyPage : ApplyPage, MY)
+    if (embedded) await click('申请应用授权')
+    const child = embedded ? [...observed].find(page => page !== runtime()) : runtime()
+    const form = child?.resolveView(`${APPLY}@enterprise_app_auth@default`)
+    if (!form) throw Error('缺少申请表单')
+    await click('申请')
+    const refresh = vi.spyOn(form, 'requestRefresh')
+    if (mode === 'throw') refresh.mockRejectedValueOnce(Error('刷新中断'))
+    else if (mode === 'stale') refresh.mockImplementationOnce(async () => {
+      vi.spyOn(form, 'captureReadResult').mockReturnValueOnce(() => {throw Error('结果失效')})
+      return {success: true, refreshStatus: 'read'}
+    })
+    else refresh.mockResolvedValueOnce({success: mode === 'deferred', refreshStatus: mode === 'deferred' ? 'deferred' : 'read'})
+    await click('提交申请')
+    expect(http.saves).toHaveLength(1)
+    expect(form.hasUnconfirmedSave).toBe(false)
+    expect(wrapper.find('.app-auth-submission-result').exists()).toBe(true)
+    expect(refresh).toHaveBeenCalledExactlyOnceWith({defer: false})
+    if (embedded) {
+      await click('申请应用授权')
+      expect(refresh).toHaveBeenCalledTimes(2)
+      expect(buttons('申请').some(button => !button.disabled)).toBe(true)
+    } else {
+      expect(document.body.textContent).toContain('申请已提交，申请表单刷新失败')
+      expect(buttons('申请').filter(button => !button.disabled)).toHaveLength(0)
+    }
+    expect(http.saves).toHaveLength(1)
+  })

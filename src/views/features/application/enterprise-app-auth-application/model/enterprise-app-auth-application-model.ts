@@ -244,12 +244,18 @@ export function captureAppAuthReceipt<T>(view: DataView, id: string | number, ta
 
 /** 列表刷新只更新展示，失败时保留原提交结论，不重发业务操作。 */
 export async function refreshAppAuthList(view: DataView, status: string): Promise<string> {
-  const failure = (message: string) => `${status}，列表刷新失败，请先刷新再办理：${message}`
+  const failure = await refreshAppAuthView(view)
+  return failure === undefined ? '' : `${status}，列表刷新失败，请先刷新再办理：${failure}`
+}
+
+/** 仅本次成功读取且当前结果仍可消费时恢复办理。刷新异常不能改变此前收到的提交回执。 */
+export async function refreshAppAuthView(view: DataView): Promise<string | undefined> {
   try {
     const result = await view.requestRefresh({defer: false})
-    if (result.refreshStatus !== 'read') return failure(result.message ?? '读取未完成')
-    return ''
+    if (result.success !== true || result.refreshStatus !== 'read') return result.message?.trim() ?? '读取未完成'
+    view.captureReadResult()()
+    return undefined
   } catch (cause) {
-    return failure(cause instanceof Error ? cause.message : String(cause))
+    return (cause instanceof Error ? cause.message : String(cause)).trim() || '读取未完成'
   }
 }

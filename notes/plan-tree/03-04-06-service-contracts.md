@@ -36,6 +36,8 @@
 
 参与的数据交接见[认证前入口与人员会话](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-02)、[平台管理应用绑定租户](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-03)、[企业发现及使用应用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-06)、[数据、文件与命令的原次结果](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-23)。
 
+2026-12-19 第 1207 批（03-04-06-03，本地）。[办理后刷新](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L252)须同时核实成功、实际读取及原查询结果仍可消费。取消、通过和拒绝均保留已确认回执，失败后等待原列表有效重读。[申请表单](../../src/views/features/application/enterprise-app-auth-application/ui/apply-app-auth-content.vue#L261)保留原视图的重读入口，失败时暂停新增并停止后续目录刷新。[列表对照](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L280)核失败结论与读取标记相互冲突。[申请对照](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L298)覆盖独立和内嵌页面的冲突、抛错、延期及读取失效，内嵌重开只重读原视图。均只写一次。正式双方仍须按原键核对服务决定与拒绝理由可见范围。
+
 ## 验收标准
 
 2026-12-17 第 837 批（03-04-06-03，本地）。[申请方详情](../../src/views/features/application/enterprise-app-auth-application/ui/my-app-auth-request-page.vue#L312)仅在已核对的本次读取期间展示决定及入口。重新查询或当前行变化时撤下原详情和进入按钮，提示关闭后重新查询。[同键重开](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-handoff.test.ts#L160)分别从已生效改为已撤销和待审批，刷新后不保留旧入口，重新打开显示新状态，全程零写入。[双方交接](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-handoff.test.ts#L8)另验同企同应用两笔决定按原键逆序重开。夹具未证明实服撤销强制、并发裁决和跨模型键映射。

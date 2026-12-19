@@ -1,6 +1,7 @@
 import {expect, it, vi} from 'vitest'
 import {open, http, MyPage, ApplyPage, ReviewPage} from './enterprise-app-auth-pages.fixture'
-import {APPLY, MY, REVIEW, buttons, click, settle} from './enterprise-app-auth.fixture'
+import {APPLY, MY, REVIEW, buttons, click, session, settle} from './enterprise-app-auth.fixture'
+import type {DataSet, DataSetSaveJournalView} from '@spark-appworks/spark-data'
 
 const operations = [
   {page: ApplyPage, scope: MY, scenario: APPLY, viewId: 'default', start: '申请', submit: '提交申请', verify: '核验原申请'},
@@ -62,9 +63,9 @@ it.each([...cases, {...operations[1], ...outcomes[3], failRefresh: true, message
     if (!view || !dataSet || !view.hasUnconfirmedSave) throw Error('原提交未保留待核回执')
     const journal = dataSet.saveJournal
     vi.spyOn(dataSet, 'verifySaveJournalAndRead').mockImplementationOnce(async () => {
-      if (operation.journalReleased) vi.spyOn(dataSet, 'saveJournal', 'get').mockReturnValue({...journal, batchId: null, views: []})
+      const settled = projectVerification(dataSet, journal.views.map(item => ({...item, state: 'not-applied'})), operation.journalReleased)
       return {
-        journal: {...journal, views: journal.views.map(item => ({...item, state: 'not-applied' as const}))},
+        journal: settled,
         settlement: 'not-applied', draftCleanup: operation.draftCleanup, journalReleased: operation.journalReleased, readbacks: [],
       }
     })
@@ -120,9 +121,9 @@ it.each(['batch', 'duplicate', 'settlement', 'replaced', 'no-count', 'other-view
   const reads = http.reads.length
   const verify = vi.spyOn(ds, 'verifySaveJournalAndRead').mockImplementationOnce(async () => {
     await Promise.resolve()
-    if (mode === 'replaced') vi.spyOn(ds, 'saveJournal', 'get').mockReturnValue({...journal, batchId: 'later'})
+    const settled = projectVerification(ds, applied, mode === 'replaced' ? 'replaced' : false)
     return {
-      journal: {...journal, batchId: mode === 'batch' ? 'other' : journal.batchId,
+      journal: {...settled, batchId: mode === 'batch' ? 'other' : journal.batchId,
         views: mode === 'duplicate' ? [...applied, ...applied] : applied},
       settlement: mode === 'settlement' ? 'unknown' : mode === 'conflicting-receipt' ? 'not-applied' : 'confirmed',
       confirmedViewResults: [{tableName: view.tableName, viewId: mode === 'other-view' ? 'other' : view.viewId,
@@ -145,7 +146,7 @@ it.each(['batch', 'duplicate', 'settlement', 'replaced', 'no-count', 'other-view
   }
 })
 
-it.each(['foreign', 'duplicate', 'invalid', 'missing', 'original'])('申请原次查证只接受对应的新增键映射 %s', async mode => {
+it.each(['foreign', 'duplicate', 'invalid', 'empty', 'missing', 'original'])('申请原次查证只接受对应的新增键映射 %s', async mode => {
   const {runtime, wrapper} = await open(ApplyPage, MY)
   await click('申请')
   http.failAfterWrite = true
@@ -159,13 +160,13 @@ it.each(['foreign', 'duplicate', 'invalid', 'missing', 'original'])('申请原�
   if (id === undefined) throw Error('缺少原提交键')
   const identity = {submittedId: mode === 'foreign' ? 'another-request' : id, savedId: mode === 'invalid' ? ' A1 ' : 'A1'}
   const reads = http.reads.length
-  vi.spyOn(ds, 'verifySaveJournalAndRead').mockResolvedValueOnce({
-    journal: {...journal, views: journal.views.map(item => ({...item, state: 'applied', confirmedCount: 1}))},
+  vi.spyOn(ds, 'verifySaveJournalAndRead').mockImplementationOnce(async () => ({
+    journal: projectVerification(ds, journal.views.map(item => ({...item, state: 'applied', confirmedCount: 1}))),
     settlement: 'confirmed', draftCleanup: 'untouched', journalReleased: false, readbacks: [],
     confirmedViewResults: [{tableName: view.tableName, viewId: view.viewId, createdCount: 1, savedCount: 0,
       deletedCount: 0, failedCount: 0, failedIds: [], failedErrors: {}, appliedEditingRows: 0, failedEditingRows: 0,
-      ...(mode === 'missing' ? {} : {createdIdentities: mode === 'duplicate' ? [identity, identity] : [identity]})}],
-  })
+      ...(mode === 'missing' ? {} : {createdIdentities: mode === 'empty' ? [] : mode === 'duplicate' ? [identity, identity] : [identity]})}],
+  }))
   await click('核验原申请')
   expect(http.saves).toHaveLength(1)
   if (mode === 'original' || mode === 'missing') {
@@ -206,3 +207,71 @@ it.each(operations)('同笔 $submit 状态码互相矛盾时只核验原提交',
   expect(http.saves).toHaveLength(1)
   expect(wrapper.find('.app-auth-submission-result').exists()).toBe(false)
 })
+
+const conflicts = ['before-owner', 'before-state', 'live-row', 'live-state', 'result-owner', 'phase-row', 'released', 'edited', 'tenant-switch'] as const
+it.each(operations.flatMap(operation => conflicts.map(conflict => ({...operation, conflict}))))(
+  '同批次 $submit 核验不接纳 $conflict', async operation => {
+    const {runtime, wrapper} = await open(operation.page, operation.scope)
+    if (operation.start) await click(operation.start)
+    http.failAfterWrite = true
+    await click(operation.submit)
+    http.failAfterWrite = false
+    const view = runtime().resolveView(`${operation.scenario}@enterprise_app_auth@${operation.viewId}`)
+    const ds = view?.dataSet
+    if (!view || !ds || !view.hasUnconfirmedSave) throw Error('缺原提交')
+    const journal = ds.saveJournal
+    const original = journal.views[0]!
+    const key = original.ids[0]!
+    const reads = http.reads.length
+    const mode = operation.conflict
+    const live = vi.spyOn(ds, 'saveJournal', 'get')
+    const projection = (item: DataSetSaveJournalView) => ({
+      ...journal, views: [item], phases: journal.phases.map(phase => ({...phase, views: [item]})),
+    })
+    if (mode === 'before-owner') live.mockReturnValue(projection({...original, owner: 'file'}))
+    if (mode === 'before-state') live.mockReturnValue(projection({...original, state: 'pending'}))
+    const verify = vi.spyOn(ds, 'verifySaveJournalAndRead').mockImplementationOnce(async () => {
+      await Promise.resolve()
+      const applied = {...original, state: 'applied' as const, confirmedCount: 1, completed: true}
+      if (mode === 'tenant-switch') session.enterprise.id = session.identity.enterpriseId = 'ANOTHER-ENTERPRISE'
+      const settled = projection(applied)
+      if (mode === 'live-row') live.mockReturnValue(projection({...applied, ids: ['OTHER']}))
+      else if (mode !== 'live-state') live.mockReturnValue(settled)
+      const creating = operation.scenario === APPLY
+      return {
+        journal: {...settled, views: mode === 'result-owner' ? [{...applied, owner: 'command'}] : [applied],
+          phases: mode === 'phase-row' ? journal.phases.map(phase => ({...phase, views: [{...applied, ids: ['OTHER']}]})) : settled.phases},
+        settlement: 'confirmed', draftCleanup: 'untouched', journalReleased: mode === 'released', readbacks: [],
+        confirmedViewResults: [{tableName: view.tableName, viewId: view.viewId, createdCount: creating ? 1 : 0,
+          savedCount: creating ? 0 : 1, deletedCount: 0, failedCount: 0, failedIds: [], failedErrors: {},
+          appliedEditingRows: mode === 'edited' ? 1 : 0, failedEditingRows: 0,
+          createdIdentities: creating ? [{submittedId: key, savedId: 'A1'}] : []}],
+      }
+    })
+    const button = buttons(operation.verify)[0]!
+    button.click()
+    if (mode === 'tenant-switch') button.click()
+    await settle()
+    expect(verify).toHaveBeenCalledTimes(mode.startsWith('before-') ? 0 : 1)
+    expect(http.saves).toHaveLength(1)
+    expect(wrapper.find('.app-auth-submission-result').exists()).toBe(false)
+    expect(http.reads).toHaveLength(reads)
+    if (mode !== 'tenant-switch') {
+      expect(document.body.textContent).toContain('原授权提交范围已变化')
+      expect(buttons(operation.verify)).toHaveLength(1)
+    }
+  })
+
+/** 同步核验返回值和 DataSet 当前投影，明确释放时清空批次及阶段。 */
+function projectVerification(
+  ds: DataSet,
+  views: readonly DataSetSaveJournalView[],
+  disposition: boolean | 'replaced' = false,
+) {
+  const journal = ds.saveJournal
+  const result = {...journal, views, phases: journal.phases.map(phase => ({...phase, views}))}
+  const current = disposition === 'replaced' ? {...result, batchId: 'later'}
+    : disposition ? {...result, batchId: null, views: [], phases: []} : result
+  vi.spyOn(ds, 'saveJournal', 'get').mockReturnValue(current)
+  return result
+}

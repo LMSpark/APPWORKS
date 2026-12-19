@@ -5,7 +5,7 @@
  * AI用途：按原申请键和发起企业回读，同一用户切换企业后必须终止原操作。
  */
 import type {PageServiceCapability} from '@spark-appworks/spark-component'
-import type {DataSetSaveChangesResult, DataSetSaveChangesViewResult, DataView} from '@spark-appworks/spark-data'
+import type {DataSetSaveChangesResult, DataSetSaveChangesViewResult, DataSetSaveJournal, DataSetSaveJournalView, DataView} from '@spark-appworks/spark-data'
 import {withQueryView} from '@spark-appworks/spark-data'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {requireCurrentEnterpriseId} from '@/platform-adapters/tenant/enterprise-identity'
@@ -180,36 +180,51 @@ export type PendingAppAuthReceipt<T> = Readonly<{
 export function captureAppAuthReceipt<T>(view: DataView, id: string | number, target: T): PendingAppAuthReceipt<T> {
   const dataSet = view.dataSet
   const readJournal = () => dataSet?.saveJournal
-  const batchId = readJournal()?.batchId
+  const captured = readJournal()
+  const batchId = captured?.batchId
+  const scenario = dataSet?.scenarioId
   const {tableName, viewId} = view
-  const matches = (item: Readonly<{tableName: string; viewId: string; ids: ReadonlyArray<string | number>}>) =>
-    item.tableName === tableName && item.viewId === viewId && item.ids.length === 1 && item.ids[0] === id
+  const matches = (item: DataSetSaveJournalView) => item.owner === 'database' && item.resourceType === 'database-table'
+    && item.tableName === tableName && item.viewId === viewId && item.ids.length === 1 && item.ids[0] === id
+  // 单笔授权只派发一个数据库阶段。阶段和汇总均须指向原行，不凭批次号接纳替换后的目标。
+  function originalRecord(journal: DataSetSaveJournal | undefined) {
+    if (!journal || journal.batchId !== batchId || journal.views.length !== 1 || journal.phases.length !== 1) return
+    const record = journal.views[0], phase = journal.phases[0]
+    const detail = phase?.views[0]
+    if (!record || !detail || phase.views.length !== 1 || !matches(record) || !matches(detail)
+      || record.state !== detail.state || record.confirmedCount !== detail.confirmedCount) return
+    return record
+  }
   const originalView = () => dataSet && !dataSet.destroyed && !view.destroyed && view.dataSet === dataSet
-    && dataSet.getView(tableName, viewId) === view
+    && dataSet.scenarioId === scenario && dataSet.getView(tableName, viewId) === view
   const changed = '原授权提交范围已变化，请核对原提交，不要重复操作'
   async function verify(current: DataView): Promise<AppAuthReceiptVerification> {
     const journal = readJournal()
     if (!dataSet || !batchId || current !== view || !originalView()
-      || journal?.batchId !== batchId || journal.views.length !== 1 || !journal.views.some(matches)
+      || originalRecord(captured)?.state !== 'unknown' || originalRecord(journal)?.state !== 'unknown'
       || !view.hasUnconfirmedSaveFor([id])) throw Error(changed)
     const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: [view], readbackViews: [],
       requireOriginalReceipt: true, discardNotApplied: true})
     // 明确未应用且保留新草稿时允许原日志已释放，但不能接纳另一批次。
-    const liveBatch = readJournal()?.batchId
-    const released = result.journalReleased && result.settlement === 'not-applied' && liveBatch === null
-    const [record] = result.journal.views
-    if (!originalView() || (!released && liveBatch !== batchId) || result.journal.batchId !== batchId
-      || result.journal.views.length !== 1 || !record || !matches(record)
+    const live = readJournal()
+    const currentRecord = originalRecord(live)
+    const record = originalRecord(result.journal)
+    const released = result.journalReleased && result.settlement === 'not-applied' && result.draftCleanup === 'retained'
+      && live?.batchId === null && live.views.length === 0 && live.phases.length === 0
+    if (!originalView() || !record || result.journalReleased !== released
+      || (!released && (currentRecord?.state !== record.state || currentRecord.confirmedCount !== record.confirmedCount))
       || result.settlement !== (record.state === 'applied' ? 'confirmed' : record.state)) throw Error(changed)
     if (record.state === 'applied') {
       const receipts = result.confirmedViewResults ?? []
       const [receipt] = receipts
+      const mapping = receipt?.createdIdentities?.[0]
       const creating = dataSet.scenarioId === APP_AUTH_SCENARIOS.apply
       if (record.confirmedCount !== 1 || receipts.length > 1 || receipt && (receipt.tableName !== tableName
-        || receipt.viewId !== viewId || receipt.failedCount !== 0 || receipt.failedEditingRows !== 0
+        || receipt.viewId !== viewId || receipt.appliedEditingRows !== 0 || receipt.failedCount !== 0 || receipt.failedEditingRows !== 0
         || receipt.failedIds.length !== 0 || Object.keys(receipt.failedErrors).length !== 0
-        || (receipt.createdIdentities?.length && (!creating || receipt.createdIdentities.length !== 1
-          || receipt.createdIdentities[0]?.submittedId !== id || !isAppAuthRelationId(receipt.createdIdentities[0].savedId)))
+        || (receipt.createdIdentities !== undefined && (!Array.isArray(receipt.createdIdentities)
+          || receipt.createdIdentities.length !== receipt.createdCount
+          || creating && (mapping?.submittedId !== id || !isAppAuthRelationId(mapping.savedId))))
         || receipt.deletedCount !== 0 || receipt.createdCount !== (creating ? 1 : 0)
         || receipt.savedCount !== (creating ? 0 : 1))) throw Error(changed)
       return receipt ? {state: 'applied', id, receipt} : {state: 'applied', id}

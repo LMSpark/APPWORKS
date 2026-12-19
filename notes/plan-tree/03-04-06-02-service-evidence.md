@@ -42,9 +42,11 @@
 
 2026-12-19 第 1205 批（03-04-06-02-03，本地）。[单记录执行](../../packages/spark-data/src/strategies/dataset/dataset-save-execution-delegate.ts#L78)要求成功标志为布尔真。[分项对账](../../packages/spark-data/src/dataset/dataset-save-journal-support.ts#L100)要求失败计数为零，编辑应用量为零或一且与批次一致。未提供新增映射时不补猜主键。提供映射时须与新增数量一致，原提交键唯一匹配且正式键为非空白字符串或有限数字。[更新](../../packages/spark-data/src/tests/crud/validation/single-record-receipt.test.ts#L4)和[新增](../../tests/runtime/data-space/formal-owner/data-space-new-row-input.test.ts#L298)夹具在原执行后注入矛盾回执。原键和合法改键均可签收。拒绝签收不撤销原操作，也不自动重发。服务端并发决定和重复请求裁决仍待核。
 
+2026-12-19 第 1206 批（03-04-06-02-04，本地）。[原操作捕获](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L190)固定原场景、视图实例、数据库来源和行键。申请、取消及审核只核验原未知批次。阶段和汇总须同源同键。[返回后](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L209)再对当前日志与查证结果的状态和确认数量。仅明确未生效且保留草稿、原日志确已清空时允许释放。核验不能带入新的编辑行。[空映射与缺省](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L149)分别验矛盾和无法精确回读。[三入口对照](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L212)拒绝同批次换行、换来源、错阶段和虚报释放。双击核验只查一次，切企业后不消费迟到结果。服务方仍须证明原次查询、独立登录与跨模型键映射。
+
 ## 验收标准
 
-2026-12-17 第 836 批（03-04-06-02-04，本地）。[申请核验](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L211)区分未提供新增键映射与映射矛盾。[五例对照](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L148)中，提交键不符、重复映射或关系键含首尾空白时，不展示成功卡、不发起回读，保留原申请核验入口。已确认新增但未提供映射时提示缺少关系键。唯一有效映射只按返回的正式键查询一次。五例均只提交一次。夹具模拟原次查询结果，服务方仍须提供正式请求键、终态及跨模型关系键映射。
+2026-12-17 第 836 批（03-04-06-02-04，本地）。[申请核验](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L226)区分未提供新增键映射与映射矛盾。[五例对照](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L149)中，提交键不符、重复映射或关系键含首尾空白时，不展示成功卡、不发起回读，保留原申请核验入口。已确认新增但未提供映射时提示缺少关系键。唯一有效映射只按返回的正式键查询一次。五例均只提交一次。夹具模拟原次查询结果，服务方仍须提供正式请求键、终态及跨模型关系键映射。
 
 2026-12-17 第 835 批（03-04-06-02-03，本地）。[单记录提交](../../packages/spark-data/src/strategies/dataset/dataset-save-execution-delegate.ts#L67)派发前捕获原操作，回执必须与该操作及唯一视图一致，批次和分项的增改删计数必须相符。失败视图、失败行或错误明细与成功结论冲突时拒绝确认。若有新增键映射，须唯一并对应原新增键。[六个矛盾反例和正常对照](../../packages/spark-data/src/tests/crud/validation/single-record-receipt.test.ts#L4)在执行方已保存后检查结果，均只派发一次。回执不一致不能推断原写入未发生。服务端原子竞争及重复请求裁决仍待独立证明。
 
@@ -52,7 +54,7 @@
 
 2026-12-17 第 833 批（03-04-06-02-01，本地）。[正式选择](../../src/platform-adapters/api/platform/lowcode-platform-api.ts#L637)读取应用和导航根后，须等宿主复核完毕，再检查本次选择与登录是否仍有效。[异步复核四例](../../src/platform-adapters/api/platform/lowcode-platform-api.test.ts#L1449)在等待期间分别换企业、换登录人、返回目录及同登录续期。前三者均拒绝旧选择且不保存，返回目录的新凭据仍有效。仅续期时保存一次，应用与导航根一致。夹具未证明实服个人入口或委派范围。
 
-第 637 批（03-04-06-02-04，本地）。[原次核验](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L180)返回后重新核对当前日志、原批次、原视图及唯一对象分项。[审核八例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L107)覆盖换批、重复、结论冲突、日志替换、零确认、错视图、错动作及原次成功。明确未生效且日志已释放时保留后续草稿。夹具模拟查证结果，服务方仍须提供按原提交键核验及独立回读证据。
+第 637 批（03-04-06-02-04，本地）。[原次核验](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L180)返回后重新核对当前日志、原批次、原视图及唯一对象分项。[审核八例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L108)覆盖换批、重复、结论冲突、日志替换、零确认、错视图、错动作及原次成功。明确未生效且日志已释放时保留后续草稿。夹具模拟查证结果，服务方仍须提供按原提交键核验及独立回读证据。
 
 第 636 批（03-04-06-02-03，本地）。[两个审核页面](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-dispatch.test.ts#L48)使用同一办理人、两个独立执行方和同一申请 R1。第一方连续点击两次，提交送达后暂停，第二方作相反决定。夹具确认第二笔并明确拒绝第一笔，双向互换通过与拒绝。每页仅调用一次保存，只有第二方显示回执，同企业同应用的 R2 未变。[失败方](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-review.ts#L218)在原查询失效后停用决定按钮，关闭重读时 R1 已退出待审。结果未知仍按原键核验。[批量输入](../../backend-api-contracts/common.ts#L563)未证明服务端条件裁决。服务方仍须用两个独立会话、同一预期版本及不同请求键复验竞争和重复请求，并分别按原键回读每笔决定。
 

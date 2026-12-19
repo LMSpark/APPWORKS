@@ -137,11 +137,22 @@ function writeTemplate(args) {
   console.log(JSON.stringify(group ? {[group]:templates[group]} : templates,null,2));
 }
 
-function compareRecords(args) {
+async function compareRecords(args) {
   const [,input,root] = args;
   assert(input && args.length <= 3);
+  // 主仓可能仍链接到旧包。先核实解析能力，再读取材料，不让旧包按最后一个同名值判定授权。
+  let parse;
+  try {
+    const {parseJsonDocument} = await import('@spark-appworks/spark-json-document');
+    assert.throws(()=>parseJsonDocument('{"allowed":false,"allowed":true}'), /JSON 字段重复/u);
+    parse = parseJsonDocument;
+  } catch {
+    console.error('请先在主仓运行 pnpm run build:packages，更新 JSON 文档包后再核对材料。');
+    process.exitCode = 1;
+    return;
+  }
   const raw = readFileSync(input === '-' ? 0 : input,'utf8').replace(/^\uFEFF/u,'');
-  const results = checkObservations(JSON.parse(raw), revision=>trustedBuild(root,revision));
+  const results = checkObservations(parse(raw), revision=>trustedBuild(root,revision));
   console.log(JSON.stringify({scope:'仅比对已送材料。来源、完整性、实际部署、授权和执行须另行核实',results},null,2));
   if (results.some(r=>r.status === 'blocked')) process.exitCode = 1;
   else if (results.some(r=>r.status === 'incomplete') || !results.some(r=>r.status === 'consistent')) process.exitCode = 2;
@@ -151,14 +162,18 @@ const args = process.argv.slice(2);
 const [action,revision,mode] = args;
 try {
   if (action === '--template') writeTemplate(args);
-  else if (action === '--observations') compareRecords(args);
+  else if (action === '--observations') await compareRecords(args);
   else {
     assert(args.length <= 3, '用法：产物目录 完整产品提交 [--full | --self-test]');
     verifyBuild({packageRoot:action,revision,mode});
   }
 } catch (error) {
   // 脱敏材料不得原样回显，尤其是语法错误附近的片段、路径和自定义字段。
-  if (action === '--observations') console.error('无法核对，请提供可读的 UTF-8 脱敏 JSON 文件或标准输入 -，按模板分组。');
+  if (action === '--observations') {
+    const duplicate = /^JSON 字段重复，字符偏移 (\d+)$/u.exec(error.message);
+    console.error(duplicate ? '材料字段重复，字符偏移 '+duplicate[1]+'。请先向来源方核对原件。'
+      : '无法核对，请提供可读的 UTF-8 脱敏 JSON 文件或标准输入 -，按模板分组。');
+  }
   else if (action === '--template') console.error('用法：--template [defaultApplication | workOrder | deployment [可信产物目录 完整产品提交]]，请先检查整包。');
   else console.error(error.message);
   process.exitCode = 1;

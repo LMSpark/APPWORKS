@@ -135,3 +135,21 @@ it('rejects native dates and maps before they can replace a stored member with a
   expect(() => normalizeJsonDocument({policy:[new Date(0)]})).toThrow('$.policy[0]')
   expect(() => normalizeJsonDocument({policy:new Map()})).toThrow('$.policy')
 })
+
+it.each([
+  '{"active":false,"active":true}',
+  '[{"limits":{"":0,"":0}}]',
+  '{"old":[{"id":1}],"\\u006fld"\n :null}',
+  '{"\\uD83D\\uDE00":false,"😀":true}',
+  '{"a\\"b":null,"a\\u0022b":0}',
+])('refuses duplicate fields at their second source position in %s', text => {
+  const offset = text.lastIndexOf(',"') + 1
+  for (const parse of [parseJsonDocument,parseJsonValue]) {
+    expect(() => parse(text)).toThrow(`字段重复，字符偏移 ${offset}`)
+  }
+})
+
+it('scopes names to one object and ignores punctuation and field-like content in strings', () => {
+  const original = {id:0,items:[{id:1},{id:2}],note:'} "id": "id": {',Id:3,'a\\b':4}
+  expect(parseJsonDocument(JSON.stringify(original))).toStrictEqual(original)
+})

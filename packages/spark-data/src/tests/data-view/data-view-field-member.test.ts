@@ -85,6 +85,17 @@ describe('DataView JSON field member', () => {
     expect(() => DataFieldMember.merge({date:new Date(0)}, {path:['app'], value:'X', format:'native'})).toThrow('$.date')
   })
 
+  it('preserves the original text when a sibling contains competing values, including during readback', () => {
+    const raw = '{"app":"A","policy":[{"enabled":false,"enabled":true}]}'
+    const view = setup(raw)
+    const member = {field:'cfg',path:['app']}
+    expect(() => view.readFieldMember(view.rows[0]!,member)).toThrow('字段重复')
+    expect(() => view.updateEditingMember(1,{...member,value:undefined})).toThrow('字段重复')
+    expect(view.hasEditingChanges(1)).toBe(false)
+    expect(view.rows[0]?.['cfg']).toBe(raw)
+    expect(DataFieldMember.equivalent(raw,'{"app":"A","policy":[{"enabled":true}]}')).toBe(false)
+  })
+
   it('keeps native objects native and fails on malformed sources or missing parents', () => {
     expect(DataFieldMember.merge({a: {b: 1}}, {path: ['a', 'b'], value: 2, format: 'native'})).toEqual({a: {b: 2}})
     expect(() => DataFieldMember.read('not-json', {path: ['a']})).toThrow('DATA_FIELD_MEMBER')

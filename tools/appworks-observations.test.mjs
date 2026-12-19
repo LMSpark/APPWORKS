@@ -129,6 +129,22 @@ function cli(args, input='') {
   return result
 }
 
+test('the raw input cannot overwrite a conflicting deployment, member or dispatch record',()=>{
+  const examples = [
+    JSON.stringify({deployment:served()}).replace('"status":200','"status":404,"status":200'),
+    JSON.stringify({defaultApplication:member()}).replace('"approved":true','"approved":false,"\\u0061pproved":true'),
+    JSON.stringify({workOrder:work()}).replace('"canDispatch":true','"canDispatch":false,"canDispatch":true'),
+    '{"workOrder":"private-value","workOrder":'+JSON.stringify(work())+'}',
+  ]
+  for (const raw of examples) {
+    const failed = cli(['--observations','-'],raw)
+    assert.equal(failed.status,1)
+    assert.equal(failed.stdout,'')
+    assert.match(failed.stderr,/重复/)
+    assert.ok(!failed.stderr.includes('private-value'))
+  }
+})
+
 test('one template at a time, partial groups, missing evidence and invalid payloads',()=>{
   const template = cli(['--template','workOrder'])
   assert.equal(template.status,0)

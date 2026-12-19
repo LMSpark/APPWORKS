@@ -152,7 +152,9 @@ function getValueAtJsonPath(root: JsonDocument, path: JsonPath): JsonValue
 function parseJsonDocument(rawText: string): JsonDocument
 ```
 
-解析 JSON 字符串为 `JsonDocument`。顶层仅允许对象或数组。与 `parseJsonValue` 共用数值往返检查。当转换为 JavaScript 数值再写出会改变十进制值时，报告原文偏移并拒绝加载。等值的指数表示、末尾零与引号内的数字文本均保留其语义。
+解析 JSON 字符串为 `JsonDocument`。顶层仅允许对象或数组。与 `parseJsonValue` 共用原文核对。同一对象中的字段名按转义解码后的文本比较，重名时拒绝加载，报告第二个字段名起始引号的偏移（从 0 起，按 UTF-16 计）。不同对象可以各自使用同名字段。调用方应保留原文供修正，已解析成对象的数据无法恢复被覆盖的键。
+
+当转换为 JavaScript 数值再写出会改变十进制值时，报告原文偏移并拒绝加载。等值的指数表示、末尾零与引号内的数字文本均保留其语义。
 
 #### `serializeJsonDocument(value)`
 

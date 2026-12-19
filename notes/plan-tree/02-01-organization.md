@@ -43,7 +43,9 @@
 
 ## 验收标准
 
-2026-12-19 第 1224 批（02-01-01，FR-03-02，本地）。[设定和清除](../../tests/app/services/project/enterprise-landing.test.ts#L851)均从当前企业原视图取配置。同字段的其他成员数值溢出时，未生成编辑补丁，保存请求为零。修正源值后仅写原企业一次，保留 false、0 和 null，按原键回读。接收[公共字段处理](03-04-05-02-data-execution.md#验收标准)结果，服务端为夹具，未设置真实企业的默认项。有效普通成员冷登录及并发更新条件仍待正式核验。
+2026-12-19 第 1225 批（02-01-01，FR-03-02）。[企业配置冲突](../../tests/app/services/project/enterprise-landing.test.ts#L637)时保留原文，禁止自动进入或清除默认项。已确认写入后若回读有冲突，保留回读待核，原配置修正后再核原企业，不重发。普通成员实服冷登录仍待企业提供样本。 [验收记录](../data-space-retirement-ledger.md#appworks-keys-1225)
+
+2026-12-19 第 1224 批（02-01-01，FR-03-02，本地）。[设定和清除](../../tests/app/services/project/enterprise-landing.test.ts#L880)均从当前企业原视图取配置。同字段的其他成员数值溢出时，未生成编辑补丁，保存请求为零。修正源值后仅写原企业一次，保留 false、0 和 null，按原键回读。接收[公共字段处理](03-04-05-02-data-execution.md#验收标准)结果，服务端为夹具，未设置真实企业的默认项。有效普通成员冷登录及并发更新条件仍待正式核验。
 
 2026-12-19 第 1223 批（02-01-01，只读核对就绪）。[普通成员核对](../formal-acceptance-recovery.md#企业配置负责人和获准普通成员)将获准样本与冷登录本人、本企业原行、可用项目、个人入口、实际页面和首笔查询对齐。19 个错配及缺项输入均未通过。既有缺项样本只支持进入目录的结论。待企业方提供已配置有效默认应用的获准普通成员，按[本批记录](../data-space-retirement-ledger.md#appworks-observations-1223)独验。
 
@@ -51,7 +53,7 @@
 
 2026-12-19 第 1140 批（02-01-01，本地验证）。FR-03-02，工作包 01、03。[应用目录](../../src/views/features/application/application-manager/ui/application-manager-page.vue#L351)仅原回执未知时提示保存未确认。[应用编辑](../../src/views/features/application/application-manager/ui/application-manager-form-dialog.vue#L203)分开提示应用已保存与租户门户结果，[关闭](../../src/views/features/application/application-manager/ui/application-manager-form-dialog.vue#L162)不撤销应用。[挂载验证](../../tests/runtime/application/application-manager/application-default-feedback.test.ts#L29)关窗后在目录核验原次或仅回读，应用和门户各只提交一次。实服原次终态及冷登录仍待验。
 
-2026-12-19 第 1139 批（02-01-01，本地验证）。FR-03-02、DX-01、DX-04，工作包 01、03。[本企业改设或清除默认应用](../../src/services/tenant/enterprise-landing.ts#L164)从原视图编辑补丁捕获完整 ent_config 的[比较条件](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts#L61)，按原企业重读并[核应用键和配置内容](../../src/services/tenant/enterprise-landing.ts#L225)。[反例](../../tests/app/services/project/enterprise-landing.test.ts#L636)覆盖审核值变化、嵌套策略丢失、空对象变 null、失败后只读重试及仅键序或排版变化。回读不一致不自动覆盖新值。并发归因及原子更新仍待服务合同。
+2026-12-19 第 1139 批（02-01-01，本地验证）。FR-03-02、DX-01、DX-04，工作包 01、03。[本企业改设或清除默认应用](../../src/services/tenant/enterprise-landing.ts#L164)从原视图编辑补丁捕获完整 ent_config 的[比较条件](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts#L61)，按原企业重读并[核应用键和配置内容](../../src/services/tenant/enterprise-landing.ts#L225)。[反例](../../tests/app/services/project/enterprise-landing.test.ts#L665)覆盖审核值变化、嵌套策略丢失、空对象变 null、失败后只读重试及仅键序或排版变化。回读不一致不自动覆盖新值。并发归因及原子更新仍待服务合同。
 
 2026-12-16 第 765 批（02-01-01）。[企业配置保存核对](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts#L61)区分 null、空文本和空 JSON 对象。非空 JSON 继续按结构比较。[乙企业编辑注册审核](../../tests/runtime/application/enterprise-regist-manager/enterprise-config-fields.test.ts#L41)时，四种原值变化均停止提交，保留并发值，甲企业不变。原 null、空文本未改或仅空对象排版变化时仅提交一次，显式 false 回读一致。本地模拟覆盖保存前已读取的冲突，读后并发仍需服务端条件提交及原请求证据。
 
@@ -73,11 +75,11 @@
 
 2026-12-14 第 357 批（02-01-01，本地验证）。[已开应用管理页手动刷新](../../src/views/features/application/application-manager/ui/application-manager-page.vue#L302)保留列表分页，同时用新的企业配置视图重取默认项目和写权限。[改绑、收回写权限和清空](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L1337)均不派发保存。[待核验时禁用刷新](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L572)，保留原实例和核验动作。已开业务页不因登录默认项变化自动跳转。实服跨会话效果另验。
 
-2026-12-14 第 356 批（02-01-01，本地验证）。[默认应用改绑和清除](../../tests/app/services/project/enterprise-landing.test.ts#L713)用原企业保存，保留登记审核显式关闭值。销毁配置实例后用独立会话和新 DataSet 读取夹具持久值。改绑进入新应用，清除回到目录，登录复核前再次变更则放弃原落点，均只写一次。导航守卫另见[业务入口验证](../../tests/runtime/auth-nav/navigation/project-navigation-guard.test.ts#L1057)。仍须实服核对原次回执、已开和新开效果以及另一企业不受影响。
+2026-12-14 第 356 批（02-01-01，本地验证）。[默认应用改绑和清除](../../tests/app/services/project/enterprise-landing.test.ts#L742)用原企业保存，保留登记审核显式关闭值。销毁配置实例后用独立会话和新 DataSet 读取夹具持久值。改绑进入新应用，清除回到目录，登录复核前再次变更则放弃原落点，均只写一次。导航守卫另见[业务入口验证](../../tests/runtime/auth-nav/navigation/project-navigation-guard.test.ts#L1057)。仍须实服核对原次回执、已开和新开效果以及另一企业不受影响。
 
-2026-12-15 第 561 批（02-01-01，本地）。[默认应用原次核验](../../src/services/tenant/enterprise-landing.ts#L203)要求原请求终态，返回后复核企业。改设或清除丢失回执时，[连续两次同值回读](../../tests/app/services/project/enterprise-landing.test.ts#L810)均保留待核，重复保存无新写入。新登录按现行配置及本人可见目录独立进入，不认领旧提交。服务方仍须提供原请求终态，按原企业、原次及行键核实后再验独立回读。
+2026-12-15 第 561 批（02-01-01，本地）。[默认应用原次核验](../../src/services/tenant/enterprise-landing.ts#L203)要求原请求终态，返回后复核企业。改设或清除丢失回执时，[连续两次同值回读](../../tests/app/services/project/enterprise-landing.test.ts#L839)均保留待核，重复保存无新写入。新登录按现行配置及本人可见目录独立进入，不认领旧提交。服务方仍须提供原请求终态，按原企业、原次及行键核实后再验独立回读。
 
-2026-12-14 第 351 批（02-01-01，本地验证）。[默认应用核验](../../src/services/tenant/enterprise-landing.ts#L203)先核原企业，按原批次、数据库视图和行键判定，错配不清待核，完整确认后独立回读。[切换反例](../../tests/app/services/project/enterprise-landing.test.ts#L770)切回同键仍缺原请求终态时保留待核，重复保存零新增写入。[新会话](../../tests/app/services/project/enterprise-landing.test.ts#L822)从同一夹具存储独立装配本企业配置，模拟个人目录可见时进入应用，隐藏时提示并进入列表。未验实服。
+2026-12-14 第 351 批（02-01-01，本地验证）。[默认应用核验](../../src/services/tenant/enterprise-landing.ts#L203)先核原企业，按原批次、数据库视图和行键判定，错配不清待核，完整确认后独立回读。[切换反例](../../tests/app/services/project/enterprise-landing.test.ts#L799)切回同键仍缺原请求终态时保留待核，重复保存零新增写入。[新会话](../../tests/app/services/project/enterprise-landing.test.ts#L851)从同一夹具存储独立装配本企业配置，模拟个人目录可见时进入应用，隐藏时提示并进入列表。未验实服。
 
 2026-12-13 第 166 批（02-01-01，[本地反例](../../tests/app/services/project/enterprise-landing.test.ts#L182)已核）。[默认应用引用](../../src/services/tenant/enterprise-landing.ts#L128)关系到自动进入、改设、停用及删除。原配置中的异常键不能证明应用未被引用。保持原值可清除，清除后重新读取再办理。
 

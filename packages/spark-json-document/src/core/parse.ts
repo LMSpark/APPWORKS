@@ -18,7 +18,7 @@ import { formatJsonPath, type JsonPath } from './json-path'
 export function parseJsonDocument(rawText: string): JsonDocument {
   const parsed: unknown = JSON.parse(rawText)
   const document = normalizeJsonDocument(parsed)
-  checkNumberRoundTrip(rawText)
+  checkTextRoundTrip(rawText)
   return document
 }
 
@@ -30,7 +30,7 @@ export function serializeJsonDocument(value: JsonDocument): string {
 /** 解析任意 JSON 值。空文本和非法文本抛出，JSON null 是合法值。 */
 export function parseJsonValue(rawText: string): JsonValue {
   const value = requireJsonValue(JSON.parse(rawText))
-  checkNumberRoundTrip(rawText)
+  checkTextRoundTrip(rawText)
   return value
 }
 
@@ -46,11 +46,31 @@ function decimalIdentity(token: string): string {
   return `${token.startsWith('-') ? '-' : ''}${digits.slice(0, end)}e${power}`
 }
 
-/** 仅在语法和有限值校验通过后核对原文。跳过字符串，拒绝读写会改变数值的字段。 */
-function checkNumberRoundTrip(text: string): void {
-  for (const match of text.matchAll(/"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/gu)) {
+/** 语法已由 JSON.parse 校验。原文仍须核对解析后不可见的同级重名和数值舍入。 */
+function checkTextRoundTrip(text: string): void {
+  const objects: Array<Set<string>> = []
+  for (const match of text.matchAll(/"(?:[^"\\]|\\.)*"(\s*:)?|[{}]|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/gu)) {
     const token = match[0]
-    if (token.startsWith('"')) continue
+    if (token === '{') {
+      objects.push(new Set())
+      continue
+    }
+    if (token === '}') {
+      objects.pop()
+      continue
+    }
+    if (token.startsWith('"')) {
+      // 只有跟冒号的字符串是字段名。解码转义后比较，不向报错方回显原文。
+      const suffix = match[1]
+      if (!suffix) continue
+      const fields = objects.at(-1)
+      const name = token.slice(0, -suffix.length)
+      const key: unknown = name.includes('\\') ? JSON.parse(name) : name.slice(1, -1)
+      if (!fields || typeof key !== 'string') throw new Error(`JSON 字段位置无效，字符偏移 ${match.index}`)
+      if (fields.has(key)) throw new Error(`JSON 字段重复，字符偏移 ${match.index}`)
+      fields.add(key)
+      continue
+    }
     const encoded = String(Number(token))
     if (encoded !== token && decimalIdentity(encoded) !== decimalIdentity(token)) {
       throw new Error(`JSON 数值精度丢失，字符偏移 ${match.index}`)

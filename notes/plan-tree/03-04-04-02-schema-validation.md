@@ -36,6 +36,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1225 批（03-04-04-02-02、03，本地通过）。[公共解析](../../packages/spark-json-document/src/core/parse.ts#L49)在第 1193 批树还原与第 1224 批数值核对基础上，从原文逐对象检查重名字段，报告第二个字段的位置。不同对象可使用同名键，等值数字和字符串原义保留。由数据空间字段、企业落点和脱敏材料接收。[反例与合验](../data-space-retirement-ledger.md#appworks-keys-1225)覆盖配置不误改、回读不误认和已交材料的冲突。
+
 2026-12-19 第 1224 批（03-04-04-02-02、03，本地供给）。[文本解析](../../packages/spark-json-document/src/core/parse.ts#L18)核原十进制值能否按相同数值写回，等价指数和引号内的数字不受影响。拒绝长整数舍入、小数精度丢失、非零下溢以及将原生 Date、Map 当作空记录。不能复原调用前已舍入的原生数字。由[数据空间包](03-04-05-02-data-execution.md#验收标准)直接消费，按[本批记录](../data-space-retirement-ledger.md#appworks-member-1224)核对实际依赖及下游。
 
 2026-12-19 第 1222 批（03-04-04-02-02、03-04-04-02-03，本地）。第 823、1193 批覆盖建树与平铺导出。本批补[文档序列化](../../packages/spark-json-document/src/core/parse.ts#L26)和[原生成员读取](../../packages/spark-json-document/src/core/json-types.ts#L59)。读取与写出按原键和数组下标报告首个无效值，非有限数、空位不得落成 null。[往返对照](../../packages/spark-json-document/src/tests/json-document-roundtrip.test.ts#L107)核带点字段、数组和单次取值。标准树编辑器[接收文档](../../packages/spark-component/src/components/editors/JsonTreeEditor.vue#L503)失败时隐藏旧树，禁止拿另一份文本修复。纠正后重新装载。[数字输入](../../packages/spark-component/src/components/editors/JsonTreeEditor.vue#L670)清空或溢出不改成零。[挂载对照](../../packages/spark-component/src/tests/filter/json-tree-value-root.test.ts#L52)核有效零、false、null 与切回文本。未验证正式发布或生产文档。

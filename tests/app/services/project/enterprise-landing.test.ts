@@ -601,7 +601,8 @@ it('does not submit a default application when a newer navigation is still on th
 it.each(['set-sibling','clear-sibling','retry-sibling','clear-null','reformatted','rebind-login','clear-login','rebind-during-login','changed-landing-target','changed-reference-target','stale-dispatch-query','stale-dispatch-set','stale-dispatch-clear','missing-config-before-write','missing-config-after-clear','explicit-empty-config',
   'zero-write','deferred-reload','extra-enterprise','missing-enterprise','wrong-enterprise','hidden-config','different-value','confirmed',
   'clear-retired', 'clear-conflict', 'unknown-batch','unknown-owner','unknown-incomplete','unknown-wrong-rejection','unknown-target',
-  'unknown-next-login','unknown-next-hidden','unknown-same-value', 'unknown-same-clear', 'unknown-different-config', 'unknown-changed-login', 'confirmed-readback-retry','set-overflow','clear-overflow'] as const)(
+  'unknown-next-login','unknown-next-hidden','unknown-same-value', 'unknown-same-clear', 'unknown-different-config', 'unknown-changed-login', 'confirmed-readback-retry','set-overflow','clear-overflow',
+  'ambiguous-landing','ambiguous-readback'] as const)(
   'keeps actual enterprise default receipts distinct (%s)', async mode => {
   const {DataSet,DataSpaceRuntimeApi}=await import('@spark-appworks/spark-data')
   const {ApiBackend}=await import('../../../runtime/page/api-provider/api-provider.fixture')
@@ -633,6 +634,34 @@ it.each(['set-sibling','clear-sibling','retry-sibling','clear-null','reformatted
   const {ds, formal} = bindCatalog()
   const config=await EnterpriseDefaultApplication.load(()=>undefined)
   try{
+    if (mode === 'ambiguous-landing' || mode === 'ambiguous-readback') {
+      const conflict = '{"defaultApplicationId":"APP-B","defaultApplic\\u0061tionId":"APP-A"}'
+      if (mode === 'ambiguous-landing') {
+        backend.records[model] = [{rowid:id,ent_config:conflict}]
+        await expect(config.save(null,'APP-A')).rejects.toThrow('字段重复')
+        expect(formal.hasEditingChanges(id)).toBe(false)
+        expect(backend.records[model]?.[0]?.['ent_config']).toBe(conflict)
+        config.destroy()
+        state.sessionRevision++
+        bindCatalog()
+        const {router} = await land()
+        expect(router.currentRoute.value.path).toBe(catalogPath)
+        expect(state.messages[0]).toContain('字段重复')
+        expect(backend.saves).toHaveLength(0)
+      } else {
+        const stop = ds.setSaveCompletionHandler(() => {backend.records[model] = [{rowid:id,ent_config:conflict}]})
+        try {await expect(config.save('APP-A')).rejects.toThrow('默认应用已提交，但回读失败')}
+        finally {stop()}
+        expect(config.recoveryAction).toBe('readback')
+        await expect(config.verifyOriginalSave()).rejects.toThrow('回读失败')
+        backend.records[model] = [{rowid:id,ent_config:'{"defaultApplicationId":"APP-A"}'}]
+        await config.verifyOriginalSave()
+        expect(config.recoveryAction).toBeNull()
+        expect(config.applicationId).toBe('APP-A')
+        expect(backend.saves).toHaveLength(1)
+      }
+      return
+    }
     if (mode.endsWith('-sibling') || mode === 'reformatted' || mode === 'clear-null') {
       const clear = mode.startsWith('clear-')
       const policy = {limits:[0,2], enabled:false}

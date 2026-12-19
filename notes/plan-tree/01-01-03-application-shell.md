@@ -44,7 +44,7 @@
 
 当前接收已投影导航树，按[平台适配交付边界](01-01-04-platform-adapters.md#交付与接收)接回节点求交与导航投影，原入口读取和范围复核仍由平台适配负责。
 
-2026-12-16 第 733 批（01-01-03-03，本地消费者验证）。[同应用换人](../../tests/runtime/auth-nav/navigation/navigation-refresh-lifecycle.test.ts#L69)按甲、乙、甲投影两个同名工单节点，共用工具和场景。各次只保留本人获准的业务节点，首页随之切换，另一地址无路由匹配。换人后原地址在发布模式取不到实例，设计模式在装配场景前拒绝加载。发布回执夹具只收到 mine、team、mine，场景各加载一次。[目录全表](../../tests/app/lowcode/resources/application/lowcode-application-catalog.test.ts#L181)与[按键查询](../../tests/app/lowcode/resources/application/lowcode-application-catalog.test.ts#L386)分别核无业务应用头。第 257 批浏览器记录仅覆盖单企业。正式验收待平台方提供同企业两名获准范围不同的测试人员和对应版本，再按本人菜单、收藏地址、原节点回执与目录请求逐一复核。内部引用另见[入口合同缺口](01-01-03-02-navigation-entry.md#验收标准)。
+2026-12-16 第 733 批（01-01-03-03，本地消费者验证）。[同应用换人](../../tests/runtime/auth-nav/navigation/navigation-refresh-lifecycle.test.ts#L69)按甲、乙、甲投影两个同名工单节点，共用工具和场景。各次只保留本人获准的业务节点，首页随之切换，另一地址无路由匹配。换人后原地址在发布模式取不到实例，设计模式在装配场景前拒绝加载。发布回执夹具只收到 mine、team、mine，场景各加载一次。[目录全表](../../tests/app/lowcode/resources/application/lowcode-application-catalog.test.ts#L183)与[按键查询](../../tests/app/lowcode/resources/application/lowcode-application-catalog.test.ts#L388)分别核无业务应用头。第 257 批浏览器记录仅覆盖单企业。正式验收待平台方提供同企业两名获准范围不同的测试人员和对应版本，再按本人菜单、收藏地址、原节点回执与目录请求逐一复核。内部引用另见[入口合同缺口](01-01-03-02-navigation-entry.md#验收标准)。
 
 2026-12-16 第 728 批（01-01-03-01，本地反向审核）。[应用壳关闭其他标签](../../packages/spark-app/src/navigation/useTabPages.ts#L155)先定位用户指定的保留项，目标已失效时不执行。须离开当前页时按目标完整地址导航，核对到达的实例、参数、候选标签及未保存状态后才释放。[标签栏](../../src/layout/AppTabBar.vue#L85)禁止旧菜单操作同路径换参后的标签。[包内反例](../../packages/spark-app/src/tests/tab-navigation.test.ts#L7)覆盖固定首页、目标消失、导航重定向；[实际菜单](../../tests/runtime/app/app-tab-bar.test.ts#L9)核旧菜单不能关闭替换后的调用，新菜单可保留指定页及首页。沿用十二实例草稿和提交中回归。未验实服个人入口。
 

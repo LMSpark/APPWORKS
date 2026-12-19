@@ -66,9 +66,9 @@ A、B 按各自配置和数据宿主启用同一正式定义。由[04-03 页面�
 
 2026-12-15 第 457 批（请求层夹具）。[分派后切换企业](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L125)分别模拟 B 的写入生效后回执迟到、丢失。原请求保留待核状态，切到 A 后不能核验 B 的提交，A 的同键工单仍未分派。B 独立接单会话以原键等值查询读到分派结果。每例只有一次写入。此回读仅证明模拟业务状态，正式请求终态与接单动作需分别取证。
 
-2026-12-15 第 456 批（请求层夹具）。[正式保存](../../packages/spark-data/src/query/formal-owner/request/request.ts#L184)保留完整差异，发送前按原查询逐行检查实际修改字段，任一未授权则整批拒绝。[同模型同键测试](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L79)固定应用、用户、场景、模型和 K，A 只读直提、B 借 A 原查询提交及 B 混入禁写字段均零发送。B 合法分派一次，A 的迟回被拒绝，B 重查已变，A 重开仍未变。仅验证请求范围和本地模拟回执，未验证正式引用跨页、独立接单人与服务端强校验。
+2026-12-15 第 456 批（请求层夹具）。[正式保存](../../packages/spark-data/src/query/formal-owner/request/request.ts#L166)保留完整差异，发送前按原查询逐行检查实际修改字段，任一未授权则整批拒绝。[同模型同键测试](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L79)固定应用、用户、场景、模型和 K，A 只读直提、B 借 A 原查询提交及 B 混入禁写字段均零发送。B 合法分派一次，A 的迟回被拒绝，B 重查已变，A 重开仍未变。仅验证请求范围和本地模拟回执，未验证正式引用跨页、独立接单人与服务端强校验。
 
-2026-12-15 第 455 批（本地）。[正式模型入口](../../packages/spark-data/src/query/formal-owner/query/query-table.ts#L131)在规范化前拒绝显式资源，[查询结果](../../packages/spark-data/src/query/formal-owner/query/query-context.ts#L406)按同一规则拒绝异类来源。[运行时反例](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L14)覆盖零目标查询、不接收同名结果、零保存。此检查不能区分两家企业各自绑定的同类模型。
+2026-12-15 第 455 批（本地）。[正式模型入口](../../packages/spark-data/src/query/formal-owner/query/query-table.ts#L175)在规范化前拒绝显式资源，[查询结果](../../packages/spark-data/src/query/formal-owner/query/query-context.ts#L406)按同一规则拒绝异类来源。[运行时反例](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L14)覆盖零目标查询、不接收同名结果、零保存。此检查不能区分两家企业各自绑定的同类模型。
 
 尚未在宿主源码、页面配置与服务合同目录定位工单登记、查询、独立分派的正式登记及原资源引用合同。建设方需核原需求、已采用候选和发布清单，服务方需提供两域正式绑定、引用与条件分派合同。恢复时先核对同一应用两域的有效版本，B 持 A 引用须零目标查询，再用 B 自有引用查 K 并验证原键分派和接收。
 

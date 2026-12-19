@@ -36,6 +36,8 @@
 | [03-04-06-02-03](#03-04-06-02-03) 条件提交 | 合同中有批量增改删和流程发起或提交。[endpoints.ts 418](../../backend-api-contracts/endpoints.ts#L418)、[endpoints.ts 469](../../backend-api-contracts/endpoints.ts#L469) | 核定合同 | 接口条目不能证明并发裁决和逐目标幂等 | 由执行方明确预期版本、请求键和分项拒绝，双方同时提交核仅一笔生效 |
 | [03-04-06-02-04](#03-04-06-02-04) 原次查证 | 有步骤历史入口。审核前按记录键复查待审关系和本人许可。[endpoints.ts 565](../../backend-api-contracts/endpoints.ts#L565)、[app-auth-review.ts 181](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-review.ts#L181)、[app-auth-review.ts 185](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-review.ts#L185) | 核定合同 | 历史或当前关系未证明本笔申请决定 | 取得申请方与审核方同一原键、状态及结果查询，丢回执后仅补查 |
 
+2026-12-19 第 1203 批（03-04-06-02-01，本地）。[原始请求](../../packages/spark-data/src/query/formal-owner/request/request.ts#L69)与表快照[共用查询解包](../../packages/spark-data/src/query/formal-owner/query/query-table.ts#L69)。外层、资源层与分页容器逐项核对已有状态别名，成功码不能掩盖拒绝，不把失败当空目录。保留服务拒绝码及消息。用[正式查询夹具](../../packages/spark-data/src/tests/query/pagination/complete-result.test.ts#L160)核嵌套状态和业务行同名字段。[应用列表](../../tests/app/lowcode/resources/application/lowcode-application-catalog.test.ts#L975)与[导航根](../../tests/app/lowcode/resources/application/lowcode-application-catalog.test.ts#L985)均只请求一次，失败不交付入口。服务方仍须提供无应用目录本人入口、委派范围及拒绝与失败的正式样本。
+
 ## 验收标准
 
 2026-12-17 第 836 批（03-04-06-02-04，本地）。[申请核验](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L211)区分未提供新增键映射与映射矛盾。[五例对照](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L148)中，提交键不符、重复映射或关系键含首尾空白时，不展示成功卡、不发起回读，保留原申请核验入口。已确认新增但未提供映射时提示缺少关系键。唯一有效映射只按返回的正式键查询一次。五例均只提交一次。夹具模拟原次查询结果，服务方仍须提供正式请求键、终态及跨模型关系键映射。
@@ -52,7 +54,7 @@
 
 第 635 批（03-04-06-02-02，本地）。[默认查询](../../packages/spark-data/src/query/formal-owner/request/request-config.ts#L29)使用 GetData。[同键对照](../../tests/runtime/data-space/formal-owner/data-space-permission-parity.test.ts#L261)固定字段值为 null，分别改变权限载荷与结果类型。普通实体无论有无系统键，[现有策略](../../packages/spark-data/src/query/formal-owner/model/row-permission.ts#L51)在权限载荷缺失或为 null 时返回可写，空对象和仅必填时不可写。隐藏可与明确写许可并存，脱敏不授予写许可。连接、导航、层级结果只对原行读取字段状态，同键副本不可读，拒绝构造实体保存请求。未发起业务写入。以上兼容行为不作服务授权依据。服务方须按正式模型及版本明确缺载荷、null、空对象的区别，提供当前人读、写、删除和新增子行的独立样本，再复验重查撤权与原行条件提交。
 
-第 634 批（03-04-06-02-01，本地）。[目录请求](../../src/platform-adapters/data-space/catalog-dataview.ts#L17)锁定登录会话和导航意图，目录查询不补应用头。[导航根](../../src/platform-adapters/application-access/lowcode-application-catalog.ts#L48)分别报告结果不完整、没有可用根或根不唯一。[单应用查询](../../src/platform-adapters/application-access/lowcode-application-catalog.ts#L227)完整返回空时只说明当前目录未返回该应用，不判定未开通或无权。[查询失败](../../tests/app/lowcode/resources/application/lowcode-application-catalog.test.ts#L833)保留本次网络错误分类，换会话后拒绝迟到结果。[个人菜单合同](../../backend-api-contracts/endpoints.ts#L602)需要系统和用户身份，不能代替无应用目录的本人入口。服务方须按同租户不同人及有效委派前后提供允许、拒绝、未开通及失败样本，核入口范围、适用版本及直链重开。
+第 634 批（03-04-06-02-01，本地）。[目录请求](../../src/platform-adapters/data-space/catalog-dataview.ts#L17)锁定登录会话和导航意图，目录查询不补应用头。[导航根](../../src/platform-adapters/application-access/lowcode-application-catalog.ts#L48)分别报告结果不完整、没有可用根或根不唯一。[单应用查询](../../src/platform-adapters/application-access/lowcode-application-catalog.ts#L227)完整返回空时只说明当前目录未返回该应用，不判定未开通或无权。[查询失败](../../tests/app/lowcode/resources/application/lowcode-application-catalog.test.ts#L835)保留本次网络错误分类，换会话后拒绝迟到结果。[个人菜单合同](../../backend-api-contracts/endpoints.ts#L602)需要系统和用户身份，不能代替无应用目录的本人入口。服务方须按同租户不同人及有效委派前后提供允许、拒绝、未开通及失败样本，核入口范围、适用版本及直链重开。
 
 用服务方确认的样本分别核拒绝、空结果、超时、并发决定与部分成功。适配方按原键重建每笔结果。
 

@@ -90,7 +90,7 @@
 
 2026-12-14 第 358 批（02-02-01，本地验证）。[原申请详情](../../src/views/features/application/enterprise-app-auth-application/ui/my-app-auth-request-page.vue#L108)和[提交后关系回读](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L66)按原始状态判定。状态隐藏、缺失、空白或首尾带空格时，不显示决定、备注或进入动作。[重开](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-handoff.test.ts#L51)零写入，[已收到回执](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L692)保留核对入口，不重复申请。跨企业同键及独立审批决定待实服验收。
 
-2026-12-13 第 174 批（02-02-01，[目录投影](../../src/platform-adapters/application-access/lowcode-application-catalog.ts#L116)、[导航根](../../src/platform-adapters/application-access/lowcode-application-catalog.ts#L50)及[企业归属反例](../../tests/app/lowcode/resources/application/lowcode-application-catalog.test.ts#L186)本地已核，空值或不可读时归属未知）。核对目录投影和应用选择交给运行上下文的企业与导航根原键。正式查询结果不得裁剪成另一身份，允许创建企业与运行企业不同，回归目录、应用选择与导航。
+2026-12-13 第 174 批（02-02-01，[目录投影](../../src/platform-adapters/application-access/lowcode-application-catalog.ts#L116)、[导航根](../../src/platform-adapters/application-access/lowcode-application-catalog.ts#L50)及[企业归属反例](../../tests/app/lowcode/resources/application/lowcode-application-catalog.test.ts#L188)本地已核，空值或不可读时归属未知）。核对目录投影和应用选择交给运行上下文的企业与导航根原键。正式查询结果不得裁剪成另一身份，允许创建企业与运行企业不同，回归目录、应用选择与导航。
 
 2026-12-13 第 170 批（02-02-02，[进入前复核](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry.vue#L72)与[撤销反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L24)本地已核）。申请详情和提交结果的“进入应用”在导航前按原关系键重新读取，核申请企业、来源企业、应用、申请类型和有效状态。相同应用的另一关系不能替代原申请。读取失败或会话变化不导航，个人目录、导航及发布版本仍由项目守卫独立核验。
 

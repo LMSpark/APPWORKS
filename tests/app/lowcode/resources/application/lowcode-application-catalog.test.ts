@@ -34,6 +34,7 @@ let onQueryRequest: (() => void) | undefined
 let queryCountOverride: number | undefined
 let queryCountSequence: readonly number[] | undefined
 let omitQueryCount = false
+let queryStatus: {outer?: Record<string, unknown>; nested?: Record<string, unknown>}
 let queryRequestOrdinal: number
 
 function saveNavigationRootSession(): void {
@@ -89,6 +90,7 @@ beforeEach(() => {
   queryCountOverride = undefined
   queryCountSequence = undefined
   omitQueryCount = false
+  queryStatus = {}
   queryRequestOrdinal = 0
   transport = vi.spyOn(Request.prototype as unknown as {executeRequest: (config: RequestConfig) => Promise<HttpResponse<unknown>>}, 'executeRequest')
     .mockImplementation(async config => {
@@ -101,11 +103,11 @@ beforeEach(() => {
       const pageSize = Number(body?.PageParam?.size ?? Math.max(queryRows.length, 1))
       const pageRows = queryRows.slice((pageIndex - 1) * pageSize, pageIndex * pageSize)
       const count = queryCountSequence?.[ordinal] ?? queryCountOverride ?? queryRows.length
-      const resultData = {Items: pageRows.map(row => ({...row,
+      const resultData = {...queryStatus.nested, Items: pageRows.map(row => ({...row,
         lingma_sys_key: 'ROW-KEY', lingma_sys_params: {r: requiredFields, e: requiredFields, h: hiddenFields, m: maskedFields, d: false}})),
         ...(omitQueryCount ? {} : {Count: count})}
       return {
-        data: {Code: 200, Result: {primaryKeyField: 'rowid', data: resultData, allowAdd: false, lingma_sys_key: 'TABLE-KEY'}},
+        data: {Code: 200, ...queryStatus.outer, Result: {primaryKeyField: 'rowid', data: resultData, allowAdd: false, lingma_sys_key: 'TABLE-KEY'}},
         status: 200, statusText: 'OK', headers: {},
       }
     }
@@ -964,6 +966,31 @@ describe('authenticated application catalog DataView', () => {
     const reader = await requireNavigationRootReader()
 
     await expect(reader('APP-1', () => undefined)).rejects.toThrow('SPARK_EXECUTION_SCOPE_STALE')
+    expect(destroy).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    {outer: {status: 403}}, {outer: {Code: [200]}}, {outer: {Success: false}},
+    {nested: {Code: 200, Status: 403}}, {nested: {Type: 'success', type: 'error'}},
+  ])('rejects catalog rows despite a usable identity when query status fails %j', async status => {
+    saveNavigationRootSession()
+    mockNavigationMetadata(formalModel)
+    queryStatus = status
+    const {readLowcodeApplications} = await import('@/platform-adapters/application-access/lowcode-application-catalog')
+    await expect(readLowcodeApplications(() => undefined)).rejects.toThrow(/查询/)
+    expect(formalQueryRequests()).toHaveLength(1)
+    expect(lowcodeApi.application.get()).toBeFalsy()
+  })
+
+  it('rejects a matching root on inner failure and releases the query owner', async () => {
+    saveNavigationRootSession()
+    mockNavigationMetadata()
+    queryRows = [{rowid: 'ROOT-1', SysId: 'APP-1', prowid: '000000'}]
+    queryStatus = {nested: {Code: 200, success: false}}
+    const destroy = vi.spyOn(DataSet.prototype, 'destroy')
+    const reader = await requireNavigationRootReader()
+    await expect(reader('APP-1', () => undefined)).rejects.toThrow(/查询/)
+    expect(formalQueryRequests()).toHaveLength(1)
     expect(destroy).toHaveBeenCalledTimes(2)
   })
 })

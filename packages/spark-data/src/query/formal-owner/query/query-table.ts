@@ -11,6 +11,7 @@ import type {
   DataSpaceWireQueryOptions,
   DataSpaceWireQueryRequest,
 } from '../../formal-table-contract'
+import {DataSpaceApiError} from '../request/request-error'
 import { encodeDataSpaceQueryOptions } from './query-options'
 
 type QueryFieldProjection = Record<string, unknown>
@@ -31,6 +32,50 @@ function explicitEnvelope(value: Record<string, unknown>): boolean {
     || type === 'success' || type === 'error')
 }
 
+/** 查询允许 0 和 200，逐项核对所有返回的状态，不能用首个成功值遮蔽拒绝。 */
+function assertQueryStatus(item: Record<string, unknown>): void {
+  const message = item['message'] ?? item['Message'] ?? item['msg'] ?? item['error'] ?? item['repMsg']
+  const failure = typeof message === 'string' && message.trim() ? message : 'SPARK 查询请求失败'
+  for (const key of ['code', 'Code', 'status', 'Status']) {
+    if (!Object.hasOwn(item, key)) continue
+    const code = item[key]
+    if (typeof code !== 'string' && !(typeof code === 'number' && Number.isFinite(code))) {
+      throw Error('SPARK 查询响应状态码格式无效')
+    }
+    if (!['0', '200'].includes(String(code))) {
+      const numeric = Number(code)
+      throw new DataSpaceApiError(Number.isFinite(numeric) ? numeric : 0, failure)
+    }
+  }
+  for (const key of ['Success', 'success']) {
+    if (Object.hasOwn(item, key) && item[key] !== true) throw Error(failure)
+  }
+  for (const key of ['Type', 'type']) {
+    const type = item[key]
+    if (type === null || type === undefined) continue
+    if (typeof type !== 'string' || !['', 'success', 'ok'].includes(type.trim().toLowerCase())) throw Error(failure)
+  }
+}
+
+/** 通过查询状态核验的封包，保留原始表元数据和解包后的行来源。 */
+type QueryEnvelope = Readonly<{
+  /** 原始表载荷，用于读取正式主键、总数与本次授权。 */
+  payload: unknown
+  /** 已剥离服务外壳的分页容器、行数组或单行对象。 */
+  data: unknown
+}>
+
+/** 原始请求与表快照共用同一解包路径，只检查封包和分页容器，不遍历业务行。 */
+export function readQueryEnvelope(result: unknown): QueryEnvelope {
+  if (isRecord(result)) assertQueryStatus(result)
+  const outer = isRecord(result) && isRecord(result['data'])
+    && ('Result' in result['data'] || 'result' in result['data']) ? result['data'] : result
+  if (outer !== result && isRecord(outer)) assertQueryStatus(outer)
+  const payload = isRecord(outer) ? outer['Result'] ?? outer['result'] ?? outer : outer
+  if (payload !== outer && isRecord(payload)) assertQueryStatus(payload)
+  return {payload, data: queryData(payload)}
+}
+
 function queryData(payload: unknown): unknown {
   if (!isRecord(payload)) return payload
   if ((payload['data'] === null || payload['Data'] === null)
@@ -39,13 +84,12 @@ function queryData(payload: unknown): unknown {
   const visited = new Set<object>()
   while (isRecord(current) && !visited.has(current)) {
     visited.add(current)
-    if (explicitEnvelope(current)) {
-      const code = current['Code'] ?? current['code']
-      if ((code !== undefined && !['0', '200'].includes(String(code)))
-        || String(current['Type'] ?? current['type']).toLowerCase() === 'error') {
-        throw new Error(String(current['Message'] ?? current['message'] ?? 'SPARK 查询响应失败'))
-      }
-    }
+    // 单行直出时，正式主键可辨识业务对象的 Type、success。含状态码或容器的响应仍须验封包。
+    const primaryKey = payload['primaryKeyField']
+    const singleRow = typeof primaryKey === 'string' && primaryKey.trim() !== '' && Object.hasOwn(current, primaryKey)
+      && !['Code', 'code', 'Status', 'status', 'Items', 'items', 'List', 'list', 'data', 'Data',
+        'Result', 'result', ...countKeys].some(Object.hasOwn.bind(Object, current))
+    if (!singleRow) assertQueryStatus(current)
     const nested = current['data'] ?? current['Data']
     if ((isRecord(nested) || Array.isArray(nested)) && (Object.keys(current).length === 1
       || Object.keys(current).some(key => ['Code', 'Message', 'code', 'errCode', 'errMsg', 'errcode',
@@ -138,10 +182,7 @@ export class DataSpaceQueryTable {
   public get identity(): DataSpaceQueryIdentity { return this.#identity }
 
   public applyResult(result: unknown): DataSpaceQuerySnapshot {
-    const outer = isRecord(result) && isRecord(result['data'])
-      && ('Result' in result['data'] || 'result' in result['data']) ? result['data'] : result
-    const payload: unknown = isRecord(outer) ? outer['Result'] ?? outer['result'] ?? outer : outer
-    const data = queryData(payload)
+    const {payload, data} = readQueryEnvelope(result)
     const rows = queryRows(data).map(row => {
       if (!isRecord(row)) throw new TypeError('SPARK 查询记录必须是对象')
       const snapshot: Record<string, unknown> = structuredClone(row)

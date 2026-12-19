@@ -153,3 +153,22 @@ it('rejects an explicit resource before reducing its identity to a formal model 
   expect(() => new DataSpaceQueryTable(other)).toThrow('SPARK_QUERY_CONTEXT_IDENTITY')
   expect(new DataSpaceQueryTable(model).identity).toEqual(model)
 })
+
+it.each([
+  {Code: [200]}, {code: 0, Code: 403}, {Type: 'success', type: 'error'},
+  {Success: true, success: false}, {Status: null}, {success: 'false'},
+])('rejects failed or malformed status %j before exposing result rows', status => {
+  const table = new DataSpaceQueryTable({scenarioId: 'SPACE', metaName: 'Rows'})
+  const page = {Items: [{id: 'K'}], Count: 1}
+  expect(() => table.applyResult({...status, Result: {data: page}})).toThrow(/查询/)
+  expect(() => table.applyResult({Code: 200, Result: {Data: {...status, ...page}}})).toThrow(/查询/)
+  expect(() => table.applyResult({Result: {data: {Code: 0, data: {...status, ...page}}}})).toThrow(/查询/)
+})
+
+it('keeps status-like business fields inside rows and accepts equivalent success aliases', () => {
+  const table = new DataSpaceQueryTable({scenarioId: 'SPACE', metaName: 'Rows'})
+  const single = {rowid: 'K', Type: 'material', success: false}
+  expect(table.applyResult({Result: {primaryKeyField: 'rowid', data: single}}).rows).toEqual([single])
+  const row = {Code: 403, Status: 'closed', Type: 'error', success: false}
+  expect(table.applyResult({Code: 0, status: '200', Type: null, Result: {data: {Items: [row]}}}).rows).toEqual([row])
+})

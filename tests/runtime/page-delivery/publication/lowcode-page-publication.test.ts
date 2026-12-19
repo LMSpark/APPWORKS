@@ -1315,9 +1315,15 @@ it.each(['B', 'A again', 'read-only A'])('checks tenant assignment boundaries fo
     if (sent.headers?.['tenant-id'] !== 'tenant-B' || !isRecord(change) || change['id'] !== 'K'
       || typeof change['assignee'] !== 'string') throw Error('缺少 B 的工单分派')
     assignments.set('B', change['assignee'])
+    const readback = await open('B', true)
+    expect(readback).not.toBe(current)
+    expect(readback.rows[0]).toMatchObject({id: 'K', assignee: 'Assigned'})
     const session = lowcodeApi.session.get()!
     lowcodeApi.session.save({...session,identity:{...session.identity,userId:change['assignee']}})
+    await expect(readback.loadFromServer()).rejects.toThrow('SPARK_EXECUTION_SCOPE_STALE')
+    expect(request).toHaveBeenCalledTimes(4)
     const reopened = await open('B', false)
+    expect(reopened).not.toBe(readback)
     expect(reopened).not.toBe(current)
     expect(reopened.fieldAccess(reopened.rows[0]!, 'assignee').write).toBe('denied')
     expect(reopened.rows[0]).toMatchObject({id: 'K', assignee: 'Assigned'})
@@ -1326,7 +1332,7 @@ it.each(['B', 'A again', 'read-only A'])('checks tenant assignment boundaries fo
     const original = await open('A', phase !== 'read-only A')
     expect(original).not.toBe(old)
     expect(original.rows[0]).toMatchObject({id: 'K', assignee: 'A'})
-    expect(request).toHaveBeenCalledTimes(5)
+    expect(request).toHaveBeenCalledTimes(6)
   } finally {instances.forEach(ds => ds.destroy())}
 })
 

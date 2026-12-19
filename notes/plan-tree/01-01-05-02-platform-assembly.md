@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1223 批（01-01-05-02-05，本地验收通过，正式部署待核）。按[三项核对指南](../formal-acceptance-recovery.md#三项材料独立核对)交付已复核的前端包和脱敏空表，沿用唯一构建台账。Edge 预演发现文档原地址与应用实际落点可不同。现区分资源匹配、探测清单和最终原项目，错版、类型不符或返回目录均不放行。[本企业配置](02-01-organization.md#02-01-01)与[工单分别启用](03-05-04-work-order.md#03-05-04-02)可分组接续。范围、退出条件与结果见[第 1223 批](../data-space-retirement-ledger.md#appworks-observations-1223)。
+
 2026-12-19 第 1220 批（01-01-05-02-05）。[正式验收命令](../formal-acceptance-recovery.md#a-的留存对照与正式部署关联)改从现行文件运行，以完整产品提交匹配[唯一台账](../data-space-retirement-ledger.md#appworks-build-digests)。三个版本分别核对入口、主模块、清单、整包与反例，错版和缺清单均拒绝。历史候选站的直链和清单均返回 404。待发布方映射生效站点、在服版本和原应用键，再核获准冷开及下游消费。[核验记录](../data-space-retirement-ledger.md#appworks-deployment-1220)
 
 2026-12-16 第 745 批（01-01-05-02-05）。[缓存删除后的列表恢复](../../src/views/features/system/cache-management/ui/cache-management-page.vue#L88)分开处理命令与列表。已确认删除但读取失败时，显示两项结果，阻止旧行再次删除，只允许[重读列表](../../tests/ui/cache/cache-management-page.test.ts#L105)。回执未知时仍在原弹窗核验，不以键缺席或列表可用认定结果。等待服务方提供按原命令核验的合同和样本，再验证跨实例恢复与下游消费。

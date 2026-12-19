@@ -43,6 +43,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1223 批（02-01-01，只读核对就绪）。[普通成员核对](../formal-acceptance-recovery.md#企业配置负责人和获准普通成员)将获准样本与冷登录本人、本企业原行、可用项目、个人入口、实际页面和首笔查询对齐。19 个错配及缺项输入均未通过。既有缺项样本只支持进入目录的结论。待企业方提供已配置有效默认应用的获准普通成员，按[本批记录](../data-space-retirement-ledger.md#appworks-observations-1223)独验。
+
 2026-12-19 第 1218 批（02-01-01，实服只读烟测）。指定会话读取到一行企业配置，未见 `ent_config.defaultApplicationId`。[登录落点](../../src/services/tenant/enterprise-landing.ts#L249)提示未设置默认应用，进入应用列表，刷新仍在目录。已补[本次空配置落点](../data-space-retirement-ledger.md#appworks-smoke-1218)。企业仍须提供已设有效默认应用的普通成员，独立冷登录核本人首页与首笔业务查询。
 
 2026-12-19 第 1140 批（02-01-01，本地验证）。FR-03-02，工作包 01、03。[应用目录](../../src/views/features/application/application-manager/ui/application-manager-page.vue#L351)仅原回执未知时提示保存未确认。[应用编辑](../../src/views/features/application/application-manager/ui/application-manager-form-dialog.vue#L203)分开提示应用已保存与租户门户结果，[关闭](../../src/views/features/application/application-manager/ui/application-manager-form-dialog.vue#L162)不撤销应用。[挂载验证](../../tests/runtime/application/application-manager/application-default-feedback.test.ts#L29)关窗后在目录核验原次或仅回读，应用和门户各只提交一次。实服原次终态及冷登录仍待验。

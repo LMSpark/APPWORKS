@@ -91,147 +91,59 @@ F-2 的 AT-14 若原审批已确认但成功回调失败，保留原回执，获
 
 正式接续需要发布方在同一部署记录中给出生效站点、部署标识、对应产物身份及获准原应用入口。在同一在服基线上逐项核原字节和该入口实际加载资源。若两个项目共用同一构建且资源指纹一致，仍须按发布方映射核最终应用地址及实际项目键。只在同一原项目使用获准菜单、业务首页和原直链取实际主场景与首笔正式查询。
 
-在主仓运行。发布方确认生效站点、构建标识和对应产品提交后，将同一次部署取得的原字节按实际相对路径放在独立目录。脚本只读台账。未登记、同提交存在多份构建或指纹不全时，先由发布方补齐可追溯的版本映射。绝不能按待验目录反填预期值，也不能拿本地文件补足在服样本。
+在主仓运行。发布方确认生效站点、构建标识和对应产品提交后，将同一次部署取得的原字节按实际相对路径放在独立目录。[核对命令](../tools/verify-appworks-delivery.mjs)只读本地材料及台账。未登记、同提交存在多份构建或指纹不全时，先由发布方补齐可追溯的版本映射。绝不能按待验目录反填预期值，也不能拿本地文件补足在服样本。
 
-把 `$packageRoot` 设为获准取得的产物目录，`$revision` 设为表中 40 位产品提交。仅取得入口 HTML、主模块和 ClassModel 清单时将 `$mode` 设为空字符串，只验这三项。有完整包时用 `--full`，核文件总数、入口引用及整包原字节。留存构建用 `--self-test`，在整包核验后模拟入口缺失、清单变动、清单返回入口 HTML、替换非入口脚本。命令只读本地材料，不生成临时文件。
+将下方示例中的 `.\dist` 换为获准取得的产物目录，`$revision` 设为表中 40 位产品提交。仅取得入口 HTML、主模块和 ClassModel 清单时不加模式参数，只验这三项。有完整包时用 `--full`，核文件总数、入口引用及整包原字节。留存构建用 `--self-test`，在整包核验后模拟入口缺失、清单变动、清单返回入口 HTML、替换非入口脚本。命令只读本地材料，不生成临时文件。
 
 历史回查时，`607523774` 留存目录只保留 418 个独有文件。按清理提交 `9ebd807acf21d1b12e6e196d94bd0fcf4702367e` 的 `AppWorks-ClassModel-Projection-V1` 和 `AppWorks-Mapped-Copies-V1` 映射恢复 1,824 份模型文件和 9 份其他文件，逐组核原路径、换行和摘要。残包不能通过整包核验。第 1216 批构建的压缩原件见[第 1219 批](data-space-retirement-ledger.md#appworks-runtime-1219)。
 
 正式响应采样的证据范围限于实际记录的资源。记录文档的最终应用地址和实际应用键，逐资源记请求 URL、重定向后的最终地址、发布方批准的资源来源、状态、响应类型及浏览器实际接纳。指纹用解压后的字节，不做字符集或换行替换。按可信同版产物对账预加载和动态文件。另取相同字节但资源类型错误或浏览器拒收的反例。路由未实际请求 ClassModel 清单时单列指纹探测，实际模型采用沿具体下游证明。SPA 回退到 HTML 的资源响应、跨构建缓存或实际未加载的脚本均须定位后再验。三项和整包分别登记，菜单与数据权限仍在获准入口独立取证。
 
+<!-- appworks-observations-start -->
+#### 三项材料独立核对
+
+可以直接使用已有的正式记录。下列模板只供获准人员在本地整理脱敏摘要，便于发现材料错配，不新增业务字段或审批要求。**不要交密码、会话值、令牌、HAR、原始行或个人资料**。原件与标签映射保存在原责任方。工具不联网，不写配置，不执行授权或业务操作。
+
+在主仓根目录运行。示例为本次留存包，正式对照须换成发布方确认过的产品提交和相应目录。模板命令只向标准输出打印 JSON。
+
 ```powershell
-$leaf = 'notes/formal-acceptance-recovery.md'
-$packageRoot = '<获准的同版产物目录>'
-$revision = '<台账内的完整产品提交>'
-$mode = '--full'
-$artifactArgs = @((Resolve-Path -LiteralPath $packageRoot -ErrorAction Stop).Path, $revision)
-if ($mode) { $artifactArgs += $mode }
-$document = Get-Content -LiteralPath $leaf -Raw -Encoding UTF8 -ErrorAction Stop
-$check = [regex]::Match($document, '(?ms)^\x60\x60\x60js\r?\n(?<source>.*?)\r?\n^\x60\x60\x60[ \t]*\r?$')
-if (-not $check.Success) { throw '未找到产物核验代码' }
-$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-$check.Groups['source'].Value | node --input-type=module - @artifactArgs
-exit $LASTEXITCODE
+$revision = '518cc1448cd6be078b775880d9411666d1f4003d'
+node tools/verify-appworks-delivery.mjs .\dist $revision
+node tools/verify-appworks-delivery.mjs .\dist $revision --full
+node tools/verify-appworks-delivery.mjs .\dist $revision --self-test
+node tools/verify-appworks-delivery.mjs --template deployment .\dist $revision
+node tools/verify-appworks-delivery.mjs --template defaultApplication
+node tools/verify-appworks-delivery.mjs --template workOrder
+node tools/verify-appworks-delivery.mjs --observations .\observations.json .\dist
+node --test tools/appworks-observations.test.mjs
 ```
 
-```js
-import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
-import {lstatSync, readFileSync, readdirSync} from 'node:fs';
-import {join} from 'node:path';
+`--template` 单独使用输出三组空表。部署模板带可信目录时会先查整包，仅列出所需文件路径。实际记录由观察方填写。可只交一组，保留外层组名，删去未送的其他组。输入为 UTF-8 JSON，文件名可用 `-` 改从标准输入读取。不含部署组时可省略产物目录。未脱敏材料及填写后的文件均不入仓。
 
-const [packageRoot, revision, mode, ...extra] = process.argv.slice(2);
-assert(packageRoot && /^[0-9a-f]{40}$/u.test(revision) && extra.length === 0 &&
-  [undefined, '--full', '--self-test'].includes(mode), '用法：产物目录 完整产品提交 [--full | --self-test]');
-const ledger = readFileSync('notes/data-space-retirement-ledger.md', 'utf8').replace(/\r\n/g, '\n');
-const sections = ledger.split('<a id="appworks-build-digests"></a>\n\n');
-assert.equal(sections.length, 2, '台账应有且仅有一张构建指纹表');
-const table = sections[1].split('\n\n', 1)[0].split('\n');
-assert.equal(table[0], '| 产品提交 | 入口 HTML | 主模块路径 | 主模块 | ClassModel 清单 | 文件数 | 引用数 | 整包 |', '构建指纹列发生变化');
-const rows = table.slice(2).map(line =>
-  line.split('|').slice(1, -1).map(field => field.trim().replace(/^\x60([^\x60]+)\x60$/u, '$1')));
-const matches = rows.filter(row => row[0] === revision);
-assert.equal(matches.length, 1, '指定产品提交未登记或存在多个构建，须先核对发布映射');
-const [record] = matches;
-const [, htmlHash, mainFile, jsHash, manifestHash, fileCount, referenceCount, referenceDigest] = record;
-assert(record.length === 8 && /^js\/index-[\w-]+\.js$/u.test(mainFile) &&
-  [htmlHash, jsHash, manifestHash, referenceDigest].every(x => /^[0-9a-f]{64}$/u.test(x)) &&
-  [fileCount, referenceCount].every(x => /^[1-9]\d*$/u.test(x)), '该版本的台账指纹不完整');
-const expected = [['index.html', htmlHash], [mainFile, jsHash], ['dts-class-model/manifest.json', manifestHash]];
-const paths = expected.map(([name]) => name);
-assert(lstatSync(packageRoot).isDirectory(), '产物根目录必须是普通目录');
-const originals = new Map(paths.map(name => {
-  const parts = name.split('/');
-  if (parts.length > 1) {
-    const dir = lstatSync(join(packageRoot, parts[0]), {throwIfNoEntry: false});
-    if (!dir) return [name, undefined];
-    assert(dir.isDirectory(), '非普通目录 ' + parts[0]);
-  }
-  const file = join(packageRoot, name);
-  const info = lstatSync(file, {throwIfNoEntry: false});
-  if (info) assert(info.isFile(), '非普通产物文件 ' + name);
-  return [name, info ? readFileSync(file) : undefined];
-}));
-console.log('对照产品提交 ' + revision);
+- **共用标签**　`record` 是原证据定位符的别名。`tenant / person / session` 分别是企业、当前人、此次独立登录的脱敏标签。对同一身份使用相同标签，不同对象分开，不能按显示名合并。`project / release / node / scene` 对应正式项目、适用发布版、蓝图节点、实际主场景。按发布清单关联菜单的目标与场景，缺映射不要猜。
+- **共用读取**　`menu` 核本人的获准节点和具体目标，`page` 核实际落地，`query` 核原场景首笔正式业务查询。证据分别来自个人入口、运行页面和本次查询。每个 `true / false` 都要有原件支持，未取得的值留空。静态页没有业务查询时另行记录，不补造成功值。
+- **判读**　`consistent` 只表示所报字段相符，`absent` 未送，`incomplete` 缺依据，`blocked` 有冲突或可信包、格式等未通过。至少一组相符且其余仅为未送时退出 0。有冲突或无效输入退出 1，缺项或全部未送退出 2。核对结果不签认原件真实性、取样完整性、上线或授权。逐组看结果，不能拿退出 0 代替全项目通过。
 
-function digest(bytes) {
-  return createHash('sha256').update(bytes).digest();
-}
+##### 发布方与部署方
 
-function compare(read) {
-  return expected.map(([name, sha]) => {
-    const bytes = read(name);
-    if (bytes === undefined) return {name, status: 'missing'};
-    return {name, status: digest(bytes).toString('hex') === sha ? 'match' : 'mismatch'};
-  });
-}
+1. 对照发布审批、成功的部署记录及当前流量指向，定位 `record / deployment / build / revision`。产品提交使用完整 40 位值。确认生效源站 `site`、获准资源源站 `approvedOrigins`（同源时列本站）、正式原项目 `project`、原入口 `entry` 和实际执行项目 `servedProject`。旧 WebUrl 与正式项目键不同时，由发布方核对原映射，不能拿同名站点、短名或 Git 推送代替。
+2. 新部署由部署方在获准环境将 ZIP 解到独立版本目录，根下直接可见 `index.html`。同源 `/api` 交正式上游，应用深链由该版入口接收。脚本、样式、清单与分片独立按原路径提供，缺件应返回 404。预演原入口和缺件，再由发布方按既有流程切流。保留原版与流量指向，遇混版撤回切换，核缓存及实际版本后再验。前端不补建部署委派。
+3. 同次获准冷开，记录 HTTP 文档终址及路由稳定后的 `landed`。浏览器回到平台首页需另核登录与原项目入口。地址用不含账号、查询串及片段的绝对 URL，涉及敏感标识时统一替换原项目路径段与项目标签。保留原路径形状，源站写协议、主机和非默认端口，不带末尾斜线。
+4. `resources` 每项记录同次部署、包内相对路径、请求与最终地址、状态、MIME、接纳结果及响应解压后的 SHA-256 小写十六进制值。先核入口、主模块、HTML 的 JS/CSS 引用与清单，再补本次实际请求的动态脚本、样式和 JSON。实际接纳写 `loaded`，仅清单可记 `probe`，输出 `probeOnly` 时不能声称消费了模型。加载失败、重试、地址重写或多版本同路径需留原轨迹单独排查，不能只挑成功记录。文件摘要预期只从台账核过的可信整包取。入口落地后还要核个人菜单、首页、原直链及业务查询。
 
-function listFiles(directory = '') {
-  const items = readdirSync(join(packageRoot, directory), {withFileTypes: true});
-  return items.flatMap(item => {
-    const name = directory ? directory + '/' + item.name : item.name;
-    if (item.isDirectory()) return listFiles(name);
-    assert(item.isFile(), '非普通产物文件 ' + name);
-    return [name];
-  });
-}
+##### 企业配置负责人和获准普通成员
 
-// 留存指纹按 Windows Path 的大小写无关、分段顺序排列，摘要仍使用原 POSIX 路径字节。
-function comparePaths(left, right) {
-  const a = left.toLowerCase().split('/');
-  const b = right.toLowerCase().split('/');
-  for (let i = 0; i < Math.min(a.length, b.length); i++) {
-    if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
-  }
-  return a.length - b.length;
-}
+1. 优先复用**已配置有效默认项**的现有企业。`member` 指向本企业获准普通成员的依据，`cold` 取独立新会话。以认证企业原键读 `tenantEnterprise`，核本人可读的 `ent_config.defaultApplicationId`，填入 `config`。缺项、不可读和查询失败分别保留原结论。当前样本缺项时，不能把目录首项或上次打开的项目当默认值。
+2. 从同次本人可见可用目录 `catalog` 精确核对默认项目。无旧会话、手选或直链干预，核默认落地、个人目标及首次业务查询。配置可见不授予应用使用或数据权限。
+3. 若确需设置，由有维护权的经办人按获准范围在现有企业配置入口重读原行，先确认配置项并发保护和冲突处理，只提交默认项的捕获变更。核分项回执、原键独立回读和其他配置保持，再用普通成员新会话复核。条件提交未落实时先用已有配置验读。原次未知只核原次，不重发。
 
-function bundleDigest(assets) {
-  const hash = createHash('sha256');
-  for (const name of [...assets.keys()].sort(comparePaths)) {
-    hash.update(name, 'utf8').update('\0').update(assets.get(name));
-  }
-  return hash.digest('hex');
-}
+##### 工单负责人和两家企业
 
-const results = compare(name => originals.get(name));
-for (const {name, status} of results) console.log(name + ' ' + status);
-assert(results.every(result => result.status === 'match'), '缺文件或指纹不一致，待核对应部署版本');
-const html = originals.get('index.html').toString('utf8');
-const modules = [...html.matchAll(/<script\b[^>]*\bsrc="\/([^"]+)"/gu)].map(([, name]) => name);
-assert(modules.includes(mainFile), 'HTML 未引用登记的主模块');
-if (mode === undefined) console.log('入口三项匹配');
-
-if (mode !== undefined) {
-  const names = listFiles();
-  assert.equal(new Set(names.map(name => name.toLowerCase())).size, names.length, '大小写不唯一');
-  assert.equal(names.length, Number(fileCount), '完整包文件数不一致');
-  const assets = new Map(names.map(name => [name, digest(readFileSync(join(packageRoot, name)))]));
-  const references = [...html.matchAll(/(?:src|href)="\/([^"]+)"/gu)].map(([, name]) => name);
-  assert.equal(references.length, Number(referenceCount), 'HTML 入口引用数不一致');
-  assert(references.every(name => assets.has(name)), 'HTML 引用缺失');
-  assert.equal(bundleDigest(assets), referenceDigest, '完整包指纹不一致');
-  console.log('整包匹配 ' + names.length + ' 文件，' + references.length + ' 个 HTML 引用');
-
-  if (mode === '--self-test') {
-    const absent = compare(name => name === 'index.html' ? undefined : originals.get(name));
-    const mixed = compare(name => name === 'dts-class-model/manifest.json'
-      ? Buffer.concat([originals.get(name), Buffer.from('\n')]) : originals.get(name));
-    assert.equal(absent.find(result => result.name === 'index.html')?.status, 'missing');
-    assert.equal(mixed.find(result => result.name === 'dts-class-model/manifest.json')?.status, 'mismatch');
-    const fallback = compare(name => name === 'dts-class-model/manifest.json' ? originals.get('index.html') : originals.get(name));
-    assert.equal(fallback.find(result => result.name === 'dts-class-model/manifest.json')?.status, 'mismatch');
-    const lazy = names.find(name => name.startsWith('js/') && name.endsWith('.js') && !references.includes(name) && !paths.includes(name));
-    assert(lazy && !references.includes(lazy) && !paths.includes(lazy), '缺少待测动态文件');
-    const replacement = Buffer.concat([readFileSync(join(packageRoot, lazy)), Buffer.from('\n')]);
-    const changed = new Map(assets).set(lazy, digest(replacement));
-    assert(compare(name => name === lazy ? replacement : originals.get(name))
-      .every(result => result.status === 'match'));
-    assert.notEqual(bundleDigest(changed), referenceDigest);
-    console.log('四项反例通过。清单返回入口 HTML 会被拒绝，替换非入口脚本也无法通过整包核对');
-  }
-}
-```
+1. 对照 A 创建的 X 和 B 的原始需求修订 `requirement`。从 AI 候选与人工采纳差异定位 `adoption`，以原采纳记录追到 `publication`，核该版登记、查询节点与场景、组件版本及独立 Vue 分派页。候选项目名称或无目标菜单不能确定 X。
+2. 两企业各自从正式使用关系取 `grant`，另核 `enablement` 的启用状态、企业配置、应用配置和组件版本。按该企业的正式 `binding` 查原场景。两人分别独立登录，各自核个人目标和查询。仅有一方时保留公共发布依据及该方，另一方和未取得的 `dispatch` 可先省略。查看 `parties` 的单方结果。
+3. `row.queryRecord` 对应本方原查询。`source` 是含运行域、数据宿主、正式模型、资源及绑定范围的完整来源别名，两方不同，不要求物理库不同。`key` 保留原键类型及值的相等关系，不能用标题或行号配对。同键 K 要求 A 只读无分派、B 本次查询有分派许可，并单核 B 本人的独立 Vue 分派入口 `dispatch`。
+4. 上述只读对照不能代替隔离、撤销及办理验收。获准的后续用例还要核 B 持 A 引用在查询前被拒、A 直接触发零派发。取得独立写入授权和服务提交依据后，B 按原状态只提交一次，按原键回读，由接单人独立接收，A 重开同键保持。结果未知先核原次。
+<!-- appworks-observations-end -->
 
 ## 三、遇阻后的下一批
 

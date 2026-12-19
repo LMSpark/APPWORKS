@@ -44,6 +44,8 @@
 
 ### 03-04-06-01 申请和审核的结果判定
 
+2026-12-19 第 1202 批（03-04-06-01，本地）。[正式响应外壳](../../backend-api-contracts/common.ts#L40)以 Code 表示业务状态。现有适配兼容的大小写及状态别名由[保存结果检查](../../packages/spark-data/src/query/formal-owner/save/save-result.ts#L140)逐层核对。同层成功与拒绝冲突，或数组、布尔值冒充状态码时，已派发结果保留未知，不以返回行确认。单一明确拒绝仍保留原错误码，字段失败优先提供具体原因。[包内反例](../../packages/spark-data/src/tests/query/save-result.test.ts#L11)与[申请、取消、审核页面](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L185)复核同笔回执同时含 Code 200 和 code 403 时保留原批次，只核验、不重发、不展示成功卡。夹具不证明线上冲突裁决或原请求终态，也不扩展正式服务字段。
+
 2026-12-17 第 832 批（本地）。[原次核验](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L204)同时核对单条申请的结论和分项。即使失败计数为零，只要有失败行或错误明细，就不能报告已确认。更新回执带有新增键映射也须拒绝。未生效或未知与已确认分项同时出现时，保留原核验入口，不提示重新办理。[审核反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L107)在核验返回处注入矛盾分项，不展示成功卡，不额外查询或重发。服务方仍需提供实际逐项裁决及原请求终态合同。
 
 | 操作 | 本地已有依据及显示范围 | 服务方须补证的条件 |

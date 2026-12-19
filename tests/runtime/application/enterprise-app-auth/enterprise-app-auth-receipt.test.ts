@@ -181,3 +181,28 @@ it.each(['foreign', 'duplicate', 'invalid', 'missing', 'original'])('申请原�
     expect(http.reads).toHaveLength(reads)
   }
 })
+
+it.each(operations)('同笔 $submit 状态码互相矛盾时只核验原提交', async operation => {
+  const {runtime, wrapper} = await open(operation.page, operation.scope)
+  if (operation.start) await click(operation.start)
+  let injected = false
+  http.interceptors.response.use({onResponse(response) {
+    if (!injected && http.saves.length === 1 && response.data && typeof response.data === 'object') {
+      injected = true
+      Object.assign(response.data, {Code: 200, code: 403})
+    }
+    return response
+  }})
+  await click(operation.submit)
+  expect(injected).toBe(true)
+  const view = runtime().resolveView(`${operation.scenario}@enterprise_app_auth@${operation.viewId}`)
+  expect(view?.hasUnconfirmedSave).toBe(true)
+  const batch = view?.dataSet?.saveJournal.batchId
+  expect(batch).toBeTruthy()
+  expect(wrapper.find('.app-auth-submission-result').exists()).toBe(false)
+  await click(operation.verify)
+  expect(view?.dataSet?.saveJournal.batchId).toBe(batch)
+  expect(view?.hasUnconfirmedSave).toBe(true)
+  expect(http.saves).toHaveLength(1)
+  expect(wrapper.find('.app-auth-submission-result').exists()).toBe(false)
+})

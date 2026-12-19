@@ -136,6 +136,41 @@ function assertFieldDiagnostics(envelope: Record<string, unknown>): void {
   if (failures.length) throw new Error(`保存失败：${failures.join('；')}`)
 }
 
+/** 同层状态别名必须一致。格式错误或相互矛盾时，不能凭其中一个值认定成功或明确拒绝。 */
+function checkSaveStatus(item: Record<string, unknown>, message: string): boolean {
+  const ambiguous = '保存回执状态冲突或格式无效，请核验原提交'
+  const codes = new Set<string>()
+  for (const key of ['Code', 'code', 'Status', 'status']) {
+    if (!Object.hasOwn(item, key)) continue
+    const value = item[key]
+    if (typeof value !== 'string' && !(typeof value === 'number' && Number.isFinite(value))) throw Error(ambiguous)
+    const code = String(value).toLowerCase()
+    codes.add(['0', '200', 'success'].includes(code) ? 'success' : code)
+  }
+  const outcomes = new Set<boolean>()
+  for (const key of ['Success', 'success']) {
+    if (!Object.hasOwn(item, key)) continue
+    const value = item[key]
+    if (typeof value !== 'boolean') throw Error(ambiguous)
+    outcomes.add(value)
+  }
+  for (const key of ['Type', 'type']) {
+    const value = item[key]
+    if (value === null || value === undefined) continue
+    if (typeof value !== 'string') throw Error(ambiguous)
+    if (value.trim()) outcomes.add(['success', 'ok'].includes(value.trim().toLowerCase()))
+  }
+  const [code] = codes
+  if (codes.size > 1 || outcomes.size > 1 || code !== undefined && code !== 'success' && outcomes.has(true)) {
+    throw Error(ambiguous)
+  }
+  if (code !== undefined && code !== 'success') {
+    const numeric = Number(code)
+    throw new DataSpaceApiError(Number.isFinite(numeric) ? numeric : 0, message)
+  }
+  return !outcomes.has(false)
+}
+
 export function assertDataSpaceSaveSuccess(response: unknown, options: FormalSaveSuccessOptions = {}): void {
   const outer = record(response)
   const root = record(outer['data'] ?? response)
@@ -146,19 +181,9 @@ export function assertDataSpaceSaveSuccess(response: unknown, options: FormalSav
     root['Message'], root['message'], root['msg'], root['error'],
     result['Message'], result['message'], result['msg'], resultData['Message'], resultData['message']]
   const message = candidates.map(value => text(value)).find(value => value) ?? fallback
-  for (const item of [outer, root, result, resultData]) {
-    const code = item['Code'] ?? item['code'] ?? item['Status'] ?? item['status']
-    if(code !== undefined && !['0', '200', 'success'].includes(String(code).toLowerCase())){
-      const numericCode=Number(code)
-      throw new DataSpaceApiError(Number.isFinite(numericCode)?numericCode:0,message)
-    }
-  }
+  const statuses = [...new Set([outer, root, result, resultData])].map(item => checkSaveStatus(item, message))
   assertFieldDiagnostics(root)
-  for(const item of [outer,root,result,resultData]){
-    const type=text(item['Type']??item['type']).toLowerCase()
-    const success=item['Success']??item['success']
-    if(type&&!['success','ok'].includes(type)||success===false)throw new Error(message)
-  }
+  if (statuses.includes(false)) throw Error(message)
   if (options.treatErrorMessageAsFailure !== false && message !== fallback
     && /(异常|错误|失败|incorrect|error|exception)/i.test(message)) throw new Error(message)
 }

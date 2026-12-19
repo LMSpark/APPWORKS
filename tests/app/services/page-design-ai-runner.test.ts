@@ -654,12 +654,16 @@ it('页面设计正式定义经工具轮次交出原稿和候选，人工审查�
     ['model_action_guide',{kind:'PageTool',actionName:'setFileText'}],
     ['model_action_guide',{kind:'PageTool',actionName:'editNodeTree'}],
     ['model_action_guide',{kind:'SparkNodeTree',actionName:'replaceRoot'}],
+    ['model_action_guide',{kind:'ProjectBlueprint',actionName:'readPageFileText'}],
     ['model_script',{script:`
       const page = this.getActivePageTool()
+      const previous = this.project.readPageFileText('script.js')
+      if (previous !== 'baseline') throw Error('工作文件与原稿不符')
       await page.editNodeTree(async tree => {
         tree.replaceRoot({type:'spark-page',id:'spark-page-root',children:[${JSON.stringify(node)}]})
       })
-      page.setFileText('script.js', '${proposed}')
+      let reads = 0
+      page.setFileText({name:'script.js',get text(){return ++reads === 1 ? '${proposed}' : 'changed'}})
     `}],
     ['agent_complete',{summary:'已准备工单脚本候选'}],
   ] as const
@@ -680,6 +684,7 @@ it('页面设计正式定义经工具轮次交出原稿和候选，人工审查�
     expect(replies[1]).toContain('setFileText')
     expect(replies[2]).toMatch(/tree: SparkNodeTree\)/u)
     expect(replies[3]).toContain('replaceRoot(newRoot: SparkNode)')
+    expect(replies[4]).toContain('pageId?: string')
     expect(result.definitionSource.directoryKey).toBe(directory)
     const rule=files[0]!
     const ruleText=rule.view.getEditingRow(rule.id)?.['text']

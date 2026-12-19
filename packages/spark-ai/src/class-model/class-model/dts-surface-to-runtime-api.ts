@@ -106,6 +106,10 @@ function createApiObjectMetadataFromSurface(
       .filter(({method, overloaded}) => !overloaded && !method.name.startsWith('static '))
       .map(({method}) => {
         const paramsSchema = schemas.bind(requiredMethodParamsSchema(model.name, method))
+        const last = method.parameters?.at(-1)
+        // 引用类型未展开时，schema 仍以解构声明为单个参数键，沿用普通单对象传参。
+        const named = method.parameterStyle === 'named' && last !== undefined
+          && !Object.hasOwn(paramsSchema.properties ?? {}, last.name)
         return {
           name: method.name,
           methodName: method.name,
@@ -115,6 +119,8 @@ function createApiObjectMetadataFromSurface(
           ...(method.provenance === undefined ? {} : { provenance: method.provenance }),
           paramsSchema,
           ...(Object.hasOwn(paramsSchema.properties ?? {}, 'run') ? {runCallback: declaresRunCallback(method)} : {}),
+          ...(named ? {namedArgument: last.flags?.isOptional ? 'optional' as const : 'required' as const} : {}),
+          ...(last?.type.type === 'rest' ? {restParameter: last.name} : {}),
           takesContext: false,
           ...(method.returnSchema === undefined ? {} : { resultSchema: method.returnSchema }),
           ...resultApiProperty(surface, method, toApi),

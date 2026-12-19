@@ -15,6 +15,59 @@ import { ClassModelRuntimeSchema } from '../../class-model/class-model/schema/cl
 import { JsonSchemaValidator } from '@spark-appworks/spark-json-document'
 
 describe('dts-surface-to-runtime-api', () => {
+  it('delivers optional, destructured and rest inputs by their declared calling convention', async () => {
+    const tempRoot = resolve(tmpdir(), `spark-dts-arguments-${process.pid}-${Date.now()}`)
+    const sourcePath = resolve(tempRoot, 'class-model-emit/src/arguments.d.ts')
+    try {
+      mkdirSync(dirname(sourcePath), {recursive: true})
+      writeFileSync(sourcePath, `
+        export class Draft {
+          read(file: string, page?: string): string
+          change(row: {id: number}, notify?: boolean): number
+          refresh({defer}?: {defer?: boolean}): boolean
+          rename({id, text}: {id: number; text: string}): string
+          collect(group: string, ...ids: number[]): string
+          write(options: {enabled?: boolean}): boolean
+          done(): void
+        }
+      `)
+      const bundle = buildDtsClassModelBundle({repoRoot: tempRoot, rootFiles: [sourcePath], outputDir: resolve(tempRoot, 'bundle')})
+      let called = 0
+      const instance = {
+        read(file: string, page = 'active') { called++; return `${page}/${file}` },
+        change(row: {id: number}, notify = false) { called++; return notify ? -row.id : row.id },
+        refresh({defer = true} = {}) { called++; return defer },
+        rename({id, text}: {id: number; text: string}) { called++; return `${id}-${text}` },
+        collect(group: string, ...ids: number[]) { called++; return `${group}${ids.join(',')}` },
+        write(options: {enabled?: boolean}) { called++; return options.enabled ?? true },
+        done() { called++ },
+      }
+      const command = {instance, rootClassName: 'Draft', manifestUrl: pathToFileURL(bundle.manifestPath).href,
+        fetchJson: async (url: string): Promise<unknown> => JSON.parse(readFileSync(fileURLToPath(url), 'utf8'))}
+      const cases = [
+        ['read("rule")','active/rule'], ['read({file:"r",page:"orders"})','orders/r'],
+        ['read("r",undefined)','active/r'], ['change({id:4})',4], ['change({row:{id:3},notify:true})',-3],
+        ['refresh({defer:false})',false], ['refresh()',true], ['rename({id:1,text:"new"})','1-new'],
+        ['collect("a")','a'], ['collect("b",0,2)','b0,2'], ['collect({group:"c",ids:[3,4]})','c3,4'],
+        ['write({})',true], ['write({enabled:false})',false],
+      ] as const
+      for (const [call, data] of cases) {
+        expect.soft(await executeDtsNativeScript({...command, script:`return this.${call}`}),call).toMatchObject({ok:true, data})
+      }
+      const count = called
+      for (const call of ['read("a","b",false)', 'write()', 'done(0)', 'refresh(false)', 'rename(1,"old")',
+        'collect("d","bad")', 'collect({group:"d",ids:0})', 'change({row:{id:3},extra:true})']) {
+        expect.soft(await executeDtsNativeScript({...command, script:`this.${call}; return true`}),call)
+          .toMatchObject({ok:false, checks: expect.arrayContaining([expect.objectContaining({code:'SCHEMA_VALIDATION_FAILED'})])})
+      }
+      expect(called).toBe(count)
+      expect(count).toBe(cases.length)
+    } finally {
+      if (dirname(tempRoot) !== resolve(tmpdir())) throw new Error('unsafe test cleanup path')
+      rmSync(tempRoot, {recursive:true, force:true})
+    }
+  })
+
   it('uses the declared callback signature without converting JSON named run into a mutator', async () => {
     const tempRoot = resolve(tmpdir(), `spark-dts-callback-${process.pid}-${Date.now()}`)
     const sourcePath = resolve(tempRoot, 'class-model-emit/src/edit.d.ts')

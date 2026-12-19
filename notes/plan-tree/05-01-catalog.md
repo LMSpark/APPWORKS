@@ -54,7 +54,7 @@
 
 2026-12-16 第 711 批（05-01-02，本地验证）。[折叠面板](../../packages/spark-component/src/components/containers/layout/structure/RendererCollapse/RendererCollapse.vue#L71)按当前回调通知宿主，视图实例改变时静默恢复当前输入指定的展开项。[并存实例](../../tests/ui/renderer/layout/renderer-tabs-collapse.test.ts#L266)验证替换回调后旧接收方零调用、卸载一个后另一个仍可交互。[数据视图切换](../../tests/ui/renderer/layout/renderer-card-collapse-data-context.test.ts#L75)固定同一输入数组，验证上次折叠状态不带入新视图。两个应用的正式采用另验。
 
-2026-12-16 第 710 批（05-01-01，本地验证）。[版本检查](../../packages/spark-component/src/components/component-version.ts#L35)纳入表格筛选对象生成的 r-filter 和工具栏插槽生成的 r-toolbar。[登记测试](../../packages/spark-component/src/tests/capability/vue-plugin.test.ts#L128)覆盖缺失、恢复、移除和版本变化。[AI 交付](../../tests/app/services/page-design-ai-runner.test.ts#L704)缺少任一实际组件时保留候选、原规则不写入。[影响分析](../../tests/scripts/component-consumers.test.ts#L292)覆盖配置与 Vue 引用。r-filter 停用检查退出 2，涉及 15 个配置页、3 处直接引用、7 处间接引用，另有 40 个文件待核，保留登记。
+2026-12-16 第 710 批（05-01-01，本地验证）。[版本检查](../../packages/spark-component/src/components/component-version.ts#L35)纳入表格筛选对象生成的 r-filter 和工具栏插槽生成的 r-toolbar。[登记测试](../../packages/spark-component/src/tests/capability/vue-plugin.test.ts#L128)覆盖缺失、恢复、移除和版本变化。[AI 交付](../../tests/app/services/page-design-ai-runner.test.ts#L709)缺少任一实际组件时保留候选、原规则不写入。[影响分析](../../tests/scripts/component-consumers.test.ts#L292)覆盖配置与 Vue 引用。r-filter 停用检查退出 2，涉及 15 个配置页、3 处直接引用、7 处间接引用，另有 40 个文件待核，保留登记。
 
 2026-12-15 第 427 批（05-01-02，本地验证）。[富文本格式命令](../../packages/spark-component/src/components/fields/data-components/composables/state/useHtmlEditorState.ts#L88)在聚焦后复核绑定、焦点和完整选区，命令期间同步 input 合并为一次回写。[双编辑器](../../tests/ui/renderer/renderer-field-advanced.test.ts#L177)先复现焦点已到右侧时左侧仍派发加粗，修后转焦与跨区均零派发，本地选区更新一次。使用 DOM 测试环境和模拟格式命令，真实浏览器、跨企业及双应用正式复验未覆盖。
 

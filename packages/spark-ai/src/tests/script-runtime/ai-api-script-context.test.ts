@@ -479,3 +479,34 @@ it('keeps native callbacks out of JSON values while validating every sibling bef
   expect((await invoke({run,value:0})).ok).toBe(true)
   expect(apply).toHaveBeenCalledExactlyOnceWith(run)
 })
+
+it('dispatches exactly the values checked for a native action, including nested data', async () => {
+  const apply = vi.fn()
+  const action = {name:'apply', methodName:'apply', description:'save file', takesContext:false,
+    paramsSchema:paramsSchema({file:{type:'string'}, data:{type:'object', properties:{limit:{type:'number'}}}},['file','data'])}
+  let names = 0, limits = 0
+  const args = {get file(){return ++names === 1 ? 'rule' : 'other'}, data: {get limit(){return ++limits === 1 ? 0 : Infinity}}}
+  const result = await executeAiApiAction({target:{apply}, action, args, ctx:{segments:[]}})
+  expect(result.ok).toBe(true)
+  expect(apply).toHaveBeenCalledExactlyOnceWith('rule',{limit:0})
+  expect([names,limits]).toEqual([1,1])
+})
+
+it('captures parameters before an asynchronous child API becomes available', async () => {
+  const apply = vi.fn()
+  const child: AiApiObjectMetadata = {kind:'child', name:'Child', description:'Draft', actions:[{
+    name:'apply',methodName:'apply',takesContext:false,description:'Change',
+    paramsSchema:paramsSchema({patch:{type:'object',properties:{rows:{type:'array',items:{type:'number'}}}}}, ['patch']),
+  }]}
+  const api: AiApiObjectMetadata = {kind:'root',name:'Root',description:'Editor',actions:[{
+    name:'open',methodName:'open',takesContext:false,description:'Open',paramsSchema:paramsSchema({}),
+    resultApis:[{resultPath:[],api:child}],
+  }]}
+  const context = createAiApiScriptContext({instance:{open:async()=>({apply})},api,ctx:{segments:[]}})
+  const target = readScriptContextCallable(context,'open')()
+  const input = {rows:[1]}
+  const pending = readScriptObjectCallable(target,'apply')(input)
+  input.rows[0] = 9
+  await pending
+  expect(apply).toHaveBeenCalledExactlyOnceWith({rows:[1]})
+})

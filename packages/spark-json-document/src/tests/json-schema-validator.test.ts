@@ -83,3 +83,17 @@ it.each(['constructor','toString','valueOf'])('checks only JSON members for %s a
   }
   expect(input).toStrictEqual(original)
 })
+
+it('returns the checked parameters without re-reading input or publishing an invalid snapshot', () => {
+  let reads = 0
+  const input = {row:{get limit(){return ++reads === 1 ? 0 : false}}}
+  const schema = {type:'object',properties:{row:{type:'object',properties:{limit:{type:'number'}}}}} as const
+  const first = JsonSchemaValidator.readValidatedParams(input,schema)
+  expect(first).toEqual({ok:true,issues:[],value:{row:{limit:0}}})
+  expect(reads).toBe(1)
+  const second = JsonSchemaValidator.readValidatedParams(input,schema)
+  expect(second.ok).toBe(false)
+  expect(second.value).toBeUndefined()
+  expect(second.issues[0]?.path).toBe('$.row.limit')
+  expect(first.value).toEqual({row:{limit:0}})
+})

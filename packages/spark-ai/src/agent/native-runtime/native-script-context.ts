@@ -62,20 +62,18 @@ export type ExecuteAiApiActionCommand = Readonly<{
   validateOptions?: JsonSchemaValidateOptions
 }>
 
+type PreparedActionArgs = Readonly<{
+  /** 通过校验的 JSON 参数，异步子对象就绪后仍使用这份快照。 */
+  args: JsonParams
+  /** 只保留声明允许的原生函数，调用时不传入校验占位值。 */
+  callback?: ScriptCallback
+}>
+
 type ExecuteAiApiActionValueCommand = Readonly<{
   target: unknown
   action: AiApiActionMetadata
-  args: ScriptActionArg
+  prepared: PreparedActionArgs | AiAgentToolResult<never>
   ctx: AiNativePathContext
-  validateOptions: JsonSchemaValidateOptions
-}>
-
-type WrapAsyncApiActionCommand = Readonly<{
-  target: unknown
-  action: AiApiActionMetadata
-  args: JsonParams
-  ctx: AiNativePathContext
-  validateOptions: JsonSchemaValidateOptions
 }>
 
 type CreateResolvedApiSurfaceCommand = Readonly<{
@@ -83,14 +81,6 @@ type CreateResolvedApiSurfaceCommand = Readonly<{
   api: AiApiObjectMetadata
   ctx: AiNativePathContext
   options: ApiProxyOptions
-  validateOptions: JsonSchemaValidateOptions
-}>
-
-type CallApiActionInScriptCommand = Readonly<{
-  target: unknown
-  action: AiApiActionMetadata
-  args: JsonParams
-  ctx: AiNativePathContext
   validateOptions: JsonSchemaValidateOptions
 }>
 
@@ -179,33 +169,59 @@ export async function executeAiApiAction(
   return await executeAiApiActionValue({
     target: command.target,
     action: command.action,
-    args: command.args,
+    prepared: prepareActionArgs(command.action, [command.args], command.validateOptions ?? {}),
     ctx: command.ctx,
-    validateOptions: command.validateOptions ?? {},
   })
+}
+
+/** 等待异步子对象前就固定本次调用。回调单独保存，其余参数只交付校验器返回的 JSON。 */
+function prepareActionArgs(
+  action: AiApiActionMetadata,
+  supplied: readonly unknown[],
+  options: JsonSchemaValidateOptions,
+): PreparedActionArgs | AiAgentToolResult<never> {
+  const normalized = normalizeScriptActionArgList(action, supplied)
+  if (normalized === undefined) {
+    return AiAgentToolResult.failCode(
+      'SCHEMA_VALIDATION_FAILED',
+      `${action.name} 的实参数量或形态与声明不符。`,
+      '请按动作指南传入位置参数或具名对象。',
+    )
+  }
+  const acceptsCallback = actionRequiresRun(action)
+  const args = acceptsCallback ? {...normalized} : normalized
+  const run = acceptsCallback && Object.hasOwn(args, 'run') ? args['run'] : undefined
+  const callback = isScriptCallable(run) ? run : undefined
+  const validation = JsonSchemaValidator.readValidatedParams(
+    callback ? {...args, run: action.runCallback ? {} : null} : args,
+    action.paramsSchema,
+    options,
+  )
+  if (validation.value === undefined) {
+    return AiAgentToolResult.failCode(
+      'SCHEMA_VALIDATION_FAILED',
+      `${action.name} 参数不符合 paramsSchema: ${JsonSchemaValidator.formatJsonValidationIssues(validation.issues)}`,
+      '先读取 model_action_guide 或脚本上下文对应方法的 paramsSchema，再按 schema 修正参数。',
+    )
+  }
+  if (acceptsCallback && !callback) {
+    return AiAgentToolResult.failCode(
+      'SCHEMA_VALIDATION_FAILED',
+      `${action.name} requires a callback argument; compatible { run } must be a function.`,
+      `${action.name} 需要 callback 参数；见 model_action_guide（ClassModel 知识索引）与 RECOVERY_HINT。`,
+    )
+  }
+  const rest = action.restParameter
+  if (rest !== undefined && !Array.isArray(validation.value[rest])) {
+    return AiAgentToolResult.failCode('SCHEMA_VALIDATION_FAILED', `${action.name}.${rest} 必须是数组。`)
+  }
+  return {args: validation.value, ...(callback ? {callback} : {})}
 }
 
 function executeAiApiActionValue(
   command: ExecuteAiApiActionValueCommand,
 ): AiAgentToolResult<unknown> | Promise<AiAgentToolResult<unknown>> {
-  const normalizedArgs = normalizeScriptActionArgs(command.action, command.args)
-  // 函数本身不属于 JSON。结构化回调用空对象，显式注册保留 null 占位，
-  // 只在原生分派时交出同一次读取的函数，指南和普通数据仍使用原 schema。
-  const acceptsCallback = actionRequiresRun(command.action)
-  const args = acceptsCallback ? {...normalizedArgs} : normalizedArgs
-  const callback = acceptsCallback && Object.hasOwn(args, 'run') && isScriptCallable(args['run'])
-  const validation = JsonSchemaValidator.validateDeserializedParams(
-    callback ? {...args, run: command.action.runCallback ? {} : null} : args,
-    command.action.paramsSchema,
-    command.validateOptions,
-  )
-  if (!validation.ok) {
-    return AiAgentToolResult.failCode(
-      'SCHEMA_VALIDATION_FAILED',
-      `${command.action.name} 参数不符合 paramsSchema: ${JsonSchemaValidator.formatJsonValidationIssues(validation.issues)}`,
-      '先读取 model_action_guide 或脚本上下文对应方法的 paramsSchema，再按 schema 修正参数。',
-    )
-  }
+  if (command.prepared instanceof AiAgentToolResult) return command.prepared
   if (!isMethodTarget(command.target)) {
     return AiAgentToolResult.failCode(
       'FUNCTION_NOT_IMPLEMENTED',
@@ -221,27 +237,13 @@ function executeAiApiActionValue(
       '检查业务 class 是否实现了 ClassModel 声明的 methodName。',
     )
   }
-  const raw = callApiMethod({
-    method,
-    target: command.target,
-    action: command.action,
-    ctx: command.ctx,
-    args,
-  })
+  const raw: unknown = command.prepared.callback
+    ? Reflect.apply(method, command.target, [command.prepared.callback])
+    : callApiMethod({method, target: command.target, action: command.action, ctx: command.ctx, args: command.prepared.args})
   if (isPromiseLike(raw)) {
     return Promise.resolve(raw).then(value => wrapRawActionResult(value))
   }
   return wrapRawActionResult(raw)
-}
-
-async function wrapAsyncApiActionValue(command: WrapAsyncApiActionCommand): Promise<unknown> {
-  return unwrapActionResult(command.action.name, await executeAiApiAction({
-    target: command.target,
-    action: command.action,
-    args: command.args,
-    ctx: command.ctx,
-    validateOptions: command.validateOptions,
-  }))
 }
 
 function wrapRawActionResult(raw: unknown): AiAgentToolResult<unknown> {
@@ -327,29 +329,10 @@ function createApiSurface(
       const action = state.api.actions.find(candidate => candidate.name === property)
       if (action !== undefined) {
         return (...args: readonly unknown[]) => {
-          const normalizedArgs = normalizeScriptActionArgList(action, args)
-          if (state.resolved.settled) {
-            return wrapResultApis({
-              value: callApiActionInScriptValue({
-                target: state.resolved.value,
-                action,
-                args: normalizedArgs,
-                ctx,
-                validateOptions: state.validateOptions,
-              }),
-              resultApis: action.resultApis ?? [],
-              ctx,
-              validateOptions: state.validateOptions,
-            })
-          }
+          const prepared = prepareActionArgs(action, args, state.validateOptions)
+          const invoke = (target: unknown) => callApiActionInScriptValue({target, action, prepared, ctx})
           return wrapResultApis({
-            value: state.value.then(target => wrapAsyncApiActionValue({
-              target,
-              action,
-              args: normalizedArgs,
-              ctx,
-              validateOptions: state.validateOptions,
-            })),
+            value: state.resolved.settled ? invoke(state.resolved.value) : state.value.then(invoke),
             resultApis: action.resultApis ?? [],
             ctx,
             validateOptions: state.validateOptions,
@@ -432,9 +415,8 @@ function createResolvedApiSurface(command: CreateResolvedApiSurfaceCommand): unk
           value: callApiActionInScriptValue({
             target: command.target,
             action,
-            args: normalizeScriptActionArgList(action, args),
+            prepared: prepareActionArgs(action, args, command.validateOptions),
             ctx: command.ctx,
-            validateOptions: command.validateOptions,
           }),
           resultApis: action.resultApis ?? [],
           ctx: command.ctx,
@@ -458,14 +440,8 @@ function createResolvedApiSurface(command: CreateResolvedApiSurfaceCommand): unk
   })
 }
 
-function callApiActionInScriptValue(command: CallApiActionInScriptCommand): unknown {
-  const result = executeAiApiActionValue({
-    target: command.target,
-    action: command.action,
-    args: command.args,
-    ctx: command.ctx,
-    validateOptions: command.validateOptions,
-  })
+function callApiActionInScriptValue(command: ExecuteAiApiActionValueCommand): unknown {
+  const result = executeAiApiActionValue(command)
   if (isPromiseLike(result)) {
     return result.then(value => unwrapActionResult(command.action.name, value))
   }
@@ -700,22 +676,6 @@ function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
 }
 
 function callApiMethod(command: CallApiMethodCommand): unknown {
-  if (actionRequiresRun(command.action)) {
-    const runValue = Object.hasOwn(command.args, 'run') ? command.args['run'] : undefined
-    if (typeof runValue === 'function') return Reflect.apply(command.method, command.target, [runValue])
-    if (runValue !== undefined) {
-      return AiAgentToolResult.failCode(
-        'SCHEMA_VALIDATION_FAILED',
-        `${command.action.name}.run must be a function, received ${typeof runValue}.`,
-        `在 model_script 中 ${command.action.name} 需要传 callback；见 model_action_guide 与 RECOVERY_HINT。`,
-      )
-    }
-    return AiAgentToolResult.failCode(
-      'SCHEMA_VALIDATION_FAILED',
-      `${command.action.name} requires a callback argument; compatible { run } must be a function.`,
-      `${command.action.name} 需要 callback 参数；见 model_action_guide（ClassModel 知识索引）与 RECOVERY_HINT。`,
-    )
-  }
   if (command.action.takesContext === true) return command.method.call(command.target, command.ctx, command.args)
   if (command.action.takesContext === false) {
     return Reflect.apply(command.method, command.target, projectPositionalArgs(command.action, command.args))
@@ -730,79 +690,50 @@ function actionRequiresRun(action: AiApiActionMetadata): boolean {
   return action.runCallback ?? (action.paramsSchema.properties?.['run'] === true)
 }
 
-
 function projectPositionalArgs(action: AiApiActionMetadata, args: JsonParams): readonly unknown[] {
-  const properties = action.paramsSchema.properties
-  if (properties === undefined) return []
-  // 与 JSON 校验一致，省略的参数保留空位，不传入同名的继承成员。
-  return Object.keys(properties).map(name => Object.hasOwn(args, name) ? args[name] : undefined)
+  if (action.namedArgument) return [args]
+  const values: unknown[] = []
+  for (const name of Object.keys(action.paramsSchema.properties ?? {})) {
+    // 具名输入允许跳过前面的可选参数，不能把继承成员传入这个空位。
+    const value = Object.hasOwn(args, name) ? args[name] : undefined
+    if (name === action.restParameter && Array.isArray(value)) values.push(...value)
+    else values.push(value)
+  }
+  return values
 }
 
+/** 解析原生位置实参或完整具名对象。只在此处决定形态，不把已经归一化的对象再次包装。 */
 function normalizeScriptActionArgList(
   action: AiApiActionMetadata,
   args: readonly unknown[],
-): JsonParams {
-  if (args.length === 0) return normalizeScriptActionArgs(action, {})
-  if (args.length === 1) return normalizeScriptActionArgs(action, args[0])
-  if (actionRequiresRun(action) && args.length > actionParamNames(action).length) {
-    throw new AiApiScriptActionFailure(action.name, AiAgentToolResult.failCode(
-      'SCHEMA_VALIDATION_FAILED',
-      `${action.name} 的位置参数超过声明数量。`,
-      '请按动作指南传入回调及已声明的参数。',
-    ))
+): Readonly<Record<string, unknown>> | undefined {
+  const schema = action.paramsSchema
+  const properties = schema.properties ?? {}
+  const names = Object.keys(properties)
+  const first = names[0]
+  const single = args[0]
+  const rest = action.restParameter
+  if (rest !== undefined && names.at(-1) !== rest) return undefined
+  if (action.namedArgument) {
+    if (!args.length && action.namedArgument === 'optional') return {}
+    return args.length === 1 && isRecord(single) ? single : undefined
   }
-  return normalizePositionalScriptArgs(action, args)
-}
-
-/** model_script 常把 mutator 回调和原生对象参数直接传入；这里归一化为 ClassModel paramsSchema。 */
-function normalizeScriptActionArgs(
-  action: AiApiActionMetadata,
-  args: unknown,
-): JsonParams {
-  // 非回调动作也必须保留误传的函数，让 JSON 校验拒绝它，不能当成空参数执行。
-  if (typeof args === 'function') return paramsFromRecord({ run: args })
-  const paramNames = actionParamNames(action)
-  const paramName = paramNames[0]
-  if (paramName !== undefined && paramNames.length === 1 && shouldWrapSingleNativeArgument(action, args)) {
-    return paramsFromRecord({ [paramName]: args })
+  if (args.length === 1 && isRecord(single)) {
+    const named = names.some(name => Object.hasOwn(single, name))
+    if (named || first === undefined || actionRequiresRun(action)
+      || (first !== rest && !schemaAcceptsObject(properties[first], schema['$defs']))) {
+      return rest !== undefined && !Object.hasOwn(single, rest) ? {...single, [rest]: []} : single
+    }
   }
-  return isJsonParams(args) ? args : {}
-}
-
-function normalizePositionalScriptArgs(
-  action: AiApiActionMetadata,
-  args: readonly unknown[],
-): JsonParams {
-  const paramNames = actionParamNames(action)
-  if (paramNames.length === 0) return {}
-  const next: Record<string, unknown> = {}
-  for (let index = 0; index < Math.min(args.length, paramNames.length); index += 1) {
-    const paramName = paramNames[index]
-    if (paramName !== undefined) next[paramName] = args[index]
+  if (rest === undefined && args.length > names.length) return undefined
+  const entries: Array<[string, unknown]> = []
+  for (const [index, name] of names.entries()) {
+    if (name === rest) entries.push([name, args.slice(index)])
+    else if (index < args.length && (args[index] !== undefined || schema.required?.includes(name))) {
+      entries.push([name, args[index]])
+    }
   }
-  return paramsFromRecord(next)
-}
-
-function paramsFromRecord(record: Record<string, unknown>): JsonParams {
-  return isJsonParams(record) ? record : {}
-}
-
-function isJsonParams(value: unknown): value is JsonParams {
-  return isRecord(value)
-}
-
-function shouldWrapSingleNativeArgument(action: AiApiActionMetadata, args: unknown): boolean {
-  const paramNames = actionParamNames(action)
-  const paramName = paramNames[0]
-  if (paramName === undefined) return false
-  if (actionRequiresRun(action) && paramNames.length === 1 && paramName === 'run') {
-    return false
-  }
-  if (isRecord(args) && Object.prototype.hasOwnProperty.call(args, paramName)) return false
-  const propertySchema = action.paramsSchema.properties?.[paramName]
-  if (propertySchema === undefined) return false
-  if (!isRecord(args)) return true
-  return schemaAcceptsObject(propertySchema, action.paramsSchema['$defs'])
+  return Object.fromEntries(entries)
 }
 
 function schemaAcceptsObject(schema: unknown, definitions: unknown, visited = new Set<string>()): boolean {
@@ -822,10 +753,6 @@ function schemaAcceptsObject(schema: unknown, definitions: unknown, visited = ne
     const branches = schema[keyword]
     return Array.isArray(branches) && branches.some(branch => schemaAcceptsObject(branch, definitions, new Set(visited)))
   })
-}
-
-function actionParamNames(action: AiApiActionMetadata): string[] {
-  return Object.keys(action.paramsSchema.properties ?? {})
 }
 
 function samePath(left: readonly string[], right: readonly string[]): boolean {

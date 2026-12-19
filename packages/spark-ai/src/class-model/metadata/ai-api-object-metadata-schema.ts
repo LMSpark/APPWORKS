@@ -126,6 +126,10 @@ export type AiApiActionMetadata = Readonly<{
   paramsSchema: JsonSchemaObject
   /** 仅单个必需的 run 函数参数按原生回调调用。false 表示同名数据，缺省兼容显式注册的 run: true。 */
   runCallback?: boolean
+  /** 单个对象解构参数已展开为 schema 的具名字段，派发时仍整体传入。 */
+  namedArgument?: 'required' | 'optional'
+  /** 原声明尾部的剩余参数名，校验时收集成数组，调用时按原顺序展开。 */
+  restParameter?: string
   /** 是否将 AiNativePathContext 作为首参注入 method。 */
   takesContext?: boolean
   /** 返回值 JSON Schema。 */

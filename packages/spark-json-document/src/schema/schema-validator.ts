@@ -8,7 +8,7 @@
 import Ajv2020, { type ErrorObject, type ValidateFunction } from 'ajv/dist/2020.js'
 import { isRecord } from '@spark-appworks/spark-utils'
 import { formatJsonPath, type JsonPath } from '../core/json-path'
-import { readJsonValue } from '../core/json-types'
+import { isJsonObject, readJsonValue, type JsonParams, type JsonValue } from '../core/json-types'
 import { attachJsonSchemaDefs } from './schema-attach'
 import { ensureJsonSchema } from './schema-defs'
 import type { JsonSchema, JsonSchemaObject } from './schema-types'
@@ -31,6 +31,12 @@ export type JsonValidationResult = Readonly<{
   ok: boolean
   /** 校验问题列表；ok 为 true 时为空数组，ok 为 false 时包含所有不满足 schema 的诊断条目。 */
   issues: readonly JsonValidationIssue[]
+}>
+
+/** 在需要继续执行的调用中携带本次校验过的 JSON 快照。 */
+type ValidatedJson<T> = JsonValidationResult & Readonly<{
+  /** 仅通过校验时返回。失败时不交付原始对象或部分字段。 */
+  value?: T
 }>
 
 /** 校验选项：文档级 $defs 供 AJV 2020 原生解析 #/$defs/* $ref。 */
@@ -156,6 +162,16 @@ export class JsonSchemaValidator {
     schema: unknown,
     options?: JsonSchemaValidateOptions,
   ): JsonValidationResult {
+    const {ok, issues} = JsonSchemaValidator.readValidatedParams(params, schema, options)
+    return {ok, issues}
+  }
+
+  /** 校验调用参数并交付同一次读取的对象。后续派发使用 value，避免再读原对象中的动态属性。 */
+  static readValidatedParams(
+    params: unknown,
+    schema: unknown,
+    options?: JsonSchemaValidateOptions,
+  ): ValidatedJson<JsonParams> {
     // 步骤 ①：params 必须是普通 JSON 对象
     if (!isRecord(params)) {
       return {
@@ -173,7 +189,8 @@ export class JsonSchemaValidator {
     }
 
     // 步骤 ③④：AJV 编译并校验（$ref 由 AJV 2020 + 文档级 $defs 解析）
-    return JsonSchemaValidator.validateJsonValue(params, schema, options)
+    const {ok, issues, value} = JsonSchemaValidator.readValidatedValue(params, schema, options)
+    return ok && isJsonObject(value) ? {ok, issues, value} : {ok: false, issues}
   }
 
   /** 校验任意 JSON 值是否符合 JSON Schema。用于属性值与直调 function 参数兜底校验。 */
@@ -182,6 +199,15 @@ export class JsonSchemaValidator {
     schema: JsonSchema,
     options?: JsonSchemaValidateOptions,
   ): JsonValidationResult {
+    const {ok, issues} = JsonSchemaValidator.readValidatedValue(value, schema, options)
+    return {ok, issues}
+  }
+
+  private static readValidatedValue(
+    value: unknown,
+    schema: JsonSchema,
+    options?: JsonSchemaValidateOptions,
+  ): ValidatedJson<JsonValue> {
     const document = ensureJsonSchema(attachSchemaDefs(schema, options?.schemaDefs))
     let validate
     try {
@@ -195,7 +221,7 @@ export class JsonSchemaValidator {
     })
     if (snapshot === undefined) return {ok: false, issues}
     if (validate(snapshot)) {
-      return { ok: true, issues: [] }
+      return { ok: true, issues: [], value: snapshot }
     }
     return {
       ok: false,

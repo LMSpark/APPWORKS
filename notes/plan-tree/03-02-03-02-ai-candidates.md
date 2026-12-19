@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+2026-12-20 第 1230 批（03-02-03-02-11，工作包 20，本地验收）。从结构化声明核对位置、可选、解构和剩余参数，错误输入在调用前拒绝。校验后按同一份快照派发，等待子对象期间的修改不改变原次工具输入。正式页面设计工作流定义配模拟工具轮次，省略页面 ID 能读取当前原稿，规则和脚本候选均交工作台待审。见[用例和验收范围](../data-space-retirement-ledger.md#appworks-arguments-1230)。
+
 2026-12-19 第 1162 批（03-02-03-02-11，本地验证）。工作包 02。[策划提示词](../../src/services/ai/agent-workflow-bindings.ts#L435)分别与审批输入、局部工具冻结材料对照。两者均提供时必须同时匹配。[同键替换](../../tests/app/services/project-planning/grouped-planning-contract.test.ts#L579)逐项改变项目与节点需求、附件、场景、标题、类型及删去节点，均拒绝生成。保留原材料及空选正例。仅验本地任务，不证明正式发布与企业采用。
 
 2026-12-19 第 1161 批（03-02-03-02-03，本地验证）。工作包 02。[项目模型](../../packages/spark-project-model/src/project/project-blueprint.ts#L694)按节点输出可选逻辑场景引用。[工作流](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L190)从同一材料取值，限定选区后校验。[双节点](../../packages/spark-project-model/src/tests/project-model.test.ts#L40)同名不同场景，根未绑定不补值。[工具读取](../../tests/app/services/project-planning-ai-runner.test.ts#L139)单节点、列表与提示词保留同一引用，空选不扩大，不含物理模型与原始行。未证明正式资源或数据权限。
@@ -72,11 +74,11 @@
 
 第七百八十五批（03-02-03-02-07）。[原场景结算](../../src/services/project/scenario-definition-save-receipt.ts#L115)核对办理范围和批次后，[交付端](../../src/services/page-design/page-design-inline-delivery.ts#L176)按视图保留原选择键、状态及确认数量，独立于文件回执和后续草稿。[回执丢失后续核](../../tests/app/services/page-design-inline-delivery.test.ts#L686)同批次不重发，原待核记录保持不变。新编辑留待独立显式保存。[部分确认](../../tests/app/services/page-design-inline-delivery.test.ts#L810)同时保留已确认布局与零确认的视图定义，不能由选择顺序推断已写行。仅验证本地数据集和夹具，未证明实服逐行回读。
 
-第七百八十四批（03-02-03-02-06）。[生成检查](../../src/services/page-design/page-design-ai-runner.ts#L322)保留原候选的标准组件及锁定版本要求。[交付端](../../src/services/page-design/page-design-inline-delivery.ts#L143)在整批预检和规则文件实际派发前复核登记，后一次在宿主复核之后。原文件编辑许可、草稿及目标检查仍各自执行。[宿主复核时撤销筛选组件](../../tests/app/services/page-design-ai-runner.test.ts#L773)后，规则列为未调用保存，原文件不变，候选仍可处理。此检查不授予正式写入权，服务端许可仍待实证。
+第七百八十四批（03-02-03-02-06）。[生成检查](../../src/services/page-design/page-design-ai-runner.ts#L322)保留原候选的标准组件及锁定版本要求。[交付端](../../src/services/page-design/page-design-inline-delivery.ts#L143)在整批预检和规则文件实际派发前复核登记，后一次在宿主复核之后。原文件编辑许可、草稿及目标检查仍各自执行。[宿主复核时撤销筛选组件](../../tests/app/services/page-design-ai-runner.test.ts#L778)后，规则列为未调用保存，原文件不变，候选仍可处理。此检查不授予正式写入权，服务端许可仍待实证。
 
 第七百八十三批（03-02-03-02-05）。[原候选检查](../../src/services/page-design/page-design-ai-runner.ts#L499)按次固定已知绑定冲突和待核场景。场景后来补齐或人工改稿通过，[发布对照](../../src/views/features/application/application-function-management/ui/blueprint-state/page-ai-publication-comparison.ts#L70)仍区分原候选和决定稿，独立标注运行验证未执行。[补齐场景](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1043)、[修正越域绑定](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1129)与[发布复核](../../tests/app/dev/page-publication-ai-review.ts#L226)分别核对。只保留本地绑定检查提供的冲突，其他异常不复制正文。跨会话持久记录和实服采用仍待核。
 
-第七百八十二批（03-02-03-02-04）。[规则引用检查](../../src/services/page-design/page-tool-call.ts#L70)按完整绑定逐项汇总未声明场景、模型或命名视图不唯一、缺失输出字段。模型或视图无法确定时不推断字段。检查顺序及诊断变化，放行条件仍用 v4。[同一份工单候选](../../tests/app/services/page-design-ai-runner.test.ts#L733)同时报告四处冲突，只读一次已声明场景，跳过越域场景，原文件未写。组件登记、工具身份和场景文件解析失败仍会中止检查。
+第七百八十二批（03-02-03-02-04）。[规则引用检查](../../src/services/page-design/page-tool-call.ts#L70)按完整绑定逐项汇总未声明场景、模型或命名视图不唯一、缺失输出字段。模型或视图无法确定时不推断字段。检查顺序及诊断变化，放行条件仍用 v4。[同一份工单候选](../../tests/app/services/page-design-ai-runner.test.ts#L738)同时报告四处冲突，只读一次已声明场景，跳过越域场景，原文件未写。组件登记、工具身份和场景文件解析失败仍会中止检查。
 
 第七百八十一批（03-02-03-02-03）。[页面生成审查](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L776)核对工作区、应用及策划输入归属，从已回读蓝图对应的[原始输入](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L834)展示项目需求、目标节点标题、类型、需求、场景和附件引用，与当前材料分列。[来源复核](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L504)覆盖未入选节点、其他应用及无关节点。未入选只说明输入缺项，不推断节点新建。附件正文版本与正式服务履历待核。
 

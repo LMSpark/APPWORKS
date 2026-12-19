@@ -44,6 +44,18 @@
 
 ### G2 本地工作令队列
 
+**2026-12-19 第一千二百一十七批（00，交付对账，1 批）。** main 改前 316902c10e5a96055c4656450ad10d0e384308e0。纠正[当前推进看板](#appworks-codex-handoff)仍指向旧聊天及第 19 批、[八项交付表](plan-tree/00-appworks-plan.md#八项交付的证据边界)仅追至第 539 批的问题。按文件编号及显式节点锚点去重，剔除有子项的父节点，01～05 分别为 47、8、177、18、13 个叶节点。改前台账可直接定位 251 个编号，其余 12 个沿以下原记录追踪。编号覆盖不等于验收通过，不改变 20 包及正式验收分母。
+
+- 01-02-01-02、01-02-01-03、01-02-01-04 由[第 747 批](plan-tree/01-02-01-management-binding.md#验收标准)承接。目标冲突有本地验证，逐应用初始委派和后续管理关系变更待部署方及服务方补证。01-02-03-02 见[第 752 批](plan-tree/01-02-03-management.md#验收标准)，待正式运行绑定、本人入口与目标引用。
+- [应用层合并归属](plan-tree/03-application.md#非主编号的验收归属)覆盖 03-05-05-02-01-01（843、878～879）、03-06-07-01（908～914）、03-07-05-01 及 03-07-05-03（992～994）、03-07-05-02-02（929）、03-07-06-01 及 03-07-06-02-01（995～1007）、03-07-08-02-03（977、1013～1014）。正式服务状态、资源版本、逐件结果、流程触发及报表引擎分别按原项补证。
+
+- 从 975aa72aedbd0f0d46557be9267ce3d51190d0be 后到第 1216 批，连续 494 条改前哈希与主仓第一父提交逐一相符，每批均有原树记录。01-02-03-03 的直接记录在第 484 批，受托入口条件另见第 752 批。第 1041 批页面合验覆盖 17 项，[第 411 批剩余一项](plan-tree/04-page.md#验收标准)沿用正式交接条件。第 1214 批夹具只证明本地分派和接单人重开。第 879、1082、1215 批标书记录按独立应用接续。
+- 第 1010 批已在宿主和命令派发前核必存表单，纠正 [FR-16-02](plan-tree/03-07-business-options.md#fr-16-02) 仍称只有取消才阻断的旧判断。生产表单接入、审批原次和后继人真实接收仍待验。修复主责表、包项目与标书交接表中 12 处只指向闭合括号的源码引用，补齐受理、生成、保存和读取所对应的执行位置。
+
+本批接续已有三份未提交记录。核对 00、主责节点的证据、台账和度量。首次计划树检查发现交付点编号误作平行计划号，复查又发现包项目仅接受单行源码锚点、恢复表须保留原结束标记。修正后[计划树核验](verify-appworks-plan-tree.md#重跑命令)、pnpm run verify:docs（247 份）和 git diff HEAD --check 均退出 0。49 项策划、66 条说明书要求、22 项原差距及 8 项待决规则均可追踪。复核现有 ClassModel 清单摘要与第 1216 批一致，清单及 1892 份分片在生成目录与构建目录逐字节相同。产品、测试、合同、部署和定时安排均未改，工程基线沿用第 1216 批。
+
+本地对账已收口，未新增正式签收。没有新增可独立实施的产品工作令。按[八项交付](plan-tree/00-appworks-plan.md#八项交付的证据边界)分项恢复，最早为企业接入。同版入口及部署方逐应用委派材料到达后先核原应用键、运行绑定与普通成员本人访问。仅收到其他分项材料时单独核对应项。Git 按本批所在提交和三端原分支回读核交付。
+
 **2026-12-19 第一千二百一十六批（03，合并验收，1 批）。** main 改前 65d35fc58ae167408fdf0b5bbccdf6f4555bdbd6，三端一致。从 3d0f27b5713857c7dbfeb95bf7a765e17e53ebe4 起第 1149～1215 批的 67 条改前记录与 Git 父提交一致。208 文件含产品 88、测试 78、工具 2、记录 40，无删除改名。登记、蓝图、查询原行、保存及发布约束变化有意，去除一条文件大小豁免，未降门禁。[应用合并](plan-tree/03-application.md#验收标准)复用第 1021 批，按变化查实际消费者。
 
 首轮 pnpm run test:run --maxWorkers=5 --silent=true 907 文件 19889 项中 5 文件 19 项失败。修复第 1201 批严格校验原行后代理对象选不中、第 1199 批保存错误丢失视图定位及第 1158 批表格测试在根环境被替身拦截。保持同键异源拒绝及非法值零提交。定向五文件 84 项通过。pnpm run verify:cross-layer packages/spark-component/src/tests/runtime/table-current-row.test.ts tests/runtime/page/structured-config/data-code/data-code-list.test.ts 为 1 和 12 项，pnpm run verify:cross-layer packages/spark-data/src/tests/crud/validation/query-save-validation.test.ts tests/runtime/component/data-view-record-editing.test.ts 为 54 和 42 项，均通过。两包类型检查通过。
@@ -2926,13 +2938,16 @@ generate:class-model-surface、verify、build、verify:dist 和指南 JSON Schem
 
 <a id="appworks-codex-handoff"></a>
 
-### 2026-12-10 Codex 统一接续
+### 2026-12-19 统一接续
 
-AppWorks 持续迭代目标已在 Codex 侧栏「SPARK AppWorks · 统一接续」的「深度整合 Codex 进程」启用。该聊天统一接收材料、排定工作令和接收定时复查，目标范围与执行授权以本台账首页及根规约为准。原实施、移交及架构研读三个聊天已归档，可回查完整记录。并行研读和独立验收沿用现行分工，共享主仓同一时间只由一个已排定的工作令写入。交接记录只更新本看板，原日志和证据仍可从各批记录追溯。
+从[唯一计划树的八项交付](plan-tree/00-appworks-plan.md#八项交付的证据边界)进入。实际进度取[工作令记录](#g2-本地工作令队列)、主责节点的验收日志和当前主仓。旧聊天与历史批次末尾的接续建议只供回查。
 
-- **本地实施。** G2 已排工作令均有本地验收记录。`607523774` 是 RC-03、WO-11 与正式生成物的交付提交。`344bc00aa` 是第 19 批比较用的产品基线，本次对账时主仓 `main` 为 `b519bad0e`，两者之间仅更新了本台账。当前无待实施的已排工作令。[G2 工作令](#g2-本地工作令队列) · [第 19 批](#n7-n8-precheck-20261210)
-- **实服验收（N9）。** 任一阶段收到正式部署记录、服务合同或获准样本后，按对应责任方和原入口独立恢复。A 已回读原应用的登记地址。由发布方补齐同部署的在服版本、获准入口及原应用正式键映射后，按对应候选核产物、实际应用键及个人入口。[A–F 恢复条件](#appworks-formal-acceptance-resume)
-- **到期复查。** 原定时复查已转至「深度整合 Codex 进程」，北京时间 2027-01-06 23:30 核 N7 的维度目录和流程监控计划，2027-01-08 23:30 核 N8 的 30 天留存。按第 19 批清单与届时主仓复核后，将证据回填本台账及度量记录。原云端「SPARK AppWorks 持续推进与纠偏」和「SPARK AppWorks 持续迭代交付」均已核实处于暂停状态。[到期前证据](#n7-n8-precheck-20261210) · [维度回填](#n7-dimension-directory-readback)
+- **剩余工作**　第 1217 批对照[20 包矩阵](#工作包矩阵g2-本地范围已确认)及 19 个任务分支。已确认且可立即实施的产品工作令 0 项，待合并的产品改动 0 项。01～05 的已验范围沿用各阶段记录。包 05 的复制和同步、包 18 的运维只按可复现的实际差额恢复。扩展交互待业务方明确，其他待决事项见[决策与阻断](../docs/architecture/appworks-project-planning/project-governance-contracts.md#决策与阻断)。新证据到达时，按实际依赖选择最早受影响的交付点。
+- **本地合并验收**　第 1216 批产品提交 `316902c10e5a96055c4656450ad10d0e384308e0` 已在三个正式远端回读一致。根项目 907 文件 19889 项、七包 183 文件 3318 项分别通过，范围重叠。保留[第 19 批原对照](#n7-n8-precheck-20261210)，不再用其版本判定当前排期。
+- **正式验收（N9）**　A 只取得原应用登记地址。发布方补齐同部署的在服版本、获准入口和原应用正式键映射后，按原候选独立冷开，核对实际应用键与本人入口。其他事项分别按[A–F 恢复条件](#appworks-formal-acceptance-resume)接收输入。DOCX 上传仍受文件合同阻断。工单方补同一需求修订、正式应用和 Vue 分派版本，两企业补各自启用、绑定和同键样本。[SmartBid](plan-tree/03-05-05-03-bid-acceptance.md#验收标准)另由投标方和渠道交签后实件、递交记录与原回执。
+- **到期复查**　按[第 19 批清单](#n7-n8-precheck-20261210)，北京时间 2027-01-06 23:30 核 N7 的维度目录和流程监控计划，2027-01-08 23:30 核 N8 的 30 天留存。按届时主仓回填本台账及度量记录。[维度回填](#n7-dimension-directory-readback)。日期是复查安排，未核实自动化运行状态。
+
+### 历史工作令交接
 
 **2026-12-08 上轮 WO-04 至 WO-06 收口。** WO-05 定版全量 14,543/14,543 通过。WO-04 当时受阻的目录联接用例已在同一 Windows 主仓复验 12/12 通过。WO-06 根门禁通过，定版全量 14,548/14,549，退出 1。唯一超时用例按原设置单项复验 1/1 通过。下列各批记录中的“下一份”均指该批结束时的排期。[WO-05 定版全量](../artifacts/appworks-implementation-takeover/wo-05-final-full.log) · [WO-04 环境复验](../artifacts/appworks-implementation-takeover/wo-05-environment-check.log) · [WO-06 定版全量](../artifacts/appworks-implementation-takeover/wo-06-full-verification.log) · [超时用例复验](../artifacts/appworks-implementation-takeover/wo-06-designer-recheck.log)
 
@@ -2961,7 +2976,7 @@ AppWorks 持续迭代目标已在 Codex 侧栏「SPARK AppWorks · 统一接续�
 
 AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证服务方提供各自的原请求键、正式回执、服务终态及获准按键读取入口。A 的目录入口和 D 的已有账号冷登录各签对应读取。原注册按原裁决及正式账号键单独对账。获准登录时另核该次注册账号的独立登录及实际权限。企业待审按原状态确认已注册但未建立登录会话。缺原请求或正式终态的分项维持待验。 [两类注册的原回执与认证接续](formal-acceptance-recovery.md#at-01-原注册回执与认证接续)
 
-**等待正式验收材料。** 整表解除绑定已按 WO-11 完成本地验收。当前合并候选包含 RC-03 与 WO-11，以 `6553ea0ff` 为基线，已记录 17 个输入路径及 7 份日志的 SHA-256。指纹在全量结束后采集，输入文件时间均早于 WO-11 全量开始。合同目录与会话附件未发现新增材料。任一阶段取得上表所列的正式材料后，从对应原入口恢复。发布方优先提供正式构建地址与标识、原应用直链、获准测试者和最终路由到原应用正式键的映射。[合并候选指纹](../artifacts/appworks-implementation-takeover/wo-11-candidate-fingerprint.json) · [等待与接续规程](https://github.com/LMSpark/spark-view-vue/blob/eee6bd5de4faf17bbc122b2790de3fa8b65a520b/notes/plan-bounded-delivery-course-correction.md#五c分级执行独立验收与自动排令本轮用户授权)
+**等待正式验收材料。** 整表解除绑定已按 WO-11 完成本地验收。当时合并候选包含 RC-03 与 WO-11，以 `6553ea0ff` 为基线，已记录 17 个输入路径及 7 份日志的 SHA-256。指纹在全量结束后采集，输入文件时间均早于 WO-11 全量开始。合同目录与会话附件未发现新增材料。任一阶段取得上表所列的正式材料后，从对应原入口恢复。发布方优先提供正式构建地址与标识、原应用直链、获准测试者和最终路由到原应用正式键的映射。[合并候选指纹](../artifacts/appworks-implementation-takeover/wo-11-candidate-fingerprint.json) · [等待与接续规程](https://github.com/LMSpark/spark-view-vue/blob/eee6bd5de4faf17bbc122b2790de3fa8b65a520b/notes/plan-bounded-delivery-course-correction.md#五c分级执行独立验收与自动排令本轮用户授权)
 
 **2026-12-09 A 阶段交付提交的本地产物复核。** 提交 `607523774` 经三个远端回读，17 个输入文件与合并候选指纹一致。`pnpm run verify:dist` 重建 7 个包并退出 0，ClassModel 52 项通过。正式包入口加载成功，生成并解析的 Plan 未保留已解绑模型。生产前端构建退出 0，共 2,251 个文件，36 个入口资源引用完整，ClassModel manifest 和 DataView、Plan 生成器的声明分片与仓内生成物一致。产物 SHA-256 为 `fd45e7f6766f60bba2ae27ea1e3da5384a46c9e1640bc440cf62428f917bc22d`。隔离浏览器 5 个用例通过，覆盖三个匿名入口、获准首页和直链、授权撤下后回目录、主场景不匹配回落。实服业务请求为零。主远端未找到该提交的推送构建或提交状态，GitLab 部署元数据返回 401。正式部署仍由发布方提供构建标识、地址及获准直链核验。[产物门禁](../artifacts/appworks-implementation-takeover/607523774-verify-dist.log) · [产物指纹](../artifacts/appworks-implementation-takeover/607523774-entry-integrity.log) · [匿名入口](../artifacts/appworks-implementation-takeover/607523774-anonymous-browser.log) · [登录后导航](../artifacts/appworks-implementation-takeover/607523774-authenticated-browser.log)
 

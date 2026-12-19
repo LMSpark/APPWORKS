@@ -82,7 +82,7 @@
 | 13 | 13 | 原请求回查与 48、49、46、51 派发有入口。冻结、封装、签署、原签署、待发、包内、纸包准备及清点八项仍缺正式来源。 |
 | 14 | 4 | 原办理、接收凭据、阶段结果及截止记录可查。缺渠道和履行来源时[截止结果保持未知](../../src/views/features/application/smart-bid/authoring/ui/entry/content-submission-script-host.ts#L342)。 |
 | 15 | 7 | 登记和复验各有回查与派发。原检查覆盖、登记准备和复验准备三项待任务来源。 |
-| 16–18 | 1、3、6 | 目录、指南和派发分别装配。[本次派发记录](../../src/views/features/application/smart-bid/authoring/ui/entry/content-operation-script-host.ts#L46)不能证明独立重开后的原试次，须由执行方补原结果查询。 |
+| 16–18 | 1、3、6 | 目录、指南和派发分别装配。[本次派发记录](../../src/views/features/application/smart-bid/authoring/ui/entry/content-operation-script-host.ts#L47-L49)不能证明独立重开后的原试次，须由执行方补原结果查询。 |
 | 19 | 6 | 指针与原结果可查，四项启停准备和提交仍需真实决定，见第 690 批。 |
 
 按模型源码逐个核对生成清单、分片源路径、类名、方法参数引用和返回定义，47 类、01–61 各一次。该检查仅证明声明可定位。业务定义 BP 6、H 16、AI 41、D 45、K 6、LC 18、OP 51、P 11、S 7 共 201 项，另有 14 项页面和 4 项编译验收。七组合同与逐变体实服取证仍待各原责任方，不能以本地测试或编号完整代签。

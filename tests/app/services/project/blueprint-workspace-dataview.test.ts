@@ -999,3 +999,25 @@ it.each(['refused','unknown','readback'])('recovers the original root receipt: %
   expect(fixture.verificationIds).toEqual(event==='unknown'?[['NEW-ROOT']]:[])
   expect(fixture.rows.filter(row=>row['rowid']==='NEW-ROOT')).toHaveLength(1)
 })
+
+it.each(['summary', 'fraction', 'success'])('拒绝不一致的蓝图发布回执 %s',async mode=>{
+  const fixture=createFixture({editableByRow:{'NAV-BOUND':['VersionId']}})
+  const {owner,dataSet}=fixture
+  const progress={beforeSubmit:vi.fn(),accepted:vi.fn(),rejected:vi.fn()}
+  try {
+    await owner.load('NAV-BOUND')
+    owner.update('VersionId','r=2;s=2;t=2;m=2')
+    const save=dataSet.saveChanges.bind(dataSet)
+    vi.spyOn(dataSet,'saveChanges').mockImplementationOnce(async options=>{
+      const result=await save(options)
+      const batch=result.data!
+      if(mode==='summary')batch.appliedEditingRows=batch.viewResults[0]!.appliedEditingRows===0?1:0
+      if(mode==='fraction')batch.appliedEditingRows=batch.viewResults[0]!.appliedEditingRows=0.5
+      if(mode==='success')Reflect.set(result,'success','false')
+      return result
+    })
+    await expect(owner.saveSelectedNode(progress)).rejects.toThrow('回执计数不完整')
+    expect(progress.accepted).not.toHaveBeenCalled()
+    expect(fixture.writeCount()).toBe(1)
+  } finally {dataSet.destroy()}
+})

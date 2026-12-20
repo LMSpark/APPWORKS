@@ -4,7 +4,7 @@
  * 边界：表和视图使用各自命令，待核验任务保留原批次及对象身份。
  * AI用途：核对登记名单时区分表的默认字段选项与视图说明，避免重复提交。
  */
-import {RequestState, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {readSingleViewSaveReceipt, RequestState, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {
   DATABASE_CATALOG_TABLE_MODEL,
   DATABASE_CATALOG_VIEW_MODEL,
@@ -52,12 +52,10 @@ function requireCommandInputView(dataSet: DataSet): DataView {
 
 async function commitCommand(dataSet: DataSet, view: DataView, id: string): Promise<void> {
   const result = await dataSet.saveChanges({views: [{tableName: view.tableName, viewId: view.viewId, ids: [id]}]})
-  if (!result.success) throw result.error ?? new Error(result.message ?? '注册命令提交失败')
+  if (result.success !== true) throw result.error ?? new Error(result.message ?? '注册命令提交失败')
   const receipt = result.data
-  const item = receipt?.viewResults[0]
-  if (receipt?.viewResults.length !== 1 || item?.tableName !== view.tableName || item.viewId !== view.viewId
-    || item.createdCount !== 1 || item.savedCount !== 0 || item.deletedCount !== 0
-    || item.failedCount !== 0 || item.failedEditingRows !== 0) {
+  const item = readSingleViewSaveReceipt(receipt, view)
+  if (!receipt || item?.createdCount !== 1 || item.savedCount !== 0 || item.deletedCount !== 0) {
     throw new Error('本次注册未取得原命令回执')
   }
   if (receipt.followUpError) throw new Error(`注册已确认，后续处理失败：${receipt.followUpError.message}`, {cause: receipt.followUpError})

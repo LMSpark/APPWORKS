@@ -4,7 +4,7 @@
  * 边界：已发请求保留原视图与行键，切换工作区不能把旧结果记到新目标。
  * AI用途：追踪三文件分别确认和失败后续核的范围。
  */
-import {listDetachedFileResourceDeletionTargets, listPendingFileResourceHistoryTargets, verifyDetachedFileResourceDeletion, type DataSet, type DataSetSaveChangesResult, type DataView} from '@spark-appworks/spark-data'
+import {readSingleViewSaveReceipt, listDetachedFileResourceDeletionTargets, listPendingFileResourceHistoryTargets, verifyDetachedFileResourceDeletion, type DataSet, type DataSetSaveChangesResult, type DataView} from '@spark-appworks/spark-data'
 import {PageTool, PAGE_TOOL_FILE_NAMES, ProjectToolResource, type PageToolFileName} from '@spark-appworks/spark-project-model'
 import {createPageFileDirectoryEntryView, createPageFileDirectoryView, createPageFileResourceTarget, createPageFileResourceView, isSafePageToolFileBasename,
   isValidPageToolFilePageId,pageFileResourceViewId,type PageToolFileBindingScope} from '@/platform-adapters/page-delivery/page-tool-file-dataview'
@@ -80,7 +80,7 @@ async function commitFileView(input:PageFileOperationScope,view:DataView,id?:str
   assertPageTarget(input)
   const result=await input.dataSet.saveChanges({views:[{tableName:TABLE,viewId:view.viewId,...(id===undefined?{}:{ids:[id]})}]})
   assertPageTarget(input)
-  if(!result.success)throw result.error??new Error(result.message??'ProjectToolFile DataView 保存未确认')
+  if(result.success!==true)throw result.error??new Error(result.message??'ProjectToolFile DataView 保存未确认')
   if(view.hasUnconfirmedSave)throw new Error('PAGE_TOOL_FILE_UNKNOWN: 文件 DataView 回执仍待核验')
   return result.data
 }
@@ -126,9 +126,8 @@ async function deleteFileRecord(input:PageFileOperationScope,view:DataView,id:st
   if(!view.dirtyTracking.isPendingDelete(id))throw new Error('PAGE_TOOL_FILE_DELETE: 未暂存原文件删除')
   // Keep the original deletion journal available to directory resume and shared-tool retention.
   const receipt=await commitFileView(input,view,id)
-  const item=receipt?.viewResults[0]
-  if(receipt?.viewResults.length!==1||item?.tableName!==TABLE||item.viewId!==view.viewId||item.deletedCount!==1
-    ||item.createdCount!==0||item.savedCount!==0||item.failedCount!==0||item.failedEditingRows!==0){
+  const item=readSingleViewSaveReceipt(receipt,{tableName:TABLE,viewId:view.viewId})
+  if(!receipt||item?.deletedCount!==1||item.createdCount!==0||item.savedCount!==0){
     throw new Error('原记录没有已确认的保存回执')
   }
   if(receipt.followUpError)throw receipt.followUpError

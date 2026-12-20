@@ -96,7 +96,7 @@
 
 2026-12-14 第 391 批（04-03-01，本地验证）。[清空目标](../../packages/spark-component/src/page/actions/action-clear-rows.ts#L13)覆盖所有已加载的标准 children。直接或外层确认期间子行同键替换、改键、追加或许可失效时保留列表并停止续接。[子行用例](../../tests/ui/component/zero-code-events.test.ts#L1422)同时验证稳定列表可清空。只清本地，不查询未加载分支。
 
-2026-12-14 第 337 批（04-03-03，本地验证）。[命令](../../packages/spark-data/src/data-set-command/data-set-command-view.ts#L421)生成请求证明后、[文件新增和更新](../../packages/spark-data/src/query/file-resource-adapter.ts#L582)及[删除](../../packages/spark-data/src/query/file-resource-adapter.ts#L728)读完基线后，在实际写入前复查原写入条件及对应文件许可。[命令释放](../../packages/spark-data/src/tests/dataset/command/data-set-command-submit.test.ts#L65)和[文件许可变化](../../packages/spark-data/src/tests/query/file-resource-rebind-capture.test.ts#L38)均零派发。原次回读不走新写入检查。跨会话原次查询与实服待验。
+2026-12-14 第 337 批（04-03-03，本地验证）。[命令](../../packages/spark-data/src/data-set-command/data-set-command-view.ts#L422)生成请求证明后、[文件新增和更新](../../packages/spark-data/src/query/file-resource-adapter.ts#L582)及[删除](../../packages/spark-data/src/query/file-resource-adapter.ts#L728)读完基线后，在实际写入前复查原写入条件及对应文件许可。[命令释放](../../packages/spark-data/src/tests/dataset/command/data-set-command-submit.test.ts#L65)和[文件许可变化](../../packages/spark-data/src/tests/query/file-resource-rebind-capture.test.ts#L38)均零派发。原次回读不走新写入检查。跨会话原次查询与实服待验。
 
 2026-12-14 第 336 批（04-03-03，本地验证）。[保存派发](../../packages/spark-data/src/strategies/query-save/query-save-dispatch-delegate.ts#L198)在正式数据库写入排队后复核原视图与数据集，释放后未发的写入停止。[两种释放时序](../../tests/runtime/data-space/formal-owner/formal-save-transport.test.ts#L9)均只发一次。原请求已发且丢失响应时，同一运行 owner 下另一实例同键写入仍被拒绝。跨会话查原次仍需服务合同。
 

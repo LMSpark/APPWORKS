@@ -19,7 +19,7 @@ import type {
   DataSetScenarioSavePlan,
 } from '../../dataset/dataset-save-journal-types'
 import { DataSetSavePreflightError } from '../../dataset/dataset-save-journal-types'
-import { emptyDataSetSaveChangesResult, hasEditingChanges, hasPendingChanges, matchesSingleRecordReceipt, mergeViewResult } from '../../dataset/dataset-save-journal-support'
+import { emptyDataSetSaveChangesResult, hasConsistentSaveTotals, hasEditingChanges, hasPendingChanges, matchesSingleRecordReceipt, mergeViewResult, readSingleViewSaveReceipt } from '../../dataset/dataset-save-journal-support'
 import type { DataSetSaveHost } from './dataset-save-host'
 import type { DataSetSaveJournalDelegate } from './dataset-save-journal-delegate'
 import type { DataSetSaveScopeDelegate } from './dataset-save-scope-delegate'
@@ -77,12 +77,13 @@ export class DataSetSaveExecutionDelegate {
     try {
       const result = await this.host.saveChanges(selection)
       const batch = result.data
-      const receipt = batch?.viewResults[0]
-      if (result.success === false || receipt?.failedCount || receipt?.failedEditingRows) {
-        throw Error(receipt?.failedErrors[String(id)] ?? result.message ?? result.error?.message ?? '原记录保存失败')
+      const detail = batch?.viewResults[0]
+      if (result.success === false || detail?.failedCount || detail?.failedEditingRows) {
+        throw Error(detail?.failedErrors[String(id)] ?? result.message ?? result.error?.message ?? '原记录保存失败')
       }
-      if (!Object.is(result.success, true) || batch?.viewCount !== 1 || batch.viewResults.length !== 1 || receipt?.tableName !== view.tableName || receipt.viewId !== view.viewId
-        || !matchesSingleRecordReceipt(batch, receipt, id)
+      const receipt = readSingleViewSaveReceipt(batch, view)
+      if (!Object.is(result.success, true) || !batch || !receipt
+        || !matchesSingleRecordReceipt(receipt, id)
         || receipt.deletedCount !== (deleting ? 1 : 0) || receipt.createdCount !== (creating ? 1 : 0)
         || receipt.savedCount !== (deleting || creating ? 0 : 1)) {
         throw Error('原记录没有已确认的保存回执')
@@ -131,7 +132,7 @@ export class DataSetSaveExecutionDelegate {
       const error = toError(cause)
       const originalUnknown = this.state.journal?.phases.some(phase => phase.views.some(record =>
         record.view === view && record.state === 'unknown' && record.originalError === error))
-      const state = hasUnconfirmedSave() || originalUnknown ? 'unknown' : 'failed'
+      const state = hasUnconfirmedSave() || originalUnknown || error instanceof DataSetSaveReceiptError ? 'unknown' : 'failed'
       return {state, error}
     }
     const receipt = result.data
@@ -141,6 +142,11 @@ export class DataSetSaveExecutionDelegate {
     if (!result.success || receipt.failedCount > 0 || receipt.failedEditingRows > 0) {
       const error = result.error ?? Error(result.message ?? '部分或全部变更保存失败')
       return confirmed > 0 ? {state: 'partial', receipt, error} : {state: 'failed', error}
+    }
+    const empty = confirmed === 0 && receipt.viewCount <= 1 && hasConsistentSaveTotals(receipt)
+      && receipt.viewResults.length === 0
+    if (!Object.is(result.success, true) || (!empty && !readSingleViewSaveReceipt(receipt, view))) {
+      return {state: 'unknown', error: Error('原视图保存回执不一致，请核验原提交')}
     }
     if (confirmed === 0) return {state: 'not-submitted'}
     if (receipt.followUpError) return {state: 'follow-up-failed', receipt, error: receipt.followUpError}
@@ -245,13 +251,19 @@ export class DataSetSaveExecutionDelegate {
       if (this.state.dispatchOwner === preflight || phase.preflight === preflight && !this.state.dispatchOwner) {
         this.journal.settleSaveJournal(execution, error)
         this.journal.refreshSaveJournalCompletion(journal)
-        if (this.state.completion === completion) this.verification.notifyPartialSave(journal, execution)
+        if (this.state.completion === completion && !(error instanceof DataSetSaveReceiptError)) {
+          this.verification.notifyPartialSave(journal, execution)
+        }
       }
       throw error
     } finally {
       stopWritebacks()
       if (this.state.dispatchOwner === preflight) this.state.setDispatchOwner(undefined)
       this.state.endInFlight()
+    }
+    // 先按原派发证明结算日志。批次矛盾不能触发完成回调，也不能据此重发已落地的写入。
+    if (result.success && (!Object.is(result.success, true) || !result.data || !hasConsistentSaveTotals(result.data))) {
+      throw new DataSetSaveReceiptError('DATA_SET_SAVE_RECEIPT: 保存批次与视图统计不一致，请核验原提交')
     }
     if (this.state.completion !== completion || !completion) return result
     if (result.success && result.data) {
@@ -438,10 +450,17 @@ export class DataSetSaveExecutionDelegate {
           } }
         })
         const saved = await (referenceCheck===undefined?DataView.saveQueryViews(selected):referenceCheck.save(selected))
+        if (saved.length !== querySaves.length) throw new DataSetSaveReceiptError('DATA_SET_SAVE_RECEIPT: 视图保存统计数量不符')
         querySaves.forEach((plan, index) => {
-          const saveData = saved[index]?.data
-          if (saveData === undefined) throw new Error('DATA_SET_SAVE_RECEIPT: 缺少视图保存统计')
+          const item = saved[index]
+          const saveData = item?.data
+          if (saveData === undefined || (item?.success !== true && !(item?.success === false && saveData.failedCount > 0))) {
+            throw new DataSetSaveReceiptError('DATA_SET_SAVE_RECEIPT: 缺少有效的视图保存统计')
+          }
           Object.assign(plan.viewResult, saveData)
+          if (plan.viewResult.tableName !== plan.target.view.tableName || plan.viewResult.viewId !== plan.target.view.viewId) {
+            throw new DataSetSaveReceiptError('DATA_SET_SAVE_RECEIPT: 保存统计与原视图不符')
+          }
           result.createdCount += saveData.createdCount
           result.savedCount += saveData.savedCount
           result.deletedCount += saveData.deletedCount
@@ -507,3 +526,6 @@ export class DataSetSaveExecutionDelegate {
     return this.runSaveJournalPhases(journal)
   }
 }
+
+/** 汇总异常不等于原写入被拒绝。调用方须按原批次核验，不得自动重发。 */
+class DataSetSaveReceiptError extends Error {}

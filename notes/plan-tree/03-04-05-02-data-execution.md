@@ -46,6 +46,8 @@
 
 ## 验收标准
 
+2026-12-20 第 1242 批（03-04-05-02-05，本地已验）。[批次](../../packages/spark-data/src/dataset/dataset-save-journal-support.ts#L105)按唯一视图分项核汇总、失败明细和非负整数。[单视图](../../packages/spark-data/src/dataset/dataset-save-journal-support.ts#L128)须回到原表及视图。保留合法空提交和部分失败。[通知前](../../packages/spark-data/src/strategies/dataset/dataset-save-execution-delegate.ts#L265)若分项矛盾，保留原派发证明，不续办或重发。记录编辑保留原操作，蓝图核预期新增与更新。见[本批证据](../data-space-retirement-ledger.md#appworks-view-receipt-1242)。
+
 2026-12-20 第 1241 批（03-04-05-02-05，工作包 03 接收，本地已验）。[公共解析](../../packages/spark-data/src/query/formal-owner/save/save-result.ts#L70)逐动作核原提交和全部回执。保留未提交动作的空列表，拒绝额外记录、重复结果和无效分项，业务行内的同名字段不作状态。企业[申请、取消和审核](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L188)对异常只核原批，未重复写入。此项限正式封包进入 DataSet 前的核验。见[合验记录](../data-space-retirement-ledger.md#appworks-save-actions-1241)。
 
 2026-12-19 第 1225 批（03-04-05-02-04、05）。[字段成员](../../packages/spark-data/src/tests/data-view/data-view-field-member.test.ts#L88)沿用公共文档入口。其他成员在嵌套对象中重名时，读取和合并均拒绝，原文及编辑状态不变，回读不会与仅保留后一项的文本相等。 [验收记录](../data-space-retirement-ledger.md#appworks-keys-1225)

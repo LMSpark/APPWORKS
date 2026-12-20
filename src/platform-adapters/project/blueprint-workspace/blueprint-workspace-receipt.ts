@@ -4,7 +4,7 @@
  * 边界：不持有状态；只读回执与保存日志，唯一写入是丢弃“明确未应用”的原日志。
  * AI用途：检查新增和更新分项是否与原批一致，仅在明确拒绝时丢弃对应日志。
  */
-import type {DataSet, DataView} from '@spark-appworks/spark-data'
+import {readSingleViewSaveReceipt, type DataSet, type DataView} from '@spark-appworks/spark-data'
 
 /** 原 DataSet 保存结果，批量确认需核对各操作计数。 */
 export type BlueprintSaveResult = Awaited<ReturnType<DataSet['saveChanges']>>
@@ -17,16 +17,9 @@ export function assertBlueprintBatchSaveCounts(options:Readonly<{
   expectedSaved?:number
 }>):void{
   const {result,view,expectedCreated,expectedSaved=0}=options
-  const data=result.data
-  if(!result.success||!data)throw new Error(`蓝图 DataView 批次回执计数不完整：期望新增 ${expectedCreated}、更新 ${expectedSaved} 且无其他动作`)
-  const viewResult=data.viewResults[0]
-  if(data.viewCount!==1||data.viewResults.length!==1||!viewResult||data.appliedEditingRows<0||data.appliedEditingRows>expectedCreated+expectedSaved||data.createdCount!==expectedCreated
-    ||data.savedCount!==expectedSaved||data.deletedCount!==0||data.failedCount!==0||data.failedEditingRows!==0
-    ||data.failedViews.length!==0
-    ||viewResult.tableName!==view.tableName||viewResult.viewId!==view.viewId
-    ||viewResult.appliedEditingRows<0||viewResult.appliedEditingRows>expectedCreated+expectedSaved
-    ||viewResult.createdCount!==expectedCreated||viewResult.savedCount!==expectedSaved||viewResult.deletedCount!==0
-    ||viewResult.failedCount!==0||viewResult.failedEditingRows!==0||viewResult.failedIds.length!==0||Object.keys(viewResult.failedErrors).length!==0){
+  const receipt = readSingleViewSaveReceipt(result.data, view)
+  if (result.success !== true || !receipt || receipt.appliedEditingRows > expectedCreated + expectedSaved
+    || receipt.createdCount !== expectedCreated || receipt.savedCount !== expectedSaved || receipt.deletedCount !== 0) {
     throw new Error(`蓝图 DataView 批次回执计数不完整：期望新增 ${expectedCreated}、更新 ${expectedSaved} 且无其他动作`)
   }
 }

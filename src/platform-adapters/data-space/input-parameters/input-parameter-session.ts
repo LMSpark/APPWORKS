@@ -4,7 +4,7 @@
  * 边界：草稿归 DataView；流程状态由会话持有的 flow 记录。
  * AI用途：编辑参数声明时保留最近确认的原文，明确传入的比较值优先于默认基线。
  */
-import {queryContextIdentity, RequestState, withQueryView, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {queryContextIdentity, readSingleViewSaveReceipt, RequestState, withQueryView, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import type {DesignSessionCommandGate} from '../model-source/data-space-definition-save'
 
@@ -205,16 +205,9 @@ type SaveChangesResult = Awaited<ReturnType<DataSet['saveChanges']>>
 type SaveViewReceipt = NonNullable<NonNullable<SaveChangesResult['data']>['viewResults']>[number]
 
 function inputParameterReceipt(saved: SaveChangesResult, view: DataView, savedCounts: readonly number[]): SaveViewReceipt | undefined {
-  const data = saved.data
-  if (!saved.success || !data) return undefined
-  const results = data.viewResults
-  if (data.viewCount !== 1 || data.failedCount !== 0 || data.failedEditingRows !== 0 || data.createdCount !== 0
-    || data.deletedCount !== 0 || results.length !== 1) return undefined
-  const receipt = results.at(0)
-  if (!receipt) return undefined
-  return receipt.tableName === view.tableName && receipt.viewId === view.viewId && data.savedCount === receipt.savedCount
-    && receipt.appliedEditingRows === 0 && receipt.failedEditingRows === 0 && receipt.createdCount === 0
-    && receipt.deletedCount === 0 && receipt.failedCount === 0 && receipt.failedIds.length === 0
+  if (saved.success !== true) return undefined
+  const receipt = readSingleViewSaveReceipt(saved.data, view)
+  return receipt?.appliedEditingRows === 0 && receipt.createdCount === 0 && receipt.deletedCount === 0
     && savedCounts.includes(receipt.savedCount) ? receipt : undefined
 }
 

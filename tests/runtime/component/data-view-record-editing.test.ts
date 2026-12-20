@@ -335,3 +335,20 @@ it.each([Infinity, -Infinity, NaN])('keeps invalid input %s at its field until c
  expect(http.saves[0]?.changed).toMatchObject([{rowid:'A', caption:0}])
  expect(f.view.hasEditingChanges('B')).toBe(true)
 })
+
+it.each(['error','summary','success'])('记录编辑遇到冲突分项时不关闭或重发 %s',async mode=>{
+ const f=await fixture(),e=editor(f)
+ f.view.updateEditingValue('A','caption','original edit')
+ const save=f.ds.saveChanges.bind(f.ds)
+ vi.spyOn(f.ds,'saveChanges').mockImplementationOnce(async options=>{
+  const result=await save(options)
+  if(mode==='summary')result.data!.savedCount++
+  if(mode==='error')result.data!.viewResults[0]!.failedErrors['A']='未确认'
+  if(mode==='success')Reflect.set(result,'success','false')
+  return result
+ })
+ await e.state.save()
+ expect(f.http.saves).toHaveLength(1)
+ expect(e.finished).toEqual([])
+ expect(e.state.error.value).toBe('原记录没有已确认的保存回执')
+})

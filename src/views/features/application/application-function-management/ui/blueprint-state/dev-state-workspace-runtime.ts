@@ -15,7 +15,7 @@ import { LowcodeDictionary } from '@/platform-adapters/resources/structured-conf
 import { assembleLowcodeRuntimeScenario, loadLowcodeRuntimeScenario } from '@/platform-adapters/data-space/runtime'
 import { readRepositoryScenarioText } from '@/platform-adapters/resources/repository/scenarios/resource'
 import { formatFileSnapshotName } from '@/platform-adapters/resources/repository/file-snapshot-name'
-import { RequestState } from '@spark-appworks/spark-data'
+import { readSingleViewSaveReceipt, RequestState } from '@spark-appworks/spark-data'
 import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import {BLUEPRINT_DATA_SPACE_CATALOG_KEY} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
 import type { BlueprintNodeFormData } from '@/platform-adapters/project/blueprint-workspace/blueprint-node-form'
@@ -171,11 +171,10 @@ async function savePendingPageFiles(dataSet:DataSet, verifyOnly = false, fileBat
       if (!includesFile(view)) continue
       const result = await dataSet.saveChanges({views: [{tableName: PAGE_FILE_TABLE, viewId: view.viewId}]})
       assertLease()
-      if (!result.success) throw result.error ?? new Error(result.message ?? 'ProjectToolFile DataView 保存失败')
+      if (result.success !== true) throw result.error ?? new Error(result.message ?? 'ProjectToolFile DataView 保存失败')
       if (view.hasUnconfirmedSave) throw new Error('PAGE_TOOL_FILE_UNKNOWN: 文件 DataView 回执仍待核验')
-      const receipt = result.data?.viewResults.find(item => item.tableName === PAGE_FILE_TABLE && item.viewId === view.viewId)
-      if (!receipt || receipt.createdCount + receipt.savedCount + receipt.deletedCount === 0
-        || receipt.failedCount > 0 || receipt.failedEditingRows > 0) {
+      const receipt = readSingleViewSaveReceipt(result.data, {tableName: PAGE_FILE_TABLE, viewId: view.viewId})
+      if (!receipt || receipt.createdCount + receipt.savedCount + receipt.deletedCount === 0) {
         throw new Error(`工具工作文件 ${view.viewId} 本轮未取得有效提交回执`)
       }
       confirmed++

@@ -5,7 +5,7 @@
  * AI用途：核对原行、编辑检查点和保存回执，结果未知时只核验原提交。
  */
 import {computed,onBeforeUnmount,ref,shallowRef,toRaw,type ComputedRef} from 'vue'
-import type {DataSet,DataView,DataRow,DataSetSaveJournal,DataSetSaveJournalView,DataSetSaveRecoverableAction} from '@spark-appworks/spark-data'
+import {readSingleViewSaveReceipt,type DataSet,type DataView,type DataRow,type DataSetSaveJournal,type DataSetSaveJournalView,type DataSetSaveRecoverableAction} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {recordValueProof} from './record-value-proof.js'
 /** 明确区分本窗保存、取消与关闭保留原修改。 */
@@ -239,13 +239,14 @@ export function useDataViewRecordEditing(input:DataViewRecordEditingInput):DataV
    const deleting=mode==='delete'||view.dirtyTracking.isPendingDelete(id)
    const result=await dataSet.saveChanges({...(mode!=='edit'?{applyEditingRows:false}:{}),views:[{tableName:view.tableName,viewId:view.viewId,ids:[id]}]})
    if(!sameContext())return
-   const batch=result.data,receipt=batch?.viewResults[0]
-   if(!result.success||receipt?.failedCount||receipt?.failedEditingRows){
-    error.value=receipt?.failedErrors[String(id)]??result.error?.message??'保存未确认，请核验原保存结果'
+   const detail=result.data?.viewResults[0]
+   if(!result.success||detail?.failedCount||detail?.failedEditingRows){
+    error.value=detail?.failedErrors[String(id)]??result.error?.message??'保存未确认，请核验原保存结果'
     return
    }
-   if(batch?.viewCount!==1||batch.viewResults.length!==1||receipt?.tableName!==view.tableName||receipt.viewId!==view.viewId
-    ||receipt.deletedCount!==(deleting?1:0)||receipt.createdCount+receipt.savedCount!==(deleting?0:1)){
+   const receipt=readSingleViewSaveReceipt(result.data,view)
+   if(!Object.is(result.success,true)||receipt?.deletedCount!==(deleting?1:0)
+    ||receipt.createdCount+receipt.savedCount!==(deleting?0:1)){
     error.value='原记录没有已确认的保存回执'
     return
    }

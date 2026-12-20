@@ -4,6 +4,7 @@
  * 边界：汇总结果保留来源差异，不补造原次提交证明。
  * AI用途：检查分项保存结果与历史范围之间的对应关系。
  */
+import { isRecord } from '@spark-appworks/spark-utils'
 import type {
   DataSetSaveChangesResult,
   DataSetSaveChangesViewResult,
@@ -98,17 +99,45 @@ export function buildDataSetHistoryScope(
   }
 }
 
+const saveCounts = ['createdCount', 'savedCount', 'deletedCount', 'appliedEditingRows'] as const
+
+/** 核对无失败的批次与分项计数。未编辑视图可无分项，调用方仍须核对原目标和预期动作。 */
+export function hasConsistentSaveTotals(batch: DataSetSaveChangesResult): boolean {
+  if (!Array.isArray(batch.viewResults) || !Number.isSafeInteger(batch.viewCount)
+    || batch.viewCount < batch.viewResults.length || !Array.isArray(batch.failedViews)
+    || batch.failedViews.length !== 0 || batch.failedCount !== 0 || batch.failedEditingRows !== 0) return false
+  const totals = {createdCount: 0, savedCount: 0, deletedCount: 0, appliedEditingRows: 0}
+  const seen = new Set<string>()
+  for (const item of batch.viewResults) {
+    if (!isRecord(item) || typeof item.tableName !== 'string' || typeof item.viewId !== 'string'
+      || item.failedCount !== 0 || item.failedEditingRows !== 0
+      || !Array.isArray(item.failedIds) || item.failedIds.length !== 0
+      || !isRecord(item.failedErrors) || Object.keys(item.failedErrors).length !== 0) return false
+    const identity = JSON.stringify([item.tableName, item.viewId])
+    if (seen.has(identity)) return false
+    seen.add(identity)
+    for (const key of saveCounts) {
+      if (!Number.isSafeInteger(item[key]) || item[key] < 0) return false
+      totals[key] += item[key]
+    }
+  }
+  return saveCounts.every(key => Number.isSafeInteger(batch[key]) && batch[key] === totals[key])
+}
+
+/** 单视图提交只接纳原表及命名视图的唯一分项。零动作供恢复流程判定，不能据此认定有写入。 */
+export function readSingleViewSaveReceipt(
+  batch: DataSetSaveChangesResult | undefined, target: Pick<DataView, 'tableName' | 'viewId'>,
+): DataSetSaveChangesViewResult | undefined {
+  if (batch?.viewCount !== 1 || !hasConsistentSaveTotals(batch)) return undefined
+  const item = batch.viewResults[0]
+  return item?.tableName === target.tableName && item.viewId === target.viewId ? item : undefined
+}
+
 /** 单记录只允许应用零或一行编辑。提供新增映射时必须恰好覆盖原提交，不能补猜正式键。 */
 export function matchesSingleRecordReceipt(
-  batch: DataSetSaveChangesResult, receipt: DataSetSaveChangesViewResult, id: string | number,
+  receipt: DataSetSaveChangesViewResult, id: string | number,
 ): boolean {
-  if (batch.failedCount !== 0 || batch.failedEditingRows !== 0 || batch.failedViews.length !== 0
-    || receipt.failedCount !== 0 || receipt.failedEditingRows !== 0
-    || receipt.failedIds.length !== 0 || Object.keys(receipt.failedErrors).length !== 0
-    || batch.appliedEditingRows !== receipt.appliedEditingRows
-    || (receipt.appliedEditingRows !== 0 && receipt.appliedEditingRows !== 1)
-    || batch.createdCount !== receipt.createdCount || batch.savedCount !== receipt.savedCount
-    || batch.deletedCount !== receipt.deletedCount) return false
+  if (receipt.appliedEditingRows > 1) return false
   const mappings = receipt.createdIdentities
   if (mappings === undefined) return true
   if (!Array.isArray(receipt.createdIdentities) || mappings.length !== receipt.createdCount) return false

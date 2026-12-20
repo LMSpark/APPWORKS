@@ -4,10 +4,7 @@
  * 边界：只读原数据集日志和本次回执，不派发保存，不把已确认的旧分项重复计入本次结果。
  * AI用途：排查恢复提交时区分原待核视图、已接纳分项与未提交的旁支草稿。
  */
-import { isRecord } from '@spark-appworks/spark-utils'
-import { DataSet, type DataSetContract, type DataSetSaveChangesResult, type DataView } from '@spark-appworks/spark-data'
-
-const counts = ['createdCount', 'savedCount', 'deletedCount', 'appliedEditingRows'] as const
+import { DataSet, hasConsistentSaveTotals, type DataSetContract, type DataSetSaveChangesResult, type DataView } from '@spark-appworks/spark-data'
 
 /** 只核对本次新接纳的记录。同批恢复时扣除早已确认的分项，派发前撤销不会产生确认。 */
 export function captureSaveJournal(owner: DataSetContract, targets: ReadonlySet<DataView>): () => Map<string, number | null> | undefined {
@@ -36,23 +33,9 @@ export function captureSaveJournal(owner: DataSetContract, targets: ReadonlySet<
 
 /** 未编辑的目标可省略分项。成功续接前须核对实际返回的视图、失败明细与计数。 */
 export function matchesSuccessfulSave(receipt: DataSetSaveChangesResult, targets: ReadonlySet<DataView>, confirmed: Map<string, number | null> | undefined): boolean {
-  if (!Array.isArray(receipt.viewResults) || !Number.isSafeInteger(receipt.viewCount)
-    || receipt.viewCount < receipt.viewResults.length || receipt.viewCount > targets.size
-    || !Array.isArray(receipt.failedViews) || receipt.failedViews.length !== 0
-    || receipt.failedCount !== 0 || receipt.failedEditingRows !== 0) return false
-
+  if (receipt.viewCount > targets.size || !hasConsistentSaveTotals(receipt)) return false
   const remaining = new Set(Array.from(targets, view => JSON.stringify([view.tableName, view.viewId])))
-  const totals = {createdCount: 0, savedCount: 0, deletedCount: 0, appliedEditingRows: 0}
   for (const item of receipt.viewResults) {
-    if (!isRecord(item) || typeof item.tableName !== 'string' || typeof item.viewId !== 'string'
-      || item.failedCount !== 0 || item.failedEditingRows !== 0
-      || !Array.isArray(item.failedIds) || item.failedIds.length !== 0
-      || !isRecord(item.failedErrors)
-      || Object.keys(item.failedErrors).length !== 0) return false
-    for (const key of counts) {
-      if (!Number.isSafeInteger(item[key]) || item[key] < 0) return false
-      totals[key] += item[key]
-    }
     const identity = JSON.stringify([item.tableName, item.viewId])
     if (!remaining.delete(identity)) return false
     const expected = confirmed?.get(identity)
@@ -60,5 +43,5 @@ export function matchesSuccessfulSave(receipt: DataSetSaveChangesResult, targets
     if (confirmed && (expected === null ? actual === 0 : (expected ?? 0) !== actual)) return false
     confirmed?.delete(identity)
   }
-  return (confirmed?.size ?? 0) === 0 && counts.every(key => Number.isSafeInteger(receipt[key]) && receipt[key] === totals[key])
+  return (confirmed?.size ?? 0) === 0
 }

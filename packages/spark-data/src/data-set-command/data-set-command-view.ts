@@ -7,6 +7,7 @@
 import {DataViewLocalQuery} from '../query/data-view-local-query'
 import {isRecord,toErrorMessage} from '@spark-appworks/spark-utils'
 import type {DataSet} from '../dataset/dataset'
+import {readSingleViewSaveReceipt} from '../dataset/dataset-save-journal-support'
 import type {DataTable} from '../data-table'
 import {DataViewSaveNotAppliedError, type DataView} from '../data-view/data-view'
 import {RequestState} from '../types'
@@ -97,11 +98,11 @@ export async function submitDataSetCommand(view: DataView, input: DataRow, execu
     draft = {row, key}
     assertCurrent()
     const result = await dataSet.saveChanges({views: [{tableName: view.tableName, viewId: view.viewId, ids: [key]}]})
-    if (!result.success) throw Error(result.message ?? 'DATA_SET_COMMAND_SAVE: 命令保存失败')
-    const batch = result.data, saved = batch?.viewResults[0]
-    if (batch?.viewCount !== 1 || batch.viewResults.length !== 1 || saved?.tableName !== view.tableName
-      || saved.viewId !== view.viewId || saved.createdCount !== 1 || saved.savedCount !== 0 || saved.deletedCount !== 0
-      || saved.failedCount !== 0 || saved.failedEditingRows !== 0) throw Error('DATA_SET_COMMAND_RECEIPT: 缺少原命令回执')
+    if (result.success !== true) throw Error(result.message ?? 'DATA_SET_COMMAND_SAVE: 命令保存失败')
+    const saved = readSingleViewSaveReceipt(result.data, view)
+    if (saved?.createdCount !== 1 || saved.savedCount !== 0 || saved.deletedCount !== 0) {
+      throw Error('DATA_SET_COMMAND_RECEIPT: 缺少原命令回执')
+    }
     const receipt = view.rows.find(savedRow => view.getPkKey(savedRow) === key)
     if (!receipt) throw Error('DATA_SET_COMMAND_RECEIPT: 缺少原命令行')
     return receipt

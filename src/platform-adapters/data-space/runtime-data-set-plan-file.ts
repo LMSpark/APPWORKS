@@ -271,9 +271,8 @@ export async function publishRuntimeDataSetPlan(input: PublishRuntimeDataSetPlan
     }
     const saved = await dataSet.saveChanges({views: [{tableName: RUNTIME_DATA_SET_PLAN_FILE_TABLE, viewId: view.viewId}]})
     input.assertCurrent()
-    const receipt = saved.data?.viewResults[0]
-    if (!saved.success || saved.data?.viewCount !== 1 || receipt?.tableName !== RUNTIME_DATA_SET_PLAN_FILE_TABLE
-      || receipt.viewId !== view.viewId || receipt.createdCount + receipt.savedCount !== 1
+    const receipt = SparkData.readSingleViewSaveReceipt(saved.data, {tableName: RUNTIME_DATA_SET_PLAN_FILE_TABLE, viewId: view.viewId})
+    if (saved.success !== true || receipt?.deletedCount !== 0 || receipt.createdCount + receipt.savedCount !== 1
       || view.currentRow?.['text'] !== text) {
       throw saved.error ?? new Error('RUNTIME_DATA_SET_PLAN_WRITE: 文件回执未确认原提交正文')
     }

@@ -8,7 +8,7 @@ import type { DefinitionDrafts } from './page-design-definition-drafts'
 import type { PageToolFileName, ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import { PAGE_TOOL_FILE_NAMES, ScenarioDefinitionRecords } from '@spark-appworks/spark-project-model'
 import {pageFileResourceViewId} from '@/platform-adapters/page-delivery/page-tool-file-dataview'
-import type {DataSet, DataSetSaveChangesResult, DataView} from '@spark-appworks/spark-data'
+import {readSingleViewSaveReceipt, type DataSet, type DataSetSaveChangesResult, type DataView} from '@spark-appworks/spark-data'
 import {
   toError,
   type AiDeliveryArtifact,
@@ -314,14 +314,6 @@ function readDirtyPageFileNames(editor: ProjectWorkspace): PageToolFileName[] {
 
 /** 一份工作文件只允许一次新增或更新。汇总、视图及行失败明细互相矛盾时保留原次待核。 */
 function matchesFileReceipt(receipt: DataSetSaveChangesResult, expectedView: string): boolean {
-  const item = receipt.viewResults[0]
-  if (receipt.viewCount !== 1 || receipt.viewResults.length !== 1 ||
-      item?.tableName !== 'ProjectToolFile' || item.viewId !== expectedView) return false
-  const singleWrite = (item.createdCount === 1 && item.savedCount === 0) ||
-    (item.createdCount === 0 && item.savedCount === 1)
-  return singleWrite && receipt.createdCount === item.createdCount && receipt.savedCount === item.savedCount &&
-    receipt.deletedCount === 0 && item.deletedCount === 0 &&
-    receipt.appliedEditingRows === item.appliedEditingRows && (item.appliedEditingRows === 0 || item.appliedEditingRows === 1) &&
-    receipt.failedEditingRows === 0 && item.failedEditingRows === 0 && receipt.failedCount === 0 && item.failedCount === 0 &&
-    receipt.failedViews.length === 0 && item.failedIds.length === 0 && Object.keys(item.failedErrors).length === 0
+  const item = readSingleViewSaveReceipt(receipt, {tableName: 'ProjectToolFile', viewId: expectedView})
+  return item?.deletedCount === 0 && item.createdCount + item.savedCount === 1 && item.appliedEditingRows <= 1
 }

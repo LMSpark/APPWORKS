@@ -124,7 +124,7 @@ export class LowcodeDataSpacePrimaryKey {
     this.assertLive()
     if (this.dataSet.destroyed || this.dataSet.getView('Base_DataModel') !== this.models || this.dataSet.getView('Base_DataModel_Field', this.fields.viewId) !== this.fields) throw new Error('主键查询视图已变化')
     for (const [index, view] of [this.models, this.fields].entries()) if (view.queryContext['dataSpaceId'] !== this.targetId || JSON.stringify([view.queryContext, view.filterExpression]) !== this.contexts[index] || view.dataTable?.modelBinding?.modelName !== view.tableName
-      || view.requestState !== RequestState.Loaded || view.total !== view.rows.length - view.dirtyTracking.pendingCreateIds.size || view.mutating) throw new Error('主键定义未完整读取或查询已变化')
+      || view.requestState !== RequestState.Loaded || view.dirtyTracking.pendingDeleteIds.size > 0 || !view.isCompleteEditScope() || view.mutating) throw new Error('主键定义未完整读取或查询已变化')
     const rows = this.models.rows.filter(row => row['rowid'] === this.modelId)
     const row = rows[0]
     if (!row || rows.length !== 1 || row['dataSetId'] !== this.targetId || this.models.getPkKey(row) !== this.modelId) throw new Error('主键所属模型身份不可确认')
@@ -170,7 +170,7 @@ export class LowcodeDataSpacePrimaryKey {
         if (source !== models) filters.push({field: 'type', operator: 'eq', value: 'dataModel'})
         const result = await fresh.loadFromServer({filter: {logic: 'and', filters}, allPages: true, maxRows: 50000})
         plan.assertCurrent()
-        if (!result.success || fresh.total !== fresh.rows.length) throw new Error('主键定义预检未完整读取')
+        if (!result.success || !fresh.isCompleteResult()) throw new Error('主键定义预检未完整读取')
         const identities = source === models ? ['rowid', 'dataSetId'] : ['rowid', 'dataSetId', 'dataModelId', 'type']
         const ids = new Set<string>()
         for (const row of fresh.rows) {

@@ -121,7 +121,7 @@ export async function stageExcelTarget(input: Readonly<{nodes: DataView; fields:
   })
   const rules = ready(nodes.dataSet.getView('Base_Import_Transform_Rule'))
   if (!rules.isCompleteResult() || rules.hasEditingChanges() || rules.dirtyTracking.hasPendingChanges()) throw new Error('请先完整读取并处理当前配置规则修改')
-  if (nodes.rows.length + nodes.dirtyTracking.pendingDeleteIds.size - nodes.dirtyTracking.pendingCreateIds.size !== nodes.total) throw new Error('配置父子范围尚未完整读取')
+  if (!nodes.isCompleteEditScope()) throw new Error('配置父子范围尚未完整读取')
   const children = nodes.rows.filter(child => child['pid'] === nodeId)
   for (const child of children) if (['pid', 'parentField'].some(name => nodes.fieldAccess(child, name).read !== 'visible') || nodes.hasEditingChanges(nodes.getPkKey(child)) || nodes.dirtyTracking.hasPendingChanges(nodes.getPkKey(child))) throw new Error('直接子配置引用不可读或存在尚未处理的修改')
   for (const rule of rules.rows) if (['id', 'config_id', 'source_field', 'target_field', 'condition_json', 'config_json', 'rule_type'].some(name => rules.fieldAccess(rule, name).read !== 'visible') || rule['config_id'] !== nodeId) throw new Error('当前规则引用归属不可核验')

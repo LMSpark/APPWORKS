@@ -196,7 +196,7 @@
 
 2026-12-14 第 280 批（03-02-03-02-05，本地验证）。[本次规则引用检查](../../src/services/page-design/page-design-ai-runner.ts#L324)区分通过、失败、待核场景及未执行，[逐文件审查](../../src/views/features/application/application-function-management/ui/page-design/page-design-pane.vue#L36)保留生成时结论，另列运行验证未执行。[决定前重核](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L495)缺场景时保留工作稿，加载后重新核验才可采纳。[测试](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1025)覆盖缺失、恢复及原结论不变。尚未取得持久规则版本、实服及下游运行证据。
 
-2026-12-14 第 279 批（03-02-03-02-04，本地验证）。[提交前](../../packages/spark-project-model/src/scenario/scenario-definition-resource.ts#L500)复核原文件版本。[同文重载与改后还原](../../tests/runtime/data-space/view-design/scenario-definition-resource.test.ts#L450)均拒绝沿用失效校验，原编辑重验后写一次，独立重开读到新值。服务端条件写入仍需取证。
+2026-12-14 第 279 批（03-02-03-02-04，本地验证）。[提交前](../../packages/spark-project-model/src/scenario/scenario-definition-resource.ts#L503)复核原文件版本。[同文重载与改后还原](../../tests/runtime/data-space/view-design/scenario-definition-resource.test.ts#L450)均拒绝沿用失效校验，原编辑重验后写一次，独立重开读到新值。服务端条件写入仍需取证。
 
 2026-12-14 第 278 批（03-02-03-02-04，本地验证）。[批量](../../src/platform-adapters/api/platform/data-space/design/data-space-design-api.ts#L493)及[单模型](../../src/platform-adapters/api/platform/data-space/design/data-space-design-api.ts#L537)读取要求正式字段明确属于 dataModel。缺类型、空串、布尔值或来源入参均在读取入参前拒绝。[回归](../../tests/runtime/data-space/formal-owner/data-space-source-input.test.ts#L103)覆盖两条路径。未验证真实服务返回。
 

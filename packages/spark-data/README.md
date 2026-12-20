@@ -15,6 +15,12 @@ SPARK 的纯数据层包，提供 DataSet、DataTable、DataView、TreeManager �
 - `DataView`：独立查询、结果、选择、分页、树、编辑与权限消费
 - `TreeManager`：树节点缓存、路径展开与嵌套输出
 
+## 查询与整组编辑
+
+- `view.isCompleteResult(expectedCount?)` 核对当前有效的原查询、服务总数、返回行数与下一页状态。含暂存增删的视图不能充当正式回读，即使增删数量相同。
+- `view.isCompleteEditScope()` 先核对同一原查询，再计入本视图的暂存新增与删除。适用于整组查重、排序和图关系验证。按原键编辑局部记录仍按本次行与字段授权执行。
+- 纯本地静态数据的图投影可显式使用 `view.isCompleteEditScope('query-or-local')`。存在模型、接口、CRUD 配置或查询执行器时仍须核正式结果。两个方法都不授予写入许可。
+
 ## 代码责任目录
 
 | 路径 | 职责 |

@@ -18,7 +18,7 @@ function scope(ds:DataSet,workflowId:string){
  const definition=ds.getView('Base_WorkflowDefinition'),nodes=ds.getView('Base_WorkflowNodeDefinition'),edges=ds.getView('Base_WorkflowConnectors')
  if(ds.destroyed||!workflowId.trim()||!definition||!nodes||!edges)throw Error('连线工作区已失效')
  for(const view of [definition,nodes,edges])if(view.destroyed||view.mutating||view.loadingError||view.requestState!==RequestState.Loaded
-  ||view.queryContext['workflowId']!==workflowId||view.rows.length+view.dirtyTracking.pendingDeleteIds.size-view.dirtyTracking.pendingCreateIds.size!==view.total)throw Error('连线工作区未完整读取或归属已变化')
+  ||view.queryContext['workflowId']!==workflowId||!view.isCompleteEditScope())throw Error('连线工作区未完整读取或归属已变化')
  const root=definition.rows[0]
  if(definition.rows.length!==1||!root||read(definition,root,'rowid')!==workflowId||definition.getPkKey(root)!==workflowId)throw Error('连线流程身份不唯一')
  return {nodes,edges}

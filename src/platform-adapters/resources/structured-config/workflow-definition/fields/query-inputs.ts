@@ -16,8 +16,9 @@ function read(view:DataView,row:DataRow,field:string):unknown{
 }
 function loaded(dataSet:DataSet,table:string,workflowId:string):DataView{
  const view=dataSet.getView(table)
- const pending=table==='Base_DataModel_Field'&&view?view.dirtyTracking.pendingDeleteIds.size-view.dirtyTracking.pendingCreateIds.size:0
- if(!view||view.destroyed||view.loadingError||view.requestState!==RequestState.Loaded||view.rows.length+pending!==view.total||view.queryContext['workflowId']!==workflowId)throw Error('查询输入的正式视图未完整读取或目标已变化')
+ if(!view||view.destroyed||view.loadingError||view.requestState!==RequestState.Loaded||view.queryContext['workflowId']!==workflowId
+  ||!view.isCompleteEditScope('query-or-local')
+  ||table!=='Base_DataModel_Field'&&(view.dirtyTracking.pendingCreateIds.size||view.dirtyTracking.pendingDeleteIds.size))throw Error('查询输入的正式视图未完整读取或目标已变化')
  return view
 }
 function identity(view:DataView,row:DataRow):string{
@@ -44,9 +45,8 @@ function projectedViews(dataSet:DataSet,workflowId:string,projection:WorkflowQue
  ].every(([field,operator,param])=>filter.filters.some(item=>'field'in item&&item.field===field&&item.operator===operator&&isRecord(item.value)&&item.value['Type']==='GetInputParam'&&item.value['ParamName']===param))
  if(!Array.isArray(ids)||ids.length!==1||ids[0]!==projection.modelId||!fullFilter||fieldView.queryConfig.allPages!==true||fieldView.queryConfig.distinct===true||fieldView.queryConfig.tree!==undefined)throw Error('查询输入拟切换字段归属或查询范围不完整')
  for(const [view,table] of [[projection.models,'Base_DataModel'],[projection.fields,'Base_DataModel_Field']] as const){
-  const pending=view===projection.fields?view.dirtyTracking.pendingDeleteIds.size-view.dirtyTracking.pendingCreateIds.size:0
   if(view.dataSet!==dataSet||view.destroyed||dataSet.getView(table,view.viewId)!==view||view.tableName!==table||view.dataTable?.modelBinding?.modelName!==table||view.hasUnconfirmedSave
-   ||view.loadingError||view.requestState!==RequestState.Loaded||view.rows.length+pending!==view.total||view.queryContext['dataSpaceId']!==workflowId
+   ||view.loadingError||view.requestState!==RequestState.Loaded||!(view===projection.fields?view.isCompleteEditScope():view.isCompleteResult())||view.queryContext['dataSpaceId']!==workflowId
    ||view.queryContext['workflowId']!==undefined&&view.queryContext['workflowId']!==workflowId)throw Error('查询输入拟切换正式视图未完整读取或归属已变化')
  }
 }
@@ -56,7 +56,7 @@ export function workflowQueryAncestors(parameters:Readonly<{nodes:DataView;edges
 
  if(!workflowId.trim()||!nodes.dataSet||nodes.dataSet!==edges.dataSet||nodes.dataSet.destroyed)throw Error('查询输入图实例或目标已失效')
  for(const view of [nodes,edges])if(view.destroyed||view.loadingError||view.requestState!==RequestState.Loaded||view.queryContext['workflowId']!==workflowId
-  ||view.rows.length+view.dirtyTracking.pendingDeleteIds.size-view.dirtyTracking.pendingCreateIds.size!==view.total)throw Error('查询输入图未完整读取或目标已变化')
+  ||!view.isCompleteEditScope('query-or-local'))throw Error('查询输入图未完整读取或目标已变化')
  const all=new Map<string,DataRow>(),byId=new Map<string,DataRow>(),omittedNodes=new Set(projection.nodes),omittedEdges=new Set(projection.edges)
  for(const row of nodes.rows){const id=identity(nodes,row);if(all.has(id)||read(nodes,row,'workflow_id')!==workflowId)throw Error('查询输入节点归属或身份不唯一');all.set(id,row);if(!omittedNodes.has(id))byId.set(id,row)}
  if(projection.nodes.some(id=>!all.has(id))||!byId.has(nodeId))throw Error('查询输入目标或删除节点不存在')

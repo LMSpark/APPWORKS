@@ -77,7 +77,7 @@ export class LowcodeDataSpaceViewMetadata {
   assertCleanExceptNewViewDraft(id: string, targetId: string): void {
     this.#bindings.assertResultReplacementAllowed()
     const view = this.#view
-    if (view.requestState !== RequestState.Loaded || view.rows.length - view.dirtyTracking.pendingCreateIds.size + view.dirtyTracking.pendingDeleteIds.size !== view.total
+    if (view.requestState !== RequestState.Loaded || !view.isCompleteEditScope()
       || view.queryContext['dataSpaceId'] !== targetId
       || view.mutating || view.dirtyTracking.pendingCreateIds.size !== 1 || !view.dirtyTracking.isPendingCreate(id)
       || view.dirtyTracking.pendingDeleteIds.size || [...view.dirtyTracking.dirtyRowIds].some(key => key !== id)) throw new Error('请先处理其他视图定义修改')

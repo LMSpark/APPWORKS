@@ -1,7 +1,9 @@
 import {afterEach,expect,it} from 'vitest'
 import {DataSpaceQueryTable} from '../../../query/formal-owner/query/query-table'
 import {DataSet} from '../../../dataset/dataset'
+import {RequestState} from '../../../types'
 import {withQueryView} from '../../../data-view/data-view-query-scope'
+import {query} from '../../crud/validation/query-save.fixture'
 const dataSets:DataSet[]=[]
 afterEach(()=>dataSets.splice(0).forEach(dataSet=>dataSet.destroy()))
 type Remote={rows:number;total:number;countReported:boolean;next?:boolean}
@@ -56,6 +58,7 @@ it.each([
  const f=fixture();expect(f.view.isCompleteResult()).toBe(false)
  f.remote(remote);await f.view.refresh()
  expect(f.view.isCompleteResult(expected)).toBe(complete)
+ if (expected === undefined) expect(f.view.isCompleteEditScope()).toBe(complete)
 })
 
 it('requires a fresh result after the query input changes', async () => {
@@ -65,6 +68,7 @@ it('requires a fresh result after the query input changes', async () => {
 
  view.queryContext = {target: 'another-record'}
  expect(view.isCompleteResult(0)).toBe(false)
+ expect(view.isCompleteEditScope()).toBe(false)
 
  await view.refresh()
  expect(view.isCompleteResult(0)).toBe(true)
@@ -86,6 +90,7 @@ it('rejects the previous result while a same-input refresh is in flight', async 
  await started
  try {
   expect(view.isCompleteResult(0)).toBe(false)
+  expect(view.isCompleteEditScope()).toBe(false)
  } finally {
   finishRead()
   await refreshing
@@ -101,6 +106,7 @@ it('rejects the previous result after a failed refresh and accepts a successful 
  beforeNextRead(async () => {throw Error('query temporarily unavailable')})
  await expect(view.requestRefresh({defer: false})).resolves.toMatchObject({success: false})
  expect(view.isCompleteResult(0)).toBe(false)
+ expect(view.isCompleteEditScope()).toBe(false)
 
  await view.refresh()
  expect(view.isCompleteResult(0)).toBe(true)
@@ -181,3 +187,66 @@ it.each([true, false, undefined, null, 'false', 'true', '0', 1, 0, {}, [true]].m
     expect(snapshot.allowAdd).toBe(raw === true)
     expect(snapshot.rows).toEqual([{id: 'K', allowAdd: true}])
   })
+
+function draftScope(reported: number) {
+ const dataSet = DataSet.fromJson({scenarioId: 'SPACE', tables: {
+  Items: {modelBinding: {modelId: 'I', modelName: 'Items'}, columns: [
+   {name: 'id', type: 'string', isPrimaryKey: true}, {name: 'title', type: 'string'},
+  ], views: {default: {commitMode: 'staged'}}},
+ }})
+ dataSets.push(dataSet)
+ const view = dataSet.getView('Items')!
+ view.bindQueryExecutor({
+  executeQuery: async () => ({...query('Items', [{id: '1', title: 'stored'}]), countReported: true, total: reported}),
+  save: async () => { throw Error('unexpected save') },
+ })
+ return view
+}
+
+it('does not allow an added draft to fill the gap in a partial original query', async () => {
+ const view = draftScope(2)
+ await view.refresh()
+ expect(view.rows).toHaveLength(1)
+ expect(view.isCompleteResult()).toBe(false)
+ await view.addRow({title: 'unsaved'})
+ expect(view.rows).toHaveLength(2)
+ expect(view.total).toBe(2)
+ expect(view.isCompleteResult()).toBe(false)
+ expect(view.isCompleteEditScope()).toBe(false)
+ expect(view.isCompleteEditScope('query-or-local')).toBe(false)
+ expect(view.captureReadRow(view.rows[0]!, ['title'])).not.toThrow()
+})
+
+it('keeps a complete edit scope distinct from an original result even for a replacement at equal count', async () => {
+ const view = draftScope(1)
+ await view.refresh()
+ expect(view.isCompleteResult(1)).toBe(true)
+ await view.removeRow('1')
+ expect(view.rows).toHaveLength(0)
+ expect(view.isCompleteEditScope()).toBe(true)
+ expect(view.isCompleteResult()).toBe(false)
+ await view.addRow({title: 'replacement'})
+ expect(view.rows).toHaveLength(1)
+ expect(view.isCompleteEditScope()).toBe(true)
+ expect(view.isCompleteResult(1)).toBe(false)
+ view.discardPendingChanges()
+ expect(view.isCompleteResult(1)).toBe(true)
+ await view.addRow({title: 'another'})
+ expect(view.isCompleteEditScope()).toBe(true)
+ expect(view.isCompleteResult()).toBe(false)
+})
+
+it('requires explicit local configuration for graph projection and never treats it as a server result', () => {
+ const dataSet = DataSet.fromJson({scenarioId: 'LOCAL', tables: {
+  Graph: {resourceType: 'static-data', columns: [{name: 'name', type: 'string'}], views: {default: {rows: [{name: 'A'}]}}},
+ }})
+ dataSets.push(dataSet)
+ const view = dataSet.getView('Graph')!
+ view.requestState = RequestState.Loaded
+ view.total = 1
+ expect(view.isCompleteResult()).toBe(false)
+ expect(view.isCompleteEditScope()).toBe(false)
+ expect(view.isCompleteEditScope('query-or-local')).toBe(true)
+ view.total = 2
+ expect(view.isCompleteEditScope('query-or-local')).toBe(false)
+})

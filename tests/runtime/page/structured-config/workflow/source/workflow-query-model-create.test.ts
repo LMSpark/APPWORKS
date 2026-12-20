@@ -562,6 +562,8 @@ describe('workflow query model creation in the original DataSet',()=>{
    return
   }
   models.updateEditingValue('M1','Filter','');fields.updateEditingValue('INPUT','ValueFun',JSON.stringify({Type:'GetConstValue',Value:false}))
+  await expect(saveWorkflowQueryFields(ds,'W1','N1')).rejects.toThrow(/未完整读取/)
+  expect(http.saves).toHaveLength(writes)
   await cancelWorkflowQueryFields(ds,'W1','N1');expect(models.hasEditingChanges()).toBe(false);expect(fields.hasEditingChanges()).toBe(false)
  })
  it('saves selected field changes and every shared query-node output while preserving other node drafts',async()=>{

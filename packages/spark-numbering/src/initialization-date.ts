@@ -65,7 +65,7 @@ export async function resolveCodeInitializationDate(options:Options):Promise<Ini
         main.filterExpression=DataViewFilter.group({logic:'and',filters:[{field:'rowid',operator:'eq',value:parentId},{field:'AppID',operator:'eq',value:plan.applicationId}]}).toJSON()
         await main.refresh();guard();if(main.loadingError)throw main.loadingError
         const parent=main.rows[0]
-        if(main.rows.length!==1||!parent||main.fieldAccess(parent,'rowid').read!=='visible'||main.getPkKey(parent)!==parentId||main.fieldAccess(parent,'AppID').read!=='visible'||parent['AppID']!==plan.applicationId)throw new Error('未找到当前应用获准读取的父编码')
+        if(!main.isCompleteResult(1)||!parent||main.fieldAccess(parent,'rowid').read!=='visible'||main.getPkKey(parent)!==parentId||main.fieldAccess(parent,'AppID').read!=='visible'||parent['AppID']!==plan.applicationId)throw new Error('未找到当前应用获准读取的父编码')
         const children=source('Base_CodeNodeDesign');children.filterExpression=DataViewFilter.condition({field:'CodeDesignID',operator:'eq',value:parentId}).toJSON()
         await children.refresh();guard();if(children.loadingError)throw children.loadingError
         if(children.rows.some(row=>children.fieldAccess(row,'CodeDesignID').read!=='visible'||row['CodeDesignID']!==parentId))throw new Error('父编码节点归属不一致')

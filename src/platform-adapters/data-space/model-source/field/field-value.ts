@@ -138,7 +138,7 @@ export class LowcodeDataSpaceFieldValue {
     if (!view || view.destroyed || view.requestState !== RequestState.Loaded || view.loadingError || view.mutating
       || view.commitMode !== 'staged' || view.dataTable?.modelBinding?.modelName !== 'Base_DataModel_Field'
       || view.queryContext['dataSpaceId'] !== this.targetId || view.queryContext['modelId'] !== this.modelId
-      || view.rows.filter(row => !view.dirtyTracking.isPendingCreate(view.getPkKey(row) ?? '')).length + view.dirtyTracking.pendingDeleteIds.size !== view.total) throw new Error('模型字段工作区未完整读取或范围已变化')
+      || !view.isCompleteEditScope()) throw new Error('模型字段工作区未完整读取或范围已变化')
     if (view.dirtyTracking.pendingCreateIds.size && view.addActionState() !== 'enabled') throw new Error('当前查询不允许引用待新增字段')
     const rows = view.rows.filter(row => names === undefined || names.includes((view.getEditingRow(view.getPkKey(row) ?? '') ?? row)['Name'])).map(row => {
       const id = view.getPkKey(row)

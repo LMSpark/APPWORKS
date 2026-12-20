@@ -23,8 +23,8 @@ function source(input:Input):DataView{
  if(input.dataSet.destroyed||!input.workflowId.trim()||!view||view.destroyed||!definition||definition.destroyed)throw Error('工作流边界实例已失效')
  for(const current of [view,definition])if(current.requestState!==RequestState.Loaded||current.loadingError||current.queryContext['workflowId']!==input.workflowId)throw Error('工作流边界查询未就绪')
  const root=definition.rows[0]
- if(!root||definition.rows.length!==1||definition.total!==1||read(definition,root,'rowid')!==input.workflowId||definition.hasUnconfirmedSave||definition.hasEditingChanges()||definition.dirtyTracking.hasPendingChanges())throw Error('工作流边界定义身份未确认')
- if(view.rows.length+view.dirtyTracking.pendingDeleteIds.size-view.dirtyTracking.pendingCreateIds.size!==view.total)throw Error('工作流节点未完整读取')
+ if(!root||!definition.isCompleteResult(1)||read(definition,root,'rowid')!==input.workflowId||definition.hasUnconfirmedSave||definition.hasEditingChanges()||definition.dirtyTracking.hasPendingChanges())throw Error('工作流边界定义身份未确认')
+ if(!view.isCompleteEditScope())throw Error('工作流节点未完整读取')
  for(const row of view.rows)if(read(view,row,'workflow_id')!==input.workflowId)throw Error('工作流节点归属不符')
  return view
 }

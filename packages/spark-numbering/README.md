@@ -4,6 +4,10 @@
 
 只从 `@spark-appworks/spark-numbering` 导入。
 
+## 分段规则
+
+同一设计的新增、保存、示例及初始化共用 [段号与类型解析](src/node-type.ts)。段号按有效数字查重，字典按场景的 `nodeTypeValue` 数值投影匹配。字典未读全或同值多行时不可据此编译规则。设计可使用本次已读全范围内的草稿，初始化只读已保存的完整规则。当前初始化命令没有选择目标分段的输入，遇到多个顺序号串时停止，不代选第一项。
+
 ## 使用和验证
 
 [code-sequence-range](src/code-sequence-range.ts) 与[宿主调用](../../src/platform-adapters/resources/structured-config/data-code/initialization-resource.ts)对应。预览不占号，正式领号委托原命令，超时不能重领。

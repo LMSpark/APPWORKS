@@ -20,7 +20,7 @@ function fixture() {
       const keys = ['dataSetId', 'tableName', 'viewId'].map(name => ({name, type: 'string', isPrimaryKey: true}))
       const dataSet = DataSet.fromJson({scenarioId: 'META', tables: {DataViewDefinition: {
         resourceType: 'file', resourceId, views: {default: {commitMode: 'staged'}},
-        columns: [...keys, {name: 'pageSize', type: 'number'}],
+        columns: [...keys, {name: 'dataModelId', type: 'string'}, {name: 'dataModelName', type: 'string'}, {name: 'pageSize', type: 'number'}],
       }}})
       const view = dataSet.getView('DataViewDefinition')!
       view.queryContext = {dataSpaceId: scenarioId}
@@ -112,4 +112,57 @@ it('元数据视图改指其他目标后不再纳入原场景，工作区继续�
     expect(f.writes).toEqual([])
     expect(view.hasEditingChanges()).toBe(true)
   } finally {f.workspace.dispose()}
+})
+
+it('按完整场景文件确认视图范围，只接纳原查询内的新增草稿', async () => {
+  const f = fixture()
+  try {
+    const {view} = await f.edit('A')
+    view.discardPendingChanges()
+    expect(view.isCompleteResult(1)).toBe(true)
+    await view.addRow({tableName: 'Orders', dataModelId: 'orders', dataModelName: 'Orders', viewId: 'summary', pageSize: 5})
+    expect(view.isCompleteResult()).toBe(false)
+    expect(view.isCompleteEditScope()).toBe(true)
+    expect(f.writes).toEqual([])
+    await f.workspace.saveDirtyScenarioDefinitions()
+    expect(f.writes).toEqual(['A'])
+    view.configure({pageSize: 1, queryConfig: {allPages: false}})
+    await view.refresh()
+    expect(view.rows).toHaveLength(1)
+    expect(view.total).toBe(2)
+    expect(view.countReported).toBe(true)
+    expect(view.isCompleteEditScope()).toBe(false)
+    view.configure({queryConfig: {allPages: true}})
+    await view.refresh()
+    expect(view.isCompleteResult(2)).toBe(true)
+  } finally { f.workspace.dispose() }
+})
+
+it('场景文件缺失时不能用占位空集证明正式定义已经读全', async () => {
+  const f = fixture()
+  try {
+    const dataSet = await f.workspace.loadScenarioDefinitions({scenarioId: 'MISSING'})
+    const view = dataSet.getView('DataViewDefinition')!
+    await view.refresh()
+    expect(view.rows).toHaveLength(0)
+    expect(view.isCompleteResult(0)).toBe(false)
+    expect(view.isCompleteEditScope()).toBe(false)
+    expect(f.writes).toEqual([])
+  } finally { f.workspace.dispose() }
+})
+
+it('单页保存时保留的新增行不能补成完整文件结果', async () => {
+  const f = fixture()
+  try {
+    const {view} = await f.edit('A')
+    view.discardPendingChanges()
+    view.configure({pageSize: 1, queryConfig: {allPages: false}})
+    await view.refresh()
+    expect(view.isCompleteResult(1)).toBe(true)
+    await view.addRow({tableName: 'Orders', dataModelId: 'orders', dataModelName: 'Orders', viewId: 'other', pageSize: 5})
+    await f.workspace.saveDirtyScenarioDefinitions()
+    expect(f.writes).toEqual(['A'])
+    expect(view.isCompleteEditScope()).toBe(false)
+    expect(view.isCompleteResult()).toBe(false)
+  } finally { f.workspace.dispose() }
 })

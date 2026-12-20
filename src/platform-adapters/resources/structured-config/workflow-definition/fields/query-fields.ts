@@ -9,7 +9,7 @@ import type {DataSet} from '@spark-appworks/spark-data'
 import {buildWorkflowQueryOutput} from '../output/query-output'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {validateWorkflowQueryInputChanges} from './query-inputs'
-import {workflowQueryFieldScope,workflowQueryDraftSignature,readWorkflowFieldValue as read,workflowFieldChanges as changes} from './query-field-context'
+import {workflowModelFieldScope,type WorkflowFieldCommand,workflowQueryDraftSignature,readWorkflowFieldValue as read,workflowFieldChanges as changes} from './query-field-context'
 import {validateWorkflowComputedField} from './query-computed-fields'
 import {assertWorkflowFieldStructureChanges} from './query-field-references'
 
@@ -23,10 +23,10 @@ export async function saveWorkflowQueryFields(dataSet:DataSet,workflowId:string,
 }
 /** 取消本字段批次及可确认属于同一派生结果的节点输出；不撤销已确认提交，不丢弃其他节点编辑。 */
 export async function cancelWorkflowQueryFields(dataSet:DataSet,workflowId:string,nodeId:string):Promise<void>{await updateWorkflowQueryFields({dataSet,workflowId,nodeId,action:'cancel'})}
-async function updateWorkflowQueryFields(parameters:Readonly<{dataSet:DataSet;workflowId:string;nodeId:string;action:'save'|'cancel'}>){
+async function updateWorkflowQueryFields(parameters:WorkflowFieldCommand){
  const {dataSet,workflowId,nodeId,action}=parameters
 
- const {nodes,fields,models,edges,model,modelId}=workflowQueryFieldScope(dataSet,workflowId,nodeId)
+ const {nodes,fields,models,edges,model,modelId}=workflowModelFieldScope({...parameters,operation:false})
  const owner={kind:'query',dataSet,workflowId,nodeId,modelId,views:[fields,nodes,models]} as const
  if(owner.views.some(view=>view.hasUnconfirmedSave)){
   if(action==='cancel')throw Error('请先核验查询配置原提交')

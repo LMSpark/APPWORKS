@@ -46,6 +46,8 @@
 
 ## 验收标准
 
+2026-12-21 [第 1250 批](../data-space-retirement-ledger.md#appworks-edit-scope-1250)（03-04-05-02-03、04，本地已验）。[DataView](../../packages/spark-data/src/data-view/data-view.ts#L495) 在整组编辑时先核[原查询](../../packages/spark-data/src/strategies/query/read-result-delegate.ts#L219)，再计入当前视图暂存的增删。[部分结果补一行草稿](../../packages/spark-data/src/tests/query/pagination/complete-result.test.ts#L206)及增删数量相抵均不能冒充正式回读。模型、视图、编号、工作流、审批和 Excel 已接入。[场景文件](../../packages/spark-project-model/src/scenario/scenario-definition-resource.ts#L315)按分页前的查询范围确认总数。缺文件、缺页或保存结果与当前页的键范围不符均不能当作完整读取。仅一个新视图草稿时[可预览且不写文件](../../tests/runtime/page/design/native/data-space-view-parameter-input.test.ts#L153)。只在工作流图投影中显式接纳纯静态数据。原键局部提交不附加整组要求，连线变化仍允许核原次回执。
+
 2026-12-20 [第 1246 批](../data-space-retirement-ledger.md#appworks-shared-host-1246)（03-04-05-02-05，本地已验）。将报表与定义保存的原表、命名视图、动作数量比对收进数据包。逐目标比对和失败分类不依赖提交后的可变选择。按名称和动作计数核对多视图回执，单条待核还要核本实例、原视图及原生行键。跨层核对覆盖报表和数据库目录。
 
 2026-12-20 第 1243 批（03-04-05-02-04，本地已验）。[项目工作区](../../packages/spark-project-model/src/project/project-workspace.ts#L277)在首个异步操作前，按已装配定义空间一次取得原目标与草稿检查。逐项复核工作区、作用域和原 DataSet。换稿或同值重填不派发后项，已确认项保留。[完成回调失败](../../packages/spark-project-model/src/project/project-workspace.ts#L304)时单独说明写入已确认，回执丢失只核原次。[工作台验证](../../tests/app/dev/use-dev-state-page-data-history.scene-history-and-preview.test.ts#L322)与[包内用例](../../packages/spark-project-model/src/tests/scenario/scenario-definition-save.test.ts#L47)见[本批证据](../data-space-retirement-ledger.md#appworks-scenario-save-scope-1243)。

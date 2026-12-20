@@ -51,7 +51,7 @@ function unbound(view:DataView,row:DataRow):boolean{return ['node_config','dataO
 function blank(view:DataView,row:DataRow):boolean{return unbound(view,row)&&arrayEmpty(read(view,row,'input_mapping'))&&empty(read(view,row,'config'))}
 function nodes(input:Target):DataView{
  const view=input.dataSet.getView('Base_WorkflowNodeDefinition')
- if(input.dataSet.destroyed||!view||view.destroyed||view.queryContext['workflowId']!==input.workflowId||view.requestState!==RequestState.Loaded||view.loadingError||view.rows.length+view.dirtyTracking.pendingDeleteIds.size-view.dirtyTracking.pendingCreateIds.size!==view.total)throw Error('原节点查询身份未就绪')
+ if(input.dataSet.destroyed||!view||view.destroyed||view.queryContext['workflowId']!==input.workflowId||view.requestState!==RequestState.Loaded||view.loadingError||!view.isCompleteEditScope())throw Error('原节点查询身份未就绪')
  return view
 }
 function noEdges(view:DataView|undefined,input:Target):boolean{

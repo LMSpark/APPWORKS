@@ -104,7 +104,7 @@ function assertClean(host: FieldRemoveHost, readback = false): void {
   const {source, sourceContext, views, dataSet, targetId} = host
   if (source.destroyed || sourceContext !== JSON.stringify(source.queryContext)) throw new Error('字段删除的原绑定视图已变化')
   if (source.mutating || source.requestState === RequestState.Loading) throw new Error('字段删除的原绑定视图仍有请求')
-  if (!readback && (source.requestState !== RequestState.Loaded || source.total !== source.rows.filter(row => !source.dirtyTracking.isPendingCreate(String(row['rowid']))).length + source.dirtyTracking.pendingDeleteIds.size)) throw new Error('字段删除的原绑定视图未完整读取')
+  if (!readback && (source.requestState !== RequestState.Loaded || !source.isCompleteEditScope())) throw new Error('字段删除的原绑定视图未完整读取')
   if (dataSet.destroyed || views.some(view => view.destroyed || dataSet.getView(view.tableName, view.viewId) !== view
     || view.dataTable?.modelBinding?.modelName !== view.tableName || view.queryContext['dataSpaceId'] !== targetId)) throw new Error('字段删除查询或目标已变化')
   for (const view of views) {

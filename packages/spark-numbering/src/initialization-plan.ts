@@ -7,7 +7,7 @@
 import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import {RequestState,type DataSet,type DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {codeNodeTypeLabel} from './node-type'
+import {codeNodeTypeLabel, takeCodeSegmentNumber} from './node-type'
 
 /** 已保存分段的正式标识、次序、标签、解析规则和原始规则文本。 */
 export type InitializationNode=Readonly<{
@@ -43,11 +43,13 @@ export type CodeInitializationPlan=Readonly<{
   }>
 /** @param view 原正式节点视图。 @returns 获准读取并按段号排序的保存规则。 */
 export function readInitializationNodes(view:DataView):InitializationNode[]{
+  if(!view.isCompleteResult())throw new Error('编码初始化节点尚未完整读取')
+  const numbers=new Set<number>()
   return view.rows.map(row=>{
     const read=(field:string):unknown=>{if(view.fieldAccess(row,field).read!=='visible')throw new Error('编码初始化节点字段不可读');return row[field]}
     const id=view.getPkKey(row),storedNumber=read('NodeNo'),type=read('NodeType'),raw=read('CodeNodeDesignJson')
-    const number=typeof storedNumber==='number'||typeof storedNumber==='string'&&storedNumber.trim()!==''?Number(storedNumber):Number.NaN
-    if(typeof id!=='string'||!id||!Number.isSafeInteger(number)||number<0||typeof raw!=='string')throw new Error('编码初始化节点身份或规则无效')
+    const number=takeCodeSegmentNumber(storedNumber,numbers)
+    if(typeof id!=='string'||!id||typeof raw!=='string')throw new Error('编码初始化节点身份或规则无效')
     const rule:unknown=raw?parseJsonValue(raw):{}
     if(!isRecord(rule))throw new Error('编码初始化节点规则须为JSON对象')
     const label=view.dataSet?codeNodeTypeLabel(view.dataSet,type):''
@@ -60,13 +62,14 @@ export function getCodeInitializationPlan(dataSet:DataSet):CodeInitializationPla
   const main=dataSet.getView('Base_CodeDesign'),nodes=dataSet.getView('Base_CodeNodeDesign'),row=main?.currentRow
   if(dataSet.destroyed||!main||!nodes||!row||main.rows.length!==1||main.requestState!==RequestState.Loaded||nodes.requestState!==RequestState.Loaded)throw new Error('编码初始化尚未读取唯一设计')
   if([main,nodes].some(view=>view.hasUnconfirmedSave||view.mutating||view.hasEditingChanges()||view.dirtyTracking.hasPendingChanges()))throw new Error('请先保存当前编码设计及分段修改，再设置编码初始值')
+  if(!main.isCompleteResult(1))throw new Error('编码初始化主定义未完整读取')
   const read=(field:string):unknown=>{if(main.fieldAccess(row,field).read!=='visible')throw new Error('编码初始化主记录字段不可读');return row[field]}
   const codeId=main.getPkKey(row),applicationId=read('AppID'),businessTable=read('BusTableRowid')
   if(typeof codeId!=='string'||!codeId||typeof applicationId!=='string'||applicationId!==main.queryContext['applicationId']||codeId!==main.queryContext['codeDesignId'])throw new Error('编码初始化目标身份已改变')
   for(const node of nodes.rows)if(nodes.fieldAccess(node,'CodeDesignID').read!=='visible'||node['CodeDesignID']!==codeId)throw new Error('初始化节点不属于当前设计')
   const definitions=readInitializationNodes(nodes)
-  if(new Set(definitions.map(node=>node.number)).size!==definitions.length)throw new Error('编码初始化段号重复')
-  const sequence=definitions.find(node=>node.label==='顺序号串')
+  const [sequence,other]=definitions.filter(node=>node.label==='顺序号串')
+  if(other)throw new Error('存在多个顺序号串，不能唯一确定初始化目标')
   if(!sequence)throw new Error('分段设计中必须包含顺序号串')
   const integer=(field:string):number=>{const value=sequence.rule[field];return typeof value==='number'||typeof value==='string'&&value.trim()!==''?Number(value):Number.NaN}
   const format=sequence.rule['Format'],increment=integer('Incre'),start=integer('StartNo'),end=integer('EndNo')

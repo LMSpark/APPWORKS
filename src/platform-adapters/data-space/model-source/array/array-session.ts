@@ -221,7 +221,7 @@ function arrayReferenceSnapshot(host: ArraySessionHost, projected?: boolean): st
 function arrayClean(host: ArraySessionHost, owned?: boolean, readback?: boolean): void {
   arrayAssertOwner(host)
   if(!readback&&([host.models,host.fields].some(view=>view.requestState!==RequestState.Loaded)
-    ||host.fields.total!==host.fields.rows.length-host.fields.dirtyTracking.pendingCreateIds.size+host.fields.dirtyTracking.pendingDeleteIds.size))throw new Error('数组正式查询未完整读取')
+    ||!host.fields.isCompleteEditScope()))throw new Error('数组正式查询未完整读取')
   if(arrayIdentity(host)!==host.flow.identity&&!(owned&&arrayIdentity(host)===host.flow.renamedIdentity))throw new Error('数组模型注册名或来源已变化，请重新打开')
   for(const table of host.views.map(view=>view.dataTable))for(const view of Object.values(table?.views??{})) {
     for(const id of new Set([...view.rows.map(r=>view.getPkKey(r)),...view.dirtyTracking.pendingDeleteIds])) {
@@ -704,7 +704,7 @@ export async function validateDesignArrayDefinition(gate: DesignSessionCommandGa
     const file = gate.file, text = file?.getText() ?? null, revision = file?.revision
     const snapshot = () => JSON.stringify(views.map(view => {
       const name = view.tableName
-      if (view.requestState !== SparkData.RequestState.Loaded || view.total !== view.rows.length - view.dirtyTracking.pendingCreateIds.size + view.dirtyTracking.pendingDeleteIds.size || view.mutating
+      if (view.requestState !== SparkData.RequestState.Loaded || !view.isCompleteEditScope() || view.mutating
         || view.queryContext['dataSpaceId'] !== gate.targetId) throw new Error('数组依赖元数据未完整读取')
       return view.rows.filter(row => !(name === 'Base_DataModel' && row['rowid'] === change.original.id)
         && !(name === 'Base_DataModel_Field' && row['dataModelId'] === change.original.id && row['type'] === 'dataModel'))

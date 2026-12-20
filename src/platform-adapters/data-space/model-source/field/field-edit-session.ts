@@ -143,7 +143,7 @@ export class FieldEditSession {
     const rows = this.#view.rows.filter(row => this.#view.getPkKey(row) === this.fieldId), row = rows[0]
     if (!row || rows.length !== 1 || row['rowid'] !== this.fieldId || row['dataSetId'] !== this.targetId || row['type'] !== 'dataModel'
       || typeof row['dataModelId'] !== 'string' || !row['dataModelId'].trim() || typeof row['Name'] !== 'string' || !row['Name'].trim()
-      || this.#view.requestState !== RequestState.Loaded || this.#view.total !== this.#view.rows.filter(item => !this.#view.dirtyTracking.isPendingCreate(this.#view.getPkKey(item) ?? '')).length + this.#view.dirtyTracking.pendingDeleteIds.size || this.#view.mutating) {
+      || this.#view.requestState !== RequestState.Loaded || !this.#view.isCompleteEditScope() || this.#view.mutating) {
       throw new Error('DATA_SPACE_FIELD_CONTEXT: 字段身份、归属或完整读取状态无效')
     }
     const identity = this.identity(row)
@@ -725,7 +725,7 @@ export async function validateDesignFieldOutputs(gate: DesignSessionCommandGate,
     const snapshot = (): string => JSON.stringify(dependencies.map(name => {
       const view = name === 'Base_DataModel_Field' ? fields : name === 'Base_DataModel_Relation' ? definitionViews[2] : models
       if (!view || view.mutating || view.requestState !== SparkData.RequestState.Loaded || view.loadingError
-        || name !== 'Base_DataModel' && view.rows.filter(row => !view.dirtyTracking.isPendingCreate(view.getPkKey(row) ?? '')).length + view.dirtyTracking.pendingDeleteIds.size !== view.total
+        || name !== 'Base_DataModel' && !view.isCompleteEditScope()
         || view.queryContext['dataSpaceId'] !== gate.targetId) throw new Error('输出依赖元数据未完整读取')
       if (name === 'Base_DataModel_Field' && viewId !== 'default' && view.queryContext['modelId'] !== model['rowid']) throw new Error('字段工作区所属模型已变化')
       const rows = view.rows.filter(row => name === 'Base_DataModel' ? row['rowid'] === model['rowid']

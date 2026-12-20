@@ -489,8 +489,10 @@ rows: DataRow[] = []
   get countReported(): boolean | undefined { return this.queryReadResultDelegate.countReported() }
   /** 当次原查询结果已确认的下一页状态，不另外维护分页真源。 */
   get nextPageAvailable(): boolean | undefined { return this.queryReadResultDelegate.nextPageAvailable() }
-  /** 已加载且仍有效的正式查询是否读全：总数已报告、无下一页且总数等于返回行数；提供 expectedCount 时还须恰为该行数。 */
+  /** 已加载且仍有效的正式查询是否读全：总数已报告、无下一页且总数等于原返回行数，无暂存增删。指定 expectedCount 时还须恰为该行数。 */
   isCompleteResult(expectedCount?: number): boolean { return this.queryReadResultDelegate.isCompleteResult(expectedCount) }
+  /** 原查询读全且当前行数与暂存增删一致。仅纯本地配置投影可显式接纳静态数据，不证明权限或回读成功。 */
+  isCompleteEditScope(source: 'query' | 'query-or-local' = 'query'): boolean { return this.queryReadResultDelegate.isCompleteEditScope(source) }
   /** 来源报告的实际键，仅作结果信息，不授予实体操作身份。 */
   get reportedPrimaryKey(): string | undefined { return this.queryReadResultDelegate.reportedPrimaryKey() }
 
@@ -499,9 +501,7 @@ rows: DataRow[] = []
    * @returns 复核原结果、请求代次、查询输入及所属实例的函数；同值刷新也使原证明失效。
    * @remarks 仅证明查询身份，字段读取仍须消费fieldAccess或captureReadRow。
    */
-  captureReadResult(): () => void {
-    return this.queryReadResultDelegate.captureReadResult()
-  }
+  captureReadResult(): () => void { return this.queryReadResultDelegate.captureReadResult() }
 
   /**
    * 捕获已加载原查询行的指定正式可读字段证明；不公开权限凭据或复制整页。

@@ -143,7 +143,7 @@ function assertClean(host: FieldCreateHost, forReadback = false): void {
   }
   for (const view of [models, fields]) {
     if ((!forReadback && view.requestState !== RequestState.Loaded) || view.requestState === RequestState.Loading || view.mutating
-      || !forReadback && view === fields && view.rows.filter(row => !view.dirtyTracking.isPendingCreate(view.getPkKey(row) ?? '')).length + view.dirtyTracking.pendingDeleteIds.size !== view.total) throw new Error('模型未读取或字段尚未完整读取')
+      || !forReadback && view === fields && !view.isCompleteEditScope()) throw new Error('模型未读取或字段尚未完整读取')
     if ((!staging && view.hasEditingChanges()) || view.dirtyTracking.dirtyRowIds.size || !staging && view.dirtyTracking.pendingDeleteIds.size
       || [...view.dirtyTracking.pendingCreateIds].some(id => view !== fields || !staging && id !== flow.id)
       || staging && view === models && view.rows.some(row => row['rowid'] !== modelId && view.hasEditingChanges(view.getPkKey(row)))) throw new Error('请先处理其他模型或字段草稿')

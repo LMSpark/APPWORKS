@@ -311,6 +311,9 @@ export class ScenarioDefinitionResource {
       && (!keys.has(String(key)) || ![...primaryKeys, 'dataSetId', 'dataModelId', 'dataModelName'].includes(field))
     const result: Result = {
       undefinedChanges: 'clear',
+      // 完整文件在分页前计数。缺文件的占位行、与当前查询键集合不符的保存结果均不能证明已读全。
+      countReported: file !== null && (retained === undefined || selected.rows.length === keys.size
+        && selected.rows.every(row => keys.has(this.key(view, row)))),
       rows, total: selected.total, rowKey: row => view.pk.effectivePkFields.every(field =>
         (typeof row[field] === 'string' || typeof row[field] === 'number') && row[field] !== '') ? this.key(view, row) : undefined,
       assertIdentity: identity => {

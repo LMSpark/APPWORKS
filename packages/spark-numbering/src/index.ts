@@ -4,7 +4,7 @@
  * 边界：只解释已核定的分段和原视图。预览不领号，初始化和正式分配由原命令提交。
  * AI用途：按原设计验证初始化，不执行号码分配。
  */
-export {codeNodeTypeLabel, isFixedCodeNode} from './node-type'
+export {codeNodeTypeLabel, isFixedCodeNode, resolveCodeNodeType, takeCodeSegmentNumber} from './node-type'
 export {CodeSequenceRange} from './code-sequence-range'
 export {type InitializationDate, resolveCodeInitializationDate} from './initialization-date'
 export {type CodeInitializationPlan, getCodeInitializationPlan} from './initialization-plan'

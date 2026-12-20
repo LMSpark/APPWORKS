@@ -25,8 +25,13 @@ describe('formal primary key configuration', () => {
     for (const source of [models, fields]) source.filterExpression = {logic: 'and', filters: [
       ...source.filterExpression ? [source.filterExpression] : [], {field: 'Name', operator: 'ne', value: 'EXCLUDED'},
     ]}
+    const prepare = () => LowcodeDataSpacePrimaryKey.prepare({dataSet: session.metadataDataSet, targetId: 'A', modelId: 'M1', name: 'code', assertLive: () => {}})
+    const previous = f.requests.length
+    await expect(prepare()).rejects.toThrow(/未完整读取|查询已变化/)
+    expect(f.requests).toHaveLength(previous)
+    for (const source of [models, fields]) await source.refresh()
     const before = [models, fields].map(view => JSON.stringify(view.filterExpression)), start = f.requests.length
-    await LowcodeDataSpacePrimaryKey.prepare({dataSet: session.metadataDataSet, targetId: 'A', modelId: 'M1', name: 'code', assertLive: () => {}})
+    await prepare()
     const queries = f.requests.slice(start).map(request => request.data).filter(isRecord)
       .flatMap(data => Array.isArray(data['Table']) ? data['Table'].filter(isRecord) : [])
     expect(queries).toHaveLength(2)

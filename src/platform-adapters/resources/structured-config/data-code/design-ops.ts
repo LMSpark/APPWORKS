@@ -4,7 +4,7 @@
  * 边界：查询、草稿、权限及提交由原 DataSet 与 DataView 管理。
  * AI用途：选择分类或顺序号时核对目标节点，保存未结清时先处理原批次。
  */
-import {codeNodeTypeLabel, isFixedCodeNode} from '@spark-appworks/spark-numbering'
+import {codeNodeTypeLabel, resolveCodeNodeType, takeCodeSegmentNumber} from '@spark-appworks/spark-numbering'
 import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import type {CrudResult, DataRow, DataSet, DataSetSaveChangesResult, DataView} from '@spark-appworks/spark-data'
 
@@ -211,30 +211,33 @@ export async function saveDataCodeDesign(dataSet: DataSet) {
   const journal = dataSet.saveJournal
   if (journal.batchId && !journal.completed) return settleCodeSave(dataSet, views)
   if (nodes.hasEditingChanges() || nodes.dirtyTracking.hasPendingChanges()) {
-    const effective = nodes.rows.map(row => editableRow(nodes, row))
+    if (!main.isCompleteEditScope() || !nodes.isCompleteEditScope()) throw new Error('编码主定义或分段未完整读取，不能编译描述')
+    const numbers = new Set<number>()
+    const parts: Array<{number: number; description: string}> = []
     const writes: Array<{id: string | number; value: string}> = []
-    for (const row of effective) {
-      if (text(row['CodeDesignID']) !== text(mainKey)) throw new Error('编码节点不属于当前设计')
-      for (const field of ['NodeNo', 'NodeType', 'ParameterName']) {
-        if (nodes.fieldAccess(row, field).read !== 'visible') throw new Error('当前编码节点字段不可读，不能编译描述')
-      }
-      const key = nodes.getPkKey(row)
+    for (const originalRow of nodes.rows) {
+      const key = nodes.getPkKey(originalRow)
       if (key === undefined) throw new Error('编码节点缺少正式主键')
-      if (!isFixedCodeNode(dataSet, row) || !nodes.hasEditingChanges(key)) continue
-      if (nodes.fieldAccess(row, 'CodeNodeDesignJson').read !== 'visible') throw new Error('编码节点规则不可读')
+      for (const field of ['CodeDesignID', 'NodeNo', 'NodeType', 'ParameterName']) {
+        if (nodes.fieldAccess(originalRow, field).read !== 'visible') throw new Error('当前编码节点字段不可读，不能编译描述')
+      }
+      const row = editableRow(nodes, originalRow)
+      if (row['CodeDesignID'] !== mainKey) throw new Error('编码节点不属于当前设计')
+      const number = takeCodeSegmentNumber(row['NodeNo'], numbers)
+      const type = resolveCodeNodeType(dataSet, row['NodeType'])
+      if (!type) throw new Error('编码节点类型未在当前字典中唯一解析')
+      parts.push({number, description: `${type.label}(${text(row['ParameterName'])})`})
+      if (!type.fixed || !nodes.hasEditingChanges(key)) continue
+      if (nodes.fieldAccess(originalRow, 'CodeNodeDesignJson').read !== 'visible') throw new Error('编码节点规则不可读')
       const original = text(row['CodeNodeDesignJson'])
       let parsed: unknown
       try {parsed = original ? parseJsonValue(original) : {}}
       catch {throw new Error('编码节点规则JSON无效，请先纠正')}
       if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('编码节点规则必须是JSON对象')
-      if (nodes.fieldAccess(row, 'CodeNodeDesignJson').write !== 'allowed') throw new Error('编码节点规则不可写')
+      if (nodes.fieldAccess(originalRow, 'CodeNodeDesignJson').write !== 'allowed') throw new Error('编码节点规则不可写')
       writes.push({id: key, value: JSON.stringify({...parsed, ConstString: text(row['ParameterName'])})})
     }
-    const description = [...effective].sort((a, b) => Number(a['NodeNo']) - Number(b['NodeNo'])).map(row => {
-      const label = codeNodeTypeLabel(dataSet, row['NodeType'])
-      if (!label) throw new Error('编码节点类型未在当前字典中解析')
-      return `${label}(${text(row['ParameterName'])})`
-    }).join('+')
+    const description = parts.sort((a, b) => a.number - b.number).map(part => part.description).join('+')
     if (main.fieldAccess(mainRow, 'CodeDescription').write !== 'allowed') throw new Error('编码描述不可写')
     for (const write of writes) nodes.updateEditingValue(write.id, 'CodeNodeDesignJson', write.value)
     main.updateEditingValue(mainKey, 'CodeDescription', description)

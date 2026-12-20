@@ -6,7 +6,7 @@
  */
 import type {DataRow, DataSet, DataView} from '@spark-appworks/spark-data'
 import {RequestState} from '@spark-appworks/spark-data'
-import {codeNodeTypeLabel} from '@spark-appworks/spark-numbering'
+import {codeNodeTypeLabel, takeCodeSegmentNumber} from '@spark-appworks/spark-numbering'
 
 function scope(dataSet: DataSet) {
   const main = dataSet.getView('Base_CodeDesign'), nodes = dataSet.getView('Base_CodeNodeDesign'), owner = main?.currentRow
@@ -28,16 +28,19 @@ function ownedRow(view: DataView, id: string | number, ownerId: string | number)
 /** @param dataSet 当前编码实例。 @returns 原查询生成身份的待新增分段；不提交。 */
 export async function addCodeSegment(dataSet: DataSet): Promise<DataRow> {
   const {nodes, owner, ownerId} = scope(dataSet)
+  if (!nodes.isCompleteEditScope()) throw new Error('编码分段未完整读取，无法确定下一段序号')
+  const numbers = new Set<number>()
   let maximum = 0
   for (const row of nodes.rows) {
     const id = nodes.getPkKey(row)
     if (id === undefined || nodes.fieldAccess(row, 'NodeNo').read !== 'visible') throw new Error('分段序号不可读')
     ownedRow(nodes, id, ownerId)
-    const number = Number((nodes.getEditingRow(id) ?? row)['NodeNo'])
-    if (!Number.isSafeInteger(number) || number < 1) throw new Error('请先纠正已有分段序号')
+    const number = takeCodeSegmentNumber((nodes.getEditingRow(id) ?? row)['NodeNo'], numbers)
+    if (number < 1) throw new Error('请先纠正已有分段序号')
     maximum = Math.max(maximum, number)
   }
-  const added = await nodes.addRow({NodeNo: maximum + 1, NodeType: '', ParameterName: '', CodeNodeDesignJson: ''})
+  const next = takeCodeSegmentNumber(maximum + 1, numbers)
+  const added = await nodes.addRow({NodeNo: next, NodeType: '', ParameterName: '', CodeNodeDesignJson: ''})
   const id = nodes.getPkKey(added)
   if (id === undefined || !nodes.dirtyTracking.pendingCreateIds.has(id)) throw new Error('分段未进入原视图待新增状态')
   try {

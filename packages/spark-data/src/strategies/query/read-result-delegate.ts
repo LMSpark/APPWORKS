@@ -199,12 +199,30 @@ export class QueryReadResultDelegate {
   /** 根据本次结果判断是否还可读取下一页。 */
   nextPageAvailable(): boolean | undefined { return this.currentQueryResult()?.nextPageAvailable }
 
-  /** 当前正式结果须已加载且仍有效，且分页与总数能证明已返回全部所需记录。 */
-  isCompleteResult(expectedCount?: number): boolean {
+  /** 用原查询返回行数核对服务总数，编辑后的展示行不能填补未返回的记录。 */
+  private completeQueryResult(): DataViewQueryResult | undefined {
     const result = this.currentLoadedQueryResult()
-    if (result?.countReported !== true || result.nextPageAvailable === true) return false
-    const count = this.host.getRows().length
-    return this.host.getTotal() === count && (expectedCount === undefined || count === expectedCount)
+    if (result?.countReported !== true || result.nextPageAvailable === true
+      || result.rows.length !== result.total || this.host.getTotal() !== result.total) return undefined
+    return result
+  }
+
+  /** 正式读回须保持原行数，未提交的增删不能相互抵消充当服务结果。 */
+  isCompleteResult(expectedCount?: number): boolean {
+    const total = this.completeQueryResult()?.total
+    if (this.host.getRows().length !== total || (expectedCount !== undefined && total !== expectedCount)) return false
+    const tracking = this.host.getView().dirtyTracking
+    return !tracking.pendingCreateIds.size && !tracking.pendingDeleteIds.size
+  }
+
+  /** 原查询已读全，且当前行数变化恰好来自本视图暂存的新增和删除。 */
+  isCompleteEditScope(source: 'query' | 'query-or-local'): boolean {
+    const local = source === 'query-or-local' && this.host.isLocalConfiguration()
+    if (local && (this.host.isResultStale() || this.host.getRequestState() !== RequestState.Loaded)) return false
+    const total = local ? this.host.getTotal() : this.completeQueryResult()?.total
+    if (total === undefined) return false
+    const tracking = this.host.getView().dirtyTracking
+    return this.host.getRows().length === total + tracking.pendingCreateIds.size - tracking.pendingDeleteIds.size
   }
 
   /** 读取服务结果中报告的主键。 */

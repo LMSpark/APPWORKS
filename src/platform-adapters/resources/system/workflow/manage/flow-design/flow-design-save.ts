@@ -85,7 +85,7 @@ function context(command:SaveFlowDesignCommand){
  if(modelRow?.['rowid'] !== command.flowModelId||modelRow['sysid']!==original.row['sysid'])throw Error('FLOW_DESIGN_TARGET: 编辑模型与文件目标不一致')
  for(const view of [nodeView,edgeView]){
   view.captureReadResult()()
-  if(view.queryContext['FLOWID']!==command.flowModelId||view.countReported===false||view.rows.length+view.dirtyTracking.pendingDeleteIds.size-view.dirtyTracking.pendingCreateIds.size!==view.total)throw Error('FLOW_DESIGN_WORKSPACE: 图定义未完整读取或归属已变化')
+  if(view.queryContext['FLOWID']!==command.flowModelId||!view.isCompleteEditScope())throw Error('FLOW_DESIGN_WORKSPACE: 图定义未完整读取或归属已变化')
   assertGraphOwnership(view,command.flowModelId)
  }
  for(const view of views.filter(candidate=>['WFM_WORKFORM','FunctionNodeAuth'].includes(candidate.tableName)&&dirty(candidate))){

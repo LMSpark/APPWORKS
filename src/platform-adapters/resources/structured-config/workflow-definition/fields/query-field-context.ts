@@ -20,17 +20,41 @@ export function readWorkflowFieldValue(view:DataView,row:DataRow,field:string):u
 export function workflowFieldChanges(view:DataView,row:DataRow,id:string):Record<string,unknown>{
  return {...Object.fromEntries(Object.entries(view.dirtyTracking.getDiff(id,row)).map(([key,diff])=>[key,diff.to])),...view.getEditingPatch(id)}
 }
-function workflowModelFieldScope(input:Readonly<{dataSet:DataSet;workflowId:string;nodeId:string;operation:boolean;repairRequestType?:boolean}>){
+/** 工作流字段命令的原始目标。 */
+export type WorkflowFieldCommand = Readonly<{
+ /** 持有本次查询和未决批次的原实例。 */
+ dataSet: DataSet
+ /** 当前工作流正式身份。 */
+ workflowId: string
+ /** 发起查询或操作配置的原节点。 */
+ nodeId: string
+ /** 取消只撤回本地修改，保存遇到未决批次时只核原回执。 */
+ action: 'save' | 'cancel'
+}>
+/** 按节点类型和操作目的界定查询字段工作区，区分首次提交、原回执复核和本地取消。 */
+type FieldScopeInput = Omit<WorkflowFieldCommand, 'action'> & Readonly<{
+ /** 操作字段沿 dataOperateModId 定位，查询字段沿 node_config 定位。 */
+ operation: boolean
+ /** 非提交场景默认要求连线图读全。 */
+ action?: WorkflowFieldCommand['action']
+ /** 换源时允许修正原请求类型。 */
+ repairRequestType?: boolean
+}>
+
+/** 校验字段、模型和所属节点。原回执核验及取消不依赖连线内容，不按新图重算旧提交。 */
+export function workflowModelFieldScope(input: FieldScopeInput){
  const {dataSet,workflowId,nodeId,operation,repairRequestType=false}=input
  if(dataSet.destroyed||!workflowId.trim()||!nodeId.trim())throw Error('查询配置目标已失效')
- const loaded=(name:string)=>{
+ const loaded=(name:string,requireComplete=true)=>{
   const view=dataSet.getView(name),fieldView=name==='Base_DataModel_Field'
   if(!view||view.destroyed||view.mutating||view.loadingError||view.requestState!==RequestState.Loaded
-   ||view.rows.length+(fieldView?view.dirtyTracking.pendingDeleteIds.size-view.dirtyTracking.pendingCreateIds.size:0)!==view.total)throw Error('查询配置尚未完整读取')
+   ||requireComplete && !(fieldView ? view.isCompleteEditScope() : view.isCompleteResult()))throw Error('查询配置尚未完整读取')
   if(view.queryContext['workflowId']!==workflowId)throw Error('查询配置目标已变化')
   return view
  }
- const nodes=loaded('Base_WorkflowNodeDefinition'),fields=loaded('Base_DataModel_Field'),models=loaded('Base_DataModel'),edges=loaded('Base_WorkflowConnectors')
+ const nodes=loaded('Base_WorkflowNodeDefinition'),fields=loaded('Base_DataModel_Field'),models=loaded('Base_DataModel')
+ const verifying=input.action==='save'&&(fields.hasUnconfirmedSave||models.hasUnconfirmedSave||!operation&&nodes.hasUnconfirmedSave)
+ const edges=loaded('Base_WorkflowConnectors',input.action!=='cancel'&&!verifying)
  const node=nodes.rows.find(row=>nodes.getPkKey(row)===nodeId),model=models.rows[0]
  if(!node||models.rows.length!==1||!model||readWorkflowFieldValue(nodes,node,'workflow_id')!==workflowId||!(operation?['add','edit','delete']:['query','copy']).includes(String(readWorkflowFieldValue(nodes,node,'node_type'))))throw Error('当前不是所属工作流的唯一查询节点模型')
  if(!operation&&readWorkflowFieldValue(nodes,node,'node_type')==='copy'&&readWorkflowFieldValue(models,model,'requestType')!=='copy')throw Error('迁移来源模型requestType不符')
@@ -42,7 +66,5 @@ function workflowModelFieldScope(input:Readonly<{dataSet:DataSet;workflowId:stri
 
 /** 查询字段沿原node_config定位，不接受操作目标。 */
 export function workflowQueryFieldScope(dataSet:DataSet,workflowId:string,nodeId:string){return workflowModelFieldScope({dataSet,workflowId,nodeId,operation:false})}
-/** 操作字段沿dataOperateModId定位，模型requestType必须与节点一致。 */
-export function workflowOperationFieldScope(dataSet:DataSet,workflowId:string,nodeId:string){return workflowModelFieldScope({dataSet,workflowId,nodeId,operation:true})}
 /** 显式换目标可修复旧requestType；仍核对同一节点及模型真实身份，不放宽执行或普通保存。 */
 export function workflowOperationSourceScope(dataSet:DataSet,workflowId:string,nodeId:string){return workflowModelFieldScope({dataSet,workflowId,nodeId,operation:true,repairRequestType:true})}

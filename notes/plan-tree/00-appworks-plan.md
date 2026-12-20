@@ -124,7 +124,7 @@
 
 [第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)依次复核其余 17 个项目。文件和流程图有独立输入、失败恢复和多个接收方，分别交给 [spark-files](#package-spark-files) 与 [spark-process](#package-spark-process)。另由现有包接管路由捕获、AI 候选保护和目录单选。
 
-[第 1248 批](../data-space-retirement-ledger.md#appworks-domain-packages-1248)专核尚未独立的十项。参考数据、编号、导入批处理、审批、报表和页面交付已有独立包，运行与建设包合计 15 个。另四项保留原责任方，避免将会话、服务合同、人工采用或外部回执复制到包中。
+[第 1248 批](../data-space-retirement-ledger.md#appworks-domain-packages-1248)专核尚未独立的十项。参考数据、编号、导入批处理、审批、报表和页面交付已有独立包，运行与建设包合计 15 个。另四项保留原责任方，避免将会话、服务合同、人工采用或外部回执复制到包中。[第 1250 批](../data-space-retirement-ledger.md#appworks-edit-scope-1250)按计划文件名复核 87 项内容及 217 处源码定位。六个独立包已由宿主 46 个文件直接引用。整组编辑的完整性核对归数据包，场景文件的查询计数归项目模型包，分段顺序与类型匹配归编号包。
 
 ### 应用项目
 
@@ -164,7 +164,7 @@
 | [能力选配与复用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-07) · 89 | [第 1117 批能力采用](01-03-02-capability-adoption.md#验收标准)核登记身份、并存选版、撤版与影响范围。[第 1242 批](../data-space-retirement-ledger.md#appworks-view-receipt-1242)把八处宿主与两处标准组件的共同回执判断收回数据包，保留蓝图、文件和参数各自的动作限制。 | 发布方交两个不同应用的引用与企业采用记录。能力变化前后分别核实际版本、参数与结果。同应用双企业用例不计入。 |
 | [运维移交](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-08) · 78 | [第 1138 批运维合验](01-04-01-operations.md#验收标准)覆盖故障处理、缓存命令、恢复登记与跨域接续。 | 运维及服务方交运行版本、原请求终态、恢复样本及获准人员。按原绑定核撤销、未知结果不重发、独立恢复和下游影响。 |
 
-**本地接续**　按[公共能力优先](#包项目功能与计划)执行。第 1221 批已修复[结果误判](03-04-03-02-identity-results.md#验收标准)与[认证恢复](01-01-02-identity-session.md#验收标准)，第 1222 批已修复[结构化数据往返](03-04-04-02-schema-validation.md#验收标准)。[数据空间](03-04-05-02-data-execution.md#验收标准)在第 1224 批已修复企业配置成员编辑和回读丢值，实际资源绑定与后继合同按[服务证据](03-04-06-02-service-evidence.md#验收标准)接续。第 1223 批已交付[本地发布包与三项核对](../data-space-retirement-ledger.md#appworks-observations-1223)。第 1225 批已修复[同一对象重名字段覆盖](../data-space-retirement-ledger.md#appworks-keys-1225)，企业配置与三项材料共用检查。核验本次[字典业务值查重与来源装配](../data-space-retirement-ledger.md#appworks-dictionary-keys-1249)时，按[构建指纹](../data-space-retirement-ledger.md#appworks-build-digests)选产品提交 `1b3e8bb91`，后续文档提交不对应新的静态包。部署方、企业方及工单方可按[独立取证步骤](../formal-acceptance-recovery.md#三项材料独立核对)分别接续。保留[工单正式交接](04-01-03-page-delivery.md#04-01-03-03)和 [SmartBid 独立验收](03-05-05-03-bid-acceptance.md#验收标准)。[实施台账](../data-space-retirement-ledger.md#appworks-codex-handoff)列出恢复条件。取得新输入后，从受影响的最早交付点接续。
+**本地接续**　按[公共能力优先](#包项目功能与计划)执行。第 1221 批已修复[结果误判](03-04-03-02-identity-results.md#验收标准)与[认证恢复](01-01-02-identity-session.md#验收标准)，第 1222 批已修复[结构化数据往返](03-04-04-02-schema-validation.md#验收标准)。[数据空间](03-04-05-02-data-execution.md#验收标准)在第 1224 批已修复企业配置成员编辑和回读丢值，实际资源绑定与后继合同按[服务证据](03-04-06-02-service-evidence.md#验收标准)接续。第 1223 批已交付[本地发布包与三项核对](../data-space-retirement-ledger.md#appworks-observations-1223)。第 1225 批已修复[同一对象重名字段覆盖](../data-space-retirement-ledger.md#appworks-keys-1225)，企业配置与三项材料共用检查。核验本次[整组编辑、场景文件预览与编号分段](../data-space-retirement-ledger.md#appworks-edit-scope-1250)时，按[构建指纹](../data-space-retirement-ledger.md#appworks-build-digests)选产品提交 `0ae4cac79`，后续文档提交不对应新的静态包。部署方、企业方及工单方可按[独立取证步骤](../formal-acceptance-recovery.md#三项材料独立核对)分别接续。保留[工单正式交接](04-01-03-page-delivery.md#04-01-03-03)和 [SmartBid 独立验收](03-05-05-03-bid-acceptance.md#验收标准)。[实施台账](../data-space-retirement-ledger.md#appworks-codex-handoff)列出恢复条件。取得新输入后，从受影响的最早交付点接续。
 
 ### 企业接入交付复核
 

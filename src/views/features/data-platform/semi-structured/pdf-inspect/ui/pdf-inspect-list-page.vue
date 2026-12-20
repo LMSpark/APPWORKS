@@ -14,6 +14,7 @@ AI用途：根据原请求标识恢复校验结果，避免重复提交文件。
 </template>
 
 <script setup lang="ts">
+import {capturePageRoute} from '@spark-appworks/spark-component'
 import {computed, onBeforeUnmount, ref, shallowRef, toRaw, watch} from 'vue'
 import {onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter} from 'vue-router'
 import {buildDataViewKey, RequestState, type DataRow, type DataView} from '@spark-appworks/spark-data'
@@ -311,10 +312,7 @@ async function openHistory(): Promise<void> {
 const editorPath = '/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-editor-page'
 const catalogRuntime=shallowRef<PageRuntime>()
 const catalogHost=shallowRef<ReturnType<typeof makeCatalogHost>>()
-const routeSnapshot=computed(()=>{
-  const {path,fullPath,name,params,query,hash}=route
-  return {path,fullPath,name:name??null,params,query,hash}
-})
+const routeSnapshot = computed(() => capturePageRoute(route))
 function makeCatalogHost(runtime:PageRuntime){
   const assertCurrent=()=>{if(!active||!session.isCurrent(runtime))throw Error('PDF目录实例已失效')}
   return {runtime,assertCurrent,async invoke(command:string,input:unknown){

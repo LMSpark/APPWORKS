@@ -54,6 +54,8 @@
 | [03-02-04-02-08](#03-02-04-02-08) 编制蓝图与页面 | 工作区有节点保存、组件化编辑与页面交付端口。[blueprint-node-save.ts 107](../../src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-save.ts#L107)、[DevFileEditor.vue 107](../../src/views/features/application/application-function-management/ui/page-design/DevFileEditor.vue#L107)、[page-design-inline-delivery.ts 88](../../src/services/page-design/page-design-inline-delivery.ts#L88) | 补齐功能 | 导航、隐藏节点、页面声明与视图变更需联合校验 | 分别交蓝图和页面责任方核输入、事件及返回，Vue 入口独立登记 |
 | [03-02-04-02-09](#03-02-04-02-09) 移交生效版本 | 页面有发布证明，企业配置可回读。[page-tool-publication.ts 289](../../src/platform-adapters/page-delivery/page-tool-publication.ts#L289)、[page-runtime-pool.ts 542](../../packages/spark-app/src/router/page-runtime-pool.ts#L542)、[enterprise-config-readback.ts 114](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts#L114) | 验证复用 | 单页发布不能证明企业已采用整套应用 | 逐企业核模块、配置、依赖和调用来源，按发布版本独立打开 |
 
+2026-12-20 [第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)（03-02-04-02-08）。规划输入、蓝图差异及候选命令共用自有属性冻结。工作台仍决定是否采纳，包内不保存业务候选或审批意见。
+
 ## 验收标准
 
 2026-12-20 第 1235 批（03-02-04-02-03～04，工作包 20，本地已验）。按 05-01-01 的公开成员合同，[知识服务](../../packages/spark-ai/src/class-model/knowledge/dts-bundle-class-model-knowledge-service.ts#L114)先固定根模型可达范围，再合并组件公开成员。[工作流设计器](../../src/views/app/workflow-designs/workflow-design-class-model.ts#L137)与按名称查组件的结果在 240 个声明上逐项一致，关键词可命中继承成员。见[本批记录](../data-space-retirement-ledger.md#appworks-component-members-1235)。
@@ -142,9 +144,9 @@
 
 2026-12-13 第 193 批（03-02-04-02-09，第 183 至 192 批合并复验）。[流程页测试实例](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L155)补齐原生调用的工作稿来源，对照[预览命令限制](../../packages/spark-component/src/page/context/buildPageContext.ts#L166)。静态消费者清单仅更新富文本用例引用行。根测试 856 文件 15,284 项通过，未据此签收实服、正式采用和企业启用。
 
-2026-12-13 第 192 批（03-02-04-02-09，[脚本入口](../../packages/spark-component/src/page/context/buildPageContext.ts#L166)、[切换至预览](../../tests/runtime/page/spark-page-renderer-binding.test.ts#L431)及[富文本上传](../../src/platform-adapters/api/platform/resources/rich-text/rich-text-image-upload-resource.test.ts#L33)本地已核）。预览不启用宿主命令，即使提供同一实例的回调也不得派发。普通调用仍依原宿主条件执行。原型预览展示清洗后的正文，另测图片命令绑定预览空间时无上传或回读请求，不留下待核验行。
+2026-12-13 第 192 批（03-02-04-02-09，[脚本入口](../../packages/spark-component/src/page/context/buildPageContext.ts#L166)、[切换至预览](../../tests/runtime/page/spark-page-renderer-binding.test.ts#L433)及[富文本上传](../../src/platform-adapters/api/platform/resources/rich-text/rich-text-image-upload-resource.test.ts#L33)本地已核）。预览不启用宿主命令，即使提供同一实例的回调也不得派发。普通调用仍依原宿主条件执行。原型预览展示清洗后的正文，另测图片命令绑定预览空间时无上传或回读请求，不留下待核验行。
 
-2026-12-13 第 191 批（03-02-04-02-09，[上传入口](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L114)及[静态页面反例](../../tests/runtime/page/runtime/file/page-preview-upload.test.ts#L10)本地已核）。上传先于字段引用保存。渲染器提供给脚本与标准字段的页面服务在派发前核对本次运行来源。无场景预览同样拒绝宿主及默认上传，普通设计调用仍可使用宿主服务。未核实服文件。
+2026-12-13 第 191 批（03-02-04-02-09，[上传入口](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L115)及[静态页面反例](../../tests/runtime/page/runtime/file/page-preview-upload.test.ts#L10)本地已核）。上传先于字段引用保存。渲染器提供给脚本与标准字段的页面服务在派发前核对本次运行来源。无场景预览同样拒绝宿主及默认上传，普通设计调用仍可使用宿主服务。未核实服文件。
 
 2026-12-13 第 189 批（03-02-04-02-09，[预览装配](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L364)、[实例限制](../../packages/spark-data/src/dataset/preview.ts#L12)、[来源回归](../../packages/spark-data/src/tests/crud/query-source.test.ts#L485)和[命令回归](../../packages/spark-data/src/tests/dataset/command/data-set-command-submit.test.ts#L55)本地已核）。预览标签装配的每个数据空间可查询和本地试填，禁止空间、记录、视图及批量提交，禁止来源补偿、快照创建与采用。命令夹具预览零派发，同名正式实例派发一次。限制随原实例释放，未证明实服或其他预览入口。
 

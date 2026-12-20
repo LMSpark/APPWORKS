@@ -14,6 +14,7 @@ AI用途：迁移系统运维数据恢复时，核对级联输入、data_id取�
 </template>
 
 <script setup lang="ts">
+import {capturePageRoute} from '@spark-appworks/spark-component'
 import {computed, nextTick, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {useRoute} from 'vue-router'
@@ -39,10 +40,7 @@ const {session, ready, loading, error, reloadBlocked, loadCurrentRoute} = useFea
   preserveRuntime: () => locked.value,
 })
 const route = useRoute()
-const routeSnapshot = computed(() => {
-  const {path, fullPath, name, params, query, hash} = route
-  return {path, fullPath, name: name ?? null, params, query, hash}
-})
+const routeSnapshot = computed(() => capturePageRoute(route))
 const runtime = computed(() => ready.value ? session.runtime : undefined)
 const toolHost = computed(() => {
   const current = runtime.value

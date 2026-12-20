@@ -10,7 +10,7 @@ import {createFlowRunOptionsBinding} from '@/platform-adapters/resources/system/
 import {FlowRunCommandResource} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/command/flow-run-command-resource'
 import {FLOW_DESIGN_SCENARIO_ID, FLOW_MONITOR_SCENARIO_ID, FLOW_WORKBENCH_SCENARIO_ID} from '@/platform-adapters/resources/system/workflow/manage'
 import {withTestPageService} from '../../../../../support/helpers/page-service-host'
-import {createMemoryHistory, createRouter} from 'vue-router'
+import {createMemoryHistory, createRouter, stringifyQuery} from 'vue-router'
 import {SystemPageIdentityPool} from '../../../../../../packages/spark-app/src/router/system-page-identity/system-page-identity-pool'
 import workbenchScenario from '../../../../../../config/pages/workflow/flow-workbench/pagedata.json'
 import {handlingFixture} from './command/handling-waiting.fixture'
@@ -45,7 +45,7 @@ vi.mock('@/views/features/shared/runtime/use-feature-page-runtime', async () => 
     },
   }
 })
-const routeState = reactive({query: {wfid: 'WF-1', flowid: 'FM-1', stepid: ''}, meta: {}, path: '/test', reloadBlocked: false})
+const routeState = reactive({query: {wfid: 'WF-1', flowid: 'FM-1', stepid: ''}, meta: {}, path: '/test', params: {}, hash: '', get fullPath(): string { return `${this.path}?${stringifyQuery(this.query)}` }, reloadBlocked: false})
 let releaseOldQuery: (() => void) | undefined
 let delayFirstQuery = false
 let instanceReads = 0

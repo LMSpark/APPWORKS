@@ -1,0 +1,13 @@
+# spark-process
+
+按 `@spark-appworks/spark-process` 导入，两类设计共用结构、身份和折线校验。输入为原图文本、已由原视图确认的节点与连线，输出为布局投影或修改后的文本。仅依赖公共原语和 JSON 文档包。
+
+## 技术工作流
+
+`WorkflowLayoutDocument.read` 严格检查原图。`arrange` 将本次移动或自动排版合并为一组，拒绝重复补丁、键类型变化和非有限坐标。保留未知属性。`remove` 只移除正式命令明确指定的图项。键类型不同或重复时整批拒绝，避免同名字符串误删数字键。
+
+## 审批图
+
+`ApprovalLayout.read` 兼容历史的二次 JSON 编码。`project` 只显示当前定义中的对象，缺点、断线不连接。保存前宿主必须拒绝无法解析的非空原文，检查未返回的历史对象和字段权限，用 `matchesEndpoints` 核对正式方向。图形变化不会提交审批、改变实例状态或授予办理权。
+
+在仓库根运行 `pnpm --filter @spark-appworks/spark-process run test:run` 可独立验证。

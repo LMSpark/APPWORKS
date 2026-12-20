@@ -21,7 +21,7 @@ AI用途：恢复外部服务入口时复用标准外壳、通用记录对话框
 import {computed, ref, shallowRef} from 'vue'
 import {useRoute} from 'vue-router'
 import {buildDataViewKey, type DataRow, type DataView} from '@spark-appworks/spark-data'
-import {RendererSection, SparkComponentRenderer, SparkPageRenderer, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
+import {capturePageRoute, RendererSection, SparkComponentRenderer, SparkPageRenderer, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import FeatureRecordDialog from '@/views/features/shared/record/feature-record-dialog.vue'
 import type {FeatureFieldSpec} from '@/views/features/shared/record/feature-field-spec'
@@ -47,10 +47,7 @@ const userViewKey = buildDataViewKey('Base_UserInfo', 'default', scenarioId)
 const {sparkConsume} = useSparkComponent({type: 'api-management-page'})
 const pageService = consumeRequiredPageService(sparkConsume, 'api-management-page')
 const route=useRoute()
-const routeSnapshot=computed(()=>{
-  const {path,fullPath,name,params,query,hash}=route
-  return {path,fullPath,name:name??null,params,query,hash}
-})
+const routeSnapshot = computed(() => capturePageRoute(route))
 const tool = PageTool.fromBundledFiles('api-management-page', {rule, script, style})
 const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePageRuntime({
   scenarioId,

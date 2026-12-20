@@ -7,7 +7,7 @@
 import {FileMutationNotDispatchedError,isDocumentMutationUnknown} from '@/platform-adapters/api/design/file-mutation-state'
 import {createFileResourceAdapterExecutor,type DataColumn,type DataView} from '@spark-appworks/spark-data'
 import { LowcodeApiError, type LowcodeDesignApi, type LowcodeDesignFileUpload } from '@/platform-adapters/api'
-import {WorkflowLayoutDocument} from './layout-document'
+import {WorkflowLayoutDocument} from '@spark-appworks/spark-process'
 export const WORKFLOW_LAYOUT_TABLE='WorkflowLayout'
 export const WORKFLOW_LAYOUT_RESOURCE_ID='workflow-definition:layout'
 export const WORKFLOW_LAYOUT_COLUMNS:readonly DataColumn[]=Object.freeze([

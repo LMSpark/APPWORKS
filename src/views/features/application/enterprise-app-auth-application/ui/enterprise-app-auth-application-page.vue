@@ -19,7 +19,7 @@ import {computed, shallowRef, watch} from 'vue'
 import {useRoute} from 'vue-router'
 import {buildDataViewKey} from '@spark-appworks/spark-data'
 import {PageTool} from '@spark-appworks/spark-project-model'
-import {RendererButton, RendererSection, SparkPageRenderer} from '@spark-appworks/spark-component'
+import {capturePageRoute, RendererButton, RendererSection, SparkPageRenderer} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {APP_AUTH_SCENARIOS, createAppAuthListScope, type ConfirmedAppAuthDecision} from '../model/enterprise-app-auth-application-model'
 import {createAppAuthReview} from './app-auth-review'
@@ -33,10 +33,7 @@ const modelName = 'enterprise_app_auth'
 const byShortNameKey = buildDataViewKey('Base_Enterprise_Info', 'byShortName', scenarioId)
 const auditKey = buildDataViewKey(modelName, 'audit', scenarioId)
 const route = useRoute()
-const routeSnapshot = computed(() => {
-  const {path, fullPath, name, params, query, hash} = route
-  return {path, fullPath, name: name ?? null, params, query, hash}
-})
+const routeSnapshot = computed(() => capturePageRoute(route))
 const listScope = createAppAuthListScope()
 const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePageRuntime({
   scenarioId, modelName, componentType: 'enterprise-app-auth-application-page', title: '申请列表',

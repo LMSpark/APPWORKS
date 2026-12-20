@@ -17,7 +17,7 @@ AI用途：分别处理名单和机构候选的读取失败，保留仍然有效
 <script setup lang="ts">
 import {computed, shallowRef} from 'vue'
 import {useRoute} from 'vue-router'
-import {RendererSection, SparkPageRenderer, useDataViewState} from '@spark-appworks/spark-component'
+import {capturePageRoute, RendererSection, SparkPageRenderer, useDataViewState} from '@spark-appworks/spark-component'
 import {buildDataViewKey, RequestState, type DataView} from '@spark-appworks/spark-data'
 import type {PageTool} from '@spark-appworks/spark-project-model'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
@@ -74,8 +74,5 @@ async function retryOptions(): Promise<void> {
 }
 
 const route = useRoute()
-const routeSnapshot = computed(() => {
-  const {path, fullPath, name, params, query, hash} = route
-  return {path, fullPath, name: name ?? null, params, query, hash}
-})
+const routeSnapshot = computed(() => capturePageRoute(route))
 </script>

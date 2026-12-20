@@ -17,3 +17,22 @@
 export function deepClone<T>(value: T): T {
   return structuredClone(value)
 }
+
+/** 冻结自有数据属性可达的对象与数组，保留共享节点和环，不调用访问器。
+ * 仅用于已归当前调用所有的数据。原地冻结不阻止 Map、Set 或日期的内部状态变化。
+ */
+export function freezeOwnData<T>(value: T): T {
+  const pending: unknown[] = [value]
+  const visited = new WeakSet<object>()
+  while (pending.length) {
+    const item = pending.pop()
+    if (item === null || typeof item !== 'object' || visited.has(item)) continue
+    visited.add(item)
+    for (const key of Reflect.ownKeys(item)) {
+      const descriptor = Object.getOwnPropertyDescriptor(item, key)
+      if (descriptor && 'value' in descriptor) pending.push(descriptor.value)
+    }
+    Object.freeze(item)
+  }
+  return value
+}

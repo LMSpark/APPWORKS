@@ -11,7 +11,7 @@ import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprin
 import type { BlueprintOwnerLease } from '@/platform-adapters/project/blueprint-workspace/blueprint-owner-lease'
 import {createPageToolFilesIo} from '@/platform-adapters/page-delivery/file-transport'
 import {FileMutationNotDispatchedError, hasFileMutationMayHaveApplied, isFileMutationUnconfirmed, markFileMutationMayHaveApplied} from '@/platform-adapters/api/design/file-mutation-state'
-import {formatFileSnapshotName} from '@/platform-adapters/api/design/lowcode-file-identity'
+import {formatFileSnapshotName} from '@spark-appworks/spark-files'
 
 const TABLE='ProjectToolFile'
 type PageFileIo=ReturnType<typeof createPageToolFilesIo>

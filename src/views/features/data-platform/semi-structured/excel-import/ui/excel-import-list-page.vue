@@ -21,6 +21,7 @@ AI用途：区分模板上传和目录续办，使用选中方案的正式键进
 </template>
 
 <script setup lang="ts">
+import {capturePageRoute} from '@spark-appworks/spark-component'
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import {onBeforeRouteLeave,onBeforeRouteUpdate,useRoute} from 'vue-router'
 import {buildDataViewKey,RequestState,type DataRow,type DataView} from '@spark-appworks/spark-data'
@@ -39,10 +40,7 @@ import style from './style.css?raw'
 
 const {PAGE_RUNTIME,RendererSection,RendererDialog,RendererButton,SparkPageRenderer,useSparkComponent,consumeRequiredPageService}=SparkComponent
 const route = useRoute()
-const routeSnapshot=computed(()=>{
-  const {path,fullPath,name,params,query,hash}=route
-  return {path,fullPath,name:name??null,params,query,hash}
-})
+const routeSnapshot = computed(() => capturePageRoute(route))
 const catalogToolRuntime=shallowRef<PageRuntime>()
 const designTarget = ref('')
 const designPage = ref<{hasPending: boolean; busy: boolean; unconfirmed: boolean; discardChanges: () => boolean}>()

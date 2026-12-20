@@ -5,10 +5,10 @@
  * AI用途：富文本编辑器的 imageUploader 经本资源 upload(file) 取得已核验的持久图片地址，再由业务 DataView 保存 HTML。
  */
 import {bindDataSetCommandSubmit,ensureDataSetResourceView,type DataRow,type DataSet,type DataView} from '@spark-appworks/spark-data'
+import {FileUploadAttempt,FileUploadUnconfirmed} from '@spark-appworks/spark-files'
 import type {LowcodeBinaryFileUploadReceipt,LowcodeDesignFileUpload} from '../../../design/lowcode-design-file-upload.js'
 import type {DataSpaceRequestScope} from '@spark-appworks/spark-data'
 import {fingerprint} from '../../../request-input-shared.js'
-import {mayHaveApplied} from '../upload-outcome-shared.js'
 
 /** 构造输入：同一请求身份下的上传 SDK 与执行域读取。 */
 export type RichTextImageUploadResourceInput=Readonly<{
@@ -19,8 +19,7 @@ export type RichTextImageUploadResourceInput=Readonly<{
  /** 读取本次真实执行域；与构造时指纹不一致即拒绝旧意图。 */
  readScope:()=>DataSpaceRequestScope
 }>
-type Intent={file:File;ack:LowcodeBinaryFileUploadReceipt|undefined;dispatched:boolean}
-class RichTextImageUploadUnconfirmed extends Error{}
+type Intent=FileUploadAttempt<LowcodeBinaryFileUploadReceipt>
 const IMAGE_NAME=/\.(?:png|jpe?g|gif|webp)$/i
 const TABLE='RichTextImageUpload'
 
@@ -51,7 +50,7 @@ export class RichTextImageUploadResource{
   this.view.commitMode='staged'
   const guard=()=>{this.#guard();if(this.view.destroyed||input.dataSet.getView(TABLE,'default')!==this.view)throw Error('富文本图片上传原视图已失效')}
   const intentFor=(row:Readonly<DataRow>):Intent=>{const intent=this.#intents.get(String(row['commandId']??''));if(!intent||row['originalName']!==intent.file.name||row['size']!==intent.file.size)throw Error('图片命令与原File不符');return intent}
-  const receipt=(row:Readonly<DataRow>,intent:Intent):DataRow=>{if(!intent.ack)throw new RichTextImageUploadUnconfirmed('图片上传ACK缺失，禁止重传');return{commandId:row['commandId'],originalName:intent.file.name,size:intent.file.size,imagePath:intent.ack.templatePath}}
+  const receipt=(row:Readonly<DataRow>,ack:LowcodeBinaryFileUploadReceipt):DataRow=>({commandId:row['commandId'],originalName:row['originalName'],size:row['size'],imagePath:ack.templatePath})
   bindDataSetCommandSubmit(this.view,{
    resource:{resourceType:'command',resourceId:RichTextImageUploadResource.resourceId},guard,inputFields:['originalName','size'],createKey:()=>crypto.randomUUID(),
    allowAbandonUnconfirmed:false,retainConfirmedOnRefresh:true,
@@ -59,26 +58,17 @@ export class RichTextImageUploadResource{
     guard()
     const file=this.#next,id=String(row['commandId']??'')
     if(!file||!id||this.#intents.has(id)||row['originalName']!==file.name||row['size']!==file.size)throw Error('图片命令缺少本次原File')
-    this.#next=undefined;this.#intents.set(id,{file,ack:undefined,dispatched:false})
+    this.#next=undefined
+    const scenarioId=input.dataSet.scenarioId??''
+    this.#intents.set(id,new FileUploadAttempt({
+     file,label:'图片',assertCurrent:guard,
+     dispatch:original=>input.upload.uploadBinaryVersion({file:original,scenarioId,appType:'wwwroot',customPath:'ApplicationFunMan/Prototype',fieldName:'files',assertReady:guard}),
+     verifyBytes:command=>input.upload.verifyBinaryVersion(command),
+    }))
    },
-   submit:async row=>{
-    const intent=intentFor(row)
-    if(intent.dispatched)throw new RichTextImageUploadUnconfirmed('原图片上传已派发，禁止重传')
-    guard()
-    try{
-     intent.ack=await input.upload.uploadBinaryVersion({file:intent.file,scenarioId:input.dataSet.scenarioId??'',appType:'wwwroot',customPath:'ApplicationFunMan/Prototype',fieldName:'files',assertReady:guard})
-     intent.dispatched=true
-     await input.upload.verifyBinaryVersion({receipt:intent.ack,file:intent.file});guard()
-     return receipt(row,intent)
-    }catch(error){if(intent.ack||mayHaveApplied(error)){intent.dispatched=true;throw new RichTextImageUploadUnconfirmed(`图片上传结果未确认：${error instanceof Error?error.message:String(error)}`)}throw error}
-   },
-   verify:async row=>{
-    const intent=intentFor(row)
-    if(!intent.dispatched||!intent.ack)throw new RichTextImageUploadUnconfirmed('原图片上传ACK缺失，保留原意图，禁止重传或猜定位')
-    try{await input.upload.verifyBinaryVersion({receipt:intent.ack,file:intent.file});guard();return receipt(row,intent)}
-    catch(error){throw new RichTextImageUploadUnconfirmed(`原图片字节尚未核定：${error instanceof Error?error.message:String(error)}`)}
-   },
-   isUnconfirmed:error=>error instanceof RichTextImageUploadUnconfirmed,
+   submit:async row=>receipt(row,await intentFor(row).submit()),
+   verify:async row=>receipt(row,await intentFor(row).verify()),
+   isUnconfirmed:error=>error instanceof FileUploadUnconfirmed,
   })
  }
 
@@ -101,12 +91,8 @@ export class RichTextImageUploadResource{
   const previous=this.#pendingId
   if(previous!==undefined){
    if(this.#intents.get(previous)?.file!==file)throw Error('上一张图片上传结果尚未确认，请重试原图片')
-   const {batchId,views}=this.#dataSet.saveJournal
-   const [original]=views
-   if(!batchId||views.length!==1||original?.state!=='unknown'||original.owner!=='command'
-    ||original.tableName!==this.view.tableName||original.viewId!==this.view.viewId
-    ||original.ids.length!==1||original.ids[0]!==previous||!this.view.hasUnconfirmedSaveFor(original.ids))throw Error('原图片批次无法核验')
-   const result=await this.#dataSet.verifySaveJournalAndRead({batchId,receiptViews:[this.view],readbackViews:[]})
+   if(this.#dataSet.saveJournal.views[0]?.owner!=='command')throw Error('原图片批次无法核验')
+   const result=await this.#dataSet.verifyRecordSave(this.view,previous)
    this.#guard()
    if(result.settlement!=='confirmed')throw result.verificationError??result.journal.originalError??Error('原图片上传结果仍未确认')
    return this.finish(previous)
@@ -132,7 +118,7 @@ export class RichTextImageUploadResource{
  private finish(id:string):string{
   const row=this.view.rows.find(item=>this.view.getPkKey(item)===id),intent=this.#intents.get(id)
   const path=row?.['imagePath']
-  if(typeof path!=='string'||!path||path!==intent?.ack?.templatePath)throw Error('图片上传回执与原ACK不一致')
+  if(typeof path!=='string'||!path||path!==intent?.confirmed?.templatePath)throw Error('图片上传回执与原ACK不一致')
   this.release(id)
   return path
  }

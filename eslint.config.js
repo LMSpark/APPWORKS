@@ -150,6 +150,8 @@ export default [
           './tsconfig.typecheck.json',
           './packages/spark-ai/tsconfig.json',
           './packages/spark-utils/tsconfig.json',
+          './packages/spark-files/tsconfig.json',
+          './packages/spark-process/tsconfig.json',
           './packages/spark-data/tsconfig.json',
           './packages/spark-component/tsconfig.json',
           './packages/spark-json-document/tsconfig.json',

@@ -36,6 +36,8 @@
 | [01-01-03-02-03](#01-01-03-02-03) 核验直达 | 有导航守卫和配置首页准备路径。[project-navigation-guard.ts 270](../../src/services/project/navigation/project-navigation-guard.ts#L270)、[page-runtime-pool.ts 349](../../packages/spark-app/src/router/page-runtime-pool.ts#L349) | 核定合同 | 菜单与收藏核当前节点。非导航弹窗和嵌入缺发起入口与正式引用的适用结果 | 服务合同包定义引用适用条件，平台适配读取正式结果，宿主注入应用壳后交页面独立装配。分验四种入口 |
 | [01-01-03-02-04](#01-01-03-02-04) 刷新与退出 | 守卫捕获认证有效性，运行池可销毁旧实例。[project-navigation-guard.ts 270](../../src/services/project/navigation/project-navigation-guard.ts#L270)、[page-runtime-pool.ts 854](../../packages/spark-app/src/router/page-runtime-pool.ts#L854) | 验证复用 | 退出、切企与旧授权迟到需要同组复测 | 切换主体后再返回旧结果，检查旧菜单、路由和实例均未重现 |
 
+2026-12-20 [第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)（01-01-03-02-04）。系统页池与 29 处原生页面按相同合同截取路由值。重复查询参数和空值保留，参数数组彼此隔离。入口核验、路由记录和租户范围仍由应用壳与宿主处理。
+
 ## 验收标准
 
 2026-12-19 第 1218 批（01-01-03-02-02、01-01-03-02-03，实服只读烟测）。原应用 94 个蓝图节点中，个人菜单含子项共 61 个不同节点，全部能按键对上。其中 48 项的非空目标及场景与蓝图一致。手动进入后落在数据编码，转到[数据空间管理](../../src/views/features/data-platform/data-set-management/ui/data-set-list-page.vue#L21)并刷新，应用键保持一致。[工单候选](03-05-04-work-order.md#验收标准)只命中无目标节点，按[首页选择规则](../../src/platform-adapters/application-access/lowcode-navigation.ts#L518)进入项目蓝图。正式部署直链、逐页打开及撤权待验。

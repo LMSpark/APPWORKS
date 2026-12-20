@@ -94,8 +94,7 @@ const canAssistCron = computed(() => {
 let unsubscribe: (() => void) | undefined, generation = 0, active = true
 const selectionState = computed(() => {
   revision.value
-  try{const values = view.value?.getSelectedValues() ?? [];return{id:values.length===1&&typeof values[0]==='string'?values[0]:'',error:''}}
-  catch(cause){return{id:'',error:cause instanceof Error?cause.message:String(cause)}}
+  return SparkComponent.readCatalogSelection(view.value)
 })
 const selected=computed(()=>selectionState.value.id)
 const projectId = computed(() => resolveExecutionProjectId(route.path))

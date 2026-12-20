@@ -11,7 +11,7 @@ import type {
   AiAgentRuntimeContext,
 } from '@spark-appworks/spark-ai/agent'
 import type { ClassModelKnowledgeProvider } from '@spark-appworks/spark-ai/class-model'
-import { deepClone, PROJECT_BLUEPRINT_NODE_KINDS } from '@spark-appworks/spark-utils'
+import { deepClone, freezeOwnData, PROJECT_BLUEPRINT_NODE_KINDS } from '@spark-appworks/spark-utils'
 import type {
   ProjectBlueprint,
   ProjectPlanningCompletionResult,
@@ -693,21 +693,9 @@ function guardProjectPlanningBlueprint(
 }
 
 export function cloneFrozenPlanningValue<T>(value: T): T {
-  return freezePlanningValue(deepClone(value))
+  return freezeOwnData(deepClone(value))
 }
 
-function freezePlanningValue<T>(value: T, seen = new WeakSet<object>()): T {
-  if (value !== null && typeof value === 'object') {
-    if (seen.has(value)) return value
-    seen.add(value)
-    for (const key of Reflect.ownKeys(value)) {
-      const descriptor = Object.getOwnPropertyDescriptor(value, key)
-      if (descriptor !== undefined && 'value' in descriptor) freezePlanningValue(descriptor.value, seen)
-    }
-    Object.freeze(value)
-  }
-  return value
-}
 
 export function createProjectPlanningSystemPrompt(input: ProjectPlanningAgentInput, scoped = false): string {
   const context = formatProjectPlanningPromptContext({

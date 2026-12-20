@@ -17,7 +17,7 @@ import {PageTool} from '@spark-appworks/spark-project-model'
 import rule from './tool/rule.json?raw'
 import script from './tool/script.js?raw'
 import style from './tool/style.css?raw'
-import {DisplayEmpty, RendererSection, SparkPageRenderer, RendererTabs, RendererTabPane} from '@spark-appworks/spark-component'
+import {capturePageRoute, DisplayEmpty, RendererSection, SparkPageRenderer, RendererTabs, RendererTabPane} from '@spark-appworks/spark-component'
 import {
   FLOW_DESIGN_SCENARIO_ID,
   FLOW_MONITOR_SCENARIO_ID,
@@ -41,10 +41,7 @@ import FlowRunRouteRenderer from '../../run-page/ui/flow-run-route-renderer.vue'
 const scenarioId = FLOW_MONITOR_SCENARIO_ID
 const route = useRoute()
 const router = useRouter()
-const routeSnapshot = computed(() => {
-  const {path, fullPath, name, params, query, hash} = route
-  return {path, fullPath, name: name ?? null, params, query, hash}
-})
+const routeSnapshot = computed(() => capturePageRoute(route))
 const routeQuery = () => readFlowRuntimeRouteQuery(route.query)
 const prepared = shallowRef<FlowRunPreparedPage>()
 const loading = ref(false)

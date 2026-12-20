@@ -21,7 +21,7 @@ import {onBeforeRouteLeave, onBeforeRouteUpdate, useRoute} from 'vue-router'
 import {PageTool, type PageRuntime} from '@spark-appworks/spark-project-model'
 import {useSystemPageDirtySource} from '@spark-appworks/spark-app'
 import {buildDataViewKey, isDataRow, type DataRow, type DataView} from '@spark-appworks/spark-data'
-import {DisplayAlert, RendererButton, RendererSection, SparkPageRenderer, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
+import {capturePageRoute, DisplayAlert, RendererButton, RendererSection, SparkPageRenderer, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import FeatureRecordDialog from '@/views/features/shared/record/feature-record-dialog.vue'
 import ReportCreateDialog from './report-create-dialog.vue'
@@ -124,10 +124,7 @@ const runtime = computed(() => ready.value ? session.runtime : undefined)
 const {lookupIssue, unresolvedCreators, retryCreators} = useCreatorReferenceLookup({runtime: () => runtime.value,
   sourceKey: () => viewKey.value, lookupKey: key('Base_UserInfo'), referenceField: 'createuser'})
 const route = useRoute()
-const routeSnapshot = computed(() => {
-  const {path, fullPath, name, params, query, hash} = route
-  return {path, fullPath, name: name ?? null, params, query, hash}
-})
+const routeSnapshot = computed(() => capturePageRoute(route))
 function captureDialog(page: PageRuntime, kind: Dialog['kind']) {
   const opened = dialog.value
   if (!opened || opened.kind !== kind) return undefined

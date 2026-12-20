@@ -4,6 +4,7 @@
  * 边界：注册通过专用命令办理，编辑与删除使用原服务器目录行。连接测试仅接受注册中的参数。
  * AI用途：根据编辑模式和回执状态选择提交、原次核验或回读恢复。
  */
+import {DataViewSelectionValue} from '@spark-appworks/spark-data'
 import {RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {
   DATABASE_CONNECTION_TEST_INPUT_TABLE,
@@ -11,7 +12,7 @@ import {
   DATABASE_SERVER_MODEL,
   DATABASE_SERVER_REGISTER_TABLE,
 } from './resource'
-import {row, singleSelectedStringId} from '../database-shared'
+import {row} from '../database-shared'
 
 const editFields = ['Type', 'ServerName', 'ip_address', 'Port', 'UserName', 'description'] as const
 const editSaveIgnoredFields = new Set<string>(['Password'])
@@ -61,7 +62,7 @@ export function requireDatabaseServerRegisterView(dataSet: DataSet): DataView {
 }
 
 export function databaseServerSelectedId(view: DataView): string {
-  return singleSelectedStringId(view)
+  return DataViewSelectionValue.singleString(view)
 }
 
 export function databaseServerEditing(view: DataView, edit: DatabaseServerEditState | undefined): DatabaseServerEditingUi | undefined {

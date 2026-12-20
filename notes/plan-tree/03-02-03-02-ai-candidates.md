@@ -54,6 +54,8 @@
 | [03-02-03-02-11](#03-02-03-02-11) 管理会话与工具调度 | 宿主激活工作流，内核调度工具，会话请求绑定数据命令。[ai-turn-resource.ts 179](../../packages/spark-ai/src/agent/conversation/turn/ai-turn-resource.ts#L179)、[project-planning-ai-runner.ts 207](../../src/services/project-planning/project-planning-ai-runner.ts#L207)、[project-planning-ai-runner.ts 268](../../src/services/project-planning/project-planning-ai-runner.ts#L268)、[tool-call-executor.ts 190](../../packages/spark-ai/src/agent/tool-loop/tool-call-executor.ts#L190) | 验证复用 | 并行会话隔离及退出后的工具结果需联验 | 同一用户同时设计两个应用，逐次比对工具输入、返回和取消范围 |
 | [03-02-03-02-12](#03-02-03-02-12) 核 Agent 定义的正式来源 | 定义页有发布和原定义核对路径。[WorkflowDesigns.vue 926](../../src/views/app/WorkflowDesigns.vue#L926)、[publication.ts 110](../../src/platform-adapters/resources/repository/agent-workflow/publication.ts#L110) | 验证复用 | 定义发布、运行采用及应用候选采纳是三份证据 | 新会话按实际定义版核执行，再以原候选核工作台采纳，分别签收 |
 
+2026-12-20 [第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)（03-02-03-02-11）。轨迹的订阅者原来能改动后续订阅者读到的工具状态。内核固定已交付的条目及嵌套对象，后续轮次替换条目，历史轨迹仍能独立读取。
+
 ## 验收标准
 
 2026-12-20 第 1231 批（03-02-03-02-11，工作包 20，本地验收）。脚本取得的空目标与原生返回一致，列表和以字符串为键的模型集合保留顺序与成员方法约束。页面设计先检查未打开的页面，再用根节点的直接子项核对当前目标，末级返回空列表。规则和脚本两份候选仍由工作台待审，原文件未写入。见[工作令与实际消费](../data-space-retirement-ledger.md#appworks-results-1231)。

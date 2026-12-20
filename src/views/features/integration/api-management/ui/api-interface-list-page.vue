@@ -10,6 +10,7 @@ AI用途：分清定义保存、单次调用和根据原结果重建输出，失
   <SparkPageRenderer v-if="listRuntime && listHost" :page-runtime="listRuntime" :route-snapshot="routeSnapshot" :host="listHost" :auto-load="false" />
 </template>
 <script setup lang="ts">
+import {capturePageRoute} from '@spark-appworks/spark-component'
 import {computed, ref, watch, onBeforeUnmount} from 'vue'
 import {useRoute} from 'vue-router'
 import {currentInterfaceReceipt} from '@/platform-adapters/resources/integration/api-management/registered-interface-call-resource'
@@ -98,10 +99,7 @@ function requestToolbar(table:string,order:readonly FeatureTableAction[]){
   })
 }
 const listRuntime=computed(()=>ready.value?session.runtime:undefined)
-const routeSnapshot=computed(()=>{
-  const {path,fullPath,name,params,query,hash}=route
-  return {path,fullPath,name:name??null,params,query,hash}
-})
+const routeSnapshot = computed(() => capturePageRoute(route))
 const listHost=computed(()=>{
   const runtime=listRuntime.value
   if(!runtime)return undefined

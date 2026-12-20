@@ -10,7 +10,8 @@ import { captureFileScope, FileMutationNotDispatchedError } from './file-mutatio
 import { LowcodeApiError } from '../core/lowcode-api-error.js'
 import { requiredText } from '../request-input-shared.js'
 import { LowcodeClient } from '../core/lowcode-client.js'
-import { exactFileContentPath, exactFileDirectoryPath, exactFileName, parseFileSnapshotName } from './lowcode-file-identity.js'
+import { exactFileContentPath, exactFileDirectoryPath, exactFileName } from './lowcode-file-identity.js'
+import {fileSnapshotVersions} from '@spark-appworks/spark-files'
 import type { DataSpaceRequestScope } from '@spark-appworks/spark-data'
 
 /** 实际 HTTP 通道与请求身份读取器；token 变化使迟到响应失效。 */
@@ -247,15 +248,11 @@ export class LowcodeDesignApi {
   public async listFileVersions(locator: LowcodeFileLocator): Promise<readonly LowcodeFileVersionSummary[]> {
     const fileName = exactFileName(locator.fileName)
     const entries = await this.listFiles({ appType: locator.appType, folderPath: locator.customPath })
-    const versions: LowcodeFileVersionSummary[] = []
-    for (const entry of entries) {
-      const snapshot = parseFileSnapshotName(entry.name, fileName)
-      if (!snapshot) continue
-      const {version} = snapshot
-      if (versions.some(item => item.version === version)) throw new LowcodeApiError(0, `快照文件重复：${entry.name}`)
-      versions.push({ version, fileName: entry.name, lastModified: entry.lastModified })
+    try {
+      return fileSnapshotVersions(entries, fileName)
+    } catch (cause) {
+      throw new LowcodeApiError(0, cause instanceof Error ? cause.message : String(cause))
     }
-    return versions.sort((left, right) => right.version - left.version)
   }
 
   /** 正式后端删除端点以请求参数定位；不重试，成功后回列确认文件消失，后续核验失败携带既有fileResourceMutationMayHaveApplied标记，交原文件链只读核验。 */

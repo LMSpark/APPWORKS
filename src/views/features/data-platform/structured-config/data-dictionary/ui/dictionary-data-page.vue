@@ -20,7 +20,7 @@ import {computed} from 'vue'
 import {useRoute} from 'vue-router'
 import { DictionarySchema } from '@/platform-adapters/resources/structured-config/dictionary/workspace-contract'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {RendererButton, RendererDialog, SparkPageRenderer} from '@spark-appworks/spark-component'
+import {capturePageRoute, RendererButton, RendererDialog, SparkPageRenderer} from '@spark-appworks/spark-component'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {useDictionaryWorkspace} from '../model/use-dictionary-workspace'
 import rule from './entries-tool/rule.json?raw'
@@ -35,10 +35,7 @@ const props = withDefaults(defineProps<{
 }>(), {open: true})
 const emit = defineEmits<{pending: [value: boolean]; close: []}>()
 const route = useRoute()
-const routeSnapshot = computed(() => {
-  const {path, fullPath, name, params, query, hash} = route
-  return {path, fullPath, name: name ?? null, params, query, hash}
-})
+const routeSnapshot = computed(() => capturePageRoute(route))
 const tool = PageTool.fromBundledFiles('dictionary-data-page', {rule, script, style})
 const owner = useDictionaryWorkspace({
   dictionaryId: () => props.dictionaryId, open: () => props.open, purpose: 'data', tool,

@@ -20,7 +20,7 @@ AI用途：复用同一个申请宿主接入入口，保存和核验均保留原
 import {computed, ref, shallowRef, toRaw, watch, watchEffect} from 'vue'
 import {useRoute} from 'vue-router'
 import {buildDataViewKey, isDataRow, type DataRow, type DataSetSaveChangesViewResult, type DataView} from '@spark-appworks/spark-data'
-import {RendererButton, SparkPageRenderer} from '@spark-appworks/spark-component'
+import {capturePageRoute, RendererButton, SparkPageRenderer} from '@spark-appworks/spark-component'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {isAppAuthRelationId, isAppAuthTextKey} from '@/platform-adapters/resources/system/application-authorization/authorization-identity'
@@ -39,10 +39,7 @@ const emit = defineEmits<{applied: [submission: ConfirmedAppAuthSubmission]; bus
 const publishedKey = buildDataViewKey('Base_AppSystemList', 'published', APP_AUTH_SCENARIOS.review)
 const authKey = buildDataViewKey('enterprise_app_auth', 'default', APP_AUTH_SCENARIOS.apply)
 const route = useRoute()
-const routeSnapshot = computed(() => {
-  const {path, fullPath, name, params, query, hash} = route
-  return {path, fullPath, name: name ?? null, params, query, hash}
-})
+const routeSnapshot = computed(() => capturePageRoute(route))
 const tool = PageTool.fromBundledFiles('apply-app-auth-page', {rule, script, style})
 const listScope = createAppAuthListScope()
 const {session, ready, loading, error: loadError, loadCurrentRoute} = useFeaturePageRuntime({

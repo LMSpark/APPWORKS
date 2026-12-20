@@ -41,7 +41,7 @@
 
 | WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
 | --- | --- | --- | --- | --- | --- | --- |
-| [04-01-01](#04-01-01) 页面设计与形式选择 | 策划补充 | 可追 | [native-page-runtime-session.ts 84](../../packages/spark-app/src/router/native-page-runtime-session.ts#L84)、[SparkPageRenderer.vue 409](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L409-L410) | 原生实例和配置渲染分别装载 | 两类页面按各自正式来源核工具标识、输入输出、样式范围和版本，避免整页包装冒签 | — |
+| [04-01-01](#04-01-01) 页面设计与形式选择 | 策划补充 | 可追 | [native-page-runtime-session.ts 84](../../packages/spark-app/src/router/native-page-runtime-session.ts#L84)、[SparkPageRenderer.vue 410](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L410-L411) | 原生实例和配置渲染分别装载 | 两类页面按各自正式来源核工具标识、输入输出、样式范围和版本，避免整页包装冒签 | — |
 | [04-01-02](#04-01-02) 预览与发布 | [FR-20-03](../../docs/architecture/appworks-functional-requirements.md#fr-20-03) 运行物化与兼容 <a id="fr-20-03"></a> | 可追 | [runtime-read.ts 14](../../src/platform-adapters/page-delivery/runtime-read.ts#L14)、[page-runtime-pool.ts 542](../../packages/spark-app/src/router/page-runtime-pool.ts#L542)、[page-runtime-pool.ts 636](../../packages/spark-app/src/router/page-runtime-pool.ts#L636) | 读取页面文件和检查最近发布证明有路径 | 预览不写生产。清单错版、场景缺件和历史配置在新调用逐项复核，不能回退随意快照 | — |
 
 ## 验收标准
@@ -52,7 +52,7 @@
 
 2026-12-16 第 694 批（04-01-02，预览隔离）。场景仍在装配时外部配置变化，[预览宿主](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L418)立即释放尚未挂载的旧实例，已显示的试填和待核结果仍按原实例处理。[延迟场景响应](../../tests/app/dev/dev-preview-tab-loop.test.ts#L464)在旧请求未返回时核销毁标记，自动装载后再返回旧结果，新实例保持可用，业务请求为零。预览释放不表示远程请求被撤销，也不能证明正式发布生效。
 
-2026-12-16 第 693 批（04-01-01，本地生产构建）。[Vue 交付清单](../../tools/vite-plugin-vue-page-build.ts#L69)按 [Vite 输出](../../vite.config.ts#L167)把 fonts、images、assets 纳入同一版本，复用[落盘检查](04-02-bindings.md#验收标准)。[替换、缺失及多余文件](../../tests/scripts/vite-plugin-vue-page-build.test.ts#L30)覆盖字体、图片和二进制依赖。独立核对 62 条入口的输出文件、424 份资源摘要、CSS 引用的 WOFF 与 TTF 和清单摘要 e600dcfc19520171ded8c475e7e3c6f432aef39ac23781b83b380d6af2d1b134。部署方仍须核目标版本，企业独立打开验证实际装载。配置页继续按工具三文件与共享场景的整组发布证明验收。
+2026-12-16 第 693 批（04-01-01，本地生产构建）。[Vue 交付清单](../../tools/vite-plugin-vue-page-build.ts#L69)按 [Vite 输出](../../vite.config.ts#L169)把 fonts、images、assets 纳入同一版本，复用[落盘检查](04-02-bindings.md#验收标准)。[替换、缺失及多余文件](../../tests/scripts/vite-plugin-vue-page-build.test.ts#L30)覆盖字体、图片和二进制依赖。独立核对 62 条入口的输出文件、424 份资源摘要、CSS 引用的 WOFF 与 TTF 和清单摘要 e600dcfc19520171ded8c475e7e3c6f432aef39ac23781b83b380d6af2d1b134。部署方仍须核目标版本，企业独立打开验证实际装载。配置页继续按工具三文件与共享场景的整组发布证明验收。
 
 2026-12-14 第 405 批（04-01-02，本地验证）。[冲突恢复](../../packages/spark-app/src/router/page-runtime-pool.ts#L782)将核验通过的发布清单和适用回执仅交给本次装载，重核身份和文件证明，后续独立读取。[原页挂载](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L687)验证两种入口均装载复核的第二版，下次通知和刷新独立采用第三版。
 

@@ -4,6 +4,7 @@
  * 边界：命令确认与字段回读分别判断，回读只接收原目标表的字段。
  * AI用途：同步已确认但回读失败时引导重新选择原表刷新，避免重复同步。
  */
+import {DataViewSelectionValue} from '@spark-appworks/spark-data'
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
 import {
   DATABASE_CATALOG_DB_MODEL,
@@ -14,7 +15,7 @@ import {
   DATABASE_UNREGISTERED_VIEW_NAMES_TABLE,
 } from '../table-view'
 import {queryRegistrationNames} from './view-ops'
-import {scalar, singleSelectedStringId} from '../../database-shared'
+import {scalar} from '../../database-shared'
 
 export function requireDatabaseTableSyncMetaView(dataSet: DataSet): DataView {
   const view = dataSet.getView(DATABASE_TABLE_SYNC_META_TABLE, 'default')
@@ -66,8 +67,8 @@ export async function databaseCatalogSyncTableMetadata(input: DatabaseCatalogSyn
     assertTable()
     if (input.dataSet !== dataSet || input.fieldView !== fieldView || input.dbId.trim() !== db || input.tableId.trim() !== table
       || dataSet.getView(DATABASE_CATALOG_FIELD_MODEL, DATABASE_CATALOG_FIELD_TABLE_VIEW) !== fieldView
-      || requireDatabaseTableSyncMetaView(dataSet) !== syncView || singleSelectedStringId(databases) !== db
-      || singleSelectedStringId(tables) !== table) throw new Error('同步目标已变化，请重新选择数据库和表')
+      || requireDatabaseTableSyncMetaView(dataSet) !== syncView || DataViewSelectionValue.singleString(databases) !== db
+      || DataViewSelectionValue.singleString(tables) !== table) throw new Error('同步目标已变化，请重新选择数据库和表')
   }
   assertTarget()
   activeSync.add(syncView)

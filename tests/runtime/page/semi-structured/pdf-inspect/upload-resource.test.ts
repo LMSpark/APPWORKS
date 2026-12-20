@@ -1,5 +1,6 @@
 // @vitest-environment node
 import {afterEach,expect,it,vi} from 'vitest'
+type FileInput = Readonly<{file:File}>
 import {DataSet,bindDataSetCommandSubmit} from '@spark-appworks/spark-data'
 import {PdfInspectionUploadResource} from '../../../../../src/platform-adapters/resources/semi-structured/pdf-inspect/upload-resource'
 const sets:DataSet[]=[]
@@ -7,9 +8,9 @@ afterEach(()=>sets.splice(0).forEach(ds=>ds.destroy()))
 async function fixture(){
  const ds=DataSet.fromJson({scenarioId:'PDF',tables:{InspectionUpload:{resourceType:'command',resourceId:PdfInspectionUploadResource.resourceId,
   columns:[{name:'uploadId',type:'string',isPrimaryKey:true},{name:'originalName',type:'string'},{name:'size',type:'number'},{name:'filePath',type:'string'}],views:{default:{commitMode:'staged',autoLoad:false}}}}});sets.push(ds)
- const view=ds.getView('InspectionUpload')!,file=new File(['%PDF-fixture'],'original.pdf'),state={ready:true}
- const upload={uploadBinaryVersion:vi.fn(async()=>({templatePath:'/tenant/filedata/actual.pdf',locator:{appType:'filedata' as const,customPath:'',fileName:'actual.pdf'}})),verifyBinaryVersion:vi.fn(async()=>{})}
- const resource=new PdfInspectionUploadResource({upload,assertCurrent:()=>{},prepare:()=>({scenarioId:'PDF',file,assertReady:()=>{if(!state.ready)throw Error('not ready')}})})
+ const view=ds.getView('InspectionUpload')!,file=new File(['%PDF-fixture'],'original.pdf'),state={ready:true,selection:file}
+ const upload={uploadBinaryVersion:vi.fn(async(_input: FileInput)=>({templatePath:'/tenant/filedata/actual.pdf',locator:{appType:'filedata' as const,customPath:'',fileName:'actual.pdf'}})),verifyBinaryVersion:vi.fn(async(_input: FileInput)=>{})}
+ const resource=new PdfInspectionUploadResource({upload,assertCurrent:()=>{},prepare:()=>({scenarioId:'PDF',get file(){return state.selection},assertReady:()=>{if(!state.ready)throw Error('not ready')}})})
  bindDataSetCommandSubmit(view,resource.binding(view));await view.refresh();await view.addRow({uploadId:'FILE',originalName:file.name,size:file.size})
  return{ds,view,file,state,upload,resource,save:()=>ds.saveChanges({views:[{tableName:'InspectionUpload',viewId:'default',ids:['FILE']}]})}
 }
@@ -37,4 +38,12 @@ it('releases only a cancelled, undispatched file',async()=>{
 it('withdraws an ACK proof when its original receipt row is replaced',async()=>{
  const f=await fixture();await f.save();const proof=f.resource.fileInput(f.view,'FILE')
  await f.view.refresh();expect(proof.assertCurrent).toThrow()
+})
+
+it('keeps the original File if the preparation object is reused for a same-name selection', async () => {
+ const f=await fixture()
+ f.state.selection = new File(['%PDF-another'],f.file.name)
+ await f.save()
+ expect(f.upload.uploadBinaryVersion.mock.calls[0]?.[0].file).toBe(f.file)
+ expect(f.upload.verifyBinaryVersion.mock.calls[0]?.[0].file).toBe(f.file)
 })

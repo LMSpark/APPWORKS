@@ -36,6 +36,8 @@
 | [01-01-04-02-03](#01-01-04-02-03) 装配执行端口 | 宿主有传输和视图执行装配，文件由适配器处理。[lowcode-http.ts 27](../../src/platform-adapters/lowcode-http.ts#L27)、[assembler.ts 376](../../src/platform-adapters/data-space/assembler.ts#L376)、[file-resource-adapter.ts 586](../../packages/spark-data/src/query/file-resource-adapter.ts#L586) | 验证复用 | 每种执行能力须验证确实由原视图消费 | 从页面逐一跟到查询、保存、文件和命令，只保留一条业务执行路径 |
 | [01-01-04-02-04](#01-01-04-02-04) 保留原次结果 | 命令与文件有独立核验路径。[flow-run-command-resource.ts 171](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/command/flow-run-command-resource.ts#L171)、[flow-run-command-resource.ts 209](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/command/flow-run-command-resource.ts#L209)、[file-resource-adapter.ts 793](../../packages/spark-data/src/query/file-resource-adapter.ts#L793) | 核定合同 | 服务方还须给出未知结果的原次查证范围 | 核已发后换域及已确认未读回，保留原来源，分别补查 |
 
+2026-12-20 [第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)（01-01-04-02-04）。文件适配在本次命令中注入上传、字节核验与执行域检查。适配层保留实际服务目录、回执格式和应用范围，文件包不直接访问服务。
+
 ## 验收标准
 
 2026-12-16 第 738 批（01-01-04-02-04，本地反向审核）。[同键命令回执丢失](../../tests/runtime/data-space/command-resource-assembly.test.ts#L107)后，原范围不可用时不查证，恢复后首次查证仍未知，第二次确认。两次使用原行、同一请求键和摘要证明，全程一次提交，另一视图的同键草稿保留且未提交、未查证。[文件重绑](../../packages/spark-data/src/tests/query/file-resource-rebind-capture.test.ts#L169)另核新范围不能接管旧写入查证。上述确认使用模拟执行器。[审批命令](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/command/flow-run-command-resource.ts#L212)仍缺正式查证合同，保持未知且不重发。待流程服务方提供原请求标识、适用范围及权威结果样本后，按原办理对象分验已生效、明确未生效和仍未知。

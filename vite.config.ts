@@ -94,6 +94,8 @@ export default defineConfig(({ command, mode, isPreview }) => {
       '@/platform-adapters/api': path.resolve(root, 'src', 'platform-adapters', 'api', 'index.ts'),
       '@spark-appworks/spark-utils/internal': path.resolve(root, 'packages', 'spark-utils', 'src', 'internal', 'index.ts'),
       '@spark-appworks/spark-utils': path.resolve(root, 'packages', 'spark-utils', 'src', 'index.ts'),
+      '@spark-appworks/spark-files': path.resolve(root, 'packages', 'spark-files', 'src', 'index.ts'),
+      '@spark-appworks/spark-process': path.resolve(root, 'packages', 'spark-process', 'src', 'index.ts'),
       '@spark-appworks/spark-json-document': path.resolve(root, 'packages', 'spark-json-document', 'src', 'index.ts'),
       '@spark-appworks/spark-project-model': path.resolve(root, 'packages', 'spark-project-model', 'src', 'index.ts'),
       '@spark-appworks/spark-app': path.resolve(root, 'packages', 'spark-app', 'src', 'index.ts'),
@@ -230,6 +232,8 @@ export default defineConfig(({ command, mode, isPreview }) => {
           // ⚠️ spark-utils 必须独立 chunk：它是 spark-data 和 spark-component 的共同依赖，
           //    若不单独分配，Rollup 可能将 spark-utils 模块分入 spark-component chunk，
           //    导致 spark-data chunk 反向引用 spark-component chunk（虚假循环依赖）。
+          if (normalizedId.includes('packages/spark-files/')) return 'spark-files'
+          if (normalizedId.includes('packages/spark-process/')) return 'spark-process'
           if (normalizedId.includes('packages/spark-json-document')) {
             return 'spark-json-document'
           }

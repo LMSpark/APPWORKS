@@ -36,6 +36,8 @@
     "paths": {
       "@/*": ["src/*"],
       "@spark-appworks/spark-utils": ["./packages/spark-utils/src/index.ts"],
+      "@spark-appworks/spark-files": ["./packages/spark-files/src/index.ts"],
+      "@spark-appworks/spark-process": ["./packages/spark-process/src/index.ts"],
       "@spark-appworks/spark-utils/internal": ["./packages/spark-utils/src/internal/index.ts"],
       "@spark-appworks/spark-component/runtime": ["./packages/spark-component/src/runtime/index.ts"],
       "@spark-appworks/spark-component": ["./packages/spark-component/src/index.ts"],

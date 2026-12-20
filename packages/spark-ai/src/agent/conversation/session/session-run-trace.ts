@@ -11,7 +11,7 @@
  * not the durable conversation source; the backend DB owns persisted history.
  */
 
-import { isRecord } from '@spark-appworks/spark-utils'
+import { freezeOwnData, isRecord } from '@spark-appworks/spark-utils'
 import type { AiAgentStreamEvent, AiAgentToolCallRecord } from '../chat/chat-types'
 import { previewAiAgentDiagnosticValue } from './session-diagnostics'
 
@@ -379,6 +379,7 @@ class DefaultAiAgentRunTrace implements AiAgentRunTrace {
   }
 
   private emit(): void {
+    if (!this.listeners.size) return
     const snapshot = this.snapshot()
     for (const listener of this.listeners) {
       listener(snapshot)
@@ -409,14 +410,18 @@ function replaceState(target: MutableTraceState, source: MutableTraceState): voi
 }
 
 function snapshotState(state: MutableTraceState): AiAgentRunTraceSnapshot {
-  return {
+  // Entries are replaced on every change. Freeze only newly projected items, never the caller's event.
+  for (const entry of state.entries) {
+    if (!Object.isFrozen(entry)) freezeOwnData(entry)
+  }
+  return Object.freeze({
     streamText: state.streamText,
     reasoningText: state.reasoningText,
     isStreaming: state.isStreaming,
     isReasoning: state.isReasoning,
-    entries: [...state.entries],
-    toolCalls: [...state.toolCalls],
-  }
+    entries: Object.freeze(state.entries),
+    toolCalls: Object.freeze(state.toolCalls),
+  })
 }
 
 function findLastEntryIndex(

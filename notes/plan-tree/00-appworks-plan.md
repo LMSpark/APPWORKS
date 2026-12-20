@@ -59,7 +59,7 @@
 
 ### 从现有包查建设计划
 
-8 个现有包按仓库中的实际公共入口列出。点击包名看清单，点击其下方的导出路径看源码，点击编号看对应项目逐项要交付的功能。主要承接按当前核心职责判断，共同建设只列参与该功能交付的直接接点。仓内直接依赖按各包清单的 dependencies 栏列出，开发工具依赖不计入。清单声明与功能协作分开核对，间接调用、单纯类型引用和普通页面选用组件不逐层展开。
+10 个现有包按仓库中的实际公共入口列出。点击包名看清单，点击其下方的导出路径看源码，点击编号看对应项目逐项要交付的功能。主要承接按当前核心职责判断，共同建设只列参与该功能交付的直接接点。仓内直接依赖按各包清单的 dependencies 栏列出，开发工具依赖不计入。清单声明与功能协作分开核对，间接调用、单纯类型引用和普通页面选用组件不逐层展开。
 
 | 现有包及导出入口 | 已有功能与调用证据 | 主要承接 | 共同建设 | 缺口和先行工作 |
 | --- | --- | --- | --- | --- |
@@ -70,17 +70,19 @@
 | [spark-component](../../packages/spark-component/package.json) <a id="package-spark-component"></a><br>[主入口](../../packages/spark-component/src/index.ts)、[./runtime](../../packages/spark-component/src/runtime/index.ts) | 提供渲染器、字段与动作绑定、权限消费和页面运行服务。根应用及设计器使用。 [main.ts 338](../../src/main.ts#L338)、[DevFileEditor.vue 107](../../src/views/features/application/application-function-management/ui/page-design/DevFileEditor.vue#L107)<br>仓内直接依赖为spark-data、spark-json-document、spark-project-model、spark-utils。 | [05-01-03-02](05-01-03-02-component-interactions.md#现状与建设计划) 组件运行与构建 | [04-01-03-02](04-01-03-02-page-runtime.md#现状与建设计划) 跨包交付、[03-02-04-02](03-02-04-02-design-adoption.md#现状与建设计划) 建设工作台 | 先核组件说明与运行绑定，再验两种页面的事件目标、撤权和回传。跨包拆分前保留实际消费路径。 |
 | [spark-app](../../packages/spark-app/package.json) <a id="package-spark-app"></a><br>[主入口](../../packages/spark-app/src/index.ts) | 有启动、导航、动态路由、运行池、原生会话、插件与 AI 运行适配。宿主和设计器使用。 [main.ts 311](../../src/main.ts#L311)、[page-design-ai-runner.ts 14](../../src/services/page-design/page-design-ai-runner.ts#L14)、[ai-run-adapter.ts 265](../../packages/spark-app/src/ai/ai-run-adapter.ts#L265)<br>仓内直接依赖为spark-ai、spark-component、spark-data、spark-json-document、spark-project-model、spark-utils。 | [01-01-03-02](01-01-03-02-navigation-entry.md#现状与建设计划) 入口与导航 | [04-01-03-02](04-01-03-02-page-runtime.md#现状与建设计划) 跨包交付、[03-02-04-02](03-02-04-02-design-adoption.md#现状与建设计划) 建设工作台 | 先核目录正式入口与撤权，再核运行池和工作台适配。分清导航职责与页面装载，按消费者决定迁移。 |
 | [spark-ai](../../packages/spark-ai/package.json) <a id="package-spark-ai"></a><br>[主入口](../../packages/spark-ai/src/index.ts)、[./agent](../../packages/spark-ai/src/agent/index.ts)、[./class-model](../../packages/spark-ai/src/class-model/index.ts) | 提供 Agent 会话、工具、工作流及 ClassModel。蓝图和页面建设各接入独立会话，字典候选按视图核可录字段。 [project-planning-ai-runner.ts 137](../../src/services/project-planning/project-planning-ai-runner.ts#L137)、[page-design-ai-runner.ts 224](../../src/services/page-design/page-design-ai-runner.ts#L224)、[workspace.ts 409](../../src/platform-adapters/resources/structured-config/dictionary/workspace.ts#L409)<br>仓内直接依赖为spark-data、spark-json-document、spark-utils。 | [03-02-03-02](03-02-03-02-ai-candidates.md#现状与建设计划) 通用 AI | [03-02-04-02](03-02-04-02-design-adoption.md#现状与建设计划) 建设工作台、[03-06-07-02](03-06-07-02-resource-references.md#现状与建设计划) 来源与参考数据 | 先核工具权限与候选来源，工作台再管人工采纳。复验调度对数据命令的实际依赖，保留按 URL 读取生成数据的路径。 |
-| [vite-plugin-spark-catalog](../../packages/vite-plugin-spark-catalog/package.json) <a id="package-vite-plugin-spark-catalog"></a><br>[主入口](../../packages/vite-plugin-spark-catalog/src/index.ts) | 提供扫描范围、排除项、加载策略常量及命名工具。Vite 配置和构建脚本消费。 [vite.config.ts 148](../../vite.config.ts#L148)、[vite-plugin-spark-components.ts 274](../../tools/vite-plugin-spark-components.ts#L274)<br>仓内直接依赖为无。 | 仅参与构建 | [05-01-03-02](05-01-03-02-component-interactions.md#现状与建设计划) 组件运行与构建 | 由标准组件包接收，联验扫描、命名、注册与重名处理。构建工具不承担组件运行、权限或 ClassModel 服务。 |
+| [spark-files](../../packages/spark-files/package.json) <a id="package-spark-files"></a><br>[主入口](../../packages/spark-files/src/index.ts) | 捕获原文件、核原回执和历史版本。用于 Excel 模板、PDF 和富文本图片。 [upload-attempt.ts 53](../../packages/spark-files/src/upload-attempt.ts#L53)、[upload-resource.ts 53](../../src/platform-adapters/resources/semi-structured/pdf-inspect/upload-resource.ts#L53)<br>仓内直接依赖为无。 | [03-06-09-02](03-06-09-02-file-reference.md#现状与建设计划) 文件与引用 | [03-07-05-02](03-07-05-02-batch-results.md#现状与建设计划) 文件批量处理 | 按原文件核验后方可交付路径，发布及业务登记分别复验。 |
+| [spark-process](../../packages/spark-process/package.json) <a id="package-spark-process"></a><br>[主入口](../../packages/spark-process/src/index.ts) | 数据工作流和审批设计共用图结构校验、批量排版和历史投影。 [workflow-layout-document.ts 77](../../packages/spark-process/src/workflow-layout-document.ts#L77)、[flow-design-graph-projection.ts 43](../../src/platform-adapters/resources/system/workflow/manage/flow-design-graph-projection.ts#L43)<br>仓内直接依赖为spark-json-document、spark-utils。 | [03-07-06-02](03-07-06-02-process-instance.md#现状与建设计划) 业务流程 | [03-07-07-02](03-07-07-02-decision-tracking.md#现状与建设计划) 审批办理 | 正式节点与端点由原视图核定，布局不表示审批完成。 |
+| [vite-plugin-spark-catalog](../../packages/vite-plugin-spark-catalog/package.json) <a id="package-vite-plugin-spark-catalog"></a><br>[主入口](../../packages/vite-plugin-spark-catalog/src/index.ts) | 提供扫描范围、排除项、加载策略常量及命名工具。Vite 配置和构建脚本消费。 [vite.config.ts 150](../../vite.config.ts#L150)、[vite-plugin-spark-components.ts 274](../../tools/vite-plugin-spark-components.ts#L274)<br>仓内直接依赖为无。 | 仅参与构建 | [05-01-03-02](05-01-03-02-component-interactions.md#现状与建设计划) 组件运行与构建 | 由标准组件包接收，联验扫描、命名、注册与重名处理。构建工具不承担组件运行、权限或 ClassModel 服务。 |
 
 [包项目的业务边界](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#2-从业务需求确定包的边界)列出每项公共决定、应用保留的差异及失效反例。按[减负与稳定性验收](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#51-主项目减负与稳定性验收)核一条规则有几处实现、变更波及哪些应用、恢复是否重发、旧消费者能否独立工作。
 
-**从职责看现有承载。** 七个规划项目有承担核心职责的现有包。页面交付、平台服务适配和设计工作台依赖宿主与现有包协作。另有八个按需项目分布在业务专题、适配器和数据空间。剩下的[正式服务合同包](03-04-06-02-service-evidence.md#现状与建设计划)由仓内服务合同库承接。根应用负责组合，另见[平台组合宿主](01-01-05-02-platform-assembly.md#现状与建设计划)。没有独立目录时，先查实际能力与消费者，再决定是否需要拆包。
+**从职责看现有承载。** 九个规划项目有承担核心职责的现有包，含文件及流程图。页面交付、平台服务适配和设计工作台依赖宿主与现有包协作。另有六个按需项目分布在业务专题、适配器和数据空间。剩下的[正式服务合同包](03-04-06-02-service-evidence.md#现状与建设计划)由仓内服务合同库承接。根应用负责组合，另见[平台组合宿主](01-01-05-02-platform-assembly.md#现状与建设计划)。没有独立目录时，先查实际能力与消费者，再决定是否需要拆包。
 
 **怎样读计划。** 下表按业务职责查项目。[技术合同与现有包对应表](../../docs/architecture/code-map/README.md#策划包项目的实施落点)保留策划代号。2026-12-13 对照主仓源码 `9ebd807acf21`，19 个包项目共 87 项建设内容，组合宿主另有 5 项。每项只标当前优先动作。“验证复用”表示有可追踪实现，待接收方复验。“补齐功能”表示需要补交付或串联现有环节。“核定合同”表示缺正式条件或回执证据。“解除限制”标明当前路径中的具体限制。同一处限制可能影响多个项目。各项沿用原 WBS 编号。2026-12-16 复核直达入口后，87 项中，验证复用 37 项、补齐功能 17 项、核定合同 25 项、解除限制 8 项。这些数字保留编制时的分类。查剩余工作时，先按原编号核对应节点的验收记录，再看[八项交付的证据边界](#八项交付的证据边界)。
 
 ### 包项目功能与计划
 
-当前规划有 19 个包项目、1 个组合宿主。仓内现有 8 个包，包含构建插件。一项能力可以由多个包和宿主共同提供。点击项目看合同、直接依赖与所有消费者，点击功能看逐项源码、差距和建设动作，按行内编号回到输入、办理、输出及失败条件。从[供给与首个接收方对照](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#对应计划节点)可查每个项目交给谁、在哪个交付点核什么。首个接收节点负责业务复验，版本变化还须核其他受影响消费者。
+当前规划有 19 个包项目、1 个组合宿主。仓内现有 10 个包，包含构建插件。一项能力可以由多个包和宿主共同提供。点击项目看合同、直接依赖与所有消费者，点击功能看逐项源码、差距和建设动作，按行内编号回到输入、办理、输出及失败条件。从[供给与首个接收方对照](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#对应计划节点)可查每个项目交给谁、在哪个交付点核什么。首个接收节点负责业务复验，版本变化还须核其他受影响消费者。
 
 **公共能力优先**　按文件名中的数字段展开同一目录的计划树，先读父节点，再按“工作内容”中的编号依次进入子文件或就地办理末级项。实施时先核被其他项目共用的包，依赖相同时按编号排序。已验项沿用原证据。每个新增缺口由主责包修复，接收方用实际调用链复验，业务页面不重复实现。
 
@@ -112,7 +114,9 @@
 | 按需选用 | [03-07-08 报表与导出包](03-07-08-capability-reporting.md) | [模板、正式生成与产物核验](03-07-08-02-report-output.md#现状与建设计划) | [03-06 数据、查询与文件选配](03-06-data-options.md) | [报表场景](../../docs/architecture/code-map/README.md#project-p18) |
 | 按需选用 | [03-07-09 外部服务接入包](03-07-09-capability-integration.md) | [接口与渠道配置、外部执行和结果交接](03-07-09-02-external-outcomes.md#现状与建设计划) | [01-04 运行保障与故障恢复](01-04-operations.md) | [接口及渠道](../../docs/architecture/code-map/README.md#project-p19) |
 
-2026-12-20 [逐项复核](../data-space-retirement-ledger.md#appworks-shared-host-1246)按文件编号核对了 19 个项目的 87 项建设内容。30 个页面将内置工具装载交给项目模型包。报表、模型定义及复制表将多视图回执核对交给数据包。服务器及库表目录也由数据包按原行核验。目录仍负责借助正式键重读，报表仍负责版本和模型绑定，发布页仍需整组发布证明。本批改动集中在现有 8 个实体包中的两个。
+2026-12-20 [逐项复核](../data-space-retirement-ledger.md#appworks-shared-host-1246)按文件编号核对了 19 个项目的 87 项建设内容。30 个页面将内置工具装载交给项目模型包。报表、模型定义及复制表将多视图回执核对交给数据包。服务器及库表目录也由数据包按原行核验。目录仍负责借助正式键重读，报表仍负责版本和模型绑定，发布页仍需整组发布证明。该批改动集中在当时 8 个实体包中的两个。
+
+[第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)依次复核其余 17 个项目。文件和流程图有独立输入、失败恢复和多个接收方，分别交给 [spark-files](#package-spark-files) 与 [spark-process](#package-spark-process)。另由现有包接管路由捕获、AI 候选保护和目录单选。
 
 ### 应用项目
 

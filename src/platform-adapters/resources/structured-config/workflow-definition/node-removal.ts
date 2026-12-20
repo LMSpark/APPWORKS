@@ -10,7 +10,7 @@ import {isRecord} from '@spark-appworks/spark-utils'
 import {DataSpaceDefinitionSave,definitionTargetDraftSignature,verifyDataSpaceDefinitionCapture,type DataSpaceDefinitionCaptureBatch} from '@/platform-adapters/data-space/model-source/data-space-definition-save'
 import {LowcodeDataSpaceModelRemoveReferences} from '@/platform-adapters/data-space/model-source/removal/model-remove-references'
 import {workflowQueryAncestors} from './fields/query-inputs'
-import {WorkflowLayoutDocument} from './layout/layout-document'
+import {WorkflowLayoutDocument} from '@spark-appworks/spark-process'
 import {WORKFLOW_LAYOUT_TABLE} from './layout/layout-resource'
 
 /** 删除预览绑定的原数据集、工作流、查询节点和宿主有效性检查。 */

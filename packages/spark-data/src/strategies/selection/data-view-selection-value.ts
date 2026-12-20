@@ -4,10 +4,17 @@
  * 边界：序列化格式只用于选中值读写，不决定主键或字段权限。
  * AI用途：确认选中值如何序列化，避免据此推断普通字段的多选语义。
  */
+import type {DataView} from '../../data-view/data-view'
 import type { DataRow } from '../../types'
 
 /** DataView.value 与值绑定共用的既有字符串格式；不推断普通字段是否为多选。 */
 export class DataViewSelectionValue {
+  /** 原视图恰好选中一个字符串时原样返回。字段不可读继续抛错，多选和其他类型不转字符串。 */
+  static singleString(view: Pick<DataView, 'getSelectedValues'>): string {
+    const values = view.getSelectedValues()
+    return values.length === 1 && typeof values[0] === 'string' ? values[0] : ''
+  }
+
   /** 按分隔符还原选择值序列。 */
   static split(value: string | null | undefined, delimiter: string): string[] {
     if (!value) return []

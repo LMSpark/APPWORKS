@@ -5,6 +5,7 @@
  * AI用途：定位原生页标签复用、关闭保护和生命周期释放。
  */
 import { defineComponent, h, inject, markRaw, onScopeDispose, provide, type Component, type InjectionKey } from 'vue'
+import { capturePageRoute } from '@spark-appworks/spark-component'
 import { routeLocationKey, type RouteLocationNormalizedLoaded } from 'vue-router'
 
 import type { SystemPageIdentityOwner } from './system-page-identity-resolver'
@@ -98,8 +99,7 @@ function cloneSnapshotObject(value: object): object {
 }
 
 function snapshotRoute(route: RouteLocationNormalizedLoaded): RouteLocationNormalizedLoaded {
-  const query = cloneSnapshotValue(route.query)
-  const params = cloneSnapshotValue(route.params)
+  const {query, params} = capturePageRoute(route)
   const meta = cloneSnapshotValue(route.meta)
   const snapshot: RouteLocationNormalizedLoaded = {
     ...route,

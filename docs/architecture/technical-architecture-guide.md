@@ -79,6 +79,8 @@ flowchart LR
 | --- | --- | --- |
 | [spark-utils](../../packages/spark-utils/package.json) | 无 | 公共原语、共享字面量、请求与日志等基础能力 |
 | [spark-json-document](../../packages/spark-json-document/package.json) | utils | JSON 文档、Schema 与树结构 |
+| [spark-files](../../packages/spark-files/package.json) | 无 | 文件上传和回读状态、版本定位 |
+| [spark-process](../../packages/spark-process/package.json) | json-document、utils | 工作流排版与审批图投影 |
 | [spark-data](../../packages/spark-data/package.json) | utils | DataSet、DataTable、DataView、查询执行与保存 |
 | [spark-project-model](../../packages/spark-project-model/package.json) | data、utils | 蓝图、设计会话、工具与场景文件、运行实例 |
 | [spark-component](../../packages/spark-component/package.json) | data、json-document、project-model、utils | 规则渲染、容器和字段、数据绑定、标准动作 |

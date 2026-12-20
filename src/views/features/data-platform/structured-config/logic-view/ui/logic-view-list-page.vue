@@ -31,6 +31,7 @@ AI用途：核对目录键与导航节点后进入设计，返回时刷新目录
 </template>
 
 <script setup lang="ts">
+import {capturePageRoute} from '@spark-appworks/spark-component'
 import {computed, onBeforeUnmount, ref, shallowRef, toRaw, watch} from 'vue'
 import {useRoute} from 'vue-router'
 import {buildDataViewKey, isDataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
@@ -61,12 +62,7 @@ useSystemPageDirtySource({get isDirty() {return busy.value || pending.value || u
 let unsubscribe: (() => void) | undefined, generation = 0, active = true
 const selectionState = computed(() => {
   revision.value
-  try {
-    const values = view.value?.getSelectedValues() ?? []
-    return {id: values.length === 1 && typeof values[0] === 'string' ? values[0] : '', error: ''}
-  } catch {
-    return {id: '', error: '当前查询无法读取所选视图身份'}
-  }
+  return SparkComponent.readCatalogSelection(view.value, '当前查询无法读取所选视图身份')
 })
 const selected = computed(() => selectionState.value.id)
 const scenarioId = computed(() => typeof route.meta['blueprintScenarioId'] === 'string' ? route.meta['blueprintScenarioId'] : '')
@@ -74,10 +70,7 @@ const catalogKey = computed(() => buildDataViewKey(LowcodeLogicView.catalogMetaN
 const designPath = '/features/data-platform/structured-config/logic-view/ui/logic-view-design-page'
 const listLocked = computed(() => loading.value || busy.value || !!editing.value || pending.value || unconfirmed.value)
 const runtime = computed(() => ready.value ? session.runtime : undefined)
-const routeSnapshot = computed(() => {
-  const {path, fullPath, name, params, query, hash} = route
-  return {path, fullPath, name: name ?? null, params, query, hash}
-})
+const routeSnapshot = computed(() => capturePageRoute(route))
 const host = computed(() => {
   const current = runtime.value
   if (!current) return undefined

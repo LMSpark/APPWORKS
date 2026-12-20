@@ -272,3 +272,22 @@ describe('data-code list page', () => {
     wrapper.unmount()
   })
 })
+
+it('shows an unreadable selected code without opening the wrong editor', async () => {
+  const {wrapper, ds} = await openList()
+  const view = ds.getView(LowcodeDataCode.catalogMetaName)!
+  const read = vi.spyOn(view, 'getSelectedValues').mockImplementation(() => {
+    throw Error('DATA_VIEW_VALUE_READ: 选择值字段不可读')
+  })
+  try {
+    view.setSelectedRows([...view.rows])
+    await flushPromises()
+    expect(wrapper.text()).toContain('当前查询无法读取所选编码身份')
+    expect(wrapper.findAll('button').find(b => b.text() === '方案设计')!.attributes('disabled')).toBeDefined()
+    expect(wrapper.findComponent(DataCodeEditor).exists()).toBe(false)
+    read.mockRestore()
+    view.clearSelectedRows()
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('当前查询无法读取所选编码身份')
+  } finally { wrapper.unmount() }
+})

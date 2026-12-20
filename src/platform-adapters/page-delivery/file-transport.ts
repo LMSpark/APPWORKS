@@ -5,7 +5,7 @@
  * AI用途：核对目标应用、文件名、版本及传输前检查。
  */
 import { LowcodeApiError } from '@/platform-adapters/api'
-import { formatFileSnapshotName } from '@/platform-adapters/api/design/lowcode-file-identity'
+import { formatFileSnapshotName } from '@spark-appworks/spark-files'
 import { lowcodeApi, lowcodeDesignFileUpload } from '../lowcode-http'
 import { readScopedRuntimeFile } from '../project/scoped-file-read'
 

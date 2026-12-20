@@ -16,7 +16,7 @@ import {computed} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
 import {isDataRow, type DataRow} from '@spark-appworks/spark-data'
 import {PageTool} from '@spark-appworks/spark-project-model'
-import {RendererSection, SparkPageRenderer, consumeRequiredPageService, useSparkComponent} from '@spark-appworks/spark-component'
+import {capturePageRoute, RendererSection, SparkPageRenderer, consumeRequiredPageService, useSparkComponent} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {useCreatorReferenceLookup} from '@/views/features/shared/runtime/use-creator-reference-lookup'
 import {parseApplicationPathScope} from '@/platform-adapters/application-access/application-scope'
@@ -77,10 +77,7 @@ function retryCurrentLoad(): void {
   if (error.value || !ready.value || !retryCreators()) void loadCurrentRoute()
 }
 
-const routeSnapshot = computed(() => {
-  const {path, fullPath, name, params, query, hash} = route
-  return {path, fullPath, name: name ?? null, params, query, hash}
-})
+const routeSnapshot = computed(() => capturePageRoute(route))
 const host = computed(() => {
   const current = runtime.value
   if (!current) return undefined

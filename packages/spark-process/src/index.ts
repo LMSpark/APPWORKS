@@ -1,0 +1,8 @@
+/**
+ * @module @spark-appworks/spark-process:index
+ * 职责：流程图文件的验证、排版及审批布局投影。
+ * 边界：不持有正式定义、授权、流程实例和审批结果。
+ * AI用途：按来源选择技术工作流严格编辑或审批图历史兼容入口。
+ */
+export {ApprovalLayout, type FlowDesignGraphLayout, type FlowDesignLayoutOverride} from './approval-layout'
+export {WorkflowLayoutDocument} from './workflow-layout-document'

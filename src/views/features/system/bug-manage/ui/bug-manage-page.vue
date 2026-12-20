@@ -23,7 +23,7 @@ import {computed, ref, shallowReactive, shallowRef, watch} from 'vue'
 import {useRoute} from 'vue-router'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {buildDataViewKey} from '@spark-appworks/spark-data'
-import {RendererButton, RendererSection, SparkPageRenderer, type DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
+import {capturePageRoute, RendererButton, RendererSection, SparkPageRenderer, type DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import BugDetailDialog from './bug-detail-dialog.vue'
 import type {BugReadback} from '../model/bug-save-readback'
@@ -88,10 +88,7 @@ async function resume(task: PendingRead): Promise<void> {
   }
 }
 const route = useRoute()
-const routeSnapshot = computed(() => {
-  const {path, fullPath, name, params, query, hash} = route
-  return {path, fullPath, name: name ?? null, params, query, hash}
-})
+const routeSnapshot = computed(() => capturePageRoute(route))
 const host = computed(() => {
   const current = runtime.value
   if (!current) return undefined

@@ -368,8 +368,10 @@ describe('SparkPageRenderer root props aggregation', () => {
     })))
     registerAllRenderers()
     const restore = disableSparkComponentRendererStub()
+    const query = {mode: 'all'}
     const wrapper = mount(SparkPageRenderer, {
-      props: {routeSnapshot: {...routeSnapshot, query: {mode: 'all'}}, pageRuntime,
+      props: {routeSnapshot: {...routeSnapshot, query}, pageRuntime,
+        beforeLoad: async () => { query.mode = 'next' },
         host: {runtime: pageRuntime, assertCurrent: () => {}, invoke}},
       global: {plugins: [ElementPlus, Spark.createPlugin(), router]},
     })

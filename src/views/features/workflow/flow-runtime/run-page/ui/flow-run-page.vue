@@ -11,7 +11,7 @@ AI用途：核对两种布局共用的办理参数和命令反馈。
 </template>
 
 <script setup lang="ts">
-import {computed, shallowRef, toRaw} from 'vue'
+import {computed, shallowRef} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
 import * as SparkComponent from '@spark-appworks/spark-component'
 import {
@@ -22,7 +22,7 @@ import {
   readFlowRuntimeRouteQuery,
 } from '@/platform-adapters/resources/system/workflow/manage'
 import {PageTool} from '@spark-appworks/spark-project-model'
-import {SparkComponentRenderer, SparkPageRenderer} from '@spark-appworks/spark-component'
+import {capturePageRoute, SparkComponentRenderer, SparkPageRenderer} from '@spark-appworks/spark-component'
 import rule from './tool/rule.json?raw'
 import script from './tool/script.js?raw'
 import style from './tool/style.css?raw'
@@ -38,7 +38,7 @@ const scenarioId = FLOW_MONITOR_SCENARIO_ID
 const route = useRoute()
 const router = useRouter()
 const routeQuery = () => readFlowRuntimeRouteQuery(route.query)
-const routeSnapshot = shallowRef<ReturnType<typeof captureRoute>>()
+const routeSnapshot = shallowRef<ReturnType<typeof capturePageRoute>>()
 const {
   session,
   ready: runtimeReady,
@@ -49,7 +49,7 @@ const {
 } = useFeaturePageRuntime({
   scenarioId,
   tool: pageId => {
-    routeSnapshot.value = captureRoute()
+    routeSnapshot.value = capturePageRoute(route)
     return PageTool.fromBundledFiles(pageId, {rule, script, style})
   },
   ...(!props.mobile ? {navigationId: FLOW_MONITOR_SCENARIO_ID} : {}),
@@ -193,10 +193,6 @@ const host = computed(() => {
   }}
 })
 // 原办理待核时仍显示原工具，新的地址参数只能随下一次工具创建交给渲染器。
-function captureRoute() {
-  const {path, fullPath, name, params, query, hash} = route
-  return {path, fullPath, name: name ?? null, params: structuredClone(toRaw(params)), query: structuredClone(toRaw(query)), hash}
-}
 const shellLoading = computed(() => runtimeLoading.value || pageLoading.value)
 const shellStatus = computed(() => shellLoading.value ? '正在加载办理页…'
   : reloadBlocked.value ? '当前仍显示原办理记录，请先处理原操作后重试。' : readbackStatus.value)

@@ -889,37 +889,37 @@
     {
       "expression": "/api/File/DownFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.ts",
-      "sourceLine": 154,
+      "sourceLine": 155,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/content/text",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.ts",
-      "sourceLine": 168,
+      "sourceLine": 169,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/v2/stat",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.ts",
-      "sourceLine": 184,
+      "sourceLine": 185,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/lastModifiedTime",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.ts",
-      "sourceLine": 216,
+      "sourceLine": 217,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/list",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.ts",
-      "sourceLine": 233,
+      "sourceLine": 234,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/RemoveFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.ts",
-      "sourceLine": 269,
+      "sourceLine": 266,
       "scope": "app-composition"
     },
     {

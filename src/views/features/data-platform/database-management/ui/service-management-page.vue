@@ -16,7 +16,7 @@ import {useRoute} from 'vue-router'
 import {buildDataViewKey, isDataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
 import {PageTool} from '@spark-appworks/spark-project-model'
-import {RendererSection, SparkPageRenderer, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
+import {capturePageRoute, RendererSection, SparkPageRenderer, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {LowcodeDatabaseServer, DATABASE_SERVER_MODEL, DATABASE_SERVER_REGISTER_TABLE} from '@/platform-adapters/resources/database/server/resource'
 import {DATABASE_SERVER_EDIT_FORM_FIELDS, DATABASE_SERVER_FILTER_TYPE_OPTIONS, DATABASE_SERVER_LIST_FIELDS,
   DATABASE_SERVER_REGISTER_FORM_FIELDS} from '@/platform-adapters/resources/database/server/catalog-metadata'
@@ -57,10 +57,7 @@ const listError = computed(() => {revision.value; return view.value?.loadingErro
 const editing = computed(() => {revision.value; const v = view.value; return v ? databaseServerEditing(v, edit.value) : undefined})
 const directoryLocked = () => busy.value || !!editing.value || deleteOpen.value || !view.value
 const runtime = computed(() => ready.value ? session.runtime : undefined)
-const routeSnapshot = computed(() => {
-  const {path, fullPath, name, params, query, hash} = route
-  return {path, fullPath, name: name ?? null, params, query, hash}
-})
+const routeSnapshot = computed(() => capturePageRoute(route))
 const host = computed(() => {
   const current = runtime.value
   if (!current) return undefined

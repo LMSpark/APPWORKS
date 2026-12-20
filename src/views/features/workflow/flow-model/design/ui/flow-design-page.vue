@@ -14,7 +14,7 @@ AI用途：定位流程设计工具的宿主、设计视图与保存入口。
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import {useRoute} from 'vue-router'
-import {PAGE_RUNTIME, RendererSection, SparkPageRenderer, useSparkComponent, type GraphSelection} from '@spark-appworks/spark-component'
+import {capturePageRoute, PAGE_RUNTIME, RendererSection, SparkPageRenderer, useSparkComponent, type GraphSelection} from '@spark-appworks/spark-component'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {
   FLOW_DESIGN_SCENARIO_ID, FLOW_RELATION_EDGE_MARKERS, addFlowDesignEdge,
@@ -95,10 +95,7 @@ const edgeHighlightId = computed(() => graphSelection.value?.kind === 'edge' ? g
 let generation = 0
 let active = true
 const runtime = computed(() => ready.value && prepared.value ? sparkConsume(PAGE_RUNTIME) : undefined)
-const routeSnapshot = computed(() => {
-  const {path, fullPath, name, params, query, hash} = route
-  return {path, fullPath, name: name ?? null, params, query, hash}
-})
+const routeSnapshot = computed(() => capturePageRoute(route))
 const graphDisabled = computed(() => saving.value || loading.value || acting.value || unconfirmed.value
   || readbackPending.value || loadedTarget.value !== flowModelId.value)
 

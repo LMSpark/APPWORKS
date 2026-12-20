@@ -39,3 +39,20 @@ describe('flow design graph projection', () => {
     expect(layout.nodePositions['N2']).toBeDefined()
   })
 })
+
+it('does not join points across a broken path or interpret null coordinates as zero', () => {
+  const nodeView = mockView([{rowid:'A'}, {rowid:'B'}])
+  const edgeView = mockView([{rowid:'E', UpNodeID:'A', NextNodeID:'B'}])
+  const documentText = JSON.stringify({nodes:[{id:'A', x:null, y:2}],
+    edges:[{id:'E', pointsList:[{x:1,y:2},{x:'invalid',y:2},{x:3,y:4}]}]})
+  const layout = buildFlowDesignGraphLayout({nodeView, edgeView, documentText})
+  expect(layout.edgePaths).toEqual({})
+  expect(layout.nodePositions['A']).toEqual({x:120, y:80})
+})
+
+it('rejects non-finite session paths before persistence', () => {
+  const nodeView = mockView([{rowid:'A'}, {rowid:'B'}])
+  const edgeView = mockView([{rowid:'E', UpNodeID:'A', NextNodeID:'B'}])
+  const layoutOverride = {edgePaths:{E:[{x:1,y:2},{x:NaN,y:4}]}}
+  expect(() => buildFlowDesignGraphLayout({nodeView,edgeView,documentText:'',layoutOverride})).toThrow(/折线|坐标/)
+})

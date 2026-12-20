@@ -32,7 +32,9 @@
 | --- | --- | --- | --- | --- |
 | [03-04-04-02-01](#03-04-04-02-01) 读取声明 | 有 Schema 规范化和路径解析入口。[schema-standardize.ts 94](../../packages/spark-json-document/src/schema/schema-standardize.ts#L94)、[spark-json-document/index.ts 101](../../packages/spark-json-document/src/index.ts#L101) | 验证复用 | 已核[同标识换版及引用隔离](#验收标准)，外部定义须显式提供 | 固定定义来源和版本，在缺引用与冲突引用时向设计人返回路径 |
 | [03-04-04-02-02](#03-04-04-02-02) 校验业务值 | 校验器编译约束，AI 业务任务实际校验输入。[schema-validator.ts 197](../../packages/spark-json-document/src/schema/schema-validator.ts#L197)、[business-task.ts 183](../../packages/spark-ai/src/agent/business/business-task.ts#L183) | 验证复用 | 已核[嵌套字段与配置装载](#验收标准)，生产交付待验 | 以正式候选复验发布后独立装载及原字段值 |
-| [03-04-04-02-03](#03-04-04-02-03) 兼容与往返 | 有解析、树构建和业务文档入口。[spark-json-document/index.ts 58](../../packages/spark-json-document/src/index.ts#L58)、[spark-json-document/index.ts 151](../../packages/spark-json-document/src/index.ts#L151)、[json-data-page.vue 32](../../src/views/features/data-platform/semi-structured/json-data/ui/json-data-page.vue#L32) | 补齐功能 | 已核[旧值保留与独立重开](#验收标准)，正式版本清单待验 | 由发布人逐版核对实际文档、兼容范围及不兼容字段 |
+| [03-04-04-02-03](#03-04-04-02-03) 兼容与往返 | 有解析、树构建和业务文档入口。[spark-json-document/index.ts 58](../../packages/spark-json-document/src/index.ts#L58)、[spark-json-document/index.ts 151](../../packages/spark-json-document/src/index.ts#L151)、[json-data-page.vue 29](../../src/views/features/data-platform/semi-structured/json-data/ui/json-data-page.vue#L29) | 补齐功能 | 已核[旧值保留与独立重开](#验收标准)，正式版本清单待验 | 由发布人逐版核对实际文档、兼容范围及不兼容字段 |
+
+2026-12-20 [第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)（03-04-04-02-03）。两类流程图都通过原 JSON 值解析器，重复成员等损坏原文不能成为新布局。审批兼容旧字符串封装只在流程包解释。
 
 ## 验收标准
 

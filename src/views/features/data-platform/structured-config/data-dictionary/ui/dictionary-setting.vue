@@ -16,7 +16,7 @@ import {computed} from 'vue'
 import {useRoute} from 'vue-router'
 import { DictionarySchema } from '@/platform-adapters/resources/structured-config/dictionary/workspace-contract'
 import {buildDataViewKey} from '@spark-appworks/spark-data'
-import {SparkPageRenderer} from '@spark-appworks/spark-component'
+import {capturePageRoute, SparkPageRenderer} from '@spark-appworks/spark-component'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {useDictionaryWorkspace} from '../model/use-dictionary-workspace'
 import rule from './definition-tool/rule.json?raw'
@@ -26,10 +26,7 @@ import style from './definition-tool/style.css?raw'
 const props = defineProps<{dictionaryId: string; create?: boolean; applicationScenarioId?: string}>()
 const emit = defineEmits<{pending: [value: boolean]; saved: []; cancelled: []}>()
 const route = useRoute()
-const routeSnapshot = computed(() => {
-  const {path, fullPath, name, params, query, hash} = route
-  return {path, fullPath, name: name ?? null, params, query, hash}
-})
+const routeSnapshot = computed(() => capturePageRoute(route))
 const tool = PageTool.fromBundledFiles('dictionary-setting', {rule, script, style})
 
 const {workspace, runtime, loading, busy, error, revision, uncertain, run, discard, bindScriptHost} = useDictionaryWorkspace({

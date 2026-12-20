@@ -22,6 +22,7 @@ import {parseApplicationPathScope} from '@/platform-adapters/application-access/
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {isDataRow, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import {
+  capturePageRoute,
   RendererSection,
   SparkPageRenderer,
   SparkComponentRenderer,
@@ -56,10 +57,7 @@ const {activeTab, selectTab, viewKey, session, ready, loading, error, loadCurren
   return PageTool.fromBundledFiles(pageId, {rule: JSON.stringify(rules), script, style})
 }, props.mobile)
 const runtime = computed(() => ready.value ? session.runtime : undefined)
-const routeSnapshot = computed(() => {
-  const {path, fullPath, name, params, query, hash} = route
-  return {path, fullPath, name: name ?? null, params, query, hash}
-})
+const routeSnapshot = computed(() => capturePageRoute(route))
 const host = computed(() => {
   const current = runtime.value
   if (!current) return undefined

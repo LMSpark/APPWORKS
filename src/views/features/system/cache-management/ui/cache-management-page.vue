@@ -20,7 +20,7 @@ import {useRoute} from 'vue-router'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {NativePageRuntimeSession, useSystemPageDirtySource} from '@spark-appworks/spark-app'
 import {buildDataViewKey,isDataRow,type DataSet,type DataRow,type DataView} from '@spark-appworks/spark-data'
-import {PAGE_RUNTIME,RendererSection,SparkPageRenderer,RendererButton,useSparkComponent,type DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
+import {capturePageRoute, PAGE_RUNTIME,RendererSection,SparkPageRenderer,RendererButton,useSparkComponent,type DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
 import {parseApplicationPathScope} from '@/platform-adapters/application-access/application-scope'
 import CacheDeleteConfirmation from './cache-delete-confirmation.vue'
@@ -43,10 +43,7 @@ let ds:DataSet|undefined,stop:(()=>void)|undefined,generation=0,epoch=0,active=t
 const pending=computed(()=>{revision.value;const view=ds?.getView('CacheDeleteRequest');return !!view&&(view.hasUnconfirmedSave||view.hasEditingChanges()||view.dirtyTracking.hasPendingChanges())})
 useSystemPageDirtySource({get isDirty(){return busy.value||pending.value||!!session.value}})
 const runtime=computed(()=>ready.value?runtimeSession.runtime:undefined)
-const routeSnapshot=computed(()=>{
- const {path,fullPath,name,params,query,hash}=route
- return {path,fullPath,name:name??null,params,query,hash}
-})
+const routeSnapshot = computed(() => capturePageRoute(route))
 const host=computed(()=>{
  const current=runtime.value
  if(!current)return undefined

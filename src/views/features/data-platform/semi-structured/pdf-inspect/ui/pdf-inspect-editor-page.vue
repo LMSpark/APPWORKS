@@ -15,7 +15,7 @@ import {onBeforeRouteLeave, onBeforeRouteUpdate, useRoute} from 'vue-router'
 import {type DataSet} from '@spark-appworks/spark-data'
 import {NativePageRuntimeSession, useSystemPageDirtySource} from '@spark-appworks/spark-app'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
-import {RendererSection, SparkPageRenderer} from '@spark-appworks/spark-component'
+import {capturePageRoute, RendererSection, SparkPageRenderer} from '@spark-appworks/spark-component'
 import {LowcodePdfInspect} from '@/platform-adapters/resources/semi-structured/pdf-inspect/resource'
 import {settleSemiStructuredSave} from '@/platform-adapters/resources/semi-structured/save-receipt'
 import {validatePdfRuleConfig} from '@/platform-adapters/resources/semi-structured/pdf-inspect/rule-config'
@@ -30,10 +30,7 @@ const projectId = computed(() => resolveExecutionProjectId(route.path))
 const scenarioId = computed(() => typeof route.meta['blueprintScenarioId'] === 'string' ? route.meta['blueprintScenarioId'] : '')
 const ruleId = computed(() => typeof route.query['ruleId'] === 'string' ? route.query['ruleId'] : '')
 const session = new NativePageRuntimeSession()
-const routeSnapshot=computed(()=>{
-  const {path,fullPath,name,params,query,hash}=route
-  return {path,fullPath,name:name??null,params,query,hash}
-})
+const routeSnapshot = computed(() => capturePageRoute(route))
 const runtime=shallowRef<PageRuntime>()
 const host=shallowRef<ReturnType<typeof makeHost>>()
 const dataSet = shallowRef<DataSet>(), loading = ref(false), ready = ref(false), busy = ref(false), error = ref(''), pendingInput = ref(false), revision = ref(0)

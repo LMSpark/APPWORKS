@@ -14,7 +14,7 @@ import {
   type PageToolPublicationFileName,
 } from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {formatFileSnapshotName} from '@/platform-adapters/api/design/lowcode-file-identity'
+import {formatFileSnapshotName} from '@spark-appworks/spark-files'
 import {sha256} from '@/platform-adapters/sha256-shared'
 
 /** 一项发布步骤处于等待核验或已经确认的状态。 */

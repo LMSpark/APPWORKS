@@ -11,6 +11,7 @@ AI用途：追踪运行图到步骤明细的只读入口。
 </template>
 
 <script setup lang="ts">
+import {capturePageRoute} from '@spark-appworks/spark-component'
 import {computed} from 'vue'
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
 import {useRoute, useRouter} from 'vue-router'
@@ -47,10 +48,7 @@ import {useFlowDetailSummary, useFlowRunDetailPage} from './use-flow-run-detail-
 const scenarioId = FLOW_MONITOR_SCENARIO_ID
 const route = useRoute()
 const router = useRouter()
-const routeSnapshot = computed(() => {
-  const {path, fullPath, name, params, query, hash} = route
-  return {path, fullPath, name: name ?? null, params, query, hash}
-})
+const routeSnapshot = computed(() => capturePageRoute(route))
 const {sparkConsume} = useSparkComponent({type: 'flow-run-detail-page'})
 const pageService = consumeRequiredPageService(sparkConsume, 'flow-run-detail-page')
 const routeQuery = computed(() => readFlowRuntimeRouteQuery(route.query))

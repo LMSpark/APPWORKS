@@ -9,7 +9,7 @@ AI用途：通过原编码键打开设计，返回时刷新对应目录。
     :status="loading ? '正在读取编码目录…' : ''" :error="error">
     <template v-if="ready" #header-actions>
       <RendererButton label="新增编码" button-type="primary" icon="Plus" :disabled="catalogLocked || !selectedApplication" @click="createCode" />
-      <RendererButton label="方案设计" icon="Edit" :disabled="catalogLocked || !selected" @click="openEditor" />
+      <RendererButton label="方案设计" icon="Edit" :disabled="catalogLocked || !selectedApplication || !selected" @click="openEditor" />
       <RendererButton label="刷新" icon="Refresh" :disabled="catalogLocked" @click="refreshCatalog" />
     </template>
     <template v-if="ready">
@@ -60,23 +60,24 @@ const session = new NativePageRuntimeSession({
 const view = shallowRef<DataView>(), loading = ref(false), ready = ref(false), error = ref(''), revision = ref(0)
 let unsubscribe: (() => void) | undefined, generation = 0, active = true
 const catalogLocked = computed(() => loading.value || !!designTarget.value)
-const selected = computed(() => {
+const selectionState = computed(() => {
   revision.value
-  const values = view.value?.getSelectedValues() ?? []
-  return values.length === 1 && typeof values[0] === 'string' ? values[0] : ''
+  return SparkComponent.readCatalogSelection(view.value, '当前查询无法读取所选编码身份')
 })
+const selected = computed(() => selectionState.value.id)
 const scenarioId = computed(() => typeof route.meta['blueprintScenarioId'] === 'string' ? route.meta['blueprintScenarioId'] : '')
 const catalogKey = computed(() => buildDataViewKey(LowcodeDataCode.catalogMetaName, 'default', scenarioId.value))
 const appsKey = computed(() => buildDataViewKey('Base_AppSystemList', 'default', scenarioId.value))
-const selectedApplication = computed(() => {
+const applicationSelection = computed(() => {
   revision.value
-  const values = session.runtime?.getDataSet(scenarioId.value)?.getView('Base_AppSystemList')?.getSelectedValues() ?? []
-  return values.length === 1 && typeof values[0] === 'string' ? values[0] : ''
+  const apps = session.runtime?.getDataSet(scenarioId.value)?.getView('Base_AppSystemList')
+  return SparkComponent.readCatalogSelection(apps, '当前查询无法读取所选应用身份')
 })
+const selectedApplication = computed(() => applicationSelection.value.id)
 const queryError = computed(() => {
   revision.value
   const apps = session.runtime?.getDataSet(scenarioId.value)?.getView('Base_AppSystemList')
-  return view.value?.loadingError?.message ?? apps?.loadingError?.message ?? ''
+  return view.value?.loadingError?.message ?? apps?.loadingError?.message ?? (applicationSelection.value.error || selectionState.value.error)
 })
 function applicationLabel(value: unknown): string {
   revision.value

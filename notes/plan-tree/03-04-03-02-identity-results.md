@@ -34,6 +34,8 @@
 | [03-04-03-02-02](#03-04-03-02-02) 缺值与类型 | 基础类型守卫可用，运行输入检查属性是否存在。[spark-utils/index.ts 15](../../packages/spark-utils/src/index.ts#L15)、[runtime-page.ts 414](../../packages/spark-project-model/src/page/runtime-page.ts#L414) | 验证复用 | 已核命名视图及请求载荷，实服回读待验 | 以[节点实参对照](#验收标准)核服务接收与回读，区分缺失、空、零和 false |
 | [03-04-03-02-03](#03-04-03-02-03) 分项结果 | 数据包记录分项结果，动作端核保存回执。[dataset-save-journal-delegate.ts 276](../../packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts#L276)、[action-data.ts 905](../../packages/spark-component/src/page/actions/action-data.ts#L905) | 验证复用 | 数据包保留分项，页面已核[成功回执一致性](#验收标准)，实服待验 | 让数据包和页面分别处理失败、部分完成、未知和回读失败，核同一原次 |
 
+2026-12-20 [第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)（03-04-03-02-02）。统一冻结已归调用者所有的数据，使用显式栈和对象去重。验证循环引用、浅冻结父对象、符号属性、访问器和深层输入。
+
 ## 验收标准
 
 2026-12-19 第 1221 批（03-04-03-02-03，本地）。第 619、620 批已核分项与汇总，本批补分项产生前的[公共响应解包](../../packages/spark-utils/src/http/ajax-result.ts#L54)。状态码溢出不再被当作明确拒绝。保留原有协议错误码 0、有限拒绝码、原始传输错误选项和成功载荷中的 false、0、null。[包内](../../packages/spark-utils/src/tests/http-client-base.test.ts#L80)核正常响应和错误响应体。[两类注册](../../src/platform-adapters/api/platform/resources/auth/tests/platform-auth-resource.test.ts#L221)再次保存不重发。[逻辑视图](../../tests/runtime/page/structured-config/design-clients.test.ts#L416)再保存只重读原对象，内容相同仍待原提交终态。未以模拟回执证明服务端执行。

@@ -14,7 +14,7 @@ AI用途：迁移参考仓 FileDataManager/FileManager 时，核对文件区、�
 import {computed, ref} from 'vue'
 import {onBeforeRouteLeave, onBeforeRouteUpdate, useRoute} from 'vue-router'
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
-import {RendererSection, SparkPageRenderer, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
+import {capturePageRoute, RendererSection, SparkPageRenderer, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {settleSemiStructuredSave} from '@/platform-adapters/resources/semi-structured/save-receipt'
 import {useSystemPageDirtySource} from '@spark-appworks/spark-app'
@@ -26,10 +26,7 @@ import style from './style.css?raw'
 const {sparkConsume} = useSparkComponent({type: 'file-manager-page'})
 const pageService = consumeRequiredPageService(sparkConsume, 'file-manager-page')
 const route = useRoute()
-const routeSnapshot = computed(() => {
-  const {path,fullPath,name,params,query,hash}=route
-  return {path,fullPath,name:name??null,params,query,hash}
-})
+const routeSnapshot = computed(() => capturePageRoute(route))
 const navigationId='EDF7DE3E5723E127F98B2A119BE81BF9'
 const tool = PageTool.fromBundledFiles(navigationId, {rule, script, style})
 const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePageRuntime({

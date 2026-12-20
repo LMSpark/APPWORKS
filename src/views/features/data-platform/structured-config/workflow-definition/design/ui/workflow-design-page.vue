@@ -77,7 +77,7 @@ import {validateJson} from '@/views/features/data-platform/json-text-shared'
 import * as SparkComponent from '@spark-appworks/spark-component'
 import {LowcodeWorkflowDefinition} from '@/platform-adapters/resources/structured-config/workflow-definition/resource'
 import {WORKFLOW_LAYOUT_TABLE} from '@/platform-adapters/resources/structured-config/workflow-definition/layout/layout-resource'
-import {WorkflowLayoutDocument} from '@/platform-adapters/resources/structured-config/workflow-definition/layout/layout-document'
+import {WorkflowLayoutDocument} from '@spark-appworks/spark-process'
 import {WorkflowConnectors} from '@/platform-adapters/resources/structured-config/workflow-definition/connectors'
 import {workflowBoundaryState,WorkflowBoundaryCompletion} from '@/platform-adapters/resources/structured-config/workflow-definition/boundaries'
 import WorkflowExecutionPanel from './workflow-execution-panel.vue'
@@ -238,8 +238,7 @@ function writeLayout(nodes:ReadonlyArray<Readonly<{id:string|number;x:number;y:n
  if(nodes.some(node=>!layoutEditableKeys.value.includes(node.id))||edges.some(edge=>!edgeView.rows.some(row=>edgeView.getPkKey(row)===edge.id)))throw new Error('布局修改对象不属于当前工作流')
  const id=target.getPkKey(row);if(id===undefined)throw new Error('布局身份缺失')
  const originalContent=target.getEditingRow(id)?.['content']??row['content'];if(typeof originalContent!=='string')throw new Error('布局正文不是文本')
- let content=originalContent
- for(const [index,node] of nodes.entries())content=WorkflowLayoutDocument.move(content,{...node,edges:index===0?edges:[]})
+ const content=WorkflowLayoutDocument.arrange(originalContent,{nodes,edges})
  target.updateEditingValue(id,'content',content);revision.value++
 }
 function moveLayout(event:SparkComponent.GraphNodeMove):void{try{writeLayout([event],event.edges);error.value=''}catch(cause){error.value=cause instanceof Error?cause.message:String(cause)}}

@@ -26,6 +26,8 @@ export default defineConfig({
       // --- spark-json-document（JSON Schema / 文档树 SSOT；依赖 spark-utils）---
       '@spark-appworks/spark-json-document/schema': resolve(root, './packages/spark-json-document/src/schema/index.ts'),
       '@spark-appworks/spark-json-document/tree': resolve(root, './packages/spark-json-document/src/tree/index.ts'),
+      '@spark-appworks/spark-files': resolve(root, './packages/spark-files/src/index.ts'),
+      '@spark-appworks/spark-process': resolve(root, './packages/spark-process/src/index.ts'),
       '@spark-appworks/spark-json-document': resolve(root, './packages/spark-json-document/src/index.ts'),
       '@spark-appworks/spark-component/runtime': resolve(root, './packages/spark-component/src/runtime/index.ts'),
       '@spark-appworks/spark-component': resolve(root, './packages/spark-component/src/index.ts'),

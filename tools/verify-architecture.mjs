@@ -19,6 +19,8 @@ import {
 } from './verifier-common.mjs'
 
 const frameworkFreePackages = new Set([
+  '@spark-appworks/spark-files',
+  '@spark-appworks/spark-process',
   '@spark-appworks/spark-utils',
   '@spark-appworks/spark-data',
   '@spark-appworks/spark-project-model',

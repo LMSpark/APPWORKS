@@ -32,7 +32,9 @@
 | --- | --- | --- | --- | --- |
 | [03-06-08-02-01](#03-06-08-02-01) 定义适用规则 | 已有编码设计保存与引用选择。[design-ops.ts 212](../../src/platform-adapters/resources/structured-config/data-code/design-ops.ts#L212)、[reference-ops.ts 147](../../src/platform-adapters/resources/structured-config/data-code/reference-ops.ts#L147) | 验证复用 | 适用范围、分段、初始化及规则版本要同验 | 按应用和对象查使用规则，历史编号仍指向原版 |
 | [03-06-08-02-02](#03-06-08-02-02) 模拟与正式分配 | 正式请求能派发并阻止重领，原次核验分支明确拒绝。[assignment-resource.ts 68](../../src/platform-adapters/api/platform/resources/structured-config/data-code/assignment-resource.ts#L68)、[assignment-resource.ts 79](../../src/platform-adapters/api/platform/resources/structured-config/data-code/assignment-resource.ts#L79)、[assignment-resource.ts 96](../../src/platform-adapters/api/platform/resources/structured-config/data-code/assignment-resource.ts#L96) | 解除限制 | 缺按原分配请求查结果的已确认服务合同 | 先明确分配凭据和查询职责，模拟丢回执只查原次，预览不得占号 |
-| [03-06-08-02-03](#03-06-08-02-03) 关联与退役 | 有未结日志与存储引用，流程创建仍被建行次序阻断。[design-ops.ts 221](../../src/platform-adapters/resources/structured-config/data-code/design-ops.ts#L221)、[reference-ops.ts 147](../../src/platform-adapters/resources/structured-config/data-code/reference-ops.ts#L147)、[workflow-definition-page.vue 124](../../src/views/features/data-platform/structured-config/workflow-definition/ui/workflow-definition-page.vue#L124) | 核定合同 | 对象先建还是先领号及失败补偿需正式裁决 | 编号方和工作流方先定建行、取号、回写及退役条件，再核并发引用和已领未用 |
+| [03-06-08-02-03](#03-06-08-02-03) 关联与退役 | 有未结日志与存储引用，流程创建仍被建行次序阻断。[design-ops.ts 221](../../src/platform-adapters/resources/structured-config/data-code/design-ops.ts#L221)、[reference-ops.ts 147](../../src/platform-adapters/resources/structured-config/data-code/reference-ops.ts#L147)、[workflow-definition-page.vue 123](../../src/views/features/data-platform/structured-config/workflow-definition/ui/workflow-definition-page.vue#L123) | 核定合同 | 对象先建还是先领号及失败补偿需正式裁决 | 编号方和工作流方先定建行、取号、回写及退役条件，再核并发引用和已领未用 |
+
+2026-12-20 [第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)（03-06-08-02-01）。编码目录分别核选中的应用与编码身份。读取失败保留禁用和提示，重选后重新读取。模拟编号与正式领号的分配责任不变。
 
 ## 验收标准
 

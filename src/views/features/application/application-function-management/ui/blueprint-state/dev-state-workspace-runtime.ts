@@ -14,7 +14,7 @@ import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/resour
 import { LowcodeDictionary } from '@/platform-adapters/resources/structured-config/dictionary/resource'
 import { assembleLowcodeRuntimeScenario, loadLowcodeRuntimeScenario } from '@/platform-adapters/data-space/runtime'
 import { readRepositoryScenarioText } from '@/platform-adapters/resources/repository/scenarios/resource'
-import { formatFileSnapshotName } from '@/platform-adapters/resources/repository/file-snapshot-name'
+import { formatFileSnapshotName } from '@spark-appworks/spark-files'
 import { readSingleViewSaveReceipt, RequestState } from '@spark-appworks/spark-data'
 import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import {BLUEPRINT_DATA_SPACE_CATALOG_KEY} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'

@@ -96,7 +96,7 @@ export { SANDBOX_BLOCKED_KEYS, createSafeProxy } from './sandbox'
 
 // ==================== 克隆工具 ====================
 
-export { deepClone } from './clone'
+export { deepClone, freezeOwnData } from './clone'
 
 
 // ==================== 快照历史 ====================

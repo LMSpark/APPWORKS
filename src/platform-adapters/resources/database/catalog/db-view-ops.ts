@@ -4,6 +4,7 @@
  * 边界：编辑使用原目录视图，已确认但回读失败时保留正式键，不重复提交。
  * AI用途：区分当前服务器、数据库草稿、原保存回执和目录回读状态。
  */
+import {DataViewSelectionValue} from '@spark-appworks/spark-data'
 import {RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {confirmCatalogCreation, readSavedCatalogRow} from './catalog-save'
 import {
@@ -11,7 +12,6 @@ import {
   DATABASE_CATALOG_DB_MODEL,
 } from './table-view'
 import {DATABASE_SERVER_MODEL} from '../server/resource'
-import {singleSelectedStringId} from '../database-shared'
 
 const createFields = ['serverId', 'Name', 'Type', 'ServerName', 'SchemaName', 'Remark'] as const
 const existingEditFields = ['Name', 'SchemaName', 'Remark'] as const
@@ -60,7 +60,7 @@ export function requireDatabaseCatalogServerView(dataSet: DataSet): DataView {
 }
 
 export function databaseCatalogServerSelectedId(view: DataView): string {
-  return singleSelectedStringId(view)
+  return DataViewSelectionValue.singleString(view)
 }
 
 export function databaseCatalogDbEditing(view: DataView, edit: DatabaseCatalogDbEditState | undefined): DatabaseCatalogDbEditingUi | undefined {
@@ -339,7 +339,7 @@ export function databaseCatalogSyncCommandInput(dataSet: DataSet, dbView?: DataV
       : undefined
     const serverId = selectedRow?.['serverId']
     if (typeof serverId === 'string' && serverId.trim()) inputRow['serverId'] = serverId.trim()
-    const dbId = singleSelectedStringId(dbView)
+    const dbId = DataViewSelectionValue.singleString(dbView)
     if (dbId) inputRow['dbId'] = dbId
   }
 }

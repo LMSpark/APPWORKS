@@ -27,7 +27,7 @@
 
 ### 现状与建设计划
 
-专题页面与宿主适配承担领域规则，[spark-data](00-appworks-plan.md#package-spark-data)提供数据执行基础。先核文件版本和业务关联的独立凭据。需求材料优先补上传与核验合同，再交工作台和 AI 接收引用。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
+[spark-files](00-appworks-plan.md#package-spark-files)核原件、字节回执与快照名。专题页面与宿主适配承担领域规则，[spark-data](00-appworks-plan.md#package-spark-data)提供数据执行基础。先核文件版本和业务关联的独立凭据。需求材料优先补上传与核验合同，再交工作台和 AI 接收引用。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
 
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |
@@ -35,6 +35,8 @@
 | [03-06-09-02-02](#03-06-09-02-02) 上传与登记 | 二进制上传和字节核验已有消费者，需求附件入口仍拒绝。[lowcode-design-file-upload.ts 125](../../src/platform-adapters/api/design/lowcode-design-file-upload.ts#L125)、[file-data-resource.ts 132](../../src/platform-adapters/resources/semi-structured/file-data/file-data-resource.ts#L132)、[project-planning-attachments.ts 40](../../src/services/project-planning/project-planning-attachments.ts#L40) | 解除限制 | 其他文件的成功不能替代需求附件的登记和补偿 | 文件方确认写前镜像、登记凭据和恢复流程后，工作台验原件与项目的双向引用 |
 | [03-06-09-02-03](#03-06-09-02-03) 关联与解除 | 写入带基线且有原次核验入口。[file-resource-adapter.ts 586](../../packages/spark-data/src/query/file-resource-adapter.ts#L586)、[file-resource-adapter.ts 793](../../packages/spark-data/src/query/file-resource-adapter.ts#L793) | 核定合同 | 文件已写、对象关联失败及解除后原件保留须分别定义 | 由文件方和业务方各查原键，已确认上传只补办明确未完成的关联 |
 | [03-06-09-02-04](#03-06-09-02-04) 只读消费 | 正式目标有只读快照和文本读取入口。[file-resource-adapter.ts 375](../../packages/spark-data/src/query/file-resource-adapter.ts#L375)、[document-resource.ts 81](../../src/platform-adapters/resources/semi-structured/json-data/document-resource.ts#L81) | 验证复用 | 只读重开须证实没有新增引用、上传或隐式覆盖 | 核同一原版连续打开两次，再撤权重开，检查访问结果与写入次数 |
+
+2026-12-20 [第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)（03-06-09-02-02）。独立建立 spark-files，统一单文件上传、原回执核验、快照名与版本清单。三个上传命令继续使用原 DataView，十个版本调用点直接消费包。
 
 ## 验收标准
 

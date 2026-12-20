@@ -7,7 +7,7 @@
 | 目录 | 放什么 | 不放什么 |
 |---|---|---|
 | `src/` | 宿主应用：入口、壳、平台适配、业务页、跨域应用服务 | 通用运行时能力（沉到 `packages/`） |
-| `packages/` | 8 个 workspace 包，按包合同对外只经 `exports` | 宿主业务、平台会话 |
+| `packages/` | 10 个 workspace 包，按包合同对外只经 `exports` | 宿主业务、平台会话 |
 | `backend-api-contracts/` | 后端端点、消费与行为的 wire 合同 | 前端实现 |
 | `config/` | 导航登记、系统场景、页面配置、Schema、Agent 工作流、场景历史快照 | 代码 |
 | `generated/` | 生成脚本产出的 ClassModel 运行时真源，不手改 | 手写内容 |

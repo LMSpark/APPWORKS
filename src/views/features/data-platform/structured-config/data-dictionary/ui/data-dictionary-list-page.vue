@@ -23,6 +23,7 @@ AI用途：恢复专题目录时复用正式数据空间和标准组件，分别
 </template>
 
 <script setup lang="ts">
+import {capturePageRoute} from '@spark-appworks/spark-component'
 import {computed, onBeforeUnmount, ref, shallowRef, toRaw, watch} from 'vue'
 import {useRoute} from 'vue-router'
 import {NativePageRuntimeSession, useSystemPageDirtySource} from '@spark-appworks/spark-app'
@@ -50,11 +51,11 @@ const dataWorkspace = ref<{releaseClean(): void; readonly isDirty: boolean}>()
 const workspaceDirty = computed(() => editorPending.value || dataWorkspace.value?.isDirty === true)
 const workspaceKind = ref<'design' | 'data'>('design')
 let unsubscribe: (() => void) | undefined, generation = 0, active = true
-const selected = computed(() => {
+const selectionState = computed(() => {
   revision.value
-  const values = view.value?.getSelectedValues() ?? []
-  return values.length === 1 && typeof values[0] === 'string' ? values[0] : ''
+  return SparkComponent.readCatalogSelection(view.value, '当前查询无法读取所选字典身份')
 })
+const selected = computed(() => selectionState.value.id)
 const scenarioId = computed(() => typeof route.meta['blueprintScenarioId'] === 'string' ? route.meta['blueprintScenarioId'] : '')
 const hasUnresolvedCreator = computed(() => {
   revision.value
@@ -70,10 +71,7 @@ const hasUnresolvedCreator = computed(() => {
 function hasWorkspaceDirty(): boolean {return editorPending.value || dataWorkspace.value?.isDirty === true}
 useSystemPageDirtySource({get isDirty() {return hasWorkspaceDirty()}})
 const runtime = computed(() => ready.value ? session.runtime : undefined)
-const routeSnapshot = computed(() => {
-  const {path, fullPath, name, params, query, hash} = route
-  return {path, fullPath, name: name ?? null, params, query, hash}
-})
+const routeSnapshot = computed(() => capturePageRoute(route))
 const host = computed(() => {
   const current = runtime.value
   if (!current) return undefined
@@ -83,7 +81,7 @@ const host = computed(() => {
   return {runtime: current, assertCurrent, async invoke(command: string, input: unknown) {
     assertCurrent()
     if (command === 'dictionary.catalog.connect') return {
-      state: () => ({error: error.value, locked: workspaceDirty.value, selected: !!selected.value,
+      state: () => ({error: error.value || selectionState.value.error, locked: workspaceDirty.value, selected: !!selected.value,
         unresolvedCreator: hasUnresolvedCreator.value}),
     }
     if (hasWorkspaceDirty()) return undefined

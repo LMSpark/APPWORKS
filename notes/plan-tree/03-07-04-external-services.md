@@ -27,7 +27,7 @@
 
 第 1086 批（参数保存，本地验证）。[另一个实例的同名视图](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L105)不能承接已确认保存的关联回读。原提交保留确认，提示回读失败，不向新实例派发查询。
 
-第 991 批（03-07-04-01）。[输出内容](../../src/views/features/integration/api-management/ui/interface-list/rule.json#L129)明确区分[采用上次结果与重新设置输出](../../src/views/features/integration/api-management/ui/api-interface-list-page.vue#L173)。前者只消费当前仍有效的原调用回执，失效时不自动调用。后者先确认原目标、输入范围与副作用，确认后才会再次执行接口，可能产生业务变更。两者均核原查询、个人字段权限、公共参数引用和本次输入。单次调用结果未证明输出全集，[样本缺少已有字段](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L129)时保留原定义和已确认结果，整组停止，不按缺项推导删除。
+第 991 批（03-07-04-01）。[输出内容](../../src/views/features/integration/api-management/ui/interface-list/rule.json#L129)明确区分[采用上次结果与重新设置输出](../../src/views/features/integration/api-management/ui/api-interface-list-page.vue#L171)。前者只消费当前仍有效的原调用回执，失效时不自动调用。后者先确认原目标、输入范围与副作用，确认后才会再次执行接口，可能产生业务变更。两者均核原查询、个人字段权限、公共参数引用和本次输入。单次调用结果未证明输出全集，[样本缺少已有字段](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L129)时保留原定义和已确认结果，整组停止，不按缺项推导删除。
 
 [缺项对照](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L880)覆盖空对象、全部换名及缺项伴随新增和改型。[复用与重采样](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L902)核原命令仍在、无重复派发、输入变化禁用复用，明确重采样才产生第二次执行。仅夹具验证。正式删除待服务方提供样本完整性、原输出版本及引用裁决合同，恢复后按用户显式选定范围和原键核本人许可、分项回执、独立重开及实际消费者。
 
@@ -43,7 +43,7 @@
 
 [命名视图](../../tests/runtime/page/api-provider/api-model-rules.test.ts#L201)覆盖两个场景、原键替换、路径变化、读取后出现重名、旧名或新名已有模型、缺宿主及等待期间切域。[其他提供方同名](../../tests/runtime/page/api-provider/api-model-rules.test.ts#L232)允许修改并按原键独立重开。[页面保存](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L795)被公共参数拦截时保留草稿，零写入、零调用。[仅改结果过滤](../../tests/runtime/page/api-provider/api-model-rules.test.ts#L258)不查上述引用。均为本地夹具。尚缺正式别名与并发迁移裁决合同，待服务方明确适用范围，按原接口键核旧名与别名、迁移回执、独立重开及消费应用实际来源。
 
-第 987 批（03-07-04-01）。[输出重设](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L135)按原空间、接口和输出视图记录暂存是否完整。中断时保留草稿供核对，[页面](../../src/views/features/integration/api-management/ui/api-interface-list-page.vue#L179)和[模型引用预检](../../src/platform-adapters/resources/integration/api-management/model-rules.ts#L96)均阻止提交部分输出定义。[撤销输出修改](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L150)只处理本视图，若有未结算日志，要求单一原输出视图且明确未生效，交 SPARK Data 核原草稿。未知结果先核验，不撤销、不重发。
+第 987 批（03-07-04-01）。[输出重设](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L135)按原空间、接口和输出视图记录暂存是否完整。中断时保留草稿供核对，[页面](../../src/views/features/integration/api-management/ui/api-interface-list-page.vue#L177)和[模型引用预检](../../src/platform-adapters/resources/integration/api-management/model-rules.ts#L96)均阻止提交部分输出定义。[撤销输出修改](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L150)只处理本视图，若有未结算日志，要求单一原输出视图且明确未生效，交 SPARK Data 核原草稿。未知结果先核验，不撤销、不重发。
 
 [页面挂载](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L416)对照直接撤销和先经保存预检再撤销。两者均保留输入草稿，用户重新采样后一次保存两项新增。[未知结果](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L726)禁用撤销，仍按原批次回读。仅夹具验证。
 
@@ -79,7 +79,7 @@
 
 [翻页换账号](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L139)核三项查询范围及结果，原部署迟到不覆盖新账号。[同键重查、翻页和清空](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L177)均释放原实例，旧行不能重开。页面挂载夹具未覆盖真实跨企业授权、实际安装版本或渠道生效。
 
-第 978 批（03-07-04-01）。[登记命令](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L117)将最近确认的回执限定在原命令视图，复核原执行域、输入、命令键及可读结果。[页面展示](../../src/views/features/integration/api-management/ui/api-interface-list-page.vue#L137)在输入、过滤或原查询变化时隐藏旧输出，原命令行保留。[重设输出](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L127)在公共参数查询后及逐项暂存时复核同一次回执。失效即停止，已暂存的差异留给用户核对。
+第 978 批（03-07-04-01）。[登记命令](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L117)将最近确认的回执限定在原命令视图，复核原执行域、输入、命令键及可读结果。[页面展示](../../src/views/features/integration/api-management/ui/api-interface-list-page.vue#L135)在输入、过滤或原查询变化时隐藏旧输出，原命令行保留。[重设输出](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L127)在公共参数查询后及逐项暂存时复核同一次回执。失效即停止，已暂存的差异留给用户核对。
 
 [展示及再次调用](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L394)、[暂存中途变化](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L416)和[等待公共参数时变化](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L454)均由页面挂载夹具验证。没有自动保存或重发，未验实服执行。
 

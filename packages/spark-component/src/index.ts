@@ -393,3 +393,5 @@ export type {
   SparkAgentTimelineEvent,
   ToolApprovalDisplayItem,
 } from './ai/index.js'
+export {capturePageRoute} from './runtime/page-route.js'
+export {readCatalogSelection} from './components/containers/data-views/catalog-selection.js'

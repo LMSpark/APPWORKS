@@ -37,7 +37,7 @@ import {computed, ref, shallowRef, toRaw, useTemplateRef, watch} from 'vue'
 import {useRoute} from 'vue-router'
 import {buildDataViewKey, isDataRow, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {PageTool} from '@spark-appworks/spark-project-model'
-import {RendererButton, RendererDetail, RendererDialog, RendererSection, SparkPageRenderer, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
+import {capturePageRoute, RendererButton, RendererDetail, RendererDialog, RendererSection, SparkPageRenderer, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {useScopedRecordDetail} from '@/views/features/shared/runtime/use-scoped-record-detail'
 import {isAppAuthRelationId, isAppAuthTextKey} from '@/platform-adapters/resources/system/application-authorization/authorization-identity'
@@ -60,10 +60,7 @@ const detailKey = buildDataViewKey(modelName, 'byId', scenarioId)
 const resultKey = buildDataViewKey(modelName, 'bySubmittedId', scenarioId)
 const statusKey = buildDataViewKey('app_auth_status', 'default', scenarioId)
 const route = useRoute()
-const routeSnapshot = computed(() => {
-  const {path, fullPath, name, params, query, hash} = route
-  return {path, fullPath, name: name ?? null, params, query, hash}
-})
+const routeSnapshot = computed(() => capturePageRoute(route))
 const reload = createAppAuthListRefresh()
 const listScope = createAppAuthListScope()
 const host = useFeaturePageRuntime({

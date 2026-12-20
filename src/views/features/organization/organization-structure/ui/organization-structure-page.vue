@@ -21,7 +21,7 @@ AI用途：恢复组织机构目录时，核对正式导航身份及只读数据
 <script setup lang="ts">
 import {computed, ref, watch} from 'vue'
 import {useRoute} from 'vue-router'
-import {RendererSection, RendererTabPane, RendererTabs, SparkPageRenderer} from '@spark-appworks/spark-component'
+import {capturePageRoute, RendererSection, RendererTabPane, RendererTabs, SparkPageRenderer} from '@spark-appworks/spark-component'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {APPLICATION_CATALOG_PROJECT_ID, resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
 import {getSystemScenarioResource} from '@/registries/system-scenario-registry'
@@ -41,8 +41,5 @@ const route = useRoute()
 const inEnterpriseDirectory = computed(() => resolveExecutionProjectId(route.path) === APPLICATION_CATALOG_PROJECT_ID)
 const activeTab = ref<string | number>('list')
 watch(inEnterpriseDirectory, allowed => {if (!allowed) activeTab.value = 'list'})
-const routeSnapshot = computed(() => {
-  const {path, fullPath, name, params, query, hash} = route
-  return {path, fullPath, name: name ?? null, params, query, hash}
-})
+const routeSnapshot = computed(() => capturePageRoute(route))
 </script>

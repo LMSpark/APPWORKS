@@ -4,7 +4,7 @@
  * 边界：差异计划不执行写入，预期树不能代替保存后的正式回读。
  * AI用途：核查人工采纳后节点的父级、排序、字段差异和删除范围。
  */
-import { deepClone, isProjectBlueprintNodeKind } from '@spark-appworks/spark-utils'
+import { deepClone, freezeOwnData, isProjectBlueprintNodeKind } from '@spark-appworks/spark-utils'
 import { createProjectBlueprintRecord, encodeProjectBlueprintFields,
   type ProjectBlueprintTreeData, type ProjectBlueprintTreeNodeData } from '@spark-appworks/spark-project-model'
 
@@ -127,9 +127,9 @@ export function planProjectBlueprintReplacement(
   }
   creates.sort((left, right) => left.depth - right.depth || left.siblingIndex - right.siblingIndex)
   deletes.sort((left, right) => right.depth - left.depth || left.siblingIndex - right.siblingIndex)
-  const expectedTree = freeze(deepClone({ ...currentRoot, children: [...requestedChildren] }))
-  const commands = freeze([...creates, ...updates, ...deletes])
-  return freeze({ projectId, rootNodeId: currentRoot.nodeId, commands, expectedTree })
+  const expectedTree = freezeOwnData(deepClone({ ...currentRoot, children: [...requestedChildren] }))
+  const commands = freezeOwnData([...creates, ...updates, ...deletes])
+  return freezeOwnData({ projectId, rootNodeId: currentRoot.nodeId, commands, expectedTree })
 }
 
 function validateRoot(root: ProjectBlueprintTreeData, projectId: string): void {
@@ -299,7 +299,7 @@ function command(input: {
   previousParentNodeId?: string
 }): ProjectBlueprintReplacementCommand {
   const { kind, item, fields, previousParentNodeId } = input
-  return freeze({
+  return freezeOwnData({
     kind, nodeId: item.node.nodeId, parentNodeId: item.parentNodeId,
     ...(previousParentNodeId === undefined ? {} : {previousParentNodeId}),
     depth: item.depth, siblingIndex: item.siblingIndex, fields,
@@ -335,17 +335,4 @@ function assertOnlyKeys(value: unknown, allowed: readonly string[], label: strin
   if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${label} 必须是对象`)
   const unsupported = Object.keys(value).filter(key => !allowed.includes(key))
   if (unsupported.length > 0) throw new Error(`${label}包含 DataView wire 未承接字段：${unsupported.join(', ')}`)
-}
-
-function freeze<T>(value: T, seen = new WeakSet<object>()): T {
-  if (value !== null && typeof value === 'object') {
-    if (seen.has(value)) return value
-    seen.add(value)
-    for (const key of Reflect.ownKeys(value)) {
-      const descriptor = Object.getOwnPropertyDescriptor(value, key)
-      if (descriptor && 'value' in descriptor) freeze(descriptor.value, seen)
-    }
-    Object.freeze(value)
-  }
-  return value
 }

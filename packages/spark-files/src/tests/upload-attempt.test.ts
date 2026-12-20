@@ -1,0 +1,58 @@
+import {expect, it, vi} from 'vitest'
+import {FileUploadAttempt, FileUploadUnconfirmed} from '../index'
+
+function fixture() {
+  const file = new File(['a'],'a.pdf')
+  const receipt = {key:'A'}
+  const dispatch = vi.fn(async () => receipt)
+  const verifyBytes = vi.fn(async () => {})
+  const assertCurrent = vi.fn()
+  const input = {file, dispatch, verifyBytes, assertCurrent, label:'测试'}
+  return {file, receipt, dispatch, verifyBytes, assertCurrent, input, upload:new FileUploadAttempt(input)}
+}
+
+it('keeps the original file and receipt on a failed byte read', async () => {
+  const f = fixture()
+  f.input.file = new File(['b'],'a.pdf')
+  f.verifyBytes.mockRejectedValueOnce(Error('lost'))
+  await expect(f.upload.submit()).rejects.toThrow(FileUploadUnconfirmed)
+  expect(f.upload.confirmed).toBeUndefined()
+  await expect(f.upload.submit()).rejects.toThrow(/重传/)
+  await expect(f.upload.verify()).resolves.toBe(f.receipt)
+  expect(f.upload.file).toBe(f.file)
+  expect(f.upload.confirmed).toBe(f.receipt)
+  expect(f.verifyBytes).toHaveBeenLastCalledWith({file:f.file, receipt:f.receipt})
+  expect(f.dispatch).toHaveBeenCalledTimes(1)
+})
+
+it('never retries a missing acknowledgement', async () => {
+  const f = fixture()
+  f.dispatch.mockRejectedValueOnce(Object.assign(Error('lost'),{fileResourceMutationMayHaveApplied:true}))
+  await expect(f.upload.submit()).rejects.toThrow(FileUploadUnconfirmed)
+  await expect(f.upload.verify()).rejects.toThrow(/ACK缺失/)
+  await expect(f.upload.submit()).rejects.toThrow(FileUploadUnconfirmed)
+  expect(f.dispatch).toHaveBeenCalledTimes(1)
+  expect(f.verifyBytes).not.toHaveBeenCalled()
+})
+
+it('rejects overlapping dispatch and verification, but keeps other commands independent', async () => {
+  const f = fixture(), other = fixture()
+  const first = f.upload.submit()
+  await expect(f.upload.submit()).rejects.toThrow(FileUploadUnconfirmed)
+  await expect(other.upload.submit()).resolves.toBe(other.receipt)
+  await first
+  expect(f.dispatch).toHaveBeenCalledTimes(1)
+  expect(f.upload.confirmed).not.toBe(other.receipt)
+})
+
+it('leaves a preflight refusal cancellable and checks scope again before reading', async () => {
+  const f = fixture()
+  f.assertCurrent.mockImplementationOnce(() => {throw Error('stale')})
+  await expect(f.upload.submit()).rejects.toThrow('stale')
+  expect(f.upload.dispatched).toBe(false)
+  expect(f.dispatch).not.toHaveBeenCalled()
+  f.assertCurrent.mockImplementationOnce(() => {}).mockImplementationOnce(() => {throw Error('changed')})
+  await expect(f.upload.submit()).rejects.toThrow(FileUploadUnconfirmed)
+  expect(f.verifyBytes).not.toHaveBeenCalled()
+  await expect(f.upload.verify()).resolves.toBe(f.receipt)
+})

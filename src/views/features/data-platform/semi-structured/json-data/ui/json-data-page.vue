@@ -13,7 +13,7 @@ AI用途：复用场景加载和实例释放流程，将正文操作交给当前
 import {computed,onBeforeUnmount,ref,shallowRef,watch} from 'vue'
 import {onBeforeRouteLeave,onBeforeRouteUpdate,useRoute} from 'vue-router'
 import {NativePageRuntimeSession,useSystemPageDirtySource} from '@spark-appworks/spark-app'
-import {DisplayAlert,SparkPageRenderer} from '@spark-appworks/spark-component'
+import {capturePageRoute, DisplayAlert,SparkPageRenderer} from '@spark-appworks/spark-component'
 import {PageTool,type PageRuntime} from '@spark-appworks/spark-project-model'
 import {APPLICATION_CATALOG_PROJECT_ID,resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
 import {LowcodeJsonData} from '@/platform-adapters/resources/semi-structured/json-data/resource'
@@ -23,10 +23,7 @@ import script from './script.js?raw'
 import style from './style.css?raw'
 
 const route=useRoute()
-const routeSnapshot=computed(()=>{
- const {path,fullPath,name,params,query,hash}=route
- return {path,fullPath,name:name??null,params,query,hash}
-})
+const routeSnapshot = computed(() => capturePageRoute(route))
 const scenarioId=computed(()=>route.meta['blueprintScenarioId'])
 const projectId=computed(()=>resolveExecutionProjectId(route.path))
 const session=new NativePageRuntimeSession()

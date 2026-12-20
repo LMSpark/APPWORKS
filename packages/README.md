@@ -7,6 +7,8 @@
 - [spark-app/README.md](spark-app/README.md)：应用壳启动、路由、插件、日志与页面宿主（壳导航消费形状）。
 - [spark-component/README.md](spark-component/README.md)：组件系统、能力链、渲染容器。
 - [spark-data/README.md](spark-data/README.md)：DataSet、DataView、关系、树、聚合与渲染侧权限快照形状。
+- [spark-files/README.md](spark-files/README.md) 负责单文件派发与原字节核验、历史快照命名和列举。
+- [spark-process/README.md](spark-process/README.md) 负责技术工作流和审批流程的图布局与编辑。
 - [spark-project-model/README.md](spark-project-model/README.md)：ProjectBlueprint、PageTool 三文件、ScenarioViewFile 和 PageRuntime 调用生命周期。
 - [spark-json-document/API.md](spark-json-document/API.md)：JSON Schema / 文档树编辑（JSON 类型与校验 SSOT）。
 - [spark-utils/README.md](spark-utils/README.md)：公共底层工具、HTTP、Logger transport、capability 原语。

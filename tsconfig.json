@@ -45,6 +45,8 @@
       "@spark-appworks/spark-ai/agent": ["./packages/spark-ai/src/agent/index.ts"],
       "@spark-appworks/spark-ai/class-model": ["./packages/spark-ai/src/class-model/index.ts"],
       "@spark-appworks/spark-project-model": ["./packages/spark-project-model/src/index.ts"],
+      "@spark-appworks/spark-files": ["./packages/spark-files/src/index.ts"],
+      "@spark-appworks/spark-process": ["./packages/spark-process/src/index.ts"],
       "@spark-appworks/spark-json-document": ["./packages/spark-json-document/src/index.ts"],
       "@spark-appworks/spark-json-document/schema": ["./packages/spark-json-document/src/schema/index.ts"],
       "@spark-appworks/spark-json-document/tree": ["./packages/spark-json-document/src/tree/index.ts"]

@@ -4,7 +4,7 @@
  * 边界：仅连接宿主能力，不替页面保存业务行。
  * AI用途：为项目工作区接入正式蓝图、引用和场景历史时在此装配网关。
  */
-import { formatFileSnapshotName } from '@/platform-adapters/api/design/lowcode-file-identity'
+import { formatFileSnapshotName } from '@spark-appworks/spark-files'
 import { FileMutationNotDispatchedError, hasFileMutationMayHaveApplied } from '@/platform-adapters/api/design/file-mutation-state'
 import { LowcodeDesignFileUpload } from '@/platform-adapters/api'
 import * as ProjectModel from '@spark-appworks/spark-project-model'

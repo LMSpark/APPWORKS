@@ -101,7 +101,7 @@ import { useDevFileEditor } from './useDevFileEditor'
 import type { DevState } from '../blueprint-state/useDevState'
 import type { DataRow } from '@spark-appworks/spark-data'
 import type { PageToolFileName } from '@spark-appworks/spark-project-model'
-import { formatFileSnapshotName } from '@/platform-adapters/resources/repository/file-snapshot-name'
+import { formatFileSnapshotName } from '@spark-appworks/spark-files'
 const rulePolicy = createRuleTreePolicy()
 const RULE_JSON_SCHEMA = createRuleJsonSchema()
 const {sparkProvide, sparkRemove} = SparkComponent.useSparkComponent({type: 'dev-file-editor'})

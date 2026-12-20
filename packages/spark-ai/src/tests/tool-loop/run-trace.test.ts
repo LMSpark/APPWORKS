@@ -95,3 +95,18 @@ describe('AiAgentRunTrace', () => {
     expect(snapshots).toEqual([1, 1, 2])
   })
 })
+
+it('does not let an earlier subscriber rewrite another subscriber’s tool evidence', () => {
+  const trace = createAiAgentRunTrace()
+  const seen: string[] = []
+  trace.subscribe(snapshot => {
+    for (const item of snapshot.toolCalls) Reflect.set(item, 'status', 'error')
+    Reflect.set(snapshot.entries, 'length', 0)
+  })
+  trace.subscribe(snapshot => seen.push(String(snapshot.toolCalls[0]?.status), String(snapshot.entries.length)))
+  trace.appendToolCall(makeToolCallRecord())
+  expect(seen).toEqual(['success', '1'])
+  expect(trace.snapshot().toolCalls[0]?.status).toBe('success')
+  trace.reset()
+  expect(trace.snapshot().entries).toEqual([])
+})

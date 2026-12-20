@@ -38,6 +38,7 @@ import { cloneVNode, toRaw, ref, watch, nextTick, getCurrentInstance, shallowRef
 import { type DataSet, type SparkNode, getSparkNodeChildren, nodeId, SparkNodeTree, buildDataViewKey } from '@spark-appworks/spark-data'
 import { Logger, isCallable } from '@spark-appworks/spark-utils'
 import type { PageRuntime, PageToolDefinition } from '@spark-appworks/spark-project-model'
+import {capturePageRoute} from '../../runtime/page-route'
 import type { PageRoute } from '../../runtime'
 import { PAGE_RUNTIME, PAGE_SERVICE, PAGE_HOST_COMMAND, PAGE_HOST_COMMAND_READY, PAGE_INPUTS, PAGE_ROUTE_QUERY, PAGE_PERMISSION_MODE, MODULE_CONTEXT, CSS_SCOPE } from '../../core/capability-keys'
 import { resolvePageOverlay } from '../context/page-component-registry'
@@ -256,12 +257,12 @@ async function loadConfig():Promise<void> {
  currentInstanceId.value=runtime.instanceId
  await runLoad(async(isStale)=>{
   const current=()=>alive() && !isStale()
+  const route = capturePageRoute(props.routeSnapshot)
   if(props.beforeLoad)await props.beforeLoad(runtime.pageId)
   if(!current())return
   await runtime.load()
   if(!current())return
   const definition=runtime.materialize()
-  const route=props.routeSnapshot
   const refresh=()=>{if(current())invalidate()}
   releaseViewSubscriptions.push(runtime.onContentChange(refresh))
   for(const scenarioId of runtime.call.scenarioIds) {

@@ -6,37 +6,11 @@
  */
 import { LowcodeApiError } from '../core/lowcode-api-error.js'
 
-/** 用版本号和文件名共同定位的历史文件身份。 */
-export type FileSnapshotIdentity = Readonly<{
-  /** 定位文件的指定历史版本。 */
-  version: number;
-  /** 在目标资源或版本内定位文件的名称。 */
-  fileName: string;
-    /** 定位本次版本快照的文件名称。 */
-    snapshotFileName: string
-  }>
-
-export function formatFileSnapshotName(version: number, fileName: string): string {
-  if (!Number.isSafeInteger(version) || version < 0) throw new LowcodeApiError(0, '快照编号必须是非负安全整数')
-  return `${version}__${exactFileName(fileName)}`
-}
-
-export function parseFileSnapshotName(value: unknown, expectedFileName?: string): FileSnapshotIdentity | undefined {
-  if (typeof value !== 'string') return undefined
-  const separator = value.indexOf('__')
-  if (separator < 1) return undefined
-  const prefix = value.slice(0, separator), fileName = value.slice(separator + 2)
-  if (expectedFileName !== undefined && fileName !== exactFileName(expectedFileName)) return undefined
-  if (!/^(0|[1-9]\d*)$/.test(prefix)) return undefined
-  const version = Number(prefix)
-  if (!Number.isSafeInteger(version)) throw new LowcodeApiError(0, `快照编号超出安全范围：${value}`)
-  exactFileName(fileName)
-  return {version, fileName, snapshotFileName: value}
-}
+import {isFileBasename} from '@spark-appworks/spark-files'
 
 /** 原样返回单个 basename；目录列表和内容定位共享，空白是名称的一部分。 */
 export function exactFileName(value: unknown): string {
-  if (typeof value !== 'string' || value.length === 0 || value === '.' || value === '..' || /[\\/\u0000]/.test(value)) {
+  if (!isFileBasename(value)) {
     throw new LowcodeApiError(0, 'fileName 不是合法的单文件名称')
   }
   return value

@@ -38,7 +38,7 @@
 | WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
 | --- | --- | --- | --- | --- | --- | --- |
 | [01-03-01](#01-03-01) 公共开发能力 | 策划补充 | 可追 | [register-renderers.ts 247](../../packages/spark-component/src/components/register-renderers.ts#L247-L253)、[artifact-urls.ts 14](../../src/services/class-model-artifacts/artifact-urls.ts#L14-L23) | 组件集中登记，浏览器按环境引用 ClassModel 清单 URL | 从设计人和 AI 两个入口核同版分片、属性与动作。缺失分片时停止选用，生成数据不入 Git | — |
-| [01-03-02](#01-03-02) 公共能力平台化 | 策划补充 | 部分 | [RendererTable.vue 16](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L16)、[SparkPageRenderer.vue 412](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L412) | 共享表格和渲染出口可定位。两个正式应用的同版采用尚待核实 | 以工单 X 和另一应用 Y 对照引用、独立查询、升级与回退。不能用一个应用两租户代验 | — |
+| [01-03-02](#01-03-02) 公共能力平台化 | 策划补充 | 部分 | [RendererTable.vue 16](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L16)、[SparkPageRenderer.vue 413](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L413) | 共享表格和渲染出口可定位。两个正式应用的同版采用尚待核实 | 以工单 X 和另一应用 Y 对照引用、独立查询、升级与回退。不能用一个应用两租户代验 | — |
 
 ## 验收标准
 

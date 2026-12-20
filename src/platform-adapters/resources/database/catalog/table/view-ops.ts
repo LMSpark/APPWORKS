@@ -4,6 +4,7 @@
  * 边界：新增使用原表目录视图，查询名单前后复核原数据库的选择和读取身份。
  * AI用途：按表或视图选用对应名单，区分新增待确认与确认后回读失败。
  */
+import {DataViewSelectionValue} from '@spark-appworks/spark-data'
 import {RequestState, type DataRow, type DataSet, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {
   DATABASE_CATALOG_COMMAND_INPUT_TABLE,
@@ -12,7 +13,7 @@ import {
   DATABASE_UNREGISTERED_TABLE_NAMES_TABLE,
   type DATABASE_UNREGISTERED_VIEW_NAMES_TABLE,
 } from '../table-view'
-import {row, singleSelectedStringId} from '../../database-shared'
+import {row} from '../../database-shared'
 import {confirmCatalogCreation, readSavedCatalogRow} from '../catalog-save'
 
 const createFields = ['dbid', 'tblname', 'tbldesc', 'schemaName', 'status'] as const
@@ -90,7 +91,7 @@ export function requireDatabaseCatalogDbViewForTable(dataSet: DataSet): DataView
 }
 
 export function databaseCatalogDbSelectedId(view: DataView): string {
-  return singleSelectedStringId(view)
+  return DataViewSelectionValue.singleString(view)
 }
 
 export function databaseCatalogTableEditing(view: DataView, edit: DatabaseCatalogTableEditState | undefined): DatabaseCatalogTableEditingUi | undefined {

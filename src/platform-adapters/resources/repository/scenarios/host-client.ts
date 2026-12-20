@@ -8,7 +8,7 @@ import {ScenarioViewVersionNotAppliedError, ScenarioViewWriteNotAppliedError} fr
 import {isRecord} from '@spark-appworks/spark-utils'
 import {isNonnegativeSafeInteger, isRepositoryScenarioFailure, isRepositoryScenarioSuccess, REPOSITORY_SCENARIO_ENDPOINT, type RepositoryScenarioHistoryList, type RepositoryScenarioVersionSuccess} from './protocol'
 import type {SystemScenarioResource} from '@/registries/system-scenario-registry'
-import {formatFileSnapshotName} from '@/platform-adapters/api/design/lowcode-file-identity'
+import {formatFileSnapshotName} from '@spark-appworks/spark-files'
 
 const REQUEST_TIMEOUT_MS = 30_000
 

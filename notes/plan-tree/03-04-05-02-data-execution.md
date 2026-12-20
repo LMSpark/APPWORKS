@@ -46,6 +46,8 @@
 
 ## 验收标准
 
+2026-12-20 第 1241 批（03-04-05-02-05，工作包 03 接收，本地已验）。[公共解析](../../packages/spark-data/src/query/formal-owner/save/save-result.ts#L70)逐动作核原提交和全部回执。保留未提交动作的空列表，拒绝额外记录、重复结果和无效分项，业务行内的同名字段不作状态。企业[申请、取消和审核](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L188)对异常只核原批，未重复写入。此项限正式封包进入 DataSet 前的核验。见[合验记录](../data-space-retirement-ledger.md#appworks-save-actions-1241)。
+
 2026-12-19 第 1225 批（03-04-05-02-04、05）。[字段成员](../../packages/spark-data/src/tests/data-view/data-view-field-member.test.ts#L88)沿用公共文档入口。其他成员在嵌套对象中重名时，读取和合并均拒绝，原文及编辑状态不变，回读不会与仅保留后一项的文本相等。 [验收记录](../data-space-retirement-ledger.md#appworks-keys-1225)
 
 2026-12-19 第 1224 批（03-04-05-02-04、05，工作包 01、03 接收，本地通过）。第 1139 批整字段核验和第 1222 批文档校验之间，字段成员仍可在写入前把溢出数改成 null，又把两者判为相等。[合并](../../packages/spark-data/src/core/data-field-member.ts#L94)与[回读比较](../../packages/spark-data/src/core/data-field-member.ts#L84)现在直接复用结构化数据包，非法源或成员不改原草稿。按路径只读原生值，保留树原有排序判断。[包内反例](../../packages/spark-data/src/tests/data-view/data-view-field-member.test.ts#L49)与[默认应用接收](02-01-organization.md#验收标准)核编辑和原键回读，外部条件沿用原节点。[合验](../data-space-retirement-ledger.md#appworks-member-1224)

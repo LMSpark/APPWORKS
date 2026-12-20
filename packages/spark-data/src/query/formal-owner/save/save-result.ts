@@ -4,6 +4,7 @@
  * 边界：查询成功不能代替分项回执，字段失败和服务拒绝必须保留。
  * AI用途：定位正式结果中的失败字段和缺少确认的操作。
  */
+import {isRecord} from '@spark-appworks/spark-utils'
 import {DataSpaceApiError} from '../request/request-error'
 
 /** 按表组织的原提交动作和行集合，用于核对分项回执。 */
@@ -32,11 +33,6 @@ type FormalSaveSuccessOptions = Readonly<{
   treatErrorMessageAsFailure?: boolean
 }>
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object'
-}
-
-function record(value: unknown): Record<string, unknown> { return isRecord(value) ? value : {} }
 function text(value: unknown, fallback = ''): string { return String(value ?? '').trim() || fallback }
 
 const fieldFailureTargets = new Set(['删除失败字段', '更新失败字段', '新增失败字段'])
@@ -46,23 +42,33 @@ const saveActions = [
   { kind: 'deleted', field: 'Deleted', bucket: 'maplistdelete' },
 ] as const
 
-function findBuckets(value: unknown, key: string, depth = 0): unknown[] | undefined {
-  if (depth > 6 || !isRecord(value)) return undefined
-  const direct = Object.entries(value).find(([name]) => name.toLowerCase() === key)
-  if (direct) {
-    if (!Array.isArray(direct[1])) throw new Error(`保存回执 ${key} 资源桶不是数组`)
-    return direct[1].map((item: unknown) => item)
-  }
+/** 状态与动作只沿同一组 data/result 封包读取，不能进入资源桶再解释业务行字段。 */
+function collectSaveEnvelopes(value: unknown, depth = 0): Array<Record<string, unknown>> {
+  if (!isRecord(value)) return []
+  if (depth > 6) throw new Error('保存回执封包层数超限，无法核对全部分项')
+  const envelopes = [value]
   for (const [name, nested] of Object.entries(value)) {
-    if (!['data', 'result'].includes(name.toLowerCase())) continue
-    const found = findBuckets(nested, key, depth + 1)
-    if (found !== undefined) return found
+    if (['data', 'result'].includes(name.toLowerCase())) envelopes.push(...collectSaveEnvelopes(nested, depth + 1))
   }
-  return undefined
+  return envelopes
+}
+
+/** 每种动作只有一份有序分段，大小写或所在封包不能决定哪份回执有效。 */
+function findBuckets(envelopes: ReadonlyArray<Record<string, unknown>>, key: string): readonly unknown[] {
+  let buckets: readonly unknown[] | undefined
+  for (const envelope of envelopes) {
+    for (const [name, value] of Object.entries(envelope)) {
+      if (name.toLowerCase() !== key) continue
+      if (buckets !== undefined) throw new Error(`保存回执 ${key} 资源桶重复，请核验原提交`)
+      if (!Array.isArray(value)) throw new Error(`保存回执 ${key} 资源桶不是数组`)
+      buckets = value
+    }
+  }
+  return buckets ?? []
 }
 
 export function readDataSpaceSaveReceipt(response: unknown, groups: readonly DataSpaceSavePlan[]): DataSpaceSaveReceipt[] {
-  assertDataSpaceSaveSuccess(response)
+  const envelopes = checkedSaveEnvelopes(response, {})
   const receipts: DataSpaceSaveReceipt[] = groups.map(group => {
     const first = group[0]
     if (first === undefined || group.some(request => request.TableName !== first.TableName)) {
@@ -73,15 +79,17 @@ export function readDataSpaceSaveReceipt(response: unknown, groups: readonly Dat
   for (const action of saveActions) {
     const plan = groups.map(group => group.filter(request => request.CrudModel[action.field].length > 0))
     const expected = plan.reduce((count, group) => count + group.length, 0)
-    if (expected === 0) continue
-    const buckets = findBuckets(response, action.bucket) ?? []
+    const buckets = findBuckets(envelopes, action.bucket)
     const entries = buckets.flatMap(bucket => {
-      if (!isRecord(bucket)) throw new Error(`保存回执 ${action.kind} 资源桶格式无法确认`)
+      if (!isRecord(bucket) || !Object.keys(bucket).length) throw new Error(`保存回执 ${action.kind} 资源桶格式无法确认`)
       return Object.entries(bucket).map(([name, rows]) => {
+        if (!name.trim()) throw new Error(`保存回执 ${action.kind} 资源桶缺少身份`)
         if (!Array.isArray(rows)) throw new Error(`保存回执 ${action.kind} 资源桶行不是数组`)
         return { name, rows }
       })
     })
+    // 未提交的动作可由服务按资源返回空行列表，只有实际行才超出原提交。
+    if (expected === 0 && entries.every(entry => entry.rows.length === 0)) continue
     if (entries.length !== expected) {
       throw new Error(`保存回执 ${action.kind} 资源桶数量不一致：期望 ${expected}，实际 ${entries.length}`)
     }
@@ -177,19 +185,20 @@ function checkSaveStatus(item: Record<string, unknown>, message: string): boolea
   return !outcomes.has(false)
 }
 
-export function assertDataSpaceSaveSuccess(response: unknown, options: FormalSaveSuccessOptions = {}): void {
-  const outer = record(response)
-  const root = record(outer['data'] ?? response)
-  const result = record(root['Result'] ?? root['result'] ?? root)
-  const resultData = record(result['data'] ?? result['Data'])
+function checkedSaveEnvelopes(response: unknown, options: FormalSaveSuccessOptions): Array<Record<string, unknown>> {
+  const envelopes = collectSaveEnvelopes(response)
   const fallback = options.fallback === '' ? '保存失败' : options.fallback ?? '保存失败'
-  const candidates = [outer['Message'], outer['message'], outer['msg'], outer['error'],
-    root['Message'], root['message'], root['msg'], root['error'],
-    result['Message'], result['message'], result['msg'], resultData['Message'], resultData['message']]
+  const candidates = envelopes.flatMap(item => [item['Message'], item['message'], item['msg'], item['error']])
   const message = candidates.map(value => text(value)).find(value => value) ?? fallback
-  const statuses = [...new Set([outer, root, result, resultData])].map(item => checkSaveStatus(item, message))
-  assertFieldDiagnostics(root)
+  const statuses = envelopes.map(item => checkSaveStatus(item, message))
+  const outer = envelopes[0]
+  if (outer) assertFieldDiagnostics(isRecord(outer['data']) ? outer['data'] : outer)
   if (statuses.includes(false)) throw Error(message)
   if (options.treatErrorMessageAsFailure !== false && message !== fallback
     && /(异常|错误|失败|incorrect|error|exception)/i.test(message)) throw new Error(message)
+  return envelopes
+}
+
+export function assertDataSpaceSaveSuccess(response: unknown, options: FormalSaveSuccessOptions = {}): void {
+  checkedSaveEnvelopes(response, options)
 }

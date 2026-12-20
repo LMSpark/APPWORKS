@@ -183,14 +183,29 @@ it.each(['foreign', 'duplicate', 'invalid', 'empty', 'missing', 'original'])('�
   }
 })
 
-it.each(operations)('同笔 $submit 状态码互相矛盾时只核验原提交', async operation => {
+const ambiguousReceipts = ['状态码互相矛盾', '多出删除结果', '同一动作有两份结果', '分项明确失败'] as const
+const receiptCases = operations.flatMap(operation => ambiguousReceipts.map(problem => ({...operation, problem})))
+it.each(receiptCases)('同笔 $submit $problem 时只核验原提交', async operation => {
   const {runtime, wrapper} = await open(operation.page, operation.scope)
   if (operation.start) await click(operation.start)
   let injected = false
   http.interceptors.response.use({onResponse(response) {
     if (!injected && http.saves.length === 1 && response.data && typeof response.data === 'object') {
+      if (operation.problem === '状态码互相矛盾') Object.assign(response.data, {Code: 200, code: 403})
+      else {
+        if (!('Result' in response.data) || !response.data.Result || typeof response.data.Result !== 'object') {
+          throw Error('缺授权保存回执')
+        }
+        const other = [{enterprise_app_auth: [{id: 'OTHER'}]}]
+        const action = operation.scenario === APPLY ? 'maplistadd' : 'maplistedit'
+        if (operation.problem === '分项明确失败') {
+          Object.assign(response.data, {Result: {data: {result: {...response.data.Result, Success: false}}}})
+        } else {
+          Object.assign(response.data.Result, operation.problem === '多出删除结果'
+            ? {maplistdelete: other} : {data: {[action]: other}})
+        }
+      }
       injected = true
-      Object.assign(response.data, {Code: 200, code: 403})
     }
     return response
   }})

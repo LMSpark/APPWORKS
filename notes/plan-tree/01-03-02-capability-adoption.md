@@ -27,6 +27,8 @@
 
 ## 验收标准
 
+2026-12-20 第 1241 批（01-03-02-01，本地核对）。按[业务变化与验收反例](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#2-从业务需求确定包的边界)核对 19 个包项目。公共规则由包统一处理，应用保留业务条件。以 [数据空间包的保存核验](03-04-05-02-data-execution.md#验收标准)为例，企业三入口复用同一判断。另核两应用独立选版仍按第 1117 批取证。主项目减负要列出收回的判断、实际接收方及受影响版本，核原次写入和故障范围。见[本批证据](../data-space-retirement-ledger.md#appworks-save-actions-1241)。
+
 2026-12-18 第 1117 批（01-03-02-02～04，本地合并回归）。第 1112～1116 批核宿主登记、AI 和人工采纳、并存选版、撤版及影响清单。[公开 Vue 消费者](../../tests/ui/component/sparknode-runtime-contract.test.ts#L130)按实际登记调用校验重名、导出身份和版本，另核空白隔离宿主逐项一致，内部字段宿主仍有登记。[实施台账](../data-space-retirement-ledger.md#g2-本地工作令队列)记录根 19304 项和 7 包 3235 项通过。正式采用仍由发布方提供两个应用的正式发布引用、宿主实际装载版本及企业采用记录，独立重开对照实际消费、保留与撤下结果。
 
 2026-12-18 第 1116 批（01-03-02-04，本地验证）。[消费者检查](../../scripts/component-consumers.ts#L213)新增 --retire-version，按原配置逐处区分命中、其他版本、未锁和声明无效。[文件清单](../../scripts/component-consumers.ts#L186)与[双应用对照](../../tests/scripts/component-consumers.test.ts#L111)保留原引用位置及 Vue 待核入口。[工具栏与筛选区](../../tests/scripts/component-consumers.test.ts#L342)对照宿主单版撤下，原版仍可用。仓内 46 份 rule.json 中 r-table 涉及 28 份 56 处，均未锁版。发布方应按默认与并存登记、实际发布引用、在途调用逐项复核，未锁版不能签为零影响。

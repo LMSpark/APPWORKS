@@ -36,7 +36,7 @@
 
 参与的数据交接见[认证前入口与人员会话](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-02)、[平台管理应用绑定租户](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-03)、[企业发现及使用应用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-06)、[数据、文件与命令的原次结果](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-23)。
 
-2026-12-19 第 1207 批（03-04-06-03，本地）。[办理后刷新](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L304)须同时核实成功、实际读取及原查询结果仍可消费。取消、通过和拒绝均保留已确认回执，失败后等待原列表有效重读。[申请表单](../../src/views/features/application/enterprise-app-auth-application/ui/apply-app-auth-content.vue#L261)保留原视图的重读入口，失败时暂停新增并停止后续目录刷新。[列表对照](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L280)核失败结论与读取标记相互冲突。[申请对照](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L298)覆盖独立和内嵌页面的冲突、抛错、延期及读取失效，内嵌重开只重读原视图。均只写一次。正式双方仍须按原键核对服务决定与拒绝理由可见范围。
+2026-12-19 第 1207 批（03-04-06-03，本地）。[办理后刷新](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L304)须同时核实成功、实际读取及原查询结果仍可消费。取消、通过和拒绝均保留已确认回执，失败后等待原列表有效重读。[申请表单](../../src/views/features/application/enterprise-app-auth-application/ui/apply-app-auth-content.vue#L261)保留原视图的重读入口，失败时暂停新增并停止后续目录刷新。[列表对照](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L295)核失败结论与读取标记相互冲突。[申请对照](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L313)覆盖独立和内嵌页面的冲突、抛错、延期及读取失效，内嵌重开只重读原视图。均只写一次。正式双方仍须按原键核对服务决定与拒绝理由可见范围。
 
 ## 验收标准
 
@@ -46,7 +46,7 @@
 
 ### 03-04-06-01 申请和审核的结果判定
 
-2026-12-19 第 1202 批（03-04-06-01，本地）。[正式响应外壳](../../backend-api-contracts/common.ts#L40)以 Code 表示业务状态。现有适配兼容的大小写及状态别名由[保存结果检查](../../packages/spark-data/src/query/formal-owner/save/save-result.ts#L146)逐层核对。同层成功与拒绝冲突，或数组、布尔值冒充状态码时，已派发结果保留未知，不以返回行确认。单一明确拒绝仍保留原错误码，字段失败优先提供具体原因。[包内反例](../../packages/spark-data/src/tests/query/save-result.test.ts#L11)与[申请、取消、审核页面](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L186)复核同笔回执同时含 Code 200 和 code 403 时保留原批次，只核验、不重发、不展示成功卡。夹具不证明线上冲突裁决或原请求终态，也不扩展正式服务字段。
+2026-12-19 第 1202 批（03-04-06-01，本地）。[正式响应外壳](../../backend-api-contracts/common.ts#L40)以 Code 表示业务状态。现有适配兼容的大小写及状态别名由[保存结果检查](../../packages/spark-data/src/query/formal-owner/save/save-result.ts#L154)逐层核对。同层成功与拒绝冲突，或数组、布尔值冒充状态码时，已派发结果保留未知，不以返回行确认。单一明确拒绝仍保留原错误码，字段失败优先提供具体原因。[包内反例](../../packages/spark-data/src/tests/query/save-result.test.ts#L34)与[申请、取消、审核页面](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L188)复核同笔回执同时含 Code 200 和 code 403 时保留原批次，只核验、不重发、不展示成功卡。夹具不证明线上冲突裁决或原请求终态，也不扩展正式服务字段。
 
 2026-12-17 第 832 批（本地）。[原次核验](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L269)同时核对单条申请的结论和分项。即使失败计数为零，只要有失败行或错误明细，就不能报告已确认。更新回执带有新增键映射也须拒绝。未生效或未知与已确认分项同时出现时，保留原核验入口，不提示重新办理。[审核反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L108)在核验返回处注入矛盾分项，不展示成功卡，不额外查询或重发。服务方仍需提供实际逐项裁决及原请求终态合同。
 

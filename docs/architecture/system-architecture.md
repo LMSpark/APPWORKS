@@ -46,6 +46,7 @@ flowchart BT
   contracts["backend-api-contracts<br/>wire / endpoint facts"]
   ai["spark-ai"] --> json
   ai --> utils
+  ai --> data
   pm["spark-project-model"] --> data
   pm --> json
   pm --> utils
@@ -65,7 +66,11 @@ flowchart BT
   host --> contracts
   host --> pm
   host --> ai
+  host --> utils
+  host --> json
 ```
+
+图中箭头表示源码依赖，包含类型引用。`spark-ai` 的[会话数据命令](../../packages/spark-ai/src/agent/conversation/turn/ai-turn-resource.ts)使用 `spark-data`。`spark-component` 通过[页面上下文](../../packages/spark-component/src/page/context/buildPageContext.ts)引用 `PageRuntime` 类型。运行时由宿主提供的执行能力另按[包项目的协作合同](appworks-project-planning/platform-capability-projects.md#4-推荐依赖与协作)核验。
 
 - 依赖无环、无上行。SPARK Data 是业务数据入口；平台／会话／特定服务 adapter 在宿主 `src/platform-adapters/`，wire/endpoint 事实在 `backend-api-contracts`；不得新增并行 query/save 门面。
 - `spark-component` 对 `spark-ai` 只有测试期依赖，运行时代码不引用它。

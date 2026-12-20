@@ -1,6 +1,29 @@
 import {describe, expect, it} from 'vitest'
-import {assertDataSpaceSaveSuccess} from '../../query/formal-owner/save/save-result'
+import {assertDataSpaceSaveSuccess, readDataSpaceSaveReceipt} from '../../query/formal-owner/save/save-result'
 import {DataSpaceApiError} from '../../query/formal-owner/request/request-error'
+
+describe('formal save action coverage', () => {
+  const plan = [[{TableName: 'Orders', CrudModel: {Added: [], Changed: [{id: 'K'}], Deleted: []}}]]
+  const maplistedit = [{orders: [{id: 'K'}]}]
+  const other = [{orders: [{id: 'B'}]}]
+
+  it.each([
+    {maplistedit, MAPLISTEDIT: other}, {MAPLISTEDIT: other, maplistedit},
+    {maplistedit, data: {maplistedit: other}}, {Result: {maplistedit}, data: {maplistedit: other}},
+    {maplistedit, maplistdelete: other}, {maplistedit, maplistadd: other},
+    {maplistedit: [{orders: [[]]}]}, {maplistedit: [{'': [{id: 'K'}]}]},
+    {data: {Result: {Success: false, maplistedit}}}, {DATA: {success: false, maplistedit}},
+  ])('rejects ambiguous or unplanned action receipts %j', Result => {
+    expect(() => readDataSpaceSaveReceipt({Code: 200, Result}, plan)).toThrow(/保存回执|保存失败/)
+  })
+
+  it('keeps empty actions and does not scan the contents of a business row', () => {
+    const row = {id: 'K', data: {maplistdelete: other}, Result: {maplistedit: other}}
+    const Data = {maplistadd: [{orders: []}], MAPLISTEDIT: [{orders: [row]}], maplistdelete: []}
+    expect(readDataSpaceSaveReceipt({data: {Code: 200, Result: {Data}}}, plan))
+      .toEqual([{metaName: 'Orders', added: [], changed: [row], deleted: []}])
+  })
+})
 
 describe('formal save outcome', () => {
   it.each([

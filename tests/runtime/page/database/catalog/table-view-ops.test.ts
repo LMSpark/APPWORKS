@@ -288,6 +288,55 @@ describe('database/catalog/table/view-ops', () => {
       && cascade.childTable === 'Base_WorkflowDefinition' && cascade.childViewId === 'forTable')).toBe(false)
   })
 
+  it.each(['withdrawn', 'missing-key', 'readback'] as const)('按原回执确认新增表，回读失败后只读不重提 (%s)', async mode => {
+    const ds = await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
+    sets.push(ds)
+    const db = requireDatabaseCatalogDbViewForTable(ds)
+    const view = requireDatabaseCatalogTableView(ds)
+    db.setSelectedRows([db.rows[0]!])
+    await view.refresh()
+    const edit = await databaseCatalogTableBeginCreate(view, db)
+    view.updateEditingValue(edit.id, 'tblname', 'ReceiptTable')
+    const save = ds.saveChanges.bind(ds)
+    const dispatch = vi.spyOn(ds, 'saveChanges').mockImplementationOnce(async options => {
+      if (mode === 'withdrawn') view.discardPendingChanges([edit.id])
+      const result = await save(options)
+      if (mode === 'missing-key' && result.data) {
+        return {...result, data: {...result.data, viewResults: result.data.viewResults.map(item => ({...item, createdIdentities: []}))}}
+      }
+      return result
+    })
+    if (mode === 'readback') {
+      vi.spyOn(view, 'refresh').mockRejectedValueOnce(new Error('目录读取中断'))
+      await expect(databaseCatalogTableSaveEdit(ds, view, edit)).rejects.toThrow('目录读取中断')
+      await expect(databaseCatalogTableSaveEdit(ds, view, edit)).resolves.toBeUndefined()
+      expect(view.rows.some(item => item['tblname'] === 'ReceiptTable')).toBe(true)
+    } else {
+      await expect(databaseCatalogTableSaveEdit(ds, view, edit)).rejects.toThrow('回执')
+    }
+    expect(dispatch).toHaveBeenCalledOnce()
+    expect(http.requests.filter(request => request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD')).toHaveLength(mode === 'withdrawn' ? 0 : 1)
+  })
+
+  it('复制表收到多出的未知视图分项时不能接纳或再次提交', async () => {
+    http.allowAddByModel.add(DATABASE_CATALOG_FIELD_MODEL)
+    const ds = await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
+    sets.push(ds)
+    await prepareTableCopy(ds, 'MismatchedCopy')
+    const save = ds.saveChanges.bind(ds)
+    const dispatch = vi.spyOn(ds, 'saveChanges').mockImplementationOnce(async options => {
+      const result = await save(options)
+      const data = result.data
+      const header = data?.viewResults[0]
+      if (!data || !header) throw Error('测试缺少原复制分项')
+      const extra = {...header, viewId: 'unselected', createdCount: 0, createdIdentities: [], appliedEditingRows: 0}
+      return {...result, data: {...data, viewCount: 3, viewResults: [...data.viewResults, extra]}}
+    })
+    await expect(databaseCatalogCopyTable(ds)).rejects.toThrow('部分复制已确认')
+    await expect(databaseCatalogVerifyTableCopy(ds)).rejects.toThrow('复制原提交未完整确认')
+    expect(dispatch).toHaveBeenCalledOnce()
+  })
+
   it('registers a table row through saveChanges on _Base_TblList', async () => {
     const ds = await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
     sets.push(ds)

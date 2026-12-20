@@ -333,11 +333,7 @@ watch([importConfigId,navigationProjectId], async ([id,project]) => {
   try {
     if (!id.trim()) throw new Error('缺少 importConfigId 参数')
     const capturedProject=LowcodeExcelImport.designProject(project)
-    const tool=new PageTool({pageId:'excel-import-editor-page'})
-    tool.hydrateFileText('rule.json',treeRule)
-    tool.hydrateFileText('script.js',treeScript)
-    tool.hydrateFileText('style.css',treeStyle)
-    tool.markLoaded()
+    const tool = PageTool.fromBundledFiles('excel-import-editor-page', {rule: treeRule, script: treeScript, style: treeStyle})
     const current = session.acquire({tool,scenarioIds:[catalogScene,scene,LowcodeExcelImport.referenceScenarioId,LowcodeDictionary.editorScenarioId],deferredScenarioIds:[LowcodeExcelImport.referenceScenarioId,LowcodeDictionary.editorScenarioId],targetId:`${capturedProject}:${id}`,scenarioInputs:{[catalogScene]:{importConfigId:id},[scene]:{importConfigId:id}},
       loadScenario: async space => {
         LowcodeExcelImport.designProject(capturedProject)

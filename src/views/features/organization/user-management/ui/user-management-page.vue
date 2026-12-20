@@ -49,11 +49,6 @@ watch(activeDirectory, () => {scopeRuntime.value = undefined})
 watch(inEnterpriseDirectory, allowed => {if (!allowed) activeDirectory.value = 'assigned'})
 
 function createTool(pageId: string): PageTool {
-  const tool = new PageTool({pageId})
-  tool.hydrateFileText('rule.json', rule)
-  tool.hydrateFileText('script.js', script)
-  tool.hydrateFileText('style.css', style)
-  tool.markLoaded()
-  return tool
+  return PageTool.fromBundledFiles(pageId, {rule, script, style})
 }
 </script>

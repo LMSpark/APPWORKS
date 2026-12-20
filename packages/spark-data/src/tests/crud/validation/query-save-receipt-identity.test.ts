@@ -5,6 +5,36 @@ import type { DataRow } from '../../../types'
 import { query, resourceOwners } from './query-save.fixture'
 
 describe('formal query-save receipt identity', () => {
+  it('按原实例和原生行键核验单条保存，拒绝同键的其他视图和后来的草稿', async () => {
+    const f = await resourceOwners()
+    const other = await resourceOwners()
+    const persist = f.database.save.getMockImplementation()!
+    let pending = false
+    f.database.hasUnconfirmedSave.mockImplementation(() => pending)
+    f.database.save.mockImplementation(async command => {
+      if (!pending) {pending = true; throw Error('lost')}
+      const receipts = await persist(command)
+      pending = false
+      return receipts
+    })
+    try {
+      f.items.updateEditingValue('1', 'title', 'original')
+      await expect(f.dataSet.saveRecord(f.items, '1')).rejects.toThrow('lost')
+      const verify = vi.spyOn(f.dataSet, 'verifySaveJournalAndRead')
+      await expect(f.dataSet.verifyRecordSave(f.items, 1)).rejects.toThrow('DATA_SET_SAVE_JOURNAL_SCOPE')
+      await expect(f.dataSet.verifyRecordSave(f.orders, '1')).rejects.toThrow('DATA_SET_SAVE_JOURNAL_SCOPE')
+      await expect(f.dataSet.verifyRecordSave(other.items, '1')).rejects.toThrow('DATA_SET_SAVE_JOURNAL_SCOPE')
+      expect(verify).not.toHaveBeenCalled()
+      const save = vi.spyOn(f.dataSet, 'saveChanges')
+      f.items.updateEditingValue('1', 'title', 'later')
+      await expect(f.dataSet.verifyRecordSave(f.items, '1')).resolves.toMatchObject({settlement: 'confirmed', readbacks: []})
+      expect(f.items.getEditingRow('1')?.['title']).toBe('later')
+      await expect(f.dataSet.verifyRecordSave(f.items, '1')).rejects.toThrow('DATA_SET_SAVE_JOURNAL_SCOPE')
+      expect(verify).toHaveBeenCalledOnce()
+      expect(save).not.toHaveBeenCalled()
+    } finally {f.dataSet.destroy(); other.dataSet.destroy()}
+  })
+
   it('rejects a newly staged write when the formal page call changed before dispatch', async () => {
     const f = await resourceOwners()
     let current = true

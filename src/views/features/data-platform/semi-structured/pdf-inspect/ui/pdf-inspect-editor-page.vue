@@ -74,11 +74,7 @@ watch([scenarioId, ruleId, projectId], async ([scene, id, project]) => {
     if (!id.trim()) throw new Error('缺少 ruleId 参数')
     const loaded = await LowcodePdfInspect.loadEditor(scene, project)
     if (!active || own !== generation) {loaded.destroy(); return}
-    const tool=new PageTool({pageId:'pdf-inspect-editor-page'})
-    tool.hydrateFileText('rule.json',rule)
-    tool.hydrateFileText('script.js',script)
-    tool.hydrateFileText('style.css',style)
-    tool.markLoaded()
+    const tool = PageTool.fromBundledFiles('pdf-inspect-editor-page', {rule, script, style})
     const current = session.acquire({tool, scenarioIds: [scene], targetId: project === undefined ? id : `${project}:${id}`,
       scenarioInputs: {[scene]: {ruleId: id}}, loadScenario: async () => loaded})
     await current.load()

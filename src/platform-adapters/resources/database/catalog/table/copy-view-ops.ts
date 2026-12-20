@@ -4,7 +4,7 @@
  * 边界：源定义改变时停止沿用旧快照，结果未知时只核验原批次。
  * AI用途：恢复表复制时分别核对源表、目标键、字段明细及已确认阶段。
  */
-import {DataViewFilter, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {compareSaveTargets, DataViewFilter, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {
   DATABASE_CATALOG_COMMAND_INPUT_TABLE,
   DATABASE_CATALOG_COPY_INPUT_VIEW,
@@ -428,14 +428,14 @@ export async function databaseCatalogCopyTable(dataSet: DataSet): Promise<string
   }
   if(!batch)throw new Error('复制表没有有效保存批次')
   capture.stage = {tablePayload, fieldPayloads, stagedFieldIds, saveAccepted:false, batchId:batch}
+  const expected = selection.views.map(({tableName, viewId, ids}) => ({
+    tableName, viewId, createdCount: ids.length, savedCount: 0, deletedCount: 0,
+  }))
   const result = await dataSet.saveChanges(selection)
   const receipt = result.data
-  const header = receipt?.viewResults.find(item => item.tableName === capture.tableView.tableName && item.viewId === capture.tableView.viewId)
-  const fields = receipt?.viewResults.find(item => item.tableName === capture.stageFieldView.tableName && item.viewId === capture.stageFieldView.viewId)
   const confirmed = receipt?.createdCount ?? 0
-  const complete = receipt && result.success && !receipt.failedCount && !receipt.failedEditingRows
-    && !receipt.savedCount && !receipt.deletedCount && confirmed === 1 + stagedFieldIds.length
-    && header?.createdCount === 1 && (fields?.createdCount ?? 0) === stagedFieldIds.length
+  const complete = receipt && result.success === true && dataSet.saveJournal.batchId === batch
+    && compareSaveTargets(receipt, expected).status === 'matched'
   if (!complete) {
     if (confirmed > 0) throw new Error('部分复制已确认，表头或字段缺少完整新增回执')
     if (result.success && !receipt?.failedCount && !receipt?.failedEditingRows) throw new Error('本次复制未取得新增回执')

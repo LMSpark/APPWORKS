@@ -68,14 +68,7 @@ function openRunPage(): void {
 }
 const {session, ready, loading, error, loadCurrentRoute, viewKey} = useFeaturePageRuntime({
   scenarioId,
-  tool: pageId => {
-    const tool = new PageTool({pageId})
-    tool.hydrateFileText('rule.json', rule)
-    tool.hydrateFileText('script.js', script)
-    tool.hydrateFileText('style.css', style)
-    tool.markLoaded()
-    return tool
-  },
+  tool: pageId => PageTool.fromBundledFiles(pageId, {rule, script, style}),
   navigationId: FLOW_MONITOR_SCENARIO_ID,
   modelName: 'View_FlowObjList',
   componentType: 'flow-run-detail-page',

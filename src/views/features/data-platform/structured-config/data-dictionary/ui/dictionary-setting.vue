@@ -30,11 +30,7 @@ const routeSnapshot = computed(() => {
   const {path, fullPath, name, params, query, hash} = route
   return {path, fullPath, name: name ?? null, params, query, hash}
 })
-const tool = new PageTool({pageId: 'dictionary-setting'})
-tool.hydrateFileText('rule.json', rule)
-tool.hydrateFileText('script.js', script)
-tool.hydrateFileText('style.css', style)
-tool.markLoaded()
+const tool = PageTool.fromBundledFiles('dictionary-setting', {rule, script, style})
 
 const {workspace, runtime, loading, busy, error, revision, uncertain, run, discard, bindScriptHost} = useDictionaryWorkspace({
   dictionaryId: () => props.dictionaryId, purpose: 'design', tool,

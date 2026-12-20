@@ -141,11 +141,7 @@ watch(scenarioId, async id => {
     if (!id) throw new Error('字典管理入口缺少导航绑定的数据空间ID')
     const dataSet = await LowcodeDictionary.loadCatalog(id)
     if (!active || own !== generation) {dataSet.destroy(); return}
-    const tool = new PageTool({pageId: 'data-dictionary-list-page'})
-    tool.hydrateFileText('rule.json', rule)
-    tool.hydrateFileText('script.js', script)
-    tool.hydrateFileText('style.css', style)
-    tool.markLoaded()
+    const tool = PageTool.fromBundledFiles('data-dictionary-list-page', {rule, script, style})
     const current = session.acquire({tool, scenarioIds: [id], mainScenarioId: id, targetId: id,
       loadScenario: async () => dataSet})
     await current.load()

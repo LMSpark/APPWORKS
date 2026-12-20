@@ -31,11 +31,7 @@ const routeSnapshot = computed(() => {
   return {path,fullPath,name:name??null,params,query,hash}
 })
 const navigationId='EDF7DE3E5723E127F98B2A119BE81BF9'
-const tool=new PageTool({pageId:navigationId})
-tool.hydrateFileText('rule.json',rule)
-tool.hydrateFileText('script.js',script)
-tool.hydrateFileText('style.css',style)
-tool.markLoaded()
+const tool = PageTool.fromBundledFiles(navigationId, {rule, script, style})
 const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePageRuntime({
   scenarioId: '23F469CC96AC4B73BA5AE593C0002BD4', navigationId, tool,
   modelName: 'FileDataCatalog', componentType: 'file-manager-page', title: '文件管理',

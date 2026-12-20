@@ -40,14 +40,7 @@ const routeSnapshot = computed(() => {
 const listScope = createAppAuthListScope()
 const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePageRuntime({
   scenarioId, modelName, componentType: 'enterprise-app-auth-application-page', title: '申请列表',
-  tool: pageId => {
-    const tool = new PageTool({pageId})
-    tool.hydrateFileText('rule.json', rule)
-    tool.hydrateFileText('script.js', script)
-    tool.hydrateFileText('style.css', style)
-    tool.markLoaded()
-    return tool
-  },
+  tool: pageId => PageTool.fromBundledFiles(pageId, {rule, script, style}),
   optionModels: ['Base_Enterprise_Info', 'Base_AppSystemList', 'app_auth_status'], optionViews: [byShortNameKey],
   queryContext: () => ({entShortName: listScope.load().entShortName}),
 })

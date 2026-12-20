@@ -57,14 +57,7 @@ let generation = 0
 
 const {ready: runtimeReady, session, loading: runtimeLoading, error: runtimeError, loadCurrentRoute} = useFeaturePageRuntime({
   scenarioId,
-  tool: pageId => {
-    const tool = new PageTool({pageId})
-    tool.hydrateFileText('rule.json', rule)
-    tool.hydrateFileText('script.js', script)
-    tool.hydrateFileText('style.css', style)
-    tool.markLoaded()
-    return tool
-  },
+  tool: pageId => PageTool.fromBundledFiles(pageId, {rule, script, style}),
   modelName: 'View_FlowObjList',
   componentType: 'bus-flow-detail-page',
   title: '业务流程详情',

@@ -4,7 +4,7 @@
  * 边界：不持有业务数据、权限或请求实现；各定义owner负责领域校验，原数据层负责提交回执。
  * AI用途：模型工作区统一保存，所有阶段预检通过后才应用并派发一个批次。
  */
-import {hasConsistentSaveTotals, queryContextIdentity, sameQueryReplacementValue, RequestState,DataSetSavePreflightError,type DataSet,type DataView} from '@spark-appworks/spark-data'
+import {compareSaveTargets, queryContextIdentity, sameQueryReplacementValue, RequestState,DataSetSavePreflightError,type DataSet,type DataView} from '@spark-appworks/spark-data'
 import type {PageDataSpaceViewState} from '../view-design/view-design'
 import type {DataSpaceDesignApi} from '@/platform-adapters/api'
 import type {DataColumn} from '@spark-appworks/spark-data'
@@ -156,17 +156,12 @@ export class DataSpaceDefinitionSave {
 
 function assertDefinitionReceipt(result: Awaited<ReturnType<DataSet['saveChanges']>>, batch: DataSpaceDefinitionCaptureBatch): void {
   const data = result.data
-  const targets = batch.targets
-  if (result.success !== true || data?.viewCount !== targets.length || !hasConsistentSaveTotals(data)
-    || data.viewResults.length !== targets.length) {
-    throw new Error(result.message ? `定义保存回执未确认原联合批次全部目标：${result.message}` : '定义保存回执未确认原联合批次全部目标')
+  const comparison = result.success === true && data ? compareSaveTargets(data, batch.targets) : undefined
+  if (comparison?.status === 'mismatch') {
+    throw new Error(`定义保存回执与原目标不匹配：${comparison.tableName}@${comparison.viewId}`)
   }
-  for (const target of targets) {
-    const receipt = data.viewResults.find(view => view.tableName === target.tableName && view.viewId === target.viewId)
-    if (receipt?.createdCount !== target.createdCount || receipt.savedCount !== target.savedCount
-      || receipt.deletedCount !== target.deletedCount) {
-      throw new Error(`定义保存回执与原目标不匹配：${target.tableName}@${target.viewId}`)
-    }
+  if (comparison?.status !== 'matched') {
+    throw new Error(result.message ? `定义保存回执未确认原联合批次全部目标：${result.message}` : '定义保存回执未确认原联合批次全部目标')
   }
 }
 

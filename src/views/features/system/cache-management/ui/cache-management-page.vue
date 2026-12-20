@@ -119,11 +119,7 @@ async function loadCurrentRoute():Promise<void>{
  let current:ReturnType<NativePageRuntimeSession['acquire']>|undefined
  try{
   if(typeof projectId!=='string'||!projectId||scene!==scenarioId||typeof nodeId!=='string'||!nodeId||state!=='resolved')throw Error('缓存管理入口缺少正式导航身份或数据空间绑定')
-  const tool=new PageTool({pageId:nodeId})
-  tool.hydrateFileText('rule.json',rule)
-  tool.hydrateFileText('script.js',script)
-  tool.hydrateFileText('style.css',style)
-  tool.markLoaded()
+  const tool = PageTool.fromBundledFiles(nodeId, {rule, script, style})
   current=runtimeSession.acquire({tool,scenarioIds:[scenarioId],targetId:`${projectId}:${nodeId}`,
     loadScenario:id=>loadLowcodeRuntimeScenario({projectId,scenarioId:id})})
   await current.load()

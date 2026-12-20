@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-20 [第 1246 批](../data-space-retirement-ledger.md#appworks-shared-host-1246)（04-01-03-02-01，本地已验）。接收项目模型的内置只读工具，按原实例交付。正式发布、工作文件和按需单文件解析仍按各自来源核对。本地浏览器比对 30 个工具、55 个根节点，释放一份后同页另一实例仍可用。
+
 2026-12-19 第 1219 批（04-01-03-02-01）。[运行池](../../packages/spark-app/src/router/page-runtime-pool.ts#L602)和运行实例统一使用 `verifyLoad`。按发布来源装配配置页时，[缺少复核](../../packages/spark-project-model/src/page/runtime-page.ts#L340)在工具文件和场景加载前拒绝。装配结束仍在交付前复核，拒绝即释放，原生页、设计及预览保持各自合同。[缺复核反例](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L141)改前误成功，改后包内 131 项和宿主发布 105 项通过。[阶段证据](../data-space-retirement-ledger.md#appworks-runtime-1219)另列真实会话的入口类型，正式发布须用能实际装配该配置页的获准节点复验。
 
 2026-12-18 第 1030 批（04-01-03-02，五项本地合并复验）。同一源码版本下分段验证下列交接，正式工单贯通仍由[上级实际使用](04-01-03-page-delivery.md#04-01-03-03)核验。

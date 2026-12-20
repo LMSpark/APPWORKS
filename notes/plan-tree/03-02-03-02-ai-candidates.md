@@ -100,7 +100,7 @@
 
 2026-12-15 第 587 批（03-02-03-02-07，本地）。[原次文件回执](../../src/services/page-design/page-design-inline-delivery.ts#L315)要求唯一文件视图与汇总的新增、更新和编辑行数对应，失败视图、行键和错误明细均为空。[六项反例](../../tests/app/services/page-design-inline-delivery.test.ts#L821)在实际夹具上传后改变回执，核原请求、待核文件及单次上传。保留其他文件独立结算和已确认后的处理失败。未验证正式服务回读。
 
-2026-12-15 第 586 批（03-02-03-02-06，本地）。[文件交付](../../packages/spark-project-model/src/page/page-tool.ts#L214)在原绑定、原查询行之外固定 DataSet 待提交草稿，派发前复核正文读写和编辑动作。[后续文件](../../tests/app/services/page-design-inline-delivery.test.ts#L400)同文重建或许可撤销均不派发，前项回执保留。[手工保存](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L439)遇草稿撤回或替换返回未提交，[候选](../../tests/app/dev/page-design-file-notices.test.ts#L159)失效则拒绝。原次待核仍走独立恢复，未验证实服强校验。
+2026-12-15 第 586 批（03-02-03-02-06，本地）。[文件交付](../../packages/spark-project-model/src/page/page-tool.ts#L238)在原绑定、原查询行之外固定 DataSet 待提交草稿，派发前复核正文读写和编辑动作。[后续文件](../../tests/app/services/page-design-inline-delivery.test.ts#L400)同文重建或许可撤销均不派发，前项回执保留。[手工保存](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L439)遇草稿撤回或替换返回未提交，[候选](../../tests/app/dev/page-design-file-notices.test.ts#L159)失效则拒绝。原次待核仍走独立恢复，未验证实服强校验。
 
 2026-12-15 第 585 批（03-02-03-02-05，本地）。[生成检查](../../src/services/page-design/page-design-ai-runner.ts#L382)保留原规则版本和结论，[工作台](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L511)单列决定稿复核，[发布对照](../../src/views/features/application/application-function-management/ui/blueprint-state/page-ai-publication-comparison.ts#L69)按请求和文件显示两次结果及未执行范围。[缺场景后补齐](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1042)保留候选待核，人工修正通过也不改写原失败。未关联的文件不推定规则通过。仅本地对照，不代替正式采用或运行验收。
 
@@ -184,7 +184,7 @@
 
 2026-12-14 第 285 批（03-02-03-02-07，本地验证）。[工作台](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L423)在异步等待前固定页面、文件视图及查询，指定正文[仅作比对](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L464)。[候选提交](../../tests/app/dev/page-design-file-notices.test.ts#L159)覆盖撤销、人工改稿、重绑、无修改和单次成功，原次未知须另行核验。未验实服。
 
-2026-12-14 第 284 批（03-02-03-02-06，本地验证）。[PageTool](../../packages/spark-project-model/src/page/page-tool.ts#L214)捕获原文件绑定、查询及正式行，[交付](../../src/services/page-design/page-design-inline-delivery.ts#L139)在每份文件提交前核对。[同文重查与重绑](../../tests/app/services/page-design-inline-delivery.test.ts#L400)均保留原脚本回执和未发样式；[只读投影](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L14)不能充当交付来源。仍须正式写权限和服务回读。
+2026-12-14 第 284 批（03-02-03-02-06，本地验证）。[PageTool](../../packages/spark-project-model/src/page/page-tool.ts#L238)捕获原文件绑定、查询及正式行，[交付](../../src/services/page-design/page-design-inline-delivery.ts#L139)在每份文件提交前核对。[同文重查与重绑](../../tests/app/services/page-design-inline-delivery.test.ts#L400)均保留原脚本回执和未发样式；[只读投影](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L14)不能充当交付来源。仍须正式写权限和服务回读。
 
 2026-12-14 第 283 批（03-02-03-02-06，本地验证）。[原交付目标](../../src/services/page-design/page-design-inline-delivery.ts#L106)固定工作区、页面、请求和场景。[宿主复核后](../../src/services/page-design/page-design-inline-delivery.ts#L146)逐文件检查原页面与捕获正文。[预检替换](../../tests/app/services/page-design-inline-delivery.test.ts#L384)不上传，[多文件交付](../../tests/app/services/page-design-inline-delivery.test.ts#L400)保留首份成功及第二份未提交修改。同文重查的文件行身份仍待核对。
 

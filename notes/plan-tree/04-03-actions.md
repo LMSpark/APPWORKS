@@ -122,7 +122,7 @@
 
 2026-12-13 第 217 批（04-03-03，本地验证）。[流程设计](../../src/views/features/workflow/flow-model/design/ui/flow-design-page.vue#L319)区分工作区回读和目录刷新，未核清前保护原实例。[操作按钮](../../src/views/features/workflow/flow-model/design/ui/tool/script.js#L17)仅在对应读取失败后显示重试。[连续故障联测](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-directory-mount.test.ts#L362)核工作区读取失败后不刷新目录，工作区恢复而目录失败时保留弹窗并提示，重试仅增加一次目录读取，设计读取与写入次数不变。
 
-2026-12-13 第 216 批（04-03-03，本地验证）。[流程模型目录](../../src/views/features/workflow/flow-model/ui/flow-model-list-page.vue#L80)提交开始至原键回读完成持续保留实例，读到旧值时转为待重读。[目录挂载联测](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-directory-mount.test.ts#L136)在回执确认后暂停读取，验证关闭被拒；旧值返回后按 FM-1 重读，核清后关闭。以倒序同名记录重新装配独立实例，只有 FM-1 对应新备注，原页一次写入、新页零写入。
+2026-12-13 第 216 批（04-03-03，本地验证）。[流程模型目录](../../src/views/features/workflow/flow-model/ui/flow-model-list-page.vue#L73)提交开始至原键回读完成持续保留实例，读到旧值时转为待重读。[目录挂载联测](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-directory-mount.test.ts#L136)在回执确认后暂停读取，验证关闭被拒；旧值返回后按 FM-1 重读，核清后关闭。以倒序同名记录重新装配独立实例，只有 FM-1 对应新备注，原页一次写入、新页零写入。
 
 2026-12-13 第 215 批（04-03-03，本地验证）。[原生功能页](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L114)重载与退出共用运行实例及页面独立保留条件。[实例池](../../packages/spark-app/src/router/system-page-identity/system-page-identity-pool.ts#L165)优先核原调用阻断原因，页面额外待办仍阻止关闭。单标签只查本实例，切域查全部，强制撤销仍释放。[原生保存联测](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L47)核独立回读标志、提交中与后续编辑、撤销重开不重发。[标签联测](../../tests/runtime/page/runtime/system-page-dirty.test.ts#L91)核不同参数下关闭干净实例不影响原待办。
 

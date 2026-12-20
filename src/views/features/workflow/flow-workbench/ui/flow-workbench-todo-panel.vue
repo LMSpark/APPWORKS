@@ -53,12 +53,7 @@ const shell = rules[0]
 const tabs = shell?.children[0]?.props.tabs
 if (!shell || !tabs) throw Error('流程工作台工具缺少标签声明')
 const {activeTab, selectTab, viewKey, session, ready, loading, error, loadCurrentRoute} = useFlowWorkbenchTodo(pageId => {
-  const tool = new PageTool({pageId})
-  tool.hydrateFileText('rule.json', JSON.stringify(rules))
-  tool.hydrateFileText('script.js', script)
-  tool.hydrateFileText('style.css', style)
-  tool.markLoaded()
-  return tool
+  return PageTool.fromBundledFiles(pageId, {rule: JSON.stringify(rules), script, style})
 }, props.mobile)
 const runtime = computed(() => ready.value ? session.runtime : undefined)
 const routeSnapshot = computed(() => {

@@ -432,7 +432,24 @@ describe('database/catalog/db-view-ops', () => {
     expect(dbView.rows.find(row => row['Name'] === 'spark_bid')?.['SchemaName']).toBe('spark_bid')
   })
 
-  it('blocks cancel and create after an unknown save, then verifies only the original DataView target', async () => {
+  it('新增数据库未取得原行回执时不把草稿键当成正式键', async () => {
+    const ds = await LowcodeDatabaseDirectory.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
+    sets.push(ds)
+    const servers = requireDatabaseCatalogServerView(ds), view = requireDatabaseCatalogDbView(ds)
+    servers.setSelectedRows([servers.rows[0]!])
+    const edit = await databaseCatalogDbBeginCreate(view, servers)
+    view.updateEditingValue(edit.id, 'Name', 'missing-receipt')
+    const save = ds.saveChanges.bind(ds)
+    vi.spyOn(ds, 'saveChanges').mockImplementationOnce(options => {
+      view.discardPendingChanges([edit.id])
+      return save(options)
+    })
+    await expect(databaseCatalogDbSaveEdit(ds, view, edit)).rejects.toThrow('回执')
+    expect(edit.savedId).toBeUndefined()
+    expect(http.requests.filter(item => item.url === '/api/DataOperation/BatchTableOperateRequestByCRUD')).toHaveLength(0)
+  })
+
+  it('blocks cancel and create and rejects verification without an original journal', async () => {
     const ds = await LowcodeDatabaseDirectory.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
     sets.push(ds)
     const serverView = requireDatabaseCatalogServerView(ds)
@@ -441,15 +458,14 @@ describe('database/catalog/db-view-ops', () => {
     const edit = await databaseCatalogDbBeginCreate(dbView, serverView)
     dbView.updateEditingValue(edit.id, 'Name', 'unknown-save')
     Object.defineProperty(dbView, 'hasUnconfirmedSave', {configurable: true, get: () => true})
-    const saveChanges = vi.spyOn(ds, 'saveChanges').mockResolvedValue({success: true} as never)
-    vi.spyOn(dbView, 'refresh').mockResolvedValue(undefined)
-
+    const saveChanges = vi.spyOn(ds, 'saveChanges')
+    const verify = vi.spyOn(ds, 'verifySaveJournalAndRead')
     expect(() => databaseCatalogDbCancelEdit(dbView, edit)).toThrow('请先核验未确认的保存结果')
     await expect(databaseCatalogDbBeginCreate(dbView, serverView)).rejects.toThrow('当前不能新增数据库')
-    await databaseCatalogDbSaveEdit(ds, dbView, edit)
-
-    expect(saveChanges).toHaveBeenCalledOnce()
-    expect(saveChanges).toHaveBeenCalledWith({views: [{tableName: dbView.tableName, viewId: dbView.viewId, ids: [edit.id]}]})
+    await expect(databaseCatalogDbSaveEdit(ds, dbView, edit)).rejects.toThrow('原批次或记录已变化')
+    expect(saveChanges).not.toHaveBeenCalled()
+    expect(verify).not.toHaveBeenCalled()
+    expect(edit.savedId).toBeUndefined()
   })
 
   it.each([{primaryKey: 'rowid', failRead: false}, {primaryKey: 'Id', failRead: false}, {primaryKey: 'Id', failRead: true}])(

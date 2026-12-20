@@ -4,7 +4,7 @@
  * 边界：只经调用方DataView所属DataSet提交；结果未确认时保留原捕获交目录核验，明确失败才撤销本地修改，不重发、不承诺事务。
  * AI用途：按原视图和行键提交，区分写入未确认及写入确认后回读失败。
  */
-import type {DataRow, DataSet, DataSetSaveChangesResult, DataView} from '@spark-appworks/spark-data'
+import {compareSaveTargets, type DataRow, type DataSet, type DataSetSaveChangesResult, type DataView} from '@spark-appworks/spark-data'
 
 /** 同批报表操作中的一个正式视图及其指定行键。 */
 export type ReportSaveTarget = Readonly<{
@@ -104,6 +104,11 @@ export async function commitReportChanges({label, kind, targets}: ReportSaveRequ
   const required = targets.filter(target => target.ids.length > 0)
   const selection={views:required.map(target=>
     ({tableName:target.view.tableName,viewId:target.view.viewId,ids:[...target.ids]}))}
+  if (!selection.views.length) throw new Error(`${label}没有已确认的报表保存回执`)
+  const expected = selection.views.map(({tableName, viewId, ids}) => {
+    const count = new Set(ids).size
+    return {tableName, viewId, createdCount: 0, savedCount: kind === 'update' ? count : 0, deletedCount: kind === 'delete' ? count : 0}
+  })
   const batchId = dataSet.prepareSaveJournal(selection).batchId
   let result: Awaited<ReturnType<DataSet['saveChanges']>>
   try {
@@ -111,22 +116,17 @@ export async function commitReportChanges({label, kind, targets}: ReportSaveRequ
   } catch (cause) {
     throw discardNotApplied(dataSet, batchId, `${label}失败：${cause instanceof Error ? cause.message : String(cause)}`)
   }
-  if (!result.success || !result.data) {
+  if (result.success !== true || !result.data) {
     const receipts = result.data?.viewResults.map(item =>
       `${item.tableName}：删除${item.deletedCount}、更新${item.savedCount}、失败${item.failedCount + item.failedEditingRows}`).join('；')
     throw discardNotApplied(dataSet, batchId, `${label}未全部成功：${result.error?.message ?? result.message ?? '缺少回执'}${receipts ? `（${receipts}）` : ''}`)
   }
   if (!batchId || dataSet.saveJournal.batchId !== batchId) throw new Error(`${label}缺少本次原报表批次，未确认结果`)
   const batch = result.data
-  const counts = required.map(target => {
-    const receipt = batch.viewResults.find(item => item.tableName === target.view.tableName && item.viewId === target.view.viewId)
-    const expected = new Set(target.ids).size
-    const written = receipt ? (kind === 'delete' ? receipt.deletedCount : receipt.savedCount) : 0
-    const total = receipt ? receipt.createdCount + receipt.savedCount + receipt.deletedCount : 0
-    return {all: written === expected && total === written, total}
-  })
-  if (!counts.some(item => item.total > 0)) throw new Error(`${label}没有已确认的报表保存回执`)
-  if (!counts.every(item => item.all)) throw new Error(`${label}不完整，报表保存仅部分确认，请核对原报表与版本`)
+  const comparison = compareSaveTargets(batch, expected)
+  if (comparison.status === 'empty') throw new Error(`${label}没有已确认的报表保存回执`)
+  if (comparison.status === 'invalid') throw new Error(`${label}的报表保存回执与原批次不符，请核对原报表与版本`)
+  if (comparison.status !== 'matched') throw new Error(`${label}不完整，报表保存仅部分确认，请核对原报表与版本`)
   return batch
 }
 

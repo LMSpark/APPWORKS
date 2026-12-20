@@ -68,14 +68,7 @@ const design = shallowRef<DesignOpening>(), designDirty = ref(false), designRead
 const busy = ref(false), awaitingReadback = ref(false)
 const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePageRuntime({
   scenarioId, modelName, componentType: 'flow-model-list-page', title: '流程模型列表',
-  tool: pageId => {
-    const tool = new PageTool({pageId})
-    tool.hydrateFileText('rule.json', rule)
-    tool.hydrateFileText('script.js', script)
-    tool.hydrateFileText('style.css', style)
-    tool.markLoaded()
-    return tool
-  },
+  tool: pageId => PageTool.fromBundledFiles(pageId, {rule, script, style}),
   // 回执确认后视图已解除提交锁，目录仍需等原键回读结束或交接待核验状态。
   preserveRuntime: () => busy.value || awaitingReadback.value || designDirty.value || designReadback.value,
   optionViews: [buildDataViewKey('Base_AppSystemList', 'default', FLOW_DESIGN_SCENARIO_ID)],

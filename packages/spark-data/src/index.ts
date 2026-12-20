@@ -25,7 +25,7 @@ export { SparkData } from './spark-data'
 // ===== 核心类（框架层必要直接引用）=====
 
 export { DataSet, DataSetSavePreflightError } from './dataset/dataset'
-export { hasConsistentSaveTotals, readSingleViewSaveReceipt } from './dataset/dataset-save-journal-support'
+export { compareSaveTargets, hasConsistentSaveTotals, readSingleViewSaveReceipt } from './dataset/dataset-save-journal-support'
 export { restrictPreviewDataSet } from './dataset/preview'
 export { hasDetachedCreateDrafts } from './strategies/query-save/detached-create-drafts'
 export { DataTable, type DataTableQuerySaveRule, type DataTableQuerySaveRuleGroup, type DataTableQuerySaveRuleInput, type DataTableQueryReferenceChange, type DataTableQuerySaveReferences } from './data-table'

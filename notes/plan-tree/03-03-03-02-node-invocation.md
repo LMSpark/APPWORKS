@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-20 [第 1246 批](../data-space-retirement-ledger.md#appworks-shared-host-1246)（03-03-03-02-02，本地已验）。将内置三文件的完整性检查和一次装载收进项目模型。宿主继续明确给出工具身份和文件来源。30 处已改用 `PageTool.fromBundledFiles`，缺件、规则损坏和同页实例隔离用例通过。
+
 2026-12-19 第 1179 批（03-03-03-02-04，本地）。[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L587)固定原引用与方法返回对象各自的校验函数和接收者。写入前、投影后、弹窗前后及异步失败时复核。[工单详情](../../tests/ui/component/host-command-result.test.ts#L282)核按原键 42 交付，取值时换版不覆盖原行，投影后换版保留已交付行并停止后续显示。弹窗期间替换证明不能绕过原校验，过期异常不转发，成功提示和下一步仅在有效时继续。未验证实服授权和业务回执。
 
 2026-12-19 第 1178 批（03-03-03-02-03，本地）。[共有查询参数](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L422)每次只取一次，已配置时仅接受普通对象的具名字符串值。[工具准备后再取节点声明](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L191)，防止工具装配期间新加的固定项被共有条件覆盖。[十二例](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L619)核十种无效输入或冲突零装配、零查询。显式空对象和空字符串可用，页面保留 false 与 0。未验实服查询范围。

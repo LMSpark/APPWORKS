@@ -208,11 +208,7 @@ watch(scenarioId, async id => {
     if (!id) throw new Error('逻辑视图入口缺少导航绑定的数据空间ID')
     const dataSet = await LowcodeLogicView.loadCatalog(id)
     if (!active || own !== generation) {dataSet.destroy(); return}
-    const tool = new PageTool({pageId: 'logic-view-list-page'})
-    tool.hydrateFileText('rule.json', rule)
-    tool.hydrateFileText('script.js', script)
-    tool.hydrateFileText('style.css', style)
-    tool.markLoaded()
+    const tool = PageTool.fromBundledFiles('logic-view-list-page', {rule, script, style})
     const current = session.acquire({tool, scenarioIds: [id], mainScenarioId: id, targetId: id,
       loadScenario: async () => dataSet})
     await current.load()

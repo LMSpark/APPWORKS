@@ -142,10 +142,7 @@ export function databaseServerCancelEdit(view: DataView, edit: DatabaseServerEdi
 
 async function commit(dataSet: DataSet, view: DataView, id: string): Promise<void> {
   if (view.hasUnconfirmedSave) {
-    const {batchId, views} = dataSet.saveJournal
-    const original = views.find(item => item.tableName === view.tableName && item.viewId === view.viewId && item.state === 'unknown')
-    if (!batchId || original?.ids.length !== 1 || original.ids[0] !== id) throw new Error('原服务器编辑批次或记录已变化')
-    const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: [view], readbackViews: []})
+    const result = await dataSet.verifyRecordSave(view, id)
     if (result.settlement !== 'confirmed') throw result.verificationError ?? result.journal.originalError ?? new Error('原服务器编辑未确认')
     if (view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()) return
   } else {

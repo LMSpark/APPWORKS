@@ -35,14 +35,7 @@ const recoverySession = shallowRef<DataRecoverySession>()
 const locked = computed(() => recoverySession.value?.locked === true)
 const {session, ready, loading, error, reloadBlocked, loadCurrentRoute} = useFeaturePageRuntime({
   scenarioId, modelName: 'Base_AppSystemList', componentType: 'data-recovery-page', title: '数据恢复',
-  tool: pageId => {
-    const tool = new PageTool({pageId})
-    tool.hydrateFileText('rule.json', rule)
-    tool.hydrateFileText('script.js', script)
-    tool.hydrateFileText('style.css', style)
-    tool.markLoaded()
-    return tool
-  },
+  tool: pageId => PageTool.fromBundledFiles(pageId, {rule, script, style}),
   preserveRuntime: () => locked.value,
 })
 const route = useRoute()

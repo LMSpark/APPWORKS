@@ -220,6 +220,38 @@ describe('报表保存只沿原SPARK Data日志恢复', () => {
   })
 })
 
+it.each(['selection','extra','duplicate'] as const)('按派发时的报表目标核对回执，拒绝多余或重复分项 (%s)', async mode => {
+  const {ApiBackend} = await import('../../page/api-provider/api-provider.fixture')
+  const http = new ApiBackend()
+  const ids = ['CAPTURED']
+  http.records = {Base_ReportInfo: [{rowid: 'CAPTURED', RptName: '报表', RptDesc: '原稿'}], Base_Report: []}
+  const f = await createReportRuntime('report-save-selection', http)
+  try {
+    await f.info.editRowById('CAPTURED', {RptDesc: '已修改'})
+    const save = f.dataSet.saveChanges.bind(f.dataSet)
+    const dispatch = vi.spyOn(f.dataSet, 'saveChanges').mockImplementationOnce(async options => {
+      const result = await save(options)
+      const data = result.data
+      const receipt = data?.viewResults[0]
+      if (!data || !receipt) throw Error('缺少原报表回执')
+      if (mode === 'selection') {
+        ids.push('LATER')
+        return result
+      }
+      const extra = mode === 'extra' ? {...receipt, viewId: 'another'} : receipt
+      return {...result, data: {...data, viewCount: 2, savedCount: 2, appliedEditingRows: 2 * data.appliedEditingRows,
+        viewResults: [receipt, extra]}}
+    })
+    const pending = commitReportChanges({label: '保存报表说明', kind: 'update', targets: [{view: f.info, ids}]})
+    if (mode === 'selection') await expect(pending).resolves.toMatchObject({savedCount: 1})
+    else await expect(pending).rejects.toThrow('报表保存')
+    expect(dispatch).toHaveBeenCalledOnce()
+    expect(http.saves).toHaveLength(1)
+    const reopened = await readPersistedReport('report-save-selection', http)
+    expect(reopened.info.rows[0]?.['RptDesc']).toBe('已修改')
+  } finally {f.runtime.dispose()}
+})
+
 it('keeps the original report receipt in its own runtime when the same record is edited twice', async () => {
   const {ApiBackend} = await import('../../page/api-provider/api-provider.fixture')
   const http = new ApiBackend()

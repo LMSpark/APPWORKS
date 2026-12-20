@@ -50,12 +50,7 @@ const {
   scenarioId,
   tool: pageId => {
     routeSnapshot.value = captureRoute()
-    const tool = new PageTool({pageId})
-    tool.hydrateFileText('rule.json', rule)
-    tool.hydrateFileText('script.js', script)
-    tool.hydrateFileText('style.css', style)
-    tool.markLoaded()
-    return tool
+    return PageTool.fromBundledFiles(pageId, {rule, script, style})
   },
   ...(!props.mobile ? {navigationId: FLOW_MONITOR_SCENARIO_ID} : {}),
   modelName: 'View_FlowObjList',

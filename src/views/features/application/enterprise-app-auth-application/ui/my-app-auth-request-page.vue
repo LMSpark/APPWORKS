@@ -68,14 +68,7 @@ const reload = createAppAuthListRefresh()
 const listScope = createAppAuthListScope()
 const host = useFeaturePageRuntime({
   scenarioId, modelName, componentType: 'my-app-auth-request-page', title: '我的申请',
-  tool: pageId => {
-    const tool = new PageTool({pageId})
-    tool.hydrateFileText('rule.json', rule)
-    tool.hydrateFileText('script.js', script)
-    tool.hydrateFileText('style.css', style)
-    tool.markLoaded()
-    return tool
-  },
+  tool: pageId => PageTool.fromBundledFiles(pageId, {rule, script, style}),
   optionModels: ['app_auth_status', 'app_request_type'], peerScenarioIds: [APP_AUTH_SCENARIOS.apply, APP_AUTH_SCENARIOS.review], optionViews: [appNamesKey, enterpriseKey],
   queryContext: () => {
     const {enterpriseId, entShortName} = listScope.load()

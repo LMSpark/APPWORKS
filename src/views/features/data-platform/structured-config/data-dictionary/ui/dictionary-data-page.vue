@@ -39,11 +39,7 @@ const routeSnapshot = computed(() => {
   const {path, fullPath, name, params, query, hash} = route
   return {path, fullPath, name: name ?? null, params, query, hash}
 })
-const tool = new PageTool({pageId: 'dictionary-data-page'})
-tool.hydrateFileText('rule.json', rule)
-tool.hydrateFileText('script.js', script)
-tool.hydrateFileText('style.css', style)
-tool.markLoaded()
+const tool = PageTool.fromBundledFiles('dictionary-data-page', {rule, script, style})
 const owner = useDictionaryWorkspace({
   dictionaryId: () => props.dictionaryId, open: () => props.open, purpose: 'data', tool,
   onPending: value => emit('pending', value),

@@ -15,6 +15,15 @@ export type PageToolOptions=Readonly<{
   /** 定位页面工具及其文件的标识，独立于调用实例。 */
   pageId:string
 }>
+/** 内置工具的三份原始文本。空脚本和空样式须由页面显式提供。 */
+type BundledPageFiles = Readonly<{
+  /** rule.json 的原文，按页面节点规则解析。 */
+  rule: string
+  /** script.js 的原文，装载时不执行。 */
+  script: string
+  /** style.css 的原文，样式作用域由调用实例隔离。 */
+  style: string
+}>
 /** 三文件编译输出，供一次页面调用物化；场景视图配置由场景文件独立提供。 */
 export type PageToolDefinition=Readonly<{
   /** 定位页面工具及其文件的标识，独立于调用实例。 */
@@ -88,6 +97,21 @@ export class PageTool{
     const thisTool=this
     this.script=this.createTextProjection('script.js')
     this.style=this.createTextProjection('style.css')
+  }
+
+  /** 只为宿主随包提供的三文件创建独立投影。缺件或规则损坏时不交付工具，不替代配置页发布核验。 */
+  static fromBundledFiles(pageId: string, files: BundledPageFiles): PageTool {
+    const tool = new PageTool({pageId})
+    const texts: Record<PageToolFileName, string> = {
+      'rule.json': files.rule, 'script.js': files.script, 'style.css': files.style,
+    }
+    for (const name of PAGE_TOOL_FILE_NAMES) {
+      const text = texts[name]
+      if (typeof text !== 'string') throw new Error(`页面工具 ${tool.pageId} 缺少 ${name} 正文`)
+      tool.hydrateFileText(name, text)
+    }
+    tool.markLoaded()
+    return tool
   }
 
   /** 检查本次调用所需内容是否已装入。 */

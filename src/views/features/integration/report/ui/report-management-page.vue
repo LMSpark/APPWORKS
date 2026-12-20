@@ -41,14 +41,7 @@ const {sparkConsume} = useSparkComponent({type: 'report-management-page'})
 const pageService = consumeRequiredPageService(sparkConsume, 'report-management-page')
 const {viewKey, session, ready, loading, error, reloadBlocked, loadCurrentRoute} = useFeaturePageRuntime({
   scenarioId, modelName: 'Base_ReportInfo', componentType: 'report-management-page', title: '业务报表管理',
-  tool: pageId => {
-    const tool = new PageTool({pageId})
-    tool.hydrateFileText('rule.json', rule)
-    tool.hydrateFileText('script.js', script)
-    tool.hydrateFileText('style.css', style)
-    tool.markLoaded()
-    return tool
-  },
+  tool: pageId => PageTool.fromBundledFiles(pageId, {rule, script, style}),
   preserveRuntime: () => hasPending(),
   optionModels: ['Base_Report', 'Base_AppSystemList', 'Base_DataSet', '功能导航状态字典'],
 })

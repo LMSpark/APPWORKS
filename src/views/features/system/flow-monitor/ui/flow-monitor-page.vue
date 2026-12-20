@@ -32,14 +32,7 @@ const pageService = consumeRequiredPageService(sparkConsume, 'flow-monitor-page'
 const scenarioId = 'E328FBBF518141973C575D612CD75151'
 const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePageRuntime({
   scenarioId, modelName: 'View_FlowObjList', componentType: 'flow-monitor-page', title: '流程监控',
-  tool: pageId => {
-    const tool = new PageTool({pageId})
-    tool.hydrateFileText('rule.json', rule)
-    tool.hydrateFileText('script.js', script)
-    tool.hydrateFileText('style.css', style)
-    tool.markLoaded()
-    return tool
-  },
+  tool: pageId => PageTool.fromBundledFiles(pageId, {rule, script, style}),
   optionModels: ['Dict_state'],
 })
 const router = useRouter()

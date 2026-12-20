@@ -43,11 +43,7 @@ const routeSnapshot = computed(() => {
   const {path, fullPath, name, params, query, hash} = route
   return {path, fullPath, name: name ?? null, params, query, hash}
 })
-const tool = new PageTool({pageId: 'apply-app-auth-page'})
-tool.hydrateFileText('rule.json', rule)
-tool.hydrateFileText('script.js', script)
-tool.hydrateFileText('style.css', style)
-tool.markLoaded()
+const tool = PageTool.fromBundledFiles('apply-app-auth-page', {rule, script, style})
 const listScope = createAppAuthListScope()
 const {session, ready, loading, error: loadError, loadCurrentRoute} = useFeaturePageRuntime({
   scenarioId: APP_AUTH_SCENARIOS.myRequests,

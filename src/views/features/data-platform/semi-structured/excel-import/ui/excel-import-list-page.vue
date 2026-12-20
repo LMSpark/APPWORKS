@@ -251,11 +251,7 @@ watch([scenarioId, projectId], async ([id, project]) => {
     if (!id) throw new Error('Excel 导入入口缺少导航绑定的数据空间ID')
     const targetId=project===undefined?id:`${project}:${id}`
     const inCatalog=project===APPLICATION_CATALOG_PROJECT_ID
-    const tool=new PageTool({pageId:'excel-import-list-page'})
-    tool.hydrateFileText('rule.json',rule)
-    tool.hydrateFileText('script.js',script)
-    tool.hydrateFileText('style.css',style)
-    tool.markLoaded()
+    const tool = PageTool.fromBundledFiles('excel-import-list-page', {rule, script, style})
     const current=session.acquire({tool,scenarioIds:[id],targetId,
       loadScenario:scenario=>LowcodeExcelImport.loadCatalog(scenario,project)})
     if(inCatalog){

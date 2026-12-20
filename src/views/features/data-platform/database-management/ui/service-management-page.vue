@@ -196,11 +196,7 @@ watch(scenarioId, async id => {
     const v = requireDatabaseServerView(ds)
     dataSet.value = ds; view.value = v
     const formKey = ds.scenarioId ?? id
-    const tool = new PageTool({pageId: 'service-management-page'})
-    tool.hydrateFileText('rule.json', rule)
-    tool.hydrateFileText('script.js', script)
-    tool.hydrateFileText('style.css', style)
-    tool.markLoaded()
+    const tool = PageTool.fromBundledFiles('service-management-page', {rule, script, style})
     const current = session.acquire({tool, scenarioIds: [formKey], targetId: formKey,
       loadScenario: async () => ds})
     await current.load()

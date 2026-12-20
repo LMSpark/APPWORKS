@@ -394,11 +394,7 @@ watch([scenarioId, projectId], async ([id, project]) => {
     if (!id) throw new Error('PDF 识别入口缺少导航绑定的数据空间ID')
     const dataSet = await LowcodePdfInspect.loadCatalog(id, project)
     if (!active || own !== generation) {dataSet.destroy(); return}
-    const tool=new PageTool({pageId:'pdf-inspect-list-page'})
-    tool.hydrateFileText('rule.json',catalogRule)
-    tool.hydrateFileText('script.js',catalogScript)
-    tool.hydrateFileText('style.css',catalogStyle)
-    tool.markLoaded()
+    const tool = PageTool.fromBundledFiles('pdf-inspect-list-page', {rule: catalogRule, script: catalogScript, style: catalogStyle})
     const current = session.acquire({tool, scenarioIds: [id], targetId: project===undefined?id:`${project}:${id}`,
       loadScenario: async () => dataSet})
     await current.load()

@@ -34,14 +34,7 @@ import style from './tool/style.css?raw'
 const {scenarioId} = getSystemScenarioResource('organizationStructure')
 const {session, ready, loading, error, loadCurrentRoute} = useFeaturePageRuntime({
   scenarioId, modelName: 'Base_DepartInfo', componentType: 'organization-structure-page', title: '机构管理',
-  tool: pageId => {
-    const tool = new PageTool({pageId})
-    tool.hydrateFileText('rule.json', rule)
-    tool.hydrateFileText('script.js', script)
-    tool.hydrateFileText('style.css', style)
-    tool.markLoaded()
-    return tool
-  },
+  tool: pageId => PageTool.fromBundledFiles(pageId, {rule, script, style}),
 })
 const runtime = computed(() => ready.value ? session.runtime : undefined)
 const route = useRoute()

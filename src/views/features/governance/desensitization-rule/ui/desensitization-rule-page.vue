@@ -36,14 +36,7 @@ const pageService = consumeRequiredPageService(sparkConsume, 'desensitization-ru
 const {viewKey, session, ready, loading, error, reloadBlocked, loadCurrentRoute} = useFeaturePageRuntime({
   scenarioId, modelName: 'Base_Desensitization_Rule', componentType: 'desensitization-rule-page', title: '脱敏规则列表',
   optionModels: ['脱敏分类', '脱敏全局替换'], preserveRuntime: () => hasPending(),
-  tool: pageId => {
-    const tool = new PageTool({pageId})
-    tool.hydrateFileText('rule.json', rule)
-    tool.hydrateFileText('script.js', script)
-    tool.hydrateFileText('style.css', style)
-    tool.markLoaded()
-    return tool
-  },
+  tool: pageId => PageTool.fromBundledFiles(pageId, {rule, script, style}),
 })
 type Dialog = Readonly<{kind: 'edit'; id: string | number; created: boolean; epoch: number}>
   | Readonly<{kind: 'delete'; id: string | number; epoch: number}>

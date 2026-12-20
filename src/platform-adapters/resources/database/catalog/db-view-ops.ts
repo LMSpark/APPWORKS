@@ -4,7 +4,8 @@
  * 边界：编辑使用原目录视图，已确认但回读失败时保留正式键，不重复提交。
  * AI用途：区分当前服务器、数据库草稿、原保存回执和目录回读状态。
  */
-import {DataViewFilter, RequestState, withQueryView, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {confirmCatalogCreation, readSavedCatalogRow} from './catalog-save'
 import {
   DATABASE_CATALOG_COMMAND_INPUT_TABLE,
   DATABASE_CATALOG_DB_MODEL,
@@ -242,50 +243,25 @@ function assertEditTarget(view: DataView, edit: DatabaseCatalogDbEditState): Dat
 
 async function commit(dataSet: DataSet, view: DataView, edit: DatabaseCatalogDbEditState): Promise<void> {
   if (edit.mode === 'edit' && view.hasUnconfirmedSave) {
-    const {batchId, views} = dataSet.saveJournal
-    const original = views.find(item => item.tableName === view.tableName && item.viewId === view.viewId && item.state === 'unknown')
-    if (!batchId || original?.ids.length !== 1 || original.ids[0] !== edit.id) throw new Error('原数据库编辑批次或记录已变化')
-    const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: [view], readbackViews: []})
+    const result = await dataSet.verifyRecordSave(view, edit.id)
     if (result.settlement !== 'confirmed') throw result.verificationError ?? result.journal.originalError ?? new Error('原数据库编辑未确认')
     edit.savedId = edit.id
     if (view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()) return
   }
   if (edit.savedId === undefined) {
-    if (edit.mode === 'edit') {
+    if (edit.mode === 'add') edit.savedId = await confirmCatalogCreation(dataSet, view, edit)
+    else {
       const receipt = await dataSet.saveRecord(view, edit.id)
       edit.savedId = edit.id
       if (receipt.followUpError) throw new Error(`编辑已确认，后续处理失败：${receipt.followUpError.message}`, {cause: receipt.followUpError})
-    } else {
-      const result = await dataSet.saveChanges({views: [{tableName: view.tableName, viewId: view.viewId, ids: [edit.id]}]})
-      if (!result.success) throw new Error(result.message ?? '数据库保存失败')
-      const receipt = result.data?.viewResults.find(item => item.tableName === view.tableName && item.viewId === view.viewId)
-      edit.savedId = receipt?.createdIdentities?.find(item => item.submittedId === edit.id)?.savedId ?? edit.id
     }
   }
   try {
-    await readSavedDatabase(view, edit.savedId)
+    await readSavedCatalogRow(view, edit.savedId, '数据库')
   } catch (cause) {
     if (edit.mode === 'add') throw cause
     throw new Error(`编辑已确认，目录回读失败：${cause instanceof Error ? cause.message : String(cause)}`, {cause})
   }
-}
-
-async function readSavedDatabase(view: DataView, id: string | number): Promise<void> {
-  await view.refresh()
-  if (view.loadingError) throw view.loadingError
-  if (view.rows.some(row => view.getPkKey(row) === id)) return
-  const keyFields = view.effectivePkFields
-  const [keyField] = keyFields
-  if (keyField && keyFields.length === 1 && view.dataTable) {
-    const found = await withQueryView(view, 'databaseSaveReadback', async verification => {
-      verification.configure({filterExpression: DataViewFilter.condition({field: keyField, operator: 'eq', value: id}).toJSON()})
-      await verification.refresh()
-      if (verification.loadingError) throw verification.loadingError
-      return verification.rows.some(row => verification.getPkKey(row) === id)
-    })
-    if (found) return
-  }
-  throw new Error(`数据库保存回执成功，但重新读取目录未见该记录（${id}），请勿重复提交`)
 }
 
 export async function databaseCatalogDbSaveEdit(

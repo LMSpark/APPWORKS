@@ -13,6 +13,7 @@ import {
   type DATABASE_UNREGISTERED_VIEW_NAMES_TABLE,
 } from '../table-view'
 import {row, singleSelectedStringId} from '../../database-shared'
+import {confirmCatalogCreation, readSavedCatalogRow} from '../catalog-save'
 
 const createFields = ['dbid', 'tblname', 'tbldesc', 'schemaName', 'status'] as const
 const optionalCreateFields = new Set<string>(['schemaName', 'status'])
@@ -52,7 +53,10 @@ export type DatabaseCatalogTableEditState = Readonly<{
   mode: 'add';
   /** 保存原查询身份的目标记录。 */
   row: DataRow
-}>
+}> & {
+  /** 接纳新增回执后的正式行键，回读失败时仅重查该键。 */
+  savedId?: string | number
+}
 
 /** 表新增界面使用的目标键及待核验、回读失败状态。 */
 export type DatabaseCatalogTableEditingUi = Readonly<{
@@ -92,8 +96,7 @@ export function databaseCatalogDbSelectedId(view: DataView): string {
 export function databaseCatalogTableEditing(view: DataView, edit: DatabaseCatalogTableEditState | undefined): DatabaseCatalogTableEditingUi | undefined {
   if (!edit) return undefined
   const unconfirmed = view.hasUnconfirmedSave
-  const pending = view.hasEditingChanges(edit.id) || view.dirtyTracking.hasPendingChanges()
-  return {id: edit.id, mode: 'add', unconfirmed, readbackFailed: !unconfirmed && !pending && !!view.loadingError}
+  return {id: edit.id, mode: 'add', unconfirmed, readbackFailed: !unconfirmed && edit.savedId !== undefined}
 }
 
 function idleTable(view: DataView, edit: DatabaseCatalogTableEditState | undefined): boolean {
@@ -139,11 +142,9 @@ export function databaseCatalogTableCancelEdit(view: DataView, edit: DatabaseCat
   return undefined
 }
 
-async function commit(dataSet: DataSet, view: DataView, id: string): Promise<void> {
-  const result = await dataSet.saveChanges({views: [{tableName: view.tableName, viewId: view.viewId, ids: [id]}]})
-  if (!result.success) throw new Error(result.message ?? '数据表保存失败')
-  await view.refresh()
-  if (view.loadingError) throw view.loadingError
+async function commit(dataSet: DataSet, view: DataView, edit: DatabaseCatalogTableEditState): Promise<void> {
+  const savedId = await confirmCatalogCreation(dataSet, view, edit)
+  await readSavedCatalogRow(view, savedId, '数据表')
 }
 
 export async function databaseCatalogTableSaveEdit(
@@ -153,13 +154,8 @@ export async function databaseCatalogTableSaveEdit(
 ): Promise<DatabaseCatalogTableEditState | undefined> {
   if (view.mutating) throw new Error('当前编辑不能重复提交')
   const ui = databaseCatalogTableEditing(view, edit)
-  if (view.hasUnconfirmedSave) {
-    await commit(dataSet, view, edit.id)
-    return undefined
-  }
-  if (ui?.readbackFailed) {
-    await view.refresh()
-    if (view.loadingError) throw view.loadingError
+  if (view.hasUnconfirmedSave || ui?.readbackFailed) {
+    await commit(dataSet, view, edit)
     return undefined
   }
   if (view.currentRow !== edit.row || !view.rows.includes(edit.row)) throw new Error('数据表编辑目标或查询已变化')
@@ -180,7 +176,7 @@ export async function databaseCatalogTableSaveEdit(
     if (text !== scalar(input)) view.updateEditingValue(edit.id, field, text)
   }
   if (!view.hasEditingChanges(edit.id)) return undefined
-  await commit(dataSet, view, edit.id)
+  await commit(dataSet, view, edit)
   return undefined
 }
 

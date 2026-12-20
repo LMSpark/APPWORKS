@@ -17,9 +17,5 @@ import script from './tool/script.js?raw'
 import style from './tool/style.css?raw'
 
 const scenarioId = '0A835EB88AAC2BDFBDE344477C6827BB'
-const tool = new PageTool({pageId: scenarioId})
-tool.hydrateFileText('rule.json', rule)
-tool.hydrateFileText('script.js', script)
-tool.hydrateFileText('style.css', style)
-tool.markLoaded()
+const tool = PageTool.fromBundledFiles(scenarioId, {rule, script, style})
 </script>

@@ -48,11 +48,7 @@ watch([scenarioId,projectId],([id,project])=>{
  if(typeof id!=='string'||!id){error.value='JSON数据入口缺少导航数据空间ID';return}
  if(id!==LowcodeJsonData.navigationScenarioId){error.value='JSON目录场景身份不匹配';return}
  const inCatalog=project===APPLICATION_CATALOG_PROJECT_ID
- const tool=new PageTool({pageId:'json-data-page'})
- tool.hydrateFileText('rule.json',rule)
- tool.hydrateFileText('script.js',script)
- tool.hydrateFileText('style.css',style)
- tool.markLoaded()
+ const tool = PageTool.fromBundledFiles('json-data-page', {rule, script, style})
  const current=session.acquire({tool,scenarioIds:[id],targetId:project===undefined?id:`${project}:${id}`,
   loadScenario:()=>LowcodeJsonData.loadCatalog(id,project)})
  host.value=createJsonDataScriptHost({runtime:current,scenarioId:id,assertCurrent:()=>{

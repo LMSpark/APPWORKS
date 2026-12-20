@@ -342,11 +342,7 @@ async function loadProvider(providerId: string): Promise<void> {
   unsubscribe?.(); dataSet = undefined; session.dispose()
   try {
     const projectId = parseApplicationPathScope(route.path)?.projectId ?? ''
-    const tool=new PageTool({pageId:'api-interface-list-page'})
-    tool.hydrateFileText('rule.json',rule)
-    tool.hydrateFileText('script.js',script)
-    tool.hydrateFileText('style.css',style)
-    tool.markLoaded()
+    const tool = PageTool.fromBundledFiles('api-interface-list-page', {rule, script, style})
     const current = session.acquire({tool, scenarioIds: [scenarioId, DATA_SPACE_DESIGN_FORM_KEY], deferredScenarioIds: [DATA_SPACE_DESIGN_FORM_KEY], targetId: providerId, scenarioInputs: {[scenarioId]: {providerId}},
       loadScenario: id => loadLowcodeRuntimeScenario({projectId, scenarioId: id, getPage: () => current})})
     await current.load()

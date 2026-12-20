@@ -103,25 +103,63 @@ const saveCounts = ['createdCount', 'savedCount', 'deletedCount', 'appliedEditin
 
 /** 核对无失败的批次与分项计数。未编辑视图可无分项，调用方仍须核对原目标和预期动作。 */
 export function hasConsistentSaveTotals(batch: DataSetSaveChangesResult): boolean {
+  return indexSuccessfulSave(batch) !== undefined
+}
+
+function indexSuccessfulSave(batch: DataSetSaveChangesResult): Map<string, DataSetSaveChangesViewResult> | undefined {
   if (!Array.isArray(batch.viewResults) || !Number.isSafeInteger(batch.viewCount)
     || batch.viewCount < batch.viewResults.length || !Array.isArray(batch.failedViews)
-    || batch.failedViews.length !== 0 || batch.failedCount !== 0 || batch.failedEditingRows !== 0) return false
+    || batch.failedViews.length !== 0 || batch.failedCount !== 0 || batch.failedEditingRows !== 0) return undefined
   const totals = {createdCount: 0, savedCount: 0, deletedCount: 0, appliedEditingRows: 0}
-  const seen = new Set<string>()
+  const receipts = new Map<string, DataSetSaveChangesViewResult>()
   for (const item of batch.viewResults) {
     if (!isRecord(item) || typeof item.tableName !== 'string' || typeof item.viewId !== 'string'
       || item.failedCount !== 0 || item.failedEditingRows !== 0
       || !Array.isArray(item.failedIds) || item.failedIds.length !== 0
-      || !isRecord(item.failedErrors) || Object.keys(item.failedErrors).length !== 0) return false
+      || !isRecord(item.failedErrors) || Object.keys(item.failedErrors).length !== 0) return undefined
     const identity = JSON.stringify([item.tableName, item.viewId])
-    if (seen.has(identity)) return false
-    seen.add(identity)
+    if (receipts.has(identity)) return undefined
+    receipts.set(identity, item)
     for (const key of saveCounts) {
-      if (!Number.isSafeInteger(item[key]) || item[key] < 0) return false
+      if (!Number.isSafeInteger(item[key]) || item[key] < 0) return undefined
       totals[key] += item[key]
     }
   }
-  return saveCounts.every(key => Number.isSafeInteger(batch[key]) && batch[key] === totals[key])
+  return saveCounts.every(key => Number.isSafeInteger(batch[key]) && batch[key] === totals[key]) ? receipts : undefined
+}
+
+/** 每个承诺写入的命名视图及其原始动作数。由业务在提交前按实际变更固定。 */
+type SaveTargetCounts = Readonly<Pick<DataSetSaveChangesViewResult,
+  'tableName' | 'viewId' | 'createdCount' | 'savedCount' | 'deletedCount'>>
+
+/** 区分零写入、批次矛盾和可定位的目标偏差，避免将分项缺失当作成功。 */
+type SaveTargetComparison = Readonly<{
+  /** matched 只确认目标计数，不证明行值或后续回读。 */
+  status: 'matched' | 'empty' | 'invalid'
+}> | Readonly<{
+  /** 定位首个缺项、重复或动作数不符的原目标。 */
+  status: 'mismatch'
+  /** 本次提交中的原表。 */
+  tableName: string
+  /** 原表中提交的命名视图。 */
+  viewId: string
+}>
+
+/** 全部目标都应有写入时，按表和视图逐一核对动作数。外层成功标志、原批次及行键仍由调用方核对。 */
+export function compareSaveTargets(batch: DataSetSaveChangesResult, targets: readonly SaveTargetCounts[]): SaveTargetComparison {
+  const receipts = indexSuccessfulSave(batch)
+  if (!receipts) return {status: 'invalid'}
+  if (confirmedSaveRowCount(batch) === 0) return {status: 'empty'}
+  for (const {tableName, viewId, createdCount, savedCount, deletedCount} of targets) {
+    const key = JSON.stringify([tableName, viewId])
+    const item = receipts.get(key)
+    if (!item || confirmedSaveRowCount(item) === 0 || item.createdCount !== createdCount
+      || item.savedCount !== savedCount || item.deletedCount !== deletedCount) {
+      return {status: 'mismatch', tableName, viewId}
+    }
+    receipts.delete(key)
+  }
+  return {status: receipts.size === 0 && batch.viewCount === targets.length ? 'matched' : 'invalid'}
 }
 
 /** 单视图提交只接纳原表及命名视图的唯一分项。零动作供恢复流程判定，不能据此认定有写入。 */

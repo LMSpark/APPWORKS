@@ -4,10 +4,10 @@
  * 边界：关闭先校验脏状态，由路由 owner 释放实例。
  * AI用途：定位多场景调用的标签切换、导航取消和关闭规则。
  */
-import { onScopeDispose, ref, watch } from 'vue'
-import { parseQuery, useRoute, useRouter, type RouteLocationNormalizedLoaded } from 'vue-router'
+import { onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { useRoute, useRouter, type RouteLocationNormalizedLoaded, type Router } from 'vue-router'
 import { getDynamicRouter } from './nav-access'
-import { SYSTEM_PAGE_NAVIGATION_ID_QUERY, type RuntimeNavigationItem } from './runtime-navigation'
+import { SYSTEM_PAGE_NAVIGATION_ID_QUERY, type RuntimeNavigation, type RuntimeNavigationItem } from './runtime-navigation'
 
 /** 一个已打开页面的标签投影；工具实例用 instanceId 定位，fullPath 保留调用参数。 */
 export type TabPage = {
@@ -44,7 +44,43 @@ const activeTab = ref('')
 const mode = ref<PageMode>('multi')
 let watchInstalled = false
 
-function toTab(route: RouteLocationNormalizedLoaded): TabPage | null {
+/** 节点按导航身份识别。原生页的身份标记不属于调用参数，配置页的附加场景按集合比较。 */
+function callKey(target: Pick<RouteLocationNormalizedLoaded, 'query' | 'hash'>, native: boolean): string {
+  const query = Object.keys(target.query).sort()
+    .filter(key => !native || key !== SYSTEM_PAGE_NAVIGATION_ID_QUERY)
+    .map(key => {
+      const value = target.query[key]
+      return [key, !native && key === 'additionalScenarioIds' && Array.isArray(value) ? [...value].sort() : value]
+    })
+  return JSON.stringify([query, target.hash])
+}
+
+/** 只解析首页声明，不进入该地址，也不为核对标签而创建实例。 */
+function resolveHome(tree: RuntimeNavigation | null, router: Router) {
+  const path = tree?.homePath
+  if (!tree || !path) return undefined
+  const home = path.split(/[?#]/, 1)[0] ?? ''
+  // 以已匹配的路径解析查询和片段，保持与实际路由相同的解码规则。
+  const target = router.resolve(router.currentRoute.value.path + path.slice(home.length))
+  const marker = target.query[SYSTEM_PAGE_NAVIGATION_ID_QUERY]
+  const nodes: string[] = []
+  function collect(items: readonly RuntimeNavigationItem[]): void {
+    for (const item of items) {
+      if (item.path?.split(/[?#]/, 1)[0] === home && (marker === undefined || marker === item.id)) nodes.push(item.id)
+      if (item.children) collect(item.children)
+    }
+  }
+  collect(tree.items)
+  if (nodes.length !== 1) return undefined
+  return {nodeId: nodes[0], native: callKey(target, true), configured: callKey(target, false)}
+}
+
+// 导航重新投影后，后台标签也要跟随所属工作区的首页变化。
+const applicationHome = shallowRef<ReturnType<typeof resolveHome>>()
+const platformHome = shallowRef<ReturnType<typeof resolveHome>>()
+const publicHome = shallowRef<ReturnType<typeof resolveHome>>()
+
+function toTab(route: RouteLocationNormalizedLoaded, router: Router): TabPage | null {
   const title = route.meta['title']
   if (typeof title !== 'string' || !title) return null
   const owner = getDynamicRouter()
@@ -54,37 +90,28 @@ function toTab(route: RouteLocationNormalizedLoaded): TabPage | null {
   if (route.meta['type'] === 'config-page' && runtime === undefined) return null
   const view = runtime ? owner?.getPageRuntimeView(route) : undefined
   const pageId = route.meta['pageId']
-  const homePath = owner?.getNavTree()?.homePath
-  const home = homePath?.split(/[?#]/, 1)[0]
+  const tree = owner?.getNavTree() ?? null
+  const scope = route.meta['systemPageIdentityScope']
+  const home = scope === 'platform' ? platformHome : scope === 'public' ? publicHome : applicationHome
   const nodeId = route.meta['nodeId']
-  const findHomeNodes = (nodes: readonly RuntimeNavigationItem[]): string[] => {
-    const matches: string[] = []
-    for (const item of nodes) {
-      if (item.path?.split(/[?#]/, 1)[0] === home) matches.push(item.id)
-      if (item.children) matches.push(...findHomeNodes(item.children))
-    }
-    return matches
-  }
-  const navTree = owner?.getNavTree()
-  const homeQueryIndex = homePath?.indexOf('?') ?? -1
-  const homeHashIndex = homePath?.indexOf('#') ?? -1
-  const homeQueryEnd = homeHashIndex < 0 ? undefined : homeHashIndex
-  const homeQuery = homeQueryIndex < 0 || homePath === undefined ? {} : parseQuery(homePath.slice(homeQueryIndex + 1, homeQueryEnd))
-  const homeMarker = homeQuery[SYSTEM_PAGE_NAVIGATION_ID_QUERY]
-  const homeNodeIds = typeof homeMarker === 'string' ? [homeMarker]
-    : navTree && home !== undefined ? findHomeNodes(navTree.items) : []
-  const routeNodeId = typeof nodeId === 'string' ? nodeId : undefined
-  const marker = route.query[SYSTEM_PAGE_NAVIGATION_ID_QUERY]
-  const isHomeIdentity = systemPage !== undefined && homeNodeIds.length === 1
-    && routeNodeId === homeNodeIds[0] && (marker === undefined || marker === routeNodeId)
-  const isLegacyHomePath = systemPage === undefined && home !== undefined && route.path.endsWith(home)
+  const managed = systemPage !== undefined || runtime !== undefined
+  if (managed) home.value = resolveHome(tree, router)
+  const kind = systemPage ? 'native' : 'configured'
+  const key = callKey(route, systemPage !== undefined)
+  const legacyPath = tree?.homePath?.split(/[?#]/, 1)[0]
+  const fixedLegacy = pageId === 'dashboard' || pageId === 'home' || (legacyPath !== undefined && route.path.endsWith(legacyPath))
   return { id: systemPage?.instanceId ?? runtime?.instanceId ?? route.path, path: route.path, title,
     ...(typeof route.params['projectId'] === 'string' ? { projectId: route.params['projectId'] } : {}),
     ...(typeof route.meta['icon'] === 'string' ? { icon: route.meta['icon'] } : {}),
     ...(typeof route.name === 'string' ? { name: route.name } : {}),
     ...(systemPage?.componentName ? { runtimeName: systemPage.componentName } : view?.name ? { runtimeName: view.name } : {}),
     ...(systemPage ? { systemPage: true } : {}),
-    closable: pageId !== 'dashboard' && pageId !== 'home' && !isHomeIdentity && !isLegacyHomePath, fullPath: route.fullPath }
+    get closable() {
+      if (!managed) return !fixedLegacy
+      const pinned = home.value
+      return !pinned || nodeId !== pinned.nodeId || key !== pinned[kind]
+    },
+    fullPath: route.fullPath }
 }
 
 function assertClean(candidates: readonly TabPage[]): void {
@@ -125,7 +152,7 @@ export function useTabPages(options?: UseTabPagesOptions) {
       tabs.value = tabs.value.filter(item => (!item.systemPage || owner?.getSystemPageInstanceById(item.id) !== undefined)
         && (item.runtimeName === undefined || item.systemPage === true || owner?.getPageRuntimeById(item.id) !== undefined)
         && (typeof projectId !== 'string' || item.projectId === undefined || item.projectId === projectId))
-      const tab = toTab(router.currentRoute.value)
+      const tab = toTab(router.currentRoute.value, router)
       if (!tab) {
         if (!tabs.value.some(item => item.id === activeTab.value)) activeTab.value = ''
         return
@@ -155,7 +182,7 @@ export function useTabPages(options?: UseTabPagesOptions) {
       if (!target) throw new Error('请先打开另一个页面再关闭当前唯一页面')
       await navigate(target.fullPath)
       if (activeTab.value !== target.id || router.currentRoute.value.fullPath !== target.fullPath
-        || candidates.some(tab => !tabs.value.includes(tab))) throw new Error('页面导航未完成，原实例保留')
+        || candidates.some(tab => !tab.closable || !tabs.value.includes(tab))) throw new Error('页面导航未完成，原实例保留')
       // 导航等待中任一页都可能产生编辑或开始提交，先复核整组再释放第一个实例。
       assertClean(candidates)
     }

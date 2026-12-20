@@ -3,6 +3,8 @@ import {defineComponent} from 'vue'
 import {createMemoryHistory, createRouter} from 'vue-router'
 import {expect, it} from 'vitest'
 import {useTabPages} from '../navigation/useTabPages'
+import {setDynamicRouter} from '../navigation/nav-access'
+import {createDynamicRouter} from '../router/dynamic'
 
 it.each(['retired','redirect','current'])('keeps the requested tab when closing others (%s)', async mode => {
   const component = defineComponent({render: () => null})
@@ -27,6 +29,70 @@ it.each(['retired','redirect','current'])('keeps the requested tab when closing 
     expect(router.currentRoute.value.fullPath).toBe(mode === 'current' ? '/review?status=0' : mode === 'redirect' ? '/redirect' : '/other')
     expect(controls.tabs.value.some(tab => tab.id === '/other')).toBe(mode !== 'current')
     expect(controls.tabs.value.map(tab => tab.id)).toEqual(expect.arrayContaining(['/home','/review']))
+  } finally {
+    controls.tabs.value = []
+    controls.activeTab.value = ''
+    wrapper.unmount()
+  }
+})
+
+it.each(['native', 'configured'])('pins only the current %s home invocation across a home change', async kind => {
+  const page = defineComponent({render: () => null})
+  const router = createRouter({history: createMemoryHistory(), routes: []})
+  const native = kind === 'native'
+  const path = native ? '/review' : '/__page/review'
+  const query = native ? 'tag=A&tag=B' : 'scenarioId=WORK&additionalScenarioIds=B&additionalScenarioIds=A'
+  const marker = native ? '&__sparkNavigationId=review' : ''
+  const original = `${path}?${query}${marker}&filter=0#part%201`
+  const detail = `${path}?${query}${marker}&filter=0&orderId=50#part%201`
+  let homePath = original
+  const owner = createDynamicRouter({router, pageComponent: page, applicationPathPrefix: '/apps/:projectId',
+    componentMap: {'/review': page},
+    loadNavigation: async () => ({title: 'App', projectId: 'APP', childPlacement: 'header', homePath,
+      items: [native
+        ? {id: 'review', title: 'Review', path, itemKind: 'system-page'}
+        : {id: 'review', title: 'Review', path, itemKind: 'page', tool: {projectId: 'APP', pageId: 'home'}}]}),
+  })
+  await owner.registerRoutes()
+  setDynamicRouter(owner)
+  const open = async (target: string) => {
+    await router.push(`/apps/APP${target}`)
+    await flushPromises()
+  }
+  await open(original)
+  let controls: ReturnType<typeof useTabPages> | undefined
+  const wrapper = mount(defineComponent({setup() {
+    controls = useTabPages({navigate: async fullPath => {
+      await router.push(fullPath)
+      if (homePath !== detail) {
+        homePath = detail
+        await owner.refreshRoutes()
+        await flushPromises()
+      }
+    }})
+    return () => null
+  }}), {global: {plugins: [router]}})
+  if (!controls) throw Error('missing tab controls')
+  try {
+    const first = controls.activeTab.value
+    const equivalent = native ? query : 'additionalScenarioIds=A&additionalScenarioIds=B&scenarioId=WORK'
+    await open(`${path}?filter=0&${equivalent}#part%201`)
+    expect(controls.tabs.value).toMatchObject([{id: first, closable: false}])
+    await open(native ? original.replace('tag=A&tag=B', 'tag=B&tag=A') : original.replace('#part%201', '#part2'))
+    const other = controls.activeTab.value
+    await open(detail)
+    const last = controls.activeTab.value
+    expect(controls.tabs.value.map(tab => tab.closable)).toEqual([false, true, true])
+    // 关闭详情须先回到另一个标签。等待导航期间，详情已成为新首页。
+    await expect(controls.closeTab(last)).rejects.toThrow('原实例保留')
+    expect(controls.activeTab.value).toBe(first)
+    expect(controls.tabs.value.map(tab => tab.closable)).toEqual([true, true, false])
+    await controls.closeAll()
+    expect(controls.tabs.value.map(tab => tab.id)).toEqual([last])
+    const lookup = (id: string) => native ? owner.getSystemPageInstanceById(id) : owner.getPageRuntimeById(id)
+    expect(lookup(first)).toBeUndefined()
+    expect(lookup(other)).toBeUndefined()
+    expect(lookup(last)).toBeDefined()
   } finally {
     controls.tabs.value = []
     controls.activeTab.value = ''

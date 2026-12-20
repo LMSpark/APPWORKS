@@ -1,10 +1,38 @@
 import {mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
+import {fileURLToPath, pathToFileURL} from 'node:url'
 import {dirname, join} from 'node:path'
 import {expect, it} from 'vitest'
 import {createDtsBundleClassModelKnowledgeProvider} from '@spark-appworks/spark-ai/class-model'
 import {buildDtsClassModelBundle} from '../../../packages/spark-ai/src/class-model/class-model/bundle/build-dts-class-model-bundle'
 import {readClassModelOptions} from '@/views/app/workflow-designs/workflow-design-class-model'
+
+it('shows the same public members in the workflow panel and AI for a component and its option model', async () => {
+  const kind = 'RMentionProps'
+  const provider = createDtsBundleClassModelKnowledgeProvider({
+    dtsClassModelManifestUrl:pathToFileURL('generated/dts-class-model/manifest.json').href,
+    rootClassName:kind,
+    fetchJson:async url => JSON.parse(readFileSync(fileURLToPath(url), 'utf8')),
+  })
+  const panel = async () => readClassModelOptions(await provider.query({includeMembers:true}))
+  const first = await panel()
+  const mention = first.find(item => item.kind === kind)
+  const option = first.find(item => item.kind === 'RMentionOption')
+  expect(mention?.attributes.map(item => item.name)).toContain('permissionDeniedMode')
+  expect(mention?.methods.map(item => item.name)).toContain('onChange')
+  expect(mention?.attributes.map(item => item.name)).not.toContain('options')
+  expect(option?.attributes.map(item => item.name)).not.toContain('persistedValue')
+  for (const model of [mention, option]) {
+    if (!model) throw new Error('Missing workflow model')
+    const ai = await provider.query({kind:model.kind, includeMembers:true})
+    expect(readClassModelOptions(ai)).toEqual([model])
+  }
+  await expect(panel()).resolves.toEqual(first)
+  await provider.refresh()
+  await expect(provider.query({keyword:'permissionDeniedMode', includeMembers:false}))
+    .resolves.toMatchObject({models:[{kind}]})
+  await expect(provider.query({keyword:'persistedValue', includeMembers:true})).resolves.toMatchObject({models:[]})
+})
 
 it('withholds a mismatched component from both the workflow panel and AI until refresh', async () => {
   const root = mkdtempSync(join(tmpdir(), 'component-guide-'))

@@ -107,9 +107,17 @@ export type ClassModelKnowledgeServiceOptions = Readonly<{
   rootClassName?: string
 }>
 
+/** 已装载的声明及其查询起点。 */
+type SurfaceKnowledgeSource = Readonly<{
+  /** 本次查询使用的原始声明或组件成员投影。 */
+  surface: DtsClassModelSurfaceDocument
+  /** 知识查询的根模型。 */
+  rootClassName: string
+}>
+
 type KnowledgeBackend =
   | Readonly<{ mode: 'document'; document: ClassModelDocument }>
-  | Readonly<{ mode: 'surface'; surface: DtsClassModelSurfaceDocument; rootClassName: string }>
+  | (Readonly<{ mode: 'surface' }> & SurfaceKnowledgeSource)
 
 /** 通过选定的知识来源执行模型检索，按模型和成员生成声明与使用说明。 */
 export class ClassModelKnowledgeService implements ClassModelKnowledgeProvider {
@@ -120,49 +128,10 @@ public constructor(options: ClassModelKnowledgeServiceOptions) {
     this.backend = resolveBackend(options)
   }
 
-    /** 查询参数。 */
-public query(input: ClassModelKnowledgeQueryInput): JsonValue {
+  /** 按根模型、组件分类和关键词筛选可用的声明及成员。 */
+  public query(input: ClassModelKnowledgeQueryInput): JsonValue {
+    if (this.backend.mode === 'surface') return querySurfaceKnowledge(this.backend, input)
     const keyword = input.keyword?.toLowerCase()
-    if (this.backend.mode === 'surface') {
-      const { surface, rootClassName } = this.backend
-      const candidateClassNames = hasComponentQuery(input) || (input.kind !== undefined && surface.models[input.kind]?.component !== undefined)
-        ? Object.keys(surface.models)
-        : listReachableSurfaceClassNames(surface, rootClassName)
-      const models = candidateClassNames
-        .filter(kind => input.kind === undefined || kind === input.kind)
-        .map(kind => readSurfaceModel(surface, kind))
-        .filter(model => modelMatchesComponentQuery(model, input))
-        .filter(model => keyword === undefined || modelMatchesKeyword(model, keyword))
-        .map(model => ({
-          kind: model.name,
-          name: model.name,
-          jsdoc: model.jsdoc,
-          summary: summarizeJsDoc(model.jsdoc),
-          ...declarationRelationsProperty(model),
-          ...componentProfileProperty(model),
-          ...(input.includeMembers
-            ? {
-                ...constructorQueryProperty(model),
-                attributes: declarationAttributes(model).map(attribute => ({
-                  name: attribute.name,
-                  jsdoc: attribute.jsdoc,
-                  summary: summarizeJsDoc(attribute.jsdoc),
-                  typeText: jsonSchemaToTypeText(attribute.schema ?? true),
-                })),
-                methods: declarationMethods(model).map(method => ({
-                  name: method.name,
-                  jsdoc: method.jsdoc,
-                  summary: summarizeJsDoc(method.jsdoc),
-                  signature: renderMethodSignatureFromMeta(method),
-                })),
-              }
-            : {}),
-        }))
-      return {
-        rootKind: rootClassName,
-        models,
-      }
-    }
 
     const document = this.backend.document
     const models = listAttributeReachableKinds(document)
@@ -257,6 +226,53 @@ public methodGuide(input: ClassModelMethodGuideInput): string {
       kind: input.kind,
       methodName: input.methodName,
     }).text
+  }
+}
+
+/** 分片查询以装载时的公开可达范围为准，避免组件成员投影或已缓存的基类改变查询范围。 */
+export function querySurfaceKnowledge(
+  source: SurfaceKnowledgeSource,
+  input: ClassModelKnowledgeQueryInput,
+  reachable?: readonly string[],
+): JsonValue {
+  const keyword = input.keyword?.toLowerCase()
+  const { surface, rootClassName } = source
+  const candidateClassNames = hasComponentQuery(input) || (input.kind !== undefined && surface.models[input.kind]?.component !== undefined)
+    ? Object.keys(surface.models)
+    : reachable ?? listReachableSurfaceClassNames(surface, rootClassName)
+  const models = candidateClassNames
+    .filter(kind => input.kind === undefined || kind === input.kind)
+    .map(kind => readSurfaceModel(surface, kind))
+    .filter(model => modelMatchesComponentQuery(model, input))
+    .filter(model => keyword === undefined || modelMatchesKeyword(model, keyword))
+    .map(model => ({
+      kind: model.name,
+      name: model.name,
+      jsdoc: model.jsdoc,
+      summary: summarizeJsDoc(model.jsdoc),
+      ...declarationRelationsProperty(model),
+      ...componentProfileProperty(model),
+      ...(input.includeMembers
+        ? {
+            ...constructorQueryProperty(model),
+            attributes: declarationAttributes(model).map(attribute => ({
+              name: attribute.name,
+              jsdoc: attribute.jsdoc,
+              summary: summarizeJsDoc(attribute.jsdoc),
+              typeText: jsonSchemaToTypeText(attribute.schema ?? true),
+            })),
+            methods: declarationMethods(model).map(method => ({
+              name: method.name,
+              jsdoc: method.jsdoc,
+              summary: summarizeJsDoc(method.jsdoc),
+              signature: renderMethodSignatureFromMeta(method),
+            })),
+          }
+        : {}),
+    }))
+  return {
+    rootKind: rootClassName,
+    models,
   }
 }
 

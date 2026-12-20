@@ -4,6 +4,7 @@
  * 边界：只服务 .d.ts => JSON => guide 的知识索引链路，不直接执行业务页面逻辑。
  * AI用途：当需要判断 DtsTypeDeclarationModel 在 class-model/knowledge/dts-bundle-class-model-knowledge-service 这一段如何生成、加载或投影时，用本模块定位职责。
  */
+import type { DtsClassModelSurfaceDocument } from '../class-model/dts-surface-types'
 import type { DtsTypeDeclarationModel } from '../class-model/types'
 import { declarationAttributes, declarationMethods } from '../declaration-model-shared'
 import type { JsonValue } from '@spark-appworks/spark-json-document'
@@ -11,6 +12,7 @@ import { DtsClassModelBundleLoader, type DtsClassModelComponentQuery } from '../
 import {
   ClassModelKnowledgeService,
   knowledgeDeclarationRelations,
+  querySurfaceKnowledge,
   type ClassModelAttributeGuideInput,
   type ClassModelKnowledgeProvider,
   type ClassModelKnowledgeQueryInput,
@@ -108,15 +110,14 @@ public async refresh(requestedClassName?: string): Promise<void> {
     await this.options.loader.reload()
   }
 
-    /** 查询参数。 */
-public async query(input: ClassModelKnowledgeQueryInput): Promise<JsonValue> {
-    await this.loadForInput(input.kind)
+  /** 按原始声明确定可达模型，成员列表和关键词检索使用同一组公开组件成员。 */
+  public async query(input: ClassModelKnowledgeQueryInput): Promise<JsonValue> {
+    const reachable = await this.loadForInput(input.kind)
     const componentQuery = componentQueryFromKnowledgeInput(input)
-    const matches = componentQuery === undefined ? [] : await this.options.loader.ensureComponentQuery(componentQuery)
-    const kinds = input.kind === undefined
-      ? input.includeMembers || input.keyword !== undefined ? matches : []
-      : [input.kind]
-    return (await this.delegate(kinds)).query(input)
+    const matches = componentQuery === undefined ? reachable : await this.options.loader.ensureComponentQuery(componentQuery)
+    const kinds = input.kind === undefined ? matches : [input.kind]
+    const surface = await this.projectSurface(input.includeMembers || input.keyword !== undefined ? kinds : [])
+    return querySurfaceKnowledge({ surface, rootClassName: this.options.rootClassName }, input, reachable)
   }
 
     /** 加载目标模型对应的分片后，返回该模型的用途和成员指南。 */
@@ -137,10 +138,11 @@ public async methodGuide(input: ClassModelMethodGuideInput): Promise<string> {
     return (await this.delegate([input.kind])).methodGuide(input)
   }
 
-  private async loadForInput(className: string | undefined): Promise<void> {
+  private async loadForInput(className: string | undefined): Promise<readonly string[]> {
     await this.refreshForInput(className)
-    await this.options.loader.ensureReachableClosure(this.options.rootClassName)
+    const reachable = await this.options.loader.ensureReachableClosure(this.options.rootClassName)
     if (className !== undefined) await this.options.loader.ensureClassName(className)
+    return reachable
   }
 
   private async refreshForInput(className: string | undefined): Promise<void> {
@@ -154,8 +156,15 @@ public async methodGuide(input: ClassModelMethodGuideInput): Promise<string> {
     await this.refresh(className)
   }
 
-  /** 仅为本次选中的组件合成指南，避免把组合结果写回原始声明或脚本 API。 */
   private async delegate(kinds: readonly string[]): Promise<ClassModelKnowledgeService> {
+    return new ClassModelKnowledgeService({
+      surface: await this.projectSurface(kinds),
+      rootClassName: this.options.rootClassName,
+    })
+  }
+
+  /** 仅为本次选中的组件合成指南，避免把组合结果写回原始声明或脚本 API。 */
+  private async projectSurface(kinds: readonly string[]): Promise<DtsClassModelSurfaceDocument> {
     const { loader } = this.options
     const manifest = await loader.init()
     const duplicates = new Set(manifest.duplicates?.map(item => item.className))
@@ -183,10 +192,7 @@ public async methodGuide(input: ClassModelMethodGuideInput): Promise<string> {
       projected[kind] = { ...model, typeAlias: { ...model.typeAlias, members: { attributes, methods } } }
     }
     const surface = loader.buildLoadedSurface()
-    return new ClassModelKnowledgeService({
-      surface: { ...surface, models: { ...surface.models, ...projected } },
-      rootClassName: this.options.rootClassName,
-    })
+    return { ...surface, models: { ...surface.models, ...projected } }
   }
 }
 

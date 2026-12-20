@@ -562,6 +562,7 @@ describe('readDtsClassModelBundleJson', () => {
     const dir = resolve(tempRoot, 'class-model-emit/packages/spark-component/src/components')
     const sources = [
       ['root', 'export type PageRoot = { title: string }'],
+      ['page', "import type { RUserPickerProps } from './fields/data-components/FieldUserPicker.props'; export type PickerPage = { picker(): RUserPickerProps }"],
       ['shared', 'export type SharedOptions<T> = { optionDataViewKey: string; choose(key: string): void;\n/** @internal runtime */\n dataSource?: T }'],
       ['branches', 'export type OnlyLeft = { left: number }; export type Either = OnlyLeft | { right: string }'],
       ['fields/data-components/FieldUserPicker.props', 'export type RUserPickerProps = SharedOptions<string> & Either & { name: string }'],
@@ -592,6 +593,34 @@ describe('readDtsClassModelBundleJson', () => {
       await expect(provider.attributeGuide({ kind, attributeName: 'left' })).rejects.toThrow('attribute not found')
       await expect(provider.attributeGuide({ kind, attributeName: 'dataSource' })).rejects.toThrow('attribute not found')
       await expect(provider.query({ includeMembers: false })).resolves.toMatchObject({ models: [{ kind: 'PageRoot' }] })
+      const manifestUrl = pathToFileURL(result.manifestPath).href
+      const shared = result.manifest.classIndex['SharedOptions']
+      if (!shared) throw new Error('Missing shared declaration')
+      let unavailable = true
+      const nested = createDtsBundleClassModelKnowledgeProvider({
+        dtsClassModelManifestUrl: manifestUrl,
+        rootClassName: 'PickerPage',
+        fetchJson: async url => {
+          if (unavailable && url === new URL(shared.file, manifestUrl).href) throw new Error('Unavailable shared shard')
+          return JSON.parse(readFileSync(fileURLToPath(url), 'utf8'))
+        },
+      })
+      const members = () => nested.query({ includeMembers: true })
+      await expect(members()).rejects.toThrow('Unavailable shared shard')
+      unavailable = false
+      const cold = await members()
+      expect(cold).toMatchObject({
+        models: [{ kind: 'PickerPage' }, {
+          kind, attributes: [{ name: 'name' }, { name: 'optionDataViewKey' }], methods: [{ name: 'choose' }],
+        }],
+      })
+      await nested.methodGuide({ kind, methodName: 'choose' })
+      await expect(members()).resolves.toEqual(cold)
+      await nested.refresh()
+      await expect(nested.query({ keyword: 'choose', includeMembers: false })).resolves.toMatchObject({
+        models: [{ kind }],
+      })
+      await expect(members()).resolves.toEqual(cold)
     } finally {
       rmSync(tempRoot, { recursive: true, force: true })
     }

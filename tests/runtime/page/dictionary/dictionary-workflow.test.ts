@@ -756,3 +756,19 @@ it('retains duplicate input in the dictionary form and submits only the correcte
   expect(http.saves).toHaveLength(1)
   expect(http.saves[0]!.data).toMatchObject([{TableName: '_Base_DictData', CrudModel: {Added: [{val: '01', txt: '白'}]}}])
 })
+
+it('checks numeric identity before saving an added entry and sends only the corrected raw code', async () => {
+  http.records['_Base_DictType']![0]!['dictionaryType'] = '1'
+  const data = await open('data')
+  await button(data, '新增条目').trigger('click'); await flushPromises()
+  await field(data, '代码').get('input').setValue('0.0')
+  await field(data, '名称').get('input').setValue('备用')
+  await button(data, '保存数据').trigger('click'); await flushPromises()
+  expect(data.text()).toContain('编码重复')
+  expect(http.saves).toHaveLength(0)
+  expect(field(data, '代码').get('input').element.value).toBe('0.0')
+  await field(data, '代码').get('input').setValue('01.0')
+  await button(data, '保存数据').trigger('click'); await flushPromises()
+  expect(http.saves).toHaveLength(1)
+  expect(http.saves[0]!.data).toMatchObject([{TableName: '_Base_DictData', CrudModel: {Added: [{val: '01.0', txt: '备用'}]}}])
+})

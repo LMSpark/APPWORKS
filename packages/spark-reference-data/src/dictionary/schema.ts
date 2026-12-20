@@ -49,8 +49,7 @@ export class DictionarySchema {
       if (typeof value !== 'string' && typeof value !== 'number') throw new Error('字典条目编码必须是文本或数值')
       if (typeof value === 'number' && !Number.isFinite(value)) throw new Error('字典条目编码必须是有限数值')
       if (typeof value === 'string' && !value.trim()) throw new Error('字典条目编码不能为空')
-      if (definition['dictionaryType'] === '1' && (!Number.isFinite(Number(value))
-        || typeof value === 'string' && !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value.trim()))) {
+      if (this.valueFieldType(definition['dictionaryType']) === 'double' && decimalCode(value) === undefined) {
         throw new Error('数值型字典条目需要有效的十进制编码')
       }
     }
@@ -62,4 +61,27 @@ export class DictionarySchema {
       if (row[name] !== undefined && row[name] !== null && typeof row[name] !== 'string') throw new Error(`字典扩展字段 ${name} 必须是文本`)
     }
   }
+
+  /** 来源模型的 val 输出类型。只有正式标记 '1' 走数值分支，存量空标记仍按字符读取。 */
+  static valueFieldType(dictionaryType: unknown): 'double' | 'varchar' {
+    return dictionaryType === '1' ? 'double' : 'varchar'
+  }
+
+  /** 仅供同一字典查重。按下游双精度值或去空白并忽略大小写的文本比较，不替换存储值或正式行键。 */
+  static comparisonKey(value: unknown, dictionaryType: unknown): string | number | undefined {
+    if (typeof value === 'number') {
+      if (!Number.isFinite(value)) return undefined
+      return this.valueFieldType(dictionaryType) === 'double' ? value : String(value)
+    }
+    if (typeof value !== 'string' || !value.trim()) return undefined
+    const text = value.trim().toLowerCase()
+    return this.valueFieldType(dictionaryType) === 'double' ? decimalCode(text) ?? text : text
+  }
+}
+
+/** 不让空串、非十进制旧值或无限值占用正常数值编码。 */
+function decimalCode(value: unknown): number | undefined {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value.trim()))) return undefined
+  const code = Number(value)
+  return Number.isFinite(code) ? code : undefined
 }

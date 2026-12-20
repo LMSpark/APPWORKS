@@ -120,7 +120,7 @@ export class LowcodeDataSpaceModelSourceReader implements PageDataSpaceModelSour
       visible({context: view, row, fieldName: 'dictionaryType'})
       if (!view.getColumn('dictionaryType') || row['dictionaryType'] === undefined) throw new Error('字典编码类型字段 dictionaryType 缺失')
       // 对齐GetDictData的精确分支；存量空值沿字符分支，不清洗或改写设计。
-      const valueType = row['dictionaryType'] === '1' ? 'double' : 'varchar'
+      const valueType = DictionarySchema.valueFieldType(row['dictionaryType'])
       return [field({Name: 'rowid', description: '唯一值（ID）', FieldType: 'varchar'}),
         ...DictionarySchema.fields.map(({name, titleField, defaultLabel}) => {
           const title = visible({context: view, row, fieldName: titleField})

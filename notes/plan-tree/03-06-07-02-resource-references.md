@@ -36,6 +36,8 @@
 | [03-06-07-02-03](#03-06-07-02-03) 提供分类维度 | 维度有保存日志复核和草案维护。[dimension-design-page.vue 424](../../src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-design-page.vue#L424)、[use-application-function-dimension-source.ts 538](../../src/views/features/application/application-function-management/ui/use-application-function-dimension-source.ts#L538) | 核定合同 | 企业公共与应用私有的正式归属、生效版本待确认 | 双方用同名不同键试选，保存后查各自原引用与版本 |
 | [03-06-07-02-04](#03-06-07-02-04) 核引用变更 | 有删除后重查、选用编辑和资源关系入口。[dimension-design-page.vue 493](../../src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-design-page.vue#L493)、[use-application-function-dimension-source.ts 393](../../src/views/features/application/application-function-management/ui/use-application-function-dimension-source.ts#L393)、[application-database-relations-content.vue 380](../../src/views/features/application/application-context/ui/application-database-relations-content.vue#L380) | 核定合同 | 跨应用撤销的强制时点与历史解释范围待定 | 生产方解除原引用，消费方分别从已开页和新页重查 |
 
+2026-12-21 [第 1249 批](../data-space-retirement-ledger.md#appworks-dictionary-keys-1249)（03-06-07-02-02，本地已验）。[正式来源](../../src/platform-adapters/data-space/model-source/model-source-reader.ts#L123)与字典维护共用[输出类型及比较规则](../../packages/spark-reference-data/src/dictionary/schema.ts#L66)。新增、编辑、切换类型和 AI 候选按消费值查重，保留原编码。[维护与重开](03-06-02-dictionary.md#验收标准)验证冲突时零派发，修正后按原值提交。
+
 2026-12-20 [第 1248 批](../data-space-retirement-ledger.md#appworks-domain-packages-1248)（03-06-07-02-02）。独立参考数据包，统一字典定义、候选准入、条目和原提交核验，宿主只装配字段来源。
 
 2026-12-20 [第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)（03-06-07-02-02）。数据字典的设计及条目维护消费目录单选结果。选中键不可读时显示错误，不从名称或首行推断字典。

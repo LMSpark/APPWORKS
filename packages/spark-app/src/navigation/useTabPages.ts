@@ -146,10 +146,27 @@ export function useTabPages(options?: UseTabPagesOptions) {
 
   if (!watchInstalled) {
     watchInstalled = true
-    const removeGuard = router.beforeEach((to, from) => {
-      if (mode.value !== 'single' || to.fullPath === from.fullPath) return
+    function checkActivePage(): void {
+      if (mode.value !== 'single') return
       const previous = tabs.value.find(tab => tab.id === activeTab.value)
       if (previous) assertClean([previous])
+    }
+    let removeFinalCheck: (() => void) | undefined
+    function clearFinalCheck(): void {
+      removeFinalCheck?.()
+      removeFinalCheck = undefined
+    }
+    const removeGuard = router.beforeEach((to, from) => {
+      clearFinalCheck()
+      if (to.fullPath === from.fullPath) return
+      checkActivePage()
+      // 排在本次导航已有的异步守卫之后。等待期间可能产生新编辑，或切换成多页签。
+      const remove = router.beforeResolve(target => {
+        if (target !== to || removeFinalCheck !== remove) return
+        clearFinalCheck()
+        if (router.currentRoute.value === from) checkActivePage()
+      })
+      removeFinalCheck = remove
     })
     const stop = watch([() => route.fullPath, () => getDynamicRouter()?.systemPageRevision.value], () => {
       const owner = getDynamicRouter()
@@ -175,6 +192,7 @@ export function useTabPages(options?: UseTabPagesOptions) {
     onScopeDispose(() => {
       stop()
       removeGuard()
+      clearFinalCheck()
       watchInstalled = false
     })
   }

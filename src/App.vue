@@ -425,6 +425,7 @@ const nav = useNavigation(_navRoot, {
   onCrossAppNavigate: handleCrossAppNavigate,
   getHeaders: lowcodeRequestHeaders,
   actionRegistry: navigationActionRegistry,
+  onNavigationError: error => pageService.showMessage(error instanceof Error ? error.message : '页面导航失败', 'error'),
 })
 sparkProvide(PAGE_RUNTIME_SERVICES, { pageService: appPageUiService })
 sparkProvide(PAGE_SERVICE, pageService)

@@ -3,7 +3,7 @@ import { defineComponent, h, inject, nextTick, onUnmounted, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter, useRoute, useRouter } from 'vue-router'
 import type { RuntimeNavigation } from '@spark-appworks/spark-app'
-import { appPageUiState, closeAppDialog, useSystemPageDirtySource } from '@spark-appworks/spark-app'
+import { appPageUiState, closeAppDialog, useNav, useSystemPageDirtySource } from '@spark-appworks/spark-app'
 import { PAGE_SERVICE, useSparkComponent, type PageServiceCapability } from '@spark-appworks/spark-component'
 import { createDynamicRouter } from '../../../../packages/spark-app/src/router/dynamic'
 import { SystemPageIdentityResolver } from '../../../../packages/spark-app/src/router/system-page-identity/system-page-identity-resolver'
@@ -917,6 +917,54 @@ describe('system page identity pool', () => {
     expect(dynamic.getSystemPageInstanceById(first?.instanceId ?? '')).toBeUndefined()
     expect(nativeUnmounts).toBe(1)
     wrapper.unmount()
+  })
+
+  it('reports a late single-page departure refusal from the shell menu and retries the same target', async () => {
+    const pending = ref(false)
+    const services: PageServiceCapability[] = []
+    const editor = defineComponent({setup() {
+      const nav = useNav()
+      const service = useSparkComponent({type: 'departure-editor'}).sparkConsume(PAGE_SERVICE)
+      if (service) services.push(service)
+      const node = useRoute().meta['nodeId']
+      useSystemPageDirtySource({get isDirty() { return pending.value }})
+      return () => h('button', {'data-next': true,
+        onClick: () => nav?.navigateToPath('/dashboard?__sparkNavigationId=system-node-two')}, String(node))
+    }})
+    const {router, dynamic} = await setupIdentity(editor)
+    setDynamicRouter(dynamic)
+    const source = '/apps/project/dashboard?__sparkNavigationId=system-node'
+    await router.push(source)
+    const original = dynamic.getSystemPageInstance(router.currentRoute.value)
+    if (!original) throw Error('missing native editor')
+    const waiting = deferred<void>()
+    const resume = deferred<void>()
+    router.beforeResolve(async () => { waiting.resolve(); await resume.promise })
+    const wrapper = mountApp({global: {plugins: [router], stubs: {
+      AppLayout: AppLayoutProbe, AppHeader: AppHeaderProbe, AppBreadcrumb: true, AppFooter: true,
+      AppSidebar: true, NavHeaderBar: true, NavContextSelector: true, AppPageUiHost: true,
+      ThemeConfigurator: ThemeConfiguratorBothModesProbe,
+    }}})
+    await flushPromises()
+    const service = services[0]
+    if (!service) throw Error('missing host service')
+    const message = vi.spyOn(service, 'showMessage').mockImplementation(() => undefined)
+    await wrapper.get('[data-mode-switch="single"]').trigger('click')
+    await wrapper.get('[data-next]').trigger('click')
+    await waiting.promise
+    pending.value = true
+    resume.resolve()
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe(source)
+    expect(wrapper.get('[data-next]').text()).toBe('system-node')
+    expect(message).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('待核验提交'), 'error')
+    expect(dynamic.getSystemPageInstanceById(original.instanceId)?.isDirty).toBe(true)
+    pending.value = false
+    await wrapper.get('[data-next]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-next]').text()).toBe('system-node-two')
+    expect(dynamic.getSystemPageInstanceById(original.instanceId)).toBeUndefined()
+    await wrapper.get('[data-mode-switch="multi"]').trigger('click')
   })
 
   it('preserves native instances and reset locks when malformed routes fail the navigation commit', async () => {

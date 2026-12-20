@@ -156,3 +156,62 @@ it('checks a pinned configured home before releasing any background call in sing
     owner.disposePageRuntimes()
   }
 })
+
+it.each(['single', 'multi'])('rechecks the configured draft at commit in %s mode', async mode => {
+  const page = defineComponent({render: () => null})
+  const router = createRouter({history: createMemoryHistory(), routes: []})
+  const path = '/__page/orders'
+  const owner = createDynamicRouter({router, pageComponent: page, applicationPathPrefix: '/apps/:projectId',
+    loadNavigation: async () => ({title: 'App', projectId: 'APP', childPlacement: 'header',
+      items: [{id: 'orders', title: 'Orders', path, itemKind: 'page', tool: {projectId: 'APP', pageId: 'orders'}}]}),
+  })
+  await owner.registerRoutes()
+  setDynamicRouter(owner)
+  const source = `/apps/APP${path}?scenarioId=WORK`
+  const target = `${source}&orderId=50`
+  await router.push(source)
+  const original = owner.getPageRuntime(router.currentRoute.value)
+  if (!original) throw Error('missing source')
+  const draft = {isDirty: false, subscribe: () => () => {}}
+  original.setExternalDirtySource('draft', draft)
+  let controls: ReturnType<typeof useTabPages> | undefined
+  const errors: unknown[] = []
+  const wrapper = mount(defineComponent({setup() {
+    controls = useTabPages()
+    return () => null
+  }}), {global: {plugins: [router], config: {errorHandler: error => errors.push(error)}}})
+  if (!controls) throw Error('missing tab controls')
+  controls.setMode('single')
+  const tabs = controls
+  const pause = router.beforeResolve(() => {
+    draft.isDirty = true
+    if (mode === 'multi') tabs.setMode('multi')
+  })
+  try {
+    if (mode === 'single') {
+      await expect(router.replace(target)).rejects.toThrow('未保存')
+      expect(router.currentRoute.value.fullPath).toBe(source)
+      expect(router.options.history.location).toBe(source)
+      expect(tabs.activeTab.value).toBe(original.instanceId)
+      expect(original.isDirty).toBe(true)
+      expect(owner.getPageRuntimeNames()).toHaveLength(1)
+      pause()
+      draft.isDirty = false
+      await router.replace(target)
+    } else await router.replace(target)
+    await flushPromises()
+    expect(errors).toEqual([])
+    expect(router.currentRoute.value.fullPath).toBe(target)
+    expect(tabs.activeTab.value).toBe(owner.getPageRuntime(router.currentRoute.value)?.instanceId)
+    expect(original.destroyed).toBe(mode === 'single')
+    expect(tabs.tabs.value).toHaveLength(mode === 'single' ? 1 : 2)
+  } finally {
+    pause()
+    draft.isDirty = false
+    tabs.setMode('multi')
+    tabs.tabs.value = []
+    tabs.activeTab.value = ''
+    wrapper.unmount()
+    owner.disposePageRuntimes()
+  }
+})

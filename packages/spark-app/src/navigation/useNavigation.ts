@@ -5,7 +5,8 @@
  * AI用途：需要理解应用层如何把路由、服务和组件系统组装起来时，用本模块定位 navigation/useNavigation。
  */
 import { computed, inject, provide, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
+import { useRoute, useRouter, type LocationQueryRaw, type RouteLocationRaw } from 'vue-router'
+import { createLogger } from '../logger'
 import { createRequest } from '@spark-appworks/spark-utils'
 import { readPrototypeProperty } from '@spark-appworks/spark-utils/internal'
 import type { NavigationContext } from './nav-types'
@@ -104,7 +105,10 @@ type UseNavigationOptions = {
   /** 返回额外请求头（如 Authorization），用于远程上下文数据加载 */
   getHeaders?: () => Record<string, string>
   /** system-action 命令执行器 */
-  actionRegistry?: NavigationActionRegistry}
+  actionRegistry?: NavigationActionRegistry
+  /** 菜单与模块选择发起的路由请求被拒绝时，交宿主向用户说明原因。 */
+  onNavigationError?: (error: unknown) => void
+}
 
 export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigationOptions): NavigationContext {
   const route = useRoute()
@@ -394,6 +398,14 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
     return resolveContextItem(items, value, true)
   }
 
+  /** 菜单不等待路由结果。正常取消由路由维持原选择，异常拒绝交回宿主。 */
+  function submitRoute(target: RouteLocationRaw, method: 'push' | 'replace' = 'push'): void {
+    void router[method](target).catch((error: unknown) => {
+      if (_options?.onNavigationError) _options.onNavigationError(error)
+      else createLogger('navigation').error('页面导航失败', error instanceof Error ? error : {error: String(error)})
+    })
+  }
+
   function setContextValue(value: string | number | null) {
     const state = _moduleContext.value
     if (!state) return
@@ -409,7 +421,7 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
     if (value !== null) query[paramName] = String(value)
     else if (state.config.defaultValue !== undefined) query[paramName] = ''
     else query[paramName] = undefined
-    void router.replace({query, hash: route.hash})
+    submitRoute({query, hash: route.hash}, 'replace')
   }
 
   /* ────────────────────────────────────────────
@@ -432,7 +444,7 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
       }
       query[SYSTEM_PAGE_NAVIGATION_ID_QUERY] = command.identityNodeId
     }
-    void router.push({
+    submitRoute({
       ...(command.preserveInputPath ? {path: requested.path} : {name: command.routeName}),
       query,
       hash: requested.hash,
@@ -463,7 +475,7 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
       || (host && host.getApplicationNavTree()?.projectId !== owner)
       || !retainsNavigationReference(refreshed.items, original)) return
     if (typeof projectId === 'string' && projectId && ensureCrossProjectRefHostRoute()) {
-      void router.push({
+      submitRoute({
         name: CROSS_PROJECT_REF_HOST_ROUTE_NAME,
         params: {
           projectId,
@@ -474,7 +486,7 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
     }
 
     const targetPath = addApplicationPrefix(target.path)
-    void router.push(targetPath)
+    submitRoute(targetPath)
   }
 
   /**
@@ -549,7 +561,7 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
       return
     }
 
-    void router.push(targetPath)
+    submitRoute(targetPath)
   }
 
   function navigateToPath(path: string, node?: RuntimeNavigationItem) {
@@ -581,7 +593,7 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
             const innerPath = `/${segments.slice(2).join('/')}${parsed.search}${parsed.hash}`
             void _options.onCrossAppNavigate(targetProjectId, innerPath)
           } else {
-            void router.push(parsed.pathname + parsed.search + parsed.hash)
+            submitRoute(parsed.pathname + parsed.search + parsed.hash)
           }
         } else {
           window.location.href = url

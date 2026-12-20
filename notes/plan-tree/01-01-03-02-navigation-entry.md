@@ -40,13 +40,15 @@
 
 2026-12-19 第 1218 批（01-01-03-02-02、01-01-03-02-03，实服只读烟测）。原应用 94 个蓝图节点中，个人菜单含子项共 61 个不同节点，全部能按键对上。其中 48 项的非空目标及场景与蓝图一致。手动进入后落在数据编码，转到[数据空间管理](../../src/views/features/data-platform/data-set-management/ui/data-set-list-page.vue#L21)并刷新，应用键保持一致。[工单候选](03-05-04-work-order.md#验收标准)只命中无目标节点，按[首页选择规则](../../src/platform-adapters/application-access/lowcode-navigation.ts#L501)进入项目蓝图。正式部署直链、逐页打开及撤权待验。
 
+2026-12-20 第 1239 批（01-01-03-02-02，工作包 01，本地已验）。[配置页活动路径](../../packages/spark-app/src/navigation/useNavigation.ts#L219)按当前应用、蓝图节点和登记工具匹配。带场景参数的工单直链和菜单都能显示任务分组和侧栏，同名页只高亮本项，后退恢复原模块选择。[包内验证](../../packages/spark-app/src/tests/use-navigation-actions.test.ts#L17)覆盖路径同名、切域、禁用、改绑及末尾斜杠，[蓝图到面包屑](../../tests/runtime/auth-nav/navigation/blueprint-maintenance-routes.test.ts#L16)覆盖投影、菜单切换与移除。实服边界见[本批记录](../data-space-retirement-ledger.md#appworks-config-navigation-1239)。
+
 2026-12-16 第 732 批（01-01-03-02-04，本地反向审核）。[刷新与退出联验](../../tests/runtime/auth-nav/navigation/navigation-refresh-lifecycle.test.ts#L16)先打开工单并加载 WORK 数据集，挂起旧导航刷新，再分别切企业、同企业换人或退出。新范围提交时旧调用和数据集已销毁。旧导航随后返回，菜单仍属于新范围，原路由和迟到路由都不存在，原实例按 ID 不可取。换人或换企业后同址重开取得新实例及可用数据集，退出只留登录路由且不再读取应用菜单。范围由夹具注入，未核实服会话。
 
 2026-12-16 第 731 批（01-01-03-02-03，部分已验，非导航入口 blocked）。[蓝图读写](../../packages/spark-project-model/src/io/project-blueprint-record-codec.ts#L65)支持 modal 和 embedded，但[菜单装配](../../src/platform-adapters/application-access/lowcode-navigation.ts#L366)到[运行导航项](../../packages/spark-app/src/navigation/runtime-navigation.ts#L39)未传递 openMode。[发布文件读取期间撤权](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L842)后不交付文件。[流程页专用嵌入](04-02-bindings.md#验收标准)仅证明该宿主，不覆盖通用弹窗或嵌入。配置首页预装也不能证明收藏地址已实际打开。
 
 按[入口合同](../../docs/architecture/appworks-project-planning/host-contract-and-data-transfer.md)恢复时，由平台服务方给出当前人、企业、应用绑定下发起节点与目标页面正式引用、允许的调用方式、版本及失效结果的合同和脱敏样本。宿主按当前调用重核，不能由打开方式推导许可，也不能用菜单隐藏判定内部引用失效。缺结果时不建立目标业务调用。
 
-2026-12-16 第 730 批（01-01-03-02-02，本地反向审核）。[同名工单任务](../../tests/runtime/auth-nav/navigation/blueprint-maintenance-routes.test.ts#L42)在同一路由器依次装配获准、撤权和恢复三次投影。当前应用同组只出现获准节点，隐藏、同名未获准、跨应用同键和外应用独有节点均不能增加入口。撤权后原任务路由消失，首页转到仍获准的 READY；恢复后 ORDER 重新成为首页且只有一条对应路由。授权结果使用夹具，未证明实服授权变更。
+2026-12-16 第 730 批（01-01-03-02-02，本地反向审核）。[同名工单任务](../../tests/runtime/auth-nav/navigation/blueprint-maintenance-routes.test.ts#L86)在同一路由器依次装配获准、撤权和恢复三次投影。当前应用同组只出现获准节点，隐藏、同名未获准、跨应用同键和外应用独有节点均不能增加入口。撤权后原任务路由消失，首页转到仍获准的 READY；恢复后 ORDER 重新成为首页且只有一条对应路由。授权结果使用夹具，未证明实服授权变更。
 
 2026-12-16 第 729 批（01-01-03-02-01，本地反向审核）。[工作区不匹配](../../src/App.vue#L311)时只提供一个恢复入口，[点击时重核](../../src/App.vue#L336)登录与当前应用，分别返回登录页、应用目录或当前应用根路径。禁止将原任务路径、参数或片段拼入其他应用。[路径反例](../../tests/app/services/project/application-switch.test.ts#L513)和[提示后切域](../../tests/app/services/project/application-switch.test.ts#L532)核对实际路由替换目标。个人平台入口仍待正式合同和实服验证。
 

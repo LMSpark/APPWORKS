@@ -44,7 +44,7 @@
 
 2026-12-17 第 810 批（03-03-03-03，本地）。[工单查询与分派](../../tests/ui/component/host-command-result.test.ts#L224)共享同一工具，使用独立页面实例、同名结果视图及相同行键。分派实例单独装配设备详情并先完成，查询实例后返回。逐次核对固定模式只传宿主命令，未进入视图查询。原调用有效时结果各自写回，关闭或重载后原结果不触发后续动作，重载行和分派结果不受影响。测试直接提供节点模式和模拟宿主回执，未证明正式蓝图装载、企业数据隔离或实服分派。
 
-2026-12-16 第 805 批（03-03-03-01，本地）。[本地路由候选](../../src/platform-adapters/application-access/lowcode-navigation.ts#L467)同时核对当前人授权目标、主场景和[正式交付种类](../../src/platform-adapters/application-access/lowcode-navigation.ts#L651)。[工单分派路由](../../tests/runtime/auth-nav/navigation/blueprint-maintenance-routes.test.ts#L77)保留原目标、场景及授权，节点从页面改为分组、服务、嵌入或未知时刷新撤下旧地址，独立工单入口保留并接任首页。恢复为页面后重新注册。仅核应用菜单和路由表，未验证已开实例卸载、实服授权或地址对应的业务内容。
+2026-12-16 第 805 批（03-03-03-01，本地）。[本地路由候选](../../src/platform-adapters/application-access/lowcode-navigation.ts#L467)同时核对当前人授权目标、主场景和[正式交付种类](../../src/platform-adapters/application-access/lowcode-navigation.ts#L651)。[工单分派路由](../../tests/runtime/auth-nav/navigation/blueprint-maintenance-routes.test.ts#L121)保留原目标、场景及授权，节点从页面改为分组、服务、嵌入或未知时刷新撤下旧地址，独立工单入口保留并接任首页。恢复为页面后重新注册。仅核应用菜单和路由表，未验证已开实例卸载、实服授权或地址对应的业务内容。
 
 2026-12-16 第 611 批（03-03-03-03，本地）。[两个节点调用同一 orders 工具](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L183)，各自取得固定模式和不同实例，页面模式不进入查询。切换节点时若需保留原实例，[撤下原可选视图](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L153)，解除保留后重新装配。原设备空间迟到时释放且不发起查询，新节点保留自己的来源错误。仅验证原生页面夹具，未取双企业实服证据。
 

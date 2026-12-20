@@ -1,7 +1,9 @@
 import {expect,it} from 'vitest'
-import {defineComponent} from 'vue'
+import {flushPromises, mount} from '@vue/test-utils'
+import {defineComponent, h, reactive} from 'vue'
+import AppBreadcrumb from '@/layout/AppBreadcrumb.vue'
 import {createMemoryHistory,createRouter} from 'vue-router'
-import {createDynamicRouter,SYSTEM_PAGE_NAVIGATION_ID_QUERY} from '@spark-appworks/spark-app'
+import {createDynamicRouter, SYSTEM_PAGE_NAVIGATION_ID_QUERY, useNavigation, type NavigationContext} from '@spark-appworks/spark-app'
 import type {ProjectBlueprintRecord} from '@spark-appworks/spark-project-model'
 import {assembleLowcodeRuntimeNavigation,readLowcodeBusinessHomeCandidates} from '@/platform-adapters/application-access/lowcode-navigation'
 
@@ -10,6 +12,48 @@ function page(nodeId:string,order:number,parentNodeId:string,target='cfg:orders'
     navigation:{title:nodeId,order,target,publishInMenu:true,showChildren:true,beginGroup:false},
     dataSpace:{scenarioId:'WORK',models:[]},source:{}}
 }
+
+it('keeps the config navigation hierarchy for direct calls and menu switches with the same tool', async () => {
+  const group: ProjectBlueprintRecord = {nodeId:'GROUP', parentNodeId:'', projectId:'PROJECT-1', kind:'module',
+    capability:{name:'任务'}, navigation:{title:'任务', order:0, publishInMenu:true, showChildren:true, beginGroup:false}, source:{}}
+  const records = [page('ORDER', 1, 'GROUP'), page('OTHER', 2, 'GROUP')]
+  const menu = reactive(assembleLowcodeRuntimeNavigation({
+    applicationName:'工单', projectId:'PROJECT-1', navigationRootId:'ROOT',
+    records:[group, ...records.map(record => ({...record, navigation:{...record.navigation!, title:'工单'}}))],
+    authorization:{items:[{id:'GROUP', target:'', targetKind:'empty', formKey:null, children:records.map(record => ({
+      id:record.nodeId, target:'cfg:orders', targetKind:'cfg' as const, formKey:'WORK', children:[],
+    }))}], contexts:[]},
+  }))
+  const router = createRouter({history:createMemoryHistory(), routes:[]})
+  const dynamic = createDynamicRouter({router, pageComponent:defineComponent({}), applicationPathPrefix:'/apps/:projectId',
+    loadNavigation:async () => menu})
+  await dynamic.registerRoutes()
+  await router.push('/apps/PROJECT-1/__page/ORDER?scenarioId=WORK&ticket=42#detail')
+  const context: {nav?: NavigationContext} = {}
+  const wrapper = mount(defineComponent({setup() {
+    context.nav = useNavigation(menu)
+    return () => h(AppBreadcrumb)
+  }}), {global:{plugins:[router], stubs:{DisplayIcon:true}}})
+  try {
+    const nav = context.nav!
+    const crumbs = () => wrapper.findAll('.app-breadcrumb__item').map(item => item.text())
+    expect(crumbs()).toEqual(['任务', '工单'])
+    expect(nav.regionItems.value.sidebar.map(item => item.id)).toEqual(['ORDER', 'OTHER'])
+    expect(nav.activePath.value.map(item => item.id)).toEqual(['GROUP', 'ORDER'])
+    nav.navigateTo(nav.regionItems.value.sidebar[1]!)
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/apps/PROJECT-1/__page/OTHER?scenarioId=WORK')
+    expect(nav.activePath.value.map(item => item.id)).toEqual(['GROUP', 'OTHER'])
+    expect(crumbs()).toEqual(['任务', '工单'])
+    menu.items = [{...menu.items[0]!, children:menu.items[0]!.children!.filter(item => item.id === 'ORDER')}]
+    await flushPromises()
+    expect(nav.activePath.value).toEqual([])
+    expect(nav.regionItems.value.sidebar).toEqual([])
+  } finally {
+    wrapper.unmount()
+    dynamic.disposePageRuntimes()
+  }
+})
 
 it.each(['broken','hidden','ungranted'])('keeps a promoted child under its maintenance boundary when the parent is %s',async mode=>{
   const group:ProjectBlueprintRecord = {nodeId:'GROUP',parentNodeId:'',projectId:'PROJECT-1',kind:'module',

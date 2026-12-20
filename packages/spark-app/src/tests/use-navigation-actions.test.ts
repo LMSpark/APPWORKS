@@ -14,6 +14,66 @@ vi.mock('@spark-appworks/spark-utils', async importOriginal => ({
 }))
 
 describe('useNavigation system-action handling', () => {
+  it('restores only the registered config node and its module selection in the active project', async () => {
+    const tool = {projectId: 'A', pageId: 'orders'}
+    const path = '/__page/ORDER'
+    const router = createRouter({history: createMemoryHistory(), routes: [{
+      path: `/apps/:projectId${path}`, component: defineComponent({}),
+      meta: {type: 'config-page', nodeId: 'ORDER', tool, blueprintScenarioId: 'WORK'},
+    }]})
+    const node: RuntimeNavigationItem = {id: 'ORDER', title: '工单', itemKind: 'page', tool,
+      path: `${path}?scenarioId=WORK`, blueprintScenarioId: 'WORK'}
+    const unrelated = {...node, id: 'OTHER', path}
+    const root = reactive<RuntimeNavigation>({projectId: 'A', title: '应用', childPlacement: 'header', items: [
+      unrelated, {id: 'GROUP', title: '任务', itemKind: 'module', children: [node],
+        context: {source: [{id: 'B', title: '乙'}], paramName: 'team'}},
+    ]})
+    const address = `${path}?scenarioId=WORK&team=B`
+    await router.push(`/apps/A${address}`)
+    const context: {nav?: NavigationContext} = {}
+    const wrapper = mount(defineComponent({setup() {
+      context.nav = useNavigation(root)
+      return () => null
+    }}), {global: {plugins: [router]}})
+    try {
+      const nav = context.nav!
+      expect(nav.activePath.value.map(item => item.id)).toEqual(['GROUP', 'ORDER'])
+      expect(nav.isNodeActive(unrelated)).toBe(false)
+      expect(nav.moduleContext.value?.selected).toBe('B')
+      const group = root.items[1]!
+      group.disabled = true
+      await flushPromises()
+      expect(nav.activePath.value).toEqual([])
+      expect(nav.moduleContext.value).toBeNull()
+      group.disabled = false
+      await router.push(`/apps/B${address}`)
+      expect(nav.activePath.value).toEqual([])
+      await router.push(`/apps/A${address}`)
+      expect(nav.isNodeActive(node)).toBe(true)
+      root.items = [unrelated, {...group, children: [{...node, tool: {...tool, pageId: 'dispatch'}}]}]
+      await flushPromises()
+      expect(nav.activePath.value).toEqual([])
+    } finally {wrapper.unmount()}
+  })
+
+  it('normalizes the path without trimming slashes from query values and fragments', async () => {
+    const router = createRouter({history: createMemoryHistory(), routes: [{path: '/orders', component: defineComponent({})}]})
+    await router.push('/orders')
+    const context: {nav?: NavigationContext} = {}
+    const wrapper = mount(defineComponent({setup() {
+      context.nav = useNavigation({title: '任务', childPlacement: 'header', items: []})
+      return () => null
+    }}), {global: {plugins: [router]}})
+    try {
+      context.nav!.navigateToPath('orders///?folder=docs/')
+      await flushPromises()
+      expect(router.currentRoute.value.fullPath).toBe('/orders?folder=docs/')
+      context.nav!.navigateToPath('/orders/#section/?part=/')
+      await flushPromises()
+      expect(router.currentRoute.value.hash).toBe('#section/?part=/')
+    } finally {wrapper.unmount()}
+  })
+
   it('keeps late candidates out of a replacement tree and reloads identical sources', async () => {
     const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div />'}}]})
     await router.push('/?dept=B')

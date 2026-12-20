@@ -190,16 +190,10 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
   }, {flush: 'sync'})
 
   watch(
-    [() => route.path, () => route.query, () => route.meta['nodeId'], () => route.meta['systemPageIdentityState'], ...contextScope, disabledIds,
-      () => getDynamicRouter()?.systemPageRevision.value],
+    [() => route.path, () => route.query, () => route.meta, () => route.meta['nodeId'], () => route.meta['systemPageIdentityState'],
+      ...contextScope, disabledIds, () => getDynamicRouter()?.systemPageRevision.value],
     ([path]) => {
-      const shortPath = stripWorkspacePrefix(path)
-      const isIdentityHost = route.meta['systemPageIdentityHost'] === true
-      const activeIdentityNodeId = route.meta['systemPageIdentityState'] === 'resolved'
-        && typeof route.meta['nodeId'] === 'string'
-        ? route.meta['nodeId']
-        : null
-      _activePath.value = findActivePath(navRoot.items, shortPath, isIdentityHost ? activeIdentityNodeId : undefined)
+      _activePath.value = findActivePath(navRoot.items, normalizeComparablePath(path))
       syncModuleContext()
     },
     { immediate: true },
@@ -221,22 +215,33 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
    * 活动路径查找（DFS）
    * ──────────────────────────────────────────── */
 
-  function findActivePath(nodes: RuntimeNavigationItem[], targetPath: string, identityNodeId?: string | null): RuntimeNavigationItem[] {
-    const normalizedTargetPath = normalizeComparablePath(targetPath)
+  // 场景和业务参数属于本次调用。用路由登记的蓝图节点定位菜单，切域或工具改绑后不借用旧节点。
+  function matchesActiveNode(node: RuntimeNavigationItem, targetPath: string): boolean {
+    const meta = route.meta
+    if (meta['systemPageIdentityHost'] === true) {
+      return meta['systemPageIdentityState'] === 'resolved' && node.id === meta['nodeId']
+    }
+    if (meta['type'] === 'invalid-config-page') return false
+    if (meta['type'] === 'config-page') {
+      const tool = meta['tool']
+      const projectId = route.params['projectId']
+      return node.id === meta['nodeId'] && node.tool !== undefined
+        && typeof tool === 'object' && tool !== null && 'projectId' in tool && 'pageId' in tool
+        && node.tool.projectId === tool.projectId && node.tool.pageId === tool.pageId
+        && (projectId === undefined || projectId === tool.projectId)
+        && (navRoot.projectId === undefined || navRoot.projectId === tool.projectId)
+        && node.blueprintScenarioId === meta['blueprintScenarioId']
+    }
+    const nodePath = resolveNodeRoutePath(node)
+    return nodePath !== null && normalizeComparablePath(nodePath) === targetPath
+  }
 
+  function findActivePath(nodes: RuntimeNavigationItem[], targetPath: string): RuntimeNavigationItem[] {
     for (const node of sortNodes(nodes)) {
       if (disabledIds.value.has(node.id)) continue
-      if (identityNodeId !== undefined) {
-        if (identityNodeId !== null && node.id === identityNodeId) return [node]
-      } else {
-        const nodePath = resolveNodeRoutePath(node)
-        if (nodePath !== null) {
-          const normalizedNodePath = normalizeComparablePath(nodePath)
-          if (normalizedNodePath === normalizedTargetPath) return [node]
-        }
-      }
+      if (matchesActiveNode(node, targetPath)) return [node]
       if (node.children?.length) {
-        const sub = findActivePath(node.children, targetPath, identityNodeId)
+        const sub = findActivePath(node.children, targetPath)
         if (sub.length > 0) return [node, ...sub]
       }
     }

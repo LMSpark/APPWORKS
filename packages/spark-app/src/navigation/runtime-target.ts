@@ -52,12 +52,14 @@ export type NavNodeRuntimeTarget =
   | NavNodeActionTarget
   | NavNodeContainerTarget
 
+/** 只规范路由路径的首尾斜杠，保留查询值与片段中的斜杠。 */
 export function normalizeNavRuntimePath(path: string): string {
   const trimmed = path.trim()
-  if (trimmed === '') return '/'
-  const withLeadingSlash = trimmed.startsWith('/') ? trimmed : `/${trimmed}`
-  if (withLeadingSlash.length === 1) return withLeadingSlash
-  return withLeadingSlash.replace(/\/+$/, '')
+  const boundary = trimmed.search(/[?#]/)
+  const pathname = boundary < 0 ? trimmed : trimmed.slice(0, boundary)
+  const suffix = boundary < 0 ? '' : trimmed.slice(boundary)
+  const absolute = pathname.startsWith('/') ? pathname : `/${pathname}`
+  return (absolute.replace(/\/+$/, '') || '/') + suffix
 }
 
 function normalizeActionCommand(value: string): string {

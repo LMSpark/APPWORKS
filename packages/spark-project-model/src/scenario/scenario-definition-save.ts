@@ -1,12 +1,11 @@
 /**
- * @module app:services/project/scenario-definition-save-receipt
+ * @module @spark-appworks/spark-project-model:scenario/scenario-definition-save
  * 职责：沿原场景数据集提交定义变化并按原次日志续核。
  * 边界：结果未知时只核验原批，后续回读失败不能触发重复提交。
  * AI用途：区分未提交、正式确认和确认后处理失败。
  */
-/** 场景定义的显式保存与只读续核，沿原 DataSet 捕获的视图、行键及回执结算。 */
 import type {DataSet, DataSetSaveJournal, DataView} from '@spark-appworks/spark-data'
-import {ScenarioDefinitionRecords} from '@spark-appworks/spark-project-model'
+import {ScenarioDefinitionRecords} from './scenario-definition-records'
 
 /** 在原数据集内按表、视图和可选行键限定本次定义提交。 */
 type DefinitionSelector = Readonly<{
@@ -14,9 +13,9 @@ type DefinitionSelector = Readonly<{
   tableName: string;
   /** 在目标表内精确定位命名视图。 */
   viewId: string;
-    /** 限定待处理的场景定义标识。 */
-    ids?: Array<string | number>
-  }>
+  /** 只处理原查询中的这些正式行键，省略时接收本视图的整项回执。 */
+  ids?: Array<string | number>
+}>
 /** 场景定义提交所属的数据集、场景身份、视图范围和有效性检查。 */
 type ScenarioDefinitionSaveInput = Readonly<{
   /** 当前调用装配的空间实例，按表和视图定位数据。 */
@@ -62,15 +61,27 @@ function settleDefinitionSave(journal: DataSetSaveJournal, error?: Error, follow
   return {state: 'confirmed', ...(followUpError === undefined ? {} : {followUpError})}
 }
 
-/** 在其他来源启动前绑定原场景草稿。返回的动作只派发新批次或核验原结果之一。 */
+/** 指定了行键时，原回执必须覆盖同一组行，不能把前一行的确认交给后一次选择。 */
+function matchesSelection(selector: DefinitionSelector, ids: ReadonlyArray<string | number>): boolean {
+  if (selector.ids === undefined) return true
+  const selected = new Set(selector.ids)
+  return selected.size === ids.length && ids.every(id => selected.has(id))
+}
+
+/**
+ * 提交正式场景定义或核验原次结果。数据库、工具文件和未选定的视图不参与。
+ * @param input 目标空间、原元数据集及获准的视图与行键，可在宿主失效后阻止后续处理。
+ * @returns 执行本批的动作，分别报告未提交、已确认和确认后的处理异常。
+ */
 export function prepareScenarioDefinitionSave(input: ScenarioDefinitionSaveInput): () => Promise<ScenarioDefinitionSaveResult> {
   input.assertCurrent?.()
-  const {dataSet, views} = input
+  const {dataSet} = input
+  const views = input.views.map(({tableName, viewId, ids}) => ({tableName, viewId, ...(ids ? {ids: [...ids]} : {})}))
   const allowed = views.map(target => ({target, view: requireOriginalDefinitionView(input, target)}))
   const original = dataSet.saveJournal
   const recovering = original.views.some(view => view.state === 'unknown')
   if (!recovering && allowed.some(({view}) => view.hasUnconfirmedSave)) throw Error('场景定义缺少待核验的原保存批次')
-  const prepared = recovering ? original : dataSet.prepareSaveJournal({views: [...views]})
+  const prepared = recovering ? original : dataSet.prepareSaveJournal({views})
   const batchId = prepared.batchId
   if (!batchId || prepared.phases.length !== 1) throw Error('场景定义缺少可用的原保存批次')
 
@@ -85,9 +96,15 @@ export function prepareScenarioDefinitionSave(input: ScenarioDefinitionSaveInput
       assertCurrent()
       const originalViews = prepared.views.map(target => {
         const view = requireOriginalDefinitionView(input, target)
-        if (!allowed.some(candidate => candidate.view === view)) throw Error('场景定义回执不属于本次办理范围')
+        if (!allowed.some(candidate => candidate.view === view && matchesSelection(candidate.target, target.ids))) {
+          throw Error('场景定义回执不属于本次办理范围')
+        }
         return {target, view}
       })
+      if (recovering && allowed.some(candidate => (candidate.target.ids?.length ?? 0) > 0
+        && !originalViews.some(item => item.view === candidate.view))) {
+        throw Error('场景定义回执不属于本次办理范围')
+      }
       scopeChecked = true
       if (recovering) {
         const receiptViews = originalViews.filter(({target}) => target.state === 'unknown').map(({view}) => view)

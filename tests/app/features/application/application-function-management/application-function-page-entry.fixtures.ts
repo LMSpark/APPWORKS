@@ -319,7 +319,7 @@ export async function setup(query: Record<string, string | string[] | undefined>
     sceneBindingPending: computed(() => dataSpaceBinding.value?.pending ?? false),
     blueprintNodeFieldAccess: (field: string) => ({read: owner.canRead(field), write: owner.canWrite(field)}),
     hasAnyDirty: computed(() => {void revision.value; return owner.dirty}),
-    hasAnyFileDirty: ref(false), blueprintSaving: ref(false), editor: {dirtyScenarioIds: []}, project: {},
+    hasAnyFileDirty: ref(false), blueprintSaving: ref(false), editor: {hasPendingScenarioChanges: false}, project: {},
     openEditingProject: vi.fn(async ({projectId}: {projectId: string}) => {editingProject.value = projectId; return true}),
     loadBlueprintWorkspaceDataView: vi.fn(async () => owner),
     loadBlueprintLazyTreeFromDataView: vi.fn(async () => owner.loadProjectTreeLazy()),

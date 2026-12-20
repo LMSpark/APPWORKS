@@ -926,3 +926,44 @@ describe('one data space from metadata definitions through persistence to runtim
     expect(f.records.get('Base_DataSet')?.find(row => row['rowid'] === 'OTHER')?.['inputParams']).toBe('[]')
   })
 })
+
+it.each(['metadata', 'mixed', 'lost'])('工作区保存场景定义时保留未选数据库草稿 %s', async mode => {
+  const f = dataSpaceChainFixture()
+  const write = f.fileGateway.writeText
+  if (mode === 'lost') f.fileGateway.writeText = async (id, text) => {
+    await write(id, text)
+    throw new Error('file response lost')
+  }
+  transport.request.mockImplementation(f.request)
+  transport.scope.mockImplementation(f.readScope)
+  transport.gateways.mockReturnValue({scenarioViews: f.fileGateway})
+  const workspace = new ProjectWorkspace({projectId: 'CHAIN-APP', blueprint: {}, scenarioViews: f.fileGateway,
+    scenarioDefinitions: loadLowcodeScenarioDefinitions})
+  try {
+    const space = await workspace.loadScenarioDefinitions({scenarioId: f.target})
+    const metadata = view(space, 'Base_DataSet')
+    const draft = '[{"rowid":"REGION-PARAM","Name":"region","Description":"区域","IsBusParam":true}]'
+    metadata.updateEditingValue(f.target, 'inputParams', draft)
+    const definitions = view(space, 'DataViewDefinition')
+    if (mode !== 'metadata') {
+      await definitions.refresh()
+      const row = definitions.rows.find(item => item['tableName'] === 'ChoiceTable' && item['viewId'] === 'default')!
+      definitions.updateEditingValue(definitions.getPkKey(row)!, 'pageSize', 37)
+    }
+    if (mode === 'lost') await expect(workspace.saveDirtyScenarioDefinitions()).rejects.toThrow('file response lost')
+    await workspace.saveDirtyScenarioDefinitions()
+    expect(f.requests.filter(request => request.url.includes('BatchTableOperate')).length).toBe(0)
+    expect(f.records.get('Base_DataSet')?.find(row => row['rowid'] === f.target)?.['inputParams']).toBe('[]')
+    expect(metadata.getEditingRow(f.target)?.['inputParams']).toBe(draft)
+    expect(workspace.dirtyScenarioIds).toEqual([])
+    expect(workspace.hasPendingScenarioChanges).toBe(true)
+    expect(f.fileWrites).toHaveLength(mode === 'metadata' ? 0 : 1)
+    if (mode === 'metadata') {
+      expect(definitions.requestState).toBe(RequestState.Idle)
+    } else {
+      const reopened = await loadLowcodeRuntimeScenario({projectId: 'CHAIN-APP', scenarioId: f.target})
+      runtimes.push(reopened)
+      expect(view(reopened, 'ChoiceTable').pageSize).toBe(37)
+    }
+  } finally {workspace.dispose()}
+})

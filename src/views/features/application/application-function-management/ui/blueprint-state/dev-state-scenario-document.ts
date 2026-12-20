@@ -8,7 +8,6 @@ import type { ComputedRef, Ref, ShallowRef } from 'vue'
 import type { DataView } from '@spark-appworks/spark-data'
 import * as ProjectBlueprintDomain from '@spark-appworks/spark-project-model'
 import { lowcodeApi } from '@/platform-adapters/lowcode-http'
-import { prepareScenarioDefinitionSave } from '@/services/project/scenario-definition-save-receipt'
 import type { StatusMessage } from './dev-state-shared'
 import {
   definitionViews,
@@ -168,7 +167,7 @@ export function createDevStateScenarioDocumentApi(options: DevStateScenarioDocum
 
   async function saveScenarioViewText(): Promise<string | undefined> {
     const target = captureScenarioVersionTarget()
-    const save = prepareScenarioDefinitionSave({dataSet: target.document.dataSet, scenarioId: target.scenarioId,
+    const save = ProjectBlueprintDomain.prepareScenarioDefinitionSave({dataSet: target.document.dataSet, scenarioId: target.scenarioId,
       views: target.document.viewSelectors, assertCurrent: target.assertCurrent})
     const receipt = await save()
     if (receipt.state === 'not-submitted') throw Error('缺少场景定义保存回执')

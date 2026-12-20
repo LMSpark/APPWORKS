@@ -155,7 +155,7 @@ export function useApplicationFunctionPage() {
     void state.externalDataViewRevision.value
     const owner = treeContext.value?.owner
     return !!owner && !owner.isBusy && !state.blueprintSaving.value && !stageSaving.value && (owner.dirty || owner.hasUnconfirmedSave)
-      && !state.hasAnyFileDirty.value && state.editor.dirtyScenarioIds.length === 0
+      && !state.hasAnyFileDirty.value && !state.editor.hasPendingScenarioChanges
   })
   /** 名称单独保存：当前行编辑覆盖只含 FunName。 */
   const canSaveName = computed(() => {
@@ -177,7 +177,7 @@ export function useApplicationFunctionPage() {
     void state.externalDataViewRevision.value
     const owner = treeContext.value?.owner
     return !!owner && owner.dirty && !owner.isBusy && !state.blueprintSaving.value && !owner.hasPendingBlueprintCommand
-      && !state.hasAnyFileDirty.value && state.editor.dirtyScenarioIds.length === 0
+      && !state.hasAnyFileDirty.value && !state.editor.hasPendingScenarioChanges
   })
 
   watch(treeContext, context => {
@@ -773,8 +773,8 @@ export function useApplicationFunctionPage() {
       error.value = prototype.uploadState.value.pending > 0 ? '图片正在上传，请稍后保存' : '请先处理原图片上传，再保存原型'
       return false
     }
-    if (state.hasAnyFileDirty.value || state.editor.dirtyScenarioIds.length > 0) {
-      error.value = '当前 owner 还包含工具文件或场景定义修改；本页不会替它们提交'
+    if (state.hasAnyFileDirty.value || state.editor.hasPendingScenarioChanges) {
+      error.value = '请先处理工具文件或场景元数据的修改，蓝图保存只提交节点字段'
       return false
     }
     state.blueprintSaving.value = true

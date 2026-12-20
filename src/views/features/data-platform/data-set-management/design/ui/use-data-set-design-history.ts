@@ -6,8 +6,7 @@
  */
 import {computed} from 'vue'
 import type {DataView} from '@spark-appworks/spark-data'
-import {ScenarioDefinitionDocument} from '@spark-appworks/spark-project-model'
-import {prepareScenarioDefinitionSave} from '@/services/project/scenario-definition-save-receipt'
+import {prepareScenarioDefinitionSave, ScenarioDefinitionDocument} from '@spark-appworks/spark-project-model'
 import type {DataSetDesignState} from './use-data-set-design-state'
 
 /** 历史簇输入：共享页面状态。 */

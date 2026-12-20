@@ -1,8 +1,7 @@
 import {describe, expect, it, vi} from 'vitest'
 import {readFileSync} from 'node:fs'
 import {DataSet, DataViewLocalQuery, RequestState, type DataView} from '@spark-appworks/spark-data'
-import {prepareScenarioDefinitionSave} from '../../../../src/services/project/scenario-definition-save-receipt'
-import {ProjectWorkspace, ScenarioDefinitionResource, ScenarioDefinitionDocument, ScenarioViewConfig,
+import {prepareScenarioDefinitionSave, ProjectWorkspace, ScenarioDefinitionResource, ScenarioDefinitionDocument, ScenarioViewConfig,
   ScenarioViewWriteNotAppliedError, createScenarioSubmissionJournal, type ScenarioSubmissionJournal, type ScenarioViewVersionCreateCommand} from '@spark-appworks/spark-project-model'
 
 const metadataConfig = JSON.parse(readFileSync('config/pages/data-platform/data-space-design/pagedata.json', 'utf8'))
@@ -1161,4 +1160,26 @@ describe('formal definition resources through SPARK data', () => {
       expect(JSON.parse(storage.stored).tables.DataViewDefinition.views.default.pageSize).toBe(15)
     } finally {dataSet.destroy()}
   })
+})
+
+it('场景原回执不得被同一视图下另一行的保存请求接收', async () => {
+  const storage = fixture()
+  const {dataSet, view} = storage.open()
+  try {
+    await view.refresh()
+    const key = view.getPkKey(target(view))!
+    const other = view.getPkKey(view.rows.find(row => row['viewId'] === 'two')!)!
+    const save = (id: string | number) => prepareScenarioDefinitionSave({
+      dataSet, scenarioId: 'TARGET', views: [{tableName: view.tableName, viewId: view.viewId, ids: [id]}],
+    })()
+    view.updateEditingValue(key, 'pageSize', 52)
+    storage.loseResponse()
+    await expect(save(key)).rejects.toThrow('response lost')
+    const batchId = dataSet.saveJournal.batchId
+    await expect(save(other)).rejects.toThrow('场景定义回执不属于本次办理范围')
+    expect(dataSet.saveJournal.batchId).toBe(batchId)
+    expect(view.hasUnconfirmedSave).toBe(true)
+    await expect(save(key)).resolves.toMatchObject({state: 'confirmed'})
+    expect(storage.attemptedWrites).toBe(1)
+  } finally {dataSet.destroy()}
 })

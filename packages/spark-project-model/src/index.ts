@@ -20,6 +20,7 @@ export { ScenarioDefinitionResource } from './scenario/scenario-definition-resou
 export { DataSpaceReferenceLayoutResource } from './scenario/data-space-reference-layout-resource'
 export { ScenarioDefinitionRecords } from './scenario/scenario-definition-records'
 export { ScenarioDefinitionDocument } from './scenario/scenario-definition-document'
+export { prepareScenarioDefinitionSave } from './scenario/scenario-definition-save'
 export type {
   ProjectBlueprintInitOptions,
   ProjectBlueprintEvent,

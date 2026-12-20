@@ -6,7 +6,7 @@
  */
 import type { DefinitionDrafts } from './page-design-definition-drafts'
 import type { PageToolFileName, ProjectWorkspace } from '@spark-appworks/spark-project-model'
-import { PAGE_TOOL_FILE_NAMES, ScenarioDefinitionRecords } from '@spark-appworks/spark-project-model'
+import { PAGE_TOOL_FILE_NAMES, prepareScenarioDefinitionSave, ScenarioDefinitionRecords } from '@spark-appworks/spark-project-model'
 import {pageFileResourceViewId} from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import {readSingleViewSaveReceipt, type DataSet, type DataSetSaveChangesResult, type DataView} from '@spark-appworks/spark-data'
 import {
@@ -21,7 +21,6 @@ import {
   type PageDesignAllowedOperations,
 } from '@/services/page-design/page-design-gates'
 import { canDeliverPageFile } from './page-design-operation-guard'
-import {prepareScenarioDefinitionSave} from '@/services/project/scenario-definition-save-receipt'
 
 // --- delivery ---
 

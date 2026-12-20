@@ -204,7 +204,7 @@ export function useDevState() {
 
     const fileDataSet=blueprintWorkspaceDataView.value?.dataSet
     const pageFilesPending=fileDataSet!==undefined&&(hasPendingPageFileViews(fileDataSet)||hasUnconfirmedPageFileViews(fileDataSet))
-    if ((project.readDirtyProjection().hasAnyDirty || editor.dirtyScenarioIds.length > 0 || hasExternalDataViewChanges() || pageFilesPending) && options.force !== true) {
+    if ((project.readDirtyProjection().hasAnyDirty || editor.hasPendingScenarioChanges || hasExternalDataViewChanges() || pageFilesPending) && options.force !== true) {
       addStatus('当前项目模型还有未保存改动，请先保存后再切换编辑项目', 'warning')
       projectPicker.projectId = projectId.value
       return false
@@ -627,7 +627,7 @@ export function useDevState() {
   const hasAnyDirty = computed(() => {
     void scenarioDefinitionRevision.value
     const fileDataSet = blueprintWorkspaceDataView.value?.dataSet
-    return dirtyProjection.value.hasAnyDirty || editor.dirtyScenarioIds.length > 0 || fileDataSet !== undefined && hasUnconfirmedPageFileViews(fileDataSet)
+    return dirtyProjection.value.hasAnyDirty || editor.hasPendingScenarioChanges || fileDataSet !== undefined && hasUnconfirmedPageFileViews(fileDataSet)
       || fileDataSet !== undefined && hasPendingPageFileViews(fileDataSet)
       || hasExternalDataViewChanges()
   })

@@ -98,3 +98,18 @@ it('上一场景落盘后宿主切换，旧操作不能继续写后一个场景'
     expect(f.workspace.dirtyScenarioIds).toEqual(['B'])
   } finally { f.workspace.dispose() }
 })
+
+it('元数据视图改指其他目标后不再纳入原场景，工作区继续保护该草稿', async () => {
+  const f = fixture()
+  try {
+    const {view, dataSet} = await f.edit('A')
+    const submit = f.workspace.prepareDirtyScenarioSave()
+    view.queryContext = {dataSpaceId: 'OTHER'}
+    expect(f.workspace.hasPendingScenarioChanges).toBe(true)
+    expect(f.workspace.dirtyScenarioIds).toEqual([])
+    await expect(submit()).rejects.toThrow(/原视图已失效|SCENARIO_DEFINITION_CHANGED/)
+    expect(dataSet.saveJournal.batchId).toBeNull()
+    expect(f.writes).toEqual([])
+    expect(view.hasEditingChanges()).toBe(true)
+  } finally {f.workspace.dispose()}
+})

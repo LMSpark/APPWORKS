@@ -21,7 +21,9 @@ import { ProjectBlueprint } from './project-blueprint'
 import {ScenarioViewFile, ScenarioViewWriteNotAppliedError, type ScenarioViewSubmission} from '../scenario/scenario-view-file'
 import { ScenarioViewConfig } from '../scenario/scenario-view-config'
 import type {ScenarioSubmissionCapture, ScenarioSubmissionJournal} from '../scenario/scenario-submission-journal'
-import type {DataSet} from '@spark-appworks/spark-data'
+import type {DataSet, DataView} from '@spark-appworks/spark-data'
+import {ScenarioDefinitionRecords} from '../scenario/scenario-definition-records'
+import {prepareScenarioDefinitionSave} from '../scenario/scenario-definition-save'
 import {
   ProjectReferenceClient,
   type ProjectReferenceGateway,
@@ -268,7 +270,7 @@ constructor(options: ProjectWorkspaceOptions) {
   }
 
   /**
-   * 固定已加载的目标场景及其元数据草稿，不创建提交日志或读取未加载的定义。
+   * 固定目标场景已改的定义视图及草稿。准备期间不创建提交日志，不选中数据库或工具文件。
    * @param assertCurrent 宿主在各场景派发和接收前核验本次工作区，切换后不得继续。
    * @returns 只能执行一次的提交。前项已确认后如后项换稿，保留两者并等待重新确认。
    */
@@ -276,10 +278,12 @@ constructor(options: ProjectWorkspaceOptions) {
     const scope = this.scenarioGateway && this.currentScenarioScope()
     const targets = this.dirtyScenarioIds.map(scenarioId => {
       const dataSet = this.getScenarioDefinitions(scenarioId)
-      if (!dataSet || !hasDefinitionChanges(dataSet)) {
+      const views = dataSet && pendingDefinitionViews(dataSet, scenarioId)
+      if (!dataSet || !views?.length) {
         throw new Error('SCENARIO_DEFINITION_UNAVAILABLE: 场景修改尚未接入正式定义DataSet，保留原草稿')
       }
-      return {scenarioId, dataSet, matches: dataSet.captureSaveTarget({})}
+      const selection = {views: views.map(({tableName, viewId}) => ({tableName, viewId}))}
+      return {scenarioId, dataSet, selection, matches: dataSet.captureSaveTarget(selection)}
     })
     const check = () => {
       assertCurrent?.()
@@ -290,15 +294,15 @@ constructor(options: ProjectWorkspaceOptions) {
       if (started) throw new Error('SCENARIO_DEFINITION_USED: 本轮场景保存已经执行')
       started = true
       check()
-      for (const {scenarioId, dataSet, matches} of targets) {
-        if (this.getScenarioDefinitions(scenarioId) !== dataSet || !matches({})) {
+      for (const {scenarioId, dataSet, selection, matches} of targets) {
+        if (this.getScenarioDefinitions(scenarioId) !== dataSet || !matches(selection)) {
           throw new Error(`SCENARIO_DEFINITION_CHANGED: 场景 ${scenarioId} 的定义已变化，请核对后重新保存`)
         }
-        const result = await dataSet.saveChanges()
-        check()
-        if (result.success !== true || !result.data) throw result.error ?? new Error(result.message ?? '场景定义保存失败')
-        if (result.data.followUpError) {
-          throw new Error(`场景 ${scenarioId} 的定义写入已确认，后续处理失败：${result.data.followUpError.message}`, {cause: result.data.followUpError})
+        const submit = prepareScenarioDefinitionSave({scenarioId, dataSet, views: selection.views, assertCurrent: check})
+        const result = await submit()
+        if (result.state === 'not-submitted') throw new Error(`场景 ${scenarioId} 的定义缺少本次保存回执`)
+        if (result.followUpError) {
+          throw new Error(`场景 ${scenarioId} 的定义写入已确认，后续处理失败：${result.followUpError.message}`, {cause: result.followUpError})
         }
       }
     }
@@ -389,11 +393,19 @@ constructor(options: ProjectWorkspaceOptions) {
     return file
   }
 
-  /** 写前比较与回读只能检测冲突；后端没有 CAS，不能承诺原子并发保护。 */
+  /** 离开或切换项目时保护整个元数据空间的未结编辑，包含由其他操作负责的数据库草稿。 */
+  public get hasPendingScenarioChanges(): boolean {
+    if (this.scenarioGateway) this.currentScenarioScope()
+    return [...this.scenarioFiles.values()].some(file => file.isDirty)
+      || [...this.definitionDataSets.values()].some(dataSet => !dataSet.destroyed
+        && Object.values(dataSet.tables).some(table => table.viewList.some(hasPendingChanges)))
+  }
+
+  /** 只列出需要处理场景正文或定义的目标空间，其他来源的编辑不扩大保存范围。 */
   public get dirtyScenarioIds(): string[] {
     if (this.scenarioGateway) this.currentScenarioScope()
     return [...new Set([...this.scenarioFiles.values()].filter(file => file.isDirty).map(file => file.scenarioId)
-      .concat([...this.definitionDataSets].filter(([, dataSet]) => hasDefinitionChanges(dataSet)).map(([id]) => id)))]
+      .concat([...this.definitionDataSets].filter(([id, dataSet]) => pendingDefinitionViews(dataSet, id).length > 0).map(([id]) => id)))]
   }
 
   /** 提交当前共享场景的配置修改。 */
@@ -806,8 +818,13 @@ async listReferenceProjectPages(projectId: string): Promise<ProjectPageReference
   }
 }
 
-/** 只检查当前定义空间，未确认的原批次也需要由原视图处理。 */
-function hasDefinitionChanges(dataSet: DataSet): boolean {
-  return !dataSet.destroyed && Object.values(dataSet.tables).some(table => table.viewList.some(view =>
-    view.hasUnconfirmedSave || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()))
+function hasPendingChanges(view: DataView): boolean {
+  return view.hasUnconfirmedSave || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()
+}
+
+/** 仅选择登记为场景定义且指向本目标的视图。派发前由共用保存入口复核文件资源身份。 */
+function pendingDefinitionViews(dataSet: DataSet, scenarioId: string): DataView[] {
+  if (dataSet.destroyed) return []
+  return Object.keys(ScenarioDefinitionRecords.resources).flatMap(name =>
+    dataSet.getTable(name)?.viewList.filter(view => view.queryContext['dataSpaceId'] === scenarioId && hasPendingChanges(view)) ?? [])
 }

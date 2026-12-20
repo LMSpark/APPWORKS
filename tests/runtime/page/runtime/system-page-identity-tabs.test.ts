@@ -809,6 +809,72 @@ describe('system page identity pool', () => {
     expect(wrapper.get('[role="alert"]').text()).toContain('当前页面已不可用')
   })
 
+  it('refuses single mode for a pending pinned home and lets the user retry after verification', async () => {
+    const key = 'spark-ui-settings:tenant:ENT-1:project:project'
+    const prior = localStorage.getItem(key)
+    const initial = JSON.stringify({pageMode: 'multi'})
+    const pending = ref(true)
+    const released: string[] = []
+    const services: PageServiceCapability[] = []
+    const orders = defineComponent({setup() {
+      const service = useSparkComponent({type: 'orders'}).sparkConsume(PAGE_SERVICE)
+      if (service) services.push(service)
+      const order = String(useRoute().query['orderId'] ?? 'home')
+      useSystemPageDirtySource({get isDirty() { return order === 'home' && pending.value }})
+      onUnmounted(() => { released.push(order) })
+      return () => h('span', {'data-order': true}, order)
+    }})
+    const router = createRouter({history: createMemoryHistory(), routes: []})
+    const homePath = '/orders?__sparkNavigationId=orders'
+    const dynamic = createDynamicRouter({router, pageComponent: page, applicationPathPrefix: '/apps/:projectId',
+      loadNavigation: async () => ({title: 'Root', childPlacement: 'header', projectId: 'project', homePath,
+        items: [{id: 'orders', title: 'Orders', path: '/orders', itemKind: 'system-page'}]}),
+      componentMap: {'/orders': orders},
+    })
+    await dynamic.registerRoutes()
+    setDynamicRouter(dynamic)
+    await router.push(`/apps/project${homePath}`)
+    const home = dynamic.getSystemPageInstance(router.currentRoute.value)
+    if (!home) throw Error('missing home')
+    localStorage.setItem(key, initial)
+    try {
+      const wrapper = mountApp({global: {plugins: [router], stubs: {
+        AppLayout: AppLayoutProbe, AppHeader: AppHeaderProbe, AppBreadcrumb: true, AppFooter: true,
+        AppSidebar: true, NavHeaderBar: true, NavContextSelector: true, AppPageUiHost: true,
+        ThemeConfigurator: ThemeConfiguratorBothModesProbe,
+      }}})
+      await flushPromises()
+      const service = services[0]
+      if (!service) throw Error('missing host service')
+      const showMessage = vi.spyOn(service, 'showMessage').mockImplementation(() => undefined)
+      const detail = `/apps/project${homePath}&orderId=50`
+      await router.push(detail)
+      await flushPromises()
+      const single = wrapper.get('[data-mode-switch="single"]')
+      await single.trigger('click')
+      await flushPromises()
+      expect(showMessage).toHaveBeenCalledWith(expect.stringContaining('待核验提交'), 'error')
+      expect(localStorage.getItem(key)).toBe(initial)
+      expect(dynamic.getSystemPageInstanceById(home.instanceId)?.isDirty).toBe(true)
+      expect(released).toEqual([])
+      expect(wrapper.get('[data-order]').text()).toBe('50')
+      pending.value = false
+      await single.trigger('click')
+      await flushPromises()
+      expect(localStorage.getItem(key)).toContain('"pageMode":"single"')
+      expect(dynamic.getSystemPageInstanceById(home.instanceId)).toBeUndefined()
+      expect(released).toEqual(['home'])
+      await router.push(`/apps/project${homePath}&orderId=51`)
+      await flushPromises()
+      expect(wrapper.get('[data-order]').text()).toBe('51')
+      expect(released).toEqual(['home', '50'])
+      expect(showMessage).toHaveBeenCalledOnce()
+    } finally {
+      if (prior === null) localStorage.removeItem(key)
+      else localStorage.setItem(key, prior)
+    }
+  })
+
   it('unmounts inactive native instances in single mode and preserves them on failed owner refresh', async () => {
     nativeUnmounts = 0
     let failLoad = false

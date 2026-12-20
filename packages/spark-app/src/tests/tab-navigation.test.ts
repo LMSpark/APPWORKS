@@ -99,3 +99,60 @@ it.each(['native', 'configured'])('pins only the current %s home invocation acro
     wrapper.unmount()
   }
 })
+
+it('checks a pinned configured home before releasing any background call in single mode', async () => {
+  const page = defineComponent({render: () => null})
+  const router = createRouter({history: createMemoryHistory(), routes: []})
+  const path = '/__page/orders'
+  const homePath = `${path}?scenarioId=WORK`
+  const owner = createDynamicRouter({router, pageComponent: page, applicationPathPrefix: '/apps/:projectId',
+    loadNavigation: async () => ({title: 'App', projectId: 'APP', childPlacement: 'header', homePath,
+      items: [{id: 'orders', title: 'Orders', path, itemKind: 'page', tool: {projectId: 'APP', pageId: 'orders'}}]}),
+  })
+  await owner.registerRoutes()
+  setDynamicRouter(owner)
+  const open = async (suffix: string) => {
+    await router.push(`/apps/APP${homePath}${suffix}`)
+    await flushPromises()
+    const call = owner.getPageRuntime(router.currentRoute.value)
+    if (!call) throw Error('missing order page')
+    return call
+  }
+  const earlier = await open('&orderId=49')
+  let controls: ReturnType<typeof useTabPages> | undefined
+  const wrapper = mount(defineComponent({setup() {
+    controls = useTabPages()
+    return () => null
+  }}), {global: {plugins: [router]}})
+  if (!controls) throw Error('missing tab controls')
+  const tabs = controls
+  const homeDraft = {isDirty: true, subscribe: () => () => {}}
+  const activeDraft = {isDirty: true, subscribe: () => () => {}}
+  try {
+    const home = await open('')
+    home.setExternalDirtySource('draft', homeDraft)
+    const active = await open('&orderId=50')
+    active.setExternalDirtySource('draft', activeDraft)
+    expect(tabs.tabs.value.map(tab => tab.closable)).toEqual([true, false, true])
+    expect(() => tabs.setMode('single')).toThrow('未保存')
+    expect(tabs.mode.value).toBe('multi')
+    expect(tabs.tabs.value.map(tab => tab.id)).toEqual([earlier.instanceId, home.instanceId, active.instanceId])
+    expect([earlier.destroyed, home.destroyed, active.destroyed]).toEqual([false, false, false])
+    homeDraft.isDirty = false
+    tabs.setMode('single')
+    expect(tabs.mode.value).toBe('single')
+    expect(tabs.tabs.value.map(tab => tab.id)).toEqual([active.instanceId])
+    expect([earlier.destroyed, home.destroyed, active.destroyed]).toEqual([true, true, false])
+    expect(active.isDirty).toBe(true)
+    tabs.setMode('multi')
+    expect((await open('')).instanceId).not.toBe(home.instanceId)
+  } finally {
+    homeDraft.isDirty = false
+    activeDraft.isDirty = false
+    tabs.setMode('multi')
+    tabs.tabs.value = []
+    tabs.activeTab.value = ''
+    wrapper.unmount()
+    owner.disposePageRuntimes()
+  }
+})

@@ -107,7 +107,7 @@ AI用途：需要理解应用入口、平台视图或业务服务接线时，用
       v-model:collapsed="sidebarCollapsed"
       v-model:show-footer="showFooter"
       :mode="mode"
-      @update:mode="setMode"
+      @update:mode="changePageMode"
     />
 
     <!-- page-ui host 承载应用壳层的对话框和选择器。 -->
@@ -120,7 +120,7 @@ import {protectPageChanges} from '@/services/application-entry/page-unload-prote
 import { computed, onMounted, onUnmounted, provide, reactive, ref, watch, type ComponentPublicInstance } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import * as SparkAppRuntime from '@spark-appworks/spark-app'
-import type { RuntimeNavigation } from '@spark-appworks/spark-app'
+import type { PageMode, RuntimeNavigation } from '@spark-appworks/spark-app'
 import { PAGE_RUNTIME_SERVICES, PAGE_SERVICE, buildPageService } from '@spark-appworks/spark-component'
 import {
   MODULE_CONTEXT,
@@ -259,6 +259,15 @@ function resolveActiveSettingsScope(): string {
   return `${tenant}:project:${encodeURIComponent(resolveActiveProjectId())}`
 }
 
+/** 设置恢复和用户切换均须通过后台实例的离开检查。 */
+function changePageMode(next: PageMode): void {
+  try {
+    setMode(next)
+  } catch (error) {
+    pageService.showMessage(error instanceof Error ? error.message : '页面模式切换失败', 'error')
+  }
+}
+
 function applyProjectSettingsScope(): void {
   const scope = resolveActiveSettingsScope()
   if (activeSettingsScope.value === scope) return
@@ -272,7 +281,7 @@ function applyProjectSettingsScope(): void {
     headerFirst.value = settings.headerFirst
     sidebarCollapsed.value = settings.sidebarCollapsed
     showFooter.value = settings.showFooter
-    setMode(settings.pageMode)
+    changePageMode(settings.pageMode)
   } finally {
     isApplyingProjectUiSettings = false
   }

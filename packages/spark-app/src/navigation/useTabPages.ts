@@ -114,6 +114,11 @@ function toTab(route: RouteLocationNormalizedLoaded, router: Router): TabPage | 
     fullPath: route.fullPath }
 }
 
+/** 单页只保留当前调用，首页的固定标记仅限制多页签下的手动关闭。 */
+function hasManagedInstance(tab: TabPage): boolean {
+  return tab.runtimeName !== undefined || tab.systemPage === true
+}
+
 function assertClean(candidates: readonly TabPage[]): void {
   const owner = getDynamicRouter()
   for (const tab of candidates) {
@@ -158,7 +163,7 @@ export function useTabPages(options?: UseTabPagesOptions) {
         return
       }
       if (mode.value === 'single') {
-        const previous = tabs.value.filter(item => item.id !== tab.id && (item.runtimeName !== undefined || item.systemPage === true))
+        const previous = tabs.value.filter(item => item.id !== tab.id && hasManagedInstance(item))
         assertClean(previous)
         release(previous)
       }
@@ -204,7 +209,7 @@ export function useTabPages(options?: UseTabPagesOptions) {
   }
   function setMode(next: PageMode): void {
     if (next === 'single') {
-      const candidates = tabs.value.filter(tab => tab.id !== activeTab.value && tab.closable)
+      const candidates = tabs.value.filter(tab => tab.id !== activeTab.value && (hasManagedInstance(tab) || tab.closable))
       assertClean(candidates)
       release(candidates)
     }

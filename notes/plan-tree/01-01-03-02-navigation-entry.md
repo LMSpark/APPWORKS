@@ -48,15 +48,15 @@
 
 2026-12-16 第 730 批（01-01-03-02-02，本地反向审核）。[同名工单任务](../../tests/runtime/auth-nav/navigation/blueprint-maintenance-routes.test.ts#L42)在同一路由器依次装配获准、撤权和恢复三次投影。当前应用同组只出现获准节点，隐藏、同名未获准、跨应用同键和外应用独有节点均不能增加入口。撤权后原任务路由消失，首页转到仍获准的 READY；恢复后 ORDER 重新成为首页且只有一条对应路由。授权结果使用夹具，未证明实服授权变更。
 
-2026-12-16 第 729 批（01-01-03-02-01，本地反向审核）。[工作区不匹配](../../src/App.vue#L302)时只提供一个恢复入口，[点击时重核](../../src/App.vue#L327)登录与当前应用，分别返回登录页、应用目录或当前应用根路径。禁止将原任务路径、参数或片段拼入其他应用。[路径反例](../../tests/app/services/project/application-switch.test.ts#L513)和[提示后切域](../../tests/app/services/project/application-switch.test.ts#L532)核对实际路由替换目标。个人平台入口仍待正式合同和实服验证。
+2026-12-16 第 729 批（01-01-03-02-01，本地反向审核）。[工作区不匹配](../../src/App.vue#L311)时只提供一个恢复入口，[点击时重核](../../src/App.vue#L336)登录与当前应用，分别返回登录页、应用目录或当前应用根路径。禁止将原任务路径、参数或片段拼入其他应用。[路径反例](../../tests/app/services/project/application-switch.test.ts#L513)和[提示后切域](../../tests/app/services/project/application-switch.test.ts#L532)核对实际路由替换目标。个人平台入口仍待正式合同和实服验证。
 
 2026-12-15 第 439 批（企业接入、01-01-03-02-04，本地验证）。[页面入口](../../packages/spark-app/src/router/dynamic.ts#L276-L292)和[实例查找](../../packages/spark-app/src/router/dynamic.ts#L323-L329)复核已提交导航所属范围。换会话且导航尚未刷新时，旧实例不可按 ID 找回，缓存名单为空，旧加载不得读取工具或装配场景。[同应用同节点同场景](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L506-L531)刷新后释放旧实例，新会话可独立打开。未验实服。
 
 2026-12-14 第 257 批（01-01-03-02-04，本地与单企业浏览器验证）。[应用目录](../../src/views/app/AppList.vue#L216)停用时释放旧查询及订阅，重返时重新读取目录与当前应用。[缓存切换反例](../../tests/app/views/app/app-list-dataview.test.ts#L203)验证原选择失效、旧错误不再显示、当前应用不再提供进入按钮。浏览器另验登录与刷新后均有实际列表内容，退出回公共首页。多标签换应用由本地夹具覆盖。
 
-2026-12-13 第八十批（1 批）顶部选择器只显示已生效的模块选择。导航守卫拒绝后原值和 URL 不变，同一选项可重试并在确认后生效。[组件与路由联测](../../tests/ui/component/host-layout-local-state.test.ts#L121)核实际显示文本、守卫调用及地址参数。
+2026-12-13 第八十批（1 批）顶部选择器只显示已生效的模块选择。导航守卫拒绝后原值和 URL 不变，同一选项可重试并在确认后生效。[组件与路由联测](../../tests/ui/component/host-layout-local-state.test.ts#L128)核实际显示文本、守卫调用及地址参数。
 
-2026-12-13 第七十九批（1 批）模块选择须唯一匹配本次候选。加载中、失败、过期默认项、缺失或歧义标识均不得作为有效选择交给页面。[宿主验证](../../tests/runtime/auth-nav/navigation/navigation-platform-paths.test.ts#L171)核地址与手选，[选择器验证](../../tests/ui/component/host-layout-local-state.test.ts#L102)核文本键冲突后其余选项可用。
+2026-12-13 第七十九批（1 批）模块选择须唯一匹配本次候选。加载中、失败、过期默认项、缺失或歧义标识均不得作为有效选择交给页面。[宿主验证](../../tests/runtime/auth-nav/navigation/navigation-platform-paths.test.ts#L171)核地址与手选，[选择器验证](../../tests/ui/component/host-layout-local-state.test.ts#L109)核文本键冲突后其余选项可用。
 
 2026-12-13 第七十八批（1 批）模块参数跟随已确认的路由更新。核同页历史返回、显式清空、数值零、重复参数、锚点及取消切换。[宿主路由测试](../../tests/runtime/auth-nav/navigation/navigation-platform-paths.test.ts#L188)区分缺失回默认、显式空不选择、重复单值参数不拼接。
 

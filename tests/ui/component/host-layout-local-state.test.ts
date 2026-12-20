@@ -95,6 +95,13 @@ describe('ThemeConfigurator local settings DataView', () => {
     switches()[0]?.click()
     await settle()
     expect(wrapper.emitted('update:mode')).toEqual([['single']])
+    // 宿主未接受切换时，恢复原模式并允许再次请求同一目标。
+    expect(switches()[0]?.classList.contains('is-checked')).toBe(true)
+    switches()[0]?.click()
+    await wrapper.setProps({ mode: 'single' })
+    await settle()
+    expect(wrapper.emitted('update:mode')).toEqual([['single'], ['single']])
+    expect(switches()[0]?.classList.contains('is-checked')).toBe(false)
   })
 })
 

@@ -185,7 +185,7 @@ AI用途：需要理解应用入口、平台视图或业务服务接线时，用
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { useTheme } from '@spark-appworks/spark-app'
 import {
   DisplayIcon, FieldSwitch, PAGE_RUNTIME, RendererDivider, RendererDrawer, RendererForm, useSparkComponent,
@@ -235,8 +235,13 @@ void HostLocalRuntime.create({ scenarioId: 'host-layout-settings', tables: { [SE
   sparkProvide(PAGE_RUNTIME, local.runtime)
   unsubscribe = local.onFieldEdit(SETTINGS_TABLE, (field, value) => {
     const on = value === true
-    if (field === 'multiTab') emit('update:mode', on ? 'multi' : 'single')
-    else if (field === 'collapsed') emit('update:collapsed', on)
+    if (field === 'multiTab') {
+      emit('update:mode', on ? 'multi' : 'single')
+      // 后台页有未完成操作时宿主会保留原模式，属性未变化就不会触发下方监听。
+      void nextTick(() => {
+        if (active) local.write(SETTINGS_TABLE, SETTINGS_ROW, { multiTab: props.mode === 'multi' })
+      })
+    } else if (field === 'collapsed') emit('update:collapsed', on)
     else if (field === 'showFooter') emit('update:showFooter', on)
   })
   settings.value = local

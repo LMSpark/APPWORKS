@@ -319,6 +319,44 @@ describe('tool and shared scenario editing owners',()=>{
    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   } finally {wrapper.unmount()}
  })
+ it.each(['changed', 'added', 'stable', 'followUp'])('全部保存不接纳等待工具回执期间的场景编辑 %s',async mode=>{
+  const remote=new Map([['scenario:scene',fixtureText(20)]])
+  httpGet.mockImplementation(async(url:string)=>({content:remote.get(url)??''}))
+  const state=createDevStateWithConfigPages([], '')
+  state.project.replaceBlueprintChildren([sceneNode()]);await state.selectNode(sceneNode());await state.loadSelectedScenarioViews()
+  state.project.markBlueprintClean('node')
+  const pageId=state.project.getActivePage()!.pageId
+  const file=await state.loadPageToolFileDataView({pageId,fileName:'script.js'})
+  await file.editRowById(file.getPkKey(file.currentRow!)!,{text:'saved'})
+  state.stagePageToolFileDataView({pageId,fileName:'script.js',text:'saved'})
+  if(mode!=='added')await state.writeScenarioViewText(fixtureText(77))
+  const view=state.scenarioDefinitionDocument.value!.dataSet.getView('DataViewDefinition')!
+  const key=view.getPkKey(view.rows.find(row=>row['viewId']==='default')!)!
+  const later=mode==='changed'||mode==='added'
+  if(mode==='followUp')state.scenarioDefinitionDocument.value!.dataSet.setSaveCompletionHandler(()=>{throw Error('readback failed')})
+  httpPut.mockImplementation(async(url:string,payload:{content:string})=>{
+   remote.set(url,payload.content)
+   if(url.endsWith('/script.js')&&later)view.updateEditingValue(key,'pageSize',88)
+  })
+  await state.saveAll()
+  expect(state.isPageToolFileDirty('script.js')).toBe(false)
+  expect(JSON.parse(remote.get('scenario:scene')!).tables.Orders.views.default.pageSize).toBe(later?20:77)
+  if(mode==='followUp'){
+   expect(state.statusMessages.value[0]?.text).toContain('写入已确认，后续处理失败')
+   expect(state.pageDataDirty.value).toBe(false)
+   expect(httpPut).toHaveBeenCalledTimes(2)
+   return
+  }
+  if(later){
+   expect(state.statusMessages.value[0]?.text).not.toBe('全部保存已确认')
+   expect(state.hasAnyDirty.value).toBe(true)
+   expect(view.getEditingRow(key)?.['pageSize']).toBe(88)
+   await state.saveAll()
+   expect(JSON.parse(remote.get('scenario:scene')!).tables.Orders.views.default.pageSize).toBe(88)
+  }
+  expect(httpPut).toHaveBeenCalledTimes(2)
+  expect(state.statusMessages.value[0]?.text).toBe('全部保存已确认')
+ })
  it('reports confirmed tool files and unknown definitions from the real shared workspace save, preserving later edits', async()=>{
   const remote=new Map([['scenario:scene',fixtureText(20)]])
   let release!:()=>void

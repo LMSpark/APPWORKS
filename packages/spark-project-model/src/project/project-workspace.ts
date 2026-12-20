@@ -261,15 +261,46 @@ constructor(options: ProjectWorkspaceOptions) {
     return loading
   }
 
-  /** 保存工作区已经修改的正式元数据视图；不加载未读视图，不经文件owner另行提交。 */
+  /** 立即提交工作区已有的定义修改。跨文件的全部保存须在首次等待前准备同一范围。 */
   public async saveDirtyScenarioDefinitions(): Promise<void> {
-    for (const scenarioId of this.dirtyScenarioIds) {
+    const submit = this.prepareDirtyScenarioSave()
+    await submit()
+  }
+
+  /**
+   * 固定已加载的目标场景及其元数据草稿，不创建提交日志或读取未加载的定义。
+   * @param assertCurrent 宿主在各场景派发和接收前核验本次工作区，切换后不得继续。
+   * @returns 只能执行一次的提交。前项已确认后如后项换稿，保留两者并等待重新确认。
+   */
+  public prepareDirtyScenarioSave(assertCurrent?: () => void): () => Promise<void> {
+    const scope = this.scenarioGateway && this.currentScenarioScope()
+    const targets = this.dirtyScenarioIds.map(scenarioId => {
       const dataSet = this.getScenarioDefinitions(scenarioId)
-      if (!dataSet || !Object.values(dataSet.tables).some(table => table.viewList.some(view => view.hasUnconfirmedSave || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()))) {
+      if (!dataSet || !hasDefinitionChanges(dataSet)) {
         throw new Error('SCENARIO_DEFINITION_UNAVAILABLE: 场景修改尚未接入正式定义DataSet，保留原草稿')
       }
-      const result = await dataSet.saveChanges()
-      if (!result.success) throw result.error ?? new Error(result.message ?? '场景定义保存失败')
+      return {scenarioId, dataSet, matches: dataSet.captureSaveTarget({})}
+    })
+    const check = () => {
+      assertCurrent?.()
+      if (scope !== undefined) this.assertScenarioScope(scope)
+    }
+    let started = false
+    return async () => {
+      if (started) throw new Error('SCENARIO_DEFINITION_USED: 本轮场景保存已经执行')
+      started = true
+      check()
+      for (const {scenarioId, dataSet, matches} of targets) {
+        if (this.getScenarioDefinitions(scenarioId) !== dataSet || !matches({})) {
+          throw new Error(`SCENARIO_DEFINITION_CHANGED: 场景 ${scenarioId} 的定义已变化，请核对后重新保存`)
+        }
+        const result = await dataSet.saveChanges()
+        check()
+        if (result.success !== true || !result.data) throw result.error ?? new Error(result.message ?? '场景定义保存失败')
+        if (result.data.followUpError) {
+          throw new Error(`场景 ${scenarioId} 的定义写入已确认，后续处理失败：${result.data.followUpError.message}`, {cause: result.data.followUpError})
+        }
+      }
     }
   }
 
@@ -362,8 +393,7 @@ constructor(options: ProjectWorkspaceOptions) {
   public get dirtyScenarioIds(): string[] {
     if (this.scenarioGateway) this.currentScenarioScope()
     return [...new Set([...this.scenarioFiles.values()].filter(file => file.isDirty).map(file => file.scenarioId)
-      .concat([...this.definitionDataSets].filter(([, dataSet]) => !dataSet.destroyed && Object.values(dataSet.tables)
-        .some(table => table.viewList.some(view => view.hasUnconfirmedSave || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()))).map(([id]) => id)))]
+      .concat([...this.definitionDataSets].filter(([, dataSet]) => hasDefinitionChanges(dataSet)).map(([id]) => id)))]
   }
 
   /** 提交当前共享场景的配置修改。 */
@@ -774,4 +804,10 @@ async listReferenceProjectPages(projectId: string): Promise<ProjectPageReference
     if (entry !== true) return entry
     return this.getActivePageTool()?.checkPageCandidate() ?? '页面工具已切换'
   }
+}
+
+/** 只检查当前定义空间，未确认的原批次也需要由原视图处理。 */
+function hasDefinitionChanges(dataSet: DataSet): boolean {
+  return !dataSet.destroyed && Object.values(dataSet.tables).some(table => table.viewList.some(view =>
+    view.hasUnconfirmedSave || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()))
 }

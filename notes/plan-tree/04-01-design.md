@@ -46,11 +46,11 @@
 
 ## 验收标准
 
-2026-12-18 第 1023 批（04-01-02，本地验证）。[预览宿主](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L325)在场景装配和后续查询前复核工具三文件原视图、行键、可读工作稿及待核回执。[装配中变化](../../tests/app/dev/dev-preview-tab-loop.test.ts#L700)时停止附加场景，保留原编辑。[已打开后脚本变化](../../tests/app/dev/dev-preview-tab-loop.test.ts#L586)即使尚未收到通知，旧查询也不派发。重开后新版本包含修改，按新实例读取一次。临时版本仅用于预览。
+2026-12-18 第 1023 批（04-01-02，本地验证）。[预览宿主](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L325)在场景装配和后续查询前复核工具三文件原视图、行键、可读工作稿及待核回执。[装配中变化](../../tests/app/dev/dev-preview-tab-loop.test.ts#L705)时停止附加场景，保留原编辑。[已打开后脚本变化](../../tests/app/dev/dev-preview-tab-loop.test.ts#L591)即使尚未收到通知，旧查询也不派发。重开后新版本包含修改，按新实例读取一次。临时版本仅用于预览。
 
 2026-12-18 第 1022 批（04-01-01，本地验证）。[登记解析](../../src/registries/vue-pages-config.ts#L91)从 [Schema](../../config/schemas/vue-pages.schema.json#L24) 读取静态路径规则。作用域索引忽略大小写，同键的不同来源或隐藏页在登记时拒绝。保留原路径大小写和同源多入口，查询参数与片段随调用传入。[登记反例](../../tests/app/config/vue-page-registry.test.ts#L76)和[构建反例](../../tests/scripts/vite-plugin-vue-page-build.test.ts#L28)共同核入口唯一性。配置页另验发布证明。部署方需提供目标版本，企业调用方独立重开核实际装载。
 
-2026-12-16 第 694 批（04-01-02，预览隔离）。场景仍在装配时外部配置变化，[预览宿主](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L418)立即释放尚未挂载的旧实例，已显示的试填和待核结果仍按原实例处理。[延迟场景响应](../../tests/app/dev/dev-preview-tab-loop.test.ts#L459)在旧请求未返回时核销毁标记，自动装载后再返回旧结果，新实例保持可用，业务请求为零。预览释放不表示远程请求被撤销，也不能证明正式发布生效。
+2026-12-16 第 694 批（04-01-02，预览隔离）。场景仍在装配时外部配置变化，[预览宿主](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L418)立即释放尚未挂载的旧实例，已显示的试填和待核结果仍按原实例处理。[延迟场景响应](../../tests/app/dev/dev-preview-tab-loop.test.ts#L464)在旧请求未返回时核销毁标记，自动装载后再返回旧结果，新实例保持可用，业务请求为零。预览释放不表示远程请求被撤销，也不能证明正式发布生效。
 
 2026-12-16 第 693 批（04-01-01，本地生产构建）。[Vue 交付清单](../../tools/vite-plugin-vue-page-build.ts#L69)按 [Vite 输出](../../vite.config.ts#L167)把 fonts、images、assets 纳入同一版本，复用[落盘检查](04-02-bindings.md#验收标准)。[替换、缺失及多余文件](../../tests/scripts/vite-plugin-vue-page-build.test.ts#L30)覆盖字体、图片和二进制依赖。独立核对 62 条入口的输出文件、424 份资源摘要、CSS 引用的 WOFF 与 TTF 和清单摘要 e600dcfc19520171ded8c475e7e3c6f432aef39ac23781b83b380d6af2d1b134。部署方仍须核目标版本，企业独立打开验证实际装载。配置页继续按工具三文件与共享场景的整组发布证明验收。
 
@@ -66,7 +66,7 @@
 
 2026-12-14 第 400 批（04-01-02，本地验证）。[新发布前复核](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L598)同时检查场景文件与定义视图，主场景和附加场景逐一核对。[八种组合](../../tests/app/dev/page-publication-component-contracts.ts#L20)覆盖 pagedata 和 Dataset Plan，已有文件草稿时零归档，切换指针前新改稿则停止提交，保留草稿和已生成快照。不改变原提交核验入口。
 
-2026-12-14 第 399 批（04-01-02，本地验证）。[预览版本与装配](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L352)共用原节点、地址、主场景和全部调用场景定义快照，工具三文件沿用本次工作稿。[分别修改主场景及附加场景](../../tests/app/dev/dev-preview-tab-loop.test.ts#L489)后重开，分页大小和临时版本一起变化，旧实例释放，未发业务请求。临时版本不充当正式发布证明。
+2026-12-14 第 399 批（04-01-02，本地验证）。[预览版本与装配](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L352)共用原节点、地址、主场景和全部调用场景定义快照，工具三文件沿用本次工作稿。[分别修改主场景及附加场景](../../tests/app/dev/dev-preview-tab-loop.test.ts#L494)后重开，分页大小和临时版本一起变化，旧实例释放，未发业务请求。临时版本不充当正式发布证明。
 
 配置登记和查询页核整组发布依据。分派页核独立 Vue 版本。由新调用逐页检查字段、动作和实际加载内容。
 

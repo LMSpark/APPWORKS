@@ -724,3 +724,42 @@ async function checkRuleDecision(state: ReturnType<typeof useDevState>, file: Sc
   expect(() => pending.assertCurrent()).toThrow('页面人工决定已变化')
   expect(await capture().read()).toEqual([])
 }
+
+it.each(['added', 'changed', 'unchanged'])('全部保存只提交启动时确认的蓝图编辑 %s', async mode => {
+  const root = blueprintRoot([node('demo-node', 'Demo', 'cfg:demo', 'APP-A')], 'APP-A')
+  const fixture = createBlueprintRuntimeDataSet('APP-A', root)
+  mockBlueprintScenarioFixture(fixture.dataSet)
+  const scope = effectScope(), state = scope.run(() => useDevState())!
+  try {
+    await state.openEditingProject({ projectId: 'APP-A' }, { force: true })
+    await state.selectNode(state.treeData.value[0]!)
+    pageFiles.files.set('demo/rule.json', '[]')
+    pageFiles.files.set('demo/script.js', 'original')
+    pageFiles.files.set('demo/style.css', 'baseline')
+    await ensureDevStateActivePageLoaded(state)
+    const owner = await state.loadBlueprintWorkspaceDataView()
+    if (mode !== 'added') {
+      owner.update('memo', 'reviewed')
+      state.markBlueprintDirty()
+    }
+    state.project.getActivePage()!.setFileText('script.js', 'accepted')
+    pageFiles.upload.mockImplementationOnce(async command => {
+      pageFiles.files.set(`${command.pageId}/${command.fileName}`, command.text)
+      if (mode !== 'unchanged') {
+        owner.update('memo', 'later')
+        state.markBlueprintDirty()
+      }
+    })
+    await state.saveAll()
+    expect(pageFiles.files.get('demo/script.js')).toBe('accepted')
+    expect(fixture.readWriteCount()).toBe(mode === 'unchanged' ? 1 : 0)
+    if (mode !== 'unchanged') {
+      expect(owner.dirty).toBe(true)
+      expect(state.hasAnyDirty.value).toBe(true)
+      await state.saveAll()
+    }
+    expect(fixture.snapshotRows().find(row => row['rowid'] === 'demo-node')?.['memo']).toBe(mode === 'unchanged' ? 'reviewed' : 'later')
+    expect(fixture.readWriteCount()).toBe(1)
+    expect(pageFiles.upload).toHaveBeenCalledTimes(1)
+  } finally { scope.stop() }
+})

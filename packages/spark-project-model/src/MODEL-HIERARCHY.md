@@ -71,7 +71,7 @@ UI 通过 `subscribe` 和 `read*Projection()` 消费 ProjectBlueprint，工作�
 | page.file.changed | 工具三文件编辑、保存或撤销变化 |
 | runtime.changed | 工具装载状态变化 |
 
-`blueprintDirty` 表示实际蓝图编辑，存在 draft 本身不代表 dirty。工具 dirtyFiles 只覆盖三文件；场景编辑由工作区正式元数据DataView的编辑及待提交状态表达，dirtyScenarioIds也保留内部未决文件状态。saveDirtyScenarioDefinitions/saveAll从已加载DataSet提交修改，不加载未读定义；旧独立文件草稿缺少原生DataSet时明确拒绝。运行业务编辑由 PageRuntime.isDirty 表达。
+`blueprintDirty` 表示实际蓝图编辑，存在 draft 本身不代表 dirty。工具 dirtyFiles 只覆盖三文件；场景编辑由工作区正式元数据DataView的编辑及待提交状态表达，dirtyScenarioIds也保留内部未决文件状态。`saveDirtyScenarioDefinitions` 提交已加载的场景定义。工作台 `saveAll` 在首次等待前用 `prepareDirtyScenarioSave` 固定目标及原 DataSet 草稿，按场景依次复核。新增修改留到下一次明确保存，换稿、切域或后续处理失败时停止，保留已确认项。两项操作仅供宿主使用，不加载未读定义。旧独立文件草稿缺少原生 DataSet 时明确拒绝。运行业务编辑由 PageRuntime.isDirty 表达。
 
 页面设计 AI 使用 ProjectWorkspace 根，三文件通过 `this.project.openPageDesign(pageId)` 编辑；只有输入明确 scenarioId=T 时才loadScenarioDefinitions取得正式C，按需查询定义DataView并编辑/取消，交付仅提交指定T的定义变更。原文件owner方法不向AI开放。同一工作区和请求代次复用定义DataSet，scope改变或dispose销毁其定义实例，迟到加载拒绝注册。工具文件和场景配置分别返回实际保存结果，不以一次失败宣称全部回滚。
 

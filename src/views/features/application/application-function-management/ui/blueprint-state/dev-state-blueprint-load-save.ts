@@ -223,6 +223,9 @@ export function createDevStateBlueprintLoadSave(options: DevStateBlueprintLoadSa
       }
       const fileDataSet = options.blueprintWorkspaceDataView.value?.dataSet
       const fileBatch = capturePendingPageFiles(fileDataSet)
+      stage = '场景定义'
+      const saveDefinitions = workspace.prepareDirtyScenarioSave(assertCurrent)
+      stage = '蓝图 DataView'
       for (const session of options.externalDataViewSessions) if (session.isDirty()) await session.save(fileBatch)
       assertCurrent()
       options.assertPageFileSaveAllowed()
@@ -238,7 +241,7 @@ export function createDevStateBlueprintLoadSave(options: DevStateBlueprintLoadSa
         options.addStatus(`工具工作文件 ${target.pageId}/${target.fileName} 提交已确认`, 'success')
       }
       stage = '场景定义'
-      await workspace.saveDirtyScenarioDefinitions(); assertCurrent()
+      await saveDefinitions(); assertCurrent()
       options.scenarioDefinitionRevision.value++
       options.addStatus(options.hasAnyDirty.value ? '本轮提交已确认，仍有新修改待保存' : '全部保存已确认', options.hasAnyDirty.value ? 'info' : 'success')
     } catch (cause) {

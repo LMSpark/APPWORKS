@@ -384,8 +384,13 @@ describe('DevPreviewTab live refresh', () => {
       state.removeNodeFromTree(selected)
       expect(runtime.destroyed).toBe(false)
       const saveDefinitions=vi.spyOn(state.editor,'saveDirtyScenarioDefinitions')
-      await state.saveAll()
-      expect(saveDefinitions).not.toHaveBeenCalled()
+      const submit=vi.fn(async()=>{})
+      const preparation=vi.spyOn(state.editor,'prepareDirtyScenarioSave').mockReturnValueOnce(submit)
+      try {
+        await state.saveAll()
+        expect(saveDefinitions).not.toHaveBeenCalled()
+        expect(submit).not.toHaveBeenCalled()
+      } finally { preparation.mockRestore(); saveDefinitions.mockRestore() }
       expect(state.statusMessages.value[0]?.text).toContain('预览不能提交正式数据')
       await wrapper.setProps({refreshToken:1});await flushPromises()
       expect(runtime.destroyed).toBe(false)

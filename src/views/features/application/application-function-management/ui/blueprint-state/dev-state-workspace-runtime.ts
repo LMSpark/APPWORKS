@@ -215,6 +215,39 @@ function releaseBlueprintWorkspaceDataView():void{
   ctx.blueprintWorkspaceLoad.value=undefined
   ctx.externalDataViewRevision.value++
 }
+/** 首载和接管共用原租约。文件先行，等待期间新增或替换的蓝图编辑留到下次确认。 */
+function registerBlueprintSession(session: BlueprintWorkspaceDataView): void {
+  const lease = ctx.ownerSession.lease
+  if (lease?.blueprint !== session) throw new Error('蓝图工作区未持有当前租约')
+  const { dataSet, view } = session
+  ctx.unregisterBlueprintWorkspaceSession.value = ctx.registerExternalDataViewSession({
+    isDirty: () => session.dirty || hasPendingPageFileViews(dataSet)
+      || !!ctx.pendingState.pendingMountedPageDelete || !!ctx.pendingState.pendingPageBindingCreate,
+    hasUnconfirmedSave: () => session.hasPendingBlueprintCommand || hasUnconfirmedPageFileViews(dataSet),
+    save: async fileBatch => {
+      ctx.ownerSession.assertCurrent(lease)
+      if (ctx.pendingState.pendingMountedPageDelete) return completePendingMountedPageDelete()
+      if (ctx.pendingState.pendingPageBindingCreate) return resumePendingPageBindingCreate()
+      if (hasPendingPageFileViews(dataSet) || hasUnconfirmedPageFileViews(dataSet)) {
+        const target = { views: [{ tableName: view.tableName, viewId: view.viewId }] }
+        const verifyOnly = session.hasPendingBlueprintCommand
+        const matches = session.dirty ? dataSet.captureSaveTarget(target) : undefined
+        await savePendingPageFiles(dataSet, false, fileBatch)
+        ctx.ownerSession.assertCurrent(lease)
+        if (session.dirty && (verifyOnly !== session.hasPendingBlueprintCommand || !matches?.(target))) {
+          throw new Error('工具文件保存期间蓝图编辑已变化，请核对后再次保存')
+        }
+      }
+      if (session.dirty) await session.save()
+      ctx.refreshBlueprintTreeProjection()
+    },
+    moveBlueprintNode: (id, parent, index) => session.moveNode(id, parent, index),
+    moveBlueprintNodeRelative: command => session.moveNodeRelative(command),
+    treeProjection: () => session.treeProjection(),
+    hasTreeProjection: () => session.hasTreeProjection,
+    childCreateActionState: id => session.childCreateActionState(id),
+  })
+}
 async function loadBlueprintWorkspaceDataView():Promise<BlueprintWorkspaceDataView>{
   if(ctx.workspaceScope?.active===false)throw new Error('DEV_SYSTEM_OWNER_LEASE_STALE: 请求工作区已关闭')
   const projectKey=ctx.projectId.value,workspace=ctx.currentEditor.value
@@ -249,18 +282,7 @@ async function loadBlueprintWorkspaceDataView():Promise<BlueprintWorkspaceDataVi
       ctx.activeBlueprintSession.value=parked.session
       ctx.blueprintWorkspaceDataView.value=parked.blueprint
       const session=parked.blueprint
-      const external:ExternalDataViewSession={isDirty:()=>session.dirty||hasPendingPageFileViews(session.dataSet)||!!ctx.pendingState.pendingMountedPageDelete||!!ctx.pendingState.pendingPageBindingCreate,hasUnconfirmedSave:()=>session.hasPendingBlueprintCommand||hasUnconfirmedPageFileViews(session.dataSet),save:async fileBatch=>{
-        ctx.ownerSession.assertCurrent(parked)
-        if(ctx.pendingState.pendingMountedPageDelete){await completePendingMountedPageDelete();return}
-        if(ctx.pendingState.pendingPageBindingCreate){await resumePendingPageBindingCreate();return}
-        if(hasPendingPageFileViews(session.dataSet)||hasUnconfirmedPageFileViews(session.dataSet))await savePendingPageFiles(session.dataSet, false, fileBatch)
-        if(session.dirty)await session.save()
-        ctx.refreshBlueprintTreeProjection()
-        return
-      },
-        moveBlueprintNode:(id,parent,index)=>session.moveNode(id,parent,index),moveBlueprintNodeRelative:command=>session.moveNodeRelative(command),treeProjection:()=>session.treeProjection(),hasTreeProjection:()=>session.hasTreeProjection,
-        childCreateActionState:id=>session.childCreateActionState(id)}
-      ctx.unregisterBlueprintWorkspaceSession.value=ctx.registerExternalDataViewSession(external)
+      registerBlueprintSession(session)
       return session
     }
     let loadScopeToken=scopeToken
@@ -308,16 +330,7 @@ async function loadBlueprintWorkspaceDataView():Promise<BlueprintWorkspaceDataVi
     }catch(error){releaseAttempt();throw error}
     ctx.activeBlueprintSession.value=runtimeSession
     ctx.blueprintPageRuntime.value=runtime;ctx.blueprintWorkspaceDataView.value=session
-    const external:ExternalDataViewSession={isDirty:()=>session.dirty||hasPendingPageFileViews(session.dataSet)||!!ctx.pendingState.pendingMountedPageDelete||!!ctx.pendingState.pendingPageBindingCreate,hasUnconfirmedSave:()=>session.hasPendingBlueprintCommand||hasUnconfirmedPageFileViews(session.dataSet),save:async fileBatch=>{
-      if(ctx.pendingState.pendingMountedPageDelete){await completePendingMountedPageDelete();return}
-      if(ctx.pendingState.pendingPageBindingCreate){await resumePendingPageBindingCreate();return}
-      if(hasPendingPageFileViews(session.dataSet)||hasUnconfirmedPageFileViews(session.dataSet))await savePendingPageFiles(session.dataSet, false, fileBatch)
-      if(session.dirty)await session.save()
-      ctx.refreshBlueprintTreeProjection()
-    },
-      moveBlueprintNode:(id,parent,index)=>session.moveNode(id,parent,index),moveBlueprintNodeRelative:command=>session.moveNodeRelative(command),treeProjection:()=>session.treeProjection(),hasTreeProjection:()=>session.hasTreeProjection,
-      childCreateActionState:id=>session.childCreateActionState(id)}
-    ctx.unregisterBlueprintWorkspaceSession.value=ctx.registerExternalDataViewSession(external)
+    registerBlueprintSession(session)
     return session
   })().finally(()=>{if(ctx.blueprintWorkspaceLoad.value===loading)ctx.blueprintWorkspaceLoad.value=undefined})
   ctx.blueprintWorkspaceLoad.value=loading

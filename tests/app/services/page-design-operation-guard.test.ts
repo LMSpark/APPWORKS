@@ -34,6 +34,7 @@ describe('guardPageDesignEditor', () => {
     expect(() => guarded.loadScenarioViews({scenarioId: 'S'})).toThrow('PAGE_DESIGN_STORAGE_INTERNAL')
     expect('restoreScenarioVersion' in editor).toBe(false)
     expect(() => guarded.saveDirtyScenarioDefinitions()).toThrow('PAGE_DESIGN_STORAGE_INTERNAL')
+    expect(() => guarded.prepareDirtyScenarioSave()).toThrow('PAGE_DESIGN_STORAGE_INTERNAL')
     expect(() => guarded.dispose()).toThrow('PAGE_DESIGN_STORAGE_INTERNAL')
   })
 

@@ -25,7 +25,7 @@ const METHOD_DOMAINS: Readonly<Record<string, OperationDomain>> = {
 
 const STORAGE_METHODS = new Set(['loadScenarioViews', 'createScenarioViews', 'getScenarioViews', 'saveScenarioViews',
   'verifyScenarioViews', 'previewScenarioViewsRemote', 'adoptScenarioViews', 'listScenarioVersions', 'previewScenarioVersion',
-  'createScenarioVersion', 'getScenarioVersionStatus', 'verifyScenarioVersionAttempt', 'restoreScenarioVersion', 'saveDirtyScenarioDefinitions', 'dispose'])
+  'createScenarioVersion', 'getScenarioVersionStatus', 'verifyScenarioVersionAttempt', 'restoreScenarioVersion', 'saveDirtyScenarioDefinitions', 'prepareDirtyScenarioSave', 'dispose'])
 
 const PAGE_FILE_OWNER_METHODS=new Set(['bindFileDataView','unbindCleanFileDataViews','hydrateFileText','markLoaded','markUnloaded'])
 

@@ -4,7 +4,11 @@ import {defineComponent, h, reactive} from 'vue'
 import AppBreadcrumb from '@/layout/AppBreadcrumb.vue'
 import {createMemoryHistory,createRouter} from 'vue-router'
 import {createDynamicRouter, SYSTEM_PAGE_NAVIGATION_ID_QUERY, useNavigation, type NavigationContext} from '@spark-appworks/spark-app'
-import type {ProjectBlueprintRecord} from '@spark-appworks/spark-project-model'
+import {decodeProjectBlueprintRows, type ProjectBlueprintRecord} from '@spark-appworks/spark-project-model'
+import {RendererMenu} from '@spark-appworks/spark-component'
+import ElementPlus from 'element-plus'
+import AppSidebar from '@/layout/AppSidebar.vue'
+import NavHeaderBar from '@/layout/NavHeaderBar.vue'
 import {assembleLowcodeRuntimeNavigation,readLowcodeBusinessHomeCandidates} from '@/platform-adapters/application-access/lowcode-navigation'
 
 function page(nodeId:string,order:number,parentNodeId:string,target='cfg:orders'):ProjectBlueprintRecord {
@@ -12,6 +16,95 @@ function page(nodeId:string,order:number,parentNodeId:string,target='cfg:orders'
     navigation:{title:nodeId,order,target,publishInMenu:true,showChildren:true,beginGroup:false},
     dataSpace:{scenarioId:'WORK',models:[]},source:{}}
 }
+
+type LayoutInput = {root: string; placement: string; show?: number; omitGroup?: boolean}
+
+function layoutMenu(input: LayoutInput) {
+  const base = {SysId:'PROJECT-1', IsShowAtNav:1}
+  const task = {...base, conType:'Navitem', NavigationUrl:'cfg:orders', conid:'WORK'}
+  const records = decodeProjectBlueprintRows([
+    {...base, rowid:'ROOT', prowid:'000000', conType:'Model', FunName:'应用', IsShowAtNav:0, ChildItemLocation:input.root},
+    {...base, rowid:'GROUP', prowid:'ROOT', conType:'Model', FunName:'任务', FunOrderValue:1,
+      ChildItemLocation:input.placement, ...(input.show === undefined ? {} : {IsShowChildItem:input.show})},
+    {...task, rowid:'OTHER', prowid:'GROUP', FunName:'派单', FunOrderValue:3, BeginGroup:1},
+    {...task, rowid:'SKIP', prowid:'GROUP', FunName:'未获准', FunOrderValue:2},
+    {...task, rowid:'ORDER', prowid:'GROUP', FunName:'登记', FunOrderValue:1},
+    {...task, rowid:'READY', prowid:'ROOT', FunName:'独立页面', FunOrderValue:5, BeginGroup:1},
+  ])
+  const grant = (id: string) => ({id, target:'cfg:orders', targetKind:'cfg' as const, formKey:'WORK', children:[]})
+  return assembleLowcodeRuntimeNavigation({
+    projectId:'PROJECT-1', applicationName:'任务管理', navigationRootId:'ROOT', records,
+    authorization:{items:[...(input.omitGroup ? [] : [{id:'GROUP', target:'', targetKind:'empty' as const, formKey:null, children:[]}]),
+      grant('ORDER'), grant('OTHER'), grant('READY')], contexts:[]},
+  })
+}
+
+it.each([
+  ['Top', 'Left'], ['Top', 'Top'], ['Top', 'Parent'], ['Left', 'Left'], ['Left', 'Top'],
+])('renders the saved %s root and %s children in authorized order', async (root, placement) => {
+  const menu = layoutMenu({root, placement, show:1})
+  const router = createRouter({history:createMemoryHistory(), routes:[]})
+  const dynamic = createDynamicRouter({router, pageComponent:defineComponent({}), applicationPathPrefix:'/apps/:projectId',
+    loadNavigation:async () => menu})
+  await dynamic.registerRoutes()
+  await router.push('/apps/PROJECT-1/__page/ORDER?scenarioId=WORK')
+  const wrapper = mount(defineComponent({setup() {
+    const nav = useNavigation(menu)
+    return () => h('div', [h(NavHeaderBar, {items:nav.regionItems.value.header}), h(AppSidebar, {items:nav.regionItems.value.sidebar})])
+  }}), {global:{plugins:[router, ElementPlus]}})
+  try {
+    const header = wrapper.getComponent(NavHeaderBar).getComponent(RendererMenu).props('items')!
+    const side = () => wrapper.getComponent(AppSidebar).getComponent(RendererMenu).props('items')!
+    const roots = root === 'Top' ? header : side()
+    expect(roots.map(item => item.label)).toEqual(['任务', '独立页面', '应用设计'])
+    expect(roots[0]?.dividerAfter).toBe(true)
+    const nested = placement === root || placement === 'Parent'
+    const items = nested ? roots[0]?.children : placement === 'Left' ? side() : header
+    expect(items?.map(item => item.label)).toEqual(['登记', '派单'])
+    expect(items?.[0]?.dividerAfter).toBe(true)
+    const separators = Number(root === 'Left') + Number(placement === 'Left')
+    expect(wrapper.findAll('.app-sidebar .r-menu__separator')).toHaveLength(separators)
+    if (root === 'Top' && nested) expect(wrapper.find('.app-sidebar .el-menu').exists()).toBe(false)
+    if (root === 'Left' && !nested) {
+      expect(roots[0]?.children).toBeUndefined()
+      await router.push('/apps/PROJECT-1/__page/READY?scenarioId=WORK')
+      expect(side()[0]?.children).toBeUndefined()
+      expect(wrapper.getComponent(NavHeaderBar).getComponent(RendererMenu).props('items')).toEqual([])
+    }
+  } finally {
+    wrapper.unmount()
+    dynamic.disposePageRuntimes()
+  }
+})
+
+it.each([false, true])('keeps child display separate from route registration when a group is omitted: %s', async omitGroup => {
+  const menu = layoutMenu({root:'Left', placement:'Left', show:0, omitGroup})
+  expect(menu.homePath).toBe('/__page/READY?scenarioId=WORK')
+  expect(Array.from(readLowcodeBusinessHomeCandidates(menu), item => item.nodeId)).toEqual(['READY'])
+  const router = createRouter({history:createMemoryHistory(), routes:[]})
+  const dynamic = createDynamicRouter({router, pageComponent:defineComponent({}), applicationPathPrefix:'/apps/:projectId',
+    loadNavigation:async () => menu})
+  await dynamic.registerRoutes()
+  await router.push('/apps/PROJECT-1/__page/ORDER?scenarioId=WORK')
+  const context: {nav?: NavigationContext} = {}
+  const wrapper = mount(defineComponent({setup() {
+    context.nav = useNavigation(menu)
+    return () => h(AppSidebar, {items:context.nav!.regionItems.value.sidebar})
+  }}), {global:{plugins:[router, ElementPlus]}})
+  try {
+    expect(context.nav!.activePath.value.at(-1)?.id).toBe('ORDER')
+    expect(router.resolve('/apps/PROJECT-1/__page/SKIP?scenarioId=WORK').matched).toHaveLength(0)
+    expect(context.nav!.regionItems.value.sidebar.map(item => item.id)).toEqual(['READY', 'appworks-application-design'])
+    expect(wrapper.text()).not.toContain('派单')
+    expect(wrapper.findAll('.r-menu__separator')).toHaveLength(0)
+    const restored = layoutMenu({root:'Left', placement:'Left', omitGroup})
+    expect(restored.childPlacement).toBe('sidebar')
+    expect(restored.homePath).toBe('/__page/ORDER?scenarioId=WORK')
+  } finally {
+    wrapper.unmount()
+    dynamic.disposePageRuntimes()
+  }
+})
 
 it('keeps the config navigation hierarchy for direct calls and menu switches with the same tool', async () => {
   const group: ProjectBlueprintRecord = {nodeId:'GROUP', parentNodeId:'', projectId:'PROJECT-1', kind:'module',

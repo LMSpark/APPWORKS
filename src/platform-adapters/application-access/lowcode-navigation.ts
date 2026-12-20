@@ -363,12 +363,28 @@ function runtimeTargetProjection(
   return { targetKind }
 }
 
-function buildRuntimeNavigationItem(
-  record: ProjectModel.ProjectBlueprintRecord,
-  childrenByParent: ReadonlyMap<string, readonly ProjectModel.ProjectBlueprintRecord[]>,
-): RuntimeNavigationItem {
-  const children = sortBlueprintRecords(childrenByParent.get(record.nodeId) ?? [])
-    .map(child => buildRuntimeNavigationItem(child, childrenByParent))
+/** 按正式父键排列候选，另存只影响菜单显示的节点标识。 */
+type NavigationProjection = Readonly<{
+  childrenByParent: ReadonlyMap<string, readonly ProjectModel.ProjectBlueprintRecord[]>
+  hidden: ReadonlySet<string>
+}>
+
+/** BeginGroup 属于下一项，分隔线属于上一项。只在最终可见的同级任务间放置。 */
+function buildRuntimeNavigationItems(records: readonly ProjectModel.ProjectBlueprintRecord[], tree: NavigationProjection): RuntimeNavigationItem[] {
+  let previous: RuntimeNavigationItem | undefined
+  return sortBlueprintRecords(records).map(record => {
+    const item = buildRuntimeNavigationItem(record, tree)
+    if (!item.hidden) {
+      if (previous && record.navigation?.beginGroup) previous.dividerAfter = true
+      previous = item
+    }
+    return item
+  })
+}
+
+function buildRuntimeNavigationItem(record: ProjectModel.ProjectBlueprintRecord, tree: NavigationProjection): RuntimeNavigationItem {
+  const children = buildRuntimeNavigationItems(tree.childrenByParent.get(record.nodeId) ?? [], tree)
+  const placement = record.navigation?.placement
   const target = runtimeTargetProjection(record)
   const navigationTarget = record.navigation?.target
   const configPage = navigationTarget?.startsWith('cfg:') === true
@@ -386,6 +402,9 @@ function buildRuntimeNavigationItem(
     title: (record.navigation?.title ?? record.capability.name),
     description: (record.capability.description ?? ''),
     itemKind,
+    ...(tree.hidden.has(record.nodeId) || (itemKind === 'module' && children.every(child => child.hidden)) ? {hidden: true} : {}),
+    ...(placement === 'top' ? {childPlacement: 'header'} : placement === 'left' ? {childPlacement: 'sidebar'}
+      : placement === 'parent' ? {childPlacement: 'parent'} : {}),
     ...(target.path === undefined ? {} : { path: target.path }),
     ...(record.dataSpace?.scenarioId === undefined ? {} : { blueprintScenarioId: record.dataSpace.scenarioId }),
     ...(configPage ? { tool: {
@@ -401,7 +420,7 @@ function buildRuntimeNavigationItem(
 
 function* runtimePages(items: readonly RuntimeNavigationItem[]): Iterable<RuntimeNavigationItem> {
   for (const item of items) {
-    if (item.disabled) continue
+    if (item.disabled || item.hidden) continue
     if ((item.itemKind === 'page' || item.itemKind === 'system-page') && item.path !== undefined) {
       yield item
     }
@@ -478,23 +497,21 @@ export function assembleLowcodeRuntimeNavigation(
     return record.projectId === input.projectId && record.navigation?.publishInMenu && granted !== undefined
       && matchesBlueprintEntryAuthorization(record, granted)
   })
-  const roots = businessNavigationRoots(input, candidates)
+  const {roots, hidden, root} = businessNavigationRoots(input, candidates)
   const childrenByParent = new Map<string, ProjectModel.ProjectBlueprintRecord[]>()
   for (const record of candidates) {
     const siblings = childrenByParent.get(record.parentNodeId) ?? []
     siblings.push(record)
     childrenByParent.set(record.parentNodeId, siblings)
   }
-  const businessChildren = sortBlueprintRecords(
-    roots,
-  ).map(record => buildRuntimeNavigationItem(record, childrenByParent))
-  return applicationNavigation(input, businessChildren)
+  return applicationNavigation(input, buildRuntimeNavigationItems(roots, {childrenByParent, hidden}), root)
 }
 
 /** 系统设计页来自正式页面登记；业务菜单必须由授权后的投影传入。 */
 function applicationNavigation(
   input: Pick<LowcodeRuntimeNavigationAssemblyInput, 'applicationName' | 'projectId' | 'navigationRootId'>,
   businessChildren: readonly RuntimeNavigationItem[],
+  root: ProjectModel.ProjectBlueprintRecord | undefined,
 ): RuntimeNavigation {
   const navigationItems = withApplicationDesign(businessChildren)
   const candidates = Array.from(runtimePages(businessChildren))
@@ -504,7 +521,8 @@ function applicationNavigation(
     id: input.navigationRootId,
     projectId: input.projectId,
     title: input.applicationName,
-    childPlacement: 'header',
+    childPlacement: root?.kind === 'module' && ProjectModel.isRootBlueprintParent(root.parentNodeId)
+      && root.navigation?.placement === 'left' ? 'sidebar' : 'header',
     ...(homePath === undefined ? {} : { homePath }),
     items: navigationItems,
   }
@@ -591,7 +609,7 @@ export async function readLowcodeRuntimeNavigation(projectId?: string): Promise<
           return flag === false || flag === 0 || flag === '0'
         })
       assertExecutionScope()
-      if (designOnly) return applicationNavigation(identity, [])
+      if (designOnly) return applicationNavigation(identity, [], root)
       const authorization = await readWithinExecutionScope(readNavigationAuthorizationDataView({applicationId: application.id,
         navigationRootId, assertCurrent: assertExecutionScope}))
       assertExecutionScope()
@@ -616,29 +634,43 @@ function readRuntimeDeclaration(target: string, mainScenarioId?: string) {
   }
 }
 
-/** 中间节点未投影时，提升的入口仍须遵守同应用原祖先的维护状态。 */
+/** 维护状态阻止注册，显示设置只影响菜单和自动落点。 */
+type NavigationBranch = Readonly<{paused: boolean; hidden: boolean}>
+
+/** 先按同一应用的原层级核对祖先。中间节点未投影时，提升的入口也不能丢失维护或展示约束。 */
 function businessNavigationRoots(input: LowcodeRuntimeNavigationAssemblyInput, candidates: readonly ProjectModel.ProjectBlueprintRecord[]) {
   const candidateIds = new Set(candidates.map(record => record.nodeId))
-  const records = new Map(input.records.filter(record => record.projectId === input.projectId).map(record => [record.nodeId,record]))
-  const blocked = new Map<string,boolean>()
-  return candidates.filter(record => {
-    if (candidateIds.has(record.parentNodeId)) return false
-    const visited = new Set<string>()
+  const records = new Map(input.records.filter(record => record.projectId === input.projectId).map(record => [record.nodeId, record]))
+  const branches = new Map<string, NavigationBranch>()
+  const hidden = new Set<string>()
+  const roots = candidates.filter(record => {
+    const ancestors = new Map<string, ProjectModel.ProjectBlueprintRecord>()
     let id = record.parentNodeId
-    while (!ProjectModel.isRootBlueprintParent(id) && !blocked.has(id)) {
+    while (!ProjectModel.isRootBlueprintParent(id) && !branches.has(id)) {
       const parent = records.get(id)
       if (!parent) break
-      if (visited.has(id) || isBlueprintNodeInMaintenance(parent)) {
-        blocked.set(id,true)
+      if (ancestors.has(id)) {
+        branches.set(id, {paused: true, hidden: true})
         break
       }
-      visited.add(id)
+      ancestors.set(id, parent)
       id = parent.parentNodeId
     }
-    const paused = blocked.get(id) ?? false
-    for (const ancestor of visited) blocked.set(ancestor,paused)
-    return !paused
+    let state = branches.get(id) ?? {paused: false, hidden: false}
+    for (const parent of [...ancestors.values()].reverse()) {
+      // 旧查询未返回该字段时，解码的 false 不能当作用户明确关闭子项。
+      const flag = parent.source['IsShowChildItem'] ?? parent.source['isShowChildItem']
+      state = {
+        paused: state.paused || isBlueprintNodeInMaintenance(parent),
+        hidden: state.hidden || (parent.navigation?.showChildren === false && (flag === false || flag === 0 || flag === '0')),
+      }
+      branches.set(parent.nodeId, state)
+    }
+    if (state.hidden) hidden.add(record.nodeId)
+    return !candidateIds.has(record.parentNodeId) && !state.paused
   })
+  const root = records.get(input.navigationRootId)
+  return {roots, hidden, root}
 }
 
 /** 菜单、首次打开及装配复核都按正式节点种类判断，残留的 cfg 地址不能创建页面调用。 */

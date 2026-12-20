@@ -254,7 +254,7 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
 
   const regionItems = computed<RuntimeNavigationRegionItems>(() => {
     const regions: RuntimeNavigationRegionItems = { header: [], sidebar: [], toolbar: [], userMenu: [] }
-    const claimedPlacements = new Set<NavigationPlacement>()
+    const claimedPlacements = new Set<NavigationPlacement>([navRoot.childPlacement])
 
     // 根级子项：toolbar/user-menu 组提取到对应区域，其余放入 root childPlacement 指定区域
     const rootVisible = filterVisible(navRoot.items)
@@ -273,6 +273,7 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
 
     // 沿活动路径，每个有子节点的非叶节点根据 childPlacement 放入对应区域
     for (const node of _activePath.value) {
+      if (node.hidden) break
       if (!node.children?.length) continue
       const placement = resolveNavigationPlacement(node)
       // parent / flat / toolbar / user-menu 不创建新区域

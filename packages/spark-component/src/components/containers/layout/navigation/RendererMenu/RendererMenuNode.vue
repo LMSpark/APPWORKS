@@ -50,8 +50,8 @@ AI用途：排查分组与子项选择时跟踪原菜单项回传，再到上级
         <span v-if="hasBadge" class="r-menu__badge">{{ item.badge }}</span>
       </span>
     </el-menu-item>
-    <li v-if="separator && item.dividerAfter" class="r-menu__separator" role="separator" aria-hidden="true" />
   </template>
+  <li v-if="separator && item.dividerAfter" class="r-menu__separator" role="separator" aria-hidden="true" />
 </template>
 
 <script setup lang="ts">

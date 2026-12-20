@@ -96,7 +96,7 @@ function withoutNavigationIds(items: readonly RuntimeNavigationItem[], ids: Read
 export function withApplicationDesign(businessItems: readonly RuntimeNavigationItem[]): RuntimeNavigationItem[] {
   const children = withoutNavigationIds(buildSystemPageItems('app'), collectNavigationIds(businessItems, new Set()))
   return children.length === 0 ? [...businessItems]
-    : [...businessItems, {id: APPLICATION_DESIGN_GROUP_ID, title: '应用设计', itemKind: 'module', children}]
+    : [...businessItems, {id: APPLICATION_DESIGN_GROUP_ID, title: '应用设计', itemKind: 'module', order: Number.MAX_SAFE_INTEGER, children}]
 }
 
 /** “应用设计”分组的子项；无业务页的应用以其首项（项目蓝图）为落点。 */

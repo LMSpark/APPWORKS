@@ -45,6 +45,11 @@ const route = useRoute()
 const nav = useNav()
 const safeItems = computed<RuntimeNavigationItem[]>(() => Array.isArray(props.items) ? props.items : [])
 
+const headerOwnsRoot = computed(() => {
+  const root = nav?.activePath.value[0]
+  return root && nav?.regionItems.value.header.some(item => item.id === root.id)
+})
+
 /** 活动高亮索引 */
 const activeIndex = computed(() => {
   const activePath = nav?.activePath.value ?? []
@@ -68,7 +73,10 @@ const menuItems = computed<MenuItem[]>(() => safeItems.value.map(toMenuItem))
 
 function toMenuItem(item: RuntimeNavigationItem): MenuItem {
   const children = visibleChildren(item)
-  const base = { index: menuNodeIndex(item), label: item.title, ...(item.icon ? { icon: item.icon } : {}) }
+  const base = {
+    index: menuNodeIndex(item), label: item.title, ...(item.icon ? { icon: item.icon } : {}),
+    ...(item.dividerAfter ? { dividerAfter: true } : {}),
+  }
   if (shouldRenderAsSubMenu(item)) return {
     ...base, children: children.map(toMenuItem),
     ...(isActive(item) ? {active: true} : {}),
@@ -79,7 +87,6 @@ function toMenuItem(item: RuntimeNavigationItem): MenuItem {
     ...base,
     ...(item.disabled ? { disabled: true } : {}),
     ...(isActive(item) ? { active: true } : {}),
-    ...(item.dividerAfter ? { dividerAfter: true } : {}),
   }
 }
 
@@ -112,6 +119,8 @@ function isDirectoryNode(item: RuntimeNavigationItem): boolean {
 }
 
 function visibleChildren(item: RuntimeNavigationItem): RuntimeNavigationItem[] {
+  // 根在左侧时，顶部子项只在激活后交给顶栏。若顶栏已承载根，保留侧栏递归入口。
+  if (item.childPlacement === 'header' && !headerOwnsRoot.value) return []
   return (item.children ?? []).filter((child) => !child.hidden)
 }
 

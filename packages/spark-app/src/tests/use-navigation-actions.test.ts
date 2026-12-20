@@ -14,6 +14,36 @@ vi.mock('@spark-appworks/spark-utils', async importOriginal => ({
 }))
 
 describe('useNavigation system-action handling', () => {
+  it.each(['header', 'sidebar'] as const)('keeps sibling entries when a task shares the %s root', async placement => {
+    const router = createRouter({history: createMemoryHistory(), routes: [{path: '/orders', component: defineComponent({})}]})
+    await router.push('/orders')
+    const root = reactive<RuntimeNavigation>({title: '应用', childPlacement: placement, items: [
+      {id: 'group', title: '任务', itemKind: 'module', childPlacement: placement, children: [
+        {id: 'orders', title: '登记', path: '/orders'}, {id: 'dispatch', title: '派单', path: '/dispatch'},
+      ]},
+      {id: 'list', title: '列表', path: '/list'},
+    ]})
+    const context: {nav?: NavigationContext} = {}
+    const wrapper = mount(defineComponent({setup() {
+      context.nav = useNavigation(root)
+      return () => null
+    }}), {global: {plugins: [router]}})
+    try {
+      const nav = context.nav!
+      const ids = () => nav.regionItems.value[placement].map(item => item.id)
+      expect(ids()).toEqual(['group', 'list'])
+      root.items[0]!.childPlacement = 'parent'
+      expect(ids()).toEqual(['group', 'list'])
+      const other = placement === 'sidebar' ? 'header' : 'sidebar'
+      root.items[0]!.childPlacement = other
+      expect(ids()).toEqual(['group', 'list'])
+      expect(nav.regionItems.value[other].map(item => item.id)).toEqual(['orders', 'dispatch'])
+      root.items[0]!.hidden = true
+      expect(nav.activePath.value.map(item => item.id)).toEqual(['group', 'orders'])
+      expect(nav.regionItems.value[other]).toEqual([])
+    } finally {wrapper.unmount()}
+  })
+
   it('restores only the registered config node and its module selection in the active project', async () => {
     const tool = {projectId: 'A', pageId: 'orders'}
     const path = '/__page/ORDER'

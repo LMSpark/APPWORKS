@@ -64,11 +64,18 @@ function isCurrentPage(node: RuntimeNavigationItem): boolean {
   return isActive(node) && nav?.activePath.value.at(-1)?.id === node.id
 }
 
+// 根在侧栏时，顶栏内更深的目录不能替换侧栏根，继续在下拉菜单中展开。
+const sidebarOwnsRoot = computed(() => {
+  const root = nav?.activePath.value[0]
+  return root && nav?.regionItems.value.sidebar.some(item => item.id === root.id)
+})
+
 function dropdownChildren(item: RuntimeNavigationItem): RuntimeNavigationItem[] {
   if (item.itemKind !== 'module' && item.itemKind !== 'system-directory'
     && item.itemKind !== 'page' && item.itemKind !== 'system-page') return []
-  const placement = item.childPlacement
-  if (placement !== 'parent' && placement !== 'flat') return []
+  const placement = item.childPlacement ?? 'sidebar'
+  if (placement !== 'header' && placement !== 'parent' && placement !== 'flat'
+    && !(placement === 'sidebar' && sidebarOwnsRoot.value)) return []
   return (item.children ?? []).filter(child => !child.hidden && !child.disabled)
 }
 
@@ -121,6 +128,12 @@ function handleSelect(index: string): void {
 
 .nav-header-bar__menu :deep(.r-menu__label) {
   gap: 5px;
+}
+
+.nav-header-bar__menu > :deep(.el-sub-menu > .el-sub-menu__title > .el-sub-menu__icon-arrow) {
+  position: static;
+  flex: none;
+  margin: 0 0 0 6px;
 }
 
 .nav-header-bar__menu > :deep(.el-menu-item:hover),

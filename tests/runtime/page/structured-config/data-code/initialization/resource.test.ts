@@ -117,6 +117,41 @@ describe('code initialization semantic view and formal persistence',()=>{
     expect(f.view.hasUnconfirmedSave).toBe(true)
     await expect(f.save()).rejects.toThrow('正式值');expect(f.service.http.saves).toHaveLength(1)
   })
+  it.each(['2','rowid','InitVal'])('stops an incomplete combination missing %s before querying formal records',async field=>{
+    const f=await fixture(),reads=f.service.http.reads.length
+    f.setTarget({codeId:'C1',nodeId:'SEQ',date:'',format:'001-999',increment:2,loopColumns:['1','2']})
+    const original={'1':'A','2':'',min:'001',max:'999',InitVal:'005',rowid:'OLD'}
+    const partial:Record<string,unknown>={...original}
+    delete partial[field]
+    f.setResponse([partial])
+    await f.view.refresh()
+    expect(f.view.loadingError?.message).toContain('初始化组合')
+    expect(f.service.http.reads).toHaveLength(reads)
+    expect(f.service.http.saves).toEqual([])
+    f.setResponse([original])
+    await f.view.refresh()
+    expect(f.view.loadingError).toBeFalsy()
+    expect(f.view.rows).toMatchObject([{recordId:'OLD',prefix:'A',InitVal:'005'}])
+  })
+
+  it('requires the full saved loop on readback and confirms a corrected response without another write',async()=>{
+    const f=await fixture()
+    f.setTarget({codeId:'C1',nodeId:'SEQ',date:'',format:'001-999',increment:2,loopColumns:['1','2']})
+    const row={'1':'A',min:'001',max:'999',InitVal:'005',rowid:'OLD'}
+    f.setResponse([{...row,'2':''}])
+    await f.view.refresh()
+    expect(f.view.loadingError).toBeFalsy()
+    f.view.updateEditingValue(f.view.getPkKey(f.view.rows[0]!)!,'InitVal','007')
+    f.setResponse([{...row,InitVal:'007'}])
+    await expect(f.save()).rejects.toThrow('回读')
+    expect(f.view.hasUnconfirmedSave).toBe(true)
+    expect(f.service.http.saves).toHaveLength(1)
+    f.setResponse([{...row,'2':'',InitVal:'007'}])
+    await expect(f.save()).resolves.toMatchObject({success:true,data:{savedCount:1}})
+    expect(f.view.hasUnconfirmedSave).toBe(false)
+    expect(f.service.http.saves).toHaveLength(1)
+  })
+
   it('rejects duplicate prefixes and missing existing IDs instead of converting them into creates',async()=>{
     const f=await fixture()
     f.setResponse([{'1':'A',min:'001',max:'999',InitVal:'001',rowid:'MISSING'}]);await f.view.refresh()

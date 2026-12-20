@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {CodeSequenceRange, takeCodeSegmentNumber} from '../index'
+import {CodeSequenceRange, readInitializationCombinations, takeCodeSegmentNumber} from '../index'
 
 it('never proposes an initialization predecessor outside the configured interval',()=>{
   expect(()=>new CodeSequenceRange('100-200',3).previous('101')).toThrow(/前驱/)
@@ -26,3 +26,34 @@ it.each([null, undefined, false, '', ' ', -1, 1.2, Number.NaN, Infinity, '900719
     expect(() => takeCodeSegmentNumber(value, used)).toThrow(/序号/)
     expect(used.size).toBe(0)
   })
+
+const rule = {format:'001-999', loopColumns:['2','1']}
+const combination = {'1':'01', '2':0, min:'001', max:'999', InitVal:'005', rowid:'R1'}
+
+it('reads loop order, zero and explicit empty fields without inferring a missing identity', () => {
+  expect(readInitializationCombinations(rule, [combination, {...combination,'2':'',rowid:null,InitVal:null},
+    {...combination,'2':'B',rowid:''}])).toEqual([
+    {prefix:'001',recordId:'R1',min:'001',max:'999',initial:'005'},
+    {prefix:'01',recordId:'',min:'001',max:'999',initial:''},
+    {prefix:'B01',recordId:'',min:'001',max:'999',initial:'005'}
+  ])
+})
+
+it.each(['1','2','min','max','InitVal','rowid'])('requires an own %s value on every combination', name => {
+  const row:Record<string,unknown> = {...combination, '1':'02'}
+  delete row[name]
+  expect(() => readInitializationCombinations(rule, [combination, row])).toThrow(/缺少字段/)
+  expect(() => readInitializationCombinations(rule, [{...row,[name]:undefined}])).toThrow(/缺少字段/)
+})
+
+it.each([0, 1, false, ' ', ' R1', []])('does not convert a malformed record key %j into a query key', rowid => {
+  expect(() => readInitializationCombinations(rule, [{...combination, rowid}])).toThrow(/正式身份/)
+})
+
+it('rejects ambiguous, malformed or out-of-rule combinations before returning any identities', () => {
+  expect(() => readInitializationCombinations(rule, [combination,{...combination,'1':'02'}])).toThrow(/重复/)
+  expect(() => readInitializationCombinations(rule, [combination,{...combination,'2':'00','1':'1',rowid:null}])).toThrow(/重复/)
+  expect(() => readInitializationCombinations(rule, [{...combination,'2':false}])).toThrow(/字段无效/)
+  expect(() => readInitializationCombinations(rule, [{...combination,max:'99'}])).toThrow(/区间/)
+  expect(() => readInitializationCombinations({...rule,loopColumns:['2','2']}, [])).toThrow(/循环/)
+})

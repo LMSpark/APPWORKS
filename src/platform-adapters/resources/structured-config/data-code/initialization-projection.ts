@@ -4,19 +4,12 @@
  * 边界：不补节点归属、不创建正式行、不持编辑草稿，不将函数结果当权限。
  * AI用途：初始化资源查询与保存回读共用同一身份校验。
  */
-import type {DataRow,DataView} from '@spark-appworks/spark-data'
-import type {DataSpaceQueryContext} from '@spark-appworks/spark-data'
+import type {DataRow,DataView,DataSpaceQueryContext} from '@spark-appworks/spark-data'
+import type {CodeInitializationCombination,CodeInitializationPlan} from '@spark-appworks/spark-numbering'
 import type {CodeInitializationInput} from '@/platform-adapters/api/platform/resources/structured-config/data-code/initialization-client'
 
 /** 按本次组合查询条件和原规则的格式、增量、循环列确定的初始化目标。 */
-export type CodeInitializationTarget=CodeInitializationInput&Readonly<{
-  /** 用于生成编码的格式声明。 */
-  format:string;
-  /** 每次生成后使用的递增步长。 */
-  increment:number;
-  /** 决定循环计数范围的列集合。 */
-  loopColumns:readonly string[]
-}>
+export type CodeInitializationTarget=CodeInitializationInput&Pick<CodeInitializationPlan,'format'|'increment'|'loopColumns'>
 /** 组合视图的一行及其正式记录标识和前缀，标识为空时须核对新增权限。 */
 export type InitializationCandidate=Readonly<{
   /** 保存原查询身份的目标记录。 */
@@ -29,18 +22,21 @@ export type InitializationCandidate=Readonly<{
 /** 与新行字段访问结果同形的能力描述，已有记录沿原查询取得权限。 */
 type Access=ReturnType<DataView['newRowFieldAccess']>
 export const initializationDenied:Access={read:'invisible',write:'denied',component:'hidden',required:false,writeMode:'readonly'}
-/** @param input 本次函数结果、正式查询、目标和原新增字段访问合同。 @returns 未持编辑态的不可变查询投影。 */
-export function projectInitialization(input:Readonly<{target:CodeInitializationTarget;rows:ReadonlyArray<Readonly<DataRow>>;
-  context:DataSpaceQueryContext;createAccess:Access}>):Readonly<{candidates:Map<string,InitializationCandidate>;access:(key:unknown,field:string)=>Access}> {
-  const {target,context}=input,candidates=new Map<string,InitializationCandidate>(),ids=new Set<string>(),prefixes=new Set<string>()
-  if(!target.loopColumns.length||new Set(target.loopColumns).size!==target.loopColumns.length)throw new Error('初始化循环前段无效')
-  for(const item of input.rows){
-    const scalar=(value:unknown):string=>{if(value===null||value===undefined)return '';if(typeof value==='string'||typeof value==='number'&&Number.isFinite(value))return String(value);throw new Error('初始化组合字段无效')}
-    const prefix=target.loopColumns.map(column=>scalar(item[column])).join(''),recordId=scalar(item['rowid'])
-    const min=scalar(item['min']),max=scalar(item['max']),initial=scalar(item['InitVal'])
-    if(!min||!max||`${min}-${max}`!==target.format)throw new Error('初始化区间与当前顺序号规则不一致')
-    if(prefixes.has(prefix)||recordId&&ids.has(recordId))throw new Error('初始化组合或正式身份重复')
-    prefixes.add(prefix);if(recordId)ids.add(recordId)
+/** 组合身份由编号包核对，原记录与新增权限由当前原查询提供。 */
+type ProjectionInput=Readonly<{
+  /** 本次查询锁定的设计、节点及日期。 */
+  target:CodeInitializationTarget
+  /** 原查询按此批组合中的非空正式键寻址。 */
+  combinations:readonly CodeInitializationCombination[]
+  /** 本次正式记录及其字段权限。 */
+  context:DataSpaceQueryContext
+  /** 新组合的 Code 字段访问结果。 */
+  createAccess:Access
+}>
+/** @param input 本次已核对的组合及原查询。 @returns 未持编辑态的查询投影。 */
+export function projectInitialization(input:ProjectionInput):Readonly<{candidates:Map<string,InitializationCandidate>;access:(key:unknown,field:string)=>Access}> {
+  const {target,context}=input,candidates=new Map<string,InitializationCandidate>()
+  for(const {prefix,recordId,min,max,initial} of input.combinations){
     if(recordId){
       const rows=context.rows.filter(row=>context.rowKey(row)===recordId),original=rows[0]
       if(rows.length!==1||!original||['rowid','CodeDesignID','NodeDesignId','NodeCode'].some(field=>context.fieldAccess(recordId,field).read!=='visible')

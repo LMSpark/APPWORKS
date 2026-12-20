@@ -8,3 +8,4 @@ export {codeNodeTypeLabel, isFixedCodeNode, resolveCodeNodeType, takeCodeSegment
 export {CodeSequenceRange} from './code-sequence-range'
 export {type InitializationDate, resolveCodeInitializationDate} from './initialization-date'
 export {type CodeInitializationPlan, getCodeInitializationPlan} from './initialization-plan'
+export {type CodeInitializationCombination, readInitializationCombinations} from './initialization-combinations'

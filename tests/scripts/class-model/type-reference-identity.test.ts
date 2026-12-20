@@ -221,17 +221,66 @@ describe('schema model links follow the declaration visible at the type use', ()
     })
   })
 
-  it.each(['reverse', 'declared', 'parallel'])('uses the manifest owner for duplicate names in %s loading order', async order => {
+  async function createLoader() {
     const {DtsClassModelBundleLoader} = await import('../../../packages/spark-ai/src/class-model/class-model/bundle/dts-class-model-bundle-loader')
     const {fileURLToPath, pathToFileURL} = await import('node:url')
+    return new DtsClassModelBundleLoader({
+      manifestUrl: pathToFileURL(join(root, 'bundle', 'manifest.json')).href,
+      fetchJson: async url => JSON.parse(readFileSync(fileURLToPath(url), 'utf8')),
+    })
+  }
+
+  it('keeps the imported API callable without attaching it to a same-named local value', async () => {
+    project(new Map([
+      [provider, 'export declare class Worker { externalId: number; run(): void }'],
+      [barrel, 'export { Worker } from "./provider.js";'],
+      [entry, [
+        'import type { Worker as External } from "@domain/api";',
+        'type Worker = { ticket: string };',
+        'export declare class Dispatch { local: Worker; remote: External; assign(value: Worker): Worker; receive(value: External): External }',
+      ].join('\n')],
+    ]))
+    const loader = await createLoader()
+    await loader.ensureClassName('Worker')
+    const {rootApi} = await loader.buildRuntimeApiMetadata('Dispatch')
+    const assign = rootApi.actions.find(action => action.name === 'assign')
+    const receive = rootApi.actions.find(action => action.name === 'receive')
+    if (!assign || !receive) throw new Error('Missing Dispatch operations')
+    expect(JsonSchemaValidator.validateDeserializedParams({value: {ticket: 'A'}}, assign.paramsSchema).ok).toBe(true)
+    expect(JsonSchemaValidator.validateDeserializedParams({value: {externalId: 1}}, assign.paramsSchema).ok).toBe(false)
+    expect(JsonSchemaValidator.validateDeserializedParams({value: {externalId: 1}}, receive.paramsSchema).ok).toBe(true)
+    expect(receive.resultApis?.[0]?.api?.kind).toBe('Worker')
+    expect(rootApi.attributes?.find(item => item.name === 'remote')?.api?.kind).toBe('Worker')
+    expect(assign.resultApis).toBeUndefined()
+    expect(rootApi.attributes?.find(item => item.name === 'local')?.api).toBeUndefined()
+  })
+
+  it.each(['first', 'second', 'parallel'])('keeps recursive parameter types in their declaring shard when loading %s', async order => {
+    project(new Map([
+      [entry, 'type Input = { ticket: string; next?: Input }; export declare class Editor { create(value: Input): void }'],
+      [external, 'type Input = { tenant: number }; export declare class Resolver { create(value: Input): void }'],
+    ]))
+    const loader = await createLoader()
+    if (order !== 'parallel') await loader.ensureClassName(order === 'first' ? 'Editor' : 'Resolver')
+    const [editor, resolver] = await Promise.all(['Editor', 'Resolver'].map(async name => {
+      const metadata = await loader.buildRuntimeApiMetadata(name)
+      const schema = metadata.rootApi.actions.find(action => action.name === 'create')?.paramsSchema
+      if (!schema) throw new Error(`Missing ${name}.create schema`)
+      return (value: unknown) => JsonSchemaValidator.validateDeserializedParams({value}, schema).ok
+    }))
+    const ticket = {ticket: 'A', next: {ticket: 'B'}}
+    const tenant = {tenant: 2}
+    expect([editor?.(ticket), editor?.(tenant), editor?.({...ticket, next: tenant})]).toEqual([true, false, false])
+    expect([resolver?.(ticket), resolver?.(tenant)]).toEqual([false, true])
+    expect(Object.keys(loader.buildLoadedSurface().models).sort()).toEqual(['Editor', 'Resolver'])
+  })
+
+  it.each(['reverse', 'declared', 'parallel'])('uses the manifest owner for duplicate names in %s loading order', async order => {
     project(new Map([
       [entry, 'export type Worker = { local: string }; export type Order = { id: string };'],
       [external, 'export type Worker = { remote: number }; export type Ticket = { key: string };'],
     ]))
-    const loader = new DtsClassModelBundleLoader({
-      manifestUrl: pathToFileURL(join(root, 'bundle', 'manifest.json')).href,
-      fetchJson: async url => JSON.parse(readFileSync(fileURLToPath(url), 'utf8')),
-    })
+    const loader = await createLoader()
     const manifest = await loader.init()
     const owner = manifest.classIndex['Worker']?.sourcePath
     if (owner !== entry && owner !== external) throw Error('Missing Worker owner')

@@ -12,7 +12,8 @@ import type {
   AiRuntimeApiMetadataJson,
 } from '../metadata'
 import { resolveMethodReturnType } from './declaration/dts-type-meta-ops'
-import { parseModelJsonSchemaRef, decodeJsonPointerToken } from './schema/model-json-schema-ref'
+import { shardDeclarations } from './declaration/dts-model-links'
+import { parseModelJsonSchemaRef } from './schema/model-json-schema-ref'
 import { indexMethodSchemas } from './schema/class-model-json-schema-def-keys'
 import { ClassModelRuntimeSchema } from './schema/class-model-runtime-schema'
 import type { DtsClassModelSurfaceDocument } from './dts-surface-types'
@@ -24,6 +25,14 @@ import {
   declarationMethods,
   summarizeJsDoc,
 } from '../declaration-model-shared'
+
+/** 判断结果或属性可调用的动作时，同时核对公开模型和引用来源。 */
+type RuntimeSource = Readonly<{
+  /** 当前已装载的公开声明，脚本动作只能来自这里。 */
+  models: DtsClassModelSurfaceDocument['models']
+  /** 当前模型的同文件声明，阻止内部类型误绑同名的外部类。 */
+  local: ReturnType<typeof shardDeclarations>
+}>
 
 type MutableAiApiObjectMetadata = {
   className: string
@@ -89,6 +98,7 @@ function createApiObjectMetadataFromSurface(
       attributes: [],
     }
     cache.set(className, api)
+    const source = {models: surface.models, local: shardDeclarations(model)}
 
     api.attributes = declarationAttributes(model).map(attribute => ({
       name: attribute.name,
@@ -98,7 +108,7 @@ function createApiObjectMetadataFromSurface(
       schema: attribute.schema ?? true,
       readable: attribute.readable,
       writable: attribute.writable,
-      ...apiRefProperty(surface, attribute.schema ?? true, toApi),
+      ...apiRefProperty(source, attribute.schema ?? true, toApi),
     }))
 
     // 脚本仅按名称分派，无法选择重载时不暴露该动作。
@@ -123,7 +133,7 @@ function createApiObjectMetadataFromSurface(
           ...(last?.type.type === 'rest' ? {restParameter: last.name} : {}),
           takesContext: false,
           ...(method.returnSchema === undefined ? {} : { resultSchema: method.returnSchema }),
-          ...resultApiProperty(surface, method, toApi),
+          ...resultApiProperty(source, method, toApi),
         }
       })
 
@@ -160,7 +170,7 @@ function collectApiRegistry(rootApi: AiApiObjectMetadata): Readonly<Record<strin
 }
 
 function apiRefProperty(
-  surface: DtsClassModelSurfaceDocument,
+  surface: RuntimeSource,
   schema: JsonSchema,
   toApi: (className: string) => AiApiObjectMetadata,
 ): { api?: AiApiObjectMetadata } {
@@ -170,7 +180,7 @@ function apiRefProperty(
 }
 
 function resultApiProperty(
-  surface: DtsClassModelSurfaceDocument,
+  surface: RuntimeSource,
   method: MethodMeta,
   toApi: (className: string) => AiApiObjectMetadata,
 ): { resultApis?: ReadonlyArray<{ resultPath: readonly string[]; api: AiApiObjectMetadata }> } {
@@ -181,7 +191,7 @@ function resultApiProperty(
 }
 
 function isRuntimeApiModel(
-  surface: DtsClassModelSurfaceDocument,
+  surface: RuntimeSource,
   className: string,
   visited = new Set<string>(),
 ): boolean {
@@ -192,20 +202,21 @@ function isRuntimeApiModel(
   if (model.declarationKind === 'class' || declarationMethods(model).some(method => !method.name.startsWith('static '))) return true
   const relations = model.declarationKind === 'interface' ? model.interfaceDecl.declarationRelations
     : model.declarationKind === 'typeAlias' ? model.typeAlias.declarationRelations : []
-  return (relations ?? []).some(relation => relation.targetName !== undefined
+  const source = {models: surface.models, local: shardDeclarations(model)}
+  return (relations ?? []).some(relation => relation.targetName !== undefined && isPublicReference(source, relation.targetName)
       && isRuntimeApiModel(surface, relation.targetName, visited))
-    || declarationAttributes(model).some(attribute => schemaRequiresApi(surface, attribute.schema, visited))
-    || schemaRequiresApi(surface, model.jsonSchema, visited)
+    || declarationAttributes(model).some(attribute => schemaRequiresApi(source, attribute.schema, visited))
+    || schemaRequiresApi(source, model.jsonSchema, visited)
 }
 
 function schemaRequiresApi(
-  surface: DtsClassModelSurfaceDocument,
+  surface: RuntimeSource,
   schema: JsonSchema | undefined,
   visited: Set<string>,
 ): boolean {
   if (schema === undefined || typeof schema === 'boolean') return false
-  const reference = resolveClassNameFromSchemaRef(surface, schema.$ref)
-    ?? resolveClassNameFromTypeText(surface, schema.title)
+  const reference = schema.$ref ? resolveClassNameFromSchemaRef(surface, schema.$ref)
+    : resolveClassNameFromTypeText(surface, schema.title)
   if (reference !== undefined && isRuntimeApiModel(surface, reference, visited)) return true
   return schemaRequiresApi(surface, schema.items, visited)
     || schemaRequiresApi(surface, schema.additionalProperties, visited)
@@ -236,20 +247,23 @@ function requiredConstructorParamsSchema(
 }
 
 function resolveMethodReturnClassName(
-  surface: DtsClassModelSurfaceDocument,
+  surface: RuntimeSource,
   method: MethodMeta,
 ): string | undefined {
+  if (typeof method.returnSchema === 'object' && method.returnSchema.$ref) {
+    return resolveClassNameFromSchemaRef(surface, method.returnSchema.$ref)
+  }
   return resolveClassNameFromDtsType(surface, resolveMethodReturnType(method))
     ?? resolveSchemaClassName(surface, method.returnSchema)
 }
 
 function resolveClassNameFromDtsType(
-  surface: DtsClassModelSurfaceDocument,
+  surface: RuntimeSource,
   typeMeta: DtsTypeMeta | undefined,
 ): string | undefined {
   if (typeMeta === undefined) return undefined
   if (typeMeta.type === 'reference') {
-    return surface.models[typeMeta.name] === undefined
+    return !isPublicReference(surface, typeMeta.name)
       ? firstDefined(typeMeta.typeArguments?.map(typeArgument => resolveClassNameFromDtsType(surface, typeArgument)) ?? [])
       : typeMeta.name
   }
@@ -267,47 +281,36 @@ function firstDefined<T>(items: ReadonlyArray<T | undefined>): T | undefined {
 }
 
 function resolveSchemaClassName(
-  surface: DtsClassModelSurfaceDocument,
+  surface: RuntimeSource,
   schema: JsonSchema | undefined,
 ): string | undefined {
   if (schema === undefined || schema === true || schema === false || typeof schema !== 'object') return undefined
-  return resolveClassNameFromSchemaRef(surface, schema.$ref)
-    ?? resolveClassNameFromTypeText(surface, schema.title)
-    ?? resolveClassNameFromSchema(surface, schema.items)
-    ?? firstDefined(Object.values(schema.properties ?? {}).map(child => resolveClassNameFromSchema(surface, child)))
-    ?? firstDefined((schema.anyOf ?? []).map(child => resolveClassNameFromSchema(surface, child)))
-    ?? firstDefined((schema.oneOf ?? []).map(child => resolveClassNameFromSchema(surface, child)))
-    ?? firstDefined((schema.allOf ?? []).map(child => resolveClassNameFromSchema(surface, child)))
+  if (schema.$ref) return resolveClassNameFromSchemaRef(surface, schema.$ref)
+  return resolveClassNameFromTypeText(surface, schema.title)
+    ?? resolveSchemaClassName(surface, schema.items)
+    ?? firstDefined(Object.values(schema.properties ?? {}).map(child => resolveSchemaClassName(surface, child)))
+    ?? firstDefined((schema.anyOf ?? []).map(child => resolveSchemaClassName(surface, child)))
+    ?? firstDefined((schema.oneOf ?? []).map(child => resolveSchemaClassName(surface, child)))
+    ?? firstDefined((schema.allOf ?? []).map(child => resolveSchemaClassName(surface, child)))
 }
 
-function resolveClassNameFromSchema(
-  surface: DtsClassModelSurfaceDocument,
-  schema: JsonSchema | undefined,
-): string | undefined {
-  return resolveSchemaClassName(surface, schema)
+/** 本地对象不能从同名的公开类取得脚本动作，显式跨文件引用仍按公开索引定位。 */
+function isPublicReference(source: RuntimeSource, name: string): boolean {
+  const model = source.models[name]
+  return model !== undefined && (!source.local || !Object.hasOwn(source.local, name) || source.local[name] === model)
 }
 
-function resolveClassNameFromSchemaRef(
-  surface: DtsClassModelSurfaceDocument,
-  ref: unknown,
-): string | undefined {
-  if (typeof ref !== 'string' || ref.length === 0) return undefined
-  const fromModelRef = parseModelJsonSchemaRef(ref)
-  if (fromModelRef !== undefined && surface.models[fromModelRef] !== undefined) {
-    return fromModelRef
-  }
-  const marker = '#/$defs/'
-  const markerIndex = ref.indexOf(marker)
-  if (markerIndex < 0) return undefined
-  const className = decodeJsonPointerToken(ref.slice(markerIndex + marker.length))
-  return surface.models[className] === undefined ? undefined : className
+function resolveClassNameFromSchemaRef(source: RuntimeSource, ref: string): string | undefined {
+  const name = parseModelJsonSchemaRef(ref)
+  if (!name || !Object.hasOwn(source.models, name)) return undefined
+  return !ref.startsWith('#') || isPublicReference(source, name) ? name : undefined
 }
 
 function resolveClassNameFromTypeText(
-  surface: DtsClassModelSurfaceDocument,
+  surface: RuntimeSource,
   typeText: unknown,
 ): string | undefined {
   if (typeof typeText !== 'string' || typeText.length === 0) return undefined
   const classNames = Object.keys(surface.models).sort((left, right) => right.length - left.length)
-  return classNames.find(className => containsTypeReference(typeText, className))
+  return classNames.find(className => containsTypeReference(typeText, className) && isPublicReference(surface, className))
 }

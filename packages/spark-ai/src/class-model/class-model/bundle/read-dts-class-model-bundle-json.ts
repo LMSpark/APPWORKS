@@ -54,6 +54,7 @@ import {
 } from './dts-bundle-json-primitives'
 import { parseMethodParameterMeta, readOptionalDtsTypeMeta } from './dts-bundle-type-meta-reader'
 import { hydrateModelSchemasFromJsonSchema } from '../schema/class-model-schema-projection'
+import { registerShardDeclarations } from '../declaration/dts-model-links'
 import { canRenderMethodSignatureFromTypeTree } from '../declaration/dts-type-meta-ops'
 import { renderMethodSignatureFromMeta } from '../signature-renderer'
 
@@ -187,6 +188,7 @@ export function readDtsFileProjectionDocument(value: unknown): DtsFileProjection
       jsonSchema === undefined ? model : { ...model, jsonSchema },
     )
   }
+  registerShardDeclarations(hydratedModels)
   return {
     schemaVersion: DTS_FILE_PROJECTION_VERSION,
     sourcePath,

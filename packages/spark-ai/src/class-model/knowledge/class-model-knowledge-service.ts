@@ -4,7 +4,7 @@
  * 边界：只做知识检索和文本投影，不执行工具、不修改模型实例，也不读取生成文件系统。
  * AI用途：LLM 需要按 kind/action/attribute 获取模型知识时，用本模块理解查询如何收敛到可见上下文。
  */
-import type { JsonSchema, JsonValue } from '@spark-appworks/spark-json-document'
+import type { JsonValue } from '@spark-appworks/spark-json-document'
 import type {
   AttributeMeta,
   DtsTypeDeclarationModel,
@@ -16,8 +16,7 @@ import type {
   ComponentClassModelLevel,
 } from '../class-model/types'
 import type { DtsClassModelSurfaceDocument } from '../class-model/dts-surface-types'
-import type { DtsTypeMeta } from '../class-model/types'
-import { resolveMethodReturnType, visitDtsTypeMeta } from '../class-model/declaration/dts-type-meta-ops'
+import { linkedDeclarations } from '../class-model/declaration/dts-model-links'
 import { jsonSchemaToTypeText } from '../class-model/schema/json-schema-to-type'
 import {
   listAttributeReachableKinds,
@@ -283,91 +282,18 @@ function listReachableSurfaceClassNames(
   surface: DtsClassModelSurfaceDocument,
   rootClassName: string,
 ): readonly string[] {
-  const visited = new Set<string>()
-  const queue = [rootClassName]
-  while (queue.length > 0) {
-    const className = queue.shift()
-    if (className === undefined || visited.has(className)) continue
-    const model = surface.models[className]
-    if (model === undefined) continue
-    visited.add(className)
-    for (const linked of listSurfaceLinkedClassNames(surface, model)) {
-      if (!visited.has(linked)) queue.push(linked)
-    }
+  const visited = new Set<DtsTypeDeclarationModel>()
+  const classNames = new Set(Object.keys(surface.models))
+  const reachable: string[] = []
+  const queue: Array<string | DtsTypeDeclarationModel> = [rootClassName]
+  for (const link of queue) {
+    const model = typeof link === 'string' ? surface.models[link] : link
+    if (!model || visited.has(model)) continue
+    visited.add(model)
+    if (surface.models[model.name] === model) reachable.push(model.name)
+    for (const next of linkedDeclarations(model, classNames, knowledgeDeclarationRelations(model))) queue.push(next)
   }
-  return [...visited]
-}
-
-function listSurfaceLinkedClassNames(surface: DtsClassModelSurfaceDocument, model: DtsTypeDeclarationModel): readonly string[] {
-  const linked = new Set<string>()
-  for (const relation of knowledgeDeclarationRelations(model)) {
-    collectTypeRefs(surface, linked, relation.targetName ?? relation.typeText)
-  }
-  const constructorMeta = declarationConstructor(model)
-  if (constructorMeta !== undefined) {
-    collectTypeRefs(surface, linked, constructorMeta.signatureText)
-    for (const parameter of constructorMeta.parameters ?? []) {
-      collectDtsTypeRefs(surface, linked, parameter.type)
-    }
-    if (constructorMeta.paramsSchema !== undefined) {
-      for (const schema of Object.values(constructorMeta.paramsSchema.properties ?? {})) {
-        collectSchemaTypeRefs(surface, linked, schema)
-      }
-    }
-  }
-  for (const attribute of declarationAttributes(model)) collectSchemaTypeRefs(surface, linked, attribute.schema ?? true)
-  for (const method of declarationMethods(model)) {
-    collectTypeRefs(surface, linked, method.signatureText)
-    for (const parameter of method.parameters ?? []) {
-      collectDtsTypeRefs(surface, linked, parameter.type)
-    }
-    collectDtsTypeRefs(surface, linked, resolveMethodReturnType(method))
-    collectSchemaTypeRefs(surface, linked, method.returnSchema)
-    if (method.paramsSchema !== undefined) {
-      for (const schema of Object.values(method.paramsSchema.properties ?? {})) {
-        collectSchemaTypeRefs(surface, linked, schema)
-      }
-    }
-  }
-  return [...linked]
-}
-
-function collectDtsTypeRefs(
-  surface: DtsClassModelSurfaceDocument,
-  linked: Set<string>,
-  typeMeta: DtsTypeMeta | undefined,
-): void {
-  visitDtsTypeMeta(typeMeta, (node) => {
-    if (node.type !== 'reference' || node.refersToTypeParameter === true) return
-    if (surface.models[node.name] !== undefined) {
-      linked.add(node.name)
-      return
-    }
-    collectTypeRefs(surface, linked, node.name)
-  })
-}
-
-function collectTypeRefs(surface: DtsClassModelSurfaceDocument, linked: Set<string>, text: string | undefined): void {
-  if (text === undefined) return
-  for (const className of Object.keys(surface.models)) {
-    const escaped = className.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    if (new RegExp(`\\b${escaped}\\b`, 'u').test(text)) linked.add(className)
-  }
-}
-
-function collectSchemaTypeRefs(
-  surface: DtsClassModelSurfaceDocument,
-  linked: Set<string>,
-  schema: JsonSchema | undefined,
-): void {
-  if (schema === undefined || schema === true || schema === false || typeof schema !== 'object') return
-  if (typeof schema.$ref === 'string') collectTypeRefs(surface, linked, schema.$ref)
-  if (typeof schema.title === 'string') collectTypeRefs(surface, linked, schema.title)
-  if (schema.items !== undefined) collectSchemaTypeRefs(surface, linked, schema.items)
-  for (const child of Object.values(schema.properties ?? {})) collectSchemaTypeRefs(surface, linked, child)
-  for (const child of schema.anyOf ?? []) collectSchemaTypeRefs(surface, linked, child)
-  for (const child of schema.oneOf ?? []) collectSchemaTypeRefs(surface, linked, child)
-  for (const child of schema.allOf ?? []) collectSchemaTypeRefs(surface, linked, child)
+  return reachable
 }
 
 function renderSurfaceClassModel(model: DtsTypeDeclarationModel): string {

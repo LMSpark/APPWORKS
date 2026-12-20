@@ -277,7 +277,7 @@ describe('readDtsClassModelBundleJson', () => {
     }
   })
 
-  it('keeps private declarations in shards without adding them to the global class index', () => {
+  it('keeps private declarations local before and after loading a shard or refreshing the index', async () => {
     const tempRoot = resolve(tmpdir(), `spark-dts-class-model-private-${String(process.pid)}-${String(Date.now())}`)
     try {
       const firstSourcePath = 'class-model-emit/packages/demo/src/first.d.ts'
@@ -305,6 +305,22 @@ describe('readDtsClassModelBundleJson', () => {
       expect(firstProjection.symbols).toEqual(['FirstApi'])
       expect(firstProjection.models['Props']).toBeDefined()
       expect(firstProjection.models['FirstApi']).toBeDefined()
+      const manifestUrl = pathToFileURL(result.manifestPath).href
+      const fetchJson = async (url: string): Promise<unknown> => JSON.parse(readFileSync(fileURLToPath(url), 'utf8'))
+      const loader = new DtsClassModelBundleLoader({manifestUrl, fetchJson})
+      await expect(loader.ensureClassName('Props')).rejects.toThrow('no className')
+      expect(await loader.ensureReachableClosure('FirstApi')).toEqual(['FirstApi'])
+      await expect(loader.ensureClassName('Props')).rejects.toThrow('no className')
+      await loader.reload()
+      await loader.ensureSourcePath(bundleSourcePath(secondSourcePath))
+      await expect(loader.ensureClassName('Props')).rejects.toThrow('no className')
+      const provider = createDtsBundleClassModelKnowledgeProvider({
+        dtsClassModelManifestUrl: manifestUrl, rootClassName: 'FirstApi', fetchJson,
+      })
+      await provider.init()
+      expect(await provider.modelGuide({kind: 'FirstApi'})).toContain('Props')
+      await expect(provider.modelGuide({kind: 'Props'})).rejects.toThrow('no className')
+      expect(await provider.query({includeMembers: false})).toHaveProperty('models', [expect.objectContaining({kind: 'FirstApi'})])
     } finally {
       rmSync(tempRoot, { recursive: true, force: true })
     }

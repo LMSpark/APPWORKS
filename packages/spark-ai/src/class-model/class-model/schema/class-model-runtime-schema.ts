@@ -6,6 +6,7 @@
  */
 import type {JsonSchema, JsonSchemaObject} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
+import {shardDeclarations} from '../declaration/dts-model-links'
 import type {DtsClassModelSurfaceDocument} from '../dts-surface-types'
 import {modelJsonSchemaRefPointer, parseModelJsonSchemaRef} from './model-json-schema-ref'
 
@@ -22,7 +23,7 @@ type ClassModelRuntimeSchemaScope = ReadonlyMap<string, ClassModelRuntimeSchemaD
 export class ClassModelRuntimeSchema {
   private definitions: Record<string, JsonSchema> = {}
   private scopeId = 0
-  private scopes = new WeakMap<JsonSchemaObject, ClassModelRuntimeSchemaScope>()
+  private scopes = new WeakMap<object, ClassModelRuntimeSchemaScope>()
 
   /** 绑定只读取当前loader已加载的声明，不触发文件或网络访问。 */
   public constructor(private readonly surface: DtsClassModelSurfaceDocument) {}
@@ -32,9 +33,25 @@ export class ClassModelRuntimeSchema {
     this.definitions = {}
     this.scopeId = 0
     this.scopes = new WeakMap()
-    const bound = this.visit(schema, new Map())
+    const bound = this.visit(schema, this.shardScope(schema))
     if (typeof bound === 'boolean') throw new Error('ClassModel parameters require an object schema')
     return Object.keys(this.definitions).length === 0 ? bound : {...bound, $defs: {...this.definitions}}
+  }
+
+  /** 分片根与嵌套 $defs 分别定域，同名内部类型不能借用另一文件的定义。 */
+  private shardScope(schema: JsonSchema): ClassModelRuntimeSchemaScope {
+    const models = typeof schema === 'object' ? shardDeclarations(schema) : undefined
+    if (!models) return new Map()
+    const cached = this.scopes.get(models)
+    if (cached) return cached
+    const local = new Map<string, ClassModelRuntimeSchemaDefinition>()
+    const owner = `shard${this.scopeId++}`
+    for (const [name, model] of Object.entries(models)) {
+      if (model.jsonSchema === undefined || this.surface.models[name] === model) continue
+      local.set(name, {key: `@${owner}/${name}`, schema: model.jsonSchema, scope: local})
+    }
+    this.scopes.set(models, local)
+    return local
   }
 
   private visit(schema: JsonSchema, parent: ClassModelRuntimeSchemaScope): JsonSchema {
@@ -85,7 +102,7 @@ export class ClassModelRuntimeSchema {
       const target = local?.schema ?? this.surface.models[name]?.jsonSchema
       if (target === undefined) throw new Error(`Missing ClassModel schema definition: ${ref}`)
       this.definitions[key] = true
-      this.definitions[key] = this.visit(target, local?.scope ?? new Map())
+      this.definitions[key] = this.visit(target, local?.scope ?? this.shardScope(target))
     }
     return modelJsonSchemaRefPointer(key)
   }

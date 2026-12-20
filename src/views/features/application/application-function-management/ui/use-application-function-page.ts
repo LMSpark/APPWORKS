@@ -151,17 +151,23 @@ export function useApplicationFunctionPage() {
   /** 同级/子级新增：当前选中节点（或其父节点）在原 DataView 中允许新增子行。 */
   const canAddSibling = computed(() => canCreateAt('sibling'))
   const canAddChild = computed(() => canCreateAt('child'))
+  /** 工作区本身不响应 Vue 更新。场景保存、撤销与原次核验都可能单独改变节点操作的可用性。 */
+  function blueprintSaveBlockReason(): string | undefined {
+    void state.scenarioDefinitionRevision.value
+    if (state.hasAnyFileDirty.value) return '请先在“页面工具”处理文件修改，再操作蓝图。'
+    return state.editor.hasPendingScenarioChanges ? '场景元数据有修改或提交待核验，请先在原编辑入口处理。' : undefined
+  }
   const canSaveChanges = computed(() => {
     void state.externalDataViewRevision.value
     const owner = treeContext.value?.owner
     return !!owner && !owner.isBusy && !state.blueprintSaving.value && !stageSaving.value && (owner.dirty || owner.hasUnconfirmedSave)
-      && !state.hasAnyFileDirty.value && !state.editor.hasPendingScenarioChanges
+      && !blueprintSaveBlockReason()
   })
   /** 名称单独保存：当前行编辑覆盖只含 FunName。 */
   const canSaveName = computed(() => {
     void state.externalDataViewRevision.value
     const owner = treeContext.value?.owner
-    if (!owner || owner.isBusy || state.blueprintSaving.value || stageSaving.value || !isSelectedNodeReady.value) return false
+    if (!owner || !canSaveChanges.value || !isSelectedNodeReady.value) return false
     const fields = editingFields(owner)
     return fields?.length === 1 && fields[0] === 'FunName'
   })
@@ -177,7 +183,7 @@ export function useApplicationFunctionPage() {
     void state.externalDataViewRevision.value
     const owner = treeContext.value?.owner
     return !!owner && owner.dirty && !owner.isBusy && !state.blueprintSaving.value && !owner.hasPendingBlueprintCommand
-      && !state.hasAnyFileDirty.value && !state.editor.hasPendingScenarioChanges
+      && !blueprintSaveBlockReason()
   })
 
   watch(treeContext, context => {
@@ -267,6 +273,7 @@ export function useApplicationFunctionPage() {
     selectedNodeId,
     active: computed(() => activeTab.value === 'prototype'),
     createUploader: context => imageUploaderFor(context.owner.dataSet),
+    blueprintSaveBlockReason,
     saveOwner: () => saveBlueprintChanges(),
     notifyChanged: () => state.notifyExternalDataViewChanged(),
     revision: state.externalDataViewRevision,
@@ -278,6 +285,13 @@ export function useApplicationFunctionPage() {
     resetInput,
     error,
     notice,
+  })
+
+  const blueprintSaveHint = computed(() => {
+    void state.externalDataViewRevision.value
+    const owner = treeContext.value?.owner
+    return owner && (owner.dirty || owner.hasUnconfirmedSave || prototype.selectedVersion.value)
+      ? blueprintSaveBlockReason() : undefined
   })
 
   const dataSpace = useApplicationFunctionDataSpace({
@@ -773,10 +787,8 @@ export function useApplicationFunctionPage() {
       error.value = prototype.uploadState.value.pending > 0 ? '图片正在上传，请稍后保存' : '请先处理原图片上传，再保存原型'
       return false
     }
-    if (state.hasAnyFileDirty.value || state.editor.hasPendingScenarioChanges) {
-      error.value = '请先处理工具文件或场景元数据的修改，蓝图保存只提交节点字段'
-      return false
-    }
+    // 未决修改由实时提示呈现，避免在草稿处理后继续显示旧的阻断原因。
+    if (blueprintSaveBlockReason()) return false
     state.blueprintSaving.value = true
     try {
       const row = context.owner.row
@@ -896,6 +908,7 @@ export function useApplicationFunctionPage() {
     canAddSibling,
     canAddChild,
     canSaveChanges,
+    blueprintSaveHint,
     canSaveName,
     stageLocked,
     stageSaving,

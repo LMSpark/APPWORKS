@@ -56,6 +56,8 @@ export type ApplicationFunctionPrototypeInput = Readonly<{
   active: Readonly<Ref<boolean>>
   /** 当前 DataSet 的富文本图片上传资源（同一 DataSet 复用）。 */
   createUploader: (context: BlueprintTreeContext) => Readonly<{upload: (file: File) => Promise<string>}>
+  /** 原型改写节点正文前核对工作区内须由其他入口先行处理的草稿。 */
+  blueprintSaveBlockReason: () => string | undefined
   /** 沿 owner 保存全部编辑覆盖；成功返回 true，失败已写入 error。 */
   saveOwner: () => Promise<boolean>
   /** 通知外部工作区当前编辑已变化。 */
@@ -163,7 +165,7 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
 
   const canApplyVersion = computed(() => {
     const selected = currentSelection()
-    if (uploadBlocked.value || !selected || versionBody(selected) === undefined) return false
+    if (uploadBlocked.value || !selected || versionBody(selected) === undefined || input.blueprintSaveBlockReason()) return false
     try {return selected.history.context.owner.canWrite('htmlDesc')} catch {return false}
   })
   const canDeleteVersion = computed(() => {
@@ -183,6 +185,7 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
     void input.revision.value
     const history = currentHistory()
     if (!history || versionBusy.value || versionCommitPending.value || uploadBlocked.value) return false
+    if (input.blueprintSaveBlockReason() && blueprintEditingFields(history.context.owner)?.includes('htmlDesc')) return false
     try {assertVersionSource(history); return true} catch {return false}
   })
 
@@ -191,7 +194,7 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
     const owner = input.context()?.owner
     if (!owner || owner.isBusy || !input.selectedNodeId.value) return false
     const fields = blueprintEditingFields(owner)
-    return fields?.length === 1 && fields[0] === 'htmlDesc'
+    return fields?.length === 1 && fields[0] === 'htmlDesc' && !input.blueprintSaveBlockReason()
   })
 
   function onImageUploadState(state: RichTextImageUploadState): void {
@@ -214,8 +217,14 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
     return !uploadBlocked.value
   }
 
+  function assertBlueprintSaveReady(): void {
+    const blocked = input.blueprintSaveBlockReason()
+    if (blocked) throw new Error(blocked)
+  }
+
   /** 把当前 htmlDesc 编辑值统一清洗后写回编辑覆盖；值未变化不写。 */
   function normalizeCurrentHtml(context: BlueprintTreeContext): string {
+    assertBlueprintSaveReady()
     const raw = readBlueprintCurrentText(context.owner, 'htmlDesc')
     const clean = sanitizeRichTextHtml(raw)
     if (clean !== raw) context.owner.update('htmlDesc', clean)
@@ -501,6 +510,7 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
     }
     versionBusy.value = true
     try {
+      assertBlueprintSaveReady()
       const {owner} = context
       const {view} = owner
       const row = view.currentRow
@@ -519,6 +529,7 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
           throw new Error('原版本或接收节点已变化')
         }
         if (uploadBlocked.value) throw new Error('请先处理原型图片上传')
+        assertBlueprintSaveReady()
         const edits = blueprintEditingFields(owner)
         if (!edits || edits.some(field => field !== 'htmlDesc') || view.getEditingRow(key)?.['htmlDesc'] !== html
           || !owner.canWrite('htmlDesc')) throw new Error('原型正文、其他编辑或写入权限已变化')

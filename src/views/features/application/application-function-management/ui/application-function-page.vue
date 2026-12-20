@@ -40,6 +40,7 @@ AI用途：从选中节点追踪设计目标，区分预览、人工决定与已
     <DisplayAlert v-if="error && (activeTab !== 'prototype' || error !== historyMessage)" :description="error" alert-type="error" />
     <DisplayAlert v-if="!state.projectPlanningDocumentImportDialogVisible.value && state.planningFeedback.value"
       :description="state.planningFeedback.value.text" :alert-type="state.planningFeedback.value.type" />
+    <DisplayAlert v-if="blueprintSaveHint" :description="blueprintSaveHint" alert-type="info" />
     <DisplayAlert v-if="notice" :description="notice" alert-type="success" />
     <DisplayAlert v-if="loading" description="正在读取当前应用蓝图…" alert-type="info" />
     <DisplayAlert v-if="aiGenerating" description="AI 正在生成，完成后先预览，确认后才写入" alert-type="info" />
@@ -314,6 +315,7 @@ AI用途：从选中节点追踪设计目标，区分预览、人工决定与已
     </RendererDialog>
 
     <RendererDialog v-if="versionDialogOpen" :model-value="true" title="保存为历史版本" width="480px" @update:model-value="cancelCreateVersion">
+      <DisplayAlert v-if="blueprintSaveHint && !canCreateVersion" :description="blueprintSaveHint" alert-type="info" />
       <RendererForm v-if="inputViewKey" :data-view-key="inputViewKey" :context-row-id="inputRowId" :auto-columns="false"
         :show-data-view-meta="false" :grid-columns="1">
         <FieldTextarea
@@ -326,7 +328,7 @@ AI用途：从选中节点追踪设计目标，区分预览、人工决定与已
       </RendererForm>
       <template #footer>
         <RendererButton label="取消" @click="cancelCreateVersion" />
-        <RendererButton label="保存" button-type="primary" :loading="versionBusy" @click="confirmCreateVersion" />
+        <RendererButton label="保存" button-type="primary" :disabled="!canCreateVersion" :loading="versionBusy" @click="confirmCreateVersion" />
       </template>
     </RendererDialog>
 
@@ -385,6 +387,7 @@ const {
   canAddSibling,
   canAddChild,
   canSaveChanges,
+  blueprintSaveHint,
   canSaveName,
   stageLocked,
   canCancelChanges,

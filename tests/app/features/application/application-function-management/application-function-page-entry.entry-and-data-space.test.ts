@@ -2,6 +2,8 @@ import {flushPromises} from '@vue/test-utils'
 import {describe, expect, it, vi} from 'vitest'
 import type {DataSet} from '@spark-appworks/spark-data'
 import {FieldText} from '@spark-appworks/spark-component'
+import {prepareScenarioDefinitionSave, ProjectWorkspace, ScenarioDefinitionDocument} from '@spark-appworks/spark-project-model'
+import {createRuntimeMock, fixtureText} from '../../../dev/use-dev-state-page-data-history.fixtures'
 import {BLUEPRINT_DATA_SPACE_CATALOG_KEY} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
 import {installFunctionPageLifecycle, TARGET, setup} from './application-function-page-entry.fixtures'
@@ -296,6 +298,151 @@ describe('application function page entry', () => {
     expect(state.openEditingProject).not.toHaveBeenCalled()
     expect(lateDataSet?.destroyed).toBe(true)
     expect(page.treeContext.value).toBeUndefined()
+  })
+
+  it.each(['先编辑节点', '先编辑场景'])('场景草稿原位处理后恢复原节点的保存与取消入口（%s）', async order => {
+    fixtureState.patchRows = rows => {rows[0]!['conid'] = 'scene'}
+    const {state, page, wrapper, view, rows, save} = await setup({nodeId: 'NODE-1'})
+    const runtime = await createRuntimeMock(() => vi.importActual('@/platform-adapters/data-space/runtime'))
+    let source = fixtureText(10)
+    const workspace = new ProjectWorkspace({projectId: TARGET, blueprint: {},
+      scenarioViews: {readScope: () => TARGET, readText: async () => source, writeText: async (_id, text) => {source = text}},
+      scenarioDefinitions: runtime.loadLowcodeScenarioDefinitions})
+    state.editor = workspace
+    const scenarioId = state.persistedDataSpaceId.value
+    const document = await ScenarioDefinitionDocument.open(await workspace.loadScenarioDefinitions({scenarioId}), scenarioId)
+    const name = wrapper.findAllComponents(FieldText).find(field => field.props('dataField') === 'FunName' && field.find('input').exists())
+    if (!name) throw Error('缺少导航名称字段')
+    const controls = () => [page.canSaveChanges.value, page.canCancelChanges.value, page.canSaveName.value]
+    const editNode = async () => {
+      await name.get('input').setValue('待确认的名称')
+      await flushPromises()
+    }
+    try {
+      if (order === '先编辑节点') {
+        await editNode()
+        expect(controls()).toEqual([true, true, true])
+      }
+      await document.setText(fixtureText(30))
+      state.scenarioDefinitionRevision.value++
+      if (order === '先编辑场景') await editNode()
+      await flushPromises()
+      expect(workspace.hasPendingScenarioChanges).toBe(true)
+      expect(controls()).toEqual([false, false, false])
+      expect(wrapper.text()).toContain('场景元数据有修改或提交待核验')
+      expect(wrapper.text()).not.toContain('保存蓝图修改')
+      expect(wrapper.text()).not.toContain('取消修改')
+      expect(await page.saveBlueprintChanges()).toBe(false)
+      expect(save).not.toHaveBeenCalled()
+      expect(view.getEditingPatch('NODE-1')).toEqual({FunName: '待确认的名称'})
+      page.cancelBlueprintChanges()
+      expect(view.getEditingPatch('NODE-1')).toEqual({FunName: '待确认的名称'})
+      if (order === '先编辑节点') expect(await document.undo()).toBe(true)
+      else {
+        const submit = prepareScenarioDefinitionSave({dataSet: document.dataSet, scenarioId, views: document.viewSelectors})
+        expect(await submit()).toMatchObject({state: 'confirmed'})
+        expect(JSON.parse(source)).toEqual(JSON.parse(fixtureText(30)))
+      }
+      state.scenarioDefinitionRevision.value++
+      await flushPromises()
+      expect(workspace.hasPendingScenarioChanges).toBe(false)
+      expect(controls()).toEqual([true, true, true])
+      expect(page.blueprintSaveHint.value).toBeUndefined()
+      expect(wrapper.text()).not.toContain('场景元数据有修改或提交待核验')
+      expect(wrapper.text()).toContain('保存蓝图修改')
+      expect(wrapper.text()).toContain('取消修改')
+      if (order === '先编辑节点') {
+        page.cancelBlueprintChanges()
+        expect(view.hasEditingChanges('NODE-1')).toBe(false)
+        expect(save).not.toHaveBeenCalled()
+      } else {
+        await page.saveNodeName()
+        expect(save).toHaveBeenCalledOnce()
+        expect(rows[0]).toMatchObject({FunName: '待确认的名称', conid: scenarioId})
+        expect(view.currentRow?.['FunName']).toBe('待确认的名称')
+      }
+    } finally {
+      document.dispose()
+      workspace.dispose()
+    }
+  })
+
+  it.each(['场景草稿', '工具文件', '应用期间新改场景'])('原型不能在蓝图保存受阻时先替换或清洗正文（%s）', async reason => {
+    const {state, page, owner, view, rows, save, versionSave, wrapper} = await setup({nodeId: 'NODE-1', blueprintTab: 'prototype'})
+    await flushPromises()
+    const prototype = page.prototype
+    await wrapper.get('.renderer-list-item-shell').trigger('click')
+    const block = (value: boolean) => {
+      if (reason === '工具文件') state.hasAnyFileDirty.value = value
+      else {
+        state.editor.hasPendingScenarioChanges = value
+        state.scenarioDefinitionRevision.value++
+      }
+    }
+    expect(prototype.canApplyVersion.value).toBe(true)
+    if (reason === '应用期间新改场景') {
+      const update = owner.update.bind(owner)
+      vi.spyOn(owner, 'update').mockImplementationOnce((field, value) => {
+        update(field, value)
+        block(true)
+      })
+    } else block(true)
+    await prototype.applySelectedVersion()
+    expect(save).not.toHaveBeenCalled()
+    expect(view.getEditingPatch('NODE-1')).toBeUndefined()
+    expect(prototype.canApplyVersion.value).toBe(false)
+    expect(prototype.canPreviewVersion.value).toBe(true)
+    expect(page.error.value).toContain(reason === '工具文件' ? '文件修改' : '场景')
+    block(false)
+    expect(prototype.canApplyVersion.value).toBe(true)
+    await prototype.applySelectedVersion()
+    expect(save).toHaveBeenCalledOnce()
+    expect(rows[0]?.['htmlDesc']).toContain('v1')
+    save.mockClear()
+    block(true)
+    const draft = '<p>人工草稿<script>demo()</script></p>'
+    view.updateEditingValue('NODE-1', 'htmlDesc', draft)
+    state.notifyExternalDataViewChanged()
+    expect(prototype.canSavePrototype.value).toBe(false)
+    expect(prototype.canCreateVersion.value).toBe(false)
+    expect(await prototype.savePrototype()).toBe(false)
+    expect(view.getEditingRow('NODE-1')?.['htmlDesc']).toBe(draft)
+    expect(save).not.toHaveBeenCalled()
+    expect(versionSave).not.toHaveBeenCalled()
+    block(false)
+    expect(prototype.canSavePrototype.value).toBe(true)
+    expect(await prototype.savePrototype()).toBe(true)
+    expect(save).toHaveBeenCalledOnce()
+    expect(rows[0]?.['htmlDesc']).toContain('人工草稿')
+    expect(rows[0]?.['htmlDesc']).not.toContain('script')
+  })
+
+  it('原型弹窗打开后有场景修改时保留人工正文，处理后再保存版本', async () => {
+    const {state, page, view, save, versionSave, versionRows} = await setup({nodeId: 'NODE-1', blueprintTab: 'prototype'})
+    await flushPromises()
+    const draft = '<p>已核正文<script>demo()</script></p>'
+    view.updateEditingValue('NODE-1', 'htmlDesc', draft)
+    state.notifyExternalDataViewChanged()
+    page.prototype.beginCreateVersion()
+    expect(page.prototype.versionDialogOpen.value).toBe(true)
+    const input = state.blueprintPageRuntime.value.resolveView(page.inputViewKey.value)
+    input?.updateEditingValue(page.inputRowId, 'versionDescription', '原版描述')
+    page.touchInput()
+    state.editor.hasPendingScenarioChanges = true
+    state.scenarioDefinitionRevision.value++
+    await page.prototype.confirmCreateVersion()
+    expect(page.error.value).toContain('场景')
+    expect(page.prototype.versionDialogOpen.value).toBe(true)
+    expect(view.getEditingRow('NODE-1')?.['htmlDesc']).toBe(draft)
+    expect(save).not.toHaveBeenCalled()
+    expect(versionSave).not.toHaveBeenCalled()
+    state.editor.hasPendingScenarioChanges = false
+    state.scenarioDefinitionRevision.value++
+    await page.prototype.confirmCreateVersion()
+    expect(page.error.value).toBe('')
+    expect(save).toHaveBeenCalledOnce()
+    expect(versionSave).toHaveBeenCalledOnce()
+    expect(versionRows.at(-1)).toMatchObject({prowid: 'NODE-1', desc: '<p>已核正文</p>'})
   })
 
   it('binds real fields to the owner runtime and only persists an explicit save; cancel restores the query baseline', async () => {

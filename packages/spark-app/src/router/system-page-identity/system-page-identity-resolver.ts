@@ -9,6 +9,7 @@ import { shallowRef, type Ref } from 'vue'
 import {
   parseQuery,
   type LocationQuery,
+  type RouteLocationNormalized,
   type RouteLocationNormalizedLoaded,
   type Router,
 } from 'vue-router'
@@ -163,12 +164,26 @@ export class SystemPageIdentityResolver {
   #revision = shallowRef(0)
   #pool = new SystemPageIdentityPool()
   #locked = false
+  // 入口表可先就绪。原系统页只显示切换提示，直至路由确认、取消或失败。
+  #switching = false
+  #pendingOrigin: RouteLocationNormalized['redirectedFrom']
   #isProtectedNavigationCurrent: (scope: SystemPageIdentityScope) => boolean = () => true
   #router: Router
 
   /** 绑定路由器并注册导航确认前的身份解析，在执行范围切换期间阻止旧归属继续生效。 */
   private constructor(router: Router) {
     this.#router = router
+    // 守卫重定向沿用同一来源。旧导航迟到的终态不得结束后一次切换。
+    router.beforeEach(to => { this.#pendingOrigin = to.redirectedFrom ?? to })
+    const settle = (to: RouteLocationNormalized): void => {
+      if (this.#pendingOrigin !== (to.redirectedFrom ?? to)) return
+      this.#pendingOrigin = undefined
+      if (!this.#switching) return
+      this.#switching = false
+      this.#revision.value++
+    }
+    router.afterEach(settle)
+    router.onError((_error, to) => settle(to))
     router.beforeResolve((to) => {
       if (to.meta['systemPageIdentityHost'] !== true) return
       if (this.#locked) {
@@ -211,6 +226,7 @@ export class SystemPageIdentityResolver {
     const previousOwners = this.#owners
     this.#owners = owners
     this.#locked = false
+    if (!this.#pendingOrigin) this.#switching = false
     this.#pool.reconcile(owners)
     const current = this.#router.currentRoute.value
     if (current.meta['systemPageIdentityHost'] === true) {
@@ -237,8 +253,8 @@ export class SystemPageIdentityResolver {
   /** 反映页面身份登记或实例变化的修订值。 */
   get revision(): Readonly<Ref<number>> { return this.#revision }
 
-  /** 应用范围切换中：旧页面已释放、新页面身份尚未提交；随 revision 变化。 */
-  get switching(): boolean { return this.#locked }
+  /** 旧页面已释放，仍在等待入口登记或本次导航提交。只用于过渡提示，不授予页面访问权。 */
+  get switching(): boolean { return this.#switching }
 
   /** 按匹配路由解析系统页面实例。 */
   getInstance(route: RouteLocationNormalizedLoaded): SystemPageInstance | undefined {
@@ -278,6 +294,7 @@ export class SystemPageIdentityResolver {
   /** 释放当前解析器管理的系统页面。 */
   resetInstances(): void {
     this.#locked = true
+    this.#switching = true
     this.#pool.reset()
     const current = this.#router.currentRoute.value
     if (current.meta['systemPageIdentityHost'] === true) {

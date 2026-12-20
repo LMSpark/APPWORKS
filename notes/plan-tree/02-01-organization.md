@@ -69,9 +69,9 @@
 
 2026-12-15 第 562 批（02-01-01，本地）。[企业配置弹窗](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog.vue#L163)按实际修改字段校验登录策略和企业 JSON 配置。[字段隔离](../../tests/runtime/application/enterprise-regist-manager/enterprise-config-fields.test.ts#L5)核隐藏登录策略时单改用户注册审核、隐藏配置时单改登录策略，分别只写和回读目标字段。直接清空策略或提交错误长度范围均零写入。仅证明现有管理入口，内部办理资格、策略服务实际执行和新旧会话效果待正式验收。
 
-2026-12-15 第 539 批（02-01-01，本地联验）。[企业配置至实际路由](../../tests/runtime/auth-nav/navigation/enterprise-default-commit.ts#L39)使用登记的 tenantEnterprise 视图配置、DataSpaceRuntimeApi、登录落点及路由守卫。初读、选应用前、装配后均按同一企业主键查询，不带 X-AppId。稳定时仅挂载一次，改绑、清空、字段隐藏或原企业记录消失均释放实例并回目录，不借同简称另一企业配置，无保存。目录装配、可见应用及服务响应使用夹具，未验实服。
+2026-12-15 第 539 批（02-01-01，本地联验）。[企业配置至实际路由](../../tests/runtime/auth-nav/navigation/enterprise-default-commit.ts#L67)使用登记的 tenantEnterprise 视图配置、DataSpaceRuntimeApi、登录落点及路由守卫。初读、选应用前、装配后均按同一企业主键查询，不带 X-AppId。稳定时仅挂载一次，改绑、清空、字段隐藏或原企业记录消失均释放实例并回目录，不借同简称另一企业配置，无保存。目录装配、可见应用及服务响应使用夹具，未验实服。
 
-2026-12-15 第 538 批（02-01-01，本地）。[登录自动入口提交前](../../src/services/project/navigation/project-navigation-guard.ts#L433)用原企业目录视图再查默认应用，返回后核路由、应用和原页面实例。[首页装配中改绑、清空或失去读取权限](../../tests/runtime/auth-nav/navigation/enterprise-default-commit.ts#L109)均释放未挂载实例并返回应用目录。[手动导航](../../tests/runtime/auth-nav/navigation/enterprise-default-commit.ts#L136)优先于自动入口迟到的成功或失败。已打开的页面不因此跳转。配置读取和路由装配分段使用夹具，未验实服。
+2026-12-15 第 538 批（02-01-01，本地）。[登录自动入口提交前](../../src/services/project/navigation/project-navigation-guard.ts#L433)用原企业目录视图再查默认应用，返回后核路由、应用和原页面实例。[首页装配中改绑、清空或失去读取权限](../../tests/runtime/auth-nav/navigation/enterprise-default-commit.ts#L137)均释放未挂载实例并返回应用目录。[手动导航](../../tests/runtime/auth-nav/navigation/enterprise-default-commit.ts#L164)优先于自动入口迟到的成功或失败。已打开的页面不因此跳转。配置读取和路由装配分段使用夹具，未验实服。
 
 2026-12-14 第 357 批（02-01-01，本地验证）。[已开应用管理页手动刷新](../../src/views/features/application/application-manager/ui/application-manager-page.vue#L302)保留列表分页，同时用新的企业配置视图重取默认项目和写权限。[改绑、收回写权限和清空](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L1337)均不派发保存。[待核验时禁用刷新](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L572)，保留原实例和核验动作。已开业务页不因登录默认项变化自动跳转。实服跨会话效果另验。
 

@@ -60,7 +60,7 @@
 
 2026-12-15 第 463 批（本地）。[配置路由进入原生页](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L1079)保留本次 0 和 false，拒绝缺失、改写、同值或异值重复的固定参数及重复身份标记。[主场景准入](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L961)将模块加载移至用例外。仅验路由和实例，组件动作与实服另核。
 
-2026-12-15 第 462 批（本地）。[页面身份解析](../../packages/spark-app/src/router/system-page-identity/system-page-identity-resolver.ts#L221)刷新和读取旧路由时重新匹配全部同路径候选。新增入口导致并列或改选时要求重新选择，显式指定原入口且参数有效或新增入口不匹配时仍可用。[四项复验](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L1046)覆盖当前节点和旧快照。
+2026-12-15 第 462 批（本地）。[页面身份解析](../../packages/spark-app/src/router/system-page-identity/system-page-identity-resolver.ts#L237)刷新和读取旧路由时重新匹配全部同路径候选。新增入口导致并列或改选时要求重新选择，显式指定原入口且参数有效或新增入口不匹配时仍可用。[四项复验](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L1046)覆盖当前节点和旧快照。
 
 2026-12-15 第 461 批（本地）。[企业流程办理入口](../../src/views/features/workflow/flow-runtime/run-page/ui/flow-run-page.vue#L52)在创建工具时固定路由快照，路径参数和查询参数独立复制。待核期间保留原实例，地址变化不得把新记录的参数交给原配置渲染器。[切换受阻反例](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L342)固定原办理记录、原核验入口及禁止新操作。此项覆盖原生宿主嵌入配置工具，跨页工单仍须另验。
 

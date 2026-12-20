@@ -36,6 +36,8 @@
 | [01-01-03-02-03](#01-01-03-02-03) 核验直达 | 有导航守卫和配置首页准备路径。[project-navigation-guard.ts 270](../../src/services/project/navigation/project-navigation-guard.ts#L270)、[page-runtime-pool.ts 349](../../packages/spark-app/src/router/page-runtime-pool.ts#L349) | 核定合同 | 菜单与收藏核当前节点。非导航弹窗和嵌入缺发起入口与正式引用的适用结果 | 服务合同包定义引用适用条件，平台适配读取正式结果，宿主注入应用壳后交页面独立装配。分验四种入口 |
 | [01-01-03-02-04](#01-01-03-02-04) 刷新与退出 | 守卫捕获认证有效性，运行池可销毁旧实例。[project-navigation-guard.ts 270](../../src/services/project/navigation/project-navigation-guard.ts#L270)、[page-runtime-pool.ts 854](../../packages/spark-app/src/router/page-runtime-pool.ts#L854) | 验证复用 | 退出、切企与旧授权迟到需要同组复测 | 切换主体后再返回旧结果，检查旧菜单、路由和实例均未重现 |
 
+2026-12-21 [第 1253 批](../data-space-retirement-ledger.md#appworks-system-page-switch-1253)（01-01-03-02-04，本地已验）。[系统页解析器](../../packages/spark-app/src/router/system-page-identity/system-page-identity-resolver.ts#L177)在旧页释放时开始显示切换提示，新入口登记后仍等本次路由确认。遇[迟到取消](../../packages/spark-app/src/tests/router/system-page-switch.test.ts#L61)保留新导航提示，终止后不恢复旧实例。[企业落点](../../tests/runtime/auth-nav/navigation/enterprise-default-commit.ts#L39)在末次核对完成后才挂载。Edge 从本人应用目录进入获准节点，出现 1 次切换提示，未出现身份错误。企业正式默认应用仍待有效样本。
+
 2026-12-20 [第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)（01-01-03-02-04）。系统页池与 29 处原生页面按相同合同截取路由值。重复查询参数和空值保留，参数数组彼此隔离。入口核验、路由记录和租户范围仍由应用壳与宿主处理。
 
 ## 验收标准

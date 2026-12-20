@@ -36,6 +36,34 @@ type OpenLogin = (assembled: (data: DataSet) => void) => Promise<{
 
 /** 复用正式路由守卫与首页准备流程，检查自动落点提交前的最后一次企业配置读取。 */
 export function registerDefaultCommitCases(open: OpenLogin, currentApplication: () => string | null | undefined, startSession: () => LowcodeApi) {
+  it('keeps the retired catalog neutral until the default application has passed its final configuration check', async () => {
+    const {router, dynamic, mountedRuntime} = await open(() => {})
+    await router.push('/apps/homepage/app-list')
+    const wrapper = mount(RouterView, {global:{plugins:[router]}})
+    let release = () => {}
+    const hold = new Promise<void>(resolve => {release = resolve})
+    const verify = vi.fn().mockResolvedValueOnce(undefined).mockImplementationOnce(() => hold)
+    const opening = replaceEnterpriseDefaultApplication(router,'APP-B',verify)
+    try {
+      await vi.waitFor(() => expect(verify).toHaveBeenCalledTimes(2))
+      expect(router.currentRoute.value.path).toBe('/apps/homepage/app-list')
+      expect(router.currentRoute.value.meta['nodeId']).toBeUndefined()
+      expect(mountedRuntime).not.toHaveBeenCalled()
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+      expect(wrapper.get('[role="status"]').text()).toContain('正在切换应用')
+      release()
+      await opening
+      expect(router.currentRoute.value.path).toBe('/apps/APP-B/__page/FIRST')
+      expect(mountedRuntime).toHaveBeenCalledOnce()
+      expect(wrapper.find('.system-page-identity-switching').exists()).toBe(false)
+    } finally {
+      release()
+      await opening
+      wrapper.unmount()
+      dynamic.disposePageRuntimes()
+    }
+  })
+
   it.each(['stable','rebound','cleared','hidden','removed'])('reads the original enterprise catalog through page commit: %s', async mode => {
     const backend = new ApiBackend()
     const model = registration.tables.Base_Enterprise_Info

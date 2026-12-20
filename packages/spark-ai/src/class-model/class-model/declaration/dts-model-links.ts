@@ -6,7 +6,7 @@
  */
 import type {JsonSchema} from '@spark-appworks/spark-json-document'
 import type {DtsTypeDeclarationModel, DtsTypeMeta, ClassModelDeclarationRelation} from '../types'
-import {parseModelJsonSchemaRef} from '../schema/model-json-schema-ref'
+import {modelJsonSchemaRefForBundleFile, parseModelJsonSchemaRef} from '../schema/model-json-schema-ref'
 import {resolveMethodReturnType, visitDtsTypeMeta} from './dts-type-meta-ops'
 import {
   containsTypeReference,
@@ -18,6 +18,38 @@ import {
 /** 已还原的单个分片内可被同文件引用的全部声明。 */
 type Declarations = Readonly<Record<string, DtsTypeDeclarationModel>>
 const shardOwners = new WeakMap<object, Declarations>()
+
+/** 按文件保留已核验的限定引用，键包含原相对路径及定义名。 */
+type ShardReferences = Readonly<{
+  /** 引用所在文件在同版清单中的相对路径。 */
+  file: string
+  /** 只登记从此文件实际到达的声明，不向公开目录增加名称。 */
+  targets: Map<string, DtsTypeDeclarationModel>
+}>
+const verifiedFiles = new WeakMap<Declarations, ShardReferences>()
+
+/** 仅在分片身份和内容都通过清单核对后启用跨文件定位。 */
+export function registerVerifiedFile(models: Declarations, file: string): void {
+  verifiedFiles.set(models, {file, targets: new Map()})
+}
+
+/** 读取原声明表的引用关系，独立构造的模型沿用其 surface。 */
+export function shardReferences(models: Declarations | undefined): ShardReferences | undefined {
+  return models && verifiedFiles.get(models)
+}
+
+/** 公开模型即使已单独装入 surface，也须与引用指定的文件一致。 */
+export function resolveQualifiedDeclaration(
+  source: ShardReferences | undefined,
+  ref: string,
+  candidate: DtsTypeDeclarationModel | undefined,
+): DtsTypeDeclarationModel | undefined {
+  if (!source) return candidate
+  const target = source.targets.get(ref)
+  if (target || !candidate) return target
+  const file = shardReferences(shardDeclarations(candidate))
+  return file && modelJsonSchemaRefForBundleFile(source.file, file.file, candidate.name) === ref ? candidate : undefined
+}
 
 /** 只关联还原后的声明和可单独消费的 schema。旧分片随其最后一个消费者释放。 */
 export function registerShardDeclarations(models: Declarations): void {
@@ -49,7 +81,7 @@ type SchemaSource = Readonly<{
   local: Declarations | undefined
 }>
 
-/** 同文件引用直接指向声明对象，跨文件引用交给当前清单按名称装载。 */
+/** 同文件引用交付原对象，尚未装载的跨文件引用保留完整的相对指针。 */
 export function linkedDeclarations(
   model: DtsTypeDeclarationModel,
   classNames: ReadonlySet<string>,
@@ -133,7 +165,11 @@ function collectFromSchema(
   if (typeof schema.$ref === 'string') {
     const name = parseModelJsonSchemaRef(schema.$ref)
     if (name && schema.$ref.startsWith('#')) addReference(source, linked, name)
-    else if (name && source.classNames.has(name)) linked.add(name)
+    else if (name) {
+      const file = shardReferences(source.local)
+      if (file) linked.add(file.targets.get(schema.$ref) ?? schema.$ref)
+      else if (source.classNames.has(name)) linked.add(name)
+    }
   }
   if (typeof schema.title === 'string') collectFromTypeText(source, linked, schema.title)
   if (schema.items !== undefined) collectFromSchema(source, linked, schema.items)

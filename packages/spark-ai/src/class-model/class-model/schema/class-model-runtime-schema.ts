@@ -6,7 +6,7 @@
  */
 import type {JsonSchema, JsonSchemaObject} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {shardDeclarations} from '../declaration/dts-model-links'
+import {resolveQualifiedDeclaration, shardDeclarations, shardReferences} from '../declaration/dts-model-links'
 import type {DtsClassModelSurfaceDocument} from '../dts-surface-types'
 import {modelJsonSchemaRefPointer, parseModelJsonSchemaRef} from './model-json-schema-ref'
 
@@ -17,7 +17,12 @@ type ClassModelRuntimeSchemaDefinition = Readonly<{
   scope: ClassModelRuntimeSchemaScope
 }>
 /** 局部名称保留声明时的作用域，不随引用位置的同名定义改变。 */
-type ClassModelRuntimeSchemaScope = ReadonlyMap<string, ClassModelRuntimeSchemaDefinition>
+type ClassModelRuntimeSchemaScope = Readonly<{
+  /** 局部 $defs 优先于本文件内的同名声明。 */
+  definitions: ReadonlyMap<string, ClassModelRuntimeSchemaDefinition>
+  /** 当前分片的限定指针不受局部 $defs 遮蔽。 */
+  source: ReturnType<typeof shardReferences>
+}>
 
 /** 为单个参数schema收集可达定义，生成不依赖原shard相对路径的校验资源。 */
 export class ClassModelRuntimeSchema {
@@ -41,17 +46,18 @@ export class ClassModelRuntimeSchema {
   /** 分片根与嵌套 $defs 分别定域，同名内部类型不能借用另一文件的定义。 */
   private shardScope(schema: JsonSchema): ClassModelRuntimeSchemaScope {
     const models = typeof schema === 'object' ? shardDeclarations(schema) : undefined
-    if (!models) return new Map()
+    if (!models) return {definitions: new Map(), source: undefined}
     const cached = this.scopes.get(models)
     if (cached) return cached
     const local = new Map<string, ClassModelRuntimeSchemaDefinition>()
+    const scope = {definitions: local, source: shardReferences(models)}
     const owner = `shard${this.scopeId++}`
     for (const [name, model] of Object.entries(models)) {
       if (model.jsonSchema === undefined || this.surface.models[name] === model) continue
-      local.set(name, {key: `@${owner}/${name}`, schema: model.jsonSchema, scope: local})
+      local.set(name, {key: `@${owner}/${name}`, schema: model.jsonSchema, scope})
     }
-    this.scopes.set(models, local)
-    return local
+    this.scopes.set(models, scope)
+    return scope
   }
 
   private visit(schema: JsonSchema, parent: ClassModelRuntimeSchemaScope): JsonSchema {
@@ -61,13 +67,13 @@ export class ClassModelRuntimeSchema {
       const cached = this.scopes.get(schema)
       if (cached !== undefined) scope = cached
       else {
-        const local = new Map(parent)
+        const local = new Map(parent.definitions)
+        scope = {definitions: local, source: parent.source}
         const owner = `local${this.scopeId++}`
         for (const [name, definition] of Object.entries(schema['$defs'])) {
           if (!isSchema(definition)) throw new Error(`Invalid ClassModel schema definition: ${name}`)
-          local.set(name, {key: `@${owner}/${name}`, schema: definition, scope: local})
+          local.set(name, {key: `@${owner}/${name}`, schema: definition, scope})
         }
-        scope = local
         this.scopes.set(schema, scope)
       }
     }
@@ -96,7 +102,14 @@ export class ClassModelRuntimeSchema {
   private reference(ref: string, scope: ClassModelRuntimeSchemaScope): string {
     const name = parseModelJsonSchemaRef(ref)
     if (name === undefined) throw new Error(`Unsupported ClassModel schema reference: ${ref}`)
-    const local = ref.startsWith('#') ? scope.get(name) : undefined
+    let local = scope.definitions.get(name)
+    if (!ref.startsWith('#')) {
+      const candidate = this.surface.models[name]
+      const target = resolveQualifiedDeclaration(scope.source, ref, candidate)
+      if (target?.jsonSchema === undefined) throw new Error(`Missing ClassModel schema definition: ${ref}`)
+      local = target === candidate ? undefined : this.shardScope(target.jsonSchema).definitions.get(name)
+      if (target !== candidate && !local) throw new Error(`Missing ClassModel schema definition: ${ref}`)
+    }
     const key = local?.key ?? name
     if (!Object.hasOwn(this.definitions, key)) {
       const target = local?.schema ?? this.surface.models[name]?.jsonSchema

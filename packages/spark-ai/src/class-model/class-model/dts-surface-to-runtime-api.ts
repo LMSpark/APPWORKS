@@ -12,7 +12,7 @@ import type {
   AiRuntimeApiMetadataJson,
 } from '../metadata'
 import { resolveMethodReturnType } from './declaration/dts-type-meta-ops'
-import { shardDeclarations } from './declaration/dts-model-links'
+import { resolveQualifiedDeclaration, shardDeclarations, shardReferences } from './declaration/dts-model-links'
 import { parseModelJsonSchemaRef } from './schema/model-json-schema-ref'
 import { indexMethodSchemas } from './schema/class-model-json-schema-def-keys'
 import { ClassModelRuntimeSchema } from './schema/class-model-runtime-schema'
@@ -303,7 +303,9 @@ function isPublicReference(source: RuntimeSource, name: string): boolean {
 function resolveClassNameFromSchemaRef(source: RuntimeSource, ref: string): string | undefined {
   const name = parseModelJsonSchemaRef(ref)
   if (!name || !Object.hasOwn(source.models, name)) return undefined
-  return !ref.startsWith('#') || isPublicReference(source, name) ? name : undefined
+  if (ref.startsWith('#')) return isPublicReference(source, name) ? name : undefined
+  const file = shardReferences(source.local)
+  return resolveQualifiedDeclaration(file, ref, source.models[name]) === source.models[name] ? name : undefined
 }
 
 function resolveClassNameFromTypeText(

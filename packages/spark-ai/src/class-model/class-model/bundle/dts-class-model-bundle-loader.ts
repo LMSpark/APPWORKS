@@ -5,7 +5,8 @@
  * AI用途：排查模型查找、分片摘要或递归引用加载失败。
  */
 import type { DtsTypeDeclarationModel, ComponentClassModelLayer, ComponentClassModelLevel } from '../types'
-import { linkedDeclarations } from '../declaration/dts-model-links'
+import { linkedDeclarations, registerVerifiedFile, shardDeclarations, shardReferences } from '../declaration/dts-model-links'
+import { modelJsonSchemaRefForBundleFile, parseModelJsonSchemaRef } from '../schema/model-json-schema-ref'
 import type {
   DtsClassModelBundleComponentEntry,
   DtsClassModelBundleManifest,
@@ -132,6 +133,7 @@ public async ensureSourcePath(sourcePath: string): Promise<DtsFileProjectionDocu
     await this.verifyShard(raw, entry.sha256, sourcePath)
     this.assertCurrent(generation)
     verifyComponentProfiles(manifest, projection)
+    registerVerifiedFile(projection.models, entry.file)
     this.loadedFilePaths.add(sourcePath)
     for (const className of projection.symbols) {
       const owner = manifest.classIndex[className]
@@ -157,9 +159,44 @@ public async ensureSourcePath(sourcePath: string): Promise<DtsFileProjectionDocu
       if (visited.has(model)) continue
       visited.add(model)
       if (this.loadedModels.get(model.name) === model) reachable.push(model.name)
-      for (const next of linkedDeclarations(model, classNames)) queue.push(next)
+      for (const next of linkedDeclarations(model, classNames)) {
+        if (typeof next !== 'string' || parseModelJsonSchemaRef(next) === undefined) {
+          queue.push(next)
+          continue
+        }
+        const target = await this.resolveShardReference(model, next, manifest)
+        this.assertCurrent(generation)
+        queue.push(target)
+      }
     }
     return reachable
+  }
+
+  /** 显式指针只能到达清单中匹配相对路径的分片。未导出的声明只用于解析该处引用。 */
+  private async resolveShardReference(
+    model: DtsTypeDeclarationModel,
+    ref: string,
+    manifest: DtsClassModelBundleManifest,
+  ): Promise<DtsTypeDeclarationModel> {
+    const source = shardReferences(shardDeclarations(model))
+    const name = parseModelJsonSchemaRef(ref)
+    if (!source || !name) throw new Error(`Invalid ClassModel schema reference: ${ref}`)
+    const owner = manifest.classIndex[name]
+    let target: DtsTypeDeclarationModel | undefined
+    if (owner && modelJsonSchemaRefForBundleFile(source.file, owner.file, name) === ref) {
+      target = await this.ensureClassName(name)
+    } else {
+      const matches = Object.entries(manifest.files).filter(([, entry]) =>
+        modelJsonSchemaRefForBundleFile(source.file, entry.file, name) === ref)
+      const match = matches[0]
+      if (match && matches.length === 1) {
+        const projection = await this.ensureSourcePath(match[0])
+        if (Object.hasOwn(projection.models, name)) target = projection.models[name]
+      }
+    }
+    if (!target) throw new Error(`Missing ClassModel schema definition: ${ref}`)
+    source.targets.set(ref, target)
+    return target
   }
 
     /** 按 manifest componentIndex 查询组件模型，不扫全量 shard。 */

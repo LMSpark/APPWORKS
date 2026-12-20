@@ -221,14 +221,71 @@ describe('schema model links follow the declaration visible at the type use', ()
     })
   })
 
-  async function createLoader() {
+  async function createLoader(onRead?: (url: string) => void) {
     const {DtsClassModelBundleLoader} = await import('../../../packages/spark-ai/src/class-model/class-model/bundle/dts-class-model-bundle-loader')
     const {fileURLToPath, pathToFileURL} = await import('node:url')
     return new DtsClassModelBundleLoader({
       manifestUrl: pathToFileURL(join(root, 'bundle', 'manifest.json')).href,
-      fetchJson: async url => JSON.parse(readFileSync(fileURLToPath(url), 'utf8')),
+      fetchJson: async url => {
+        onRead?.(url)
+        return JSON.parse(readFileSync(fileURLToPath(url), 'utf8'))
+      },
     })
   }
+
+  it.each([false, true])('binds projected private fields to the original shard with a public namesake %s', async collision => {
+    const shard = project(new Map([
+      [provider, 'type Rule = { key: string; next?: Rule }; export type Source = { rule: Rule; tag: string };'],
+      [barrel, 'export { Source } from "./provider.js";'],
+      [external, collision ? 'export declare class Rule { unrelated: number; run(): void }' : 'export type Other = string;'],
+      [entry, [
+        'import type { Source } from "@domain/api";',
+        'export type Projected = Omit<Source, "tag">;',
+        'export declare class Editor { save(input: Projected): string; current: Projected }',
+      ].join('\n')],
+    ]))
+    expect(shard).toHaveProperty(['$defs', 'Projected', 'properties', 'rule', '$ref'], '../packages/domain/provider.ts.json#/$defs/Rule')
+    let reads = 0
+    const loader = await createLoader(url => {
+      if (url.endsWith('/packages/domain/provider.ts.json') && ++reads === 1) throw new Error('provider unavailable')
+    })
+    if (collision) {
+      await loader.ensureClassName('Rule')
+      await loader.ensureClassName('Editor')
+      const {createRuntimeApiMetadataFromSurface} = await import('../../../packages/spark-ai/src/class-model/class-model/dts-surface-to-runtime-api')
+      expect(() => createRuntimeApiMetadataFromSurface(loader.buildLoadedSurface(), 'Editor')).toThrow('Missing ClassModel schema definition')
+    }
+    await expect(loader.buildRuntimeApiMetadata('Editor')).rejects.toThrow('provider unavailable')
+    expect(loader.buildLoadedSurface().models['Source']).toBeUndefined()
+    const {rootApi} = await loader.buildRuntimeApiMetadata('Editor')
+    expect(reads).toBe(2)
+    const schema = rootApi.actions.find(action => action.name === 'save')?.paramsSchema
+    if (!schema) throw new Error('Missing Editor.save')
+    const accepts = (rule: unknown) => JsonSchemaValidator.validateDeserializedParams({input: {rule}}, schema).ok
+    expect(accepts({key: 'A', next: {key: 'B'}})).toBe(true)
+    expect(accepts({key: 'A', next: {unrelated: 1}})).toBe(false)
+    expect(accepts({unrelated: 1})).toBe(false)
+    expect(rootApi.attributes?.find(item => item.name === 'current')?.api).toBeUndefined()
+    expect(await loader.ensureReachableClosure('Editor')).not.toContain('Rule')
+    if (!collision) await expect(loader.ensureClassName('Rule')).rejects.toThrow('no className')
+    await loader.reload()
+    const again = await loader.buildRuntimeApiMetadata('Editor')
+    expect(again.rootApi.actions[0]?.paramsSchema).toEqual(schema)
+    expect(reads).toBe(3)
+    const {executeDtsNativeScript} = await import('../../../packages/spark-ai/src/agent/native-runtime/dts-native-script-runner')
+    const {fileURLToPath, pathToFileURL} = await import('node:url')
+    const calls: unknown[] = []
+    const command = {
+      instance: {save(input: unknown) { calls.push(input); return 'saved' }},
+      manifestUrl: pathToFileURL(join(root, 'bundle', 'manifest.json')).href, rootClassName: 'Editor',
+      fetchJson: async (url: string): Promise<unknown> => JSON.parse(readFileSync(fileURLToPath(url), 'utf8')),
+    }
+    const valid = await executeDtsNativeScript({...command, script: 'return await this.save({rule:{key:"A"}})'})
+    expect(valid).toMatchObject({ok: true, data: 'saved'})
+    const wrong = await executeDtsNativeScript({...command, script: 'return await this.save({rule:{unrelated:1}})'})
+    expect(wrong).toMatchObject({ok: false, checks: expect.arrayContaining([expect.objectContaining({code: 'SCHEMA_VALIDATION_FAILED'})])})
+    expect(calls).toEqual([{rule: {key: 'A'}}])
+  })
 
   it('keeps the imported API callable without attaching it to a same-named local value', async () => {
     project(new Map([

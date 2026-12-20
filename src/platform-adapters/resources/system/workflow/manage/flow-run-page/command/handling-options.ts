@@ -6,7 +6,7 @@
  */
 import type {DataRow, DataSet} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {assertFlowRunBranches, assertFlowRunCurrentNode, assertFlowRunReturn} from '../flow-run-handle-options'
+import {assertFlowRunBranches, assertFlowRunCurrentNode, assertFlowRunReturn} from '@spark-appworks/spark-approval'
 
 export function captureHandlingOptions(ds: DataSet, step: DataRow, input: Readonly<DataRow>): () => void {
   const view = ds.getView('ApprovalOptions'), row = view?.rows[0]

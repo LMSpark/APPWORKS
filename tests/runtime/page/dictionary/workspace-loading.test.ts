@@ -1,6 +1,7 @@
 // @vitest-environment node
+import {deriveAiDataEntryFields} from '@spark-appworks/spark-ai/agent'
 import {describe, expect, it} from 'vitest'
-import {DictionaryWorkspace} from '../../../../src/platform-adapters/resources/structured-config/dictionary/workspace'
+import {DictionaryWorkspace} from '@spark-appworks/spark-reference-data'
 import {fixture} from './workspace.fixture'
 
 function readTables(http: ReturnType<typeof fixture>['http']): string[] {
@@ -10,7 +11,7 @@ function readTables(http: ReturnType<typeof fixture>['http']): string[] {
 describe('DictionaryWorkspace on-demand entry reads', () => {
   it('loads only the definition for design and reads entries only to validate an encoding change', async () => {
     const {dataSet, http} = fixture()
-    const workspace = new DictionaryWorkspace({dataSet, dictionaryId: 'D1', purpose: 'design'})
+    const workspace = new DictionaryWorkspace({candidateFields: deriveAiDataEntryFields, dataSet, dictionaryId: 'D1', purpose: 'design'})
     try {
       await workspace.load()
       expect(readTables(http)).toEqual(['_Base_DictType'])
@@ -35,7 +36,7 @@ describe('DictionaryWorkspace on-demand entry reads', () => {
 
   it('does not save a type change when the on-demand entry query fails', async () => {
     const {dataSet, http} = fixture()
-    const workspace = new DictionaryWorkspace({dataSet, dictionaryId: 'D1', purpose: 'design'})
+    const workspace = new DictionaryWorkspace({candidateFields: deriveAiDataEntryFields, dataSet, dictionaryId: 'D1', purpose: 'design'})
     try {
       await workspace.load()
       workspace.definition.updateEditingValue('D1', 'dictionaryType', '1')

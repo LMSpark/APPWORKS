@@ -9,7 +9,7 @@ import type {LowcodeRealtimeEvent} from '@spark-appworks/spark-ai/agent'
 import {ProjectNavigationGuard} from '@/services/project/navigation/project-navigation-guard'
 import {preparePublishedContentAuthoringCall} from '@/views/features/application/smart-bid/authoring/ui/entry/content-authoring-target'
 import {preparePublishedSmartBidPageCall} from '@/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call'
-import {createPageToolPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
+import {createPageToolPublicationManifest} from '@spark-appworks/spark-page-delivery'
 import {onPageConfigChange} from '@/services/sse-events'
 import {DataSpaceFixtureHttpClient} from '../../data-space/formal-owner/runtime-api.fixture'
 

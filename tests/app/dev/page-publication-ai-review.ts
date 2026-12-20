@@ -1,8 +1,8 @@
 import {expect, it, vi} from 'vitest'
 import type {usePageDesign} from '@/views/features/application/application-function-management/ui/page-design/use-page-design'
 import {parsePageToolPublicationVersions} from '@spark-appworks/spark-project-model'
-import {parsePageToolPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
-import {sha256} from '@/platform-adapters/sha256-shared'
+import {parsePageToolPublicationManifest} from '@spark-appworks/spark-page-delivery'
+import {sha256} from '@spark-appworks/spark-utils'
 import type {createDevStateWithConfigPages} from './dev-state-test-fixture'
 import {configurePublicationSources, planModelBindings, designVersions, designWorking, beforePublicationVersionRead, httpGet, httpPut, savedVersions, previewCalls} from './use-dev-state-page-data-history.fixtures'
 

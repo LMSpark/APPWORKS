@@ -1,7 +1,7 @@
 import {mocks} from './runtime-scenario-loader.fixture'
 import {it, expect, vi} from 'vitest'
 import {buildRuntimeDataSetPlan} from '@spark-appworks/spark-data'
-import {sha256 as hash} from '@/platform-adapters/sha256-shared'
+import {sha256 as hash} from '@spark-appworks/spark-utils'
 import {assembleLowcodeRuntimeDataSetPlan, loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
 
 const scope = (token: string, appId: string) => ({ token, headers: { 'X-AppId': appId } })

@@ -3,7 +3,7 @@ import { defineComponent } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { createDynamicRouter, type RuntimeNavigation } from '@spark-appworks/spark-app'
 import { DataSet } from '@spark-appworks/spark-data'
-import { createPageToolPublicationManifest } from '@/platform-adapters/page-delivery/page-tool-publication'
+import { createPageToolPublicationManifest } from '@spark-appworks/spark-page-delivery'
 import { assembleLowcodeRuntimeNavigation } from '@/platform-adapters/application-access/lowcode-navigation'
 
 /** 同一应用换人或换企业时保留工单地址，用独有节点区分各次菜单。 */

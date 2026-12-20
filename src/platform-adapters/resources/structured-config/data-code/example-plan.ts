@@ -8,7 +8,7 @@ import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import {RequestState,type DataRow,type DataSet,type DataView} from '@spark-appworks/spark-data'
 import type {CodeExampleInput,CodeExampleNode} from '@/platform-adapters/api'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {codeNodeTypeLabel,isFixedCodeNode} from './design-ops'
+import {codeNodeTypeLabel, isFixedCodeNode} from '@spark-appworks/spark-numbering'
 
 const scene='868E62F90DB8118C74CDC9F6BCA61157'
 const read=(view:DataView,row:DataRow,field:string):unknown=>{

@@ -4,12 +4,11 @@
  * 边界：文件与目录分别确认，未知结果只核验原提交。
  * AI用途：登记前核对原行、提交正文和文件回读，目录重试不得重传已确认文件。
  */
-import {buildDataViewKey,type DataRow,type DataView} from '@spark-appworks/spark-data'
+import {buildDataViewKey, type DataRow, type DataView, settleViewSave} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {assertCreatedJsonDocument} from '@/platform-adapters/resources/semi-structured/json-data/document-resource'
 import {LowcodeJsonData} from '@/platform-adapters/resources/semi-structured/json-data/resource'
-import {settleSemiStructuredSave} from '@/platform-adapters/resources/semi-structured/save-receipt'
 import {isRecord} from '@spark-appworks/spark-utils'
 
 /** Opens the exact catalog record in the tool's existing scenario. */
@@ -110,7 +109,7 @@ export function createJsonDataScriptHost({runtime,scenarioId,assertCurrent,edita
      if(view.hasUnconfirmedSave)throw new Error('请先核验原保存结果')
      view.discardPendingChanges()
     }else{
-     const result=await settleSemiStructuredSave(view)
+     const result=await settleViewSave(view)
      assertActive()
      if(result.followUpError)throw new Error(`目录已确认，后续处理失败：${result.followUpError.message}`,{cause:result.followUpError})
     }
@@ -155,7 +154,7 @@ export function createJsonDataScriptHost({runtime,scenarioId,assertCurrent,edita
      }
      if(!fileConfirmed){
       if(creating===id&&!view.hasUnconfirmedSave)submittedText=view.getEditingRow(id)?.['content']
-      const result=await settleSemiStructuredSave(view)
+      const result=await settleViewSave(view)
       assertActive()
       fileConfirmed=creating===id?{row:view.rows[0],submittedText}:undefined
       submittedText=undefined
@@ -168,7 +167,7 @@ export function createJsonDataScriptHost({runtime,scenarioId,assertCurrent,edita
        await verifyRegistrationSource(view,catalog,fileConfirmed)
        assertActive()
       }
-      const result=await settleSemiStructuredSave(catalog,{id,operation:'create'})
+      const result=await settleViewSave(catalog,{id,operation:'create'})
       assertActive()
       view.dataTable?.destroyView(view.viewId)
       document=undefined

@@ -9,7 +9,7 @@ import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {ExcelTarget} from './target-selection'
 import {readExcelReferenceArray,validateExcelLayoutTarget} from './layout-target-references'
-import {visitExcelTransformExpression} from './transform/expression'
+import {visitExcelTransformExpression} from '@spark-appworks/spark-batch'
 function json(value: unknown, path: string): unknown {
   if (value === undefined || value === null || value === '') return undefined
   if (typeof value !== 'string') throw new Error(`${path}必须是正式JSON文本`)

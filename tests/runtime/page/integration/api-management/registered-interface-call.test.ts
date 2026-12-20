@@ -255,6 +255,7 @@ it.each(['','Body/Json','Body/FormData',' Body ','Multipart'])('调用合同拒�
  expect(f.http.calls).toEqual([])
 })
 it.each([
+ ['Body','object','{"a":1,"a":2}'],['FormData','array','[{"n":1,"n":2}]'],
  ['Body','object','[]'],['Body','object','null'],['Body','object','false'],['Body','array','{}'],
  ['Body','array','0'],['FormData','array','{}'],['FormData','object','[]'],['FormData','array','null'],
 ])('调用合同校验 %s 的 %s 结构 %s',async(RequestType,parzdtype,testvalue)=>{

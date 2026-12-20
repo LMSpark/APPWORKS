@@ -1,6 +1,6 @@
 import {describe,it,expect,vi} from 'vitest'
 import {LowcodeExcelImport} from '@/platform-adapters/resources/semi-structured/excel-import/resource'
-import {createSingleExportLayout,readSingleExportLayout} from '@/platform-adapters/resources/semi-structured/excel-import/layout/definition'
+import {createSingleExportLayout,readSingleExportLayout} from '@spark-appworks/spark-batch'
 import {excelDesignRuntime} from '../excel-import-design.fixture'
 import {ApiBackend} from '../../../api-provider/api-provider.fixture'
 import {createSourceDataSet,sourceRecords,SOURCE_SCENE} from '../../../structured-config/data-code/source-picker/fixture'

@@ -26,19 +26,21 @@
 
 ### 现状与建设计划
 
-专题页面与宿主适配承担领域规则，[spark-data](00-appworks-plan.md#package-spark-data)提供数据执行基础。先明确原领号查证和对象建行顺序，未具备前停在只读核对。具备后逐笔核分配、业务保存及退役。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
+[spark-numbering](00-appworks-plan.md#package-spark-numbering)负责业务编号的规则分段、初始化日期和顺序区间。专题页面与宿主适配负责执行域和业务输入，[spark-data](00-appworks-plan.md#package-spark-data)提供数据执行基础。先明确原领号查证和对象建行顺序，未具备前停在只读核对。具备后逐笔核分配、业务保存及退役。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
 
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |
-| [03-06-08-02-01](#03-06-08-02-01) 定义适用规则 | 已有编码设计保存与引用选择。[design-ops.ts 212](../../src/platform-adapters/resources/structured-config/data-code/design-ops.ts#L212)、[reference-ops.ts 147](../../src/platform-adapters/resources/structured-config/data-code/reference-ops.ts#L147) | 验证复用 | 适用范围、分段、初始化及规则版本要同验 | 按应用和对象查使用规则，历史编号仍指向原版 |
+| [03-06-08-02-01](#03-06-08-02-01) 定义适用规则 | 已有编码设计保存与引用选择。[design-ops.ts 202](../../src/platform-adapters/resources/structured-config/data-code/design-ops.ts#L202)、[reference-ops.ts 147](../../src/platform-adapters/resources/structured-config/data-code/reference-ops.ts#L147) | 验证复用 | 适用范围、分段、初始化及规则版本要同验 | 按应用和对象查使用规则，历史编号仍指向原版 |
 | [03-06-08-02-02](#03-06-08-02-02) 模拟与正式分配 | 正式请求能派发并阻止重领，原次核验分支明确拒绝。[assignment-resource.ts 68](../../src/platform-adapters/api/platform/resources/structured-config/data-code/assignment-resource.ts#L68)、[assignment-resource.ts 79](../../src/platform-adapters/api/platform/resources/structured-config/data-code/assignment-resource.ts#L79)、[assignment-resource.ts 96](../../src/platform-adapters/api/platform/resources/structured-config/data-code/assignment-resource.ts#L96) | 解除限制 | 缺按原分配请求查结果的已确认服务合同 | 先明确分配凭据和查询职责，模拟丢回执只查原次，预览不得占号 |
-| [03-06-08-02-03](#03-06-08-02-03) 关联与退役 | 有未结日志与存储引用，流程创建仍被建行次序阻断。[design-ops.ts 221](../../src/platform-adapters/resources/structured-config/data-code/design-ops.ts#L221)、[reference-ops.ts 147](../../src/platform-adapters/resources/structured-config/data-code/reference-ops.ts#L147)、[workflow-definition-page.vue 123](../../src/views/features/data-platform/structured-config/workflow-definition/ui/workflow-definition-page.vue#L123) | 核定合同 | 对象先建还是先领号及失败补偿需正式裁决 | 编号方和工作流方先定建行、取号、回写及退役条件，再核并发引用和已领未用 |
+| [03-06-08-02-03](#03-06-08-02-03) 关联与退役 | 有未结日志与存储引用，流程创建仍被建行次序阻断。[design-ops.ts 211](../../src/platform-adapters/resources/structured-config/data-code/design-ops.ts#L211)、[reference-ops.ts 147](../../src/platform-adapters/resources/structured-config/data-code/reference-ops.ts#L147)、[workflow-definition-page.vue 123](../../src/views/features/data-platform/structured-config/workflow-definition/ui/workflow-definition-page.vue#L123) | 核定合同 | 对象先建还是先领号及失败补偿需正式裁决 | 编号方和工作流方先定建行、取号、回写及退役条件，再核并发引用和已领未用 |
+
+2026-12-20 [第 1248 批](../data-space-retirement-ledger.md#appworks-domain-packages-1248)（03-06-08-02-01）。独立编号包，统一编码分段、初始化日期和顺序号前驱，实际领号仍走原命令。
 
 2026-12-20 [第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)（03-06-08-02-01）。编码目录分别核选中的应用与编码身份。读取失败保留禁用和提示，重选后重新读取。模拟编号与正式领号的分配责任不变。
 
 ## 验收标准
 
-第 918 批（03-06-08-02-03，关联与退役）。Excel 方案准备领码后，[显式结束](../../src/platform-adapters/resources/semi-structured/excel-import/catalog/creation.ts#L137)先独立回读原键及方案内容，领码已确认时再核原命令回执。[同键换空间](../../tests/runtime/page/structured-config/catalog/excel-creation.test.ts#L213)拒绝结束，恢复原方案后保留已领号码，不追加领码或写入。[目录提示](../../src\views\features\data-platform\semi-structured\excel-import\ui/script.js#L16)按[本次实际结果](../../tests/runtime/page/structured-config/catalog/formal-topic-pages.test.ts#L251)区分未派发、已领码未确认回写、回写已确认待核对。结束仅关闭本地处理，不能据此退号、解除历史关联或移除规则。编号服务方仍须提供正式账本、未结引用及并发退役裁决，工作流方须核定建行与领码次序。
+第 918 批（03-06-08-02-03，关联与退役）。Excel 方案准备领码后，[显式结束](../../src/platform-adapters/resources/semi-structured/excel-import/catalog/creation.ts#L136)先独立回读原键及方案内容，领码已确认时再核原命令回执。[同键换空间](../../tests/runtime/page/structured-config/catalog/excel-creation.test.ts#L213)拒绝结束，恢复原方案后保留已领号码，不追加领码或写入。[目录提示](../../src\views\features\data-platform\semi-structured\excel-import\ui/script.js#L16)按[本次实际结果](../../tests/runtime/page/structured-config/catalog/formal-topic-pages.test.ts#L251)区分未派发、已领码未确认回写、回写已确认待核对。结束仅关闭本地处理，不能据此退号、解除历史关联或移除规则。编号服务方仍须提供正式账本、未结引用及并发退役裁决，工作流方须核定建行与领码次序。
 
 第 917 批（03-06-08-02-02，模拟与正式分配）。[模拟请求](../../src/platform-adapters/api/platform/resources/structured-config/data-code/tests/example-contract.test.ts#L16)只发示例接口，[空白结果](../../src/platform-adapters/api/platform/resources/structured-config/data-code/example-client.ts#L41)不得清空草稿。[接收结果](../../src/platform-adapters/resources/structured-config/data-code/example-workspace.ts#L41)与[写入示例](../../src/platform-adapters/resources/structured-config/data-code/example-workspace.ts#L54)均复核主定义、分段及类型字典原查询。[同值重查](../../tests/runtime/page/structured-config/data-code/initialization/example.test.ts#L33)后旧结果失效，显式重试可更新示例，不保存设计。[正式分配](../../src/platform-adapters/api/platform/resources/structured-config/data-code/tests/assignment-resource.test.ts#L35)另核同目标并发、丢响应和切域后不重领。服务端模拟零占号及原次查证仍待编号服务方按正式账本核对。
 

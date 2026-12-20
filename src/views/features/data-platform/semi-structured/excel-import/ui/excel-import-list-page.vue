@@ -24,11 +24,10 @@ AI用途：区分模板上传和目录续办，使用选中方案的正式键进
 import {capturePageRoute} from '@spark-appworks/spark-component'
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import {onBeforeRouteLeave,onBeforeRouteUpdate,useRoute} from 'vue-router'
-import {buildDataViewKey,RequestState,type DataRow,type DataView} from '@spark-appworks/spark-data'
+import {buildDataViewKey, RequestState, type DataRow, type DataView, settleViewSave} from '@spark-appworks/spark-data'
 import * as SparkComponent from '@spark-appworks/spark-component'
 import {APPLICATION_CATALOG_PROJECT_ID, resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
 import {LowcodeExcelImport} from '@/platform-adapters/resources/semi-structured/excel-import/resource'
-import {settleSemiStructuredSave} from '@/platform-adapters/resources/semi-structured/save-receipt'
 import {startExcelSchemeCreation,saveExcelSchemeCreation,cancelExcelSchemeCreation,readExcelSchemeCreation,endExcelSchemeCreation} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/creation'
 import {selectExcelTemplate,cancelExcelTemplate,saveExcelTemplate,readExcelTemplate,retainExcelTemplate} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/template'
 import ExcelEditor from './excel-import-editor-page.vue'
@@ -125,7 +124,7 @@ async function saveEdit():Promise<void>{
     return
    }
    if(target.dataSet!==current)throw Error('方案保存上下文已变化')
-   const result=await settleSemiStructuredSave(target,{id,operation:'update'})
+   const result=await settleViewSave(target,{id,operation:'update'})
    if(result.followUpError&&active&&own===generation)error.value=`方案已确认，后续处理失败：${result.followUpError.message}`
    if(active&&own===generation&&!templatePending.value){cancelExcelTemplate(current);editingId.value=undefined}
   }

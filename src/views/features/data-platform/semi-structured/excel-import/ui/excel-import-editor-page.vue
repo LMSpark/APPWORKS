@@ -20,7 +20,7 @@ AI用途：按目标方案定位映射和布局，先处理原表未提交输入
 import {capturePageRoute} from '@spark-appworks/spark-component'
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import {onBeforeRouteLeave, onBeforeRouteUpdate, useRoute} from 'vue-router'
-import {buildDataViewKey, RequestState, type DataSet} from '@spark-appworks/spark-data'
+import {buildDataViewKey, RequestState, type DataSet, settleViewSave} from '@spark-appworks/spark-data'
 import {NativePageRuntimeSession, useSystemPageDirtySource} from '@spark-appworks/spark-app'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {validateJson} from '@/views/features/data-platform/json-text-shared'
@@ -30,7 +30,6 @@ import treeScript from './design-tool/script.js?raw'
 import treeStyle from './design-tool/style.css?raw'
 import * as SparkComponent from '@spark-appworks/spark-component'
 import {LowcodeExcelImport} from '@/platform-adapters/resources/semi-structured/excel-import/resource'
-import {settleSemiStructuredSave} from '@/platform-adapters/resources/semi-structured/save-receipt'
 import {resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
 import {ExcelConfigurationEdit} from '@/platform-adapters/resources/semi-structured/excel-import/configuration-edit'
 import {ExcelConfigurationRemoval} from '@/platform-adapters/resources/semi-structured/excel-import/configuration-removal'
@@ -399,7 +398,7 @@ async function save(table: string): Promise<void> {await act(table,async target=
   const owner=table===schemeTable?catalog.value:dataSet.value
   if(table===schemeTable && !validTarget.value)throw new Error('方案身份与调用参数不一致')
   if(!owner||target.dataSet!==owner)throw new Error('导入设计保存上下文已变化')
-  const result=await settleSemiStructuredSave(target,table===schemeTable?{id:importConfigId.value,operation:'update'}:undefined)
+  const result=await settleViewSave(target,table===schemeTable?{id:importConfigId.value,operation:'update'}:undefined)
   if(result.followUpError)throw new Error(`保存已确认，后续处理失败：${result.followUpError.message}`,{cause:result.followUpError})
   if(table===fieldsTable)await refreshFilterDirectory(target)
 })}

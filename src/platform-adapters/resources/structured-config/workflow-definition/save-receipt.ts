@@ -14,10 +14,8 @@ export async function settleWorkflowSave(view:DataView,id?:string|number):Promis
  if(!dataSet)throw Error('工作流保存缺少原数据空间')
  const original=dataSet.saveJournal
  if(view.hasUnconfirmedSave){
-  const target=original.views.find(item=>item.tableName===view.tableName&&item.viewId===view.viewId&&item.state==='unknown')
-  if(!original.batchId||ownedBatches.get(view)!==original.batchId||!target
-   ||id!==undefined&&(target.ids.length!==1||target.ids[0]!==id))throw Error('请通过原工作流操作核验保存结果')
-  const result=await dataSet.verifySaveJournalAndRead({batchId:original.batchId,receiptViews:[view],readbackViews:[]})
+  if(!original.batchId||ownedBatches.get(view)!==original.batchId)throw Error('请通过原工作流操作核验保存结果')
+  const result=id===undefined?await dataSet.verifyViewSave(view):await dataSet.verifyRecordSave(view,id)
   if(result.settlement==='confirmed'){ownedBatches.delete(view);return 'verified'}
   if(result.settlement==='not-applied'){
    dataSet.releaseSettledSaveJournal(original.batchId)

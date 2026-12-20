@@ -5,6 +5,7 @@
  * AI用途：按本次选项和步骤复核后继判断，读取失败时保留未决状态。
  */
 import type {BindReadonlyCommandQueryOptions, DataView} from '@spark-appworks/spark-data'
+import {readCanAutoSubmitAfter} from '@spark-appworks/spark-approval'
 import type {FlowRunPageClient} from '../flow-run-page-client'
 
 export function createFlowRunContinuationBinding({view, source, client, guard}: Readonly<{view: DataView; source: DataView; client: Pick<FlowRunPageClient, 'canAutoSubmitAfter'>; guard: () => void}>): BindReadonlyCommandQueryOptions {
@@ -23,9 +24,9 @@ export function createFlowRunContinuationBinding({view, source, client, guard}: 
     loadRows: async () => {
       const stepId = view.queryContext['stepId']
       if (typeof stepId !== 'string' || !stepId) throw Error('自动后继缺少步骤')
-      const enableNext = await client.canAutoSubmitAfter(stepId)
+      const response = await client.canAutoSubmitAfter(stepId)
       assertOwner()
-      if (typeof enableNext !== 'boolean') throw Error('自动后继判断未返回正式布尔结果')
+      const enableNext = readCanAutoSubmitAfter(response, 'formal')
       return [{id: 'current', enableNext}]
     },
   }

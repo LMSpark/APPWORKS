@@ -4,6 +4,7 @@
  * 边界：查询、草稿、权限及提交由原 DataSet 与 DataView 管理。
  * AI用途：选择分类或顺序号时核对目标节点，保存未结清时先处理原批次。
  */
+import {codeNodeTypeLabel, isFixedCodeNode} from '@spark-appworks/spark-numbering'
 import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import type {CrudResult, DataRow, DataSet, DataSetSaveChangesResult, DataView} from '@spark-appworks/spark-data'
 
@@ -82,17 +83,6 @@ function confirmCodeSave(result: CrudResult<DataSetSaveChangesResult>): CrudResu
   if (receipt.followUpError) throw new Error(`保存已确认，后续处理失败：${receipt.followUpError.message}`, {cause: receipt.followUpError})
   return result
 }
-/** @param dataSet 本次编码设计实例。 @param value 节点类型值。 @returns 当前获准读取的类型标题，未解析时为空。 */
-export function codeNodeTypeLabel(dataSet: DataSet, value: unknown): string {
-  const types = dataSet.getView('Dict_CodeNodeType')
-  const row = types?.rows.find(item => types.fieldAccess(item, 'val').read === 'visible' && text(item['val']) === text(value))
-  return row && types?.fieldAccess(row, 'txt').read === 'visible' ? text(row['txt']) : ''
-}
-/** @param dataSet 本次编码设计实例。 @param row 当前节点。 @returns 是否为正式类型字典中的固定字符串节点。 */
-export function isFixedCodeNode(dataSet: DataSet, row: Readonly<DataRow>): boolean {
-  return codeNodeTypeLabel(dataSet, row['NodeType']).includes('固定字符串')
-}
-
 const sequenceFields = {Name: '名称', Incre: '增量', StartNo: '开始段', EndNo: '结束段', Format: '起始值-最大值'}
 type CodeNodeRulePatch = Readonly<{view:DataView;row:DataRow;id:string|number;rule:Readonly<Record<string,string>>;parameterName:string}>
 

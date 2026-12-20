@@ -13,10 +13,9 @@ AI用途：迁移参考仓 FileDataManager/FileManager 时，核对文件区、�
 <script setup lang="ts">
 import {computed, ref} from 'vue'
 import {onBeforeRouteLeave, onBeforeRouteUpdate, useRoute} from 'vue-router'
-import type {DataRow, DataView} from '@spark-appworks/spark-data'
+import {type DataRow, type DataView, settleViewSave} from '@spark-appworks/spark-data'
 import {capturePageRoute, RendererSection, SparkPageRenderer, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
-import {settleSemiStructuredSave} from '@/platform-adapters/resources/semi-structured/save-receipt'
 import {useSystemPageDirtySource} from '@spark-appworks/spark-app'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import rule from './rule.json?raw'
@@ -100,10 +99,10 @@ async function readConfirmedDirectory(view:DataView,assertCurrent:()=>void,done:
 async function commit({view,assertCurrent,stage,operation,done}:FileCommitOptions): Promise<void> {
   assertCurrent()
   const id=await stage()
-  let result:Awaited<ReturnType<typeof settleSemiStructuredSave>>
+  let result:Awaited<ReturnType<typeof settleViewSave>>
   try {
     assertCurrent()
-    result=await settleSemiStructuredSave(view,{id,operation})
+    result=await settleViewSave(view,{id,operation})
   } catch (cause) {
     if (!view.destroyed && !view.hasUnconfirmedSave) {
       try {assertCurrent();view.discardPendingChanges([id])} catch (discard) {
@@ -118,7 +117,7 @@ async function commit({view,assertCurrent,stage,operation,done}:FileCommitOption
 
 async function verifyFileAction(): Promise<void> {
   await runFileAction(async (view, assertCurrent) => {
-    await settleSemiStructuredSave(view)
+    await settleViewSave(view)
     await readConfirmedDirectory(view,assertCurrent,'原文件操作已确认')
   }, true)
 }

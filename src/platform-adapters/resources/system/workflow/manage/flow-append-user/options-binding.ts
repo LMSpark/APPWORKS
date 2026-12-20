@@ -7,7 +7,7 @@
 import type {BindReadonlyCommandQueryOptions, DataRow, DataView} from '@spark-appworks/spark-data'
 import {captureFlowAppendStep} from './flow-append-user-list'
 import type {FlowAppendUserContext} from './flow-append-user-records'
-import {parseFlowRunExecUsers} from '../flow-run-page/flow-run-exec-users'
+import {parseFlowRunExecUsers} from '@spark-appworks/spark-approval'
 
 export function createFlowAppendOptionsBinding({view, source, guard, client}: Readonly<{
   view: DataView; source: DataView; guard: () => void

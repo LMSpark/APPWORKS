@@ -6,7 +6,7 @@
  */
 import {withQueryView,type DataSet} from '@spark-appworks/spark-data'
 import {PDF_INSPECTION_SCENARIO_ID} from './runtime-bindings'
-import {validatePdfRuleConfig} from './rule-config'
+import {validatePdfRuleConfig} from '@spark-appworks/spark-batch'
 
 /** 已得到与准备时不符的规则投影，须重新准备，区别于临时读取失败。 */
 export class PdfExecutionRuleChanged extends Error {}

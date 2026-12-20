@@ -81,6 +81,12 @@ flowchart LR
 | [spark-json-document](../../packages/spark-json-document/package.json) | utils | JSON 文档、Schema 与树结构 |
 | [spark-files](../../packages/spark-files/package.json) | 无 | 文件上传和回读状态、版本定位 |
 | [spark-process](../../packages/spark-process/package.json) | json-document、utils | 工作流排版与审批图投影 |
+| [spark-reference-data](../../packages/spark-reference-data/package.json) | data | 字典定义与条目的查询、候选校验和分项保存 |
+| [spark-numbering](../../packages/spark-numbering/package.json) | data、json-document、utils | 业务编号的规则分段、初始化日期和顺序区间 |
+| [spark-batch](../../packages/spark-batch/package.json) | data、json-document、utils | Excel 批量导入的版式、转换规则和 PDF 校验的原次恢复 |
+| [spark-approval](../../packages/spark-approval/package.json) | data、utils | 审批办理的分支、候选人、人数及后继条件 |
+| [spark-report](../../packages/spark-report/package.json) | data | 报表目录、版本和模型绑定的保存与回读 |
+| [spark-page-delivery](../../packages/spark-page-delivery/package.json) | data、files、json-document、project-model、utils | 页面工具发布清单、快照核对与原次恢复 |
 | [spark-data](../../packages/spark-data/package.json) | utils | DataSet、DataTable、DataView、查询执行与保存 |
 | [spark-project-model](../../packages/spark-project-model/package.json) | data、utils | 蓝图、设计会话、工具与场景文件、运行实例 |
 | [spark-component](../../packages/spark-component/package.json) | data、json-document、project-model、utils | 规则渲染、容器和字段、数据绑定、标准动作 |
@@ -320,7 +326,7 @@ sequenceDiagram
 
 原实例释放后的恢复依赖服务是否能按正式请求或目标提供权威证据。DataSet 日志在原实例内支持恢复，刷新浏览器后的持久查证需要部署侧正式合同。跨数据库、文件和命令按各自回执确认。
 
-入口：[权限主合同](PERMISSION_SYSTEM.md)、[queryContext](../../packages/spark-data/src/query/formal-owner/query/query-context.ts)、[行权限](../../packages/spark-data/src/query/formal-owner/model/row-permission.ts)、[保存守卫](../../packages/spark-data/src/query/formal-owner/save/save-guard.ts)、[保存结果](../../packages/spark-data/src/query/formal-owner/save/save-result.ts)、[DataSet 保存编排](../../packages/spark-data/src/dataset/dataset.ts#L1631)。
+入口：[权限主合同](PERMISSION_SYSTEM.md)、[queryContext](../../packages/spark-data/src/query/formal-owner/query/query-context.ts)、[行权限](../../packages/spark-data/src/query/formal-owner/model/row-permission.ts)、[保存守卫](../../packages/spark-data/src/query/formal-owner/save/save-guard.ts)、[保存结果](../../packages/spark-data/src/query/formal-owner/save/save-result.ts)、[DataSet 保存编排](../../packages/spark-data/src/dataset/dataset.ts#L818)。
 
 ## 5. 验证与推广
 
@@ -363,7 +369,7 @@ sequenceDiagram
 
 每批验收记录使用同一条路径描述“谁在何域 → 进入哪个节点 → 装载何版本与视图 → 原查询及目标 → 分项回执 → 重开结果”。评估是否降低出错时，记录同一组反例中**首个失败点是否正确、失败是否被显示为正常结果、核验是否引发重复派发、已确认项是否能独立回读**。上线前后有可比较样本时，再比较定位到责任层所需时间。
 
-源码与现有用例入口：[报表模型弹窗](../../src/views/features/integration/report/ui/report-model-dialog.vue)、[报表保存](../../src/views/features/integration/report/ui/report-save.ts)、[报表创建与恢复用例](../../tests/runtime/application/report/report-management-page.create-and-recovery.test.ts)、[报表多记录失败用例](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts)、[导航守卫用例](../../tests/runtime/auth-nav/navigation/project-navigation-guard.test.ts)、[发布用例](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts)、[场景装配用例](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts)、[保存模式用例](../../packages/spark-data/src/tests/crud/commit-mode.test.ts)。
+源码与现有用例入口：[报表模型弹窗](../../src/views/features/integration/report/ui/report-model-dialog.vue)、[报表保存](../../packages/spark-report/src/report-save.ts)、[报表创建与恢复用例](../../tests/runtime/application/report/report-management-page.create-and-recovery.test.ts)、[报表多记录失败用例](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts)、[导航守卫用例](../../tests/runtime/auth-nav/navigation/project-navigation-guard.test.ts)、[发布用例](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts)、[场景装配用例](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts)、[保存模式用例](../../packages/spark-data/src/tests/crud/commit-mode.test.ts)。
 
 ### 5.4 当前证据边界与待核事项
 
@@ -397,7 +403,7 @@ sequenceDiagram
 | SmartBid 草稿保存和版本比较 | 原回执单独确认原版本，当前正式查询用已保存版本和规范内容比较。本地编辑单独保留，缺可读版本时只返回原回执 | 按原请求独立取得权威回执，按原版本读取正文，再核下游实际制件。 [Page11 对照](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-02.md#d849-page11-draft-version-readback-20261125) |
 | SmartBid 原试次交接与回读 | Page18 原派发宿主可核对本次留下的实参与已确认回执。独立重开显示待正式来源复核，保留试次线索并暂停返工准备 | 服务提供当前人可读的原试次资源及正式键，独立会话精确核原实参、命令回执和下游返工。 [Page18 对照](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-03.md#smartbid-page18-original-request-continuity-20261125) |
 | 迁移业务包 | 台账记录局部源码和历史烟测 | 各包按正式资源、授权、回执、重开逐个验收 |
-| 第 14、18 包新增入口 | 申请管理、模板目录、视频号渠道和我的小程序已登记。实际加载器按 D99 应用、正式节点、主场景、路径及模型集合校验来源，并从 FileResource DataView 读取独立工作 Dataset Plan。四个入口均有各自的留存只读证据 | 四页继续核当前授权、命名视图、适用动作及下游消费。渠道概览须取得正式模型与阶段投影，日志查看须取得场景及日志、链路、队列的授权查询身份。 [逐页证据与责任](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-03.md#d99-added-entry-reference-20261125) [工作 Plan 装配](../../src/platform-adapters/data-space/runtime.ts#L254) |
+| 第 14、18 包新增入口 | 申请管理、模板目录、视频号渠道和我的小程序已登记。实际加载器按 D99 应用、正式节点、主场景、路径及模型集合校验来源，并从 FileResource DataView 读取独立工作 Dataset Plan。四个入口均有各自的留存只读证据 | 四页继续核当前授权、命名视图、适用动作及下游消费。渠道概览须取得正式模型与阶段投影，日志查看须取得场景及日志、链路、队列的授权查询身份。 [逐页证据与责任](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-03.md#d99-added-entry-reference-20261125) [工作 Plan 装配](../../src/platform-adapters/data-space/runtime.ts#L253) |
 
 台账记录各子方案的当前阻断及 20 包完整交付条件。参考仓的 152 个测试套件与 2 份支持文件均已映射，仍待补验的断言写入对应项。部署结论沿用对应证据的环境、身份、版本和范围。 [当前实施入口](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-01.md#appworks-current-implementation-review-20261125) [20 包验收表](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-10.md#appworks-20-package-acceptance) [参考测试映射](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-10.md#reference-test-mapping-20261126) [现有架构审计](project-architecture-audit.md)
 

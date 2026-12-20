@@ -1,0 +1,45 @@
+{
+  "name": "@spark-appworks/spark-page-delivery",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "description": "页面工具发布清单、快照核对与原次恢复",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest",
+    "test:run": "vitest run",
+    "lint": "eslint \"src/**/*.ts\" --max-warnings=0"
+  },
+  "dependencies": {
+    "@spark-appworks/spark-data": "workspace:*",
+    "@spark-appworks/spark-files": "workspace:*",
+    "@spark-appworks/spark-json-document": "workspace:*",
+    "@spark-appworks/spark-project-model": "workspace:*",
+    "@spark-appworks/spark-utils": "workspace:*"
+  },
+  "devDependencies": {
+    "@eslint/js": "catalog:",
+    "@types/node": "catalog:",
+    "@typescript-eslint/eslint-plugin": "catalog:",
+    "@typescript-eslint/parser": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

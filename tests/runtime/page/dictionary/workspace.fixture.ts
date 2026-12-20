@@ -1,9 +1,9 @@
+import {deriveAiDataEntryFields} from '@spark-appworks/spark-ai/agent'
 import {DataSet} from '@spark-appworks/spark-data'
 import {HttpClientBase, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
 import {DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
 import type {DataSpaceDesignApi} from '../../../../src/platform-adapters/api/platform/data-space/design/data-space-design-api'
-import {DictionarySchema} from '../../../../src/platform-adapters/resources/structured-config/dictionary/schema'
-import {DictionaryWorkspace} from '../../../../src/platform-adapters/resources/structured-config/dictionary/workspace'
+import {DictionarySchema, DictionaryWorkspace} from '@spark-appworks/spark-reference-data'
 
 const definitionFields = ['rowid', 'AppId', 'TypeName', 'dictionaryType', 'functiondesc', 'crttime', ...DictionarySchema.fields.map(field => field.titleField)]
 const entryFields = ['rowid', 'typeid', 'ordIdx', 'crttime', 'createuser', ...DictionarySchema.fields.map(field => field.name)]
@@ -111,7 +111,7 @@ export function fixture(http = new DictionaryHttp(), create = false, scenarioId 
     views: {default: {autoCurrentFirst: false, autoSelectFirst: false}},
   }]))})
   for (const model of models) runtime.bindModelView(dataSet.getView(model.metaName, 'default')!, model)
-  const workspace = new DictionaryWorkspace({dataSet, dictionaryId: 'D1', purpose: 'data', create})
+  const workspace = new DictionaryWorkspace({candidateFields: deriveAiDataEntryFields, dataSet, dictionaryId: 'D1', purpose: 'data', create})
   return {dataSet, workspace, http}
 }
 

@@ -28,7 +28,7 @@ import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blu
 import type { DataView } from '@spark-appworks/spark-data'
 import * as ProjectBlueprintDomain from '@spark-appworks/spark-project-model'
 import type { StatusMessage } from './dev-state-shared'
-import {sha256} from '@/platform-adapters/sha256-shared'
+import {sha256} from '@spark-appworks/spark-utils'
 /**
  * 蓝图宿主为策划与页面编辑注入的工作区、运行状态、审批桥和正式文件操作。
  * 当前编辑器和节点代次共同限定一次调用，异步结果不能借用后续会话的租约。

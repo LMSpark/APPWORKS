@@ -12,13 +12,12 @@ AI用途：编辑指定规则时先核对目标并验证规则配置，再处理
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import {onBeforeRouteLeave, onBeforeRouteUpdate, useRoute} from 'vue-router'
-import {type DataSet} from '@spark-appworks/spark-data'
+import {type DataSet, settleViewSave} from '@spark-appworks/spark-data'
 import {NativePageRuntimeSession, useSystemPageDirtySource} from '@spark-appworks/spark-app'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {capturePageRoute, RendererSection, SparkPageRenderer} from '@spark-appworks/spark-component'
 import {LowcodePdfInspect} from '@/platform-adapters/resources/semi-structured/pdf-inspect/resource'
-import {settleSemiStructuredSave} from '@/platform-adapters/resources/semi-structured/save-receipt'
-import {validatePdfRuleConfig} from '@/platform-adapters/resources/semi-structured/pdf-inspect/rule-config'
+import {validatePdfRuleConfig} from '@spark-appworks/spark-batch'
 import {PageTool,type PageRuntime} from '@spark-appworks/spark-project-model'
 import {resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
 import rule from './design-tool/rule.json?raw'
@@ -96,7 +95,7 @@ async function save(): Promise<void> {
     if(!unconfirmed.value&&original&&edited&&(edited['rule_config']!==original['rule_config']
       ||edited['enabled']===1&&original['enabled']!==1))validatePdfRuleConfig(edited['rule_config'])
     if (!view) throw new Error('PDF正式规则视图缺失')
-    const result = await settleSemiStructuredSave(view)
+    const result = await settleViewSave(view)
     if (result.followUpError) throw new Error(`规则已确认，后续处理失败：${result.followUpError.message}`, {cause: result.followUpError})
   } catch (cause) {if (active && own === generation) error.value = cause instanceof Error ? cause.message : String(cause)}
   finally {if (active && own === generation) {busy.value = false; revision.value++}}

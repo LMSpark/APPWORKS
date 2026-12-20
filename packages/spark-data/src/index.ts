@@ -363,3 +363,5 @@ export type { ColumnValidationRule, ValidationRuleType } from './validation/colu
 export { createEventEmitter } from './core/event-emitter'
 export {DataViewOptionCatalog, type DataViewOptionCatalogOptions, type DataViewOptionCatalogItem} from './query/data-view-option-catalog'
 export type { SparkEventEmitter } from './types'
+
+export {settleViewSave} from './dataset/settle-view-save'

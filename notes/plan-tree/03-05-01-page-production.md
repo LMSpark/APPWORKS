@@ -33,7 +33,7 @@
 
 第 648 批（03-05-01-02，本地）。[审查到独立重开](../../tests/app/dev/page-publication-ai-review.ts#L271)用[工单策划节点](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L40)启动页面生成。经当次受限编辑器写 script.js 候选，由设计器产生审查项并执行采纳、人工改写或拒绝，未替换决定读取函数。决定当下零上传，采纳与修改各保存一次，拒绝保留原稿且零上传。核发布消息中的决定、来源与发布稿摘要，卸载后按节点指针读取原版本，替换同名正文或改变指针均识别冲突。工作流激活、模型轮次及外部存储由夹具提供，未验真实模型、浏览器点击、企业启用和正式办理。
 
-第 647 批（03-05-01-02，本地）。[页面设计器](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L442)把同次发布的逐文件对照放进一条消息，任一正文偏离决定稿时提示警告，发布确认独立保留。[三文件联验](../../tests/app/dev/page-publication-ai-review.ts#L247)用三次请求分别模拟规则人工修改、脚本拒绝和样式采纳后替换，核最近三条消息内有发布确认、各文件决定及对应工作流来源，再释放设计器按原指针独立读取。人工决定由夹具注入，未验浏览器排版与正式采用。
+第 647 批（03-05-01-02，本地）。[页面设计器](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L441)把同次发布的逐文件对照放进一条消息，任一正文偏离决定稿时提示警告，发布确认独立保留。[三文件联验](../../tests/app/dev/page-publication-ai-review.ts#L247)用三次请求分别模拟规则人工修改、脚本拒绝和样式采纳后替换，核最近三条消息内有发布确认、各文件决定及对应工作流来源，再释放设计器按原指针独立读取。人工决定由夹具注入，未验浏览器排版与正式采用。
 
 第 646 批（03-05-01-02，本地）。[逐文件决定](../../src/views/features/application/application-function-management/ui/blueprint-state/page-ai-publication-comparison.ts#L41)随请求保留当次工作流目录、工作流与设计标识、设计格式及定义原文 SHA-256。发布指针回读确认后，按文件显示该来源与正文对照，需求和文件仍只保留摘要。[人工决定](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L450)核原来源，[回读中断恢复](../../tests/app/dev/page-publication-ai-review.ts#L18)和提交后改判均核对原请求来源。结果未知时不显示已确认对照。限当前工作区，跨会话正式采用记录待验。
 
@@ -49,9 +49,9 @@
 
 [策划首发](../../tests/ui/views/workflow-designs.test.ts#L954)在模拟文件服务中通过设计器发布项目策划定义，独立宿主经文件视图激活，来源摘要与发布原文一致。撤下后新宿主按原路径报告文件缺失且零注册。第 643 批发现页面设计样本因五个节点缺少完成方法而无法首发，第 644 批已修复并复验。部署方仍需在真实应用提供目录映射、正式发布回读与新会话证据。
 
-第 642 批（03-05-01-01，本地）。[点击校验](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L953)在预览与打开运行页时重读原节点导航地址，拒绝不可读或已改指的目标。[原生页用例](../../tests/app/dev/page-publication-component-contracts.ts#L208)使用应用功能管理登记路径，正常时只将原节点交给导航一次，不加载配置工具文件、不产生配置预览请求。上级隐藏、错路径、重复节点、错应用、错空间、地址改指、预览或直接打开时地址不可读、实例释放及工作区解除绑定均不跳转。使用模拟导航树及跳转接收方，正式版本、真实个人入口和浏览器落页仍待验证。
+第 642 批（03-05-01-01，本地）。[点击校验](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L952)在预览与打开运行页时重读原节点导航地址，拒绝不可读或已改指的目标。[原生页用例](../../tests/app/dev/page-publication-component-contracts.ts#L208)使用应用功能管理登记路径，正常时只将原节点交给导航一次，不加载配置工具文件、不产生配置预览请求。上级隐藏、错路径、重复节点、错应用、错空间、地址改指、预览或直接打开时地址不可读、实例释放及工作区解除绑定均不跳转。使用模拟导航树及跳转接收方，正式版本、真实个人入口和浏览器落页仍待验证。
 
-第 641 批（03-05-01-01，本地）。[配置页预览](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L318)先按原节点目标解析配置工具身份，与活动页面一致才读取三文件。装载后仍按原目标核对场景调用。[同名 Vue、其他配置页和未知参数](../../tests/app/dev/dev-preview-tab-loop.test.ts#L663)在首次打开与刷新时均显示目标不符，不读取旧工具、不挂载渲染器。[原生页](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L243)另走运行导航，仍需按独立入口验证。
+第 641 批（03-05-01-01，本地）。[配置页预览](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L318)先按原节点目标解析配置工具身份，与活动页面一致才读取三文件。装载后仍按原目标核对场景调用。[同名 Vue、其他配置页和未知参数](../../tests/app/dev/dev-preview-tab-loop.test.ts#L663)在首次打开与刷新时均显示目标不符，不读取旧工具、不挂载渲染器。[原生页](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L242)另走运行导航，仍需按独立入口验证。
 
 第 640 批（03-05-01-01，本地）。[节点切换](../../src/views/features/application/application-function-management/ui/blueprint-state/useDevState.ts#L801)通过待处理修改检查后递增响应式版本，[策划窗口](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L572)同步关闭并失效旧调用，清空临时需求、反馈和附件引用。[两个节点共用 orders](../../tests/app/dev/dev-state-blueprint-navigation.test.ts#L156)时切到第二个节点不能沿用旧窗口，重新打开从项目读回原需求和附件引用。此处仅验证编辑上下文，原生页面交付另验。
 

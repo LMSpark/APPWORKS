@@ -8,10 +8,9 @@ import type {DataSet,DataRow,DataTableQuerySaveReferences,DataTableQueryReferenc
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {assertExcelTransformReferenceTransition} from './pipeline'
+import {assertExcelTransformReferenceTransition, excelTransformEnumValue} from '@spark-appworks/spark-batch'
 import {readExcelTransformRows} from '../metadata/queries'
 import {readExcelTransformExportFields} from './export-fields'
-import {excelTransformEnumValue} from './definition'
 const fields=['scheme_id','config_id','rule_type','source_field','target_field','sort_order','enabled','condition_json','config_json','on_error']
 const nodeFields=['rowid','schemeid','pid','exportType','sheet_layout_json','relatedappid','table','parentField','foreignKeyField']
 /** 原设计实例及按需访问物理字段的原宿主。 */

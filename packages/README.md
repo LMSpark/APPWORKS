@@ -9,6 +9,12 @@
 - [spark-data/README.md](spark-data/README.md)：DataSet、DataView、关系、树、聚合与渲染侧权限快照形状。
 - [spark-files/README.md](spark-files/README.md) 负责单文件派发与原字节核验、历史快照命名和列举。
 - [spark-process/README.md](spark-process/README.md) 负责技术工作流和审批流程的图布局与编辑。
+- [spark-reference-data/README.md](spark-reference-data/README.md) 负责字典定义与条目的查询、候选校验和分项保存。
+- [spark-numbering/README.md](spark-numbering/README.md) 负责业务编号的规则分段、初始化日期和顺序区间。
+- [spark-batch/README.md](spark-batch/README.md) 负责 Excel 批量导入的版式、转换规则和 PDF 校验的原次恢复。
+- [spark-approval/README.md](spark-approval/README.md) 负责审批办理的分支、候选人、人数及后继条件。
+- [spark-report/README.md](spark-report/README.md) 负责报表目录、版本和模型绑定的保存与回读。
+- [spark-page-delivery/README.md](spark-page-delivery/README.md) 负责页面工具发布清单、快照核对与原次恢复。
 - [spark-project-model/README.md](spark-project-model/README.md)：ProjectBlueprint、PageTool 三文件、ScenarioViewFile 和 PageRuntime 调用生命周期。
 - [spark-json-document/API.md](spark-json-document/API.md)：JSON Schema / 文档树编辑（JSON 类型与校验 SSOT）。
 - [spark-utils/README.md](spark-utils/README.md)：公共底层工具、HTTP、Logger transport、capability 原语。

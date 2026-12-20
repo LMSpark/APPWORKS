@@ -1,7 +1,7 @@
 // @vitest-environment node
 import {describe, expect, it} from 'vitest'
 import {RequestState} from '@spark-appworks/spark-data'
-import {DictionarySchema} from '../../../../src/platform-adapters/resources/structured-config/dictionary/schema'
+import {DictionarySchema} from '@spark-appworks/spark-reference-data'
 import {DictionaryHttp, fixture, initialDefinition, initialEntry} from './workspace.fixture'
 
 describe('Dictionary resource through formal DataViews', () => {

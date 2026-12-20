@@ -11,8 +11,13 @@ AI用途：按打开时的规则身份绑定表单，避免列表换行改变提
 import {computed,ref} from 'vue'
 import {isRecord} from '@spark-appworks/spark-utils'
 import * as Components from '@spark-appworks/spark-component'
-import {EXCEL_TRANSFORM_RULE_TYPES,EXCEL_TRANSFORM_ERROR_POLICIES,createExcelTransformConfig,excelTransformEnumValue} from '@/platform-adapters/resources/semi-structured/excel-import/transform/definition'
-import {excelTransformFormSchema} from '@/platform-adapters/resources/semi-structured/excel-import/transform/forms'
+import {
+  EXCEL_TRANSFORM_RULE_TYPES,
+  EXCEL_TRANSFORM_ERROR_POLICIES,
+  createExcelTransformConfig,
+  excelTransformEnumValue,
+  excelTransformFormSchema,
+} from '@spark-appworks/spark-batch'
 
 const {PAGE_RUNTIME,useSparkComponent,useDataViewRecordEditing}=Components
 const props=withDefaults(defineProps<{dataViewKey:string;recordId:string|number;fieldOptionsKey:string;created?:boolean}>(),{created:false})

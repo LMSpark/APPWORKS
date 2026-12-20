@@ -35,6 +35,25 @@ describe('formal query-save receipt identity', () => {
     } finally {f.dataSet.destroy(); other.dataSet.destroy()}
   })
 
+  it('keeps recovery on the original view and passes through an explicit original receipt requirement', async () => {
+    const f = await resourceOwners(), other = await resourceOwners()
+    let pending = false
+    f.database.hasUnconfirmedSave.mockImplementation(() => pending)
+    f.database.save.mockImplementation(async () => {pending = true; throw Error('lost')})
+    try {
+      f.items.updateEditingValue('1', 'title', 'original')
+      await expect(f.dataSet.saveRecord(f.items, '1')).rejects.toThrow('lost')
+      const verify = vi.spyOn(f.dataSet, 'verifySaveJournalAndRead')
+      await expect(f.dataSet.verifyViewSave(other.items)).rejects.toThrow('DATA_SET_SAVE_JOURNAL_SCOPE')
+      await expect(f.dataSet.verifyViewSave(f.orders)).rejects.toThrow('DATA_SET_SAVE_JOURNAL_SCOPE')
+      expect(verify).not.toHaveBeenCalled()
+      const save = vi.spyOn(f.dataSet, 'saveChanges')
+      await f.dataSet.verifyRecordSave(f.items, '1', {requireOriginalReceipt:true})
+      expect(verify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({receiptViews:[f.items],readbackViews:[],requireOriginalReceipt:true}))
+      expect(save).not.toHaveBeenCalled()
+    } finally {f.dataSet.destroy();other.dataSet.destroy()}
+  })
+
   it('rejects a newly staged write when the formal page call changed before dispatch', async () => {
     const f = await resourceOwners()
     let current = true

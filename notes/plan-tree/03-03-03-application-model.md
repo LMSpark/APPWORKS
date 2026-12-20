@@ -40,7 +40,7 @@
 
 2026-12-19 第 1180 批（03-03-03-03，本地）。[运行池](../../packages/spark-app/src/router/page-runtime-pool.ts#L407)在准备宿主调用前固定原节点、工具、场景与路由参数。装配期间按完整调用键复核，后台查询继续核原节点。[同页双节点](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L865)复用同一路由对象，原查询节点撤下后零查询，仍获准时后台可查。回执期间换节点不装配原场景。分派入口按自己的固定模式和独立实例打开，关闭原页不影响新页。正式发布回执、导航和数据源由夹具提供，未验双企业实服。
 
-2026-12-19 第 1175 批（03-03-03-01，本地）。[工作台目标](../../src/views/features/application/application-function-management/ui/page-design/node-target-resources.ts#L228)按当前蓝图 DataView 可读字段和应用模型正式分类核页面种类。预览、打开运行页和 AI 编辑不能沿用非页面地址。[发布](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L393)在异步交接时复核，原回执恢复独立。[工单反例](../../tests/app/dev/page-publication-ai-review.ts#L685)保留原工具地址和页面选择，改为分组、服务、嵌入、未知或撤下种类读取许可时不产生新快照。清单快照读取期间改成服务，保留已写快照，不切指针。未验证实服并发条件或已开页面主动撤下。
+2026-12-19 第 1175 批（03-03-03-01，本地）。[工作台目标](../../src/views/features/application/application-function-management/ui/page-design/node-target-resources.ts#L228)按当前蓝图 DataView 可读字段和应用模型正式分类核页面种类。预览、打开运行页和 AI 编辑不能沿用非页面地址。[发布](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L392)在异步交接时复核，原回执恢复独立。[工单反例](../../tests/app/dev/page-publication-ai-review.ts#L685)保留原工具地址和页面选择，改为分组、服务、嵌入、未知或撤下种类读取许可时不产生新快照。清单快照读取期间改成服务，保留已写快照，不切指针。未验证实服并发条件或已开页面主动撤下。
 
 2026-12-17 第 810 批（03-03-03-03，本地）。[工单查询与分派](../../tests/ui/component/host-command-result.test.ts#L224)共享同一工具，使用独立页面实例、同名结果视图及相同行键。分派实例单独装配设备详情并先完成，查询实例后返回。逐次核对固定模式只传宿主命令，未进入视图查询。原调用有效时结果各自写回，关闭或重载后原结果不触发后续动作，重载行和分派结果不受影响。测试直接提供节点模式和模拟宿主回执，未证明正式蓝图装载、企业数据隔离或实服分派。
 

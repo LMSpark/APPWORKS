@@ -4,6 +4,7 @@
  * 边界：接口按已保存的提供商、名称和参数类型定位；测试值与结果过滤取当前编辑值。每条命令只发送一次，失败或结果未知都不重发。
  * AI用途：核对接口调用时区分已保存的接口定义、本次输入和回执文本，结果未知时保留原命令。
  */
+import {parseJsonValue} from '@spark-appworks/spark-json-document'
 import {DataSetCommandAttempt,type BindCommandSubmitOptions,type DataRow,type DataView} from '@spark-appworks/spark-data'
 import type {HttpClientBase} from '@spark-appworks/spark-utils'
 import {RegisteredInterfaceCallApi,type RegisteredInterfaceCallRequest} from '@/platform-adapters/api/platform/resources/integration/registered-interface-call-api'
@@ -237,7 +238,7 @@ function usesFormData(requestType:unknown):boolean{
 function parseParameterValue(name:string,type:string,value:string):unknown{
  if(type!=='object'&&type!=='array')return value
  let parsed:unknown
- try{parsed=JSON.parse(value)}
+ try{parsed=parseJsonValue(value)}
  catch{throw Error(`INTERFACE_CALL_SOURCE: 输入参数“${name}”的测试值不是有效JSON`)}
  if(type==='array'&&!Array.isArray(parsed))throw Error(`INTERFACE_CALL_SOURCE: 输入参数“${name}”须为 JSON 数组`)
  if(type==='object'&&(parsed===null||typeof parsed!=='object'||Array.isArray(parsed))){

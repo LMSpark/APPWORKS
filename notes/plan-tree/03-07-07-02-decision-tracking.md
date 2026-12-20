@@ -27,7 +27,7 @@
 
 ### 现状与建设计划
 
-[spark-process](00-appworks-plan.md#package-spark-process)为审批流程投影已核节点和连线。专题页面与宿主适配承担领域规则，[spark-data](00-appworks-plan.md#package-spark-data)提供数据执行基础。先核表单必需保存和当前人办理条件，再验并发决定和后继接收。流程实例状态由正式流程方维护。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
+[spark-approval](00-appworks-plan.md#package-spark-approval)负责审批办理的分支、候选人、人数及后继条件。[spark-process](00-appworks-plan.md#package-spark-process)为审批流程投影已核节点和连线。专题页面与宿主适配负责执行域和业务输入，[spark-data](00-appworks-plan.md#package-spark-data)提供数据执行基础。先核表单必需保存和当前人办理条件，再验并发决定和后继接收。流程实例状态由正式流程方维护。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
 
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |
@@ -35,6 +35,8 @@
 | [03-07-07-02-02](#03-07-07-02-02) 核表单前置 | 已支持挂载表单声明必需保存，派发前复核原次保存依据。[flow-run-business-submit.ts 11](../../src/views/features/workflow/flow-runtime/run-page/model/flow-run-business-submit.ts#L11)、[use-flow-run-page.ts 371](../../src/views/features/workflow/flow-runtime/run-page/ui/use-flow-run-page.ts#L371) | 解除限制 | 正式业务表单仍须按自身视图、对象及版本接入保存与核验 | 按正式表单声明区分必需与可选，缺必需保存结果时桌面和移动均零派发 |
 | [03-07-07-02-03](#03-07-07-02-03) 提交本人决定 | 已发命令阻止重发。原次核验分支明确返回待核，未取得审批终态。[flow-run-command-resource.ts 195](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/command/flow-run-command-resource.ts#L195)、[flow-run-command-resource.ts 209](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/command/flow-run-command-resource.ts#L209)、[flow-run-command-resource.ts 180](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/command/flow-run-command-resource.ts#L180)、[flow-run-command-resource.ts 212](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/command/flow-run-command-resource.ts#L212) | 核定合同 | 本人提交和其他会话先完成仍需原次裁决 | 以预期步骤并发提交，分别查本人结果、真实决定和有效次数 |
 | [03-07-07-02-04](#03-07-07-02-04) 双方查证 | 办理端提交命令，合同列出步骤历史。[use-flow-run-page.ts 376](../../src/views/features/workflow/flow-runtime/run-page/ui/use-flow-run-page.ts#L376)、[endpoints.ts 565](../../backend-api-contracts/endpoints.ts#L565) | 验证复用 | 历史和待办变化不足以证明下一人实际收到 | 申请人和后继人各自重开，按原业务键、决定和步骤核对 |
+
+2026-12-20 [第 1248 批](../data-space-retirement-ledger.md#appworks-domain-packages-1248)（03-07-07-02-02）。独立审批包，统一移动端、桌面端与命令侧的人员、分支、返回和后继条件，实际决定保留在原命令。
 
 2026-12-20 [第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)（03-07-07-02-02）。审批图按照当前定义核对旧文件双端方向。无效折点不能把断线两侧拼接，新写入拒绝非法坐标。办理入口继续在首次调用时捕获路由。
 

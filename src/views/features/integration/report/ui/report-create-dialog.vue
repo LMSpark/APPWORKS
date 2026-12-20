@@ -21,7 +21,7 @@ AI用途：按所选应用的原键回填名称，将报表头与初始版本交
 import {computed, onBeforeUnmount, ref, shallowRef} from 'vue'
 import {getSparkNodeChildren, nodeId, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
-import {isOn, syncAppName, textOf} from './report-format'
+import {isReportFlagOn as isOn, syncReportAppName as syncAppName, reportFieldText as textOf} from '@spark-appworks/spark-report'
 const {PAGE_RUNTIME, RendererDialog, SparkComponentRenderer, DisplayAlert, useSparkComponent, consumeRequiredPageService} = Components
 const props = defineProps<{infoKey: string; reportKey: string; appKey: string; infoId: string | number; reportId: string | number; infoRule: SparkNode; versionRule: SparkNode | undefined; footerRule: SparkNode | undefined}>()
 const emit = defineEmits<{close: [reason?: 'abandoned']}>()

@@ -26,19 +26,21 @@
 
 ### 现状与建设计划
 
-专题页面与宿主适配承担领域规则，[spark-data](00-appworks-plan.md#package-spark-data)提供数据执行基础。先核正式模板及渲染入口，再交任务和实际产物。文件能力仅在输出引用文件时接入。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
+[spark-report](00-appworks-plan.md#package-spark-report)负责报表目录、版本和模型绑定的保存与回读。专题页面与宿主适配负责执行域和业务输入，[spark-data](00-appworks-plan.md#package-spark-data)提供数据执行基础。先核正式模板及渲染入口，再交任务和实际产物。文件能力仅在输出引用文件时接入。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
 
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |
-| [03-07-08-02-01](#03-07-08-02-01) 选择模板 | 报表目录有版本维护及删除处理。[report-management-page.vue 311](../../src/views/features/integration/report/ui/report-management-page.vue#L311)、[report-version-dialog.vue 278](../../src/views/features/integration/report/ui/report-version-dialog.vue#L278) | 核定合同 | 目录版本不能证明正式模板、参数和运行入口齐备 | 报表责任方确认模板来源及适用范围，核未加载旧版和并发新增 |
-| [03-07-08-02-02](#03-07-08-02-02) 生成正式成果 | 可提交报表元数据并读回启用版本。[report-save.ts 115](../../src/views/features/integration/report/ui/report-save.ts#L115)、[report-version-dialog.vue 278](../../src/views/features/integration/report/ui/report-version-dialog.vue#L278) | 核定合同 | 未证正式渲染、完整授权过滤与原产物身份 | 先取得正式运行合同，跨页过滤后核实际输出内容，不以目录保存签收 |
-| [03-07-08-02-03](#03-07-08-02-03) 交付与再访问 | 有报表元数据保存和通用文件核验两个接点。[report-save.ts 136](../../src/views/features/integration/report/ui/report-save.ts#L136)、[file-resource-adapter.ts 793](../../packages/spark-data/src/query/file-resource-adapter.ts#L793) | 补齐功能 | 尚缺从生成任务到可重新访问产物的联合凭据 | 按原生成任务记录产物版本，接收方独立打开，撤权后再次核验 |
+| [03-07-08-02-01](#03-07-08-02-01) 选择模板 | 报表目录有版本维护及删除处理。[report-management-page.vue 317](../../src/views/features/integration/report/ui/report-management-page.vue#L317)、[report-version-dialog.vue 285](../../src/views/features/integration/report/ui/report-version-dialog.vue#L285) | 核定合同 | 目录版本不能证明正式模板、参数和运行入口齐备 | 报表责任方确认模板来源及适用范围，核未加载旧版和并发新增 |
+| [03-07-08-02-02](#03-07-08-02-02) 生成正式成果 | 可提交报表元数据并读回启用版本。[report-save.ts 116](../../packages/spark-report/src/report-save.ts#L116)、[report-version-dialog.vue 285](../../src/views/features/integration/report/ui/report-version-dialog.vue#L285) | 核定合同 | 未证正式渲染、完整授权过滤与原产物身份 | 先取得正式运行合同，跨页过滤后核实际输出内容，不以目录保存签收 |
+| [03-07-08-02-03](#03-07-08-02-03) 交付与再访问 | 有报表元数据保存和通用文件核验两个接点。[report-save.ts 142](../../packages/spark-report/src/report-save.ts#L142)、[file-resource-adapter.ts 793](../../packages/spark-data/src/query/file-resource-adapter.ts#L793) | 补齐功能 | 尚缺从生成任务到可重新访问产物的联合凭据 | 按原生成任务记录产物版本，接收方独立打开，撤权后再次核验 |
+
+2026-12-20 [第 1248 批](../data-space-retirement-ledger.md#appworks-domain-packages-1248)（03-07-08-02-01）。独立报表包，统一目录、版本和绑定的同批提交、回执与后置回读。报表生成仍缺正式引擎合同。
 
 2026-12-20 [第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)（03-07-08-02-01）。报表目录交由公共入口捕获查询参数。模板选择和版本回执保留业务核对。尚无可替换的正式报表引擎或第二种生成合同。
 
-第 1014 批（03-07-08-02-01，模板选择的目录前提）。[模型选择](../../src/views/features/integration/report/ui/report-model-dialog.vue#L63)从报表头固定可读应用归属、原启用版本、同一报表版本键集合，保留两侧独立修正模型的能力。确认前复核原版本和当前查询中选定的空间。提交范围仅含报表头及启用版本实际变更的空间字段。目录归属不授予应用使用权，也不证明空间可供模板运行。
+第 1014 批（03-07-08-02-01，模板选择的目录前提）。[模型选择](../../src/views/features/integration/report/ui/report-model-dialog.vue#L70)从报表头固定可读应用归属、原启用版本、同一报表版本键集合，保留两侧独立修正模型的能力。确认前复核原版本和当前查询中选定的空间。提交范围仅含报表头及启用版本实际变更的空间字段。目录归属不授予应用使用权，也不证明空间可供模板运行。
 
-[确认后的回读](../../src/views/features/integration/report/ui/report-model-dialog.vue#L148)按原应用、报表、版本和两侧空间键核对，原兄弟版本须仍属该报表，允许新增未启用版本。回读失败、延期或目标偏离时清除候选选择，隐藏提交并保留本次确认提示。[重读原绑定](../../src/views/features/integration/report/ui/report-model-dialog.vue#L162)复用两表读取，不调用保存，不覆盖其他草稿。关闭后不保留跨实例重试能力。[目录接收](../../src/views/features/integration/report/ui/report-management-page.vue#L145)仅由原窗口更新提示。
+[确认后的回读](../../src/views/features/integration/report/ui/report-model-dialog.vue#L155)按原应用、报表、版本和两侧空间键核对，原兄弟版本须仍属该报表，允许新增未启用版本。回读失败、延期或目标偏离时清除候选选择，隐藏提交并保留本次确认提示。[重读原绑定](../../src/views/features/integration/report/ui/report-model-dialog.vue#L169)复用两表读取，不调用保存，不覆盖其他草稿。关闭后不保留跨实例重试能力。[目录接收](../../src/views/features/integration/report/ui/report-management-page.vue#L151)仅由原窗口更新提示。
 
 [选择后变化](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L850)和[回读恢复](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L864)使用本地挂载验证。正式模板选择、生成和独立打开仍依赖[报表服务合同](03-07-03-reports.md#验收标准)。恢复后以同一报表键切换所属应用和模板修订，分别核原授权范围、模板适用性、实际预览、生成结果和接收人再访问。
 

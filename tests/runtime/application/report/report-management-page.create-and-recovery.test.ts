@@ -3,7 +3,7 @@ import {flushPromises} from '@vue/test-utils'
 import {DataSet, getSparkNodeChildren, type DataSetSaveJournal, type DataSetSaveRecoverableAction, type DataView} from '@spark-appworks/spark-data'
 import {RendererButton, RendererDialog, RendererTable, RendererToolbar} from '@spark-appworks/spark-component'
 import {createReportRuntime, readPersistedReport} from './report.fixture'
-import {commitReportChanges} from '@/views/features/integration/report/ui/report-save'
+import {commitReportChanges} from '@spark-appworks/spark-report'
 import {installReportPageLifecycle, scenario, open, seed, rowAction, infoRow, confirmBox} from './report-management-page.fixtures'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 

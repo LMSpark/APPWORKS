@@ -4,10 +4,16 @@
  * 边界：业务值只在DataView；RAM只持File、身份、阶段和原查询证明，字节复核只从声明的只读视图调用原命令核验。
  * AI用途：沿选取、原命令确认和原方案路径发布编排页面交互，未知只恢复首轮提交。
  */
-import type {DataSet,DataView,DataRow,BindCommandSubmitOptions,BindReadonlyCommandQueryOptions} from '@spark-appworks/spark-data'
+import {
+  type DataSet,
+  type DataView,
+  type DataRow,
+  type BindCommandSubmitOptions,
+  type BindReadonlyCommandQueryOptions,
+  settleViewSave,
+} from '@spark-appworks/spark-data'
 import { ExcelTemplateUploadResource, LowcodeDesignFileUpload } from '@/platform-adapters/api'
 import type {HttpClientBase} from '@spark-appworks/spark-utils'
-import {settleSemiStructuredSave} from '../../save-receipt'
 import {empty} from '@/platform-adapters/resources/wire-value-shared'
 
 const model='Base_Import_solution',scene='36B01771C627B9BF5CD493DC75B996A1'
@@ -58,7 +64,7 @@ function onlyPath(state:State,intent:Intent,value:string):void{
  if(!clean(state.list)||!base||state.target.dirtyTracking.pendingCreateIds.size||state.target.dirtyTracking.pendingDeleteIds.size||Object.keys(diff).some(field=>field!=='templatePath')||draft&&state.target.columns.some(column=>column.name!=='templatePath'&&!Object.is(draft[column.name],base[column.name]))||(draft??base)['templatePath']!==value)throw Error('模板写回不能夹带其他修改')
 }
 async function save(state:State,view:DataView,id:string){
- const receipt=await settleSemiStructuredSave(view,{id,operation:view===state.command?'create':'update'})
+ const receipt=await settleViewSave(view,{id,operation:view===state.command?'create':'update'})
  state.guard()
  return receipt
 }

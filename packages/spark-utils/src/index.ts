@@ -144,3 +144,5 @@ export {
   sparkFindNearestProvider,
   sparkFindNearestProviderByKeys,
 } from './capability/helpers.js'
+
+export {sha256} from './sha256'

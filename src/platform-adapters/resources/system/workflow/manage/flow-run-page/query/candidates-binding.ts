@@ -6,8 +6,7 @@
  */
 import type {BindReadonlyCommandQueryOptions, DataRow, DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {parseFlowRunExecUsers} from '../flow-run-exec-users'
-import {parseFlowRunHandleNodeOptions} from '../flow-run-handle-options'
+import {parseFlowRunExecUsers, parseFlowRunHandleNodeOptions} from '@spark-appworks/spark-approval'
 
 function validPersonKey(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value === value.trim() && !value.includes(':')

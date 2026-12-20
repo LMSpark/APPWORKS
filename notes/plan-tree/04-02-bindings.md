@@ -68,7 +68,7 @@
 
 2026-12-15 第 459 批（生产构建）。[原生页面构建清单](../../tools/vite-plugin-vue-page-build.ts#L15)从同一登记解析页面路径、作用域、源码和产物脚本，随构建输出 dist/vue-page-build.json。按 pages[].fileName 关联 assets 的 SHA-256。对 schemaVersion、pages、assets 依次紧凑 JSON 编码后计算 buildSha256，涵盖共享脚本、Worker 及样式。[反例](../../tests/scripts/vite-plugin-vue-page-build.test.ts#L13)核缺源、重复、同源多入口和共享依赖改变。配置页仍核原发布清单，Vue 页需另核部署实际文件与适用入口，不能用本地构建代签企业启用。
 
-2026-12-15 第 458 批（本地）。[原生工作来源](../../src/platform-adapters/data-space/runtime.ts#L491)保留入口守卫和来源，执行原守卫前后核对应用、节点、路径、主场景及来源版本。文件读取期间复用调用或替换守卫即停止，不让新守卫接管旧实例。[八种变化](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L1463)均未读取正式模型元数据或发出业务请求。工作文件通过身份校验不证明原生页已正式发布。
+2026-12-15 第 458 批（本地）。[原生工作来源](../../src/platform-adapters/data-space/runtime.ts#L490)保留入口守卫和来源，执行原守卫前后核对应用、节点、路径、主场景及来源版本。文件读取期间复用调用或替换守卫即停止，不让新守卫接管旧实例。[八种变化](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L1462)均未读取正式模型元数据或发出业务请求。工作文件通过身份校验不证明原生页已正式发布。
 
 2026-12-15 第 414 批（04-02-03，本地验证）。[六类容器共享状态栏](../../packages/spark-component/src/components/containers/data-views/DataViewMetaBar.vue#L97)在读取失败、拒读或查询失效时撤下计数、选区与汇总，读写失败可同时反馈。单独保存失败保留有效查询。分页未报告总数时仍显示页码与页容量。[失败与恢复](../../tests/ui/renderer/data-view-errors.test.ts#L107)验证恢复、非分页和已报告零条。未据此签收实服权限或跨企业运行。
 

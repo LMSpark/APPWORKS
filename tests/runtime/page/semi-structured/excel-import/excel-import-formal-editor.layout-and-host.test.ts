@@ -6,7 +6,7 @@ import {RendererTree, RendererFilterExpression, FieldJson, FieldText, FieldSelec
 import {ElSelect, ElTabs} from 'element-plus'
 import {RendererTabs, RendererTabPane} from '@spark-appworks/spark-component'
 import SparkJsonEditor from '../../../../../packages/spark-component/src/components/editors/SparkJsonEditor.vue'
-import {readSingleExportLayout} from '@/platform-adapters/resources/semi-structured/excel-import/layout/definition'
+import {readSingleExportLayout} from '@spark-appworks/spark-batch'
 import {topicModels, topicTexts} from '../../structured-config/catalog/formal-topic.fixture'
 import {EXCEL_DESIGN, excelDesignModels, designText, EXCEL_DICTIONARY, excelDictionaryReferenceModels} from './excel-import-design.fixture'
 import {sourceModels, SOURCE_SCENE} from '../../structured-config/data-code/source-picker/fixture'

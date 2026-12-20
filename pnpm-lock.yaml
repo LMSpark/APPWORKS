@@ -146,6 +146,12 @@ importers:
       '@spark-appworks/spark-app':
         specifier: workspace:*
         version: link:packages/spark-app
+      '@spark-appworks/spark-approval':
+        specifier: workspace:*
+        version: link:packages/spark-approval
+      '@spark-appworks/spark-batch':
+        specifier: workspace:*
+        version: link:packages/spark-batch
       '@spark-appworks/spark-component':
         specifier: workspace:*
         version: link:packages/spark-component
@@ -158,12 +164,24 @@ importers:
       '@spark-appworks/spark-json-document':
         specifier: workspace:*
         version: link:packages/spark-json-document
+      '@spark-appworks/spark-numbering':
+        specifier: workspace:*
+        version: link:packages/spark-numbering
+      '@spark-appworks/spark-page-delivery':
+        specifier: workspace:*
+        version: link:packages/spark-page-delivery
       '@spark-appworks/spark-process':
         specifier: workspace:*
         version: link:packages/spark-process
       '@spark-appworks/spark-project-model':
         specifier: workspace:*
         version: link:packages/spark-project-model
+      '@spark-appworks/spark-reference-data':
+        specifier: workspace:*
+        version: link:packages/spark-reference-data
+      '@spark-appworks/spark-report':
+        specifier: workspace:*
+        version: link:packages/spark-report
       '@spark-appworks/spark-utils':
         specifier: workspace:*
         version: link:packages/spark-utils
@@ -350,6 +368,77 @@ importers:
       vue-router:
         specifier: 'catalog:'
         version: 5.1.0(@vue/compiler-sfc@3.5.38)(vite@8.0.16(@types/node@26.0.0)(esbuild@0.28.1)(tsx@4.22.4)(yaml@2.9.0))(vue@3.5.38(typescript@6.0.3))
+
+  packages/spark-approval:
+    dependencies:
+      '@spark-appworks/spark-data':
+        specifier: workspace:*
+        version: link:../spark-data
+      '@spark-appworks/spark-utils':
+        specifier: workspace:*
+        version: link:../spark-utils
+    devDependencies:
+      '@eslint/js':
+        specifier: 'catalog:'
+        version: 10.0.1(eslint@10.5.0)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.0.0
+      '@typescript-eslint/eslint-plugin':
+        specifier: 'catalog:'
+        version: 8.61.1(@typescript-eslint/parser@8.61.1(eslint@10.5.0)(typescript@6.0.3))(eslint@10.5.0)(typescript@6.0.3)
+      '@typescript-eslint/parser':
+        specifier: 'catalog:'
+        version: 8.61.1(eslint@10.5.0)(typescript@6.0.3)
+      eslint:
+        specifier: 'catalog:'
+        version: 10.5.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite:
+        specifier: 'catalog:'
+        version: 8.0.16(@types/node@26.0.0)(esbuild@0.28.1)(tsx@4.22.4)(yaml@2.9.0)
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.9(@types/node@26.0.0)(jsdom@30.1.2)(vite@8.0.16(@types/node@26.0.0)(esbuild@0.28.1)(tsx@4.22.4)(yaml@2.9.0))
+
+  packages/spark-batch:
+    dependencies:
+      '@spark-appworks/spark-data':
+        specifier: workspace:*
+        version: link:../spark-data
+      '@spark-appworks/spark-json-document':
+        specifier: workspace:*
+        version: link:../spark-json-document
+      '@spark-appworks/spark-utils':
+        specifier: workspace:*
+        version: link:../spark-utils
+    devDependencies:
+      '@eslint/js':
+        specifier: 'catalog:'
+        version: 10.0.1(eslint@10.5.0)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.0.0
+      '@typescript-eslint/eslint-plugin':
+        specifier: 'catalog:'
+        version: 8.61.1(@typescript-eslint/parser@8.61.1(eslint@10.5.0)(typescript@6.0.3))(eslint@10.5.0)(typescript@6.0.3)
+      '@typescript-eslint/parser':
+        specifier: 'catalog:'
+        version: 8.61.1(eslint@10.5.0)(typescript@6.0.3)
+      eslint:
+        specifier: 'catalog:'
+        version: 10.5.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite:
+        specifier: 'catalog:'
+        version: 8.0.16(@types/node@26.0.0)(esbuild@0.28.1)(tsx@4.22.4)(yaml@2.9.0)
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.9(@types/node@26.0.0)(jsdom@30.1.2)(vite@8.0.16(@types/node@26.0.0)(esbuild@0.28.1)(tsx@4.22.4)(yaml@2.9.0))
 
   packages/spark-component:
     dependencies:
@@ -549,6 +638,86 @@ importers:
         specifier: 'catalog:'
         version: 4.1.9(@types/node@26.0.0)(jsdom@30.1.2)(vite@8.0.16(@types/node@26.0.0)(esbuild@0.28.1)(tsx@4.22.4)(yaml@2.9.0))
 
+  packages/spark-numbering:
+    dependencies:
+      '@spark-appworks/spark-data':
+        specifier: workspace:*
+        version: link:../spark-data
+      '@spark-appworks/spark-json-document':
+        specifier: workspace:*
+        version: link:../spark-json-document
+      '@spark-appworks/spark-utils':
+        specifier: workspace:*
+        version: link:../spark-utils
+    devDependencies:
+      '@eslint/js':
+        specifier: 'catalog:'
+        version: 10.0.1(eslint@10.5.0)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.0.0
+      '@typescript-eslint/eslint-plugin':
+        specifier: 'catalog:'
+        version: 8.61.1(@typescript-eslint/parser@8.61.1(eslint@10.5.0)(typescript@6.0.3))(eslint@10.5.0)(typescript@6.0.3)
+      '@typescript-eslint/parser':
+        specifier: 'catalog:'
+        version: 8.61.1(eslint@10.5.0)(typescript@6.0.3)
+      eslint:
+        specifier: 'catalog:'
+        version: 10.5.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite:
+        specifier: 'catalog:'
+        version: 8.0.16(@types/node@26.0.0)(esbuild@0.28.1)(tsx@4.22.4)(yaml@2.9.0)
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.9(@types/node@26.0.0)(jsdom@30.1.2)(vite@8.0.16(@types/node@26.0.0)(esbuild@0.28.1)(tsx@4.22.4)(yaml@2.9.0))
+
+  packages/spark-page-delivery:
+    dependencies:
+      '@spark-appworks/spark-data':
+        specifier: workspace:*
+        version: link:../spark-data
+      '@spark-appworks/spark-files':
+        specifier: workspace:*
+        version: link:../spark-files
+      '@spark-appworks/spark-json-document':
+        specifier: workspace:*
+        version: link:../spark-json-document
+      '@spark-appworks/spark-project-model':
+        specifier: workspace:*
+        version: link:../spark-project-model
+      '@spark-appworks/spark-utils':
+        specifier: workspace:*
+        version: link:../spark-utils
+    devDependencies:
+      '@eslint/js':
+        specifier: 'catalog:'
+        version: 10.0.1(eslint@10.5.0)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.0.0
+      '@typescript-eslint/eslint-plugin':
+        specifier: 'catalog:'
+        version: 8.61.1(@typescript-eslint/parser@8.61.1(eslint@10.5.0)(typescript@6.0.3))(eslint@10.5.0)(typescript@6.0.3)
+      '@typescript-eslint/parser':
+        specifier: 'catalog:'
+        version: 8.61.1(eslint@10.5.0)(typescript@6.0.3)
+      eslint:
+        specifier: 'catalog:'
+        version: 10.5.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite:
+        specifier: 'catalog:'
+        version: 8.0.16(@types/node@26.0.0)(esbuild@0.28.1)(tsx@4.22.4)(yaml@2.9.0)
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.9(@types/node@26.0.0)(jsdom@30.1.2)(vite@8.0.16(@types/node@26.0.0)(esbuild@0.28.1)(tsx@4.22.4)(yaml@2.9.0))
+
   packages/spark-process:
     dependencies:
       '@spark-appworks/spark-json-document':
@@ -613,6 +782,68 @@ importers:
       rimraf:
         specifier: 'catalog:'
         version: 6.1.3
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite:
+        specifier: 'catalog:'
+        version: 8.0.16(@types/node@26.0.0)(esbuild@0.28.1)(tsx@4.22.4)(yaml@2.9.0)
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.9(@types/node@26.0.0)(jsdom@30.1.2)(vite@8.0.16(@types/node@26.0.0)(esbuild@0.28.1)(tsx@4.22.4)(yaml@2.9.0))
+
+  packages/spark-reference-data:
+    dependencies:
+      '@spark-appworks/spark-data':
+        specifier: workspace:*
+        version: link:../spark-data
+    devDependencies:
+      '@eslint/js':
+        specifier: 'catalog:'
+        version: 10.0.1(eslint@10.5.0)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.0.0
+      '@typescript-eslint/eslint-plugin':
+        specifier: 'catalog:'
+        version: 8.61.1(@typescript-eslint/parser@8.61.1(eslint@10.5.0)(typescript@6.0.3))(eslint@10.5.0)(typescript@6.0.3)
+      '@typescript-eslint/parser':
+        specifier: 'catalog:'
+        version: 8.61.1(eslint@10.5.0)(typescript@6.0.3)
+      eslint:
+        specifier: 'catalog:'
+        version: 10.5.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite:
+        specifier: 'catalog:'
+        version: 8.0.16(@types/node@26.0.0)(esbuild@0.28.1)(tsx@4.22.4)(yaml@2.9.0)
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.9(@types/node@26.0.0)(jsdom@30.1.2)(vite@8.0.16(@types/node@26.0.0)(esbuild@0.28.1)(tsx@4.22.4)(yaml@2.9.0))
+
+  packages/spark-report:
+    dependencies:
+      '@spark-appworks/spark-data':
+        specifier: workspace:*
+        version: link:../spark-data
+    devDependencies:
+      '@eslint/js':
+        specifier: 'catalog:'
+        version: 10.0.1(eslint@10.5.0)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.0.0
+      '@typescript-eslint/eslint-plugin':
+        specifier: 'catalog:'
+        version: 8.61.1(@typescript-eslint/parser@8.61.1(eslint@10.5.0)(typescript@6.0.3))(eslint@10.5.0)(typescript@6.0.3)
+      '@typescript-eslint/parser':
+        specifier: 'catalog:'
+        version: 8.61.1(eslint@10.5.0)(typescript@6.0.3)
+      eslint:
+        specifier: 'catalog:'
+        version: 10.5.0
       typescript:
         specifier: 'catalog:'
         version: 6.0.3

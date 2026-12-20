@@ -28,7 +28,7 @@
 
 ### 现状与建设计划
 
-直接参与的包有[spark-data](00-appworks-plan.md#package-spark-data)。先核资源绑定和缺权限载荷的正式含义。以同一应用双企业、同键不同源为放行条件，再让各专题接入。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
+共同交付还涉及[spark-report](00-appworks-plan.md#package-spark-report)。直接参与的包有[spark-data](00-appworks-plan.md#package-spark-data)。先核资源绑定和缺权限载荷的正式含义。以同一应用双企业、同键不同源为放行条件，再让各专题接入。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
 
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |
@@ -42,7 +42,7 @@
 
 2026-12-19 第 1199 批（03-04-05-02-04，本地）。[实体预检与捕获](../../packages/spark-data/src/strategies/query-save/query-save-capture-delegate.ts#L298)和[原查询封包](../../packages/spark-data/src/query/formal-owner/query/query-context.ts#L789)在比较差异或派发前[检查非有限数](../../packages/spark-data/src/query/query-save-value.ts#L26)，避免误清空或漏报变化。[两个执行方](../../packages/spark-data/src/tests/crud/validation/query-save-validation.test.ts#L1019)遇订单嵌套 NaN 均未写，保留草稿，修正后分别提交。[工单分派](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L861)拒绝正负无穷大，新增和修改保留合法 0、false 和显式 null，修正后按原键只发一次。数组原值 `[null]` 换成 `[NaN]` 时不漏报差异，阻止同行其他列单独派发。普通实体缺权限载荷的语义仍待服务方确认。
 
-2026-12-19 第 1200 批（03-04-05-02-05，本地）。[原查询](../../packages/spark-data/src/query/formal-owner/query/query-context.ts#L522)与[视图接纳](../../packages/spark-data/src/strategies/query-save/query-save-receipt-delegate.ts#L42)核[原生行键](../../packages/spark-data/src/query/query-save-value.ts#L40)。仅[整批同模型](../../packages/spark-data/src/query/formal-owner/request/request.ts#L167)恰有一笔更新且回执省略键字段时，沿用已有单行补丁合同。显式空键或数组键、[同视图多行缺键](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L894)与[两个视图分别缺键](../../tests/runtime/data-space/formal-owner/data-space-save-parity.test.ts#L226)均不能按位置确认。[包内更新与删除](../../packages/spark-data/src/tests/crud/validation/query-save-receipt-identity.test.ts#L700)拒绝数组键，完整乱序回执仍可按键配对。[工单释放](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L604)后，异常回执保留原批未知、零确认且只派发一次。另一企业同键未变。独立回读已见分派结果，仍需服务方按原请求证明终态。
+2026-12-19 第 1200 批（03-04-05-02-05，本地）。[原查询](../../packages/spark-data/src/query/formal-owner/query/query-context.ts#L522)与[视图接纳](../../packages/spark-data/src/strategies/query-save/query-save-receipt-delegate.ts#L42)核[原生行键](../../packages/spark-data/src/query/query-save-value.ts#L40)。仅[整批同模型](../../packages/spark-data/src/query/formal-owner/request/request.ts#L167)恰有一笔更新且回执省略键字段时，沿用已有单行补丁合同。显式空键或数组键、[同视图多行缺键](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L894)与[两个视图分别缺键](../../tests/runtime/data-space/formal-owner/data-space-save-parity.test.ts#L226)均不能按位置确认。[包内更新与删除](../../packages/spark-data/src/tests/crud/validation/query-save-receipt-identity.test.ts#L719)拒绝数组键，完整乱序回执仍可按键配对。[工单释放](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L604)后，异常回执保留原批未知、零确认且只派发一次。另一企业同键未变。独立回读已见分派结果，仍需服务方按原请求证明终态。
 
 ## 验收标准
 
@@ -64,7 +64,7 @@
 
 2026-12-19 第 1196 批（03-04-05-02-01，本地装配）。[正式模型解析](../../src/platform-adapters/data-space/assembler.ts#L51)为两条装配路径保留各自引用的模型快照。普通场景在[只读投影工厂运行前](../../src/platform-adapters/data-space/assembler.ts#L258)选定每个正式模型的适配器。[混合场景](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts#L709)让投影工厂修改数组内容、字段别名或增删命令登记。列表和详情均读原值 A，独立重装读 B。命令和普通查询按原登记绑定，下次才使用新登记。此处 A、B 是本地样本值，未证明正式租户资源解析。
 
-2026-12-17 第 830 批（03-04-05-02-05，本地）。[分项核验](../../packages/spark-data/src/tests/crud/validation/query-save-receipt-identity.test.ts#L223)分别保留已生效与未生效结果。[分派发出后释放](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L604)时，原数据集不能借新企业视图核验。原键确认后可释放已结算日志。回执丢失或错键时，即使办理人重开读到变更，原批仍为未知，不能清除或在已销毁数据集再次核验。甲同键及日志未变，三种情况各只写一次。实服仍需原请求的正式结算证据。
+2026-12-17 第 830 批（03-04-05-02-05，本地）。[分项核验](../../packages/spark-data/src/tests/crud/validation/query-save-receipt-identity.test.ts#L242)分别保留已生效与未生效结果。[分派发出后释放](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L604)时，原数据集不能借新企业视图核验。原键确认后可释放已结算日志。回执丢失或错键时，即使办理人重开读到变更，原批仍为未知，不能清除或在已销毁数据集再次核验。甲同键及日志未变，三种情况各只写一次。实服仍需原请求的正式结算证据。
 
 2026-12-17 第 829 批（03-04-05-02-04，本地）。[保存前捕获](../../packages/spark-data/src/tests/crud/validation/query-save-validation.test.ts#L199)与[分派后再次编辑](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L705)配对。乙提交工单 K 的办理人 worker，等待回执时改为 other 或改回空串，两者均保留为新草稿。独立重开只见 worker，撤销后原页回到 worker，全程一次写入。[字段与分页](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L559)核原行键与实际改列，撤权拒写，未加载行不删除。普通实体缺权限载荷的正式含义仍待服务方确认。
 
@@ -72,7 +72,7 @@
 
 2026-12-17 第 827 批（03-04-05-02-02，本地）。[同表双视图](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L393)在禁用来源目录后，甲的空间拒绝乙的详情视图。乙详情分派尚未返回时列表不能提交同键草稿，丢失回执时列表也不能接管原批次。按原批回读确认后，乙只发生一次分派，列表草稿保留，办理人独立重开读到变更，甲同键未变。夹具未验证实服隔离。
 
-2026-12-17 第 826 批（03-04-05-02-01，本地）。[发布场景加载](../../src/platform-adapters/data-space/runtime.ts#L549)和[独立装配](../../src/platform-adapters/data-space/runtime.ts#L599)在读取正式定义前验证绑定证明版本。只有未声明版本沿用旧摘要，显式版本限数字 2。[旧摘要对照](../../tests/runtime/data-space/runtime-binding-version.test.ts#L9)使用同一空模型计划的有效旧摘要，显式 1、3、字符串 2、null 均拒绝，不读取文件、空间或模型。不能据此证明企业数据宿主与服务端绑定有效性。
+2026-12-17 第 826 批（03-04-05-02-01，本地）。[发布场景加载](../../src/platform-adapters/data-space/runtime.ts#L548)和[独立装配](../../src/platform-adapters/data-space/runtime.ts#L598)在读取正式定义前验证绑定证明版本。只有未声明版本沿用旧摘要，显式版本限数字 2。[旧摘要对照](../../tests/runtime/data-space/runtime-binding-version.test.ts#L9)使用同一空模型计划的有效旧摘要，显式 1、3、字符串 2、null 均拒绝，不读取文件、空间或模型。不能据此证明企业数据宿主与服务端绑定有效性。
 
 第 631 批（03-04-05-02-05，本地）。[已释放视图](../../packages/spark-data/src/strategies/query-save/query-save-delegate.ts#L96)不再接纳界面结果，[原派发](../../packages/spark-data/src/strategies/query-save/query-save-dispatch-delegate.ts#L338)仍按捕获的身份、行键及分项核回执，跳过已销毁视图的草稿清理。[工单分派三例](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L604)在 B 发出后销毁页面并打开 A 同键。完整回执在原批次确认一项，旧调用报结果失效。丢回执或错键维持未知，均只派发一次。A 无旧日志且数据未变，B 接单人独立回读。夹具保留原数据集引用以观察日志，未证明刷新浏览器后的持久恢复，原次终态仍待服务合同。
 

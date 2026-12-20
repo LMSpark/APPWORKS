@@ -76,10 +76,18 @@ $env:LOWCODE_GATEWAY_URL='http://127.0.0.1:8080'
 packages/
 ├── spark-ai/                    # 🤖 AI 运行时（Function Calling 会话、DTS ClassModel 知识、页面编辑工具）
 ├── spark-app/                   # 🏗️ 应用层基础设施（路由、认证、宿主配置、插件系统）
+├── spark-approval/              # 审批办理的候选人、分支与后继条件
+├── spark-batch/                 # Excel 版式与转换、PDF 规则与任务恢复
 ├── spark-component/             # ⚙️ 组件核心系统（注册表、能力管理、上下文、页面渲染器）
 ├── spark-data/                  # 📊 数据空间（DataSet、DataView、TreeManager、关系与聚合）
+├── spark-files/                 # 单文件派发、原字节核验与快照
 ├── spark-json-document/         # 🧾 结构化 JSON 文档与树数据基础
+├── spark-numbering/             # 业务编号分段、日期与序号区间
+├── spark-page-delivery/         # 页面发布清单、快照核验与恢复
+├── spark-process/               # 工作流与审批的流程图布局和编辑
 ├── spark-project-model/         # 📄 项目蓝图、PageTool、ScenarioViewFile 与 PageRuntime
+├── spark-reference-data/        # 字典定义、候选字段与条目保存
+├── spark-report/                # 报表版本、模型绑定与保存回读
 ├── spark-utils/                 # 🛠️ 共享工具（Logger、HTTP、能力键、基础类型）
 └── vite-plugin-spark-catalog/   # 组件扫描配置与命名工具
 ```
@@ -94,7 +102,7 @@ packages/
 ```text
 SPARK_AppWorks/
 ├── src/                              # 应用入口、平台适配、服务与业务页（归属见 docs/architecture/code-placement.md）
-├── packages/                         # 8 个正式 workspace 包
+├── packages/                         # 15 个运行与建设包及 1 个目录构建插件
 ├── tests/                            # 应用、运行时、脚本、组件与治理回归
 │   └── support/fixtures/             # 长期测试夹具
 ├── config/

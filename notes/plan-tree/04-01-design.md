@@ -52,7 +52,7 @@
 
 2026-12-16 第 694 批（04-01-02，预览隔离）。场景仍在装配时外部配置变化，[预览宿主](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L418)立即释放尚未挂载的旧实例，已显示的试填和待核结果仍按原实例处理。[延迟场景响应](../../tests/app/dev/dev-preview-tab-loop.test.ts#L464)在旧请求未返回时核销毁标记，自动装载后再返回旧结果，新实例保持可用，业务请求为零。预览释放不表示远程请求被撤销，也不能证明正式发布生效。
 
-2026-12-16 第 693 批（04-01-01，本地生产构建）。[Vue 交付清单](../../tools/vite-plugin-vue-page-build.ts#L69)按 [Vite 输出](../../vite.config.ts#L169)把 fonts、images、assets 纳入同一版本，复用[落盘检查](04-02-bindings.md#验收标准)。[替换、缺失及多余文件](../../tests/scripts/vite-plugin-vue-page-build.test.ts#L30)覆盖字体、图片和二进制依赖。独立核对 62 条入口的输出文件、424 份资源摘要、CSS 引用的 WOFF 与 TTF 和清单摘要 e600dcfc19520171ded8c475e7e3c6f432aef39ac23781b83b380d6af2d1b134。部署方仍须核目标版本，企业独立打开验证实际装载。配置页继续按工具三文件与共享场景的整组发布证明验收。
+2026-12-16 第 693 批（04-01-01，本地生产构建）。[Vue 交付清单](../../tools/vite-plugin-vue-page-build.ts#L69)按 [Vite 输出](../../vite.config.ts#L175)把 fonts、images、assets 纳入同一版本，复用[落盘检查](04-02-bindings.md#验收标准)。[替换、缺失及多余文件](../../tests/scripts/vite-plugin-vue-page-build.test.ts#L30)覆盖字体、图片和二进制依赖。独立核对 62 条入口的输出文件、424 份资源摘要、CSS 引用的 WOFF 与 TTF 和清单摘要 e600dcfc19520171ded8c475e7e3c6f432aef39ac23781b83b380d6af2d1b134。部署方仍须核目标版本，企业独立打开验证实际装载。配置页继续按工具三文件与共享场景的整组发布证明验收。
 
 2026-12-14 第 405 批（04-01-02，本地验证）。[冲突恢复](../../packages/spark-app/src/router/page-runtime-pool.ts#L782)将核验通过的发布清单和适用回执仅交给本次装载，重核身份和文件证明，后续独立读取。[原页挂载](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L687)验证两种入口均装载复核的第二版，下次通知和刷新独立采用第三版。
 
@@ -64,7 +64,7 @@
 
 2026-12-14 第 401 批（04-01-02，本地验证）。[第一版共享场景快照](../../packages/spark-app/src/router/page-runtime-pool.ts#L692)在任何场景装配前核整组版本、文件名、来源、摘要、正文场景身份与表集合。表内规则由宿主装配器核验。[六项对照](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L611)覆盖有效交付、附加场景错配、无效表集合、校验后来源替换、版本或来源错误。保留已核原文。
 
-2026-12-14 第 400 批（04-01-02，本地验证）。[新发布前复核](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L598)同时检查场景文件与定义视图，主场景和附加场景逐一核对。[八种组合](../../tests/app/dev/page-publication-component-contracts.ts#L20)覆盖 pagedata 和 Dataset Plan，已有文件草稿时零归档，切换指针前新改稿则停止提交，保留草稿和已生成快照。不改变原提交核验入口。
+2026-12-14 第 400 批（04-01-02，本地验证）。[新发布前复核](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L597)同时检查场景文件与定义视图，主场景和附加场景逐一核对。[八种组合](../../tests/app/dev/page-publication-component-contracts.ts#L20)覆盖 pagedata 和 Dataset Plan，已有文件草稿时零归档，切换指针前新改稿则停止提交，保留草稿和已生成快照。不改变原提交核验入口。
 
 2026-12-14 第 399 批（04-01-02，本地验证）。[预览版本与装配](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L352)共用原节点、地址、主场景和全部调用场景定义快照，工具三文件沿用本次工作稿。[分别修改主场景及附加场景](../../tests/app/dev/dev-preview-tab-loop.test.ts#L494)后重开，分页大小和临时版本一起变化，旧实例释放，未发业务请求。临时版本不充当正式发布证明。
 

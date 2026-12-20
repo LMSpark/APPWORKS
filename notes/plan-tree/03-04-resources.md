@@ -53,7 +53,7 @@ DataSet 按场景组织数据。DataTable 持有资源、模型、接口及读�
 
 ## 验收标准
 
-2026-12-19 第 1184 批（03-04-02，本地）。[场景装配](../../src/platform-adapters/data-space/runtime.ts#L93)在读取元数据前固定本次命令、文件、投影和模型适配器登记项，保留原执行域检查，装配期间切域则释放数据集。[Dataset Plan](../../src/platform-adapters/data-space/runtime.ts#L598)同样固定原页面、视图配置及检查函数。[命令](../../tests/runtime/data-space/command-resource-load.test.ts#L25)、[文件查询](../../tests/runtime/data-space/command-resource-load.test.ts#L53)及[视图配置](../../tests/runtime/data-space/command-resource-load.test.ts#L70)验证调用方换登记、替换检查、装配中失效及访问器不放行。仅固定本次登记引用，实际权限仍按原查询核验。未证明实服绑定版本与跨源拒绝。
+2026-12-19 第 1184 批（03-04-02，本地）。[场景装配](../../src/platform-adapters/data-space/runtime.ts#L92)在读取元数据前固定本次命令、文件、投影和模型适配器登记项，保留原执行域检查，装配期间切域则释放数据集。[Dataset Plan](../../src/platform-adapters/data-space/runtime.ts#L597)同样固定原页面、视图配置及检查函数。[命令](../../tests/runtime/data-space/command-resource-load.test.ts#L25)、[文件查询](../../tests/runtime/data-space/command-resource-load.test.ts#L53)及[视图配置](../../tests/runtime/data-space/command-resource-load.test.ts#L70)验证调用方换登记、替换检查、装配中失效及访问器不放行。仅固定本次登记引用，实际权限仍按原查询核验。未证明实服绑定版本与跨源拒绝。
 
 2026-12-17 第 814 批（03-04-02，本地）。[引用行的宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L745)在异步返回时核对原数据视图。派发后换源或视图释放，旧调用不向新来源提示失败或刷新待办。[同键工单](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L245)在乙提交时切到甲，乙成功仍按乙的原键回读，丢回执保留原调用未确认结果且不重发。两种情况均只写乙一次，甲重查仍待办。使用独立运行实例和模拟服务，未证实正式数据宿主、绑定版本及跨企业引用的服务端校验。
 
@@ -63,13 +63,13 @@ DataSet 按场景组织数据。DataTable 持有资源、模型、接口及读�
 
 2026-12-14 第 330 批（03-04-02，阶段本地回归）。[表格](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L367)按实际绑定视图换代重建，切换后展示新视图同键行，释放旧编辑器。[声明保存](../../tests/runtime/data-space/metadata/metadata.declarations.test.ts#L549)区分只读与换域零派发、服务拒绝一次派发，均保留修改。根回归 860 文件 15911 项通过。按[双企交接](../../docs/architecture/appworks-project-planning/host-contract-and-data-transfer.md#53-同一工单应用的双企业页面复核)，还需正式来源引用及独立 Vue 入口跨源拒绝证据。
 
-2026-12-14 第 329 批（03-04-02，本地验证）。[正式模型更新](../../packages/spark-data/src/strategies/query-save/query-save-capture-delegate.ts#L64)按所选行实际变化字段复核原查询，未授权即拒绝本次捕获。[字段与动作](../../packages/spark-data/src/strategies/query/field-access-delegate.ts#L104)拒绝其他查询交付的原行对象。[双企工单](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L185)模拟同页同键、不同正式模型来源，A 直存零派发，B 拒用 A 行对象，仅一次提交分派字段，按键独立重开 B、A。[别名字段](../../tests/runtime/data-space/formal-owner/data-space-model-alias.test.ts#L311)分别验只读不发、服务拒绝保留修改。尚未证明序列化跨源引用、真实 Vue 分派入口与双企业实服验收。
+2026-12-14 第 329 批（03-04-02，本地验证）。[正式模型更新](../../packages/spark-data/src/strategies/query-save/query-save-capture-delegate.ts#L64)按所选行实际变化字段复核原查询，未授权即拒绝本次捕获。[字段与动作](../../packages/spark-data/src/strategies/query/field-access-delegate.ts#L104)拒绝其他查询交付的原行对象。[双企工单](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L184)模拟同页同键、不同正式模型来源，A 直存零派发，B 拒用 A 行对象，仅一次提交分派字段，按键独立重开 B、A。[别名字段](../../tests/runtime/data-space/formal-owner/data-space-model-alias.test.ts#L311)分别验只读不发、服务拒绝保留修改。尚未证明序列化跨源引用、真实 Vue 分派入口与双企业实服验收。
 
-2026-12-14 第 328 批（03-04-02，本地验证）。[页面加载](../../src/platform-adapters/data-space/runtime.ts#L546)固定本次 Dataset 发布证明，[场景装配](../../src/platform-adapters/data-space/runtime.ts#L613)按登记核必需资源。[反例](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L334)验证文件读期间替换摘要、工作流缺整组布局和命令均在元数据读取前拒绝。未验实服。
+2026-12-14 第 328 批（03-04-02，本地验证）。[页面加载](../../src/platform-adapters/data-space/runtime.ts#L545)固定本次 Dataset 发布证明，[场景装配](../../src/platform-adapters/data-space/runtime.ts#L612)按登记核必需资源。[反例](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L333)验证文件读期间替换摘要、工作流缺整组布局和命令均在元数据读取前拒绝。未验实服。
 
-2026-12-14 第 327 批（03-04-02，本地验证）。[摘要与装配](../../src/platform-adapters/data-space/runtime.ts#L639)固定本次传入的证明和正式模型定义，摘要计算与后续装配共用模型快照。[异步变更](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L154)验证等待时更换来源不能改变已核资源，换预期摘要不能放行，独立重开重新核模型。未验实服。
+2026-12-14 第 327 批（03-04-02，本地验证）。[摘要与装配](../../src/platform-adapters/data-space/runtime.ts#L638)固定本次传入的证明和正式模型定义，摘要计算与后续装配共用模型快照。[异步变更](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L154)验证等待时更换来源不能改变已核资源，换预期摘要不能放行，独立重开重新核模型。未验实服。
 
-2026-12-14 第 326 批（03-04-02，本地验证）。[计划装配](../../src/platform-adapters/data-space/runtime.ts#L602)先核当前应用与请求执行域，在元数据返回、执行摘要生成及回传后复核原身份，并向文件、工作流和模型规则传递检查。[直接调用](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L132)验证错应用零读取、同应用换会话零回传、回传时切域不交付旧数据集及正常装配。未验证双企逐模型正式资源授权。
+2026-12-14 第 326 批（03-04-02，本地验证）。[计划装配](../../src/platform-adapters/data-space/runtime.ts#L601)先核当前应用与请求执行域，在元数据返回、执行摘要生成及回传后复核原身份，并向文件、工作流和模型规则传递检查。[直接调用](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L132)验证错应用零读取、同应用换会话零回传、回传时切域不交付旧数据集及正常装配。未验证双企逐模型正式资源授权。
 
 2026-12-14 第 319 批（03-04-02，本地验证）。SmartBid 页 05 的[历史原行核对](../../src/views/features/application/smart-bid/authority/resource-version-reader.ts#L73)限定本次历史查询选中的对象，回读核对版本 ID 和类型版本。[来源反例](../../tests/app/features/application/smart-bid/domain/content/references/resource-use/resource-version-reader.test.ts#L53)验证副本、另一视图同键行和宿主资料变化均不发起原版查询，场景切换后的迟到结果拒收。仅覆盖该应用资料消费，工单双企分派仍需独立证据。
 
@@ -77,7 +77,7 @@ DataSet 按场景组织数据。DataTable 持有资源、模型、接口及读�
 
 2026-12-14 第 317 批（03-04-02，本地验证）。[行消息](../../packages/spark-component/src/page/actions/action-message-row.ts#L14)只接收本视图原行及可追溯的标准镜像，完整主键仅用于排除歧义。[同键跨视图反例](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1082)核外来原行、镜像和无来源副本均不展示、不续接，本视图镜像按原行权限展示。正式跨企业引用和分派仍待验。
 
-2026-12-14 第 316 批（03-04-02，本地验证）。[同应用同键切企](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L276)用模拟服务加载 A、B、重开 A 三份独立场景，核对请求租户头和 K 的不同内容。A 的迟到读取被丢弃，原 A、B 视图失效后均不能再派发查询。仍需正式资源绑定、跨源引用拒绝、分派回执及原源回读证据。
+2026-12-14 第 316 批（03-04-02，本地验证）。[同应用同键切企](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L275)用模拟服务加载 A、B、重开 A 三份独立场景，核对请求租户头和 K 的不同内容。A 的迟到读取被丢弃，原 A、B 视图失效后均不能再派发查询。仍需正式资源绑定、跨源引用拒绝、分派回执及原源回读证据。
 
 让 A、B 用相同逻辑视图读取各自的 K。核应用身份不变，两笔结果的资源、范围和许可各自成立。可选设备来自 C 时另核其正式引用。
 

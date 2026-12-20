@@ -11,7 +11,7 @@ import {PageRuntime, PageTool, type ProjectBlueprintRecord} from '@spark-appwork
 import { lowcodeApi, lowcodeBlueprintRecords, lowcodeHttp } from '@/platform-adapters/lowcode-http'
 import { assembleLowcodeRuntimeNavigation, resolveLowcodePageNavigationReceipt } from '@/platform-adapters/application-access/lowcode-navigation'
 import {lowcodeNavigationAuthorization} from '@/platform-adapters/resources/shared/navigation-authorization-resource'
-import {createPageToolDatasetPublicationManifest, createPageToolPublicationManifest, parsePageToolPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
+import {createPageToolDatasetPublicationManifest, createPageToolPublicationManifest, parsePageToolPublicationManifest} from '@spark-appworks/spark-page-delivery'
 
 function saveExecutionScope(applicationId: string, enterpriseId = 'TENANT', ownerId = enterpriseId): void {
   const shortName = enterpriseId === 'TENANT' ? 'tenant' : `tenant-${enterpriseId}`

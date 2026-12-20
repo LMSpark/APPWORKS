@@ -27,8 +27,14 @@ import FeatureRecordDialog from '@/views/features/shared/record/feature-record-d
 import ReportCreateDialog from './report-create-dialog.vue'
 import ReportVersionDialog from './report-version-dialog.vue'
 import ReportModelDialog from './report-model-dialog.vue'
-import {formatDay, syncAppName, textOf} from './report-format'
-import {commitReportChangesAndRead, reportPendingReason, UNCONFIRMED_HINT} from './report-save'
+import {
+  formatReportDay as formatDay,
+  syncReportAppName as syncAppName,
+  reportFieldText as textOf,
+  commitReportChangesAndRead,
+  reportPendingReason,
+  REPORT_UNCONFIRMED_HINT as UNCONFIRMED_HINT,
+} from '@spark-appworks/spark-report'
 import {useCreatorReferenceLookup} from '@/views/features/shared/runtime/use-creator-reference-lookup'
 
 import rule from './tool/rule.json?raw'

@@ -4,7 +4,7 @@
  * 边界：应用身份由既有请求 scope 提供，异步返回检查调用代次。
  * AI用途：按绑定加载正式模型和关系，发布证明与当前模型不符时要求重新发布。
  */
-import {sha256} from '@/platform-adapters/sha256-shared'
+import {sha256, isRecord} from '@spark-appworks/spark-utils'
 import {formatFileSnapshotName} from '@spark-appworks/spark-files'
 import { DATA_SPACE_DESIGN_FORM_KEY, type DataSpaceApi } from '@/platform-adapters/api'
 import {
@@ -22,7 +22,6 @@ import { APPLICATION_CATALOG_PROJECT_ID } from '@/platform-adapters/application-
 import { readRepositoryScenarioText } from '../resources/repository/scenarios/resource'
 import { LowcodeDataSpaceAssembler, resolveLowcodeCommandBinding, type LowcodeDataSpaceAssemblerInput, type LowcodeDataSpaceAssembly } from './assembler'
 import {createRuntimeCommandBindings} from './lowcode-runtime-command-bindings'
-import { isRecord } from '@spark-appworks/spark-utils'
 import {parseJsonValue} from '@spark-appworks/spark-json-document'
 import { ProjectWorkspace, ScenarioDefinitionRecords, ScenarioDefinitionResource, ScenarioViewConfig, DataSpaceReferenceLayoutResource, ProjectToolResource, type PageRuntimeSource, type ProjectBlueprintTreeData } from '@spark-appworks/spark-project-model'
 import {lowcodeDataSpaceLayout} from './layout'

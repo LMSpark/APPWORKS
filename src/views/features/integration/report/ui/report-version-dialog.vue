@@ -26,8 +26,15 @@ import {computed, onMounted, ref, shallowRef} from 'vue'
 import {buildDataViewKey, getSparkNodeChildren, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
 import FeatureRecordDialog from '@/views/features/shared/record/feature-record-dialog.vue'
-import {activeVersion, isOn, reference, textOf} from './report-format'
-import {commitReportChangesAndRead, reportPendingReason, stageReportUpdate} from './report-save'
+import {
+  isReportVersionActive as activeVersion,
+  isReportFlagOn as isOn,
+  reportReference as reference,
+  reportFieldText as textOf,
+  commitReportChangesAndRead,
+  reportPendingReason,
+  stageReportUpdate,
+} from '@spark-appworks/spark-report'
 import {useCreatorReferenceLookup} from '@/views/features/shared/runtime/use-creator-reference-lookup'
 const {PAGE_RUNTIME, RendererButton, RendererDialog, SparkComponentRenderer, DisplayAlert, useSparkComponent} = Components
 const props = defineProps<{infoKey: string; infoId: string | number; scenarioId: string; tableRule: SparkNode; toolbarRule: SparkNode | undefined; formRule: SparkNode | undefined}>()

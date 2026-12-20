@@ -47,6 +47,12 @@
       "@spark-appworks/spark-project-model": ["./packages/spark-project-model/src/index.ts"],
       "@spark-appworks/spark-files": ["./packages/spark-files/src/index.ts"],
       "@spark-appworks/spark-process": ["./packages/spark-process/src/index.ts"],
+      "@spark-appworks/spark-reference-data": ["./packages/spark-reference-data/src/index.ts"],
+      "@spark-appworks/spark-numbering": ["./packages/spark-numbering/src/index.ts"],
+      "@spark-appworks/spark-batch": ["./packages/spark-batch/src/index.ts"],
+      "@spark-appworks/spark-approval": ["./packages/spark-approval/src/index.ts"],
+      "@spark-appworks/spark-report": ["./packages/spark-report/src/index.ts"],
+      "@spark-appworks/spark-page-delivery": ["./packages/spark-page-delivery/src/index.ts"],
       "@spark-appworks/spark-json-document": ["./packages/spark-json-document/src/index.ts"],
       "@spark-appworks/spark-json-document/schema": ["./packages/spark-json-document/src/schema/index.ts"],
       "@spark-appworks/spark-json-document/tree": ["./packages/spark-json-document/src/tree/index.ts"]

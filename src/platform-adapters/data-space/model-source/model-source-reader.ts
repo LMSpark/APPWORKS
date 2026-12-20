@@ -7,7 +7,7 @@
 import { DataViewFilter, RequestState, type DataSet, type DataView } from '@spark-appworks/spark-data'
 import type { PageDataSpaceModelSourceReader } from './source-catalog'
 import * as LowcodePlatform from '@/platform-adapters/api'
-import {DictionarySchema} from '@/platform-adapters/resources/structured-config/dictionary/schema'
+import {DictionarySchema} from '@spark-appworks/spark-reference-data'
 import { lowcodeApi, lowcodeHttp } from '@/platform-adapters/lowcode-http'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {LowcodeDataSpaceAssembler} from '../assembler'

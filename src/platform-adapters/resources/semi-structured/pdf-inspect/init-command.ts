@@ -6,13 +6,15 @@
  */
 import { PdfInspectionApi } from '@/platform-adapters/api'
 import { PdfInspectionInitResource } from './init-resource'
-import { PdfInspectionRecoveryJournal } from './recovery-journal'
-import type { PdfInspectionRecoveryOwner, PdfInspectionRecoveryStorage } from './recovery-journal'
-import type {DataSet, DataView} from '@spark-appworks/spark-data'
+import {
+  PdfInspectionRecoveryJournal,
+  type PdfInspectionRecoveryOwner,
+  type PdfInspectionRecoveryStorage,
+} from '@spark-appworks/spark-batch'
+import {type DataSet, type DataView, settleViewSave} from '@spark-appworks/spark-data'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {LowcodeDataSpaceAssemblerInput} from '@/platform-adapters/data-space/assembler'
-import {settleSemiStructuredSave} from '../save-receipt'
 import {cancelPdfInspectionFile,capturePdfInspectionUpload,PDF_INSPECTION_UPLOAD_TABLE,stagePdfInspectionFile} from './upload-command'
 import {PdfExecutionRuleChanged} from './execution-rule'
 import {PDF_INSPECTION_SCENARIO_ID} from './runtime-bindings'
@@ -120,7 +122,7 @@ export class PdfInspectionExecutionSession{
   private async settleUpload(upload:DataView,id:string):Promise<void>{
     const index=this.stagedIds.indexOf(id)
     const item=`第 ${index+1} 项上传`
-    const receipt=await settleSemiStructuredSave(upload,{id,operation:'create'}).catch((cause:unknown)=>{
+    const receipt=await settleViewSave(upload,{id,operation:'create'}).catch((cause:unknown)=>{
       const result=upload.hasUnconfirmedSave?'结果未知':'失败'
       this.uploadMessage=`${item}${result}，已确认 ${index} 项，后续未处理 ${this.stagedIds.length-index-1} 项`
       throw cause
@@ -165,7 +167,7 @@ export class PdfInspectionExecutionSession{
       this.input.onChange?.()
       if(!this.receiptRecorded){
         const id=this.requestId
-        const receipt=await settleSemiStructuredSave(init,{id,operation:'create'}).catch((cause:unknown)=>{
+        const receipt=await settleViewSave(init,{id,operation:'create'}).catch((cause:unknown)=>{
           // 只有派发前规则复核已判定不符时才释放本次未发命令，不撤销上传回执。
           if(this.ruleChanged&&!init.hasUnconfirmedSave&&init.dirtyTracking.isPendingCreate(id))init.discardPendingChanges([id])
           if(!init.hasUnconfirmedSave&&!init.dirtyTracking.isPendingCreate(id)&&!init.rows.some(row=>init.getPkKey(row)===id)){

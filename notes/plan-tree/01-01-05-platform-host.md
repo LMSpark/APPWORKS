@@ -48,7 +48,7 @@
 
 ## 验收标准
 
-2026-12-16 第 746 批（01-01-05-03）。[同页同键的三组调用](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L276)共用页面标识、场景、模型与行键 K，按甲 X、乙 X、甲 Y、重开甲 X 逐次创建页面实例。核对模型实际资源、请求企业与应用、返回行。甲 X 的迟到响应未覆盖乙 X，甲 Y 下请求 X 在读取模型前失败。重开后旧实例刷新均未派发。此处使用夹具提供执行域和模型来源，未验证正式启用版本、导航入口、实际渲染与实服数据，仍须按同一组合逐项取证。
+2026-12-16 第 746 批（01-01-05-03）。[同页同键的三组调用](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L275)共用页面标识、场景、模型与行键 K，按甲 X、乙 X、甲 Y、重开甲 X 逐次创建页面实例。核对模型实际资源、请求企业与应用、返回行。甲 X 的迟到响应未覆盖乙 X，甲 Y 下请求 X 在读取模型前失败。重开后旧实例刷新均未派发。此处使用夹具提供执行域和模型来源，未验证正式启用版本、导航入口、实际渲染与实服数据，仍须按同一组合逐项取证。
 
 供给核对见[交付、使用与版本](03-05-release.md#03-05-02)（[企业启用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-05) · [双企业同键隔离](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-17)），接收复验见[交付、使用与版本](03-05-release.md#03-05-02)（[工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06) · [工单建设至接单](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-16)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-platform-host)分别留证。
 

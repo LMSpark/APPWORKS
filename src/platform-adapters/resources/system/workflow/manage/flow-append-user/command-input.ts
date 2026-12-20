@@ -5,7 +5,7 @@
  * AI用途：确认加签前分开复核正式步骤目标和本次人员输入。
  */
 import {parseDataViewKey, resolveDataViewKey, type DataRow, type DataSet} from '@spark-appworks/spark-data'
-import {captureWorkflowUserSelection} from '../flow-run-page/input/user-selection'
+import {captureWorkflowUserSelection} from '@spark-appworks/spark-approval'
 
 export function readFlowAppendReceivers(input: unknown): string[] {
   if (!Array.isArray(input) || !input.length) throw Error('请选择办理人')

@@ -1,0 +1,15 @@
+/**
+ * @module @spark-appworks/spark-batch:index
+ * 职责：Excel 批量导入的版式、转换规则和 PDF 校验的原次恢复。
+ * 边界：保留原文件和原规则，恢复定位不能证明执行成功。上传和任务派发归原命令。
+ * AI用途：把校验结果交给原导入或核验命令。
+ */
+export {createSingleExportLayout, readSingleExportLayout, validateSingleExportLayout} from './excel-import/layout/definition'
+export {sameExcelLayoutValue} from './excel-import/layout/layout-shared'
+export {EXCEL_TRANSFORM_RULE_TYPES, EXCEL_TRANSFORM_ERROR_POLICIES, excelTransformEnumValue, createExcelTransformConfig} from './excel-import/transform/definition'
+export {visitExcelTransformExpression} from './excel-import/transform/expression'
+export {excelTransformFormSchema} from './excel-import/transform/forms'
+export {assertExcelTransformReferenceTransition} from './excel-import/transform/pipeline'
+export {validateExcelTransformRule} from './excel-import/transform/validation'
+export {type PdfInspectionRecoveryOwner, type PdfInspectionRecoveryPointer, type PdfInspectionRecoveryStorage, PdfInspectionRecoveryJournal} from './pdf-inspect/recovery-journal'
+export {validatePdfRuleConfig} from './pdf-inspect/rule-config'

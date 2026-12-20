@@ -4,13 +4,12 @@
  * 边界：字段与回执仅保存在原DataView；此处只持身份、阶段及校验证据，不创建查询或保存owner。
  * AI用途：区分新增确认、领码和编码回写，恢复时先核对原操作所处阶段。
  */
-import {RequestState,type DataRow,type DataSet,type DataView} from '@spark-appworks/spark-data'
+import {RequestState, type DataRow, type DataSet, type DataView, settleViewSave} from '@spark-appworks/spark-data'
 import { BusinessCodeAssignmentResource, ExcelTemplateUploadResource } from '@/platform-adapters/api'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {isRecord,type HttpClientBase} from '@spark-appworks/spark-utils'
 import type {LowcodeDataSpaceAssemblerInput} from '../../../../data-space/assembler'
 
-import {settleSemiStructuredSave} from '../../save-receipt'
 import {bindExcelTemplate,bindTemplateVerification} from './template'
 
 const scene='36B01771C627B9BF5CD493DC75B996A1',model='Base_Import_solution',commandTable='BusinessCodeAssignment',rule='A3A38857F7584319844A826EF9AAA881'
@@ -72,7 +71,7 @@ async function readConfirmedCoding(state:State,intent:Intent,code:string):Promis
  }catch(cause){throw new Error(`Excel编码写回已确认，但原方案回读失败：${cause instanceof Error?cause.message:String(cause)}`,{cause})}
 }
 async function saveView(state:State,view:DataView,id:string){
- const receipt=await settleSemiStructuredSave(view,{id,operation:view===state.target?'update':'create',
+ const receipt=await settleViewSave(view,{id,operation:view===state.target?'update':'create',
   ...(view===state.command?{}:{requireOriginalReceipt:true})})
  state.scope()
  return receipt

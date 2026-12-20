@@ -757,17 +757,26 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
     return this.saveDelegate.verification.verifySaveJournalAndRead(options)
   }
 
-  /** 仅核验本实例单条记录的原提交。视图、原生行键或待核范围不一致时不发请求，调用方另行决定回读和草稿处理。 */
-  async verifyRecordSave(view: DataView, id: string | number): Promise<DataSetSaveJournalReadResult> {
+  /** 仅核验本实例单视图的原提交。拒绝接管其他视图或多视图批次，调用方按业务需要独立回读。 */
+  async verifyViewSave(view: DataView, policy?: Pick<DataSetSaveJournalReadOptions, 'requireOriginalReceipt'>): Promise<DataSetSaveJournalReadResult> {
     const {batchId, views} = this.saveJournal
     const original = views[0]
     if (!batchId || views.length !== 1 || original?.state !== 'unknown'
       || original.tableName !== view.tableName || original.viewId !== view.viewId
-      || original.ids.length !== 1 || original.ids[0] !== id
-      || this.getView(view.tableName, view.viewId) !== view || !view.hasUnconfirmedSaveFor([id])) {
+      || this.getView(view.tableName, view.viewId) !== view || !view.hasUnconfirmedSave) {
+      throw Error('DATA_SET_SAVE_JOURNAL_SCOPE: 请通过原保存入口核验结果')
+    }
+    return this.verifySaveJournalAndRead({batchId, receiptViews: [view], readbackViews: [],
+      ...(policy?.requireOriginalReceipt ? {requireOriginalReceipt:true} : {})})
+  }
+
+  /** 仅核验本实例单条记录的原提交。视图、原生行键或待核范围不一致时不发请求，调用方另行决定回读和草稿处理。 */
+  async verifyRecordSave(view: DataView, id: string | number, policy?: Pick<DataSetSaveJournalReadOptions, 'requireOriginalReceipt'>): Promise<DataSetSaveJournalReadResult> {
+    const original = this.saveJournal.views[0]
+    if (view.dataSet !== this || original?.ids.length !== 1 || original.ids[0] !== id || !view.hasUnconfirmedSaveFor([id])) {
       throw Error('DATA_SET_SAVE_JOURNAL_SCOPE: 原批次或记录已变化，不能核验单条保存')
     }
-    return this.verifySaveJournalAndRead({batchId, receiptViews: [view], readbackViews: []})
+    return this.verifyViewSave(view, policy)
   }
 
   /** Resume only unfinished targets resolved by the original batch. */

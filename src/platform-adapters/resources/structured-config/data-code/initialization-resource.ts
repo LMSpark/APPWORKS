@@ -6,7 +6,7 @@
  */
 import * as SparkData from '@spark-appworks/spark-data'
 import type {CodeInitializationClient} from '@/platform-adapters/api/platform/resources/structured-config/data-code/initialization-client'
-import {CodeSequenceRange} from './code-sequence-range.js'
+import {CodeSequenceRange} from '@spark-appworks/spark-numbering'
 import {initializationDenied,projectInitialization,type CodeInitializationTarget} from './initialization-projection.js'
 
 type Executor=Parameters<SparkData.DataView['bindQueryExecutor']>[0]

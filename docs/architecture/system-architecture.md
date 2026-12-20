@@ -72,6 +72,18 @@ flowchart BT
   host --> proc["spark-process"]
   proc --> json
   proc --> utils
+  host --> referencedata["spark-reference-data"]
+  referencedata --> data
+  host --> numbering["spark-numbering"]
+  numbering --> data & json & utils
+  host --> batch["spark-batch"]
+  batch --> data & json & utils
+  host --> approval["spark-approval"]
+  approval --> data & utils
+  host --> report["spark-report"]
+  report --> data
+  host --> pagedelivery["spark-page-delivery"]
+  pagedelivery --> data & files & json & pm & utils
 ```
 
 图中箭头表示源码依赖，包含类型引用。`spark-ai` 的[会话数据命令](../../packages/spark-ai/src/agent/conversation/turn/ai-turn-resource.ts)使用 `spark-data`。`spark-component` 通过[页面上下文](../../packages/spark-component/src/page/context/buildPageContext.ts)引用 `PageRuntime` 类型。运行时由宿主提供的执行能力另按[包项目的协作合同](appworks-project-planning/platform-capability-projects.md#4-推荐依赖与协作)核验。
@@ -87,6 +99,12 @@ flowchart BT
 | `spark-json-document` | JSON 值与路径、JSON Schema（Draft 2020-12）、不可变树编辑；JSON Schema 类型的唯一来源 |
 | `spark-files` | 原文件派发、原回执及字节核验、历史版本定位。由宿主命令注入传输 |
 | `spark-process` | 工作流图的结构与布局，按当前审批定义投影历史图。实际办理归业务视图 |
+| `spark-reference-data` | 字典定义与条目的查询、候选校验和分项保存。页面只注入本次允许的候选字段。目录发现不授予数据权限。 |
+| `spark-numbering` | 业务编号的规则分段、初始化日期和顺序区间。预览不占号，正式领号委托原命令，超时不能重领。 |
+| `spark-batch` | Excel 批量导入的版式、转换规则和 PDF 校验的原次恢复。读取原请求定位，核验只接纳原任务结果。 |
+| `spark-approval` | 审批办理的分支、候选人、人数及后继条件。人员范围不扩大，办理前另核表单回执和步骤。 |
+| `spark-report` | 报表目录、版本和模型绑定的保存与回读。已确认与回读失败分开处理。仍需正式生成和产物合同。 |
+| `spark-page-delivery` | 页面工具发布清单、快照核对与原次恢复。保留工具来源和调用证明，整组一致才允许装载。 |
 | `spark-data` | 业务数据入口：`DataSet` → `DataTable` → `DataView`；DataTable 持资源/模型/api/crudConfig 与 owner adapter，DataView 持查询、权限与保存基线 |
 | `spark-project-model` | 项目蓝图、场景配置及页面调用生命周期；工具文件数据操作由 spark-data FileResource DataView/DataSet 承接，运行文件由 PageRuntimePool 按 publication proof 整组读取 |
 | `spark-component` | 组件注册表、能力上下文树、`SparkPageRenderer`、页面动作与绑定、权限判定 |

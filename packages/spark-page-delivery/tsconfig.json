@@ -1,0 +1,34 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "rootDir": "..",
+    "outDir": "./dist",
+    "composite": false,
+    "noEmit": true,
+    "paths": {
+      "@spark-appworks/spark-data": [
+        "../spark-data/src/index.ts"
+      ],
+      "@spark-appworks/spark-files": [
+        "../spark-files/src/index.ts"
+      ],
+      "@spark-appworks/spark-json-document": [
+        "../spark-json-document/src/index.ts"
+      ],
+      "@spark-appworks/spark-project-model": [
+        "../spark-project-model/src/index.ts"
+      ],
+      "@spark-appworks/spark-utils": [
+        "../spark-utils/src/index.ts"
+      ]
+    }
+  },
+  "include": [
+    "src/**/*"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist"
+  ]
+}

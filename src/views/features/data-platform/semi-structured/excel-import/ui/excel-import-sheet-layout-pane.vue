@@ -15,7 +15,7 @@ import {computed,onBeforeUnmount,ref,watch} from 'vue'
 import {RequestState,type DataRow,type SparkNode} from '@spark-appworks/spark-data'
 import {isJsonObject,type JsonSchemaObject} from '@spark-appworks/spark-json-document'
 import {PAGE_RUNTIME,useSparkComponent,type RJsonProps} from '@spark-appworks/spark-component'
-import {createSingleExportLayout,readSingleExportLayout,validateSingleExportLayout} from '@/platform-adapters/resources/semi-structured/excel-import/layout/definition'
+import {createSingleExportLayout,readSingleExportLayout,validateSingleExportLayout} from '@spark-appworks/spark-batch'
 import {excelLayoutTableKey} from '@/platform-adapters/resources/semi-structured/excel-import/layout/routes'
 import {ExcelPhysicalFieldDirectory} from '@/platform-adapters/resources/semi-structured/excel-import/metadata/physical-fields'
 type JsonArrayRowAdapter=NonNullable<RJsonProps['rowAdapter']>

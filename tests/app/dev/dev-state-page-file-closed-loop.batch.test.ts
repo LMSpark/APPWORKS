@@ -1,4 +1,4 @@
-import {sha256} from '@/platform-adapters/sha256-shared'
+import {sha256} from '@spark-appworks/spark-utils'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { createApp, effectScope } from 'vue'
 import { ScenarioViewFile } from '@spark-appworks/spark-project-model'

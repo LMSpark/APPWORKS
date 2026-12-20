@@ -6,8 +6,8 @@
  */
 import type {PageDesignAiRunResult} from '@/services/page-design/page-design-ai-runner'
 import type {PageToolFileName} from '@spark-appworks/spark-project-model'
-import type {PageToolPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
-import {sha256} from '@/platform-adapters/sha256-shared'
+import type {PageToolPublicationManifest} from '@spark-appworks/spark-page-delivery'
+import {sha256} from '@spark-appworks/spark-utils'
 
 /** 对单个候选文件作出的采纳、修改或拒绝决定。 */
 type Decision = 'accept' | 'modified' | 'reject'

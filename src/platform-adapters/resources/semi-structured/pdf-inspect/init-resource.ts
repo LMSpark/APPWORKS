@@ -7,7 +7,7 @@
 import type {BindCommandSubmitOptions,DataRow,DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {PdfInspectionApi,PdfInspectionInitInput} from '../../../api/platform/resources/semi-structured/pdf-inspect/task-api'
-import type {PdfInspectionRecoveryJournal,PdfInspectionRecoveryPointer} from './recovery-journal'
+import type {PdfInspectionRecoveryJournal,PdfInspectionRecoveryPointer} from '@spark-appworks/spark-batch'
 class Unconfirmed extends Error{}
 /** 初始化前固定的请求、压缩包标志和就绪及文件核验函数。 */
 type Prepared=Readonly<{

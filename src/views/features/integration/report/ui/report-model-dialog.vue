@@ -21,8 +21,15 @@ AI用途：确认前检查原报表及启用版本，按选中模型同步两处
 import {computed, onMounted, ref, shallowRef} from 'vue'
 import {getSparkNodeChildren, nodeId, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
-import {activeVersion, reference, textOf} from './report-format'
-import {commitReportChangesAndRead, reportPendingReason, reportSaveReadback, stageReportUpdate} from './report-save'
+import {
+  isReportVersionActive as activeVersion,
+  reportReference as reference,
+  reportFieldText as textOf,
+  commitReportChangesAndRead,
+  reportPendingReason,
+  reportSaveReadback,
+  stageReportUpdate,
+} from '@spark-appworks/spark-report'
 const {PAGE_RUNTIME, RendererButton, RendererDialog, SparkComponentRenderer, DisplayAlert, useSparkComponent} = Components
 const props = defineProps<{infoKey: string; reportKey: string; tableRule: SparkNode; footerRule: SparkNode | undefined; infoId: string | number}>()
 const emit = defineEmits<{readbackIssue: [detail: string]; close: [result?: {modelReadbackError: string | undefined}]}>()

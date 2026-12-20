@@ -27,7 +27,7 @@
 
 ### 现状与建设计划
 
-[spark-process](00-appworks-plan.md#package-spark-process)统一技术工作流和审批图的布局校验。专题页面与宿主适配承担领域规则，[spark-data](00-appworks-plan.md#package-spark-data)提供数据执行基础。先与编号责任方核新建顺序，再补原次结果查询。流程定义、正式触发和人工步骤分开验。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
+共同交付还涉及[spark-approval](00-appworks-plan.md#package-spark-approval)。[spark-process](00-appworks-plan.md#package-spark-process)统一技术工作流和审批图的布局校验。专题页面与宿主适配承担领域规则，[spark-data](00-appworks-plan.md#package-spark-data)提供数据执行基础。先与编号责任方核新建顺序，再补原次结果查询。流程定义、正式触发和人工步骤分开验。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
 
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |

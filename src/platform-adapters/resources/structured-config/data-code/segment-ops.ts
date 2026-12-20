@@ -6,7 +6,7 @@
  */
 import type {DataRow, DataSet, DataView} from '@spark-appworks/spark-data'
 import {RequestState} from '@spark-appworks/spark-data'
-import {codeNodeTypeLabel} from './design-ops'
+import {codeNodeTypeLabel} from '@spark-appworks/spark-numbering'
 
 function scope(dataSet: DataSet) {
   const main = dataSet.getView('Base_CodeDesign'), nodes = dataSet.getView('Base_CodeNodeDesign'), owner = main?.currentRow

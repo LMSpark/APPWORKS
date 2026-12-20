@@ -13,7 +13,7 @@ import { assertRuntimeDataSetPlanViewDefaults, buildDataViewKey, ensureDataSetSt
  type DataSet, type DataTable, type DataView } from '@spark-appworks/spark-data'
 import * as ProjectModel from '@spark-appworks/spark-project-model'
 import { captureComponentVersionCheck, SPARK_REGISTRY_KEY, validatePageScriptSyntax } from '@spark-appworks/spark-component'
-import { toErrorMessage } from '@spark-appworks/spark-utils'
+import {toErrorMessage, sha256 as digestOf} from '@spark-appworks/spark-utils'
 import { resolvePageToolCall } from '@/services/page-design/page-tool-call'
 import { buildConfigPageNavigationPath, readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
 import { reloadAndSyncNavigation } from '@/platform-adapters/project/project-shell'
@@ -26,13 +26,12 @@ import {
   type PageToolPublicationCall,
   type PageToolPublicationFileSource,
   type PageToolPublicationScenarioSource,
-} from '@/platform-adapters/page-delivery/page-tool-publication'
+} from '@spark-appworks/spark-page-delivery'
 import { lowcodeApi } from '@/platform-adapters/lowcode-http'
 import { assembleLowcodeRuntimeDataSetPlan, assembleLowcodeRuntimeScenario, RuntimeDataSetPlanModelBindingChangedError } from '@/platform-adapters/data-space/runtime'
 import {readRuntimeDataSetPlan,runtimePlanResourceTableNames} from '@/platform-adapters/data-space/runtime-data-set-plan-file'
 import type { DevState } from '../blueprint-state/useDevState'
 import { formatFileSnapshotName } from '@spark-appworks/spark-files'
-import { sha256 as digestOf } from '@/platform-adapters/sha256-shared'
 import { useWorkingFileNotices } from './use-working-file-notices'
 import { pageDeliveryTarget } from './node-target-resources'
 const PAGE_DESIGN_PROMPT_ROW = 'page-design-prompt'

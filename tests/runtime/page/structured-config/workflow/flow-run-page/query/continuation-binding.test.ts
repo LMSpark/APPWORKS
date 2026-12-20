@@ -16,8 +16,10 @@ it('reads continuation through the original options identity and does not turn a
     expect(read).toHaveBeenCalledWith('STEP')
     read.mockResolvedValueOnce({unknown: true}); await view.refresh()
     expect(view.loadingError?.message).toContain('布尔')
+    read.mockResolvedValueOnce({canAutoSubmit:true}); await view.refresh()
+    expect(view.loadingError?.message).toContain('布尔')
     source.queryContext = {stepId: 'OTHER'}; await view.refresh()
     expect(view.loadingError).not.toBeNull()
-    expect(read).toHaveBeenCalledTimes(2)
+    expect(read).toHaveBeenCalledTimes(3)
   } finally {ds.destroy()}
 })

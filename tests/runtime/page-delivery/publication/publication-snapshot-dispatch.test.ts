@@ -6,7 +6,7 @@ import blueprintConfig from '../../../../config/pages/application/project-bluepr
 import definitionConfig from '../../../../config/pages/data-platform/data-space-design/pagedata.json'
 import {lowcodeApi, lowcodeHttp} from '@/platform-adapters/lowcode-http'
 import {createPageFileResourceView, createPagePublicationManifestFileView} from '@/platform-adapters/page-delivery/page-tool-file-dataview'
-import {PageToolPublication} from '@/platform-adapters/page-delivery/page-tool-publication'
+import {PageToolPublication} from '@spark-appworks/spark-page-delivery'
 import {createLowcodeProjectGateways} from '@/platform-adapters/project/project-gateways'
 
 type SnapshotTransportFixture = {

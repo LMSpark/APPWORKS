@@ -7,8 +7,12 @@
 import type {CodeInitializationClient} from '@/platform-adapters/api'
 import {createCodeInitializationView} from './initialization-resource'
 import {ensureDataSetStaticInputTable,type CrudResult,type DataSet,type DataSetSaveChangesResult,type DataSpaceRuntimeApi,type DataView} from '@spark-appworks/spark-data'
-import {getCodeInitializationPlan,type CodeInitializationPlan} from './initialization-plan'
-import {resolveCodeInitializationDate,type InitializationDate} from './initialization-date'
+import {
+  getCodeInitializationPlan,
+  type CodeInitializationPlan,
+  resolveCodeInitializationDate,
+  type InitializationDate,
+} from '@spark-appworks/spark-numbering'
 
 /** 初始化弹窗使用的数据集、运行服务、组合读取能力与可选时钟。 */
 type Options=Readonly<{

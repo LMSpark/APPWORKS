@@ -28,7 +28,7 @@ import {PDF_INSPECTION_INIT_TABLE, PDF_INSPECTION_RECOVERY_TABLE, PdfInspectionE
 import {APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath, parseApplicationPathScope, resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
 import FeatureRecordDialog from '@/views/features/shared/record/feature-record-dialog.vue'
 import type {FeatureFieldSpec} from '@/views/features/shared/record/feature-field-spec'
-import {validatePdfRuleConfig} from '@/platform-adapters/resources/semi-structured/pdf-inspect/rule-config'
+import {validatePdfRuleConfig} from '@spark-appworks/spark-batch'
 import {PageTool,type PageRuntime} from '@spark-appworks/spark-project-model'
 import catalogRule from './rule.json?raw'
 import catalogScript from './script.js?raw'

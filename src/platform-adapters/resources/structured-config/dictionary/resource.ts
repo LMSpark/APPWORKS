@@ -9,7 +9,7 @@ import {DataViewFilter, type DataSet, type DataView} from '@spark-appworks/spark
 import type {AiDataEntryAdapter} from '@spark-appworks/spark-ai/agent'
 import {isRecord} from '@spark-appworks/spark-utils'
 import { DATA_SPACE_DESIGN_FORM_KEY } from '@/platform-adapters/api'
-import type { DictionaryWorkspace } from './workspace'
+import type { DictionaryWorkspace } from '@spark-appworks/spark-reference-data'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {AiDataEntryHost} from '@/platform-adapters/resources/shared/ai-data-entry-host'
 import {lowcodeApi, lowcodeHttp} from '../../../lowcode-http'

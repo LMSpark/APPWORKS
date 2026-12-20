@@ -8,7 +8,7 @@ import type {DataSet,DataRow} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
-import {excelTransformEnumValue} from './definition'
+import {excelTransformEnumValue} from '@spark-appworks/spark-batch'
 import {readExcelTransformRows} from '../metadata/queries'
 import {resolveExcelPhysicalObject} from '../metadata/physical-source'
 /** 原运行实例及当前节点的精确导出来源。 */

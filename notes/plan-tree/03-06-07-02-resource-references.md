@@ -27,14 +27,16 @@
 
 ### 现状与建设计划
 
-专题页面与宿主适配承担领域规则，[spark-data](00-appworks-plan.md#package-spark-data)提供数据执行基础，[spark-ai](00-appworks-plan.md#package-spark-ai)仅参与字典候选的字段筛选。先核来源、归属与版本，再验变更和撤销。不启用目录时已有正式绑定仍能工作。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
+[spark-reference-data](00-appworks-plan.md#package-spark-reference-data)负责字典定义与条目的查询、候选校验和分项保存。专题页面与宿主适配负责执行域和业务输入，[spark-data](00-appworks-plan.md#package-spark-data)提供数据执行基础，[spark-ai](00-appworks-plan.md#package-spark-ai)仅参与字典候选的字段筛选。先核来源、归属与版本，再验变更和撤销。不启用目录时已有正式绑定仍能工作。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
 
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |
 | [03-06-07-02-01](#03-06-07-02-01) 发现来源 | 已有物理来源预览和登记命令。[preview-view-ops.ts 208](../../src/platform-adapters/resources/database/catalog/table/preview-view-ops.ts#L208)、[register-view-ops.ts 53](../../src/platform-adapters/resources/database/catalog/table/register-view-ops.ts#L53) | 补齐功能 | 原目录同名目标阻断，跨页稳定键及服务授权投影仍须核实 | 按正式库、表、视图及来源核键，隐藏或未读全时禁止替代绑定 |
-| [03-06-07-02-02](#03-06-07-02-02) 维护字典值 | 字典维护可定位，候选追加按视图筛选 AI 可录字段。[workspace.ts 409](../../src/platform-adapters/resources/structured-config/dictionary/workspace.ts#L409)、[dictionary-setting.vue 45](../../src/views/features/data-platform/structured-config/data-dictionary/ui/dictionary-setting.vue#L45)、[workspace.ts 211](../../src/platform-adapters/resources/structured-config/dictionary/workspace.ts#L211) | 验证复用 | 编辑、候选追加和整组删除的依赖范围要分别复验 | 按原字典键查重复、并发引用和未加载条目，消费页核原值与显示名 |
+| [03-06-07-02-02](#03-06-07-02-02) 维护字典值 | 字典维护可定位，候选追加按视图筛选 AI 可录字段。[workspace.ts 410](../../packages/spark-reference-data/src/dictionary/workspace.ts#L410)、[dictionary-setting.vue 45](../../src/views/features/data-platform/structured-config/data-dictionary/ui/dictionary-setting.vue#L45)、[workspace.ts 212](../../packages/spark-reference-data/src/dictionary/workspace.ts#L212) | 验证复用 | 编辑、候选追加和整组删除的依赖范围要分别复验 | 按原字典键查重复、并发引用和未加载条目，消费页核原值与显示名 |
 | [03-06-07-02-03](#03-06-07-02-03) 提供分类维度 | 维度有保存日志复核和草案维护。[dimension-design-page.vue 424](../../src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-design-page.vue#L424)、[use-application-function-dimension-source.ts 538](../../src/views/features/application/application-function-management/ui/use-application-function-dimension-source.ts#L538) | 核定合同 | 企业公共与应用私有的正式归属、生效版本待确认 | 双方用同名不同键试选，保存后查各自原引用与版本 |
 | [03-06-07-02-04](#03-06-07-02-04) 核引用变更 | 有删除后重查、选用编辑和资源关系入口。[dimension-design-page.vue 493](../../src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-design-page.vue#L493)、[use-application-function-dimension-source.ts 393](../../src/views/features/application/application-function-management/ui/use-application-function-dimension-source.ts#L393)、[application-database-relations-content.vue 380](../../src/views/features/application/application-context/ui/application-database-relations-content.vue#L380) | 核定合同 | 跨应用撤销的强制时点与历史解释范围待定 | 生产方解除原引用，消费方分别从已开页和新页重查 |
+
+2026-12-20 [第 1248 批](../data-space-retirement-ledger.md#appworks-domain-packages-1248)（03-06-07-02-02）。独立参考数据包，统一字典定义、候选准入、条目和原提交核验，宿主只装配字段来源。
 
 2026-12-20 [第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)（03-06-07-02-02）。数据字典的设计及条目维护消费目录单选结果。选中键不可读时显示错误，不从名称或首行推断字典。
 
@@ -44,7 +46,7 @@
 
 第 912 批（03-06-07-02-03，来源绑定启用）。按[原候选查询行](../../src/platform-adapters/resources/structured-config/dimension-source/binding-editor.ts#L531)与独立查询比对定义键、编码、启用状态和定义版本。[草稿复核](../../src/platform-adapters/resources/structured-config/dimension-source/binding-editor.ts#L432)覆盖子集合、台账检查及保存前。[同名同码另一键与原键升级](../../tests/runtime/application/dimension/dimension-source-binding-editor.test.ts#L426)须保留草稿，刷新候选后重验，映射版本独立保留。[检查中替换查询](../../tests/runtime/application/dimension/dimension-source-binding-editor.test.ts#L444)拒绝派发。此处只比较当前编辑会话的可读定义，历史适用版、公共与私有归属、正式指针及并发写入条件待服务方提供。
 
-第 911 批（03-06-07-02-02，字典消费排序）。[八个蓝图候选视图](../../config/pages/data-platform/data-dictionary/pagedata.json#L18)按[维护顺序](../../src/platform-adapters/resources/structured-config/dictionary/workspace.ts#L75)查询，显式投影 ordIdx，同序按 rowid 升序，保留 typeid 过滤、val 和 txt。[独立消费实例](../../tests/app/dev/blueprint/navigation-dictionary-options.test.ts#L29)用数据层查询与本地服务夹具复核乱序、同序同名不同码及文本零。服务方仍须确认排序字段可读、有效期和停用规则，以维护后独立重开核新选与历史解释。
+第 911 批（03-06-07-02-02，字典消费排序）。[八个蓝图候选视图](../../config/pages/data-platform/data-dictionary/pagedata.json#L18)按[维护顺序](../../packages/spark-reference-data/src/dictionary/workspace.ts#L76)查询，显式投影 ordIdx，同序按 rowid 升序，保留 typeid 过滤、val 和 txt。[独立消费实例](../../tests/app/dev/blueprint/navigation-dictionary-options.test.ts#L29)用数据层查询与本地服务夹具复核乱序、同序同名不同码及文本零。服务方仍须确认排序字段可读、有效期和停用规则，以维护后独立重开核新选与历史解释。
 
 第 910 批（03-06-07-02-01，物理登记）。[逐项登记](../../src/platform-adapters/resources/database/dataset-extensions.ts#L184)仅派发一次。原命令证明分别关联[表](../../src/platform-adapters/resources/database/dataset-extensions.ts#L441)和[视图](../../src/platform-adapters/resources/database/dataset-extensions.ts#L496)的精确回执，已获回执但目录回读失败可按原对象重读。[超时或异常响应](../../tests/runtime/page/database/catalog/table-view-ops.test.ts#L149)保留待核，[同名竞争登记](../../tests/runtime/page/database/catalog/table-view-ops.test.ts#L162)不能补签。[页面](../../tests/runtime/page/database/catalog/table-and-view-page.catalog-and-dialogs.test.ts#L809)分别验证丢回执后连续核验不关闭、不重发，以及已有回执后继续回读。原次终态、服务生成的对象键与实际物理效果仍待服务方确认。
 

@@ -5,7 +5,7 @@ import {
   createPageToolDatasetPublicationManifest,
   parsePageToolPublicationManifest,
   withPageToolPublication,
-} from '@/platform-adapters/page-delivery/page-tool-publication'
+} from '@spark-appworks/spark-page-delivery'
 
 const ordersText = JSON.stringify({scenarioId:'orders', tables:{}})
 const owner = ['enterprise', 'tenant', 'actor', 'app', 'node']

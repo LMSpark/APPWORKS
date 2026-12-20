@@ -4,9 +4,10 @@
  * 边界：不保存业务行副本或第二套AI状态；AI轮次由同一运行DataSet中的通用host/session承接。
  * AI用途：为标准AI批量新增组件提供当前正式条目DataView与租户配置Agent的应用能力。
  */
+import {deriveAiDataEntryFields} from '@spark-appworks/spark-ai/agent'
 import {computed, onBeforeUnmount, ref, shallowRef, toValue, watch, type MaybeRefOrGetter} from 'vue'
 import {AI_DATA_ENTRY_HOST, type AiDataEntryAttachment, type AiDataEntryHostCapability} from '@spark-appworks/spark-component'
-import { DictionaryWorkspace } from '@/platform-adapters/resources/structured-config/dictionary/workspace-contract'
+import { DictionaryWorkspace } from '@spark-appworks/spark-reference-data'
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, useSparkComponent} from '@spark-appworks/spark-component'
 import {NativePageRuntimeSession, useSystemPageDirtySource} from '@spark-appworks/spark-app'
@@ -177,7 +178,7 @@ export function useDictionaryWorkspace(input: DictionaryPageInput) {
       } catch (cause) {for (const scenarioDataSet of dataSets.values()) scenarioDataSet.destroy(); throw cause}
       dataSet = opened.dataSet; await current.load()
       if (!isCurrent() || !session.isCurrent(current)) return
-      const owner = new DictionaryWorkspace({dataSet: opened.dataSet, dictionaryId: id, purpose: input.purpose,
+      const owner = new DictionaryWorkspace({candidateFields: deriveAiDataEntryFields, dataSet: opened.dataSet, dictionaryId: id, purpose: input.purpose,
         ...(input.create ? {create: true} : {})})
       workspace.value = owner; await owner.load()
       if (!isCurrent()) return

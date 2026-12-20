@@ -3,7 +3,7 @@ import {
   parseFlowRunHandleNodeOptions,
   readFlowRunAllowForceBack,
   readFlowRunNextTargets,
-} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options'
+} from '@spark-appworks/spark-approval'
 
 describe('flow-run-handle-options', () => {
   it('reads raw service ROWID and the original display memo without losing node identity', () => {

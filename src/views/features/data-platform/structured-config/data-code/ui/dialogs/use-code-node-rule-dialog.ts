@@ -8,7 +8,7 @@ import {computed, nextTick, onBeforeUnmount, ref, watch} from 'vue'
 import {buildDataViewKey, parseDataViewKey, RequestState, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import {isJsonObject, parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {PAGE_RUNTIME, useSparkComponent} from '@spark-appworks/spark-component'
-import {codeNodeTypeLabel} from '@/platform-adapters/resources/structured-config/data-code/design-ops'
+import {codeNodeTypeLabel} from '@spark-appworks/spark-numbering'
 import {readCodeRuleBusinessTable} from '@/platform-adapters/resources/structured-config/data-code/rule-target'
 
 /** 编码规则弹窗打开时的命名视图、编码段原键及所属业务表键。 */

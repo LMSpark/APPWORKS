@@ -6,9 +6,14 @@
  */
 import {bindDataSetReadonlyCommandQuery, buildDataViewKey, ensureDataSetResourceView, ensureDataSetStaticInputTable, type DataSet, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {assertFlowRunBranches, assertFlowRunReturn, readFlowRunNextTargets, readFlowRunForceTargets} from '../flow-run-handle-options'
-import {parseFlowRunExecUsers} from '../flow-run-exec-users'
-import {captureHandlingPeople} from './handling-people'
+import {
+  assertFlowRunBranches,
+  assertFlowRunReturn,
+  readFlowRunNextTargets,
+  readFlowRunForceTargets,
+  parseFlowRunExecUsers,
+  captureHandlingPeople,
+} from '@spark-appworks/spark-approval'
 import {createFlowRunCandidatesBinding} from '../query/candidates-binding'
 
 /** 一次办理输入所绑定的实例、模型、步骤、业务行及表单。 */

@@ -27,7 +27,7 @@ import {
 import {
   assertFlowRunCurrentNode, readFlowRunBackTargets,
   readFlowRunAllowCreator, readFlowRunForceTargets,
-} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options'
+} from '@spark-appworks/spark-approval'
 import {FlowRunApprovalInputWorkspace} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/input/approval-input-workspace'
 import {submitFlowBusinessPage} from '../model/flow-run-business-submit'
 import {

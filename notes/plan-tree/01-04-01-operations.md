@@ -78,7 +78,7 @@
 
 2026-12-15 第 558 批（01-04-01-03，本地）。[列表刷新](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L298)按原申请或审核结论独立报告读取失败，关闭窗口不推断提交结果，刷新不重发操作。[模拟取消与拒绝](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L82)确认各写一次，现行失败提示仅保留保存确认，关系状态另查。列表刷新不证明双方原键回读，仍需实服取证。
 
-2026-12-15 第 557 批（01-04-01-03，本地）。[原提交未生效](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L287)后，申请、我的申请和审核仅在原草稿清理成功后提示重新办理。保留或未清理时不重置、不刷新，区分批次释放情况。我的申请列表刷新失败仍展示核验结论。[三页模拟](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L46)与[数据层草稿验证](../../packages/spark-data/src/tests/crud/validation/query-save-receipt-identity.test.ts#L229)分开取证，实服终态与冷重开未验。
+2026-12-15 第 557 批（01-04-01-03，本地）。[原提交未生效](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L287)后，申请、我的申请和审核仅在原草稿清理成功后提示重新办理。保留或未清理时不重置、不刷新，区分批次释放情况。我的申请列表刷新失败仍展示核验结论。[三页模拟](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L46)与[数据层草稿验证](../../packages/spark-data/src/tests/crud/validation/query-save-receipt-identity.test.ts#L248)分开取证，实服终态与冷重开未验。
 
 2026-12-15 第 556 批（01-04-01-03，本地）。[授权原次核验](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L232)将申请、我的申请和审核的待核目标绑定原视图、数据集、批次及唯一记录键。[三页反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts)覆盖同键换批、同批换键均零核验，恢复原日志后只读核验且不重发。冷重开与原请求终态仍待服务方提供正式合同和样本。
 

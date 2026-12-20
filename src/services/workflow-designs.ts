@@ -4,8 +4,7 @@
  * 边界：由设计稿派生 AgentWorkflowDefinition 在 `workflow-design-definition.ts`；设计稿与 definition 的编辑和保存走 AgentWorkflowFiles 投影 DataView，本模块不写文件、不执行 Agent workflow 运行时。
  * AI用途：排查 workflow design、业务节点、ClassModel model context 或边投影时，用本模块确认前端接线；definition 派生问题转到 `workflow-design-definition.ts`。
  */
-import {sha256} from '@/platform-adapters/sha256-shared'
-import { isRecord } from '@spark-appworks/spark-utils'
+import {sha256, isRecord} from '@spark-appworks/spark-utils'
 import {assertAgentWorkflowDefinition} from '@spark-appworks/spark-ai/agent'
 import type * as SparkAgent from '@spark-appworks/spark-ai/agent'
 import {createAgentWorkflowFileDataViewOwner} from '@/platform-adapters/resources/repository/agent-workflow/agent-workflow-file-owner'

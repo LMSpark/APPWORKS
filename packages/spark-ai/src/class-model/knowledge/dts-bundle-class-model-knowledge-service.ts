@@ -173,22 +173,28 @@ public async methodGuide(input: ClassModelMethodGuideInput): Promise<string> {
       if (manifest.componentIndex?.entries[kind] === undefined) continue
       const model = await loader.ensureClassName(kind)
       if (model.declarationKind !== 'typeAlias') continue
-      const sources: DtsTypeDeclarationModel[] = [model]
+      const sources = new Set<DtsTypeDeclarationModel>()
       const visited = new Set([kind])
-      for (const source of sources) {
-        for (const edge of knowledgeDeclarationRelations(source)) {
+      for (const current of visited) {
+        const source = current === kind ? model : await loader.ensureClassName(current)
+        const edges = knowledgeDeclarationRelations(source)
+        // 纯命名组合的 members 是从它的来源推导出的缓存。再计一次会把同一声明误判成重名，
+        // 还会把已投影为方法的回调再次作为属性公开。含自身声明的类型仍提供自己的成员。
+        let derived = source.declarationKind === 'typeAlias' && edges.length > 0
+        for (const edge of edges) {
           const name = edge.targetName
-          if (name === undefined || visited.has(name)) continue
-          // 仅展开直接命名的声明，泛型实参保留在原声明中，不解析映射或索引表达式。
-          if (edge.typeText !== name && !(edge.typeText.startsWith(`${name}<`) && edge.typeText.endsWith('>'))) continue
-          if (edge.kind !== 'intersection' && edge.kind !== 'alias' && edge.kind !== 'extends') continue
-          if (duplicates.has(name) || !Object.hasOwn(manifest.classIndex, name)) continue
+          if (name === undefined || duplicates.has(name) || !Object.hasOwn(manifest.classIndex, name)
+            || (edge.kind !== 'intersection' && edge.kind !== 'alias' && edge.kind !== 'extends')
+            || (edge.typeText !== name && !(edge.typeText.startsWith(`${name}<`) && edge.typeText.endsWith('>')))) {
+            derived = false
+            continue
+          }
           visited.add(name)
-          sources.push(await loader.ensureClassName(name))
         }
+        if (!derived) sources.add(source)
       }
-      const attributes = componentMembers(sources, declarationAttributes)
-      const methods = componentMembers(sources, declarationMethods)
+      const attributes = componentMembers(model, sources, declarationAttributes)
+      const methods = componentMembers(model, sources, declarationMethods)
       projected[kind] = { ...model, typeAlias: { ...model.typeAlias, members: { attributes, methods } } }
     }
     const surface = loader.buildLoadedSurface()
@@ -209,15 +215,15 @@ function normalizeRequiredText(value: unknown, field: string): string {
 
 /** 当前声明优先，多个基类同名且未显式覆盖时不推断可用成员。 */
 function componentMembers<T extends { name: string; jsdoc: string }>(
-  sources: readonly DtsTypeDeclarationModel[],
+  direct: DtsTypeDeclarationModel,
+  sources: ReadonlySet<DtsTypeDeclarationModel>,
   read: (source: DtsTypeDeclarationModel) => readonly T[],
 ): readonly T[] {
-  const direct = sources[0]
-  if (direct === undefined) return []
-  const own = read(direct).filter(member => !member.jsdoc.includes('@internal'))
+  const own = sources.has(direct) ? read(direct).filter(member => !member.jsdoc.includes('@internal')) : []
   const names = new Set(own.map(member => member.name))
   const inherited = new Map<string, T | undefined>()
-  for (const source of sources.slice(1)) {
+  for (const source of sources) {
+    if (source === direct) continue
     for (const member of read(source)) {
       if (!names.has(member.name) && !member.jsdoc.includes('@internal')) inherited.set(member.name, inherited.has(member.name) ? undefined : member)
     }

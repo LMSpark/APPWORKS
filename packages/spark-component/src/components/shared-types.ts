@@ -10,7 +10,7 @@
  * ValueRef<T> 是 Vue Ref<T> 的最小结构约束，
  * 用于纯 TS 文件中接受 ref-like 对象而无需 import vue。
  */
-import type { DataMember, DataView } from '@spark-appworks/spark-data'
+import type { DataMember, DataView, DataViewFilterOperator } from '@spark-appworks/spark-data'
 import type { SparkNode, SparkNodeChildren } from '@spark-appworks/spark-data'
 import type {
   AddRowHandler,
@@ -152,6 +152,8 @@ export type SparkFieldMemberProps = {
  * 不引入 `SparkNodeProps`，以便具体组件能够显式挂在根层上而不形成重复继承。
  */
 export type SparkFieldSemanticProps<TValue = unknown> = {
+  /** 用作筛选条件时由父容器读取的操作符。显式值优先于字段默认推断，须通过过滤表达式校验。 */
+  filterOp?: DataViewFilterOperator
   /** 值所属视图，完整键为数据空间ID@模型名称@视图名称；省略时继承父数据上下文，显式键不存在则报错。 */
   dataViewKey?: string
   /** 值的数据成员，默认currentRow。currentRow/value的字段可按数据权限编辑，其余成员只读。 */

@@ -9,6 +9,8 @@ import type { SparkNode } from '@spark-appworks/spark-data'
 
 /** 列分组配置。 */
 export type RColumnGroupProps = SparkNodeProps & {
+  /** 表格将分组的子组件放入同一列，表头读取本标题，省略时为空。 */
+  title?: string
   /** 显示标签 */
   displayLabel?: string | undefined
   /** 字段绑定名 */

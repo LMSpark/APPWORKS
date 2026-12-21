@@ -38,6 +38,8 @@
 
 2026-12-20 [第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)（05-01-03-02-04）。标准组件与应用壳共用路由投影。字典、编码、逻辑视图和工作流复用目录选择状态，数据包读取原生选中键并保留权限异常。
 
+2026-12-21 [第 1274 批](../data-space-retirement-ledger.md#appworks-component-guides-1274)（05-01-03-02-01）。[筛选操作符](../../packages/spark-component/src/components/shared-types.ts#L156)和[列分组标题](../../packages/spark-component/src/components/fields/non-data-components/FieldContextRenderer.props.ts#L13)按实际读取声明。数据源由运行实例注入，六类容器的配置查询使用视图键。
+
 2026-12-21 [第 1273 批](../data-space-retirement-ledger.md#appworks-operation-handoff-1273)（05-01-03-02-01、04）。[按钮配置](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.props.ts#L108)复用宿主动作合同声明结果方法、参数和输入提示。核对 84 个宿主命令按钮的配置字段。第 18 页按同一调用回查原结果，显式交接失败不改取别的结果。
 
 ## 验收标准

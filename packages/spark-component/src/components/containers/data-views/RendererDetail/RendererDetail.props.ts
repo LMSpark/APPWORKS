@@ -18,7 +18,7 @@ import type { RToolbarProps } from '../../layout/action/RendererToolbar/Renderer
  * 命名规范：组件 type `r-detail` → 接口名 `RDetailProps`。
  */
 export type RDetailProps = SparkNodeProps & SparkCrudDataContainerProps & SparkGridLayoutProps & {
-  /** 显式收窄为详情容器使用的 DataView 数据线。 */
+  /** @internal 由运行时注入，显式收窄为详情容器使用的 DataView 数据线。 */
     dataSource?: DataView
     /** 结构化工具栏 */
     toolbar?: RToolbarProps

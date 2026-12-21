@@ -19,7 +19,7 @@ import type { TreeEventHandler, TreeNodeDropHandler } from './zero-code'
  * 命名规范：组件 type `r-tree` → 接口名 `RTreeProps`。
  */
 export type RTreeProps = SparkNodeProps & SparkCrudDataContainerProps & {
-  /** 显式收窄为树容器使用的 DataView 数据线。 */
+  /** @internal 由运行时注入，显式收窄为树容器使用的 DataView 数据线。 */
     dataSource?: DataView
     /** 结构化工具栏 */
     toolbar?: RToolbarProps

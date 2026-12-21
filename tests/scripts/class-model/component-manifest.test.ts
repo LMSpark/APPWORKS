@@ -69,3 +69,33 @@ it('withholds a mismatched component from both the workflow panel and AI until r
     rmSync(root, {recursive:true, force:true})
   }
 })
+
+it.each([
+  ['RTableProps', ['dataViewKey', 'showDataViewMeta', 'onRowClick']],
+  ['RFormProps', ['dataViewKey', 'dataMember', 'showDataViewMeta']],
+  ['RTreeSelectProps', ['field', 'optionDataViewKey', 'checkStrictly']],
+  ['RNumberProps', ['field', 'label', 'readonly']],
+  ['RTextareaProps', ['field', 'label', 'rows']],
+  ['RColumnGroupProps', ['title']],
+  ['RFilterExpressionProps', ['title', 'allowedOperators']],
+  ['RGraphProps', ['dataViewKey']],
+  ['RTextProps', ['filterOp']],
+] as const)('offers the configured %s bindings through the workflow panel and the AI guides', async (kind, fields) => {
+  const provider = createDtsBundleClassModelKnowledgeProvider({
+    dtsClassModelManifestUrl:pathToFileURL('generated/dts-class-model/manifest.json').href,
+    rootClassName:kind,
+    fetchJson:async url => JSON.parse(readFileSync(fileURLToPath(url), 'utf8')),
+  })
+  const panel = readClassModelOptions(await provider.query({includeMembers:true})).find(item => item.kind === kind)
+  const names = panel?.attributes.map(item => item.name)
+  expect(names).toEqual(expect.arrayContaining([...fields]))
+  expect(names).not.toContain('dataSource')
+  expect(names).not.toContain('onChange')
+  if (kind === 'RTextareaProps') expect(panel?.methods.map(item => item.name)).toContain('onChange')
+  if (kind === 'RGraphProps') expect(names).not.toContain('showDataViewMeta')
+  if (kind === 'RFilterExpressionProps') expect(names).not.toContain('applyError')
+  for (const attributeName of fields) {
+    await expect(provider.attributeGuide({kind, attributeName})).resolves.toContain(attributeName)
+  }
+  expect(readClassModelOptions(await provider.query({kind, includeMembers:true}))).toEqual([panel])
+})

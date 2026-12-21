@@ -20,7 +20,7 @@ import type { RToolbarProps } from '../../layout/action/RendererToolbar/Renderer
 export type RFormProps = SparkNodeProps & SparkCrudDataContainerProps & SparkGridLayoutProps & {
   /** 每项最小宽度（如220px）；提供时按容器宽度自动换行，优先于固定gridColumns。 */
   gridMinWidth?: string
-  /** 显式收窄为表单容器使用的 DataView 数据线。 */
+  /** @internal 由运行时注入，显式收窄为表单容器使用的 DataView 数据线。 */
     dataSource?: DataView
     /** 结构化工具栏 */
     toolbar?: RToolbarProps

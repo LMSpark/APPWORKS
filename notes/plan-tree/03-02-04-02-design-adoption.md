@@ -64,6 +64,8 @@
 
 ## 验收标准
 
+2026-12-21 [第 1274 批](../data-space-retirement-ledger.md#appworks-component-guides-1274)（03-02-04-02-03、04，本地已验）。[知识服务](../../packages/spark-ai/src/class-model/knowledge/dts-bundle-class-model-knowledge-service.ts#L176)保留命名组合的唯一原声明。[显式选取](../../packages/spark-ai/src/class-model/class-model/declaration/type-alias-member-projection.ts#L94)要求同一属性来源。两版知识 Worker 各核 240 个组件声明，确认按名与工作流根查询一致。另对照 46 份规则查属性和方法，恢复 28 组、271 处配置使用。
+
 2026-12-20 第 1235 批（03-02-04-02-03～04，工作包 20，本地已验）。按 05-01-01 的公开成员合同，[知识服务](../../packages/spark-ai/src/class-model/knowledge/dts-bundle-class-model-knowledge-service.ts#L114)先固定根模型可达范围，再合并组件公开成员。[工作流设计器](../../src/views/app/workflow-designs/workflow-design-class-model.ts#L137)与按名称查组件的结果在 240 个声明上逐项一致，关键词可命中继承成员。见[本批记录](../data-space-retirement-ledger.md#appworks-component-members-1235)。
 
 2026-12-20 第 1234 批（03-02-04-02-02～04，工作包 20，本地已验）。[限定引用解析](../../packages/spark-ai/src/class-model/class-model/bundle/dts-class-model-bundle-loader.ts#L176)按文件及定义键保留跨文件引用的内部约束。原生页面、数据空间及蓝图五个模型的装配失败已修复。按参数引用反查 53 个公开模型，逐个独立装配，核缺片、刷新、同名冲突、递归约束与脚本交接。见[本批记录](../data-space-retirement-ledger.md#appworks-shard-reference-1234)。
@@ -108,7 +110,7 @@
 
 第七百九十六批（03-02-04-02-04）。[加载器](../../packages/spark-ai/src/class-model/class-model/bundle/dts-class-model-bundle-loader.ts#L58)在创建时固定清单地址，刷新不跟随后续参数对象变动。[分片 URL](../../packages/spark-ai/src/class-model/class-model/bundle/dts-bundle-url.ts#L16)按清单目录解析，越出版本目录时停止该次装载。[同名旧分片反例](../../packages/spark-ai/src/tests/class-model/read-dts-class-model-bundle-json.bundle-loader-and-reflection.test.ts#L420)核不请求旧片、无缓存结果、刷新恢复。Edge 使用本机 HTTP、生产构建 Worker 与正式生成数据，读取带查询参数的 v2 清单。RGraphProps 查询及 hiddenNodeKeys 指南正常，换入指向 v1 的清单只请求清单，缺片返回 404，恢复后同一 Worker 刷新再次取得查询和指南。未证明同一 URL 返回内容的版本一致性或实服分发。
 
-第七百九十五批（03-02-04-02-03）。[别名方法](../../packages/spark-ai/src/class-model/class-model/declaration/type-alias-member-projection.ts#L126)和[函数属性](../../packages/spark-ai/src/class-model/class-model/declaration/declaration-member-projectors.ts#L221)穿透类型分组。函数与字符串的联合仍作字段。[接口](../../packages/spark-ai/src/class-model/class-model/declaration/top-level-declaration-projectors.ts#L150)和别名按成员实际所属声明记录来源，压缩前核文件、类型、成员和声明种类。压缩后[工单派发](../../tests/scripts/class-model/type-reference-identity.test.ts#L195)分别核本地与外部同名 Worker 的参数和返回引用。正式生成后按本地文件 URL 扫描 1870 份分片，38 处同名异源逐项用新加载器先读非登记来源，再按名称取模型，全部与登记来源相同且与前者不同。未核实服分发。
+第七百九十五批（03-02-04-02-03）。[别名方法](../../packages/spark-ai/src/class-model/class-model/declaration/type-alias-member-projection.ts#L149)和[函数属性](../../packages/spark-ai/src/class-model/class-model/declaration/declaration-member-projectors.ts#L221)穿透类型分组。函数与字符串的联合仍作字段。[接口](../../packages/spark-ai/src/class-model/class-model/declaration/top-level-declaration-projectors.ts#L150)和别名按成员实际所属声明记录来源，压缩前核文件、类型、成员和声明种类。压缩后[工单派发](../../tests/scripts/class-model/type-reference-identity.test.ts#L195)分别核本地与外部同名 Worker 的参数和返回引用。正式生成后按本地文件 URL 扫描 1870 份分片，38 处同名异源逐项用新加载器先读非登记来源，再按名称取模型，全部与登记来源相同且与前者不同。未核实服分发。
 
 第七百九十四批（03-02-04-02-02）。[指南类型展示](../../packages/spark-ai/src/class-model/class-model/schema/json-schema-to-type.ts#L22)保留引用及同级组合约束，数组元素按整个组合分组。引用按名称展示，分支互斥仍由原 JSON Schema 校验。[枚举数组](../../tests/scripts/class-model/declaration-host.test.ts#L106)经生成分片同时核属性和模型指南。[递归工单](../../tests/scripts/class-model/type-reference-identity.test.ts#L120)复验子项、分支和必需成员。正式清单本地 URL 双指南核 RGraphProps.hiddenNodeKeys、跨文件 SparkNodeInput.children 和递归 FlowWorkbenchFilterExpression.filters。RendererTreeInputProps 只见分片定义，未在清单按类名登记，直接查询被拒绝。属性类型文本不证明容器可写性。
 

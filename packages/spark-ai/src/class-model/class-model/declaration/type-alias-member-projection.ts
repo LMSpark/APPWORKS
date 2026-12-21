@@ -9,7 +9,7 @@ import { readMemberDoc, readPropertyDoc } from './dts-jsdoc-reader'
 
 import { normalizeRepoPath, sourceFileFromEmitPath, readMemberName } from './dts-ast-utils'
 import { projectCommonObjectProperties } from '../schema/class-model-schema-projection'
-import { createProvenance } from './component-provenance'
+import { createProvenance, readComponentNameFromPropsFile } from './component-provenance'
 import {
   functionPropertyType,
   projectFunctionPropertySignature,
@@ -87,6 +87,28 @@ export function attributesFromObjectSchema(command: ObjectSchemaAttributesComman
   return [...declared, ...inferred]
 }
 
+/**
+ * 组件只取公共类型的部分配置时，知识服务不能沿名称展开整个基类。
+ * 仅接收静态列出的属性，选取结果和最终交叉类型须指向同一处声明。
+ */
+function pickedComponentAttributes({site, typeNode}: TypeNodeAttributesCommand): AttributeMeta[] {
+  if (!ts.isTypeReferenceNode(typeNode) || !ts.isIdentifier(typeNode.typeName) || typeNode.typeName.text !== 'Pick'
+    || !ts.isIntersectionTypeNode(typeNode.parent) || !readComponentNameFromPropsFile(normalizeRepoPath(site.sourceFile.fileName, site.context.repoRoot))) return []
+  const keys = typeNode.typeArguments?.[1]
+  if (!keys) return []
+  const schema = site.context.declarationSchema
+  const result: AttributeMeta[] = []
+  for (const key of ts.isUnionTypeNode(keys) ? keys.types : [keys]) {
+    if (!ts.isLiteralTypeNode(key) || !ts.isStringLiteral(key.literal)) continue
+    const memberName = key.literal.text
+    const member = schema.propertyDeclaration(typeNode, memberName)
+    if (!member || !ts.isPropertySignature(member) || functionPropertyType(member)
+      || member !== schema.propertyDeclaration(typeNode.parent, memberName)) continue
+    result.push(projectPropertySignature({site:{...site, sourceFile:member.getSourceFile()}, memberName, member}))
+  }
+  return result
+}
+
 export function typeNodeAttributes(command: TypeNodeAttributesCommand): AttributeMeta[] {
   const { site, typeNode } = command
   if (ts.isParenthesizedTypeNode(typeNode)) return typeNodeAttributes({site, typeNode: typeNode.type})
@@ -98,6 +120,7 @@ export function typeNodeAttributes(command: TypeNodeAttributesCommand): Attribut
     return typeNodeAttributes({ site, typeNode: transparentType })
       .map(attribute => (attribute.writable ? { ...attribute, writable: false } : attribute))
   }
+  if (ts.isTypeReferenceNode(typeNode)) return pickedComponentAttributes(command)
   if (ts.isIntersectionTypeNode(typeNode)) {
     const attributes: AttributeMeta[] = []
     const seen = new Set<string>()

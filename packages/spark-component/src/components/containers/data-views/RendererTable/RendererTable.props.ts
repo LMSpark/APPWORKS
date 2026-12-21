@@ -27,7 +27,7 @@ export type TableRowClassContext = {
  * 命名规范：组件 type `r-table` → 接口名 `RTableProps`。
  */
 export type RTableProps = SparkNodeProps & SparkInteractiveDataContainerProps & {
-  /** 显式收窄为表格容器使用的 DataView 数据线。 */
+  /** @internal 由运行时注入，显式收窄为表格容器使用的 DataView 数据线。 */
     dataSource?: DataView
     /** 是否显示纵向边框。默认 true（resizable 启用时强制开启）。 */
     border?: boolean

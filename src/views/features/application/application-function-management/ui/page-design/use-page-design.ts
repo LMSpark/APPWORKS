@@ -875,7 +875,7 @@ export function usePageDesign(state: DevState) {
         onAttempt: name => attemptedSnapshots.push(name),
       })
       assertTarget()
-      written.push(`${manifestVersion}__publication-manifest.json`)
+      written.push(formatFileSnapshotName(manifestVersion,'publication-manifest.json'))
       if (manifest.call?.projectId === projectId && manifest.call.nodeId === nodeId && manifest.pageId === pageId) {
         comparisons = comparePageAiPublication(manifest, decisions, manifestVersion)
       }

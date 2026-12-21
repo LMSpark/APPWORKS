@@ -4,6 +4,7 @@
  * 边界：文件名快照独立存在，裸文件是工作内容；场景文件通过 manifest 引用各自快照。
  * AI用途：按明确 rule/script/style 引用定位文件，禁止以最大编号推断发布版本。
  */
+import { formatFileSnapshotName } from '@spark-appworks/spark-files'
 import { PAGE_TOOL_FILE_NAMES } from './page-file'
 
 export const PAGE_TOOL_PUBLICATION_FILE_NAMES = [...PAGE_TOOL_FILE_NAMES, 'publication-manifest.json'] as const
@@ -97,5 +98,5 @@ export function pageToolPublicationVersionedFileName(
   versions: PageToolPublicationVersions,
 ): string {
   const current = versions[pageToolPublicationVersionKey(fileName)]
-  return current === null ? fileName : `${current}__${fileName}`
+  return current === null ? fileName : formatFileSnapshotName(current, fileName)
 }

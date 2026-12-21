@@ -50,6 +50,7 @@ flowchart BT
   pm["spark-project-model"] --> data
   pm --> json
   pm --> utils
+  pm --> files
   comp["spark-component"] --> data
   comp --> json
   comp --> pm

@@ -407,6 +407,43 @@ describe('tool file history reserves the original storage target before allocati
     return scope
   }
 
+  it('previews only canonical snapshot numbers without redirecting a malformed selection', async () => {
+    const scope = createHistoryFixture()
+    try {
+      const view = createPageFileResourceView({...scope,fileName:'script.js'})
+      const read = vi.mocked(scope.io.readVersion).mockImplementation(async ({version}) => `script ${version}`)
+      for (const input of ['', ' ', '01', '+1', '-0', '1e1', '0x10', '1.0000000000000001', '9007199254740992']) {
+        await expect(view.previewSourceVersion(input)).rejects.toThrow('FILE_RESOURCE_VERSION:')
+      }
+      expect(read).not.toHaveBeenCalled()
+      await expect(view.previewSourceVersion('0')).resolves.toBe('script 0')
+      await expect(view.previewSourceVersion('10')).resolves.toBe('script 10')
+      expect(scope.io.uploadVersion).not.toHaveBeenCalled()
+    } finally {scope.dataSet.destroy()}
+  })
+
+  it('rejects a mismatched history before allocation and verifies an ambiguous receipt without a second upload', async () => {
+    const scope = createHistoryFixture()
+    const entry = {version:1, fileName:'1__script.js', lastModified:null}
+    const list = vi.mocked(scope.io.listVersions)
+    try {
+      const view = createPageFileResourceView({...scope,fileName:'script.js'})
+      expect((await view.requestRefresh()).success).toBe(true)
+      list.mockResolvedValueOnce([{...entry,fileName:'1__style.css'}])
+      await expect(view.createSourceVersion()).rejects.toThrow(/快照/)
+      expect(scope.io.uploadVersion).not.toHaveBeenCalled()
+      expect(view.getSourceHistoryStatus().state).toBe('idle')
+      list.mockResolvedValueOnce([]).mockResolvedValueOnce([entry,entry])
+      await expect(view.createSourceVersion()).rejects.toThrow(/重复/)
+      expect(view.getSourceHistoryStatus()).toMatchObject({state:'unknown',version:1})
+      list.mockResolvedValueOnce([entry,entry])
+      await expect(view.verifySourceHistoryAttempt()).rejects.toThrow(/重复/)
+      expect(view.getSourceHistoryStatus().state).toBe('unknown')
+      await expect(view.verifySourceHistoryAttempt()).resolves.toMatchObject({state:'confirmed',version:1})
+      expect(scope.io.uploadVersion).toHaveBeenCalledTimes(1)
+    } finally {scope.dataSet.destroy()}
+  })
+
   it.each(['same-file','same-file-other-view','different-file'] as const)('serializes allocation only for the same file (%s)', async variant => {
     const scope=createHistoryFixture()
     let release: (() => void)|undefined

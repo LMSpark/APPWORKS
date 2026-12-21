@@ -11,7 +11,7 @@ import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprin
 import type { BlueprintOwnerLease } from '@/platform-adapters/project/blueprint-workspace/blueprint-owner-lease'
 import {createPageToolFilesIo} from '@/platform-adapters/page-delivery/file-transport'
 import {FileMutationNotDispatchedError, hasFileMutationMayHaveApplied, isFileMutationUnconfirmed, markFileMutationMayHaveApplied} from '@/platform-adapters/api/design/file-mutation-state'
-import {formatFileSnapshotName} from '@spark-appworks/spark-files'
+import {fileSnapshotHistory, formatFileSnapshotName, parseFileSnapshotVersion} from '@spark-appworks/spark-files'
 
 const TABLE='ProjectToolFile'
 type PageFileIo=ReturnType<typeof createPageToolFilesIo>
@@ -337,10 +337,11 @@ function createPageFileTransport(input:Readonly<{appId:string;io:PageFileIo;work
       const assertCurrent=captureFileOperation(input),{pageId:filePage,fileName}=knownPageFileResourceIdentity(resource)
       const versions=await io.listVersions({appId,customPath:`${appId}/${filePage}`,fileName})
       assertCurrent()
+      fileSnapshotHistory(versions,fileName)
       return versions.map(item=>({version:item.version,fileName:item.fileName,lastModified:item.lastModified}))},
     preview:async(resource,version)=>{
-      const assertCurrent=captureFileOperation(input),{pageId:filePage,fileName}=knownPageFileResourceIdentity(resource),numeric=Number(version)
-      if(!Number.isSafeInteger(numeric)||numeric<0)throw new Error('FILE_RESOURCE_VERSION: 版本号无效')
+      const assertCurrent=captureFileOperation(input),{pageId:filePage,fileName}=knownPageFileResourceIdentity(resource),numeric=parseFileSnapshotVersion(version)
+      if(numeric===null)throw new Error('FILE_RESOURCE_VERSION: 版本号无效')
       const text=await io.readVersion({appId,customPath:`${appId}/${filePage}`,fileName,version:numeric})
       assertCurrent()
       if(text===null)throw new Error('FILE_RESOURCE_VERSION_MISSING: 历史文件不存在')
@@ -348,8 +349,7 @@ function createPageFileTransport(input:Readonly<{appId:string;io:PageFileIo;work
     create:async(resource,text,onAttempt)=>{
       const assertCurrent=captureFileOperation(input),{pageId:filePage,fileName}=knownPageFileResourceIdentity(resource),customPath=`${appId}/${filePage}`
       const versions=await io.listVersions({appId,customPath,fileName});assertCurrent()
-      const version=Math.max(0,...versions.map(item=>item.version))+1,versionedFileName=formatFileSnapshotName(version,fileName)
-      if(!Number.isSafeInteger(version)||version<1||versions.some(item=>item.version===version&&item.fileName===versionedFileName))throw new Error('FILE_RESOURCE_VERSION: 快照版本无效或冲突')
+      const version=fileSnapshotHistory(versions,fileName).nextVersion(),versionedFileName=formatFileSnapshotName(version,fileName)
       onAttempt({version,fileName:versionedFileName});assertCurrent()
       try {
         await io.uploadVersion({appId,customPath,fileName,version,text,assertReady: () => {
@@ -363,13 +363,13 @@ function createPageFileTransport(input:Readonly<{appId:string;io:PageFileIo;work
         throw error
       }
       assertCurrent();const [after,readback]=await Promise.all([io.listVersions({appId,customPath,fileName}),io.readVersion({appId,customPath,fileName,version})]);assertCurrent()
-      if(!after.some(item=>item.version===version&&item.fileName===versionedFileName)||readback!==text)throw new Error(`FILE_RESOURCE_VERSION_UNCONFIRMED: ${versionedFileName} 目录或原文回读不一致`)},
+      if(!fileSnapshotHistory(after,fileName).has(version)||readback!==text)throw new Error(`FILE_RESOURCE_VERSION_UNCONFIRMED: ${versionedFileName} 目录或原文回读不一致`)},
     verify:async(resource,attempt,text)=>{
-      const assertCurrent=captureFileOperation(input),{pageId:filePage,fileName}=knownPageFileResourceIdentity(resource),customPath=`${appId}/${filePage}`,version=Number(attempt.version)
-      if(!Number.isSafeInteger(version)||version<1||attempt.fileName!==formatFileSnapshotName(version,fileName))return false
+      const assertCurrent=captureFileOperation(input),{pageId:filePage,fileName}=knownPageFileResourceIdentity(resource),customPath=`${appId}/${filePage}`,version=parseFileSnapshotVersion(attempt.version)
+      if(version===null||version<1||attempt.fileName!==formatFileSnapshotName(version,fileName))return false
       const [versions,readback]=await Promise.all([io.listVersions({appId,customPath,fileName}),io.readVersion({appId,customPath,fileName,version})])
       assertCurrent()
-      return versions.some(item=>item.version===version&&item.fileName===attempt.fileName)&&readback===text},
+      return fileSnapshotHistory(versions,fileName).has(version)&&readback===text},
   }
   return {
     read:async resource=>{

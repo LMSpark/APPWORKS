@@ -13,6 +13,12 @@ describe('project blueprint file version', () => {
     expect(pageToolPublicationVersionedFileName('rule.json', versions)).toBe('rule.json')
   })
 
+  it('does not turn a malformed snapshot number into a publication file name', () => {
+    const versions = parsePageToolPublicationVersions('r=0;s=3')
+    expect(pageToolPublicationVersionedFileName('rule.json', versions)).toBe('0__rule.json')
+    expect(() => pageToolPublicationVersionedFileName('rule.json', {...versions, rule:-1})).toThrow(/非负/)
+  })
+
   it('maps a historical scalar version to all three files', () => {
     const versions = parsePageToolPublicationVersions('2')
     expect(versions).toEqual({ rule: 2, script: 2, style: 2, manifest: null })

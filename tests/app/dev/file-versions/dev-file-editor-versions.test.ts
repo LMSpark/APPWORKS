@@ -335,6 +335,7 @@ describe('DevFileEditor snapshot identity', () => {
     const {state,wrapper,click}=setup()
     await click('版本');await flushPromises()
     const actions=wrapper.findComponent({name:'RendererTable'}).props('actions') as {children:{props:{onClick:(row:Record<string,unknown>)=>void}}[]}
+    actions.children[0]!.props.onClick({versionKey:'["page-A","script.js",2]',pageId:'page-A',fileName:'script.js',version:'02',snapshotFileName:'2__script.js'})
     actions.children[0]!.props.onClick({versionKey:'["page-A","style.css",2]',pageId:'page-A',fileName:'style.css',version:2,snapshotFileName:'2__style.css'})
     await flushPromises()
     expect(state.restorePageToolVersion).not.toHaveBeenCalled()

@@ -5,4 +5,4 @@
  * AI用途：由已装配的命令保存原件和回执，消费核验后的结果。
  */
 export {FileUploadAttempt, FileUploadUnconfirmed} from './upload-attempt'
-export {fileSnapshotVersions, formatFileSnapshotName, isFileBasename} from './snapshot'
+export {fileSnapshotHistory, fileSnapshotVersions, formatFileSnapshotName, isFileBasename, parseFileSnapshotVersion} from './snapshot'

@@ -43,6 +43,10 @@ describe('registered ProjectToolVersion resource', () => {
     expect(view.rows).toMatchObject([{pageId: 'PAGE-1', fileName: 'script.js', version: 8, lastModified: 123}])
     expect(view.deleteActionState(view.rows[0]!)).toBe('disabled')
     expect(api.listFileVersions).toHaveBeenCalledWith({appType: 'designfile', customPath: 'APP-1/PAGE-1', fileName: 'script.js'})
+    api.listFileVersions.mockResolvedValueOnce([{version:8, fileName:'8__style.css', lastModified:123}])
+    const refresh = await view.requestRefresh()
+    expect(refresh.success).toBe(false)
+    expect(view.rows.some(row => row['snapshotFileName'] === '8__style.css')).toBe(false)
     runtime.dispose()
   })
 

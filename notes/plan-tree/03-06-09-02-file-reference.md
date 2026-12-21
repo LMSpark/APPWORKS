@@ -38,6 +38,8 @@
 
 2026-12-20 [第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)（03-06-09-02-02）。独立建立 spark-files，统一单文件上传、原回执核验、快照名与版本清单。三个上传命令继续使用原 DataView，十个版本调用点直接消费包。
 
+2026-12-21 [第 1270 批](../data-space-retirement-ledger.md#appworks-snapshot-identity-1270)（03-06-09-02-01、04，本地已验）。[文件包](../../packages/spark-files/src/snapshot.ts#L44)按原文件和唯一编号核历史。[工具预览](../../src/platform-adapters/page-delivery/page-tool-file-dataview.ts#L343)拒绝非规范输入。[场景快照](../../packages/spark-project-model/src/project/project-workspace.ts#L646)共用顺序扫描，版本零可读，新快照至少为 1。目录矛盾保留已发原次，纠正后只读核验，不重传。
+
 ## 验收标准
 
 2026-12-21 [第 1263 批](../data-space-retirement-ledger.md#appworks-package-review-1263)（03-06-09-02-02、03）。[文件包](../../packages/spark-files/src/upload-attempt.ts#L58)只在原命令已按字节确认、原名和原生大小一致、调用仍有效时交出回执。[富文本](../../src/platform-adapters/api/platform/resources/rich-text/rich-text-image-upload-resource.ts#L121)再核图片路径可读。[模板发布](../../src/platform-adapters/api/platform/resources/semi-structured/excel-import/template-upload-resource.ts#L117)在独立证明前后复核，[PDF](../../src/platform-adapters/resources/semi-structured/pdf-inspect/upload-resource.ts#L72)在交接和重查时核原回执。文件名、大小不能证明内容相等。

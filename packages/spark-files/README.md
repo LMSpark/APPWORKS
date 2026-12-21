@@ -10,6 +10,8 @@
 
 ## 只读版本
 
-`formatFileSnapshotName` 组合原名与版本。对一个目录的已解码结果用 `fileSnapshotVersions` 精确匹配，保留版本零和时间，拒绝损失精度或重复的版本。正式发布证明及服务目录约束仍由宿主处理。
+`formatFileSnapshotName` 组合原名与版本。对一个目录的已解码结果用 `fileSnapshotVersions` 精确匹配，保留版本零和时间，拒绝损失精度或重复的版本。工具预览用 `parseFileSnapshotVersion` 接收非负安全整数或它的原样十进制文本。空白、补零或指数写法返回 null。
+
+已限定单个原文件的版本列表用 `fileSnapshotHistory` 核对每一项。错名或重复即报错，`has` 只认原编号，`nextVersion()` 从 1 起按最大编号递增，编号耗尽仍可读旧版。分配结果不预留编号。正式发布证明、传输及原文回读仍由调用方处理。
 
 在仓库根运行 `pnpm --filter @spark-appworks/spark-files run test:run` 可独立验证。

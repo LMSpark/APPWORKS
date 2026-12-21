@@ -325,9 +325,9 @@ async function restoreVersion(row: DataRow) {
   const projectId = props.state.projectId
   const fileName = resolvedActiveFile.value
   const originalRow = toRaw(row)
-  const version=Number(originalRow['version'])
+  const version=originalRow['version']
   if (!pageId || !alignActivePage()) return
-  if(originalRow['pageId']!==pageId||originalRow['fileName']!==fileName||!Number.isSafeInteger(version)||version<0
+  if(originalRow['pageId']!==pageId||originalRow['fileName']!==fileName||typeof version!=='number'||!Number.isSafeInteger(version)||version<0
     ||originalRow['snapshotFileName']!==formatFileSnapshotName(version,fileName)
     ||originalRow['versionKey']!==JSON.stringify([pageId,fileName,version]))return
   const runtime = props.state.blueprintPageRuntime.value

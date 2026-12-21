@@ -757,6 +757,9 @@ importers:
       '@spark-appworks/spark-data':
         specifier: workspace:*
         version: link:../spark-data
+      '@spark-appworks/spark-files':
+        specifier: workspace:*
+        version: link:../spark-files
       '@spark-appworks/spark-json-document':
         specifier: workspace:*
         version: link:../spark-json-document

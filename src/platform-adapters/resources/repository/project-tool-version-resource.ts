@@ -5,6 +5,7 @@
  * AI用途：查询历史时核对原视图、应用范围和文件身份，切换目标后拒绝旧结果。
  */
 import {DataViewLocalQuery, type DataColumn, type DataRow, type DataView, type QueryParams} from '@spark-appworks/spark-data'
+import {fileSnapshotHistory} from '@spark-appworks/spark-files'
 import type {LowcodeDesignApi} from '@/platform-adapters/api'
 
 export const PROJECT_TOOL_VERSION_TABLE = 'ProjectToolVersion'
@@ -65,6 +66,7 @@ export class ProjectToolVersionResource {
     if (JSON.stringify(this.identity({...params, context: view.queryContext})) !== JSON.stringify(identity)) {
       throw new Error('PROJECT_TOOL_VERSION_STALE: 版本目录查询身份已改变')
     }
+    fileSnapshotHistory(versions, identity.fileName)
     const rows: DataRow[] = versions.map(item => ({versionKey: JSON.stringify([identity.pageId, identity.fileName, item.version]),
       pageId: identity.pageId, fileName: identity.fileName, version: item.version, snapshotFileName: item.fileName, lastModified: item.lastModified}))
     const selected = DataViewLocalQuery.select({rows, fields: new Set(PROJECT_TOOL_VERSION_COLUMNS.map(column => column.name)), primaryKeys: ['versionKey'], params})

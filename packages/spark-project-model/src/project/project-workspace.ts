@@ -9,6 +9,7 @@
  * 领域状态、事件与投影属于 ProjectBlueprint；谁 new 谁负责生命周期。
  */
 
+import {fileSnapshotHistory, formatFileSnapshotName} from '@spark-appworks/spark-files'
 import {isFileResourceReadbackConfirmed} from '@spark-appworks/spark-data'
 import type {
   ProjectBlueprintTreeData,
@@ -530,6 +531,7 @@ constructor(options: ProjectWorkspaceOptions) {
     if (list === undefined) throw new Error('当前平台未提供场景版本读取能力')
     const versions = await list(scenarioId)
     this.assertScenarioScope(scope)
+    fileSnapshotHistory(versions, 'pagedata.json')
     return versions
   }
 
@@ -589,8 +591,7 @@ constructor(options: ProjectWorkspaceOptions) {
     try {
       const versions = await list(context.scenarioId)
       assertCurrent()
-      const matches = versions.filter(item => item.version === attempt.version && item.fileName === attempt.fileName)
-      if (matches.length !== 1) return record.status
+      if (!fileSnapshotHistory(versions, 'pagedata.json').has(attempt.version)) return record.status
       const text = await read(context.scenarioId, attempt.version)
       assertCurrent()
       if (text !== attempt.text) return record.status
@@ -642,20 +643,12 @@ constructor(options: ProjectWorkspaceOptions) {
       if (baseline !== context.text) throw new Error('SCENARIO_VIEW_CONFLICT: 工作文件已改变')
       const versions = await list(context.scenarioId)
       assertCurrent()
-      const seen = new Set<number>()
-      for (const item of versions) {
-        this.assertScenarioVersion(item.version)
-        if (item.fileName !== `${item.version}__pagedata.json` || seen.has(item.version)) {
-          throw new Error('SCENARIO_VIEW_HISTORY_INVALID: 场景历史列表编号无效或重复')
-        }
-        seen.add(item.version)
-      }
-      const version = Math.max(0, ...seen) + 1
-      this.assertScenarioVersion(version)
+      const version = fileSnapshotHistory(versions, 'pagedata.json').nextVersion()
+      const fileName = formatFileSnapshotName(version, 'pagedata.json')
       const onAttempt = (attempt: ScenarioViewVersionAttempt): void => {
         assertCurrent()
         if (attemptCaptured || attempt.scenarioId !== context.scenarioId || attempt.scope !== context.scope
-          || attempt.version !== version || attempt.fileName !== `${version}__pagedata.json`
+          || attempt.version !== version || attempt.fileName !== fileName
           || attempt.text !== context.text || typeof attempt.resourceId !== 'string' || !attempt.resourceId.trim()) {
           throw new Error('SCENARIO_VIEW_VERSION_ATTEMPT_INVALID: 快照attempt与原工作区不匹配')
         }
@@ -671,7 +664,7 @@ constructor(options: ProjectWorkspaceOptions) {
       gatewayCreateReturned = true
       if (!didCaptureAttempt()) throw new Error('SCENARIO_VIEW_VERSION_ATTEMPT_MISSING: 写入网关未捕获快照attempt')
       assertCurrent()
-      if (summary.version !== version || summary.fileName !== `${version}__pagedata.json`) throw new Error('SCENARIO_VIEW_VERSION_UNCONFIRMED: 快照身份错误')
+      if (summary.version !== version || summary.fileName !== fileName) throw new Error('SCENARIO_VIEW_VERSION_UNCONFIRMED: 快照身份错误')
       const snapshot = await read(context.scenarioId, version)
       assertCurrent()
       if (snapshot !== context.text) throw new Error('SCENARIO_VIEW_VERSION_UNCONFIRMED: 快照回读原文不一致')

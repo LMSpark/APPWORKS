@@ -33,6 +33,8 @@
 
 [范围变化](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L631)、[标记失败与归属变更](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L656)、[同名且无版本](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L698)、[缺启用版本](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L713)及[排序变化](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L722)已做本地挂载验证。服务端仍须按正式引用、权限和并发条件核定删除，双会话验证最后读取后新增版本不能被误删或残留为孤立记录。
 
+2026-12-21 第 1270 批复核发现（03-07-03-01，待实施）。[整份删除](../../src/views/features/integration/report/ui/report-management-page.vue#L316)在两表回执与刷新都成功、原报表和版本仍可见时仍提示删除成功。本地隔离调用页面删除函数及报表包重现。第 974 批已核派发前版本范围，本次只需延伸至原键回读和只读恢复，不触及报表生成服务。
+
 ## 验收标准
 
 第 1093 批（03-07-03-01，本地验证）。[应用名称回填](../../packages/spark-report/src/report-format.ts#L34)按原生应用键唯一匹配，使用正式目录的可读名称。[近似键](../../tests/runtime/application/report/report-create-dialog.test.ts#L405)和[隐藏、空白名称或目录范围收窄](../../tests/runtime/application/report/report-create-dialog.test.ts#L419)保留原报表头和初始版本草稿，修正后再提交两条记录。未验证正式导出。

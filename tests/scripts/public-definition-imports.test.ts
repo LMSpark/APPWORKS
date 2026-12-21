@@ -4,7 +4,7 @@ import {validateSingleExportLayout, validatePdfRuleConfig, excelTransformPolicy,
 import {assertFlowRunBranches, captureHandlingPeople} from '@spark-appworks/spark-approval'
 import {assertReportVersionScope, commitReportChangesAndRead} from '@spark-appworks/spark-report'
 import {parsePageToolPublicationManifest} from '@spark-appworks/spark-page-delivery'
-import {FileUploadAttempt, fileSnapshotVersions, formatFileSnapshotName} from '@spark-appworks/spark-files'
+import {FileUploadAttempt, fileSnapshotHistory, fileSnapshotVersions, formatFileSnapshotName, parseFileSnapshotVersion} from '@spark-appworks/spark-files'
 import {ApprovalLayout, WorkflowLayoutDocument, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder} from '@spark-appworks/spark-process'
 import {DataViewSelectionValue, queryRecordPresence, settleViewSave} from '@spark-appworks/spark-data'
 import {capturePageRoute,readCatalogSelection} from '@spark-appworks/spark-component'
@@ -28,7 +28,7 @@ it('exposes the shared scenario definition save through the project model root',
 })
 
 it('imports shared capture, upload and diagram contracts through workspace package roots', () => {
-  expect([capturePageRoute, readCatalogSelection, DataViewSelectionValue.singleString, freezeOwnData, FileUploadAttempt, fileSnapshotVersions, formatFileSnapshotName,
+  expect([capturePageRoute, readCatalogSelection, DataViewSelectionValue.singleString, freezeOwnData, FileUploadAttempt, fileSnapshotHistory, fileSnapshotVersions, formatFileSnapshotName, parseFileSnapshotVersion,
     ApprovalLayout.project, WorkflowLayoutDocument.arrange, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder].every(item => typeof item === 'function')).toBe(true)
 })
 

@@ -41,8 +41,8 @@
 
 | WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
 | --- | --- | --- | --- | --- | --- | --- |
-| [04-01-01](#04-01-01) 页面设计与形式选择 | 策划补充 | 可追 | [native-page-runtime-session.ts 84](../../packages/spark-app/src/router/native-page-runtime-session.ts#L84)、[SparkPageRenderer.vue 410](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L410-L411) | 原生实例和配置渲染分别装载 | 两类页面按各自正式来源核工具标识、输入输出、样式范围和版本，避免整页包装冒签 | — |
-| [04-01-02](#04-01-02) 预览与发布 | [FR-20-03](../../docs/architecture/appworks-functional-requirements.md#fr-20-03) 运行物化与兼容 <a id="fr-20-03"></a> | 可追 | [runtime-read.ts 14](../../src/platform-adapters/page-delivery/runtime-read.ts#L14)、[page-runtime-pool.ts 542](../../packages/spark-app/src/router/page-runtime-pool.ts#L542)、[page-runtime-pool.ts 636](../../packages/spark-app/src/router/page-runtime-pool.ts#L636) | 读取页面文件和检查最近发布证明有路径 | 预览不写生产。清单错版、场景缺件和历史配置在新调用逐项复核，不能回退随意快照 | — |
+| [04-01-01](#04-01-01) 页面设计与形式选择 | 策划补充 | 可追 | [native-page-runtime-session.ts 84](../../packages/spark-app/src/router/native-page-runtime-session.ts#L84)、[SparkPageRenderer.vue 411](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L411-L412) | 原生实例和配置渲染分别装载 | 两类页面按各自正式来源核工具标识、输入输出、样式范围和版本，避免整页包装冒签 | — |
+| [04-01-02](#04-01-02) 预览与发布 | [FR-20-03](../../docs/architecture/appworks-functional-requirements.md#fr-20-03) 运行物化与兼容 <a id="fr-20-03"></a> | 可追 | [runtime-read.ts 14](../../src/platform-adapters/page-delivery/runtime-read.ts#L14)、[page-runtime-pool.ts 540](../../packages/spark-app/src/router/page-runtime-pool.ts#L540)、[page-runtime-pool.ts 634](../../packages/spark-app/src/router/page-runtime-pool.ts#L634) | 读取页面文件和检查最近发布证明有路径 | 预览不写生产。清单错版、场景缺件和历史配置在新调用逐项复核，不能回退随意快照 | — |
 
 ## 验收标准
 
@@ -54,15 +54,15 @@
 
 2026-12-16 第 693 批（04-01-01，本地生产构建）。[Vue 交付清单](../../tools/vite-plugin-vue-page-build.ts#L69)按 [Vite 输出](../../vite.config.ts#L175)把 fonts、images、assets 纳入同一版本，复用[落盘检查](04-02-bindings.md#验收标准)。[替换、缺失及多余文件](../../tests/scripts/vite-plugin-vue-page-build.test.ts#L30)覆盖字体、图片和二进制依赖。独立核对 62 条入口的输出文件、424 份资源摘要、CSS 引用的 WOFF 与 TTF 和清单摘要 e600dcfc19520171ded8c475e7e3c6f432aef39ac23781b83b380d6af2d1b134。部署方仍须核目标版本，企业独立打开验证实际装载。配置页继续按工具三文件与共享场景的整组发布证明验收。
 
-2026-12-14 第 405 批（04-01-02，本地验证）。[冲突恢复](../../packages/spark-app/src/router/page-runtime-pool.ts#L782)将核验通过的发布清单和适用回执仅交给本次装载，重核身份和文件证明，后续独立读取。[原页挂载](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L687)验证两种入口均装载复核的第二版，下次通知和刷新独立采用第三版。
+2026-12-14 第 405 批（04-01-02，本地验证）。[冲突恢复](../../packages/spark-app/src/router/page-runtime-pool.ts#L780)将核验通过的发布清单和适用回执仅交给本次装载，重核身份和文件证明，后续独立读取。[原页挂载](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L687)验证两种入口均装载复核的第二版，下次通知和刷新独立采用第三版。
 
-2026-12-14 第 404 批（04-01-02，本地验证）。[原页刷新](../../packages/spark-app/src/router/page-runtime-pool.ts#L776)先检查草稿，路由更新后核原调用和绑定，再复核冲突。仅有发布引用时，同一编号恢复原内容也保留冲突提示。[组件挂载验证](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L687)覆盖路由更新时指针回退保留原数据集、新版本到位后重新渲染一次。
+2026-12-14 第 404 批（04-01-02，本地验证）。[原页刷新](../../packages/spark-app/src/router/page-runtime-pool.ts#L774)先检查草稿，路由更新后核原调用和绑定，再复核冲突。仅有发布引用时，同一编号恢复原内容也保留冲突提示。[组件挂载验证](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L687)覆盖路由更新时指针回退保留原数据集、新版本到位后重新渲染一次。
 
-2026-12-14 第 403 批（04-01-02，本地验证）。[发布通知](../../packages/spark-app/src/router/page-runtime-pool.ts#L538)对清单与导航回执两种入口复核版本。旧调用迟到不改变重载后的状态，同一认证内同页同版本来源矛盾持续报冲突，保留当前数据集。[版本复核](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L327)覆盖无关页、并发重载、冲突和新版本生效。
+2026-12-14 第 403 批（04-01-02，本地验证）。[发布通知](../../packages/spark-app/src/router/page-runtime-pool.ts#L536)对清单与导航回执两种入口复核版本。旧调用迟到不改变重载后的状态，同一认证内同页同版本来源矛盾持续报冲突，保留当前数据集。[版本复核](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L327)覆盖无关页、并发重载、冲突和新版本生效。
 
-2026-12-14 第 402 批（04-01-02，本地验证）。[文件装配](../../packages/spark-app/src/router/page-runtime-pool.ts#L643)在等待场景校验和批读之前固定摘要及回执正文，批读返回后复制三文件原文，校验和装配使用同一份内容。[来源变化](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L644)验证规则、脚本、样式各自的读取缓冲复用，以及等待期间清单摘要被替换时停止加载场景。
+2026-12-14 第 402 批（04-01-02，本地验证）。[文件装配](../../packages/spark-app/src/router/page-runtime-pool.ts#L641)在等待场景校验和批读之前固定摘要及回执正文，批读返回后复制三文件原文，校验和装配使用同一份内容。[来源变化](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L644)验证规则、脚本、样式各自的读取缓冲复用，以及等待期间清单摘要被替换时停止加载场景。
 
-2026-12-14 第 401 批（04-01-02，本地验证）。[第一版共享场景快照](../../packages/spark-app/src/router/page-runtime-pool.ts#L692)在任何场景装配前核整组版本、文件名、来源、摘要、正文场景身份与表集合。表内规则由宿主装配器核验。[六项对照](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L611)覆盖有效交付、附加场景错配、无效表集合、校验后来源替换、版本或来源错误。保留已核原文。
+2026-12-14 第 401 批（04-01-02，本地验证）。[第一版共享场景快照](../../packages/spark-app/src/router/page-runtime-pool.ts#L690)在任何场景装配前核整组版本、文件名、来源、摘要、正文场景身份与表集合。表内规则由宿主装配器核验。[六项对照](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L611)覆盖有效交付、附加场景错配、无效表集合、校验后来源替换、版本或来源错误。保留已核原文。
 
 2026-12-14 第 400 批（04-01-02，本地验证）。[新发布前复核](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L597)同时检查场景文件与定义视图，主场景和附加场景逐一核对。[八种组合](../../tests/app/dev/page-publication-component-contracts.ts#L20)覆盖 pagedata 和 Dataset Plan，已有文件草稿时零归档，切换指针前新改稿则停止提交，保留草稿和已生成快照。不改变原提交核验入口。
 

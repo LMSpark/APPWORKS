@@ -225,9 +225,9 @@ export const CSS_SCOPE = defineCapability<PageCssScopeCapability>('spark:capabil
 export const PAGE_SERVICE = defineCapability<PageServiceCapability>('spark:capability:page-service', isPageServiceCapability)
 export const PAGE_HOST_COMMAND = defineCapability<PageHostCommandCapability>('spark:capability:page-host-command',
   (value): value is PageHostCommandCapability => isCallable(value))
-/** 当前渲染调用的声明式宿主命令是否可以接受交互。仅供包内标准按钮使用。 */
-export const PAGE_HOST_COMMAND_READY = defineCapability<() => boolean>('spark:capability:page-host-command-ready',
-  (value): value is () => boolean => isCallable(value))
+/** 仅供标准按钮检查本次调用是否就绪且已装配指定命令。 */
+export const PAGE_HOST_COMMAND_READY = defineCapability<(name: string) => boolean>('spark:capability:page-host-command-ready',
+  (value): value is (name: string) => boolean => isCallable(value))
 /** 当前调用的只读节点输入，沿用脚本上下文的代次检查。 */
 export const PAGE_INPUTS = defineCapability<() => Readonly<Record<string, unknown>>>('spark:capability:page-inputs',
   (value): value is () => Readonly<Record<string, unknown>> => isCallable(value))

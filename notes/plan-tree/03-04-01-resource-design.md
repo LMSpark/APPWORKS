@@ -46,9 +46,9 @@
 
 2026-12-16 第 612 批（03-04-01-01，本地）。[设计器打开目标空间](../../src/views/features/data-platform/data-set-management/design/ui/data-set-design-page.vue#L478)时先核原项目、目标和页面代次再接收蓝图数据集。元数据返回及运行时装配后复核原作用域，调用只加载原蓝图目录及元数据场景，目标 ID 单独传入。旧调用失败不释放后来接管的会话。[关闭后迟到及原项目失效](../../tests/runtime/page/design/native/design-page/data-space-design-page.entry-parameters-invalidation.test.ts#L1060)分别验证释放蓝图且不开元数据、销毁元数据且不写入。项目失效由夹具模拟，未验证真实服务切域。
 
-2026-12-14 第 325 批（03-04-01-03，本地验证）。[页面实例池](../../packages/spark-app/src/router/page-runtime-pool.ts#L679)固定第三版清单中的场景快照，装配前逐项核文件名、执行证明版本及摘要格式、正文摘要和来源修订。[主从场景对照](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L289)用生成计划重开两个独立数据集，伴随场景任一证明异常时加载器零调用。正式模型执行摘要仍由加载器结合当前元数据核验，未证明实服采用。
+2026-12-14 第 325 批（03-04-01-03，本地验证）。[页面实例池](../../packages/spark-app/src/router/page-runtime-pool.ts#L677)固定第三版清单中的场景快照，装配前逐项核文件名、执行证明版本及摘要格式、正文摘要和来源修订。[主从场景对照](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L289)用生成计划重开两个独立数据集，伴随场景任一证明异常时加载器零调用。正式模型执行摘要仍由加载器结合当前元数据核验，未证明实服采用。
 
-2026-12-14 第 324 批（03-04-01-03，本地验证）。[发布提示检查](../../packages/spark-app/src/router/page-runtime-pool.ts#L573)仅在同一装配代次内合并。[三次装配](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L327)核第一版回执挂起时，第二版立即检查并提示第三版，第一版迟到结果不影响第二版数据，显式重载才转入第三版并释放第二版。未验企业正式采用。
+2026-12-14 第 324 批（03-04-01-03，本地验证）。[发布提示检查](../../packages/spark-app/src/router/page-runtime-pool.ts#L571)仅在同一装配代次内合并。[三次装配](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L327)核第一版回执挂起时，第二版立即检查并提示第三版，第一版迟到结果不影响第二版数据，显式重载才转入第三版并释放第二版。未验企业正式采用。
 
 2026-12-14 第 323 批（03-04-01-03，本地验证）。[原生场景发布预检](../../packages/spark-data/src/runtime-data-set-plan/builder.ts#L724)核对普通视图集合、所属模型和运行名称。[发布入口](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L567)验证仅删除 detail 也拒发旧计划，不写快照或切指针。[独立重开](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L576)对照新旧计划，旧实例保留 detail，新实例只装配 default。未验证企业正式采用。
 

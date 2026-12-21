@@ -180,7 +180,8 @@ const effectiveDisabled = computed(() => {
   if (!permissionAllowed.value && permissionDeniedMode.value === 'disable') {
     return true
   }
-  if (actionDescriptor.value?.action === 'host-command' && sparkConsume(PAGE_HOST_COMMAND_READY)?.() === false) {
+  const descriptor = actionDescriptor.value
+  if (descriptor?.action === 'host-command' && sparkConsume(PAGE_HOST_COMMAND_READY)?.(descriptor.command) === false) {
     return true
   }
   return isDisabled.value || resolvedProps.value['disabled'] === true || hostActionDisabled.value

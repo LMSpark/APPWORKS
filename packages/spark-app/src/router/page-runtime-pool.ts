@@ -4,6 +4,7 @@
  * 边界：不注册路由、不加载导航；工具文件读取与场景装配由 DynamicRouter 注入。
  * AI用途：排查页面调用实例生命周期或多标签实例隔离时，用本模块定位。
  */
+import type { PageCommandHost } from '@spark-appworks/spark-component'
 import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import type { RouteLocationNormalizedLoaded, LocationQuery, RouteParams } from 'vue-router'
 import { parseQuery } from 'vue-router'
@@ -229,11 +230,8 @@ export type PageRuntimePoolOptions = Readonly<{
     /** 宿主按本次蓝图节点提供声明和实参。 */
     nodeInputs?: NonNullable<PageRuntimeOptions['nodeInputs']>
     assertCurrent(): void
-    createHost?: (runtime: PageRuntime) => Readonly<{
-      runtime: PageRuntime
-      assertCurrent(): void
-      invoke(name: string, input: unknown, signal: AbortSignal): unknown
-    }>
+    /** 按实例装配宿主，保留该实例对各命令来源的判断。 */
+    createHost?: (runtime: PageRuntime) => PageCommandHost
   }> | undefined
   /** 装配页面调用所需场景；未注入时场景加载显式失败。 */
   loadScenario: ((command: RuntimeScenarioLoadCommand) => Promise<DataSet>) | undefined
@@ -796,6 +794,7 @@ export class PageRuntimePool {
         if (capability && capability.runtime !== runtime) throw new Error('PAGE_HOST_RUNTIME_MISMATCH')
         const host = capability && {
           runtime,
+          ...(capability.supportsCommand ? {supportsCommand: capability.supportsCommand.bind(capability)} : {}),
           assertCurrent() {
             assertSourceCurrent()
             capability.assertCurrent()

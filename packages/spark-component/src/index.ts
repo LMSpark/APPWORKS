@@ -76,6 +76,7 @@ export {
   CSS_SCOPE,
   isThemeMode,
 } from './core/index.js'
+export type { PageCommandHost } from './page/context/buildPageContext.js'
 export type {
   PageServiceCapability,
   PageHostCommandCapability,

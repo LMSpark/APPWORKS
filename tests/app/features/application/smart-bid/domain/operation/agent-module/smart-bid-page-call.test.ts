@@ -1078,3 +1078,58 @@ it('rejects a changed Page13 handoff before resolving any request view',async()=
   expect(resolveView).not.toHaveBeenCalled()
  }finally{runtime.dispose()}
 })
+
+const partialHosts=[
+ {pageId:'smart-bid-authoring-page12',directory:'authoring/page12',count:10,
+  keys:'reviewSelectionRef platformObservationRef fileObservationRef paperObservationRef productionSelectionRef exportRegistrationRef signedRegistrationRef paperRegistrationRef',
+  ready:['回读纸件实填值','提交签后件登记','提交纸件登记']},
+ {pageId:'smart-bid-authoring-page13',directory:'authoring/page13',count:13,
+  keys:'attemptRef requestKey requestDigest freezeSelectionRef packingSelectionRef signatureSelectionRef originalSignatureRef plannedAttemptRef plannedRequestKey packageId packingRequestRef paperPackingSelectionRef paperPackageId paperPackingRequestRef',
+  ready:['回查原递交请求','提交冻结','提交电子封装','提交签署办理','提交递交或撤回']},
+ {pageId:'smart-bid-collaboration-page15',directory:'collaboration/tasks/page15',count:5,
+  keys:'findingCheckRef findingRegistrationKey findingId expectedFindingVersion recheckRequestKey',
+  ready:['提交问题或检查覆盖登记','提交问题复验']},
+ {pageId:'smart-bid-configuration-page19',directory:'configuration/page19',count:6,
+  keys:'configurationKind configurationKey releaseRequestKey releaseRequestDigest configurationVersionId configurationVersionDigest releaseAction expectedPointerVersion candidateRequestKey disableRequestKey disableDecisionRef',
+  ready:['读取当前配置指针','查询原启停结果']},
+]
+
+it.each(partialHosts)('enables only bound commands on published $pageId',async({pageId,directory,keys,count,ready})=>{
+ registerAllRenderers()
+ const scenarioId='D3BBA1F0780056C837AC35E9825CAD5A',nodeId='AUTHORIZED-NODE'
+ const tool={projectId:applicationId,pageId}
+ const path=`/apps/${applicationId}/__page/${nodeId}`
+ const item={id:nodeId,title:'办理',itemKind:'page' as const,path,tool,blueprintScenarioId:scenarioId}
+ const router=createRouter({history:createMemoryHistory(),routes:[{path,component:SparkPageRenderer,
+  meta:{type:'config-page',nodeId,pageId,tool,blueprintScenarioId:scenarioId,title:item.title},
+ }]})
+ await router.push({path,query:{projectId:'PROJECT',scenarioId,...Object.fromEntries(keys.split(' ').map(key=>[key,key]))}})
+ const files=await Promise.all((['rule.json','script.js','style.css'] as const).map(async fileName=>({
+  fileName,version:1,text:await readFile(resolve('src/views/features/application/smart-bid',directory,fileName),'utf8'),
+ })))
+ const manifest=await createPageToolPublicationManifest({pageId,files,
+  pagedata:[{scenarioId,version:1,sourceRevision:'scene-v1',text:JSON.stringify({scenarioId,tables:{}})}],
+ })
+ const pool=new PageRuntimePool({pageComponent:SparkPageRenderer,preparePageCall:preparePublishedSmartBidPageCall,
+  readPageFile:undefined,resolvePageNavigationReceipt:async()=>({state:'READY',files,assertCurrent(){},
+   publication:{manifest,publicationRef:'r=1;s=1;t=1;m=1',assertCurrent(){}}}),
+  loadScenario:async()=>new DataSet({scenarioId,dataSetName:scenarioId,tables:{}}),
+  readNavTree:()=>({title:'投标',childPlacement:'header',items:[item]}),refreshRoutes:async()=>{}})
+ const previous=config.global.stubs,stubs={...previous}
+ for(const key of ['SparkComponentRenderer','spark-component-renderer','el-button'])delete stubs[key]
+ try{
+  const route=router.currentRoute.value
+  await pool.getPageRuntime(route)?.load()
+  const view=pool.getPageRuntimeView(route)
+  if(!view)throw Error('Missing published page')
+  config.global.stubs=stubs
+  const wrapper=mount(view,{global:{plugins:[router,ElementPlus,Spark.createPlugin()]}})
+  try{
+   await flushPromises()
+   const buttons=wrapper.findAll('button')
+   expect(buttons).toHaveLength(count)
+   expect(buttons.filter(button=>!button.element.disabled).map(button=>button.text())).toEqual(ready)
+   expect(state.forwarded).not.toHaveBeenCalled()
+  }finally{wrapper.unmount()}
+ }finally{config.global.stubs=previous;pool.disposePageRuntimes()}
+})

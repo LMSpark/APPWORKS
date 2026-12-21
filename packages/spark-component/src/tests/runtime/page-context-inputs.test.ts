@@ -178,3 +178,18 @@ it.each(['copy','upload'])('keeps %s completion and errors in the originating ac
     expect(dispatch).toHaveBeenCalledTimes(4)
   } finally {runtime.dispose()}
 })
+
+it('refuses a command without a bound source while keeping reads on the same page', async () => {
+  const runtime = new PageRuntime({pageId:'orders',scenarioIds:[],loadScenario:vi.fn()})
+  const controller = new AbortController()
+  const router = createRouter({history:createMemoryHistory(),routes:[]})
+  const invoke = vi.fn(() => 'original')
+  const context = buildPageContext({pageRuntime:runtime,signal:controller.signal,pageContainer:ref(null),
+    pageRoute:{path:'/',fullPath:'/',name:null,params:{},query:{},hash:''},pageService:buildPageService(router),
+    host:{runtime,assertCurrent() {},supportsCommand:name=>name==='read',invoke}})
+  try {
+    await expect(context.$page.invokeHostCommand('submit')).rejects.toThrow('PAGE_HOST_COMMAND_UNAVAILABLE')
+    await expect(context.$page.invokeHostCommand('read')).resolves.toBe('original')
+    expect(invoke).toHaveBeenCalledExactlyOnceWith('read',undefined,controller.signal)
+  } finally {controller.abort();runtime.dispose()}
+})

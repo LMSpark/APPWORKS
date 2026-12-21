@@ -32,9 +32,9 @@
 
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |
-| [04-01-03-02-01](#04-01-03-02-01) 解析正式来源 | 有工具发布清单检查、运行池和原生页会话。[page-tool-publication.ts 288](../../packages/spark-page-delivery/src/page-tool-publication.ts#L288)、[page-runtime-pool.ts 542](../../packages/spark-app/src/router/page-runtime-pool.ts#L542)、[native-page-runtime-session.ts 84](../../packages/spark-app/src/router/native-page-runtime-session.ts#L84) | 验证复用 | 原生页来源与配置页发布证明不能通用 | 分别核真实 Vue 登记和配置三文件及共享场景的版本，混版拒载 |
-| [04-01-03-02-02](#04-01-03-02-02) 接收调用 | 模型核主场景并按键解析视图，运行池构造实例。[runtime-page.ts 152](../../packages/spark-project-model/src/page/runtime-page.ts#L152)、[runtime-page.ts 433](../../packages/spark-project-model/src/page/runtime-page.ts#L433)、[page-runtime-pool.ts 597](../../packages/spark-app/src/router/page-runtime-pool.ts#L597) | 验证复用 | 零场景、可选视图缺失及必需项缺失须分验 | 静态页核零请求，可选缺项只停区块，必需项缺失不提交 |
-| [04-01-03-02-03](#04-01-03-02-03) 布局与事件 | 渲染器管理加载状态，动作执行器识别保存动作。[SparkPageRenderer.vue 381](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L381)、[register-renderers.ts 247](../../packages/spark-component/src/components/register-renderers.ts#L247)、[action-executor.ts 545](../../packages/spark-component/src/page/actions/action-executor.ts#L545) | 验证复用 | 双实例脚本、样式与事件的释放范围待验 | 在一页重载布局，另一页继续编辑，检查监听、状态与样式 |
+| [04-01-03-02-01](#04-01-03-02-01) 解析正式来源 | 有工具发布清单检查、运行池和原生页会话。[page-tool-publication.ts 288](../../packages/spark-page-delivery/src/page-tool-publication.ts#L288)、[page-runtime-pool.ts 540](../../packages/spark-app/src/router/page-runtime-pool.ts#L540)、[native-page-runtime-session.ts 84](../../packages/spark-app/src/router/native-page-runtime-session.ts#L84) | 验证复用 | 原生页来源与配置页发布证明不能通用 | 分别核真实 Vue 登记和配置三文件及共享场景的版本，混版拒载 |
+| [04-01-03-02-02](#04-01-03-02-02) 接收调用 | 模型核主场景并按键解析视图，运行池构造实例。[runtime-page.ts 152](../../packages/spark-project-model/src/page/runtime-page.ts#L152)、[runtime-page.ts 433](../../packages/spark-project-model/src/page/runtime-page.ts#L433)、[page-runtime-pool.ts 595](../../packages/spark-app/src/router/page-runtime-pool.ts#L595) | 验证复用 | 零场景、可选视图缺失及必需项缺失须分验 | 静态页核零请求，可选缺项只停区块，必需项缺失不提交 |
+| [04-01-03-02-03](#04-01-03-02-03) 布局与事件 | 渲染器管理加载状态，动作执行器识别保存动作。[SparkPageRenderer.vue 382](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L382)、[register-renderers.ts 247](../../packages/spark-component/src/components/register-renderers.ts#L247)、[action-executor.ts 545](../../packages/spark-component/src/page/actions/action-executor.ts#L545) | 验证复用 | 双实例脚本、样式与事件的释放范围待验 | 在一页重载布局，另一页继续编辑，检查监听、状态与样式 |
 | [04-01-03-02-04](#04-01-03-02-04) 重核与交付 | 确认后执行后续动作，保存经数据集核分项结果。[action-data.ts 883](../../packages/spark-component/src/page/actions/action-data.ts#L883)、[action-data.ts 903](../../packages/spark-component/src/page/actions/action-data.ts#L903)、[action-executor.ts 175](../../packages/spark-component/src/page/actions/action-executor.ts#L175)、[action-executor.ts 177](../../packages/spark-component/src/page/actions/action-executor.ts#L177) | 补齐功能 | 确认到派发之间需要核原对象、真实改项及许可变化 | 分别换行、撤权、关闭弹窗，符合条件才发一次，并按原键返回结果 |
 | [04-01-03-02-05](#04-01-03-02-05) 取消与退出 | 配置和原生路径都有释放动作，本地可撤编辑。[runtime-page.ts 478](../../packages/spark-project-model/src/page/runtime-page.ts#L478)、[native-page-runtime-session.ts 135](../../packages/spark-app/src/router/native-page-runtime-session.ts#L135)、[action-data.ts 961](../../packages/spark-component/src/page/actions/action-data.ts#L961) | 验证复用 | 撤编辑、已派发和回读失败需分开接续 | 分别在提交前后退出，接收人只核已发原次，不重发 |
 
@@ -46,7 +46,7 @@
 
 2026-12-20 [第 1246 批](../data-space-retirement-ledger.md#appworks-shared-host-1246)（04-01-03-02-01，本地已验）。接收项目模型的内置只读工具，按原实例交付。正式发布、工作文件和按需单文件解析仍按各自来源核对。本地浏览器比对 30 个工具、55 个根节点，释放一份后同页另一实例仍可用。
 
-2026-12-19 第 1219 批（04-01-03-02-01）。[运行池](../../packages/spark-app/src/router/page-runtime-pool.ts#L602)和运行实例统一使用 `verifyLoad`。按发布来源装配配置页时，[缺少复核](../../packages/spark-project-model/src/page/runtime-page.ts#L340)在工具文件和场景加载前拒绝。装配结束仍在交付前复核，拒绝即释放，原生页、设计及预览保持各自合同。[缺复核反例](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L141)改前误成功，改后包内 131 项和宿主发布 105 项通过。[阶段证据](../data-space-retirement-ledger.md#appworks-runtime-1219)另列真实会话的入口类型，正式发布须用能实际装配该配置页的获准节点复验。
+2026-12-19 第 1219 批（04-01-03-02-01）。[运行池](../../packages/spark-app/src/router/page-runtime-pool.ts#L600)和运行实例统一使用 `verifyLoad`。按发布来源装配配置页时，[缺少复核](../../packages/spark-project-model/src/page/runtime-page.ts#L340)在工具文件和场景加载前拒绝。装配结束仍在交付前复核，拒绝即释放，原生页、设计及预览保持各自合同。[缺复核反例](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L141)改前误成功，改后包内 131 项和宿主发布 105 项通过。[阶段证据](../data-space-retirement-ledger.md#appworks-runtime-1219)另列真实会话的入口类型，正式发布须用能实际装配该配置页的获准节点复验。
 
 2026-12-18 第 1030 批（04-01-03-02，五项本地合并复验）。同一源码版本下分段验证下列交接，正式工单贯通仍由[上级实际使用](04-01-03-page-delivery.md#04-01-03-03)核验。
 
@@ -62,7 +62,7 @@
 
 2026-12-18 第 1028 批（04-01-03-02-04，本地跨层验证）。[确认服务](../../packages/spark-component/src/page/services/buildPageService.ts#L39)只接收布尔决定或明确的 confirm、cancel、close 字符串及相应 action 对象。取消与关闭沿用取消分支。空值、数字、未知对象及非约定状态均报错，阻断确认、取消和成功续接。[动作反例](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L11)核错误提示与两个分支，[页面按钮](../../tests/runtime/page/page-dialog-navigation.test.ts#L84)核未知结果零跳转。原目标与权限仍由各执行器复核。
 
-2026-12-18 第 1027 批（04-01-03-02-03，本地跨层验证）。[脚本组件访问](../../packages/spark-component/src/page/context/buildPageContext.ts#L62)按本次登记提供标准组件方法。脚本提前取走方法后，调用时仍核原页面、当前激活状态和原登记。按 ID、按类型取同一登记共享方法，两个组件即使共用一个 API 对象也各自失效。[包内复测](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L111)核停用、恢复、同键重登与中止。[脚本重载](../../tests/runtime/page/page-components-access.test.ts#L248)核重载和释放后旧方法零执行，新实例正常。只拦截后续调用，已发动作仍归原次。
+2026-12-18 第 1027 批（04-01-03-02-03，本地跨层验证）。[脚本组件访问](../../packages/spark-component/src/page/context/buildPageContext.ts#L73)按本次登记提供标准组件方法。脚本提前取走方法后，调用时仍核原页面、当前激活状态和原登记。按 ID、按类型取同一登记共享方法，两个组件即使共用一个 API 对象也各自失效。[包内复测](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L111)核停用、恢复、同键重登与中止。[脚本重载](../../tests/runtime/page/page-components-access.test.ts#L248)核重载和释放后旧方法零执行，新实例正常。只拦截后续调用，已发动作仍归原次。
 
 2026-12-18 第 1026 批（04-01-03-02-02，本地验证）。[原生功能页](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L229)在页面准备前固定已装配的可选视图，延后场景首次装配后再定位。即使没有节点输入，[同名替换](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L457)也不接续原调用，首读结束时复查视图。[视频号页面](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L345)在账号查询中移除账号表，迟到结果不显示，账号区提示视图变化，运营号区保留原查询结果，两区各查一次。
 
@@ -84,13 +84,13 @@
 
 2026-12-14 第 408 批（04-01-03-02-03、05，本地验证）。[组件 API 登记](../../packages/spark-component/src/core/useSparkComponent.ts#L512)使用实例登记时的上下文 ID 和登记表，卸载后旧回调不能重新登记。[双匿名组件](../../packages/spark-component/src/tests/capability/capability-system.test.ts#L169)按各自 ID 查询，逐个卸载不影响另一实例。[渲染重载](../../tests/runtime/page/spark-page-renderer-binding.test.ts#L997)替换页面容器，旧节点不属于新页面。登记表清理不证明此前取走的方法失效。
 
-2026-12-14 第 407 批（04-01-03-02-03、05，本地验证）。[脚本查询](../../packages/spark-component/src/page/context/buildPageContext.ts#L105)在访问组件登记表、容器及子元素前核对原调用。[脚本重载](../../tests/runtime/page/page-components-access.test.ts#L248)复用同一登记表、组件 ID 和容器，旧调用无法查到新组件和新按钮，新脚本正常操作，释放后停止访问。[中止验证](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L21)覆盖保存的七个查询入口。已交付对象的生命周期另核。
+2026-12-14 第 407 批（04-01-03-02-03、05，本地验证）。[脚本查询](../../packages/spark-component/src/page/context/buildPageContext.ts#L116)在访问组件登记表、容器及子元素前核对原调用。[脚本重载](../../tests/runtime/page/page-components-access.test.ts#L248)复用同一登记表、组件 ID 和容器，旧调用无法查到新组件和新按钮，新脚本正常操作，释放后停止访问。[中止验证](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L21)覆盖保存的七个查询入口。已交付对象的生命周期另核。
 
-2026-12-14 第 406 批（04-01-03-02-04、05，本地验证）。[脚本宿主命令](../../packages/spark-component/src/page/context/buildPageContext.ts#L160)派发和完成时核发起标签的同一次激活、调用及宿主；停用后不再交付旧结果，已发操作仍归宿主。[页面挂载](../../tests/runtime/page/page-dialog-navigation.test.ts#L14)验证切走、返回、关闭均不触发原初始化查询，独立重开可查询。[失败回传](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L66)验证当前错误原样返回、停用不派发。未证明实服原次回读。
+2026-12-14 第 406 批（04-01-03-02-04、05，本地验证）。[脚本宿主命令](../../packages/spark-component/src/page/context/buildPageContext.ts#L171)派发和完成时核发起标签的同一次激活、调用及宿主；停用后不再交付旧结果，已发操作仍归宿主。[页面挂载](../../tests/runtime/page/page-dialog-navigation.test.ts#L14)验证切走、返回、关闭均不触发原初始化查询，独立重开可查询。[失败回传](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L66)验证当前错误原样返回、停用不派发。未证明实服原次回读。
 
 2026-12-14 第 252 批（04-01-03-02，接收 05-02）。修复阶段回归中旧夹具的调用归属。工作流面板与来源编辑器在同一页面复用场景，工作流详情独立装配设计数据集，Excel 设计及延迟物理来源同属一次调用。跨调用仍[拒绝共享](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L10)。关闭测试登记实际未保存状态，拒绝关闭后解除状态再核释放。原 9 个失败文件纳入 33 文件 543 例复验，结果见[组件接收](05-02-interaction.md#验收标准)。
 
-2026-12-14 第 231 批（04-01-03-02，本地验证）。[首次和按需装配](../../packages/spark-project-model/src/page/runtime-page.ts#L322)先按对象身份确认本次独占，再由[路由宿主](../../packages/spark-app/src/router/page-runtime-pool.ts#L760)绑定当代查询守卫。失败只回收本次取得的对象。[重复交付反例](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L10)覆盖首次、按需、迟到及同批独立场景清理。不同调用使用同名场景合法，复用运行对象须拒绝。
+2026-12-14 第 231 批（04-01-03-02，本地验证）。[首次和按需装配](../../packages/spark-project-model/src/page/runtime-page.ts#L322)先按对象身份确认本次独占，再由[路由宿主](../../packages/spark-app/src/router/page-runtime-pool.ts#L758)绑定当代查询守卫。失败只回收本次取得的对象。[重复交付反例](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L10)覆盖首次、按需、迟到及同批独立场景清理。不同调用使用同名场景合法，复用运行对象须拒绝。
 
 2026-12-13 第三十一批（页面运行，1 批）核内容变更通知与请求结果。一个订阅异常不得阻断其他订阅、阻止有效派发或改写原次结果；派发前释放不得启动请求。 四项反例转绿，包内 347 项通过，跨层运行时 53 项与预览 17 项通过。
 

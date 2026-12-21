@@ -1,5 +1,6 @@
 import {expect, it, vi} from 'vitest'
-import {defineComponent} from 'vue'
+import {createApp, defineComponent, h} from 'vue'
+import type {PageCommandHost} from '@spark-appworks/spark-component'
 import {createMemoryHistory, createRouter} from 'vue-router'
 import {PageRuntimePool} from '../router/page-runtime-pool'
 
@@ -28,4 +29,40 @@ it.each(['nodeInputs', 'viewInputs', 'pageInputs'])('keeps %s out of a configura
     await router.push('/orders?filter=all')
     expect(pool.getPageRuntime(router.currentRoute.value)?.call.pageInputs).toEqual({mode: 'pending'})
   } finally {pool.invalidatePageRuntimes()}
+})
+
+it('keeps each command source on its own page instance', async () => {
+  const page = defineComponent((props: {host: PageCommandHost}) =>
+    () => h('button', {disabled: !props.host.supportsCommand?.('submit')}), {props:['host']})
+  const router = createRouter({history:createMemoryHistory(),routes:[{
+    path:'/orders',component:page,meta:{type:'config-page',nodeId:'pending',tool:{projectId:'APP',pageId:'orders'}},
+  }]})
+  const invoke = vi.fn()
+  const pool = new PageRuntimePool({pageComponent:page,readPageFile:undefined,loadScenario:undefined,
+    readNavTree:()=>null,refreshRoutes:async()=>undefined,
+    preparePageCall: route => ({
+      scenarioInputs:{},assertCurrent() {},
+      createHost:runtime=>({
+        runtime,assertCurrent() {},invoke,
+        supportsCommand(name) {return this.runtime === runtime && name === route.query['command']},
+      }),
+    }),
+  })
+  const root = document.createElement('div')
+  const apps: ReturnType<typeof createApp>[] = []
+  try {
+    for (const command of ['read','submit']) {
+      await router.push({path:'/orders',query:{command}})
+      const view = pool.getPageRuntimeView(router.currentRoute.value)
+      if (!view) throw Error('Missing orders page')
+      const app = createApp(view)
+      apps.push(app)
+      app.mount(root.appendChild(document.createElement('div')))
+    }
+    expect(Array.from(root.querySelectorAll('button'),button=>button.disabled)).toEqual([true,false])
+    expect(invoke).not.toHaveBeenCalled()
+  } finally {
+    for (const app of apps) app.unmount()
+    pool.invalidatePageRuntimes()
+  }
 })

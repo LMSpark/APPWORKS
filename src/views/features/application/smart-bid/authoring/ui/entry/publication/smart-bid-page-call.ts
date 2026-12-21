@@ -118,23 +118,33 @@ function preparePublishedSmartBidActionCall(route:ContentAuthoringRoute){
    const findings=projectId!==undefined&&entry.pageId===findingsPageId
     ?createBidFindingsScriptHost(runtime,{projectId,scenarioId,assertCurrent:session.assertCurrent},{})
     :undefined
-   return Object.freeze({runtime,assertCurrent:session.assertCurrent,async invoke(name:string,input:unknown,signal:AbortSignal){
-    if(projectId===undefined||!submit)throw Error('SMART_BID_PAGE_ACTION_PROJECT_REQUIRED')
+   // 标准按钮与实际调用共用本次装配结果。未接入的专项读取不能借同页派发入口启用。
+   const resolveCommand=(name:string)=>{
+    if(!submit)return undefined
     if(findings&&(name==='bid.tasks.readFindingRegistration'||name==='bid.tasks.readRecheckResult'))
-     return findings.invoke(name,originalRequestInput(input,actionQuery,name),signal)
-    if(name==='content.submission.readOriginal'&&submission)return submission.invoke(name,originalRequestInput(input,actionQuery,name),signal)
+     return {host:findings,name} as const
+    if(submission&&name==='content.submission.readOriginal')return {host:submission,name} as const
+    if(entry.pageId===productionPageId&&name==='content.review.readPaperObservation')return 'paper'
+    return name==='smart-bid.dispatch'?'dispatch':undefined
+   }
+   return Object.freeze({runtime,assertCurrent:session.assertCurrent,
+    supportsCommand:(name:string)=>resolveCommand(name)!==undefined,
+    async invoke(name:string,input:unknown,signal:AbortSignal){
+    if(projectId===undefined||!submit)throw Error('SMART_BID_PAGE_ACTION_PROJECT_REQUIRED')
+    const target=resolveCommand(name)
+    if(target===undefined)throw Error('SMART_BID_PAGE_ACTION_COMMAND_REQUIRED')
+    if(typeof target==='object')return target.host.invoke(target.name,originalRequestInput(input,actionQuery,target.name),signal)
     // 宿主可跨重载复用，回执只能由发起本次命令的页面代次消费。
     const current=capturePageRuntimeCall(runtime,signal)
     const assertCurrent=()=>{
      session.assertCurrent()
      if(!current())throw Error('SMART_BID_PAGE_ACTION_STALE')
     }
-    if(entry.pageId===productionPageId&&name==='content.review.readPaperObservation'){
+    if(target==='paper'){
      if(!isRecord(input)||Object.keys(input).length!==1||!identity(input['selectionRef']))
       throw Error('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
      return readRegisteredPaperAnswer({runtime,scenarioId,projectId,assertCurrent},input['selectionRef'])
     }
-    if(name!=='smart-bid.dispatch')throw Error('SMART_BID_PAGE_ACTION_COMMAND_REQUIRED')
     const command=createSmartBidCommand(input,{
      registrationId:operationRegistrationId,businessInstanceId:projectId,runtimeInstanceId:runtime.call.instanceId,
      inputError:'SMART_BID_PAGE_ACTION_COMMAND_REQUIRED',scopeError:'SMART_BID_PAGE_ACTION_COMMAND_REQUIRED',

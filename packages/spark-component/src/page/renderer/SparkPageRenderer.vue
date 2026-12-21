@@ -47,7 +47,7 @@ import { useRendererSetup } from './useRendererSetup'
 import { useCssScope } from './useCssScope'
 import { compileFunctions } from '../createSandbox'
 import { buildPageService, type PageServiceOverrides } from '../services/buildPageService'
-import { buildPageContext } from '../context/buildPageContext'
+import { buildPageContext, type PageCommandHost } from '../context/buildPageContext'
 import { buildPageChildren } from '../binding'
 import type { PageContext } from '../context/types'
 import { sparkBindPageRootContext, sparkResolveContextOwner, sparkUnbindPageRootContext } from '../../core/capability-context'
@@ -71,7 +71,7 @@ type Props = {
  /** 本次页面调用持有的独立运行实例。 */
  pageRuntime: PageRuntime
  /** 页面运行时按实例注入的宿主能力。 */
- host?: NonNullable<Parameters<typeof buildPageContext>[0]['host']>
+ host?: PageCommandHost
  /** 本次调用解析使用的路由快照。 */
  routeSnapshot: PageRoute
  /** 是否按当前实例隔离页面样式。 */
@@ -283,6 +283,7 @@ async function loadConfig():Promise<void> {
    },
    ...(host ? {host:{
     runtime: toRaw(host.runtime),
+    ...(host.supportsCommand ? {supportsCommand:host.supportsCommand.bind(host)} : {}),
     assertCurrent() {
      if (!current() || !props.host || toRaw(props.host) !== host) throw new Error('PAGE_RUNTIME_STALE: 页面宿主已失效')
      host.assertCurrent()
@@ -298,11 +299,11 @@ async function loadConfig():Promise<void> {
   const currentFunctions=functions
   if (!currentFunctions['__init__']) initializationState.value='ready'
   const invokeHostCommand=pageContext.$page.invokeHostCommand
-  const canInvokeHostCommand=()=>initializationState.value==='ready' && current() && runtime.source.mode !== 'preview'
+  const hostReady=()=>initializationState.value==='ready' && current() && runtime.source.mode !== 'preview'
     && host !== undefined && toRaw(host.runtime)===runtime && toRaw(props.host)===host
-  sparkProvide(PAGE_HOST_COMMAND_READY,canInvokeHostCommand)
+  sparkProvide(PAGE_HOST_COMMAND_READY,name=>hostReady() && (!host?.supportsCommand || host.supportsCommand(name)))
   sparkProvide(PAGE_HOST_COMMAND,async (name,input)=>{
-   if(!canInvokeHostCommand())throw new Error('PAGE_HOST_COMMAND_NOT_READY: 当前页面宿主命令不可用')
+   if(!hostReady())throw new Error('PAGE_HOST_COMMAND_NOT_READY: 当前页面宿主命令不可用')
    return invokeHostCommand(name,input)
   })
   const callFunc=(name:string,...args:unknown[]):unknown=>{

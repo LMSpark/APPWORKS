@@ -31,16 +31,27 @@ function createScriptConsole(): Pick<Console, 'log' | 'info' | 'warn' | 'error' 
 
 // ─── 共享基础上下文（两条渲染线共用）────────────────────────────────────
 
+/**
+ * 本次页面调用的命令宿主。渲染器和应用运行池共用同一合同。
+ * 缺少来源的命令不得派发，已装配的命令仍由原业务入口核验输入和权限。
+ */
+export type PageCommandHost = Readonly<{
+  /** 命令归属的唯一页面实例。 */
+  runtime: PageRuntime
+  /** 核对发布来源、执行域和宿主是否仍属于本次调用。 */
+  assertCurrent(): void
+  /** 同步检查该命令的执行来源，不查询、不提交。未提供时由原宿主在调用时判断。 */
+  supportsCommand?(name: string): boolean
+  /** 仅在当前实例派发，响应取消信号并保留原回执。 */
+  invoke(name: string, input: unknown, signal: AbortSignal): unknown
+}>
+
 /** buildPageContext 所需的依赖引用 */
 type PageContextDeps = {
   /** 当前页面调用及其场景数据 owner。 */
   pageRuntime: PageRuntime
   /** 页面运行时按实例注入的宿主能力。 */
-  host?: Readonly<{
-    runtime: PageRuntime
-    assertCurrent(): void
-    invoke(name: string, input: unknown, signal: AbortSignal): unknown
-  }>
+  host?: PageCommandHost
   /** 关闭实例或切换查询时使用的取消信号。 */
   signal: AbortSignal
   /** 固定发起交互或宿主命令的标签激活期，停用或重载后丢弃原结果。 */
@@ -210,6 +221,7 @@ export function buildPageContext(deps: PageContextDeps): PageContext {
           return host
         }
         const current = assertHost()
+        if (current.supportsCommand && !current.supportsCommand(name)) throw new Error('PAGE_HOST_COMMAND_UNAVAILABLE')
         try {
           return await current.invoke(name, input, deps.signal)
         } finally {

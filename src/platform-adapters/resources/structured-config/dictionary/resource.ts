@@ -104,6 +104,7 @@ export class LowcodeDictionary {
     if (target !== workspace.entries || target.tableName !== '_Base_DictData' || target.viewId !== 'default') {
       throw new Error('字典AI适配器目标不匹配')
     }
+    if (!workspace.entryDefinitionCurrent) throw new Error('字典定义已变化，请重新读取定义和条目')
   }
 
   /** 按导航正式场景装配目录。缺省读取正式目录配置；传入文本只用于证明装配消费该文档。 */

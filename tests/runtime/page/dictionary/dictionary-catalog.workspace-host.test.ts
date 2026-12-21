@@ -304,6 +304,35 @@ describe('dictionary catalog formal view assembly', () => {
     expect(dynamic.getSystemPageInstance(router.currentRoute.value)?.isDirty).toBe(true)
   })
 
+  it('keeps the original label draft in the data tool when the definition is replaced', async () => {
+    const {wrapper} = await openCatalog()
+    await wrapper.findComponent(RendererTable).get('.el-table__body .el-table__row').trigger('click')
+    await flushPromises()
+    await wrapper.findAll('button').find(button => button.text() === '打开数据维护')!.trigger('click')
+    await flushPromises()
+    const page = wrapper.findComponent(DictionaryData)
+    const dataSet = sets.at(-1)!
+    const entries = dataSet.getView('_Base_DictData')!
+    entries.updateEditingValue('E1', 'txt', '原应用草稿')
+    dictionaryHttp.records['_Base_DictType']![0]!['AppId'] = 'OTHER-APP'
+    await dataSet.getView('_Base_DictType')!.refresh()
+    await flushPromises()
+    const action = (name: string) => page.findAll('button').find(button => button.text() === name)!
+    for (const name of ['保存数据', '新增条目', '设置排序', 'AI 候选']) {
+      expect(action(name).attributes('disabled')).toBeDefined()
+    }
+    await action('保存数据').trigger('click')
+    await flushPromises()
+    expect(dictionaryHttp.saves).toHaveLength(0)
+    expect(entries.getEditingRow('E1')?.['txt']).toBe('原应用草稿')
+    expect(page.text()).toMatch(/失效|变化/)
+    await page.findAll('button').find(button => button.text() === '取消数据修改并重读')!.trigger('click')
+    await flushPromises()
+    expect(action('新增条目').attributes('disabled')).toBeUndefined()
+    expect(entries.hasEditingChanges()).toBe(false)
+    expect(dictionaryHttp.saves).toHaveLength(0)
+  })
+
   it('keeps the data workspace open when a save receipt is unknown', async () => {
     const {wrapper} = await openCatalog()
     const catalogTable = wrapper.findComponent(RendererTable)

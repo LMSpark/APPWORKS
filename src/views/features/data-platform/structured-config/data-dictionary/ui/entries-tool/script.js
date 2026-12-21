@@ -22,18 +22,21 @@ function entryFields(readonly) {
     {type: 'r-number', props: {field: 'ordIdx', label: '排序', width: 90, readonly}},
   ]
 }
-function bindTable() { return {children: entryFields(false)} }
+function entryReadonly(state) {
+  return state?.busy !== false || state?.aiLocked === true || state?.definitionStale === true
+}
+function bindTable() { return {children: entryFields(entryReadonly(entries?.state()))} }
 function bindForm() {
   const state = entries?.state()
-  return {visible: state?.selected === true, children: entryFields(state?.busy !== false || state?.aiLocked === true)}
+  return {visible: state?.selected === true, children: entryFields(entryReadonly(state))}
 }
 function bindAiAction() {
   const state = entries?.state()
-  return {disabled: state?.busy !== false || state?.uncertain === true}
+  return {disabled: state?.busy !== false || state?.definitionStale === true || state?.uncertain === true}
 }
 function bindEditAction() {
   const state = entries?.state()
-  return {disabled: state?.busy !== false || state?.aiLocked === true || state?.uncertain === true}
+  return {disabled: entryReadonly(state) || state?.uncertain === true}
 }
 function bindRemove() { return {disabled: bindEditAction().disabled || entries?.state().removable !== true} }
 function bindSort() { return {disabled: bindEditAction().disabled || entries?.state().canSort !== true} }

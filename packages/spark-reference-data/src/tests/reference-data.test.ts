@@ -1,5 +1,40 @@
 import {expect,it} from 'vitest'
-import {DictionarySchema} from '../index'
+import {DataSet} from '@spark-appworks/spark-data'
+import {DictionarySchema, DictionaryWorkspace} from '../index'
+
+it('retires the entry ordering action when the parent definition alone is read again', async () => {
+  const table = (name: string, fields: string[]) => ({
+    resourceType:'dictionary-test', resourceId:name, views:{default:{autoLoad:false}},
+    columns:fields.map(field => ({name:field, type:field === 'ordIdx' ? 'int' : 'string', isPrimaryKey:field === 'rowid'})),
+  })
+  const dataSet = DataSet.fromJson({scenarioId:'dictionary', tables:{
+    _Base_DictType:table('definition', ['rowid','AppId']),
+    _Base_DictData:table('entry', ['rowid','typeid','ordIdx','txt','val']),
+  }})
+  try {
+    const workspace = new DictionaryWorkspace({dataSet, dictionaryId:'D', purpose:'data', candidateFields:() => []})
+    for (const view of [workspace.definition, workspace.entries]) {
+      view.bindQueryExecutor({executeQuery:async () => ({
+        rows:view === workspace.definition ? [{rowid:'D',AppId:'APP'}] : [{rowid:'E',typeid:'D',ordIdx:8,val:'0',txt:'示例'}],
+        total:1, resultPrimaryKey:'rowid', rowKey:row => row['rowid'], assertIdentity:() => undefined,
+        readFieldAccess:() => 'visible', fieldAccess:() => ({
+          read:'visible', write:'allowed', component:'editable', required:false, writeMode:'editable',
+        }),
+        addActionState:() => 'hidden', editActionState:() => 'enabled', deleteActionState:() => 'enabled',
+        createChildActionState:() => 'hidden', viewActionState:() => 'enabled',
+      })}, {resource:{resourceType:'dictionary-test', resourceId:view === workspace.definition ? 'definition' : 'entry'}})
+    }
+    await workspace.load()
+    expect(workspace.canApplyDisplayedOrder).toBe(true)
+    await workspace.definition.refresh()
+    expect(workspace.canApplyDisplayedOrder).toBe(false)
+    await expect(workspace.applyDisplayedOrder()).rejects.toThrow()
+    expect(workspace.pending).toBe(false)
+    await workspace.load()
+    await workspace.applyDisplayedOrder()
+    expect(workspace.entries.getEditingRow('E')?.['ordIdx']).toBe(1)
+  } finally {dataSet.destroy()}
+})
 
 it('rejects a non-finite numeric entry even for a text dictionary',()=>{
   const definition={dictionaryType:'0'}

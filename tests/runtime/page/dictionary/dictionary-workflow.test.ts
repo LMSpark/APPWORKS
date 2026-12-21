@@ -182,6 +182,8 @@ describe('Dictionary independent design and data pages', () => {
     const definition = dataSet.getView('_Base_DictType', 'default')
     if (!definition) throw new Error('测试正式定义视图未装配')
     expect(() => host.openSession(definition)).toThrow(/目标不匹配/)
+    await definition.refresh()
+    expect(() => host.openSession(workspace.entries)).toThrow(/定义.*变化/)
     expect(dataSet.getTable('AiDataEntryInput')).toBeUndefined()
     expect(dataSet.getTable('AiDataEntryCandidates')).toBeUndefined()
   })

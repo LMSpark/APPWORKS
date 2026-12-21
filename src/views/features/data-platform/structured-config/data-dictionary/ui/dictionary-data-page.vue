@@ -46,9 +46,10 @@ const {workspace, runtime, aiVisible, loading, busy, error, aiError, revision, u
 const heading = computed(() => {
   revision.value
   const id = props.dictionaryId ?? ''
-  const definition = workspace.value?.definition
-  const row = definition?.getEditingRow(id)
-  const name = row && definition?.fieldAccess(row, 'TypeName').read === 'visible' ? row['TypeName'] : undefined
+  if (!workspace.value?.entryDefinitionCurrent) return `当前方案 ID：${id}`
+  const definition = workspace.value.definition
+  const row = definition.getEditingRow(id)
+  const name = row && definition.fieldAccess(row, 'TypeName').read === 'visible' ? row['TypeName'] : undefined
   const title = typeof name === 'string' && name.trim() ? name.trim() : ''
   return title ? `当前方案：${title}（${id}）` : `当前方案 ID：${id}`
 })
@@ -56,9 +57,12 @@ const state = computed(() => {
   revision.value
   const current = workspace.value, row = current?.entries.currentRow
   const id = row && current?.entries.getPkKey(row)
+  const definitionStale = current?.entryDefinitionCurrent !== true
+  const message = definitionStale && !busy.value && !error.value
+    ? '字典定义已变化，请核对本地草稿后取消修改并重读。' : error.value
   return {
     busy: busy.value, uncertain: uncertain.value, aiLocked: aiLocked.value, aiVisible: aiVisible.value,
-    error: error.value, aiError: aiError.value, dirty: owner.isDirty, selected: !!row,
+    definitionStale, error: message, aiError: aiError.value, dirty: owner.isDirty, selected: !!row,
     removable: id !== undefined && id !== null && current?.canRemoveEntry(id) === true,
     canSort: current?.canApplyDisplayedOrder === true,
   }
@@ -77,7 +81,7 @@ const host = owner.bindScriptHost(command => {
     select(row: unknown) {
       if (isRecord(row) && current.entries.rows.includes(row)) current.entries.setCurrentRow(row)
     },
-    openAi() {if (!busy.value && !uncertain.value) openAi()},
+    openAi() {if (!busy.value && !uncertain.value && current.entryDefinitionCurrent) openAi()},
     async reload() {if (!aiLocked.value) await run(() => current.load(true))},
     async add() {if (!aiLocked.value && !uncertain.value) await run(() => current.addEntry())},
     async sort() {if (!aiLocked.value && !uncertain.value) await run(() => current.applyDisplayedOrder())},

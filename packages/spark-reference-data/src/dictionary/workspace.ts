@@ -4,7 +4,7 @@
  * 边界：不发送HTTP、不保存第二份行数据、不把字典查询授权转换为元记录维护授权。
  * AI用途：设计页绑定definition，独立数据页绑定entries并消费已保存标题，各自通过明确的保存方法提交。
  */
-import {DataViewFilter, RequestState, type DataView, type DataSet, type DataRow} from '@spark-appworks/spark-data'
+import {DataViewFilter, readSingleViewSaveReceipt, RequestState, type DataView, type DataSet, type DataRow} from '@spark-appworks/spark-data'
 import {DictionarySchema} from './schema'
 
 /** 与既有字典创建合同一致的本地时间格式；由新增行创建时调用一次。 */
@@ -31,6 +31,18 @@ type DictionaryWorkspaceInput = Readonly<{
   candidateFields: (view: DataView) => ReadonlyArray<Readonly<{name:string}>>
 }>
 
+/** 只保留条目读取时的定义来源和查询证明。显示排序不改变定义归属。 */
+type EntryQuery = Readonly<{
+  /** 分项确认后用原应用键核对重读结果，不从当前登录应用补值。 */
+  applicationId: unknown
+  /** 原条目范围是否在草稿变更行数前读全。 */
+  complete: boolean
+  /** 检查当时的定义查询及可读的所属应用。 */
+  checkDefinition: () => void
+  /** 编码查重和删除还须沿用原条目查询。 */
+  checkEntries: () => void
+}>
+
 type DictionarySaveCapture = {view: DataView; ids: Array<string | number>; failure: Error | undefined}
 
 function dictionaryDraftIds(view: DataView): Array<string | number> {
@@ -54,7 +66,7 @@ export class DictionaryWorkspace {
   #busy = false
   #unconfirmed: DictionarySaveCapture[] = []
   #entriesLoaded = false
-  #entryQuery: Readonly<{check: () => void; complete: boolean}> | undefined
+  #entryQuery: EntryQuery | undefined
   #creating: boolean
 
   /** 接受正式模型装配的DataSet；业务过滤进入视图配置，分页重查也保留同一范围。 */
@@ -88,7 +100,11 @@ export class DictionaryWorkspace {
   get removed(): boolean { return false }
 
   /** 首次读取；显式重读先核验未知提交，只有无未知提交时才丢弃本地修改。 */
-  async load(discard = false): Promise<void> {
+  load(discard = false): Promise<void> {
+    return this.reload(discard)
+  }
+
+  private async reload(discard: boolean, confirmed?: EntryQuery): Promise<void> {
     if (this.#busy || this.pending && !discard) throw new Error('请先保存或明确放弃字典修改')
     this.#busy = true
     try {
@@ -99,6 +115,7 @@ export class DictionaryWorkspace {
         if (this.#unconfirmed.some(({view, ids, failure}) => !failure || !view.hasUnconfirmedSaveFor(ids, failure))) {
           throw new Error('字典提交结果缺少可核验的原捕获，不能安全重读')
         }
+        const entriesSubmitted = this.#unconfirmed.some(item => item.view === this.entries)
         const resolution = await this.#input.dataSet.resolveUnconfirmedSaves(this.#unconfirmed.map(item => item.view))
         this.#unconfirmed = this.#unconfirmed.filter(capture => {
           const result = resolution.views.find(item => item.tableName === capture.view.tableName && item.viewId === capture.view.viewId)
@@ -114,12 +131,17 @@ export class DictionaryWorkspace {
         if (notApplied) throw notApplied.error ?? new Error('字典原提交未执行，原草稿保留')
         this.#creating = false
         if (this.pending) throw new Error('原提交已确认，仍有随后发生的编辑，请保留并处理')
+        if (entriesSubmitted) confirmed = this.#entryQuery
       } else if (discard) {
         for (const view of recoveryViews) if (view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()) view.discardPendingChanges()
       }
+      confirmed?.checkDefinition()
       const result = await this.definition.loadFromServer({singleFlight: false})
       if (!result.success) throw new Error(result.message ?? '字典定义读取失败')
       if (!this.#creating || this.definition.rows.length > 0) this.assertScope()
+      if (confirmed && this.definition.rows[0]?.['AppId'] !== confirmed.applicationId) {
+        throw new Error('字典所属应用已变化，请重新核对定义和条目')
+      }
       if (this.#purpose === 'data' || this.#creating || this.#entriesLoaded) {
         await this.loadEntries(this.#purpose === 'design' || this.#creating)
       }
@@ -131,6 +153,9 @@ export class DictionaryWorkspace {
       }
       this.assertScope()
       this.definition.setCurrentRow(this.definition.rows[0] ?? null)
+    } catch (cause) {
+      if (!confirmed) throw cause
+      throw new Error(`字典条目提交已确认，原工作区回读失败，请勿重复提交。${cause instanceof Error ? cause.message : String(cause)}`, {cause})
     } finally { this.#busy = false }
   }
 
@@ -138,6 +163,7 @@ export class DictionaryWorkspace {
   async addEntry(): Promise<void> {
     this.assertEditable()
     if (this.#creating) throw new Error('请先保存字典设计，再进入数据维护')
+    this.requireEntryDefinition()
     if (this.entries.addActionState() !== 'enabled') throw new Error('当前查询不允许新增字典条目')
     const values = {typeid: this.#input.dictionaryId, val: '', txt: '', crttime: formatCreationTime(), ordIdx: 0}
     this.assertNewEntryWritable(values, new Set(['ordIdx']))
@@ -250,6 +276,7 @@ export class DictionaryWorkspace {
         || this.definition.hasEditingChanges() || this.definition.dirtyTracking.hasPendingChanges()) return undefined
 
       this.assertScope()
+      this.requireEntryDefinition()
       if (this.entries.rows.length === 0) return []
       const column = this.entries.getColumn('ordIdx')
       if (!column || column.isPrimaryKey === true || this.entries.effectivePkFields.includes('ordIdx')
@@ -282,6 +309,7 @@ export class DictionaryWorkspace {
 
   private async save(target: DataView): Promise<void> {
     if (this.#busy || this.requiresVerification) throw new Error('字典提交或结果核验尚未结束')
+    const entryQuery = target === this.entries ? this.requireEntryDefinition() : undefined
     if (target === this.entries && target.dirtyTracking.pendingDeleteIds.size) this.assertEntryQuery()
     const other = target === this.definition ? this.entries : this.definition
     if (other.hasEditingChanges() || other.dirtyTracking.hasPendingChanges()) throw new Error('设计配置与业务数据必须分别维护和保存，请先取消另一类修改')
@@ -322,10 +350,9 @@ export class DictionaryWorkspace {
     }
     if (changedCodes.size) this.entryCodes(row['dictionaryType'], changedCodes)
     if (this.#purpose === 'design') this.#entriesLoaded = false
-    await this.commit(target)
-    this.#creating = false
+    const confirmed = await this.commit(target)
     if (this.pending) throw new Error('本次提交已确认，仍有随后发生的编辑，请保留并处理')
-    await this.load()
+    await this.reload(false, confirmed ? entryQuery : undefined)
   }
 
   /** 删除前核实领域实际持久引用及定义、条目结果合同；当前尚未闭合。 */
@@ -336,12 +363,20 @@ export class DictionaryWorkspace {
     return Promise.reject(new Error('整字典删除的持久引用及定义、条目结果合同尚未核实，暂不允许删除字典资源。'))
   }
 
-  private async commit(target: DataView): Promise<void> {
+  private async commit(target: DataView): Promise<boolean> {
     const ids = dictionaryDraftIds(target)
     this.#busy = true
     try {
       const saved = await this.#input.dataSet.saveChanges({views: [{tableName: target.tableName, viewId: target.viewId, ids}]})
       if (!saved.success) throw new Error(saved.message ?? '字典保存未完整确认')
+      if (!ids.length) return false
+      const receipt = readSingleViewSaveReceipt(saved.data, target)
+      if (!receipt || receipt.createdCount + receipt.savedCount + receipt.deletedCount !== ids.length) {
+        throw new Error('字典保存分项与原提交范围不一致，请核验原提交')
+      }
+      this.#creating = false
+      if (saved.data?.followUpError) throw new Error(`字典提交已确认，后续处理失败，请勿重复提交。${saved.data.followUpError.message}`)
+      return true
     } catch (error) {
       if (target.hasUnconfirmedSave) {
         const originalIds = ids.filter(id => target.dirtyTracking.hasPendingChanges(id))
@@ -363,15 +398,25 @@ export class DictionaryWorkspace {
     const checkEntries = this.entries.captureReadResult()
     this.#entryQuery = {
       complete: this.entries.isCompleteResult(),
-      check: () => {checkDefinition(); checkEntries()},
+      applicationId: definition?.['AppId'], checkDefinition, checkEntries,
     }
     this.#entriesLoaded = true
   }
 
+  /** 页面按此状态停用失效操作。重新读取须由当前工作区发起，不能只替换定义。 */
+  get entryDefinitionCurrent(): boolean {
+    try { this.requireEntryDefinition(); return true } catch { return false }
+  }
+
+  private requireEntryDefinition(): EntryQuery {
+    if (!this.#entryQuery) throw new Error('字典条目查询已失效，请重新读取')
+    this.#entryQuery.checkDefinition()
+    return this.#entryQuery
+  }
+
   /** 条目暂存移除后行已退出显示，正式提交仍须核原定义与原条目查询。 */
   private assertEntryQuery(): void {
-    if (!this.#entryQuery) throw new Error('字典条目查询已失效，请重新读取')
-    this.#entryQuery.check()
+    this.requireEntryDefinition().checkEntries()
   }
 
   private assertEntriesComplete(): void {
@@ -384,6 +429,7 @@ export class DictionaryWorkspace {
   fieldLabel(name: string): string {
     const field = DictionarySchema.fields.find(item => item.name === name)
     if (!field) throw new Error(`未知字典业务字段 ${name}`)
+    if (this.#purpose === 'data' && !this.entryDefinitionCurrent) return field.defaultLabel
     const row = this.definition.getEditingRow(this.#input.dictionaryId)
     if (!row || this.definition.fieldAccess(row, field.titleField).read !== 'visible') return field.defaultLabel
     const label = row[field.titleField]
@@ -486,6 +532,7 @@ export class DictionaryWorkspace {
     if (this.definition.requestState !== RequestState.Loaded || this.entries.requestState !== RequestState.Loaded
       || this.definition.loadingError || this.entries.loadingError) throw new Error('字典定义或条目查询尚未有效完成')
     this.assertScope()
+    this.requireEntryDefinition()
     this.definition.readSnapshot()
     this.entries.readSnapshot()
   }

@@ -5,9 +5,8 @@
  * AI用途：区分首次初始化与按原请求恢复，避免重复派发任务。
  */
 import type {BindCommandSubmitOptions,DataRow,DataView} from '@spark-appworks/spark-data'
-import {isRecord} from '@spark-appworks/spark-utils'
 import type {PdfInspectionApi,PdfInspectionInitInput} from '../../../api/platform/resources/semi-structured/pdf-inspect/task-api'
-import type {PdfInspectionRecoveryJournal,PdfInspectionRecoveryPointer} from '@spark-appworks/spark-batch'
+import {PdfInspectionTaskEvidence,type PdfInspectionRecoveryJournal,type PdfInspectionRecoveryPointer} from '@spark-appworks/spark-batch'
 class Unconfirmed extends Error{}
 /** 初始化前固定的请求、压缩包标志和就绪及文件核验函数。 */
 type Prepared=Readonly<{
@@ -21,7 +20,7 @@ type Prepared=Readonly<{
   verifyFiles:()=>Promise<void>
 }>
 type Intent={prepared:Prepared;pointer:PdfInspectionRecoveryPointer;mayHaveDispatched:boolean;receipt?:DataRow}
-type Binding={guard:()=>void;intents:Map<string,Intent>}
+type Binding={guard:()=>void;intents:Map<string,Intent>;tasks:PdfInspectionTaskEvidence}
 /** prepare只同步核原配置/上传ACK；恢复定位由原命令适配捕获，不改活实例路由。 */
 export type PdfInspectionInitResourceInput=Readonly<{
  /** 本次资源执行所依赖的正式服务适配器。 */
@@ -45,7 +44,8 @@ export class PdfInspectionInitResource{
   if(this.bindings.has(view))throw Error('PDF_INSPECTION_OWNER: 原命令视图已绑定')
   const dataSet=view.dataSet,intents=new Map<string,Intent>()
   const guard=()=>{this.input.assertCurrent();if(!dataSet||dataSet.destroyed||view.destroyed||view.dataSet!==dataSet||dataSet.getView(view.tableName,view.viewId)!==view)throw Error('PDF_INSPECTION_OWNER: 原命令实例已变化')}
-  this.bindings.set(view,{guard,intents})
+  const tasks=new PdfInspectionTaskEvidence()
+  this.bindings.set(view,{guard,intents,tasks})
   const intent=(row:Readonly<DataRow>)=>{guard();const key=row['requestId'];const found=typeof key==='string'?intents.get(key):undefined;if(!found||row['configId']!==found.prepared.input.configId||JSON.stringify(row['files'])!==JSON.stringify(found.prepared.input.files))throw Error('PDF_INSPECTION_CAPTURE: 原请求输入不匹配');return found}
   const receipt=(captured:Intent,values:Readonly<{inspectJobId:string;status:string;fileCount:number|null}>)=>{
    const {input}=captured.prepared,row={requestId:input.requestId,configId:input.configId,files:structuredClone(input.files),inspectJobId:values.inspectJobId,status:values.status,fileCount:values.fileCount}
@@ -69,7 +69,12 @@ export class PdfInspectionInitResource{
     await captured.prepared.verifyFiles()
     this.input.recovery.assertCurrent(captured.pointer);captured.prepared.assertReady();guard()
     captured.mayHaveDispatched=true
-    try{const accepted=await this.input.api.init(structuredClone(captured.prepared.input));guard();return receipt(captured,accepted)}catch{throw new Unconfirmed('PDF核验接纳未确认，请仅核验原requestId')}
+    try{
+     const accepted=await this.input.api.init(structuredClone(captured.prepared.input))
+     guard()
+     tasks.confirm(captured.prepared.input.requestId,accepted.inspectJobId)
+     return receipt(captured,accepted)
+    }catch{throw new Unconfirmed('PDF核验接纳未确认，请仅核验原requestId')}
    },
    verify:async row=>{
     const captured=intent(row)
@@ -77,7 +82,8 @@ export class PdfInspectionInitResource{
     try{
      const recovered=await this.input.api.recover(captured.prepared.input.requestId)
      guard()
-     assertOriginalFiles(captured,recovered)
+     if(!captured.mayHaveDispatched)throw Error('原请求尚未派发')
+     tasks.checkResult(recovered,captured.prepared)
      return receipt(captured,{inspectJobId:recovered.inspectJobId,status:recovered.status,fileCount:null})
     }catch{throw new Unconfirmed('PDF原请求仍未核定，禁止重新提交')}
    },
@@ -92,11 +98,8 @@ export class PdfInspectionInitResource{
   const requestId=row['requestId']
   if(typeof requestId!=='string')throw Error('缺少原请求编号')
   const captured=binding.intents.get(requestId)
-  if(captured)return assertOriginalFiles(captured,row)
-  for(const other of binding.intents.values()){
-   if(other.receipt?.['inspectJobId']===row['inspectJobId'])throw Error('任务编号与原请求不符')
-  }
-  return '本次未保留原上传清单，仅展示服务返回的任务明细。'
+  if(captured&&!captured.mayHaveDispatched)throw Error('原请求尚未派发')
+  return binding.tasks.checkResult(row,captured?.prepared)
  }
  /** 只在DataSet已接纳原回执后结算定位；HTTP成功本身不触发清理。 */
  settleConfirmed(view:DataView,requestId:string):string{
@@ -117,20 +120,4 @@ export class PdfInspectionInitResource{
    ||view.getEditingPatch(requestId)!==undefined||view.rows.some(row=>view.getPkKey(row)===requestId))throw Error('PDF_INSPECTION_CANCEL: 原请求未取消或已可能派发')
   this.input.recovery.settle(captured.pointer);binding?.intents.delete(requestId)
  }
-}
-
-/** 普通 PDF 按文件键核对，完成时要求集合相等。ZIP 展开关系待服务方提供。 */
-function assertOriginalFiles(captured:Intent,row:Readonly<DataRow>):string{
- const {input,hasArchive}=captured.prepared
- if(!captured.mayHaveDispatched||row['requestId']!==input.requestId||
-   (row['configId']!==null&&row['configId']!==undefined&&row['configId']!==input.configId)||
-   (captured.receipt&&row['inspectJobId']!==captured.receipt['inspectJobId']))throw Error('任务与原请求回执不匹配')
- if(hasArchive)return '本批含 ZIP，尚未核对展开成员与原上传清单的对应关系。'
- const files=row['files'],remaining=new Set(input.files.map(file=>file.fileId))
- if(!Array.isArray(files))throw Error('任务缺少文件明细')
- for(const file of files){
-  if(!isRecord(file)||typeof file['fileId']!=='string'||!remaining.delete(file['fileId']))throw Error('文件明细重复或不属于原上传清单')
- }
- if(row['status']==='COMPLETED'&&remaining.size)throw Error('已完成任务缺少原上传文件明细')
- return `按原上传清单已核对 ${files.length} 项文件编号，剩余 ${remaining.size} 项。`
 }

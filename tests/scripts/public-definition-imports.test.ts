@@ -32,6 +32,13 @@ it('imports shared capture, upload and diagram contracts through workspace packa
     ApprovalLayout.project, WorkflowLayoutDocument.arrange, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder].every(item => typeof item === 'function')).toBe(true)
 })
 
+it('checks PDF recovery through the batch package root without assuming an upload list', async () => {
+  const {PdfInspectionTaskEvidence} = await import('@spark-appworks/spark-batch')
+  const tasks = new PdfInspectionTaskEvidence()
+  tasks.checkResult({requestId: 'REQ', inspectJobId: 'JOB'})
+  expect(() => tasks.confirm('REQ', 'OTHER')).toThrow()
+})
+
 it('loads domain contracts and their shared primitives through package exports', () => {
   expect([DictionarySchema.validateEntry, DictionaryWorkspace, CodeSequenceRange, getCodeInitializationPlan, prepareInitializationRecords, readInitializationCombinations, resolveCodeNodeType, takeCodeSegmentNumber,
     validateSingleExportLayout, validatePdfRuleConfig, excelTransformPolicy, excelTransformTypePatch, readExcelTransformConfig, isExcelTransformRuleActive, selectExcelTransformInputs, projectExcelExportFields,

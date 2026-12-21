@@ -8,6 +8,8 @@ Excel 批量导入的版式、转换规则和 PDF 校验的原次恢复。保留
 
 [recovery-journal](src/pdf-inspect/recovery-journal.ts) 与[宿主调用](../../src/platform-adapters/resources/semi-structured/pdf-inspect/init-command.ts)对应。读取原请求定位，核验只接纳原任务结果。
 
+[任务核验](src/pdf-inspect/task-identity.ts)由每个命令视图单独持有。初始化、恢复和历史结果在同一实例内核对请求号与任务号。冲突时保留原对应关系，只复核原请求。有原清单时先逐个核文件键，完成态要求全部匹配。冷开只能证明服务返回的键和明细，ZIP 展开对应关系仍需服务提供。
+
 [转换类型](src/excel-import/transform/definition.ts)约束字段、方向和切型。按[导出投影](src/excel-import/transform/export-projection.ts)定位原物理列，同序规则不能互供输入。宿主只按原应用查询这些列，原配置仍由原视图提交。
 
 `selectExcelTransformInputs` 只决定需要查询的导入和导出来源。未提交行须沿用本次重读的对象。该行方向未知时不提供字段，修改稿即使同键也须校验方向。查询后将完整原集合与修改后集合交给 `assertExcelTransformReferenceTransition` 核对下游依赖，不以导出子集替代。

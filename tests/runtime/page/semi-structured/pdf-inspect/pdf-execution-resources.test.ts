@@ -118,7 +118,7 @@ it('owns cold recovery proof before separately settling an original request jour
   owner:{enterpriseId:'PDF-TEST',enterpriseShortName:'PDF-TEST',actorId:'USER',applicationId:'APP',scenarioId:PDF_INSPECTION_SCENARIO_ID},
   resolveUrl:()=>recoveryUrl})
  journal.begin(requestId)
- let available=false
+ let available=false,inspectJobId='JOB'
  const http=new class extends HttpClientBase{
   calls:RequestConfig[]=[]
   protected override async executeRequest(config:RequestConfig):Promise<HttpResponse<unknown>>{
@@ -126,7 +126,7 @@ it('owns cold recovery proof before separately settling an original request jour
    expect(config.url).toBe('/api/File/inspect/recover')
    expect(config.data).toEqual({requestId})
    if(!available)return{data:{Code:404,Message:'missing'},status:404,statusText:'Not Found',headers:{}}
-   return{data:{Code:200,Result:{protocolVersion:'2.0',inspectJobId:'JOB',requestId,status:'COMPLETED',progress:{total:1,finished:1},files:[{fileId:'FILE'}]}},status:200,statusText:'OK',headers:{}}
+   return{data:{Code:200,Result:{protocolVersion:'2.0',inspectJobId,requestId,status:'COMPLETED',progress:{total:1,finished:1},files:[{fileId:'FILE'}]}},status:200,statusText:'OK',headers:{}}
   }
  }()
  const dataSet=assemble(undefined,http)
@@ -140,11 +140,15 @@ it('owns cold recovery proof before separately settling an original request jour
   expect(dataSet.getView('PdfInspectionRecovery')?.rows).toMatchObject([{requestId,inspectJobId:'JOB'}])
   expect(journal.pending()).toHaveLength(1)
   remove.mockRestore()
+  inspectJobId='UNRELATED'
+  await expect(recoverPdfInspectionTask({dataSet,requestId,resolveUrl:()=>recoveryUrl,assertCurrent:()=>{}})).rejects.toMatchObject({reason:'unavailable'})
+  expect(journal.pending()).toHaveLength(1)
+  inspectJobId='JOB'
   const recovered=await recoverPdfInspectionTask({dataSet,requestId,resolveUrl:()=>recoveryUrl,assertCurrent:()=>{}})
   expect(recovered.journal).toEqual({state:'settled'})
   expect(journal.pending()).toEqual([])
   expect(http.calls.map(call=>call.url)).toEqual([
-   '/api/File/inspect/recover','/api/File/inspect/recover','/api/File/inspect/recover',
+   '/api/File/inspect/recover','/api/File/inspect/recover','/api/File/inspect/recover','/api/File/inspect/recover',
   ])
  }finally{window.localStorage.clear();dataSet.destroy()}
 })

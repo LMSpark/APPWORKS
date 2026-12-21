@@ -22,7 +22,7 @@ async function fixture(options:Readonly<{writeThenFailRead?:boolean}>={}){
   return{hasArchive:false,input:{requestId:row['requestId'],configId:'RULE',files},verifyFiles:async()=>{},assertReady:()=>{if(!state.ready)throw Error('rule no longer ready')}}
  }})
  bindDataSetCommandSubmit(view,resource.binding(view));await view.refresh();await view.addRow({requestId:'REQ',configId:'RULE',files})
- return{ds,view,state,api,resource,recovery,storageState,stored,save:()=>ds.saveChanges({views:[{tableName:'InspectionInit',viewId:'default',ids:['REQ']}]})}
+ return{ds,view,state,api,resource,recovery,storageState,stored,files,save:(id='REQ')=>ds.saveChanges({views:[{tableName:'InspectionInit',viewId:'default',ids:[id]}]})}
 }
 it('cancels an unsubmitted native command without calling init',async()=>{const f=await fixture();f.view.discardPendingChanges(['REQ']);expect(f.api.init).not.toHaveBeenCalled()})
 it('rejects a changed rule before dispatch without an unknown write',async()=>{const f=await fixture();f.state.ready=false;await expect(f.save()).rejects.toThrow();expect(f.api.init).not.toHaveBeenCalled();expect(f.view.hasUnconfirmedSave).toBe(false)})
@@ -67,6 +67,26 @@ it('keeps the pointer until an original admitted command receipt is present and 
  await f.save();f.view.rows[0]!['inspectJobId']='OTHER'
  expect(()=>f.resource.settleConfirmed(f.view,'REQ')).toThrow('PDF_INSPECTION_RECEIPT')
  expect(f.recovery.pending()).toHaveLength(1)
+})
+it('keeps a second request unknown when init or recovery reuses the first job',async()=>{
+ const f=await fixture()
+ await f.save()
+ f.resource.settleConfirmed(f.view,'REQ')
+ await f.view.addRow({requestId:'NEXT',configId:'RULE',files:f.files})
+ await expect(f.save('NEXT')).rejects.toThrow('接纳未确认')
+ expect(f.view.hasUnconfirmedSave).toBe(true)
+ const recovered={protocolVersion:'2.0' as const,requestId:'NEXT',status:'COMPLETED',progress:{total:1,finished:1},files:[{fileId:'F'}]}
+ f.api.recover.mockResolvedValueOnce({...recovered,inspectJobId:'JOB'}).mockResolvedValueOnce({...recovered,inspectJobId:'NEW'})
+ await expect(f.save('NEXT')).rejects.toThrow('原请求仍未核定')
+ expect(f.recovery.pending().map(item=>item.requestId)).toEqual(['NEXT'])
+ expect(()=>f.resource.fileEvidence(f.view,{...recovered,inspectJobId:'JOB'})).toThrow()
+ await f.save('NEXT')
+ expect(f.resource.settleConfirmed(f.view,'NEXT')).toBe('COMPLETED')
+ expect(f.view.rows.find(row=>row['requestId']==='NEXT')?.['inspectJobId']).toBe('NEW')
+ expect(f.recovery.pending()).toEqual([])
+ expect(f.api.init.mock.calls.map(([input])=>input.requestId)).toEqual(['REQ','NEXT'])
+ expect(f.api.recover).toHaveBeenCalledTimes(2)
+ expect(f.api.recover).toHaveBeenLastCalledWith('NEXT')
 })
 it('does not reinit when accepted task pointer cleanup became uncertain',async()=>{
  const f=await fixture();await f.save();f.storageState.failRemoveRead=true

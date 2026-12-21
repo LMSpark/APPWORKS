@@ -39,11 +39,13 @@ function stepStateError() {
 }
 
 function stepDialog(rule, table, state) {
-  const {dialog, checkbox, tabs, tabPane, stepTable} = detail.controls
-  const [voided, group] = rule.children
+  const {dialog, render, tabs, tabPane, stepTable} = detail.controls
+  const [filter, group] = rule.children
+  const [voided] = filter.children
+  const toggle = {...voided, props: {...voided.props, modelValue: state.showVoided, 'onUpdate:modelValue': state.setShowVoided}}
   return h(dialog, {...rule.props, id: rule.id, modelValue: state.open, title: state.title,
     'onUpdate:modelValue': state.setOpen}, () => [
-    h(checkbox, {...voided.props, modelValue: state.showVoided, 'onUpdate:modelValue': state.setShowVoided}),
+    h(render, {config: {...filter, children: [toggle]}}),
     h(tabs, {...group.props, modelValue: state.tab, 'onUpdate:modelValue': state.setTab}, () =>
       group.children.map((pane, index) => h(tabPane, {...pane.props, index, key: pane.props.name}, () =>
         state.open ? h(stepTable, {rule: table, viewKey: state.viewKey, showVoided: state.showVoided, statusError: stepStateError(),

@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-22 [第 1276 批](../data-space-retirement-ledger.md#appworks-dialog-controls-1276)（03-04-04-02-02、03）。[接口导入](../../src/views/features/integration/api-management/ui/interface-list/interface-json-import-dialog.vue#L53)的 FormData 和 JSON 正文均使用包内 parseJsonValue。有效正文按输入原文交接，重复字段和超出往返精度的数字不能替换接口编辑值。
+
 2026-12-20 第 1227 批（03-04-04-02-02、03，本地验收及补验）。[严格读取](../../packages/spark-json-document/src/core/json-types.ts#L59)和 [Schema 校验](../../packages/spark-json-document/src/schema/schema-validator.ts#L197)按原路径报告非法值。AI 参数、查询和场景原文拒绝重名及数值舍入，表单保留错误草稿，设计回读含冲突时保持未确认。原生脚本的声明回调独立处理。详见[原文、回调与回读复测](../data-space-retirement-ledger.md#appworks-values-1227)。
 
 2026-12-19 第 1225 批（03-04-04-02-02、03，本地通过）。[公共解析](../../packages/spark-json-document/src/core/parse.ts#L49)在第 1193 批树还原与第 1224 批数值核对基础上，从原文逐对象检查重名字段，报告第二个字段的位置。不同对象可使用同名键，等值数字和字符串原义保留。由数据空间字段、企业落点和脱敏材料接收。[反例与合验](../data-space-retirement-ledger.md#appworks-keys-1225)覆盖配置不误改、回读不误认和已交材料的冲突。

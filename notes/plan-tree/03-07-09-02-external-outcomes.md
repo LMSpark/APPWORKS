@@ -46,9 +46,9 @@
 
 先验本次回执可复用、未知时不自动重发。放弃界面等待不能抹除已派发事实。渠道方给出原请求与外部操作的对应依据后，由获准人员重新查询，区分已受理、外部完成、接收方已使用三种结果。
 
-第 1016 批（03-07-09-02-01）。在输出内容页，[采用上次结果](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L902)只用当前有效回执，失效就停止。需要新样本时，[重新设置输出](../../src/views/features/integration/api-management/ui/api-interface-list-page.vue#L174)先列出原服务商、接口名、接口键及参数名，提示真实调用可能改变业务，撤销草稿也无法撤销外部操作。仅在已获准执行时确认，无法确认副作用范围时取消。确认框不展示参数值。结果未知时先核原请求，勿重复调用。
+第 1016 批（03-07-09-02-01）。在输出内容页，[采用上次结果](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L947)只用当前有效回执，失效就停止。需要新样本时，[重新设置输出](../../src/views/features/integration/api-management/ui/api-interface-list-page.vue#L174)先列出原服务商、接口名、接口键及参数名，提示真实调用可能改变业务，撤销草稿也无法撤销外部操作。仅在已获准执行时确认，无法确认副作用范围时取消。确认框不展示参数值。结果未知时先核原请求，勿重复调用。
 
-[取样前后检查](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L86)与[命令捕获](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L168)共用输入合同。[挂载验证](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L999)覆盖取消、换接口、修改参数、修改结果过滤均零派发，原目标确认仅派发一次，不保存输出定义。人工确认只表明操作意愿。服务方仍须按原版本、本人、目标和参数范围核执行权限及允许的副作用，提供原次执行与外部结果证据。
+[取样前后检查](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L86)与[命令捕获](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L168)共用输入合同。[挂载验证](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L1044)覆盖取消、换接口、修改参数、修改结果过滤均零派发，原目标确认仅派发一次，不保存输出定义。人工确认只表明操作意愿。服务方仍须按原版本、本人、目标和参数范围核执行权限及允许的副作用，提供原次执行与外部结果证据。
 
 第 1017 批（03-07-09-02-02）。从[账号目录触发行](../../src/views/features/integration/mp-open/ui/my-miniapp-page.vue#L71)取得正式账号键、类型及本次可读渠道。按[实际模型字段](../../src/platform-adapters/data-space/runtime.ts#L295)，[部署列表](../../src/views/features/integration/mp-open/ui/my-miniapp-relations.vue#L62)每页核原账号和渠道，[原申请部署](../../src/views/features/integration/mp-open/ui/application-deployment.vue#L31)另核原申请引用的部署键及完整唯一结果。两处都把范围交给查询并复核返回行。缺失、不可读或空白渠道不查部署，不显示详情入口。安装申请仍按原账号读取，运行绑定另核 RUNTIME 和 ACTIVE。三者各用本次独立查询结果，不能从账号显示名称、申请状态或模板候选推断安装成功。
 
@@ -56,13 +56,13 @@
 
 第 1018 批（03-07-09-02-03）。[FormData 合同](../../backend-api-contracts/endpoints.ts#L321)要求提供方 qy_provider、接口名 qy_api 和过滤字段 qy_is_filter 位于表单。[派发](../../src/platform-adapters/api/platform/resources/integration/registered-interface-call-api.ts#L62)按原命令的提供方及接口名各写一次，不在 URL 再传一份。[Body 合同](../../backend-api-contracts/endpoints.ts#L335)继续按 URL 查询参数寻址，嵌套业务参数可与寻址和过滤字段同名。
 
-[表单冲突](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L407)及[调用、重新设置输出入口](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L771)覆盖去除首尾空白后的重名，冲突不暂存、不派发、不修改输出。[表单回执丢失或结果提取失败](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L388)只保留原次待核，再次保存不重复发送。以上为命令与挂载夹具，未发真实业务请求。
+[表单冲突](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L407)及[调用、重新设置输出入口](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L816)覆盖去除首尾空白后的重名，冲突不暂存、不派发、不修改输出。[表单回执丢失或结果提取失败](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L388)只保留原次待核，再次保存不重复发送。以上为命令与挂载夹具，未发真实业务请求。
 
 现有 AjaxResult 载荷未约定可查询的外部操作键。commandId 只关联本地命令，不作为服务凭据。服务方需提供原请求与外部操作的正式对应、本人在原域的结果查询及接收记录。恢复时核超时后仅查询原次、派发总数仍为一、其他企业同名目标无法代查，再交 03-07-09-02-04 验收外部终态和真实使用。
 
 第 1019 批（03-07-09-02-04）。[原输出定义](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L78)、[回执样本](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L96)和[提交前按原键合并的字段集](../../src/platform-adapters/resources/integration/api-management/model-rules.ts#L110)共用[输出名称检查](../../src/platform-adapters/resources/integration/api-management/model-rules.ts#L226)。名称须非空且无首尾空白，忽略大小写查重，保留原拼写。原定义不合格时不发起新调用。返回样本不合格时整组不暂存，保留调用回执和其他编辑，复用该结果不再次派发。
 
-[异常样本](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L1028)与[不合格原定义](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L1051)分别验证已发和未发两种恢复路径。[重新打开](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L1068)由新实例查询原接口，对照新增输出的原键、名称和类型，实际点击其中一行的设置公共参数，绑定窗口取得该输出键及原接口键。新实例没有旧命令行。此证据限本地夹具中的输出定义交接，未提交公共参数变更。外部业务仍需渠道方按原操作核终态和残项，应用方按原对象独立回读，接收方对账实际使用记录。缺任一项均保留待核。
+[异常样本](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L1073)与[不合格原定义](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L1096)分别验证已发和未发两种恢复路径。[重新打开](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L1113)由新实例查询原接口，对照新增输出的原键、名称和类型，实际点击其中一行的设置公共参数，绑定窗口取得该输出键及原接口键。新实例没有旧命令行。此证据限本地夹具中的输出定义交接，未提交公共参数变更。外部业务仍需渠道方按原操作核终态和残项，应用方按原对象独立回读，接收方对账实际使用记录。缺任一项均保留待核。
 
 ## 异常与恢复
 

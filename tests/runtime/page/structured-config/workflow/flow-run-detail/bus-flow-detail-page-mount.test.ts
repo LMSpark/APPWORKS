@@ -62,6 +62,7 @@ it.each([
     suffix: 'detail/ui/flow-run-detail-page', denyDictionary: false, formMode: `waiting-${fault}`,
   })),
   {name: 'runtime detail', component: FlowRunDetailPage, nodeId: FLOW_MONITOR_SCENARIO_ID, suffix: 'detail/ui/flow-run-detail-page', denyDictionary: false, formMode: undefined},
+  {name: 'runtime detail with voided steps', component: FlowRunDetailPage, nodeId: FLOW_MONITOR_SCENARIO_ID, suffix: 'detail/ui/flow-run-detail-page', denyDictionary: false, formMode: undefined},
   {name: 'runtime detail with state dictionary denied', component: FlowRunDetailPage, nodeId: FLOW_MONITOR_SCENARIO_ID, suffix: 'detail/ui/flow-run-detail-page', denyDictionary: true, formMode: undefined},
   {name: 'workflow run', component: FlowRunPage, nodeId: FLOW_MONITOR_SCENARIO_ID, suffix: 'run-page/ui/flow-run-page', denyDictionary: false, formMode: undefined},
 ])('renders $name through the owned runtime and peer scenarios', async ({name, component, nodeId, suffix, denyDictionary, formMode}) => {
@@ -124,7 +125,11 @@ it.each([
   const otherStep = {...step, rowid:'S2', description:'另一实例同键步骤'}
   if(formMode==='history-instance')otherStep.WFOBJID='WF-OTHER'
   if(formMode==='history-model')otherStep.WFMID='FM-OTHER'
-  bind(workbench, 'WFOBJ_FLOW_RELATIONLINE_STEP', [step, otherStep])
+  const voided = name === 'runtime detail with voided steps' ? [
+    {...step, rowid: 'S3', StepState: '2', description: '节点收到的作废步骤'},
+    {...step, rowid: 'S4', StepState: '2', description: '连线发出的作废步骤', SendNodeModelId: 'N1', ReceiveNodeModelId: 'N2'},
+  ] : []
+  bind(workbench, 'WFOBJ_FLOW_RELATIONLINE_STEP', [step, otherStep, ...voided])
   if (formMode === 'partial') vi.spyOn(workbench.getView('WFOBJ_FLOW_RELATIONLINE_STEP')!, 'countReported', 'get').mockReturnValue(false)
   bind(workbench, 'AppendStepStates', {rowid: '0', value: '0', label: '未签收'})
   bind(workbench, 'WFOBJ_FLOW', instance)
@@ -329,6 +334,16 @@ it.each([
       } else {
         expect(stepTable?.text()).toContain('未签收')
       }
+      if (voided.length) {
+        if (!drilldown || !receivedSteps) throw Error('缺少节点步骤弹窗')
+        const checkbox = drilldown.getComponent({name: 'FieldCheckbox'})
+        expect(checkbox.text()).toContain('显示作废信息')
+        expect(receivedSteps.text()).not.toContain('节点收到的作废步骤')
+        await checkbox.get('input[type="checkbox"]').setValue(true)
+        await flushPromises()
+        expect(receivedSteps.text()).toContain('节点收到的作废步骤')
+        expect(receivedSteps.text()).not.toContain('连线发出的作废步骤')
+      }
       drilldown?.getComponent(RendererTabs).vm.$emit('update:modelValue', 'sent')
       await flushPromises()
       expect(drilldown?.findAllComponents(FlowRunDetailStepTable).some(table => table.props('sentNodeId') === 'N1')).toBe(true)
@@ -342,6 +357,22 @@ it.each([
       expect(edgeDrilldown?.props('modelValue')).toBe(true)
       expect(edgeDrilldown?.getComponent(FlowRunDetailStepTable).props()).toMatchObject({sentNodeId: 'N1', receivedNodeId: 'N2'})
       expect(wrapper.getComponent(RendererTable).props('dataViewKey')).toBe(`${FLOW_MONITOR_SCENARIO_ID}@View_FlowObjList@default`)
+      if (voided.length) {
+        if (!edgeDrilldown) throw Error('缺少连线步骤弹窗')
+        const checkbox = edgeDrilldown.getComponent({name: 'FieldCheckbox'})
+        const panel = edgeDrilldown.getComponent(FlowRunDetailStepTable)
+        expect(panel.props('showVoided')).toBe(false)
+        expect(panel.text()).not.toContain('连线发出的作废步骤')
+        await checkbox.get('input[type="checkbox"]').setValue(true)
+        await flushPromises()
+        expect(panel.text()).toContain('连线发出的作废步骤')
+        expect(panel.text()).not.toContain('节点收到的作废步骤')
+        await checkbox.get('input[type="checkbox"]').setValue(false)
+        await flushPromises()
+        expect(panel.text()).not.toContain('连线发出的作废步骤')
+        expect(steps.rows.map(row => row['rowid'])).toEqual(['S1', 'S2', 'S3', 'S4'])
+        expect(steps.hasEditingChanges()).toBe(false)
+      }
       const destination = '/apps/APP-1/features/workflow/flow-runtime/run-page/ui/flow-run-page'
       router.addRoute({path: destination, component: {render: () => null}})
       const button = wrapper.findAll('button').find(item => item.text() === '前往办理')

@@ -6,14 +6,17 @@ AI用途：确认前再次核对原接口、请求类型和正文，导入只修
 -->
 <template>
   <RendererDialog v-bind="dialogRule.props" :footer="footerConfig" :model-value="true" @update:model-value="cancel">
-    <SparkComponentRenderer :config="editorConfig" />
+    <RendererForm :auto-columns="false" :show-data-view-meta="false" :grid-columns="1" :form-props="{labelPosition: 'top'}">
+      <SparkComponentRenderer :config="editorConfig" />
+    </RendererForm>
     <SparkComponentRenderer v-if="error" :config="errorConfig" />
   </RendererDialog>
 </template>
 <script setup lang="ts">
 import {computed,ref} from 'vue'
-import {PAGE_RUNTIME, useSparkComponent, RendererDialog, SparkComponentRenderer} from '@spark-appworks/spark-component'
+import {PAGE_RUNTIME, useSparkComponent, RendererDialog, RendererForm, SparkComponentRenderer} from '@spark-appworks/spark-component'
 import {getSparkNodeChildren,nodeId,type SparkNode} from '@spark-appworks/spark-data'
+import {isJsonObject, parseJsonValue} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {INTERFACE_KEYS} from './interface-list-workspace'
 const props = defineProps<{dialogRule:SparkNode;target: 'json' | 'form'}>()
@@ -26,6 +29,7 @@ if (!interfaces || !row || id === undefined) throw new Error('JSON输入缺少�
 const view = interfaces, rowId = id
 const field = 'BodyParamJsonStr'
 const original = view.fieldAccess(row, field).read === 'visible' ? String(view.getEditingRow(rowId)?.[field] ?? '') : ''
+let editing = false
 const input = ref(original)
 const error = ref('')
 const [editorRule,errorRule]=getSparkNodeChildren(props.dialogRule.children)
@@ -33,6 +37,7 @@ if(!editorRule||!errorRule)throw Error('JSON 输入弹窗配置不完整')
 const editorConfig=computed(()=>({
  ...editorRule,
  props:{...editorRule.props,...(props.target==='form'?{label:'请输入 JSON 数组'}:{}),
+  onEditingChange: (pending: boolean) => {editing = pending},
   modelValue:input.value,'onUpdate:modelValue':(value:string)=>{input.value=value}},
 }))
 const errorConfig=computed(()=>({...errorRule,props:{...errorRule.props,title:error.value}}))
@@ -45,11 +50,10 @@ const footerConfig={...footer,children:getSparkNodeChildren(footer['children']).
 
 const text = (value: unknown, fallback: string) => typeof value === 'string' ? value : value === undefined || value === null ? fallback : JSON.stringify(value)
 function formRows(source: string): string {
-  const parsed: unknown = JSON.parse(source)
+  const parsed = parseJsonValue(source)
   if (!Array.isArray(parsed)) throw new Error('Body/FormData 须输入 JSON 数组')
-  const rows = parsed.map(item => {
-    if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('JSON 数组成员必须是对象')
-    const member = Object.fromEntries(Object.entries(item))
+  const rows = parsed.map(member => {
+    if (!isJsonObject(member)) throw new Error('JSON 数组成员必须是对象')
     return {fieldName: text(member['fieldName'] ?? member['name'], ''), fieldType: text(member['fieldType'] ?? member['type'], 'string'),
       defaultValue: text(member['defaultValue'] ?? member['value'], ''), valueFun: text(member['valueFun'], '')}
   })
@@ -64,11 +68,12 @@ function confirm(): void {
     if (!current || String(current[field] ?? '') !== original || current['RequestType'] !== (props.target === 'form' ? 'FormData' : 'Body')) {
       throw new Error('请求体或参数类型已变更，请关闭后重新导入')
     }
+    if (editing) throw new Error('请等待 JSON 输入处理完成')
     const source = input.value
     let next = source
     if (source.trim()) {
       if (props.target === 'form') next = formRows(source)
-      else JSON.parse(source)
+      else parseJsonValue(source)
     }
     if (next !== original) view.updateEditingValue(rowId, field, next)
     emit('close')

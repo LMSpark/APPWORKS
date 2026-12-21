@@ -318,6 +318,50 @@ describe('external API pages assembled through the standard scenario entry', () 
     expect(f.interfaces.getEditingRow('I1')?.['BodyParamJsonStr']).toBe('')
     expect(f.http.saves).toHaveLength(0)
   })
+  async function openJsonImport(wrapper: Awaited<ReturnType<typeof interfaceFixture>>['wrapper']) {
+    // jsdom 没有文字布局，给 CodeMirror 创建的 Range 提供空测量结果。
+    const createRange = document.createRange.bind(document)
+    vi.spyOn(document, 'createRange').mockImplementation(() => Object.assign(createRange(), {
+      getClientRects: () => document.body.getClientRects(),
+      getBoundingClientRect: () => new DOMRect(),
+    }))
+    await button(wrapper,'导入JSON')!.trigger('click')
+    await vi.waitFor(()=>expect(document.body.textContent).toContain('JSON输入'))
+    const dialog=wrapper.findAllComponents(RendererDialog).find(node=>node.props('title')==='JSON输入')!
+    const editor = dialog.getComponent(FieldJson)
+    await vi.waitFor(() => expect(editor.find('.cm-content[contenteditable="true"]').exists()).toBe(true), {timeout: 3000})
+    const content = editor.get('.cm-content')
+    const enterJson = async (text: string) => {
+      content.get('.cm-line').element.textContent = text
+      await content.trigger('input')
+      await vi.waitFor(() => expect(editor.emitted('update:modelValue')?.at(-1)).toEqual([text]))
+    }
+    return {dialog, content, enterJson}
+  }
+
+  it('keeps invalid JSON out of the original body and preserves exact text on adoption', async () => {
+    const f = await interfaceFixture()
+    f.select('I1')
+    f.interfaces.updateEditingValue('I1', 'RequestType', 'Body')
+    await f.tab('Body/Json')
+    const {dialog, content, enterJson} = await openJsonImport(f.wrapper)
+    const original = f.interfaces.getEditingRow('I1')?.['BodyParamJsonStr']
+    const confirm = dialog.findAllComponents(RendererButton).find(node => node.props('label') === '保存')!
+    await content.trigger('input')
+    await confirm.trigger('click')
+    expect(document.body.textContent).toContain('请等待 JSON 输入处理完成')
+    expect(f.interfaces.getEditingRow('I1')?.['BodyParamJsonStr']).toBe(original)
+    await enterJson('{"code":0,"code":1}')
+    await confirm.trigger('click')
+    await vi.waitFor(() => expect(document.body.textContent).toContain('JSON 字段重复'))
+    expect(f.interfaces.getEditingRow('I1')?.['BodyParamJsonStr']).toBe(original)
+    const source = '{"code": "9007199254740993", "amount": 1.2300}'
+    await enterJson(source)
+    await confirm.trigger('click')
+    await vi.waitFor(() => expect(f.interfaces.getEditingRow('I1')?.['BodyParamJsonStr']).toBe(source))
+    expect(f.http.saves).toHaveLength(0)
+  })
+
   it('switches configured request tabs and opens JSON import for the selected request type',async()=>{
     const f=await interfaceFixture()
     f.select('I1')
@@ -328,17 +372,18 @@ describe('external API pages assembled through the standard scenario entry', () 
     await vi.waitFor(()=>expect(f.wrapper.text()).toContain('参数类型选择 Body/Json 后维护 JSON 请求体'))
     await f.tab('Body/FormData')
     expect(activeTab()).toBe('Body/FormData')
-    await button(f.wrapper,'导入JSON')!.trigger('click')
-    await vi.waitFor(()=>expect(document.body.textContent).toContain('JSON输入'))
-    const dialog=f.wrapper.findAllComponents(RendererDialog).find(node=>node.props('title')==='JSON输入')!
-    const editor=dialog.getComponent(FieldJson)
+    const {dialog, enterJson}=await openJsonImport(f.wrapper)
     const original=f.interfaces.getEditingRow('I1')?.['BodyParamJsonStr']
     const confirm=dialog.findAllComponents(RendererButton).find(node=>node.props('label')==='保存')!
-    editor.vm.$emit('update:modelValue','{}')
+    await enterJson('{}')
     await confirm.trigger('click')
     await vi.waitFor(()=>expect(document.body.textContent).toContain('Body/FormData 须输入 JSON 数组'))
     expect(f.interfaces.getEditingRow('I1')?.['BodyParamJsonStr']).toBe(original)
-    editor.vm.$emit('update:modelValue','[{"name":"code","value":1}]')
+    await enterJson('[{"name":"code","value":9007199254740993}]')
+    await confirm.trigger('click')
+    await vi.waitFor(() => expect(document.body.textContent).toContain('JSON 数值精度丢失'))
+    expect(f.interfaces.getEditingRow('I1')?.['BodyParamJsonStr']).toBe(original)
+    await enterJson('[{"name":"code","value":1}]')
     await confirm.trigger('click')
     const normalized='[{"fieldName":"code","fieldType":"string","defaultValue":"1","valueFun":""}]'
     await vi.waitFor(()=>expect(f.interfaces.getEditingRow('I1')?.['BodyParamJsonStr']).toBe(normalized))

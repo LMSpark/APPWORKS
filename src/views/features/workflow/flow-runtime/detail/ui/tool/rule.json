@@ -154,14 +154,15 @@
             },
             "children": [
               {
-                "type": "r-checkbox",
-                "props": {
-                  "checkboxText": "显示作废信息",
-                    "style": { "marginBottom": "8px" }
-                }
+                "type": "r-filter",
+                "props": {"showExpressionEditor": false},
+                "children": [
+                  {"type": "r-checkbox", "props": {"checkboxText": "显示作废信息"}}
+                ]
               },
               {
                 "type": "r-tabs",
+                "props": {"style": {"marginTop": "8px"}},
                 "children": [
                   {
                     "type": "r-tab-pane",
@@ -201,14 +202,15 @@
             },
             "children": [
               {
-                "type": "r-checkbox",
-                "props": {
-                  "checkboxText": "显示作废信息",
-                    "style": { "marginBottom": "8px" }
-                }
+                "type": "r-filter",
+                "props": {"showExpressionEditor": false},
+                "children": [
+                  {"type": "r-checkbox", "props": {"checkboxText": "显示作废信息"}}
+                ]
               },
               {
                 "type": "r-tabs",
+                "props": {"style": {"marginTop": "8px"}},
                 "children": [
                   {
                     "type": "r-tab-pane",

@@ -6,7 +6,8 @@ AI用途：核对步骤钻取的查询条件和可见字段。
 -->
 <template>
   <RendererSection :error="error || (statusError ?? '')" :bordered="false" :grid-columns="1">
-    <SparkComponentRenderer v-if="detailView" :config="tableConfig" />
+    <!-- 新的派生视图会复用原键，表格和待办标记要随查询实例一起重建。 -->
+    <SparkComponentRenderer v-if="detailView" :key="generation" :config="tableConfig" />
   </RendererSection>
 </template>
 

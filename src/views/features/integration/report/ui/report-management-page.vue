@@ -27,16 +27,7 @@ import FeatureRecordDialog from '@/views/features/shared/record/feature-record-d
 import ReportCreateDialog from './report-create-dialog.vue'
 import ReportVersionDialog from './report-version-dialog.vue'
 import ReportModelDialog from './report-model-dialog.vue'
-import {
-  formatReportDay as formatDay,
-  syncReportAppName as syncAppName,
-  reportFieldText as textOf,
-  commitReportChangesAndRead,
-  assertReportVersionScope,
-  reportReference,
-  reportPendingReason,
-  REPORT_UNCONFIRMED_HINT as UNCONFIRMED_HINT,
-} from '@spark-appworks/spark-report'
+import * as Report from '@spark-appworks/spark-report'
 import {useCreatorReferenceLookup} from '@/views/features/shared/runtime/use-creator-reference-lookup'
 
 import rule from './tool/rule.json?raw'
@@ -87,10 +78,35 @@ function reportViews(): DataView[] {
 }
 const unconfirmed = computed(() => {void revision.value; return !dialog.value && reportViews().some(item => item.hasUnconfirmedSave)})
 function assertSettled(): void {
-  const reason = reportPendingReason(reportViews())
+  const reason = Report.reportPendingReason(reportViews())
   if (reason) throw new Error(reason)
 }
+/** 删除回执与只读核验共享原实例和当时确认的键，不从当前行重新取目标。 */
+type Deletion = Readonly<{page: PageRuntime; check: ReturnType<typeof Report.captureReportDeletionReadback>}>
+let awaitingReceipt: Readonly<{batchId: string; target: Deletion}> | undefined
+const pendingRead = shallowRef<Deletion>()
+const deletionRead = computed(() => pendingRead.value && session.isCurrent(pendingRead.value.page) ? pendingRead.value : undefined)
+const locked = () => reloadBlocked.value || busy.value || !!dialog.value || unconfirmed.value || !!deletionRead.value
+
+async function finishDeletion(target: Deletion, mode: 'refreshed' | 'retry', issue?: string): Promise<void> {
+  if (!session.isCurrent(target.page)) return
+  pendingRead.value = target
+  if (issue) {
+    message.value = `已收到删除成功回执。${issue}，请重读删除结果，勿重复提交`
+    return
+  }
+  try {
+    await target.check(mode)
+  } catch (cause) {
+    if (session.isCurrent(target.page)) message.value = `删除回执已确认。${failure(cause)}，请重读删除结果，勿重复提交`
+    return
+  }
+  if (!session.isCurrent(target.page) || pendingRead.value !== target) return
+  pendingRead.value = undefined
+  pageService.showMessage(mode === 'retry' ? '原报表和版本已从当前查询范围移除' : '删除成功', 'success')
+}
 const verify = () => guarded(async () => {
+  if (deletionRead.value) return finishDeletion(deletionRead.value, 'retry')
   const page = session.runtime
   const views = reportViews()
   const [directory, reports] = views
@@ -102,21 +118,30 @@ const verify = () => guarded(async () => {
     outcome = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: views,
       readbackViews: [directory, reports], discardNotApplied: true})
   } catch (cause) {
-    if (session.isCurrent(page)) throw new Error(`核验原保存结果：${failure(cause)}；${UNCONFIRMED_HINT}`)
+    if (session.isCurrent(page)) throw new Error(`核验原保存结果：${failure(cause)}；${Report.REPORT_UNCONFIRMED_HINT}`)
     return
   }
   if (!session.isCurrent(page)) return
   if (outcome.settlement === 'unknown') {
     const detail = outcome.verificationError?.message ?? outcome.journal.originalError?.message
-    throw new Error(`原保存结果仍未确认${detail ? `：${detail}` : ''}；${UNCONFIRMED_HINT}`)
+    throw new Error(`原保存结果仍未确认${detail ? `：${detail}` : ''}；${Report.REPORT_UNCONFIRMED_HINT}`)
   }
   if (outcome.settlement === 'pending') {
-    throw new Error(`原保存仍有阶段待处理，请按 SPARK Data 恢复动作继续；${UNCONFIRMED_HINT}`)
+    throw new Error(`原保存仍有阶段待处理，请按 SPARK Data 恢复动作继续；${Report.REPORT_UNCONFIRMED_HINT}`)
   }
   const label = outcome.settlement === 'confirmed' ? '原保存结果已确认'
     : outcome.settlement === 'partial' ? '原保存结果部分已确认生效' : '原保存结果已确认未生效'
   const readbackErrors = outcome.readbacks.filter(result => !result.success)
     .map(result => result.message ?? '读取视图已失效')
+  if (awaitingReceipt?.batchId === batchId && awaitingReceipt.target.page === page) {
+    const {target} = awaitingReceipt
+    awaitingReceipt = undefined
+    if (outcome.settlement === 'confirmed') {
+      const issue = readbackErrors.length ? `目录回读失败：${readbackErrors.join('；')}`
+        : outcome.readbacks.some(result => result.refreshStatus === 'deferred') ? '目录读取已延期' : undefined
+      return finishDeletion(target, 'refreshed', issue)
+    }
+  }
   if (readbackErrors.length > 0) throw new Error(`${label}。目录回读失败：${readbackErrors.join('；')}`)
   if (outcome.draftCleanup === 'retained') {
     const next = outcome.journalReleased ? '可发起新的明确保存' : '原批次仍待处理'
@@ -141,7 +166,7 @@ function captureDialog(page: PageRuntime, kind: Dialog['kind']) {
   return {
     key: opened.epoch, infoKey, reportKey, appKey, infoId: opened.infoId, reportId: opened.reportId, scenarioId,
     validate: (row: Readonly<DataRow>) => isCurrent()
-      ? syncAppName({info: view(infoKey), apps: view(appKey), id: opened.infoId, row})
+      ? Report.syncReportAppName({info: view(infoKey), apps: view(appKey), id: opened.infoId, row})
       : '原报表编辑实例已失效',
     bind: (target: DialogControls | null) => {
       if (isCurrent()) controls = target ? {owner: opened, target} : undefined
@@ -170,19 +195,20 @@ const host = computed(() => {
     if (command === 'reports.connect') return {
       components: {create: ReportCreateDialog, edit: FeatureRecordDialog, version: ReportVersionDialog, model: ReportModelDialog},
       capture: (kind: Dialog['kind']) => captureDialog(current, kind),
-      locked: () => reloadBlocked.value || busy.value || !!dialog.value || unconfirmed.value,
-      verification: () => ({visible: unconfirmed.value, disabled: busy.value}),
-      formatDay,
+      locked,
+      verification: () => ({visible: unconfirmed.value || !!deletionRead.value, disabled: busy.value,
+        label: deletionRead.value ? '重读删除结果' : '核验原保存结果'}),
+      formatDay: Report.formatReportDay,
     }
     if (command === 'reports.verify') {
-      if (unconfirmed.value) await verify()
+      if (unconfirmed.value || deletionRead.value) await verify()
       return undefined
     }
     if (command === 'reports.create') {
-      if (!reloadBlocked.value && !busy.value && !dialog.value && !unconfirmed.value) await create()
+      if (!locked()) await create()
       return undefined
     }
-    if (reloadBlocked.value || busy.value || dialog.value || unconfirmed.value || !isDataRow(input)) return undefined
+    if (locked() || !isDataRow(input)) return undefined
     const row = input
     if (!view(viewKey.value).rows.includes(row)) return undefined
     if (command === 'reports.remove') await remove(row)
@@ -199,9 +225,9 @@ function idOf(target: DataView, row: DataRow): string | number {
 }
 function open(kind: Dialog['kind'], row: DataRow): void {
   try {
-    const reason=reportPendingReason(reportViews(),kind==='model')
+    const reason=Report.reportPendingReason(reportViews(),kind==='model')
     if(reason)throw new Error(reason)
-    if (kind === 'model' && !textOf(row, 'version_id')) throw new Error('该报表没有启用版本，请先在历史版本中启动一个版本')
+    if (kind === 'model' && !Report.reportFieldText(row, 'version_id')) throw new Error('该报表没有启用版本，请先在历史版本中启动一个版本')
     dialog.value = {kind, infoId: idOf(view(viewKey.value), row), epoch: ++epoch}
   } catch (cause) { message.value = failure(cause) }
 }
@@ -229,7 +255,7 @@ async function closeDialog(reason?: DialogCloseResult): Promise<void> {
     return
   }
   await guarded(async () => {
-    if (reportViews().some(item => item.hasUnconfirmedSave)) throw new Error(`存在${UNCONFIRMED_HINT}`)
+    if (reportViews().some(item => item.hasUnconfirmedSave)) throw new Error(`存在${Report.REPORT_UNCONFIRMED_HINT}`)
     await Promise.all([view(viewKey.value).refresh(), view(reportKey).refresh()])
   })
   if (original) {
@@ -262,7 +288,7 @@ const remove = (row: DataRow) => guarded(async () => {
     assertSettled()
     const current = versions.captureReadResult()
     current()
-    assertReportVersionScope(versions, id)
+    Report.assertReportVersionScope(versions, id)
     const proofs = new Map<string | number, () => void>()
     for (const version of versions.rows) {
       const check = versions.captureReadRow(version, [...versions.effectivePkFields, 'RptID'])
@@ -272,15 +298,15 @@ const remove = (row: DataRow) => guarded(async () => {
       proofs.set(versionId, check)
     }
     const ids = [...proofs.keys()]
-    const active = reportReference(row['version_id'])
-    if (row['version_id'] === undefined || (active !== '' && ids.filter(key => reportReference(key) === active).length !== 1)) {
+    const active = Report.reportReference(row['version_id'])
+    if (row['version_id'] === undefined || (active !== '' && ids.filter(key => Report.reportReference(key) === active).length !== 1)) {
       throw Error('未读到启用版本，不能删除报表')
     }
     return {proofs, current}
   }
   versions.queryContext = {reportId: String(id)}
   const original = await readVersions()
-  const label = nameReadable ? textOf(row, 'RptName') : ''
+  const label = nameReadable ? Report.reportFieldText(row, 'RptName') : ''
   if (!await pageService.showConfirm(`确定删除报表${label ? `“${label}”` : ''}（报表编号 ${id}）及其 ${original.proofs.size} 个版本吗？`, '删除确认', {type: 'warning'})) return
   original.current()
   const latest = await readVersions()
@@ -298,6 +324,8 @@ const remove = (row: DataRow) => guarded(async () => {
   if (original.proofs.size !== latest.proofs.size || versionIds.some(key => !original.proofs.has(key))) {
     throw Error('报表版本范围已变化，请重新核对后再删除')
   }
+  if (!page) throw Error('原报表已失效，请重新查询')
+  const target = {page, check: Report.captureReportDeletionReadback({directory: info, reports, id, versionIds})}
   let dispatched = false
   let readback: string | undefined
   try {
@@ -313,11 +341,15 @@ const remove = (row: DataRow) => guarded(async () => {
       throw Error('报表及版本未完整标记，已停止删除')
     }
     dispatched = true
-    readback = await commitReportChangesAndRead(
+    readback = await Report.commitReportChangesAndRead(
       {label: '删除报表', kind: 'delete', targets: [{view: versions, ids: versionIds}, {view: info, ids: [id]}]},
       {views: [info, reports], scope: '目录'},
     )
   } catch (cause) {
+    if (dispatched && (info.hasUnconfirmedSave || versions.hasUnconfirmedSave)) {
+      const batchId = info.dataSet?.saveJournal.batchId
+      if (batchId) awaitingReceipt = {batchId, target}
+    }
     if (!dispatched) {
       for (const {target, key, snapshot} of staged) {
         if (!target.destroyed && target.dirtyTracking.getPendingDeleteSnapshot(key) === snapshot) target.discardPendingChanges([key])
@@ -325,7 +357,6 @@ const remove = (row: DataRow) => guarded(async () => {
     }
     throw cause
   }
-  if (readback) message.value = '删除成功。' + readback
-  else pageService.showMessage('删除成功', 'success')
+  await finishDeletion(target, 'refreshed', readback)
 })
 </script>

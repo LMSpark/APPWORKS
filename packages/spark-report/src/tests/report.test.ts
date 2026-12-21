@@ -1,6 +1,6 @@
 import {expect,it,vi} from 'vitest'
 import {DataSet, DataViewLocalQuery} from '@spark-appworks/spark-data'
-import {assertReportVersionScope,commitReportChangesAndRead,isReportVersionActive} from '../index'
+import {assertReportVersionScope,captureReportDeletionReadback,commitReportChangesAndRead,isReportVersionActive} from '../index'
 
 it('refuses readback in another report instance before submitting the original',async()=>{
   const open=()=>DataSet.fromJson({scenarioId:'R',tables:{Report:{columns:[{name:'key',type:'string',isPrimaryKey:true}],views:{default:{autoLoad:false}}}}})
@@ -32,6 +32,41 @@ it('distinguishes a complete filtered page from the full report version catalog'
     await view.refresh()
     expect(view.isCompleteResult()).toBe(true)
     expect(()=>assertReportVersionScope(view,null)).toThrow('报表版本未完整读取')
+  } finally {dataSet.destroy()}
+})
+
+it.each(['empty','changed','filtered','moved','missing-owner'] as const)('checks the original deletion against both report queries (%s)',async mode=>{
+  const dataSet=DataSet.fromJson({scenarioId:'R',tables:{
+    Header:{resourceType:'test',resourceId:'header',columns:[{name:'key',type:'string',isPrimaryKey:true}],views:{default:{autoLoad:false}}},
+    Versions:{resourceType:'test',resourceId:'versions',columns:[{name:'key',type:'string',isPrimaryKey:true},{name:'RptID',type:'string'}],
+      views:{default:{autoLoad:false,queryConfig:{allPages:true}}}},
+  }})
+  try {
+    const directory=dataSet.getView('Header'),reports=dataSet.getView('Versions')
+    if (!directory || !reports) throw Error('missing report views')
+    const probes: unknown[]=[]
+    directory.bindQueryExecutor({executeQuery:async view=>{
+      if(view!==directory) {
+        probes.push(view.filterExpression)
+        if(mode==='changed') reports.queryContext={next:'other application'}
+      }
+      return DataViewLocalQuery.readonlyResult({view,primaryKey:view.primaryKey,params:{},fields:new Set(['key']),rows:[],serverTotal:0,guard:()=>undefined})
+    }},{resource:{resourceType:'test',resourceId:'header'}})
+    const row={key:mode==='moved'?'V1':'V9',RptID:mode==='missing-owner'?'':'R9'}
+    reports.bindQueryExecutor({executeQuery:async view=>DataViewLocalQuery.readonlyResult({
+      view,primaryKey:view.primaryKey,params:{},fields:new Set(['key','RptID']),rows:[row],serverTotal:1,guard:()=>undefined,
+    })},{resource:{resourceType:'test',resourceId:'versions'}})
+    const ids=['V1']
+    const check=captureReportDeletionReadback({directory,reports,id:'R1',versionIds:ids})
+    ids[0]='V9'
+    if(mode==='filtered')reports.filterExpression={field:'key',operator:'eq',value:'V9'}
+    if(mode==='empty') {
+      await check('retry')
+      expect(probes).toEqual([{field:'key',operator:'eq',value:'R1'}])
+    } else if(mode==='changed')await expect(check('retry')).rejects.toThrow('查询来源已变化')
+    else if(mode==='filtered')await expect(check('retry')).rejects.toThrow('版本未完整读取')
+    else if(mode==='missing-owner')await expect(check('retry')).rejects.toThrow('版本归属')
+    else await expect(check('retry')).rejects.toThrow('版本仍可见')
   } finally {dataSet.destroy()}
 })
 

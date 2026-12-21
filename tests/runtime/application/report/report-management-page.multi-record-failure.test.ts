@@ -208,8 +208,56 @@ describe('报表多记录修改的失败收敛', () => {
     expect(reopened.versions.rows).toHaveLength(0)
     expect(document.body.textContent).toContain('删除成功')
     expect(f.wrapper.text()).toContain('目录回读失败')
+    expect(f.wrapper.text()).toContain('重读删除结果')
+    await f.click('重读删除结果')
+    expect(f.wrapper.text()).not.toContain('重读删除结果')
+    expect(f.http.saves).toHaveLength(2)
   })
 
+
+  it.each(['原报表','筛选外报表','原版本','改挂版本','新关联版本'] as const)('整份删除回执已确认但仍有%s时只重读原目标', async mode => {
+    const f = await open()
+    await seed(f)
+    if (mode === '筛选外报表') {
+      await f.info.executeFilter({field:'RptName',operator:'eq',value:'报表一'})
+    }
+    const previous = new Set(document.querySelectorAll('.el-message'))
+    const notices = () => Array.from(document.querySelectorAll('.el-message')).filter(element => !previous.has(element))
+      .map(element => element.textContent).join(' ')
+    const header = {...f.http.records['Base_ReportInfo']![0]!}
+    const version = {...f.http.records['Base_Report']![1]!}
+    f.http.beforeDefinitionRead = async table => {
+      if (f.http.saves.length !== 2) return
+      if (table === 'Base_ReportInfo' && (mode === '原报表' || mode === '筛选外报表')) {
+        f.http.records[table] = [{...header, RptName:mode === '原报表' ? '报表一' : '改名后'}]
+      }
+      if (table === 'Base_Report' && mode.endsWith('版本')) {
+        f.http.records[table] = [{...version, rowid:mode === '新关联版本' ? 'V3' : 'V2', RptID:mode === '改挂版本' ? 'R2' : 'R1'}]
+      }
+    }
+    try {
+      await rowAction(f,'删除',infoRow(f))
+      await confirmBox(true)
+      await flushPromises()
+      expect(f.http.saves).toHaveLength(2)
+      expect(f.wrapper.text()).toContain(mode.endsWith('版本') ? '版本仍可见' : '原报表仍可见')
+      expect(notices()).not.toContain('删除成功')
+      expect(f.wrapper.findAllComponents(RendererButton).find(button => button.props('label') === '新增')?.props('disabled')).toBe(true)
+      if (mode === '筛选外报表') {
+        expect(f.info.rows).toHaveLength(0)
+        expect(f.info.filterExpression).toMatchObject({field:'RptName',value:'报表一'})
+      }
+      await f.click('重读删除结果')
+      expect(f.wrapper.text()).toContain('重读删除结果')
+      delete f.http.beforeDefinitionRead
+      f.http.records['Base_ReportInfo'] = []
+      f.http.records['Base_Report'] = []
+      await f.click('重读删除结果')
+      await vi.waitFor(() => expect(f.wrapper.text()).not.toContain('重读删除结果'))
+      expect(notices()).toContain('原报表和版本已从当前查询范围移除')
+      expect(f.http.saves).toHaveLength(2)
+    } finally {delete f.http.beforeDefinitionRead}
+  })
 
   it('requires a receipt for the exact report deletion after all drafts are withdrawn', async () => {
     const f=await open()

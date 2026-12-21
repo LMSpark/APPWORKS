@@ -2,7 +2,7 @@ import {DictionarySchema, DictionaryWorkspace} from '@spark-appworks/spark-refer
 import {CodeSequenceRange, getCodeInitializationPlan, prepareInitializationRecords, readInitializationCombinations, resolveCodeNodeType, takeCodeSegmentNumber} from '@spark-appworks/spark-numbering'
 import {validateSingleExportLayout, validatePdfRuleConfig, excelTransformPolicy, excelTransformTypePatch, readExcelTransformConfig, isExcelTransformRuleActive, selectExcelTransformInputs, projectExcelExportFields} from '@spark-appworks/spark-batch'
 import {assertFlowRunBranches, captureHandlingPeople} from '@spark-appworks/spark-approval'
-import {assertReportVersionScope, commitReportChangesAndRead} from '@spark-appworks/spark-report'
+import {captureReportDeletionReadback, assertReportVersionScope, commitReportChangesAndRead} from '@spark-appworks/spark-report'
 import {parsePageToolPublicationManifest} from '@spark-appworks/spark-page-delivery'
 import {FileUploadAttempt, fileSnapshotHistory, fileSnapshotVersions, formatFileSnapshotName, parseFileSnapshotVersion} from '@spark-appworks/spark-files'
 import {ApprovalLayout, WorkflowLayoutDocument, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder} from '@spark-appworks/spark-process'
@@ -36,5 +36,5 @@ it('loads domain contracts and their shared primitives through package exports',
   expect([DictionarySchema.validateEntry, DictionaryWorkspace, CodeSequenceRange, getCodeInitializationPlan, prepareInitializationRecords, readInitializationCombinations, resolveCodeNodeType, takeCodeSegmentNumber,
     validateSingleExportLayout, validatePdfRuleConfig, excelTransformPolicy, excelTransformTypePatch, readExcelTransformConfig, isExcelTransformRuleActive, selectExcelTransformInputs, projectExcelExportFields,
     assertFlowRunBranches, captureHandlingPeople,
-    assertReportVersionScope, commitReportChangesAndRead, parsePageToolPublicationManifest, queryRecordPresence, settleViewSave, sha256].every(item => typeof item === 'function')).toBe(true)
+    captureReportDeletionReadback, assertReportVersionScope, commitReportChangesAndRead, parsePageToolPublicationManifest, queryRecordPresence, settleViewSave, sha256].every(item => typeof item === 'function')).toBe(true)
 })

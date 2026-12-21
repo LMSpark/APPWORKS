@@ -27,6 +27,8 @@
 
 ## 验收标准
 
+2026-12-21 [第 1258 批](../data-space-retirement-ledger.md#appworks-package-consumers-1258)（01-03-02-04，产品 `59d631b2c`）。升级前从[逐包表](../data-space-retirement-ledger.md#appworks-package-function-review)区分类型、值引用与本版输出。只引类型的消费者仍要验证声明兼容性。主项目保留的值引用覆盖 15 个包，含独立 Worker。开发专用、未接正式入口和运行时注入分开核对。不同应用如何选用与撤下仍由各自正式发布及启用记录证明。
+
 2026-12-20 第 1242 批（01-03-02-01，本地已验）。复用[数据包的回执核对](03-04-05-02-data-execution.md#验收标准)。主项目八处和标准组件两处不再分别判定通用分项能否通过，保留原提交的业务条件。蓝图核新增与更新，文件删除核唯一删除，输入参数在原次核验时允许零写入。异常不得触发完成回调。[本批证据](../data-space-retirement-ledger.md#appworks-view-receipt-1242)包括改动位置、反例、独立重开和公开模型对比。
 
 2026-12-20 第 1241 批（01-03-02-01，本地核对）。按[业务变化与验收反例](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#2-从业务需求确定包的边界)核对 19 个包项目。公共规则由包统一处理，应用保留业务条件。以 [数据空间包的保存核验](03-04-05-02-data-execution.md#验收标准)为例，企业三入口复用同一判断。另核两应用独立选版仍按第 1117 批取证。主项目减负要列出收回的判断、实际接收方及受影响版本，核原次写入和故障范围。见[本批证据](../data-space-retirement-ledger.md#appworks-save-actions-1241)。

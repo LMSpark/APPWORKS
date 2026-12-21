@@ -119,6 +119,11 @@
 
 同一候选先从系统蓝图、模块、页面、模型、函数查到原输出，再从实件、渠道确认和移交记录反向追踪。分别核平台保证、应用实现及消费者，复验旧问题时不得减少分母。缺平台正式绑定、未实测或材料不足按项待验。
 
+第 1258 批补查[本地生产构建](../data-space-retirement-ledger.md#appworks-package-consumers-1258)。只统计直接引用公共包的文件。32 个未保留值引用的 SmartBid 文件分两组。
+
+- 25 个已被解析但没有输出代码，涉及页 04–10 的专项宿主以及制件、审定和渠道凭据的读取。对照[已发布工具分派](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L43)，页 04–10 沿用第 686、687 批的正式绑定缺口。页 12 仍有纸件观察和登记入口，不能将其他独立宿主的测试计作这一路的正式采用。
+- 7 个未进入主线程构建图。页 11 的独立离开钩子未进入该版，实际命令通过[当前页面实例](../../src/views/features/application/smart-bid/authoring/ui/entry/content-authoring-commands.ts#L45)登记输入状态。另外 6 个为工艺路线候选、结构、预演、分支、返回和恢复模块。页 18 现有[派发与原次读取](../../src/views/features/application/smart-bid/authoring/ui/entry/content-operation-script-host.ts#L60)不能证明这 6 个模块在浏览器执行。路线候选仍须按[服务端核验合同](../../docs/smart-bid/contracts/configuration-process.md#61-工位与工序)验原执行记录。
+
 #### 固定验收范围
 
 | 范围入口 | 全量核验对象 | 合格证据 |

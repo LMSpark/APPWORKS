@@ -5,7 +5,7 @@
  * AI用途：按规则类型提供标准表单结构，保留原 JSON 值类型。
  */
 import type {JsonSchemaObject} from '@spark-appworks/spark-json-document'
-import {EXCEL_TRANSFORM_RULE_TYPES} from './definition'
+import {EXCEL_TRANSFORM_RULE_TYPES,excelTransformPolicy} from './definition'
 
 /** 转换规则表单的本次声明输入，不持有业务记录。 */
 export type ExcelTransformFormInput = Readonly<{
@@ -22,7 +22,7 @@ export function excelTransformFormSchema(input: ExcelTransformFormInput): JsonSc
  const json=(title:string,description:string):JsonSchemaObject=>({title,description})
  const field=(title:string):JsonSchemaObject=>({...text(title),'x-optionDataViewKey':input.fieldOptionsKey,'x-optionAllowCreate':true})
  const fields=(title:string):JsonSchemaObject=>({type:'array',title,items:{type:'string'},'x-optionDataViewKey':input.fieldOptionsKey})
- const properties:Record<string,JsonSchemaObject>={executionScope:choice('执行方向',['PIVOT','UNPIVOT'].includes(input.ruleType)?['IMPORT','EXPORT','BOTH']:['IMPORT'])}
+ const properties:Record<string,JsonSchemaObject>={executionScope:choice('执行方向',excelTransformPolicy(input.ruleType).exportable?['IMPORT','EXPORT','BOTH']:['IMPORT'])}
  const expression=json('表达式','JSON表达式：field、const或op/args；常量保持数字、布尔、null及对象原值。')
  switch(input.ruleType){
   case 'TRIM': break

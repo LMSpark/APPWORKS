@@ -7,7 +7,8 @@
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {DataTableQuerySaveRuleInput} from '@spark-appworks/spark-data'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
-import {EXCEL_TRANSFORM_RULE_TYPES,EXCEL_TRANSFORM_ERROR_POLICIES,excelTransformEnumValue} from './definition'
+import {EXCEL_TRANSFORM_RULE_TYPES,EXCEL_TRANSFORM_ERROR_POLICIES,excelTransformEnumValue,excelTransformPolicy,readExcelTransformConfig} from './definition'
+import {pivotGroupFields} from './export-projection'
 import {visitExcelTransformExpression} from './expression'
 function object(value:unknown,path:string):Record<string,unknown>{if(!isRecord(value))throw new Error(`${path}必须是对象`);return value}
 function text(value:unknown,path:string):string{if(typeof value!=='string'||!value.trim())throw new Error(`${path}不能为空`);return value}
@@ -24,17 +25,17 @@ export function validateExcelTransformRule(input:DataTableQuerySaveRuleInput):un
  if(!full)return undefined
  const type=choice(row['rule_type'],EXCEL_TRANSFORM_RULE_TYPES,'rule_type')
  if(row['config_json']===null)throw new Error('config_json须显式设置有效对象后才能启用')
- const rawConfig=row['config_json'],config=typeof rawConfig==='string'&&!rawConfig.trim()?{}:object(json(rawConfig,'config_json'),'config_json'),has=(key:string)=>Object.hasOwn(config,key)
- const scope=choice(config['executionScope']??'IMPORT',['IMPORT','EXPORT','BOTH'],'executionScope')
- if(scope!=='IMPORT'&&!['PIVOT','UNPIVOT'].includes(String(type)))throw new Error(`${String(type)}只能用于IMPORT`)
+ const {config,scope}=readExcelTransformConfig(row['config_json']),has=(key:string)=>Object.hasOwn(config,key)
+ const policy=excelTransformPolicy(type)
+ if(scope!=='IMPORT'&&!policy.exportable)throw new Error(`${type}只能用于IMPORT`)
  for(const key of ['source_field','target_field'])if(row[key]!==undefined&&row[key]!==null&&typeof row[key]!=='string')throw new Error(`${key}必须是文本`)
- if(['TRIM','REPLACE','CONVERT','EXPLODE','LOOKUP'].includes(String(type)))text(row['source_field'],'source_field')
- if(['TRIM','REPLACE','CONVERT','EXPLODE','LOOKUP','COMPUTE','DEFAULT','OVERRIDE'].includes(String(type)))text(row['target_field'],'target_field')
+ if(policy.source)text(row['source_field'],'source_field')
+ if(policy.target)text(row['target_field'],'target_field')
  const condition=row['condition_json']
  if(condition!==undefined&&condition!==null&&condition!==''){
   if(typeof condition!=='string')throw new Error('condition_json必须是文本')
   if(condition.trim()){
-   if(['PIVOT','DEDUPLICATE'].includes(String(type)))throw new Error(`${String(type)}不支持condition_json`)
+   if(!policy.condition)throw new Error(`${String(type)}不支持condition_json`)
    visitExcelTransformExpression({value:json(condition,'condition_json'),path:'condition_json',objectRoot:true})
   }
  }
@@ -69,7 +70,7 @@ export function validateExcelTransformRule(input:DataTableQuerySaveRuleInput):un
   option('sourceFieldPolicy',['REMOVE','KEEP']);option('nullPolicy',['SKIP','KEEP_NULL','ZERO'])
  }
  if(type==='PIVOT'){
-  const groupNames=names(config['groupFields'],'groupFields').map(v=>v.trim());if(new Set(groupNames).size!==groupNames.length)throw new Error('groupFields不能重复');const groups=groupNames.map(v=>v.toLowerCase());text(config['keyField'],'keyField');text(config['valueField'],'valueField')
+  const groupNames=pivotGroupFields(names(config['groupFields'],'groupFields'));if(new Set(groupNames).size!==groupNames.length)throw new Error('groupFields不能重复');const groups=groupNames.map(v=>v.toLowerCase());text(config['keyField'],'keyField');text(config['valueField'],'valueField')
   const columns=object(config['columns'],'columns');if(Object.keys(columns).some(key=>!key.trim()))throw new Error('columns输入键不能为空');const targets=Object.values(columns).map(v=>text(v,'columns目标').trim().toLowerCase())
   if(!targets.length||new Set(targets).size!==targets.length||targets.some(v=>groups.includes(v)))throw new Error('PIVOT输出为空、重复或覆盖分组字段')
   option('unknownKeyPolicy',['ERROR','IGNORE']);option('duplicateCellPolicy',['ERROR','FIRST','LAST','SUM','MIN','MAX'])

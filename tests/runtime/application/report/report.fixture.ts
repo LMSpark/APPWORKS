@@ -41,7 +41,7 @@ export async function createReportRuntime(scenario: string, http = createReportB
       ...(name === 'Base_AppSystemList' ? {labelField: 'AppDesc'} : {}),
       queryConfig: {fields: names, allPages: true, ...(name === 'Base_ReportInfo' ? {autoQuery: false} : {})}},
       ...(name === 'Base_Report' ? {byReport: {commitMode: 'staged', valueField: 'rowid',
-        filterExpression: {field: 'RptID', operator: 'eq', value: {Type: 'GetInputParam', ParamName: 'reportId'}},
+        scopeFilter: reportScenario.tables.Base_Report.views.byReport.scopeFilter,
         queryConfig: {fields: names, allPages: true}}} : {}),
       ...(name === 'Base_DataSet' ? {picker: {queryConfig: {fields: names}}} : {})},
   }]))

@@ -26,7 +26,7 @@
         },
         "byReport": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "commitMode": "staged", "pageSize": 200,
-          "filterExpression": {"field": "RptID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "reportId"}},
+          "scopeFilter": {"field": "RptID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "reportId"}},
           "sortExpression": [{"field": "createtime", "direction": "desc"}],
           "queryConfig": {"allPages": true, "fields": ["rowid", "Version", "DataFormID", "createuser", "createtime", "State", "RptID", "isMerg",
             "isDashboards"]}

@@ -1,5 +1,21 @@
 import {expect,it} from 'vitest'
-import {readCanAutoSubmitAfter,parseFlowRunExecUsers} from '../index'
+import {readCanAutoSubmitAfter,parseFlowRunExecUsers,readFlowRunBackTargets,assertFlowRunReturn} from '../index'
+
+it('requires a single consistent history list before showing or dispatching a normal return',()=>{
+  const allowed={allowToBackSteps:[{rowid:'S1'},{rowid:'S2'}]}
+  expect(readFlowRunBackTargets(allowed).map(item=>item.id)).toEqual(['S1','S2'])
+  expect(()=>assertFlowRunReturn(allowed,'back',undefined)).not.toThrow()
+  for(const data of [
+    {...allowed,BackNodes:[]},
+    {allowToBackSteps:[{rowid:['S1']}]},
+    {allowToBackSteps:[{rowid:'S1'},{rowid:'S1'}]},
+    {allowToBackSteps:[{rowid:'S1',ROWID:'S2'}]},
+    {allowToBackSteps:[{rowid:'S1'},null]},
+  ]){
+    expect(readFlowRunBackTargets(data)).toEqual([])
+    expect(()=>assertFlowRunReturn(data,'back',undefined)).toThrow('普通退回')
+  }
+})
 
 it('does not trigger a successor when response flags disagree',()=>{
   expect(readCanAutoSubmitAfter({canAutoSubmit:true,Result:false},'legacy')).toBe(false)

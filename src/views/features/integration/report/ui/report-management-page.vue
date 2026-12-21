@@ -32,6 +32,8 @@ import {
   syncReportAppName as syncAppName,
   reportFieldText as textOf,
   commitReportChangesAndRead,
+  assertReportVersionScope,
+  reportReference,
   reportPendingReason,
   REPORT_UNCONFIRMED_HINT as UNCONFIRMED_HINT,
 } from '@spark-appworks/spark-report'
@@ -260,10 +262,7 @@ const remove = (row: DataRow) => guarded(async () => {
     assertSettled()
     const current = versions.captureReadResult()
     current()
-    if (versions.queryConfig.allPages !== true || versions.queryConfig.maxRows !== undefined
-      || versions.countReported !== true || versions.nextPageAvailable === true || versions.total !== versions.rows.length) {
-      throw Error('报表版本未完整读取，不能删除报表')
-    }
+    assertReportVersionScope(versions, id)
     const proofs = new Map<string | number, () => void>()
     for (const version of versions.rows) {
       const check = versions.captureReadRow(version, [...versions.effectivePkFields, 'RptID'])
@@ -273,8 +272,8 @@ const remove = (row: DataRow) => guarded(async () => {
       proofs.set(versionId, check)
     }
     const ids = [...proofs.keys()]
-    const active = row['version_id']
-    if (active !== null && active !== '' && ids.filter(key => String(key) === String(active)).length !== 1) {
+    const active = reportReference(row['version_id'])
+    if (row['version_id'] === undefined || (active !== '' && ids.filter(key => reportReference(key) === active).length !== 1)) {
       throw Error('未读到启用版本，不能删除报表')
     }
     return {proofs, current}

@@ -14,7 +14,7 @@ import * as Components from '@spark-appworks/spark-component'
 import {
   EXCEL_TRANSFORM_RULE_TYPES,
   EXCEL_TRANSFORM_ERROR_POLICIES,
-  createExcelTransformConfig,
+  excelTransformPolicy, excelTransformTypePatch,
   excelTransformEnumValue,
   excelTransformFormSchema,
 } from '@spark-appworks/spark-batch'
@@ -30,8 +30,7 @@ const {view,recordId:openedId,originalRow:original,busy,current,ownUnconfirmed:u
 const error=computed(()=>businessError.value||editing.error.value)
 const row=computed(()=>editing.row.value??original)
 const kind=computed(()=>excelTransformEnumValue(row.value['rule_type']))
-const sourceRequired=computed(()=>['TRIM','REPLACE','CONVERT','EXPLODE','LOOKUP'].includes(kind.value))
-const targetRequired=computed(()=>['TRIM','REPLACE','CONVERT','EXPLODE','LOOKUP','COMPUTE','DEFAULT','OVERRIDE'].includes(kind.value))
+const policy=computed(()=>excelTransformPolicy(kind.value))
 const pendingInputs=computed(()=>inputs.value.size>0)
 const typeOptions=EXCEL_TRANSFORM_RULE_TYPES.map(value=>({value,label:value}))
 const errorOptions=EXCEL_TRANSFORM_ERROR_POLICIES.map(value=>({value,label:value}))
@@ -52,15 +51,7 @@ function changeType(next:unknown,previous:unknown,control:unknown):void{
  try{
   assertCurrent();if(locked.value||pendingInputs.value)throw Error('请先处理当前输入')
   if(typeof next!=='string')throw Error('规则类型无效')
-  const config=createExcelTransformConfig(next)
-  if(['PIVOT','UNPIVOT'].includes(next)&&['PIVOT','UNPIVOT'].includes(excelTransformEnumValue(previous))){
-   const old:unknown=JSON.parse(String(row.value['config_json']||'{}'))
-   if(isRecord(old)&&['EXPORT','BOTH'].includes(excelTransformEnumValue(old['executionScope'])))config['executionScope']=old['executionScope']
-  }
-  const patch:Record<string,unknown>={rule_type:next,config_json:JSON.stringify(config)}
-  if(!['TRIM','REPLACE','CONVERT','EXPLODE','LOOKUP'].includes(next))patch['source_field']=''
-  if(!['TRIM','REPLACE','CONVERT','EXPLODE','LOOKUP','COMPUTE','DEFAULT','OVERRIDE'].includes(next))patch['target_field']=''
-  if(['DEDUPLICATE','PIVOT'].includes(next))patch['condition_json']=''
+  const patch=excelTransformTypePatch(next,previous,row.value['config_json'])
   for(const field of Object.keys(patch))if(view.fieldAccess(original,field).write!=='allowed')throw Error(`当前字段不可修改：${field}`)
   const own=view.createEditingCheckpoint(openedId,Object.keys(patch))
   try{for(const [field,value]of Object.entries(patch))view.updateEditingValue(openedId,field,value)}catch(cause){own.restore();throw cause}finally{own.release()}
@@ -73,7 +64,7 @@ defineExpose({
     busy:busy.value,current:current.value,unconfirmed:unconfirmed.value,foreign:foreignRecovery.value,
     ended:recoveryEnded.value,permissionsPending:permissionsPending.value,hasStaged:hasStaged.value,
     locked:locked.value,confirmedCreation:confirmedCreation.value,pendingInputs:pendingInputs.value,
-    source:sourceRequired.value,target:targetRequired.value,schema:schema.value,typeOptions,errorOptions,
+    source:policy.value.source,target:policy.value.target,schema:schema.value,typeOptions,errorOptions,
   }),
   save,cancel,changeType,pending,
 })

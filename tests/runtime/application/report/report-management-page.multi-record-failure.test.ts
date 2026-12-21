@@ -679,6 +679,22 @@ describe('报表删除范围', () => {
     } finally {spy.mockRestore()}
   })
 
+  it.each(['额外筛选','非标量版本引用'])('拒绝按局部或无效的版本集合删除整份报表（%s）', async mode => {
+    const f = await open()
+    await seed(f)
+    const versions = f.runtime.resolveView(`${scenario}@Base_Report@byReport`)!
+    if (mode === '额外筛选') versions.filterExpression = {field:'rowid',operator:'eq',value:'V1'}
+    else {
+      f.http.records['Base_ReportInfo']![0]!['version_id'] = ['V1']
+      await f.info.refresh()
+    }
+    await rowAction(f, '删除', infoRow(f))
+    if (document.querySelector('.el-message-box__btns')) await confirmBox(true)
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.http.records['Base_Report']).toHaveLength(2)
+    expect(f.wrapper.text()).toContain(mode === '额外筛选' ? '报表版本未完整读取' : '核对原引用')
+  })
+
   it('无版本且未启用时只删除确认的同名报表', async () => {
     const f = await open()
     await seed(f)

@@ -32,6 +32,7 @@ import {
   reportReference as reference,
   reportFieldText as textOf,
   commitReportChangesAndRead,
+  assertReportVersionScope,
   reportPendingReason,
   stageReportUpdate,
 } from '@spark-appworks/spark-report'
@@ -83,10 +84,7 @@ function checkCatalog(versions: DataView): Set<string> {
   versions.captureReadResult()()
   if (view(versionKey) !== versions || versions.dataSet !== view(props.infoKey).dataSet ||
     versions.queryContext['reportId'] !== String(props.infoId)) throw Error('原报表或版本视图已变化')
-  if (versions.queryConfig.allPages !== true || versions.queryConfig.maxRows !== undefined
-    || versions.countReported !== true || versions.total !== versions.rows.length || !versions.isCompleteResult()) {
-    throw Error('报表版本未完整读取')
-  }
+  assertReportVersionScope(versions, props.infoId)
   const keys = new Set<string>()
   for (const item of versions.rows) {
     const key = reference(captureVersion(versions, item))

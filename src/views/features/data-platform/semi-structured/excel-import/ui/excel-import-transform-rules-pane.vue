@@ -22,7 +22,7 @@ import {computed,onBeforeUnmount,ref,shallowRef,watch} from 'vue'
 import {RequestState,type DataRow} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import * as Components from '@spark-appworks/spark-component'
-import {createExcelTransformConfig} from '@spark-appworks/spark-batch'
+import {createExcelTransformConfig,readExcelTransformConfig} from '@spark-appworks/spark-batch'
 import RuleDialog from './excel-import-transform-rule-dialog.vue'
 import OperationDialog from './excel-import-transform-operation-dialog.vue'
 
@@ -48,7 +48,10 @@ const sourceCurrent=computed(()=>props.dataViewKey===openedKey&&runtime?.resolve
 const blocked=computed(()=>!sourceCurrent.value||props.disabled||busy.value||unconfirmed.value||!!editing.value||!!operation.value)
 watch(()=>!!editing.value||!!operation.value,value=>emit('session-change',value),{immediate:true,flush:'sync'})
 function scopeLabel(value:unknown):string{
- try{const config:unknown=typeof value==='string'?JSON.parse(value):undefined;if(isRecord(config)&&typeof config['executionScope']==='string')return config['executionScope'];return '未配置'}catch{return '配置待纠正'}
+ try{
+  const {config,scope}=readExcelTransformConfig(value)
+  return typeof config['executionScope']==='string'?scope:'未配置'
+ }catch{return '配置待纠正'}
 }
 function message(cause:unknown):void{if(active)error.value=cause instanceof Error?cause.message:String(cause)}
 function rowIdentity(value:unknown):{id:string|number;row:DataRow}{

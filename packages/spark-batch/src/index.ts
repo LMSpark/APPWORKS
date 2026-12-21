@@ -6,7 +6,8 @@
  */
 export {createSingleExportLayout, readSingleExportLayout, validateSingleExportLayout} from './excel-import/layout/definition'
 export {sameExcelLayoutValue} from './excel-import/layout/layout-shared'
-export {EXCEL_TRANSFORM_RULE_TYPES, EXCEL_TRANSFORM_ERROR_POLICIES, excelTransformEnumValue, createExcelTransformConfig} from './excel-import/transform/definition'
+export {EXCEL_TRANSFORM_RULE_TYPES, EXCEL_TRANSFORM_ERROR_POLICIES, excelTransformEnumValue, createExcelTransformConfig, excelTransformPolicy, excelTransformTypePatch, readExcelTransformConfig} from './excel-import/transform/definition'
+export {projectExcelExportFields} from './excel-import/transform/export-projection'
 export {visitExcelTransformExpression} from './excel-import/transform/expression'
 export {excelTransformFormSchema} from './excel-import/transform/forms'
 export {assertExcelTransformReferenceTransition} from './excel-import/transform/pipeline'

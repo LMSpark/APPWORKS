@@ -6,9 +6,7 @@
  */
 import type {DataSet,DataRow} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
-import {isRecord} from '@spark-appworks/spark-utils'
-import {parseJsonDocument} from '@spark-appworks/spark-json-document'
-import {excelTransformEnumValue} from '@spark-appworks/spark-batch'
+import {projectExcelExportFields} from '@spark-appworks/spark-batch'
 import {readExcelTransformRows} from '../metadata/queries'
 import {resolveExcelPhysicalObject} from '../metadata/physical-source'
 /** 原运行实例及当前节点的精确导出来源。 */
@@ -36,32 +34,9 @@ export type ExcelTransformExportProjection=Readonly<{
   /** 按本次修改预计得到的内容。 */
   after:string[]
 }>
-function projection(rules:ReadonlyArray<Readonly<DataRow>>,mapped:readonly string[]):Set<string>{
- const fields=new Set(mapped),synthetic=new Set<string>(),produced=new Set<string>(),initial=new Set<string>()
- for(const row of [...rules].sort((a,b)=>Number(a['sort_order']??0)-Number(b['sort_order']??0))){
-  if(row['enabled']!==null&&row['enabled']!==1)continue
-  const raw=row['config_json'],cfg=typeof raw==='string'&&raw.trim()?parseJsonDocument(raw):{}
-  if(!isRecord(cfg)||!['EXPORT','BOTH'].includes(excelTransformEnumValue(cfg['executionScope']??'IMPORT')))continue
-  const sources:unknown[]=[],targets:unknown[]=[],type=excelTransformEnumValue(row['rule_type'])
-  if(type==='PIVOT'){
-   if(Array.isArray(cfg['groupFields']))sources.push(...cfg['groupFields'])
-   sources.push(cfg['keyField'],cfg['valueField'])
-   if(isRecord(cfg['columns']))targets.push(...Object.values(cfg['columns']))
-  }
-  if(type==='UNPIVOT'){
-   if(Array.isArray(cfg['columns']))for(const column of cfg['columns'])if(isRecord(column))sources.push(column['sourceField'])
-   targets.push(cfg['keyTargetField'],cfg['valueTargetField'])
-  }
-  for(const source of sources)if(typeof source==='string'&&source.trim()){fields.add(source);if(!produced.has(source))initial.add(source)}
-  for(const target of targets)if(typeof target==='string'){synthetic.add(target);produced.add(target)}
- }
- for(const field of fields)if(!field.trim()||synthetic.has(field))fields.delete(field)
- for(const field of initial)fields.add(field)
- return fields
-}
 /** 返回确实存在的候选物理列；生成列与已被行结构操作移除的列仍由规则管线区分。 */
 export async function readExcelTransformExportFields(input:ExcelTransformExportSource):Promise<ExcelTransformExportProjection>{
- const before=projection(input.before,input.outputFields),after=projection(input.after,input.outputFields),names=new Set([...before,...after])
+ const before=projectExcelExportFields(input.before,input.outputFields,'before'),after=projectExcelExportFields(input.after,input.outputFields),names=new Set([...before,...after])
  if(!names.size)return {before:[],after:[]}
  const page=input.getPage?.()
  if(page?.getDataSet(input.dataSet.scenarioId??'') !== input.dataSet)throw Error('转换导出引用缺少原页面运行实例')

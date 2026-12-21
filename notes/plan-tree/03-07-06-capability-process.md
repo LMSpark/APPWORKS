@@ -42,7 +42,7 @@
 
 流程实例与原业务引用相符，普通应用不被强加审批。保留本次输入、实际版本、作用范围和接收人核验记录。包内定向检查和跨包消费分别取证，涉及服务时另核正式结果。
 
-第 1007 批（03-07-06-03，按需装配与步骤切换）。[审批工作台](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/query/runtime-bindings.ts#L32)仅为正式场景提供办理选项、人员候选、自动后继、追加选项、追加候选和两种状态字典。按[原视图登记](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/query/runtime-bindings.ts#L92)在装配及查询期间核场景、表、默认视图及其所属实例。普通应用可将同名表绑定自己的正式业务模型。[普通应用及七个同名反例](../../tests/runtime/page/structured-config/workflow/flow-run-page/command/flow-run-command-binding.test.ts#L543)验证业务行能读、未装配审批命令、误用工作台工厂时在请求前拒绝。[同一事项换步骤](../../tests/runtime/page/structured-config/workflow/flow-run-page/command/flow-run-command-binding.test.ts#L584)保留 WF1、FM1、BUS1 和 F1，从 S1 换到 S2 后不接收迟到的 S1 选项，S2 独立读取。原选项或后继视图被替换时零派发，恢复后只按原步骤查询一次。该布尔结果只表示是否允许自动后继。正式步骤完成与下游接收还须按原实例、步骤和业务键在实服独立核对。
+第 1007 批（03-07-06-03，按需装配与步骤切换）。[审批工作台](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/query/runtime-bindings.ts#L32)仅为正式场景提供办理选项、人员候选、自动后继、追加选项、追加候选和两种状态字典。按[原视图登记](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/query/runtime-bindings.ts#L92)在装配及查询期间核场景、表、默认视图及其所属实例。普通应用可将同名表绑定自己的正式业务模型。[普通应用及七个同名反例](../../tests/runtime/page/structured-config/workflow/flow-run-page/command/flow-run-command-binding.test.ts#L546)验证业务行能读、未装配审批命令、误用工作台工厂时在请求前拒绝。[同一事项换步骤](../../tests/runtime/page/structured-config/workflow/flow-run-page/command/flow-run-command-binding.test.ts#L587)保留 WF1、FM1、BUS1 和 F1，从 S1 换到 S2 后不接收迟到的 S1 选项，S2 独立读取。原选项或后继视图被替换时零派发，恢复后只按原步骤查询一次。该布尔结果只表示是否允许自动后继。正式步骤完成与下游接收还须按原实例、步骤和业务键在实服独立核对。
 
 ## 异常与恢复
 

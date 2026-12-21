@@ -9,7 +9,7 @@ import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {ExcelTarget} from './target-selection'
 import {readExcelReferenceArray,validateExcelLayoutTarget} from './layout-target-references'
-import {visitExcelTransformExpression} from '@spark-appworks/spark-batch'
+import {visitExcelTransformExpression, excelTransformEnumValue, excelTransformPolicy, EXCEL_TRANSFORM_RULE_TYPES} from '@spark-appworks/spark-batch'
 function json(value: unknown, path: string): unknown {
   if (value === undefined || value === null || value === '') return undefined
   if (typeof value !== 'string') throw new Error(`${path}必须是正式JSON文本`)
@@ -44,18 +44,18 @@ export function validateExcelTargetReferences(input: Readonly<{node: Readonly<Da
   }
   input.rules.forEach(rule => {
     const path = `规则[${String(rule['id'])}]`
-    const kind = typeof rule['rule_type'] === 'string' ? rule['rule_type'].trim().toUpperCase() : rule['rule_type']
-    if (!['TRIM', 'REPLACE', 'CONVERT', 'EXPLODE', 'LOOKUP', 'COMPUTE', 'DEFAULT', 'OVERRIDE', 'VALIDATE', 'FILTER', 'DEDUPLICATE', 'UNPIVOT', 'PIVOT'].includes(String(kind))) throw new Error(`${path}.rule_type的引用合同尚未核定`)
+    const kind = excelTransformEnumValue(rule['rule_type'])
+    if (!EXCEL_TRANSFORM_RULE_TYPES.some(type => type === kind)) throw new Error(`${path}.rule_type的引用合同尚未核定`)
     reference(rule['source_field'], `${path}.source_field`); reference(rule['target_field'], `${path}.target_field`)
     const rawCondition=rule['condition_json']
     const condition = typeof rawCondition==='string'&&!rawCondition.trim()?undefined:json(rawCondition, `${path}.condition_json`)
     if (condition !== undefined) visitExcelTransformExpression({value: condition, path: `${path}.condition_json`, objectRoot: true, field: reference})
     const config = json(rule['config_json'], `${path}.config_json`)
+    if (excelTransformPolicy(kind).exportable && removed.size) throw new Error(`${path}涉及行结构转换，须先核定新目标的生成依赖`)
     if (config === undefined || config === null) return
     if (!isRecord(config)) throw new Error(`${path}.config_json必须是对象`)
     if (['COMPUTE', 'OVERRIDE', 'VALIDATE', 'FILTER'].includes(String(kind))) expression(config['expression'], `${path}.config_json.expression`)
     if (kind === 'VALIDATE') readExcelReferenceArray(config['requiredFields'] ?? [], `${path}.requiredFields`).forEach(field => reference(field, `${path}.requiredFields`))
     if (kind === 'DEDUPLICATE') readExcelReferenceArray(config['fields'] ?? [], `${path}.fields`).forEach(field => reference(field, `${path}.fields`))
-    if (['PIVOT', 'UNPIVOT'].includes(String(kind)) && removed.size) throw new Error(`${path}涉及行结构转换，须先核定新目标的生成依赖`)
   })
 }

@@ -35,7 +35,7 @@
 
 第 930 批（03-07-01-03）。首次初始化任务前，由[上传资源](../../src/platform-adapters/resources/semi-structured/pdf-inspect/upload-resource.ts#L76)拿同一 File 和原回执再次核对持久字节。[逐份核验](../../src/platform-adapters/resources/semi-structured/pdf-inspect/init-command.ts#L303)后[重核规则、回执和原请求定位](../../src/platform-adapters/resources/semi-structured/pdf-inspect/init-resource.ts#L69)。[文件被替换或末次读取时规则失效](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-execution-resources.test.ts#L325)均不派发初始化，保留原请求，修复后只重读。已派发结果未知仅查原请求。[页面接纳、重试和冷重开](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-inspect-formal-editor.test.ts#L335)均为一次上传、两次核字节、一次初始化。仍需服务方证明从最后读取到实际执行期间文件及规则版本不变。
 
-第 929 批（03-07-01-01）。[调整执行顺序](../../src/platform-adapters/resources/semi-structured/excel-import/transform/references.ts#L62)时，按新顺序核对本条启用规则的输入和受影响下游。[字段改名、撤列或转只读](../../tests/runtime/page/semi-structured/excel-import/transform/references.test.ts#L64)均不派发，保留调序草稿。映射恢复后仅提交原键和顺序。允许把消费者移回生产者之后，无关历史断链不妨碍修复。
+第 929 批（03-07-01-01）。[调整执行顺序](../../src/platform-adapters/resources/semi-structured/excel-import/transform/references.ts#L61)时，按新顺序核对本条启用规则的输入和受影响下游。[字段改名、撤列或转只读](../../tests/runtime/page/semi-structured/excel-import/transform/references.test.ts#L64)均不派发，保留调序草稿。映射恢复后仅提交原键和顺序。允许把消费者移回生产者之后，无关历史断链不妨碍修复。
 
 03-07-01-02 仍受正式合同阻塞。[按工作表导入](../../backend-api-contracts/endpoints.ts#L1184)和[按编码导入](../../backend-api-contracts/endpoints.ts#L1209)已登记文件和参数，两者响应内容类型均为 unknown。需导入服务方明确批准版本、原批次与来源行、逐目标许可、未处理与拒绝原因、实际输出键、结果未知时原批次查询合同。恢复后用混合结果批次验证，接收人按输出键独立重开，未知不重发。
 

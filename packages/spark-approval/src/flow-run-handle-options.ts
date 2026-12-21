@@ -75,9 +75,10 @@ export function readFlowRunAllowCreator(data: Record<string, unknown>): boolean 
     && noConflictingFlag(data, ['AllowToCreator', 'allowToCreator'])
 }
 
+/** 普通退回由服务选历史步骤。页面和命令都只接收一份完整且身份无歧义的历史列表。 */
 export function readFlowRunBackTargets(data: Record<string, unknown>): readonly FlowRunHandleNodeOption[] {
   if (!noConflictingFlag(data, ['AllowToBack', 'allowToBack'])) return []
-  return parseFlowRunHandleNodeOptions(data, ['allowToBackSteps', 'BackNodeList', 'backNodeList', 'historyNodes', 'BackNodes'])
+  return uniqueTargets(data, ['allowToBackSteps', 'BackNodeList', 'backNodeList', 'historyNodes', 'BackNodes'])
 }
 
 /** 候选只能缩小已开放的强退范围，重复键不能作为唯一目标。 */

@@ -17,6 +17,30 @@ async function fixture(mapped=true){
  return {...f,source,sourceHttp:http,save,dispose}
 }
 describe('Excel export reference actual query projection',()=>{
+ it('uses the validated PIVOT group key in the physical query without rewriting its spelling',async()=>{
+  const f=await fixture()
+  try{
+   const config=JSON.stringify({executionScope:'EXPORT',groupFields:[' name '],keyField:'id',valueField:'gate',columns:{one:'key',two:'value'}})
+   f.rules.updateEditingValue('R1','rule_type','PIVOT')
+   f.rules.updateEditingValue('R1','config_json',config)
+   expect((await f.save()).success).toBe(true)
+   expect(f.http.saves).toHaveLength(1)
+   expect(f.http.records['Base_Import_Transform_Rule']?.[0]?.['config_json']).toBe(config)
+  }finally{f.dispose()}
+ })
+ it('permits an explicit repair of a broken stored direction after proving the replacement columns',async()=>{
+  const f=await fixture()
+  try{
+   const original=f.http.records['Base_Import_Transform_Rule']![0]!
+   const corrected=original['config_json']
+   original['config_json']='{"executionScope":"OUT"}'
+   f.rules.discardEditingRows(['R1'])
+   await f.rules.refresh()
+   f.rules.updateEditingValue('R1','config_json',corrected)
+   expect((await f.save()).success).toBe(true)
+   expect(f.http.saves).toHaveLength(1)
+  }finally{f.dispose()}
+ })
  it('resolves a same-named database and table only inside the node application',async()=>{
   const f=await fixture()
   try{

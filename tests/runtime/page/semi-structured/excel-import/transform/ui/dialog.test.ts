@@ -108,6 +108,16 @@ describe('original DataView transform rule dialog',()=>{
   expect(f.rules.dirtyTracking.hasPendingChanges('R1')).toBe(true)
   expect(f.wrapper.findAllComponents(RendererButton).some(button=>button.props('label')==='放弃本条待提交修改')).toBe(false)
  })
+ it('preserves the original rule if two directions compete during a shape change',async()=>{
+  const raw='{"executionScope":"EXPORT","executionScope":"IMPORT"}'
+  const f=await fixture({rule_type:'PIVOT',config_json:raw})
+  const select=f.wrapper.findAllComponents(FieldSelect).find(field=>field.props('field')==='rule_type')
+  if(!select)throw Error('Missing rule type selector')
+  select.getComponent({name:'ElSelect'}).vm.$emit('update:modelValue','UNPIVOT')
+  await flushPromises()
+  expect(f.rules.getEditingRow('R1')).toMatchObject({rule_type:'PIVOT',config_json:raw})
+  expect(f.http.saves).toHaveLength(0)
+ })
  it('uses the service enum semantics for forms and retains the original legal export scope when switching shape types',async()=>{
   const f=await fixture({rule_type:' pivot ',config_json:'{"executionScope":" export ","groupFields":["code"],"keyField":"key","valueField":"value","columns":{"x":"amount"}}'})
   expect(f.wrapper.text()).not.toContain('规则类型无效')

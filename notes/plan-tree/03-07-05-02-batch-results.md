@@ -52,6 +52,8 @@
 
 [页面夹具](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-inspect-formal-editor.test.ts#L229)验证上传前同键换配置、文件核验期间换配置或停用。原任务均未初始化，主动重新准备后只创建一次新任务。[已发后停用](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-inspect-formal-editor.test.ts#L310)仍可原页或冷重开查证。此项沿现有宿主和 SPARK Data 实施，未建立独立物理包。原文相同只能证明两次读取一致。任务服务方须提供执行时实际采用的规则版本、原件版本和逐项报告关联，按原请求、任务、文件与问题位置回读。Excel 行级落库另验。
 
+2026-12-21 [第 1254 批](../data-space-retirement-ledger.md#appworks-package-function-review)（03-07-05-02-01、02）。[批量包](../../packages/spark-batch/src/excel-import/transform/definition.ts)统一 13 类转换的来源、目标、执行方向、条件和切型。表单、规则列表、模型提交和引用管线共用原配置解析。重复方向的[切型反例](../../tests/runtime/page/semi-structured/excel-import/transform/ui/dialog.test.ts#L111)保持原文与原类型，未知方向不跳过预检。按首次使用与产出顺序[计算物理列](../../packages/spark-batch/src/excel-import/transform/export-projection.ts#L20)，同序不能互供。原查询仍由[宿主](../../src/platform-adapters/resources/semi-structured/excel-import/transform/export-fields.ts#L39)执行。[原视图保存](../../tests/runtime/page/semi-structured/excel-import/transform/export-reference.test.ts#L20)核带空白分组名按实际列查，保存保留拼写。旧方向损坏时修正稿重新核全部输入，不复用旧列。跨层包内 2 项、宿主 11 项通过。待正式导入批次与行键回读。
+
 ## 验收标准
 
 混合一项成功、一项失败、一项未知和一项未处理。逐行查目标。PDF 校验另查原件版本、规则和报告，不产生导入记录。

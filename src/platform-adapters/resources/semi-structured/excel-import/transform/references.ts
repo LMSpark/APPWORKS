@@ -8,7 +8,7 @@ import type {DataSet,DataRow,DataTableQuerySaveReferences,DataTableQueryReferenc
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {assertExcelTransformReferenceTransition, excelTransformEnumValue} from '@spark-appworks/spark-batch'
+import {assertExcelTransformReferenceTransition, excelTransformEnumValue, readExcelTransformConfig} from '@spark-appworks/spark-batch'
 import {readExcelTransformRows} from '../metadata/queries'
 import {readExcelTransformExportFields} from './export-fields'
 const fields=['scheme_id','config_id','rule_type','source_field','target_field','sort_order','enabled','condition_json','config_json','on_error']
@@ -23,9 +23,8 @@ export type ExcelTransformReferenceOwner=Readonly<{
 function text(value:unknown):string{if(typeof value!=='string'||!value)throw Error('转换规则缺少正式方案或节点身份');return value}
 function direction(row:Readonly<DataRow>,scope:string):boolean{
  if(row['enabled']!==null&&row['enabled']!==1)return false
- const raw=row['config_json'],cfg=typeof raw==='string'&&raw.trim()?parseJsonDocument(raw):{}
- if(!isRecord(cfg))throw Error('转换规则配置必须是对象')
- return [scope,'BOTH'].includes(excelTransformEnumValue(cfg['executionScope']??'IMPORT'))
+ const {scope:configured}=readExcelTransformConfig(row['config_json'])
+ return configured===scope||configured==='BOTH'
 }
 /** 所有命名视图及直接DataSet/DataView提交复用同一正式引用约束。 */
 export function createExcelTransformReferences(owner:ExcelTransformReferenceOwner):DataTableQuerySaveReferences{

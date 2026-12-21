@@ -26,6 +26,7 @@ import {
   reportReference as reference,
   reportFieldText as textOf,
   commitReportChangesAndRead,
+  assertReportVersionScope,
   reportPendingReason,
   reportSaveReadback,
   stageReportUpdate,
@@ -87,8 +88,7 @@ function captureBinding() {
     if (view(props.infoKey) !== info || view(props.reportKey) !== report || info.dataSet !== report.dataSet
       || info.commitMode !== 'staged' || report.commitMode !== 'staged'
       || info.rows.filter(row => info.getPkKey(row) === props.infoId).length !== 1) throw Error('原报表已变化')
-    if (report.queryConfig.allPages !== true || report.queryConfig.maxRows !== undefined || report.countReported !== true
-      || report.nextPageAvailable === true || report.total !== report.rows.length) throw Error('报表版本未完整读取')
+    assertReportVersionScope(report, null)
     const currentKeys = new Set<string>()
     const active = report.rows.filter(row => {
       report.captureReadRow(row, [...report.effectivePkFields, 'RptID'])()

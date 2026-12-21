@@ -401,7 +401,7 @@ it.each(['missing', 'other-user', 'wrong-step', 'wrong-node', 'wrong-model', 'co
 })
 
 it.each(['wrong-node','missing-node','alias-conflict','creator-missing','creator-denied','force-missing','force-denied',
-  'force-conflict','force-target','force-duplicate','force-mixed-id','creator-conflict','back-denied','back-empty','other-form','options-refresh'])('rejects %s in original handling options', async mode => {
+  'force-conflict','force-target','force-duplicate','force-mixed-id','creator-conflict','back-denied','back-empty','back-array','back-conflict','back-duplicate','other-form','options-refresh'])('rejects %s in original handling options', async mode => {
   const {ds, http, optionsView, command} = await fixture()
   try {
     const options = http.options
@@ -418,6 +418,9 @@ it.each(['wrong-node','missing-node','alias-conflict','creator-missing','creator
     if (mode === 'force-mixed-id') options['forceBackNodes'] = [{NodeId:'N1', rowid:'N2'}]
     if (mode === 'creator-conflict') options['allowToCreator'] = false
     if (mode === 'back-denied') options['allowToBack'] = false
+    if (mode === 'back-array') options['allowToBackSteps'] = [{rowid:['N1']}]
+    if (mode === 'back-conflict') options['BackNodeList'] = []
+    if (mode === 'back-duplicate') options['allowToBackSteps'] = [{rowid:'N1'},{rowid:'N1'}]
     if (mode === 'back-empty') options['allowToBackSteps'] = []
     await optionsView.refresh()
     expect(optionsView.loadingError).toBeNull()

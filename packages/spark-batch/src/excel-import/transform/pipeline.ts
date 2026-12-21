@@ -7,8 +7,9 @@
 import type {DataRow} from '@spark-appworks/spark-data'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {EXCEL_TRANSFORM_ROW_SHAPES,excelTransformEnumValue} from './definition'
+import {EXCEL_TRANSFORM_ROW_SHAPES,excelTransformEnumValue,excelTransformPolicy,readExcelTransformConfig} from './definition'
 import {visitExcelTransformExpression} from './expression'
+import {pivotGroupFields} from './export-projection'
 import {validateExcelTransformRule} from './validation'
 /** 同一时点两种执行方向的真实初始字段。 */
 export type ExcelTransformReferenceFields=Readonly<{
@@ -39,7 +40,6 @@ export type ExcelTransformReferenceTransition = Readonly<{
 type Issue=Readonly<{row:Readonly<DataRow>;key:string;message:string}>
 type Effect=Readonly<{add:readonly string[];remove:readonly string[];reset?:readonly string[]}>
 function object(value:unknown):Record<string,unknown>{if(!isRecord(value))throw Error('配置须为对象');return value}
-function config(row:Readonly<DataRow>):Record<string,unknown>{const raw=row['config_json'];return typeof raw==='string'&&raw.trim()?object(parseJsonDocument(raw)):{}}
 function texts(value:unknown):string[]{if(!Array.isArray(value)||value.some(item=>typeof item!=='string'))throw Error('字段须为文本数组');return value.filter((item):item is string=>typeof item==='string')}
 function issues(input:ExcelTransformReferenceTransition,rules:ReadonlyArray<Readonly<DataRow>>,fields:ExcelTransformReferenceFields):Issue[]{
  const result:Issue[]=[]
@@ -49,7 +49,7 @@ function issues(input:ExcelTransformReferenceTransition,rules:ReadonlyArray<Read
   for(const row of rules){
    if(row['enabled']!==null&&row['enabled']!==1)continue
    try{
-    const scope=excelTransformEnumValue(config(row)['executionScope']??'IMPORT')
+    const {scope}=readExcelTransformConfig(row['config_json'])
     if(scope!==direction&&scope!=='BOTH')continue
     const order=Number(row['sort_order']??0),group=groups.get(order)??[];group.push(row);groups.set(order,group)
    }catch(cause){result.push({row,key:`${direction}:config`,message:cause instanceof Error?cause.message:'配置无效'})}
@@ -61,11 +61,11 @@ function issues(input:ExcelTransformReferenceTransition,rules:ReadonlyArray<Read
     try{
      // 已存NULL配置在执行器中作为空对象消费；编辑时的显式对象要求仍由原模型保存规则执行。
      validateExcelTransformRule({values:row['config_json']===null?{...row,config_json:''}:row,changedFields:[],created:true})
-     const kind=excelTransformEnumValue(row['rule_type']),cfg=config(row)
+     const kind=excelTransformEnumValue(row['rule_type']),policy=excelTransformPolicy(kind),{config:cfg}=readExcelTransformConfig(row['config_json'])
      if((!input.allowRowShapes||direction==='EXPORT'&&input.allowExportRowShapes===false)&&EXCEL_TRANSFORM_ROW_SHAPES.some(type=>type===kind))issue('父配置或当前导出方式不允许行结构转换',kind)
      const requireField=(value:unknown,path:string)=>{if(typeof value!=='string'||!available.has(value))issue(path,String(value))}
      const expr=(value:unknown,path:string)=>visitExcelTransformExpression({value,path,field:requireField})
-     if(['TRIM','REPLACE','CONVERT','EXPLODE','LOOKUP'].includes(kind))requireField(row['source_field'],'source_field')
+     if(policy.source)requireField(row['source_field'],'source_field')
      const raw=row['condition_json'];if(typeof raw==='string'&&raw.trim())expr(parseJsonDocument(raw),'condition_json')
      if(['COMPUTE','OVERRIDE','VALIDATE','FILTER'].includes(kind)&&Object.hasOwn(cfg,'expression'))expr(cfg['expression'],'expression')
      for(const member of kind==='VALIDATE'?['requiredFields']:kind==='DEDUPLICATE'?['fields']:[]){for(const field of texts(cfg[member]??[]))requireField(field,member)}
@@ -75,10 +75,10 @@ function issues(input:ExcelTransformReferenceTransition,rules:ReadonlyArray<Read
       effects.push({add:[String(cfg['keyTargetField']),String(cfg['valueTargetField'])],remove:excelTransformEnumValue(cfg['sourceFieldPolicy']??'REMOVE')==='REMOVE'?source:[]})
       if(direction==='EXPORT'&&input.exportOutputFields)for(const field of [cfg['keyTargetField'],cfg['valueTargetField']])if(typeof field!=='string'||!input.exportOutputFields.includes(field))issue('目标字段未配置Excel输出列',String(field))
      }else if(kind==='PIVOT'){
-      const grouped=texts(cfg['groupFields']).map(field=>field.trim());grouped.forEach(field=>requireField(field,'groupFields'));requireField(cfg['keyField'],'keyField');requireField(cfg['valueField'],'valueField')
+      const grouped=pivotGroupFields(cfg['groupFields']);grouped.forEach(field=>requireField(field,'groupFields'));requireField(cfg['keyField'],'keyField');requireField(cfg['valueField'],'valueField')
       effects.push({add:[],remove:[],reset:[...grouped,...Object.values(object(cfg['columns'])).map(String)]})
       if(direction==='EXPORT'&&input.exportOutputFields)for(const field of Object.values(object(cfg['columns'])))if(typeof field!=='string'||!input.exportOutputFields.includes(field))issue('目标字段未配置Excel输出列',String(field))
-     }else if(['TRIM','REPLACE','CONVERT','EXPLODE','LOOKUP','COMPUTE','DEFAULT','OVERRIDE'].includes(kind))effects.push({add:[String(row['target_field'])],remove:[]})
+     }else if(policy.target)effects.push({add:[String(row['target_field'])],remove:[]})
     }catch(cause){result.push({row,key:`${direction}:structure`,message:cause instanceof Error?cause.message:'规则结构无效'})}
    }
    const resets=effects.flatMap(effect=>effect.reset===undefined?[]:[effect.reset])

@@ -41,6 +41,20 @@ describe('Excel export reference actual query projection',()=>{
    expect(f.http.saves).toHaveLength(1)
   }finally{f.dispose()}
  })
+ it('keeps the physical export proof when another stored rule has an invalid direction',async()=>{
+  const f=await fixture()
+  try{
+   const rows=f.http.records['Base_Import_Transform_Rule']!
+   const corrected=f.rules.getEditingRow('R1')?.['config_json']
+   f.rules.discardEditingRows(['R1'])
+   rows.push({...rows[0],id:'OLD',rule_type:'TRIM',source_field:'id',target_field:'name',config_json:'{"executionScope":"OUT"}'})
+   await f.rules.refresh()
+   f.rules.updateEditingValue('R1','config_json',corrected)
+   expect((await f.save()).success).toBe(true)
+   expect(f.http.saves[0]!.changed).toEqual([{id:'R1',config_json:corrected}])
+   expect(f.sourceHttp.reads.some(item=>item.table==='Base_TblField')).toBe(true)
+  }finally{f.dispose()}
+ })
  it('resolves a same-named database and table only inside the node application',async()=>{
   const f=await fixture()
   try{

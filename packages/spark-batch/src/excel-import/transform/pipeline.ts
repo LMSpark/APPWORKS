@@ -7,7 +7,7 @@
 import type {DataRow} from '@spark-appworks/spark-data'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {EXCEL_TRANSFORM_ROW_SHAPES,excelTransformEnumValue,excelTransformPolicy,readExcelTransformConfig} from './definition'
+import {EXCEL_TRANSFORM_ROW_SHAPES,excelTransformEnumValue,excelTransformPolicy,isExcelTransformRuleActive,readExcelTransformConfig} from './definition'
 import {visitExcelTransformExpression} from './expression'
 import {pivotGroupFields} from './export-projection'
 import {validateExcelTransformRule} from './validation'
@@ -47,7 +47,7 @@ function issues(input:ExcelTransformReferenceTransition,rules:ReadonlyArray<Read
   let available=new Set(fields[direction])
   const groups=new Map<number,Array<Readonly<DataRow>>>()
   for(const row of rules){
-   if(row['enabled']!==null&&row['enabled']!==1)continue
+   if(!isExcelTransformRuleActive(row))continue
    try{
     const {scope}=readExcelTransformConfig(row['config_json'])
     if(scope!==direction&&scope!=='BOTH')continue

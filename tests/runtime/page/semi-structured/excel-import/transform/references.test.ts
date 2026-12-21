@@ -61,6 +61,44 @@ describe('Excel model native reference preflight',()=>{
  })
 })
 
+describe('repairing one rule among stored direction errors',()=>{
+ const unknown='{"executionScope":"OUT"}'
+ it('repairs two invalid directions one at a time and never borrows output from the pending repair',async()=>{
+  const f=await fixture()
+  try{
+   const rows=f.http.records['Base_Import_Transform_Rule']!
+   const correct=rows[1]!['config_json']
+   rows[1]!['config_json']=unknown
+   rows.push({...rule('L','TRIM','source','legacyOutput',5),config_json:unknown})
+   await f.rules.refresh()
+   const save=(id:string)=>f.ds.saveChanges({views:[{tableName:f.rules.tableName,viewId:f.rules.viewId,ids:[id]}]})
+   f.rules.updateEditingValue('C','config_json',correct)
+   expect((await save('C')).success).toBe(true)
+   expect(f.http.saves[0]!.changed).toEqual([{id:'C',config_json:correct}])
+   expect(f.http.records['Base_Import_Transform_Rule']!.find(row=>row['id']==='L')?.['config_json']).toBe(unknown)
+   await f.rules.refresh()
+   f.rules.updateEditingValue('C','source_field','legacyOutput')
+   await expect(save('C')).rejects.toThrow('legacyOutput')
+   expect(f.http.saves).toHaveLength(1)
+   expect(f.rules.getEditingRow('C')?.['source_field']).toBe('legacyOutput')
+   f.rules.discardEditingRows(['C'])
+   f.rules.updateEditingValue('L','config_json',correct)
+   expect((await save('L')).success).toBe(true)
+   expect(f.http.saves[1]!.changed).toEqual([{id:'L',config_json:correct}])
+  }finally{f.runtime.dispose()}
+ })
+ it('still checks a lost producer with an unrelated stored direction error',async()=>{
+  const f=await fixture()
+  try{
+   f.http.records['Base_Import_Transform_Rule']!.push({...rule('L','TRIM','source','legacyOutput',5),config_json:unknown})
+   await f.rules.refresh()
+   await f.rules.removeRow('P')
+   await expect(f.ds.saveChanges({views:[{tableName:f.rules.tableName,viewId:f.rules.viewId,ids:['P']}]})).rejects.toThrow('generated')
+   expect(f.http.saves).toEqual([])
+  }finally{f.runtime.dispose()}
+ })
+})
+
 describe('execution order and current source mapping',()=>{
  it.each([{name:'renamed'},{index:''},{isReadOnly:1}])('rejects reordering after the original mapping changes to %o and allows retry after repair',async patch=>{
   const f=await fixture()

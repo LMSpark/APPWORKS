@@ -19,7 +19,7 @@ export type ExcelTransformExportSource=Readonly<{
  node:Readonly<DataRow>
  /** 本次变更前正式规则。 */
  before:ReadonlyArray<Readonly<DataRow>>
- /** 仅叠加本批变更后的规则。 */
+ /** 叠加本批变更后，执行方向明确为导出或双向的启用规则。 */
  after:ReadonlyArray<Readonly<DataRow>>
  /** 有有效列号的Excel输出映射。 */
  outputFields:readonly string[]

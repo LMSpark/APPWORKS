@@ -54,6 +54,8 @@
 
 2026-12-21 [第 1254 批](../data-space-retirement-ledger.md#appworks-package-function-review)（03-07-05-02-01、02）。[批量包](../../packages/spark-batch/src/excel-import/transform/definition.ts)统一 13 类转换的来源、目标、执行方向、条件和切型。表单、规则列表、模型提交和引用管线共用原配置解析。重复方向的[切型反例](../../tests/runtime/page/semi-structured/excel-import/transform/ui/dialog.test.ts#L111)保持原文与原类型，未知方向不跳过预检。按首次使用与产出顺序[计算物理列](../../packages/spark-batch/src/excel-import/transform/export-projection.ts#L20)，同序不能互供。原查询仍由[宿主](../../src/platform-adapters/resources/semi-structured/excel-import/transform/export-fields.ts#L39)执行。[原视图保存](../../tests/runtime/page/semi-structured/excel-import/transform/export-reference.test.ts#L20)核带空白分组名按实际列查，保存保留拼写。旧方向损坏时修正稿重新核全部输入，不复用旧列。跨层包内 2 项、宿主 11 项通过。待正式导入批次与行键回读。
 
+2026-12-21 [第 1257 批](../data-space-retirement-ledger.md#appworks-batch-directions-1257)（03-07-05-02-01、02，本地已验）。[宿主](../../src/platform-adapters/resources/semi-structured/excel-import/transform/references.ts#L72)用批量包按同次重读的原对象区分旧错误与待校验的新方向。按选出的导出规则查物理列，再核完整前后集合。[分两次修正](../../tests/runtime/page/semi-structured/excel-import/transform/references.test.ts#L66)均只提交目标键和配置。未修复规则不能提供输入，移除上游仍报实际断链。[导出](../../tests/runtime/page/semi-structured/excel-import/transform/export-reference.test.ts#L44)保持原物理字段查询。实服执行和逐行回执仍待原合同。
+
 ## 验收标准
 
 混合一项成功、一项失败、一项未知和一项未处理。逐行查目标。PDF 校验另查原件版本、规则和报告，不产生导入记录。

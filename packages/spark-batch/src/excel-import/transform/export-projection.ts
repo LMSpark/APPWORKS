@@ -6,7 +6,7 @@
  */
 import type {DataRow} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {excelTransformEnumValue, readExcelTransformConfig} from './definition'
+import {excelTransformEnumValue, isExcelTransformRuleActive, readExcelTransformConfig} from './definition'
 
 /** PIVOT 的分组字段按去除两端空白后的名称读写，原始配置仍按原文保存。 */
 export function pivotGroupFields(value: unknown): string[] {
@@ -32,7 +32,7 @@ function projectFields(rules: ReadonlyArray<Readonly<DataRow>>, mapped: readonly
     if (typeof value === 'string' && value.trim()) columns.set(value, Math.min(columns.get(value) ?? Infinity, order))
   }
   for (const row of rules) {
-    if (row['enabled'] !== null && row['enabled'] !== 1) continue
+    if (!isExcelTransformRuleActive(row)) continue
     const {config, scope} = readExcelTransformConfig(row['config_json'])
     if (scope === 'IMPORT') continue
     const kind = excelTransformEnumValue(row['rule_type']), order = Number(row['sort_order'] ?? 0)

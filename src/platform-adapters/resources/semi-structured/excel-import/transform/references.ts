@@ -8,7 +8,7 @@ import type {DataSet,DataRow,DataTableQuerySaveReferences,DataTableQueryReferenc
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {assertExcelTransformReferenceTransition, excelTransformEnumValue, readExcelTransformConfig} from '@spark-appworks/spark-batch'
+import {assertExcelTransformReferenceTransition, excelTransformEnumValue, isExcelTransformRuleActive, selectExcelTransformInputs} from '@spark-appworks/spark-batch'
 import {readExcelTransformRows} from '../metadata/queries'
 import {readExcelTransformExportFields} from './export-fields'
 const fields=['scheme_id','config_id','rule_type','source_field','target_field','sort_order','enabled','condition_json','config_json','on_error']
@@ -21,11 +21,6 @@ export type ExcelTransformReferenceOwner=Readonly<{
  getPage?:()=>PageRuntime
 }>
 function text(value:unknown):string{if(typeof value!=='string'||!value)throw Error('转换规则缺少正式方案或节点身份');return value}
-function direction(row:Readonly<DataRow>,scope:string):boolean{
- if(row['enabled']!==null&&row['enabled']!==1)return false
- const {scope:configured}=readExcelTransformConfig(row['config_json'])
- return configured===scope||configured==='BOTH'
-}
 /** 所有命名视图及直接DataSet/DataView提交复用同一正式引用约束。 */
 export function createExcelTransformReferences(owner:ExcelTransformReferenceOwner):DataTableQuerySaveReferences{
  const ds=owner.dataSet,original=ds.getView('Base_Import_Transform_Rule')
@@ -58,13 +53,13 @@ export function createExcelTransformReferences(owner:ExcelTransformReferenceOwne
      if(change.kind==='delete')after.splice(index,1)
      else {
       const updated={...row,...change.values};after[index]=updated
-      if(change.changedFields.some(field=>['rule_type','source_field','target_field','condition_json','config_json','sort_order'].includes(field))||change.changedFields.includes('enabled')&&(updated['enabled']===null||updated['enabled']===1))changed.add(updated)
+      if(change.changedFields.some(field=>['rule_type','source_field','target_field','condition_json','config_json','sort_order'].includes(field))||change.changedFields.includes('enabled')&&isExcelTransformRuleActive(updated))changed.add(updated)
      }
     }
    }
-   const active=(row:Readonly<DataRow>|undefined)=>row!==undefined&&(row['enabled']===null||row['enabled']===1)
-   if(!after.some(active)||!group.some(change=>active(change.values)||active(change.originalValues)))continue
-   if(group.every(change=>change.kind==='delete'&&['VALIDATE','FILTER','DEDUPLICATE'].includes(excelTransformEnumValue(change.values['rule_type']))||!active(change.values)&&!active(change.originalValues)))continue
+   if(!after.some(isExcelTransformRuleActive))continue
+   const affected=group.filter(change=>isExcelTransformRuleActive(change.values)||isExcelTransformRuleActive(change.originalValues))
+   if(affected.every(change=>change.kind==='delete'&&['VALIDATE','FILTER','DEDUPLICATE'].includes(excelTransformEnumValue(change.values['rule_type']))))continue
    const readNode=async(nodeId:string)=>{
     const result=await readExcelTransformRows({dataSet:ds,table:'Base_ImportData_Config',fields:nodeFields,filter:{logic:'and',filters:[{field:'rowid',operator:'eq',value:nodeId},{field:'schemeid',operator:'eq',value:scheme}]},check})
     const row=result[0];if(result.length!==1||row?.['rowid'] !== nodeId||row['schemeid']!==scheme)throw Error('转换规则所属正式节点不存在或已变化')
@@ -74,7 +69,7 @@ export function createExcelTransformReferences(owner:ExcelTransformReferenceOwne
    while(root['pid']!==null&&root['pid']!==''&&root['pid']!==scheme){const parent=text(root['pid']);if(ancestors.has(parent))throw Error('转换规则节点父链存在循环');ancestors.add(parent);root=await readNode(parent)}
    const layoutRaw=root['sheet_layout_json'],layout=typeof layoutRaw==='string'&&layoutRaw.trim()?parseJsonDocument(layoutRaw):{}
    const layoutActive=isRecord(layout)&&layout['enabled']===true
-   const needsImport=after.some(row=>direction(row,'IMPORT')),needsExport=after.some(row=>direction(row,'EXPORT'))
+   const {needsImport,exportRules}=selectExcelTransformInputs(before,after),needsExport=exportRules.length>0
    if(layoutActive&&needsImport)throw Error('当前版式规则输入范围尚未经验证，请保留草稿')
    const children=await readExcelTransformRows({dataSet:ds,table:'Base_ImportData_Config',fields:['rowid','schemeid','pid'],filter:{logic:'and',filters:[{field:'schemeid',operator:'eq',value:scheme},{field:'pid',operator:'eq',value:id}]},check})
    const imported:string[]=[],output:string[]=[]
@@ -92,7 +87,7 @@ export function createExcelTransformReferences(owner:ExcelTransformReferenceOwne
     }
     if(node['pid']!==scheme&&node['pid']!==null&&node['pid']!==''&&typeof node['parentField']==='string'&&node['parentField']&&typeof node['foreignKeyField']==='string'&&node['foreignKeyField'])imported.push(node['foreignKeyField'])
    }
-   const exported=needsExport?await readExcelTransformExportFields({dataSet:ds,...(owner.getPage===undefined?{}:{getPage:owner.getPage}),node,before,after,outputFields:output,check}):{before:[],after:[]}
+   const exported=needsExport?await readExcelTransformExportFields({dataSet:ds,...(owner.getPage===undefined?{}:{getPage:owner.getPage}),node,before,after:exportRules,outputFields:output,check}):{before:[],after:[]}
    assertExcelTransformReferenceTransition({fields:{IMPORT:imported,EXPORT:exported.after},beforeFields:{IMPORT:imported,EXPORT:exported.before},exportOutputFields:output,before,after,changed:row=>changed.has(row),allowRowShapes:children.length===0,allowExportRowShapes:!layoutActive&&String(root['exportType']??'').toLowerCase()!=='tree'})
   }
  }}

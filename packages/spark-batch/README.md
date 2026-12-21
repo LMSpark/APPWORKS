@@ -10,4 +10,6 @@ Excel 批量导入的版式、转换规则和 PDF 校验的原次恢复。保留
 
 [转换类型](src/excel-import/transform/definition.ts)约束字段、方向和切型。按[导出投影](src/excel-import/transform/export-projection.ts)定位原物理列，同序规则不能互供输入。宿主只按原应用查询这些列，原配置仍由原视图提交。
 
+`selectExcelTransformInputs` 只决定需要查询的导入和导出来源。未提交行须沿用本次重读的对象。该行方向未知时不提供字段，修改稿即使同键也须校验方向。查询后将完整原集合与修改后集合交给 `assertExcelTransformReferenceTransition` 核对下游依赖，不以导出子集替代。
+
 在根目录运行 `pnpm --filter @spark-appworks/spark-batch run test:run` 验证包内合同。

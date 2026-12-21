@@ -5,6 +5,7 @@
  * AI用途：核对测试回执时区分可达节点、必经节点和需要服务证明的条件路径。
  */
 import {DataViewFilterCodec,RequestState,type DataSet,type DataView,type DataRow,type DataViewFilterTree} from '@spark-appworks/spark-data'
+import {workflowExecutionOrder, type WorkflowLink} from '@spark-appworks/spark-process'
 import {DataSpaceDesignApi} from '@/platform-adapters/api'
 import type {WorkflowExecutionGraph} from './workflow-execution-resource'
 import {LowcodeDataSpaceModelSourceReader} from '@/platform-adapters/data-space/model-source/model-source-reader'
@@ -71,24 +72,16 @@ export class WorkflowExecutionContext{
    ids.add(id);if(position==='0')starts.push(id);if(position==='2')ends.add(id)
   }
   const start=starts[0];if(starts.length!==1||!start||!ends.size)throw Error('完整测试需要唯一开始节点及结束节点')
-  const links:Array<{source:string;target:string}>=[],edgeIds=new Set<string>(),pairs=new Set<string>()
+  const links:WorkflowLink[]=[],edgeIds=new Set<string>(),pairs=new Set<string>()
   for(const row of edges.rows){
    const id=read(edges,row,'rowid'),source=read(edges,row,'sourceID'),target=read(edges,row,'targetID')
    if(typeof id!=='string'||!id||edgeIds.has(id)||edges.getPkKey(row)!==id||read(edges,row,'workflow_id')!==this.workflowId
     ||typeof source!=='string'||typeof target!=='string'||!ids.has(source)||!ids.has(target))throw Error('执行连线身份或归属不符')
-   const pair=JSON.stringify([source,target]);if(pairs.has(pair)||source===target||target===start||ends.has(source))throw Error('执行图连线重复或边界无效')
+   const pair=JSON.stringify([source,target]);if(source===target||target===start||ends.has(source))throw Error('执行图连线重复或边界无效')
    pairs.add(pair);edgeIds.add(id);links.push({source,target})
   }
-  const nodeIds:string[]=[],visiting=new Set<string>(),seen=new Set<string>()
-  function visit(id:string):void{
-   if(visiting.has(id))throw Error('执行图存在环')
-   if(seen.has(id))return
-   visiting.add(id);nodeIds.push(id)
-   for(const link of links.filter(candidate=>candidate.source===id))visit(link.target)
-   visiting.delete(id);seen.add(id)
-  }
-  visit(start)
-  if(seen.size!==ids.size)throw Error('执行图存在不可达节点，请先完成正式连接')
+  const nodeIds=workflowExecutionOrder(links,start)
+  if(nodeIds.length!==ids.size)throw Error('执行图存在不可达节点，请先完成正式连接')
   return {start,nodeIds,links,pairs}
  }
  /** 本次显示的正式投影须仍与服务端一致；私有查询不替换页面结果或草稿。 */

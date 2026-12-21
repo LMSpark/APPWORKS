@@ -5,7 +5,7 @@ import {assertFlowRunBranches, captureHandlingPeople} from '@spark-appworks/spar
 import {assertReportVersionScope, commitReportChangesAndRead} from '@spark-appworks/spark-report'
 import {parsePageToolPublicationManifest} from '@spark-appworks/spark-page-delivery'
 import {FileUploadAttempt, fileSnapshotVersions, formatFileSnapshotName} from '@spark-appworks/spark-files'
-import {ApprovalLayout, WorkflowLayoutDocument} from '@spark-appworks/spark-process'
+import {ApprovalLayout, WorkflowLayoutDocument, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder} from '@spark-appworks/spark-process'
 import {DataViewSelectionValue, queryRecordPresence, settleViewSave} from '@spark-appworks/spark-data'
 import {capturePageRoute,readCatalogSelection} from '@spark-appworks/spark-component'
 import {freezeOwnData, sha256} from '@spark-appworks/spark-utils'
@@ -29,7 +29,7 @@ it('exposes the shared scenario definition save through the project model root',
 
 it('imports shared capture, upload and diagram contracts through workspace package roots', () => {
   expect([capturePageRoute, readCatalogSelection, DataViewSelectionValue.singleString, freezeOwnData, FileUploadAttempt, fileSnapshotVersions, formatFileSnapshotName,
-    ApprovalLayout.project, WorkflowLayoutDocument.arrange].every(item => typeof item === 'function')).toBe(true)
+    ApprovalLayout.project, WorkflowLayoutDocument.arrange, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder].every(item => typeof item === 'function')).toBe(true)
 })
 
 it('loads domain contracts and their shared primitives through package exports', () => {

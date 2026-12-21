@@ -8,7 +8,7 @@
 - [spark-component/README.md](spark-component/README.md)：组件系统、能力链、渲染容器。
 - [spark-data/README.md](spark-data/README.md)：DataSet、DataView、关系、树、聚合与渲染侧权限快照形状。
 - [spark-files/README.md](spark-files/README.md) 负责单文件派发与原字节核验、历史快照命名和列举。
-- [spark-process/README.md](spark-process/README.md) 负责技术工作流和审批流程的图布局与编辑。
+- [spark-process/README.md](spark-process/README.md) 负责技术工作流连线与输入路径校验，以及技术工作流和审批流程的图布局与编辑。
 - [spark-reference-data/README.md](spark-reference-data/README.md) 负责字典定义与条目的查询、候选校验和分项保存。
 - [spark-numbering/README.md](spark-numbering/README.md) 负责业务编号的规则分段、初始化日期和顺序区间。
 - [spark-batch/README.md](spark-batch/README.md) 负责 Excel 批量导入的版式、转换规则和 PDF 校验的原次恢复。

@@ -6,6 +6,7 @@
  */
 import {settleWorkflowSave} from '@/platform-adapters/resources/structured-config/workflow-definition/save-receipt'
 import {RequestState,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
+import {assertWorkflowConnection, type WorkflowLink} from '@spark-appworks/spark-process'
 import {WorkflowDefinitionReferenceReader} from './definition-reference-reader'
 import {definitionTargetDraftSignature} from '@/platform-adapters/data-space/model-source/data-space-definition-save'
 import {workflowFieldChanges} from './fields/query-field-context'
@@ -47,26 +48,18 @@ function validateGraph({nodes,edges,workflowId,edge,existingId}:ConnectorGraph):
  }
  const source=byId.get(edge.source),target=byId.get(edge.target)
  if(!source||!target)throw Error('连线端点归属不符')
- if(edge.source===edge.target)throw Error('不能连接节点自身')
  if(String(read(nodes,target,'position_type'))==='0')throw Error('不能连接到开始节点')
  if(String(read(nodes,source,'position_type'))==='2')throw Error('结束节点不能添加下游连线')
  if(nodes.hasEditingChanges(edge.source)||nodes.dirtyTracking.hasPendingChanges(edge.source)||nodes.hasEditingChanges(edge.target)||nodes.dirtyTracking.hasPendingChanges(edge.target))throw Error('请先保存或取消端点节点的修改')
- const links=new Map<string|number,Set<string|number>>(),ids=new Set<string|number>()
+ const links:Array<WorkflowLink<string|number>>=[],ids=new Set<string|number>()
  for(const row of edges.rows){
   const id=edges.getPkKey(row),from=read(edges,row,'sourceID'),to=read(edges,row,'targetID')
   if(id===undefined||read(edges,row,'rowid')!==id||ids.has(id)||read(edges,row,'workflow_id')!==workflowId
    ||typeof from!=='string'&&typeof from!=='number'||typeof to!=='string'&&typeof to!=='number'||!byId.has(from)||!byId.has(to))throw Error('原连线身份、端点或归属不符')
   ids.add(id);if(id===existingId)continue
-  if(from===edge.source&&to===edge.target)throw Error('相同端点连线重复')
-  const children=links.get(from)??new Set<string|number>();children.add(to);links.set(from,children)
+  links.push({source:from,target:to})
  }
- const seen=new Set<string|number>()
- function reaches(id:string|number):boolean{
-  if(id===edge.source)return true
-  if(seen.has(id))return false
-  seen.add(id);return [...links.get(id)??[]].some(reaches)
- }
- if(reaches(edge.target))throw Error('连线将形成环')
+ assertWorkflowConnection(links,edge)
 }
 
 /** 保存前重查正式图。只比较本次要写的字段，其他连线变化按实际端点与可达性判定。 */

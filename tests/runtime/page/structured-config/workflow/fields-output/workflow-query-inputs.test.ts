@@ -78,6 +78,26 @@ describe('workflow query input definitions',()=>{
   expect(state.columns).toEqual([{name:'code',label:'编码',type:'varchar'}])
   expect(state.diagnostics).toEqual([])
  })
+ it('clears candidates and blocks changed inputs and node runs for two keys on the same directed edge',()=>{
+  const ds=fixture(), edges=ds.getView('Base_WorkflowConnectors')!
+  const owner=new WorkflowQueryInputs(ds,'W','QUERY')
+  const input={dataSet:ds,workflowId:'W',nodeId:'QUERY'}
+  const validate=()=>validateWorkflowQueryInputChanges({...input,input:{values:[JSON.stringify({Type:'GetInputParam',ParamName:'START.code'})]}})
+  try{
+   expect(owner.refresh().inputs.map(item=>item.value)).toEqual(['START.code'])
+   const original={rowid:'E',workflow_id:'W',sourceID:'START',targetID:'QUERY'}
+   edges.appendRow({...original,rowid:'E2'});edges.total=edges.rows.length
+   expect(owner.refresh().error).toContain('连线重复')
+   expect(owner.view.rows).toEqual([])
+   expect(validate).toThrow('连线重复')
+   expect(()=>workflowExecutionInputs({...input,mode:'node'})).toThrow('连线重复')
+   expect(edges.rows).toHaveLength(2)
+   edges.replaceRows([original]);edges.total=edges.rows.length
+   expect(owner.refresh().error).toBe('')
+   expect(validate).not.toThrow()
+   expect(workflowExecutionInputs({...input,mode:'node'}).groups.map(group=>group.id)).toEqual(['START'])
+  }finally{owner.dispose()}
+ })
  it.each(['cycle','missing','foreign'])('rejects an ambiguous or invalid graph: %s',kind=>{
   const ds=fixture(),edges=ds.getView('Base_WorkflowConnectors')!
   if(kind==='cycle')edges.appendRow({rowid:'BACK',workflow_id:'W',sourceID:'QUERY',targetID:'START'})

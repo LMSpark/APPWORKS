@@ -5,6 +5,7 @@
  * AI用途：为值函数选择来源时沿正式连线查找可用祖先及其实际输出字段。
  */
 import {RequestState,DataViewOptionCatalog,DataViewFilter,DataViewFilterCodec,type DataSet,type DataView,type DataRow,type DataViewFilterFunctionContext} from '@spark-appworks/spark-data'
+import {workflowInputAncestors, type WorkflowLink} from '@spark-appworks/spark-process'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {workflowOutputFields} from '../output/output-fields'
@@ -60,18 +61,16 @@ export function workflowQueryAncestors(parameters:Readonly<{nodes:DataView;edges
  const all=new Map<string,DataRow>(),byId=new Map<string,DataRow>(),omittedNodes=new Set(projection.nodes),omittedEdges=new Set(projection.edges)
  for(const row of nodes.rows){const id=identity(nodes,row);if(all.has(id)||read(nodes,row,'workflow_id')!==workflowId)throw Error('查询输入节点归属或身份不唯一');all.set(id,row);if(!omittedNodes.has(id))byId.set(id,row)}
  if(projection.nodes.some(id=>!all.has(id))||!byId.has(nodeId))throw Error('查询输入目标或删除节点不存在')
- const parents=new Map<string,Set<string>>(),edgeIds=new Set<string>()
+ const links:WorkflowLink[]=[],edgeIds=new Set<string>()
  for(const row of edges.rows){
   const id=identity(edges,row),source=read(edges,row,'sourceID'),target=read(edges,row,'targetID')
   if(edgeIds.has(id)||read(edges,row,'workflow_id')!==workflowId||typeof source!=='string'||typeof target!=='string'||!all.has(source)||!all.has(target))throw Error('查询输入连接端点缺失或归属不符')
   edgeIds.add(id);if(omittedEdges.has(id))continue
   if(!byId.has(source)||!byId.has(target))throw Error('删除投影仍保留已删除节点的连线端点')
-  const set=parents.get(target)??new Set<string>();set.add(source);parents.set(target,set)
+  links.push({source,target})
  }
  if(projection.edges.some(id=>!edgeIds.has(id)))throw Error('删除连线身份不存在')
- const ancestors=new Set<string>(),visiting=new Set<string>()
- function visit(id:string):void{if(visiting.has(id))throw Error('查询输入祖先路径存在环');if(ancestors.has(id))return;visiting.add(id);for(const parent of parents.get(id)??[])visit(parent);visiting.delete(id);if(id!==nodeId)ancestors.add(id)}
- visit(nodeId);return{byId,ancestors}
+ return{byId,ancestors:workflowInputAncestors(links,nodeId)}
 }
 /** 候选值遵循顶层GetInputParam两段合同；查询目录的items叶字段按实际平面行投影，合成根不作为运行参数。 */
 export function workflowQueryInputPresentation(parameters:Readonly<{dataSet:DataSet;workflowId:string;nodeId:string;projection?:WorkflowQueryModelProjection|undefined}>):{

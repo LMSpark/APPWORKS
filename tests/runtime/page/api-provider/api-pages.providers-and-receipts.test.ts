@@ -335,6 +335,16 @@ describe('external API pages assembled through the standard scenario entry', () 
     expect(wrapper.findComponent(InterfacePage).exists()).toBe(false)
   })
 
+  it('passes the original request parameter label placement to the underlying form', async () => {
+    const f = await interfaceFixture()
+    f.select('I1')
+    await f.tab('Params')
+    const forms = f.wrapper.findAllComponents(RendererForm)
+    const params = forms.find(form => form.text().includes('路径参数'))
+    expect(params?.props('dataViewKey')).toBe(`${API}@Base_DataServiceInterface@default`)
+    expect(params?.get('form').classes()).toContain('el-form--label-top')
+  })
+
   it('keeps a single interface close confirmation and preserves the draft when canceled', async () => {
     const f = await interfaceFixture()
     f.select('I1')

@@ -51,7 +51,7 @@
                   {"type":"r-button","props":{"label":"导入JSON","onBeforeRender":"bindImport","onClick":"openJsonImport"}},
                   {"type":"r-tabs","props":{"dataViewKey":"EC84BD89BDBDF46B1FE5132DD53836E5@Base_DataServiceInterface@default","onBeforeRender":"bindRequestTabs","on":{"update:modelValue":"selectRequestTab"}},"children":[
                     {"type":"r-tab-pane","props":{"name":"params","label":"Params","index":0},"children":[
-                      {"type":"r-form","props":{"dataViewKey":"EC84BD89BDBDF46B1FE5132DD53836E5@Base_DataServiceInterface@default","autoColumns":false,"showDataViewMeta":false,"gridColumns":1,"labelPosition":"top"},"children":[
+                      {"type":"r-form","props":{"dataViewKey":"EC84BD89BDBDF46B1FE5132DD53836E5@Base_DataServiceInterface@default","autoColumns":false,"showDataViewMeta":false,"gridColumns":1,"formProps":{"labelPosition":"top"}},"children":[
                         {"type":"r-json","props":{"field":"PathStr","label":"路径参数（随请求地址中的 {参数名} 同步）","mode":"rows","rowEditMode":"inline","rowOperations":["edit"],"emptyArrayAsEmptyText":true,"rowsSource":{"keyField":"paramName","valueField":"valueFun"},"onBeforeRender":"bindPathAdapter"},"children":[
                           {"type":"r-text","props":{"field":"paramName","label":"参数名称","readonly":true}},
                           {"type":"r-text","props":{"field":"paramType","label":"参数类型","readonly":true}},
@@ -60,13 +60,13 @@
                       ]}
                     ]},
                     {"type":"r-tab-pane","props":{"name":"json","label":"Body/Json","index":1},"children":[
-                      {"type":"r-form","props":{"dataViewKey":"EC84BD89BDBDF46B1FE5132DD53836E5@Base_DataServiceInterface@default","autoColumns":false,"showDataViewMeta":false,"gridColumns":1,"labelPosition":"top","onBeforeRender":"bindJsonBody"},"children":[
+                      {"type":"r-form","props":{"dataViewKey":"EC84BD89BDBDF46B1FE5132DD53836E5@Base_DataServiceInterface@default","autoColumns":false,"showDataViewMeta":false,"gridColumns":1,"formProps":{"labelPosition":"top"},"onBeforeRender":"bindJsonBody"},"children":[
                         {"type":"r-json","props":{"field":"BodyParamJsonStr","label":"JSON 请求体","mode":"tree","height":360}}
                       ]},
                       {"type":"r-alert","props":{"alertType":"info","closable":false,"title":"参数类型选择 Body/Json 后维护 JSON 请求体","onBeforeRender":"bindJsonHint"}}
                     ]},
                     {"type":"r-tab-pane","props":{"name":"form","label":"Body/FormData","index":2},"children":[
-                      {"type":"r-form","props":{"dataViewKey":"EC84BD89BDBDF46B1FE5132DD53836E5@Base_DataServiceInterface@default","autoColumns":false,"showDataViewMeta":false,"gridColumns":1,"labelPosition":"top","onBeforeRender":"bindFormBody"},"children":[
+                      {"type":"r-form","props":{"dataViewKey":"EC84BD89BDBDF46B1FE5132DD53836E5@Base_DataServiceInterface@default","autoColumns":false,"showDataViewMeta":false,"gridColumns":1,"formProps":{"labelPosition":"top"},"onBeforeRender":"bindFormBody"},"children":[
                         {"type":"r-json","props":{"field":"BodyParamJsonStr","label":"表单字段","mode":"rows","rowEditMode":"row","emptyArrayAsEmptyText":true,"rowDefaults":{"fieldName":"","fieldType":"string","value":""},"onBeforeRender":"bindFormAdapter"},"children":[
                           {"type":"r-text","props":{"field":"fieldName","label":"字段名称"}},
                           {"type":"r-select","props":{"field":"fieldType","label":"类型","optionDataViewKey":"EC84BD89BDBDF46B1FE5132DD53836E5@ParamType@default"}},
@@ -82,7 +82,7 @@
                       {"type":"r-table","props":{"dataViewKey":"EC84BD89BDBDF46B1FE5132DD53836E5@Base_InterfaceApi_Headers@default","showPagination":false,"showDataViewMeta":false,"highlightCurrentRow":true,"maxHeight":320,"onBeforeRender":"bindHeaderToolbar"},"children":[
                         {"type":"r-text","props":{"field":"ParamName","label":"参数名称","showCellControl":true}},
                         {"type":"r-text","props":{"field":"ParamDesc","label":"描述","showCellControl":true}},
-                        {"type":"r-value-function","props":{"field":"ValueFun","label":"值函数","showCellControl":true,"inputParameterDataViewKey":"EC84BD89BDBDF46B1FE5132DD53836E5@_Base_ParamList@references","publicParameterDataViewKey":"EC84BD89BDBDF46B1FE5132DD53836E5@Base_Interface_PublicParam@default","functionContext":{"capabilities":["huoshan"]}}}
+                        {"type":"r-value-function","props":{"field":"ValueFun","label":"值函数","inputParameterDataViewKey":"EC84BD89BDBDF46B1FE5132DD53836E5@_Base_ParamList@references","publicParameterDataViewKey":"EC84BD89BDBDF46B1FE5132DD53836E5@Base_Interface_PublicParam@default","functionContext":{"capabilities":["huoshan"]}}}
                       ]}
                     ]}
                   ]}
@@ -113,7 +113,7 @@
                 ]},
                 {"type":"r-alert","props":{"alertType":"warning","closable":false,"title":"上次调用结果未知，请先核对原请求，勿重复调用。放弃不会撤销外部操作。","onBeforeRender":"bindUnknown"}},
                 {"type":"r-alert","props":{"alertType":"info","closable":false,"title":"已收到本次接口返回。外部处理和接收情况仍需核对。","onBeforeRender":"bindResult"}},
-                {"type":"r-form","props":{"dataViewKey":"EC84BD89BDBDF46B1FE5132DD53836E5@InterfaceCallRequest@default","gridColumns":1,"labelPosition":"top","showDataViewMeta":false,"autoColumns":false,"onBeforeRender":"bindResult"},"children":[
+                {"type":"r-form","props":{"dataViewKey":"EC84BD89BDBDF46B1FE5132DD53836E5@InterfaceCallRequest@default","gridColumns":1,"formProps":{"labelPosition":"top"},"showDataViewMeta":false,"autoColumns":false,"onBeforeRender":"bindResult"},"children":[
                   {"type":"r-json","props":{"field":"result","label":"调用结果","mode":"tree","readonly":true,"height":420}}
                 ]},
                 {"type":"r-empty","props":{"onBeforeRender":"bindEmptyResult"}}

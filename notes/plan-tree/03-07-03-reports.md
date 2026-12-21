@@ -37,6 +37,8 @@
 
 ## 验收标准
 
+2026-12-22 [第 1275 批](../data-space-retirement-ledger.md#appworks-config-consumers-1275)（03-07-03-01，本地已验）。[标准字段](../../src/views/features/integration/report/ui/tool/rule.json#L10)使用 valueAlign，核创建时间、启用版本名称、使用状态三列居中。名称仍靠左。未执行引擎。
+
 第 1093 批（03-07-03-01，本地验证）。[应用名称回填](../../packages/spark-report/src/report-format.ts#L34)按原生应用键唯一匹配，使用正式目录的可读名称。[近似键](../../tests/runtime/application/report/report-create-dialog.test.ts#L405)和[隐藏、空白名称或目录范围收窄](../../tests/runtime/application/report/report-create-dialog.test.ts#L419)保留原报表头和初始版本草稿，修正后再提交两条记录。未验证正式导出。
 
 第 977 批复核 03-07-03-02，正式接入受阻。[导出端点](../../backend-api-contracts/lowcode-endpoint-ledger.json#L3304)仅有源码记录，[管理入口](../../src/views/features/integration/report/ui/report-management-page.vue#L4)未提供报表引擎。待报表服务方交付 ReportHost、已发布模板及版本、预览授权、导出任务键与产物查询合同。恢复后按原过滤和完整授权范围分别核预览、任务受理、生成终态及产物登记。超时查原任务，接收人独立重开原产物，再验撤权。模型绑定和通用文件导出不能代签。

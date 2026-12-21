@@ -26,6 +26,16 @@ vi.mock('@/views/features/shared/runtime/use-feature-page-runtime', async () => 
 await import('@/views/features/integration/report/ui/report-management-page.vue')
 installReportPageLifecycle()
 
+it('centers the three configured report values without changing the other columns', async () => {
+  const {wrapper, http} = await open()
+  const column = (label: string) => wrapper.get(`.report-page [data-label="${label}"]`)
+  expect(column('报表名称').attributes('align')).toBe('left')
+  for (const label of ['创建时间', '启用版本名称', '使用状态']) {
+    expect(column(label).attributes('align')).toBe('center')
+  }
+  expect(http.saves).toHaveLength(0)
+})
+
 describe('报表系统页的新增生命周期', () => {
   it('初始化第二条记录后发生错误时，撤销两条本地新增', async () => {
     const f = await open()

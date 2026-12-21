@@ -23,6 +23,8 @@
 
 ## 验收标准
 
+2026-12-22 [第 1275 批](../data-space-retirement-ledger.md#appworks-config-consumers-1275)（03-07-04-01）。参数、请求体和结果四处按标准表单属性交接顶部标签。[原页挂载](../../tests/runtime/page/api-provider/api-pages.providers-and-receipts.test.ts#L338)检查 Params 标签及本次接口视图。未用外部调用验证排版。
+
 第 1093 批（03-07-04-01，本地验证）。[地址变更](../../src/views/features/integration/api-management/ui/interface-list/interface-list-workspace.ts#L35)按原参数对象自有键保留显式 null、false、0 和空串，新键即使与对象方法同名也初始化为空串。[定义保存](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L1159)区分存在公共参数引用时拒绝写入和无引用时保留参数提交，两者均不派发外部调用。
 
 第 1086 批（参数保存，本地验证）。[另一个实例的同名视图](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L105)不能承接已确认保存的关联回读。原提交保留确认，提示回读失败，不向新实例派发查询。

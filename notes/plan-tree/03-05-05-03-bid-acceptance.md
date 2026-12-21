@@ -60,7 +60,7 @@
 
 第 876 批（03-05-05-03-06，原问题与复验）。页 15 的[登记](../../src/views/features/application/smart-bid/collaboration/tasks/page15/rule.json#L6)和[复验](../../src/views/features/application/smart-bid/collaboration/tasks/page15/rule.json#L9)回查都要求业务项目。[发布宿主](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L243)按打开时的入口分别核原检查引用、原问题与预期版本，以及各自的请求键和摘要。[本地装配验证](../../tests/runtime/page/smart-bid/finding-original-scope.test.ts#L104)覆盖缺项目隐藏按钮、逐项改值零查询、原参数查询一次且无保存。正式验收待协作服务方提供原登记、问题版本、复验依据和结果，由经办人与接收人独立重开核同一问题及后续处理。
 
-第 875 批（03-05-05-03-05，原采用登记恢复）。[编制宿主](../../src/views/features/application/smart-bid/authoring/ui/entry/content-authoring-script-host.ts#L289)回查原采用时，[读取方](../../src/views/features/application/smart-bid/authoring/model/adoption/content-adoption-reader.ts#L53)在重新查询前核项目、候选、请求键、摘要及预演引用，读取后核本次错误与结果。上次失败撤销旧证明，允许显式重查。[有记录与空结果](../../tests/app/features/application/smart-bid/domain/content/readers/content-adoption-reader.test.ts#L336)两组均验失败不续查合并修订、不自动重试、不保存。原键重查命中后重算合并修订根摘要，查空仍待原结果凭据。待内容服务方交原子采用回执及正式制件，再由复核人按原键独立核两册和修改位置。
+第 875 批（03-05-05-03-05，原采用登记恢复）。[编制宿主](../../src/views/features/application/smart-bid/authoring/ui/entry/content-authoring-script-host.ts#L295)回查原采用时，[读取方](../../src/views/features/application/smart-bid/authoring/model/adoption/content-adoption-reader.ts#L53)在重新查询前核项目、候选、请求键、摘要及预演引用，读取后核本次错误与结果。上次失败撤销旧证明，允许显式重查。[有记录与空结果](../../tests/app/features/application/smart-bid/domain/content/readers/content-adoption-reader.test.ts#L336)两组均验失败不续查合并修订、不自动重试、不保存。原键重查命中后重算合并修订根摘要，查空仍待原结果凭据。待内容服务方交原子采用回执及正式制件，再由复核人按原键独立核两册和修改位置。
 
 第 874 批（03-05-05-03-04，固定基线）。[原基线读取](../../src/views/features/application/smart-bid/authoring/model/content-baseline-reader.ts#L102)在写入项目和基线参数前保护在途读取，仅接受原项目和基线两个约定条件。[修订索引](../../src/views/features/application/smart-bid/authoring/model/content-baseline-reader.ts#L134)持续核对原选版用途、阶段和基线，事实与要求另核[原宿主](../../src/views/features/application/smart-bid/authoring/model/content-baseline-reader.ts#L247)。[并发读取](../../tests/app/features/application/smart-bid/domain/content/readers/content-baseline-reader.test.ts#L339)验原请求未被覆盖、附加筛选零新增派发，[选版反例](../../tests/app/features/application/smart-bid/domain/content/readers/content-baseline-reader.test.ts#L359)验换项目、换基线和候选改为采用均失效。待项目服务方提供页 08–10 正式入口、原阶段基线及同版批准记录，再从商务与编制两端独立重开核版本和递交义务。
 
@@ -81,7 +81,7 @@
 | 01–03 | 平台承接 | 见第 685 批。须从服务、分发和故障原记录返回应用核结果。 |
 | 04–07 | 1、3、1、2 | 已见独立宿主和原引用查询，缺正式入口绑定，见第 686 批。 |
 | 08–10 | 5、7、6 | 项目、补遗、响应及移交共用原作用域，待正式入口接入和独立签收。 |
-| 11 | 9 | [正文命令](../../src/views/features/application/smart-bid/authoring/ui/entry/content-authoring-script-host.ts#L106)接草稿、原表、候选和采用查询。制件仍须按正式采用版反查。 |
+| 11 | 9 | [正文命令](../../src/views/features/application/smart-bid/authoring/ui/entry/content-authoring-script-host.ts#L112)接草稿、原表、候选和采用查询。制件仍须按正式采用版反查。 |
 | 12 | 10 | 发布分派直接处理纸件观察和两项 41 登记。覆盖、平台和文件实填、制作恢复、导出登记、签后和纸件准备七项仍需原来源接入。 |
 | 13 | 13 | 原请求回查与 48、49、46、51 派发有入口。冻结、封装、签署、原签署、待发、包内、纸包准备及清点八项仍缺正式来源。 |
 | 14 | 4 | 原办理、接收凭据、阶段结果及截止记录可查。缺渠道和履行来源时[截止结果保持未知](../../src/views/features/application/smart-bid/authoring/ui/entry/content-submission-script-host.ts#L351)。 |
@@ -101,7 +101,7 @@
 
 第 688 批（03-05-05-03-05，编制实例隔离）。[共用会话](../../src/views/features/application/smart-bid/authoring/model/content-authoring-host.ts#L99)从认证信息取得企业并在后续调用复核，页 11 原生和发布入口、页 12 制件及其他标书页共同消费。企业不经页面参数传入。[原生实例](../../src/views/features/application/smart-bid/authoring/model/content-authoring-host.ts#L152)按企业区分同一作者、应用、项目和草稿键。未保存输入先由原上下文处理，失效回调不能撤销保护。切换后新实例独立读项目与个人草稿。
 
-[两企业同键测试](../../tests/app/features/application/smart-bid/domain/content-authoring-host.test.ts#L528)另验加载中换企业不发业务查询、无企业不开草稿。[发布通知](../../tests/runtime/page-delivery/publication/project-publication-notices.test.ts#L193)复验不同应用的同键工具及版本指针。真实企业仍需各自证明正式草稿、候选、三版比对、采用回执和两册实件按原版本反查，隔离测试不代替正式采用。
+[两企业同键测试](../../tests/app/features/application/smart-bid/domain/content-authoring-host.test.ts#L559)另验加载中换企业不发业务查询、无企业不开草稿。[发布通知](../../tests/runtime/page-delivery/publication/project-publication-notices.test.ts#L193)复验不同应用的同键工具及版本指针。真实企业仍需各自证明正式草稿、候选、三版比对、采用回执和两册实件按原版本反查，隔离测试不代替正式采用。
 
 第 687 批（03-05-05-03-04，项目执行底座）。[页 08 和 09](../../src/views/features/application/smart-bid/authoring/ui/entry/content-review-target.ts#L235)在准备调用时固定企业，换企业须重新进入。[通知及义务](../../src/views/features/application/smart-bid/followup/tender-followup-script-host.ts#L49)在查询和消费时核原项目、场景、标段、轮次、主体、阶段和截止证据来源。[页 10](../../src/views/features/application/smart-bid/authoring/ui/entry/content-review-target.ts#L345)重核原范围、用途、时点、计价方式及批准、任职、承诺、响应分工和固定事实来源。绑定改指其他项目或基线后，旧调用不能继承新证据。[三页反例](../../tests/app/features/application/smart-bid/domain/content/workspace/content-authoring-target.test.ts#L386)沿相同应用和登录人切换企业，另核同实例换轮次、换用途、替换来源和原对象改版。
 

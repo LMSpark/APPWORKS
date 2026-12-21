@@ -42,7 +42,7 @@ let wrapper:VueWrapper|undefined
 beforeEach(()=>{auth.memberEnterprise='';auth.missing=false;auth.enterpriseId='A';auth.token='session-1';auth.userId='U';auth.appId='APP';load.mockReset()})
 afterEach(()=>{wrapper?.unmount();wrapper=undefined;config.global.stubs=originalStubs})
 function fixture(scoped=true,hiddenProject:boolean|(()=>boolean)=false,draftKey='draftId',scenarioId='SPACE',projectCount=1,
- readDraftAuthor?:(actor:unknown)=>unknown,receipt?:Readonly<Record<string,string>>) {
+ readDraftAuthor?:(actor:unknown)=>unknown,receipt?:Readonly<Record<string,string|null>>) {
  const ds=DataSet.fromJson({scenarioId,tables:{
   ContentProject:{modelBinding:{modelId:'PM',modelName:'ContentProject'},columns:[{name:'projectId',type:'string',isPrimaryKey:true}],
    views:{default:{},selectedProject:{...(scoped?{scopeFilter:projectScope}:{}),commitMode:'staged'}}},
@@ -196,17 +196,53 @@ it('connects the published script to the original runtime only once per load',as
   await expect(first.readOriginalSave(originalSave)).rejects.toThrow('CONTENT_PAGE_RENDER_STALE')
  }finally{runtime.dispose()}
 })
-async function acknowledgeOriginalReceipt(){
+it('拒绝把编制命令的多值标识合并成单值，原回执与请求不符时不得确认',async()=>{
+ const input={requestKey:'Q',requestDigest:'a'.repeat(64),contentDigest:'b'.repeat(64),expectedDraftVersion:'V1,V2'}
+ const receipt={...input,id:'RC',projectId:'P',draftId:'D',authorId:'U',state:'NOT_SAVED',terminalRef:'STOP'}
+ const {ds,queries,save}=fixture(true,false,'draftId','SPACE',1,undefined,receipt)
+ const session=captureContentAuthoringSession(target)
+ const runtime=new PageRuntime({pageId:target.pageId,scenarioIds:[target.scenarioId],
+  scenarioInputs:session.scenarioInputs,loadScenario:async()=>ds})
+ try{
+  await runtime.load()
+  const host=createPublishedContentAuthoringHost(runtime,target,{
+   assertSession:session.assertCurrent,receiptDataViewKey:'SPACE@SaveReceipt@originalSave',
+  })
+  const signal=new AbortController().signal
+  const read=(params:unknown)=>host.invoke('content.authoring.readOriginalSave',params,signal)
+  await host.invoke('content.authoring.connect',undefined,signal)
+  for(const invalid of [{expectedDraftVersion:['V1','V2']},{expectedDraftVersion:undefined},{expectedDraftVersion:''},
+   {requestKey:['Q']},{requestDigest:[input.requestDigest]},{contentDigest:[input.contentDigest]}]){
+   await expect.soft(read({...input,...invalid})).rejects.toThrow('CONTENT_PAGE_COMMAND_INPUT_REQUIRED')
+  }
+  await expect.soft(host.invoke('content.authoring.prepareCandidate',{requestKey:'Q',firstBatchId:['B','C']},signal))
+   .rejects.toThrow('CONTENT_PAGE_COMMAND_INPUT_REQUIRED')
+  expect(queries).toHaveBeenCalledTimes(2)
+  await expect(read({...input,expectedDraftVersion:null})).rejects.toThrow('CONTENT_DRAFT_SAVE_RECEIPT_SCOPE')
+  await expect(read(input)).resolves.toMatchObject({state:'NOT_SAVED',terminalRef:'STOP'})
+  expect(save).not.toHaveBeenCalled()
+ }finally{runtime.dispose()}
+})
+
+async function acknowledgeOriginalReceipt(click:()=>Promise<unknown>,savePending:boolean){
+ const boxes=()=>Array.from(document.querySelectorAll<HTMLElement>('.el-message-box'))
+ const previous=new Set(boxes())
+ await click()
  await vi.waitFor(()=>{
-  const box=Array.from(document.querySelectorAll<HTMLElement>('.el-message-box')).find(item=>item.textContent?.includes('原保存结果'))
+  const box=boxes().find(item=>!previous.has(item)&&item.textContent?.includes('原保存结果'))
   const confirm=box?.querySelector<HTMLButtonElement>('.el-message-box__btns button')
   if(!confirm)throw Error('未显示原保存结果')
+  expect(box?.textContent).toContain(savePending?'"state":"UNKNOWN"':'"state":"SAVED"')
+  if(!savePending)expect(box?.textContent).toContain('"receiptRef":"RC"')
   confirm.click()
  })
  await flushPromises()
 }
 
-it.each([false,true])('loads the actual authoring page and original receipt (pending save: %s)',async(savePending)=>{
+it.each([
+ {savePending:false,expectedDraftVersion:'V1'},{savePending:true,expectedDraftVersion:'V1'},
+ {savePending:false,expectedDraftVersion:null},{savePending:true,expectedDraftVersion:null},
+])('loads page 11 receipt (pending $savePending, prior version $expectedDraftVersion)',async({savePending,expectedDraftVersion})=>{
  registerAllRenderers()
  const stubs={...originalStubs}
  for(const key of ['SparkComponentRenderer','spark-component-renderer','el-table','el-table-column'])delete stubs[key]
@@ -215,7 +251,7 @@ it.each([false,true])('loads the actual authoring page and original receipt (pen
  auth.appId=applicationId
  const requestDigest='a'.repeat(64),contentDigest=await hashCanonicalSnapshotText(canonicalSnapshotValue({nodes:[],responseChanges:[]}))
  const receipt={id:'RECEIPT',projectId:'P',draftId:'D',authorId:'U',requestKey:'Q',requestDigest,contentDigest,
-  expectedDraftVersion:'V1',state:savePending?'UNKNOWN':'SAVED',draftVersion:'V2',receiptRef:'RC'}
+  expectedDraftVersion,state:savePending?'UNKNOWN':'SAVED',draftVersion:'V2',receiptRef:'RC'}
  const {ds,queries,save}=fixture(true,false,'id',scenarioId,1,undefined,receipt)
  const entry={nodeId:'fixture-navigation',pageId:'fixture-tool',receiptDataViewKey:`${scenarioId}@SaveReceipt@originalSave`}
  const tool={pageId:entry.pageId,projectId:applicationId}
@@ -248,7 +284,7 @@ it.each([false,true])('loads the actual authoring page and original receipt (pen
  })
  try{
   await router.push({path,query:{scenarioId,projectId:'P',draftId:'D',saveRequestKey:'Q',saveRequestDigest:requestDigest,
-   saveContentDigest:contentDigest,saveExpectedDraftVersion:'V1'}})
+   saveContentDigest:contentDigest,...(expectedDraftVersion===null?{}:{saveExpectedDraftVersion:expectedDraftVersion})}})
   const route=router.currentRoute.value, runtime=pool.getPageRuntime(route), component=pool.getPageRuntimeView(route)
   if(!runtime||!component)throw Error('Missing pooled authoring page')
   const drafts=ds.getView('WorkingDraft','personalDraft')!
@@ -258,9 +294,7 @@ it.each([false,true])('loads the actual authoring page and original receipt (pen
    await vi.waitFor(()=>expect(wrapper?.text()).toContain('重查原保存结果'),{timeout:4000})
    const refresh=wrapper.findAll('button').find(item=>item.text()==='重查原保存结果')
    if(!refresh)throw Error('TEST_REFRESH_RECEIPT_BUTTON_REQUIRED')
-   await refresh.trigger('click')
-   await vi.waitFor(()=>expect(queries.mock.calls.length).toBeGreaterThan(2))
-   await acknowledgeOriginalReceipt()
+   await acknowledgeOriginalReceipt(()=>refresh.trigger('click'),savePending)
   }finally{saveState.mockRestore()}
   if(savePending){
    expect(queries).toHaveBeenCalledTimes(3)
@@ -281,11 +315,8 @@ it.each([false,true])('loads the actual authoring page and original receipt (pen
   if(!refreshReceipt)throw Error('TEST_REFRESH_RECEIPT_BUTTON_REQUIRED')
   // 发出查询时上次动作尚未消费回执，等同一入口恢复后再独立重查。
   await vi.waitFor(()=>expect(refreshReceipt.attributes('disabled')).toBeUndefined())
-  await refreshReceipt.trigger('click')
-  await vi.waitFor(()=>{
-   expect(queries).toHaveBeenCalledTimes(4)
-  })
-  await acknowledgeOriginalReceipt()
+  await acknowledgeOriginalReceipt(()=>refreshReceipt.trigger('click'),savePending)
+  expect(queries).toHaveBeenCalledTimes(4)
   expect(queries.mock.calls.at(-1)?.[1].context).toMatchObject({projectId:'P',draftId:'D',authorId:'U',requestKey:'Q',requestDigest})
   expect(save).not.toHaveBeenCalled()
   expect(button('取消本次草稿编辑')).toBeDefined()

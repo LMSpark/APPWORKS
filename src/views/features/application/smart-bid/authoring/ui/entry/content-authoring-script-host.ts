@@ -46,6 +46,12 @@ type DraftCandidateInput=Readonly<{
 /** 已发布正文页按命令名、输入和取消信号调用当前宿主的入口。 */
 type PublishedContentAuthoringInvoke=(name:string,input:unknown,signal:AbortSignal)=>Promise<unknown>
 
+/** 单值标识必须原样交给正式查询，重复参数不能合并成另一个版本或请求键。 */
+function readCommandIdentity(value:unknown):string{
+ if(!identity(value))throw Error('CONTENT_PAGE_COMMAND_INPUT_REQUIRED')
+ return value
+}
+
 function readDeclaredAddedNodeIds(value:unknown):readonly string[]|undefined{
  if(value===undefined)return undefined
  const ids=Array.isArray(value)?value:[value]
@@ -106,17 +112,17 @@ export function createPublishedContentAuthoringHost(runtime:PageRuntime,target:C
    if(name==='content.authoring.readObligations'&&Object.keys(input).length===0)
     return session.readVolumePlanningObligations()
    if(name==='content.authoring.readOriginalForm')
-    return session.readOriginalForm({templateRef:String(input['templateRef']),templateVersion:String(input['templateVersion'])})
+    return session.readOriginalForm({templateRef:readCommandIdentity(input['templateRef']),templateVersion:readCommandIdentity(input['templateVersion'])})
    if(name==='content.authoring.compareOriginalForms')
-    return session.compareOriginalForms({templateRef:String(input['templateRef']),previousVersion:String(input['previousVersion']),currentVersion:String(input['currentVersion'])})
+    return session.compareOriginalForms({templateRef:readCommandIdentity(input['templateRef']),previousVersion:readCommandIdentity(input['previousVersion']),currentVersion:readCommandIdentity(input['currentVersion'])})
    if(name==='content.authoring.readOriginalAdoption'&&Object.keys(input).length===4)
     return session.readOriginalAdoption({
-     candidateRevisionId:String(input['candidateRevisionId']),requestKey:String(input['requestKey']),
-     requestDigest:String(input['requestDigest']),previewRef:String(input['previewRef'])})
+     candidateRevisionId:readCommandIdentity(input['candidateRevisionId']),requestKey:readCommandIdentity(input['requestKey']),
+     requestDigest:readCommandIdentity(input['requestDigest']),previewRef:readCommandIdentity(input['previewRef'])})
    if(name==='content.authoring.readOriginalSave'&&Object.keys(input).length===4)
     return session.readOriginalSave({
-     requestKey:String(input['requestKey']),requestDigest:String(input['requestDigest']),
-     contentDigest:String(input['contentDigest']),expectedDraftVersion:input['expectedDraftVersion']===null?null:String(input['expectedDraftVersion'])})
+     requestKey:readCommandIdentity(input['requestKey']),requestDigest:readCommandIdentity(input['requestDigest']),
+     contentDigest:readCommandIdentity(input['contentDigest']),expectedDraftVersion:input['expectedDraftVersion']===null?null:readCommandIdentity(input['expectedDraftVersion'])})
    if(name==='content.authoring.readCurrentHead'&&Object.keys(input).length===0)
     return session.readCurrentHead()
    if(name==='content.authoring.previewCandidate'&&isRecord(input['options'])){
@@ -125,15 +131,15 @@ export function createPublishedContentAuthoringHost(runtime:PageRuntime,target:C
     const originalFormTemplate=readCandidateOriginalForm(options['originalFormTemplate'])
     const preview:CandidatePreviewInput={declaredAddedNodeIds,...(originalFormTemplate?{originalFormTemplate}:{})}
     return session.previewCandidate({
-     candidateRevisionId:String(input['candidateRevisionId']),
-     expectedHead:input['expectedHead']===undefined||input['expectedHead']===null?null:String(input['expectedHead']),
+     candidateRevisionId:readCommandIdentity(input['candidateRevisionId']),
+     expectedHead:input['expectedHead']===undefined||input['expectedHead']===null?null:readCommandIdentity(input['expectedHead']),
     },preview)
    }
    if(name==='content.authoring.prepareCandidate'){
     const declared=readDeclaredAddedNodeIds(input['declaredAddedNodeIds'])
-    const request:DraftCandidateInput={requestKey:String(input['requestKey']),
+    const request:DraftCandidateInput={requestKey:readCommandIdentity(input['requestKey']),
      ...(input['targetScope']===undefined?{}:{targetScope:input['targetScope']}),
-     ...(input['firstBatchId']===undefined?{}:{firstBatchId:String(input['firstBatchId'])}),
+     ...(input['firstBatchId']===undefined?{}:{firstBatchId:readCommandIdentity(input['firstBatchId'])}),
      ...(typeof input['targetScopeIndex']==='number'?{targetScopeIndex:input['targetScopeIndex']}:{ }),
      ...(declared?{declaredAddedNodeIds:declared}:{})}
     return session.prepareDraftCandidate(request)

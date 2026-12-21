@@ -68,19 +68,20 @@ it('uses the original DataView and gates its standard form and cancel button on 
  expect(cancel?.props).not.toHaveProperty('action')
 })
 
-it('dispatches the original-save lookup through the standard host-command action',async()=>{
+it.each(['V1',null])('dispatches original-save lookup with expected version %s',async expectedDraftVersion=>{
+ const router=createRouter({history:createMemoryHistory(),routes:[]})
  const assertCurrent=vi.fn(),showAlert=vi.fn(async()=>{})
  const invokeHostCommand=vi.fn(async()=>({state:'SAVED',draftVersion:'V2',assertCurrent}))
  const query={
   saveRequestKey:'Q',saveRequestDigest:'a'.repeat(64),saveContentDigest:'b'.repeat(64),
-  saveExpectedDraftVersion:'V1',
+  ...(expectedDraftVersion===null?{}:{saveExpectedDraftVersion:expectedDraftVersion}),
  }
  await executeActionDescriptor(descriptor('重查原保存结果'),context({
-  invokeHostCommand,getRouteQuery:()=>query,getPageService:()=>({showAlert}) as never,
+  invokeHostCommand,getRouteQuery:()=>query,getPageService:()=>({...buildPageService(router),showAlert}),
  }))
  expect(invokeHostCommand).toHaveBeenCalledExactlyOnceWith('content.authoring.readOriginalSave',{
   requestKey:'Q',requestDigest:query.saveRequestDigest,contentDigest:query.saveContentDigest,
-  expectedDraftVersion:'V1',
+  expectedDraftVersion,
  })
  expect(assertCurrent).toHaveBeenCalledTimes(3)
  expect(assertCurrent.mock.invocationCallOrder[1]).toBeLessThan(showAlert.mock.invocationCallOrder[0]!)
@@ -94,7 +95,7 @@ vi.mock('@/platform-adapters/lowcode-http',()=>({lowcodeApi:{
  readRequestScope:()=>({token:auth.token,headers:{'X-AppId':auth.applicationId}}),
 }}))
 
-it.each(['ordinary','single-addition','mapped-three-versions','partial-form','stale-session'] as const)(
+it.each(['ordinary','single-addition','multiple-additions','mapped-three-versions','repeated-head','partial-form','stale-session'] as const)(
  'previews Page11 candidate through the configured button: %s',async variant=>{
   const scenarioId='D3BBA1F0780056C837AC35E9825CAD5A'
   const threeVersions=variant==='mapped-three-versions'
@@ -119,6 +120,8 @@ it.each(['ordinary','single-addition','mapped-three-versions','partial-form','st
   tool.hydrateFileText('script.js',script);tool.hydrateFileText('style.css',style);tool.markLoaded()
   const query={scenarioId,projectId,draftId:'WD',candidateRevisionId:'C',
    ...(variant==='single-addition'?{candidateAddedNodeId:'H'}:{}),
+   ...(variant==='multiple-additions'?{candidateAddedNodeId:['C','H']}:{}),
+   ...(variant==='repeated-head'?{candidateExpectedHead:['V2','V3']}:{}),
    ...(variant==='partial-form'?{formTemplateRef:'T'}:{}),
    ...(hasForm?{candidateFormDocumentId:'D',formTemplateRef:'T',formTemplateVersion:'1'}:{}),
    ...(threeVersions?{candidateExpectedHead:'V2'}:{}),
@@ -145,6 +148,10 @@ it.each(['ordinary','single-addition','mapped-three-versions','partial-form','st
     await execute()
     expect(messages).toEqual([expect.stringContaining('CONTENT_AUTHORING_STALE')])
     expect(f.query).not.toHaveBeenCalled()
+   }else if(variant==='repeated-head'){
+    await execute()
+    expect(messages).toEqual([expect.stringContaining('CONTENT_PAGE_COMMAND_INPUT_REQUIRED')])
+    expect(f.query.mock.calls.some(([view])=>view.viewId==='selectedCandidate')).toBe(false)
    }else if(variant==='partial-form'){
     await execute()
     expect(messages).toEqual([expect.stringContaining('BID_ORIGINAL_FORM_SCOPE')])
@@ -164,7 +171,7 @@ it.each(['ordinary','single-addition','mapped-three-versions','partial-form','st
     }else{
      expect(result).toMatchObject({addedNodeIds:['C','D','H']})
      expect(f.query.mock.calls.some(([view])=>view.viewId==='originalFormMapping')).toBe(hasForm)
-     const undeclared=variant==='single-addition'?['C','D']:['C','D','H']
+     const undeclared=variant==='multiple-additions'?['D']:variant==='single-addition'?['C','D']:['C','D','H']
      expect(result).toMatchObject({violations:undeclared.map(ownerId=>
       expect.objectContaining({code:'UNDECLARED_ADDITION',ownerId}))})
     }

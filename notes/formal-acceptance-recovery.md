@@ -107,7 +107,7 @@ F-2 的 AT-14 若原审批已确认但成功回调失败，保留原回执，获
 在主仓根目录运行。示例为本次留存包，正式对照须换成发布方确认过的产品提交和相应目录。模板命令只向标准输出打印 JSON。首次核对材料或切换源码版本后先运行 `pnpm run build:packages`，使 `--observations` 使用本版 JSON 文档包。模板与构建指纹核对无需该包。
 
 ```powershell
-$revision = 'd7925c2686f6f61b5ad9aba776fc38a21ab40133'
+$revision = '0a116dc48f8aa8352356eb01c2271a863aa4b5cc'
 node tools/verify-appworks-delivery.mjs .\dist $revision
 node tools/verify-appworks-delivery.mjs .\dist $revision --full
 node tools/verify-appworks-delivery.mjs .\dist $revision --self-test

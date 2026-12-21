@@ -4,7 +4,7 @@
  * 边界：不创建运行实例、不查询/保存、不持有业务草稿或全局命令表。
  * AI用途：区分正文编辑、候选预演和原保存回查，使用同次调用的输入和草稿。
  */
-import {ContentAuthoringHost,type ContentAuthoringBinding,type ContentAuthoringTarget} from '../../model/content-authoring-host'
+import {ContentAuthoringHost,type ContentAuthoringBinding,type ContentAuthoringTarget,type ContentReceiptScope} from '../../model/content-authoring-host'
 import {ContentAuthoringCommands} from './content-authoring-commands'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
@@ -73,10 +73,25 @@ function isUncachedContentRead(view:NonNullable<ReturnType<PageRuntime['resolveV
  return cacheType===undefined||cacheType==='none'
 }
 
+/** 发布页的会话证明、原回执视图与打开页面时携带的原请求。 */
+type PublishedAuthoringOptions=Readonly<{
+ /** 切换应用、企业或作者后不得沿用上一实例。 */
+ assertSession:()=>void
+ /** 正式场景登记的独立原保存视图。 */
+ receiptDataViewKey?:string
+ /** 本次路由可完整定位的原请求，仅用于限制无草稿时的回查。 */
+ originalSave?:SaveReadInput
+}>
+/** 有本人可读原行才会连接编制命令，否则仅保留原次查询的有效范围。 */
+type PublishedAuthoringConnection=ReturnType<typeof createContentAuthoringScriptHost>|ContentReceiptScope
+
 /** 实例池创建宿主后，仅在三文件脚本连接时装配原视图。并行连接共享本次装载。 */
 export function createPublishedContentAuthoringHost(runtime:PageRuntime,target:ContentAuthoringTarget,
- {assertSession,receiptDataViewKey}:Readonly<{assertSession:()=>void;receiptDataViewKey?:string}>){
- let active:Readonly<{generation:number;connection:Promise<ReturnType<typeof createContentAuthoringScriptHost>>}>|undefined
+ {assertSession,receiptDataViewKey,originalSave}:PublishedAuthoringOptions){
+ let active:Readonly<{generation:number;connection:Promise<PublishedAuthoringConnection>}>|undefined
+ let receiptGeneration:number|undefined
+ const supportsCommand=(name:string)=>receiptGeneration!==runtime.generation||
+  name==='content.authoring.connect'||name==='content.authoring.readOriginalSave'
  const assertCurrent=()=>{
   assertSession()
   if(runtime.destroyed)throw Error('CONTENT_PAGE_RENDER_STALE')
@@ -94,9 +109,14 @@ export function createPublishedContentAuthoringHost(runtime:PageRuntime,target:C
    if(name==='content.authoring.connect'&&input!==undefined)throw Error('CONTENT_PAGE_COMMAND_UNKNOWN')
    if(active?.generation!==generation){
     const owner=new ContentAuthoringHost(runtime)
-    const connection=owner.open(target).then(binding=>{
+    const opening=originalSave&&receiptDataViewKey?owner.open(target,undefined,'original-save'):owner.open(target)
+    const connection=opening.then(binding=>{
      assertCurrent()
      binding.assertCurrent()
+     if(!('dataViewKey' in binding)){
+      receiptGeneration=generation
+      return binding
+     }
      return createContentAuthoringScriptHost(binding,new ContentAuthoringCommands(binding),receiptDataViewKey)
     }).catch((cause:unknown)=>{
      if(active?.connection===connection)active=undefined
@@ -106,9 +126,31 @@ export function createPublishedContentAuthoringHost(runtime:PageRuntime,target:C
    }
    const host=await active.connection
    assertRender()
-   const session=host.invoke('content.authoring.connect',undefined,signal)
+   host.assertCurrent()
+   const session='invoke' in host?host.invoke('content.authoring.connect',undefined,signal):undefined
    if(name==='content.authoring.connect')return session
    if(!isRecord(input))throw Error('CONTENT_PAGE_COMMAND_INPUT_REQUIRED')
+   if(name==='content.authoring.readOriginalSave'&&Object.keys(input).length===4){
+    const request={
+     requestKey:readCommandIdentity(input['requestKey']),requestDigest:readCommandIdentity(input['requestDigest']),
+     contentDigest:readCommandIdentity(input['contentDigest']),
+     expectedDraftVersion:input['expectedDraftVersion']===null?null:readCommandIdentity(input['expectedDraftVersion']),
+    }
+    if(session){
+     const result=await session.readOriginalSave(request)
+     // 标准动作只核顶层证明。附带当前稿对照时还须重核该对照，原回执依旧可以单独核验。
+     return result.comparison?Object.freeze({...result,assertCurrent:result.comparison.assertCurrent}):result
+    }
+    if('invoke' in host||!receiptDataViewKey||
+     request.requestKey!==originalSave?.requestKey||request.requestDigest!==originalSave.requestDigest||
+     request.contentDigest!==originalSave.contentDigest||request.expectedDraftVersion!==originalSave.expectedDraftVersion)
+     throw Error('CONTENT_DRAFT_SAVE_RECEIPT_SCOPE')
+    return readRegisteredOriginalContentDraftSave({...host,receiptDataViewKey,assertCurrent:()=>{
+     assertRender()
+     host.assertCurrent()
+    }},request)
+   }
+   if(!session)throw Error('CONTENT_PAGE_COMMAND_UNKNOWN')
    if(name==='content.authoring.readObligations'&&Object.keys(input).length===0)
     return session.readVolumePlanningObligations()
    if(name==='content.authoring.readOriginalForm')
@@ -119,10 +161,6 @@ export function createPublishedContentAuthoringHost(runtime:PageRuntime,target:C
     return session.readOriginalAdoption({
      candidateRevisionId:readCommandIdentity(input['candidateRevisionId']),requestKey:readCommandIdentity(input['requestKey']),
      requestDigest:readCommandIdentity(input['requestDigest']),previewRef:readCommandIdentity(input['previewRef'])})
-   if(name==='content.authoring.readOriginalSave'&&Object.keys(input).length===4)
-    return session.readOriginalSave({
-     requestKey:readCommandIdentity(input['requestKey']),requestDigest:readCommandIdentity(input['requestDigest']),
-     contentDigest:readCommandIdentity(input['contentDigest']),expectedDraftVersion:input['expectedDraftVersion']===null?null:readCommandIdentity(input['expectedDraftVersion'])})
    if(name==='content.authoring.readCurrentHead'&&Object.keys(input).length===0)
     return session.readCurrentHead()
    if(name==='content.authoring.previewCandidate'&&isRecord(input['options'])){
@@ -146,7 +184,7 @@ export function createPublishedContentAuthoringHost(runtime:PageRuntime,target:C
    }
    throw Error('CONTENT_PAGE_COMMAND_UNKNOWN')
  }
- return {runtime,assertCurrent,invoke}
+ return {runtime,assertCurrent,supportsCommand,invoke}
 }
 /** 脚本句柄只有业务能力和选择代次，没有业务数据副本。 */
 export type ContentAuthoringScriptSession=Readonly<{

@@ -47,7 +47,7 @@ function fixture(scoped=true,hiddenProject:boolean|(()=>boolean)=false,draftKey=
   ContentProject:{modelBinding:{modelId:'PM',modelName:'ContentProject'},columns:[{name:'projectId',type:'string',isPrimaryKey:true}],
    views:{default:{},selectedProject:{...(scoped?{scopeFilter:projectScope}:{}),commitMode:'staged'}}},
   WorkingDraft:{modelBinding:{modelId:'DM',modelName:'WorkingDraft'},columns:[
-   {name:draftKey,type:'string',isPrimaryKey:true},{name:'projectId',type:'string'},{name:'userId',type:'string'},{name:'draft',type:'object'}],
+   {name:draftKey,type:'string',isPrimaryKey:true},{name:'projectId',type:'string'},{name:'userId',type:'string'},{name:'draft',type:'object'},{name:'draftVersion',type:'string'}],
    views:{default:{},personalDraft:{...(scoped?{scopeFilter:draftScope}:{}),commitMode:'staged'}}},
   ContentAdoption:{modelBinding:{modelId:'AM',modelName:'ContentAdoption'},
    columns:['id','projectId','candidateRevisionId','requestKey','requestDigest','previewRef','mergeRevisionId','commitCheckRef']
@@ -59,22 +59,25 @@ function fixture(scoped=true,hiddenProject:boolean|(()=>boolean)=false,draftKey=
    views:{default:{},originalSave:{commitMode:'staged' as const,queryConfig:{autoQuery:false},scopeFilter:{logic:'and' as const,
     filters:['projectId','draftId','authorId','requestKey','requestDigest'].map(field=>({field,operator:'eq' as const,value:param(field)}))}}}}}:{}),
  }})
+ const draftResult:{emptyCount?:number;version?:string;hide?:string;fail?:boolean}={}
  const queries=vi.fn(async(view:DataView,params:QueryParams)=>{
   const model=view.dataTable!.modelBinding!.modelName
   const query=new DataSpaceQueryTable({scenarioId,metaName:model})
-  const rows=model==='SaveReceipt'&&receipt?[receipt]:model==='ContentProject'?[{projectId:params.context!['projectId']}]:
+  const personal=model==='WorkingDraft'
+  if(personal&&draftResult.fail)throw Error('DRAFT_QUERY_DENIED')
+  const rows=personal&&draftResult.emptyCount!==undefined?[]:model==='SaveReceipt'&&receipt?[receipt]:model==='ContentProject'?[{projectId:params.context!['projectId']}]:
    model==='ContentAdoption'?[{id:'A',projectId:params.context!['projectId'],candidateRevisionId:'C',requestKey:'K',
     requestDigest:'DIGEST',previewRef:'PV',mergeRevisionId:'R',commitCheckRef:null}]:[
-   {[draftKey]:'D',projectId:params.context!['projectId'],userId:readDraftAuthor?readDraftAuthor(params.context!['currentUserId']):
+   {[draftKey]:'D',...(draftResult.version?{draftVersion:draftResult.version}:{}),projectId:params.context!['projectId'],userId:readDraftAuthor?readDraftAuthor(params.context!['currentUserId']):
     params.context!['currentUserId'],draft:{nodes:[],responseChanges:[]}}]
   return new DataSpaceQueryContext({identity:query.identity,scope:'original',readScope:()=> 'original',snapshot:query.applyResult({Result:{
-   primaryKeyField:model==='ContentProject'?'projectId':model==='ContentAdoption'||model==='SaveReceipt'?'id':draftKey,data:{Count:model==='ContentProject'?projectCount:rows.length,Items:rows.map(row=>({...row,
-    lingma_sys_params:{r:[],e:['draft'],h:model==='ContentProject'&&(typeof hiddenProject==='function'?hiddenProject():hiddenProject)?['projectId']:[],m:[],d:false}}))}}})})
+   primaryKeyField:model==='ContentProject'?'projectId':model==='ContentAdoption'||model==='SaveReceipt'?'id':draftKey,data:{Count:model==='ContentProject'?projectCount:personal?draftResult.emptyCount??rows.length:rows.length,Items:rows.map(row=>({...row,
+    lingma_sys_params:{r:[],e:['draft'],h:model==='ContentProject'&&(typeof hiddenProject==='function'?hiddenProject():hiddenProject)?['projectId']:personal&&draftResult.hide?[draftResult.hide]:[],m:[],d:false}}))}}})})
  })
  const save=vi.fn(async()=>{throw Error('UNEXPECTED_REMOTE_WRITE')})
  for(const table of Object.values(ds.tables))for(const view of Object.values(table.views))view.bindQueryExecutor({executeQuery:queries,save})
  load.mockResolvedValueOnce(ds)
- return {ds,queries,save}
+ return {ds,queries,save,draftResult}
 }
 it('loads the original views with fixed project and trusted session-author inputs',async()=>{
  const f=fixture(),host=new ContentAuthoringHost(),binding=await host.open(target)
@@ -224,7 +227,100 @@ it('拒绝把编制命令的多值标识合并成单值，原回执与请求不�
  }finally{runtime.dispose()}
 })
 
-async function acknowledgeOriginalReceipt(click:()=>Promise<unknown>,savePending:boolean){
+it.each(['missing-request','invalid-digest','partial','failed','hidden-author-draft','hidden-project','filtered',
+ 'row-appeared','switch-user','switch-enterprise','release','original-only'])('无草稿回查只接受同一次完整读取 %s',async phase=>{
+ const applicationId='D8490EC99436A8B9AFDE205BE3153802',scenarioId='D3BBA1F0780056C837AC35E9825CAD5A'
+ const pageId='smart-bid-authoring-page11',nodeId='authoring'
+ auth.appId=applicationId
+ const request={requestKey:'Q',requestDigest:'a'.repeat(64),contentDigest:'b'.repeat(64),expectedDraftVersion:null}
+ const receipt={...request,id:'RC',projectId:'P',draftId:'D',authorId:'U',state:'NOT_SAVED',terminalRef:'STOP'}
+ const f=fixture(true,phase==='hidden-project','draftId',scenarioId,1,undefined,receipt)
+ const draft=f.ds.getView('WorkingDraft','personalDraft')!
+ if(phase==='hidden-author-draft')f.draftResult.hide='draft'
+ else f.draftResult.emptyCount=phase==='partial'?1:0
+ if(phase==='failed')f.draftResult.fail=true
+ if(phase==='filtered')draft.filterExpression={field:'draftVersion',operator:'eq',value:'OTHER'}
+ const call=preparePublishedContentAuthoringCall({path:`/apps/${applicationId}/__page/${nodeId}`,
+  meta:{type:'config-page',nodeId,pageId,blueprintScenarioId:scenarioId,tool:{pageId,projectId:applicationId}},
+  query:{scenarioId,projectId:'P',draftId:'D',saveRequestKey:'Q',saveContentDigest:request.contentDigest,
+   ...(phase==='missing-request'?{}:{saveRequestDigest:phase==='invalid-digest'?'bad':request.requestDigest})}})
+ if(!call)throw Error('TEST_PUBLISHED_AUTHORING_CALL_REQUIRED')
+ const runtime=new PageRuntime({pageId,scenarioIds:[scenarioId],scenarioInputs:call.scenarioInputs,loadScenario:async()=>f.ds})
+ try{
+  await runtime.load()
+  const host=call.createHost(runtime),signal=new AbortController().signal
+  const connect=host.invoke('content.authoring.connect',undefined,signal)
+  if(['row-appeared','switch-user','switch-enterprise','release','original-only'].includes(phase)){
+   await expect(connect).resolves.toBeUndefined()
+   expect(host.supportsCommand('content.authoring.readOriginalSave')).toBe(true)
+   expect(host.supportsCommand('content.authoring.previewCandidate')).toBe(false)
+   await expect(host.invoke('content.authoring.readObligations',{},signal)).rejects.toThrow('CONTENT_PAGE_COMMAND_UNKNOWN')
+   const read=(input:unknown)=>host.invoke('content.authoring.readOriginalSave',input,signal)
+   for(const change of [{requestKey:'OTHER'},{requestDigest:'c'.repeat(64)},{contentDigest:'c'.repeat(64)},{expectedDraftVersion:'V1'}])
+    await expect(read({...request,...change})).rejects.toThrow('CONTENT_DRAFT_SAVE_RECEIPT_SCOPE')
+   expect(f.queries).toHaveBeenCalledTimes(2)
+   const result=await read(request)
+   expect(result).toMatchObject({state:'NOT_SAVED',terminalRef:'STOP'})
+   if(!result||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+    throw Error('TEST_RECEIPT_CHECK_REQUIRED')
+   result.assertCurrent()
+   if(phase==='original-only')return
+   if(phase==='row-appeared'){
+    delete f.draftResult.emptyCount
+    await draft.refresh()
+   }
+   if(phase==='switch-user')auth.userId='OTHER'
+   if(phase==='switch-enterprise')auth.enterpriseId='B'
+   if(phase==='release')runtime.dispose()
+   expect(result.assertCurrent).toThrow()
+   await expect(read(request)).rejects.toThrow()
+   expect(f.queries.mock.calls.filter(([view])=>view.viewId==='originalSave')).toHaveLength(1)
+  }else{
+   await expect(connect).rejects.toThrow(phase==='failed'?'DRAFT_QUERY_DENIED':'CONTENT_AUTHORING_TARGET_UNAVAILABLE')
+   expect(f.queries.mock.calls.some(([view])=>view.viewId==='originalSave')).toBe(false)
+  }
+ }finally{
+  expect(f.save).not.toHaveBeenCalled()
+  if(!runtime.destroyed)runtime.dispose()
+ }
+})
+
+it('同时展示原保存和当前稿对照时，新增本地编辑使合并结果失效，独立原回执仍能核对',async()=>{
+ const contentDigest=await hashCanonicalSnapshotText(canonicalSnapshotValue({nodes:[],responseChanges:[]}))
+ const input={requestKey:'Q',requestDigest:'a'.repeat(64),contentDigest,expectedDraftVersion:null}
+ const receipt={...input,id:'RC',projectId:'P',draftId:'D',authorId:'U',state:'SAVED',draftVersion:'V2',receiptRef:'RC'}
+ const f=fixture(true,false,'draftId','SPACE',1,undefined,receipt)
+ f.draftResult.version='V2'
+ const session=captureContentAuthoringSession(target)
+ const runtime=new PageRuntime({pageId:target.pageId,scenarioIds:[target.scenarioId],
+  scenarioInputs:session.scenarioInputs,loadScenario:async()=>f.ds})
+ try{
+  await runtime.load()
+  const host=createPublishedContentAuthoringHost(runtime,target,{
+   assertSession:session.assertCurrent,receiptDataViewKey:'SPACE@SaveReceipt@originalSave',
+  })
+  const signal=new AbortController().signal
+  const editor=await host.invoke('content.authoring.connect',undefined,signal)
+  if(!isAuthoringSession(editor))throw Error('TEST_AUTHORING_SESSION_REQUIRED')
+  const read=()=>host.invoke('content.authoring.readOriginalSave',input,signal)
+  const combined=await read()
+  expect(combined).toMatchObject({state:'SAVED',comparison:{localChanges:false,currentState:'MATCHED'}})
+  if(!combined||typeof combined!=='object'||!('assertCurrent' in combined)||typeof combined.assertCurrent!=='function')
+   throw Error('TEST_RECEIPT_CHECK_REQUIRED')
+  combined.assertCurrent()
+  const draft=f.ds.getView('WorkingDraft','personalDraft')!
+  draft.updateEditingValue('D','draft',{nodes:[],responseChanges:[{note:'local'}]})
+  expect(combined.assertCurrent).toThrow('CONTENT_DRAFT_SAVE_COMPARISON_UNAVAILABLE')
+  await expect(read()).resolves.toMatchObject({state:'SAVED',comparison:{localChanges:true,currentState:'MATCHED'}})
+  const original=await editor.readOriginalSave(input)
+  draft.discardEditingRows()
+  expect(original.assertCurrent).not.toThrow()
+  expect(original.comparison?.assertCurrent).toThrow('CONTENT_DRAFT_SAVE_COMPARISON_UNAVAILABLE')
+  expect(f.save).not.toHaveBeenCalled()
+ }finally{runtime.dispose()}
+})
+
+async function acknowledgeOriginalReceipt(click:()=>Promise<unknown>,state:string){
  const boxes=()=>Array.from(document.querySelectorAll<HTMLElement>('.el-message-box'))
  const previous=new Set(boxes())
  await click()
@@ -232,17 +328,22 @@ async function acknowledgeOriginalReceipt(click:()=>Promise<unknown>,savePending
   const box=boxes().find(item=>!previous.has(item)&&item.textContent?.includes('原保存结果'))
   const confirm=box?.querySelector<HTMLButtonElement>('.el-message-box__btns button')
   if(!confirm)throw Error('未显示原保存结果')
-  expect(box?.textContent).toContain(savePending?'"state":"UNKNOWN"':'"state":"SAVED"')
-  if(!savePending)expect(box?.textContent).toContain('"receiptRef":"RC"')
+  expect(box?.textContent).toContain(`"state":"${state}"`)
+  if(state==='SAVED')expect(box?.textContent).toContain('"receiptRef":"RC"')
+  if(state==='NOT_SAVED')expect(box?.textContent).toContain('"terminalRef":"STOP"')
+  expect(box?.textContent).not.toContain('"comparison":')
   confirm.click()
  })
  await flushPromises()
 }
 
 it.each([
- {savePending:false,expectedDraftVersion:'V1'},{savePending:true,expectedDraftVersion:'V1'},
- {savePending:false,expectedDraftVersion:null},{savePending:true,expectedDraftVersion:null},
-])('loads page 11 receipt (pending $savePending, prior version $expectedDraftVersion)',async({savePending,expectedDraftVersion})=>{
+ {mode:'edit',expectedDraftVersion:'V1',state:'SAVED'},{mode:'pending',expectedDraftVersion:'V1',state:'UNKNOWN'},
+ {mode:'edit',expectedDraftVersion:null,state:'SAVED'},{mode:'pending',expectedDraftVersion:null,state:'UNKNOWN'},
+ {mode:'empty',expectedDraftVersion:null,state:'NOT_SAVED'},{mode:'empty',expectedDraftVersion:null,state:'UNKNOWN'},
+ {mode:'empty',expectedDraftVersion:'V1',state:'SAVED'},
+])('loads page 11 receipt ($mode, prior version $expectedDraftVersion, $state)',async({mode,expectedDraftVersion,state})=>{
+ const savePending=mode==='pending'
  registerAllRenderers()
  const stubs={...originalStubs}
  for(const key of ['SparkComponentRenderer','spark-component-renderer','el-table','el-table-column'])delete stubs[key]
@@ -251,8 +352,9 @@ it.each([
  auth.appId=applicationId
  const requestDigest='a'.repeat(64),contentDigest=await hashCanonicalSnapshotText(canonicalSnapshotValue({nodes:[],responseChanges:[]}))
  const receipt={id:'RECEIPT',projectId:'P',draftId:'D',authorId:'U',requestKey:'Q',requestDigest,contentDigest,
-  expectedDraftVersion,state:savePending?'UNKNOWN':'SAVED',draftVersion:'V2',receiptRef:'RC'}
- const {ds,queries,save}=fixture(true,false,'id',scenarioId,1,undefined,receipt)
+  expectedDraftVersion,state,draftVersion:'V2',receiptRef:'RC',terminalRef:'STOP'}
+ const {ds,queries,save,draftResult}=fixture(true,false,'id',scenarioId,1,undefined,receipt)
+ if(mode==='empty')draftResult.emptyCount=0
  const entry={nodeId:'fixture-navigation',pageId:'fixture-tool',receiptDataViewKey:`${scenarioId}@SaveReceipt@originalSave`}
  const tool={pageId:entry.pageId,projectId:applicationId}
  const path=`/apps/${applicationId}/__page/${entry.nodeId}`
@@ -294,7 +396,14 @@ it.each([
    await vi.waitFor(()=>expect(wrapper?.text()).toContain('重查原保存结果'),{timeout:4000})
    const refresh=wrapper.findAll('button').find(item=>item.text()==='重查原保存结果')
    if(!refresh)throw Error('TEST_REFRESH_RECEIPT_BUTTON_REQUIRED')
-   await acknowledgeOriginalReceipt(()=>refresh.trigger('click'),savePending)
+   if(mode==='empty'){
+    expect(wrapper.text()).not.toContain('取消本次草稿编辑')
+    expect(wrapper.text()).not.toContain('当前个人草稿')
+    const plan=wrapper.findAll('button').find(item=>item.text()==='查看分册策划依据')
+    expect(plan?.attributes('disabled')).toBeDefined()
+    expect(refresh.attributes('disabled')).toBeUndefined()
+   }
+   await acknowledgeOriginalReceipt(()=>refresh.trigger('click'),state)
   }finally{saveState.mockRestore()}
   if(savePending){
    expect(queries).toHaveBeenCalledTimes(3)
@@ -303,7 +412,7 @@ it.each([
    return
   }
   expect(wrapper.text()).toContain('标书正文编制')
-  expect(wrapper.text()).toContain('取消本次草稿编辑')
+  if(mode==='edit')expect(wrapper.text()).toContain('取消本次草稿编辑')
   expect(runtime.getDataSet(scenarioId)).toBe(ds)
   expect(pool.getPageRuntime(route)).toBe(runtime)
   expect(readPageFiles).toHaveBeenCalledOnce()
@@ -315,11 +424,11 @@ it.each([
   if(!refreshReceipt)throw Error('TEST_REFRESH_RECEIPT_BUTTON_REQUIRED')
   // 发出查询时上次动作尚未消费回执，等同一入口恢复后再独立重查。
   await vi.waitFor(()=>expect(refreshReceipt.attributes('disabled')).toBeUndefined())
-  await acknowledgeOriginalReceipt(()=>refreshReceipt.trigger('click'),savePending)
+  await acknowledgeOriginalReceipt(()=>refreshReceipt.trigger('click'),state)
   expect(queries).toHaveBeenCalledTimes(4)
   expect(queries.mock.calls.at(-1)?.[1].context).toMatchObject({projectId:'P',draftId:'D',authorId:'U',requestKey:'Q',requestDigest})
   expect(save).not.toHaveBeenCalled()
-  expect(button('取消本次草稿编辑')).toBeDefined()
+  expect(Boolean(button('取消本次草稿编辑'))).toBe(mode==='edit')
   pool.closePageRuntime(runtime.instanceId)
   expect(runtime.destroyed).toBe(true)
  }finally{

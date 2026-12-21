@@ -47,6 +47,11 @@ export type SavedContentDraftComparison=Readonly<{
  assertCurrent:()=>void
 }>
 
+/** 冷开与原保存查询使用同一摘要格式。通过格式校验不证明原请求已办理。 */
+export function isContentSaveDigest(value:unknown):value is string{
+ return typeof value==='string'&&/^[a-f0-9]{64}$/u.test(value)
+}
+
 /** 不依赖旧页面绑定；冷重开时用本次查询权读取原回执。 */
 export async function readOriginalContentDraftSave(input:Request,source:Readonly<{
  lookup:(request:Request)=>Promise<Receipt|undefined>;assertCurrent:()=>void
@@ -55,7 +60,7 @@ export async function readOriginalContentDraftSave(input:Request,source:Readonly
  const {projectId,draftId,authorId,requestKey,requestDigest,expectedDraftVersion,contentDigest}=input
  const error='CONTENT_DRAFT_SAVE_RECEIPT_SCOPE'
  if(![projectId,draftId,authorId,requestKey].every(identity)||expectedDraftVersion!==null&&!identity(expectedDraftVersion)||
-  ![requestDigest,contentDigest].every(value=>typeof value==='string'&&/^[a-f0-9]{64}$/u.test(value)))throw Error(error)
+  ![requestDigest,contentDigest].every(isContentSaveDigest))throw Error(error)
  const request=Object.freeze({projectId,draftId,authorId,requestKey,requestDigest,expectedDraftVersion,contentDigest})
  const receipt=await source.lookup(request)
  const fields=['projectId','draftId','authorId','requestKey','requestDigest','expectedDraftVersion','contentDigest'] as const

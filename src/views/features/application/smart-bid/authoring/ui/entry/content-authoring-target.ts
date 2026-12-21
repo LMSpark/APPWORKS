@@ -12,6 +12,8 @@ import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {createPublishedContentAuthoringHost} from './content-authoring-script-host'
 import {bindPublishedPageRuntime,matchesPublishedPageBinding} from './publication/published-page-binding'
 import {identity} from '@/views/features/application/smart-bid/domain/identity-shared'
+import {isContentSaveDigest} from '@/views/features/application/smart-bid/domain/content/draft/content-draft-save-recovery'
+import {snapshotReferenceIdentity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 
 const applicationId='D8490EC99436A8B9AFDE205BE3153802',scenarioId='D3BBA1F0780056C837AC35E9825CAD5A'
 const publishedAuthoringToolId='smart-bid-authoring-page11'
@@ -37,12 +39,22 @@ export type ContentAuthoringPublishedEntry = Readonly<{
     receiptDataViewKey?:string
   }>
 
+/** 查全零行的页面只能续查打开它的原请求。实际原回执仍由命名视图逐项核验。 */
+function originalSaveRequest(query:ContentAuthoringRoute['query']){
+ const requestKey=query['saveRequestKey'],requestDigest=query['saveRequestDigest'],contentDigest=query['saveContentDigest']
+ const expectedDraftVersion=query['saveExpectedDraftVersion']??null
+ if(!snapshotReferenceIdentity(requestKey)||!isContentSaveDigest(requestDigest)||!isContentSaveDigest(contentDigest)
+  ||expectedDraftVersion!==null&&!snapshotReferenceIdentity(expectedDraftVersion))return undefined
+ return Object.freeze({requestKey,requestDigest,contentDigest,expectedDraftVersion})
+}
+
 /** Prepare the published route with the session inputs expected by the runtime pool. */
 export function preparePublishedContentAuthoringCall(route:ContentAuthoringRoute, entry?:ContentAuthoringPublishedEntry) {
  if(entry===undefined&&route.query['draftId']===undefined)return undefined
  const target = resolvePublishedContentAuthoringTarget(route, entry)
  if(!target)return undefined
  const session=captureContentAuthoringSession(target)
+ const originalSave=originalSaveRequest(route.query)
  const receiptDataViewKey=entry?.receiptDataViewKey??originalSaveReceiptDataViewKey
  const nodeId=route.meta['nodeId']
  if(!identity(nodeId))throw Error('CONTENT_AUTHORING_PUBLICATION_IDENTITY_CONFLICT')
@@ -51,7 +63,7 @@ export function preparePublishedContentAuthoringCall(route:ContentAuthoringRoute
   session,runtimeConflictError:'CONTENT_AUTHORING_PUBLICATION_RUNTIME_CONFLICT',
   createHost(runtime:PageRuntime){
    return createPublishedContentAuthoringHost(runtime,target,{
-    assertSession:session.assertCurrent,receiptDataViewKey,
+    assertSession:session.assertCurrent,receiptDataViewKey,...(originalSave?{originalSave}:{}),
    })
   },
  })

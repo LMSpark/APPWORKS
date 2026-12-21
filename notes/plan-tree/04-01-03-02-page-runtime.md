@@ -52,7 +52,7 @@
 
 | 环节 | 验收观察 | 交给下一环节的限制 |
 | --- | --- | --- |
-| 来源 | [配置页](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L745)复用同一已发布页面时区分节点输入，临时版本在批读前拒绝。[切到 Vue 页](../../tests/app/features/application/smart-bid/domain/content-authoring-host.test.ts#L599)销毁原数据集，独立发出两次查询，两侧零保存。 | 后者使用标书编制宿主和测试数据，仅证明切换与重新查询。 |
+| 来源 | [配置页](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L745)复用同一已发布页面时区分节点输入，临时版本在批读前拒绝。[切到 Vue 页](../../tests/app/features/application/smart-bid/domain/content-authoring-host.test.ts#L708)销毁原数据集，独立发出两次查询，两侧零保存。 | 后者使用标书编制宿主和测试数据，仅证明切换与重新查询。 |
 | 调用 | [静态原生页](../../packages/spark-app/src/tests/native-page-runtime-session.test.ts#L215)拒绝多余输入后仍零场景加载。[可选输入](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L457)不跟随同名替代视图。 | 可选区块不替换原绑定，缺项不扩大授权。 |
 | 事件 | [行事件](../../tests/ui/component/zero-code-events.test.ts#L489)按实际触发行核可读字段。[同键工单](../../tests/ui/component/host-command-result.test.ts#L90)仅原查询行交出键 42，异源行、变键及修改后的整行均零调用。 | 夹具键只能验证动作取值，不能单独作为跨企业引用。 |
 | 确认与返回 | [确认框](../../tests/runtime/page/page-dialog-navigation.test.ts#L84)拒绝未知决定。[命令返回](../../tests/ui/component/host-command-result.test.ts#L156)原列表仍有效时刷新一次，替换、迟到、失败均不刷新替代视图。 | 测试注入宿主命令。跨页输出还须核正式接收方、来源调用、允许字段、重复通知与回读状态。 |

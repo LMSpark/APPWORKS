@@ -11,6 +11,7 @@ import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {snapshotReferenceIdentity} from '../../domain/content/references/snapshot-reference-values'
+import {matchesRegistrationBindings} from '../../authority/original-registration-view'
 import {readPublishedEnterpriseOwner} from '../../authority/published-enterprise-owner'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
 import {hasCompleteSingleContentResult,readContentRevisions,type ContentRevisionSelection,type ContentRevisionReadBinding} from './content-revision-reader'
@@ -68,6 +69,18 @@ export type ContentAuthoringBinding = Readonly<{
  /** 只读原请求关联的采用行；实际原办理结果另核。 */
  readOriginalAdoption:(selection:ContentAdoptionSelection)=>ReturnType<typeof readContentAdoption>
 }>
+
+/** 本人草稿精确读全零行时只保留原办理的查询范围，不产生编辑器或草稿权限。 */
+export type ContentReceiptScope=Pick<ContentAuthoringBinding,'runtime'|'projectId'|'draftId'|'actorUserId'|'assertCurrent'>
+ & Pick<ContentAuthoringTarget,'scenarioId'>
+
+function isCompleteEmptyDraft(view:DataView,draftId:string):boolean{
+ const filter=view.filterExpression
+ return !!filter&&'field' in filter&&filter.field===view.primaryKey&&filter.operator==='eq'&&filter.value===draftId
+  &&(view.queryConfig.cacheType===undefined||view.queryConfig.cacheType==='none')
+  &&matchesRegistrationBindings(view,[['projectId','projectId'],['userId','currentUserId']])
+  &&view.isCompleteResult(0)
+}
 
 function hasRequiredEquality(filter:DataViewFilterTree,field:string,matches:(value:unknown)=>boolean):boolean {
  if('logic' in filter)return filter.logic==='and'&&filter.filters.some(child=>hasRequiredEquality(child,field,matches))
@@ -132,7 +145,10 @@ export class ContentAuthoringHost {
  get hasPending():boolean{return this.#pending || (this.borrowedRuntime??this.#session.runtime)?.isDirty===true}
 
  /** 装配正式空间，按本次项目、认证作者和正式草稿键查询；目标或认证代次变化创建新实例。 */
- async open(input:ContentAuthoringTarget,tool?:PageTool):Promise<ContentAuthoringBinding> {
+ open(input:ContentAuthoringTarget,tool?:PageTool):Promise<ContentAuthoringBinding>
+ /** 发布页带原保存定位时允许返回独立的回查范围。原生编制仍需本人原行。 */
+ open(input:ContentAuthoringTarget,tool:undefined,mode:'original-save'):Promise<ContentAuthoringBinding|ContentReceiptScope>
+ async open(input:ContentAuthoringTarget,tool?:PageTool,mode?:'original-save'):Promise<ContentAuthoringBinding|ContentReceiptScope> {
   const target=Object.freeze({...input})
   if((['applicationId','pageId','scenarioId','projectId','draftId'] as const).some(name=>{
    const value=target[name]
@@ -189,7 +205,7 @@ export class ContentAuthoringHost {
     view.assertResultReplacementAllowed()
     const read=await view.requestRefresh({defer:false})
     assertScope()
-    if(read.refreshStatus!=='read'){
+    if(!read.success||read.refreshStatus!=='read'||view.loadingError){
      if(read.refreshStatus==='failed'&&view.loadingError)throw view.loadingError
      throw Error('CONTENT_AUTHORING_STALE: 正文编制的首次查询已失效')
     }
@@ -197,6 +213,19 @@ export class ContentAuthoringHost {
    }))
    assertScope()
    for(const assertRead of initialReads)assertRead()
+   const projectRow=project.rows[0]
+   if(mode==='original-save'&&borrowed&&projectRow&&readableProject(project,target.projectId)&&isCompleteEmptyDraft(draft,target.draftId)){
+    const assertProject=project.captureReadRow(projectRow,['projectId'])
+    const assertCurrent=()=>{
+     assertScope()
+     for(const assertRead of initialReads)assertRead()
+     assertProject()
+     if(project.loadingError||draft.loadingError||!readableProject(project,target.projectId)||!isCompleteEmptyDraft(draft,target.draftId))
+      throw Error('CONTENT_AUTHORING_STALE: 原保存查询范围已失效')
+    }
+    assertCurrent()
+    return Object.freeze({runtime,scenarioId:target.scenarioId,projectId:target.projectId,draftId:target.draftId,actorUserId,assertCurrent})
+   }
    const draftRow=readOwnDraft(draft,target,actorUserId)
    if(!readableProject(project,target.projectId)||!draftRow)
     throw Error('CONTENT_AUTHORING_TARGET_UNAVAILABLE: 本项目或当前作者的指定草稿不可读取')

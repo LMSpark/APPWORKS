@@ -170,3 +170,23 @@ it.each(['saving','unknown','local'])('checks pending submissions before offerin
     expect(isActionDescriptorDisabled(action,view)).toBe(mode!=='local')
   } finally {ds.destroy()}
 })
+
+it('allows an omitted optional route JSON value without accepting a missing required or malformed value',async()=>{
+  const service=buildPageService(createRouter({history:createMemoryHistory(),routes:[]}))
+  const messages=vi.spyOn(service,'showMessage').mockImplementation(()=>{})
+  const invokeHostCommand=vi.fn(async()=>({}))
+  const run=(query:Record<string,unknown>,optional:boolean)=>executeActionDescriptor({
+    action:'host-command',command:'inspect',input:{source:{$route:'source',parse:'json',optional}},
+  },{getDataSet:()=>null,resolveView:()=>null,getPageService:()=>service,getRouter:()=>null,
+    getRouteQuery:()=>query,invokeHostCommand})
+  await run({},true)
+  expect(invokeHostCommand).toHaveBeenCalledExactlyOnceWith('inspect',{source:undefined})
+  await run({},false)
+  for(const source of [null,'','{',['{}','{}']])await run({source},true)
+  expect(invokeHostCommand).toHaveBeenCalledOnce()
+  expect(messages).toHaveBeenCalledTimes(5)
+  await run({source:'null'},true)
+  expect(invokeHostCommand).toHaveBeenLastCalledWith('inspect',{source:null})
+  await run({source:'{"key":0}'},true)
+  expect(invokeHostCommand).toHaveBeenLastCalledWith('inspect',{source:{key:0}})
+})

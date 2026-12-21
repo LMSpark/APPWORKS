@@ -55,7 +55,7 @@ DataSet 按场景组织数据。DataTable 持有资源、模型、接口及读�
 
 2026-12-19 第 1184 批（03-04-02，本地）。[场景装配](../../src/platform-adapters/data-space/runtime.ts#L92)在读取元数据前固定本次命令、文件、投影和模型适配器登记项，保留原执行域检查，装配期间切域则释放数据集。[Dataset Plan](../../src/platform-adapters/data-space/runtime.ts#L597)同样固定原页面、视图配置及检查函数。[命令](../../tests/runtime/data-space/command-resource-load.test.ts#L25)、[文件查询](../../tests/runtime/data-space/command-resource-load.test.ts#L53)及[视图配置](../../tests/runtime/data-space/command-resource-load.test.ts#L70)验证调用方换登记、替换检查、装配中失效及访问器不放行。仅固定本次登记引用，实际权限仍按原查询核验。未证明实服绑定版本与跨源拒绝。
 
-2026-12-17 第 814 批（03-04-02，本地）。[引用行的宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L745)在异步返回时核对原数据视图。派发后换源或视图释放，旧调用不向新来源提示失败或刷新待办。[同键工单](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L245)在乙提交时切到甲，乙成功仍按乙的原键回读，丢回执保留原调用未确认结果且不重发。两种情况均只写乙一次，甲重查仍待办。使用独立运行实例和模拟服务，未证实正式数据宿主、绑定版本及跨企业引用的服务端校验。
+2026-12-17 第 814 批（03-04-02，本地）。[引用行的宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L748)在异步返回时核对原数据视图。派发后换源或视图释放，旧调用不向新来源提示失败或刷新待办。[同键工单](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L245)在乙提交时切到甲，乙成功仍按乙的原键回读，丢回执保留原调用未确认结果且不重发。两种情况均只写乙一次，甲重查仍待办。使用独立运行实例和模拟服务，未证实正式数据宿主、绑定版本及跨企业引用的服务端校验。
 
 2026-12-16 第 739 批（03-04-02 接收复核）。[平台适配证据](01-01-04-platform-adapters.md#验收标准)覆盖原行、原查询和保存批次。待服务方给出两企业逐模型绑定版本、数据宿主、引用归属和失效结果，建设方交付[独立工单入口](03-05-04-work-order.md#验收标准)后，用同一应用、节点、页面和逻辑场景复验。乙带甲正式引用时在查目标前拒绝，记录目标查询零次；乙自有引用只查乙的 K。撤销后分别复测已开实例下次访问和新实例。仅有模型摘要或同名同键均不得改用乙当前来源。
 
@@ -73,7 +73,7 @@ DataSet 按场景组织数据。DataTable 持有资源、模型、接口及读�
 
 2026-12-14 第 319 批（03-04-02，本地验证）。SmartBid 页 05 的[历史原行核对](../../src/views/features/application/smart-bid/authority/resource-version-reader.ts#L73)限定本次历史查询选中的对象，回读核对版本 ID 和类型版本。[来源反例](../../tests/app/features/application/smart-bid/domain/content/references/resource-use/resource-version-reader.test.ts#L53)验证副本、另一视图同键行和宿主资料变化均不发起原版查询，场景切换后的迟到结果拒收。仅覆盖该应用资料消费，工单双企分派仍需独立证据。
 
-2026-12-14 第 318 批（03-04-02，本地验证）。[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L745)对各确认分支分别捕获具名行字段，派发及结果方法前复核原查询和可见值。未选分支无效不阻断已选命令。[十项对照](../../tests/ui/component/zero-code-events.test.ts#L842)覆盖隐藏、脱敏、缺字段、显式空值、确认与提示期间变更、迟到及合法触发行。整行引用仍由宿主核原对象，未验真实分派。
+2026-12-14 第 318 批（03-04-02，本地验证）。[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L748)对各确认分支分别捕获具名行字段，派发及结果方法前复核原查询和可见值。未选分支无效不阻断已选命令。[十项对照](../../tests/ui/component/zero-code-events.test.ts#L842)覆盖隐藏、脱敏、缺字段、显式空值、确认与提示期间变更、迟到及合法触发行。整行引用仍由宿主核原对象，未验真实分派。
 
 2026-12-14 第 317 批（03-04-02，本地验证）。[行消息](../../packages/spark-component/src/page/actions/action-message-row.ts#L14)只接收本视图原行及可追溯的标准镜像，完整主键仅用于排除歧义。[同键跨视图反例](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1082)核外来原行、镜像和无来源副本均不展示、不续接，本视图镜像按原行权限展示。正式跨企业引用和分派仍待验。
 

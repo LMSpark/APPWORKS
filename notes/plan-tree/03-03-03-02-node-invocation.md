@@ -42,7 +42,7 @@
 
 2026-12-20 [第 1246 批](../data-space-retirement-ledger.md#appworks-shared-host-1246)（03-03-03-02-02，本地已验）。将内置三文件的完整性检查和一次装载收进项目模型。宿主继续明确给出工具身份和文件来源。30 处已改用 `PageTool.fromBundledFiles`，缺件、规则损坏和同页实例隔离用例通过。
 
-2026-12-19 第 1179 批（03-03-03-02-04，本地）。[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L587)固定原引用与方法返回对象各自的校验函数和接收者。写入前、投影后、弹窗前后及异步失败时复核。[工单详情](../../tests/ui/component/host-command-result.test.ts#L282)核按原键 42 交付，取值时换版不覆盖原行，投影后换版保留已交付行并停止后续显示。弹窗期间替换证明不能绕过原校验，过期异常不转发，成功提示和下一步仅在有效时继续。未验证实服授权和业务回执。
+2026-12-19 第 1179 批（03-03-03-02-04，本地）。[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L590)固定原引用与方法返回对象各自的校验函数和接收者。写入前、投影后、弹窗前后及异步失败时复核。[工单详情](../../tests/ui/component/host-command-result.test.ts#L282)核按原键 42 交付，取值时换版不覆盖原行，投影后换版保留已交付行并停止后续显示。弹窗期间替换证明不能绕过原校验，过期异常不转发，成功提示和下一步仅在有效时继续。未验证实服授权和业务回执。
 
 2026-12-19 第 1178 批（03-03-03-02-03，本地）。[共有查询参数](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L422)每次只取一次，已配置时仅接受普通对象的具名字符串值。[工具准备后再取节点声明](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L191)，防止工具装配期间新加的固定项被共有条件覆盖。[十二例](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L619)核十种无效输入或冲突零装配、零查询。显式空对象和空字符串可用，页面保留 false 与 0。未验实服查询范围。
 
@@ -54,7 +54,7 @@
 
 2026-12-18 第 1066 批（03-03-03-02-03，本地验证）。[设计器重开](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-active-page-persistence.ts#L11-L28)按原企业、登录人及编辑应用隔离选择，仍按当前蓝图核对页面与节点。无归属的历史键不迁移，缺身份或旧工作区迟到不读写偏好。用[同一应用的双节点](../../tests/app/dev/dev-state-blueprint-navigation.test.ts#L26-L88)验证换企业、换人和原工作区迟到写入，仅涉及本地选择，不改变导航授权。
 
-2026-12-17 第 809 批（03-03-03-02-04，本地）。[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L627)固定原结果提供的校验函数及接收对象。异步结果方法返回后，[先复核原引用再核方法结果](../../packages/spark-component/src/page/actions/action-executor.ts#L635)。[工单详情](../../tests/ui/component/host-command-result.test.ts#L195)核原引用有效、换版、释放和换版后替换校验函数。失效时不覆盖结果视图、不弹详情、不提示成功、不串接后续动作。仅核宿主已提供的同步证明，未替代正式服务的个人权限、版本和对象证明。
+2026-12-17 第 809 批（03-03-03-02-04，本地）。[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L630)固定原结果提供的校验函数及接收对象。异步结果方法返回后，[先复核原引用再核方法结果](../../packages/spark-component/src/page/actions/action-executor.ts#L638)。[工单详情](../../tests/ui/component/host-command-result.test.ts#L195)核原引用有效、换版、释放和换版后替换校验函数。失效时不覆盖结果视图、不弹详情、不提示成功、不串接后续动作。仅核宿主已提供的同步证明，未替代正式服务的个人权限、版本和对象证明。
 
 2026-12-17 第 808 批（03-03-03-02-03，本地）。[原生入口](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L401)区分未配置输入函数与本次函数返回无效合同。已配置时只读取一次，必须取得声明和实参对象。[五种无效返回](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L430)均在场景装配前停止，零业务查询。合同内各参数仍按节点声明处理，[合法空值、假值和零](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L370)保持原值，页面专用字段不进入查询。未验实服流程及权限。
 
@@ -62,7 +62,7 @@
 
 2026-12-17 第 806 批（03-03-03-02-01，本地）。[待识别节点](../../packages/spark-project-model/src/blueprint/project-blueprint-tree.ts#L26)保留草稿和下级任务，不按残留地址生成页面交付项。[配置、旧页面路径及 Vue 地址](../../packages/spark-project-model/src/tests/project-model.test.ts#L96)均不占用页面身份。[工作台](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L608)仍可选中草稿，同工具隐藏工单保持可设计。[工具目录](../../tests/runtime/data-space/view-design/project-tool-resource.test.ts#L137)只收正式子页版本，不混入未知父节点的版本。未验证真实保存重开、运行授权或已开实例卸载。
 
-2026-12-16 第 610 批（03-03-03-02-04，本地）。[捕获调用](../../packages/spark-project-model/src/page/runtime-call.ts#L18)时页面须已装载且仍有效，[首次装载和重载期间](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L638)提前捕获的调用在装载完成后仍无效。[两个同名页面](../../tests/app/features/application/smart-bid/domain/operation/readers/content-operation-guide-reader.test.ts#L141)同时读取已声明的动作指南。原实例关闭、重载或中止后拒绝迟到结果，另一实例仍取得自己的指南，未声明动作不返回。工具结果由夹具提供，未证明实服业务引用的权限与版本。
+2026-12-16 第 610 批（03-03-03-02-04，本地）。[捕获调用](../../packages/spark-project-model/src/page/runtime-call.ts#L18)时页面须已装载且仍有效，[首次装载和重载期间](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L638)提前捕获的调用在装载完成后仍无效。[两个同名页面](../../tests/app/features/application/smart-bid/domain/operation/readers/content-operation-guide-reader.test.ts#L170)同时读取已声明的动作指南。原实例关闭、重载或中止后拒绝迟到结果，另一实例仍取得自己的指南，未声明动作不返回。工具结果由夹具提供，未证明实服业务引用的权限与版本。
 
 2026-12-16 第 609 批（03-03-03-02-03，本地）。[准备主视图前](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L237)记录[本次已装配的各视图](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L375)中节点声明键的存在性和值，准备后逐项核对，不额外加载可选空间。[同表第二视图](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L370)改写固定 false、默认 0、显式 null、补入缺失参数或注入页面专用参数均在首次查询前停止并释放实例。正常追加过滤条件保留原值，主视图和选项视图分别查询。仅核同步准备阶段，未验实服。
 

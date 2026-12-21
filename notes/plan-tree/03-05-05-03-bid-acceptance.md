@@ -45,6 +45,8 @@
 
 ## 验收标准
 
+2026-12-21 [第 1273 批](../data-space-retirement-ledger.md#appworks-operation-handoff-1273)（03-05-05-03-07）。[第 18 页按钮](../../tests/app/features/application/smart-bid/domain/operation/readers/content-operation-guide-reader.test.ts#L153)从派发到回查只提交一次。执行结果未知或缺少业务回执时，不移交返工输入。未验证新实例取回原执行结果。
+
 2026-12-21 第 1260 批（03-05-05-03-02，本地）。[动作 51](../../docs/smart-bid/contracts/actions/delivery-lifecycle.md#bid-action-51)沿原操作查证。[发布入口](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L236)遇到原请求线索，要求键、试次和摘要均为有效单值。新办与原键、原试次分别比对，任一沿用或原线索不完整，均停止动作 51。完整的原回查和同页冻结仍可用。[交接反例](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L1121)经路由和发布池挂载，按钮与宿主均未派发。[页面规则](../../src/views/features/application/smart-bid/authoring/page13/rule.json#L13)沿用无撤回目标为 null 的原约定。[首次递交](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L77)及合并撤回分别核本地原回执。未核在服版本、实际授权、渠道状态或跨调用查重。[合并结果](../data-space-retirement-ledger.md#appworks-submission-route-1260)。
 
 第 1259 批（03-05-05-03-01、09，本地）。接第 691、1258 批，[原规则与发布夹具](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L1102)从导航运行池挂载四页。改前有项目时，同一页只要有宿主，缺来源的命令也能点击。[制件、递交和任务宿主](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L125)按当前项目、工具及回查来源判定，[启停宿主](../../src/views/features/application/smart-bid/configuration/configuration-release-script-host.ts#L74)按启用和停用分别核对决定读取方与提交入口。按钮、脚本和实际派发共用命令选择。页 12、13、15、19 各有 7、8、3、4 个缺来源的按钮禁用，仍保留纸件实填、原请求、已接入派发和配置指针读取。页 15 的新登记与原请求回查沿用原互斥条件。恢复条件为各责任方按原清单补齐检查、制件、递交和启停决定来源，再从同一项目、版本和原请求独立重开核对。未声明这些业务已办结。公共合同见[页面动作](04-03-actions.md#验收标准)。
@@ -86,7 +88,7 @@
 | 13 | 13 | 原请求回查与 48、49、46、51 派发有入口。冻结、封装、签署、原签署、待发、包内、纸包准备及清点八项仍缺正式来源。 |
 | 14 | 4 | 原办理、接收凭据、阶段结果及截止记录可查。缺渠道和履行来源时[截止结果保持未知](../../src/views/features/application/smart-bid/authoring/ui/entry/content-submission-script-host.ts#L351)。 |
 | 15 | 7 | 登记和复验各有回查与派发。原检查覆盖、登记准备和复验准备三项待任务来源。 |
-| 16–18 | 1、3、6 | 目录、指南和派发分别装配。[本次派发记录](../../src/views/features/application/smart-bid/authoring/ui/entry/content-operation-script-host.ts#L56-L58)不能证明独立重开后的原试次，须由执行方补原结果查询。 |
+| 16–18 | 1、3、6 | 目录、指南和派发分别装配。[同次回查](../../src/views/features/application/smart-bid/authoring/ui/entry/content-operation-script-host.ts#L105)只接收原实例核验过的结果，不能证明独立重开后的原试次，须由执行方补原结果查询。 |
 | 19 | 6 | 指针与原结果可查，四项启停准备和提交仍需真实决定，见第 690 批。 |
 
 按模型源码逐个核对生成清单、分片源路径、类名、方法参数引用和返回定义，47 类、01–61 各一次。该检查仅证明声明可定位。业务定义 BP 6、H 16、AI 41、D 45、K 6、LC 18、OP 51、P 11、S 7 共 201 项，另有 14 项页面和 4 项编译验收。七组合同与逐变体实服取证仍待各原责任方，不能以本地测试或编号完整代签。
@@ -126,7 +128,7 @@
 第 1258 批补查[本地生产构建](../data-space-retirement-ledger.md#appworks-package-consumers-1258)。只统计直接引用公共包的文件。32 个未保留值引用的 SmartBid 文件分两组。
 
 - 25 个已被解析但没有输出代码，涉及页 04–10 的专项宿主以及制件、审定和渠道凭据的读取。对照[已发布工具分派](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L43)，页 04–10 沿用第 686、687 批的正式绑定缺口。页 12 仍有纸件观察和登记入口，不能将其他独立宿主的测试计作这一路的正式采用。
-- 7 个未进入主线程构建图。页 11 的独立离开钩子未进入该版，实际命令通过[当前页面实例](../../src/views/features/application/smart-bid/authoring/ui/entry/content-authoring-commands.ts#L45)登记输入状态。另外 6 个为工艺路线候选、结构、预演、分支、返回和恢复模块。页 18 现有[派发与原次读取](../../src/views/features/application/smart-bid/authoring/ui/entry/content-operation-script-host.ts#L60)不能证明这 6 个模块在浏览器执行。路线候选仍须按[服务端核验合同](../../docs/smart-bid/contracts/configuration-process.md#61-工位与工序)验原执行记录。
+- 7 个未进入主线程构建图。页 11 的独立离开钩子未进入该版，实际命令通过[当前页面实例](../../src/views/features/application/smart-bid/authoring/ui/entry/content-authoring-commands.ts#L45)登记输入状态。另外 6 个为工艺路线候选、结构、预演、分支、返回和恢复模块。页 18 现有[派发与原次读取](../../src/views/features/application/smart-bid/authoring/ui/entry/content-operation-script-host.ts#L79)不能证明这 6 个模块在浏览器执行。路线候选仍须按[服务端核验合同](../../docs/smart-bid/contracts/configuration-process.md#61-工位与工序)验原执行记录。
 
 #### 固定验收范围
 

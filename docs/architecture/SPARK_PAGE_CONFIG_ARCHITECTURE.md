@@ -46,7 +46,7 @@ PageRuntime: 一次工具调用 + 多个独立场景 DataSet
 
 相同页面由其他节点调用时使用各自声明和实例。已存在的业务入口仍需各自接入正式节点声明来源。
 
-配置页标准按钮的 `host-command` 可在 `input` 或 `methodArgs` 中写 `{"$pageInput":"expanded"}`，取本次调用的只读页面参数。引用对象只允许这一个键。仅识别已提供的自有属性，显式 null、false、0 均原样传递。未提供的参数会中止派发，包括结果方法所需参数。`{"$route":"expanded"}` 仍独立读路由。同名路由值不能补缺。页面释放后，迟到结果不得继续调用结果方法或更新视图。
+配置页标准按钮的 `host-command` 可在 `input` 或 `methodArgs` 中写 `{"$pageInput":"expanded"}`，取本次调用的只读页面参数。引用对象只允许这一个键。仅识别已提供的自有属性，显式 null、false、0 均原样传递。未提供的参数会中止派发，包括结果方法所需参数。`{"$route":"expanded"}` 仍独立读路由。声明 `{"$route":"source","parse":"json","optional":true}` 时，仅在键不存在时传入 undefined。已有值仍按 JSON 解析，空串、多值和损坏的 JSON 均不派发。JSON 文本 `null` 是显式值，不能当作缺键。同名路由值不能补缺。页面释放后，迟到结果不得继续调用结果方法或更新视图。
 
 ## IO、版本与保存
 

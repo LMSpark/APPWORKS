@@ -5,7 +5,7 @@
  * AI用途：生成或修订页面配置时，用本模块判断 renderer button 允许哪些 props、哪些字段属于数据绑定，避免把运行时 API 写进配置。
  */
 import type { SparkNodeProps } from '../../../../shared-types'
-import type { ActionDescriptor, BuiltinActionName } from '../../../../../page/actions'
+import type { ActionDescriptor, BuiltinActionName, HostCommandAction } from '../../../../../page/actions'
 
 /** 声明按钮触发的动作和目标视图，可指定权限检查项、行标识字段及附加数据。 */
 export type RButtonProps = SparkNodeProps & {
@@ -100,10 +100,16 @@ export type RButtonProps = SparkNodeProps & {
    */
   successMessage?: string
 
-  /** host-command 输入；支持 {$route:"key"} 声明式读取当前路由查询。 */
+  /** 当前页面宿主已登记的命令名。命令就绪仍须由宿主和业务执行方核验。 */
   command?: string
-  /** host-command 的输入对象或静态值。 */
+  /** 传给 host-command 的静态值或输入声明。{$route:"key",parse:"json",optional:true} 仅允许省略不存在的键。 */
   input?: unknown
+  /** 在原命令结果上按路径调用的方法。页面失效或方法不存在时停止交接。 */
+  resultMethod?: HostCommandAction['resultMethod']
+  /** 按声明顺序解析的结果方法参数，与命令输入共用本次路由、页面和行上下文。 */
+  methodArgs?: HostCommandAction['methodArgs']
+  /** 命令派发前收集输入，message 必填，title 可选。取消时不派发，确认值由 {$prompt:true} 引用。 */
+  prompt?: HostCommandAction['prompt']
   /** host-command 结果可选写入的完整 DataViewKey。 */
   resultDataViewKey?: string
   /** host-command 结果写入 DataView 前读取的点号路径。 */

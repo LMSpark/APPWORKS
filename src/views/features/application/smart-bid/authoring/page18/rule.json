@@ -65,7 +65,9 @@
               "action": "host-command",
               "command": "content.operation.readDispatch",
               "input": {
-                "dispatch": {"$route": "operationDispatch", "parse": "json"}
+                "dispatch": {"$route": "operationDispatch", "parse": "json", "optional": true},
+                "operationId": {"$route": "operationId"},
+                "requestKey": {"$route": "requestKey"}
               },
               "resultAlertTitle": "原试次交接核对"
             }
@@ -77,10 +79,12 @@
               "action": "host-command",
               "command": "content.operation.readDispatch",
               "input": {
-                "dispatch": {"$route": "operationDispatch", "parse": "json"}
+                "dispatch": {"$route": "operationDispatch", "parse": "json", "optional": true},
+                "operationId": {"$route": "operationId"},
+                "requestKey": {"$route": "requestKey"}
               },
               "resultMethod": "readActualInput",
-              "resultAlertTitle": "原实发 JSON"
+              "resultAlertTitle": "本次客户端派发参数 JSON（执行端实发内容待核）"
             }
           }
         ]
@@ -102,7 +106,9 @@
               "action": "host-command",
               "command": "content.operation.readDispatch",
               "input": {
-                "dispatch": {"$route": "operationDispatch", "parse": "json"}
+                "dispatch": {"$route": "operationDispatch", "parse": "json", "optional": true},
+                "operationId": {"$route": "operationId"},
+                "requestKey": {"$route": "requestKey"}
               },
               "resultMethod": "readActionReceipt",
               "resultAlertTitle": "业务回执 JSON"
@@ -115,7 +121,9 @@
               "action": "host-command",
               "command": "content.operation.prepareRework",
               "input": {
-                "dispatch": {"$route": "operationDispatch", "parse": "json"},
+                "dispatch": {"$route": "operationDispatch", "parse": "json", "optional": true},
+                "operationId": {"$route": "operationId"},
+                "requestKey": {"$route": "requestKey"},
                 "reason": {"$prompt": true}
               },
               "prompt": {"message": "请说明本次返工原因", "title": "准备返工交接"},

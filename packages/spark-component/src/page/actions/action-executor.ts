@@ -110,7 +110,10 @@ function resolveHostCommandInput(value:unknown,context:HostCommandInputContext):
   return context.pageInputs[key]
  }
  if(typeof record['$route']==='string') {
-  const selected=context.query[record['$route']] ?? record['default']
+  const key=record['$route']
+  const optionalJson=record['parse']==='json' && record['optional']===true
+  if(optionalJson && !Object.hasOwn(context.query,key))return undefined
+  const selected=optionalJson ? context.query[key] : context.query[key] ?? record['default']
   if(record['parse']==='json') {
    if(typeof selected!=='string')throw Error('host-command 路由 JSON 输入缺失')
    return parseJsonValue(selected)

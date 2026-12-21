@@ -38,6 +38,8 @@
 
 2026-12-20 [第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)（05-01-03-02-04）。标准组件与应用壳共用路由投影。字典、编码、逻辑视图和工作流复用目录选择状态，数据包读取原生选中键并保留权限异常。
 
+2026-12-21 [第 1273 批](../data-space-retirement-ledger.md#appworks-operation-handoff-1273)（05-01-03-02-01、04）。[按钮配置](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.props.ts#L108)复用宿主动作合同声明结果方法、参数和输入提示。核对 84 个宿主命令按钮的配置字段。第 18 页按同一调用回查原结果，显式交接失败不改取别的结果。
+
 ## 验收标准
 
 2026-12-18 第 1048 批（05-01-03-02-04，本地验证）。[标准字段变更](../../packages/spark-component/src/components/fields/data-components/composables/value/useControlledFieldChange.ts#L50)在同一控件内按通过入口检查的操作顺序执行默认写入。后一次操作通过检查后，旧回调不能再写草稿或发更新。业务取消后一次操作也不恢复旧写入。未通过入口检查的事件不影响有效操作。已经发出的业务动作仍归原次。
@@ -68,7 +70,7 @@
 
 2026-12-16 第 713 批（05-01-03-02-01，本地验证）。[扫描排除](../../tools/vite-plugin-spark-components.ts#L247)将无目录的 Vue 文件规则应用到各级目录。[空清单声明](../../tools/vite-plugin-spark-components.ts#L456)收窄为 never。[Vite 验证](../../tests/app/config/spark-components-loading.test.ts#L17)覆盖空目录、嵌套 App.vue、新增及移除 AppCard.vue。按主仓配置复扫 302 个唯一名称，同步 119、异步 183，注册与虚拟声明逐项同序。组件包 0.4.5 显式登记 113 个唯一类型，现有 ClassModel 索引逐类型命中且对应分片可解析。浏览器加载及正式采用另验。
 
-第 689 批（05-01-03-02-04）。[标准按钮](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.props.ts#L177)可配置 routeQueryAbsent，列出的任一参数出现即隐藏，即使显式传空值、false 或 0。未取得查询上下文时不展示受该条件约束的入口。[组合条件](../../packages/spark-component/src/tests/runtime/button-route-visibility.test.ts#L4)核缺失、空值及与必需、任一、精确匹配条件共同使用。[页 15](03-05-05-03-bid-acceptance.md#验收标准)另验宿主直调。展示条件不提供业务授权。
+第 689 批（05-01-03-02-04）。[标准按钮](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.props.ts#L183)可配置 routeQueryAbsent，列出的任一参数出现即隐藏，即使显式传空值、false 或 0。未取得查询上下文时不展示受该条件约束的入口。[组合条件](../../packages/spark-component/src/tests/runtime/button-route-visibility.test.ts#L4)核缺失、空值及与必需、任一、精确匹配条件共同使用。[页 15](03-05-05-03-bid-acceptance.md#验收标准)另验宿主直调。展示条件不提供业务授权。
 
 2026-12-15 第 432 批（05-01-03-02-04，本地验证）。[按钮](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L231-L248)当批按挂载时的 PageRuntime 校验，迟到实例的处理已由[第 438 批](05-component.md#验收标准)修正，点击和内置动作续接均受约束。[双实例](../../tests/ui/renderer/layout/button-row-callback.test.ts#L92)释放一页后另一页当前行 B，点击 A 仍收到原 A。[命令](../../tests/ui/renderer/layout/button-row-callback.test.ts#L114)原先页面销毁后仍显示成功，本地行监听也仍可触发；修后旧点击零派发，已发命令仍仅一次，返回后仅存活页面反馈。模拟宿主回执，未验证实服写入。
 
@@ -80,7 +82,7 @@
 
 2026-12-14 第 248 批（05-01-03-02-04，本地验证）。[按钮作用域](../../packages/spark-component/src/components/containers/layout/action/RendererButton/useActionButtonRuntime.ts#L86)释放后停止旧动作反馈与续接，保留页面有效性检查和原视图已发请求。[配置转换](../../packages/spark-component/src/page/actions/node-to-descriptor.ts#L145)接收 then 的静态消息及类型。[同页双按钮](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1148)复现旧按钮仍提示与存活按钮丢失消息，修复后分别验证刷新、消息两条链。[事件注销](../../packages/spark-component/src/components/containers/runtime/useDataViewEventBridge.ts#L452)的逐监听器复核见[第 249 批](05-02-interaction.md#验收标准)。
 
-2026-12-14 第 247 批（05-01-03-02-04，本地验证）。[确认](../../packages/spark-component/src/page/actions/action-executor.ts#L837)固定原视图、绑定键与[查询范围](../../packages/spark-data/src/data-view/data-view.ts#L1925)。[刷新](../../packages/spark-component/src/page/actions/action-data.ts#L682)返回时重核实例与绑定，旧结果不提示、不续接，当前目标失败仍反馈。[桥接反例](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1111)改前 7 例失败，改后 10 例通过，允许仅移动游标。
+2026-12-14 第 247 批（05-01-03-02-04，本地验证）。[确认](../../packages/spark-component/src/page/actions/action-executor.ts#L840)固定原视图、绑定键与[查询范围](../../packages/spark-data/src/data-view/data-view.ts#L1925)。[刷新](../../packages/spark-component/src/page/actions/action-data.ts#L682)返回时重核实例与绑定，旧结果不提示、不续接，当前目标失败仍反馈。[桥接反例](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1111)改前 7 例失败，改后 10 例通过，允许仅移动游标。
 
 2026-12-14 第 246 批（05-01-03-02-04，本地验证）。[行消息](../../packages/spark-component/src/page/actions/action-message-row.ts#L28)按[第 317 批来源约束](03-04-resources.md#验收标准)核原行身份，标准镜像不提供展示值或许可。确认分支复核原行、查询、模板和获准展示内容，变化时不展示原消息、不执行成功续接。[十四项场景](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1042)区分触发行和当前行，覆盖同键重查、换视图、字段变化、空来源及副本改值。
 
@@ -88,9 +90,9 @@
 
 2026-12-14 第 244 批（05-01-03-02，本地验证）。[保存确认](../../packages/spark-component/src/page/actions/action-data.ts#L976)固定原空间、请求键策略和保存参数。[数据层](../../packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts#L73)按实际保存范围核对视图、待提交行及草稿，不预建批次。指定表未指定视图时只核默认视图。[十五项用例](../../tests/runtime/page/save-dataset-recovery.test.ts#L462)核查改值、同值重写、增行、换空间、请求键与模式变化、取消和嵌套分支，保留未选行编辑及未选视图隔离。
 
-2026-12-14 第 243 批（05-01-03-02，本地验证）。[确认分支](../../packages/spark-component/src/page/actions/action-executor.ts#L824)固定视图与撤销范围，[数据层](../../packages/spark-data/src/strategies/request/discard-pending-delegate.ts#L83)复用原草稿校验。单行撤销只核原行，整表撤销另核全部待处理键与[暂离视图的后续意图](../../packages/spark-data/src/tests/dataset/dataset-save-journal-projection.test.ts#L52)。[十二项用例](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L952)覆盖范围变化、换行、同值重写、换视图及嵌套、取消和成功续接。目标变化时保留编辑并停止续接。
+2026-12-14 第 243 批（05-01-03-02，本地验证）。[确认分支](../../packages/spark-component/src/page/actions/action-executor.ts#L827)固定视图与撤销范围，[数据层](../../packages/spark-data/src/strategies/request/discard-pending-delegate.ts#L83)复用原草稿校验。单行撤销只核原行，整表撤销另核全部待处理键与[暂离视图的后续意图](../../packages/spark-data/src/tests/dataset/dataset-save-journal-projection.test.ts#L52)。[十二项用例](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L952)覆盖范围变化、换行、同值重写、换视图及嵌套、取消和成功续接。目标变化时保留编辑并停止续接。
 
-2026-12-14 第 242 批（05-01-03-02，本地验证）。[清空列表](../../packages/spark-component/src/page/actions/action-clear-rows.ts#L13)作用于原视图整组行，单独移动当前行不改变列表。直接确认和[外层确认](../../packages/spark-component/src/page/actions/action-executor.ts#L845)均固定原绑定、查询、行对象和主键字段，执行前重核逐行许可。[十项用例](../../tests/ui/component/zero-code-events.test.ts#L1343)覆盖正常清空、移动当前行、同键替换、换视图、外层及取消分支、嵌套确认、页面释放、换键、许可收回。失效时保留列表，不执行成功续接。
+2026-12-14 第 242 批（05-01-03-02，本地验证）。[清空列表](../../packages/spark-component/src/page/actions/action-clear-rows.ts#L13)作用于原视图整组行，单独移动当前行不改变列表。直接确认和[外层确认](../../packages/spark-component/src/page/actions/action-executor.ts#L848)均固定原绑定、查询、行对象和主键字段，执行前重核逐行许可。[十项用例](../../tests/ui/component/zero-code-events.test.ts#L1343)覆盖正常清空、移动当前行、同键替换、换视图、外层及取消分支、嵌套确认、页面释放、换键、许可收回。失效时保留列表，不执行成功续接。
 
 2026-12-14 第 241 批（05-01-03-02，本地验证）。[负责人办理目标](../../src/views/features/application/application-manager/model/application-manager-model.ts#L337)在打开时核对原应用、关系、原人员和字段许可。[候选查询](../../src/views/features/application/application-manager/ui/application-reference-dialog.vue#L53)在派发前复核，按人员引用读回后再次复核才允许暂存。[五项反例](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L112)覆盖撤销后的搜索、翻页、确认，人员核验迟回及编辑时原负责人已变。保留人员主键 ID 与关系引用 rowid 的独立核验。
 

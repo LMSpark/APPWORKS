@@ -1,6 +1,7 @@
 import {expect,it,vi} from 'vitest'
 import {config,mount} from '@vue/test-utils'
 import ElementPlus from 'element-plus'
+import {createVNode,defineComponent} from 'vue'
 import VXETable from 'vxe-table'
 import {Spark,SparkPageRenderer,registerAllRenderers} from '@spark-appworks/spark-component'
 import {createMemoryHistory,createRouter} from 'vue-router'
@@ -8,12 +9,12 @@ import {DataSet} from '@spark-appworks/spark-data'
 import {discoverRegisteredOperationGuides} from '@/views/features/application/smart-bid/authoring/model/operation/content-operation-guide-reader'
 import {preparePublishedContentOperationCall} from '@/views/features/application/smart-bid/authoring/ui/entry/content-operation-target'
 import {openContentOperationWorkspace} from '@/views/features/application/smart-bid/authoring/ui/entry/content-operation-workspace'
-import {createContentOperationScriptHost} from '@/views/features/application/smart-bid/authoring/ui/entry/content-operation-script-host'
+import {createContentOperationScriptHost,type ContentOperationDispatch} from '@/views/features/application/smart-bid/authoring/ui/entry/content-operation-script-host'
 import {createKnowledgeDirectoryScriptHost} from '@/views/features/application/smart-bid/knowledge/knowledge-directory-script-host'
 import {createBidClassModelCatalogHost} from '@/views/features/application/smart-bid/knowledge/class-model-catalog-script-host'
 import catalogScript from '@/views/features/application/smart-bid/knowledge/page17/script.js?raw'
 import knowledgeScript from '@/views/features/application/smart-bid/knowledge/page16/script.js?raw'
-import {hashCanonicalSnapshotText} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
+import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import rule from '@/views/features/application/smart-bid/authoring/page18/rule.json?raw'
 import script from '@/views/features/application/smart-bid/authoring/page18/script.js?raw'
 import style from '@/views/features/application/smart-bid/authoring/page18/style.css?raw'
@@ -117,22 +118,50 @@ it('keeps technical action discovery separate from business material references'
     ? rule.replace('D3BBA1F0780056C837AC35E9825CAD5A@ContentProject@projects','S@ContentProject@projects')
     :fileName==='script.js'?script:style))
   const executePageTool=vi.fn(tools.executeTool)
-  const pool=new PageRuntimePool({pageComponent:SparkPageRenderer,readPageFile:undefined,readPageFiles,
+  const dispatchOperation=vi.fn(async({input}:ContentOperationDispatch)=>({
+   operationId:input.operationId,requestKey:input.requestKey,parameters:input,
+   inputDigest:await hashCanonicalSnapshotText(canonicalSnapshotValue(input.inputs)),
+   outcome:{sessionId:'SESSION',turnId:'FIRST',transport:'SSE' as const,state:'ACTION_APPLIED' as const,
+    dispatched:true,actionReceipt:{receiptRef:'PAGE18-RESULT'}},
+  }))
+  const alert=vi.fn(async(_text:string)=>undefined)
+  const pageComponent=defineComponent({inheritAttrs:false,setup:(_, {attrs})=>()=>createVNode(SparkPageRenderer,{
+   ...attrs,confirmService:{alert,confirm:async()=>true},
+  })})
+  const pool=new PageRuntimePool({pageComponent,readPageFile:undefined,readPageFiles,
    preparePageCall:route=>preparePublishedContentOperationCall(route,published,()=>({
-    classModel:{executeTool:executePageTool},rootKind:'OperationRoute',assertCurrent:host.assertCurrent})),
+    classModel:{executeTool:executePageTool},dispatchOperation,rootKind:'OperationRoute',assertCurrent:host.assertCurrent})),
    loadScenario:async()=>ds,readNavTree:()=>({title:'Fixture',childPlacement:'header',
     items:[{id:'NODE18',title:'工艺',itemKind:'page',blueprintScenarioId:'S',tool}]}),refreshRoutes:async()=>{}})
   const originalStubs={...config.global.stubs},stubs={...originalStubs}
-  for(const key of ['SparkComponentRenderer','spark-component-renderer','el-table','el-table-column'])delete stubs[key]
+  for(const key of ['SparkComponentRenderer','spark-component-renderer','el-table','el-table-column','el-button'])delete stubs[key]
   config.global.stubs=stubs
   try{
-   await router.push({path,query:{scenarioId:'S',projectId:'P',directoryRef:'DIR'}})
+   await router.push({path,query:{scenarioId:'S',projectId:'P',directoryRef:'DIR',
+    operationId:'39',requestKey:'REQ',operationInputs:'{"revisionId":"REV"}',operationPrompt:'采用候选'}})
    const component=pool.getPageRuntimeView(router.currentRoute.value)
    if(!component)throw Error('TEST_OPERATION_PAGE_REQUIRED')
    const rendered=mount(component,{global:{plugins:[router,ElementPlus,VXETable,Spark.createPlugin()]}})
    try{
    await vi.waitFor(()=>expect(rendered.text()).toContain('读取操作目录'),{timeout:3000})
    expect(rendered.text()).not.toContain('页面加载失败')
+   const button=(label:string)=>{
+    const target=rendered.findAll('button').find(node=>node.text()===label)
+    if(!target)throw Error(`PAGE18_BUTTON_REQUIRED: ${label}`)
+    return target
+   }
+   expect(button('查看业务回执 JSON').element.disabled).toBe(true)
+   await button('派发当前操作').trigger('click')
+   await vi.waitFor(()=>expect(alert).toHaveBeenCalledOnce())
+   expect(alert.mock.calls[0]?.[0]).toContain('PAGE18-RESULT')
+   await vi.waitFor(()=>expect(rendered.findAll('button').map(el=>[el.text(),el.element.disabled])).toEqual(expect.arrayContaining([
+    ['派发当前操作',true],['查看业务回执 JSON',false],
+   ])))
+   await button('查看业务回执 JSON').trigger('click')
+   await vi.waitFor(()=>expect(alert).toHaveBeenCalledTimes(2))
+   expect(alert.mock.calls[1]?.[0]).toBe('{"receiptRef":"PAGE18-RESULT"}')
+   expect(dispatchOperation).toHaveBeenCalledOnce()
+   expect(router.currentRoute.value.query).not.toHaveProperty('operationDispatch')
    }finally{rendered.unmount()}
   }finally{config.global.stubs=originalStubs;pool.disposePageRuntimes()}
  }finally{}

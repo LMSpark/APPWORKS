@@ -37,6 +37,8 @@ export function preparePublishedContentOperationCall(route:ContentAuthoringRoute
  if(!target)return undefined
  if(route.query['scenarioId']!==target.scenarioId)throw Error('OPERATION_PAGE_PUBLICATION_SCENARIO_REQUIRED')
  const session=captureContentAuthoringSession(target)
+ const entryRequest=Object.freeze({operationId:route.query['operationId'],requestKey:route.query['requestKey'],
+  handoff:Object.hasOwn(route.query,'operationDispatch')})
  return bindPublishedPageRuntime({
   entry,session,runtimeConflictError:'OPERATION_PAGE_PUBLICATION_RUNTIME_CONFLICT',
   createHost(runtime:PageRuntime){
@@ -44,7 +46,7 @@ export function preparePublishedContentOperationCall(route:ContentAuthoringRoute
    if(!identity(binding.rootKind))throw Error('OPERATION_PAGE_ROOT_REQUIRED')
    const {classModel,rootKind,dispatchOperation,operationModule}=binding
    return createContentOperationScriptHost(runtime,classModel,{scenarioId:target.scenarioId,projectId:target.projectId,rootKind,
-    registrationId:'SmartBidOperationModule',runtimeInstanceId:runtime.call.instanceId,
+    registrationId:'SmartBidOperationModule',runtimeInstanceId:runtime.call.instanceId,entryRequest,
     ...(dispatchOperation?{dispatchOperation}:{}),
     ...(operationModule?{operationModule}:{}),
     assertCurrent:()=>{session.assertCurrent();binding.assertCurrent()}})

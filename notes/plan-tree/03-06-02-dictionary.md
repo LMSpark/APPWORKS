@@ -23,6 +23,8 @@
 
 2026-12-21 [第 1266 批](../data-space-retirement-ledger.md#appworks-dictionary-origin-1266)（03-06-02-01，协作验收）。原定义单独刷新后，[实际维护页](../../tests/runtime/page/dictionary/dictionary-catalog.workspace-host.test.ts#L307)锁定旧草稿和新增入口，取消后可重读。AI 适配不创建错配会话。已派发后只按原次核验，保留回执，不自动重发。
 
+2026-12-22 [第 1278 批](../data-space-retirement-ledger.md#appworks-dictionary-consumers-1278)（03-06-02-01，本地已验）。定义与条目变更后分别在 Excel 和导航配置重新读取。覆盖同名换键、输出标题改变、拒绝与恢复。未解除整组删除限制。
+
 ## 验收标准
 
 第 1249 批（03-06-02-01，编码查重）。[正式来源](../../src/platform-adapters/data-space/model-source/model-source-reader.ts#L123)与[查重](../../packages/spark-reference-data/src/dictionary/schema.ts#L71)共同使用 val 的输出类型。数值型按有限十进制对应的双精度值比较，字符型保留前导零。仅比较时换算，原编码、条目行键和显示文本分开。[转数值](../../tests/runtime/page/dictionary/workspace-numeric-codes.test.ts#L6)、[候选追加](../../tests/runtime/page/dictionary/workspace-numeric-codes.test.ts#L21)和[手工录入](../../tests/runtime/page/dictionary/dictionary-workflow.test.ts#L762)同值拒绝。修正后按原数据视图提交一次，[新实例](../../tests/runtime/page/dictionary/workspace-numeric-codes.test.ts#L56)读回原编码。历史重复不阻断单改名称。详见[本地验证](../data-space-retirement-ledger.md#appworks-dictionary-keys-1249)。

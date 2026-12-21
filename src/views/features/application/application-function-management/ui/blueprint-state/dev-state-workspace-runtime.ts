@@ -11,6 +11,7 @@ import type { DataView, DataSet, DataSetSaveChangesResult, DataViewSourceWriteAt
 import type { PageRuntime } from '@spark-appworks/spark-project-model'
 import { lowcodeApi } from '@/platform-adapters/lowcode-http'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/resources/application/catalog-scenario-identity'
+import { DictionaryConsumer } from '@spark-appworks/spark-reference-data'
 import { LowcodeDictionary } from '@/platform-adapters/resources/structured-config/dictionary/resource'
 import { assembleLowcodeRuntimeScenario, loadLowcodeRuntimeScenario } from '@/platform-adapters/data-space/runtime'
 import { readRepositoryScenarioText } from '@/platform-adapters/resources/repository/scenarios/resource'
@@ -119,6 +120,28 @@ export type PageToolSaveOutcome = DataViewSourceWriteAttemptStatus
   | Readonly<{state:'confirmed'; receipt:DataSetSaveChangesResult; text:string; message:null}>
   | Readonly<{ state: 'not-submitted' }>
   | Readonly<{ state: 'follow-up-failed'; message: string }>
+
+/** 一次导航选项查询只依赖当前项目、工作区代次和运行实例。 */
+type NavigationOptionSource = Pick<DevStateWorkspaceRuntime,'blueprintPageRuntime'|'projectId'|'blueprintWorkspaceLoadRevision'>
+
+/** 每次激活导航配置均复核对应实例的八个命名字典，避免旧可选项继续参与本次编辑。 */
+export async function refreshNavigationOptions(ctx:NavigationOptionSource):Promise<void>{
+  const runtime=ctx.blueprintPageRuntime.value
+  if(!runtime?.isLoaded)throw new Error('导航字典候选所需 PAGE_RUNTIME 未就绪')
+  const projectKey=ctx.projectId.value,revision=ctx.blueprintWorkspaceLoadRevision.value
+  const scenarioId=LowcodeDictionary.editorScenarioId
+  const names=['NavigationType','NavigationShowType_Content','NavChildrenLocation','Navigationposition','DataCatalogParamType','Dict_Page_Popup','Dict_Desktop_AppType','DesktopStyle']
+  const views=names.map(viewId=>{
+    const view=runtime.resolveView(`${scenarioId}@_Base_DictData@${viewId}`)
+    if(!view)throw new Error(`导航字典视图缺失 ${viewId}`)
+    return view
+  })
+  await DictionaryConsumer.refreshOptions(views,()=>{
+    if(ctx.blueprintPageRuntime.value!==runtime||runtime.destroyed||ctx.projectId.value!==projectKey||ctx.blueprintWorkspaceLoadRevision.value!==revision){
+      throw new Error('导航字典候选查询已因项目切换失效')
+    }
+  })
+}
 
 export function createDevStateWorkspaceRuntime(ctx: DevStateWorkspaceRuntime) {
 function currentPageFileView(pageId:string,fileName:ProjectBlueprintDomain.PageToolFileName):DataView{
@@ -335,20 +358,6 @@ async function loadBlueprintWorkspaceDataView():Promise<BlueprintWorkspaceDataVi
   })().finally(()=>{if(ctx.blueprintWorkspaceLoad.value===loading)ctx.blueprintWorkspaceLoad.value=undefined})
   ctx.blueprintWorkspaceLoad.value=loading
   return loading
-}
-async function loadNavigationDictionaryOptions():Promise<void>{
-  const runtime=ctx.blueprintPageRuntime.value
-  if(!runtime?.isLoaded)throw new Error('导航字典候选所需 PAGE_RUNTIME 未就绪')
-  const projectKey=ctx.projectId.value,revision=ctx.blueprintWorkspaceLoadRevision.value
-  const scenarioId=LowcodeDictionary.editorScenarioId
-  for(const viewId of ['NavigationType','NavigationShowType_Content','NavChildrenLocation','Navigationposition','DataCatalogParamType','Dict_Page_Popup','Dict_Desktop_AppType','DesktopStyle']){
-    const view=runtime.resolveView(`${scenarioId}@_Base_DictData@${viewId}`)
-    if(!view)throw new Error(`导航字典视图缺失 ${viewId}`)
-    if(view.rows.length>0&&!view.loadingError)continue
-    await view.refresh()
-    if(ctx.blueprintPageRuntime.value!==runtime||runtime.destroyed||ctx.projectId.value!==projectKey||ctx.blueprintWorkspaceLoadRevision.value!==revision||view.destroyed)throw new Error('导航字典候选查询已因项目切换失效')
-    if(view.loadingError)throw view.loadingError
-  }
 }
 async function restorePageToolVersion(input:Readonly<{projectId:string;pageId:string;customPath:string;fileName:ProjectBlueprintDomain.PageToolFileName;version:number;assertCurrent:()=>void;assertVersion?:()=>void}>):Promise<string|undefined>{
   const workspace=ctx.currentEditor.value,scope=ctx.currentScopeKey()
@@ -700,7 +709,7 @@ async function resumePendingPageBindingCreate():Promise<void>{
     savePendingPageFiles,
     releaseBlueprintWorkspaceDataView,
     loadBlueprintWorkspaceDataView,
-    loadNavigationDictionaryOptions,
+    loadNavigationDictionaryOptions: () => refreshNavigationOptions(ctx),
     restorePageToolVersion,
     savePageToolFile,
     loadPageToolFileDataView,

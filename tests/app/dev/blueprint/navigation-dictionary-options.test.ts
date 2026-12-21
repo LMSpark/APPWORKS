@@ -1,7 +1,9 @@
 import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
-import {describe, expect, it} from 'vitest'
-import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
+import {computed,shallowRef,ref} from 'vue'
+import {refreshNavigationOptions} from '@/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime'
+import {describe, expect, it, vi} from 'vitest'
+import {ScenarioViewConfig,PageRuntime} from '@spark-appworks/spark-project-model'
 
 import {DataSet} from '@spark-appworks/spark-data'
 import {fixture} from '@/platform-adapters/api/platform/resources/structured-config/dictionary/tests/workspace.fixture'
@@ -57,4 +59,41 @@ it('queries every navigation option view in maintained order with a stable entry
       ])
     }
   } finally { consumer.destroy() }
+})
+
+it('reads the current choices on re-entry and never treats a rejected refresh as valid old choices', async () => {
+  const {dataSet, models, runtime, http} = fixture()
+  dataSet.destroy()
+  const model = models.find(item => item.metaName === '_Base_DictData')!
+  const table = pagedata.tables[model.metaName]!
+  const data = DataSet.fromJson({scenarioId:pagedata.scenarioId, tables:{
+    [model.metaName]:{...table, modelBinding:{modelId:model.id,modelName:model.metaName},
+      columns:model.fields.map(field=>({name:field.name,type:field.type,isPrimaryKey:field.primaryKey}))},
+  }})
+  const page = new PageRuntime({pageId:'navigation',scenarioIds:[pagedata.scenarioId],loadScenario:async () => data})
+  try {
+    for (const id of Object.keys(table.views).filter(id => id !== 'default')) {
+      runtime.bindModelView(data.getView(model.metaName,id)!,model)
+    }
+    await page.load()
+    const context = {blueprintPageRuntime:shallowRef(page),projectId:computed(()=>'APP'),blueprintWorkspaceLoadRevision:ref(1)}
+    const load = () => refreshNavigationOptions(context)
+    const first = data.getView(model.metaName,'NavigationType')!
+    const filter = first.filterExpression
+    const typeid = filter && 'value' in filter ? filter.value : undefined
+    const entry = {rowid:'E', typeid, ordIdx:1, val:'0', txt:'旧选项'}
+    http.records[model.metaName] = [entry]
+    await load()
+    expect(first.rows[0]?.['txt']).toBe('旧选项')
+    http.records[model.metaName] = [{...entry,txt:'新选项'}]
+    await load()
+    expect(first.rows[0]?.['txt']).toBe('新选项')
+    expect(first.rows[0]?.['val']).toBe('0')
+    const failure = vi.spyOn(first,'refresh').mockRejectedValueOnce(new Error('读取被拒绝'))
+    await expect(load()).rejects.toThrow('读取被拒绝')
+    failure.mockRestore()
+    http.records[model.metaName] = []
+    await load()
+    expect(first.rows).toHaveLength(0)
+  } finally {page.dispose()}
 })

@@ -819,3 +819,26 @@ it('recovering through the general original-result entry also settles the matchi
     f.ds.destroy()
   }
 })
+
+it('allows a rule to inspect only the submitted reference while preserving strict original-value rules', async () => {
+  const f = await fixture({omitted:'layout'})
+  try {
+    const validate = vi.fn<DataTableQuerySaveReferences['validate']>(async () => {})
+    const group = {fields:['layout'],validate:()=>undefined,references:{fields:['layout'],triggerFields:['layout'],validate}}
+    f.view.dataTable!.setQuerySaveRule({groups:[group]})
+    f.view.updateEditingValue('1','layout','new-reference')
+    await expect(f.ds.saveChanges()).rejects.toThrow('引用依赖不可读或缺失')
+    expect(f.writes()).toBe(0)
+    f.view.dataTable!.setQuerySaveRule({groups:[{...group,references:{...group.references,includeOriginalValues:false}}]})
+    f.masked.add('layout')
+    await expect(f.ds.saveChanges()).rejects.toThrow()
+    expect(validate).not.toHaveBeenCalled()
+    f.masked.clear()
+    await f.ds.saveChanges()
+    const change = validate.mock.calls[0]?.[0].changes[0]
+    expect(change?.kind).toBe('update')
+    expect(change?.values).toEqual({layout:'new-reference'})
+    expect(change?.originalValues).toBeUndefined()
+    expect(f.writes()).toBe(1)
+  } finally {f.ds.destroy()}
+})

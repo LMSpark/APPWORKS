@@ -60,7 +60,7 @@ export type DataTableQueryReferenceChange = Readonly<{
   kind: 'create' | 'update' | 'delete'
   /** 声明的可读依赖值副本。删除时为原正式值。 */
   values: Readonly<Record<string, unknown>>
-  /** 既有记录的原正式依赖值；新增没有原值。 */
+  /** 既有记录的原正式依赖值。新增或只校验拟提交值的更新不投影原值。 */
   originalValues?: Readonly<Record<string, unknown>>
   /** 声明依赖中本次实际修改的字段。 */
   changedFields: readonly string[]
@@ -74,6 +74,8 @@ export type DataTableQuerySaveReferences = Readonly<{
   operations?: ReadonlyArray<'create'|'update'|'delete'>
   /** 回调所需可读业务字段，不允许主键及内部凭据。 */
   fields: readonly string[]
+  /** 默认同时投影更新前的依赖。仅验证新引用的规则可显式省略旧值，仍核原行键、当前字段读取及写入许可。删除始终使用原值。 */
+  includeOriginalValues?: boolean
   /** 更新时触发检查的依赖字段；新增、删除始终参加。 */
   triggerFields: readonly string[]
   /** 只读校验该模型的本次累计变化；每个派发前缀均在首写前检查，等待后公共链重核身份、权限及实际变化。 */
@@ -243,12 +245,14 @@ export class DataTable {
     const references=group.references
     if(references){
       if(typeof references.validate!=='function')throw new Error('DATA_TABLE_SAVE_RULE: 引用必须声明校验函数')
+      if(references.includeOriginalValues!==undefined && typeof references.includeOriginalValues!=='boolean')throw new Error('DATA_TABLE_SAVE_RULE: 原值投影必须为布尔值')
       checkFields(references.fields)
       if(new Set(references.triggerFields).size!==references.triggerFields.length||references.triggerFields.some(field=>!references.fields.includes(field)))throw new Error('DATA_TABLE_SAVE_RULE: 引用触发字段须属于声明依赖')
       if(references.operations&&(!references.operations.length||new Set(references.operations).size!==references.operations.length||references.operations.some(operation=>!['create','update','delete'].includes(operation))))throw new Error('DATA_TABLE_SAVE_RULE: 引用操作须非空且唯一')
     }
     return Object.freeze({fields: Object.freeze([...group.fields]), validate: group.validate,
-      ...(references===undefined?{}:{references:Object.freeze({fields:Object.freeze([...references.fields]),triggerFields:Object.freeze([...references.triggerFields]),...(references.operations===undefined?{}:{operations:Object.freeze([...references.operations])}),validate:references.validate})})})
+      ...(references===undefined?{}:{references:Object.freeze({fields:Object.freeze([...references.fields]),triggerFields:Object.freeze([...references.triggerFields]),...(references.operations===undefined?{}:{operations:Object.freeze([...references.operations])}),
+        ...(references.includeOriginalValues===undefined?{}:{includeOriginalValues:references.includeOriginalValues}),validate:references.validate})})})
     })
     this.#querySaveRule=Object.freeze({groups:Object.freeze(groups)})
   }

@@ -31,6 +31,7 @@ const dictionaryKey = (viewId: string): string => buildDataViewKey('_Base_DictDa
 /** 导航配置页签状态。 */
 export function useBlueprintNavigation(input: BlueprintNavigationInput) {
   const dictionaryError = ref('')
+  const dictionaryReady = ref(false)
   let dictionaryRequest = 0
   const openModeOptionsKey = dictionaryKey('NavigationType')
   const showTypeOptionsKey = dictionaryKey('NavigationShowType_Content')
@@ -43,18 +44,21 @@ export function useBlueprintNavigation(input: BlueprintNavigationInput) {
     return !!owner && owner.nodeId === input.selectedNodeId.value && readBlueprintCurrentText(owner, 'conType') === 'Model'
   })
 
-  watch(() => [input.active(), input.context()?.runtime.instanceId], async ([active]) => {
+  watch([input.active, () => input.context()?.runtime.instanceId, input.selectedNodeId], async ([active]) => {
     const request = ++dictionaryRequest
+    dictionaryReady.value = false
     dictionaryError.value = ''
     if (active !== true || input.context() === undefined) return
     try {
       await input.loadDictionaries()
+      if (request === dictionaryRequest) dictionaryReady.value = true
     } catch (cause) {
       if (request === dictionaryRequest) dictionaryError.value = `导航字典读取失败：${toErrorMessage(cause)}`
     }
   }, {immediate: true})
 
   return {
+    dictionaryReady,
     dictionaryError,
     openModeOptionsKey,
     showTypeOptionsKey,

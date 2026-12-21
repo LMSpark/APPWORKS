@@ -54,7 +54,7 @@
 
 ## 验收标准
 
-2026-12-17 第 841 批（03-05-03，本地）。[版本面板](../../src/views/features/application/application-function-management/ui/page-design/DevFileEditor.vue#L348)把点击时的原查询行及五个字段的复核函数交给[工作区](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L361)。加载工作文件、列版本、读取快照和暂存返回后均复核，提交后仍沿原文件检查回执。[同键刷新与快照名变化](../../tests/app/dev/file-versions/dev-file-editor-versions.test.ts#L384)均阻止旧操作，[历史正文返回时目录失效](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1370)未暂存、未上传。[确认后切换页面](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L380)保留原次回执。以上为本地夹具，企业实服处理及下游接收待证。
+2026-12-17 第 841 批（03-05-03，本地）。[版本面板](../../src/views/features/application/application-function-management/ui/page-design/DevFileEditor.vue#L348)把点击时的原查询行及五个字段的复核函数交给[工作区](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L370)。加载工作文件、列版本、读取快照和暂存返回后均复核，提交后仍沿原文件检查回执。[同键刷新与快照名变化](../../tests/app/dev/file-versions/dev-file-editor-versions.test.ts#L384)均阻止旧操作，[历史正文返回时目录失效](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1370)未暂存、未上传。[确认后切换页面](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L380)保留原次回执。以上为本地夹具，企业实服处理及下游接收待证。
 
 2026-12-17 第 840 批（03-05-02，本地）。场景快照[算完摘要](../../packages/spark-page-delivery/src/page-tool-publication.ts#L715)后若发布目标已变，不调用版本创建。[回读已有版本](../../packages/spark-page-delivery/src/page-tool-publication.ts#L744)期间若目标变化，即使正文一致，也不登记确认或消费原回执。[两个切换时点与同目标对照](../../tests/app/services/project/page-tool-publication.test.ts#L266)使用模拟文件历史，原目标不变时仅确认一次第 7 版。未验证实服快照、企业启用和版本回退。
 

@@ -9,6 +9,7 @@ import {APPLICATION_CATALOG_PROJECT_ID} from '@/platform-adapters/application-ac
 import {lowcodeApi} from '../../../lowcode-http'
 import {loadLowcodeRuntimeScenario} from '../../../data-space/runtime'
 import {validateExcelTransformRule, validateSingleExportLayout} from '@spark-appworks/spark-batch'
+import {excelDictionaryRule} from './dictionary-references'
 import {createExcelTransformReferences} from './transform/references'
 import {createExcelSortReferences,validateExcelSort} from './transform/sort-fields'
 import {createExcelLayoutReferences,createExcelLayoutDeleteReferences} from './layout/references'
@@ -58,6 +59,11 @@ export class LowcodeExcelImport {
       || table.modelBinding.modelId !== 'b3ca28c2-432c-4374-ac20-bb98a85c2098') throw new Error('Excel转换规则缺少正式模型身份')
     table.setQuerySaveRule({groups:[{fields: ['rule_type', 'source_field', 'target_field', 'sort_order', 'enabled', 'on_error', 'condition_json', 'config_json'], validate: validateExcelTransformRule,
       references:createExcelTransformReferences({dataSet,...(getPage===undefined?{}:{getPage})})}]})
+    const mappings=dataSet.tables['Base_ImportData_Field']
+    if(mappings){
+      if(mappings.modelBinding?.modelName!=='Base_ImportData_Field')throw Error('Excel字段映射模型身份不符')
+      mappings.setQuerySaveRule({groups:[excelDictionaryRule(dataSet,getPage)]})
+    }
     const nodes=dataSet.getView('Base_ImportData_Config')?.dataTable
     if(!nodes)throw Error('Excel排序缺少原节点模型')
     nodes.setQuerySaveRule({groups:[{fields:['sorted'],validate:validateExcelSort,

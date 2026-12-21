@@ -27,6 +27,8 @@
 
 2026-12-22 [第 1277 批](../data-space-retirement-ledger.md#appworks-excel-input-1277)（03-07-01-01，本地已验）。[设计器](../../src/views/features/data-platform/semi-structured/excel-import/ui/excel-import-editor-page.vue#L188)允许固定、重选复核及解除。用两张工作表验证未选中节点的变更，原查询和草稿不变。仅比较已保存声明和待导入文件，未核模板当前字节，未执行 03-07-01-02。
 
+2026-12-22 [第 1278 批](../data-space-retirement-ledger.md#appworks-dictionary-consumers-1278)（03-07-01-01，本地已验）。确认引用后、字段保存前复核字典原键与输出。换键或改名未写入，草稿可恢复。已发而回执未知只核原保存，不重选、不重发。正式导入与逐行结果仍待验。
+
 ## 验收标准
 
 第 934 批（03-07-01-04）。[点击历史记录](../../src/views/features/data-platform/semi-structured/pdf-inspect/ui/script.js#L39)时把触发行交给[本实例宿主](../../src/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-list-page.vue#L335)，只在原视图中核同一行对象，再按原查询核任务、请求和规则。即使所有字段相同，[已刷新旧行及复制行](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-inspect-formal-editor.test.ts#L460)均不查询结果。在挂载页面点击标准表格行，核[只读明细](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-inspect-formal-editor.test.ts#L483)实际收到原文件与规则结果，未命中保留 false。

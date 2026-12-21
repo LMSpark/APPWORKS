@@ -176,7 +176,7 @@ describe('formal Excel design editor', () => {
     await f.click('清空引用');await f.click('取消字段修改')
     expect(state.http.records['Base_ImportData_Field']![0]!['refDataid']).toBe('T1')
   })
-  it('loads dictionary definitions on demand and binds separate text and value option views without reading entries',async()=>{
+  async function stageDictionary() {
     const f=await open();await f.choose()
     expect(state.http.reads.some(read=>read.table==='_Base_DictType')).toBe(false)
     const mappings=f.wrapper.findAllComponents(RendererTable).find(table=>table.props('dataViewKey')?.includes('@Base_ImportData_Field@'))!
@@ -191,7 +191,40 @@ describe('formal Excel design editor', () => {
       field.getComponent(ElSelect).vm.$emit('update:modelValue',value);await flushPromises()
     }
     await vi.waitFor(()=>expect(f.wrapper.findAllComponents(RendererButton).find(button=>button.props('label')==='确认引用')?.props('disabled')).toBe(false))
-    await click('确认引用');expect([...document.querySelectorAll('[role="alert"]')].map(alert=>alert.textContent)).toEqual([]);await f.click('保存字段')
+    await click('确认引用');expect([...document.querySelectorAll('[role="alert"]')].map(alert=>alert.textContent)).toEqual([])
+    return f
+  }
+  it('refuses a replaced dictionary or changed output before saving the staged reference',async()=>{
+    const f=await stageDictionary()
+    const definitions=state.http.records['_Base_DictType']!
+    const original={...definitions[0]}
+    for(const replacement of [{...original,rowid:'D2'},{...original,txt:'改名'}]){
+      definitions[0]=replacement
+      await f.click('保存字段')
+      expect(state.http.saves).toEqual([])
+      expect(f.wrapper.text()).toContain('字典')
+      expect(state.dirtySources[0]?.isDirty).toBe(true)
+    }
+    definitions[0]=original
+    await f.click('保存字段')
+    expect(state.http.saves.map(save=>save.table)).toEqual(['Base_ImportData_Field'])
+    expect(state.http.reads.some(read=>read.table==='_Base_DictData')).toBe(false)
+  })
+  it('checks only the original field receipt after a lost acknowledgement, even if the definition is gone',async()=>{
+    const f=await stageDictionary()
+    state.http.failAfterWrite=true
+    await f.click('保存字段')
+    expect(state.http.saves.map(save=>save.table)).toEqual(['Base_ImportData_Field'])
+    state.http.records['_Base_DictType']=[]
+    const start=state.http.reads.length
+    await f.click('核验字段保存结果')
+    expect(state.http.reads.slice(start).some(read=>read.table==='_Base_DictType')).toBe(false)
+    expect(state.http.saves).toHaveLength(1)
+    expect(state.dirtySources[0]?.isDirty).toBe(false)
+  })
+  it('loads dictionary definitions on demand and binds separate text and value option views without reading entries',async()=>{
+    const f=await stageDictionary()
+    await f.click('保存字段')
     expect(state.http.records['Base_ImportData_Field']![0]!).toMatchObject({isDict:1,refDataid:'D1',refTable:'_Base_DictData',filterField:'typeid',filterValue:'D1',textField:'txt',valueField:'val'})
     expect(state.http.reads.some(read=>read.table==='_Base_DictData')).toBe(false)
     expect(state.http.saves.map(save=>save.table)).toEqual(['Base_ImportData_Field'])

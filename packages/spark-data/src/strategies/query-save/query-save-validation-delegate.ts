@@ -128,7 +128,7 @@ export class QuerySaveValidationDelegate {
         return Object.freeze(values)
       }
       return [Object.freeze({kind:item.kind,values:project(item.kind==='delete'&&original?.[0]?original[0]:item.row,item.kind==='delete'),changedFields:Object.freeze(changedFields),
-        ...(original?.[0]===undefined?{}:{originalValues:project(original[0],true)}),matchesKey:(value:unknown)=>value===item.id})]
+        ...(original?.[0]===undefined || item.kind==='update' && references.includeOriginalValues===false ? {} : {originalValues:project(original[0],true)}),matchesKey:(value:unknown)=>value===item.id})]
     })
     return changes.length?[{rule,changes}]:[]
     })

@@ -5,7 +5,7 @@
  * AI用途：引用弹窗确认与清空复用原DataView检查点，不将选择器主键保存为物理字段名。
  */
 import {DataViewOptionCatalog,RequestState,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
-import { DictionarySchema } from '@spark-appworks/spark-reference-data'
+import { DictionaryConsumer } from '@spark-appworks/spark-reference-data'
 import {definitionTargetDraftSignature} from '@/platform-adapters/data-space/model-source/data-space-definition-save'
 import {assertExcelReferencePath,restoreExcelStoredObject,type ExcelStoredReference,type ExcelStoredScope} from './stored-reference'
 const sourceScene='34BDBE645F461A3D83282A941D6037F4',dictionaryScene='69B79AB779DF4C12A5595DACDF3283F1'
@@ -27,14 +27,6 @@ function text(source:Source,field:string,optional=false):string{
  if(typeof value==='string'&&value.trim())return value.trim()
  if(optional)return ''
  throw new Error(`引用字段缺少有效值：${field}`)
-}
-function dictionaryOptions(source:Source):Array<{value:string;label:string}>{
- return DictionarySchema.fields.flatMap(field=>{
-  if(source.view.fieldAccess(source.row,field.titleField).read!=='visible')return []
-  const label=text(source,field.titleField,true)
-  if(!label&&field.name!=='val'&&field.name!=='txt')return []
-  return [{value:field.name,label:label||field.defaultLabel}]
- })
 }
 /** 按已读取字典定义派生两份独立选项视图；不伪造正式字段模型或保存定义。 */
 export class ExcelDictionaryReferenceFields{
@@ -60,13 +52,13 @@ export class ExcelDictionaryReferenceFields{
  refresh():void{
   this.text.view.clearSelectedRows();this.value.view.clearSelectedRows()
   this.#definitionId=undefined
-  try{const definition=selected(this.dataSet,'_Base_DictType',this.definitionViewId),options=dictionaryOptions(definition);this.#definitionId=text(definition,'rowid');this.text.replace(options);this.value.replace(options)}
+  try{const definition=selected(this.dataSet,'_Base_DictType',this.definitionViewId),options=DictionaryConsumer.fieldOptions(definition.view,definition.row);this.#definitionId=text(definition,'rowid');this.text.replace(options);this.value.replace(options)}
   catch(cause){this.text.replace([]);this.value.replace([]);throw cause}
  }
  /** @param source 原定义来源；确认时核对可读标题和所选字段，不相信旧目录内容。 */
  selection(source:DataSet,definitionViewId:'excelReferences'|'excelStoredReference'):Readonly<{textField:string;textFieldDesc:string;valueField:string;valueFieldDesc:string}>{
   if(source!==this.dataSet||definitionViewId!==this.definitionViewId)throw new Error('字典字段选项实例已失效')
-  const definition=selected(source,'_Base_DictType',this.definitionViewId),options=dictionaryOptions(definition)
+  const definition=selected(source,'_Base_DictType',this.definitionViewId),options=DictionaryConsumer.fieldOptions(definition.view,definition.row)
   if(text(definition,'rowid')!==this.#definitionId)throw new Error('字典字段选项的原定义已切换')
   const pick=(catalog:DataViewOptionCatalog)=>{const values=catalog.view.getSelectedValues(),option=options.find(candidate=>candidate.value===values[0]),displayed=catalog.view.rows.find(row=>row['value']===values[0]);if(values.length!==1||!option||displayed?.['label']!==option.label)throw new Error('请选择当前可读字典字段');return option}
   const textField=pick(this.text),valueField=pick(this.value)

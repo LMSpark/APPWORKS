@@ -388,6 +388,26 @@ describe('application function page navigation and delivery', () => {
     readSpace.mockRestore()
   })
 
+  it('drops the previous choices while a re-opened navigation tab reads again and recovers after denial',async()=>{
+    const {page,state}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
+    await flushPromises()
+    expect(page.navigation.dictionaryReady.value).toBe(true)
+    page.selectTab('basic')
+    await flushPromises()
+    expect(page.navigation.dictionaryReady.value).toBe(false)
+    state.loadNavigationDictionaryOptions.mockRejectedValueOnce(new Error('字典已不可读'))
+    page.selectTab('navAttr')
+    await flushPromises()
+    expect(page.navigation.dictionaryReady.value).toBe(false)
+    expect(page.navigation.dictionaryError.value).toContain('字典已不可读')
+    page.selectTab('basic')
+    await flushPromises()
+    page.selectTab('navAttr')
+    await flushPromises()
+    expect(page.navigation.dictionaryReady.value).toBe(true)
+    expect(page.navigation.dictionaryError.value).toBe('')
+  })
+
   it('verifies application Vue resources by path and rejects public pages in the saved subtree', async () => {
     const delivered = `vue:${getVuePageOptions().find(option => option.path.endsWith('/application-function-page'))!.path}`
     fixtureState.patchRows = rows => {

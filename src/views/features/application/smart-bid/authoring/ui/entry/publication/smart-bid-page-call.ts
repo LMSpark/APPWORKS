@@ -97,8 +97,11 @@ function preparePublishedSmartBidActionCall(route:ContentAuthoringRoute){
   requireScenarioQuery:requestedProjectId!==undefined,
  }))return undefined
  if(requestedProjectId===undefined&&entry.pageId!==submissionPageId)return undefined
- const projectId=requestedProjectId,{requestKey:originalKey,attemptRef:originalAttempt}=route.query
+ const projectId=requestedProjectId
  const actionQuery=Object.freeze({...route.query})
+ const {plannedRequestKey,plannedAttemptRef,plannedWithdrawalTarget=null}=actionQuery
+ const validPlan=identity(plannedRequestKey)&&identity(plannedAttemptRef)&&
+  (plannedWithdrawalTarget===null||identity(plannedWithdrawalTarget)&&plannedWithdrawalTarget!==plannedAttemptRef)
  const additional=route.query['additionalScenarioIds']
  const companions:unknown[]=additional===undefined?[]:Array.isArray(additional)?additional:[additional]
  if(!companions.every(identity)||companions.includes(scenarioId)||new Set(companions).size!==companions.length)
@@ -128,7 +131,11 @@ function preparePublishedSmartBidActionCall(route:ContentAuthoringRoute){
     return name==='smart-bid.dispatch'?'dispatch':undefined
    }
    return Object.freeze({runtime,assertCurrent:session.assertCurrent,
-    supportsCommand:(name:string)=>resolveCommand(name)!==undefined,
+    supportsCommand(name:string,input?:unknown){
+     if(resolveCommand(name)===undefined)return false
+     if(!submission||name!=='smart-bid.dispatch'||!isRecord(input)||input['operationId']!=='51')return true
+     return validPlan&&distinctFromOriginalSubmission(actionQuery,plannedRequestKey,plannedAttemptRef)
+    },
     async invoke(name:string,input:unknown,signal:AbortSignal){
     if(projectId===undefined||!submit)throw Error('SMART_BID_PAGE_ACTION_PROJECT_REQUIRED')
     const target=resolveCommand(name)
@@ -151,13 +158,9 @@ function preparePublishedSmartBidActionCall(route:ContentAuthoringRoute){
      requireIdentity:true,
     })
     assertCurrent()
-    if(submission&&command.operationId==='51'&&(command.requestKey===originalKey||
-     originalAttempt!==undefined&&command.inputs['attemptRef']===originalAttempt))
+    if(submission&&command.operationId==='51'&&!distinctFromOriginalSubmission(actionQuery,command.requestKey,command.inputs['attemptRef']))
      throw Error('原递交请求仅可回查，请核实原办理结果')
-    const {plannedRequestKey,plannedAttemptRef,plannedWithdrawalTarget=null}=actionQuery
-    if(submission&&command.operationId==='51'&&(
-     !identity(plannedRequestKey)||!identity(plannedAttemptRef)||
-     plannedWithdrawalTarget!==null&&(!identity(plannedWithdrawalTarget)||plannedWithdrawalTarget===plannedAttemptRef)||
+    if(submission&&command.operationId==='51'&&(!validPlan||
      command.requestKey!==plannedRequestKey||command.inputs['attemptRef']!==plannedAttemptRef||
      (command.inputs['combinedWithdrawalTarget']??null)!==plannedWithdrawalTarget||
      Object.keys(command.inputs).some(key=>key!=='attemptRef'&&key!=='combinedWithdrawalTarget')))
@@ -227,6 +230,13 @@ function isOrdinaryMenu(route:ContentAuthoringRoute,entry:Readonly<{nodeId:strin
  if(keys.length!==1||keys[0]!=='scenarioId'||route.query['scenarioId']!==entry.scenarioId||!identity(entry.nodeId))return false
  const path=buildConfigPageNavigationPath(entry.nodeId)
  return route.path===buildApplicationPath({projectId:applicationId},path)
+}
+
+/** 移交线索须完整且单值。新计划的请求键和试次均要与原办理分开，原结果仍由正式查询判定。 */
+function distinctFromOriginalSubmission(query:ContentAuthoringRoute['query'],key:unknown,attempt:unknown){
+ const {requestKey,attemptRef,requestDigest}=query
+ if(!['requestKey','attemptRef','requestDigest'].some(field=>Object.hasOwn(query,field)))return true
+ return identity(requestKey)&&identity(attemptRef)&&identity(requestDigest)&&key!==requestKey&&attempt!==attemptRef
 }
 
 /** 平台移交的原办理只按本次入口定位，项目由宿主提供，查询权限仍由原视图核定。 */

@@ -301,7 +301,7 @@ async function loadConfig():Promise<void> {
   const invokeHostCommand=pageContext.$page.invokeHostCommand
   const hostReady=()=>initializationState.value==='ready' && current() && runtime.source.mode !== 'preview'
     && host !== undefined && toRaw(host.runtime)===runtime && toRaw(props.host)===host
-  sparkProvide(PAGE_HOST_COMMAND_READY,name=>hostReady() && (!host?.supportsCommand || host.supportsCommand(name)))
+  sparkProvide(PAGE_HOST_COMMAND_READY,(name,input)=>hostReady() && (!host?.supportsCommand || host.supportsCommand(name,input)))
   sparkProvide(PAGE_HOST_COMMAND,async (name,input)=>{
    if(!hostReady())throw new Error('PAGE_HOST_COMMAND_NOT_READY: 当前页面宿主命令不可用')
    return invokeHostCommand(name,input)

@@ -1,5 +1,5 @@
 import {afterEach,expect,it,vi} from 'vitest'
-import {config,flushPromises,mount} from '@vue/test-utils'
+import {config,flushPromises,mount,type DOMWrapper} from '@vue/test-utils'
 import {defineComponent,h} from 'vue'
 import {createMemoryHistory,createRouter} from 'vue-router'
 import ElementPlus from 'element-plus'
@@ -9,7 +9,7 @@ import {resolve} from 'node:path'
 import {DataSet,DataSpaceRuntimeApi,DataSpaceQueryContext,DataSpaceQueryTable,bindDataSetCommandSubmit,ensureDataSetResourceView,type DataRow} from '@spark-appworks/spark-data'
 import {HttpClientBase,type RequestConfig,type HttpResponse} from '@spark-appworks/spark-utils'
 import {PageRuntime,PageTool} from '@spark-appworks/spark-project-model'
-import {Spark,SparkPageRenderer,registerAllRenderers} from '@spark-appworks/spark-component'
+import {Spark,SparkPageRenderer,registerAllRenderers,type PageCommandHost} from '@spark-appworks/spark-component'
 import {preparePublishedSmartBidPageCall} from '@/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call'
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {contentSubmissionScenarioViews} from '@/views/features/application/smart-bid/authoring/model/review/submission/content-submission-scenario-views'
@@ -72,7 +72,12 @@ const cases=[
   prompt:'登记问题',inputs:{checkRef:'CHECK'},query:{findingRegistrationKey:'ORIGINAL',findingCheckRef:'CHECK'}},
 ]
 
-it.each(cases.flatMap(page=>['empty','interrupted','mismatched','confirmed'].map(mode=>({page,mode}))))(
+it.each([
+ ...cases.flatMap(page=>['empty','interrupted','mismatched','confirmed'].map(mode=>({page,mode}))),
+ {mode:'confirmed',page:{title:'首次递交',directory:'authoring/page13',pageId:'smart-bid-authoring-page13',
+  action:'提交递交或撤回',success:'递交请求已提交',operationId:'51',prompt:'办理递交或撤回',
+  inputs:{attemptRef:'SEND',combinedWithdrawalTarget:null},query:{plannedRequestKey:'ORIGINAL',plannedAttemptRef:'SEND'}}},
+])(
  'publishes the real $page.title action message only with an original receipt for $mode',async({page,mode})=>{
   registerAllRenderers()
   state.mode=mode
@@ -130,7 +135,7 @@ it.each(cases.flatMap(page=>['empty','interrupted','mismatched','confirmed'].map
    await flushPromises()
    expect(errors).not.toHaveBeenCalled()
    await view.refresh()
-   if(page.operationId==='51'&&mode==='confirmed'){
+   if(page.operationId==='51'&&mode==='confirmed'&&'plannedWithdrawalTarget' in page.query){
     if(!('invoke' in host))throw Error('Missing submission host')
     for(const [requestKey,attemptRef,combinedWithdrawalTarget] of [
      ['OTHER','SEND','PREVIOUS'],['ORIGINAL','OTHER','PREVIOUS'],['ORIGINAL','SEND','SEND'],['ORIGINAL','SEND',null],
@@ -1095,6 +1100,48 @@ const partialHosts=[
 ]
 
 it.each(partialHosts)('enables only bound commands on published $pageId',async({pageId,directory,keys,count,ready})=>{
+ const query=Object.fromEntries(keys.split(' ').map(key=>[key,key]))
+ await withPublishedButtons({pageId,directory,query},buttons=>{
+  expect(buttons).toHaveLength(count)
+  expect(buttons.filter(button=>!button.element.disabled).map(button=>button.text())).toEqual(ready)
+  expect(state.forwarded).not.toHaveBeenCalled()
+ })
+})
+
+const original={requestKey:'ORIGINAL',attemptRef:'FIRST',requestDigest:'original-proof'}
+const plan={plannedRequestKey:'NEXT',plannedAttemptRef:'SECOND'}
+const noRepeatCases=[
+ {caseName:'repeated original request key',query:{...original,requestKey:['ORIGINAL','ORIGINAL'],...plan,plannedRequestKey:'ORIGINAL'},read:false},
+ {caseName:'different original attempts',query:{...original,attemptRef:['FIRST','OTHER'],...plan,plannedAttemptRef:'FIRST'},read:false},
+ {caseName:'missing attempt on recovery',query:{requestKey:'ORIGINAL',requestDigest:'original-proof',...plan},read:false},
+ {caseName:'empty original digest',query:{...original,requestDigest:'',...plan},read:false},
+ {caseName:'same attempt on a new key',query:{...original,...plan,plannedAttemptRef:'FIRST'},read:true},
+ {caseName:'same key on a new attempt',query:{...original,...plan,plannedRequestKey:'ORIGINAL'},read:true},
+]
+it.each(noRepeatCases)('does not submit a recovery link with $caseName',async({query,read})=>{
+ const submit=vi.fn<page19ActionSource.SmartBidPageActionSubmit>(async action=>({state:'ACTION_APPLIED',requestKey:action.requestKey}))
+ const mock=vi.spyOn(page19ActionSource,'createSmartBidPageActionSubmit').mockReturnValue(submit)
+ try{
+  await withPublishedButtons({pageId:'smart-bid-authoring-page13',directory:'authoring/page13',
+   query:{...query,freezeSelectionRef:'INDEPENDENT',plannedWithdrawalTarget:'PREVIOUS'}},async (buttons,host)=>{
+   const send=buttons.find(button=>button.text()==='提交递交或撤回')
+   if(!send)throw Error('Missing dispatch button')
+   expect.soft(send.element.disabled).toBe(true)
+   expect.soft(buttons.some(button=>button.text()==='回查原递交请求')).toBe(read)
+   expect(buttons.find(button=>button.text()==='提交冻结')?.element.disabled).toBe(false)
+   await send.trigger('click')
+   await flushPromises()
+   expect.soft(submit).not.toHaveBeenCalled()
+   await expect.soft(host.invoke('smart-bid.dispatch',{operationId:'51',requestKey:query.plannedRequestKey,
+    prompt:'办理递交或撤回',inputs:{attemptRef:query.plannedAttemptRef,combinedWithdrawalTarget:'PREVIOUS'}},new AbortController().signal)).rejects.toThrow('原递交请求')
+   expect(submit).not.toHaveBeenCalled()
+  })
+ }finally{mock.mockRestore()}
+})
+
+type PublishedButtonCall=Readonly<{pageId:string;directory:string;query:Record<string,string|string[]>}>
+async function withPublishedButtons({pageId,directory,query}:PublishedButtonCall,
+ inspect:(buttons:DOMWrapper<HTMLButtonElement>[],host:PageCommandHost)=>void|Promise<void>){
  registerAllRenderers()
  const scenarioId='D3BBA1F0780056C837AC35E9825CAD5A',nodeId='AUTHORIZED-NODE'
  const tool={projectId:applicationId,pageId}
@@ -1103,7 +1150,8 @@ it.each(partialHosts)('enables only bound commands on published $pageId',async({
  const router=createRouter({history:createMemoryHistory(),routes:[{path,component:SparkPageRenderer,
   meta:{type:'config-page',nodeId,pageId,tool,blueprintScenarioId:scenarioId,title:item.title},
  }]})
- await router.push({path,query:{projectId:'PROJECT',scenarioId,...Object.fromEntries(keys.split(' ').map(key=>[key,key]))}})
+ const location=router.resolve({path,query:{projectId:'PROJECT',scenarioId,...query}})
+ await router.push(location.fullPath)
  const files=await Promise.all((['rule.json','script.js','style.css'] as const).map(async fileName=>({
   fileName,version:1,text:await readFile(resolve('src/views/features/application/smart-bid',directory,fileName),'utf8'),
  })))
@@ -1126,10 +1174,9 @@ it.each(partialHosts)('enables only bound commands on published $pageId',async({
   const wrapper=mount(view,{global:{plugins:[router,ElementPlus,Spark.createPlugin()]}})
   try{
    await flushPromises()
-   const buttons=wrapper.findAll('button')
-   expect(buttons).toHaveLength(count)
-   expect(buttons.filter(button=>!button.element.disabled).map(button=>button.text())).toEqual(ready)
-   expect(state.forwarded).not.toHaveBeenCalled()
+   const host=wrapper.getComponent(SparkPageRenderer).props('host')
+   if(!host)throw Error('Missing published host')
+   await inspect(wrapper.findAll('button'),host)
   }finally{wrapper.unmount()}
  }finally{config.global.stubs=previous;pool.disposePageRuntimes()}
-})
+}

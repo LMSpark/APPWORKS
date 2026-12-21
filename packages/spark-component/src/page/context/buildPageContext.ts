@@ -40,8 +40,8 @@ export type PageCommandHost = Readonly<{
   runtime: PageRuntime
   /** 核对发布来源、执行域和宿主是否仍属于本次调用。 */
   assertCurrent(): void
-  /** 同步检查该命令的执行来源，不查询、不提交。未提供时由原宿主在调用时判断。 */
-  supportsCommand?(name: string): boolean
+  /** 同步核对命令和固定动作标识。按钮传输入声明，派发传实际输入。不得执行查询或以此代替业务校验。 */
+  supportsCommand?(name: string, input?: unknown): boolean
   /** 仅在当前实例派发，响应取消信号并保留原回执。 */
   invoke(name: string, input: unknown, signal: AbortSignal): unknown
 }>
@@ -221,7 +221,7 @@ export function buildPageContext(deps: PageContextDeps): PageContext {
           return host
         }
         const current = assertHost()
-        if (current.supportsCommand && !current.supportsCommand(name)) throw new Error('PAGE_HOST_COMMAND_UNAVAILABLE')
+        if (current.supportsCommand && !current.supportsCommand(name, input)) throw new Error('PAGE_HOST_COMMAND_UNAVAILABLE')
         try {
           return await current.invoke(name, input, deps.signal)
         } finally {

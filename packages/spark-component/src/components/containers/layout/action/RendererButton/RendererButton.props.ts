@@ -169,9 +169,9 @@ export type RButtonProps = SparkNodeProps & {
    */
   disabledWhenRow?: Record<string, unknown>
 
-  /** 仅当路由查询包含全部非空字符串键时显示；空数组不限制。 */
+  /** 所列查询键均须有非空单值，重复参数不能确定目标。键列表为空时不限制。 */
   routeQueryRequired?: string[]
-  /** 仅当路由查询包含任一非空字符串键时显示；未配置不限制。 */
+  /** 所列查询键至少一项有非空单值，重复参数不计入。未配置时不限制。 */
   routeQueryAny?: string[]
   /** 仅在路由查询不含所列任一键时显示。显式空值也算存在，适用于区分新办与原请求回查。 */
   routeQueryAbsent?: string[]

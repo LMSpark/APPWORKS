@@ -181,7 +181,7 @@ const effectiveDisabled = computed(() => {
     return true
   }
   const descriptor = actionDescriptor.value
-  if (descriptor?.action === 'host-command' && sparkConsume(PAGE_HOST_COMMAND_READY)?.(descriptor.command) === false) {
+  if (descriptor?.action === 'host-command' && sparkConsume(PAGE_HOST_COMMAND_READY)?.(descriptor.command, descriptor.input) === false) {
     return true
   }
   return isDisabled.value || resolvedProps.value['disabled'] === true || hostActionDisabled.value

@@ -9,7 +9,7 @@ import type { RButtonProps } from './RendererButton.props'
 function hasRouteValue(query: Readonly<Record<string, unknown>>, key: string): boolean {
   const value = query[key]
   return typeof value === 'string' ? value.trim().length > 0 && value.trim() === value
-    : value !== undefined && value !== null
+    : value !== undefined && value !== null && !Array.isArray(value)
 }
 
 /** 按钮支持的四类查询条件，分别要求全部有效、任一有效、键不存在或值精确匹配。 */

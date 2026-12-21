@@ -10,7 +10,7 @@ import {computed, onBeforeUnmount, onMounted, ref} from 'vue'
 import {buildDataViewKey, RequestState, type DataRow, type DataSet} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, useSparkComponent} from '@spark-appworks/spark-component'
 import {LowcodeExcelImport} from '@/platform-adapters/resources/semi-structured/excel-import/resource'
-import {projectExcelTarget} from '@/platform-adapters/resources/semi-structured/excel-import/target-selection'
+import {captureExcelTarget} from '@/platform-adapters/resources/semi-structured/excel-import/target-selection'
 const props = defineProps<{dataViewKey: string; recordId: string; busy: boolean; validateTarget: () => void}>()
 const emit = defineEmits<{close: []; confirm: [source: DataSet]}>()
 const {sparkConsume} = useSparkComponent({type: 'excel-import-target-dialog'}), runtime = sparkConsume(PAGE_RUNTIME)
@@ -34,7 +34,7 @@ function chooseDatabase(row: DataRow): void {choose(databasesKey, row)}
 function chooseTable(row: DataRow): void {choose(tablesKey, row)}
 function confirm(): void {
   if (props.busy || querying.value || !source) return
-  try {current(); projectExcelTarget(source); emit('confirm', source)}
+  try {current(); captureExcelTarget(source); emit('confirm', source)}
   catch (cause) {error.value = cause instanceof Error ? cause.message : String(cause)}
 }
 onMounted(async () => {

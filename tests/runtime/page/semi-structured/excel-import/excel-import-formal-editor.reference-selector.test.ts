@@ -151,7 +151,7 @@ describe('formal Excel design editor', () => {
     await click('确认引用');expect([...document.querySelectorAll('[role="alert"]')].map(alert=>alert.textContent)).toEqual([]);await f.click('保存字段')
     expect(state.http.records['Base_ImportData_Field']![0]!).toMatchObject({refDataid:'V1',refTable:'数据库一@view_one',refTableDesc:'视图一',textField:'name',valueField:'id'})
   })
-  it('opens a bound table reference selector, cancels without drafts, then saves only the selected mapping',async()=>{
+  async function stagePhysicalReference() {
     const f=await open();await f.choose()
     const mappings=f.wrapper.findAllComponents(RendererTable).find(table=>table.props('dataViewKey')?.includes('@Base_ImportData_Field@'))!
     await mappings.get('tbody tr').trigger('click');await flushPromises()
@@ -170,6 +170,22 @@ describe('formal Excel design editor', () => {
       await vi.waitFor(()=>expect(field.getComponent(ElSelect).props('disabled')).toBe(false));field.getComponent(ElSelect).vm.$emit('update:modelValue',value);await flushPromises()
     }
     await click('确认引用');expect(state.http.saves).toEqual([])
+    return f
+  }
+  it('does not write a staged physical reference after its registered outputs change',async()=>{
+    const f=await stagePhysicalReference()
+    const target=state.http.records['Base_TblField']!.find(row=>row['rowid']==='F2')!
+    const title=target['cnname']
+    target['cnname']='变更后的标题'
+    await f.click('保存字段')
+    expect(state.http.saves).toEqual([])
+    expect(state.dirtySources[0]?.isDirty).toBe(true)
+    target['cnname']=title
+    await f.click('保存字段')
+    expect(state.http.saves.map(save=>save.table)).toEqual(['Base_ImportData_Field'])
+  })
+  it('opens a bound table reference selector, cancels without drafts, then saves only the selected mapping',async()=>{
+    const f=await stagePhysicalReference()
     await f.click('保存字段')
     expect(state.http.saves.map(save=>save.table)).toEqual(['Base_ImportData_Field'])
     expect(state.http.records['Base_ImportData_Field']![0]!).toMatchObject({refDataid:'T1',refTable:'数据库一@table_one',textField:'name',valueField:'id',isDict:0,filterField:'',filterValue:''})

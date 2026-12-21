@@ -32,7 +32,7 @@
 
 第 1087 批（数据空间预览，本地验证）。[同号历史](../../tests/runtime/page/design/native/design-page/data-space-preview-isolation.test.ts#L17)换空间后清除原预览和恢复入口，读取失败不报空历史。[创建快照后旧列表迟到](../../tests/runtime/page/design/native/design-page/data-space-preview-isolation.test.ts#L50)不能替换新空间记录。视图、关系和级联面板共用[远端预览](../../tests/runtime/page/design/native/design-page/data-space-preview-isolation.test.ts#L79)，换会话、换选择、修订变化或重读失败后不得沿用旧原文。实服版本及正式采用待验。
 
-2026-12-17 第 879 批（03-04-01-02，合并回归）。第 812 批增加的整批证明复核暴露 Excel 换源按提交次序先读字段、再读父配置时，级联使刚取得的字段证明失效。[联合回读](../../src/platform-adapters/data-space/model-source/data-space-definition-save.ts#L558)在丢弃本批草稿前按查询级联排出父子次序，成环即拒绝。仅重排本批读取，保留提交次序、完整性和逐视图原次证明。[换源恢复](../../tests/runtime/page/semi-structured/excel-import/excel-import-target.test.ts#L189)验证显式采用时父配置先于字段读取，无新增写入，不据此确认原命令成功。编辑器、换源和设计客户端三文件 81 例通过。
+2026-12-17 第 879 批（03-04-01-02，合并回归）。第 812 批增加的整批证明复核暴露 Excel 换源按提交次序先读字段、再读父配置时，级联使刚取得的字段证明失效。[联合回读](../../src/platform-adapters/data-space/model-source/data-space-definition-save.ts#L558)在丢弃本批草稿前按查询级联排出父子次序，成环即拒绝。仅重排本批读取，保留提交次序、完整性和逐视图原次证明。[换源恢复](../../tests/runtime/page/semi-structured/excel-import/excel-import-target.test.ts#L204)验证显式采用时父配置先于字段读取，无新增写入，不据此确认原命令成功。编辑器、换源和设计客户端三文件 81 例通过。
 
 2026-12-17 第 813 批（03-04-01-03，本地）。[工具依赖读取](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L126)在已读行数等于总数但仍有后续页时拒绝确认完整。[清单和文件两组反例](../../tests/runtime/page/design/native/model/references/data-space-model-rename.test.ts#L1026)用另一空间同名模型排除已有引用干扰，模拟后续页标志，确认解绑及改名预览都被阻止，无数据库或工具文件写入。未验证实服清单覆盖及企业版本采用。
 

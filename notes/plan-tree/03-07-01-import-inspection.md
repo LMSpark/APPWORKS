@@ -27,6 +27,8 @@
 
 2026-12-22 [第 1277 批](../data-space-retirement-ledger.md#appworks-excel-input-1277)（03-07-01-01，本地已验）。[设计器](../../src/views/features/data-platform/semi-structured/excel-import/ui/excel-import-editor-page.vue#L188)允许固定、重选复核及解除。用两张工作表验证未选中节点的变更，原查询和草稿不变。仅比较已保存声明和待导入文件，未核模板当前字节，未执行 03-07-01-02。
 
+2026-12-22 [第 1279 批](../data-space-retirement-ledger.md#appworks-physical-sources-1279)（03-07-01-01，本地已验）。[配置命令](../../src/platform-adapters/resources/semi-structured/excel-import/configuration-edit.ts#L191)在联合应用前重读目标及完整字段。类型、原键和库关系改变都不写入，保留原配置及草稿。表和视图的引用复核对象路径与两个字段。原回执未决时不重新选用或重发。逐行导入另验。
+
 2026-12-22 [第 1278 批](../data-space-retirement-ledger.md#appworks-dictionary-consumers-1278)（03-07-01-01，本地已验）。确认引用后、字段保存前复核字典原键与输出。换键或改名未写入，草稿可恢复。已发而回执未知只核原保存，不重选、不重发。正式导入与逐行结果仍待验。
 
 ## 验收标准

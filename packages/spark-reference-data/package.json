@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "type": "module",
   "license": "MIT",
-  "description": "字典定义与条目的查询、候选校验和分项保存",
+  "description": "物理来源选择及复核、字典定义与条目的查询、候选校验和分项保存",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",

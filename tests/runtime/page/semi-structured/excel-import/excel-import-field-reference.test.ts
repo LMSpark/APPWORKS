@@ -38,6 +38,31 @@ it('writes physical field names instead of selector row IDs and removes old dict
  await f.target.ds.saveChanges({views:[{tableName:'Base_ImportData_Field',viewId:'default'}]})
  expect(f.target.http.records['Base_ImportData_Field']![0]!).toMatchObject({textField:'name',valueField:'id',filterValue:''})
 })
+it('rejects a retired picker source when a staged field is saved directly through the original DataSet', async()=>{
+ const f=await fixture()
+ await f.command.select({check:()=>{},scope:'browse',kind:'Table',source:f.source.dataSet})
+ f.sources.clear()
+ await expect(f.target.ds.saveChanges({views:[{tableName:'Base_ImportData_Field',viewId:'default'}]})).rejects.toThrow('物理来源')
+ expect(f.target.http.saves).toEqual([])
+})
+
+it('rechecks an edited stored reference without borrowing an application from another database relationship',async()=>{
+ const f=await fixture()
+ const command=await stored(f,{isDict:0,refDataid:'T1',refTable:'数据库一@table_one',textField:'name',valueField:'id',filterField:'',filterValue:''})
+ await command.restoreStored({loadSource:loadSource(f),assertCurrent:()=>{}})
+ f.choose('Base_TblField','F1','storedTableText')
+ await command.select({scope:'stored',kind:'Table',source:f.source.dataSet,check:()=>{}})
+ const fields=f.source.http.records['Base_TblField']!
+ const original=fields.find(row=>row['rowid']==='F1')!
+ original['rowid']='NEW'
+ const save=()=>f.target.ds.saveChanges({views:[{tableName:'Base_ImportData_Field',viewId:'default'}]})
+ await expect(save()).rejects.toThrow('物理来源字段')
+ expect(f.target.http.saves).toEqual([])
+ original['rowid']='F1'
+ expect((await save()).success).toBe(true)
+ expect(f.target.http.saves).toHaveLength(1)
+ expect(f.target.http.records['Base_ImportData_Field']![0]).toMatchObject({textField:'id',valueField:'id'})
+})
 it('refuses a browsed table path that the backend can resolve to another table primary-key alias',async()=>{
  const f=await fixture();f.source.http.records['_Base_TblList']!.push({rowid:'table_one',dbid:'D1',tblname:'different'})
  await expect(f.command.select({scope:'browse',kind:'Table',source:f.source.dataSet,check:()=>{}})).rejects.toThrow('不唯一')

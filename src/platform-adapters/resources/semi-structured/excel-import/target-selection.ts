@@ -4,6 +4,7 @@
  * 边界：不查询、不保存、不持有业务草稿；所有变更和取消仍由原DataView负责。
  * AI用途：Excel配置页确认目标表时复用正式来源选择，保留物理名称、字段类型及原生取消责任。
  */
+import {PhysicalSource} from '@spark-appworks/spark-reference-data'
 import {RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {validateExcelTargetReferences} from './target-references'
@@ -50,49 +51,33 @@ function ready(view: DataView | undefined): DataView {
   if (!view || view.destroyed || view.requestState !== RequestState.Loaded || view.loadingError || view.mutating || view.hasUnconfirmedSave) throw new Error('Excel来源查询尚未就绪')
   return view
 }
-function text(view: DataView, row: DataRow, input: string | Readonly<{name: string; optional: true}>): string {
-  const name = typeof input === 'string' ? input : input.name, optional = typeof input !== 'string'
-  if (view.fieldAccess(row, name).read !== 'visible') {if (optional) return ''; throw new Error(`Excel来源字段不可读: ${name}`)}
+function text(view: DataView, row: DataRow, name: string): string {
+  if (view.fieldAccess(row, name).read !== 'visible') throw new Error(`Excel来源字段不可读: ${name}`)
   const value = row[name]
   if (typeof value === 'string' && value.trim()) return value.trim()
-  if (optional) return ''
   throw new Error(`Excel来源缺少身份或类型: ${name}`)
 }
-function selected(view: DataView, requireCurrent = false): DataRow {
-  const values = view.getSelectedValues(), row = view.rows.find(candidate => view.getPkKey(candidate) === values[0])
-  const projected = view.readSnapshot().rows.find(candidate => candidate['rowid'] === values[0])
-  if (values.length !== 1 || !row || !projected || requireCurrent && view.currentRow !== row) throw new Error('请选择唯一Excel来源记录')
-  return projected
-}
-/** @param dataSet 本次PageRuntime按需加载的34B来源。 @returns 经身份、归属和读取权限核对的物理目标及完整字段映射。 */
-export function projectExcelTarget(dataSet: DataSet): ExcelTarget {
+/** 在原目录确认物理身份，将字段类型投影到 Excel。复核时使用原类型和登记键。 */
+export function captureExcelTarget(dataSet: DataSet) {
   if (dataSet.destroyed || dataSet.scenarioId !== sourceScene) throw new Error('Excel来源空间身份不匹配')
-  const apps = ready(dataSet.getView('Base_AppSystemList')), databases = ready(dataSet.getView('Base_AppAndSource_Relation'))
-  const tables = ready(dataSet.getView('_Base_TblList')), fields = ready(dataSet.getView('Base_TblField', 'excelFields'))
-  for (const view of [apps, databases, tables, fields]) if (view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()
-    || view.dataTable?.modelBinding?.modelName !== view.tableName) throw new Error('Excel来源必须来自正式模型结果，不能使用来源草稿')
-  const app = selected(apps), database = selected(databases, true), table = selected(tables, true)
-  const applicationId = text(apps, app, 'rowid'), tableId = text(tables, table, 'rowid')
-  const cascades = dataSet.getParentCascades(tables.tableName, tables.viewId)
-  const cascade = cascades[0]
-  if (text(databases, database, 'sysid') !== applicationId || cascades.length !== 1 || cascade?.parentTable !== databases.tableName || cascade.parentViewId !== databases.viewId || cascade.autoLoad !== true
-    || JSON.stringify(cascade.filterBindings) !== JSON.stringify([{sourceField: 'conid', targetField: 'dbid', operator: 'eq'}])
-    || JSON.stringify(dataSet.resolveCascadeFilter(cascade)) !== JSON.stringify({field: 'dbid', operator: 'eq', value: text(databases, database, 'conid')})) throw new Error('Excel目标数据库查询范围已变化')
-  if (!tables.readSnapshot().rows.some(row => row['rowid'] === tableId)) throw new Error('Excel目标不属于本次正式数据库查询')
-  if (!fields.isCompleteResult()) throw new Error('Excel目标字段尚未完整查询')
-  const physical = `${text(databases, database, 'conName')}@${text(tables, table, 'tblname')}`
-  const names = new Set<string>(), ids = new Set<string>()
-  const mappings = fields.rows.map(row => {
-    if (text(fields, row, 'tblid') !== tableId) throw new Error('Excel来源字段不属于所选表')
-    const name = text(fields, row, 'enname'), id = text(fields, row, 'rowid')
-    if (names.has(name.toLowerCase()) || ids.has(id)) throw new Error('Excel来源字段身份或名称重复')
-    names.add(name.toLowerCase()); ids.add(id)
-    const type = text(fields, row, 'DataType').toLowerCase()
-    return {name, title: text(fields, row, {name: 'cnname', optional: true}) || name, index: '', type: /date|time/.test(type) ? 2 : /int|decimal|numeric|number|float|double|real|money/.test(type) ? 1 : 0}
-  })
-  if (!mappings.length) throw new Error('所选目标没有可映射字段')
-  const description = text(tables, table, {name: 'tbldesc', optional: true})
-  return {applicationId, applicationName: text(apps, app, 'AppName'), table: physical, description: description ? `${description}[${physical}]` : physical, fields: mappings}
+  const target = PhysicalSource.captureTable(dataSet, 'excelFields')
+  const physical = `${target.databaseName}@${target.name}`
+  const selection: ExcelTarget = {
+    applicationId: target.applicationId, applicationName: target.applicationName, table: physical,
+    description: target.description ? `${target.description}[${physical}]` : physical,
+    fields: target.columns.map(field => {
+      const type = field.dataType.toLowerCase()
+      return {name: field.name, title: field.title, index: '', type: /date|time/.test(type) ? 2 : /int|decimal|numeric|number|float|double|real|money/.test(type) ? 1 : 0}
+    }),
+  }
+  const signature = JSON.stringify(target)
+  return {
+    selection,
+    assertSelection() {
+      if (JSON.stringify(PhysicalSource.captureTable(dataSet, 'excelFields')) !== signature) throw new Error('来源选择已变化，请重新确认')
+    },
+    verify: (check: () => void) => PhysicalSource.verifyTable(dataSet, target, check),
+  }
 }
 
 /**

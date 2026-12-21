@@ -81,7 +81,7 @@ flowchart LR
 | [spark-json-document](../../packages/spark-json-document/package.json) | utils | JSON 文档、Schema 与树结构 |
 | [spark-files](../../packages/spark-files/package.json) | 无 | 文件上传和回读状态、版本定位 |
 | [spark-process](../../packages/spark-process/package.json) | json-document、utils | 工作流排版与审批图投影 |
-| [spark-reference-data](../../packages/spark-reference-data/package.json) | data | 字典定义与条目的查询、候选校验和分项保存 |
+| [spark-reference-data](../../packages/spark-reference-data/package.json) | data | 物理来源选择及复核、字典定义与条目的查询、候选校验和分项保存 |
 | [spark-numbering](../../packages/spark-numbering/package.json) | data、json-document、utils | 业务编号的规则分段、初始化日期和顺序区间 |
 | [spark-batch](../../packages/spark-batch/package.json) | data、json-document、utils | Excel 批量导入的版式、转换规则和 PDF 校验的原次恢复 |
 | [spark-approval](../../packages/spark-approval/package.json) | data、utils | 审批办理的分支、候选人、人数及后继条件 |

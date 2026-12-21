@@ -1,7 +1,7 @@
 import {afterEach, expect, it, vi} from 'vitest'
 import {RequestState} from '@spark-appworks/spark-data'
 import {createSourceFixture} from '../../structured-config/data-code/source-picker/fixture'
-import {projectExcelTarget, stageExcelTarget} from '@/platform-adapters/resources/semi-structured/excel-import/target-selection'
+import {captureExcelTarget, stageExcelTarget} from '@/platform-adapters/resources/semi-structured/excel-import/target-selection'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import {PageRuntime, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
@@ -21,7 +21,7 @@ async function source() {
 }
 it('projects physical target identity and exact typed mappings without converting ordIdx into Excel indices', async () => {
   const f = await source()
-  expect(projectExcelTarget(f.dataSet)).toEqual({applicationId: 'A1', applicationName: '应用一', table: '数据库一@table_one', description: '数据库一@table_one',
+  expect(captureExcelTarget(f.dataSet).selection).toEqual({applicationId: 'A1', applicationName: '应用一', table: '数据库一@table_one', description: '数据库一@table_one',
     fields: [{name: 'id', title: '编号', type: 1, index: ''}, {name: 'name', title: '名称', type: 0, index: ''}]})
   expect(f.http.saves).toEqual([])
 })
@@ -29,15 +29,15 @@ it('accepts the application value member without inventing an application curren
   const f = await source(), apps = f.dataSet.getView('Base_AppSystemList')!
   apps.setCurrentRow(null)
   expect(apps.getSelectedValues()).toEqual(['A1'])
-  expect(() => projectExcelTarget(f.dataSet)).not.toThrow()
+  expect(() => captureExcelTarget(f.dataSet).selection).not.toThrow()
 })
 it('rejects foreign database identity and nontext source types instead of guessing mappings', async () => {
   const f = await source(), databases = f.dataSet.getView('Base_AppAndSource_Relation')!, row = databases.currentRow!
   row['sysid'] = 'FOREIGN'
-  expect(() => projectExcelTarget(f.dataSet)).toThrow('数据库')
+  expect(() => captureExcelTarget(f.dataSet).selection).toThrow('数据库')
   row['sysid'] = 'A1'
   f.dataSet.getView('Base_TblField', 'excelFields')!.rows[0]!['DataType'] = 1
-  expect(() => projectExcelTarget(f.dataSet)).toThrow('类型')
+  expect(() => captureExcelTarget(f.dataSet).selection).toThrow('类型')
 })
 
 async function target() {
@@ -56,7 +56,7 @@ async function target() {
 }
 it('stages the replacement in original views without saving and retains unrelated node edits', async () => {
   const s = await source(), f = await target(); f.nodes.updateEditingValue('C1', 'sheetName', '此前名称草稿')
-  const staged = await stageExcelTarget({...f, nodeId: 'C1', selection: projectExcelTarget(s.dataSet), assertCurrent: () => {}})
+  const staged = await stageExcelTarget({...f, nodeId: 'C1', selection: captureExcelTarget(s.dataSet).selection, assertCurrent: () => {}})
   expect(f.nodes.getEditingRow('C1')).toMatchObject({sheetName: '此前名称草稿', table: '数据库一@table_one', relatedappid: 'A1'})
   expect(f.fields.rows.map(row => row['name'])).toEqual(['id', 'name'])
   expect(f.fields.dirtyTracking.pendingDeleteIds.has('OLD')).toBe(true)
@@ -70,7 +70,7 @@ it('stages the replacement in original views without saving and retains unrelate
 it('restores the original field set and unrelated node draft if native staging is interrupted', async () => {
   const s = await source(), f = await target(); f.nodes.updateEditingValue('C1', 'sheetName', '此前名称草稿')
   const remove = vi.spyOn(f.fields, 'removeRow').mockRejectedValue(new Error('injected local interruption'))
-  await expect(stageExcelTarget({...f, nodeId: 'C1', selection: projectExcelTarget(s.dataSet), assertCurrent: () => {}})).rejects.toThrow('local interruption')
+  await expect(stageExcelTarget({...f, nodeId: 'C1', selection: captureExcelTarget(s.dataSet).selection, assertCurrent: () => {}})).rejects.toThrow('local interruption')
   remove.mockRestore()
   expect(f.fields.rows.map(row => row['rowid'])).toEqual(['OLD'])
   expect(f.fields.dirtyTracking.hasPendingChanges()).toBe(false)
@@ -82,7 +82,7 @@ it('preserves an old mapping edit arriving while source rows are being staged',a
  const spy=vi.spyOn(f.fields,'addRow').mockImplementation(async data=>{
   const row=await add(data);f.fields.updateEditingValue('OLD','title','并发本地标题');return row
  })
- await expect(stageExcelTarget({...f,nodeId:'C1',selection:projectExcelTarget(s.dataSet),assertCurrent:()=>{}})).rejects.toThrow('原字段')
+ await expect(stageExcelTarget({...f,nodeId:'C1',selection:captureExcelTarget(s.dataSet).selection,assertCurrent:()=>{}})).rejects.toThrow('原字段')
  spy.mockRestore()
  expect(f.fields.getEditingRow('OLD')?.['title']).toBe('并发本地标题')
  expect(f.fields.dirtyTracking.pendingCreateIds.size).toBe(0)
@@ -100,7 +100,7 @@ it.each(['title','index'])('compares fresh %s against the native pending-delete 
 it('refuses classical source replacement in enabled relative layout without changing hidden mappings',async()=>{
  const s=await source(),f=await target(),rows=f.fields.readSnapshot().rows
  f.nodes.updateEditingValue('C1','sheet_layout_json','{"enabled":true,"version":1,"regions":[]}')
- await expect(stageExcelTarget({...f,nodeId:'C1',selection:projectExcelTarget(s.dataSet),assertCurrent:()=>{}})).rejects.toThrow('相对版式')
+ await expect(stageExcelTarget({...f,nodeId:'C1',selection:captureExcelTarget(s.dataSet).selection,assertCurrent:()=>{}})).rejects.toThrow('相对版式')
  expect(f.fields.readSnapshot().rows).toEqual(rows)
  expect(f.fields.dirtyTracking.hasPendingChanges()).toBe(false)
  expect(f.http.saves).toEqual([])
@@ -125,14 +125,29 @@ it('keeps the joint capture unknown while parent proof is denied and later verif
   const writes = f.http.saves.length
   expect(command.getState().canCancel).toBe(false)
   expect(() => command.cancel()).toThrow('核验')
+  const catalogReads = s.http.reads.length
+  s.http.records['Base_TblField'] = []
   f.http.hiddenFields['Base_ImportData_Config'] = ['pid']
   await expect(command.save()).rejects.toThrow('树字段未返回或不可读: pid')
   expect(f.http.saves).toHaveLength(writes)
   expect(command.getState().done).toBe(false)
+  expect(s.http.reads).toHaveLength(catalogReads)
   delete f.http.hiddenFields['Base_ImportData_Config']
   await command.save()
   expect(command.getState().done).toBe(true)
   expect(f.http.saves).toHaveLength(writes)
+})
+it('can cancel a rejected target and preserve an unrelated sheet draft after a change of database relationship', async () => {
+  const s = await source(), f = await target()
+  f.nodes.updateEditingValue('C1','sheetName','保留原草稿')
+  const command = await ExcelConfigurationEdit.stage({dataSet:f.ds,nodeId:'C1',source:s.dataSet,assertCurrent:()=>{}})
+  s.http.records['Base_AppAndSource_Relation']![0]!['conid']='D2'
+  await expect(command.save()).rejects.toThrow('数据库关系已变化')
+  expect(command.getState()).toMatchObject({canCancel:true,dispatched:false})
+  command.cancel()
+  expect(f.nodes.getEditingRow('C1')).toMatchObject({sheetName:'保留原草稿',table:'OLD@TABLE'})
+  expect(f.fields.rows.map(row=>row['rowid'])).toEqual(['OLD'])
+  expect(f.http.saves).toEqual([])
 })
 it('rejects a late direct child without refreshing the original reference contract or dispatching writes', async () => {
   const s = await source(), f = await target()
@@ -162,7 +177,7 @@ it('refuses a late invalid node draft arriving during the asynchronous reference
 })
 it('rejects an immediate field view before a source preview can dispatch any write', async () => {
   const s = await source(), f = await target(); f.fields.commitMode = 'immediate'
-  await expect(stageExcelTarget({...f, nodeId: 'C1', selection: projectExcelTarget(s.dataSet), assertCurrent: () => {}})).rejects.toThrow('暂存')
+  await expect(stageExcelTarget({...f, nodeId: 'C1', selection: captureExcelTarget(s.dataSet).selection, assertCurrent: () => {}})).rejects.toThrow('暂存')
   expect(f.http.saves).toEqual([])
 })
 it('refuses a same-count replacement of the original mapping identities before dispatch', async () => {

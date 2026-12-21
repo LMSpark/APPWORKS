@@ -6,7 +6,7 @@
  */
 import {RequestState, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {DataSpaceDefinitionSave, definitionTargetDraftSignature, verifyDataSpaceDefinitionCapture, type DataSpaceDefinitionCaptureBatch} from '@/platform-adapters/data-space/model-source/data-space-definition-save'
-import {projectExcelTarget, stageExcelTarget, type ExcelTarget, type ExcelTargetStaging} from './target-selection'
+import {captureExcelTarget, stageExcelTarget, type ExcelTargetStaging} from './target-selection'
 import {validateExcelTargetReferences} from './target-references'
 import {assertExcelEditedReferences, type ExcelEditTarget} from './edit-references'
 
@@ -38,7 +38,7 @@ export class ExcelConfigurationEdit {
   readonly #schemeId: string
   readonly #modelId: string
   readonly #scenarioId: string
-  #selection: ExcelTarget | undefined
+  #source: ReturnType<typeof captureExcelTarget> | undefined
   #preparedSignature: string | undefined
 
   /** 捕获正式配置、映射与引用的首轮只读证明，不创建额外编辑真源。 */
@@ -63,10 +63,10 @@ export class ExcelConfigurationEdit {
       const view=input.dataSet.getView(name)
       if(view?.requestState !== RequestState.Loaded||view.loadingError)throw new Error('Excel来源替换的原查询未就绪')
     }
-    const command = new ExcelConfigurationEdit(input, true), selection = projectExcelTarget(input.source), signature = JSON.stringify(selection)
-    command.#selection = selection
-    command.#staged = await stageExcelTarget({nodes: command.#nodes, fields: command.#fields, nodeId: input.nodeId, selection,
-      assertCurrent: () => {input.assertCurrent(); if (JSON.stringify(projectExcelTarget(input.source)) !== signature) throw new Error('来源选择已变化，请重新确认')}})
+    const command = new ExcelConfigurationEdit(input, true), source = captureExcelTarget(input.source)
+    command.#source = source
+    command.#staged = await stageExcelTarget({nodes: command.#nodes, fields: command.#fields, nodeId: input.nodeId, selection: source.selection,
+      assertCurrent: () => {input.assertCurrent(); source.assertSelection()}})
     return command
   }
   /** @param input 原节点或映射视图的本次结构变更，不扩大用户所选保存范围。 */
@@ -129,7 +129,6 @@ export class ExcelConfigurationEdit {
     this.unchanged();return targets
   }
   private staged(): ExcelTargetStaging {if (this.#staged === undefined) throw new Error('Excel来源替换尚未暂存'); return this.#staged}
-  private selection(): ExcelTarget {if (this.#selection === undefined) throw new Error('Excel来源选择缺失'); return this.#selection}
   private unchanged(): void {
     this.guard()
     if (this.#signature !== undefined && this.signature() !== this.#signature) throw new Error('原来源替换提交后出现新修改，已保留，请先处理')
@@ -168,12 +167,14 @@ export class ExcelConfigurationEdit {
     }
     const currentNode = this.#nodes.currentRow, name = this.#nodes.getEditingRow(this.input.nodeId)?.['sheetName']
     if (!currentNode || this.#nodes.fieldAccess(currentNode, 'sheetName').read !== 'visible' || typeof name !== 'string' || !name.trim()) throw new Error('请输入工作表名称')
+    const source = this.#source
+    if (!source) throw new Error('Excel来源选择缺失')
     const originalDraft = this.signature()
     const rules = this.input.dataSet.getView('Base_Import_Transform_Rule')
     if (rules === undefined) throw new Error('Excel原规则视图缺失')
     if (rules.hasEditingChanges() || rules.dirtyTracking.hasPendingChanges()) throw new Error('请先保存或取消当前配置规则修改')
     const children = this.#nodes.rows.filter(row => row['pid'] === this.input.nodeId)
-    validateExcelTargetReferences({node: {...this.#nodes.getEditingRow(this.input.nodeId), table: this.#oldTable}, children, rules: rules.readSnapshot().rows, oldFields: this.#oldFields, selection: this.selection()})
+    validateExcelTargetReferences({node: {...this.#nodes.getEditingRow(this.input.nodeId), table: this.#oldTable}, children, rules: rules.readSnapshot().rows, oldFields: this.#oldFields, selection: source.selection})
     const prefix = `excelSource_${crypto.randomUUID().replaceAll('-', '')}`, nodes = this.#nodes.createQueryView(prefix), references = rules.createQueryView(prefix), fields = this.#fields.createQueryView(prefix)
     nodes.treeMode = 'flat'
     nodes.filterExpression = {logic: 'or', filters: [{logic: 'and', filters: [{field: 'schemeid', operator: 'eq', value: this.#schemeId}, {field: 'rowid', operator: 'eq', value: this.input.nodeId}]}, {field: 'pid', operator: 'eq', value: this.input.nodeId}]}
@@ -187,6 +188,8 @@ export class ExcelConfigurationEdit {
       if(!node||changed.some(field=>nodes.fieldAccess(node,field).write!=='allowed'))throw new Error('当前正式配置查询不允许修改目标')
       if (this.referenceProof(nodes, references) !== this.#referenceBaseline) throw new Error('原配置、直接子级或转换规则引用已变化，保留原替换意图')
       await assertExcelEditedReferences({dataSet: this.input.dataSet, nodeId: this.input.nodeId, targets: [{view: this.#nodes, ids: [this.input.nodeId]}], sourceNodeId: this.input.nodeId, assertCurrent: () => this.assertDraft(originalDraft)})
+      await source.verify(() => this.assertDraft(originalDraft))
+      this.assertDraft(originalDraft)
       this.#preparedSignature = originalDraft
     } finally {nodes.dataTable?.destroyView(nodes.viewId); fields.dataTable?.destroyView(fields.viewId); references.dataTable?.destroyView(references.viewId)}
   }

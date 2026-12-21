@@ -4,6 +4,7 @@
  * 边界：只读正式元数据；不猜应用关系，不复制候选或编辑行，不提交或规范化原引用。
  * AI用途：重开Excel引用选择器时复用同一DataSet的独立查询范围和服务路径校验。
  */
+import {PhysicalSource} from '@spark-appworks/spark-reference-data'
 import {RequestState,type DataSet,type DataView,type DataRow,type DataViewFilterTree} from '@spark-appworks/spark-data'
 import {withQueryView} from '@spark-appworks/spark-data'
 /** 已存引用的身份及两个字段；描述不参与定位。 */
@@ -48,19 +49,6 @@ async function load(source:DataView,filter:DataViewFilterTree|undefined,check:()
  source.readSnapshot()
 }
 function pick(source:DataView,row:DataRow,check:()=>void):void{check();source.setCurrentRow(row);check();source.setSelectedRows([row]);check()}
-/** 按服务的表优先、名称或主键别名匹配规则核对精确物理路径。 */
-export async function assertExcelReferencePath(input:Readonly<{source:DataSet;databaseId:string;name:string;id:string;kind:'Table'|'View';check():void}>):Promise<void>{
- const read=async(table:string,nameField:string)=>{
-  const original=view(input.source,table,'default')
-  await withQueryView(original, 'excelReferenceRoute',async query=>{
-   query.treeMode='flat';query.queryConfig={fields:table==='_Base_TblList'?['rowid','tblname']:['rowid','dbid','vewname'],allPages:true}
-   await load(query,{logic:'and',filters:[{field:'dbid',operator:'eq',value:input.databaseId},{logic:'or',filters:[{field:nameField,operator:'eq',value:input.name},{field:'rowid',operator:'eq',value:input.name}]}]},input.check)
-   if(table==='_Base_TblList'&&input.kind==='View'){if(query.total!==0)throw new Error('同库存在优先匹配的数据表，不能保存为视图引用')}
-   else{const row=query.rows[0];if(query.total!==1||!row||query.getPkKey(row)!==input.id||text(query,row,nameField)!==input.name||table==='_Base_ViewList'&&text(query,row,'dbid')!==input.databaseId)throw new Error('物理引用路径不唯一或已变化')}
-     })
- }
- await read('_Base_TblList','tblname');if(input.kind==='View')await read('_Base_ViewList','vewname')
-}
 function objectFilter(reference:ExcelStoredReference,input:Readonly<{databaseId:string|string[];name:string;field:string}>):DataViewFilterTree{
  return {logic:'and',filters:[{field:'dbid',operator:Array.isArray(input.databaseId)?'in':'eq',value:input.databaseId},{field:'rowid',operator:'eq',value:reference.refDataid},{field:input.field,operator:'eq',value:input.name}]}
 }
@@ -93,7 +81,7 @@ export async function restoreExcelStoredObject(input:Readonly<{source:DataSet;re
   if(matches.length!==1)throw new Error('已存引用的物理库无法唯一确定');databaseId=matches[0]
  }
  if(!databaseId||!databaseIds.includes(databaseId))throw new Error('已存引用的物理库归属不匹配')
- await assertExcelReferencePath({source,databaseId,name,id:reference.refDataid,kind,check})
+ await PhysicalSource.verifyPath({source,databaseId,name,id:reference.refDataid,kind,check})
  check();pick(object,row,check)
  const columns=kind==='View'?['storedViewText','storedViewValue']:['storedTableText','storedTableValue']
  for(const [index,id] of columns.entries()){

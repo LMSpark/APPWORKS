@@ -9,7 +9,7 @@ import {APPLICATION_CATALOG_PROJECT_ID} from '@/platform-adapters/application-ac
 import {lowcodeApi} from '../../../lowcode-http'
 import {loadLowcodeRuntimeScenario} from '../../../data-space/runtime'
 import {validateExcelTransformRule, validateSingleExportLayout} from '@spark-appworks/spark-batch'
-import {excelDictionaryRule} from './dictionary-references'
+import {excelMappingRule} from './mapping-references'
 import {createExcelTransformReferences} from './transform/references'
 import {createExcelSortReferences,validateExcelSort} from './transform/sort-fields'
 import {createExcelLayoutReferences,createExcelLayoutDeleteReferences} from './layout/references'
@@ -62,7 +62,7 @@ export class LowcodeExcelImport {
     const mappings=dataSet.tables['Base_ImportData_Field']
     if(mappings){
       if(mappings.modelBinding?.modelName!=='Base_ImportData_Field')throw Error('Excel字段映射模型身份不符')
-      mappings.setQuerySaveRule({groups:[excelDictionaryRule(dataSet,getPage)]})
+      mappings.setQuerySaveRule({groups:[excelMappingRule(dataSet,getPage)]})
     }
     const nodes=dataSet.getView('Base_ImportData_Config')?.dataTable
     if(!nodes)throw Error('Excel排序缺少原节点模型')

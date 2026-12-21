@@ -27,11 +27,11 @@
 
 ### 现状与建设计划
 
-[spark-reference-data](00-appworks-plan.md#package-spark-reference-data)负责字典定义与条目的查询、候选校验和分项保存。专题页面与宿主适配负责执行域和业务输入，[spark-data](00-appworks-plan.md#package-spark-data)提供数据执行基础，[spark-ai](00-appworks-plan.md#package-spark-ai)仅参与字典候选的字段筛选。先核来源、归属与版本，再验变更和撤销。不启用目录时已有正式绑定仍能工作。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
+[spark-reference-data](00-appworks-plan.md#package-spark-reference-data)负责物理来源选择及复核、字典定义与条目的查询、候选校验和分项保存。专题页面与宿主适配负责执行域和业务输入，[spark-data](00-appworks-plan.md#package-spark-data)提供数据执行基础，[spark-ai](00-appworks-plan.md#package-spark-ai)仅参与字典候选的字段筛选。先核来源、归属与版本，再验变更和撤销。不启用目录时已有正式绑定仍能工作。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
 
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |
-| [03-06-07-02-01](#03-06-07-02-01) 发现来源 | 已有物理来源预览和登记命令。[preview-view-ops.ts 208](../../src/platform-adapters/resources/database/catalog/table/preview-view-ops.ts#L208)、[register-view-ops.ts 53](../../src/platform-adapters/resources/database/catalog/table/register-view-ops.ts#L53) | 补齐功能 | 原目录同名目标阻断，跨页稳定键及服务授权投影仍须核实 | 按正式库、表、视图及来源核键，隐藏或未读全时禁止替代绑定 |
+| [03-06-07-02-01](#03-06-07-02-01) 发现来源 | 物理来源预览和登记由目录适配办理。Excel 换表和引用通过包核原键与可读输出。[preview-view-ops.ts 208](../../src/platform-adapters/resources/database/catalog/table/preview-view-ops.ts#L208)、[register-view-ops.ts 53](../../src/platform-adapters/resources/database/catalog/table/register-view-ops.ts#L53) | 补齐功能 | 原目录同名目标阻断，跨页稳定键及服务授权投影仍须核实 | 按正式库、表、视图及来源核键，隐藏或未读全时禁止替代绑定 |
 | [03-06-07-02-02](#03-06-07-02-02) 维护字典值 | 字典维护可定位，候选追加按视图筛选 AI 可录字段。[workspace.ts 456](../../packages/spark-reference-data/src/dictionary/workspace.ts#L456)、[dictionary-setting.vue 45](../../src/views/features/data-platform/structured-config/data-dictionary/ui/dictionary-setting.vue#L45)、[workspace.ts 238](../../packages/spark-reference-data/src/dictionary/workspace.ts#L238) | 验证复用 | 编辑、候选追加和整组删除的依赖范围要分别复验 | 按原字典键查重复、并发引用和未加载条目，消费页核原值与显示名 |
 | [03-06-07-02-03](#03-06-07-02-03) 提供分类维度 | 维度有保存日志复核和草案维护。[dimension-design-page.vue 424](../../src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-design-page.vue#L424)、[use-application-function-dimension-source.ts 538](../../src/views/features/application/application-function-management/ui/use-application-function-dimension-source.ts#L538) | 核定合同 | 企业公共与应用私有的正式归属、生效版本待确认 | 双方用同名不同键试选，保存后查各自原引用与版本 |
 | [03-06-07-02-04](#03-06-07-02-04) 核引用变更 | 有删除后重查、选用编辑和资源关系入口。[dimension-design-page.vue 493](../../src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-design-page.vue#L493)、[use-application-function-dimension-source.ts 393](../../src/views/features/application/application-function-management/ui/use-application-function-dimension-source.ts#L393)、[application-database-relations-content.vue 380](../../src/views/features/application/application-context/ui/application-database-relations-content.vue#L380) | 核定合同 | 跨应用撤销的强制时点与历史解释范围待定 | 生产方解除原引用，消费方分别从已开页和新页重查 |
@@ -43,6 +43,8 @@
 2026-12-20 [第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)（03-06-07-02-02）。数据字典的设计及条目维护消费目录单选结果。选中键不可读时显示错误，不从名称或首行推断字典。
 
 2026-12-21 [第 1266 批](../data-space-retirement-ledger.md#appworks-dictionary-origin-1266)（03-06-07-02-02，本地已验）。字典维护与 AI 候选共用原定义查询校验。新增、排序、单改名称及扩展字段不得沿用被替换的定义。确认后换应用只核原次，显式重读后重新维护。部分结果不用于判定编码唯一。
+
+2026-12-22 [第 1279 批](../data-space-retirement-ledger.md#appworks-physical-sources-1279)（03-06-07-02-01、04，本地已验）。[参考数据包](../../packages/spark-reference-data/src/physical-source.ts#L206)核目录中选用的应用、库关系和表键，换表复核全部列和原类型，引用只比较所选输出。已存物理引用不补造应用关系。目录跨页稳定键及并发撤销仍待服务方证明。
 
 2026-12-22 [第 1278 批](../data-space-retirement-ledger.md#appworks-dictionary-consumers-1278)（03-06-07-02-02、04，本地已验）。[字典包](../../packages/spark-reference-data/src/dictionary/consumer.ts#L37)重读当前命名选项，按原定义键和所选输出复核引用。蓝图与 Excel 已接收。版本、历史解释、并发及撤销强制仍须服务确认。
 

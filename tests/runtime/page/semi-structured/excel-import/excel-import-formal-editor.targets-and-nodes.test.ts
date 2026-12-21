@@ -65,6 +65,24 @@ describe('formal Excel design editor', () => {
     expect(state.http.records['Base_ImportData_Config']![0]!['table']).toBeNull()
     expect(state.http.records['Base_ImportData_Field']!.map(row => row['rowid'])).toEqual(['F1'])
   })
+  it('rechecks the selected physical columns before replacing the original mappings and can recover', async () => {
+    state.http.records['Base_Import_Transform_Rule'] = []
+    const f = await open(); await f.choose(); await selectTarget(f)
+    const fields = state.http.records['Base_TblField']!
+    const index = fields.findIndex(row => row['rowid'] === 'F1')
+    const original = fields[index]!
+    for (const replacement of [{...original, DataType: 'bigint'}, {...original, rowid: 'NEW'}]) {
+      fields[index] = replacement
+      await f.click('保存目标及字段')
+      expect(state.http.saves).toEqual([])
+      expect(f.wrapper.text()).toContain('物理来源')
+      expect(state.dirtySources[0]?.isDirty).toBe(true)
+    }
+    fields[index] = original
+    await f.click('保存目标及字段')
+    expect(state.http.saves.map(save => save.table).sort()).toEqual(['Base_ImportData_Config', 'Base_ImportData_Field'])
+    expect(state.http.records['Base_ImportData_Field']!.map(row => row['name'])).toEqual(['id', 'name'])
+  })
   it('jointly saves a confirmed target and its mapped fields then reopens through a fresh page runtime', async () => {
     state.http.records['Base_Import_Transform_Rule'] = []
     const f = await open(); await f.choose(); await selectTarget(f); await f.click('保存目标及字段')

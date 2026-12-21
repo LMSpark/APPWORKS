@@ -4,10 +4,11 @@
  * 边界：视图确认仅精确核对物理路径路由；不保存、不持有业务草稿，派生字段只作选项。
  * AI用途：引用弹窗确认与清空复用原DataView检查点，不将选择器主键保存为物理字段名。
  */
+import {rememberPhysicalSource} from './mapping-references'
 import {DataViewOptionCatalog,RequestState,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
-import { DictionaryConsumer } from '@spark-appworks/spark-reference-data'
+import { DictionaryConsumer, PhysicalSource } from '@spark-appworks/spark-reference-data'
 import {definitionTargetDraftSignature} from '@/platform-adapters/data-space/model-source/data-space-definition-save'
-import {assertExcelReferencePath,restoreExcelStoredObject,type ExcelStoredReference,type ExcelStoredScope} from './stored-reference'
+import {restoreExcelStoredObject,type ExcelStoredReference,type ExcelStoredScope} from './stored-reference'
 const sourceScene='34BDBE645F461A3D83282A941D6037F4',dictionaryScene='69B79AB779DF4C12A5595DACDF3283F1'
 const dictionaryDefinitionViews=new Set<string>(['excelReferences','excelStoredReference'])
 type Source=Readonly<{view:DataView;row:DataRow}>
@@ -120,7 +121,7 @@ export class ExcelFieldReference{
   const node=this.#nodes.currentRow,row=this.#fields.currentRow
   if(this.input.dataSet.destroyed||this.input.dataSet.scenarioId!=='0F93B82141CF40852021D704B0E30BF4'||this.#fields.dataTable?.modelBinding?.modelName!=='Base_ImportData_Field'||row!==this.#row||this.#fields.getPkKey(row)!==this.input.fieldId||!node||this.#nodes.getPkKey(node)!==this.input.nodeId||this.#nodes.queryContext['importConfigId']!==this.#scheme||this.#nodes.fieldAccess(node,'schemeid').read!=='visible'||node['schemeid']!==this.#scheme||this.#fields.fieldAccess(row,'configid').read!=='visible'||row['configid']!==this.input.nodeId||this.#fields.hasUnconfirmedSave||this.#fields.mutating)throw new Error('原引用映射上下文已失效')
  }
- private apply(values:Readonly<Record<string,string|number>>,check:()=>void):void{
+ private apply(values:Readonly<Record<string,string|number>>,check:()=>void,keys?:Parameters<typeof rememberPhysicalSource>[1]):void{
   this.current()
   const fields=Object.keys(values)
   if(fields.some(field=>{const access=this.#fields.fieldAccess(this.#row,field);return access.read!=='visible'||access.write!=='allowed'}))throw new Error('当前映射不允许成组修改引用字段')
@@ -128,6 +129,7 @@ export class ExcelFieldReference{
   try{for(const [field,value] of Object.entries(values)){this.current();check();this.#fields.updateEditingValue(this.input.fieldId,field,value)}this.current();check()}
   catch(cause){checkpoint.restore();throw cause}
   finally{checkpoint.release()}
+  rememberPhysicalSource(this.#row,keys)
  }
  private storedReference():ExcelStoredReference|undefined{
   this.current();const row=this.#fields.getEditingRow(this.input.fieldId)
@@ -165,10 +167,10 @@ export class ExcelFieldReference{
    const source=selected(input.source,'Base_TblField',viewId),names=new Set<string>();witnesses.push(source)
    if(!source.view.isCompleteResult())throw new Error('引用字段尚未完整读取')
    for(const row of source.view.rows){const candidate={view:source.view,row},name=text(candidate,'enname');if(text(candidate,'tblid')!==input.id||names.has(name.toLowerCase()))throw new Error('引用字段归属错误或名称重复');names.add(name.toLowerCase())}
-   return {name:text(source,'enname'),label:text(source,'cnname',true)||text(source,'enname')}
+    return {id:text(source,'rowid'),name:text(source,'enname'),label:text(source,'cnname',true)||text(source,'enname')}
   }
   const textField=field(views[0]),valueField=field(views[1])
-  return {values:{textField:textField.name,textFieldDesc:textField.label,valueField:valueField.name,valueFieldDesc:valueField.label},witnesses}
+  return {textId:textField.id,valueId:valueField.id,values:{textField:textField.name,textFieldDesc:textField.label,valueField:valueField.name,valueFieldDesc:valueField.label},witnesses}
  }
  private async selectStoredPhysical(input:Selection):Promise<void>{
   if(input.kind==='Dict')throw new Error('已存物理引用种类错误')
@@ -179,8 +181,9 @@ export class ExcelFieldReference{
   const fields=this.physicalFields({source:input.source,kind:input.kind,scope:'stored',id:reference.refDataid})
   if(fields.values.textField===reference.textField&&fields.values.valueField===reference.valueField){input.check();return}
   const check=()=>{this.assertStored(input,input.kind);for(const source of [object,...fields.witnesses]){if(selected(input.source,source.view.tableName,source.view.viewId).row!==source.row)throw new Error('引用路径校验期间来源选择已变化')}}
-  await assertExcelReferencePath({source:input.source,databaseId,name,id:reference.refDataid,kind:input.kind,check});check()
-  this.apply({isDict:0,refDataid:reference.refDataid,refTable:reference.refTable,refTableDesc:text(object,input.kind==='Table'?'tbldesc':'vewdesc',true)||name,filterField:'',filterValue:'',...fields.values},input.check)
+  await PhysicalSource.verifyPath({source:input.source,databaseId,name,id:reference.refDataid,kind:input.kind,check});check()
+  this.apply({isDict:0,refDataid:reference.refDataid,refTable:reference.refTable,refTableDesc:text(object,input.kind==='Table'?'tbldesc':'vewdesc',true)||name,filterField:'',filterValue:'',...fields.values},input.check,
+   {source:input.source,resolveSource:this.input.resolveSource,kind:input.kind,databaseId,objectId:reference.refDataid,textId:fields.textId,valueId:fields.valueId})
  }
  /** @param input 原正式来源中的选择；确认前不修改原映射，成功后仍未保存。 */
  async select(input:Selection):Promise<void>{
@@ -212,9 +215,11 @@ export class ExcelFieldReference{
     for(const source of witnesses){const current=selected(input.source,source.view.tableName,source.view.viewId);if(current.row!==source.row)throw new Error('引用路径校验期间来源选择已变化')}
     if(database.view.currentRow!==database.row||object.view.currentRow!==object.row)throw new Error('引用路径校验期间来源选择已变化')
    }
-   await assertExcelReferencePath({source:input.source,databaseId:text(database,'conid'),name,id,kind:input.kind,check});check()
+   await PhysicalSource.verifyPath({source:input.source,databaseId:text(database,'conid'),name,id,kind:input.kind,check});check()
   }
-  this.apply({isDict:0,refDataid:id,refTable:path,refTableDesc:title||name,...fields.values,filterField:'',filterValue:''},input.check)
+  this.apply({isDict:0,refDataid:id,refTable:path,refTableDesc:title||name,...fields.values,filterField:'',filterValue:''},input.check,
+   {source:input.source,resolveSource:this.input.resolveSource,kind:input.kind,databaseId:text(database,'conid'),objectId:id,textId:fields.textId,valueId:fields.valueId,
+    origin:{applicationId:text(app,'rowid'),relationId:text(database,'rowid')}})
  }
  /** 明确清空引用的全部业务字段；取消仍由原DataView负责。 */
  clear():void{this.apply({isDict:0,refDataid:'',refTable:'',refTableDesc:'',textField:'',textFieldDesc:'',valueField:'',valueFieldDesc:'',filterField:'',filterValue:''},()=>{})}

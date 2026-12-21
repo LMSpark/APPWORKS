@@ -67,6 +67,8 @@ readonly design: ProjectBlueprintDesign
     /** 维护选中节点、活动页面及未保存标记的本次设计会话。 */
 readonly session: ProjectSession
 
+  /** 项目资料实际参与策划时的修订，独立于选择、页面编辑及整树重载。 */
+  private materialRevision = 0
   private revisionCounter = 0
   private readonly listeners = new Set<ProjectBlueprintEventListener>()
 
@@ -89,6 +91,8 @@ readonly session: ProjectSession
   get family(): 'project' { return 'project' }
   /** 识别同一对象的不同修订，防止过期结果覆盖新内容。 */
   get revision(): number { return this.revisionCounter }
+  /** 项目级备用需求或附件生效并发生变化的次数，节点自身的材料由各节点跟踪。 */
+  get planningMaterialRevision(): number { return this.materialRevision }
   /** 项目唯一标识，作为工作区存储锚点。 */
   get projectId(): string { return this.design.projectId }
   /** 当前应用蓝图的项目标识。 */
@@ -161,6 +165,7 @@ forEachNode(callback: (node: ProjectBlueprintNode) => void): void { this.design.
     if (previous) {
       const current = this.readProjectPlanningInput()
       if (previous.requirement !== current.requirement || previous.planningAttachmentRef !== current.planningAttachmentRef) {
+        this.materialRevision++
         this.emitBlueprintChanged({scope: 'root'})
       }
     }

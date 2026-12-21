@@ -36,6 +36,8 @@
 | [03-03-03-02-03](#03-03-03-02-03) 绑定本次输入 | 运行池拒绝宿主预设与路由重复传参。调用核场景，场景输入会覆盖该场景各视图的同名查询上下文。[runtime-page.ts 156](../../packages/spark-project-model/src/page/runtime-page.ts#L156)、[runtime-page.ts 157](../../packages/spark-project-model/src/page/runtime-page.ts#L157)、[runtime-page.ts 414](../../packages/spark-project-model/src/page/runtime-page.ts#L414)、[page-runtime-pool.ts 409](../../packages/spark-app/src/router/page-runtime-pool.ts#L409)、[runtime-page.ts 415](../../packages/spark-project-model/src/page/runtime-page.ts#L415) | 补齐功能 | 宿主声明及默认值已通过本地联测，仍需核业务节点声明的正式来源 | 先按声明核节点固定值和允许的调用输入，再按用途分开页面状态、场景共用值与命名视图条件 |
 | [03-03-03-02-04](#03-03-03-02-04) 调用与返回 | 独立调用有实例标识、代次检查和销毁路径。[runtime-page.ts 173](../../packages/spark-project-model/src/page/runtime-page.ts#L173)、[runtime-call.ts 18](../../packages/spark-project-model/src/page/runtime-call.ts#L18)、[runtime-page.ts 478](../../packages/spark-project-model/src/page/runtime-page.ts#L478) | 验证复用 | 回传目标换版及发起页先关闭还要联验 | 同时打开两次，只向有效原调用回传声明内引用 |
 
+2026-12-21 [第 1268 批](../data-space-retirement-ledger.md#appworks-planning-revision-1268)（03-03-03-02-02，本地已验）。项目模型在编辑与重绑时分别跟踪路径材料和节点调用。蓝图确认与配置页审查共用调用比较，模型顺序不影响结果，减少同名引用会失效。此记录不进入持久蓝图，正式发布仍核服务版本。
+
 ## 验收标准
 
 2026-12-20 [第 1246 批](../data-space-retirement-ledger.md#appworks-shared-host-1246)（03-03-03-02-02，本地已验）。将内置三文件的完整性检查和一次装载收进项目模型。宿主继续明确给出工具身份和文件来源。30 处已改用 `PageTool.fromBundledFiles`，缺件、规则损坏和同页实例隔离用例通过。
@@ -58,7 +60,7 @@
 
 2026-12-17 第 807 批（03-03-03-02-02，本地）。[原生功能页](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L174)在装配前固定准备函数和并列首读方式。[先解析必需视图](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L219)，缺项不调用页面准备函数。准备后重新核对原主视图及所有必需选项实例。[装配期间替换函数](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L322)不改变原调用，[准备期间释放主视图或必需选项](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L370)停止首读并释放实例。可选区块仍独立加载。未验实服页面版本及真实数据权限。
 
-2026-12-17 第 806 批（03-03-03-02-01，本地）。[待识别节点](../../packages/spark-project-model/src/blueprint/project-blueprint-tree.ts#L26)保留草稿和下级任务，不按残留地址生成页面交付项。[配置、旧页面路径及 Vue 地址](../../packages/spark-project-model/src/tests/project-model.test.ts#L65)均不占用页面身份。[工作台](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L578)仍可选中草稿，同工具隐藏工单保持可设计。[工具目录](../../tests/runtime/data-space/view-design/project-tool-resource.test.ts#L137)只收正式子页版本，不混入未知父节点的版本。未验证真实保存重开、运行授权或已开实例卸载。
+2026-12-17 第 806 批（03-03-03-02-01，本地）。[待识别节点](../../packages/spark-project-model/src/blueprint/project-blueprint-tree.ts#L26)保留草稿和下级任务，不按残留地址生成页面交付项。[配置、旧页面路径及 Vue 地址](../../packages/spark-project-model/src/tests/project-model.test.ts#L96)均不占用页面身份。[工作台](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L608)仍可选中草稿，同工具隐藏工单保持可设计。[工具目录](../../tests/runtime/data-space/view-design/project-tool-resource.test.ts#L137)只收正式子页版本，不混入未知父节点的版本。未验证真实保存重开、运行授权或已开实例卸载。
 
 2026-12-16 第 610 批（03-03-03-02-04，本地）。[捕获调用](../../packages/spark-project-model/src/page/runtime-call.ts#L18)时页面须已装载且仍有效，[首次装载和重载期间](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L638)提前捕获的调用在装载完成后仍无效。[两个同名页面](../../tests/app/features/application/smart-bid/domain/operation/readers/content-operation-guide-reader.test.ts#L141)同时读取已声明的动作指南。原实例关闭、重载或中止后拒绝迟到结果，另一实例仍取得自己的指南，未声明动作不返回。工具结果由夹具提供，未证明实服业务引用的权限与版本。
 

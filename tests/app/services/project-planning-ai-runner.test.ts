@@ -324,7 +324,7 @@ describe('runProjectPlanningAiSession', () => {
     expect(editor.project.blueprintDirty).toBe(true)
   })
 
-  it.each(['attachmentRestored', 'nestedReload', 'reloadBeforeDelivery', 'selectBeforeDelivery', 'declineThenAccept', 'sourceDuringLoad', 'queryDuringLoad', 'sameNameDuringReview', 'sourceDuringReview', 'equivalentReview', 'missingReview', 'declined', 'requeryDuringReview', 'name', 'memo', 'staleName', 'staleMemo', 'otherName', 'otherMemo', 'menuChanged', 'menuKept', 'callVersionBefore', 'callVersion', 'callTarget', 'callMobile', 'callMode', 'callMenu', 'callModels', 'callExtra', 'callStable'])('checks updated leaf projection (%s)', async change => {
+  it.each(['attachmentRestored', 'nodeRestored', 'nestedReload', 'reloadBeforeDelivery', 'selectBeforeDelivery', 'declineThenAccept', 'sourceDuringLoad', 'queryDuringLoad', 'sameNameDuringReview', 'sourceDuringReview', 'equivalentReview', 'missingReview', 'declined', 'requeryDuringReview', 'name', 'memo', 'staleName', 'staleMemo', 'otherName', 'otherMemo', 'menuChanged', 'menuKept', 'callVersionBefore', 'callVersion', 'callTarget', 'callMobile', 'callMode', 'callMenu', 'callModels', 'callExtra', 'callStable'])('checks updated leaf projection (%s)', async change => {
     const editor = createEditor('demo')
     editor.project.markBlueprintClean('root')
     const tree = editor.project.blueprintTree
@@ -402,6 +402,12 @@ describe('runProjectPlanningAiSession', () => {
       reviews.push(item)
       if (change === 'declineThenAccept') checkReviewMaterial(item, reviews.length)
       expect(owner.load).not.toHaveBeenCalled()
+      if (change === 'nodeRestored') {
+        const target = editor.project.findNodeById(node.nodeId)!
+        const before = target.toNodeData()
+        target.applyBlueprintPatch({...before, capability: {...before.capability, description: '暂改需求'}})
+        target.applyBlueprintPatch(before)
+      }
       if (change === 'attachmentRestored') {
         editor.project.replaceProjectInfo({planningAttachmentRef: '临时材料.docx'})
         editor.project.replaceProjectInfo({planningAttachmentRef: undefined})
@@ -433,7 +439,7 @@ describe('runProjectPlanningAiSession', () => {
       expect(owner.saveSelectedNode).not.toHaveBeenCalled()
       return
     }
-    if (change === 'attachmentRestored') {
+    if (change === 'attachmentRestored' || change === 'nodeRestored') {
       await expect(run).rejects.toThrow('策划输入已过期')
       expect(review).toHaveBeenCalledOnce()
       expect(owner.load).not.toHaveBeenCalled()
@@ -483,6 +489,13 @@ describe('runProjectPlanningAiSession', () => {
       expect(matches?.(editor.project, node.nodeId)).toBe(change !== 'reloadBeforeDelivery' && change !== 'nestedReload')
       expect(matches?.(editor.project, editor.project.blueprintTree.nodeId)).toBe(change !== 'reloadBeforeDelivery' && change !== 'nestedReload')
       expect(matches?.(editor.project, 'missing')).toBe(false)
+      if (change === 'callStable') {
+        const current = editor.project.findNodeById(node.nodeId)!
+        const accepted = current.toNodeData()
+        current.applyBlueprintPatch({...accepted,source:{...accepted.source,planningAttachmentRef:'changed.docx'}})
+        current.applyBlueprintPatch(accepted)
+        expect(matches?.(editor.project, node.nodeId)).toBe(false)
+      }
       const replacement = editor.project.blueprintTree
       editor.project.replaceBlueprintTree(replacement)
       expect(matches?.(editor.project, node.nodeId)).toBe(false)

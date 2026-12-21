@@ -4,7 +4,6 @@
  * 边界：只做 pageDesign 领域能力注入，不手写 workflow definition（definition 由设计器落盘 JSON 承载），也不承载解释器组合（由 agent-workflow-bindings.ts 薄组合入口完成）。
  * AI用途：排查 pageDesign AI 注册如何从 definition + binding 解释而来时，用本模块定位领域 binding 片段。
  */
-import {captureBlueprintInvocation} from '@/services/project-planning/blueprint-invocation'
 import type { ClassModelKnowledgeProvider } from '@spark-appworks/spark-ai/class-model'
 import type {
   AiAgentBeforeFunctionCallDirective,
@@ -61,6 +60,7 @@ export type ResolvePageDesignPlanningContextOptions = {
 
 /** 固定页面到根的策划来源。无正文的父节点也可能持有版本或附件，不能只比对拼接后的提示词。 */
 export function capturePagePlanningSource(project: ProjectBlueprint, nodeId: string) {
+  const materialRevision = project.planningMaterialRevision
   const material = project.readProjectPlanningInput()
   const seen = new Set<string>()
   const checks: Array<() => boolean> = []
@@ -70,13 +70,9 @@ export function capturePagePlanningSource(project: ProjectBlueprint, nodeId: str
     const node = project.findNodeById(id)
     if (!node || seen.has(id)) throw Error('PAGE_DESIGN_NODE_CHANGED: 策划路径缺失或重复')
     seen.add(id)
-    if (id === nodeId) {
-      const matchesInvocation = captureBlueprintInvocation(node.toNodeData())
-      checks.push(() => matchesInvocation(node.toNodeData()))
-    }
-    const {pid, version, planningAttachmentRef, description, name} = node
-    checks.push(() => project.findNodeById(node.id) === node && node.pid === pid && (node.version ?? '') === (version ?? '')
-      && node.planningAttachmentRef === planningAttachmentRef && node.description === description && node.name === name)
+    const {id: originalId, pid, version, planningAttachmentRef, name} = node
+    const matches = node.capturePlanningSource(id === nodeId ? 'target' : 'ancestor')
+    checks.push(() => project.findNodeById(originalId) === node && matches())
     path.push(`${node.id} · ${name} · 版本 ${version?.trim() ? version.trim() : '未提供'}${reviewAttachment(planningAttachmentRef)}`)
     id = pid
   }
@@ -84,7 +80,8 @@ export function capturePagePlanningSource(project: ProjectBlueprint, nodeId: str
     reviewSource: [`项目需求 · ${material.requirement}${reviewAttachment(material.planningAttachmentRef)}`, ...path.reverse()].join('\n'),
     assertCurrent() {
       const current = project.readProjectPlanningInput()
-      if (current.requirement !== material.requirement || current.planningAttachmentRef !== material.planningAttachmentRef
+      if (project.planningMaterialRevision !== materialRevision || current.requirement !== material.requirement
+        || current.planningAttachmentRef !== material.planningAttachmentRef
         || !checks.every(check => check())) throw Error('PAGE_DESIGN_NODE_CHANGED: 原策划路径、版本或材料已变化')
     },
   }

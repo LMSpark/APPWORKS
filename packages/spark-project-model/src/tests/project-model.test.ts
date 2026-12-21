@@ -20,6 +20,7 @@ describe('ProjectBlueprint', () => {
     project.replaceBlueprintTree(createRoot([]))
     project.markBlueprintClean()
     const revision = project.revision
+    const material = project.planningMaterialRevision
     const changed = vi.fn()
     project.subscribe(changed)
     project.replaceProjectInfo({description: '登记', name: '工单'})
@@ -27,6 +28,7 @@ describe('ProjectBlueprint', () => {
     project.replaceProjectInfo({description: '办理'})
     project.replaceProjectInfo({description: '登记'})
     expect(project.revision).toBe(revision + 2)
+    expect(project.planningMaterialRevision).toBe(material + 2)
     expect(changed).toHaveBeenCalledTimes(2)
     expect(project.blueprintDirty).toBe(false)
     project.replaceBlueprintTree({...createRoot([]), capability: {name: '工单', description: '根需求'},
@@ -35,6 +37,35 @@ describe('ProjectBlueprint', () => {
     project.replaceProjectInfo({description: '备用', planningAttachmentRef: 'fallback.docx'})
     expect(project.readProjectPlanningInput()).toEqual({requirement: '根需求', planningAttachmentRef: 'root.docx'})
     expect(changed).not.toHaveBeenCalled()
+    expect(project.planningMaterialRevision).toBe(material + 2)
+  })
+
+  it('调用变更只失效目标审查，路径材料变更同时失效子页审查', () => {
+    const {project} = createWorkspace()
+    const original = node('orders')
+    const models = [{metaName: 'Order'}, {metaName: 'Line'}, {metaName: 'Line'}]
+    original.dataSpace = {scenarioId: 'sales', models}
+    project.replaceBlueprintTree(createRoot([original]))
+    const target = project.findNodeById('orders')!
+    const matches = target.captureInvocation()
+    const page = target.capturePlanningSource('target')
+    const ancestor = target.capturePlanningSource('ancestor')
+    const reordered = {...original, dataSpace: {scenarioId: 'sales', models: [...models].reverse()}}
+    target.rebindBlueprintNode(reordered, target.pid, [])
+    expect(page()).toBe(true)
+    expect(matches(reordered)).toBe(true)
+    const fewer = {...original, dataSpace: {scenarioId: 'sales', models: models.slice(0, 2)}}
+    target.applyBlueprintPatch(fewer)
+    expect(matches(fewer)).toBe(false)
+    target.applyBlueprintPatch(original)
+    expect(page()).toBe(false)
+    expect(ancestor()).toBe(true)
+    expect(matches(target.toNodeData())).toBe(true)
+    const fresh = target.capturePlanningSource('target')
+    target.rebindBlueprintNode(original, 'other', [])
+    target.rebindBlueprintNode(original, original.parentNodeId, [])
+    expect(fresh()).toBe(false)
+    expect(ancestor()).toBe(false)
   })
 
   it('按节点交付各自的逻辑场景，策划材料不带物理模型与原记录', () => {

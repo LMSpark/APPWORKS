@@ -32,7 +32,7 @@
 | --- | --- | --- | --- | --- |
 | [03-07-08-02-01](#03-07-08-02-01) 选择模板 | 报表目录有版本维护及删除处理。[report-management-page.vue 316](../../src/views/features/integration/report/ui/report-management-page.vue#L316)、[report-version-dialog.vue 283](../../src/views/features/integration/report/ui/report-version-dialog.vue#L283) | 核定合同 | 目录版本不能证明正式模板、参数和运行入口齐备 | 报表责任方确认模板来源及适用范围，核未加载旧版和并发新增 |
 | [03-07-08-02-02](#03-07-08-02-02) 生成正式成果 | 可提交报表元数据并读回启用版本。[report-save.ts 116](../../packages/spark-report/src/report-save.ts#L116)、[report-version-dialog.vue 283](../../src/views/features/integration/report/ui/report-version-dialog.vue#L283) | 核定合同 | 未证正式渲染、完整授权过滤与原产物身份 | 先取得正式运行合同，跨页过滤后核实际输出内容，不以目录保存签收 |
-| [03-07-08-02-03](#03-07-08-02-03) 交付与再访问 | 有报表元数据保存和通用文件核验两个接点。[report-save.ts 142](../../packages/spark-report/src/report-save.ts#L142)、[file-resource-adapter.ts 793](../../packages/spark-data/src/query/file-resource-adapter.ts#L793) | 补齐功能 | 尚缺从生成任务到可重新访问产物的联合凭据 | 按原生成任务记录产物版本，接收方独立打开，撤权后再次核验 |
+| [03-07-08-02-03](#03-07-08-02-03) 交付与再访问 | 有报表元数据保存和通用文件核验两个接点。[report-save.ts 135](../../packages/spark-report/src/report-save.ts#L135)、[file-resource-adapter.ts 793](../../packages/spark-data/src/query/file-resource-adapter.ts#L793) | 补齐功能 | 尚缺从生成任务到可重新访问产物的联合凭据 | 按原生成任务记录产物版本，接收方独立打开，撤权后再次核验 |
 
 2026-12-20 [第 1248 批](../data-space-retirement-ledger.md#appworks-domain-packages-1248)（03-07-08-02-01）。独立报表包，统一目录、版本和绑定的同批提交、回执与后置回读。报表生成仍缺正式引擎合同。
 

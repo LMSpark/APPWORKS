@@ -10,7 +10,6 @@
  * 统一入口：`runProjectPlanningAiSession` → `AiAgentHost.run('projectPlanning', input)`。
  * 调用方注入 `ProjectWorkspace` 与 Base_NavigationInfo DataView owner。
  */
-import {captureBlueprintInvocation} from './blueprint-invocation'
 import type { WorkflowDefinitionSource } from '@/services/workflow-designs'
 import { createAiRunAdapter, noopTraceSink } from '@spark-appworks/spark-app'
 import type {
@@ -152,6 +151,7 @@ async function runBoundPlanningSession(
   const userMessage = command.userMessage ?? input.requirement
   const project = editor.project
   const projectRevision = project.revision
+  const matchesOriginalNodes = capturePlanningNodes(project)
   const originalMaterial = project.readProjectPlanningInput()
   const queryRevision = dataViewOwner?.queryRevision
   // 根节点即使未入选，也决定项目资料中的需求和附件是否生效。
@@ -160,7 +160,7 @@ async function runBoundPlanningSession(
     scope: command.scopeNodeIds !== undefined ? 'explicit' : command.includeEmptyRequirement ? 'all' : 'material',
     root: project.readBlueprintNodePlanningInput(root.nodeId),
     projectId,
-    invocations: new Map(project.flatRows.map(node => [node.id, captureBlueprintInvocation(node.toNodeData())])),
+    invocations: new Map(project.flatRows.map(node => [node.id, node.captureInvocation()])),
     nodes: new Map(input.blueprintNodes.map(node => {
       const original = project.findNodeById(node.nodeId)?.toNodeData()
       return [node.nodeId, {...node, parentNodeId: original?.parentNodeId, capabilityName: original?.capability.name, menuTitle: original?.navigation?.title}]
@@ -183,7 +183,8 @@ async function runBoundPlanningSession(
       return
     }
     const material = project.readProjectPlanningInput()
-    if (editor.project !== project || project.revision !== projectRevision || command.isPlanningCurrent?.() === false ||
+    if (editor.project !== project || project.revision !== projectRevision || !matchesOriginalNodes() ||
+      command.isPlanningCurrent?.() === false ||
       originalMaterial.requirement !== material.requirement || originalMaterial.planningAttachmentRef !== material.planningAttachmentRef ||
       ((phase === 'start' || phase === 'tool') && dataViewOwner?.queryRevision !== queryRevision) ||
       (phase !== 'stage' && dataViewOwner && !matchesPlanningNodes(readback?.tree ?? dataViewOwner.treeProjection(), originalNodes, readback))) {
@@ -378,7 +379,7 @@ type PlanningNodeSnapshot = Readonly<{
   scope: 'explicit' | 'all' | 'material'
   root: ReturnType<ProjectBlueprint['readBlueprintNodePlanningInput']>
   /** 正式回读替换整树，未进入提示词的原节点也不可借本次保存更换页面或数据引用。 */
-  invocations: ReadonlyMap<string, ReturnType<typeof captureBlueprintInvocation>>
+  invocations: ReadonlyMap<string, (node: ProjectBlueprintTreeNodeData) => boolean>
   projectId: string
   nodes: ReadonlyMap<string, ProjectPlanningAgentInput['blueprintNodes'][number] & Readonly<{parentNodeId: string | undefined; capabilityName: string | undefined; menuTitle: string | undefined}>>
 }>
@@ -445,22 +446,25 @@ function matchesPlanningNodes(
   return pending.size === 0 && remaining.size === 0 && created.size === 0
 }
 
+/** 原审批与确认回读分别捕获工作区节点。即使直接修改后改回，也不能继续使用旧决定。 */
+function capturePlanningNodes(project: ProjectBlueprint) {
+  const nodes = project.flatRows.map(node => {
+    const id = node.id
+    const matches = node.capturePlanningSource('target')
+    return () => project.findNodeById(id) === node && matches()
+  })
+  return () => project.flatRows.length === nodes.length && nodes.every(matches => matches())
+}
+
 /** 在正式回读装入编辑器时固定策划依据。之后切换页面可复用，替换同名节点则失效。 */
 function captureConfirmedPlan(project: ProjectBlueprint) {
   const material = project.readProjectPlanningInput()
-  const nodes = project.flatRows.map(node => {
-    const { id, pid, kind, name, title, path, version, description, planningAttachmentRef } = node
-    const matchesInvocation = captureBlueprintInvocation(node.toNodeData())
-    return () => project.findNodeById(id) === node && node.pid === pid && node.kind === kind &&
-      node.name === name && node.title === title && node.path === path && node.version === version &&
-      node.description === description && node.planningAttachmentRef === planningAttachmentRef &&
-      matchesInvocation(node.toNodeData())
-  })
+  const matchesNodes = capturePlanningNodes(project)
   return (current: ProjectBlueprint, nodeId: string): boolean => {
     if (current !== project || current.blueprintDirty || !current.findNodeById(nodeId)) return false
     const input = current.readProjectPlanningInput()
     return input.requirement === material.requirement && input.planningAttachmentRef === material.planningAttachmentRef &&
-      current.flatRows.length === nodes.length && nodes.every(matches => matches())
+      matchesNodes()
   }
 }
 

@@ -175,9 +175,30 @@ export function projectNodeDeliveryKind(node: ProjectBlueprintTreeNodeData): Run
   return node.navigation?.target?.startsWith('cfg:') === true || node.navigation?.target?.startsWith('/__page/') === true ? 'page' : 'system-page'
 }
 function snapshot(node: ProjectBlueprintTreeNodeData): ProjectBlueprintTreeNodeData { const result = deepClone(node); delete result.children; return result }
+
+/** 比对入口、发布指针和逻辑数据引用。模型无序，重复次数仍须相等。 */
+function sameInvocation(original: ProjectBlueprintTreeNodeData, current: ProjectBlueprintTreeNodeData): boolean {
+  const before = original.navigation
+  const after = current.navigation
+  if ((original.source['VersionId'] ?? '') !== (current.source['VersionId'] ?? '') ||
+    before?.target !== after?.target || before?.mobileTarget !== after?.mobileTarget ||
+    before?.publishInMenu !== after?.publishInMenu || before?.openMode !== after?.openMode ||
+    original.dataSpace?.scenarioId !== current.dataSpace?.scenarioId) return false
+  const left = original.dataSpace?.models ?? []
+  const right = current.dataSpace?.models ?? []
+  if (left.length !== right.length) return false
+  if (left.every((model, index) => model.metaName === right[index]?.metaName)) return true
+  const names = right.map(model => model.metaName).sort()
+  return left.map(model => model.metaName).sort().every((name, index) => name === names[index])
+}
+
 /** 正式节点四组数据的唯一内存owner；id/title等仅是UI读投影，不持页面工具。 */
 export class ProjectBlueprintNode {
   #node: ProjectBlueprintTreeNodeData
+  /** 仅跟踪本节点的策划材料与归属，独立于工作区编辑状态。 */
+  #materialRevision = 0
+  /** 入口或绑定发生变化后，即使恢复原值，也不复用此前的审查。 */
+  #invocationRevision = 0
   #descriptionContext: ProjectDescriptionContext[]
   /** 复制正式节点数据，绑定明确父身份及说明上下文。 */
   constructor(options: ProjectBlueprintNodeModelOptions) { this.#node = snapshot(options.node); this.#node.parentNodeId = normalizePid(options.pid); this.#descriptionContext = [...(options.descriptionContext ?? [])] }
@@ -215,8 +236,41 @@ export class ProjectBlueprintNode {
   protected get descriptionContext(): ProjectDescriptionContext[] { return [...this.#descriptionContext] }
   /** 导出供蓝图树使用的节点数据。 */
   toNodeData(): ProjectBlueprintTreeNodeData { return snapshot(this.#node) }
+  /** 核对正式回读的调用内容，允许本次命令按批准范围修改名称和说明。 */
+  captureInvocation(): (current: ProjectBlueprintTreeNodeData) => boolean {
+    const original = this.#node
+    return current => sameInvocation(original, current)
+  }
+
+  /** 固定本实例的策划来源。祖先只贡献路径材料，目标还须保留原入口及场景。 */
+  capturePlanningSource(scope: 'ancestor' | 'target'): () => boolean {
+    const material = this.#materialRevision
+    const invocation = this.#invocationRevision
+    return () => material === this.#materialRevision && (scope === 'ancestor' || invocation === this.#invocationRevision)
+  }
+
+  /** 局部编辑和整树重绑共用同一比较。相同内容刷新不使审查失效。 */
+  private replaceNode(next: ProjectBlueprintTreeNodeData): void {
+    const previous = this.#node
+    if (previous.nodeId !== next.nodeId || previous.projectId !== next.projectId ||
+      previous.parentNodeId !== next.parentNodeId || previous.kind !== next.kind ||
+      previous.capability.name !== next.capability.name || this.title !== (next.navigation?.title ?? next.capability.name) ||
+      this.description !== readProjectNodeDescription(next) ||
+      previous.source['planningAttachmentRef'] !== next.source['planningAttachmentRef'] ||
+      (previous.source['VersionId'] ?? '') !== (next.source['VersionId'] ?? '')) this.#materialRevision++
+    if (!sameInvocation(previous, next)) this.#invocationRevision++
+    this.#node = next
+  }
+
   /** 把已核对的变更合入当前节点。 */
-  applyBlueprintPatch(patch: ProjectBlueprintNodePatch): void { this.#node = snapshot({ nodeId: this.#node.nodeId, parentNodeId: this.#node.parentNodeId, projectId: this.#node.projectId, ...deepClone(patch) }) }
+  applyBlueprintPatch(patch: ProjectBlueprintNodePatch): void {
+    this.replaceNode(snapshot({ nodeId: this.id, parentNodeId: this.pid, projectId: this.#node.projectId, ...patch }))
+  }
   /** 将节点模型重新绑定至当前蓝图数据。 */
-  rebindBlueprintNode(node: ProjectBlueprintTreeNodeData, pid: string, context: readonly ProjectDescriptionContext[]): void { this.#node = snapshot(node); this.#node.parentNodeId = normalizePid(pid); this.#descriptionContext = [...context] }
+  rebindBlueprintNode(node: ProjectBlueprintTreeNodeData, pid: string, context: readonly ProjectDescriptionContext[]): void {
+    const next = snapshot(node)
+    next.parentNodeId = normalizePid(pid)
+    this.replaceNode(next)
+    this.#descriptionContext = [...context]
+  }
 }

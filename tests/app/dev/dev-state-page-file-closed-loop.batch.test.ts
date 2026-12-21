@@ -116,7 +116,8 @@ it.each(['changed', 'added', 'unchanged'])('全部保存只提交启动时确认
   } finally { scope.stop() }
 })
 
-it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','hiddenKey','hiddenVersion','failedKey','revokeDuring','failedHuman','failedRetyped','failedSingle','failedAll','multiSwitch','switchCopy','switchHuman','treeCopy','treeHuman','copyAccept', 'copyReject', 'accept', 'reject', 'modified', 'stale', 'deniedDuringRun', 'deniedDuringReview', 'failed', 'aborted', 'humanAfterFailure', 'multi', 'changedPrompt', 'modifiedPrompt', 'modifiedNode', 'rebound', 'newVersion', 'newAttachment', 'duringPrompt', 'duringHuman', 'latePrompt', 'deliveryPrompt', 'retyped', 'retypedFailure','reloadDuring','reloadReview','detachReview','reattachReview','sameReview'])('按原请求审查页面文件草稿 %s', async mode => {
+it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','hiddenKey','hiddenVersion','failedKey','revokeDuring','failedHuman','failedRetyped','failedSingle','failedAll','multiSwitch','switchCopy','switchHuman','treeCopy','treeHuman','copyAccept', 'copyReject', 'accept', 'reject', 'modified', 'stale', 'deniedDuringRun', 'deniedDuringReview', 'failed', 'aborted', 'humanAfterFailure', 'multi', 'changedPrompt', 'modifiedPrompt', 'modifiedNode', 'rebound', 'newVersion', 'newAttachment', 'duringPrompt', 'duringHuman', 'latePrompt', 'deliveryPrompt', 'retyped', 'retypedFailure','reloadDuring','reloadReview','detachReview','reattachReview','sameReview',
+  'projectRestored','ancestorRestored','attachmentRestored','invocationRestored'])('按原请求审查页面文件草稿 %s', async mode => {
   const pageNode=node('demo-node','Demo','cfg:demo','APP-A','AI planning')
   pageNode.source={implGate:'open',upstreamContractsSatisfied:true}
   const root=blueprintRoot([pageNode,node('other-node','Other','cfg:other','APP-A','Other planning')],'APP-A')
@@ -422,6 +423,35 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','hidde
       expect(pageFiles.upload).not.toHaveBeenCalled()
       await state.saveAll()
       expect(pageFiles.files.get('demo/script.js')).toBe(mode === 'copyAccept' ? 'proposal' : 'original draft')
+      return
+    }
+    if (['projectRestored','ancestorRestored','attachmentRestored','invocationRestored'].includes(mode)) {
+      review.decide('accept')
+      const project = state.project
+      const publication = state.capturePageAiDecisions('demo-node','demo')
+      const original = await publication.read()
+      expect(original).toMatchObject([{requestId:'review',decision:'accept'}])
+      const other = project.findNodeById('other-node')!
+      const sibling = other.toNodeData()
+      other.applyBlueprintPatch({...sibling, capability:{...sibling.capability,description:'独立任务'}})
+      project.replaceBlueprintTree(root, {selectedNodeId:'demo-node'})
+      expect(await publication.read()).toEqual(original)
+      if (mode === 'projectRestored') {
+        const ref = project.projectInfo.planningAttachmentRef
+        project.replaceProjectInfo({planningAttachmentRef:'new.docx'})
+        project.replaceProjectInfo({planningAttachmentRef:ref})
+      } else {
+        const entry = mode === 'ancestorRestored' ? project.rootNode! : project.findNodeById('demo-node')!
+        const data = entry.toNodeData()
+        if (mode === 'invocationRestored') entry.applyBlueprintPatch({...data,dataSpace:{scenarioId:'OTHER',models:[]}})
+        else entry.applyBlueprintPatch({...data,source:{...data.source,planningAttachmentRef:'new.docx'}})
+        entry.applyBlueprintPatch(data)
+      }
+      // 期间没有读取决定。发布准备与新读取都不能复用旧修订。
+      await expect(publication.read()).rejects.toThrow('页面人工决定已变化')
+      expect(await state.capturePageAiDecisions('demo-node','demo').read()).toEqual([])
+      expect(tool.getFileText('script.js')).toBe('proposal')
+      expect(pageFiles.upload).not.toHaveBeenCalled()
       return
     }
     const beforeDecision = state.capturePageAiDecisions('demo-node','demo')

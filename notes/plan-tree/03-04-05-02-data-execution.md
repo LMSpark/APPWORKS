@@ -46,6 +46,8 @@
 
 ## 验收标准
 
+2026-12-21 [第 1264 批](../data-space-retirement-ledger.md#appworks-catalog-recovery-1264)（03-04-05-02-05，本地已验）。[按键核对](../../packages/spark-data/src/data-view/data-view-query-scope.ts#L37)沿原执行方与常驻范围建一次查询，读取前核原生键，结果须读全。查空只表示当前范围未见，不确认写入。[目录登记](../../src/platform-adapters/resources/database/catalog/catalog-save.ts#L70)在原筛选外独立核键，[删除](../../src/platform-adapters/resources/database/catalog/object-view-ops.ts#L68)先收原提交回执再验原键。核验时不再走普通保存。
+
 2026-12-21 [第 1263 批](../data-space-retirement-ledger.md#appworks-package-review-1263)（03-04-05-02-03、04）。[DataView](../../packages/spark-data/src/data-view/data-view.ts#L491)在[原查询](../../packages/spark-data/src/strategies/query/read-result-delegate.ts#L203)核本次请求、父查询、刷新以及未结编辑和保存，供服务器、库和表三个入口共用。[反例](../../packages/spark-data/src/tests/query/read-scope/read-row-proof.test.ts#L12)区分可用、读全与动作获准。分页不妨碍单行操作，字段仍须可读，保存仍按原查询权限检查。
 
 2026-12-21 [第 1250 批](../data-space-retirement-ledger.md#appworks-edit-scope-1250)（03-04-05-02-03、04，本地已验）。[DataView](../../packages/spark-data/src/data-view/data-view.ts#L495) 在整组编辑时先核[原查询](../../packages/spark-data/src/strategies/query/read-result-delegate.ts#L233)，再计入当前视图暂存的增删。[部分结果补一行草稿](../../packages/spark-data/src/tests/query/pagination/complete-result.test.ts#L206)及增删数量相抵均不能冒充正式回读。模型、视图、编号、工作流、审批和 Excel 已接入。[场景文件](../../packages/spark-project-model/src/scenario/scenario-definition-resource.ts#L315)按分页前的查询范围确认总数。缺文件、缺页或保存结果与当前页的键范围不符均不能当作完整读取。仅一个新视图草稿时[可预览且不写文件](../../tests/runtime/page/design/native/data-space-view-parameter-input.test.ts#L153)。只在工作流图投影中显式接纳纯静态数据。原键局部提交不附加整组要求，连线变化仍允许核原次回执。

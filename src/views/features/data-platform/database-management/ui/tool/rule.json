@@ -93,8 +93,8 @@
           "on": {"update:modelValue": "closeDelete"},
           "footer": {
             "children": [
-              {"type": "r-button", "props": {"label": "取消", "onBeforeRender": "bindBusy", "onClick": "cancelDelete"}},
-              {"type": "r-button", "props": {"label": "删除", "buttonType": "danger", "onBeforeRender": "bindBusy", "onClick": "deleteServer"}}
+              {"type": "r-button", "props": {"label": "取消", "onBeforeRender": "bindCancelDelete", "onClick": "cancelDelete"}},
+              {"type": "r-button", "props": {"label": "删除", "buttonType": "danger", "onBeforeRender": "bindDeleteAction", "onClick": "deleteServer"}}
             ]
           }
         },

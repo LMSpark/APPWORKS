@@ -25,7 +25,9 @@
 
 ## 验收标准
 
-2026-12-21 [第 1263 批](../data-space-retirement-ledger.md#appworks-package-review-1263)（工作包 05）。[新增来源](../../src/platform-adapters/resources/database/catalog/catalog-parent.ts#L20)核原单选、原生键及可读原字段。[新增数据库](../../src/platform-adapters/resources/database/catalog/db-view-ops.ts#L300)固定服务器、名称和类型，[新增表](../../src/platform-adapters/resources/database/catalog/table/view-ops.ts#L179)固定父库。要求填架构名时不再猜 dbo。[原键恢复](../../tests/runtime/page/database/catalog/table-view-ops.test.ts#L352)在父视图换版后只回读原次，不把其他范围的记录插回目录。
+2026-12-21 [第 1264 批](../data-space-retirement-ledger.md#appworks-catalog-recovery-1264)（工作包 05）。[服务器注册](../../src/platform-adapters/resources/database/server/view-ops.ts#L145)首次提交复核新增权限。待核只查本次，确认后关闭提交及测连。[删除确认](../../src/views/features/data-platform/database-management/ui/service-management-page.vue#L174)固定原键和查询，列表换选不改目标。[页面反例](../../tests/runtime/page/database/server/service-management-page.test.ts#L327)覆盖换选、丢回执、确认后仍可见。表、视图、[关系](../../src/platform-adapters/resources/database/catalog/relation/view-ops.ts#L41)和库目录共用原次恢复。
+
+2026-12-21 [第 1263 批](../data-space-retirement-ledger.md#appworks-package-review-1263)（工作包 05）。[新增来源](../../src/platform-adapters/resources/database/catalog/catalog-parent.ts#L20)核原单选、原生键及可读原字段。[新增数据库](../../src/platform-adapters/resources/database/catalog/db-view-ops.ts#L218)固定服务器、名称和类型，[新增表](../../src/platform-adapters/resources/database/catalog/table/view-ops.ts#L179)固定父库。要求填架构名时不再猜 dbo。[原键恢复](../../tests/runtime/page/database/catalog/table-view-ops.test.ts#L352)在父视图换版后只回读原次，不把其他范围的记录插回目录。
 
 2026-12-18 第 1111 批（01-03-01-02～04，阶段合并复验）。第 1099～1110 批覆盖工作流知识来源及线程释放、页面需求和原稿、人工审查、发布清单与指针、退出后待核提交。主仓 a30bc38ce 的根测试 899 文件 19282 项，7 包测试 179 文件 3227 项通过。生成后重新构建，发布目录逐份核 1886 个分片、2564 项类索引。[实施台账](../data-space-retirement-ledger.md#工作包矩阵g2-本地范围已确认)记录命令与范围。当前仅本地工程验证，实际发布、企业独立采用和服务回读仍按原条件验收。
 

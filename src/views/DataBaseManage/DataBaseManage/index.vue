@@ -42,14 +42,15 @@ AI用途：从目录定位服务器筛选、数据库分页和进入表视图的
         @load-unregistered="loadUnregisteredNames" />
       <RendererDialog v-if="deleteConfirmation" :data-view-key="databaseKey" :model-value="true" title="删除数据库目录记录" :width="480"
         :close-disabled="busy || deleteUnconfirmed" @update:model-value="closeDeleteConfirmation">
-        <p v-if="deleteConfirmation">确定删除数据库目录中的“{{ deleteConfirmation.name }}”记录吗？</p>
+        <p v-if="deletePhase === 'readback'">删除已确认，请重新读取原目录。</p>
+        <p v-else-if="!deleteUnconfirmed">确定删除数据库目录中的“{{ deleteConfirmation.name }}”记录吗？</p>
         <p>有有效表或视图时，服务会拒绝删除；不会删除物理数据库。</p>
         <DisplayAlert v-if="deleteUnconfirmed" alert-type="warning" :closable="false" :show-icon="true"
           title="删除结果尚未确认。核验只确认原提交，不会再次写入；请使用下方核验操作。" />
         <DisplayAlert v-if="actionError" alert-type="error" :closable="false" :show-icon="true" :title="actionError" />
         <template #footer>
           <RendererButton label="取消" :disabled="busy || deleteUnconfirmed" @click="closeDeleteConfirmation(false)" />
-          <RendererButton :label="deleteUnconfirmed ? '核验删除结果' : '确认删除'" button-type="danger"
+          <RendererButton :label="deleteUnconfirmed ? '核验删除结果' : deletePhase === 'readback' ? '重新读取' : '确认删除'" button-type="danger"
             :disabled="busy || !deleteConfirmation" @click="deleteCapturedDatabase" />
         </template>
       </RendererDialog>
@@ -67,6 +68,7 @@ import * as SparkComponent from '@spark-appworks/spark-component'
 import type {RFilterProps, RToolbarProps} from '@spark-appworks/spark-component'
 
 const {DisplayAlert, PAGE_RUNTIME, RendererSection, RendererTable, RendererDialog, RendererButton, RendererForm, useSparkComponent} = SparkComponent
+import {catalogDeletePhase} from '@/platform-adapters/resources/database/catalog/object-view-ops'
 import {useRoute} from 'vue-router'
 import {readDatabaseCatalogScope} from '@/platform-adapters/resources/database/catalog/scenario'
 import {LowcodeDatabaseDirectory, DATABASE_DIRECTORY_COMMAND_INPUT_TABLE, DATABASE_DIRECTORY_LIST_FIELDS,
@@ -134,7 +136,12 @@ const listFilter = computed<RFilterProps>(() => ({autoQuery: true, collapsible: 
 const databaseError = computed(() => {revision.value; return databaseView.value?.loadingError?.message ?? ''})
 const serverError = computed(() => {revision.value; return serverView.value?.loadingError?.message ?? ''})
 const editing = computed(() => {revision.value; const view = databaseView.value; return view ? databaseCatalogDbEditing(view, edit.value) : undefined})
-const deleteUnconfirmed = computed(() => {revision.value; return !!databaseView.value?.hasUnconfirmedSave})
+const deletePhase = computed(() => {
+  revision.value
+  const view = databaseView.value
+  return view && deleteConfirmation.value ? catalogDeletePhase(view, deleteConfirmation.value.id) : undefined
+})
+const deleteUnconfirmed = computed(() => deletePhase.value === 'verify')
 const selectedServerLabel = computed(() => {
   revision.value
   const view = serverView.value

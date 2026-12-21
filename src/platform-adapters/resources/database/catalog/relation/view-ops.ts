@@ -9,7 +9,7 @@ import {
   DATABASE_CATALOG_RELATION_MODEL,
   DATABASE_CATALOG_RELATION_TABLE_VIEW,
 } from '../table-view'
-import {databaseCatalogCanDeleteRow, databaseCatalogDeleteRow} from '../object-view-ops'
+import {catalogDeletePhase, databaseCatalogCanDeleteRow, databaseCatalogDeleteRow, pendingCatalogDeletion} from '../object-view-ops'
 
 export function databaseCatalogHasRelationCatalog(dataSet: DataSet): boolean {
   return Boolean(dataSet.getView(DATABASE_CATALOG_RELATION_MODEL, DATABASE_CATALOG_RELATION_TABLE_VIEW))
@@ -37,14 +37,20 @@ export async function databaseCatalogRelationRefreshForTable(view: DataView, tab
   if (view.loadingError) throw view.loadingError
 }
 
-export function databaseCatalogRelationCanDeleteSelected(view: DataView): boolean {
-  const id = view.getSelectedValues()[0]
-  return typeof id === 'string' && databaseCatalogCanDeleteRow(view, id)
+/** 关系页没有独立确认框，核验和回读从原办理键恢复，不重新认领当前选中项。 */
+export function relationDeleteAction(view: DataView) {
+  const id = pendingCatalogDeletion(view) ?? view.getSelectedValues()[0]
+  if (typeof id !== 'string' || view.mutating) return undefined
+  const phase = catalogDeletePhase(view, id)
+  if (phase === 'delete' && !databaseCatalogCanDeleteRow(view, id)) return undefined
+  if (phase === 'verify' && !view.dirtyTracking.isPendingDelete(id)) return undefined
+  return {id, phase}
 }
 
 export async function databaseCatalogRelationDeleteSelected(dataSet: DataSet, view: DataView): Promise<void> {
-  const id = view.getSelectedValues()[0]
-  if (typeof id !== 'string') throw new Error('请先选择要删除的关系')
+  const action = relationDeleteAction(view)
+  if (!action) throw new Error('请先选择要删除的关系')
+  const {id} = action
   await databaseCatalogDeleteRow(dataSet, view, id)
   view.clearSelectedRows()
 }

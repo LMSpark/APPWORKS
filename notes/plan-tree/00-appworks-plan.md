@@ -90,7 +90,7 @@
 
 当前规划有 19 个包项目、1 个组合宿主。仓内现有 16 个包，包含构建插件。一项能力可以由多个包和宿主共同提供。点击项目看合同、直接依赖与所有消费者，点击功能看逐项源码、差距和建设动作，按行内编号回到输入、办理、输出及失败条件。从[供给与首个接收方对照](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#对应计划节点)可查每个项目交给谁、在哪个交付点核什么。首个接收节点负责业务复验，版本变化还须核其他受影响消费者。
 
-[15 个实体包与接收方](../data-space-retirement-ledger.md#appworks-package-function-review)覆盖 66 条计划功能。[第 1263 批按文件名逐项核对](../data-space-retirement-ledger.md#appworks-package-lines-1263)，35 项本地接通、27 项部分接通，4 项仍缺交付路径。实服证据按各节点独立确认。
+[15 个实体包与接收方](../data-space-retirement-ledger.md#appworks-package-function-review)覆盖 66 条计划功能。[第 1263 批按文件名逐项核对](../data-space-retirement-ledger.md#appworks-package-lines-1263)，35 项本地接通、27 项部分接通，4 项仍缺交付路径。[第 1264 批](../data-space-retirement-ledger.md#appworks-catalog-recovery-1264)复核分项交接，修复服务器登记撤权、原次核验、目录删除换选及回读恢复，功能条数不变。实服证据按各节点独立确认。
 
 **公共能力优先**　按文件名中的数字段展开同一目录的计划树，先读父节点，再按“工作内容”中的编号依次进入子文件或就地办理末级项。实施时先核被其他项目共用的包，依赖相同时按编号排序。已验项沿用原证据。每个新增缺口由主责包修复，接收方用实际调用链复验，业务页面不重复实现。
 

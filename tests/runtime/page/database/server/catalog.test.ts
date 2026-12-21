@@ -5,6 +5,7 @@ import {LowcodeDatabaseServer} from '@/platform-adapters/resources/database/serv
 import {
   databaseServerBeginCreate,
   databaseServerCancelEdit,
+  databaseServerEditing,
   databaseServerSaveEdit,
   databaseServerTestConnection,
   requireDatabaseServerRegisterView,
@@ -75,6 +76,19 @@ describe('database/server/view-ops', () => {
     expect(view.rows.some(row => row['rowid'] === edit.id && row['ServerName'] === '新库')).toBe(true)
     expect(view.getSelectedValues()).toEqual([edit.id])
     expect(edit.target.rows.every(row => !('Password' in row) || row['Password'] === '')).toBe(true)
+  })
+
+  it('rechecks catalog creation on first dispatch and keeps the unsubmitted command cancellable', async () => {
+    const {ds, view, edit, fill} = await openRegister()
+    fill(registerInput)
+    http.allowAdd = false
+    await view.refresh()
+    expect(view.addActionState()).not.toBe('enabled')
+    const result = await databaseServerSaveEdit(ds, view, edit).catch((cause: unknown) => cause)
+    expect(registerCalls()).toHaveLength(0)
+    expect(result).toMatchObject({message: expect.stringContaining('注册权限')})
+    expect(edit.target.hasUnconfirmedSave).toBe(false)
+    expect(databaseServerCancelEdit(view, edit)).toBeUndefined()
   })
 
   it('requires the reference form fields before submitting', async () => {
@@ -219,11 +233,54 @@ describe('database/server/view-ops', () => {
     expect(registerCalls()).toHaveLength(0)
   })
 
+  it.each(['ok', 'lost'] as const)('reads the accepted key outside the active catalog filter (%s)', async mode => {
+    const {ds, view, edit, fill} = await openRegister()
+    const filter = DataViewFilter.condition({field: 'ServerName', operator: 'eq', value: '主库'}).toJSON()
+    await view.executeFilter(filter)
+    view.setSelectedRows([view.rows[0]!])
+    http.registerMode = mode
+    fill(registerInput)
+    await databaseServerSaveEdit(ds, view, edit)
+    expect(view.filterExpression).toEqual(filter)
+    expect(view.rows.map(item => item['rowid'])).toEqual(['S1'])
+    expect(view.getSelectedValues()).toEqual(['S1'])
+    expect(http.requests.at(-1)?.data).toMatchObject({Table: [{Filter: {Field: 'rowid', ValueFun: {Value: edit.id}}}]})
+    expect(registerCalls()).toHaveLength(1)
+  })
+
+  it('verifies an unknown command on its original journal without reentering save', async () => {
+    const {ds, view, edit, fill} = await openRegister()
+    http.registerMode = 'lost'
+    http.hideAddedOnRead = true
+    fill(registerInput)
+    await expect(databaseServerSaveEdit(ds, view, edit)).rejects.toThrow('注册结果未确认')
+    const {batchId} = ds.saveJournal
+    const save = vi.spyOn(ds, 'saveChanges')
+    http.allowAdd = false
+    await view.refresh()
+    http.hideAddedOnRead = false
+    await databaseServerSaveEdit(ds, view, edit)
+    expect(save).not.toHaveBeenCalled()
+    expect(ds.saveJournal.batchId).toBe(batchId)
+    expect(view.getSelectedValues()).toEqual([edit.id])
+    expect(registerCalls()).toHaveLength(1)
+  })
+
   it('does not report success when the registered server is missing from catalog readback', async () => {
     http.hideAddedOnRead = true
     const {ds, view, edit, fill} = await openRegister()
     fill(registerInput)
     await expect(databaseServerSaveEdit(ds, view, edit)).rejects.toThrow('重新读取目录未见该服务器')
+    expect(databaseServerEditing(view, edit)).toMatchObject({unconfirmed: false, readbackFailed: true})
+    await expect(databaseServerTestConnection(ds, edit)).rejects.toThrow()
+    const save = vi.spyOn(ds, 'saveChanges')
+    http.hideAddedOnRead = false
+    const other = await openRegister()
+    await expect(databaseServerSaveEdit(other.ds, other.view, edit)).rejects.toThrow()
+    await databaseServerSaveEdit(ds, view, edit)
+    expect(save).not.toHaveBeenCalled()
+    expect(registerCalls()).toHaveLength(1)
+    expect(view.getSelectedValues()).toEqual([edit.id])
   })
 
   it('tests connection with the parameters typed into the register command row', async () => {

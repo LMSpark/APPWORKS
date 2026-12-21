@@ -101,12 +101,15 @@ AI用途：检查数据库定位、表视图联动、登记和关系预检的调
         :required-fields="applicationLabelFields" :is-target-current="pickerTarget.isCurrent" show-refresh
         :pending="busy" :issue="actionError" confirm-label="确定" missing-selection-message="请选择应用"
         @close="closePicker" @choose="chooseApplication" />
-      <RendererDialog v-if="deleteTarget" :model-value="true" title="删除确认" :width="420" :close-disabled="busy" @update:model-value="deleteTarget = undefined">
-        <p>确认删除{{ deleteTarget.kind === 'table' ? '表' : '视图' }}「{{ deleteTarget.label }}」吗？</p>
+      <RendererDialog v-if="deleteTarget" :model-value="true" title="删除确认" :width="420" :close-disabled="busy || deletePhase === 'verify'" @update:model-value="closeDelete">
+        <p v-if="deletePhase === 'verify'">删除结果尚未确认。只核验原提交，不会再次删除。</p>
+        <p v-else-if="deletePhase === 'readback'">删除已确认，请重新读取原目录。</p>
+        <p v-else>确认删除{{ deleteTarget.kind === 'table' ? '表' : '视图' }}「{{ deleteTarget.label }}」吗？</p>
         <p v-if="actionError" role="alert">{{ actionError }}</p>
         <template #footer>
-          <RendererButton label="取消" :disabled="busy" @click="deleteTarget = undefined" />
-          <RendererButton label="删除" :disabled="busy" @click="confirmObjectDelete" />
+          <RendererButton label="取消" :disabled="busy || deletePhase === 'verify'" @click="closeDelete" />
+          <RendererButton :label="deletePhase === 'verify' ? '核验删除结果' : deletePhase === 'readback' ? '重新读取' : '删除'"
+            :disabled="busy" @click="confirmObjectDelete" />
         </template>
       </RendererDialog>
       <p v-if="actionError && !deleteTarget" role="alert">{{ actionError }}</p>
@@ -116,6 +119,7 @@ AI用途：检查数据库定位、表视图联动、登记和关系预检的调
 
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, watch} from 'vue'
+import {catalogDeletePhase} from '@/platform-adapters/resources/database/catalog/object-view-ops'
 import {useRoute} from 'vue-router'
 import WorkflowDesign from '@/views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-design-page.vue'
 import {NativePageRuntimeSession, useSystemPageDirtySource} from '@spark-appworks/spark-app'
@@ -193,6 +197,15 @@ const {
   message, unregisteredHint, unregisteredTableHint, previewFailure, workflowDesignId, generations,
 } = state
 let unsubscribe: (() => void) | undefined, generation = 0, active = true
+const deletePhase = computed(() => {
+  revision.value
+  const target = deleteTarget.value
+  const view = target?.kind === 'table' ? tableView.value : viewView.value
+  return view && target ? catalogDeletePhase(view, target.id) : undefined
+})
+function closeDelete(): void {
+  if (!busy.value && deletePhase.value !== 'verify') deleteTarget.value = undefined
+}
 const workflowDesigner = ref<{hasPending: boolean; busy: boolean; unconfirmed: boolean}>()
 
 const keys = useTableAndViewKeys({state})

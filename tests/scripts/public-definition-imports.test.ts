@@ -6,7 +6,7 @@ import {assertReportVersionScope, commitReportChangesAndRead} from '@spark-appwo
 import {parsePageToolPublicationManifest} from '@spark-appworks/spark-page-delivery'
 import {FileUploadAttempt, fileSnapshotVersions, formatFileSnapshotName} from '@spark-appworks/spark-files'
 import {ApprovalLayout, WorkflowLayoutDocument} from '@spark-appworks/spark-process'
-import {DataViewSelectionValue, settleViewSave} from '@spark-appworks/spark-data'
+import {DataViewSelectionValue, queryRecordPresence, settleViewSave} from '@spark-appworks/spark-data'
 import {capturePageRoute,readCatalogSelection} from '@spark-appworks/spark-component'
 import {freezeOwnData, sha256} from '@spark-appworks/spark-utils'
 import {expect, it} from 'vitest'
@@ -36,5 +36,5 @@ it('loads domain contracts and their shared primitives through package exports',
   expect([DictionarySchema.validateEntry, DictionaryWorkspace, CodeSequenceRange, getCodeInitializationPlan, readInitializationCombinations, resolveCodeNodeType, takeCodeSegmentNumber,
     validateSingleExportLayout, validatePdfRuleConfig, excelTransformPolicy, excelTransformTypePatch, readExcelTransformConfig, isExcelTransformRuleActive, selectExcelTransformInputs, projectExcelExportFields,
     assertFlowRunBranches, captureHandlingPeople,
-    assertReportVersionScope, commitReportChangesAndRead, parsePageToolPublicationManifest, settleViewSave, sha256].every(item => typeof item === 'function')).toBe(true)
+    assertReportVersionScope, commitReportChangesAndRead, parsePageToolPublicationManifest, queryRecordPresence, settleViewSave, sha256].every(item => typeof item === 'function')).toBe(true)
 })

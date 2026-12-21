@@ -11,6 +11,7 @@ import {
   databaseCatalogHasRelationCatalog,
   databaseCatalogRelationDeleteSelected,
   databaseCatalogRelationRefreshForTable,
+  relationDeleteAction,
   requireDatabaseCatalogRelationView,
 } from '@/platform-adapters/resources/database/catalog/relation/view-ops'
 import {
@@ -68,14 +69,22 @@ describe('database/catalog/relation/view-ops', () => {
     expect(added?.[0]?.['RelshipExp']).toBe(expression)
   })
 
-  it('deletes a relation row through saveChanges on Base_TblRln', async () => {
+  it.each(['ok', 'lost'] as const)('deletes the original relation on Base_TblRln (%s)', async mode => {
     const ds = await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
     sets.push(ds)
     const relationView = requireDatabaseCatalogRelationView(ds)
     await databaseCatalogRelationRefreshForTable(relationView, 'T1')
     const target = relationView.rows.find(row => row['rowid'] === 'RL1')!
     relationView.setSelectedRows([target])
+    if (mode === 'lost') {
+      http.copySaveLostAck = true
+      await expect(databaseCatalogRelationDeleteSelected(ds, relationView)).rejects.toThrow('尚未确认')
+      relationView.clearSelectedRows()
+      expect(relationDeleteAction(relationView)).toEqual({id: 'RL1', phase: 'verify'})
+    }
     await databaseCatalogRelationDeleteSelected(ds, relationView)
+    expect(http.requests.filter(item => item.url === '/api/DataOperation/BatchTableOperateRequestByCRUD')).toHaveLength(1)
+    expect(relationDeleteAction(relationView)).toBeUndefined()
     expect(http.rows[DATABASE_CATALOG_RELATION_MODEL]!.some(row => row['rowid'] === 'RL1')).toBe(false)
     expect(http.requests.some(request => request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD')).toBe(true)
     const tableView = ds.getView(DATABASE_CATALOG_TABLE_MODEL, 'default')!

@@ -6,7 +6,7 @@
  */
 import {computed} from 'vue'
 import type {RToolbarProps} from '@spark-appworks/spark-component'
-import {databaseCatalogRelationCanDeleteSelected} from '@/platform-adapters/resources/database/catalog/relation/view-ops'
+import {relationDeleteAction} from '@/platform-adapters/resources/database/catalog/relation/view-ops'
 import {databaseCatalogFieldBeginCreate} from '@/platform-adapters/resources/database/catalog/table/field-view-ops'
 import {databaseCatalogTableCanCreate} from '@/platform-adapters/resources/database/catalog/table/view-ops'
 import type {TableAndViewAction} from './use-table-and-view-action'
@@ -63,6 +63,7 @@ export function useTableAndViewToolbars(options: TableAndViewToolbarsOptions) {
     const relations = relationView.value
     const ds = dataSet.value
     const relationId = relations?.getSelectedValues()[0]
+    const deletion = relations && relationDeleteAction(relations)
     const canEdit = typeof relationId === 'string' && relationId.length > 0
     return {children: [
       {type: 'r-button', props: {
@@ -76,8 +77,8 @@ export function useTableAndViewToolbars(options: TableAndViewToolbarsOptions) {
         onClick: () => { void act(() => beginRelationEdit()) },
       }},
       {type: 'r-button', props: {
-        label: '删除',
-        disabled: busy.value || !ds || !relations || !databaseCatalogRelationCanDeleteSelected(relations),
+        label: deletion?.phase === 'verify' ? '核验删除结果' : deletion?.phase === 'readback' ? '重新读取' : '删除',
+        disabled: busy.value || !ds || !deletion,
         onClick: deleteSelectedRelation,
       }},
       {type: 'r-button', props: {

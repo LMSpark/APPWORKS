@@ -61,6 +61,7 @@ export class DatabaseServerHttp extends HttpClientBase {
   requests: RequestConfig[] = []
   rows = [{rowid: 'S1', Type: 'MYSQL', ServerName: '主库', ip_address: '10.0.0.1', Port: '3306', description: ''}]
   allowAdd = true
+  deleteMode: 'ok' | 'lost' | 'stale' = 'ok'
   hideAddedOnRead = false
   /** ok：后端测连通过并写入；rejected：AjaxResult 业务拒绝；lost：写入后连接中断（结果未知）；dropped：请求未到达即中断。 */
   registerMode: 'ok' | 'rejected' | 'lost' | 'dropped' = 'ok'
@@ -81,7 +82,7 @@ export class DatabaseServerHttp extends HttpClientBase {
       }
       if (this.registerMode === 'dropped') throw new Error('socket hang up')
       const {Password: _password, ...stored} = body
-      if (!this.hideAddedOnRead) this.rows.push({...stored, rowid: body['rowid'] ?? 'S-GEN'} as typeof this.rows[number])
+      this.rows.push({...stored, rowid: body['rowid'] ?? 'S-GEN'} as typeof this.rows[number])
       if (this.registerMode === 'lost') throw new Error('socket hang up')
       if (this.registerResponseOverride !== undefined) return {data: this.registerResponseOverride, status: 200, statusText: 'OK', headers: {}}
       return {data: {Code: 200, Message: 'OK', Result: {...stored, Password: ''}, Type: 'success'}, status: 200, statusText: 'OK', headers: {}}
@@ -91,7 +92,7 @@ export class DatabaseServerHttp extends HttpClientBase {
       const added = payload.flatMap(item => item.CrudModel?.Added ?? [])
       const changed = payload.flatMap(item => item.CrudModel?.Changed ?? [])
       const deleted = payload.flatMap(item => item.CrudModel?.Deleted ?? [])
-      if (!this.hideAddedOnRead) for (const row of added) this.rows.push({rowid: 'S-NEW', Type: 'MYSQL', ServerName: '', ip_address: '', Port: '3306', description: '', ...row})
+      for (const row of added) this.rows.push({rowid: 'S-NEW', Type: 'MYSQL', ServerName: '', ip_address: '', Port: '3306', description: '', ...row})
       for (const row of changed) {
         const id = row['rowid']
         const index = this.rows.findIndex(item => item['rowid'] === id)
@@ -99,7 +100,8 @@ export class DatabaseServerHttp extends HttpClientBase {
       }
       for (const row of deleted) {
         const id = row['rowid']
-        this.rows = this.rows.filter(item => item['rowid'] !== id)
+        if (this.deleteMode !== 'stale') this.rows = this.rows.filter(item => item['rowid'] !== id)
+        if (this.deleteMode === 'lost') throw Error('delete response lost')
       }
       return {data: {Code: 200, Result: {
         ...(added.length ? {maplistadd: [{physical: added.map(row => ({...row}))}]} : {}),
@@ -112,7 +114,7 @@ export class DatabaseServerHttp extends HttpClientBase {
     }
     const table = (config.data as {Table: Array<{Name: string; Filter?: unknown}>}).Table[0]!
     if (table.Name !== 'Base_serverInfo') throw new Error(`unexpected table ${table.Name}`)
-    let rows = [...this.rows]
+    let rows = this.hideAddedOnRead ? this.rows.filter(row => row.rowid === 'S1') : [...this.rows]
     if (table.Filter) {
       const filter = new DataViewFilterLocal(DataViewFilterCodec.decode(table.Filter))
       rows = rows.filter(row => filter.matches(row))

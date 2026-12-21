@@ -1,21 +1,21 @@
 /**
  * @module app:platform-adapters/resources/database/catalog/catalog-save
- * 职责：按目录新增的原行回执固定正式键，供库、表目录各自重读。
+ * 职责：按原行回执固定正式键，供服务器、库、表目录重读。
  * 边界：提交与核验走原 DataSet，临时查询视图只用于原键不在当前页的情况。
  * AI用途：区分新增待核验和新增已确认但目录读取未完成。
  */
-import {DataViewFilter, withQueryView, type DataSet, type DataSetSaveChangesViewResult, type DataView} from '@spark-appworks/spark-data'
+import {queryRecordPresence, type DataSet, type DataSetSaveChangesViewResult, type DataView} from '@spark-appworks/spark-data'
 
-/** 输入是原草稿键。只有接纳原行的正式映射后才记下回读键。 */
-type CatalogCreation = {
-  /** 本次新增的本地行键。 */
+/** 从原操作键开始，只有接纳原行的对应回执后才记录回读键。 */
+type CatalogSave = {
+  /** 新增草稿或原查询记录的键。 */
   readonly id: string | number
   /** 保存确认后重试只读此正式键。 */
   savedId?: string | number
 }
 
 /** 未确认时只查原批次。后续处理出错也要先保留新增回执，不得用草稿键替代缺失映射。 */
-export async function confirmCatalogCreation(dataSet: DataSet, view: DataView, edit: CatalogCreation): Promise<string | number> {
+export async function confirmCatalogCreation(dataSet: DataSet, view: DataView, edit: CatalogSave): Promise<string | number> {
   if (edit.savedId !== undefined) return edit.savedId
   const id = edit.id
   let detail: Readonly<DataSetSaveChangesViewResult> | undefined
@@ -44,21 +44,34 @@ export async function confirmCatalogCreation(dataSet: DataSet, view: DataView, e
   return mapping.savedId
 }
 
+/** 更新只接受原记录回执。已确认的后续失败只重读，核验过程中出现的新草稿留在原视图。 */
+export async function saveCatalogUpdate(dataSet: DataSet, view: DataView, edit: CatalogSave): Promise<void> {
+  if (view.dataSet !== dataSet || dataSet.getView(view.tableName, view.viewId) !== view) throw Error('目录实例已变化')
+  if (edit.savedId === undefined) {
+    if (view.hasUnconfirmedSave) {
+      const result = await dataSet.verifyRecordSave(view, edit.id)
+      if (result.settlement !== 'confirmed') throw result.verificationError ?? result.journal.originalError ?? Error('原目录编辑未确认')
+      edit.savedId = edit.id
+      if (view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()) return
+    } else {
+      const receipt = await dataSet.saveRecord(view, edit.id)
+      edit.savedId = edit.id
+      if (receipt.followUpError) throw Error(`编辑已确认，后续处理失败：${receipt.followUpError.message}`, {cause: receipt.followUpError})
+    }
+  }
+  try {
+    await readSavedCatalogRow(view, edit.savedId, '目录')
+  } catch (cause) {
+    throw Error(`编辑已确认，目录回读失败：${cause instanceof Error ? cause.message : String(cause)}`, {cause})
+  }
+}
+
 /** 先刷新原目录，未见目标时再向同表的临时视图精确查证。 */
 export async function readSavedCatalogRow(view: DataView, id: string | number, label: string): Promise<void> {
   await view.refresh()
   if (view.loadingError) throw view.loadingError
-  if (view.rows.filter(row => view.getPkKey(row) === id).length === 1) return
-  const keyFields = view.effectivePkFields
-  const [keyField] = keyFields
-  if (keyField && keyFields.length === 1 && view.dataTable) {
-    const found = await withQueryView(view, 'databaseSaveReadback', async verification => {
-      verification.configure({filterExpression: DataViewFilter.condition({field: keyField, operator: 'eq', value: id}).toJSON()})
-      await verification.refresh()
-      if (verification.loadingError) throw verification.loadingError
-      return verification.rows.filter(row => verification.getPkKey(row) === id).length === 1
-    })
-    if (found) return
-  }
+  if (view.isIdleQueryResult() && view.rows.filter(row => view.getPkKey(row) === id).length === 1) return
+  if (await queryRecordPresence(view, id, 'databaseSaveReadback')) return
+  if (label === '注册服务器') throw Error(`注册已被后端接纳，但重新读取目录未见该服务器（${id}），请勿重复注册`)
   throw new Error(`${label}保存回执成功，但重新读取目录未见该记录（${id}），请勿重复提交`)
 }

@@ -195,26 +195,16 @@ describe('database/catalog/db-view-ops', () => {
     const view = requireDatabaseCatalogDbView(ds)
     const remove = (await import('@/platform-adapters/resources/database/catalog/db-view-ops')).databaseCatalogDbDelete!
     const id = view.getPkKey(view.rows[0]!)!
-    let unconfirmed = false
-    let saves = 0
-    vi.spyOn(ds, 'saveChanges').mockImplementation(async () => {
-      saves++
-      if (saves === 1) {
-        unconfirmed = true
-        Object.defineProperty(view, 'hasUnconfirmedSave', {configurable: true, get: () => unconfirmed})
-        throw new Error('transport disconnected')
-      }
-      unconfirmed = false
-      http.rows[DATABASE_CATALOG_DB_MODEL] = http.rows[DATABASE_CATALOG_DB_MODEL]!.filter(row => row['rowid'] !== id)
-      view.discardPendingChanges([id])
-      return {success: true} as never
-    })
-
+    http.copySaveLostAck = true
+    const save = vi.spyOn(ds, 'saveChanges')
+    const verify = vi.spyOn(ds, 'verifyRecordSave')
     await expect(remove(ds, view, id)).rejects.toThrow(/尚未确认/)
     expect(view.dirtyTracking.pendingDeleteIds.has(id)).toBe(true)
     expect(view.dirtyTracking.hasPendingChanges()).toBe(true)
     await remove(ds, view, id)
-    expect(saves).toBe(2)
+    expect(save).toHaveBeenCalledOnce()
+    expect(verify).toHaveBeenCalledExactlyOnceWith(view, id)
+    expect(http.requests.filter(request => request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD')).toHaveLength(1)
     expect(view.dirtyTracking.pendingDeleteIds.has(id)).toBe(false)
     expect(view.rows.some(row => view.getPkKey(row) === id)).toBe(false)
   })

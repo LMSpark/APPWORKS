@@ -25,3 +25,49 @@ export async function withQueryView<T>(source: DataView, name: string, use: (vie
     if (table?.getView(viewId) === view) table.destroyView(viewId)
   }
 }
+
+/**
+ * 在原执行域独立查询单列正式主键。只证明该键在当前授权范围内可见或不可见，不证明删除已生效。
+ * @param source 持有正式模型、常驻范围与查询执行方的原视图，不改变其筛选、选择和草稿。
+ * @param id 回执中的原生键，数字和文本不相互转换。
+ * @param name 一次性查询视图的名称前缀。
+ * @returns 读全且唯一命中返回 true，读全且没有记录返回 false。
+ * @throws 来源失效、键不明确、查询未完成、返回其他键、重复或未报告总数时拒绝。
+ */
+export async function queryRecordPresence(source: DataView, id: string | number, name: string): Promise<boolean> {
+  const fields = source.effectivePkFields
+  const field = fields[0]
+  if (!field || fields.length !== 1 || !source.getColumn(field)
+    || (typeof id === 'string' ? !id.trim() : !Number.isFinite(id))) {
+    throw Error('DATA_VIEW_RECORD_KEY: 独立查询需要单列正式主键和有效原生键')
+  }
+  const current = source.captureIndependentQuerySource()
+  if (!current()) throw Error('DATA_VIEW_RECORD_SOURCE: 原查询来源不可用')
+  const found = await withQueryView(source, name, async probe => {
+    probe.queryContext = {...source.queryContext}
+    probe.queryConfig = {...probe.queryConfig, cacheType: 'none'}
+    probe.filterExpression = {field, operator: 'eq', value: id}
+    delete probe.sortExpression
+    probe.pageSize = 1
+    // 展示列可能格式化数值，必须在接纳前核原查询返回的原生键。
+    let validations = 0
+    const validate = probe.validateQueryResult
+    probe.validateQueryResult = async response => {
+      await validate?.(response)
+      const row = response.rows[0]
+      if (row && response.rowKey(row) !== id) throw Error('DATA_VIEW_RECORD_RESULT: 服务返回了其他行键')
+      validations++
+    }
+    const result = await probe.requestRefresh({defer: false})
+    if (result.refreshStatus !== 'read') throw result.error ?? Error(result.message ?? '独立查询未完成')
+    if (validations === 0) throw Error('DATA_VIEW_RECORD_RESULT: 未取得正式查询结果')
+    if (probe.isCompleteResult(0)) return false
+    const row = probe.rows[0]
+    if (!row || !probe.isCompleteResult(1) || probe.getPkKey(row) !== id) {
+      throw Error('DATA_VIEW_RECORD_RESULT: 未取得原键的完整唯一结果')
+    }
+    return true
+  })
+  if (!current()) throw Error('DATA_VIEW_RECORD_SOURCE: 原查询来源已变化')
+  return found
+}

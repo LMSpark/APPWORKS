@@ -26,7 +26,6 @@ import {
   databaseServerCancelEdit,
   databaseServerCanCreate,
   databaseServerCanDelete,
-  databaseServerDeleteSelected,
   databaseServerEditing,
   databaseServerSaveEdit,
   databaseServerSelectedId,
@@ -34,6 +33,7 @@ import {
   requireDatabaseServerView,
   type DatabaseServerEditState,
 } from '@/platform-adapters/resources/database/server/view-ops'
+import {catalogDeletePhase, databaseCatalogDeleteRow} from '@/platform-adapters/resources/database/catalog/object-view-ops'
 import rule from './tool/rule.json?raw'
 import script from './tool/script.js?raw'
 import style from './tool/style.css?raw'
@@ -48,7 +48,13 @@ const dataSet = shallowRef<DataSet>()
 const view = shallowRef<DataView>()
 const edit = shallowRef<DatabaseServerEditState>()
 const ready = ref(false), loading = ref(false), error = ref(''), revision = ref(0)
-const busy = ref(false), actionError = ref(''), deleteOpen = ref(false), deleteName = ref('')
+const busy = ref(false), actionError = ref('')
+const deletion = shallowRef<{id: string; name: string; check: () => void}>()
+const deleteOpen = computed(() => !!deletion.value)
+const deletePhase = computed(() => {
+  revision.value
+  return deletion.value && view.value ? catalogDeletePhase(view.value, deletion.value.id) : undefined
+})
 let unsubscribe: (() => void) | undefined, generation = 0, active = true, actionGeneration = 0
 const catalogScenarioId = computed(() => dataSet.value?.scenarioId ?? scenarioId.value)
 const catalogKey = computed(() => buildDataViewKey(DATABASE_SERVER_MODEL, 'default', catalogScenarioId.value))
@@ -72,7 +78,7 @@ const host = computed(() => {
           catalogKey: catalogKey.value, registerKey: registerKey.value,
           filterTypes: [...DATABASE_SERVER_FILTER_TYPE_OPTIONS], listFields: DATABASE_SERVER_LIST_FIELDS,
           registerFields: DATABASE_SERVER_REGISTER_FORM_FIELDS, editFields: DATABASE_SERVER_EDIT_FORM_FIELDS,
-          state: () => ({busy: busy.value, editing: editing.value, deleteOpen: deleteOpen.value, deleteName: deleteName.value,
+          state: () => ({busy: busy.value, editing: editing.value, deleteOpen: deleteOpen.value, deleteName: deletion.value?.name, deletePhase: deletePhase.value,
             directoryLocked: directoryLocked(), listError: listError.value, actionError: actionError.value}),
           canCreate: () => {
             revision.value
@@ -84,7 +90,7 @@ const host = computed(() => {
       case 'servers.create': if (!directoryLocked()) await beginCreate(); return
       case 'servers.edit': if (choose(input)) await beginEdit(); return
       case 'servers.openDelete': if (choose(input)) openDelete(); return
-      case 'servers.cancelDelete': if (!busy.value) deleteOpen.value = false; return
+      case 'servers.cancelDelete': if (!busy.value && deletePhase.value !== 'verify') deletion.value = undefined; return
       case 'servers.delete': if (deleteOpen.value) await confirmDelete(); return
       case 'servers.testConnection': await testConnection(); return
       case 'servers.cancelEdit': await cancelEdit(); return
@@ -163,21 +169,25 @@ function openDelete(): void {
   if (!v || !databaseServerCanDelete(v, edit.value)) return
   const id = databaseServerSelectedId(v)
   const row = v.rows.find(item => v.getPkKey(item) === id)
-  deleteName.value = typeof row?.['ServerName'] === 'string' ? row['ServerName'] : ''
-  actionError.value = ''; deleteOpen.value = true
+  if (!row) return
+  const name = v.fieldAccess(row, 'ServerName').read === 'visible' && typeof row['ServerName'] === 'string' ? row['ServerName'] : ''
+  deletion.value = {id, name, check: v.captureReadResult()}
+  actionError.value = ''
 }
 async function confirmDelete(): Promise<void> {
   await act(async isCurrent => {
     const ds = dataSet.value
     const v = view.value
-    if (!ds || !v) return
-    await databaseServerDeleteSelected(ds, v)
-    if (isCurrent()) deleteOpen.value = false
+    const target = deletion.value
+    if (!ds || !v || !target) throw Error('原服务器目录已失效')
+    if (catalogDeletePhase(v, target.id) === 'delete') target.check()
+    await databaseCatalogDeleteRow(ds, v, target.id)
+    if (isCurrent()) deletion.value = undefined
   }, '删除成功')
 }
 function release(): void {
   actionGeneration++
-  busy.value = false; actionError.value = ''; deleteOpen.value = false; deleteName.value = ''
+  busy.value = false; actionError.value = ''; deletion.value = undefined
   unsubscribe?.(); unsubscribe = undefined
   session.dispose()
   edit.value = undefined; view.value = undefined

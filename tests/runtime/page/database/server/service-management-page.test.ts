@@ -243,6 +243,29 @@ describe('service-management-page', () => {
     expect(http.rows.map(row => row.rowid)).toEqual(['S1'])
   })
 
+  it('offers only a catalog read after registration is accepted but not yet visible', async () => {
+    const successNotices = () => Array.from(document.querySelectorAll('.el-message--success'))
+    const previous = successNotices()
+    http.hideAddedOnRead = true
+    const wrapper = await open(DATABASE_SERVER_SCENARIO_ID)
+    await pageButton(wrapper, '注册').trigger('click')
+    await flushPromises()
+    const dialog = new DOMWrapper(document.body).findAll('.el-dialog').at(-1)!
+    const button = (label: string) => dialog.findAll('button').find(item => item.text() === label)
+    await fillRegistration(dialog)
+    await button('确定')!.trigger('click')
+    await vi.waitFor(() => expect(dialog.text()).toContain('重新读取目录未见该服务器'))
+    expect(button('确定')).toBeUndefined()
+    expect(button('测试连接')).toBeUndefined()
+    expect(button('核验保存结果')).toBeUndefined()
+    expect(successNotices().filter(item => !previous.includes(item))).toHaveLength(0)
+    http.hideAddedOnRead = false
+    await button('重新读取')!.trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('新库'))
+    expect(successNotices().some(item => !previous.includes(item) && item.textContent?.includes('服务器注册成功'))).toBe(true)
+    expect(http.requests.filter(request => request.url === '/api/Db/registerServer')).toHaveLength(1)
+  })
+
   it('edits selected server description through edit dialog confirm', async () => {
     const wrapper = await open(DATABASE_SERVER_SCENARIO_ID)
     await flushPromises()
@@ -299,6 +322,45 @@ describe('service-management-page', () => {
     await flushPromises()
     expect(document.body.textContent).toContain('测试连接成功')
     expect(http.requests.some(request => request.url === '/api/Db/testConnection')).toBe(true)
+  })
+
+  it('does not transfer a deletion to a later selection in the same server catalog', async () => {
+    http.rows.push({...http.rows[0]!, rowid: 'S2', ServerName: '其他库'})
+    const wrapper = await open(DATABASE_SERVER_SCENARIO_ID)
+    const runtime = wrapper.getComponent(SparkPageRenderer).props('pageRuntime')!
+    const view = requireDatabaseServerView(runtime.getDataSet(DATABASE_SERVER_SCENARIO_ID)!)
+    await pageButton(wrapper, '删除').trigger('click')
+    await flushPromises()
+    const dialog = new DOMWrapper(document.body).findAll('.el-dialog').at(-1)!
+    expect(dialog.text()).toContain('主库')
+    view.setSelectedRows([view.rows[1]!])
+    await dialog.findAll('button').find(item => item.text() === '删除')!.trigger('click')
+    await flushPromises()
+    expect(http.rows.map(item => item.rowid)).toEqual(['S2'])
+  })
+
+  it.each(['lost', 'stale'] as const)('recovers the original server deletion after %s without another write', async mode => {
+    http.deleteMode = mode
+    const wrapper = await open(DATABASE_SERVER_SCENARIO_ID)
+    await pageButton(wrapper, '删除').trigger('click')
+    await flushPromises()
+    const dialog = new DOMWrapper(document.body).findAll('.el-dialog').at(-1)!
+    const button = (label: string) => dialog.findAll('button').find(item => item.text() === label)
+    const writes = () => http.requests.filter(item => item.url === '/api/DataOperation/BatchTableOperateRequestByCRUD')
+    await button('删除')!.trigger('click')
+    await flushPromises()
+    const recovery = mode === 'lost' ? '核验删除结果' : '重新读取'
+    expect(writes()).toHaveLength(1)
+    expect(button(recovery)).toBeDefined()
+    expect(button('删除')).toBeUndefined()
+    if (mode === 'stale') http.rows = []
+    const before = new Set(document.querySelectorAll('.el-message--success'))
+    await button(recovery)!.trigger('click')
+    await vi.waitFor(() => expect(Array.from(document.querySelectorAll('.el-message--success'))
+      .some(item => !before.has(item) && item.textContent?.includes('删除成功'))).toBe(true))
+    await vi.waitFor(() => expect(wrapper.findComponent(RendererTable).text()).not.toContain('主库'))
+    expect(writes()).toHaveLength(1)
+    expect(http.requests.at(-1)?.data).toMatchObject({Table: [{Filter: {Field: 'rowid', ValueFun: {Value: 'S1'}}}]})
   })
 
   it('deletes selected server through confirm dialog and saveChanges', async () => {

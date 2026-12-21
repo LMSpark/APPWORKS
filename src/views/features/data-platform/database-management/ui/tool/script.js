@@ -43,7 +43,7 @@ function bindForm() {
 }
 function bindTestConnection() {
   const editing = editState()
-  return {...bindBusy(), visible: editing?.mode === 'add' && !editing.unconfirmed}
+  return {...bindBusy(), visible: editing?.mode === 'add' && !editing.unconfirmed && !editing.readbackFailed}
 }
 function bindCancelEdit() { return {...bindBusy(), visible: editState()?.unconfirmed === false} }
 function bindSaveEdit() {
@@ -51,11 +51,23 @@ function bindSaveEdit() {
   return {...bindBusy(), visible: editing?.unconfirmed === false && !editing.readbackFailed}
 }
 function bindVerifyEdit() { return {...bindBusy(), ...bindUnknown()} }
-function bindDelete() {
+function bindCancelDelete() {
   const state = servers?.state()
-  return {visible: !!state?.deleteOpen, closeDisabled: !!state?.busy}
+  return {disabled: !!state?.busy || state?.deletePhase === 'verify'}
 }
-function bindDeleteName() { return {title: `确定要删除服务器“${servers?.state().deleteName ?? ''}”吗？`} }
+function bindDelete() {
+  return {visible: !!servers?.state().deleteOpen, closeDisabled: bindCancelDelete().disabled}
+}
+function bindDeleteAction() {
+  const phase = servers?.state().deletePhase
+  return {...bindBusy(), label: phase === 'verify' ? '核验删除结果' : phase === 'readback' ? '重新读取' : '删除'}
+}
+function bindDeleteName() {
+  const state = servers?.state()
+  if (state?.deletePhase === 'verify') return {title: '删除结果尚未确认。只核验原提交，不会再次删除。'}
+  if (state?.deletePhase === 'readback') return {title: '删除已确认。请重新读取原服务器目录。'}
+  return {title: state?.deleteName ? `确定要删除服务器“${state.deleteName}”吗？` : '确定要删除选中的服务器吗？'}
+}
 
 async function selectServer(row) { await $page.invokeHostCommand('servers.select', row) }
 async function createServer() { await $page.invokeHostCommand('servers.create') }

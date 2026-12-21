@@ -160,6 +160,73 @@ describe('code initialization semantic view and formal persistence',()=>{
     f.setResponse([{'1':'A',min:'001',max:'999',InitVal:'001',rowid:null},{'1':'A',min:'001',max:'999',InitVal:'001',rowid:null}]);await f.view.refresh()
     expect(f.view.loadingError?.message).toContain('重复')
   })
+  it.each(['single','mixed','legacy-null','legacy-empty'])('rejects a blank combination key for an existing prefix (%s)', async mode => {
+    const f = await fixture()
+    const current = {rowid:'CURRENT', CodeDesignID:'C1', NodeDesignId:mode==='legacy-null'?null:mode==='legacy-empty'?'':'SEQ', NodeCode:'B', Code:'007'}
+    f.service.http.records['Base_CodeSerialPerform']!.push(current)
+    const saved = {'1':'A', min:'001', max:'999', InitVal:'005', rowid:'OLD'}
+    const candidate = {'1':'B', min:'001', max:'999', InitVal:'001', rowid:null}
+    f.setResponse(mode==='single'?[candidate]:[saved,candidate])
+    await f.view.refresh()
+    expect(f.view.loadingError?.message).toContain('身份')
+    expect(f.service.http.saves).toHaveLength(0)
+    f.setResponse([saved,{...candidate, rowid:current.rowid, InitVal:'009'}])
+    await f.view.refresh()
+    expect(f.view.loadingError).toBeFalsy()
+    expect(f.view.rows.find(row=>row['prefix']==='B')).toMatchObject({recordId:'CURRENT', InitVal:'009'})
+    expect(f.service.http.saves).toHaveLength(0)
+  })
+
+  it('does not confirm a second formal identity for one prefix and only rechecks the original write', async () => {
+    const f = await fixture()
+    const records = f.service.http.records['Base_CodeSerialPerform']!
+    const added = {rowid:'SECOND', CodeDesignID:'C1', NodeDesignId:'SEQ', NodeCode:'A', Code:'005'}
+    f.service.http.beforeSave = async () => { records.push(added) }
+    f.view.updateEditingValue(f.view.getPkKey(f.view.rows[0]!)!, 'InitVal', '007')
+    await expect(f.save()).rejects.toThrow('身份')
+    expect(f.view.hasUnconfirmedSave).toBe(true)
+    await expect(f.save()).rejects.toThrow('身份')
+    expect(f.service.http.saves).toHaveLength(1)
+    f.service.http.records['Base_CodeSerialPerform'] = records.filter(row => row !== added)
+    await expect(f.save()).resolves.toMatchObject({success:true,data:{savedCount:1}})
+    expect(f.view.hasUnconfirmedSave).toBe(false)
+    expect(f.service.http.saves).toHaveLength(1)
+  })
+
+  it('requires the original query count before offering a new initialization', async () => {
+    const f = await fixture()
+    let missingCount = true
+    f.service.http.interceptors.response.use({onResponse:response=>{
+      const body:unknown = response.data
+      if (missingCount && isRecord(body) && isRecord(body['Result']) && isRecord(body['Result']['data'])) {
+        delete body['Result']['data']['Count']
+      }
+      return response
+    }})
+    f.setResponse([{'1':'B', min:'001', max:'999', InitVal:'001', rowid:null}])
+    await f.view.refresh()
+    expect(f.view.loadingError).toBeTruthy()
+    missingCount = false
+    await f.view.refresh()
+    expect(f.view.loadingError).toBeFalsy()
+    expect(f.view.rows).toMatchObject([{prefix:'B',recordId:''}])
+    expect(f.service.http.saves).toHaveLength(0)
+  })
+
+  it('refuses a hidden prefix and never widens an empty combination query', async () => {
+    const f = await fixture()
+    f.service.http.hiddenFields['Base_CodeSerialPerform'] = ['NodeCode']
+    await f.view.refresh()
+    expect(f.view.loadingError).toBeTruthy()
+    f.service.http.records['Base_CodeSerialPerform']!.push({rowid:'EXTRA',CodeDesignID:'C1',NodeDesignId:'SEQ',NodeCode:'C',Code:'005'})
+    f.setResponse([])
+    await f.view.refresh()
+    expect(f.view.loadingError).toBeFalsy()
+    expect(f.view.rows).toHaveLength(0)
+    expect(f.ds.getTable('Base_CodeSerialPerform')?.getView('initializationSource')?.isCompleteResult(0)).toBe(true)
+    expect(f.service.http.saves).toHaveLength(0)
+  })
+
   it('rejects a changed target before saving an old candidate patch',async()=>{
     const f=await fixture(),key=f.view.getPkKey(f.view.rows[0]!)!
     f.view.updateEditingValue(key,'InitVal','007')

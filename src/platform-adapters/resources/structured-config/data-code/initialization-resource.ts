@@ -6,7 +6,7 @@
  */
 import * as SparkData from '@spark-appworks/spark-data'
 import type {CodeInitializationClient} from '@/platform-adapters/api/platform/resources/structured-config/data-code/initialization-client'
-import {CodeSequenceRange,readInitializationCombinations} from '@spark-appworks/spark-numbering'
+import {CodeSequenceRange,prepareInitializationRecords} from '@spark-appworks/spark-numbering'
 import {initializationDenied,projectInitialization,type CodeInitializationTarget} from './initialization-projection.js'
 
 type Executor=Parameters<SparkData.DataView['bindQueryExecutor']>[0]
@@ -57,15 +57,14 @@ export function createCodeInitializationView(options:Options):SparkData.DataView
     const current=target();assertCurrent(current)
     if(source.hasEditingChanges()||source.dirtyTracking.hasPendingChanges()||source.hasUnconfirmedSave)throw new Error('原分配视图有待提交或未知结果')
     const rows=await client.read(current);assertCurrent(current)
-    const combinations=readInitializationCombinations(current,rows)
-    const ids=combinations.flatMap(({recordId})=>recordId?[recordId]:[])
+    const records=prepareInitializationRecords(current,rows)
     source.queryContext={...source.queryContext,codeDesignId:current.codeId,sequenceNodeId:current.nodeId}
-    source.filterExpression=SparkData.DataViewFilter.group({logic:'and',filters:[{field:'CodeDesignID',operator:'eq',value:current.codeId},
-      ids.length?{field:'rowid',operator:'in',value:ids}:{field:'NodeDesignId',operator:'eq',value:current.nodeId}]}).toJSON()
+    source.filterExpression=records.filter.toJSON()
     captured=undefined;await source.refresh();assertCurrent(current)
     if(source.loadingError)throw source.loadingError
+    if(!source.isCompleteResult())throw new Error('初始化正式记录尚未完整读取')
     const context=readCaptured();if(!context)throw new Error('初始化没有原正式查询基线')
-    return {target:current,context,params,projection:projectInitialization({target:current,combinations,context,createAccess:source.newRowFieldAccess('Code')})}
+    return {target:current,context,params,projection:projectInitialization({target:current,records,context,createAccess:source.newRowFieldAccess('Code')})}
   }
   function result(snapshot:Snapshot):Result{
     const assertSnapshot=()=>{assertCurrent(snapshot.target);snapshot.context.assertIdentity(physicalIdentity)}

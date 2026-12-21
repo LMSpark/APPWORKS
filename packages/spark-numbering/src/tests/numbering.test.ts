@@ -1,5 +1,6 @@
 import {expect,it} from 'vitest'
-import {CodeSequenceRange, readInitializationCombinations, takeCodeSegmentNumber} from '../index'
+import {DataViewFilterLocal} from '@spark-appworks/spark-data'
+import {CodeSequenceRange, prepareInitializationRecords, readInitializationCombinations, takeCodeSegmentNumber} from '../index'
 
 it('never proposes an initialization predecessor outside the configured interval',()=>{
   expect(()=>new CodeSequenceRange('100-200',3).previous('101')).toThrow(/前驱/)
@@ -29,6 +30,22 @@ it.each([null, undefined, false, '', ' ', -1, 1.2, Number.NaN, Infinity, '900719
 
 const rule = {format:'001-999', loopColumns:['2','1']}
 const combination = {'1':'01', '2':0, min:'001', max:'999', InitVal:'005', rowid:'R1'}
+
+it('reads declared keys and prefix conflicts only in the selected design', () => {
+  const target = {...rule, codeId:'C1', nodeId:'SEQ'}
+  const scope = prepareInitializationRecords(target, [combination, {...combination,'1':'02',rowid:null}])
+  const filter = new DataViewFilterLocal(scope.filter)
+  const other = {rowid:'R2', CodeDesignID:'C1', NodeDesignId:'SEQ', NodeCode:'002'}
+  expect(filter.matches(other)).toBe(true)
+  expect(filter.matches({...other, NodeDesignId:null})).toBe(true)
+  expect(filter.matches({...other, NodeDesignId:''})).toBe(true)
+  expect(filter.matches({...other, NodeCode:'001'})).toBe(true)
+  expect(filter.matches({...other, NodeCode:'02'})).toBe(false)
+  expect(filter.matches({...other, NodeDesignId:'OTHER'})).toBe(false)
+  expect(filter.matches({...other, rowid:'R1', NodeCode:'moved', NodeDesignId:'OTHER'})).toBe(true)
+  expect(filter.matches({...other, rowid:'R1', CodeDesignID:'C2'})).toBe(false)
+  expect(new DataViewFilterLocal(prepareInitializationRecords(target, []).filter).matches(other)).toBe(false)
+})
 
 it('reads loop order, zero and explicit empty fields without inferring a missing identity', () => {
   expect(readInitializationCombinations(rule, [combination, {...combination,'2':'',rowid:null,InitVal:null},

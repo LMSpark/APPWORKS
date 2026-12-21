@@ -36,13 +36,15 @@
 
 2026-12-21 [第 1252 批](../data-space-retirement-ledger.md#appworks-numbering-catalog-1252)（03-06-08-02-01）。新版通过本人入口读取原应用的编码目录，选择、刷新及重开均为 0 行，方案设计保持禁用。初始化组合待当前人可读的已存规则，历史接口样本不作本次验收依据。
 
-2026-12-21 [第 1251 批](../data-space-retirement-ledger.md#appworks-initialization-combinations-1251)（03-06-08-02-01，本地已验）。[编号包](../../packages/spark-numbering/src/initialization-combinations.ts#L44)按已保存的段序核完整组合。缺列、重复前缀或正式键异常时，[宿主](../../src/platform-adapters/resources/structured-config/data-code/initialization-resource.ts#L60)不据此定位或创建记录。[原次回读](../../src/platform-adapters/resources/structured-config/data-code/initialization-resource.ts#L124)缺项保留待核，补齐后核原键。[跨月新增](../../tests/runtime/page/structured-config/data-code/initialization/workspace.test.ts#L36)的本地样本只提交一次，重开读到同一记录。正式分配及并发仍待编号方确认。
+2026-12-21 [第 1251 批](../data-space-retirement-ledger.md#appworks-initialization-combinations-1251)（03-06-08-02-01，本地已验）。[编号包](../../packages/spark-numbering/src/initialization-combinations.ts#L44)按已保存的段序核完整组合。缺列、重复前缀或正式键异常时，[宿主](../../src/platform-adapters/resources/structured-config/data-code/initialization-resource.ts#L60)不据此定位或创建记录。[原次回读](../../src/platform-adapters/resources/structured-config/data-code/initialization-resource.ts#L123)缺项保留待核，补齐后核原键。[跨月新增](../../tests/runtime/page/structured-config/data-code/initialization/workspace.test.ts#L36)的本地样本只提交一次，重开读到同一记录。正式分配及并发仍待编号方确认。
 
 2026-12-21 [第 1250 批](../data-space-retirement-ledger.md#appworks-edit-scope-1250)（03-06-08-02-01，本地已验）。[新增](../../src/platform-adapters/resources/structured-config/data-code/segment-ops.ts#L29)、[示例](../../src/platform-adapters/resources/structured-config/data-code/example-plan.ts#L30)、[保存](../../src/platform-adapters/resources/structured-config/data-code/design-ops.ts#L202)和[初始化](../../packages/spark-numbering/src/initialization-plan.ts#L61)共用[段号约束](../../packages/spark-numbering/src/node-type.ts#L18)。按[字典数值投影](../../packages/spark-numbering/src/node-type.ts#L37)定位唯一可读类型。初始化不代选顺序号串，父编码日期同查段号冲突。[本地验证](../../tests/runtime/page/structured-config/data-code/segment-integrity.test.ts#L8)覆盖局部结果拒绝、纠错保存与刷新回读。正式分配、并发及回执仍待编号方核定。
 
 2026-12-20 [第 1248 批](../data-space-retirement-ledger.md#appworks-domain-packages-1248)（03-06-08-02-01）。独立编号包，统一编码分段、初始化日期和顺序号前驱，实际领号仍走原命令。
 
 2026-12-20 [第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)（03-06-08-02-01）。编码目录分别核选中的应用与编码身份。读取失败保留禁用和提示，重选后重新读取。模拟编号与正式领号的分配责任不变。
+
+2026-12-21 [第 1269 批](../data-space-retirement-ledger.md#appworks-numbering-records-1269)（03-06-08-02-01，本地已验）。[编号包](../../packages/spark-numbering/src/initialization-records.ts#L50)限定规则、原键和同前缀记录。[初始化投影](../../src/platform-adapters/resources/structured-config/data-code/initialization-projection.ts#L39)先核正式身份再开放编辑。已占用的前缀不能因服务组合显式给空键而转为新增。保存后出现第二条记录时保留待核，纠正后只回读原提交。仍待本人可读规则及服务并发证明。
 
 ## 验收标准
 

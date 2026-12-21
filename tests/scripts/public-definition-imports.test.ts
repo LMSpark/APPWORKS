@@ -1,5 +1,5 @@
 import {DictionarySchema, DictionaryWorkspace} from '@spark-appworks/spark-reference-data'
-import {CodeSequenceRange, getCodeInitializationPlan, readInitializationCombinations, resolveCodeNodeType, takeCodeSegmentNumber} from '@spark-appworks/spark-numbering'
+import {CodeSequenceRange, getCodeInitializationPlan, prepareInitializationRecords, readInitializationCombinations, resolveCodeNodeType, takeCodeSegmentNumber} from '@spark-appworks/spark-numbering'
 import {validateSingleExportLayout, validatePdfRuleConfig, excelTransformPolicy, excelTransformTypePatch, readExcelTransformConfig, isExcelTransformRuleActive, selectExcelTransformInputs, projectExcelExportFields} from '@spark-appworks/spark-batch'
 import {assertFlowRunBranches, captureHandlingPeople} from '@spark-appworks/spark-approval'
 import {assertReportVersionScope, commitReportChangesAndRead} from '@spark-appworks/spark-report'
@@ -33,7 +33,7 @@ it('imports shared capture, upload and diagram contracts through workspace packa
 })
 
 it('loads domain contracts and their shared primitives through package exports', () => {
-  expect([DictionarySchema.validateEntry, DictionaryWorkspace, CodeSequenceRange, getCodeInitializationPlan, readInitializationCombinations, resolveCodeNodeType, takeCodeSegmentNumber,
+  expect([DictionarySchema.validateEntry, DictionaryWorkspace, CodeSequenceRange, getCodeInitializationPlan, prepareInitializationRecords, readInitializationCombinations, resolveCodeNodeType, takeCodeSegmentNumber,
     validateSingleExportLayout, validatePdfRuleConfig, excelTransformPolicy, excelTransformTypePatch, readExcelTransformConfig, isExcelTransformRuleActive, selectExcelTransformInputs, projectExcelExportFields,
     assertFlowRunBranches, captureHandlingPeople,
     assertReportVersionScope, commitReportChangesAndRead, parsePageToolPublicationManifest, queryRecordPresence, settleViewSave, sha256].every(item => typeof item === 'function')).toBe(true)

@@ -5,7 +5,7 @@
  * AI用途：初始化资源查询与保存回读共用同一身份校验。
  */
 import type {DataRow,DataView,DataSpaceQueryContext} from '@spark-appworks/spark-data'
-import type {CodeInitializationCombination,CodeInitializationPlan} from '@spark-appworks/spark-numbering'
+import type {CodeInitializationRecords,CodeInitializationPlan} from '@spark-appworks/spark-numbering'
 import type {CodeInitializationInput} from '@/platform-adapters/api/platform/resources/structured-config/data-code/initialization-client'
 
 /** 按本次组合查询条件和原规则的格式、增量、循环列确定的初始化目标。 */
@@ -26,8 +26,8 @@ export const initializationDenied:Access={read:'invisible',write:'denied',compon
 type ProjectionInput=Readonly<{
   /** 本次查询锁定的设计、节点及日期。 */
   target:CodeInitializationTarget
-  /** 原查询按此批组合中的非空正式键寻址。 */
-  combinations:readonly CodeInitializationCombination[]
+  /** 按已保存规则和原始组合同时核对原键及可能冲突的前缀。 */
+  records:CodeInitializationRecords
   /** 本次正式记录及其字段权限。 */
   context:DataSpaceQueryContext
   /** 新组合的 Code 字段访问结果。 */
@@ -36,13 +36,7 @@ type ProjectionInput=Readonly<{
 /** @param input 本次已核对的组合及原查询。 @returns 未持编辑态的查询投影。 */
 export function projectInitialization(input:ProjectionInput):Readonly<{candidates:Map<string,InitializationCandidate>;access:(key:unknown,field:string)=>Access}> {
   const {target,context}=input,candidates=new Map<string,InitializationCandidate>()
-  for(const {prefix,recordId,min,max,initial} of input.combinations){
-    if(recordId){
-      const rows=context.rows.filter(row=>context.rowKey(row)===recordId),original=rows[0]
-      if(rows.length!==1||!original||['rowid','CodeDesignID','NodeDesignId','NodeCode'].some(field=>context.fieldAccess(recordId,field).read!=='visible')
-        ||original['CodeDesignID']!==target.codeId||original['NodeCode']!==prefix
-        ||original['NodeDesignId']!==null&&original['NodeDesignId']!==undefined&&original['NodeDesignId']!==''&&original['NodeDesignId']!==target.nodeId)throw new Error('初始化既有记录身份或归属不匹配')
-    }
+  for(const {prefix,recordId,min,max,initial} of input.records.confirm(context)){
     const key=JSON.stringify([target.codeId,target.nodeId,target.date,prefix])
     candidates.set(key,{recordId,prefix,row:{candidateKey:key,recordId,prefix,InitVal:initial,min,max}})
   }

@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-21 [第 1263 批](../data-space-retirement-ledger.md#appworks-package-review-1263)（工作包 05）。[新增来源](../../src/platform-adapters/resources/database/catalog/catalog-parent.ts#L20)核原单选、原生键及可读原字段。[新增数据库](../../src/platform-adapters/resources/database/catalog/db-view-ops.ts#L300)固定服务器、名称和类型，[新增表](../../src/platform-adapters/resources/database/catalog/table/view-ops.ts#L179)固定父库。要求填架构名时不再猜 dbo。[原键恢复](../../tests/runtime/page/database/catalog/table-view-ops.test.ts#L352)在父视图换版后只回读原次，不把其他范围的记录插回目录。
+
 2026-12-18 第 1111 批（01-03-01-02～04，阶段合并复验）。第 1099～1110 批覆盖工作流知识来源及线程释放、页面需求和原稿、人工审查、发布清单与指针、退出后待核提交。主仓 a30bc38ce 的根测试 899 文件 19282 项，7 包测试 179 文件 3227 项通过。生成后重新构建，发布目录逐份核 1886 个分片、2564 项类索引。[实施台账](../data-space-retirement-ledger.md#工作包矩阵g2-本地范围已确认)记录命令与范围。当前仅本地工程验证，实际发布、企业独立采用和服务回读仍按原条件验收。
 
 2026-12-18 第 1110 批（01-03-01-04，本地验证）。[工作文件解绑](../../packages/spark-project-model/src/page/page-tool.ts#L155)只处理无修改、无待核保存的活视图。无法证明原查询、宿主、工作行或五字段可读时清除正文投影，继续释放工作区。[模型包](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L868)及[工作台退出](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L629)覆盖错误版本和读取许可变化。[结果未知](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L316)保留原绑定，按原批核验。未做实服验收。

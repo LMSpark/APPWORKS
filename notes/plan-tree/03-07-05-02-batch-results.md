@@ -42,7 +42,7 @@
 
 第 994 批（03-07-05-02-03、03-07-05-02-04）。同一实例以初始化时捕获的原上传键为依据。[原命令恢复](../../src/platform-adapters/resources/semi-structured/pdf-inspect/init-resource.ts#L80)、[原请求重读](../../src/platform-adapters/resources/semi-structured/pdf-inspect/init-command.ts#L402)和[历史页读取](../../src/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-list-page.vue#L245)核请求、已知任务身份及规则回显。[普通 PDF 明细](../../src/platform-adapters/resources/semi-structured/pdf-inspect/init-resource.ts#L123)按文件键对账，处理中可只返回已处理项，完成时要求原集合相等。拒绝外来键和缺项，不用文件名、顺序或数量替代文件身份。已知任务错配不能结算原请求。
 
-[三文件历史页点击](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-inspect-formal-editor.test.ts#L282)先拒绝错件，再接受倒序完整明细。[原命令丢回执](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-execution-resources.test.ts#L429)查错件、缺项、部分进度和 ZIP，错误明细保留恢复定位，原初始化只派发一次。[无原清单](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-inspect-formal-editor.test.ts#L484)仅展示服务明细。含 ZIP 时依[所选原件](../../src/platform-adapters/resources/semi-structured/pdf-inspect/upload-resource.ts#L81)明确提示未核对成员映射。文件编号相同不能证明字节、规则版本或报告结论。任务服务方须提供冷重开原清单、ZIP 成员来源、原件及报告版本和问题定位合同，再按正式样本核跨实例接收。
+[三文件历史页点击](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-inspect-formal-editor.test.ts#L282)先拒绝错件，再接受倒序完整明细。[原命令丢回执](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-execution-resources.test.ts#L429)查错件、缺项、部分进度和 ZIP，错误明细保留恢复定位，原初始化只派发一次。[无原清单](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-inspect-formal-editor.test.ts#L484)仅展示服务明细。含 ZIP 时依[所选原件](../../src/platform-adapters/resources/semi-structured/pdf-inspect/upload-resource.ts#L83)明确提示未核对成员映射。文件编号相同不能证明字节、规则版本或报告结论。任务服务方须提供冷重开原清单、ZIP 成员来源、原件及报告版本和问题定位合同，再按正式样本核跨实例接收。
 
 第 993 批（03-07-05-02-04）。PDF 上传按原清单串行处理。[逐件派发前](../../src/platform-adapters/resources/semi-structured/pdf-inspect/init-command.ts#L152)重读原规则，明确不符只释放当前及后续未发项。首份已确认的上传仍留原视图，本次不初始化。[原行结算](../../src/platform-adapters/resources/semi-structured/pdf-inspect/init-command.ts#L122)通过[页内提示](../../src/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-list-page.vue#L159)交接项次、已确认数和剩余未处理数。明确失败可从失败项续办，未知只核原上传。核回后另行继续，初始化仍须复查全部原件。
 
@@ -57,6 +57,8 @@
 2026-12-21 [第 1257 批](../data-space-retirement-ledger.md#appworks-batch-directions-1257)（03-07-05-02-01、02，本地已验）。[宿主](../../src/platform-adapters/resources/semi-structured/excel-import/transform/references.ts#L72)用批量包按同次重读的原对象区分旧错误与待校验的新方向。按选出的导出规则查物理列，再核完整前后集合。[分两次修正](../../tests/runtime/page/semi-structured/excel-import/transform/references.test.ts#L66)均只提交目标键和配置。未修复规则不能提供输入，移除上游仍报实际断链。[导出](../../tests/runtime/page/semi-structured/excel-import/transform/export-reference.test.ts#L44)保持原物理字段查询。实服执行和逐行回执仍待原合同。
 
 ## 验收标准
+
+2026-12-21 [第 1263 批](../data-space-retirement-ledger.md#appworks-package-review-1263)（03-07-05-02-01、03）。[任务初始化](../../src/platform-adapters/resources/semi-structured/pdf-inspect/init-command.ts#L306)仍在发起前验原字节。[PDF 回执](../../tests/runtime/page/semi-structured/pdf-inspect/upload-resource.test.ts#L38)与[Excel 模板](../../src/platform-adapters/api/platform/resources/semi-structured/excel-import/template-upload-resource.test.ts#L39)各覆盖换名及大小被转成文本，拦截后可用原回执恢复，均不重传。正式导入逐行回执和跨实例报告仍缺服务证据。
 
 混合一项成功、一项失败、一项未知和一项未处理。逐行查目标。PDF 校验另查原件版本、规则和报告，不产生导入记录。
 

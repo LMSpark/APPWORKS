@@ -36,6 +36,19 @@ describe('declared Excel template file command',()=>{
  it('never retransmits or cancels an upload whose ACK was completely lost',async()=>{const f=fixture();await f.add();f.http.loseAck=true;await expect(f.save()).rejects.toThrow();await expect(f.save()).rejects.toThrow();f.view.discardPendingChanges(['C1']);expect(f.view.hasUnconfirmedSave).toBe(true);expect(()=>f.resource.releaseCancelled(f.view,'C1')).toThrow();expect(f.http.requests).toHaveLength(1)})
  it('blocks new command IDs and named views for the same active scheme',async()=>{const f=fixture();await f.add();await expect(f.add(f.other,'C2')).rejects.toThrow();expect(f.http.requests).toEqual([])})
  it('rejects original identity or permissions that ceased to be ready before dispatch',async()=>{const f=fixture();await f.add();f.state.ready=false;await expect(f.save()).rejects.toThrow('original scheme');expect(f.http.requests).toEqual([]);expect(f.view.hasUnconfirmedSave).toBe(false)})
+ it.each(['originalName', 'size'])('发布完成时仍须核原模板回执的 %s，异常后保留原件', async field => {
+  const f = fixture()
+  await f.add()
+  await f.save()
+  f.state.published = '/tenant/xlsxtemp/actual.xlsx'
+  const row = f.view.rows[0]!, value = row[field]
+  row[field] = field === 'originalName' ? 'other.xlsx' : String(value)
+  expect(() => f.resource.releasePublished(f.view, 'C1')).toThrow()
+  row[field] = value
+  f.resource.releasePublished(f.view, 'C1')
+  await f.add(f.other, 'C2')
+  expect(f.http.requests).toHaveLength(2)
+ })
  it('releases the original File only after publication is independently confirmed',async()=>{const f=fixture();await f.add();await f.save();expect(()=>f.resource.releasePublished(f.view,'C1')).toThrow();f.state.published='/tenant/xlsxtemp/actual.xlsx';f.resource.releasePublished(f.view,'C1');await f.add(f.other,'C2');expect(f.http.requests).toHaveLength(2)})
  it('does not let a second resource instance reset the same DataSet ownership',()=>{const f=fixture();const second=new ExcelTemplateUploadResource({upload:new LowcodeDesignFileUpload({http:f.http,readScope:()=>f.scope}),readScope:()=>f.scope,prepare:()=>{throw Error('not used')}});expect(()=>second.binding(f.other)).toThrow()})
  it('never admits a File or fabricated output path into the JSON command row',async()=>{const f=fixture();await f.view.refresh();await expect(f.view.addRow({commandId:'BAD',schemeId:'S1',originalName:f.file.name,size:f.file.size,file:f.file})).rejects.toThrow();await expect(f.view.addRow({commandId:'BAD2',schemeId:'S1',originalName:f.file.name,size:f.file.size,templatePath:'fake'})).rejects.toThrow();await f.add();expect(f.http.requests).toEqual([])})

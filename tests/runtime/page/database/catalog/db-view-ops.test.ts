@@ -292,6 +292,25 @@ describe('database/catalog/db-view-ops', () => {
     expect(http.requests.some(item => item.url === '/api/DataOperation/BatchTableOperateRequestByCRUD')).toBe(false)
   })
 
+  it.each(['serverId', 'ServerName', 'Type', 'selection'])('只允许在原选中服务器新增数据库 (%s)', async field => {
+    const ds = await LowcodeDatabaseDirectory.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
+    sets.push(ds)
+    const servers = requireDatabaseCatalogServerView(ds)
+    const view = requireDatabaseCatalogDbView(ds)
+    servers.setSelectedRows([servers.rows[0]!])
+    const edit = await databaseCatalogDbBeginCreate(view, servers)
+    expect(view.isIdleQueryResult()).toBe(false)
+    view.updateEditingValue(edit.id, 'Name', 'OriginalServerOnly')
+    if (field === 'selection') servers.setSelectedRows([])
+    else view.updateEditingValue(edit.id, field, 'different')
+    const dispatch = vi.spyOn(ds, 'saveChanges')
+    await expect(databaseCatalogDbSaveEdit(ds, view, edit)).rejects.toThrow()
+    expect(dispatch).not.toHaveBeenCalled()
+    expect(view.dirtyTracking.isPendingCreate(edit.id)).toBe(true)
+    databaseCatalogDbCancelEdit(view, edit)
+    expect(view.dirtyTracking.hasPendingChanges()).toBe(false)
+  })
+
   it('requires explicit server selection and saves one database row through its DataView/DataSet', async () => {
     const ds = await LowcodeDatabaseDirectory.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
     sets.push(ds)

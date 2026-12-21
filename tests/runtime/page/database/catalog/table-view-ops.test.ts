@@ -8,6 +8,8 @@ import {
   databaseCatalogDbSelectedId,
   databaseCatalogQueryUnregisteredTableNames,
   databaseCatalogTableBeginCreate,
+  databaseCatalogTableCanCreate,
+  databaseCatalogTableCancelEdit,
   databaseCatalogTableSaveEdit,
   requireDatabaseCatalogDbViewForTable,
   requireDatabaseCatalogTableView,
@@ -286,6 +288,82 @@ describe('database/catalog/table/view-ops', () => {
     expect(ds.getView('Base_WorkflowDefinition', 'forTable')).toBeUndefined()
     expect(ds.viewCascades?.some(cascade => cascade.kind !== 'field'
       && cascade.childTable === 'Base_WorkflowDefinition' && cascade.childViewId === 'forTable')).toBe(false)
+  })
+
+  async function tableCreation() {
+    const ds = await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
+    sets.push(ds)
+    const db = requireDatabaseCatalogDbViewForTable(ds)
+    const view = requireDatabaseCatalogTableView(ds)
+    db.setSelectedRows([db.rows[0]!])
+    await view.refresh()
+    return {ds, db, view}
+  }
+
+  it.each(['masked', 'invisible'] as const)('不从 %s 的父库字段填入表架构名', async read => {
+    const {db, view} = await tableCreation()
+    const access = db.fieldAccess.bind(db)
+    vi.spyOn(db, 'fieldAccess').mockImplementation((target, field) => field === 'SchemaName'
+      ? {...access(target, field), read} : access(target, field))
+    expect(databaseCatalogTableCanCreate(view, db, undefined)).toBe(false)
+    await expect(databaseCatalogTableBeginCreate(view, db)).rejects.toThrow('当前不能注册数据表')
+    expect(view.dirtyTracking.hasPendingChanges()).toBe(false)
+  })
+
+  it('要求填入架构名时不把父库缺值当作 dbo', async () => {
+    const db = http.rows['_base_dbInfo']![0]!
+    db['SchemaName'] = ''
+    const source = await tableCreation()
+    expect(databaseCatalogTableCanCreate(source.view, source.db, undefined)).toBe(false)
+    expect(source.view.dirtyTracking.hasPendingChanges()).toBe(false)
+  })
+
+  it('新增等待期间父库选择变化时只撤回本次暂存', async () => {
+    const {db, view} = await tableCreation()
+    const add = view.addRow.bind(view)
+    vi.spyOn(view, 'addRow').mockImplementationOnce(async input => {
+      const created = await add(input)
+      db.setSelectedRows([])
+      return created
+    })
+    await expect(databaseCatalogTableBeginCreate(view, db)).rejects.toThrow()
+    expect(view.dirtyTracking.hasPendingChanges()).toBe(false)
+  })
+
+  it.each(['rebind', 'refresh', 'schema'] as const)('新增表提交前复核原库和固定归属，异常时保留可取消草稿 (%s)', async mode => {
+    const {ds, db, view} = await tableCreation()
+    const edit = await databaseCatalogTableBeginCreate(view, db)
+    expect(view.isIdleQueryResult()).toBe(false)
+    view.updateEditingValue(edit.id, 'tblname', 'OriginalDatabaseOnly')
+    const dispatch = vi.spyOn(ds, 'saveChanges')
+    if (mode === 'rebind') view.updateEditingValue(edit.id, 'dbid', 'DB2')
+    if (mode === 'refresh') {
+      await db.refresh()
+      db.setSelectedRows([db.rows[0]!])
+    }
+    if (mode === 'schema') db.rows[0]!['SchemaName'] = 'different'
+    await expect(databaseCatalogTableSaveEdit(ds, view, edit)).rejects.toThrow()
+    expect(dispatch).not.toHaveBeenCalled()
+    expect(view.dirtyTracking.isPendingCreate(edit.id)).toBe(true)
+    databaseCatalogTableCancelEdit(view, edit)
+    expect(view.dirtyTracking.hasPendingChanges()).toBe(false)
+  })
+
+  it('确认后父目录重查只核原表键，不能把回读结果塞进其他范围', async () => {
+    const {ds, db, view} = await tableCreation()
+    const edit = await databaseCatalogTableBeginCreate(view, db)
+    view.updateEditingValue(edit.id, 'tblname', 'ConfirmedBeforeParentChange')
+    const submit = vi.spyOn(ds, 'saveChanges')
+    vi.spyOn(view, 'refresh').mockRejectedValueOnce(new Error('首次回读中断'))
+    await expect(databaseCatalogTableSaveEdit(ds, view, edit)).rejects.toThrow('首次回读中断')
+    expect(edit.savedId).toBeDefined()
+    await db.refresh()
+    const before = http.requests.length
+    await expect(databaseCatalogTableSaveEdit(ds, view, edit)).resolves.toBeUndefined()
+    expect(submit).toHaveBeenCalledOnce()
+    expect(http.requests.slice(before).some(request => request.url === '/api/DataOperation/GetData'
+      && JSON.stringify(request.data).includes(String(edit.savedId)))).toBe(true)
+    expect(view.rows.some(item => view.getPkKey(item) === edit.savedId)).toBe(false)
   })
 
   it.each(['withdrawn', 'missing-key', 'readback'] as const)('按原回执确认新增表，回读失败后只读不重提 (%s)', async mode => {

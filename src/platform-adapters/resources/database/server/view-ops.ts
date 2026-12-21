@@ -5,7 +5,7 @@
  * AI用途：根据编辑模式和回执状态选择提交、原次核验或回读恢复。
  */
 import {DataViewSelectionValue} from '@spark-appworks/spark-data'
-import {RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import type {DataRow, DataSet, DataView} from '@spark-appworks/spark-data'
 import {
   DATABASE_CONNECTION_TEST_INPUT_TABLE,
   DATABASE_CONNECTION_TEST_RESULT_TABLE,
@@ -73,26 +73,21 @@ export function databaseServerEditing(view: DataView, edit: DatabaseServerEditSt
   return {id: edit.id, mode: edit.mode, unconfirmed, readbackFailed: !unconfirmed && !pending && !!view.loadingError}
 }
 
-function idle(view: DataView, edit: DatabaseServerEditState | undefined): boolean {
-  return !edit && !view.mutating && view.requestState === RequestState.Loaded && !view.loadingError
-    && !view.hasEditingChanges() && !view.dirtyTracking.hasPendingChanges()
-}
-
 export function databaseServerCanCreate(view: DataView, edit: DatabaseServerEditState | undefined): boolean {
-  return idle(view, edit) && view.addActionState() === 'enabled'
+  return !edit && view.isIdleQueryResult() && view.addActionState() === 'enabled'
 }
 
 export function databaseServerCanEdit(view: DataView, edit: DatabaseServerEditState | undefined): boolean {
   const id = databaseServerSelectedId(view)
   const target = id ? row(view, id) : undefined
-  return idle(view, edit) && !!target && view.editActionState(target) === 'enabled'
+  return !edit && view.isIdleQueryResult() && !!target && view.editActionState(target) === 'enabled'
     && editFields.some(field => view.fieldAccess(target, field).write === 'allowed')
 }
 
 export function databaseServerCanDelete(view: DataView, edit: DatabaseServerEditState | undefined): boolean {
   const id = databaseServerSelectedId(view)
   const target = id ? row(view, id) : undefined
-  return idle(view, edit) && !!target && view.deleteActionState(target) === 'enabled'
+  return !edit && view.isIdleQueryResult() && !!target && view.deleteActionState(target) === 'enabled'
 }
 
 export async function databaseServerRefresh(view: DataView): Promise<void> {

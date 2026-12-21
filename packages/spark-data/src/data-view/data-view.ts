@@ -465,9 +465,7 @@ rows: DataRow[] = []
   get readDenial(): Error | null { return this.queryReadResultDelegate.readDenial }
 
   /** 从本次已加载结果读取当前父行的正式子结果；不按业务主键回找，不发起第二次查询。 */
-  readChildResult(modelName: string): DataViewQueryResult {
-    return this.queryReadResultDelegate.readChildResult(modelName)
-  }
+  readChildResult(modelName: string): DataViewQueryResult { return this.queryReadResultDelegate.readChildResult(modelName) }
 
   /** 捕获当前父行与原结果代次；仅保存引用和校验器，不复制业务行或权限。 */
   captureChildResult(modelName: string): Readonly<{
@@ -489,6 +487,8 @@ rows: DataRow[] = []
   get countReported(): boolean | undefined { return this.queryReadResultDelegate.countReported() }
   /** 当次原查询结果已确认的下一页状态，不另外维护分页真源。 */
   get nextPageAvailable(): boolean | undefined { return this.queryReadResultDelegate.nextPageAvailable() }
+  /** 当次正式查询仍有效且没有在途变更、待核回执或待刷新权限。不证明已读全、字段可读或动作获准。 */
+  isIdleQueryResult(): boolean { return this.queryReadResultDelegate.isIdleQueryResult() }
   /** 已加载且仍有效的正式查询是否读全：总数已报告、无下一页且总数等于原返回行数，无暂存增删。指定 expectedCount 时还须恰为该行数。 */
   isCompleteResult(expectedCount?: number): boolean { return this.queryReadResultDelegate.isCompleteResult(expectedCount) }
   /** 原查询读全且当前行数与暂存增删一致。仅纯本地配置投影可显式接纳静态数据，不证明权限或回读成功。 */

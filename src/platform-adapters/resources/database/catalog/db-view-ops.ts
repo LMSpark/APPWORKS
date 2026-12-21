@@ -6,6 +6,7 @@
  */
 import {DataViewSelectionValue} from '@spark-appworks/spark-data'
 import {RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {captureCatalogParent} from './catalog-parent'
 import {confirmCatalogCreation, readSavedCatalogRow} from './catalog-save'
 import {
   DATABASE_CATALOG_COMMAND_INPUT_TABLE,
@@ -19,11 +20,20 @@ const existingEditFields = ['Name', 'SchemaName', 'Remark'] as const
 export type DatabaseCatalogDbEditState = Readonly<{
   /** 在所属资源内定位本次操作的原始记录。 */
   id: string | number;
-  /** 区分当前工作区使用的编辑或执行方式。 */
-  mode: 'add' | 'edit';
   /** 保存原查询身份的目标记录。 */
   row: DataRow
-}> & {
+}> & (
+  | Readonly<{
+    /** 编辑原库时不重新指定服务器。 */
+    mode: 'edit'
+  }>
+  | Readonly<{
+    /** 新增的服务器归属不可在表单中重绑。 */
+    mode: 'add'
+    /** 首次派发前核对服务器选择和三个固定字段。 */
+    assertServer: (value: DataRow) => void
+  }>
+) & {
   /** 保存已确认、回读尚未完成时保留正式回执身份；后续只查询，不再次提交。 */
   savedId?: string | number
 }
@@ -71,31 +81,26 @@ export function databaseCatalogDbEditing(view: DataView, edit: DatabaseCatalogDb
     readbackFailed: !unconfirmed && (edit.savedId !== undefined || !pending && !!view.loadingError)}
 }
 
-function idleDb(view: DataView, edit: DatabaseCatalogDbEditState | undefined): boolean {
-  return !edit && !view.mutating && view.requestState === RequestState.Loaded && !view.loadingError
-    && !view.hasEditingChanges() && !view.dirtyTracking.hasPendingChanges()
+function selectedServer(view: DataView) {
+  const parent = captureCatalogParent(view, ['ServerName', 'Type'])
+  if (!parent) return undefined
+  const name = scalar(parent.row['ServerName'])
+  const type = scalar(parent.row['Type'])
+  return name && type ? {...parent, name, type} : undefined
 }
 
-function selectedServer(view: DataView): Readonly<{id: string; row: DataRow; name: string; type: string}> | undefined {
-  if (view.requestState !== RequestState.Loaded || view.loadingError || view.mutating || view.hasUnconfirmedSave
-    || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()) return undefined
-  const id = databaseCatalogServerSelectedId(view)
-  const matches = id ? view.rows.filter(item => String(view.getPkKey(item) ?? '') === id) : []
-  const serverRow = matches.length === 1 ? matches[0] : undefined
-  if (!serverRow || view.fieldAccess(serverRow, 'ServerName').read !== 'visible' || view.fieldAccess(serverRow, 'Type').read !== 'visible') return undefined
-  const name = scalar(serverRow['ServerName'])
-  const type = scalar(serverRow['Type'])
-  return name && type ? {id, row: serverRow, name, type} : undefined
+function createSource(dbView: DataView, serverView: DataView) {
+  if (!dbView.isIdleQueryResult() || dbView.dataSet !== serverView.dataSet || dbView.addActionState() !== 'enabled') return undefined
+  return selectedServer(serverView)
 }
 
 export function databaseCatalogDbCanCreate(dbView: DataView, serverView: DataView, edit: DatabaseCatalogDbEditState | undefined): boolean {
-  return !!selectedServer(serverView) && idleDb(dbView, edit) && dbView.addActionState() === 'enabled'
+  return !edit && !!createSource(dbView, serverView)
 }
 
 export async function databaseCatalogDbBeginCreate(dbView: DataView, serverView: DataView): Promise<DatabaseCatalogDbEditState> {
-  if (!databaseCatalogDbCanCreate(dbView, serverView, undefined)) throw new Error('当前不能新增数据库')
-  const server = selectedServer(serverView)
-  if (!server) throw new Error('当前服务器查询结果或服务器字段权限不可用')
+  const server = createSource(dbView, serverView)
+  if (!server) throw new Error('当前不能新增数据库')
   const created = await dbView.addRow({
     serverId: server.id,
     Name: '',
@@ -109,14 +114,20 @@ export async function databaseCatalogDbBeginCreate(dbView: DataView, serverView:
   const id = primaryKey
   const current = dbView.rows.find(item => dbView.getPkKey(item) === id)
   if (!current) throw new Error('新增数据库行未进入原视图')
-  const currentServer = selectedServer(serverView)
-  if (currentServer?.id !== server.id || currentServer.row !== server.row) {
+  try {
+    server.assertCurrent()
+  } catch (cause) {
     dbView.discardPendingChanges([id])
-    throw new Error('服务器选择或查询结果已变化，已取消本次新增')
+    throw new Error('服务器选择或查询结果已变化，已取消本次新增', {cause})
   }
   dbView.setCurrentRowById(id)
   dbView.setSelectedRows([current])
-  return {id, mode: 'add', row: current}
+  return {id, mode: 'add', row: current, assertServer(value) {
+    server.assertCurrent()
+    if (value['serverId'] !== server.id || value['ServerName'] !== server.name || value['Type'] !== server.type) {
+      throw Error('新增数据库不能更改所属服务器、服务器名称或类型')
+    }
+  }}
 }
 
 function selectedDatabaseRow(view: DataView): DataRow | undefined {
@@ -127,7 +138,7 @@ function selectedDatabaseRow(view: DataView): DataRow | undefined {
 }
 
 export function databaseCatalogDbCanEdit(view: DataView, edit: DatabaseCatalogDbEditState | undefined): boolean {
-  if (!idleDb(view, edit) || view.hasUnconfirmedSave) return false
+  if (edit || !view.isIdleQueryResult()) return false
   const target = selectedDatabaseRow(view)
   return !!target && view.editActionState(target) === 'enabled'
     && existingEditFields.some(field => {
@@ -149,8 +160,7 @@ function currentLoadError(view: DataView): Error | null {
 }
 
 export function databaseCatalogDbCanDelete(view: DataView, id: string | number | undefined): boolean {
-  if ((typeof id !== 'string' && typeof id !== 'number') || !String(id).trim() || !idleDb(view, undefined)
-    || view.hasUnconfirmedSave) return false
+  if ((typeof id !== 'string' && typeof id !== 'number') || !String(id).trim() || !view.isIdleQueryResult()) return false
   const target = databaseRowById(view, id)
   return !!target && view.deleteActionState(target) === 'enabled'
 }
@@ -287,6 +297,7 @@ export async function databaseCatalogDbSaveEdit(
   const allowedSet = new Set<string>(edit.mode === 'add' ? createFields : existingEditFields)
   if (Object.keys(patch).some(field => !allowedSet.has(field))) throw new Error('数据库保存包含不允许修改的字段')
   if (edit.mode === 'add') {
+    edit.assertServer(value)
     if (view.addActionState() !== 'enabled') throw new Error('数据库保存权限已变化')
     if (view.fieldAccess(target, 'Name').write !== 'allowed') throw new Error('数据库名称字段当前不可写，不能新增')
   } else {

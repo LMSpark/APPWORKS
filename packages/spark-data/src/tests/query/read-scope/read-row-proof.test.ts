@@ -9,6 +9,21 @@ async function fixture(value:unknown=0,assertIdentity:()=>void=()=>undefined,emp
   fieldAccess:()=>({read:'visible' as const,write:'denied' as const,component:'readonly' as const,required:false,writeMode:'readonly' as const}),readFieldAccess:(_row,field)=>field==='hidden'?'invisible':'visible',addActionState:()=> 'hidden',editActionState:()=> 'hidden',deleteActionState:()=> 'hidden',createChildActionState:()=> 'hidden',viewActionState:()=> 'enabled'})},{resource:{resourceType:'read-proof-test',resourceId:'source'}})
  await view.refresh();return{view,row:view.rows[0]!}
 }
+it('空闲只证明当前查询可用，不要求读全或代授动作权限', async () => {
+  let current = true
+  const {view} = await fixture(0, () => { if (!current) throw Error('ORIGINAL_RESOURCE_STALE') })
+  expect(view.isCompleteResult()).toBe(false)
+  expect(view.isIdleQueryResult()).toBe(true)
+  expect(view.addActionState()).toBe('hidden')
+  current = false
+  expect(view.isIdleQueryResult()).toBe(false)
+  current = true
+  view.queryContext = {other: 'scope'}
+  expect(view.isIdleQueryResult()).toBe(false)
+  view.dataSet!.destroy()
+  expect(view.isIdleQueryResult()).toBe(false)
+})
+
 it('captures only original visible formal values without exposing the private query context',async()=>{
  const f=await fixture(),proof=f.view.captureReadRow(f.row,['key','value','optional'])
  expect(typeof proof).toBe('function');expect(()=>proof()).not.toThrow();f.view.setCurrentRow(null);expect(()=>proof()).not.toThrow()

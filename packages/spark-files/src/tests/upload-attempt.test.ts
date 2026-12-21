@@ -11,6 +11,20 @@ function fixture() {
   return {file, receipt, dispatch, verifyBytes, assertCurrent, input, upload:new FileUploadAttempt(input)}
 }
 
+it('从同一命令领取回执时复核原文件名、原生大小和执行域，不能据同名跳过字节回读', async () => {
+  const f = fixture()
+  expect(f.upload.confirmedFor(f.file.name, f.file.size)).toBeUndefined()
+  await f.upload.submit()
+  expect(f.upload.confirmedFor('other.pdf', f.file.size)).toBeUndefined()
+  expect(f.upload.confirmedFor(f.file.name, String(f.file.size))).toBeUndefined()
+  expect(f.upload.confirmedFor(f.file.name, f.file.size + 1)).toBeUndefined()
+  expect(f.upload.confirmedFor(f.file.name, f.file.size)).toBe(f.receipt)
+  f.assertCurrent.mockImplementationOnce(() => {throw Error('scope changed')})
+  expect(() => f.upload.confirmedFor(f.file.name, f.file.size)).toThrow('scope changed')
+  expect(f.dispatch).toHaveBeenCalledOnce()
+  expect(f.verifyBytes).toHaveBeenCalledOnce()
+})
+
 it('keeps the original file and receipt on a failed byte read', async () => {
   const f = fixture()
   f.input.file = new File(['b'],'a.pdf')

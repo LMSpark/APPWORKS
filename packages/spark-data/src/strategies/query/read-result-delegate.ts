@@ -199,6 +199,20 @@ export class QueryReadResultDelegate {
   /** 根据本次结果判断是否还可读取下一页。 */
   nextPageAvailable(): boolean | undefined { return this.currentQueryResult()?.nextPageAvailable }
 
+  /** 新操作需要仍有效的正式查询，不能接管未结清的编辑、回执或刷新。 */
+  isIdleQueryResult(): boolean {
+    if (this.host.isDestroyed()) return false
+    const view = this.host.getView()
+    if (view.mutating || view.loadingError || view.refreshPending || view.hasUnconfirmedSave
+      || view.hasPendingSavedRowPermissions || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()) return false
+    try {
+      return this.currentLoadedQueryResult() !== undefined
+    } catch {
+      // 原执行域或父结果撤销时，入口不可用；正式读取仍由原查询报告具体错误。
+      return false
+    }
+  }
+
   /** 用原查询返回行数核对服务总数，编辑后的展示行不能填补未返回的记录。 */
   private completeQueryResult(): DataViewQueryResult | undefined {
     const result = this.currentLoadedQueryResult()

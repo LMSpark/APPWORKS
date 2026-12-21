@@ -34,7 +34,7 @@ export type ExcelTemplateUploadResourceInput=Readonly<{
  /** 从当前命令标量身份定位本次RAM File及原正式方案证明，不返回另一份业务草稿。 */
  prepare(view:DataView,row:Readonly<DataRow>):PreparedExcelTemplateUpload
 }>
-type Intent={view:DataView;id:string;schemeId:string;name:string;size:number;attempt:FileUploadAttempt<LowcodeBinaryFileUploadReceipt>;assertPublished:PreparedExcelTemplateUpload['assertPublished'];assertUnpublished:PreparedExcelTemplateUpload['assertUnpublished']}
+type Intent={view:DataView;id:string;schemeId:string;attempt:FileUploadAttempt<LowcodeBinaryFileUploadReceipt>;assertPublished:PreparedExcelTemplateUpload['assertPublished'];assertUnpublished:PreparedExcelTemplateUpload['assertUnpublished']}
 const owners=new WeakMap<DataSet,ExcelTemplateUploadResource>()
 function text(value:unknown):string{if(typeof value!=='string'||!value.trim()||value.trim()!==value)throw Error('模板命令缺少正式字符串身份');return value}
 function pending(view:DataView):boolean{return view.hasUnconfirmedSave||view.mutating||view.hasEditingChanges()||view.dirtyTracking.hasPendingChanges()}
@@ -53,7 +53,7 @@ export class ExcelTemplateUploadResource{
  private guard():void{if(fingerprint(this.input.readScope())!==this.#scope||this.#dataSet?.destroyed)throw Error('模板上传原执行域已失效')}
  private intent(view:DataView,id:string):Intent{this.guard();const intent=this.#intents.get(id);if(view.destroyed||this.#dataSet?.getView(view.tableName,view.viewId)!==view||intent?.view !== view||this.#targets.get(intent.schemeId)!==intent)throw Error('模板原上传意图缺失或已释放');return intent}
  private row(intent:Intent,receipt:LowcodeBinaryFileUploadReceipt):DataRow{
-  return {commandId:intent.id,schemeId:intent.schemeId,originalName:intent.name,size:intent.size,templatePath:receipt.templatePath}
+  return {commandId:intent.id,schemeId:intent.schemeId,originalName:intent.attempt.file.name,size:intent.attempt.file.size,templatePath:receipt.templatePath}
  }
  /** 首次装配只绑定声明命令；refresh保留已确认只读回执，不再次上传。 */
  binding(view:DataView):BindCommandSubmitOptions{
@@ -61,7 +61,7 @@ export class ExcelTemplateUploadResource{
   if(!ds||!table||this.#dataSet&&this.#dataSet!==ds||this.#bound.has(view)||owners.has(ds)&&owners.get(ds)!==this||table.modelBinding!==undefined||table.resourceType!=='command'||table.resourceId!==ExcelTemplateUploadResource.resourceId||view.primaryKey!=='commandId'||['commandId','schemeId','originalName','size','templatePath'].some(name=>!view.columns.some(column=>column.name===name)))throw Error('模板命令须首次绑定同一正式声明实例')
   this.#dataSet=ds;this.guard();this.#bound.add(view);owners.set(ds,this)
   const guard=()=>{this.guard();if(view.destroyed||ds.getView(view.tableName,view.viewId)!==view||view.dataTable!==table||table.modelBinding!==undefined||table.resourceType!=='command'||table.resourceId!==ExcelTemplateUploadResource.resourceId||view.primaryKey!=='commandId')throw Error('模板命令原视图已失效')}
-  const intentFor=(row:Readonly<DataRow>)=>{guard();const intent=this.intent(view,text(row['commandId']));if(row['schemeId']!==intent.schemeId||row['originalName']!==intent.name||row['size']!==intent.size)throw Error('模板输入与首轮原File不符');return intent}
+  const intentFor=(row:Readonly<DataRow>)=>{guard();const intent=this.intent(view,text(row['commandId']));if(row['schemeId']!==intent.schemeId||!intent.attempt.matchesMetadata(row['originalName'],row['size']))throw Error('模板输入与首轮原File不符');return intent}
   return{resource:{resourceType:'command',resourceId:ExcelTemplateUploadResource.resourceId},guard,inputFields:['schemeId','originalName','size'],createKey:()=>crypto.randomUUID(),allowAbandonUnconfirmed:false,retainConfirmedOnRefresh:true,
    onPrepareInput:row=>{
     guard()
@@ -78,7 +78,7 @@ export class ExcelTemplateUploadResource{
      },
      verifyBytes:input=>this.input.upload.verifyBinaryVersion(input),
     })
-    const intent:Intent={view,id,schemeId,name:file.name,size:file.size,attempt,assertPublished:prepared.assertPublished,assertUnpublished:prepared.assertUnpublished}
+    const intent:Intent={view,id,schemeId,attempt,assertPublished:prepared.assertPublished,assertUnpublished:prepared.assertUnpublished}
     this.#intents.set(id,intent);this.#targets.set(schemeId,intent)
    },
    submit:async row=>{const intent=intentFor(row);return this.row(intent,await intent.attempt.submit())},
@@ -95,8 +95,10 @@ export class ExcelTemplateUploadResource{
  /** 在业务暂存与公共保存捕获前核原私有ACK及当前只读行，返回可信路径，不信任可直接变动的展示行。 */
  assertConfirmed(view:DataView,id:string):string{
   const intent=this.intent(view,id),row=view.rows.find(item=>view.getPkKey(item)===id)
-  if(!intent.attempt.confirmed||pending(view)||row?.['schemeId'] !== intent.schemeId||row['originalName']!==intent.name||row['size']!==intent.size||row['templatePath']!==intent.attempt.confirmed.templatePath||view.fieldAccess(row,'templatePath').read!=='visible')throw Error('原模板私有ACK与当前只读回执不符')
-  return intent.attempt.confirmed.templatePath
+  if(!row)throw Error('原模板私有ACK与当前只读回执不符')
+  const receipt=intent.attempt.confirmedFor(row['originalName'],row['size'])
+  if(!receipt||pending(view)||row['schemeId'] !== intent.schemeId||row['templatePath']!==receipt.templatePath||view.fieldAccess(row,'templatePath').read!=='visible')throw Error('原模板私有ACK与当前只读回执不符')
+  return receipt.templatePath
  }
  /** 显式保留已确认但未发布的文件；宿主须独立回读证明原方案未采用，保留只读定位且不物理删除。 */
  releaseUnpublished(view:DataView,id:string):void{
@@ -114,11 +116,10 @@ export class ExcelTemplateUploadResource{
  /** 宿主已独立确认正式templatePath后释放原File及ACK证据；保留命令只读结果，不改业务或物理文件。 */
  releasePublished(view:DataView,id:string):void{
   const intent=this.intent(view,id),row=view.rows.find(item=>view.getPkKey(item)===id)
-  if(!intent.attempt.confirmed||typeof intent.assertPublished!=='function'||row?.['templatePath'] !== intent.attempt.confirmed.templatePath||pending(view))throw Error('原模板回执或正式路径尚未完整确认')
-  const path=intent.attempt.confirmed.templatePath,check:(path:string)=>unknown=intent.assertPublished,outcome=check(path)
+  if(typeof intent.assertPublished!=='function')throw Error('原模板回执或正式路径尚未完整确认')
+  const path=this.assertConfirmed(view,id),check:(path:string)=>unknown=intent.assertPublished,outcome=check(path)
   if(outcome!==undefined){void Promise.resolve(outcome).catch(()=>undefined);throw Error('模板发布证明必须同步核定')}
-  this.intent(view,id)
-  if(view.rows.find(item=>view.getPkKey(item)===id)!==row||row['schemeId']!==intent.schemeId||row['templatePath']!==path||view.fieldAccess(row,'templatePath').read!=='visible'||pending(view))throw Error('原模板回执在发布核定期间已变化')
+  if(view.rows.find(item=>view.getPkKey(item)===id)!==row||this.assertConfirmed(view,id)!==path)throw Error('原模板回执在发布核定期间已变化')
   this.release(intent)
  }
 }

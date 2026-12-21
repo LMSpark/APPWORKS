@@ -42,7 +42,7 @@ export class PdfInspectionUploadResource{
   const dataSet=view.dataSet,intents=new Map<string,Intent>();this.intents.set(view,intents)
   const guard=()=>{this.input.assertCurrent();if(!dataSet||dataSet.destroyed||view.destroyed||view.dataSet!==dataSet||dataSet.getView(view.tableName,view.viewId)!==view)throw Error('PDF_UPLOAD_OWNER: 原视图已变化')}
   const original=(row:Readonly<DataRow>)=>{guard();const key=row['uploadId'],intent=typeof key==='string'?intents.get(key):undefined
-   if(!intent||row['originalName']!==intent.file.name||row['size']!==intent.file.size)throw Error('PDF_UPLOAD_CAPTURE: 原文件捕获不匹配');return intent}
+   if(!intent?.matchesMetadata(row['originalName'],row['size']))throw Error('PDF_UPLOAD_CAPTURE: 原文件捕获不匹配');return intent}
   const receipt=(row:Readonly<DataRow>,ack:LowcodeBinaryFileUploadReceipt)=>({uploadId:row['uploadId'],originalName:row['originalName'],size:row['size'],filePath:ack.templatePath})
   return{resource:{resourceType:'command',resourceId:PdfInspectionUploadResource.resourceId},guard,inputFields:['originalName','size'],createKey:()=>crypto.randomUUID(),allowAbandonUnconfirmed:false,retainConfirmedOnRefresh:true,
    onPrepareInput:row=>{
@@ -69,8 +69,10 @@ export class PdfInspectionUploadResource{
  fileInput(view:DataView,uploadId:string):Readonly<{archive:boolean;input:PdfInspectionFileInput;assertCurrent:()=>void;verifyBytes:()=>Promise<void>}>{
   const intent=this.intents.get(view)?.get(uploadId),row=view.rows.find(item=>view.getPkKey(item)===uploadId)
   if(!intent?.confirmed||!row)throw Error('PDF_UPLOAD_ACK: 尚无确认回执')
-  const ack=intent.confirmed
-  const assertCurrent=()=>{this.input.assertCurrent();if(view.destroyed||view.dataSet?.destroyed||view.rows.find(item=>view.getPkKey(item)===uploadId)!==row
+  const ack=intent.confirmedFor(row['originalName'],row['size'])
+  if(!ack)throw Error('PDF_UPLOAD_ACK: 原文件信息与确认回执不符')
+  const assertCurrent=()=>{if(intent.confirmedFor(row['originalName'],row['size'])!==ack
+    ||view.rows.find(item=>view.getPkKey(item)===uploadId)!==row
     ||view.mutating||view.hasUnconfirmedSave||view.hasEditingChanges()||view.dirtyTracking.hasPendingChanges()
     ||view.fieldAccess(row,'filePath').read!=='visible'||row['filePath']!==ack.templatePath)throw Error('PDF_UPLOAD_ACK: 原回执路径或确认状态变化')}
   const verifyBytes=async()=>{

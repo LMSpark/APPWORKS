@@ -49,6 +49,18 @@ export class FileUploadAttempt<T extends object> {
   /** 未读回原字节前不暴露路径。 */
   get confirmed(): T | undefined { return this.#confirmed ? this.#ack : undefined }
 
+  /** 仅核对原命令携带的文件名和字节数，不能据此认定同名文件内容相同。 */
+  matchesMetadata(originalName: unknown, size: unknown): boolean {
+    return originalName === this.file.name && size === this.file.size
+  }
+
+  /** 交接前复核原执行域和回执行。仍须由调用者核原命令键、路径可读性及业务关联。 */
+  confirmedFor(originalName: unknown, size: unknown): T | undefined {
+    if (!this.#confirmed || this.#busy || !this.matchesMetadata(originalName, size)) return undefined
+    this.#input.assertCurrent()
+    return this.#ack
+  }
+
   /** 在首次等待前占用本次命令，得到回执后才按原文件回读。 */
   async submit(): Promise<T> {
     const {file, label, dispatch, assertCurrent} = this.#input

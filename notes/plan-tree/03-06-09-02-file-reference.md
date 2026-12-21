@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-21 [第 1263 批](../data-space-retirement-ledger.md#appworks-package-review-1263)（03-06-09-02-02、03）。[文件包](../../packages/spark-files/src/upload-attempt.ts#L58)只在原命令已按字节确认、原名和原生大小一致、调用仍有效时交出回执。[富文本](../../src/platform-adapters/api/platform/resources/rich-text/rich-text-image-upload-resource.ts#L121)再核图片路径可读。[模板发布](../../src/platform-adapters/api/platform/resources/semi-structured/excel-import/template-upload-resource.ts#L117)在独立证明前后复核，[PDF](../../src/platform-adapters/resources/semi-structured/pdf-inspect/upload-resource.ts#L72)在交接和重查时核原回执。文件名、大小不能证明内容相等。
+
 第 1089 批（03-06-09-02-02，本地验证）。[原次登记核验](../../src/views/features/data-platform/semi-structured/json-data/ui/json-data-script-host.ts#L223)以文件派发前的正文核对原行和只读回查。[目录拒绝后原行及同名文件同时改变](../../tests/runtime/page/semi-structured/json-data-page.test.ts#L737)时禁止登记，恢复原文后按原键登记一次，文件只上传一次。服务并发条件仍待验证。
 
 第 924 批（03-06-09-02-04，文件下载）。[下载视图](../../src/platform-adapters/resources/semi-structured/file-data/file-data-resource.ts#L168)从字节返回到[字段读取](../../src/platform-adapters/resources/semi-structured/file-data/file-data-resource.ts#L185)持续核原目录行和文件名。[目录移除、同名重列、拒绝](../../tests/runtime/page/semi-structured/file-data-resource.test.ts#L376)后不能从旧视图快照取得原字节，恢复后重新读取。[文件管理页](../../tests/runtime/page/semi-structured/file-data-resource.test.ts#L410)连续两次下载，第三次服务拒绝时提示错误，未再创建下载链接，零上传、零删除。无法撤回已交付字节，正式版本和实服撤权另验。

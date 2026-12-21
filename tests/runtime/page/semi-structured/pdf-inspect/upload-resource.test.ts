@@ -35,6 +35,21 @@ it('releases only a cancelled, undispatched file',async()=>{
  f.view.discardPendingChanges(['FILE']);f.resource.releaseCancelled(f.view,'FILE')
  expect(f.upload.uploadBinaryVersion).not.toHaveBeenCalled()
 })
+it.each(['originalName', 'size'])('拒绝复用已改变 %s 的 PDF 回执，复原后仍只读原文件', async field => {
+ const f = await fixture()
+ await f.save()
+ const proof = f.resource.fileInput(f.view, 'FILE')
+ const row = f.view.rows[0]!, value = row[field]
+ row[field] = field === 'originalName' ? 'changed.zip' : String(value)
+ expect(proof.assertCurrent).toThrow('PDF_UPLOAD_ACK')
+ expect(() => f.resource.fileInput(f.view, 'FILE')).toThrow('原文件信息与确认回执不符')
+ await expect(proof.verifyBytes()).rejects.toThrow('PDF_UPLOAD_ACK')
+ row[field] = value
+ await proof.verifyBytes()
+ expect(f.upload.uploadBinaryVersion).toHaveBeenCalledOnce()
+ expect(f.upload.verifyBinaryVersion).toHaveBeenCalledTimes(2)
+})
+
 it('withdraws an ACK proof when its original receipt row is replaced',async()=>{
  const f=await fixture();await f.save();const proof=f.resource.fileInput(f.view,'FILE')
  await f.view.refresh();expect(proof.assertCurrent).toThrow()

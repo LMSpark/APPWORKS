@@ -5,7 +5,7 @@
  * AI用途：按表或视图选用对应名单，区分新增待确认与确认后回读失败。
  */
 import {DataViewSelectionValue} from '@spark-appworks/spark-data'
-import {RequestState, type DataRow, type DataSet, type DataView, type SparkNode} from '@spark-appworks/spark-data'
+import type {DataRow, DataSet, DataView, SparkNode} from '@spark-appworks/spark-data'
 import {
   DATABASE_CATALOG_COMMAND_INPUT_TABLE,
   DATABASE_CATALOG_DB_MODEL,
@@ -14,6 +14,7 @@ import {
   type DATABASE_UNREGISTERED_VIEW_NAMES_TABLE,
 } from '../table-view'
 import {row} from '../../database-shared'
+import {captureCatalogParent} from '../catalog-parent'
 import {confirmCatalogCreation, readSavedCatalogRow} from '../catalog-save'
 
 const createFields = ['dbid', 'tblname', 'tbldesc', 'schemaName', 'status'] as const
@@ -21,13 +22,9 @@ const optionalCreateFields = new Set<string>(['schemaName', 'status'])
 
 function formalField(view: DataView, name: string): string | undefined {
   const wanted = name.toLowerCase()
-  return view.columns.find(column => column.name.toLowerCase() === wanted)?.name
-}
-
-function rowScalar(record: DataRow, name: string): string {
-  if (Object.hasOwn(record, name)) return scalar(record[name])
-  const key = Object.keys(record).find(item => item.toLowerCase() === name.toLowerCase())
-  return key ? scalar(record[key]) : ''
+  const matches = view.columns.filter(column => column.name.toLowerCase() === wanted)
+  if (matches.length > 1) throw Error(`数据表目录正式列 ${name} 不唯一`)
+  return matches[0]?.name
 }
 
 function boundCreateFields(view: DataView): readonly string[] {
@@ -54,6 +51,8 @@ export type DatabaseCatalogTableEditState = Readonly<{
   mode: 'add';
   /** 保存原查询身份的目标记录。 */
   row: DataRow
+  /** 首次保存前须仍选中原数据库，且只读归属未被替换。 */
+  assertDatabase: (value: DataRow) => void
 }> & {
   /** 接纳新增回执后的正式行键，回读失败时仅重查该键。 */
   savedId?: string | number
@@ -100,37 +99,51 @@ export function databaseCatalogTableEditing(view: DataView, edit: DatabaseCatalo
   return {id: edit.id, mode: 'add', unconfirmed, readbackFailed: !unconfirmed && edit.savedId !== undefined}
 }
 
-function idleTable(view: DataView, edit: DatabaseCatalogTableEditState | undefined): boolean {
-  return !edit && !view.mutating && view.requestState === RequestState.Loaded && !view.loadingError
-    && !view.hasEditingChanges() && !view.dirtyTracking.hasPendingChanges()
+function createSource(tableView: DataView, dbView: DataView) {
+  if (!tableView.isIdleQueryResult() || tableView.dataSet !== dbView.dataSet || tableView.addActionState() !== 'enabled') return undefined
+  const targetSchema = formalField(tableView, 'schemaName')
+  const schema = targetSchema && formalField(dbView, 'SchemaName')
+  if (targetSchema && !schema) return undefined
+  const database = captureCatalogParent(dbView, schema ? [schema] : [])
+  const field = formalField(tableView, 'dbid')
+  if (!database || !field) return undefined
+  const schemaName = schema ? scalar(database.row[schema]) : ''
+  if (schema && !schemaName) return undefined
+  return {database, field, schemaName}
 }
 
 export function databaseCatalogTableCanCreate(tableView: DataView, dbView: DataView, edit: DatabaseCatalogTableEditState | undefined): boolean {
-  const dbId = databaseCatalogDbSelectedId(dbView)
-  const dbRow = dbId ? row(dbView, dbId) : undefined
-  return !!dbRow && idleTable(tableView, edit) && tableView.addActionState() === 'enabled'
+  return !edit && !!createSource(tableView, dbView)
 }
 
 export async function databaseCatalogTableBeginCreate(tableView: DataView, dbView: DataView): Promise<DatabaseCatalogTableEditState> {
-  if (!databaseCatalogTableCanCreate(tableView, dbView, undefined)) throw new Error('当前不能注册数据表')
-  const dbId = databaseCatalogDbSelectedId(dbView)
-  const dbRow = dbId ? row(dbView, dbId) : undefined
-  if (!dbRow) throw new Error('请先选择数据库')
+  const source = createSource(tableView, dbView)
+  if (!source) throw new Error('当前不能注册数据表')
+  const {database, schemaName} = source
   const payload: Record<string, string> = {}
   for (const field of boundCreateFields(tableView)) {
-    if (field.toLowerCase() === 'dbid') payload[field] = dbId
-    else if (field.toLowerCase() === 'schemaname') payload[field] = rowScalar(dbRow, 'SchemaName') || 'dbo'
+    if (field === source.field) payload[field] = database.id
+    else if (field.toLowerCase() === 'schemaname') payload[field] = schemaName
     else if (field.toLowerCase() === 'status') payload[field] = '1'
     else payload[field] = ''
   }
   const created = await tableView.addRow(payload)
-  if (!('rowid' in created) || typeof created['rowid'] !== 'string') throw new Error('新增数据表行的身份无效')
-  const id = created['rowid']
+  const id = tableView.getPkKey(created)
+  if (typeof id !== 'string' || !id.trim()) throw new Error('新增数据表行的身份无效')
   const current = row(tableView, id)
   if (!current) throw new Error('新增数据表行未进入原视图')
+  try {
+    database.assertCurrent()
+  } catch (cause) {
+    tableView.discardPendingChanges([id])
+    throw new Error('数据库选择或查询结果已变化，已取消本次新增', {cause})
+  }
   tableView.setCurrentRowById(id)
   tableView.setSelectedRows([current])
-  return {id, mode: 'add', row: current}
+  return {id, mode: 'add', row: current, assertDatabase(value) {
+    database.assertCurrent()
+    if (value[source.field] !== database.id) throw Error('新增数据表不能更改所属数据库')
+  }}
 }
 
 export function databaseCatalogTableCancelEdit(view: DataView, edit: DatabaseCatalogTableEditState): DatabaseCatalogTableEditState | undefined {
@@ -163,18 +176,20 @@ export async function databaseCatalogTableSaveEdit(
   const patch = view.getEditingPatch(edit.id) ?? {}
   const value = view.getEditingRow(edit.id)
   if (!value) throw new Error('数据表编辑记录已失效')
+  edit.assertDatabase(value)
   const allowedFields = boundCreateFields(view)
   const allowedSet = new Set<string>(allowedFields)
   if (Object.keys(patch).some(field => !allowedSet.has(field))) throw new Error('数据表保存包含不允许修改的字段')
   if (view.addActionState() !== 'enabled') throw new Error('数据表保存权限已变化')
   for (const field of allowedFields) {
-    if (!Object.hasOwn(patch, field) && field !== 'tblname') continue
-    if (view.fieldAccess(edit.row, field).write !== 'allowed') continue
+    const tableName = field.toLowerCase() === 'tblname'
+    if (!Object.hasOwn(patch, field) && !tableName) continue
+    if (view.fieldAccess(edit.row, field).write !== 'allowed') throw Error(`数据表字段 ${field} 当前不可写，不能保存`)
     const input = value[field]
     if (typeof input !== 'string' && typeof input !== 'number') throw new Error(`字段 ${field} 必须是文本或数字`)
     const text = scalar(input)
-    if (field === 'tblname' && !text) throw new Error('请填写表名')
-    if (text !== scalar(input)) view.updateEditingValue(edit.id, field, text)
+    if (tableName && !text) throw new Error('请填写表名')
+    if (typeof input === 'string' && text !== input) view.updateEditingValue(edit.id, field, text)
   }
   if (!view.hasEditingChanges(edit.id)) return undefined
   await commit(dataSet, view, edit)

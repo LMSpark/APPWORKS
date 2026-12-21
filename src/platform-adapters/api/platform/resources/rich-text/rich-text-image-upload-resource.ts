@@ -49,7 +49,7 @@ export class RichTextImageUploadResource{
    columns:[{name:'commandId',type:'string',primary:true},{name:'originalName',type:'string'},{name:'size',type:'number'},{name:'imagePath',type:'string'}]})
   this.view.commitMode='staged'
   const guard=()=>{this.#guard();if(this.view.destroyed||input.dataSet.getView(TABLE,'default')!==this.view)throw Error('富文本图片上传原视图已失效')}
-  const intentFor=(row:Readonly<DataRow>):Intent=>{const intent=this.#intents.get(String(row['commandId']??''));if(!intent||row['originalName']!==intent.file.name||row['size']!==intent.file.size)throw Error('图片命令与原File不符');return intent}
+  const intentFor=(row:Readonly<DataRow>):Intent=>{const id=row['commandId'],intent=typeof id==='string'?this.#intents.get(id):undefined;if(!intent?.matchesMetadata(row['originalName'],row['size']))throw Error('图片命令与原File不符');return intent}
   const receipt=(row:Readonly<DataRow>,ack:LowcodeBinaryFileUploadReceipt):DataRow=>({commandId:row['commandId'],originalName:row['originalName'],size:row['size'],imagePath:ack.templatePath})
   bindDataSetCommandSubmit(this.view,{
    resource:{resourceType:'command',resourceId:RichTextImageUploadResource.resourceId},guard,inputFields:['originalName','size'],createKey:()=>crypto.randomUUID(),
@@ -118,7 +118,8 @@ export class RichTextImageUploadResource{
  private finish(id:string):string{
   const row=this.view.rows.find(item=>this.view.getPkKey(item)===id),intent=this.#intents.get(id)
   const path=row?.['imagePath']
-  if(typeof path!=='string'||!path||path!==intent?.confirmed?.templatePath)throw Error('图片上传回执与原ACK不一致')
+  const receipt=row&&intent?.confirmedFor(row['originalName'],row['size'])
+  if(!row||typeof path!=='string'||!path||path!==receipt?.templatePath||this.view.fieldAccess(row,'imagePath').read!=='visible')throw Error('图片上传回执与原ACK不一致')
   this.release(id)
   return path
  }

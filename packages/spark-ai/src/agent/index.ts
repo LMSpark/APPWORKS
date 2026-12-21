@@ -250,6 +250,7 @@ export type {
   AiAgentChatMessage,
   AiAgentChatRequest,
   AiAgentStreamEvent,
+  AiAgentToolCallOrigin,
   AiAgentToolCallRecord,
   AiAgentTurnMeta,
 } from './conversation/chat/chat-types'

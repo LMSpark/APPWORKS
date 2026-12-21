@@ -5,18 +5,37 @@
  * AI用途：核查页面设计切换后旧草稿是否还能进入提交。
  */
 /** 本次页面设计的定义草稿归属。只持有原视图、正式键和 DataSet 给出的校验函数。 */
+import type { AiAgentToolCallOrigin } from '@spark-appworks/spark-ai/agent'
 import type { DataSet, DataView } from '@spark-appworks/spark-data'
 import { isRecord } from '@spark-appworks/spark-utils'
 
 /** 定位原视图中定义草稿的字符串或数字行键。 */
 type Key = string | number
 
+/** 原视图的一次调用，首参由对应方法决定。 */
+type DefinitionEdit = Readonly<{
+  /** 通过操作域检查的定义编辑方法。 */
+  method: string
+  /** 新增行、原行键或要撤回的键列表。 */
+  input: unknown
+  /** 取得本次编辑门面的工具派发。 */
+  toolCall: AiAgentToolCallOrigin | undefined
+}>
+
+/** 正文和调用来源使用同一份草稿校验。 */
+type DefinitionDraft = Readonly<{
+  /** 仅在原视图、原键和待提交版本一致时有效。 */
+  matches: () => boolean
+  /** 同次派发的多个字段编辑只记一次。 */
+  calls: Set<AiAgentToolCallOrigin>
+}>
+
 /** 用于一次执行，不能在相同目标的后续请求之间共享。 */
 export function createDefinitionDrafts(scene: DataSet) {
-  const entries = new Map<DataView, Map<Key, () => boolean>>()
-  function begin(view: DataView, method: string, input: unknown) {
+  const entries = new Map<DataView, Map<Key, DefinitionDraft>>()
+  function begin(view: DataView, { method, input, toolCall }: DefinitionEdit) {
     if (view.dataSet !== scene || view.hasUnconfirmedSave) throw Error('场景定义原视图不可用或存在待核回执')
-    const rows = entries.get(view) ?? new Map<Key, () => boolean>()
+    const rows = entries.get(view) ?? new Map<Key, DefinitionDraft>()
     entries.set(view, rows)
     const adding = method === 'addRow'
     const discarding = method === 'discardEditingRows' || method === 'discardPendingChanges'
@@ -25,7 +44,7 @@ export function createDefinitionDrafts(scene: DataSet) {
     for (const id of adding ? [] : discarding && Array.isArray(input) ? input : [input]) {
       if (typeof id !== 'string' && typeof id !== 'number') throw Error('缺少场景定义正式行键')
       const original = rows.get(id)
-      if (original ? !original() : discarding || view.hasEditingChanges(id) || view.dirtyTracking.hasPendingChanges(id)) {
+      if (original ? !original.matches() : discarding || view.hasEditingChanges(id) || view.dirtyTracking.hasPendingChanges(id)) {
         throw Error('场景定义草稿不属于本次请求或已变化')
       }
       ids.push(id)
@@ -47,16 +66,25 @@ export function createDefinitionDrafts(scene: DataSet) {
           throw Error('缺少本轮新增定义行键')
         }
         for (const { id, matches } of drafts) {
-          if (matches?.()) rows.set(id, matches)
-          else if (!matches) rows.delete(id)
+          if (!matches) rows.delete(id)
+          else if (matches()) {
+            const previous = rows.get(id)
+            if (previous?.matches()) continue
+            const calls = previous?.calls ?? new Set<AiAgentToolCallOrigin>()
+            if (toolCall) calls.add(toolCall)
+            rows.set(id, {matches, calls})
+          }
         }
       }
     }
   }
   function select(views: readonly DataView[]) {
     return views.flatMap(view => {
-      const ids = [...(entries.get(view) ?? [])].filter(([, matches]) => matches()).map(([id]) => id)
-      return ids.length ? [{ tableName: view.tableName, viewId: view.viewId, ids }] : []
+      const selected = [...(entries.get(view) ?? [])].filter(([, draft]) => draft.matches())
+      const ids = selected.map(([id]) => id)
+      const rowCalls = selected.flatMap(([id, {calls}]) => calls.size
+        ? [Object.freeze({id, toolCalls: Object.freeze([...calls])})] : [])
+      return ids.length ? [{ tableName: view.tableName, viewId: view.viewId, ids, rowCalls }] : []
     })
   }
   return {

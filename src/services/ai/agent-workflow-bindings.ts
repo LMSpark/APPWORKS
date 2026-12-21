@@ -141,11 +141,12 @@ export function createAppAgentWorkflowRuntimeBindings(
       [`${PROJECT_MODEL_MODULE_SPECIFIER}#ProjectBlueprint`]: ProjectBlueprint,
     },
     editorGetterRegistry: {
-      [PAGE_DESIGN_EDITOR_SOURCE]: context => guardPageDesignEditor(
-        resolvePageDesignProject(requirePageDesignOptions(options), context),
-        readPageDesignRunContext(context.moduleInstanceId.trim())?.allowedOperations,
-        readPageDesignRunContext(context.moduleInstanceId.trim()),
-      ),
+      [PAGE_DESIGN_EDITOR_SOURCE]: context => {
+        const editor = resolvePageDesignProject(requirePageDesignOptions(options), context)
+        const run = readPageDesignRunContext(context.moduleInstanceId.trim())
+        return guardPageDesignEditor(editor, run?.allowedOperations,
+          run && context.toolCall ? { ...run, toolCall: context.toolCall } : run)
+      },
       [PROJECT_PLANNING_EDITOR_SOURCE]: context => resolveProjectPlanningDomainRoot(
         requireProjectPlanningOptions(options),
         context,

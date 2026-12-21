@@ -18,7 +18,7 @@ import type {
   AiRunBeforeFunctionCall,
   AiRunTraceSink,
 } from '@spark-appworks/spark-app'
-import type { AiAgentToolCallRecord } from '@spark-appworks/spark-ai/agent'
+import type { AiAgentToolCallOrigin, AiAgentToolCallRecord } from '@spark-appworks/spark-ai/agent'
 import { PAGE_TOOL_REFERENCE_CHECK_VERSION, PageBindingConflictError, resolvePageCandidateCall, type PageCandidateRegistry, type ScenarioConfigReader } from './page-tool-call'
 import { readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
 import { createAiAgentHost } from '@spark-appworks/spark-ai/agent'
@@ -134,7 +134,16 @@ files: ProjectActivePageProjection
   /** 同一请求中由受限脚本写入、交付前仍匹配的文件，未必已获准保存。 */
   candidateFileNames: PageToolFileName[]
   /** 本轮脚本最终候选与启动时原稿，仅用于本地人工复核。 */
-  fileCandidates: ReadonlyArray<Readonly<{ name: PageToolFileName; before: string; proposed: string }>>
+  fileCandidates: ReadonlyArray<Readonly<{
+    /** 原页面工具内的文件名。 */
+    name: PageToolFileName
+    /** 启动时的原稿。 */
+    before: string
+    /** 受限脚本最终交出的候选。 */
+    proposed: string
+    /** 实际改动该稿的派发记录，缺少来源的编辑不能借用另一文件的调用。 */
+    toolCalls?: readonly AiAgentToolCallOrigin[]
+  }>>
     /** 本次交付流程已确认保存的文件名，不含仅生成的候选。 */
 savedDirtyFileNames: PageToolFileName[]
 }
@@ -173,6 +182,7 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand, knowledg
   command.assertCurrent?.()
   const page = assertActivePageToolLoaded(command.editor, pageId)
   const before = new Map(PAGE_TOOL_FILE_NAMES.map(name => [name, page.getFileText(name)] as const))
+  const fileCalls = new Map<PageToolFileName, Set<AiAgentToolCallOrigin>>()
   const written = new Map<PageToolFileName, string>()
   // 首次写入沿用需求发起时的正式查询和草稿。后续写入沿用本轮上次编辑。
   const draftsByFile = new Map(PAGE_TOOL_FILE_NAMES.map(name => [name, page.captureFileEditSource(name)] as const))
@@ -242,7 +252,7 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand, knowledg
       if (!session.editing) throw new Error('PAGE_DESIGN_REQUEST_MISSING: 本轮编辑已结束')
       assertTarget()
     },
-    beginFileWrite: name => {
+    beginFileWrite: (name, toolCall) => {
       const previous = page.getFileText(name)
       let current: boolean | undefined
       try { current = draftsByFile.get(name)?.() } catch (cause) {
@@ -256,6 +266,12 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand, knowledg
         const text = page.getFileText(name)
         if (session.editing && text !== previous) {
           written.set(name, text)
+          if (text === before.get(name)) fileCalls.delete(name)
+          else if (toolCall) {
+            const calls = fileCalls.get(name) ?? new Set<AiAgentToolCallOrigin>()
+            calls.add(toolCall)
+            fileCalls.set(name, calls)
+          }
           draftsByFile.set(name, page.captureFileEditSource(name))
         }
       }
@@ -271,7 +287,10 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand, knowledg
   let assertComponents: (() => void) | undefined
   const captureCandidates = () => Object.freeze(Array.from(before).flatMap(([name, original]) => {
       const proposed = written.get(name)
-      return proposed === undefined || original === proposed ? [] : [Object.freeze({ name, before: original, proposed })]
+      const calls = fileCalls.get(name)
+    return proposed === undefined || original === proposed ? [] : [Object.freeze({
+      name, before: original, proposed, ...(calls ? {toolCalls: Object.freeze([...calls])} : {}),
+    })]
     }))
   const interrupted = () => command.events?.onInterruptedFiles?.(captureCandidates().filter(({name}) => {
     // 原视图不可核对时，交给宿主登记待恢复。已证实替换的草稿不能自动撤回。
@@ -358,7 +377,22 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand, knowledg
   try {
     const changedFileNames = PAGE_TOOL_FILE_NAMES.filter(name => page.getFileText(name) !== before.get(name))
     const submittedCandidates = changedFileNames.filter(ownsDraft)
-    const deliveryResult = { ...await delivery.save({ ...drafts, assertRuleReady, editor: command.editor, pageId, requestId, changedFileNames: submittedCandidates, assertCurrent: assertTarget, ...(command.scenarioId === undefined ? {} : { scenarioId: command.scenarioId }), ...(command.savePageFile===undefined?{}:{savePageFile:command.savePageFile}) }), requestId, pageId, nodeId: summary.nodeId, ...(command.scenarioId === undefined ? {} : { scenarioId: command.scenarioId }) }
+    const fileCandidates = captureCandidates()
+    const outcome = await delivery.save({
+      ...drafts, assertRuleReady, editor: command.editor, pageId, requestId,
+      changedFileNames: submittedCandidates, assertCurrent: assertTarget,
+      ...(command.scenarioId === undefined ? {} : { scenarioId: command.scenarioId }),
+      ...(command.savePageFile === undefined ? {} : { savePageFile: command.savePageFile }),
+    })
+    const deliveryResult = {
+      ...outcome, requestId, pageId, nodeId: summary.nodeId,
+      ...(command.scenarioId === undefined ? {} : { scenarioId: command.scenarioId }),
+      artifacts: outcome.artifacts.map(artifact => {
+        if (artifact.kind !== 'page-file') return artifact
+        const candidate = fileCandidates.find(file => file.name === artifact.name && submittedCandidates.includes(file.name))
+        return candidate?.toolCalls ? { ...artifact, toolCalls: candidate.toolCalls } : artifact
+      }),
+    }
     await delivery.trace({ editor: command.editor, pageId, requestId, ...(command.scenarioId === undefined ? {} : { scenarioId: command.scenarioId }) }, deliveryResult)
     if (deliveryResult.status === 'failed') {
       throw createAiDeliveryFailureError(
@@ -393,7 +427,7 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand, knowledg
       changedFileNames,
       // 交付和追踪可能异步等待，交还工作台时再核未提交的原稿。
       candidateFileNames: submittedCandidates.filter(name => savedDirtyFileNames.includes(name) || ownsDraft(name)),
-      fileCandidates: captureCandidates(),
+      fileCandidates,
       savedDirtyFileNames,
     }
   } catch (error) {

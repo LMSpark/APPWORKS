@@ -145,7 +145,9 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','hidde
         vi.spyOn(view,'fieldAccess').mockImplementation((row,field) =>
           field === 'versionId' ? {...read(row,field),read:'masked'} : read(row,field))
       }
-      guardPageDesignEditor(state.editor, context.allowedOperations, context).project.writePageFile({fileName:'script.js',text:'proposal'})
+      const toolCall = {toolName:'model_script',turnId:'turn-demo',round:2,callId:'edit-script'}
+      guardPageDesignEditor(state.editor, context.allowedOperations, {...context, toolCall})
+        .project.writePageFile({fileName:'script.js',text:'proposal'})
       wroteCandidate = true
       if (mode === 'reloadDuring') {
         await state.loadPageToolFileDataView({pageId:'demo',fileName:'script.js',discardPending:true,forceReload:true})
@@ -259,6 +261,8 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','hidde
       const script = state.pageAiReview.value.find(item => item.name === 'script.js')!
       const style = state.pageAiReview.value.find(item => item.name === 'style.css')!
       expect(state.pageAiReview.value).toHaveLength(2)
+      expect(script.sourceText).toContain('edit-script')
+      expect(style.sourceText).not.toContain('edit-script')
       script.decide('accept')
       expect(state.pageAiReview.value).toEqual([style])
       if (mode === 'multiSwitch') {
@@ -292,6 +296,8 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','hidde
     expect(review).toMatchObject({requestId:'review',nodeId:'demo-node',name:'script.js',before:'original draft',proposed:'proposal'})
     expect(review.sourceText).toContain('page-original')
     expect(review.sourceText).toContain('pages')
+    expect(review.sourceText).toContain('turn-demo')
+    expect(review.sourceText).toContain('edit-script')
     expect(tool.getFileText('script.js')).toBe('original draft')
     await expect(state.savePageToolFile({pageId:'demo',fileName:'script.js'})).rejects.toThrow('PAGE_AI_REVIEW_PENDING')
     if (mode === 'reloadReview' || mode === 'detachReview' || mode === 'reattachReview' || mode === 'sameReview') {

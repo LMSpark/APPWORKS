@@ -24,7 +24,8 @@ import { matchesReviewedBlueprint, planProjectBlueprintReplacement, type Project
 import { normalizeToolName } from '../tool-name-shared'
 
 /** 仅展示本次不可变的节点差异，不把整棵树交给审批端。 */
-export type ReviewBlueprintChanges = (change: Pick<ProjectBlueprintReplacementPlan, 'projectId' | 'rootNodeId' | 'commands'>) => Promise<boolean>
+export type ReviewBlueprintChanges = (change: Pick<ProjectBlueprintReplacementPlan, 'projectId' | 'rootNodeId' | 'commands'>
+  & Pick<AiAgentRuntimeContext, 'toolCall'>) => Promise<boolean>
 
 export const PROJECT_PLANNING_MODULE_ID = 'projectPlanning'
 
@@ -166,6 +167,7 @@ export type ProjectPlanningBlueprintFacade = Readonly<{
 type ProjectPlanningBlueprintGuardOptions = Pick<ProjectPlanningAgentWorkflowBindingOptions,
   'blueprintDataView' | 'getDataViewCompletionResult' | 'onDataViewCompletionConfirmed'
   | 'assertPlanningInput' | 'reviewBlueprintChanges' | 'tryBeginDataViewBlueprintWrite' | 'onRepeatedDataViewBlueprintWrite'>
+  & Pick<AiAgentRuntimeContext, 'toolCall'>
 
 export function resolveProjectPlanningRunInput(
   project: ProjectBlueprint,
@@ -302,7 +304,7 @@ export function buildProjectPlanningAgentInput(
 
 export function resolveProjectPlanningDomainRoot(
   options: ProjectPlanningAgentWorkflowBindingOptions,
-  ctx: Pick<AiAgentRuntimeContext, 'moduleInstanceId'>,
+  ctx: Pick<AiAgentRuntimeContext, 'moduleInstanceId' | 'toolCall'>,
 ): ProjectPlanningBlueprintFacade {
   const moduleInstanceId = ctx.moduleInstanceId.trim()
   if (moduleInstanceId.length === 0) {
@@ -319,6 +321,7 @@ export function resolveProjectPlanningDomainRoot(
     return options.scopedPlanning
   }
   return guardProjectPlanningBlueprint(editor.project, {
+    ...(ctx.toolCall ? { toolCall: ctx.toolCall } : {}),
     ...(options.assertPlanningInput === undefined ? {} : { assertPlanningInput: options.assertPlanningInput }),
     ...(options.reviewBlueprintChanges === undefined ? {} : { reviewBlueprintChanges: options.reviewBlueprintChanges }),
     ...(options.blueprintDataView === undefined ? {} : { blueprintDataView: options.blueprintDataView }),
@@ -398,7 +401,9 @@ function guardProjectPlanningBlueprint(
     }
     if (plan.commands.length && options.reviewBlueprintChanges) {
       const { projectId, rootNodeId, commands } = plan
-      const accepted = await options.reviewBlueprintChanges({ projectId, rootNodeId, commands })
+      const accepted = await options.reviewBlueprintChanges({
+        projectId, rootNodeId, commands, ...(options.toolCall ? {toolCall: options.toolCall} : {}),
+      })
       if (accepted !== true) throw new Error('未采纳本次蓝图差异，未提交保存')
       assertUnchangedTree()
       options.assertPlanningInput?.('start')

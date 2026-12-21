@@ -173,10 +173,17 @@ function createPageDesignDeliveryPort(
           }
           submitScene = prepareScenarioDefinitionSave({dataSet: scene, scenarioId,
             onJournal: journal => {
-              scenarioSettlement = Object.freeze(journal.views.map(({tableName, viewId, ids, state, confirmedCount}) =>
-                Object.freeze({tableName, viewId, ids: Object.freeze([...ids]), state, confirmedCount})))
+              scenarioSettlement = Object.freeze(journal.views.map(({tableName, viewId, ids, state, confirmedCount}) => {
+                const original = selection?.find(view => view.tableName === tableName && view.viewId === viewId)
+                const rowCalls = original?.rowCalls.filter(row => ids.includes(row.id))
+                return Object.freeze({
+                  tableName, viewId, ids: Object.freeze([...ids]), state, confirmedCount,
+                  ...(rowCalls?.length ? {rowCalls: Object.freeze(rowCalls)} : {}),
+                })
+              }))
             },
-            views: selection ?? sceneViews.map(({tableName, viewId}) => ({tableName, viewId})),
+            views: selection?.map(({tableName, viewId, ids}) => ({tableName, viewId, ids}))
+              ?? sceneViews.map(({tableName, viewId}) => ({tableName, viewId})),
             assertCurrent: () => {
               assertCurrent?.()
               if (!sameTarget() || editor.project.getActivePage() !== page || editor.getScenarioDefinitions(scenarioId) !== scene) {

@@ -1,3 +1,4 @@
+import type { AiAgentToolCallOrigin } from '@spark-appworks/spark-ai/agent'
 import {describe,expect,it,vi} from 'vitest'
 import {DataSet} from '@spark-appworks/spark-data'
 import {ProjectWorkspace,ScenarioDefinitionResource,type PageToolFileName,type ProjectWorkspaceOptions} from '@spark-appworks/spark-project-model'
@@ -448,7 +449,7 @@ describe('pageDesign inline delivery',()=>{
     }
   })
 
-  it.each(['manualOnly', 'manualFirst', 'mixed', 'replacement', 'withdrawn', 'manualAfter', 'discardForeign', 'asyncEdit', 'duringEdit', 'missingRow'])('selects only original scenario drafts (%s)', async mode => {
+  it.each(['manualOnly', 'manualFirst', 'mixed', 'revised', 'restart', 'replacement', 'withdrawn', 'manualAfter', 'discardForeign', 'asyncEdit', 'duringEdit', 'missingRow'])('selects only original scenario drafts (%s)', async mode => {
     let writes = 0
     let remote = JSON.stringify({ scenarioId: 'SCENE-A', tables: { Orders: {
       modelBinding: { modelId: 'orders-model', modelName: 'Orders' },
@@ -466,8 +467,17 @@ describe('pageDesign inline delivery',()=>{
       const key = (name: string) => view.getPkKey(view.rows.find(row => row['viewId'] === name)!)!
       const first = key('default'), second = key('detail')
       const definitionDrafts = createDefinitionDrafts(scene)
-      const guarded = guardPageDesignEditor(workspace, { dataSet: true }, { pageId: 'PAGE', scenarioId: 'SCENE-A', definitionDrafts })
-      const script = guarded.getScenarioDefinitions('SCENE-A')!.getView('DataViewDefinition')!
+      const toolCall = {toolName:'model_script', turnId:'orders', round:1, callId:'resize'}
+      const initial = {...toolCall, callId:'first'}
+      const scriptFor = (origin: AiAgentToolCallOrigin) => guardPageDesignEditor(workspace, { dataSet: true }, {
+        pageId: 'PAGE', scenarioId: 'SCENE-A', definitionDrafts, toolCall: origin,
+      }).getScenarioDefinitions('SCENE-A')!.getView('DataViewDefinition')!
+      const script = scriptFor(toolCall)
+      if (mode === 'revised' || mode === 'restart') {
+        const firstTool = scriptFor(initial)
+        firstTool.updateEditingValue(first, 'pageSize', 29)
+        if (mode === 'restart') firstTool.discardEditingRows([first])
+      }
       view.updateEditingValue(second, 'pageSize', 72)
       if (mode === 'manualFirst') {
         expect(() => script.updateEditingValue(second, 'pageSize', 75)).toThrow('草稿')
@@ -480,7 +490,7 @@ describe('pageDesign inline delivery',()=>{
         expect(view.getEditingRow(second)?.['pageSize']).toBe(72)
         return
       }
-      const shouldSave = mode === 'mixed' || mode === 'asyncEdit'
+      const shouldSave = mode === 'mixed' || mode === 'asyncEdit' || mode === 'revised' || mode === 'restart'
       if (mode === 'asyncEdit' || mode === 'duringEdit') {
         const pending = script.editRowById(first, { pageSize: 37 })
         if (mode === 'duringEdit') view.updateEditingValue(first, 'pageSize', 41)
@@ -502,6 +512,8 @@ describe('pageDesign inline delivery',()=>{
       } } } })
       if (shouldSave) {
         expect(scene.saveJournal.views).toMatchObject([{ ids: [first], confirmedCount: 1 }])
+        const toolCalls = mode === 'revised' ? [initial, toolCall] : [toolCall]
+        expect(result.scenarioSettlement).toMatchObject([{ids:[first], rowCalls:[{id:first, toolCalls}]}])
         expect(result.scenarioBatchId).toBeTruthy()
         expect(result.scenarioBatchId).toBe(scene.saveJournal.batchId)
         expect(result.status).toBe('saved')

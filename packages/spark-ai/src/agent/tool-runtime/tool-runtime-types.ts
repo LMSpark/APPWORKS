@@ -4,6 +4,7 @@
  * 边界：只声明工具运行协议，不实现具体工具、不控制 LLM 循环，也不处理传输层 SSE。
  * AI用途：新增或诊断工具时，用本模块确认 tool spec、tool result 和 runtime host context 的语义。
  */
+import type { AiAgentToolCallOrigin } from '../conversation/chat/chat-types'
 import type { JsonParams, JsonSchemaObject, JsonValue } from '@spark-appworks/spark-json-document'
 
 /** 工具检查结果的严重程度，区分错误、警告和提示。 */
@@ -138,6 +139,8 @@ export type AiAgentRuntimeHostContext = Readonly<{
   moduleInstanceId: string
   /** 全局实例 ID，跨模块唯一。 */
   instanceId: string
+  /** 来自工具循环的原次派发，独立于脚本入参。 */
+  toolCall?: AiAgentToolCallOrigin
 }>
 
 /** 供提示词组装使用的工具知识快照。 */

@@ -145,6 +145,7 @@ describe('项目策划附件与人工采纳', () => {
     const runner = vi.spyOn(planningRunner, 'runProjectPlanningAiSession').mockImplementation(async () => {
       if (mode === 'plainError') throw new Error('已确认保存')
       throw createAiDeliveryFailureError('后续处理失败', {
+        toolCall: {turnId:'planning-turn', round:1, toolName:'model_script', callId:'apply-plan'},
         requestId: 'run-A', candidateId: 'plan-A', mode:'manual', status:'failed', artifacts:[{kind:'project-blueprint', name:'project-blueprint', status:'saved'}],
       })
     })
@@ -204,6 +205,7 @@ describe('项目策划附件与人工采纳', () => {
       expect(state.planningFeedback.value?.type).toBe(mode === 'plainError' ? 'error' : 'warning')
       if (mode !== 'plainError') {
         expect(state.planningFeedback.value?.text).toContain('蓝图已确认保存')
+        expect(state.planningFeedback.value?.text).toContain('apply-plan')
         expect(state.planningFeedback.value?.text).toContain('请求 run-A · 候选 plan-A')
         expect(state.planningFeedback.value?.text).toContain('APP-A')
         expect(state.planningFeedback.value?.text).toContain('勿重复提交')
@@ -229,6 +231,7 @@ describe('项目策划附件与人工采纳', () => {
         const review = command.reviewBlueprintChanges?.({
           projectId: 'APP-A', rootNodeId: 'root',
           userMessage: '本次生成指令',
+          toolCall: {turnId:'planning-turn', round:1, toolName:'model_script', callId:'replace-orders'},
           requestId: 'planning-request', candidateId: 'candidate-one',
           definitionSource: {directoryKey:'planning', workflowId:'plan', designId:'plan', designSchema:1, sha256:'planning-original'},
           planningInput: {projectScopeKey: 'APP-A', projectId: 'APP-A', requirement: '原始工单要求', planningAttachmentRef: 'original.docx',
@@ -319,6 +322,7 @@ describe('项目策划附件与人工采纳', () => {
         expect(reviewPreview).toContain('original.docx')
         expect(reviewPreview).toContain('本次生成指令')
         expect(reviewPreview).toContain('planning-request')
+        expect(reviewPreview).toContain('replace-orders')
         expect(reviewPreview).toContain('candidate-one')
         expect(reviewPreview).toContain('planning-original')
         expect(state.statusMessages.value.some(item => item.text.includes('candidate-one') &&

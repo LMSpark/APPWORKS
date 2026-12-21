@@ -19,7 +19,7 @@ import type {
   AiRunBeforeFunctionCall,
   AiRunTraceSink,
 } from '@spark-appworks/spark-app'
-import type { AiAgentHost, AiAgentToolCallRecord } from '@spark-appworks/spark-ai/agent'
+import type { AiAgentHost, AiAgentToolCallOrigin, AiAgentToolCallRecord } from '@spark-appworks/spark-ai/agent'
 import { createAiAgentHost } from '@spark-appworks/spark-ai/agent'
 import type { ProjectBlueprint, ProjectBlueprintTreeNodeData, ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
@@ -96,6 +96,8 @@ export type ProjectPlanningAiRunResult = Readonly<{
   requestId: string
   /** 定位本轮待复核的策划候选。 */
   candidateId?: string
+  /** 仅回传与实际提交命令对应的工具来源，拒绝的提案不进入结果。 */
+  toolCall?: AiAgentToolCallOrigin
   /** 本轮宿主实际注册的定义，与应用候选版本分开。 */
   definitionSource: WorkflowDefinitionSource
   /** 本次运行是否观察到至少一次 tool call。 */
@@ -166,9 +168,10 @@ async function runBoundPlanningSession(
   }
   const session = new PlanningToolSession()
   const requestId = crypto.randomUUID()
-  const accepted = new WeakMap<PlanningReview['commands'], string>()
-  const commandState: { started: boolean; candidateId?: string } = { started: false }
-  const origin = () => ({requestId, ...(commandState.candidateId ? {candidateId: commandState.candidateId} : {})})
+  type AcceptedCandidate = Pick<PlanningReview, 'candidateId'> & Pick<ProjectPlanningAiRunResult, 'toolCall'>
+  const accepted = new WeakMap<PlanningReview['commands'], AcceptedCandidate>()
+  const commandState: { started?: AcceptedCandidate } = {}
+  const origin = () => ({requestId, ...commandState.started})
   let deliveryConflict: Error | undefined
   const assertPlanningInput: PlanningInputCheck = (phase, readback) => {
     if (deliveryConflict) throw deliveryConflict
@@ -213,7 +216,7 @@ async function runBoundPlanningSession(
         ...change, requestId, candidateId, definitionSource, planningInput, userMessage,
       }))
       if (decision !== true || !session.active) return false
-      accepted.set(change.commands, candidateId)
+      accepted.set(change.commands, {candidateId, ...(change.toolCall ? {toolCall: change.toolCall} : {})})
       return true
     }),
     ...(command.scopeNodeIds === undefined ? {} : { scopedPlanning: createScopedPlanningFacade(editor.project, input) }),
@@ -233,17 +236,16 @@ async function runBoundPlanningSession(
       if (completionProjectId !== projectId) throw new Error('项目策划 DataView completion snapshot 项目身份不匹配')
       dataViewCompletionSnapshot = { projectId: completionProjectId, result }
       dataViewBlueprintSaved = true
-      if (result.ok && commandState.candidateId) confirmedPlan = untilBlueprintChange(project, captureConfirmedPlan(project))
+      if (result.ok && commandState.started) confirmedPlan = untilBlueprintChange(project, captureConfirmedPlan(project))
     },
     tryBeginDataViewBlueprintWrite: (writeProjectId, commands) => {
       if (writeProjectId !== projectId) throw new Error('项目策划 DataView 写入命令项目身份不匹配')
       if (commandState.started) return false
       session.guard(assertPlanningInput)('stage')
-      const candidateId = accepted.get(commands)
-      if (candidateId === undefined) throw new Error('本次蓝图命令缺少对应的人工采纳决定')
+      const candidate = accepted.get(commands)
+      if (!candidate) throw new Error('本次蓝图命令缺少对应的人工采纳决定')
       accepted.delete(commands)
-      commandState.candidateId = candidateId
-      commandState.started = true
+      commandState.started = candidate
       return true
     },
     onRepeatedDataViewBlueprintWrite: (writeProjectId) => {

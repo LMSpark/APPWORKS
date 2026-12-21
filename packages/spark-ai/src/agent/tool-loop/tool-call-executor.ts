@@ -16,7 +16,7 @@ import type {
 } from '../business/lifecycle-types'
 import type { AiAgentRegistration } from '../business/registration-types'
 import type { AiAgentScope } from '../business/scope-types'
-import type { AiAgentChatRequest, AiAgentTurnMeta } from '../conversation/chat/chat-types'
+import type { AiAgentChatRequest, AiAgentToolCallOrigin, AiAgentTurnMeta } from '../conversation/chat/chat-types'
 import type {
   AiAgentFunctionCallResult,
   AiAgentSessionStore,
@@ -80,7 +80,7 @@ type ParsedToolArgs = Readonly<{
 
 type CompleteToolCallExecutionInput<TInput extends JsonParams = JsonParams> = Readonly<{
   source: AiAgentToolCallExecutionInput<TInput>
-  runtimeContext: ReturnType<typeof toAiAgentRuntimeScope>
+  runtimeContext: ReturnType<typeof toAiAgentRuntimeScope> & Readonly<{toolCall: Required<AiAgentToolCallOrigin>}>
   protocolToolName: string
   args: JsonParams
   callResult: AiAgentFunctionCallResult<unknown>
@@ -128,7 +128,12 @@ export class AiAgentToolCallExecutor {
     }
 
     const started = Date.now()
-    const runtimeContext = toAiAgentRuntimeScope(input.scope)
+    const runtimeContext = {
+      ...toAiAgentRuntimeScope(input.scope),
+      toolCall: Object.freeze({
+        toolName: protocolToolName, turnId: input.turn.turnId, round: input.round, callId: input.call.id,
+      }),
+    }
     const parsedArgs = readToolArgs(input.call.function.arguments)
     if (!parsedArgs.ok) {
       return this.completeExecution({
@@ -187,11 +192,7 @@ export class AiAgentToolCallExecutor {
     }
 
     // 步骤 5：委托 runtime 执行 query/navigation 或 business function tool
-    const operationResult = await input.registration.runtime.executeTool(protocolToolName, args, {
-      moduleId: runtimeContext.moduleId,
-      moduleInstanceId: runtimeContext.moduleInstanceId,
-      instanceId: runtimeContext.instanceId,
-    })
+    const operationResult = await input.registration.runtime.executeTool(protocolToolName, args, { ...runtimeContext })
 
     // 步骤 6：转换操作结果为 function call result 格式，并把失败反查到 guide/catalog 步骤
     const rawCallResult = toFunctionCallResult(operationResult)
@@ -245,7 +246,7 @@ export class AiAgentToolCallExecutor {
       args,
       status: callResult.ok ? 'completed' : 'failed',
       ...(callResult.ok ? { result: callResult.data } : { error: failureFromCallResult(callResult) }),
-      ...(metadata === undefined ? {} : { metadata }),
+      metadata: { ...metadata, toolCall: runtimeContext.toolCall },
     })
 
     // 步骤 8：调用业务方 afterFunctionCall 钩子（未提供则默认 continue）
@@ -263,11 +264,8 @@ export class AiAgentToolCallExecutor {
 
     // 步骤 9a：通知业务方工具调用记录（用于前端展示/调试）
     source.request.onToolCall?.({
-      toolName: protocolToolName,
+      ...runtimeContext.toolCall,
       args,
-      turnId: source.turn.turnId,
-      round: source.round,
-      callId: source.call.id,
       status: callResult.ok ? 'success' : 'error',
       result: callResult,
       durationMs,
@@ -287,7 +285,7 @@ export class AiAgentToolCallExecutor {
       toolMessage: {
         role: 'tool',
         content: stringifyAiAgentPayload(callResult),
-        tool_call_id: source.call.id,
+        tool_call_id: runtimeContext.toolCall.callId,
       },
       directive,
     }

@@ -4,6 +4,7 @@
  * 边界：只在原工作区和文件视图有效时处理草稿。采纳不发布，取消不撤销已经提交的业务结果。
  * AI用途：排查页面候选、并发人工改写和中断恢复时，先核对原节点、租约与文件行。
  */
+import type { AiAgentToolCallOrigin } from '@spark-appworks/spark-ai/agent'
 import { SPARK_REGISTRY_KEY } from '@spark-appworks/spark-component'
 import { computed, shallowRef, getCurrentScope, hasInjectionContext, inject, nextTick, onScopeDispose, ref, watch } from 'vue'
 import type { ComputedRef, Ref, ShallowRef } from 'vue'
@@ -89,6 +90,10 @@ export type DevStateAiWorkflowOptions = Readonly<{
   /** 经原文件视图提交选定工具文件。 */
   savePageToolFile: (input: { pageId: string; fileName: ProjectBlueprintDomain.PageToolFileName; submittedText?: string }) => Promise<PageToolSaveOutcome | undefined>
 }>
+
+function describeToolCall(call?: AiAgentToolCallOrigin): string {
+  return call ? ` · ${call.toolName} · 会话轮次 ${call.turnId} · 第 ${call.round} 轮 · 调用 ${call.callId?.trim() ? call.callId : '未提供'}` : ''
+}
 
 function describeWorkflowSource(source: PageDesignAiRunResult['definitionSource']): string {
   return `目录 ${source.directoryKey} · 工作流 ${source.workflowId} · 设计 ${source.designId} · 设计格式 ${source.designSchema} · 原文 SHA-256 ${source.sha256}`
@@ -436,8 +441,10 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       const nodeId = result.delivery.nodeId
       if (nodeId && result.fileCandidates.length) {
         const items: PageFileReview[] = []
-        const sourceText = describeWorkflowSource(result.definitionSource)
+        const workflow = describeWorkflowSource(result.definitionSource)
         for (const candidate of result.fileCandidates) {
+          const calls = candidate.toolCalls?.map(call => `文件变更${describeToolCall(call)}`) ?? []
+          const sourceText = [workflow, ...calls].join('\n')
           const { name, before, proposed } = candidate
           const file = files.get(name)
           if (!file?.matches()) {
@@ -708,18 +715,19 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         editor: workspace,
         isPlanningCurrent: matchesRequest,
         blueprintDataView: planningDataView,
-        reviewBlueprintChanges: async ({ projectId, rootNodeId, commands, planningInput, userMessage, requestId, candidateId, definitionSource }) => {
+        reviewBlueprintChanges: async ({ projectId, rootNodeId, commands, planningInput, userMessage, requestId, candidateId, definitionSource, toolCall }) => {
           const hasAttachment = planningInput.planningAttachmentRef !== undefined || planningInput.blueprintNodes.some(node => node.planningAttachmentRef !== undefined)
           const decision = await approvals.beforeFunctionCall({
             moduleId: 'projectPlanning', moduleInstanceId: projectId,
             instanceId: candidateId, toolName: BLUEPRINT_REVIEW,
             args: { projectId, rootNodeId, requestId, candidateId, definitionSource: {...definitionSource}, userMessage, planningInput,
+              ...(toolCall ? {toolCall: {...toolCall}} : {}),
               ...(hasAttachment ? { attachmentEvidence: '附件正文版本未核验，请核对原材料后决定是否采纳' } : {}),
               commands: commands.map(item => ({ ...item, fields: { ...item.fields } })) },
           })
           if (approvals.valid()) {
             const action = decision.status === 'allow' ? '接受' : decision.status === 'abort' ? '中止' : '拒绝'
-            options.addStatus(`应用 ${projectId} · 本地请求 ${requestId} · ${action}候选 ${candidateId}，尚未确认保存`, 'info')
+            options.addStatus(`应用 ${projectId} · 本地请求 ${requestId} · ${action}候选 ${candidateId}${describeToolCall(toolCall)}，尚未确认保存`, 'info')
           }
           return decision.status === 'allow'
         },
@@ -736,10 +744,10 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         },
       })
       if (!isPlanningCurrent()) return
+      const planSource = describeWorkflowSource(result.definitionSource) + describeToolCall(result.toolCall)
       const reportResult = (message: string, type: 'success' | 'warning') => {
-        const source = describeWorkflowSource(result.definitionSource)
         const candidate = result.candidateId ? ` · 候选 ${result.candidateId}` : ''
-        reportPlanning(`${message} · 应用 ${project.projectId} · 本地策划轮次 ${runRevision} · 请求 ${result.requestId}${candidate} · ${source}`, type)
+        reportPlanning(`${message} · 应用 ${project.projectId} · 本地策划轮次 ${runRevision} · 请求 ${result.requestId}${candidate} · ${planSource}`, type)
       }
       // 保存已确认后本窗口只保留结论，须重新打开才能启动另一轮。
       if (result.savedBlueprint) {
@@ -770,7 +778,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         return
       }
       const source = result.candidateId && matches
-        ? `本工作区已回读蓝图 · 应用 ${project.projectId} · 请求 ${result.requestId} · 候选 ${result.candidateId} · ${describeWorkflowSource(result.definitionSource)}`
+        ? `本工作区已回读蓝图 · 应用 ${project.projectId} · 请求 ${result.requestId} · 候选 ${result.candidateId} · ${planSource}`
         : undefined
       readPlanSource = source && matches ? nodeId =>
         options.currentEditor.value === workspace && options.currentScopeKey() === scope &&
@@ -783,7 +791,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       const failure = readAiDeliveryFailure(error, 'project-blueprint')
       const request = failure?.requestId ? ` · 请求 ${failure.requestId}` : ''
       const candidate = request && failure?.candidateId ? ` · 候选 ${failure.candidateId}` : ''
-      const origin = `应用 ${project.projectId} · 本地策划轮次 ${runRevision}${request}${candidate}`
+      const origin = `应用 ${project.projectId} · 本地策划轮次 ${runRevision}${request}${candidate}${describeToolCall(failure?.toolCall)}`
       if (failure?.saved || failure?.blueprintPending || !matchesRequest() || !matchesOpenedPlan?.()) matchesOpenedPlan = undefined
       if (failure?.saved) {
         reportPlanning(`蓝图已确认保存，本轮策划未完整结束。请核对已保存内容，勿重复提交。· ${origin} · ${String(error)}`, 'warning')

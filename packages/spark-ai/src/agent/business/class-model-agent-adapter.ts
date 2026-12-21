@@ -621,7 +621,7 @@ function isRuntimeHostContext(value: unknown): value is AiAgentRuntimeHostContex
 }
 
 function toRuntimeContext(host: AiAgentRuntimeHostContext): AiAgentRuntimeContext {
-  return new AiAgentRuntimeContext(host.moduleId, host.moduleInstanceId, host.instanceId)
+  return new AiAgentRuntimeContext(host.moduleId, host.moduleInstanceId, host.instanceId, host.toolCall)
 }
 
 function createDtsNativePromptSnapshot(rootClassName: string): string {

@@ -373,7 +373,10 @@ describe('runProjectPlanningAiSession', () => {
     mocks.projectPlanningRun.mockImplementationOnce(async () => {
       const activation = mocks.activateProjectPlanningAgentWorkflow.mock.calls.at(-1)?.[0]
       if (!activation) throw new Error('缺少策划宿主')
-      const facade = resolveProjectPlanningDomainRoot(activation, { moduleInstanceId: 'demo' })
+      const resolve = (callId: string) => resolveProjectPlanningDomainRoot(activation, {
+        moduleInstanceId: 'demo', toolCall: {turnId:'plan', round:1, toolName:'model_script', callId},
+      })
+      const facade = resolve('apply')
       if (change === 'callVersionBefore') {
         current = {...current, children:[{...original, source:{...source, VersionId:'r=2;s=1;t=1;m=2'}}]}
       }
@@ -385,7 +388,7 @@ describe('runProjectPlanningAiSession', () => {
         })
       }
       if (change === 'declineThenAccept') {
-        await expect(facade.replaceBlueprintChildren({ children: [{ ...original, capability: { name, description } }] })).rejects.toThrow('未采纳')
+        await expect(resolve('declined').replaceBlueprintChildren({ children: [{ ...original, capability: { name, description } }] })).rejects.toThrow('未采纳')
         expect(owner.saveSelectedNode).not.toHaveBeenCalled()
       }
       // 使用派发时实际投影，不能依靠请求的 source 与当前行不同来拦截旧策划。
@@ -462,9 +465,12 @@ describe('runProjectPlanningAiSession', () => {
       expect(result.requestId).toBeTruthy()
       expect(result.candidateId).toBeTruthy()
       expect(result.candidateId).not.toBe(result.requestId)
+      expect(result.toolCall).toEqual({turnId:'plan', round:1, toolName:'model_script', callId:'apply'})
+      expect(reviews.at(-1)).toMatchObject({toolCall:result.toolCall})
       expect(reviews.at(-1)).toMatchObject({ requestId: result.requestId, candidateId: result.candidateId, definitionSource: { sha256: 'planning-original' } })
       if (change === 'declineThenAccept') {
         expect(reviews).toHaveLength(2)
+        expect(reviews[0]).toMatchObject({toolCall:{callId:'declined'}})
         expect(reviews[0]?.requestId).toBe(result.requestId)
         expect(reviews[0]?.candidateId).toBeTruthy()
         expect(reviews[0]?.candidateId).not.toBe(result.candidateId)
@@ -489,7 +495,7 @@ describe('runProjectPlanningAiSession', () => {
         expect(editor.project.blueprintTree.children).toEqual([original])
         expect(review).toHaveBeenCalledOnce()
         await expect(run).rejects.toMatchObject({__sparkAiDeliveryExtras:{delivery:{
-          requestId:reviews[0]?.requestId, candidateId:reviews[0]?.candidateId,
+          requestId:reviews[0]?.requestId, candidateId:reviews[0]?.candidateId, toolCall:{callId:'apply'},
         }}})
       }
     }

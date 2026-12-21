@@ -5,6 +5,7 @@
  * AI用途：排查 Agent Run 结束后如何落盘、如何回执或失败时如何记录交付状态时，用本模块定位统一协议。
  */
 
+import type { AiAgentToolCallOrigin } from '@spark-appworks/spark-ai/agent'
 import type {DataSetSaveJournalView} from '@spark-appworks/spark-data'
 
 /** 指定由人工确认交付或自动执行保存。实际保存结果以当次交付回执为准。 */
@@ -16,8 +17,21 @@ export type AiDeliveryArtifact = Readonly<{
   kind: 'page-file' | 'scenario-view' | 'project-blueprint'
   /** 产物名称（文件名或项目蓝图标识）。 */
   name: string
+  /** 对应本轮文件候选的改动来源，不证明保存成功。 */
+  toolCalls?: readonly AiAgentToolCallOrigin[]
   /** 产物当前交付状态。 */
   status: 'dirty' | 'saved' | 'skipped' | 'rolledBack'
+}>
+
+/** 仅为日志实际选中的原键保留对应派发，成功数仍按原视图回执解释。 */
+type AiScenarioSettlement = Pick<DataSetSaveJournalView, 'tableName' | 'viewId' | 'ids' | 'state' | 'confirmedCount'> & Readonly<{
+  /** 编辑来源按原键区分，不能用行序或确认数量配对。 */
+  rowCalls?: ReadonlyArray<Readonly<{
+    /** 保留原查询的键类型。 */
+    id: string | number
+    /** 写入此定义草稿的调用，按发生顺序排列。 */
+    toolCalls: readonly AiAgentToolCallOrigin[]
+  }>>
 }>
 
 /** Agent Run 结束后的交付回执，包含模式、状态与产物列表。 */
@@ -26,6 +40,8 @@ export type AiDeliveryResult = Readonly<{
   requestId?: string
   /** 本地获得人工许可并进入写入阶段的候选，不能替代正式提交键。 */
   candidateId?: string
+  /** 与实际提交的蓝图差异同源的派发，不能用于重新发起命令。 */
+  toolCall?: AiAgentToolCallOrigin
   /** 标识本次操作涉及的页面工具，独立于运行实例标识。 */
   pageId?: string
   /** 页面 AI 交付对应的蓝图入口 */
@@ -35,7 +51,7 @@ export type AiDeliveryResult = Readonly<{
   /** 原场景 DataSet 实际准备的批次，供原次核对，不能据此判断已保存。 */
   scenarioBatchId?: string
   /** 原场景批次的视图快照。ids 仅表示原选择范围，部分确认时不能按顺序推断成功行。 */
-  scenarioSettlement?: ReadonlyArray<Pick<DataSetSaveJournalView, 'tableName' | 'viewId' | 'ids' | 'state' | 'confirmedCount'>>
+  scenarioSettlement?: readonly AiScenarioSettlement[]
   /** 交付模式（手动或自动）。 */
   mode: AiDeliveryMode
   /** 交付最终状态。 */
@@ -87,7 +103,12 @@ export function readAiDeliveryFailure(error: unknown, kind: AiDeliveryArtifact['
   const requestId = 'requestId' in delivery && typeof delivery.requestId === 'string' ? delivery.requestId : undefined
   const candidateId = 'candidateId' in delivery && typeof delivery.candidateId === 'string' ? delivery.candidateId : undefined
   const blueprintPending = kind === 'project-blueprint' && 'blueprintPending' in delivery && delivery.blueprintPending === true
-  return { saved, requestId, candidateId, blueprintPending }
+  const call = kind === 'project-blueprint' && candidateId && 'toolCall' in delivery ? delivery.toolCall : undefined
+  const toolCall = call !== null && typeof call === 'object' && 'toolName' in call && typeof call.toolName === 'string' &&
+    'turnId' in call && typeof call.turnId === 'string' && 'round' in call && typeof call.round === 'number'
+    ? {toolName: call.toolName, turnId: call.turnId, round: call.round,
+      ...('callId' in call && typeof call.callId === 'string' ? {callId: call.callId} : {})} : undefined
+  return { saved, requestId, candidateId, blueprintPending, ...(toolCall ? {toolCall} : {}) }
 }
 
 export function createAiDeliveryResultExtras(result: AiDeliveryResult): AiDeliveryResultExtras {

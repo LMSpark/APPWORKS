@@ -339,6 +339,9 @@ describe('agent_complete domain action', () => {
     expect(instance.ready).toBe(true)
     expect(instance.completeCalls).toBe(2)
     expect(completeCalls.map(entry => entry.status)).toEqual(['failed', 'completed'])
+    expect(completeCalls.map(entry => entry.metadata?.['toolCall'])).toEqual([1, 4].map(round => ({
+      toolName: CLASS_MODEL_TOOL_NAMES.agentComplete, turnId: 'turn-1', round, callId: `call-${round}`,
+    })))
     expect(sessionStore.getSession(runtimeContext)?.status).toBe('Stopped')
     expect(appendedToolResults.some(content => content.includes('projectPlanning is not ready.'))).toBe(true)
   })

@@ -8,6 +8,7 @@
  * pageDesign 人工闸门：从 readPlanningProjection 读取 effectiveDescription / implGate，fail-fast 拒绝未放行页面。
  * allowedOperations 非空时，对 model_script 做操作域 marker 硬拦截。
  */
+import type { AiAgentToolCallOrigin } from '@spark-appworks/spark-ai/agent'
 import type { DefinitionDrafts } from './page-design-definition-drafts'
 import type { JsonParams } from '@spark-appworks/spark-json-document'
 import { PAGE_TOOL_FILE_NAMES } from '@spark-appworks/spark-project-model'
@@ -62,8 +63,10 @@ export type PageDesignRunContext = Readonly<{
   nodeId?: string
   /** 宿主为本次 AI 编辑固定工作区、节点与 DataView owner；不来自模型脚本参数。 */
   assertCurrent?: () => void
-  /** 在受限脚本写入前核对原稿，成功后由宿主记录实际文件内容。 */
-  beginFileWrite?: (name: PageToolFileName) => () => void
+  /** 仅绑定到本次工具取得的编辑门面，不能写回共用的请求上下文。 */
+  toolCall?: AiAgentToolCallOrigin
+  /** 在受限脚本写入前核对原稿，成功后记录变化和本次调用。 */
+  beginFileWrite?: (name: PageToolFileName, toolCall?: AiAgentToolCallOrigin) => () => void
   /** 本轮页面设计引用的场景定义草稿。 */
   definitionDrafts?: DefinitionDrafts
   /** 定位本次装配或读取的场景，区别于页面工具标识。 */

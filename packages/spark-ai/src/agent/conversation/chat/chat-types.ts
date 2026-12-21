@@ -107,22 +107,22 @@ export type AiAgentStreamEvent = Readonly<{
 // 第 3 节 · 工具调用记录
 // ═══════════════════════════════════════════════════════════════
 
-/**
- * 工具调用记录（用于前端展示和调试）。
- * 每次 OpenAI function tool 调用完成后，tool-loop-runner 通过 onToolCall 回调
- * 将本记录传给业务方。
- */
-export type AiAgentToolCallRecord = Readonly<{
-  /** 工具名称（如 model_script / module_action） */
+/** 一次工具派发的来源。调用号沿用本轮传输记录，不能用作业务提交键或授权。 */
+export type AiAgentToolCallOrigin = Readonly<{
+  /** 经过登记解析的工具名称。 */
   toolName: string
+  /** 产生该调用的原会话轮次。 */
+  turnId: string
+  /** 该轮内工具循环的序号，从 1 开始。 */
+  round: number
+  /** 区分同一轮次的多次调用，缺失时不能按工具名推断。 */
+  callId?: string
+}>
+
+/** 工具结束后交给 onToolCall 的记录。候选来源只应保留派发标识。 */
+export type AiAgentToolCallRecord = AiAgentToolCallOrigin & Readonly<{
   /** 工具调用参数（原始值，未截断） */
   args: unknown
-  /** 所属轮次 ID */
-  turnId: string
-  /** 工具循环轮次序号（从 1 开始） */
-  round: number
-  /** OpenAI function call ID，可能为空（非 function calling 场景） */
-  callId?: string
   /** 调用结果状态：success=成功 / error=失败 */
   status: 'success' | 'error'
   /** 调用结果（原始值，类型由具体工具决定） */

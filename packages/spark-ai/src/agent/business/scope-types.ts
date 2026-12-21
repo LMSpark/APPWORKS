@@ -5,6 +5,7 @@
  * AI用途：跨模块传递业务定位或诊断 turn/stream 归属时，用本模块确认字段边界。
  */
 
+import type { AiAgentToolCallOrigin } from '../conversation/chat/chat-types'
 import type {
   AiAgentMessageRole,
   AiAgentMessageSource,
@@ -89,6 +90,7 @@ public constructor(
  * @property moduleId 标识宿主中登记的执行模块。
  * @property moduleInstanceId 区分同一模块的不同运行实例。
  * @property instanceId 在当前作用域内区分本次调用的实例标识。
+ * @property toolCall 本次解析业务实例所对应的工具派发，普通会话生命周期不带此项。
  */
 export class AiAgentRuntimeContext {
     /** 记录运行模块及其实例标识，供会话存储定位本次读写对象。 */
@@ -96,6 +98,7 @@ public constructor(
     public readonly moduleId: string,
     public readonly moduleInstanceId: string,
     public readonly instanceId: string,
+    public readonly toolCall?: AiAgentToolCallOrigin,
   ) {}
 }
 

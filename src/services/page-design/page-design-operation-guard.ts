@@ -142,7 +142,7 @@ export function guardPageDesignEditor(editor: ProjectWorkspace, allowedOperation
   const beginWrite: WrapEditorContext['beginWrite'] = (target, method, args) => {
     if (!run || typeof run === 'function') return
     if (target instanceof DataView && DEFINITION_EDITS.has(method)) {
-      return run.definitionDrafts?.begin(target, method, args[0])
+      return run.definitionDrafts?.begin(target, { method, input: args[0], toolCall: run.toolCall })
     }
     if (!run.beginFileWrite) return
     if (method !== 'setFileText' && method !== 'writePageFile' && method !== 'editNodeTree') return
@@ -155,7 +155,7 @@ export function guardPageDesignEditor(editor: ProjectWorkspace, allowedOperation
       (requested !== undefined && requested !== run.pageId)) {
       throw new Error('PAGE_DESIGN_REQUEST_MISMATCH: 只能编辑本轮页面文件')
     }
-    const finish = run.beginFileWrite(name)
+    const finish = run.beginFileWrite(name, run.toolCall)
     return () => finish
   }
   const assertScene: WrapEditorContext['assertScene'] = (target, property, args) => {

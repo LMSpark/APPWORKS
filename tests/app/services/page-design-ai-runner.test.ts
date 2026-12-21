@@ -74,10 +74,12 @@ function createAdapter(run:AiRunAdapterState['run']):AiRunAdapterState{
   return {isRunning:vi.fn(()=>false),abort:vi.fn(),snapshot:vi.fn(emptyAiRunSnapshot),subscribe:vi.fn(()=>()=>{}),run}
 }
 
-function scriptEditor(editor: ProjectWorkspace) {
+function scriptEditor(editor: ProjectWorkspace, callId?: string) {
   const context = readPageDesignRunContext('source-test')
   if (!context) throw Error('缺少本次脚本上下文')
-  return guardPageDesignEditor(editor, context.allowedOperations, context)
+  return guardPageDesignEditor(editor, context.allowedOperations, callId ? {
+    ...context, toolCall: {toolName:'model_script', turnId:'turn', round:1, callId},
+  } : context)
 }
 
 describe('runPageDesignAiSession DataView editing',()=>{
@@ -242,7 +244,7 @@ describe('runPageDesignAiSession DataView editing',()=>{
     const save = vi.fn(savePageFile)
     try {
       const adapter = createAdapter(async () => {
-        const script = scriptEditor(editor)
+        const script = scriptEditor(editor, 'first')
         const human = () => editor.project.writePageFile({ fileName: 'script.js', text: 'human' })
         if (mode === 'manualOnly' || mode === 'manualBefore') human()
         if (mode !== 'manualOnly') script.project.writePageFile({ fileName: 'script.js', text: 'first' })
@@ -259,7 +261,11 @@ describe('runPageDesignAiSession DataView editing',()=>{
         const result = await run
         expect(result.requestId).toBe('source-test')
         expect(result.candidateFileNames).toEqual(mode === 'scriptTwice' ? ['script.js'] : [])
+        const toolCalls = [{toolName:'model_script', turnId:'turn', round:1, callId:'first'}]
+        const artifact = result.delivery.artifacts.find(file => file.name === 'script.js')
+        expect(artifact?.toolCalls).toEqual(mode === 'scriptTwice' ? toolCalls : undefined)
         expect(result.fileCandidates).toEqual(mode === 'manualOnly' ? [] : [{
+          toolCalls,
           name: 'script.js', before: 'baseline', proposed: mode === 'scriptTwice' ? 'second' : 'first',
         }])
         expect(Object.isFrozen(result.fileCandidates)).toBe(true)
@@ -648,6 +654,7 @@ it('页面设计正式定义经工具轮次交出原稿和候选，人工审查�
   const editor=createEditor()
   const files=await Promise.all((['rule.json','script.js','style.css'] as const).map(name=>bindScriptFile(editor,name)))
   const proposed='const workOrder = true'
+  const revised='const workOrder = 42'
   const node={type:'r-text',id:'work-order',props:{label:'工单'}}
   const calls=[
     ['model_action_guide',{kind:'ProjectWorkspace',actionName:'getActivePageTool'}],
@@ -679,7 +686,19 @@ it('页面设计正式定义经工具轮次交出原稿和候选，人工审查�
     executeTurn:async()=>{
       const next=calls[round++]
       if(!next)throw Error(replies.join(' ').slice(-650))
-      return {text:'',toolCalls:[{id:`call-${round}`,type:'function',function:{name:next[0],arguments:JSON.stringify(next[1])}}]}
+      const toolCalls = [{id:`call-${round}`,type:'function' as const,function:{name:next[0],arguments:JSON.stringify(next[1])}}]
+      if (next[0] === 'model_script') {
+        for (const [id, script] of [
+          ['revise', `const page = this.getActivePageTool()
+            page.setFileText('script.js','intermediate')
+            page.setFileText('script.js','${revised}')`],
+          ['unchanged', `this.getActivePageTool().setFileText('script.js','${revised}')`],
+          ['read', "return this.project.readPageFileText('script.js')"],
+        ] as const) {
+          toolCalls.push({id, type:'function', function:{name:'model_script', arguments:JSON.stringify({script})}})
+        }
+      }
+      return {text:'', assistantMessagePersisted:true, toolCalls}
     },
     appendMessages:async({messages})=>{replies.push(...messages.filter(item=>item.role==='tool').map(item=>item.content))},
   })
@@ -697,10 +716,15 @@ it('页面设计正式定义经工具轮次交出原稿和候选，人工审查�
     const rule=files[0]!
     const ruleText=rule.view.getEditingRow(rule.id)?.['text']
     expect(result.fileCandidates,replies.join(' ').slice(-650)).toHaveLength(2)
+    const initial = {turnId:expect.any(String), round:8, callId:'call-8', toolName:'model_script'}
     expect(result.fileCandidates).toEqual(expect.arrayContaining([
-      {name:'script.js',before:'baseline',proposed},
-      {name:'rule.json',before:'[]',proposed:ruleText},
+      {name:'script.js',before:'baseline',proposed:revised,toolCalls:[initial, {...initial,callId:'revise'}]},
+      {name:'rule.json',before:'[]',proposed:ruleText,toolCalls:[initial]},
     ]))
+    for (const candidate of result.fileCandidates) {
+      expect(Object.isFrozen(candidate.toolCalls)).toBe(true)
+      expect(candidate.toolCalls?.every(Object.isFrozen)).toBe(true)
+    }
     expect(JSON.parse(String(ruleText))).toEqual({...node,children:[]})
     expect(storage.files.get('demo/orders/rule.json')).toBe('[]')
     expect(result.savedDirtyFileNames).toEqual([])

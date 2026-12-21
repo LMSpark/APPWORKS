@@ -53,6 +53,8 @@
 - **统计口径**　[根配置](../vitest.config.ts)已含 726 个主项目文件和 203 个包测试文件。各包用自己的配置独立运行，文件与根项目重叠。第 1254～1256 批根执行 20,186 项、包内执行 3,484 项亦分别计数，不能相加作独立用例总数。
 - **构建范围**　`pnpm run generate:class-model-surface` 退出 0。1,909 个分片、3,683 个符号、2,574 个类型索引，语义缺口 0。13,449 个属性和 4,471 个方法说明非空。与 `40e4777f4` 比较，类型和组件索引一致。忽略生成时间，仅转换定义及导出来源声明的分片变化。清单和分片与生产构建逐项比对一致。两个公共函数由包构建入口直接导入验证。未调用业务服务，未证实实际导入、行键和任务结果。
 
+**版本交接**　产品提交 `59d631b2c9bb3106138cee59abf0a09468d7d0c5` 经 git ls-remote 独立回读 origin/main、gitlab/1031、github/master 一致。按[构建指纹](#appworks-build-digests)核 2,348 个文件和 44 个入口引用，整包及四个反例通过。`artifacts/appworks-implementation-takeover` 留存按路径和原字节逐项回读的 `59d631b2c-release-dist.zip`（7770375 字节，SHA-256 `98e14b3ec4570ee815fb40d75eade1f062b87bec7cb8820aaa62167b237cda8c`）和 `59d631b2c-acceptance-forms.zip`（SHA-256 `64810450e91f7f6c5192697951062742e91804f78f936d33569ced4d13b81600`）。模板均未填报，未部署。无本批临时脚本或解包目录待清理。
+
 <a id="appworks-report-scope-1256"></a>
 
 **2026-12-21 第 1256 批（I-07，工作包 15，03-07-08-02-01，1 批，本地已验）。** 同主仓和基线。报表三个入口各自检查版本总数，需区分过滤后读全和原范围读全。限报表包、原场景、三个使用方及回归。退出核额外筛选、异常身份、同报表完整范围及原回读，不接入正式引擎。
@@ -3537,6 +3539,7 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 | `1b3e8bb915b4a5127432b6c778b169383b641a7d` | `1f0944b2805c3d20d967c085dacbe0151a604017fbd3c1cd50d399b6158412ef` | `js/index-DcEckzwj.js` | `e1a7f4fbc0c8fa4d3bb3b1c6cd08a8651924381401d9514fc72774d62e9da4ee` | `3ecf9208f2d96372f0ac058bc5a84d9673125f788ada5a421ee5f9ac99e4ba6f` | 2345 | 44 | `22e1715a411f0c945f46d1fc4dc3245fa3ab4804d3475213437034d00573857f` |
 | `0ae4cac7943f6328d7170e032003ad9761b75456` | `56b3ded5b969ff9b83c84dbb1e8e73913463dcfa14b30e95093a545f731853d6` | `js/index-DOsRL-dv.js` | `66789705d3b28f14d49e06396a42556c7482f32eb409c964ee4faae0e0eee3c4` | `d3276977a46c3f4681963a111cc7d5bf3e5a29026b7174c6c781a6ad77851ef1` | 2345 | 44 | `45c0d8994c7b181525a3374a6d2a5f8ec566f530f7a780f7613c7de4fae39ab3` |
 | `111dd96826a5659de56a11cbc88cf9f8db10edb9` | `b8e18d42bc1e25d3cb70377239a6efacc405f6aca87b5bc3c145e2b456eeb561` | `js/index-CFBRes54.js` | `0e511114eae5c4b372818d3a8d0a8a52d2b8b56f355da9d6fd5da20609a676b6` | `ef3a399f537c9ce96b1bb23afdcd96cdffd841d6d7f9c879524747e9d3a27e80` | 2346 | 44 | `4ce543e2b3092463e28ee6948694329943b59540c593590ef3da88e4216b70a8` |
+| `59d631b2c9bb3106138cee59abf0a09468d7d0c5` | `3489e5bd95544fa9865531c3b246f68b6ed264de8333972eccadea1b1b14ede6` | `js/index-DkZT6fKW.js` | `7b591fed920669ba8a25b0d0ab4bfa633b88ed6c34d5b1a6634499ccff74ddbf` | `b0ec3736798990ee79e06ccd39b6211ddf9ed2087944d20c69153b7802b9a664` | 2348 | 44 | `26a3aa9bc379eb0a6391ac075230ea551e068a0594d544bed0179d5a7d6d601d` |
 | `40e4777f4207f818eaceaa5a5cc6966b9d6ae41d` | `e3b0004b4688abaa11a219cf87e22c583a7106583a15ed5f81a5c69f6f3898ca` | `js/index-Bva6i0uT.js` | `6f7ce791bda7923c6e52504c55b178acf0609cb4ba7b706abae7d0fab0c9dd74` | `25a6fe2f9ab01776b84fafd2bbab74176554f38965c35e225fb9c3f5568c8003` | 2348 | 44 | `2434f6f71602fdc1f052663ed8462c7aa57b7a98d4a9ab63ce2ab180d80db52b` |
 | `32246c64e8bdb7e2d5197900bb8888fba4125122` | `9a635038cfc395294f1155fd94f9976095ae5a042e05818adbca32101bde2ced` | `js/index-BBIC3qJd.js` | `b7be7f5f7a6669ab209d229248c3422823570436f20dea1218de48e5b978e1b2` | `57f87eab4a21764bd858b80a53921ff6d66ba459737a9a7384cea748b9dda76e` | 2346 | 44 | `85b4e66441fc4b86ced3ef412e192839ded83036755010cb0fc3fdb69c09a0ae` |
 

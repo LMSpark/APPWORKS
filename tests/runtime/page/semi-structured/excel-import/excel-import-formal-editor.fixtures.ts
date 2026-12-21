@@ -1,6 +1,8 @@
 import {afterEach, beforeEach, expect, vi} from 'vitest'
 import {config, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
+import {provideTestPageService} from '../../../../support/helpers/page-service-host'
+import type {PageServiceCapability} from '@spark-appworks/spark-component'
 import {defineComponent, h} from 'vue'
 import ElementPlus from 'element-plus'
 import {RendererTree, FieldJson, FieldCheckbox, FieldText, FieldSelect, RendererTable, RendererButton, Spark, registerAllRenderers} from '@spark-appworks/spark-component'
@@ -36,10 +38,13 @@ export function installExcelEditorHooks(): void {
   })
   afterEach(() => {wrappers.splice(0).forEach(wrapper => wrapper.unmount()); config.global.stubs = original})
 }
-export async function open(importConfigId = 'E1',path='/editor') {
+export async function open(importConfigId = 'E1',path='/editor',browseFiles?:PageServiceCapability['browseFiles']) {
   const router = createRouter({history: createMemoryHistory(), routes: [{path, component: ExcelEditor, meta: {blueprintScenarioId: EXCEL}}, {path: '/other', component: {template: '<div>other</div>'}}]})
   await router.push({path, query: {importConfigId}}); await router.isReady()
-  const wrapper = mount(defineComponent({setup: () => () => h(RouterView)}), {attachTo: document.body, global: {plugins: [router, ElementPlus, Spark.createPlugin()]}}); wrappers.push(wrapper)
+  const wrapper = mount(defineComponent({setup() {
+    if (browseFiles) provideTestPageService(router).browseFiles = browseFiles
+    return () => h(RouterView)
+  }}), {attachTo: document.body, global: {plugins: [router, ElementPlus, Spark.createPlugin()]}}); wrappers.push(wrapper)
   await flushPromises()
   const click = async (label: string) => {const button = wrapper.findAll('button').find(button => button.text() === label); expect(button, label).toBeDefined(); await button!.trigger('click'); await flushPromises()}
   const choose = async (tableCount=2) => {

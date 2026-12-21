@@ -33,6 +33,23 @@
   .excel-node-form .renderer-form-grid { grid-template-columns: minmax(0, 1fr) !important; }
 }
 
+.excel-input-status {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+  color: var(--el-text-color-secondary);
+  font-size: var(--el-font-size-small);
+}
+
+.excel-input-status strong {
+  color: var(--el-text-color-primary);
+  font-size: var(--el-font-size-base);
+}
+
+.excel-input-status[role="alert"] strong {
+  color: var(--el-color-warning-dark-2);
+}
+
 .excel-layout-pane {
   display: grid;
   gap: 12px;

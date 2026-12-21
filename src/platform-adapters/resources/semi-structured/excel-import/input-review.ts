@@ -1,0 +1,73 @@
+/**
+ * @module app:lowcode/resources/semi-structured/excel-import/input-review
+ * 职责：从本次设计器的两个场景独立重读保存方案和全部节点配置，交给批量包固定或复核。
+ * 边界：只读取配置，字段沿用正式视图声明，不取来源业务行，不提交导入或改动用户选择。
+ * AI用途：复核时重新选件并取完整配置，不把当前节点或模板路径当成原工作簿。
+ */
+import {ExcelImportInput} from '@spark-appworks/spark-batch'
+import type {DataSet, DataViewFilterTree} from '@spark-appworks/spark-data'
+import {fingerprint} from '../../../api/request-input-shared'
+import {lowcodeApi} from '../../../lowcode-http'
+import {readExcelTransformRows} from './metadata/queries'
+
+/** 固定开页时的登录人与执行域。异步选择文件、查询及计算期间均须保持原域。 */
+export function captureExcelInputScope(): () => void {
+  const original = lowcodeApi.readRequestScope()
+  const identity = fingerprint(original)
+  return () => {
+    if (!original.token || !original.headers['X-AppId'] || !original.headers['tenant-id'] || fingerprint(lowcodeApi.readRequestScope()) !== identity) {
+      throw Error('导入输入的原执行域已失效，请重新打开方案')
+    }
+  }
+}
+
+/** 在同一次设计调用内核对工作簿和完整的已保存方案，原基准为空仅表示首次固定。 */
+type ExcelInputReviewRequest = Readonly<{
+  /** 本次调用的方案目录。 */
+  catalog: DataSet
+  /** 持有节点、映射、规则的设计场景。 */
+  design: DataSet
+  /** 当前方案正式行键。 */
+  schemeId: string
+  /** 用户刚选择的工作簿，不上传。 */
+  file: File
+  /** 复核始终保留初次基准。 */
+  original: ExcelImportInput | undefined
+  /** 每次异步前后确认调用、查询及待处理状态未改变。 */
+  check(): void
+}>
+
+/** 独立读完整的方案声明，不按当前树节点、页码或本地草稿缩小范围。 */
+export async function reviewExcelInput(input: ExcelInputReviewRequest) {
+  const {catalog, design, schemeId, file, original, check} = input
+  const read = (table: string, filter: DataViewFilterTree) => {
+    const directory = table === 'Base_Import_solution'
+    const dataSet = directory ? catalog : design
+    const viewId = directory ? 'editorTarget' : 'default'
+    const view = dataSet.getView(table, viewId)
+    const columns = view?.queryConfig.fields
+    if (!view || !columns?.length || (table !== 'Base_ImportData_Field' && view.queryContext['importConfigId'] !== schemeId)) {
+      throw Error('导入方案范围或字段声明不完整')
+    }
+    return readExcelTransformRows({dataSet, table, viewId, fields:columns, filter, check})
+  }
+  const schemes = await read('Base_Import_solution', {field:'rowid', operator:'eq', value:schemeId})
+  const scheme = schemes[0]
+  if (schemes.length !== 1 || scheme?.['rowid'] !== schemeId) throw Error('原导入方案缺失或身份不唯一')
+  if (typeof scheme['templatePath'] !== 'string' || !scheme['templatePath'].trim()) throw Error('请先在方案目录确认模板引用')
+  const nodes = await read('Base_ImportData_Config', {field:'schemeid', operator:'eq', value:schemeId})
+  const ids = nodes.map(row => {
+    const id = row['rowid']
+    if (row['schemeid'] !== schemeId || typeof id !== 'string' || !id.trim()) throw Error('配置节点不属于当前方案')
+    return id
+  })
+  if (!ids.length) throw Error('请先保存配置节点')
+  const fields = await read('Base_ImportData_Field', {field:'configid', operator:'in', value:ids})
+  const rules = await read('Base_Import_Transform_Rule', {field:'scheme_id', operator:'eq', value:schemeId})
+  check()
+  const source = {schemeId, scheme, nodes, fields, rules, file}
+  const baseline = original ?? await ExcelImportInput.capture(source)
+  const changes = original ? await original.compare(source) : []
+  check()
+  return {baseline, changes, nodes:nodes.length, fields:fields.length, rules:rules.length}
+}

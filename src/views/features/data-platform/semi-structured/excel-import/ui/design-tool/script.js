@@ -47,6 +47,30 @@ function RenderExcelReference(attrs) {
   return props ? h(tree.controls.reference, props, () => region(attrs.region)) : null
 }
 
+function bindCaptureInput() {
+  const state = tree?.reviewState()
+  return {disabled: !state || state.fixed || state.disabled}
+}
+function bindCompareInput() {
+  const state = tree?.reviewState()
+  return {disabled: !state?.fixed || state.disabled}
+}
+function bindReleaseInput() {
+  const state = tree?.reviewState()
+  return {disabled: !state?.fixed || state.busy}
+}
+function RenderExcelInputReview() {
+  const state = tree?.reviewState()
+  if (!state) return null
+  return h('div', {class:'excel-input-status', role:state.warning ? 'alert' : 'status'}, [
+    h('strong', {}, state.title),
+    h('span', {}, state.description),
+  ])
+}
+async function captureInput() { await $page.invokeHostCommand('excel.design.captureInput') }
+async function compareInput() { await $page.invokeHostCommand('excel.design.compareInput') }
+async function releaseInput() { await $page.invokeHostCommand('excel.design.releaseInput') }
+
 function bindTreeAction() {
   return {dataViewKey:'0F93B82141CF40852021D704B0E30BF4@Base_ImportData_Config@default',disabled:tree?.locked() !== false}
 }

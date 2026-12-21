@@ -31,7 +31,7 @@
 
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |
-| [03-07-05-02-01](#03-07-05-02-01) 固定批次 | 模板上传和版式字段编辑均有入口。[template-upload-resource.ts 77](../../src/platform-adapters/api/platform/resources/semi-structured/excel-import/template-upload-resource.ts#L77)、[excel-import-editor-page.vue 352](../../src/views/features/data-platform/semi-structured/excel-import/ui/excel-import-editor-page.vue#L352) | 补齐功能 | 首次验字节不能证明执行时仍是原模板和规则 | 按批次固定输入、模板与映射版本，换版或不可读时停止执行 |
+| [03-07-05-02-01](#03-07-05-02-01) 固定批次 | 可固定所选工作簿并重读各节点的目标、映射及转换规则，支持换件、换版复核。[template-upload-resource.ts 77](../../src/platform-adapters/api/platform/resources/semi-structured/excel-import/template-upload-resource.ts#L77)、[excel-import-editor-page.vue 188](../../src/views/features/data-platform/semi-structured/excel-import/ui/excel-import-editor-page.vue#L188) | 补齐功能 | 路径不证明模板字节，分次查询不证明执行时同版 | 按批次固定输入、模板与映射版本，换版或不可读时停止执行 |
 | [03-07-05-02-02](#03-07-05-02-02) Excel 导入 | 目录可保留模板并处理方案命令。[excel-import-list-page.vue 166](../../src/views/features/data-platform/semi-structured/excel-import/ui/excel-import-list-page.vue#L166)、[excel-import-list-page.vue 221](../../src/views/features/data-platform/semi-structured/excel-import/ui/excel-import-list-page.vue#L221) | 核定合同 | 未定位正式导入到每条目标行的完整回执 | 取得正式批次、行键和失败明细后，按原输入逐条重开核落库 |
 | [03-07-05-02-03](#03-07-05-02-03) PDF 校验 | 有规则保存、上传视图和 PDF 任务初始化。[pdf-inspect-editor-page.vue 98](../../src/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-editor-page.vue#L98)、[pdf-inspect-list-page.vue 89](../../src/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-list-page.vue#L89)、[task-api.ts 121](../../src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api.ts#L121) | 补齐功能 | 原文件与任务结果可能被后续当前行替代 | 固定请求键与任务键，乱序返回后仍按原文件核问题位置和报告 |
 | [03-07-05-02-04](#03-07-05-02-04) 汇总与恢复 | PDF 有任务恢复判断，Excel 目录有模板操作。[pdf-inspect-list-page.vue 269](../../src/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-list-page.vue#L269)、[excel-import-list-page.vue 221](../../src/views/features/data-platform/semi-structured/excel-import/ui/excel-import-list-page.vue#L221) | 补齐功能 | 两专题的失败、未知和未处理分项缺统一交接证据 | 各取一个部分成功批次，核逐项恢复和下游消费，已成功项不得重复导入 |
@@ -57,6 +57,8 @@
 2026-12-21 [第 1257 批](../data-space-retirement-ledger.md#appworks-batch-directions-1257)（03-07-05-02-01、02，本地已验）。[宿主](../../src/platform-adapters/resources/semi-structured/excel-import/transform/references.ts#L72)用批量包按同次重读的原对象区分旧错误与待校验的新方向。按选出的导出规则查物理列，再核完整前后集合。[分两次修正](../../tests/runtime/page/semi-structured/excel-import/transform/references.test.ts#L66)均只提交目标键和配置。未修复规则不能提供输入，移除上游仍报实际断链。[导出](../../tests/runtime/page/semi-structured/excel-import/transform/export-reference.test.ts#L44)保持原物理字段查询。实服执行和逐行回执仍待原合同。
 
 2026-12-21 [第 1272 批](../data-space-retirement-ledger.md#appworks-pdf-task-1272)（03-07-05-02-03、04，本地已验）。[批量包](../../packages/spark-batch/src/pdf-inspect/task-identity.ts#L25)按原视图核请求和任务的一一对应，先核普通 PDF 文件集合再采信结果。若两笔初始化收到同一任务号，第二笔[仅按原请求恢复](../../src/platform-adapters/resources/semi-structured/pdf-inspect/init-resource.ts#L86)。冷开只采信本次查到的对应关系，不推断原文件。正式跨实例版本与 ZIP 成员仍待核。
+
+2026-12-22 [第 1277 批](../data-space-retirement-ledger.md#appworks-excel-input-1277)（03-07-05-02-01，本地已验）。[批量包](../../packages/spark-batch/src/excel-import/input.ts#L120)按方案、模板引用、节点、映射、规则和工作簿核变化。复核不替换原基准。重复键、越界、父级断链、缺目标或缺映射无法取得一致结论。尚缺可独立回查的正式批次与分项。
 
 ## 验收标准
 

@@ -29,6 +29,8 @@ import treeRule from './design-tool/rule.json?raw'
 import treeScript from './design-tool/script.js?raw'
 import treeStyle from './design-tool/style.css?raw'
 import * as SparkComponent from '@spark-appworks/spark-component'
+import type {ExcelImportInput} from '@spark-appworks/spark-batch'
+import {captureExcelInputScope, reviewExcelInput} from '@/platform-adapters/resources/semi-structured/excel-import/input-review'
 import {LowcodeExcelImport} from '@/platform-adapters/resources/semi-structured/excel-import/resource'
 import {resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
 import {ExcelConfigurationEdit} from '@/platform-adapters/resources/semi-structured/excel-import/configuration-edit'
@@ -62,7 +64,7 @@ const schemeTable = 'Base_Import_solution'
 const key = (table: string) => buildDataViewKey(table, 'default', scene)
 const nodesKey = key(nodesTable), fieldsKey = key(fieldsTable), rulesKey = key(rulesTable)
 const ruleFieldOptionsKey=buildDataViewKey(fieldsTable,'foreignKeyFields',scene)
-const {sparkProvide, sparkRemove} = useSparkComponent({type: 'excel-import-editor-page'})
+const {sparkProvide, sparkRemove, sparkConsume} = useSparkComponent({type: 'excel-import-editor-page'})
 const session = new NativePageRuntimeSession({
   provide: () => undefined,
   remove: () => sparkRemove(PAGE_RUNTIME),
@@ -90,7 +92,8 @@ const missing = computed(() => ready.value && !validTarget.value)
 const busy = computed(() => acting.value || loading.value)
 const unconfirmed = computed(() => {revision.value; return views.value.some(item => item.hasUnconfirmedSave)})
 const locked = computed(() => busy.value || unconfirmed.value || !!removal.value || !!fieldReference.value || targetState.value?.applyStarted === true)
-const hasPending = computed(() => {revision.value; return acting.value || !!targetChange.value || !!removal.value || !!fieldReference.value || inputs.value.size > 0 || views.value.some(item => item.hasUnconfirmedSave || item.hasEditingChanges() || item.dirtyTracking.hasPendingChanges())})
+const hasPending = computed(() => acting.value || draftPending.value)
+const draftPending = computed(() => {revision.value; return !!targetChange.value || !!removal.value || !!fieldReference.value || inputs.value.size > 0 || views.value.some(item => item.hasUnconfirmedSave || item.hasEditingChanges() || item.dirtyTracking.hasPendingChanges())})
 useSystemPageDirtySource({get isDirty() {return opening.value || hasPending.value}})
 const selectedNode = computed(() => {revision.value; return view(nodesTable)?.currentRow ?? null})
 const sortState=computed(()=>{revision.value;return {ready:sortDirectory.value?.ready===true,error:sortDirectory.value?.error??''}})
@@ -172,9 +175,55 @@ onBeforeRouteUpdate(() => !hasPending.value)
 defineExpose({hasPending,busy,unconfirmed,discardChanges:discardAll})
 function makeTreeHost(runtime:PageRuntime){
   const assertCurrent=()=>{if(!active||!session.isCurrent(runtime))throw new Error('Excel 设计运行实例已失效')}
+  const assertInputScope = captureExcelInputScope()
+  const baseline = shallowRef<ExcelImportInput>()
+  const summary = ref(''), result = ref(''), changed = ref(false)
+  const reviewState = () => ({
+    fixed: !!baseline.value, busy: busy.value,
+    disabled: locked.value || draftPending.value || !!queryError.value,
+    warning: changed.value && !draftPending.value,
+    title: draftPending.value ? '请先保存或取消修改，再核对导入输入' : result.value || summary.value || '尚未固定待导入工作簿',
+    description: (result.value && summary.value ? summary.value + '。' : '') + '仅比较本次选择的工作簿和已保存配置。模板只核引用，未上传或执行导入。',
+  })
+  async function reviewInput(compare: boolean) {
+    if (reviewState().disabled || compare !== !!baseline.value) return
+    const original = baseline.value, schemeId = importConfigId.value
+    result.value = ''
+    changed.value = false
+    await act(schemeTable, async target => {
+      const directory = catalog.value, design = dataSet.value, row = target.rows[0]
+      if (!directory || !design || !row || !validTarget.value) throw Error('当前导入方案已失效')
+      const assertRow = target.captureReadRow(row, ['rowid','templatePath'])
+      const check = () => {
+        assertCurrent()
+        assertInputScope()
+        if (design.destroyed || directory.destroyed || importConfigId.value !== schemeId || target !== view(schemeTable)
+          || draftPending.value || queryError.value || baseline.value !== original) throw Error('导入配置已变化，请重新核对')
+        assertRow()
+      }
+      check()
+      const service = SparkComponent.consumeRequiredPageService(sparkConsume, 'excel-import-editor-page')
+      if (!service.browseFiles) throw Error('当前设计器不支持选择文件')
+      const files = await service.browseFiles({title:compare ? '重选工作簿进行复核' : '选择待导入工作簿',accept:'.xls,.xlsx',multiple:false})
+      check()
+      if (!files.length) return
+      const file = files[0]?.file
+      if (!file || files.length !== 1) throw Error('请只选择一个工作簿')
+      const review = await reviewExcelInput({catalog:directory,design,schemeId,file,original,check})
+      check()
+      if (!original) {
+        baseline.value = review.baseline
+        summary.value = `已固定 ${file.name}，${review.nodes} 个节点、${review.fields} 条映射、${review.rules} 条规则`
+      } else {
+        changed.value = review.changes.length > 0
+        result.value = changed.value ? '发现变化：' + review.changes.join('、') : '上次复核一致'
+      }
+    })
+  }
   return {runtime,assertCurrent,async invoke(command:string,input:unknown){
     assertCurrent()
     if(command==='excel.design.connect')return {
+      reviewState,
       locked:()=>locked.value,selected:()=>!!selectedNode.value,
       treeInert:()=>acting.value||unconfirmed.value||!!targetChange.value||!!removal.value||!!fieldReference.value
         ||pendingPart('nodes')||pendingPart('rules'),
@@ -242,6 +291,18 @@ function makeTreeHost(runtime:PageRuntime){
         pending:pendingPart('rules'),busy:busy.value,unconfirmed:unconfirmed.value,
         switchUnconfirmed:isUnconfirmed(schemeTable),
       }),
+    }
+    if (command === 'excel.design.captureInput' || command === 'excel.design.compareInput') {
+      await reviewInput(command === 'excel.design.compareInput')
+      return undefined
+    }
+    if (command === 'excel.design.releaseInput') {
+      if (!busy.value) {
+        baseline.value = undefined
+        summary.value = result.value = ''
+        changed.value = false
+      }
+      return undefined
     }
     if(command==='excel.design.closeReferencePicker'){referencePicker.value?.close();return undefined}
     if(command==='excel.design.confirmReferencePicker'){await referencePicker.value?.confirm();return undefined}

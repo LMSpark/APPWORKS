@@ -48,6 +48,19 @@
                 ]
               },
               {
+                "id":"excel-input-review",
+                "type":"r-section",
+                "props":{"bordered":false,"gridColumns":1},
+                "children":[
+                  {"type":"r-space","props":{"wrap":true,"size":8},"children":[
+                    {"type":"r-button","props":{"label":"固定导入输入","onBeforeRender":"bindCaptureInput","onClick":"captureInput"}},
+                    {"type":"r-button","props":{"label":"复核导入输入","onBeforeRender":"bindCompareInput","onClick":"compareInput"}},
+                    {"type":"r-button","props":{"label":"解除固定","onBeforeRender":"bindReleaseInput","onClick":"releaseInput"}}
+                  ]},
+                  {"type":"RenderExcelInputReview"}
+                ]
+              },
+              {
                 "id":"excel-node-actions",
                 "type":"r-section",
                 "props":{"bordered":false,"gridColumns":1,"onBeforeRender":"bindNodeCommands"},

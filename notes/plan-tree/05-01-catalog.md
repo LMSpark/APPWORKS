@@ -98,7 +98,7 @@
 
 2026-12-13 第 221 批（05-01-01，本地验证）。[布局透传](../../packages/spark-component/src/components/containers/layout/index.ts#L76)的 14 个工厂调用分别引用属性声明，注册类型和默认属性受类型检查。清单和分片按名称、类型及布局层逐项匹配，运行类型覆盖从 90/113 增至 104/113。[布局测试](../../tests/ui/renderer/layout/renderer-layout-containers.test.ts#L301)覆盖显式零值、false、子节点和轮播切换回调。注册 type 由工厂消费，不能用它配置底层轮播样式。
 
-2026-12-13 第 220 批（05-01-01，本地验证）。[声明投影](../../packages/spark-ai/src/class-model/class-model/declaration/component-provenance.ts#L45)按正式来源识别[过滤表达式](../../src/views/features/data-platform/semi-structured/excel-import/ui/design-tool/rule.json#L108)和[AI 批量录入](../../src/views/features/data-platform/structured-config/data-dictionary/ui/entries-tool/rule.json#L32)。[标签](../../packages/spark-component/src/components/display/data-components/value/DisplayTag/DisplayTag.props.ts#L3)的属性与 TagType 同归 r-tag。[声明测试](../../packages/spark-ai/src/tests/class-model/read-dts-class-model-bundle-json.projection-and-shards.test.ts#L499)核类型、层级和目录。清单 v1 与分片 v3 按类型匹配由 88/113 增至 90/113，未登记的多余类型由 1 降至 0。
+2026-12-13 第 220 批（05-01-01，本地验证）。[声明投影](../../packages/spark-ai/src/class-model/class-model/declaration/component-provenance.ts#L45)按正式来源识别[过滤表达式](../../src/views/features/data-platform/semi-structured/excel-import/ui/design-tool/rule.json#L121)和[AI 批量录入](../../src/views/features/data-platform/structured-config/data-dictionary/ui/entries-tool/rule.json#L32)。[标签](../../packages/spark-component/src/components/display/data-components/value/DisplayTag/DisplayTag.props.ts#L3)的属性与 TagType 同归 r-tag。[声明测试](../../packages/spark-ai/src/tests/class-model/read-dts-class-model-bundle-json.projection-and-shards.test.ts#L499)核类型、层级和目录。清单 v1 与分片 v3 按类型匹配由 88/113 增至 90/113，未登记的多余类型由 1 降至 0。
 
 按类型命中后仍需逐项核属性、事件、动作和版本适用性，双应用验收待办。
 

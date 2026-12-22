@@ -38,7 +38,7 @@
 
 ## 验收标准
 
-第 914 批（03-06-07-03，蓝图维度来源消费）。未启用的绑定保存[新增映射或改选定义](../../src/platform-adapters/resources/structured-config/dimension-source/binding-editor.ts#L425)时也按正式键独立核对启用状态、编码与版本，拒绝后保留原选择。[已开页和新实例](../../tests/app/features/application/application-function-management/application-function-page-entry.dimension-and-delivery.test.ts#L207)分别验证停用、移除后零写入，明确改选同名同码另一键后按新键回读。[历史引用](../../tests/runtime/application/dimension/dimension-source-binding-editor.test.ts#L458)在仅编辑绑定说明时保持原样。此处为本地场景验证，定义停用与共享撤销分别取证。公共与私有归属、授权版本、期间及原业务事实须在消费应用执行域另核。
+第 914 批（03-06-07-03，蓝图维度来源消费）。未启用的绑定保存[新增映射或改选定义](../../src/platform-adapters/resources/structured-config/dimension-source/binding-editor.ts#L439)时也按正式键独立核对启用状态、编码与版本，拒绝后保留原选择。[已开页和新实例](../../tests/app/features/application/application-function-management/application-function-page-entry.dimension-and-delivery.test.ts#L207)分别验证停用、移除后零写入，明确改选同名同码另一键后按新键回读。[历史引用](../../tests/runtime/application/dimension/dimension-source-binding-editor.test.ts#L458)在仅编辑绑定说明时保持原样。此处为本地场景验证，定义停用与共享撤销分别取证。公共与私有归属、授权版本、期间及原业务事实须在消费应用执行域另核。
 
 供给核对见[分类、层次与维度](03-06-data-options.md#03-06-03)（[能力选配与复用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-07) · [数据能力](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-13)），接收复验见[企业资源管理与共享](02-02-app-use.md#02-02-03)（[企业启用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-05) · [共享及撤销](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-06)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p12)分别留证。
 

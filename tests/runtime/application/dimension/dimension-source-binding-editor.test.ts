@@ -589,3 +589,184 @@ it.each(['切换数据空间', '同键刷新'])('选择维度来源等待绑定�
   expect(editor.binding.dirtyTracking.pendingCreateIds.size).toBe(0)
   expect(editor.bindingId).toBeUndefined()
 })
+
+describe('来源集合与父候选交接', () => {
+  const table = 'Bil_Dimension_Source_Collection'
+  function branch() {
+    const parent = {id: 'P', binding_id: 'B1', collection_name: 'lines', parent_collection_id: '',
+      source_model_id: 'LINE', source_model_meta_name: 'ExpenseLine', parent_key_field_id: 'F-ROWID', parent_key_field_name: 'rowid',
+      child_key_field_id: 'L-EXPENSE', child_key_field_name: 'expense_id', child_pk_field_id: 'L-ROWID', child_pk_field_name: 'rowid', sort_no: 1}
+    return [parent, {...parent, id: 'C', parent_collection_id: 'P', parent_key_field_id: 'L-ROWID', collection_name: 'parts', sort_no: 2}]
+  }
+  async function initial() {
+    const f = await open({bindings: [binding()], mappings: [savedMapping]})
+    f.http.records[table] = branch()
+    return f
+  }
+
+  it.each(['collection_name', 'source_model_meta_name', 'sort_no'])('同键父候选的 %s 在第二次读取时变化，不交接旧绑定', async field => {
+    const f = await initial()
+    let reads = 0
+    f.http.beforeDefinitionRead = async name => {
+      if (name === table && ++reads === 2) f.http.records[table]![0]![field] = field === 'sort_no' ? 9 : 'changed'
+    }
+    await expect(f.editor.selectSource('data-model', 'MODEL')).rejects.toThrow('父集合候选')
+    expect(f.editor.savedBinding()).toBeUndefined()
+    expect(f.editor.bindingId).toBeUndefined()
+    f.http.records[table] = branch()
+    await f.editor.selectSource('data-model', 'MODEL')
+    expect(f.editor.savedBinding()?.id).toBe('B1')
+    expect(f.http.saves).toEqual([])
+  })
+
+  it.each(['hidden', 'masked', 'loop', 'missing', 'filtered'])('首次装载拒绝未核实的父关系 %s', async mode => {
+    const f = await initial()
+    if (mode === 'hidden') f.http.hiddenFields[table] = ['parent_collection_id']
+    if (mode === 'masked') f.http.maskedFields[table] = ['parent_collection_id']
+    if (mode === 'loop') f.http.records[table]![0]!['parent_collection_id'] = 'C'
+    if (mode === 'missing') f.http.records[table]![1]!['parent_collection_id'] = 'other'
+    if (mode === 'filtered') {
+      for (const view of [f.editor.collection, f.editor.collectionParents]) {
+        view.filterExpression = {field: 'id', operator: 'eq', value: 'P'}
+      }
+    }
+    await expect(f.editor.selectSource('data-model', 'MODEL')).rejects.toThrow(/集合|不可读/)
+    expect(f.editor.savedBinding()).toBeUndefined()
+    expect(f.http.saves).toEqual([])
+  })
+
+  it('首次读取失败清掉本次空白绑定，重新选择只留一份新草稿', async () => {
+    const f = await open()
+    f.http.beforeDefinitionRead = async name => { if (name === table) throw Error('子集合不可读') }
+    await expect(f.editor.selectSource('data-model', 'MODEL')).rejects.toThrow('子集合不可读')
+    expect(f.editor.bindingId).toBeUndefined()
+    expect(f.editor.binding.rows).toHaveLength(0)
+    delete f.http.beforeDefinitionRead
+    await f.editor.selectSource('data-model', 'MODEL')
+    expect(f.editor.binding.rows).toHaveLength(1)
+    expect(f.editor.hasDraft()).toBe(true)
+  })
+
+  it('首写前原父链变化时保留编辑，改回后只提交本行，新实例按原键重开', async () => {
+    const f = await initial()
+    await f.editor.selectSource('data-model', 'MODEL')
+    f.editor.collection.updateEditingValue('C', 'collection_name', 'receipts')
+    f.http.records[table]![1]!['parent_collection_id'] = ''
+    await expect(f.editor.save()).rejects.toThrow('来源集合')
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.editor.collection.getEditingRow('C')?.['collection_name']).toBe('receipts')
+    f.http.records[table] = branch()
+    await expect(f.editor.save()).resolves.toBe(true)
+    expect(f.http.saves).toHaveLength(1)
+    expect(f.http.saves[0]?.changed).toEqual([expect.objectContaining({id: 'C', collection_name: 'receipts'})])
+    const next = await initial()
+    next.http.records[table] = structuredClone(f.http.records[table]!)
+    await next.editor.selectSource('data-model', 'MODEL')
+    expect(next.editor.savedBinding()?.id).toBe('B1')
+    expect(next.editor.collection.getEditingRow('C')).toMatchObject({parent_collection_id: 'P', collection_name: 'receipts'})
+  })
+
+  it.each(['parent', 'candidate'])('确认后仅重读 %s 漂移，恢复后不重发', async mode => {
+    const f = await initial()
+    await f.editor.selectSource('data-model', 'MODEL')
+    edit(f, {description: 'changed'})
+    let reads = 0
+    f.http.beforeDefinitionRead = async name => {
+      if (name !== table || f.http.saves.length === 0) return
+      ++reads
+      if (mode === 'parent' && reads === 1) f.http.records[table]![1]!['parent_collection_id'] = ''
+      if (mode === 'candidate' && reads === 2) f.http.records[table]![0]!['collection_name'] = 'wrong'
+    }
+    await expect(f.editor.save()).rejects.toThrow(/已保存.*(parent_collection_id|父集合候选)/)
+    expect(f.editor.needsReadback).toBe(true)
+    expect(f.editor.savedBinding()).toBeUndefined()
+    f.http.records[table] = branch()
+    await expect(f.editor.save()).resolves.toBe(true)
+    expect(f.editor.savedBinding()?.id).toBe('B1')
+    expect(f.http.saves).toHaveLength(1)
+  })
+
+  it('启用时即使开窗时没有集合，也要拒绝迟到的新父项', async () => {
+    const f = await open({bindings: [binding({status: 0})], mappings: [savedMapping]})
+    await f.editor.selectSource('data-model', 'MODEL')
+    f.http.records[table] = branch()
+    edit(f, {status: '1'})
+    await expect(f.editor.save()).rejects.toThrow('来源集合原关系已变化')
+    expect(f.http.saves).toEqual([])
+    expect(f.editor.hasDraft()).toBe(true)
+  })
+
+  it('删除前复查同绑定下新出现的子项，不派发旧删除', async () => {
+    const f = await initial()
+    await f.editor.selectSource('data-model', 'MODEL')
+    await f.editor.removeCollection('C')
+    f.http.records[table]!.push({...branch()[1], id: 'late', parent_collection_id: 'C', sort_no: 3})
+    await expect(f.editor.save()).rejects.toThrow('来源集合原关系已变化')
+    expect(f.editor.collectionIds()).toEqual(['P'])
+    expect(f.http.saves).toEqual([])
+    f.http.records[table] = branch()
+    await expect(f.editor.save()).resolves.toBe(true)
+    expect(f.http.saves[0]?.deleted).toEqual([expect.objectContaining({id: 'C'})])
+    expect(f.editor.collectionParents.rows.map(row => row['id'])).toEqual(['P'])
+  })
+
+  it('等待原键复核时再次编辑，保留后一次输入', async () => {
+    const f = await initial()
+    await f.editor.selectSource('data-model', 'MODEL')
+    f.editor.collection.updateEditingValue('C', 'collection_name', 'charges')
+    f.http.beforeDefinitionRead = async name => {
+      if (name === table) f.editor.collection.updateEditingValue('C', 'collection_name', 'fees')
+    }
+    await expect(f.editor.save()).rejects.toThrow('待提交内容已变化')
+    expect(f.editor.collection.getEditingRow('C')?.['collection_name']).toBe('fees')
+    expect(f.http.saves).toEqual([])
+  })
+
+  it.each(['model name', 'model id', 'field id', 'field name'])('拒绝身份不唯一的正式模型或字段 %s', async kind => {
+    const f = await initial()
+    await f.editor.selectSource('data-model', 'MODEL')
+    f.editor.collection.updateEditingValue('C', 'collection_name', 'charges')
+    if (kind === 'model name') f.formal.models.unshift({...lineModel(), id: 'OTHER'})
+    if (kind === 'model id') f.formal.models.push({...lineModel(), metaName: 'Other'})
+    if (kind.startsWith('field')) {
+      const line = lineModel()
+      const duplicate = kind === 'field id' ? field('L-EXPENSE', 'another') : field('OTHER', 'expense_id')
+      f.formal.models[1] = {...line, fields: [...line.fields, {...duplicate, modelId: 'LINE'}]}
+    }
+    await expect(f.editor.save()).rejects.toThrow('不唯一')
+    expect(f.http.saves).toEqual([])
+  })
+
+  it('集合子外键不能借用其他模型的同名同键字段', async () => {
+    const f = await initial()
+    await f.editor.selectSource('data-model', 'MODEL')
+    f.editor.collection.updateEditingValue('C', 'collection_name', 'charges')
+    const line = lineModel()
+    f.formal.models[1] = {...line, fields: line.fields.map(item => item.id === 'L-EXPENSE' ? {...item, modelId: 'OTHER'} : item)}
+    await expect(f.editor.save()).rejects.toThrow('字段不属于正式模型')
+    expect(f.http.saves).toEqual([])
+  })
+
+  it('确认后绑定同键换了根模型，不能交给事件或协议', async () => {
+    const f = await initial()
+    await f.editor.selectSource('data-model', 'MODEL')
+    edit(f, {description: 'changed'})
+    f.http.beforeSave = async () => {f.http.records['Bil_Dimension_Source_Binding']![0]!['source_model_id'] = 'OTHER'}
+    await expect(f.editor.save()).rejects.toThrow(/已保存.*source_model_id/)
+    expect(f.editor.savedBinding()).toBeUndefined()
+    expect(f.editor.needsReadback).toBe(true)
+    f.http.records['Bil_Dimension_Source_Binding']![0]!['source_model_id'] = 'MODEL'
+    await expect(f.editor.save()).resolves.toBe(true)
+    expect(f.http.saves).toHaveLength(1)
+  })
+
+  it('同键父候选被独立刷新后，须重新选用完整的绑定结果', async () => {
+    const f = await initial()
+    await f.editor.selectSource('data-model', 'MODEL')
+    await f.editor.collectionParents.refresh()
+    expect(f.editor.savedBinding()).toBeUndefined()
+    edit(f, {description: 'changed'})
+    await expect(f.editor.save()).rejects.toThrow('来源集合')
+    expect(f.http.saves).toHaveLength(0)
+  })
+})

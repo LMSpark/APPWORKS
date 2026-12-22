@@ -6,6 +6,8 @@
  */
 import {RequestState, type DataView} from '@spark-appworks/spark-data'
 
+import {inspectDimensionHierarchy} from './dimension-hierarchy'
+
 /** 本次只读展示。查询或选择变化后重新读取，不缓存业务行。 */
 type DictionaryReading = Readonly<{
   /** 原查询可确认的类型编码。 */
@@ -31,34 +33,12 @@ function coversType(items: DataView, typeCode: string): boolean {
     && input['ParamName'] === 'dictTypeCode' && items.queryContext['dictTypeCode'] === typeCode
 }
 
-/** 先走当前行，再检查其余分支。已走完的后缀不再展开，深链无需递归。 */
 function inspectLinks(parents: ReadonlyMap<string, string | null>, selected: string | undefined): DictionaryReading {
-  const checked = new Set<string>()
-  let path: string[] | undefined
-  function visit(start: string): string | undefined {
-    const branch = new Set<string>()
-    let code: string | null = start
-    while (code !== null && !checked.has(code)) {
-      if (branch.has(code)) return `字典项「${code}」的父项引用形成循环`
-      const parent = parents.get(code)
-      if (parent === undefined) return `在当前字典的可读范围内无法定位父项「${code}」`
-      branch.add(code)
-      code = parent
-    }
-    for (const key of branch) checked.add(key)
-    if (selected === start) path = [...branch].reverse()
-    return undefined
-  }
-  if (selected) {
-    const notice = visit(selected)
-    if (notice) return {notice}
-  }
-  for (const code of parents.keys()) {
-    if (checked.has(code)) continue
-    const notice = visit(code)
-    if (notice) return path ? {path, notice} : {notice}
-  }
-  return path ? {path} : {}
+  const {path, issue} = inspectDimensionHierarchy(parents, selected)
+  const result = path ? {path} : {}
+  if (!issue) return result
+  const notice = issue.kind === 'cycle' ? `字典项「${issue.key}」的父项引用形成循环` : `在当前字典的可读范围内无法定位父项「${issue.key}」`
+  return {...result, notice}
 }
 
 /** 原生主键确认行身份。只在本次类型内以精确编码解析父项，不把缺列解释成顶层。 */

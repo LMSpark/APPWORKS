@@ -14,6 +14,10 @@
 
 [verifyDimensionReferences](src/dimension-reference.ts) 由[来源绑定编辑器](../../src/platform-adapters/resources/structured-config/dimension-source/binding-editor.ts)调用。选用目标或启用绑定时，先固定原候选结果，等模型及台账检查完成，再以原正式键在同表的独立视图核对编码、状态、版本和有效期。期间变化时保留草稿，使用“刷新目标维度”重读候选，核对后显式保存。相同编码不能替换原键。原提交待核时只查原次。
 
+[DimensionSourceCollections](src/dimension-collection.ts) 供[蓝图来源绑定编辑器](../../src/platform-adapters/resources/structured-config/dimension-source/binding-editor.ts)使用。打开和确认后回读都将同一绑定的 byBinding 和 parentsByBinding 交给 capture，按原键核对归属、名称、模型名及顺序号。两个视图任一被刷新，旧结果即失效。字段缺失或被遮蔽不表示没有父项。
+
+validate 只判断本次可编辑集合的归属、同级名称和父链，主外键是否对应正式模型由宿主按目标节点核实。checkRows 用于同一表的独立查询，宿主再将其与打开时的原集合比较。集合与字典项共用父链遍历，集合按父集合键、字典项按同类型父码分别判断。包不请求服务、不决定权限，也不重发写入。
+
 [readDimensionDictionary](src/dimension-dictionary.ts) 供[维度中心](../../src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-design-page.vue)的“已有映射（只读）”使用。传入同一 DataSet 的类型目录和 byType 明细视图。选择类型后检查各分支，选中明细显示从上到下的原始编码。类型切换、查询或当前行变化后重新计算。父码只在当前类型内精确匹配。显式空串或 null 表示未填写，缺字段、遮蔽、含首尾空白或非文本值不作顶层处理。
 
 遇到循环，优先说明所选项的问题。其他分支有循环时，仍可查看能完整定位的路径。当前可读结果中无法定位父项，只能说明本次未能配对。函数不发请求，不改变选择，不生成可写的维度关系。

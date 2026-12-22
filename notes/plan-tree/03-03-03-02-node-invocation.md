@@ -100,11 +100,11 @@
 
 2026-12-13 第六十八批（1 批）原生工作 Plan 读取和装配期间保持原应用导航根，交给页面前复核原蓝图及个人授权。换根停止后续读取，撤权释放已装配实例，不回退其他来源。[换根](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L1393)后未取模型元数据，[交付前撤权](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L1403)确认对应场景已销毁且工作文件仅读一次。
 
-2026-12-13 第六十七批（1 批）核配置页交付。菜单根应用、可用节点唯一性、正式主场景、工具、路径和三文件版本须同时相符。同路径错场景、跨应用菜单和重键均不得通过。[配置页交付用例](../../tests/app/features/application/application-function-management/application-function-page-entry.dimension-and-delivery.test.ts#L431)另核场景缺失、三文件版本缺项和正常交付。
+2026-12-13 第六十七批（1 批）核配置页交付。菜单根应用、可用节点唯一性、正式主场景、工具、路径和三文件版本须同时相符。同路径错场景、跨应用菜单和重键均不得通过。[配置页交付用例](../../tests/app/features/application/application-function-management/application-function-page-entry.dimension-and-delivery.test.ts#L456)另核场景缺失、三文件版本缺项和正常交付。
 
 2026-12-13 第六十六批（1 批）核保存后子树读取。项目、节点和父级字段须可读，原查询失效、节点重键时拒绝核验。仅向核验方交付可读的必要字段。[保存后读取](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L535)核三项身份不可读、查询替换和字段投影。[重键反例](../../tests/app/features/application/application-function-management/blueprint-node-verify.test.ts#L121)双向换序均拒绝。
 
-2026-12-13 第六十五批（1 批）核已保存子树的 Vue 交付。按应用资源路径匹配，保留调用参数和片段，公共入口不得冒充应用交付，原入口仍核精确身份。[路径匹配](../../tests/app/features/application/application-function-management/blueprint-node-verify.test.ts#L102)验证同路径重复登记和参数保留。[子树核验](../../tests/app/features/application/application-function-management/application-function-page-entry.dimension-and-delivery.test.ts#L411)区分应用页、原机构目录、公共登录和缺失页面。
+2026-12-13 第六十五批（1 批）核已保存子树的 Vue 交付。按应用资源路径匹配，保留调用参数和片段，公共入口不得冒充应用交付，原入口仍核精确身份。[路径匹配](../../tests/app/features/application/application-function-management/blueprint-node-verify.test.ts#L102)验证同路径重复登记和参数保留。[子树核验](../../tests/app/features/application/application-function-management/application-function-page-entry.dimension-and-delivery.test.ts#L436)区分应用页、原机构目录、公共登录和缺失页面。
 
 2026-12-13 第六十四批（1 批）核蓝图桌面和移动导航的页面作用域。正式模型和批量新增须拒绝跨域登记页面，保留原编辑，独立修改另一地址不重验历史值。[批量新增](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L188)改前接纳移动端登录页，改后整批零暂存。[模型提交](../../tests/runtime/data-space/blueprint-navigation-model-rules.test.ts#L105)核命名视图、DataSet Plan 拒绝越域以及合法移动地址保存重开。
 

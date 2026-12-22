@@ -4,6 +4,7 @@
  * 边界：要求原查询完整、子项归属一致，有活动台账结果时需核对实际生效版本。
  * AI用途：检查绑定保存时同时核对主行、映射、集合及其父项视图。
  */
+import {DimensionSourceCollections} from '@spark-appworks/spark-reference-data'
 import type {DataView} from '@spark-appworks/spark-data'
 import {assertSourceRow, captureSourceReadScope, captureSourceRow, readCompleteSourceView, type ExpectedSourceRow} from './source-readback'
 import {liveIds, type FieldKind, type Id} from './view-support'
@@ -12,6 +13,8 @@ import {liveIds, type FieldKind, type Id} from './view-support'
 type ReadbackInput = Readonly<{
   /** 核对来源配置是否已进入对应台账。 */
   checkLedger: ((id: string, assertCurrent: () => void) => Promise<boolean>) | undefined
+  /** 提交前参与校验的原绑定身份、版本和生效范围，回读时仍须一致。 */
+  headerFields: readonly string[]
   /** 把目标记录与正式来源关联的绑定声明。 */
   binding: DataView;
     /** 定位原始绑定关系的标识。 */
@@ -41,10 +44,10 @@ function inspectChildren(view: DataView, expected: readonly ExpectedSourceRow[],
 }
 
 /** 只保留原提交证明，回读过程中必须核对同一目标、字段与子项。 */
-export function captureDimensionBindingReadback({binding, bindingId, mapping, collection, collectionParents, checkLedger}: ReadbackInput) {
-  const header = captureSourceRow(binding, bindingId), mappings = liveIds(mapping).map(id => captureSourceRow(mapping, id))
-  const collections = liveIds(collection).map(id => captureSourceRow(collection, id))
-  const parents = collections.map(row => ({id: row.id, fields: []}))
+export function captureDimensionBindingReadback({binding, bindingId, headerFields, mapping, collection, collectionParents, checkLedger}: ReadbackInput) {
+  const header = captureSourceRow(binding, bindingId, headerFields)
+  const mappings = liveIds(mapping).map(id => captureSourceRow(mapping, id))
+  const collections = liveIds(collection).map(id => captureSourceRow(collection, id, DimensionSourceCollections.fields))
   const reads = [binding, mapping, collection, collectionParents].map(view => ({view, assertScope: captureSourceReadScope(view)}))
   return async (assertCurrent: () => void): Promise<void> => {
     const proofs: Array<() => void> = []
@@ -61,6 +64,6 @@ export function captureDimensionBindingReadback({binding, bindingId, mapping, co
     assertSourceRow({view: binding, row, expected: header, kinds: KINDS})
     inspectChildren(mapping, mappings, bindingId)
     inspectChildren(collection, collections, bindingId)
-    inspectChildren(collectionParents, parents, bindingId)
+    // 编辑器接收绑定前按本次明细逐键核对父候选的显示字段和顺序。
   }
 }

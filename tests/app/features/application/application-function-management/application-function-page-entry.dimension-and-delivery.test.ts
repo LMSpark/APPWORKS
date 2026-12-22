@@ -257,6 +257,31 @@ describe('application function page dimension source design', () => {
     })])
   })
 
+  it('来源集合读取失败时不提前开放事件和提交协议，重选后才接收绑定', async () => {
+    const f = await dimension()
+    f.http.records['Bil_Dimension_Source_Binding'] = [{id: 'B', source_application_id: TARGET, source_node_id: 'NODE-2',
+      source_kind: 'data-model', binding_code: 'expense', source_model_id: 'MODEL', source_model_meta_name: 'Expense',
+      source_contract_id: '', event_code: 'expense', binding_version: 1, payload_version: 1, status: 0, projection_role: 'business-result'}]
+    const {page} = await bound()
+    const source = page.dimensionSource
+    await source.openEditor()
+    let reads = 0
+    f.http.beforeDefinitionRead = async name => {
+      if (name === 'Bil_Dimension_Source_Collection' && ++reads === 2) throw Error('无法读取父集合')
+    }
+    await source.selectModel({rowid: 'MODEL'})
+    expect(source.dialogError.value).toContain('无法读取父集合')
+    expect(source.bindingId.value).toBeUndefined()
+    expect(source.eventEntryReason.value).toContain('先保存并回读')
+    expect(source.commitEntryReason.value).toContain('先保存并回读')
+    await source.selectModel({rowid: 'MODEL'})
+    expect(source.dialogError.value).toBe('')
+    expect(source.bindingId.value).toBe('B')
+    expect(source.eventEntryReason.value).toBe('')
+    expect(source.commitEntryReason.value).toBe('')
+    expect(f.http.saves).toHaveLength(0)
+  })
+
   it('selects a registered platform event contract and forces its event code', async () => {
     await dimension()
     fixtureState.catalogModels = []

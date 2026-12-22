@@ -445,11 +445,18 @@ it('checks output against fresh report, version and model reads without producin
   const f = await open()
   await seed(f)
   f.http.records['Base_DataSet'] = [{rowid:'D1',Name:'采购单'}]
+  f.http.records['Base_AppSystemList'] = [{rowid:'APP',AppDesc:'本次应用'}]
   const original = infoRow(f)
   const review = () => rowAction(f,'核对出件来源',original)
   await review()
   expect(f.wrapper.text()).toContain('启用版本 V1，模型 采购单（D1）')
   expect(f.wrapper.text()).toContain('未执行出件')
+  expect(f.wrapper.text()).toContain('所属应用系统 本次应用（APP）')
+  f.http.records['Base_AppSystemList'] = [{rowid:'other',AppDesc:'本次应用'}]
+  await review()
+  expect(f.wrapper.text()).toContain('未读到唯一')
+  expect(f.wrapper.text()).not.toContain('模型 采购单（D1）')
+  f.http.records['Base_AppSystemList'] = [{rowid:'APP',AppDesc:'本次应用'}]
   f.http.records['Base_DataSet'] = []
   await review()
   expect(f.wrapper.text()).toContain('未读到唯一')

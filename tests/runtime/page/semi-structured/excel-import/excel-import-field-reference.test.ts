@@ -261,14 +261,18 @@ it('does not edit a cancelled reference after its original exact route query ret
 })
 async function dictionary(){
  const http=new ApiBackend(),scene='69B79AB779DF4C12A5595DACDF3283F1'
- http.records['_Base_DictType']=[{rowid:'D1',TypeName:'状态',functiondesc:'状态选项',val:'状态码',txt:'状态名',secondValue:'扩展一',thirdValue:'',fourthvalue:'',fiveValue:''},{rowid:'D2',TypeName:'其他',val:'状态码',txt:'状态名'}]
- const models=buildFormalModels({_Base_DictType:['rowid','TypeName','functiondesc','val','txt','secondValue','thirdValue','fourthvalue','fiveValue'],_Base_DictData:['rowid','typeid','txt','val','ordIdx']}, name => name === '_Base_DictType' ? '69B79AB779DF4C12A5595DACDF3283F1p000' : 'FBC266CB81A3E3D1D6D67F9B9D7FFF04')
+ http.records['_Base_DictType']=[{rowid:'D1',AppId:'A1',TypeName:'状态',functiondesc:'状态选项',val:'状态码',txt:'状态名',secondValue:'扩展一',thirdValue:'',fourthvalue:'',fiveValue:''},{rowid:'D2',AppId:'A2',TypeName:'其他',val:'状态码',txt:'状态名'}]
+ const models=buildFormalModels({_Base_DictType:['rowid','AppId','TypeName','functiondesc','val','txt','secondValue','thirdValue','fourthvalue','fiveValue'],_Base_DictData:['rowid','typeid','txt','val','ordIdx']}, name => name === '_Base_DictType' ? '69B79AB779DF4C12A5595DACDF3283F1p000' : 'FBC266CB81A3E3D1D6D67F9B9D7FFF04')
  const api=new DataSpaceRuntimeApi({http,readScope:()=>({token:'scope',headers:{'X-AppId':'APP'}})})
  const assembly=new LowcodeDataSpaceAssembler(api,http).assemble({config:new ScenarioViewConfig(scene,dictionaryText),space:{dataSpaceId:scene,name:'字典'},models,relations:[]})
  expect(assembly.diagnostics).toEqual([])
  const ds=assembly.dataSet,view=ds.getView('_Base_DictType','excelReferences')!;clean.push(()=>ds.destroy())
+ expect(view.queryConfig.fields).not.toContain('AppId')
+ const fields=new ExcelDictionaryReferenceFields(ds,'excelReferences');clean.push(()=>fields.dispose())
+ expect(view.queryConfig.fields).toContain('AppId')
+ expect(ds.getView('_Base_DictType','excelStoredReference')!.queryConfig.fields).not.toContain('AppId')
  await view.refresh();view.setCurrentRow(view.rows[0]!);view.setSelectedRows([view.rows[0]!])
- const fields=new ExcelDictionaryReferenceFields(ds,'excelReferences');clean.push(()=>fields.dispose());fields.refresh()
+ fields.refresh()
  const pick=(catalog:typeof fields.text,name:string)=>catalog.view.setSelectedRows([catalog.view.rows.find(row=>row['value']===name)!])
  return {ds,view,fields,pick,http}
 }

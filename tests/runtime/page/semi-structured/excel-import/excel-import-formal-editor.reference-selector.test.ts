@@ -214,7 +214,7 @@ describe('formal Excel design editor', () => {
     const f=await stageDictionary()
     const definitions=state.http.records['_Base_DictType']!
     const original={...definitions[0]}
-    for(const replacement of [{...original,rowid:'D2'},{...original,txt:'改名'}]){
+    for(const replacement of [{...original,rowid:'D2'},{...original,txt:'改名'},{...original,AppId:'A2'}]){
       definitions[0]=replacement
       await f.click('保存字段')
       expect(state.http.saves).toEqual([])

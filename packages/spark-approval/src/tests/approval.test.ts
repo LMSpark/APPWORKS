@@ -57,7 +57,18 @@ it('checks the exact handover on a complete graph and rejects inferred, ambiguou
   const b = {...row,stepId:'B',nodeType:'STEP',nodeId:'step:B'}
   const edge = {from:'step:A',to:'step:B',type:'FLOW'}
   const graph = {currentNodeId:'step:B',nodes:[b,a],edges:[edge],relationsComplete:true,issues:[]}
-  expect(readStepHandover(graph,row)).toEqual({step:'B',previous:'A'})
+  expect(readStepHandover(graph,row)).toEqual({step:'B',previous:'A',relation:'普通转交'})
+  const c = {...a,stepId:'C',rowid:'C',nodeId:'step:C',ReceiveUserId:'another'}
+  const merge = {...edge,from:'step:C',type:'MERGE'}
+  const rollback = {...edge,type:'ROLLBACK'}
+  const reference = {from:'step:B',to:'step:C',type:'ROLLBACK_TARGET'}
+  const joined = {...graph,nodes:[b,c,a],edges:[merge,edge]}
+  expect(readStepHandover(joined,row)).toEqual({step:'B',previous:'A',relation:'汇合，共 2 个来源步骤'})
+  expect(readStepHandover({...joined,edges:[reference,rollback]},row).relation).toBe('退回，目标步骤 C')
+  expect(() => readStepHandover({...joined,nodes:[b,{...c,ReceiveNodeModelId:'foreign'},a]},row)).toThrow('汇合')
+  for (const edges of [[merge], [edge,merge,merge], [edge,reference], [reference,rollback,merge], [rollback,reference,reference]]) {
+    expect(() => readStepHandover({...joined,edges},row)).toThrow()
+  }
   expect(() => readStepHandover(graph,{...row,LastStepID:''})).toThrow('正式键')
   for (const diff of [{nodes:[a,b,b]},{nodes:[a,{...b,WFOBJID:'other'}]},{nodes:[a,{...b,ReceiveUserId:'X'}]},
     {nodes:[{...a,ReceiveNodeModelId:'X'},b]},{currentNodeId:'step:A'},{relationsComplete:false},{issues:[{}]},

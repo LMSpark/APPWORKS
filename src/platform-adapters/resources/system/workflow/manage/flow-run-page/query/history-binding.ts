@@ -1,6 +1,6 @@
 /**
  * @module app:workflow/flow-run-page/query/history-binding
- * 职责：用原步骤视图和当前登录人核对本人一次普通交接。
+ * 职责：用原步骤视图和当前登录人核对本人参与的转交、汇合或退回。
  * 边界：发送人与接收人分别查询。所有身份只收窄查询，不授予办理权，不代替决定。
  * AI用途：在办理历史中按正式键查证交接。
  */
@@ -60,7 +60,7 @@ export function createHistoryBinding({view,client,user,guard}: HistoryInput): Bi
       const graph = await client.fetchStepHistory(id)
       check()
       const evidence = readStepHandover(graph,row)
-      return [{id:evidence.step,previous:evidence.previous,direction}]
+      return [{id:evidence.step,previous:evidence.previous,direction,relation:evidence.relation}]
     },
   }
 }
@@ -73,7 +73,7 @@ export async function queryStepHandover(ds: DataSet, wfid: string, stepId: strin
   const result = await view.requestRefresh({defer:false})
   if (result.refreshStatus !== 'read') throw view.loadingError ?? result.error ?? Error('本次步骤查证未完成')
   const rows = view.readSnapshot().rows, row = rows[0]
-  if (rows.length !== 1 || row?.['id'] !== stepId || typeof row['previous'] !== 'string' || typeof row['direction'] !== 'string'
+  if (rows.length !== 1 || row?.['id'] !== stepId || typeof row['previous'] !== 'string' || typeof row['direction'] !== 'string' || typeof row['relation'] !== 'string' || !row['relation']
     || view.queryContext['wfid'] !== wfid || view.queryContext['stepId'] !== stepId) throw Error('步骤查证与本次选择不符')
-  return `${row['direction']}，步骤 ${row['previous']} → ${stepId}。仅核对交接关系，未确认审批决定。`
+  return `${row['direction']}，步骤 ${row['previous']} → ${stepId}。${row['relation']}。仅核对交接关系，未确认审批决定。`
 }

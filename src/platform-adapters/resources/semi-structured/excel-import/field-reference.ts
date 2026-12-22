@@ -4,7 +4,7 @@
  * 边界：视图确认仅精确核对物理路径路由；不保存、不持有业务草稿，派生字段只作选项。
  * AI用途：引用弹窗确认与清空复用原DataView检查点，不将选择器主键保存为物理字段名。
  */
-import {rememberPhysicalSource} from './mapping-references'
+import {rememberMappingSource} from './mapping-references'
 import {DataViewOptionCatalog,RequestState,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
 import { DictionaryConsumer, PhysicalSource } from '@spark-appworks/spark-reference-data'
 import {definitionTargetDraftSignature} from '@/platform-adapters/data-space/model-source/data-space-definition-save'
@@ -31,6 +31,8 @@ function text(source:Source,field:string,optional=false):string{
 }
 /** 按已读取字典定义派生两份独立选项视图；不伪造正式字段模型或保存定义。 */
 export class ExcelDictionaryReferenceFields{
+ /** 字段选项只在本次读取的所属应用内有效。 */
+ #applicationId:string|undefined
  #definitionId:unknown
  readonly #release:()=>void
  /** 文本字段标准选择器。 */
@@ -43,6 +45,7 @@ export class ExcelDictionaryReferenceFields{
   if(!dictionaryDefinitionViews.has(definitionViewId))throw new Error('字典字段必须明确指定引用定义视图')
   const definition=dataSet.getView('_Base_DictType',definitionViewId)
   if(!definition)throw new Error('字典引用定义视图缺失')
+  DictionaryConsumer.includeApplicationId(definition)
   this.text=new DataViewOptionCatalog(dataSet);this.value=new DataViewOptionCatalog(dataSet)
   const names=['rowsChanged','requestStateChanged','currentRowChanged','selectedRowsChanged','cleared'] as const
   const refresh=()=>{try{this.refresh()}catch{/* 查询或选择失效时refresh已经清空目录。 */}}
@@ -53,14 +56,15 @@ export class ExcelDictionaryReferenceFields{
  refresh():void{
   this.text.view.clearSelectedRows();this.value.view.clearSelectedRows()
   this.#definitionId=undefined
-  try{const definition=selected(this.dataSet,'_Base_DictType',this.definitionViewId),options=DictionaryConsumer.fieldOptions(definition.view,definition.row);this.#definitionId=text(definition,'rowid');this.text.replace(options);this.value.replace(options)}
+  this.#applicationId=undefined
+  try{const definition=selected(this.dataSet,'_Base_DictType',this.definitionViewId),options=DictionaryConsumer.fieldOptions(definition.view,definition.row);this.#applicationId=DictionaryConsumer.applicationId(definition.view,definition.row);this.#definitionId=text(definition,'rowid');this.text.replace(options);this.value.replace(options)}
   catch(cause){this.text.replace([]);this.value.replace([]);throw cause}
  }
  /** @param source 原定义来源；确认时核对可读标题和所选字段，不相信旧目录内容。 */
  selection(source:DataSet,definitionViewId:'excelReferences'|'excelStoredReference'):Readonly<{textField:string;textFieldDesc:string;valueField:string;valueFieldDesc:string}>{
   if(source!==this.dataSet||definitionViewId!==this.definitionViewId)throw new Error('字典字段选项实例已失效')
   const definition=selected(source,'_Base_DictType',this.definitionViewId),options=DictionaryConsumer.fieldOptions(definition.view,definition.row)
-  if(text(definition,'rowid')!==this.#definitionId)throw new Error('字典字段选项的原定义已切换')
+  if(text(definition,'rowid')!==this.#definitionId||DictionaryConsumer.applicationId(definition.view,definition.row)!==this.#applicationId)throw new Error('字典字段选项的原定义已切换')
   const pick=(catalog:DataViewOptionCatalog)=>{const values=catalog.view.getSelectedValues(),option=options.find(candidate=>candidate.value===values[0]),displayed=catalog.view.rows.find(row=>row['value']===values[0]);if(values.length!==1||!option||displayed?.['label']!==option.label)throw new Error('请选择当前可读字典字段');return option}
   const textField=pick(this.text),valueField=pick(this.value)
   return {textField:textField.value,textFieldDesc:textField.label,valueField:valueField.value,valueFieldDesc:valueField.label}
@@ -121,7 +125,7 @@ export class ExcelFieldReference{
   const node=this.#nodes.currentRow,row=this.#fields.currentRow
   if(this.input.dataSet.destroyed||this.input.dataSet.scenarioId!=='0F93B82141CF40852021D704B0E30BF4'||this.#fields.dataTable?.modelBinding?.modelName!=='Base_ImportData_Field'||row!==this.#row||this.#fields.getPkKey(row)!==this.input.fieldId||!node||this.#nodes.getPkKey(node)!==this.input.nodeId||this.#nodes.queryContext['importConfigId']!==this.#scheme||this.#nodes.fieldAccess(node,'schemeid').read!=='visible'||node['schemeid']!==this.#scheme||this.#fields.fieldAccess(row,'configid').read!=='visible'||row['configid']!==this.input.nodeId||this.#fields.hasUnconfirmedSave||this.#fields.mutating)throw new Error('原引用映射上下文已失效')
  }
- private apply(values:Readonly<Record<string,string|number>>,check:()=>void,keys?:Parameters<typeof rememberPhysicalSource>[1]):void{
+ private apply(values:Readonly<Record<string,string|number>>,check:()=>void,keys?:Parameters<typeof rememberMappingSource>[1]):void{
   this.current()
   const fields=Object.keys(values)
   if(fields.some(field=>{const access=this.#fields.fieldAccess(this.#row,field);return access.read!=='visible'||access.write!=='allowed'}))throw new Error('当前映射不允许成组修改引用字段')
@@ -129,7 +133,7 @@ export class ExcelFieldReference{
   try{for(const [field,value] of Object.entries(values)){this.current();check();this.#fields.updateEditingValue(this.input.fieldId,field,value)}this.current();check()}
   catch(cause){checkpoint.restore();throw cause}
   finally{checkpoint.release()}
-  rememberPhysicalSource(this.#row,keys)
+  rememberMappingSource(this.#row,keys)
  }
  private storedReference():ExcelStoredReference|undefined{
   this.current();const row=this.#fields.getEditingRow(this.input.fieldId)
@@ -196,7 +200,8 @@ export class ExcelFieldReference{
    const definitionView=input.scope==='stored'?'excelStoredReference':'excelReferences',definition=selected(input.source,'_Base_DictType',definitionView),id=text(definition,'rowid'),fields=input.dictionaryFields.selection(input.source,definitionView)
    if(definition.view.currentRow!==definition.row)throw new Error('字典来源已切换')
    if(input.scope==='stored'){const saved=this.assertStored(input,'Dict');if(id!==saved.refDataid)throw new Error('已存字典对象已变化');if(fields.textField===saved.textField&&fields.valueField===saved.valueField){input.check();return}}
-   this.apply({isDict:1,refDataid:id,refTable:'_Base_DictData',refTableDesc:text(definition,'TypeName'),filterField:'typeid',filterValue:id,...fields},input.check);return
+   this.apply({isDict:1,refDataid:id,refTable:'_Base_DictData',refTableDesc:text(definition,'TypeName'),filterField:'typeid',filterValue:id,...fields},input.check,
+    {kind:'Dict',source:input.source,id,applicationId:DictionaryConsumer.applicationId(definition.view,definition.row)});return
   }
   if(input.source.scenarioId!==sourceScene)throw new Error('物理引用来源空间身份不匹配')
   if(input.scope==='stored'){await this.selectStoredPhysical(input);return}

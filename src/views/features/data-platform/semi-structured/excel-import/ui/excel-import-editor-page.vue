@@ -184,9 +184,9 @@ function makeTreeHost(runtime:PageRuntime){
     disabled: locked.value || draftPending.value || !!queryError.value,
     warning: changed.value && !draftPending.value && (!previewTarget.value || previewTarget.value === selectedNode.value),
     title: draftPending.value ? '请先保存或取消修改，再核对导入输入' : ((!previewTarget.value || previewTarget.value === selectedNode.value) && result.value) || summary.value || '尚未固定待导入工作簿',
-    description: (result.value && summary.value ? summary.value + '。' : '') + '固定和复核仅在本地比较工作簿。仅预检会上传工作簿解析版式，不执行导入。',
+    description: (result.value && summary.value ? summary.value + '。' : '') + '固定和复核仅在本地比较工作簿。预检和试算会上传工作簿。试算另发送解析明细与规则，不含引用替换、父键注入和过滤，不执行导入。',
   })
-  async function reviewInput(compare: boolean, preview = false) {
+  async function reviewInput(compare: boolean, preview = false, trial = false) {
     if (reviewState().disabled || compare !== !!baseline.value) return
     const selected = selectedNode.value, node = selected?.['rowid']
     if (preview && (!layoutEnabled.value || typeof node !== 'string' || !node)) return
@@ -208,12 +208,12 @@ function makeTreeHost(runtime:PageRuntime){
       check()
       const service = SparkComponent.consumeRequiredPageService(sparkConsume, 'excel-import-editor-page')
       if (!service.browseFiles) throw Error('当前设计器不支持选择文件')
-      const files = await service.browseFiles({title:preview ? '上传工作簿并预检当前节点版式' : compare ? '重选工作簿进行复核' : '选择待导入工作簿',accept:'.xls,.xlsx',multiple:false})
+      const files = await service.browseFiles({title:trial ? '上传工作簿并发送当前节点的解析明细与规则试算' : preview ? '上传工作簿并预检当前节点版式' : compare ? '重选工作簿进行复核' : '选择待导入工作簿',accept:'.xls,.xlsx',multiple:false})
       check()
       if (!files.length) return
       const file = files[0]?.file
       if (!file || files.length !== 1) throw Error('请只选择一个工作簿')
-      const review = await reviewExcelInput({catalog:directory,design,schemeId,file,original,check,...(preview && typeof node === 'string' ? {previewNode:node} : {})})
+      const review = await reviewExcelInput({catalog:directory,design,schemeId,file,original,check,...(preview && typeof node === 'string' ? {previewNode:node,trial} : {})})
       check()
       if (!original) {
         baseline.value = review.baseline
@@ -303,8 +303,8 @@ function makeTreeHost(runtime:PageRuntime){
       await reviewInput(command === 'excel.design.compareInput')
       return undefined
     }
-    if (command === 'excel.design.previewInput') {
-      await reviewInput(true, true)
+    if (command === 'excel.design.previewInput' || command === 'excel.design.trialInput') {
+      await reviewInput(true, true, command === 'excel.design.trialInput')
       return undefined
     }
     if (command === 'excel.design.releaseInput') {

@@ -40,12 +40,23 @@ type PhysicalKeys = Readonly<{
   valueId: string
 }>
 
-const physical = new WeakMap<DataRow, PhysicalKeys>()
+/** 字典选择时捕获的原定义及所属应用，仅在当前编辑行上核验，不写入映射。 */
+type DictionaryKeys = Readonly<{
+  /** 明确区分字典定义与物理表、视图。 */
+  kind: 'Dict'
+  /** 本页已装配的字典空间。 */
+  source: DataSet
+  /** 选中定义的正式键。 */
+  id: string
+  /** 选择时读取的所属应用。 */
+  applicationId: string
+}>
+const origins = new WeakMap<DataRow, PhysicalKeys | DictionaryKeys>()
 
-/** 成组暂存成功后保留点选依据。清空或改选字典时解除。 */
-export function rememberPhysicalSource(row: DataRow, keys?: PhysicalKeys): void {
-  if (keys) physical.set(row, keys)
-  else physical.delete(row)
+/** 成组暂存成功后保留本次来源依据，改选覆盖，清空解除。 */
+export function rememberMappingSource(row: DataRow, keys?: PhysicalKeys | DictionaryKeys): void {
+  if (keys) origins.set(row, keys)
+  else origins.delete(row)
 }
 
 /** 从本次捕获取映射值，不读取或修改选择器当前行。 */
@@ -53,12 +64,12 @@ async function verifyPhysical(change: DataTableQueryReferenceChange, dataSet: Da
   const values = change.values
   const page = getPage?.(), view = dataSet.getView('Base_ImportData_Field')
   const matches = view?.rows.filter(candidate => change.matchesKey(view.getPkKey(candidate)))
-  const row = matches?.[0], keys = row && physical.get(row)
-  if (!view || !row || !keys || matches.length !== 1) throw Error('物理来源选择已失效，请重新选择')
+  const row = matches?.[0], keys = row && origins.get(row)
+  if (!view || !row || !keys || keys.kind === 'Dict' || matches.length !== 1) throw Error('物理来源选择已失效，请重新选择')
   const {source, kind, databaseId, objectId, textId, valueId, origin} = keys
   const check = () => {
     if (dataSet.destroyed || view.destroyed || source.destroyed || !source.scenarioId
-      || keys.resolveSource(source.scenarioId) !== source || physical.get(row) !== keys
+      || keys.resolveSource(source.scenarioId) !== source || origins.get(row) !== keys
       || getPage && (!page || page.destroyed || getPage() !== page || page.getDataSet(dataSet.scenarioId ?? '') !== dataSet
         || page.getDataSet(source.scenarioId) !== source)) throw Error('物理来源或设计实例已变化')
   }
@@ -87,13 +98,23 @@ export function excelMappingRule(dataSet:DataSet,getPage?:()=>PageRuntime):DataT
         if((values['isDict']!==0 && values['isDict']!=='0') || values['refTable']==='_Base_DictData')throw Error('引用类型与来源不一致')
         await verifyPhysical(change,dataSet,getPage)
       }
-      const selections=changes.flatMap(({values})=>{
+      const guards: Array<(source:DataSet) => void> = []
+      const selections=changes.flatMap(change=>{
+        const values = change.values
         if(values['isDict']!==1 && values['isDict']!=='1')return []
         const id=text(values['refDataid'])
         if(values['refTable']!=='_Base_DictData'||values['filterField']!=='typeid'||values['filterValue']!==id){
           throw Error('字典引用的原定义与过滤范围不一致')
         }
-        return [{id,name:text(values['refTableDesc']),outputs:[
+        const mapping = dataSet.getView('Base_ImportData_Field')
+        const matches = mapping?.rows.filter(row => change.matchesKey(mapping.getPkKey(row)))
+        const row = matches?.[0], keys = row && origins.get(row)
+        if (!mapping || !row || matches.length !== 1 || keys?.kind !== 'Dict' || keys.id !== id) throw Error('字典选择已失效，请重新选择')
+        guards.push(source => {
+          if (keys.source !== source || mapping.destroyed || dataSet.getView('Base_ImportData_Field') !== mapping
+            || origins.get(row) !== keys || !mapping.rows.includes(row) || !change.matchesKey(mapping.getPkKey(row))) throw Error('字典选择或原映射已变化')
+        })
+        return [{id,applicationId:keys.applicationId,name:text(values['refTableDesc']),outputs:[
           {value:text(values['textField']),label:text(values['textFieldDesc'])},
           {value:text(values['valueField']),label:text(values['valueFieldDesc'])},
         ]}]
@@ -105,6 +126,7 @@ export function excelMappingRule(dataSet:DataSet,getPage?:()=>PageRuntime):DataT
       const view=source?.getView('_Base_DictType','excelStoredReference')
       if(!source||!view)throw Error('字典引用缺少本次选择的正式定义视图')
       const check=()=>{
+        for (const guard of guards) guard(source)
         if(page.destroyed||dataSet.destroyed||source.destroyed||view.destroyed||getPage?.()!==page
           ||page.getDataSet(dataSet.scenarioId??'')!==dataSet||page.getDataSet(scenarioId)!==source
           ||source.getView('_Base_DictType','excelStoredReference')!==view)throw Error('字典引用来源或设计实例已变化')

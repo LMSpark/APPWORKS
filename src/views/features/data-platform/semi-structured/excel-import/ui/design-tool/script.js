@@ -60,6 +60,7 @@ function bindPreviewInput() {
   return {disabled: !state?.fixed || !state.preview || state.disabled}
 }
 async function previewInput() { await $page.invokeHostCommand('excel.design.previewInput') }
+async function trialInput() { await $page.invokeHostCommand('excel.design.trialInput') }
 function bindReleaseInput() {
   const state = tree?.reviewState()
   return {disabled: !state?.fixed || state.busy}

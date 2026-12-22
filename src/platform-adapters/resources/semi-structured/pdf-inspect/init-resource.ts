@@ -14,6 +14,8 @@ type Prepared=Readonly<{
   input:PdfInspectionInitInput;
   /** 标记本次输入是否包含压缩文件。 */
   hasArchive:boolean;
+  /** 只在本次捕获保留，不能写入初始化请求。 */
+  archiveIds?:readonly string[];
   /** 复查前只核原目标。暂存和派发前必须具备原件最新的字节确认。 */
   assertReady:(phase?:'verify')=>void;
   /** 按原上传清单逐项核验目标文件。 */
@@ -56,7 +58,7 @@ export class PdfInspectionInitResource{
     guard();const prepared=this.input.prepare(view,row),key=row['requestId']
     if(typeof key!=='string'||key!==prepared.input.requestId||intents.has(key)||row['configId']!==prepared.input.configId||JSON.stringify(row['files'])!==JSON.stringify(prepared.input.files))throw Error('PDF_INSPECTION_CAPTURE: 缺少唯一原请求')
     prepared.assertReady()
-    const captured={hasArchive:prepared.hasArchive,input:structuredClone(prepared.input),assertReady:prepared.assertReady,verifyFiles:prepared.verifyFiles}
+    const captured={hasArchive:prepared.hasArchive,...(prepared.archiveIds ? {archiveIds:[...prepared.archiveIds]} : {}),input:structuredClone(prepared.input),assertReady:prepared.assertReady,verifyFiles:prepared.verifyFiles}
     // begin写后读失败仍返回同一捕获，原生pending行必须接纳；submit只读核验屏障。
     const pointer=this.input.recovery.begin(key)
     intents.set(key,{prepared:captured,pointer,mayHaveDispatched:false})

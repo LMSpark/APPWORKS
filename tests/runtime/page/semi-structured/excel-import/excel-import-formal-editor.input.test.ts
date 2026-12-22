@@ -1,3 +1,4 @@
+import {readSingleExportLayout} from '@spark-appworks/spark-batch'
 import type {PageSelectedFile} from '@spark-appworks/spark-component'
 import {expect, it, vi} from 'vitest'
 import {topicModels, topicTexts} from '../../structured-config/catalog/formal-topic.fixture'
@@ -152,5 +153,47 @@ it('uploads only an explicitly rechecked workbook for the selected layout and re
   expect(uploads[1]?.get('sheetIndex')).toBe('0')
   expect(uploads[1]?.get('layoutJson')).toBe(text)
   expect(uploads[1]?.get('file')).toBeInstanceOf(File)
+  expect(state.http.saves).toEqual([])
+})
+
+it('sends only selected detail rows and projected rules on explicit trial and discards a late response', async () => {
+  const {scheme} = completeDesign()
+  scheme['transform_enabled'] = 1
+  const text = seedLayout().replace('"enabled":false', '"enabled":true')
+  const nodes = state.http.records['Base_ImportData_Config']!
+  nodes.pop()
+  nodes[0]!['sheet_layout_json'] = text
+  const detail = String(readSingleExportLayout(text)?.detailTable['id'])
+  const request = state.http.request.bind(state.http)
+  const trials: unknown[] = []
+  vi.spyOn(state.http, 'request').mockImplementation(async config => {
+    if (config.url === '/api/File/excel-transform/layout/preview') return {Code:200,Result:{
+      gridRowCount:6,sourceRowCount:6,truncated:false,sections:[{}],messages:['layout.version=3'],
+      highlights:[{row:4,col:0,role:'list',field:'code'}],tableLists:{[detail]:[{code:'item'}]},tableForms:{other:{title:'hidden'}},
+    }}
+    if (config.url !== '/api/File/excel-transform/preview') return request(config)
+    trials.push(config.data)
+    if (trials.length === 2) scope.tenant = 'other'
+    return {Code:200,Result:{sourceRowCount:1,outputRowCount:0,rows:[],errors:[{ruleId:'R1',sourceRow:1,message:'private'}]}}
+  })
+  const {wrapper,click} = await open('E1','/editor',browse)
+  const see = (text:string) => vi.waitFor(() => expect(wrapper.text()).toContain(text))
+  await see('固定导入输入')
+  await click('固定导入输入')
+  await see('已固定')
+  await wrapper.get('.el-tree-node__content').trigger('click')
+  await vi.waitFor(() => expect(wrapper.findAll('button').find(button => button.text() === '上传并试算明细规则')?.attributes('disabled')).toBeUndefined())
+  await click('上传并预检当前版式')
+  await see('扫描明细行号 5')
+  expect(trials).toHaveLength(0)
+  await click('上传并试算明细规则')
+  await see('明细 #1 / 规则 R1')
+  expect(wrapper.text()).not.toContain('private')
+  expect(trials).toEqual([{rows:[{code:'item'}],rules:[expect.objectContaining({id:'R1',config_id:'C1'})]}])
+  expect(JSON.stringify(trials)).not.toContain('description')
+  await click('上传并试算明细规则')
+  await vi.waitFor(() => expect(trials).toHaveLength(2))
+  await vi.waitFor(() => expect(wrapper.text()).not.toContain('明细 #1 / 规则 R1'))
+  scope.tenant = 'tenant'
   expect(state.http.saves).toEqual([])
 })

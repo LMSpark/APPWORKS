@@ -4,7 +4,7 @@
  * 边界：文件不进入查询上下文和业务行。离开原实例或选中行立即失效，禁止调用导入写入。
  * AI用途：为设计器提供本次解析的脱敏摘要。
  */
-import {assertExcelPreviewSheet, readExcelLayoutPreview} from '@spark-appworks/spark-batch'
+import {assertExcelPreviewSheet, type prepareExcelRuleTrial, readExcelLayoutPreview} from '@spark-appworks/spark-batch'
 import type {BindReadonlyCommandQueryOptions, DataSet, DataSpaceRequestScope, DataView} from '@spark-appworks/spark-data'
 import {isRecord, type HttpClientBase} from '@spark-appworks/spark-utils'
 import {fingerprint} from '../../../api/request-input-shared'
@@ -13,7 +13,7 @@ const scenario = '0F93B82141CF40852021D704B0E30BF4'
 const table = 'ExcelLayoutPreview'
 /** 设计场景装配时注入的只读执行能力。 */
 type PreviewBinding = Readonly<{
-  /** 仅向版式解析接口提交选中的文件。 */
+  /** 工作簿只交版式解析，规则试算只交原明细和规则。 */
   http: HttpClientBase
   /** 每次发送前后核对同一租户、应用和会话。 */
   readScope(): DataSpaceRequestScope
@@ -30,6 +30,8 @@ type PreviewRequest = Readonly<{
   layout: string
   /** 解析默认工作表的零基序号，必须与版式区域一致。 */
   sheet: number
+  /** 仅限本人选择试算时固定的原节点规则。 */
+  trial: ReturnType<typeof prepareExcelRuleTrial> | undefined
   /** 复核原行权限、节点选择和待处理的修改。 */
   check(): void
 }>
@@ -70,7 +72,19 @@ export function excelPreviewBindings(id: string, input: PreviewBinding) {
         })
         check()
         if (!isRecord(response) || response['Code'] !== 200) throw Error('版式预检未取得有效响应，未执行导入')
-        return [{id:request.node, ...readExcelLayoutPreview(response['Result'], request.sheet)}]
+        const result = readExcelLayoutPreview(response['Result'], request.sheet)
+        if (!request.trial) return [{id:request.node, ...result}]
+        if (result.warning) throw Error('请先核对版式预检中的截断、明细或解析提示，未发送明细试算')
+        const trial = request.trial(response['Result'])
+        check()
+        const transformed = await input.http.request<unknown>({
+          url:'/api/File/excel-transform/preview', method:'POST', headers:{...scope.headers,'X-FormKey':scenario},
+          data:trial.data, retry:0, cache:false, meta:{rawEnvelope:true}, onTransportAttempt: started => {if (started) check()},
+        })
+        check()
+        if (!isRecord(transformed) || transformed['Code'] !== 200) throw Error('规则试算未取得有效响应，未执行导入')
+        const checked = trial.summarize(transformed['Result'])
+        return [{id:request.node, warning:checked.warning, summary:`${result.summary}。${checked.summary}`}]
       },
     }
   }}

@@ -19,6 +19,8 @@ type OriginalBatch = Readonly<{
   }>
   /** 含 ZIP 时不得用展开项数核对上传文件数。 */
   hasArchive: boolean
+  /** 当前工作区按上传凭据识别的压缩包键。旧调用只有标志时仍保留待核提示。 */
+  archiveIds?: readonly string[]
 }>
 
 /** 每个原命令视图独立持有。一次有效回读固定两个方向的对应关系，冲突不改旧值。 */
@@ -54,16 +56,17 @@ export class PdfInspectionTaskEvidence {
     }
     this.confirm(request, row['inspectJobId'])
     if (typeof rule === 'string') this.rules.set(request, rule)
-    return evidence
+    return evidence + describeResults(row['files'])
   }
 }
 
 /** 普通 PDF 可以分次完成，完成态必须包含原清单中的每个文件且仅一次。 */
-function checkFiles(row: Readonly<Record<string, unknown>>, {input, hasArchive}: OriginalBatch): string {
+function checkFiles(row: Readonly<Record<string, unknown>>, original: OriginalBatch): string {
+  const {input, hasArchive} = original
   if (row['requestId'] !== input.requestId || (row['configId'] !== null && row['configId'] !== undefined && row['configId'] !== input.configId)) {
     throw Error('任务与原请求回执不匹配')
   }
-  if (hasArchive) return '本批含 ZIP，尚未核对展开成员与原上传清单的对应关系。'
+  if (hasArchive) return original.archiveIds ? checkArchives(row,original) : '本批含 ZIP，尚未核对展开成员与原上传清单的对应关系。'
   const files = row['files'], remaining = new Set(input.files.map(file => file.fileId))
   if (!Array.isArray(files)) throw Error('任务缺少文件明细')
   // 原命令核验读取任务进度，历史和恢复视图将进度投影为列。
@@ -72,7 +75,8 @@ function checkFiles(row: Readonly<Record<string, unknown>>, {input, hasArchive}:
     throw Error('核验文件总数与原上传清单不符')
   }
   for (const file of files) {
-    if (!isRecord(file) || typeof file['fileId'] !== 'string' || !remaining.delete(file['fileId'])) {
+    if (!isRecord(file) || typeof file['fileId'] !== 'string' || (file['sourceFileId'] !== null && file['sourceFileId'] !== undefined && file['sourceFileId'] !== file['fileId'])
+      || (file['entryName'] !== null && file['entryName'] !== undefined) || !remaining.delete(file['fileId'])) {
       throw Error('文件明细重复或不属于原上传清单')
     }
   }
@@ -81,4 +85,66 @@ function checkFiles(row: Readonly<Record<string, unknown>>, {input, hasArchive}:
   if (!remaining.size) return summary
   const missing = input.files.flatMap(({fileId}, index) => remaining.has(fileId) ? [`第 ${index + 1} 件（${fileId}）`] : [])
   return `${summary}尚无明细：${missing.join('、')}。请按原请求复查。`
+}
+
+/** 只按服务返回的原文件键归组。一个 ZIP 可有多个同名成员，成员身份只能取 fileId。 */
+function checkArchives(row: Readonly<Record<string,unknown>>, original: OriginalBatch): string {
+  const files = row['files'], uploads = original.input.files
+  if (!Array.isArray(files)) throw Error('任务缺少文件明细')
+  const archives = new Set(original.archiveIds)
+  const counts = new Map(uploads.map(file => [file.fileId, 0]))
+  if (counts.size !== uploads.length || !archives.size || [...archives].some(id => !counts.has(id))) throw Error('原压缩包清单不完整')
+  const progress = isRecord(row['progress']) ? row['progress'] : row
+  const total = progress['total']
+  if (typeof total !== 'number' || !Number.isSafeInteger(total) || total < uploads.length || total < files.length
+    || progress['finished'] !== files.length || (row['status'] === 'COMPLETED' && total !== files.length)) throw Error('压缩批次明细与进度不符')
+  const members = new Set<string>()
+  let unlinked = 0
+  for (const file of files) {
+    if (!isRecord(file)) throw Error('压缩批次缺少文件明细')
+    const id = file['fileId'], source = file['sourceFileId']
+    if (typeof id !== 'string' || !id.trim() || members.has(id)) throw Error('展开成员标识缺失或重复')
+    members.add(id)
+    if (source === undefined || source === null) {
+      unlinked++
+      continue
+    }
+    if (typeof source !== 'string' || !counts.has(source)) throw Error('展开来源不属于原上传清单')
+    if (archives.has(source)) {
+      if (counts.has(id) || typeof file['entryName'] !== 'string' || !file['entryName'].trim()) throw Error('ZIP 成员身份或来源不完整')
+    } else if (source !== id || (file['entryName'] !== null && file['entryName'] !== undefined)) throw Error('普通文件与原上传键不符')
+    counts.set(source, (counts.get(source) ?? 0) + 1)
+  }
+  const missing = [...counts.values()].filter(count => !count).length
+  if (missing > total - files.length + unlinked) throw Error('展开明细缺少原上传来源')
+  const list = uploads.map(({fileId},i) => `第 ${i+1} 件${archives.has(fileId) ? ' ZIP' : ' PDF'} 已对应 ${counts.get(fileId)} 项`)
+  const pending = unlinked ? `另有 ${unlinked} 项缺少原文件键，来源待核。` : ''
+  return `${list.join('、')}。展开后尚无明细 ${total-files.length} 项。${pending}`
+}
+
+/** 仅按逐件正式结论汇总。缺明细不推断失败，规则定位只显示服务证据页，不显示文件内容。 */
+function describeResults(files: unknown): string {
+  if (!Array.isArray(files) || !files.length) return ''
+  const counts = {PASS:0, FAIL:0, REVIEW:0, ERROR:0, FAILED:0, unknown:0}
+  const positions: string[] = []
+  let problems = 0
+  for (const [index,file] of files.entries()) {
+    if (!isRecord(file)) throw Error('文件核验明细无效')
+    const status = file['executionStatus'], conclusion = file['conclusion']
+    if (status === 'FAILED') counts.FAILED++
+    else if (status === 'COMPLETED' && (conclusion === 'PASS' || conclusion === 'FAIL' || conclusion === 'REVIEW' || conclusion === 'ERROR')) counts[conclusion]++
+    else counts.unknown++
+    if (!Array.isArray(file['rules'])) continue
+    for (const rule of file['rules']) {
+      if (!isRecord(rule) || (rule['status'] !== 'FAIL' && rule['status'] !== 'REVIEW' && rule['status'] !== 'ERROR')) continue
+      problems++
+      if (positions.length >= 8) continue
+      const evidence = rule['evidence'], id = rule['ruleId']
+      const page = isRecord(evidence) ? evidence['page'] : undefined
+      const at = typeof page === 'number' && Number.isSafeInteger(page) && page > 0 ? `第 ${page} 页` : '页码待核'
+      positions.push(`结果 #${index+1}，规则 ${typeof id === 'string' && id.trim() ? id : '待核'}，${at}`)
+    }
+  }
+  const summary = `通过 ${counts.PASS}，不通过 ${counts.FAIL}，待复核 ${counts.REVIEW}，核验异常 ${counts.ERROR}，执行失败 ${counts.FAILED}，状态待核 ${counts.unknown}。`
+  return problems ? `${summary}规则问题 ${problems} 项。${positions.join('、')}${problems > positions.length ? '…' : '。'}` : summary
 }

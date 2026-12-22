@@ -314,16 +314,22 @@ describe('flow run page mount', () => {
     try {
       const handover = ensureDataSetResourceView({dataSet:workbench,tableName:'ApprovalHistory',
         resource:{resourceType:'logical-view',resourceId:'workflow:approval-history'},
-        columns:[{name:'id',primary:true},{name:'previous'},{name:'direction'}]})
+        columns:[{name:'id',primary:true},{name:'previous'},{name:'direction'},{name:'relation'}]})
       const original = {LastStepID:'STEP-0',SendUserId:'sender',ReceiveUserId:'receiver',SendNodeModelId:'N0',ReceiveNodeModelId:'N1'}
       let user = mode === 'mobile' ? 'receiver' : 'sender'
       let changeUser = false
+      let kind = 'FLOW'
       const fetchStepHistory = vi.fn(async (stepId:string) => {
         if (changeUser) user = 'other'
         return {currentNodeId:`step:${stepId}`,relationsComplete:true,issues:[],nodes:[
           {nodeId:'step:STEP-0',nodeType:'STEP',rowid:'STEP-0',stepId:'STEP-0',WFOBJID:'WF-1',ReceiveNodeModelId:'N0'},
           {...original,nodeId:'step:STEP-1',nodeType:'STEP',stepId:'STEP-1',rowid:'STEP-1',WFOBJID:'WF-1'},
-        ],edges:[{from:'step:STEP-0',to:'step:STEP-1',type:'FLOW'}]}
+          {nodeId:'step:STEP-2',nodeType:'STEP',rowid:'STEP-2',stepId:'STEP-2',WFOBJID:'WF-1',ReceiveNodeModelId:'N0'},
+        ],edges:[
+          {from:'step:STEP-0',to:'step:STEP-1',type:kind === 'ROLLBACK' ? kind : 'FLOW'},
+          ...(kind === 'MERGE' ? [{from:'step:STEP-2',to:'step:STEP-1',type:'MERGE'}] : []),
+          ...(kind === 'ROLLBACK' ? [{from:'step:STEP-1',to:'step:STEP-2',type:'ROLLBACK_TARGET'}] : []),
+        ]}
       })
       bindDataSetReadonlyCommandQuery(handover,createHistoryBinding({view:handover,client:{fetchStepHistory},guard:()=>{},user:()=>user}))
       const history = workbench.getView(model)
@@ -365,10 +371,17 @@ describe('flow run page mount', () => {
       await flushPromises()
       expect(fetchStepHistory).toHaveBeenCalledWith('STEP-1')
       expect(surface.text()).toContain(`${mode === 'mobile' ? '本人接收' : '本人发送'}，步骤 STEP-0 → STEP-1`)
+      for (const [type,label] of [['MERGE','汇合，共 2 个来源步骤'],['ROLLBACK','退回，目标步骤 STEP-2']] as const) {
+        kind = type
+        await surface.findAll('button').find(button => button.text() === '核对交接')!.trigger('click')
+        await flushPromises()
+        expect(surface.text()).toContain(label)
+        expect(surface.text()).toContain('未确认审批决定')
+      }
       changeUser = true
       await expect(queryStepHandover(workbench,'WF-1','STEP-1')).rejects.toThrow()
       await expect(queryStepHandover(workbench,'WF-1','STEP-1')).rejects.toThrow()
-      expect(fetchStepHistory).toHaveBeenCalledTimes(2)
+      expect(fetchStepHistory).toHaveBeenCalledTimes(4)
       expect(historyText).not.toContain('2026-11-19')
       expect(wrapper.findAll('button').some(button => button.text() === '核验原办理结果')).toBe(true)
     } finally {

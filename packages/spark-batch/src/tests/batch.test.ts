@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {readExcelLayoutPreview,PdfInspectionTaskEvidence,validatePdfRuleConfig,validateSingleExportLayout} from '../index'
+import {prepareExcelRuleTrial,createSingleExportLayout,readSingleExportLayout,readExcelLayoutPreview,PdfInspectionTaskEvidence,validatePdfRuleConfig,validateSingleExportLayout} from '../index'
 
 it('requires a scalar id of an earlier rule, never a coerced array',()=>{
   const rule={type:'DB_EXISTS',database:{}}
@@ -68,4 +68,55 @@ it('separates parsed rows, zero-based v3 scan positions and partial grid without
   for (const change of [{sheetIndex:1},{truncated:false},{messages:[]},{highlights:[{...cell,row:-1}]},{tableLists:null}]) {
     expect(() => readExcelLayoutPreview({...value,...change}, 0)).toThrow()
   }
+})
+
+it('uses only enabled import rules on this node and reconciles errors by parsed ordinal, not sheet row', () => {
+  const layout = createSingleExportLayout('db@parent','db@child')
+  layout['enabled'] = true
+  const text = JSON.stringify(layout)
+  const detail = String(readSingleExportLayout(text)?.detailTable['id'])
+  const rule = {scheme_id:'S', config_id:'N', id:'R1', enabled:1, sort_order:1, config_json:'{}', description:'private'}
+  const input = {scheme:{rowid:'S',transform_enabled:1}, node:'N', rules:[rule]}
+  const select = prepareExcelRuleTrial({...input, rules:[
+    {...rule, id:'R2', sort_order:2, config_json:'{"executionScope":"BOTH"}'},
+    {...rule,id:'export',config_json:'{"executionScope":"EXPORT"}'}, {...rule,enabled:0},
+    {...rule,config_id:'other'},rule,
+  ]},text)
+  const parsed = {truncated:false,tableLists:{[detail]:[{a:'private'}]}}
+  const trial = select(parsed)
+  expect(trial.data.rules.map(r => r.id)).toEqual(['R1','R2'])
+  expect(trial.data.rules[0]).not.toHaveProperty('description')
+  const result = {sourceRowCount:1,outputRowCount:2,rows:[{},{}],errors:[{sourceRow:1,ruleId:'R2',message:'private'}]}
+  expect(trial.summarize(result).summary).toContain('明细 #1 / 规则 R2')
+  expect(trial.summarize(result).summary).not.toContain('private')
+  expect(trial.summarize({...result,errors:[]})).toMatchObject({warning:false})
+  for (const diff of [{sourceRowCount:2},{outputRowCount:3},{errors:[{sourceRow:2,ruleId:'R2'}]},{errors:[{sourceRow:1,ruleId:'export'}]}]) {
+    expect(() => trial.summarize({...result,...diff})).toThrow()
+  }
+  for (const diff of [{truncated:true},{tableLists:{other:[{}]}},{tableLists:{[detail]:Array(2001).fill({})}}]) {
+    expect(() => select({...parsed,...diff})).toThrow()
+  }
+  expect(() => prepareExcelRuleTrial({...input,rules:[rule,{...rule,id:'R2'}]},text)).toThrow('顺序')
+  expect(() => prepareExcelRuleTrial({...input,scheme:{rowid:'S',transform_enabled:0}},text)).toThrow('启用')
+})
+
+it('checks mixed archive members, separates failed execution and rule verdicts, and locates evidence without raw values', () => {
+  const tasks = new PdfInspectionTaskEvidence()
+  const original = {input:{requestId:'REQ',configId:'R',files:[{fileId:'ZIP'},{fileId:'PDF'}]},hasArchive:true,archiveIds:['ZIP']}
+  const entry = {fileId:'entry1',sourceFileId:'ZIP',entryName:'same.pdf',executionStatus:'COMPLETED',conclusion:'FAIL',
+    rules:[{ruleId:'price',status:'FAIL',actualRaw:'private',evidence:{page:3}}]}
+  const other = {...entry,fileId:'entry2',executionStatus:'FAILED',conclusion:'ERROR',rules:[]}
+  const normal = {fileId:'PDF',sourceFileId:'PDF',executionStatus:'COMPLETED',conclusion:'PASS'}
+  const row = {requestId:'REQ',inspectJobId:'JOB',status:'COMPLETED',files:[entry,normal,other],total:3,finished:3}
+  const message = tasks.checkResult(row,original)
+  expect(message).toContain('第 1 件 ZIP 已对应 2 项、第 2 件 PDF 已对应 1 项')
+  expect(message).toContain('通过 1，不通过 1，待复核 0，核验异常 0，执行失败 1')
+  expect(message).toContain('结果 #1，规则 price，第 3 页')
+  expect(message).not.toContain('private')
+  for (const change of [{sourceFileId:'other'},{sourceFileId:'PDF'},{fileId:'PDF'},{fileId:'entry2'},{entryName:''}]) {
+    expect(() => tasks.checkResult({...row,files:[{...entry,...change},normal,other]},original)).toThrow()
+  }
+  expect(tasks.checkResult({...row,files:[{fileId:'unknown'},normal,other]},original)).toContain('缺少原文件键')
+  expect(tasks.checkResult({...row,status:'RUNNING',files:[entry],finished:1},original)).toContain('尚无明细 2 项')
+  expect(tasks.checkResult(row)).toContain('本次未保留')
 })

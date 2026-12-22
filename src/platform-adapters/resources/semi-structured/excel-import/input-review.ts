@@ -4,7 +4,7 @@
  * 边界：只读取配置，字段沿用正式视图声明，不取来源业务行，不提交导入或改动用户选择。
  * AI用途：复核时重新选件并取完整配置，不把当前节点或模板路径当成原工作簿。
  */
-import {ExcelImportInput} from '@spark-appworks/spark-batch'
+import {ExcelImportInput, prepareExcelRuleTrial} from '@spark-appworks/spark-batch'
 import type {DataSet, DataViewFilterTree} from '@spark-appworks/spark-data'
 import {fingerprint} from '../../../api/request-input-shared'
 import {lowcodeApi} from '../../../lowcode-http'
@@ -34,6 +34,8 @@ type ExcelInputReviewRequest = Readonly<{
   file: File
   /** 预检前由本人选定的原节点，普通复核不得设置。 */
   previewNode?: string
+  /** 显式选择明细规则试算才允许发送解析行。 */
+  trial?: boolean
   /** 复核始终保留初次基准。 */
   original: ExcelImportInput | undefined
   /** 每次异步前后确认调用、查询及待处理状态未改变。 */
@@ -79,7 +81,8 @@ export async function reviewExcelInput(input: ExcelInputReviewRequest) {
     const sourceView = design.getView('Base_ImportData_Config'), row = sourceView?.currentRow
     if (matches.length !== 1 || typeof sheet !== 'number' || typeof layout !== 'string' || !sourceView || row?.['rowid'] !== node || row['schemeid'] !== schemeId || row['sheet'] !== sheet || row['sheet_layout_json'] !== layout) throw Error('请重新打开原版式节点')
     const assertNode = sourceView.captureReadRow(row, ['rowid','schemeid','sheet','sheet_layout_json'])
-    const preview = await previewExcelLayout(design, {file, node, sheet, layout, check: () => {
+    const trial = input.trial ? prepareExcelRuleTrial({scheme,node,rules}, layout) : undefined
+    const preview = await previewExcelLayout(design, {file, node, sheet, layout, trial, check: () => {
       check()
       assertNode()
       if (sourceView.currentRow !== row || sourceView.queryContext['importConfigId'] !== schemeId) throw Error('预检节点已变化')

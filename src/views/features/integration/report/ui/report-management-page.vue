@@ -217,10 +217,10 @@ const host = computed(() => {
     if (command === 'reports.source') await guarded(async () => {
       const check = () => {assertCurrent(); assertSettled()}
       check()
-      const source = await Report.readReportOutputSource({info:view(viewKey.value),head:row,versions:view(versionsKey),models:view(key('Base_DataSet')),check})
+      const source = await Report.readReportOutputSource({info:view(viewKey.value),head:row,versions:view(versionsKey),models:view(key('Base_DataSet')),apps:view(appKey),check})
       check()
       sourceNote.value = {page:current,text:'本次核对报表 ' + source.id + '，启用版本 ' + source.version + '，模型 ' + source.name
-        + '（' + source.model + '）。未执行出件，仍需原业务记录和获准的存储位置。'}
+        + '（' + source.model + '），所属应用系统 ' + source.appName + '（' + source.appId + '）。未执行出件，仍需原业务记录和获准的存储位置。'}
     })
     if (command === 'reports.remove') await remove(row)
     if (command === 'reports.edit') open('edit', row)

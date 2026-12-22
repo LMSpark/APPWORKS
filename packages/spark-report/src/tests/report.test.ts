@@ -1,6 +1,6 @@
 import {expect,it,vi} from 'vitest'
 import {DataSet, DataViewLocalQuery} from '@spark-appworks/spark-data'
-import {readReportVersionLink,readReportVersionSet,assertReportVersionScope,captureReportDeletionReadback,commitReportChangesAndRead,isReportVersionActive} from '../index'
+import {readReportOutputSource,readReportVersionLink,readReportVersionSet,assertReportVersionScope,captureReportDeletionReadback,commitReportChangesAndRead,isReportVersionActive} from '../index'
 
 it('refuses readback in another report instance before submitting the original',async()=>{
   const open=()=>DataSet.fromJson({scenarioId:'R',tables:{Report:{columns:[{name:'key',type:'string',isPrimaryKey:true}],views:{default:{autoLoad:false}}}}})
@@ -103,4 +103,22 @@ it('uses the original active row only within its report and rejects ambiguous st
     await view.refresh()
     expect(read).toThrow('状态无效')
   } finally {data.destroy()}
+})
+
+it('refuses an application directory from another report session before querying any source', async () => {
+  const open = () => DataSet.fromJson({scenarioId:'R',tables:{Report:{
+    resourceType:'report-test',resourceId:'report-test',
+    columns:['rowid','modid','version_id','version_dataid'].map(name => ({name,type:'string' as const,isPrimaryKey:name==='rowid'})),
+    views:{default:{autoLoad:false}},
+  }}})
+  const first = open(), second = open()
+  try {
+    const view = first.getView('Report')!, apps = second.getView('Report')!
+    const data = {rowid:'R1',modid:'A',version_id:'V',version_dataid:'D'}
+    view.bindQueryExecutor({executeQuery:async()=>DataViewLocalQuery.readonlyResult({
+      view,primaryKey:view.primaryKey,params:{},fields:new Set(Object.keys(data)),rows:[data],serverTotal:1,guard:()=>undefined,
+    })},{resource:{resourceType:'report-test',resourceId:'report-test'}})
+    await view.refresh()
+    await expect(readReportOutputSource({info:view,head:view.rows[0]!,versions:view,models:view,apps,check:()=>undefined})).rejects.toThrow('所属应用')
+  } finally {first.destroy();second.destroy()}
 })

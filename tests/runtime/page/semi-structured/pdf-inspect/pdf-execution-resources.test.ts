@@ -441,7 +441,7 @@ it('reads limits from the service without sending a task identity',async()=>{
  }finally{dataSet.destroy()}
 })
 
-it.each(['foreign','missing','partial','wrong-total','archive'] as const)('checks file evidence against the original request for %s',async mode=>{
+it.each(['foreign','missing','partial','wrong-total','archive','archive-mapped','archive-foreign'] as const)('checks file evidence against the original request for %s',async mode=>{
  let requestId='',ids:readonly string[]=[],correct=false,job='JOB'
  const http=new class extends HttpClientBase{
   starts=0
@@ -449,8 +449,11 @@ it.each(['foreign','missing','partial','wrong-total','archive'] as const)('check
    if(config.url.endsWith('/init')){this.starts++;throw Error('reply lost')}
    expect(config.url).toBe('/api/File/inspect/recover')
    expect(config.data).toEqual({requestId})
-   const keys=correct?[...ids].reverse():mode==='foreign'?['OTHER',ids[1]]:mode==='archive'?['ENTRY']:[ids[0]]
-   const files=keys.map(fileId=>({fileId}))
+   const keys=correct?[...ids].reverse():mode==='foreign'?['OTHER',ids[1]]:mode.startsWith('archive')?['ENTRY']:[ids[0]]
+   const files=mode==='archive-mapped'||mode==='archive-foreign'?[{
+    fileId:'ENTRY',entryName:'order.pdf',sourceFileId:mode==='archive-foreign'&&!correct?'other':ids[0],
+    executionStatus:'COMPLETED',conclusion:'REVIEW',rules:[{ruleId:'seal',status:'REVIEW',evidence:{page:7}}],
+   }]:keys.map(fileId=>({fileId}))
    return{data:{Code:200,Result:{protocolVersion:'2.0',inspectJobId:job,requestId,configId:'RULE',
     status:mode==='partial'||mode==='wrong-total'&&!correct?'RUNNING':'COMPLETED',progress:{total:mode==='partial'?2:mode==='wrong-total'&&!correct?3:files.length,finished:files.length},files}},status:200,statusText:'OK',headers:{}}
   }
@@ -465,12 +468,12 @@ it.each(['foreign','missing','partial','wrong-total','archive'] as const)('check
  try{
   await dataSet.getView(PDF_INSPECTION_UPLOAD_TABLE)!.refresh()
   await dataSet.getView(PDF_INSPECTION_INIT_TABLE)!.refresh()
-  await session.stageAll(mode==='archive'?[new File(['1'],'one.ZIP')]:[new File(['1'],'one.pdf'),new File(['2'],'two.pdf')])
+  await session.stageAll(mode.startsWith('archive')?[new File(['1'],'one.ZIP')]:[new File(['1'],'one.pdf'),new File(['2'],'two.pdf')])
   ids=session.uploadIds
   await expect(session.submit()).rejects.toThrow()
   requestId=session.requestId!
   const read=()=>recoverPdfInspectionTask({dataSet,requestId,resolveUrl,assertCurrent:()=>{}})
-  if(mode==='foreign'||mode==='missing'||mode==='wrong-total'){
+  if(mode==='foreign'||mode==='missing'||mode==='wrong-total'||mode==='archive-foreign'){
    await expect(session.submit()).rejects.toThrow('原请求仍未核定')
    await expect(read()).rejects.toMatchObject({reason:'unavailable'})
    expect(Object.values(window.localStorage).some(value=>value.includes(requestId))).toBe(true)
@@ -479,7 +482,11 @@ it.each(['foreign','missing','partial','wrong-total','archive'] as const)('check
   expect(await session.submit()).toBe(requestId)
   const evidence=(await read()).fileEvidence
   if(mode==='partial')expect(evidence).toContain(`第 2 件（${ids[1]}）`)
-  expect(evidence).toContain(mode==='archive'?'ZIP':mode==='partial'?'已核对 1 项':'已核对 2 项')
+  if(mode==='archive-mapped'||mode==='archive-foreign'){
+   expect(evidence).toContain('ZIP 已对应 1 项')
+   expect(evidence).toContain('结果 #1，规则 seal，第 7 页')
+  }
+  expect(evidence).toContain(mode.startsWith('archive')?'ZIP':mode==='partial'?'已核对 1 项':'已核对 2 项')
   job='OTHER'
   await expect(read()).rejects.toMatchObject({reason:'unavailable'})
   expect(http.starts).toBe(1)

@@ -33,7 +33,7 @@
 | --- | --- | --- | --- | --- |
 | [03-07-06-02-01](#03-07-06-02-01) 定义流程 | 已有定义可保存，重复连线不能用作输入或试跑依据。新建入口明确提示暂不可创建。[workflow-design-page.vue 216](../../src/views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-design-page.vue#L216)、[workflow-definition-page.vue 123](../../src/views/features/data-platform/structured-config/workflow-definition/ui/workflow-definition-page.vue#L123) | 解除限制 | 正式建行、领号与编码回写顺序未确认 | 先与编号项目核定顺序和失败接续，再从新定义核触发绑定及版本 |
 | [03-07-06-02-02](#03-07-06-02-02) 核触发并启动 | 流程包核试跑回执，面板列必经缺项、断开路径和数量待核节点。正式命令结果未知时拒绝重跑。[workflow-execution-resource.ts 122](../../src/platform-adapters/resources/structured-config/workflow-definition/execution/workflow-execution-resource.ts#L122)、[workflow-definition-page.vue 79](../../src/views/features/data-platform/structured-config/workflow-definition/ui/workflow-definition-page.vue#L79)、[workflow-execution-resource.ts 99](../../src/platform-adapters/resources/structured-config/workflow-definition/execution/workflow-execution-resource.ts#L99) | 解除限制 | 缺原次执行结果查询，试跑不足以证明正式触发 | 取得原执行查询后，分开验单节点、整流试跑、正式触发及丢回执 |
-| [03-07-06-02-03](#03-07-06-02-03) 步骤与人员交接 | 流程设计和人员办理有不同入口。[flow-design-page.vue 332](../../src/views/features/workflow/flow-model/design/ui/flow-design-page.vue#L332)、[use-flow-run-page.ts 275](../../src/views/features/workflow/flow-runtime/run-page/ui/use-flow-run-page.ts#L275) | 核定合同 | 技术工作流实例与人员审批实例不能按同名对应 | 按正式合同关联人工步骤、业务对象与输出，下一人按原键接收 |
+| [03-07-06-02-03](#03-07-06-02-03) 步骤与人员交接 | 本批补人工审批汇合、退回查证。试跑图仍只能核路径可达和回执完整性。[flow-design-page.vue 332](../../src/views/features/workflow/flow-model/design/ui/flow-design-page.vue#L332)、[use-flow-run-page.ts 275](../../src/views/features/workflow/flow-runtime/run-page/ui/use-flow-run-page.ts#L275)、[step-handover.ts 56](../../packages/spark-approval/src/step-handover.ts#L56) | 核定合同 | 执行服务须交实际命中分支、原事件到人工任务的关联，核未命中与缺回执。 | 按正式合同关联人工步骤、业务对象与输出，下一人按原键接收 |
 | [03-07-06-02-04](#03-07-06-02-04) 结束和退役 | 能维护触发操作并查看流程监控。[workflow-definition-page.vue 79](../../src/views/features/data-platform/structured-config/workflow-definition/ui/workflow-definition-page.vue#L79)、[flow-monitor-page.vue 81](../../src/views/features/system/flow-monitor/ui/flow-monitor-page.vue#L81) | 核定合同 | 流程整体删除仍需权威引用、在途执行及历史保留条件 | 有未结步骤时拒绝破坏性变更，退役后由后继方核历史 |
 
 2026-12-20 [第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)（03-07-06-02-01）。独立建立 spark-process，校验技术工作流及审批图的结构和坐标。一次自动排版只解析及序列化各一次，未知原文成员保留。排版和删除都拒绝重复补丁或原生键类型冲突，避免字符串键误删同名数字图项。
@@ -87,6 +87,8 @@
 2026-12-22 [第 1280 批](../data-space-retirement-ledger.md#appworks-partial-1280)（03-07-06-02-02、03、04，本地定向已验，合并结果见台账）。将试跑回执路径判定收进流程包，原命令按键展示缺少的必经节点、回执路径未接通的节点和数量待核项。条件是否命中仍由执行服务裁决。对照乱序、汇合、条件跳过、单节点、重开与未知不重跑。
 
 2026-12-22 [第 1283 批](../data-space-retirement-ledger.md#appworks-delivery-1283)（本地复核）。01 至 04 保留部分接通。建行与领码顺序、正式事件到实例、实际命中分支与人工接收、在途实例与停用规则分别核。审批查图只证明已查转交关系。
+
+2026-12-22 [第 1284 批](../data-space-retirement-ledger.md#appworks-connections-1284)（01、02、03、04，本地复核，合并回归通过）。人工交接可按原步骤查汇合及退回。试跑输出不证明正式触发或后继接收，建行领码和在途退役仍须业务裁决。
 
 ## 验收标准
 

@@ -313,7 +313,8 @@ function bindInit(view: DataView, input: Options) {
         }
         await pending.verifyRule()
       }
-      return {hasArchive:uploads.some(upload=>upload.archive),input: {requestId, configId: pending.configId, files: uploads.map(upload => upload.input)}, assertReady, verifyFiles}
+      const archiveIds = uploads.filter(upload => upload.archive).map(upload => upload.input.fileId)
+      return {hasArchive:archiveIds.length > 0,archiveIds,input: {requestId, configId: pending.configId, files: uploads.map(upload => upload.input)}, assertReady, verifyFiles}
     },
   })
   const binding: Binding = {resource, view, openJournal, staging: false}

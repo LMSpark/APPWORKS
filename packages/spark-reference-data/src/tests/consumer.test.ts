@@ -6,9 +6,9 @@ function definitionFixture() {
   const modelName = '_Base_DictType'
   const data = DataSet.fromJson({scenarioId:'dictionary',tables:{[modelName]:{
     modelBinding:{modelName,modelId:'definition'},views:{default:{autoLoad:false}},
-    columns:['rowid','TypeName','txt','val','secondValue'].map(name=>({name,type:'string',isPrimaryKey:name==='rowid'})),
+    columns:['rowid','AppId','TypeName','txt','val','secondValue'].map(name=>({name,type:'string',isPrimaryKey:name==='rowid'})),
   }}})
-  const definition = {rowid:'D',TypeName:'状态',txt:'名称',val:'编码',secondValue:'扩展'}
+  const definition = {rowid:'D',AppId:'A',TypeName:'状态',txt:'名称',val:'编码',secondValue:'扩展'}
   const source = data.getView(modelName,'default')!
   const hidden = new Set<string>()
   const reply = {total:1, countReported:true, rows:[definition]}
@@ -19,7 +19,7 @@ function definitionFixture() {
     addActionState:()=>'hidden',editActionState:()=>'hidden',deleteActionState:()=>'hidden',
     createChildActionState:()=>'hidden',viewActionState:()=>'enabled',
   })})
-  const selection = {id:'D',name:'状态',outputs:[{value:'txt',label:'名称'},{value:'exVal_1',label:'扩展'}]}
+  const selection = {id:'D',applicationId:'A',name:'状态',outputs:[{value:'txt',label:'名称'},{value:'exVal_1',label:'扩展'}]}
   const verify=()=>DictionaryConsumer.verifyDefinitions(source,[selection],()=>undefined)
   return {data,source,definition,hidden,reply,verify}
 }
@@ -81,5 +81,27 @@ it('refreshes other named views after an earlier denial and rejects a stale call
     const late=DictionaryConsumer.refreshOptions([second],()=>{if(!current)throw Error('已切换')})
     current=false
     await expect(late).rejects.toThrow('已切换')
+  } finally {data.destroy()}
+})
+
+it('extends only the explicitly selected definition projection and preserves its query policy',()=>{
+  const {data,source}=definitionFixture()
+  try {
+    source.queryConfig={fields:['rowid','TypeName'],allPages:true}
+    DictionaryConsumer.includeApplicationId(source)
+    DictionaryConsumer.includeApplicationId(source)
+    expect(source.queryConfig).toMatchObject({fields:['rowid','TypeName','AppId'],allPages:true})
+  } finally {data.destroy()}
+})
+
+it('rejects an unchanged dictionary name and fields when its original owning application changed or became unreadable',async()=>{
+  const {data,definition,hidden,verify}=definitionFixture()
+  try {
+    await verify()
+    definition.AppId='B'
+    await expect(verify()).rejects.toThrow(/所属应用/)
+    definition.AppId='A'
+    hidden.add('AppId')
+    await expect(verify()).rejects.toThrow(/所属应用/)
   } finally {data.destroy()}
 })

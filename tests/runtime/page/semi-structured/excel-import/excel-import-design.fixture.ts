@@ -36,7 +36,7 @@ export function excelDesignRegions(ids: readonly string[]): SparkNode[] {
 }
 
 export function excelDictionaryReferenceModels(){
-  return buildFormalModels({_Base_DictType:['rowid','TypeName','functiondesc','val','txt','secondValue','thirdValue','fourthvalue','fiveValue'],_Base_DictData:['rowid','typeid','txt','val','ordIdx']}, name => name === '_Base_DictType' ? '69B79AB779DF4C12A5595DACDF3283F1p000' : 'FBC266CB81A3E3D1D6D67F9B9D7FFF04')
+  return buildFormalModels({_Base_DictType:['rowid','AppId','TypeName','functiondesc','val','txt','secondValue','thirdValue','fourthvalue','fiveValue'],_Base_DictData:['rowid','typeid','txt','val','ordIdx']}, name => name === '_Base_DictType' ? '69B79AB779DF4C12A5595DACDF3283F1p000' : 'FBC266CB81A3E3D1D6D67F9B9D7FFF04')
 }
 export function excelDesignModels() {
   const config = JSON.parse(designText) as {tables: Record<string, {modelBinding: {modelId: string}; views: Record<string, {queryConfig: {fields: string[]}}>}>}

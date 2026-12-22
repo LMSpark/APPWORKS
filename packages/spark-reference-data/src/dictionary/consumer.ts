@@ -11,6 +11,8 @@ import {DictionarySchema} from './schema'
 type DictionarySelection = Readonly<{
   /** 正式定义主键。 */
   id: string
+  /** 原定义所属应用，随本次选择核对，不推导数据权限。 */
+  applicationId: string
   /** 选择时可读的定义名称，仅供核对。 */
   name: string
   /** 输出列的存储字段和本次确认的标题。 */
@@ -50,6 +52,23 @@ export class DictionaryConsumer {
     }
   }
 
+  /** 需要核归属的选择器在查询前显式追加所属应用。共享场景的其他使用者不依赖此列。 */
+  static includeApplicationId(view: DataView): void {
+    if (view.destroyed || view.dataTable?.modelBinding?.modelName !== '_Base_DictType') throw Error('字典定义来源已失效')
+    const fields = view.queryConfig.fields
+    if (!fields?.length || fields.includes('AppId')) return
+    view.queryConfig = {...view.queryConfig, fields:[...fields,'AppId']}
+  }
+
+  /** 仅接受原查询可读、正式归属明确的字典定义，不从当前应用补值。 */
+  static applicationId(view:DataView,row:DataRow): string {
+    const owner = row['AppId']
+    if (view.dataTable?.modelBinding?.modelName !== '_Base_DictType' || view.fieldAccess(row,'AppId').read !== 'visible'
+      || typeof owner !== 'string' || !owner.trim() || owner !== owner.trim()) throw Error('字典所属应用不可读或缺失')
+    view.captureReadRow(row,['rowid','AppId'])()
+    return owner
+  }
+
   /** 只列出可读的基础输出和有标题的扩展输出。基础列未命名时沿用字典合同的默认标签。 */
   static fieldOptions(view:DataView,row:DataRow):DictionaryOutput[] {
     return DictionarySchema.fields.flatMap(field=>{
@@ -65,7 +84,7 @@ export class DictionaryConsumer {
   static async verifyDefinitions(source:DataView, selections:readonly DictionarySelection[], check:()=>void):Promise<void> {
     check()
     if(source.destroyed || source.dataTable?.modelBinding?.modelName!=='_Base_DictType') throw Error('字典定义来源已失效')
-    const ids=new Set<string>(), columns=new Set(['rowid','TypeName'])
+    const ids=new Set<string>(), columns=new Set(['rowid','AppId','TypeName'])
     for(const selection of selections){
       if(!selection.id.trim() || !selection.outputs.length)throw Error('字典引用不完整')
       ids.add(selection.id)
@@ -96,6 +115,7 @@ export class DictionaryConsumer {
         if(!row||view.fieldAccess(row,'TypeName').read!=='visible'||typeof row['TypeName']!=='string'||row['TypeName'].trim()!==selection.name){
           throw Error('原字典定义已变化或不可读，请重新选择')
         }
+        if (this.applicationId(view,row) !== selection.applicationId) throw Error('字典所属应用已变化，请重新选择')
         const options=this.fieldOptions(view,row)
         for(const output of selection.outputs){
           const field=DictionarySchema.fields.find(item=>item.name===output.value)

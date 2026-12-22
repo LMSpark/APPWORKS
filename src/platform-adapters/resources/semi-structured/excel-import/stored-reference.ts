@@ -4,7 +4,7 @@
  * 边界：只读正式元数据；不猜应用关系，不复制候选或编辑行，不提交或规范化原引用。
  * AI用途：重开Excel引用选择器时复用同一DataSet的独立查询范围和服务路径校验。
  */
-import {PhysicalSource,type PhysicalSourceOrigin} from '@spark-appworks/spark-reference-data'
+import {DictionaryConsumer,PhysicalSource,type PhysicalSourceOrigin} from '@spark-appworks/spark-reference-data'
 import {RequestState,type DataSet,type DataView,type DataRow,type DataViewFilterTree} from '@spark-appworks/spark-data'
 import {withQueryView} from '@spark-appworks/spark-data'
 /** 已存引用的身份及两个字段；描述不参与定位。 */
@@ -59,7 +59,9 @@ export async function restoreExcelStoredObject(input:Readonly<{source:DataSet;re
  const {source,reference,check}=input
  if(reference.isDict===1){
   if(reference.refTable!=='_Base_DictData'||reference.filterField!=='typeid'||reference.filterValue!==reference.refDataid)throw new Error('已存字典引用的身份或过滤不完整')
-  const definition=view(source,'_Base_DictType','excelStoredReference');await load(definition,{field:'rowid',operator:'eq',value:reference.refDataid},check)
+  const definition=view(source,'_Base_DictType','excelStoredReference')
+  DictionaryConsumer.includeApplicationId(definition)
+  await load(definition,{field:'rowid',operator:'eq',value:reference.refDataid},check)
   const row=definition.rows[0];if(definition.rows.length!==1||!row||text(definition,row,'rowid')!==reference.refDataid)throw new Error('已存字典不存在或身份不唯一')
   pick(definition,row,check);return {kind:'Dict',source}
  }

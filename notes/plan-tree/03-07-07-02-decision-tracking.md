@@ -34,7 +34,7 @@
 | [03-07-07-02-01](#03-07-07-02-01) 领取和打开 | 办理前核原人待办、节点、步骤和实例表单。同名任务错配即拒绝。[use-flow-run-page.ts 307](../../src/views/features/workflow/flow-runtime/run-page/ui/use-flow-run-page.ts#L307)、[flow-run-page-runtime.ts 240](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-page-runtime.ts#L240) | 验证复用 | 本地已验，实服须复核待办、步骤与表单的正式键 | 同一办理人打开两笔同名任务，核原表单、原对象和当前步骤 |
 | [03-07-07-02-02](#03-07-07-02-02) 核表单前置 | 已支持挂载表单声明必需保存，派发前复核原次保存依据。[flow-run-business-submit.ts 11](../../src/views/features/workflow/flow-runtime/run-page/model/flow-run-business-submit.ts#L11)、[use-flow-run-page.ts 371](../../src/views/features/workflow/flow-runtime/run-page/ui/use-flow-run-page.ts#L371) | 解除限制 | 正式业务表单仍须按自身视图、对象及版本接入保存与核验 | 按正式表单声明区分必需与可选，缺必需保存结果时桌面和移动均零派发 |
 | [03-07-07-02-03](#03-07-07-02-03) 提交本人决定 | 审批包核已选分支一致的返回意图，确认后再核。已发命令阻止重发，原次核验仍缺审批终态。[flow-run-command-resource.ts 195](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/command/flow-run-command-resource.ts#L195)、[flow-run-command-resource.ts 209](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/command/flow-run-command-resource.ts#L209)、[flow-run-command-resource.ts 180](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/command/flow-run-command-resource.ts#L180)、[flow-run-command-resource.ts 212](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/command/flow-run-command-resource.ts#L212) | 核定合同 | 本人提交和其他会话先完成仍需原次裁决 | 以预期步骤并发提交，分别查本人结果、真实决定和有效次数 |
-| [03-07-07-02-04](#03-07-07-02-04) 双方查证 | 按本人的原步骤查历史，发送方和接收方各自核普通交接。[step-handover.ts 15](../../packages/spark-approval/src/step-handover.ts#L15)、[history-binding.ts 27](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/query/history-binding.ts#L27) | 核定合同 | 当前步骤参与人未必含申请人，仍缺原决定和接收确认 | 申请人和后继人各自重开，按原业务键、决定和步骤核对 |
+| [03-07-07-02-04](#03-07-07-02-04) 双方查证 | 本批按 GetStepHistory 的 FLOW、MERGE、ROLLBACK、ROLLBACK_TARGET 分开核对，桌面与移动各查本人原步骤。[step-handover.ts 15](../../packages/spark-approval/src/step-handover.ts#L15)、[history-binding.ts 27](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/query/history-binding.ts#L27)、[step-handover.ts 34](../../packages/spark-approval/src/step-handover.ts#L34) | 核定合同 | 原发送人与接收人未必含申请人。审批方须提供原申请、生效决定与后继接收关系。 | 申请人和后继人各自重开，按原业务键、决定和步骤核对 |
 
 2026-12-20 [第 1248 批](../data-space-retirement-ledger.md#appworks-domain-packages-1248)（03-07-07-02-02）。独立审批包，统一移动端、桌面端与命令侧的人员、分支、返回和后继条件，实际决定保留在原命令。
 
@@ -59,6 +59,8 @@
 2026-12-22 [第 1280 批](../data-space-retirement-ledger.md#appworks-partial-1280)（03-07-07-02-01、03，本地定向已验，合并结果见台账）。打开时多个强退目标须本人选定，单一目标沿用原交互。选中的分支分别核返回意图，不能把部分同意改为全部同意。用同向多选、单选、确认后改选和命令回归核对。
 
 2026-12-22 [第 1283 批](../data-space-retirement-ledger.md#appworks-delivery-1283)（本地复核）。01 转本地接通。同名两笔分别取原对象、表单及步骤，错配拒绝。04 从缺交付转部分接通。原发送人和接收人分别按 stepId 查普通交接，换人拒绝。03 仍需服务端条件决定。申请人未必是该步参与人，不能用查图代替决定或接收回执。
+
+2026-12-22 [第 1284 批](../data-space-retirement-ledger.md#appworks-connections-1284)（03、04，本地复核，合并回归通过）。桌面与移动沿用本人原查询，分别核普通流转、汇合及明确的退回目标。决定并发胜者、原申请与接收关系另验。
 
 ## 验收标准
 

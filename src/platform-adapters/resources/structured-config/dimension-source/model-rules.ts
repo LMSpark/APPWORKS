@@ -6,7 +6,7 @@
  *   版本递增、集合结构与台账引用等需对照已存快照或正式模型的约束由编辑器保存命令承担。
  * AI用途：所有装配该场景的页面经场景装配统一获得本约束，编辑器不再自行重复。
  */
-import {dimensionDirectoryCodeRule, DimensionValidity} from '@spark-appworks/spark-reference-data'
+import {dimensionDirectoryCodeRule, DimensionSourceMappings, DimensionValidity} from '@spark-appworks/spark-reference-data'
 import type {DataSet, DataTableQuerySaveRuleGroup} from '@spark-appworks/spark-data'
 import {getSystemScenarioResource} from '@/registries/system-scenario-registry'
 import {formalBit} from './view-support'
@@ -42,9 +42,9 @@ const BINDING_RULE: DataTableQuerySaveRuleGroup = {
   },
 }
 const MAPPING_RULE: DataTableQuerySaveRuleGroup = {
-  fields: ['mapping_kind', 'mapping_value'],
+  fields: ['mapping_kind', 'mapping_value', 'version_no'],
   validate: ({values}) => {
-    if (text(values['mapping_kind']) === 'constant' && !text(values['mapping_value'])) throw new Error('常量映射缺少映射值')
+    DimensionSourceMappings.validateDraft(values)
     return undefined
   },
 }

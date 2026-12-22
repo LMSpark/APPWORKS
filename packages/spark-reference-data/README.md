@@ -14,6 +14,10 @@
 
 [verifyDimensionReferences](src/dimension-reference.ts) 由[来源绑定编辑器](../../src/platform-adapters/resources/structured-config/dimension-source/binding-editor.ts)调用。选用目标或启用绑定时，先固定原候选结果，等模型及台账检查完成，再以原正式键在同表的独立视图核对编码、状态、版本和有效期。期间变化时保留草稿，使用“刷新目标维度”重读候选，核对后显式保存。相同编码不能替换原键。原提交待核时只查原次。
 
+[DimensionSourceMappings](src/dimension-mapping.ts) 供[来源映射的模型保存规则](../../src/platform-adapters/resources/structured-config/dimension-source/model-rules.ts)和[来源绑定编辑器](../../src/platform-adapters/resources/structured-config/dimension-source/binding-editor.ts)使用。数据模型与平台事件分别在 editByBinding、platformByBinding 维护映射。checkRows 与子集合共用按 binding_id 精确读取完整明细的检查，checkPairs 在同一绑定中按来源字段键和目标定义键判重。
+
+validateDraft 检查映射版本和常量值。绑定版本、映射版本、目标定义版本分别属于各自的正式记录。三者可不同，不能互相补值或推断历史版本。宿主以 fields 捕获原映射，提交已有绑定前独立复查，确认后按原键核对未修改行。只改停用绑定的说明时保留原映射，不要求把历史目标重新选为当前候选。
+
 [DimensionSourceCollections](src/dimension-collection.ts) 供[蓝图来源绑定编辑器](../../src/platform-adapters/resources/structured-config/dimension-source/binding-editor.ts)使用。打开和确认后回读都将同一绑定的 byBinding 和 parentsByBinding 交给 capture，按原键核对归属、名称、模型名及顺序号。两个视图任一被刷新，旧结果即失效。字段缺失或被遮蔽不表示没有父项。
 
 validate 只判断本次可编辑集合的归属、同级名称和父链，主外键是否对应正式模型由宿主按目标节点核实。checkRows 用于同一表的独立查询，宿主再将其与打开时的原集合比较。集合与字典项共用父链遍历，集合按父集合键、字典项按同类型父码分别判断。包不请求服务、不决定权限，也不重发写入。

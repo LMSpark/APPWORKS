@@ -4,10 +4,10 @@
  * 边界：要求原查询完整、子项归属一致，有活动台账结果时需核对实际生效版本。
  * AI用途：检查绑定保存时同时核对主行、映射、集合及其父项视图。
  */
-import {DimensionSourceCollections} from '@spark-appworks/spark-reference-data'
+import {DimensionSourceCollections, DimensionSourceMappings} from '@spark-appworks/spark-reference-data'
 import type {DataView} from '@spark-appworks/spark-data'
 import {assertSourceRow, captureSourceReadScope, captureSourceRow, readCompleteSourceView, type ExpectedSourceRow} from './source-readback'
-import {liveIds, type FieldKind, type Id} from './view-support'
+import {formalBit, liveIds, type FieldKind, type Id} from './view-support'
 
 /** 原绑定键、绑定及子项视图和可选台账检查，供提交前捕获与确认后核验。 */
 type ReadbackInput = Readonly<{
@@ -28,7 +28,14 @@ type ReadbackInput = Readonly<{
 }>
 
 const KINDS: Readonly<Partial<Record<string, FieldKind>>> = {
-  status: 'bit', required_flag: 'bit', payload_version: 'integer', binding_version: 'integer', sort_no: 'integer', version_no: 'integer',
+  status: 'bit', payload_version: 'integer', binding_version: 'integer', sort_no: 'integer', version_no: 'integer',
+}
+
+// 旧映射未指定必填标志时只接受原空值。显式的否与未指定不能互换。
+function sameRequiredFlag(expected: unknown, actual: unknown): boolean {
+  if (expected === null || expected === undefined) return Object.is(expected, actual)
+  const flag = formalBit(expected)
+  return flag !== undefined && flag === formalBit(actual)
 }
 
 function inspectChildren(view: DataView, expected: readonly ExpectedSourceRow[], bindingId: Id): void {
@@ -39,14 +46,14 @@ function inspectChildren(view: DataView, expected: readonly ExpectedSourceRow[],
     if (!row) throw Error('未能读回原来源绑定子项')
     view.captureReadRow(row, ['binding_id'])()
     if (String(row['binding_id']) !== String(bindingId)) throw Error('回读记录的绑定归属与本次提交不一致')
-    assertSourceRow({view, row, expected: child, kinds: KINDS})
+    assertSourceRow({view, row, expected: child, kinds: KINDS, compare: {required_flag: sameRequiredFlag}})
   }
 }
 
 /** 只保留原提交证明，回读过程中必须核对同一目标、字段与子项。 */
 export function captureDimensionBindingReadback({binding, bindingId, headerFields, mapping, collection, collectionParents, checkLedger}: ReadbackInput) {
   const header = captureSourceRow(binding, bindingId, headerFields)
-  const mappings = liveIds(mapping).map(id => captureSourceRow(mapping, id))
+  const mappings = liveIds(mapping).map(id => captureSourceRow(mapping, id, DimensionSourceMappings.fields))
   const collections = liveIds(collection).map(id => captureSourceRow(collection, id, DimensionSourceCollections.fields))
   const reads = [binding, mapping, collection, collectionParents].map(view => ({view, assertScope: captureSourceReadScope(view)}))
   return async (assertCurrent: () => void): Promise<void> => {

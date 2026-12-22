@@ -33,11 +33,12 @@ type ReferenceCheck = Readonly<{
   assertCurrent: () => void
 }>
 
-function version(row: Readonly<DataRow>, label: string): number {
+/** 单一版本列的正整数解析。调用方只在原记录所属的版本域内比较。 */
+export function readDimensionVersion(row: Readonly<DataRow>, label: string): number {
   const value = row['version_no']
   // 先核十进制文本，避免小数被舍入、进制前缀或指数被隐式转换成另一个版本。
   const number = typeof value === 'string' && /^\d+(?:\.0+)?$/.test(value.trim()) ? Number(value) : value
-  if (typeof number !== 'number' || !Number.isSafeInteger(number) || number <= 0) throw Error(`${label}定义版本必须是正整数`)
+  if (typeof number !== 'number' || !Number.isSafeInteger(number) || number <= 0) throw Error(`${label}版本必须是正整数`)
   return number
 }
 
@@ -56,13 +57,13 @@ export class DimensionDefinitionVersion {
 
   /** 维护定义时使用与规则和来源一致的版本、期间。新草稿允许未填起止日期。 */
   static validateDraft(row: Readonly<DataRow>, created: boolean): void {
-    version(row, '维度')
+    readDimensionVersion(row, '维度定义')
     DimensionValidity.validateDraft(row, created)
   }
 
   /** 从可读的定义原行捕获版本，缺字段或日期矛盾即拒绝。 */
   static read(row: Readonly<DataRow>, label: string): DimensionDefinitionVersion {
-    const revision = version(row, label)
+    const revision = readDimensionVersion(row, `${label}定义`)
     const period = DimensionValidity.read(row)
     if (!period) throw Error(`${label}有效期无效或已变化，请重新核对`)
     return new DimensionDefinitionVersion(revision, period)
@@ -185,7 +186,7 @@ export class DimensionRuleDefinitions {
       if (status !== 1 || !period) throw Error(`${label}定义状态或有效期无效`)
       if (!period.contains(now)) continue
       if (selected.has(code)) throw Error(`${label}有多个有效定义，无法确定采用版本`)
-      selected.set(code, {id, revision: version(row, label), period})
+      selected.set(code, {id, revision: readDimensionVersion(row, `${label}定义`), period})
     }
     for (const [code, label] of labels) if (!selected.has(code)) throw Error(`${label}没有可用定义，请核对编码、启用状态和有效期`)
     return new DimensionRuleDefinitions(verification, selected)

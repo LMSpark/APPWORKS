@@ -770,3 +770,207 @@ describe('来源集合与父候选交接', () => {
     expect(f.http.saves).toHaveLength(0)
   })
 })
+
+describe('来源字段映射原键与版本交接', () => {
+  const table = 'Bil_Dimension_Source_Mapping'
+  async function selected(enabled = true) {
+    const f = await open({bindings: [binding({status: enabled ? 1 : 0})], mappings: [savedMapping]})
+    await f.editor.selectSource('data-model', 'MODEL')
+    return f
+  }
+
+  it.each(['hidden', 'masked', 'filtered', 'invalid version', 'missing target', 'duplicate pair'])(
+    '打开时不能把不完整或有歧义的映射交给下游 %s', async mode => {
+      const row = {...savedMapping}
+      const f = await open({bindings: [binding()], mappings: [row]})
+      const rows = f.http.records[table]!
+      if (mode === 'hidden') f.http.hiddenFields[table] = ['target_definition_id']
+      if (mode === 'masked') f.http.maskedFields[table] = ['version_no']
+      if (mode === 'filtered') f.editor.mapping.filterExpression = {field: 'id', operator: 'eq', value: 'OTHER'}
+      if (mode === 'invalid version') rows[0]!['version_no'] = '1.5'
+      if (mode === 'missing target') delete rows[0]!['target_definition_id']
+      if (mode === 'duplicate pair') rows.push({...row, id: 'M2', sort_no: 2})
+      await expect(f.editor.selectSource('data-model', 'MODEL')).rejects.toThrow(/映射|不可读/)
+      expect(f.editor.savedBinding()).toBeUndefined()
+      expect(f.editor.bindingId).toBeUndefined()
+      expect(f.http.saves).toEqual([])
+    })
+
+  it.each(['activate', 'edit', 'delete', 'add elsewhere', 'read failed', 'masked'])(
+    '首写前按原绑定重读映射并保留未提交编辑 %s', async mode => {
+      const f = await selected(mode !== 'activate')
+      if (mode === 'activate') edit(f, {status: '1'})
+      else if (mode === 'delete') {
+        edit(f, {status: '0'})
+        await f.editor.removeMapping('M1')
+      } else f.editor.mapping.updateEditingValue('M1', 'version_no', '3')
+      const rows = f.http.records[table]!
+      if (mode === 'add elsewhere') rows.push({...savedMapping, id: 'M2', source_field_id: 'F-ACCOUNT', source_field_name: 'account_set', sort_no: 2})
+      else if (mode === 'read failed') f.http.beforeDefinitionRead = async name => {if (name === table) throw Error('读取中断')}
+      else if (mode === 'masked') f.http.maskedFields[table] = ['source_field_id']
+      else rows[0]!['target_definition_id'] = 'D-SAME-CODE'
+      await expect(f.editor.save()).rejects.toThrow(/原映射|映射复核|不可读/)
+      expect(f.http.saves).toEqual([])
+      expect(f.editor.hasDraft()).toBe(true)
+      expect(f.editor.needsReadback).toBe(false)
+      expect(f.editor.mappingIds()).toEqual(mode === 'delete' ? [] : ['M1'])
+      f.http.records[table] = [{...savedMapping}]
+      delete f.http.maskedFields[table]
+      delete f.http.beforeDefinitionRead
+      const writes = vi.fn(async () => undefined)
+      f.http.beforeSave = writes
+      await expect(f.editor.save()).resolves.toBe(true)
+      expect(writes).toHaveBeenCalledTimes(1)
+      if (mode === 'delete') {
+        expect(f.http.saves.find(item => item.table === table)?.deleted).toEqual([expect.objectContaining({id: 'M1'})])
+        expect(f.editor.mappingIds()).toEqual([])
+      }
+      expect(f.editor.savedBinding()?.id).toBe('B1')
+    })
+
+  it.each(['target_definition_id', 'target_definition_code', 'source_field_id', 'source_field_name',
+    'version_no', 'sort_no', 'mapping_kind', 'mapping_value', 'target_member_code', 'required_flag'])(
+    '回执成功后未编辑的 %s 变化，仅核原提交', async field => {
+      const f = await selected()
+      edit(f, {description: '只改说明'})
+      f.http.beforeSave = async () => {
+        const row = f.http.records[table]![0]!
+        row[field] = field === 'required_flag' ? false : ['version_no', 'sort_no'].includes(field) ? 9 : 'other'
+      }
+      await expect(f.editor.save()).rejects.toThrow(new RegExp(`已保存.*${field}`))
+      expect(f.editor.needsReadback).toBe(true)
+      expect(f.editor.savedBinding()).toBeUndefined()
+      f.http.records[table] = [{...savedMapping}]
+      await expect(f.editor.save()).resolves.toBe(true)
+      expect(f.http.saves).toHaveLength(1)
+      expect(f.editor.savedBinding()?.id).toBe('B1')
+    })
+
+  it.each(['mapping', 'binding'] as const)('原 %s 视图被同键刷新，不交接旧查询', async name => {
+    const f = await selected()
+    expect(f.editor.savedBinding()?.id).toBe('B1')
+    await f.editor[name].refresh()
+    expect(f.editor.savedBinding()).toBeUndefined()
+    edit(f, {description: 'still here'})
+    await expect(f.editor.save()).rejects.toThrow(/重新选择来源/)
+    expect(f.http.saves).toEqual([])
+  })
+
+  it('等待台账时被改挂的原映射在首写前被识别', async () => {
+    const f = await selected()
+    edit(f, {binding_version: '3'})
+    f.hasLedgerRecords.mockImplementationOnce(async () => {
+      f.http.records[table]![0]!['version_no'] = 4
+      return false
+    })
+    await expect(f.editor.save()).rejects.toThrow('原映射')
+    expect(f.editor.hasDraft()).toBe(true)
+    expect(f.http.saves).toEqual([])
+  })
+
+  it('映射复核等待期间继续输入，不提交原草稿', async () => {
+    const f = await selected()
+    f.editor.mapping.updateEditingValue('M1', 'version_no', '3')
+    f.http.beforeDefinitionRead = async name => {
+      if (name === table) f.editor.mapping.updateEditingValue('M1', 'version_no', '4')
+    }
+    await expect(f.editor.save()).rejects.toThrow('待提交内容已变化')
+    expect(f.editor.mapping.getEditingRow('M1')?.['version_no']).toBe('4')
+    expect(f.http.saves).toEqual([])
+  })
+
+  it('未改动的历史空标志按原值回读，不能解释成否', async () => {
+    const f = await open({bindings: [binding({status: 0})], mappings: [{...savedMapping, required_flag: null}]})
+    await f.editor.selectSource('data-model', 'MODEL')
+    edit(f, {description: '原标志为空'})
+    f.http.beforeSave = async () => {f.http.records[table]![0]!['required_flag'] = false}
+    await expect(f.editor.save()).rejects.toThrow(/已保存.*required_flag/)
+    f.http.records[table]![0]!['required_flag'] = null
+    await expect(f.editor.save()).resolves.toBe(true)
+    expect(f.http.saves).toHaveLength(1)
+  })
+
+  it.each(['1.5', '0x10', '9007199254740992'])('原表拒绝无效映射版本 %s，修正后只提交对应行', async value => {
+    const f = await selected(false)
+    f.editor.mapping.updateEditingValue('M1', 'version_no', value)
+    await expect(f.editor.save()).rejects.toThrow(/映射版本|version_no/)
+    expect(f.http.saves).toEqual([])
+    expect(f.editor.hasDraft()).toBe(true)
+    f.editor.mapping.updateEditingValue('M1', 'version_no', '4')
+    await expect(f.editor.save()).resolves.toBe(true)
+    expect(f.http.saves).toEqual([expect.objectContaining({table, changed: [expect.objectContaining({id: 'M1', version_no: '4'})]})])
+    const next = await open({bindings: [binding({status: 0})], mappings: f.http.records[table]!})
+    await next.editor.selectSource('data-model', 'MODEL')
+    expect(next.editor.savedBinding()?.bindingVersion).toBe(2)
+    expect(next.editor.mapping.rows[0]).toMatchObject({id: 'M1', target_definition_id: 'D1', version_no: '4'})
+    expect(next.editor.definition.rows.find(item => item['id'] === 'D1')?.['version_no']).toBe(7)
+    expect(next.http.saves).toEqual([])
+  })
+
+  it('首写复查只取原绑定，跨页有一条异动也应保留草稿', async () => {
+    const second = {...savedMapping, id: 'M2', source_field_id: 'F-ACCOUNT', source_field_name: 'account_set', sort_no: 2}
+    const f = await open({bindings: [binding()], mappings: [savedMapping, second, {...savedMapping, binding_id: 'B2', id: 'M3'}]})
+    f.http.paginatedTables.add(table)
+    f.editor.mapping.pageSize = 1
+    await f.editor.selectSource('data-model', 'MODEL')
+    expect(f.editor.mappingIds()).toEqual(['M1', 'M2'])
+    edit(f, {description: '跨页核对'})
+    const start = f.http.reads.length
+    f.http.records[table]![1]!['target_definition_id'] = 'CHANGED'
+    await expect(f.editor.save()).rejects.toThrow('原映射')
+    const reads = f.http.reads.slice(start).filter(call => call.table === table)
+    expect(reads).toHaveLength(2)
+    for (const call of reads) expect(call.data).toMatchObject({Table: [{Filter: {Field: 'binding_id', Operator: 'equal'}}]})
+    expect(f.http.saves).toEqual([])
+    expect(f.editor.hasDraft()).toBe(true)
+    f.http.records[table]![1]!['target_definition_id'] = 'D1'
+    f.http.records[table]![2]!['target_definition_id'] = 'OTHER'
+    await expect(f.editor.save()).resolves.toBe(true)
+    expect(f.editor.mappingIds()).toEqual(['M1', 'M2'])
+    expect(f.http.saves).toHaveLength(1)
+  })
+
+  it('载入集合期间映射独立重查不接收混合结果', async () => {
+    const f = await open({bindings: [binding()], mappings: [savedMapping]})
+    f.http.beforeDefinitionRead = async name => {
+      if (name === 'Bil_Dimension_Source_Collection') {
+        delete f.http.beforeDefinitionRead
+        await f.editor.mapping.refresh()
+      }
+    }
+    await expect(f.editor.selectSource('data-model', 'MODEL')).rejects.toThrow(/已失效|重新选择来源/)
+    expect(f.editor.savedBinding()).toBeUndefined()
+    expect(f.http.saves).toEqual([])
+  })
+
+  it('确认后映射字段不可读，撤掉遮蔽再核原键不重发', async () => {
+    const f = await selected()
+    edit(f, {description: '单独保存'})
+    f.http.beforeSave = async () => {f.http.maskedFields[table] = ['target_definition_id']}
+    await expect(f.editor.save()).rejects.toThrow(/已保存.*不可读/)
+    expect(f.editor.savedBinding()).toBeUndefined()
+    delete f.http.maskedFields[table]
+    await expect(f.editor.save()).resolves.toBe(true)
+    expect(f.http.saves).toHaveLength(1)
+  })
+
+  it('平台事件同键换定义，恢复后只写修改的映射并独立重开', async () => {
+    const b = binding({source_kind: 'platform-event', source_model_id: '', source_model_meta_name: '',
+      source_contract_id: 'platform.enterprise-task.v2', event_code: 'enterprise.task.changed', payload_version: 2})
+    const m = {...savedMapping, source_field_id: 'status', source_field_name: '任务状态',
+      target_definition_id: 'D-STATUS', target_definition_code: 'task.status'}
+    const f = await open({bindings: [b], mappings: [m]})
+    await f.editor.selectSource('platform-event', 'platform.enterprise-task.v2')
+    f.editor.mapping.updateEditingValue('M1', 'version_no', '3')
+    f.http.records[table]![0]!['target_definition_id'] = 'OTHER'
+    await expect(f.editor.save()).rejects.toThrow('原映射')
+    expect(f.http.saves).toEqual([])
+    f.http.records[table] = [{...m}]
+    await expect(f.editor.save()).resolves.toBe(true)
+    expect(f.http.saves).toHaveLength(1)
+    const next = await open({bindings: [b], mappings: f.http.records[table]!})
+    await next.editor.selectSource('platform-event', 'platform.enterprise-task.v2')
+    expect(next.editor.savedBinding()).toMatchObject({id: 'B1', bindingVersion: 2, sourceKind: 'platform-event'})
+    expect(next.editor.mapping.rows).toEqual([expect.objectContaining({...m, version_no: '3'})])
+  })
+})

@@ -7,7 +7,7 @@
  *   正式模型结构（集合父子主键、外键身份）仍经数据空间设计 API 读取核验。数据模型事件与来源提交协议由各自编辑器维护。
  * AI用途：修改维度来源绑定的业务核验时在此调整，页面组合式函数只负责门禁、代次与对话框状态。
  */
-import {DimensionSourceCollections, verifyDimensionReferences} from '@spark-appworks/spark-reference-data'
+import {DimensionSourceCollections, DimensionSourceMappings, verifyDimensionReferences} from '@spark-appworks/spark-reference-data'
 import {DataViewOptionCatalog, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import type {DataSpaceDesignApi} from '@/platform-adapters/api'
 import {captureDimensionBindingReadback} from './binding-readback'
@@ -60,8 +60,6 @@ const SNAPSHOT_KINDS: Readonly<Record<string, FieldKind>> = {
   account_field_id: 'text', account_field_name: 'text', source_model_id: 'text', source_model_meta_name: 'text',
 }
 const PROTECTED_FIELDS = ['projection_role', 'account_field_id', 'account_field_name', 'source_model_id', 'source_model_meta_name', 'binding_version'] as const
-const MAPPING_EFFECT_FIELDS = ['source_field_id', 'source_field_name', 'target_definition_id', 'target_definition_code',
-  'target_member_id', 'target_member_code', 'mapping_kind', 'mapping_value', 'required_flag', 'version_no'] as const
 const VALIDATED_HEADER_FIELDS = ['source_application_id', 'source_node_id', 'source_kind', 'binding_code', 'status', 'effective_from',
   'effective_to', ...Object.keys(SNAPSHOT_KINDS)]
 
@@ -124,8 +122,8 @@ export class DimensionSourceBindingEditor {
   #model: DimensionSourceModel | undefined
   #contract: DimensionSourceContract | undefined
   #bindingId: Id | undefined
-  /** 两个集合视图须仍属于上次成功装载或回读的查询。 */
-  #collectionProof: (() => void) | undefined
+  /** 主行、映射、集合和父候选须仍属于上次成功装载或回读的各自查询。 */
+  #selectionProof: (() => void) | undefined
   #persisted: Snapshot | undefined
   #readbackPending = false
   #verifyReadback: ReturnType<typeof captureDimensionBindingReadback> | undefined
@@ -213,8 +211,8 @@ export class DimensionSourceBindingEditor {
   savedBinding(): DimensionSourceSavedBinding | undefined {
     const id = this.#bindingId
     if (id === undefined || !this.#kind || this.unknown || this.#readbackPending || this.hasDraft() || this.binding.dirtyTracking.isPendingCreate(id)) return undefined
-    if (!this.#collectionProof) return undefined
-    try {this.#input.target.assertCurrent(); this.#collectionProof()} catch {return undefined}
+    if (!this.#selectionProof) return undefined
+    try {this.#input.target.assertCurrent(); this.#selectionProof()} catch {return undefined}
     const row = this.binding.rows.find(item => this.binding.getPkKey(item) === id)
     if (!row) return undefined
     return {id: String(id), sourceKind: this.#kind, eventCode: text(row['event_code']), bindingVersion: Number(row['binding_version']),
@@ -246,6 +244,7 @@ export class DimensionSourceBindingEditor {
     this.#reset()
     this.binding.queryContext = {applicationId: target.applicationId, nodeId: target.nodeId}
     await this.#refresh(this.binding)
+    const assertBinding = this.binding.captureReadResult()
     selected?.assertCurrent()
     const matches = this.binding.rows.filter(row => {
       assertReadable(this.binding, row, ['source_kind', 'source_model_id', 'source_contract_id'])
@@ -271,12 +270,18 @@ export class DimensionSourceBindingEditor {
       }
       this.#fieldCatalog.replace(contract ? contract.fields.filter(field => field.semanticRole === 'dimension').map(field => ({value: field.id,
         label: field.name, name: field.name, dimensionCode: field.dimensionCode ?? '', valueType: field.valueType})) : [])
-      for (const view of [this.#mappingViews[kind], this.collection, this.collectionParents]) {
+      const mapping = this.#mappingViews[kind]
+      mapping.queryContext = {bindingId: String(id)}
+      await this.#refresh(mapping)
+      const assertMapping = mapping.captureReadResult()
+      for (const view of [this.collection, this.collectionParents]) {
         view.queryContext = {bindingId: String(id)}
         await this.#refresh(view)
       }
       selected?.assertCurrent()
-      this.#collectionProof = DimensionSourceCollections.capture(this.collection, this.collectionParents, String(id))
+      assertBinding()
+      assertMapping()
+      this.#acceptViews(mapping, String(id))
       if (kind === 'platform-event' && this.collection.rows.length) throw new Error('平台注册事件来源不支持数据空间集合，请先治理已有集合记录')
       this.#bindingId = id
       this.#kind = kind
@@ -388,6 +393,17 @@ export class DimensionSourceBindingEditor {
     return true
   }
 
+  #acceptViews(mapping: DataView, bindingId: string): void {
+    DimensionSourceMappings.checkRows(mapping, bindingId)
+    const original = this.binding.captureReadResult(), fields = mapping.captureReadResult()
+    const collections = DimensionSourceCollections.capture(this.collection, this.collectionParents, bindingId)
+    this.#selectionProof = () => {
+      try {original(); fields()}
+      catch (cause) {throw Error('来源绑定或映射查询已变化，请重新选择来源', {cause})}
+      collections()
+    }
+  }
+
   #acceptReadback(): void {
     const {target} = this.#input
     const row = this.binding.rows.find(item => this.binding.getPkKey(item) === this.#bindingId)
@@ -397,7 +413,7 @@ export class DimensionSourceBindingEditor {
     if (text(row['source_application_id']) !== target.applicationId || text(row['source_node_id']) !== target.nodeId) {
       throw new Error('回读结果不属于当前蓝图节点')
     }
-    this.#collectionProof = DimensionSourceCollections.capture(this.collection, this.collectionParents, String(this.#bindingId))
+    this.#acceptViews(this.mapping, String(this.#bindingId))
     this.binding.setCurrentRow(row)
     this.#mappingIds = new Set(this.mappingIds())
     this.#collectionIds = new Set(this.collectionIds())
@@ -430,12 +446,7 @@ export class DimensionSourceBindingEditor {
     const mappings: DefinitionSelection[] = mappingIds.map((id, index) => ({id, index, mapping: this.mapping.getEditingRow(id) ?? {}}))
     const enabled = bit(header['status']) === 1
     if (enabled && mappings.length === 0) throw new Error('启用来源绑定前至少配置一个正式字段映射')
-    const pairs = new Set<string>()
-    for (const {index, mapping} of mappings) {
-      const pair = `${text(mapping['source_field_id'])}\u0000${text(mapping['target_definition_id'])}`
-      if (pairs.has(pair)) throw new Error(`第 ${index + 1} 行与已有字段维度映射重复`)
-      pairs.add(pair)
-    }
+    DimensionSourceMappings.checkPairs(mappings.map(item => item.mapping))
     const collections = this.#collections()
     const checkDraft = this.#captureDraft(bindingId)
     const protectedChanged = persisted !== undefined && this.#protectedChanged(persisted, header)
@@ -449,7 +460,7 @@ export class DimensionSourceBindingEditor {
       if (checkAll || this.mapping.dirtyTracking.isPendingCreate(id)) return true
       if (!changed(this.mapping, id)) return false
       const changes = {...this.mapping.getDirtyChanges(id), ...this.mapping.getEditingPatch(id)}
-      return Object.hasOwn(changes, 'target_definition_id')
+      return Object.hasOwn(changes, 'target_definition_id') || Object.hasOwn(changes, 'target_definition_code')
     })
     // 查台账和集合期间保留候选查询身份。全部前置完成后才按原键取最新定义。
     const original = selections.length ? this.definition.captureReadResult() : undefined
@@ -479,6 +490,15 @@ export class DimensionSourceBindingEditor {
     }) : undefined
     const assertDraft = () => { checkInputs(); checkSelection?.() }
     assertDraft()
+    // 依赖检查期间同一映射键也可能被改挂。在原表独立读原绑定，不动编辑行，不重选历史定义。
+    if (persisted && this.hasDraft()) {
+      await readDimensionReference({template: this.mapping, queryContext: {bindingId: String(bindingId)},
+        assertCurrent: assertDraft, failure: '来源映射复核失败'}, probe => {
+        DimensionSourceMappings.checkRows(probe, String(bindingId))
+        if (persisted.mappings !== this.#mappingSignature(probe)) throw Error('来源绑定原映射已变化，请重新读取后再保存')
+      })
+      assertDraft()
+    }
     return {assertDraft, protectedChanged}
   }
 
@@ -530,7 +550,7 @@ export class DimensionSourceBindingEditor {
     this.#contract = undefined
     this.#bindingId = undefined
     this.#persisted = undefined
-    this.#collectionProof = undefined
+    this.#selectionProof = undefined
     this.#readbackPending = false
     this.#verifyReadback = undefined
     this.#mappingIds = new Set()
@@ -574,10 +594,10 @@ export class DimensionSourceBindingEditor {
     validateCollectionModels(root, models, collections)
   }
 
-  #mappingSignature(): string {
-    return JSON.stringify(this.mappingIds().map(id => {
-      const row = this.mapping.getEditingRow(id)
-      return [id, ...MAPPING_EFFECT_FIELDS.map(field => row?.[field])]
+  #mappingSignature(view = this.mapping): string {
+    return JSON.stringify(liveIds(view).map(id => {
+      const row = view.getEditingRow(id)
+      return [id, ...DimensionSourceMappings.fields.map(field => row?.[field])]
     }))
   }
 
@@ -586,8 +606,8 @@ export class DimensionSourceBindingEditor {
       const header = this.binding.getEditingRow(bindingId)
       return JSON.stringify([VALIDATED_HEADER_FIELDS.map(field => header?.[field]), this.#mappingSignature(), this.#collectionsSignature()])
     }
-    const captured = signature(), proof = this.#collectionProof
-    if (!proof) throw Error('来源集合尚未读取')
+    const captured = signature(), proof = this.#selectionProof
+    if (!proof) throw Error('来源绑定及明细尚未读取')
     return () => {
       this.#input.target.assertCurrent()
       proof()

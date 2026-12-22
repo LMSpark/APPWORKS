@@ -299,6 +299,35 @@ describe('application function page dimension source design', () => {
     expect(page.dimensionSource.bindingSpecs.value.find(spec => spec.field === 'event_code')?.readonly).toBe(true)
     page.dimensionSource.close()
   })
+
+  it('来源字段映射确认后换目标，页面阻断事件和提交协议，核对原键后恢复', async () => {
+    const f = await dimension()
+    const table = 'Bil_Dimension_Source_Mapping'
+    f.http.records['Bil_Dimension_Source_Binding'] = [{id: 'B', source_application_id: TARGET, source_node_id: 'NODE-2',
+      source_kind: 'data-model', binding_code: 'expense', source_model_id: 'MODEL', source_model_meta_name: 'Expense',
+      source_contract_id: '', event_code: 'expense', binding_version: 1, payload_version: 1, status: 1, projection_role: 'business-result'}]
+    const original = {id: 'M', binding_id: 'B', source_field_id: 'F-AMOUNT', source_field_name: 'amount',
+      target_definition_id: 'D1', target_definition_code: 'cost', mapping_kind: 'direct', sort_no: 1, version_no: 3, required_flag: false}
+    f.http.records[table] = [{...original}]
+    const {page, state} = await bound()
+    const source = page.dimensionSource
+    await source.openEditor()
+    await source.selectModel({rowid: 'MODEL'})
+    const binding = state.blueprintPageRuntime.value.resolveView(source.bindingViewKey.value)!
+    binding.updateEditingValue('B', 'description', '核对目标')
+    f.http.beforeSave = async () => {f.http.records[table]![0]!['target_definition_id'] = 'another'}
+    await source.save()
+    expect(source.dialogError.value).toContain('target_definition_id')
+    expect(source.needsReadback.value).toBe(true)
+    expect(source.eventEntryReason.value).toContain('先保存并回读')
+    expect(source.commitEntryReason.value).toContain('先保存并回读')
+    f.http.records[table] = [original]
+    await source.save()
+    expect(source.dialogError.value).toBe('')
+    expect(source.eventEntryReason.value).toBe('')
+    expect(source.commitEntryReason.value).toBe('')
+    expect(f.http.saves).toHaveLength(1)
+  })
 })
 
 describe('application function page navigation and delivery', () => {

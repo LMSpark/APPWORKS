@@ -11,6 +11,7 @@ registerAllRenderers()
 type ImportOriginal = <T = unknown>() => Promise<T>
 
 export const httpFns = {
+  request: vi.fn(),
   get: vi.fn(),
   requestFull: vi.fn(),
   put: vi.fn(),
@@ -376,6 +377,7 @@ export async function resetDevStatePageFileFixture() {
   pageFiles.files.clear()
   pageFiles.readFailures=0
   pageFiles.legacyReads.length=0
+  httpFns.request.mockReset()
   httpFns.requestFull.mockImplementation(requestFullFromGet)
   httpFns.clearCache.mockImplementation(() => undefined)
   httpFns.interceptors.request.use.mockImplementation(() => () => undefined)

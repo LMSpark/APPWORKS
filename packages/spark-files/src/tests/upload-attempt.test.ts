@@ -1,5 +1,5 @@
 import {expect, it, vi} from 'vitest'
-import {FileUploadAttempt, FileUploadUnconfirmed} from '../index'
+import {FileUploadAttempt, FileUploadUnconfirmed, verifyRegisteredFile} from '../index'
 
 function fixture() {
   const file = new File(['a'],'a.pdf')
@@ -85,4 +85,21 @@ it('withdraws the last confirmation during and after a failed reread, then recov
   await f.upload.verify()
   expect(f.upload.confirmedFor(f.file.name,f.file.size)).toBe(f.receipt)
   expect(f.dispatch).toHaveBeenCalledOnce()
+})
+
+it.each(['exact','id','name','size','content','version','status','late'])('按文件键、字节和两次登记核对原件 %s',async mode=>{
+  const file = new File(['a'],'a.docx')
+  const ack = {fileId:'f1',originalName:file.name,sizeBytes:1,status:'PENDING',statusVersion:2}
+  const read = vi.fn().mockResolvedValueOnce({...ack,...(mode==='id'?{fileId:'f2'}:mode==='name'?{originalName:'b.docx'}:mode==='size'?{sizeBytes:2}:{})})
+    .mockResolvedValueOnce({...ack,status:'READY',statusVersion:mode==='version'?1:mode==='status'?2:3})
+  let expired=false
+  const result = verifyRegisteredFile({
+    file,bytes:new Uint8Array([97]),fileId:'f1',receipt:ack,read,
+    download:async()=>{expired=mode==='late';return new Uint8Array([mode==='content'?98:97])},
+    assertCurrent:()=>{if(expired)throw Error('expired')},
+  })
+  if(mode==='exact'){
+    await expect(result).resolves.toMatchObject({fileId:'f1',status:'READY',statusVersion:3})
+    expect(read).toHaveBeenCalledTimes(2)
+  }else await expect(result).rejects.toThrow()
 })

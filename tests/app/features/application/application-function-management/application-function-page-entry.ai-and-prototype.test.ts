@@ -2,6 +2,7 @@ import {flushPromises} from '@vue/test-utils'
 import {describe, expect, it, vi} from 'vitest'
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
 import {LowcodeDesignFileUpload} from '@/platform-adapters/api'
+import * as SparkComponent from '@spark-appworks/spark-component'
 import {sanitizeRichTextHtml} from '@spark-appworks/spark-component'
 import {BLUEPRINT_AI_REJECTED} from '@/views/features/application/application-function-management/ui/application-function-page-contract'
 import {BlueprintWorkspaceDataView} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
@@ -96,6 +97,51 @@ function originalVersion(view: DataView | undefined, id: string): DataRow {
 }
 
 describe('application function page AI and prototype', () => {
+  it.each(['register','existing','cancel','stale','pending'])('在原策划窗口选择本人 DOCX %s', async mode=>{
+    const {state,wrapper,router}=await setup({nodeId:'NODE-1'})
+    const service=SparkComponent.buildPageService(router)
+    const original=new File(['a'],'plan.docx')
+    const selected={file:original,name:original.name,size:original.size,type:original.type,lastModified:original.lastModified}
+    const call=vi.spyOn(SparkComponent,'consumeRequiredPageService').mockReturnValue(service)
+    const copy=vi.spyOn(service,'copyText').mockResolvedValue(undefined)
+    vi.spyOn(service,'showMessage').mockImplementation(()=>undefined)
+    const confirm=vi.spyOn(service,'showConfirm').mockResolvedValue(mode!=='cancel')
+    const prompt=vi.spyOn(service,'showPrompt').mockResolvedValue('aif_17')
+    const browse=vi.spyOn(service,'browseFiles').mockImplementation(async()=>{
+      if(mode==='stale')state.closeProjectPlanningDocumentImportDialog()
+      return [selected]
+    })
+    try{
+      if(mode==='pending')state.planningFileReview.value={text:'待原键核对',verified:false,pending:true,canCheck:true}
+      await wrapper.findAll('button').find(item=>item.text()==='AI 策划')!.trigger('click')
+      await flushPromises()
+      const area:Element|null=document.querySelector('.project-planning-import__files') ?? wrapper.element.querySelector('.project-planning-import__files')
+      const buttons=Array.from(area?.querySelectorAll('button') ?? [])
+      const choose=buttons.find(item=>item.textContent?.trim()===(mode==='existing'?'核对已有文件':'登记 DOCX'))
+      expect(choose).toBeDefined()
+      choose?.click()
+      await flushPromises()
+      if(mode==='pending'){
+        expect(choose?.disabled).toBe(true)
+        buttons.find(item=>item.textContent?.trim()==='只核原件')?.click()
+        expect(state.recheckPlanningFile).toHaveBeenCalledOnce()
+      }
+      expect(browse).toHaveBeenCalledTimes(mode==='pending'?0:1)
+      expect(prompt).toHaveBeenCalledTimes(mode==='existing'?1:0)
+      expect(confirm).toHaveBeenCalledTimes(mode==='cancel'||mode==='register'?1:0)
+      if(mode==='register'||mode==='existing'){
+        state.planningFileReview.value={text:'已核对',verified:true,fileId:'aif_17',pending:false}
+        await flushPromises()
+        Array.from(area?.querySelectorAll('button')??[]).find(item=>item.textContent?.trim()==='复制文件 ID')?.click()
+        await flushPromises()
+        expect(copy).toHaveBeenCalledWith('aif_17')
+        expect(state.handleProjectPlanningDocumentFileSelected).toHaveBeenCalledWith(original,mode==='register'?undefined:'aif_17')
+      }else expect(state.handleProjectPlanningDocumentFileSelected).not.toHaveBeenCalled()
+      expect(state.projectPlanningAttachmentRef.value).toBe('orders.docx')
+      expect(state.runProjectPlanningDocumentImportAi).not.toHaveBeenCalled()
+    }finally{call.mockRestore()}
+  })
+
   it.each(['pending', 'textOnly', 'missing', 'review', 'switch', 'allow', 'reject'])('opens planning on the current blueprint view (%s)', async mode => {
     const {state, wrapper} = await setup({nodeId: 'NODE-1'})
     if (mode === 'pending') vi.spyOn(state, 'hasUnconfirmedBlueprintWrite').mockReturnValue(true)

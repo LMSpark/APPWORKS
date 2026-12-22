@@ -1,41 +1,38 @@
 /**
  * @module app:services/project-planning-attachments
- * 职责：识别 DOCX 策划附件并声明预期的上传输入和引用结果。
- * 边界：当前上传入口直接拒绝，尚缺写前镜像、原次日志、回读和补偿合同。
- * AI用途：核对附件引用所需字段，不能据文件识别成功认定模型已收到附件。
+ * 职责：把本人 DOCX 资料的登记和原件核对限制在当前蓝图租约。
+ * 边界：AI 文件 ID 不写入项目附件引用。没有绑定回执时不更改需求和发布输入。
+ * AI用途：从原会话核实个人资料的传输、登记、独立回读和失败恢复。
  */
+import {createPlanningFileResource} from '@/platform-adapters/resources/shared/planning-file-resource'
+import type {BlueprintOwnerSession} from '@/services/project/blueprint-owner-session'
 
-/** 约定上传完成后应返回的策划附件引用与文件信息，当前上传入口尚未开放。 */
-export type ProjectPlanningAttachmentUploadResult = Readonly<{
-  /** 关联策划输入与原附件的引用。 */
-  planningAttachmentRef: string
-  /** 上传前的附件名称。 */
-  originalFilename: string
-  /** 描述附件媒体类型的声明。 */
-  contentType?: string
-  /** 以字节计量的附件大小。 */
-  sizeBytes: number
-  /** 附件记录建立的时间。 */
-  createdAt?: string
-  /** 附件最近变更时间。 */
-  updatedAt?: string
-}>
-
-/** 指定目标项目和本地文件的上传意图，当前入口拒绝派发。 */
-export type UploadProjectPlanningAttachmentCommand = Readonly<{
-  /** 定位本次业务所属的应用，不能替代认证租户。 */
-  projectId: string
-  /** 本次实际提交的策划附件。 */
+/** 区分再次读取原件和首次登记。空 ID 仍走只读分支并明确报错。 */
+type Material = Readonly<{
+  /** 当前选择的 DOCX，空件不进入登记。 */
   file: File
+  /** 已登记文件的 ID，存在时禁止上传。 */
+  existingId?: string
+  /** 工作台正在编辑的目标项目，独立于实际请求执行域。 */
+  projectId: string
+  /** 拥有原蓝图视图的会话，切换租约后失效。 */
+  session: BlueprintOwnerSession
+  /** 项目、需求修订及本次操作仍然一致时返回真。 */
+  current: () => boolean
 }>
 
-export function isProjectPlanningDocumentFile(file: File): boolean {
-  return file.name.trim().toLowerCase().endsWith('.docx')
-}
-
-export function uploadProjectPlanningAttachment(
-  command: UploadProjectPlanningAttachmentCommand,
-): Promise<ProjectPlanningAttachmentUploadResult> {
-  void command
-  return Promise.reject(new Error('lowcode 文件上传接口不满足写前镜像、journal、readback 与补偿门禁'))
+/** 原文件和服务回执均留在资源持有者内，视图只显示当前操作的状态。 */
+export function preparePlanningDocument(input: Material) {
+  const {file,session,projectId} = input
+  if (!file.name.toLowerCase().endsWith('.docx') || file.size === 0) throw Error('请选择非空的 .docx 策划文档')
+  const lease = session.lease
+  if (lease?.blueprint.projectId !== projectId) throw Error('没有原应用的正式蓝图视图')
+  const assertCurrent = () => {
+    session.assertCurrent(lease)
+    if (!input.current() || lease.blueprint.projectId !== projectId) throw Error('项目或需求已变化，请重新核对')
+  }
+  return createPlanningFileResource({
+    file,original:lease.blueprint.dataSet,executionProjectId:lease.executionProjectId,assertCurrent,
+    ...(input.existingId === undefined ? {} : {existingId:input.existingId}),
+  })
 }

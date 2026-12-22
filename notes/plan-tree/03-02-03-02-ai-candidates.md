@@ -42,7 +42,7 @@
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |
 | [03-02-03-02-01](#03-02-03-02-01) 限定建设意图 | 宿主分别限定可用节点和页面设计模式。[project-planning-agent-workflow-binding.ts 230](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L230)、[page-design-ai-runner.ts 218](../../src/services/page-design/page-design-ai-runner.ts#L218) | 验证复用 | 建设意图属宿主，模型会话不能自行扩展范围 | 取同一输入分别进入澄清、建议和交付，核实际工具清单 |
-| [03-02-03-02-02](#03-02-03-02-02) 固定人工决定 | 工作台可核原文与修订，但上传和绑定两个函数都明确拒绝。AI 文件资产有 fileId 和处理状态，不能直接充当 planningAttachmentRef。[project-planning-attachments.ts 40](../../src/services/project-planning/project-planning-attachments.ts#L40)、[dev-state-ai-workflows.ts 146](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L146)、[dev-state-ai-workflows.ts 617](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L617) | 解除限制 | 与上传登记共用一次验证。需求方明确修订所持引用及替换条件，宿主接回绑定后换版重开，旧决定不得沿用。 | 以同一材料原件和修订重开工作台，核换版、原决定和旧授权失效 |
+| [03-02-03-02-02](#03-02-03-02-02) 固定人工决定 | 人工决定继续核原需求与修订。个人 DOCX 登记、按键读取与原件核对已接到工作台。处理状态版本不作需求修订，个人文件 ID 不作项目附件引用。[project-planning-attachments.ts 25](../../src/services/project-planning/project-planning-attachments.ts#L25)、[dev-state-ai-workflows.ts 636](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L636)、[dev-state-ai-workflows.ts 600](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L600)、[dev-state-ai-workflows.ts 717](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L717) | 解除限制 | 与上传登记共用一次验证。需求方明确修订所持引用及替换条件，宿主接回绑定后换版重开，旧决定不得沿用。 | 以同一材料原件和修订重开工作台，核换版、原决定和旧授权失效 |
 | [03-02-03-02-03](#03-02-03-02-03) 生成蓝图与页面 | 按原项目隔离策划候选，页面候选留在本次编辑器，工作台接收蓝图、登记及查询配置。[project-planning-ai-runner.ts 158](../../src/services/project-planning/project-planning-ai-runner.ts#L158)、[page-design-ai-runner.ts 330](../../src/services/page-design/page-design-ai-runner.ts#L330) | 验证复用 | 跨工作区正式材料修订仍由固定决定和移交核验 | 为蓝图、登记及查询配置分别保留原候选和会话引用，交人工审查 |
 | [03-02-03-02-04](#03-02-03-02-04) 接入验证规则 | 设计运行前有校验与放行检查。[page-design-gates.ts 172](../../src/services/page-design/page-design-gates.ts#L172)、[page-design-ai-runner.ts 218](../../src/services/page-design/page-design-ai-runner.ts#L218) | 验证复用 | 页面校验不代表蓝图引用及数据范围都已有效 | 用失效引用、缺组件及越域视图核逐项拒绝，校验期间不写业务 |
 | [03-02-03-02-05](#03-02-03-02-05) 交付验证结论 | 可读取校验状态并格式化失败信息。[page-design-gates.ts 157](../../src/services/page-design/page-design-gates.ts#L157)、[page-design-gates.ts 334](../../src/services/page-design/page-design-gates.ts#L334) | 补齐功能 | 需区分未执行、未通过与本次通过 | 按原候选关联规则版本和结论，工作台不沿用同名旧结果 |
@@ -66,6 +66,8 @@
 
 2026-12-22 [第 1285 批](../data-space-retirement-ledger.md#appworks-integration-1285)（02、06、08、10，本地复核）。分别核对建设会话、v1 轮次与 AI 文件资产，定位需求上传、绑定两处明确拒绝。没有混用轮次或补写采纳。
 2026-12-22 [第 1284 批](../data-space-retirement-ledger.md#appworks-connections-1284)（02、06、08、10，本地复核，合并回归通过）。附件上传及需求修订登记合并取证。人工决定不替代逐对象许可，蓝图局部移动不证明整份采纳，已发工具未确认只查原次。
+
+2026-12-22 [第 1287 批](../data-space-retirement-ledger.md#appworks-planning-files-1287)（02，本地已验）。复用文件包和原工作台租约，单独核对资料登记与原件。正式引用另取项目修订回执。 当前策划发起轮次已有两种同路径服务声明，须以生效网关与原轮次回执区分。未改发起协议。
 
 ## 验收标准
 

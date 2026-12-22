@@ -20,10 +20,7 @@ import { capturePagePlanningSource, resolvePageDesignPlanningContext } from '@/s
 import { resolvePageCandidateCall } from '@/services/page-design/page-tool-call'
 import { runPageDesignAiSession } from '@/services/page-design/page-design-ai-runner'
 import { runProjectPlanningAiSession, type ProjectPlanningAiRunResult } from '@/services/project-planning/project-planning-ai-runner'
-import {
-  isProjectPlanningDocumentFile,
-  uploadProjectPlanningAttachment,
-} from '@/services/project-planning/project-planning-attachments'
+import {preparePlanningDocument} from '@/services/project-planning/project-planning-attachments'
 import type { BlueprintOwnerSession } from '@/services/project/blueprint-owner-session'
 import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import type { DataView } from '@spark-appworks/spark-data'
@@ -611,41 +608,80 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     matchesOpenedPlan = undefined
     options.projectPlanningDocumentImportDialogVisible.value = false
     if (planningFeedback.value?.type !== 'success') planningFeedback.value = undefined
+    if (registration?.dispatched) {
+      const canCheck = !!registration.fileId
+      planningFileReview.value = {pending:true,verified:false,canCheck,
+        text:canCheck ? '文件已登记，请只核对原件。' : '原文件登记结果待核，尚无可靠回执，请核实原操作，禁止重传。'}
+    } else if (!options.projectPlanningDocumentUploading.value) releasePlanningFile()
     options.projectPlanningDocumentFileName.value = ''
   }
 
-  function bindProjectPlanningAttachmentRef(attachmentRef: string): Promise<void> {
-    void attachmentRef
-    return Promise.reject(new Error('lowcode 项目附件绑定接口不满足写前镜像、journal、readback 与补偿门禁'))
+  const planningFileReview = shallowRef<Readonly<{text:string;pending:boolean;verified:boolean;canCheck?:boolean;fileId?:string}>>()
+  let registration: ReturnType<typeof preparePlanningDocument> | undefined
+  let materialDialog = 0
+  function releasePlanningFile(): void {
+    registration?.dispose()
+    registration = undefined
+    planningFileReview.value = undefined
   }
+  watch([options.currentEditor,options.currentScopeKey,()=>options.ownerSession.generation],releasePlanningFile,{flush:'sync'})
+  if (getCurrentScope()) onScopeDispose(releasePlanningFile)
 
-  async function handleProjectPlanningDocumentFileSelected(file: File): Promise<void> {
-    if (!isProjectPlanningDocumentFile(file)) {
-      options.addStatus('请选择 .docx 格式的项目策划文档', 'warning')
-      return
-    }
-    if (options.projectPlanningDocumentUploading.value || options.projectPlanningAiRunning.value ||
-      !options.projectPlanningDocumentImportDialogVisible.value) return
+  async function handleProjectPlanningDocumentFileSelected(file: File, existingId?: string): Promise<void> {
+    await inspectPlanningFile(file,existingId)
+  }
+  async function recheckPlanningFile(): Promise<void> {
+    if (registration?.dispatched && registration.fileId) await inspectPlanningFile()
+  }
+  async function inspectPlanningFile(file?: File, existingId?: string): Promise<void> {
+    if (options.projectPlanningDocumentUploading.value || hasActiveWorkflow() ||
+      !options.projectPlanningDocumentImportDialogVisible.value || !matchesOpenedPlan?.() ||
+      !canStartPlanning() || (file && planningFileReview.value?.pending)) return
     const dialog = planningDialogRevision.value
     const workspace = options.currentEditor.value
-    const current = (): boolean => dialog === planningDialogRevision.value && workspace === options.currentEditor.value
+    const current = () => !disposed && dialog === planningDialogRevision.value &&
+      workspace === options.currentEditor.value && options.projectPlanningDocumentImportDialogVisible.value
+    const project = workspace.project, revision = project.revision
+    materialDialog = dialog
     options.projectPlanningDocumentUploading.value = true
-    options.projectPlanningDocumentFileName.value = file.name
     try {
-      const result = await uploadProjectPlanningAttachment({
-        projectId: options.projectId.value,
-        file,
-      })
-      if (!current()) return
-      await bindProjectPlanningAttachmentRef(result.planningAttachmentRef)
-      if (!current()) return
-      options.projectPlanningAttachmentRef.value = result.planningAttachmentRef
-      options.addStatus(`项目策划文档已上传并绑定: ${result.originalFilename}`, 'success')
+      if (file) {
+        releasePlanningFile()
+        // 让本次选择先结束。关闭或换域后不再建立任何新命令。
+        await nextTick()
+        if (!current()) return
+        registration = preparePlanningDocument({
+          file, projectId:options.projectId.value, session:options.ownerSession,
+          ...(existingId === undefined ? {} : {existingId}),
+          current:()=> !disposed && materialDialog === planningDialogRevision.value && !!matchesOpenedPlan?.() &&
+            options.projectPlanningDocumentImportDialogVisible.value && workspace === options.currentEditor.value &&
+            workspace.project === project && project.revision === revision && !options.hasUnconfirmedBlueprintWrite() && !options.isBlueprintSaving(),
+        })
+        options.projectPlanningDocumentFileName.value = file.name
+      }
+      const operation = registration
+      if (!operation) return
+      const result = await operation.check()
+      if (!current() || registration !== operation) return
+      planningFileReview.value = {pending:false,verified:true,fileId:result.fileId,
+        text:`原件已核对：${result.originalName}（${result.sizeBytes} 字节），文件 ID ${result.fileId}，处理状态 ${result.status}。仅确认原件一致，未更改项目绑定。`}
+      operation.dispose()
+      registration = undefined
     } catch (error) {
       if (!current()) return
-      options.projectPlanningDocumentFileName.value = ''
-      options.projectPlanningAttachmentRef.value = workspace.project.readProjectPlanningInput().planningAttachmentRef ?? ''
-      options.addStatus(`项目策划文档上传失败: ${String(error)}`, 'error')
+      const pending = !!registration?.dispatched
+      const id = registration?.fileId
+      const reason = error instanceof Error ? error.message : String(error)
+      const action = pending ? (id ? `已取得文件 ID ${id}，请只核对原件` : '文件登记待核，禁止重传') :
+        existingId === undefined && file ? '项目策划文档上传失败' : '策划原件核对失败'
+      const text = `${action}。 ${reason}`
+      planningFileReview.value = {text,pending,verified:false,canCheck:pending && !!id}
+      if (!pending) {
+        registration?.dispose()
+        registration = undefined
+        options.projectPlanningDocumentFileName.value = ''
+      }
+      options.addStatus(text,'error')
     } finally {
       options.projectPlanningDocumentUploading.value = false
     }
@@ -826,6 +862,8 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     planningFeedback,
     openProjectPlanningDocumentImportDialog,
     closeProjectPlanningDocumentImportDialog,
+    planningFileReview,
+    recheckPlanningFile,
     handleProjectPlanningDocumentFileSelected,
     runProjectPlanningDocumentImportAi,
   }

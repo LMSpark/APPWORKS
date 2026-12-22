@@ -7,7 +7,7 @@ import {buildProjectPlanningAgentInput, resolveProjectPlanningDomainRoot} from '
 import {useDevState} from '@/views/features/application/application-function-management/ui/blueprint-state/useDevState'
 import {getAppProjectBlueprintWorkspace} from '@/platform-adapters/project/project-shell'
 import {
-  mockBlueprintScenarioFixture, node, blueprintRoot, createBlueprintRuntimeDataSet, resetDevStatePageFileFixture,
+  httpFns, mockBlueprintScenarioFixture, node, blueprintRoot, createBlueprintRuntimeDataSet, resetDevStatePageFileFixture,
 } from './dev-state-page-file-closed-loop.fixtures'
 
 vi.mock('@/platform-adapters/data-space/runtime', async importOriginal => (await import('./dev-state-page-file-closed-loop.fixtures')).createDataSpaceRuntimeMock(importOriginal))
@@ -41,6 +41,122 @@ describe('项目策划附件与人工采纳', () => {
       expect(state.statusMessages.value.some(message => message.text.includes('项目策划文档上传失败'))).toBe(!reopen)
       expect(fixture.save).not.toHaveBeenCalled()
     } finally { scope.stop() }
+  })
+
+  it.each(['register','existing','wrong','late','scope','content','unknown','denied','progress','stale','empty-id','late-read','quarantine','bad-ack','changed'])('核对个人 DOCX 登记，保留原项目输入 %s',async mode=>{
+    const fixture=createBlueprintRuntimeDataSet('APP-A',blueprintRoot([], 'APP-A'))
+    mockBlueprintScenarioFixture(fixture.dataSet)
+    const scope=effectScope(), state=scope.run(()=>useDevState())!
+    try {
+      await state.openEditingProject({projectId:'APP-A'})
+      const project=getAppProjectBlueprintWorkspace({projectId:'APP-A'}).project
+      project.replaceProjectInfo({planningAttachmentRef:'keep.docx'})
+      state.openProjectPlanningDocumentImportDialog()
+      const file=new File(['a'],'plan.docx')
+      Object.defineProperty(file,'arrayBuffer',{value:async()=>new Uint8Array([97]).buffer})
+      const asset={fileId:'aif_17',originalName:file.name,sizeBytes:1,statusVersion:2,status:'UPLOADED'}
+      const calls:string[]=[]
+      let damaged=mode==='content'
+      httpFns.request.mockImplementation(async config=>{
+        config.onTransportAttempt?.(true)
+        calls.push(`${config.method} ${config.url}`)
+        if(config.method==='POST'){
+          expect(config.data.get('file')).toBe(file)
+          expect(config.retry).toBe(0)
+          if(mode==='unknown')throw Error('offline')
+          if(mode==='bad-ack')return {Code:200,Result:{}}
+          if(mode==='changed')project.replaceProjectInfo({description:'changed'})
+          if(mode==='denied')return {Code:403,Message:'无权登记'}
+          if(mode==='late'){state.closeProjectPlanningDocumentImportDialog();state.openProjectPlanningDocumentImportDialog()}
+          if(mode==='scope')httpFns.scopeToken='different'
+          return {Code:200,Result:asset}
+        }
+        if(config.url.endsWith('/download')){
+          expect(config.responseType).toBe('arraybuffer')
+          if(mode==='late-read' && calls.length===3){
+            state.closeProjectPlanningDocumentImportDialog()
+            state.openProjectPlanningDocumentImportDialog()
+          }
+          return new Uint8Array([0,damaged?98:97,0]).subarray(1,2)
+        }
+        return {Code:200,Result:{...asset,fileId:mode==='wrong'?'aif_28':asset.fileId,
+          status:mode==='quarantine'?'QUARANTINED':mode==='progress'?'READY':'UPLOADED',statusVersion:mode==='stale'?1:mode==='progress'?3:2}}
+      })
+      const known=mode==='existing'||mode==='wrong'?'aif_17':mode==='empty-id'?'':undefined
+      await state.handleProjectPlanningDocumentFileSelected(file,known)
+      const detail=state.planningFileReview.value
+      const base='/api/ai/v1/files',item=`${base}/aif_17`
+      if(['existing','register','progress'].includes(mode)){
+        expect(calls).toEqual([...(mode==='existing'?[]:[`POST ${base}`]),`GET ${item}`,`GET ${item}/download`,`GET ${item}`])
+        expect(detail?.verified,detail?.text).toBe(true)
+        expect(detail?.text).toContain('aif_17')
+      }else{
+        expect(detail?.verified).not.toBe(true)
+        if(mode==='wrong'||mode==='stale'||mode==='quarantine')expect(calls).not.toContain(`GET ${item}/download`)
+        if(mode==='late'||mode==='scope')expect(calls).toEqual([`POST ${base}`])
+        if(mode==='empty-id')expect(calls).toEqual([])
+        if(mode==='denied')expect(detail?.text).toContain('无权登记')
+        if(mode==='changed')expect(calls).toEqual([`POST ${base}`])
+        if(['content','unknown','bad-ack','late','late-read'].includes(mode)){
+          expect(detail?.pending).toBe(true)
+          expect(detail?.canCheck).toBe(mode==='content'||mode==='late-read')
+          damaged=false
+          await state.handleProjectPlanningDocumentFileSelected(file)
+          await state.recheckPlanningFile()
+          expect(calls.filter(call=>call.startsWith('POST'))).toHaveLength(1)
+          expect(state.planningFileReview.value?.verified).toBe(mode==='content'||mode==='late-read')
+          if(mode==='bad-ack'||mode==='unknown')expect(calls).toHaveLength(1)
+        }
+      }
+      expect(state.projectPlanningAttachmentRef.value).toBe('keep.docx')
+      expect(project.readProjectPlanningInput().planningAttachmentRef).toBe('keep.docx')
+      expect(fixture.save).not.toHaveBeenCalled()
+    }finally{scope.stop()}
+  })
+
+  it('用工作台实际取得的登记键在两个新工作区重查，拒绝同名替换及撤权，不重传或新增引用',async()=>{
+    const projectId='APP-A'
+    let id:string|undefined
+    let mode='register'
+    const calls:string[]=[]
+    const file=new File(['a'],'同名.docx')
+    Object.defineProperty(file,'arrayBuffer',{value:async()=>new Uint8Array([97]).buffer})
+    const record={fileId:'aif_888',originalName:file.name,sizeBytes:1,status:'READY',statusVersion:31}
+    httpFns.request.mockImplementation(async config=>{
+      config.onTransportAttempt(true)
+      calls.push(config.method)
+      if(config.method==='POST'){
+        expect(mode).toBe('register')
+        return {Code:200,Result:record}
+      }
+      expect(config.url).toMatch(/^\/api\/ai\/v1\/files\/aif_888(?:\/download)?$/)
+      if(mode==='revoked')return {Code:403,Message:'拒绝读取'}
+      return config.url.endsWith('/download') ? new Uint8Array([mode==='other'?98:97]) : {Code:200,Result:record}
+    })
+    for(mode of ['register','first','second','other','revoked']){
+      const fixture=createBlueprintRuntimeDataSet(projectId,blueprintRoot([],projectId))
+      mockBlueprintScenarioFixture(fixture.dataSet)
+      const scope=effectScope(), state=scope.run(()=>useDevState())!
+      try{
+        await state.openEditingProject({projectId},{force:true})
+        state.openProjectPlanningDocumentImportDialog()
+        expect(state.planningFileReview.value).toBeUndefined()
+        await state.handleProjectPlanningDocumentFileSelected(file,id)
+        const result=state.planningFileReview.value
+        if(mode==='register')id=result?.fileId
+        expect(id).toBe('aif_888')
+        if(mode==='revoked'||mode==='other'){
+          expect(result?.verified).toBe(false)
+          expect(result?.fileId).toBeUndefined()
+          expect(result?.text).toContain(mode==='other'?'字节不一致':'拒绝读取')
+        }else expect(result).toMatchObject({fileId:id,verified:true,pending:false})
+        expect(state.projectPlanningAttachmentRef.value).toBe('')
+        expect(fixture.save).not.toHaveBeenCalled()
+      }finally{scope.stop()}
+    }
+    expect(calls[0]).toBe('POST')
+    expect(calls.filter(method=>method==='POST')).toHaveLength(1)
+    expect(calls.filter(method=>method==='GET')).toHaveLength(12)
   })
 
   it.each([true, false])('reopens the approved node by original identity after recovery (accepted %s)', async accepted => {

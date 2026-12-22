@@ -1,7 +1,7 @@
 <!--
 @module app:views/features/application/application-function-management/ui/blueprint-planning/ProjectPlanningDocumentImportDialog
 职责：在当前蓝图工作区使用已绑定的策划附件并审批节点差异。
-边界：上传与绑定服务未就绪，不提供新附件写入。
+边界：个人资料登记与项目绑定分开，模型只使用正式项目输入。
 AI用途：排查需求文档到 projectPlanning 的导入链路时，用本模块定位前端交互入口。
 -->
 <template>
@@ -24,12 +24,27 @@ AI用途：排查需求文档到 projectPlanning 的导入链路时，用本模�
         <pre class="project-planning-import__changes">{{ state.planningRequirement.value }}</pre>
       </section>
       <DisplayAlert v-if="!state.projectPlanningAttachmentRef.value && !state.planningRequirement.value.trim()" alert-type="warning"
-        title="未绑定策划附件，且项目需求为空。请先维护项目需求，暂不能上传新附件。" />
+        title="未绑定策划附件，且项目需求为空。请先维护项目需求。个人文件登记不会自动绑定。" />
       <div v-if="state.projectPlanningAttachmentRef.value" class="project-planning-import__ref">
         <span class="project-planning-import__ref-label">策划附件</span>
         <code>{{ state.projectPlanningAttachmentRef.value }}</code>
       </div>
 
+      <section class="project-planning-import__files">
+        <h3>我的 AI 文件</h3>
+        <p>登记 DOCX 会上传到当前企业下的个人 AI 文件库并启动处理。核对已有文件只在本地比对原件。两项操作均不会更改项目绑定或本轮策划输入。</p>
+        <RendererButton v-bind="bindingProps" label="登记 DOCX" :disabled="fileBusy || !!state.planningFileReview.value?.pending"
+          @click="dialogActions.register" />
+        <RendererButton v-bind="bindingProps" label="核对已有文件" :disabled="fileBusy || !!state.planningFileReview.value?.pending"
+          @click="dialogActions.check" />
+        <RendererButton v-if="state.planningFileReview.value?.canCheck" v-bind="bindingProps" label="只核原件" :disabled="fileBusy"
+          @click="dialogActions.retry" />
+        <RendererButton v-if="state.planningFileReview.value?.fileId" v-bind="bindingProps" label="复制文件 ID"
+          :disabled="fileBusy" @click="dialogActions.copy" />
+        <DisplayAlert v-if="state.planningFileReview.value" :alert-type="state.planningFileReview.value.verified ? 'success' : 'warning'"
+          :description="state.planningFileReview.value.text" />
+        <DisplayAlert v-if="fileIssue" alert-type="error" :description="fileIssue" />
+      </section>
       <section v-if="state.aiToolApprovalPending.value.length">
         <h3>策划审批</h3>
         <p>工具执行和蓝图保存分别审批。允许保存将提交下方列出的全部节点变更。</p>
@@ -61,7 +76,7 @@ AI用途：排查需求文档到 projectPlanning 的导入链路时，用本模�
         :label="state.projectPlanningAiRunning.value ? 'AI 正在策划...' : '开始项目策划'"
         button-type="primary"
         :loading="state.projectPlanningAiRunning.value"
-        :disabled="state.planningFeedback.value?.requiresReopen || pendingWrite || state.allSaving.value || state.blueprintSaving.value || state.pageIoBusy.value || (!state.projectPlanningAttachmentRef.value && !state.planningRequirement.value.trim()) || state.projectPlanningDocumentUploading.value"
+        :disabled="picking || state.planningFeedback.value?.requiresReopen || pendingWrite || state.allSaving.value || state.blueprintSaving.value || state.pageIoBusy.value || (!state.projectPlanningAttachmentRef.value && !state.planningRequirement.value.trim()) || state.projectPlanningDocumentUploading.value"
         @click="dialogActions.runImport"
       />
     </template>
@@ -70,7 +85,7 @@ AI用途：排查需求文档到 projectPlanning 的导入链路时，用本模�
 
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
-import {AiToolApprovalPanel,DisplayAlert,DisplayTag,RendererButton,RendererDialog} from '@spark-appworks/spark-component'
+import {AiToolApprovalPanel,DisplayAlert,DisplayTag,RendererButton,RendererDialog,consumeRequiredPageService,useSparkComponent} from '@spark-appworks/spark-component'
 import { BLUEPRINT_REVIEW } from '../blueprint-state/dev-state-ai-tool-display'
 import type { DevState } from '../blueprint-state/useDevState'
 import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
@@ -130,6 +145,47 @@ function handleClose(captured:ImportDialogSession|undefined): void {
   props.state.closeProjectPlanningDocumentImportDialog()
 }
 
+const {sparkConsume}=useSparkComponent({type:'project-planning-import'})
+const picking=shallowRef(false), fileIssue=shallowRef('')
+watch(dialogSession,()=>{fileIssue.value=''})
+const fileBlocked=computed(()=>pendingWrite.value || props.state.projectPlanningDocumentUploading.value ||
+  props.state.projectPlanningAiRunning.value || props.state.allSaving.value || props.state.blueprintSaving.value ||
+  props.state.pageIoBusy.value || !!props.state.planningFeedback.value?.requiresReopen)
+const fileBusy=computed(()=>picking.value || fileBlocked.value)
+
+async function chooseDocument(captured:ImportDialogSession|undefined, existing:boolean) {
+  if(fileBusy.value || !isCurrentDialogSession(captured) || props.state.planningFileReview.value?.pending)return
+  const valid=()=>isCurrentDialogSession(captured) && !fileBlocked.value
+  picking.value=true
+  fileIssue.value=''
+  try{
+    const service=consumeRequiredPageService(sparkConsume,'project-planning-import')
+    const id=existing ? await service.showPrompt('请输入本人 AI 文件 ID。随后选择本地原件比对。','核对已有文件') : undefined
+    if(!valid() || (existing && !id?.trim()))return
+    const files=await service.browseFiles({title:'选择 DOCX 原件',accept:'.docx',multiple:false})
+    if(!valid() || !files.length)return
+    const file=files[0]?.file
+    if(!file || files.length!==1 || !file.name.toLowerCase().endsWith('.docx') || !file.size)throw Error('请选择一个非空 DOCX 文件')
+    if(!existing && !await service.showConfirm(`将“${file.name}”上传到我的 AI 文件并启动处理。不会绑定到项目。已有登记或上次结果未知时请取消并核对原文件。`,'登记 DOCX'))return
+    if(valid())await props.state.handleProjectPlanningDocumentFileSelected(file,existing ? id?.trim() ?? '' : undefined)
+  }catch(error){
+    if(valid())fileIssue.value=error instanceof Error ? error.message : '选择文件失败'
+  }finally{picking.value=false}
+}
+
+async function copyFileId(captured:ImportDialogSession|undefined) {
+  if(!isCurrentDialogSession(captured) || fileBusy.value)return
+  const record=props.state.planningFileReview.value
+  if(!record?.verified || !record.fileId)return
+  try{
+    const service=consumeRequiredPageService(sparkConsume,'project-planning-import')
+    await service.copyText(record.fileId)
+    if(isCurrentDialogSession(captured) && props.state.planningFileReview.value===record)service.showMessage('已复制文件 ID','success')
+  }catch{
+    if(isCurrentDialogSession(captured))fileIssue.value='复制未完成，请从核对结果中手动复制文件 ID。'
+  }
+}
+
 function runImport(captured:ImportDialogSession|undefined):void{
   if(!isCurrentDialogSession(captured)){props.state.addStatus('项目或节点 DataView 已切换，不能开始项目策划','warning');return}
   void props.state.runProjectPlanningDocumentImportAi()
@@ -139,6 +195,10 @@ const dialogActions=computed(()=>{
   return {
     close:()=>handleClose(captured),
     runImport:()=>runImport(captured),
+    register:()=>chooseDocument(captured,false),
+    check:()=>chooseDocument(captured,true),
+    copy:()=>copyFileId(captured),
+    retry:()=>{if(isCurrentDialogSession(captured)&&!fileBusy.value)void props.state.recheckPlanningFile()},
   }
 })
 </script>
@@ -148,6 +208,14 @@ const dialogActions=computed(()=>{
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.project-planning-import__files {
+  overflow-wrap: anywhere;
+}
+.project-planning-import__files p {
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
 }
 
 .project-planning-import__changes {

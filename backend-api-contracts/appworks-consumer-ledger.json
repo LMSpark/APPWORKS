@@ -7,8 +7,8 @@
     "Dynamic path segments are normalized to {dynamic}; unmatched does not prove a missing backend route.",
     "Presence in this ledger proves a static consumer reference, not successful runtime behavior."
   ],
-  "consumerCount": 244,
-  "directUnmatchedCount": 95,
+  "consumerCount": 247,
+  "directUnmatchedCount": 97,
   "consumers": [
     {
       "expression": "/api/ai-agent/create",
@@ -1406,6 +1406,24 @@
       "expression": "/api/FormDesign/GetNavigationMenus/{dynamic}/{dynamic}",
       "sourceFile": "src/platform-adapters/resources/shared/navigation-authorization-wire.ts",
       "sourceLine": 186,
+      "scope": "app-composition"
+    },
+    {
+      "expression": "/api/ai/v1/files/{dynamic}",
+      "sourceFile": "src/platform-adapters/resources/shared/planning-file-resource.ts",
+      "sourceLine": 76,
+      "scope": "app-composition"
+    },
+    {
+      "expression": "/api/ai/v1/files/{dynamic}/download",
+      "sourceFile": "src/platform-adapters/resources/shared/planning-file-resource.ts",
+      "sourceLine": 80,
+      "scope": "app-composition"
+    },
+    {
+      "expression": "/api/ai/v1/files",
+      "sourceFile": "src/platform-adapters/resources/shared/planning-file-resource.ts",
+      "sourceLine": 114,
       "scope": "app-composition"
     },
     {

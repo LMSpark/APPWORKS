@@ -44,8 +44,10 @@
 
 | WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
 | --- | --- | --- | --- | --- | --- | --- |
-| [03-02-01](#03-02-01) 需求收集与澄清 | [FR-02-03](../../docs/architecture/appworks-functional-requirements.md#fr-02-03) 需求文档与工具关联 <a id="fr-02-03"></a> | 阻断 | [project-planning-attachments.ts 31](../../src/services/project-planning/project-planning-attachments.ts#L31-L39)、[application-manager-page.vue 444](../../src/views/features/application/application-manager/ui/application-manager-page.vue#L444-L450) | DOCX 上传路径明确拒绝。生成请求仅接受 submitted 和旧菜单覆盖范围，界面明示生成状态未知 | 交正式附件版本、绑定、原任务结果及产物回读合同。切项目不得带入旧引用，生成与独立下载分别验 | [G-17](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
+| [03-02-01](#03-02-01) 需求收集与澄清 | [FR-02-03](../../docs/architecture/appworks-functional-requirements.md#fr-02-03) 需求文档与工具关联 <a id="fr-02-03"></a> | 阻断 | [project-planning-attachments.ts 25](../../src/services/project-planning/project-planning-attachments.ts#L25)、[ProjectPlanningDocumentImportDialog.vue 156](../../src/views/features/application/application-function-management/ui/blueprint-planning/ProjectPlanningDocumentImportDialog.vue#L156)、[application-manager-page.vue 444](../../src/views/features/application/application-manager/ui/application-manager-page.vue#L444-L450) | 工作台可登记本人 DOCX 并独立核对。尚不能把个人文件当作正式项目附件。生成请求仅接受 submitted 和旧菜单覆盖范围，界面明示生成状态未知 | 交正式附件版本、绑定、原任务结果及产物回读合同。切项目不得带入旧引用，生成与独立下载分别验 | [G-17](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
 | [03-02-02](#03-02-02) AI 辅助蓝图生成 | 策划补充 | 部分 | [project-planning-ai-runner.ts 114](../../src/services/project-planning/project-planning-ai-runner.ts#L114)、[project-planning-blueprint-diff.ts 68](../../src/services/project-planning/project-planning-blueprint-diff.ts#L68)、[project-planning-agent-workflow-binding.ts 435](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L435-L445) | 规划运行、蓝图差异和叶节点移动批次已有实现 | 按需求版本关联原候选、人工改动及单独采纳项，拒绝迟回和同名替换后冒签。新启用企业重开验证 | — |
+
+2026-12-22 [第 1287 批](../data-space-retirement-ledger.md#appworks-planning-files-1287)（03-02-01，本地已验）。复用文件包和原工作台租约，单独核对资料登记与原件。正式引用另取项目修订回执。 没有项目绑定时仍按原需求判断可否开始，未自动采纳个人文件。
 
 ## 验收标准
 

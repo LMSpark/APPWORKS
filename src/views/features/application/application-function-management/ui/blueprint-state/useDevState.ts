@@ -651,6 +651,8 @@ export function useDevState() {
     planningFeedback,
     openProjectPlanningDocumentImportDialog,
     closeProjectPlanningDocumentImportDialog,
+    planningFileReview,
+    recheckPlanningFile,
     handleProjectPlanningDocumentFileSelected,
     runProjectPlanningDocumentImportAi,
   } = createDevStateAiWorkflows({
@@ -970,7 +972,9 @@ export function useDevState() {
     /** 更新目标节点在设计树中的位置。 */ moveNodeInTree,
     /** 进入策划文档导入流程。 */ openProjectPlanningDocumentImportDialog,
     /** 结束本次策划文档选择。 */ closeProjectPlanningDocumentImportDialog,
-    /** 接收选定的策划文档并准备上传。 */ handleProjectPlanningDocumentFileSelected,
+    /** 当次个人资料登记与核对结果。 */ planningFileReview,
+    /** 只按原回执核对，不重新上传。 */ recheckPlanningFile,
+    /** 显式登记本人文件或核对已有原件。 */ handleProjectPlanningDocumentFileSelected,
     /** 以已登记附件为输入运行策划导入。 */ runProjectPlanningDocumentImportAi,
     /** 按当前项目准备蓝图与编辑会话。 */ initialize,
   }

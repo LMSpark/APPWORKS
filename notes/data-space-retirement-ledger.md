@@ -21,11 +21,11 @@
 
 | 包 | 当前本地排期及判定 | 阶段剩余输入与责任 |
 | --- | --- | --- |
-| 01 宿主与系统入口 | WO-05、WO-07 本地已验。已保存导航与个人授权、配置页装配复核各沿原调用链。 | A、D。发布方给部署地址、构建号和授权直链。企业责任方给非空默认项目及普通成员冷登录样本。 |
-| 02 应用、菜单与蓝图 | [第 1278 批](#appworks-dictionary-consumers-1278)重进导航配置时按原项目读当前可选项。WO-02 默认库及关联库选择已通过合并候选工程验收。[第 1287 批](#appworks-planning-files-1287)需求工作台可登记本人 DOCX 和复核已有原件。项目绑定与 Agent 实际接纳仍待核。 | A、C、D、F。服务方补企业域负责人来源、引用键、正式附件及 Agent 接纳合同，以及文档原任务和产物。[文档合同复核](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-03.md#appworks-docx-contract-checkpoint) |
+| 01 宿主与系统入口 | [第 1298 批](#appworks-consumer-paths-1298)区分当前人运行导航、指定人员菜单及直接子项。WO-05、WO-07 本地已验。已保存导航与个人授权、配置页装配复核各沿原调用链。 | A、D。发布方给部署地址、构建号和授权直链。企业责任方给非空默认项目及普通成员冷登录样本。 |
+| 02 应用、菜单与蓝图 | [第 1298 批](#appworks-consumer-paths-1298)已核旧轮次及 v1 工具查询的归属条件。[第 1278 批](#appworks-dictionary-consumers-1278)重进导航配置时按原项目读当前可选项。WO-02 默认库及关联库选择已通过合并候选工程验收。[第 1287 批](#appworks-planning-files-1287)需求工作台可登记本人 DOCX 和复核已有原件。项目绑定与 Agent 实际接纳仍待核。 | A、C、D、F。服务方补企业域负责人来源、引用键、正式附件及 Agent 接纳合同，以及文档原任务和产物。[文档合同复核](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-03.md#appworks-docx-contract-checkpoint) |
 | 03 企业与应用申请 | 复用 WO-01、04 本地证据。 | B、D、E。服务方补初始化终态、跨企业同一请求键和条件审核。部署方补初始委派逐应用回读。 |
 | 04 数据空间设计 | WO-08、WO-10 本地已验同模型树视图保真。WO-11 本地已验整表解绑后的新 Plan 模型范围与发布拦截。 | F。服务方补固定版来源、字段变更条件和正式发布后下游消费。 |
-| 05 数据库与表视图 | [第 1264 批](#appworks-catalog-recovery-1264)补登记和删除原键恢复。复制及同步已有命令和消费者，扩展交互待决。 | F。数据库服务方补跨页稳定键、DDL 及同步分项回执，先按原物理对象读回。 |
+| 05 数据库与表视图 | [第 1298 批](#appworks-consumer-paths-1298)生成登记已覆盖表和视图的编码路径。[第 1264 批](#appworks-catalog-recovery-1264)补登记和删除原键恢复。复制及同步已有命令和消费者，扩展交互待决。 | F。数据库服务方补跨页稳定键、DDL 及同步分项回执，先按原物理对象读回。 |
 | 06 字典 | [第 1284 批](#appworks-connections-1284)字典定义选择与派发前均核原所属应用。[第 1278 批](#appworks-dictionary-consumers-1278)蓝图和 Excel 共用字典包，重新读取条目与核原定义各自独立。[第 1266 批](#appworks-dictionary-origin-1266)补齐定义被独立替换时的条目维护与确认后恢复。整删当前由正式工作区显式拒绝，依赖完整范围和并发合同。 | F。字典服务方补完整引用和条件删除，验定义、条目及被引用反馈。 |
 | 07 维度设计 | S2 已合并引用读取。维度来源、事件及策略回读已有本地证据。[第 1288 批](#appworks-dimension-validity-1288)补定义有效期复核、保留映射刷新及规则锚点校验。[第 1289 批](#appworks-rule-activation-1289)补首次启用的事件重查和固定维度的唯一性核验。[第 1290 批](#appworks-directory-check-1290)补目录删除时原行和引用范围的复核。[第 1291 批](#appworks-directory-save-1291)定义与分类新增、改码时重查占用，预检未发可在原窗修正。[第 1292 批](#appworks-definition-version-1292)定义维护与规则选用共用版本校验，更新前核原版本、期间和状态。[第 1293 批](#appworks-dictionary-hierarchy-1293)已有映射可核同类型父链和循环，类型切换不沿用旧结果。[第 1294 批](#appworks-source-collections-1294)来源集合与父候选已按同一绑定核对，保存后重查原父链。[第 1295 批](#appworks-source-mapping-1295)来源映射已核提交前原关系与确认后未编辑的目标和版本。[第 1296 批](#appworks-source-handoff-1296)两个编辑器已独立重查原绑定。[第 1297 批](#appworks-rule-source-1297)规则查同事件可用来源，拒绝异常版本和混用身份，新增映射按父版本建行，已有绑定写前按原键复查主行。 | F。维度服务方补归属、并发版本、启用及生产投影。 |
 | 08 编码 | [第 1285 批](#appworks-integration-1285)Excel 查原分配并明确保存回写。[第 1252 批](#appworks-numbering-catalog-1252)实服目录空结果已核。[第 1269 批](#appworks-numbering-records-1269)本地核原键及前缀占用，冲突不新增、不自动重发。整方案删除未确认完整引用。 | F。编码服务方补当前人可读的已存规则、持久依赖以及正式领码回执。 |
@@ -33,7 +33,7 @@
 | 10 数据工作流 | [第 1285 批](#appworks-integration-1285)按已知实例键与原定义查节点执行结果。[第 1267 批](#appworks-workflow-links-1267)已在查询输入和单节点试跑前拦截同端点重复连线。触发表选择及触发条件配置已有原入口。尚须核整流删除条件和原触发事件与实例的对应。 | F。服务方补正式建行领码、整流引用、触发执行及 merge 的终态。 |
 | 11 JSON 与文件 | [第 1270 批](#appworks-snapshot-identity-1270)工具及场景的版本定位、只读核验与长目录分配本地已验。JSON 整定义删除须核下游、文件与定义各自回执。 | F。服务方补持久引用、原数字登记键及企业域文件范围。 |
 | 12 Excel 导入 | [第 1286 批](#appworks-import-log-1286)应用内可独立按原日志复核 Excel 单文件批次、整文件作废状态和本人可见的分表写入数。[第 1285 批](#appworks-integration-1285)服务按批次留日志和分表行数，导入成功回执未带本次 logId。[第 1284 批](#appworks-connections-1284)显式重选后由原视图试算解析明细的导入规则。[第 1283 批](#appworks-delivery-1283)补原件一致后的显式版式预检，未发导入写入。[第 1279 批](#appworks-physical-sources-1279)在保存前核换表和引用的原目录与字段。[第 1278 批](#appworks-dictionary-consumers-1278)保存新增或改动的字典映射前，重查原键和输出。[第 1277 批](#appworks-excel-input-1277)核对待导入工作簿与已保存方案。叶配置删除已接原范围。含 `lookup` 的旧版式可读原文，普通编辑保持原字节，清空须经显式动作及原配置保存。 | F。导入服务方补整方案依赖、版式查找与可读来源、规则版本和结果键，并明确原配置的条件更新或冲突回执。须有原批到逐行落库键的映射。 |
-| 13 PDF 专题 | [第 1285 批](#appworks-integration-1285)重开历史从服务快照核原件、展开数及来源。[第 1284 批](#appworks-connections-1284)原任务恢复核 ZIP 来源、逐件状态和规则页码。历史盘点中的读取归属需分执行准备、历史及恢复复核。[第 1272 批](#appworks-pdf-task-1272)在原命令视图内核请求与任务的双向对应，冲突只核原请求。 | F。服务方补缺历史清单时的原件对应、报告版本以及规则删除条件。 |
+| 13 PDF 专题 | [第 1298 批](#appworks-consumer-paths-1298)四种任务分派已可从登记定位调用行。[第 1285 批](#appworks-integration-1285)重开历史从服务快照核原件、展开数及来源。[第 1284 批](#appworks-connections-1284)原任务恢复核 ZIP 来源、逐件状态和规则页码。历史盘点中的读取归属需分执行准备、历史及恢复复核。[第 1272 批](#appworks-pdf-task-1272)在原命令视图内核请求与任务的双向对应，冲突只核原请求。 | F。服务方补缺历史清单时的原件对应、报告版本以及规则删除条件。 |
 | 14 外部服务 API | [第 1276 批](#appworks-dialog-controls-1276)核导入编辑和显式保存。原命令与已有小程序入口沿现行证据。 | A、F。服务和数据空间责任方提供概览正式模型、Plan 及动作授权。 |
 | 15 报表 | [第 1285 批](#appworks-integration-1285)在原出件来源入口核启用版本对应的正式主表、业务主键和可达明细。[第 1284 批](#appworks-connections-1284)出件来源另查所属应用及模板版本键。[第 1283 批](#appworks-delivery-1283)核目录、唯一启用版本及模型。已定位按业务行出件的服务。[第 1271 批](#appworks-report-delete-1271)核整份删除的报表头原键、版本归属和只读恢复。报表头、版本入口已登记。设计与查看缺获准引擎和正式入口关系。 | F。报表负责人给 ReportHost 版本、原授权预览及模板导出合同。须有完整范围、原任务与不可变产物及撤权回读。 |
 | 16 业务审批流程 | [第 1284 批](#appworks-connections-1284)查证按本人原步骤核汇合及退回目标。[第 1283 批](#appworks-delivery-1283)按原步骤核本人普通转交。WO-09 已验正式流程设计字段编辑、回执与独立重开。WO-06 目录沿已有定向与全量记录。 | F。审批服务方补正式表单候选、关联约束、`WFOBJ_FLOW_FORM` 唯一键及流程目录原请求终态。仍需原申请、生效决定及后继接收的正式关联。 |
@@ -43,6 +43,45 @@
 | 20 工作台与四文件 | WO-07、WO-08、WO-10 本地已验装配来源与树配置保真。WO-11 本地已验解绑候选在首次归档前的拦截。四文件推广按具体登记、原消费者及现有发布样本对照。 | A、F。发布方补非标书正式发布样本、留存版本与条件提交、Plan v2 读取端版本。 Agent 首稿与整目录删除的正式条件、原命令及独立宿主消费分别待核。 [AT-17 Agent 取证](formal-acceptance-recovery.md#一有材料的分项先验) |
 
 ### G2 本地工作令队列
+
+<a id="appworks-consumer-paths-1298"></a>
+
+**2026-12-23 第 1298 批（1 批，本地已验）。** 工作包 01、02、05、13，I-02、I-07，P09 对接 P10。按 03-04-06-01、03-04-06-02-02／04 复核用户指定的原 27 项实际调用，承接[第 1285 批](#appworks-integration-1285)端点登记与[第 1297 批](#appworks-rule-source-1297)的调用位置。改前核对主仓 main `dcd4ec3aea877754fc6bd95fd09e251fb773618e` 及三端一致，工作区干净，typecheck 通过。原门禁通过时仍漏读编码调用并将测试和注释混入。限现有合同生成工具、同一份消费者登记、脚本测试及主责说明。按语法提取原文件和行号，分开主项目、包、测试及工具。按实际调用核定静态分派，保留未知和多候选，追查未直接对应的 12 条路径。以错误样例、真实消费者、重新生成及检查、原端点内容不变和分组复核为出口。不改 Java、业务请求、权限或数据，不调用实服。
+
+**本批对原清单的结论**　按[功能编号](#appworks-package-lines-1263)和计划树文件名，逐项核对[原分组](#appworks-integration-1285)的 27 项、20 个参考控制器、34 条相关路径。34 条均有映射。业务项与路径是多对多关系，同一个 GetData 可以承担多种查询。原 11 项中编号分配、原文件登记已本地接通，另外 9 项仍需业务结果。加上原先补过步骤的 9 项、4 项规则和 1 项联合核验，现为 23 项部分接通。另 2 项报表缺交付。全表仍为 41／23／2。本批关闭登记漏报，没有新增业务派发。
+
+**如何复核登记**　[consumer-paths 96](../tools/lowcode-contracts/consumer-paths.ts#L96)读取 JS、TS 和 Vue 脚本，过滤注释和类型，按路径区分主项目、包、测试和工具。[consumer-paths 29](../tools/lowcode-contracts/consumer-paths.ts#L29)只跟踪同类私有实例方法中实际传入的枚举常量。[consumer-paths 74](../tools/lowcode-contracts/consumer-paths.ts#L74)对可覆盖的方法保留未知。[generate-ledgers 135](../tools/lowcode-contracts/generate-ledgers.mjs#L135)统计同形路径和已知请求方法的候选数。见[登记口径](../backend-api-contracts/README.md#怎样核对一条调用)、[lowcode-consumers.test 5](../tests/scripts/lowcode-consumers.test.ts#L5)和[lowcode-endpoints.test 22](../tests/scripts/lowcode-endpoints.test.ts#L22)。
+
+- 端点登记 627 条未变。消费者从 247 处到 254 处。产品引用原有 78 处，剔除 13 处注释，补 14 个表达式，现为主项目 63、包 16。[lowcode-realtime-api 384](../packages/spark-ai/src/agent/conversation/transport/lowcode-realtime-api.ts#L384)同一行两个分支归一到同一路径，按行和路径去重会少计一次。测试从 169 处到 175 处。全范围字面未命中从 97 到 102，包含测试、模板和默认地址。
+- 79 处产品引用中 72 处路径形状唯一，5 处各有两条候选。AI 文件详情和上传由 GET、POST 分开，另外 3 处同方法仍有多个匹配。另 2 处是数据包按表名构造的通用地址和 PDF 模板。[task-api 158](../src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api.ts#L158)的 init、recover、result、history 均有实际调用和对应 POST，不把模板当作一次请求。
+- 34 条相关路径中，11 条字面相同，2 条 AI 文件的占位名不同，6 条通过编码函数插值，3 条通过 PDF 分派定位，合计 22 条。余下 12 条按下表核查。`/ai/workflow/create` 不属于生成器的 `/api/` 前缀，另从工作流入口及参考源码核对。未直接引用专用 URL 不代表功能缺失。
+
+**12 条路径的实际用途及交付条件**　Java 行号按参考提交 `e1eccc1b56c225212481ba276302d5e6b288e883`。`tracefinal` 逐文件核对，BasicFunServiceImpl 和 V1TurnStore 的本地文件与参考提交有差异，仅采用两版相同的代码段，保留两套行号。没有修改或运行参考服务。
+
+| 计划节点、路径数 | 已有调用和服务事实 | 仍需证明的业务结果 |
+| --- | --- | --- |
+| 01-01-03-02-03，2 | [navigation-authorization-wire 186](../src/platform-adapters/resources/shared/navigation-authorization-wire.ts#L186)按应用及起始节点请求。FormDesignServiceImpl 132 用当前人过滤。614 按指定 userId 标注分页菜单。FunctionServiceImpl 152、164 返回当前人对直接子项的判断。 | 后两者不能单独决定任意直链。宿主按原应用、节点、蓝图和个人导航核打开方式。 |
+| 03-02-03-02-10，1 | [ai-turn-bridge 102](../src/services/ai/ai-turn-bridge.ts#L102)保留会话与轮次。TurnStore 53 和 V1TurnStore 59 写同一轮次表。后者 71–76 按 id 与 user_id 查本人。V1TurnApplicationService 322–327 先核归属，再按 turn_id 查工具执行。 | 两个控制器均声明 POST /api/ai/turns。服务方须从当前部署的原受理键核本人轮次及原工具执行对应。重开只查证，不重发。 |
+| 03-04-05-02-01、03-06-07-02-02／03，3 | 旧 GetTableData 调用 getOldTableData。[request-config 47](../packages/spark-data/src/query/formal-owner/request/request-config.ts#L47)走 GetData。[query-tree 13](../packages/spark-data/src/query/formal-owner/query/query-tree.ts#L13)与[query-table 236](../packages/spark-data/src/query/formal-owner/query/query-table.ts#L236)传树输出和父键。[application-query 50](../src/platform-adapters/api/platform/resources/structured-config/dictionary/application-query.ts#L50)传字典类型。BasicFunServiceImpl 1456–1466 分派自引用、普通表和字典。按名称读取的 getDictData 另查 typeid。 | 有通用查询。仍须分别核企业内资源归属、逐值有效状态、维度历史版本与引用范围。不能用同名或一页结果替代。 |
+| 03-07-05-02-02／04，2 | SheetDataServiceImpl 117、275–305、1663 两种导入共用写入，服务生成 logId，登记分表数，在数据行写任务键，返回“导入成功”。ExcelTransformController 187–190 的 e2e/results 查指定测试表。 | 导入方核本次交付给调用人的日志键、逐行结果及接续范围。旧日志可复查，作废有文件结果。不能拿最新一笔、文件名或测试表配对。 |
+| 03-07-06-02-01／02，2 | AiWorkflowServiceImpl 55 操作 ai_workflow。[workflow-definition-page 148](../src/views/features/data-platform/structured-config/workflow-definition/ui/workflow-definition-page.vue#L148)对应 Base_WorkflowDefinition。WorkflowServiceImpl 117–137 建实例并返回 finalResult，176 关联节点。 | 建行键与触发实例键分开。已有实例可按键核节点。触发方须证明原事件和实例对应，断线后才能独立查证。 |
+| 03-07-08-02-01／02／03，2 | ExportController 129–196 按模板及单据查询，287、315–317 按单据和格式命名，返回文件名、状态、路径。DownloadFileService 66–72 按上传文件 ID 定位。FileModels 21、28 的定位与元数据分开。LocalStorageDriver 70 的 etag 为空，S3StorageDriver 68 才回传存储标记。 | 业务方给出获准单据、模板及存储目标。报表与文件方需核导出路径与原件键或版本的对应。再次导出后由接收人重开首版比对原件。 |
+
+**按原功能区分可复用的实现、尚未接线的业务和待核依据**　其余分项仍在[原行](#appworks-package-lines-1263)维护，既有 9 项的[接收条件](#appworks-integration-1285)继续有效。当前源码复核增加以下依据。
+
+- 原 11 项中还有 3 项 AI 采纳、授权和蓝图移交。AiFileAsset 14、19、24 有所有人、文件摘要和处理状态版本。需求修订、对象采纳版本与发布版本须分别追到项目。宿主缺这三段实际对应，不能把文件处理状态当作项目修订。原 1 项联合验证已有登记和查询。实际同库多关系跨页需按原物理对象重开。
+- PDF 的 InspectionModels 98–106 在冻结文件和压缩包条目保存摘要，54–56、81、104–106 中的结果和历史未交付相应摘要或规则版本。[task-api 142](../src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api.ts#L142)可以核任务和来源。复核原版还需按任务取回可比对的字节或版本。
+- 流程的技术节点按实例核执行，人工交接另核任务引用。审批 FlowServiceImpl 414、417 及 1928、1933 核步骤状态和接收人，467、1966 返回 ok。[flow-run-page-client 258](../src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-page-client.ts#L258)查步骤，FlowHistoryService 42 限该步骤的发送人或接收人。[flow-run-command-resource 212](../src/platform-adapters/resources/system/workflow/manage/flow-run-page/command/flow-run-command-resource.ts#L212)保留原提交未决，不能凭下一步骤推断该次决定或申请人可见范围。
+- 编号与文件两项退役规则各有已定部分。CodeServiceImpl 135 复用分配，PlatformAgentDomainToolService 616、632 分别涉及占用和删除。原件删除在 FileServiceImpl 1439 与 PlatformFileService 96 都触及存储。编号方核历史留存和所有未结引用，文件方核同版两处引用只解除一处。宿主不可用删除原件代替解除。
+- 两项工作流规则按[appworks-functional-requirements 255](../docs/architecture/appworks-functional-requirements.md#L255)核对。platform-schema.sql 3774 要求建行时提供非空值，CodeServiceImpl 169–172 又会查已有业务行。须明确有效初始键的来源及领后失败接续。WorkflowServiceImpl 822、877 按状态筛选触发，WorkflowTimeSyncDbServiceImpl 91–92、118 有启用筛选和定时触发移除。停用后的在途步骤如何办理、何时可以退役仍需流程方给出依据。
+
+**第 1298 批验证**　取证位于 `artifacts/appworks-implementation-takeover/1298-*.log`。只读参考代码，未调用实服、变更授权或部署。
+
+- 原登记通过旧检查，新测试在 GetCodeString 漏报处失败。修正插值测试字符串、类型收窄及方法候选后，生成和只读校验通过。脚本 2 文件 12 项，主项目发码、登记、PDF 6 文件 250 项，导航和模型查询 4 文件 291 项，AI 包 2 文件 46 项，均退出 0。分组与全量有重合。
+- `trace` 在参考工作区存在差异时停止，`tracefinal` 按两个版本的相同片段复核，`results` 另核返回字段。`compare` 首次按去重数检查发现同一行有两个分支，`comparefinal` 改按表达式出现次数并断言旧登记为 1 处、现为 2 处。`contracts` 按文件名逐条核控制器，`static` 独立解析 79 处产品引用，登记无遗漏。未放宽仓库门禁。
+- `verify`、`verify:dist` 退出 0，包含跨层保存日志 4 项、报表恢复 20 项。保留既有模型工厂和页面序列化提示。变更限合同生成工具、静态登记、测试及说明。`release` 核前端输入无变化，复用[第 1297 批](#appworks-rule-source-1297)已验构建 `ea3bafeddf6ecd7480a651b6d6acd72ebd1681a1`。发布 ZIP 和 dist 逐文件核对 2,390 项，入口引用 46 项，整包指纹相同。
+
+- `pnpm run test:all` 退出 0。根项目 949 文件 20,811 项，15 包 219 文件 3,670 项。未改包实现、公共导出或 ClassModel 声明。原 27 项的状态与逐项要求保留在对应节点，后续按正式输入和新发现的本地断点推进。
 
 <a id="appworks-rule-source-1297"></a>
 
@@ -62,8 +101,8 @@
 
 contracts 按原 27 项逐个核了参考提交 `e1eccc1b56c225212481ba276302d5e6b288e883` 的 20 个控制器和 34 个不同路径。全仓共有 627 条端点登记、247 处静态表达式。路径数量不等于运行成功次数。
 
-- 其中 11 条能直接对上非测试源码表达式，另 2 条 AI 文件路径的动态参数名不同。static 用 TypeScript 解析跟踪中的 src 和 packages 直接表达式，另找到 6 条含函数调用的模板。[当前生成器](../tools/lowcode-contracts/generate-ledgers.mjs#L143)的字符范围漏掉插值里的括号。包括[assignment-resource 80](../src/platform-adapters/api/platform/resources/structured-config/data-code/assignment-resource.ts#L80)、[example-client 37](../src/platform-adapters/api/platform/resources/structured-config/data-code/example-client.ts#L37)、[ai-turn-resource 234](../packages/spark-ai/src/agent/conversation/turn/ai-turn-resource.ts#L234)、[dataset-extensions 134](../src/platform-adapters/resources/database/dataset-extensions.ts#L134)、[dataset-extensions 411](../src/platform-adapters/resources/database/dataset-extensions.ts#L411)、[dataset-extensions 485](../src/platform-adapters/resources/database/dataset-extensions.ts#L485)。这些已有读取或命令实现，无需重复接入。
-- deep 另沿[task-api 158](../src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api.ts#L158)核 history、result、recover 三项分派，共 22 条有前端路径证据。只读对照揭示生成器还会漏记参数化表达式。未修改生成登记。现有合同扫描的后续核验应覆盖真实插值、注释和字面量，保留动态分派与真实调用的区别。
+- 其中 11 条能直接对上非测试源码表达式，另 2 条 AI 文件路径的动态参数名不同。static 用 TypeScript 解析跟踪中的 src 和 packages 直接表达式，另找到 6 条含函数调用的模板。原生成器的字符范围漏掉插值里的括号。包括[assignment-resource 80](../src/platform-adapters/api/platform/resources/structured-config/data-code/assignment-resource.ts#L80)、[example-client 37](../src/platform-adapters/api/platform/resources/structured-config/data-code/example-client.ts#L37)、[ai-turn-resource 234](../packages/spark-ai/src/agent/conversation/turn/ai-turn-resource.ts#L234)、[dataset-extensions 134](../src/platform-adapters/resources/database/dataset-extensions.ts#L134)、[dataset-extensions 411](../src/platform-adapters/resources/database/dataset-extensions.ts#L411)、[dataset-extensions 485](../src/platform-adapters/resources/database/dataset-extensions.ts#L485)。这些已有读取或命令实现，无需重复接入。
+- deep 另沿[task-api 158](../src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api.ts#L158)核 history、result、recover 三项分派，共 22 条有前端路径证据。当批只读对照未修改登记。[第 1298 批](#appworks-consumer-paths-1298)已补参数化表达式、注释、字面量和实际分派检查。
 - 剩余 12 条未匹配直接调用。菜单与子功能 2 条需核当前人和打开方式。旧表、自引用和字典读取 3 条与现有 GetData 的定位不同。AI 流程创建写入 ai_workflow，不能代填工作流定义的首次键。工具执行查询要求原 v1 轮次，工作流正式运行返回业务结果。另两条 Excel 导入均走已写入后返回文本的服务，报表导出与文件下载还需已授权单据及原版成果对应。未匹配不能判定缺接口或必须新增接线。
 - deep 已将两条导入、工作流实例、审批与文件导出对应的实现与参考提交逐文件比对。SheetDataServiceImpl 117、305 行返回导入成功文本，WorkflowServiceImpl 117、137 行分别建实例键和返回业务结果，FlowServiceImpl 467 行返回 ok，ExportController 315–317 行返回文件名、状态、路径。按原次核验需要稳定对应。真实部署、当前人可见性、维度归属、历史适用版本和生产运行结果均未由参考源码证明。
 
@@ -354,7 +393,7 @@ contracts 按原 27 项逐个核了参考提交 `e1eccc1b56c225212481ba276302d5e
 
 **范围变化**　按[原 66 项](#appworks-package-lines-1263)核对。03-06-09-02-02 的接收输出为对象编辑人取得可用的文件键。此前通用上传已有字节核验，工作台缺登记与接收。本次补齐并由独立读取验证，转本地接通。03-06-09-02-03 负责对象关联与解除，03-02-03-02-02 负责原需求和人工决定，两项仍部分接通。合计 41 项本地接通、23 项部分接通、2 项缺交付。未改 Java，未向实服上传、绑定、启动 AI 或部署。文件服务方需用获准账号与样本核本次部署、当前人登记及受权重开，并提供缺失回执的原请求查证方法。
 
-**为什么不能按未匹配数判断缺接口**　[generate-ledgers 143](../tools/lowcode-contracts/generate-ledgers.mjs#L143) 用正则收集路径。按 HTTP 方法和路径模板回查 97 处未直接匹配，81 处在测试、12 处在注释，产品代码 4 处为本人文件详情与下载、导航读取及 PDF 操作。导航按 sysId 和 beginNodeId 寻址，PDF 的 init、recover、result、history 分别核对 POST 映射。这 4 处均可找到服务方法。反向用 TypeScript 语法树和 Vue 脚本复核 src、packages 下 1,970 个非测试文件，79 处以 /api/ 开头的字符串或模板中，13 处未被正则收录。其中 1 处为按表名生成通用地址，另 12 处为 AI 3 处、编码 2 处、数据库与视图 7 处，均可按方法和路径找到候选。含编码函数的模板会漏扫。表达式数不等于接口数，语法树也不覆盖运行时生成的所有地址。见本机 1287-requestpaths.log。
+**为什么不能按未匹配数判断缺接口**　当批生成器用正则收集路径，现由[generate-ledgers 130](../tools/lowcode-contracts/generate-ledgers.mjs#L130)按语法提取，见[第 1298 批](#appworks-consumer-paths-1298)。按 HTTP 方法和路径模板回查 97 处未直接匹配，81 处在测试、12 处在注释，产品代码 4 处为本人文件详情与下载、导航读取及 PDF 操作。导航按 sysId 和 beginNodeId 寻址，PDF 的 init、recover、result、history 分别核对 POST 映射。这 4 处均可找到服务方法。反向用 TypeScript 语法树和 Vue 脚本复核 src、packages 下 1,970 个非测试文件，79 处以 /api/ 开头的字符串或模板中，13 处未被正则收录。其中 1 处为按表名生成通用地址，另 12 处为 AI 3 处、编码 2 处、数据库与视图 7 处，均可按方法和路径找到候选。含编码函数的模板会漏扫。表达式数不等于接口数，语法树也不覆盖运行时生成的所有地址。见本机 1287-requestpaths.log。
 
 **同一地址的两套轮次合同**　[lowcode-realtime-api 230](../packages/spark-ai/src/agent/conversation/transport/lowcode-realtime-api.ts#L230) 发 agentId、sessionId 和 message，要求返回会话键和轮次键。[lowcode-realtime-api 254](../packages/spark-ai/src/agent/conversation/transport/lowcode-realtime-api.ts#L254) 回传 toolResults 列表，读取 SparkEnvelope。参考 lowcode-mainbody 的 AiController.java 第 26–49 行与此相符。lowcode-llm-agent 的 AgentController.java 第 87–113 行也映射 POST /api/ai/turns 和 POST /api/ai/sessions/{id}/turn/append，前者另需 SSE 的 clientId，后者接收单个 toolCallId 和 result，返回 AjaxResult 中的布尔值。参考配置 data/heec/nacos-config/prod/gateway-prod.yml 第 30–33 行把 /api/ai/** 指向 lowcode-agent-java。配置样例无法证明当前环境的转发。网关与 Agent 服务方按当前域核对生效路由、建轮回执和同轮工具回执，宿主再选对应的请求和回读方法。禁止失败后自动换协议重发。
 

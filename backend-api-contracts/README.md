@@ -13,6 +13,17 @@
 | `endpoints.ts` | 完整接口注册表；每个参数都标明名称、位置、类型、必填性和含义。 |
 | `api-metadata.json` | 机器可读的控制器索引、序列化规则和契约入口。 |
 | `index.ts` | 统一导出。 |
+| [lowcode-endpoint-ledger.json](lowcode-endpoint-ledger.json) | 参考控制器的请求方法、路径、处理方法和出处。 |
+| [appworks-consumer-ledger.json](appworks-consumer-ledger.json) | 主项目、包、测试与工具中的静态路径引用及分派位置。 |
+
+## 怎样核对一条调用
+
+用 `pnpm run generate:lowcode-contracts` 从同一参考源码重新生成两份登记，`pnpm run verify:lowcode-contracts` 检查是否一致。消费者登记第 2 版沿用原数组，一条记录表示源码中一处路径表达式。按 `sourceFile` 与 `sourceLine` 定位，再回查实际的 DataView、适配器、HTTP 方法和服务实现。
+
+- 只扫描 `src`、`packages`、`scripts`、`tools` 的 JS、TS 及 Vue 脚本，排除声明文件。`scope` 先区分 `test`，再按目录区分 `app-composition`、`package` 和 `tooling`。`productionConsumerCount` 只统计前端主项目和包的非测试引用，包含声明及默认配置。根目录的测试集不在此扫描范围内。
+- 只提取以 `/api/` 开头的字符串和模板，去掉查询串和片段。模板插值保留为 `{dynamic}`。私有实例方法以单个枚举形参占据完整路径段时，`dispatches` 可列出同类中实际出现的 `this` 调用常量及行号。未展开的参数、拼接、间接调用和其他前缀仍须查源码。
+- `pathCandidateCount` 按大小写和整段占位符比较产品引用与所有映射。遇到同一请求对象中能确定的字面量 `method`，另列 `methodCandidateCount`。子项沿用模板的请求方法。多候选保留原数，不默认选第一个。零候选时还需查看分派、共用查询和请求参数。
+- `directUnmatchedCount` 沿用全部范围忽略大小写的字面路径比较，包含测试。它不能用于计算缺失接口数。路径匹配也无法证明部署、当前用户授权、原次回执或独立回读。
 
 ## 参数位置
 

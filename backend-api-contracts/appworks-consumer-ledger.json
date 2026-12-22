@@ -1,1496 +1,1811 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "source": "appworks-static-http-path-scan",
   "generationMode": "read-only-static-characterization",
   "limitations": [
-    "Only direct /api string and template literals are listed; calls through typed LowcodeApi methods are represented at their adapter declaration.",
-    "Dynamic path segments are normalized to {dynamic}; unmatched does not prove a missing backend route.",
-    "Presence in this ledger proves a static consumer reference, not successful runtime behavior."
+    "Only /api/ literals and templates in scripts under src, packages, scripts and tools are indexed. Typed callers may share one adapter.",
+    "directUnmatchedCount compares literal paths ignoring case across all scopes, including tests. It does not measure missing services.",
+    "pathCandidateCount compares case-sensitive shapes with whole parameter segments only, methodCandidateCount further requires an explicit literal method on the same request object.",
+    "dispatches are observed literal arguments to private methods, not all possible runtime values. No entry proves a request or permission."
   ],
-  "consumerCount": 247,
-  "directUnmatchedCount": 97,
+  "consumerCount": 254,
+  "directUnmatchedCount": 102,
+  "productionConsumerCount": 79,
   "consumers": [
     {
       "expression": "/api/ai-agent/create",
       "sourceFile": "packages/spark-ai/src/agent/agent-config/ai-agent-config-resource.ts",
       "sourceLine": 243,
-      "scope": "tooling"
+      "scope": "package",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/ai-agent/get",
       "sourceFile": "packages/spark-ai/src/agent/agent-config/ai-agent-config-resource.ts",
       "sourceLine": 258,
-      "scope": "tooling"
+      "scope": "package",
+      "method": "GET",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/ai/chat",
       "sourceFile": "packages/spark-ai/src/agent/conversation/transport/lowcode-realtime-api.ts",
       "sourceLine": 219,
-      "scope": "tooling"
+      "scope": "package",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/ai/turns",
       "sourceFile": "packages/spark-ai/src/agent/conversation/transport/lowcode-realtime-api.ts",
       "sourceLine": 235,
-      "scope": "tooling"
+      "scope": "package",
+      "method": "POST",
+      "pathCandidateCount": 2,
+      "methodCandidateCount": 2
+    },
+    {
+      "expression": "/api/ai/sessions/{dynamic}/turn/append",
+      "sourceFile": "packages/spark-ai/src/agent/conversation/transport/lowcode-realtime-api.ts",
+      "sourceLine": 261,
+      "scope": "package",
+      "method": "POST",
+      "pathCandidateCount": 2,
+      "methodCandidateCount": 2
     },
     {
       "expression": "/api/message/offlineMessages",
       "sourceFile": "packages/spark-ai/src/agent/conversation/transport/lowcode-realtime-api.ts",
       "sourceLine": 341,
-      "scope": "tooling"
+      "scope": "package",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/message/confirmMessages",
       "sourceFile": "packages/spark-ai/src/agent/conversation/transport/lowcode-realtime-api.ts",
       "sourceLine": 362,
-      "scope": "tooling"
+      "scope": "package",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/sse/connect",
       "sourceFile": "packages/spark-ai/src/agent/conversation/transport/lowcode-realtime-api.ts",
       "sourceLine": 384,
-      "scope": "tooling"
+      "scope": "package",
+      "pathCandidateCount": 1
+    },
+    {
+      "expression": "/api/sse/connect",
+      "sourceFile": "packages/spark-ai/src/agent/conversation/transport/lowcode-realtime-api.ts",
+      "sourceLine": 384,
+      "scope": "package",
+      "pathCandidateCount": 1
     },
     {
       "expression": "/api/ai/v1/agents",
       "sourceFile": "packages/spark-ai/src/agent/conversation/turn/ai-turn-resource.ts",
       "sourceLine": 230,
-      "scope": "tooling"
+      "scope": "package",
+      "pathCandidateCount": 1
+    },
+    {
+      "expression": "/api/ai/v1/turns/{dynamic}",
+      "sourceFile": "packages/spark-ai/src/agent/conversation/turn/ai-turn-resource.ts",
+      "sourceLine": 234,
+      "scope": "package",
+      "pathCandidateCount": 1
     },
     {
       "expression": "/api/ai/v1/turns",
       "sourceFile": "packages/spark-ai/src/agent/conversation/turn/ai-turn-resource.ts",
       "sourceLine": 253,
-      "scope": "tooling"
+      "scope": "package",
+      "pathCandidateCount": 1
+    },
+    {
+      "expression": "/api/ai/v1/turns/{dynamic}/cancel",
+      "sourceFile": "packages/spark-ai/src/agent/conversation/turn/ai-turn-resource.ts",
+      "sourceLine": 271,
+      "scope": "package",
+      "pathCandidateCount": 1
     },
     {
       "expression": "/api/ai-agent/create",
       "sourceFile": "packages/spark-ai/src/tests/agent/agent-config/ai-agent-config-resource.test.ts",
       "sourceLine": 104,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/ai-agent/get",
       "sourceFile": "packages/spark-ai/src/tests/agent/agent-config/ai-agent-config-resource.test.ts",
       "sourceLine": 154,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "GET"
     },
     {
       "expression": "/api/ai-agent/create",
       "sourceFile": "packages/spark-ai/src/tests/agent/agent-config/ai-agent-config-resource.test.ts",
       "sourceLine": 388,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/ai/turns",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/transport/lowcode-realtime-api.test.ts",
       "sourceLine": 21,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/message/offlineMessages",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/transport/lowcode-realtime-api.test.ts",
       "sourceLine": 110,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/message/confirmMessages",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/transport/lowcode-realtime-api.test.ts",
       "sourceLine": 135,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "POST"
+    },
+    {
+      "expression": "/api/sse/connect",
+      "sourceFile": "packages/spark-ai/src/tests/agent/conversation/transport/lowcode-realtime-api.test.ts",
+      "sourceLine": 172,
+      "scope": "test"
     },
     {
       "expression": "/api/ai/turns",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/transport/lowcode-realtime-api.test.ts",
       "sourceLine": 197,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/ai/sessions/S1/turn/append",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/transport/lowcode-realtime-api.test.ts",
       "sourceLine": 202,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/ai/v1/turns/T1/cancel",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-draft-runner.test.ts",
       "sourceLine": 62,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/ai/v1/turns",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-draft-runner.test.ts",
       "sourceLine": 100,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/ai/v1/turns/B",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
       "sourceLine": 59,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/ai/v1/turns/B",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
       "sourceLine": 86,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/ai/v1/agents",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
       "sourceLine": 95,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "GET"
+    },
+    {
+      "expression": "/api/ai/v1/turns/turn%2Fa%20b",
+      "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
+      "sourceLine": 121,
+      "scope": "test",
+      "method": "GET"
     },
     {
       "expression": "/api/ai/v1/turns",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
       "sourceLine": 151,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/ai/v1/turns/T1",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
       "sourceLine": 289,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "GET"
     },
     {
       "expression": "/api/ai/v1/turns/T1",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
       "sourceLine": 308,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "GET"
     },
     {
       "expression": "/api/ai/v1/agents",
       "sourceFile": "packages/spark-ai/src/tests/agent/data-entry/ai-data-entry-session.test.ts",
       "sourceLine": 241,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/ai/v1/turns",
       "sourceFile": "packages/spark-ai/src/tests/agent/data-entry/ai-data-entry-session.test.ts",
       "sourceLine": 241,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/ai/v1/agents",
       "sourceFile": "packages/spark-ai/src/tests/agent/data-entry/ai-data-entry-session.test.ts",
       "sourceLine": 324,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/v1",
-      "sourceFile": "packages/spark-app/src/app/bootstrap.ts",
-      "sourceLine": 98,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "GET"
     },
     {
       "expression": "/api/logs",
       "sourceFile": "packages/spark-app/src/tests/logger/logger.test.ts",
       "sourceLine": 274,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/logs",
       "sourceFile": "packages/spark-app/src/tests/logger/logger.test.ts",
       "sourceLine": 286,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/logs",
       "sourceFile": "packages/spark-app/src/tests/logger/logger.test.ts",
       "sourceLine": 290,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/logs",
       "sourceFile": "packages/spark-app/src/tests/logger/logger.test.ts",
       "sourceLine": 317,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/users/:id",
-      "sourceFile": "packages/spark-data/src/core/url-template.ts",
-      "sourceLine": 29,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/users/{id}",
-      "sourceFile": "packages/spark-data/src/core/url-template.ts",
-      "sourceLine": 29,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/users/:id",
-      "sourceFile": "packages/spark-data/src/core/url-template.ts",
-      "sourceLine": 35,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/users/42",
-      "sourceFile": "packages/spark-data/src/core/url-template.ts",
-      "sourceLine": 36,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/tree/{parentId}/children",
-      "sourceFile": "packages/spark-data/src/core/url-template.ts",
-      "sourceLine": 38,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/tree/root/children",
-      "sourceFile": "packages/spark-data/src/core/url-template.ts",
-      "sourceLine": 39,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/{dynamic}",
       "sourceFile": "packages/spark-data/src/core/utils.ts",
-      "sourceLine": 39,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/users",
-      "sourceFile": "packages/spark-data/src/core/utils.ts",
-      "sourceLine": 49,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/users",
-      "sourceFile": "packages/spark-data/src/core/utils.ts",
-      "sourceLine": 67,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/users",
-      "sourceFile": "packages/spark-data/src/core/utils.ts",
-      "sourceLine": 96,
-      "scope": "tooling"
+      "sourceLine": 43,
+      "scope": "package",
+      "pathCandidateCount": 0
     },
     {
       "expression": "/api/DataOperation/BatchTableOperateRequestByCRUD",
       "sourceFile": "packages/spark-data/src/query/formal-owner/request/request-config.ts",
       "sourceLine": 30,
-      "scope": "tooling"
+      "scope": "package",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "packages/spark-data/src/query/formal-owner/request/request-config.ts",
       "sourceLine": 47,
-      "scope": "tooling"
+      "scope": "package",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/users",
       "sourceFile": "packages/spark-data/src/tests/crud/commit-mode.test.ts",
       "sourceLine": 109,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/users/{id}",
       "sourceFile": "packages/spark-data/src/tests/crud/commit-mode.test.ts",
       "sourceLine": 110,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "PUT"
     },
     {
       "expression": "/api/users/{id}",
       "sourceFile": "packages/spark-data/src/tests/crud/commit-mode.test.ts",
       "sourceLine": 111,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "DELETE"
     },
     {
       "expression": "/api/users",
       "sourceFile": "packages/spark-data/src/tests/crud/commit-mode.test.ts",
       "sourceLine": 616,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/test",
       "sourceFile": "packages/spark-data/src/tests/crud/crud-delegates.test.ts",
       "sourceLine": 38,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "GET"
     },
     {
       "expression": "/api/t",
       "sourceFile": "packages/spark-data/src/tests/crud/crud-delegates.test.ts",
       "sourceLine": 85,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "GET"
     },
     {
       "expression": "/api/filter-expression-cases/query",
       "sourceFile": "packages/spark-data/src/tests/crud/crud-delegates.test.ts",
       "sourceLine": 253,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/filter-expression-cases/query",
       "sourceFile": "packages/spark-data/src/tests/crud/crud-delegates.test.ts",
       "sourceLine": 273,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/test",
       "sourceFile": "packages/spark-data/src/tests/crud/crud-delegates.test.ts",
       "sourceLine": 293,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "GET"
     },
     {
       "expression": "/api/test",
       "sourceFile": "packages/spark-data/src/tests/crud/crud-delegates.test.ts",
       "sourceLine": 294,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/test/batch",
       "sourceFile": "packages/spark-data/src/tests/crud/crud-delegates.test.ts",
       "sourceLine": 296,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/t/{id}",
       "sourceFile": "packages/spark-data/src/tests/crud/crud-delegates.test.ts",
       "sourceLine": 337,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "GET"
     },
     {
       "expression": "/api/t/{id}",
       "sourceFile": "packages/spark-data/src/tests/crud/crud-delegates.test.ts",
       "sourceLine": 380,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "GET"
     },
     {
       "expression": "/api/test",
       "sourceFile": "packages/spark-data/src/tests/crud/crud-service-permission.test.ts",
       "sourceLine": 23,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/test",
       "sourceFile": "packages/spark-data/src/tests/crud/crud-service-permission.test.ts",
       "sourceLine": 24,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "PUT"
     },
     {
       "expression": "/api/test",
       "sourceFile": "packages/spark-data/src/tests/crud/crud-service-permission.test.ts",
       "sourceLine": 25,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "GET"
     },
     {
       "expression": "/api/test",
       "sourceFile": "packages/spark-data/src/tests/crud/crud-service-permission.test.ts",
       "sourceLine": 47,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/list",
       "sourceFile": "packages/spark-data/src/tests/crud/formal-table-request-config.test.ts",
       "sourceLine": 6,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/changed",
       "sourceFile": "packages/spark-data/src/tests/crud/formal-table-request-config.test.ts",
       "sourceLine": 9,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/list",
       "sourceFile": "packages/spark-data/src/tests/crud/formal-table-request-config.test.ts",
       "sourceLine": 13,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/save",
       "sourceFile": "packages/spark-data/src/tests/crud/formal-table-request-config.test.ts",
       "sourceLine": 19,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/save",
       "sourceFile": "packages/spark-data/src/tests/crud/formal-table-request-config.test.ts",
       "sourceLine": 22,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/list",
       "sourceFile": "packages/spark-data/src/tests/crud/formal-table-request-config.test.ts",
       "sourceLine": 24,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/list",
       "sourceFile": "packages/spark-data/src/tests/crud/formal-table-request-config.test.ts",
       "sourceLine": 25,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/{id}",
       "sourceFile": "packages/spark-data/src/tests/crud/formal-table-request-config.test.ts",
       "sourceLine": 33,
-      "scope": "tooling"
+      "scope": "test"
+    },
+    {
+      "expression": "/api/list",
+      "sourceFile": "packages/spark-data/src/tests/crud/formal-table-request-config.test.ts",
+      "sourceLine": 34,
+      "scope": "test"
     },
     {
       "expression": "/api/list",
       "sourceFile": "packages/spark-data/src/tests/crud/formal-table-request-config.test.ts",
       "sourceLine": 36,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "GET"
     },
     {
       "expression": "/api/list",
       "sourceFile": "packages/spark-data/src/tests/crud/formal-table-request-config.test.ts",
       "sourceLine": 37,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/list",
       "sourceFile": "packages/spark-data/src/tests/crud/formal-table-request-config.test.ts",
       "sourceLine": 38,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/list",
       "sourceFile": "packages/spark-data/src/tests/crud/formal-table-request-config.test.ts",
       "sourceLine": 49,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/list",
       "sourceFile": "packages/spark-data/src/tests/crud/formal-table-request-config.test.ts",
       "sourceLine": 54,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/list",
       "sourceFile": "packages/spark-data/src/tests/crud/formal-table-request-config.test.ts",
       "sourceLine": 62,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/test",
       "sourceFile": "packages/spark-data/src/tests/crud/safety-guards.test.ts",
       "sourceLine": 71,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/test",
       "sourceFile": "packages/spark-data/src/tests/crud/safety-guards.test.ts",
       "sourceLine": 79,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/users",
       "sourceFile": "packages/spark-data/src/tests/crud/validation/validation.test.ts",
       "sourceLine": 158,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/users/:id",
       "sourceFile": "packages/spark-data/src/tests/crud/validation/validation.test.ts",
       "sourceLine": 159,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "PUT"
     },
     {
       "expression": "/api/users/:id",
       "sourceFile": "packages/spark-data/src/tests/crud/validation/validation.test.ts",
       "sourceLine": 160,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "DELETE"
     },
     {
       "expression": "/api/users",
       "sourceFile": "packages/spark-data/src/tests/crud/validation/validation.test.ts",
       "sourceLine": 161,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "GET"
     },
     {
       "expression": "/api/users",
       "sourceFile": "packages/spark-data/src/tests/crud/validation/validation.test.ts",
       "sourceLine": 225,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/users",
       "sourceFile": "packages/spark-data/src/tests/data-view/data-architecture-refactor.test.ts",
       "sourceLine": 40,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "GET"
     },
     {
       "expression": "/api/users",
       "sourceFile": "packages/spark-data/src/tests/data-view/data-architecture-refactor.test.ts",
       "sourceLine": 41,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/orders",
       "sourceFile": "packages/spark-data/src/tests/data-view/data-architecture-refactor.test.ts",
       "sourceLine": 102,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "GET"
     },
     {
       "expression": "/api/orders",
       "sourceFile": "packages/spark-data/src/tests/data-view/data-architecture-refactor.test.ts",
       "sourceLine": 112,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/users/{id}",
       "sourceFile": "packages/spark-data/src/tests/data-view/data-view-events.test.ts",
       "sourceLine": 503,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "GET"
     },
     {
       "expression": "/api/example",
       "sourceFile": "packages/spark-data/src/tests/data-view/query/local-configuration-cascade.test.ts",
       "sourceLine": 61,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/example",
       "sourceFile": "packages/spark-data/src/tests/data-view/query/local-configuration-cascade.test.ts",
       "sourceLine": 70,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/departments",
       "sourceFile": "packages/spark-data/src/tests/dataset/dataset-json-prompt-validation.test.ts",
       "sourceLine": 513,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/employees",
       "sourceFile": "packages/spark-data/src/tests/dataset/dataset-json-prompt-validation.test.ts",
       "sourceLine": 537,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/employees",
-      "sourceFile": "packages/spark-data/src/tests/dataset/dataset-json-prompt-validation.test.ts",
-      "sourceLine": 609,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/tree/nodes",
       "sourceFile": "packages/spark-data/src/tests/dataset/dataset-tree-4-plus-7.test.ts",
       "sourceLine": 8,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/tree/nodes-v2",
       "sourceFile": "packages/spark-data/src/tests/dataset/dataset-tree-4-plus-7.test.ts",
       "sourceLine": 287,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "GET"
     },
     {
       "expression": "/api/tree/nodes-v2",
       "sourceFile": "packages/spark-data/src/tests/dataset/dataset-tree-4-plus-7.test.ts",
       "sourceLine": 288,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "GET"
     },
     {
       "expression": "/api/tree/nodes-v2",
       "sourceFile": "packages/spark-data/src/tests/dataset/dataset-tree-4-plus-7.test.ts",
       "sourceLine": 293,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/create",
       "sourceFile": "packages/spark-data/src/tests/runtime-data-set-plan.test.ts",
       "sourceLine": 870,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/delete",
       "sourceFile": "packages/spark-data/src/tests/runtime-data-set-plan.test.ts",
       "sourceLine": 870,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/edit",
       "sourceFile": "packages/spark-data/src/tests/runtime-data-set-plan.test.ts",
       "sourceLine": 877,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "GET"
     },
     {
       "expression": "/api/list",
       "sourceFile": "packages/spark-data/src/tests/serialization/view-config-roundtrip.test.ts",
       "sourceLine": 68,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/users",
-      "sourceFile": "packages/spark-data/src/types/table-metadata.ts",
-      "sourceLine": 26,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "GET"
     },
     {
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "packages/spark-project-model/src/tests/io/project-blueprint-record-store.test.ts",
       "sourceLine": 43,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "packages/spark-project-model/src/tests/io/project-blueprint-record-store.test.ts",
       "sourceLine": 44,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "packages/spark-project-model/src/tests/io/project-blueprint-record-store.test.ts",
       "sourceLine": 211,
-      "scope": "tooling"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "packages/spark-project-model/src/tests/io/project-blueprint-record-store.test.ts",
       "sourceLine": 282,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/query",
       "sourceFile": "packages/spark-project-model/src/tests/scenario/scenario-view-file.test.ts",
       "sourceLine": 206,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/query",
       "sourceFile": "packages/spark-project-model/src/tests/scenario/scenario-view-file.test.ts",
       "sourceLine": 213,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/query",
       "sourceFile": "packages/spark-project-model/src/tests/scenario/scenario-view-file.test.ts",
       "sourceLine": 216,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/query",
       "sourceFile": "packages/spark-project-model/src/tests/scenario/scenario-view-file.test.ts",
       "sourceLine": 752,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/logs/batch",
       "sourceFile": "packages/spark-utils/src/tests/beacon.test.ts",
       "sourceLine": 34,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/config",
       "sourceFile": "packages/spark-utils/src/tests/file-loader.test.ts",
       "sourceLine": 46,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/config",
       "sourceFile": "packages/spark-utils/src/tests/file-loader.test.ts",
       "sourceLine": 327,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/config",
       "sourceFile": "packages/spark-utils/src/tests/file-loader.test.ts",
       "sourceLine": 507,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/config",
       "sourceFile": "packages/spark-utils/src/tests/file-loader.test.ts",
       "sourceLine": 564,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/config",
       "sourceFile": "packages/spark-utils/src/tests/file-loader.test.ts",
       "sourceLine": 608,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/config",
       "sourceFile": "packages/spark-utils/src/tests/file-loader.test.ts",
       "sourceLine": 668,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/config",
       "sourceFile": "packages/spark-utils/src/tests/file-loader.test.ts",
       "sourceLine": 739,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/config",
       "sourceFile": "packages/spark-utils/src/tests/file-loader.test.ts",
       "sourceLine": 812,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/users",
       "sourceFile": "packages/spark-utils/src/tests/http-client-base.test.ts",
       "sourceLine": 23,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/users",
       "sourceFile": "packages/spark-utils/src/tests/http-client-base.test.ts",
       "sourceLine": 25,
-      "scope": "tooling"
+      "scope": "test"
     },
     {
       "expression": "/api/DataOperation/GetBaseData",
       "sourceFile": "src/platform-adapters/api/catalog/lowcode-catalog-api.ts",
       "sourceLine": 408,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/File/DownFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-binary-file-upload.test.ts",
       "sourceLine": 15,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-binary-file-upload.test.ts",
       "sourceLine": 30,
-      "scope": "app-composition"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/File/DownFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-binary-file-upload.test.ts",
       "sourceLine": 33,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-binary-file-upload.test.ts",
       "sourceLine": 46,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/DownFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-binary-file-upload.test.ts",
       "sourceLine": 46,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/DownFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-binary-file-upload.test.ts",
       "sourceLine": 67,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/RemoveFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.test.ts",
       "sourceLine": 56,
-      "scope": "app-composition"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/File/list",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.test.ts",
       "sourceLine": 59,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/RemoveFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.test.ts",
       "sourceLine": 67,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/RemoveFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.test.ts",
       "sourceLine": 72,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/list",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.test.ts",
       "sourceLine": 72,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/DownFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.test.ts",
       "sourceLine": 139,
-      "scope": "app-composition"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/File/content/text",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.test.ts",
       "sourceLine": 171,
-      "scope": "app-composition"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/File/lastModifiedTime",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.test.ts",
       "sourceLine": 193,
-      "scope": "app-composition"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/File/v2/stat",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.test.ts",
       "sourceLine": 208,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/v2/stat",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.test.ts",
       "sourceLine": 216,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/v2/stat",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.test.ts",
       "sourceLine": 226,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/DownFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.test.ts",
       "sourceLine": 226,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/v2/stat",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.test.ts",
       "sourceLine": 236,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/RemoveFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.test.ts",
       "sourceLine": 282,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/list",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.test.ts",
       "sourceLine": 282,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/RemoveFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.test.ts",
       "sourceLine": 304,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/list",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.test.ts",
       "sourceLine": 353,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/RemoveFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.test.ts",
       "sourceLine": 355,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/DownFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.ts",
       "sourceLine": 155,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/File/content/text",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.ts",
       "sourceLine": 169,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/File/v2/stat",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.ts",
       "sourceLine": 185,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/File/lastModifiedTime",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.ts",
       "sourceLine": 217,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 2,
+      "methodCandidateCount": 2
     },
     {
       "expression": "/api/File/list",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.ts",
       "sourceLine": 234,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/File/RemoveFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.ts",
       "sourceLine": 266,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/File/DownFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
       "sourceLine": 25,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/v2/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
       "sourceLine": 45,
-      "scope": "app-composition"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/File/DownFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
       "sourceLine": 60,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/v2/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
       "sourceLine": 98,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/DownFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
       "sourceLine": 111,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/v2/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
       "sourceLine": 165,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/DownFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
       "sourceLine": 165,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/v2/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
       "sourceLine": 196,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/v2/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
       "sourceLine": 207,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
       "sourceLine": 207,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/DownFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
       "sourceLine": 207,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/v2/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
       "sourceLine": 246,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/v2/stat",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
       "sourceLine": 248,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/v2/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
       "sourceLine": 256,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/v2/stat",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
       "sourceLine": 256,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/v2/stat",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
       "sourceLine": 266,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/v2/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
       "sourceLine": 280,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/v2/stat",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
       "sourceLine": 280,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/v2/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
       "sourceLine": 286,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/v2/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
       "sourceLine": 290,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/v2/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
       "sourceLine": 394,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.ts",
       "sourceLine": 139,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/File/v2/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.ts",
       "sourceLine": 195,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/File/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.ts",
       "sourceLine": 199,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "src/platform-adapters/api/platform/data-space/design/data-space-design-api.test.ts",
       "sourceLine": 410,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "src/platform-adapters/api/platform/data-space/design/data-space-design-api.test.ts",
       "sourceLine": 543,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "src/platform-adapters/api/platform/data-space/design/data-space-design-api.test.ts",
       "sourceLine": 1028,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/LoginAuthority/UserLogoutByEnt",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.test.ts",
       "sourceLine": 279,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/LoginAuthority/UserLoginByEnt",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.test.ts",
       "sourceLine": 1103,
-      "scope": "app-composition"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/DataOperation/GetBaseData",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.test.ts",
       "sourceLine": 1147,
-      "scope": "app-composition"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/LoginAuthority/refresh",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.test.ts",
       "sourceLine": 1201,
-      "scope": "app-composition"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/LoginAuthority/UserLogoutByEnt",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.test.ts",
       "sourceLine": 1244,
-      "scope": "app-composition"
+      "scope": "test",
+      "method": "GET"
     },
     {
       "expression": "/api/LoginAuthority/refresh",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.test.ts",
       "sourceLine": 1333,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/content/text",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.test.ts",
       "sourceLine": 1340,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/LoginAuthority/register",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.test.ts",
       "sourceLine": 1392,
-      "scope": "app-composition"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/Ent/AddEnterprise",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.test.ts",
       "sourceLine": 1427,
-      "scope": "app-composition"
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/LoginAuthority/UserLoginByEnt",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "sourceLine": 348,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/DataOperation/GetBaseData",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "sourceLine": 384,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/message/code/send/public",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "sourceLine": 395,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/LoginAuthority/register",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "sourceLine": 410,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/Ent/AddEnterprise",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "sourceLine": 434,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/LoginAuthority/refresh",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "sourceLine": 483,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/LoginAuthority/UserLogoutByEnt",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "sourceLine": 513,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "GET",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/Function/GetFormUserFunction",
       "sourceFile": "src/platform-adapters/api/platform/permission/permission-api.test.ts",
       "sourceLine": 21,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "src/platform-adapters/api/platform/permission/permission-api.test.ts",
       "sourceLine": 71,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "src/platform-adapters/api/platform/permission/permission-api.test.ts",
       "sourceLine": 198,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "src/platform-adapters/api/platform/permission/permission-wire.ts",
       "sourceLine": 100,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/Function/GetFormUserFunction",
       "sourceFile": "src/platform-adapters/api/platform/permission/runtime/permission-runtime-api.ts",
       "sourceLine": 57,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "GET",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/dataInterface/callApi/FormData",
       "sourceFile": "src/platform-adapters/api/platform/resources/integration/registered-interface-call-api.ts",
       "sourceLine": 72,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "pathCandidateCount": 1
     },
     {
       "expression": "/api/dataInterface/callApi/Body",
       "sourceFile": "src/platform-adapters/api/platform/resources/integration/registered-interface-call-api.ts",
       "sourceLine": 72,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "pathCandidateCount": 1
     },
     {
       "expression": "/api/File/DownFile",
       "sourceFile": "src/platform-adapters/api/platform/resources/rich-text/rich-text-image-upload-resource.test.ts",
       "sourceLine": 16,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/UploadFile",
       "sourceFile": "src/platform-adapters/api/platform/resources/rich-text/rich-text-image-upload-resource.test.ts",
       "sourceLine": 29,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/DownFile",
       "sourceFile": "src/platform-adapters/api/platform/resources/rich-text/rich-text-image-upload-resource.test.ts",
       "sourceLine": 46,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/DownFile",
       "sourceFile": "src/platform-adapters/api/platform/resources/semi-structured/excel-import/template-upload-resource.test.ts",
       "sourceLine": 16,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/UploadFile",
       "sourceFile": "src/platform-adapters/api/platform/resources/semi-structured/excel-import/template-upload-resource.test.ts",
       "sourceLine": 35,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/DownFile",
       "sourceFile": "src/platform-adapters/api/platform/resources/semi-structured/excel-import/template-upload-resource.test.ts",
       "sourceLine": 35,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/UploadFile",
       "sourceFile": "src/platform-adapters/api/platform/resources/semi-structured/excel-import/template-upload-resource.test.ts",
       "sourceLine": 70,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/inspect/init",
       "sourceFile": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api.test.ts",
       "sourceLine": 16,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/inspect/recover",
       "sourceFile": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api.test.ts",
       "sourceLine": 22,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/File/inspect/limits",
       "sourceFile": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api.ts",
       "sourceLine": 137,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "GET",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/File/inspect/{dynamic}",
       "sourceFile": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api.ts",
       "sourceLine": 159,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "dispatches": [
+        {
+          "expression": "/api/File/inspect/init",
+          "sourceLine": 126,
+          "pathCandidateCount": 1,
+          "methodCandidateCount": 1
+        },
+        {
+          "expression": "/api/File/inspect/recover",
+          "sourceLine": 132,
+          "pathCandidateCount": 1,
+          "methodCandidateCount": 1
+        },
+        {
+          "expression": "/api/File/inspect/result",
+          "sourceLine": 134,
+          "pathCandidateCount": 1,
+          "methodCandidateCount": 1
+        },
+        {
+          "expression": "/api/File/inspect/history",
+          "sourceLine": 144,
+          "pathCandidateCount": 1,
+          "methodCandidateCount": 1
+        }
+      ],
+      "pathCandidateCount": 0,
+      "methodCandidateCount": 0
+    },
+    {
+      "expression": "/api/Codeing/GetCodeString/{dynamic}/{dynamic}",
+      "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/data-code/assignment-resource.ts",
+      "sourceLine": 80,
+      "scope": "app-composition",
+      "pathCandidateCount": 1
+    },
+    {
+      "expression": "/api/Codeing/TestGetCodeString/{dynamic}",
+      "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/data-code/example-client.ts",
+      "sourceLine": 37,
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/Codeing/CodeInitDataList",
       "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/data-code/initialization-client.ts",
       "sourceLine": 30,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "GET",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
+    },
+    {
+      "expression": "/api/Codeing/GetCodeString/R%2F1/RULE",
+      "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/data-code/tests/assignment-resource.test.ts",
+      "sourceLine": 25,
+      "scope": "test",
+      "method": "GET"
+    },
+    {
+      "expression": "/api/Codeing/GetCodeString/R%2F1/RULE",
+      "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/data-code/tests/assignment-resource.test.ts",
+      "sourceLine": 76,
+      "scope": "test"
+    },
+    {
+      "expression": "/api/Codeing/GetCodeString/R%2F2/RULE",
+      "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/data-code/tests/assignment-resource.test.ts",
+      "sourceLine": 77,
+      "scope": "test"
+    },
+    {
+      "expression": "/api/Codeing/TestGetCodeString/T%2F1",
+      "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/data-code/tests/example-contract.test.ts",
+      "sourceLine": 20,
+      "scope": "test",
+      "method": "POST"
     },
     {
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/dictionary/application-query.ts",
       "sourceLine": 49,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/dictionary/tests/workspace.fixture.ts",
       "sourceLine": 38,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/DataOperation/BatchTableOperateRequestByCRUD",
       "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/dictionary/tests/workspace.fixture.ts",
       "sourceLine": 63,
-      "scope": "app-composition"
+      "scope": "test"
     },
     {
       "expression": "/api/ViewData/GetView",
       "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/logic-view/design-client.ts",
       "sourceLine": 58,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/ViewData/SaveView",
       "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/logic-view/design-client.ts",
       "sourceLine": 82,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/Workflow/runSingleNodeTest",
       "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-api.ts",
       "sourceLine": 39,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "pathCandidateCount": 1
     },
     {
       "expression": "/api/Workflow/runWorkflowTest",
       "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-api.ts",
       "sourceLine": 39,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "pathCandidateCount": 1
     },
     {
       "expression": "/api/Enterprise/initEnt",
       "sourceFile": "src/platform-adapters/api/platform/resources/system/enterprise-initialization-api.ts",
       "sourceLine": 32,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/File/exportSRS",
       "sourceFile": "src/platform-adapters/resources/application/project-blueprint-document.ts",
       "sourceLine": 42,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "pathCandidateCount": 1
     },
     {
       "expression": "/api/File/exportSDD",
       "sourceFile": "src/platform-adapters/resources/application/project-blueprint-document.ts",
       "sourceLine": 44,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "pathCandidateCount": 1
     },
     {
       "expression": "/api/File/exportDesignDoc",
       "sourceFile": "src/platform-adapters/resources/application/project-blueprint-document.ts",
       "sourceLine": 46,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "pathCandidateCount": 1
     },
     {
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "src/platform-adapters/resources/database/catalog/table/preview-view-ops.ts",
       "sourceLine": 254,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "pathCandidateCount": 1
     },
     {
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "src/platform-adapters/resources/database/catalog/table/preview-view-ops.ts",
       "sourceLine": 281,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "pathCandidateCount": 1
+    },
+    {
+      "expression": "/api/Db/getUnregisteredDb/{dynamic}",
+      "sourceFile": "src/platform-adapters/resources/database/dataset-extensions.ts",
+      "sourceLine": 132,
+      "scope": "app-composition",
+      "pathCandidateCount": 1
+    },
+    {
+      "expression": "/api/Db/getUnregisteredTable/{dynamic}",
+      "sourceFile": "src/platform-adapters/resources/database/dataset-extensions.ts",
+      "sourceLine": 133,
+      "scope": "app-composition",
+      "pathCandidateCount": 1
+    },
+    {
+      "expression": "/api/View/getUnregisteredView/{dynamic}",
+      "sourceFile": "src/platform-adapters/resources/database/dataset-extensions.ts",
+      "sourceLine": 134,
+      "scope": "app-composition",
+      "pathCandidateCount": 1
     },
     {
       "expression": "/api/Db/registerServer",
       "sourceFile": "src/platform-adapters/resources/database/dataset-extensions.ts",
       "sourceLine": 345,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "pathCandidateCount": 1
+    },
+    {
+      "expression": "/api/Table/registerTable/{dynamic}",
+      "sourceFile": "src/platform-adapters/resources/database/dataset-extensions.ts",
+      "sourceLine": 411,
+      "scope": "app-composition",
+      "pathCandidateCount": 1
+    },
+    {
+      "expression": "/api/View/registerView/{dynamic}",
+      "sourceFile": "src/platform-adapters/resources/database/dataset-extensions.ts",
+      "sourceLine": 485,
+      "scope": "app-composition",
+      "pathCandidateCount": 1
+    },
+    {
+      "expression": "/api/Table/SyncMetaData/{dynamic}/{dynamic}",
+      "sourceFile": "src/platform-adapters/resources/database/dataset-extensions.ts",
+      "sourceLine": 551,
+      "scope": "app-composition",
+      "pathCandidateCount": 1
+    },
+    {
+      "expression": "/api/Db/testConnection",
+      "sourceFile": "src/platform-adapters/resources/database/dataset-extensions.ts",
+      "sourceLine": 796,
+      "scope": "app-composition",
+      "pathCandidateCount": 1
     },
     {
       "expression": "/api/Db/testConnection",
       "sourceFile": "src/platform-adapters/resources/database/dataset-extensions.ts",
       "sourceLine": 868,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "pathCandidateCount": 1
     },
     {
       "expression": "/api/wechat-open/channels/accounts",
       "sourceFile": "src/platform-adapters/resources/integration/mp-open/channels-accounts-resource.ts",
       "sourceLine": 15,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "pathCandidateCount": 1
     },
     {
       "expression": "/api/File/excel-transform/layout/preview",
       "sourceFile": "src/platform-adapters/resources/semi-structured/excel-import/layout-preview.ts",
       "sourceLine": 70,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/File/excel-transform/preview",
       "sourceFile": "src/platform-adapters/resources/semi-structured/excel-import/layout-preview.ts",
       "sourceLine": 81,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/FormDesign/GetNavigationMenus/{dynamic}/{dynamic}",
       "sourceFile": "src/platform-adapters/resources/shared/navigation-authorization-wire.ts",
       "sourceLine": 186,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "GET",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/ai/v1/files/{dynamic}",
       "sourceFile": "src/platform-adapters/resources/shared/planning-file-resource.ts",
       "sourceLine": 76,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "GET",
+      "pathCandidateCount": 2,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/ai/v1/files/{dynamic}/download",
       "sourceFile": "src/platform-adapters/resources/shared/planning-file-resource.ts",
       "sourceLine": 80,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "GET",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/ai/v1/files",
       "sourceFile": "src/platform-adapters/resources/shared/planning-file-resource.ts",
       "sourceLine": 114,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 2,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/Flow/GetExeUsers",
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-append-user/flow-append-user-client.ts",
       "sourceLine": 65,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "GET",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/Flow/FlowAddReceiveUser",
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-append-user/flow-append-user-client.ts",
       "sourceLine": 92,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/Flow/GetOptionButtonHandleUserOptionData",
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-page-client.ts",
       "sourceLine": 139,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "GET",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/Flow/FlowSubmitOrStart",
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-page-client.ts",
       "sourceLine": 157,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/Flow/FlowBack",
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-page-client.ts",
       "sourceLine": 181,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/Flow/FlowForceBack",
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-page-client.ts",
       "sourceLine": 199,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/Flow/FlowToCreator",
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-page-client.ts",
       "sourceLine": 216,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/Flow/CanAutoSubmitAfter",
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-page-client.ts",
       "sourceLine": 234,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/Flow/FlowRevoke",
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-page-client.ts",
       "sourceLine": 250,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/Flow/GetStepHistory",
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-page-client.ts",
       "sourceLine": 263,
-      "scope": "app-composition"
-    },
-    {
-      "expression": "/api/sse/connect",
-      "sourceFile": "src/services/sse-events.ts",
-      "sourceLine": 10,
-      "scope": "app-composition"
+      "scope": "app-composition",
+      "method": "GET",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     }
   ]
 }

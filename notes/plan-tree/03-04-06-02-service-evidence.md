@@ -36,6 +36,8 @@
 | [03-04-06-02-03](#03-04-06-02-03) 条件提交 | 合同中有批量增改删和流程发起或提交。[endpoints.ts 418](../../backend-api-contracts/endpoints.ts#L418)、[endpoints.ts 469](../../backend-api-contracts/endpoints.ts#L469) | 核定合同 | 接口条目不能证明并发裁决和逐目标幂等 | 由执行方明确预期版本、请求键和分项拒绝，双方同时提交核仅一笔生效 |
 | [03-04-06-02-04](#03-04-06-02-04) 原次查证 | 有步骤历史入口。审核前按记录键复查待审关系和本人许可。[endpoints.ts 565](../../backend-api-contracts/endpoints.ts#L565)、[app-auth-review.ts 181](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-review.ts#L181)、[app-auth-review.ts 185](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-review.ts#L185) | 核定合同 | 历史或当前关系未证明本笔申请决定 | 取得申请方与审核方同一原键、状态及结果查询，丢回执后仅补查 |
 
+2026-12-23 [第 1298 批](../data-space-retirement-ledger.md#appworks-consumer-paths-1298)（03-04-06-02-02／04，本地已验）。核现有 GetData 对表、树及字典的分派、本人轮次与工具记录、导入日志和报表原件。历史步骤限制当事人。静态证据与实服查证分列，脚本 12 项、导航和查询 291 项通过。
+
 2026-12-20 [第 1248 批](../data-space-retirement-ledger.md#appworks-domain-packages-1248)（03-04-06-02-04）。保留 backend-api-contracts 作为唯一服务合同，不生成平行客户端。
 
 2026-12-20 [第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)（03-04-06-02-04）。文件执行结果仍由原命令及传输回执确认。目录列举只按实际文件名生成版本索引，未追加服务端点、传输默认值或重发规则。

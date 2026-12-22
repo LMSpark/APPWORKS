@@ -1,7 +1,7 @@
 import { readFile, readdir, writeFile } from 'node:fs/promises'
 import { relative, resolve } from 'node:path'
 import process from 'node:process'
-
+import { pathShape, scanConsumerPaths } from './consumer-paths.ts'
 const APPWORKS_ROOT = resolve(import.meta.dirname, '..', '..')
 const LOWCODE_ROOT = resolve(process.env['LOWCODE_JDK17_ROOT'] ?? 'E:\\lowcode-jdk17')
 const CHECK_ONLY = process.argv.includes('--check')
@@ -117,54 +117,48 @@ async function buildLowcodeLedger() {
   }
 }
 
-function consumerScope(file) {
-  const normalized = slash(relative(APPWORKS_ROOT, file))
-  if (normalized.startsWith('src/')) return 'app-composition'
-  if (normalized.startsWith('tests/')) return 'test'
-  return 'tooling'
-}
-
-function normalizeConsumerExpression(value) {
-  return value
-    .replaceAll(/\$\{[^}]+\}/g, '{dynamic}')
-    .replaceAll(/\\\//g, '/')
-    .replace(/[?#].*$/, '')
-}
-
 async function buildConsumerLedger(lowcodeLedger) {
   const roots = ['src', 'packages', 'scripts', 'tools']
   const files = []
   for (const root of roots) {
-    files.push(...await walk(resolve(APPWORKS_ROOT, root), path => /\.(?:ts|vue|mjs)$/.test(path)))
+    files.push(...await walk(resolve(APPWORKS_ROOT, root), path =>
+      /\.(?:[cm]?[jt]s|[jt]sx|vue)$/.test(path) && !/\.d\.[cm]?ts$/.test(path)))
   }
   const consumers = []
   for (const file of files.sort()) {
     const source = await readFile(file, 'utf8')
-    const expressions = source.matchAll(/([`'"])(\/api\/[\w${}\-./:?=&]+)\1/g)
-    for (const match of expressions) {
-      const offset = match.index ?? 0
-      consumers.push({
-        expression: normalizeConsumerExpression(match[2]),
-        sourceFile: slash(relative(APPWORKS_ROOT, file)),
-        sourceLine: lineNumber(source, offset),
-        scope: consumerScope(file),
-      })
-    }
+    consumers.push(...scanConsumerPaths(slash(relative(APPWORKS_ROOT, file)), source))
   }
   consumers.sort((left, right) => left.sourceFile.localeCompare(right.sourceFile) || left.sourceLine - right.sourceLine)
   const sourcePaths = new Set(lowcodeLedger.endpoints.map(endpoint => endpoint.path.toLowerCase()))
   const directUnmatched = consumers.filter(consumer => !sourcePaths.has(consumer.expression.toLowerCase())).length
+  const shapes = new Map()
+  for (const endpoint of lowcodeLedger.endpoints) {
+    const key = pathShape(endpoint.path)
+    if (!shapes.has(key)) shapes.set(key, [])
+    shapes.get(key).push(endpoint.method)
+  }
+  const production = consumers.filter(row => row.scope === 'package' || row.scope === 'app-composition')
+  for (const row of production) {
+    for (const site of [row, ...(row.dispatches ?? [])]) {
+      const methods = shapes.get(pathShape(site.expression)) ?? []
+      site.pathCandidateCount = methods.length
+      if (row.method) site.methodCandidateCount = methods.filter(method => method === row.method).length
+    }
+  }
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     source: 'appworks-static-http-path-scan',
     generationMode: 'read-only-static-characterization',
     limitations: [
-      'Only direct /api string and template literals are listed; calls through typed LowcodeApi methods are represented at their adapter declaration.',
-      'Dynamic path segments are normalized to {dynamic}; unmatched does not prove a missing backend route.',
-      'Presence in this ledger proves a static consumer reference, not successful runtime behavior.',
+      'Only /api/ literals and templates in scripts under src, packages, scripts and tools are indexed. Typed callers may share one adapter.',
+      'directUnmatchedCount compares literal paths ignoring case across all scopes, including tests. It does not measure missing services.',
+      'pathCandidateCount compares case-sensitive shapes with whole parameter segments only, methodCandidateCount further requires an explicit literal method on the same request object.',
+      'dispatches are observed literal arguments to private methods, not all possible runtime values. No entry proves a request or permission.',
     ],
     consumerCount: consumers.length,
     directUnmatchedCount: directUnmatched,
+    productionConsumerCount: production.length,
     consumers,
   }
 }

@@ -36,6 +36,8 @@
 
 参与的数据交接见[认证前入口与人员会话](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-02)、[平台管理应用绑定租户](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-03)、[企业发现及使用应用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-06)、[数据、文件与命令的原次结果](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-23)。
 
+2026-12-23 [第 1298 批](../data-space-retirement-ledger.md#appworks-consumer-paths-1298)（03-04-06-01，本地已验）。核 20 个控制器的 34 条路径。登记改按源码语法和实际常量分派定位，区分产品、测试与工具，保留同形多候选。审批提交与退回各有状态和本人条件，通用回执仍需按原次决定查证。
+
 2026-12-19 第 1207 批（03-04-06-03，本地）。[办理后刷新](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L304)须同时核实成功、实际读取及原查询结果仍可消费。取消、通过和拒绝均保留已确认回执，失败后等待原列表有效重读。[申请表单](../../src/views/features/application/enterprise-app-auth-application/ui/apply-app-auth-content.vue#L254)保留原视图的重读入口，失败时暂停新增并停止后续目录刷新。[列表对照](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L295)核失败结论与读取标记相互冲突。[申请对照](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L313)覆盖独立和内嵌页面的冲突、抛错、延期及读取失效，内嵌重开只重读原视图。均只写一次。正式双方仍须按原键核对服务决定与拒绝理由可见范围。
 
 ## 验收标准

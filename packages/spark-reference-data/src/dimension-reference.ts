@@ -40,6 +40,35 @@ function version(row: Readonly<DataRow>, label: string): number {
   return number
 }
 
+/** 比对同一正式定义的版本和有效期。历史记录可核对，使用时另核状态与当前时点。 */
+export class DimensionDefinitionVersion {
+  /** 正式定义的正整数版本，不使用来源绑定的版本。 */
+  readonly revision: number
+  /** 已校验的定义期间，允许显式无界。 */
+  readonly period: DimensionValidity
+
+  /** 仅保存已验证的版本和期间，不保留业务行或操作许可。 */
+  private constructor(revision: number, period: DimensionValidity) {
+    this.revision = revision
+    this.period = period
+  }
+
+  /** 从可读的定义原行捕获版本，缺字段或日期矛盾即拒绝。 */
+  static read(row: Readonly<DataRow>, label: string): DimensionDefinitionVersion {
+    const revision = version(row, label)
+    const period = DimensionValidity.read(row)
+    if (!period) throw Error(`${label}有效期无效或已变化，请重新核对`)
+    return new DimensionDefinitionVersion(revision, period)
+  }
+
+  /** 调用者先按原键和编码定位同一条定义，再核对版本和两个实际时点。 */
+  assertUnchanged(row: Readonly<DataRow>, label: string): void {
+    const fresh = DimensionDefinitionVersion.read(row, label)
+    if (this.revision !== fresh.revision) throw Error(`${label}定义版本已变化，请重新核对`)
+    if (!this.period.matches(fresh.period)) throw Error(`${label}有效期无效或已变化，请重新核对`)
+  }
+}
+
 /** 核对正式定义并返回原查询与当前时点的复查函数。无可读正式行时拒绝新增引用。 */
 export async function verifyDimensionReferences(input: ReferenceCheck): Promise<() => void> {
   const {candidates, verification, selections, readFlag, assertCurrent} = input
@@ -76,11 +105,9 @@ export async function verifyDimensionReferences(input: ReferenceCheck): Promise<
     const candidate = selected.get(id)
     if (!candidate || candidate['id'] !== current['id'] || candidate['definition_code'] !== code ||
       readFlag(candidate['status']) !== 1) throw Error(`${label}候选已变化，请刷新目标维度后核对`)
-    if (version(candidate,label) !== version(current,label)) throw Error(`${label}定义版本已变化，请刷新目标维度后核对`)
-    const original = DimensionValidity.read(candidate)
-    const period = DimensionValidity.read(current)
-    if (!original || !period?.matches(original)) throw Error(`${label}有效期无效或已变化，请刷新目标维度后核对`)
-    return {period, label}
+    const original = DimensionDefinitionVersion.read(candidate, label)
+    original.assertUnchanged(current, label)
+    return {period: original.period, label}
   })
   const check = () => {
     assertCurrent()

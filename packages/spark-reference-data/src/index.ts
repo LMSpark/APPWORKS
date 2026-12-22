@@ -5,7 +5,7 @@
  * AI用途：由原字典实例维护定义和条目。
  */
 export {DimensionValidity} from './dimension-validity'
-export {DimensionRuleDefinitions, verifyDimensionReferences} from './dimension-reference'
+export {DimensionDefinitionVersion, DimensionRuleDefinitions, verifyDimensionReferences} from './dimension-reference'
 export {PhysicalSource, type PhysicalSourceOrigin} from './physical-source'
 export {DictionaryConsumer} from './dictionary/consumer'
 export {DictionarySchema} from './dictionary/schema'

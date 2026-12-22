@@ -105,7 +105,7 @@ import {abandonRuleDeletion, retryRuleDeletionReadback, settleRuleDeletion, stag
 import {CATEGORY_SPECS, DEFINITION_SPECS, FLAG_DISPLAY, YES_NO_DISPLAY, text} from './dimension-field-spec'
 import {buildBlueprintNodeTarget} from '@/services/project/navigation/project-management-target'
 import {readFormalRecordAbsence} from '@/platform-adapters/data-space/formal-record-absence'
-import {assertDimensionDirectoryUnreferenced} from '@/platform-adapters/resources/structured-config/dimension-source/directory-reference-check'
+import {captureDimensionDirectoryDeletion} from '@/platform-adapters/resources/structured-config/dimension-source/directory-reference-check'
 
 const scenarioId = '88A4D51B01702C3856F4632E234BF34B'
 const router = useRouter()
@@ -363,7 +363,6 @@ async function confirmDelete(label: string): Promise<boolean> {
     throw cause
   }
 }
-const LABEL_FIELDS = ['definition_name', 'biz_category_name', 'field_code', 'dim_code']
 function assertDirectoryDeleteOwner(target: DirectoryDeleteTarget): void {
   if (target.view.destroyed || view(target.viewKey) !== target.view) throw Error('原目录删除目标已变化')
 }
@@ -393,9 +392,10 @@ const remove = (viewKey: string, row: DataRow) => guarded(async () => {
   const ds = target.dataSet
   if (id === undefined || !ds) throw new Error('记录缺少原生身份')
   const original = {view: target, viewKey, id, queryContext: {...target.queryContext}}
-  if (!await confirmDelete(LABEL_FIELDS.map(field => text(row, field)).find(Boolean) ?? String(id))) return
   const assertCurrent = () => assertDirectoryDeleteOwner(original)
-  await assertDimensionDirectoryUnreferenced(target, row, assertCurrent)
+  const deletionCheck = captureDimensionDirectoryDeletion(target, row, assertCurrent)
+  if (!await confirmDelete(deletionCheck.label)) return
+  await deletionCheck.verify()
   assertCurrent()
   const staged = await target.removeRow(id)
   if (!staged || typeof staged === 'object' && !staged.success) throw new Error('本次删除未暂存')

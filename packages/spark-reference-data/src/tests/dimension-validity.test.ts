@@ -1,10 +1,28 @@
 import {expect, it} from 'vitest'
 import {DataSet} from '@spark-appworks/spark-data'
-import {DimensionValidity, DimensionRuleDefinitions, verifyDimensionReferences} from '../index'
+import {DimensionValidity, DimensionDefinitionVersion, DimensionRuleDefinitions, verifyDimensionReferences} from '../index'
 
 const start = '2024-02-29T08:00:00+08:00'
 const end = '2024-02-29T00:00:01Z'
 const period = {effective_from: start, effective_to: end}
+
+it('compares the captured version and both instants independently of current usability', () => {
+  const row = {...period, version_no: '7'}
+  const prior = DimensionDefinitionVersion.read(row, '原目录')
+  prior.assertUnchanged({...row, version_no: 7, effective_from: '2024-02-29T00:00:00Z'}, '原目录')
+  row.version_no = '8'
+  expect(() => prior.assertUnchanged(row, '原目录')).toThrow('原目录定义版本已变化')
+  expect(() => prior.assertUnchanged({...period, version_no: 7, effective_to: null}, '原目录')).toThrow('有效期')
+  expect(() => prior.assertUnchanged({...period, version_no: 7, effective_from: null}, '原目录')).toThrow('有效期')
+})
+
+it('rejects missing, malformed and reversed version metadata', () => {
+  for (const value of [undefined, null, 0, true, -2, '1.5', Number.MAX_SAFE_INTEGER + 1]) {
+    expect(() => DimensionDefinitionVersion.read({...period, version_no: value}, '原目录')).toThrow('定义版本')
+  }
+  expect(() => DimensionDefinitionVersion.read({version_no: 7, effective_from: start}, '原目录')).toThrow('有效期')
+  expect(() => DimensionDefinitionVersion.read({version_no: 7, effective_from: end, effective_to: start}, '原目录')).toThrow('有效期')
+})
 
 it('includes both instants and compares the same instant across offsets', () => {
   const span = DimensionValidity.read(period)!

@@ -107,10 +107,10 @@ async function open(options: OpenOptions = {}) {
 
 const directoryDeleteCases = [
   {table: 'Bil_Dimension_Definition', tab: '维度定义', id: 'D1', key: 'id', code: 'definition_code', ref: 'Bil_Dimension_Source_Mapping',
-    row: {id: 'D1', definition_code: 'cost', definition_name: '成本'},
+    row: validRuleDefinition(),
     reference: {id: 'REF-1', target_definition_id: 'D1', target_definition_code: 'cost'}},
   {table: 'Bil_Dimension_Biz_Category', tab: '业务分类', id: 'C1', key: 'rowid', code: 'biz_category_code', ref: 'Bil_Dimension_Rule',
-    row: {rowid: 'C1', biz_category_code: 'unused', biz_category_name: '未引用分类'},
+    row: {rowid: 'C1', biz_category_code: 'unused', biz_category_name: '未引用分类', status: true},
     reference: {rowid: 'REF-1', biz_category: 'unused'}},
 ] as const
 
@@ -130,6 +130,143 @@ async function directoryDeleteConfirmation(f: Awaited<ReturnType<typeof open>>, 
 }
 
 describe('维度规则页面入口与生命周期', () => {
+  it.each([
+    {change: {version_no: 8}, reason: '定义版本'},
+    {change: {effective_to: '2099-01-01'}, reason: '有效期'},
+    {change: {effective_from: '2025-02-29'}, reason: '有效期'},
+    {change: {status: false}, reason: '状态'},
+    {change: {definition_name: '新名称'}, reason: '名称'},
+  ])('删除前拒绝同键同码变化 $change', async ({change, reason}) => {
+    const entry = directoryDeleteCases[0]
+    const f = await open({tab: entry.tab, prepare: fixture => {fixture.http.records[entry.table] = [{...entry.row}]}})
+    const confirm = await directoryDeleteConfirmation(f, entry)
+    f.http.records[entry.table] = [{...entry.row, ...change}]
+    confirm.click()
+    await flushPromises()
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.wrapper.text()).toContain(reason)
+    expect(f.instance.isDirty).toBe(false)
+  })
+
+  it.each(directoryDeleteCases)('$tab 删除前核对最后一次引用查询期间发生的变更', async entry => {
+    const f = await open({tab: entry.tab, prepare: fixture => {fixture.http.records[entry.table] = [{...entry.row}]}})
+    const confirm = await directoryDeleteConfirmation(f, entry)
+    const last = entry.key === 'id' ? 'Bil_Dimension_Rule_Result' : 'Bil_Dimension_Rule_Template'
+    f.http.beforeDefinitionRead = async table => {
+      if (table === last) f.http.records[entry.table] = [{...entry.row, status: false}]
+    }
+    confirm.click()
+    await flushPromises()
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.wrapper.text()).toContain('状态')
+  })
+
+  it.each([
+    {entry: directoryDeleteCases[0], model: 'Bil_Dimension_Source_Mapping', view: 'byDefinition'},
+    {entry: directoryDeleteCases[0], model: 'Bil_Dimension_Rule_Result', view: 'byDimCode'},
+    {entry: directoryDeleteCases[1], model: 'Bil_Dimension_Rule', view: 'byCategory'},
+    {entry: directoryDeleteCases[1], model: 'Bil_Dimension_Rule_Template', view: 'byCategory'},
+  ])('删除前拒绝 $model 的局部空集', async ({entry, model, view}) => {
+    const f = await open({tab: entry.tab, prepare: fixture => {fixture.http.records[entry.table] = [{...entry.row}]}})
+    f.http.records[model] = view === 'byDimCode' ? [{rowid: 'R1', dim_code: 'cost'}] : [{...entry.reference}]
+    const ref = f.dataSet.getView(model, view)!
+    ref.filterExpression = {logic: 'and', filters: [ref.filterExpression!, {field: ref.primaryKey, operator: 'eq', value: 'other'}]}
+    const confirm = await directoryDeleteConfirmation(f, entry)
+    const start = f.http.reads.length
+    confirm.click()
+    await flushPromises()
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.http.reads).toHaveLength(start)
+    expect(f.wrapper.text()).toContain('引用范围')
+  })
+
+  it.each([
+    {mapping: {target_definition_id: 'D1', target_definition_code: 'prior'}},
+    {mapping: {target_definition_id: 'other', target_definition_code: 'cost'}},
+  ])('删除前按定义键或编码任一命中即保护映射 $mapping', async ({mapping}) => {
+    const entry = directoryDeleteCases[0]
+    const f = await open({tab: entry.tab, prepare: fixture => {fixture.http.records[entry.table] = [{...entry.row}]}})
+    const confirm = await directoryDeleteConfirmation(f, entry)
+    f.http.records[entry.ref] = [{id: 'M1', ...mapping}]
+    confirm.click()
+    await flushPromises()
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.wrapper.text()).toContain('该维度已被来源映射引用')
+  })
+
+  it('删除前拒绝原查询已刷新后沿用上个窗口的确认', async () => {
+    const entry = directoryDeleteCases[0]
+    const f = await open({tab: entry.tab, prepare: fixture => {fixture.http.records[entry.table] = [{...entry.row}]}})
+    const confirm = await directoryDeleteConfirmation(f, entry)
+    expect(confirm.closest('.el-message-box')?.textContent).toContain('成本（cost） 第 7 版')
+    await f.dataSet.getView(entry.table)!.refresh()
+    const start = f.http.reads.length
+    confirm.click()
+    await flushPromises()
+    expect(f.http.reads).toHaveLength(start)
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.wrapper.text()).toContain('原查询')
+  })
+
+  it('删除前取消不派发核验和保存', async () => {
+    const entry = directoryDeleteCases[0]
+    const f = await open({tab: entry.tab, prepare: fixture => {fixture.http.records[entry.table] = [{...entry.row}]}})
+    const start = f.http.reads.length
+    const confirm = await directoryDeleteConfirmation(f, entry)
+    const cancel = confirm.closest('.el-message-box__btns')?.querySelector<HTMLButtonElement>('button')
+    expect(cancel?.textContent?.trim()).toBe('取消')
+    cancel?.click()
+    await flushPromises()
+    expect(f.http.reads).toHaveLength(start)
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.instance.isDirty).toBe(false)
+  })
+
+  it('删除前重核先查完的映射范围，不将缺少编码分支的结果沿用到提交', async () => {
+    const entry = directoryDeleteCases[0]
+    const f = await open({tab: entry.tab, prepare: fixture => {fixture.http.records[entry.table] = [{...entry.row}]}})
+    const ref = f.dataSet.getView(entry.ref, 'byDefinition')!
+    const confirm = await directoryDeleteConfirmation(f, entry)
+    f.http.beforeDefinitionRead = async table => {
+      if (table === 'Bil_Dimension_Rule_Result') {
+        ref.filterExpression = {field: 'target_definition_id', operator: 'eq', value: {Type: 'GetInputParam', ParamName: 'definitionId'}}
+      }
+    }
+    confirm.click()
+    await flushPromises()
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.wrapper.text()).toContain('范围')
+  })
+
+  it('删除前拒绝末次原键查询已不可读的定义版本', async () => {
+    const entry = directoryDeleteCases[0]
+    const f = await open({tab: entry.tab, prepare: fixture => {fixture.http.records[entry.table] = [{...entry.row}]}})
+    const confirm = await directoryDeleteConfirmation(f, entry)
+    f.http.hiddenFields[entry.table] = ['version_no']
+    confirm.click()
+    await flushPromises()
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.wrapper.text()).not.toContain('删除成功')
+  })
+
+  it('删除前复核同版停用历史定义，按原许可只提交一次并由独立实例重开', async () => {
+    const entry = directoryDeleteCases[0]
+    const row = {...entry.row, status: false, effective_to: '2000-01-01'}
+    const f = await open({tab: entry.tab, prepare: fixture => {fixture.http.records[entry.table] = [row]}})
+    const confirm = await directoryDeleteConfirmation(f, entry)
+    confirm.click()
+    await flushPromises()
+    expect(f.http.saves, f.wrapper.text()).toHaveLength(1)
+    expect(f.wrapper.text()).toContain('删除成功')
+    const reopened = await createDimensionRuntime('R1', true, false)
+    runtimes.push(reopened.runtime)
+    reopened.http.records = structuredClone(f.http.records)
+    const directory = reopened.dataSet.getView(entry.table)!
+    await directory.refresh()
+    expect(directory.isCompleteResult(0)).toBe(true)
+    expect(reopened.http.saves).toHaveLength(0)
+  })
+
   it.each(directoryDeleteCases)('$tab blocks deletion when the reference response claims missing rows', async entry => {
     const f = await open({tab: entry.tab, prepare: fixture => {fixture.http.records[entry.table] = [{...entry.row}]}})
     f.http.beforeDefinitionRead = async table => {

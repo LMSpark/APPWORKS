@@ -81,7 +81,7 @@ describe('application function page dimension source design', () => {
     const f = createDimensionDataSet()
     disposals.push(() => {if (!f.dataSet.destroyed) f.dataSet.destroy()})
     f.http.records['Bil_Dimension_Source_Mapping'] = []
-    f.http.records['Bil_Dimension_Definition'] = [{id: 'D1', definition_code: 'cost', definition_name: '成本', status: true, version_no: 7}]
+    f.http.records['Bil_Dimension_Definition'] = [{id: 'D1', definition_code: 'cost', definition_name: '成本', status: true, effective_from: null, effective_to: null, version_no: 7}]
     fixtureState.dimension = async () => f.dataSet
     fixtureState.catalogModels = [{rowid: 'MODEL', dataSetId: 'SPACE-A', Name: 'Expense', MetaName: 'expense_table', Type: '数据库表'},
       {rowid: 'OTHER', dataSetId: 'SPACE-B', Name: 'Other', MetaName: 'other_table', Type: '数据库表'}]
@@ -204,12 +204,13 @@ describe('application function page dimension source design', () => {
     expect(f.http.saves).toHaveLength(saves)
   })
 
-  it.each(['already open', 'new instance', 'removed'] as const)('checks newly selected definitions even before activation (%s)', async mode => {
+  it.each(['already open', 'new instance', 'removed', 'changed period', 'expired at open'] as const)('checks newly selected definitions even before activation (%s)', async mode => {
     const f = await dimension()
     const definitions = f.http.records['Bil_Dimension_Definition']!
     definitions.push({...definitions[0], id: 'D-OTHER', version_no: 3})
+    if (mode === 'expired at open') definitions[0]!['effective_to'] = '2000-01-01T00:00:00Z'
     if (mode === 'new instance') definitions[0]!['status'] = false
-    const {page, state} = await bound()
+    const {page, state, wrapper} = await bound()
     const source = page.dimensionSource
     await source.openEditor()
     await source.selectModel({rowid: 'MODEL'})
@@ -223,12 +224,30 @@ describe('application function page dimension source design', () => {
     mapping.updateEditingValue(id, 'source_field_id', 'F-AMOUNT')
     mapping.updateEditingValue(id, 'target_definition_id', 'D1')
     await vi.waitFor(() => expect(mapping.getEditingRow(id)?.['target_definition_code']).toBe('cost'))
+    if (mode === 'changed period') definitions[0]!['effective_from'] = '2020-01-01T00:00:00Z'
     if (mode === 'already open') definitions[0]!['status'] = false
     if (mode === 'removed') definitions.splice(0, 1)
     await source.save()
     expect(f.http.saves).toHaveLength(0)
     expect(source.dialogError.value).toMatch(/目标维度|target_definition_id/)
     expect(mapping.getEditingRow(id)?.['target_definition_id']).toBe('D1')
+    if (mode === 'changed period') {
+      await flushPromises()
+      const refresh = [...wrapper.element.querySelectorAll('button'), ...document.querySelectorAll('button')]
+        .find(candidate => candidate.textContent?.trim() === '刷新目标维度')
+      if (!refresh) throw Error('缺少刷新目标维度入口')
+      refresh.click()
+      await vi.waitFor(() => expect(source.dialogNotice.value).toContain('原映射已保留'))
+      expect(source.dialogError.value).toBe('')
+      expect(f.http.saves).toHaveLength(0)
+      expect(mapping.getEditingRow(id)).toMatchObject({target_definition_id: 'D1', source_field_id: 'F-AMOUNT'})
+      await source.save()
+      expect(source.dialogError.value).toBe('')
+      expect(f.http.records['Bil_Dimension_Source_Mapping']).toEqual([expect.objectContaining({
+        target_definition_id: 'D1', target_definition_code: 'cost',
+      })])
+      return
+    }
     mapping.updateEditingValue(id, 'target_definition_id', 'D-OTHER')
     await flushPromises()
     await source.save()

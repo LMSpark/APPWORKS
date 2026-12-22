@@ -372,6 +372,9 @@ describe('维度规则整组编辑', () => {
   it.each([
     ['来源模型身份缺失', {source_model_id: null}],
     ['来源版本无效', {binding_version: 0}],
+    ['非法日历日期', {effective_from: '2023-02-29T00:00:00Z'}],
+    ['布尔边界', {effective_from: false}],
+    ['数字边界', {effective_from: 1}],
     ['尚未生效', {effective_from: '2999-01-01T00:00:00Z'}],
     ['已经失效', {effective_to: '2000-01-01T00:00:00Z'}],
   ])('%s 的锚点不能用于启用规则', async (_label, changes) => {

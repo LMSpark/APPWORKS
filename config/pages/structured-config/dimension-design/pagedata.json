@@ -1311,7 +1311,7 @@
           "autoCurrentFirst": false,
           "autoSelectFirst": false,
           "pageSize": 100,
-          "queryConfig": {"fields": ["id", "definition_code", "status", "version_no"]}
+          "queryConfig": {"fields": ["id", "definition_code", "status", "version_no", "effective_from", "effective_to"]}
         },
         "byCode": {
           "autoLoad": false,

@@ -6,6 +6,7 @@
  *   版本递增、集合结构与台账引用等需对照已存快照或正式模型的约束由编辑器保存命令承担。
  * AI用途：所有装配该场景的页面经场景装配统一获得本约束，编辑器不再自行重复。
  */
+import {DimensionValidity} from '@spark-appworks/spark-reference-data'
 import type {DataSet, DataTableQuerySaveRuleGroup} from '@spark-appworks/spark-data'
 import {getSystemScenarioResource} from '@/registries/system-scenario-registry'
 import {dimensionSourceContract} from './source-contracts'
@@ -53,15 +54,26 @@ const TEMPLATE_RULE: DataTableQuerySaveRuleGroup = {
     return undefined
   },
 }
-const RULES: Readonly<Record<string, DataTableQuerySaveRuleGroup>> = {
-  Bil_Dimension_Source_Binding: BINDING_RULE, Bil_Dimension_Source_Mapping: MAPPING_RULE, Bil_Dimension_Rule_Template: TEMPLATE_RULE,
+// 仅新增或实际编辑起止时间才核对期间，保留未改期的历史定义和来源。
+const VALIDITY_RULE: DataTableQuerySaveRuleGroup = {
+  fields: ['effective_from', 'effective_to'],
+  validate: ({values, created}) => {
+    DimensionValidity.validateDraft(values, created)
+    return undefined
+  },
+}
+const RULES: Readonly<Record<string, readonly DataTableQuerySaveRuleGroup[]>> = {
+  Bil_Dimension_Definition: [VALIDITY_RULE],
+  Bil_Dimension_Source_Binding: [BINDING_RULE, VALIDITY_RULE],
+  Bil_Dimension_Source_Mapping: [MAPPING_RULE],
+  Bil_Dimension_Rule_Template: [TEMPLATE_RULE],
 }
 
 export function registerDimensionSourceModelRules(dataSet: DataSet): void {
   if (dataSet.scenarioId !== getSystemScenarioResource('dimensionDesign').scenarioId) return
-  for (const [modelName, rule] of Object.entries(RULES)) {
+  for (const [modelName, rules] of Object.entries(RULES)) {
     const matches = Object.values(dataSet.tables).filter(table => table.modelBinding?.modelName === modelName)
     if (matches.length > 1) throw new Error(`DIMENSION_SOURCE_MODEL_IDENTITY: ${modelName} 正式模型不唯一`)
-    matches[0]?.setQuerySaveRule({groups: [...(matches[0].querySaveRule?.groups ?? []), rule]})
+    matches[0]?.setQuerySaveRule({groups: [...(matches[0].querySaveRule?.groups ?? []), ...rules]})
   }
 }

@@ -46,6 +46,7 @@ AI用途：按规则键绑定子视图，分组核对保存结果与未确认操
 
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, shallowRef} from 'vue'
+import {DimensionValidity} from '@spark-appworks/spark-reference-data'
 import {DataSetSavePreflightError, DataViewFilter, type DataRow, type DataSetSaveJournal, type DataView} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, RendererButton, RendererDialog, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import FeatureRecordFields from '@/views/features/shared/record/feature-record-fields.vue'
@@ -236,9 +237,7 @@ function validAnchor(row: Readonly<DataRow>, eventCode: string, now: number): bo
     const value = Number(row[field])
     return Number.isInteger(value) && value >= 1
   })) return false
-  const from = text(row, 'effective_from'), to = text(row, 'effective_to')
-  return (!from || !Number.isNaN(Date.parse(from)) && Date.parse(from) <= now)
-    && (!to || !Number.isNaN(Date.parse(to)) && Date.parse(to) >= now)
+  return DimensionValidity.read(row)?.contains(now) === true
 }
 function normalizeOrder(target: DataView, currentIds: readonly Id[]): void {
   const membershipChanged = [...(owned.get(target) ?? [])].some(id =>
@@ -313,7 +312,8 @@ async function validateActivation(header: Readonly<DataRow>, retry: boolean): Pr
   }
   if (!isCurrent()) throw new Error('规则编辑身份已变化')
   if (revision.value !== observed) throw new Error('规则或事件合同在核验期间已变化，请重新保存')
-  if (!rows.some(row => validAnchor(row, text(header, 'event_code'), Date.now()))) {
+  const now = Date.now()
+  if (!rows.some(row => validAnchor(row, text(header, 'event_code'), now))) {
     throw new Error('启用规则须存在身份完整且在有效期内的已启用来源锚点')
   }
 }

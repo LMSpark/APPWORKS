@@ -220,7 +220,7 @@ export function useApplicationFunctionDimensionSource(input: ApplicationFunction
       {type: 'r-select', props: {field: 'source_field_id', label: '来源字段', minWidth: 200, showCellControl: true, cellReadonly: readonly,
         optionDataViewKey: viewKey(sourceFields), filterable: true}},
       {type: 'r-select', props: {field: 'target_definition_id', label: '目标维度', minWidth: 220, showCellControl: true, cellReadonly: readonly,
-        optionDataViewKey: viewKey(current.definition), optionValueField: 'id', optionLabelFields: ['definition_name', 'definition_code'],
+        optionDataViewKey: viewKey(current.definition), optionValueField: 'id', optionLabelFields: ['definition_name', 'definition_code', 'version_no', 'effective_from', 'effective_to'],
         optionLabelJoiner: ' · ', filterable: true}},
       {type: 'r-select', props: {field: 'mapping_kind', label: '映射类型', width: 130, showCellControl: true, cellReadonly: readonly,
         options: MAPPING_KIND_OPTIONS}},
@@ -448,6 +448,14 @@ export function useApplicationFunctionDimensionSource(input: ApplicationFunction
   }
   const selectModel = (row: Readonly<DataRow>) => run(current => current.selectSource('data-model', String(row['rowid'] ?? '')))
   const selectContract = (row: Readonly<DataRow>) => run(current => current.selectSource('platform-event', String(row['value'] ?? '')))
+  /** 只刷新当前来源的定义候选，下一次显式保存仍须按原键复核。 */
+  function refreshDefinitions(): Promise<void> {
+    if (locked.value) return Promise.resolve()
+    return run(async current => {
+      await current.refreshDefinitions()
+      if (current === editor.value) dialogNotice.value = '目标维度已刷新，原映射已保留。请核对版本和有效期后再保存。'
+    })
+  }
   const addMapping = () => run(current => current.addMapping())
   const removeMapping = (row: Readonly<DataRow>) => run(current => current.removeMapping(rowId(current.mapping, row, '来源字段映射')))
   const addCollection = () => run(current => current.addCollection())
@@ -563,7 +571,7 @@ export function useApplicationFunctionDimensionSource(input: ApplicationFunction
     modelColumns: DIMENSION_SOURCE_MODEL_COLUMNS, contractColumns: DIMENSION_SOURCE_CONTRACT_COLUMNS,
     modelActions, contractActions, mappingActions, collectionActions,
     eventEntryReason, commitEntryReason,
-    openEditor, chooseCandidateKind, selectModel, selectContract, addMapping, removeMapping, addCollection, selectCollection, removeCollection, save, close,
+    openEditor, chooseCandidateKind, selectModel, selectContract, refreshDefinitions, addMapping, removeMapping, addCollection, selectCollection, removeCollection, save, close,
     eventOpen, eventError, eventViewKey, eventId, eventUnknown, eventNeedsReadback, eventLocked, eventSpecs, openEventEditor, saveEvent, closeEvent,
     commitOpen, commitError, commitNotice, commitUnknown, commitNeedsReadback, commitPartlySaved, commitPending, commitLocked, selectedPolicyId,
     commitPolicyViewKey, commitFieldViewKey, commitDraftViewKey, commitFactViewKey, commitModelViewKey, commitSourceSelectable,

@@ -7,7 +7,8 @@
  *   正式模型结构（集合父子主键、外键身份）仍经数据空间设计 API 读取核验。数据模型事件与来源提交协议由各自编辑器维护。
  * AI用途：修改维度来源绑定的业务核验时在此调整，页面组合式函数只负责门禁、代次与对话框状态。
  */
-import {DataViewFilter, DataViewOptionCatalog, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {verifyDimensionReferences} from '@spark-appworks/spark-reference-data'
+import {DataViewOptionCatalog, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import type {DataSpaceDesignApi} from '@/platform-adapters/api'
 import {captureDimensionBindingReadback} from './binding-readback'
 import {normalizeCollection, validateCollectionModels, validateCollectionTree, type DimensionSourceCollection} from './collection-rules'
@@ -60,7 +61,6 @@ const SNAPSHOT_KINDS: Readonly<Record<string, FieldKind>> = {
 const PROTECTED_FIELDS = ['projection_role', 'account_field_id', 'account_field_name', 'source_model_id', 'source_model_meta_name', 'binding_version'] as const
 const MAPPING_EFFECT_FIELDS = ['source_field_id', 'source_field_name', 'target_definition_id', 'target_definition_code',
   'target_member_id', 'target_member_code', 'mapping_kind', 'mapping_value', 'required_flag', 'version_no'] as const
-const DEFINITION_PROOF_FIELDS = ['id', 'definition_code', 'status', 'version_no'] as const
 const VALIDATED_HEADER_FIELDS = ['source_application_id', 'source_node_id', 'source_kind', 'binding_code', 'status', 'effective_from',
   'effective_to', ...Object.keys(SNAPSHOT_KINDS)]
 
@@ -279,6 +279,13 @@ export class DimensionSourceBindingEditor {
     this.#persisted = existing ? this.#snapshot() : undefined
   }
 
+  /** 在本次来源设计内单独刷新目标候选，保留绑定和映射草稿，不重选、不提交。 */
+  async refreshDefinitions(): Promise<void> {
+    this.#requireBinding()
+    this.#input.target.assertCurrent()
+    await this.#refresh(this.definition)
+  }
+
   /** 为当前绑定新增一条直接字段映射草稿，顺序号接续末尾，映射版本取绑定版本。 */
   async addMapping(): Promise<void> {
     const bindingId = this.#requireBinding()
@@ -430,15 +437,25 @@ export class DimensionSourceBindingEditor {
       const changes = {...this.mapping.getDirtyChanges(id), ...this.mapping.getEditingPatch(id)}
       return Object.hasOwn(changes, 'target_definition_id')
     })
-    const checkSelection = selections.length ? await this.#assertDefinitionsEnabled(selections) : undefined
-    const assertDraft = () => { checkDraft(); checkSelection?.() }
-    assertDraft()
+    // 查台账和集合期间保留候选查询身份。全部前置完成后才按原键取最新定义。
+    const original = selections.length ? this.definition.captureReadResult() : undefined
+    const checkInputs = () => {
+      checkDraft()
+      try { original?.() }
+      catch (cause) { throw Error('目标维度候选已变化，请重新核验', {cause}) }
+    }
     if (collections.length) await this.#assertCollectionModels(collections)
-    assertDraft()
-    const referenced = protectedChanged && await this.#input.hasLedgerRecords(String(bindingId), assertDraft)
+    checkInputs()
+    const referenced = protectedChanged && await this.#input.hasLedgerRecords(String(bindingId), checkInputs)
     if (referenced) {
       throw new Error('已有正式维度结果使用此来源绑定，不能变更角色、模型、关联字段或绑定版本，也不能变更维度映射')
     }
+    const checkSelection = selections.length ? await verifyDimensionReferences({
+      candidates: this.definition, verification: this.#definitionValidation, readFlag: formalBit, assertCurrent: target.assertCurrent,
+      selections: selections.map(({index, mapping}) => ({line: index + 1, id: text(mapping['target_definition_id']),
+        code: text(mapping['target_definition_code'])})),
+    }) : undefined
+    const assertDraft = () => { checkInputs(); checkSelection?.() }
     assertDraft()
     return {assertDraft, protectedChanged}
   }
@@ -532,56 +549,6 @@ export class DimensionSourceBindingEditor {
     const root = models.find(item => item.id === this.#model?.id)
     if (!root || root.metaName !== this.#model?.name) throw new Error(`根来源模型不属于正式蓝图节点数据空间：${this.#model?.name ?? ''}`)
     validateCollectionModels(root, models, collections)
-  }
-
-  /** 独立核对本次引用的正式定义行，保留候选视图的编辑回填。 */
-  async #assertDefinitionsEnabled(selections: readonly DefinitionSelection[]): Promise<() => void> {
-    const keys = new Set(selections.flatMap(({mapping}) => {
-      const id = text(mapping['target_definition_id'])
-      return id ? [id] : []
-    }))
-    if (keys.size === 0) throw new Error('目标维度 target_definition_id 不在当前可选范围内或不唯一')
-    const selected = new Map<string, Readonly<DataRow>>()
-    const guards: Array<() => void> = []
-    for (const row of this.definition.rows) {
-      const id = text(this.definition.getPkKey(row))
-      if (!keys.has(id)) continue
-      if (selected.has(id)) throw Error('目标维度候选身份不唯一')
-      selected.set(id, row)
-      guards.push(this.definition.captureReadRow(row, DEFINITION_PROOF_FIELDS))
-    }
-    const assertSelection = () => {
-      try { guards.forEach(check => check()) }
-      catch (cause) { throw Error('目标维度候选已变化，请重新核验', {cause}) }
-    }
-    const definitions = await this.#definitionValidation.queryOptionRows({fields: DEFINITION_PROOF_FIELDS,
-      filter: DataViewFilter.condition({field: 'id', operator: 'in', value: [...keys]}).toJSON()})
-    this.#input.target.assertCurrent()
-    const byId = new Map<string, Readonly<DataRow>>()
-    for (const definition of definitions) {
-      const id = text(definition['id'])
-      if (!keys.has(id) || byId.has(id)) throw new Error('目标维度查询返回了无法确认的定义身份')
-      byId.set(id, definition)
-    }
-    for (const {index, mapping} of selections) {
-      const label = `第 ${index + 1} 行目标维度`
-      const definition = byId.get(text(mapping['target_definition_id']))
-      if (!definition) throw new Error(`${label} target_definition_id 不在当前可选范围内或不唯一`)
-      const code = text(definition['definition_code'])
-      if (formalBit(definition['status']) !== 1) throw new Error(`${label}未启用：${code}`)
-      if (!code || code !== text(mapping['target_definition_code'])) throw new Error(`${label}身份与编码不一致，不在当前可选范围内或不唯一`)
-      const candidate = selected.get(text(mapping['target_definition_id']))
-      if (!candidate || candidate['id'] !== definition['id'] || candidate['definition_code'] !== definition['definition_code']
-        || formalBit(candidate['status']) !== 1) throw Error(`${label}候选已变化，请重新打开来源设计`)
-      const definitionVersion = definition['version_no']
-      if (typeof definitionVersion === 'boolean') throw new Error(`${label}定义版本必须是正整数`)
-      const version = positiveInteger(definitionVersion, `${label}定义版本`)
-      if (!Number.isSafeInteger(version) || typeof candidate['version_no'] === 'boolean'
-        || positiveInteger(candidate['version_no'], `${label}定义版本`) !== version) {
-        throw Error(`${label}定义版本已变化，请重新打开来源设计`)
-      }
-    }
-    return assertSelection
   }
 
   #mappingSignature(): string {

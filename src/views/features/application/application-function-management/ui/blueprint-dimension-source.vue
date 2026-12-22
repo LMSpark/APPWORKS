@@ -57,7 +57,10 @@ AI用途：调整维度来源设计布局时修改本组件，不在此另建查
 
         <div class="dimension-source__header">
           <strong>字段到维度映射</strong>
-          <RendererButton label="新增映射" button-type="primary" :plain="true" :disabled="locked" @click="addMapping" />
+          <div>
+            <RendererButton label="刷新目标维度" :disabled="locked" @click="refreshDefinitions" />
+            <RendererButton label="新增映射" button-type="primary" :plain="true" :disabled="locked" @click="addMapping" />
+          </div>
         </div>
         <div class="dimension-source__header">
           <p v-if="commitEntryReason">{{ commitEntryReason }}</p>
@@ -93,7 +96,7 @@ const source = props.source
 const {loading, busy, dialogError, dialogNotice, unknown, needsReadback, locked, candidateKind, modelCount, sourceKind, sourceLabel,
   platformNonDimensionFields, modelViewKey, contractViewKey, bindingViewKey, mappingViewKey, collectionViewKey, collectionId, bindingId,
   bindingFormVersion, bindingSpecs, mappingColumns, collectionColumns, collectionSpecs, modelColumns, contractColumns, modelActions, contractActions, mappingActions,
-  collectionActions, eventEntryReason, commitEntryReason, eventOpen, commitOpen, chooseCandidateKind, addMapping, addCollection,
+  collectionActions, eventEntryReason, commitEntryReason, eventOpen, commitOpen, chooseCandidateKind, refreshDefinitions, addMapping, addCollection,
   openEventEditor, openCommitEditor, save, close} = source
 const subOpen = computed(() => eventOpen.value || commitOpen.value)
 </script>

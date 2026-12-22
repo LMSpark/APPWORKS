@@ -165,8 +165,14 @@ describe('维度来源绑定编辑 owner：数据模型来源', () => {
     await expect(f.editor.save()).rejects.toThrow('保存结果未知')
     expect(f.editor.unknown).toBe(true)
     expect(() => f.editor.discard()).toThrow('保存结果未知')
+    await expect(f.editor.refreshDefinitions()).rejects.toThrow('保存结果未知')
     await expect(f.editor.addMapping()).rejects.toThrow('保存结果未知')
+    f.http.records['Bil_Dimension_Definition']![0]!['effective_to'] = '2001-01-01'
+    const writes = f.http.saves.length
+    const reads = f.http.reads.length
     await f.editor.save().catch(() => undefined)
+    expect(f.http.saves).toHaveLength(writes)
+    expect(f.http.reads.slice(reads).some(read => read.table === 'Bil_Dimension_Definition')).toBe(false)
     const bindingIds = f.http.saves.filter(save => save.table === 'Bil_Dimension_Source_Binding')
       .flatMap(save => [...save.added, ...save.changed].map(row => row['id']))
     expect(new Set(bindingIds).size).toBe(1)
@@ -276,7 +282,9 @@ describe('维度来源绑定编辑 owner：账套字段、投影角色与版本'
     await expect(f.editor.save()).resolves.toBe(true)
     const verification = f.http.reads.slice(before).filter(read => read.table === 'Bil_Dimension_Definition')
     expect(verification[0]?.data).toMatchObject({Table: [{Filter: {Field: 'id', Operator: 'in',
-      ValueFun: {Type: 'GetConstValue', Value: ['D1']}}, Fields: expect.arrayContaining([expect.objectContaining({Name: 'version_no'})])}]})
+      ValueFun: {Type: 'GetConstValue', Value: ['D1']}}, Fields: expect.arrayContaining([
+        expect.objectContaining({Name: 'version_no'}), expect.objectContaining({Name: 'effective_from'}),
+        expect.objectContaining({Name: 'effective_to'})])}]})
     await f.editor.selectSource('data-model', 'MODEL')
     expect(f.editor.savedBinding()?.bindingVersion).toBe(2)
     expect(f.editor.mapping.rows[0]).toMatchObject({id: 'M1', target_definition_id: 'D1', version_no: 2})
@@ -287,7 +295,7 @@ describe('维度来源绑定编辑 owner：账套字段、投影角色与版本'
       const second = {...savedMapping, id: 'M2', source_field_id: 'F-ACCOUNT', source_field_name: 'account_set', sort_no: 2}
       const f = await open({bindings: [binding()], mappings: mode === 'remove mapping' ? [savedMapping, second] : [savedMapping],
         ledger: async () => true})
-      f.http.records['Bil_Dimension_Definition']?.push({id: 'OTHER-COST', definition_code: 'cost', definition_name: '其他同码定义', status: true, version_no: 8})
+      f.http.records['Bil_Dimension_Definition']?.push({id: 'OTHER-COST', definition_code: 'cost', definition_name: '其他同码定义', status: true, effective_from: null, effective_to: null, version_no: 8})
       await f.editor.selectSource('data-model', 'MODEL')
       await f.editor.definition.refresh()
       if (mode === 'same-code remap') await editMapping(f, 'M1', {target_definition_id: 'OTHER-COST'})
@@ -337,6 +345,11 @@ describe('维度来源绑定编辑 owner：平台注册事件来源', () => {
     await editMapping(f, mappingId, {source_field_id: 'status'})
     expect(f.editor.mapping.getEditingRow(mappingId)).toMatchObject({source_field_name: '任务状态', target_definition_code: 'task.status'})
     f.editor.mapping.updateEditingValue(mappingId, 'target_definition_id', 'D-STATUS')
+    const definition = f.http.records['Bil_Dimension_Definition']!.find(row => row['id'] === 'D-STATUS')!
+    definition['effective_to'] = '2999-01-01'
+    await expect(f.editor.save()).rejects.toThrow(/目标维度.*有效期/)
+    expect(f.http.saves).toHaveLength(0)
+    await f.editor.definition.refresh()
     await expect(f.editor.save()).resolves.toBe(true)
     expect(f.http.records['Bil_Dimension_Source_Binding']?.[0]).toMatchObject({source_kind: 'platform-event', event_code: 'enterprise.task.changed'})
     expect(f.http.records['Bil_Dimension_Source_Mapping']?.[0]).toMatchObject({source_field_id: 'status', target_definition_id: 'D-STATUS'})
@@ -424,6 +437,100 @@ describe('维度来源绑定编辑 owner：来源子集合', () => {
 })
 
 describe('来源绑定启用时保留原定义选择', () => {
+  it.each(['effective_from','effective_to'] as const)('rejects a changed %s at the same version until the user reloads', async field => {
+    const f = await open({bindings: [binding({status: 0})], mappings: [savedMapping]})
+    await f.editor.selectSource('data-model', 'MODEL')
+    edit(f, {status: '1'})
+    const target = f.http.records['Bil_Dimension_Definition']![0]!
+    target[field] = field === 'effective_from' ? '2020-01-01T00:00:00Z' : '2999-01-01T00:00:00Z'
+    await expect(f.editor.save()).rejects.toThrow(/目标维度.*有效期/)
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.editor.hasDraft()).toBe(true)
+    await f.editor.refreshDefinitions()
+    expect(f.http.saves).toHaveLength(0)
+    await expect(f.editor.save()).resolves.toBe(true)
+    const reopened = await open({bindings:f.http.records['Bil_Dimension_Source_Binding']!,
+      mappings:f.http.records['Bil_Dimension_Source_Mapping']!})
+    reopened.http.records['Bil_Dimension_Definition'] = structuredClone(f.http.records['Bil_Dimension_Definition']!)
+    await reopened.editor.definition.refresh()
+    await reopened.editor.selectSource('data-model','MODEL')
+    expect(reopened.editor.mapping.rows[0]).toMatchObject({target_definition_id:'D1',version_no:2})
+    expect(reopened.editor.savedBinding()?.bindingVersion).toBe(2)
+    expect(reopened.http.saves).toHaveLength(0)
+  })
+
+  it.each(['future', 'expired', 'invalid', 'masked', 'missing'] as const)('rejects an unusable definition (%s) even with unchanged version', async mode => {
+    const f = await open()
+    const target = f.http.records['Bil_Dimension_Definition']![0]!
+    if (mode === 'future') target['effective_from'] = '2999-01-01T00:00:00Z'
+    if (mode === 'expired') target['effective_to'] = '2000-01-01T00:00:00Z'
+    if (mode === 'invalid') target['effective_from'] = '2023-02-29T00:00:00Z'
+    await f.editor.definition.refresh()
+    await draft(f)
+    if (mode === 'masked') f.http.hiddenFieldsById['Bil_Dimension_Definition'] = {D1: ['effective_to']}
+    if (mode === 'missing') delete target['effective_from']
+    await expect(f.editor.save()).rejects.toThrow(/目标维度.*有效期|effective_from|effective_to/)
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.editor.hasDraft()).toBe(true)
+  })
+
+  it('checks the selected key after the ledger lookup even without a version change', async () => {
+    const f = await open({bindings:[binding()], mappings:[savedMapping]})
+    await f.editor.selectSource('data-model', 'MODEL')
+    edit(f, {binding_version:'3'})
+    f.hasLedgerRecords.mockImplementationOnce(async () => {
+      f.http.records['Bil_Dimension_Definition']![0]!['effective_to'] = '2999-01-01'
+      return false
+    })
+    await expect(f.editor.save()).rejects.toThrow(/目标维度.*有效期/)
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.editor.hasDraft()).toBe(true)
+  })
+
+  it('checks date order in the definition DataTable before writing through its own view', async () => {
+    const f = await open()
+    const view = f.editor.definition
+    view.updateEditingValue('D1','effective_from','2028-03-10')
+    view.updateEditingValue('D1','effective_to','2028-03-09')
+    const save = () => f.dataSet.saveChanges({views:[{tableName:view.tableName,viewId:view.viewId,ids:['D1']}]})
+    await expect(save()).rejects.toThrow('有效期')
+    expect(f.http.saves).toHaveLength(0)
+    view.updateEditingValue('D1','effective_to','2028-03-11')
+    const saved = await save()
+    expect(saved.success).toBe(true)
+    await view.refresh()
+    expect(view.rows[0]).toMatchObject({id:'D1',effective_from:'2028-03-10',effective_to:'2028-03-11'})
+    expect(f.http.saves).toHaveLength(1)
+  })
+
+  it('rejects a definition that expires while checking the binding ledger', async () => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-01-01T00:00:00Z'))
+    try {
+      const f = await open({bindings:[binding()], mappings:[savedMapping]})
+      f.http.records['Bil_Dimension_Definition']![0]!['effective_to'] = '2026-01-02T00:00:00Z'
+      await f.editor.definition.refresh()
+      await f.editor.selectSource('data-model', 'MODEL')
+      edit(f, {binding_version:'3'})
+      f.hasLedgerRecords.mockImplementationOnce(async () => {
+        clock.mockReturnValue(Date.parse('2026-01-03T00:00:00Z'))
+        return false
+      })
+      await expect(f.editor.save()).rejects.toThrow(/目标维度.*有效期/)
+      expect(f.hasLedgerRecords).toHaveBeenCalledOnce()
+      expect(f.http.saves).toHaveLength(0)
+    } finally { clock.mockRestore() }
+  })
+
+  it('rejects an inverted source period before dispatch and saves the corrected interval', async () => {
+    const f = await open()
+    await draft(f)
+    edit(f, {effective_from:'2028-01-01', effective_to:'2027-01-01'})
+    await expect(f.editor.save()).rejects.toThrow(/有效期/)
+    expect(f.http.saves).toHaveLength(0)
+    edit(f, {effective_from:'2025-01-01', effective_to:'2099-01-01'})
+    await expect(f.editor.save()).resolves.toBe(true)
+  })
+
   it('rejects a newer version of the same definition until the editor reloads the candidates', async () => {
     const f = await open({bindings: [binding({status: 0})], mappings: [savedMapping]})
     await f.editor.selectSource('data-model', 'MODEL')

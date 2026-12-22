@@ -987,3 +987,81 @@ describe('来源字段映射原键与版本交接', () => {
     expect(next.editor.mapping.rows).toEqual([expect.objectContaining({...m, version_no: '3'})])
   })
 })
+
+it.each(['0x3', '1e2', '0', '9007199254740993'])('新增映射拒绝无效的父版本 %s，修正前不创建草稿', async version => {
+  const f = await open({bindings: [binding()]})
+  await f.editor.selectSource('data-model', 'MODEL')
+  edit(f, {binding_version: version})
+  await expect(f.editor.addMapping()).rejects.toThrow(/版本/)
+  expect(f.editor.mappingIds()).toHaveLength(0)
+  expect(f.editor.mapping.rows).toHaveLength(0)
+  edit(f, {binding_version: '3'})
+  await f.editor.addMapping()
+  const [id] = f.editor.mappingIds()
+  expect(f.editor.mapping.getEditingRow(id!)?.['version_no']).toBe('3')
+  expect(f.http.saves).toHaveLength(0)
+})
+
+describe('原绑定写前复查', () => {
+  const table = 'Bil_Dimension_Source_Binding'
+
+  it.each([
+    {binding_version: '4'}, {binding_version: '0x2'}, {payload_version: '2'}, {event_code: 'other'},
+    {source_node_id: 'OTHER'}, {source_application_id: 'OTHER'}, {source_model_id: 'OTHER'},
+    {source_contract_id: 'HYBRID'}, {projection_role: 'source-voucher'}, {status: 0},
+    {effective_from: '2020-01-01'}, {binding_code: 'other'}, {description: 'remote'}, {account_field_name: 'other'},
+  ])('原行变化时阻止旧草稿覆盖，恢复原行后可重新核验 %o', async patch => {
+    const f = await open({bindings: [binding()], mappings: [{...savedMapping}]})
+    await f.editor.selectSource('data-model', 'MODEL')
+    const original = f.editor.binding.rows[0]
+    edit(f, {description: 'local', binding_version: '3'})
+    f.http.records[table] = [binding(patch)]
+    await expect(f.editor.save()).rejects.toThrow(/绑定|原来源|事件|版本|字段|模型/)
+    expect(f.http.saves).toEqual([])
+    expect(f.editor.needsReadback).toBe(false)
+    expect(f.editor.binding.rows[0]).toBe(original)
+    expect(f.editor.binding.getEditingRow('B1')).toMatchObject({description: 'local', binding_version: '3'})
+    f.http.records[table] = [binding()]
+    await expect(f.editor.save()).resolves.toBe(true)
+    expect(f.http.saves).toHaveLength(1)
+    expect(f.editor.savedBinding()?.bindingVersion).toBe(3)
+  })
+
+  it.each(['missing', 'hidden', 'duplicate', 'late', 'filter'])('只改映射也须核实原绑定 %s', async mode => {
+    const f = await open({bindings: [binding()], mappings: [{...savedMapping}]})
+    await f.editor.selectSource('data-model', 'MODEL')
+    f.editor.mapping.updateEditingValue('M1', 'version_no', '3')
+    if (mode === 'missing') f.http.records[table] = []
+    if (mode === 'hidden') f.http.hiddenFields[table] = ['status']
+    if (mode === 'duplicate') f.http.records[table] = [binding(), binding()]
+    if (mode === 'filter') f.dataSet.getView(table, 'byId')!.filterExpression = {field: 'id', operator: 'eq', value: 'B1'}
+    if (mode === 'late') f.http.beforeDefinitionRead = async name => {
+      if (name === table) edit(f, {description: 'late'})
+    }
+    await expect(f.editor.save()).rejects.toThrow()
+    expect(f.http.saves).toEqual([])
+    expect(f.editor.needsReadback).toBe(false)
+    expect(f.editor.mapping.getEditingRow('M1')?.['version_no']).toBe('3')
+    if (mode === 'late') expect(f.editor.binding.getEditingRow('B1')?.['description']).toBe('late')
+  })
+
+  it('旧版本非法时没有可比较的起点', async () => {
+    const f = await open({bindings: [binding({binding_version: 'invalid'})], mappings: [{...savedMapping}]})
+    await expect(f.editor.selectSource('data-model', 'MODEL')).rejects.toThrow('版本')
+    expect(f.editor.savedBinding()).toBeUndefined()
+    expect(f.http.saves).toEqual([])
+  })
+
+  it('平台事件原绑定被换版后仅改映射也不能提交', async () => {
+    const b = binding({source_kind: 'platform-event', source_model_id: '', source_model_meta_name: '',
+      source_contract_id: 'platform.enterprise-task.v2', event_code: 'enterprise.task.changed', payload_version: 2})
+    const m = {...savedMapping, source_field_id: 'status', source_field_name: '任务状态',
+      target_definition_id: 'D-STATUS', target_definition_code: 'task.status'}
+    const f = await open({bindings: [b], mappings: [m]})
+    await f.editor.selectSource('platform-event', 'platform.enterprise-task.v2')
+    f.editor.mapping.updateEditingValue('M1', 'version_no', '3')
+    f.http.records[table] = [{...b, binding_version: '4'}]
+    await expect(f.editor.save()).rejects.toThrow(/绑定版本/)
+    expect(f.http.saves).toEqual([])
+  })
+})

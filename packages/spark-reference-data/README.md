@@ -16,6 +16,10 @@
 
 [DimensionSourceBindings](src/dimension-source-binding.ts) 接收当前蓝图中的应用、节点和主数据空间。capture 提取来源键、模型或平台注册合同、投影用途、事件编码及相互独立的绑定和载荷版本。只保留本次交接的标识。verify 要求在同一执行域通过原绑定键读到唯一、完整、字段可见且与原交接相符的正式记录。
 
+[规则启用](../../src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor.vue)使用 DimensionSourceBindings.requireActive。主项目传入原场景的 validationByEvent、事件编码与状态读取方法。独立选项查询要求正式模型、原事件参数、完整可读字段。保留原视图行集和查询条件。规则只要求存在有效来源，多个候选按各自的应用、节点、版本、模型或合同及有效期判断。查询失败或无法读全时整次停止。新增映射在创建行前用 versions 核对绑定与载荷，映射初始版本只取绑定版本。
+
+[蓝图来源编辑器](../../src/platform-adapters/resources/structured-config/dimension-source/binding-editor.ts)在选中已保存的来源和成功回读后记录原版本。首次写入前先核原映射，随后在同表独立按 byId 查询原主行，使用 verify 的 binding 用途。另核原绑定编码、状态、有效期、账套字段及可读说明。只改子项也必须通过。发生变化时保留草稿。已确认或未知的原提交沿用回读或原回执核验。
+
 [事件与提交协议共用的读取](../../src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts)使用原 byId 视图在同表独立查询。两者在打开、首写和已确认回读时复核。事件只维护数据模型来源，协议只建立业务结果的未启用草稿。policyDraft 核草稿的原绑定及版本，policyVersion 分开读取协议格式与配置版本。查看旧策略时仍按原策略键核明细，不用当前绑定版本改写历史。
 
 [DimensionSourceMappings](src/dimension-mapping.ts) 供[来源映射的模型保存规则](../../src/platform-adapters/resources/structured-config/dimension-source/model-rules.ts)和[来源绑定编辑器](../../src/platform-adapters/resources/structured-config/dimension-source/binding-editor.ts)使用。数据模型与平台事件分别在 editByBinding、platformByBinding 维护映射。checkRows 与子集合共用按 binding_id 精确读取完整明细的检查，checkPairs 在同一绑定中按来源字段键和目标定义键判重。
@@ -36,7 +40,7 @@ validate 只判断本次可编辑集合的归属、同级名称和父链，主�
 
 [DimensionDefinitionVersion](src/dimension-reference.ts) 用于来源引用和[目录删除](../../src/platform-adapters/resources/structured-config/dimension-source/directory-reference-check.ts)。先以正式键和编码定位，再核同一版本和有效期两端。新增引用还须处于有效期内。删除历史记录只核期间是否变化，仍以本次查询的删除许可和正式回执为准。查询被收窄、无法核准身份或缺少版本字段时停止提交。
 
-[DimensionRuleDefinitions](src/dimension-reference.ts) 供[维度规则编辑器](../../src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor.vue)首次启用和明确未派发的重试使用。按本次结果的固定编码去重，一次过滤查询每个编码对应的可见定义。每个编码须恰有一个已启用且在有效期内的定义。附加筛选可能掩盖重码，核验视图有这种筛选时拒绝确认。选择不占用目录视图，不向规则补写定义键。按字段动态取码的结果保留原表达式，适用性由运行服务判定。
+[DimensionRuleDefinitions](src/dimension-reference.ts) 供[维度规则编辑器](../../src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor.vue)首次启用和明确未派发的重试使用。按本次结果的固定编码去重，一次过滤查询每个编码对应的可见定义。每个编码须恰有一个已启用且在有效期内的定义。附加筛选可能掩盖重码，核验视图有这种筛选时拒绝确认。选择不占用目录视图，不向规则补写定义键。读取来源后调用 assertEffective，核原选定义没有过期且其他同码定义没有同时生效。按字段动态取码的结果保留原表达式，适用性由运行服务判定。
 
 首次启用前重查事件和来源。零派发重试时，原事件键、固定定义键、版本和期间须与本批次一致。发生变化时放弃原批次，保留草稿供人工重新确认。未知或已确认待回读的提交只核原请求。
 

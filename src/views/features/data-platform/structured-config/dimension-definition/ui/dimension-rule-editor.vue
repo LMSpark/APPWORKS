@@ -46,7 +46,7 @@ AI用途：按规则键绑定子视图，分组核对保存结果与未确认操
 
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, shallowRef} from 'vue'
-import {DimensionRuleDefinitions, DimensionValidity} from '@spark-appworks/spark-reference-data'
+import {DimensionRuleDefinitions, DimensionSourceBindings} from '@spark-appworks/spark-reference-data'
 import {DataSetSavePreflightError, DataViewFilter, type DataRow, type DataSetSaveJournal, type DataView} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, RendererButton, RendererDialog, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {formalBit} from '@/platform-adapters/resources/structured-config/dimension-source/view-support'
@@ -223,23 +223,6 @@ function validateSelections(specs: readonly FeatureFieldSpec[], row: Readonly<Da
 }
 const draftExpressions = new Set(['compare_value', 'compare_field', 'value_name_expr', 'amount_expr',
   'direction_expr', 'currency_expr', 'period_expr'])
-const anchorFields = ['id', 'binding_code', 'source_application_id', 'source_node_id', 'source_kind', 'source_model_id',
-  'source_model_meta_name', 'source_contract_id', 'event_code', 'payload_version', 'binding_version', 'effective_from', 'effective_to', 'status']
-function validAnchor(row: Readonly<DataRow>, eventCode: string, now: number): boolean {
-  if (!enabled(row, 'status') || text(row, 'event_code') !== eventCode
-    || !['id', 'binding_code', 'source_application_id', 'source_node_id'].every(field => text(row, field))) return false
-  const kind = text(row, 'source_kind')
-  if (kind === 'data-model') {
-    if (!text(row, 'source_model_id') || !text(row, 'source_model_meta_name')) return false
-  } else if (kind === 'platform-event') {
-    if (!text(row, 'source_contract_id')) return false
-  } else return false
-  if (!['payload_version', 'binding_version'].every(field => {
-    const value = Number(row[field])
-    return Number.isInteger(value) && value >= 1
-  })) return false
-  return DimensionValidity.read(row)?.contains(now) === true
-}
 function normalizeOrder(target: DataView, currentIds: readonly Id[]): void {
   const membershipChanged = [...(owned.get(target) ?? [])].some(id =>
     target.dirtyTracking.isPendingCreate(id) || target.dirtyTracking.pendingDeleteIds.has(id))
@@ -295,7 +278,8 @@ function fixedCodes() {
   })
 }
 async function validateActivation(header: Readonly<DataRow>, retry: boolean): Promise<void> {
-  const code = text(header, 'event_code')
+  const code = header['event_code']
+  if (typeof code !== 'string' || !code || code !== code.trim()) throw Error('规则事件编码无效')
   if (events.filterExpression || events.scopeFilter) throw Error('事件合同存在额外筛选，无法确认编码唯一')
   const eventMatches = events.rows.filter(item => text(item, 'event_code') === code && enabled(item, 'status'))
   if (eventMatches.length !== 1) throw new Error('启用规则须绑定唯一已启用的事件合同')
@@ -319,13 +303,6 @@ async function validateActivation(header: Readonly<DataRow>, retry: boolean): Pr
   }
   const codes = fixedCodes()
   assertCurrent()
-  let rows: DataRow[]
-  try {
-    rows = await bindings.queryOptionRows({fields: anchorFields, context: {eventCode: code}})
-  } catch (cause) {
-    throw new Error(`无法完整读取正式来源锚点：${cause instanceof Error ? cause.message : String(cause)}`)
-  }
-  assertCurrent()
   const fresh = await events.queryOptionRows({fields,
     filter: DataViewFilter.condition({field: 'event_code', operator: 'eq', value: code}).toJSON()})
   assertCurrent()
@@ -337,10 +314,9 @@ async function validateActivation(header: Readonly<DataRow>, retry: boolean): Pr
   const resolved = await DimensionRuleDefinitions.resolve({verification: definitions, codes, readFlag: formalBit, assertCurrent})
   assertCurrent()
   if (retry && original) resolved.assertUnchanged(original.definitions)
-  const now = Date.now()
-  if (!rows.some(row => validAnchor(row, code, now))) {
-    throw new Error('启用规则须存在身份完整且在有效期内的已启用来源锚点')
-  }
+  await DimensionSourceBindings.requireActive(bindings, code, enabled)
+  assertCurrent()
+  resolved.assertEffective()
   if (!retry) activation = {eventId, definitions: resolved}
 }
 async function validate(): Promise<void> {

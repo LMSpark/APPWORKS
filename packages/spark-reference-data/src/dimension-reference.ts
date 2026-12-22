@@ -150,7 +150,11 @@ type ResolvedDefinition = Readonly<{
 /** 用规则的固定编码定位本次可见的唯一有效定义，保留零派发重试时的对照。 */
 export class DimensionRuleDefinitions {
   /** 同一核验视图及本次使用的正式定义。 */
-  private constructor(private readonly view: DataView, private readonly selected: ReadonlyMap<string, ResolvedDefinition>) {}
+  private constructor(
+    private readonly view: DataView,
+    private readonly selected: ReadonlyMap<string, ResolvedDefinition>,
+    private readonly inactive: readonly DimensionValidity[] = [],
+  ) {}
 
   /** 只读核验视图，不刷新目录。空集合表示本次没有固定编码。 */
   static async resolve(input: RuleCodeQuery): Promise<DimensionRuleDefinitions> {
@@ -172,6 +176,7 @@ export class DimensionRuleDefinitions {
     assertCurrent()
     const now = Date.now()
     const ids = new Set<string>()
+    const inactive: DimensionValidity[] = []
     for (const row of rows) {
       const code = row['definition_code'], id = row['id']
       if (typeof code !== 'string') throw Error('固定维度查询未返回正式编码')
@@ -184,12 +189,24 @@ export class DimensionRuleDefinitions {
       if (status === 0) continue
       const period = DimensionValidity.read(row)
       if (status !== 1 || !period) throw Error(`${label}定义状态或有效期无效`)
-      if (!period.contains(now)) continue
+      if (!period.contains(now)) {
+        inactive.push(period)
+        continue
+      }
       if (selected.has(code)) throw Error(`${label}有多个有效定义，无法确定采用版本`)
       selected.set(code, {id, revision: readDimensionVersion(row, `${label}定义`), period})
     }
     for (const [code, label] of labels) if (!selected.has(code)) throw Error(`${label}没有可用定义，请核对编码、启用状态和有效期`)
-    return new DimensionRuleDefinitions(verification, selected)
+    return new DimensionRuleDefinitions(verification, selected, inactive)
+  }
+
+  /** 等待来源查询后，已选定义仍须生效，同码的其他已启用定义也不能进入有效期。 */
+  assertEffective(): void {
+    const now = Date.now()
+    for (const {period} of this.selected.values()) {
+      if (!period.contains(now)) throw Error('固定维度定义已不在有效期内，请重新核对')
+    }
+    if (this.inactive.some(period => period.contains(now))) throw Error('固定维度出现多个有效定义，请重新核对')
   }
 
   /** 仅当原批次没有派发、同一视图的有效定义仍相同时才可沿用。 */

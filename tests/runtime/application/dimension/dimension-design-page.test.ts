@@ -770,6 +770,13 @@ describe('维度规则页面入口与生命周期', () => {
     expect(document.querySelector('.rule-editor [role=alert]')?.textContent).toContain('固定维度')
     expect(f.instance.isDirty).toBe(true)
     f.http.records['Bil_Dimension_Definition'] = [validRuleDefinition()]
+    const source = f.http.records['Bil_Dimension_Source_Binding']![0]!
+    source['payload_version'] = '1e0'
+    await f.click('保存规则')
+    expect(f.http.saves).toHaveLength(0)
+    expect(document.querySelector('.rule-editor [role=alert]')?.textContent).toContain('来源锚点')
+    expect(f.instance.isDirty).toBe(true)
+    source['payload_version'] = 1
     await f.click('保存规则')
     await vi.waitFor(() => expect(f.instance.isDirty).toBe(false))
     expect(f.http.saves).toHaveLength(2)

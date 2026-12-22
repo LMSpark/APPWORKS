@@ -315,6 +315,14 @@ describe('application function page dimension source design', () => {
     await source.selectModel({rowid: 'MODEL'})
     const binding = state.blueprintPageRuntime.value.resolveView(source.bindingViewKey.value)!
     binding.updateEditingValue('B', 'description', '核对目标')
+    const parent = f.http.records['Bil_Dimension_Source_Binding']![0]!
+    parent['binding_version'] = 4
+    await source.save()
+    expect(source.dialogError.value).toContain('绑定版本')
+    expect(source.needsReadback.value).toBe(false)
+    expect(f.http.saves).toEqual([])
+    expect(binding.getEditingRow('B')?.['description']).toBe('核对目标')
+    parent['binding_version'] = 1
     f.http.beforeSave = async () => {f.http.records[table]![0]!['target_definition_id'] = 'another'}
     await source.save()
     expect(source.dialogError.value).toContain('target_definition_id')

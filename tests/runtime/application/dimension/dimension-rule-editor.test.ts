@@ -854,3 +854,92 @@ it('启用重试等待锚点时原批次被取消，不得新建批次派发', a
   expect(f.closed).not.toHaveBeenCalled()
   expect(f.rule.getEditingRow('R1')?.['status']).toBe(true)
 })
+
+it.each([
+  {binding_version: '0x1'}, {payload_version: '1e0'}, {binding_version: '9007199254740993'},
+  {payload_version: true}, {binding_version: '1.00000000000000001'},
+  {source_contract_id: 'unrelated'}, {source_kind: 'platform-event', source_contract_id: 'C'},
+  {binding_code: ' anchor'}, {source_node_id: 'NODE '}, {source_application_id: 7},
+])('规则来源复核拒绝无效版本和混用的正式身份 %o', async patch => {
+  const f = await open(true)
+  f.http.records['Bil_Dimension_Source_Binding'] = [anchor(patch)]
+  f.rule.updateEditingValue('R1', 'status', true)
+  await f.click('保存规则')
+  expect(f.http.saves).toHaveLength(0)
+  expect(document.querySelector('.rule-editor [role=alert]')?.textContent).toContain('来源锚点')
+  expect(f.rule.getEditingRow('R1')?.['status']).toBe(true)
+  expect(f.closed).not.toHaveBeenCalled()
+})
+
+it.each([true, false])('规则来源复核允许同事件多个来源，合法候选在前 %s', async first => {
+  const f = await open(true)
+  const rows = [anchor({id: 'B2', binding_code: 'active', binding_version: '02', payload_version: '3.0'}),
+    anchor({source_contract_id: 'unrelated'})]
+  f.http.records['Bil_Dimension_Source_Binding'] = first ? rows : rows.reverse()
+  f.rule.updateEditingValue('R1', 'status', true)
+  const before = f.http.reads.length
+  await f.click('保存规则')
+  expect(f.closed).toHaveBeenCalledWith('规则已保存并回读确认')
+  expect(f.http.reads.slice(before).filter(r => r.table === 'Bil_Dimension_Source_Binding')).toHaveLength(1)
+  expect(f.validationBindings.rows).toHaveLength(0)
+  expect(f.http.saves).toHaveLength(1)
+})
+
+it('规则来源复核在读取固定定义期间来源停用，不再派发', async () => {
+  const f = await open(true)
+  f.http.records['Bil_Dimension_Source_Binding'] = [anchor()]
+  f.http.beforeDefinitionRead = async name => {
+    if (name === 'Bil_Dimension_Definition') f.http.records['Bil_Dimension_Source_Binding'] = [anchor({status: 0})]
+  }
+  f.rule.updateEditingValue('R1', 'status', true)
+  await f.click('保存规则')
+  expect(f.http.saves).toHaveLength(0)
+  expect(document.body.textContent).toContain('来源锚点')
+})
+
+it.each(['expired', 'overlap'])('规则来源复核等待期间固定定义有效范围变化 %s', async mode => {
+  const f = await open(true)
+  f.http.records['Bil_Dimension_Source_Binding'] = [anchor()]
+  const deadline = Date.now() + 60_000
+  const limit = new Date(deadline).toISOString()
+  const defs = f.http.records['Bil_Dimension_Definition']!
+  if (mode === 'expired') defs[0]!['effective_to'] = limit
+  else defs.push({...validRuleDefinition(), id: 'D2', effective_from: limit})
+  f.http.beforeDefinitionRead = async name => {
+    if (name === 'Bil_Dimension_Source_Binding') vi.spyOn(Date, 'now').mockReturnValue(deadline + 1)
+  }
+  f.rule.updateEditingValue('R1', 'status', true)
+  await f.click('保存规则')
+  expect(f.http.saves).toHaveLength(0)
+  expect(document.querySelector('.rule-editor [role=alert]')?.textContent).toContain('固定维度')
+})
+
+it('规则来源复核禁止把按事件核验换成按其他列筛选', async () => {
+  const f = await open(true)
+  f.http.records['Bil_Dimension_Source_Binding'] = [anchor()]
+  f.validationBindings.filterExpression = {field: 'id', operator: 'eq', value: 'B1'}
+  f.rule.updateEditingValue('R1', 'status', true)
+  await f.click('保存规则')
+  expect(f.http.saves).toHaveLength(0)
+  expect(document.body.textContent).toContain('来源锚点')
+})
+
+it('规则来源复核在零派发后重查版本，修正后只派发原批次一次', async () => {
+  const f = await open(true)
+  f.http.records['Bil_Dimension_Source_Binding'] = [anchor()]
+  f.rule.updateEditingValue('R1', 'status', true)
+  vi.spyOn(f.rule, 'prepareQuerySave').mockImplementationOnce(() => {throw new Error('临时预检失败')})
+  await f.click('保存规则')
+  const batch = f.dataSet.saveJournal.batchId
+  expect(batch).toBeTruthy()
+  f.http.records['Bil_Dimension_Source_Binding'] = [anchor({payload_version: '1e0'})]
+  await f.click('重试原保存')
+  expect(f.http.saves).toHaveLength(0)
+  expect(f.dataSet.saveJournal.batchId).toBe(batch)
+  expect(document.body.textContent).toContain('来源锚点')
+  f.http.records['Bil_Dimension_Source_Binding'] = [anchor()]
+  await f.click('重试原保存')
+  expect(f.http.saves).toHaveLength(1)
+  expect(f.dataSet.saveJournal.batchId).toBe(batch)
+  expect(f.closed).toHaveBeenCalledWith('规则已保存并回读确认')
+})

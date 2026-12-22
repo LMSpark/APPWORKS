@@ -1,4 +1,4 @@
-import {expect, it} from 'vitest'
+import {expect, it, vi} from 'vitest'
 import {DataSet} from '@spark-appworks/spark-data'
 import {DimensionValidity, DimensionDefinitionVersion, DimensionRuleDefinitions, verifyDimensionReferences} from '../index'
 
@@ -147,4 +147,17 @@ it('rejects unexpected, unreadable or expired definitions and a stale editor aft
     row.effective_to = '2020-01-01'
     await expect(DimensionRuleDefinitions.resolve(input)).rejects.toThrow('没有可用定义')
   } finally {data.destroy()}
+})
+
+it('rechecks the inclusive end of the selected definition after a later query', async () => {
+  const {request, row, data} = await fixture()
+  const now = vi.spyOn(Date, 'now')
+  try {
+    now.mockReturnValue(Date.parse(end))
+    row.effective_to = end
+    const checked = await DimensionRuleDefinitions.resolve({...request, codes: [{line: 1, code: 'cost'}]})
+    checked.assertEffective()
+    now.mockReturnValue(Date.parse(end) + 1)
+    expect(() => checked.assertEffective()).toThrow('有效期')
+  } finally {now.mockRestore(); data.destroy()}
 })

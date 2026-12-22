@@ -12,7 +12,7 @@ import {DataViewOptionCatalog, type DataRow, type DataSet, type DataView} from '
 import type {DataSpaceDesignApi} from '@/platform-adapters/api'
 import {captureDimensionBindingReadback} from './binding-readback'
 import {normalizeCollection, validateCollectionModels, type DimensionSourceCollection} from './collection-rules'
-import {readDimensionReference} from './source-readback'
+import {assertSourceRow, captureSourceRow, readDimensionReference, type ExpectedSourceRow} from './source-readback'
 import {dimensionSourceContract, DIMENSION_SOURCE_CONTRACTS, type DimensionSourceContract} from './source-contracts'
 import {assertReadable, bit, catalogView, changed, columnValue, formalBit, liveIds, normalized, readFormalModels, refreshView,
   requireView, saveDimensionSourcePhase, text, type DimensionSourceTarget, type FieldKind, type Id} from './view-support'
@@ -61,6 +61,10 @@ export type DimensionSourceBindingEditorInput = Readonly<{
 type DefinitionSelection = Readonly<{id: Id; mapping: Readonly<DataRow>; index: number}>
 
 type Snapshot = Readonly<{
+  /** 上次完整读取的原绑定身份，不从待保存的新版本反推。 */
+  original: DimensionSourceSavedBinding
+  /** 除绑定身份以外要按原值复核的业务字段，不携带权限凭据。 */
+  prior: ExpectedSourceRow
   header: Readonly<Record<string, string | number>>
   mappings: string
   collections: string
@@ -293,10 +297,12 @@ export class DimensionSourceBindingEditor {
   /** 为当前绑定新增一条直接字段映射草稿，顺序号接续末尾，映射版本取绑定版本。 */
   async addMapping(): Promise<void> {
     const bindingId = this.#requireBinding()
-    const version = Number(this.binding.getEditingRow(bindingId)?.['binding_version'])
+    const header = this.binding.getEditingRow(bindingId)
+    if (!header) throw new Error('新增映射缺少来源绑定')
+    const {bindingVersion} = DimensionSourceBindings.versions(header)
     const row = await this.mapping.addRow({binding_id: String(bindingId), mapping_kind: 'direct', mapping_value: '',
       required_flag: columnValue(this.mapping, 'required_flag', false), sort_no: columnValue(this.mapping, 'sort_no', this.mappingIds().length + 1),
-      version_no: columnValue(this.mapping, 'version_no', Number.isInteger(version) && version >= 1 ? version : 1)})
+      version_no: columnValue(this.mapping, 'version_no', bindingVersion)})
     this.#input.target.assertCurrent()
     const id = this.mapping.getPkKey(row)
     if (id === undefined || this.#mappingIds.has(id)) throw new Error('新增来源字段映射缺少唯一身份')
@@ -419,12 +425,13 @@ export class DimensionSourceBindingEditor {
     if (text(header['source_application_id']) !== target.applicationId || text(header['source_node_id']) !== target.nodeId) {
       throw new Error('来源绑定不属于当前蓝图节点')
     }
-    const {bindingVersion: version} = DimensionSourceBindings.versions(header)
+    const {bindingVersion: version, payloadVersion} = DimensionSourceBindings.versions(header)
     const persisted = this.#persisted
     if (persisted) {
-      const contractChanged = text(header['source_contract_id']) !== persisted.header['source_contract_id']
-        || text(header['event_code']) !== persisted.header['event_code'] || normalized('integer', header['payload_version']) !== persisted.header['payload_version']
-      if (version < Number(persisted.header['binding_version']) || (contractChanged && version <= Number(persisted.header['binding_version']))) {
+      const original = persisted.original
+      const contractChanged = text(header['source_contract_id']) !== original.contractId
+        || text(header['event_code']) !== original.eventCode || payloadVersion !== original.payloadVersion
+      if (version < original.bindingVersion || (contractChanged && version <= original.bindingVersion)) {
         throw new Error(contractChanged ? '平台事件合同或载荷版本变化时必须增加绑定版本' : '绑定版本不能倒退')
       }
     }
@@ -482,6 +489,20 @@ export class DimensionSourceBindingEditor {
         assertCurrent: assertDraft, failure: '来源映射复核失败'}, probe => {
         DimensionSourceMappings.checkRows(probe, String(bindingId))
         if (persisted.mappings !== this.#mappingSignature(probe)) throw Error('来源绑定原映射已变化，请重新读取后再保存')
+      })
+      assertDraft()
+      // 只改明细也依赖同一父版本。按原键重查，不用草稿版本校验服务中的旧记录。
+      const template = requireView(this.#input.dataSet, BINDING_TABLE, 'byId')
+      await readDimensionReference({template, queryContext: {bindingId: persisted.original.id},
+        assertCurrent: assertDraft, failure: '原来源绑定复核失败'}, probe => {
+        DimensionSourceBindings.verify(probe, persisted.original, {...target, consumer: 'binding'})
+        const row = probe.rows[0]
+        if (!row) throw Error('原来源绑定已不存在')
+        try {
+          assertSourceRow({view: probe, row, expected: persisted.prior, kinds: {status: 'bit'}})
+        } catch (cause) {
+          throw Error('原来源绑定字段或可读范围已变化，请重新选择来源', {cause})
+        }
       })
       assertDraft()
     }
@@ -590,7 +611,7 @@ export class DimensionSourceBindingEditor {
   #captureDraft(bindingId: Id): () => void {
     const signature = (): string => {
       const header = this.binding.getEditingRow(bindingId)
-      return JSON.stringify([VALIDATED_HEADER_FIELDS.map(field => header?.[field]), this.#mappingSignature(), this.#collectionsSignature()])
+      return JSON.stringify([VALIDATED_HEADER_FIELDS.map(field => header?.[field]), header?.['description'], this.#mappingSignature(), this.#collectionsSignature()])
     }
     const captured = signature(), proof = this.#selectionProof
     if (!proof) throw Error('来源绑定及明细尚未读取')
@@ -610,9 +631,14 @@ export class DimensionSourceBindingEditor {
   #snapshot(): Snapshot {
     const id = this.#bindingId
     const row = id === undefined ? undefined : this.binding.rows.find(item => this.binding.getPkKey(item) === id)
-    if (!row) throw new Error('来源绑定已不存在')
-    return {header: Object.fromEntries(Object.entries(SNAPSHOT_KINDS).map(([field, kind]) => [field,
-      field === 'projection_role' ? role(row[field]) : normalized(kind, row[field])])), collections: this.#collectionsSignature(),
+    if (!row || id === undefined) throw new Error('来源绑定已不存在')
+    const fields = ['binding_code', 'account_field_id', 'account_field_name', 'status', 'effective_from', 'effective_to']
+    if (this.binding.getColumn('description') && this.binding.fieldAccess(row, 'description').read === 'visible') fields.push('description')
+    this.binding.captureReadRow(row, [...DimensionSourceBindings.fields, ...fields])()
+    const original = DimensionSourceBindings.capture(row, this.#input.target)
+    const prior = captureSourceRow(this.binding, id, fields)
+    return {original, prior, header: Object.fromEntries(PROTECTED_FIELDS.map(field => [field,
+      field === 'projection_role' ? role(row[field]) : normalized(SNAPSHOT_KINDS[field] ?? 'text', row[field])])), collections: this.#collectionsSignature(),
       mappings: this.#mappingSignature(), enabled: bit(row['status']) === 1,
       effectiveFrom: text(row['effective_from']), effectiveTo: text(row['effective_to'])}
   }

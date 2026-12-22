@@ -17,6 +17,7 @@ import {createApiInterfaceBindings} from '../resources/integration/api-managemen
 import {createAgentWorkflowCreationBindings} from '../resources/repository/agent-workflow/creation'
 import {createAgentWorkflowPublicationBindings} from '../resources/repository/agent-workflow/publication'
 import {createAgentWorkflowDeletionBindings} from '../resources/repository/agent-workflow/deletion'
+import {excelPreviewBindings} from '../resources/semi-structured/excel-import/layout-preview'
 import {createExcelCatalogBindings} from '../resources/semi-structured/excel-import/catalog/creation'
 import {createPdfInspectionUploadBindings} from '../resources/semi-structured/pdf-inspect/upload-command'
 import {createPdfInspectionInitBindings} from '../resources/semi-structured/pdf-inspect/init-command'
@@ -73,5 +74,5 @@ export function createRuntimeCommandBindings(input: RuntimeCommandBindingsInput)
    bindings.set(resourceId, factory)
   }
  }
- return {commandBindings: Object.fromEntries(bindings), modelAdapters: cache.modelAdapters, projectionBindings: excel?.projectionBindings}
+ return {commandBindings: Object.fromEntries(bindings), modelAdapters: cache.modelAdapters, projectionBindings: input.allowExcelCommands && !excel?.projectionBindings ? excelPreviewBindings(input.config.scenarioId, input) : excel?.projectionBindings}
 }

@@ -354,6 +354,36 @@
           }
         }
       }
+    },
+    "ExcelLayoutPreview": {
+      "resourceType": "logical-view",
+      "resourceId": "excel:layout-preview",
+      "columns": [
+        {
+          "name": "id",
+          "type": "string",
+          "isPrimaryKey": true
+        },
+        {
+          "name": "summary",
+          "type": "string"
+        },
+        {
+          "name": "warning",
+          "type": "boolean"
+        }
+      ],
+      "views": {
+        "default": {
+          "autoLoad": false,
+          "queryContext": {
+            "nodeId": ""
+          },
+          "queryConfig": {
+            "pagination": "none"
+          }
+        }
+      }
     }
   },
   "resourceRelations": [],

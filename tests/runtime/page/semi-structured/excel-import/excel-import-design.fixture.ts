@@ -4,6 +4,7 @@ import {vi} from 'vitest'
 import {isSparkNode, nodeId, RequestState, type SparkNode, type DataSet} from '@spark-appworks/spark-data'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import {PageRuntime, ScenarioViewConfig, type PageTool} from '@spark-appworks/spark-project-model'
+import {excelPreviewBindings} from '@/platform-adapters/resources/semi-structured/excel-import/layout-preview'
 import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
 import {ApiBackend} from '../../api-provider/api-provider.fixture'
 import {LowcodeExcelImport} from '@/platform-adapters/resources/semi-structured/excel-import/resource'
@@ -40,11 +41,22 @@ export function excelDictionaryReferenceModels(){
 export function excelDesignModels() {
   const config = JSON.parse(designText) as {tables: Record<string, {modelBinding: {modelId: string}; views: Record<string, {queryConfig: {fields: string[]}}>}>}
   return Object.entries(config.tables).flatMap(([name, table]) => {
+    if (!table.modelBinding) return []
     const key = name === 'Base_Import_Transform_Rule' ? 'id' : 'rowid'
     const fields = [...new Set(Object.values(table.views).flatMap(view => view.queryConfig.fields))]
     return buildFormalModels({[name]: fields}).map(model => ({...model, id: table.modelBinding.modelId, primaryKey: key,
       fields: model.fields.map(field => ({...field, modelId: table.modelBinding.modelId, primaryKey: field.name === key,
         type: ['sheet', 'titleIndex', 'dataIndex', 'type', 'isReadOnly', 'isDict', 'enabled', 'sort_order', 'ordIdx'].includes(field.name) ? 'int' : 'varchar'}))}))
+  })
+}
+
+export function assembleExcelDesign(http: ApiBackend, text = designText, application = 'APP') {
+  const readScope = () => ({token:'scope',headers:{'X-AppId':application,'tenant-id':'T'}})
+  const api = new DataSpaceRuntimeApi({http,readScope})
+  return new LowcodeDataSpaceAssembler(api,http).assemble({
+    config:new ScenarioViewConfig(EXCEL_DESIGN,text),
+    projectionBindings:excelPreviewBindings(EXCEL_DESIGN,{http,readScope,assertCurrent:()=>{}}),
+    space:{dataSpaceId:EXCEL_DESIGN,name:'Excel'},models:excelDesignModels(),relations:[],
   })
 }
 
@@ -59,9 +71,7 @@ type ExcelDesignOptions = {
 export async function excelDesignRuntime(records: Record<string, Record<string, unknown>[]>, options:ExcelDesignOptions={}) {
   const {importConfigId='E1',nodeId='C1',tool,pageId='excel-design-domain',peer}=options
   const http = new ApiBackend(); http.primaryKeys['Base_Import_Transform_Rule'] = 'id'; http.records = records
-  const api = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'scope', headers: {'X-AppId': 'APP'}})})
-  const ds = new LowcodeDataSpaceAssembler(api, http).assemble({config: new ScenarioViewConfig(EXCEL_DESIGN, designText),
-    space: {dataSpaceId: EXCEL_DESIGN, name: 'Excel'}, models: excelDesignModels(), relations: []}).dataSet
+  const ds = assembleExcelDesign(http).dataSet
   LowcodeExcelImport.bindEditorModelRules(ds)
   // 设计场景和延迟来源归同一次页面调用，禁止把已装载的数据集交给第二个运行实例。
   const runtime = new PageRuntime({...(tool?{tool}:{pageId}),

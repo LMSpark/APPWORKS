@@ -9,6 +9,8 @@ import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import type {LowcodeDataSpaceAssemblerInput} from '@/platform-adapters/data-space/assembler'
 import {createFlowRunOptionsBinding} from './options-binding'
 import {createFlowRunCandidatesBinding} from './candidates-binding'
+import {readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
+import {createHistoryBinding} from './history-binding'
 import {createFlowRunContinuationBinding} from './continuation-binding'
 import {createFlowRunPageClient, type FlowRunPageClientOptions} from '../flow-run-page-client'
 import {FLOW_WORKBENCH_SCENARIO_ID, FLOW_MONITOR_SCENARIO_ID} from '../../flow-runtime-client'
@@ -76,6 +78,10 @@ export function createApprovalOptionsBindings(input: Input): Pick<LowcodeDataSpa
     const source = view.dataSet?.getView('AppendOptions')
     if (!source) throw Error('追加候选缺少原配置视图')
     return createFlowRunCandidatesBinding({view, source, resourceId: 'workflow:append-candidates', guard: input.assertCurrent})
+  }, ApprovalHistory: view => {
+    const guard = input.assertCurrent
+    const client = createFlowRunPageClient({http:input.http, readScope:input.readScope, scenarioId:FLOW_MONITOR_SCENARIO_ID, assertCurrent:guard})
+    return createHistoryBinding({view, client, user:() => readLowcodePrincipal()?.userId, guard})
   }, ApprovalContinuation: view => {
     const ds = view.dataSet, source = ds?.getView('ApprovalOptions')
     if (!source) throw Error('自动后继缺少原办理选项')

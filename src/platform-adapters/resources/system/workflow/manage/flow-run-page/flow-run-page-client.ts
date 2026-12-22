@@ -254,15 +254,14 @@ export class FlowRunPageClient {
     this.#options.assertCurrent?.()
   }
 
-  /** GET /api/Flow/GetStepHistory；query 合同以实服为准，当前登记 wfId。 */
-  async fetchStepHistory(flowObjectId: string): Promise<unknown> {
-    const wfId = normalizeText(flowObjectId)
-    if (!wfId) throw new Error('步骤历史缺少流程实例 ID')
+  /** GET /api/Flow/GetStepHistory 按原步骤定位，实例键不能替代步骤键。 */
+  async fetchStepHistory(stepId: string): Promise<unknown> {
+    if (!stepId || normalizeText(stepId) !== stepId) throw new Error('步骤历史缺少原步骤 ID')
     const scope = this.#guard()
     const value = await requestFlowResult(this.#options.http, {
       method: 'GET',
       path: '/api/Flow/GetStepHistory',
-      params: {wfId},
+      params: {stepId},
       headers: this.#headers(scope),
     })
     this.#options.assertCurrent?.()

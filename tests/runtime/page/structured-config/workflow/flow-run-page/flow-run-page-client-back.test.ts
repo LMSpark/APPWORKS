@@ -67,17 +67,19 @@ describe('FlowRunPageClient.revokeCurrentStep', () => {
 })
 
 describe('FlowRunPageClient.fetchStepHistory', () => {
-  it('GET GetStepHistory with wfId query param', async () => {
+  it('GET GetStepHistory with the original stepId query param', async () => {
     const http = new FlowHttpStub()
     const client = createFlowRunPageClient({
       http,
       scenarioId: 'E328FBBF518141973C575D612CD75151',
       readScope: () => ({token: 't', headers: {'X-AppId': 'app'}}),
     })
-    await client.fetchStepHistory('WF-42')
+    await expect(client.fetchStepHistory(' S-42 ')).rejects.toThrow('步骤 ID')
+    expect(http.calls).toHaveLength(0)
+    await client.fetchStepHistory('S-42')
     const call = http.calls.find(item => item.url === '/api/Flow/GetStepHistory')
     expect(call?.method).toBe('GET')
-    expect(call?.params).toMatchObject({wfId: 'WF-42'})
+    expect(call?.params).toEqual({stepId:'S-42'})
   })
 })
 

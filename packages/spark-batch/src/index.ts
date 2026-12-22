@@ -4,6 +4,7 @@
  * 边界：保留原文件和原规则，恢复定位不能证明执行成功。上传和任务派发归原命令。
  * AI用途：把校验结果交给原导入或核验命令。
  */
+export {assertExcelPreviewSheet, readExcelLayoutPreview} from './excel-import/preview'
 export {ExcelImportInput} from './excel-import/input'
 export {createSingleExportLayout, readSingleExportLayout, validateSingleExportLayout} from './excel-import/layout/definition'
 export {sameExcelLayoutValue} from './excel-import/layout/layout-shared'

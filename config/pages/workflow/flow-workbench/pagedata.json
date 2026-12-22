@@ -485,6 +485,12 @@
         }
       }
     },
+    "ApprovalHistory": {
+      "resourceType": "logical-view",
+      "resourceId": "workflow:approval-history",
+      "columns": [{"name":"id","type":"string","isPrimaryKey":true},{"name":"previous","type":"string"},{"name":"direction","type":"string"}],
+      "views": {"default":{"autoLoad":false,"queryContext":{"stepId":"","wfid":""},"queryConfig":{"pagination":"none"}}}
+    },
     "ApprovalContinuation": {
       "resourceType": "logical-view",
       "resourceId": "workflow:approval-continuation",

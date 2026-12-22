@@ -440,3 +440,27 @@ it.each(['readable', 'confirmed', 'partial'] as const)('AW-03 model binding sett
   expect(reopened.info.rows[0]?.['version_dataid']).toBe(mode === 'partial' ? 'D1' : 'D2')
   expect(reopened.versions.rows.find(row => row['rowid'] === 'V1')?.['DataFormID']).toBe('D2')
 })
+
+it('checks output against fresh report, version and model reads without producing a file or changing the catalog', async () => {
+  const f = await open()
+  await seed(f)
+  f.http.records['Base_DataSet'] = [{rowid:'D1',Name:'采购单'}]
+  const original = infoRow(f)
+  const review = () => rowAction(f,'核对出件来源',original)
+  await review()
+  expect(f.wrapper.text()).toContain('启用版本 V1，模型 采购单（D1）')
+  expect(f.wrapper.text()).toContain('未执行出件')
+  f.http.records['Base_DataSet'] = []
+  await review()
+  expect(f.wrapper.text()).toContain('未读到唯一')
+  expect(f.wrapper.text()).not.toContain('模型 采购单（D1）')
+  f.http.records['Base_Report']![0]!['DataFormID'] = 'D2'
+  await review()
+  expect(f.wrapper.text()).toContain('报表头与启用版本不一致')
+  f.http.records['Base_ReportInfo']![0]!['version_id'] = 'V2'
+  await review()
+  expect(f.wrapper.text()).toContain('报表配置已变化')
+  expect(infoRow(f)).toBe(original)
+  expect(f.http.saves).toEqual([])
+  expect(f.http.invocations).toEqual([])
+})

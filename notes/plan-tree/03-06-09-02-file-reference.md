@@ -40,6 +40,8 @@
 
 2026-12-21 [第 1270 批](../data-space-retirement-ledger.md#appworks-snapshot-identity-1270)（03-06-09-02-01、04，本地已验）。[文件包](../../packages/spark-files/src/snapshot.ts#L44)按原文件和唯一编号核历史。[工具预览](../../src/platform-adapters/page-delivery/page-tool-file-dataview.ts#L343)拒绝非规范输入。[场景快照](../../packages/spark-project-model/src/project/project-workspace.ts#L646)共用顺序扫描，版本零可读，新快照至少为 1。目录矛盾保留已发原次，纠正后只读核验，不重传。
 
+2026-12-22 [第 1283 批](../data-space-retirement-ledger.md#appworks-delivery-1283)（本地复核）。02、03 保留部分接通。上传字节和写入引用各自复核。附件登记缺版本与原需求对应，解绑后须核其他引用和保留条件。
+
 ## 验收标准
 
 2026-12-22 [第 1282 批](../data-space-retirement-ledger.md#appworks-contracts-1282)（本地已验）。02、03。原次字节重读中或失败后撤回旧确认。PDF 复核仍可按原文件与路径只读重试，任务派发须重新取得确认。正式采用和明确未采用均复核原行、路径及同步证明后释放本地持有的文件。登记、共享引用和留存条件待核。

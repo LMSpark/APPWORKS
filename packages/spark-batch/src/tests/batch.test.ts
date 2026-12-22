@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {PdfInspectionTaskEvidence,validatePdfRuleConfig,validateSingleExportLayout} from '../index'
+import {readExcelLayoutPreview,PdfInspectionTaskEvidence,validatePdfRuleConfig,validateSingleExportLayout} from '../index'
 
 it('requires a scalar id of an earlier rule, never a coerced array',()=>{
   const rule={type:'DB_EXISTS',database:{}}
@@ -54,4 +54,18 @@ it('keeps the first known rule on recovery and does not reserve an inconsistent 
   expect(()=>evidence.checkResult({...row,configId:'OTHER'})).toThrow(/规则/)
   expect(evidence.checkResult({...row,configId:'R'})).toContain('未保留')
   expect(()=>new PdfInspectionTaskEvidence().checkResult({...row,configId:'OTHER'})).not.toThrow()
+})
+
+it('separates parsed rows, zero-based v3 scan positions and partial grid without exposing the workbook', () => {
+  const cell = {row:4,col:0,role:'list',field:'code',raw:'private'}
+  const value = {sourceRowCount:10,gridRowCount:8,truncated:true,sections:[{}],messages:['layout.version=3','跳过区'],
+    highlights:[cell,{...cell,col:2},{...cell,row:6}],tableLists:{detail:[{code:'private'}]}}
+  const result = readExcelLayoutPreview(value, 0)
+  expect(result.warning).toBe(true)
+  expect(result.summary).toContain('已截断')
+  expect(result.summary).toContain('5、7，解析明细 1 条')
+  expect(result.summary).not.toContain('private')
+  for (const change of [{sheetIndex:1},{truncated:false},{messages:[]},{highlights:[{...cell,row:-1}]},{tableLists:null}]) {
+    expect(() => readExcelLayoutPreview({...value,...change}, 0)).toThrow()
+  }
 })

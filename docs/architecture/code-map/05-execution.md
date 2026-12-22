@@ -69,7 +69,9 @@
 | `shared/navigation-authorization-wire.ts` | `/api/FormDesign/GetNavigationMenus/{project}/{root}` | 导航授权查询 |
 | 流程运行客户端 | `FlowSubmitOrStart`、`FlowBack`、`FlowForceBack`、`FlowToCreator`、`FlowRevoke`、`FlowAddReceiveUser` | 命令派发 |
 | 同组绑定 | `CanAutoSubmitAfter`、`GetOptionButtonHandleUserOptionData`、`GetExeUsers` | 只读 `loadRows` |
-| `fetchStepHistory` | `GET /api/Flow/GetStepHistory` | 生产 `src` 没有调用。唯一调用在 `tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-client-back.test.ts` |
+| [步骤查证](../../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/query/history-binding.ts) | `GET /api/Flow/GetStepHistory` | `ApprovalHistory` 的只读查询传原步骤 `stepId`。发送人和接收人各自查证普通交接，申请人仍需独立读取已生效的决定。 |
+| [工作簿版式预检](../../../src/platform-adapters/resources/semi-structured/excel-import/layout-preview.ts) | `POST /api/File/excel-transform/layout/preview` | `ExcelLayoutPreview` 只在显式上传且原输入复核一致后解析文件。未执行导入写入。 |
+| [报表出件来源](../../../packages/spark-report/src/output-source.ts) | `POST /api/File/report/export` 仅登记 | 当前目录只通过原视图核对元数据。报表头不能替代业务行，未派发出件。 |
 | `application/project-blueprint-document.ts` | `GET /api/File/exportSRS`、`exportSDD`、`exportDesignDoc` | 直接 `lowcodeHttp`。回执只表示已提交 |
 
 `api/` 里登录、设计文件、数据代码、逻辑视图、流程试跑、接口调用、企业初始化、PDF 检查，以及字典和权限自己的 `GetData`，都手写路径，不经过 `DataSpaceRuntimeApi`，也不 import `endpoints.ts`。

@@ -48,6 +48,8 @@
 
 2026-12-22 [第 1278 批](../data-space-retirement-ledger.md#appworks-dictionary-consumers-1278)（03-06-07-02-02、04，本地已验）。[字典包](../../packages/spark-reference-data/src/dictionary/consumer.ts#L37)重读当前命名选项，按原定义键和所选输出复核引用。蓝图与 Excel 已接收。版本、历史解释、并发及撤销强制仍须服务确认。
 
+2026-12-22 [第 1283 批](../data-space-retirement-ledger.md#appworks-delivery-1283)（本地复核）。01 至 04 保留部分接通。已核跨页归属、重复值及原键、维度选用和撤销重开。正式目录版本、单值停用后的历史解释、维度归属及既有引用撤销未证。整字典删除与单个值的停用分开验。
+
 ## 验收标准
 
 2026-12-22 [第 1282 批](../data-space-retirement-ledger.md#appworks-contracts-1282)（本地已验）。02、03。字典改名拒绝同数删除分项，维度来源等待绑定期间复查原空间和原模型。仍缺整组引用、维度归属、正式原版和有效期。

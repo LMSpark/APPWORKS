@@ -51,6 +51,7 @@ function bindReportAction() { return {disabled: reports?.locked() !== false} }
 async function editReport(row) { await $page.invokeHostCommand('reports.edit', row) }
 async function removeReport(row) { await $page.invokeHostCommand('reports.remove', row) }
 async function versionReport(row) { await $page.invokeHostCommand('reports.version', row) }
+async function checkReportSource(row) { await $page.invokeHostCommand('reports.source', row) }
 async function modelReport(row) { await $page.invokeHostCommand('reports.model', row) }
 function bindReportVerification() { return reports?.verification() ?? {visible: false} }
 async function verifyReport() { await $page.invokeHostCommand('reports.verify') }

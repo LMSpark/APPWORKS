@@ -152,7 +152,7 @@ const associationHandlers = computed(() => {
     foreign:(value:unknown,previous:unknown,control:unknown)=>changeAssociation({owner,nodeId,kind:'foreignKeyField',value},control)}
 })
 const targetAllowed = computed(() => {revision.value; const nodes=view(nodesTable), row=nodes?.currentRow, id=row?nodes?.getPkKey(row):undefined; return !layoutEnabled.value && id!==undefined && !nodes?.dirtyTracking.isPendingCreate(id) && nodes?.editActionState(row??null)==='enabled'})
-const queryError = computed(() => {revision.value; return views.value.find(item => item.loadingError)?.loadingError?.message ?? ''})
+const queryError = computed(() => {revision.value; return views.value.find(item => item.tableName !== 'ExcelLayoutPreview' && item.loadingError)?.loadingError?.message ?? ''})
 function pending(id: string, editing: boolean): void {if (editing) inputs.value.add(id); else inputs.value.delete(id)}
 function pendingPart(prefix: string): boolean {return [...inputs.value].some(id => id.startsWith(prefix + '.'))}
 function isUnconfirmed(table: string): boolean {revision.value; return view(table)?.hasUnconfirmedSave === true}
@@ -178,15 +178,19 @@ function makeTreeHost(runtime:PageRuntime){
   const assertInputScope = captureExcelInputScope()
   const baseline = shallowRef<ExcelImportInput>()
   const summary = ref(''), result = ref(''), changed = ref(false)
+  const previewTarget = shallowRef<typeof selectedNode.value>(null)
   const reviewState = () => ({
-    fixed: !!baseline.value, busy: busy.value,
+    fixed: !!baseline.value, busy: busy.value, preview: layoutEnabled.value,
     disabled: locked.value || draftPending.value || !!queryError.value,
-    warning: changed.value && !draftPending.value,
-    title: draftPending.value ? '请先保存或取消修改，再核对导入输入' : result.value || summary.value || '尚未固定待导入工作簿',
-    description: (result.value && summary.value ? summary.value + '。' : '') + '仅比较本次选择的工作簿和已保存配置。模板只核引用，未上传或执行导入。',
+    warning: changed.value && !draftPending.value && (!previewTarget.value || previewTarget.value === selectedNode.value),
+    title: draftPending.value ? '请先保存或取消修改，再核对导入输入' : ((!previewTarget.value || previewTarget.value === selectedNode.value) && result.value) || summary.value || '尚未固定待导入工作簿',
+    description: (result.value && summary.value ? summary.value + '。' : '') + '固定和复核仅在本地比较工作簿。仅预检会上传工作簿解析版式，不执行导入。',
   })
-  async function reviewInput(compare: boolean) {
+  async function reviewInput(compare: boolean, preview = false) {
     if (reviewState().disabled || compare !== !!baseline.value) return
+    const selected = selectedNode.value, node = selected?.['rowid']
+    if (preview && (!layoutEnabled.value || typeof node !== 'string' || !node)) return
+    previewTarget.value = preview ? selected : null
     const original = baseline.value, schemeId = importConfigId.value
     result.value = ''
     changed.value = false
@@ -198,22 +202,25 @@ function makeTreeHost(runtime:PageRuntime){
         assertCurrent()
         assertInputScope()
         if (design.destroyed || directory.destroyed || importConfigId.value !== schemeId || target !== view(schemeTable)
-          || draftPending.value || queryError.value || baseline.value !== original) throw Error('导入配置已变化，请重新核对')
+          || (preview && selectedNode.value !== selected) || draftPending.value || queryError.value || baseline.value !== original) throw Error('导入配置已变化，请重新核对')
         assertRow()
       }
       check()
       const service = SparkComponent.consumeRequiredPageService(sparkConsume, 'excel-import-editor-page')
       if (!service.browseFiles) throw Error('当前设计器不支持选择文件')
-      const files = await service.browseFiles({title:compare ? '重选工作簿进行复核' : '选择待导入工作簿',accept:'.xls,.xlsx',multiple:false})
+      const files = await service.browseFiles({title:preview ? '上传工作簿并预检当前节点版式' : compare ? '重选工作簿进行复核' : '选择待导入工作簿',accept:'.xls,.xlsx',multiple:false})
       check()
       if (!files.length) return
       const file = files[0]?.file
       if (!file || files.length !== 1) throw Error('请只选择一个工作簿')
-      const review = await reviewExcelInput({catalog:directory,design,schemeId,file,original,check})
+      const review = await reviewExcelInput({catalog:directory,design,schemeId,file,original,check,...(preview && typeof node === 'string' ? {previewNode:node} : {})})
       check()
       if (!original) {
         baseline.value = review.baseline
         summary.value = `已固定 ${file.name}，${review.nodes} 个节点、${review.fields} 条映射、${review.rules} 条规则`
+      } else if (review.preview) {
+        changed.value = review.preview.warning
+        result.value = '版式预检，' + review.preview.summary + '，未执行导入'
       } else {
         changed.value = review.changes.length > 0
         result.value = changed.value ? '发现变化：' + review.changes.join('、') : '上次复核一致'
@@ -294,6 +301,10 @@ function makeTreeHost(runtime:PageRuntime){
     }
     if (command === 'excel.design.captureInput' || command === 'excel.design.compareInput') {
       await reviewInput(command === 'excel.design.compareInput')
+      return undefined
+    }
+    if (command === 'excel.design.previewInput') {
+      await reviewInput(true, true)
       return undefined
     }
     if (command === 'excel.design.releaseInput') {

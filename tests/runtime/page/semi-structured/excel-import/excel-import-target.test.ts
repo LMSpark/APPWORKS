@@ -2,10 +2,8 @@ import {afterEach, expect, it, vi} from 'vitest'
 import {RequestState} from '@spark-appworks/spark-data'
 import {createSourceFixture} from '../../structured-config/data-code/source-picker/fixture'
 import {captureExcelTarget, stageExcelTarget} from '@/platform-adapters/resources/semi-structured/excel-import/target-selection'
-import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
-import {PageRuntime, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
-import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
-import {EXCEL_DESIGN, excelDesignModels, designText} from './excel-import-design.fixture'
+import {PageRuntime} from '@spark-appworks/spark-project-model'
+import {EXCEL_DESIGN, assembleExcelDesign} from './excel-import-design.fixture'
 import {ApiBackend} from '../../api-provider/api-provider.fixture'
 import {ExcelConfigurationEdit} from '@/platform-adapters/resources/semi-structured/excel-import/configuration-edit'
 const disposers: Array<() => void> = []
@@ -44,9 +42,7 @@ async function target() {
   const http = new ApiBackend(); http.primaryKeys['Base_Import_Transform_Rule'] = 'id'
   http.records = {Base_ImportData_Config: [{rowid: 'C1', schemeid: 'E1', pid: 'E1', sheetName: '原名称', table: 'OLD@TABLE'}],
     Base_ImportData_Field: [{rowid: 'OLD', configid: 'C1', name: 'old', title: '原字段', type: 0, index: '01'}], Base_Import_Transform_Rule: [], ImportExportMethods: []}
-  const runtimeApi = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'scope', headers: {'X-AppId': 'APP'}})})
-  const ds = new LowcodeDataSpaceAssembler(runtimeApi, http).assemble({config: new ScenarioViewConfig(EXCEL_DESIGN, designText),
-    space: {dataSpaceId: EXCEL_DESIGN, name: 'Excel'}, models: excelDesignModels(), relations: []}).dataSet
+  const ds = assembleExcelDesign(http).dataSet
   const runtime = new PageRuntime({pageId: 'excel-target', scenarioIds: [EXCEL_DESIGN], scenarioInputs: {[EXCEL_DESIGN]: {importConfigId: 'E1'}}, loadScenario: async () => ds})
   disposers.push(() => runtime.dispose()); await runtime.load(); ds.triggerAutoLoad()
   const nodes = ds.getView('Base_ImportData_Config')!, fields = ds.getView('Base_ImportData_Field')!

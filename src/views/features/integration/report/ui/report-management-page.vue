@@ -11,6 +11,7 @@ AI用途：迁移参考仓 integration/report 页面时，核对报表头与版�
     <DisplayAlert v-if="lookupIssue" alert-type="warning" :closable="false" :title="`创建人姓名读取失败：${lookupIssue}`" />
     <DisplayAlert v-else-if="unresolvedCreators" alert-type="info" :closable="false" title="部分报表创建人姓名不可用，已保留可读的原编号。" />
     <RendererButton v-if="lookupIssue" label="重试姓名读取" @click="retryCreators" />
+    <DisplayAlert v-if="sourceNote && sourceNote.page === runtime" alert-type="info" :closable="false" :title="sourceNote.text" />
     <SparkPageRenderer v-if="runtime && host" :page-runtime="runtime" :route-snapshot="routeSnapshot" :host="host" :auto-load="false" />
   </RendererSection>
 </template>
@@ -50,6 +51,7 @@ type Dialog = Readonly<{kind: 'create' | 'edit' | 'version' | 'model'; infoId: s
 type DialogCloseResult = 'abandoned' | Readonly<{modelReadbackError: string | undefined}>
 type DialogControls = Readonly<{invoke: (command: string, row?: DataRow) => void | Promise<void>}>
 const busy = ref(false), message = ref(''), revision = ref(0)
+const sourceNote = shallowRef<{page: PageRuntime; text: string}>()
 const dialog = shallowRef<Dialog>()
 let controls: {owner: Dialog; target: DialogControls} | undefined
 let epoch = 0
@@ -69,6 +71,7 @@ function view(target: string): DataView {
 const failure = (cause: unknown) => cause instanceof Error ? cause.message : String(cause)
 async function guarded(action: () => Promise<void>): Promise<void> {
   if (busy.value) return
+  sourceNote.value = undefined
   busy.value = true; message.value = ''
   try { await action() } catch (cause) { message.value = failure(cause) } finally { busy.value = false; revision.value++ }
 }
@@ -211,6 +214,14 @@ const host = computed(() => {
     if (locked() || !isDataRow(input)) return undefined
     const row = input
     if (!view(viewKey.value).rows.includes(row)) return undefined
+    if (command === 'reports.source') await guarded(async () => {
+      const check = () => {assertCurrent(); assertSettled()}
+      check()
+      const source = await Report.readReportOutputSource({info:view(viewKey.value),head:row,versions:view(versionsKey),models:view(key('Base_DataSet')),check})
+      check()
+      sourceNote.value = {page:current,text:'本次核对报表 ' + source.id + '，启用版本 ' + source.version + '，模型 ' + source.name
+        + '（' + source.model + '）。未执行出件，仍需原业务记录和获准的存储位置。'}
+    })
     if (command === 'reports.remove') await remove(row)
     if (command === 'reports.edit') open('edit', row)
     if (command === 'reports.version') open('version', row)
@@ -224,6 +235,7 @@ function idOf(target: DataView, row: DataRow): string | number {
   return id
 }
 function open(kind: Dialog['kind'], row: DataRow): void {
+  sourceNote.value = undefined
   try {
     const reason=Report.reportPendingReason(reportViews(),kind==='model')
     if(reason)throw new Error(reason)

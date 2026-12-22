@@ -21,6 +21,7 @@ import {
   FLOW_WORKBENCH_SCENARIO_ID,
   readFlowRuntimeRouteQuery,
 } from '@/platform-adapters/resources/system/workflow/manage'
+import {queryStepHandover} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/query/history-binding'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {capturePageRoute, SparkComponentRenderer, SparkPageRenderer} from '@spark-appworks/spark-component'
 import rule from './tool/rule.json?raw'
@@ -150,6 +151,21 @@ const host = computed(() => {
   const assertCurrent = () => {
     if (runtime.value !== current || !session.isCurrent(current)) throw new Error('流程办理运行实例已失效')
   }
+  const handover = shallowRef<{source: NonNullable<typeof prepared.value>; message:string; busy:boolean}>()
+  async function verifyHandover(id: unknown) {
+    const source = prepared.value, ds = current?.getDataSet(FLOW_WORKBENCH_SCENARIO_ID)
+    if (!source || !ds || typeof id !== 'string' || handover.value?.busy || reloadBlocked.value) return
+    handover.value = {source, message:'正在核对交接步骤', busy:true}
+    try {
+      const message = await queryStepHandover(ds,source.flowObjectId,id)
+      assertCurrent()
+      if (source === prepared.value) handover.value = {source,message,busy:false}
+    } catch (reason) {
+      if (source === prepared.value) handover.value = {source,message:reason instanceof Error ? reason.message : '本次交接未核实',busy:false}
+    } finally {
+      if (source !== prepared.value) handover.value = undefined
+    }
+  }
   return {runtime: current, assertCurrent, invoke(command: string, input: unknown) {
     assertCurrent()
     if (command === 'workflow.connect') return {
@@ -158,6 +174,7 @@ const host = computed(() => {
         route: FlowRunRouteRenderer, append: FlowAppendUser},
       shell: () => ({status: shellStatus.value, error: shellError.value, retryable: !shellLoading.value, mobile: props.mobile === true,
         reloadBlocked: reloadBlocked.value, ready: !!prepared.value}),
+      handover: () => handover.value?.source === prepared.value ? handover.value : undefined,
       hasPendingWork, actionState,
       business: () => ({source: prepared.value, error: handleError.value, tabs: businessTabs.value, mobile: props.mobile === true,
         active: activeFormId.value, registry: businessRegistry, select: selectBusinessForm}),
@@ -178,6 +195,7 @@ const host = computed(() => {
           if (runtime.value === current && session.isCurrent(current)) chartOpen.value = false
         }}),
     }
+    if (command === 'workflow.history') return verifyHandover(input)
     if (command === 'workflow.retry') return retryPage(reloadFeatureRuntime)
     const receiver = appendUser.value
     if (command.startsWith('append.') && appendOpen.value && receiver && receiver.context === appendContext.value) {

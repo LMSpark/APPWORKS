@@ -8,6 +8,7 @@ import {ExcelImportInput} from '@spark-appworks/spark-batch'
 import type {DataSet, DataViewFilterTree} from '@spark-appworks/spark-data'
 import {fingerprint} from '../../../api/request-input-shared'
 import {lowcodeApi} from '../../../lowcode-http'
+import {previewExcelLayout} from './layout-preview'
 import {readExcelTransformRows} from './metadata/queries'
 
 /** 固定开页时的登录人与执行域。异步选择文件、查询及计算期间均须保持原域。 */
@@ -29,8 +30,10 @@ type ExcelInputReviewRequest = Readonly<{
   design: DataSet
   /** 当前方案正式行键。 */
   schemeId: string
-  /** 用户刚选择的工作簿，不上传。 */
+  /** 用户刚选择的工作簿，仅显式预检且复核一致才交解析服务。 */
   file: File
+  /** 预检前由本人选定的原节点，普通复核不得设置。 */
+  previewNode?: string
   /** 复核始终保留初次基准。 */
   original: ExcelImportInput | undefined
   /** 每次异步前后确认调用、查询及待处理状态未改变。 */
@@ -69,5 +72,19 @@ export async function reviewExcelInput(input: ExcelInputReviewRequest) {
   const baseline = original ?? await ExcelImportInput.capture(source)
   const changes = original ? await original.compare(source) : []
   check()
+  if (input.previewNode && original && !changes.length) {
+    const node = input.previewNode
+    const matches = nodes.filter(row => row['rowid'] === node)
+    const sheet = matches[0]?.['sheet'], layout = matches[0]?.['sheet_layout_json']
+    const sourceView = design.getView('Base_ImportData_Config'), row = sourceView?.currentRow
+    if (matches.length !== 1 || typeof sheet !== 'number' || typeof layout !== 'string' || !sourceView || row?.['rowid'] !== node || row['schemeid'] !== schemeId || row['sheet'] !== sheet || row['sheet_layout_json'] !== layout) throw Error('请重新打开原版式节点')
+    const assertNode = sourceView.captureReadRow(row, ['rowid','schemeid','sheet','sheet_layout_json'])
+    const preview = await previewExcelLayout(design, {file, node, sheet, layout, check: () => {
+      check()
+      assertNode()
+      if (sourceView.currentRow !== row || sourceView.queryContext['importConfigId'] !== schemeId) throw Error('预检节点已变化')
+    }})
+    return {baseline, changes, preview, nodes:nodes.length, fields:fields.length, rules:rules.length}
+  }
   return {baseline, changes, nodes:nodes.length, fields:fields.length, rules:rules.length}
 }

@@ -55,6 +55,11 @@ function bindCompareInput() {
   const state = tree?.reviewState()
   return {disabled: !state?.fixed || state.disabled}
 }
+function bindPreviewInput() {
+  const state = tree?.reviewState()
+  return {disabled: !state?.fixed || !state.preview || state.disabled}
+}
+async function previewInput() { await $page.invokeHostCommand('excel.design.previewInput') }
 function bindReleaseInput() {
   const state = tree?.reviewState()
   return {disabled: !state?.fixed || state.busy}

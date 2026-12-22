@@ -46,6 +46,8 @@
 
 2026-12-21 [第 1269 批](../data-space-retirement-ledger.md#appworks-numbering-records-1269)（03-06-08-02-01，本地已验）。[编号包](../../packages/spark-numbering/src/initialization-records.ts#L50)限定规则、原键和同前缀记录。[初始化投影](../../src/platform-adapters/resources/structured-config/data-code/initialization-projection.ts#L39)先核正式身份再开放编辑。已占用的前缀不能因服务组合显式给空键而转为新增。保存后出现第二条记录时保留待核，纠正后只回读原提交。仍待本人可读规则及服务并发证明。
 
+2026-12-22 [第 1283 批](../data-space-retirement-ledger.md#appworks-delivery-1283)（本地复核）。02、03 保留部分接通。模拟不领号，已派发缺回执不能重领。需原分配查询和对象失败后保留、补偿与退役规则。
+
 ## 验收标准
 
 2026-12-22 [第 1282 批](../data-space-retirement-ledger.md#appworks-contracts-1282)（本地已验）。02、03。补模拟预览换键迟到反例。设计保存按原视图核回执，移除确认固定原键。正式领码未决不重发，查询合同及失败后的号码处理仍待核定。

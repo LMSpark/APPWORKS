@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {compareFlowRunSuccessors,captureFlowRunBranches,readCanAutoSubmitAfter,parseFlowRunExecUsers,readFlowRunBackTargets,assertFlowRunReturn} from '../index'
+import {readStepHandover,compareFlowRunSuccessors,captureFlowRunBranches,readCanAutoSubmitAfter,parseFlowRunExecUsers,readFlowRunBackTargets,assertFlowRunReturn} from '../index'
 
 it('requires a single consistent history list before showing or dispatching a normal return',()=>{
   const allowed={allowToBackSteps:[{rowid:'S1'},{rowid:'S2'}]}
@@ -49,4 +49,18 @@ it('compares every selected branch without assigning extra visible steps to miss
   expect(compareFlowRunSuccessors(['A','B','C'],['D','A','A','C'])).toEqual({
     matched:[{nodeId:'A',count:2},{nodeId:'C',count:1}],missing:['B'],additional:[{nodeId:'D',count:1}],
   })
+})
+
+it('checks the exact handover on a complete graph and rejects inferred, ambiguous or reversed links', () => {
+  const row = {rowid:'B',LastStepID:'A',WFOBJID:'F',ReceiveUserId:'U',ReceiveNodeModelId:'N2',SendNodeModelId:'N1'}
+  const a = {stepId:'A',rowid:'A',nodeType:'STEP',nodeId:'step:A',WFOBJID:'F',ReceiveNodeModelId:'N1'}
+  const b = {...row,stepId:'B',nodeType:'STEP',nodeId:'step:B'}
+  const edge = {from:'step:A',to:'step:B',type:'FLOW'}
+  const graph = {currentNodeId:'step:B',nodes:[b,a],edges:[edge],relationsComplete:true,issues:[]}
+  expect(readStepHandover(graph,row)).toEqual({step:'B',previous:'A'})
+  expect(() => readStepHandover(graph,{...row,LastStepID:''})).toThrow('正式键')
+  for (const diff of [{nodes:[a,b,b]},{nodes:[a,{...b,WFOBJID:'other'}]},{nodes:[a,{...b,ReceiveUserId:'X'}]},
+    {nodes:[{...a,ReceiveNodeModelId:'X'},b]},{currentNodeId:'step:A'},{relationsComplete:false},{issues:[{}]},
+    {edges:[]},{edges:[edge,edge]},{edges:[{...edge,type:'ROLLBACK'}]},{edges:[edge,{...edge,type:'MERGE'}]},
+    {edges:[{...edge,from:'step:C'}]}]) expect(() => readStepHandover({...graph,...diff},row)).toThrow()
 })

@@ -2,25 +2,15 @@ import {existsSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
 import {afterEach, describe, expect, it, vi} from 'vitest'
 import {RequestState} from '@spark-appworks/spark-data'
-import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
-import {PageRuntime, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
-import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
+import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {ApiBackend} from '../../api-provider/api-provider.fixture'
-import {buildFormalModels} from '../../structured-config/catalog/structured-config-catalog.fixture'
+import {assembleExcelDesign} from './excel-import-design.fixture'
 const DESIGN = '0F93B82141CF40852021D704B0E30BF4', path = 'config/pages/semi-structured/excel-import-editor/pagedata.json'
 const pages: PageRuntime[] = []
 afterEach(() => pages.splice(0).forEach(page => page.dispose()))
 async function fixture(importConfigId = 'E1') {
   expect(existsSync(path), 'independent formal Excel design scene must exist').toBe(true)
   const text = await readFile(path, 'utf8')
-  const config = JSON.parse(text) as {tables: Record<string, {modelBinding: {modelId: string}; views: Record<string, {queryConfig: {fields: string[]}}>}>}
-  const models = Object.entries(config.tables).flatMap(([name, table]) => {
-    const key = name === 'Base_Import_Transform_Rule' ? 'id' : 'rowid'
-    const fields = [...new Set(Object.values(table.views).flatMap(view => view.queryConfig.fields))]
-    return buildFormalModels({[name]: fields}).map(model => ({...model, id: table.modelBinding.modelId, primaryKey: key,
-      fields: model.fields.map(field => ({...field, modelId: table.modelBinding.modelId, primaryKey: field.name === key,
-        type: ['sheet', 'titleIndex', 'dataIndex', 'type', 'isReadOnly', 'isDict', 'enabled', 'sort_order', 'ordIdx'].includes(field.name) ? 'int' : 'varchar'}))}))
-  })
   const http = new ApiBackend(); http.primaryKeys['Base_Import_Transform_Rule'] = 'id'
   http.records = {
     Base_ImportData_Config: [{rowid: 'C1', schemeid: 'E1', pid: 'E1', sheetName: '订单', sheet: 1, sheet_layout_json: '{"keep":false}'},
@@ -31,9 +21,7 @@ async function fixture(importConfigId = 'E1') {
       {id: 'R2', scheme_id: 'E2', config_id: 'C2', rule_name: '其他规则'}],
     ImportExportMethods: [{rowid: 'M1', val: 'import', txt: '导入', ordIdx: 1}],
   }
-  const api = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'scope', headers: {'X-AppId': 'EXECUTION_APP'}})})
-  const assembly = new LowcodeDataSpaceAssembler(api, http).assemble({config: new ScenarioViewConfig(DESIGN, text),
-    space: {dataSpaceId: DESIGN, name: 'Excel配置设计'}, models, relations: []})
+  const assembly = assembleExcelDesign(http,text,'EXECUTION_APP')
   expect(assembly.diagnostics).toEqual([])
   const ds = assembly.dataSet
   const page = new PageRuntime({pageId: 'excel-design-test', scenarioIds: [DESIGN], scenarioInputs: {[DESIGN]: {importConfigId}}, loadScenario: async () => ds})

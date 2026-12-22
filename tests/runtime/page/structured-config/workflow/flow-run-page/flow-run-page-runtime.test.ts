@@ -94,6 +94,28 @@ describe('prepareFlowRunPage', () => {
     await expect(prepareFlowRunPage({runtime,wfid:'WF-1',flowid:'FM-1',stepId:'S1'})).rejects.toThrow('原查询已变化')
   })
 
+  it('keeps two equally titled tasks on their own step, object and instance form', async () => {
+    const open = async (suffix: string) => {
+      const {runtime,monitor,workbench} = fixture()
+      const wfid = `WF-${suffix}`, stepId = `S${suffix}`, business = `BUS-${suffix}`
+      const instance = {rowid:wfid,TITLE:'请假',WFMID:'FM-1',BusTblObjID:business}
+      monitor.WFOBJ_FLOW.rows = [instance]
+      workbench.WFOBJ_FLOW.rows = [{...instance}]
+      workbench.WFOBJ_FLOW_RELATIONLINE_STEP.rows = [{rowid:stepId,WFOBJID:wfid,FlowID:'FM-1'}]
+      workbench.WFOBJ_FLOW_FORM.rows = [{rowid:`OF${suffix}`,WFOBJID:wfid,FORMID:'F1',FormPath:`/original/${suffix}`,FormParams:null}]
+      workbench.WFOBJ_FLOW_FORM.total = 1
+      const result = await prepareFlowRunPage({runtime,wfid,flowid:'FM-1',stepId})
+      expect(result).toMatchObject({instanceTitle:'请假',flowObjectId:wfid,stepId,busRowId:business})
+      expect(result.formTabs[0]?.sourcePath).toBe(`/original/${suffix}`)
+      return {runtime,wfid,result}
+    }
+    const [a,b] = await Promise.all([open('1'),open('2')])
+    a.result.assertFormCurrent('F1')
+    b.result.assertFormCurrent('F1')
+    await expect(prepareFlowRunPage({runtime:b.runtime,wfid:b.wfid,flowid:'FM-1',stepId:a.result.stepId})).rejects.toThrow(/步骤/)
+    a.result.assertFormCurrent('F1')
+  })
+
   it('uses the exact formal object before loading forms and steps', async () => {
     const {runtime, monitor, design, workbench} = fixture()
     const result = await prepareFlowRunPage({runtime, wfid: 'WF-1', flowid: 'FM-1'})

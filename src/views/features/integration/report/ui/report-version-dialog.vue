@@ -31,6 +31,7 @@ import {
   reportReference as reference,
   reportFieldText as textOf,
   commitReportChangesAndRead,
+  readReportVersionLink,
   readReportVersionSet,
   reportPendingReason,
   stageReportUpdate,
@@ -185,9 +186,7 @@ function captureVersionSet(versions: DataView) {
   }
   assertCurrent()
   const {keys,active} = checkCatalog(versions)
-  if (active) captureVersion(versions, active, ['DataFormID'])
-  if ((active ? String(idOf(versions, active)) : '') !== reference(head['version_id'])
-    || reference(active?.['DataFormID']) !== reference(head['version_dataid'])) throw Error('报表头与启用版本不一致')
+  readReportVersionLink(head,versions,active)
   return {head, info, active, keys, assertCurrent}
 }
 const add = () => guarded(async () => {

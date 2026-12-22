@@ -32,11 +32,13 @@
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |
 | [03-03-03-02-01](#03-03-03-02-01) 组织蓝图节点 | 节点包含导航配置，读写投影及重查有入口。[project-blueprint-node.ts 24](../../packages/spark-project-model/src/blueprint/project-blueprint-node.ts#L24)、[blueprint-node-read.ts 187](../../src/platform-adapters/project/blueprint-node-read.ts#L187)、[blueprint-node-save.ts 107](../../src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-save.ts#L107) | 验证复用 | 仍要核隐藏任务、无页分组以及任务依赖保真 | 保存含隐藏任务的蓝图，重新读取后核层级、页面及场景引用 |
-| [03-03-03-02-02](#03-03-03-02-02) 核对页面声明 | 模型解析页面标识，调用构造时区分工具与原生页。[spark-project-model/index.ts 76](../../packages/spark-project-model/src/index.ts#L76)、[runtime-page.ts 146](../../packages/spark-project-model/src/page/runtime-page.ts#L146) | 补齐功能 | 缺完整节点到页面版本、参数和视图声明的联合证据 | 把节点声明与正式页面逐项对照，错版和缺必需视图只停该节点 |
+| [03-03-03-02-02](#03-03-03-02-02) 核对页面声明 | 按正式引用核绑定，宿主按节点装载，失败释放后可独立重开。[runtime-page.ts 447](../../packages/spark-project-model/src/page/runtime-page.ts#L447)、[page-runtime-pool.ts 595](../../packages/spark-app/src/router/page-runtime-pool.ts#L595) | 验证复用 | 同组错版和缺视图已有反例，正式部署与在服入口仍须另核 | 把节点声明与正式页面逐项对照，错版和缺必需视图只停该节点 |
 | [03-03-03-02-03](#03-03-03-02-03) 绑定本次输入 | 运行池拒绝宿主预设与路由重复传参。调用核场景，场景输入会覆盖该场景各视图的同名查询上下文。[runtime-page.ts 156](../../packages/spark-project-model/src/page/runtime-page.ts#L156)、[runtime-page.ts 157](../../packages/spark-project-model/src/page/runtime-page.ts#L157)、[runtime-page.ts 414](../../packages/spark-project-model/src/page/runtime-page.ts#L414)、[page-runtime-pool.ts 409](../../packages/spark-app/src/router/page-runtime-pool.ts#L409)、[runtime-page.ts 415](../../packages/spark-project-model/src/page/runtime-page.ts#L415) | 补齐功能 | 宿主声明及默认值已通过本地联测，仍需核业务节点声明的正式来源 | 先按声明核节点固定值和允许的调用输入，再按用途分开页面状态、场景共用值与命名视图条件 |
 | [03-03-03-02-04](#03-03-03-02-04) 调用与返回 | 独立调用有实例标识、代次检查和销毁路径。[runtime-page.ts 173](../../packages/spark-project-model/src/page/runtime-page.ts#L173)、[runtime-call.ts 18](../../packages/spark-project-model/src/page/runtime-call.ts#L18)、[runtime-page.ts 478](../../packages/spark-project-model/src/page/runtime-page.ts#L478) | 验证复用 | 回传目标换版及发起页先关闭还要联验 | 同时打开两次，只向有效原调用回传声明内引用 |
 
 2026-12-21 [第 1268 批](../data-space-retirement-ledger.md#appworks-planning-revision-1268)（03-03-03-02-02，本地已验）。项目模型在编辑与重绑时分别跟踪路径材料和节点调用。蓝图确认与配置页审查共用调用比较，模型顺序不影响结果，减少同名引用会失效。此记录不进入持久蓝图，正式发布仍核服务版本。
+
+2026-12-22 [第 1283 批](../data-space-retirement-ledger.md#appworks-delivery-1283)（本地复核）。02 转本地接通。已按同组双节点核规则错版、必需视图缺失、失败释放和修正后独立调用。正式部署及两入口实际查询另验。
 
 ## 验收标准
 

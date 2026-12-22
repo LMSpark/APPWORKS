@@ -14,4 +14,6 @@ Excel 批量导入的版式、转换规则和 PDF 校验的原次恢复。保留
 
 `selectExcelTransformInputs` 只决定需要查询的导入和导出来源。未提交行须沿用本次重读的对象。该行方向未知时不提供字段，修改稿即使同键也须校验方向。查询后将完整原集合与修改后集合交给 `assertExcelTransformReferenceTransition` 核对下游依赖，不以导出子集替代。
 
+[版式预检](src/excel-import/preview.ts)由[原设计场景](../../src/platform-adapters/resources/semi-structured/excel-import/layout-preview.ts)接收。仅在主动预检、同一工作簿和保存配置均未变化时上传。v3 高亮按零基行转换，扫描行可能包含空行。截断指网格范围，解析明细数和源行号都不能当作已写入的记录。
+
 在根目录运行 `pnpm --filter @spark-appworks/spark-batch run test:run` 验证包内合同。

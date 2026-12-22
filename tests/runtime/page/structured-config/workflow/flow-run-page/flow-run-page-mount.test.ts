@@ -6,6 +6,7 @@ import {PAGE_RUNTIME, SparkPageRenderer, RendererDialog, RendererForm, RendererT
 import type {PageRuntime, PageTool} from '@spark-appworks/spark-project-model'
 import {DataSet, DataViewFilter, bindDataSetCommandSubmit, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView, ensureDataSetStaticInputTable, getSparkNodeChildren, parseDataViewKey, type DataView} from '@spark-appworks/spark-data'
 import {ensureFlowRunApprovalViews} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/input/approval-input-workspace'
+import {createHistoryBinding, queryStepHandover} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/query/history-binding'
 import {createFlowRunOptionsBinding} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/query/options-binding'
 import {FlowRunCommandResource} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/command/flow-run-command-resource'
 import {FLOW_DESIGN_SCENARIO_ID, FLOW_MONITOR_SCENARIO_ID, FLOW_WORKBENCH_SCENARIO_ID} from '@/platform-adapters/resources/system/workflow/manage'
@@ -311,12 +312,26 @@ describe('flow run page mount', () => {
     delete config.global.stubs['el-table']
     delete config.global.stubs['el-table-column']
     try {
+      const handover = ensureDataSetResourceView({dataSet:workbench,tableName:'ApprovalHistory',
+        resource:{resourceType:'logical-view',resourceId:'workflow:approval-history'},
+        columns:[{name:'id',primary:true},{name:'previous'},{name:'direction'}]})
+      const original = {LastStepID:'STEP-0',SendUserId:'sender',ReceiveUserId:'receiver',SendNodeModelId:'N0',ReceiveNodeModelId:'N1'}
+      let user = mode === 'mobile' ? 'receiver' : 'sender'
+      let changeUser = false
+      const fetchStepHistory = vi.fn(async (stepId:string) => {
+        if (changeUser) user = 'other'
+        return {currentNodeId:`step:${stepId}`,relationsComplete:true,issues:[],nodes:[
+          {nodeId:'step:STEP-0',nodeType:'STEP',rowid:'STEP-0',stepId:'STEP-0',WFOBJID:'WF-1',ReceiveNodeModelId:'N0'},
+          {...original,nodeId:'step:STEP-1',nodeType:'STEP',stepId:'STEP-1',rowid:'STEP-1',WFOBJID:'WF-1'},
+        ],edges:[{from:'step:STEP-0',to:'step:STEP-1',type:'FLOW'}]}
+      })
+      bindDataSetReadonlyCommandQuery(handover,createHistoryBinding({view:handover,client:{fetchStepHistory},guard:()=>{},user:()=>user}))
       const history = workbench.getView(model)
       if (!history) throw new Error('步骤历史视图装配失败')
       history.queryContext = {WFOBJID: 'WF-1'}
       const readAccess = (field: string) => field === 'STARTTIME' ? 'invisible' as const : 'visible' as const
       history.bindQueryExecutor({executeQuery: async () => ({
-        rows: [{rowid: 'STEP-1', WFOBJID: 'WF-1', STEPTYPE: 0, description: '原步骤摘要',
+        rows: [{...original,rowid: 'STEP-1', WFOBJID: 'WF-1', STEPTYPE: 0, description: '原步骤摘要',
           ReceiveUserName: '测试办理人', STARTTIME: '2026-11-19', StepState: '1'}],
         total: 1, countReported: true,
         assertIdentity: identity => expect(identity).toMatchObject({scenarioId: FLOW_WORKBENCH_SCENARIO_ID, metaName: model}),
@@ -345,6 +360,15 @@ describe('flow run page mount', () => {
       const historyText = mode === 'mobile' ? new DOMWrapper(document.body).text() : wrapper.text()
       expect(historyText).toContain('原步骤摘要')
       expect(historyText).toContain('测试办理人')
+      const surface = mode === 'mobile' ? new DOMWrapper(document.body) : wrapper
+      await surface.findAll('button').find(button => button.text() === '核对交接')!.trigger('click')
+      await flushPromises()
+      expect(fetchStepHistory).toHaveBeenCalledWith('STEP-1')
+      expect(surface.text()).toContain(`${mode === 'mobile' ? '本人接收' : '本人发送'}，步骤 STEP-0 → STEP-1`)
+      changeUser = true
+      await expect(queryStepHandover(workbench,'WF-1','STEP-1')).rejects.toThrow()
+      await expect(queryStepHandover(workbench,'WF-1','STEP-1')).rejects.toThrow()
+      expect(fetchStepHistory).toHaveBeenCalledTimes(2)
       expect(historyText).not.toContain('2026-11-19')
       expect(wrapper.findAll('button').some(button => button.text() === '核验原办理结果')).toBe(true)
     } finally {

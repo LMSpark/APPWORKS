@@ -4,6 +4,7 @@
  * 边界：桌面、移动端和命令共同核对同一原查询，禁止从候选范围推断任务审批权。
  * AI用途：先核候选和人数，派发前复核原查询。
  */
+export {readStepHandover} from './step-handover'
 export {readCanAutoSubmitAfter} from './flow-run-auto-submit'
 export {parseFlowRunExecUsers} from './flow-run-exec-users'
 export {parseFlowRunHandleNodeOptions, readFlowRunAllowForceBack, assertFlowRunCurrentNode, readFlowRunAllowCreator, readFlowRunBackTargets, readFlowRunForceTargets, assertFlowRunReturn, readFlowRunNextTargets, assertFlowRunBranches} from './flow-run-handle-options'

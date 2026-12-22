@@ -54,7 +54,7 @@ describe('报表多记录修改的失败收敛', () => {
     const f = await open()
     await seed(f)
     const actions = getSparkNodeChildren(f.wrapper.getComponent(RendererTable).props('actions')?.children)
-    expect(actions).toHaveLength(4)
+    expect(actions.map(item => item.props?.['label'])).toEqual(['编辑', '删除', '历史版本', '模型', '核对出件来源'])
     for (const action of actions) {
       expect(typeof action.props?.['dataViewKey']).toBe('string')
       expect(action.props?.['dataViewKey']).toBe(`${scenario}@Base_ReportInfo@default`)

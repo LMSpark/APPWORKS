@@ -48,6 +48,15 @@ function workflowApprovalConfig(rule, state, directionColumn) {
   return {...section, children}
 }
 
+function RenderHandoverResult() {
+  const state = workflow?.handover()
+  return state ? h('p', {role:'status'}, state.message) : null
+}
+function bindHistoryCheck() {
+  return {disabled: !workflow || workflow.handover()?.busy === true || workflow.shell().reloadBlocked}
+}
+async function checkHistory(row) { await $page.invokeHostCommand('workflow.history', row?.rowid) }
+
 function workflowMobileHistory(dialog, history) {
   const state = workflow.mobileHistory(), controls = workflow.controls
   return h(controls.dialog, {...dialog, modelValue: state.open, 'onUpdate:modelValue': visible => {if (!visible) state.close()}},

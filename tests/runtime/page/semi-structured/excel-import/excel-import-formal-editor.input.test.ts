@@ -6,7 +6,7 @@ import {sourceModels, SOURCE_SCENE} from '../../structured-config/data-code/sour
 import sourceText from '../../../../../config/pages/shared/business-table-selector/pagedata.json?raw'
 import dictionaryText from '../../../../../config/pages/data-platform/data-dictionary/pagedata.json?raw'
 import {state} from './excel-import-formal-editor.state'
-import {installExcelEditorHooks, open, stageOrdinaryEdit} from './excel-import-formal-editor.fixtures'
+import {installExcelEditorHooks, open, seedLayout, stageOrdinaryEdit} from './excel-import-formal-editor.fixtures'
 
 vi.mock('@spark-appworks/spark-app', async () => {
   const {NativePageRuntimeSession} = await import('../../../../../packages/spark-app/src/router/native-page-runtime-session')
@@ -115,5 +115,42 @@ it('does not query the new tenant or apply a late file selection to it', async (
   await vi.waitFor(() => expect(f.wrapper.text()).toContain('原执行域已失效'))
   expect(f.wrapper.text()).not.toContain('已固定 订单.xlsx')
   expect(state.http.reads).toHaveLength(reads)
+  expect(state.http.saves).toEqual([])
+})
+
+it('uploads only an explicitly rechecked workbook for the selected layout and recovers from a failed preview', async () => {
+  completeDesign()
+  const text = seedLayout().replace('"enabled":false', '"enabled":true')
+  const nodes = state.http.records['Base_ImportData_Config']!
+  nodes.pop()
+  nodes[0]!['sheet_layout_json'] = text
+  const request = state.http.request.bind(state.http)
+  const uploads:FormData[] = []
+  vi.spyOn(state.http, 'request').mockImplementation(async config => {
+    if (config.url !== '/api/File/excel-transform/layout/preview') return request(config)
+    if (!(config.data instanceof FormData)) throw Error('expected multipart')
+    uploads.push(config.data)
+    return uploads.length === 1 ? {Code:500} : {Code:200,Result:{gridRowCount:6,sourceRowCount:6,truncated:false,
+      sections:[{}],highlights:[{row:4,col:0,role:'list',field:'code'}],tableLists:{detail:[{}]},messages:['layout.version=3']}}
+  })
+  const {wrapper,click} = await open('E1','/editor',browse)
+  const see = (text:string) => vi.waitFor(() => expect(wrapper.text()).toContain(text))
+  await see('固定导入输入')
+  await click('固定导入输入')
+  await see('已固定')
+  await wrapper.get('.el-tree-node__content').trigger('click')
+  await vi.waitFor(() => expect(wrapper.findAll('button').find(button => button.text() === '上传并预检当前版式')?.attributes('disabled')).toBeUndefined())
+  browse.mockResolvedValueOnce([workbook('different')])
+  await click('上传并预检当前版式')
+  await see('发现变化')
+  expect(uploads).toHaveLength(0)
+  await click('上传并预检当前版式')
+  await see('未取得有效响应')
+  await click('上传并预检当前版式')
+  await see('扫描明细行号 5，解析明细 1 条')
+  expect(uploads).toHaveLength(2)
+  expect(uploads[1]?.get('sheetIndex')).toBe('0')
+  expect(uploads[1]?.get('layoutJson')).toBe(text)
+  expect(uploads[1]?.get('file')).toBeInstanceOf(File)
   expect(state.http.saves).toEqual([])
 })

@@ -126,10 +126,14 @@
               "gridColumns": 1
             },
             "children": [
+              {"type":"RenderHandoverResult"},
               {
                 "type": "r-table",
                 "props": {
                   "dataViewKey": "A5BADCEE11D2438CB9E75C2453A220A6@WFOBJ_FLOW_RELATIONLINE_STEP@default",
+                  "actions": {"children":[
+                    {"type":"r-button","props":{"label":"核对交接","onBeforeRender":"bindHistoryCheck","onClick":"checkHistory"}}
+                  ]},
                   "stripe": true,
                   "showDataViewMeta": false,
                   "pagination": {

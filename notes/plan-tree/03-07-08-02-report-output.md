@@ -30,9 +30,9 @@
 
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |
-| [03-07-08-02-01](#03-07-08-02-01) 选择模板 | 报表目录有版本维护及删除处理。[report-management-page.vue 344](../../src/views/features/integration/report/ui/report-management-page.vue#L344)、[report-version-dialog.vue 283](../../src/views/features/integration/report/ui/report-version-dialog.vue#L283) | 核定合同 | 目录版本不能证明正式模板、参数和运行入口齐备 | 报表责任方确认模板来源及适用范围，核未加载旧版和并发新增 |
-| [03-07-08-02-02](#03-07-08-02-02) 生成正式成果 | 可提交报表元数据并读回启用版本。[report-save.ts 116](../../packages/spark-report/src/report-save.ts#L116)、[report-version-dialog.vue 283](../../src/views/features/integration/report/ui/report-version-dialog.vue#L283) | 核定合同 | 未证正式渲染、完整授权过滤与原产物身份 | 先取得正式运行合同，跨页过滤后核实际输出内容，不以目录保存签收 |
-| [03-07-08-02-03](#03-07-08-02-03) 交付与再访问 | 有报表元数据保存和通用文件核验两个接点。[report-save.ts 135](../../packages/spark-report/src/report-save.ts#L135)、[file-resource-adapter.ts 793](../../packages/spark-data/src/query/file-resource-adapter.ts#L793) | 补齐功能 | 尚缺从生成任务到可重新访问产物的联合凭据 | 按原生成任务记录产物版本，接收方独立打开，撤权后再次核验 |
+| [03-07-08-02-01](#03-07-08-02-01) 选择模板 | 独立回读原报表、启用版本和模型，目录记录过期或引用不一致即停止。[output-source.ts 52](../../packages/spark-report/src/output-source.ts#L52)、[report-management-page.vue 217](../../src/views/features/integration/report/ui/report-management-page.vue#L217) | 核定合同 | 尚缺原业务行、过滤及模板适用参数 | 报表责任方确认模板来源及适用范围，核未加载旧版和并发新增 |
+| [03-07-08-02-02](#03-07-08-02-02) 生成正式成果 | 已定位按单笔业务行和模板出件的服务，设计端只核来源。[endpoints.ts 1003](../../backend-api-contracts/endpoints.ts#L1003)、[output-source.ts 52](../../packages/spark-report/src/output-source.ts#L52) | 核定合同 | 缺原业务输入与获准存储位置，返回路径不能证明原任务与产物版本 | 先取得正式运行合同，跨页过滤后核实际输出内容，不以目录保存签收 |
+| [03-07-08-02-03](#03-07-08-02-03) 交付与再访问 | 出件返回路径与文件名，文件执行方按引用处理读取。[endpoints.ts 1003](../../backend-api-contracts/endpoints.ts#L1003)、[file-resource-adapter.ts 793](../../packages/spark-data/src/query/file-resource-adapter.ts#L793) | 核定合同 | 可变路径不能代替原产物及接收资格 | 按原生成任务记录产物版本，接收方独立打开，撤权后再次核验 |
 
 2026-12-21 [第 1271 批](../data-space-retirement-ledger.md#appworks-report-delete-1271)（03-07-08-02-01）复用[报表和版本管理](03-07-03-reports.md#03-07-03-01)的原键核对。删除回执与目录一致性分开验收。生成报告和交付产物仍待正式引擎合同。
 
@@ -47,6 +47,8 @@
 [选择后变化](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L914)和[回读恢复](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L928)使用本地挂载验证。正式模板选择、生成和独立打开仍依赖[报表服务合同](03-07-03-reports.md#验收标准)。恢复后以同一报表键切换所属应用和模板修订，分别核原授权范围、模板适用性、实际预览、生成结果和接收人再访问。
 
 2026-12-21 [第 1256 批](../data-space-retirement-ledger.md#appworks-package-function-review)（03-07-08-02-01）。[原场景](../../config/pages/integration/report-management/pagedata.json)固定按报表键限定版本。删除、历史版本和模型绑定共用[范围校验](../../packages/spark-report/src/version-scope.ts)，分别核单份报表与无过滤目录。第 1246、1248 批只核了查询总数与分项回执。新增[两个反例](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L730)在筛选只余一个版本或报表头误填数组时，原先均派发两次保存。修正后均为零，保留两个版本。跨层包内 3 项、页面 77 项通过，未验引擎出件。
+
+2026-12-22 [第 1283 批](../data-space-retirement-ledger.md#appworks-delivery-1283)（本地复核）。01 补独立核对报表头、唯一启用版本和模型的正式查询。02、03 仍缺交付。已定位按业务行生成文件的接口，原业务输入、存储位置、任务结果、不可变版本和撤权验证未闭合，目录不派发生成。
 
 ## 验收标准
 

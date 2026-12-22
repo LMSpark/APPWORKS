@@ -62,13 +62,18 @@ AI用途：迁移参考仓 integration/dimension 页面时，核对规则启用�
       </RendererTabPane>
       <RendererTabPane label="已有映射（只读）" name="dictionary" :index="4" :lazy="true">
         <RendererTable :data-view-key="dictTypeKey" :children="dictTypeColumns" :highlight-current-row="true" :show-data-view-meta="false" />
-        <template v-if="selectedDictType">
-          <h2>字典项：{{ selectedDictType }}</h2>
+        <p v-if="dictionary.notice" role="alert">{{ dictionary.notice }}</p>
+        <template v-if="dictionary.typeCode">
+          <h2>字典项：{{ dictionary.typeCode }}</h2>
           <template v-if="detailError(dictItemKey)">
             <p role="alert">{{ detailError(dictItemKey) }}</p>
             <RendererButton label="重试明细" :disabled="busy || !!dialog || !!ruleDialog || !!deletion" @click="retryDetail(dictItemKey)" />
           </template>
-          <RendererTable v-else :data-view-key="dictItemKey" :children="dictItemColumns" :show-data-view-meta="false" />
+          <template v-else-if="dictionary.showItems">
+            <p v-if="dictionary.path" role="status">所选项路径　{{ dictionary.path.join(' → ') }}</p>
+            <p v-else-if="!dictionary.notice && rows(dictItemKey).length">选择字典项查看父项路径</p>
+            <RendererTable :data-view-key="dictItemKey" :children="dictItemColumns" :highlight-current-row="true" :show-data-view-meta="false" />
+          </template>
         </template>
       </RendererTabPane>
       <RendererTabPane label="业务分类" name="category" :index="5" :lazy="true">
@@ -92,6 +97,7 @@ import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import {onBeforeRouteLeave, onBeforeRouteUpdate, useRouter} from 'vue-router'
 import {useSystemPageDirtySource} from '@spark-appworks/spark-app'
 import {RequestState, buildDataViewKey, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
+import {readDimensionDictionary} from '@spark-appworks/spark-reference-data'
 import * as SparkComponent from '@spark-appworks/spark-component'
 import type {RToolbarProps} from '@spark-appworks/spark-component'
 
@@ -178,7 +184,10 @@ function selectedLabel(viewKey: string, field: string, fallback?: string): strin
 }
 const selectedBinding = computed(() => selectedLabel(bindingKey(), 'binding_code', 'id'))
 const selectedEvent = computed(() => selectedLabel(templateKey, 'event_code'))
-const selectedDictType = computed(() => selectedLabel(dictTypeKey, 'dict_type_code'))
+const dictionary = computed(() => {
+  void revision.value
+  return readDimensionDictionary(view(dictTypeKey), view(dictItemKey))
+})
 function detailError(viewKey: string): string {
   void revision.value
   const target = view(viewKey)
@@ -219,7 +228,8 @@ const definitionColumns: SparkNode[] = [col('category_code', '维度分类'), co
   col('value_type', '值类型', 90), col('cardinality', '基数', 80), col('null_policy', '空值策略', 90), col('version_no', '版本', 70), status,
   col('description', '说明', 200)]
 const dictTypeColumns: SparkNode[] = [col('dict_type_code', '字典类型编码', 180), col('dict_type_name', '字典类型名称', 180), status]
-const dictItemColumns: SparkNode[] = [col('item_code', '编码', 160), col('item_name', '名称', 160), col('item_value', '值', 160), status]
+const dictItemColumns: SparkNode[] = [col('item_code', '编码', 160), col('item_name', '名称', 160), col('item_value', '值', 160),
+  col('parent_code', '父项编码', 160), status]
 const categoryColumns: SparkNode[] = [col('biz_category_code', '分类编码', 160), col('biz_category_name', '分类名称', 160), col('sort_no', '排序', 70),
   status, col('description', '说明', 200)]
 

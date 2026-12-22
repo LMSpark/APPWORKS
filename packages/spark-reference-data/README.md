@@ -14,6 +14,10 @@
 
 [verifyDimensionReferences](src/dimension-reference.ts) 由[来源绑定编辑器](../../src/platform-adapters/resources/structured-config/dimension-source/binding-editor.ts)调用。选用目标或启用绑定时，先固定原候选结果，等模型及台账检查完成，再以原正式键在同表的独立视图核对编码、状态、版本和有效期。期间变化时保留草稿，使用“刷新目标维度”重读候选，核对后显式保存。相同编码不能替换原键。原提交待核时只查原次。
 
+[readDimensionDictionary](src/dimension-dictionary.ts) 供[维度中心](../../src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-design-page.vue)的“已有映射（只读）”使用。传入同一 DataSet 的类型目录和 byType 明细视图。选择类型后检查各分支，选中明细显示从上到下的原始编码。类型切换、查询或当前行变化后重新计算。父码只在当前类型内精确匹配。显式空串或 null 表示未填写，缺字段、遮蔽、含首尾空白或非文本值不作顶层处理。
+
+遇到循环，优先说明所选项的问题。其他分支有循环时，仍可查看能完整定位的路径。当前可读结果中无法定位父项，只能说明本次未能配对。函数不发请求，不改变选择，不生成可写的维度关系。
+
 [dimensionDirectoryCodeRule](src/dimension-directory.ts) 接收本次目录的 DataTable 和宿主的状态解析函数。由[维度场景](../../src/platform-adapters/resources/structured-config/dimension-source/model-rules.ts)传入 formalBit，挂到维度定义和业务分类。新增、改码只查本次涉及的编码和可读的同码写法，停用记录也算占用。改码仅排除原键和原编码都吻合的本行。分类不使用定义版本。
 
 定义新增、改版、改期或启用时，按规则与来源引用的读入口径校验安全正整数版本及有效期。只改版本、期间或状态时按原键查询，不重做全目录查重。改码时复用本次编码查询。两条路径均核原版本、期间、状态。可单独停用或修正原值未变的历史错误。仅改名称不触发此规则。未读全、额外筛选、查询身份变化或目标无法确认时拒绝派发。确认未发可在原窗修正，结果未知只核原回执。版本递增和写入时的并发裁决由服务确定。

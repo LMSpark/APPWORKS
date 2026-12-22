@@ -1088,3 +1088,114 @@ describe('维度工作区查询与主从身份', () => {
     expect(f.http.reads.map(item => item.table)).not.toContain('Bil_Dimension_Source_Mapping')
   })
 })
+
+describe('已有映射的只读父链', () => {
+  const type = 'Bil_Dimension_Dict_Type', item = 'Bil_Dimension_Dict_Item'
+  async function loaded(realRender = false) {
+    const f = await open({tab: '已有映射', realRender, preload: false, prepare: ({http}) => {
+      http.records[type] = [{rowid: 'T1', dict_type_code: 'area'}, {rowid: 'T2', dict_type_code: 'unit'}]
+      http.records[item] = [
+        {rowid: 'I1', dict_type_code: 'area', item_code: 'city', parent_code: 'region'},
+        {rowid: 'I2', dict_type_code: 'area', item_code: 'region', parent_code: 'country'},
+        {rowid: 'I3', dict_type_code: 'area', item_code: 'country', parent_code: null},
+        {rowid: 'I4', dict_type_code: 'unit', item_code: 'city', parent_code: 'city'},
+      ]
+    }})
+    const types = f.dataSet.getView(type)!, items = f.dataSet.getView(item, 'byType')!
+    expect(types.setCurrentRowById('T1')).toBe(true)
+    await vi.waitFor(() => expect(items.rows).toHaveLength(3))
+    await flushPromises()
+    return {...f, types, items}
+  }
+
+  it('点击真实明细行读取当前父链，切类型即撤旧链，重新进入按新结果检查', async () => {
+    const f = await loaded(true)
+    expect(f.wrapper.text()).toContain('父项编码')
+    expect(f.items.currentRow).toBeNull()
+    const child = f.wrapper.findAll('.el-table__row').find(row => row.text().includes('city'))
+    if (!child) throw Error('没有字典项行')
+    await child.trigger('click')
+    await flushPromises()
+    expect(f.wrapper.text()).toContain('country → region → city')
+    expect(f.http.reads.filter(read => read.table === item)).toHaveLength(1)
+    f.types.setCurrentRowById('T2')
+    await vi.waitFor(() => expect(f.wrapper.text()).toContain('循环'))
+    expect(f.wrapper.text()).not.toContain('country →')
+    f.types.setCurrentRowById(null)
+    await flushPromises()
+    expect(f.wrapper.text()).not.toContain('循环')
+    expect(f.http.saves).toEqual([])
+    await f.router.push('/clean')
+    const fresh = await loaded()
+    expect(fresh.wrapper.text()).not.toContain('循环')
+    fresh.items.setCurrentRowById('I2')
+    await flushPromises()
+    expect(fresh.wrapper.text()).toContain('country → region')
+    expect(fresh.http.saves).toEqual([])
+  })
+
+  it('切换后迟到的循环不能覆盖新选择，查询失败后仅重读明细', async () => {
+    const f = await loaded()
+    f.items.setCurrentRowById('I1')
+    await flushPromises()
+    expect(f.wrapper.text()).toContain('country → region → city')
+    let release = () => {}
+    const pending = new Promise<void>(resolve => {release = resolve})
+    let calls = 0
+    f.http.beforeDefinitionRead = async name => {
+      if (name !== item) return
+      if (++calls === 1) await pending
+      else if (calls === 2) throw Error('本次字典项读取失败')
+    }
+    f.types.setCurrentRowById('T2')
+    await vi.waitFor(() => expect(calls).toBe(1))
+    expect(f.wrapper.text()).not.toContain('country →')
+    f.types.setCurrentRowById('T1')
+    await vi.waitFor(() => expect(f.wrapper.text()).toContain('本次字典项读取失败'))
+    const reads = f.http.reads.length
+    await f.click('重试明细')
+    await vi.waitFor(() => expect(f.items.rows).toHaveLength(3))
+    f.items.setCurrentRowById('I1')
+    release()
+    await flushPromises()
+    expect(f.wrapper.text()).toContain('country → region → city')
+    expect(f.wrapper.text()).not.toContain('循环')
+    expect(f.http.reads.slice(reads).map(read => read.table)).toEqual([item])
+    expect(f.http.saves).toEqual([])
+  })
+
+  it('两个类型同码时不混用明细，隐藏类型时不展示旧类型和父链', async () => {
+    const f = await loaded()
+    f.http.records[type]!.push({rowid: 'T3', dict_type_code: 'area'})
+    await f.types.refresh()
+    f.types.setCurrentRowById('T1')
+    await flushPromises()
+    expect(f.wrapper.text()).toContain('字典类型编码不唯一')
+    expect(f.wrapper.text()).not.toContain('字典项：area')
+    f.http.hiddenFields[type] = ['dict_type_code']
+    await f.types.refresh()
+    f.types.setCurrentRowById('T1')
+    await flushPromises()
+    expect(f.wrapper.text()).toContain('字典类型不可读')
+    expect(f.wrapper.text()).not.toContain('字典项：area')
+    expect(f.http.saves).toEqual([])
+  })
+
+  it('隐藏或脱敏父项不能当作顶层，原查询重读恢复，另一类型同码不补缺项', async () => {
+    const f = await loaded()
+    for (const permissions of [f.http.hiddenFields, f.http.maskedFields]) {
+      permissions[item] = ['parent_code']
+      await f.items.refresh()
+      f.items.setCurrentRowById('I1')
+      await flushPromises()
+      expect(f.wrapper.text()).toContain('无法核对层级')
+      expect(f.wrapper.text()).not.toContain('country →')
+      permissions[item] = []
+    }
+    f.http.records[item] = f.http.records[item]!.filter(row => row['rowid'] !== 'I2')
+    await f.items.refresh()
+    await flushPromises()
+    expect(f.wrapper.text()).toContain('可读范围内无法定位')
+    expect(f.http.saves).toEqual([])
+  })
+})

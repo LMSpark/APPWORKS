@@ -4,7 +4,7 @@
  * 边界：资源身份用于定位。场景和许可约束仍由各领域工厂校验，实例状态仅存在于绑定后的 owner。
  * AI用途：定位场景声明与正式资源的装配入口，新增命令时在这里核对是否已有同资源工厂。
  */
-import type {LowcodeDesignApi, LowcodeDesignFileUpload} from '@/platform-adapters/api'
+import type {DataSpaceApi, LowcodeDesignApi, LowcodeDesignFileUpload} from '@/platform-adapters/api'
 import type {DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import type {HttpClientBase} from '@spark-appworks/spark-utils'
@@ -30,6 +30,8 @@ type RuntimeCommandBindingsInput = Readonly<{
  applicationId: string
  /** 已绑定当前执行域的数据运行时，供缓存模型装配。 */
  runtime: DataSpaceRuntimeApi
+ /** 仅用于在原场景按表查找现有分配登记。 */
+ modelReader: DataSpaceApi['design']
  /** 宿主 HTTP 传输，领域 owner 按原合同派发。 */
  http: HttpClientBase
  /** 在正式派发前读取当前命令的请求作用域。 */
@@ -53,7 +55,9 @@ type CommandBindings = NonNullable<LowcodeDataSpaceAssemblerInput['commandBindin
 /** 每次为当前配置建立独立注册表，重复的正式资源声明拒绝装配。 */
 export function createRuntimeCommandBindings(input: RuntimeCommandBindingsInput) {
  const cache = createCacheScenarioBindings(input)
- const excel = input.allowExcelCommands ? createExcelCatalogBindings(input) : undefined
+ const excel = input.allowExcelCommands ? createExcelCatalogBindings({...input,recovery:{
+  runtime:input.runtime,design:input.modelReader,readActor:()=>input.readOwner().actorId,
+ }}) : undefined
  const groups = [
   cache.commandBindings,
   createAgentWorkflowCreationBindings(input).commandBindings,

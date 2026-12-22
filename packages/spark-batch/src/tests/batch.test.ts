@@ -120,3 +120,22 @@ it('checks mixed archive members, separates failed execution and rule verdicts, 
   expect(tasks.checkResult({...row,status:'RUNNING',files:[entry],finished:1},original)).toContain('尚无明细 2 项')
   expect(tasks.checkResult(row)).toContain('本次未保留')
 })
+
+it('restores original PDF and ZIP membership from history and rejects mismatched snapshots before accepting a job', () => {
+  const tasks = new PdfInspectionTaskEvidence()
+  const sources = [{fileId:'P',format:'PDF'},{fileId:'Z',format:'ZIP'}]
+  const history = {requestId:'REQ',inspectJobId:'JOB',configId:'R',fileCount:3,sourceFiles:sources}
+  const file = {fileId:'E',sourceFileId:'Z',entryName:'part.pdf',rules:[{ruleId:'seal',status:'FAIL',evidence:{page:4}}]}
+  const row = {requestId:'REQ',inspectJobId:'JOB',configId:null,status:'RUNNING',files:[file],total:3,finished:1}
+  for (const change of [{inspectJobId:'OTHER'},{requestId:'wrong'},{fileCount:2},{sourceFiles:[]},{sourceFiles:[...sources,sources[0]]},
+    {sourceFiles:[{fileId:'Z',format:'RAR'}]},{sourceFiles:[sources[0]]}]) {
+    expect(() => tasks.checkResult(row,undefined,{...history,...change})).toThrow()
+  }
+  const original = {input:{requestId:'REQ',configId:'R',files:[{fileId:'Q'},{fileId:'Z'}]},hasArchive:true,archiveIds:['Z']}
+  expect(() => tasks.checkResult(row,original,history)).toThrow('原上传')
+  const result = tasks.checkResult(row,undefined,history)
+  expect(result).toContain('第 2 件 ZIP 已对应 1 项')
+  expect(result).toContain('第 4 页，原件 #2')
+  expect(result).toContain('尚无明细 2 项')
+  expect(() => tasks.checkResult(row,undefined,{...history,configId:'OTHER'})).toThrow('原核验规则')
+})

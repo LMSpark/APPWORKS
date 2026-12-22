@@ -92,8 +92,8 @@ export class PdfInspectionInitResource{
    isUnconfirmed:error=>error instanceof Unconfirmed,
   }
  }
- /** 只使用当前实例捕获的命令核对文件，不从持久定位或展示路径重建清单。 */
- fileEvidence(view:DataView,row:Readonly<DataRow>):string{
+ /** 用本次原命令及获准历史快照核对原件，不从持久定位或展示路径重建清单。 */
+ fileEvidence(view:DataView,row:Readonly<DataRow>,history?:Readonly<DataRow>):string{
   const binding=this.bindings.get(view)
   if(!binding)throw Error('原任务视图未绑定')
   binding.guard()
@@ -101,7 +101,7 @@ export class PdfInspectionInitResource{
   if(typeof requestId!=='string')throw Error('缺少原请求编号')
   const captured=binding.intents.get(requestId)
   if(captured&&!captured.mayHaveDispatched)throw Error('原请求尚未派发')
-  return binding.tasks.checkResult(row,captured?.prepared)
+  return binding.tasks.checkResult(row,captured?.prepared,history)
  }
  /** 只在DataSet已接纳原回执后结算定位；HTTP成功本身不触发清理。 */
  settleConfirmed(view:DataView,requestId:string):string{

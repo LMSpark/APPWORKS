@@ -46,6 +46,11 @@ type DataSpaceFormalTableResource = Readonly<{
   /** 定位本次读写所指向的资源，独立于视图名称。 */
   resourceId: string
 }>
+/** 按物理表发现本空间已登记的模型。 */
+type TableModelInput = Omit<DataSpaceFormalReadInput, 'metaName'> & Readonly<{
+  /** 正式表来源名，仅用于元数据发现，不用作请求的模型名。 */
+  sourceName: string
+}>
 /** 单场景模型目录或关系读取身份；调用方 guard 与请求 scope 共同拒绝迟到结果。 */
 type DataSpaceFormalScenarioReadInput = Omit<DataSpaceFormalReadInput, 'metaName'>
 /** 同一空间中明确命名的正式模型集合；空集合不查询，返回顺序按名称排序。 */
@@ -414,9 +419,18 @@ export class DataSpaceDesignApi {
    * @param metadata 活动设计必须提供当前元数据SparkData.DataSet；复用其查询视图并在读取后释放，不覆盖工作区草稿。仅装配前引导可省略。
    */
   public async readModel(input: DataSpaceFormalReadInput, metadata?: SparkData.DataSet): Promise<SparkData.FormalModelDescriptor> {
+    return this.readUniqueModel(input,'Name',metadata)
+  }
+
+  /** 按已知物理表查当前空间唯一登记，使用返回的模型键和别名。无登记或重名不能改走物理直查。 */
+  public async readTableModel(input: TableModelInput): Promise<SparkData.FormalModelDescriptor> {
+    return this.readUniqueModel({...input,metaName:input.sourceName},'MetaName')
+  }
+
+  private async readUniqueModel(input: DataSpaceFormalReadInput, field: 'Name' | 'MetaName', metadata?: SparkData.DataSet) {
     const designScenarioId = requiredText(input.designScenarioId, 'designScenarioId')
     const dataSpaceId = requiredText(input.dataSpaceId, 'dataSpaceId')
-    const metaName = requiredText(input.metaName, 'metaName')
+    const lookup = requiredText(input.metaName, field)
     const scope = this.readScope().token
     const assertCurrent = () => {
       input.assertCurrent?.()
@@ -426,21 +440,26 @@ export class DataSpaceDesignApi {
     assertCurrent()
     const model = await this.readFormalQuery({designScenarioId, metaName: MODEL_TABLE, assertCurrent, metadata}, {
       filter: SparkData.DataViewFilter.group({ logic: 'and', filters: [
-        { field: 'dataSetId', operator: 'eq', value: dataSpaceId }, { field: 'Name', operator: 'eq', value: metaName },
+        { field: 'dataSetId', operator: 'eq', value: dataSpaceId }, { field, operator: 'eq', value: lookup },
       ] }), page: { index: 1, size: 2 },
     }, result => {
       const models = result.rows, row = models[0]
-      if (result.total === 0 && models.length === 0) throw new DataSpaceModelNotFoundError(dataSpaceId, metaName)
+      if (result.total === 0 && models.length === 0) throw new DataSpaceModelNotFoundError(dataSpaceId, lookup)
       if (result.total !== models.length || models.length !== 1 || !row || !formalRowId(row)
         || formalText(row, ['dataSetId', 'DataSetId', 'datasetid']) !== dataSpaceId
-        || formalText(row, ['Name', 'name']) !== metaName || !formalText(row, ['MetaName', 'metaName', 'metaname'])) {
-        throw new LowcodeApiError(0, `正式数据空间模型必须唯一且属于当前数据空间: ${metaName}`)
+        || (field === 'Name' ? formalText(row, ['Name', 'name']) : formalText(row, ['MetaName','metaName','metaname'])) !== lookup
+        || !formalText(row, ['MetaName', 'metaName', 'metaname'])) {
+        throw new LowcodeApiError(0, `正式数据空间模型必须唯一且属于当前数据空间: ${lookup}`)
       }
-      if (Object.keys(row).some(field => result.readFieldAccess(row, field) !== 'visible')) {
+      if (Object.keys(row).some(column => result.readFieldAccess(row, column) !== 'visible')) {
         throw new LowcodeApiError(0, `${MODEL_TABLE} 正式定义存在不可读取或脱敏字段`)
       }
       return row
     })
+    if (field === 'MetaName' && parseNativeDataSpaceResourceType(formalText(model,['Type','type'])) !== 'database-table') {
+      throw new LowcodeApiError(0, '当前登记并非数据库表')
+    }
+    const metaName = requiredText(formalText(model,['Name','name']), '正式模型 Name')
     const modelId = formalRowId(model)
     return this.readFormalModelDetails({
       input: {designScenarioId, dataSpaceId, metaName, assertCurrent, metadata},

@@ -19,6 +19,8 @@ export type PreparedBusinessCodeAssignment=Readonly<{
  ruleId:string
  /** 核原新增事实、业务行身份、绑定及编码写权限；不得用新目标替换原捕获。 */
  assertCurrent():void
+ /** 由原宿主按当次已派发目标查询分配记录；不允许再次调用分配接口。 */
+ verifyAllocation?:()=>Promise<string>
 }>
 /** 已保存业务行申请正式编码所需的执行依赖与目标输入。 */
 export type BusinessCodeAssignmentResourceInput=Readonly<{
@@ -61,7 +63,8 @@ export class BusinessCodeAssignmentResource{
     if(row['rowId']!==rowId||row['ruleId']!==ruleId||scenarioId!==ds.scenarioId||this.#intents.has(id))throw Error('领码输入与原业务目标不符')
     const target=JSON.stringify([scenarioId,rowId,ruleId]),previous=this.#targets.get(target)
     if(previous&&(previous.dispatched||!previous.view.destroyed&&(previous.view.dirtyTracking.isPendingCreate(previous.id)||previous.view.hasUnconfirmedSave)))throw Error('原目标已有领码意图，不能另建或重复分配')
-    const assert=prepared.assertCurrent.bind(prepared),intent:Intent={view,id,target,prepared:Object.freeze({scenarioId,rowId,ruleId,assertCurrent:assert}),dispatched:false}
+    const assert=prepared.assertCurrent.bind(prepared),intent:Intent={view,id,target,prepared:Object.freeze({scenarioId,rowId,ruleId,assertCurrent:assert,
+     ...(prepared.verifyAllocation ? {verifyAllocation:prepared.verifyAllocation.bind(prepared)} : {})}),dispatched:false}
     this.#targets.set(target,intent);this.#intents.set(id,intent)
    },
    submit:async row=>{
@@ -93,7 +96,17 @@ export class BusinessCodeAssignmentResource{
      intent.dispatched=true
      throw new CodeAssignmentUnconfirmed(`领码结果未确认，不能重复分配：${error instanceof Error?error.message:String(error)}`)}
    },
-   verify:row=>{intentFor(row);return Promise.reject(new CodeAssignmentUnconfirmed('服务尚无已确认的原领码查询合同，保留原意图，禁止以再次领码核验'))},
+   verify:async row=>{
+    const intent=intentFor(row)
+    if(!intent.dispatched||!intent.prepared.verifyAllocation)throw new CodeAssignmentUnconfirmed('当前场景未绑定原领码查询合同，禁止重领')
+    try{
+     const code=text(await intent.prepared.verifyAllocation(),'原分配编码')
+     if(intentFor(row)!==intent)throw Error('原领码意图已变化')
+     return{commandId:intent.id,rowId:intent.prepared.rowId,ruleId:intent.prepared.ruleId,code}
+    }catch(error){
+     throw new CodeAssignmentUnconfirmed(`原领码未能核实，禁止重复分配：${error instanceof Error?error.message:String(error)}`)
+    }
+   },
    isUnconfirmed:error=>error instanceof CodeAssignmentUnconfirmed,
   }
  }

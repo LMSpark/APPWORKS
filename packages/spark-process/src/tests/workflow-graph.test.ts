@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {reconcileWorkflowReceipts, assertWorkflowConnection, workflowExecutionOrder, workflowInputAncestors} from '../index'
+import {readWorkflowInstance, reconcileWorkflowReceipts, assertWorkflowConnection, workflowExecutionOrder, workflowInputAncestors} from '../index'
 
 describe('technical workflow connections', () => {
   const graph = [
@@ -48,4 +48,19 @@ it('locates gaps in the original graph independently of failure, response order 
   expect(reconcileWorkflowReceipts({mode:'node',graph,steps:steps.slice(1)})).toMatchObject({
     completeness:'complete',outcome:'success',missing:[],disconnected:[],
   })
+})
+
+it('reports visible execution states without turning missing, repeated or foreign steps into a successful run', () => {
+  const run={rowid:'I',workflow_id:'D',status:'SUCCESS'}
+  const node={rowid:'S',workflow_instance_id:'I',node_id:'N',status:'SUCCESS'}
+  const target={instanceId:'I',definitionId:'D'}
+  expect(readWorkflowInstance(run,[node],target)).toContain('节点 N 成功')
+  expect(readWorkflowInstance({...run,status:'FAILED'},[{...node,status:'FAILED'}],target)).toContain('节点 N 失败')
+  expect(readWorkflowInstance({...run,status:'RUNNING'},[],target)).toContain('执行中')
+  expect(readWorkflowInstance(run,[],target)).toContain('未查到可见节点')
+  for (const step of [{...node,workflow_instance_id:'other'},{...node,status:'missing'},{...node,node_id:''}]) {
+    expect(()=>readWorkflowInstance(run,[step],target)).toThrow()
+  }
+  expect(()=>readWorkflowInstance(run,[node,node],target)).toThrow()
+  expect(()=>readWorkflowInstance({...run,workflow_id:'X'},[node],target)).toThrow()
 })

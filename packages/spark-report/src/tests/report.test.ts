@@ -1,6 +1,6 @@
 import {expect,it,vi} from 'vitest'
 import {DataSet, DataViewLocalQuery} from '@spark-appworks/spark-data'
-import {readReportOutputSource,readReportVersionLink,readReportVersionSet,assertReportVersionScope,captureReportDeletionReadback,commitReportChangesAndRead,isReportVersionActive} from '../index'
+import {describeReportScope,readReportOutputSource,readReportVersionLink,readReportVersionSet,assertReportVersionScope,captureReportDeletionReadback,commitReportChangesAndRead,isReportVersionActive} from '../index'
 
 it('refuses readback in another report instance before submitting the original',async()=>{
   const open=()=>DataSet.fromJson({scenarioId:'R',tables:{Report:{columns:[{name:'key',type:'string',isPrimaryKey:true}],views:{default:{autoLoad:false}}}}})
@@ -121,4 +121,21 @@ it('refuses an application directory from another report session before querying
     await view.refresh()
     await expect(readReportOutputSource({info:view,head:view.rows[0]!,versions:view,models:view,apps,check:()=>undefined})).rejects.toThrow('所属应用')
   } finally {first.destroy();second.destroy()}
+})
+
+const main = {id:'A',name:'Order',sourceType:'表',sourceName:'orders',businessMain:true,primaryKey:'orderId'}
+const line = {...main,id:'B',name:'Line',businessMain:false}
+const edge = {parentModelId:'A',childModelId:'B'}
+it('describes the selected business key and reachable detail models independently of catalog rows',()=>{
+  const other = {...line,id:'C',name:'Other'}
+  expect(describeReportScope([main,line,other,{...main,id:'D',name:'List',sourceType:'数组'}],[edge]))
+    .toEqual({model:'Order',key:'orderId',details:['Line']})
+})
+it('rejects ambiguous roots, missing keys and incomplete or cyclic descendants',()=>{
+  expect(()=>describeReportScope([main,{...line,businessMain:true}],[])).toThrow('唯一')
+  expect(()=>describeReportScope([{...main,primaryKey:''}],[])).toThrow('主键')
+  expect(()=>describeReportScope([{...main,sourceType:'字典'}],[])).toThrow('数据库表')
+  expect(()=>describeReportScope([main],[edge])).toThrow('明细')
+  expect(()=>describeReportScope([main,line],[edge,{parentModelId:'B',childModelId:'A'}])).toThrow('明细')
+  expect(()=>describeReportScope([main,line],[edge,edge])).toThrow('明细')
 })

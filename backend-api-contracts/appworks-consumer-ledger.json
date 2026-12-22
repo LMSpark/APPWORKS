@@ -8,7 +8,7 @@
     "Presence in this ledger proves a static consumer reference, not successful runtime behavior."
   ],
   "consumerCount": 244,
-  "directUnmatchedCount": 114,
+  "directUnmatchedCount": 95,
   "consumers": [
     {
       "expression": "/api/ai-agent/create",
@@ -1081,7 +1081,7 @@
     {
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "src/platform-adapters/api/platform/data-space/design/data-space-design-api.test.ts",
-      "sourceLine": 1014,
+      "sourceLine": 1028,
       "scope": "app-composition"
     },
     {

@@ -32,7 +32,7 @@
 
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |
-| [03-04-05-02-01](#03-04-05-02-01) 解析生效绑定 | 运行装配校验执行方，应用界面设置另读。[assembler.ts 376](../../src/platform-adapters/data-space/assembler.ts#L376)、[project-settings.ts 62](../../src/services/project/project-settings.ts#L62) | 核定合同 | 界面设置未说明两企业同一应用各资源的权威绑定 | 取得逐企业、应用及资源的生效查询，核同键异源和来源切换 |
+| [03-04-05-02-01](#03-04-05-02-01) 解析生效绑定 | 正式模型与 DataTable 已装配到 GetData，旧记录所写 GetTableData 不适用。新查询按当前空间重查已登记物理表、模型和字段。[assembler.ts 376](../../src/platform-adapters/data-space/assembler.ts#L376)、[project-settings.ts 62](../../src/services/project/project-settings.ts#L62)、[data-space-design-api.ts 426](../../src/platform-adapters/api/platform/data-space/design/data-space-design-api.ts#L426)、[registered-table.ts 44](../../src/platform-adapters/data-space/registered-table.ts#L44) | 核定合同 | 数据方核同一应用在不同企业下返回的资源宿主、可读范围和版本。应用设计归属、当前请求头均不能替代生效绑定。 | 取得逐企业、应用及资源的生效查询，核同键异源和来源切换 |
 | [03-04-05-02-02](#03-04-05-02-02) 装配模型合同 | 表接收 CRUD 配置，宿主为场景装配执行方。[data-table.ts 647](../../packages/spark-data/src/data-table.ts#L647)、[assembler.ts 376](../../src/platform-adapters/data-space/assembler.ts#L376) | 验证复用 | 须核同表多视图是否共用模型合同又隔离编辑 | 禁用可选来源目录，用已有正式绑定分别打开两个命名视图 |
 | [03-04-05-02-03](#03-04-05-02-03) 查询和级联 | 有级联监听，刷新后可自动建立当前行。[cascade-delegate.ts 98](../../packages/spark-data/src/strategies/cascade/cascade-delegate.ts#L98)、[data-view.ts 750](../../packages/spark-data/src/data-view/data-view.ts#L750)、[selection-delegate.ts 110](../../packages/spark-data/src/strategies/selection/selection-delegate.ts#L110) | 解除限制 | 自动当前行不能作为用户已选择业务目标的依据 | 分开验证显式选择、迟到查询和跨页汇总，无选择时禁止误派发 |
 | [03-04-05-02-04](#03-04-05-02-04) 编辑与条件提交 | 有视图保存、查询权限上下文及保存校验。[data-view.ts 2279](../../packages/spark-data/src/data-view/data-view.ts#L2279)、[query-context.ts 161](../../packages/spark-data/src/query/formal-owner/query/query-context.ts#L161)、[query-save-validation-delegate.ts 154](../../packages/spark-data/src/strategies/query-save/query-save-validation-delegate.ts#L154) | 核定合同 | 普通实体缺权限载荷时的正式含义仍需服务方确认 | 按实际改动核行键与字段，分别模拟撤权、只改一列和缺载荷 |
@@ -48,6 +48,7 @@
 
 2026-12-22 [第 1283 批](../data-space-retirement-ledger.md#appworks-delivery-1283)（本地复核）。01 保留部分接通。已固定原装配源和投影工厂。外部资源须按企业和应用返回数据宿主、范围及版本，不能沿用创建人的宿主。
 
+2026-12-22 [第 1285 批](../data-space-retirement-ledger.md#appworks-integration-1285)（01，本地复核）。沿当前执行域按正式登记查表。通用 GetData 可用于精确回读，不从设计所有者推运行范围。
 2026-12-22 [第 1284 批](../data-space-retirement-ledger.md#appworks-connections-1284)（01，本地复核，合并回归通过）。复核表级执行及装配，跨企业的生效宿主、范围与版本仍须按资源查询。
 
 ## 验收标准

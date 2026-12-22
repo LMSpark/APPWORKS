@@ -87,7 +87,8 @@ export class ApiBackend extends HttpClientBase {
         const {index, size} = body.PageParam
         rows = rows.slice((index - 1) * size, index * size)
       }
-      const fields = table.Fields.map(field => field.Name)
+      // CrudServiceImpl normalizes the physical system key before returning rows.
+      const fields = table.Fields.map(field => field.Name === 'row_id' ? 'rowid' : field.Name)
       const primaryKey = this.primaryKeys[table.Name] ?? 'rowid'
       result = {primaryKeyField: primaryKey, allowAdd: !this.denyAdd.has(table.Name), lingma_sys_key: 'table-key',
         data: {Items: rows.map(row => ({...Object.fromEntries(fields.map(field => [field, row[field]])), lingma_sys_key: 'row-key',

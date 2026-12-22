@@ -32,8 +32,8 @@
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |
 | [03-06-09-02-01](#03-06-09-02-01) 识别文件版本 | 适配器区分目标和写前快照，文档按来源读取。[file-resource-adapter.ts 56](../../packages/spark-data/src/query/file-resource-adapter.ts#L56)、[file-resource-adapter.ts 114](../../packages/spark-data/src/query/file-resource-adapter.ts#L114)、[document-resource.ts 81](../../src/platform-adapters/resources/semi-structured/json-data/document-resource.ts#L81) | 验证复用 | 同名文件、内容版本与业务引用需独立核对 | 按来源及原版打开两份同名文件，失效引用不得替换 |
-| [03-06-09-02-02](#03-06-09-02-02) 上传与登记 | 二进制上传和字节核验已有消费者，需求附件入口仍拒绝。[lowcode-design-file-upload.ts 125](../../src/platform-adapters/api/design/lowcode-design-file-upload.ts#L125)、[file-data-resource.ts 132](../../src/platform-adapters/resources/semi-structured/file-data/file-data-resource.ts#L132)、[project-planning-attachments.ts 40](../../src/services/project-planning/project-planning-attachments.ts#L40) | 解除限制 | 其他文件的成功不能替代需求附件的登记和补偿 | 文件方确认写前镜像、登记凭据和恢复流程后，工作台验原件与项目的双向引用 |
-| [03-06-09-02-03](#03-06-09-02-03) 关联与解除 | 写入带基线且有原次核验入口。[file-resource-adapter.ts 586](../../packages/spark-data/src/query/file-resource-adapter.ts#L586)、[file-resource-adapter.ts 793](../../packages/spark-data/src/query/file-resource-adapter.ts#L793) | 核定合同 | 文件已写、对象关联失败及解除后原件保留须分别定义 | 由文件方和业务方各查原键，已确认上传只补办明确未完成的关联 |
+| [03-06-09-02-02](#03-06-09-02-02) 上传与登记 | 通用上传可核字节，/api/ai/v1/files 有资产登记及按键查询。需求工作台上传和绑定均未接通，资产处理版本与需求修订分属两处。[lowcode-design-file-upload.ts 125](../../src/platform-adapters/api/design/lowcode-design-file-upload.ts#L125)、[file-data-resource.ts 132](../../src/platform-adapters/resources/semi-structured/file-data/file-data-resource.ts#L132)、[project-planning-attachments.ts 40](../../src/services/project-planning/project-planning-attachments.ts#L40)、[dev-state-ai-workflows.ts 617](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L617) | 解除限制 | 文件和需求方给出同一文件从上传操作到登记、修订的正式对应。按两端原键重开核内容与许可，复用固定人工决定的验收。 | 文件方确认写前镜像、登记凭据和恢复流程后，工作台验原件与项目的双向引用 |
+| [03-06-09-02-03](#03-06-09-02-03) 关联与解除 | releaseUnpublished 只清理本地占用，RemoveFile 操作原文件。已有关联可核模板原件。[file-resource-adapter.ts 586](../../packages/spark-data/src/query/file-resource-adapter.ts#L586)、[file-resource-adapter.ts 793](../../packages/spark-data/src/query/file-resource-adapter.ts#L793) | 核定合同 | 文件方以同版双引用核解除一条后另一条仍能读，再核最后一条的保留策略。不能把删除文件当成解除一个关联。 | 由文件方和业务方各查原键，已确认上传只补办明确未完成的关联 |
 | [03-06-09-02-04](#03-06-09-02-04) 只读消费 | 正式目标有只读快照和文本读取入口。[file-resource-adapter.ts 375](../../packages/spark-data/src/query/file-resource-adapter.ts#L375)、[document-resource.ts 81](../../src/platform-adapters/resources/semi-structured/json-data/document-resource.ts#L81) | 验证复用 | 只读重开须证实没有新增引用、上传或隐式覆盖 | 核同一原版连续打开两次，再撤权重开，检查访问结果与写入次数 |
 
 2026-12-20 [第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)（03-06-09-02-02）。独立建立 spark-files，统一单文件上传、原回执核验、快照名与版本清单。三个上传命令继续使用原 DataView，十个版本调用点直接消费包。
@@ -42,6 +42,7 @@
 
 2026-12-22 [第 1283 批](../data-space-retirement-ledger.md#appworks-delivery-1283)（本地复核）。02、03 保留部分接通。上传字节和写入引用各自复核。附件登记缺版本与原需求对应，解绑后须核其他引用和保留条件。
 
+2026-12-22 [第 1285 批](../data-space-retirement-ledger.md#appworks-integration-1285)（02、03，本地复核）。复查上传、资产登记、业务绑定及移除四段。单项解除不能以删除原件实现。
 2026-12-22 [第 1284 批](../data-space-retirement-ledger.md#appworks-connections-1284)（02、03，本地复核，合并回归通过）。复核通用传输和模板发布。原需求修订的附件登记与解除引用仍缺正式服务关系，不移除文件。
 
 ## 验收标准

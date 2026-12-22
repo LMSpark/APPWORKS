@@ -9,6 +9,7 @@ AI用途：编辑触发方式时沿原定义校验触发表及定时输入。
     <header><h1>数据工作流</h1><p>工作流目录（与 Agent Workflow 分离）。</p></header>
     <p v-if="loading" role="status">正在读取工作流目录…</p>
     <p v-if="error || selectionState.error" role="alert">{{ error || selectionState.error }}</p>
+    <p v-if="instanceSummary" role="status">{{ instanceSummary }}</p>
     <SparkComponent.RendererTable v-if="ready" :data-view-key="catalogKey" :children="fields" :toolbar="toolbar"
       :stripe="true" :highlight-current-row="true" :on-row-click="choose" :show-data-view-meta="false" />
     <WorkflowTriggerTableDialog v-if="triggerOpen && editTarget" :workflow-id="editTarget" :data-view-key="editKey" :validate-target="validateTriggerTarget" @applied="revision++" @close="triggerOpen = false" />
@@ -49,6 +50,7 @@ AI用途：编辑触发方式时沿原定义校验触发表及定时输入。
   </section>
 </template>
 <script setup lang="ts">
+import {captureWorkflowInstanceQuery} from '@/platform-adapters/resources/structured-config/workflow-definition/instance'
 import {settleWorkflowSave} from '@/platform-adapters/resources/structured-config/workflow-definition/save-receipt'
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import {useRoute,onBeforeRouteLeave,onBeforeRouteUpdate} from 'vue-router'
@@ -105,11 +107,34 @@ const statusKey=computed(()=>buildDataViewKey('workflowStatus','default',scenari
 useSystemPageDirtySource({get isDirty(){return designPending.value||definitionPending.value}})
 onBeforeRouteLeave(()=>!designPending.value&&!definitionPending.value)
 onBeforeRouteUpdate(()=>!designPending.value&&!definitionPending.value)
+const instanceSummary = ref(''), readingInstance = ref(false)
+async function inspectInstance() {
+  const catalog = view.value, own = generation
+  if (!catalog || readingInstance.value || editTarget.value || designTarget.value) return
+  instanceSummary.value = ''; error.value = ''; readingInstance.value = true
+  try {
+    const read = captureWorkflowInstanceQuery(catalog,()=>{
+      if (!active || own !== generation || view.value !== catalog || editTarget.value || designTarget.value) throw Error('请从原目录重新选择')
+    })
+    const id = await pageService.showPrompt('输入本次执行的实例 ID。仅查询本人可见的运行和节点记录。','核对运行实例')
+    if (id !== null) {
+      const result = await read(id.trim())
+      if (active && own === generation) instanceSummary.value = result
+    }
+  } catch (cause) {
+    if (active && own === generation) error.value = `未能核对运行实例。${cause instanceof Error ? cause.message : String(cause)}`
+  } finally {
+    if (own === generation) readingInstance.value = false
+  }
+}
+watch([revision,editTarget,designTarget],()=>{instanceSummary.value=''}, {flush:'sync'})
+
 const toolbar = computed<SparkComponent.RToolbarProps>(() => ({wrap: true, children: [
   {type: 'r-button', props: {label: '新增工作流', permAction: 'create', disabled: loading.value, onClick: createFlow}},
   {type: 'r-button', props: {label: '打开设计', disabled: !selected.value || loading.value, onClick: openDesign}},
   {type: 'r-button', props: {label:'编辑定义',disabled:!selected.value||loading.value||!!editTarget.value,onClick:openDefinition}},
   {type: 'r-button', props: {label: '触发表…', disabled: !selected.value || loading.value, onClick: openTrigger}},
+  {type:'r-button', props:{label:'核对运行实例',disabled:!selected.value||loading.value||readingInstance.value||!!editTarget.value||!!designTarget.value,onClick:inspectInstance}},
   {type: 'r-button', props: {label: '刷新', action: 'refresh'}},
 ]}))
 const fields = computed<SparkNode[]>(() => [
@@ -235,7 +260,7 @@ function discardDesign():void{if(designPage.value?.busy||designPage.value?.uncon
 watch([scenarioId, projectId], async ([id, project]) => {
   const own = ++generation
   cancelCronRequest()
-  ready.value = false; loading.value = true; error.value = ''
+  ready.value = false; loading.value = true; error.value = ''; instanceSummary.value = ''; readingInstance.value = false
   designTarget.value=''; editTarget.value=''; editReady.value=false; editBusy.value=false
   pendingCatalogRead.value=undefined; triggerOpen.value=false; conditionEditing.value=false
   unsubscribe?.(); view.value = undefined; session.dispose()

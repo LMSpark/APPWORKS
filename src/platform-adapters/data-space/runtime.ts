@@ -212,7 +212,7 @@ export async function assembleLowcodeRuntimeScenario(input: AssembleLowcodeRunti
  assertCurrent()
  const {dataSpace, readScope} = executionScopeOf(projectId)
  const commands = createRuntimeCommandBindings({
-  config, applicationId: projectId, runtime: dataSpace.runtime, http: lowcodeHttp, readScope,
+  config, applicationId: projectId, runtime: dataSpace.runtime, modelReader: dataSpace.design, http: lowcodeHttp, readScope,
   api: lowcodeApi.design, fileUpload: lowcodeDesignFileUpload, assertCurrent,
   allowExcelCommands: projectId !== APPLICATION_CATALOG_PROJECT_ID,
   readStorage: () => window.localStorage,

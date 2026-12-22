@@ -10,6 +10,7 @@ import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {isRecord,type HttpClientBase} from '@spark-appworks/spark-utils'
 import type {LowcodeDataSpaceAssemblerInput} from '../../../../data-space/assembler'
 
+import {readOriginalAllocation,type AllocationReader} from '../../../structured-config/data-code/allocation-readback'
 import {bindExcelTemplate,bindTemplateVerification} from './template'
 
 const scene='36B01771C627B9BF5CD493DC75B996A1',model='Base_Import_solution',commandTable='BusinessCodeAssignment',rule='A3A38857F7584319844A826EF9AAA881'
@@ -30,6 +31,8 @@ type Input=Readonly<{
   readScope:ConstructorParameters<typeof BusinessCodeAssignmentResource>[0]['readScope'];
   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent:()=>void
+  /** 可读取原分配表时，按本次业务行和规则恢复已领未写的号码。 */
+  recovery?:AllocationReader
 }>
 const states=new WeakMap<DataSet,State>()
 function stateFor(ds:DataSet):State{const state=states.get(ds);if(!state)throw Error('Excel新增命令尚未正式绑定');state.scope();return state}
@@ -97,7 +100,11 @@ export function createExcelCatalogBindings(input:Input):Pick<LowcodeDataSpaceAss
    const intent=state.intent
    if(!state.permit||intent?.phase !== 'created'||intent.commandId!==undefined||row['rowId']!==intent.id||row['ruleId']!==rule||!intent.allocationGuard)throw Error('领码缺少本次原Added确认及原目标许可')
    intent.allocationGuard();state.permit=false
-   return{scenarioId:scene,rowId:intent.id,ruleId:rule,assertCurrent:()=>{original(state,intent);intent.allocationGuard?.()}}
+   const allocation={scenarioId:scene,rowId:intent.id,ruleId:rule,assertCurrent:()=>{original(state,intent);intent.allocationGuard?.()}}
+   const reader=input.recovery
+   if(!reader)return allocation
+   const actorId=reader.readActor()
+   return{...allocation,verifyAllocation:()=>readOriginalAllocation(reader,input.http,{...allocation,actorId})}
   }}).binding(command)
  }}}
 }

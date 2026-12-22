@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest'
 import {DataViewFilterLocal} from '@spark-appworks/spark-data'
-import {CodeSequenceRange, prepareInitializationRecords, readInitializationCombinations, takeCodeSegmentNumber} from '../index'
+import {matchCodeAllocation,CodeSequenceRange, prepareInitializationRecords, readInitializationCombinations, takeCodeSegmentNumber} from '../index'
 
 it('never proposes an initialization predecessor outside the configured interval',()=>{
   expect(()=>new CodeSequenceRange('100-200',3).previous('101')).toThrow(/前驱/)
@@ -73,4 +73,13 @@ it('rejects ambiguous, malformed or out-of-rule combinations before returning an
   expect(() => readInitializationCombinations(rule, [{...combination,'2':false}])).toThrow(/字段无效/)
   expect(() => readInitializationCombinations(rule, [{...combination,max:'99'}])).toThrow(/区间/)
   expect(() => readInitializationCombinations({...rule,loopColumns:['2','2']}, [])).toThrow(/循环/)
+})
+
+it('accepts only one exact allocation for the original actor, object and rule', () => {
+  const target = {actorId:'U',rowId:'B',ruleId:'R'}
+  const row = {rowid:'REL',Creator:'U',CodeDesignId:'R',BusRowid:'B',UesCode:'A-123'}
+  expect(matchCodeAllocation([row],target)).toBe('A-123')
+  for (const invalid of [[],[row,row],...[{Creator:'X'},{rowid:''},{BusRowid:'C'},{CodeDesignId:'X'},{UesCode:' '},{UesCode:42}].map(change => [{...row,...change}])]) {
+    expect(() => matchCodeAllocation(invalid,target)).toThrow()
+  }
 })

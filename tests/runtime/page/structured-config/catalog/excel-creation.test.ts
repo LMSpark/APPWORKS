@@ -6,6 +6,7 @@ import type {HttpResponse,RequestConfig} from '@spark-appworks/spark-utils'
 import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
 import {createExcelCatalogBindings,startExcelSchemeCreation,saveExcelSchemeCreation,cancelExcelSchemeCreation,readExcelSchemeCreation,endExcelSchemeCreation} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/creation'
 import {ApiBackend} from '../../api-provider/api-provider.fixture'
+import {buildFormalModels} from './structured-config-catalog.fixture'
 import {EXCEL,topicModels,topicTexts} from './formal-topic.fixture'
 
 class Service extends ApiBackend{
@@ -19,15 +20,25 @@ class Service extends ApiBackend{
 }
 const sets:DataSet[]=[]
 afterEach(()=>sets.splice(0).forEach(ds=>ds.destroy()))
-async function fixture(existing?:Service){
+async function fixture(existing?:Service, recovery=false){
  const http=existing??new Service(),scope={token:'scope',headers:{'X-AppId':'APP','tenant-id':'tenant'}},config=new ScenarioViewConfig(EXCEL,topicTexts[EXCEL]!)
  if(!existing)http.records={Base_Import_solution:[{rowid:'OLD',solutionName:'原方案',coding:''}],Base_DataSet:[{rowid:'SPACE',Name:'目标空间'}],Base_UserInfo:[]}
- const runtime=new DataSpaceRuntimeApi({http,readScope:()=>scope}),bindings=createExcelCatalogBindings({config,http,readScope:()=>scope,assertCurrent:()=>undefined})
+ const runtime=new DataSpaceRuntimeApi({http,readScope:()=>scope})
+ const actor={id:'U'}
+ const design={
+  readSpaceDefinition:async()=>({dataSpaceId:EXCEL,name:'Excel'}),
+  readTableModel:async()=>{
+    const record=buildFormalModels({CodeLog:['rowid','CodeDesignId','BusRowid','Creator','UesCode']})[0]!
+    return {...record,sourceName:'Base_CodeAndBusInfo',fields:record.fields.map(field=>field.primaryKey?{...field,name:'row_id'}:field)}
+  },
+ }
+ const bindings=createExcelCatalogBindings({config,http,readScope:()=>scope,assertCurrent:()=>undefined,
+  ...(recovery ? {recovery:{runtime,design,readActor:()=>actor.id}} : {})})
  const {dataSet:ds}=new LowcodeDataSpaceAssembler(runtime,http).assemble({config,space:{dataSpaceId:EXCEL,name:'Excel'},models:topicModels(EXCEL),relations:[],...bindings});sets.push(ds)
  const list=ds.getView('Base_Import_solution')!,target=ds.getView('Base_Import_solution','editorTarget')!,command=ds.getView('BusinessCodeAssignment')!
  await list.refresh();await ds.getView('Base_DataSet')!.refresh()
  const start=async()=>{const id=await startExcelSchemeCreation(ds);list.updateEditingValue(id,'solutionName','新方案');list.updateEditingValue(id,'dataSetId','SPACE');return id}
- return{ds,http,list,target,command,start,scope}
+ return{ds,http,list,target,command,start,scope,actor}
 }
 describe('Excel scheme creation through declared native views',()=>{
  it('cancels the native Added input without any allocation or backend write',async()=>{
@@ -83,6 +94,35 @@ describe('Excel scheme creation through declared native views',()=>{
    expect(f.http.allocations).toHaveLength(0)
   }
  })
+ it.each(['exact','absent','masked','changed-actor','other-creator','duplicates'])('reads only the original allocation in a new query without another GetCodeString (%s)',async mode=>{
+  const f=await fixture(undefined,true),id=await f.start()
+  f.http.allocationBody={Code:200,Result:null}
+  await expect(saveExcelSchemeCreation(f.ds)).rejects.toThrow()
+  const row={rowid:'LOG',CodeDesignId:'A3A38857F7584319844A826EF9AAA881',BusRowid:id,Creator:mode==='other-creator'?'V':'U',UesCode:'EXCEL-005'}
+  f.http.records['CodeLog']=[{...row,rowid:'OTHER',BusRowid:'OLD'},{...row,rowid:'MISC',CodeDesignId:'OTHER'}]
+  if(mode!=='absent')f.http.records['CodeLog'].push(row)
+  if(mode==='duplicates')f.http.records['CodeLog'].push({...row,rowid:'DUP'})
+  if(mode==='masked')f.http.maskedFields['CodeLog']=['UesCode']
+  if(mode==='changed-actor')f.http.beforeDefinitionRead=async table=>{if(table==='CodeLog')f.actor.id='V'}
+  if(mode==='exact'){
+   await saveExcelSchemeCreation(f.ds)
+   expect(f.http.saves).toHaveLength(1)
+   expect(readExcelSchemeCreation(f.ds)?.phase).toBe('writeback')
+   await saveExcelSchemeCreation(f.ds)
+   expect(f.target.rows[0]?.['coding']).toBe('EXCEL-005')
+   expect(readExcelSchemeCreation(f.ds)?.phase).toBe('complete')
+  }else{
+   await expect(saveExcelSchemeCreation(f.ds)).rejects.toThrow()
+   expect(f.command.hasUnconfirmedSave).toBe(true)
+   expect(f.http.saves).toHaveLength(1)
+  }
+  expect(f.http.reads.find(item=>item.table==='CodeLog')?.data).toMatchObject({
+    Table:[{Fields:expect.arrayContaining([expect.objectContaining({Name:'row_id',IsOutput:true})])}],
+  })
+  expect(f.http.reads.filter(item=>item.table==='CodeLog')).toHaveLength(1)
+  expect(f.http.allocations).toHaveLength(1)
+ })
+
  it('keeps malformed allocation unknown and forbids cancel or a second allocation',async()=>{
   const f=await fixture();await f.start();f.http.allocationBody={Code:500,Message:'failed'};await expect(saveExcelSchemeCreation(f.ds)).rejects.toThrow()
   const save=vi.spyOn(f.ds,'saveChanges'),verify=vi.spyOn(f.ds,'verifySaveJournalAndRead'),batchId=f.ds.saveJournal.batchId

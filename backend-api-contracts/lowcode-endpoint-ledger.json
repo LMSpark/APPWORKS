@@ -7,7 +7,7 @@
     "ANY means RequestMapping did not declare a single HTTP method.",
     "Authentication, transaction, database and response semantics require linked source or behavior fixtures."
   ],
-  "endpointCount": 611,
+  "endpointCount": 627,
   "endpoints": [
     {
       "method": "GET",
@@ -2181,6 +2181,16 @@
     },
     {
       "method": "POST",
+      "path": "/api/DataOperation/GetData",
+      "controller": "BasicFunController",
+      "handler": "GetData",
+      "sourceFile": "lowcode-mainbody/src/main/java/com/htong/controller/BasicFunController.java",
+      "sourceLine": 228,
+      "evidence": "@PostMapping(\"/GetData\")",
+      "confidence": "source-characterized"
+    },
+    {
+      "method": "POST",
       "path": "/api/DataOperation/GetSelfRefData",
       "controller": "BasicFunController",
       "handler": "GetSelfRefData",
@@ -2760,6 +2770,16 @@
       "confidence": "source-characterized"
     },
     {
+      "method": "POST",
+      "path": "/api/Ent/entUserLogin",
+      "controller": "EntLoginController",
+      "handler": "UserLoginByEnt",
+      "sourceFile": "lowcode-ent-register/src/main/java/com/htong/controller/EntLoginController.java",
+      "sourceLine": 50,
+      "evidence": "@PostMapping(\"entUserLogin\")",
+      "confidence": "source-characterized"
+    },
+    {
       "method": "GET",
       "path": "/api/Ent/GetEntInfo",
       "controller": "EntLoginController",
@@ -2777,6 +2797,16 @@
       "sourceFile": "lowcode-ent-register/src/main/java/com/htong/controller/EntLoginController.java",
       "sourceLine": 323,
       "evidence": "@PostMapping(value = \"UploadFile\", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)",
+      "confidence": "source-characterized"
+    },
+    {
+      "method": "POST",
+      "path": "/api/Ent/UserLoginWithCode",
+      "controller": "EntLoginController",
+      "handler": "UserLoginWithCode",
+      "sourceFile": "lowcode-ent-register/src/main/java/com/htong/controller/EntLoginController.java",
+      "sourceLine": 115,
+      "evidence": "@PostMapping(\"UserLoginWithCode\")",
       "confidence": "source-characterized"
     },
     {
@@ -3691,6 +3721,16 @@
     },
     {
       "method": "GET",
+      "path": "/api/FormDesign/GetNavigationMenus/{sysId}/{beginNodeId}",
+      "controller": "FormDesignController",
+      "handler": "GetNavigationMenus",
+      "sourceFile": "lowcode-mainbody/src/main/java/com/htong/controller/FormDesignController.java",
+      "sourceLine": 32,
+      "evidence": "@GetMapping(\"GetNavigationMenus/{sysId}/{beginNodeId}\")",
+      "confidence": "source-characterized"
+    },
+    {
+      "method": "GET",
       "path": "/api/FormDesign/getNavigationMenusFlat/{sysId}/{beginNodeId}",
       "controller": "FormDesignController",
       "handler": "getNavigationMenusFlat",
@@ -3791,12 +3831,32 @@
     },
     {
       "method": "POST",
+      "path": "/api/JsonData/GetJson",
+      "controller": "JsonDataController",
+      "handler": "getJson",
+      "sourceFile": "lowcode-mainbody/src/main/java/com/htong/controller/JsonDataController.java",
+      "sourceLine": 96,
+      "evidence": "@PostMapping(\"GetJson\")",
+      "confidence": "source-characterized"
+    },
+    {
+      "method": "POST",
       "path": "/api/JsonData/GetJsonData",
       "controller": "JsonDataController",
       "handler": "GetJsonData",
       "sourceFile": "lowcode-mainbody/src/main/java/com/htong/controller/JsonDataController.java",
       "sourceLine": 41,
       "evidence": "@PostMapping(\"GetJsonData\")",
+      "confidence": "source-characterized"
+    },
+    {
+      "method": "POST",
+      "path": "/api/JsonData/JsonToArray",
+      "controller": "JsonDataController",
+      "handler": "jsonToArray",
+      "sourceFile": "lowcode-mainbody/src/main/java/com/htong/controller/JsonDataController.java",
+      "sourceLine": 303,
+      "evidence": "@PostMapping(\"JsonToArray\")",
       "confidence": "source-characterized"
     },
     {
@@ -3817,6 +3877,16 @@
       "sourceFile": "lowcode-mainbody/src/main/java/com/htong/controller/LoginController.java",
       "sourceLine": 299,
       "evidence": "@GetMapping(\"ForceLogout\")",
+      "confidence": "source-characterized"
+    },
+    {
+      "method": "GET",
+      "path": "/api/LoginAuthority/GetUserInfo",
+      "controller": "LoginController",
+      "handler": "GetUserInfo",
+      "sourceFile": "lowcode-mainbody/src/main/java/com/htong/controller/LoginController.java",
+      "sourceLine": 232,
+      "evidence": "@GetMapping(\"GetUserInfo\")",
       "confidence": "source-characterized"
     },
     {
@@ -3847,6 +3917,26 @@
       "sourceFile": "lowcode-mainbody/src/main/java/com/htong/controller/LoginController.java",
       "sourceLine": 38,
       "evidence": "@PostMapping(\"register\")",
+      "confidence": "source-characterized"
+    },
+    {
+      "method": "POST",
+      "path": "/api/LoginAuthority/UserLoginByEnt",
+      "controller": "LoginController",
+      "handler": "login",
+      "sourceFile": "lowcode-mainbody/src/main/java/com/htong/controller/LoginController.java",
+      "sourceLine": 94,
+      "evidence": "@PostMapping(\"UserLoginByEnt\")",
+      "confidence": "source-characterized"
+    },
+    {
+      "method": "POST",
+      "path": "/api/LoginAuthority/UserLoginWithCode",
+      "controller": "LoginController",
+      "handler": "loginWithCode",
+      "sourceFile": "lowcode-mainbody/src/main/java/com/htong/controller/LoginController.java",
+      "sourceLine": 169,
+      "evidence": "@PostMapping(\"UserLoginWithCode\")",
       "confidence": "source-characterized"
     },
     {
@@ -4401,6 +4491,16 @@
     },
     {
       "method": "POST",
+      "path": "/api/Table/registerTable/{dbId}",
+      "controller": "TableFieldController",
+      "handler": "registerTable",
+      "sourceFile": "lowcode-mainbody/src/main/java/com/htong/controller/TableFieldController.java",
+      "sourceLine": 149,
+      "evidence": "@PostMapping(\"registerTable/{dbId}\")",
+      "confidence": "source-characterized"
+    },
+    {
+      "method": "POST",
       "path": "/api/Table/SyncData",
       "controller": "TableFieldController",
       "handler": "SyncData",
@@ -4861,12 +4961,62 @@
     },
     {
       "method": "POST",
+      "path": "/api/User/codeSceneAction",
+      "controller": "UserController",
+      "handler": "codeSceneAction",
+      "sourceFile": "lowcode-mainbody/src/main/java/com/htong/controller/UserController.java",
+      "sourceLine": 34,
+      "evidence": "@PostMapping(\"codeSceneAction\")",
+      "confidence": "source-characterized"
+    },
+    {
+      "method": "POST",
+      "path": "/api/User/codeSceneActionNotLogin",
+      "controller": "UserController",
+      "handler": "codeSceneActionNotLogin",
+      "sourceFile": "lowcode-mainbody/src/main/java/com/htong/controller/UserController.java",
+      "sourceLine": 95,
+      "evidence": "@PostMapping(\"codeSceneActionNotLogin\")",
+      "confidence": "source-characterized"
+    },
+    {
+      "method": "POST",
       "path": "/api/UserManage/GetBaseUserInfo",
       "controller": "UserManageController",
       "handler": "getBaseUserInfo",
       "sourceFile": "lowcode-mainbody/src/main/java/com/htong/controller/UserManageController.java",
       "sourceLine": 37,
       "evidence": "@PostMapping(\"GetBaseUserInfo\")",
+      "confidence": "source-characterized"
+    },
+    {
+      "method": "GET",
+      "path": "/api/View/getUnregisteredView/{dbId}",
+      "controller": "ViewController",
+      "handler": "getUnregisteredView",
+      "sourceFile": "lowcode-mainbody/src/main/java/com/htong/controller/ViewController.java",
+      "sourceLine": 37,
+      "evidence": "@GetMapping(\"/getUnregisteredView/{dbId}\")",
+      "confidence": "source-characterized"
+    },
+    {
+      "method": "POST",
+      "path": "/api/View/registerView/{dbId}",
+      "controller": "ViewController",
+      "handler": "registerView",
+      "sourceFile": "lowcode-mainbody/src/main/java/com/htong/controller/ViewController.java",
+      "sourceLine": 90,
+      "evidence": "@PostMapping(\"registerView/{dbId}\")",
+      "confidence": "source-characterized"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ViewData/GetView",
+      "controller": "ViewDataController",
+      "handler": "getView",
+      "sourceFile": "lowcode-mainbody/src/main/java/com/htong/controller/ViewDataController.java",
+      "sourceLine": 33,
+      "evidence": "@PostMapping(\"GetView\")",
       "confidence": "source-characterized"
     },
     {
@@ -4877,6 +5027,16 @@
       "sourceFile": "lowcode-mainbody/src/main/java/com/htong/controller/ViewDataController.java",
       "sourceLine": 133,
       "evidence": "@PostMapping(\"GetViewData\")",
+      "confidence": "source-characterized"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ViewData/SaveView",
+      "controller": "ViewDataController",
+      "handler": "saveView",
+      "sourceFile": "lowcode-mainbody/src/main/java/com/htong/controller/ViewDataController.java",
+      "sourceLine": 76,
+      "evidence": "@PostMapping(\"SaveView\")",
       "confidence": "source-characterized"
     },
     {

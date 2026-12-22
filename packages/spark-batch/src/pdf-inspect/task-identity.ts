@@ -44,20 +44,58 @@ export class PdfInspectionTaskEvidence {
   }
 
   /** 原任务查询已通过视图校验。先核文件再记键，错误明细不能抢占原请求的任务号。 */
-  checkResult(row: Readonly<Record<string, unknown>>, original?: OriginalBatch): string {
-    const evidence = original ? checkFiles(row, original) : '本次未保留原上传清单，仅展示服务返回的任务明细。'
+  checkResult(row: Readonly<Record<string, unknown>>, original?: OriginalBatch, history?: Readonly<Record<string, unknown>>): string {
+    const snapshot = history ? historyBatch(row,history) : undefined
+    if (snapshot && original) {
+      const ids = new Set(snapshot.input.files.map(file => file.fileId))
+      const archives = new Set(snapshot.archiveIds)
+      if (original.input.configId !== snapshot.input.configId || original.input.requestId !== snapshot.input.requestId
+        || original.hasArchive !== snapshot.hasArchive || original.input.files.length !== ids.size
+        || original.input.files.some(file => !ids.delete(file.fileId))
+        || (original.archiveIds && (original.archiveIds.length !== archives.size || original.archiveIds.some(id => !archives.delete(id))))) {
+        throw Error('历史文件与原上传清单不一致')
+      }
+    }
+    const batch = original?.archiveIds ? original : snapshot ?? original
+    const evidence = batch ? checkFiles(row, batch) : '本次未保留原上传清单，仅展示服务返回的任务明细。'
     const request = row['requestId']
     if (typeof request !== 'string') throw Error('缺少原请求编号')
     // 历史行可提供任务明细中缺省的规则键。缺省不能清除上次明确读到的身份。
-    const rule = row['configId'] ?? original?.input.configId
+    const rule = row['configId'] ?? history?.['configId'] ?? batch?.input.configId
     const previous = this.rules.get(request)
     if (rule !== undefined && (typeof rule !== 'string' || !rule.trim() || previous !== undefined && previous !== rule)) {
       throw Error('任务与原核验规则不匹配')
     }
     this.confirm(request, row['inspectJobId'])
     if (typeof rule === 'string') this.rules.set(request, rule)
-    return evidence + describeResults(row['files'])
+    return evidence + describeResults(row['files'],batch)
   }
+}
+
+/** 历史的 fileCount 是展开后的数量，sourceFiles 只含快照去重的原件。老回执不按名称猜归属。 */
+function historyBatch(row: Readonly<Record<string,unknown>>, history: Readonly<Record<string,unknown>>): OriginalBatch | undefined {
+  const requestId = history['requestId'], configId = history['configId']
+  if (typeof requestId !== 'string' || !requestId.trim() || requestId !== row['requestId'] || history['inspectJobId'] !== row['inspectJobId']
+    || typeof configId !== 'string' || !configId.trim() || (row['configId'] !== undefined && row['configId'] !== null && configId !== row['configId'])) {
+    throw Error('历史记录与原核验任务不符')
+  }
+  const count = history['fileCount'], sources = history['sourceFiles']
+  const progress = isRecord(row['progress']) ? row['progress'] : row
+  if (count !== undefined && count !== null && (typeof count !== 'number' || !Number.isSafeInteger(count) || count <= 0 || count !== progress['total'])) {
+    throw Error('历史文件总数与原任务进度不符')
+  }
+  if (sources === undefined || sources === null) return undefined
+  if (!Array.isArray(sources) || !sources.length || count === undefined || count === null) throw Error('历史原件清单不完整')
+  const ids = new Set<string>(), archiveIds: string[] = []
+  const files = sources.map(source => {
+    const fileId = isRecord(source) && source['fileId'], format = isRecord(source) && source['format']
+    if (typeof fileId !== 'string' || !fileId.trim() || fileId.trim() !== fileId || ids.has(fileId)
+      || (format !== 'PDF' && format !== 'ZIP')) throw Error('历史原件标识重复或格式无效')
+    ids.add(fileId)
+    if (format === 'ZIP') archiveIds.push(fileId)
+    return {fileId}
+  })
+  return {input:{requestId,configId,files},hasArchive:archiveIds.length > 0,archiveIds}
 }
 
 /** 普通 PDF 可以分次完成，完成态必须包含原清单中的每个文件且仅一次。 */
@@ -123,9 +161,10 @@ function checkArchives(row: Readonly<Record<string,unknown>>, original: Original
 }
 
 /** 仅按逐件正式结论汇总。缺明细不推断失败，规则定位只显示服务证据页，不显示文件内容。 */
-function describeResults(files: unknown): string {
+function describeResults(files: unknown, batch?: OriginalBatch): string {
   if (!Array.isArray(files) || !files.length) return ''
   const counts = {PASS:0, FAIL:0, REVIEW:0, ERROR:0, FAILED:0, unknown:0}
+  const ordinals = new Map(batch?.input.files.map((item,index) => [item.fileId,index + 1]))
   const positions: string[] = []
   let problems = 0
   for (const [index,file] of files.entries()) {
@@ -142,7 +181,10 @@ function describeResults(files: unknown): string {
       const evidence = rule['evidence'], id = rule['ruleId']
       const page = isRecord(evidence) ? evidence['page'] : undefined
       const at = typeof page === 'number' && Number.isSafeInteger(page) && page > 0 ? `第 ${page} 页` : '页码待核'
-      positions.push(`结果 #${index+1}，规则 ${typeof id === 'string' && id.trim() ? id : '待核'}，${at}`)
+      const source = file['sourceFileId'] ?? (batch?.hasArchive ? undefined : file['fileId'])
+      const ordinal = typeof source === 'string' ? ordinals.get(source) : undefined
+      const origin = ordinal ? `，原件 #${ordinal}` : ''
+      positions.push(`结果 #${index+1}，规则 ${typeof id === 'string' && id.trim() ? id : '待核'}，${at}${origin}`)
     }
   }
   const summary = `通过 ${counts.PASS}，不通过 ${counts.FAIL}，待复核 ${counts.REVIEW}，核验异常 ${counts.ERROR}，执行失败 ${counts.FAILED}，状态待核 ${counts.unknown}。`

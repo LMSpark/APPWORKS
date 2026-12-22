@@ -18,6 +18,7 @@ vi.mock('@/views/features/data-platform/structured-config/workflow-definition/de
 import Excel from '@/views/features/data-platform/semi-structured/excel-import/ui/excel-import-list-page.vue'
 import {LowcodeExcelImport} from '@/platform-adapters/resources/semi-structured/excel-import/resource'
 import Pdf from '@/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-list-page.vue'
+import {buildFormalModels} from './structured-config-catalog.fixture'
 import {WORKFLOW, EXCEL, PDF, topicModels, topicTexts} from './formal-topic.fixture'
 import workflowCatalog from '../../../../../config/pages/structured-config/workflow-catalog/pagedata.json'
 import {createTestPageService,withTestPageService} from '../../../../support/helpers/page-service-host'
@@ -34,9 +35,13 @@ vi.mock('@/platform-adapters/project/project-gateways', () => ({
 vi.mock('@/platform-adapters/lowcode-http', () => {
  const module = {
   lowcodeDesignFileUpload: async () => {throw new Error('unexpected upload')},
-  lowcodeApi: {application:{get:()=>null},readAuthenticatedRequestScope:()=>({token:'catalog',headers:{'tenant-id':'tenant'}}),readRequestScope: () => ({token: `scope:${state.appId}`, headers: {'X-AppId': state.appId,'tenant-id':'tenant'}}), dataSpace: {
+  lowcodeApi: {session:{get:()=>({identity:{userId:'U'},enterprise:{id:'tenant',shortName:'enterprise'}})},application:{get:()=>null},readAuthenticatedRequestScope:()=>({token:'catalog',headers:{'tenant-id':'tenant'}}),readRequestScope: () => ({token: `scope:${state.appId}`, headers: {'X-AppId': state.appId,'tenant-id':'tenant'}}), dataSpace: {
     get runtime() {return state.runtime}, design: {
       readSpaceDefinition: async ({dataSpaceId}: {dataSpaceId: string}) => ({dataSpaceId, name: 'formal topic'}),
+      readTableModel:async({sourceName}:{sourceName:string})=>{
+        const fields=sourceName==='Base_Workflow_Instance'?['rowid','workflow_id','status']:['rowid','workflow_instance_id','node_id','status']
+        return buildFormalModels({[sourceName]:fields})[0]!
+      },
       readModelBatch: async ({dataSpaceId, metaNames}: {dataSpaceId: string; metaNames: string[]}) => topicModels(dataSpaceId).filter(model => metaNames.includes(model.metaName)),
       readRelations: async () => [],
     },
@@ -405,6 +410,34 @@ describe('formal topic catalog pages', () => {
       expect(state.http.saves[0]?.table).toBe('Base_WorkflowDefinition')
     }
   })
+  it.each(['read','other-definition','hidden','changed'])('checks one run from the selected workflow through both registered models (%s)',async mode=>{
+    const run={rowid:'I1',workflow_id:mode==='other-definition'?'W2':'W1',status:'RUNNING'}
+    state.http.records['Base_Workflow_Instance']=[run,{...run,rowid:'I2'}]
+    state.http.records['Base_Workflow_NodeInstance']=[
+      {rowid:'S1',workflow_instance_id:'I1',node_id:'N1',status:'SUCCESS'},
+      {rowid:'S2',workflow_instance_id:'I2',node_id:'N2',status:'FAILED'},
+    ]
+    if(mode==='hidden')state.http.hiddenFields['Base_Workflow_NodeInstance']=['status']
+    if(mode==='changed')state.http.beforeDefinitionRead=async table=>{if(table==='Base_Workflow_NodeInstance')run.status='FAILED'}
+    const path=`/apps/${state.appId}/catalog`
+    const router=createRouter({history:createMemoryHistory(),routes:[{path,component:Workflow,meta:{blueprintScenarioId:WORKFLOW}}]})
+    await router.push(path);await router.isReady()
+    const host=defineComponent({setup(){
+      useSparkComponent({type:'instance-host'}).sparkProvide(PAGE_SERVICE,{...createTestPageService(router),showPrompt:async()=>'I1'})
+      return ()=>h(RouterView)
+    }})
+    const wrapper=mount(host,{attachTo:document.body,global:{plugins:[router,ElementPlus,Spark.createPlugin()]}});wrappers.push(wrapper)
+    await vi.waitFor(()=>expect(wrapper.text()).toContain('入库流程'))
+    await wrapper.getComponent(RendererTable).get('tbody tr').trigger('click');await flushPromises()
+    const action=wrapper.findAllComponents(RendererButton).find(button=>button.props('label')==='核对运行实例')
+    expect(action).toBeDefined()
+    action?.vm.$emit('click')
+    await vi.waitFor(()=>expect(wrapper.text()).toContain(mode==='read'?'实例 I1 执行中':'未能核对运行实例'))
+    expect(wrapper.text().includes('节点 N1 成功')).toBe(mode==='read')
+    expect(wrapper.text()).not.toContain('节点 N2')
+    expect(state.http.saves).toHaveLength(0)
+  })
+
   it.each(['adopt','decline','manual-edit','close','invalid','denied'])('settles a Cron candidate with %s against the original definition',async outcome=>{
     Object.assign(state.http.records['Base_WorkflowDefinition']![0]!,{version:'1',activeType:'time',timeExp:'0 0 8 * * ?'})
     if(outcome==='denied')state.http.readonlyFields['Base_WorkflowDefinition']=['timeExp']

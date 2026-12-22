@@ -10,3 +10,5 @@ export {type InitializationDate, resolveCodeInitializationDate} from './initiali
 export {type CodeInitializationPlan, getCodeInitializationPlan} from './initialization-plan'
 export {type CodeInitializationRecords, prepareInitializationRecords} from './initialization-records'
 export {type CodeInitializationCombination, readInitializationCombinations} from './initialization-combinations'
+
+export {matchCodeAllocation} from './allocation'

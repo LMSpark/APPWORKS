@@ -447,8 +447,8 @@ export async function recoverPdfInspectionTask(
 }
 
 /** 仅在读取原历史行和结果行后核对本实例的任务与文件身份。 */
-export function pdfInspectionFileEvidence(dataSet:DataSet, row:Readonly<Record<string,unknown>>):string{
+export function pdfInspectionFileEvidence(dataSet:DataSet, row:Readonly<Record<string,unknown>>, history:Readonly<Record<string,unknown>>):string{
   const binding=bindings.get(dataSet)
   if(!binding)throw Error('原任务命令视图未绑定')
-  return binding.resource.fileEvidence(binding.view,row)
+  return binding.resource.fileEvidence(binding.view,row,history)
 }

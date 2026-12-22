@@ -571,6 +571,20 @@ describe('DataSpaceDesignApi selected formal model reader', () => {
     expect(http.requests).toHaveLength(2)
   })
 
+  it('resolves only a single registered table in the original space and preserves its query alias', async () => {
+    const http = new DataSpaceFormalFixtureHttpClient()
+    const request = {...formalSpaceInput,sourceName:'OrderRows'}
+    http.results.push(formalResult([formalModel()]),formalResult(formalFields()),...sourceResults())
+    const api = formalApi(http).dataSpace.design
+    expect(await api.readTableModel(request)).toMatchObject({name:'Orders',sourceName:'OrderRows',id:'MODEL-1'})
+    expect(JSON.stringify(http.requests[0]?.data)).toContain('OrderRows')
+    for (const rows of [[formalModel(),formalModel()],[{...formalModel(),dataSetId:'other'}],[{...formalModel(),MetaName:'Other'}],
+      [{...formalModel(),Type:'数据库视图'}]]) {
+      http.results.push(formalResult(rows))
+      await expect(api.readTableModel(request)).rejects.toThrow()
+    }
+  })
+
   it.each(['字典', 'JSON', '文件', '数据库视图', '接口', '视图'])('uses the declared field identity instead of inventing rowid for %s', async sourceType => {
     const http = new DataSpaceFormalFixtureHttpClient()
     http.results.push(formalResult([{...formalModel(), Type: sourceType, PrimaryKeyFields: null}]),

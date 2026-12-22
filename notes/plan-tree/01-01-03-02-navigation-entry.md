@@ -33,7 +33,7 @@
 | --- | --- | --- | --- | --- |
 | [01-01-03-02-01](#01-01-03-02-01) 公共与企业入口 | 可解析应用路径，系统菜单按登记构造。[application-scope.ts 24](../../src/platform-adapters/application-access/application-scope.ts#L24)、[system-navigation.ts 37](../../src/platform-adapters/application-access/system-navigation.ts#L37) | 核定合同 | 无应用目录的本人正式入口合同未由菜单证明 | 核匿名入口、企业目录和指定租户管理入口，目录请求不伪造应用身份 |
 | [01-01-03-02-02](#01-01-03-02-02) 投影应用导航 | 读取授权并按节点键匹配蓝图记录。[blueprint-navigation-authorization.ts 85](../../src/platform-adapters/application-access/blueprint-navigation-authorization.ts#L85)、[lowcode-navigation.ts 496](../../src/platform-adapters/application-access/lowcode-navigation.ts#L496) | 验证复用 | 隐藏节点和跨应用同名入口须联验 | 保留设计节点，按当前人交集生成导航，分别核隐藏与撤权 |
-| [01-01-03-02-03](#01-01-03-02-03) 核验直达 | 有导航守卫和配置首页准备路径。[project-navigation-guard.ts 270](../../src/services/project/navigation/project-navigation-guard.ts#L270)、[page-runtime-pool.ts 347](../../packages/spark-app/src/router/page-runtime-pool.ts#L347) | 核定合同 | 菜单与收藏核当前节点。非导航弹窗和嵌入缺发起入口与正式引用的适用结果 | 服务合同包定义引用适用条件，平台适配读取正式结果，宿主注入应用壳后交页面独立装配。分验四种入口 |
+| [01-01-03-02-03](#01-01-03-02-03) 核验直达 | menus/withPermissions 与蓝图取交集，守卫和运行池已复核。GetNavigationMenus 能取目录，GetNavChildPermissions 按功能给许可。[project-navigation-guard.ts 270](../../src/services/project/navigation/project-navigation-guard.ts#L270)、[page-runtime-pool.ts 347](../../packages/spark-app/src/router/page-runtime-pool.ts#L347) | 核定合同 | 平台方核当前人能否从指定节点以指定方式打开目标。侧栏、直链、弹窗和嵌入分别在撤权前后重开，不能把有菜单当通行证。 | 服务合同包定义引用适用条件，平台适配读取正式结果，宿主注入应用壳后交页面独立装配。分验四种入口 |
 | [01-01-03-02-04](#01-01-03-02-04) 刷新与退出 | 守卫捕获认证有效性，运行池可销毁旧实例。[project-navigation-guard.ts 270](../../src/services/project/navigation/project-navigation-guard.ts#L270)、[page-runtime-pool.ts 853](../../packages/spark-app/src/router/page-runtime-pool.ts#L853) | 验证复用 | 退出、切企与旧授权迟到需要同组复测 | 切换主体后再返回旧结果，检查旧菜单、路由和实例均未重现 |
 
 2026-12-21 [第 1253 批](../data-space-retirement-ledger.md#appworks-system-page-switch-1253)（01-01-03-02-04，本地已验）。[系统页解析器](../../packages/spark-app/src/router/system-page-identity/system-page-identity-resolver.ts#L177)在旧页释放时开始显示切换提示，新入口登记后仍等本次路由确认。遇[迟到取消](../../packages/spark-app/src/tests/router/system-page-switch.test.ts#L61)保留新导航提示，终止后不恢复旧实例。[企业落点](../../tests/runtime/auth-nav/navigation/enterprise-default-commit.ts#L39)在末次核对完成后才挂载。Edge 从本人应用目录进入获准节点，出现 1 次切换提示，未出现身份错误。企业正式默认应用仍待有效样本。
@@ -42,6 +42,7 @@
 
 2026-12-22 [第 1283 批](../data-space-retirement-ledger.md#appworks-delivery-1283)（本地复核）。直达 03 保留部分接通。核导航、撤权、切域后重开。弹窗与嵌入须由平台返回本人、发起节点和目标引用的适用结果。
 
+2026-12-22 [第 1285 批](../data-space-retirement-ledger.md#appworks-integration-1285)（03，本地复核）。补回导航目录声明，核功能许可粒度。既有守卫保留，目录不能代替打开方式的授权。
 2026-12-22 [第 1284 批](../data-space-retirement-ledger.md#appworks-connections-1284)（03，本地复核，合并回归通过）。导航直达与运行池沿用原验证。弹窗、嵌入缺发起人与原引用的联合结果，不借导航扩大访问。
 
 ## 验收标准

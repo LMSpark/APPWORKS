@@ -7,6 +7,12 @@ import {commitReportChanges} from '@spark-appworks/spark-report'
 import {installReportPageLifecycle, scenario, open, seed, rowAction, infoRow, confirmBox} from './report-management-page.fixtures'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 
+const scope = vi.hoisted(()=>({models:vi.fn(),relations:vi.fn(),token:'app1'}))
+vi.mock('@/platform-adapters/lowcode-http',()=>({lowcodeApi:{
+  readRequestScope:()=>({headers:{'X-AppId':'app1'},token:scope.token}),
+  dataSpace:{design:{readModels:scope.models,readRelations:scope.relations}},
+}}))
+
 vi.mock('@/views/features/shared/runtime/use-feature-page-runtime', async () => {
   const {ref} = await import('vue')
   const {PAGE_RUNTIME, useSparkComponent} = await import('@spark-appworks/spark-component')
@@ -447,11 +453,24 @@ it('checks output against fresh report, version and model reads without producin
   f.http.records['Base_DataSet'] = [{rowid:'D1',Name:'采购单'}]
   f.http.records['Base_AppSystemList'] = [{rowid:'APP',AppDesc:'本次应用'}]
   const original = infoRow(f)
+  const main = {id:'M1',name:'订单',sourceType:'表',sourceName:'orders',businessMain:true,primaryKey:'单号'}
+  scope.models.mockResolvedValue([main,{...main,id:'M2',name:'明细',businessMain:false}])
+  scope.relations.mockResolvedValue([{parentModelId:'M1',childModelId:'M2'}])
   const review = () => rowAction(f,'核对出件来源',original)
   await review()
   expect(f.wrapper.text()).toContain('启用版本 V1，模型 采购单（D1）')
   expect(f.wrapper.text()).toContain('未执行出件')
   expect(f.wrapper.text()).toContain('所属应用系统 本次应用（APP）')
+  expect(scope.models).toHaveBeenCalledWith(expect.objectContaining({dataSpaceId:'D1'}))
+  expect(scope.relations).toHaveBeenCalledWith(expect.objectContaining({dataSpaceId:'D1'}))
+  expect(f.wrapper.text()).toContain('主表 订单，业务主键 单号，关联明细 明细')
+  scope.models.mockResolvedValueOnce([])
+  await review()
+  expect(f.wrapper.text()).toContain('唯一')
+  expect(f.wrapper.text()).not.toContain('业务主键 单号')
+  scope.relations.mockImplementationOnce(async()=>{scope.token='app2';return []})
+  await review()
+  expect(f.wrapper.text()).not.toContain('业务主键 单号')
   f.http.records['Base_AppSystemList'] = [{rowid:'other',AppDesc:'本次应用'}]
   await review()
   expect(f.wrapper.text()).toContain('未读到唯一')

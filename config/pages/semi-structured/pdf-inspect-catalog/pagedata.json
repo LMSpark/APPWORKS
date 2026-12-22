@@ -50,6 +50,8 @@
         {"name": "inspectJobId", "type": "string", "isPrimaryKey": true},
         {"name": "requestId", "type": "string"},
         {"name": "configId", "type": "string"},
+        {"name": "fileCount", "type": "number"},
+        {"name": "sourceFiles", "type": "json"},
         {"name": "status", "type": "string"}
       ],
       "views": {"default": {

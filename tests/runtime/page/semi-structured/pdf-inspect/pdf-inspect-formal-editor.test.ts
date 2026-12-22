@@ -415,10 +415,15 @@ describe('formal PDF rule editor', () => {
     expect(f.wrapper.text()).toContain('恢复链接缺少唯一有效的原请求编号')
     expect(state.http.saves).toHaveLength(0)
   })
-  it.each(['REQ', 'OTHER', 'wrong-rule', 'replace-result', 'replace-history', 'after-selection', 'stale-click', 'copy-click', 'table-click'])('checks history request identity before rendering the original task (%s)', async mode => {
+  it.each(['REQ', 'OTHER', 'wrong-rule', 'replace-result', 'replace-history', 'after-selection', 'stale-click', 'copy-click', 'table-click', 'snapshot', 'wrong-source'])('checks history request identity before rendering the original task (%s)', async mode => {
     if(mode==='table-click')useRealTable()
     const requestId = mode === 'OTHER' ? 'OTHER' : 'REQ'
-    const files = [{fileId: 'FILE', rules: [{ruleId: 'RULE', matched: false}]}]
+    const snapshot = mode === 'snapshot' || mode === 'wrong-source'
+    const historyFields = snapshot ? {fileCount:1,sourceFiles:[{fileId:'ARCHIVE',format:'ZIP'}]} : {}
+    const files = snapshot
+      ? [{fileId:'FILE',sourceFileId:mode === 'snapshot' ? 'ARCHIVE' : 'OTHER',entryName:'doc.pdf',
+          rules:[{ruleId:'RULE',status:'FAIL',evidence:{page:5}}]}]
+      : [{fileId: 'FILE', rules: [{ruleId: 'RULE', matched: false}]}]
     const backend = new class extends ApiBackend {
       historyCalls = 0
       resultCalls = 0
@@ -426,7 +431,7 @@ describe('formal PDF rule editor', () => {
         let result: unknown
         if (request.url.endsWith('/api/File/inspect/history')) {
           this.historyCalls++
-          result = {page: 1, pageSize: 20, total: 1, items: [{inspectJobId: 'JOB', requestId: 'REQ', configId: 'P1', status: 'COMPLETED'}]}
+          result = {page: 1, pageSize: 20, total: 1, items: [{inspectJobId: 'JOB', requestId: 'REQ', configId: 'P1', status: 'COMPLETED', ...historyFields}]}
         } else if (request.url.endsWith('/api/File/inspect/result')) {
           this.resultCalls++
           expect(request.data).toEqual({inspectJobId: 'JOB'})
@@ -482,6 +487,12 @@ describe('formal PDF rule editor', () => {
       expect(f.wrapper.text()).toContain('文件与规则核验明细')
       await (mode === 'replace-history' ? dataSet.getView('PdfInspectionHistory')! : result).refresh()
       await flushPromises()
+      expect(f.wrapper.text()).not.toContain('文件与规则核验明细')
+    } else if (mode === 'snapshot') {
+      expect(f.wrapper.text()).toContain('第 1 件 ZIP 已对应 1 项')
+      expect(f.wrapper.text()).toContain('第 5 页，原件 #1')
+    } else if (mode === 'wrong-source') {
+      expect(f.wrapper.text()).toContain('展开来源不属于原上传清单')
       expect(f.wrapper.text()).not.toContain('文件与规则核验明细')
     } else if (mode === 'REQ' || mode === 'table-click') {
       const field = f.wrapper.getComponent(FieldJson)

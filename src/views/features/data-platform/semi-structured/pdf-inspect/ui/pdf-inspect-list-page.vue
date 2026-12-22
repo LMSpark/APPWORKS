@@ -226,7 +226,7 @@ async function readHistoryResult(row: DataRow): Promise<void> {
   resultOpen.value = true; resultLoading.value = true; resultReady.value = false; resultError.value = ''
   try {
     const assertHistory = history.captureReadResult()
-    const assertOriginal = history.captureReadRow(row, ['inspectJobId', 'requestId', 'configId'])
+    const assertOriginal = history.captureReadRow(row, ['inspectJobId', 'requestId', 'configId', 'fileCount', 'sourceFiles'])
     const {inspectJobId, requestId} = row
     if (typeof inspectJobId !== 'string' || typeof requestId !== 'string') throw Error('历史记录缺少原任务或请求编号')
     result.queryContext = {inspectJobId}
@@ -242,7 +242,7 @@ async function readHistoryResult(row: DataRow): Promise<void> {
     }
     const assertRow = result.captureReadRow(original, ['inspectJobId','requestId','configId','status','total','finished','files'])
     if(!result.dataSet)throw Error('原核验结果已失效')
-    fileEvidence.value=pdfInspectionFileEvidence(result.dataSet,{...original,configId:row['configId']})
+    fileEvidence.value=pdfInspectionFileEvidence(result.dataSet,original,row)
     result.setCurrentRowById(inspectJobId)
     assertDisplayed = () => {
       assertHistory(); assertOriginal(); assertResult(); assertRow()

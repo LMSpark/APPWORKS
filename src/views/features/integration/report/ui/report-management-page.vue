@@ -28,6 +28,7 @@ import FeatureRecordDialog from '@/views/features/shared/record/feature-record-d
 import ReportCreateDialog from './report-create-dialog.vue'
 import ReportVersionDialog from './report-version-dialog.vue'
 import ReportModelDialog from './report-model-dialog.vue'
+import {captureReportScope} from '@/platform-adapters/resources/integration/report/output-scope'
 import * as Report from '@spark-appworks/spark-report'
 import {useCreatorReferenceLookup} from '@/views/features/shared/runtime/use-creator-reference-lookup'
 
@@ -215,12 +216,18 @@ const host = computed(() => {
     const row = input
     if (!view(viewKey.value).rows.includes(row)) return undefined
     if (command === 'reports.source') await guarded(async () => {
-      const check = () => {assertCurrent(); assertSettled()}
+      const original = view(viewKey.value).captureReadRow(row,['rowid','modid','version_id','version_dataid'])
+      const check = () => {assertCurrent(); assertSettled(); original()}
+      const scope = captureReportScope(check)
       check()
       const source = await Report.readReportOutputSource({info:view(viewKey.value),head:row,versions:view(versionsKey),models:view(key('Base_DataSet')),apps:view(appKey),check})
       check()
+      const {model,key:businessKey,details} = await scope(source.model)
+      check()
       sourceNote.value = {page:current,text:'本次核对报表 ' + source.id + '，启用版本 ' + source.version + '，模型 ' + source.name
-        + '（' + source.model + '），所属应用系统 ' + source.appName + '（' + source.appId + '）。未执行出件，仍需原业务记录和获准的存储位置。'}
+        + '（' + source.model + '），所属应用系统 ' + source.appName + '（' + source.appId + '）。'
+        + '主表 ' + model + '，业务主键 ' + businessKey + '，关联明细 ' + (details.join('、') || '无')
+        + '。未执行出件，仍需一条获准的业务记录和存储位置。'}
     })
     if (command === 'reports.remove') await remove(row)
     if (command === 'reports.edit') open('edit', row)

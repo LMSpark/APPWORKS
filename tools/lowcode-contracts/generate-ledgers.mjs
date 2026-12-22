@@ -64,8 +64,10 @@ function readClassMapping(source, classOffset) {
   return firstQuotedValue(matches.at(-1)?.[1] ?? '')
 }
 
-function readHandler(source, mappingEnd) {
-  const tail = source.slice(mappingEnd, mappingEnd + 1800)
+// OpenAPI text blocks can span thousands of characters. Bound each search by
+// the next mapping so a declaration without a handler cannot steal its neighbour.
+function readHandler(source, mappingEnd, nextMapping) {
+  const tail = source.slice(mappingEnd, nextMapping)
   const match = /\bpublic\s+(?:<[^>]+>\s*)?[\w<>, ?\[\].]+\s+(\w+)\s*\(/m.exec(tail)
   return match?.[1] ?? null
 }
@@ -80,11 +82,11 @@ async function buildLowcodeLedger() {
     const controller = classMatch[1]
     const classOffset = classMatch.index
     const basePath = readClassMapping(source, classOffset)
-    const mappings = source.matchAll(/@(GetMapping|PostMapping|PutMapping|DeleteMapping|PatchMapping|RequestMapping)\s*(?:\(([^)]*)\))?/g)
-    for (const match of mappings) {
+    const mappings = [...source.matchAll(/@(GetMapping|PostMapping|PutMapping|DeleteMapping|PatchMapping|RequestMapping)\s*(?:\(([^)]*)\))?/g)]
+      .filter(match => match.index >= classOffset && !annotationIsCommented(source, match.index))
+    for (const [index, match] of mappings.entries()) {
       const offset = match.index ?? 0
-      if (offset < classOffset || annotationIsCommented(source, offset)) continue
-      const handler = readHandler(source, offset + match[0].length)
+      const handler = readHandler(source, offset + match[0].length, mappings[index + 1]?.index)
       if (handler === null) continue
       const annotation = match[1]
       const argumentsText = match[2] ?? ''

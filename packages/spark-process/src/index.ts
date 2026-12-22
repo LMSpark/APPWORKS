@@ -8,3 +8,5 @@ export {ApprovalLayout, type FlowDesignGraphLayout, type FlowDesignLayoutOverrid
 export {assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder, type WorkflowLink} from './workflow-graph'
 export {reconcileWorkflowReceipts} from './workflow-receipts'
 export {WorkflowLayoutDocument} from './workflow-layout-document'
+
+export {readWorkflowInstance} from './instance'

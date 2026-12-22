@@ -9,6 +9,8 @@ AI用途：区分模板上传和目录续办，使用选中方案的正式键进
   <RendererSection v-else title="Excel 导入配置" :bordered="false"
     :status="loading ? '正在读取导入目录…' : ''" :error="error" />
   <template v-if="ready">
+      <ExcelImportHistoryDialog v-if="showHistory" :scenario-id="scenarioId" @close="showHistory=false"
+        @result="text=>{historyResult=text;showHistory=false}" />
       <RendererDialog v-if="designTarget" :model-value="true" title="Excel 导入方案设计" :data-view-key="catalogKey"
         :width="1560" :destroy-on-close="true" :close-disabled="designPending" @update:model-value="closeDesign">
         <ExcelEditor ref="designPage" :scheme-rowid="designTarget" />
@@ -30,6 +32,7 @@ import {APPLICATION_CATALOG_PROJECT_ID, resolveExecutionProjectId} from '@/platf
 import {LowcodeExcelImport} from '@/platform-adapters/resources/semi-structured/excel-import/resource'
 import {startExcelSchemeCreation,saveExcelSchemeCreation,cancelExcelSchemeCreation,readExcelSchemeCreation,endExcelSchemeCreation} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/creation'
 import {selectExcelTemplate,cancelExcelTemplate,saveExcelTemplate,readExcelTemplate,retainExcelTemplate} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/template'
+import ExcelImportHistoryDialog from './excel-import-history-dialog.vue'
 import ExcelEditor from './excel-import-editor-page.vue'
 import {NativePageRuntimeSession, useSystemPageDirtySource} from '@spark-appworks/spark-app'
 import {PageTool,type PageRuntime} from '@spark-appworks/spark-project-model'
@@ -41,6 +44,7 @@ const {PAGE_RUNTIME,RendererSection,RendererDialog,RendererButton,SparkPageRende
 const route = useRoute()
 const routeSnapshot = computed(() => capturePageRoute(route))
 const catalogToolRuntime=shallowRef<PageRuntime>()
+const showHistory = ref(false), historyResult = ref('')
 const designTarget = ref('')
 const designPage = ref<{hasPending: boolean; busy: boolean; unconfirmed: boolean; discardChanges: () => boolean}>()
 const designPending = computed(() => designPage.value?.hasPending === true || designPage.value?.busy === true)
@@ -61,7 +65,7 @@ const creationSaved=computed(()=>creating.value&&creation.value?.phase!=='input'
 const pending=computed(()=>{revision.value;return view.value?.hasEditingChanges()===true||view.value?.dirtyTracking.hasPendingChanges()===true})
 const unconfirmed=computed(()=>{revision.value;return view.value?.hasUnconfirmedSave===true||creation.value?.unconfirmed===true||templateUpload.value?.unconfirmed===true})
 const querying=computed(()=>{revision.value;return loading.value||view.value?.requestState===RequestState.Loading||view.value?.requestState===RequestState.Preparing})
-const locked=computed(()=>querying.value||acting.value||editingId.value!==undefined||pending.value||unconfirmed.value||!!designTarget.value)
+const locked=computed(()=>showHistory.value||querying.value||acting.value||editingId.value!==undefined||pending.value||unconfirmed.value||!!designTarget.value)
 useSystemPageDirtySource({get isDirty(){return acting.value||pending.value||unconfirmed.value||designPending.value||creating.value||templatePending.value}})
 onBeforeRouteLeave(()=>!acting.value&&!pending.value&&!unconfirmed.value&&!designPending.value&&!creating.value&&!templatePending.value)
 onBeforeRouteUpdate(()=>!acting.value&&!pending.value&&!unconfirmed.value&&!designPending.value&&!creating.value&&!templatePending.value)
@@ -203,6 +207,7 @@ function makeCatalogHost(runtime:PageRuntime,editable:boolean){
     if(command==='excel.catalog.connect')return {
       editable, locked:()=>locked.value, selected:()=>!!designId(selected.value), canDesign:(row:DataRow|null|undefined)=>!!designId(row), canCopy:()=>!!pageService?.copyText,
       error:()=>error.value||catalogReadError.value,
+      historyResult:()=>historyResult.value,
       retainedOutcome:()=>creation.value?.retained,
       editState:()=>({
         id:editingId.value, creating:creating.value, acting:acting.value, pending:pending.value,
@@ -222,6 +227,7 @@ function makeCatalogHost(runtime:PageRuntime,editable:boolean){
       if(command==='excel.catalog.endCreation'){await endCreation();return}
     }
     if(!editable||locked.value)return
+    if(command==='excel.catalog.history'){historyResult.value='';showHistory.value=true;return}
     if(command==='excel.catalog.create'){await createScheme();return}
     if(command==='excel.catalog.openSelected'){openEditor();return}
     const target=view.value
@@ -239,6 +245,7 @@ const catalogHost=shallowRef<ReturnType<typeof makeCatalogHost>>()
 watch([scenarioId, projectId], async ([id, project]) => {
   const own = ++generation
   ready.value = false; loading.value = true; error.value = ''; catalogReadError.value=''
+  showHistory.value=false;historyResult.value=''
   editingId.value=undefined;acting.value=false;designTarget.value=''
   unsubscribe?.(); view.value = undefined
   catalogToolRuntime.value=undefined
@@ -262,7 +269,7 @@ watch([scenarioId, projectId], async ([id, project]) => {
     if(!dataSet)throw new Error('Excel 正式目录场景缺失')
     view.value = dataSet.getView(LowcodeExcelImport.catalogMetaName, 'default')
     const changed=()=>revision.value++
-    unsubscribe = dataSet.onAnyViewChange({selectedRowsChanged:changed,rowsChanged:changed,editingChanged:changed,mutatingChanged:changed,requestStateChanged:(table,id,state)=>{
+    unsubscribe = dataSet.onAnyViewChange({selectedRowsChanged:changed,rowsChanged:()=>{historyResult.value='';changed()},editingChanged:changed,mutatingChanged:changed,requestStateChanged:(table,id,state)=>{
       changed()
       if(state===RequestState.Loaded&&table===view.value?.tableName&&id===view.value.viewId)catalogReadError.value=''
     }})

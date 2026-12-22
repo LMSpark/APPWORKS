@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {prepareExcelRuleTrial,createSingleExportLayout,readSingleExportLayout,readExcelLayoutPreview,PdfInspectionTaskEvidence,validatePdfRuleConfig,validateSingleExportLayout} from '../index'
+import {describeExcelImport,prepareExcelRuleTrial,createSingleExportLayout,readSingleExportLayout,readExcelLayoutPreview,PdfInspectionTaskEvidence,validatePdfRuleConfig,validateSingleExportLayout} from '../index'
 
 it('requires a scalar id of an earlier rule, never a coerced array',()=>{
   const rule={type:'DB_EXISTS',database:{}}
@@ -138,4 +138,25 @@ it('restores original PDF and ZIP membership from history and rejects mismatched
   expect(result).toContain('第 4 页，原件 #2')
   expect(result).toContain('尚无明细 2 项')
   expect(() => tasks.checkResult(row,undefined,{...history,configId:'OTHER'})).toThrow('原核验规则')
+})
+
+const logRow = {rowid:'LOG',batch_id:'LOG',type:'excel',import_status:'success',uploadFileName:'清单.xlsx'}
+const detail = {rowid:'D1',log_id:'LOG',db_name:'db',table_name:'orders',row_count:'12'}
+
+it('reads only original per-table counts and distinguishes a whole-file void from current contents',()=>{
+  const result=describeExcelImport(logRow,[detail,{...detail,rowid:'D2',db_name:'other',row_count:0}])
+  expect(result).toContain('批次 LOG')
+  expect(result).toContain('db.orders 12 行')
+  expect(result).toContain('other.orders 0 行')
+  expect(result).toContain('不代表当前存量')
+  expect(describeExcelImport({...logRow,import_status:'voided'},[detail])).toContain('整文件已作废')
+  expect(describeExcelImport(logRow,[])).toContain('无可见分表记录')
+})
+it('rejects a different file, unknown decision and mismatched or repeated detail identities',()=>{
+  for(const change of [{rowid:''},{type:'pdf'},{batch_id:'other'},{import_status:'pending'},{uploadFileName:null}])
+    expect(()=>describeExcelImport({...logRow,...change},[detail])).toThrow()
+  for(const change of [{log_id:'other'},{db_name:null},{table_name:''},{rowid:' '},{row_count:null},{row_count:-1},{row_count:0.4},{row_count:'2e5'},{row_count:'9007199254740992'}])
+    expect(()=>describeExcelImport(logRow,[{...detail,...change}])).toThrow()
+  expect(()=>describeExcelImport(logRow,[detail,{...detail,table_name:'extra'}])).toThrow()
+  expect(()=>describeExcelImport(logRow,[detail,{...detail,rowid:'D2'}])).toThrow()
 })

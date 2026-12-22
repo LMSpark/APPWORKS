@@ -3,6 +3,7 @@
     "type": "r-section",
     "props": {"title": "Excel 导入配置", "class": "excel-import-catalog", "bordered": false, "gridColumns": 1, "onBeforeRender":"bindCatalogSection"},
     "children": [
+      {"type":"r-section","props":{"class":"excel-import-history","bordered":false,"onBeforeRender":"bindImportHistory"}},
       {"type":"r-section","props":{"bordered":false,"onBeforeRender":"bindRetainedScheme"}},
       {
         "type": "r-table",
@@ -15,6 +16,7 @@
           "toolbar": {"wrap":true,"children":[
             {"type":"r-button","props":{"label":"新增方案","permAction":"create","onBeforeRender":"bindMaintenanceAction","onClick":"createScheme"}},
             {"type":"r-button","props":{"label":"打开设计","onBeforeRender":"bindSelectedAction","onClick":"openSelectedScheme"}},
+            {"type":"r-button","props":{"label":"导入批次","onBeforeRender":"bindMaintenanceAction","onClick":"openImportHistory"}},
             {"type":"r-button","props":{"label":"刷新","action":"refresh","onBeforeRender":"bindMaintenanceAction"}}
           ]},
           "actions": {"children":[

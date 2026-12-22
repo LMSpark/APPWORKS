@@ -1,9 +1,10 @@
 /**
  * @module @spark-appworks/spark-batch:index
- * 职责：Excel 批量导入的版式、转换规则和 PDF 校验的原次恢复。
+ * 职责：Excel 批量导入的版式、转换规则、分表日志核对和 PDF 校验的原次恢复。
  * 边界：保留原文件和原规则，恢复定位不能证明执行成功。上传和任务派发归原命令。
  * AI用途：把校验结果交给原导入或核验命令。
  */
+export {describeExcelImport} from './excel-import/import-ledger'
 export {prepareExcelRuleTrial} from './excel-import/rule-trial'
 export {assertExcelPreviewSheet, readExcelLayoutPreview} from './excel-import/preview'
 export {ExcelImportInput} from './excel-import/input'

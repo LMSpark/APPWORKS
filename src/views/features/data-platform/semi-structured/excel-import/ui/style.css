@@ -1,3 +1,10 @@
 .excel-import-catalog {
   padding: 24px;
 }
+
+.excel-import-history .renderer-section-status {
+  max-height: 16rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}

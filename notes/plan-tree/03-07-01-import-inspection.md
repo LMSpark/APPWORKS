@@ -31,6 +31,8 @@
 
 2026-12-22 [第 1278 批](../data-space-retirement-ledger.md#appworks-dictionary-consumers-1278)（03-07-01-01，本地已验）。确认引用后、字段保存前复核字典原键与输出。换键或改名未写入，草稿可恢复。已发而回执未知只核原保存，不重选、不重发。正式导入与逐行结果仍待验。
 
+2026-12-22 [第 1286 批](../data-space-retirement-ledger.md#appworks-import-log-1286)（本地已验）。02。原目录可在应用内查已存 Excel 批次，正式写入和源行到目标键仍分开验收。批量包 12 项、原主项目 81 项通过。
+
 ## 验收标准
 
 第 934 批（03-07-01-04）。[点击历史记录](../../src/views/features/data-platform/semi-structured/pdf-inspect/ui/script.js#L39)时把触发行交给[本实例宿主](../../src/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-list-page.vue#L335)，只在原视图中核同一行对象，再按原查询核任务、请求和规则。即使所有字段相同，[已刷新旧行及复制行](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-inspect-formal-editor.test.ts#L460)均不查询结果。在挂载页面点击标准表格行，核[只读明细](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-inspect-formal-editor.test.ts#L483)实际收到原文件与规则结果，未命中保留 false。

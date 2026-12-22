@@ -13,6 +13,11 @@ function bindCatalogSection() {
   }
 }
 
+function bindImportHistory() {
+  const status = catalog?.historyResult()
+  return {visible:!!status,status:status || ''}
+}
+
 function bindRetainedScheme() {
   const outcome = catalog?.retainedOutcome()
   if (!outcome) return {visible:false}
@@ -55,6 +60,7 @@ async function runCatalogAction(action, row) {
 }
 
 async function selectScheme(row) { await runCatalogAction('select', row) }
+async function openImportHistory() { await runCatalogAction('history') }
 async function createScheme() { await runCatalogAction('create') }
 async function openSelectedScheme() { await runCatalogAction('openSelected') }
 async function copySchemeKey(row) { await runCatalogAction('copy', row) }

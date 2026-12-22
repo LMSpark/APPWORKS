@@ -6,7 +6,7 @@ import {config, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
 import {defineComponent,h} from 'vue'
 import ElementPlus from 'element-plus'
-import {RendererTable, RendererDialog, RendererButton, RendererForm, RendererFilter, RendererFilterExpression, FieldText, FieldSelect, FieldRadio, FieldCheckboxGroup, Spark, SparkPageRenderer, registerAllRenderers,PAGE_SERVICE,useSparkComponent,type PageServiceCapability} from '@spark-appworks/spark-component'
+import {DataViewEntityPickerDialog, RendererTable, RendererDialog, RendererButton, RendererForm, RendererFilter, RendererFilterExpression, FieldText, FieldSelect, FieldRadio, FieldCheckboxGroup, Spark, SparkPageRenderer, registerAllRenderers,PAGE_SERVICE,useSparkComponent,type PageServiceCapability} from '@spark-appworks/spark-component'
 import {DataViewFilter,DataViewFilterCodec} from '@spark-appworks/spark-data'
 import {AiTurnDraftRunner} from '@spark-appworks/spark-ai/agent'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
@@ -39,6 +39,12 @@ vi.mock('@/platform-adapters/lowcode-http', () => {
     get runtime() {return state.runtime}, design: {
       readSpaceDefinition: async ({dataSpaceId}: {dataSpaceId: string}) => ({dataSpaceId, name: 'formal topic'}),
       readTableModel:async({sourceName}:{sourceName:string})=>{
+        if(sourceName==='Base_ImportData_log'||sourceName==='Base_ImportData_log_table'){
+          const fields=sourceName==='Base_ImportData_log'
+            ? ['rowid','batch_id','type','import_status','uploadFileName']
+            : ['rowid','log_id','db_name','table_name','row_count']
+          return buildFormalModels({[sourceName]:fields})[0]!
+        }
         const fields=sourceName==='Base_Workflow_Instance'?['rowid','workflow_id','status']:['rowid','workflow_instance_id','node_id','status']
         return buildFormalModels({[sourceName]:fields})[0]!
       },
@@ -147,6 +153,82 @@ describe('formal topic catalog pages', () => {
       expect(wrapper.text()).toContain('当前应用工作流')
     }finally{release();catalog.mockRestore()}
   })
+
+  it.each(['read','voided','changed','masked','switched','missing','more'])('reads an independent Excel batch from the paged history without touching the scheme (%s)',async mode=>{
+    const head='Base_ImportData_log', detail='Base_ImportData_log_table'
+    const first={rowid:'L1',batch_id:'L1',type:'excel',import_status:mode==='voided'?'voided':'success',uploadFileName:'同名.xlsx'}
+    state.http.records[head]=[first,{...first,rowid:'L2',batch_id:'L2'},{...first,rowid:'L3',batch_id:'L3',type:'pdf'}]
+    state.http.paginatedTables.add(head)
+    state.http.records[detail]=[{rowid:'D2',log_id:'L2',db_name:'db',table_name:'foreign',row_count:9}]
+    if(mode!=='missing')state.http.records[detail].push({rowid:'D1',log_id:'L1',db_name:'db',table_name:'orders',row_count:17})
+    if(mode==='more'){
+      state.http.paginatedTables.add(detail)
+      for(let n=3;n<=21;n++){
+        const id=`H${n}`
+        state.http.records[head].push({...first,rowid:id,batch_id:id})
+      }
+      state.http.records[head].push({...first,rowid:'Z9',batch_id:'Z9'},{...first,rowid:'X9',batch_id:'Z9',type:'pdf'})
+      state.http.records[detail].push(...Array.from({length:101},(_,n)=>({
+        rowid:`Z${n}`,log_id:'Z9',db_name:'north',table_name:`annual${n}`,row_count:n,
+      })))
+    }
+    if(mode==='masked')state.http.maskedFields[detail]=['row_count']
+    state.http.beforeDefinitionRead=async table=>{
+      if(table!==detail)return
+      if(mode==='changed')first.import_status='voided'
+      if(mode==='switched')state.appId='app-b'
+    }
+    const path=`/apps/${state.appId}/excel`
+    const router=createRouter({history:createMemoryHistory(),routes:[{path,component:Excel,meta:{blueprintScenarioId:EXCEL}}]})
+    await router.push(path);await router.isReady()
+    const wrapper=mount(withTestPageService(Excel,router),{attachTo:document.body,global:{plugins:[router,ElementPlus,Spark.createPlugin()]}})
+    wrappers.push(wrapper)
+    await vi.waitFor(()=>expect(wrapper.text()).toContain('订单导入'))
+    const open=()=>wrapper.findAllComponents(RendererButton).find(b=>b.props('label')==='导入批次')
+    expect(open()).toBeDefined()
+    expect(state.http.reads.some(request=>request.table===head)).toBe(false)
+    open()?.vm.$emit('click')
+    await vi.waitFor(()=>expect(wrapper.findComponent(DataViewEntityPickerDialog).exists()).toBe(true))
+    const dialog=wrapper.getComponent(DataViewEntityPickerDialog)
+    const actions=()=>dialog.findAllComponents(RendererButton).filter(b=>b.props('label')==='核对批次')
+    await vi.waitFor(()=>expect(actions()).toHaveLength(mode==='more'?20:2))
+    if(mode==='more'){
+      const filters=dialog.getComponent(RendererFilter)
+      filters.vm.filterModel['batch_id']='Z9'
+      await filters.vm.search()
+      await vi.waitFor(()=>expect(actions()).toHaveLength(1))
+    }
+    expect(state.http.reads.find(item=>item.table===head)?.data).toMatchObject({PageParam:{index:1,size:20}})
+    expect(state.http.reads.some(request=>request.table===detail)).toBe(false)
+    const selected=actions()[0]
+    if(!selected)throw Error('缺少原批次操作')
+    await selected.trigger('click')
+    await flushPromises()
+    await vi.waitFor(()=>expect(state.http.reads.some(request=>request.table===detail)).toBe(true))
+    if(mode==='more'){
+      await vi.waitFor(()=>expect(wrapper.text()).toContain('批次 Z9'))
+      expect(wrapper.text()).toContain('north.annual0 0 行')
+      expect(wrapper.text()).toContain('north.annual100 100 行')
+      for(const request of state.http.reads.filter(item=>item.table===head)){
+        expect(JSON.stringify(request.data)).toContain('"excel"')
+      }
+      expect(wrapper.text()).not.toContain('db.orders')
+      expect(state.http.reads.filter(request=>request.table===detail).length).toBeGreaterThan(1)
+    }else if(['changed','masked','switched'].includes(mode)){
+      await vi.waitFor(()=>expect(dialog.props('issue')).toContain('批次核对失败'))
+      expect(wrapper.text()).not.toContain('db.orders')
+    }else{
+      await vi.waitFor(()=>expect(wrapper.text()).toContain('批次 L1'))
+      expect(wrapper.text()).toContain(mode==='voided'?'整文件已作废':mode==='missing'?'无可见分表记录':'db.orders 17 行')
+      expect(wrapper.text()).not.toContain('foreign')
+      expect(state.http.reads.filter(request=>request.table===head)).toHaveLength(3)
+      expect(wrapper.findComponent(DataViewEntityPickerDialog).exists()).toBe(false)
+    }
+    expect(wrapper.text()).toContain('订单导入')
+    expect(state.http.saves).toEqual([])
+    expect(state.http.invocations).toEqual([])
+  })
+
   it('releases the Excel catalog when the application changes on the same route',async()=>{
     const route={path:'/apps/:project/excel',component:Excel,meta:{blueprintScenarioId:EXCEL}}
     const router=createRouter({history:createMemoryHistory(),routes:[route]})
@@ -188,7 +270,7 @@ describe('formal topic catalog pages', () => {
       expect(wrapper.findComponent(SparkPageRenderer).exists()).toBe(true)
       expect(wrapper.getComponent(RendererTable).props('dataViewKey')).toBe(`${EXCEL}@Base_Import_solution@default`)
       expect(new Set(state.http.reads.map(read=>read.table))).toEqual(new Set(['Base_Import_solution']))
-      expect(wrapper.text()).not.toMatch(/新增方案|选择模板|编辑方案/)
+      expect(wrapper.text()).not.toMatch(/新增方案|选择模板|编辑方案|导入批次/)
       expect(state.http.saves).toEqual([])
     }finally{fetchScenario.mockRestore()}
   })

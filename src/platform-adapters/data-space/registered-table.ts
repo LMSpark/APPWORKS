@@ -40,10 +40,9 @@ type Selection = Readonly<{
   single: boolean
 }>
 
-/** 消费者在视图释放前同步核对值，不能把行、权限或视图带出原查询。 */
-export async function readRegisteredRecords<T>(lookup: Lookup, selection: Selection, consume: (rows: ReadonlyArray<Readonly<DataRow>>) => T) {
+async function assembleRegisteredTable(lookup: Lookup, selection: Omit<Selection,'single'>, mode: 'catalog'|'single'|'details') {
   const {design,runtime,scenarioId,assertCurrent,http} = lookup
-  const {sourceName,fields,equals,single} = selection
+  const {sourceName,fields,equals} = selection
   const filters = Object.entries(equals).map(([field,value]) => ({field,operator:'eq',value}))
   if (!filters.length || !fields.includes('rowid') || filters.some(({field,value}) => !fields.includes(field) || !value.trim() || value !== value.trim())) {
     throw Error('原查询缺少精确过滤')
@@ -62,15 +61,37 @@ export async function readRegisteredRecords<T>(lookup: Lookup, selection: Select
   const config = new ScenarioViewConfig(scenarioId, JSON.stringify({
     scenarioId,resourceRelations:[],viewCascades:[],
     tables:{original:{modelBinding:{modelId:model.id,modelName:model.name},views:{default:{
-      autoLoad:false,autoCurrentFirst:false,autoSelectFirst:false,pageSize:single ? 2 : 100,
-      queryConfig:{fields,cacheType:'none',pagination:'paged',allPages:!single},
-      sortExpression:[{field:'rowid',direction:'asc'}],filterExpression:{logic:'and',filters},
+      autoLoad:false,autoCurrentFirst:false,autoSelectFirst:false,pageSize:mode === 'catalog' ? 20 : mode === 'single' ? 2 : 100,
+      queryConfig:{fields,cacheType:'none',pagination:'paged',allPages:mode === 'details'},
+      // 来源类型和原对象键始终参与查询。页面筛选只允许在此范围内追加条件。
+      sortExpression:[{field:'rowid',direction:'asc'}],scopeFilter:{logic:'and',filters},
     }}}},
   }))
   const {dataSet,diagnostics} = new LowcodeDataSpaceAssembler(runtime,http).assemble({config,space,models:[model],relations:[]})
   try {
     const view = dataSet.getView('original')
     if (!view || diagnostics.length || view.dataTable?.resourceType !== 'database-table') throw Error('原记录查询未装配完成')
+    assertCurrent()
+    if (mode === 'catalog') dataSet.bindFormalQueryGuard(assertCurrent)
+    return {dataSet,view,filters}
+  } catch (error) {
+    dataSet.destroy()
+    throw error
+  }
+}
+
+/** 供独立页面实例接收的分页视图，原场景与身份贯穿选行及再次回读。禁止自动选首行或拉全量。 */
+export async function loadRegisteredCatalog(lookup: Lookup, selection: Omit<Selection,'single'>) {
+  const {dataSet} = await assembleRegisteredTable(lookup,selection,'catalog')
+  return dataSet
+}
+
+/** 消费者在视图释放前同步核对值，不能把行、权限或视图带出原查询。 */
+export async function readRegisteredRecords<T>(lookup: Lookup, selection: Selection, consume: (rows: ReadonlyArray<Readonly<DataRow>>) => T) {
+  const {assertCurrent} = lookup
+  const {fields,single} = selection
+  const {dataSet,view,filters} = await assembleRegisteredTable(lookup,selection,single ? 'single' : 'details')
+  try {
     const result = await view.requestRefresh({defer:false})
     assertCurrent()
     if (result.refreshStatus !== 'read' || !view.isCompleteResult() || (single && view.rows.length !== 1)) {

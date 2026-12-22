@@ -50,6 +50,8 @@
 
 ## 验收标准
 
+2026-12-22 [第 1281 批](../data-space-retirement-ledger.md#appworks-joins-1281)（本地联验）。01、04。[参考数据包](../../packages/spark-reference-data/src/physical-source.ts#L238)从完整可读的应用库关联结果保留本次关系与应用键，不替旧引用选应用。[选用和保存](../../tests/runtime/page/semi-structured/excel-import/excel-import-field-reference.test.ts#L49)均重读，同名同库仅剩新关系时拒绝。新实例按当时可读关系独立解析，不将本次关系记录写回历史定义。服务端撤销、跨页稳定键与版本仍待目录方复验。
+
 第 913 批（03-06-07-02-04，数据库关联变更）。[原关系精确回读](../../src/views/features/application/application-context/ui/application-database-relations-content.vue#L276)与[原应用完整目录](../../src/views/features/application/application-manager/model/application-database-selection.ts#L75)共同核对。解除后原关系仍在、新增被同库另一关系替代或目录不全时隐藏未核目录，保留原视图和原应用的已确认目标。[页面回归](../../tests/runtime/application/application-manager/application-database-picker.test.ts#L349)覆盖只读重试及管理弹窗换应用再返回，写入保持一次。应用关联的解除回执仅证明该关系，跨应用共享撤销、原业务引用历史范围和新旧实例的服务拒绝仍待正式验证。
 
 第 912 批（03-06-07-02-03，来源绑定启用）。按[原候选查询行](../../src/platform-adapters/resources/structured-config/dimension-source/binding-editor.ts#L531)与独立查询比对定义键、编码、启用状态和定义版本。[草稿复核](../../src/platform-adapters/resources/structured-config/dimension-source/binding-editor.ts#L432)覆盖子集合、台账检查及保存前。[同名同码另一键与原键升级](../../tests/runtime/application/dimension/dimension-source-binding-editor.test.ts#L426)须保留草稿，刷新候选后重验，映射版本独立保留。[检查中替换查询](../../tests/runtime/application/dimension/dimension-source-binding-editor.test.ts#L444)拒绝派发。此处只比较当前编辑会话的可读定义，历史适用版、公共与私有归属、正式指针及并发写入条件待服务方提供。

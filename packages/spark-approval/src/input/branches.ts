@@ -39,3 +39,19 @@ export function captureFlowRunBranches(data: Record<string, unknown>, inputs: re
   assertFlowRunBranches(data, nodes, isReturn)
   return {selected, nodes, isReturn}
 }
+
+/** 按原节点核对所选分支和本人可见后继。步骤条数不代表接收人数或本次命令的执行结果。 */
+export function compareFlowRunSuccessors(selected: readonly string[], visible: readonly string[]) {
+  const counts = new Map<string, number>()
+  for (const nodeId of visible) counts.set(nodeId, (counts.get(nodeId) ?? 0) + 1)
+  const matched: Array<{nodeId: string; count: number}> = []
+  const missing: string[] = []
+  for (const nodeId of new Set(selected)) {
+    const count = counts.get(nodeId)
+    if (count) matched.push({nodeId,count})
+    else missing.push(nodeId)
+    counts.delete(nodeId)
+  }
+  const additional = Array.from(counts, ([nodeId,count]) => ({nodeId,count}))
+  return {matched,missing,additional}
+}

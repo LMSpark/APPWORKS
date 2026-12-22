@@ -5,6 +5,6 @@
  * AI用途：准备修改后核对分项，结果未知只查原次。
  */
 export {captureReportDeletionReadback} from './report-deletion'
-export {assertReportVersionScope} from './version-scope'
+export {assertReportVersionScope, readReportVersionSet} from './version-scope'
 export {reportFieldText, formatReportDay, isReportFlagOn, syncReportAppName, reportReference, isReportVersionActive} from './report-format'
 export {REPORT_UNCONFIRMED_HINT, reportPendingReason, stageReportUpdate, commitReportChanges, commitReportChangesAndRead, reportSaveReadback} from './report-save'

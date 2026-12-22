@@ -4,6 +4,7 @@
  * 边界：只读本次获准的可见结果，不补写决定或代签接收。
  * AI用途：区分原办理人可见的待办与已办变化、命令回执及后继接收。
  */
+import {compareFlowRunSuccessors} from '@spark-appworks/spark-approval'
 import {captureUniqueFlowStep} from '../../flow-step-identity'
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
 import {readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
@@ -28,8 +29,17 @@ function checkResult(view: DataView, context: Record<string,string>): void {
     || !view.isCompleteResult()) throw Error('办理回读范围已变化或结果不完整')
 }
 
+/** 将本次办理选中的分支与原页面实例绑定，回读失败时仍核同一范围。 */
+type HandlingTarget = Readonly<{
+  /** 提交确认时的原分支，不从回读结果反推。 */
+  selectedNodeIds: readonly string[]
+  /** 页面仍在使用的原数据空间。 */
+  current(): DataSet | undefined
+}>
+
 /** 只保留原次正式键。重试复用同一目标，不能从当前待办或工作台页码另选。 */
-export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, current: () => DataSet | undefined): () => Promise<string> {
+export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, target: HandlingTarget): () => Promise<string> {
+  const {current,selectedNodeIds} = target
   const waiting = ds.getView(FLOW_WORKBENCH_WAITING_META, 'handlingWaiting')
   const original = waiting?.rows[0]
   if (!waiting || !original) throw Error('缺少原待办')
@@ -61,11 +71,12 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
       if (waiting.rows[0]?.['rowid'] !== waitingId) throw Error('同一步骤的待办键已变化')
     }
     const seen = new Set<string>()
+    const visible: string[] = []
     for (const row of processed.rows) {
       const models = ['FlowID','WFMID'].filter(field => Object.hasOwn(row, field))
       processed.captureReadRow(row, ['rowid','WFOBJID','LastStepID','SendUserId','SendNodeModelId','ReceiveNodeModelId','StepState','STEPTYPE', ...models])()
       const id = key(row['rowid'])
-      key(row['ReceiveNodeModelId'])
+      visible.push(key(row['ReceiveNodeModelId']))
       if (seen.has(id) || id === stepId || row['WFOBJID'] !== wfid || row['LastStepID'] !== stepId
         || row['SendUserId'] !== currentUserId || row['SendNodeModelId'] !== nodeId
         || !models.length || models.some(field => row[field] !== flowModelId)
@@ -76,6 +87,14 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
     }
     const pending = waiting.rows.length ? '本人原待办仍可见' : '本次未查到本人原待办'
     const sent = seen.size ? `本人已办中可见 ${seen.size} 条关联后继步骤` : '本次未查到关联已办'
-    return `${pending}。${sent}。实际接收情况待核对。`
+    const lines = [pending,sent]
+    if (selectedNodeIds.length) {
+      const {matched,missing,additional} = compareFlowRunSuccessors(selectedNodeIds,visible)
+      const describe = (items: typeof matched) => items.map(item => `${item.nodeId}（${item.count} 条）`).join('、')
+      if (matched.length) lines.push(`所选节点可见后继：${describe(matched)}`)
+      if (missing.length) lines.push(`所选节点暂无可见后继：${missing.join('、')}`)
+      if (additional.length) lines.push(`另有其他节点可见后继：${describe(additional)}`)
+    }
+    return `${lines.join('。')}。实际接收情况待核对。`
   }
 }

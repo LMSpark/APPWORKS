@@ -395,7 +395,7 @@ describe('flow run page mount', () => {
     await flushPromises()
     expect(dialog?.props('modelValue')).toBe(false)
   })
-  it.each(['handoff', 'mobile-handoff', 'handoff-empty', 'handoff-other', 'handoff-self', 'handoff-state', 'handoff-kind', 'handoff-uncounted', 'handoff-empty-uncounted', 'handoff-partial', 'handoff-parent', 'handoff-node', 'handoff-model', 'handoff-duplicate', 'handoff-pending', 'handoff-changed', 'handoff-error', 'readback', 'mobile-readback', 'readback-switch', 'readback-business', 'readback-failure', 'revoke-readback', 'mobile-revoke-readback', 'wrong-current', 'mobile-wrong-current', 'deny-returns', 'mobile-deny-returns', 'waiting-missing', 'mobile-waiting-missing', 'waiting-refresh', 'mobile-waiting-refresh', 'revoke-ok', 'mobile-revoke-ok', 'revoke-refresh', 'mobile-revoke-refresh', 'revoke-navigation', 'revoke-route', 'revoke-command', 'revoke-late', 'revoke-unknown', 'failure-wait', 'mobile-failure-wait', 'command-replaced', 'success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
+  it.each(['handoff', 'mobile-handoff', 'handoff-sibling', 'handoff-empty', 'handoff-other', 'handoff-self', 'handoff-state', 'handoff-kind', 'handoff-uncounted', 'handoff-empty-uncounted', 'handoff-partial', 'handoff-parent', 'handoff-node', 'handoff-model', 'handoff-duplicate', 'handoff-pending', 'handoff-changed', 'handoff-error', 'readback', 'mobile-readback', 'readback-switch', 'readback-business', 'readback-failure', 'revoke-readback', 'mobile-revoke-readback', 'wrong-current', 'mobile-wrong-current', 'deny-returns', 'mobile-deny-returns', 'waiting-missing', 'mobile-waiting-missing', 'waiting-refresh', 'mobile-waiting-refresh', 'revoke-ok', 'mobile-revoke-ok', 'revoke-refresh', 'mobile-revoke-refresh', 'revoke-navigation', 'revoke-route', 'revoke-command', 'revoke-late', 'revoke-unknown', 'failure-wait', 'mobile-failure-wait', 'command-replaced', 'success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
     'append-masked-title', 'append-hidden-parent', 'mobile-success', 'mobile-unknown', 'mobile-directory',
     'identity-conflict', 'mobile-identity-conflict', 'form-proof-open', 'form-proof-gate', 'mobile-form-proof-gate', 'form-proof-sent',
     'pre-save-missing','mobile-pre-save-missing','pre-save-unknown','mobile-pre-save-unknown','pre-save-ok','mobile-pre-save-ok','pre-save-expired','mobile-pre-save-expired','receiver-delete', 'mobile-receiver-delete', 'receiver-remount', 'receiver-change', 'receiver-confirmed', 'receiver-unknown',
@@ -423,6 +423,7 @@ describe('flow run page mount', () => {
     let mismatch = true
     const readProcessed = vi.fn(async () => {
       if (mismatch && outcome === 'handoff-self') return [{...successor, rowid:'S1'}]
+      if (outcome === 'handoff-sibling') return [{...successor,ReceiveNodeModelId:'OTHER'}, {...successor,rowid:'S3',ReceiveNodeModelId:'OTHER'}]
       if (outcome === 'handoff-empty') return []
       if (mismatch) {
         if (outcome === 'handoff-state') return [{...successor, StepState:['1']}]
@@ -931,7 +932,7 @@ describe('flow run page mount', () => {
         await flushPromises()
         expect(readProcessed).toHaveBeenCalledOnce()
         expect(processed.queryContext).toMatchObject({wfid:'WF-1', stepId:'S1', currentUserId:'U1'})
-        if (!['handoff','handoff-empty','handoff-pending'].includes(outcome)) {
+        if (!['handoff','handoff-empty','handoff-sibling','handoff-pending'].includes(outcome)) {
           expect(wrapper.text()).toContain('审批提交已确认')
           expect(wrapper.text()).toContain('原步骤回读失败')
           expect(wrapper.text()).not.toContain('本人已办中可见')
@@ -943,6 +944,9 @@ describe('flow run page mount', () => {
         }
         expect(wrapper.text()).toContain(outcome === 'handoff-pending' ? '本人原待办仍可见' : '本次未查到本人原待办')
         expect(wrapper.text()).toContain(outcome === 'handoff-empty' ? '本次未查到关联已办' : '本人已办中可见 2 条关联后继步骤')
+        if (outcome === 'handoff-sibling') expect(wrapper.text()).toContain('另有其他节点可见后继：OTHER（2 条）')
+        expect(wrapper.text()).toContain(['handoff-empty','handoff-sibling'].includes(outcome)
+          ? '所选节点暂无可见后继：NEXT-1' : '所选节点可见后继：NEXT-1（2 条）')
         expect(wrapper.text()).not.toContain('已接收')
         expect(dispatch).toHaveBeenCalledOnce()
         expect(callbacks.end).toHaveBeenCalledTimes(priorChecks + 1)

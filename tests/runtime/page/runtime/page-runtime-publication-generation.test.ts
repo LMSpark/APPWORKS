@@ -752,6 +752,8 @@ it('isolates validated inputs for two nodes sharing a published page and scene',
   const publication = await proof('same-release',()=>{})
   const receipts:string[] = []
   const loaded:DataSet[] = []
+  let rejected: 'wrong-file'|'missing-view'|undefined
+  let failedScene:DataSet | undefined
   let supplied:Record<string,unknown> = {limit:0,expanded:false,note:null}
   const pool = new PageRuntimePool({
     pageComponent:page,readPageFile:undefined,refreshRoutes:async()=>undefined,
@@ -759,7 +761,7 @@ it('isolates validated inputs for two nodes sharing a published page and scene',
     readNavTree:()=>({title:'App',childPlacement:'header',items}),
     preparePageCall:route=>{
       const node = route.meta['nodeId']
-      const viewKey = node === 'pending' ? 'SCENE@Orders@default' : 'SCENE@Orders@archive'
+      const viewKey = node === 'pending' ? 'SCENE@Orders@default' : rejected==='missing-view' ? 'SCENE@Orders@missing' : 'SCENE@Orders@archive'
       return {scenarioInputs:{},assertCurrent(){},nodeInputs:{args:supplied,declarations:{
         mode:{type:'string',fixed:node,viewKey},limit:{type:'number',required:true,viewKey},
         note:{type:'string',nullable:true,viewKey},expanded:{type:'boolean',defaultValue:true},
@@ -767,6 +769,8 @@ it('isolates validated inputs for two nodes sharing a published page and scene',
     },
     resolvePageNavigationReceipt:async command=>{
       receipts.push(command.nodeId)
+      if(rejected==='wrong-file')return {state:'READY',publication,
+        files:files.map(file=>file.fileName==='rule.json'?{...file,text:'[{}]'}:file),assertCurrent(){}}
       return {state:'READY',publication,files,assertCurrent(){}}
     },
     loadScenario:async()=>{
@@ -775,7 +779,8 @@ it('isolates validated inputs for two nodes sharing a published page and scene',
         api:{list:{url:'/orders',method:'GET'}},views:{
         default:{queryContext:{limit:12}},archive:{queryContext:{limit:21,note:'preset'}},
       }}}})
-      loaded.push(data)
+      if(rejected) failedScene=data
+      else loaded.push(data)
       return data
     },
   })
@@ -806,6 +811,16 @@ it('isolates validated inputs for two nodes sharing a published page and scene',
     expect(pool.getPageRuntimeNames()).toHaveLength(1)
 
     supplied={limit:5}
+    const prepare = () => pool.preparePageRuntime(router.currentRoute.value,()=>{})
+    rejected='wrong-file'
+    await expect(prepare()).rejects.toThrow(/PAGE_PUBLICATION/)
+    expect(failedScene).toBeUndefined()
+    rejected='missing-view'
+    await expect(prepare()).rejects.toThrow('SCENE@Orders@missing')
+    expect(failedScene?.destroyed).toBe(true)
+    expect(pool.getPageRuntimeNames()).toHaveLength(1)
+    expect(original.rows[0]?.['status']).toBe('pending')
+    rejected=undefined
     const second=open()
     await second.load()
     expect(second.instanceId).not.toBe(first.instanceId)
@@ -839,7 +854,7 @@ it('isolates validated inputs for two nodes sharing a published page and scene',
     await original.loadFromServer()
     expect(readFirst).toHaveBeenCalledTimes(2)
     expect(readSecond).toHaveBeenCalledTimes(2)
-    expect(receipts).toEqual(['pending','all'])
+    expect(receipts).toEqual(['pending','all','all','all'])
     expect(loaded).toHaveLength(2)
   } finally {pool.invalidatePageRuntimes()}
 })

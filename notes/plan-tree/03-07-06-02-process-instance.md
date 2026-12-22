@@ -88,6 +88,8 @@
 
 ## 验收标准
 
+2026-12-22 [第 1281 批](../data-space-retirement-ledger.md#appworks-joins-1281)（本地联验）。03。[审批包](../../packages/spark-approval/src/input/branches.ts#L44)将原命令所选节点与[本人可见后继](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/query/handling-readback.ts#L92)逐项对照。缺项、同节点多条和其他节点分别展示。身份不符、未读全、回读失败只重查，未重发命令。仍缺技术分支命中到人工任务的原键及接收方回读，不把关联记录当接收。
+
 同一流程做单节点测试、全流程试跑和实际触发。核合并节点的输入输出、分支选择及人工步骤接收。
 
 ## 异常与恢复

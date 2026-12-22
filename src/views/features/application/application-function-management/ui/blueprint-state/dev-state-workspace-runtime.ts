@@ -16,7 +16,7 @@ import { LowcodeDictionary } from '@/platform-adapters/resources/structured-conf
 import { assembleLowcodeRuntimeScenario, loadLowcodeRuntimeScenario } from '@/platform-adapters/data-space/runtime'
 import { readRepositoryScenarioText } from '@/platform-adapters/resources/repository/scenarios/resource'
 import { formatFileSnapshotName } from '@spark-appworks/spark-files'
-import { readSingleViewSaveReceipt, RequestState } from '@spark-appworks/spark-data'
+import { RequestState } from '@spark-appworks/spark-data'
 import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import {BLUEPRINT_DATA_SPACE_CATALOG_KEY} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
 import type { BlueprintNodeFormData } from '@/platform-adapters/project/blueprint-workspace/blueprint-node-form'
@@ -192,16 +192,13 @@ async function savePendingPageFiles(dataSet:DataSet, verifyOnly = false, fileBat
       if (view.viewId === 'default' || !view.dirtyTracking.hasPendingChanges() && !view.hasEditingChanges() && !view.hasUnconfirmedSave) continue
       ctx.assertPageFileSaveAllowed()
       if (!includesFile(view)) continue
-      const result = await dataSet.saveChanges({views: [{tableName: PAGE_FILE_TABLE, viewId: view.viewId}]})
+      const row = view.currentRow, id = row && view.getPkKey(row)
+      if (id === null || id === undefined || view.dirtyTracking.isPendingDelete(id)) throw new Error('PAGE_TOOL_FILE_SAVE_ROW: 本轮文件身份或动作不符')
+      const receipt = await dataSet.saveRecord(view,id)
       assertLease()
-      if (result.success !== true) throw result.error ?? new Error(result.message ?? 'ProjectToolFile DataView 保存失败')
       if (view.hasUnconfirmedSave) throw new Error('PAGE_TOOL_FILE_UNKNOWN: 文件 DataView 回执仍待核验')
-      const receipt = readSingleViewSaveReceipt(result.data, {tableName: PAGE_FILE_TABLE, viewId: view.viewId})
-      if (!receipt || receipt.createdCount + receipt.savedCount + receipt.deletedCount === 0) {
-        throw new Error(`工具工作文件 ${view.viewId} 本轮未取得有效提交回执`)
-      }
       confirmed++
-      if (result.data?.followUpError) throw result.data.followUpError
+      if (receipt.followUpError) throw receipt.followUpError
     }
   } catch (cause) {
     if (confirmed > 0) ctx.addStatus(`已确认 ${confirmed} 个工具工作文件视图的提交`, 'info')

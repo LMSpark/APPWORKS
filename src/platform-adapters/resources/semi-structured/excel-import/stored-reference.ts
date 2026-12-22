@@ -4,7 +4,7 @@
  * 边界：只读正式元数据；不猜应用关系，不复制候选或编辑行，不提交或规范化原引用。
  * AI用途：重开Excel引用选择器时复用同一DataSet的独立查询范围和服务路径校验。
  */
-import {PhysicalSource} from '@spark-appworks/spark-reference-data'
+import {PhysicalSource,type PhysicalSourceOrigin} from '@spark-appworks/spark-reference-data'
 import {RequestState,type DataSet,type DataView,type DataRow,type DataViewFilterTree} from '@spark-appworks/spark-data'
 import {withQueryView} from '@spark-appworks/spark-data'
 /** 已存引用的身份及两个字段；描述不参与定位。 */
@@ -32,6 +32,8 @@ export type ExcelStoredScope=Readonly<{
  source:DataSet
  /** 物理库身份；字典不使用。 */
  databaseId?:string
+ /** 本次解析出的原库关系，仅用于选择与提交前核对。 */
+ storedOrigins?:readonly PhysicalSourceOrigin[]
 }>
 function view(source:DataSet,table:string,id:string):DataView{
  const found=source.getView(table,id)
@@ -66,7 +68,8 @@ export async function restoreExcelStoredObject(input:Readonly<{source:DataSet;re
  if(parts.length!==2||!databaseName||!name)throw new Error('已存物理引用路径无效')
  const databases=view(source,'Base_AppAndSource_Relation','excelStoredDatabases')
  await load(databases,{field:'conName',operator:'eq',value:databaseName},check)
- const databaseIds=[...new Set(databases.rows.map(row=>{if(text(databases,row,'conName')!==databaseName)throw new Error('数据库关系范围不匹配');return text(databases,row,'conid')}))]
+ const origins=PhysicalSource.captureStoredDatabases(databases,databaseName)
+ const databaseIds=[...origins.keys()]
  if(!databaseIds.length)throw new Error('已存引用的数据库不可读或不存在')
  const tables=view(source,'_Base_TblList','storedObject'),views=view(source,'_Base_ViewList','storedObject')
  await load(tables,objectFilter(reference,{databaseId:databaseIds,name,field:'tblname'}),check)
@@ -92,5 +95,7 @@ export async function restoreExcelStoredObject(input:Readonly<{source:DataSet;re
   if(selected.length!==1||!selectedRow||fields.fieldAccess(selectedRow,'cnname').read==='masked')throw new Error('已存引用字段缺失或标题不可读')
   pick(fields,selectedRow,check)
  }
- return {kind,source,databaseId}
+ const storedOrigins=origins.get(databaseId)
+ if(!storedOrigins)throw new Error('已存引用的数据库关系缺失')
+ return {kind,source,databaseId,storedOrigins}
 }

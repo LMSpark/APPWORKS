@@ -608,7 +608,7 @@ describe('DevState 页面文件闭环', () => {
     } finally {scope.stop()}
   })
 
-  it('does not confirm skipped working files during save all', async () => {
+  it.each(['skipped','wrong-action','two-rows'])('does not confirm skipped working files during save all (%s)', async mode => {
     const root = blueprintRoot([node('demo-node','Demo','cfg:demo','APP-A')],'APP-A')
     const fixture = createBlueprintRuntimeDataSet('APP-A', root)
     mockBlueprintScenarioFixture(fixture.dataSet)
@@ -634,16 +634,18 @@ describe('DevState 页面文件闭环', () => {
       if (!dataSet) throw new Error('missing working file DataSet')
       const save = dataSet.saveChanges.bind(dataSet)
       const first = vi.spyOn(dataSet,'saveChanges').mockImplementationOnce(async options => {
-        view.discardPendingChanges([id])
+        if (mode === 'skipped') view.discardPendingChanges([id])
         const result = await save(options)
         await laterEdit()
-        return result
+        if (mode === 'skipped' || !result.data) return result
+        const changed = {createdCount:0, savedCount:mode === 'two-rows' ? 2 : 0, deletedCount:mode === 'wrong-action' ? 1 : 0}
+        return {...result, data:{...result.data, ...changed, viewResults:result.data.viewResults.map(item=>({...item,...changed}))}}
       })
       await state.saveAll()
       expect(laterEdit).toHaveBeenCalledOnce()
       expect(first).toHaveBeenCalledOnce()
-      expect(pageFiles.upload).not.toHaveBeenCalled()
-      expect(pageFiles.files.get('demo/script.js')).toBe('before')
+      expect(pageFiles.upload).toHaveBeenCalledTimes(mode === 'skipped' ? 0 : 1)
+      expect(pageFiles.files.get('demo/script.js')).toBe(mode === 'skipped' ? 'before' : 'first draft')
       expect(view.getEditingRow(id)?.['text']).toBe('later draft')
       expect(state.statusMessages.value.map(item=>item.text).join('\n')).not.toContain('工具工作文件本轮提交已确认')
     } finally {scope.stop()}

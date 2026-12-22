@@ -1,6 +1,6 @@
 import {expect,it,vi} from 'vitest'
 import {DataSet, DataViewLocalQuery} from '@spark-appworks/spark-data'
-import {assertReportVersionScope,captureReportDeletionReadback,commitReportChangesAndRead,isReportVersionActive} from '../index'
+import {readReportVersionSet,assertReportVersionScope,captureReportDeletionReadback,commitReportChangesAndRead,isReportVersionActive} from '../index'
 
 it('refuses readback in another report instance before submitting the original',async()=>{
   const open=()=>DataSet.fromJson({scenarioId:'R',tables:{Report:{columns:[{name:'key',type:'string',isPrimaryKey:true}],views:{default:{autoLoad:false}}}}})
@@ -73,4 +73,29 @@ it.each(['empty','changed','filtered','moved','missing-owner'] as const)('checks
 it('preserves explicit inactive status and rejects a missing version state',()=>{
   expect(isReportVersionActive('0')).toBe(false)
   expect(()=>isReportVersionActive(null)).toThrow()
+})
+
+it('uses the original active row only within its report and rejects ambiguous states',async()=>{
+  const data=DataSet.fromJson({scenarioId:'R',tables:{Report:{
+    resourceType:'report-test',resourceId:'report-test',
+    columns:['key','RptID','State'].map(name=>({name,type:'string' as const,isPrimaryKey:name==='key'})),
+    views:{default:{autoLoad:false,queryConfig:{allPages:true}}},
+  }}})
+  try {
+    const view=data.getView('Report')!
+    const rows=[{key:'V1',RptID:'R1',State:'0'},{key:'V2',RptID:'R1',State:'1'},{key:'V3',RptID:'R2',State:'1'}]
+    view.bindQueryExecutor({executeQuery:async()=>DataViewLocalQuery.readonlyResult({
+      view,primaryKey:view.primaryKey,params:{},fields:new Set(['key','RptID','State']),rows:structuredClone(rows),serverTotal:rows.length,guard:()=>undefined,
+    })},{resource:{resourceType:'report-test',resourceId:'report-test'}})
+    await view.refresh()
+    const read=()=>readReportVersionSet(view,'R1','all')
+    expect(read().active).toBe(view.rows[1])
+    expect([...read().keys]).toEqual(['V1','V2'])
+    rows[0]!.State='1'
+    await view.refresh()
+    expect(read).toThrow('多个启用版本')
+    rows[0]!.State='unknown'
+    await view.refresh()
+    expect(read).toThrow('状态无效')
+  } finally {data.destroy()}
 })

@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {captureFlowRunBranches,readCanAutoSubmitAfter,parseFlowRunExecUsers,readFlowRunBackTargets,assertFlowRunReturn} from '../index'
+import {compareFlowRunSuccessors,captureFlowRunBranches,readCanAutoSubmitAfter,parseFlowRunExecUsers,readFlowRunBackTargets,assertFlowRunReturn} from '../index'
 
 it('requires a single consistent history list before showing or dispatching a normal return',()=>{
   const allowed={allowToBackSteps:[{rowid:'S1'},{rowid:'S2'}]}
@@ -43,4 +43,10 @@ it('preserves one explicit return decision per selected branch and checks the co
   const single=captureFlowRunBranches(data,[{...a,value:{...a.value,selected:false}},b])
   expect(single.nodes).toEqual([{NodeId:'B',ExecUserList:[]}])
   expect(single.isReturn).toBe(true)
+})
+
+it('compares every selected branch without assigning extra visible steps to missing branches',()=>{
+  expect(compareFlowRunSuccessors(['A','B','C'],['D','A','A','C'])).toEqual({
+    matched:[{nodeId:'A',count:2},{nodeId:'C',count:1}],missing:['B'],additional:[{nodeId:'D',count:1}],
+  })
 })

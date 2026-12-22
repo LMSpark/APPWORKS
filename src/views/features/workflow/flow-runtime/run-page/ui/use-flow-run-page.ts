@@ -358,7 +358,9 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
       if (!ds) throw Error('原办理参数空间已失效')
       const command = ds.getView('ApprovalCommand', 'default')
       if (!command) throw Error('原审批命令视图未装配')
-      const readHandoff = captureHandlingReadback(ds, source, () => getRuntime()?.getDataSet(FLOW_WORKBENCH_SCENARIO_ID))
+      const readHandoff = captureHandlingReadback(ds, source, {
+        selectedNodeIds:captured.selectedNodeIds, current:() => getRuntime()?.getDataSet(FLOW_WORKBENCH_SCENARIO_ID),
+      })
       await assertApprovalCommandAvailable(ds, captured.input)
       const assertCurrent = () => {
         assertGeneration(own)

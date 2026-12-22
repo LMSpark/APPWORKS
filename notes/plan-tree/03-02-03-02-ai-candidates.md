@@ -64,6 +64,8 @@
 
 ## 验收标准
 
+2026-12-22 [第 1281 批](../data-space-retirement-ledger.md#appworks-joins-1281)（本地联验）。03、07、08。[蓝图来源复查](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L328)贯穿生成、人工决定和逐件发布比较。原请求与候选随本次决定保留，需求正文和附件路径不进来源摘要。切换、替换和失效在[决定重读](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L58)时拒绝沿用。整批文件按[原行保存](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L197)，跳过、删除回执及两行回执不计成功，另留在途新稿。跨会话采纳键、分项未知查证及企业启用仍待正式回执。
+
 2026-12-20 第 1231 批（03-02-03-02-11，工作包 20，本地验收）。脚本取得的空目标与原生返回一致，列表和以字符串为键的模型集合保留顺序与成员方法约束。页面设计先检查未打开的页面，再用根节点的直接子项核对当前目标，末级返回空列表。规则和脚本两份候选仍由工作台待审，原文件未写入。见[工作令与实际消费](../data-space-retirement-ledger.md#appworks-results-1231)。
 
 2026-12-20 第 1230 批（03-02-03-02-11，工作包 20，本地验收）。从结构化声明核对位置、可选、解构和剩余参数，错误输入在调用前拒绝。校验后按同一份快照派发，等待子对象期间的修改不改变原次工具输入。正式页面设计工作流定义配模拟工具轮次，省略页面 ID 能读取当前原稿，规则和脚本候选均交工作台待审。见[用例和验收范围](../data-space-retirement-ledger.md#appworks-arguments-1230)。

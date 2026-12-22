@@ -120,7 +120,7 @@ type PageFileReview = Readonly<{
 export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
   const componentRegistry = hasInjectionContext() ? (inject(SPARK_REGISTRY_KEY, undefined) ?? null) : undefined
   let disposed = false
-  let readPlanSource: ((nodeId: string) => string | undefined) | undefined
+  let readPlanSource: ((nodeId: string) => ReturnType<typeof describePlanningOrigin>) | undefined
   watch([options.currentEditor, options.currentScopeKey, () => options.ownerSession.generation], () => {
     readPlanSource = undefined
   }, { flush: 'sync' })
@@ -325,7 +325,14 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       assertAiTarget()
       const {summary, effectiveDescription} = resolvePageDesignPlanningContext(workspace.project, pageId)
       const origin = capturePagePlanningSource(workspace.project, summary.nodeId)
-      const planSource = readPlanSource?.(summary.nodeId)
+      const planningReader = readPlanSource
+      const planSource = planningReader?.(summary.nodeId)
+      const assertPlanningSource = () => {
+        origin.assertCurrent()
+        if (planSource && (planningReader !== readPlanSource || readPlanSource?.(summary.nodeId)?.text !== planSource.text)) {
+          throw new Error('原蓝图候选来源已失效，请重新生成页面')
+        }
+      }
       const nodeData = workspace.project.findNodeById(summary.nodeId)?.toNodeData()
       const scenarioCall = readConfigPageScenarioCall(summary.path, nodeData?.dataSpace?.scenarioId)
       const evidence = {projectId: workspace.project.projectId, pageId, nodeData, call: scenarioCall}
@@ -346,7 +353,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         try { captureScene(id) } catch (cause) { unavailable.set(id, cause) }
       }
       const [address] = await Promise.all([sha256(summary.path), nextTick()])
-      const planningText = [describePageScope(evidence, address), planSource, origin.reviewSource, effectiveDescription].filter(Boolean).join('\n\n')
+      const planningText = [describePageScope(evidence, address), planSource?.text, origin.reviewSource, effectiveDescription].filter(Boolean).join('\n\n')
       assertAiTarget()
       options.addStatus(`AI 开始编辑页面 ${pageId}`, 'info')
       const files = await hydrateActivePageToolFromDataViews(pageId, assertAiTarget)
@@ -389,7 +396,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       }
       // 仅对实际引用的场景核原版本。首次加载的配置从本次检查起固定到审查结束。
       const readScenarioConfig = (id: string) => captureScene(id)?.value
-      origin.assertCurrent()
+      assertPlanningSource()
       // 本轮候选会暂时覆盖再撤回工作稿，须在第一次写入前核对上轮决定所留的原稿。
       const priorDrafts = new Map<ProjectBlueprintDomain.PageToolFileName, Entry>()
       const previous = decisionEntries(workspace, summary.nodeId)
@@ -404,6 +411,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         editor: workspace,
         assertCurrent: () => {
           assertAiTarget()
+          assertPlanningSource()
           for (const file of files.values()) file.assertRead()
         },
         componentRegistry,
@@ -444,7 +452,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         const workflow = describeWorkflowSource(result.definitionSource)
         for (const candidate of result.fileCandidates) {
           const calls = candidate.toolCalls?.map(call => `文件变更${describeToolCall(call)}`) ?? []
-          const sourceText = [workflow, ...calls].join('\n')
+          const sourceText = [workflow, ...calls, ...(planSource ? [planSource.trace] : [])].join('\n')
           const { name, before, proposed } = candidate
           const file = files.get(name)
           if (!file?.matches()) {
@@ -473,9 +481,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
                 options.addStatus('需求已变化，请核对本次需求原文，拒绝旧候选后重新生成', 'warning')
                 return
               }
-              if (decision !== 'reject' && planSource && readPlanSource?.(nodeId) !== planSource) {
-                throw new Error('原蓝图候选来源已失效，请重新生成页面')
-              }
+              if (decision !== 'reject') assertPlanningSource()
               if (decision !== 'reject') result.assertReviewTarget(name, decision)
               const current = page.getFileText(name)
               const copied = current !== before && current === proposed
@@ -489,7 +495,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
                 return
               }
               const checkRule = (decision !== 'reject' || keepDraft) && name === 'rule.json'
-              const basis = ruleDecisionBasis(workspace, origin.assertCurrent)
+              const basis = ruleDecisionBasis(workspace, assertPlanningSource)
               if (checkRule) {
                 const node = workspace.project.findNodeById(nodeId)?.toNodeData()
                 const projection = new ProjectBlueprintDomain.PageTool({pageId})
@@ -853,7 +859,7 @@ function describePlanningOrigin(source: string, input: ProjectPlanningAiRunResul
   } else {
     lines.push('本轮策划输入未包含该节点')
   }
-  return lines.join('\n')
+  return {trace: source, text: lines.join('\n')}
 }
 
 /** 留下生成时声明的范围，审查时不读取当前选中节点或业务行。 */

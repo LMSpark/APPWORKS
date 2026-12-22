@@ -35,6 +35,8 @@ export type ApprovalInputCapture = Readonly<{
   input: Readonly<DataRow>;
   /** 从当前工作区捕获的提交正文。 */
   payload: Readonly<DataRow>;
+  /** 原提交选中的节点键。仅核对本人可见后继，不写入命令。 */
+  selectedNodeIds: readonly string[]
   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent: () => void
 }>
@@ -185,7 +187,7 @@ export class FlowRunApprovalInputWorkspace {
     const payload = structuredClone({action: action === 'submit' ? {name: '提交', nodes: branches?.selected} : action === 'forceBack' ? {name: '强退', targetNode: {rowid: nodeId, TITLE: readFlowRunForceTargets(data).find(node => node.id === nodeId)?.title ?? ''}} : {name: action === 'back' ? '返回' : '驳回'}, currentNode: {rowid: String(current['rowid'] ?? current['ROWID'] ?? ''), TITLE: String(current['TITLE'] ?? ''), MEMO: String(current['MEMO'] ?? ''), TYPEID: String(current['TYPEID'] ?? '')}, opinionText: input['idea'], isStart: false, ...(continuation ? {enableNext: continuation.enableNext} : {})})
     const signature = JSON.stringify(input)
     const sourceGuard = this.sourceGuard
-    return {input, payload, assertCurrent: () => {
+    return {input, payload, selectedNodeIds:Object.freeze(nodes.map(node => node.NodeId)), assertCurrent: () => {
       assertPeople?.()
       continuation?.assertCurrent()
       if (this.sourceGuard !== sourceGuard || this.target !== target || JSON.stringify(input) !== signature || JSON.stringify(this.captureParameters(action).input) !== signature) throw Error('办理参数已变化')

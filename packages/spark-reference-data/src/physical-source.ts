@@ -39,19 +39,31 @@ type TableColumn = SourceColumn & Readonly<{
 }>
 
 /** 从应用目录选中数据库关系的原始身份。 */
-type Origin = Readonly<{
+export type PhysicalSourceOrigin = Readonly<{
   /** 原应用主键。 */
   applicationId: string
   /** 原应用与库的正式关系。 */
   relationId: string
 }>
 
-/** 引用选用时的关系与输出。已存引用没有应用关系键，仅按原库核对当前可见范围。 */
+/** 旧引用只保存库名和对象键。复核本次打开时解析出的库及可见关系，不指定默认应用。 */
+type StoredDatabase = Readonly<{
+  /** 当前解析的数据库正式键。 */
+  databaseId: string
+  /** 原查询的数据库名称。 */
+  databaseName: string
+  /** 本次完整查询中通往原库的所有关系。 */
+  storedOrigins: readonly PhysicalSourceOrigin[]
+}>
+
+/** 引用选用时的关系与输出。已存引用只在本次打开的范围内核对。 */
 type OutputPath = PhysicalPath & Readonly<{
   /** 正式库名。 */
   databaseName: string
   /** 从目录选用时确认的应用及库关系。 */
-  origin?: Origin
+  origin?: PhysicalSourceOrigin
+  /** 从已存引用恢复时保留的可见关系，不能以同库新关系替代。 */
+  storedOrigins?: readonly PhysicalSourceOrigin[]
   /** 原宿主按表或视图选定的字段入口。 */
   fieldViewId: string
 }>
@@ -191,7 +203,7 @@ function matchColumns(current: readonly SourceColumn[], expected: readonly Sourc
 }
 
 /** 按已知应用与库关系核原键，不从同名显示项补选。 */
-async function verifyOrigin(source: DataSet, target: Origin & Pick<TableSelection, 'databaseId' | 'databaseName'>, check: () => void): Promise<void> {
+async function verifyOrigin(source: DataSet, target: PhysicalSourceOrigin & Pick<TableSelection, 'databaseId' | 'databaseName'>, check: () => void): Promise<void> {
   await inspect({view: model(source, 'Base_AppAndSource_Relation'), fields: ['rowid','sysid','conid','conName'], check,
     filter: {field:'rowid',operator:'eq',value:target.relationId}}, view => {
     const row = uniqueRow(view, target.relationId)
@@ -222,6 +234,38 @@ export class PhysicalSource {
       description: description(tables, table, 'tbldesc'), columns: tableColumns(fields, id)}
   }
 
+  /** 按正式库键归集同名库，保留本次查询的关系和应用对，不选首行或复制行凭据。 */
+  static captureStoredDatabases(view: DataView, databaseName: string): ReadonlyMap<string, readonly PhysicalSourceOrigin[]> {
+    readable(view)
+    if (view.dataTable?.modelBinding?.modelName !== 'Base_AppAndSource_Relation' || !view.isCompleteResult()) {
+      throw Error('物理来源数据库关系未完整读取')
+    }
+    const groups = new Map<string, PhysicalSourceOrigin[]>()
+    const seen = new Set<string>()
+    for (const row of view.rows) {
+      const relationId = text(view,row,'rowid'), databaseId = text(view,row,'conid')
+      if (seen.has(relationId) || text(view,row,'conName') !== databaseName) throw Error('物理来源数据库关系重复或范围不符')
+      seen.add(relationId)
+      const group = groups.get(databaseId) ?? []
+      group.push(Object.freeze({relationId,applicationId:text(view,row,'sysid')}))
+      groups.set(databaseId,group)
+    }
+    for (const group of groups.values()) Object.freeze(group)
+    return groups
+  }
+
+  /** 已存引用未指定应用，只要求至少一条本次打开时的原关系仍指向同一应用和数据库。 */
+  static async verifyStoredDatabase(source: DataSet, input: StoredDatabase, check: () => void): Promise<void> {
+    await inspect({view: model(source, 'Base_AppAndSource_Relation'), fields: ['rowid','sysid','conid','conName'], check,
+      filter: {field:'conName',operator:'eq',value:input.databaseName}}, view => {
+      const visible = this.captureStoredDatabases(view,input.databaseName).get(input.databaseId)
+      const current = new Map(visible?.map(item => [item.relationId,item.applicationId]))
+      if (!input.storedOrigins.some(item => current.get(item.relationId) === item.applicationId)) {
+        throw Error('物理来源数据库关系已变化或不可见，请重新打开引用')
+      }
+    })
+  }
+
   /** 核原表或视图，拒绝重名、同名换键和优先命中的表别名。返回当次可读说明。 */
   static async verifyPath(input: PhysicalPath): Promise<string> {
     const read = (table: string, nameField: string, titleField: string) => {
@@ -249,14 +293,8 @@ export class PhysicalSource {
     if (input.origin) {
       await verifyOrigin(input.source, {...input.origin, databaseId:input.databaseId, databaseName:input.databaseName}, input.check)
     } else {
-      await inspect({view: model(input.source, 'Base_AppAndSource_Relation'), fields: ['rowid','conid','conName'], check:input.check,
-        filter: {field:'conName',operator:'eq',value:input.databaseName}}, view => {
-        const visible = view.rows.map(row => {
-          if (text(view,row,'conName') !== input.databaseName) throw Error('物理来源数据库范围不符')
-          return text(view,row,'conid')
-        })
-        if (!visible.includes(input.databaseId)) throw Error('物理来源数据库已不可见')
-      })
+      if (!input.storedOrigins) throw Error('物理来源数据库关系缺失')
+      await this.verifyStoredDatabase(input.source, {...input, storedOrigins:input.storedOrigins}, input.check)
     }
     const current = await this.verifyPath(input)
     if ((current || input.name) !== title || !outputs.length) throw Error('物理来源对象标题或输出已变化')

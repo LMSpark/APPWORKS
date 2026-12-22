@@ -22,11 +22,10 @@ import {computed, onMounted, ref, shallowRef} from 'vue'
 import {getSparkNodeChildren, nodeId, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
 import {
-  isReportVersionActive as activeVersion,
   reportReference as reference,
   reportFieldText as textOf,
   commitReportChangesAndRead,
-  assertReportVersionScope,
+  readReportVersionSet,
   reportPendingReason,
   reportSaveReadback,
   stageReportUpdate,
@@ -88,23 +87,13 @@ function captureBinding() {
     if (view(props.infoKey) !== info || view(props.reportKey) !== report || info.dataSet !== report.dataSet
       || info.commitMode !== 'staged' || report.commitMode !== 'staged'
       || info.rows.filter(row => info.getPkKey(row) === props.infoId).length !== 1) throw Error('原报表已变化')
-    assertReportVersionScope(report, null)
-    const currentKeys = new Set<string>()
-    const active = report.rows.filter(row => {
-      report.captureReadRow(row, [...report.effectivePkFields, 'RptID'])()
-      if (reference(row['RptID']) !== String(props.infoId)) return false
-      const rowKey = reference(report.getPkKey(row))
-      if (!rowKey || currentKeys.has(rowKey)) throw Error('报表版本键缺失或重复')
-      currentKeys.add(rowKey)
-      report.captureReadRow(row, ['State'])()
-      return activeVersion(row['State'])
-    })
+    const {keys:currentKeys,active} = readReportVersionSet(report,props.infoId,'all')
     if (keys.size === 0) {
       for (const rowKey of currentKeys) keys.add(rowKey)
     } else if (keys.size !== currentKeys.size || [...keys].some(item => !currentKeys.has(item))) {
       throw Error('原报表版本范围已变化')
     }
-    if (active.length !== 1 || active[0] !== version || report.rows.filter(row => String(report.getPkKey(row)) === id).length !== 1) {
+    if (active !== version || report.rows.filter(row => String(report.getPkKey(row)) === id).length !== 1) {
       throw Error('该版本不是当前报表的唯一启用版本')
     }
   }

@@ -19,7 +19,7 @@ vi.mock('@/platform-adapters/page-delivery/file-transport', async () => (await i
 
 beforeEach(resetDevStatePageFileFixture)
 
-it.each(['rebind', 'undo', 'unused', 'stable', 'freshNode', 'foreignPlan', 'unavailable'])('生成期间按原场景复核工单规则 %s', async mode => {
+it.each(['rebind', 'undo', 'unused', 'stable', 'freshNode', 'foreignPlan', 'expiredPlan', 'unavailable'])('生成期间按原场景复核工单规则 %s', async mode => {
   const entry = node('demo-node', 'Demo', reviewTarget(mode), 'APP-A', '工单页面')
   if (mode === 'stable' && entry.navigation) entry.navigation = {...entry.navigation, publishInMenu:false, openMode:'modal'}
   entry.source = { implGate: 'open', upstreamContractsSatisfied: true, planningAttachmentRef: 'orders-v1.docx' }
@@ -33,7 +33,8 @@ it.each(['rebind', 'undo', 'unused', 'stable', 'freshNode', 'foreignPlan', 'unav
     pageFiles.files.set('demo/rule.json', '[]')
     pageFiles.files.set('demo/script.js', 'original')
     pageFiles.files.set('demo/style.css', 'baseline')
-    await preparePlanningReview(state, mode)
+    let currentPlan = true
+    await preparePlanningReview(state, mode, () => currentPlan)
     const page = state.project.getActivePage()!
     const source = (modelId: string) => JSON.stringify({scenarioId:'OTHER', tables:{
       Internal:{modelBinding:{modelId, modelName:'Orders'}, views:{default:{}}},
@@ -48,13 +49,20 @@ it.each(['rebind', 'undo', 'unused', 'stable', 'freshNode', 'foreignPlan', 'unav
         const context = readPageDesignRunContext('orders')
         if (!context) throw Error('缺少本次工作流上下文')
         guardPageDesignEditor(state.editor, context.allowedOperations, context).project.writePageFile({fileName:'rule.json', text})
-        if (!['stable', 'freshNode', 'foreignPlan'].includes(mode)) file.setText(source('replacement'))
+        if (!['stable', 'freshNode', 'foreignPlan', 'expiredPlan'].includes(mode)) file.setText(source('replacement'))
         if (mode === 'undo') expect(file.undo()).toBe(true)
         return 'completed'
       })
       await state.runPageDesignAi({requestId:'orders', description:'工单查询'})
       expect(page.getFileText('rule.json')).toBe('[]')
-      if (['unused', 'stable', 'freshNode', 'foreignPlan'].includes(mode)) {
+      if (mode === 'expiredPlan') {
+        state.pageAiReview.value[0]!.decide('accept')
+        const original = state.capturePageAiDecisions('demo-node','demo')
+        expect(await original.read()).toHaveLength(1)
+        currentPlan = false
+        expect(() => original.assertCurrent()).toThrow('页面人工决定已变化')
+        expect(await state.capturePageAiDecisions('demo-node','demo').read()).toEqual([])
+      } else if (['unused', 'stable', 'freshNode', 'foreignPlan'].includes(mode)) {
         expect(state.pageAiReview.value[0]!.planningText).toContain('demo-node')
         await expectPlanningEvidence(state.pageAiReview.value[0]!.planningText, mode)
         await checkRuleDecision(state, file, {mode, replacement:source('changed-after-review')})
@@ -559,9 +567,9 @@ async function expectPlanningEvidence(text: string, mode: string) {
   expect(text).toContain('附件正文版本未核验')
 }
 
-async function preparePlanningReview(state: ReturnType<typeof useDevState>, mode: string) {
+async function preparePlanningReview(state: ReturnType<typeof useDevState>, mode: string, matches: () => boolean) {
   await ensureDevStateActivePageLoaded(state)
-  if (!['unused', 'stable', 'freshNode', 'foreignPlan'].includes(mode)) return
+  if (!['unused', 'stable', 'freshNode', 'foreignPlan', 'expiredPlan'].includes(mode)) return
   const runner = await import('@/services/project-planning/project-planning-ai-runner')
   const { buildProjectPlanningAgentInput } = await import('@/services/project-planning/project-planning-agent-workflow-binding')
   const run = vi.spyOn(runner, 'runProjectPlanningAiSession').mockImplementation(async command => ({
@@ -578,7 +586,7 @@ async function preparePlanningReview(state: ReturnType<typeof useDevState>, mode
     requestId: 'plan-request', candidateId: 'plan-candidate',
     definitionSource: { directoryKey: 'planning', workflowId: 'plan', designId: 'plan', designSchema: 1, sha256: 'plan-definition' },
     savedBlueprint: true, sawToolCall: true, blueprintDirty: false,
-    matchesConfirmedPlan: (project, id) => mode !== 'unused' && project === command.editor.project && (id === 'demo-node' || id === project.rootNode?.id),
+    matchesConfirmedPlan: (project, id) => matches() && mode !== 'unused' && project === command.editor.project && (id === 'demo-node' || id === project.rootNode?.id),
   }))
   try {
     state.openProjectPlanningDocumentImportDialog()
@@ -751,6 +759,10 @@ async function checkRuleDecision(state: ReturnType<typeof useDevState>, file: Sc
   const pending = capture()
   const decisions = await pending.read()
   expect(decisions).toHaveLength(1)
+  const source = decisions[0]?.sourceText ?? ''
+  expect(source.includes('请求 plan-request · 候选 plan-candidate')).toBe(['stable','freshNode'].includes(input.mode))
+  expect(source).not.toContain('initial-project.docx')
+  expect(source).not.toContain('原工单需求')
   file.setText(input.replacement)
   if (input.mode === 'unused') {
     expect(await pending.read()).toEqual(decisions)

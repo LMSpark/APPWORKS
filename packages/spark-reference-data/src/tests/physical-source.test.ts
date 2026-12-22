@@ -86,3 +86,28 @@ it('rejects incomplete results, missing type access and an invalidated caller wi
     for(const table of Object.values(source.tables))expect(table.viewList).toHaveLength(1)
   } finally {source.destroy()}
 })
+
+it('requires an original application and relation pair without choosing a default for a stored reference',async()=>{
+  const {source,records,hidden}=catalog()
+  try {
+    const relations=records['Base_AppAndSource_Relation']!
+    relations.push({rowid:'R2',sysid:'B',conid:'D',conName:'业务库'})
+    const view=source.getView('Base_AppAndSource_Relation')!
+    await view.refresh()
+    const capture=()=>PhysicalSource.captureStoredDatabases(view,'业务库').get('D')!
+    const storedOrigins=capture()
+    expect(storedOrigins).toHaveLength(2)
+    const verify=()=>PhysicalSource.verifyStoredDatabase(source,{databaseName:'业务库',databaseId:'D',storedOrigins},()=>{})
+    relations.shift()
+    await verify()
+    relations[0]!['sysid']='A'
+    await expect(verify()).rejects.toThrow('数据库关系')
+    relations[0]!['rowid']='R3'
+    await expect(verify()).rejects.toThrow('数据库关系')
+    await view.refresh()
+    expect(capture()).toEqual([{relationId:'R3',applicationId:'A'}])
+    hidden.add('sysid')
+    await expect(verify()).rejects.toThrow()
+    expect(view.dataTable?.viewList).toHaveLength(1)
+  } finally {source.destroy()}
+})

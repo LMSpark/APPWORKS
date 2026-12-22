@@ -175,15 +175,17 @@ export class ExcelFieldReference{
  private async selectStoredPhysical(input:Selection):Promise<void>{
   if(input.kind==='Dict')throw new Error('已存物理引用种类错误')
   const reference=this.assertStored(input,input.kind),scope=this.#stored,databaseId=scope?.databaseId,parts=reference.refTable.split('@'),name=parts[1]
-  if(!databaseId||!name)throw new Error('已存引用物理库身份缺失')
+  const storedOrigins=scope?.storedOrigins,databaseName=parts[0]
+  if(!databaseId||!databaseName||!storedOrigins||!name)throw new Error('已存引用物理库身份缺失')
   const object=selected(input.source,input.kind==='Table'?'_Base_TblList':'_Base_ViewList','storedObject')
   if(object.view.currentRow!==object.row||text(object,'rowid')!==reference.refDataid||text(object,input.kind==='Table'?'tblname':'vewname')!==name)throw new Error('已存引用对象已变化')
   const fields=this.physicalFields({source:input.source,kind:input.kind,scope:'stored',id:reference.refDataid})
-  if(fields.values.textField===reference.textField&&fields.values.valueField===reference.valueField){input.check();return}
   const check=()=>{this.assertStored(input,input.kind);for(const source of [object,...fields.witnesses]){if(selected(input.source,source.view.tableName,source.view.viewId).row!==source.row)throw new Error('引用路径校验期间来源选择已变化')}}
+  await PhysicalSource.verifyStoredDatabase(input.source,{databaseName,databaseId,storedOrigins},check)
+  if(fields.values.textField===reference.textField&&fields.values.valueField===reference.valueField){input.check();return}
   await PhysicalSource.verifyPath({source:input.source,databaseId,name,id:reference.refDataid,kind:input.kind,check});check()
   this.apply({isDict:0,refDataid:reference.refDataid,refTable:reference.refTable,refTableDesc:text(object,input.kind==='Table'?'tbldesc':'vewdesc',true)||name,filterField:'',filterValue:'',...fields.values},input.check,
-   {source:input.source,resolveSource:this.input.resolveSource,kind:input.kind,databaseId,objectId:reference.refDataid,textId:fields.textId,valueId:fields.valueId})
+   {source:input.source,resolveSource:this.input.resolveSource,kind:input.kind,databaseId,storedOrigins,objectId:reference.refDataid,textId:fields.textId,valueId:fields.valueId})
  }
  /** @param input 原正式来源中的选择；确认前不修改原映射，成功后仍未保存。 */
  async select(input:Selection):Promise<void>{

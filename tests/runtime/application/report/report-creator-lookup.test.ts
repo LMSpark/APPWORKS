@@ -30,7 +30,7 @@ function backend() {
   http.primaryKeys['Base_UserInfo'] = 'ID'
   http.records = {
     Base_ReportInfo: [{rowid: 'REPORT', RptName: '原业务报表', createuser: 'C-DIRECTORY', version_id: 'VERSION'}],
-    Base_Report: [{rowid: 'VERSION', RptID: 'REPORT', Version: '历史版本甲', createuser: 'C-VERSION'}],
+    Base_Report: [{rowid: 'VERSION', RptID: 'REPORT', Version: '历史版本甲', State: '1', createuser: 'C-VERSION'}],
     Base_UserInfo: [
       {ID: 'PHYSICAL-DIRECTORY', rowid: 'C-DIRECTORY', UserName: '报表创建人甲'},
       {ID: 'PHYSICAL-VERSION', rowid: 'C-VERSION', UserName: '版本创建人乙'},

@@ -1019,7 +1019,7 @@ describe('模型绑定原目标', () => {
   })
 })
 
-it.each(['缺页','未报总数','换报表','同键重查','归属不可读'])('P18 历史版本在%s时不展示并允许只读恢复',async mode=>{
+it.each(['缺页','未报总数','换报表','同键重查','归属不可读','重复启用','无效状态'])('P18 历史版本在%s时不展示并允许只读恢复',async mode=>{
   const f=await open()
   await seed(f)
   const versions=f.runtime.resolveView(`${scenario}@Base_Report@byReport`)!
@@ -1030,10 +1030,16 @@ it.each(['缺页','未报总数','换报表','同键重查','归属不可读'])(
   const count=mode==='未报总数'?vi.spyOn(versions,'countReported','get').mockReturnValue(false)
     :mode==='缺页'?vi.spyOn(versions,'total','get').mockReturnValue(3):undefined
   const spy=vi.spyOn(versions,'refresh').mockImplementationOnce(async()=>{
-    const result=await refresh()
-    if(mode==='同键重查')await f.info.refresh()
-    if(mode==='换报表')versions.queryContext={reportId:'R2'}
-    return result
+    const original=f.http.records['Base_Report']!
+    if(mode==='重复启用'||mode==='无效状态'){
+      f.http.records['Base_Report']=original.map(row=>({...row,State:mode==='重复启用'?'1':'unknown'}))
+    }
+    try{
+      const result=await refresh()
+      if(mode==='同键重查')await f.info.refresh()
+      if(mode==='换报表')versions.queryContext={reportId:'R2'}
+      return result
+    }finally{f.http.records['Base_Report']=original}
   })
   try{
     await rowAction(f,'历史版本',infoRow(f))
@@ -1041,6 +1047,8 @@ it.each(['缺页','未报总数','换报表','同键重查','归属不可读'])(
     await flushPromises()
     expect(f.wrapper.findAllComponents(RendererTable)).toHaveLength(1)
     expect(document.body.textContent).toContain('重读版本')
+    if(mode==='重复启用')expect(document.body.textContent).toContain('多个启用版本')
+    if(mode==='无效状态')expect(document.body.textContent).toContain('版本状态无效')
     hidden.mockRestore()
     count?.mockRestore()
     await f.click('重读版本')

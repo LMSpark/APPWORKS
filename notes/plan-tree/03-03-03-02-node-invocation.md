@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-22 [第 1281 批](../data-space-retirement-ledger.md#appworks-joins-1281)（本地联验）。02。[同组双入口联验](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L815)从第一节点读到原数据后，在另一节点分别替换规则文件、引用缺失视图。前者在装配场景前拒绝，后者销毁失败实例。修正后独立打开、切换时迟到响应未写回，第一节点仍读原视图。需在实际发布组以两个获准入口重验。
+
 2026-12-20 [第 1246 批](../data-space-retirement-ledger.md#appworks-shared-host-1246)（03-03-03-02-02，本地已验）。将内置三文件的完整性检查和一次装载收进项目模型。宿主继续明确给出工具身份和文件来源。30 处已改用 `PageTool.fromBundledFiles`，缺件、规则损坏和同页实例隔离用例通过。
 
 2026-12-19 第 1179 批（03-03-03-02-04，本地）。[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L590)固定原引用与方法返回对象各自的校验函数和接收者。写入前、投影后、弹窗前后及异步失败时复核。[工单详情](../../tests/ui/component/host-command-result.test.ts#L282)核按原键 42 交付，取值时换版不覆盖原行，投影后换版保留已交付行并停止后续显示。弹窗期间替换证明不能绕过原校验，过期异常不转发，成功提示和下一步仅在有效时继续。未验证实服授权和业务回执。

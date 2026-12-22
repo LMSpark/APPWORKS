@@ -7,6 +7,6 @@
 export {readCanAutoSubmitAfter} from './flow-run-auto-submit'
 export {parseFlowRunExecUsers} from './flow-run-exec-users'
 export {parseFlowRunHandleNodeOptions, readFlowRunAllowForceBack, assertFlowRunCurrentNode, readFlowRunAllowCreator, readFlowRunBackTargets, readFlowRunForceTargets, assertFlowRunReturn, readFlowRunNextTargets, assertFlowRunBranches} from './flow-run-handle-options'
-export {captureFlowRunBranches} from './input/branches'
+export {captureFlowRunBranches, compareFlowRunSuccessors} from './input/branches'
 export {captureHandlingPeople} from './input/handling-people'
 export {captureWorkflowUserSelection} from './input/user-selection'

@@ -46,6 +46,24 @@ it('rejects a retired picker source when a staged field is saved directly throug
  expect(f.target.http.saves).toEqual([])
 })
 
+it.each(['select','save','reopen'])('rejects a replaced database relationship on stored reference %s',async phase=>{
+ const f=await fixture()
+ const command=await stored(f,{isDict:0,refDataid:'T1',refTable:'数据库一@table_one',textField:'name',valueField:'id',filterField:'',filterValue:''})
+ const restore=()=>command.restoreStored({loadSource:loadSource(f),assertCurrent:()=>{}})
+ await restore()
+ const relation=f.source.http.records['Base_AppAndSource_Relation']!.find(row=>row['conid']==='D1')!
+ const select=()=>command.select({scope:'stored',kind:'Table',source:f.source.dataSet,check:()=>{}})
+ f.choose('Base_TblField','F1','storedTableText')
+ if(phase==='save')await select()
+ relation['rowid']='REPLACED'
+ if(phase==='reopen'){
+  await restore()
+  f.choose('Base_TblField','F1','storedTableText')
+  await select()
+ }else if(phase==='select')await expect(select()).rejects.toThrow('数据库关系')
+ else await expect(f.target.ds.saveChanges({views:[{tableName:'Base_ImportData_Field',viewId:'default'}]})).rejects.toThrow('数据库关系')
+ expect(f.target.http.saves).toEqual([])
+})
 it('rechecks an edited stored reference without borrowing an application from another database relationship',async()=>{
  const f=await fixture()
  const command=await stored(f,{isDict:0,refDataid:'T1',refTable:'数据库一@table_one',textField:'name',valueField:'id',filterField:'',filterValue:''})

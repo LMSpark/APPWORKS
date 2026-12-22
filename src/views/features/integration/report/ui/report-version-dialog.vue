@@ -27,12 +27,11 @@ import {buildDataViewKey, getSparkNodeChildren, type DataRow, type DataView, typ
 import * as Components from '@spark-appworks/spark-component'
 import FeatureRecordDialog from '@/views/features/shared/record/feature-record-dialog.vue'
 import {
-  isReportVersionActive as activeVersion,
   isReportFlagOn as isOn,
   reportReference as reference,
   reportFieldText as textOf,
   commitReportChangesAndRead,
-  assertReportVersionScope,
+  readReportVersionSet,
   reportPendingReason,
   stageReportUpdate,
 } from '@spark-appworks/spark-report'
@@ -80,18 +79,10 @@ type VersionReadback = Readonly<{
 }>
 let pending: VersionReadback | undefined
 /** 目录可展示尚未启用的版本，但每行必须来自本次报表的完整范围。 */
-function checkCatalog(versions: DataView): Set<string> {
-  versions.captureReadResult()()
+function checkCatalog(versions: DataView) {
   if (view(versionKey) !== versions || versions.dataSet !== view(props.infoKey).dataSet ||
     versions.queryContext['reportId'] !== String(props.infoId)) throw Error('原报表或版本视图已变化')
-  assertReportVersionScope(versions, props.infoId)
-  const keys = new Set<string>()
-  for (const item of versions.rows) {
-    const key = reference(captureVersion(versions, item))
-    if (!key || keys.has(key)) throw Error('报表版本键缺失或重复')
-    keys.add(key)
-  }
-  return keys
+  return readReportVersionSet(versions,props.infoId,'report')
 }
 /** 本次回执和当前目录各自核对。允许并发新增，不以其他版本替代原目标。 */
 function verifyConfirmed(target: VersionReadback, readback?: string): void {
@@ -193,15 +184,7 @@ function captureVersionSet(versions: DataView) {
       || info.commitMode !== 'staged') throw Error('原报表或版本视图已变化')
   }
   assertCurrent()
-  const keys = checkCatalog(versions)
-  let active: DataRow | undefined
-  for (const item of versions.rows) {
-    captureVersion(versions, item, ['State'])
-    if (activeVersion(item['State'])) {
-      if (active) throw Error('报表头与启用版本不一致')
-      active = item
-    }
-  }
+  const {keys,active} = checkCatalog(versions)
   if (active) captureVersion(versions, active, ['DataFormID'])
   if ((active ? String(idOf(versions, active)) : '') !== reference(head['version_id'])
     || reference(active?.['DataFormID']) !== reference(head['version_dataid'])) throw Error('报表头与启用版本不一致')

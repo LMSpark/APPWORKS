@@ -8,7 +8,7 @@ import {isRecord} from '@spark-appworks/spark-utils'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {RendererButton, RendererTable, Spark, registerAllRenderers} from '@spark-appworks/spark-component'
 import {createDynamicRouter} from '../../../../packages/spark-app/src/router/dynamic'
-import {createDimensionRuntime, keys, scenario, seedDimensionRule} from './dimension.fixture'
+import {createDimensionRuntime, keys, scenario, seedDimensionRule, validRuleDefinition} from './dimension.fixture'
 import {provideTestPageService} from '../../../support/helpers/page-service-host'
 
 const state: {runtime: PageRuntime | undefined} = vi.hoisted(() => ({runtime: undefined}))
@@ -332,6 +332,42 @@ describe('维度规则页面入口与生命周期', () => {
     expect(f.http.saves).toHaveLength(2)
     await f.router.push('/clean')
     expect(f.router.currentRoute.value.path).toBe('/clean')
+  })
+
+  it('规则治理保留固定编码草稿，补入唯一有效定义后保存并在独立实例重开', async () => {
+    const f = await open({preload: false})
+    await f.click('新增规则')
+    const id = [...f.rule.dirtyTracking.pendingCreateIds][0]
+    if (id === undefined) throw Error('缺少规则身份')
+    f.rule.updateEditingValue(id, 'rule_code', 'approved')
+    f.rule.updateEditingValue(id, 'rule_name', '正式启用')
+    f.rule.updateEditingValue(id, 'event_code', 'expense')
+    f.rule.updateEditingValue(id, 'status', true)
+    await f.click('添加结果')
+    const resultId = f.result.getPkKey(f.result.rows[0]!)!
+    f.result.updateEditingValue(resultId, 'dim_category', 'finance')
+    f.result.updateEditingValue(resultId, 'dim_code', 'cost')
+    f.result.updateEditingValue(resultId, 'value_expr', 'item.code')
+    f.http.records['Bil_Dimension_Source_Binding'] = [{id: 'B', binding_code: 'cost', source_application_id: 'APP',
+      source_node_id: 'NODE', source_kind: 'data-model', source_model_id: 'MODEL', source_model_meta_name: 'Expense',
+      source_contract_id: null, event_code: 'expense', payload_version: 1, binding_version: 1,
+      effective_from: null, effective_to: null, status: 1}]
+    f.http.records['Bil_Dimension_Definition'] = []
+    await f.click('保存规则')
+    expect(f.http.saves).toHaveLength(0)
+    expect(document.querySelector('.rule-editor [role=alert]')?.textContent).toContain('固定维度')
+    expect(f.instance.isDirty).toBe(true)
+    f.http.records['Bil_Dimension_Definition'] = [validRuleDefinition()]
+    await f.click('保存规则')
+    await vi.waitFor(() => expect(f.instance.isDirty).toBe(false))
+    expect(f.http.saves).toHaveLength(2)
+    const reopened = await createDimensionRuntime(String(id), true, false)
+    runtimes.push(reopened.runtime)
+    reopened.http.records = structuredClone(f.http.records)
+    await Promise.all([reopened.rule.refresh(), reopened.result.refresh()])
+    expect(reopened.rule.rows).toMatchObject([{rowid: id, status: true, event_code: 'expense'}])
+    expect(reopened.result.rows).toMatchObject([{rowid: resultId, rule_id: String(id), dim_code_type: 'CONST', dim_code: 'cost'}])
+    expect(reopened.http.saves).toHaveLength(0)
   })
 
   it('取消新规则时不留下规则或子项草稿', async () => {

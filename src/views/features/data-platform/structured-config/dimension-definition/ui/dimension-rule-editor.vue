@@ -11,7 +11,7 @@ AI用途：按规则键绑定子视图，分组核对保存结果与未确认操
       <p v-if="hint" role="alert">{{ hint }}</p>
       <p v-if="!current" role="alert">原规则编辑身份已变化，不能处理本窗修改。</p>
       <p v-else-if="foreignUnknown" role="alert">存在其他操作的待核验提交，本窗不能接管。</p>
-      <p>规则引用既有事件合同。停用草稿也须至少配置一条结果；启用前须核实正式来源锚点。</p>
+      <p>规则引用既有事件合同。停用草稿也须至少配置一条结果；启用前核对事件与有效来源，每个固定维度编码须有唯一有效定义。</p>
       <FeatureRecordFields :data-view-key="ruleKey" :record-id="ruleId" :row="editing(rule, ruleId)"
         :specs="ruleFields" :locked="locked" :columns="2" />
 
@@ -46,9 +46,10 @@ AI用途：按规则键绑定子视图，分组核对保存结果与未确认操
 
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, shallowRef} from 'vue'
-import {DimensionValidity} from '@spark-appworks/spark-reference-data'
+import {DimensionRuleDefinitions, DimensionValidity} from '@spark-appworks/spark-reference-data'
 import {DataSetSavePreflightError, DataViewFilter, type DataRow, type DataSetSaveJournal, type DataView} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, RendererButton, RendererDialog, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
+import {formalBit} from '@/platform-adapters/resources/structured-config/dimension-source/view-support'
 import FeatureRecordFields from '@/views/features/shared/record/feature-record-fields.vue'
 import {missingFeatureField, type FeatureFieldSpec} from '@/views/features/shared/record/feature-field-spec'
 import {RESULT_SPECS, conditionSpecs, enabled, ruleSpecs, text, validateResult} from './dimension-field-spec'
@@ -58,7 +59,7 @@ type Id = string | number
 type ExpectedRow = Readonly<{id: Id; action: 'added' | 'changed' | 'deleted'; values: Readonly<Record<string, unknown>>
   identity: Readonly<Record<string, unknown>>}>
 type SaveGroup = Readonly<{view: DataView; ids: readonly Id[]; rows: readonly ExpectedRow[]}>
-type RuleEditorProps = Readonly<{ruleKey: string; conditionKey: string; resultKey: string; eventKey: string; bindingKey: string
+type RuleEditorProps = Readonly<{ruleKey: string; conditionKey: string; resultKey: string; eventKey: string; bindingKey: string; definitionKey: string
   ruleId: Id; created: boolean}>
 
 const props = defineProps<RuleEditorProps>()
@@ -73,13 +74,13 @@ function view(key: string): DataView {
   return found
 }
 const rule = view(props.ruleKey), condition = view(props.conditionKey), result = view(props.resultKey)
-const events = view(props.eventKey), bindings = view(props.bindingKey), owner = rule.dataSet
-if (!runtime || !owner || [condition, result, events, bindings].some(item => item.dataSet !== owner)) {
+const events = view(props.eventKey), bindings = view(props.bindingKey), definitions = view(props.definitionKey), owner = rule.dataSet
+if (!runtime || !owner || [condition, result, events, bindings, definitions].some(item => item.dataSet !== owner)) {
   throw new Error('规则编辑器缺少同一DataSet')
 }
 const page = runtime, dataSet = owner
-const keys = [props.ruleKey, props.conditionKey, props.resultKey, props.eventKey, props.bindingKey]
-const views = [rule, condition, result, events, bindings]
+const keys = [props.ruleKey, props.conditionKey, props.resultKey, props.eventKey, props.bindingKey, props.definitionKey]
+const views = [rule, condition, result, events, bindings, definitions]
 const editedViews = [rule, condition, result]
 const contexts = views.map(item => JSON.stringify(item.queryContext))
 const owned = new Map<DataView, Set<Id>>([[rule, new Set([props.ruleId])], [condition, new Set()], [result, new Set()]])
@@ -88,7 +89,7 @@ const binding = {...props}
 const ruleFields = ruleSpecs(props.eventKey).map(spec =>
   !binding.created && spec.field === 'account_set_id' ? {...spec, readonly: true} : spec)
 const conditionFields = conditionSpecs(props.resultKey)
-let originalEventId: Id | undefined
+let activation: Readonly<{eventId: Id; definitions: DimensionRuleDefinitions}> | undefined
 const busy = ref(false), hint = ref(''), revision = ref(0), accepted = ref(false)
 const proof = shallowRef<readonly SaveGroup[]>(), originalBatchId = shallowRef<string>()
 let active = true
@@ -110,7 +111,7 @@ function isCurrent(): boolean {
   return active && !page.destroyed && !dataSet.destroyed && sparkConsume(PAGE_RUNTIME) === page
     && props.ruleId === binding.ruleId && props.created === binding.created
     && props.ruleKey === binding.ruleKey && props.conditionKey === binding.conditionKey && props.resultKey === binding.resultKey
-    && props.eventKey === binding.eventKey && props.bindingKey === binding.bindingKey
+    && props.eventKey === binding.eventKey && props.bindingKey === binding.bindingKey && props.definitionKey === binding.definitionKey
     && keys.every((key, index) => page.resolveView(key) === views[index] && JSON.stringify(views[index]?.queryContext) === contexts[index])
 }
 const current = computed(() => {void revision.value; return isCurrent()})
@@ -278,44 +279,69 @@ function ruleAccount(header: Readonly<DataRow>): string {
   return account
 }
 
+function fixedCodes() {
+  return resultIds.value.flatMap((id, index) => {
+    const row = result.getEditingRow(id)
+    if (!row) throw Error(`结果 ${index + 1} 已不存在`)
+    if (existingChildren.get(result)?.has(id)) {
+      const source = result.rows.find(item => result.getPkKey(item) === id)
+      if (!source) throw Error('原规则结果已变化')
+      result.captureReadRow(source, ['dim_code_type', 'dim_code'])()
+    }
+    if (row['dim_code_type'] === 'FIELD') return []
+    const code = row['dim_code']
+    if (row['dim_code_type'] !== 'CONST' || typeof code !== 'string') throw Error(`结果 ${index + 1} 固定维度编码无效`)
+    return [{line: index + 1, code}]
+  })
+}
 async function validateActivation(header: Readonly<DataRow>, retry: boolean): Promise<void> {
-  const eventMatches = events.rows.filter(item => text(item, 'event_code') === text(header, 'event_code') && enabled(item, 'status'))
+  const code = text(header, 'event_code')
+  if (events.filterExpression || events.scopeFilter) throw Error('事件合同存在额外筛选，无法确认编码唯一')
+  const eventMatches = events.rows.filter(item => text(item, 'event_code') === code && enabled(item, 'status'))
   if (eventMatches.length !== 1) throw new Error('启用规则须绑定唯一已启用的事件合同')
   const event = eventMatches[0]
-  if (!event || ['event_code', 'biz_category', 'status'].some(field => events.fieldAccess(event, field).read !== 'visible')) {
+  const fields = [events.primaryKey, 'event_code', 'biz_category', 'status']
+  if (!event || fields.some(field => events.fieldAccess(event, field).read !== 'visible')) {
     throw new Error('事件合同字段不可读取，无法校验规则')
   }
-  if (!text(event, 'biz_category') || text(header, 'biz_category') !== text(event, 'biz_category')) {
-    throw new Error('启用规则的业务分类须与事件合同一致')
-  }
+  const category = text(event, 'biz_category')
+  if (!category || text(header, 'biz_category') !== category) throw new Error('启用规则的业务分类须与事件合同一致')
   const eventId = events.getPkKey(event)
   if (eventId === undefined) throw new Error('事件合同缺少正式身份')
+  const original = activation
+  const checkEvent = events.captureReadRow(event, fields)
   const observed = revision.value
-  if (retry) {
-    const code = text(header, 'event_code')
-    const fresh = await events.queryOptionRows({
-      fields: [events.primaryKey, 'event_code', 'biz_category', 'status'],
-      filter: DataViewFilter.condition({field: 'event_code', operator: 'eq', value: code}).toJSON(),
-    })
-    const matches = fresh.filter(item => text(item, 'event_code') === code && enabled(item, 'status'))
-    const currentEvent = matches[0]
-    if (!isCurrent() || !preflightRetry.value || !currentEvent || matches.length !== 1 || eventId !== originalEventId
-      || events.getPkKey(currentEvent) !== eventId || text(currentEvent, 'biz_category') !== text(header, 'biz_category')) {
-      throw new Error('原保存批次或正式事件合同已变化，不能启用规则')
-    }
-  } else originalEventId = eventId
+  const assertCurrent = () => {
+    if (!isCurrent()) throw new Error('规则编辑身份已变化')
+    if (revision.value !== observed) throw new Error('规则或事件合同在核验期间已变化，请重新保存')
+    if (retry && (!preflightRetry.value || original?.eventId !== eventId)) throw Error('原保存批次或正式事件合同已变化，不能启用规则')
+    checkEvent()
+  }
+  const codes = fixedCodes()
+  assertCurrent()
   let rows: DataRow[]
   try {
-    rows = await bindings.queryOptionRows({fields: anchorFields, context: {eventCode: text(header, 'event_code')}})
+    rows = await bindings.queryOptionRows({fields: anchorFields, context: {eventCode: code}})
   } catch (cause) {
     throw new Error(`无法完整读取正式来源锚点：${cause instanceof Error ? cause.message : String(cause)}`)
   }
-  if (!isCurrent()) throw new Error('规则编辑身份已变化')
-  if (revision.value !== observed) throw new Error('规则或事件合同在核验期间已变化，请重新保存')
+  assertCurrent()
+  const fresh = await events.queryOptionRows({fields,
+    filter: DataViewFilter.condition({field: 'event_code', operator: 'eq', value: code}).toJSON()})
+  assertCurrent()
+  const matches = fresh.filter(item => item['event_code'] === code && enabled(item, 'status'))
+  const current = matches[0]
+  if (!current || matches.length !== 1 || events.getPkKey(current) !== eventId || current['biz_category'] !== category) {
+    throw new Error('正式事件合同已变化，请重新核对后启用规则')
+  }
+  const resolved = await DimensionRuleDefinitions.resolve({verification: definitions, codes, readFlag: formalBit, assertCurrent})
+  assertCurrent()
+  if (retry && original) resolved.assertUnchanged(original.definitions)
   const now = Date.now()
-  if (!rows.some(row => validAnchor(row, text(header, 'event_code'), now))) {
+  if (!rows.some(row => validAnchor(row, code, now))) {
     throw new Error('启用规则须存在身份完整且在有效期内的已启用来源锚点')
   }
+  if (!retry) activation = {eventId, definitions: resolved}
 }
 async function validate(): Promise<void> {
   const header = rule.getEditingRow(binding.ruleId)
@@ -530,6 +556,7 @@ function releaseOriginalCapture(): void {
     const journal = dataSet.cancelPreparedSaveJournal(groupSaveOptions(groups), batchId)
     if (journal.batchId !== null) throw Error('原保存批次仍在办理')
     proof.value = undefined
+    activation = undefined
     originalBatchId.value = undefined
     hint.value = '已解除原保存批次，剩余草稿可重新确认'
     changed()

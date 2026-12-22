@@ -17,6 +17,7 @@ export const keys = {
   result: `${scenario}@Bil_Dimension_Rule_Result@byRule`,
   event: `${scenario}@Bil_Dimension_Rule_Template@default`,
   binding: `${scenario}@Bil_Dimension_Source_Binding@default`,
+  validationDefinition: `${scenario}@Bil_Dimension_Definition@bindingValidation`,
   validationBinding: `${scenario}@Bil_Dimension_Source_Binding@validationByEvent`,
 }
 type Table = Readonly<{modelBinding: {modelId: string; modelName: string}; columns?: Array<{name: string; computeExpression?: string}>
@@ -166,6 +167,10 @@ export async function createDimensionSourceRuntime() {
     loadScenario: async id => id === scenario ? dataSet : catalog})
   await runtime.load()
   return {http, dataSet, catalog, runtime}
+}
+
+export function validRuleDefinition() {
+  return {id: 'D1', definition_code: 'cost', definition_name: '成本', version_no: 7, status: true, effective_from: null, effective_to: null}
 }
 
 export async function seedDimensionRule(f: Awaited<ReturnType<typeof createDimensionRuntime>>): Promise<void> {

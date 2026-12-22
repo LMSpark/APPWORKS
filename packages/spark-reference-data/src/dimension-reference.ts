@@ -1,7 +1,7 @@
 /**
  * @module @spark-appworks/spark-reference-data:dimension-reference
  * 职责：以候选行及同模型独立查询核对本次选用的维度，保留原选择和编辑状态。
- * 边界：只读已选正式键，不按同码替换，不用映射版本推定定义版本。
+ * 边界：来源按已选键、规则按固定编码在当前视图核验。不得用同码换键或以映射版本代替定义版本。
  * AI用途：校验选择时与保存前的定义差异，等待其他校验后再次检查原选择和有效期。
  */
 import {DataViewFilter, type DataView, type DataRow} from '@spark-appworks/spark-data'
@@ -91,4 +91,80 @@ export async function verifyDimensionReferences(input: ReferenceCheck): Promise<
   }
   check()
   return check
+}
+
+/** 规则中明确按常量取值的结果。行号只用于给出修正位置。 */
+type RuleCode = Pick<Selection, 'line' | 'code'>
+
+/** 仅查本次规则引用的固定编码，字段取码由正式运行服务解释。 */
+type RuleCodeQuery = Pick<ReferenceCheck, 'verification' | 'readFlag' | 'assertCurrent'> & Readonly<{
+  /** 每个结果一项，重复编码只查一次。 */
+  codes: readonly RuleCode[]
+}>
+
+/** 只为本次待派发操作保留定义身份，不向规则回填或推定历史归属。 */
+type ResolvedDefinition = Readonly<{
+  /** 正式定义键，同码换键不能沿用。 */
+  id: string | number
+  /** 本次正式查询返回的定义版本。 */
+  revision: number
+  /** 同版本改期也要求重新确认。 */
+  period: DimensionValidity
+}>
+
+/** 用规则的固定编码定位本次可见的唯一有效定义，保留零派发重试时的对照。 */
+export class DimensionRuleDefinitions {
+  /** 同一核验视图及本次使用的正式定义。 */
+  private constructor(private readonly view: DataView, private readonly selected: ReadonlyMap<string, ResolvedDefinition>) {}
+
+  /** 只读核验视图，不刷新目录。空集合表示本次没有固定编码。 */
+  static async resolve(input: RuleCodeQuery): Promise<DimensionRuleDefinitions> {
+    const {verification, readFlag, assertCurrent} = input
+    assertCurrent()
+    if (verification.dataTable?.modelBinding?.modelName !== 'Bil_Dimension_Definition' || verification.primaryKey !== 'id') {
+      throw Error('固定维度缺少正式定义核验视图')
+    }
+    const labels = new Map<string, string>()
+    for (const {code, line} of input.codes) {
+      if (code.length === 0 || code !== code.trim()) throw Error(`结果 ${line} 固定维度编码无效`)
+      if (!labels.has(code)) labels.set(code, `结果 ${line} 固定维度`)
+    }
+    const selected = new Map<string, ResolvedDefinition>()
+    if (!labels.size) return new DimensionRuleDefinitions(verification, selected)
+    if (verification.filterExpression || verification.scopeFilter) throw Error('固定维度核验视图存在额外筛选，无法确认编码唯一')
+    const rows = await verification.queryOptionRows({fields,
+      filter: DataViewFilter.condition({field: 'definition_code', operator: 'in', value: [...labels.keys()]}).toJSON()})
+    assertCurrent()
+    const now = Date.now()
+    const ids = new Set<string>()
+    for (const row of rows) {
+      const code = row['definition_code'], id = row['id']
+      if (typeof code !== 'string') throw Error('固定维度查询未返回正式编码')
+      const label = labels.get(code)
+      if (!label) throw Error('固定维度查询返回了未指定的编码')
+      const validId = (typeof id === 'string' && id.length > 0 && id === id.trim()) || (typeof id === 'number' && Number.isSafeInteger(id))
+      if (!validId || ids.has(String(id))) throw Error(`${label}定义键无法确认`)
+      ids.add(String(id))
+      const status = readFlag(row['status'])
+      if (status === 0) continue
+      const period = DimensionValidity.read(row)
+      if (status !== 1 || !period) throw Error(`${label}定义状态或有效期无效`)
+      if (!period.contains(now)) continue
+      if (selected.has(code)) throw Error(`${label}有多个有效定义，无法确定采用版本`)
+      selected.set(code, {id, revision: version(row, label), period})
+    }
+    for (const [code, label] of labels) if (!selected.has(code)) throw Error(`${label}没有可用定义，请核对编码、启用状态和有效期`)
+    return new DimensionRuleDefinitions(verification, selected)
+  }
+
+  /** 仅当原批次没有派发、同一视图的有效定义仍相同时才可沿用。 */
+  assertUnchanged(original: DimensionRuleDefinitions): void {
+    if (this.view !== original.view || this.selected.size !== original.selected.size) throw Error('原批次固定维度范围已变化')
+    for (const [code, current] of this.selected) {
+      const prior = original.selected.get(code)
+      if (current.id !== prior?.id || current.revision !== prior.revision || !current.period.matches(prior.period)) {
+        throw Error('固定维度定义、版本或有效期已变化，请放弃原批次后重新确认')
+      }
+    }
+  }
 }

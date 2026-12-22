@@ -1,6 +1,6 @@
 import {expect, it} from 'vitest'
 import {DataSet} from '@spark-appworks/spark-data'
-import {DimensionValidity, verifyDimensionReferences} from '../index'
+import {DimensionValidity, DimensionRuleDefinitions, verifyDimensionReferences} from '../index'
 
 const start = '2024-02-29T08:00:00+08:00'
 const end = '2024-02-29T00:00:01Z'
@@ -75,4 +75,54 @@ it('requires the same table in the same runtime, even with the same model ID and
     first.data.destroy()
     second.data.destroy()
   }
+})
+
+it('checks only the current fixed codes, leaving the original directory and its selection alone', async () => {
+  const {data, request, row} = await fixture()
+  try {
+    const codes = [{line:2, code:'cost'}, {line:4, code:'cost'}]
+    const original = request.candidates.rows[0]
+    const prior = await DimensionRuleDefinitions.resolve({...request,codes})
+    const fresh = await DimensionRuleDefinitions.resolve({...request,codes})
+    fresh.assertUnchanged(prior)
+    expect(request.candidates.rows[0]).toBe(original)
+    row.version_no = '4'
+    const newer = await DimensionRuleDefinitions.resolve({...request,codes})
+    expect(() => newer.assertUnchanged(prior)).toThrow('版本')
+    row.version_no = '3'
+    row.id = 'D2'
+    const changed = await DimensionRuleDefinitions.resolve({...request,codes})
+    expect(() => changed.assertUnchanged(prior)).toThrow('固定维度')
+    const empty = await DimensionRuleDefinitions.resolve({...request,codes:[]})
+    expect(() => empty.assertUnchanged(prior)).toThrow('范围')
+  } finally {data.destroy()}
+})
+
+it('does not transfer a rule check to another runtime with an identical definition', async () => {
+  const first = await fixture(), second = await fixture()
+  try {
+    const codes = [{line:1, code:'cost'}]
+    const before = await DimensionRuleDefinitions.resolve({...first.request,codes})
+    const after = await DimensionRuleDefinitions.resolve({...second.request,codes})
+    expect(() => after.assertUnchanged(before)).toThrow('范围')
+  } finally {first.data.destroy(); second.data.destroy()}
+})
+
+it('rejects unexpected, unreadable or expired definitions and a stale editor after the query', async () => {
+  const {data, request, row} = await fixture()
+  try {
+    const input = {...request, codes:[{line:3, code:'cost'}]}
+    await expect(DimensionRuleDefinitions.resolve({...input,codes:[{line:1,code:' cost'}]})).rejects.toThrow('编码无效')
+    await expect(DimensionRuleDefinitions.resolve({...input,codes:[{line:1,code:'other'}]})).rejects.toThrow('未指定')
+    let checked = false
+    await expect(DimensionRuleDefinitions.resolve({...input,assertCurrent:() => {
+      if (checked) throw Error('编辑器已释放')
+      checked = true
+    }})).rejects.toThrow('编辑器已释放')
+    row.status = '?'
+    await expect(DimensionRuleDefinitions.resolve(input)).rejects.toThrow('结果 3 固定维度定义状态')
+    row.status = '1'
+    row.effective_to = '2020-01-01'
+    await expect(DimensionRuleDefinitions.resolve(input)).rejects.toThrow('没有可用定义')
+  } finally {data.destroy()}
 })

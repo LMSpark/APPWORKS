@@ -81,7 +81,8 @@ AI用途：迁移参考仓 integration/dimension 页面时，核对规则启用�
       :title="dialog.title" :specs="dialog.specs" :columns="dialog.columns" :width="dialog.columns === 2 ? 900 : 660" :validate="dialog.validate"
       @close="closeDialog" />
     <DimensionRuleEditor v-if="ready && ruleDialog" :key="ruleDialog.epoch" :rule-key="ruleKey" :condition-key="conditionKey"
-      :result-key="resultKey" :event-key="templateKey" :binding-key="validationBindingKey" :rule-id="ruleDialog.id" :created="ruleDialog.created"
+      :result-key="resultKey" :event-key="templateKey" :binding-key="validationBindingKey"
+      :definition-key="validationDefinitionKey" :rule-id="ruleDialog.id" :created="ruleDialog.created"
       @close="closeRuleDialog" />
   </RendererSection>
 </template>
@@ -118,6 +119,7 @@ const bindingKey = () => bindingKeyRef.value
 const templateKey = key('Rule_Template'), ruleKey = key('Rule'), definitionKey = key('Definition'), dictTypeKey = key('Dict_Type')
 const categoryKey = key('Biz_Category'), mappingKey = key('Source_Mapping', 'byBinding'), eventBindingKey = key('Source_Binding', 'byEvent')
 const validationBindingKey = key('Source_Binding', 'validationByEvent')
+const validationDefinitionKey = key('Definition', 'bindingValidation')
 const conditionKey = key('Rule_Condition', 'byRule'), resultKey = key('Rule_Result', 'byRule'), dictItemKey = key('Dict_Item', 'byType')
 
 type Dialog = Readonly<{key: string; id: string | number; created: boolean; title: string; specs: readonly FeatureFieldSpec[]

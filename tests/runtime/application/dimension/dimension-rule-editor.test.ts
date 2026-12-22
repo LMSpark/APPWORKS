@@ -6,7 +6,7 @@ import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {FieldSelect, FieldText, PAGE_RUNTIME, PAGE_SERVICE, RendererButton, RendererDialog, Spark, registerAllRenderers, useSparkComponent} from '@spark-appworks/spark-component'
 import {createTestPageService} from '../../../support/helpers/page-service-host'
 import DimensionRuleEditor from '@/views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor.vue'
-import {createDimensionRuntime, keys, seedDimensionRule} from './dimension.fixture'
+import {createDimensionRuntime, keys, seedDimensionRule, validRuleDefinition} from './dimension.fixture'
 
 const wrappers: VueWrapper[] = [], runtimes: PageRuntime[] = []
 beforeEach(() => {
@@ -23,6 +23,7 @@ afterEach(() => {
 async function open(existing = false, anchorMetadata = true) {
   const f = await createDimensionRuntime('R1', anchorMetadata)
   runtimes.push(f.runtime)
+  f.http.records['Bil_Dimension_Definition'] = [validRuleDefinition()]
   if (existing) {
     await seedDimensionRule(f)
   } else {
@@ -36,7 +37,7 @@ async function open(existing = false, anchorMetadata = true) {
     sparkProvide(PAGE_RUNTIME, f.runtime)
     sparkProvide(PAGE_SERVICE, createTestPageService())
     return () => h(DimensionRuleEditor, {ruleKey: keys.rule, conditionKey: keys.condition, resultKey: keys.result,
-      eventKey: keys.event, bindingKey: keys.validationBinding, ruleId: boundId.value, created: !existing, onClose: closed})
+      eventKey: keys.event, bindingKey: keys.validationBinding, definitionKey: keys.validationDefinition, ruleId: boundId.value, created: !existing, onClose: closed})
   }})
   const wrapper = mount(Host, {attachTo: document.body, global: {plugins: [ElementPlus, Spark.createPlugin()]}})
   wrappers.push(wrapper)
@@ -346,6 +347,134 @@ describe('维度规则整组编辑', () => {
     expect(f.http.saves).toHaveLength(0)
   })
 
+  it.each(['disabled', 'replaced', 'duplicate', 'category', 'hidden'] as const)('首次启用重查页面打开后发生变化的事件合同 %s', async mode => {
+    const f = await open(true)
+    f.http.records['Bil_Dimension_Source_Binding'] = [anchor()]
+    const records = f.http.records['Bil_Dimension_Rule_Template']!
+    if (mode === 'disabled') records[0]!['status'] = false
+    if (mode === 'replaced') records[0]!['rowid'] = 'EVENT2'
+    if (mode === 'duplicate') records.push({...records[0], rowid: 'EVENT2'})
+    if (mode === 'category') records[0]!['biz_category'] = 'other'
+    if (mode === 'hidden') f.http.hiddenFieldsById['Bil_Dimension_Rule_Template'] = {EVENT1: ['biz_category']}
+    const original = f.events.rows[0]
+    const reads = f.http.reads.length
+    f.rule.updateEditingValue('R1', 'status', true)
+    await f.click('保存规则')
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.http.reads.slice(reads).some(r => r.table === 'Bil_Dimension_Rule_Template')).toBe(true)
+    expect(f.events.rows[0]).toBe(original)
+    expect(f.rule.getEditingRow('R1')?.['status']).toBe(true)
+    expect(document.querySelector('.rule-editor [role=alert]')?.textContent).toMatch(/事件合同|biz_category/)
+    expect(f.closed).not.toHaveBeenCalled()
+  })
+
+  it.each(['missing', 'disabled', 'duplicate', 'expired', 'invalid version', 'hidden'] as const)('固定编码启用须查唯一有效定义 %s', async mode => {
+    const f = await open(true)
+    f.http.records['Bil_Dimension_Source_Binding'] = [anchor()]
+    const definitions = f.http.records['Bil_Dimension_Definition']!
+    if (mode === 'missing') definitions.splice(0, 1)
+    if (mode === 'disabled') definitions[0]!['status'] = false
+    if (mode === 'duplicate') definitions.push({...definitions[0], id: 'D2'})
+    if (mode === 'expired') definitions[0]!['effective_to'] = '2001-01-01'
+    if (mode === 'invalid version') definitions[0]!['version_no'] = 0
+    if (mode === 'hidden') f.http.hiddenFieldsById['Bil_Dimension_Definition'] = {D1: ['version_no']}
+    f.rule.updateEditingValue('R1', 'status', true)
+    await f.click('保存规则')
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.closed).not.toHaveBeenCalled()
+    expect(document.querySelector('.rule-editor [role=alert]')?.textContent).toMatch(/固定维度|version_no/)
+    expect(f.rule.getEditingRow('R1')?.['status']).toBe(true)
+    expect(f.result.getEditingRow('RESULT1')?.['dim_code']).toBe('cost')
+  })
+
+  it.each(['事件合同', '固定维度'])('额外筛选不能把重复的%s判为唯一', async kind => {
+    const f = await open(true)
+    f.http.records['Bil_Dimension_Source_Binding'] = [anchor()]
+    if (kind === '固定维度') {
+      f.http.records['Bil_Dimension_Definition']!.push({...validRuleDefinition(), id: 'OTHER'})
+      const view = f.runtime.resolveView(keys.validationDefinition)!
+      view.filterExpression = {field: 'id', operator: 'eq', value: 'D1'}
+    } else {
+      const events = f.http.records['Bil_Dimension_Rule_Template']!
+      events.push({...events[0], rowid: 'OTHER'})
+      f.events.filterExpression = {field: 'rowid', operator: 'eq', value: 'EVENT1'}
+    }
+    f.rule.updateEditingValue('R1', 'status', true)
+    await f.click('保存规则')
+    expect(f.http.saves).toHaveLength(0)
+    expect(document.querySelector('.rule-editor [role=alert]')?.textContent).toContain(kind)
+    expect(f.closed).not.toHaveBeenCalled()
+  })
+
+  it('固定维度查询等待期间来源过期，不能沿用查询前的时点', async () => {
+    const f = await open(true)
+    const deadline = Date.now() + 60_000
+    f.http.records['Bil_Dimension_Source_Binding'] = [anchor({effective_to: new Date(deadline).toISOString()})]
+    f.http.beforeDefinitionRead = async table => {
+      if (table === 'Bil_Dimension_Definition') vi.spyOn(Date, 'now').mockReturnValue(deadline + 1)
+    }
+    f.rule.updateEditingValue('R1', 'status', true)
+    await f.click('保存规则')
+    expect(document.body.textContent).toContain('有效期内的已启用来源锚点')
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.closed).not.toHaveBeenCalled()
+  })
+
+  it('批量核验不同固定编码，不按字段名查定义，也不刷新定义目录', async () => {
+    const f = await open()
+    f.http.records['Bil_Dimension_Source_Binding'] = [anchor()]
+    const defs = f.http.records['Bil_Dimension_Definition']!
+    defs.push({...validRuleDefinition(), id: 'D2', definition_code: 'dept'},
+      {...validRuleDefinition(), id: 'D3', definition_code: 'private'}, {...validRuleDefinition(), id: 'D4', status: false})
+    f.http.hiddenFieldsById['Bil_Dimension_Definition'] = {D3: ['version_no']}
+    const directory = f.dataSet.getView('Bil_Dimension_Definition')!
+    await directory.refresh()
+    const original = directory.rows[0]
+    await f.addResult()
+    await f.addResult()
+    const other = await f.addResult(), dynamic = await f.addResult()
+    f.result.updateEditingValue(other, 'dim_code', 'dept')
+    f.result.updateEditingValue(dynamic, 'dim_code_type', 'FIELD')
+    f.result.updateEditingValue(dynamic, 'dim_code', 'root.dynamicCode')
+    f.rule.updateEditingValue('R1', 'status', true)
+    const reads = f.http.reads.length
+    await f.click('保存规则')
+    expect(f.closed).toHaveBeenCalledWith('规则已保存并回读确认')
+    const queries = f.http.reads.slice(reads).filter(r => r.table === 'Bil_Dimension_Definition')
+    expect(queries).toHaveLength(1)
+    const query = JSON.stringify(queries[0]?.data)
+    expect(query).toContain('cost')
+    expect(query).toContain('dept')
+    expect(query).not.toContain('root.dynamicCode')
+    expect(directory.rows[0]).toBe(original)
+    expect(f.http.records['Bil_Dimension_Rule_Result']?.[3]).toMatchObject({dim_code_type: 'FIELD', dim_code: 'root.dynamicCode'})
+  })
+
+  it('只按字段取码时不请求固定定义', async () => {
+    const f = await open(true)
+    f.http.records['Bil_Dimension_Source_Binding'] = [anchor()]
+    f.http.records['Bil_Dimension_Definition'] = []
+    f.result.updateEditingValue('RESULT1', 'dim_code_type', 'FIELD')
+    f.result.updateEditingValue('RESULT1', 'dim_code', 'root.dynamicCode')
+    f.rule.updateEditingValue('R1', 'status', true)
+    await f.click('保存规则')
+    expect(f.closed).toHaveBeenCalledWith('规则已保存并回读确认')
+    expect(f.http.reads.filter(r => r.table === 'Bil_Dimension_Definition')).toHaveLength(0)
+  })
+
+  it('核固定编码期间改动原结果，保留新输入且不派发', async () => {
+    const f = await open(true)
+    f.http.records['Bil_Dimension_Source_Binding'] = [anchor()]
+    f.rule.updateEditingValue('R1', 'status', true)
+    f.http.beforeDefinitionRead = async table => {
+      if (table === 'Bil_Dimension_Definition') f.result.updateEditingValue('RESULT1', 'dim_code', 'late')
+    }
+    await f.click('保存规则')
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.result.getEditingRow('RESULT1')?.['dim_code']).toBe('late')
+    expect(f.closed).not.toHaveBeenCalled()
+  })
+
   it('缺少正式锚点完整身份时明确阻止启用', async () => {
     const f = await open(false, false)
     await f.addResult()
@@ -484,6 +613,8 @@ describe('维度规则整组编辑', () => {
     await vi.waitFor(() => expect(f.rule.hasUnconfirmedSave).toBe(true))
     const priorReads = f.http.reads.length
     f.http.records['Bil_Dimension_Source_Binding'] = [anchor({effective_to: '2000-01-01T00:00:00Z'})]
+    f.http.records['Bil_Dimension_Definition'] = []
+    f.http.records['Bil_Dimension_Rule_Template'] = []
     await f.click('核验原保存结果')
     expect(document.body.textContent).toContain('SPARK_SAVE_UNVERIFIABLE')
     expect(f.rule.hasUnconfirmedSave).toBe(true)
@@ -681,6 +812,26 @@ it.each(['expired', 'disabled', 'event', 'replaced', 'valid'] as const)('零派�
     expect(f.rule.getEditingRow('R1')?.['status']).toBe(true)
     expect(f.button('放弃原批次').props('disabled')).toBe(false)
   }
+})
+
+it.each(['id', 'version_no', 'effective_to'] as const)('零派发重试拒绝同码定义改变 %s，放弃原批次后可重新确认', async field => {
+  const f = await open(true)
+  f.http.records['Bil_Dimension_Source_Binding'] = [anchor()]
+  f.rule.updateEditingValue('R1', 'status', true)
+  vi.spyOn(f.rule, 'prepareQuerySave').mockImplementationOnce(() => {throw new Error('临时预检失败')})
+  await f.click('保存规则')
+  const batch = f.dataSet.saveJournal.batchId
+  expect(batch).toBeTruthy()
+  f.http.records['Bil_Dimension_Definition']![0]![field] = {id: 'D2', version_no: 8, effective_to: '2999-12-31'}[field]
+  await f.click('重试原保存')
+  expect(f.http.saves).toHaveLength(0)
+  expect(f.dataSet.saveJournal.batchId).toBe(batch)
+  expect(document.querySelector('.rule-editor [role=alert]')?.textContent).toContain('固定维度')
+  await f.click('放弃原批次')
+  expect(f.dataSet.saveJournal.batchId).toBeNull()
+  await f.click('保存规则')
+  expect(f.http.saves).toHaveLength(1)
+  expect(f.closed).toHaveBeenCalledWith('规则已保存并回读确认')
 })
 
 it('启用重试等待锚点时原批次被取消，不得新建批次派发', async () => {

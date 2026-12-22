@@ -114,6 +114,155 @@ const directoryDeleteCases = [
     reference: {rowid: 'REF-1', biz_category: 'unused'}},
 ] as const
 
+const directorySaveCases = [
+  {...directoryDeleteCases[0], addLabel: '新增维度', name: 'definition_name', duplicate: '维度编码已存在',
+    row: {...validRuleDefinition(), value_type: 'string', cardinality: 'single', null_policy: 'allow'}},
+  {...directoryDeleteCases[1], addLabel: '新增分类', name: 'biz_category_name', duplicate: '分类编码已存在'},
+] as const
+
+type DirectoryCase = typeof directorySaveCases[number]
+
+async function createDirectoryDraft(entry: DirectoryCase, occupied?: string) {
+  const f = await open({tab: entry.tab, prepare: fixture => {
+    fixture.http.records[entry.table] = occupied ? [{...entry.row, [entry.code]: occupied}] : []
+  }})
+  await f.click(entry.addLabel)
+  const view = f.dataSet.getView(entry.table)!
+  const id = [...view.dirtyTracking.pendingCreateIds][0]
+  if (id === undefined) throw Error('目录缺少新增行')
+  view.updateEditingValue(id, entry.code, 'newCode')
+  view.updateEditingValue(id, entry.name, '新增目录')
+  await flushPromises()
+  return {f, view, id}
+}
+
+async function editDirectoryDraft(entry: DirectoryCase) {
+  const f = await open({tab: entry.tab, prepare: fixture => {fixture.http.records[entry.table] = [{...entry.row}]}})
+  const view = f.dataSet.getView(entry.table)!
+  const rendered = f.wrapper.findAllComponents(RendererTable).find(item => item.props('dataViewKey')?.endsWith(`@${entry.table}@default`))
+  const edit = rendered?.props('actions')?.children?.find(item => typeof item === 'object' && item?.props?.['label'] === '编辑')
+  const row = view.rows.find(item => view.getPkKey(item) === entry.id)
+  if (!row || typeof edit !== 'object' || typeof edit.props?.['onClick'] !== 'function') throw Error('缺少目录编辑入口')
+  edit.props['onClick'](row)
+  await flushPromises()
+  return {f, view, id: entry.id}
+}
+
+describe('目录编码保存', () => {
+  it.each(directorySaveCases)('$tab 新增首写前出现停用同码，保留草稿改码后仅写一次并在新实例重开', async entry => {
+    const {f, view, id} = await createDirectoryDraft(entry)
+    f.http.records[entry.table] = [{...entry.row, [entry.code]: 'newCode', status: false}]
+    await f.click('确定')
+    expect(f.http.saves).toHaveLength(0)
+    expect(document.body.textContent).toContain(entry.duplicate)
+    expect(view.getEditingRow(id)?.[entry.code]).toBe('newCode')
+    expect(f.instance.isDirty).toBe(true)
+    view.updateEditingValue(id, entry.code, 'freeCode')
+    await f.click('确定')
+    expect(f.http.saves, document.body.textContent ?? '').toHaveLength(1)
+    expect(f.http.saves[0]?.added).toMatchObject([{[entry.code]: 'freeCode'}])
+    const reopened = await createDimensionRuntime('R1', true, false)
+    runtimes.push(reopened.runtime)
+    reopened.http.records = structuredClone(f.http.records)
+    const fresh = reopened.dataSet.getView(entry.table)!
+    await fresh.refresh()
+    expect(fresh.rows.find(row => fresh.getPkKey(row) === id)).toMatchObject({[entry.code]: 'freeCode', [entry.name]: '新增目录'})
+    expect(reopened.http.saves).toHaveLength(0)
+  })
+
+  it.each(directorySaveCases)('$tab 重查已读编码的空白差异，已释放的旧值不再阻断', async entry => {
+    const {f} = await createDirectoryDraft(entry, ' newCode ')
+    await f.click('确定')
+    expect(f.http.saves).toHaveLength(0)
+    expect(document.body.textContent).toContain(entry.duplicate)
+    f.http.records[entry.table] = [{...entry.row, [entry.code]: 'anotherCode'}]
+    await f.click('确定')
+    expect(f.http.saves).toHaveLength(1)
+    expect(f.http.saves[0]?.added).toMatchObject([{[entry.code]: 'newCode'}])
+  })
+
+  it.each(directorySaveCases)('$tab 改码拒绝新占用和原行换码', async entry => {
+    const {f, view, id} = await editDirectoryDraft(entry)
+    view.updateEditingValue(id, entry.code, 'occupied')
+    f.http.records[entry.table]?.push({...entry.row, [entry.key]: 'elsewhere', [entry.code]: 'occupied'})
+    await f.click('确定')
+    expect(f.http.saves).toHaveLength(0)
+    expect(document.body.textContent).toContain(entry.duplicate)
+    f.http.records[entry.table] = [{...entry.row, [entry.code]: 'changed'}]
+    await f.click('确定')
+    expect(f.http.saves).toHaveLength(0)
+    expect(document.body.textContent).toContain('原目录编码')
+    expect(view.getEditingRow(id)?.[entry.code]).toBe('occupied')
+  })
+
+  it.each(directorySaveCases)('$tab 改码只按原码和拟用码核对，原提交未知只读原键不重复查重', async entry => {
+    const {f, view, id} = await editDirectoryDraft(entry)
+    const start = f.http.reads.length
+    f.http.failAfterWrite = true
+    view.updateEditingValue(id, entry.code, 'newCode')
+    await f.click('确定')
+    expect(view.hasUnconfirmedSave).toBe(true)
+    expect(f.http.saves).toHaveLength(1)
+    expect(f.http.reads.slice(start)).toHaveLength(1)
+    expect(f.http.reads[start]?.data).toMatchObject({Table: [{Filter: {Field: entry.code, Operator: 'in',
+      ValueFun: {Type: 'GetConstValue', Value: ['newCode', entry.key === 'id' ? entry.row.definition_code : entry.row.biz_category_code]}}}], PageParam: {index: 1, size: 3}})
+    const seen = f.http.reads.length
+    await f.click('核验原保存结果')
+    expect(view.hasUnconfirmedSave).toBe(false)
+    expect(f.http.saves).toHaveLength(1)
+    expect(f.http.reads.slice(seen).map(read => read.data)).not.toContainEqual(expect.objectContaining({
+      Table: [expect.objectContaining({Filter: expect.objectContaining({Field: entry.code})})],
+    }))
+    expect(view.rows.find(row => view.getPkKey(row) === id)?.[entry.code]).toBe('newCode')
+  })
+
+  it.each(directorySaveCases)('$tab 查重等待期间改码，旧结果不能派发新值', async entry => {
+    const {f, view, id} = await createDirectoryDraft(entry)
+    f.http.beforeDefinitionRead = async name => {
+      if (name !== entry.table) return
+      delete f.http.beforeDefinitionRead
+      view.updateEditingValue(id, entry.code, 'changedLater')
+    }
+    await f.click('确定')
+    expect(f.http.saves).toHaveLength(0)
+    expect(view.getEditingRow(id)?.[entry.code]).toBe('changedLater')
+    await f.click('确定')
+    expect(f.http.saves).toHaveLength(1)
+    expect(f.http.saves[0]?.added).toMatchObject([{[entry.code]: 'changedLater'}])
+  })
+
+  it.each(directorySaveCases)('$tab 不采纳缺行的空结果和不可读编码', async entry => {
+    const {f, view, id} = await createDirectoryDraft(entry)
+    const release = f.http.interceptors.response.use({onResponse: response => {
+      release()
+      const result = isRecord(response.data) ? response.data['Result'] : undefined
+      const page = isRecord(result) ? result['data'] : undefined
+      if (!isRecord(page)) throw Error('缺少目录查重响应')
+      page['Count'] = 1
+      return response
+    }})
+    await f.click('确定')
+    expect(f.http.saves).toHaveLength(0)
+    expect(document.body.textContent).toContain('无法完整核对')
+    f.http.records[entry.table] = [{...entry.row, [entry.code]: 'newCode'}]
+    f.http.hiddenFields[entry.table] = [entry.code]
+    await f.click('确定')
+    expect(f.http.saves).toHaveLength(0)
+    expect(document.body.textContent).toContain('不可读')
+    expect(view.getEditingRow(id)?.[entry.code]).toBe('newCode')
+  })
+
+  it.each(directorySaveCases)('$tab 只改名称不查重，不拦截本行', async entry => {
+    const {f, view, id} = await editDirectoryDraft(entry)
+    const reads = f.http.reads.length
+    view.updateEditingValue(id, entry.name, '更名')
+    f.http.beforeSave = async () => {expect(f.http.reads).toHaveLength(reads)}
+    await f.click('确定')
+    expect(f.http.saves, document.body.textContent ?? '').toHaveLength(1)
+    expect(f.http.saves[0]?.changed).toMatchObject([{[entry.key]: id, [entry.name]: '更名'}])
+  })
+})
+
 async function directoryDeleteConfirmation(f: Awaited<ReturnType<typeof open>>, entry: typeof directoryDeleteCases[number]) {
   const view = f.dataSet.getView(entry.table)
   if (!view) throw Error('缺少原目录视图')

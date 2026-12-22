@@ -78,7 +78,7 @@ AI用途：迁移参考仓 integration/dimension 页面时，核对规则启用�
       </RendererTabPane>
     </RendererTabs>
     <FeatureRecordDialog v-if="ready && dialog" :key="dialog.epoch" :data-view-key="dialog.key" :record-id="dialog.id" :created="dialog.created"
-      :title="dialog.title" :specs="dialog.specs" :columns="dialog.columns" :width="dialog.columns === 2 ? 900 : 660" :validate="dialog.validate"
+      :title="dialog.title" :specs="dialog.specs" :columns="dialog.columns" :width="dialog.columns === 2 ? 900 : 660"
       @close="closeDialog" />
     <DimensionRuleEditor v-if="ready && ruleDialog" :key="ruleDialog.epoch" :rule-key="ruleKey" :condition-key="conditionKey"
       :result-key="resultKey" :event-key="templateKey" :binding-key="validationBindingKey"
@@ -123,7 +123,7 @@ const validationDefinitionKey = key('Definition', 'bindingValidation')
 const conditionKey = key('Rule_Condition', 'byRule'), resultKey = key('Rule_Result', 'byRule'), dictItemKey = key('Dict_Item', 'byType')
 
 type Dialog = Readonly<{key: string; id: string | number; created: boolean; title: string; specs: readonly FeatureFieldSpec[]
-  columns: number; validate?: (row: Readonly<DataRow>) => string | undefined; epoch: number}>
+  columns: number; epoch: number}>
 type DirectoryDeleteTarget = Readonly<{viewKey: string; view: DataView; id: string | number; queryContext: DataView['queryContext']}>
 type DirectoryDeletion = DirectoryDeleteTarget & Readonly<{phase: 'receipt'; batchId: string} | {phase: 'readback'}>
 const tab = ref('binding'), busy = ref(false), message = ref(''), revision = ref(0)
@@ -289,23 +289,16 @@ async function refreshAll(): Promise<void> {
 }
 
 const DIALOGS: Record<string, Readonly<{title: string; specs: () => readonly FeatureFieldSpec[]; columns?: number
-  defaults: () => Record<string, unknown>; validate?: (id: string | number, row: Readonly<DataRow>) => string | undefined}>> = {
+  defaults: () => Record<string, unknown>}>> = {
   [definitionKey]: {title: '维度定义', specs: () => DEFINITION_SPECS,
-    defaults: () => ({value_type: 'string', cardinality: 'single', null_policy: 'allow', version_no: 1, status: 1}),
-    validate: (id, row) => unique(definitionKey, ['definition_code'])(id, row) ? undefined : '维度编码已存在'},
-  [categoryKey]: {title: '业务分类', specs: () => CATEGORY_SPECS, defaults: () => ({status: true, sort_no: rows(categoryKey).length + 1}),
-    validate: (id, row) => unique(categoryKey, ['biz_category_code'])(id, row) ? undefined : '分类编码已存在'},
-}
-function unique(viewKey: string, fields: readonly string[]): (id: string | number, row: Readonly<DataRow>) => boolean {
-  const target = view(viewKey)
-  return (id, row) => !target.rows.some(other => target.getPkKey(other) !== id && fields.every(field => text(other, field) === text(row, field)))
+    defaults: () => ({value_type: 'string', cardinality: 'single', null_policy: 'allow', version_no: 1, status: 1})},
+  [categoryKey]: {title: '业务分类', specs: () => CATEGORY_SPECS, defaults: () => ({status: true, sort_no: rows(categoryKey).length + 1})},
 }
 function open(viewKey: string, id: string | number, created: boolean): void {
   const meta = DIALOGS[viewKey]
   if (!meta) throw new Error(`维度中心未登记编辑视图 ${viewKey}`)
-  const validate = meta.validate
-  dialog.value = {key: viewKey, id, created, title: `${created ? '新增' : '编辑'}${meta.title}`, specs: meta.specs(), columns: meta.columns ?? 1,
-    ...(validate ? {validate: (row: Readonly<DataRow>) => validate(id, row)} : {}), epoch: ++epoch}
+  dialog.value = {key: viewKey, id, created, title: `${created ? '新增' : '编辑'}${meta.title}`, specs: meta.specs(),
+    columns: meta.columns ?? 1, epoch: ++epoch}
 }
 const add = (viewKey: string) => guarded(async () => {
   const meta = DIALOGS[viewKey], target = view(viewKey)

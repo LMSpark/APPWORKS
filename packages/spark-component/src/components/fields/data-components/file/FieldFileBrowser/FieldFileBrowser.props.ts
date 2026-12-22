@@ -7,4 +7,4 @@
 import type { SparkFilePickerFieldProps, SparkNodeProps } from '../../../../shared-types'
 
 /** 将文件浏览组件关联到文件选择字段，沿用字段绑定和文件选择操作。 */
-export type RFileBrowserProps = SparkNodeProps & SparkFilePickerFieldProps
+export type RFileBrowserProps = SparkNodeProps & SparkFilePickerFieldProps<string>

@@ -5,7 +5,7 @@
  * AI用途：核对原行、编辑检查点和保存回执，结果未知时只核验原提交。
  */
 import {computed,onBeforeUnmount,ref,shallowRef,toRaw,type ComputedRef} from 'vue'
-import {readSingleViewSaveReceipt,type DataSet,type DataView,type DataRow,type DataSetSaveJournal,type DataSetSaveJournalView,type DataSetSaveRecoverableAction} from '@spark-appworks/spark-data'
+import {DataSetSavePreflightError,readSingleViewSaveReceipt,type DataSet,type DataView,type DataRow,type DataSetSaveJournal,type DataSetSaveJournalView,type DataSetSaveRecoverableAction} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {recordValueProof} from './record-value-proof.js'
 /** 明确区分本窗保存、取消与关闭保留原修改。 */
@@ -217,11 +217,22 @@ export function useDataViewRecordEditing(input:DataViewRecordEditingInput):DataV
    finish('cancelled')
   }catch(cause){message(cause)}
  }
+ // 只释放本窗首写、明确零派发的单行校验失败。调用者已准备的批次和实际派发后的恢复操作仍归原持有者。
+ function releaseRejectedEdit(prior:DataSetSaveJournal,cause:unknown):void{
+  if(mode!=='edit'||!(cause instanceof DataSetSavePreflightError)||!isCurrent()||view.hasUnconfirmedSave
+   ||prior.batchId!==null&&!prior.completed)return
+  const journal=dataSet.saveJournal,record=journal.views[0]
+  if(!journal.batchId||journal.batchId===prior.batchId||journal.originalError!==cause||journal.retainedDraft
+   ||journal.currentRecoverableAction!=='discard-not-applied'||journal.phases.length!==1||journal.phases[0]?.dispatched
+   ||journal.views.length!==1||record?.state!=='not-applied'||!matchesJournalRecord(record))return
+  dataSet.releaseSettledSaveJournal(journal.batchId)
+ }
  async function save():Promise<void>{
   if(!active||closed.value||busy.value||input.pendingInputs?.())return
   if(foreignRecovery.value||recoveryEnded.value&&!permissionsPending.value){error.value='RECORD_EDIT_RECOVERY: 本窗不能接管其它提交或重发已结束意图';return}
   if(ownUnconfirmed.value){await verifyOriginalReceipt();return}
   busy.value=true;error.value=''
+  const prior=dataSet.saveJournal
   try{
    if(!sameContext())throw Error('RECORD_EDIT_STALE: 原保存实例或查询身份已变化')
    if(permissionsPending.value){await view.refreshSavedRowPermissions();if(sameContext())finish('saved');return}
@@ -251,7 +262,13 @@ export function useDataViewRecordEditing(input:DataViewRecordEditingInput):DataV
     return
    }
    acceptSavedRecord()
-  }catch(cause){if(sameInput()){if(cause instanceof Error&&view.hasUnconfirmedSaveFor([id],cause))failure.value=cause;message(cause)}}
+  }catch(cause){
+   if(sameInput()){
+    if(cause instanceof Error&&view.hasUnconfirmedSaveFor([id],cause))failure.value=cause
+    else releaseRejectedEdit(prior,cause)
+    message(cause)
+   }
+  }
   finally{if(isActive()){busy.value=false;changed()}}
  }
  onBeforeUnmount(()=>{active=false;stop();checkpoint?.release()})

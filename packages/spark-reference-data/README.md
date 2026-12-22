@@ -14,6 +14,8 @@
 
 [verifyDimensionReferences](src/dimension-reference.ts) 由[来源绑定编辑器](../../src/platform-adapters/resources/structured-config/dimension-source/binding-editor.ts)调用。选用目标或启用绑定时，先固定原候选结果，等模型及台账检查完成，再以原正式键在同表的独立视图核对编码、状态、版本和有效期。期间变化时保留草稿，使用“刷新目标维度”重读候选，核对后显式保存。相同编码不能替换原键。原提交待核时只查原次。
 
+[dimensionDirectoryCodeRule](src/dimension-directory.ts) 由[维度场景](../../src/platform-adapters/resources/structured-config/dimension-source/model-rules.ts)装配到定义和业务分类的 DataTable。新增或改码时，只在原目录的独立查询视图查本次涉及的编码、正式键。改码按原键和原编码排除本行。停用同码、未读全、额外筛选或查询身份变化均拒绝派发。仅改名称不查占用。记录编辑器可保留明确未派发的本次单行草稿，已派发但回执未知时沿原批次核验。并发唯一性及跨范围的可见性由服务端裁决。
+
 [DimensionDefinitionVersion](src/dimension-reference.ts) 用于来源引用和[目录删除](../../src/platform-adapters/resources/structured-config/dimension-source/directory-reference-check.ts)。先以正式键和编码定位，再核同一版本和有效期两端。新增引用还须处于有效期内。删除历史记录只核期间是否变化，仍以本次查询的删除许可和正式回执为准。查询被收窄、无法核准身份或缺少版本字段时停止提交。
 
 [DimensionRuleDefinitions](src/dimension-reference.ts) 供[维度规则编辑器](../../src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor.vue)首次启用和明确未派发的重试使用。按本次结果的固定编码去重，一次过滤查询每个编码对应的可见定义。每个编码须恰有一个已启用且在有效期内的定义。附加筛选可能掩盖重码，核验视图有这种筛选时拒绝确认。选择不占用目录视图，不向规则补写定义键。按字段动态取码的结果保留原表达式，适用性由运行服务判定。

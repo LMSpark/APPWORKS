@@ -1,12 +1,12 @@
 /**
  * @module app:lowcode/resources/structured-config/dimension-source/model-rules
- * 职责：维度设计场景（88A4）来源绑定、字段映射与事件合同的跨字段保存约束：来源类型与模型/平台合同一致、
+ * 职责：维度设计场景（88A4）目录新增与改码的占用校验，以及来源绑定、字段映射与事件合同的跨字段保存约束：来源类型与模型/平台合同一致、
  *   来源凭证投影与账套字段、常量映射值、启用事件的业务日期字段。
  * 边界：只在 88A4 场景的既有正式模型上注册；单字段必填、格式、不可变与候选引用由 pagedata 列规则承担，
  *   版本递增、集合结构与台账引用等需对照已存快照或正式模型的约束由编辑器保存命令承担。
  * AI用途：所有装配该场景的页面经场景装配统一获得本约束，编辑器不再自行重复。
  */
-import {DimensionValidity} from '@spark-appworks/spark-reference-data'
+import {dimensionDirectoryCodeRule, DimensionValidity} from '@spark-appworks/spark-reference-data'
 import type {DataSet, DataTableQuerySaveRuleGroup} from '@spark-appworks/spark-data'
 import {getSystemScenarioResource} from '@/registries/system-scenario-registry'
 import {dimensionSourceContract} from './source-contracts'
@@ -64,6 +64,7 @@ const VALIDITY_RULE: DataTableQuerySaveRuleGroup = {
 }
 const RULES: Readonly<Record<string, readonly DataTableQuerySaveRuleGroup[]>> = {
   Bil_Dimension_Definition: [VALIDITY_RULE],
+  Bil_Dimension_Biz_Category: [],
   Bil_Dimension_Source_Binding: [BINDING_RULE, VALIDITY_RULE],
   Bil_Dimension_Source_Mapping: [MAPPING_RULE],
   Bil_Dimension_Rule_Template: [TEMPLATE_RULE],
@@ -74,6 +75,12 @@ export function registerDimensionSourceModelRules(dataSet: DataSet): void {
   for (const [modelName, rules] of Object.entries(RULES)) {
     const matches = Object.values(dataSet.tables).filter(table => table.modelBinding?.modelName === modelName)
     if (matches.length > 1) throw new Error(`DIMENSION_SOURCE_MODEL_IDENTITY: ${modelName} 正式模型不唯一`)
-    matches[0]?.setQuerySaveRule({groups: [...(matches[0].querySaveRule?.groups ?? []), ...rules]})
+    const table = matches[0]
+    if (!table) continue
+    const groups = [...(table.querySaveRule?.groups ?? []), ...rules]
+    if (modelName === 'Bil_Dimension_Definition' || modelName === 'Bil_Dimension_Biz_Category') {
+      groups.push(dimensionDirectoryCodeRule(table))
+    }
+    table.setQuerySaveRule({groups})
   }
 }

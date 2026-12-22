@@ -7,4 +7,4 @@
 import type { SparkFilePickerFieldProps, SparkNodeProps } from '../../../../shared-types'
 
 /** 以路径形式展示文件字段的值，并提供相应的文件选择设置。 */
-export type RFilePathProps = SparkNodeProps & SparkFilePickerFieldProps
+export type RFilePathProps = SparkNodeProps & SparkFilePickerFieldProps<string>

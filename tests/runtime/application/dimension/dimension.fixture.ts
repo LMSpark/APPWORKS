@@ -63,7 +63,8 @@ function assembleDimension(http: ApiBackend, api: DataSpaceRuntimeApi, anchorMet
     const binding = source[model.name]!.modelBinding
     const pk = idKeyed.includes(model.name) ? 'id' : 'rowid'
     return {...model, id: binding.modelId, primaryKey: pk, fields: model.fields.map(field => ({...field, modelId: binding.modelId,
-      primaryKey: field.name === pk, type: ['priority', 'sort_no'].includes(field.name) ? 'number' :
+      primaryKey: field.name === pk, type: ['priority', 'sort_no'].includes(field.name)
+        || model.name === 'Bil_Dimension_Definition' && ['version_no', 'status'].includes(field.name) ? 'number' :
         ['voucher_required', 'auto_voucher_write', 'stop_after_match', 'required_flag', 'builtin_flag'].includes(field.name)
           || field.name === 'status' && !integerStatus.includes(model.name) ? 'boolean' : field.type}))}
   })

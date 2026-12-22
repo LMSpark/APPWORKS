@@ -7,4 +7,4 @@
 import type { SparkFilePickerFieldProps, SparkNodeProps } from '../../../../shared-types'
 
 /** 把图片展示与选择操作关联到文件字段，沿用该字段的绑定设置。 */
-export type RImageProps = SparkNodeProps & SparkFilePickerFieldProps
+export type RImageProps = SparkNodeProps & SparkFilePickerFieldProps<string>

@@ -237,6 +237,13 @@ it('stages an original File through the configured PDF command and saves that ro
   expect(view.rows).toMatchObject([{uploadId:id,filePath:'/tenant/filedata/original.pdf'}])
   const proof=capturePdfInspectionUpload(dataSet,id)
   expect(proof.input).toEqual({fileId:id,appType:'filedata',filePath:'/tenant/filedata/original.pdf'})
+  verify.mockRejectedValueOnce(Error('bytes unavailable'))
+  await expect(proof.verifyBytes()).rejects.toThrow('bytes unavailable')
+  expect(proof.assertCurrent).toThrow()
+  expect(()=>capturePdfInspectionUpload(dataSet,id)).toThrow('尚无确认回执')
+  await proof.verifyBytes()
+  expect(proof.assertCurrent).not.toThrow()
+  expect(upload).toHaveBeenCalledTimes(1)
   await view.refresh()
   expect(proof.assertCurrent).toThrow()
  }finally{upload.mockRestore();verify.mockRestore();dataSet.destroy()}

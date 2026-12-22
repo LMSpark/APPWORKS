@@ -232,7 +232,8 @@ export class DimensionSourceBindingEditor {
     this.#assertSettled()
     if (this.#readbackPending) throw new Error('请先核验原来源绑定的回读结果')
     if (this.hasDraft()) throw new Error('当前来源绑定还有未保存修改，请先保存或取消')
-    const model = kind === 'data-model' ? this.#findModel(referenceId) : undefined
+    const selected = kind === 'data-model' ? this.#captureModel(referenceId) : undefined
+    const model = selected?.model
     if (kind === 'data-model' && !model) throw new Error(`来源模型不属于当前数据空间：${referenceId}`)
     const contract = kind === 'platform-event' ? dimensionSourceContract(referenceId) : undefined
     const {target} = this.#input
@@ -240,6 +241,7 @@ export class DimensionSourceBindingEditor {
     this.#reset()
     this.binding.queryContext = {applicationId: target.applicationId, nodeId: target.nodeId}
     await this.#refresh(this.binding)
+    selected?.assertCurrent()
     const matches = this.binding.rows.filter(row => {
       assertReadable(this.binding, row, ['source_kind', 'source_model_id', 'source_contract_id'])
       return text(row['source_kind']) === kind
@@ -467,9 +469,20 @@ export class DimensionSourceBindingEditor {
     if (this.unknown) throw new Error('存在保存结果未知的来源绑定提交，请先重试保存核验')
   }
 
-  #findModel(id: string): DimensionSourceModel | undefined {
-    const row = this.models.rows.find(item => text(item['rowid']) === id)
-    return row ? {id, name: text(row['Name']), sourceName: text(row['MetaName'])} : undefined
+  #captureModel(id: string) {
+    const {target} = this.#input
+    const rows = this.models.rows.filter(item => item['rowid'] === id)
+    const row = rows[0]
+    if (!row || rows.length !== 1 || id.length === 0 || id.trim() !== id) return undefined
+    const check = this.models.captureReadRow(row, ['rowid', 'Name', 'MetaName'])
+    const assertCurrent = () => {
+      target.assertCurrent()
+      if (this.models.queryContext['dataSetId'] !== target.dataSpaceId) throw Error('维度来源数据空间已变化，请重新选择')
+      check()
+    }
+    assertCurrent()
+    const model: DimensionSourceModel = {id, name: text(row['Name']), sourceName: text(row['MetaName'])}
+    return {model, assertCurrent}
   }
 
   #reset(): void {

@@ -66,21 +66,28 @@ export class PdfInspectionUploadResource{
   }
  }
  /** 只把同一视图已确认回执的真实ACK交给init；不接受手工路径。 */
- fileInput(view:DataView,uploadId:string):Readonly<{archive:boolean;input:PdfInspectionFileInput;assertCurrent:()=>void;verifyBytes:()=>Promise<void>}>{
+ fileInput(view:DataView,uploadId:string):Readonly<{archive:boolean;input:PdfInspectionFileInput;assertOriginal:()=>void;assertCurrent:()=>void;verifyBytes:()=>Promise<void>}>{
   const intent=this.intents.get(view)?.get(uploadId),row=view.rows.find(item=>view.getPkKey(item)===uploadId)
   if(!intent?.confirmed||!row)throw Error('PDF_UPLOAD_ACK: 尚无确认回执')
   const ack=intent.confirmedFor(row['originalName'],row['size'])
   if(!ack)throw Error('PDF_UPLOAD_ACK: 原文件信息与确认回执不符')
-  const assertCurrent=()=>{if(intent.confirmedFor(row['originalName'],row['size'])!==ack
+  // 失败后只允许原行、原路径重新下载。任务派发仍须重新取得本次字节确认。
+  const assertOriginal=()=>{
+   this.input.assertCurrent()
+   if(view.destroyed||!intent.matchesMetadata(row['originalName'],row['size'])
     ||view.rows.find(item=>view.getPkKey(item)===uploadId)!==row
     ||view.mutating||view.hasUnconfirmedSave||view.hasEditingChanges()||view.dirtyTracking.hasPendingChanges()
     ||view.fieldAccess(row,'filePath').read!=='visible'||row['filePath']!==ack.templatePath)throw Error('PDF_UPLOAD_ACK: 原回执路径或确认状态变化')}
+  const assertCurrent=()=>{
+   assertOriginal()
+   if(intent.confirmedFor(row['originalName'],row['size'])!==ack)throw Error('PDF_UPLOAD_ACK: 原回执路径或确认状态变化')
+  }
   const verifyBytes=async()=>{
-   assertCurrent()
+   assertOriginal()
    await intent.verify()
    assertCurrent()
   }
-  assertCurrent();return{archive:/\.zip$/iu.test(intent.file.name),input:{fileId:uploadId,appType:'filedata',filePath:ack.templatePath},assertCurrent,verifyBytes}
+  assertCurrent();return{archive:/\.zip$/iu.test(intent.file.name),input:{fileId:uploadId,appType:'filedata',filePath:ack.templatePath},assertOriginal,assertCurrent,verifyBytes}
  }
  /** 仅释放原视图已取消且从未派发的File，不删除物理文件。 */
  releaseCancelled(view:DataView,uploadId:string):void{

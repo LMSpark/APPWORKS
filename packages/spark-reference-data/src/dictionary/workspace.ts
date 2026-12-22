@@ -4,7 +4,7 @@
  * 边界：不发送HTTP、不保存第二份行数据、不把字典查询授权转换为元记录维护授权。
  * AI用途：设计页绑定definition，独立数据页绑定entries并消费已保存标题，各自通过明确的保存方法提交。
  */
-import {DataViewFilter, readSingleViewSaveReceipt, RequestState, type DataView, type DataSet, type DataRow} from '@spark-appworks/spark-data'
+import {DataViewFilter, captureSaveReceiptCheck, pendingSaveIds, RequestState, type DataView, type DataSet, type DataRow} from '@spark-appworks/spark-data'
 import {DictionarySchema} from './schema'
 
 /** 与既有字典创建合同一致的本地时间格式；由新增行创建时调用一次。 */
@@ -45,15 +45,6 @@ type EntryQuery = Readonly<{
 
 type DictionarySaveCapture = {view: DataView; ids: Array<string | number>; failure: Error | undefined}
 
-function dictionaryDraftIds(view: DataView): Array<string | number> {
-  const tracking = view.dirtyTracking
-  const ids = new Set([...tracking.pendingCreateIds, ...tracking.dirtyRowIds, ...tracking.pendingDeleteIds])
-  for (const row of view.rows) {
-    const id = view.getPkKey(row)
-    if (id !== undefined && view.hasEditingChanges(id)) ids.add(id)
-  }
-  return [...ids]
-}
 
 /** 定义与条目共用原DataSet保存owner；失败后只能先重读核验，不自动重放。 */
 export class DictionaryWorkspace {
@@ -110,7 +101,7 @@ export class DictionaryWorkspace {
     try {
       const recoveryViews = this.#entriesLoaded ? [this.entries, this.definition] : [this.definition]
       if (!this.requiresVerification) this.#unconfirmed = recoveryViews.filter(view => view.hasUnconfirmedSave)
-        .map(view => ({view, ids: dictionaryDraftIds(view), failure: view.mutatingError ?? undefined}))
+        .map(view => ({view, ids: pendingSaveIds(view), failure: view.mutatingError ?? undefined}))
       if (this.#unconfirmed.length) {
         if (this.#unconfirmed.some(({view, ids, failure}) => !failure || !view.hasUnconfirmedSaveFor(ids, failure))) {
           throw new Error('字典提交结果缺少可核验的原捕获，不能安全重读')
@@ -364,16 +355,16 @@ export class DictionaryWorkspace {
   }
 
   private async commit(target: DataView): Promise<boolean> {
-    const ids = dictionaryDraftIds(target)
+    const ids = pendingSaveIds(target)
+    const check = captureSaveReceiptCheck([{view: target, ids}])
     this.#busy = true
     try {
       const saved = await this.#input.dataSet.saveChanges({views: [{tableName: target.tableName, viewId: target.viewId, ids}]})
       if (!saved.success) throw new Error(saved.message ?? '字典保存未完整确认')
-      if (!ids.length) return false
-      const receipt = readSingleViewSaveReceipt(saved.data, target)
-      if (!receipt || receipt.createdCount + receipt.savedCount + receipt.deletedCount !== ids.length) {
+      if (!check(saved.data)) {
         throw new Error('字典保存分项与原提交范围不一致，请核验原提交')
       }
+      if (!ids.length) return false
       this.#creating = false
       if (saved.data?.followUpError) throw new Error(`字典提交已确认，后续处理失败，请勿重复提交。${saved.data.followUpError.message}`)
       return true

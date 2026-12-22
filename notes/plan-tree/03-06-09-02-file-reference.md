@@ -42,6 +42,8 @@
 
 ## 验收标准
 
+2026-12-22 [第 1282 批](../data-space-retirement-ledger.md#appworks-contracts-1282)（本地已验）。02、03。原次字节重读中或失败后撤回旧确认。PDF 复核仍可按原文件与路径只读重试，任务派发须重新取得确认。正式采用和明确未采用均复核原行、路径及同步证明后释放本地持有的文件。登记、共享引用和留存条件待核。
+
 2026-12-21 [第 1263 批](../data-space-retirement-ledger.md#appworks-package-review-1263)（03-06-09-02-02、03）。[文件包](../../packages/spark-files/src/upload-attempt.ts#L58)只在原命令已按字节确认、原名和原生大小一致、调用仍有效时交出回执。[富文本](../../src/platform-adapters/api/platform/resources/rich-text/rich-text-image-upload-resource.ts#L121)再核图片路径可读。[模板发布](../../src/platform-adapters/api/platform/resources/semi-structured/excel-import/template-upload-resource.ts#L117)在独立证明前后复核，[PDF](../../src/platform-adapters/resources/semi-structured/pdf-inspect/upload-resource.ts#L72)在交接和重查时核原回执。文件名、大小不能证明内容相等。
 
 第 1089 批（03-06-09-02-02，本地验证）。[原次登记核验](../../src/views/features/data-platform/semi-structured/json-data/ui/json-data-script-host.ts#L223)以文件派发前的正文核对原行和只读回查。[目录拒绝后原行及同名文件同时改变](../../tests/runtime/page/semi-structured/json-data-page.test.ts#L737)时禁止登记，恢复原文后按原键登记一次，文件只上传一次。服务并发条件仍待验证。

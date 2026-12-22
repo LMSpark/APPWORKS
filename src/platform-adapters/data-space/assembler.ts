@@ -167,6 +167,18 @@ function assertProjectionOptions(value: unknown, resourceId: string | undefined,
  }
 }
 
+/** 只收本次已登记的执行方。视图装配期间替换登记，只影响下一次打开。 */
+function captureRegistrations<T>(entries: Readonly<Record<string,T>> | undefined): Readonly<Record<string,T>> {
+ const values: Array<[string,T]> = []
+ if (entries) for (const name of Object.getOwnPropertyNames(entries)) {
+  const descriptor = Object.getOwnPropertyDescriptor(entries,name)
+  if (!descriptor || !Object.hasOwn(descriptor,'value')) continue
+  const value = entries[name]
+  if (value !== undefined) values.push([name,value])
+ }
+ return Object.fromEntries(values)
+}
+
 /** 后端模型提供正式字段，文件、命令和只读投影使用配置列及各自注入的owner；均装配到同一DataSet。 */
 export class LowcodeDataSpaceAssembler {
  /** 注入已有模型查询保存 owner 和共享请求客户端；装配器不创建应用或租户 scope。 */
@@ -202,6 +214,9 @@ export class LowcodeDataSpaceAssembler {
   if (!(input.config instanceof ScenarioViewConfig)) throw new Error('SCENARIO_VIEW_CONFIG_INSTANCE: 必须使用已校验的场景配置')
   if (input.space.dataSpaceId !== input.config.scenarioId || typeof input.space.name !== 'string'
    || !input.space.name.trim()) throw new Error('SCENARIO_SPACE_DEFINITION: 正式空间身份或名称无效')
+  const fileExecutors = captureRegistrations(input.fileExecutors)
+  const commandBindings = captureRegistrations(input.commandBindings)
+  const projectionBindings = captureRegistrations(input.projectionBindings)
   const config = input.config.toJSON()
   const tables: Record<string, unknown> = {}
   const bindings = new Map<string, FormalModel>()
@@ -209,16 +224,16 @@ export class LowcodeDataSpaceAssembler {
   for (const [tableName, value] of Object.entries(record(config['tables'], 'tables'))) {
    const table = record(value, tableName)
    if (table['resourceType'] === 'logical-view' && table['modelBinding'] === undefined) {
-    const factory = ownProjectionFactory(input.projectionBindings, tableName)
+    const factory = ownProjectionFactory(projectionBindings, tableName)
     if (typeof factory !== 'function') throw new Error(`SCENARIO_PROJECTION_BINDING: ${tableName} 缺少显式只读投影工厂`)
     tables[tableName] = {tableName, ...structuredClone(table)}; continue
    }
    if(table['resourceType']==='command'){
-    if(!resolveLowcodeCommandBinding(input.commandBindings, table['resourceId']))throw new Error(`SCENARIO_COMMAND_BINDING: ${tableName} 缺少命令资源绑定`)
+    if(!resolveLowcodeCommandBinding(commandBindings, table['resourceId']))throw new Error(`SCENARIO_COMMAND_BINDING: ${tableName} 缺少命令资源绑定`)
     tables[tableName]={tableName,...structuredClone(table)};continue
    }
    if (table['resourceType'] === 'file') {
-    const executor = input.fileExecutors && Object.hasOwn(input.fileExecutors, tableName) ? input.fileExecutors[tableName] : undefined
+    const executor = Object.hasOwn(fileExecutors, tableName) ? fileExecutors[tableName] : undefined
     if (!executor || typeof executor.executeQuery !== 'function') throw new Error(`SCENARIO_FILE_OWNER: ${tableName} 缺少文件查询owner`)
     tables[tableName] = {tableName, ...structuredClone(table)}
     continue
@@ -258,7 +273,7 @@ export class LowcodeDataSpaceAssembler {
    const owners = captureModelOwners(bindings, input.modelAdapters)
    for (const table of Object.values(dataSet.tables)) {
     if (table.resourceType !== 'logical-view' || table.modelBinding) continue
-    const factory = ownProjectionFactory(input.projectionBindings, table.tableName)
+    const factory = ownProjectionFactory(projectionBindings, table.tableName)
     if (typeof factory !== 'function') throw new Error(`SCENARIO_PROJECTION_BINDING: ${table.tableName} 缺少显式只读投影工厂`)
     table.forEachView(view => {
      const options: unknown = factory(view)
@@ -280,7 +295,7 @@ export class LowcodeDataSpaceAssembler {
       new Set(LowcodeDataSpaceViewFields.selectionColumns(view, outputNames).map(column => column.name)))
     }, ...options})
    }
-   this.bindOwnersAndValidate(dataSet, input)
+   this.bindOwnersAndValidate(dataSet, {fileExecutors,commandBindings})
    return {dataSet, diagnostics: relations.diagnostics}
   } catch (error) { dataSet.destroy(); throw error }
  }
@@ -374,13 +389,15 @@ export class LowcodeDataSpaceAssembler {
    const dataSet = DataSet.fromJson(compiled.metadata)
    try {
      dataSet.setSharedHttpClient(this.http)
+     const fileExecutors = captureRegistrations(input.fileExecutors)
+     const commandBindings = captureRegistrations(input.commandBindings)
      const configureViews = input.configureViews
      if (configureViews) configureRuntimeViews(dataSet, configureViews)
      // 计划中的模型必须找到对应表；缺失时由 bindFormalModel 拒绝整次装配。
      for (const model of modelsById.values()) {
        this.bindFormalModel({dataSet, tableName: model.metaName, model})
      }
-     this.bindOwnersAndValidate(dataSet, input)
+     this.bindOwnersAndValidate(dataSet, {fileExecutors,commandBindings})
      return {dataSet, diagnostics: []}
    } catch (error) {
      dataSet.destroy()

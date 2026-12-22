@@ -448,10 +448,12 @@ export class PageRuntimePool {
     const isBindingAvailable = (): boolean => {
       if (programmatic) return true
       if (unavailableGeneration === runtime.generation) return false
+      // 宿主已提供应用授权投影时，投影缺失不能退回展示菜单或复用旧调用。
       const navTree = published && this.options.readApplicationNavTree
         ? this.options.readApplicationNavTree()
         : this.options.readNavTree()
-      if (publishedBindingInvalidated || (navTree !== null && !matchesRegisteredNode(navTree))) {
+      const missingProjection = published && this.options.readApplicationNavTree !== undefined
+      if (publishedBindingInvalidated || (navTree === null ? missingProjection : !matchesRegisteredNode(navTree))) {
         if (published) publishedBindingInvalidated = true
         return false
       }
@@ -463,6 +465,7 @@ export class PageRuntimePool {
     // 旧清单入口可由清单限定场景。已用节点地址声明的场景不能在刷新后退回清单推断。
     let usesRegisteredScenarios = Boolean(this.options.resolvePageNavigationReceipt)
     const matchesRegisteredNode = (tree: RuntimeNavigation): boolean => {
+      if (published && tree.projectId !== undefined && tree.projectId !== projectId) return false
       const node = findNode(tree.items)
       const registeredTool = node?.tool
       if (!node || registeredTool?.pageId !== page.pageId || registeredTool.projectId !== projectId

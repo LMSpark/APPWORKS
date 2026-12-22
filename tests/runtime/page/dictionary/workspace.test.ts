@@ -1,5 +1,5 @@
 // @vitest-environment node
-import {describe, expect, it} from 'vitest'
+import {describe, expect, it, vi} from 'vitest'
 import {RequestState} from '@spark-appworks/spark-data'
 import {DictionarySchema} from '@spark-appworks/spark-reference-data'
 import {DictionaryHttp, fixture, initialDefinition, initialEntry} from './workspace.fixture'
@@ -1451,4 +1451,22 @@ describe('dictionary entry removal scope', () => {
       expect(http.saves).toHaveLength(0)
     } finally {dataSet.destroy()}
   })
+})
+
+it('不能用等量删除回执确认字典改名', async () => {
+  const {workspace, dataSet} = fixture(new DictionaryHttp())
+  try {
+    await workspace.load()
+    workspace.definition.updateEditingValue('D1', 'TypeName', '变更')
+    const save = dataSet.saveChanges.bind(dataSet)
+    vi.spyOn(dataSet, 'saveChanges').mockImplementationOnce(async options => {
+      const result = await save(options)
+      const batch = result.data!
+      return {...result, data: {...batch, deletedCount: batch.savedCount, savedCount: 0,
+        viewResults: batch.viewResults.map(item => ({...item, deletedCount: item.savedCount, savedCount: 0}))}}
+    })
+    await expect(workspace.saveDesign()).rejects.toThrow('字典保存分项')
+  } finally {
+    dataSet.destroy()
+  }
 })

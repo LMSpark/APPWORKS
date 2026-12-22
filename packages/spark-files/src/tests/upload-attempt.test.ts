@@ -70,3 +70,19 @@ it('leaves a preflight refusal cancellable and checks scope again before reading
   expect(f.verifyBytes).not.toHaveBeenCalled()
   await expect(f.upload.verify()).resolves.toBe(f.receipt)
 })
+
+it('withdraws the last confirmation during and after a failed reread, then recovers only the original file',async()=>{
+  const f=fixture()
+  await f.upload.submit()
+  f.verifyBytes.mockRejectedValueOnce(Error('changed bytes'))
+  const pending=f.upload.verify()
+  const during=f.upload.confirmed
+  await expect(pending).rejects.toThrow('changed bytes')
+  expect(during).toBeUndefined()
+  expect(f.upload.confirmedFor(f.file.name,f.file.size)).toBeUndefined()
+  expect(f.upload.confirmed).toBeUndefined()
+  await expect(f.upload.submit()).rejects.toThrow('重传')
+  await f.upload.verify()
+  expect(f.upload.confirmedFor(f.file.name,f.file.size)).toBe(f.receipt)
+  expect(f.dispatch).toHaveBeenCalledOnce()
+})

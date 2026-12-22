@@ -15,7 +15,7 @@ import type {
   DataSetSaveExecution, DataSetSaveJournalRecord, DataSetSaveJournalViewRecord,
 } from '../../dataset/dataset-save-journal-types'
 import { DataSetSavePreflightError } from '../../dataset/dataset-save-journal-types'
-import { confirmedSaveRowCount } from '../../dataset/dataset-save-journal-support'
+import { confirmedSaveRowCount, pendingSaveIds, saveJournalIds } from '../../dataset/dataset-save-journal-support'
 import type { DataSetSaveHost } from './dataset-save-host'
 import type { DataSetSaveScopeDelegate } from './dataset-save-scope-delegate'
 import type { DataSetSaveState } from './dataset-save-state'
@@ -33,16 +33,6 @@ export class DataSetSaveJournalDelegate {
     private readonly scope: DataSetSaveScopeDelegate,
   ) {}
 
-  private saveJournalIds(view: DataView, selected?: Array<string | number>): Array<string | number> {
-    if (selected !== undefined) return [...new Set(selected)]
-    const ids = new Set<string | number>([
-      ...view.dirtyTracking.pendingCreateIds,
-      ...view.dirtyTracking.dirtyRowIds,
-      ...view.dirtyTracking.pendingDeleteIds,
-      ...view.editingRows.map(row => view.getPkKey(row)).filter((id): id is string | number => id !== undefined),
-    ])
-    return [...ids]
-  }
 
   private saveJournalPendingSignature(view: DataView, ids: ReadonlyArray<string | number>, includeEditing = true): string {
     return saveRecoveryDigest(JSON.stringify(ids.map(id => ({
@@ -73,8 +63,7 @@ export class DataSetSaveJournalDelegate {
   captureSaveTarget(options: DataSetSaveChangesOptions) {
     const signature = this.saveJournalOptionSignature(options)
     const editing = options.applyEditingRows !== false
-    const pending = (view: DataView, ids?: Array<string | number>) => this.saveJournalIds(view,ids)
-      .filter(id => view.dirtyTracking.hasPendingChanges(id) || (editing && view.hasEditingChanges(id)))
+    const pending = (view: DataView, ids?: Array<string | number>) => pendingSaveIds(view, ids, editing)
     const targets = this.scope.resolveSaveChangesTargets(options).map(({view,ids}) => {
       const keys = pending(view,ids)
       const draft = this.captureSaveJournalDraft(view,keys,editing)
@@ -111,7 +100,7 @@ export class DataSetSaveJournalDelegate {
         ...(options.transaction === undefined ? {} : {transaction: {...options.transaction}}),
       },
       views: this.scope.resolveSaveChangesTargets(options).flatMap(target => {
-        const ids = this.saveJournalIds(target.view, target.ids)
+        const ids = saveJournalIds(target.view, target.ids)
         if (ids.length === 0 && !target.view.hasUnconfirmedSave) return []
         const table = target.view.dataTable
         if (this.host.getScenarioId() !== undefined && table?.dataSet !== this.host.getDataSet()) {

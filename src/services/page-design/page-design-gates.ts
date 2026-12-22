@@ -97,9 +97,11 @@ export function bindPageDesignRunContext(requestId: string, context: PageDesignR
   }
   if (!context.pageId.trim()) throw new Error('pageDesign run context requires pageId')
   const deliverySaveFileNames = normalizeDeliverySaveFileNames(context.deliverySaveFileNames)
+  const allowedOperations = context.allowedOperations === undefined ? undefined : capturePageDesignOperations(context.allowedOperations)
+  if (pageDesignRunContexts.has(normalized)) throw new Error('PAGE_DESIGN_REQUEST_ACTIVE: requestId 已被占用')
   pageDesignRunContexts.set(normalized, Object.freeze({ ...context,
-    ...(context.allowedOperations === undefined ? {} : {allowedOperations: capturePageDesignOperations(context.allowedOperations)}),
-    ...(deliverySaveFileNames === undefined ? {} : { deliverySaveFileNames }) }))
+    ...(allowedOperations === undefined ? {} : {allowedOperations}),
+    ...(deliverySaveFileNames === undefined ? {} : {deliverySaveFileNames}) }))
 }
 
 export function clearPageDesignRunContext(requestId: string): void {
@@ -110,14 +112,16 @@ export function readPageDesignRunContext(requestId: string): PageDesignRunContex
   return pageDesignRunContexts.get(requestId.trim())
 }
 
-function normalizeDeliverySaveFileNames(value:unknown):readonly PageToolFileName[]|undefined{
+/** 绑定工作区和直接交付共用同一份逐件范围，每个文件只对应一次决定。 */
+export function normalizeDeliverySaveFileNames(value:unknown):readonly PageToolFileName[]|undefined{
   if(value===undefined)return undefined
   if (!Array.isArray(value) || value.length === 0) throw new Error('PAGE_DESIGN_SAVE_SCOPE_INVALID: 保存范围必须为非空文件名数组')
-  const names = value.map(item => {
+  const names = Array.from(value, (item: unknown) => {
     const name = PAGE_TOOL_FILE_NAMES.find(file => file === item)
     if (name === undefined) throw new Error('PAGE_DESIGN_SAVE_SCOPE_INVALID: 保存范围包含未知文件名')
     return name
   })
+  if (new Set(names).size !== names.length) throw new Error('PAGE_DESIGN_SAVE_SCOPE_INVALID: 保存范围包含重复文件名')
   return Object.freeze(names)
 }
 

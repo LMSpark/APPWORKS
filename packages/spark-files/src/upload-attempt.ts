@@ -47,7 +47,7 @@ export class FileUploadAttempt<T extends object> {
   get dispatched(): boolean { return this.#sent || this.#busy }
 
   /** 未读回原字节前不暴露路径。 */
-  get confirmed(): T | undefined { return this.#confirmed ? this.#ack : undefined }
+  get confirmed(): T | undefined { return !this.#busy && this.#confirmed ? this.#ack : undefined }
 
   /** 仅核对原命令携带的文件名和字节数，不能据此认定同名文件内容相同。 */
   matchesMetadata(originalName: unknown, size: unknown): boolean {
@@ -97,6 +97,8 @@ export class FileUploadAttempt<T extends object> {
   private async readOriginal(): Promise<T> {
     const {assertCurrent, file, verifyBytes, label} = this.#input
     const receipt = this.#ack
+    // 新一轮回读开始即撤销上轮确认，保留原 ACK 供失败后只读重试。
+    this.#confirmed = false
     if (!receipt) throw new FileUploadUnconfirmed(`原${label}上传ACK缺失，禁止猜测路径或重传`)
     assertCurrent()
     await verifyBytes({file, receipt})

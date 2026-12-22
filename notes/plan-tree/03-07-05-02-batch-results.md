@@ -64,6 +64,8 @@
 
 ## 验收标准
 
+2026-12-22 [第 1282 批](../data-space-retirement-ledger.md#appworks-contracts-1282)（本地已验）。01。模板路径仅作原件核验定位，发布、保留及写入恢复不重传，复核未通过不能消费旧确认。仍缺正式批次内模板、规则和输入行版本对应。
+
 2026-12-21 [第 1263 批](../data-space-retirement-ledger.md#appworks-package-review-1263)（03-07-05-02-01、03）。[任务初始化](../../src/platform-adapters/resources/semi-structured/pdf-inspect/init-command.ts#L306)仍在发起前验原字节。[PDF 回执](../../tests/runtime/page/semi-structured/pdf-inspect/upload-resource.test.ts#L38)与[Excel 模板](../../src/platform-adapters/api/platform/resources/semi-structured/excel-import/template-upload-resource.test.ts#L39)各覆盖换名及大小被转成文本，拦截后可用原回执恢复，均不重传。正式导入逐行回执和跨实例报告仍缺服务证据。
 
 混合一项成功、一项失败、一项未知和一项未处理。逐行查目标。PDF 校验另查原件版本、规则和报告，不产生导入记录。

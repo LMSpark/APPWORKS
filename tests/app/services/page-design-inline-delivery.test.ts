@@ -718,6 +718,8 @@ describe('pageDesign inline delivery',()=>{
     const owner=createFileOwner()
     try{
       const view=await owner.bind('script.js');owner.page.setFileText('script.js','dirty')
+      await expect(createPageDesignInlineDeliveryPort({autoSave:true,saveFileNames:['script.js','script.js']})
+        .save({editor:owner.workspace,pageId:'PAGE',savePageFile:owner.savePageFile})).rejects.toThrow('PAGE_DESIGN_SAVE_SCOPE_INVALID')
       await expect(createPageDesignInlineDeliveryPort({autoSave:true,saveFileNames:[]})
         .save({editor:owner.workspace,pageId:'PAGE',savePageFile:owner.savePageFile})).rejects.toThrow('PAGE_DESIGN_SAVE_SCOPE_INVALID')
       await expect(createPageDesignInlineDeliveryPort({autoSave:true})

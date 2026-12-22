@@ -6,7 +6,7 @@
  */
 import {codeNodeTypeLabel, resolveCodeNodeType, takeCodeSegmentNumber} from '@spark-appworks/spark-numbering'
 import { parseJsonValue } from '@spark-appworks/spark-json-document'
-import type {CrudResult, DataRow, DataSet, DataSetSaveChangesResult, DataView} from '@spark-appworks/spark-data'
+import {captureSaveReceiptCheck, hasConsistentSaveTotals, type CrudResult, type DataRow, type DataSet, type DataSetSaveChangesResult, type DataView} from '@spark-appworks/spark-data'
 
 const SCENE = '868E62F90DB8118C74CDC9F6BCA61157'
 const text = (value: unknown): string => String(value ?? '').trim()
@@ -35,6 +35,7 @@ async function settleCodeSave(dataSet: DataSet, views: readonly DataView[]): Pro
   }
 
   const continuing = batchId !== null && action === 'continue-phase'
+  const check = continuing ? undefined : captureSaveReceiptCheck(views.map(view => ({view})))
   let attemptId: string | null = null
   let result: CrudResult<DataSetSaveChangesResult> | undefined
   try {
@@ -68,10 +69,10 @@ async function settleCodeSave(dataSet: DataSet, views: readonly DataView[]): Pro
   const journal = dataSet.saveJournal
   if (attemptId && journal.batchId === attemptId && journal.currentRecoverableAction === 'discard-not-applied'
     && !journal.views.some(view => view.state === 'pending')) dataSet.releaseSettledSaveJournal(attemptId)
-  return confirmCodeSave(result)
+  return confirmCodeSave(result, check)
 }
 
-function confirmCodeSave(result: CrudResult<DataSetSaveChangesResult>): CrudResult<DataSetSaveChangesResult> {
+function confirmCodeSave(result: CrudResult<DataSetSaveChangesResult>, check?: ReturnType<typeof captureSaveReceiptCheck>): CrudResult<DataSetSaveChangesResult> {
   const receipt = result.data
   const confirmed = receipt?.viewResults.some(view => view.createdCount + view.savedCount + view.deletedCount > 0)
   if (!result.success || !receipt || receipt.failedCount || receipt.failedEditingRows) {
@@ -79,7 +80,8 @@ function confirmCodeSave(result: CrudResult<DataSetSaveChangesResult>): CrudResu
     if (confirmed) throw new Error(`部分变更已确认：${error.message}`, {cause: error})
     throw error
   }
-  if (!confirmed) throw new Error('本次未提交变更')
+  if (!confirmed && hasConsistentSaveTotals(receipt)) throw new Error('本次未提交变更')
+  if (!confirmed || (check && !check(receipt))) throw Error('编码保存分项与原提交范围不一致，请核验原提交')
   if (receipt.followUpError) throw new Error(`保存已确认，后续处理失败：${receipt.followUpError.message}`, {cause: receipt.followUpError})
   return result
 }
@@ -247,7 +249,9 @@ export async function saveDataCodeDesign(dataSet: DataSet) {
 
 /** 删除确认仅适用于打开对话框时选中的原查询行或原新增草稿，不能跨刷新复用同键。 */
 export function captureCodeRemoval(view: DataView, ids: ReadonlyArray<string | number>) {
-  const checks = ids.map(id => {
+  const expected = [...ids]
+  if (!expected.length || new Set(expected).size !== expected.length) throw Error('删除目标为空或重复，请重新选择')
+  const checks = expected.map(id => {
     const row = view.rows.find(item => view.getPkKey(item) === id)
     if (!row) throw Error('待删除记录已变化，请重新选择')
     const added = view.dirtyTracking.isPendingCreate(id)
@@ -260,7 +264,7 @@ export function captureCodeRemoval(view: DataView, ids: ReadonlyArray<string | n
     }
   })
   return (current: DataView, selected: ReadonlyArray<string | number>) => {
-    if (current !== view || current.destroyed || ids.length !== selected.length || ids.some(id => !selected.includes(id))) {
+    if (current !== view || current.destroyed || expected.length !== selected.length || expected.some(id => !selected.includes(id))) {
       throw Error('删除目标已改变，请重新选择')
     }
     for (const check of checks) check()

@@ -297,7 +297,13 @@ function bindInit(view: DataView, input: Options) {
       if (command !== view || !pending || typeof requestId !== 'string') throw Error('PDF_INSPECTION_INIT_CAPTURE: 缺少原请求许可')
       delete binding.pending
       const uploads = pending.uploadIds.map(id => capturePdfInspectionUpload(dataSet, id))
-      const assertReady = () => {pending.assertRule(); for (const upload of uploads) upload.assertCurrent()}
+      const assertReady = (phase?: 'verify') => {
+        pending.assertRule()
+        for (const upload of uploads) {
+          if (phase === 'verify') upload.assertOriginal()
+          else upload.assertCurrent()
+        }
+      }
       assertReady()
       journal = openJournal(pending.resolveRecoveryUrl)
       const verifyFiles = async () => {

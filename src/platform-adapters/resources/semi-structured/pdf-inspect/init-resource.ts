@@ -14,8 +14,8 @@ type Prepared=Readonly<{
   input:PdfInspectionInitInput;
   /** 标记本次输入是否包含压缩文件。 */
   hasArchive:boolean;
-  /** 发起检查前确认输入、文件和会话仍然有效。 */
-  assertReady:()=>void;
+  /** 复查前只核原目标。暂存和派发前必须具备原件最新的字节确认。 */
+  assertReady:(phase?:'verify')=>void;
   /** 按原上传清单逐项核验目标文件。 */
   verifyFiles:()=>Promise<void>
 }>
@@ -64,7 +64,7 @@ export class PdfInspectionInitResource{
    submit:async row=>{
     const captured=intent(row)
     if(captured.mayHaveDispatched)throw new Unconfirmed('原请求已可能派发，禁止再次init')
-    this.input.recovery.assertCurrent(captured.pointer);captured.prepared.assertReady();guard()
+    this.input.recovery.assertCurrent(captured.pointer);captured.prepared.assertReady('verify');guard()
     // 多文件上传期间原路径可能被替换。派发前重读失败仍属未提交，未知恢复只查原请求。
     await captured.prepared.verifyFiles()
     this.input.recovery.assertCurrent(captured.pointer);captured.prepared.assertReady();guard()

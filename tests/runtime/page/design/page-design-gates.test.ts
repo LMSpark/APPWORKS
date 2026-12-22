@@ -14,7 +14,7 @@ const SCENARIO_ONLY_OPERATIONS = { nodeTree: false, dataSet: true, script: false
 import type { PageToolFileName, ProjectPageNodeSummary } from '@spark-appworks/spark-project-model'
 
 describe('pageDesign save scope input', () => {
-  it.each([[], ['unknown.json'], ['script.js', 'unknown.json'], [17], ['script.js', null],
+  it.each([[], ['script.js','script.js'], ['unknown.json'], ['script.js', 'unknown.json'], [17], ['script.js', null],
     null, 'script.js', { file: 'script.js' }].map(value => ({ value })))('rejects invalid scope $value without replacing the existing context', ({ value }) => {
     bindPageDesignRunContext('orders', { pageId: 'orders', deliverySaveFileNames: ['script.js'] })
     try {
@@ -42,6 +42,14 @@ describe('pageDesign save scope input', () => {
       } finally { clearPageDesignRunContext('orders') }
     },
   )
+
+  it('keeps the active request when a second editor supplies another valid scope', () => {
+    bindPageDesignRunContext('orders', {pageId:'orders',allowedOperations:{style:false}})
+    try {
+      expect(()=>bindPageDesignRunContext(' orders ', {pageId:'other',allowedOperations:{style:true}})).toThrow('PAGE_DESIGN_REQUEST_ACTIVE')
+      expect(readPageDesignRunContext('orders')?.allowedOperations?.style).toBe(false)
+    } finally {clearPageDesignRunContext('orders')}
+  })
 
   it('keeps the original operation limits in the bound request', () => {
     const allowedOperations = {style:false}

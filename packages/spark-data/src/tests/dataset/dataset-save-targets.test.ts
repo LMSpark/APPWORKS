@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {compareSaveTargets, hasConsistentSaveTotals, type DataSetSaveChangesResult} from '@spark-appworks/spark-data'
+import {DataSet, captureSaveReceiptCheck, pendingSaveIds, compareSaveTargets, hasConsistentSaveTotals, type DataSetSaveChangesResult} from '@spark-appworks/spark-data'
 
 const header = {tableName: 'Form@items', viewId: 'current', createdCount: 0, savedCount: 1, deletedCount: 0}
 const items = {tableName: 'Form', viewId: 'items@current', createdCount: 2, savedCount: 0, deletedCount: 1}
@@ -49,4 +49,35 @@ describe('原批次要求每个指定视图产生写入', () => {
     expect(hasConsistentSaveTotals(empty)).toBe(true)
     expect(compareSaveTargets(empty, targets)).toEqual({status: 'empty'})
   })
+})
+
+it('只按原选择核新增，换选后仍拒绝同数改写、漏项与额外回执', async () => {
+  const ds = DataSet.fromJson({tables: {Form: {
+    columns: [{name: 'id', type: 'string', isPrimaryKey: true}],
+    views: {default: {autoLoad: false, commitMode: 'staged'}, other: {autoLoad: false, commitMode: 'staged'}},
+  }}})
+  try {
+    const view = ds.getView('Form')!, other = ds.getView('Form', 'other')!
+    await view.addRow({id: 'A'})
+    await view.addRow({id: 'B'})
+    const ids = ['A']
+    expect(pendingSaveIds(view, ids)).toEqual(ids)
+    expect(() => captureSaveReceiptCheck([{view}, {view}])).toThrow()
+    expect(() => captureSaveReceiptCheck([{view, ids: ['A', 'A']}])).toThrow()
+    const check = captureSaveReceiptCheck([{view, ids}, {view: other}])
+    const none = captureSaveReceiptCheck([{view, ids: []}, {view: other}])
+    ids.push('B')
+    await view.addRow({id: 'C'})
+    const empty = {...successfulBatch(), createdCount: 0, savedCount: 0, deletedCount: 0, appliedEditingRows: 0, viewResults: []}
+    const row = {...successfulBatch().viewResults[0]!, tableName: 'Form', viewId: 'default', createdCount: 1, deletedCount: 0}
+    const ok = {...empty, createdCount: 1, viewResults: [row]}
+    expect(check(ok)).toBe(true)
+    expect(check(empty)).toBe(false)
+    expect(none(empty)).toBe(true)
+    expect(none(ok)).toBe(false)
+    expect(check({...empty, savedCount: 1, viewResults: [{...row, createdCount: 0, savedCount: 1}]})).toBe(false)
+    expect(check({...ok, createdCount: 2, viewResults: [row, {...row, viewId: 'other'}]})).toBe(false)
+  } finally {
+    ds.destroy()
+  }
 })

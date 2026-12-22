@@ -66,3 +66,22 @@ it('keeps each command source on its own page instance', async () => {
     pool.invalidatePageRuntimes()
   }
 })
+
+it.each(['missing', 'other'])('rejects a published route if its application projection is %s', async mode => {
+  const page = defineComponent({})
+  const tool = {projectId: 'APP', pageId: 'orders'}
+  const router = createRouter({history: createMemoryHistory(), routes: [{
+    path: '/orders', component: page, meta: {type: 'config-page', nodeId: 'pending', tool},
+  }]})
+  await router.push('/orders')
+  const tree = {projectId: 'APP', title: 'App', childPlacement: 'header' as const,
+    items: [{id: 'pending', title: 'Orders', path: '/orders', tool}]}
+  const resolvePageNavigationReceipt = vi.fn()
+  const pool = new PageRuntimePool({pageComponent: page, readPageFile: undefined, loadScenario: vi.fn(),
+    resolvePageNavigationReceipt, readNavTree: () => tree, refreshRoutes: async () => undefined,
+    readApplicationNavTree: () => mode === 'other' ? {...tree, projectId: 'OTHER'} : null})
+  try {
+    expect(pool.getPageRuntime(router.currentRoute.value)).toBeUndefined()
+    expect(resolvePageNavigationReceipt).not.toHaveBeenCalled()
+  } finally {pool.invalidatePageRuntimes()}
+})

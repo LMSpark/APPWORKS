@@ -6,7 +6,7 @@
  */
 import type { DefinitionDrafts } from './page-design-definition-drafts'
 import type { PageToolFileName, ProjectWorkspace } from '@spark-appworks/spark-project-model'
-import { PAGE_TOOL_FILE_NAMES, prepareScenarioDefinitionSave, ScenarioDefinitionRecords } from '@spark-appworks/spark-project-model'
+import { prepareScenarioDefinitionSave, ScenarioDefinitionRecords } from '@spark-appworks/spark-project-model'
 import {pageFileResourceViewId} from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import {readSingleViewSaveReceipt, type DataSet, type DataSetSaveChangesResult, type DataView} from '@spark-appworks/spark-data'
 import {
@@ -16,7 +16,7 @@ import {
   type AiDeliveryPort,
 } from '@/services/ai/ai-delivery-port'
 import {
-  capturePageDesignOperations,
+  capturePageDesignOperations, normalizeDeliverySaveFileNames,
   isPageDesignDataSetOnlyMode,
   type PageDesignAllowedOperations,
 } from '@/services/page-design/page-design-gates'
@@ -288,12 +288,8 @@ function resolveDeliveryTargetFileNames(
   dirtyFileNames: readonly PageToolFileName[],
   saveFileNames: readonly PageToolFileName[] | undefined,
 ): PageToolFileName[] {
-  if (saveFileNames === undefined) return [...dirtyFileNames]
-  if (!Array.isArray(saveFileNames) || saveFileNames.length === 0
-    || saveFileNames.some((name: unknown) => !PAGE_TOOL_FILE_NAMES.some(file => file === name))) {
-    throw new Error('PAGE_DESIGN_SAVE_SCOPE_INVALID: 保存范围必须为非空有效文件名数组')
-  }
-  return dirtyFileNames.filter(name => saveFileNames.includes(name))
+  const selected = normalizeDeliverySaveFileNames(saveFileNames)
+  return selected ? dirtyFileNames.filter(name => selected.includes(name)) : [...dirtyFileNames]
 }
 
 type CreateFilteredPageFileArtifactsOptions = Readonly<{

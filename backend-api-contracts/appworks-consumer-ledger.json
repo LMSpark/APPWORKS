@@ -7,7 +7,7 @@
     "Dynamic path segments are normalized to {dynamic}; unmatched does not prove a missing backend route.",
     "Presence in this ledger proves a static consumer reference, not successful runtime behavior."
   ],
-  "consumerCount": 241,
+  "consumerCount": 242,
   "directUnmatchedCount": 114,
   "consumers": [
     {
@@ -1256,6 +1256,12 @@
       "expression": "/api/File/DownFile",
       "sourceFile": "src/platform-adapters/api/platform/resources/semi-structured/excel-import/template-upload-resource.test.ts",
       "sourceLine": 35,
+      "scope": "app-composition"
+    },
+    {
+      "expression": "/api/File/UploadFile",
+      "sourceFile": "src/platform-adapters/api/platform/resources/semi-structured/excel-import/template-upload-resource.test.ts",
+      "sourceLine": 70,
       "scope": "app-composition"
     },
     {

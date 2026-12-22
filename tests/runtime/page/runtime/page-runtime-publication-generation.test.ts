@@ -25,7 +25,7 @@ async function proof(sourceRevision: string, assertCurrent: () => void, scenario
 }
 
 async function openTool(options: Pick<PageRuntimePoolOptions, 'resolvePagePublication' | 'resolvePageNavigationReceipt' | 'loadScenario'>
-  & Partial<Pick<PageRuntimePoolOptions, 'readNavTree' | 'preparePageCall' | 'readPageFiles' | 'refreshRoutes' | 'pageComponent'>>, query = '') {
+  & Partial<Pick<PageRuntimePoolOptions, 'readNavTree' | 'readApplicationNavTree' | 'preparePageCall' | 'readPageFiles' | 'refreshRoutes' | 'pageComponent'>>, query = '') {
   const page = defineComponent({render: () => h('div')})
   const routeTool = {projectId: 'APP', pageId: 'TOOL'}
   const path = '/tool'
@@ -47,6 +47,27 @@ async function openTool(options: Pick<PageRuntimePoolOptions, 'resolvePagePublic
   if (!runtime) throw Error('缺少配置页调用')
   return {pool, route, runtime}
 }
+
+it('does not revive the old instance after the application projection disappears and returns', async () => {
+  const tree = {projectId: 'APP', title: 'App', childPlacement: 'header' as const, items: [
+    {id: 'NODE', title: 'Tool', path: '/tool', blueprintScenarioId: 'SCENE', tool: {projectId: 'APP', pageId: 'TOOL'}},
+  ]}
+  let present = true
+  const publication = await proof('release-1', () => {})
+  const {pool, runtime, route} = await openTool({
+    readApplicationNavTree: () => present ? tree : null,
+    resolvePageNavigationReceipt: async () => ({state: 'READY', publication, files, assertCurrent() {}}),
+    loadScenario: async () => SparkData.createDataSet({dataSetName: 'SCENE', scenarioId: 'SCENE', tables: {}}),
+  })
+  try {
+    await runtime.load()
+    present = false
+    expect(pool.getPageRuntime(route)).toBeUndefined()
+    present = true
+    expect(pool.getPageRuntime(route)).toBeUndefined()
+    expect(pool.getPageRuntimeById(runtime.instanceId)).toBe(runtime)
+  } finally {pool.invalidatePageRuntimes()}
+})
 
 it('discards a static lookup after the published node retires during option resolution', async () => {
   const publication = await proof('release-1', () => {})

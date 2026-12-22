@@ -2,7 +2,7 @@ import {describe,expect,it,vi} from 'vitest'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {fixture} from './fixture'
 import {CodeExampleWorkspace} from '@/platform-adapters/resources/structured-config/data-code/example-workspace'
-import {saveDataCodeDesign} from '@/platform-adapters/resources/structured-config/data-code/design-ops'
+import {captureCodeRemoval, saveDataCodeDesign} from '@/platform-adapters/resources/structured-config/data-code/design-ops'
 
 describe('code example through the current native views',()=>{
   it('uses effective sorted nodes, compiles fixed text without altering node drafts and persists only on design save',async()=>{
@@ -48,12 +48,13 @@ describe('code example through the current native views',()=>{
     expect(main.getEditingRow('C1')?.['CodeExample']).toBe('FRESH')
     expect(service.http.saves).toEqual([])
   })
-  it.each(['nodes','example','scope','destroy'])('rejects a late result after %s changes without overwriting the draft',async change=>{
+  it.each(['nodes','key','example','scope','destroy'])('rejects a late result after %s changes without overwriting the draft',async change=>{
     const {ds}=await fixture(),main=ds.getView('Base_CodeDesign')!,nodes=ds.getView('Base_CodeNodeDesign')!
     let finish:(value:string)=>void=()=>undefined
     const read=vi.fn(()=>new Promise<string>(resolve=>{finish=resolve})),workspace=new CodeExampleWorkspace({dataSet:ds,client:{read}})
     const pending=workspace.refresh();await vi.waitFor(()=>expect(read).toHaveBeenCalledTimes(1))
     if(change==='nodes')nodes.updateEditingValue('N1','ParameterName','NEW')
+    if(change==='key')nodes.rows[0]!['rowid']='OTHER'
     if(change==='example')main.updateEditingValue('C1','CodeExample','USER')
     if(change==='scope')main.queryContext={...main.queryContext,applicationId:'OTHER'}
     if(change==='destroy')ds.destroy()
@@ -93,4 +94,24 @@ describe('code example through the current native views',()=>{
     const read=vi.fn(async()=> 'UNAUTHORIZED'),workspace=new CodeExampleWorkspace({dataSet:ds,client:{read}})
     await expect(workspace.refresh()).rejects.toThrow();expect(read).not.toHaveBeenCalled();expect(service.http.saves).toEqual([])
   })
+})
+
+it.each(['foreign','missing'])('编码设计不接受错误或缺失的成功分项 %s',async mode=>{
+  const {ds}=await fixture()
+  ds.getView('Base_CodeDesign')!.updateEditingValue('C1','Name','改名')
+  const save=ds.saveChanges.bind(ds)
+  vi.spyOn(ds,'saveChanges').mockImplementationOnce(async options=>{
+    const result=await save(options),batch=result.data!
+    return {...result,data:{...batch,viewResults:mode==='missing'?[]:batch.viewResults.map(item=>({...item,viewId:'foreign'}))}}
+  })
+  await expect(saveDataCodeDesign(ds)).rejects.toThrow('编码保存分项')
+})
+
+it('删除确认固定原选择，拒绝原数组被换键和重复选择',async()=>{
+  const {ds}=await fixture(),nodes=ds.getView('Base_CodeNodeDesign')!
+  const ids=['N1'],check=captureCodeRemoval(nodes,ids)
+  ids[0]='OTHER'
+  expect(()=>check(nodes,ids)).toThrow()
+  expect(()=>check(nodes,['N1'])).not.toThrow()
+  expect(()=>captureCodeRemoval(nodes,['N1','N1'])).toThrow()
 })

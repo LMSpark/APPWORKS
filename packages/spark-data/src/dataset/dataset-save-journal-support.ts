@@ -128,6 +128,50 @@ function indexSuccessfulSave(batch: DataSetSaveChangesResult): Map<string, DataS
   return saveCounts.every(key => Number.isSafeInteger(batch[key]) && batch[key] === totals[key]) ? receipts : undefined
 }
 
+/** 日志保留显式选择的所有行。未指定时取暂存与编辑行的并集。 */
+export function saveJournalIds(view: DataView, selected?: ReadonlyArray<string | number>): Array<string | number> {
+  if (selected !== undefined) return [...new Set(selected)]
+  const ids = new Set<string | number>([
+    ...view.dirtyTracking.pendingCreateIds,
+    ...view.dirtyTracking.dirtyRowIds,
+    ...view.dirtyTracking.pendingDeleteIds,
+    ...view.editingRows.map(row => view.getPkKey(row)).filter((id): id is string | number => id !== undefined),
+  ])
+  return [...ids]
+}
+
+/** 固定本次会提交的行键，未选中的编辑以及无改动的行不计入回执。 */
+export function pendingSaveIds(view: DataView, ids?: ReadonlyArray<string | number>, editing = true): Array<string | number> {
+  return saveJournalIds(view, ids).filter(id => view.dirtyTracking.hasPendingChanges(id) || (editing && view.hasEditingChanges(id)))
+}
+
+/** 首次保存前的原始选择。省略行键与显式空选择对应不同的提交范围。 */
+type SaveSelection = Readonly<{
+  /** 仅用于捕获提交前的新增、修改和删除，不保留行或查询凭据。 */
+  view: DataView
+  /** 缺省取当前全部变更，空数组不提交任何行。 */
+  ids?: ReadonlyArray<string | number> | undefined
+}>
+
+/** 首次普通保存前固定逐视图动作数，允许无变更的选择器省略分项。恢复须核原日志，不能从当前草稿重建。 */
+export function captureSaveReceiptCheck(selections: readonly SaveSelection[]): (batch: DataSetSaveChangesResult | undefined) => boolean {
+  const seen = new Set<string>()
+  const targets = selections.map(({view, ids}) => {
+    const {tableName, viewId, dirtyTracking} = view
+    const key = JSON.stringify([tableName, viewId])
+    if (seen.has(key) || (ids && new Set(ids).size !== ids.length)) throw Error('保存选择包含重复视图或行键')
+    seen.add(key)
+    const counts = {tableName, viewId, createdCount: 0, savedCount: 0, deletedCount: 0}
+    for (const id of pendingSaveIds(view, ids)) {
+      if (dirtyTracking.isPendingDelete(id)) counts.deletedCount++
+      else if (dirtyTracking.isPendingCreate(id)) counts.createdCount++
+      else counts.savedCount++
+    }
+    return counts
+  })
+  return batch => !!batch && compareTargets(batch, targets, true).status === 'matched'
+}
+
 /** 每个承诺写入的命名视图及其原始动作数。由业务在提交前按实际变更固定。 */
 type SaveTargetCounts = Readonly<Pick<DataSetSaveChangesViewResult,
   'tableName' | 'viewId' | 'createdCount' | 'savedCount' | 'deletedCount'>>
@@ -147,12 +191,17 @@ type SaveTargetComparison = Readonly<{
 
 /** 全部目标都应有写入时，按表和视图逐一核对动作数。外层成功标志、原批次及行键仍由调用方核对。 */
 export function compareSaveTargets(batch: DataSetSaveChangesResult, targets: readonly SaveTargetCounts[]): SaveTargetComparison {
+  return compareTargets(batch, targets, false)
+}
+
+function compareTargets(batch: DataSetSaveChangesResult, targets: readonly SaveTargetCounts[], allowClean: boolean): SaveTargetComparison {
   const receipts = indexSuccessfulSave(batch)
   if (!receipts) return {status: 'invalid'}
-  if (confirmedSaveRowCount(batch) === 0) return {status: 'empty'}
+  if (!allowClean && confirmedSaveRowCount(batch) === 0) return {status: 'empty'}
   for (const {tableName, viewId, createdCount, savedCount, deletedCount} of targets) {
     const key = JSON.stringify([tableName, viewId])
     const item = receipts.get(key)
+    if (allowClean && createdCount + savedCount + deletedCount === 0 && !item) continue
     if (!item || confirmedSaveRowCount(item) === 0 || item.createdCount !== createdCount
       || item.savedCount !== savedCount || item.deletedCount !== deletedCount) {
       return {status: 'mismatch', tableName, viewId}

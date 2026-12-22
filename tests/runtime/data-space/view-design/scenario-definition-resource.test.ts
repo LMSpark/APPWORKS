@@ -56,6 +56,26 @@ function fixture(text: string | null = JSON.stringify(initial), submissionJourna
 const target = (view: DataView) => view.rows.find(row => row['tableName'] === 'Parents' && row['viewId'] === 'one')!
 
 describe('formal definition resources through SPARK data', () => {
+  it.each(['duplicate-row','duplicate-view'])('keeps the original unknown scope for %s', async mode => {
+    const storage = fixture(), {dataSet,view} = storage.open()
+    try {
+      await view.refresh()
+      const key = view.getPkKey(target(view))!
+      const original = {tableName:view.tableName,viewId:view.viewId,ids:[key]}
+      const save = async (views: typeof original[]) => prepareScenarioDefinitionSave({dataSet,scenarioId:'TARGET',views})()
+      view.updateEditingValue(key,'pageSize',43)
+      storage.loseResponse()
+      await expect(save([original])).rejects.toThrow('response lost')
+      const batch = dataSet.saveJournal.batchId
+      const wrong = mode==='duplicate-row' ? [{...original,ids:[key,key]}] : [original,{...original,ids:['other']}]
+      await expect(save(wrong)).rejects.toThrow('原提交范围')
+      expect(view.hasUnconfirmedSave).toBe(true)
+      expect(dataSet.saveJournal.batchId).toBe(batch)
+      await expect(save([original])).resolves.toMatchObject({state:'confirmed'})
+      expect(storage.attemptedWrites).toBe(1)
+    } finally { dataSet.destroy() }
+  })
+
   it.each([false, true])('recovers a stale scenario batch through its actual save action (routed=%s)', async routed => {
     const storage = fixture(), {dataSet, view} = storage.open(routed)
     try {

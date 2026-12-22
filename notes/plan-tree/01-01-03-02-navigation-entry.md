@@ -42,6 +42,8 @@
 
 ## 验收标准
 
+2026-12-22 [第 1282 批](../data-space-retirement-ledger.md#appworks-contracts-1282)（本地已验）。03。发布页在应用投影缺失或根应用错误时拒绝进入，投影恢复不重新启用旧实例。未改变设计态调用。仍缺弹窗及嵌入的本人授权结果。
+
 2026-12-19 第 1218 批（01-01-03-02-02、01-01-03-02-03，实服只读烟测）。原应用 94 个蓝图节点中，个人菜单含子项共 61 个不同节点，全部能按键对上。其中 48 项的非空目标及场景与蓝图一致。手动进入后落在数据编码，转到[数据空间管理](../../src/views/features/data-platform/data-set-management/ui/data-set-list-page.vue#L21)并刷新，应用键保持一致。[工单候选](03-05-04-work-order.md#验收标准)只命中无目标节点，按[首页选择规则](../../src/platform-adapters/application-access/lowcode-navigation.ts#L518)进入项目蓝图。正式部署直链、逐页打开及撤权待验。
 
 2026-12-20 第 1240 批（01-01-03-02-02，工作包 01、02，本地已验）。[应用壳](../../packages/spark-app/src/navigation/useNavigation.ts#L257)按正式根与任务组保留顶部、侧栏和同级入口，[宿主菜单](../../tests/runtime/auth-nav/navigation/blueprint-maintenance-routes.test.ts#L44)按可见顺序分组。明确隐藏的子项退出菜单和首页候选，原直达条件不变。Edge 核顶部、左侧、跟随父项、混排及组外返回。见[本批记录](../data-space-retirement-ledger.md#appworks-blueprint-layout-1240)。

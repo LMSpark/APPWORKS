@@ -94,32 +94,28 @@ export class ExcelTemplateUploadResource{
  }
  /** 在业务暂存与公共保存捕获前核原私有ACK及当前只读行，返回可信路径，不信任可直接变动的展示行。 */
  assertConfirmed(view:DataView,id:string):string{
-  const intent=this.intent(view,id),row=view.rows.find(item=>view.getPkKey(item)===id)
-  if(!row)throw Error('原模板私有ACK与当前只读回执不符')
+  const intent=this.intent(view,id),rows=view.rows.filter(item=>view.getPkKey(item)===id),row=rows[0]
+  if(rows.length!==1||row?.['commandId']!==id)throw Error('原模板私有ACK与当前只读回执不符')
   const receipt=intent.attempt.confirmedFor(row['originalName'],row['size'])
   if(!receipt||pending(view)||row['schemeId'] !== intent.schemeId||row['templatePath']!==receipt.templatePath||view.fieldAccess(row,'templatePath').read!=='visible')throw Error('原模板私有ACK与当前只读回执不符')
   return receipt.templatePath
  }
  /** 显式保留已确认但未发布的文件；宿主须独立回读证明原方案未采用，保留只读定位且不物理删除。 */
  releaseUnpublished(view:DataView,id:string):void{
-  const path=this.assertConfirmed(view,id),intent=this.intent(view,id)
-  if(typeof intent.assertUnpublished!=='function')throw Error('原未发布证明缺失')
-  const check:(path:string)=>unknown=intent.assertUnpublished,outcome=check(path)
-  if(outcome!==undefined){void Promise.resolve(outcome).catch(()=>undefined);throw Error('模板未发布证明必须同步核定')}
-  if(this.assertConfirmed(view,id)!==path)throw Error('原模板回执已变化')
-  this.release(intent)
+  this.release(this.intent(view,id),'assertUnpublished')
  }
- private release(intent:Intent):void{
-  this.#intents.set(intent.id,undefined)
-  this.#targets.delete(intent.schemeId)
- }
- /** 宿主已独立确认正式templatePath后释放原File及ACK证据；保留命令只读结果，不改业务或物理文件。 */
+ /** 宿主已独立确认正式templatePath后释放原File及ACK证据，保留命令只读结果，不改业务或物理文件。 */
  releasePublished(view:DataView,id:string):void{
-  const intent=this.intent(view,id),row=view.rows.find(item=>view.getPkKey(item)===id)
-  if(typeof intent.assertPublished!=='function')throw Error('原模板回执或正式路径尚未完整确认')
-  const path=this.assertConfirmed(view,id),check:(path:string)=>unknown=intent.assertPublished,outcome=check(path)
-  if(outcome!==undefined){void Promise.resolve(outcome).catch(()=>undefined);throw Error('模板发布证明必须同步核定')}
+  this.release(this.intent(view,id),'assertPublished')
+ }
+ private release(intent:Intent,proof:'assertPublished'|'assertUnpublished'):void{
+  const {view,id}=intent,path=this.assertConfirmed(view,id)
+  const row=view.rows.find(item=>view.getPkKey(item)===id),check:((value:string)=>unknown)|undefined=intent[proof]
+  if(typeof check!=='function')throw Error('模板发布状态证明缺失')
+  const outcome=check(path)
+  if(outcome!==undefined){void Promise.resolve(outcome).catch(()=>undefined);throw Error('模板发布状态证明必须同步核定')}
   if(view.rows.find(item=>view.getPkKey(item)===id)!==row||this.assertConfirmed(view,id)!==path)throw Error('原模板回执在发布核定期间已变化')
-  this.release(intent)
+  this.#intents.set(id,undefined)
+  this.#targets.delete(intent.schemeId)
  }
 }

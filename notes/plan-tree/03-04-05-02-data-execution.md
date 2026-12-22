@@ -48,6 +48,8 @@
 
 ## 验收标准
 
+2026-12-22 [第 1282 批](../data-space-retirement-ledger.md#appworks-contracts-1282)（本地已验）。01。注入装配器的投影、命令和文件登记按次固定。数据包统一捕获待保存键和分动作回执核对，字典、编码与流程已调用。多企业同一应用逐资源生效仍须服务证明。
+
 2026-12-21 [第 1264 批](../data-space-retirement-ledger.md#appworks-catalog-recovery-1264)（03-04-05-02-05，本地已验）。[按键核对](../../packages/spark-data/src/data-view/data-view-query-scope.ts#L37)沿原执行方与常驻范围建一次查询，读取前核原生键，结果须读全。查空只表示当前范围未见，不确认写入。[目录登记](../../src/platform-adapters/resources/database/catalog/catalog-save.ts#L70)在原筛选外独立核键，[删除](../../src/platform-adapters/resources/database/catalog/object-view-ops.ts#L68)先收原提交回执再验原键。核验时不再走普通保存。
 
 2026-12-21 [第 1263 批](../data-space-retirement-ledger.md#appworks-package-review-1263)（03-04-05-02-03、04）。[DataView](../../packages/spark-data/src/data-view/data-view.ts#L491)在[原查询](../../packages/spark-data/src/strategies/query/read-result-delegate.ts#L203)核本次请求、父查询、刷新以及未结编辑和保存，供服务器、库和表三个入口共用。[反例](../../packages/spark-data/src/tests/query/read-scope/read-row-proof.test.ts#L12)区分可用、读全与动作获准。分页不妨碍单行操作，字段仍须可读，保存仍按原查询权限检查。

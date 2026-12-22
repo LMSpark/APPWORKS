@@ -24,7 +24,7 @@ type SchemeBinding=Readonly<{coding:unknown;dataSetId:unknown;transform_enabled:
 function schemeBinding(row:DataRow):SchemeBinding{
  return {coding:row['coding'],dataSetId:row['dataSetId'],transform_enabled:row['transform_enabled']}
 }
-type Intent={id:string;binding:SchemeBinding;file:File|undefined;name:string;phase:ExcelTemplatePhase;commandId:string|undefined;oldPath:unknown;wasAdded:boolean;retainedPath:string|undefined;ready:(()=>void)|undefined;pathConfirmed:boolean}
+type Intent={id:string;binding:SchemeBinding;file:File|undefined;name:string;phase:ExcelTemplatePhase;verificationPath?:string;commandId:string|undefined;oldPath:unknown;wasAdded:boolean;retainedPath:string|undefined;ready:(()=>void)|undefined;pathConfirmed:boolean}
 type State={checking?:(()=>void);verify:BindCommandSubmitOptions['verify'];ds:DataSet;list:DataView;target:DataView;command:DataView;resource:ExcelTemplateUploadResource;guard:()=>void;creationReady:()=>boolean;intent:Intent|undefined;busy:boolean;permit:boolean}
 const states=new WeakMap<DataSet,State>()
 function clean(view:DataView):boolean{return !view.hasUnconfirmedSave&&!view.mutating&&!view.hasEditingChanges()&&!view.dirtyTracking.hasPendingChanges()}
@@ -57,6 +57,18 @@ async function readConfirmedPath(state:State,intent:Intent,value:string):Promise
 function path(state:State,intent:Intent):string{
  if(!intent.commandId)throw Error('原模板确认回执缺失')
  return state.resource.assertConfirmed(state.command,intent.commandId)
+}
+// 仅定位原次字节复核。路径写入与释放仍要求当次复核成功后的私有确认。
+function verificationPath(state:State,intent:Intent):string{
+ original(state,intent)
+ const view=state.command,id=intent.commandId,value=intent.verificationPath
+ const rows=view.rows.filter(row=>view.getPkKey(row)===id),row=rows[0]
+ if(intent.phase!=='publication'||!id||!value||!intent.file||!clean(view)||rows.length!==1
+  ||row?.['commandId']!==id||row['schemeId']!==intent.id||row['originalName']!==intent.name
+  ||row['size']!==intent.file.size||row['templatePath']!==value||view.fieldAccess(row,'templatePath').read!=='visible'){
+  throw Error('原模板私有ACK与当前只读回执不符')
+ }
+ return value
 }
 function onlyPath(state:State,intent:Intent,value:string):void{
  original(state,intent)
@@ -113,7 +125,7 @@ export async function retainExcelTemplate(ds:DataSet):Promise<void>{
  if(!intent||state.busy||intent.phase!=='publication'||state.command.hasUnconfirmedSave||state.target.hasUnconfirmedSave)throw Error('未知模板不能结束为已知未发布')
  state.busy=true
  try{
-  const value=path(state,intent)
+  const value=verificationPath(state,intent)
   if(!intent.pathConfirmed&&(state.target.hasEditingChanges()||state.target.dirtyTracking.hasPendingChanges())){onlyPath(state,intent,value);state.target.discardPendingChanges([intent.id])}
   const row=await readTarget(state,intent)
   if(intent.pathConfirmed&&row['templatePath']!==value)throw Error('模板路径曾已确认，当前方案路径已变化')
@@ -151,7 +163,7 @@ export async function saveExcelTemplate(ds:DataSet):Promise<void>{
   const commandId=intent.commandId;if(!commandId)throw Error('模板原命令缺失')
   if(intent.phase==='upload'){
    const receipt=await save(state,state.command,commandId)
-   path(state,intent);intent.phase='publication'
+   intent.verificationPath=path(state,intent);intent.phase='publication'
    if(receipt.followUpError)throw receipt.followUpError
    if(receipt.verified)return
   }
@@ -161,7 +173,7 @@ export async function saveExcelTemplate(ds:DataSet):Promise<void>{
     intent.pathConfirmed=true
     return
    }
-   const value=path(state,intent)
+   const value=verificationPath(state,intent)
    if(intent.pathConfirmed)await readConfirmedPath(state,intent,value)
    else{
     if(state.target.hasEditingChanges()||state.target.dirtyTracking.hasPendingChanges()){onlyPath(state,intent,value);state.target.discardPendingChanges([intent.id])}
@@ -203,7 +215,7 @@ export function bindTemplateVerification(view:DataView):BindReadonlyCommandQuery
   loadRows:async current=>{
    const state=stateFor(ds),intent=state.intent,id=intent?.commandId
    if(current!==view||!state.busy||intent?.phase!=='publication'||!id||view.queryContext['commandId']!==id)throw Error('模板核验缺少原发布命令')
-   const value=path(state,intent),row=state.command.rows.find(item=>state.command.getPkKey(item)===id)
+   const value=verificationPath(state,intent),row=state.command.rows.find(item=>state.command.getPkKey(item)===id)
    if(!row)throw Error('模板原回执缺失')
    const checked=await state.verify(row)
    original(state,intent)
@@ -225,7 +237,7 @@ async function verifyTemplateBytes(state:State,intent:Intent,value:string):Promi
  state.checking=()=>{
   original(state,intent)
   assertTarget()
-  if(view.queryContext['commandId']!==id||path(state,intent)!==value)throw Error('模板核验目标已变化')
+  if(view.queryContext['commandId']!==id||verificationPath(state,intent)!==value)throw Error('模板核验目标已变化')
  }
  try{
   view.queryContext={commandId:id}
@@ -233,7 +245,7 @@ async function verifyTemplateBytes(state:State,intent:Intent,value:string):Promi
   state.checking()
   if(result.refreshStatus!=='read')throw result.error??Error(result.message??'模板字节未核实')
   const rows=view.readSnapshot().rows
-  if(!clean(state.list)||!clean(state.target)||rows.length!==1||rows[0]?.['commandId']!==id||rows[0]['templatePath']!==value)throw Error('模板核验结果与原方案不符')
+  if(path(state,intent)!==value||!clean(state.list)||!clean(state.target)||rows.length!==1||rows[0]?.['commandId']!==id||rows[0]['templatePath']!==value)throw Error('模板核验结果与原方案不符')
  }catch(cause){
   if(!intent.pathConfirmed)throw cause
   throw new Error(`模板路径已确认，但文件复核失败：${cause instanceof Error?cause.message:String(cause)}`,{cause})

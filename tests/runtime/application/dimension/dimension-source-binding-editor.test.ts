@@ -468,3 +468,17 @@ it('checks a replacement on an inactive binding without reselecting the unchange
   await expect(f.editor.save()).resolves.toBe(true)
   expect(f.http.records['Bil_Dimension_Source_Mapping']).toEqual([savedMapping])
 })
+
+it.each(['切换数据空间', '同键刷新'])('选择维度来源等待绑定时%s，不以旧选择新增绑定', async change => {
+  const {editor} = await open()
+  const refresh = editor.binding.refresh.bind(editor.binding)
+  vi.spyOn(editor.binding, 'refresh').mockImplementationOnce(async (...args) => {
+    const result = await refresh(...args)
+    if (change === '切换数据空间') editor.models.queryContext = {dataSetId: 'OTHER'}
+    else await editor.models.refresh()
+    return result
+  })
+  await expect(editor.selectSource('data-model', 'MODEL')).rejects.toThrow()
+  expect(editor.binding.dirtyTracking.pendingCreateIds.size).toBe(0)
+  expect(editor.bindingId).toBeUndefined()
+})

@@ -78,6 +78,11 @@ export function prepareScenarioDefinitionSave(input: ScenarioDefinitionSaveInput
   const {dataSet} = input
   const views = input.views.map(({tableName, viewId, ids}) => ({tableName, viewId, ...(ids ? {ids: [...ids]} : {})}))
   const allowed = views.map(target => ({target, view: requireOriginalDefinitionView(input, target)}))
+  // 同一视图只能交接一组明确的行。不能让其中一组匹配就替另一组确认。
+  if (new Set(allowed.map(item => item.view)).size !== allowed.length
+    || views.some(target => target.ids && new Set(target.ids).size !== target.ids.length)) {
+    throw Error('场景定义原提交范围不能重复指定视图或行键')
+  }
   const original = dataSet.saveJournal
   const recovering = original.views.some(view => view.state === 'unknown')
   if (!recovering && allowed.some(({view}) => view.hasUnconfirmedSave)) throw Error('场景定义缺少待核验的原保存批次')
@@ -101,7 +106,7 @@ export function prepareScenarioDefinitionSave(input: ScenarioDefinitionSaveInput
         }
         return {target, view}
       })
-      if (recovering && allowed.some(candidate => (candidate.target.ids?.length ?? 0) > 0
+      if (allowed.some(candidate => (candidate.target.ids?.length ?? 0) > 0
         && !originalViews.some(item => item.view === candidate.view))) {
         throw Error('场景定义回执不属于本次办理范围')
       }

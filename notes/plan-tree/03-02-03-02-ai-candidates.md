@@ -64,6 +64,8 @@
 
 ## 验收标准
 
+2026-12-22 [第 1282 批](../data-space-retirement-ledger.md#appworks-contracts-1282)（本地已验）。02、06、10。复核上传与绑定均拒绝无登记的附件。原请求不可覆盖，交付文件、场景视图和行键不能重复。原场景只核自己的日志，服务端中断查证与附件版本仍待提供。
+
 2026-12-22 [第 1281 批](../data-space-retirement-ledger.md#appworks-joins-1281)（本地联验）。03、07、08。[蓝图来源复查](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L328)贯穿生成、人工决定和逐件发布比较。原请求与候选随本次决定保留，需求正文和附件路径不进来源摘要。切换、替换和失效在[决定重读](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L58)时拒绝沿用。整批文件按[原行保存](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L197)，跳过、删除回执及两行回执不计成功，另留在途新稿。跨会话采纳键、分项未知查证及企业启用仍待正式回执。
 
 2026-12-20 第 1231 批（03-02-03-02-11，工作包 20，本地验收）。脚本取得的空目标与原生返回一致，列表和以字符串为键的模型集合保留顺序与成员方法约束。页面设计先检查未打开的页面，再用根节点的直接子项核对当前目标，末级返回空列表。规则和脚本两份候选仍由工作台待审，原文件未写入。见[工作令与实际消费](../data-space-retirement-ledger.md#appworks-results-1231)。

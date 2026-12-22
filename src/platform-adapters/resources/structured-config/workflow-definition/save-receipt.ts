@@ -4,7 +4,7 @@
  * 边界：只编排 SPARK Data 的写入与恢复，保留原视图草稿，核验阶段不发业务保存。
  * AI用途：设计定义、节点、布局和连线复用同一批次归属与原回执检查。
  */
-import type {DataSet,DataSetSaveChangesOptions,DataSetSaveChangesResult,DataView} from '@spark-appworks/spark-data'
+import {captureSaveReceiptCheck,type DataSet,type DataSetSaveChangesOptions,type DataSetSaveChangesResult,type DataView} from '@spark-appworks/spark-data'
 
 const ownedBatches=new WeakMap<DataView,string>()
 
@@ -74,10 +74,17 @@ const batches=new WeakMap<DataSet,{batchId:string;owner:WorkflowBatch}>()
 export async function saveWorkflowBatch(owner:WorkflowBatch,targets:DataSetSaveChangesOptions){
  const {dataSet}=owner,previous=dataSet.saveJournal
  if(previous.batchId&&!previous.completed)throw Error('请先处理原工作流保存批次')
+ if(!targets.views?.length||targets.applyEditingRows===false)throw Error('工作流保存缺少原编辑范围')
+ const check=captureSaveReceiptCheck(targets.views.map(({tableName,viewId='default',ids})=>{
+  const view=dataSet.getView(tableName,viewId)
+  if(!view||!owner.views.includes(view))throw Error('工作流保存视图与原操作不符')
+  return {view,ids}
+ }))
  const saving=dataSet.saveChanges(targets)
  const batchId=dataSet.saveJournal.batchId
  try{
   const result=await saving
+  if(result.success&&!check(result.data))throw Error('工作流保存分项与原提交范围不一致，请核验原提交')
   if(result.data?.followUpError)throw Error('工作流配置已确认，后续处理失败',{cause:result.data.followUpError})
   return result
  }finally{

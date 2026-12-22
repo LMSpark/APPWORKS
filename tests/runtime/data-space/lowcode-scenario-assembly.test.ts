@@ -258,6 +258,33 @@ describe('explicit file resource assembly', () => {
   const http = new NoRequest()
   return new LowcodeDataSpaceAssembler(new DataSpaceRuntimeApi({http, readScope: () => ({token: 'scope', headers: {}})}), http)
  }
+ it('pins projection and file owners before any projection factory runs', async()=>{
+  const views={default:{autoLoad:false}}
+  const table=(id:string)=>({resourceType:'logical-view',resourceId:id,columns:[{name:'id',type:'string',isPrimaryKey:true}],views})
+  const config=new ScenarioViewConfig('SCENE',JSON.stringify({scenarioId:'SCENE',tables:{
+   First:table('projection:first'),Second:table('projection:second'),FileDefinitions:fileTable,
+  }}))
+  const original=vi.fn(async()=>{throw Error('original file')})
+  const replacement=vi.fn(async()=>{throw Error('replacement file')})
+  const fileExecutors={FileDefinitions:{executeQuery:original}}
+  const factory=(resourceId:string)=>({resource:{resourceType:'logical-view' as const,resourceId},guard:()=>{},loadRows:async()=>[]})
+  const initial=vi.fn(()=>factory('projection:second')),next=vi.fn(()=>factory('projection:second'))
+  const projectionBindings={First:()=>{
+   fileExecutors.FileDefinitions={executeQuery:replacement}
+   projectionBindings.Second=next
+   return factory('projection:first')
+  },Second:initial}
+  const assemble=()=>createAssembler().assemble({config,space,models:[],relations:[],fileExecutors,projectionBindings}).dataSet
+  for(const current of [original,replacement]){
+   const ds=assemble()
+   try{
+    await ds.getView('FileDefinitions')!.refresh()
+    expect(current).toHaveBeenCalledOnce()
+    expect(initial).toHaveBeenCalledOnce()
+    expect(next).toHaveBeenCalledTimes(current===original?0:1)
+   }finally{ds.destroy()}
+  }
+ })
  it('refuses an unbound file resource instead of publishing a locally writable or HTTP-backed table', () => {
   expect(() => createAssembler().assemble({config: new ScenarioViewConfig('SCENE', text), space, models: [formal], relations: []}))
    .toThrow(/SCENARIO_FILE_OWNER/)

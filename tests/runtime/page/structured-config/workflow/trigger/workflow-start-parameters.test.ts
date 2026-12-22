@@ -1,4 +1,4 @@
-import {afterEach,describe,expect,it} from 'vitest'
+import {afterEach,describe,expect,it,vi} from 'vitest'
 import {PageRuntime,ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import { LowcodeApiError } from '@/platform-adapters/api'
@@ -187,4 +187,15 @@ describe('workflow start parameter contract',()=>{
   await expect(saveWorkflowStartParameters(f.ds,'W1')).rejects.toThrow('当前查询不允许保存开始参数及输出')
   expect(f.http.saves).toEqual([]);expect(f.params.hasEditingChanges()).toBe(false);expect(f.start.hasEditingChanges()).toBe(false)
  })
+})
+
+it('工作流参数和派生输出不能用同一份成功分项重复确认',async()=>{
+ const f=await fixture()
+ f.params.updateEditingValue('W1','inputParams',JSON.stringify([{...original,Value:'changed'}]))
+ const save=f.ds.saveChanges.bind(f.ds)
+ vi.spyOn(f.ds,'saveChanges').mockImplementationOnce(async options=>{
+  const result=await save(options),batch=result.data!
+  return {...result,data:{...batch,viewResults:[batch.viewResults[0]!,batch.viewResults[0]!]}}
+ })
+ await expect(saveWorkflowStartParameters(f.ds,'W1')).rejects.toThrow('工作流保存分项')
 })

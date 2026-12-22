@@ -14,7 +14,9 @@
 
 [verifyDimensionReferences](src/dimension-reference.ts) 由[来源绑定编辑器](../../src/platform-adapters/resources/structured-config/dimension-source/binding-editor.ts)调用。选用目标或启用绑定时，先固定原候选结果，等模型及台账检查完成，再以原正式键在同表的独立视图核对编码、状态、版本和有效期。期间变化时保留草稿，使用“刷新目标维度”重读候选，核对后显式保存。相同编码不能替换原键。原提交待核时只查原次。
 
-[dimensionDirectoryCodeRule](src/dimension-directory.ts) 由[维度场景](../../src/platform-adapters/resources/structured-config/dimension-source/model-rules.ts)装配到定义和业务分类的 DataTable。新增或改码时，只在原目录的独立查询视图查本次涉及的编码、正式键。改码按原键和原编码排除本行。停用同码、未读全、额外筛选或查询身份变化均拒绝派发。仅改名称不查占用。记录编辑器可保留明确未派发的本次单行草稿，已派发但回执未知时沿原批次核验。并发唯一性及跨范围的可见性由服务端裁决。
+[dimensionDirectoryCodeRule](src/dimension-directory.ts) 接收本次目录的 DataTable 和宿主的状态解析函数。由[维度场景](../../src/platform-adapters/resources/structured-config/dimension-source/model-rules.ts)传入 formalBit，挂到维度定义和业务分类。新增、改码只查本次涉及的编码和可读的同码写法，停用记录也算占用。改码仅排除原键和原编码都吻合的本行。分类不使用定义版本。
+
+定义新增、改版、改期或启用时，按规则与来源引用的读入口径校验安全正整数版本及有效期。只改版本、期间或状态时按原键查询，不重做全目录查重。改码时复用本次编码查询。两条路径均核原版本、期间、状态。可单独停用或修正原值未变的历史错误。仅改名称不触发此规则。未读全、额外筛选、查询身份变化或目标无法确认时拒绝派发。确认未发可在原窗修正，结果未知只核原回执。版本递增和写入时的并发裁决由服务确定。
 
 [DimensionDefinitionVersion](src/dimension-reference.ts) 用于来源引用和[目录删除](../../src/platform-adapters/resources/structured-config/dimension-source/directory-reference-check.ts)。先以正式键和编码定位，再核同一版本和有效期两端。新增引用还须处于有效期内。删除历史记录只核期间是否变化，仍以本次查询的删除许可和正式回执为准。查询被收窄、无法核准身份或缺少版本字段时停止提交。
 

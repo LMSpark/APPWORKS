@@ -19,8 +19,8 @@ AI用途：需要理解 field number 的实际渲染结构、slot/toolbar/状态
           :key="`start-${isCurrentFieldEditable}`"
           :model-value="rangeStart.input"
           :placeholder="rangeStart.hint"
-          :min="min"
-          :max="max"
+          :min="inputMin"
+          :max="inputMax"
           :precision="precision"
           :step="step"
           :controls-position="controlsPosition"
@@ -32,8 +32,8 @@ AI用途：需要理解 field number 的实际渲染结构、slot/toolbar/状态
           :key="`end-${isCurrentFieldEditable}`"
           :model-value="rangeEnd.input"
           :placeholder="rangeEnd.hint"
-          :min="min"
-          :max="max"
+          :min="inputMin"
+          :max="inputMax"
           :precision="precision"
           :step="step"
           :controls-position="controlsPosition"
@@ -45,8 +45,8 @@ AI用途：需要理解 field number 的实际渲染结构、slot/toolbar/状态
         v-else
         :key="isCurrentFieldEditable ? 'editable' : 'locked'"
         :model-value="scalar.input"
-        :min="min"
-        :max="max"
+        :min="inputMin"
+        :max="inputMax"
         :precision="precision"
         :step="step"
         :controls-position="controlsPosition"
@@ -114,9 +114,13 @@ const { permission, fieldCtx, handleControlledChange } = useBasicFieldState<Numb
 
 const { fieldValue, isCurrentFieldEditable, syncValue } = permission
 
+// 未配置边界时传入有限数值的上下限，避免控件把业务值自动改写成安全整数边界。
+const inputMin = computed(() => props.min ?? -Number.MAX_VALUE)
+const inputMax = computed(() => props.max ?? Number.MAX_VALUE)
+
 // 原生控件会把越界的传入值钳制到边界并发出更新。保留原端点，仅展示提示。
 function projectNumber(value: number | null | undefined) {
-  const outside = typeof value === 'number' && (value < (props.min ?? -Infinity) || value > (props.max ?? Infinity))
+  const outside = typeof value === 'number' && (value < inputMin.value || value > inputMax.value)
   const hint = outside ? `已保存 ${value}，超出输入范围` : hasMember.value && value === null ? '已保存空值' : undefined
   return {original: value ?? undefined, input: outside ? null : value ?? null, hint}
 }

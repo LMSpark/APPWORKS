@@ -35,7 +35,8 @@ type ReferenceCheck = Readonly<{
 
 function version(row: Readonly<DataRow>, label: string): number {
   const value = row['version_no']
-  const number = typeof value === 'string' ? Number(value) : value
+  // 先核十进制文本，避免小数被舍入、进制前缀或指数被隐式转换成另一个版本。
+  const number = typeof value === 'string' && /^\d+(?:\.0+)?$/.test(value.trim()) ? Number(value) : value
   if (typeof number !== 'number' || !Number.isSafeInteger(number) || number <= 0) throw Error(`${label}定义版本必须是正整数`)
   return number
 }
@@ -51,6 +52,12 @@ export class DimensionDefinitionVersion {
   private constructor(revision: number, period: DimensionValidity) {
     this.revision = revision
     this.period = period
+  }
+
+  /** 维护定义时使用与规则和来源一致的版本、期间。新草稿允许未填起止日期。 */
+  static validateDraft(row: Readonly<DataRow>, created: boolean): void {
+    version(row, '维度')
+    DimensionValidity.validateDraft(row, created)
   }
 
   /** 从可读的定义原行捕获版本，缺字段或日期矛盾即拒绝。 */

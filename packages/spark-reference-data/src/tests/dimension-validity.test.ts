@@ -24,6 +24,10 @@ it('rejects missing, malformed and reversed version metadata', () => {
   expect(() => DimensionDefinitionVersion.read({version_no: 7, effective_from: end, effective_to: start}, '原目录')).toThrow('有效期')
 })
 
+it.each(['0x10', '2.0000000000000001', '7e0', '9007199254740991.1'])('rejects version text %s before coercion can change its value', value => {
+  expect(() => DimensionDefinitionVersion.read({...period, version_no: value}, '原目录')).toThrow('定义版本')
+})
+
 it('includes both instants and compares the same instant across offsets', () => {
   const span = DimensionValidity.read(period)!
   expect(span.contains(Date.parse(start))).toBe(true)

@@ -4,6 +4,7 @@ import {defineComponent, h} from 'vue'
 import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
 import ElementPlus, {ElButton, ElTable, ElTableColumn} from 'element-plus'
 import {RequestState} from '@spark-appworks/spark-data'
+import {DimensionRuleDefinitions} from '@spark-appworks/spark-reference-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {RendererButton, RendererTable, Spark, registerAllRenderers} from '@spark-appworks/spark-component'
@@ -136,8 +137,8 @@ async function createDirectoryDraft(entry: DirectoryCase, occupied?: string) {
   return {f, view, id}
 }
 
-async function editDirectoryDraft(entry: DirectoryCase) {
-  const f = await open({tab: entry.tab, prepare: fixture => {fixture.http.records[entry.table] = [{...entry.row}]}})
+async function editDirectoryDraft(entry: DirectoryCase, initial: Record<string, unknown> = {}) {
+  const f = await open({tab: entry.tab, prepare: fixture => {fixture.http.records[entry.table] = [{...entry.row, ...initial}]}})
   const view = f.dataSet.getView(entry.table)!
   const rendered = f.wrapper.findAllComponents(RendererTable).find(item => item.props('dataViewKey')?.endsWith(`@${entry.table}@default`))
   const edit = rendered?.props('actions')?.children?.find(item => typeof item === 'object' && item?.props?.['label'] === '编辑')
@@ -260,6 +261,131 @@ describe('目录编码保存', () => {
     await f.click('确定')
     expect(f.http.saves, document.body.textContent ?? '').toHaveLength(1)
     expect(f.http.saves[0]?.changed).toMatchObject([{[entry.key]: id, [entry.name]: '更名'}])
+  })
+})
+
+describe('定义版本交接', () => {
+  const entry = directorySaveCases[0]
+
+  it.each([0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1])('新增拒绝版本 %s，原窗改正后仅写一次', async invalid => {
+    const {f, view, id} = await createDirectoryDraft(entry)
+    view.updateEditingValue(id, 'version_no', invalid)
+    const reads = f.http.reads.length
+    await f.click('确定')
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.http.reads).toHaveLength(reads)
+    expect(document.body.textContent).toContain('定义版本')
+    expect(view.getEditingRow(id)?.['version_no']).toBe(invalid)
+    view.updateEditingValue(id, 'version_no', 2)
+    await f.click('确定')
+    expect(f.http.saves).toHaveLength(1)
+    expect(f.http.saves[0]?.added).toMatchObject([{version_no: 2}])
+  })
+
+  it('已有定义拒绝小数版本，修正后由独立规则实例采用，后续同键换版须重新确认', async () => {
+    const {f, view, id} = await editDirectoryDraft(entry)
+    view.updateEditingValue(id, 'version_no', 7.5)
+    await f.click('确定')
+    expect(f.http.saves).toHaveLength(0)
+    expect(view.getEditingRow(id)?.['version_no']).toBe(7.5)
+    view.updateEditingValue(id, 'version_no', 8)
+    await f.click('确定')
+    expect(f.http.saves).toHaveLength(1)
+    expect(f.http.saves[0]?.changed).toMatchObject([{id, version_no: 8}])
+    const reopened = await createDimensionRuntime('R1', true, false)
+    runtimes.push(reopened.runtime)
+    reopened.http.records = structuredClone(f.http.records)
+    const verification = reopened.dataSet.getView(entry.table, 'bindingValidation')!
+    const input = {verification, codes: [{code: entry.row.definition_code, line: 1}],
+      readFlag: (v: unknown) => v === true ? 1 as const : undefined, assertCurrent: () => undefined}
+    const confirmed = await DimensionRuleDefinitions.resolve(input)
+    const saved = reopened.http.records[entry.table]?.find(row => row['id'] === id)
+    expect(saved?.['version_no']).toBe(8)
+    if (!saved) throw Error('缺少原定义')
+    saved['version_no'] = 9
+    const changed = await DimensionRuleDefinitions.resolve(input)
+    expect(() => changed.assertUnchanged(confirmed)).toThrow('版本')
+    expect(reopened.http.saves).toHaveLength(0)
+  })
+
+  it.each([
+    {field: 'version_no', value: 8, fresh: {version_no: 9}, reason: '版本'},
+    {field: 'effective_from', value: '2030-01-01', fresh: {version_no: 9}, reason: '版本'},
+    {field: 'status', value: 0, fresh: {effective_to: '2031-06-01'}, reason: '有效期'},
+    {field: 'definition_code', value: 'newCode', fresh: {version_no: 8}, reason: '版本'},
+    {field: 'version_no', value: 10, fresh: {status: false}, reason: '状态'},
+  ])('提交 $field 时原定义的$reason 已变，拒绝覆盖并保留草稿', async ({field, value, fresh, reason}) => {
+    const {f, view, id} = await editDirectoryDraft(entry)
+    view.updateEditingValue(id, field, value)
+    f.http.records[entry.table] = [{...entry.row, ...fresh}]
+    await f.click('确定')
+    expect(f.http.saves).toHaveLength(0)
+    expect(document.body.textContent).toContain(reason)
+    expect(view.getEditingRow(id)?.[field]).toBe(value)
+  })
+
+  it('仅改版本按原键读取，兼容等价的正式状态与同码历史，断线只核原回执', async () => {
+    const {f, view, id} = await editDirectoryDraft(entry)
+    f.http.records[entry.table] = [{...entry.row, status: 1}, {...entry.row, id: 'past', version_no: 2, status: 0}]
+    const before = f.http.reads.length
+    view.updateEditingValue(id, 'version_no', 8)
+    f.http.failAfterWrite = true
+    await f.click('确定')
+    expect(f.http.saves, document.body.textContent ?? '').toHaveLength(1)
+    expect(f.http.reads.slice(before)).toHaveLength(1)
+    expect(f.http.reads[before]?.data).toMatchObject({Table: [{Filter: {Field: 'id', Operator: 'in',
+      ValueFun: {Type: 'GetConstValue', Value: [id]}}}], PageParam: {index: 1, size: 2}})
+    expect(view.hasUnconfirmedSave).toBe(true)
+    await f.click('核验原保存结果')
+    expect(view.hasUnconfirmedSave).toBe(false)
+    expect(f.http.saves).toHaveLength(1)
+    expect(view.rows.find(row => row['id'] === id)?.['version_no']).toBe(8)
+    expect(f.http.records[entry.table]?.find(row => row['id'] === 'past')?.['version_no']).toBe(2)
+  })
+
+  it('历史零版本可停用，重新启用前必须修正', async () => {
+    const active = await editDirectoryDraft(entry, {version_no: 0})
+    active.view.updateEditingValue(active.id, 'status', 0)
+    await active.f.click('确定')
+    expect(active.f.http.saves).toHaveLength(1)
+    const {f, view, id} = await editDirectoryDraft(entry, {version_no: 0, status: 0})
+    view.updateEditingValue(id, 'status', 1)
+    await f.click('确定')
+    expect(f.http.saves).toHaveLength(0)
+    expect(document.body.textContent).toContain('定义版本')
+    view.updateEditingValue(id, 'version_no', 4)
+    await f.click('确定')
+    expect(f.http.saves).toHaveLength(1)
+    expect(f.http.saves[0]?.changed).toMatchObject([{id, version_no: 4, status: 1}])
+  })
+
+  it('复查期间再次改版，按旧输入取得的结果不能派发新版本', async () => {
+    const {f, view, id} = await editDirectoryDraft(entry)
+    view.updateEditingValue(id, 'version_no', 8)
+    f.http.beforeDefinitionRead = async name => {
+      if (name !== entry.table) return
+      delete f.http.beforeDefinitionRead
+      view.updateEditingValue(id, 'version_no', 9)
+    }
+    await f.click('确定')
+    expect(f.http.saves).toHaveLength(0)
+    expect(view.getEditingRow(id)?.['version_no']).toBe(9)
+    await f.click('确定')
+    expect(f.http.saves).toHaveLength(1)
+    expect(f.http.saves[0]?.changed).toMatchObject([{id, version_no: 9}])
+  })
+
+  it('修订版本时原键换成同码记录或版本不可读，不能提交', async () => {
+    const {f, view, id} = await editDirectoryDraft(entry)
+    view.updateEditingValue(id, 'version_no', 10)
+    f.http.records[entry.table] = [{...entry.row, id: 'other'}]
+    await f.click('确定')
+    expect(f.http.saves).toHaveLength(0)
+    f.http.records[entry.table] = [{...entry.row}]
+    f.http.hiddenFields[entry.table] = ['version_no']
+    await f.click('确定')
+    expect(f.http.saves).toHaveLength(0)
+    expect(document.body.textContent).toContain('不可读')
   })
 })
 

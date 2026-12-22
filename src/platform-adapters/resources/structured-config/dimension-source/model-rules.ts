@@ -1,6 +1,6 @@
 /**
  * @module app:lowcode/resources/structured-config/dimension-source/model-rules
- * 职责：维度设计场景（88A4）目录新增与改码的占用校验，以及来源绑定、字段映射与事件合同的跨字段保存约束：来源类型与模型/平台合同一致、
+ * 职责：维度设计场景（88A4）目录编码、定义版本和期间的校验，以及来源绑定、字段映射与事件合同的跨字段保存约束：来源类型与模型/平台合同一致、
  *   来源凭证投影与账套字段、常量映射值、启用事件的业务日期字段。
  * 边界：只在 88A4 场景的既有正式模型上注册；单字段必填、格式、不可变与候选引用由 pagedata 列规则承担，
  *   版本递增、集合结构与台账引用等需对照已存快照或正式模型的约束由编辑器保存命令承担。
@@ -9,6 +9,7 @@
 import {dimensionDirectoryCodeRule, DimensionValidity} from '@spark-appworks/spark-reference-data'
 import type {DataSet, DataTableQuerySaveRuleGroup} from '@spark-appworks/spark-data'
 import {getSystemScenarioResource} from '@/registries/system-scenario-registry'
+import {formalBit} from './view-support'
 import {dimensionSourceContract} from './source-contracts'
 
 const text = (value: unknown): string => value === undefined || value === null ? '' : String(value).trim()
@@ -54,7 +55,7 @@ const TEMPLATE_RULE: DataTableQuerySaveRuleGroup = {
     return undefined
   },
 }
-// 仅新增或实际编辑起止时间才核对期间，保留未改期的历史定义和来源。
+// 来源绑定有独立的版本规则，此处只检查期间。
 const VALIDITY_RULE: DataTableQuerySaveRuleGroup = {
   fields: ['effective_from', 'effective_to'],
   validate: ({values, created}) => {
@@ -63,7 +64,7 @@ const VALIDITY_RULE: DataTableQuerySaveRuleGroup = {
   },
 }
 const RULES: Readonly<Record<string, readonly DataTableQuerySaveRuleGroup[]>> = {
-  Bil_Dimension_Definition: [VALIDITY_RULE],
+  Bil_Dimension_Definition: [],
   Bil_Dimension_Biz_Category: [],
   Bil_Dimension_Source_Binding: [BINDING_RULE, VALIDITY_RULE],
   Bil_Dimension_Source_Mapping: [MAPPING_RULE],
@@ -79,7 +80,7 @@ export function registerDimensionSourceModelRules(dataSet: DataSet): void {
     if (!table) continue
     const groups = [...(table.querySaveRule?.groups ?? []), ...rules]
     if (modelName === 'Bil_Dimension_Definition' || modelName === 'Bil_Dimension_Biz_Category') {
-      groups.push(dimensionDirectoryCodeRule(table))
+      groups.push(dimensionDirectoryCodeRule(table, formalBit))
     }
     table.setQuerySaveRule({groups})
   }

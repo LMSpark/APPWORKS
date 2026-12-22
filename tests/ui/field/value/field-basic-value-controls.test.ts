@@ -692,3 +692,20 @@ it.each([false, true])('does not clamp incoming values into an edit or emit a lo
     expect(update.mock.calls).toEqual([[range ? [6, 12] : 6]])
   } finally {wrapper.unmount()}
 })
+
+it('keeps the actual large number typed into an unbounded field for model validation', async () => {
+  const model = reactive({amount: 1})
+  const wrapper = mountFieldInContext({component: FieldNumber, type: 'r-number', model, fieldName: 'amount',
+    global: {plugins: [ElementPlus], components: {'el-input-number': ElInputNumber}, stubs: {'el-form-item': ElFormItemStub}}})
+  try {
+    const input = wrapper.get('input')
+    await input.setValue('9007199254740992')
+    await input.trigger('change')
+    await flushPromises()
+    expect(model.amount).toBe(2 ** 53)
+    await input.setValue('8')
+    await input.trigger('change')
+    await flushPromises()
+    expect(model.amount).toBe(8)
+  } finally {wrapper.unmount()}
+})

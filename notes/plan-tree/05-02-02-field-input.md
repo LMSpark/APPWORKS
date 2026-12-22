@@ -23,6 +23,8 @@
 
 ## 验收标准
 
+2026-12-23 [第 1292 批](../data-space-retirement-ledger.md#appworks-definition-version-1292)（05-02-02-02，本地已验）。未设限时保留原有限数值给模型校验，版本超出安全整数范围不写入。原有上下限、清空和只读仍按字段合同。[FieldNumber.vue 118](../../packages/spark-component/src/components/fields/data-components/value/FieldNumber/FieldNumber.vue#L118)、[dimension-design-page.test.ts 270](../../tests/runtime/application/dimension/dimension-design-page.test.ts#L270)。
+
 2026-12-23 [第 1291 批](../data-space-retirement-ledger.md#appworks-directory-save-1291)（05-02-02-01、02，本地已验）。图片、路径、浏览与上传两项值显式声明字符串类型。交替编译三个布尔控件，核开发和生产输出。[file-field-value-props.test.ts 35](../../packages/spark-component/src/tests/runtime/file-field-value-props.test.ts#L35)。
 
 2026-12-18 第 1052 批（05-02-02-02，本地验证）。[列校验](../../packages/spark-data/src/validation/validation.ts#L188)在保存前拒绝非有限数字、整数列的小数和无效日期对象。[列类型用例](../../packages/spark-data/src/tests/crud/validation/column-validation.test.ts#L226)验证六种数值类型及日期、日期时间，保留零、允许的小数和有效纪元日期。
@@ -33,7 +35,7 @@
 
 [富文本图片](../../packages/spark-component/src/components/fields/data-components/composables/state/useHtmlEditorState.ts#L139)按原绑定接收上传结果，插入时另核本次编辑许可。[编辑器用例](../../tests/ui/renderer/renderer-field-advanced.test.ts#L813)验证锁定再解锁后原请求仍显示等待，完成后提示未插入，正文不变。旧图片失败后解锁，新图片失败仍可手动重试，仅发送新文件。
 
-2026-12-16 第 720 批（05-02-02-02，本地验证）。[数字字段](../../packages/spark-component/src/components/fields/data-components/value/FieldNumber/FieldNumber.vue#L118)将传入空值与有效零分开，超限时以占位提示原值，不把原生控件的边界修正写成编辑。范围两端分别显示，修改一端保留另一端原值。[真实控件](../../tests/ui/field/value/field-basic-value-controls.test.ts#L645)验证 null、未定义、空串、零和清空；[单值与范围](../../tests/ui/field/value/field-basic-value-controls.test.ts#L664)验证接收超限值不发更新、只读不回传、解锁后修改起点保留超限终点。DOM 模拟，未验实服。
+2026-12-16 第 720 批（05-02-02-02，本地验证）。[数字字段](../../packages/spark-component/src/components/fields/data-components/value/FieldNumber/FieldNumber.vue#L122)将传入空值与有效零分开，超限时以占位提示原值，不把原生控件的边界修正写成编辑。范围两端分别显示，修改一端保留另一端原值。[真实控件](../../tests/ui/field/value/field-basic-value-controls.test.ts#L645)验证 null、未定义、空串、零和清空；[单值与范围](../../tests/ui/field/value/field-basic-value-controls.test.ts#L664)验证接收超限值不发更新、只读不回传、解锁后修改起点保留超限终点。DOM 模拟，未验实服。
 
 2026-12-16 第 719 批（05-02-02-01，本地验证）。[提及选择](../../packages/spark-component/src/components/fields/data-components/text/FieldMention/FieldMention.vue#L193)要求正文可编辑、前缀匹配、候选唯一可用且持久化值相符。搜索后复核原绑定与回写字段。附加字段仍由原视图独立判断写许可。[原查询夹具](../../tests/ui/field/value/field-basic-value-controls.test.ts#L624)验证仅正文可写、仅附加字段可写和两者均可写，正文必填不扩大写许可。[交互复验](../../tests/ui/field/field-standard-data-contract.test.ts#L110)覆盖切行、前缀不符、禁用、移除、同名、改回写字段和新行重新搜索。未验实服。
 

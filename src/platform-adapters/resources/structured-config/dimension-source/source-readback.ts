@@ -4,9 +4,11 @@
  * 边界：只比较本次有权确认的字段，独立引用查询保留原浏览视图。
  * AI用途：检查回读时复核查询输入与结果有效性，再按字段类型比较原值。
  */
+import {DimensionSourceBindings, type DimensionSourceSavedBinding} from '@spark-appworks/spark-reference-data'
+import {dimensionSourceContract} from './source-contracts'
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
 import {withQueryView} from '@spark-appworks/spark-data'
-import {changed, formalBit, refreshView, type FieldKind, type Id} from './view-support'
+import {changed, formalBit, refreshView, type DimensionSourceTarget, type FieldKind, type Id} from './view-support'
 
 /** 原正式行键与本次回读需要逐项核对的字段值。 */
 export type ExpectedSourceRow = Readonly<{
@@ -97,6 +99,30 @@ export async function readDimensionReference<T>({template, queryContext, assertC
     probe.captureReadResult()()
     return consume(probe)
   })
+}
+
+/** 两个下游编辑器共用的原始绑定标识与本次蓝图执行域。 */
+type BindingInput = Readonly<{
+  /** 当前节点及数据空间，失效后停止读取。 */
+  target: DimensionSourceTarget
+  /** 本次从已确认主窗接收的原绑定。 */
+  binding: DimensionSourceSavedBinding
+}>
+
+/** 按原绑定从同一张正式表独立重查。子编辑器不刷新、替换或写入主窗的视图。 */
+export async function verifySourceBinding(view: DataView, input: BindingInput, consumer: 'event' | 'policy'): Promise<void> {
+  const {target, binding} = input
+  await readDimensionReference({template: view, queryContext: {bindingId: binding.id},
+    assertCurrent: target.assertCurrent, failure: '维度来源绑定复核失败'}, probe => {
+    DimensionSourceBindings.verify(probe, binding, {...target, consumer})
+    if (binding.sourceKind === 'platform-event') {
+      const contract = dimensionSourceContract(binding.contractId)
+      if (contract.eventCode !== binding.eventCode || contract.payloadVersion !== binding.payloadVersion) {
+        throw Error('来源绑定与平台注册事件合同不一致')
+      }
+    }
+  })
+  target.assertCurrent()
 }
 
 /** 将正式回读行与原期望按字段类型比对，允许指定字段使用专用比较方法。 */

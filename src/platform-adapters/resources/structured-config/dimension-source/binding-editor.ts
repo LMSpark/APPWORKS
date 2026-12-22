@@ -7,35 +7,18 @@
  *   正式模型结构（集合父子主键、外键身份）仍经数据空间设计 API 读取核验。数据模型事件与来源提交协议由各自编辑器维护。
  * AI用途：修改维度来源绑定的业务核验时在此调整，页面组合式函数只负责门禁、代次与对话框状态。
  */
-import {DimensionSourceCollections, DimensionSourceMappings, verifyDimensionReferences} from '@spark-appworks/spark-reference-data'
+import {DimensionSourceBindings, type DimensionSourceSavedBinding, DimensionSourceCollections, DimensionSourceMappings, verifyDimensionReferences} from '@spark-appworks/spark-reference-data'
 import {DataViewOptionCatalog, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import type {DataSpaceDesignApi} from '@/platform-adapters/api'
 import {captureDimensionBindingReadback} from './binding-readback'
 import {normalizeCollection, validateCollectionModels, type DimensionSourceCollection} from './collection-rules'
 import {readDimensionReference} from './source-readback'
 import {dimensionSourceContract, DIMENSION_SOURCE_CONTRACTS, type DimensionSourceContract} from './source-contracts'
-import {assertReadable, bit, catalogView, changed, columnValue, formalBit, liveIds, normalized, positiveInteger, readFormalModels, refreshView,
+import {assertReadable, bit, catalogView, changed, columnValue, formalBit, liveIds, normalized, readFormalModels, refreshView,
   requireView, saveDimensionSourcePhase, text, type DimensionSourceTarget, type FieldKind, type Id} from './view-support'
 
 /** 维度来源类别：节点数据空间模型或平台注册事件。 */
-export type DimensionSourceKind = 'data-model' | 'platform-event'
-/** 已保存且无草稿的来源绑定身份，供数据模型事件与来源提交协议编辑器复核。 */
-export type DimensionSourceSavedBinding = Readonly<{
-  /** 在所属资源内定位本次操作的原始记录。 */
-  id: string
-  /** 区分维度数据的来源种类。 */
-  sourceKind: DimensionSourceKind
-  /** 标识触发本次映射的业务事件。 */
-  eventCode: string
-  /** 区分来源绑定的修订版本。 */
-  bindingVersion: number
-  /** 标明模型在投影中的用途。 */
-  projectionRole: string
-  /** 定位正式模型，独立于显示名和场景内表键。 */
-  modelId: string
-  /** 绑定的正式模型元数据名称。 */
-  modelMetaName: string
-}>
+export type DimensionSourceKind = DimensionSourceSavedBinding['sourceKind']
 /** 节点数据空间中的正式模型（7AB Base_DataModel 行）：rowid、注册名 Name 与来源名 MetaName。 */
 export type DimensionSourceModel = Readonly<{
   /** 在所属资源内定位本次操作的原始记录。 */
@@ -212,11 +195,14 @@ export class DimensionSourceBindingEditor {
     const id = this.#bindingId
     if (id === undefined || !this.#kind || this.unknown || this.#readbackPending || this.hasDraft() || this.binding.dirtyTracking.isPendingCreate(id)) return undefined
     if (!this.#selectionProof) return undefined
-    try {this.#input.target.assertCurrent(); this.#selectionProof()} catch {return undefined}
     const row = this.binding.rows.find(item => this.binding.getPkKey(item) === id)
-    if (!row) return undefined
-    return {id: String(id), sourceKind: this.#kind, eventCode: text(row['event_code']), bindingVersion: Number(row['binding_version']),
-      projectionRole: role(row['projection_role']), modelId: text(row['source_model_id']), modelMetaName: text(row['source_model_meta_name'])}
+    if (row?.['id'] !== id || row['source_kind'] !== this.#kind) return undefined
+    try {
+      this.#input.target.assertCurrent()
+      this.#selectionProof()
+      this.binding.captureReadRow(row, DimensionSourceBindings.fields)()
+      return DimensionSourceBindings.capture(row, this.#input.target)
+    } catch {return undefined}
   }
 
   /** 读取节点已保存数据空间的正式模型与主键候选，登记平台合同目录并刷新维度定义。 */
@@ -433,7 +419,7 @@ export class DimensionSourceBindingEditor {
     if (text(header['source_application_id']) !== target.applicationId || text(header['source_node_id']) !== target.nodeId) {
       throw new Error('来源绑定不属于当前蓝图节点')
     }
-    const version = positiveInteger(header['binding_version'], '绑定版本')
+    const {bindingVersion: version} = DimensionSourceBindings.versions(header)
     const persisted = this.#persisted
     if (persisted) {
       const contractChanged = text(header['source_contract_id']) !== persisted.header['source_contract_id']

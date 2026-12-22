@@ -34,8 +34,8 @@ type ReferenceCheck = Readonly<{
 }>
 
 /** 单一版本列的正整数解析。调用方只在原记录所属的版本域内比较。 */
-export function readDimensionVersion(row: Readonly<DataRow>, label: string): number {
-  const value = row['version_no']
+export function readDimensionVersion(row: Readonly<DataRow>, label: string, field: 'version_no' | 'binding_version' | 'payload_version' | 'policy_version' | 'protocol_version' = 'version_no'): number {
+  const value = row[field]
   // 先核十进制文本，避免小数被舍入、进制前缀或指数被隐式转换成另一个版本。
   const number = typeof value === 'string' && /^\d+(?:\.0+)?$/.test(value.trim()) ? Number(value) : value
   if (typeof number !== 'number' || !Number.isSafeInteger(number) || number <= 0) throw Error(`${label}版本必须是正整数`)

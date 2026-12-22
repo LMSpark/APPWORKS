@@ -328,6 +328,40 @@ describe('application function page dimension source design', () => {
     expect(source.commitEntryReason.value).toBe('')
     expect(f.http.saves).toHaveLength(1)
   })
+
+  it('页面核原绑定拒绝不同版本的事件和改码的协议，恢复后可分别打开', async () => {
+    const f = await dimension()
+    const table = 'Bil_Dimension_Source_Binding'
+    const row = {id: 'B', source_application_id: TARGET, source_node_id: 'NODE-2', source_kind: 'data-model',
+      binding_code: 'expense', source_model_id: 'MODEL', source_model_meta_name: 'Expense', source_contract_id: '',
+      event_code: 'expense', binding_version: 1, payload_version: 1, status: 0, projection_role: 'business-result'}
+    f.http.records[table] = [{...row}]
+    const {page} = await bound()
+    const source = page.dimensionSource
+    await source.openEditor()
+    await source.selectModel({rowid: 'MODEL'})
+    expect(source.eventEntryReason.value).toBe('')
+    f.http.records[table] = [{...row, binding_version: 2}]
+    await source.openEventEditor()
+    expect(source.eventError.value).toContain('绑定版本')
+    expect(source.eventId.value).toBeUndefined()
+    source.closeEvent()
+    f.http.records[table] = [{...row, event_code: 'other'}]
+    await source.openCommitEditor()
+    expect(source.commitError.value).toContain('事件编码')
+    expect(source.commitDraftId.value).toBeUndefined()
+    source.closeCommit()
+    f.http.records[table] = [{...row}]
+    await source.openEventEditor()
+    expect(source.eventError.value).toBe('')
+    expect(source.eventId.value).toBeDefined()
+    source.closeEvent()
+    await source.openCommitEditor()
+    expect(source.commitError.value).toBe('')
+    expect(source.commitDraftId.value).toBeDefined()
+    source.closeCommit()
+    expect(f.http.saves).toEqual([])
+  })
 })
 
 describe('application function page navigation and delivery', () => {

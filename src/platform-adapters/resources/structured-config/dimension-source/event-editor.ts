@@ -7,9 +7,9 @@
  * AI用途：调整数据模型事件合同约束时在此修改，页面只负责打开、表单绑定与提示。
  */
 import type {DataRow, DataSet, DataView} from '@spark-appworks/spark-data'
-import type {DimensionSourceSavedBinding} from './binding-editor'
+import type {DimensionSourceSavedBinding} from '@spark-appworks/spark-reference-data'
 import {isPlatformEventCode} from './source-contracts'
-import {assertSourceRow, captureSourceReadScope, captureSourceRow, readCompleteSourceView} from './source-readback'
+import {assertSourceRow, captureSourceReadScope, captureSourceRow, readCompleteSourceView, verifySourceBinding} from './source-readback'
 import {assertReadable, bit, catalogView, changed, columnValue, normalized, refreshView, requireView, saveDimensionSourcePhase, text,
   type DimensionSourceTarget, type FieldKind, type Id} from './view-support'
 
@@ -99,6 +99,10 @@ export class DimensionSourceEventEditor {
     const source = await this.#verifyBinding()
     this.template.queryContext = {eventCode: source.eventCode}
     const prove = await readCompleteSourceView(this.template, this.#input.target.assertCurrent)
+    this.outputFields.queryContext = {modelId: this.#input.binding.modelId}
+    await this.#refresh(this.categories)
+    await this.#refresh(this.outputFields)
+    await verifySourceBinding(this.#bindingById, this.#input, 'event')
     prove()
     const [existing, duplicate] = this.template.rows
     if (duplicate) throw new Error(`维度事件合同必须唯一：${source.eventCode}`)
@@ -121,9 +125,6 @@ export class DimensionSourceEventEditor {
     }
     if (this.#eventId === undefined) throw new Error('维度事件合同缺少唯一身份')
     this.template.setCurrentRowById(this.#eventId)
-    this.outputFields.queryContext = {modelId: this.#input.binding.modelId}
-    await this.#refresh(this.categories)
-    await this.#refresh(this.outputFields)
   }
 
   /** 提交事件后核对原批次及按原事件编码读取的原行；重试只验证原回执或原回读。 */
@@ -156,10 +157,11 @@ export class DimensionSourceEventEditor {
 
   #captureReadback(id: Id): () => Promise<DataRow> {
     const view = this.template
-    const expected = captureSourceRow(view, id, EVENT_IDENTITY_FIELDS)
+    const expected = captureSourceRow(view, id, [...EVENT_IDENTITY_FIELDS, ...Object.keys(CONTRACT_KINDS)])
     const assertScope = captureSourceReadScope(view)
     return async () => {
       const prove = await readCompleteSourceView(view, () => {this.#input.target.assertCurrent(); assertScope()})
+      await verifySourceBinding(this.#bindingById, this.#input, 'event')
       prove()
       const [row] = view.rows
       if (!row || view.rows.length !== 1) throw Error('未能唯一读回原数据模型事件')
@@ -191,25 +193,13 @@ export class DimensionSourceEventEditor {
   /** 复核绑定唯一、属于当前节点且仍为该数据模型来源；模型须属于节点数据空间并有唯一正式主键。 */
   async #verifyBinding(): Promise<EventSource> {
     const {binding, target} = this.#input
-    if (binding.sourceKind !== 'data-model') throw new Error(`维度来源绑定不是当前数据模型来源：${binding.id}`)
-    this.#bindingById.queryContext = {bindingId: binding.id}
-    await this.#refresh(this.#bindingById)
-    const row = this.#bindingById.rows[0]
-    if (this.#bindingById.rows.length !== 1 || !row || text(row['id']) !== binding.id) throw new Error(`维度来源绑定必须完整且唯一：${binding.id}`)
-    assertReadable(this.#bindingById, row, ['source_kind', 'source_application_id', 'source_node_id', 'source_model_id', 'source_model_meta_name', 'event_code'])
-    if (text(row['source_kind']) !== 'data-model') throw new Error(`维度来源绑定不是当前数据模型来源：${binding.id}`)
-    if (text(row['source_application_id']) !== target.applicationId || text(row['source_node_id']) !== target.nodeId) {
-      throw new Error('维度来源绑定与当前蓝图应用或节点不一致')
-    }
-    if (text(row['source_model_id']) !== binding.modelId) throw new Error('维度来源绑定与当前选定模型不一致')
-    const eventCode = text(row['event_code'])
-    if (eventCode !== binding.eventCode) throw new Error('维度来源绑定事件编码已变化，请刷新后重试')
+    await verifySourceBinding(this.#bindingById, this.#input, 'event')
+    const {eventCode, modelMetaName: metaName} = binding
     if (isPlatformEventCode(eventCode)) throw new Error(`事件编码属于平台注册事件，不能作为数据模型事件维护：${eventCode}`)
-    const metaName = text(row['source_model_meta_name'])
     const models = await this.#models.queryOptionRows({fields: ['rowid', 'Name'], context: {dataSetId: target.dataSpaceId}})
     target.assertCurrent()
-    const model = models.find(item => text(item['rowid']) === binding.modelId)
-    if (!model || text(model['Name']) !== metaName) throw new Error(`当前蓝图节点未绑定维度来源模型：${metaName}`)
+    const [model, duplicate] = models.filter(item => item['rowid'] === binding.modelId)
+    if (!model || duplicate || model['Name'] !== metaName) throw new Error(`当前蓝图节点未绑定维度来源模型：${metaName}`)
     const primaries = await this.#primaryFields.queryOptionRows({fields: ['rowid', 'canonicalName'], context: {modelId: binding.modelId}})
     target.assertCurrent()
     const primary = primaries.length === 1 ? text(primaries[0]?.['canonicalName']) : ''
@@ -219,7 +209,16 @@ export class DimensionSourceEventEditor {
 
   /** 模板编码全局唯一；已有规则或其它来源引用时不能变更合同字段，存在启用规则时不能停用。来源资源与主键按正式模型写回。 */
   async #validate(id: Id): Promise<void> {
+    const original = () => JSON.stringify(captureSourceRow(this.template, id, EVENT_IDENTITY_FIELDS))
+    const assertCurrent = this.template.captureReadResult()
+    const check = (captured: string) => {
+      assertCurrent()
+      this.#input.target.assertCurrent()
+      if (captured !== original()) throw Error('数据模型事件在核验期间已变化，请重新确认')
+    }
+    const before = original()
     const source = await this.#verifyBinding()
+    check(before)
     const row = this.template.getEditingRow(id)
     if (!row) throw new Error('维度事件合同已不存在')
     if (text(row['event_code']) !== source.eventCode) throw new Error('提交事件编码与当前来源绑定不一致')
@@ -228,6 +227,7 @@ export class DimensionSourceEventEditor {
     for (const [field, value] of derived) {
       if (text(row[field]) !== value) this.template.updateEditingValue(id, field, value)
     }
+    const prepared = original()
     const templateCode = text(row['template_code'])
     if (templateCode) {
       this.#byCode.queryContext = {templateCode}
@@ -252,6 +252,8 @@ export class DimensionSourceEventEditor {
         throw new Error(`事件存在启用规则引用，不能停用：${source.eventCode}`)
       }
     }
-    this.#input.target.assertCurrent()
+    check(prepared)
+    await verifySourceBinding(this.#bindingById, this.#input, 'event')
+    check(prepared)
   }
 }

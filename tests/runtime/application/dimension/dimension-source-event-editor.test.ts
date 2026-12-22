@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, it} from 'vitest'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
-import type {DimensionSourceSavedBinding} from '@/platform-adapters/resources/structured-config/dimension-source/binding-editor'
+import type {DimensionSourceSavedBinding} from '@spark-appworks/spark-reference-data'
 import {DimensionSourceEventEditor} from '@/platform-adapters/resources/structured-config/dimension-source/event-editor'
 import {catalogField, createDimensionSourceRuntime} from './dimension.fixture'
 
@@ -8,6 +8,7 @@ const runtimes: PageRuntime[] = []
 afterEach(() => runtimes.splice(0).forEach(runtime => runtime.dispose()))
 
 const savedBinding: DimensionSourceSavedBinding = {id: 'B1', sourceKind: 'data-model', eventCode: 'expense.changed', bindingVersion: 1,
+  applicationId: 'APP', nodeId: 'NODE', dataSpaceId: 'SPACE-A', contractId: '', payloadVersion: 1,
   projectionRole: 'business-result', modelId: 'MODEL', modelMetaName: 'Expense'}
 const bindingRow = {id: 'B1', binding_code: 'expense-source', source_application_id: 'APP', source_node_id: 'NODE', source_kind: 'data-model',
   source_model_id: 'MODEL', source_model_meta_name: 'Expense', source_contract_id: '', event_code: 'expense.changed', payload_version: 1,
@@ -154,5 +155,100 @@ describe('维度来源数据模型事件编辑 owner', () => {
   it('refuses a binding that changed since the source editor saved it', async () => {
     const f = await open({bindings: [{...bindingRow, event_code: 'expense.v2'}]})
     await expect(f.editor.load()).rejects.toThrow('维度来源绑定事件编码已变化，请刷新后重试')
+  })
+
+  it.each([
+    ['版本改变', {binding_version: 2}],
+    ['版本进制与原值不同', {binding_version: '0x1'}],
+    ['载荷版本改变', {payload_version: 2}],
+    ['投影用途改变', {projection_role: 'source-voucher'}],
+    ['来源混入平台合同', {source_contract_id: 'platform.enterprise-task.v2'}],
+    ['事件编码含尾空格', {event_code: 'expense.changed '}],
+  ])('事件核原绑定拒绝%s', async (_reason, patch) => {
+    const f = await open({bindings: [{...bindingRow, ...patch}]})
+    await expect(f.editor.load()).rejects.toThrow(/绑定|版本|合同|事件编码/)
+    expect(f.editor.eventId).toBeUndefined()
+    expect(f.http.saves).toEqual([])
+  })
+
+  it.each(['binding_version', 'payload_version', 'id', 'projection_role'])('事件核原绑定拒绝不可读的 %s', async field => {
+    const f = await open()
+    f.http.hiddenFields['Bil_Dimension_Source_Binding'] = [field]
+    await expect(f.editor.load()).rejects.toThrow()
+    expect(f.editor.eventId).toBeUndefined()
+    expect(f.http.saves).toEqual([])
+  })
+
+  it.each(['applicationId','nodeId','dataSpaceId'] as const)('拒绝从其他范围带入已保存的绑定 %s', async field => {
+    const f = await open({binding: {...savedBinding, [field]: 'OLD'}})
+    await expect(f.editor.load()).rejects.toThrow('执行域')
+    expect(f.editor.hasDraft()).toBe(false)
+    expect(f.http.saves).toHaveLength(0)
+  })
+
+  it('事件拒绝被其他条件收窄的原键查询，不能用单行结果替代查询范围', async () => {
+    const f = await open()
+    const view = f.dataSet.getView('Bil_Dimension_Source_Binding', 'byId')!
+    view.filterExpression = {field: 'source_node_id', operator: 'eq', value: 'NODE'}
+    await expect(f.editor.load()).rejects.toThrow(/原键/)
+    expect(f.editor.hasDraft()).toBe(false)
+    expect(f.http.saves).toHaveLength(0)
+  })
+
+  it('事件核原绑定拒绝同键换名，目录一同变更也不能沿用原绑定', async () => {
+    const f = await open({bindings: [{...bindingRow, source_model_meta_name: 'Renamed'}]})
+    f.http.records['Base_DataModel']![0]!['Name'] = 'Renamed'
+    await expect(f.editor.load()).rejects.toThrow(/模型/)
+    expect(f.editor.hasDraft()).toBe(false)
+  })
+
+  it('事件核原绑定在候选读取期间变更时不留下未就绪草稿', async () => {
+    const f = await open()
+    f.http.beforeDefinitionRead = async name => {
+      if (name === 'Bil_Dimension_Biz_Category') f.http.records['Bil_Dimension_Source_Binding'] = [{...bindingRow, binding_version: 2}]
+    }
+    await expect(f.editor.load()).rejects.toThrow(/绑定版本/)
+    expect(f.editor.eventId).toBeUndefined()
+    expect(f.editor.template.rows).toEqual([])
+  })
+
+  it.each(['绑定', '编辑内容'])('事件核原绑定在规则检查时变更%s，保留原窗且首次写入为零', async changed => {
+    const table = 'Bil_Dimension_Source_Binding'
+    const f = await open({events: [{...eventRow}]})
+    await f.editor.load()
+    edit(f, {description: '已核对'})
+    f.http.beforeDefinitionRead = async name => {
+      if (name !== 'Bil_Dimension_Rule') return
+      if (changed === '绑定') f.http.records[table] = [{...bindingRow, binding_version: 2}]
+      else edit(f, {description: '等待时再次编辑'})
+    }
+    await expect(f.editor.save()).rejects.toThrow(/绑定版本|核验期间/)
+    expect(f.editor.hasDraft()).toBe(true)
+    expect(f.http.saves).toHaveLength(0)
+    delete f.http.beforeDefinitionRead
+    f.http.records[table] = [{...bindingRow}]
+    await expect(f.editor.save()).resolves.toBe(true)
+    expect(f.http.saves).toHaveLength(1)
+    expect(f.http.records['Bil_Dimension_Rule_Template']![0]!['description']).toBe(changed === '绑定' ? '已核对' : '等待时再次编辑')
+  })
+
+  it('事件核原绑定在确认后变更，重试只回读并在独立实例接收', async () => {
+    const table = 'Bil_Dimension_Source_Binding'
+    const f = await open({events: [{...eventRow}]})
+    await f.editor.load()
+    edit(f, {description: '更新说明'})
+    f.http.beforeDefinitionRead = async name => {
+      if (name === 'Bil_Dimension_Rule_Template' && f.http.saves.length) f.http.records[table] = [{...bindingRow, binding_version: 2}]
+    }
+    await expect(f.editor.save()).rejects.toThrow(/回读待确认.*绑定版本/)
+    expect(f.editor.needsReadback).toBe(true)
+    expect(() => f.editor.discard()).toThrow(/回读待确认/)
+    delete f.http.beforeDefinitionRead
+    f.http.records[table] = [{...bindingRow}]
+    await expect(f.editor.save()).resolves.toBe(true)
+    expect(f.http.saves).toHaveLength(1)
+    const next = await open({events: structuredClone(f.http.records['Bil_Dimension_Rule_Template']!)})
+    await next.editor.load()
+    expect(next.editor.template.currentRow?.['description']).toBe('更新说明')
   })
 })

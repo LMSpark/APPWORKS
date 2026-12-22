@@ -6,9 +6,11 @@
  */
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
 
-function hasBindingScope(view: DataView, bindingId: string, model: string): boolean {
+/** 绑定主表只允许按 id 查询，所属映射和集合按 binding_id 查询。 */
+export function hasBindingScope(view: DataView, bindingId: string, model: string): boolean {
+  const key = model === 'Bil_Dimension_Source_Binding' ? 'id' : 'binding_id'
   const filter = view.filterExpression
-  if (!filter || !('field' in filter) || filter.field !== 'binding_id' || filter.operator !== 'eq') return false
+  if (!filter || !('field' in filter) || filter.field !== key || filter.operator !== 'eq') return false
   const param = filter.value
   return param !== null && typeof param === 'object' && 'Type' in param && param['Type'] === 'GetInputParam'
     && param['ParamName'] === 'bindingId' && Object.keys(param).length === 2 && !view.scopeFilter

@@ -104,7 +104,19 @@ describe('维度来源绑定编辑 owner：数据模型来源', () => {
     expect(f.editor.mappingIds()).toEqual(['M1'])
     expect(f.editor.hasDraft()).toBe(false)
     expect(f.editor.savedBinding()).toEqual({id: 'B1', sourceKind: 'data-model', eventCode: 'expense', bindingVersion: 2,
+      applicationId: 'APP', nodeId: 'NODE', dataSpaceId: 'SPACE-A', contractId: '', payloadVersion: 1,
       projectionRole: 'business-result', modelId: 'MODEL', modelMetaName: 'Expense'})
+  })
+
+  it.each(['binding_version', 'payload_version'])('来源绑定交接拒绝隐式换算 %s，修正后按原版本交接', async field => {
+    const f = await open({bindings: [binding()], mappings: [{...savedMapping}]})
+    await f.editor.selectSource('data-model', 'MODEL')
+    edit(f, {binding_version: '3', [field]: '0x3'})
+    await expect(f.editor.save()).rejects.toThrow(/版本/)
+    expect(f.http.saves).toHaveLength(0)
+    edit(f, {[field]: '3'})
+    await expect(f.editor.save()).resolves.toBe(true)
+    expect(f.editor.savedBinding()).toMatchObject({bindingVersion: 3, payloadVersion: field === 'binding_version' ? 1 : 3})
   })
 
   it('refuses to choose among duplicate bindings or a model outside the node data space', async () => {
@@ -970,7 +982,8 @@ describe('来源字段映射原键与版本交接', () => {
     expect(f.http.saves).toHaveLength(1)
     const next = await open({bindings: [b], mappings: f.http.records[table]!})
     await next.editor.selectSource('platform-event', 'platform.enterprise-task.v2')
-    expect(next.editor.savedBinding()).toMatchObject({id: 'B1', bindingVersion: 2, sourceKind: 'platform-event'})
+    expect(next.editor.savedBinding()).toMatchObject({id: 'B1', bindingVersion: 2, sourceKind: 'platform-event',
+      contractId: 'platform.enterprise-task.v2', payloadVersion: 2})
     expect(next.editor.mapping.rows).toEqual([expect.objectContaining({...m, version_no: '3'})])
   })
 })

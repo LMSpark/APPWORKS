@@ -14,6 +14,10 @@
 
 [verifyDimensionReferences](src/dimension-reference.ts) 由[来源绑定编辑器](../../src/platform-adapters/resources/structured-config/dimension-source/binding-editor.ts)调用。选用目标或启用绑定时，先固定原候选结果，等模型及台账检查完成，再以原正式键在同表的独立视图核对编码、状态、版本和有效期。期间变化时保留草稿，使用“刷新目标维度”重读候选，核对后显式保存。相同编码不能替换原键。原提交待核时只查原次。
 
+[DimensionSourceBindings](src/dimension-source-binding.ts) 接收当前蓝图中的应用、节点和主数据空间。capture 提取来源键、模型或平台注册合同、投影用途、事件编码及相互独立的绑定和载荷版本。只保留本次交接的标识。verify 要求在同一执行域通过原绑定键读到唯一、完整、字段可见且与原交接相符的正式记录。
+
+[事件与提交协议共用的读取](../../src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts)使用原 byId 视图在同表独立查询。两者在打开、首写和已确认回读时复核。事件只维护数据模型来源，协议只建立业务结果的未启用草稿。policyDraft 核草稿的原绑定及版本，policyVersion 分开读取协议格式与配置版本。查看旧策略时仍按原策略键核明细，不用当前绑定版本改写历史。
+
 [DimensionSourceMappings](src/dimension-mapping.ts) 供[来源映射的模型保存规则](../../src/platform-adapters/resources/structured-config/dimension-source/model-rules.ts)和[来源绑定编辑器](../../src/platform-adapters/resources/structured-config/dimension-source/binding-editor.ts)使用。数据模型与平台事件分别在 editByBinding、platformByBinding 维护映射。checkRows 与子集合共用按 binding_id 精确读取完整明细的检查，checkPairs 在同一绑定中按来源字段键和目标定义键判重。
 
 validateDraft 检查映射版本和常量值。绑定版本、映射版本、目标定义版本分别属于各自的正式记录。三者可不同，不能互相补值或推断历史版本。宿主以 fields 捕获原映射，提交已有绑定前独立复查，确认后按原键核对未修改行。只改停用绑定的说明时保留原映射，不要求把历史目标重新选为当前候选。

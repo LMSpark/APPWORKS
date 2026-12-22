@@ -4,6 +4,7 @@
  * 边界：使用原数据空间，候选允许字段由宿主从原视图动态提供。维度归属和共享仍由原服务确定。
  * AI用途：由原字典实例维护定义和条目。
  */
+export {DimensionSourceBindings, type DimensionSourceSavedBinding} from './dimension-source-binding'
 export {DimensionSourceMappings} from './dimension-mapping'
 export {DimensionSourceCollections} from './dimension-collection'
 export {readDimensionDictionary} from './dimension-dictionary'

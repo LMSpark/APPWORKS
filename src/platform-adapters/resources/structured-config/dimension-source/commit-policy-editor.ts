@@ -10,8 +10,8 @@
 import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import type {DataRow, DataSet, DataView} from '@spark-appworks/spark-data'
 import type {DataSpaceDesignApi} from '@/platform-adapters/api'
-import type {DimensionSourceSavedBinding} from './binding-editor'
-import {assertSourceRow, captureSourceReadScope, captureSourceRow, readCompleteSourceView} from './source-readback'
+import {DimensionSourceBindings, type DimensionSourceSavedBinding} from '@spark-appworks/spark-reference-data'
+import {assertSourceRow, captureSourceReadScope, captureSourceRow, readCompleteSourceView, verifySourceBinding} from './source-readback'
 import {assertReadable, catalogView, columnValue, liveIds, positiveInteger, readFormalModels, refreshView, requireView,
   saveDimensionSourcePhase, text, type DimensionSourceSaveTarget, type DimensionSourceTarget, type FieldKind, type FormalField, type FormalModel, type Id} from './view-support'
 
@@ -105,7 +105,8 @@ function validateProtocolModels({policy, binding, models, facts}: ProtocolModelC
   const names = META_FIELDS.map(field => policy[field])
   if (new Set(names).size !== names.length) throw new Error('来源与五个协议 metaName 必须互不重复')
   const selected = names.map(name => {
-    const model = models.find(item => item.metaName === name)
+    const [model, duplicate] = models.filter(item => item.metaName === name)
+    if (duplicate) throw Error(`来源提交模型注册名不唯一：${name}`)
     if (!model) throw new Error(`正式蓝图数据空间缺少来源提交模型：${name}`)
     return model
   })
@@ -217,7 +218,7 @@ export class DimensionSourceCommitPolicyEditor {
 
   /** 复核来源绑定，读取已有版本与模型候选，并新增下一版本草稿。 */
   async load(): Promise<void> {
-    await this.#verifyBinding()
+    await verifySourceBinding(this.#bindingById, this.#input, 'policy')
     this.models.queryContext = {dataSetId: this.#input.target.dataSpaceId}
     await this.#refresh(this.models)
     await this.#loadPolicies()
@@ -235,6 +236,7 @@ export class DimensionSourceCommitPolicyEditor {
     try {
       candidate.queryContext = {policyId: String(policyId)}
       const prove = await readCompleteSourceView(candidate, this.#input.target.assertCurrent)
+      await verifySourceBinding(this.#bindingById, this.#input, 'policy')
       provePolicy()
       prove()
       if (selection !== this.#selection) throw Error('来源提交协议选择已变化')
@@ -281,12 +283,20 @@ export class DimensionSourceCommitPolicyEditor {
   }
 
   async #readSource(modelId: string): Promise<Readonly<{source_meta_name: string; source_key_field: string}>> {
-    const model = this.models.rows.find(row => text(row['rowid']) === modelId)
-    if (!model) throw new Error(`来源模型不属于当前数据空间：${modelId}`)
+    const {binding, target} = this.#input
+    const [model, duplicate] = this.models.rows.filter(row => row['rowid'] === modelId)
+    if (!model || duplicate || this.models.queryContext['dataSetId'] !== target.dataSpaceId) {
+      throw Error(`来源模型不属于当前数据空间或键不唯一：${modelId}`)
+    }
+    const check = this.models.captureReadRow(model, ['rowid', 'Name'])
+    if (binding.sourceKind === 'data-model' && (binding.modelId !== modelId || model['Name'] !== binding.modelMetaName)) {
+      throw Error('来源绑定模型与当前目录不一致')
+    }
     for (const view of [this.sourceFields, this.#primaryFields]) {
       view.queryContext = {modelId}
       await this.#refresh(view)
     }
+    check()
     const primary = this.#primaryFields.rows.length === 1 ? text(this.#primaryFields.rows[0]?.['canonicalName']) : ''
     return {source_meta_name: text(model['Name']), source_key_field: primary}
   }
@@ -309,7 +319,7 @@ export class DimensionSourceCommitPolicyEditor {
   async startNextDraft(): Promise<void> {
     if (this.unknown || this.#pending) throw Error('请先核对本次来源提交协议')
     if (this.#draftId !== undefined) return
-    await this.#verifyBinding()
+    await verifySourceBinding(this.#bindingById, this.#input, 'policy')
     await this.#loadPolicies()
     await this.#createDraft()
   }
@@ -363,9 +373,9 @@ export class DimensionSourceCommitPolicyEditor {
     const assertPolicies = captureSourceReadScope(this.policies), assertFields = captureSourceReadScope(fields)
     const {assertCurrent} = this.#input.target
     return async () => {
-      await this.#verifyBinding()
       const provePolicies = await readCompleteSourceView(this.policies, () => {assertCurrent(); assertPolicies()})
       const proveFields = await readCompleteSourceView(fields, () => {assertCurrent(); assertFields()})
+      await verifySourceBinding(this.#bindingById, this.#input, 'policy')
       provePolicies()
       proveFields()
       this.#inspectPolicies()
@@ -379,7 +389,7 @@ export class DimensionSourceCommitPolicyEditor {
         if (!read) throw Error('未能读回原来源提交事实字段')
         assertSourceRow({view: fields, row: read, expected: fact, kinds: FACT_KINDS, compare: FACT_COMPARISONS})
       }
-      const savedVersion = positiveInteger(row['policy_version'], '来源提交配置版本')
+      const savedVersion = DimensionSourceBindings.policyVersion(row)
       return savedVersion < this.#latestVersion ? {policyId: id, savedVersion, newerVersion: this.#latestVersion} : id
     }
   }
@@ -408,6 +418,7 @@ export class DimensionSourceCommitPolicyEditor {
   async #createDraft(): Promise<void> {
     const {binding, target} = this.#input
     const version = this.#latestVersion + 1
+    if (!Number.isSafeInteger(version)) throw Error('来源提交配置版本已不能精确递增')
     const id = await policyIdentity(binding.id, version)
     target.assertCurrent()
     this.draft.queryContext = {bindingId: binding.id}
@@ -417,6 +428,7 @@ export class DimensionSourceCommitPolicyEditor {
     const proveFacts = await readCompleteSourceView(this.facts, target.assertCurrent)
     if (this.facts.rows.length) throw Error('下一版本的正式身份已有事实字段，请核对已有协议')
     const source = binding.sourceKind === 'data-model' ? await this.#readSource(binding.modelId) : undefined
+    await verifySourceBinding(this.#bindingById, this.#input, 'policy')
     proveDraft()
     proveFacts()
     await this.draft.addRowWithIdentity({field: 'id', value: id}, {binding_id: binding.id, status: columnValue(this.draft, 'status', 0),
@@ -444,8 +456,7 @@ export class DimensionSourceCommitPolicyEditor {
       assertReadable(this.policies, row, ['id', 'binding_id', 'protocol_version', 'policy_version'])
       const id = text(row['id'])
       if (text(row['binding_id']) !== binding.id) throw new Error(`来源提交协议 ${id} 引用了其它绑定：${text(row['binding_id'])}`)
-      if (Number(row['protocol_version']) !== 1) throw new Error(`来源提交协议版本不受支持：${text(row['protocol_version'])}`)
-      const version = positiveInteger(row['policy_version'], '来源提交配置版本')
+      const version = DimensionSourceBindings.policyVersion(row)
       if (!id || ids.has(id)) throw new Error(`来源提交 policy 身份重复：${id}`)
       if (versions.has(version)) throw new Error(`来源提交配置版本重复：${version}`)
       ids.add(id)
@@ -454,40 +465,20 @@ export class DimensionSourceCommitPolicyEditor {
     this.#latestVersion = Math.max(0, ...versions)
   }
 
-  async #verifyBinding(): Promise<string> {
-    const {binding, target} = this.#input
-    this.#bindingById.queryContext = {bindingId: binding.id}
-    await this.#refresh(this.#bindingById)
-    const row = this.#bindingById.rows[0]
-    if (this.#bindingById.rows.length !== 1 || !row) throw new Error(`来源绑定 ${binding.id} 必须唯一且正式可读，实际 ${this.#bindingById.rows.length} 条`)
-    const fields = ['id', 'source_application_id', 'source_node_id', 'source_kind', 'source_model_id', 'source_model_meta_name',
-      'source_contract_id', 'projection_role', 'binding_version'] as const
-    assertReadable(this.#bindingById, row, fields)
-    if (text(row['id']) !== binding.id || text(row['source_kind']) !== binding.sourceKind) throw new Error(`来源提交配置绑定类型无效：${binding.id}`)
-    if ((text(row['projection_role']) || 'business-result') !== 'business-result') throw new Error('来源提交只允许 business-result 来源绑定')
-    if (binding.sourceKind === 'platform-event' && !text(row['source_contract_id'])) throw new Error('平台注册事件来源缺少正式合同身份')
-    if (positiveInteger(row['binding_version'], '正式来源绑定版本') !== binding.bindingVersion) throw new Error('来源提交请求绑定版本与正式绑定不一致')
-    if (text(row['source_application_id']) !== target.applicationId || text(row['source_node_id']) !== target.nodeId) {
-      throw new Error('正式来源绑定不属于当前项目蓝图节点')
-    }
-    if (text(row['source_model_id']) !== binding.modelId || text(row['source_model_meta_name']) !== binding.modelMetaName) {
-      throw new Error('来源绑定在草稿校验期间已变化')
-    }
-    return JSON.stringify(fields.map(field => text(row[field])))
-  }
-
   /** 草稿版本须仍为最新之后、绑定未变化，协议模型与事实按正式模型核验；写入完整事实数。 */
   async #stage(draftId: string, factIds: readonly Id[]): Promise<void> {
     const {binding, target} = this.#input
     if (factIds.length === 0) throw new Error('来源提交字段集合不能为空')
     const row = this.draft.getEditingRow(draftId)
     if (!row) throw new Error('来源提交协议草稿已不存在')
+    const version = DimensionSourceBindings.policyDraft(row, binding)
     const policy: DraftPolicy = {source_meta_name: text(row['source_meta_name']), root_meta_name: text(row['root_meta_name']),
       intent_meta_name: text(row['intent_meta_name']), successor_meta_name: text(row['successor_meta_name']), fact_meta_name: text(row['fact_meta_name']),
       head_meta_name: text(row['head_meta_name']), source_key_field: text(row['source_key_field']), source_commit_field: text(row['source_commit_field'])}
     const facts = factIds.map((id, index): DraftFact => {
       const fact = this.facts.getEditingRow(id)
       if (!fact) throw new Error(`第 ${index + 1} 行来源事实已不存在`)
+      if (fact['policy_id'] !== draftId) throw Error(`第 ${index + 1} 行来源事实不属于原协议`)
       const type = VALUE_TYPES.find(item => item === text(fact['value_type']))
       if (!type) throw new Error(`来源事实类型不受支持：${text(fact['value_type'])}`)
       return {source_field: text(fact['source_field']), source_path: optionalPath(fact['source_path']), value_type: type}
@@ -497,17 +488,16 @@ export class DimensionSourceCommitPolicyEditor {
       facts: this.factIds().map(id => captureSourceRow(this.facts, id)),
     })
     const original = originalDraft()
-    const signature = await this.#verifyBinding()
+    await verifySourceBinding(this.#bindingById, this.#input, 'policy')
     validateProtocolModels({policy, binding, models: await readFormalModels(this.#input.readModels, target), facts})
     await this.#loadPolicies()
-    if (positiveInteger(row['policy_version'], '来源提交配置版本') <= this.#latestVersion) {
+    if (version <= this.#latestVersion) {
       throw new Error(`来源提交配置版本必须大于当前正式版本 ${this.#latestVersion}，请关闭后重新打开`)
     }
-    if (await this.#verifyBinding() !== signature) throw new Error('来源绑定在草稿校验期间已变化')
-    if (await policyIdentity(binding.id, positiveInteger(row['policy_version'], '来源提交配置版本')) !== draftId) {
+    if (await policyIdentity(binding.id, version) !== draftId) {
       throw Error('来源提交协议身份与原草稿版本不一致')
     }
-    target.assertCurrent()
+    await verifySourceBinding(this.#bindingById, this.#input, 'policy')
     if (originalDraft() !== original) throw Error('来源提交协议或事实字段在核验期间已变化')
     if (Number(row['field_count']) !== factIds.length) this.draft.updateEditingValue(draftId, 'field_count', columnValue(this.draft, 'field_count', factIds.length))
   }

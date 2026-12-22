@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
 import type {DataSpaceDesignApi} from '@/platform-adapters/api'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
-import type {DimensionSourceSavedBinding} from '@/platform-adapters/resources/structured-config/dimension-source/binding-editor'
+import type {DimensionSourceSavedBinding} from '@spark-appworks/spark-reference-data'
 import {DimensionSourceCommitPolicyEditor} from '@/platform-adapters/resources/structured-config/dimension-source/commit-policy-editor'
 import {viewKey} from '@/platform-adapters/resources/structured-config/dimension-source/view-support'
 import {catalogField, createDimensionSourceRuntime} from './dimension.fixture'
@@ -29,12 +29,14 @@ const PROTOCOL_MODELS: readonly FormalModel[] = [
     'chain_complete', 'commit_count', 'successor_count', 'source_established', 'source_state']), '数据库视图'),
 ]
 const savedBinding: DimensionSourceSavedBinding = {id: 'B1', sourceKind: 'data-model', eventCode: 'expense.changed', bindingVersion: 2,
+  applicationId: 'APP', nodeId: 'NODE', dataSpaceId: 'SPACE-A', contractId: '', payloadVersion: 1,
   projectionRole: 'business-result', modelId: 'MODEL', modelMetaName: 'Expense'}
 const bindingRow = {id: 'B1', binding_code: 'expense-source', source_application_id: 'APP', source_node_id: 'NODE', source_kind: 'data-model',
   source_model_id: 'MODEL', source_model_meta_name: 'Expense', source_contract_id: '', event_code: 'expense.changed', payload_version: 1,
   binding_version: 2, status: 0, projection_role: 'business-result', account_field_id: '', account_field_name: ''}
 
-async function open(policies: Array<Record<string, unknown>> = [], binding: Record<string, unknown> = bindingRow) {
+async function open(policies: Array<Record<string, unknown>> = [], binding: Record<string, unknown> = bindingRow,
+  original: DimensionSourceSavedBinding = savedBinding) {
   const f = await createDimensionSourceRuntime()
   runtimes.push(f.runtime)
   f.http.records['Base_DataModel']!.push(...PROTOCOL_MODELS.slice(1).map(model => ({rowid: model.id, dataSetId: 'SPACE-A', Name: model.metaName,
@@ -44,9 +46,9 @@ async function open(policies: Array<Record<string, unknown>> = [], binding: Reco
   f.http.records['Bil_Dimension_Source_Binding'] = [binding]
   f.http.records['Bil_Dimension_Source_Commit_Policy'] = policies
   const readModels = vi.fn<DataSpaceDesignApi['readModels']>(async () => [...PROTOCOL_MODELS])
-  const editor = new DimensionSourceCommitPolicyEditor({dataSet: f.dataSet, readModels, binding: savedBinding,
+  const editor = new DimensionSourceCommitPolicyEditor({dataSet: f.dataSet, readModels, binding: original,
     target: {applicationId: 'APP', nodeId: 'NODE', dataSpaceId: 'SPACE-A', assertCurrent: () => undefined}})
-  return {...f, editor}
+  return {...f, editor, readModels}
 }
 
 function fillDraft(f: Awaited<ReturnType<typeof open>>, values: Record<string, unknown> = {}) {
@@ -313,5 +315,159 @@ describe('维度来源提交协议草稿编辑 owner', () => {
       source_path: '', value_type: 'number', required_flag: true}]
     await f.editor.load()
     await expect(f.editor.selectVersion('P1')).rejects.toThrow('来源提交字段集合与 field_count 不一致：1 / 2')
+  })
+
+  it.each([
+    ['同键换事件', {event_code: 'other'}],
+    ['载荷版本不符', {payload_version: 2}],
+    ['版本是指数', {binding_version: '2e0'}],
+    ['来源混入合同', {source_contract_id: 'platform.enterprise-task.v2'}],
+  ])('协议核原绑定拒绝%s', async (_reason, patch) => {
+    const f = await open([], {...bindingRow, ...patch})
+    await expect(f.editor.load()).rejects.toThrow(/事件编码|版本|合同/)
+    expect(f.editor.draftId).toBeUndefined()
+    expect(f.http.saves).toEqual([])
+  })
+
+  it('平台注册事件按原合同和载荷版本开协议，拒绝同事件不同合同及未登记版本', async () => {
+    const event = {sourceKind: 'platform-event', eventCode: 'enterprise.task.changed', modelId: '', modelMetaName: '',
+      contractId: 'platform.enterprise-task.v2', payloadVersion: 2} as const
+    const row = {...bindingRow, source_kind: event.sourceKind, event_code: event.eventCode, source_model_id: '', source_model_meta_name: '',
+      source_contract_id: event.contractId, payload_version: event.payloadVersion}
+    const original = {...savedBinding, ...event}
+    const f = await open([], row, original)
+    await f.editor.load()
+    expect(f.editor.sourceSelectable).toBe(true)
+    await f.editor.chooseSource('MODEL')
+    expect(f.editor.draft.getEditingRow(f.editor.draftId!)).toMatchObject({source_meta_name: 'Expense'})
+    fillDraft(f)
+    await amountFact(f)
+    f.http.records['Bil_Dimension_Source_Binding'] = [{...row, source_contract_id: 'another'}]
+    await expect(f.editor.saveDraft()).rejects.toThrow(/平台事件合同/)
+    expect(f.http.saves).toHaveLength(0)
+    f.http.records['Bil_Dimension_Source_Binding'] = [{...row}]
+    const id = f.editor.draftId!
+    await expect(f.editor.saveDraft()).resolves.toBe(id)
+    const other = await open([], {...row, payload_version: 3}, {...original, payloadVersion: 3})
+    await expect(other.editor.load()).rejects.toThrow(/平台注册事件合同/)
+    expect(other.editor.draftId).toBeUndefined()
+  })
+
+  it.each([{policy_version: '0x2'}, {policy_version: '9007199254740991'}, {protocol_version: '1e0'}])(
+    '不以含混或不能递增的协议版本生成下一版 %o', async patch => {
+      const f = await open([{id: 'P1', binding_id: 'B1', status: 0, protocol_version: 1, binding_version: 1, policy_version: 1,
+        field_count: 1, ...patch}])
+      await expect(f.editor.load()).rejects.toThrow(/版本/)
+      expect(f.editor.draftId).toBeUndefined()
+      expect(f.http.saves).toHaveLength(0)
+    })
+
+  it('协议核原绑定拒绝目录中同键已经更名的模型', async () => {
+    const f = await open()
+    f.http.records['Base_DataModel']![0]!['Name'] = 'Changed'
+    await expect(f.editor.load()).rejects.toThrow(/绑定模型/)
+    expect(f.editor.draftId).toBeUndefined()
+    expect(f.http.saves).toHaveLength(0)
+  })
+
+  it('协议核原绑定拒绝正式模型目录里同名异键的来源', async () => {
+    const f = await open()
+    await f.editor.load()
+    fillDraft(f)
+    await amountFact(f)
+    f.readModels.mockResolvedValueOnce([...PROTOCOL_MODELS, {...PROTOCOL_MODELS[0]!, id: 'ANOTHER'}])
+    await expect(f.editor.saveDraft()).rejects.toThrow(/模型.*唯一/)
+    expect(f.http.saves).toHaveLength(0)
+  })
+
+  it.each([{binding_version: '4'}, {binding_id: 'ANOTHER'}, {binding_version: '0x2'}, {status: '1'}, {protocol_version: '2'}])('协议核原绑定拒绝草稿指向另一绑定或版本 %o', async patch => {
+    const f = await open()
+    await f.editor.load()
+    fillDraft(f, patch)
+    await amountFact(f)
+    await expect(f.editor.saveDraft()).rejects.toThrow(/绑定|草稿|协议版本/)
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.editor.draftId).toBeDefined()
+  })
+
+  it('协议核原绑定拒绝把事实写到别的策略版本', async () => {
+    const f = await open()
+    await f.editor.load()
+    fillDraft(f)
+    await addFact(f, {field_id: 'a', source_field: 'amount', value_type: 'number', policy_id: 'ANOTHER'})
+    await expect(f.editor.saveDraft()).rejects.toThrow(/事实.*原协议/)
+    expect(f.http.saves).toHaveLength(0)
+  })
+
+  it('协议核原绑定在模型读取期间事件编码不可读时不建草稿', async () => {
+    const f = await open()
+    f.http.beforeDefinitionRead = async name => {
+      if (name === 'Bil_Dimension_Source_Commit_Policy') f.http.maskedFields['Bil_Dimension_Source_Binding'] = ['event_code']
+    }
+    await expect(f.editor.load()).rejects.toThrow()
+    expect(f.editor.draftId).toBeUndefined()
+    expect(f.editor.draft.rows).toEqual([])
+  })
+
+  it('协议核原绑定在首写前事件变化时保留事实，恢复原绑定后才能提交', async () => {
+    const f = await open()
+    await f.editor.load()
+    fillDraft(f)
+    await amountFact(f)
+    const table = 'Bil_Dimension_Source_Binding'
+    const id = f.editor.draftId
+    f.http.beforeDefinitionRead = async name => {
+      if (name === 'Bil_Dimension_Source_Commit_Policy') f.http.records[table] = [{...bindingRow, event_code: 'other'}]
+    }
+    await expect(f.editor.saveDraft()).rejects.toThrow(/事件编码/)
+    expect(f.editor.draftId).toBe(id)
+    expect(f.editor.factIds()).toHaveLength(1)
+    expect(f.http.saves).toEqual([])
+    delete f.http.beforeDefinitionRead
+    f.http.records[table] = [{...bindingRow}]
+    await expect(f.editor.saveDraft()).resolves.toBe(id)
+    f.http.records[table] = [{...bindingRow, event_code: 'other'}]
+    await expect(f.editor.startNextDraft()).rejects.toThrow(/事件编码/)
+    expect(f.editor.draftId).toBeUndefined()
+    expect(f.http.records['Bil_Dimension_Source_Commit_Policy']).toHaveLength(1)
+  })
+
+  it('协议核原绑定在事实回读期间换事件，已确认的协议整组只读恢复', async () => {
+    const f = await open()
+    await f.editor.load()
+    fillDraft(f)
+    await amountFact(f)
+    const id = f.editor.draftId!
+    const table = 'Bil_Dimension_Source_Binding'
+    f.http.beforeDefinitionRead = async name => {
+      if (name === 'Bil_Dimension_Source_Commit_Field' && f.http.saves.length) f.http.records[table] = [{...bindingRow, event_code: 'other'}]
+    }
+    await expect(f.editor.saveDraft()).rejects.toThrow(/回读待确认.*事件编码/)
+    expect(f.editor.needsReadback).toBe(true)
+    expect(() => f.editor.discard()).toThrow(/回读待确认/)
+    const attempts = f.http.saves.length
+    expect(attempts).toBeGreaterThan(0)
+    delete f.http.beforeDefinitionRead
+    f.http.records[table] = [{...bindingRow}]
+    await expect(f.editor.saveDraft()).resolves.toBe(id)
+    expect(f.http.saves).toHaveLength(attempts)
+    const next = await open(structuredClone(f.http.records['Bil_Dimension_Source_Commit_Policy']))
+    next.http.records['Bil_Dimension_Source_Commit_Field'] = structuredClone(f.http.records['Bil_Dimension_Source_Commit_Field']!)
+    await next.editor.load()
+    await next.editor.selectVersion(id)
+    expect(next.editor.fields.rows[0]).toMatchObject({policy_id: id, field_id: 'a'})
+  })
+
+  it('协议核原绑定在切换历史版本前重查当前来源，保留原选择', async () => {
+    const policy = {id: 'P1', binding_id: 'B1', status: 0, protocol_version: 1, binding_version: 1, policy_version: 1, field_count: 1}
+    const f = await open([policy, {...policy, id: 'P2', policy_version: 2}])
+    f.http.records['Bil_Dimension_Source_Commit_Field'] = ['P1','P2'].map(id => ({id: `F${id}`, policy_id: id,
+      field_id: 'amount', source_field: 'amount', source_path: '', value_type: 'number', required_flag: true}))
+    await f.editor.load()
+    await f.editor.selectVersion('P1')
+    f.http.records['Bil_Dimension_Source_Binding'] = [{...bindingRow, event_code: 'other'}]
+    await expect(f.editor.selectVersion('P2')).rejects.toThrow(/事件编码/)
+    expect(f.editor.fields.rows[0]?.['policy_id']).toBe('P1')
+    expect(f.http.saves).toHaveLength(0)
   })
 })

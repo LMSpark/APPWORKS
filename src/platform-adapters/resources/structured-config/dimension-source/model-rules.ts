@@ -6,7 +6,7 @@
  *   版本递增、集合结构与台账引用等需对照已存快照或正式模型的约束由编辑器保存命令承担。
  * AI用途：所有装配该场景的页面经场景装配统一获得本约束，编辑器不再自行重复。
  */
-import {dimensionDirectoryCodeRule, DimensionSourceMappings, DimensionValidity} from '@spark-appworks/spark-reference-data'
+import {dimensionDirectoryCodeRule, DimensionSourceBindings, DimensionSourceMappings, DimensionValidity} from '@spark-appworks/spark-reference-data'
 import type {DataSet, DataTableQuerySaveRuleGroup} from '@spark-appworks/spark-data'
 import {getSystemScenarioResource} from '@/registries/system-scenario-registry'
 import {formalBit} from './view-support'
@@ -16,9 +16,10 @@ const text = (value: unknown): string => value === undefined || value === null ?
 const enabled = (value: unknown): boolean => value === true || (typeof value === 'number' ? value !== 0 : ['1', 'true'].includes(text(value).toLowerCase()))
 
 const BINDING_RULE: DataTableQuerySaveRuleGroup = {
-  fields: ['source_kind', 'source_model_id', 'source_model_meta_name', 'source_contract_id', 'event_code', 'payload_version',
+  fields: ['source_kind', 'source_model_id', 'source_model_meta_name', 'source_contract_id', 'event_code', 'payload_version', 'binding_version',
     'projection_role', 'account_field_id', 'account_field_name'],
   validate: ({values}) => {
+    const {payloadVersion} = DimensionSourceBindings.versions(values)
     const kind = text(values['source_kind'])
     const model = text(values['source_model_id']) || text(values['source_model_meta_name'])
     if (kind === 'data-model') {
@@ -27,7 +28,7 @@ const BINDING_RULE: DataTableQuerySaveRuleGroup = {
     } else if (kind === 'platform-event') {
       if (model) throw new Error('平台注册事件来源不能绑定数据模型')
       const contract = dimensionSourceContract(text(values['source_contract_id']))
-      if (text(values['event_code']) !== contract.eventCode || Number(values['payload_version']) !== contract.payloadVersion) {
+      if (text(values['event_code']) !== contract.eventCode || payloadVersion !== contract.payloadVersion) {
         throw new Error('来源绑定与平台注册事件合同不一致')
       }
     }

@@ -33,3 +33,25 @@ it('does not bind an invalid file result and accepts progress in any file order 
   expect(()=>evidence.checkResult({...result,inspectJobId:'OTHER'},original)).toThrow()
   expect(evidence.checkResult(result,original)).toContain('剩余 0 项')
 })
+
+it('identifies outstanding original files without claiming that they failed or must be resubmitted',()=>{
+  const evidence = new PdfInspectionTaskEvidence()
+  const original = {input:{requestId:'REQ',configId:'R',files:[{fileId:'A'},{fileId:'B'},{fileId:'C'}]},hasArchive:false}
+  const row = {requestId:'REQ',inspectJobId:'JOB',status:'RUNNING',total:3,finished:1,files:[{fileId:'B'}]}
+  const summary = evidence.checkResult(row, original)
+  expect(summary).toContain('尚无明细：第 1 件（A）、第 3 件（C）')
+  expect(evidence.checkResult({...row,finished:2,files:[{fileId:'C'},{fileId:'B'}]},original)).not.toContain('（C）')
+  expect(evidence.checkResult(row,{...original,hasArchive:true})).not.toContain('第 1 件')
+})
+
+it('keeps the first known rule on recovery and does not reserve an inconsistent batch',()=>{
+  const evidence = new PdfInspectionTaskEvidence()
+  const original = {input:{requestId:'REQ',configId:'R',files:[{fileId:'A'}]},hasArchive:false}
+  const row = {requestId:'REQ',inspectJobId:'JOB',status:'RUNNING',files:[]}
+  expect(()=>evidence.checkResult({...row,inspectJobId:'BAD',progress:{total:2,finished:0}},original)).toThrow(/总数/)
+  evidence.checkResult({...row,configId:'R'})
+  evidence.checkResult(row)
+  expect(()=>evidence.checkResult({...row,configId:'OTHER'})).toThrow(/规则/)
+  expect(evidence.checkResult({...row,configId:'R'})).toContain('未保留')
+  expect(()=>new PdfInspectionTaskEvidence().checkResult({...row,configId:'OTHER'})).not.toThrow()
+})

@@ -118,7 +118,7 @@ it('owns cold recovery proof before separately settling an original request jour
   owner:{enterpriseId:'PDF-TEST',enterpriseShortName:'PDF-TEST',actorId:'USER',applicationId:'APP',scenarioId:PDF_INSPECTION_SCENARIO_ID},
   resolveUrl:()=>recoveryUrl})
  journal.begin(requestId)
- let available=false,inspectJobId='JOB'
+ let available=false,inspectJobId='JOB',configId='RULE'
  const http=new class extends HttpClientBase{
   calls:RequestConfig[]=[]
   protected override async executeRequest(config:RequestConfig):Promise<HttpResponse<unknown>>{
@@ -126,7 +126,7 @@ it('owns cold recovery proof before separately settling an original request jour
    expect(config.url).toBe('/api/File/inspect/recover')
    expect(config.data).toEqual({requestId})
    if(!available)return{data:{Code:404,Message:'missing'},status:404,statusText:'Not Found',headers:{}}
-   return{data:{Code:200,Result:{protocolVersion:'2.0',inspectJobId,requestId,status:'COMPLETED',progress:{total:1,finished:1},files:[{fileId:'FILE'}]}},status:200,statusText:'OK',headers:{}}
+   return{data:{Code:200,Result:{protocolVersion:'2.0',inspectJobId,requestId,configId,status:'COMPLETED',progress:{total:1,finished:1},files:[{fileId:'FILE'}]}},status:200,statusText:'OK',headers:{}}
   }
  }()
  const dataSet=assemble(undefined,http)
@@ -144,11 +144,15 @@ it('owns cold recovery proof before separately settling an original request jour
   await expect(recoverPdfInspectionTask({dataSet,requestId,resolveUrl:()=>recoveryUrl,assertCurrent:()=>{}})).rejects.toMatchObject({reason:'unavailable'})
   expect(journal.pending()).toHaveLength(1)
   inspectJobId='JOB'
+  configId='OTHER'
+  await expect(recoverPdfInspectionTask({dataSet,requestId,resolveUrl:()=>recoveryUrl,assertCurrent:()=>{}})).rejects.toMatchObject({reason:'unavailable'})
+  expect(journal.pending()).toHaveLength(1)
+  configId='RULE'
   const recovered=await recoverPdfInspectionTask({dataSet,requestId,resolveUrl:()=>recoveryUrl,assertCurrent:()=>{}})
   expect(recovered.journal).toEqual({state:'settled'})
   expect(journal.pending()).toEqual([])
   expect(http.calls.map(call=>call.url)).toEqual([
-   '/api/File/inspect/recover','/api/File/inspect/recover','/api/File/inspect/recover','/api/File/inspect/recover',
+   '/api/File/inspect/recover','/api/File/inspect/recover','/api/File/inspect/recover','/api/File/inspect/recover','/api/File/inspect/recover',
   ])
  }finally{window.localStorage.clear();dataSet.destroy()}
 })
@@ -430,7 +434,7 @@ it('reads limits from the service without sending a task identity',async()=>{
  }finally{dataSet.destroy()}
 })
 
-it.each(['foreign','missing','partial','archive'] as const)('checks file evidence against the original request for %s',async mode=>{
+it.each(['foreign','missing','partial','wrong-total','archive'] as const)('checks file evidence against the original request for %s',async mode=>{
  let requestId='',ids:readonly string[]=[],correct=false,job='JOB'
  const http=new class extends HttpClientBase{
   starts=0
@@ -441,7 +445,7 @@ it.each(['foreign','missing','partial','archive'] as const)('checks file evidenc
    const keys=correct?[...ids].reverse():mode==='foreign'?['OTHER',ids[1]]:mode==='archive'?['ENTRY']:[ids[0]]
    const files=keys.map(fileId=>({fileId}))
    return{data:{Code:200,Result:{protocolVersion:'2.0',inspectJobId:job,requestId,configId:'RULE',
-    status:mode==='partial'?'RUNNING':'COMPLETED',progress:{total:mode==='partial'?2:files.length,finished:files.length},files}},status:200,statusText:'OK',headers:{}}
+    status:mode==='partial'||mode==='wrong-total'&&!correct?'RUNNING':'COMPLETED',progress:{total:mode==='partial'?2:mode==='wrong-total'&&!correct?3:files.length,finished:files.length},files}},status:200,statusText:'OK',headers:{}}
   }
  }()
  const upload=vi.spyOn(LowcodeDesignFileUpload.prototype,'uploadBinaryVersion').mockImplementation(async({file})=>({
@@ -459,14 +463,16 @@ it.each(['foreign','missing','partial','archive'] as const)('checks file evidenc
   await expect(session.submit()).rejects.toThrow()
   requestId=session.requestId!
   const read=()=>recoverPdfInspectionTask({dataSet,requestId,resolveUrl,assertCurrent:()=>{}})
-  if(mode==='foreign'||mode==='missing'){
+  if(mode==='foreign'||mode==='missing'||mode==='wrong-total'){
    await expect(session.submit()).rejects.toThrow('原请求仍未核定')
    await expect(read()).rejects.toMatchObject({reason:'unavailable'})
    expect(Object.values(window.localStorage).some(value=>value.includes(requestId))).toBe(true)
    correct=true
   }
   expect(await session.submit()).toBe(requestId)
-  expect((await read()).fileEvidence).toContain(mode==='archive'?'ZIP':mode==='partial'?'已核对 1 项':'已核对 2 项')
+  const evidence=(await read()).fileEvidence
+  if(mode==='partial')expect(evidence).toContain(`第 2 件（${ids[1]}）`)
+  expect(evidence).toContain(mode==='archive'?'ZIP':mode==='partial'?'已核对 1 项':'已核对 2 项')
   job='OTHER'
   await expect(read()).rejects.toMatchObject({reason:'unavailable'})
   expect(http.starts).toBe(1)

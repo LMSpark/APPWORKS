@@ -44,3 +44,59 @@ it('keeps edits in parameter DataViews, validates people and counts, and rejects
     expect(() => reopened.assertCurrent()).toThrow()
   } finally {ds.destroy()}
 })
+
+async function openParallelHandling() {
+  const ds = DataSet.fromJson({scenarioId:'S',tables:{}})
+  const options = ensureDataSetResourceView({dataSet:ds,tableName:'ApprovalOptions',resource:{resourceType:'logical-view',resourceId:'workflow:approval-options'},columns:[{name:'id',primary:true},{name:'payload',type:'object'}]})
+  ensureDataSetResourceView({dataSet:ds,tableName:'ApprovalCandidates',resource:{resourceType:'logical-view',resourceId:'workflow:approval-candidates'},columns:[{name:'id',primary:true},{name:'nodeId'}]})
+  const payload = {
+    curNode:{rowid:'CUR',TYPEID:'20'}, AllowToForceBack:true,
+    forceBackNodes:[{rowid:'F1',title:'复核'},{rowid:'F2',title:'复核'}],
+    nextNodes:['N1','N2'].map(rowid=>({rowid,title:'回退',direction:'backward',isTurnBack:true})),
+  }
+  bindDataSetReadonlyCommandQuery(options,{resource:{resourceType:'logical-view',resourceId:'workflow:approval-options'},guard:()=>{},loadRows:async()=>[{id:'current',payload}]})
+  const target = {modelId:'M',stepId:'STEP',busRowId:'B',formid:'F'}
+  options.queryContext=target
+  await options.refresh()
+  const continuation=ensureDataSetResourceView({dataSet:ds,tableName:'ApprovalContinuation',resource:{resourceType:'logical-view',resourceId:'workflow:approval-continuation'},columns:[{name:'id',primary:true},{name:'enableNext',type:'boolean'}]})
+  bindDataSetReadonlyCommandQuery(continuation,{resource:{resourceType:'logical-view',resourceId:'workflow:approval-continuation'},guard:()=>{},loadRows:async()=>[{id:'current',enableNext:false}]})
+  const workspace=new FlowRunApprovalInputWorkspace({dataSet:ds,assertCurrent:()=>{}})
+  await workspace.open({...target,flowObjectId:'WF'})
+  await workspace.refreshContinuation()
+  return {ds,workspace}
+}
+
+it('requires an explicit target for multiple forced returns and retains the original key through confirmation',async()=>{
+  const {ds,workspace}=await openParallelHandling()
+  try {
+    expect(()=>workspace.capture('forceBack')).toThrow(/选择/)
+    workspace.inputs.updateEditingValue('current','forceNodeId','F2')
+    const capture=workspace.capture('forceBack')
+    expect(capture.input['nodeId']).toBe('F2')
+    expect(capture.payload['action']).toMatchObject({targetNode:{rowid:'F2'}})
+    workspace.inputs.updateEditingValue('current','forceNodeId','F1')
+    expect(()=>capture.assertCurrent()).toThrow()
+    workspace.inputs.updateEditingValue('current','forceNodeId',['F1'])
+    expect(()=>workspace.capture('forceBack')).toThrow()
+  } finally {ds.destroy()}
+})
+
+it('keeps each branch decision distinct before sending a single return flag',async()=>{
+  const {ds,workspace}=await openParallelHandling()
+  try {
+    for(const key of ['N1','N2'])workspace.nodes.updateEditingValue(key,'selected',true)
+    const before=workspace.capture('submit')
+    expect(before.input['isReturn']).toBe(false)
+    workspace.nodes.updateEditingValue('N1','checkedReturn',true)
+    expect(()=>workspace.capture('submit')).toThrow(/返回原办理人/)
+    expect(()=>before.assertCurrent()).toThrow()
+    workspace.nodes.updateEditingValue('N2','checkedReturn',true)
+    const both=workspace.capture('submit')
+    expect(both.input).toMatchObject({isReturn:true,type:'10'})
+    expect(both.input['nextNode']).toEqual([{NodeId:'N1',ExecUserList:[]},{NodeId:'N2',ExecUserList:[]}])
+    workspace.nodes.updateEditingValue('N1','checkedReturn',false)
+    expect(()=>both.assertCurrent()).toThrow()
+    workspace.nodes.updateEditingValue('N1','selected',false)
+    expect(workspace.capture('submit').input['isReturn']).toBe(true)
+  } finally {ds.destroy()}
+})

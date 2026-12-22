@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {assertWorkflowConnection, workflowExecutionOrder, workflowInputAncestors} from '../index'
+import {reconcileWorkflowReceipts, assertWorkflowConnection, workflowExecutionOrder, workflowInputAncestors} from '../index'
 
 describe('technical workflow connections', () => {
   const graph = [
@@ -31,5 +31,21 @@ describe('technical workflow connections', () => {
     const typed = [{source: 0, target: '1'}]
     expect(() => assertWorkflowConnection(typed, {source: 1, target: 0})).not.toThrow()
     expect(() => assertWorkflowConnection(typed, {source: '1', target: 0})).toThrow('形成环')
+  })
+})
+
+it('locates gaps in the original graph independently of failure, response order and conditional branches',()=>{
+  const links = [{source:'S',target:'A'},{source:'A',target:'E'}]
+  const graph = {nodeIds:['S','A','E'], requiredNodeIds:['S','A','E'], conditional:false, route:{start:'S',links}}
+  const steps = [{nodeId:'E',failed:true,count:1,visibleCount:0},{nodeId:'S',failed:false,count:0,visibleCount:0}]
+  expect(reconcileWorkflowReceipts({mode:'workflow',graph,steps})).toEqual({
+    completeness:'partial',outcome:'failed',missing:['A'],disconnected:['E'],countGaps:['E'],failed:['E'],
+  })
+  const branch={...graph,conditional:true,requiredNodeIds:['S'],route:{start:'S',links:[...links,{source:'S',target:'E'}]}}
+  expect(reconcileWorkflowReceipts({mode:'workflow',graph:branch,steps})).toMatchObject({
+    completeness:'unverified',missing:[],disconnected:[],failed:['E'],
+  })
+  expect(reconcileWorkflowReceipts({mode:'node',graph,steps:steps.slice(1)})).toMatchObject({
+    completeness:'complete',outcome:'success',missing:[],disconnected:[],
   })
 })

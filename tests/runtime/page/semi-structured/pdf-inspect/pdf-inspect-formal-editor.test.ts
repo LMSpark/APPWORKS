@@ -182,7 +182,7 @@ describe('formal PDF rule editor', () => {
           result={page:1,pageSize:20,total:1,items:[{inspectJobId:'JOB',requestId:Reflect.get(Object(this.initCalls[0]?.data),'requestId'),configId:'P1',status:'COMPLETED'}]}
         } else if (multiple && request.url === '/api/File/inspect/result') {
           result={protocolVersion:'2.0',inspectJobId:'JOB',requestId:Reflect.get(Object(this.initCalls[0]?.data),'requestId'),
-            status:'COMPLETED',progress:{total:3,finished:3},files:this.reportIds.map(fileId=>({fileId}))}
+            status:this.reportIds.length===3?'COMPLETED':'RUNNING',progress:{total:3,finished:this.reportIds.length},files:this.reportIds.map(fileId=>({fileId}))}
         } else if (request.url === '/api/File/inspect/init') {
           this.initCalls.push(request)
           if (lostReply) throw Error('reply lost')
@@ -283,9 +283,13 @@ describe('formal PDF rule editor', () => {
         await target.trigger('click')
         await vi.waitFor(()=>expect(f.wrapper.text()).toContain('不属于原上传清单'))
         expect(f.wrapper.text()).not.toContain('文件与规则核验明细')
+        backend.reportIds=[original[2]!,original[0]!]
+        await target.trigger('click')
+        await vi.waitFor(()=>expect(f.wrapper.text()).toContain(`尚无明细：第 2 件（${original[1]}）`))
         backend.reportIds=original.reverse()
         await target.trigger('click')
         await vi.waitFor(()=>expect(f.wrapper.text()).toContain('已核对 3 项文件编号'))
+        expect(f.wrapper.text()).not.toContain('尚无明细')
         expect(f.wrapper.text()).toContain('文件与规则核验明细')
         expect(backend.initCalls).toHaveLength(1)
         return

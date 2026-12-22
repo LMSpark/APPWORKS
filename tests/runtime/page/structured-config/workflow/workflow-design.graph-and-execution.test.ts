@@ -608,6 +608,13 @@ it.each(['pending','receipt','unknown','changed-declaration','inflight','partial
     expect(wrapper.findAllComponents(RendererButton).filter(button=>['执行测试','取消测试输入','关闭测试'].includes(button.props('label')??'')).every(button=>button.props('disabled'))).toBe(true)
    }
    if(kind==='partial'||kind==='orphan')expect(document.body.textContent).toContain('回执不完整')
+   if(kind==='partial')expect(document.body.textContent).toContain('缺少必经节点回执：END')
+   if(kind==='orphan'){
+    expect(document.body.textContent).not.toContain('缺少必经节点回执')
+    expect(document.body.textContent).toContain('回执路径未接通：END')
+   }
+   if(kind==='count-gap'||kind==='partial')expect(document.body.textContent).toContain('输出数量待核：N1')
+   if(kind==='receipt'||kind==='conditional')expect(document.body.textContent).not.toContain('缺少必经节点回执')
    if(kind==='count-gap'||kind==='conditional')expect(document.body.textContent).toContain('结果完整性尚未核实')
    if(kind==='receipt'||kind==='partial'||kind==='count-gap'||kind==='conditional'||kind==='orphan'){
     const result=wrapper.findAllComponents(FieldJson).find(field=>field.props('field')==='result')!

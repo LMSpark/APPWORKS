@@ -7,7 +7,7 @@
 import {bindDataSetReadonlyCommandQuery, buildDataViewKey, ensureDataSetResourceView, ensureDataSetStaticInputTable, type DataSet, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {
-  assertFlowRunBranches,
+  captureFlowRunBranches,
   assertFlowRunReturn,
   readFlowRunNextTargets,
   readFlowRunForceTargets,
@@ -132,7 +132,9 @@ export class FlowRunApprovalInputWorkspace {
       if (view.loadingError) throw view.loadingError
     }
     this.nodes.replaceRows(rows)
-    this.inputs.replaceRows([{inputId: 'current', idea: '', forceNodeId: readFlowRunForceTargets(data)[0]?.id ?? '', notifySms: false, notifyQywx: false, notifyDingTalk: false, notifyWechat: false}])
+    const forceTargets = readFlowRunForceTargets(data)
+    const forceNodeId = forceTargets.length === 1 ? forceTargets[0]?.id : undefined
+    this.inputs.replaceRows([{inputId: 'current', idea: '', forceNodeId: forceNodeId ?? '', notifySms: false, notifyQywx: false, notifyDingTalk: false, notifyWechat: false}])
     this.inputs.setCurrentRowById('current')
     this.source = row; this.sourceGuard = () => {assertInputCurrent(); assertSource()}; this.target = Object.freeze({...target})
   }
@@ -162,40 +164,25 @@ export class FlowRunApprovalInputWorkspace {
     const parameters = this.inputs.getEditingRow('current') ?? this.inputs.rows[0]
     if (!target || !parameters || typeof parameters['idea'] !== 'string') throw Error('办理参数缺失')
     const current = isRecord(data['curNode']) ? data['curNode'] : {}
-    let nodes: ReadonlyArray<Readonly<{NodeId: string; ExecUserList: string[]}>> = []
-    const returnState = {value: false}
-    let assertPeople: (() => void) | undefined
-    let selected: Array<Readonly<{nodeId: string; title: string; direction: string; selectedUsers: string[]}>> = []
+    const branches = action === 'submit' ? captureFlowRunBranches(data, this.nodes.rows.map(row => {
+      const nodeId = this.nodes.getPkKey(row)
+      if (nodeId === undefined) throw Error('办理节点身份不符')
+      return {nodeId, value:this.nodes.getEditingRow(nodeId) ?? row}
+    })) : undefined
+    const nodes = branches?.nodes ?? [], isReturn = branches?.isReturn ?? false
+    const assertPeople = branches ? captureHandlingPeople(this.options.dataSet, nodes, 'page') : undefined
     let nodeId = ''
-    if (action === 'submit') {
-      const definitions = readFlowRunNextTargets(data)
-      if (this.nodes.rows.length !== definitions.length) throw Error('办理节点参数与原选项不符')
-      selected = this.nodes.rows.flatMap(row => {
-        const id = this.nodes.getPkKey(row), value = id === undefined ? undefined : this.nodes.getEditingRow(id) ?? row
-        const node = definitions.find(item => item.id === id)
-        if (!node || !value) throw Error('办理节点身份不符')
-        if (value['selected'] !== true) return []
-        if (node.direction !== 'forward' && node.direction !== 'backward') throw Error('办理节点方向尚未确认')
-        const users = value['ExecUserList']
-        if (!Array.isArray(users) || users.some((user: unknown) => typeof user !== 'string')) throw Error('办理人员选择无效')
-        if (value['checkedReturn'] === true) {
-          if (node.direction !== 'backward' || node.isTurnBack !== true) throw Error('该节点不允许返回原办理人')
-          returnState.value = true
-        }
-        return [{nodeId: node.id, title: node.title, direction: node.direction, selectedUsers: users.map(String)}]
-      })
-      nodes = selected.map(node => ({NodeId: node.nodeId, ExecUserList: node.selectedUsers}))
-      assertFlowRunBranches(data, nodes, returnState.value)
-      assertPeople = captureHandlingPeople(this.options.dataSet, nodes, 'page')
-    } else if (action === 'forceBack') {
-      nodeId = String(parameters['forceNodeId'] ?? '')
+    if (action === 'forceBack') {
+      const choice = parameters['forceNodeId']
+      if (typeof choice !== 'string' || !choice) throw Error('请选择要强制退回的节点')
+      nodeId = choice
     }
     assertFlowRunReturn(data, action, nodeId)
     const flags = ['notifySms', 'notifyQywx', 'notifyDingTalk', 'notifyWechat']
     const input: Readonly<DataRow> = Object.freeze({action, flowObjectId: target.flowObjectId, stepId: target.stepId, flowId: target.modelId, busRowid: target.busRowId, formKey: target.formid,
-      idea: parameters['idea'], nodeId, nextNode: nodes, isReturn: returnState.value, type: returnState.value ? '10' : '0', notifyType: flags.flatMap((field, index) => parameters[field] === true ? [String(index)] : []).join(',')})
+      idea: parameters['idea'], nodeId, nextNode: nodes, isReturn, type: isReturn ? '10' : '0', notifyType: flags.flatMap((field, index) => parameters[field] === true ? [String(index)] : []).join(',')})
     const continuation = action === 'submit' ? this.continuation() : undefined
-    const payload = structuredClone({action: action === 'submit' ? {name: '提交', nodes: selected} : action === 'forceBack' ? {name: '强退', targetNode: {rowid: nodeId, TITLE: readFlowRunForceTargets(data).find(node => node.id === nodeId)?.title ?? ''}} : {name: action === 'back' ? '返回' : '驳回'}, currentNode: {rowid: String(current['rowid'] ?? current['ROWID'] ?? ''), TITLE: String(current['TITLE'] ?? ''), MEMO: String(current['MEMO'] ?? ''), TYPEID: String(current['TYPEID'] ?? '')}, opinionText: input['idea'], isStart: false, ...(continuation ? {enableNext: continuation.enableNext} : {})})
+    const payload = structuredClone({action: action === 'submit' ? {name: '提交', nodes: branches?.selected} : action === 'forceBack' ? {name: '强退', targetNode: {rowid: nodeId, TITLE: readFlowRunForceTargets(data).find(node => node.id === nodeId)?.title ?? ''}} : {name: action === 'back' ? '返回' : '驳回'}, currentNode: {rowid: String(current['rowid'] ?? current['ROWID'] ?? ''), TITLE: String(current['TITLE'] ?? ''), MEMO: String(current['MEMO'] ?? ''), TYPEID: String(current['TYPEID'] ?? '')}, opinionText: input['idea'], isStart: false, ...(continuation ? {enableNext: continuation.enableNext} : {})})
     const signature = JSON.stringify(input)
     const sourceGuard = this.sourceGuard
     return {input, payload, assertCurrent: () => {

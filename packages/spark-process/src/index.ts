@@ -6,4 +6,5 @@
  */
 export {ApprovalLayout, type FlowDesignGraphLayout, type FlowDesignLayoutOverride} from './approval-layout'
 export {assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder, type WorkflowLink} from './workflow-graph'
+export {reconcileWorkflowReceipts} from './workflow-receipts'
 export {WorkflowLayoutDocument} from './workflow-layout-document'

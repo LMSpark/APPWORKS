@@ -363,6 +363,9 @@ it.each(['gap','alternate','reversed','skipped'] as const)('checks conditional s
  expect((await f.save(id)).success).toBe(true)
  const expected=kind==='gap'?'partial':'unverified'
  expect(f.view.rows[0]).toMatchObject({commandId:id,completeness:expected,outcome:expected})
+ const detail=f.view.rows[0]?.['receiptDetail']
+ if(kind==='gap')expect(detail).toContain('回执路径未接通：END')
+ else expect(detail).toBe('')
  expect(JSON.parse(String(f.view.rows[0]?.['result']))).toEqual(f.http.returnedNodes.map(nodeId=>expect.objectContaining({nodeId})))
  expect(f.http.executions).toHaveLength(1)
 })

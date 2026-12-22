@@ -17,7 +17,7 @@ class Http extends HttpClientBase{
 const sets:DataSet[]=[]
 afterEach(()=>sets.splice(0).forEach(ds=>ds.destroy()))
 async function fixture(graph?:()=>Readonly<{workflowId:string;nodeIds:readonly string[];requiredNodeIds:readonly string[];conditional:boolean}>,prepare=async(_input:Readonly<{mode:'node'|'workflow';nodeId:string}>)=>{},headers:Record<string,string>={'X-AppId':'APP','tenant-id':'A'}){
- const ds=DataSet.fromJson({scenarioId:'S',tables:{WorkflowExecution:{resourceType:'command',resourceId:'workflow:execution-test',columns:['commandId','mode','nodeId','input','outcome','completeness','result'].map(name=>({name,type:'string',isPrimaryKey:name==='commandId'})),views:{default:{autoLoad:false,commitMode:'staged',queryConfig:{pagination:'none'}}}}}});sets.push(ds)
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{WorkflowExecution:{resourceType:'command',resourceId:'workflow:execution-test',columns:['commandId','mode','nodeId','input','outcome','completeness','receiptDetail','result'].map(name=>({name,type:'string',isPrimaryKey:name==='commandId'})),views:{default:{autoLoad:false,commitMode:'staged',queryConfig:{pagination:'none'}}}}}});sets.push(ds)
  const http=new Http();let scope='current'
  const guard=()=>{if(scope!=='current')throw Error('stale')}
  const resource=new WorkflowExecutionResource({http,prepare:async input=>{await prepare(input);return{workflowId:'W',...(graph?{graph:graph()}:{}),assertCurrent:guard}},onPrepareInput:()=>undefined,readScope:()=>({token:scope,headers}),guard})

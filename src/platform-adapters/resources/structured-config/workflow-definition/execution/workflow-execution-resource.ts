@@ -4,6 +4,7 @@
  * 边界：执行可能产生业务副作用；不重试、不伪造幂等或核验协议，不把失败节点当成功。
  * AI用途：按模式校验输入和返回节点，区分失败、缺项与未能对账，丢失回执时禁止重跑。
  */
+import {reconcileWorkflowReceipts} from '@spark-appworks/spark-process'
 import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import {DataSetCommandAttempt,type BindCommandSubmitOptions,type DataRow,type DataView} from '@spark-appworks/spark-data'
 import {isRecord,type HttpClientBase} from '@spark-appworks/spark-utils'
@@ -138,23 +139,25 @@ export class WorkflowExecutionResource{
    const items=mode==='node'?[result]:result
    if(!rows(items)||!items.length)throw Error('执行结果不是预期的节点结果')
    const ids=new Set<string>()
-   let outputsReconciled=true
+   const steps: Array<{nodeId:string; failed:boolean; count:number; visibleCount:number|null}>=[]
    for(const item of items){
     const id=item['nodeId'],status=item['status'],count=item['count'],output=item['output']
     if(item['workflowId']!==workflowId||typeof id!=='string'||!id||ids.has(id)||mode==='node'&&id!==nodeId||graph&&!graph.nodeIds.includes(id)
      ||(status!=='SUCCESS'&&status!=='FAILED')||typeof count!=='number'||!Number.isSafeInteger(count)||count<0
      ||output!==null&&!rows(output))throw Error('执行结果身份、状态或数据合同不符；请求结果不能确认')
     // count 的业务口径由服务定义。不可对账时保留原结果，不推断缺失行或执行失败。
-    if(output?.length!==count)outputsReconciled=false
+    steps.push({nodeId:id,failed:status==='FAILED',count,visibleCount:output?.length??null})
     ids.add(id)
    }
-   const missingRequired=mode==='workflow'&&graph&&(graph.requiredNodeIds.some(id=>!ids.has(id))||missingReceiptPath(graph.route,ids))
-   // 当前回执只列节点，不能证明条件连线的实际选择。单节点测试不裁决整流分支。
-   const coverageVerified=mode==='node'||graph?.conditional===false&&graph.nodeIds.every(id=>ids.has(id))
-   const completeness=missingRequired?'partial':coverageVerified&&outputsReconciled?'complete':'unverified'
-   const outcome=items.some(item=>item['status']==='FAILED')?'failed':completeness==='complete'?'success':completeness
+   const {outcome,completeness,failed,missing,disconnected,countGaps}=reconcileWorkflowReceipts({mode,steps,...(graph?{graph}:{})})
+   const receiptDetail=[
+    missing.length ? `缺少必经节点回执：${missing.join('、')}` : '',
+    disconnected.length ? `回执路径未接通：${disconnected.join('、')}` : '',
+    countGaps.length ? `输出数量待核：${countGaps.join('、')}` : '',
+    failed.length ? `执行失败：${failed.join('、')}` : '',
+   ].filter(Boolean).join('。')
    const presented=JSON.stringify(result,(key,value:unknown)=>key==='lingma_sys_key'||key==='lingma_sys_params'?undefined:value)
-   return {...row,outcome,completeness,result:presented}
+   return {...row,outcome,completeness,receiptDetail,result:presented}
   }catch(cause){
    if(!attempt.isDispatched())throw cause
    if(cause instanceof LowcodeApiError){
@@ -174,18 +177,3 @@ type WorkflowReceiptRoute=Readonly<{
   /** 节点间声明的关联路径。 */
   links:ReadonlyArray<Readonly<{source:string;target:string}>>
 }>
-
-/** 返回的每一步至少有一条连续回执路径。存在路径仍不能证明实际命中哪条分支。 */
-function missingReceiptPath(route:WorkflowReceiptRoute|undefined,ids:ReadonlySet<string>):boolean{
- if(!route)return false
- if(!ids.has(route.start))return true
- const next=new Map<string,string[]>()
- for(const {source,target} of route.links){
-  if(!ids.has(source)||!ids.has(target))continue
-  const targets=next.get(source)??[]
-  targets.push(target);next.set(source,targets)
- }
- const reached=new Set([route.start])
- for(const source of reached)for(const target of next.get(source)??[])reached.add(target)
- return reached.size!==ids.size
-}

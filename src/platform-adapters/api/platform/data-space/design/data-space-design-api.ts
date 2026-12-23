@@ -4,7 +4,7 @@
  * 边界：活动设计读取使用原元数据SparkData.DataView，初始化读取复用runtime query；不执行设计写入。
  * AI用途：装配场景视图或创建草稿时核对真实模型 Name、输出字段和关系归属。
  */
-import { isRecord, type HttpClientBase } from '@spark-appworks/spark-utils'
+import type { HttpClientBase } from '@spark-appworks/spark-utils'
 import * as SparkData from '@spark-appworks/spark-data'
 import {captureApplicationDictionaryQuery} from '../../resources/structured-config/dictionary/application-query'
 import { DataSpaceInputParameters, type InputParameterRowAdapter } from './data-space-input-parameters.js'
@@ -25,6 +25,8 @@ const RELATION_DEPENDENCY_DICTIONARY = '数据关系依赖'
 
 /** 正式元数据查询的消费行；保留字段原值，不包含可由调用方替换的查询凭据。 */
 type DataSpaceFormalRow = Readonly<Record<string, unknown>>
+/** 按服务实际返回的类型字段限制主键绑定，动态行仍须核验物理登记。 */
+type ModelSourceLabel<Row extends DataSpaceFormalRow> = Row extends {Type: infer Label} ? Label : Row['type']
 /** designScenarioId 查询元数据，dataSpaceId 校验模型归属；二者不从菜单或请求应用推导。 */
 type DataSpaceFormalReadInput = Readonly<{
   /** 为设计查询提供正式定义的场景。 */
@@ -98,8 +100,53 @@ function formalText(row: DataSpaceFormalRow, keys: readonly string[]): string {
   return ''
 }
 
+type PhysicalKey = Readonly<{
+  /** 此次目录和模型共同确认的库，不从设计草稿或上级节点推导。 */
+  databaseId: string
+  /** View_TblList 的正式行键，不是数据库、模型或企业标识。 */
+  tableId: string
+  /** 来源明确标记的非租户主键字段名。 */
+  name: string
+}>
+
+/** 仅核本次用于绑定的列。别名大小写沿用服务原列名核权，说明等未使用列不参与放行。 */
+function requireEvidence(result: FormalQueryResult, table: string, columns: readonly string[]): void {
+  for (const row of result.rows) {
+    if (Object.keys(row).some(field => columns.includes(field.toLowerCase()) && result.readFieldAccess(row, field) !== 'visible')) {
+      throw new LowcodeApiError(0, `${table} 正式绑定存在不可读取或脱敏字段`)
+    }
+  }
+}
+
+/** 服务登记键可有大小写差异，不能用普通 id、结构值或冲突的第二列补足。 */
+function formalIdentity(row: DataSpaceFormalRow, column: string): string {
+  const label = column === 'dbid' ? '来源数据库 ID' : `正式绑定 ${column}`
+  let identity: string | undefined
+  for (const key of Object.keys(row)) {
+    if (key.toLowerCase() !== column) continue
+    const raw = row[key]
+    if (typeof raw !== 'string' && !Number.isSafeInteger(raw)) throw new LowcodeApiError(0, `${label} 无效`)
+    const value = String(raw).trim()
+    if (!value || (identity !== undefined && identity !== value)) throw new LowcodeApiError(0, `${label} 缺失或冲突`)
+    identity = value
+  }
+  return requiredText(identity, label)
+}
+
 function formalRowId(row: DataSpaceFormalRow): string {
-  return formalText(row, ['rowid', 'ROWID', 'RowID', 'rowId', 'id', 'Id'])
+  return formalIdentity(row, 'rowid')
+}
+
+function physicalPrimaryFlag(row: DataSpaceFormalRow): boolean {
+  const flags = Object.keys(row).filter(key => key.toLowerCase() === 'ispkey').map(key => {
+    const value = row[key]
+    if (value === 1 || value === '1' || value === true) return true
+    if (value === 0 || value === '0' || value === false) return false
+    throw new LowcodeApiError(0, '数据库表来源主键标记无效')
+  })
+  const flag = flags[0]
+  if (flag === undefined || flags.some(value => value !== flag)) throw new LowcodeApiError(0, '数据库表来源主键标记缺失或冲突')
+  return flag
 }
 
 function formalComputedValue(value: unknown): boolean {
@@ -125,14 +172,14 @@ function formalOutputName(name: string): string {
   return name.toLowerCase() === 'rowid' ? 'rowid' : name
 }
 
-function formalField(row: DataSpaceFormalRow, sourcePrimaryKey: string): SparkData.FormalModelField {
+function formalField(row: DataSpaceFormalRow, binding: SparkData.FormalKeyBinding): SparkData.FormalModelField {
   const name = requiredText(formalText(row, ['Name', 'name']), '正式字段 Name')
   const order = Number(row['Order'] ?? row['order'])
   return Object.freeze({ id: requiredText(formalRowId(row), '正式字段 ID'),
     modelId: formalText(row, ['dataModelId', 'DataModelId', 'datamodelid']), name,
     canonicalName: formalText(row, ['AsName', 'asName', 'asname']) || formalOutputName(name),
     type: formalText(row, ['FieldType', 'fieldType', 'fieldtype']),
-    primaryKey: sourcePrimaryKey ? name === sourcePrimaryKey : binary(row['IsPKey'] ?? row['isPKey']),
+    primaryKey: binding.kind === 'source' ? name === binding.name : binary(row['IsPKey'] ?? row['isPKey']),
     description: formalText(row, ['description', 'Description']),
     output: binary(row['IsOutput'] ?? row['isOutput']),
     computed: formalComputedValue(row['ValueFun'] ?? row['valueFun']),
@@ -140,54 +187,22 @@ function formalField(row: DataSpaceFormalRow, sourcePrimaryKey: string): SparkDa
     orderType: formalText(row, ['OrderType', 'orderType', 'ordertype']), allowAIAdd: formalAllowAIAdd(row), raw: row })
 }
 
-function sameSemanticValue(left: unknown, right: unknown): boolean {
-  if (Object.is(left, right)) return true
-  if (typeof left !== typeof right || left === null || right === null || typeof left !== 'object') return false
-  if (Array.isArray(left) || Array.isArray(right)) return Array.isArray(left) && Array.isArray(right)
-    && left.length === right.length && left.every((value, index) => sameSemanticValue(value, right[index]))
-  if (!isRecord(left) || !isRecord(right)) return false
-  const leftKeys = Object.keys(left).sort()
-  const rightKeys = Object.keys(right).sort()
-  return leftKeys.length === rightKeys.length && leftKeys.every((key, index) => key === rightKeys[index]
-    && sameSemanticValue(left[key], right[key]))
-}
-
-function sameFormalOutput(left: SparkData.FormalModelField, right: SparkData.FormalModelField): boolean {
-  return left.name === right.name && left.canonicalName === right.canonicalName && left.type === right.type
-    && left.primaryKey === right.primaryKey && left.description === right.description && left.output === right.output
-    && left.computed === right.computed && left.order === right.order && left.orderType === right.orderType
-    && left.allowAIAdd === right.allowAIAdd
-    && ['Group', 'Value', 'ValueFun', 'Expression', 'Distinct'].every(key => {
-      const read = (row: DataSpaceFormalRow) => Object.keys(row).find(name => name.toLowerCase() === key.toLowerCase())
-      const leftKey = read(left.raw); const rightKey = read(right.raw)
-      return leftKey === undefined || rightKey === undefined
-        ? leftKey === rightKey
-        : sameSemanticValue(left.raw[leftKey], right.raw[rightKey])
-    })
-}
-
-function projectFormalModel(row: DataSpaceFormalRow, fieldRows: readonly DataSpaceFormalRow[], sourcePrimaryKey: string): SparkData.FormalModelDescriptor {
+function projectFormalModel(row: DataSpaceFormalRow, fieldRows: readonly DataSpaceFormalRow[], binding: SparkData.FormalKeyBinding): SparkData.FormalModelDescriptor {
   const id = requiredText(formalRowId(row), '正式模型 ID')
   const metaName = requiredText(formalText(row, ['Name', 'name']), '正式模型 Name')
-  const fields = Object.freeze(fieldRows.map(field => formalField(field, sourcePrimaryKey)))
-  const declared = formalText(row, ['PrimaryKeyFields', 'primaryKeyFields', 'primarykeyfields'])
-  const candidates = sourcePrimaryKey ? fields.filter(field => field.name === sourcePrimaryKey)
-    : fields.filter(field => declared ? field.name === declared || field.canonicalName === declared : field.primaryKey)
-  const key = candidates[0]
-  const keyless = !formalDatabaseTable(row) && sourcePrimaryKey === '' && declared === ''
-    && fields.every(field => !field.primaryKey)
-  const declaredMatches = fields.filter(field => field.name === declared || field.canonicalName === declared)
-  if ((!key && !keyless) || (key && sourcePrimaryKey === '' && candidates.length !== 1)
-    || (key && candidates.some(field => !sameFormalOutput(key, field) || !field.primaryKey || !field.output || field.computed
-      || field.name.toLowerCase() === 'lingma_sys_ent'))
-    || (key && fields.some(field => field.canonicalName === key.canonicalName && !candidates.includes(field)))
-    || (sourcePrimaryKey && declared && (!declaredMatches.length || declaredMatches.some(field => field.name !== sourcePrimaryKey)))) {
-    throw new LowcodeApiError(0, `数据空间模型 ${metaName} 的正式主键无法映射到唯一有效输出字段`)
+  const fields = Object.freeze(fieldRows.map(field => formalField(field, binding)))
+  const declarations = Object.keys(row).filter(key => key.toLowerCase() === 'primarykeyfields')
+    .map(key => row[key] ?? '')
+  const declared = declarations[0] ?? ''
+  if (typeof declared !== 'string' || declarations.some(value => value !== declared)) {
+    throw new LowcodeApiError(0, '模型主键声明无效或冲突')
   }
+  const sourceType = formalText(row, ['Type', 'type'])
+  const primaryKey = SparkData.resolveFormalPrimaryKey({metaName, sourceType, fields}, declared, binding)
   return Object.freeze({ id, metaName, name: metaName,
     sourceName: requiredText(formalText(row, ['MetaName', 'metaName', 'metaname']), '正式模型来源名'),
     sourceId: formalText(row, ['DbId', 'dbId', 'DBID', 'dbid', 'PId', 'pid']),
-    sourceType: formalText(row, ['Type', 'type']), primaryKey: key?.canonicalName ?? '',
+    sourceType, primaryKey,
     businessMain: binary(row['IsBusinessMain'] ?? row['isBusinessMain']), fields, raw: row })
 }
 
@@ -334,13 +349,22 @@ export class DataSpaceDesignApi {
    * 将已读取的正式元记录投影为模型；与readModel使用同一主键及输出验证。
    * @param row 正式模型记录或显式拟保存的定义，不代表已获得查询权限。
    * @param fields 所属模型的完整dataModel字段记录，不包含来源入参。
-   * @param sourcePrimaryKey 数据库表须使用正式来源目录确认的字段名，其他来源为空。
+   * @param binding 明确主键由正式来源提供还是由模型字段决定。数据库表必须指定来源字段。
    * @returns 校验后的定义投影；不读取、不保存，也不授予数据权限。
    */
-  public static projectModel(row: DataSpaceFormalRow, fields: readonly DataSpaceFormalRow[], sourcePrimaryKey: string): SparkData.FormalModelDescriptor {
-    const model = projectFormalModel(row, fields, sourcePrimaryKey)
+  public static projectModel<const Row extends DataSpaceFormalRow>(
+    row: Row, fields: readonly DataSpaceFormalRow[], binding: SparkData.FormalKeyBinding<ModelSourceLabel<NoInfer<Row>>>,
+  ): SparkData.FormalModelDescriptor {
+    const model = projectFormalModel(row, fields, binding)
     this.resolveOutputFields(model)
     return model
+  }
+
+  /** 编辑现有定义时延用已核对的原字段名，不能从新的输出别名或编辑草稿猜键。 */
+  public static keyBinding(model: SparkData.FormalModelDescriptor): SparkData.FormalKeyBinding {
+    if (this.resolveTableResource(model).resourceType !== 'database-table') return {kind:'model'}
+    const fields = SparkData.resolveFormalOutputFields(model)
+    return {kind:'source',name:this.resolveSourcePrimaryKey(fields)}
   }
 
   /** 精确来源目录的远端业务主键；企业隔离键保留原标志但不作为业务行身份，不修改输入。 */
@@ -394,7 +418,7 @@ export class DataSpaceDesignApi {
       if (this.readScope().token !== scope) throw new Error('SPARK_EXECUTION_SCOPE_STALE: 正式模型列表读取身份已失效')
     }
     const rows = await this.readFormalRows({ designScenarioId, metaName: MODEL_TABLE, assertCurrent,
-      filter: SparkData.DataViewFilter.condition({ field: 'dataSetId', operator: 'eq', value: dataSpaceId }) })
+      filter: SparkData.DataViewFilter.condition({ field: 'dataSetId', operator: 'eq', value: dataSpaceId }) }, ['rowid','datasetid','name'])
     if (rows.some(row => formalText(row, ['dataSetId', 'DataSetId', 'datasetid']) !== dataSpaceId)) {
       throw new LowcodeApiError(0, `正式数据空间模型列表归属不一致: ${dataSpaceId}`)
     }
@@ -423,8 +447,10 @@ export class DataSpaceDesignApi {
   }
 
   /** 按已知物理表查当前空间唯一登记，使用返回的模型键和别名。无登记或重名不能改走物理直查。 */
-  public async readTableModel(input: TableModelInput): Promise<SparkData.FormalModelDescriptor> {
-    return this.readUniqueModel({...input,metaName:input.sourceName},'MetaName')
+  public async readTableModel(input: TableModelInput): Promise<SparkData.FormalModelDescriptor & Readonly<{sourceTableId: string}>> {
+    const model = await this.readUniqueModel({...input,metaName:input.sourceName},'MetaName')
+    if (!model.sourceTableId) throw new LowcodeApiError(0, '缺少已核实的物理表登记')
+    return Object.freeze({...model,sourceTableId:model.sourceTableId})
   }
 
   private async readUniqueModel(input: DataSpaceFormalReadInput, field: 'Name' | 'MetaName', metadata?: SparkData.DataSet) {
@@ -469,6 +495,7 @@ export class DataSpaceDesignApi {
           { field: 'dataSetId', operator: 'eq', value: dataSpaceId },
           { field: 'dataModelId', operator: 'eq', value: modelId }, { field: 'type', operator: 'eq', value: 'dataModel' },
         ] }) }, true),
+      sourceKeys: this.readFormalSourceKeys({designScenarioId, assertCurrent, metadata}, [model]),
     })
   }
 
@@ -519,7 +546,7 @@ export class DataSpaceDesignApi {
         input: {designScenarioId, dataSpaceId, metaName, assertCurrent, metadata},
         model,
         fieldsPromise: fields.then(fieldRows => fieldRows.filter(row => formalText(row, ['dataModelId', 'DataModelId', 'datamodelid']) === formalRowId(model))),
-        sourceKeyPromise: sourceKeys.then(keys => keys.get(formalRowId(model)) ?? ''),
+        sourceKeys,
       })
     }))
     assertCurrent()
@@ -534,28 +561,29 @@ export class DataSpaceDesignApi {
     input: DataSpaceFormalReadInput & Readonly<{metadata?: SparkData.DataSet | undefined}>
     model: DataSpaceFormalRow
     fieldsPromise: Promise<readonly DataSpaceFormalRow[]>
-    sourceKeyPromise?: Promise<string>
+    sourceKeys: Promise<ReadonlyMap<string, PhysicalKey>>
   }>): Promise<SparkData.FormalModelDescriptor> {
-    const {input, model, fieldsPromise, sourceKeyPromise} = details
+    const {input, model, fieldsPromise, sourceKeys} = details
     const {designScenarioId, dataSpaceId, metaName, metadata} = input
     const assertCurrent = () => input.assertCurrent?.()
     const modelId = formalRowId(model)
     // Both reads depend on the verified model identity, not on one another.
     const [fieldResult, sourceResult] = await Promise.allSettled([
       fieldsPromise,
-      sourceKeyPromise ?? this.readFormalSourceKeys({designScenarioId, assertCurrent, metadata}, [model]).then(keys => keys.get(modelId) ?? ''),
+      sourceKeys,
     ])
     assertCurrent()
     if (fieldResult.status === 'rejected') throw fieldResult.reason
     if (sourceResult.status === 'rejected') throw sourceResult.reason
     const fields = fieldResult.value
-    const sourceOutputKey = sourceResult.value
+    const source = sourceResult.value.get(modelId)
     if (fields.some(field => formalText(field, ['dataSetId', 'DataSetId', 'datasetid']) !== dataSpaceId
       || formalText(field, ['dataModelId', 'DataModelId', 'datamodelid']) !== modelId
       || formalText(field, ['type', 'Type']) !== 'dataModel')) {
       throw new LowcodeApiError(0, `正式数据空间模型字段归属或类型不一致: ${metaName}`)
     }
-    const formal = projectFormalModel(model, fields, sourceOutputKey)
+    const formal = projectFormalModel(model, fields, source ? {kind:'source',name:source.name} : {kind:'model'})
+    if (source) return Object.freeze({...formal, sourceId: source.databaseId, sourceTableId: source.tableId})
     const nativeResourceType = DataSpaceDesignApi.resolveTableResource(formal).resourceType
     if (nativeResourceType !== 'third-party-api' && nativeResourceType !== 'logical-view') return formal
     const sourceInputBindings = await this.readSourceInputBindings({designScenarioId, dataSpaceId, modelId, assertCurrent, metadata})
@@ -644,14 +672,15 @@ export class DataSpaceDesignApi {
     return relationDependencyOptions(rows)
   }
 
-  private async readFormalRows(command: DataSpaceFormalQueryCommand, requireReadable = false): Promise<readonly DataSpaceFormalRow[]> {
+  private async readFormalRows(command: DataSpaceFormalQueryCommand, requireReadable: boolean | readonly string[] = false): Promise<readonly DataSpaceFormalRow[]> {
     command.assertCurrent()
     return this.readFormalQuery(command, {
       filter: command.filter, sort: [{ field: 'rowid', direction: 'asc' }],
       allPages: true, page: { index: 1, size: 500 },
     }, result => {
       const rows = result.rows
-      if (requireReadable && rows.some(row => Object.keys(row).some(field => result.readFieldAccess(row, field) !== 'visible'))) {
+      if (typeof requireReadable !== 'boolean') requireEvidence(result, command.metaName, requireReadable)
+      if (requireReadable === true && rows.some(row => Object.keys(row).some(field => result.readFieldAccess(row, field) !== 'visible'))) {
         throw new LowcodeApiError(0, `${command.metaName} 正式定义存在不可读取或脱敏字段`)
       }
       const ids = rows.map(row => requiredText(formalRowId(row), `${command.metaName} 正式记录 ID`))
@@ -662,23 +691,24 @@ export class DataSpaceDesignApi {
 
   /** 本次模型集合的来源主键；同一来源共读，不缓存结果，也不把不同数据库的同名表合并。 */
   private async readFormalSourceKeys(command: Pick<DataSpaceFormalQueryCommand, 'designScenarioId' | 'assertCurrent' | 'metadata'>,
-    models: readonly DataSpaceFormalRow[]): Promise<ReadonlyMap<string, string>> {
+    models: readonly DataSpaceFormalRow[]): Promise<ReadonlyMap<string, PhysicalKey>> {
     command.assertCurrent()
     const sources = new Map<string, {databaseId: string; name: string; modelIds: string[]}>()
     for (const model of models) {
       if (!formalDatabaseTable(model)) continue
-      const name = requiredText(formalText(model, ['MetaName', 'metaName', 'metaname']), '来源名称')
-      const databaseId = requiredText(formalText(model, ['DbId', 'dbId', 'DBID', 'dbid']), '来源数据库 ID')
+      const name = formalIdentity(model, 'metaname')
+      const databaseId = formalIdentity(model, 'dbid')
       const identity = JSON.stringify([databaseId, name])
       const source = sources.get(identity) ?? {databaseId, name, modelIds: []}
       source.modelIds.push(formalRowId(model)); sources.set(identity, source)
     }
-    const keys = new Map<string, string>()
+    const keys = new Map<string, PhysicalKey>()
     const filters = [...sources.values()].map(source => SparkData.DataViewFilter.group({logic: 'and', filters: [
       {field: 'tblname', operator: 'eq', value: source.name}, {field: 'dbid', operator: 'eq', value: source.databaseId},
     ]}))
     const firstFilter = filters[0]
     if (!firstFilter) return keys
+    const registration = ['rowid','dbid','tblname']
     let rows: readonly DataSpaceFormalRow[]
     if (filters.length === 1) {
       rows = await this.readFormalQuery({...command, metaName: 'View_TblList'}, {
@@ -687,15 +717,16 @@ export class DataSpaceDesignApi {
         if (result.total !== result.rows.length || result.rows.length !== 1) {
           throw new LowcodeApiError(0, '数据库表来源不唯一或归属不一致，无法读取正式主键')
         }
+        requireEvidence(result, 'View_TblList', registration)
         return result.rows
       })
     } else {
       rows = await this.readFormalRows({...command, metaName: 'View_TblList',
-        filter: SparkData.DataViewFilter.group({logic: 'or', filters: filters.map(filter => filter.toJSON())})})
+        filter: SparkData.DataViewFilter.group({logic: 'or', filters: filters.map(filter => filter.toJSON())})}, registration)
     }
     const sourceIds = new Map<string, string>(), seen = new Set<string>()
     for (const row of rows) {
-      const identity = JSON.stringify([formalText(row, ['dbid', 'DbId']), formalText(row, ['tblname', 'TblName'])])
+      const identity = JSON.stringify([formalIdentity(row, 'dbid'), formalIdentity(row, 'tblname')])
       const id = formalRowId(row)
       if (!id || !sources.has(identity) || seen.has(identity) || sourceIds.has(id)) {
         throw new LowcodeApiError(0, '数据库表来源不唯一或归属不一致，无法读取正式主键')
@@ -707,18 +738,21 @@ export class DataSpaceDesignApi {
     const firstId = ids[0]
     if (!firstId) throw new LowcodeApiError(0, '数据库表来源缺少正式记录 ID')
     const fields = await this.readFormalRows({...command, metaName: 'Base_TblField',
-      filter: SparkData.DataViewFilter.condition({field: 'tblid', operator: ids.length === 1 ? 'eq' : 'in', value: ids.length === 1 ? firstId : ids})})
+      filter: SparkData.DataViewFilter.condition({field: 'tblid', operator: ids.length === 1 ? 'eq' : 'in', value: ids.length === 1 ? firstId : ids})},
+    ['rowid','tblid','enname','ispkey'])
     const bySource = new Map<string, Array<{name: string; primaryKey: boolean}>>()
     for (const field of fields) {
-      const id = formalText(field, ['tblid', 'TblId', 'tblId'])
+      const id = formalIdentity(field, 'tblid')
       if (!sourceIds.has(id)) throw new LowcodeApiError(0, '数据库表来源字段归属不一致')
-      const name = formalText(field, ['enname', 'EnName', 'ENNAME'])
+      const name = formalIdentity(field, 'enname')
       const candidates = bySource.get(id) ?? []
-      candidates.push({name, primaryKey: binary(field['IsPKey'])}); bySource.set(id, candidates)
+      candidates.push({name, primaryKey: physicalPrimaryFlag(field)}); bySource.set(id, candidates)
     }
     for (const [id, identity] of sourceIds) {
       const key = DataSpaceDesignApi.resolveSourcePrimaryKey(bySource.get(id) ?? [])
-      for (const modelId of sources.get(identity)?.modelIds ?? []) keys.set(modelId, key)
+      const source = sources.get(identity)
+      if (!source) throw new LowcodeApiError(0, '数据库表来源登记缺失')
+      for (const modelId of source.modelIds) keys.set(modelId, {name:key, tableId:id, databaseId:source.databaseId})
     }
     return keys
   }

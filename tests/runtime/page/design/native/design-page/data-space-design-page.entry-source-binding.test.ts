@@ -43,7 +43,7 @@ describe('native data-space design entry', () => {
     const source = {type: 'databaseView' as const, id: 'NEXT', name: 'NewView', description: '视图来源', dbid: 'DB2', databaseName: 'new', providerId: ''}
     const field = {type: 'dataModel' as const, Name: 'rowid', description: 'ID', FieldType: 'varchar', IsPKey: 1, IsOutput: 1,
       AsName: '', ValueFun: '', Expression: '', allowAIAdd: 0, OrderType: '', Order: 0, Group: 0}
-    const f = fixture({overviewOnly: true, allowSourceEdit: true, formalProjection: true,
+    const f = fixture({overviewOnly: true, allowSourceEdit: true, formalProjection: {kind:'model'},
       sourceFields: [{...field, rowid: 'F1', dataModelId: 'M1'}], businessRows: {Orders: [{rowid: 'ORDER'}]},
       modelSources: {query: async () => ({rows: [source], total: 1}), prepare: async () => ({source,
         model: {Type: '数据库视图', MetaName: source.name, description: source.description, DbId: 'DB2', DbName: 'new',
@@ -253,7 +253,7 @@ describe('native data-space design entry', () => {
     const source = {type: 'databaseView' as const, id: 'RESOURCE', name: 'NextView', description: '替换来源', dbid: 'DB2', databaseName: 'new', providerId: ''}
     const field = {type: 'dataModel' as const, Name: 'rowid', description: 'ID', FieldType: 'varchar', IsPKey: 1, IsOutput: 1,
       AsName: '', ValueFun: '', Expression: '', allowAIAdd: 0, OrderType: '', Order: 0, Group: 0}
-    const f = fixture({overviewOnly: true, deferDefinition: true, formalProjection: true, allowSourceEdit: true, allowFieldEdit: true,
+    const f = fixture({overviewOnly: true, deferDefinition: true, formalProjection: {kind:'model'}, allowSourceEdit: true, allowFieldEdit: true,
       editableFieldProperties: ['FieldType'], sourceFields: [{...field, rowid: 'F1', dataModelId: 'M1'}], businessRows: {Orders: [{rowid: 42}]},
       modelSources: {query: async () => ({rows: [source], total: 1}), prepare: async () => ({source, model: {
         Type: '数据库视图', MetaName: source.name, description: source.description, DbId: source.dbid, DbName: source.databaseName,
@@ -304,7 +304,7 @@ describe('native data-space design entry', () => {
     const source = {type: 'databaseView' as const, id: 'RESOURCE', name: 'OrderSource', description: '当前来源', dbid: 'DB', databaseName: 'old-database', providerId: ''}
     const field = {type: 'dataModel' as const, Name: 'rowid', description: 'ID', FieldType: 'varchar', IsPKey: 1, IsOutput: 1,
       AsName: '', ValueFun: '', Expression: '', allowAIAdd: 0, OrderType: '', Order: 0, Group: 0}
-    const f = fixture({overviewOnly: true, deferDefinition: true, formalProjection: true, allowSourceEdit: true,
+    const f = fixture({overviewOnly: true, deferDefinition: true, formalProjection: {kind:'model'}, allowSourceEdit: true,
       editableFieldProperties: ['FieldType'], sourceFields: [{...field, rowid: 'F1', dataModelId: 'M1'}], businessRows: {Orders: [{rowid: 42}]},
       modelSources: {query: async () => ({rows: [source], total: 1}), prepare: async () => ({source, model: {
         Type: '数据库视图', MetaName: source.name, description: source.description, DbId: 'DB', DbName: source.databaseName,
@@ -360,7 +360,7 @@ describe('native data-space design entry', () => {
     const source = {type: 'databaseView' as const, id: 'RESOURCE', name: 'OrderSource', description: '当前来源', dbid: 'DB', databaseName: 'old-database', providerId: ''}
     const field = {type: 'dataModel' as const, Name: 'rowid', description: 'ID', FieldType: 'varchar', IsPKey: 1, IsOutput: 1,
       AsName: '', ValueFun: '', Expression: '', allowAIAdd: 0, OrderType: '', Order: 0, Group: 0}
-    const f = fixture({overviewOnly: true, deferDefinition: true, formalProjection: true, allowSourceEdit: true, allowFieldAdd: true, allowDelete: true,
+    const f = fixture({overviewOnly: true, deferDefinition: true, formalProjection: {kind:'model'}, allowSourceEdit: true, allowFieldAdd: true, allowDelete: true,
       sourceFields: [{...field, rowid: 'F1', dataModelId: 'M1'}], businessRows: {Orders: [{newKey: 73}]},
       modelSources: {query: async () => ({rows: [source], total: 1}), prepare: async () => ({source, model: {
         Type: '数据库视图', MetaName: source.name, description: source.description, DbId: 'DB', DbName: source.databaseName,
@@ -605,7 +605,8 @@ describe('native data-space design entry', () => {
     const field = {type: 'dataModel' as const, Name: 'id', description: 'ID', FieldType: 'varchar', IsPKey: 1, IsOutput: 1,
       AsName: '', ValueFun: '', Expression: '', allowAIAdd: 0, OrderType: '', Order: 0, Group: 0}
     const sourceFields = ['F1', 'F3', 'F4'].map((rowid, index) => ({rowid, dataSetId: 'A', dataModelId: index === 2 ? 'M2' : 'M1',
-      Name: `existing${index}`, type: 'dataModel', FieldType: 'varchar', ValueFun: ''}))
+      Name: index === 1 ? 'existing' : 'rowid', IsPKey: index === 1 ? 0 : 1, IsOutput: 1,
+      type: 'dataModel', FieldType: 'varchar', ValueFun: ''}))
     const f = fixture({allowModelAdd: true, allowFieldAdd: true, sourceFields, modelSources: {
       query: async () => ({rows: [source], total: 1}), prepare: async () => ({source, model: {
         Type: '字典', MetaName: source.name, description: source.description, DbId: 'DICT', DbName: '', JoinType: '', ForeignKeyFields: '', JoinFilter: '', PId: ''},

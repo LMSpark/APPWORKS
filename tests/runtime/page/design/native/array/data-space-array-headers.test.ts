@@ -1,11 +1,11 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
-import {dataSpacePageFixture} from '../data-space-page.fixture'
+import {dataSpacePageFixture, type ModelFixtureOptions} from '../data-space-page.fixture'
 import {RequestState} from '@spark-appworks/spark-data'
 
 const fixtures: ReturnType<typeof dataSpacePageFixture>[]=[]
 afterEach(()=>{vi.restoreAllMocks();fixtures.splice(0).forEach(f=>f.dispose())})
-async function setup(options:Parameters<typeof dataSpacePageFixture>[0]={}) {
-  const f=dataSpacePageFixture({allowArrayEdit:true,allowFieldEdit:true,allowFieldAdd:true,allowDelete:true,formalProjection:true,missing:true,
+async function setup(options:ModelFixtureOptions={}) {
+  const f=dataSpacePageFixture({allowArrayEdit:true,allowFieldEdit:true,allowFieldAdd:true,allowDelete:true,formalProjection: {kind:'model'},missing:true,
     editableFieldProperties:['description','Order','IsPKey','IsOutput'],sourceFields:[
       {rowid:'F1',dataModelId:'M1',type:'dataModel',Name:'code',description:'编号',FieldType:'string',IsOutput:1,IsPKey:1,Order:0,AsName:'',ValueFun:'',Expression:'',allowAIAdd:1,Group:0},
       {rowid:'F2',dataModelId:'M1',type:'dataModel',Name:'name',description:'名称',FieldType:'string',IsOutput:1,IsPKey:0,Order:1,AsName:'',ValueFun:'',Expression:'',allowAIAdd:1,Group:0},

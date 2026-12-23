@@ -348,7 +348,7 @@ export function modelSourceEditProjectSourceModel(host: ModelSourceEditHost, pre
   const raw = {...model, ...preview.operation === 'replace' ? Object.fromEntries(SOURCE_KEYS.map(property => [property, preview.prepared.model[property]])) : {},
     ...Object.fromEntries([...preview.modelChanges, ...preview.expressionChanges.filter(change => change.id === host.modelId)].map(change => [change.property, change.after]))}
   const candidate = DataSpaceDesignApi.projectModel(raw, finalFields,
-    sourceKey)
+    sourceKey ? {kind:'source',name:sourceKey} : {kind:'model'})
   DataSpaceDesignApi.resolveFields(candidate)
   return candidate
 }
@@ -357,5 +357,5 @@ export function modelSourceEditProjectSourceContract(host: ModelSourceEditHost, 
   const model = {...modelSourceEditCurrent(host)}, fields = host.fields.rows
     .filter(row => row['dataModelId'] === host.modelId && row['type'] === 'dataModel').map(row => ({...row}))
   return {previous: () => fields.length ? DataSpaceDesignApi.projectModel(model, fields, ['数据库表', '表', 'table'].includes(String(model['Type']))
-    ? DataSpaceDesignApi.resolveSourcePrimaryKey(fields.map(row => ({name: String(row['Name'] ?? ''), primaryKey: Number(row['IsPKey']) === 1}))) : '') : null, after: modelSourceEditProjectSourceModel(host, preview)}
+    ? {kind:'source',name:DataSpaceDesignApi.resolveSourcePrimaryKey(fields.map(row => ({name: String(row['Name'] ?? ''), primaryKey: Number(row['IsPKey']) === 1}))) } : {kind:'model'}) : null, after: modelSourceEditProjectSourceModel(host, preview)}
 }

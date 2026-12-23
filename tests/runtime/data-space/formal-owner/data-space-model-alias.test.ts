@@ -120,7 +120,7 @@ describe('formal model alias query ownership', () => {
   it('rejects a native computation named after a non-output formal field before binding', () => {
     const formal = {...model, fields: model.fields.map(field => field.name === 'title' ? {...field, output: false} : field)}
     const ds = DataSet.fromJson({scenarioId: 'SCENE', tables: {Orders: {modelBinding: {modelId: 'MODEL', modelName: 'Orders'},
-      columns: [{name: 'orderId', type: 'string'}, {name: 'caption', type: 'string', computeExpression: '1'}], views: {default: {}},
+      columns: [{name: 'orderId', type: 'string', isPrimaryKey: true}, {name: 'caption', type: 'string', computeExpression: '1'}], views: {default: {}},
     }}})
     class EmptyHttp extends HttpClientBase {protected override async executeRequest(): Promise<never> {throw new Error('unexpected request')}}
     try {
@@ -138,7 +138,7 @@ describe('formal model alias query ownership', () => {
       {rowid: 'DEPT', dataModelId: 'MODEL', Name: 'dept', AsName: 'department', FieldType: 'string', IsOutput: 1, Group: grouped ? 1 : 0},
       {rowid: 'TOTAL', dataModelId: 'MODEL', Name: 'amount', AsName: 'total', FieldType: 'number', IsOutput: 1, Group: 0,
         ValueFun: JSON.stringify({Type, Field: 'amount', ...(Type === 'GetGroupData' ? {ValType: 'SUM'} : {})})},
-    ], 'rowid')
+    ], {kind:'source',name:'rowid'})
     class AggregateHttp extends HttpClientBase {
       readonly requests: RequestConfig[] = []
       protected override async executeRequest(config: RequestConfig): Promise<HttpResponse<unknown>> {
@@ -197,7 +197,7 @@ describe('formal model alias query ownership', () => {
       {rowid: 'YEAR', dataModelId: 'MODEL', Name: 'year', FieldType: 'number', IsOutput: 0, Group: 1},
       {rowid: 'TOTAL', dataModelId: 'MODEL', Name: 'amount', AsName: 'total', FieldType: 'number', IsOutput: 1,
         ValueFun: JSON.stringify({Type: 'GetGroupData', GroupTableName: 'OrderSummary', GroupField: 'dept', Field: 'amount', ValType: 'SUM'})},
-    ], '')
+    ], {kind:'model'})
     class GroupHttp extends HttpClientBase {
       readonly requests: RequestConfig[] = []
       protected override async executeRequest(config: RequestConfig): Promise<HttpResponse<unknown>> {
@@ -274,7 +274,7 @@ describe('formal model alias query ownership', () => {
     }
     const http = new NoQueryHttp(), ds = DataSet.fromJson({scenarioId: 'SCENE', tables: {Orders: {
       tableName: 'Orders', modelBinding: {modelId: 'MODEL', modelName: 'Orders'},
-      columns: [{name: 'orderId', type: 'string'}, {name: 'caption', type: 'string'}], views: {default: {}},
+      columns: [{name: 'orderId', type: 'string', isPrimaryKey: true}, {name: 'caption', type: 'string'}], views: {default: {}},
     }}})
     try {
       const view = ds.getView('Orders', 'default')!
@@ -296,7 +296,7 @@ describe('formal model alias query ownership', () => {
       }
       const http = new NoQueryHttp(), ds = DataSet.fromJson({scenarioId: 'SCENE', tables: {Orders: {
         tableName: 'Orders', modelBinding: {modelId: 'MODEL', modelName: 'Orders'},
-        columns: [{name: 'orderId', type: 'string'}, {name: 'caption', type: 'string'}], views: {default: {}},
+        columns: [{name: 'orderId', type: 'string', isPrimaryKey: true}, {name: 'caption', type: 'string'}], views: {default: {}},
       }}})
       try {
         const view = ds.getView('Orders', 'default')!
@@ -316,7 +316,7 @@ describe('formal model alias query ownership', () => {
         Expression: 'MASK-RULE-ID', ValueFun: ''},
     ]
     const formal = DataSpaceDesignApi.projectModel({rowid: 'MODEL', Name: 'Orders', Type: '数据库表',
-      MetaName: 'PhysicalOrders', PrimaryKeyFields: 'rowid'}, fields, 'rowid')
+      MetaName: 'PhysicalOrders', PrimaryKeyFields: 'rowid'}, fields, {kind:'source',name:'rowid'})
     class RuleFieldHttp extends HttpClientBase {
       readonly requests: RequestConfig[] = []
       protected override async executeRequest(config: RequestConfig): Promise<HttpResponse<unknown>> {
@@ -378,7 +378,7 @@ describe('formal model alias query ownership', () => {
       {rowid: 'KEY', dataModelId: 'MODEL', Name: 'rowid', AsName: 'orderId', FieldType: 'string', IsOutput: 1},
       {rowid: 'TITLE', dataModelId: 'MODEL', Name: 'title', AsName: 'caption', FieldType: 'string', IsOutput: 1,
         Expression: 'MASK-RULE-ID', ValueFun},
-    ], 'rowid')
+    ], {kind:'source',name:'rowid'})
     expect(formal.fields[1]?.computed).toBe(true)
     const context = fixture(formal)
     expect(context.fieldAccess('A', 'caption')).toEqual({read: 'visible', write: 'denied',
@@ -491,7 +491,7 @@ describe('formal model alias query ownership', () => {
         status: 200, statusText: 'OK', headers: {}}
       }
     }
-    const formal: FormalModel = {...model, primaryKey: '', fields: model.fields.map(field => ({...field, primaryKey: false}))}
+    const formal: FormalModel = {...model, sourceType: '数据库视图', primaryKey: '', fields: model.fields.map(field => ({...field, primaryKey: false}))}
     const http = new KeylessHttp()
     const dataSet = DataSet.fromJson({scenarioId: 'SCENE', dataSetName: 'SCENE', tables: {Orders: {
       tableName: 'Orders', modelBinding: {modelId: 'MODEL', modelName: 'Orders'},
@@ -596,7 +596,7 @@ describe('formal model alias query ownership', () => {
     const http = new QueryHttp()
     const ds = DataSet.fromJson({scenarioId: 'SCENE', dataSetName: 'SCENE', tables: {Orders: {
       tableName: 'Orders', modelBinding: {modelId: 'MODEL', modelName: 'Orders'},
-      columns: [{name: 'orderId', type: 'string'}, {name: 'caption', type: 'string'},
+      columns: [{name: 'orderId', type: 'string', isPrimaryKey: true}, {name: 'caption', type: 'string'},
         {name: 'localTitle', type: 'string', computeExpression: 'caption + "!"'}],
       views: {default: {}},
     }}})
@@ -629,7 +629,7 @@ describe('formal model alias query ownership', () => {
   it('rejects a computed collision hidden by a formal field projection', () => {
     const ds = DataSet.fromJson({scenarioId: 'SCENE', dataSetName: 'SCENE', tables: {Orders: {
       tableName: 'Orders', modelBinding: {modelId: 'MODEL', modelName: 'Orders'},
-      columns: [{name: 'orderId', type: 'string'}, {name: 'caption', type: 'string'},
+      columns: [{name: 'orderId', type: 'string', isPrimaryKey: true}, {name: 'caption', type: 'string'},
         {name: 'caption', type: 'string', computeExpression: '1'}],
       views: {default: {fieldProjection: [{fieldId: 'TITLE', source: 'resource', resourceFieldId: 'TITLE',
         resourceField: 'caption', viewField: 'caption', type: 'string', label: 'Caption', output: true,
@@ -763,4 +763,78 @@ it('keeps the original array alias and scope on a new order detail view',async()
     token='changed'
     for(const current of [list,detail])expect(()=>current.queryColumns).toThrow(/SCOPE/)
   } finally {ds.destroy()}
+})
+describe('formal database key guard', () => {
+  it.each(['table', 'view'])('checks the %s binding and rejects stale columns before dispatch and acceptance', async entry => {
+    const ds = DataSet.fromJson({scenarioId: 'SCENE', tables: {Orders: {
+      tableName: 'Orders', resourceType: 'database-table', modelBinding: {modelId: 'MODEL', modelName: 'Orders'},
+      columns: [{name: 'orderId', type: 'string', isPrimaryKey: true}, {name: 'caption', type: 'string'}],
+      views: {default: {}, detail: {}},
+    }}})
+    try {
+      const table = ds.getTable('Orders')!, view = ds.getView('Orders', 'detail')!
+      class QueryHttp extends HttpClientBase {
+        calls = 0
+        protected override async executeRequest(): Promise<HttpResponse<unknown>> {
+          this.calls++
+          table.columns[1]!.isPrimaryKey = true
+          return {status: 200, statusText: 'OK', headers: {}, data: {Code: 200, Result: {
+            primaryKeyField: 'rowid', data: {Count: 1, Items: [{orderId: 'A', caption: 'stale'}]},
+          }}}
+        }
+      }
+      const http = new QueryHttp()
+      const runtime = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'SCOPE', headers: {}})})
+      const bind = (definition: FormalModel) => entry === 'table'
+        ? runtime.bindModelTable(table, definition) : runtime.bindModelView(view, definition)
+      for (const primaryKey of ['', '_pk', 'id', 'caption']) {
+        expect(() => bind({...model, primaryKey})).toThrow('SPARK_MODEL_PRIMARY_KEY')
+      }
+      bind(model)
+      const current = entry === 'table' ? view.createQueryView('derived') : view
+      table.columns[1]!.isPrimaryKey = true
+      await expect(current.loadFromServer()).rejects.toThrow('SPARK_MODEL_PRIMARY_KEY')
+      expect(http.calls).toBe(0)
+      table.columns[1]!.isPrimaryKey = false
+      await expect(current.loadFromServer()).rejects.toThrow('SPARK_MODEL_PRIMARY_KEY')
+      expect(http.calls).toBe(1)
+      expect(current.rows).toEqual([])
+    } finally { ds.destroy() }
+  })
+})
+
+it('checks a formal database key override and rejects column drift before a new write', async () => {
+  class QueryHttp extends HttpClientBase {
+    calls = 0
+    protected override async executeRequest(): Promise<HttpResponse<unknown>> {
+      this.calls++
+      return {status: 200, statusText: 'OK', headers: {}, data: {Code: 200, Result: {
+        primaryKeyField: 'rowid', allowAdd: false, data: {Count: 1, Items: [
+          {orderId: 'A', caption: 'before', lingma_sys_key: 'ROW', lingma_sys_params: {e: ['caption']}},
+        ]},
+      }}}
+    }
+  }
+  const ds = DataSet.fromJson({scenarioId: 'SCENE', tables: {Orders: {
+    tableName: 'Orders', resourceType: 'database-table', modelBinding: {modelId: 'MODEL', modelName: 'Orders'},
+    columns: [{name: 'orderId', type: 'string', isPrimaryKey: true}, {name: 'caption', type: 'string'}],
+    views: {default: {}},
+  }}})
+  try {
+    const http = new QueryHttp()
+    const runtime = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'SCOPE', headers: {}})})
+    const table = ds.getTable('Orders')!, view = ds.getView('Orders')!
+    runtime.bindModelTable(table, model)
+    view.primaryKey = 'caption'
+    await expect(runtime.executeQuery(view, {})).rejects.toThrow('SPARK_MODEL_PRIMARY_KEY')
+    expect(http.calls).toBe(0)
+    view.primaryKey = 'orderId'
+    const context = await runtime.executeQuery(view, {})
+    table.columns[0]!.isPrimaryKey = false
+    const identity = {scenarioId: 'SCENE', metaName: 'Orders'}
+    await expect(runtime.save({changes: [{identity, context, changes: {
+      changed: [{orderId: 'A', caption: 'after'}],
+    }}]})).rejects.toThrow('SPARK_MODEL_PRIMARY_KEY')
+    expect(http.calls).toBe(1)
+  } finally { ds.destroy() }
 })

@@ -90,8 +90,7 @@ export class LowcodeDataSpaceFieldOutput {
     }
     const rows = [...model.fields.filter(field => !directory.dirtyTracking.pendingDeleteIds.has(field.id)).map(field => ({...field.raw, ...changes.find(change => !change.creating && change.original['rowid'] === field.id)?.patch})), ...additions]
     if (new Set(rows.map(row => row['Name'])).size !== rows.length) throw new Error('字段名称已存在')
-    const sourceKey = DataSpaceDesignApi.resolveTableResource(model).resourceType === 'database-table' ? model.fields.find(field => field.primaryKey)?.name ?? '' : ''
-    const candidate = DataSpaceDesignApi.projectModel(model.raw, rows, sourceKey)
+    const candidate = DataSpaceDesignApi.projectModel(model.raw, rows, DataSpaceDesignApi.keyBinding(model))
     DataSpaceDesignApi.resolveFields(candidate)
     const tables = config?.toJSON()['tables']
     if (isRecord(tables)) for (const table of Object.values(tables)) {

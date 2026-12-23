@@ -59,6 +59,8 @@ export type FormalModelDescriptor = Readonly<{
   sourceName: string
   /** 追溯模型绑定的数据源标识。 */
   sourceId: string
+  /** 本次核实的物理表登记行键。与数据库 ID 分开，仅用于同源复查，不表示资源所有权或许可。 */
+  sourceTableId?: string
   /** 区分模型读取所采用的数据源类型。 */
   sourceType: string
   /** 定位记录所用的主键定义。 */
@@ -123,6 +125,65 @@ function sameFormalOutput(left: FormalModelField, right: FormalModelField): bool
         ? leftKey === rightKey
         : sameSemanticValue(left.raw[leftKey], right.raw[rightKey])
     })
+}
+
+/**
+ * 来源提供的原始字段名与模型自有主键分开。数据库表须显式传入来源字段，
+ * 动态读取的类型仍由运行时核实，不能用空串表示缺失。
+ */
+export type FormalKeyBinding<Source = unknown> =
+  | Readonly<{
+    /** 使用已核实的来源键，需要映射到唯一正式输出。 */
+    kind: 'source'
+    /** 来源原字段名，不是投影别名。 */
+    name: string
+  }>
+  | (Source extends '数据库表' | '表' | 'table' ? never : Readonly<{
+    /** 由非表模型的声明和字段决定，也允许无键只读。 */
+    kind: 'model'
+    /** 禁止同时传入另一份来源声明。 */
+    name?: never
+  }>)
+
+/** 主键解析只读取来源标签、模型名和字段，不依赖已算出的主键或运行权限。 */
+type FormalKeyModel<Source extends string> = Pick<FormalModelDescriptor, 'metaName' | 'fields'> & Readonly<{
+  /** 保留来源类型字面量，使已知数据库表必须传入来源字段。 */
+  sourceType: Source
+}>
+
+/**
+ * 把已核实的来源主键映射到正式输出。数据库表不能用声明替代来源证明。
+ * 同一物理键的重复投影须语义等价，保留原字段登记，非表允许没有行键的只读结果。
+ */
+export function resolveFormalPrimaryKey<const Source extends string>(
+  model: FormalKeyModel<Source>,
+  declaration: string,
+  binding: FormalKeyBinding<NoInfer<Source>>,
+): string {
+  const {fields, metaName} = model
+  const physical = FORMAL_RESOURCE_TYPES[model.sourceType] === 'database-table'
+  if (binding.kind === 'source' && (!binding.name.trim() || binding.name !== binding.name.trim())) {
+    throw new Error(`数据空间模型 ${metaName} 的来源主键无效`)
+  }
+  const sourcePrimaryKey = binding.kind === 'source' ? binding.name : undefined
+  // GetData 从逗号分隔的主键声明中排除企业隔离列。本地仅支持唯一业务键，不截取多业务键中的第一项。
+  const business = declaration.split(',').map(name => name.trim()).filter(name => name.length > 0 && name.toLowerCase() !== 'lingma_sys_ent')
+  if (declaration.trim() && business.length !== 1) throw new Error(`数据空间模型 ${metaName} 的正式主键声明不唯一或缺少业务键`)
+  const declared = business[0] ?? ''
+  const declaredMatches = fields.filter(field => field.name === declared || field.canonicalName === declared)
+  const candidates = sourcePrimaryKey ? fields.filter(field => field.name === sourcePrimaryKey)
+    : declared ? declaredMatches : fields.filter(field => field.primaryKey)
+  if (!physical && !sourcePrimaryKey && !declared && !candidates.length) return ''
+  const key = candidates[0]
+  if (!key?.canonicalName.trim() || (physical && !sourcePrimaryKey)
+    || (!sourcePrimaryKey && candidates.length !== 1)
+    || candidates.some(field => !sameFormalOutput(key, field) || !field.primaryKey || !field.output || field.computed
+      || field.name.toLowerCase() === 'lingma_sys_ent')
+    || fields.some(field => field.canonicalName === key.canonicalName && !candidates.includes(field))
+    || (sourcePrimaryKey && declared && (!declaredMatches.length || declaredMatches.some(field => field.name !== sourcePrimaryKey)))) {
+    throw new Error(`数据空间模型 ${metaName} 的正式主键无法映射到唯一有效输出字段`)
+  }
+  return key.canonicalName
 }
 
 function resolveFieldsByName(model: FormalModelDescriptor, outputOnly: boolean): readonly FormalModelField[] {

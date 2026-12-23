@@ -28,12 +28,12 @@ function setup(override: Record<string, unknown> = {}, fieldOverride: Record<str
     DbId: 'DB', ShortName: 'p', PrimaryKeyFields: 'rowid'}, [
     {rowid: 'RK', dataModelId: 'ROOT', Name: 'rowid', AsName: rootKeyAlias, FieldType: 'string', IsOutput: 1},
     {rowid: 'RN', dataModelId: 'ROOT', Name: 'Name', AsName: 'caption', FieldType: 'string', IsOutput: 1},
-  ], 'rowid')
+  ], {kind:'source',name:'rowid'})
   const child = DataSpaceDesignApi.projectModel({rowid: 'CHILD', Name: 'Details', Type: '数据库表', MetaName: 'PhysicalDetails',
     DbId: 'DB', ShortName: 'c', PId: 'Orders', JoinType: 'LEFT', JoinFilter: 'c.parentId=p.rowid', PrimaryKeyFields: 'rowid', ...override}, [
     {rowid: 'CK', dataModelId: 'CHILD', Name: 'rowid', AsName: keyAlias, FieldType: 'string', IsOutput: 1},
     {rowid: 'CN', dataModelId: 'CHILD', Name: 'title', AsName: 'detailName', FieldType: 'string', IsOutput: 1, ...fieldOverride},
-  ], 'rowid')
+  ], {kind:'source',name:'rowid'})
   const ds = DataSet.fromJson({scenarioId: 'SPACE', tables: {RootConfig: {tableName: 'RootConfig', resourceType: 'database-table',
     modelBinding: {modelId: 'ROOT', modelName: 'Orders'}, columns: [{name: rootKeyAlias, type: 'string', isPrimaryKey: true},
       {name: 'caption', type: 'string', label: 'Parent caption'}], views: {default: {}, sibling: {}}},
@@ -183,7 +183,7 @@ describe('public DataView explicit Join query', () => {
       MetaName: 'PhysicalProducts', ShortName: 'g', PId: 'Details', JoinType: 'INNER', JoinFilter: 'g.parentId=c.rowid', PrimaryKeyFields: 'rowid'}, [
       {rowid: 'GK', dataModelId: 'GRAND', Name: 'rowid', AsName: 'productId', FieldType: 'string', IsOutput: 1},
       {rowid: 'GN', dataModelId: 'GRAND', Name: 'title', AsName: 'productLabel', FieldType: 'string', IsOutput: 1},
-    ], 'rowid')
+    ], {kind:'source',name:'rowid'})
     const table = ds.addTableFromJson({tableName: 'ProductConfig', resourceType: 'database-table',
       modelBinding: {modelId: 'GRAND', modelName: 'Products'}, columns: [{name: 'productId', type: 'string', isPrimaryKey: true},
         {name: 'productLabel', type: 'string'}], views: {default: {}}})
@@ -684,7 +684,7 @@ it.each(['Navigation', 'HierarchyData'] as const)('inherits an effective grandch
   const formal = DataSpaceDesignApi.projectModel({rowid: 'GRAND', Name: 'Products', Type: '数据库表', DbId: 'DB',
     MetaName: 'PhysicalProducts', ShortName: 'g', PId: 'Details', JoinType: 'INNER', JoinFilter: 'g.parentId=c.rowid', PrimaryKeyFields: 'rowid'}, [
     {rowid: 'GK', dataModelId: 'GRAND', Name: 'rowid', AsName: 'productId', FieldType: 'string', IsOutput: 1},
-  ], 'rowid')
+  ], {kind:'source',name:'rowid'})
   const table = ds.addTableFromJson({tableName: 'ProductConfig', resourceType: 'database-table',
     modelBinding: {modelId: 'GRAND', modelName: 'Products'}, columns: [{name: 'productId', type: 'string', isPrimaryKey: true}],
     views: {default: {}}})
@@ -739,7 +739,7 @@ it('keeps mapped runtime values out of definition validation and ignores unrelat
     modelBinding: {modelId: 'UNRELATED', modelName: 'OtherApi'}, columns: [{name: 'id', type: 'string'}], views: {default: {}}})
   const unrelated = DataSpaceDesignApi.projectModel({rowid: 'UNRELATED', Name: 'OtherApi', Type: '接口', MetaName: 'GetOther', PrimaryKeyFields: 'id'}, [
     {rowid: 'UF', dataModelId: 'UNRELATED', Name: 'id', FieldType: 'string', IsOutput: 1},
-  ], 'id')
+  ], {kind:'source',name:'id'})
   runtime.bindModelView(table.getView('default')!, {...unrelated, sourceInputBindings: [{id: 'UNSET', name: 'unconfigured'}]})
   const before = JSON.stringify(ds.toJson())
   expect(() => runtime.validateQueryDefinitions(ds)).not.toThrow()

@@ -24,7 +24,7 @@ describe('independent nested readonly result semantics', () => {
 
 function node(metaName: string, children: readonly DataSpaceQueryNestedNode[] = []): DataSpaceQueryNestedNode {
   const model = DataSpaceDesignApi.projectModel({rowid: metaName, Name: metaName, MetaName: metaName, DbId: 'DB', Type: '表', PrimaryKeyFields: 'id'},
-    ['id', 'Name', 'secret', 'phone'].map(Name => ({rowid: metaName + Name, dataModelId: metaName, Name, FieldType: 'string', IsOutput: 1, IsPKey: Name === 'id' ? 1 : 0})), '')
+    ['id', 'Name', 'secret', 'phone'].map(Name => ({rowid: metaName + Name, dataModelId: metaName, Name, FieldType: 'string', IsOutput: 1, IsPKey: Name === 'id' ? 1 : 0})), {kind:'source',name:'id'})
   return {model, columns: ['id', 'Name', 'secret', 'phone'].map(name => ({name, type: 'string'})), children}
 }
 function nested(mode: 'navigation' | 'hierarchy' = 'navigation') {

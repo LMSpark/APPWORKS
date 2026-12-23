@@ -594,7 +594,7 @@ describe('layout rebuild entry', () => {
     expect(editor.text()).toContain('非空且不重复的字段列表');expect(f.fileWrites).toHaveLength(0);expect(writes(f)).toHaveLength(0)
   })
   it('selects native query output fields and preserves aliases after save and fresh paged queries', async () => {
-    const f = fixture({formalProjection:true,sourceFields:[
+    const f = fixture({formalProjection: {kind:'source',name:'rowid'},sourceFields:[
       {rowid:'F1',dataModelId:'M1',Name:'rowid',type:'dataModel',FieldType:'string',IsPKey:1,IsOutput:1},
       {rowid:'F2',dataModelId:'M1',Name:'Source_Name',AsName:'title',description:'订单标题',type:'dataModel',FieldType:'string',IsOutput:1},
       {rowid:'F3',dataModelId:'M1',Name:'unused',type:'dataModel',FieldType:'string',IsOutput:1},

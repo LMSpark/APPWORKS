@@ -67,7 +67,7 @@ export function registerWorkOrderCases(saveScope: (app:string, tenant:string) =>
         modelBinding:{modelId:'MODEL',modelName:'Tickets'},views:{registration:{commitMode:'staged'},lookup:{}},
       }}}})
     vi.spyOn(lowcodeApi.dataSpace.design,'readSpaceDefinition').mockResolvedValue({dataSpaceId:scenarioId,name:'Tickets'})
-    vi.spyOn(lowcodeApi.dataSpace.design,'readModelBatch').mockResolvedValue([DataSpaceDesignApi.projectModel(model,fields,'id')])
+    vi.spyOn(lowcodeApi.dataSpace.design,'readModelBatch').mockResolvedValue([DataSpaceDesignApi.projectModel(model,fields,{kind:'source',name:'id'})])
     const request = vi.spyOn(lowcodeHttp,'request').mockRejectedValue(Error('Unexpected ticket request'))
     const reply = (Result:unknown) => ({status:200,statusText:'OK',headers:{},data:{Code:200,Result}})
     const capture = vi.fn<(hash:string)=>void>()
@@ -346,7 +346,7 @@ export function registerWorkOrderCases(saveScope: (app:string, tenant:string) =>
         modelBinding:{modelId:'MODEL',modelName:'Tickets'},views:{default:{}},
       }}}})
     const space = vi.spyOn(lowcodeApi.dataSpace.design,'readSpaceDefinition').mockResolvedValue({dataSpaceId:scenarioId,name:'Tickets'})
-    const models = vi.spyOn(lowcodeApi.dataSpace.design,'readModelBatch').mockResolvedValue([DataSpaceDesignApi.projectModel(model,fields,'id')])
+    const models = vi.spyOn(lowcodeApi.dataSpace.design,'readModelBatch').mockResolvedValue([DataSpaceDesignApi.projectModel(model,fields,{kind:'source',name:'id'})])
     const request = vi.spyOn(lowcodeHttp,'request').mockRejectedValue(Error('unexpected business query'))
     const capture = vi.fn<(hash:string)=>void>()
     const design = await assembleLowcodeRuntimeDataSetPlan({projectId,scenarioId,text,assertCurrent:()=>undefined,modelBinding:{version:2,capture}})

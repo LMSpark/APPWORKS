@@ -1,12 +1,12 @@
 import {afterEach,describe,expect,it,vi} from 'vitest'
-import {createTestProjectToolFileExecutor, dataSpacePageFixture} from '../data-space-page.fixture'
+import {createTestProjectToolFileExecutor, dataSpacePageFixture, type ModelFixtureOptions} from '../data-space-page.fixture'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {LowcodeDataSpaceArrayConfiguration} from '@/platform-adapters/data-space/model-source/array/array-configuration'
 const fixtures:ReturnType<typeof dataSpacePageFixture>[]=[]
 afterEach(()=>fixtures.splice(0).forEach(f=>f.dispose()))
-async function setup(options:Parameters<typeof dataSpacePageFixture>[0]={}) {
-  const f=dataSpacePageFixture({missing:true,allowArrayEdit:true,allowModelRename:true,allowFieldEdit:true,allowRelationEdit:true,formalProjection:true,
+async function setup(options:ModelFixtureOptions={}) {
+  const f=dataSpacePageFixture({missing:true,allowArrayEdit:true,allowModelRename:true,allowFieldEdit:true,allowRelationEdit:true,formalProjection: {kind:'model'},
     editableFieldProperties:['Name','description','Order','IsPKey','IsOutput','ValueFun'],sourceFields:[
       {rowid:'F1',dataModelId:'M1',Name:'code',type:'dataModel',FieldType:'string',IsPKey:1,IsOutput:1,Order:0,AsName:'',ValueFun:'',Expression:''},
       {rowid:'F2',dataModelId:'M1',Name:'name',type:'dataModel',FieldType:'string',IsPKey:0,IsOutput:1,Order:1,AsName:'',ValueFun:'',Expression:''},
@@ -25,7 +25,7 @@ describe('array field references follow formal field identity',()=>{
     const model={rowid:'M1',Name:'Orders',MetaName:'ArraySource',Type:'数组',PrimaryKeyFields:'code'}
     const rows=[{rowid:'F1',dataModelId:'M1',Name:'code',IsPKey:1,IsOutput:1,type:'dataModel',FieldType:'string'},
       {rowid:'F2',dataModelId:'M1',Name:'payload',IsPKey:0,IsOutput:1,type:'dataModel',FieldType:'string'}]
-    const original=DataSpaceDesignApi.projectModel(model,rows,''),candidate=DataSpaceDesignApi.projectModel(model,rows.map(row=>({...row,Name:row.rowid==='F2'?'body':row.Name})),'')
+    const original=DataSpaceDesignApi.projectModel(model,rows,{kind:'model'}),candidate=DataSpaceDesignApi.projectModel(model,rows.map(row=>({...row,Name:row.rowid==='F2'?'body':row.Name})),{kind:'model'})
     const treeConfig={idField:'code',parentIdField:{field:'payload',path:['payload'],format:'text'},orderField:{field:'payload',path:['index'],format:'text'}}
     const config=new ScenarioViewConfig('A',JSON.stringify({scenarioId:'A',tables:{Orders:{
       modelBinding:{modelId:'M1',modelName:'Orders'},views:{default:{treeConfig}},
@@ -188,7 +188,7 @@ describe('array field references follow formal field identity',()=>{
     const model={rowid:'M1',Name:'Orders',MetaName:'ArraySource',Type:'数组',PrimaryKeyFields:'code'},rows=[
       {rowid:'F1',dataModelId:'M1',Name:'code',IsPKey:1,IsOutput:1,type:'dataModel',FieldType:'string'},
       {rowid:'F2',dataModelId:'M1',Name:'name',IsPKey:0,IsOutput:1,type:'dataModel',FieldType:'string'},
-    ],original=DataSpaceDesignApi.projectModel(model,rows,''),candidate=DataSpaceDesignApi.projectModel({...model,PrimaryKeyFields:'id'},rows.map(row=>({...row,Name:row.rowid==='F1'?'id':'label'})),'')
+    ],original=DataSpaceDesignApi.projectModel(model,rows,{kind:'model'}),candidate=DataSpaceDesignApi.projectModel({...model,PrimaryKeyFields:'id'},rows.map(row=>({...row,Name:row.rowid==='F1'?'id':'label'})),{kind:'model'})
     const projection={fieldId:'VIEW-ID',resourceFieldId:'F1',resourceField:'code',viewField:'code',source:'resource',type:'string',label:'code',primaryKey:true,output:true,distinct:false,
       sortOrder:0,sortDirection:null,group:0,value:'code',valueFunction:'',expression:''}
     const config=new ScenarioViewConfig('A',JSON.stringify({scenarioId:'A',...(imported?{schemaVersion:2}:{}),tables:{
@@ -227,7 +227,7 @@ describe('array field references follow formal field identity',()=>{
   })
   it('preserves a fixed output alias',()=>{
     const model={rowid:'M1',Name:'Orders',MetaName:'ArraySource',Type:'数组',PrimaryKeyFields:'code'},row={rowid:'F1',dataModelId:'M1',Name:'code',AsName:'publicId',type:'dataModel',FieldType:'string',IsOutput:1,IsPKey:1}
-    const original=DataSpaceDesignApi.projectModel(model,[row],''),candidate=DataSpaceDesignApi.projectModel({...model,PrimaryKeyFields:'id'},[{...row,Name:'id'}],'')
+    const original=DataSpaceDesignApi.projectModel(model,[row],{kind:'model'}),candidate=DataSpaceDesignApi.projectModel({...model,PrimaryKeyFields:'id'},[{...row,Name:'id'}],{kind:'model'})
     const config=new ScenarioViewConfig('A',JSON.stringify({scenarioId:'A',tables:{Local:{modelBinding:{modelId:'M1',modelName:'Orders'},views:{default:{valueField:'publicId'}}}}}))
     expect(LowcodeDataSpaceArrayConfiguration.rewrite(config,{original,candidate,changes:[],removals:[],references:[]}).toJSON()).toEqual(config.toJSON())
   })

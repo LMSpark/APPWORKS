@@ -23,7 +23,7 @@ function setup(extra: Parameters<typeof dataSpacePageFixture>[0] = {}) {
 describe('request panel model input fields', () => {
   it.each(['designer', 'model-preview', 'named-preview'].flatMap(mode => [false, true].map(upstream => ({mode, upstream}))))(
     'keeps non-output model columns out of $mode function candidates (upstream=$upstream)', async ({mode, upstream}) => {
-      const f = setup({overviewOnly: mode === 'designer', deferDefinition: true, formalProjection: true, sourceFields: [
+      const f = setup({overviewOnly: mode === 'designer', deferDefinition: true, formalProjection: {kind:'source',name:'rowid'}, sourceFields: [
         {rowid: 'OWN', dataModelId: 'M1', Name: 'rowid', type: 'dataModel', FieldType: 'string', IsOutput: 1, IsPKey: 1},
         {rowid: 'VISIBLE', dataModelId: 'M1', Name: 'caption', type: 'dataModel', FieldType: 'string', IsOutput: 1, IsPKey: 0},
         {rowid: 'INTERNAL', dataModelId: 'M1', Name: 'internal', AsName: 'internalAlias', type: 'dataModel', FieldType: 'string', IsOutput: 0, IsPKey: 0},

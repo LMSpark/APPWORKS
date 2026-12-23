@@ -21,7 +21,7 @@ export const pagedataText: Record<string, string> = Object.fromEntries(Object.en
 type FormalModel = Awaited<ReturnType<DataSpaceDesignApi['readModel']>>
 
 /** 与线上正式模型一致：授权表主键 id；两份字典无正式主键。 */
-const primaryKeys: Readonly<Record<string, string>> = {enterprise_app_auth: 'id', app_auth_status: '', app_request_type: ''}
+const dictionaries = new Set(['app_auth_status', 'app_request_type'])
 
 function filterFields(filter: PagedataFilter | undefined): string[] {
   if (!filter) return []
@@ -34,10 +34,11 @@ export function formalModels(scenarioId: string): FormalModel[] {
   if (!config) return []
   return Object.entries(config.tables).map(([name, table]) => {
     const computed = new Set((table.columns ?? []).map(column => column.name))
-    const pk = primaryKeys[name] ?? 'rowid', modelId = table.modelBinding.modelId
+    const dictionary = dictionaries.has(name)
+    const pk = dictionary ? '' : name === 'enterprise_app_auth' ? 'id' : 'rowid', modelId = table.modelBinding.modelId
     const names = new Set([...(pk ? [pk] : []),
       ...Object.values(table.views).flatMap(view => [...view.queryConfig.fields, ...filterFields(view.scopeFilter)])])
-    return {id: modelId, name, metaName: table.modelBinding.modelName, sourceType: 'table', sourceId: 'DB', sourceName: name, primaryKey: pk,
+    return {id: modelId, name, metaName: table.modelBinding.modelName, sourceType: dictionary ? '字典' : 'table', sourceId: 'DB', sourceName: name, primaryKey: pk,
       businessMain: false, raw: {}, fields: [...names].filter(field => !computed.has(field)).map((field, order) => ({id: `${modelId}-${field}`, modelId,
         name: field, canonicalName: field, primaryKey: field === pk, description: field, type: field === 'ordIdx' ? 'number' : 'string',
         output: true, computed: false, order, orderType: '', raw: {}}))}

@@ -2,7 +2,7 @@
 import type { HttpResponse, RequestConfig } from '@spark-appworks/spark-utils'
 import { HttpClientBase } from '@spark-appworks/spark-utils'
 import { DataViewFilter, DataViewFilterCodec, DataViewFilterLocal, SparkData } from '@spark-appworks/spark-data'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 import { LowcodeApi } from '../../../lowcode-api.js'
 import { DataSpaceDesignApi } from './data-space-design-api.js'
@@ -571,6 +571,52 @@ describe('DataSpaceDesignApi selected formal model reader', () => {
     expect(http.requests).toHaveLength(2)
   })
 
+  it.each([
+    {table: 'View_TblList', column: 'dbid', access: 'h'},
+    {table: 'View_TblList', column: 'tblname', access: 'm'},
+    {table: 'View_TblList', column: 'rowid', access: 'm'},
+    {table: 'Base_TblField', column: 'tblid', access: 'm'},
+    {table: 'Base_TblField', column: 'enname', access: 'h'},
+    {table: 'Base_TblField', column: 'IsPKey', access: 'm'},
+  ])('refuses unreadable physical evidence in $table column $column before binding a registered table', async ({table,column,access}) => {
+    const http = new DataSpaceFormalFixtureHttpClient()
+    const permission = {lingma_sys_params: {[access]: [column]}}
+    http.results.push(formalResult([formalModel()]),formalResult(formalFields()),
+      formalResult([{rowid:'S',dbid:'DB-1',tblname:'OrderRows',...(table === 'View_TblList' ? permission : {})}]),
+      formalResult([{rowid:'K',tblid:'S',enname:'rowid',IsPKey:1,...(table === 'Base_TblField' ? permission : {})}]))
+    await expect(formalApi(http).dataSpace.design.readTableModel({...formalSpaceInput,sourceName:'OrderRows'}))
+      .rejects.toThrow(/不可读|脱敏/)
+    expect(http.requests).toHaveLength(table === 'View_TblList' ? 3 : 4)
+  })
+
+  it('keeps the verified table registration separate from DB, alias and unrelated hidden labels', async () => {
+    const http = new DataSpaceFormalFixtureHttpClient()
+    const label = {description:'private',lingma_sys_params:{h:['description']}}
+    http.results.push(formalResult([formalModel()]),formalResult(formalFields()),
+      formalResult([{ROWID:'S',DbId:'DB-1',TblName:'OrderRows',...label}]),
+      formalResult([{rowid:'K',TblId:'S',EnName:'rowid',IsPKey:'1',...label}]))
+    expect(await formalApi(http).dataSpace.design.readModel(formalInput)).toMatchObject({
+      sourceId:'DB-1',sourceTableId:'S',sourceName:'OrderRows',metaName:'Orders',primaryKey:'orderId',
+    })
+  })
+
+  it.each([
+    {rowid:undefined,id:'SOURCE-1'}, {rowid:['SOURCE-1']}, {ROWID:'S2'}, {DbId:'DB-OTHER'}, {tblname:['OrderRows']},
+  ])('rejects ambiguous or coerced physical identity %j', async change => {
+    const http = new DataSpaceFormalFixtureHttpClient()
+    http.results.push(formalResult([formalModel()]),formalResult(formalFields()),
+      formalResult([{rowid:'SOURCE-1',dbid:'DB-1',tblname:'OrderRows',...change}]),sourceResults()[1])
+    await expect(formalApi(http).dataSpace.design.readModel(formalInput)).rejects.toThrow()
+    expect(http.requests).toHaveLength(3)
+  })
+
+  it.each([{IsPKey:[1]}, {IsPKey:1,TblId:'OTHER'}, {IsPKey:1,EnName:'other'}])('rejects invalid source field evidence %j', async change => {
+    const http = new DataSpaceFormalFixtureHttpClient()
+    http.results.push(formalResult([formalModel()]),formalResult(formalFields()),sourceResults()[0],
+      formalResult([{rowid:'K',tblid:'SOURCE-1',enname:'rowid',...change}]))
+    await expect(formalApi(http).dataSpace.design.readModel(formalInput)).rejects.toThrow()
+  })
+
   it('resolves only a single registered table in the original space and preserves its query alias', async () => {
     const http = new DataSpaceFormalFixtureHttpClient()
     const request = {...formalSpaceInput,sourceName:'OrderRows'}
@@ -888,6 +934,16 @@ describe('DataSpaceDesignApi batched source keys', () => {
       input: {...formalSpaceInput, metaNames: models.map(model => model.Name)}}
   }
 
+  it.each(['table','key','unknown-flag','hidden-secondary','alias'])('rejects the whole source set on %s evidence', async mode => {
+    const {http,input,fields,sources,models} = fixture()
+    if (mode === 'table') Object.assign(sources[1]!,{lingma_sys_params:{m:['dbid']}})
+    if (mode === 'key') Object.assign(fields[2]!,{lingma_sys_params:{h:['enname']}})
+    if (mode === 'alias') Object.assign(models[1]!,{dbid:'OTHER'})
+    if (mode === 'unknown-flag') fields.push({rowid:'EXTRA',tblid:'S-1',enname:'another'})
+    if (mode === 'hidden-secondary') fields.push({rowid:'EXTRA',tblid:'S-1',enname:'another',IsPKey:0,lingma_sys_params:{h:['IsPKey']}})
+    await expect(formalApi(http).dataSpace.design.readModelBatch(input)).rejects.toThrow()
+  })
+
   it('reads eleven distinct source keys in two scoped queries, preserving every model column identity', async () => {
     const {http, input} = fixture(11)
     const models = await formalApi(http).dataSpace.design.readModelBatch(input)
@@ -921,6 +977,24 @@ describe('DataSpaceDesignApi batched source keys', () => {
     expect(result.map(model => ({id: model.id, key: model.primaryKey, field: model.fields[0]?.id})))
       .toEqual([{id: 'M-0', key: 'id0', field: 'D-0'}, {id: 'M-1', key: 'id1', field: 'D-1'}])
     expect(http.requests).toHaveLength(4)
+  })
+
+  it('keeps the verified business key and alias for tenant composite declarations in different databases', async () => {
+    const {http,input,models} = fixture()
+    models[0]!.PrimaryKeyFields = 'lingma_sys_ent, key0'
+    models[1]!.PrimaryKeyFields = 'key1,LINGMA_SYS_ENT'
+    const result = await formalApi(http).dataSpace.design.readModelBatch(input)
+    expect(result).toMatchObject([
+      {primaryKey:'id0',sourceTableId:'S-0',sourceId:'DB-0',raw:{PrimaryKeyFields:'lingma_sys_ent, key0'}},
+      {primaryKey:'id1',sourceTableId:'S-1',sourceId:'DB-1',raw:{PrimaryKeyFields:'key1,LINGMA_SYS_ENT'}},
+    ])
+    expect(http.requests).toHaveLength(4)
+  })
+
+  it.each([['rowid'],['lingma_sys_ent','rowid']].map(value=>({value})))('rejects a structured primary-key declaration $value', async ({value}) => {
+    const http = new DataSpaceFormalFixtureHttpClient()
+    http.results.push(formalResult([{...formalModel(),PrimaryKeyFields:value}]),formalResult(formalFields()),...sourceResults())
+    await expect(formalApi(http).dataSpace.design.readTableModel({...formalSpaceInput,sourceName:'OrderRows'})).rejects.toThrow(/主键/)
   })
 
   it('keeps identical table names in different databases attached to their own source key', async () => {
@@ -1050,6 +1124,14 @@ describe('DataSpaceDesignApi formal model list', () => {
     expect(http.requests).toHaveLength(1)
   })
 
+  it('stops discovery before looking up a hidden model name', async () => {
+    const http = new DataSpaceFormalFixtureHttpClient()
+    http.results.push(formalResult([{...formalModel(),lingma_sys_params:{h:['Name']}}]),
+      formalResult([formalModel()]),formalResult(formalFields()),...sourceResults())
+    await expect(formalApi(http).dataSpace.design.readModels(formalInput)).rejects.toThrow(/不可读|脱敏/)
+    expect(http.requests).toHaveLength(1)
+  })
+
   it('rejects identity replacement between discovery and formal readback', async () => {
     const http = new DataSpaceFormalFixtureHttpClient()
     http.results.push(formalResult([formalModel()]), formalResult([{ ...formalModel(), rowid: 'REPLACED' }]),
@@ -1092,7 +1174,7 @@ describe('DataTable formal field AI generation metadata', () => {
     const rawField = include ? {...field, allowAIAdd: value} : field
     return DataSpaceDesignApi.projectModel(modelRow, [
       {...fieldBase, rowid: 'FIELD-PK', Name: 'rowid', IsPKey: 1}, rawField,
-    ], 'rowid').fields.find(item => item.canonicalName === 'titleAlias')
+    ], {kind:'source',name:'rowid'}).fields.find(item => item.canonicalName === 'titleAlias')
   }
 
   it.each([
@@ -1106,7 +1188,7 @@ describe('DataTable formal field AI generation metadata', () => {
     const model = DataSpaceDesignApi.projectModel({...modelRow, PrimaryKeyFields: 'ID'}, [
       {...fieldBase, rowid: 'FIELD-PK', Name: 'ID', IsPKey: 1},
       {...fieldBase, rowid: 'FIELD-ROW', Name: 'ROWID'},
-    ], 'ID')
+    ], {kind:'source',name:'ID'})
     expect(model.fields.find(item => item.name === 'ROWID')).toMatchObject({canonicalName: 'rowid'})
   })
 
@@ -1114,4 +1196,13 @@ describe('DataTable formal field AI generation metadata', () => {
     'rejects invalid formal DB allowAIAdd=%j instead of coercing it to an access flag', value => {
       expect(() => projectField(value)).toThrow(/allowAIAdd/)
     })
+})
+
+it('requires a named source key for both database type spellings at compile time', () => {
+  type Args = Parameters<typeof DataSpaceDesignApi.projectModel<{Type: '数据库表'}>>
+  type LowercaseArgs = Parameters<typeof DataSpaceDesignApi.projectModel<{type: 'table'}>>
+  expectTypeOf<Args['length']>().toEqualTypeOf<3>()
+  expectTypeOf<Args[2]>().toEqualTypeOf<Readonly<{kind: 'source'; name: string}>>()
+  expectTypeOf<LowercaseArgs[2]>().toEqualTypeOf<Args[2]>()
+  expectTypeOf<{kind: 'model'}>().toExtend<Parameters<typeof DataSpaceDesignApi.projectModel<{Type: 'JSON'}>>[2]>()
 })

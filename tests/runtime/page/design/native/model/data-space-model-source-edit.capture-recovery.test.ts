@@ -33,7 +33,7 @@ describe('complete source model columns', () => {
     const next = {...prepared, source: selected, model: {...prepared.model, MetaName: selected.name, DbId: selected.dbid, DbName: selected.databaseName},
       fields: [field, {...field, Name: 'newField', IsPKey: 0, IsOutput: 0}]}
     const reader = {query: vi.fn(async () => ({rows: [bound], total: 1})), prepare: vi.fn(async () => structuredClone(next))}
-    const f = dataSpacePageFixture({formalProjection: true, overviewOnly: true, deferDefinition: true, allowSourceEdit: true,
+    const f = dataSpacePageFixture({formalProjection: {kind:'source',name:'rowid'}, overviewOnly: true, deferDefinition: true, allowSourceEdit: true,
       allowFieldAdd: true, modelSources: reader, sourceFields: [{...field, rowid: 'F1', dataModelId: 'M1'},
         ...conflict === 'formal' ? [{...field, rowid: 'CALC', dataModelId: 'M1', Name: 'computed', AsName: 'newField', FieldType: '计算字段', IsPKey: 0, IsOutput: 0}] : []]})
     fixtures.push(f)
@@ -96,7 +96,7 @@ describe('source edit capture recovery A3.3', () => {
   })
 
   it('keeps an invalid partial receipt unresolved and blocks accepting the current result', async () => {
-    const {owner, f, writes} = await setup({allowFieldAdd: true, omitFieldReceipt: true, omitFieldWrite: true, formalProjection: true})
+    const {owner, f, writes} = await setup({allowFieldAdd: true, omitFieldReceipt: true, omitFieldWrite: true, formalProjection: {kind:'source',name:'rowid'}})
     await owner.includeField({sourceName: 'extra', included: true})
     await expect(owner.save()).rejects.toThrow()
     expect(owner.getState().status).toBe('unknown')
@@ -163,7 +163,7 @@ describe('source edit capture recovery A3.3', () => {
 
 describe('explicit replacement field contracts', () => {
   async function replacement(moveKey = false) {
-    const result = await setup({formalProjection: true, overviewOnly: true, deferDefinition: true, allowFieldEdit: true,
+    const result = await setup({formalProjection: {kind:'model'}, overviewOnly: true, deferDefinition: true, allowFieldEdit: true,
       editableFieldProperties: ['FieldType', 'IsPKey', 'IsOutput'],
       businessRows: {Orders: [{rowid: 11, parentId: 22}]}})
     const {f, session, owner, reader} = result
@@ -259,7 +259,7 @@ describe('explicit replacement field contracts', () => {
   })
 
   it.each(['none', 'tree', 'view', 'permission'] as const)('explicitly introduces a replacement key and checks removed-key references (%s)', async dependency => {
-    const {f, session, owner, reader, writes} = await setup({formalProjection: true, overviewOnly: true, deferDefinition: true,
+    const {f, session, owner, reader, writes} = await setup({formalProjection: {kind:'model'}, overviewOnly: true, deferDefinition: true,
       allowFieldAdd: true, allowDelete: true, denyDeleteIds: dependency === 'permission' ? ['F1'] : [],
       sourceFields: [{...field, rowid: 'F1', dataModelId: 'M1'}], businessRows: {Orders: [{nextId: 31}]}})
     owner.discard(); f.setModelValues({PrimaryKeyFields: 'rowid', ...dependency === 'tree' ? {parentField: 'rowid'} : {}})

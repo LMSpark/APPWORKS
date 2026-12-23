@@ -115,7 +115,7 @@ export class LowcodeDataSpacePrimaryKey {
     this.before = rows.filter(row => !fields.dirtyTracking.isPendingCreate(String(row['rowid']))).map(row => ({id: String(row['rowid']), values: this.values(fields, row, LowcodeDataSpacePrimaryKey.fieldFields)}))
     this.candidate = DataSpaceDesignApi.projectModel({...model, PrimaryKeyFields: name}, rows.map(row => ({...row,
       ...workspace ? fields.getEditingPatch(String(row['rowid'])) : {},
-      ...this.changes.find(change => change.id === row['rowid'])?.patch})), '')
+      ...this.changes.find(change => change.id === row['rowid'])?.patch})), {kind:'model'})
     if (this.candidate.primaryKey === '_pk') throw new Error('主键输出不能使用原生保留字段_pk')
     this.assertCurrent()
   }

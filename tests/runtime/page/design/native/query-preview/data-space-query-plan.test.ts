@@ -12,7 +12,7 @@ import DataSpaceViewEditor from '@/views/features/data-platform/data-set-managem
 import {dataSpacePageFixture} from '../data-space-page.fixture'
 
 async function fixture(initial: Record<string, unknown> = {outputType: 'Navigation', pagination: 'none'}, formalSql = false, thirdModel = false) {
-  const f = dataSpacePageFixture(formalSql ? {formalProjection: true, formalAllModels: true, formalPrimaryKey: 'rowid', sourceFields: ['M1', 'M2'].flatMap(dataModelId => ['rowid', 'parentId'].map(Name => ({rowid: dataModelId + Name, dataModelId, Name, type: 'dataModel', FieldType: 'string', IsOutput: 1, IsPKey: Name === 'rowid' ? 1 : 0})))} : {})
+  const f = dataSpacePageFixture(formalSql ? {formalProjection: {kind:'source',name:'rowid'}, formalAllModels: true, sourceFields: ['M1', 'M2'].flatMap(dataModelId => ['rowid', 'parentId'].map(Name => ({rowid: dataModelId + Name, dataModelId, Name, type: 'dataModel', FieldType: 'string', IsOutput: 1, IsPKey: Name === 'rowid' ? 1 : 0})))} : {})
   if (formalSql) {
     f.setModelValues({Type: '数据库表', DbId: 'DB', PrimaryKeyFields: 'rowid', ShortName: 'o'}, 'A', 'M1')
     f.setModelValues({Type: '数据库表', DbId: 'DB', PrimaryKeyFields: 'rowid', ShortName: 'c', PId: 'Orders', JoinType: 'LEFT', JoinFilter: 'c.parentId=o.rowid'}, 'A', 'M2')

@@ -47,7 +47,7 @@ describe('parent-result preview input ownership', () => {
 
 
 async function formalPreview(outputType: 'Navigation' | 'HierarchyData' = 'Navigation', responsePrefix = '') {
-  const columns = [{name: 'id', type: 'string'}, {name: 'name', type: 'string'}]
+  const columns = [{name: 'id', type: 'string', isPrimaryKey: true}, {name: 'name', type: 'string'}]
   const ds = DataSet.fromJson({scenarioId: 'SPACE', tables: Object.fromEntries(['Root', 'Child', 'Grand'].map((tableName, index) => [tableName, {
     tableName, modelBinding: {modelId: tableName, modelName: `${tableName  }Model`}, columns,
     views: {default: {autoCurrentFirst: true, queryConfig: index === 0 ? {pagination: 'none', autoQuery: false, outputType,
@@ -74,7 +74,7 @@ async function formalPreview(outputType: 'Navigation' | 'HierarchyData' = 'Navig
       DbId: 'DB', ShortName: name, PrimaryKeyFields: 'rowid', ...(index ? {PId: `${index === 1 ? 'Root' : 'Child'  }Model`, JoinType: 'LEFT', JoinFilter: 'explicit'} : {})}, [
       {rowid: `${name  }Id`, dataModelId: name, Name: 'rowid', AsName: 'id', FieldType: 'string', IsOutput: 1},
       {rowid: `${name  }Name`, dataModelId: name, Name: 'Name', AsName: 'name', FieldType: 'string', IsOutput: 1},
-    ], 'rowid')
+    ], {kind:'source',name:'rowid'})
     runtime.bindModelView(ds.getView(name)!, formal)
   }
   const preview = new LowcodeDataSpaceQueryPreview(ds, 'GrandModel', 'default', {assertCurrent() {if (scope !== 'SCOPE') throw new Error('application changed')},

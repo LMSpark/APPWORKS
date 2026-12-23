@@ -108,7 +108,7 @@ describe('formal primary key configuration', () => {
     expect(writes()).toEqual([])
   })
   it('saves the declaration and all field flags in one original DataSet batch', async () => {
-    const {f, owner, models, fields, writes} = await setup({formalProjection: true, businessRows: {Orders: [{rowid: 'R1', businessCode: 'B1', parentId: ''}]}})
+    const {f, owner, models, fields, writes} = await setup({formalProjection: {kind:'model'}, businessRows: {Orders: [{rowid: 'R1', businessCode: 'B1', parentId: ''}]}})
     owner.stage('PrimaryKeyFields', 'code')
     expect(models.rows[0]?.['PrimaryKeyFields']).toBe('rowid')
     await owner.save()
@@ -127,7 +127,7 @@ describe('formal primary key configuration', () => {
     expect(view.getSelectedValues()).toEqual(['B1'])
   })
   it('can explicitly clear the declaration and reopen as a keyless read-only table', async () => {
-    const {f, owner, fields, writes} = await setup({formalProjection: true})
+    const {f, owner, fields, writes} = await setup({formalProjection: {kind:'model'}})
     owner.stage('PrimaryKeyFields', ''); await owner.save()
     expect(fields.rows.every(row => Number(row['IsPKey']) === 0)).toBe(true)
     const reopened = await f.open('A')
@@ -214,7 +214,7 @@ describe('formal primary key configuration', () => {
   it('preserves a desensitization rule ID when selecting and reopening a non-derived primary key', async () => {
     const source = sourceFields()
     source[1]!.Expression = 'MASK-RULE-1'
-    const {f, owner, fields, writes} = await setup({sourceFields: source, formalProjection: true})
+    const {f, owner, fields, writes} = await setup({sourceFields: source, formalProjection: {kind:'model'}})
     owner.stage('PrimaryKeyFields', 'code')
     await owner.save()
     expect(fields.rows.find(row => row['rowid'] === 'F2')).toMatchObject({Expression: 'MASK-RULE-1', ValueFun: '', IsPKey: 1, IsOutput: 1})
@@ -268,7 +268,7 @@ describe('formal primary key configuration', () => {
     expect(f.fileWrites).toHaveLength(0); expect(writes()).toHaveLength(0)
   })
   it('repairs an invalid stored declaration without requiring the old definition to assemble', async () => {
-    const {f, owner, writes} = await setup({formalProjection: true})
+    const {f, owner, writes} = await setup({formalProjection: {kind:'model'}})
     f.setModelValues({PrimaryKeyFields: 'missing'}); await owner.reload(false)
     const reopened = await f.open('A'), next = reopened.getModelEdit('M1')
     expect(() => reopened.definitionDataSet).toThrow('正式主键')

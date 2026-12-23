@@ -349,3 +349,21 @@ describe('DataView.primaryKey 边缘用例', () => {
     } finally {ds.destroy()}
   })
 })
+
+describe('DataTable 正式数据库主键', () => {
+  it('只接受唯一的正式业务列，拒绝视图合成值、默认回退、隔离列和计算列', () => {
+    const table = new DataTable('Orders', [{name: 'orderId', type: 'string', isPrimaryKey: true}])
+    try {
+      expect(() => table.assertFormalPrimaryKey('orderId')).not.toThrow()
+      for (const name of ['', ' orderId', '_pk', 'id', 'lingma_sys_ent']) {
+        expect(() => table.assertFormalPrimaryKey(name)).toThrow('SPARK_MODEL_PRIMARY_KEY')
+      }
+      for (const change of [{isPrimaryKey: false}, {isComputed: true}, {computeExpression: 'id + 1'}]) {
+        table.columns = [{name: 'orderId', type: 'string', isPrimaryKey: true, ...change}]
+        expect(() => table.assertFormalPrimaryKey('orderId')).toThrow('SPARK_MODEL_PRIMARY_KEY')
+      }
+      table.columns = [{name: 'orderId', type: 'string', isPrimaryKey: true}, {name: 'orderId', type: 'string'}]
+      expect(() => table.assertFormalPrimaryKey('orderId')).toThrow('SPARK_MODEL_PRIMARY_KEY')
+    } finally { table.destroy() }
+  })
+})

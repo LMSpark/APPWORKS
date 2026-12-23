@@ -29,7 +29,7 @@ async function fixture(existing?:Service, recovery=false){
   readSpaceDefinition:async()=>({dataSpaceId:EXCEL,name:'Excel'}),
   readTableModel:async()=>{
     const record=buildFormalModels({CodeLog:['rowid','CodeDesignId','BusRowid','Creator','UesCode']})[0]!
-    return {...record,sourceName:'Base_CodeAndBusInfo',fields:record.fields.map(field=>field.primaryKey?{...field,name:'row_id'}:field)}
+    return {...record,sourceTableId:'CODES',sourceName:'Base_CodeAndBusInfo',fields:record.fields.map(field=>field.primaryKey?{...field,name:'row_id'}:field)}
   },
  }
  const bindings=createExcelCatalogBindings({config,http,readScope:()=>scope,assertCurrent:()=>undefined,

@@ -84,7 +84,7 @@ export async function validateDesignSourceRemovals(gate: DesignSessionCommandGat
     const originalFields = fields.rows.filter(row => row['dataModelId'] === modelId && row['type'] === 'dataModel')
     const previous = contract?.previous()
     const formal = contract ? previous ? DataSpaceDesignApi.projectModel(model, originalFields,
-      ['数据库表', '表', 'table'].includes(previous.sourceType) ? previous.fields.find(field => field.primaryKey)?.name ?? '' : '') : null
+      DataSpaceDesignApi.keyBinding(previous)) : null
       : await gate.readModel({scenarioId: gate.targetId, modelId, modelName: model['Name']})
     if (contract) {
       const signature = (value: SourceContractChange['after']) => JSON.stringify([value.id, value.metaName, value.sourceName, value.sourceId, value.sourceType,

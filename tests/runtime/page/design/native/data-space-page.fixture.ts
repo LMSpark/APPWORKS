@@ -1,5 +1,5 @@
 import {withDefinitionResources} from '../../../data-space/view-design/definition-resource.fixture'
-import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
+import { DataSpaceRuntimeApi, type FormalKeyBinding } from '@spark-appworks/spark-data'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import {ProjectWorkspace, ScenarioViewConfig, type ScenarioSubmissionJournal, type ProjectBlueprintTreeData, type ProjectWorkspaceOptions} from '@spark-appworks/spark-project-model'
 import {HttpClientBase, isRecord, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
@@ -60,18 +60,29 @@ const models = [{...baseDataSet, id: '8D1AB14DD8277F3E7017CD38F77B09FDp000',
   formal('Base_DataModel_Field', ['rowid', 'dataSetId', 'dataModelId', 'Name', 'type', 'FieldType', 'ValueFun', 'description', 'IsPKey', 'IsOutput', 'AsName', 'Expression', 'allowAIAdd', 'OrderType', 'Order', 'Group']),
   formal('Base_DataModel_Relation', ['rowid', 'dataSetId', 'parentModId', 'childModId', 'parentTable', 'childTable', 'filter', 'depType', 'cascadeDel', 'updatetime', 'updateuser'])]
 
-export function dataSpacePageFixture(options: {missing?: boolean; readOnly?: boolean; hidden?: boolean; broken?: boolean; hiddenFieldOwner?: boolean; unmatchedFieldOwner?: boolean; sourceInput?: boolean;
+// 正式投影由来源或模型解析。仅构造局部测试数据时可以显式指定夹具行键，两者不能混用。
+type FixtureKeyOptions =
+  | {formalProjection: FormalKeyBinding; fixturePrimaryKey?: never}
+  | {formalProjection?: never; fixturePrimaryKey?: string}
+
+type DataSpaceFixtureOptions = FixtureKeyOptions & {missing?: boolean; readOnly?: boolean; hidden?: boolean; broken?: boolean; hiddenFieldOwner?: boolean; unmatchedFieldOwner?: boolean; sourceInput?: boolean;
   deferDefinition?: boolean; assemblyGate?: Promise<void>; sharedWorkspace?: boolean; formalSourceInputs?: boolean;
   submissionJournal?: ScenarioSubmissionJournal;
-  readLegacyLayout?: (id: string) => Promise<string | null>; formalProjection?: boolean; formalAllModels?: boolean; sourceFieldPermissions?: {h?: string[]; m?: string[]}; overviewOnly?: boolean;
+  readLegacyLayout?: (id: string) => Promise<string | null>; formalAllModels?: boolean; sourceFieldPermissions?: {h?: string[]; m?: string[]}; overviewOnly?: boolean;
   projectToolFileExecutor?: Parameters<DataView['bindQueryExecutor']>[0]; blueprint?: ProjectWorkspaceOptions['blueprint'];
   blueprintTreeProjection?: () => ProjectBlueprintTreeData | Promise<ProjectBlueprintTreeData>
   modelSources?: NonNullable<ConstructorParameters<typeof LowcodeDataSpaceViewDesign>[0]['modelSources']>; allowModelAdd?: boolean; allowFieldAdd?: boolean; omitFieldReceipt?: boolean; omitFieldWrite?: boolean;
   allowSourceEdit?: boolean; allowModelRename?: boolean; allowFieldEdit?: boolean; allowRelationEdit?: boolean; omitRelationWrite?: boolean; omitRelationReceipt?: boolean;
   sourceFields?: Record<string, unknown>[]; hiddenFieldProperties?: string[]; hiddenModelProperties?: string[]; editableFieldProperties?: string[]; relationRows?: Record<string, unknown>[]; omitModelProperties?: string[]; omitFieldProperties?: string[]; partialFieldWriteId?: string; omitModelWrite?: boolean; omitAllFieldChanges?: boolean;
-  businessRows?: Record<string, Record<string, unknown>[]>; queryEndpoint?: string; formalPrimaryKey?: string; inputParameters?: string; deniedFieldOutputIds?: string[];
+  businessRows?: Record<string, Record<string, unknown>[]>; queryEndpoint?: string; inputParameters?: string; deniedFieldOutputIds?: string[];
   desensitizationRules?: Record<string, unknown>[]; allowDataProcess?: boolean; allowArrayEdit?: boolean;
-  allowDelete?: boolean; denyDeleteIds?: string[]; omitDeleteWrite?: string; omitDeleteReceipt?: string} = {}) {
+  allowDelete?: boolean; denyDeleteIds?: string[]; omitDeleteWrite?: string; omitDeleteReceipt?: string}
+
+/** 已固定按模型解析的数组和视图用例，调用者不能再注入另一份主键来源。 */
+export type ModelFixtureOptions = Omit<DataSpaceFixtureOptions, 'formalProjection' | 'fixturePrimaryKey'>
+  & {formalProjection?: never; fixturePrimaryKey?: never}
+
+export function dataSpacePageFixture(options: DataSpaceFixtureOptions = {}) {
   const sessions: LowcodeDataSpaceDesignSession[] = []
   const workspaces: ProjectWorkspace[] = []
   const stored = new Map<string, string>()
@@ -443,15 +454,16 @@ export function dataSpacePageFixture(options: {missing?: boolean; readOnly?: boo
     const model = {...formal(String(row.Name), ['rowid', 'parentId'], modelId), sourceName: String(row.MetaName), businessMain: row.IsBusinessMain === 1}
     if (!options.sourceFields || modelId !== 'M1' && !options.formalAllModels) return model
     const rows = wireRows('Base_DataModel_Field', targetId).filter(field => field['dataModelId'] === modelId && field['type'] === 'dataModel')
-    if (options.formalProjection) return DataSpaceDesignApi.projectModel(row, rows, options.formalPrimaryKey ?? '')
-    return {...model, raw: row, primaryKey: String(rows.find(field => field['Name'] === (options.formalPrimaryKey ?? 'rowid'))?.['AsName'] || (options.formalPrimaryKey ?? 'rowid')),
+    if (options.formalProjection) return DataSpaceDesignApi.projectModel(row, rows, options.formalProjection)
+    return {...model, raw: row, primaryKey: String(rows.find(field => field['Name'] === (options.fixturePrimaryKey ?? 'rowid'))?.['AsName'] || (options.fixturePrimaryKey ?? 'rowid')),
       fields: rows.map((field, order) => ({id: String(field['rowid']), modelId, name: String(field['Name']), canonicalName: String(field['AsName'] || field['Name']),
-      type: String(field['FieldType']), primaryKey: options.formalPrimaryKey ? field['Name'] === options.formalPrimaryKey : Number(field['IsPKey']) === 1, description: String(field['description'] ?? ''), output: Number(field['IsOutput']) === 1,
+      type: String(field['FieldType']), primaryKey: options.fixturePrimaryKey ? field['Name'] === options.fixturePrimaryKey : Number(field['IsPKey']) === 1, description: String(field['description'] ?? ''), output: Number(field['IsOutput']) === 1,
       computed: false, order: typeof field['Order'] === 'number' ? field['Order'] : order, orderType: typeof field['OrderType'] === 'string' ? field['OrderType'] : '', raw: field}))}
   }
   const createdModels = (targetId: string): FormalModel[] => (created.get('Base_DataModel') ?? []).filter(row => row['dataSetId'] === targetId).map(row => {
     const fields = (created.get('Base_DataModel_Field') ?? []).filter(field => field['dataSetId'] === targetId && field['dataModelId'] === row['rowid'] && field['IsOutput'] === 1)
-    if (options.formalProjection || row['Type'] === '数组') return DataSpaceDesignApi.projectModel(row, fields, '')
+    if (row['Type'] === '数组') return DataSpaceDesignApi.projectModel(row, fields, {kind:'model'})
+    if (options.formalProjection) return DataSpaceDesignApi.projectModel(row, fields, options.formalProjection)
     const model = formal(String(row['Name']), fields.map(field => String(field['Name'])), String(row['rowid']))
     return {...model, sourceName: String(row['MetaName']), primaryKey: String(fields.find(field => field['IsPKey'] === 1)?.['Name'] ?? 'rowid'),
       fields: model.fields.map(field => ({...field, primaryKey: fields.find(item => item['Name'] === field.name)?.['IsPKey'] === 1}))}

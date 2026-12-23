@@ -1,9 +1,9 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
-import {createTestProjectToolFileExecutor, dataSpacePageFixture} from '../data-space-page.fixture'
+import {createTestProjectToolFileExecutor, dataSpacePageFixture, type ModelFixtureOptions} from '../data-space-page.fixture'
 const fixtures: ReturnType<typeof dataSpacePageFixture>[]=[]
 afterEach(()=>{vi.restoreAllMocks();fixtures.splice(0).forEach(f=>f.dispose())})
-async function setupForView(options:Parameters<typeof dataSpacePageFixture>[0],fieldViewId:'default'|'modelFields') {
-  const f=dataSpacePageFixture({allowArrayEdit:true,allowModelRename:true,formalProjection:true,allowFieldEdit:true,editableFieldProperties:['description','Order'],
+async function setupForView(options:ModelFixtureOptions,fieldViewId:'default'|'modelFields') {
+  const f=dataSpacePageFixture({allowArrayEdit:true,allowModelRename:true,formalProjection: {kind:'model'},allowFieldEdit:true,editableFieldProperties:['description','Order'],
     sourceFields:[{rowid:'F1',dataModelId:'M1',type:'dataModel',Name:'id',description:'编码',FieldType:'string',IsPKey:1,IsOutput:1,AsName:'',Expression:'',ValueFun:'',Order:0},
       {rowid:'F2',dataModelId:'M2',type:'dataModel',Name:'reference',FieldType:'计算字段',IsPKey:0,IsOutput:1,ValueFun:'{"Type":"GetTableField","Field":"Orders.id"}'}],...options})
   fixtures.push(f);f.setModelValues({Type:'数组',PrimaryKeyFields:'id',items:'[{"id":"a"}]'})
@@ -23,7 +23,7 @@ async function interruptConfirmedReadback(f:ReturnType<typeof dataSpacePageFixtu
 }
 
 describe.each(['default','modelFields'] as const)('array dialog registered name and definition transaction using %s',fieldViewId=>{
-  const setup=(options:Parameters<typeof dataSpacePageFixture>[0]={})=>setupForView(options,fieldViewId)
+  const setup=(options:ModelFixtureOptions={})=>setupForView(options,fieldViewId)
   it('saves name, values, headers and qualified references in one database batch before updating pagedata',async()=>{
     const {f,session,owner,view,writes}=await setup()
     const save=vi.spyOn(session.metadataDataSet,'saveChanges')

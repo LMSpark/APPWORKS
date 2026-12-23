@@ -123,7 +123,7 @@ describe('native data-space design entry', () => {
   })
 
   it('edits a declared space parameter in the view filter, saves, reopens and queries with its input', async () => {
-    const f = fixture({allowSourceEdit: true, formalProjection: true, sourceFields: [
+    const f = fixture({allowSourceEdit: true, formalProjection: {kind:'source',name:'rowid'}, sourceFields: [
       {rowid: 'ID', dataModelId: 'M1', Name: 'rowid', type: 'dataModel', FieldType: 'string', IsPKey: 1, IsOutput: 1},
     ], businessRows: {Orders: [{rowid: 'C1'}, {rowid: 'C2'}]}})
     f.setModelValues({Filter: '{"Type":"cond","Field":"rowid","Operator":"equal","ValueFun":{"Type":"GetConstValue","Value":"old"}}'})

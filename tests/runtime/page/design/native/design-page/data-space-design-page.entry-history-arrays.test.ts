@@ -423,7 +423,7 @@ describe('native data-space design entry', () => {
     expect((f.modelRow() as Record<string,unknown>)['items']).toBe('[{"code":"after","name":"one"}]')
   }, 15_000)
   it('requires a separate explicit UI action to discard drafts after confirmed array recovery', async () => {
-    const f=fixture({overviewOnly:true,formalProjection:true,allowArrayEdit:true,allowFieldEdit:true,allowFieldAdd:true,editableFieldProperties:['IsPKey'],sourceFields:[
+    const f=fixture({overviewOnly:true,formalProjection: {kind:'model'},allowArrayEdit:true,allowFieldEdit:true,allowFieldAdd:true,editableFieldProperties:['IsPKey'],sourceFields:[
       {rowid:'F1',dataModelId:'M1',Name:'name',description:'名称',type:'dataModel',FieldType:'string',IsOutput:1,IsPKey:1,Order:0,allowAIAdd:1},
     ]})
     f.setModelValues({Type:'数组',PrimaryKeyFields:'name',items:'[{"name":"before","memo":"原有值"}]'})
@@ -515,7 +515,7 @@ describe('native data-space design entry', () => {
     expect(f.sessions[0]!.metadataDataSet.getView('Base_DataModel_Field')!.requestState).toBe(RequestState.Idle)
   })
   it.each([false,true])('awaits formal header confirmation and retains input on failure, rejected=%s',async rejected=>{
-    const f=fixture({overviewOnly:true,formalProjection:true,allowArrayEdit:true,allowFieldEdit:true,editableFieldProperties:['description'],sourceFields:[
+    const f=fixture({overviewOnly:true,formalProjection: {kind:'model'},allowArrayEdit:true,allowFieldEdit:true,editableFieldProperties:['description'],sourceFields:[
       {rowid:'F1',dataModelId:'M1',Name:'name',description:'名称',type:'dataModel',FieldType:'string',IsOutput:1,IsPKey:1,Order:0},
     ]})
     f.setModelValues({Type:'数组',PrimaryKeyFields:'name',items:'[{"name":"before"}]'})
@@ -551,7 +551,7 @@ describe('native data-space design entry', () => {
     expect(writes(f)).toHaveLength(0)
   })
   it.each([false,true])('adds an array header through the standard dialog without loading the full field catalog, new primary=%s',async primary=>{
-    const f=fixture({overviewOnly:true,formalProjection:true,allowArrayEdit:true,allowFieldEdit:true,allowFieldAdd:true,editableFieldProperties:['IsPKey'],sourceFields:[
+    const f=fixture({overviewOnly:true,formalProjection: {kind:'model'},allowArrayEdit:true,allowFieldEdit:true,allowFieldAdd:true,editableFieldProperties:['IsPKey'],sourceFields:[
       {rowid:'F1',dataModelId:'M1',Name:'name',description:'名称',type:'dataModel',FieldType:'string',IsOutput:1,IsPKey:1,Order:0,allowAIAdd:1},
     ]})
     f.setModelValues({Type:'数组',PrimaryKeyFields:'name',items:'[{"name":"before","memo":"原有值"}]'})
@@ -577,7 +577,7 @@ describe('native data-space design entry', () => {
     output.setSelectedRows(output.rows);expect(output.getSelectedValues()).toEqual([primary?'原有值':'before']);expect(output.value).toBe('before')
   })
   it('edits existing array headers with the shared standard dialog and saves stable field identities', async () => {
-    const f=fixture({overviewOnly:true,deferDefinition:true,missing:false,formalProjection:true,allowArrayEdit:true,allowFieldEdit:true,editableFieldProperties:['description','Order'],sourceFields:[
+    const f=fixture({overviewOnly:true,deferDefinition:true,missing:false,formalProjection: {kind:'model'},allowArrayEdit:true,allowFieldEdit:true,editableFieldProperties:['description','Order'],sourceFields:[
       {rowid:'F1',dataModelId:'M1',Name:'name',description:'名称',type:'dataModel',FieldType:'string',IsOutput:1,IsPKey:1,Order:0,allowAIAdd:1},
     ]})
     f.setModelValues({Type:'数组',PrimaryKeyFields:'name',parentField:'name',items:'[{"name":"before"}]'})
@@ -619,7 +619,7 @@ describe('native data-space design entry', () => {
     expect(JSON.parse(f.stored.get('A')!).tables.OrdersAlias.views.shared.valueField).toBe('label')
   }, 15_000)
   it('renames an array through the bound standard name field and retains the outer model editor after saving',async()=>{
-    const f=fixture({overviewOnly:true,deferDefinition:true,allowArrayEdit:true,allowModelRename:true,sourceFields:[{rowid:'F1',dataModelId:'M1',Name:'name',type:'dataModel',FieldType:'string',IsOutput:1,IsPKey:0}]})
+    const f=fixture({overviewOnly:true,deferDefinition:true,allowArrayEdit:true,allowModelRename:true,formalProjection:{kind:'model'},sourceFields:[{rowid:'F1',dataModelId:'M1',Name:'name',type:'dataModel',FieldType:'string',IsOutput:1,IsPKey:0}]})
     f.setModelValues({Type:'数组',items:'[{"name":"before"}]'})
     const {wrapper,instance}=await page();await select(wrapper,'Orders')
     await wrapper.get('[data-action="edit-array"]').trigger('click');await flushPromises()
@@ -698,7 +698,7 @@ describe('native data-space design entry', () => {
   })
 
   it('preserves a formally empty primary key and quotes special registration names without identifier collisions', async () => {
-    const f = fixture({missing: true, sourceInput: true, formalPrimaryKey: '', sourceFields: []})
+    const f = fixture({missing: true, sourceInput: true, fixturePrimaryKey: '', sourceFields: []})
     const modelName = '订单-"明细"\n中文'
     f.setModelValues({Name: modelName})
     const session = await f.open('A')
@@ -728,7 +728,7 @@ describe('native data-space design entry', () => {
   })
 
   it('copies unbound models when the scenario file is missing and never guesses primary keys', async () => {
-    const f = fixture({missing: true, formalPrimaryKey: 'orderId', sourceFields: [{rowid: 'FK', dataModelId: 'M1', Name: 'orderId', AsName: 'externalId', type: 'dataModel', IsPKey: 1, IsOutput: 1, FieldType: 'string'}]})
+    const f = fixture({missing: true, fixturePrimaryKey: 'orderId', sourceFields: [{rowid: 'FK', dataModelId: 'M1', Name: 'orderId', AsName: 'externalId', type: 'dataModel', IsPKey: 1, IsOutput: 1, FieldType: 'string'}]})
     const session = await f.open('A')
     const content = await session.readApiInfo()
     const models = JSON.parse(content.split('const DataModels = ')[1]!.slice(0, -1))

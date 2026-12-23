@@ -18,7 +18,7 @@ afterEach(() => {wrappers.splice(0).forEach(w => w.unmount()); fixtures.splice(0
 
 describe('native complete query preview', () => {
   it.each([false, true])('uses query columns in preview controls and rejects invalid inputs before resetting results (named=%s)', async named => {
-    const f = dataSpacePageFixture({formalProjection: true, deferDefinition: true, sourceFields: [
+    const f = dataSpacePageFixture({formalProjection: {kind:'source',name:'rowid'}, deferDefinition: true, sourceFields: [
       {rowid: 'F1', dataModelId: 'M1', Name: 'rowid', type: 'dataModel', FieldType: 'string', IsOutput: 1, IsPKey: 1},
       {rowid: 'F2', dataModelId: 'M1', Name: 'parentId', type: 'dataModel', FieldType: 'string', IsOutput: 1, IsPKey: 0},
       {rowid: 'F3', dataModelId: 'M1', Name: 'internal', AsName: 'internalAlias', type: 'dataModel', FieldType: 'string', IsOutput: 0, IsPKey: 0},
@@ -44,7 +44,7 @@ describe('native complete query preview', () => {
   })
 
   it.each([false, true])('consumes saved autoSelectFirst in a keyless named preview (%s)', async autoSelectFirst => {
-    const f = dataSpacePageFixture({formalProjection: true, formalPrimaryKey: '',
+    const f = dataSpacePageFixture({formalProjection: {kind:'model'},
       sourceFields: ['val', 'txt'].map((Name, index) => ({rowid: `F${index}`, dataModelId: 'M1', Name,
         type: 'dataModel', FieldType: 'string', IsPKey: 0, IsOutput: 1})),
       businessRows: {Orders: [{val: 'A', txt: 'same'}, {val: 'B', txt: 'same'}]}})

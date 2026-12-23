@@ -217,7 +217,7 @@
 
 2026-12-14 第 279 批（03-02-03-02-04，本地验证）。[提交前](../../packages/spark-project-model/src/scenario/scenario-definition-resource.ts#L503)复核原文件版本。[同文重载与改后还原](../../tests/runtime/data-space/view-design/scenario-definition-resource.test.ts#L450)均拒绝沿用失效校验，原编辑重验后写一次，独立重开读到新值。服务端条件写入仍需取证。
 
-2026-12-14 第 278 批（03-02-03-02-04，本地验证）。[批量](../../src/platform-adapters/api/platform/data-space/design/data-space-design-api.ts#L493)及[单模型](../../src/platform-adapters/api/platform/data-space/design/data-space-design-api.ts#L537)读取要求正式字段明确属于 dataModel。缺类型、空串、布尔值或来源入参均在读取入参前拒绝。[回归](../../tests/runtime/data-space/formal-owner/data-space-source-input.test.ts#L103)覆盖两条路径。未验证真实服务返回。
+2026-12-14 第 278 批（03-02-03-02-04，本地验证）。[批量](../../src/platform-adapters/api/platform/data-space/design/data-space-design-api.ts#L538)及[单模型](../../src/platform-adapters/api/platform/data-space/design/data-space-design-api.ts#L582)读取要求正式字段明确属于 dataModel。缺类型、空串、布尔值或来源入参均在读取入参前拒绝。[回归](../../tests/runtime/data-space/formal-owner/data-space-source-input.test.ts#L103)覆盖两条路径。未验证真实服务返回。
 
 2026-12-14 第 277 批（03-02-03-02-04，本地验证）。[配置校验](../../src/platform-adapters/data-space/assembler.ts#L208)与[运行计划](../../src/platform-adapters/data-space/assembler.ts#L334)共用正式目录索引，引用的 ID 和模型名须唯一指向同一模型。拒绝已知跨场景和字段归属不符的定义。[装配反例](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts#L32)覆盖同名、同 ID、跨场景、字段错属。未返回归属的模型仍依赖上游正式范围查询。
 

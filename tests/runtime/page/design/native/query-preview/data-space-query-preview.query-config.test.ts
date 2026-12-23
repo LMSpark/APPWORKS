@@ -169,7 +169,7 @@ describe('native complete query preview', () => {
   })
   it.each([false, true])('uses the JSON collection query without inventing node inputs, retaining explicit tree config: %s', async explicitTree => {
     const nodes = [{id: 'enabled', pid: null, name: 'enabled', type: 'boolean', haschild: false, value: false}]
-    const f = dataSpacePageFixture({formalProjection: true, formalPrimaryKey: 'id',
+    const f = dataSpacePageFixture({formalProjection: {kind:'source',name:'id'},
       sourceFields: ['id', 'pid', 'name', 'type', 'haschild', 'value'].map((Name, index) => ({
         rowid: `F${index}`, dataModelId: 'M1', Name, type: 'dataModel', IsPKey: Name === 'id' ? 1 : 0, IsOutput: 1, FieldType: 'string',
       })), businessRows: {Orders: nodes}})

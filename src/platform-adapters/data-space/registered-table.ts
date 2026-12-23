@@ -36,9 +36,20 @@ type Selection = Readonly<{
   fields: string[]
   /** 必填精确过滤，多个条件同时生效。 */
   equals: Readonly<Record<string,string>>
+  /** 同一原对象需要重复读取时，在每次查询前核登记，不对不同来源要求同库。 */
+  checkRegistration?: (identity: string) => void
   /** 单笔查询拒绝空行及重名，多笔只查原实例明细。 */
   single: boolean
 }>
+
+/** 只在本次业务核对内比较登记，不保存原行、查询许可或字段值。 */
+export function captureRegisteredSource() {
+  let original: string | undefined
+  return (identity: string) => {
+    original ??= identity
+    if (identity !== original) throw Error('原记录的数据来源或字段登记已变化，请重新核对')
+  }
+}
 
 async function assembleRegisteredTable(lookup: Lookup, selection: Omit<Selection,'single'>, mode: 'catalog'|'single'|'details') {
   const {design,runtime,scenarioId,assertCurrent,http} = lookup
@@ -51,11 +62,18 @@ async function assembleRegisteredTable(lookup: Lookup, selection: Omit<Selection
   const input = {designScenarioId:DATA_SPACE_DESIGN_FORM_KEY,dataSpaceId:scenarioId,assertCurrent}
   const model = await design.readTableModel({...input,sourceName})
   assertCurrent()
-  if (!model.id || !model.name || model.sourceName !== sourceName || model.primaryKey !== 'rowid'
-    || fields.some(name => model.fields.filter(item => item.canonicalName === name && item.output && !item.computed
-      && (name === 'rowid' ? item.primaryKey : item.name === name)).length !== 1)) {
-    throw Error('原记录缺少有效模型、原键或可读输出')
+  if (!model.id || !model.name || model.metaName !== model.name || model.sourceName !== sourceName
+    || !model.sourceId.trim() || !model.sourceTableId.trim() || model.primaryKey !== 'rowid') {
+    throw Error('原记录缺少有效模型、来源登记或原键')
   }
+  const projection = fields.map(name => {
+    const outputs = model.fields.filter(item => item.canonicalName === name && item.output)
+    const field = outputs[0]
+    if (outputs.length !== 1 || !field?.id || field.modelId !== model.id || field.computed
+      || (name === 'rowid' ? !field.primaryKey : field.name !== name)) throw Error('原记录缺少唯一可读输出')
+    return [name,field.id,field.name,field.type]
+  })
+  selection.checkRegistration?.(JSON.stringify([scenarioId,model.id,model.name,model.sourceId,model.sourceTableId,sourceName,projection]))
   const space = await design.readSpaceDefinition(input)
   assertCurrent()
   const config = new ScenarioViewConfig(scenarioId, JSON.stringify({

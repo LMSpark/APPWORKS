@@ -66,6 +66,8 @@ type DataSpaceRuntimeUnconfirmed = Readonly<{
 }>
 type DataSpaceQueryWithConfigInput = Readonly<{
   assertQueryCurrent?: () => void
+  /** 限本次读和依此发起的新写入。原提交的核验沿用已捕获的键。 */
+  assertKeyCurrent?: () => void
   isInvocationCurrent?: () => boolean
   /** 正式子查询解析产生的本次只读投影与模型图守卫。 */
   projection?: DataSpaceQueryProjection
@@ -125,7 +127,7 @@ export class DataSpaceRuntimeApi {
   /** 结果未确认的保存批次：同批原查询上下文共享一条记录，再次保存只核验、不重放。 */
   readonly #unconfirmed = new Map<DataSpaceQueryContext, DataSpaceRuntimeUnconfirmed>()
   /** 每个查询基线的原查询选项与请求配置；核验回读沿用其调用参数，仅替换为主键过滤。 */
-  readonly #queryOrigins = new WeakMap<DataSpaceQueryContext, Readonly<Pick<DataSpaceQueryWithConfigInput, 'identity' | 'options' | 'config' | 'accept' | 'definition' | 'treeProofFields'>>>()
+  readonly #queryOrigins = new WeakMap<DataSpaceQueryContext, Readonly<Pick<DataSpaceQueryWithConfigInput, 'identity' | 'options' | 'config' | 'accept' | 'definition' | 'treeProofFields' | 'assertKeyCurrent'>>>()
 
   /** 建立共享查询缓存与保存请求 owner，使用同一个请求 scope 读取器。 */
   public constructor(options: DataSpaceRuntimeApiOptions) {
@@ -162,7 +164,7 @@ export class DataSpaceRuntimeApi {
   public releaseQueryCache(page: object): void {this.queryCache.releaseResults(page)}
 
   private async queryWithConfig(input: DataSpaceQueryWithConfigInput, heldMutationKeys?: ReadonlySet<string>): Promise<DataSpaceQueryContext> {
-    const {identity, options, config, view, accept, definition, treeProofFields, assertQueryCurrent, isInvocationCurrent} = input
+    const {identity, options, config, view, accept, definition, treeProofFields, assertKeyCurrent, assertQueryCurrent, isInvocationCurrent} = input
     const scope = this.currentScope()
     const normalized = new DataSpaceQueryTable(identity).identity
     const key = this.resourceKey(scope, normalized)
@@ -180,6 +182,7 @@ export class DataSpaceRuntimeApi {
     const output = options.outputType
     const queryOwner = output === 'Join' || output === 'Navigation' || output === 'HierarchyData' ? undefined : view
     const flight = this.queryCache.query({
+      ...(assertKeyCurrent ? {assertKeyCurrent} : {}),
       ...(assertQueryCurrent ? {assertQueryCurrent} : {}),
       ...(isInvocationCurrent ? {isInvocationCurrent} : {}),
       ...(queryOwner === undefined ? {} : { queryOwner }),
@@ -212,12 +215,27 @@ export class DataSpaceRuntimeApi {
       }
       this.#contexts.set(context, key)
       this.#queryOrigins.set(context, {identity: normalized, options, config, ...(accept === undefined ? {} : {accept}),
+        ...(assertKeyCurrent ? {assertKeyCurrent} : {}),
         ...(definition === undefined ? {} : {definition}), ...(treeProofFields === undefined ? {} : {treeProofFields})})
       return context
     } finally {
       flights.delete(flight)
       if (flights.size === 0 && this.#queryFlights.get(key) === flights) this.#queryFlights.delete(key)
       this.assertScope(scope)
+    }
+  }
+
+  /** 正式数据库表在绑定、查询派发和结果接纳时使用同一列约束。 */
+  private static assertModelKey(table: DataTable, model: FormalModelDescriptor, view?: DataView): void {
+    if (resolveFormalTableResource(model).resourceType !== 'database-table') return
+    table.assertFormalPrimaryKey(model.primaryKey)
+    const override = view?.pk.primaryKeyOverride
+    if (view && (view.dataTable !== table || (override !== undefined && override !== model.primaryKey))) {
+      throw new Error('SPARK_MODEL_PRIMARY_KEY: 视图主键覆盖与正式表不一致')
+    }
+    const field = model.fields.find(output => output.output && output.canonicalName === model.primaryKey)
+    if (!field?.primaryKey || field.computed || field.name.toLowerCase() === 'lingma_sys_ent') {
+      throw new Error('SPARK_MODEL_PRIMARY_KEY: 正式表的业务键必须来自有效输出字段')
     }
   }
 
@@ -240,6 +258,7 @@ export class DataSpaceRuntimeApi {
         throw new Error(`SPARK_MODEL_COMPUTED_COLLISION: 本地计算列与正式字段重名: ${column.name}`)
       }
     }
+    DataSpaceRuntimeApi.assertModelKey(table, model)
     const previous = this.#models.get(table)
     if (previous) this.assertScope(previous.scope)
     if (previous && previous.model !== model && JSON.stringify(previous.model) !== JSON.stringify(model)) {
@@ -408,7 +427,8 @@ export class DataSpaceRuntimeApi {
   private prepareParentQuery(view: DataView, params: QueryParams) {
       DataViewParentResult.validateRequest(view, params)
       const binding = view.dataTable ? this.#models.get(view.dataTable) : undefined
-      if (!binding) throw new Error('SPARK_PARENT_MODEL: 父来源需要正式目标模型绑定')
+      if (!binding || !view.dataTable) throw new Error('SPARK_PARENT_MODEL: 父来源需要正式目标模型绑定')
+      DataSpaceRuntimeApi.assertModelKey(view.dataTable, binding.model, view)
       this.assertScope(binding.scope)
       const expected = createFormalFieldProjection(binding.model)
         .filter(field => view.dataTable?.columns.some(column => column.name === field.resourceField))
@@ -428,6 +448,10 @@ export class DataSpaceRuntimeApi {
       if (command.sourceInputMode === 'direct') throw new Error('SPARK_SOURCE_INPUT: 直接来源入参需要正式模型绑定')
       return {identity: command.identity, options: command.options, config, view}
     }
+    const sourceTable = view.dataTable
+    if (!sourceTable) throw new Error('SPARK_VIEW_MODEL_IDENTITY: 视图未关联 DataTable')
+    const assertKeyCurrent = () => DataSpaceRuntimeApi.assertModelKey(sourceTable, model, view)
+    assertKeyCurrent()
     DataSpaceRuntimeApi.validateResourceQuery(model, {sourceInputMode: command.sourceInputMode})
     if (capture.bindInputParams === false && model.sourceInputBindings?.length) DataSpaceSourceInput.validateBindings(model.sourceInputBindings, command.sourceInputMode)
     const outputFields = resolveFormalOutputFields(model)
@@ -511,7 +535,13 @@ export class DataSpaceRuntimeApi {
     }
     if (options.children?.length && aggregateResult) throw new Error('SPARK_JOIN_AGGREGATE: 显式子Join的全图聚合尚未承接')
     const join = DataSpaceQueryGraph.resolve({view, model, options: {...options, ...(queryFields === undefined ? {} : {fields: queryFields})},
-      readModel: table => {const entry = this.#models.get(table); if (entry) this.assertScope(entry.scope); return entry?.model}})
+      readModel: table => {
+        const entry = this.#models.get(table)
+        if (!entry) return undefined
+        this.assertScope(entry.scope)
+        DataSpaceRuntimeApi.assertModelKey(table, entry.model)
+        return entry.model
+      }})
     let projection = join?.projection
     if (view.newRowFields !== undefined) {
       const table = view.dataTable
@@ -548,7 +578,7 @@ export class DataSpaceRuntimeApi {
           ...(options.tree.hasChildrenField === undefined ? {} : {hasChildrenField: requestField(options.tree.hasChildrenField)})}}),
       },
       config,
-      view,
+      view, assertKeyCurrent,
       ...(treeFields.size === 0 ? {} : {treeProofFields: [...treeFields].map(requestField)}),
       accept: result => {
         result.bindFormalModel(model, {aggregateResult})
@@ -696,7 +726,10 @@ export class DataSpaceRuntimeApi {
         }
         receipts = await this.#saveRequest.save({ changes, config, ...(signal === undefined ? {} : { signal }),
           ...(assertDispatchCurrent === undefined ? {} : {assertDispatchCurrent}),
-          ...(assertNewWriteCurrent === undefined ? {} : {assertNewWriteCurrent}) })
+          assertNewWriteCurrent: () => {
+            assertNewWriteCurrent?.()
+            for (const change of changes) this.#queryOrigins.get(change.context)?.assertKeyCurrent?.()
+          } })
         responseAccepted = true
         this.assertScope(scope)
         for (const [index, receipt] of receipts.entries()) {

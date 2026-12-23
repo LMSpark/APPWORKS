@@ -142,7 +142,7 @@ describe('formal model registration rename', () => {
     const value = {Type: 'GetRefData', RefTableName: 'Customers', RefFieldName: 'Orders.rowid', FkFieldName: 'rowid'}
     const raw = JSON.stringify(value), filter = JSON.stringify({Type: 'cond', Field: 'rowid', Operator: 'equal', ValueFun: value})
     const f = fixture({overviewOnly: true, sourceFields: [
-      {rowid: 'F1', dataModelId: 'M1', Name: 'rowid', type: 'dataModel'},
+      {rowid: 'F1', dataModelId: 'M1', Name: 'rowid', type: 'dataModel', IsPKey: 1, IsOutput: 1},
       {rowid: 'F2', dataModelId: 'M1', Name: 'argument', type: 'inputParams', ValueFun: location === 'field' ? raw : ''},
       {rowid: 'F3', dataModelId: 'M2', Name: 'Orders.rowid', type: 'dataModel'},
     ]})
@@ -243,9 +243,9 @@ describe('formal model registration rename', () => {
 
   it('preserves desensitization rule IDs matching the old model name through rename and reopening', async () => {
     const f = fixture({allowRelationEdit: true, sourceFields: [
-      {rowid: 'F1', dataModelId: 'M1', Name: 'rowid', type: 'dataModel', IsOutput: 1, Expression: 'Orders'},
+      {rowid: 'F1', dataModelId: 'M1', Name: 'rowid', type: 'dataModel', IsPKey: 1, IsOutput: 1, Expression: 'Orders'},
       {rowid: 'F2', dataModelId: 'M1', Name: 'parentId', type: 'dataModel', IsOutput: 1},
-      {rowid: 'F3', dataModelId: 'M2', Name: 'rowid', type: 'dataModel', IsOutput: 1, Expression: '  Orders.rowid  '},
+      {rowid: 'F3', dataModelId: 'M2', Name: 'rowid', type: 'dataModel', IsPKey: 1, IsOutput: 1, Expression: '  Orders.rowid  '},
     ]})
     const operation = (await f.open('A')).getModelRename('M1')
     operation.input.updateEditingValue('rename', 'name', 'SalesOrders')

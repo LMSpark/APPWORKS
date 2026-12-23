@@ -679,7 +679,7 @@ describe('computed field removal', () => {
     expect(writes(f)).toEqual([])
   })
   it('rejects a computed field that the formal model resolves as primary key', async () => {
-    const {owner, f} = await setup({formalPrimaryKey: 'total'})
+    const {owner, f} = await setup({fixturePrimaryKey: 'total'})
     await expect(owner.preview()).rejects.toThrow('主键')
     expect(writes(f)).toEqual([])
   })

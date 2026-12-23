@@ -70,7 +70,7 @@ describe('formal field configuration maintenance', () => {
   })
 
   it('uses the formal source key instead of the editable IsPKey flag when inverting', async () => {
-    const {session, fields, writes} = await setup({editableFieldProperties: ['IsOutput'], formalPrimaryKey: 'amount'})
+    const {session, fields, writes} = await setup({editableFieldProperties: ['IsOutput'], fixturePrimaryKey: 'amount'})
     const owners = originalFields.map(row => session.getFieldEdit(row.rowid))
     expect(await fieldEditStageOutputBatch(owners, 'invert')).toEqual({changedCount: 2, primaryCount: 1})
     expect(fields.getEditingRow('AMOUNT')?.['IsOutput']).toBe(1)
@@ -235,7 +235,7 @@ describe('formal field configuration maintenance', () => {
   })
 
   it('preserves a source-derived key even when the editable record does not mark it as a key', async () => {
-    const {owner, writes} = await setup({editableFieldProperties: ['ValueFun'], formalPrimaryKey: 'amount'})
+    const {owner, writes} = await setup({editableFieldProperties: ['ValueFun'], fixturePrimaryKey: 'amount'})
     owner.stageValueFunction('{"Type":"GetConstValue","Value":1}')
     await expect(owner.save()).rejects.toThrow('主键'); expect(writes()).toHaveLength(0)
   })
@@ -711,7 +711,7 @@ describe('formal field configuration maintenance', () => {
   })
 
   it('checks source-derived primary key even when the editable record does not mark it as a key', async () => {
-    const {owner, fields, writes} = await setup({formalPrimaryKey: 'amount', editableFieldProperties: ['IsOutput']})
+    const {owner, fields, writes} = await setup({fixturePrimaryKey: 'amount', editableFieldProperties: ['IsOutput']})
     fields.updateEditingValue('AMOUNT', 'IsOutput', 0)
     await expect(owner.save()).rejects.toThrow('主键'); expect(writes()).toHaveLength(0)
   })

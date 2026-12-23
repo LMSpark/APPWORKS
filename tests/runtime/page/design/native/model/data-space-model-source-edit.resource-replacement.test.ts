@@ -20,7 +20,7 @@ describe('source resource transitions', () => {
   it.each(resourceTargets)('preserves identity and named views while reopening $type through the formal runtime', async target => {
     const keyless = ['dict', 'json'].includes(target.type)
     const output = {...field, Name: target.type === 'json' ? 'id' : 'rowid', IsPKey: keyless ? 0 : 1}
-    const {f, session, reader, owner, writes} = await setup({formalProjection: true, overviewOnly: true,
+    const {f, session, reader, owner, writes} = await setup({formalProjection: target.type === 'table' ? {kind:'source',name:'rowid'} : {kind:'model'}, overviewOnly: true,
       sourceFields: [{...output, rowid: 'F1', dataModelId: 'M1', AsName: 'keyValue'}], businessRows: {Orders: [{keyValue: 'VALUE'}]}})
     f.setModelValues({Type: target.type === 'table' ? '数据库视图' : '数据库表'})
     await session.metadataDataSet.getView('Base_DataModel')!.loadFromServer()
@@ -75,7 +75,7 @@ describe('source resource transitions', () => {
   })
 
   it('retains transport policy and a compatible SQL aggregation across a source change', async () => {
-    const {f, reader, writes} = await setup({formalProjection: true, sourceFields: [{...field, rowid: 'F1', dataModelId: 'M1'}]})
+    const {f, reader, writes} = await setup({formalProjection: {kind:'source',name:'rowid'}, sourceFields: [{...field, rowid: 'F1', dataModelId: 'M1'}]})
     const config = JSON.parse(f.stored.get('A')!), table = config.tables.OrdersAlias
     table.api = {}; table.crudConfig = {timeout: 4500, retryCount: 0, validateData: true}
     table.views.shared.fieldProjection = [{fieldId: 'F1', source: 'resource', resourceFieldId: 'F1', resourceField: 'rowid',

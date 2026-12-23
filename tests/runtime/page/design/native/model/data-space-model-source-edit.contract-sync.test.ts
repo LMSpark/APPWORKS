@@ -5,9 +5,10 @@ import {fixtures, source, field, prepared, setup} from './data-space-model-sourc
 afterEach(() => {vi.restoreAllMocks(); fixtures.splice(0).forEach(f => f.dispose())})
 
 describe('explicit source field contract synchronization', () => {
-  async function contractSync(type: 'table' | 'databaseView' = 'databaseView', originalType = 'varchar', options: Parameters<typeof dataSpacePageFixture>[0] = {}) {
-    const result = await setup({formalProjection: true, overviewOnly: true, deferDefinition: true,
-      ...type === 'table' ? {formalPrimaryKey: 'code'} : {},
+  async function contractSync(type: 'table' | 'databaseView' = 'databaseView', originalType = 'varchar',
+    options: Omit<NonNullable<Parameters<typeof dataSpacePageFixture>[0]>, 'fixturePrimaryKey'> = {}) {
+    const result = await setup({formalProjection: type === 'table' ? {kind:'source',name:'code'} : {kind:'model'}, overviewOnly: true, deferDefinition: true,
+      // 表同步使用来源中的新主键，视图仍取正式模型自己的声明。
       editableFieldProperties: ['FieldType', 'IsPKey', 'IsOutput'],
       sourceFields: [{...field, FieldType: originalType, rowid: 'F1', dataModelId: 'M1'},
         {...field, rowid: 'F2', dataModelId: 'M1', Name: 'code', AsName: 'businessCode', IsPKey: 0, IsOutput: 0}],
@@ -94,7 +95,7 @@ describe('explicit source field contract synchronization', () => {
 
   async function newPrimarySync(removeOld: boolean, type: 'table' | 'databaseView' = 'databaseView') {
     const result = await contractSync(type, 'varchar', {allowFieldAdd: true, allowDelete: true,
-      ...type === 'table' ? {formalPrimaryKey: 'newKey'} : {},
+      formalProjection: type === 'table' ? {kind:'source',name:'newKey'} : {kind:'model'},
       businessRows: {Orders: [{rowid: 'OLD', newKey: 73}]}})
     const {owner, reader} = result
     owner.discard()
@@ -147,7 +148,7 @@ describe('explicit source field contract synchronization', () => {
   })
 
   it.each(['newKey', 'unknownKey'])('recovers a model with no fields while preserving its explicit key declaration %s', async declared => {
-    const {f, session, owner, reader, writes} = await setup({formalProjection: true, overviewOnly: true, deferDefinition: true,
+    const {f, session, owner, reader, writes} = await setup({formalProjection: {kind:'model'}, overviewOnly: true, deferDefinition: true,
       allowFieldAdd: true, sourceFields: []})
     owner.discard(); f.setModelValues({Type: '数据库视图', PrimaryKeyFields: declared})
     await session.metadataDataSet.getView('Base_DataModel')!.loadFromServer()

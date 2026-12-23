@@ -1171,7 +1171,7 @@
     {
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "src/platform-adapters/api/platform/data-space/design/data-space-design-api.test.ts",
-      "sourceLine": 1028,
+      "sourceLine": 1102,
       "scope": "test"
     },
     {

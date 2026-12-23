@@ -21,7 +21,7 @@ async function setup(childFormula = false, beforeReply?: (read: number) => Promi
   const formal = DataSpaceDesignApi.projectModel({rowid: 'MODEL', Name: 'Orders', Type: '数据库表', MetaName: 'OrderSource'}, [
     {rowid: 'KEY', dataModelId: 'MODEL', Name: 'rowid', FieldType: 'string', IsOutput: 1, IsPKey: 1},
     {rowid: 'AMOUNT', dataModelId: 'MODEL', Name: 'amount', AsName: 'revenue', FieldType: 'number', IsOutput: 1},
-  ], 'rowid')
+  ], {kind:'source',name:'rowid'})
   const response = {code: 200, key: 'ROW', total: 300, reads: 0}
   class QueryHttp extends HttpClientBase {
     protected override async executeRequest(_config: RequestConfig): Promise<HttpResponse<unknown>> {

@@ -914,7 +914,7 @@ describe('lowcode data-space DataView runtime', () => {
         Name: 'note_source', AsName: 'noteAlias', FieldType: '字符串', IsPKey: 0, IsOutput: 1, allowAIAdd: '0'},
       {rowid: 'FIELD-HIDDEN', dataSetId: 'FORM-AI', dataModelId: 'MODEL-AI', type: 'dataModel',
         Name: 'internal_source', AsName: 'internalAlias', FieldType: '字符串', IsPKey: 0, IsOutput: 0, allowAIAdd: 1},
-    ], 'rowid')
+    ], {kind:'source',name:'rowid'})
     const directColumns = LowcodeDataSpaceViewFields.columns(model, [
       {name: 'titleAlias', allowAIAdd: false}, {name: 'noteAlias', allowAIAdd: true},
     ], 'MODEL-AI')

@@ -84,9 +84,11 @@ export {
   resolveFormalFields,
   resolveFormalNewRowFields,
   resolveFormalOutputFields,
+  resolveFormalPrimaryKey,
   resolveFormalTableResource,
 } from './query/formal-owner/model/formal-model'
 export type {
+  FormalKeyBinding,
   FormalModelDescriptor,
   FormalModelField,
   DataSpaceSourceInputBinding,

@@ -6,7 +6,7 @@
  */
 import {readWorkflowInstance} from '@spark-appworks/spark-process'
 import {DataViewSelectionValue,type DataView} from '@spark-appworks/spark-data'
-import {readRegisteredRecords} from '../../../data-space/registered-table'
+import {captureRegisteredSource,readRegisteredRecords} from '../../../data-space/registered-table'
 import {readLowcodeExecutionProject} from '../../../data-space/runtime'
 import {lowcodeApi,lowcodeHttp} from '../../../lowcode-http'
 
@@ -29,8 +29,9 @@ export function captureWorkflowInstanceQuery(view: DataView, current: () => void
   return async (instanceId: string) => {
     const {design,runtime} = lowcodeApi.dataSpace
     const lookup = {design,runtime,scenarioId,http:lowcodeHttp,assertCurrent}
+    const checkRegistration = captureRegisteredSource()
     const readState = () => readRegisteredRecords(lookup,{
-      sourceName:'Base_Workflow_Instance',fields:['rowid','workflow_id','status'],
+      sourceName:'Base_Workflow_Instance',checkRegistration,fields:['rowid','workflow_id','status'],
       equals:{rowid:instanceId,workflow_id:definitionId},single:true,
     },rows => rows[0]?.['status'])
     const status = await readState()

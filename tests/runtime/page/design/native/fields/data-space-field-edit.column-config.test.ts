@@ -480,7 +480,7 @@ describe('formal field configuration maintenance', () => {
   })
 
   it('keeps the actual source primary key type stable despite an editable IsPKey flag', async () => {
-    const {owner, fields, writes} = await setup({editableFieldProperties: ['FieldType'], formalPrimaryKey: 'amount'})
+    const {owner, fields, writes} = await setup({editableFieldProperties: ['FieldType'], fixturePrimaryKey: 'amount'})
     fields.updateEditingValue('AMOUNT', 'FieldType', 'string')
     await expect(owner.save()).rejects.toThrow('主键')
     expect(writes()).toHaveLength(0)

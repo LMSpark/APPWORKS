@@ -7,7 +7,9 @@ afterEach(() => {vi.restoreAllMocks(); fixtures.splice(0).forEach(f => f.dispose
 async function setup(deferred = false) {
   const f = dataSpacePageFixture({overviewOnly: deferred, deferDefinition: deferred,
     allowSourceEdit: true, allowFieldEdit: true, editableFieldProperties: ['description', 'AsName', 'Order'],
-    sourceFields: [{rowid: 'F1', dataModelId: 'M1', Name: 'amount', type: 'dataModel', FieldType: 'number', IsPKey: 0, IsOutput: 1, description: '', AsName: 'amount'}]})
+    sourceFields: [
+      {rowid: 'KEY', dataModelId: 'M1', Name: 'rowid', type: 'dataModel', FieldType: 'string', IsPKey: 1, IsOutput: 1},
+      {rowid: 'F1', dataModelId: 'M1', Name: 'amount', type: 'dataModel', FieldType: 'number', IsPKey: 0, IsOutput: 1, description: '', AsName: 'amount'}]})
   fixtures.push(f)
   const session = await f.open('A'), fields = await session.loadModelFields('M1')
   const owner = session.getModelEdit('M1'), field = session.getFieldEdit('F1', 'modelFields')
@@ -45,7 +47,9 @@ describe('reference model workspace save', () => {
     expect(() => session.definitionDataSet).toThrow('定义投影已失效')
     expect(load).not.toHaveBeenCalled()
     expect(field.readValueFunction().warning).toBe('')
-    expect(field.readValueFunction().context.relatedFields).toEqual([{label: 'amount', value: 'amount'}])
+    expect(field.readValueFunction().context.relatedFields).toEqual([
+      {label: 'rowid', value: 'rowid'}, {label: 'amount', value: 'amount'},
+    ])
     expect(field.readValueFunction().warning).not.toContain('STALE')
     const reading = session.loadDefinition()
     expect(session.definitionStatus).toBe('loading')

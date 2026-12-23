@@ -627,6 +627,22 @@ export class DataTable {
     this._crudService = undefined
   }
 
+  /**
+   * 核对正式数据库表中唯一可定位的业务列。仅检查模型级列声明，
+   * 不使用视图临时计算的 _pk、默认 id 或本次汇总行的结果身份。
+   * @param expected 由正式来源主键映射出的规范输出名。
+   * @throws SPARK_MODEL_PRIMARY_KEY 列缺失、重名、计算所得或主键标记冲突。
+   */
+  assertFormalPrimaryKey(expected: string): void {
+    const matches = this.columns.filter(column => column.name === expected)
+    const key = matches[0]
+    if (typeof expected !== 'string' || expected.trim() !== expected || expected === '' || expected === '_pk' || expected.toLowerCase() === 'lingma_sys_ent'
+      || matches.length !== 1 || !key?.isPrimaryKey || key.isComputed || key.computeExpression
+      || this.columns.some(column => column !== key && column.isPrimaryKey)) {
+      throw new Error(`SPARK_MODEL_PRIMARY_KEY: ${this.tableName} 的正式主键与表列不一致`)
+    }
+  }
+
   // ===== 工厂方法 =====
 
   /**

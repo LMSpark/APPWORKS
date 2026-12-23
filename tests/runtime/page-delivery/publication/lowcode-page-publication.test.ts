@@ -161,7 +161,7 @@ describe('lowcode page publication resolver', () => {
       models:[model],fields,relations:[],scenarioConfig:{scenarioId,tables:{Orders:{
         modelBinding:{modelId:'MODEL',modelName:'Orders'},views:{default:{}},
       }}}})
-    const descriptor = {...DataSpaceDesignApi.projectModel(model,fields,'id')}
+    const descriptor = {...DataSpaceDesignApi.projectModel(model,fields,{kind:'source',name:'id'})}
     vi.spyOn(lowcodeApi.dataSpace.design,'readSpaceDefinition').mockResolvedValue({dataSpaceId:scenarioId,name:'Orders'})
     vi.spyOn(lowcodeApi.dataSpace.design,'readModelBatch').mockResolvedValue([descriptor])
     const capture = vi.fn<(hash:string) => void>()
@@ -207,7 +207,7 @@ describe('lowcode page publication resolver', () => {
     const original = buildPlan(5)
     const working = vi.spyOn(lowcodeApi.design, 'readTextFile').mockResolvedValue(original)
     const space = vi.spyOn(lowcodeApi.dataSpace.design, 'readSpaceDefinition').mockResolvedValue({dataSpaceId: scenarioId, name: 'Orders'})
-    vi.spyOn(lowcodeApi.dataSpace.design, 'readModelBatch').mockResolvedValue([DataSpaceDesignApi.projectModel(model, fields, 'id')])
+    vi.spyOn(lowcodeApi.dataSpace.design, 'readModelBatch').mockResolvedValue([DataSpaceDesignApi.projectModel(model, fields, {kind:'source',name:'id'})])
     const capture = vi.fn<(sha256: string) => void>()
     const captured = await runtimeSpace.assembleLowcodeRuntimeDataSetPlan({projectId, scenarioId, text: original,
       assertCurrent: () => undefined, modelBinding: {version: 2, capture}})
@@ -363,7 +363,7 @@ describe('lowcode page publication resolver', () => {
     vi.spyOn(lowcodeApi.design, 'readTextFile').mockResolvedValue(plan)
     vi.spyOn(lowcodeApi.dataSpace.design, 'readSpaceDefinition').mockResolvedValue({dataSpaceId: scenarioId, name: 'Orders'})
     const models = vi.spyOn(lowcodeApi.dataSpace.design, 'readModelBatch')
-      .mockResolvedValue([DataSpaceDesignApi.projectModel(originalScope, fieldRows, 'id')])
+      .mockResolvedValue([DataSpaceDesignApi.projectModel(originalScope, fieldRows, {kind:'source',name:'id'})])
     const runtimeSource = {projectId, scenarioId, text: plan, assertCurrent: () => undefined}
     const capture = vi.fn<(sha256: string) => void>()
     const versionOption = version === undefined ? {} : {version}
@@ -405,7 +405,7 @@ describe('lowcode page publication resolver', () => {
     })
     const nextScope = {...originalScope, ...(change === 'model distinct' ? {Distinct: 1} : {}),
       ...(change === 'model filter' ? {Filter: '{"Field":"department","Operator":"Equal","Value":"west"}'} : {})}
-    models.mockResolvedValue([DataSpaceDesignApi.projectModel(nextScope, [...nextFields].reverse(), 'id')])
+    models.mockResolvedValue([DataSpaceDesignApi.projectModel(nextScope, [...nextFields].reverse(), {kind:'source',name:'id'})])
     const query = vi.spyOn(lowcodeHttp, 'request').mockResolvedValue({status: 200, statusText: 'OK', headers: {}, data: {
       Code: 200, Result: {primaryKeyField: 'id', allowAdd: false, data: {Items: [{department: 'west', amount: 30}], Count: 1}},
     }})
@@ -1245,7 +1245,7 @@ it.each(['B', 'A again', 'read-only A'])('checks tenant assignment boundaries fo
       modelBinding: {modelId: 'MODEL', modelName: 'Tickets'}, views: {default: {commitMode: 'staged'}},
     }}}})
   vi.spyOn(lowcodeApi.dataSpace.design, 'readSpaceDefinition').mockResolvedValue({dataSpaceId: scenarioId, name: 'Tickets'})
-  vi.spyOn(lowcodeApi.dataSpace.design, 'readModelBatch').mockResolvedValue([DataSpaceDesignApi.projectModel(model, fields, 'id')])
+  vi.spyOn(lowcodeApi.dataSpace.design, 'readModelBatch').mockResolvedValue([DataSpaceDesignApi.projectModel(model, fields, {kind:'source',name:'id'})])
   const request = vi.spyOn(lowcodeHttp, 'request').mockRejectedValue(new Error('Unexpected dispatch'))
   const response = (Result: unknown) => ({status: 200, statusText: 'OK', headers: {}, data: {Code: 200, Result}})
   const instances: DataSet[] = []
@@ -1351,7 +1351,7 @@ it.each(['old instance','switched back','other database','other model'])(
     const source = {projectId,scenarioId,text,assertCurrent:()=>undefined}
     vi.spyOn(lowcodeApi.dataSpace.design,'readSpaceDefinition').mockResolvedValue({dataSpaceId:scenarioId,name:'Tickets'})
     const descriptors = vi.spyOn(lowcodeApi.dataSpace.design,'readModelBatch')
-      .mockResolvedValue([DataSpaceDesignApi.projectModel(model,fields,'id')])
+      .mockResolvedValue([DataSpaceDesignApi.projectModel(model,fields,{kind:'source',name:'id'})])
     const request = vi.spyOn(lowcodeHttp,'request').mockRejectedValue(Error('unexpected business query'))
     const capture = vi.fn<(hash:string)=>void>()
     const old = await runtimeSpace.assembleLowcodeRuntimeDataSetPlan({...source,modelBinding:{version:2,capture}})
@@ -1360,7 +1360,7 @@ it.each(['old instance','switched back','other database','other model'])(
       if (mode === 'switched back') saveExecutionScope(projectId,'A')
       if (mode.startsWith('other')) {
         const other = mode === 'other database' ? {...model,DbId:'SECOND'} : {...model,rowid:'SECOND'}
-        descriptors.mockResolvedValue([DataSpaceDesignApi.projectModel(other,fields.map(field=>({...field,dataModelId:other.rowid})),'id')])
+        descriptors.mockResolvedValue([DataSpaceDesignApi.projectModel(other,fields.map(field=>({...field,dataModelId:other.rowid})),{kind:'source',name:'id'})])
         await expect(runtimeSpace.assembleLowcodeRuntimeDataSetPlan({...source,
           modelBinding:{version:2,expectedSha256:capture.mock.calls[0]![0]}}).then(ds=>ds.destroy()))
           .rejects.toThrow('PAGE_PUBLICATION_MODEL_BINDING')

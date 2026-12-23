@@ -50,14 +50,15 @@ function assembleDimension(http: ApiBackend, api: DataSpaceRuntimeApi, anchorMet
   if (anchorMetadata) {
     extend('Bil_Dimension_Source_Binding', ['source_model_id', 'effective_from', 'effective_to', 'projection_role', 'account_field_id', 'account_field_name'])
     extend('Bil_Dimension_Source_Mapping', ['source_field_id', 'target_definition_id'])
-    extend('Bil_Dimension_Source_Collection', ['id'])
-    extend('Bil_Dimension_Source_Commit_Policy', ['id', 'status'])
-    extend('Bil_Dimension_Source_Commit_Field', ['id', 'source_path', 'required_flag'])
+    extend('Bil_Dimension_Source_Commit_Policy', ['status'])
+    extend('Bil_Dimension_Source_Commit_Field', ['source_path', 'required_flag'])
     extend('Bil_Dimension_Rule_Template', ['template_category', 'source_pk_field', 'biz_no_field', 'biz_date_field', 'builtin_flag',
       'voucher_required', 'auto_voucher_write', 'stop_after_match'])
   }
   const idKeyed = ['Bil_Dimension_Source_Binding', 'Bil_Dimension_Source_Mapping', 'Bil_Dimension_Definition', 'Bil_Dimension_Source_Collection',
     'Bil_Dimension_Source_Commit_Policy', 'Bil_Dimension_Source_Commit_Field']
+  // 缺少来源锚点的业务字段时，正式表本身的行键仍存在。
+  for (const name of idKeyed) extend(name, ['id'])
   const integerStatus = ['Bil_Dimension_Source_Binding', 'Bil_Dimension_Source_Commit_Policy']
   const models = buildFormalModels(fields).map(model => {
     const binding = source[model.name]!.modelBinding

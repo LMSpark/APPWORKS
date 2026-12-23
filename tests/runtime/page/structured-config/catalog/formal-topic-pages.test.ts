@@ -28,7 +28,7 @@ vi.mock('@spark-appworks/spark-app', async () => {
   const {NativePageRuntimeSession} = await import('../../../../../packages/spark-app/src/router/native-page-runtime-session')
   return {NativePageRuntimeSession, useSystemPageDirtySource: () => {}}
 })
-const state = vi.hoisted(() => ({http: undefined as unknown as ApiBackend, runtime: undefined as unknown as DataSpaceRuntimeApi,appId:'D99A1DCE9894698799101EFD70F8FC76'}))
+const state = vi.hoisted(() => ({instanceSource:{sourceId:'DB',sourceTableId:'RUNS'},statusFieldId:'status',http: undefined as unknown as ApiBackend, runtime: undefined as unknown as DataSpaceRuntimeApi,appId:'D99A1DCE9894698799101EFD70F8FC76'}))
 vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: () => ({scenarioViews: {readText: async (id: string) => topicTexts[id] ?? null}}),
 }))
@@ -43,10 +43,14 @@ vi.mock('@/platform-adapters/lowcode-http', () => {
           const fields=sourceName==='Base_ImportData_log'
             ? ['rowid','batch_id','type','import_status','uploadFileName']
             : ['rowid','log_id','db_name','table_name','row_count']
-          return buildFormalModels({[sourceName]:fields})[0]!
+          return {...buildFormalModels({[sourceName]:fields})[0]!,sourceTableId:`${sourceName}-register`}
         }
         const fields=sourceName==='Base_Workflow_Instance'?['rowid','workflow_id','status']:['rowid','workflow_instance_id','node_id','status']
-        return buildFormalModels({[sourceName]:fields})[0]!
+        const model = buildFormalModels({[sourceName]:fields})[0]!
+        if(sourceName==='Base_Workflow_Instance'){
+          return {...model,...state.instanceSource,fields:model.fields.map(field=>field.name==='status'?{...field,id:state.statusFieldId}:field)}
+        }
+        return {...model,sourceId:'NODE-DB',sourceTableId:'STEPS'}
       },
       readModelBatch: async ({dataSpaceId, metaNames}: {dataSpaceId: string; metaNames: string[]}) => topicModels(dataSpaceId).filter(model => metaNames.includes(model.metaName)),
       readRelations: async () => [],
@@ -75,6 +79,8 @@ class TopicBackend extends ApiBackend{
  }
 }
 beforeEach(() => {
+  state.statusFieldId='status'
+  state.instanceSource = {sourceId:'DB',sourceTableId:'RUNS'}
   state.appId='D99A1DCE9894698799101EFD70F8FC76'
   state.http = new TopicBackend(); state.http.primaryKeys['Base_FileInspectConfig'] = 'id'
   state.http.primaryKeys['_base_dbInfo']='Id'
@@ -492,7 +498,7 @@ describe('formal topic catalog pages', () => {
       expect(state.http.saves[0]?.table).toBe('Base_WorkflowDefinition')
     }
   })
-  it.each(['read','other-definition','hidden','changed'])('checks one run from the selected workflow through both registered models (%s)',async mode=>{
+  it.each(['read','other-definition','hidden','changed','database','registration','field-registration','missing-registration'])('checks one run from the selected workflow through both registered models (%s)',async mode=>{
     const run={rowid:'I1',workflow_id:mode==='other-definition'?'W2':'W1',status:'RUNNING'}
     state.http.records['Base_Workflow_Instance']=[run,{...run,rowid:'I2'}]
     state.http.records['Base_Workflow_NodeInstance']=[
@@ -500,6 +506,13 @@ describe('formal topic catalog pages', () => {
       {rowid:'S2',workflow_instance_id:'I2',node_id:'N2',status:'FAILED'},
     ]
     if(mode==='hidden')state.http.hiddenFields['Base_Workflow_NodeInstance']=['status']
+    if(mode==='missing-registration')state.instanceSource.sourceTableId=''
+    if(mode==='database'||mode==='registration'||mode==='field-registration')state.http.beforeDefinitionRead=async table=>{
+      if(table!=='Base_Workflow_NodeInstance')return
+      if(mode==='database')state.instanceSource.sourceId='NEW-DB'
+      else if(mode==='field-registration')state.statusFieldId='OTHER-FIELD'
+      else state.instanceSource.sourceTableId='OTHER'
+    }
     if(mode==='changed')state.http.beforeDefinitionRead=async table=>{if(table==='Base_Workflow_NodeInstance')run.status='FAILED'}
     const path=`/apps/${state.appId}/catalog`
     const router=createRouter({history:createMemoryHistory(),routes:[{path,component:Workflow,meta:{blueprintScenarioId:WORKFLOW}}]})

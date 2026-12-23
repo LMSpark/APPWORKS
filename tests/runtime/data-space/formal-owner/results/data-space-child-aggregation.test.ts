@@ -39,7 +39,7 @@ function setup(expression: string, local = false, remoteChild = false, unboundPa
       if (only && tableName !== only) continue
       const isLocal = local && !(remoteChild && tableName === 'Items')
       const formal = DataSpaceDesignApi.projectModel({rowid: modelId, Name: tableName, MetaName: tableName, Type: isLocal ? '数组' : '数据库表'},
-        fields.map(name => ({rowid: `${modelId}-${name}`, dataModelId: modelId, Name: name, FieldType: 'number', IsOutput: 1, IsPKey: name === 'id' ? 1 : 0})), 'id')
+        fields.map(name => ({rowid: `${modelId}-${name}`, dataModelId: modelId, Name: name, FieldType: 'number', IsOutput: 1, IsPKey: name === 'id' ? 1 : 0})), {kind:'source',name:'id'})
       runtime.bindModelView(set.getView(tableName)!, formal, isLocal
         ? {arrayRows: tableName === 'Orders' ? [{id: 1, price: 3}] : [{id: 10, orderId: 1, amount: 5}, {id: 11, orderId: 1, amount: 7}]}
         : {})

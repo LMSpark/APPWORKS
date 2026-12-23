@@ -37,7 +37,7 @@ function setup() {
     {rowid: 'KEY', dataModelId: 'MODEL', Name: 'rowid', FieldType: 'string', IsOutput: 1},
     {rowid: 'CAPTION', dataModelId: 'MODEL', Name: 'caption', FieldType: 'string', IsOutput: 1},
     {rowid: 'PAYLOAD', dataModelId: 'MODEL', Name: 'payload', FieldType: 'json', IsOutput: 1},
-  ], 'rowid')
+  ], {kind:'source',name:'rowid'})
   const ds = DataSet.fromJson({scenarioId: 'SPACE', tables: {InternalConfig: {tableName: 'InternalConfig',
     resourceType: 'logical-view', modelBinding: {modelId: 'MODEL', modelName: 'NestedView'},
     columns: [{name: 'rowid', type: 'string', isPrimaryKey: true}, {name: 'caption', type: 'string'}, {name: 'payload', type: 'json'}],

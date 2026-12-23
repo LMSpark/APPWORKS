@@ -31,6 +31,8 @@ type DataSpaceQueryCacheOptions = ConstructorParameters<typeof DataSpaceQueryRes
 type DataSpaceQueryCacheQueryInput = Readonly<{
   /** 按原 DataSet 检查本次读取，缓存命中或加入在途查询也必须核对。 */
   assertQueryCurrent?: () => void
+  /** 每次按表校验当前行键。闭包随调用变化，不参与请求身份和缓存匹配。 */
+  assertKeyCurrent?: () => void
   /** 原视图本次加载仍有效。调用归属独立于查询键及缓存定义。 */
   isInvocationCurrent?: () => boolean
   /** 正式模型图生成的本次结果列及守卫；独立于页面结果缓存策略。 */
@@ -106,8 +108,12 @@ export class DataSpaceQueryCache {
 
   /** 按查询身份与输入选择复用或重新装载结果。 */
   public async query(input: DataSpaceQueryCacheQueryInput): Promise<DataSpaceQueryContext> {
+    const assertCurrent = () => {
+      input.assertQueryCurrent?.()
+      input.assertKeyCurrent?.()
+    }
     input.projection?.assertCurrent()
-    input.assertQueryCurrent?.()
+    assertCurrent()
     const isInvocationCurrent = input.isInvocationCurrent
     assertQueryInvocationCurrent(isInvocationCurrent)
     const options = input.options ?? {}
@@ -120,7 +126,7 @@ export class DataSpaceQueryCache {
       input.projection?.owner, input.projection?.signature, input.projection?.columns, { ...executionOptions,
       ...(executionOptions.filter === undefined ? {} : { filter: executionOptions.filter?.toJSON() ?? null }) }])
     const load = () => this.load({key, normalized, executionOptions, config, ...(cache?.accept ? {accept: cache.accept} : {}),
-      ...(input.assertQueryCurrent ? {assertQueryCurrent: input.assertQueryCurrent} : {}),
+      assertQueryCurrent: assertCurrent,
       ...(isInvocationCurrent ? {isInvocationCurrent} : {}),
       ...(input.projection === undefined ? {} : {projection: input.projection})})
     const context = cache === undefined ? await load() : await this.#results.query({
@@ -129,7 +135,7 @@ export class DataSpaceQueryCache {
     })
     context.assertIdentity(normalized)
     input.projection?.assertCurrent()
-    input.assertQueryCurrent?.()
+    assertCurrent()
     assertQueryInvocationCurrent(isInvocationCurrent)
     return context
   }

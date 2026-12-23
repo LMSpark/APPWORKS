@@ -3,12 +3,17 @@ import {DataViewFilterCodec} from '@spark-appworks/spark-data'
 import {HttpClientBase, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
 import type {DataSpaceDesignApi} from '@/platform-adapters/api'
 
+// 正式字段、模型和本次查询回执须使用同一登记键。
+function catalogKey(name: string): string {
+  return name === 'Base_UserInfo' ? 'ID' : name === '_Base_ParamList' ? 'parid' : 'rowid'
+}
+
 export function buildFormalModels(entries: Record<string, readonly string[]>, resolveId = (name: string) => `${name}-model`) {
   return Object.entries(entries).map(([name, fields]) => ({
     id: resolveId(name), name, metaName: name, sourceType: 'table', sourceId: 'DB', sourceName: name,
-    primaryKey: name === 'Base_UserInfo' ? 'ID' : 'rowid', businessMain: false, raw: {},
+    primaryKey: catalogKey(name), businessMain: false, raw: {},
     fields: fields.map((field, order) => ({id: field, modelId: resolveId(name), name: field, canonicalName: field,
-      primaryKey: field === (name === 'Base_UserInfo' ? 'ID' : 'rowid'), description: field, type: 'string',
+      primaryKey: field === catalogKey(name), description: field, type: 'string',
       output: true, computed: false, order, orderType: '', raw: {}})),
   })) satisfies Array<Awaited<ReturnType<DataSpaceDesignApi['readModel']>>>
 }
@@ -42,7 +47,7 @@ export class StructuredCatalogHttp extends HttpClientBase {
       const filter = new DataViewFilterLocal(DataViewFilterCodec.decode(body.Table[0].Filter))
       rows = rows.filter(row => filter.matches(row))
     }
-    return {data: {Code: 200, Result: {primaryKeyField: name === 'Base_UserInfo' ? 'ID' : name === '_Base_ParamList' ? 'parid' : 'rowid', allowAdd: true,
+    return {data: {Code: 200, Result: {primaryKeyField: catalogKey(name), allowAdd: true,
       lingma_sys_key: 'table-key', data: {Items: rows.map(row => ({...row, lingma_sys_key: 'row-key',
         lingma_sys_params: {r: [], e: [], h: [], m: [], d: false}})), Count: rows.length}}},
       status: 200, statusText: 'OK', headers: {}}

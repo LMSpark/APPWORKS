@@ -1,12 +1,12 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
 import {fieldEditReloadBatch, fieldEditSaveBatch, fieldEditStageOutputBatch} from '@/platform-adapters/data-space/model-source/field/field-edit-session'
 import {LowcodeDataSpacePrimaryKey} from '@/platform-adapters/data-space/model-source/field/primary-key'
-import {dataSpacePageFixture} from '../data-space-page.fixture'
+import {dataSpacePageFixture, type ModelFixtureOptions} from '../data-space-page.fixture'
 
 const fixtures: ReturnType<typeof dataSpacePageFixture>[] = []
 afterEach(() => {vi.restoreAllMocks(); fixtures.splice(0).forEach(f => f.dispose())})
-async function setup(extra: Parameters<typeof dataSpacePageFixture>[0] = {}, withoutReferences = false) {
-  const f = dataSpacePageFixture({allowSourceEdit: true, allowFieldAdd: true, allowFieldEdit: true, formalProjection: true,
+async function setup(extra: ModelFixtureOptions = {}, withoutReferences = false) {
+  const f = dataSpacePageFixture({allowSourceEdit: true, allowFieldAdd: true, allowFieldEdit: true, formalProjection: {kind:'model'},
     editableFieldProperties: ['IsPKey', 'IsOutput', 'description'], sourceFields: [
       {rowid: 'PK', dataModelId: 'M1', type: 'dataModel', Name: 'rowid', AsName: '', FieldType: 'string', IsPKey: 1, IsOutput: 1, ValueFun: ''},
       {rowid: 'CODE', dataModelId: 'M1', type: 'dataModel', Name: 'code', AsName: 'businessCode', FieldType: 'string', IsPKey: 0, IsOutput: 0, ValueFun: ''},

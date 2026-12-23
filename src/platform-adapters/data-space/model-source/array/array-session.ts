@@ -341,7 +341,7 @@ function arrayPlan(host: ArraySessionHost, input: ArrayPlanInput = {}) {
   if(additions.length&&host.fields.addActionState()!=='enabled')throw new Error('当前查询不允许新增数组字段')
   if(removals.some(row=>host.fields.deleteActionState(row)!=='enabled'))throw new Error('当前查询不允许删除数组字段')
   const candidateRows=rows.filter(r=>!removals.includes(r)).map(r=>({...r,...changes.find(c=>c.id===r['rowid'])?.patch}))
-  const candidate=DataSpaceDesignApi.projectModel({...model,...patch},[...candidateRows,...additions.map((r,index)=>({...r,rowid:`new:${index}`}))],'')
+  const candidate=DataSpaceDesignApi.projectModel({...model,...patch},[...candidateRows,...additions.map((r,index)=>({...r,rowid:`new:${index}`}))],{kind:'model'})
   if(structural)DataSpaceDesignApi.resolveFields(candidate)
   const fieldRenames=changes.filter(change=>Object.hasOwn(change.patch,'Name')).map(change=>({id:change.id,name:String(change.patch['Name'])}))
   const references:ModelNameChange[]=withReferences&&fieldRenames.length?LowcodeDataSpaceFieldRemoveReferences.prepareRenames({views: arrayReferenceViews(host), modelId: host.modelId, mappings: fieldRenames, primaryReplacement: prepared.model.PrimaryKeyFields}):[]
@@ -356,7 +356,7 @@ function arrayPlan(host: ArraySessionHost, input: ArrayPlanInput = {}) {
     if(!view||!row)throw new Error('数组引用定义身份丢失')
     arrayPermissions(view,row,{[reference.property]:reference.after})
   }
-  return{original:DataSpaceDesignApi.projectModel(model,rows,''),candidate,changes,removals,additions,patch,references,fieldRenames}
+  return{original:DataSpaceDesignApi.projectModel(model,rows,{kind:'model'}),candidate,changes,removals,additions,patch,references,fieldRenames}
 }
 /** 放弃本次未提交表头与模型数据编辑。 */
 function arrayDiscard(host: ArraySessionHost): void {arrayEditable(host);host.models.discardEditingRows([host.modelId]);host.fields.discardPendingChanges([...host.flow.fieldIds]);host.flow.fieldIds.clear()}

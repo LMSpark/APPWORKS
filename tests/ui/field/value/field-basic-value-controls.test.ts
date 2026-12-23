@@ -244,7 +244,7 @@ describe('基础值字段组件', () => {
       {rowid: 'NAME', dataModelId: 'MODEL', Name: 'rawName', AsName: 'name', FieldType: 'string', IsOutput: 1,
         ValueFun: {Type: 'GetConstValue', Value: 0}},
       {rowid: 'ASSIGNEE', dataModelId: 'MODEL', Name: 'assignee', FieldType: 'string', IsOutput: 1},
-    ], 'id')
+    ], {kind:'source',name:'id'})
     const view = await createCurrentRowDataView({name: 'Server output', assignee: ''}, false, formal)
     if (kind === 'new') {
       await view.addRowWithIdentity({field: 'id', value: 'new'}, {})

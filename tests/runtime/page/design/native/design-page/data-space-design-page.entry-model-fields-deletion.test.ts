@@ -97,7 +97,7 @@ describe('native data-space design entry', () => {
   })
 
   it('saves unified model fields, request settings and data processing then independently assembles the definition', async () => {
-    const f = fixture({allowSourceEdit: true, formalProjection: true, allowFieldEdit: true,
+    const f = fixture({allowSourceEdit: true, formalProjection: {kind:'source',name:'rowid'}, allowFieldEdit: true,
       editableFieldProperties: ['description', 'Expression', 'allowAIAdd'],
       desensitizationRules: [{rowid: 'RULE', name: '金额脱敏'}],
       sourceFields: [

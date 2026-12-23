@@ -1168,7 +1168,7 @@ describe('DataView original query execution boundary', () => {
     const model = DataSpaceDesignApi.projectModel({rowid: 'MODEL-1', Name: 'Payroll', Type: '数据库表', MetaName: 'PayrollSalary'}, [
       {rowid: 'KEY', dataModelId: 'MODEL-1', Name: 'rowid', FieldType: 'string', IsOutput: 1},
       {rowid: 'SALARY', dataModelId: 'MODEL-1', Name: 'salary', FieldType: 'number', IsOutput: 1},
-    ], 'rowid')
+    ], {kind:'source',name:'rowid'})
     const runtime = api.dataSpace.runtime
     runtime.bindModelView(view, model)
     await view.loadFromServer()

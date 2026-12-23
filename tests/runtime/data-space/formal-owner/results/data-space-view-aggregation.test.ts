@@ -22,7 +22,7 @@ function setup(valueFunction: string, options: FixtureOptions = {}) {
     {rowid: 'DEPT', dataModelId: 'MODEL', Name: 'dept', AsName: 'department', FieldType: 'string', IsOutput: 1},
     {rowid: 'AMOUNT', dataModelId: 'MODEL', Name: 'amount', AsName: 'revenue', FieldType: 'number', IsOutput: 1},
   ].map(field => ({...field, FieldType: options.fieldTypes?.[field.Name] ?? field.FieldType,
-    Group: options.modelGroups?.[field.Name] ?? 0, ValueFun: options.modelValueFunctions?.[field.Name] ?? ''})), 'rowid')
+    Group: options.modelGroups?.[field.Name] ?? 0, ValueFun: options.modelValueFunctions?.[field.Name] ?? ''})), {kind:'source',name:'rowid'})
   let scope = 'CURRENT'
   class QueryHttp extends HttpClientBase {
     readonly requests: RequestConfig[] = []
@@ -119,7 +119,7 @@ describe('DataView server query aggregation', () => {
     const formal = DataSpaceDesignApi.projectModel({rowid: 'ARRAY', Name: 'Items', Type: '数组', MetaName: 'Items'}, [
       {rowid: 'KEY', dataModelId: 'ARRAY', Name: 'id', FieldType: 'string', IsOutput: 1, IsPKey: 1},
       {rowid: 'VALUE', dataModelId: 'ARRAY', Name: 'amount', FieldType: 'number', IsOutput: 1},
-    ], 'id')
+    ], {kind:'source',name:'id'})
     const dataSet = DataSet.fromJson({scenarioId: 'SCENE', tables: {Items: {tableName: 'Items', resourceType: 'static-data',
       modelBinding: {modelId: 'ARRAY', modelName: 'Items'},
       columns: [{name: 'id', type: 'string', isPrimaryKey: true}, {name: 'amount', type: 'number'}],

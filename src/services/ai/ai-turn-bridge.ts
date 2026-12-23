@@ -38,26 +38,19 @@ type LowcodeTurnIdentity = Readonly<{
 
 type LowcodeTurnOutcome = Readonly<{
   result: AiAgentStreamTurnResult
-  sessionId: string
-  pendingTurnId?: string
   toolNames: ReadonlyMap<string, string>
 }>
 
 type LowcodeTurnCollector = Readonly<{
   result: Promise<LowcodeTurnOutcome>
-  bind(identity: LowcodeTurnIdentity): void
+  bind(identity: LowcodeTurnIdentity, previous?: LowcodeToolBinding): void
   close(): void
 }>
 
 type LowcodeToolBinding = Readonly<{
   input: AiAgentStreamTurnInput
-  sessionId: string
-  pendingTurnId: string
+  serviceTurn: NonNullable<AiAgentStreamTurnResult['serviceTurn']>
   toolNames: ReadonlyMap<string, string>
-}>
-
-type PendingContinuation = Readonly<{
-  collector: LowcodeTurnCollector
 }>
 
 /** 一轮代理请求的总时限、空闲时限及请求被接受后的通知。 */
@@ -73,15 +66,17 @@ export type AiAgentTurnBridgeOptions = Readonly<{
 export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {}): AiAgentTurnCallbacks {
   const timeouts = readTimeouts(options)
   const toolBindings = new Map<string, LowcodeToolBinding>()
-  const continuations = new Map<string, PendingContinuation>()
+  const continuations = new Map<string, LowcodeTurnCollector>()
 
   return {
     prepareSession: () => Promise.resolve(),
     executeTurn: async (input) => {
-      const continuation = continuations.get(input.sessionId)
-      if (continuation !== undefined) {
-        continuations.delete(input.sessionId)
-        const outcome = await continuation.collector.result
+      if (input.continuationOf !== undefined) {
+        const key = toToolBindingKey(input.sessionId, input.continuationOf)
+        const continuation = continuations.get(key)
+        if (!continuation) throw new Error('lowcode Agent 续接缺少原轮次回传，禁止重新派发')
+        continuations.delete(key)
+        const outcome = await continuation.result
         retainToolBinding(toolBindings, input, outcome)
         return outcome.result
       }
@@ -94,6 +89,7 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
       let collector: LowcodeTurnCollector | undefined
       try {
         const connection = await waitForAppSseConnectionLease()
+        if (input.signal?.aborted) throw new Error('lowcode Agent turn 已取消')
         collector = createLowcodeTurnCollector(input, timeouts, connection)
         connection.assertCurrent()
         // lowcode /api/ai/turns 每次创建一段新的持久会话；不复用 spark-ai
@@ -116,35 +112,45 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
         throw new Error(`lowcode Agent 工具回传缺少真实 turn 绑定：${input.turn.turnId}`)
       }
       toolBindings.delete(bindingKey)
+      const remaining = new Map(binding.toolNames)
       const toolResults = input.messages
         .filter(message => message.role === 'tool')
         .map((message) => {
           const toolCallId = message.tool_call_id?.trim() ?? ''
-          const toolName = binding.toolNames.get(toolCallId)
+          const toolName = remaining.get(toolCallId)
           if (toolCallId === '' || toolName === undefined) {
             throw new Error(`lowcode Agent 工具结果无法匹配真实工具调用：${toolCallId || '(empty)'}`)
           }
+          remaining.delete(toolCallId)
           return { toolCallId, toolName, result: message.content }
         })
-      if (toolResults.length === 0) {
-        throw new Error('lowcode Agent append 只接受真实前端工具结果')
+      if (toolResults.length === 0 || remaining.size > 0) {
+        throw new Error('lowcode Agent 工具结果未覆盖原调用，未回传')
       }
 
-      const connection = await waitForAppSseConnectionLease()
-      const collector = createLowcodeTurnCollector(binding.input, timeouts, connection)
-      collector.bind({ sessionId: binding.sessionId, turnId: binding.pendingTurnId })
-      continuations.set(input.sessionId, { collector })
+      const {sessionId, pendingTurnId, acceptedTurnId} = binding.serviceTurn
+      let collector: LowcodeTurnCollector | undefined
+      let sent = false
       try {
+        const connection = await waitForAppSseConnectionLease()
+        if (binding.input.signal?.aborted) throw new Error('lowcode Agent 工具回传已取消')
         connection.assertCurrent()
+        if (!input.final) {
+          collector = createLowcodeTurnCollector(binding.input, timeouts, connection)
+          collector.bind({sessionId, turnId: pendingTurnId}, binding)
+        }
+        sent = true
         await lowcodeRealtime.appendAgentToolResults({
-          sessionId: binding.sessionId,
-          turnId: binding.pendingTurnId,
+          sessionId,
+          turnId: pendingTurnId,
           toolResults,
         })
+        if (collector) continuations.set(bindingKey, collector)
       } catch (error) {
-        continuations.delete(input.sessionId)
-        collector.close()
-        throw error
+        collector?.close()
+        const status = sent ? '工具回传结果未确认，请核原操作，勿重复提交' : '未回传工具结果'
+        const reason = error instanceof Error ? error.message : String(error)
+        throw new Error(`${status} · 服务会话 ${sessionId} · 受理轮次 ${acceptedTurnId} · 工具轮次 ${pendingTurnId} · ${reason}`, {cause: error})
       }
     },
   }
@@ -156,6 +162,7 @@ function createLowcodeTurnCollector(
   connection: AppSseConnectionLease,
 ): LowcodeTurnCollector {
   let identity: LowcodeTurnIdentity | null = null
+  let previous: LowcodeToolBinding | undefined
   let settled = false
   let text = ''
   const toolCalls: AiAgentTransportToolCall[] = []
@@ -189,11 +196,13 @@ function createLowcodeTurnCollector(
     clearTimers()
     input.signal?.removeEventListener('abort', handleAbort)
   }
-  const fail = (error: unknown): void => {
+  const fail = (error: Error): void => {
     if (settled) return
     settled = true
     cleanup()
-    rejectResult?.(error)
+    const source = identity && `服务会话 ${identity.sessionId} · 受理轮次 ${previous?.serviceTurn.acceptedTurnId ?? identity.turnId}`
+    const prior = previous ? ` · 工具轮次 ${previous.serviceTurn.pendingTurnId}` : ''
+    rejectResult?.(source ? new Error(`${error.message} · ${source}${prior}`, {cause: error}) : error)
   }
   const complete = (): void => {
     if (settled || identity === null) return
@@ -205,9 +214,12 @@ function createLowcodeTurnCollector(
         text: toolCalls.length > 0 ? '' : text,
         toolCalls,
         assistantMessagePersisted: true,
+        ...(pendingTurnId === undefined ? {} : {serviceTurn: Object.freeze({
+          sessionId: identity.sessionId,
+          acceptedTurnId: previous?.serviceTurn.acceptedTurnId ?? identity.turnId,
+          pendingTurnId,
+        })}),
       },
-      sessionId: identity.sessionId,
-      ...(pendingTurnId === undefined ? {} : { pendingTurnId }),
       toolNames,
     })
   }
@@ -227,7 +239,8 @@ function createLowcodeTurnCollector(
     const context = readEventContext(event)
     if (context?.sessionId !== bound.sessionId) return
     const isRootTurn = context.turnId === bound.turnId
-    const isChildTurn = context.turnId.startsWith(`${bound.turnId}_`)
+    const isChildTurn = context.turnId.startsWith(`${bound.turnId}_`) &&
+      /^(0|[1-9][0-9]*)$/.test(context.turnId.slice(bound.turnId.length + 1))
     if (!isRootTurn && !isChildTurn) return
     resetIdleTimer()
     if (!event.ok) {
@@ -241,8 +254,21 @@ function createLowcodeTurnCollector(
         fail(new Error('lowcode tool_call 事件缺少有效工具调用'))
         return
       }
-      if (!toolCalls.some(item => item.id === call.id)) toolCalls.push(call)
-      pendingTurnId ??= context.turnId
+      if (isRootTurn && previous?.toolNames.has(call.id)) return
+      // 服务按待处理轮次消费结果，且每次回传都会续跑，不能拼入第一笔或逐笔盲发。
+      if (pendingTurnId !== undefined && pendingTurnId !== context.turnId) {
+        fail(new Error('同批工具来自不同待处理轮次，未派发，请核对原会话'))
+        return
+      }
+      const original = toolCalls.find(item => item.id === call.id)
+      if (original) {
+        if (original.function.name !== call.function.name || original.function.arguments !== call.function.arguments) {
+          fail(new Error('同一轮次工具调用号对应多份内容，未派发'))
+        }
+        return
+      }
+      toolCalls.push(call)
+      pendingTurnId = context.turnId
       emitStreamEvent(input, 'result', event.data)
       scheduleToolCompletion()
       return
@@ -276,10 +302,14 @@ function createLowcodeTurnCollector(
 
   return {
     result,
-    bind(nextIdentity) {
+    bind(nextIdentity, prior) {
       if (identity !== null) throw new Error('lowcode Agent collector 已绑定真实 turn')
       identity = nextIdentity
-      for (const event of unboundEvents.splice(0)) handleEvent(event)
+      previous = prior
+      for (const event of unboundEvents.splice(0)) {
+        if (settled) break
+        handleEvent(event)
+      }
     },
     close() {
       fail(new Error('lowcode Agent collector 已关闭'))
@@ -293,13 +323,12 @@ function retainToolBinding(
   outcome: LowcodeTurnOutcome,
 ): void {
   if (outcome.result.toolCalls.length === 0) return
-  if (outcome.pendingTurnId === undefined) {
+  if (outcome.result.serviceTurn === undefined) {
     throw new Error('lowcode Agent 工具调用缺少后端 pending turnId')
   }
   bindings.set(toToolBindingKey(input.sessionId, input.turn.turnId), {
     input,
-    sessionId: outcome.sessionId,
-    pendingTurnId: outcome.pendingTurnId,
+    serviceTurn: outcome.result.serviceTurn,
     toolNames: outcome.toolNames,
   })
 }
@@ -356,7 +385,10 @@ function readLowcodeToolCall(data: unknown): AiAgentTransportToolCall | null {
     return null
   }
   const fn = isRecord(parsed) && isRecord(parsed['function']) ? parsed['function'] : null
-  const rawArguments = fn?.['arguments']
+  if (fn === null || !isRecord(parsed) ||
+    (Object.hasOwn(parsed, 'id') && readText(parsed['id']) !== toolCallId) ||
+    (Object.hasOwn(fn, 'name') && readText(fn['name']) !== toolName)) return null
+  const rawArguments = fn['arguments']
   return {
     id: toolCallId,
     type: 'function',

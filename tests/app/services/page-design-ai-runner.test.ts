@@ -698,7 +698,8 @@ it('页面设计正式定义经工具轮次交出原稿和候选，人工审查�
           toolCalls.push({id, type:'function', function:{name:'model_script', arguments:JSON.stringify({script})}})
         }
       }
-      return {text:'', assistantMessagePersisted:true, toolCalls}
+      return {text:'', assistantMessagePersisted:true, toolCalls,
+        serviceTurn:{sessionId:'app-session', acceptedTurnId:'original', pendingTurnId:`original_${round}`}}
     },
     appendMessages:async({messages})=>{replies.push(...messages.filter(item=>item.role==='tool').map(item=>item.content))},
   })
@@ -716,7 +717,8 @@ it('页面设计正式定义经工具轮次交出原稿和候选，人工审查�
     const rule=files[0]!
     const ruleText=rule.view.getEditingRow(rule.id)?.['text']
     expect(result.fileCandidates,replies.join(' ').slice(-650)).toHaveLength(2)
-    const initial = {turnId:expect.any(String), round:8, callId:'call-8', toolName:'model_script'}
+    const initial = {turnId:expect.any(String), round:8, callId:'call-8', toolName:'model_script',
+      serviceTurn:{sessionId:'app-session', acceptedTurnId:'original', pendingTurnId:'original_8'}}
     expect(result.fileCandidates).toEqual(expect.arrayContaining([
       {name:'script.js',before:'baseline',proposed:revised,toolCalls:[initial, {...initial,callId:'revise'}]},
       {name:'rule.json',before:'[]',proposed:ruleText,toolCalls:[initial]},

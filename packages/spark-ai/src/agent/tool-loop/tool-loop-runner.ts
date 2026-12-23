@@ -150,6 +150,7 @@ public constructor(
     })
 
     // 首轮消息：仅包含最新用户输入
+    let continuationOf: string | undefined
     let pendingMessages = toCurrentTurnMessages(request)
     let pseudoToolCallNudgeCount = 0
     let planWithoutToolNudgeCount = 0
@@ -185,6 +186,7 @@ public constructor(
       // 调用 AI 后端流式接口
       const result = await this.callbacks.executeTurn({
         sessionId,
+        ...(continuationOf === undefined ? {} : {continuationOf}),
         scope,
         turn: llmTurn,
         systemPrompt,
@@ -197,12 +199,15 @@ public constructor(
         ...(request.onStreamEvent === undefined ? {} : { onStreamEvent: request.onStreamEvent }),
       })
 
+      continuationOf = undefined
+      // 服务已记录正文时只认结构化工具事件。解释中的示例没有正式待处理轮次。
+      const persisted = result.assistantMessagePersisted === true
       let controlledToolCalls = selectControlledRoundToolCalls({
         toolCalls: result.toolCalls,
-        assistantMessagePersisted: result.assistantMessagePersisted === true,
+        assistantMessagePersisted: persisted,
       })
 
-      if (controlledToolCalls.length === 0 && result.text.trim().length > 0) {
+      if (!persisted && controlledToolCalls.length === 0 && result.text.trim().length > 0) {
         const recovered = recoverAssistantTextToolCalls(result.text)
         if (recovered.length > 0) {
           controlledToolCalls = selectControlledRoundToolCalls({
@@ -214,7 +219,7 @@ public constructor(
 
       // 工具生产线回合不持久化解释性正文，避免把无效 token 带入下一轮。
       if (controlledToolCalls.length === 0 && result.text.trim().length > 0) {
-        if (containsPseudoToolCallText(result.text) && pseudoToolCallNudgeCount < MAX_PSEUDO_TOOL_CALL_NUDGES) {
+        if (!persisted && containsPseudoToolCallText(result.text) && pseudoToolCallNudgeCount < MAX_PSEUDO_TOOL_CALL_NUDGES) {
           pseudoToolCallNudgeCount += 1
           pendingMessages = [{ role: 'user', content: PSEUDO_TOOL_CALL_NUDGE }]
           continue
@@ -243,12 +248,17 @@ public constructor(
       const executedToolCalls: AiAgentTransportToolCall[] = []
       let lifecycleDirective: AiAgentLifecycleDirective | null = null
 
+      const serviceTurn = result.serviceTurn && Object.freeze({
+        sessionId: result.serviceTurn.sessionId, acceptedTurnId: result.serviceTurn.acceptedTurnId,
+        pendingTurnId: result.serviceTurn.pendingTurnId,
+      })
       for (const call of controlledToolCalls) {
         const output = await this.toolCallExecutor.execute({
           registration,
           scope,
           turn,
           round: currentRound,
+          ...(serviceTurn ? {serviceTurn} : {}),
           resolveToolName: (toolName) => toolNames.has(toolName) ? toolName : null,
           call,
           request,
@@ -271,7 +281,7 @@ public constructor(
         content: '',
         tool_calls: executedToolCalls,
       }
-      const messagesToAppend: AiAgentTransportMessage[] = result.assistantMessagePersisted === true
+      const messagesToAppend: AiAgentTransportMessage[] = persisted
         ? [...toolMessages]
         : [assistantMessage, ...toolMessages]
 
@@ -281,6 +291,7 @@ public constructor(
         turn: llmTurn,
         sessionId,
         messages: messagesToAppend,
+        ...(serviceTurn && (lifecycleDirective !== null || currentRound === maxRounds) ? {final: true} : {}),
       })
 
       // 生命周期终止：发送最终消息、停止会话、释放资源
@@ -293,13 +304,15 @@ public constructor(
           request,
           turn,
           sessionId,
-          messagesToAppend: [],
+          // 按服务轮次回传的工具已经结算。完成摘要留在本地，不能再占用同一个待处理键。
+          appendSummary: !serviceTurn,
           sessionStore,
           clearSelected,
         })
         return
       }
 
+      continuationOf = llmTurn.turnId
       // V4 后端已通过 appendMessages 持久化本轮 assistant(tool_calls)+tool 结果；
       // 下一轮只需让后端基于 session.conversation 继续，避免重复发送同一批消息。
       const executionPhaseNudge = resolveToolLoopNudge(registration, runtimeContext, 'execution_phase')
@@ -363,7 +376,7 @@ public constructor(
       request,
       turn,
       sessionId,
-      messagesToAppend,
+      appendSummary,
       sessionStore,
       clearSelected,
     } = input
@@ -381,20 +394,11 @@ public constructor(
           ...(lifecycleDirective.reason === undefined ? {} : { reason: lifecycleDirective.reason }),
         },
       })
-      messagesToAppend.push({
-        role: 'assistant',
-        content: lifecycleDirective.finalAssistantMessage,
+      if (appendSummary) await this.appendMessagesToTransport({
+        scope, request, turn, sessionId,
+        messages: [{role: 'assistant', content: lifecycleDirective.finalAssistantMessage}],
       })
     }
-
-    // 发送诊断事件 + 同步消息到服务端；若没有最终消息则只做本地生命周期收尾。
-    await this.appendMessagesToTransport({
-      scope,
-      request,
-      turn,
-      sessionId,
-      messages: messagesToAppend,
-    })
 
     // 停止会话 + 业务生命周期回调
     sessionStore.stopSession(runtimeContext, lifecycleDirective.reason ?? lifecycleDirective.status)
@@ -423,7 +427,9 @@ public constructor(
         messages: input.messages,
       },
     })
+    // 通知实际传输端何时释放原有监听。
     await this.callbacks.appendMessages({
+      ...(input.final ? {final: true} : {}),
       sessionId: input.sessionId,
       scope: input.scope,
       turn: input.turn,
@@ -456,7 +462,7 @@ type CompleteLifecycleDirectiveInput<TInput extends JsonParams = JsonParams> = R
   request: AiAgentChatRequest
   turn: AiAgentTurnMeta
   sessionId: string
-  messagesToAppend: AiAgentTransportMessage[]
+  appendSummary: boolean
   sessionStore: AiAgentSessionStore
   clearSelected: () => void
 }>
@@ -467,6 +473,7 @@ type AppendMessagesToTransportInput = Readonly<{
   turn: AiAgentTurnMeta
   sessionId: string
   messages: readonly AiAgentTransportMessage[]
+  final?: boolean
 }>
 
 /** 获取 sessionStore，若未配置则抛异常 */

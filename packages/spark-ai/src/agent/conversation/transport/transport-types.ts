@@ -6,7 +6,7 @@
  */
 
 import type { AiAgentScope } from '../../business/scope-types'
-import type { AiAgentStreamEvent, AiAgentTurnMeta } from '../chat/chat-types'
+import type { AiAgentStreamEvent, AiAgentToolCallOrigin, AiAgentTurnMeta } from '../chat/chat-types'
 import type { JsonSchemaObject } from '@spark-appworks/spark-json-document'
 import type {
   AiAgentAppSseEvent,
@@ -68,6 +68,8 @@ export type AiAgentStreamTurnInput = Readonly<{
   scope: AiAgentScope
   /** 轮次元数据 */
   turn: AiAgentTurnMeta
+  /** 仅在刚回传过工具结果时携带原本地轮次，供传输端精确接续，不能按会话取最近一笔。 */
+  continuationOf?: string
   /** 系统提示词，追加到消息列表之前 */
   systemPrompt: string
   /** 本次 turn 可调用的工具列表 */
@@ -108,7 +110,9 @@ export type AiAgentStreamTurnResult = Readonly<{
   reasoning?: string
   /** 模型发起的工具调用列表 */
   toolCalls: readonly AiAgentTransportToolCall[]
-  /** true 表示 transport 已把本轮 assistant 消息写入后端历史；工具循环只需追加 tool 结果。 */
+  /** 本组结构化工具的真实服务来源。缺失时保留本地调用身份，不推断服务轮次。 */
+  serviceTurn?: AiAgentToolCallOrigin['serviceTurn']
+  /** true 表示 transport 已把本轮 assistant 消息写入后端历史；仅回传结构化调用结果，不能从正文另造调用。 */
   assistantMessagePersisted?: boolean
 }>
 
@@ -120,6 +124,8 @@ export type AiAgentAppendMessagesInput = Readonly<{
   scope: AiAgentScope
   /** 轮次元数据 */
   turn: AiAgentTurnMeta
+  /** 本地生命周期已结束或已达轮次上限。回传本次结果后不再订阅下一轮。 */
+  final?: boolean
   /** 待追加的消息列表（通常为 tool 角色的工具调用结果） */
   messages: readonly AiAgentTransportMessage[]
 }>

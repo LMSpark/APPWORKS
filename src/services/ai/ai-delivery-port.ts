@@ -90,6 +90,15 @@ export type AiDeliveryResultExtras = Readonly<{
 
 const AI_DELIVERY_ERROR_EXTRAS_KEY = '__sparkAiDeliveryExtras'
 
+function readServiceTurn(call: object): AiAgentToolCallOrigin['serviceTurn'] {
+  const source = 'serviceTurn' in call ? call.serviceTurn : undefined
+  if (source === null || typeof source !== 'object') return
+  if (!('sessionId' in source && typeof source.sessionId === 'string' && source.sessionId.trim()) ||
+    !('acceptedTurnId' in source && typeof source.acceptedTurnId === 'string' && source.acceptedTurnId.trim()) ||
+    !('pendingTurnId' in source && typeof source.pendingTurnId === 'string' && source.pendingTurnId.trim())) return
+  return {sessionId: source.sessionId, acceptedTurnId: source.acceptedTurnId, pendingTurnId: source.pendingTurnId}
+}
+
 /** 只读本轮异常自己的交付结果。请求与候选用于定位，保存状态独立取自指定产物。 */
 export function readAiDeliveryFailure(error: unknown, kind: AiDeliveryArtifact['kind']) {
   if (!(error instanceof Error) || !Object.hasOwn(error, AI_DELIVERY_ERROR_EXTRAS_KEY)) return
@@ -104,9 +113,11 @@ export function readAiDeliveryFailure(error: unknown, kind: AiDeliveryArtifact['
   const candidateId = 'candidateId' in delivery && typeof delivery.candidateId === 'string' ? delivery.candidateId : undefined
   const blueprintPending = kind === 'project-blueprint' && 'blueprintPending' in delivery && delivery.blueprintPending === true
   const call = kind === 'project-blueprint' && candidateId && 'toolCall' in delivery ? delivery.toolCall : undefined
+  const serviceTurn = call !== null && typeof call === 'object' ? readServiceTurn(call) : undefined
   const toolCall = call !== null && typeof call === 'object' && 'toolName' in call && typeof call.toolName === 'string' &&
     'turnId' in call && typeof call.turnId === 'string' && 'round' in call && typeof call.round === 'number'
     ? {toolName: call.toolName, turnId: call.turnId, round: call.round,
+      ...(serviceTurn ? {serviceTurn} : {}),
       ...('callId' in call && typeof call.callId === 'string' ? {callId: call.callId} : {})} : undefined
   return { saved, requestId, candidateId, blueprintPending, ...(toolCall ? {toolCall} : {}) }
 }

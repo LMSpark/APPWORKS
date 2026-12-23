@@ -270,6 +270,50 @@ describe('agent_complete domain action', () => {
     expect(instance.completeCalls).toBe(2)
   })
 
+  it.each(['text', 'structured', 'local'] as const)(
+    'keeps a persisted reply separate from an actual tool dispatch (%s)', async mode => {
+      const instance = new PlanningDomain()
+      const sessionStore = new DefaultAiAgentSessionStore()
+      const registration = ClassModelAgentAdapter.createRegistration({
+        moduleClass: PlanningDomain, metadata, options: {
+          instance, agentCompleteMethodName: 'completeProjectPlanning', sessionStore,
+        },
+      })
+      const context = new AiAgentRuntimeContext('planningdomain', 'demo', 'demo')
+      sessionStore.startSession(context)
+      const call = toolCall('write-once', CLASS_MODEL_TOOL_NAMES.script, {script: 'return await this.write({})'})
+      const serviceTurn = {sessionId: 'REMOTE', acceptedTurnId: 'START', pendingTurnId: 'START_2'}
+      const seen: Array<string | undefined> = []
+      const dispatched: unknown[] = []
+      let appended = 0
+      const callbacks: AiAgentTurnCallbacks = {
+        executeTurn: async input => {
+          seen.push(input.continuationOf)
+          if (seen.length > 1) return {text: '', toolCalls: []}
+          if (mode === 'structured') return {text: '', toolCalls: [call], serviceTurn, assistantMessagePersisted: true}
+          return {text: JSON.stringify({tool_calls: [call]}), toolCalls: [], assistantMessagePersisted: mode === 'text'}
+        },
+        appendMessages: async () => { appended++ },
+      }
+      await new AiAgentToolLoopRunner(callbacks, 2).runToolLoop({
+        registration, scope: new AiAgentScope('planningdomain', 'demo', 'demo', 'demo'),
+        request: {historyMsgs: [{role: 'user', content: 'review'}], onToolCall: item => { dispatched.push(item) }},
+        turn: {turnId: 'local', seq: 1, baseRevision: 0, queuedAt: '', startedAt: '', maxParallelTurns: 1},
+        clearSelected: () => {},
+      })
+      expect(instance.ready).toBe(mode !== 'text')
+      expect(appended).toBe(mode === 'text' ? 0 : 1)
+      expect(seen).toEqual(mode === 'text' ? [undefined] : [undefined, 'local'])
+      if (mode === 'structured') {
+        const origin = {callId: call.id, turnId: 'local', round: 1, serviceTurn: {...serviceTurn}}
+        serviceTurn.pendingTurnId = 'CHANGED'
+        expect(dispatched).toMatchObject([origin])
+        const entry = sessionStore.getSessionHistory(context).find(item => item.kind === 'functionCall')
+        expect(entry?.metadata?.['toolCall']).toMatchObject(origin)
+      }
+    },
+  )
+
   it.each(['structured', 'reason', 'blocking-check'])(
     'keeps the tool loop alive until the domain verifier accepts after a %s rejection', async shape => {
     const instance = new PlanningDomain()

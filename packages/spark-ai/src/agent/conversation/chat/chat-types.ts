@@ -111,10 +111,19 @@ export type AiAgentStreamEvent = Readonly<{
 export type AiAgentToolCallOrigin = Readonly<{
   /** 经过登记解析的工具名称。 */
   toolName: string
-  /** 产生该调用的原会话轮次。 */
+  /** 本地会话轮次，与服务受理号分别保存。 */
   turnId: string
   /** 该轮内工具循环的序号，从 1 开始。 */
   round: number
+  /** 仅由已配对的服务回执和工具事件提供。用于核对原派发，不授予业务写入权限。 */
+  serviceTurn?: Readonly<{
+    /** 对话服务受理的会话，区别于宿主的业务实例。 */
+    sessionId: string
+    /** 首次受理本次请求的服务轮次，工具续接时保持不变。 */
+    acceptedTurnId: string
+    /** 当前工具事件实际要求回传的轮次，可能是受理轮次的子项。 */
+    pendingTurnId: string
+  }>
   /** 区分同一轮次的多次调用，缺失时不能按工具名推断。 */
   callId?: string
 }>

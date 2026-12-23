@@ -89,7 +89,10 @@ export type DevStateAiWorkflowOptions = Readonly<{
 }>
 
 function describeToolCall(call?: AiAgentToolCallOrigin): string {
-  return call ? ` · ${call.toolName} · 会话轮次 ${call.turnId} · 第 ${call.round} 轮 · 调用 ${call.callId?.trim() ? call.callId : '未提供'}` : ''
+  if (!call) return ''
+  const source = call.serviceTurn
+  const service = source ? ` · 服务会话 ${source.sessionId} · 受理轮次 ${source.acceptedTurnId} · 工具轮次 ${source.pendingTurnId}` : ''
+  return ` · ${call.toolName} · 会话轮次 ${call.turnId} · 第 ${call.round} 轮 · 调用 ${call.callId?.trim() ? call.callId : '未提供'}${service}`
 }
 
 function describeWorkflowSource(source: PageDesignAiRunResult['definitionSource']): string {

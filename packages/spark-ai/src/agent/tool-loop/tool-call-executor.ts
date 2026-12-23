@@ -53,6 +53,8 @@ type AiAgentToolCallExecutionInput<TInput extends JsonParams = JsonParams> = Rea
   round: number
   /** transport toolName → runtime toolName 的解析函数 */
   resolveToolName: AiAgentToolNameResolver
+  /** 传输端提供的同次服务轮次，只用于回传与查证。 */
+  serviceTurn?: AiAgentToolCallOrigin['serviceTurn']
   /** LLM 返回的原始 transport tool_call */
   call: AiAgentTransportToolCall
   /** 当前 chat 请求，携带 beforeFunctionCall 钩子、onDelta / onToolCall 等回调 */
@@ -80,7 +82,7 @@ type ParsedToolArgs = Readonly<{
 
 type CompleteToolCallExecutionInput<TInput extends JsonParams = JsonParams> = Readonly<{
   source: AiAgentToolCallExecutionInput<TInput>
-  runtimeContext: ReturnType<typeof toAiAgentRuntimeScope> & Readonly<{toolCall: Required<AiAgentToolCallOrigin>}>
+  runtimeContext: ReturnType<typeof toAiAgentRuntimeScope> & Readonly<{toolCall: AiAgentToolCallOrigin & {callId: string}}>
   protocolToolName: string
   args: JsonParams
   callResult: AiAgentFunctionCallResult<unknown>
@@ -131,6 +133,7 @@ export class AiAgentToolCallExecutor {
     const runtimeContext = {
       ...toAiAgentRuntimeScope(input.scope),
       toolCall: Object.freeze({
+        ...(input.serviceTurn ? {serviceTurn: input.serviceTurn} : {}),
         toolName: protocolToolName, turnId: input.turn.turnId, round: input.round, callId: input.call.id,
       }),
     }

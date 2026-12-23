@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  AiAgentRuntimeContext, AiAgentScope, AiAgentToolLoopRunner, ClassModelAgentAdapter, DefaultAiAgentSessionStore,
+} from '@spark-appworks/spark-ai/agent'
 import type {
   AiAgentAppSseEvent,
   AiAgentAppendMessagesInput,
@@ -112,12 +115,88 @@ function toolEvent(): AiAgentAppSseEvent {
   }
 }
 
+function serverTool(turnId: string, id = 'CALL', script = 'return 1'): AiAgentAppSseEvent {
+  const toolName = 'model_script'
+  return {
+    ...toolEvent(),
+    data: {
+      toolCallId: id, toolName,
+      toolCallJson: JSON.stringify({id, type: 'function', function: {name: toolName, arguments: {script}}}),
+    },
+    context: {session: {sessionId: 'SSE-SESSION'}, turn: {turnId}},
+  }
+}
+
+async function collectTools(events: AiAgentAppSseEvent[]) {
+  const callbacks = createAiAgentTurnCallbacks()
+  const connection = lease(1)
+  bridge.wait.mockResolvedValue(connection.value)
+  const result = callbacks.executeTurn(input())
+  await vi.waitFor(() => expect(bridge.start).toHaveBeenCalledOnce())
+  for (const event of events) emit(1, event)
+  return {callbacks, result, connection}
+}
+
 describe('ai-turn-bridge', () => {
   beforeEach(() => {
     bridge.wait.mockReset()
     bridge.start.mockReset().mockResolvedValue({ sessionId: 'SSE-SESSION', turnId: 'SSE-TURN' })
     bridge.append.mockReset().mockResolvedValue(undefined)
     bridge.listeners.length = 0
+  })
+
+  it('finishes the approved domain action once, keeping the final summary local and releasing the stream', async () => {
+    class PlanningDomain {
+      public finish(input: {summary: string}) {
+        return {ok: true, completed: true, summary: input.summary}
+      }
+    }
+    const sessionStore = new DefaultAiAgentSessionStore()
+    const instance = new PlanningDomain()
+    const finish = vi.spyOn(instance, 'finish')
+    const registration = ClassModelAgentAdapter.createRegistration({
+      moduleClass: PlanningDomain, metadata: {
+        schemaVersion: 1,
+        rootApi: {kind: 'planningdomain', name: 'PlanningDomain', description: 'Plan', actions: [{
+          name: 'finish', methodName: 'finish', description: 'Approve this plan',
+          paramsSchema: {type: 'object', properties: {summary: {type: 'string'}}},
+        }]},
+      },
+      options: {instance, sessionStore, agentCompleteMethodName: 'finish'},
+    })
+    const context = new AiAgentRuntimeContext('planningdomain', 'demo', 'demo')
+    sessionStore.startSession(context)
+    const connection = lease(1)
+    bridge.wait.mockResolvedValue(connection.value)
+    const onDelta = vi.fn()
+    const runner = new AiAgentToolLoopRunner(createAiAgentTurnCallbacks(), 3)
+    const run = runner.runToolLoop({
+      registration, scope: new AiAgentScope('planningdomain', 'demo', 'demo', 'demo'), turn,
+      request: {historyMsgs: [{role: 'user', content: 'confirm'}], onDelta},
+      clearSelected: () => {},
+    })
+    await vi.waitFor(() => expect(bridge.start).toHaveBeenCalledOnce())
+    const name = 'agent_complete', id = 'DONE'
+    emit(1, {...serverTool('SSE-TURN_5'), data: {toolCallId: id, toolName: name,
+      toolCallJson: JSON.stringify({id, function: {name, arguments: {summary: 'Plan confirmed'}}})}})
+    await run
+    expect(finish).toHaveBeenCalledOnce()
+    expect(bridge.append).toHaveBeenCalledExactlyOnceWith({sessionId: 'SSE-SESSION', turnId: 'SSE-TURN_5',
+      toolResults: [expect.objectContaining({toolName: name, toolCallId: id})]})
+    expect(onDelta).toHaveBeenCalledWith('Plan confirmed')
+    expect(sessionStore.getSession(context)?.status).toBe('Stopped')
+    expect(bridge.listeners.every(listener => !listener.active)).toBe(true)
+    connection.close()
+  })
+
+  it('rejects an operation cancelled during the handshake before dispatch', async () => {
+    const abort = new AbortController()
+    bridge.wait.mockImplementationOnce(async () => {
+      abort.abort()
+      return lease(1).value
+    })
+    await expect(createAiAgentTurnCallbacks().executeTurn({...input(), signal: abort.signal})).rejects.toThrow('取消')
+    expect(bridge.start).not.toHaveBeenCalled()
   })
 
   it('exports lowcode turn callbacks for per-run hosts', () => {
@@ -223,7 +302,87 @@ describe('ai-turn-bridge', () => {
 
     current.close()
 
-    await expect(pending).rejects.toThrow('SSE 连接已终止')
+    await expect(pending).rejects.toThrow(/SSE 连接已终止.*服务会话 SSE-SESSION · 受理轮次 SSE-TURN/)
     expect(bridge.append).not.toHaveBeenCalled()
+  })
+
+  it.each(['child', 'content', 'name', 'id', 'invalid'] as const)(
+    'stops before dispatch on conflicting service tool events (%s)', async mode => {
+      const original = serverTool('SSE-TURN_0')
+      const wrong = {
+        ...original, data: {toolCallId: 'CALL', toolName: 'model_script',
+          toolCallJson: JSON.stringify(mode === 'invalid' ? [] : {
+            id: mode === 'id' ? 'OTHER' : 'CALL', function: {name: mode === 'id' ? 'model_script' : 'different', arguments: {}},
+          })},
+      }
+      const events = mode === 'child' ? [original, serverTool('SSE-TURN_1', 'SECOND')]
+        : mode === 'content' ? [original, serverTool('SSE-TURN_0', 'CALL', 'return 2')] : [wrong]
+      const {result} = await collectTools(events)
+      await expect(result).rejects.toThrow(/工具|轮次/)
+      expect(bridge.append).not.toHaveBeenCalled()
+      expect(bridge.listeners.every(listener => !listener.active)).toBe(true)
+    },
+  )
+
+  it('returns each call once to its pending turn and retains the accepted turn across nested tools', async () => {
+    const first = serverTool('SSE-TURN_3')
+    const {callbacks, result, connection} = await collectTools([first, first])
+    const initial = await result
+    expect(initial.toolCalls.map(call => call.id)).toEqual(['CALL'])
+    const root = {sessionId: 'SSE-SESSION', acceptedTurnId: 'SSE-TURN'}
+    expect(initial.serviceTurn).toEqual({...root, pendingTurnId: 'SSE-TURN_3'})
+    await callbacks.appendMessages(appendInput())
+    expect(bridge.append).toHaveBeenCalledExactlyOnceWith({
+      sessionId: root.sessionId, turnId: 'SSE-TURN_3',
+      toolResults: [{toolCallId: 'CALL', toolName: 'model_script', result: '{"ok":true}'}],
+    })
+    const second = {...input(), turn: {...turn, turnId: 'LOCAL-NEXT'}, continuationOf: turn.turnId, messages: []}
+    emit(1, serverTool('SSE-TURN_4', 'STALE'))
+    emit(1, serverTool('SSE-TURN_3_1_1', 'NOT-DIRECT'))
+    emit(1, serverTool('SSE-TURN_3_0', 'NEXT'))
+    emit(1, first)
+    const next = await callbacks.executeTurn(second)
+    expect(next.serviceTurn).toEqual({...root, pendingTurnId: 'SSE-TURN_3_0'})
+    expect(next.toolCalls.map(call => call.id)).toEqual(['NEXT'])
+    expect(bridge.start).toHaveBeenCalledOnce()
+    connection.close()
+  })
+
+  it.each(['duplicate', 'missing'] as const)('never settles a partial or repeated result set (%s)', async mode => {
+    const {callbacks, result, connection} = await collectTools([
+      serverTool('SSE-TURN_0'), serverTool('SSE-TURN_0', 'OTHER'),
+    ])
+    await result
+    const input = appendInput()
+    const messages = mode === 'missing' ? input.messages : [...input.messages, ...input.messages]
+    await expect(callbacks.appendMessages({...input, messages})).rejects.toThrow(/工具/)
+    expect(bridge.append).not.toHaveBeenCalled()
+    connection.close()
+  })
+
+  it('keeps a lost append tied to the original service turn without sending the result again', async () => {
+    const {callbacks, result} = await collectTools([serverTool('SSE-TURN_6')])
+    await result
+    bridge.append.mockRejectedValueOnce(new Error('connection closed'))
+    await expect(callbacks.appendMessages(appendInput())).rejects.toThrow(
+      /工具回传结果未确认.*服务会话 SSE-SESSION · 受理轮次 SSE-TURN · 工具轮次 SSE-TURN_6/,
+    )
+    await expect(callbacks.appendMessages(appendInput())).rejects.toThrow('缺少真实 turn 绑定')
+    expect(bridge.append).toHaveBeenCalledOnce()
+    expect(bridge.listeners.every(listener => !listener.active)).toBe(true)
+  })
+
+  it('accepts only the matching local continuation and never starts a turn for a missing one', async () => {
+    const {callbacks, result} = await collectTools([serverTool('SSE-TURN_2')])
+    await result
+    await callbacks.appendMessages(appendInput())
+    const next = {...input(), turn: {...turn, turnId: 'NEXT'}, continuationOf: 'OTHER'}
+    emit(1, serverTool('SSE-TURN_2_1'))
+    await expect(callbacks.executeTurn(next)).rejects.toThrow(/续接/)
+    await expect(callbacks.executeTurn({...next, continuationOf: turn.turnId})).resolves.toMatchObject({
+      serviceTurn: {pendingTurnId: 'SSE-TURN_2_1'},
+    })
+    await expect(callbacks.executeTurn({...next, continuationOf: turn.turnId})).rejects.toThrow(/续接/)
+    expect(bridge.start).toHaveBeenCalledOnce()
   })
 })

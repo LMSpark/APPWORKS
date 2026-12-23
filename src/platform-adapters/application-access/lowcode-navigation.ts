@@ -25,7 +25,7 @@ import { capturePublicationManifestFile, readLowcodePageFiles } from '../page-de
 import { readNavigationAuthorizationDataView } from '../resources/shared/navigation-authorization-resource'
 import type { LowcodeNavigationAuthorizationEvidence, LowcodeNavigationAuthorizationItem, LowcodeNavigationTargetKind } from '../resources/shared/navigation-authorization-wire'
 import { applicationDesignItems, lowcodeEnterpriseNavigation, withApplicationDesign } from './system-navigation'
-import { findAvailableBlueprintEntryGrant, isBlueprintNodeInMaintenance, isVuePageNode, matchesConfigPageGrant, matchesVuePageGrant } from './blueprint-navigation-authorization'
+import { findAvailableBlueprintEntryGrant, indexBlueprintNavigationGrants, isBlueprintNodeInMaintenance, isVuePageNode, matchesConfigPageGrant, matchesVuePageGrant } from './blueprint-navigation-authorization'
 
 /** 核验指定应用、节点、页面和场景输入所需的导航回执参数。 */
 type LowcodePageNavigationReceiptCommand = Readonly<{
@@ -316,16 +316,6 @@ type RuntimeTargetProjection = Readonly<{
   linkTarget?: 'new-tab'
 }>
 
-function flattenAuthorizationItems(
-  items: readonly LowcodeNavigationAuthorizationItem[],
-  target: Map<string, LowcodeNavigationAuthorizationItem>,
-): void {
-  for (const item of items) {
-    target.set(item.id, item)
-    flattenAuthorizationItems(item.children, target)
-  }
-}
-
 function runtimeTargetProjection(
   record: ProjectModel.ProjectBlueprintRecord,
 ): RuntimeTargetProjection {
@@ -366,6 +356,7 @@ function runtimeTargetProjection(
 /** 按正式父键排列候选，另存只影响菜单显示的节点标识。 */
 type NavigationProjection = Readonly<{
   childrenByParent: ReadonlyMap<string, readonly ProjectModel.ProjectBlueprintRecord[]>
+  paused: ReadonlySet<string>
   hidden: ReadonlySet<string>
 }>
 
@@ -413,7 +404,7 @@ function buildRuntimeNavigationItem(record: ProjectModel.ProjectBlueprintRecord,
     ...(target.linkTarget === undefined ? {} : { linkTarget: target.linkTarget }),
     ...(record.navigation?.icon === undefined ? {} : { icon: record.navigation.icon }),
     order: (record.navigation?.order ?? 0),
-    disabled: isBlueprintNodeInMaintenance(record),
+    disabled: tree.paused.has(record.nodeId),
     children,
   }
 }
@@ -490,11 +481,11 @@ function matchesBlueprintEntryAuthorization(
 export function assembleLowcodeRuntimeNavigation(
   input: LowcodeRuntimeNavigationAssemblyInput,
 ): RuntimeNavigation {
-  const authorizationById = new Map<string, LowcodeNavigationAuthorizationItem>()
-  flattenAuthorizationItems(input.authorization.items, authorizationById)
-  const candidates = input.records.filter(record => {
-    const granted = authorizationById.get(record.nodeId)
-    return record.projectId === input.projectId && record.navigation?.publishInMenu && granted !== undefined
+  const records = input.records.filter(record => record.projectId === input.projectId)
+  const {grants, paused} = indexBlueprintNavigationGrants(input.authorization.items, records)
+  const candidates = records.filter(record => {
+    const granted = grants.get(record.nodeId)
+    return record.navigation?.publishInMenu && granted !== undefined
       && matchesBlueprintEntryAuthorization(record, granted)
   })
   const {roots, hidden, root} = businessNavigationRoots(input, candidates)
@@ -504,7 +495,7 @@ export function assembleLowcodeRuntimeNavigation(
     siblings.push(record)
     childrenByParent.set(record.parentNodeId, siblings)
   }
-  return applicationNavigation(input, buildRuntimeNavigationItems(roots, {childrenByParent, hidden}), root)
+  return applicationNavigation(input, buildRuntimeNavigationItems(roots, {childrenByParent, hidden, paused}), root)
 }
 
 /** 系统设计页来自正式页面登记；业务菜单必须由授权后的投影传入。 */

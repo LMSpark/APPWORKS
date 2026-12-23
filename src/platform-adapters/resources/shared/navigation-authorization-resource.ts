@@ -159,6 +159,8 @@ function isAuthorizationItem(value: unknown): value is LowcodeNavigationAuthoriz
   if (!isRecord(value)) return false
   const kind = value['targetKind']
   return typeof value['id'] === 'string' && typeof value['target'] === 'string'
+    && (value['parentNodeId'] === undefined || (typeof value['parentNodeId'] === 'string' && value['parentNodeId'].trim() !== ''))
+    && (value['deliveryStatus'] === undefined || typeof value['deliveryStatus'] === 'string')
     && (kind === 'cfg' || kind === 'empty' || kind === 'external' || kind === 'route' || kind === 'vue')
     && (value['formKey'] === null || typeof value['formKey'] === 'string')
     && Array.isArray(value['children']) && value['children'].every(isAuthorizationItem)

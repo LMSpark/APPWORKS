@@ -44,11 +44,11 @@
 
 2026-12-17 第 810 批（03-03-03-03，本地）。[工单查询与分派](../../tests/ui/component/host-command-result.test.ts#L224)共享同一工具，使用独立页面实例、同名结果视图及相同行键。分派实例单独装配设备详情并先完成，查询实例后返回。逐次核对固定模式只传宿主命令，未进入视图查询。原调用有效时结果各自写回，关闭或重载后原结果不触发后续动作，重载行和分派结果不受影响。测试直接提供节点模式和模拟宿主回执，未证明正式蓝图装载、企业数据隔离或实服分派。
 
-2026-12-16 第 805 批（03-03-03-01，本地）。[本地路由候选](../../src/platform-adapters/application-access/lowcode-navigation.ts#L486)同时核对当前人授权目标、主场景和[正式交付种类](../../src/platform-adapters/application-access/lowcode-navigation.ts#L683)。[工单分派路由](../../tests/runtime/auth-nav/navigation/blueprint-maintenance-routes.test.ts#L214)保留原目标、场景及授权，节点从页面改为分组、服务、嵌入或未知时刷新撤下旧地址，独立工单入口保留并接任首页。恢复为页面后重新注册。仅核应用菜单和路由表，未验证已开实例卸载、实服授权或地址对应的业务内容。
+2026-12-16 第 805 批（03-03-03-01，本地）。[本地路由候选](../../src/platform-adapters/application-access/lowcode-navigation.ts#L477)同时核对当前人授权目标、主场景和[正式交付种类](../../src/platform-adapters/application-access/lowcode-navigation.ts#L674)。[工单分派路由](../../tests/runtime/auth-nav/navigation/blueprint-maintenance-routes.test.ts#L214)保留原目标、场景及授权，节点从页面改为分组、服务、嵌入或未知时刷新撤下旧地址，独立工单入口保留并接任首页。恢复为页面后重新注册。仅核应用菜单和路由表，未验证已开实例卸载、实服授权或地址对应的业务内容。
 
 2026-12-16 第 611 批（03-03-03-03，本地）。[两个节点调用同一 orders 工具](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L183)，各自取得固定模式和不同实例，页面模式不进入查询。切换节点时若需保留原实例，[撤下原可选视图](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L153)，解除保留后重新装配。原设备空间迟到时释放且不发起查询，新节点保留自己的来源错误。仅验证原生页面夹具，未取双企业实服证据。
 
-2026-12-16 第 606 批（03-03-03-01，本地）。[配置页面运行入口](../../src/platform-adapters/application-access/lowcode-navigation.ts#L677)按正式节点种类和项目模型的交付分类核对个人授权，未知种类不能创建配置调用。[工单节点变更](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1424)保留目标、场景、指针和授权，分别改为分组、服务、外链和未知种类。菜单撤下配置入口，原调用复核失效，再次直达无文件且不重复读取清单或快照。未验证实服、已运行组件主动卸载或 Vue 入口。
+2026-12-16 第 606 批（03-03-03-01，本地）。[配置页面运行入口](../../src/platform-adapters/application-access/lowcode-navigation.ts#L668)按正式节点种类和项目模型的交付分类核对个人授权，未知种类不能创建配置调用。[工单节点变更](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1424)保留目标、场景、指针和授权，分别改为分组、服务、外链和未知种类。菜单撤下配置入口，原调用复核失效，再次直达无文件且不重复读取清单或快照。未验证实服、已运行组件主动卸载或 Vue 入口。
 
 供给核对见[应用蓝图管理](03-03-blueprint.md#03-03-01)（[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · [导航和两类页面](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-10)），接收复验见[运行输入与视图接收](04-02-bindings.md#04-02-01)（[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · [导航和两类页面](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-10)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p04)分别留证。
 

@@ -1684,7 +1684,7 @@
     {
       "expression": "/api/FormDesign/GetNavigationMenus/{dynamic}/{dynamic}",
       "sourceFile": "src/platform-adapters/resources/shared/navigation-authorization-wire.ts",
-      "sourceLine": 186,
+      "sourceLine": 222,
       "scope": "app-composition",
       "method": "GET",
       "pathCandidateCount": 1,

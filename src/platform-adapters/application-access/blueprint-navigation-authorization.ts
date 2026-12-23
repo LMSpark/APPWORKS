@@ -11,17 +11,45 @@ import type {SavedBlueprintNodeQuery} from '../project/blueprint-node-read'
 import { readNavigationAuthorizationDataView } from '../resources/shared/navigation-authorization-resource'
 import type { LowcodeNavigationAuthorizationItem } from '../resources/shared/navigation-authorization-wire'
 
-/** 在本次正式授权菜单中定位指定节点。 */
-export function findBlueprintNavigationGrant(
+function inMaintenance(status: string | undefined): boolean {
+  return status?.toLowerCase() === 'maintenance'
+}
+
+/**
+ * 按本次菜单的真实父键关联上下栏。父键与蓝图冲突的分支不能被提升为独立入口。
+ * 维护项保留展示，分组及其下级不参与直达、首页或页面装配。
+ */
+export function indexBlueprintNavigationGrants(
   items: readonly LowcodeNavigationAuthorizationItem[],
-  nodeId: string,
-): LowcodeNavigationAuthorizationItem | undefined {
-  for (const item of items) {
-    if (item.id === nodeId) return item
-    const child = findBlueprintNavigationGrant(item.children, nodeId)
-    if (child) return child
+  records: readonly ProjectBlueprintRecord[],
+) {
+  const blueprint = new Map(records.map(record => [record.nodeId, record]))
+  const grants = new Map<string, LowcodeNavigationAuthorizationItem>()
+  const children = new Map<string, string[]>()
+  const moved = new Set<string>()
+  const paused = new Set<string>()
+  function collect(nodes: readonly LowcodeNavigationAuthorizationItem[], enclosingId?: string): void {
+    for (const item of nodes) {
+      const record = blueprint.get(item.id)
+      if (record && item.parentNodeId !== undefined && item.parentNodeId !== record.parentNodeId) moved.add(item.id)
+      if (inMaintenance(item.deliveryStatus) || (record && isBlueprintNodeInMaintenance(record))) paused.add(item.id)
+      const parent = item.parentNodeId ?? enclosingId
+      if (parent !== undefined) {
+        const siblings = children.get(parent) ?? []
+        siblings.push(item.id)
+        children.set(parent, siblings)
+      }
+      grants.set(item.id, item)
+      collect(item.children, item.id)
+    }
   }
-  return undefined
+  collect(items)
+  // Set 迭代包含追加的后代，左栏先于父项出现也能按相同规则处理。
+  for (const branch of [moved, paused]) {
+    for (const id of branch) for (const child of children.get(id) ?? []) branch.add(child)
+  }
+  for (const id of moved) grants.delete(id)
+  return {grants, paused}
 }
 
 /** 配置入口的个人授权必须与蓝图的工具目标及主场景同时匹配。 */
@@ -40,7 +68,7 @@ export function matchesVuePageGrant(
 
 /** 菜单和发布入口共用正式蓝图的维护状态。 */
 export function isBlueprintNodeInMaintenance(record: ProjectBlueprintRecord): boolean {
-  return record.capability.deliveryStatus?.toLowerCase() === 'maintenance'
+  return inMaintenance(record.capability.deliveryStatus)
 }
 
 /** 运行入口要求节点在菜单中发布且不在维护；菜单装配把维护态展示为禁用，不使用本判定。 */
@@ -54,7 +82,9 @@ export function findAvailableBlueprintEntryGrant(
   items: readonly LowcodeNavigationAuthorizationItem[],
   nodeId: string,
 ): LowcodeNavigationAuthorizationItem | undefined {
-  return record && isBlueprintEntryPublished(record) ? findBlueprintNavigationGrant(items, nodeId) : undefined
+  if (record?.nodeId !== nodeId || !isBlueprintEntryPublished(record)) return undefined
+  const {grants, paused} = indexBlueprintNavigationGrants(items, [record])
+  return paused.has(nodeId) ? undefined : grants.get(nodeId)
 }
 
 /** 工作 Plan 必须绑定当前应用正式蓝图与同一次授权菜单中的原生节点。 */
@@ -86,7 +116,7 @@ export async function verifyLowcodeNativeApplicationPlan(command: Readonly<{
     applicationId: command.projectId, navigationRootId: active.navigationRootId, assertCurrent: command.assertCurrent,
   })
   command.assertCurrent()
-  const granted = findBlueprintNavigationGrant(authorization.items, command.nodeId)
+  const granted = findAvailableBlueprintEntryGrant(leaf, authorization.items, command.nodeId)
   if (lowcodeApi.application.get()?.navigationRootId !== active.navigationRootId
     || !matchesVuePageGrant(granted, target, command.scenarioId)) {
     throw new Error('NATIVE_DATASET_PLAN_NAVIGATION_UNAUTHORIZED: 当前人缺少本入口和主场景的正式授权')

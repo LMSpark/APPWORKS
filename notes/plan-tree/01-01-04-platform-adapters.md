@@ -26,7 +26,7 @@
 
 **入口读取与导航投影。** 当前[组合宿主](../../src/main.ts#L336)分别注入发布回执、场景加载和导航读取。[一次性授权视图](../../src/platform-adapters/resources/shared/navigation-authorization-resource.ts#L36)分开记录执行应用和目标应用及导航根，复核原范围后返回本人入口结果，释放临时数据集。无权、读取失败和确认空菜单须分别交付。平台系统菜单来自[本地登记](../../src/platform-adapters/application-access/system-navigation.ts#L67)，个人治理入口仍待服务方确认。
 
-[当前适配层](../../src/platform-adapters/application-access/lowcode-navigation.ts#L613)读取正式蓝图和授权后，直接[求交并构造导航树](../../src/platform-adapters/application-access/lowcode-navigation.ts#L490)。[应用壳](../../packages/spark-app/src/router/dynamic.ts#L456)接收的是已投影结果。按项目合同移交时，平台适配保留服务读写、范围核对和服务字段转换，组合宿主将同次蓝图候选和本人入口结果交应用壳统一投影。由[生成菜单并核直达](01-01-03-02-navigation-entry.md#01-01-03-02-02)接收，核同名节点、隐藏任务、维护祖先、换人及撤权后的菜单、首页和路由。切换时删除旧投影路径，禁止应用壳反向导入平台适配器。
+[当前适配层](../../src/platform-adapters/application-access/lowcode-navigation.ts#L604)读取正式蓝图和授权后，直接[求交并构造导航树](../../src/platform-adapters/application-access/lowcode-navigation.ts#L481)。[应用壳](../../packages/spark-app/src/router/dynamic.ts#L456)接收的是已投影结果。按项目合同移交时，平台适配保留服务读写、范围核对和服务字段转换，组合宿主将同次蓝图候选和本人入口结果交应用壳统一投影。由[生成菜单并核直达](01-01-03-02-navigation-entry.md#01-01-03-02-02)接收，核同名节点、隐藏任务、维护祖先、换人及撤权后的菜单、首页和路由。切换时删除旧投影路径，禁止应用壳反向导入平台适配器。
 
 **执行与原次结果。** [装配器](../../src/platform-adapters/data-space/assembler.ts#L289)按表资源和模型策略绑定执行能力。页面只消费本次视图，查询失败即停用旧结果。保存只交本次已捕获的行和字段，文件和命令独立确认。结果未知由原执行方按原次查证，缺正式查证合同的操作保持待核，不向新企业同键重发。
 

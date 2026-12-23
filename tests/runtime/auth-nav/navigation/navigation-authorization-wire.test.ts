@@ -73,6 +73,36 @@ describe('navigation authorization wire', () => {
     await expect(reader.readNavigationAuthorization('PROJECT-1', 'ROOT')).rejects.not.toHaveProperty('deniedNavigationProjectId')
   })
 
+  it.each([
+    {TopMenus: [{id: 'PAGE', SysId: 'OTHER', pid: 'ROOT'}]},
+    {TopMenus: [{id: 'PAGE', SysId: ['PROJECT']}]},
+    {TopMenus: [{id: 'PAGE', SysId: ' '}]},
+    {TopMenus: [{id: ['PAGE'], SysId: 'PROJECT'}]},
+    {TopMenus: [{id: 'PAGE', pid: 'OTHER-ROOT'}]},
+    {LeftMenus: [{id: 'PAGE', pid: ['GROUP']}]},
+    {LeftMenus: [{id: 'GROUP', items: [{id: 'PAGE', SysId: 'OTHER'}]}]},
+    {TopMenus: [{id: 'GROUP', items: [{id: 'PAGE', pid: 'OTHER'}]}]},
+    {LeftMenus: [{id: 'A', pid: 'B'}, {id: 'B', pid: 'A'}]},
+  ])('rejects conflicting menu identities without classifying them as a denial %j', async result => {
+    const http = new AuthorizationFixtureHttpClient()
+    http.result = result
+    await expect(createNavigationAuthorizationReader(http).readNavigationAuthorization('PROJECT', 'ROOT'))
+      .rejects.toMatchObject({code: 0})
+  })
+
+  it('retains explicit parents across the two collections independently of sibling order', async () => {
+    const http = new AuthorizationFixtureHttpClient()
+    http.result = {
+      TopMenus: [{id: 'GROUP', pid: 'ROOT', SysId: 'PROJECT', status: 'maintenance'}],
+      LeftMenus: [{id: 'PAGE', pid: 'GROUP', SysId: 'PROJECT', NavigationUrl: 'cfg:orders'}],
+    }
+    const result = await createNavigationAuthorizationReader(http).readNavigationAuthorization('PROJECT', 'ROOT')
+    expect(result.items).toMatchObject([
+      {id: 'GROUP', parentNodeId: 'ROOT', deliveryStatus: 'maintenance'},
+      {id: 'PAGE', parentNodeId: 'GROUP', target: 'cfg:orders'},
+    ])
+  })
+
   it('returns normalized backend authorization evidence without projecting a runtime menu', async () => {
     const http = new AuthorizationFixtureHttpClient()
     const evidence = await createNavigationAuthorizationReader(http)

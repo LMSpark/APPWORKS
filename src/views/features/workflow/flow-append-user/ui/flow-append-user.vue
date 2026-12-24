@@ -52,7 +52,7 @@ AI用途：核对嵌入与弹窗模式的加人、撤回和未知结果。
 <script setup lang="ts">
 import {computed} from 'vue'
 import {RendererDialog, RendererSection, SparkComponentRenderer} from '@spark-appworks/spark-component'
-import {getSparkNodeChildren, isSparkNode, nodeId, type DataRow, type SparkNode} from '@spark-appworks/spark-data'
+import {getSparkNodeChildren, isSparkNode, nodeId, type DataRow, type SparkNode, type DataViewKey} from '@spark-appworks/spark-data'
 import type {FlowAppendUserContext} from '@/platform-adapters/resources/system/workflow/manage'
 import {canRevokeFlowAppendRecord} from '@/platform-adapters/resources/system/workflow/manage/flow-append-user/flow-append-user-records'
 import {useFlowAppendUser} from './use-flow-append-user'
@@ -61,8 +61,8 @@ const props = withDefaults(defineProps<{
   context: FlowAppendUserContext
   toolRules: readonly SparkNode[]
   embedded?: boolean
-  userDirectoryViewKey?: string
-  stepViewKey: string
+  userDirectoryViewKey?: DataViewKey
+  stepViewKey: DataViewKey
 }>(), {embedded: false})
 
 const {

@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 /**
  * @module app:views/features/application/smart-bid/authoring/model/content-revision-reader
  * 职责：在正文宿主的原运行实例内读取精确候选和当前头修订索引。
@@ -30,9 +31,9 @@ export type ContentRevisionSelection=Readonly<{
 /** 下游继续绑定原视图；这只是修订索引，完整快照及当次采用另核。 */
 export type ContentRevisionReadBinding=Readonly<{
  /** 定位候选修订记录的视图地址。 */
- candidateDataViewKey:string;
+ candidateDataViewKey:DataViewKey;
    /** 定位当前生效版本的视图地址。 */
-   headDataViewKey:string|null;
+   headDataViewKey:DataViewKey|null;
    /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
    assertCurrent:()=>void
 }>
@@ -133,7 +134,7 @@ export async function readContentRevisions(host:ContentRevisionReadHost,input:Co
 
 /** 基准由原候选固定，首候选只有当前项目仍空头时才可保留空基准。 */
 export async function readContentRevisionBasis(host:ContentRevisionReadHost,revisions:ContentRevisionReadBinding):Promise<Readonly<{
- dataViewKey:string|null;assertCurrent:()=>void
+ dataViewKey:DataViewKey|null;assertCurrent:()=>void
 }>>{
  const {runtime,projectId}=host
  const candidate=runtime.resolveView(revisions.candidateDataViewKey),candidateRow=candidate?.rows[0]

@@ -93,6 +93,8 @@ AI用途：迁移参考仓 integration/dimension 页面时，核对规则启用�
 </template>
 
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import {onBeforeRouteLeave, onBeforeRouteUpdate, useRouter} from 'vue-router'
 import {useSystemPageDirtySource} from '@spark-appworks/spark-app'
@@ -128,16 +130,16 @@ const validationBindingKey = key('Source_Binding', 'validationByEvent')
 const validationDefinitionKey = key('Definition', 'bindingValidation')
 const conditionKey = key('Rule_Condition', 'byRule'), resultKey = key('Rule_Result', 'byRule'), dictItemKey = key('Dict_Item', 'byType')
 
-type Dialog = Readonly<{key: string; id: string | number; created: boolean; title: string; specs: readonly FeatureFieldSpec[]
+type Dialog = Readonly<{key: DataViewKey; id: string | number; created: boolean; title: string; specs: readonly FeatureFieldSpec[]
   columns: number; epoch: number}>
-type DirectoryDeleteTarget = Readonly<{viewKey: string; view: DataView; id: string | number; queryContext: DataView['queryContext']}>
+type DirectoryDeleteTarget = Readonly<{viewKey: DataViewKey; view: DataView; id: string | number; queryContext: DataView['queryContext']}>
 type DirectoryDeletion = DirectoryDeleteTarget & Readonly<{phase: 'receipt'; batchId: string} | {phase: 'readback'}>
 const tab = ref('binding'), busy = ref(false), message = ref(''), revision = ref(0)
 const dialog = shallowRef<Dialog>()
 const ruleDialog = shallowRef<Readonly<{id: string | number; created: boolean; epoch: number}>>()
 const deletion = shallowRef<DimensionRuleDeletion>()
 const recordDeletion = shallowRef<DirectoryDeletion>()
-const workspaceViews: Readonly<Record<string, readonly string[]>> = {
+const workspaceViews: Readonly<Record<string, readonly DataViewKey[]>> = {
   binding: [bindingKey()], event: [templateKey], rule: [ruleKey, templateKey],
   definition: [definitionKey], dictionary: [dictTypeKey], category: [categoryKey],
 }
@@ -158,7 +160,7 @@ useSystemPageDirtySource({get isDirty() {return hasPending()}})
 onBeforeRouteLeave(() => !hasPending())
 onBeforeRouteUpdate(() => !hasPending())
 
-function view(viewKey: string): DataView {
+function view(viewKey: DataViewKey): DataView {
   const found = session.runtime?.resolveView(viewKey)
   if (!found) throw new Error(`维度中心缺少正式视图 ${viewKey}`)
   return found
@@ -172,8 +174,8 @@ watch(ready, value => {
 onBeforeUnmount(() => stop?.())
 function changed(): void { revision.value++ }
 const failure = (cause: unknown) => cause instanceof Error ? cause.message : String(cause)
-const rows = (viewKey: string): readonly DataRow[] => { void revision.value; return view(viewKey).rows }
-function selectedLabel(viewKey: string, field: string, fallback?: string): string {
+const rows = (viewKey: DataViewKey): readonly DataRow[] => { void revision.value; return view(viewKey).rows }
+function selectedLabel(viewKey: DataViewKey, field: string, fallback?: string): string {
   void revision.value
   const target = view(viewKey), row = target.currentRow
   if (!row || target.requestState !== RequestState.Loaded) return ''
@@ -188,7 +190,7 @@ const dictionary = computed(() => {
   void revision.value
   return readDimensionDictionary(view(dictTypeKey), view(dictItemKey))
 })
-function detailError(viewKey: string): string {
+function detailError(viewKey: DataViewKey): string {
   void revision.value
   const target = view(viewKey)
   return target.requestState === RequestState.Failed ? target.loadingError?.message ?? '明细查询失败' : ''
@@ -237,13 +239,13 @@ const ruleActions = computed<RToolbarProps>(() => ({children: [
   {type: 'r-button', props: {label: '编辑', disabled: busy.value || !!dialog.value || !!ruleDialog.value || !!deletion.value, onClick: (row: DataRow) => void editRule(row)}},
   {type: 'r-button', props: {label: '删除', disabled: busy.value || !!dialog.value || !!ruleDialog.value || !!deletion.value, onClick: (row: DataRow) => void removeRule(row)}},
 ]}))
-function bindingActions(viewKey: string): RToolbarProps {
+function bindingActions(viewKey: DataViewKey): RToolbarProps {
   return {children: [{type: 'r-button', props: {label: '打开节点',
     disabled: busy.value || !!dialog.value || !!ruleDialog.value || !!deletion.value,
     onClick: (row: DataRow) => void openBlueprintNode(viewKey, row),
   }}]}
 }
-async function openBlueprintNode(viewKey: string, row: DataRow): Promise<void> {
+async function openBlueprintNode(viewKey: DataViewKey, row: DataRow): Promise<void> {
   if (hasPending() || dialog.value) {message.value = '请先完成或取消当前编辑，再打开来源节点'; return}
   const owner = session.runtime
   try {
@@ -259,14 +261,14 @@ async function openBlueprintNode(viewKey: string, row: DataRow): Promise<void> {
     if (session.runtime === owner && ready.value) message.value = `打开来源节点失败：${failure(cause)}`
   }
 }
-function childActions(viewKey: string): RToolbarProps {
+function childActions(viewKey: DataViewKey): RToolbarProps {
   return {children: [
     {type: 'r-button', props: {label: '编辑', disabled: busy.value || !!dialog.value || !!ruleDialog.value || !!deletion.value, onClick: (row: DataRow) => edit(viewKey, row)}},
     {type: 'r-button', props: {label: '删除', disabled: busy.value || !!dialog.value || !!ruleDialog.value || !!deletion.value, onClick: (row: DataRow) => void remove(viewKey, row)}},
   ]}
 }
 
-async function load(viewKey: string, context: Record<string, string>): Promise<DataView> {
+async function load(viewKey: DataViewKey, context: Record<string, string>): Promise<DataView> {
   const target = view(viewKey)
   target.assertResultReplacementAllowed()
   target.queryContext = context
@@ -280,7 +282,7 @@ async function guarded(action: () => Promise<void>, verifyingRecord = false): Pr
   busy.value = true; message.value = ''
   try { await action() } catch (cause) { message.value = failure(cause) } finally { busy.value = false }
 }
-const retryDetail = (viewKey: string) => guarded(async () => {
+const retryDetail = (viewKey: DataViewKey) => guarded(async () => {
   const target = view(viewKey)
   await target.refresh()
   if (target.loadingError) throw target.loadingError
@@ -304,13 +306,13 @@ const DIALOGS: Record<string, Readonly<{title: string; specs: () => readonly Fea
     defaults: () => ({value_type: 'string', cardinality: 'single', null_policy: 'allow', version_no: 1, status: 1})},
   [categoryKey]: {title: '业务分类', specs: () => CATEGORY_SPECS, defaults: () => ({status: true, sort_no: rows(categoryKey).length + 1})},
 }
-function open(viewKey: string, id: string | number, created: boolean): void {
+function open(viewKey: DataViewKey, id: string | number, created: boolean): void {
   const meta = DIALOGS[viewKey]
   if (!meta) throw new Error(`维度中心未登记编辑视图 ${viewKey}`)
   dialog.value = {key: viewKey, id, created, title: `${created ? '新增' : '编辑'}${meta.title}`, specs: meta.specs(),
     columns: meta.columns ?? 1, epoch: ++epoch}
 }
-const add = (viewKey: string) => guarded(async () => {
+const add = (viewKey: DataViewKey) => guarded(async () => {
   const meta = DIALOGS[viewKey], target = view(viewKey)
   if (!meta) throw new Error(`维度中心未登记编辑视图 ${viewKey}`)
   const created = await target.addRow(meta.defaults())
@@ -334,7 +336,7 @@ const addRule = () => guarded(async () => {
     throw cause
   }
 })
-function edit(viewKey: string, row: DataRow): void {
+function edit(viewKey: DataViewKey, row: DataRow): void {
   if (recordDeletion.value) {message.value = '请先核验原目录删除结果'; return}
   const id = view(viewKey).getPkKey(row)
   if (id === undefined) { message.value = '记录缺少原生身份'; return }
@@ -390,7 +392,7 @@ function dismissRecordDeletionReadback(): void {
   recordDeletion.value = undefined
   message.value = `删除回执已确认，目录回读未完成，请核对记录 ${String(original.id)}`
 }
-const remove = (viewKey: string, row: DataRow) => guarded(async () => {
+const remove = (viewKey: DataViewKey, row: DataRow) => guarded(async () => {
   const target = view(viewKey), id = target.getPkKey(row)
   const ds = target.dataSet
   if (id === undefined || !ds) throw new Error('记录缺少原生身份')

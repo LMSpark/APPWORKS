@@ -3,7 +3,7 @@ import {defineComponent,h,ref} from 'vue'
 import {mount,type VueWrapper} from '@vue/test-utils'
 import * as Components from '@spark-appworks/spark-component'
 import {PageRuntime,ScenarioViewConfig} from '@spark-appworks/spark-project-model'
-import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
+import {DataSpaceRuntimeApi, type DataViewKey} from '@spark-appworks/spark-data'
 import type {HttpResponse,RequestConfig} from '@spark-appworks/spark-utils'
 import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
 import {ApiBackend} from '../page/api-provider/api-provider.fixture'
@@ -34,7 +34,7 @@ async function fixture(http = recordsBackend(), captionType = 'string'){
  return{http,ds,runtime,view}
 }
 function editor(f:Awaited<ReturnType<typeof fixture>>,created=false,initialId='A'){
- const id=ref<string|number>(initialId),key=ref('EDIT@Records@default'),pending=ref(false),finished:string[]=[]
+ const id=ref<string|number>(initialId),key=ref<DataViewKey>('EDIT@Records@default'),pending=ref(false),finished:string[]=[]
  let state!:ReturnType<typeof Components.useDataViewRecordEditing>
  const Host=defineComponent({setup(){state=Components.useDataViewRecordEditing({mode:'edit',runtime:()=>f.runtime,dataViewKey:()=>key.value,recordId:()=>id.value,editableFields:['caption'],created:()=>created,pendingInputs:()=>pending.value,onFinish:result=>finished.push(result)});return()=>h('div')}})
  const wrapper:VueWrapper=mount(Host);dispose.push(()=>wrapper.unmount())

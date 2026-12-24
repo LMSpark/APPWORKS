@@ -47,7 +47,7 @@ export function useBlueprintDesktop(input: BlueprintDesktopInput) {
 
   const viewKey = computed(() => {
     const scenarioId = view.value?.dataSet?.scenarioId
-    return scenarioId ? buildDataViewKey(DESKTOP_TABLE, DESKTOP_VIEW, scenarioId) : ''
+    return scenarioId ? buildDataViewKey(DESKTOP_TABLE, DESKTOP_VIEW, scenarioId) : undefined
   })
   const exists = computed(() => {
     void revision.value

@@ -5,13 +5,13 @@
  * AI用途：核对参数目录的重复值、禁用状态和视图读取结果。
  */
 import {computed} from 'vue'
-import type {DataViewFilterFunctionContext} from '@spark-appworks/spark-data'
+import type {DataViewFilterFunctionContext, DataViewKey} from '@spark-appworks/spark-data'
 import {useFieldOptions} from './useFieldOptions'
 
 /** 可选的输入参数视图键与已有函数上下文。按当前视图可读范围补充候选。 */
 type Input=Readonly<{
   /** 解析函数输入参数所使用的视图地址。 */
-  inputParameterDataViewKey?:string|undefined;
+  inputParameterDataViewKey?: DataViewKey | undefined
   /** 为取值函数提供字段和参数候选。 */
   functionContext?:DataViewFilterFunctionContext|undefined
 }>

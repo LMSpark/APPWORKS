@@ -7,7 +7,7 @@
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {DataView} from '../../data-view/data-view'
 import type {DataViewFilterLookupConfig as Lookup} from '../../types'
-import {parseDataViewKey, resolveDataViewKey} from '../../core/data-view-key'
+import {parseDataViewKey, readDataViewKey, resolveDataViewKey} from '../../core/data-view-key'
 import type {DataViewFilterTree} from './data-view-filter-contract'
 
 /** 一级辅助筛选的定义校验与执行；保留原条件树和AND/OR语义。 */
@@ -21,8 +21,8 @@ export class DataViewFilterLookup {
       if (!isRecord(item) || Object.keys(item).some(key => !keys.some(allowed => allowed === key))
         || keys.some(key => typeof item[key] !== 'string' || !item[key].trim())) throw new TypeError(`${path} 查找配置无效`)
       const field = String(item['field'])
-      const sourceViewKey = String(item['sourceViewKey'])
-      if (!parseDataViewKey(sourceViewKey)?.scope) throw new TypeError(`${path} 必须使用完整视图键`)
+      const sourceViewKey = readDataViewKey(item['sourceViewKey'])
+      if (!sourceViewKey || !parseDataViewKey(sourceViewKey)?.scope) throw new TypeError(`${path} 必须使用完整视图键`)
       if (fields.has(field)) throw new TypeError(`${path} 重复字段 ${field}`)
       fields.add(field)
       return Object.freeze({field, sourceViewKey, matchField: String(item['matchField']), valueField: String(item['valueField'])})

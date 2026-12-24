@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 /**
  * @module app:views/features/organization/master-directory/ui/organization-record-editor.props
  * 职责：声明组织记录编辑器的字段限制、提交提示和原入口参数。
@@ -55,7 +56,7 @@ export type OrganizationRecordEditorSpec = Readonly<{
 /** 固定组织记录原视图、记录键、可修改字段规范和原入口检查。 */
 export type OrganizationRecordEditorProps = Readonly<{
   /** 在本次页面调用内定位已声明视图的绑定地址。 */
-  dataViewKey: string
+  dataViewKey: DataViewKey
   /** 当前编辑记录的正式标识。 */
   recordId: string | number
   /** 按业务对象声明的编辑与验证约束。 */

@@ -4,7 +4,7 @@
  * 边界：只描述字段与纯校验；目录编码占用由模型保存规则核对，引用和启用条件由对应编辑器复核。
  * AI用途：生成维度记录表单时复用字段规范，跨记录引用交由正式视图核对。
  */
-import type {DataRow} from '@spark-appworks/spark-data'
+import type {DataRow, DataViewKey} from '@spark-appworks/spark-data'
 import type {FeatureFieldOption, FeatureFieldSpec} from '@/views/features/shared/record/feature-field-spec'
 
 const opts = (pairs: Record<string, string>): FeatureFieldOption[] => Object.entries(pairs).map(([value, label]) => ({value, label}))
@@ -55,7 +55,7 @@ export const CATEGORY_SPECS: readonly FeatureFieldSpec[] = [
   {field: 'description', label: '说明', kind: 'textarea'},
 ]
 
-export function ruleSpecs(eventKey: string): FeatureFieldSpec[] {
+export function ruleSpecs(eventKey: DataViewKey): FeatureFieldSpec[] {
   return [
     {field: 'rule_code', label: '规则编码', required: true},
     {field: 'rule_name', label: '规则名称', required: true},
@@ -71,7 +71,7 @@ export function ruleSpecs(eventKey: string): FeatureFieldSpec[] {
   ]
 }
 
-export function conditionSpecs(resultKey: string): FeatureFieldSpec[] {
+export function conditionSpecs(resultKey: DataViewKey): FeatureFieldSpec[] {
   const compares = (row: Readonly<DataRow>) => !['notnull', 'notzero'].includes(text(row, 'operator'))
   return [
     {field: 'result_id', label: '作用结果', kind: 'select', optionKey: resultKey,

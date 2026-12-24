@@ -3,7 +3,7 @@ import {config, flushPromises, mount} from '@vue/test-utils'
 import {defineComponent, h, shallowReactive, watch} from 'vue'
 import ElementPlus from 'element-plus'
 import {VueFlow, useVueFlow} from '@vue-flow/core'
-import {SparkData, type DataView} from '@spark-appworks/spark-data'
+import {SparkData, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {GraphLayout, PAGE_RUNTIME, RendererGraph, registerAllRenderers, Spark, useSparkComponent, type RGraphProps} from '@spark-appworks/spark-component'
 import type {GraphHandle} from '../../../packages/spark-component/src/components/containers/data-views/RendererGraph/RendererGraph.props'
@@ -83,7 +83,7 @@ async function fixture(props: Partial<RGraphProps> = {}, protect = false, hideId
   await loadNodes(ds.getView('Nodes', 'default')!, protect, hideIdentity); await loadNodes(ds.getView('Nodes', 'other')!, protect, hideIdentity)
   await loadLines(ds.getView('Lines', 'default')!, editableLines)
   cleanup.push(() => runtime.dispose())
-  const input = shallowReactive<RGraphProps>({dataViewKey: 'G@Nodes@default', edgeDataViewKey: 'G@Edges@default', labelField: 'name', descriptionField: 'note',
+  const input = shallowReactive<RGraphProps>({dataViewKey: 'G@Nodes@default' as DataViewKey, edgeDataViewKey: 'G@Edges@default', labelField: 'name', descriptionField: 'note',
     edgeSourceField: 'from', edgeTargetField: 'to', edgeNodeKeys: {AliasA: 'A', AliasB: 'B'}, ...props})
   const Host = defineComponent({setup() {
     const {sparkProvide} = useSparkComponent({type: 'graph-test'})
@@ -362,13 +362,13 @@ describe('standard graph DataView binding', () => {
   })
 
   it('uses supplemental field permissions and excludes colliding node identities from actions and edges', async () => {
-    const protectedGraph = await fixture({additionalNodeSources: [{dataViewKey: 'G@Nodes@other'}]}, true)
+    const protectedGraph = await fixture({additionalNodeSources: [{dataViewKey: 'G@Nodes@other' as DataViewKey}]}, true)
     expect(protectedGraph.wrapper.text()).not.toContain('secret')
     expect(protectedGraph.wrapper.findAll('.graph-node')).toHaveLength(2)
     const {wrapper, ds, input} = await fixture({connectableKeys: ['A', 'B'], draggableKeys: ['A']})
     const other = ds.addTable('Draft', [{name: 'id', type: 'string', isPrimaryKey: true}, {name: 'name', type: 'string'}])
     other.resourceType = 'static-data'; other.getOrCreateView('default').replaceRows([{id: 'A', name: 'Collision'}])
-    input.additionalNodeSources = [{dataViewKey: 'G@Draft@default'}]; await flushPromises()
+    input.additionalNodeSources = [{dataViewKey: 'G@Draft@default' as DataViewKey}]; await flushPromises()
     expect(wrapper.findAll('.graph-node').map(node => node.text())).toEqual(['Betasecond'])
     expect(wrapper.text()).toContain('节点身份重复')
     expect(wrapper.getComponent(VueFlow).props('edges')).toHaveLength(0)
@@ -377,7 +377,7 @@ describe('standard graph DataView binding', () => {
 
   it('binds supplemental nodes to their own view and rejects events after that binding changes', async () => {
     const onSelect = vi.fn(), onNodeMove = vi.fn()
-    const {wrapper, input, ds, nodes} = await fixture({additionalNodeSources: [{dataViewKey: 'G@Nodes@other'}], draggableKeys: ['C'], onSelect, onNodeMove})
+    const {wrapper, input, ds, nodes} = await fixture({additionalNodeSources: [{dataViewKey: 'G@Nodes@other' as DataViewKey}], draggableKeys: ['C'], onSelect, onNodeMove})
     const flow = wrapper.getComponent(VueFlow)
     const originalCurrent = nodes.currentRow
     expect(wrapper.findAll('.graph-node').map(node => node.text())).toEqual(expect.arrayContaining(['Alphafirst', 'Betasecond', 'Gamma']))
@@ -402,7 +402,7 @@ describe('standard graph DataView binding', () => {
     const files = ds.addTable('Files', [{name: 'id', type: 'string', isPrimaryKey: true}, {name: 'title', type: 'string'}])
     files.resourceType = 'static-data'
     const fileView = files.getOrCreateView('default'); fileView.replaceRows([{id: 'F', title: 'File model'}])
-    input.additionalNodeSources = [{dataViewKey: 'G@Nodes@other'}, {dataViewKey: 'G@Files@default', labelField: 'title'}]
+    input.additionalNodeSources = [{dataViewKey: 'G@Nodes@other' as DataViewKey}, {dataViewKey: 'G@Files@default' as DataViewKey, labelField: 'title'}]
     await flushPromises()
     expect(wrapper.findAll('.graph-node')).toHaveLength(4)
     const flow = wrapper.getComponent(VueFlow), file = flow.props('nodes')!.find(node => node.data.title === 'File model')!
@@ -413,7 +413,7 @@ describe('standard graph DataView binding', () => {
     flow.vm.$emit('nodeDoubleClick', {node: file}); await flushPromises()
     expect(fileView.currentRow?.['id']).toBe('F'); expect(nodes.currentRow?.['id']).not.toBe('F')
     flow.vm.$emit('nodeDragStart', {node: file})
-    input.additionalNodeSources = [{dataViewKey: 'G@Nodes@other'}]; await flushPromises()
+    input.additionalNodeSources = [{dataViewKey: 'G@Nodes@other' as DataViewKey}]; await flushPromises()
     const currentNodes = flow.props('nodes')
     fileView.replaceRows([{id: 'F', title: 'Removed source'}]); await flushPromises()
     expect(flow.props('nodes')).toBe(currentNodes)
@@ -473,7 +473,7 @@ describe('standard graph DataView binding', () => {
       nodeDefaultBadge: '普通模型', nodeBadgeRules: [{field: 'name', value: 'Alpha', label: '主业务'}]})
     const file = ds.addTable('File', [{name: 'id', type: 'string', isPrimaryKey: true}, {name: 'title', type: 'string'}, {name: 'kind', type: 'string'}])
     file.resourceType = 'static-data'; file.getOrCreateView('default').replaceRows([{id: 'F', title: '文件定义', kind: 'file'}])
-    input.additionalNodeSources = [{dataViewKey: 'G@File@default', labelField: 'title', descriptionField: '', nodeCaptionField: 'kind',
+    input.additionalNodeSources = [{dataViewKey: 'G@File@default' as DataViewKey, labelField: 'title', descriptionField: '', nodeCaptionField: 'kind',
       nodeCaptionOptions: [{value: 'file', label: '文件资源', tone: 'warning'}]}]
     await flushPromises()
     const node = wrapper.getComponent(VueFlow).props('nodes')!.find(node => node.data.title === '文件定义')!
@@ -487,9 +487,9 @@ describe('standard graph DataView binding', () => {
     const {wrapper, input, nodes} = await fixture({toolbar: {children: [{type: 'r-button', props: {onBeforeRender: before}}]}})
     nodes.setCurrentRowById('A'); await flushPromises()
     expect(wrapper.get('.renderer-toolbar').text()).toContain('view:default/A')
-    input.toolbar = {...input.toolbar, dataViewKey: 'G@Nodes@other'}; await flushPromises()
+    input.toolbar = {...input.toolbar, dataViewKey: 'G@Nodes@other' as DataViewKey}; await flushPromises()
     expect(wrapper.get('.renderer-toolbar').text()).toContain('view:other/')
-    input.toolbar = {...input.toolbar, dataViewKey: 'G@Edges@default'}; await flushPromises()
+    input.toolbar = {...input.toolbar, dataViewKey: 'G@Edges@default' as DataViewKey}; await flushPromises()
     nodes.setCurrentRowById('B'); await flushPromises()
     expect(wrapper.get('.renderer-toolbar').text()).not.toContain('/B')
   })

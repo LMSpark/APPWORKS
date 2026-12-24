@@ -2,7 +2,7 @@ import {afterEach,describe,expect,it,vi} from 'vitest'
 import {flushPromises,mount,type VueWrapper} from '@vue/test-utils'
 import {defineComponent,effectScope,h,onBeforeUnmount,shallowRef} from 'vue'
 import ElementPlus,{ElTable,ElTableColumn} from 'element-plus'
-import {DataSet,DataSpaceQueryContext,DataSpaceQueryTable,RequestState} from '@spark-appworks/spark-data'
+import {DataSet,DataSpaceQueryContext,DataSpaceQueryTable,RequestState, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {PAGE_RUNTIME,RendererList,RendererTable,RendererTree,RendererVirtualCard,Spark,useSparkComponent} from '@spark-appworks/spark-component'
 import {useDataViewState} from '../../../packages/spark-component/src/components/containers/data-views/view-runtime-state'
@@ -27,7 +27,7 @@ it('does not clear the original selection or draft when an unavailable table emi
  view.setCurrentRow(row);view.setSelectedRows([row]);view.updateEditingValue('a','name','draft')
  const reported=vi.spyOn(view,'countReported','get').mockReturnValue(true)
  const runtime=new PageRuntime({pageId:'expired-table',scenarioIds:['EXPIRED'],loadScenario:async()=>ds});await runtime.load()
- const Host=defineComponent({setup(){useSparkComponent({type:'expired-table-host'}).sparkProvide(PAGE_RUNTIME,runtime);onBeforeUnmount(()=>runtime.dispose());return()=>h(RendererTable,{dataViewKey:'EXPIRED@Records@default',autoColumns:false,showPagination:false})}})
+ const Host=defineComponent({setup(){useSparkComponent({type:'expired-table-host'}).sparkProvide(PAGE_RUNTIME,runtime);onBeforeUnmount(()=>runtime.dispose());return()=>h(RendererTable,{dataViewKey:'EXPIRED@Records@default' as DataViewKey,autoColumns:false,showPagination:false})}})
  const components={'el-table':ElTable,'el-table-column':ElTableColumn}
  const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin()],components,stubs:components}});wrappers.push(wrapper);await flushPromises()
  reported.mockImplementation(()=>{throw Error('Original query expired')});view.events.emit('requestStateChanged',RequestState.Loaded);await flushPromises()
@@ -46,7 +46,7 @@ describe('data errors without diagnostic metadata',()=>{
   view.bindQueryExecutor({executeQuery:async()=>{throw new Error(message)}})
   await view.refresh();expect(view.requestState).toBe(RequestState.Failed)
   const runtime=new PageRuntime({pageId:'error-table',scenarioIds:['ERRORS'],loadScenario:async()=>dataSet});await runtime.load()
-  const Host=defineComponent({setup(){useSparkComponent({type:'error-table-host'}).sparkProvide(PAGE_RUNTIME,runtime);onBeforeUnmount(()=>runtime.dispose());return()=>h(RendererTable,{dataViewKey:'ERRORS@Records@default',autoColumns:false,showPagination:false,showDataViewMeta:false})}})
+  const Host=defineComponent({setup(){useSparkComponent({type:'error-table-host'}).sparkProvide(PAGE_RUNTIME,runtime);onBeforeUnmount(()=>runtime.dispose());return()=>h(RendererTable,{dataViewKey:'ERRORS@Records@default' as DataViewKey,autoColumns:false,showPagination:false,showDataViewMeta:false})}})
   const components={'el-table':ElTable,'el-table-column':ElTableColumn}
  const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin()],components,stubs:components}});wrappers.push(wrapper);await flushPromises()
   expect(wrapper.get('[role="alert"]').text()).toBe(message)
@@ -138,7 +138,7 @@ it.each(['list','table','card','tree','tree-with-data'])('distinguishes denied, 
  }})
  const runtime=new PageRuntime({pageId:'orders',scenarioIds:['ORDERS'],loadScenario:async()=>ds})
  await runtime.load()
- const props={dataViewKey:'ORDERS@Orders@default',showDataViewMeta:false}
+ const props={dataViewKey:'ORDERS@Orders@default' as DataViewKey,showDataViewMeta:false}
  const Host=defineComponent({setup(){
   useSparkComponent({type:'orders-host'}).sparkProvide(PAGE_RUNTIME,runtime)
   onBeforeUnmount(()=>runtime.dispose())

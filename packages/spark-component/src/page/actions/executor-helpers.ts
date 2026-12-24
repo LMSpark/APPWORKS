@@ -21,14 +21,13 @@
  * 10. ActionDescriptor 禁用判断 — isActionDescriptorDisabled
  */
 import {resolveDataViewRow} from '../../components/containers/support/scope/row-mirror-sync'
-import {
-  hasDetachedCreateDrafts,
+import {hasDetachedCreateDrafts,
   isDataRow,
   nodeInputProps,
   type DataView,
   type DataRow,
   type SparkNode,
-} from '@spark-appworks/spark-data'
+  type DataViewKey} from '@spark-appworks/spark-data'
 import type { PageMessageType } from '../../components/internal'
 import type {
   ActionDescriptor,
@@ -213,10 +212,10 @@ export function resolveActionTargetRows(
     return {rows: row ? [row] : [], primary: row}
   }
   if (target === 'current') {
-    const row = view.currentRow ?? null
+    const row = view.currentRowExplicit ? view.currentRow : null
     return {rows: row ? [row] : [], primary: row}
   }
-  return {rows: getSelectedRows(view), primary: null}
+  return {rows: view.selectionExplicit ? getSelectedRows(view) : [], primary: null}
 }
 
 /**
@@ -375,7 +374,7 @@ export type ResolvedActionDataCapabilities = {
  * 任何环节不满足都返回全 null/空 的空结果，调用方负责 fail-fast。
  */
 export function resolveActionDataCapabilities(
-  dataViewKey: string | undefined,
+  dataViewKey: DataViewKey | undefined,
   ctx: ActionExecutionContext,
 ): ResolvedActionDataCapabilities {
   const empty: ResolvedActionDataCapabilities = { dataSource: null, currentRow: null, selectedRows: [] }
@@ -385,7 +384,7 @@ export function resolveActionDataCapabilities(
     if (!scopedView) return empty
     return {
       dataSource: scopedView,
-      currentRow: isRowLike(scopedView.currentRow) ? scopedView.currentRow : null,
+      currentRow: scopedView.currentRowExplicit && isRowLike(scopedView.currentRow) ? scopedView.currentRow : null,
       selectedRows: getSelectedRows(scopedView),
     }
   }
@@ -395,7 +394,7 @@ export function resolveActionDataCapabilities(
 
   return {
     dataSource,
-    currentRow: isRowLike(dataSource.currentRow) ? dataSource.currentRow : null,
+    currentRow: dataSource.currentRowExplicit && isRowLike(dataSource.currentRow) ? dataSource.currentRow : null,
     selectedRows: getSelectedRows(dataSource),
   }
 }
@@ -584,7 +583,7 @@ export function resolveFormChanges(
 /** editRowById 只按视图主键定位。声明的字段不能把当前行的写操作转向关联行。 */
 export function resolveSetFieldRowId(action: SetFieldAction, view: DataView | null | undefined): string | number | null {
   if (!view || (action.idField !== undefined && action.idField !== view.primaryKey)) return null
-  const row = view.currentRow
+  const row = view.currentRowExplicit ? view.currentRow : null
   if (!row || view.fieldAccess(row, action.field).write !== 'allowed') return null
   return resolveRowId(row, view.primaryKey)
 }
@@ -671,7 +670,7 @@ export function isActionDescriptorDisabled(
 
   const disabledWhenRow = 'disabledWhenRow' in descriptor ? descriptor.disabledWhenRow : undefined
   if (disabledWhenRow) {
-    const checkRow = scope?.row ?? view.currentRow ?? null
+    const checkRow = scope?.row ?? (view.currentRowExplicit ? view.currentRow : null)
     if (_matchesRowCondition(checkRow, disabledWhenRow)) return true
   }
 
@@ -685,11 +684,13 @@ export function isActionDescriptorDisabled(
       return false
 
     case 'set-field':
+      return resolveSetFieldRowId(descriptor, view) === null
     case 'append-row':
     case 'save-dataset':
     case 'host-command':
       return false
     case 'discard-changes':
+      if (descriptor.target === 'current' && !view.currentRowExplicit) return true
       return discardBlockReason(view) !== undefined
 
     case 'clear-rows':
@@ -703,14 +704,14 @@ export function isActionDescriptorDisabled(
     case 'message-row': {
       const { target } = descriptor
       if (target === 'scope') return scope?.row === undefined
-      if (target === 'current') return view.currentRow === null
-      return getSelectedRows(view).length === 0
+      if (target === 'current') return !view.currentRowExplicit || view.currentRow === null
+      return !view.selectionExplicit || getSelectedRows(view).length === 0
     }
 
     case 'move': {
       const { target } = descriptor
       if (target === 'scope') return scope?.row === undefined
-      return view.currentRow === null
+      return !view.currentRowExplicit || view.currentRow === null
     }
 
     default:

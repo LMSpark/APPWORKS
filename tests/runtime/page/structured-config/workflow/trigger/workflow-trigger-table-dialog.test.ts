@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 import {describe, expect, it, vi} from 'vitest'
 import {mount,flushPromises} from '@vue/test-utils'
 import ElementPlus from 'element-plus'
@@ -8,7 +9,7 @@ vi.mock('@/platform-adapters/resources/structured-config/workflow-definition/res
 describe('workflow-trigger-table-dialog', () => {
   it('refuses a selector without its original runtime and definition binding', async () => {
     const wrapper = mount(WorkflowTriggerTableDialog, {
-      props: {workflowId: 'W-99',dataViewKey:'5E9676B1E38860B023921F48FB4370DE@Base_WorkflowDefinition@edit',validateTarget:()=>{}},
+      props: {workflowId: 'W-99',dataViewKey:'5E9676B1E38860B023921F48FB4370DE@Base_WorkflowDefinition@edit' as DataViewKey,validateTarget:()=>{}},
       global: {
         plugins: [ElementPlus, Spark.createPlugin()],
         stubs: {RendererDialog: {template: '<div class="dialog-stub"><slot /><slot name="footer" /></div>'}},

@@ -3,7 +3,7 @@ import {DOMWrapper, flushPromises, mount, type VueWrapper} from '@vue/test-utils
 import {computed, defineComponent, h, ref} from 'vue'
 import ElementPlus, {ElSelect, ElTabs} from 'element-plus'
 import JsonTreeEditor from '../../../../packages/spark-component/src/components/editors/JsonTreeEditor.vue'
-import {DataViewFilter, SparkData, getDataViewFilterFunctionDefinitions, type DataViewFilterFunctionContext} from '@spark-appworks/spark-data'
+import {DataViewFilter, SparkData, getDataViewFilterFunctionDefinitions, type DataViewFilterFunctionContext, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {FieldValueFunction, FilterValueFunctionDialog, PAGE_RUNTIME, RendererForm, Spark, registerAllRenderers, useSparkComponent} from '@spark-appworks/spark-component'
 
@@ -29,8 +29,8 @@ async function editor(value = '', options: DataViewFilterFunctionContext = {}, s
   const host = defineComponent({setup() {
     const {sparkProvide} = useSparkComponent({type: 'function-binding-test'})
     sparkProvide(PAGE_RUNTIME, runtime)
-    return () => h(RendererForm, {dataViewKey: 'C@Fields@default', autoColumns: false, showDataViewMeta: false},
-      () => h(FieldValueFunction, {dataViewKey: 'C@Fields@default', dataMember: 'currentRow', field: 'ValueFun', label: '值函数',
+    return () => h(RendererForm, {dataViewKey: 'C@Fields@default' as DataViewKey, autoColumns: false, showDataViewMeta: false},
+      () => h(FieldValueFunction, {dataViewKey: 'C@Fields@default' as DataViewKey, dataMember: 'currentRow', field: 'ValueFun', label: '值函数',
         functionContext: directory.value, readonly: readonly.value}))
   }})
   const wrapper = mount(host, {attachTo: document.body, global: {plugins: [ElementPlus, Spark.createPlugin()], stubs: {JsonTreeEditor: true}}})

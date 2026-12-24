@@ -22,8 +22,10 @@ AI用途：切换启用版本前核对原报表和完整版本范围，再同步
 </template>
 
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed, onMounted, ref, shallowRef} from 'vue'
-import {buildDataViewKey, getSparkNodeChildren, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
+import {buildDataViewKey, getSparkNodeChildren, readDataViewKey, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
 import FeatureRecordDialog from '@/views/features/shared/record/feature-record-dialog.vue'
 import {
@@ -38,14 +40,17 @@ import {
 } from '@spark-appworks/spark-report'
 import {useCreatorReferenceLookup} from '@/views/features/shared/runtime/use-creator-reference-lookup'
 const {PAGE_RUNTIME, RendererButton, RendererDialog, SparkComponentRenderer, DisplayAlert, useSparkComponent} = Components
-const props = defineProps<{infoKey: string; infoId: string | number; scenarioId: string; tableRule: SparkNode; toolbarRule: SparkNode | undefined; formRule: SparkNode | undefined}>()
+const props = defineProps<{infoKey: DataViewKey; infoId: string | number; scenarioId: string; tableRule: SparkNode; toolbarRule: SparkNode | undefined; formRule: SparkNode | undefined}>()
 const emit = defineEmits<{close: []}>()
 const {sparkConsume} = useSparkComponent({type: 'report-version-dialog'})
 const formRule = props.formRule
 if (!formRule) throw new Error('报表版本缺少编辑表单')
 const binding = props.tableRule.props?.['dataViewKey']
-const versionKey = typeof binding === 'string' ? binding : ''
-if (!versionKey) throw new Error('报表版本列表缺少正式视图绑定')
+const versionKey = (() => {
+  const key = readDataViewKey(binding)
+  if (!key) throw new Error('报表版本列表缺少正式视图绑定')
+  return key
+})()
 const busy = ref(false), loading = ref(true), ready = ref(false), message = ref('')
 const editor = shallowRef<Readonly<{id: string | number; created: boolean; epoch: number}>>()
 let epoch = 0
@@ -53,7 +58,7 @@ const {lookupIssue, unresolvedCreators, retryCreators} = useCreatorReferenceLook
   runtime: () => ready.value ? sparkConsume(PAGE_RUNTIME) ?? undefined : undefined,
   sourceKey: () => versionKey, lookupKey: buildDataViewKey('Base_UserInfo', 'versionCreators', props.scenarioId), referenceField: 'createuser'})
 
-function view(key: string): DataView {
+function view(key: DataViewKey): DataView {
   const found = sparkConsume(PAGE_RUNTIME)?.resolveView(key)
   if (!found) throw new Error(`报表版本缺少正式视图 ${key}`)
   return found

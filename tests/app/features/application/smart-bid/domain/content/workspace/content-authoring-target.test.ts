@@ -1,6 +1,7 @@
 import {expect,it,vi} from 'vitest'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {preparePublishedContentAuthoringCall,resolveContentAuthoringTarget,resolvePublishedContentAuthoringTarget,type ContentAuthoringRoute} from '@/views/features/application/smart-bid/authoring/ui/entry/content-authoring-target'
+import type {DataViewKey} from '@spark-appworks/spark-data'
 import {preparePublishedAuthorityGrantCall,preparePublishedResourceVersionCall,preparePublishedResourceUseCall,preparePublishedBidHandoffCall,preparePublishedTenderFollowupCall,preparePublishedBidResponseCall,preparePublishedResourceAllocationCall,preparePublishedConfigurationReleaseCall,preparePublishedBidClassModelCatalogCall,preparePublishedKnowledgeDirectoryCall,preparePublishedBidFindingsCall,preparePublishedContentDeadlineCall,preparePublishedContentReviewCall,preparePublishedContentSubmissionCall} from '@/views/features/application/smart-bid/authoring/ui/entry/content-review-target'
 
 const auth=vi.hoisted(()=>({token:'SESSION',appId:'D8490EC99436A8B9AFDE205BE3153802',enterpriseId:'ORG'}))
@@ -267,7 +268,7 @@ it('dispatches only the published node and tool pair in the declared space',()=>
  const entry={nodeId:'NAV11',pageId:'TOOL11'}
  expect(resolvePublishedContentAuthoringTarget(route(),entry)?.draftId).toBe('D')
  expect(resolvePublishedContentAuthoringTarget(route(),{...entry,nodeId:'OTHER'})).toBeUndefined()
- for(const receiptDataViewKey of ['OTHER@SaveReceipt@originalSave',`${space}@WorkingDraft@personalDraft`,'SaveReceipt@originalSave']){
+ for(const receiptDataViewKey of ['OTHER@SaveReceipt@originalSave',`${space}@WorkingDraft@personalDraft`,'SaveReceipt@originalSave'] as const satisfies readonly DataViewKey[]){
   expect(()=>resolvePublishedContentAuthoringTarget(route(),{...entry,receiptDataViewKey}))
    .toThrow('CONTENT_AUTHORING_PUBLICATION_RECEIPT_CONFLICT')
  }

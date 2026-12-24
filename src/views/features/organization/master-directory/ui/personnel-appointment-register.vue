@@ -8,13 +8,15 @@ AI用途：编排人员详情的按编号任职查询或复核来源入口撤权
   <RendererSection title="任职登记" :bordered="false" :grid-columns="1" :error="error || appointmentDetail.selectionError.value"
     :status="loading ? '正在核对人员编号并读取任职登记…' : status">
     <RendererButton v-if="canRead && !ready" :disabled="loading" label="查看任职登记" @click="read" />
-    <RendererTable v-if="ready" :data-view-key="appointmentKey" :children="fields" :actions="actions" :auto-columns="false"
+    <RendererTable v-if="ready && appointmentKey" :data-view-key="appointmentKey" :children="fields" :actions="actions" :auto-columns="false"
       :show-data-view-meta="false" :pagination="{pageSizes: [20, 50, 100]}" />
-    <AppointmentRecordDetail :details="appointmentDetail" :data-view-key="appointmentDetailKey" :view-id="appointmentViewId" />
+    <AppointmentRecordDetail v-if="appointmentDetailKey" :details="appointmentDetail" :data-view-key="appointmentDetailKey" :view-id="appointmentViewId" />
   </RendererSection>
 </template>
 
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed, onBeforeUnmount, ref, watch} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
 import {getDynamicRouter, NativePageRuntimeSession, type RuntimeNavigationItem} from '@spark-appworks/spark-app'
@@ -28,16 +30,16 @@ import {useScopedRecordDetail} from '@/views/features/shared/runtime/use-scoped-
 import AppointmentRecordDetail from './appointment-record-detail.vue'
 import {appointmentIdentity} from './hr-record-maintenance'
 
-const props = defineProps<{detailKey: string}>()
+const props = defineProps<{detailKey: DataViewKey}>()
 const {sparkConsume, sparkProvide, sparkRemove} = useSparkComponent({type: 'personnel-appointment-register'})
 const route = useRoute(), router = useRouter()
 const parent = sparkConsume(PAGE_RUNTIME), detail = parent?.resolveView(props.detailKey), original = detail?.currentRow
 const personnelSpace = detail?.getDataSet()
 const numberView = personnelSpace ? parent?.resolveView(buildDataViewKey('Base_UserInfo', 'byAssignmentNumber', personnelSpace.scenarioId)) : undefined
 const departmentPath = '/depmangement', department = getVuePageEntry(departmentPath)
-const appointmentKey = department?.dataSpaceId ? buildDataViewKey('Base_User_DJ', 'byPersonnelNumber', department.dataSpaceId) : ''
+const appointmentKey = department?.dataSpaceId ? buildDataViewKey('Base_User_DJ', 'byPersonnelNumber', department.dataSpaceId) : undefined
 const appointmentViewId = 'byPersonnelAppointmentId'
-const appointmentDetailKey = department?.dataSpaceId ? buildDataViewKey('Base_User_DJ', appointmentViewId, department.dataSpaceId) : ''
+const appointmentDetailKey = department?.dataSpaceId ? buildDataViewKey('Base_User_DJ', appointmentViewId, department.dataSpaceId) : undefined
 const runtimeSession = new NativePageRuntimeSession({provide: () => undefined, remove: () => sparkRemove(PAGE_RUNTIME)})
 const ready = ref(false), loading = ref(false), error = ref(''), message = ref(''), invalidated = ref(false)
 const fields: SparkNode[] = [

@@ -11,10 +11,10 @@ AI用途：重绑前核对原接口、输出和参数的可读身份，未知结
 </template>
 <script setup lang="ts">
 import {computed,ref,toRaw} from 'vue'
-import {getSparkNodeChildren,nodeId,type SparkNode} from '@spark-appworks/spark-data'
+import {getSparkNodeChildren,nodeId,type DataViewKey,type SparkNode} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
 const {PAGE_RUNTIME,SparkComponentRenderer,useSparkComponent,useDataViewRecordEditing}=Components
-const props=defineProps<{previewRule:SparkNode;parametersKey:string;recordId:string|number;mode:'edit'|'pending';interfaceKey:string;interfaceId:string|number;outputKey:string;outputId:string|number}>()
+const props=defineProps<{previewRule:SparkNode;parametersKey:DataViewKey;recordId:string|number;mode:'edit'|'pending';interfaceKey:DataViewKey;interfaceId:string|number;outputKey:DataViewKey;outputId:string|number}>()
 const emit=defineEmits<{'finish':[result:Components.DataViewRecordEditingFinish]}>()
 const {sparkConsume}=useSparkComponent({type:'api-public-parameter-binding-record'})
 const fields=['interfaceId','outputfield','interfaceName','accessPath']

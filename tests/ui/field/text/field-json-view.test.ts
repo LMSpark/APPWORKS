@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it} from 'vitest'
 import {flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {defineComponent, h, ref} from 'vue'
 import ElementPlus from 'element-plus'
-import {SparkData} from '@spark-appworks/spark-data'
+import {SparkData, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {FieldJson, PAGE_RUNTIME, JsonTreeEditor, useSparkComponent} from '@spark-appworks/spark-component'
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
@@ -30,7 +30,7 @@ async function fixture() {
   }
   const runtime = new PageRuntime({pageId: 'json-view', scenarioIds: ['A', 'B'], loadScenario: async id => spaces.find(ds => ds.scenarioId === id)!})
   await runtime.load(); runtimes.push(runtime)
-  const key = ref('A@Model@default'), info = ref(false)
+  const key = ref<DataViewKey>('A@Model@default'), info = ref(false)
   const wrapper = mount(defineComponent({setup() {
     useSparkComponent({type: 'json-view-test'}).sparkProvide(PAGE_RUNTIME, runtime)
     return () => h(FieldJson, {dataViewKey: key.value, dataMember: 'rows', includeQueryInfo: info.value})

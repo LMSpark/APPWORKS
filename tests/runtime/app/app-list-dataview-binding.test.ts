@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import ElementPlus from 'element-plus'
-import { DataSet, type DataRow } from '@spark-appworks/spark-data'
+import {DataSet, type DataRow, type DataViewKey} from '@spark-appworks/spark-data'
 import { PageRuntime } from '@spark-appworks/spark-project-model'
 import { PAGE_RUNTIME, PAGE_RUNTIME_SERVICES, RendererList, Spark, useSparkComponent } from '@spark-appworks/spark-component'
 
@@ -37,7 +37,7 @@ function appScenario(scenarioId: string, description: string): DataSet {
 describe('AppList formal scenario data binding', () => {
   it('binds the scenario list to its PageRuntime DataView through RendererList', () => {
     expect(source).toContain('scenarioDataViewKey')
-    expect(source).toContain(`\${scenarioId}@Base_AppSystemList@\${scenarioViewId}`)
+    expect(source).toContain("buildDataViewKey('Base_AppSystemList', scenarioViewId, scenarioId)")
     expect(source).toContain('<RendererList')
     expect(source).toContain(':data-view-key="scenarioDataViewKey"')
     expect(source).toContain('sparkProvide(PAGE_RUNTIME, current)')
@@ -91,10 +91,10 @@ describe('AppList formal scenario data binding', () => {
         const renderRow = (row: DataRow) => h('span', {class: 'scenario-row'}, String(row['AppDesc'] ?? ''))
         return () => h('div', [
           h('section', {class: 'scenario-a'}, [h(RendererList, {
-            dataViewKey: 'SCENE-A@Base_AppSystemList@default', showPagination: false,
+            dataViewKey: 'SCENE-A@Base_AppSystemList@default' as DataViewKey, showPagination: false,
           }, {default: ({row}: {row: DataRow}) => renderRow(row)})]),
           h('section', {class: 'scenario-b'}, [h(RendererList, {
-            dataViewKey: 'SCENE-B@Base_AppSystemList@default', showPagination: false,
+            dataViewKey: 'SCENE-B@Base_AppSystemList@default' as DataViewKey, showPagination: false,
           }, {default: ({row}: {row: DataRow}) => renderRow(row)})]),
         ])
       },

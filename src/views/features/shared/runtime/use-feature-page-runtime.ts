@@ -9,7 +9,7 @@ import {useRoute} from 'vue-router'
 import {type PageRuntime, PageTool} from '@spark-appworks/spark-project-model'
 import {NativePageRuntimeSession, useSystemPageDirtySource, type NativePageRuntimeIdentity} from '@spark-appworks/spark-app'
 import {deepClone, isRecord} from '@spark-appworks/spark-utils'
-import {buildDataViewKey, parseDataViewKey, RequestState, sameQueryReplacementValue, type DataView} from '@spark-appworks/spark-data'
+import {buildDataViewKey, parseDataViewKey, RequestState, sameQueryReplacementValue, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, useSparkComponent} from '@spark-appworks/spark-component'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
 import {buildApplicationPath, resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
@@ -35,9 +35,9 @@ type FeaturePageRuntimeOptions = Readonly<{
   /** 同一运行实例一并装配的其他正式数据空间，组件以完整视图键消费；不改变主场景。 */
   peerScenarioIds?: readonly string[]
   /** 与主视图同批读取的完整视图键（可属伙伴空间）；任一失败即入口失败。 */
-  optionViews?: readonly string[]
+  optionViews?: readonly DataViewKey[]
   /** 独立区块的完整视图键，仅供这些区块使用的空间按需装配，失败不阻断主区。 */
-  optionalViews?: readonly string[]
+  optionalViews?: readonly DataViewKey[]
   /** 已明确为并列的数据区分别呈现 DataView 查询状态。复合入口默认要求所有视图成功。 */
   independentInitialReads?: boolean
   /** 主视图及各选项视图首次查询前写入的查询参数；每次装配时取值，抛错即入口失败。 */
@@ -103,7 +103,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
     toValue(options.viewId ?? 'default'),
     scenarioId,
   )
-  const viewKey: Ref<string> = ref(resolveViewKey())
+  const viewKey: Ref<DataViewKey> = ref(resolveViewKey())
 
   const route = useRoute()
   const {sparkProvide, sparkRemove} = useSparkComponent({type: componentType})
@@ -227,7 +227,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
       })]
       const required = requiredOptions()
       // 装配后即固定可选区块的视图。缺失或重名只影响该区块，延后场景在首次装配后定位。
-      const optionalView = (key: string) => {
+      const optionalView = (key: DataViewKey) => {
         try { return runtime.resolveView(key) ?? new Error(`${title}缺少可选视图 ${key}`) }
         catch (cause) { return cause instanceof Error ? cause : new Error(String(cause)) }
       }

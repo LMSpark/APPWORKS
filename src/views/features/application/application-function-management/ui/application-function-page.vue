@@ -33,8 +33,9 @@ AI用途：从选中节点追踪设计目标，区分预览、人工决定与已
     </header>
 
     <ProjectPlanningDocumentImportDialog
+      v-if="treeBinding.dataViewKey"
       :state="state" :model-value="state.projectPlanningDocumentImportDialogVisible.value"
-      :data-view-key="treeBinding.dataViewKey ?? ''"
+      :data-view-key="treeBinding.dataViewKey"
     />
 
     <DisplayAlert v-if="error && (activeTab !== 'prototype' || error !== historyMessage)" :description="error" alert-type="error" />

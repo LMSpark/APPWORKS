@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-run-page/flow-run-page-runtime
  * 职责：办理页装配：刷新实例、表单候选与步骤上下文。
@@ -49,9 +50,9 @@ export type FlowRunPreparedPage = Readonly<{
   /** 办理时重核原表单来源与可读字段。空键仅适用于原查询确无可用表单。 */
   assertFormCurrent: (key: string) => void
   /** 用于选择办理人的用户目录视图地址。 */
-  userDirectoryViewKey: string
+  userDirectoryViewKey: DataViewKey
   /** 用于读取办理历史的视图地址。 */
-  stepHistoryViewKey: string
+  stepHistoryViewKey: DataViewKey
   /** 撤回依赖原实例和指定步骤的查询，不要求业务表单参与。 */
   assertStepCurrent: () => void
 }>

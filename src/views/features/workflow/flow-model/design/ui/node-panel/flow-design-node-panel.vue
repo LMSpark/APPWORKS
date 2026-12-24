@@ -13,11 +13,11 @@ AI用途：定位节点表格与设计图选中项的联动。
 </template>
 
 <script setup lang="ts">
-import type {DataRow, SparkNode} from '@spark-appworks/spark-data'
+import type {DataRow, SparkNode, DataViewKey} from '@spark-appworks/spark-data'
 import {RendererSection, RendererTable} from '@spark-appworks/spark-component'
 import {useFlowDesignViewHighlight} from '../use-flow-design-view-highlight'
 
-const props = defineProps<{viewKey: string; highlightId?: string | number | null}>()
+const props = defineProps<{viewKey: DataViewKey; highlightId?: string | number | null}>()
 const emit = defineEmits<{selectGraphId: [id: string | number]}>()
 const originalRowKey = useFlowDesignViewHighlight(() => props.viewKey, () => props.highlightId ?? null)
 

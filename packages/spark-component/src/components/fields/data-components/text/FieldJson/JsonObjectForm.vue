@@ -23,12 +23,15 @@ AI用途：通过r-json form模式编辑配置，复用外层字段权限、草�
         <JsonObjectForm v-if="member.schema.type === 'object'" :model-value="JSON.stringify(value(member.name) === undefined ? {} : value(member.name))"
           :schema="member.schema" :read-only="readOnly" :busy="busy || committing" :commit="(text, intent) => write(member.name, parseJsonDocument(text), intent)"
           @editing-change="value => childEditing.set(member.name, value)" />
-        <JsonDataViewChoice v-else-if="Object.hasOwn(member.schema, 'x-optionDataViewKey') && (member.schema.type !== 'array' || scalarArray(member.name))" :model-value="value(member.name)"
-          :option-data-view-key="typeof member.schema['x-optionDataViewKey'] === 'string' ? member.schema['x-optionDataViewKey'] : ''"
-          :multiple="member.schema.type === 'array'"
-          :allow-create="member.schema.type === 'string' && member.schema['x-optionAllowCreate'] === true"
-          :item-type="typeof member.schema.items === 'object' && typeof member.schema.items.type === 'string' ? member.schema.items.type : undefined"
-          :label="member.schema.title || member.name" :disabled="locked" @update:model-value="(value, intent) => write(member.name, value, intent)" />
+        <template v-else-if="Object.hasOwn(member.schema, 'x-optionDataViewKey') && (member.schema.type !== 'array' || scalarArray(member.name))">
+          <p v-if="!optionViewKey(member.schema)" role="alert">JSON_OPTION_VIEW: 选项必须使用完整数据视图键</p>
+          <JsonDataViewChoice v-else :model-value="value(member.name)"
+            :option-data-view-key="requireOptionViewKey(member.schema)"
+            :multiple="member.schema.type === 'array'"
+            :allow-create="member.schema.type === 'string' && member.schema['x-optionAllowCreate'] === true"
+            :item-type="typeof member.schema.items === 'object' && typeof member.schema.items.type === 'string' ? member.schema.items.type : undefined"
+            :label="member.schema.title || member.name" :disabled="locked" @update:model-value="(value, intent) => write(member.name, value, intent)" />
+        </template>
         <el-select v-else-if="arrayChoices(member.schema).length && scalarArray(member.name)" multiple
           :model-value="value(member.name)" :disabled="locked" :aria-label="member.schema.title || member.name" :persistent="false"
           placeholder="未配置" @update:model-value="write(member.name, $event)">
@@ -65,6 +68,7 @@ AI用途：通过r-json form模式编辑配置，复用外层字段权限、草�
 import {computed, onBeforeUnmount, ref, watch} from 'vue'
 import JsonDataViewChoice from './JsonDataViewChoice.vue'
 import {parseJsonValue, asJsonValue, isJsonObject, parseJsonDocument, type JsonSchemaObject, type JsonValue} from '@spark-appworks/spark-json-document'
+import {readDataViewKey, type DataViewKey} from '@spark-appworks/spark-data'
 
 const props = defineProps<{
   /** 原字段或所属对象的JSON文本。 */
@@ -95,6 +99,12 @@ const content = computed(() => {
 const members = computed(() => Object.entries(props.schema?.properties ?? {}).map(([name, definition]): {name: string; schema: JsonSchemaObject} => ({name,
   schema: typeof definition === 'object' ? definition : {},
 })))
+function optionViewKey(schema: JsonSchemaObject): DataViewKey | undefined {return readDataViewKey(schema['x-optionDataViewKey'])}
+function requireOptionViewKey(schema: JsonSchemaObject): DataViewKey {
+  const key = optionViewKey(schema)
+  if (!key) throw new Error('JSON_OPTION_VIEW: 选项必须使用完整数据视图键')
+  return key
+}
 function has(name: string): boolean {return !!content.value.value && Object.hasOwn(content.value.value, name)}
 function value(name: string): JsonValue | undefined {return has(name) ? content.value.value?.[name] : undefined}
 function numberValue(name: string): number | undefined {const raw = value(name); return typeof raw === 'number' ? raw : undefined}

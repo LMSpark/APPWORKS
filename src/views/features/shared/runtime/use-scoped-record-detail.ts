@@ -5,7 +5,7 @@
  * AI用途：核对原行、常驻范围及唯一详情，识别切换后的失效读取。
  */
 import {onBeforeUnmount, ref, shallowRef, toRaw, watch} from 'vue'
-import type {DataRow, DataView} from '@spark-appworks/spark-data'
+import type {DataRow, DataView, DataViewKey} from '@spark-appworks/spark-data'
 import type {useFeaturePageRuntime} from './use-feature-page-runtime'
 
 /** 详情请求所需的常驻参数及原列表和详情共同满足的字段条件。 */
@@ -27,9 +27,9 @@ type DetailRead<Row> = Readonly<{
 /** 指定列表入口、详情视图、正式键和范围校验的宿主约定。 */
 type RecordDetailOptions = Readonly<{
   /** 向当前详情页提供视图解析的宿主。 */
-  host: Pick<ReturnType<typeof useFeaturePageRuntime>, 'ready' | 'session' | 'viewKey'>
+  host: Readonly<{ready: ReturnType<typeof useFeaturePageRuntime>['ready']; session: ReturnType<typeof useFeaturePageRuntime>['session']; viewKey: Readonly<{value: DataViewKey | undefined}>}>
   /** 定位详情数据所需的声明键。 */
-  detailKey: string
+  detailKey: DataViewKey | undefined
   /** 从页面输入取得目标行键的参数名。 */
   keyParameter: string
   /** 按记录合同定位目标的主键字段。 */
@@ -37,7 +37,7 @@ type RecordDetailOptions = Readonly<{
   /** 用于编辑和回读提示的对象名称。 */
   recordName: string
   /** 可显式纳入同表的另一命名视图，并沿该视图核对原行。 */
-  alternateSourceKey?: string
+  alternateSourceKey?: DataViewKey
   /** 常驻范围参与详情请求及两次原行的核对，不传列表临时筛选。 */
   readScope?: (list: DataView, original: Readonly<DataRow>) => RecordDetailScope
   /** 读取后核对详情记录身份与范围。 */
@@ -77,12 +77,12 @@ export function useScopedRecordDetail(options: RecordDetailOptions) {
     detailError.value = ''
   }
 
-  async function openFrom(row: DataRow, readSourceKey: () => string | undefined): Promise<void> {
+  async function openFrom(row: DataRow, readSourceKey: () => DataViewKey | undefined): Promise<void> {
     closeDetail(false)
     selectionError.value = ''
     const runtime = ready.value ? session.runtime : undefined
     const sourceKey = readSourceKey()
-    const list = sourceKey ? runtime?.resolveView(sourceKey) : undefined, detail = runtime?.resolveView(detailKey)
+    const list = sourceKey ? runtime?.resolveView(sourceKey) : undefined, detail = detailKey ? runtime?.resolveView(detailKey) : undefined
     const original = toRaw(row), id = original[primaryKey]
     if (!runtime || !sourceKey || !list?.dataTable || detail?.dataTable !== list.dataTable
       || list.primaryKey !== primaryKey || detail.primaryKey !== primaryKey || typeof id !== 'string' || !id.trim()) {
@@ -115,7 +115,7 @@ export function useScopedRecordDetail(options: RecordDetailOptions) {
     const parameters = Object.entries(context)
     const assertCurrent = (): void => {
       if (opening.value !== attempt || !ready.value || !session.isCurrent(runtime)
-        || readSourceKey() !== sourceKey || runtime.resolveView(sourceKey) !== list || runtime.resolveView(detailKey) !== detail) {
+        || readSourceKey() !== sourceKey || runtime.resolveView(sourceKey) !== list || !detailKey || runtime.resolveView(detailKey) !== detail) {
         throw Error(`原${recordName}详情入口已失效`)
       }
       assertOriginal()

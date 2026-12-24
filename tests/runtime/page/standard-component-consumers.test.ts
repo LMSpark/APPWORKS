@@ -2,7 +2,7 @@ import {config as testConfig, mount, flushPromises} from '@vue/test-utils'
 import {defineComponent, h, markRaw} from 'vue'
 import {createMemoryHistory, createRouter} from 'vue-router'
 import {afterEach, expect, it, vi} from 'vitest'
-import {DataSpaceQueryContext, DataSpaceQueryTable, SparkData, type SparkNode} from '@spark-appworks/spark-data'
+import {DataSpaceQueryContext, DataSpaceQueryTable, SparkData, type DataViewKey, type SparkNode} from '@spark-appworks/spark-data'
 import {PageRuntime, PageTool} from '@spark-appworks/spark-project-model'
 import {
   FieldText, PAGE_HOST_COMMAND, PAGE_RUNTIME, RendererForm, RendererDetail, RendererList,
@@ -13,7 +13,7 @@ import {
 const {default: ElementPlus, ElForm, ElFormItem} = await vi.importActual<typeof import('element-plus')>('element-plus/dist/index.full.mjs')
 const originalStubs = testConfig.global.stubs
 afterEach(() => {testConfig.global.stubs = originalStubs})
-const dataViewKey = 'orders@Ticket@default'
+const dataViewKey: DataViewKey = 'orders@Ticket@default'
 const field = {field: 'title', label: '标题'}
 const action: SparkNode = {type: 'r-button', props: {
   action: 'host-command', command: 'ticket.open', label: '查看', input: {key: {$rowKey: true}},

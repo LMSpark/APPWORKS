@@ -4,6 +4,7 @@
  * 边界：只描述 container/layout-container 组件的声明式配置，不读取 DataSet、不触发运行时事件，也不直接渲染 DOM。
  * AI用途：生成或修订页面配置时，用本模块判断 renderer button 允许哪些 props、哪些字段属于数据绑定，避免把运行时 API 写进配置。
  */
+import type { DataViewKey } from '@spark-appworks/spark-data'
 import type { SparkNodeProps } from '../../../../shared-types'
 import type { ActionDescriptor, BuiltinActionName, HostCommandAction } from '../../../../../page/actions'
 
@@ -34,7 +35,7 @@ export type RButtonProps = SparkNodeProps & {
    * append-row/patch/delete/refresh 等动作会优先作用于这个 DataView。
    * 完整格式：scenarioId@modelName@viewId（数据空间ID@模型名称@视图名称），由本次 PageRuntime 解析。
    */
-  dataViewKey?: string
+  dataViewKey?: DataViewKey | undefined
 
   /**
    * 目标行主键字段名。
@@ -111,7 +112,7 @@ export type RButtonProps = SparkNodeProps & {
   /** 命令派发前收集输入，message 必填，title 可选。取消时不派发，确认值由 {$prompt:true} 引用。 */
   prompt?: HostCommandAction['prompt']
   /** host-command 结果可选写入的完整 DataViewKey。 */
-  resultDataViewKey?: string
+  resultDataViewKey?: DataViewKey | undefined
   /** host-command 结果写入 DataView 前读取的点号路径。 */
   resultPath?: string
   /** host-command 成功后以只读 Alert 展示 JSON；值为空时不展示结果。 */

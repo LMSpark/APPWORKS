@@ -21,9 +21,11 @@ AI用途：区分整工作流删除确认和设计视图释放。
   </RendererDialog>
 </template>
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {PAGE_RUNTIME, RendererDialog, RendererForm, RendererButton, FieldText, useSparkComponent, useDataViewRecordEditing, type DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
 
-const props = defineProps<{dataViewKey: string; recordId: string | number}>()
+const props = defineProps<{dataViewKey: DataViewKey; recordId: string | number}>()
 const emit = defineEmits<{finish: [result: DataViewRecordEditingFinish]}>()
 const {sparkConsume} = useSparkComponent({type: 'workflow-delete-dialog'})
 const {busy, error, locked, ownUnconfirmed, foreignRecovery, recoveryEnded, save, cancel} = useDataViewRecordEditing({

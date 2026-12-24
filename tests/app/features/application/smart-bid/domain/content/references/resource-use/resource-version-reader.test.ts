@@ -1,6 +1,6 @@
 import {expect,it,vi} from 'vitest'
 import {authorityScenarioViews} from '@/views/features/application/smart-bid/authority/authority-scenario-views'
-import {DataSet} from '@spark-appworks/spark-data'
+import {DataSet, type DataViewKey} from '@spark-appworks/spark-data'
 import {createBidResourceVersionHost} from '@/views/features/application/smart-bid/authority/resource-version-reader'
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
@@ -37,7 +37,7 @@ it('shows only the requested original metadata and suppresses unauthorized prove
   const page=createBidResourceVersionHost(runtime,binding)
   const signal=new AbortController().signal
   const historyResult=await page.invoke('bid.resources.readHistory',{},signal)
-  expect(historyResult).toMatchObject({dataViewKey:'S@ResourceVersion@versionHistory',count:2})
+  expect(historyResult).toMatchObject({dataViewKey:'S@ResourceVersion@versionHistory' as DataViewKey,count:2})
   if(!('readVersion' in historyResult)||typeof historyResult.readVersion!=='function')
    throw Error('TEST_RESOURCE_HISTORY_REQUIRED')
   const historyRow=history.rows[0]

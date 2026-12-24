@@ -4,13 +4,14 @@
  * 边界：只读正式图，仅写原DataView的input_mapping/output_mapping；不查询、保存、推导源身份或执行连接。
  * AI用途：以标准组件绑定原JSON、只读候选视图及父链字段目录，不复制业务草稿。
  */
-import {DataViewFilterCodec,DataViewOptionCatalog,RequestState,type DataSet,type DataView,type DataRow,type DataColumn,type DataViewFilterFunctionContext} from '@spark-appworks/spark-data'
+import {DataViewFilterCodec,DataViewOptionCatalog,RequestState,type DataSet,type DataView,type DataRow,type DataViewFilterFunctionContext, type DataViewKey} from '@spark-appworks/spark-data'
 import {parseJsonDocument,type JsonPath} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {workflowQueryAncestors} from './query-inputs'
 import {workflowOutputFields} from '../output/output-fields'
 import {assertWorkflowNodeOutputChanges} from '../output/node-output-references'
 import {workflowQueryDraftSignature,workflowFieldChanges} from './query-field-context'
+type DataColumn = DataView['columns'][number]
 
 /** 本次原生合并输入命令的唯一目标，不承载可编辑业务副本。 */
 type Target=Readonly<{
@@ -304,7 +305,7 @@ export class WorkflowMergeSourceOptions{
  /** 标准表格绑定的候选视图，value为原节点身份、label为可读标题。 */
  readonly view:DataView
  /** 本次目录完整视图键；不作正式来源模型身份。 */
- readonly dataViewKey:string
+ readonly dataViewKey:DataViewKey
  readonly #catalog:DataViewOptionCatalog
  #baseline:string|undefined
  #active=true

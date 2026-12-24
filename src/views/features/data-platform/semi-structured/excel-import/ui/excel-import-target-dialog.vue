@@ -6,12 +6,14 @@ AI用途：Excel编辑器选择与替换目标表时复用原PageRuntime及标�
 -->
 <template><slot /></template>
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed, onBeforeUnmount, onMounted, ref} from 'vue'
 import {buildDataViewKey, RequestState, type DataRow, type DataSet} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, useSparkComponent} from '@spark-appworks/spark-component'
 import {LowcodeExcelImport} from '@/platform-adapters/resources/semi-structured/excel-import/resource'
 import {captureExcelTarget} from '@/platform-adapters/resources/semi-structured/excel-import/target-selection'
-const props = defineProps<{dataViewKey: string; recordId: string; busy: boolean; validateTarget: () => void}>()
+const props = defineProps<{dataViewKey: DataViewKey; recordId: string; busy: boolean; validateTarget: () => void}>()
 const emit = defineEmits<{close: []; confirm: [source: DataSet]}>()
 const {sparkConsume} = useSparkComponent({type: 'excel-import-target-dialog'}), runtime = sparkConsume(PAGE_RUNTIME)
 const original = {runtime, key: props.dataViewKey, recordId: props.recordId}
@@ -25,7 +27,7 @@ function current(): void {
   const view = runtime?.resolveView(props.dataViewKey)
   if (!active || !runtime || runtime !== original.runtime || props.dataViewKey !== original.key || props.recordId !== original.recordId || !view?.currentRow || view.getPkKey(view.currentRow) !== original.recordId) throw new Error('Excel目标选择已过期')
 }
-function choose(binding: string, row: DataRow): void {
+function choose(binding: DataViewKey, row: DataRow): void {
   if (props.busy) return
   try {current(); const view = runtime!.resolveView(binding); view?.setCurrentRow(row); view?.setSelectedRows([row])}
   catch (cause) {error.value = cause instanceof Error ? cause.message : String(cause)}

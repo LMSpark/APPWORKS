@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 import {afterEach,describe,expect,it,vi} from 'vitest'
 import {createTestProjectToolFileExecutor, dataSpacePageFixture, type ModelFixtureOptions} from '../data-space-page.fixture'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
@@ -209,9 +210,9 @@ describe('array field references follow formal field identity',()=>{
   })
   it('migrates inherited static tool fields with scoped overrides and does not replay a lost tool save',async()=>{
     const files=new Map<string,string>(),saves:string[]=[];let lose=true
-    files.set('ONE/rule.json',JSON.stringify({type:'r-table',props:{dataViewKey:'A@Orders@shared'},children:[
+    files.set('ONE/rule.json',JSON.stringify({type:'r-table',props:{dataViewKey:'A@Orders@shared' as DataViewKey},children:[
       {type:'r-text',props:{field:'code',label:'code',header:{type:'r-text',props:{field:'name'}}}},{type:'r-text',props:{field:'name'}},
-      {type:'r-text',props:{dataViewKey:'B@Orders@shared',field:'code'}},
+      {type:'r-text',props:{dataViewKey:'B@Orders@shared' as DataViewKey,field:'code'}},
       {type:'r-json',props:{field:'document',mode:'rows',children:[{type:'r-text',props:{field:'code'}}]},children:[{type:'r-text',props:{field:'name'}}]},
     ]}));files.set('ONE/script.js','');files.set('ONE/style.css','')
     const {owner,rename,writes}=await setup({projectToolFileExecutor:createTestProjectToolFileExecutor(files,saves,{afterWrite:()=>{if(lose){lose=false;throw new Error('tool receipt lost')}}}),
@@ -220,8 +221,8 @@ describe('array field references follow formal field identity',()=>{
       }]})})
     await rename({F1:'name',F2:'code'});await expect(owner.save()).rejects.toThrow('tool receipt lost');expect(owner.getState().status).toBe('configuration')
     expect(await owner.verify()).toBe(true);expect(saves).toEqual(['ONE/rule.json']);expect(writes()).toHaveLength(1)
-    expect(JSON.parse(files.get('ONE/rule.json')!)).toMatchObject({props:{dataViewKey:'A@Orders@shared'},children:[
-      {props:{field:'name',label:'code',header:{props:{field:'code'}}}},{props:{field:'code'}},{props:{field:'code',dataViewKey:'B@Orders@shared'}},
+    expect(JSON.parse(files.get('ONE/rule.json')!)).toMatchObject({props:{dataViewKey:'A@Orders@shared' as DataViewKey},children:[
+      {props:{field:'name',label:'code',header:{props:{field:'code'}}}},{props:{field:'code'}},{props:{field:'code',dataViewKey:'B@Orders@shared' as DataViewKey}},
       {props:{field:'document',children:[{props:{field:'code'}}]},children:[{props:{field:'name'}}]},
     ]})
   })

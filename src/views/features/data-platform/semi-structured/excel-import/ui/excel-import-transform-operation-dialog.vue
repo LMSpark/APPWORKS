@@ -8,8 +8,10 @@ AI用途：按原规则的操作状态选择确认删除、处理修改或核验
   <slot />
 </template>
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {PAGE_RUNTIME,useSparkComponent,useDataViewRecordEditing} from '@spark-appworks/spark-component'
-const props=defineProps<{dataViewKey:string;recordId:string|number;mode:'pending'|'delete'}>()
+const props=defineProps<{dataViewKey:DataViewKey;recordId:string|number;mode:'pending'|'delete'}>()
 const emit=defineEmits<{close:[]}>()
 const {sparkConsume}=useSparkComponent({type:'excel-import-transform-operation-dialog'})
 const {busy,error,ownUnconfirmed,foreignRecovery,recoveryEnded,permissionsPending,confirmedCreation,originalRow,save,cancel,discard}=useDataViewRecordEditing({mode:props.mode,runtime:()=>sparkConsume(PAGE_RUNTIME),dataViewKey:()=>props.dataViewKey,recordId:()=>props.recordId,onFinish:()=>emit('close')})

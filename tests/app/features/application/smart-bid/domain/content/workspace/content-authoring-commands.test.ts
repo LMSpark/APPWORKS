@@ -1,5 +1,5 @@
 import {expect,it,vi} from 'vitest'
-import {DataSet} from '@spark-appworks/spark-data'
+import {DataSet, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {PageRuntimePool} from '../../../../../../../../packages/spark-app/src/router/page-runtime-pool'
 import {createMemoryHistory,createRouter} from 'vue-router'
@@ -44,7 +44,7 @@ async function fixture(writable=true,other=false,createRuntime?:(ds:DataSet)=>Pr
  }
  let current=true
  const runtime=createRuntime?await createRuntime(ds):new PageRuntime({pageId:'PAGE11',scenarioIds:['S'],loadScenario:async()=>ds});await runtime.load()
- const pending=vi.fn(),binding={runtime,dataViewKey:'S@WorkingDraft@default',projectId:'P',draftId:'D',actorUserId:'U',
+ const pending=vi.fn(),binding={runtime,dataViewKey:'S@WorkingDraft@default' as DataViewKey,projectId:'P',draftId:'D',actorUserId:'U',
   assertCurrent:()=>{if(!current)throw Error('HOST_STALE')},setPending:pending}
  const commands=new ContentAuthoringCommands(binding)
  return {ds,runtime,view,commands,binding,query,save,pending,expire:()=>{current=false}}

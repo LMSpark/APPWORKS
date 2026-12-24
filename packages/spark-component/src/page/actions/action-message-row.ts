@@ -29,7 +29,7 @@ export function captureMessageTarget(desc: MessageRowAction, ctx: ActionExecutio
   const {dataViewKey,target,message,messageType} = desc
   const fields = desc.messageFields?.slice()
   const view = resolveActionDataCapabilities(dataViewKey,ctx).dataSource
-  const input = target === 'scope' ? scope?.row : view?.currentRow
+  const input = target === 'scope' ? scope?.row : view?.currentRowExplicit ? view.currentRow : undefined
   const row = view && input && originalRow(view,input)
   if (!view || !row || view.destroyed) return () => false
   const state = view.requestState, keys = view.effectivePkFields.map(field => ({field,value:row[field]}))
@@ -39,7 +39,7 @@ export function captureMessageTarget(desc: MessageRowAction, ctx: ActionExecutio
     if (current !== view || view.destroyed || view.requestState !== state || desc.dataViewKey !== dataViewKey
       || desc.target !== target || desc.message !== message || desc.messageType !== messageType
       || fields?.length !== desc.messageFields?.length || fields?.some((field,i) => field !== desc.messageFields?.[i])
-      || (target === 'scope' ? scope?.row : view.currentRow) !== input || originalRow(view,input) !== row) return false
+      || (target === 'scope' ? scope?.row : view.currentRowExplicit ? view.currentRow : null) !== input || originalRow(view,input) !== row) return false
     query?.()
     const now = view.effectivePkFields
     return now.length === keys.length && keys.every(({field,value},i) => now[i] === field && Object.is(row[field],value))
@@ -57,7 +57,7 @@ export function executeMessageRow(desc: MessageRowAction, ctx: ActionExecutionCo
     return false
   }
   if (execution.confirmed && !execution.confirmed(view)) throw Error('行消息目标已变化，请重新确认')
-  const input = desc.target === 'scope' ? execution.scope?.row : view.currentRow
+  const input = desc.target === 'scope' ? execution.scope?.row : view.currentRowExplicit ? view.currentRow : null
   if (!input) {
     notifier.notify('warning','请先选择当前行')
     return false

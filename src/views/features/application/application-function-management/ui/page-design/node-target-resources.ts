@@ -9,6 +9,7 @@ import {
   ensureDataSetStaticInputTable,
   type DataSet,
   type DataView,
+  type DataViewKey,
 } from '@spark-appworks/spark-data'
 import {decodeProjectBlueprintRows, projectNodeDeliveryKind, type PageRuntime} from '@spark-appworks/spark-project-model'
 import type {BlueprintWorkspaceDataView} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
@@ -39,7 +40,7 @@ export type NodeTargetResources = Readonly<{
   /** 承载当前工具命令输入的视图。 */
   commandInputView?: DataView
   /** 用于绑定命令输入的视图地址。 */
-  commandInputViewKey?: string
+  commandInputViewKey?: DataViewKey
   /** 解除当前工作区持有的监听和实例。 */
   dispose: () => void
 }>

@@ -4,7 +4,7 @@
  * 边界：不保存查询结果或权限，不发送HTTP；线协议字段名由适配器转换。
  * AI用途：配置DataView.queryConfig后调用refresh，过滤、排序及翻页沿用同一配置。
  */
-import {parseDataViewKey} from '../core/data-view-key'
+import {parseDataViewKey, readDataViewKey} from '../core/data-view-key'
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {SortExpression, DataViewQueryChild, QueryParams, ViewMetadata} from '../types'
 import {DataViewFilterLookup} from './filter/data-view-filter-lookup'
@@ -54,8 +54,8 @@ export class DataViewQuery {
     const result: { -readonly [K in keyof NonNullable<ViewMetadata['queryConfig']>]: NonNullable<ViewMetadata['queryConfig']>[K] } = {}
     if (value['parentResult'] !== undefined) {
       const parent = this.object(value['parentResult'], ['dataViewKey', 'childModelName'], `${path}.parentResult`)
-      const dataViewKey = this.text(parent['dataViewKey'], `${path}.parentResult.dataViewKey`)
-      if (!parseDataViewKey(dataViewKey)?.scope) throw new TypeError(`${path}.parentResult 必须使用完整父视图键`)
+      const dataViewKey = readDataViewKey(this.text(parent['dataViewKey'], `${path}.parentResult.dataViewKey`))
+      if (dataViewKey === undefined || !parseDataViewKey(dataViewKey)?.scope) throw new TypeError(`${path}.parentResult 必须使用完整父视图键`)
       result.parentResult = Object.freeze({dataViewKey, childModelName: this.text(parent['childModelName'], `${path}.parentResult.childModelName`)})
       if (value['pagination'] !== 'none') throw new TypeError(`${path}.parentResult 必须显式使用pagination none`)
       for (const key of ['outputType', 'tree', 'allPages', 'distinct', 'maxRows', 'fields', 'children', 'filterLookups', 'sourceInputMode']) {

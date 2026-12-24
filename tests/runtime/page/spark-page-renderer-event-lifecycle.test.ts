@@ -45,5 +45,47 @@ it('stops detached Render events on replacement and unmount without disabling th
     expect(click(original)).toBe(true)
     expect(click(current)).toBe(false)
   } finally {wrapper.unmount();first.dispose();second.dispose()}
-  expect(click(current)).toBe(true)
+    expect(click(current)).toBe(true)
+})
+
+it('keeps the other page instance editing after one layout reloads', async () => {
+  const router = createRouter({history: createMemoryHistory(), routes: [{path: '/probe', component: defineComponent({render: () => null})}]})
+  await router.push('/probe')
+  const routeSnapshot = {path: '/probe', fullPath: '/probe', name: null, params: {}, query: {}, hash: ''}
+  const clicks: string[] = []
+  const create = (owner: string, color: string) => {
+    const tool = new PageTool({pageId: owner})
+    tool.hydrateFileText('rule.json', JSON.stringify([{type: 'RenderProbe'}]))
+    tool.hydrateFileText('script.js', `function RenderProbe() {
+      return h('button', {class:'probe-${owner}', onClick:function(event){event.preventDefault(); this.owner='${owner}'}}, '${owner}')
+    }`)
+    tool.hydrateFileText('style.css', `.probe-${owner}{color:${color}}`)
+    tool.markLoaded()
+    return markRaw(new PageRuntime({tool, scenarioIds: [], loadScenario: async () => {throw Error('静态页不加载场景')}}))
+  }
+  const first = create('A', 'red')
+  const second = create('B', 'blue')
+  const reload = ref(0)
+  const parent = defineComponent({setup: () => () => h('div', [
+    h('section', {class: 'call-a'}, [h(SparkPageRenderer, {key: reload.value, routeSnapshot, pageRuntime: first})]),
+    h('section', {class: 'call-b'}, [h(SparkPageRenderer, {routeSnapshot, pageRuntime: second})]),
+  ])})
+  const wrapper = mount(parent, {global: {stubs: {SparkComponentRenderer: false, 'spark-component-renderer': false}, plugins: [Spark.createPlugin(), router]}})
+  const click = (selector: string) => wrapper.get(selector).element.dispatchEvent(new MouseEvent('click', {cancelable: true}))
+  try {
+    await flushPromises()
+    expect(wrapper.get('.call-a .probe-A').text()).toBe('A')
+    expect(wrapper.get('.call-b .probe-B').text()).toBe('B')
+    expect(wrapper.html()).toContain('.probe-A')
+    expect(wrapper.html()).toContain('.probe-B')
+    expect(click('.call-a .probe-A')).toBe(false)
+    expect(click('.call-b .probe-B')).toBe(false)
+    reload.value += 1
+    await flushPromises()
+    expect(wrapper.get('.call-a .probe-A').text()).toBe('A')
+    expect(wrapper.get('.call-b .probe-B').text()).toBe('B')
+    expect(click('.call-b .probe-B')).toBe(false)
+    expect(wrapper.html()).toContain('.probe-B')
+    expect(second.destroyed).toBe(false)
+  } finally {wrapper.unmount(); first.dispose(); second.dispose()}
 })

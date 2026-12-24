@@ -3,7 +3,7 @@ import {defineComponent, h, reactive, type Component} from 'vue'
 import {flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {createMemoryHistory, createRouter} from 'vue-router'
 import ElementPlus from 'element-plus'
-import {SparkData} from '@spark-appworks/spark-data'
+import {SparkData, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {FieldFileBrowser, FieldFilePath, FieldImage, FieldUpload, PageUploadError, PAGE_RUNTIME, PAGE_SERVICE,
   RendererForm, Spark, useSparkComponent, type PageUploadedFile} from '@spark-appworks/spark-component'
@@ -62,7 +62,7 @@ async function fixture(component: Component, onChange?: (...args: unknown[]) => 
       success: message => showMessage(message, 'success'), warning: message => showMessage(message, 'warning'),
     },
   })
-  const props = reactive({dataViewKey: 'A@Files@default', dataMember: 'currentRow', dataField: 'path', action: '/upload', readonly: false})
+  const props = reactive({dataViewKey: 'A@Files@default' as DataViewKey, dataMember: 'currentRow', dataField: 'path', action: '/upload', readonly: false})
   const wrapper = mount(defineComponent({setup() {
     const {sparkProvide} = useSparkComponent({type: 'file-field-lifecycle-host'})
     sparkProvide(PAGE_RUNTIME, runtime)

@@ -1,5 +1,5 @@
 import {expect, it, vi} from 'vitest'
-import {SparkData, type DataRow, type DataView} from '@spark-appworks/spark-data'
+import {SparkData, type DataRow, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import type {PageServiceCapability} from '@spark-appworks/spark-component'
 
 /** Exercise the bridge's real action executor and formal query permissions for independent same-key rows. */
@@ -37,7 +37,7 @@ export function registerAssignmentCases({
         const control = {cancel: false}
         expect(view.editActionState(view.rows[0]!)).toBe('enabled')
         await executeActionDescriptor({action: 'patch', target: 'scope', field: 'assignee', value: 'Assigned',
-          dataViewKey: 'SCENE@Tickets@default', confirmMessage: 'Assign?',
+          dataViewKey: 'SCENE@Tickets@default' as DataViewKey, confirmMessage: 'Assign?',
           then: {action: 'show-message', message: 'continued'}},
         {getDataSet: () => dataSet, getPageService: () => service, getRouter: () => null,
           resolveView: key => key === 'SCENE@Tickets@default' ? view : null},
@@ -69,7 +69,7 @@ export function registerAssignmentCases({
         const edit = vi.spyOn(view, 'editRowById')
         const remove = vi.spyOn(view, 'removeRow')
         const move = vi.spyOn(view, 'moveTreeNode').mockResolvedValue(view.rows[0]!)
-        const base = {target: 'scope' as const, dataViewKey: 'SCENE@Tickets@default', confirmMessage: 'Confirm?',
+        const base = {target: 'scope' as const, dataViewKey: 'SCENE@Tickets@default' as DataViewKey, confirmMessage: 'Confirm?',
           then: {action: 'show-message' as const, message: 'continued'}}
         await executeActionDescriptor(action === 'patch' ? {...base, action, field: 'assignee', value: 'Assigned'}
           : action === 'delete' ? {...base, action}
@@ -154,7 +154,7 @@ export function registerAssignmentCases({
           return result
         })
         await executeActionDescriptor({action: 'patch', target: change === 'current' ? 'current' : 'scope',
-          dataViewKey: 'SCENE@Tickets@default', successMessage: 'assigned',
+          dataViewKey: 'SCENE@Tickets@default' as DataViewKey, successMessage: 'assigned',
           ...(input === 'prompt' ? {prompt: {field: 'assignee'}} : {patch: {assignee: 'Assigned'}}),
           then: {action: 'show-message', message: 'continued'}},
         {getDataSet: () => dataSet, getPageService: () => service, getRouter: () => null, resolveView: () => active},
@@ -202,7 +202,7 @@ export function registerAssignmentCases({
           return result
         })
         await executeActionDescriptor({action: 'patch', target: 'selected', field: 'assignee', value: 'Assigned',
-          dataViewKey: 'SCENE@Tickets@default', successMessage: 'assigned',
+          dataViewKey: 'SCENE@Tickets@default' as DataViewKey, successMessage: 'assigned',
           then: {action: 'show-message', message: 'continued'}},
         {getDataSet: () => dataSet, getPageService: () => service, getRouter: () => null, resolveView: () => active})
         expect(dispatch.mock.calls.map(([id]) => id)).toEqual(mode.startsWith('first') ? ['K'] : ['K', 'L'])
@@ -239,7 +239,7 @@ export function registerAssignmentCases({
           return result
         })
         await executeActionDescriptor({action: 'delete', target: 'selected', confirmMessage: '',
-          dataViewKey: 'SCENE@Tickets@default', successMessage: 'deleted',
+          dataViewKey: 'SCENE@Tickets@default' as DataViewKey, successMessage: 'deleted',
           then: {action: 'show-message', message: 'continued'}},
         {getDataSet: () => dataSet, getPageService: () => service, getRouter: () => null, resolveView: () => view})
         expect(dispatch.mock.calls.map(([id]) => id)).toEqual(mode.startsWith('first') ? ['K'] : ['K', 'L'])
@@ -276,7 +276,7 @@ export function registerAssignmentCases({
           if (change === 'view') active = other.view
           return result
         })
-        const source = binding === 'explicit' ? {dataViewKey: 'SCENE@Tickets@default'} : {}
+        const source = binding === 'explicit' ? {dataViewKey: 'SCENE@Tickets@default' as DataViewKey} : {}
         await executeActionDescriptor({...source, action: 'set-field', field: 'assignee', value: 'Assigned',
           then: {...source, action: 'set-field', field: 'title', value: 'Continued'}},
         {getDataSet: () => dataSet, getPageService: () => service, getRouter: () => null,

@@ -33,12 +33,12 @@ AI用途：按原空间及唯一注册名确定模型键，同名冲突时保留
 <script setup lang="ts">
 import {onScopeDispose, ref, watch} from 'vue'
 import {captureMenuResource, saveMenuMapping} from '../model/data-menu-resource'
-import type {DataRow, DataView} from '@spark-appworks/spark-data'
+import type {DataRow, DataView, DataViewKey} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
 const {PAGE_RUNTIME, RendererDialog, RendererForm, RendererButton, FieldText, FieldTextarea, FieldSelect, useSparkComponent,
   useDataViewRecordEditing} = Components
-const props = withDefaults(defineProps<{dataViewKey: string; recordId: string | number; dataSetKey: string; modelKey: string
-  fieldKey: string; created?: boolean}>(), {created: false})
+const props = withDefaults(defineProps<{dataViewKey: DataViewKey; recordId: string | number; dataSetKey: DataViewKey; modelKey: DataViewKey
+  fieldKey: DataViewKey; created?: boolean}>(), {created: false})
 const emit = defineEmits<{close: []}>()
 const {sparkConsume} = useSparkComponent({type: 'data-menu-dialog'})
 const runtime = () => sparkConsume(PAGE_RUNTIME)
@@ -51,7 +51,7 @@ const text = (source: Readonly<DataRow> | undefined, field: string) => {
   const raw = source?.[field]
   return typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim() : ''
 }
-const option = (key: string): DataView => {
+const option = (key: DataViewKey): DataView => {
   const found = runtime()?.resolveView(key)
   if (!found) throw new Error(`导航宿主缺少正式视图 ${key}`)
   return found
@@ -59,7 +59,7 @@ const option = (key: string): DataView => {
 const write = (field: string, value: string) => {
   if (text(row.value, field) !== value) view.updateEditingValue(props.recordId, field, value)
 }
-async function reload(key: string, context: Record<string, string>): Promise<void> {
+async function reload(key: DataViewKey, context: Record<string, string>): Promise<void> {
   const target = option(key)
   target.queryContext = context
   await target.refresh()

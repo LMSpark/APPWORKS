@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DataSet, DataViewFilter, resolveDataViewMember, type DataView, type QueryParams } from '@spark-appworks/spark-data'
+import {DataSet, DataViewFilter, resolveDataViewMember, type DataView, type QueryParams, type DataViewKey} from '@spark-appworks/spark-data'
 import { DataSpaceQueryContext } from '@spark-appworks/spark-data'
 import { DataSpaceQueryTable } from '@spark-appworks/spark-data'
 import {DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
@@ -595,7 +595,7 @@ describe('LowcodeDataSpaceModelSourceReader', () => {
       expect(view.rows.map(row => row['val'])).toEqual(values)
       expect(view.rows[0]).toMatchObject({txt: '名称0', exVal_1: '颜色', exVal_2: '分组', exVal_3: '范围', exVal_4: '说明'})
       view.setSelectedRows(view.rows)
-      expect(resolveDataViewMember({dataViewKey: 'CONSUMER@Priority@default', dataMember: 'value'}, dataSet)).toEqual(values)
+      expect(resolveDataViewMember({dataViewKey: 'CONSUMER@Priority@default' as DataViewKey, dataMember: 'value'}, dataSet)).toEqual(values)
       expect(view.value).toBe(serialized)
       expect(view.addActionState()).toBe('hidden')
       expect(http.reads).toHaveLength(1)

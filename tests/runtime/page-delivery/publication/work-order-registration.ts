@@ -39,6 +39,9 @@ async function verifyLookup(runtime:PageRuntime, expected:string, readable:boole
     await flushPromises()
     expect(errors).toEqual([])
     await vi.waitFor(()=>expect(wrapper.get('.ticket-title').text()).toBe(expected))
+    const lookup = runtime.resolveView('TICKETS@Tickets@lookup')
+    const key = lookup?.rows[0] ? lookup.getPkKey(lookup.rows[0]) : undefined
+    if (key !== undefined) lookup?.setCurrentRowById(key)
     const button = wrapper.get('button')
     expect(button.text()).toBe('办理工单')
     await button.trigger('click')

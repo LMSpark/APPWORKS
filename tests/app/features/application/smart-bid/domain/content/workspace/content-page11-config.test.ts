@@ -1,5 +1,5 @@
 import {expect,it,vi} from 'vitest'
-import {DataSpaceQueryContext,DataSpaceQueryTable,type SparkNode} from '@spark-appworks/spark-data'
+import {DataSpaceQueryContext,DataSpaceQueryTable,type SparkNode, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime,PageTool} from '@spark-appworks/spark-project-model'
 import {buildPageService} from '@spark-appworks/spark-component'
 import {createMemoryHistory,createRouter} from 'vue-router'
@@ -54,7 +54,7 @@ it('uses the original DataView and gates its standard form and cancel button on 
  expect(form).toMatchObject({
   type:'r-form',
   props:{
-   dataViewKey:'D3BBA1F0780056C837AC35E9825CAD5A@WorkingDraft@personalDraft',
+   dataViewKey:'D3BBA1F0780056C837AC35E9825CAD5A@WorkingDraft@personalDraft' as DataViewKey,
    dataMember:'currentRow',
    contextRowId:{$route:'draftId'},
    onBeforeRender:'bindDraftForm',

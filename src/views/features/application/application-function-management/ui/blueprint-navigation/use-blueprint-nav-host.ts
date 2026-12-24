@@ -6,7 +6,7 @@
  * AI用途：页面与宿主对话框只消费本组合函数返回的状态与动作。
  */
 import {computed, ref, shallowRef, watch, type Ref} from 'vue'
-import {buildDataViewKey, type DataRow, type DataView} from '@spark-appworks/spark-data'
+import {buildDataViewKey, type DataRow, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import {toErrorMessage} from '@spark-appworks/spark-utils'
 import type {BlueprintTreeContext} from '../use-application-function-page'
 import {readBlueprintCurrentText} from '../application-function-page-contract'
@@ -48,7 +48,7 @@ export function useBlueprintNavHost(input: BlueprintNavHostInput) {
   const {isCurrent, assertScope} = createBlueprintNodeScope(input, view, () => generation)
 
   const scenarioId = computed(() => view.value?.dataSet?.scenarioId ?? '')
-  const viewKey = (tableName: string, viewId: string): string => scenarioId.value ? buildDataViewKey(tableName, viewId, scenarioId.value) : ''
+  const viewKey = (tableName: string, viewId: string): DataViewKey | undefined => scenarioId.value ? buildDataViewKey(tableName, viewId, scenarioId.value) : undefined
   const listKey = computed(() => viewKey(HOST_TABLE, HOST_VIEW))
   const dataSetOptionKey = computed(() => viewKey('Base_DataSet', 'navHostDataSets'))
   const unknown = computed(() => {void revision.value; return view.value?.hasUnconfirmedSave === true})

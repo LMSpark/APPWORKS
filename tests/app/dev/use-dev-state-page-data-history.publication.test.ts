@@ -4,7 +4,7 @@ import {Spark, registerAllRenderers, SPARK_REGISTRY_KEY, type ComponentRegistry}
 import DevPreviewTab from '@/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue'
 import {usePageDesign} from '@/views/features/application/application-function-management/ui/page-design/use-page-design'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {buildRuntimeDataSetPlanText, compileRuntimeDataSetPlan, DataSet, parseRuntimeDataSetPlanFile, type DataView} from '@spark-appworks/spark-data'
+import {buildRuntimeDataSetPlanText, compileRuntimeDataSetPlan, DataSet, parseRuntimeDataSetPlanFile, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import { registerPublicationComponentCases } from './page-publication-component-contracts'
 import {parsePageToolPublicationVersions} from '@spark-appworks/spark-project-model'
 import {parsePageToolPublicationManifest} from '@spark-appworks/spark-page-delivery'
@@ -581,7 +581,7 @@ describe('tool and shared scenario editing owners',()=>{
    })
    sources.set('scene', planText)
    const rule = phase === 'regenerated'
-    ? JSON.stringify([{id:'unbound-default',type:'r-table',props:{dataViewKey:'scene@Orders@default'}}]) : '[]'
+    ? JSON.stringify([{id:'unbound-default',type:'r-table',props:{dataViewKey:'scene@Orders@default' as DataViewKey}}]) : '[]'
    const {page,state,save,wrapper} = await openPublication(rule)
    let removed = phase === 'cold' || phase === 'unbound'
    const observeRemoval = async () => {
@@ -781,7 +781,7 @@ describe('tool and shared scenario editing owners',()=>{
 
   it.each(['pagedata', 'Dataset Plan'])('rejects an unavailable named view before writing snapshots with %s', async kind => {
    const {assembled, sources} = configurePublicationSources(kind)
-   const rule = JSON.stringify([{id:'dialog', type:'r-dialog', props:{dataViewKey:'Orders@default',
+   const rule = JSON.stringify([{id:'dialog', type:'r-dialog', props:{dataViewKey:'Orders@default' as DataViewKey,
     footer:{children:[{id:'select', type:'r-select', props:{optionDataViewKey:'extra@Orders@unavailable'}}]},
    }}])
    const {page, state, save, wrapper} = await openPublication(rule)
@@ -836,8 +836,8 @@ describe('tool and shared scenario editing owners',()=>{
   it('publishes a valid local binding and additional graph sources from the captured pagedata', async () => {
    const assembled = configurePagedataAssembly()
    const rule = JSON.stringify([{id:'graph', type:'r-graph', props:{
-    dataViewKey:'Orders@default', edgeDataViewKey:'extra@Orders@default',
-    additionalNodeSources:[{dataViewKey:'extra@Orders@default'}],
+    dataViewKey:'Orders@default' as DataViewKey, edgeDataViewKey:'extra@Orders@default',
+    additionalNodeSources:[{dataViewKey:'extra@Orders@default' as DataViewKey}],
    }}])
    const {page, state, save, wrapper} = await openPublication(rule)
    try {
@@ -859,11 +859,11 @@ describe('tool and shared scenario editing owners',()=>{
   const missingView = 'extra@Orders@missing'
   const viewBindingCases = [
    {name:'mention trigger', node:{type:'r-mention', props:{field:'id', mentionTriggers:[
-     {prefix:'@', split:' ', options:{dataViewKey:'Orders@default'}},
+     {prefix:'@', split:' ', options:{dataViewKey:'Orders@default' as DataViewKey}},
      {prefix:'#', split:' ', options:{dataViewKey:missingView}},
    ]}}},
    {name:'popover content', node:{type:'r-popover', props:{contentChildren:[{type:'r-form', props:{dataViewKey:missingView}}]}}},
-   {name:'field header', node:{type:'r-table', props:{dataViewKey:'Orders@default'}, children:[
+   {name:'field header', node:{type:'r-table', props:{dataViewKey:'Orders@default' as DataViewKey}, children:[
     {type:'r-text', props:{field:'id',header:{type:'r-form',props:{dataViewKey:missingView}}}},
    ]}},
    {name:'original simple header', node:{type:'r-form',props:{header:{dataViewKey:missingView}}}},
@@ -877,7 +877,7 @@ describe('tool and shared scenario editing owners',()=>{
   it.each(['pagedata', 'Dataset Plan'].flatMap(kind => viewBindingCases.map(entry => ({kind,...entry}))))
    ('checks the published $name before writing with $kind', async ({kind,node}) => {
    configurePublicationSources(kind)
-   const rule = JSON.stringify([{type:'r-form',props:{dataViewKey:'Orders@default'},children:[node]}])
+   const rule = JSON.stringify([{type:'r-form',props:{dataViewKey:'Orders@default' as DataViewKey},children:[node]}])
    const {page, state, save, wrapper} = await openPublication(rule)
    try {
     page.actions.value.saveDelivery()
@@ -895,23 +895,23 @@ describe('tool and shared scenario editing owners',()=>{
 
   it.each(['pagedata', 'Dataset Plan'])('publishes declared view bindings and preserves ordinary business data with %s', async kind => {
    configurePublicationSources(kind)
-   const trigger = {prefix:'@', split:' ', options:{dataViewKey:'extra@Orders@default'}}
+   const trigger = {prefix:'@', split:' ', options:{dataViewKey:'extra@Orders@default' as DataViewKey}}
    const business = {'x-optionDataViewKey':'business-value', example:{type:'r-button', props:{requiredComponentVersion:'business-value'}}}
    const excluded = {properties:{choice:{type:'string',...business}}}
-   const rule = JSON.stringify([{type:'r-form', props:{dataViewKey:'Orders@default'}, children:[
+   const rule = JSON.stringify([{type:'r-form', props:{dataViewKey:'Orders@default' as DataViewKey}, children:[
     {type:'r-mention', props:{field:'id', mentionTriggers:[trigger]}},
-    {type:'r-popover', props:{contentChildren:[{type:'r-form',props:{dataViewKey:'Orders@default'}}]}},
-    {type:'r-table',props:{dataViewKey:'Orders@default'},children:[{type:'r-text',props:{field:'id',
-     header:{type:'r-form',props:{dataViewKey:'extra@Orders@default'}}}}]},
+    {type:'r-popover', props:{contentChildren:[{type:'r-form',props:{dataViewKey:'Orders@default' as DataViewKey}}]}},
+    {type:'r-table',props:{dataViewKey:'Orders@default' as DataViewKey},children:[{type:'r-text',props:{field:'id',
+     header:{type:'r-form',props:{dataViewKey:'extra@Orders@default' as DataViewKey}}}}]},
     {type:'r-json',props:{mode:'form',field:'id',schema:{...business,properties:{
      outer:{type:'object',...business,properties:{choice:{type:'string','x-optionDataViewKey':'extra@Orders@default',
       default:business,examples:[business],enum:[business],oneOf:[business]}}},
      choices:{type:'array',items:{type:'string',...business},'x-optionDataViewKey':'extra@Orders@default'},
     }}}},
     {type:'r-json',props:{mode:'properties',field:'id',schema:excluded}},
-    {type:'r-json',props:{mode:'form',dataMember:'rows',dataViewKey:'Orders@default',schema:excluded}},
+    {type:'r-json',props:{mode:'form',dataMember:'rows',dataViewKey:'Orders@default' as DataViewKey,schema:excluded}},
     {type:'r-section',props:{header:{type:'r-header',props:{dataViewKey:'business-value'},
-     children:[{type:'r-form',props:{dataViewKey:'extra@Orders@default'}}]}}},
+     children:[{type:'r-form',props:{dataViewKey:'extra@Orders@default' as DataViewKey}}]}}},
     {type:'r-button', props:{action:'host-command', command:'fixture.read',
      input:{mentionTriggers:[{...trigger, options:{dataViewKey:'business-value'}}],
       header:{type:'r-form',props:{dataViewKey:'business-value'}}, schema:excluded,
@@ -952,7 +952,7 @@ describe('tool and shared scenario editing owners',()=>{
    ('rejects a missing inherited $zone row field before writing with $kind', async ({kind,zone}) => {
     configurePublicationSources(kind)
     const children = [{id:'name',type:'r-text',props:{dataField:'missing'}}]
-    const props = {dataViewKey:'extra@Orders@default'}
+    const props = {dataViewKey:'extra@Orders@default' as DataViewKey}
     const binding = zone === 'body' ? {props,children} : {props:{...props,actions:{children}}}
     await rejectBinding(JSON.stringify([{id:'table',type:'r-table',...binding}]), '找不到视图输出字段 missing')
    })
@@ -965,9 +965,9 @@ describe('tool and shared scenario editing owners',()=>{
    })
 
   it.each([
-   {type:'r-button', props:{on:{click:{action:'refresh', dataViewKey:'extra@Orders@missing'}}}},
+   {type:'r-button', props:{on:{click:{action:'refresh', dataViewKey:'extra@Orders@missing' as DataViewKey}}}},
    {type:'r-button', props:{action:'show-message', message:'confirm',
-     then:{action:'host-command', command:'fixture.read', resultDataViewKey:'extra@Orders@missing'}}},
+     then:{action:'host-command', command:'fixture.read', resultDataViewKey:'extra@Orders@missing' as DataViewKey}}},
   ])('rejects a missing declared event view before writing', async ({type,props}) => {
    configurePublicationSources('pagedata')
    const {page, state, save, wrapper} = await openPublication(JSON.stringify([{id:'binding',type,props}]))
@@ -1279,7 +1279,7 @@ describe('tool and shared scenario editing owners',()=>{
 
   it('verifies a pending original snapshot before checking the next new write', async () => {
    configurePagedataAssembly()
-   const rule = JSON.stringify([{id:'table', type:'r-table', props:{dataViewKey:'Orders@default'}}])
+   const rule = JSON.stringify([{id:'table', type:'r-table', props:{dataViewKey:'Orders@default' as DataViewKey}}])
    const {page, state, save, wrapper} = await openPublication(rule)
    const ruleView = await state.loadPageToolFileDataView({pageId:'orders-page', fileName:'rule.json'})
    const createSourceVersion = ruleView.createSourceVersion.bind(ruleView)

@@ -20,11 +20,13 @@ AI用途：核对登录命令的编辑身份、明确失败后的重建与宿主
   </div>
 </template>
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {ref} from 'vue'
 import {PAGE_RUNTIME, FieldSelect, FieldText, RendererButton, RendererForm, useDataViewRecordEditing, useSparkComponent, type DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
 
 /** catalogKey 为企业目录选项视图；目录不可用时省略，改为直接输入英文简称。disabled 表示宿主正在进入企业落点；rejection 为上一命令行的明确失败。 */
-const props = defineProps<{dataViewKey: string; recordId: string | number; catalogKey?: string; disabled?: boolean; rejection?: string}>()
+const props = defineProps<{dataViewKey: DataViewKey; recordId: string | number; catalogKey?: DataViewKey; disabled?: boolean; rejection?: string}>()
 const emit = defineEmits<{finish: [result: DataViewRecordEditingFinish]; rejected: [reason: string]; leave: []}>()
 const {sparkConsume} = useSparkComponent({type: 'platform-login-form'})
 const shownRejection = ref(props.rejection ?? '')

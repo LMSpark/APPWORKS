@@ -3,7 +3,7 @@ import {config, DOMWrapper, flushPromises, mount, type VueWrapper} from '@vue/te
 import {defineComponent, h, reactive, ref} from 'vue'
 import ElementPlus, {ElInput, ElInputNumber, ElSelect, ElRadioGroup} from 'element-plus'
 import type {JsonSchemaObject, JsonValue} from '@spark-appworks/spark-json-document'
-import {SparkData} from '@spark-appworks/spark-data'
+import {SparkData, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {Spark, PAGE_RUNTIME, RendererForm, registerAllRenderers, useSparkComponent} from '@spark-appworks/spark-component'
 import JsonObjectForm from '../../../../packages/spark-component/src/components/fields/data-components/text/FieldJson/JsonObjectForm.vue'
@@ -18,7 +18,7 @@ async function fixture(json = '{"arg":"","keep":{"nested":0}}', formSchema?: Jso
   const schemaProperties=reactive({arg:{description:'来源参数','x-typeLabel':'varchar'}})
   const schema=ref<JsonSchemaObject>(formSchema??{type:'object',properties:schemaProperties})
   const stubs={...original}; for(const name of ['SparkComponentRenderer','spark-component-renderer','el-table','el-table-column']) delete stubs[name]; config.global.stubs=stubs
-  const wrapper=mount(defineComponent({setup(){const {sparkProvide}=useSparkComponent({type:'properties-test'});sparkProvide(PAGE_RUNTIME,runtime);return()=>h(RendererForm,{dataViewKey:'S@Inputs@default',children:[{type:'r-json',props:{field:'json',mode:formSchema?'form':'properties',readonly:readonly.value,valueLabel:'测试值',schema:schema.value,...(emptyValue===undefined?{}:{emptyValue}),onEditingChange:(value:boolean)=>{editing.value=value}}}]})}}),{global:{plugins:[ElementPlus,Spark.createPlugin()]}})
+  const wrapper=mount(defineComponent({setup(){const {sparkProvide}=useSparkComponent({type:'properties-test'});sparkProvide(PAGE_RUNTIME,runtime);return()=>h(RendererForm,{dataViewKey:'S@Inputs@default' as DataViewKey,children:[{type:'r-json',props:{field:'json',mode:formSchema?'form':'properties',readonly:readonly.value,valueLabel:'测试值',schema:schema.value,...(emptyValue===undefined?{}:{emptyValue}),onEditingChange:(value:boolean)=>{editing.value=value}}}]})}}),{global:{plugins:[ElementPlus,Spark.createPlugin()]}})
   wrappers.push(wrapper);await flushPromises();return{wrapper,view,readonly,schema,schemaProperties,editing}
 }
 function parameterControl(wrapper: VueWrapper) {

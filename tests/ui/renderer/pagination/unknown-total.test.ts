@@ -2,7 +2,7 @@ import {afterEach,expect,it,vi} from 'vitest'
 import {config,flushPromises,mount} from '@vue/test-utils'
 import {defineComponent,h,ref} from 'vue'
 import ElementPlus from 'element-plus'
-import {DataSet,type DataView,type QueryParams} from '@spark-appworks/spark-data'
+import {DataSet,type DataView,type QueryParams, type DataViewKey} from '@spark-appworks/spark-data'
 import {DisplayPagination,RendererTable,FieldText,Spark,SparkComponentRenderer,PAGE_RUNTIME,useSparkComponent} from '@spark-appworks/spark-component'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 const originalStubs=config.global.stubs,cleanups:(()=>void)[]=[]
@@ -28,8 +28,8 @@ async function fixture(kind:'table'|'pagination',reported=false,useCrud=false){
  const registry=Spark.createRegistry();registry.register({type:'r-text',component:FieldText});registry.register({type:'r-table',component:RendererTable})
  const disabled=ref(false),events={onSelectionChange:vi.fn(),onRowClick:vi.fn(),onCurrentChange:vi.fn()}
  const Host=defineComponent({setup(){useSparkComponent({type:'paging-host'}).sparkProvide(PAGE_RUNTIME,runtime);return()=>kind==='table'
-  ?h(SparkComponentRenderer,{config:{type:'r-table',props:{dataViewKey:'SPACE@Rows@default',autoColumns:true,showDataViewMeta:false,...events,disabled:disabled.value}}})
-  :h(DisplayPagination,{dataViewKey:'SPACE@Rows@default'})}})
+  ?h(SparkComponentRenderer,{config:{type:'r-table',props:{dataViewKey:'SPACE@Rows@default' as DataViewKey,autoColumns:true,showDataViewMeta:false,...events,disabled:disabled.value}}})
+  :h(DisplayPagination,{dataViewKey:'SPACE@Rows@default' as DataViewKey})}})
  const wrapper=mount(Host,{attachTo:document.body,global:{plugins:[ElementPlus,Spark.createPlugin({registry})]}});cleanups.push(()=>wrapper.unmount());await flushPromises()
  return{events,view,wrapper,execute,disabled,list,setNext:(value:boolean|undefined)=>{next=value},hold:(value:Promise<void>)=>{gate=value}}
 }

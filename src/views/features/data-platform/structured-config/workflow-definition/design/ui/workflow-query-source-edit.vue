@@ -72,7 +72,7 @@ const isolationMessage = computed(() => {
   default: return '正在处理本次隔离创建。'
  }
 })
-const nameKey=computed(()=>names.value&&registration?registration.key(names.value):'')
+const nameKey=computed(()=>names.value&&registration?registration.key(names.value):undefined)
 const isolationPreview=computed(()=>{revision.value;const name=names.value?.getEditingRow('registration')?.['name'];if(!owner.value||state.value?.isolation||typeof name!=='string'||!name)return{plan:undefined,error:''};try{return{plan:owner.value.isolationPlan(name),error:''}}catch(cause){return{plan:undefined,error:cause instanceof Error?cause.message:String(cause)}}})
 const sourceHost=computed(()=>{
  const command=owner.value;if(!command)return undefined

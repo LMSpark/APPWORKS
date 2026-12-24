@@ -16,7 +16,7 @@ import type { PageServiceCapability, PageComponentRegistry, PageComponentApiEntr
 import type { ContextSnapshot } from '@spark-appworks/spark-utils'
 import type { PageRoute } from '../../runtime'
 import type { PageRuntime } from '@spark-appworks/spark-project-model'
-import { SparkData } from '@spark-appworks/spark-data'
+import { SparkData, type DataViewKey } from '@spark-appworks/spark-data'
 import type { PageContext } from './types'
 import { pageLogger } from '../services/pageLogger'
 function createScriptConsole(): Pick<Console, 'log' | 'info' | 'warn' | 'error' | 'debug'> {
@@ -209,7 +209,7 @@ export function buildPageContext(deps: PageContextDeps): PageContext {
       showLoading(...args) { assertCurrent(); pageService.showLoading(...args) },
       navigate(...args) { assertCurrent(); pageService.navigate(...args) },
       getDataSet(scenarioId: string) { assertCurrent(); return pageRuntime.getDataSet(scenarioId) },
-      resolveView(binding: string) { assertCurrent(); return pageRuntime.resolveView(binding) },
+      resolveView(binding: DataViewKey) { assertCurrent(); return pageRuntime.resolveView(binding) },
       async invokeHostCommand(name, input) {
         const host = deps.host
         const checkActivation = deps.captureInteraction?.()

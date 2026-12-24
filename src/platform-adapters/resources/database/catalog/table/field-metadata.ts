@@ -4,7 +4,7 @@
  * 边界：类型、加密和脱敏候选来自同一数据集的命名视图，不从选项推导写许可。
  * AI用途：配置字段列时核对候选模型是否存在并使用对应视图键。
  */
-import {buildDataViewKey, type DataSet, type SparkNode} from '@spark-appworks/spark-data'
+import {buildDataViewKey, type DataSet, type DataViewKey, type SparkNode} from '@spark-appworks/spark-data'
 import {
   DATABASE_CATALOG_DESENSITIZATION_RULE_MODEL,
   DATABASE_CATALOG_ENCRYPTION_DICT_MODEL,
@@ -29,7 +29,7 @@ export function databaseCatalogHasFieldTypeDictionary(dataSet: DataSet): boolean
   return Boolean(dataSet.getView(DATABASE_CATALOG_FIELD_TYPE_DICT_MODEL, 'default'))
 }
 
-function catalogOptionViewKey(dataSet: DataSet, tableName: string): string | undefined {
+function catalogOptionViewKey(dataSet: DataSet, tableName: string): DataViewKey | undefined {
   if (!dataSet.getView(tableName, 'default')) return undefined
   const scenarioId = dataSet.scenarioId?.trim()
   if (!scenarioId) return undefined

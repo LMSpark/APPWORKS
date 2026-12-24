@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest'
 import {config, DOMWrapper, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {defineComponent, h, ref} from 'vue'
 import ElementPlus, {ElOption, ElSelect, ElTabs} from 'element-plus'
-import {SparkData,DataViewOptionCatalog,bindDataSetReadonlyCommandQuery} from '@spark-appworks/spark-data'
+import {SparkData,DataViewOptionCatalog,bindDataSetReadonlyCommandQuery, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {PAGE_RUNTIME, RendererForm, Spark, registerAllRenderers, useSparkComponent} from '@spark-appworks/spark-component'
 
@@ -33,8 +33,8 @@ async function fixture(value: string | number = 'first', selection = false, inhe
     loadScenario: async id => id === 'PEER' ? peer : dataSet})
   await runtime.load(); runtimes.push(runtime)
   const view = dataSet.getView('Inputs')!, choices = dataSet.getView('Choices')!, readonly = ref(false), disabled = ref(false)
-  const selectionKey = ref('S@Choices@default'), optionKey = ref('S@Choices@default')
-  const formKey=ref(inherited?'S@Choices@default':'S@Inputs@default')
+  const selectionKey = ref<DataViewKey>('S@Choices@default'), optionKey = ref<DataViewKey>('S@Choices@default')
+  const formKey=ref<DataViewKey>(inherited?'S@Choices@default':'S@Inputs@default')
   const tabs = ref(false), allowCreate=ref(false),filterable=ref(true),staticOptions=ref<unknown[]>(),optionValueTrim=ref(false), optionValueField = ref<string>()
   const onChange = ref<((...args: unknown[]) => unknown) | undefined>()
   view.setCurrentRowById('a')

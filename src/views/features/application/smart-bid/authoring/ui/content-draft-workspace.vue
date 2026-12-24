@@ -18,6 +18,8 @@ AI用途：业务宿主已加载正式空间时，绑定本次个人草稿并消
 </template>
 
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed, onBeforeUnmount, ref, shallowRef, toRaw, watch} from 'vue'
 import {parseDataViewKey, type DataTable, type DataView} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
@@ -30,7 +32,7 @@ import ContentCandidateWorkspace from './content-candidate-workspace.vue'
 
 const props = defineProps<{
   runtime: PageRuntime
-  dataViewKey: string
+  dataViewKey: DataViewKey
   projectId: string
   draftId: string | number
   /** 宿主从当前认证会话读取，不接受业务路由或AI参数指定作者。 */

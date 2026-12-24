@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest'
 import {config, flushPromises, mount} from '@vue/test-utils'
 import {defineComponent, h, onBeforeUnmount, shallowRef} from 'vue'
 import ElementPlus, {ElPagination, ElTable, ElTableColumn} from 'element-plus'
-import {DataSet} from '@spark-appworks/spark-data'
+import {DataSet, type DataViewKey} from '@spark-appworks/spark-data'
 import {FieldText, RendererForm, RendererTable, Spark, PAGE_RUNTIME, DATA_ROW, useSparkComponent} from '@spark-appworks/spark-component'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
@@ -43,7 +43,7 @@ async function fixture(editable = true, header = false, pagination = false) {
   await runtime.load()
   const registry = Spark.createRegistry(); registry.register({type: 'r-text', component: FieldText})
   registry.register({type: 'r-form', component: RendererForm})
-  const key = shallowRef('SPACE@Orders@default'), readonly = shallowRef(false)
+  const key = shallowRef<DataViewKey>('SPACE@Orders@default'), readonly = shallowRef(false)
   const Host = defineComponent({setup() {
     const {sparkProvide} = useSparkComponent({type: 'cell-test'})
     sparkProvide(PAGE_RUNTIME, runtime)
@@ -51,7 +51,7 @@ async function fixture(editable = true, header = false, pagination = false) {
     onBeforeUnmount(() => runtime.dispose())
     return () => h(RendererTable, {dataViewKey: key.value, autoColumns: false, showPagination: pagination, showDataViewMeta: false,
       children: ['name', 'secret', 'masked'].map(field => ({type: 'r-text', props: {field, label: field, emptyText: '—', editOnDblclick: true, readonly: readonly.value,
-        ...(header && field === 'name' ? {header: {type: 'r-form', props: {dataViewKey: 'SPACE@Orders@other', contextDataMember: 'currentRow',
+        ...(header && field === 'name' ? {header: {type: 'r-form', props: {dataViewKey: 'SPACE@Orders@other' as DataViewKey, contextDataMember: 'currentRow',
           autoColumns: false, showDataViewMeta: false, gridColumns: 1}, children: [{type: 'r-text', props: {field: 'name', placeholder: '筛选', clearable: true}}]}} : {})}}))})
   }})
   const wrapper = mount(Host, {attachTo: document.body, global: {plugins: [ElementPlus, Spark.createPlugin({registry})],

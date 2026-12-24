@@ -7,7 +7,7 @@ import { RendererToolbar, RendererTable, RendererTree, RendererList, RendererFor
   Spark, PAGE_RUNTIME, PAGE_RUNTIME_SERVICES, useSparkComponent, type RToolbarProps } from '@spark-appworks/spark-component'
 import { SparkData } from '@spark-appworks/spark-data'
 import { PageRuntime } from '@spark-appworks/spark-project-model'
-import type { SparkNode } from '@spark-appworks/spark-data'
+import type {SparkNode, DataViewKey} from '@spark-appworks/spark-data'
 import type { BeforeRenderContext } from '../../../../packages/spark-component/src/components/support/beforeRender'
 import {buildTreeTableRows} from '../../../../packages/spark-component/src/components/containers/data-views/view-tree-state'
 
@@ -42,7 +42,7 @@ async function mountContainer(component: Component, props: {toolbar?: RToolbarPr
   registry.register({type: 'r-button', component: RendererButton})
   const Host = defineComponent({setup() {
     useSparkComponent({type: 'toolbar-test-host'}).sparkProvide(PAGE_RUNTIME, runtime)
-    return () => h(component, {dataViewKey: 'SCENE@Items@default', autoColumns: false,
+    return () => h(component, {dataViewKey: 'SCENE@Items@default' as DataViewKey, autoColumns: false,
       showDataViewMeta: false, showPagination: false, ...input}, {default: () => h('span', 'body')})
   }})
   const wrapper = mount(Host, {global: {plugins: [ElementPlus, Spark.createPlugin({registry})],
@@ -70,7 +70,7 @@ describe('container toolbar contract through the real renderer', () => {
   it.each(containers)('%s preserves a tail-only toolbar, layout and explicit DataView binding', async (name, component) => {
     const before = vi.fn((context: BeforeRenderContext) => ({label: `view:${context.dataSource?.viewId}/${context.row?.['id']}`}))
     const fixture = await mountContainer(component, {toolbar: {position: 'bottom', class: 'shared-toolbar',
-      gap: 19, zoneGap: 27, align: 'end', justify: 'end', dataViewKey: 'SCENE@Items@other',
+      gap: 19, zoneGap: 27, align: 'end', justify: 'end', dataViewKey: 'SCENE@Items@other' as DataViewKey,
       tail: {class: 'shared-tail', children: [{type: 'r-button', props: {onBeforeRender: before}}]}}})
     try {
       const toolbar = fixture.wrapper.get('.renderer-toolbar')
@@ -81,7 +81,7 @@ describe('container toolbar contract through the real renderer', () => {
       expect(toolbar.get('.renderer-toolbar-lane--end').classes()).toContain('shared-tail')
       expect(fixture.wrapper.get(`.renderer-${name}-layout`).classes()).toContain(`renderer-${name}-layout--bottom`)
       expect(before.mock.calls[0]?.[0].host?.type).toBe('r-toolbar')
-      fixture.input.toolbar = {...fixture.input.toolbar, dataViewKey: 'SCENE@Items@default', dataMember: 'selectedRows'}
+      fixture.input.toolbar = {...fixture.input.toolbar, dataViewKey: 'SCENE@Items@default' as DataViewKey, dataMember: 'selectedRows'}
       await flushPromises()
       expect(fixture.wrapper.get('.renderer-toolbar').text()).toContain('view:default/undefined')
       fixture.input.toolbar = {...fixture.input.toolbar, dataMember: 'currentRow'}
@@ -142,7 +142,7 @@ describe('container toolbar contract through the real renderer', () => {
     })
     const Host = defineComponent({setup() {
       useSparkComponent({type: 'keyless-actions-host'}).sparkProvide(PAGE_RUNTIME, runtime)
-      return () => h(RendererTable, {dataViewKey: 'SCENE@Picks@default', autoColumns: false, showDataViewMeta: false,
+      return () => h(RendererTable, {dataViewKey: 'SCENE@Picks@default' as DataViewKey, autoColumns: false, showDataViewMeta: false,
         showPagination: false, actions: {children: [{type: 'r-button', props: {onBeforeRender: before}}]}})
     }})
     const wrapper = mount(Host, {global: {plugins: [ElementPlus, Spark.createPlugin({registry})],
@@ -175,9 +175,9 @@ describe('RendererTree editing projection', () => {
     await runtime.load()
     const registry=Spark.createRegistry();registry.register({type:'r-tree',component:RendererTree})
     const Host=defineComponent({setup(){useSparkComponent({type:'renderer-tree-filterable-host'}).sparkProvide(PAGE_RUNTIME,runtime)
-      return()=>h(RendererTree,{dataViewKey:'BLUEPRINT@Nodes@default',nodeKey:'rowid',showDataViewMeta:false,
+      return()=>h(RendererTree,{dataViewKey:'BLUEPRINT@Nodes@default' as DataViewKey,nodeKey:'rowid',showDataViewMeta:false,
         filterable:true,filterPlaceholder:'搜索节点',treeProps:{filterNodeMethod:(value:string,row:Record<string,unknown>)=>String(row['label']).includes(value)}},
-        {default:()=>h(FieldText,{dataViewKey:'BLUEPRINT@Nodes@default',dataMember:'currentRow',dataField:'FunName',
+        {default:()=>h(FieldText,{dataViewKey:'BLUEPRINT@Nodes@default' as DataViewKey,dataMember:'currentRow',dataField:'FunName',
           displayFallbackFields:['name'],readonly:true})})}})
     const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin({registry})]}})
     try{
@@ -211,7 +211,7 @@ describe('RendererTree editing projection', () => {
     const onNodeClick=vi.fn((_data:unknown,_node:unknown,_component:unknown,control:{cancel:boolean})=>{control.cancel=true})
     const registry=Spark.createRegistry();registry.register({type:'r-tree',component:RendererTree})
     const Host=defineComponent({setup(){useSparkComponent({type:'renderer-tree-cancel-click-host'}).sparkProvide(PAGE_RUNTIME,runtime)
-      return()=>h(RendererTree,{dataViewKey:'BLUEPRINT@Nodes@default',nodeKey:'rowid',currentKey:'A',showDataViewMeta:false,onNodeClick})}})
+      return()=>h(RendererTree,{dataViewKey:'BLUEPRINT@Nodes@default' as DataViewKey,nodeKey:'rowid',currentKey:'A',showDataViewMeta:false,onNodeClick})}})
     const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin({registry})]}})
     const tree=wrapper.getComponent(ElTree)
     const treeApi=tree.vm as unknown as {getNode(key:string):{isCurrent:boolean}|undefined}
@@ -270,7 +270,7 @@ describe('RendererTree editing projection', () => {
     }})
     const registry=Spark.createRegistry();registry.register({type:'r-tree',component:RendererTree})
     const Host=defineComponent({setup(){useSparkComponent({type:'renderer-tree-cancellable-drop-host'}).sparkProvide(PAGE_RUNTIME,runtime)
-      return()=>h(RendererTree,{dataViewKey:'BLUEPRINT@Nodes@default',nodeKey:'rowid',showDataViewMeta:false,
+      return()=>h(RendererTree,{dataViewKey:'BLUEPRINT@Nodes@default' as DataViewKey,nodeKey:'rowid',showDataViewMeta:false,
         treeProps:{draggable:true,allowDrag:()=>true,allowDrop:()=>true},
         ...({onNodeDrop} as unknown as Record<string,unknown>)})}})
     const move=vi.spyOn(view,'moveTreeNode').mockResolvedValue(null)
@@ -312,7 +312,7 @@ describe('RendererTree editing projection', () => {
     const defaultView=ds.getView('Nodes','default')!
     const runtime=new PageRuntime({pageId:'renderer-tree-stale-drop',scenarioIds:['BLUEPRINT'],loadScenario:async()=>ds})
     await runtime.load()
-    const targetKey=ref('BLUEPRINT@Nodes@default')
+    const targetKey=ref<DataViewKey>('BLUEPRINT@Nodes@default')
     let releaseHandler: (()=>void)|undefined
     const handlerGate=new Promise<void>(resolve=>{releaseHandler=resolve})
     const onNodeDrop=vi.fn(async()=>{await handlerGate})
@@ -375,7 +375,7 @@ describe('RendererTree editing projection', () => {
     }})
     const registry=Spark.createRegistry();registry.register({type:'r-tree',component:RendererTree})
     const Host=defineComponent({setup(){useSparkComponent({type:'renderer-tree-unmounted-drop-host'}).sparkProvide(PAGE_RUNTIME,runtime)
-      return()=>h(RendererTree,{dataViewKey:'BLUEPRINT@Nodes@default',nodeKey:'rowid',showDataViewMeta:false,
+      return()=>h(RendererTree,{dataViewKey:'BLUEPRINT@Nodes@default' as DataViewKey,nodeKey:'rowid',showDataViewMeta:false,
         ...({onNodeDrop} as unknown as Record<string,unknown>)})}})
     const move=vi.spyOn(view,'moveTreeNode').mockResolvedValue(null)
     const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin({registry})],stubs:{'el-tree':TreeDropProbe}}})
@@ -422,7 +422,7 @@ describe('RendererTree editing projection', () => {
     }})
     const registry=Spark.createRegistry();registry.register({type:'r-tree',component:RendererTree})
     const Host=defineComponent({setup(){useSparkComponent({type:'renderer-tree-replaced-rows-drop-host'}).sparkProvide(PAGE_RUNTIME,runtime)
-      return()=>h(RendererTree,{dataViewKey:'BLUEPRINT@Nodes@default',nodeKey:'rowid',showDataViewMeta:false,
+      return()=>h(RendererTree,{dataViewKey:'BLUEPRINT@Nodes@default' as DataViewKey,nodeKey:'rowid',showDataViewMeta:false,
         ...({onNodeDrop} as unknown as Record<string,unknown>)})}})
     const move=vi.spyOn(view,'moveTreeNode').mockResolvedValue(null)
     const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin({registry})],stubs:{'el-tree':TreeDropProbe}}})
@@ -459,7 +459,7 @@ describe('RendererTree editing projection', () => {
     const registry=Spark.createRegistry()
     registry.register({type:'r-tree',component:RendererTree})
     const Host=defineComponent({setup(){useSparkComponent({type:'renderer-tree-editing-projection-host'}).sparkProvide(PAGE_RUNTIME,runtime)
-      return()=>h(RendererTree,{dataViewKey:'BLUEPRINT@Nodes@default',nodeKey:'rowid',showDataViewMeta:false,showPagination:false})}})
+      return()=>h(RendererTree,{dataViewKey:'BLUEPRINT@Nodes@default' as DataViewKey,nodeKey:'rowid',showDataViewMeta:false,showPagination:false})}})
     const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin({registry})],stubs:{'el-tree':TreeProbe}}})
     const parentOf=(rows:readonly Record<string,unknown>[],key:string,parent?:string):string|undefined=>{
       for(const row of rows){if(row['rowid']===key)return parent;const nested=row['children'];if(Array.isArray(nested)){const found=parentOf(nested as Record<string,unknown>[],key,String(row['rowid']));if(found!==undefined)return found}}
@@ -509,7 +509,7 @@ describe('RendererTree editing projection', () => {
     const TreeProbe=defineComponent({name:'ElTree',props:['data','nodeKey','props'],template:'<div data-testid="tree-sort-probe" />'})
     const registry=Spark.createRegistry();registry.register({type:'r-tree',component:RendererTree})
     const Host=defineComponent({setup(){useSparkComponent({type:'renderer-tree-sorted-editing-projection-host'}).sparkProvide(PAGE_RUNTIME,runtime)
-      return()=>h(RendererTree,{dataViewKey:'BLUEPRINT@Nodes@default',nodeKey:'rowid',showDataViewMeta:false})}})
+      return()=>h(RendererTree,{dataViewKey:'BLUEPRINT@Nodes@default' as DataViewKey,nodeKey:'rowid',showDataViewMeta:false})}})
     const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin({registry})],stubs:{'el-tree':TreeProbe}}})
     const childKeys=()=>((wrapper.getComponent(TreeProbe).props('data') as Array<Record<string,unknown>>)
       .find(row=>row['rowid']==='A')?.['children'] as Array<Record<string,unknown>>).map(row=>row['rowid'])
@@ -561,7 +561,7 @@ describe('RendererTree editing projection', () => {
     const Host=defineComponent({setup(){const context=useSparkComponent({type:'renderer-tree-mounted-projection-host'})
       context.sparkProvide(PAGE_RUNTIME,runtime)
       context.sparkProvide(PAGE_RUNTIME_SERVICES,{logger:{debug:vi.fn(),info:vi.fn(),warn:vi.fn(),error:loggerError}})
-      return()=>h(RendererTree,{dataViewKey:'BLUEPRINT@Nodes@default',nodeKey:'rowid',showDataViewMeta:false})}})
+      return()=>h(RendererTree,{dataViewKey:'BLUEPRINT@Nodes@default' as DataViewKey,nodeKey:'rowid',showDataViewMeta:false})}})
     const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin({registry})]}})
     const tree=wrapper.getComponent(ElTree)
     const treeApi=tree.vm as unknown as {getNode(key:string):{data:Record<string,unknown>;parent?:{data?:Record<string,unknown>};childNodes:Array<{data:Record<string,unknown>}>}|undefined}
@@ -633,7 +633,7 @@ describe('RendererTree editing projection', () => {
     const Host=defineComponent({setup(){const context=useSparkComponent({type:'renderer-tree-rejected-drop-host'})
       context.sparkProvide(PAGE_RUNTIME,runtime)
       context.sparkProvide(PAGE_RUNTIME_SERVICES,{logger:{debug:vi.fn(),info:vi.fn(),warn:vi.fn(),error:loggerError}})
-      return()=>h(RendererTree,{dataViewKey:'BLUEPRINT@Nodes@default',dataMember:'rows',nodeKey:'rowid',showDataViewMeta:false})}})
+      return()=>h(RendererTree,{dataViewKey:'BLUEPRINT@Nodes@default' as DataViewKey,dataMember:'rows',nodeKey:'rowid',showDataViewMeta:false})}})
     const move=vi.spyOn(view,'moveTreeNode').mockRejectedValue(new Error('move rejected by DataView permission'))
     const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin({registry})],config:{errorHandler:error=>errors.push(error)},stubs:{'el-tree':TreeDropProbe}}})
     const tree=wrapper.getComponent(TreeDropProbe)
@@ -775,5 +775,47 @@ describe('RendererToolbar integration', () => {
 
     expect(wrapper.find('.renderer-toolbar-lane--end').classes()).toContain('toolbar-tail-prop-custom')
     expect(wrapper.find('.spark-action-stub[data-type="tail-action-from-prop"]').exists()).toBe(true)
+  })
+
+  it('does not treat an auto current row as a toolbar button target', async () => {
+    const stubs = {...config.global.stubs}
+    delete stubs['SparkComponentRenderer']; delete stubs['spark-component-renderer']
+    delete stubs['el-button']
+    config.global.stubs = stubs
+    const ds = SparkData.createDataSet({scenarioId: 'SCENE', dataSetName: 'ToolbarAuto', tables: {Items: {
+      tableName: 'Items', modelBinding: {modelId: 'MODEL', modelName: 'Items'},
+      columns: [{name: 'id', type: 'string', isPrimaryKey: true}],
+      views: {default: {rows: [{id: 'A'}, {id: 'B'}]}},
+    }}})
+    const view = ds.getView('Items', 'default')!
+    const runtime = new PageRuntime({pageId: 'toolbar-auto', scenarioIds: ['SCENE'], loadScenario: async () => ds})
+    await runtime.load()
+    view.initAutoSelection()
+    expect(view.currentRow?.['id']).toBe('A')
+    expect(view.currentRowExplicit).toBe(false)
+    vi.spyOn(view, 'deleteActionState').mockReturnValue('enabled')
+    const remove = vi.spyOn(view, 'removeRow').mockResolvedValue(true)
+    const registry = Spark.createRegistry()
+    registry.register({type: 'r-toolbar', component: RendererToolbar})
+    registry.register({type: 'r-button', component: RendererButton})
+    const Host = defineComponent({setup() {
+      useSparkComponent({type: 'toolbar-auto-host'}).sparkProvide(PAGE_RUNTIME, runtime)
+      return () => h(RendererToolbar, {dataViewKey: 'SCENE@Items@default' as DataViewKey, children: [
+        {type: 'r-button', props: {label: 'Delete current', action: 'delete-current', confirmMessage: ''}},
+      ]})
+    }})
+    const wrapper = mount(Host, {global: {plugins: [ElementPlus, Spark.createPlugin({registry})]}})
+    try {
+      await flushPromises()
+      expect(wrapper.get('button').attributes('disabled')).toBeDefined()
+      await wrapper.get('button').trigger('click')
+      expect(remove).not.toHaveBeenCalled()
+      view.setCurrentRowById('B')
+      await flushPromises()
+      expect(wrapper.get('button').attributes('disabled')).toBeUndefined()
+      await wrapper.get('button').trigger('click')
+      await flushPromises()
+      expect(remove).toHaveBeenCalledExactlyOnceWith('B')
+    } finally {wrapper.unmount(); runtime.dispose()}
   })
 })

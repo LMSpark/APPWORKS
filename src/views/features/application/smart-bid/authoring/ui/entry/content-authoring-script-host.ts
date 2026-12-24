@@ -11,7 +11,7 @@ import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import type {JsonPath} from '@spark-appworks/spark-json-document'
 import {contentTreeDraftActionLayout,contentTreeEditorLayout,type ContentTreeEditorLayoutInput} from '@/views/features/application/smart-bid/domain/content-tree-editor-layout'
 import {isCallable,isRecord} from '@spark-appworks/spark-utils'
-import {buildDataViewKey,parseDataViewKey} from '@spark-appworks/spark-data'
+import {buildDataViewKey,parseDataViewKey,type DataViewKey} from '@spark-appworks/spark-data'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readBaselineSubmissionObligations} from '../../../followup/submission-obligation-reader'
 import {inspectRegisteredAdoption,type ContentAdoptionSelection} from '../../model/adoption/content-adoption-reader'
@@ -78,7 +78,7 @@ type PublishedAuthoringOptions=Readonly<{
  /** 切换应用、企业或作者后不得沿用上一实例。 */
  assertSession:()=>void
  /** 正式场景登记的独立原保存视图。 */
- receiptDataViewKey?:string
+ receiptDataViewKey?:DataViewKey
  /** 本次路由可完整定位的原请求，仅用于限制无草稿时的回查。 */
  originalSave?:SaveReadInput
 }>
@@ -226,7 +226,7 @@ export type ContentAuthoringScriptSession=Readonly<{
  prepareDraftCandidate:(input:DraftCandidateInput)=>ReturnType<typeof prepareRegisteredDraftCandidateRequest>
 }>
 /** 供正式SparkPageRenderer.host使用；命令对象仍归原薄宿主释放。 */
-export function createContentAuthoringScriptHost(binding:Binding,commands:ContentAuthoringCommands,receiptDataViewKey?:string){
+export function createContentAuthoringScriptHost(binding:Binding,commands:ContentAuthoringCommands,receiptDataViewKey?:DataViewKey){
  return {runtime:binding.runtime,assertCurrent:binding.assertCurrent,
   invoke(name:string,input:unknown,signal:AbortSignal):ContentAuthoringScriptSession{
    const assertReadSession=()=>{

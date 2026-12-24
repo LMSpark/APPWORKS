@@ -4,7 +4,7 @@ import {createPageService} from '../../../ui/component/zero-code-events.fixture'
 import {LowcodeDataSpaceAssembler} from '../../../../src/platform-adapters/data-space/assembler'
 import {LowcodeDataSpaceSourceCatalog} from '../../../../src/platform-adapters/data-space/model-source/source-catalog'
 import {PageRuntime, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
-import {DataViewFilter, SparkData, type DataSet} from '@spark-appworks/spark-data'
+import {DataViewFilter, SparkData, type DataSet, type DataViewKey} from '@spark-appworks/spark-data'
 import {isRecord, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
 import {activeApi, DataSpaceFixtureHttpClient} from './runtime-api.fixture'
 
@@ -302,7 +302,7 @@ it.each(['confirmed', 'lost', 'readback-error', 'refresh-error', 'switch', 'swit
     const context = {
       getDataSet: () => active.getDataSet(model.scenarioId) ?? null,
       getDataSource: () => active.resolveView(key) ?? null,
-      resolveView: (binding: string) => active.resolveView(binding) ?? null,
+      resolveView: (binding: DataViewKey) => active.resolveView(binding) ?? null,
       getRouter: () => null, getPageService: () => service, invokeHostCommand,
     }
     if (outcome === 'confirmed') {
@@ -683,11 +683,11 @@ it('B 已选同键工单时，A 的行和副本均不能触发跳转或目标查
       const ctx = {
         getDataSet: () => b.page.getDataSet(model.scenarioId) ?? null,
         getDataSource: () => b.view,
-        resolveView: (binding: string) => b.page.resolveView(binding) ?? null,
+        resolveView: (binding: DataViewKey) => b.page.resolveView(binding) ?? null,
         getRouter: () => router, getPageService: () => service,
       }
       const navigate = (row: unknown) => executeActionDescriptor({
-        action: 'navigate', path: '/dispatch/{rowid}', dataViewKey: 'SCENE@Orders@detail',
+        action: 'navigate', path: '/dispatch/{rowid}', dataViewKey: 'SCENE@Orders@detail' as DataViewKey,
       }, ctx, {eventArgs: [row]})
       for (const row of [foreignRow, {...foreignRow}]) {
         await navigate(row)
@@ -803,7 +803,7 @@ it.each(['tenant','actor','null','undefined','removed','cleared','event-removed'
       const target = await open(api,path.slice('/dispatch/'.length))
       target.page.dispose()
     })}
-    const action = {action:'navigate',path:'/dispatch/{rowid}',dataViewKey:'SCENE@Orders@detail'} as const
+    const action = {action:'navigate',path:'/dispatch/{rowid}',dataViewKey:'SCENE@Orders@detail' as DataViewKey} as const
     await executeActionDescriptor({action:'confirm',message:'打开工单',onConfirm:action},{
       getDataSet:()=>page.getDataSet(model.scenarioId) ?? null,getDataSource:()=>view,
       resolveView:binding=>page.resolveView(binding) ?? null,getRouter:()=>router,getPageService:()=>service,

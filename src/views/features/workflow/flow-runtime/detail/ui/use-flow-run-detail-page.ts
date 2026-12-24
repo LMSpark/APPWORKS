@@ -8,6 +8,7 @@ import {flowRouteSignal} from '../../flow-monitor-inputs'
 import {onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import type {GraphSelection} from '@spark-appworks/spark-component'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
+import type {DataViewKey} from '@spark-appworks/spark-data'
 import {
   FLOW_RUN_GRAPH_NODE_BADGE_FIELD,
   prepareFlowRunDetailPage,
@@ -31,7 +32,7 @@ const NODE_BADGE_RULES = [
 ]
 
 /** 摘要、运行图与办理入口共用首次查询的实例和模型证明。同键重查后须重新装配。 */
-export function useFlowDetailSummary(source: () => PageRuntime | undefined, readQuery: () => FlowRunDetailRouteQuery, viewKey: () => string) {
+export function useFlowDetailSummary(source: () => PageRuntime | undefined, readQuery: () => FlowRunDetailRouteQuery, viewKey: () => DataViewKey) {
   const summaryError = ref('')
   const runtime = shallowRef<PageRuntime>()
   let check: (() => void) | undefined
@@ -136,7 +137,7 @@ export function useFlowRunDetailPage(routeQuery: () => FlowRunDetailRouteQuery, 
     try {
       graph.assertHistory()
       const model = routeQuery().flowid
-      const resolve = (key: string, id: unknown) => {
+      const resolve = (key: DataViewKey, id: unknown) => {
         const view = runtime.resolveView(key)
         if (!view || typeof id !== 'string' || !id.trim() || id.trim() !== id) throw Error('流程图标识无效')
         const matches = view.rows.filter(row => row['rowid'] === id)

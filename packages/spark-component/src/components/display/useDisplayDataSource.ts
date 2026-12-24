@@ -18,9 +18,11 @@ import { PAGE_RUNTIME } from '../internal'
 import {
   FieldVisibility,
   RequestState,
+  buildDataViewKey,
   resolveDataViewMember,
   type DataMember,
   type DataRow,
+  type DataViewKey,
 } from '@spark-appworks/spark-data'
 import { usePermission } from '../../permission'
 import { useDataViewEventBridge } from '../containers/runtime/useDataViewEventBridge'
@@ -29,7 +31,7 @@ import {resolveReactiveRow} from '../containers/support/scope/row-mirror-sync'
 /** 向展示组件提供视图、成员与字段定位信息，也可直接提供待展示值。 */
 type DisplayDataProps = {
     /** DataView 定位键。 */
-dataViewKey?: string | undefined
+dataViewKey?: DataViewKey | undefined
     /** DataView 成员名。 */
 dataMember?: DataMember | `${DataMember}` | undefined
     /** DataView 成员字段路径。 */
@@ -121,7 +123,7 @@ export function useDisplayDataSource(props: DisplayDataProps): UseDisplayDataSou
       }
       // A missing explicit member never falls through to a same-named field on the surrounding row.
       return resolveDataViewMember({
-        dataViewKey: `${view.tableName}@${view.viewId}`,
+        dataViewKey: buildDataViewKey(view.tableName, view.viewId),
         dataMember: props.dataMember,
         dataField: props.dataMember === 'currentRow' ? field : props.dataField,
       }, view.dataSet)

@@ -142,7 +142,8 @@ it('reopens independent table consumers across an upgrade and reads only their o
 
 it('rejects an empty toolbar binding instead of using the table row', async () => {
   enableTable()
-  const toolbar = {dataViewKey: '', children: [{type: 'r-button', props: {label: '办理'}}]}
+  // 空绑定走 JSON 配置入口，由运行时拒绝，不把空串收成 DataViewKey。
+  const toolbar = {dataViewKey: '', children: [{type: 'r-button', props: {label: '办理'}}]} as unknown as RTableProps['toolbar']
   await expect(openPage({...work, toolbar}, '1', '1')).rejects.toThrow('视图绑定必须')
 })
 

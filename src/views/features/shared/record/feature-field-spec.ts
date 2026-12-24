@@ -4,7 +4,7 @@
  * 边界：只描述字段；跨记录约束由页面基于正式DataView结果判断并经对话框validate返回。
  * AI用途：按当前行选择显示和必填条件，核对空值与有效的零或否。
  */
-import type {DataRow} from '@spark-appworks/spark-data'
+import type {DataRow, DataViewKey} from '@spark-appworks/spark-data'
 
 /** 静态选项的原生字段值及其显示标签。 */
 export type FeatureFieldOption = Readonly<{
@@ -25,7 +25,7 @@ export type FeatureFieldSpec = Readonly<{
   /** 该字段可以选取的候选项。 */
   options?: readonly FeatureFieldOption[]
   /** 用于提取候选实际值的字段。 */
-  optionKey?: string
+  optionKey?: DataViewKey
   /** 组成候选展示文字的来源字段。 */
   labelFields?: string[]
   /** 组合多个显示字段所用的分隔符。 */

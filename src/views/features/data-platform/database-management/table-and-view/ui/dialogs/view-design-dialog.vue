@@ -24,7 +24,7 @@ AI用途：追踪视图所属应用、输出列与实际数据预览。
         <RendererTable :data-view-key="fieldKey" :children="fieldChildren" :toolbar="toolbar" :stripe="true"
           :show-pagination="false" :show-data-view-meta="false" :highlight-current-row="true" />
       </RendererTabPane>
-      <RendererTabPane v-if="previewKey.length > 0" name="data" label="数据" :index="2" :lazy="true">
+      <RendererTabPane v-if="previewKey" name="data" label="数据" :index="2" :lazy="true">
         <p v-if="previewError" role="alert">{{ previewError }}</p>
         <RendererTable :data-view-key="previewKey" :auto-columns="true" :toolbar="previewToolbar" :stripe="true"
           :show-pagination="true" :show-data-view-meta="false" />
@@ -38,7 +38,7 @@ AI用途：追踪视图所属应用、输出列与实际数据预览。
 
 <script setup lang="ts">
 import {ref, watch} from 'vue'
-import type {SparkNode} from '@spark-appworks/spark-data'
+import type {SparkNode, DataViewKey} from '@spark-appworks/spark-data'
 import {
   RendererButton,
   RendererDialog,
@@ -52,13 +52,13 @@ import {
 defineProps<{
   title: string
   objectLabel: string
-  objectMetaKey: string
+  objectMetaKey: DataViewKey
   designFormChildren: SparkNode[]
   applicationLabel: string
-  fieldKey: string
+  fieldKey: DataViewKey
   fieldChildren: SparkNode[]
   toolbar: RToolbarProps
-  previewKey: string
+  previewKey: DataViewKey | undefined
   previewToolbar: RToolbarProps
   previewError: string
   busy: boolean

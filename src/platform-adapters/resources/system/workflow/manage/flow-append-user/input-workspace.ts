@@ -4,7 +4,7 @@
  * 边界：不复制可编辑人员数组；只释放已确定未派发的本次输入/候选视图。
  * AI用途：打开加签时绑定原候选，关闭前核对输入是否已经派发。
  */
-import {bindDataSetReadonlyCommandQuery, buildDataViewKey, ensureDataSetStaticInputTable, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {bindDataSetReadonlyCommandQuery, buildDataViewKey, ensureDataSetStaticInputTable, type DataRow, type DataSet, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import {captureFlowAppendStep} from './flow-append-user-list'
 import {normalizeFlowAppendUserContext, type FlowAppendUserContext} from './flow-append-user-records'
 import {captureAppendConfiguration, captureAppendSelection, readFlowAppendReceivers} from './command-input'
@@ -38,7 +38,7 @@ export class FlowAppendInputWorkspace {
   /** 供页面展示的业务标题。 */
   get title(): string {return this.target?.TITLE ?? ''}
   /** 在本次候选集中定位选中记录的键。 */
-  get candidateKey(): string {return this.candidateView ? buildDataViewKey('AppendCandidates', this.candidateView.viewId, this.options.dataSet.scenarioId) : ''}
+  get candidateKey(): DataViewKey | undefined {return this.candidateView ? buildDataViewKey('AppendCandidates', this.candidateView.viewId, this.options.dataSet.scenarioId) : undefined}
   private assertCleanCommand(): void {
     const view = this.options.dataSet.getView('ApprovalCommand')
     if (view && (view.mutating || view.hasUnconfirmedSave || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())) throw Error('请先处理或核验原审批命令')

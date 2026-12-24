@@ -6,7 +6,7 @@ import { RendererToolbar, RendererForm, RendererDetail, RendererFilter, FieldHtm
 import RendererFieldScope from '../../../packages/spark-component/src/components/containers/support/scope/RendererFieldScope.vue'
 import RendererHostScope from '../../../packages/spark-component/src/components/containers/support/scope/RendererHostScope.vue'
 import { SparkData, getSparkNodeChildren, nodeInputProps, isSparkNode } from '@spark-appworks/spark-data'
-import type { DataView, SparkNode } from '@spark-appworks/spark-data'
+import type {DataView, SparkNode, DataViewKey} from '@spark-appworks/spark-data'
 import { PageRuntime } from '@spark-appworks/spark-project-model'
 import { DataSpaceQueryTable } from '@spark-appworks/spark-data'
 import { DataSpaceQueryContext } from '@spark-appworks/spark-data'
@@ -134,12 +134,12 @@ it.each(['refresh', 'unset'] as const)('keeps a fixed form on its original row a
   let pending: Promise<void> | undefined
   const wrapper = mount(defineComponent({setup() {
     useSparkComponent({type: 'pinned-form-host'}).sparkProvide(PAGE_RUNTIME, runtime)
-    return () => h(RendererForm, {dataViewKey: 'PIN@Inputs@default', ...(pinnedId.value === undefined ? {} : {contextRowId: pinnedId.value}), autoColumns: false}, {
+    return () => h(RendererForm, {dataViewKey: 'PIN@Inputs@default' as DataViewKey, ...(pinnedId.value === undefined ? {} : {contextRowId: pinnedId.value}), autoColumns: false}, {
       default: ({row}: {row: unknown}) => [h('span', {'data-pinned-name': ''}, String(requireRecord(row, 'pinned row')['name'] ?? '')),
-        h(FieldText, {dataViewKey: 'PIN@Inputs@default', dataField: 'name', onChange: () => pending}),
-        h(RendererHostScope, {row: rowB}, {default: () => h(FieldText, {dataViewKey: 'PIN@Inputs@default', dataField: 'name'})}),
-        h(RendererFilter, {dataViewKey: 'PIN@Inputs@default', autoQuery: false, children: [{type: 'r-text', props: {field: 'name'}}]}),
-        h(RendererForm, {dataViewKey: 'PIN@Inputs@default', autoColumns: false}, {
+        h(FieldText, {dataViewKey: 'PIN@Inputs@default' as DataViewKey, dataField: 'name', onChange: () => pending}),
+        h(RendererHostScope, {row: rowB}, {default: () => h(FieldText, {dataViewKey: 'PIN@Inputs@default' as DataViewKey, dataField: 'name'})}),
+        h(RendererFilter, {dataViewKey: 'PIN@Inputs@default' as DataViewKey, autoQuery: false, children: [{type: 'r-text', props: {field: 'name'}}]}),
+        h(RendererForm, {dataViewKey: 'PIN@Inputs@default' as DataViewKey, autoColumns: false}, {
           default: ({row: inner}: {row: unknown}) => h('span', {'data-inner-name': ''}, String(requireRecord(inner, 'inner row')['name'] ?? '')),
         })],
     })
@@ -226,7 +226,7 @@ it.each(['form', 'detail'] as const)('rejects a foreign same-key DataView overri
     return {runtime, view}
   }
   const a = await open('A'), b = await open('B')
-  function render(runtime: PageRuntime, dataSource: DataView, options: {key?: string | null; member?: 'selectedRows'} = {}) {
+  function render(runtime: PageRuntime, dataSource: DataView, options: {key?: DataViewKey | null; member?: 'selectedRows'} = {}) {
     return mount(defineComponent({setup() {
       useSparkComponent({type: 'view-owner'}).sparkProvide(PAGE_RUNTIME, runtime)
       return () => h(kind === 'form' ? RendererForm : RendererDetail, {
@@ -246,7 +246,7 @@ it.each(['form', 'detail'] as const)('rejects a foreign same-key DataView overri
     expect(right.get('[data-owner]').text()).toBe('B edited')
     expect(() => render(a.runtime, b.view)).toThrow('DATA_VIEW_SOURCE_MISMATCH')
     expect(() => render(a.runtime, a.view, {key: 'SCENE@Inputs@missing'})).toThrow('DATA_VIEW_MISSING')
-    for (const key of ['SCENE@Inputs@default', null]) {
+    for (const key of ['SCENE@Inputs@default', null] as const) {
       const collection = render(a.runtime, a.view, {key, member: 'selectedRows'})
       try {
         expect(collection.get('[data-owner]').text()).toBe('undefined')
@@ -273,7 +273,7 @@ it.each(['form', 'detail'] as const)('keeps %s slot scope on the bound DataView 
   await runtime.load()
   const wrapper = mount(defineComponent({setup() {
     useSparkComponent({type: 'editing-scope-host'}).sparkProvide(PAGE_RUNTIME, runtime)
-    return () => h(kind === 'form' ? RendererForm : RendererDetail, {dataViewKey: 'SCENE@Inputs@default', autoColumns: false}, {
+    return () => h(kind === 'form' ? RendererForm : RendererDetail, {dataViewKey: 'SCENE@Inputs@default' as DataViewKey, autoColumns: false}, {
       default: ({row}: {row: unknown}) => h('span', {'data-slot-mode': ''}, String(requireRecord(row, 'slot row')['mode'])),
     })
   }}), {global: {plugins: [ElementPlus, Spark.createPlugin()]}})
@@ -309,7 +309,7 @@ it.each(['host', 'field'] as const)('%s scope preserves the DataView row identit
   await runtime.load()
   const registry = Spark.createRegistry()
   registry.register({type: 'r-text', component: FieldText})
-  const children: SparkNode[] = [{type: 'r-text', props: {dataViewKey: 'SCENE@Inputs@default', dataField: 'name'}}]
+  const children: SparkNode[] = [{type: 'r-text', props: {dataViewKey: 'SCENE@Inputs@default' as DataViewKey, dataField: 'name'}}]
   const stubs = {...config.global.stubs}
   delete stubs['SparkComponentRenderer']; delete stubs['spark-component-renderer']
   config.global.stubs = stubs
@@ -359,7 +359,7 @@ async function automaticFieldsFixture(kind: 'form' | 'detail', children?: SparkN
     useSparkComponent({type: 'auto-fields-host'}).sparkProvide(PAGE_RUNTIME, runtime)
     onBeforeUnmount(() => runtime.dispose())
     return () => {
-      const props = {dataViewKey: 'SCENE@Users@default', autoColumns, showDataViewMeta: false,
+      const props = {dataViewKey: 'SCENE@Users@default' as DataViewKey, autoColumns, showDataViewMeta: false,
         ...(liveChildren.value ? {children: liveChildren.value} : {})}
       return kind === 'form' ? h(RendererForm, props) : h(RendererDetail, props)
     }
@@ -521,8 +521,8 @@ describe('RendererForm and RendererDetail toolbar integration', () => {
     await runtime.load()
     const wrapper = mount(defineComponent({setup() {
       useSparkComponent({type: 'html-host'}).sparkProvide(PAGE_RUNTIME, runtime)
-      return () => h(RendererForm, {autoColumns: false, dataViewKey: 'SCENE@Users@default'}, {
-        default: () => h(FieldHtmlEditor, {dataViewKey: 'SCENE@Users@default', dataField: 'name', 'onUpdate:modelValue': (value: string) => {
+      return () => h(RendererForm, {autoColumns: false, dataViewKey: 'SCENE@Users@default' as DataViewKey}, {
+        default: () => h(FieldHtmlEditor, {dataViewKey: 'SCENE@Users@default' as DataViewKey, dataField: 'name', 'onUpdate:modelValue': (value: string) => {
           received.push(value)
           view.setCurrentRowById(2)
         }}),
@@ -553,7 +553,7 @@ describe('RendererForm and RendererDetail toolbar integration', () => {
     await loadFieldQuery(view); view.setCurrentRowById(1)
     const wrapper = mountWithPageDataSet(RendererForm, {
       dataSet: ds,
-      props: {autoColumns: false, ...(binding === 'dataSource' ? {dataSource: view} : {dataViewKey: 'Users@default'})},
+      props: {autoColumns: false, ...(binding === 'dataSource' ? {dataSource: view} : {dataViewKey: 'Users@default' as DataViewKey})},
       slots: {default: () => h(FieldText, {field: 'name', label: '姓名'})},
       global: {stubs: {'el-form': ElFormStub, 'el-form-item': ElFormItemStub, 'el-input': ElInputStub}},
     })
@@ -606,7 +606,7 @@ describe('RendererForm and RendererDetail toolbar integration', () => {
     const wrapper = mountWithPageDataSet(RendererForm, {
       dataSet: ds,
       props: {
-        dataViewKey: 'Users@default',
+        dataViewKey: 'Users@default' as DataViewKey,
         toolbar: { type: 'r-toolbar', children: [{ type: 'form-toolbar-action' }] },
       },
       slots: {
@@ -651,7 +651,7 @@ describe('RendererForm and RendererDetail toolbar integration', () => {
     const wrapper = mountWithPageDataSet(RendererForm, {
       dataSet: ds,
       props: {
-        dataViewKey: 'Users@default',
+        dataViewKey: 'Users@default' as DataViewKey,
         toolbar: { type: 'r-toolbar', children: [{ type: 'form-toolbar-prop-action' }] },
       },
       global: {
@@ -707,7 +707,7 @@ describe('RendererForm and RendererDetail toolbar integration', () => {
     const wrapper = mountWithPageDataSet(RendererForm, {
       dataSet: ds,
       props: {
-        dataViewKey: 'Users@default',
+        dataViewKey: 'Users@default' as DataViewKey,
       },
       slots: {
         default: () => h(DirectFormFields),
@@ -750,7 +750,7 @@ describe('RendererForm and RendererDetail toolbar integration', () => {
     const wrapper = mountWithPageDataSet(RendererDetail, {
       dataSet: ds,
       props: {
-        dataViewKey: 'Users@default',
+        dataViewKey: 'Users@default' as DataViewKey,
         toolbar: { type: 'r-toolbar', children: [{ type: 'detail-toolbar-action' }] },
       },
       slots: {
@@ -794,7 +794,7 @@ describe('RendererForm and RendererDetail toolbar integration', () => {
     const wrapper = mountWithPageDataSet(RendererDetail, {
       dataSet: ds,
       props: {
-        dataViewKey: 'Users@default',
+        dataViewKey: 'Users@default' as DataViewKey,
         toolbar: { type: 'r-toolbar', children: [{ type: 'detail-toolbar-prop-action' }] },
       },
       global: {
@@ -831,7 +831,7 @@ describe('RendererForm and RendererDetail toolbar integration', () => {
     const wrapper = mountWithPageDataSet(RendererForm, {
       dataSet: ds,
       props: {
-        dataViewKey: 'Users@default',
+        dataViewKey: 'Users@default' as DataViewKey,
       },
       global: {
         stubs: {
@@ -909,7 +909,7 @@ describe('RendererForm and RendererDetail toolbar integration', () => {
     const wrapper = mountWithPageDataSet(RendererDetail, {
       dataSet: ds,
       props: {
-        dataViewKey: 'Users@default',
+        dataViewKey: 'Users@default' as DataViewKey,
       },
       global: {
         stubs: {
@@ -984,7 +984,7 @@ describe('RendererForm and RendererDetail toolbar integration', () => {
     const wrapper = mountWithPageDataSet(RendererForm, {
       dataSet: ds,
       props: {
-        dataViewKey: 'Users@default',
+        dataViewKey: 'Users@default' as DataViewKey,
         onAddRow: async (_row: Record<string, unknown>, control: { cancel: boolean }) => { control.cancel = true },
         onEditRow: async (_id: number, _patch: Record<string, unknown>, control: { cancel: boolean }) => { control.cancel = true },
         onRemoveRow: async (_id: number, control: { cancel: boolean }) => { control.cancel = true },
@@ -1037,7 +1037,7 @@ describe('RendererForm and RendererDetail toolbar integration', () => {
     const wrapper = mountWithPageDataSet(RendererForm, {
       dataSet: ds,
       props: {
-        dataViewKey: 'Users@default',
+        dataViewKey: 'Users@default' as DataViewKey,
       },
       slots: {
         default: () => h(FieldText, {
@@ -1089,7 +1089,7 @@ it('shares scripted form edits with detail only for the bound view and original 
   const Group = defineComponent({setup:()=>()=>h('main',[
     h(RendererForm,{dataViewKey:key,contextRowId:'K',autoColumns:false}),
     h(RendererDetail,{dataViewKey:key,autoColumns:false}),
-    h(RendererDetail,{dataViewKey:'ORDERS@Items@other',autoColumns:false}),
+    h(RendererDetail,{dataViewKey:'ORDERS@Items@other' as DataViewKey,autoColumns:false}),
   ])})
   const wrapper = mountWithPageDataSet(Group,{dataSet:ds,global:{plugins:[ElementPlus,Spark.createPlugin()]}})
   const form = getMountedComponentApi<{setFieldValue(field:string,value:string):void}>(wrapper,'r-form')
@@ -1125,7 +1125,7 @@ it('rejects a delayed native validation after switching away and back between id
     views:{default:records(),other:records()},
   }}})
   for (const id of ['default','other']) ds.getView('Items',id)!.setCurrentRowById('K')
-  const key = ref('ORDERS@Items@default')
+  const key = ref<DataViewKey>('ORDERS@Items@default')
   const Group = defineComponent({setup:()=>()=>h(RendererForm,{dataViewKey:key.value,autoColumns:false})})
   const wrapper = mountWithPageDataSet(Group,{dataSet:ds,global:{plugins:[ElementPlus,Spark.createPlugin()]}})
   let release = () => {}

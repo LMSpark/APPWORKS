@@ -60,13 +60,15 @@ AI用途：查询计划目录、逐层行编辑与字段/过滤设置；外层�
 </template>
 
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import {buildDataViewKey, DataViewFilter, DataViewOptionCatalog, type DataColumn, type DataViewFilterFunctionContext, type SparkNodeChildren} from '@spark-appworks/spark-data'
 import {asJsonValue, getValueAtJsonPath, isJsonObject, type JsonPath, type JsonSchemaObject} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {FieldJson, RendererButton, RendererDialog, RendererFilterExpression, RendererForm, RendererSection} from '@spark-appworks/spark-component'
 import type {DataSpaceViewEditorProps} from '../DataSpaceViewEditor.props'
-const props = defineProps<Pick<DataSpaceViewEditorProps, 'session' | 'rowKey' | 'revision' | 'disabled'> & {dataViewKey: string; modelName: string; functionContext?: DataViewFilterFunctionContext}>()
+const props = defineProps<Pick<DataSpaceViewEditorProps, 'session' | 'rowKey' | 'revision' | 'disabled'> & {dataViewKey: DataViewKey; modelName: string; functionContext?: DataViewFilterFunctionContext}>()
 const emit = defineEmits<{changed: []; pending: [value: boolean]}>()
 const initialSession = props.session, ds = initialSession.metadataDataSet, source = ds.getView('DataViewDefinition')!, bindings = ds.getView('DataTableBindingDefinition')!
 const models = new DataViewOptionCatalog(ds), parents = new DataViewOptionCatalog(ds)

@@ -5,7 +5,7 @@ import {defineComponent, h, ref, type Ref} from 'vue'
 import {withTestPageService} from '../../../support/helpers/page-service-host'
 import ElementPlus from 'element-plus'
 import {AI_DATA_ENTRY_HOST, PAGE_RUNTIME, Spark, SparkAiDataEntry, registerAllRenderers, RendererButton, RendererForm, RendererTable, useSparkComponent} from '@spark-appworks/spark-component'
-import {DataSet} from '@spark-appworks/spark-data'
+import {DataSet, type DataViewKey} from '@spark-appworks/spark-data'
 import {HttpClientBase, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
 import {PageRuntime, PageTool} from '@spark-appworks/spark-project-model'
 import {lowcodeHttp} from '@/platform-adapters/lowcode-http'
@@ -259,7 +259,7 @@ describe('Dictionary independent design and data pages', () => {
       const {sparkProvide} = useSparkComponent({type: 'dictionary-ai-entry-workflow-test'})
       sparkProvide(PAGE_RUNTIME, runtime)
       sparkProvide(AI_DATA_ENTRY_HOST, host)
-      return () => h(SparkAiDataEntry, {dataViewKey: 'SCENE-DICTIONARY@_Base_DictData@default', title: 'AI批量新增', disabled: false})
+      return () => h(SparkAiDataEntry, {dataViewKey: 'SCENE-DICTIONARY@_Base_DictData@default' as DataViewKey, title: 'AI批量新增', disabled: false})
     }})
     const wrapper = mount(Root, {attachTo: document.body, global: {
       plugins: [ElementPlus, Spark.createPlugin()], stubs: {SparkComponentRenderer: false},

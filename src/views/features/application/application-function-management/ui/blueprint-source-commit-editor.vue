@@ -34,7 +34,7 @@ AI用途：调整来源提交协议布局时修改本组件，不在此另建查
         <RendererTable :data-view-key="commitModelViewKey" :children="[...modelColumns]" :actions="commitModelActions"
           :show-data-view-meta="false" :show-pagination="false" />
       </template>
-      <FeatureRecordFields :data-view-key="commitDraftViewKey" :record-id="commitDraftId" :specs="commitDraftSpecs" :locked="commitLocked"
+      <FeatureRecordFields v-if="commitDraftViewKey" :data-view-key="commitDraftViewKey" :record-id="commitDraftId" :specs="commitDraftSpecs" :locked="commitLocked"
         :columns="2" />
       <p>事实类型须与正式回读的值一致，不自动转换。日期可保留为字符串；日期时间须包含 UTC 时区和毫秒。草稿保存不代表实际行值已通过验证。</p>
       <RendererButton label="新增提交事实字段" :disabled="commitLocked" @click="addFact" />

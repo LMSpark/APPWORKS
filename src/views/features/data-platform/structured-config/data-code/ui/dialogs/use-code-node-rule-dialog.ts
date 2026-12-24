@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 /**
  * @module app:views/features/data-platform/structured-config/data-code/ui/dialogs/use-code-node-rule-dialog
  * 职责：编排日期和父编码段规则的原行编辑与取消。
@@ -14,7 +15,7 @@ import {readCodeRuleBusinessTable} from '@/platform-adapters/resources/structure
 /** 编码规则弹窗打开时的命名视图、编码段原键及所属业务表键。 */
 type RuleTarget = Readonly<{
   /** 在本次页面调用内定位已声明视图的绑定地址。 */
-  dataViewKey: string;
+  dataViewKey: DataViewKey;
     /** 在当前规则或工作流图中定位目标节点。 */
     nodeId: string | number;
     /** 指向关联业务表记录的行键。 */
@@ -28,8 +29,8 @@ export function useCodeNodeRuleDialog(props: RuleTarget, kind: 'time' | 'parent'
   let active = true, generation = 0, view: DataView | undefined
   let checkpoint: ReturnType<DataView['createEditingCheckpoint']> | undefined
   const scope = parseDataViewKey(target.dataViewKey)?.scope
-  const fieldOptionsKey = scope ? buildDataViewKey('Base_TblField', 'default', scope) : ''
-  const parentOptionsKey = scope ? buildDataViewKey('Base_CodeDesign', 'parents', scope) : ''
+  const fieldOptionsKey = scope ? buildDataViewKey('Base_TblField', 'default', scope) : undefined
+  const parentOptionsKey = scope ? buildDataViewKey('Base_CodeDesign', 'parents', scope) : undefined
   const confirmDisabled = computed(() => loading.value || !ready.value || pendingInput.value || closing.value)
   function current(): DataRow {
     if (!active || props.dataViewKey !== target.dataViewKey || props.nodeId !== target.nodeId || props.busTableRowid !== target.busTableRowid

@@ -22,7 +22,7 @@
  * ```
  */
 
-import type { DataView, DataRow, DataSetContract, DataSetSaveChangesMode, DataSetSaveChangesViewSelector } from '@spark-appworks/spark-data'
+import type { DataView, DataRow, DataSetContract, DataSetSaveChangesMode, DataSetSaveChangesViewSelector, DataViewKey } from '@spark-appworks/spark-data'
 import type { PageServiceCapability, PageMessageType } from '../../core/capability-keys.js'
 import type { CancellableControl } from '../../components/containers/support/interactionControl.js'
 
@@ -203,7 +203,7 @@ action: 'navigate'
      */
     path: string
     /** 动态参数的正式视图。未声明时只接受容器明确提供的当前视图。 */
-    dataViewKey?: string}
+    dataViewKey?: DataViewKey | undefined}
 
 /** 发射自定义事件，触发容器（如 Drawer/Dialog）打开指定目标。 */
 export type OpenAction = ActionDescriptorBase & {
@@ -222,7 +222,7 @@ export type SetFieldAction = ActionDescriptorBase & {
     /** 选择字段赋值动作，按绑定定位目标字段。 */
 action: 'set-field'
     /** 可选 DataViewKey，省略时使用容器作用域 DataView 的 currentRow */
-    dataViewKey?: string
+    dataViewKey?: DataViewKey | undefined
     /** 目标字段名 */
     field: string
     /** 新值 */
@@ -253,7 +253,7 @@ export type AppendRowAction = ActionDescriptorBase & ActionUiDecorator & {
     /** 选择追加行的动作，向目标视图添加记录。 */
 action: 'append-row'
     /** 目标 DataViewKey；省略时使用容器作用域 DataView */
-    dataViewKey?: string
+    dataViewKey?: DataViewKey | undefined
     /** 新行初始字段值（会与 inheritFields 合并，idField 不足时自动生成） */
     appendPayload?: Record<string, unknown>
     /** 主键字段名，默认 `'id'` */
@@ -274,7 +274,7 @@ action: 'delete'
     /** 删除目标：`scope`=行内当前行，`current`=视图 currentRow，`selected`=批量删除 */
     target: ActionRowTarget
         /** DataView 定位键。 */
-dataViewKey?: string
+dataViewKey?: DataViewKey | undefined
         /** 删除动作使用的标识字段名，仍须核对目标行。 */
 idField?: string}
 
@@ -285,7 +285,7 @@ action: 'patch'
         /** 目标对象。 */
 target: ActionRowTarget
         /** DataView 定位键。 */
-dataViewKey?: string
+dataViewKey?: DataViewKey | undefined
         /** 局部更新时用于定位目标记录的标识字段名。 */
 idField?: string
     /** 静态 patch 对象（多字段批量赋值，与 field/value 互斥） */
@@ -304,7 +304,7 @@ action: 'move'
     /** 移动目标：`scope`=行内当前行，`current`=视图 currentRow */
     target: 'scope' | 'current'
         /** DataView 定位键。 */
-dataViewKey?: string
+dataViewKey?: DataViewKey | undefined
         /** 移动节点时读取目标标识的字段名。 */
 idField?: string
     /** 静态目标父节点 ID（null 表示移到根节点） */
@@ -323,7 +323,7 @@ action: 'message-row'
         /** 目标对象。 */
 target: 'scope' | 'current'
         /** DataView 定位键。 */
-dataViewKey?: string
+dataViewKey?: DataViewKey | undefined
     /** 自定义消息模板，支持 `{field}` 插值（优先于 messageFields） */
     message?: string
     /** 展示哪些字段（格式：`字段: 值 | 字段: 值`） */
@@ -336,21 +336,21 @@ export type RefreshAction = ActionDescriptorBase & ActionUiDecorator & {
     /** 选择刷新动作，重新读取目标视图。 */
 action: 'refresh'
         /** DataView 定位键。 */
-dataViewKey?: string}
+dataViewKey?: DataViewKey | undefined}
 
 /** 清空数据视图的所有行（本地操作，不发远程请求）。 */
 export type ClearRowsAction = ActionDescriptorBase & ActionUiDecorator & {
     /** 选择清空行集合的动作，作用于指定视图。 */
 action: 'clear-rows'
         /** DataView 定位键。 */
-dataViewKey?: string}
+dataViewKey?: DataViewKey | undefined}
 
 /** 提交当前表单（读取 formApi 数据，调用 editRowById 保存）。 */
 export type SubmitCurrentFormAction = ActionDescriptorBase & ActionUiDecorator & {
     /** 选择当前表单提交动作，使用本次表单上下文。 */
 action: 'submit-current-form'
         /** DataView 定位键。 */
-dataViewKey?: string
+dataViewKey?: DataViewKey | undefined
         /** 表单提交时用于读取记录标识的字段名。 */
 idField?: string
     /** 表单校验失败时的提示文案 */
@@ -378,7 +378,7 @@ export type DiscardChangesAction = ActionDescriptorBase & ActionUiDecorator & {
   /** 标明动作只撤销未提交的修改。 */
   action:'discard-changes'
   /** 限定动作所作用的视图地址。 */
-  dataViewKey?:string
+  dataViewKey?: DataViewKey | undefined
   /** 限定本次撤销覆盖的编辑对象。 */
   target?:'current'|'all'
 }
@@ -398,7 +398,7 @@ export type HostCommandAction = ActionDescriptorBase & ActionUiDecorator & {
   /** 命令执行前向用户展示的确认信息。 */
   prompt?:Readonly<{message:string;title?:string}>
   /** 定位接收命令结果的视图。 */
-  resultDataViewKey?:string
+  resultDataViewKey?: DataViewKey | undefined
   /** 在命令结果中提取目标数据的路径。 */
   resultPath?:string
   /** 展示命令结果时使用的提示标题。 */
@@ -439,7 +439,7 @@ export type ActionExecutionContext = {
   /** 获取当前页面的 DataSet 实例（用于 DataViewKey 解析）；页面未就绪时返回 null */
   getDataSet: (scenarioId: string) => DataSetContract | null
   /** 在当前调用内按绑定地址解析视图。 */
-  resolveView: (binding: string) => DataView | null
+  resolveView: (binding: DataViewKey) => DataView | null
   /**
    * 可选：获取容器作用域 DataView（调用方已确定 DataView 时提供）。
    *

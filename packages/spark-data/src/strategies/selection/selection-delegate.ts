@@ -21,11 +21,23 @@ type EmitCurrentRowChangedFn = {
 type EmitSelectedRowsChangedFn = {
   (originatorId?: string): void}
 
+/** 当前行或选择集的来源。auto 只作展示和级联指针，explicit 才可作为业务动作目标。 */
+type SelectionOrigin = 'none' | 'auto' | 'explicit'
+
 /** 按行键管理当前行和选中行，处理数据重载后的定位与同步，区分当前指针和业务选择。 */
 export class SelectionDelegate {
 
   /** @internal 抑制单选同步（applyAutoFirst 内部用） */
   private _suppressSelectionSync = false
+
+  /** @internal 自动首选写入期间，公开 setter 记为 auto 而非 explicit。 */
+  private _autoApplying = false
+
+  /** @internal 当前行指针来源。 */
+  private _currentOrigin: SelectionOrigin = 'none'
+
+  /** @internal 选择集来源。 */
+  private _selectedOrigin: SelectionOrigin = 'none'
 
   /** @internal version-cached pk→row Map: reused while host.rows reference is stable */
   private _cachedRows: DataRow[] | undefined
@@ -79,6 +91,21 @@ constructor(
     return m
   }
 
+  /** 当前写入是自动首选还是显式选择。 */
+  private originNow(): SelectionOrigin {
+    return this._autoApplying ? 'auto' : 'explicit'
+  }
+
+  /** 当前行是否由用户、脚本或显式定位写入。 */
+  get currentRowExplicit(): boolean {
+    return this._currentOrigin === 'explicit' && this.host.currentRow !== null
+  }
+
+  /** 选择集是否由用户、脚本或显式勾选写入。 */
+  get selectionExplicit(): boolean {
+    return this._selectedOrigin === 'explicit' && this.host.selectedRows.length > 0
+  }
+
   // ─────────────────────────────────────────────
   // 自动首选（数据加载后应用）
   // ─────────────────────────────────────────────
@@ -102,32 +129,41 @@ constructor(
     host._keylessCurrentRow = null
     host._selectedRowIds = []
     host._keylessSelectedRows = []
+    this._currentOrigin = 'none'
+    this._selectedOrigin = 'none'
 
     const firstRow = host.rows[0] ?? null
     const firstPk = firstRow !== null ? (host.getPkKey(firstRow) ?? null) : null
 
-    // ── autoCurrentFirst ──
-    if (host.autoCurrentFirst !== false && firstRow !== null && host.primaryKey === '') {
-      this._suppressSelectionSync = true
-      this.setCurrentRow(firstRow)
-      this._suppressSelectionSync = false
-    } else if (host.autoCurrentFirst !== false && firstPk !== null) {
-      // 抑制单选同步，让 autoSelectFirst 独立控制
-      this._suppressSelectionSync = true
-      this._setCurrentId(firstPk)
-      this._suppressSelectionSync = false
-    } else if (prevHadCurrent) {
-      this.emitCurrentRowChanged()
-    }
+    this._autoApplying = true
+    try {
+      // ── autoCurrentFirst ──
+      if (host.autoCurrentFirst !== false && firstRow !== null && host.primaryKey === '') {
+        this._suppressSelectionSync = true
+        this.setCurrentRow(firstRow)
+        this._suppressSelectionSync = false
+      } else if (host.autoCurrentFirst !== false && firstPk !== null) {
+        // 抑制单选同步，让 autoSelectFirst 独立控制
+        this._suppressSelectionSync = true
+        this._setCurrentId(firstPk)
+        this._suppressSelectionSync = false
+      } else if (prevHadCurrent) {
+        this.emitCurrentRowChanged()
+      }
 
-    // ── autoSelectFirst ──
-    if (host.autoSelectFirst !== false && firstRow !== null && host.primaryKey === '') {
-      this.setSelectedRows([firstRow])
-    } else if (host.autoSelectFirst !== false && firstPk !== null) {
-      this._setSelectedIds([firstPk])
-    } else if (prevHadSelected) {
-      this.emitSelectedRowsChanged()
+      // ── autoSelectFirst ──
+      if (host.autoSelectFirst !== false && firstRow !== null && host.primaryKey === '') {
+        this.setSelectedRows([firstRow])
+      } else if (host.autoSelectFirst !== false && firstPk !== null) {
+        this._setSelectedIds([firstPk])
+      } else if (prevHadSelected) {
+        this.emitSelectedRowsChanged()
+      }
+    } finally {
+      this._autoApplying = false
     }
+    this._currentOrigin = host.currentRow ? 'auto' : 'none'
+    this._selectedOrigin = host.selectedRows.length > 0 ? 'auto' : 'none'
   }
 
   // ─────────────────────────────────────────────
@@ -141,13 +177,15 @@ constructor(
   private _setCurrentId(id: string | number | null, originatorId?: string): void {
     const host = this.host
 
-    // 幂等守卫
+    // 幂等守卫：指针未变时仍更新来源，用户点击自动首行后应变为显式选择。
     if (id === host._currentRowId) {
+      this._currentOrigin = id === null ? 'none' : this.originNow()
       if (!this._suppressSelectionSync && !host.isMultiSelect) this._setSelectedIds(id !== null ? [id] : [], originatorId)
       return
     }
 
     host._currentRowId = id
+    this._currentOrigin = id === null ? 'none' : this.originNow()
     this.emitCurrentRowChanged(originatorId)
 
     if (!this._suppressSelectionSync && !host.isMultiSelect) {
@@ -167,14 +205,21 @@ constructor(
       this.emitSelectedRowsChanged(originatorId)
     }
 
-    // 幂等守卫：长度 + 集合比较（忽略顺序）
+    // 幂等守卫：集合未变时仍更新来源，用户勾选自动首行后应变为显式选择。
     if (oldIds.length === ids.length) {
-      if (ids.length === 0) return
+      if (ids.length === 0) {
+        this._selectedOrigin = 'none'
+        return
+      }
       const oldSet = new Set(oldIds)
-      if (ids.every(id => oldSet.has(id))) return
+      if (ids.every(id => oldSet.has(id))) {
+        this._selectedOrigin = this.originNow()
+        return
+      }
     }
 
     host._selectedRowIds = ids
+    this._selectedOrigin = ids.length === 0 ? 'none' : this.originNow()
     this.emitSelectedRowsChanged(originatorId)
   }
 
@@ -208,6 +253,7 @@ constructor(
         host._keylessCurrentRow = row
         this.emitCurrentRowChanged(originatorId)
       }
+      this._currentOrigin = row === null ? 'none' : this.originNow()
       if (!this._suppressSelectionSync && !host.isMultiSelect) this.setSelectedRows(row ? [row] : [], originatorId)
       return
     }
@@ -241,8 +287,12 @@ constructor(
       if (rows.some(row => !host.rows.includes(row))) return
       const next = [...new Set(rows)]
       const old = host._keylessSelectedRows
-      if (old.length === next.length && next.every(row => old.includes(row))) return
+      if (old.length === next.length && next.every(row => old.includes(row))) {
+        this._selectedOrigin = next.length === 0 ? 'none' : this.originNow()
+        return
+      }
       host._keylessSelectedRows = next
+      this._selectedOrigin = next.length === 0 ? 'none' : this.originNow()
       this.emitSelectedRowsChanged(originatorId)
       return
     }
@@ -395,6 +445,7 @@ constructor(
     if (toAddIds.length === 0) return 0
 
     host._selectedRowIds = [...host._selectedRowIds, ...toAddIds]
+    this._selectedOrigin = this.originNow()
     this.emitSelectedRowsChanged()
     return toAddIds.length
   }
@@ -431,6 +482,7 @@ constructor(
     const removedCount = host._selectedRowIds.length - newIds.length
     if (removedCount > 0) {
       host._selectedRowIds = newIds
+      this._selectedOrigin = newIds.length === 0 ? 'none' : this.originNow()
       this.emitSelectedRowsChanged()
     }
     return removedCount
@@ -481,6 +533,7 @@ constructor(
     if (toAddIds.length === 0) return 0
 
     host._selectedRowIds = [...host._selectedRowIds, ...toAddIds]
+    this._selectedOrigin = this.originNow()
     this.emitSelectedRowsChanged()
     return toAddIds.length
   }
@@ -505,6 +558,7 @@ constructor(
     const removedCount = host._selectedRowIds.length - newIds.length
     if (removedCount > 0) {
       host._selectedRowIds = newIds
+      this._selectedOrigin = newIds.length === 0 ? 'none' : this.originNow()
       this.emitSelectedRowsChanged()
     }
     return removedCount
@@ -525,11 +579,13 @@ constructor(
     let keylessPruned = false
     if (host._keylessSelectedRows.some(row => host.primaryKey !== '' || !host.rows.includes(row))) {
       host._keylessSelectedRows = host.primaryKey === '' ? host.selectedRows : []
+      this._selectedOrigin = host._keylessSelectedRows.length === 0 ? 'none' : this._selectedOrigin
       this.emitSelectedRowsChanged()
       keylessPruned = true
     }
     if (host._keylessCurrentRow !== null && (host.primaryKey !== '' || !host.rows.includes(host._keylessCurrentRow))) {
       host._keylessCurrentRow = null
+      this._currentOrigin = 'none'
       this.emitCurrentRowChanged()
       return true
     }
@@ -537,9 +593,11 @@ constructor(
     const { currentRowPruned, selectedRowsPruned } = pruneInvalidSelections(host, rowPkSet)
 
     if (currentRowPruned) {
+      this._currentOrigin = host.currentRow ? this._currentOrigin : 'none'
       this.emitCurrentRowChanged()
     }
     if (selectedRowsPruned) {
+      this._selectedOrigin = host.selectedRows.length === 0 ? 'none' : this._selectedOrigin
       this.emitSelectedRowsChanged()
     }
 

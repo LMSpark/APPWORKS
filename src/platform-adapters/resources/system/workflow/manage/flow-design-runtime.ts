@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-design-runtime
  * 职责：在已装配流程设计场景的 PageRuntime 内，按目标模型 rowid 刷新模型/节点/连线视图。
@@ -28,15 +29,15 @@ export const FLOW_RELATION_EDGE_MARKERS = {
 /** 设计页装配后的文档、节点、连线和表单视图键，以及模型标题和图布局。 */
 export type FlowDesignPreparedViews = Readonly<{
   /** 定位流程设计文档的视图地址。 */
-  documentViewKey: string
+  documentViewKey: DataViewKey
   /** 当前流程模型的显示名称。 */
   modelTitle: string
   /** 定位当前流程节点视图的地址。 */
-  nodeViewKey: string
+  nodeViewKey: DataViewKey
   /** 定位流程连线视图的地址。 */
-  edgeViewKey: string
+  edgeViewKey: DataViewKey
   /** 定位关联办理表单的视图地址。 */
-  workFormViewKey: string
+  workFormViewKey: DataViewKey
   /** 流程图所采用的节点位置和连线路径。 */
   graphLayout: FlowDesignGraphLayout
 }>

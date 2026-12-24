@@ -8,7 +8,7 @@
  * 本类持有共享状态（代次、选中节点、树已加载标记、未确认账本），协作者只经具名宿主读取，并各自独占本簇私有状态。
  * AI用途：组织蓝图编辑时从本入口取得树和选中行，保存与取消共用原项目视图。
  */
-import {buildDataViewKey, DataViewFilter, RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {buildDataViewKey, DataViewFilter, RequestState, type DataRow, type DataSet, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
 import type {ProjectBlueprintRecord} from '@spark-appworks/spark-project-model'
 import type {PageRuntime, ProjectBlueprintTreeData, ProjectBlueprintTreeNodeData, ProjectWorkspace} from '@spark-appworks/spark-project-model'
@@ -193,7 +193,7 @@ export class BlueprintWorkspaceDataView {
   /** 定位本次业务所属的应用，不能替代认证租户。 */
   public get projectId(): string {return this.#projectId}
   /** Standard component binding for this owner's formal model view. */
-  public get standardComponentBinding(): Readonly<{dataViewKey?: string}> {
+  public get standardComponentBinding(): Readonly<{dataViewKey?: DataViewKey}> {
     const scenarioId=this.view.dataSet?.scenarioId
     const modelName=this.view.dataTable?.modelBinding?.modelName
     if(scenarioId&&modelName)return {dataViewKey:buildDataViewKey(modelName,this.view.viewId,scenarioId)}

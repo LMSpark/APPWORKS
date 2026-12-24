@@ -5,7 +5,7 @@
  * AI用途：需要判断 renderer filter 的状态结构、事件参数或 zero-code API 形状时，用本模块作为类型入口。
  */
 import type { SparkNodeProps } from '../../shared-types'
-import type { SparkNode, DataViewFilterFunctionContext, DataViewFilterJsonValue } from '@spark-appworks/spark-data'
+import type { SparkNode, DataViewFilterFunctionContext, DataViewFilterJsonValue, DataViewKey } from '@spark-appworks/spark-data'
 
 /** 标准筛选器实例动作；复用当前绑定视图和已输入筛选项，不另建查询状态。 */
 export type RendererFilterApi = {
@@ -42,7 +42,7 @@ export type RFilterProps = SparkNodeProps & {
      * @remarks RendererFilter 通过该 key 解析 DataView，并写入 filterExpression。
      * 未提供时退回到向上注入的 DATA_SOURCE 能力（如 r-table 内嵌时）。
      */
-    dataViewKey?: string
+    dataViewKey?: DataViewKey | undefined
     /** 输入改变后是否立即查询。缺省沿用DataView.queryConfig.autoQuery，视图缺省true；false等待查询按钮。显式值只在当前绑定期间覆盖该视图的查询级联与过滤查询时机；完整表达式同样遵守，search始终显式执行一次。 */
     autoQuery?: boolean | undefined
     /** 常用筛选重置时立即查询；默认只清空输入，由autoQuery决定是否查询。 */

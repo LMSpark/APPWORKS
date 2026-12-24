@@ -8,11 +8,13 @@ AI用途：核对验证码单次发送范围、倒计时起点与失败恢复。
   <RendererButton :data-view-key="dataViewKey" :label="label" :disabled="disabled || sending || remaining > 0" @click="send" />
 </template>
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed, onBeforeUnmount, ref, watch} from 'vue'
 import {PAGE_RUNTIME, RendererButton, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 
 /** request 为本次发送的企业、验证方式、验证账号与场景；dataViewKey 为发送验证码命令视图。 */
-const props = defineProps<{dataViewKey: string; request: Readonly<{enterpriseName: string; channel: string; account: string; scene: string}>; disabled?: boolean}>()
+const props = defineProps<{dataViewKey: DataViewKey; request: Readonly<{enterpriseName: string; channel: string; account: string; scene: string}>; disabled?: boolean}>()
 const {sparkConsume} = useSparkComponent({type: 'verification-code-button'})
 const pageService = consumeRequiredPageService(sparkConsume, 'verification-code-button')
 

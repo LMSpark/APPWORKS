@@ -1,7 +1,7 @@
 import {afterEach, expect, it, vi} from 'vitest'
 import {config, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import ElementPlus,{ElSelect} from 'element-plus'
-import {DataSet} from '@spark-appworks/spark-data'
+import {DataSet, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {Spark, registerAllRenderers} from '@spark-appworks/spark-component'
 import ContentDraftWorkspace from '@/views/features/application/smart-bid/authoring/ui/content-draft-workspace.vue'
@@ -31,7 +31,7 @@ async function fixture(author = 'U', loaded = true, empty = false) {
  const assertCurrent = vi.fn()
  const stubs={...originalStubs};for(const key of ['SparkComponentRenderer','spark-component-renderer','el-table','el-table-column'])delete stubs[key]
  config.global.stubs=stubs
- wrapper=mount(ContentDraftWorkspace,{attachTo:document.body,props:{runtime,dataViewKey:'S@WorkingDraft@personalDraft',draftId:'D',projectId:'P',actorUserId:'U',assertCurrent},
+ wrapper=mount(ContentDraftWorkspace,{attachTo:document.body,props:{runtime,dataViewKey:'S@WorkingDraft@personalDraft' as DataViewKey,draftId:'D',projectId:'P',actorUserId:'U',assertCurrent},
   global:{plugins:[ElementPlus,Spark.createPlugin()]}});await flushPromises()
  return {ds,view,draft,save,assertCurrent,wrapper}
 }
@@ -83,7 +83,7 @@ it('rejects the existing text callback after host invalidation before any view e
 })
 it('rejects a local binding without borrowing the only loaded space',async()=>{
  const f=await fixture()
- await f.wrapper.setProps({dataViewKey:'WorkingDraft@personalDraft'});await flushPromises()
+ await f.wrapper.setProps({dataViewKey:'WorkingDraft@personalDraft' as DataViewKey});await flushPromises()
  expect(f.wrapper.text()).toContain('必须绑定完整WorkingDraft视图')
  expect(f.wrapper.findAll('.el-table__body-wrapper tbody tr')).toHaveLength(0)
  expect(f.view.hasEditingChanges()).toBe(false)

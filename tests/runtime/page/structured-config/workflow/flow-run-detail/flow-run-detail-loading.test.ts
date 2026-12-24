@@ -19,7 +19,7 @@ it.each([
   let finish!: () => void
   const pending = new Promise<FlowRunDetailPreparedPage>((resolve, reject) => {
     finish = mode === 'reject' ? () => reject(Error('old graph failure')) : () => resolve({
-      nodeViewKey: '', edgeViewKey: '', stepViewKey: '', waitingViewKey: '',
+      nodeViewKey: 'FLOW@Nodes@default', edgeViewKey: 'FLOW@Edges@default', stepViewKey: 'FLOW@Steps@default', waitingViewKey: 'FLOW@Waiting@default',
       graphLayout: {nodePositions: {}, edgePaths: {}}, nodeBadges: {}, designNotice: '', showsWaitingStep: () => false, nodeBadgeField: 'runGraphBadge', assertHistory: () => {}, observeHistory: () => () => {},
     })
   })

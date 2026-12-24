@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 /**
  * @module app:views/features/application/smart-bid/authoring/model/content-snapshot-nodes
  * 职责：在原完整成员视图中装配固定清单节点，核精确集合、结构和逐项摘要。
@@ -20,7 +21,7 @@ const memberViews:Record<ContentSnapshotRole,string>={basis:'basisSnapshotMember
 /** 整批原成员绑定；空节点清单不绑定旧视图，也不发空IN查询。 */
 export type ContentSnapshotNodesBinding=Readonly<{
  /** 在本次页面调用内定位已声明视图的绑定地址。 */
- dataViewKey:string|null;
+ dataViewKey:DataViewKey|null;
    /** 标记目标节点是否属于指定版本。 */
    nodeMembershipVerified:true;
    /** 要求按业务章节范围核对内容归属。 */

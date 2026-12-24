@@ -1,5 +1,5 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
-import {DataSet, diagnoseDataViewMember, resolveDataViewMember, getDataViewFilterFunctionDefinitions, type DataViewFieldProjection} from '@spark-appworks/spark-data'
+import {DataSet, diagnoseDataViewMember, resolveDataViewMember, getDataViewFilterFunctionDefinitions, type DataViewFieldProjection, type DataViewKey} from '@spark-appworks/spark-data'
 import {DataSpaceQueryAggregation} from '@spark-appworks/spark-data'
 import {HttpClientBase, isRecord, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
 import {DataSpaceDesignApi} from '../../../../../src/platform-adapters/api/platform/data-space/design/data-space-design-api'
@@ -63,7 +63,7 @@ describe('DataView server query aggregation', () => {
     list.configure({aggregates: original, pageSize: 1})
     expect(list.aggregateError?.message).toContain('DATA_VIEW_REMOTE_AGGREGATE')
     expect(() => list.aggregateResult).toThrow('DATA_VIEW_REMOTE_AGGREGATE')
-    const binding = {dataViewKey: 'SCENE@Orders@default', dataMember: 'aggregateResult' as const, dataField: 'totalRevenue'}
+    const binding = {dataViewKey: 'SCENE@Orders@default' as DataViewKey, dataMember: 'aggregateResult' as const, dataField: 'totalRevenue'}
     expect(() => resolveDataViewMember(binding, list.dataSet)).toThrow('DATA_VIEW_REMOTE_AGGREGATE')
     expect(diagnoseDataViewMember(binding, list.dataSet)).toMatchObject({ok: false, status: 'value-unavailable'})
     expect((await list.loadFromServer()).success).toBe(true)

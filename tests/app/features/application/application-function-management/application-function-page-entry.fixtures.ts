@@ -5,7 +5,7 @@ import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
 import {flushPromises, mount} from '@vue/test-utils'
 import {afterEach, beforeEach, vi} from 'vitest'
 import ElementPlus from 'element-plus'
-import {DataSet, DataViewFilter, isDataRow, type DataRow, type DataView, type DataViewFilterTree, type DataViewNewRowIdentity} from '@spark-appworks/spark-data'
+import {DataSet, DataViewFilter, isDataRow, type DataRow, type DataView, type DataViewFilterTree, type DataViewKey, type DataViewNewRowIdentity} from '@spark-appworks/spark-data'
 import type {DevState} from '@/views/features/application/application-function-management/ui/blueprint-state/useDevState'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {LOWCODE_APPLICATION_CATALOG_FORM_KEY} from '@/platform-adapters/api'
@@ -31,6 +31,12 @@ const VERSION_FIELDS = ['rowid', 'prowid', 'VersionName', 'desc']
 const datasets: DataSet[] = []
 let createdRows = 0
 export const disposals: Array<() => void> = []
+
+/** 测试只消费已经收窄的正式视图键，缺失即失败。 */
+export function requireDataViewKey(key: DataViewKey | undefined): DataViewKey {
+  if (key === undefined) throw new Error('测试缺少正式视图绑定')
+  return key
+}
 
 export function installFunctionPageLifecycle() {
   afterEach(() => {

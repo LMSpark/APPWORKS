@@ -5,7 +5,7 @@
  *   保存只经 DataSet.saveChanges，结果未知时再次保存只核验原捕获。
  * AI用途：新增维度来源编辑器时复用本模块，不在各编辑器复制候选表、配对写值或回执比较。
  */
-import {buildDataViewKey, type DataRow, type DataSet, type DataSetSaveChangesOptions, type DataSetSaveJournal, type DataView} from '@spark-appworks/spark-data'
+import {buildDataViewKey, type DataRow, type DataSet, type DataSetSaveChangesOptions, type DataSetSaveJournal, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import { DATA_SPACE_DESIGN_FORM_KEY, LOWCODE_APPLICATION_CATALOG_FORM_KEY, type DataSpaceDesignApi } from '@/platform-adapters/api'
 
 /** DataView 行主键身份（GUID 文本或数值）。 */
@@ -144,7 +144,7 @@ export function catalogView(dataSet: DataSet, tableName: string, viewId: string)
   return view
 }
 /** 视图在所属 PageRuntime 中的完整绑定键。 */
-export function viewKey(view: DataView): string {
+export function viewKey(view: DataView): DataViewKey {
   const scenarioId = view.dataSet?.scenarioId
   if (!scenarioId) throw new Error(`视图 ${view.tableName}.${view.viewId} 未装配到数据空间`)
   return buildDataViewKey(view.tableName, view.viewId, scenarioId)

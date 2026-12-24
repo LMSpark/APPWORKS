@@ -14,6 +14,8 @@ AI用途：运行人员从正式日志查原批，不能以同名文件或最新
 </template>
 
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {onBeforeUnmount,onMounted,ref} from 'vue'
 import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
 import {buildDataViewKey,type DataRow,type SparkNode} from '@spark-appworks/spark-data'
@@ -35,7 +37,7 @@ const filters: SparkNode[] = [
   {type:'r-text',props:{field:'batch_id',label:'批次 ID',filterTrim:true}},
   {type:'r-text',props:{field:'uploadFileName',label:'原文件名',filterTrim:true}},
 ]
-const viewKey = ref(''), issue = ref(''), pending = ref(false)
+const viewKey = ref<DataViewKey | undefined>(), issue = ref(''), pending = ref(false)
 let active = true
 let history: ReturnType<typeof captureExcelImportHistory> | undefined
 

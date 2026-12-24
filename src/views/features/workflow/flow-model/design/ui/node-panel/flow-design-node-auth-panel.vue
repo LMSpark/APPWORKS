@@ -17,6 +17,8 @@ AI用途：核对选中节点与授权配置行的关联。
 </template>
 
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed, ref} from 'vue'
 import {buildDataViewKey, type SparkNode} from '@spark-appworks/spark-data'
 import {
@@ -40,7 +42,7 @@ import {
   type FeatureTableAction,
 } from '@/views/features/shared/table/feature-table-actions'
 
-const props = defineProps<{viewKey: string; selectedNodeId: string; flowModelId: string}>()
+const props = defineProps<{viewKey: DataViewKey; selectedNodeId: string; flowModelId: string}>()
 const {sparkConsume} = useSparkComponent({type: 'flow-design-node-auth-panel'})
 const pageService = consumeRequiredPageService(sparkConsume, 'flow-design-node-auth-panel')
 const busy = ref(false)

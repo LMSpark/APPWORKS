@@ -20,10 +20,12 @@ AI用途：将日期规则绑定到当前编码段，通过共用命令核对目
   </RendererDialog>
 </template>
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {FieldJson, RendererDialog, RendererForm, RendererButton} from '@spark-appworks/spark-component'
 import type {JsonSchemaObject} from '@spark-appworks/spark-json-document'
 import {useCodeNodeRuleDialog} from './dialogs/use-code-node-rule-dialog'
-const props = defineProps<{dataViewKey: string; nodeId: string | number; busTableRowid: string}>()
+const props = defineProps<{dataViewKey: DataViewKey; nodeId: string | number; busTableRowid: string}>()
 const emit = defineEmits<{close: []}>()
 const state = useCodeNodeRuleDialog(props, 'time', () => emit('close'))
 const schema: JsonSchemaObject = {type: 'object', required: ['DateFormat'], properties: {

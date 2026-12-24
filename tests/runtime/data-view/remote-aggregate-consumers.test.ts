@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest'
 import {flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {defineComponent, h} from 'vue'
 import ElementPlus, {ElTable, ElTableColumn} from 'element-plus'
-import {DataSet} from '@spark-appworks/spark-data'
+import {DataSet, type DataViewKey} from '@spark-appworks/spark-data'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
@@ -68,7 +68,7 @@ describe('formal remote aggregate diagnostics in standard consumers', () => {
       const {sparkProvide} = useSparkComponent({type: 'orders-test'})
       sparkProvide(PAGE_RUNTIME, runtime)
       sparkProvide(PAGE_HOST_COMMAND, invoke)
-      return () => h(RendererTable, {dataViewKey: 'SCENE@Orders@default', showDataViewMeta: true,
+      return () => h(RendererTable, {dataViewKey: 'SCENE@Orders@default' as DataViewKey, showDataViewMeta: true,
         autoColumns: false, children: [{type: 'r-text', props: {field: 'rowid'}}],
         actions: {children: [{type: 'r-button', props: {label: '查看订单',
           action: 'host-command', command: 'order.open', input: {key: {$rowKey: true}}}}]}})
@@ -143,7 +143,7 @@ describe('formal remote aggregate diagnostics in standard consumers', () => {
     try {
       const Host = defineComponent({setup() {
         useSparkComponent({type: 'diagnostic-test'}).sparkProvide(PAGE_RUNTIME, runtime)
-        return () => h(DisplayText, {dataViewKey: 'SCENE@Orders@default', dataMember: 'currentRow',
+        return () => h(DisplayText, {dataViewKey: 'SCENE@Orders@default' as DataViewKey, dataMember: 'currentRow',
           dataField: 'childTotal', prefix: 'amount:', suffix: 'USD'})
       }})
       const wrapper = mount(Host, {global: {plugins: [ElementPlus, Spark.createPlugin()]}})
@@ -158,7 +158,7 @@ describe('formal remote aggregate diagnostics in standard consumers', () => {
     'shows the child formula diagnostic without showing zero in %s', async consumer => {
       const {view, runtime} = await setup(true)
       registerAllRenderers()
-      const dataViewKey = 'SCENE@Orders@default'
+      const dataViewKey: DataViewKey = 'SCENE@Orders@default'
       const Host = defineComponent({setup() {
         useSparkComponent({type: 'child-aggregate-test'}).sparkProvide(PAGE_RUNTIME, runtime)
         return () => {
@@ -194,7 +194,7 @@ describe('formal remote aggregate diagnostics in standard consumers', () => {
     const {runtime} = await setup()
     const Host = defineComponent({setup() {
       useSparkComponent({type: 'aggregate-static-test'}).sparkProvide(PAGE_RUNTIME, runtime)
-      return () => h(FieldNumber, {dataViewKey: 'SCENE@Orders@default', dataMember: 'aggregateResult',
+      return () => h(FieldNumber, {dataViewKey: 'SCENE@Orders@default' as DataViewKey, dataMember: 'aggregateResult',
         dataField: 'totalRevenue', value: 23})
     }})
     const wrapper = mount(Host, {global: {plugins: [ElementPlus, Spark.createPlugin()]}})
@@ -206,7 +206,7 @@ describe('formal remote aggregate diagnostics in standard consumers', () => {
   it.each(['table', 'detail', 'selection-detail', 'display', 'field-text', 'field-number', 'layout'] as const)(
     'shows an explicit diagnostic and retains the ordinary list in %s', async consumer => {
       const {view, runtime} = await setup()
-      const dataViewKey = 'SCENE@Orders@default'
+      const dataViewKey: DataViewKey = 'SCENE@Orders@default'
       registerAllRenderers()
       const Host = defineComponent({setup() {
         useSparkComponent({type: 'aggregate-test'}).sparkProvide(PAGE_RUNTIME, runtime)

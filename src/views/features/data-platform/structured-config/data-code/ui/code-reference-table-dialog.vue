@@ -47,13 +47,15 @@ AI用途：分类编辑器内的引用表选择，完整绑定及目标身份由
   </RendererDialog>
 </template>
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed, onBeforeUnmount, onMounted, ref, shallowRef} from 'vue'
 import {buildDataViewKey, RequestState, type DataRow, type DataSet, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, FieldSelect, FieldText, RendererButton, RendererDialog, RendererForm, RendererTable, useSparkComponent} from '@spark-appworks/spark-component'
 import {LowcodeDataCode} from '@/platform-adapters/resources/structured-config/data-code/resource'
 import {applyCodeBusinessTable, applyCodeClassReference, projectCodeReferenceSelection, projectCodeStoredSelection,
   readCodeStoredReference, restoreCodeStoredReference, type CodeStoredReference} from '@/platform-adapters/resources/structured-config/data-code/reference-ops'
-const props = defineProps<{dataViewKey: string; recordId: string | number; targetKind: 'class' | 'business'; validateTarget: () => void}>()
+const props = defineProps<{dataViewKey: DataViewKey; recordId: string | number; targetKind: 'class' | 'business'; validateTarget: () => void}>()
 const emit = defineEmits<{close: []; applied: []}>()
 const {sparkConsume} = useSparkComponent({type: 'code-reference-table-dialog'}), runtime = sparkConsume(PAGE_RUNTIME)
 const target = {...props}, targetView = runtime?.resolveView(target.dataViewKey), targetRow = targetView?.currentRow
@@ -75,7 +77,7 @@ function current(): DataView {
     || runtime.resolveView(target.dataViewKey) !== targetView || targetView.currentRow !== targetRow || targetView.getPkKey(targetRow) !== target.recordId) throw new Error('编码来源目标已改变')
   return targetView
 }
-function choose(binding: string, row: DataRow): void {
+function choose(binding: DataViewKey, row: DataRow): void {
   try {current(); const view = runtime?.resolveView(binding); view?.setCurrentRow(row); view?.setSelectedRows([row])}
   catch (cause) {error.value = cause instanceof Error ? cause.message : String(cause)}
 }

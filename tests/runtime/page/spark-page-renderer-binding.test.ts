@@ -6,7 +6,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ElementPlus from 'element-plus'
 import { DATA_ROW, DATA_SOURCE, PAGE_HOST_COMMAND, PAGE_RUNTIME, PAGE_RUNTIME_SERVICES, RendererPageHeader, Spark, SparkComponentRenderer, SparkPageRenderer, registerAllRenderers, useSparkComponent, useSparkConsume, type PageRuntimeServicesCapability } from '@spark-appworks/spark-component'
-import { DataSet, RequestState, SparkData, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView, type SparkNode } from '@spark-appworks/spark-data'
+import {DataSet, RequestState, SparkData, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView, type SparkNode, type DataViewKey} from '@spark-appworks/spark-data'
 import { isRecord, type HttpClientBase } from '@spark-appworks/spark-utils'
 import {
   compileRule,
@@ -152,7 +152,7 @@ describe('standard page header DataView context', () => {
         const {sparkProvide} = useSparkComponent({type: 'page-header-data-context-test'})
         sparkProvide(PAGE_RUNTIME, pageRuntime)
         return () => h(RendererPageHeader, {
-          dataViewKey: 'test-scene@Users@default', title: '应用管理',
+          dataViewKey: 'test-scene@Users@default' as DataViewKey, title: '应用管理',
           children: [{type: 'page-header-data-context-probe'}],
         })
       }})
@@ -184,7 +184,7 @@ describe('SparkPageRenderer root props aggregation', () => {
         {
           type: 'r-table',
           props: {
-            dataViewKey: 'Users@default',
+            dataViewKey: 'Users@default' as DataViewKey,
             label,
           },
         },

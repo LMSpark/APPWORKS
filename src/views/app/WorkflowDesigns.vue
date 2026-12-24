@@ -161,7 +161,7 @@ AI用途：排查工作流设计页的画布、属性表单、保存或发布时
 <script setup lang="ts">
 import {computed, onBeforeUnmount, onMounted, ref, shallowRef} from 'vue'
 import {onBeforeRouteLeave} from 'vue-router'
-import {buildDataViewKey, ensureDataSetStaticInputTable, RequestState, type DataRow, type DataSet, type DataView, type SparkNode} from '@spark-appworks/spark-data'
+import {buildDataViewKey, ensureDataSetStaticInputTable, readDataViewKey, RequestState, type DataRow, type DataSet, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {useSystemPageDirtySource} from '@spark-appworks/spark-app'
 import * as SparkComponent from '@spark-appworks/spark-component'
 import {AgentWorkflowDocumentNotFoundError, createAgentWorkflowFileDataViewOwner,
@@ -268,22 +268,19 @@ const busy = computed(() => {revision.value; return acting.value || saving.value
   || deletionView.value?.mutating === true
   || publicationView.value?.mutating === true || designViews.value.some(view => view.mutating)})
 const definitionPending = computed(() => {revision.value; const view = owner.value?.definitionView; return view ? pendingIn(view) : false})
-const directoryKey = computed(() => owner.value ? viewKey(owner.value.directoryView) : '')
-const definitionKey = computed(() => owner.value ? buildDataViewKey(AGENT_WORKFLOW_FILE_TABLE, 'definition', owner.value.dataSet.scenarioId) : '')
+const directoryKey = computed(() => owner.value ? viewKey(owner.value.directoryView) : undefined)
+const definitionKey = computed(() => owner.value ? buildDataViewKey(AGENT_WORKFLOW_FILE_TABLE, 'definition', owner.value.dataSet.scenarioId) : undefined)
 const nodeCreateView = computed(() => {
   revision.value
   return owner.value?.dataSet.getView(NODE_CREATE_TABLE, 'default')
 })
-const nodeCreateKey = computed(() => nodeCreateView.value ? viewKey(nodeCreateView.value) : '')
+const nodeCreateKey = computed(() => nodeCreateView.value ? viewKey(nodeCreateView.value) : undefined)
 const nodeCreateRow = computed(() => {
   revision.value
   const view = nodeCreateView.value, row = view?.rows.find(item => view.getPkKey(item) === NODE_CREATE_ROW)
   return row ? view?.getEditingRow(NODE_CREATE_ROW) ?? row : undefined
 })
-const nodeCreateTargetKey = computed(() => {
-  const key = nodeCreateRow.value?.['nodeViewKey']
-  return typeof key === 'string' ? key : ''
-})
+const nodeCreateTargetKey = computed(() => readDataViewKey(nodeCreateRow.value?.['nodeViewKey']))
 const nodeCreatePending = computed(() => {
   revision.value
   const view = nodeCreateView.value
@@ -295,7 +292,7 @@ useSystemPageDirtySource({get isDirty() {revision.value; return hasPending.value
   || Boolean(creationView.value && pendingIn(creationView.value)) || Boolean(deletionView.value && pendingIn(deletionView.value))
   || Boolean(publicationView.value && pendingIn(publicationView.value))}})
 
-function viewKey(view: DataView): string {return buildDataViewKey(view.tableName, view.viewId, view.dataSet?.scenarioId ?? '')}
+function viewKey(view: DataView): ReturnType<typeof buildDataViewKey> {return buildDataViewKey(view.tableName, view.viewId, view.dataSet?.scenarioId ?? '')}
 function currentRow(view: DataView): DataRow | null {revision.value; return view.currentRow}
 function ensureNodeCreateInput(dataSet: DataSet): DataView {
   ensureDataSetStaticInputTable(dataSet, NODE_CREATE_TABLE, [

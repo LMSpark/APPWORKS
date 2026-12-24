@@ -4,7 +4,7 @@
  * 边界：原视图只按本次业务键查询，结果权限由正式 DataView 提供。
  * AI用途：回查原请求或读取精确业务指针时，用此入口区分授权空结果与查询范围失效。
  */
-import {buildDataViewKey,RequestState,type DataView,type DataViewFilterTree,type ViewMetadata} from '@spark-appworks/spark-data'
+import {buildDataViewKey,RequestState,type DataView,type DataViewFilterTree,type DataViewKey,type ViewMetadata} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 
@@ -13,7 +13,7 @@ type RegistrationViewHost=Readonly<{
  /** 定位本次装配或读取的场景，区别于页面工具标识。 */
  scenarioId:string;
    /** 在当前页面调用内解析场景和视图的运行实例。 */
-   runtime:{resolveView:(key:string)=>DataView|undefined};
+   runtime:{resolveView:(key:DataViewKey)=>DataView|undefined};
    /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
    assertCurrent:()=>void
 }>

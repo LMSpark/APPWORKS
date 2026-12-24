@@ -2,7 +2,7 @@ import {afterEach, expect, it, vi} from 'vitest'
 import {config, DOMWrapper, flushPromises, mount} from '@vue/test-utils'
 import {defineComponent, h} from 'vue'
 import ElementPlus from 'element-plus'
-import {DataSet, ensureDataSetResourceView, ensureDataSetStaticInputTable, bindDataSetReadonlyCommandQuery, bindDataSetCommandSubmit} from '@spark-appworks/spark-data'
+import {DataSet, ensureDataSetResourceView, ensureDataSetStaticInputTable, bindDataSetReadonlyCommandQuery, bindDataSetCommandSubmit, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {AppPageUiHost, appPageUiService, appPageUiState, cancelAppSelector, closeAppSelector, confirmAppSelector} from '@spark-appworks/spark-app'
 import {PAGE_RUNTIME, PAGE_SERVICE, RendererForm, Spark, registerAllRenderers, useSparkComponent, type PageSelectorOption} from '@spark-appworks/spark-component'
@@ -40,7 +40,7 @@ async function fixture(freeChoice = false, nodeId = 'N1', useAppSelector = false
   const Host = defineComponent({setup() {
     const {sparkProvide} = useSparkComponent({type: 'candidate-test'})
     sparkProvide(PAGE_RUNTIME, runtime); sparkProvide(PAGE_SERVICE, service)
-    return () => h(RendererForm, {dataViewKey: 'S@ApprovalInput@default', autoColumns: false, showDataViewMeta: false, children: [{type: 'r-json', props: {field: 'nextNode', valueFormat: 'native', mode: 'rows', rowEditMode: 'inline', rowOperations: ['edit']}, children: [{type: 'r-user-picker', props: {field: 'ExecUserList', label: '办理人', multiple: true, valueMode: 'array', optionDataViewKey: 'S@ApprovalCandidates@default', optionLabelField: 'name', optionValueField: 'value'}}]}]})
+    return () => h(RendererForm, {dataViewKey: 'S@ApprovalInput@default' as DataViewKey, autoColumns: false, showDataViewMeta: false, children: [{type: 'r-json', props: {field: 'nextNode', valueFormat: 'native', mode: 'rows', rowEditMode: 'inline', rowOperations: ['edit']}, children: [{type: 'r-user-picker', props: {field: 'ExecUserList', label: '办理人', multiple: true, valueMode: 'array', optionDataViewKey: 'S@ApprovalCandidates@default', optionLabelField: 'name', optionValueField: 'value'}}]}]})
   }})
   const stubs = {...config.global.stubs}
   for (const key of ['SparkComponentRenderer', 'spark-component-renderer', 'el-table', 'el-table-column', 'el-button']) delete stubs[key]

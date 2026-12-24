@@ -5,7 +5,7 @@ import { createMemoryHistory, createRouter, createWebHistory, isNavigationFailur
 import { readyReceipt, registerDefaultCommitCases } from './enterprise-default-commit'
 import { createNavigationScope } from './project-navigation-scope.fixture'
 import { SYSTEM_PAGE_NAVIGATION_ID_QUERY, type RuntimeNavigation } from '@spark-appworks/spark-app'
-import { SparkData } from '@spark-appworks/spark-data'
+import {SparkData, type DataViewKey} from '@spark-appworks/spark-data'
 import { PageRuntime } from '@spark-appworks/spark-project-model'
 import { SparkPageRenderer } from '@spark-appworks/spark-component'
 import type { LowcodeApplicationSelectionReceipt } from '@/platform-adapters/api'
@@ -1119,7 +1119,7 @@ describe('enterprise default application business landing', () => {
   })
 
   it.each(['manifest', 'assembly', 'binding'] as const)('restores the catalog for a %s failure and leaves manual entry available', async failure => {
-    const invalidRule = JSON.stringify([{id:'grid', type:'table', props:{dataViewKey:'Missing@default'}}])
+    const invalidRule = JSON.stringify([{id:'grid', type:'table', props:{dataViewKey:'Missing@default' as DataViewKey}}])
     const lookup = vi.fn<NonNullable<TestPageRuntimeOptions['resolvePageNavigationReceipt']>>(async ({pageId}) => failure === 'manifest'
       ? {state:'MANIFEST_MISSING', reason:'发布清单不可读', assertCurrent:() => {}}
       : readyReceipt(pageId, failure === 'binding' ? invalidRule : '[]'))

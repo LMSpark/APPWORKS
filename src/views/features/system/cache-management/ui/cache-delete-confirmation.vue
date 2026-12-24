@@ -20,8 +20,10 @@ AI用途：区分导航变更后未发送命令的取消和已发送命令的原
  </RendererDialog>
 </template>
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {PAGE_RUNTIME,RendererDialog,RendererForm,RendererButton,FieldText,useSparkComponent,useDataViewRecordEditing,type DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
-const props=defineProps<{dataViewKey:string;recordId:string|number;navigationCurrent:()=>boolean}>()
+const props=defineProps<{dataViewKey:DataViewKey;recordId:string|number;navigationCurrent:()=>boolean}>()
 const emit=defineEmits<{close:[result:DataViewRecordEditingFinish]}>()
 const {sparkConsume}=useSparkComponent({type:'cache-delete-confirmation'})
 const {busy,error,ownUnconfirmed,foreignRecovery,recoveryEnded,save,cancel}=useDataViewRecordEditing({mode:'edit',created:()=>true,editableFields:['key'],runtime:()=>sparkConsume(PAGE_RUNTIME),dataViewKey:()=>props.dataViewKey,recordId:()=>props.recordId,onFinish:result=>emit('close',result)})

@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 /**
  * @module app:lowcode/resources/semi-structured/excel-import/metadata/physical-fields
  * 职责：排序与版式共用原命名DataView的物理字段目录与读取代次。
@@ -24,7 +25,7 @@ export type ExcelPhysicalFieldOwner=Readonly<{
 /** 原命名视图持有候选及权限，本对象只核对其正式来源身份。 */
 export class ExcelPhysicalFieldDirectory{
  /** 标准字段或JSON Schema选项绑定使用的完整键。 */
- readonly dataViewKey:string
+ readonly dataViewKey:DataViewKey
  private isReady=false
  /** 消费时同步重核，拒绝事件派发前的旧候选。 */
  get ready():boolean{this.recheck();return this.isReady}

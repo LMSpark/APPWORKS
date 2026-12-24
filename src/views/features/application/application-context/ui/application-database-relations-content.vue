@@ -21,6 +21,8 @@ AI用途：关联数据库页与应用管理弹窗复用本组件；迁移时核
 </template>
 
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed, onBeforeUnmount, onMounted, ref, shallowRef, watch} from 'vue'
 import {buildDataViewKey, RequestState, type DataRow, type DataSetSaveChangesViewResult, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {DataViewEntityPickerDialog, PAGE_RUNTIME, RendererButton, RendererTable, useSparkComponent, type DataViewEntityPickerProof, type RToolbarProps, consumeRequiredPageService} from '@spark-appworks/spark-component'
@@ -40,7 +42,7 @@ type RelationPicker = Readonly<{
   isCurrent: () => boolean
 }>
 const busy = ref(false), choosing = shallowRef<RelationPicker | null>(null), message = ref(''), revision = ref(0)
-const view = (dataViewKey: string): DataView => {
+const view = (dataViewKey: DataViewKey): DataView => {
   const found = sparkConsume(PAGE_RUNTIME)?.resolveView(dataViewKey)
   if (!found) throw new Error(`关联数据库缺少正式视图 ${dataViewKey}`)
   return found

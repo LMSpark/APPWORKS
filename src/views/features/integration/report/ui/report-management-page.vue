@@ -21,7 +21,7 @@ import {computed, ref, shallowRef} from 'vue'
 import {onBeforeRouteLeave, onBeforeRouteUpdate, useRoute} from 'vue-router'
 import {PageTool, type PageRuntime} from '@spark-appworks/spark-project-model'
 import {useSystemPageDirtySource} from '@spark-appworks/spark-app'
-import {buildDataViewKey, isDataRow, type DataRow, type DataView} from '@spark-appworks/spark-data'
+import {buildDataViewKey, isDataRow, type DataRow, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import {capturePageRoute, DisplayAlert, RendererButton, RendererSection, SparkPageRenderer, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import FeatureRecordDialog from '@/views/features/shared/record/feature-record-dialog.vue'
@@ -64,7 +64,7 @@ useSystemPageDirtySource({get isDirty() {return hasPending()}})
 onBeforeRouteLeave(() => !hasPending())
 onBeforeRouteUpdate(() => !hasPending())
 
-function view(target: string): DataView {
+function view(target: DataViewKey): DataView {
   const found = session.runtime?.resolveView(target)
   if (!found) throw new Error(`业务报表管理缺少正式视图 ${target}`)
   return found

@@ -12,14 +12,14 @@ AI用途：设计工作表区域时按原组分别绑定主表、明细及表尾
 </template>
 <script setup lang="ts">
 import {computed,onBeforeUnmount,ref,watch} from 'vue'
-import {RequestState,type DataRow,type SparkNode} from '@spark-appworks/spark-data'
+import {RequestState,type DataRow,type SparkNode, type DataViewKey} from '@spark-appworks/spark-data'
 import {isJsonObject,type JsonSchemaObject} from '@spark-appworks/spark-json-document'
 import {PAGE_RUNTIME,useSparkComponent,type RJsonProps} from '@spark-appworks/spark-component'
 import {createSingleExportLayout,readSingleExportLayout,validateSingleExportLayout} from '@spark-appworks/spark-batch'
 import {excelLayoutTableKey} from '@/platform-adapters/resources/semi-structured/excel-import/layout/routes'
 import {ExcelPhysicalFieldDirectory} from '@/platform-adapters/resources/semi-structured/excel-import/metadata/physical-fields'
 type JsonArrayRowAdapter=NonNullable<RJsonProps['rowAdapter']>
-const props=withDefaults(defineProps<{dataViewKey:string;disabled?:boolean;beforeChange?:(value:unknown,previous:unknown,control:{cancel:boolean})=>void}>(),{disabled:false})
+const props=withDefaults(defineProps<{dataViewKey:DataViewKey;disabled?:boolean;beforeChange?:(value:unknown,previous:unknown,control:{cancel:boolean})=>void}>(),{disabled:false})
 const emit=defineEmits<{'session-change':[value:boolean]}>()
 const {sparkConsume}=useSparkComponent({type:'excel-import-sheet-layout-pane'}),injected=sparkConsume(PAGE_RUNTIME),resolved=injected?.resolveView(props.dataViewKey),owned=resolved?.dataSet
 if(!injected||!resolved||!owned||resolved.tableName!=='Base_ImportData_Config'||owned.scenarioId!=='0F93B82141CF40852021D704B0E30BF4')throw Error('版式编辑缺少原节点视图')

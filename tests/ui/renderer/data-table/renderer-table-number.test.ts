@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest'
 import {config, flushPromises, mount} from '@vue/test-utils'
 import {defineComponent, h, shallowRef} from 'vue'
 import ElementPlus, {ElInputNumber} from 'element-plus'
-import {DataSet} from '@spark-appworks/spark-data'
+import {DataSet, type DataViewKey} from '@spark-appworks/spark-data'
 import {FieldNumber, RendererTable, Spark, PAGE_RUNTIME, useSparkComponent} from '@spark-appworks/spark-component'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
@@ -33,7 +33,7 @@ async function fixture() {
   const runtime=new PageRuntime({pageId:'text-test',scenarioIds:['S'],loadScenario:async()=>ds})
   await runtime.load();cleanups.push(()=>runtime.dispose())
   const registry=Spark.createRegistry();registry.register({type:'r-number',component:FieldNumber})
-  const binding=shallowRef('S@Items@default'),readonly=shallowRef(false),direct=shallowRef(true),locked=shallowRef(''),overflow=shallowRef<boolean | undefined>(undefined)
+  const binding=shallowRef<DataViewKey>('S@Items@default'),readonly=shallowRef(false),direct=shallowRef(true),locked=shallowRef(''),overflow=shallowRef<boolean | undefined>(undefined)
   const Host=defineComponent({setup(){const {sparkProvide}=useSparkComponent({type:'text-test'});sparkProvide(PAGE_RUNTIME,runtime)
     return()=>h(RendererTable,{dataViewKey:binding.value,autoColumns:false,showPagination:false,showDataViewMeta:false,
       children:[{type:'r-number',props:{field:'name',label:'名称',showCellControl:direct.value,readonly:readonly.value,

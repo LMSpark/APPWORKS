@@ -31,11 +31,11 @@ AI用途：按删除进度选择确认、回读或放弃本地修改。
 </template>
 <script setup lang="ts">
 import {computed,onBeforeUnmount,ref,shallowRef,watchEffect} from 'vue'
-import type {DataSet} from '@spark-appworks/spark-data'
+import type {DataSet, DataViewKey} from '@spark-appworks/spark-data'
 import {RendererButton,RendererDialog} from '@spark-appworks/spark-component'
 import {captureWorkflowDialogScope} from './workflow-dialog-scope'
 import {openWorkflowNodeRemoval,type WorkflowNodeRemoval} from '@/platform-adapters/resources/structured-config/workflow-definition/node-removal'
-const props=defineProps<{dataSet:DataSet;workflowId:string;nodeId:string;dataViewKey:string;eligible:boolean;operation?:boolean;copy?:boolean;merge?:boolean;disabled?:boolean;onRemoved:()=>Promise<void>}>()
+const props=defineProps<{dataSet:DataSet;workflowId:string;nodeId:string;dataViewKey:DataViewKey;eligible:boolean;operation?:boolean;copy?:boolean;merge?:boolean;disabled?:boolean;onRemoved:()=>Promise<void>}>()
 const emit=defineEmits<{pendingChange:[value:boolean]}>()
 const owner=shallowRef<WorkflowNodeRemoval>(),busy=ref(false),error=ref(''),revision=ref(0)
 let active=true

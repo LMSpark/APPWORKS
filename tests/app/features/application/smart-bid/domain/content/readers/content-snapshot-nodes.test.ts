@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 import {expect,it,vi} from 'vitest'
 import {DataSet,parseDataViewKey,type DataView,type QueryParams} from '@spark-appworks/spark-data'
 import {hashContentNode} from '@/views/features/application/smart-bid/domain/content-node-hash'
@@ -31,7 +32,7 @@ async function fixture(mode='normal'){
  const save=vi.fn(async()=>{throw Error('NO_WRITE')})
  for(const configured of Object.values(ds.tables['ContentNodeVersion']!.views))configured.bindQueryExecutor({executeQuery:query,save})
  const assertCurrent=vi.fn()
- const snapshot={dataViewKey:'S@RevisionSnapshot@selectedSnapshot',index:{projectId:'P',baselineId:'B',hashContract:'spark-bid.revision-snapshot/1' as const,
+ const snapshot={dataViewKey:'S@RevisionSnapshot@selectedSnapshot' as DataViewKey,index:{projectId:'P',baselineId:'B',hashContract:'spark-bid.revision-snapshot/1' as const,
   nodes:mode==='empty'?[]:entries.map(({nodeId,nodeHash})=>({nodeId,nodeHash})).sort((a,b)=>a.nodeId<b.nodeId?-1:1),requiresBusinessSectionChecks:true as const},
   role:'candidate' as const,manifestHashVerified:true as const,requiresRevisionMatchCheck:true as const,assertCurrent}
  const host={runtime:{resolveView:(key:string)=>{const k=parseDataViewKey(key);return k?ds.getView(k.tableName,k.viewId):undefined}},scenarioId:'S',projectId:'P',assertCurrent:vi.fn()}
@@ -51,8 +52,8 @@ it('returns original scoped resource versions with their owning node and revokes
 it('queries each revision role in its own complete member view',async()=>{
  const f=await fixture()
  try{
-  const basis=await readContentSnapshotNodes(f.host,{...f.snapshot,role:'basis',dataViewKey:'S@RevisionSnapshot@selectedBasisSnapshot'})
-  const head=await readContentSnapshotNodes(f.host,{...f.snapshot,role:'head',dataViewKey:'S@RevisionSnapshot@selectedHeadSnapshot'})
+  const basis=await readContentSnapshotNodes(f.host,{...f.snapshot,role:'basis',dataViewKey:'S@RevisionSnapshot@selectedBasisSnapshot' as DataViewKey})
+  const head=await readContentSnapshotNodes(f.host,{...f.snapshot,role:'head',dataViewKey:'S@RevisionSnapshot@selectedHeadSnapshot' as DataViewKey})
   const candidate=await readContentSnapshotNodes(f.host,f.snapshot)
   expect(f.query.mock.calls.map(([view])=>view.viewId)).toEqual(['basisSnapshotMembers','headSnapshotMembers','snapshotMembers'])
   basis.assertCurrent();head.assertCurrent();candidate.assertCurrent()

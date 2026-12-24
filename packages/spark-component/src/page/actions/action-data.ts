@@ -27,7 +27,7 @@ import { permissionSafeMessageRow } from './action-message-row'
 import { RequestState } from '@spark-appworks/spark-data'
 import { deepClone } from '@spark-appworks/spark-utils'
 import {capturePatchFields, sameFormValue} from './action-field-snapshot'
-import type { DataSetContract, DataView, DataRow, CrudResult, DataSetSaveChangesOptions } from '@spark-appworks/spark-data'
+import type { DataSetContract, DataView, DataRow, DataViewKey, CrudResult, DataSetSaveChangesOptions } from '@spark-appworks/spark-data'
 import type {
   ActionExecutionContext,
   ActionExecutionScope,
@@ -91,7 +91,7 @@ function targetEmptyFallback(target: ActionRowTarget): string {
  * 未就绪时发出 `emptyMessage`（默认"数据视图未就绪"）警告并返回 null。
  */
 export function ensureView(
-  desc: { dataViewKey?: string } & ActionUiDecorator,
+  desc: { dataViewKey?: DataViewKey | undefined } & ActionUiDecorator,
   ctx: ActionExecutionContext,
   notifier: ActionNotifier,
 ): DataView | null {
@@ -327,7 +327,7 @@ export async function executeDelete(
     let removed = 0
     const pending = [...rows]
     const ownsSelection = () => {
-      const selected = view.selectedRows
+      const selected = view.selectionExplicit ? view.selectedRows : []
       return selected.length === pending.length && selected.every((item, i) => item === pending[i])
     }
     for (const [index, row] of rows.entries()) {
@@ -438,7 +438,7 @@ export function captureMutationTarget(desc: PatchAction | DeleteAction | MoveAct
     const keys = view.effectivePkFields
     if (fields.length !== keys.length || fields.some((field, i) => field !== keys[i])) return false
     if (desc.action === 'patch' && assignment && !sameFormValue(assignment,resolveStaticPatch(desc))) return false
-    const rows = target === 'selected' ? view.selectedRows : resolveActionTargetRows(view, target, scope).rows
+    const rows = target === 'selected' ? (view.selectionExplicit ? view.selectedRows : []) : resolveActionTargetRows(view, target, scope).rows
     if (rows.length !== original.length - removed) return false
     const matches = (i: number) => {
       const item = original[i]
@@ -481,6 +481,8 @@ export async function executePatch(
 
   const idField = view.primaryKey
   const matches = captureMutationTarget(desc, view, scope)
+  // 确认弹窗前固定真实改项。返回后只核这份捕获，不按确认后的声明重新取样。
+  const capturedPatch = desc.prompt === undefined ? snapshotPatch(desc) : undefined
   const currentView = () => desc.dataViewKey === undefined ? ctx.getDataSource?.() ?? null : ctx.resolveView(desc.dataViewKey)
   const check = () => {
     if (ctx.isCurrent?.() === false || !matches(currentView()) || !isActionDescriptorPermitted(desc, view, scope)) throw Error('patch 原目标或字段已失效')
@@ -532,7 +534,7 @@ export async function executePatch(
     })
   }
 
-  const patch = snapshotPatch(desc)
+  const patch = capturedPatch ?? {}
   if (Object.keys(patch).length === 0) {
     notifier.notify('warning', '缺少 patch/field 配置，无法更新')
     return false
@@ -616,7 +618,7 @@ function resolveMoveParent(desc: MoveAction, view: DataView, scope: ActionExecut
   if (desc.index !== undefined && !Number.isInteger(desc.index)) throw Error('移动位置无效')
   const literal = Object.hasOwn(desc, 'newParentId')
   const scoped = desc.targetParentSource === 'scope' || (desc.targetParentSource === 'field' && scope?.row !== undefined)
-  const source = literal ? null : scoped ? resolveDataViewRow(view, scope?.row) : view.currentRow
+  const source = literal ? null : scoped ? resolveDataViewRow(view, scope?.row) : view.currentRowExplicit ? view.currentRow : null
   if (!literal && !source) throw Error('移动目标父节点来源缺失')
   const field = desc.targetParentSource === 'field' ? desc.targetParentField : view.primaryKey
   if (source && (!field || !Object.hasOwn(source, field)
@@ -713,7 +715,7 @@ export function captureAssignmentValue(desc: SetFieldAction) {
 /** 静默字段联动仅允许原视图中本次实际应用的当前行继续后续动作。 */
 export async function executeSetField(desc: SetFieldAction, dataSource: DataView | null, ctx: ActionExecutionContext): Promise<boolean> {
   const id = resolveSetFieldRowId(desc, dataSource)
-  const row = dataSource?.currentRow
+  const row = dataSource?.currentRowExplicit ? dataSource.currentRow : null
   if (!dataSource || !row || id === null) return false
   const result = await dispatchSinglePatch({
     view: dataSource, ctx, scope: undefined, row, id, decorator: desc,
@@ -951,7 +953,7 @@ export function executeDiscardChanges(
     return false
   }
   if (confirmed && !confirmed(dataSource)) throw Error('原撤销范围已变化，请重新确认')
-  const currentRow=desc.target==='current'?dataSource.currentRow:null
+  const currentRow=desc.target==='current' && dataSource.currentRowExplicit ? dataSource.currentRow : null
   const currentKey=currentRow===null?undefined:dataSource.getPkKey(currentRow)
   if (desc.target === 'current' && currentKey === undefined) {
     notifier.notify('warning', desc.emptyMessage ?? '请先选择当前行')

@@ -5,7 +5,7 @@ import { compileRule } from '@spark-appworks/spark-project-model'
 import { HttpClientBase } from '@spark-appworks/spark-utils'
 import { copyOwnEnumerableProperties, readProperty } from '@spark-appworks/spark-utils/internal'
 import type { HttpResponse, RequestConfig } from '@spark-appworks/spark-utils'
-import { DataSet, isSparkNode, type SparkNode } from '@spark-appworks/spark-data'
+import {DataSet, isSparkNode, type SparkNode, type DataViewKey} from '@spark-appworks/spark-data'
 import { nodeToActionDescriptor } from '../../../packages/spark-component/src/page/actions/node-to-descriptor'
 import { executeSaveDataSet } from '../../../packages/spark-component/src/page/actions/action-data'
 import type { ActionDescriptor, ActionExecutionContext, SaveDataSetAction } from '../../../packages/spark-component/src/page/actions/action-types'
@@ -166,7 +166,7 @@ describe('transaction validation page configs', () => {
     const descriptor = nodeToActionDescriptor(conflictButton)
     expect(descriptor).toMatchObject({
       action: 'append-row',
-      dataViewKey: 'SparkTxAudit@default', idField: 'id',
+      dataViewKey: 'SparkTxAudit@default' as DataViewKey, idField: 'id',
       appendPayload: {
         id: 9202,
         message: 'conflict-submit',

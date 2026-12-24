@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 import {resolve} from 'node:path'
 import {describe, expect, it, vi} from 'vitest'
 import {DOMWrapper, flushPromises, type VueWrapper} from '@vue/test-utils'
@@ -880,7 +881,7 @@ describe('native data-space design entry', () => {
     const dialog = editor.findAllComponents(RendererDialog).find((item: VueWrapper<InstanceType<typeof RendererDialog>>) => item.props('title') === '编辑计算字段')
     expect(dialog?.props()).toMatchObject({width: '420px', appendToBody: true, destroyOnClose: true})
     expect(fieldContractDom().findAll('[data-field-property]').map(item => item.attributes('data-field-property'))).toEqual(['Name', 'description'])
-    expect(fieldContractDom().getComponent(RendererForm).props()).toMatchObject({dataViewKey: 'META@Base_DataModel_Field@modelFields', labelWidth: '68px'})
+    expect(fieldContractDom().getComponent(RendererForm).props()).toMatchObject({dataViewKey: 'META@Base_DataModel_Field@modelFields' as DataViewKey, labelWidth: '68px'})
     expect(fieldContractDom().get('[data-field-property="Name"] input').attributes('maxlength')).toBe('100')
     expect(fieldContractDom().getComponent(FieldTextarea).get('textarea').attributes()).toMatchObject({rows: '4', maxlength: '200'})
     await writeBound(fieldContractDom(), 'Name', 'cancelled')

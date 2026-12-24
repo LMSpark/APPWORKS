@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 /**
  * @module app:views/features/application/smart-bid/authoring/model/hashes/content-snapshot-reader
  * 职责：从正文宿主原RevisionSnapshot视图读取固定清单、复核同版摘要并取得节点版本索引。
@@ -28,7 +29,7 @@ export function assertRevisionManifest(manifest:unknown,row:Readonly<Record<stri
 /** 原清单绑定和索引；修订阶段/模板/基线匹配及完整校验另核。 */
 export type ContentSnapshotIndexBinding=Readonly<{
  /** 在本次页面调用内定位已声明视图的绑定地址。 */
- dataViewKey:string;
+ dataViewKey:DataViewKey;
    /** 区分当前正式版本和待采纳候选版本。 */
    role:ContentSnapshotRole;
    /** 用于定位快照内指定对象的索引。 */

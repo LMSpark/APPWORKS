@@ -2,7 +2,7 @@ import {afterEach,expect,it,vi} from 'vitest'
 import {config,flushPromises,mount} from '@vue/test-utils'
 import {defineComponent,h,shallowRef,toRaw} from 'vue'
 import ElementPlus from 'element-plus'
-import {DataSet} from '@spark-appworks/spark-data'
+import {DataSet, type DataViewKey} from '@spark-appworks/spark-data'
 import {FieldText,RendererTable,Spark,PAGE_RUNTIME,useSparkComponent,type RTableProps} from '@spark-appworks/spark-component'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {ApiBackend} from '../../../../runtime/page/api-provider/api-provider.fixture'
@@ -20,7 +20,7 @@ async function fixture(nested=false,keyless=false,events:Pick<RTableProps,'onSel
  if(keyless)ds.getView('Items')!.configure({selectionDelimiter:',',valueField:'id',labelField:'name'})
  if(nested)ds.getView('Items')!.rows[0]!['children']=[{id:'child',name:'nested'}]
  const runtime=new PageRuntime({pageId:'search-test',scenarioIds:['SPACE'],loadScenario:async()=>ds});await runtime.load();cleanups.push(()=>runtime.dispose())
- const binding=shallowRef('SPACE@Items@default'),registry=Spark.createRegistry();registry.register({type:'r-text',component:FieldText})
+ const binding=shallowRef<DataViewKey>('SPACE@Items@default'),registry=Spark.createRegistry();registry.register({type:'r-text',component:FieldText})
  const Host=defineComponent({setup(){useSparkComponent({type:'search-test-host'}).sparkProvide(PAGE_RUNTIME,runtime);return()=>h(RendererTable,{...events,dataViewKey:binding.value,autoColumns:true,showDataViewMeta:false,showPagination:false,currentPageSearch:{fields:['name','secret','masked'],placeholder:'搜索当前页名称'}})}})
  const wrapper=mount(Host,{attachTo:document.body,global:{plugins:[ElementPlus,Spark.createPlugin({registry})]}});cleanups.push(()=>wrapper.unmount());await flushPromises()
  return{wrapper,binding,http,view:ds.getView('Items')!}

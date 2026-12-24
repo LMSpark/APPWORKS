@@ -2,7 +2,7 @@ import {mount} from '@vue/test-utils'
 import {expect, it, vi} from 'vitest'
 import {defineComponent, h} from 'vue'
 import {createMemoryHistory, createRouter} from 'vue-router'
-import {SparkData, DataSet, buildRuntimeDataSetPlan} from '@spark-appworks/spark-data'
+import {SparkData, DataSet, buildRuntimeDataSetPlan, type DataViewKey} from '@spark-appworks/spark-data'
 import {
   PageRuntimePool,
   type RuntimePageNavigationReceipt,
@@ -502,7 +502,7 @@ it('rejects a late landing receipt after scope invalidation before any scenario 
 })
 
 it('disposes a published home with an obsolete inherited field before adoption', async () => {
-  const text = JSON.stringify([{id:'form',type:'r-form',props:{dataViewKey:'Orders@default'},
+  const text = JSON.stringify([{id:'form',type:'r-form',props:{dataViewKey:'Orders@default' as DataViewKey},
     children:[{id:'field',type:'r-input',props:{dataField:'retired'}}]}])
   const published = files.map(file => file.fileName === 'rule.json' ? {...file, text} : file)
   const original = await proof('release', () => {})

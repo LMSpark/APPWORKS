@@ -5,7 +5,7 @@
  * AI用途：用原始目标键构造运行输入，拒绝首尾空白，刷新设计时保留同目标参数及其提交状态。
  */
 import {computed, onBeforeUnmount, ref, shallowRef, watch, type ComputedRef} from 'vue'
-import type {DataSet, DataView} from '@spark-appworks/spark-data'
+import type {DataSet, DataView, DataViewKey} from '@spark-appworks/spark-data'
 import type {PageRuntime, PageRuntimeOptions} from '@spark-appworks/spark-project-model'
 import {PAGE_RUNTIME, useSparkComponent} from '@spark-appworks/spark-component'
 import {NativePageRuntimeSession, useSystemPageDirtySource} from '@spark-appworks/spark-app'
@@ -169,7 +169,7 @@ export function useStagedDesignPage(config: StagedDesignPageConfig) {
     runtime.value = undefined; runtimeSession.dispose()
   })
 
-  async function saveChanges(options: Readonly<{viewKey?: string; ids?: ReadonlyArray<string | number>}> = {}): Promise<void> {
+  async function saveChanges(options: Readonly<{viewKey?: DataViewKey; ids?: ReadonlyArray<string | number>}> = {}): Promise<void> {
     const view = options.viewKey ? runtime.value?.resolveView(options.viewKey) : designView.value
     const ds = view?.dataSet
     if (!active || !ds || !ready.value || loading.value || !matchesTarget() || busy.value) return
@@ -183,7 +183,7 @@ export function useStagedDesignPage(config: StagedDesignPageConfig) {
     finally {busy.value = false}
   }
 
-  async function verifyOriginalSave(viewKey: string): Promise<void> {
+  async function verifyOriginalSave(viewKey: DataViewKey): Promise<void> {
     const view = runtime.value?.resolveView(viewKey)
     const dataSet = view?.dataSet
     if (!active || !view?.hasUnconfirmedSave || !dataSet || !ready.value || loading.value

@@ -14,15 +14,17 @@ AI用途：用上级编号查可见父机构，缺失或重号时保留未确认
 </template>
 
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {onBeforeUnmount, ref} from 'vue'
 import {buildDataViewKey, type SparkNode} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, RendererButton, RendererDetail, RendererSection, useSparkComponent} from '@spark-appworks/spark-component'
 
-const props = defineProps<{detailKey: string}>()
+const props = defineProps<{detailKey: DataViewKey}>()
 const {sparkConsume} = useSparkComponent({type: 'department-parent-check'})
 const runtime = sparkConsume(PAGE_RUNTIME)
 const detail = runtime?.resolveView(props.detailKey), dataSet = detail?.getDataSet()
-const parentKey = dataSet ? buildDataViewKey('Base_DepartInfo', 'byParentCode', dataSet.scenarioId) : ''
+const parentKey = dataSet ? buildDataViewKey('Base_DepartInfo', 'byParentCode', dataSet.scenarioId) : undefined
 const parent = parentKey ? runtime?.resolveView(parentKey) : undefined
 const record = detail?.currentRow
 const status = ref(''), error = ref(''), loading = ref(false), ready = ref(false)

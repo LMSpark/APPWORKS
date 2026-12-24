@@ -20,7 +20,7 @@ AI用途：恢复外部服务入口时复用标准外壳、通用记录对话框
 <script setup lang="ts">
 import {computed, ref, shallowRef} from 'vue'
 import {useRoute} from 'vue-router'
-import {buildDataViewKey, type DataRow, type DataView} from '@spark-appworks/spark-data'
+import {buildDataViewKey, type DataRow, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import {capturePageRoute, RendererSection, SparkComponentRenderer, SparkPageRenderer, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import FeatureRecordDialog from '@/views/features/shared/record/feature-record-dialog.vue'
@@ -70,7 +70,7 @@ const busy = ref(false), message = ref(''), revision = ref(0)
 let epoch = 0
 const blocked = computed(() => busy.value || dialog.value !== null || interfaces.value !== null)
 const failure = (cause: unknown) => cause instanceof Error ? cause.message : String(cause)
-const resolve = (key: string): DataView => {
+const resolve = (key: DataViewKey): DataView => {
   const view = ready.value ? session.runtime?.resolveView(key) : undefined
   if (!view) throw new Error(`外部服务管理缺少视图 ${key}`)
   return view

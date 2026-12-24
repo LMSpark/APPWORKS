@@ -59,6 +59,16 @@ LoadingError = 'loadingError',
 MutatingError = 'mutatingError',
 }
 
+/**
+ * 视图绑定键。
+ * 完整键为 `scenarioId@modelName@viewId`；仅声明主场景时可用 `modelName@viewId`。
+ * 旧 `#` 前缀只兼容读取，新配置不生成。裸名称在编译期拒绝。
+ */
+export type DataViewKey =
+  | `${string}@${string}`
+  | `${string}@${string}@${string}`
+  | `#${string}@${string}@${string}`
+
 /** 拆解视图键得到的作用域、表名与视图名，保留原键和旧式跨页前缀标记。 */
 export type DataViewKeyDescriptor = {
   /** 完整绑定的数据空间身份；不能用显示名称或目标输入参数代替。 */
@@ -82,7 +92,7 @@ export type DataViewMemberDescriptor = DataViewKeyDescriptor & {
 /** 组合视图键、数据成员和可选字段名，供解析组件所绑定的具体数据。 */
 export type DataViewMemberInput = {
     /** DataView 定位键。 */
-dataViewKey: string | undefined
+dataViewKey: DataViewKey | undefined
     /** DataView 成员名。 */
 dataMember: DataMember | `${DataMember}` | undefined
     /** DataView 成员字段路径。 */
@@ -223,8 +233,13 @@ function resolveValueWithField(
   return normalizeDataViewMemberValue(extractDataField(value, dataField))
 }
 
-export function isDataViewKey(dataViewKey: string): boolean {
+export function isDataViewKey(dataViewKey: string): dataViewKey is DataViewKey {
   return parseDataViewKey(dataViewKey) !== null
+}
+
+/** 把运行时输入收窄为视图绑定键；非字符串或无法解析时返回空。 */
+export function readDataViewKey(value: unknown): DataViewKey | undefined {
+  return typeof value === 'string' && isDataViewKey(value) ? value : undefined
 }
 
 export function parseDataViewKey(dataViewKey: string): DataViewKeyDescriptor | null {
@@ -248,7 +263,7 @@ export function buildDataViewKey(
   tableName: string,
   viewId = 'default',
   scope?: string,
-): string {
+): DataViewKey {
   const prefix = scope ? `${scope}${SEPARATOR}` : ''
   return `${prefix}${tableName}${SEPARATOR}${viewId}`
 }

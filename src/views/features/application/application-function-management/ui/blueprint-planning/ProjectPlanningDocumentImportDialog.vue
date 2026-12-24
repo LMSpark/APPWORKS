@@ -84,6 +84,8 @@ AI用途：排查需求文档到 projectPlanning 的导入链路时，用本模�
 </template>
 
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import { computed, shallowRef, watch } from 'vue'
 import {AiToolApprovalPanel,DisplayAlert,DisplayTag,RendererButton,RendererDialog,consumeRequiredPageService,useSparkComponent} from '@spark-appworks/spark-component'
 import { BLUEPRINT_REVIEW } from '../blueprint-state/dev-state-ai-tool-display'
@@ -94,7 +96,7 @@ import type { PageRuntime } from '@spark-appworks/spark-project-model'
 const props = defineProps<{
   state: DevState
   modelValue: boolean
-  dataViewKey: string
+  dataViewKey: DataViewKey
 }>()
 
 const pendingWrite = computed(() => {
@@ -105,7 +107,7 @@ const pendingWrite = computed(() => {
 
 const reviews = computed(() => props.state.aiToolApprovalPending.value.filter(item => item.toolName === BLUEPRINT_REVIEW))
 
-type ImportContext=Readonly<{owner:BlueprintWorkspaceDataView;runtime:PageRuntime;projectId:string;nodeId:string;dataViewKey:string}>
+type ImportContext=Readonly<{owner:BlueprintWorkspaceDataView;runtime:PageRuntime;projectId:string;nodeId:string;dataViewKey:DataViewKey}>
 const currentContext=computed<ImportContext|undefined>(()=>{
   const owner=props.state.blueprintWorkspaceDataView.value,runtime=props.state.blueprintPageRuntime.value
   const nodeId=props.state.selectedNode.value?.nodeId??''
@@ -125,7 +127,7 @@ function isCurrentDialogSession(captured:ImportDialogSession|undefined):captured
 }
 const bindingKey=computed(()=>{
   const session=dialogSession.value
-  return isCurrentDialogSession(session)?session.context.dataViewKey:''
+  return isCurrentDialogSession(session)?session.context.dataViewKey:undefined
 })
 const bindingProps=computed(()=>bindingKey.value?{dataViewKey:bindingKey.value}:{})
 watch([() => props.modelValue,currentContext],([isVisible,current])=>{

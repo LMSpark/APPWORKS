@@ -11,7 +11,7 @@ import {
   RendererButton,
   useSparkComponent,
 } from '@spark-appworks/spark-component'
-import { SparkData, type DataView, type SparkNode } from '@spark-appworks/spark-data'
+import {SparkData, type DataView, type SparkNode, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import { DataSpaceQueryTable } from '@spark-appworks/spark-data'
 import { DataSpaceQueryContext } from '@spark-appworks/spark-data'
@@ -136,8 +136,8 @@ describe('RendererLink 权限作用域', () => {
       loadScenario: async id => id === 'SCENE' ? inherited.dataSet : target.dataSet})
     await runtime.load()
     const refresh = mountRendererLinkWithDataSource(inherited.view, {type: 'r-button', action: 'refresh',
-      dataViewKey: 'TARGET@Users@default', silent: true}, RendererButton, runtime)
-    const createProps = reactive({type: 'r-button', permAction: 'create', dataViewKey: 'TARGET@Users@default'})
+      dataViewKey: 'TARGET@Users@default' as DataViewKey, silent: true}, RendererButton, runtime)
+    const createProps = reactive({type: 'r-button', permAction: 'create', dataViewKey: 'TARGET@Users@default' as DataViewKey})
     const create = mountRendererLinkWithDataSource(inherited.view, createProps, RendererButton, runtime)
     try {
       expect(create.get('.el-link-stub').attributes('data-disabled')).toBe('true')
@@ -157,7 +157,7 @@ describe('RendererLink 权限作用域', () => {
     await runtime.load()
     try {
       expect(() => mountRendererLinkWithDataSource(view, {type: 'r-button', action: 'refresh',
-        dataViewKey: 'OTHER@Users@default'}, RendererButton, runtime)).toThrow()
+        dataViewKey: 'OTHER@Users@default' as DataViewKey}, RendererButton, runtime)).toThrow()
     } finally {runtime.dispose()}
   })
 

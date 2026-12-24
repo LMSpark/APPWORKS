@@ -4,6 +4,7 @@
  * 边界：节点和边来自视图，含未保存的编辑行；位置只是布局；不推导关系、授权或保存业务记录。
  * AI用途：先绑定节点模型与关系模型，再指定显示字段和端点字段。
  */
+import type {DataViewKey} from '@spark-appworks/spark-data'
 import type {SparkNodeProps, SparkTableModelProps} from '../../../shared-types'
 import type {RToolbarProps} from '../../layout/action/RendererToolbar/RendererToolbar.types'
 import type {GraphCanvasPoint} from './GraphCanvas.types'
@@ -76,7 +77,7 @@ export type GraphCaptionOption = Readonly<{
 /** 一个补充节点视图；直接消费rows，主键须与其他节点来源唯一。 */
 export type GraphNodeSource = Readonly<{
   /** 本次运行实例的完整数据视图绑定。 */
-  dataViewKey: string
+  dataViewKey: DataViewKey
   /** 标题字段，缺省继承主节点配置。 */
   labelField?: string
   /** 描述字段，缺省继承主节点配置。 */
@@ -141,9 +142,9 @@ export type RGraphProps = SparkNodeProps & Pick<SparkTableModelProps, 'dataViewK
   /** 多个补充节点来源，分别消费绑定视图的rows和字段权限；省略为空，重复绑定同一视图只呈现一次。 */
   additionalNodeSources?: readonly GraphNodeSource[]
   /** 关系视图的完整绑定；省略时只呈现节点。 */
-  edgeDataViewKey?: string
+  edgeDataViewKey?: DataViewKey | undefined
   /** 补充关系视图的完整绑定，消费rows并复用端点字段/映射及布局。主键须与主关系视图唯一；省略时不继承节点视图。 */
-  additionalEdgeDataViewKey?: string
+  additionalEdgeDataViewKey?: DataViewKey | undefined
   /** 关系视图消费成员；默认rows。 */
   edgeDataMember?: 'rows' | 'selectedRows'
   /** 节点标题字段，经DataView.fieldAccess读取。 */

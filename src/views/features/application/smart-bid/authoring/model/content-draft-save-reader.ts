@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 /**
  * @module app:views/features/application/smart-bid/authoring/model/content-draft-save-reader
  * 职责：从正式办理记录的命名视图回查页11原保存结果。
@@ -17,7 +18,7 @@ const fields=[...keys,'expectedDraftVersion','contentDigest','state']
 
 /** 原办理视图地址由正式场景交付，原作者只能取当前会话。 */
 export function readRegisteredOriginalContentDraftSave(host:ContentRevisionReadHost&Readonly<{
- draftId:string;actorUserId:string;receiptDataViewKey:string
+ draftId:string;actorUserId:string;receiptDataViewKey:DataViewKey
 }>,input:Omit<Request,'projectId'|'draftId'|'authorId'>){
  const {runtime,scenarioId,projectId,draftId,actorUserId,receiptDataViewKey:key}=host
  const error='CONTENT_DRAFT_SAVE_RECEIPT_SCOPE'

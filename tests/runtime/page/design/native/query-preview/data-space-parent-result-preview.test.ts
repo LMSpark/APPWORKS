@@ -8,7 +8,7 @@ import VXETable from 'vxe-table'
 import {FieldNumber, RendererFilter, RendererTable, Spark} from '@spark-appworks/spark-component'
 import DataSpaceQueryPreview from '@/views/features/data-platform/data-set-management/design/views/preview/DataSpaceQueryPreview.vue'
 import {dataSpacePageFixture} from '../data-space-page.fixture'
-import {DataSet} from '@spark-appworks/spark-data'
+import {DataSet, type DataViewKey} from '@spark-appworks/spark-data'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import {HttpClientBase, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
@@ -24,9 +24,9 @@ describe('parent-result preview input ownership', () => {
       Root: {tableName: 'Root', modelBinding: {modelId: 'ROOT', modelName: 'RootModel'}, columns: [{name: 'id', type: 'string'}],
         views: {default: {queryConfig: {pagination: 'none', autoQuery: false}}}},
       Child: {tableName: 'Child', modelBinding: {modelId: 'CHILD', modelName: 'ChildModel'}, columns: [{name: 'id', type: 'string'}],
-        views: {default: {queryConfig: {pagination: 'none', autoQuery: false, parentResult: {dataViewKey: 'SPACE@RootModel@default', childModelName: 'ChildModel'}}}}},
+        views: {default: {queryConfig: {pagination: 'none', autoQuery: false, parentResult: {dataViewKey: 'SPACE@RootModel@default' as DataViewKey, childModelName: 'ChildModel'}}}}},
       Grand: {tableName: 'Grand', modelBinding: {modelId: 'GRAND', modelName: 'GrandModel'}, columns: [{name: 'id', type: 'string'}],
-        views: {default: {queryConfig: {pagination: 'none', autoQuery: false, parentResult: {dataViewKey: 'SPACE@ChildModel@default', childModelName: 'GrandModel'}}}}},
+        views: {default: {queryConfig: {pagination: 'none', autoQuery: false, parentResult: {dataViewKey: 'SPACE@ChildModel@default' as DataViewKey, childModelName: 'GrandModel'}}}}},
     }})
     const preview = new LowcodeDataSpaceQueryPreview(dataSet, modelName, 'default', {assertCurrent() {}, subscribe: () => () => {}})
     try {

@@ -1,11 +1,12 @@
 import {flushPromises} from '@vue/test-utils'
 import {expect, it, vi} from 'vitest'
+import {buildDataViewKey} from '@spark-appworks/spark-data'
 import {clickDialogAction, mountEnterpriseWorkspace, scenarioId, wrapper} from './enterprise-regist-manager-page.fixture'
 
-const configKey = `${scenarioId}@Base_Enterprise_Info@currentEnterprise`
-const internalKey = `${scenarioId}@Base_Enterprise_Info@tenantEnterprise`
-const candidateKey = `${scenarioId}@Base_AppSystemList@enterpriseApplications`
-const eligibilityKey = `${scenarioId}@Base_AppSystemList@availableDefaultApplication`
+const configKey = buildDataViewKey('Base_Enterprise_Info', 'currentEnterprise', scenarioId)
+const internalKey = buildDataViewKey('Base_Enterprise_Info', 'tenantEnterprise', scenarioId)
+const candidateKey = buildDataViewKey('Base_AppSystemList', 'enterpriseApplications', scenarioId)
+const eligibilityKey = buildDataViewKey('Base_AppSystemList', 'availableDefaultApplication', scenarioId)
 
 it.each(['内部配置', '资格视图', '读取期间换绑'] as const)('管理目标不得复用其他视图：%s', async mode => {
   const {runtime, row, backend} = await mountEnterpriseWorkspace()
@@ -130,7 +131,7 @@ it('管理列表换绑内部视图后拒绝保存，恢复原入口后只提交�
   const internal = resolve(internalKey)!
   const original = {...internal.queryContext}
   config.updateEditingValue('E-SECOND', 'loginPolicy', 'CLOSED')
-  const listKey = `${scenarioId}@Base_Enterprise_Info@default`
+  const listKey = buildDataViewKey('Base_Enterprise_Info', 'default', scenarioId)
   const binding = vi.spyOn(runtime, 'resolveView').mockImplementation(key => key === listKey ? internal : resolve(key))
   try {
     await clickDialogAction('保存配置')
@@ -146,7 +147,7 @@ it('管理列表换绑内部视图后拒绝保存，恢复原入口后只提交�
 
 it.each(['配置', '应用授权'])('企业记录同键冲突时不读取目标%s', async action => {
   const {row, runtime, backend} = await mountEnterpriseWorkspace()
-  const list = runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@default`)!
+  const list = runtime.resolveView(buildDataViewKey('Base_Enterprise_Info', 'default', scenarioId))!
   const reads = backend.reads.length
   list.rows.push({rowid: 'E-SECOND', ShortName: 'OTHER'})
   await row.findAll('button').find(button => button.text() === action)!.trigger('click')
@@ -159,7 +160,7 @@ it.each(['配置', '应用授权'])('企业记录同键冲突时不读取目标%
 it.each(['配置', '授权', '撤销'])('企业记录同键冲突时不提交已打开的%s', async action => {
   const {row, runtime, backend} = await mountEnterpriseWorkspace(action === '撤销' ? 'module' : undefined)
   if (action === '授权') backend.records['enterprise_app_auth'] = []
-  const list = runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@default`)!
+  const list = runtime.resolveView(buildDataViewKey('Base_Enterprise_Info', 'default', scenarioId))!
   const label = action === '配置' ? '配置' : '应用授权'
   await row.findAll('button').find(button => button.text() === label)!.trigger('click')
   await flushPromises()
@@ -177,7 +178,7 @@ it.each([
 ])('%s 首派前 %s 换绑时不写入原关系', async (action, model) => {
   const {row, runtime, backend} = await mountEnterpriseWorkspace(action === '授权' ? undefined : 'module')
   const resolve = runtime.resolveView.bind(runtime)
-  const apps = resolve(`${scenarioId}@Base_AppSystemList@default`)!
+  const apps = resolve(buildDataViewKey('Base_AppSystemList', 'default', scenarioId))!
   const ds = apps.dataSet!
   await row.findAll('button').find(button => button.text() === '应用授权')!.trigger('click')
   await vi.waitFor(() => expect(document.body.textContent).toContain('甲企业应用'))
@@ -189,7 +190,7 @@ it.each([
   const save = ds.saveChanges.bind(ds)
   const saving = vi.spyOn(ds, 'saveChanges').mockImplementationOnce(async options => {
     const binding = vi.spyOn(runtime, 'resolveView').mockImplementation(key =>
-      key === `${scenarioId}@${model}@default` ? resolve(candidateKey) : resolve(key))
+      key === buildDataViewKey(model, 'default', scenarioId) ? resolve(candidateKey) : resolve(key))
     try {return await save(options)} finally {binding.mockRestore()}
   })
   await clickDialogAction(action === '撤销' ? '确定撤销' : '确定')
@@ -202,7 +203,7 @@ it.each([['通过', '换绑'], ['不通过', '换绑'], ['通过', '改名'], ['
   '审核确认期间停止%s（%s）', async (action, mode) => {
     const {row, runtime, backend} = await mountEnterpriseWorkspace()
     const resolve = runtime.resolveView.bind(runtime)
-    const key = `${scenarioId}@Base_Enterprise_Info@default`
+    const key = buildDataViewKey('Base_Enterprise_Info', 'default', scenarioId)
     const list = resolve(key)!
     const target = list.rows.find(item => item['rowid'] === 'E-SECOND')!
     const internal = resolve(internalKey)!

@@ -8,6 +8,7 @@ import {computed,onBeforeUnmount,ref,shallowRef,toRaw,type ComputedRef} from 'vu
 import {DataSetSavePreflightError,readSingleViewSaveReceipt,type DataSet,type DataView,type DataRow,type DataSetSaveJournal,type DataSetSaveJournalView,type DataSetSaveRecoverableAction} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {recordValueProof} from './record-value-proof.js'
+type DataViewKey = Parameters<PageRuntime['resolveView']>[0]
 /** 明确区分本窗保存、取消与关闭保留原修改。 */
 export type DataViewRecordEditingFinish='saved'|'cancelled'|'preserved'
 /** 原组件实例的固定记录编辑输入。 */
@@ -15,7 +16,7 @@ export type DataViewRecordEditingInput=Readonly<{
  /** 本次原PageRuntime；改变时失效，不跟随新实例。 */
  runtime:()=>PageRuntime|null|undefined
  /** 完整视图键；输入改变不自动重绑。 */
- dataViewKey:()=>string
+ dataViewKey:()=>DataViewKey
  /** 该视图原生记录身份；改变时失效。 */
  recordId:()=>string|number
  /** 控件还有未提交输入时禁止保存，不接管控件内部输入。 */
@@ -40,7 +41,7 @@ export type DataViewRecordEditing=Readonly<{
  /** 原DataSet句柄，未决状态不会由本能力销毁。 */
  dataSet:DataSet
  /** 打开时捕获的完整视图键。 */
- dataViewKey:string
+ dataViewKey:DataViewKey
  /** 打开时捕获的原生记录ID。 */
  recordId:string|number
  /** 原查询行，只供读取身份与权限，不能手工写入。 */

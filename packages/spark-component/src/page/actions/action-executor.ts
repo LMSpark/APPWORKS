@@ -205,7 +205,7 @@ function captureNavigation({desc,ctx,options}: NavigateExecutionInput) {
   // 确认期间即使仍指向同一行，也不能改用其他来源补齐已撤回的引用。
   const origin = navigationRowSource(options)
   const target = () => origin === 'event' ? options.eventArgs?.[0]
-    : origin === 'scope' ? options.scope?.row : view.currentRow
+    : origin === 'scope' ? options.scope?.row : view.currentRowExplicit ? view.currentRow : null
   const row = target()
   if (!isRowLike(row)) throw Error('页面路径缺少原记录')
   const check = view.captureReadRow(row,fields)
@@ -857,13 +857,13 @@ function captureConfirmedTargets(root: ActionDescriptor, ctx: ActionExecutionCon
         const {dataViewKey,target} = action
         const view = resolveActionDataCapabilities(dataViewKey,ctx).dataSource
         if (view) {
-          const row = target === 'current' ? view.currentRow : null
+          const row = target === 'current' && view.currentRowExplicit ? view.currentRow : null
           const id = row ? view.getPkKey(row) : undefined
           if (target !== 'current' || id !== undefined) {
             const matches = view.captureDiscardTarget(id)
             targets.set(action, current => current === view && !view.destroyed
               && action.dataViewKey === dataViewKey && action.target === target
-              && (!row || (view.currentRow === row && view.getPkKey(row) === id)) && matches())
+              && (!row || (view.currentRowExplicit && view.currentRow === row && view.getPkKey(row) === id)) && matches())
           }
         }
       } catch { /* 未选分支无需草稿，选中后不能接管新的修改。 */ }
@@ -884,7 +884,7 @@ function captureConfirmedTargets(root: ActionDescriptor, ctx: ActionExecutionCon
           const submission = view && captureFormSubmission(action,view,scope)
           if (submission) targets.set(action,submission.matches)
         } else if (action.action !== 'set-field' && view) targets.set(action, captureMutationTarget(action, view, scope))
-        const row = action.action === 'set-field' ? view?.currentRow : undefined
+        const row = action.action === 'set-field' && view?.currentRowExplicit ? view.currentRow : undefined
         if (action.action === 'set-field' && view && row && !view.destroyed) {
           const matchesValue = captureAssignmentValue(action)
           const field = action.field
@@ -893,7 +893,7 @@ function captureConfirmedTargets(root: ActionDescriptor, ctx: ActionExecutionCon
           const fields = [...view.effectivePkFields]
           const values = fields.map(name => row[name])
           const key = view.getPkKey(row)
-          targets.set(action, current => current === view && !view.destroyed && current.currentRow === row
+          targets.set(action, current => current === view && !view.destroyed && current.currentRowExplicit && current.currentRow === row
             && key !== undefined && view.primaryKey === primaryKey && view.getPkKey(row) === key
             && row[primaryKey] === id && view.effectivePkFields.length === fields.length
             && fields.every((name, index) => view.effectivePkFields[index] === name && row[name] === values[index])

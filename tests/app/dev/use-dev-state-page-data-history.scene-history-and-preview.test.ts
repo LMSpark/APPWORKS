@@ -8,7 +8,7 @@ import DevFileEditor from '@/views/features/application/application-function-man
 import {useDevFileEditor} from '@/views/features/application/application-function-management/ui/page-design/useDevFileEditor'
 import ScenarioHistoryPanel from '@/views/features/data-platform/data-set-management/design/ui/ScenarioHistoryPanel.vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {DataSet, type DataRow, type DataView, type DataViewSourceHistoryStatus} from '@spark-appworks/spark-data'
+import {DataSet, type DataRow, type DataView, type DataViewSourceHistoryStatus, type DataViewKey} from '@spark-appworks/spark-data'
 import {DATA_ROW, DATA_SOURCE, PAGE_RUNTIME, Spark, useSparkComponent, useSparkConsume} from '@spark-appworks/spark-component'
 import {LowcodeDictionary} from '@/platform-adapters/resources/structured-config/dictionary/resource'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
@@ -678,9 +678,9 @@ describe('tool and shared scenario editing owners',()=>{
  })
  const missingChildren=[{id:'name',type:'r-input',props:{dataField:'missing'}}]
  it.each([
-   {type:'r-form',props:{dataViewKey:'extra@Orders@default'},children:missingChildren},
-   {type:'r-table',props:{dataViewKey:'extra@Orders@default',toolbar:{tail:{children:missingChildren}}}},
-   {type:'r-dialog',props:{footer:{dataViewKey:'extra@Orders@default',children:missingChildren}}},
+   {type:'r-form',props:{dataViewKey:'extra@Orders@default' as DataViewKey},children:missingChildren},
+   {type:'r-table',props:{dataViewKey:'extra@Orders@default' as DataViewKey,toolbar:{tail:{children:missingChildren}}}},
+   {type:'r-dialog',props:{footer:{dataViewKey:'extra@Orders@default' as DataViewKey,children:missingChildren}}},
  ])('stops preview before rendering a missing field from the assembled $type view',async node=>{
    const rule=JSON.stringify([{id:'container',...node}])
    httpGet.mockImplementation(async(url:string)=>({content:url.startsWith('scenario:')?fixtureText(20).replaceAll('"scene"','"extra"'):url.endsWith('/rule.json')?rule:''}))
@@ -723,7 +723,7 @@ describe('tool and shared scenario editing owners',()=>{
  )
  it('keeps the preview route snapshot aligned with the main and additional runtime spaces',async()=>{
   const rule=JSON.stringify([{id:'field',type:'r-select',props:{
-   dataViewKey:'Orders@default',optionDataViewKey:'extra & space@Orders@default',edgeDataViewKey:'third@Orders@default',
+   dataViewKey:'Orders@default' as DataViewKey,optionDataViewKey:'extra & space@Orders@default',edgeDataViewKey:'third@Orders@default',
   }}])
   httpGet.mockImplementation(async(url:string)=>({content:url.startsWith('scenario:')
    ?fixtureText(20).replaceAll('"scene"',JSON.stringify(url.slice('scenario:'.length))):url.endsWith('/rule.json')?rule:''}))
@@ -927,7 +927,7 @@ describe('tool and shared scenario editing owners',()=>{
    await flushPromises()
    const form=wrapper.findComponent({name:'RendererForm'})
    expect(form.exists()).toBe(true)
-   const view=runtime.resolveView(String(form.props('dataViewKey')))!
+   const view=runtime.resolveView(form.props('dataViewKey') as DataViewKey)!
    expect(view.dataTable).toBe(owner.dataSet.getTable(view.tableName))
    const fields=wrapper.findAllComponents({name:'FieldSwitch'})
    expect(fields).toHaveLength(2)
@@ -949,7 +949,7 @@ describe('tool and shared scenario editing owners',()=>{
    state.notifyExternalDataViewChanged()
    await vi.advanceTimersByTimeAsync(600);await flushPromises()
    const currentForm=wrapper.findComponent({name:'RendererForm'})
-   expect(runtime.resolveView(String(currentForm.props('dataViewKey')))).toBe(view)
+   expect(runtime.resolveView(currentForm.props('dataViewKey') as DataViewKey)).toBe(view)
    expect(wrapper.findComponent(Renderer).props('pageRuntime')).toBe(original)
    expect(view.getEditingRow(view.getPkKey(view.currentRow!)!)?.['livePreview']).toBe(false)
    expect(httpPut).not.toHaveBeenCalled()

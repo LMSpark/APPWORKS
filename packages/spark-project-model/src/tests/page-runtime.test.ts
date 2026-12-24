@@ -846,7 +846,7 @@ it.each([true,false])('keeps declared inputs on their original optional view unt
     expect(runtime.resolveView(detail)?.queryContext).toEqual({active:false})
     expect(runtime.resolveView(edit)).toBeUndefined()
     first.getTable('Orders')!.addView('edit')
-    for(const key of [edit,'Orders@edit',`#${edit}`])expect(runtime.resolveView(key)).toBeUndefined()
+    for(const key of [edit,'Orders@edit',`#${edit}`] as const)expect(runtime.resolveView(key)).toBeUndefined()
     available=true
     await runtime.reload()
     const next=await runtime.ensureScenarioLoaded('A')

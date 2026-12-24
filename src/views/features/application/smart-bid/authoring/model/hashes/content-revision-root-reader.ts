@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 /**
  * @module app:views/features/application/smart-bid/authoring/model/hashes/content-revision-root-reader
  * 职责：沿原修订和快照证明读取同版基线，复核根摘要。
@@ -11,7 +12,7 @@ import {hashRevisionContentRoot} from '@/views/features/application/smart-bid/do
 import {CONTENT_ROOT_HASH_CONTRACT} from '@/views/features/application/smart-bid/domain/content/hashes/content-root-hash'
 
 export async function verifyReadableRevisionRoot(input:Readonly<{
- host:ContentRevisionReadHost;revisionDataViewKey:string;snapshot:ContentSnapshotIndexBinding;contract:string
+ host:ContentRevisionReadHost;revisionDataViewKey:DataViewKey;snapshot:ContentSnapshotIndexBinding;contract:string
 }>){
  const {host,revisionDataViewKey,snapshot,contract}=input,{runtime,projectId}=host
  host.assertCurrent();snapshot.assertCurrent()

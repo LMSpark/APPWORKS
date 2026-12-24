@@ -19,7 +19,7 @@ AI用途：区分方案开关与单条转换规则，按原视图接入规则操
 </template>
 <script setup lang="ts">
 import {computed,onBeforeUnmount,ref,shallowRef,watch} from 'vue'
-import {RequestState,type DataRow} from '@spark-appworks/spark-data'
+import {RequestState,type DataRow, type DataViewKey} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import * as Components from '@spark-appworks/spark-component'
 import {createExcelTransformConfig,readExcelTransformConfig} from '@spark-appworks/spark-batch'
@@ -27,7 +27,7 @@ import RuleDialog from './excel-import-transform-rule-dialog.vue'
 import OperationDialog from './excel-import-transform-operation-dialog.vue'
 
 const {PAGE_RUNTIME,useSparkComponent}=Components
-const props=withDefaults(defineProps<{dataViewKey:string;fieldOptionsKey:string;hasNode:boolean;disabled?:boolean}>(),{disabled:false})
+const props=withDefaults(defineProps<{dataViewKey:DataViewKey;fieldOptionsKey:string;hasNode:boolean;disabled?:boolean}>(),{disabled:false})
 const emit=defineEmits<{'session-change':[value:boolean]}>()
 const {sparkConsume}=useSparkComponent({type:'excel-import-transform-rules-pane'}),runtime=sparkConsume(PAGE_RUNTIME)
 const resolved=runtime?.resolveView(props.dataViewKey)

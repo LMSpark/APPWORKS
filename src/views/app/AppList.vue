@@ -47,7 +47,7 @@ import { pushApplicationHome } from '@/services/project/navigation/project-navig
 import { isCommittedApplicationPage } from '@/platform-adapters/project/project-shell'
 import { NativePageRuntimeSession } from '@spark-appworks/spark-app'
 import {PAGE_RUNTIME, RendererList, RendererPageHeader, RendererSection, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
-import type { DataRow, DataView, SparkNode } from '@spark-appworks/spark-data'
+import {buildDataViewKey, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {getSystemScenarioResource} from '@/registries/system-scenario-registry'
 import {loadLowcodeApplicationCatalog, projectLowcodeApplication, readCatalogApplicationStatus, readCatalogSystemFlag, readLowcodeApplicationCatalogView, STOPPED_APPLICATION_STATUS} from '@/platform-adapters/application-access/lowcode-application-catalog'
 
@@ -71,7 +71,7 @@ let unsubscribe: (() => void) | undefined
 
 const scenarioId = getSystemScenarioResource('projectBlueprint').scenarioId
 const scenarioViewId = 'catalogApps'
-const scenarioDataViewKey = computed(() => `${scenarioId}@Base_AppSystemList@${scenarioViewId}`)
+const scenarioDataViewKey = computed(() => buildDataViewKey('Base_AppSystemList', scenarioViewId, scenarioId))
 
 function rowButton(type: string, id: string, props: Record<string, unknown>): SparkNode {
   return {type, id, props}

@@ -16,8 +16,8 @@ AI用途：选择公共参数后按该行原键打开绑定操作，取消后清
 import {computed,ref} from 'vue'
 import {PAGE_RUNTIME,RendererDialog,SparkComponentRenderer,useSparkComponent,type DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
 import BindingRecord from './api-public-parameter-binding-record.vue'
-import {getSparkNodeChildren,nodeId,type SparkNode} from '@spark-appworks/spark-data'
-const props=defineProps<{dialogRule:SparkNode;parametersKey:string;interfaceKey:string;interfaceId:string|number;outputKey:string;outputId:string|number}>()
+import {getSparkNodeChildren,nodeId,type DataViewKey,type SparkNode} from '@spark-appworks/spark-data'
+const props=defineProps<{dialogRule:SparkNode;parametersKey:DataViewKey;interfaceKey:DataViewKey;interfaceId:string|number;outputKey:DataViewKey;outputId:string|number}>()
 const emit=defineEmits<{close:[result:DataViewRecordEditingFinish]}>()
 const {sparkConsume}=useSparkComponent({type:'api-public-parameter-binding-dialog'})
 const runtime=sparkConsume(PAGE_RUNTIME),resolved=runtime?.resolveView(props.parametersKey)

@@ -36,7 +36,7 @@ function resolveActionNode(
   view: DataView | null | undefined,
   scope?: ActionExecutionScope,
 ): SparkNode {
-  const currentRow = scope?.row ?? view?.currentRow ?? null
+  const currentRow = scope?.row ?? (view?.currentRowExplicit ? view.currentRow : null)
   const dataSource = view ?? null
   const state = resolveNodeBeforeRender(action, {
     row: currentRow,

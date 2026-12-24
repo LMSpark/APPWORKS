@@ -31,6 +31,8 @@ AI用途：追踪个人账号注册命令及待核时收起抽屉后的重提限
   </RendererDrawer>
 </template>
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed, ref} from 'vue'
 import * as Components from '@spark-appworks/spark-component'
 import type {DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
@@ -38,7 +40,7 @@ import VerificationCodeButton from './verification-code-button.vue'
 const {PAGE_RUNTIME, FieldSelect, FieldText, RendererButton, RendererDrawer, RendererForm, useDataViewRecordEditing, useSparkComponent} = Components
 
 /** dataViewKey/recordId 为注册账号命令行；codeDataViewKey 为发送验证码命令视图；rejection 为上一命令行的明确失败。 */
-const props = defineProps<{minimized: boolean; dataViewKey: string; recordId: string | number; codeDataViewKey: string; rejection?: string}>()
+const props = defineProps<{minimized: boolean; dataViewKey: DataViewKey; recordId: string | number; codeDataViewKey: DataViewKey; rejection?: string}>()
 const emit = defineEmits<{minimize: []; finish: [result: DataViewRecordEditingFinish]; rejected: [reason: string]}>()
 const shownRejection = ref(props.rejection ?? '')
 const sexOptions = [{label: '女', value: 'F'}, {label: '男', value: 'M'}]

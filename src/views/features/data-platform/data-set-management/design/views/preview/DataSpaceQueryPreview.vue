@@ -82,7 +82,7 @@ AI用途：正式模型及命名视图的原生查询预览，数据交互使用
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, shallowRef} from 'vue'
 import * as SparkComponent from '@spark-appworks/spark-component'
-import {buildDataViewKey, DataViewFilter, DataViewLocalQuery, DataViewQuery, RequestState, type DataView, type DataViewFilterFunctionContext} from '@spark-appworks/spark-data'
+import {buildDataViewKey, DataViewFilter, DataViewLocalQuery, DataViewQuery, RequestState, type DataView, type DataViewFilterFunctionContext, type DataViewKey} from '@spark-appworks/spark-data'
 import type {JsonSchemaObject} from '@spark-appworks/spark-json-document'
 import type {LowcodeDataSpaceQueryPreview} from '@/platform-adapters/data-space/view-design/preview/query-preview'
 import type {DataSpaceQueryPreviewProps} from './DataSpaceQueryPreview.props'
@@ -97,15 +97,15 @@ const preview = shallowRef<LowcodeDataSpaceQueryPreview>()
 const localQuery = computed(() => ['file', 'static-data'].includes(preview.value?.view.dataTable?.resourceType ?? ''))
 const outputTypes = computed(() => localQuery.value ? DataViewLocalQuery.outputTypes : DataViewQuery.outputTypes)
 const controls = shallowRef<DataView>()
-const controlKey = ref('')
-const fieldKey = ref('')
+const controlKey = ref<DataViewKey>()
+const fieldKey = ref<DataViewKey>()
 const nodeQueryInputs = ref(true)
 const contextSchema = shallowRef<JsonSchemaObject>()
 const directInputs = ref(false), contextWarning = ref('')
 const functionContext = shallowRef<DataViewFilterFunctionContext>({}), functionWarning = ref('')
 const resultRevision = ref(0)
 const viewKey = (view: DataView) => buildDataViewKey(view.dataTable?.modelBinding?.modelName ?? view.tableName, view.viewId, view.dataSet?.scenarioId)
-const queryDataViewKey = computed(() => preview.value && !preview.value.disposed ? viewKey(preview.value.queryView) : '')
+const queryDataViewKey = computed(() => preview.value && !preview.value.disposed ? viewKey(preview.value.queryView) : undefined)
 const sourceUnpaged = computed(() => {resultRevision.value; return preview.value && !preview.value.disposed && preview.value.queryView.queryConfig.pagination === 'none'})
 const resultViews = computed(() => {
   resultRevision.value

@@ -6,7 +6,7 @@
  * AI用途：调整导航配置页签时在此维护候选视图，不另建导航草稿、候选常量或直调接口。
  */
 import {computed, ref, watch, type Ref} from 'vue'
-import {buildDataViewKey} from '@spark-appworks/spark-data'
+import {buildDataViewKey, type DataViewKey} from '@spark-appworks/spark-data'
 import {toErrorMessage} from '@spark-appworks/spark-utils'
 import {LowcodeDictionary} from '@/platform-adapters/resources/structured-config/dictionary/resource'
 import type {BlueprintTreeContext} from '../use-application-function-page'
@@ -26,7 +26,7 @@ export type BlueprintNavigationInput = Readonly<{
   loadDictionaries: () => Promise<void>
 }>
 
-const dictionaryKey = (viewId: string): string => buildDataViewKey('_Base_DictData', viewId, LowcodeDictionary.editorScenarioId)
+const dictionaryKey = (viewId: string): DataViewKey => buildDataViewKey('_Base_DictData', viewId, LowcodeDictionary.editorScenarioId)
 
 /** 导航配置页签状态。 */
 export function useBlueprintNavigation(input: BlueprintNavigationInput) {

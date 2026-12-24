@@ -8,8 +8,10 @@ AI用途：依据原记录的恢复动作区分首次删除和仅核验原回执
   <slot />
 </template>
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {PAGE_RUNTIME, useSparkComponent, useDataViewRecordEditing} from '@spark-appworks/spark-component'
-const props = defineProps<{dataViewKey: string; recordId: string | number}>()
+const props = defineProps<{dataViewKey: DataViewKey; recordId: string | number}>()
 const emit = defineEmits<{close: []}>()
 const {sparkConsume} = useSparkComponent({type: 'desensitization-rule-delete'})
 const {busy, error, ownUnconfirmed, foreignRecovery, recoveryEnded, recoverableAction, save, close, verifyOriginalReceipt} =

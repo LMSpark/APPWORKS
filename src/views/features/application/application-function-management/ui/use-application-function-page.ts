@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 /**
  * @module app:views/features/application/application-function-management/ui/use-application-function-page
  * 职责：按当前应用和节点协调蓝图工作区及已保存子树的交付核验。
@@ -135,7 +136,7 @@ export function useApplicationFunctionPage() {
     return { key: `${runtime.instanceId}:${projectId}:${key}:${treeGeneration.value}`, projectId, owner, runtime }
   })
 
-  const treeDataViewKey = computed(() => treeContext.value?.owner.standardComponentBinding.dataViewKey ?? '')
+  const treeDataViewKey = computed(() => treeContext.value?.owner.standardComponentBinding.dataViewKey)
   const optionsReady = computed(() =>
     optionsRuntimeId.value !== '' && treeContext.value?.runtime.instanceId === optionsRuntimeId.value)
   const treeBinding = computed(() => treeDataViewKey.value ? { dataViewKey: treeDataViewKey.value } : {})
@@ -201,12 +202,12 @@ export function useApplicationFunctionPage() {
 
   // 弹窗输入（AI 需求描述、版本描述）走同 DataSet 的 static-data 输入 DataView，由标准字段写入；不参与正式保存。
   let pageInput: Readonly<{dataSet: DataSet; tableName: string; view: DataView}> | undefined
-  const inputViewKey = ref('')
+  const inputViewKey = ref<DataViewKey | undefined>()
   const inputRevision = ref(0)
   function releasePageInput(): void {
     const current = pageInput
     pageInput = undefined
-    inputViewKey.value = ''
+    inputViewKey.value = undefined
     if (current && !current.dataSet.destroyed && current.dataSet.getView(current.tableName, 'default') === current.view) {
       current.dataSet.removeTable(current.tableName)
     }

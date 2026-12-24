@@ -13,7 +13,7 @@ AI用途：调整事件维护布局时修改本组件，不在此另建查询或
       alert-type="warning" :show-icon="true" :closable="false" />
     <DisplayAlert v-if="eventError" title="事件维护失败" :description="eventError" alert-type="error" :show-icon="true" :closable="false" />
     <DisplayAlert v-if="busy && eventId === undefined" description="正在读取正式数据模型事件…" alert-type="info" :closable="false" />
-    <FeatureRecordFields v-if="eventId !== undefined && !eventLocked" :data-view-key="eventViewKey" :record-id="eventId" :specs="eventSpecs"
+    <FeatureRecordFields v-if="eventViewKey && eventId !== undefined && !eventLocked" :data-view-key="eventViewKey" :record-id="eventId" :specs="eventSpecs"
       :locked="busy" :columns="2" />
     <template #footer>
       <RendererButton label="关闭" :disabled="busy || eventLocked" @click="closeEvent()" />

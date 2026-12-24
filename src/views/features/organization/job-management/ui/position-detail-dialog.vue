@@ -22,10 +22,10 @@ AI用途：复用已装配的岗位详情视图，按原查询显示岗位状态
 <script setup lang="ts">
 import {computed} from 'vue'
 import {RendererButton, RendererDetail, RendererDialog} from '@spark-appworks/spark-component'
-import type {SparkNode} from '@spark-appworks/spark-data'
+import type {SparkNode, DataViewKey} from '@spark-appworks/spark-data'
 
 const props = defineProps<{
-  dataViewKey: string
+  dataViewKey: DataViewKey
   fields: readonly SparkNode[]
   loading: boolean
   ready: boolean

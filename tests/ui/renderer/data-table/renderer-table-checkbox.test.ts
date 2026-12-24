@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest'
 import {config, flushPromises, mount} from '@vue/test-utils'
 import {defineComponent, h, shallowRef} from 'vue'
 import ElementPlus, {ElTable, ElTableColumn} from 'element-plus'
-import {DataSet} from '@spark-appworks/spark-data'
+import {DataSet, type DataViewKey} from '@spark-appworks/spark-data'
 import {FieldCheckbox, RendererTable, Spark, PAGE_RUNTIME, DATA_ROW, useSparkComponent} from '@spark-appworks/spark-component'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
@@ -38,7 +38,7 @@ async function fixture(onChange?: () => Promise<void>) {
   const runtime = new PageRuntime({pageId: 'checkbox-test', scenarioIds: ['S'], loadScenario: async () => ds})
   await runtime.load(); cleanups.push(() => runtime.dispose())
   const registry = Spark.createRegistry(); registry.register({type: 'r-checkbox', component: FieldCheckbox})
-  const binding = shallowRef('S@Items@default'), readonly = shallowRef(false), locked = shallowRef('')
+  const binding = shallowRef<DataViewKey>('S@Items@default'), readonly = shallowRef(false), locked = shallowRef('')
   const Host = defineComponent({setup() {
     const {sparkProvide} = useSparkComponent({type: 'checkbox-test'})
     sparkProvide(PAGE_RUNTIME, runtime); sparkProvide(DATA_ROW, {id: 'OUTER', enabled: 1})

@@ -16,6 +16,7 @@ import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import {useRoute} from 'vue-router'
 import {capturePageRoute, PAGE_RUNTIME, RendererSection, SparkPageRenderer, useSparkComponent, type GraphSelection} from '@spark-appworks/spark-component'
 import {isRecord} from '@spark-appworks/spark-utils'
+import type {DataViewKey} from '@spark-appworks/spark-data'
 import {
   FLOW_DESIGN_SCENARIO_ID, FLOW_RELATION_EDGE_MARKERS, addFlowDesignEdge,
   addFlowDesignNode,
@@ -44,12 +45,12 @@ const prepared = shallowRef<FlowDesignPreparedViews>(),loadedTarget=ref('')
 const pendingRead = ref<'workspace' | 'directory'>()
 let verifyReadback: ((assertCurrent:()=>void)=>Promise<void>) | undefined
 const readbackPending = computed(() => pendingRead.value !== undefined)
-const acceptedNodeAuthKey = ref('')
+const acceptedNodeAuthKey = ref<DataViewKey | undefined>()
 const nodeAuthViewKey = computed(() => {
   revision.value
   const key = acceptedNodeAuthKey.value
   const view = key ? sparkConsume(PAGE_RUNTIME)?.resolveView(key) : undefined
-  if (!view) return ''
+  if (!view) return undefined
   try {
     captureFlowDesignNodeAuthSelection(view)
     return key
@@ -176,7 +177,7 @@ function assertNodeAuthCanChangeSelection(): void {
 
 function applyGraphSelection(selection: Pick<GraphSelection, 'kind' | 'id'> | null): void {
   nodeAuthSelectionVersion++
-  acceptedNodeAuthKey.value = ''
+  acceptedNodeAuthKey.value = undefined
   graphSelection.value = selection
   if (selection?.kind !== 'node') return
   const viewKey = prepared.value?.nodeViewKey

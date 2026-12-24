@@ -8,6 +8,8 @@ AI用途：按打开时的规则身份绑定表单，避免列表换行改变提
   <slot />
 </template>
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed,ref} from 'vue'
 import {isRecord} from '@spark-appworks/spark-utils'
 import * as Components from '@spark-appworks/spark-component'
@@ -20,7 +22,7 @@ import {
 } from '@spark-appworks/spark-batch'
 
 const {PAGE_RUNTIME,useSparkComponent,useDataViewRecordEditing}=Components
-const props=withDefaults(defineProps<{dataViewKey:string;recordId:string|number;fieldOptionsKey:string;created?:boolean}>(),{created:false})
+const props=withDefaults(defineProps<{dataViewKey:DataViewKey;recordId:string|number;fieldOptionsKey:string;created?:boolean}>(),{created:false})
 const emit=defineEmits<{close:[]}>()
 const {sparkConsume}=useSparkComponent({type:'excel-import-transform-rule-dialog'})
 const editable=['rule_name','rule_type','source_field','target_field','sort_order','enabled','on_error','condition_json','config_json']

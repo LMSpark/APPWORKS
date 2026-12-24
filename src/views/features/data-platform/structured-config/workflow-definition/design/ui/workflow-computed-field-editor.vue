@@ -27,11 +27,13 @@ AI用途：用原字段视图编辑计算字段，确认后回到查询宿主统
  </section>
 </template>
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed,onBeforeUnmount,ref,watchEffect} from 'vue'
 import {buildDataViewKey,type DataSet} from '@spark-appworks/spark-data'
 import {RendererButton,RendererDialog,RendererForm,FieldText,FieldValueFunction} from '@spark-appworks/spark-component'
 import {WorkflowComputedFields} from '@/platform-adapters/resources/structured-config/workflow-definition/fields/query-computed-fields'
-const props=defineProps<{dataSet:DataSet;workflowId:string;nodeId:string;revision:number;disabled:boolean;inputParameterDataViewKey:string}>()
+const props=defineProps<{dataSet:DataSet;workflowId:string;nodeId:string;revision:number;disabled:boolean;inputParameterDataViewKey:DataViewKey}>()
 const emit=defineEmits<{pendingChange:[value:boolean]}>()
 const visible=ref(false),busy=ref(false),created=ref(false),fieldId=ref(''),error=ref(''),functionOpen=ref(false)
 const view=props.dataSet.getView('Base_DataModel_Field')!

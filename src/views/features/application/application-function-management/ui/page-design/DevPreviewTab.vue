@@ -49,7 +49,7 @@ AI用途：需要理解页面设计如何预览工具时，用本模块定位。
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch, onMounted, onBeforeUnmount } from 'vue'
 import { buildDataViewKey, ensureDataSetStaticInputTable, restrictPreviewDataSet } from '@spark-appworks/spark-data'
-import type { DataSet, DataTable, DataView } from '@spark-appworks/spark-data'
+import type {DataSet, DataTable, DataView, DataViewKey} from '@spark-appworks/spark-data'
 import { DisplayAlert,DisplayEmpty,FieldSwitch,RendererButton,RendererForm,SparkPageRenderer,PAGE_RUNTIME,useSparkComponent } from '@spark-appworks/spark-component'
 import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
 import {PageTool, parseConfigToolPageId, ScenarioDefinitionDocument, ScenarioViewConfig, type PageRuntime} from '@spark-appworks/spark-project-model'
@@ -71,7 +71,7 @@ const parseError = ref<string | null>(null)
 const previewRuntime = shallowRef<PageRuntime | null>(null)
 const routeSnapshot = shallowRef<PageRoute>({path:'',fullPath:'',name:null,params:{},query:{},hash:''})
 const previewInputView = shallowRef<DataView>()
-const previewInputViewKey = ref('')
+const previewInputViewKey = ref<DataViewKey | undefined>()
 const previewInputScopeKey = ref('')
 const previewInputRevision = ref(0)
 let previewInputDataSet: DataSet | undefined
@@ -187,7 +187,7 @@ function releasePreviewInput():void {
     &&dataSet.getView(tableName,'default')===view)dataSet.removeTable(tableName)
   if(previewInputProvidedRuntime){sparkRemove(PAGE_RUNTIME);previewInputProvidedRuntime=false}
   previewInputDataSet=undefined;previewInputTableName=undefined;previewInputTable=undefined
-  previewInputView.value=undefined;previewInputViewKey.value='';previewInputScopeKey.value=''
+  previewInputView.value=undefined;previewInputViewKey.value=undefined;previewInputScopeKey.value=''
   previewInputRevision.value++
 }
 

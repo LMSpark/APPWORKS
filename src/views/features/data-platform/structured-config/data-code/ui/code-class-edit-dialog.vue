@@ -27,16 +27,18 @@ AI用途：为当前分类编辑引用表和字段；提供完整分类绑定、
   <CodeReferenceTableDialog v-if="choosingReference" :data-view-key="dataViewKey" :record-id="classId" target-kind="class" :validate-target="validateReferenceTarget" @applied="referenceApplied" @close="choosingReference = false" />
 </template>
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {onBeforeUnmount, ref, watch} from 'vue'
 import {buildDataViewKey, parseDataViewKey, RequestState, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, FieldSelect, FieldText, RendererButton, RendererDialog, RendererForm, useSparkComponent} from '@spark-appworks/spark-component'
 import CodeReferenceTableDialog from './code-reference-table-dialog.vue'
-const props = defineProps<{dataViewKey: string; classId: string | number; busTableRowid: string}>()
+const props = defineProps<{dataViewKey: DataViewKey; classId: string | number; busTableRowid: string}>()
 const emit = defineEmits<{close: []; accepted: []}>()
 const {sparkConsume} = useSparkComponent({type: 'code-class-edit-dialog'}), runtime = sparkConsume(PAGE_RUNTIME)
 const target = {...props}, parsed = parseDataViewKey(target.dataViewKey)
-const businessFieldsKey = parsed?.scope ? buildDataViewKey('Base_TblField', 'default', parsed.scope) : ''
-const referenceFieldsKey = parsed?.scope ? buildDataViewKey('Base_TblField', 'referenceFields', parsed.scope) : ''
+const businessFieldsKey = parsed?.scope ? buildDataViewKey('Base_TblField', 'default', parsed.scope) : undefined
+const referenceFieldsKey = parsed?.scope ? buildDataViewKey('Base_TblField', 'referenceFields', parsed.scope) : undefined
 const loading = ref(true), closing = ref(false), ready = ref(false), error = ref('')
 const choosingReference = ref(false)
 let active = true, view: DataView | undefined, original: DataRow | null = null, referenceId = ''
@@ -62,7 +64,7 @@ function validateReferenceTarget(): void {current()}
 async function referenceApplied(): Promise<void> {
   loading.value = true; ready.value = false
   try {
-    const row = current(true), reference = runtime?.resolveView(referenceFieldsKey)
+    const row = current(true), reference = referenceFieldsKey ? runtime?.resolveView(referenceFieldsKey) : undefined
     if (typeof row['TableRowid'] !== 'string' || !row['TableRowid'] || !reference) throw new Error('引用表身份缺失')
     referenceId = row['TableRowid']; reference.queryContext = {...reference.queryContext, referenceTableRowid: referenceId}
     await reference.refresh()
@@ -71,7 +73,8 @@ async function referenceApplied(): Promise<void> {
   } catch (cause) {if (active) error.value = cause instanceof Error ? cause.message : String(cause)}
   finally {if (active) loading.value = false}
 }
-function optionView(key: string, tableId: string): DataView {
+function optionView(key: DataViewKey | undefined, tableId: string): DataView {
+  if (!key) throw new Error('字段候选视图缺失')
   const options = runtime?.resolveView(key)
   if (!options || options.loadingError) throw options?.loadingError ?? new Error('字段候选视图缺失')
   const parameter = options.viewId === 'referenceFields' ? 'referenceTableRowid' : 'busTableRowid'

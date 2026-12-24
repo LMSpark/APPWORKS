@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 /**
  * @module app:views/features/application/smart-bid/authoring/model/review/content-approval-reader
  * 职责：按项目和原批准 ID 读取动作45的固定 Approval 记录。
@@ -37,7 +38,7 @@ export async function readContentApproval(host:ContentRevisionReadHost,approvalI
 }
 
 function bindApproval(view:DataView,row:DataView['rows'][number],selection:Readonly<{
- dataViewKey:string;projectId:string;approvalId:string;assertScope:()=>void;assertResult:()=>void
+ dataViewKey:DataViewKey;projectId:string;approvalId:string;assertScope:()=>void;assertResult:()=>void
 }>){
  const {dataViewKey,projectId,approvalId,assertScope,assertResult}=selection
  if(row['id']!==approvalId||row['projectId']!==projectId)throw Error('CONTENT_APPROVAL_UNAVAILABLE')

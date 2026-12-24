@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 /**
  * @module app:views/features/application/smart-bid/authoring/model/content-candidate-reader
  * 职责：在原正文运行实例串联候选修订、同版清单及完整节点成员。
@@ -722,7 +723,7 @@ export async function readCandidateContent(host:ContentRevisionReadHost,selectio
   const assertContext=()=>{assertCurrent();assertConsumer?.()}
   const basisRevision=await readContentRevisionBasis({...host,assertCurrent:assertContext},revisions)
   const assertRevisions=()=>{assertContext();basisRevision.assertCurrent()}
-  const readVersion=async(revisionKey:string|null,role:ContentSnapshotRole):Promise<PreviewVersion|null>=>{
+  const readVersion=async(revisionKey:DataViewKey|null,role:ContentSnapshotRole):Promise<PreviewVersion|null>=>{
    assertRevisions()
    if(revisionKey===null)return null
    const view=host.runtime.resolveView(revisionKey),revisionRow=view?.rows[0],hash=revisionRow?.['snapshotHash']
@@ -741,7 +742,7 @@ export async function readCandidateContent(host:ContentRevisionReadHost,selectio
   const captureSelection=(input:CandidateNodeSelection)=>captureNodeSelection(input,input.role==='candidate'?versions.candidate:head,assertPreview)
   return Object.freeze({...versions,
    async verifyRootHashes(contract:string){
-    const verify=(revisionDataViewKey:string,snapshotIndex:ContentSnapshotIndexBinding)=>verifyReadableRevisionRoot({
+    const verify=(revisionDataViewKey:DataViewKey,snapshotIndex:ContentSnapshotIndexBinding)=>verifyReadableRevisionRoot({
      host:{...host,assertCurrent:assertPreview},revisionDataViewKey,snapshot:snapshotIndex,contract,
     })
     const [candidateRoot,basisRoot,headRoot]=await Promise.all([

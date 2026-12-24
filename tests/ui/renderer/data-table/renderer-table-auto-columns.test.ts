@@ -3,7 +3,7 @@ import {config, flushPromises, mount} from '@vue/test-utils'
 import {defineComponent, effectScope, h, onBeforeUnmount, shallowRef, type Ref} from 'vue'
 import ElementPlus, {ElTable, ElTableColumn} from 'element-plus'
 import {FieldText, RendererTable, Spark, PAGE_COMPONENT_REGISTRY, PAGE_RUNTIME, type RendererTableApi, useSparkComponent, type RTableProps} from '@spark-appworks/spark-component'
-import {DataSet, resolveDataViewMember, type SparkNode} from '@spark-appworks/spark-data'
+import {DataSet, resolveDataViewMember, type SparkNode, type DataViewKey} from '@spark-appworks/spark-data'
 import {Logger} from '@spark-appworks/spark-utils'
 import {createPageComponentRegistry} from '../../../../packages/spark-component/src/page/context/page-component-registry'
 import {createRendererTableZeroCode} from '../../../../packages/spark-component/src/components/containers/data-views/RendererTable/zero-code'
@@ -23,7 +23,7 @@ async function tableFixture(children?: SparkNode[], keyless = false, editable = 
   onCurrentChange?: RTableProps['onCurrentChange']
   onRowClick?: RTableProps['onRowClick']
   groupVersion?: string
-  binding?: Ref<string>
+  binding?: Ref<DataViewKey>
 } = {}) {
   const stubs = {...config.global.stubs}
   delete stubs['el-table']; delete stubs['el-table-column']
@@ -272,7 +272,7 @@ describe('RendererTable automatic columns', () => {
       expect(view.value).toBe('O1')
       const {tableApi} = createRendererTableZeroCode({props: {}, resolvedView: {value: view}, nativeTableRef: {value: null}, logger: Logger('value-test')})
       expect(tableApi.getValue()).toEqual(['O1'])
-      expect(resolveDataViewMember({dataViewKey: 'SPACE@Orders@default', dataMember: 'value'}, dataSet)).toEqual(['O1'])
+      expect(resolveDataViewMember({dataViewKey: 'SPACE@Orders@default' as DataViewKey, dataMember: 'value'}, dataSet)).toEqual(['O1'])
       view.clearSelectedRows()
       expect(view.currentRow).toBe(row)
       expect(tableApi.getValue()).toEqual([])
@@ -358,7 +358,7 @@ describe('RendererTable automatic columns', () => {
   })
 
   it('syncs a cancelled asynchronous current-change to the newly bound DataView', async () => {
-    const binding = shallowRef('SPACE@Orders@default')
+    const binding = shallowRef<DataViewKey>('SPACE@Orders@default')
     const onCurrentChange = vi.fn<NonNullable<RTableProps['onCurrentChange']>>(async (row, _previous, control) => {
       if (row?.['id'] === 'O2') {
         control.cancel = true

@@ -52,7 +52,7 @@ export async function dispatchSinglePatch({view, id, patch, ctx, scope, row, dec
     const current = dataViewKey === undefined ? ctx.getDataSource?.() : ctx.resolveView(dataViewKey)
     if (current !== view) return false
     const expected = applied ?? row
-    const source = target === 'scope' ? resolveReactiveRow(scope?.row) : view.currentRow
+    const source = target === 'scope' ? resolveReactiveRow(scope?.row) : view.currentRowExplicit ? view.currentRow : null
     return (toRaw(source) === toRaw(row) || toRaw(source) === toRaw(expected))
       && resolveDataViewRow(view, expected) === expected
       && matchesKey(expected)
@@ -79,7 +79,7 @@ export function capturePatchSelection({ctx, view, decorator, rows}: SelectionDis
     if (ctx.isCurrent?.() === false || view.destroyed || decorator.target !== 'selected' || decorator.dataViewKey !== dataViewKey) return false
     const current = dataViewKey === undefined ? ctx.getDataSource?.() : ctx.resolveView(dataViewKey)
     if (current !== view) return false
-    const selected = view.selectedRows
+    const selected = view.selectionExplicit ? view.selectedRows : []
     return selected.length === expected.length && expected.every(({row, matchesKey}, i) =>
       selected[i] === row && matchesKey(row))
   }

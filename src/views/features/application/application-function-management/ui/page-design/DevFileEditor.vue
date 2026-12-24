@@ -93,7 +93,7 @@ AI用途：需要理解页面设计如何编辑工具文件时，用本模块定
 import { computed,onBeforeUnmount,ref,shallowRef,toRaw,watch } from 'vue'
 import * as SparkComponent from '@spark-appworks/spark-component'
 import type { RToolbarProps } from '@spark-appworks/spark-component'
-import type {DataView} from '@spark-appworks/spark-data'
+import type {DataView, DataViewKey} from '@spark-appworks/spark-data'
 import { buildDataViewKey } from '@spark-appworks/spark-data'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/resources/application/catalog-scenario-identity'
 import { createRuleJsonSchema, createRuleTreePolicy } from '@/services/project-model-artifacts'
@@ -221,7 +221,7 @@ watch([()=>props.state.activePageId.value,()=>fileEditor.isReady.value,resolvedA
   finally{if(current===fileViewRevision){fileRuntimeBootstrapPending=false;fileDataViewLoading.value=false}}
 },{immediate:true})
 
-function resolveCurrentFileViewKey(view:DataView):string|undefined{
+function resolveCurrentFileViewKey(view:DataView):DataViewKey|undefined{
   const runtime=props.state.blueprintPageRuntime.value,dataSet=view.dataSet
   if(!runtime?.isLoaded||!dataSet||typeof dataSet.scenarioId!=='string'||runtime.getDataSet(dataSet.scenarioId)!==dataSet)return undefined
   const key=buildDataViewKey(view.tableName,view.viewId,dataSet.scenarioId)

@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it, onTestFinished} from 'vitest'
 import {config, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {defineComponent, h, ref, type VNode} from 'vue'
 import ElementPlus, {ElInput, ElInputNumber, ElSelect, ElSwitch} from 'element-plus'
-import {SparkData, type DataView} from '@spark-appworks/spark-data'
+import {SparkData, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {FieldNumber, FieldSelect, FieldSwitch, FieldText, Spark, PAGE_RUNTIME, RendererForm, RendererDetail, RendererTable, useSparkComponent} from '@spark-appworks/spark-component'
 
@@ -19,7 +19,7 @@ async function fixture(cfg: unknown, children: () => VNode[], includeReaders = f
   view.setCurrentRowById('a')
   const wrapper = mount(defineComponent({setup() {
     const {sparkProvide} = useSparkComponent({type: 'member-test'}); sparkProvide(PAGE_RUNTIME, runtime)
-    const props = {dataViewKey: 'S@Ent@default', autoColumns: false, showDataViewMeta: false}
+    const props = {dataViewKey: 'S@Ent@default' as DataViewKey, autoColumns: false, showDataViewMeta: false}
     return () => includeReaders ? h('section', [h(RendererForm, props, children), h(RendererDetail, props, children),
       h(RendererTable, {...props, showPagination: false}, children)]) : h(RendererForm, props, children)
   }}), {global: {plugins: [ElementPlus, Spark.createPlugin()]}})

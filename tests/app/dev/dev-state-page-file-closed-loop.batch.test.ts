@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 import {sha256} from '@spark-appworks/spark-utils'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { createApp, effectScope } from 'vue'
@@ -43,7 +44,7 @@ it.each(['rebind', 'undo', 'unused', 'stable', 'freshNode', 'foreignPlan', 'expi
     const read = vi.spyOn(getAppProjectBlueprintWorkspace({projectId:'APP-A'}), 'getScenarioViews').mockReturnValue(file)
     if (mode === 'unavailable') read.mockImplementationOnce(() => {throw Error('场景读取失败')})
     const text = JSON.stringify([mode === 'unused' ? {type:'r-text', id:'label', props:{label:'工单'}}
-      : {type:'r-table', id:'list', props:{dataViewKey:'OTHER@Orders@default'}}])
+      : {type:'r-table', id:'list', props:{dataViewKey:'OTHER@Orders@default' as DataViewKey}}])
     try {
       pageDesignAiRun.run.mockImplementationOnce(async () => {
         const context = readPageDesignRunContext('orders')

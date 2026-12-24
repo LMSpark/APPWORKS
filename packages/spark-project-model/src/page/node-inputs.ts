@@ -5,7 +5,7 @@
  * 边界：仅消费宿主已确认的声明，不解析 URL，不授予查询权限。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
-import {parseDataViewKey, type DataViewQueryContext} from '@spark-appworks/spark-data'
+import {isDataViewKey, parseDataViewKey, type DataViewKey, type DataViewQueryContext} from '@spark-appworks/spark-data'
 
 /** 固定值由节点独占。未固定的参数允许调用方提供，缺失才考虑默认值。 */
 type NodeInputRule = Readonly<{
@@ -20,7 +20,7 @@ type NodeInputRule = Readonly<{
   /** 缺少实参时使用的类型匹配值，与固定值互斥。 */
   defaultValue?:unknown
   /** 场景、模型、视图三段完整键，省略时仅交给页面。 */
-  viewKey?:string
+  viewKey?:DataViewKey
 }>
 
 /** 声明与调用实参分离，未指定视图的参数仅进入页面调用快照。 */
@@ -35,7 +35,7 @@ function isRule(rule:unknown):rule is NodeInputRule {
   return isRecord(rule)&&typeof rule['type']==='string'&&['string','number','boolean','array','object'].includes(rule['type'])
     &&Object.keys(rule).every(key=>['type','fixed','defaultValue','required','nullable','viewKey'].includes(key))
     &&['required','nullable'].every(key=>!Object.hasOwn(rule,key)||typeof rule[key]==='boolean')
-    &&(!Object.hasOwn(rule,'viewKey')||typeof rule['viewKey']==='string')
+    &&(!Object.hasOwn(rule,'viewKey')||typeof rule['viewKey']==='string'&&isDataViewKey(rule['viewKey']))
 }
 
 function accepts(rule:NodeInputRule,value:unknown):boolean {

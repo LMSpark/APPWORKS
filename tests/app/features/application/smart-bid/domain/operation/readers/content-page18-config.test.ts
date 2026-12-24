@@ -3,7 +3,7 @@ import {buildPageService} from '@spark-appworks/spark-component'
 import {createMemoryHistory,createRouter} from 'vue-router'
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {createContentOperationScriptHost,type ContentOperationDispatch} from '@/views/features/application/smart-bid/authoring/ui/entry/content-operation-script-host'
-import type {SparkNode} from '@spark-appworks/spark-data'
+import type {SparkNode, DataViewKey} from '@spark-appworks/spark-data'
 import rule from '@/views/features/application/smart-bid/authoring/page18/rule.json'
 import script from '@/views/features/application/smart-bid/authoring/page18/script.js?raw'
 import {executeActionDescriptor} from '../../../../../../../../packages/spark-component/src/page/actions/action-executor'
@@ -57,7 +57,7 @@ it('keeps page 18 zero-script and binds its directory through the standard DataV
  expect(script.trim()).toBe('')
  const directory=rule[0]?.children?.[0]
  expect(directory).toMatchObject({type:'r-toolbar',props:{
-  dataViewKey:'D3BBA1F0780056C837AC35E9825CAD5A@ContentProject@projects',
+  dataViewKey:'D3BBA1F0780056C837AC35E9825CAD5A@ContentProject@projects' as DataViewKey,
  }})
  expect(buttons(rule).map(node=>node.props?.['label'])).toEqual(expect.arrayContaining([
   '读取操作目录','派发当前操作','核对原试次交接','查看原实发 JSON','查看业务回执 JSON','查看返工交接',

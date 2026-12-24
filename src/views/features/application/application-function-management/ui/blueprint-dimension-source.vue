@@ -31,7 +31,7 @@ AI用途：调整维度来源设计布局时修改本组件，不在此另建查
       <DisplayAlert v-if="sourceLabel" :description="`当前来源：${sourceLabel}`" alert-type="info" :closable="false" />
       <template v-if="bindingId !== undefined">
         <h3>来源绑定</h3>
-        <FeatureRecordFields :key="bindingFormVersion" :data-view-key="bindingViewKey" :record-id="bindingId" :specs="bindingSpecs" :locked="locked" :columns="2" />
+        <FeatureRecordFields v-if="bindingViewKey" :key="bindingFormVersion" :data-view-key="bindingViewKey" :record-id="bindingId" :specs="bindingSpecs" :locked="locked" :columns="2" />
 
         <template v-if="sourceKind === 'data-model'">
           <div class="dimension-source__header">
@@ -43,7 +43,7 @@ AI用途：调整维度来源设计布局时修改本组件，不在此另建查
           </div>
           <RendererTable :data-view-key="collectionViewKey" :children="[...collectionColumns]" :actions="collectionActions"
             :show-data-view-meta="false" :show-pagination="false" />
-          <FeatureRecordFields v-if="collectionId !== undefined" :key="String(collectionId)" :data-view-key="collectionViewKey"
+          <FeatureRecordFields v-if="collectionViewKey && collectionId !== undefined" :key="String(collectionId)" :data-view-key="collectionViewKey"
             :record-id="collectionId" :specs="collectionSpecs" :locked="locked" :columns="2" />
 
           <div class="dimension-source__header">

@@ -5,6 +5,7 @@
  * AI用途：原生设计页将标准组件绑定到runtime和dataViewKey，关闭时dispose。
  */
 import * as SparkData from '@spark-appworks/spark-data'
+import type { DataViewKey } from '@spark-appworks/spark-data'
 import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
 import {PageRuntime, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import type {DesignSessionCommandGate} from '../../model-source/data-space-definition-save'
@@ -26,7 +27,7 @@ export class LowcodeDataSpaceQueryPreview {
   readonly runtime: PageRuntime
   readonly #session: NativePageRuntimeSession
   /** 目标空间ID@正式模型注册名@命名视图ID。 */
-  readonly dataViewKey: string
+  readonly dataViewKey: DataViewKey
   readonly #contexts = new Map<SparkData.DataView, SparkData.DataViewQueryContext>()
   readonly #disposeListeners = new Set<() => void>()
   #disposed = false

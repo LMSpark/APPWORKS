@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest'
 import {config, flushPromises, mount} from '@vue/test-utils'
 import {defineComponent, h, shallowRef} from 'vue'
 import ElementPlus, {ElSelect, ElTable, ElTableColumn} from 'element-plus'
-import {DataSet} from '@spark-appworks/spark-data'
+import {DataSet, type DataViewKey} from '@spark-appworks/spark-data'
 import {FieldColor, FieldHtmlEditor, FieldIcon, FieldSelect, RendererTable, Spark, PAGE_RUNTIME, DATA_ROW, useSparkComponent} from '@spark-appworks/spark-component'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
@@ -39,7 +39,7 @@ async function fixture(onChange?: () => Promise<void>) {
   const runtime = new PageRuntime({pageId: 'select-test', scenarioIds: ['S'], loadScenario: async () => ds})
   await runtime.load(); cleanups.push(() => runtime.dispose())
   const registry = Spark.createRegistry(); registry.register({type: 'r-select', component: FieldSelect})
-  const binding = shallowRef('S@Items@default'), readonly = shallowRef(false), locked = shallowRef(''), showControl = shallowRef(true), doubleClick = shallowRef(false)
+  const binding = shallowRef<DataViewKey>('S@Items@default'), readonly = shallowRef(false), locked = shallowRef(''), showControl = shallowRef(true), doubleClick = shallowRef(false)
   const extra = shallowRef<Record<string, unknown>>({})
   const Host = defineComponent({setup() {
     const {sparkProvide} = useSparkComponent({type: 'select-test'})
@@ -156,7 +156,7 @@ it('projects text, icons, colors and select hints from the authorized fields on 
   const host = defineComponent({setup() {
     const {sparkProvide} = useSparkComponent({type: 'cell-display'})
     sparkProvide(PAGE_RUNTIME, runtime)
-    return () => h(RendererTable, {dataViewKey: 'S@Items@default', autoColumns: false, showPagination: false, showDataViewMeta: false},
+    return () => h(RendererTable, {dataViewKey: 'S@Items@default' as DataViewKey, autoColumns: false, showPagination: false, showDataViewMeta: false},
       {default: () => [
         h(FieldHtmlEditor, {field: 'note'}), h(FieldIcon, {field: 'icon'}), h(FieldColor, {field: 'color'}),
         h(FieldSelect, {field: 'metadata', valuePath: ['status'], cellTitleField: 'metadata',

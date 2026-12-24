@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {defineComponent, h} from 'vue'
@@ -29,7 +30,7 @@ async function open() {
   const Host = defineComponent({setup() {
     const {sparkProvide} = useSparkComponent({type: 'feature-record-test'})
     sparkProvide(PAGE_RUNTIME, f.runtime)
-    return () => h(FeatureRecordDialog, {dataViewKey: 'REPORT@Base_ReportInfo@default', recordId: 'I1', title: '编辑',
+    return () => h(FeatureRecordDialog, {dataViewKey: 'REPORT@Base_ReportInfo@default' as DataViewKey, recordId: 'I1', title: '编辑',
       specs: [{field: 'RptName', label: '名称', required: true},
         {field: 'RptDesc', label: '说明', kind: 'textarea', when: (row: Record<string, unknown>) => row['RptName'] === '新名称'}],
       onClose: closed})
@@ -95,7 +96,7 @@ describe('共享记录字段表单', () => {
     const Host = defineComponent({setup() {
       const {sparkProvide} = useSparkComponent({type: 'feature-record-test'})
       sparkProvide(PAGE_RUNTIME, f.runtime)
-      return () => h(FeatureRecordFields, {dataViewKey: 'REPORT@Base_ReportInfo@default', recordId: 'I1',
+      return () => h(FeatureRecordFields, {dataViewKey: 'REPORT@Base_ReportInfo@default' as DataViewKey, recordId: 'I1',
         row: f.info.getEditingRow('I1') ?? undefined,
         specs: [{field: 'RptName', label: '名称', kind: 'select', labelJoiner: ' / '}]})
     }})

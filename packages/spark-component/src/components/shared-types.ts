@@ -10,7 +10,7 @@
  * ValueRef<T> 是 Vue Ref<T> 的最小结构约束，
  * 用于纯 TS 文件中接受 ref-like 对象而无需 import vue。
  */
-import type { DataMember, DataView, DataViewFilterOperator } from '@spark-appworks/spark-data'
+import type { DataMember, DataView, DataViewFilterOperator, DataViewKey } from '@spark-appworks/spark-data'
 import type { SparkNode, SparkNodeChildren } from '@spark-appworks/spark-data'
 import type {
   AddRowHandler,
@@ -118,7 +118,7 @@ export type SparkDataDisplayProps<TValue = unknown> = {
    */
   value?: TValue
   /** DataView 定位键，用于从页面数据空间读取展示值。 */
-  dataViewKey?: string
+  dataViewKey?: DataViewKey | undefined
   /** DataView 成员枚举值。 */
   dataMember?: DataMember | `${DataMember}`
   /** DataView 成员内部业务字段或点路径。 */
@@ -155,7 +155,7 @@ export type SparkFieldSemanticProps<TValue = unknown> = {
   /** 用作筛选条件时由父容器读取的操作符。显式值优先于字段默认推断，须通过过滤表达式校验。 */
   filterOp?: DataViewFilterOperator
   /** 值所属视图，完整键为数据空间ID@模型名称@视图名称；省略时继承父数据上下文，显式键不存在则报错。 */
-  dataViewKey?: string
+  dataViewKey?: DataViewKey | undefined
   /** 值的数据成员，默认currentRow。currentRow/value的字段可按数据权限编辑，其余成员只读。 */
   dataMember?: DataMember | `${DataMember}`
   /** 数据成员的字段；优先于field。字段编辑必须定位实际列，选项来源仍由optionDataViewKey或字段级联定义。 */
@@ -534,7 +534,7 @@ export type SparkOptionFieldProps<TValue = unknown, TOption = unknown> = SparkFi
      * 完整键例如 `CATALOG@Categories@default`，从本次运行实例的DataView生成候选。
      * 直接查询在途或失败时不使用旧候选、不回退静态options；错误可见，原字段值保留，恢复成功后再允许选择。
      */
-    optionDataViewKey?: string
+    optionDataViewKey?: DataViewKey | undefined
     /** 直接绑定DataView.rows时按顺序读取含编辑覆盖的候选标题；空值继续，脱敏立即显示掩码，不可读字段跳过，全部为空时使用可读选项值。省略沿用optionLabelField；不用于级联临时结果或其他数据成员。 */
     optionLabelFields?: string[]
     /** 与optionLabelFields配合，连接非空可读标题；任一标题脱敏则整体脱敏。显示字段不得与选项身份字段相同。 */
@@ -720,7 +720,7 @@ export type SparkTableModelProps = {
    * 完整格式为 `scenarioId@modelName@viewId`（数据空间ID@模型名称@视图名称），由本次 PageRuntime 校验身份并解析。
    * `modelName@viewId` 仅在运行实例明确主场景时使用；已有 `#scenarioId@modelName@viewId` 保留读取兼容，新配置不生成前导 #。
    */
-  dataViewKey?: string
+  dataViewKey?: DataViewKey | undefined
   /** DataView 成员枚举值，用于读取 DataView 输出成员。 */
   dataMember?: DataMember | `${DataMember}`
   /** DataView 成员内部业务字段或点路径。 */

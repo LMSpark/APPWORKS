@@ -1,5 +1,5 @@
 import {beforeEach,describe,expect,it,vi} from 'vitest'
-import {DataSet} from '@spark-appworks/spark-data'
+import {DataSet, type DataViewKey} from '@spark-appworks/spark-data'
 import type {PageDesignFileCall} from '@/services/page-design/page-design-inline-delivery'
 import {ProjectWorkspace,ScenarioViewConfig,type PageToolFileName} from '@spark-appworks/spark-project-model'
 import type {AiRunAdapterState,AiRunSnapshot} from '@spark-appworks/spark-app'
@@ -421,7 +421,7 @@ it.each(['absent', 'unloaded', 'excluded'])('checks unresolved scene before auto
   const {dataSet, savePageFile} = await bindScriptFile(editor, 'rule.json')
   const save = vi.fn(savePageFile)
   const interrupted = vi.fn()
-  const text = JSON.stringify([{id:'list',type:'r-table',props:{dataViewKey:'EXTRA@Orders@default'}}])
+  const text = JSON.stringify([{id:'list',type:'r-table',props:{dataViewKey:'EXTRA@Orders@default' as DataViewKey}}])
   try {
     const run = runPageDesignAiSession({
       editor, requestId:'source-test', pageId:'orders', description:'工单列表',
@@ -791,10 +791,10 @@ it('reports all independent rule conflicts without reading undeclared scenarios 
     }]}}}},
   })))
   const text = JSON.stringify([
-    {id:'foreign',type:'r-table',props:{dataViewKey:'OTHER@Orders@default'}},
-    {id:'missing',type:'r-table',props:{dataViewKey:'EXTRA@Orders@retired'}},
+    {id:'foreign',type:'r-table',props:{dataViewKey:'OTHER@Orders@default' as DataViewKey}},
+    {id:'missing',type:'r-table',props:{dataViewKey:'EXTRA@Orders@retired' as DataViewKey}},
     ...['oldTitle','oldStatus'].map(dataField => ({id:dataField,type:'r-text',
-      props:{dataViewKey:'EXTRA@Orders@default',dataMember:'currentRow',dataField}})),
+      props:{dataViewKey:'EXTRA@Orders@default' as DataViewKey,dataMember:'currentRow',dataField}})),
   ])
   try {
     const run = runPageDesignAiSession({editor,readScenarioConfig,requestId:'source-test',pageId:'orders',description:'审查工单',
@@ -831,7 +831,7 @@ it.each(['default','local'])('rechecks projected registration after the final ho
   const readScenarioConfig = vi.fn(() => new ScenarioViewConfig('EXTRA',JSON.stringify({
     scenarioId:'EXTRA',tables:{Orders:{modelBinding:{modelId:'1',modelName:'Orders'},views:{default:{}}}},
   })))
-  const text = JSON.stringify([{type:'r-table',id:'list',props:{filter:{},dataViewKey:'EXTRA@Orders@default'}}])
+  const text = JSON.stringify([{type:'r-table',id:'list',props:{filter:{},dataViewKey:'EXTRA@Orders@default' as DataViewKey}}])
   try {
     const run = runPageDesignAiSession({
       componentRegistry: mode === 'local' ? registry : undefined,

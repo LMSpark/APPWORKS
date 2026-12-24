@@ -8,7 +8,7 @@ import { computed, shallowRef, watch } from 'vue'
 import type { ComputedRef } from 'vue'
 import type { SparkOptionFieldProps } from '../../shared-types.js'
 import { PAGE_RUNTIME, useSparkConsume } from '../../internal'
-import { DataMember, DataViewSelectionValue, RequestState, resolveDataViewMember } from '@spark-appworks/spark-data'
+import { DataMember, DataViewSelectionValue, RequestState, buildDataViewKey, resolveDataViewMember } from '@spark-appworks/spark-data'
 import { isRecord } from '@spark-appworks/spark-utils'
 import { useFieldCascadeOptions } from './useFieldCascadeOptions'
 import {useActiveFieldRow} from '../context/row/useActiveFieldRow'
@@ -259,7 +259,7 @@ export function useFieldOptions(props: FieldOptionProps, binding = useActiveFiel
               ...(props.optionLabelJoiner === undefined ? {} : {labelJoiner:props.optionLabelJoiner})},
           )
         : resolveDataViewMember({
-            dataViewKey: `${view.tableName}@${view.viewId}`,
+            dataViewKey: buildDataViewKey(view.tableName, view.viewId),
             dataMember: resolvedOptionDataMember.value,
             dataField: props.optionDataField,
           }, view.dataSet))

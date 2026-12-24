@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest'
 import {config, DOMWrapper, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {defineComponent, h, ref} from 'vue'
 import ElementPlus, {ElSelect, ElTabs} from 'element-plus'
-import {SparkData, type DataViewFilterFunctionContext, type SparkNode} from '@spark-appworks/spark-data'
+import {SparkData, type DataViewFilterFunctionContext, type SparkNode, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {Spark, PAGE_RUNTIME, RendererForm, RendererTable, registerAllRenderers, useSparkComponent, FilterValueFunctionDialog} from '@spark-appworks/spark-component'
 import JsonTreeEditor from '../../../../packages/spark-component/src/components/editors/JsonTreeEditor.vue'
@@ -22,7 +22,7 @@ async function fixture(value:unknown = '{"Type":"GetApiPublicParam","ParamName":
   await runtime.load(); runtimes.push(runtime)
   const view = ds.getView('Headers')!; view.setCurrentRowById('a')
   const readonly = ref(false), opened = vi.fn(), functionContext = ref<DataViewFilterFunctionContext>({})
-  const optionKey = ref('S@Params@default')
+  const optionKey = ref<DataViewKey>('S@Params@default')
   const valueFormat=ref<'native'|'text'>(native?'native':'text')
   const host = defineComponent({setup() {
     const {sparkProvide} = useSparkComponent({type: 'value-function-test'})
@@ -30,7 +30,7 @@ async function fixture(value:unknown = '{"Type":"GetApiPublicParam","ParamName":
     return () => {
       const children: SparkNode[] = [{type: 'r-value-function', props: {field: 'value', label: '值函数', onDialogVisibleChange: opened,
         valueFormat:valueFormat.value,functionContext: functionContext.value, readonly: readonly.value, publicParameterDataViewKey: optionKey.value, inputParameterDataViewKey: optionKey.value}}]
-      return h(table ? RendererTable : RendererForm, {autoColumns: false, showPagination: false, dataViewKey: 'S@Headers@default', showDataViewMeta: false,
+      return h(table ? RendererTable : RendererForm, {autoColumns: false, showPagination: false, dataViewKey: 'S@Headers@default' as DataViewKey, showDataViewMeta: false,
         children: grouped ? [{type: 'r-text', props: {field: '__group', label: '输出信息', children}}] : children})
     }
   }})

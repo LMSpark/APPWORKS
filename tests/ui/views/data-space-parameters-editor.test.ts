@@ -2,7 +2,7 @@ import {config, mount, flushPromises, type VueWrapper} from '@vue/test-utils'
 import {defineComponent, h, ref} from 'vue'
 import {afterEach, describe, expect, it, vi} from 'vitest'
 import {FieldJson, PAGE_RUNTIME, Spark, registerAllRenderers, useSparkComponent} from '@spark-appworks/spark-component'
-import {SparkData} from '@spark-appworks/spark-data'
+import {SparkData, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import ElementPlus, {ElTable, ElTableColumn} from 'element-plus'
 import DataSpaceParametersEditor from '../../../src/views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.vue'
@@ -27,7 +27,7 @@ async function fixture(input: Array<Record<string, unknown>>, noCrypto = false) 
   if(noCrypto)vi.stubGlobal('crypto',undefined)
   const disabled=ref(false),pending=ref(false)
   const Host=defineComponent({setup(){useSparkComponent({type:'r-form'}).sparkProvide(PAGE_RUNTIME,runtime)
-    return()=>h(DataSpaceParametersEditor,{dataViewKey:'META@Space@default',disabled:disabled.value,onEditingChange:(value:boolean)=>{pending.value=value}})
+    return()=>h(DataSpaceParametersEditor,{dataViewKey:'META@Space@default' as DataViewKey,disabled:disabled.value,onEditingChange:(value:boolean)=>{pending.value=value}})
   }})
   const wrapper=mount(Host,{attachTo:document.body,global:{plugins:[ElementPlus,Spark.createPlugin()]}})
   cleanup.push(()=>wrapper.unmount());await flushPromises()
@@ -49,7 +49,7 @@ describe('input parameters through the standard JSON field',()=>{
   })
   it('binds the original field with no parameter-copy table and writes directly to the original editing overlay',async()=>{
     const f=await fixture([{rowid:'P',Name:'客户号'}])
-    expect(f.wrapper.getComponent(FieldJson).props()).toMatchObject({dataViewKey:'META@Space@default',dataMember:'currentRow',field:'inputParams',mode:'rows'})
+    expect(f.wrapper.getComponent(FieldJson).props()).toMatchObject({dataViewKey:'META@Space@default' as DataViewKey,dataMember:'currentRow',field:'inputParams',mode:'rows'})
     expect(Object.keys(f.ds.tables)).toEqual(['Space'])
     expect(f.wrapper.findAll('th').map(th=>th.text())).toEqual(['名称','描述','主业务参数'])
     const table=f.wrapper.getComponent(ElTable)

@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { computed, defineComponent, ref, shallowRef } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DataSet, type DataRow } from '@spark-appworks/spark-data'
+import {DataSet, type DataRow, type DataViewKey} from '@spark-appworks/spark-data'
 import DevFileEditor from '@/views/features/application/application-function-management/ui/page-design/DevFileEditor.vue'
 import {LOWCODE_FILE_RESOURCE_REGISTRY} from '@/platform-adapters/resources/repository/file-resource-registry'
 import {ProjectToolVersionResource} from '@/platform-adapters/resources/repository/project-tool-version-resource'
@@ -132,7 +132,7 @@ describe('DevFileEditor snapshot identity', () => {
     expect(state.loadPageToolFileDataView).toHaveBeenCalledWith({pageId: 'page-A', fileName: 'script.js'})
     expect(wrapper.findComponent({name: 'RendererForm'}).props('dataViewKey')).toBe('7AB874097A1E8711A42FD845939A6E05@ProjectToolFile@page-page-A-script.js')
     expect(wrapper.findComponent({name: 'FieldCodeEditor'}).props()).toMatchObject({
-      dataViewKey: '7AB874097A1E8711A42FD845939A6E05@ProjectToolFile@page-page-A-script.js',
+      dataViewKey: '7AB874097A1E8711A42FD845939A6E05@ProjectToolFile@page-page-A-script.js' as DataViewKey,
       dataMember: 'currentRow', dataField: 'text', label: 'script.js', language: 'javascript',
     })
     wrapper.unmount()
@@ -159,7 +159,7 @@ describe('DevFileEditor snapshot identity', () => {
     await flushPromises()
     expect(state.loadPageToolFileDataView).toHaveBeenCalledWith({pageId: 'page-A', fileName: 'style.css'})
     expect(wrapper.findComponent({name: 'FieldCodeEditor'}).props()).toMatchObject({
-      dataViewKey: '7AB874097A1E8711A42FD845939A6E05@ProjectToolFile@page-page-A-style.css',
+      dataViewKey: '7AB874097A1E8711A42FD845939A6E05@ProjectToolFile@page-page-A-style.css' as DataViewKey,
       dataMember: 'currentRow', dataField: 'text', label: 'style.css', language: 'css',
     })
     wrapper.unmount()

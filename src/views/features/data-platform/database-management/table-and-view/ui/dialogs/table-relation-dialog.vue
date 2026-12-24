@@ -43,14 +43,14 @@ AI用途：核对主从角色、对端字段来源和表达式校验状态。
 <script setup lang="ts">
 import {computed} from 'vue'
 import {FieldSelect, FieldText, RendererButton, RendererDialog, RendererFilterExpression, RendererForm} from '@spark-appworks/spark-component'
-import type {DataColumn, DataViewFilterFunctionContext} from '@spark-appworks/spark-data'
+import type {DataColumn, DataViewFilterFunctionContext, DataViewKey} from '@spark-appworks/spark-data'
 import type {DatabaseCatalogRelationSession} from '@/platform-adapters/resources/database/catalog/relation/form-ops'
 
 const cascadeOptions = [{value: 0, label: '否'}, {value: 1, label: '是'}]
 
 const props = defineProps<{
-  dataViewKey: string
-  peerDataViewKey: string
+  dataViewKey: DataViewKey
+  peerDataViewKey: DataViewKey
   peerField: 'pktbid' | 'fktbid'
   session: DatabaseCatalogRelationSession
   currentTableLabel: string

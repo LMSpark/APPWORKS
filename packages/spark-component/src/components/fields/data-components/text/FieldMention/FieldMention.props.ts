@@ -4,6 +4,7 @@
  * 边界：只描述 field-level/data-field 组件的声明式配置，不读取 DataSet、不触发运行时事件，也不直接渲染 DOM。
  * AI用途：生成或修订页面配置时，用本模块判断 field mention 允许哪些 props、哪些字段属于数据绑定，避免把运行时 API 写进配置。
  */
+import type { DataViewKey } from '@spark-appworks/spark-data'
 import type { SparkMultilineFieldProps, SparkNodeProps } from '../../../../shared-types'
 
 /** Mention 候选项：提供展示值、标签、禁用状态和可选的持久化回写值。 */
@@ -54,7 +55,7 @@ export type RMentionProps = SparkNodeProps & SparkMultilineFieldProps & {
       /** 候选项来源与字段映射。 */
       options?: {
         /** 候选项 DataView，例如 `Users@default`。 */
-        dataViewKey?: string
+        dataViewKey?: DataViewKey | undefined
         /**
          * 候选项值字段。
          *

@@ -2,7 +2,7 @@ import {afterEach,expect,it,vi} from 'vitest'
 import {mount,flushPromises,config} from '@vue/test-utils'
 import {defineComponent,h} from 'vue'
 import ElementPlus from 'element-plus'
-import type {DataView,DataRow} from '@spark-appworks/spark-data'
+import type {DataView,DataRow, DataViewKey} from '@spark-appworks/spark-data'
 import {DataSet} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {RendererTree,RendererTable,RendererButton,RendererToolbar,FieldText,Spark,PAGE_RUNTIME,PAGE_RUNTIME_SERVICES,useSparkComponent} from '@spark-appworks/spark-component'
@@ -13,7 +13,7 @@ it.each(['click','currentKey','external'] as const)('selects the original versio
  const view=ds.getView('Rows')!,original=view.rows[0]!
  view.setCurrentRowById(null)
  const runtime=new PageRuntime({pageId:'version-tree',scenarioIds:['SCENE'],loadScenario:async()=>ds});await runtime.load()
- const Host=defineComponent({setup(){const {sparkProvide}=useSparkComponent({type:'version-tree-host'});sparkProvide(PAGE_RUNTIME,runtime);return()=>h(RendererTree,{dataViewKey:'SCENE@Rows@default',...(selection==='external'?{}:{nodeKey:'nodeId'}),showDataViewMeta:false,...(selection==='currentKey'?{currentKey:'NODE'}:{})})}})
+ const Host=defineComponent({setup(){const {sparkProvide}=useSparkComponent({type:'version-tree-host'});sparkProvide(PAGE_RUNTIME,runtime);return()=>h(RendererTree,{dataViewKey:'SCENE@Rows@default' as DataViewKey,...(selection==='external'?{}:{nodeKey:'nodeId'}),showDataViewMeta:false,...(selection==='currentKey'?{currentKey:'NODE'}:{})})}})
  const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin({registry:Spark.createRegistry()})]}});cleanups.push(()=>runtime.dispose(),()=>wrapper.unmount());await flushPromises()
  if(selection==='click'){await wrapper.get('.el-tree-node__content').trigger('click');await flushPromises()}
  if(selection==='external'){view.setCurrentRowById('VERSION');await flushPromises()}
@@ -30,7 +30,7 @@ it.each(['replacement','newer-click','external','unmount'] as const)('rejects a 
  const runtime=new PageRuntime({pageId:'late-tree',scenarioIds:['SCENE'],loadScenario:async()=>ds});await runtime.load()
  let release:()=>void=()=>{};const pending=new Promise<void>(resolve=>{release=resolve})
  const onNodeClick=vi.fn(async(data:DataRow)=>{if(data['nodeId']==='A')await pending})
- const Host=defineComponent({setup(){const {sparkProvide}=useSparkComponent({type:'late-tree-host'});sparkProvide(PAGE_RUNTIME,runtime);return()=>h(RendererTree,{dataViewKey:'SCENE@Rows@default',nodeKey:'nodeId',showDataViewMeta:false,onNodeClick})}})
+ const Host=defineComponent({setup(){const {sparkProvide}=useSparkComponent({type:'late-tree-host'});sparkProvide(PAGE_RUNTIME,runtime);return()=>h(RendererTree,{dataViewKey:'SCENE@Rows@default' as DataViewKey,nodeKey:'nodeId',showDataViewMeta:false,onNodeClick})}})
  const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin({registry:Spark.createRegistry()})]}});cleanups.push(()=>runtime.dispose(),()=>wrapper.unmount());await flushPromises()
  await wrapper.findAll('.el-tree-node__content')[0]!.trigger('click');await flushPromises();expect(onNodeClick).toHaveBeenCalledOnce()
  if(change==='replacement')view.replaceRows(rows.map(row=>({...row})))
@@ -57,7 +57,7 @@ it.each([['tree',false],['table',false],['table',true],['tree',true]] as const)(
  const runtime=new PageRuntime({pageId:'member-tree',scenarioIds:['SCENE'],loadScenario:async()=>ds});await runtime.load()
  const registry=Spark.createRegistry();registry.register({type:'r-button',component:RendererButton});registry.register({type:'r-toolbar',component:RendererToolbar});registry.register({type:'r-text',component:FieldText})
  const click=vi.fn(),actions={children:[{type:'r-button',props:{label:'Run',onClick:click}}]}
- const Host=defineComponent({setup(){const {sparkProvide}=useSparkComponent({type:'member-tree-host'});sparkProvide(PAGE_RUNTIME,runtime);return()=>kind==='tree'?h(RendererTree,{dataViewKey:'SCENE@Rows@default',actions,showDataViewMeta:false}):h(RendererTable,{dataViewKey:'SCENE@Rows@default',actions,showPagination:false,showDataViewMeta:false,children:[{type:'r-text',props:{field:'label',label:'Name'}}]})}})
+ const Host=defineComponent({setup(){const {sparkProvide}=useSparkComponent({type:'member-tree-host'});sparkProvide(PAGE_RUNTIME,runtime);return()=>kind==='tree'?h(RendererTree,{dataViewKey:'SCENE@Rows@default' as DataViewKey,actions,showDataViewMeta:false}):h(RendererTable,{dataViewKey:'SCENE@Rows@default' as DataViewKey,actions,showPagination:false,showDataViewMeta:false,children:[{type:'r-text',props:{field:'label',label:'Name'}}]})}})
  const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin({registry})]}});cleanups.push(()=>runtime.dispose(),()=>wrapper.unmount());await flushPromises()
  const labels=kind==='tree'?wrapper.findAll('.custom-tree-node').map(item=>item.text()):wrapper.findAll('.el-table__row').filter(item=>item.isVisible()).map(item=>item.text())
  expect(labels[0]).toContain('First');expect(labels[1]).toContain('Second')
@@ -75,7 +75,7 @@ it('rejects duplicate display keys without invoking a business click callback',a
  const ds=DataSet.fromJson({scenarioId:'SCENE',tables:{Rows:{columns:['id','nodeId','label'].map(name=>({name,type:'string',...(name==='id'?{isPrimaryKey:true}:{})})),views:{default:{autoLoad:false,rows:[{id:'A',nodeId:'N',label:'Alpha'},{id:'B',nodeId:'N',label:'Beta'}]}}}}})
  const view=ds.getView('Rows')!;view.setCurrentRowById(null)
  const runtime=new PageRuntime({pageId:'duplicate-tree',scenarioIds:['SCENE'],loadScenario:async()=>ds});await runtime.load()
- const onNodeClick=vi.fn(),Host=defineComponent({setup(){const {sparkProvide}=useSparkComponent({type:'duplicate-tree-host'});sparkProvide(PAGE_RUNTIME,runtime);return()=>h(RendererTree,{dataViewKey:'SCENE@Rows@default',nodeKey:'nodeId',currentKey:'N',showDataViewMeta:false,onNodeClick})}})
+ const onNodeClick=vi.fn(),Host=defineComponent({setup(){const {sparkProvide}=useSparkComponent({type:'duplicate-tree-host'});sparkProvide(PAGE_RUNTIME,runtime);return()=>h(RendererTree,{dataViewKey:'SCENE@Rows@default' as DataViewKey,nodeKey:'nodeId',currentKey:'N',showDataViewMeta:false,onNodeClick})}})
  const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin({registry:Spark.createRegistry()})]}});cleanups.push(()=>runtime.dispose(),()=>wrapper.unmount());await flushPromises()
  expect(view.currentRow).toBeNull()
  await wrapper.findAll('.el-tree-node__content')[0]!.trigger('click');await flushPromises()
@@ -92,8 +92,8 @@ it.each(['tree','table'] as const)('keeps %s projection actions tied to their or
  const registry=Spark.createRegistry();registry.register({type:'r-button',component:RendererButton});registry.register({type:'r-toolbar',component:RendererToolbar});registry.register({type:'r-text',component:FieldText})
  const click=vi.fn(),warn=vi.fn(),actions={children:[{type:'r-button',props:{label:'Run',onClick:click}}]}
  const Host=defineComponent({setup(){const {sparkProvide}=useSparkComponent({type:'tree-item-host'});sparkProvide(PAGE_RUNTIME,runtime);sparkProvide(PAGE_RUNTIME_SERVICES,{logger:{debug:vi.fn(),info:vi.fn(),warn,error:vi.fn()}})
-  return()=>kind==='tree'?h(RendererTree,{dataViewKey:'SCENE@Rows@default',actions,showDataViewMeta:false,treeProps:{defaultExpandAll:true}})
-   :h(RendererTable,{dataViewKey:'SCENE@Rows@default',actions,showDataViewMeta:false,showPagination:false,children:[{type:'r-text',props:{field:'label',label:'Name'}}]})
+  return()=>kind==='tree'?h(RendererTree,{dataViewKey:'SCENE@Rows@default' as DataViewKey,actions,showDataViewMeta:false,treeProps:{defaultExpandAll:true}})
+   :h(RendererTable,{dataViewKey:'SCENE@Rows@default' as DataViewKey,actions,showDataViewMeta:false,showPagination:false,children:[{type:'r-text',props:{field:'label',label:'Name'}}]})
  }})
  const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin({registry})]}});cleanups.push(()=>runtime.dispose(),()=>wrapper.unmount());await flushPromises()
  if(kind==='table'){await wrapper.get('.el-table__expand-icon').trigger('click');await flushPromises()}
@@ -109,7 +109,7 @@ it.each(['id','link'] as const)('does not resolve edited display keys to another
  const runtime=new PageRuntime({pageId:'mutable-node-key',scenarioIds:['SCENE'],loadScenario:async()=>ds});await runtime.load()
  const registry=Spark.createRegistry();registry.register({type:'r-button',component:RendererButton});registry.register({type:'r-toolbar',component:RendererToolbar})
  const click=vi.fn(),Host=defineComponent({setup(){const {sparkProvide}=useSparkComponent({type:'mutable-tree-host'});sparkProvide(PAGE_RUNTIME,runtime);sparkProvide(PAGE_RUNTIME_SERVICES,{logger:{debug:vi.fn(),info:vi.fn(),warn:vi.fn(),error:vi.fn()}})
-  return()=>h(RendererTree,{dataViewKey:'SCENE@Rows@default',nodeKey:'code',showDataViewMeta:false,actions:{children:[{type:'r-button',props:{label:'Run',onClick:click}}]}})
+  return()=>h(RendererTree,{dataViewKey:'SCENE@Rows@default' as DataViewKey,nodeKey:'code',showDataViewMeta:false,actions:{children:[{type:'r-button',props:{label:'Run',onClick:click}}]}})
  }})
  const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin({registry})]}});cleanups.push(()=>runtime.dispose(),()=>wrapper.unmount());await flushPromises()
  view.updateEditingValue('A',identity==='id'?'code':'link',identity==='id'?'b':'two')
@@ -138,7 +138,7 @@ it('keeps keyless nested children tied to native objects without inventing prima
  const registry=Spark.createRegistry();registry.register({type:'r-button',component:RendererButton});registry.register({type:'r-toolbar',component:RendererToolbar});registry.register({type:'r-text',component:FieldText})
  const click=vi.fn(),warn=vi.fn(),actions={children:[{type:'r-button',props:{label:'Run',onClick:click}}]}
  const Host=defineComponent({setup(){const {sparkProvide}=useSparkComponent({type:'tree-item-host'});sparkProvide(PAGE_RUNTIME,runtime);sparkProvide(PAGE_RUNTIME_SERVICES,{logger:{debug:vi.fn(),info:vi.fn(),warn,error:vi.fn()}})
-  return()=>h(RendererTree,{nodeKey:'code',dataViewKey:'SCENE@Rows@default',actions,showDataViewMeta:false,treeProps:{defaultExpandAll:true}})
+  return()=>h(RendererTree,{nodeKey:'code',dataViewKey:'SCENE@Rows@default' as DataViewKey,actions,showDataViewMeta:false,treeProps:{defaultExpandAll:true}})
  }})
  const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin({registry})]}});cleanups.push(()=>runtime.dispose(),()=>wrapper.unmount());await flushPromises()
  const button=wrapper.findAll('button').filter(item=>item.text()==='Run').at(-1)!

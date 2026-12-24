@@ -47,7 +47,7 @@ AI用途：调整桌面字段分组或标签时只改模板。
 
 <script setup lang="ts">
 import {computed} from 'vue'
-import {buildDataViewKey} from '@spark-appworks/spark-data'
+import {buildDataViewKey, type DataViewKey} from '@spark-appworks/spark-data'
 import * as SparkComponent from '@spark-appworks/spark-component'
 import {LowcodeDictionary} from '@/platform-adapters/resources/structured-config/dictionary/resource'
 import type {useBlueprintDesktop} from './use-blueprint-desktop'
@@ -55,7 +55,7 @@ import type {useBlueprintDesktop} from './use-blueprint-desktop'
 const {DisplayAlert, FieldCheckbox, FieldNumber, FieldSelect, FieldText, RendererButton, RendererDialog, RendererDivider, RendererForm} = SparkComponent
 const props = defineProps<{desktop: ReturnType<typeof useBlueprintDesktop>}>()
 const viewKey = computed(() => props.desktop.viewKey.value)
-const dictionary = (viewId: string): string => buildDataViewKey('_Base_DictData', viewId, LowcodeDictionary.editorScenarioId)
+const dictionary = (viewId: string): DataViewKey => buildDataViewKey('_Base_DictData', viewId, LowcodeDictionary.editorScenarioId)
 </script>
 
 <style scoped>

@@ -4,7 +4,7 @@
  * 边界：未确认输入绑定元空间内临时DataView；正式新增或变更分别交回所属定义owner。
  * AI用途：新建数组及已有数组表头输入；已有正式字段引用由ArrayEdit提交前核验。
  */
-import {buildDataViewKey, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {buildDataViewKey, type DataSet, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 
 /** 表头稳定身份：已有定义保留正式字段ID，新定义使用局部身份。 */
@@ -37,7 +37,7 @@ export class LowcodeDataSpaceArrayDraft {
   /** 标准表单、数组数据及表头组件绑定的输入视图。 */
   readonly view:DataView
   /** 同一元空间内的完整绑定身份。 */
-  readonly key:string
+  readonly key: DataViewKey
   #disposed=false
 
   /** 只建立未确认输入，不新增正式模型或字段。 */

@@ -2,7 +2,7 @@
  * @module @spark-appworks/spark-component:components/containers/filter/expression/RendererFilterExpression/RendererFilterExpression.props
  * 职责：声明标准过滤定义编辑组件。边界：编辑绑定字段，不执行该过滤或保存文件。AI用途：生成数据空间定义编辑页面。
  */
-import type {ColumnType, DataColumn, DataViewFilterFunctionContext} from '@spark-appworks/spark-data'
+import type {ColumnType, DataColumn, DataViewFilterFunctionContext, DataViewKey} from '@spark-appworks/spark-data'
 import type {LayoutDataContextProps} from '../../../runtime/layout-data-context'
 import type {FilterExpressionEditorProps} from '../FilterExpressionEditor/FilterExpressionEditor.props'
 
@@ -34,7 +34,7 @@ export type RFilterExpressionProps = LayoutDataContextProps & Pick<FilterExpress
   /** 过滤条件可使用的字段元信息，不是业务结果行；异步更新保留未应用草稿，应用时按最新目录校验。 */
   columns?: readonly DataColumn[]
   /** 字段定义目录的完整视图键，与columns互斥；用该视图valueField作为字段名、labelField作为标题，仅消费完整正式可读结果，不采用未保存目录。 */
-  columnDataViewKey?: string
+  columnDataViewKey?: DataViewKey | undefined
   /** 目录中存放字段类型的成员；配置后必须同时声明columnTypeMap，未配置时明确按文本字段编辑。 */
   columnTypeField?: string
   /** 原生数字或文本类型编码的显式映射，含0也逐值匹配；未知类型拒绝应用，不推断SQL类型或业务模型。 */
@@ -44,7 +44,7 @@ export type RFilterExpressionProps = LayoutDataContextProps & Pick<FilterExpress
   /** 可引用的参数、模型字段和值函数扩展；更新保留打开的窗口与草稿并使旧应用回调失效，不授予服务端执行权限。 */
   functionContext?: DataViewFilterFunctionContext
   /** 输入参数候选的完整视图键；复用标准选项视图的valueField/labelField及读取权限，视图标题和禁用状态优先。更新保留未应用草稿并废弃旧应用回调；切换键释放旧编辑会话。 */
-  inputParameterDataViewKey?: string
+  inputParameterDataViewKey?: DataViewKey | undefined
   /** 最大嵌套层数；省略沿用公共编辑器默认值。 */
   maxDepth?: number
   /** 最大条件数；省略沿用公共编辑器默认值。 */

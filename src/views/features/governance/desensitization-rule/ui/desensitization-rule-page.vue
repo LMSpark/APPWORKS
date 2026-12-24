@@ -17,7 +17,7 @@ AI用途：计算样例前核对原字段可读性、完整字典和编码唯一
 import {computed, ref, shallowRef} from 'vue'
 import {onBeforeRouteLeave, onBeforeRouteUpdate, useRoute} from 'vue-router'
 import {useSystemPageDirtySource} from '@spark-appworks/spark-app'
-import {buildDataViewKey, isDataRow, type DataRow, type DataView} from '@spark-appworks/spark-data'
+import {buildDataViewKey, isDataRow, type DataRow, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import {capturePageRoute, RendererButton, RendererSection, SparkComponentRenderer, SparkPageRenderer, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
@@ -49,7 +49,7 @@ useSystemPageDirtySource({get isDirty() {return hasPending()}})
 onBeforeRouteLeave(() => !hasPending())
 onBeforeRouteUpdate(() => !hasPending())
 
-function view(key: string): DataView {
+function view(key: DataViewKey): DataView {
   const found = session.runtime?.resolveView(key)
   if (!found) throw new Error(`脱敏规则缺少正式视图 ${key}`)
   return found
@@ -110,7 +110,7 @@ const host = computed(() => {
   }}
 })
 
-function selectedOption(target: DataView, key: string, value: unknown): boolean {
+function selectedOption(target: DataView, key: DataViewKey, value: unknown): boolean {
   if ((typeof value !== 'string' || value === '') && (typeof value !== 'number' || !Number.isFinite(value))) return false
   const options = view(key), source = session.runtime?.getDataSet(scenarioId)
   const model = options.dataTable?.modelBinding?.modelName

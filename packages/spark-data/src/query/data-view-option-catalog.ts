@@ -6,7 +6,7 @@
  */
 import type {DataSet} from '../dataset/dataset'
 import type {DataView} from '../data-view/data-view'
-import {buildDataViewKey} from '../core/data-view-key'
+import {buildDataViewKey, type DataViewKey} from '../core/data-view-key'
 
 /**
  * 目录声明：tableName 省略时生成实例私有名；声明时供 pagedata 列或视图 optionsView 按名引用，同一 DataSet 内不得已存在。
@@ -32,7 +32,7 @@ export class DataViewOptionCatalog{
   /** 持有本次查询与编辑状态的目标视图。 */
   readonly view:DataView
   /** 绑定候选目录所用的视图地址。 */
-  readonly dataViewKey:string
+  readonly dataViewKey: DataViewKey
   readonly #tableName:string
   readonly #fields:readonly string[]
   /** 将派生选项目录限定在当前数据集，并按调用选项初始化。 */

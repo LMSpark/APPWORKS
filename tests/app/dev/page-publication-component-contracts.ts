@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 import { expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
@@ -156,7 +157,7 @@ export function registerPublicationComponentCases(openPublication: OpenPublicati
     configurePublicationSources(kind)
     const node = {type:slot==='header'?'r-button':'r-number',props:{requiredComponentVersion:'unavailable'}}
     const rule = JSON.stringify([slot==='header'?{type:'r-section',props:{header:{children:[node]}}}
-      :{type:'r-user-picker',props:{serverCandidate:{dataViewKey:'scene@Users@options',fields:[],[slot]:[node]}}}])
+      :{type:'r-user-picker',props:{serverCandidate:{dataViewKey:'scene@Users@options' as DataViewKey,fields:[],[slot]:[node]}}}])
     const {page,state,save,wrapper} = await openPublication(rule)
     try {
       page.actions.value.saveDelivery()

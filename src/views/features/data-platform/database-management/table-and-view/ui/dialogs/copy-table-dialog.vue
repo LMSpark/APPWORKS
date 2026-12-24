@@ -18,11 +18,11 @@ AI用途：追踪原表与目标表的复制参数及提交入口。
 </template>
 
 <script setup lang="ts">
-import type {SparkNode} from '@spark-appworks/spark-data'
+import type {SparkNode, DataViewKey} from '@spark-appworks/spark-data'
 import {RendererButton, RendererDialog, RendererForm} from '@spark-appworks/spark-component'
 
 defineProps<{
-  dataViewKey: string
+  dataViewKey: DataViewKey
   busy: boolean
   actionError: string
 }>()

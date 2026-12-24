@@ -2,7 +2,7 @@ import {expect,it,vi} from 'vitest'
 import {createContentReviewScriptHost} from '@/views/features/application/smart-bid/authoring/ui/entry/content-review-script-host'
 import {hashContentNode} from '@/views/features/application/smart-bid/domain/content-node-hash'
 import {createCandidateReadFixture} from '../../../../../../../support/fixtures/smart-bid/content-candidate-fixture'
-import {DataSet} from '@spark-appworks/spark-data'
+import {DataSet, type DataViewKey} from '@spark-appworks/spark-data'
 import {hashRevisionSnapshot} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {hashRevisionContentRoot} from '@/views/features/application/smart-bid/domain/content/hashes/revision-content-root'
 import {inspectRegisteredAdoption,readContentAdoption} from '@/views/features/application/smart-bid/authoring/model/adoption/content-adoption-reader'
@@ -212,7 +212,7 @@ it('binds the original record without claiming the request outcome',async()=>{
  const f=fixture()
  try{
   const result=await readContentAdoption(f.host,request)
-  expect(result).toMatchObject({dataViewKey:'S@ContentAdoption@selectedAdoption',recordFound:true,requiresOriginalResultEvidence:true})
+  expect(result).toMatchObject({dataViewKey:'S@ContentAdoption@selectedAdoption' as DataViewKey,recordFound:true,requiresOriginalResultEvidence:true})
   expect(f.view.queryContext).toEqual({projectId:'P',candidateRevisionId:'C',requestKey:'K'})
   result.assertCurrent()
   const queryConfig=f.view.queryConfig

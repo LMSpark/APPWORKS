@@ -206,7 +206,7 @@ export class WorkflowQueryInputs{
  /** 持有当前查询与编辑状态的视图实例。 */
  readonly view:DataView
  /** 在本次页面调用内定位已声明视图的绑定地址。 */
- readonly dataViewKey:string
+ readonly dataViewKey:DataViewOptionCatalog['dataViewKey']
  readonly #catalog:DataViewOptionCatalog
  /** 绑定原数据集、工作流与节点，用于从正式祖先和模型目录解析可用输入。 */
  constructor(private readonly dataSet:DataSet,private readonly workflowId:string,private readonly nodeId:string){

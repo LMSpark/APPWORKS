@@ -5,7 +5,7 @@
  * AI用途：排查图表切换时高亮丢失及不可读主键。
  */
 import {watch, toRaw, toValue, type MaybeRefOrGetter} from 'vue'
-import type {DataRow} from '@spark-appworks/spark-data'
+import {readDataViewKey, type DataRow} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, useSparkComponent} from '@spark-appworks/spark-component'
 
 export function useFlowDesignViewHighlight(
@@ -14,7 +14,7 @@ export function useFlowDesignViewHighlight(
 ): (row: DataRow | null | undefined) => string | number | undefined {
   const {sparkConsume} = useSparkComponent({type: 'flow-design-view-highlight'})
   const resolveView = () => {
-    const key = toValue(viewKey)?.trim()
+    const key = readDataViewKey(toValue(viewKey)?.trim())
     const view = key ? sparkConsume(PAGE_RUNTIME)?.resolveView(key) : undefined
     return view?.destroyed ? undefined : view
   }

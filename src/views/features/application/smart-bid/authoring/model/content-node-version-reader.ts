@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 /**
  * @module app:views/features/application/smart-bid/authoring/model/content-node-version-reader
  * 职责：通过正文宿主原视图读取精确节点版本，复核查询唯一性及载荷摘要。
@@ -21,7 +22,7 @@ export type ContentNodeVersionSelection=Readonly<{
 /** 原视图读取证明；消费者须继续核本节点属于本次完整清单。 */
 export type ContentNodeVersionBinding=Readonly<{
  /** 在本次页面调用内定位已声明视图的绑定地址。 */
- dataViewKey:string;
+ dataViewKey:DataViewKey;
    /** 要求检查目标仍在锁定快照的成员集合中。 */
    requiresSnapshotMembershipCheck:true;
    /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */

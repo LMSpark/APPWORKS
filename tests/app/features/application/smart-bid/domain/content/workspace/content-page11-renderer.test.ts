@@ -4,7 +4,7 @@ import {defineComponent,h} from 'vue'
 import {createMemoryHistory,createRouter} from 'vue-router'
 import ElementPlus from 'element-plus'
 import VXETable from 'vxe-table'
-import {DataSet} from '@spark-appworks/spark-data'
+import {DataSet, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime,PageTool} from '@spark-appworks/spark-project-model'
 import {Spark,SparkPageRenderer,registerAllRenderers} from '@spark-appworks/spark-component'
 import rule from '@/views/features/application/smart-bid/authoring/page11/rule.json'
@@ -77,7 +77,8 @@ it.each([[false,false,'id',true],[false,true,'draftId',true],[true,true,'draftId
  tool.hydrateFileText('rule.json',JSON.stringify(rule));tool.hydrateFileText('script.js',script);tool.hydrateFileText('style.css',css);tool.markLoaded()
  const runtime=new PageRuntime({tool,scenarioIds:[scenarioId],loadScenario:async()=>ds})
  await runtime.load()
- const binding={runtime,dataViewKey:`${scenarioId}@WorkingDraft@personalDraft`,projectId:'P',draftId:'D',actorUserId:'U',assertCurrent:()=>{},setPending:vi.fn()}
+ const dataViewKey: DataViewKey=`${scenarioId}@WorkingDraft@personalDraft`
+ const binding={runtime,dataViewKey,projectId:'P',draftId:'D',actorUserId:'U',assertCurrent:()=>{},setPending:vi.fn()}
  const commands=hasHost?new ContentAuthoringCommands(binding):undefined
  const host=commands?createContentAuthoringScriptHost(binding,commands):undefined
  if(host){

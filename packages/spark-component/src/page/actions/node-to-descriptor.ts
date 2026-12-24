@@ -20,7 +20,7 @@
  * ```
  */
 
-import { type SparkNode, nodeInputProps } from '@spark-appworks/spark-data'
+import { type DataViewKey, type SparkNode, nodeInputProps, readDataViewKey } from '@spark-appworks/spark-data'
 import type {
   ActionDescriptor,
   ActionPromptConfig,
@@ -111,9 +111,12 @@ function pickIdField(props: Record<string, unknown>): string | undefined {
   return readString(props['idField'])
 }
 
-/** 读取 dataViewKey prop（省略时使用容器作用域 DataView）。 */
-function pickDataViewKey(props: Record<string, unknown>): string | undefined {
-  return readString(props['dataViewKey'])
+/** 读取 dataViewKey prop（省略时使用容器作用域 DataView）。非法键在翻译阶段拒绝。 */
+function pickDataViewKey(props: Record<string, unknown>): DataViewKey | undefined {
+  if (!Object.hasOwn(props, 'dataViewKey') || props['dataViewKey'] === undefined) return undefined
+  const key = readDataViewKey(props['dataViewKey'])
+  if (key === undefined) throw new Error('动作 dataViewKey 必须是 scenarioId@modelName@viewId 或 modelName@viewId')
+  return key
 }
 
 function readSaveDataSetViews(value: unknown): SaveDataSetAction['views'] | undefined {
@@ -290,8 +293,11 @@ function mapBuiltinAction(name: BuiltinActionName, props: Record<string, unknown
       }
       const successMessage=readString(props['successMessage'])
       if(successMessage)desc.successMessage=successMessage
-      const resultDataViewKey=readString(props['resultDataViewKey'])
-      if(resultDataViewKey)desc.resultDataViewKey=resultDataViewKey
+      if (Object.hasOwn(props, 'resultDataViewKey') && props['resultDataViewKey'] !== undefined) {
+        const resultDataViewKey = readDataViewKey(props['resultDataViewKey'])
+        if (resultDataViewKey === undefined) throw new Error('host-command resultDataViewKey 必须是完整视图键')
+        desc.resultDataViewKey = resultDataViewKey
+      }
       const resultPath=readString(props['resultPath'])
       if(resultPath)desc.resultPath=resultPath
       const resultAlertTitle=readString(props['resultAlertTitle'])

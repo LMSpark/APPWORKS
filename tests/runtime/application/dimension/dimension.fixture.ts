@@ -19,7 +19,7 @@ export const keys = {
   binding: `${scenario}@Bil_Dimension_Source_Binding@default`,
   validationDefinition: `${scenario}@Bil_Dimension_Definition@bindingValidation`,
   validationBinding: `${scenario}@Bil_Dimension_Source_Binding@validationByEvent`,
-}
+} as const
 type Table = Readonly<{modelBinding: {modelId: string; modelName: string}; columns?: Array<{name: string; computeExpression?: string}>
   views: Record<string, {queryConfig?: {fields?: string[]}; filterExpression?: unknown; sortExpression?: unknown}>}>
 type Row = Record<string, unknown>

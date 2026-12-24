@@ -19,7 +19,7 @@ AI用途：确认前检查原报表及启用版本，按选中模型同步两处
 
 <script setup lang="ts">
 import {computed, onMounted, ref, shallowRef} from 'vue'
-import {getSparkNodeChildren, nodeId, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
+import {getSparkNodeChildren, nodeId, readDataViewKey, type DataRow, type DataView, type SparkNode, type DataViewKey} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
 import {
   reportReference as reference,
@@ -31,13 +31,13 @@ import {
   stageReportUpdate,
 } from '@spark-appworks/spark-report'
 const {PAGE_RUNTIME, RendererButton, RendererDialog, SparkComponentRenderer, DisplayAlert, useSparkComponent} = Components
-const props = defineProps<{infoKey: string; reportKey: string; tableRule: SparkNode; footerRule: SparkNode | undefined; infoId: string | number}>()
+const props = defineProps<{infoKey: DataViewKey; reportKey: DataViewKey; tableRule: SparkNode; footerRule: SparkNode | undefined; infoId: string | number}>()
 const emit = defineEmits<{readbackIssue: [detail: string]; close: [result?: {modelReadbackError: string | undefined}]}>()
 const {sparkConsume} = useSparkComponent({type: 'report-model-dialog'})
 const busy = ref(false), ready = ref(false), message = ref(''), selectedId = ref(''), selectedName = ref('')
 
 const binding = props.tableRule.props?.['dataViewKey']
-const pickerKey = typeof binding === 'string' ? binding : ''
+const pickerKey = readDataViewKey(binding)
 if (!pickerKey) throw new Error('模型候选列表缺少正式视图绑定')
 
 /** 已确认提交只保留原次读取范围，不持有候选行、名称或可重复提交的动作。 */
@@ -60,7 +60,7 @@ const footerConfig = computed<SparkNode>(() => {
     ...node, props: {...node.props, disabled: busy.value || nodeId(node) === 'submitReportModel' && !selectedId.value},
   }))}
 })
-function view(key: string): DataView {
+function view(key: DataViewKey): DataView {
   const found = sparkConsume(PAGE_RUNTIME)?.resolveView(key)
   if (!found) throw new Error(`选择模型缺少正式视图 ${key}`)
   return found
@@ -116,6 +116,7 @@ function choose(row: DataRow): void {
   if (busy.value) return
   assertSelection = undefined; selectedId.value = ''; selectedName.value = ''; message.value = ''
   try {
+    if (!pickerKey) throw new Error('模型候选列表缺少正式视图绑定')
     const picker = view(pickerKey)
     const id = picker.getPkKey(row)
     if (id === undefined) throw new Error('模型候选缺少正式身份')

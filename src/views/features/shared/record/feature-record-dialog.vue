@@ -23,12 +23,12 @@ AI用途：核对原记录绑定、待确认保存和恢复操作，避免重发
 
 <script setup lang="ts">
 import {computed, ref} from 'vue'
-import {getSparkNodeChildren, type DataRow, type SparkNode} from '@spark-appworks/spark-data'
+import {getSparkNodeChildren, type DataRow, type SparkNode, type DataViewKey} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
 import {missingFeatureField, type FeatureFieldSpec} from './feature-field-spec'
 import FeatureRecordFields from './feature-record-fields.vue'
 const {PAGE_RUNTIME, RendererDialog, RendererButton, SparkComponentRenderer, useSparkComponent, useDataViewRecordEditing} = Components
-const props = withDefaults(defineProps<{dataViewKey: string; recordId: string | number; title: string; specs?: readonly FeatureFieldSpec[]; formRule?: SparkNode
+const props = withDefaults(defineProps<{dataViewKey: DataViewKey; recordId: string | number; title: string; specs?: readonly FeatureFieldSpec[]; formRule?: SparkNode
   created?: boolean; headless?: boolean; width?: number; columns?: number; validate?: ((row: Readonly<DataRow>) => string | undefined) | undefined}>(),
 {created: false, width: 660, columns: 1, specs: () => []})
 const emit = defineEmits<{close: []}>()

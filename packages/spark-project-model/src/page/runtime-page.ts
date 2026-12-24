@@ -6,7 +6,7 @@
  */
 import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import { deepClone, isRecord, Logger } from '@spark-appworks/spark-utils'
-import { buildDataViewKey, hasDetachedCreateDrafts, parseDataViewKey, resolveDataViewKey, visitSparkNodeDataViewBindings, type DataSet, type DataView, type DataViewQueryContext } from '@spark-appworks/spark-data'
+import { SparkData, hasDetachedCreateDrafts, visitSparkNodeDataViewBindings, type DataSet, type DataView, type DataViewKey, type DataViewQueryContext } from '@spark-appworks/spark-data'
 import {inputScenario, resolveNodeInputs, type NodeInputs} from './node-inputs'
 import type { PageTool, PageToolDefinition } from './page-tool'
 import { PageContentRuntime, notifyContentObservers } from './content/runtime-content'
@@ -415,8 +415,8 @@ export class PageRuntime {
       view.queryContext=deepClone({...view.queryContext,...inputs[id]})
     }
     for(const [key,values] of Object.entries(this.call.viewInputs??{})){
-      if(parseDataViewKey(key)?.scope!==id)continue
-      const view=resolveDataViewKey(key,ds)
+      if(SparkData.parseDataViewKey(key)?.scope!==id)continue
+      const view=SparkData.resolveDataViewKey(key,ds)
       if(this.call.optionalViewKeys?.includes(key)){
         const targets=this.#optionalTargets.get(ds) ?? new Map<string,DataView|undefined>()
         targets.set(key,view)
@@ -430,16 +430,16 @@ export class PageRuntime {
   /** 按已声明的场景标识取得本次调用所属的数据空间。 */
   getDataSet(scenarioId:string):DataSet|undefined { this.#assertAlive();return this.#dataSets.get(scenarioId) }
   /** 按场景、模型名称、视图 ID 解析绑定；局部绑定须声明主场景，模型名称必须唯一。 */
-  resolveView(binding:string):DataView|undefined {
+  resolveView(binding:DataViewKey):DataView|undefined {
     this.#assertAlive()
-    const descriptor=parseDataViewKey(binding)
+    const descriptor=SparkData.parseDataViewKey(binding)
     const scenarioId=descriptor?.scope ?? this.call.mainScenarioId
     if(!descriptor || !scenarioId)throw new Error('视图绑定必须是 scenarioId@modelName@viewId；本地绑定必须声明主场景')
     if(!this.call.scenarioIds.includes(scenarioId))throw new Error(`视图场景未声明: ${scenarioId}`)
     const dataSet=this.#dataSets.get(scenarioId)
     if(!dataSet)return undefined
-    const key=buildDataViewKey(descriptor.tableName,descriptor.viewId,scenarioId)
-    const view=resolveDataViewKey(key,dataSet)
+    const key=SparkData.buildDataViewKey(descriptor.tableName,descriptor.viewId,scenarioId)
+    const view=SparkData.resolveDataViewKey(key,dataSet)
     const targets=this.#optionalTargets.get(dataSet)
     return targets?.has(key) && targets.get(key)!==view ? undefined : view
   }
@@ -450,7 +450,10 @@ export class PageRuntime {
     // 显式和继承的行字段都按本次命名视图核对。动态无列视图留待查询后解析。
     const outputs = new Map<DataView, Set<string>>()
     const check = (binding:string, field?:string) => {
-      const view = this.resolveView(binding)
+      const descriptor = SparkData.parseDataViewKey(binding)
+      if (!descriptor) throw new Error(`视图绑定必须是 scenarioId@modelName@viewId 或 modelName@viewId`)
+      const key = SparkData.buildDataViewKey(descriptor.tableName, descriptor.viewId, descriptor.scope ?? this.call.mainScenarioId)
+      const view = this.resolveView(key)
       if (!view) throw new Error(`页面绑定的视图不存在: ${binding}`)
       if (!field) return
       let names = outputs.get(view)
@@ -463,10 +466,10 @@ export class PageRuntime {
       if (!names.has(field.split('.')[0] ?? '')) throw new Error(`${binding} 找不到视图输出字段 ${field}`)
     }
     visitSparkNodeDataViewBindings(definition.rule, (binding, replace, field) => {
-      const descriptor=parseDataViewKey(binding)
+      const descriptor=SparkData.parseDataViewKey(binding)
       if(!descriptor)throw new Error('视图绑定必须是 scenarioId@modelName@viewId 或 modelName@viewId')
       const normalized=descriptor.scope===undefined
-        ? this.call.mainScenarioId ? buildDataViewKey(descriptor.tableName,descriptor.viewId,this.call.mainScenarioId) : ''
+        ? this.call.mainScenarioId ? SparkData.buildDataViewKey(descriptor.tableName,descriptor.viewId,this.call.mainScenarioId) : ''
         : binding
       if(!normalized)throw new Error('局部视图绑定必须声明主场景')
       check(normalized,field)

@@ -4,7 +4,7 @@
  * 边界：只约定选择窗口输入输出，不执行查询或保存。
  * AI用途：配置候选来源和回填字段时核对所需字段及原行证明。
  */
-import type {DataView, SparkNode} from '@spark-appworks/spark-data'
+import type {DataView, DataViewKey, SparkNode} from '@spark-appworks/spark-data'
 
 /** Proof of the selected original row, reusable while its formal candidate query remains current. */
 export type DataViewEntityPickerProof = {
@@ -17,7 +17,7 @@ export type DataViewEntityPickerProof = {
 /** A dedicated named, server-paged DataView and the standard fields used to present it. */
 export type DataViewEntityPickerSource = {
   /** Candidate DataView in the current PageRuntime, separate from the edited record. */
-  dataViewKey: string
+  dataViewKey: DataViewKey
   /** Standard table field nodes. */
   fields: SparkNode[]
   /** Standard filter field nodes. Omit to hide the filter. */

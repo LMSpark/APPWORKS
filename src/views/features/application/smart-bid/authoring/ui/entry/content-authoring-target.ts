@@ -7,7 +7,7 @@
 import {captureContentAuthoringSession, type ContentAuthoringTarget} from '../../model/content-authoring-host'
 import {resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {parseDataViewKey} from '@spark-appworks/spark-data'
+import {parseDataViewKey,type DataViewKey} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {createPublishedContentAuthoringHost} from './content-authoring-script-host'
 import {bindPublishedPageRuntime,matchesPublishedPageBinding} from './publication/published-page-binding'
@@ -36,7 +36,7 @@ export type ContentAuthoringPublishedEntry = Readonly<{
   /** 标识本次操作涉及的页面工具，独立于运行实例标识。 */
   pageId:string;
     /** 按原请求读取回执所用的视图地址。 */
-    receiptDataViewKey?:string
+    receiptDataViewKey?:DataViewKey
   }>
 
 /** 查全零行的页面只能续查打开它的原请求。实际原回执仍由命名视图逐项核验。 */

@@ -2,7 +2,7 @@
  * DataViewKey / DataMember binding rules.
  */
 
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, expectTypeOf, it } from 'vitest'
 import {
   DataMember,
   DataSet,
@@ -19,6 +19,8 @@ import {
   resolveDataViewMember,
   resolveDataViewMemberBinding,
   type DataRow,
+  type DataViewKey,
+  type DataViewMemberInput,
 } from '@spark-appworks/spark-data'
 
 function createFixtureDataSet(): DataSet {
@@ -133,6 +135,16 @@ describe('DataViewKey', () => {
     expect(buildDataViewKey('Users')).toBe('Users@default')
     expect(buildDataViewKey('Users', 'grid')).toBe('Users@grid')
     expect(buildDataViewKey('Users', 'grid', 'SharedDS')).toBe('SharedDS@Users@grid')
+    expectTypeOf(buildDataViewKey('Users', 'grid', 'SharedDS')).toEqualTypeOf<DataViewKey>()
+    expectTypeOf<'Users@grid'>().toExtend<DataViewKey>()
+    expectTypeOf<'SharedDS@Users@grid'>().toExtend<DataViewKey>()
+    expectTypeOf<DataViewMemberInput['dataViewKey']>().toEqualTypeOf<DataViewKey | undefined>()
+    // @ts-expect-error 裸模型名不能作为视图绑定键
+    const bareName: DataViewKey = 'Users'
+    expect(bareName).toBe('Users')
+    // @ts-expect-error 成员解析不再接收裸字符串键
+    const bareMember: DataViewMemberInput = {dataViewKey: 'Users', dataMember: DataMember.Rows}
+    expect(bareMember.dataMember).toBe(DataMember.Rows)
   })
 })
 
@@ -241,7 +253,7 @@ describe('DataMember resolution', () => {
 })
 
 describe('native value binding and persisted selection format', () => {
-  const selection = {dataViewKey: 'Items@default', dataMember: DataMember.Value}
+  const selection = {dataViewKey: 'Items@default', dataMember: DataMember.Value} as const
 
   it('reads selected primary-key arrays while preserving configured string serialization and assignment', async () => {
     const {dataSet, view} = await createValueDataSet()

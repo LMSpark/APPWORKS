@@ -4,7 +4,7 @@
  * 边界：不持久化、不访问后端、不授予任何业务数据权限；字段编辑经 onFieldEdit 回传宿主状态，宿主状态变化经 write 写回当前行。
  * AI用途：核对宿主本地字段如何绑定标准组件，以及关闭工作区时应释放的资源。
  */
-import {SparkData, buildDataViewKey, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {SparkData, buildDataViewKey, type DataRow, type DataSet, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 
 /** 本地列；首列为主键。 */
@@ -70,7 +70,7 @@ export class HostLocalRuntime {
   }
 
   /** 本地表默认视图的完整绑定键。 */
-  key(tableName: string): string {
+  key(tableName: string): DataViewKey {
     return buildDataViewKey(tableName, VIEW_ID, this.scenarioId)
   }
 

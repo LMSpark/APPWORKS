@@ -13,10 +13,10 @@ AI用途：查找节点关联表单的配置来源。
 
 <script setup lang="ts">
 import {computed} from 'vue'
-import type {SparkNode} from '@spark-appworks/spark-data'
+import type {SparkNode, DataViewKey} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, RendererSection, RendererTable, useSparkComponent} from '@spark-appworks/spark-component'
 
-const props = defineProps<{viewKey: string}>()
+const props = defineProps<{viewKey: DataViewKey}>()
 const {sparkConsume} = useSparkComponent({type: 'flow-design-form-panel'})
 
 /** 尺寸按当前正式字段类型编辑，避免将原文本单位转成数字或将数字写成文本。 */

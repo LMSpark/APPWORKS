@@ -3,7 +3,7 @@ import {config, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {defineComponent, h, ref} from 'vue'
 import ElementPlus, {ElInput, ElInputNumber, ElSelect} from 'element-plus'
 import VXETable, {VxeTable} from 'vxe-table'
-import {SparkData} from '@spark-appworks/spark-data'
+import {SparkData, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {Spark, PAGE_RUNTIME, RendererForm, registerAllRenderers, useSparkComponent, JsonTreeEditor, SparkJsonEditor} from '@spark-appworks/spark-component'
 const wrappers: VueWrapper[] = [], runtimes: PageRuntime[] = [], original = {...config.global.stubs}
@@ -14,7 +14,7 @@ async function fixture(realEditor = false, native = false, onChange?: () => Prom
   const runtime=new PageRuntime({pageId:'json-test',scenarioIds:['S'],loadScenario:async()=>ds}); await runtime.load(); runtimes.push(runtime)
   const view=ds.getView('Rules')!; if(native) view.replaceRows([{id:'a',json:{old:1}},{id:'b'}]); view.setCurrentRowById('a'); const readonly=ref(false), editing=ref(false), schema=ref<{type:'object'}>(), mode=ref<'tree'|'text'|'table'>('tree'), valuePath=ref<(string | number)[]>([])
   const stubs={...original}; delete stubs['SparkComponentRenderer']; delete stubs['spark-component-renderer']; config.global.stubs=stubs
-  const wrapper=mount(defineComponent({setup(){const {sparkProvide}=useSparkComponent({type:'json-test'});sparkProvide(PAGE_RUNTIME,runtime);return()=>h(RendererForm,{dataViewKey:'S@Rules@default',children:[{type:'r-json',props:{field:'json',label:'规则',onChange,onEditingChange:(value:boolean)=>{editing.value=value},readonly:readonly.value,schema:schema.value,mode:mode.value,valuePath:valuePath.value,...(native?{valueFormat:'native',emptyValue:[]}: {})}}]})}}),{global:{plugins:[ElementPlus,VXETable,Spark.createPlugin()],stubs:{JsonTreeEditor:!realEditor,SparkJsonEditor:!realEditor}}})
+  const wrapper=mount(defineComponent({setup(){const {sparkProvide}=useSparkComponent({type:'json-test'});sparkProvide(PAGE_RUNTIME,runtime);return()=>h(RendererForm,{dataViewKey:'S@Rules@default' as DataViewKey,children:[{type:'r-json',props:{field:'json',label:'规则',onChange,onEditingChange:(value:boolean)=>{editing.value=value},readonly:readonly.value,schema:schema.value,mode:mode.value,valuePath:valuePath.value,...(native?{valueFormat:'native',emptyValue:[]}: {})}}]})}}),{global:{plugins:[ElementPlus,VXETable,Spark.createPlugin()],stubs:{JsonTreeEditor:!realEditor,SparkJsonEditor:!realEditor}}})
   wrappers.push(wrapper);await flushPromises();return{wrapper,view,readonly,editing,schema,mode,valuePath}
 }
 describe('bound JSON field',()=>{

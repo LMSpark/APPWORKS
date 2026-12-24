@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-run-detail-runtime
  * 职责：运行详情页聚合刷新步骤/待办与设计只读图，不发起办理写入。
@@ -23,13 +24,13 @@ const WAITING_MODEL = 'WFOBJ_FLOW_Waiting'
 /** 详情页的节点、连线、步骤和待办视图键，以及图布局、状态标志和历史观察能力。 */
 export type FlowRunDetailPreparedPage = Readonly<{
   /** 定位当前流程节点视图的地址。 */
-  nodeViewKey: string
+  nodeViewKey: DataViewKey
   /** 定位流程连线视图的地址。 */
-  edgeViewKey: string
+  edgeViewKey: DataViewKey
   /** 定位已办理步骤的视图地址。 */
-  stepViewKey: string
+  stepViewKey: DataViewKey
   /** 定位待办理记录的视图地址。 */
-  waitingViewKey: string
+  waitingViewKey: DataViewKey
   /** 流程图所采用的节点位置和连线路径。 */
   graphLayout: FlowDesignGraphLayout
   /** 承载节点状态标记的字段名。 */

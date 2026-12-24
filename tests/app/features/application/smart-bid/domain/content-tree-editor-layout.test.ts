@@ -2,7 +2,7 @@ import {afterEach, expect, it, vi} from 'vitest'
 import {config, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {defineComponent, h, ref} from 'vue'
 import ElementPlus from 'element-plus'
-import {DataSet} from '@spark-appworks/spark-data'
+import {DataSet, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {Spark, PAGE_RUNTIME, RendererForm, registerAllRenderers, useSparkComponent} from '@spark-appworks/spark-component'
 import type {JsonPath} from '@spark-appworks/spark-json-document'
@@ -35,7 +35,7 @@ async function fixture(writable = true) {
   view.dataTable!.setQuerySaveRule(contentDraftSaveRule('P'))
   view.bindQueryExecutor({executeQuery: async () => context, save}); await view.refresh()
   view.setCurrentRowById('D')
-  const input = () => ({view, dataViewKey: 'S@WorkingDraft@default', draftId: 'D', projectId: 'P', selectedPath: selectedPath.value,
+  const input = () => ({view, dataViewKey: 'S@WorkingDraft@default' as DataViewKey, draftId: 'D', projectId: 'P', selectedPath: selectedPath.value,
     onSelectedPathChange: (path: JsonPath | null) => {if (!editing.value) selectedPath.value = path},
     onEditingChange: (value: boolean) => {editing.value = value}})
   const stubs = {...originalStubs}
@@ -110,7 +110,7 @@ it('keeps structural nodes readonly and rejects another space, project or stale 
   await f.wrapper.findAll('.el-table__body-wrapper tbody tr')[0]!.trigger('click'); await flushPromises()
   expect(f.wrapper.get('input[aria-label="正文"]').attributes('disabled')).toBeDefined()
   expect(f.view.hasEditingChanges()).toBe(false)
-  expect(() => contentTreeEditorLayout({...f.input(), dataViewKey: 'OTHER@WorkingDraft@default'})).toThrow('完整数据视图')
+  expect(() => contentTreeEditorLayout({...f.input(), dataViewKey: 'OTHER@WorkingDraft@default' as DataViewKey})).toThrow('完整数据视图')
   expect(() => contentTreeEditorLayout({...f.input(), projectId: 'OTHER'})).toThrow('不可读取')
   expect(() => contentTreeEditorLayout({...f.input(), selectedPath: [99]})).toThrow('已失效')
 })

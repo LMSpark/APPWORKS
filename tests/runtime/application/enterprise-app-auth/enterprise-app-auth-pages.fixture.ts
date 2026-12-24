@@ -4,6 +4,7 @@ import {defineComponent, h, type Component} from 'vue'
 import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
 import ElementPlus from 'element-plus'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
+import type {DataViewKey} from '@spark-appworks/spark-data'
 import {Spark, registerAllRenderers} from '@spark-appworks/spark-component'
 import {api, BASE, pagedataText, settle, resetEnterpriseAppAuthFixture, session} from './enterprise-app-auth.fixture'
 import {provideTestPageService} from '../../../support/helpers/page-service-host'
@@ -100,7 +101,7 @@ async function open(component: Component, scenario: string) {
     if (!current) throw new Error('缺少页面运行实例')
     return current
   }
-  const rows = (key: string) => (runtime().resolveView(key)?.rows ?? []).map(row => row['id'] ?? row['rowid'])
+  const rows = (key: DataViewKey) => (runtime().resolveView(key)?.rows ?? []).map(row => row['id'] ?? row['rowid'])
   return {wrapper, observed, runtime, rows}
 }
 

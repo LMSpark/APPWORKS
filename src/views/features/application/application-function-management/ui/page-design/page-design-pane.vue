@@ -76,6 +76,8 @@ AI用途：调整页面设计页签布局时定位本组件；动作与 saga 在
 </template>
 
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed, onScopeDispose, shallowRef} from 'vue'
 import * as SparkComponent from '@spark-appworks/spark-component'
 import type {DevState} from '../blueprint-state/useDevState'
@@ -86,7 +88,7 @@ import DeliveryPane from './DeliveryPane.vue'
 const {AiToolApprovalPanel, DisplayAlert, FieldText, RendererButton, RendererForm} = SparkComponent
 const props = defineProps<{
   state: DevState
-  binding: Readonly<{dataViewKey?: string}>
+  binding: Readonly<{dataViewKey?: DataViewKey}>
   registerLeaveGuard: (guard: () => boolean) => () => void
 }>()
 
@@ -103,7 +105,7 @@ const reviewRows = computed(() => {
 })
 const recentMessages = computed(() => props.state.statusMessages.value.slice(0, 3))
 const resources = targets.resources
-const commandInputViewKey = computed(() => resources.value?.commandInputViewKey ?? '')
+const commandInputViewKey = computed(() => resources.value?.commandInputViewKey)
 const targetScopeKey = computed(() => resources.value
   ? `${resources.value.scope.runtime.instanceId}:${resources.value.scope.projectId}:${resources.value.scope.nodeId}:${resources.value.commandInputViewKey ?? ''}`
   : 'node-target-unbound')

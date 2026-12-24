@@ -75,7 +75,7 @@ AI用途：检查数据库定位、表视图联动、登记和关系预检的调
         :busy="busy || !!workflowDesignId" :error="fieldListError" :on-relation-row-click="chooseRelation" @close="closeTableDesign"
         @save="saveDesignFields"
         @open-preview="() => { void act(() => refreshTablePreview()) }" @open-workflow="refreshTableWorkflows" />
-      <TableRelationDialog v-if="relationSession"
+      <TableRelationDialog v-if="relationSession && relationKey"
         :data-view-key="relationKey" :peer-data-view-key="relationPeerKey" :peer-field="relationPeerField"
         :session="relationSession" :current-table-label="selectedTableLabel"
         :columns="relationExpressionColumns" :function-context="relationExpressionContext"

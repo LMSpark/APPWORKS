@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {DataSet} from '@spark-appworks/spark-data'
+import {DataSet, type DataViewKey} from '@spark-appworks/spark-data'
 import {readRegisteredOriginalContentDraftSave} from '@/views/features/application/smart-bid/authoring/model/content-draft-save-reader'
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
@@ -21,8 +21,8 @@ it('reads only the original authorized save result and keeps a missing result un
   identity:table.identity,scope:'q',readScope:()=> 'q',snapshot:table.applyResult({Result:{primaryKeyField:'id',
    data:{Count:missing?0:1,Items:missing?[]:[{...row,authorId,lingma_sys_params:{r:[],e:[],h:hidden,m:[],d:false}}]}}}),
  })})
- const receiptDataViewKey='S@SaveReceipt@originalDraftSave'
- const host={runtime:{resolveView:(key:string)=>key===receiptDataViewKey?view:undefined},scenarioId:'S',projectId:'P',
+ const receiptDataViewKey: DataViewKey='S@SaveReceipt@originalDraftSave'
+ const host={runtime:{resolveView:(key:DataViewKey)=>key===receiptDataViewKey?view:undefined},scenarioId:'S',projectId:'P',
   draftId:'D',actorUserId:'U',receiptDataViewKey,assertCurrent:()=>{}}
  try{
   const pending=readRegisteredOriginalContentDraftSave(host,input)
@@ -48,7 +48,8 @@ it('reads only the original authorized save result and keeps a missing result un
   await expect(readRegisteredOriginalContentDraftSave(host,input)).rejects.toThrow('CONTENT_DRAFT_SAVE_RECEIPT_SCOPE')
   missing=true
   await expect(readRegisteredOriginalContentDraftSave(host,input)).resolves.toMatchObject({state:'UNKNOWN'})
-  const mismatched={...host,receiptDataViewKey:'S@OtherReceipt@originalDraftSave',runtime:{resolveView:()=>view}}
+  const mismatchedReceiptDataViewKey: DataViewKey='S@OtherReceipt@originalDraftSave'
+  const mismatched={...host,receiptDataViewKey:mismatchedReceiptDataViewKey,runtime:{resolveView:()=>view}}
   await expect(readRegisteredOriginalContentDraftSave(mismatched,input)).rejects.toThrow('CONTENT_DRAFT_SAVE_RECEIPT_VIEW_REQUIRED')
   view.queryConfig={...view.queryConfig,cacheType:'page'}
   await expect(readRegisteredOriginalContentDraftSave(host,input)).rejects.toThrow('CONTENT_DRAFT_SAVE_RECEIPT_VIEW_REQUIRED')
@@ -80,8 +81,8 @@ it('rejects a superseded same-key original draft save read',async()=>{
     data:{Count:items.length,Items:items}}}),
   })
  }})
- const receiptDataViewKey='S@SaveReceipt@originalDraftSave'
- const host={runtime:{resolveView:(key:string)=>key===receiptDataViewKey?view:undefined},scenarioId:'S',projectId:'P',
+ const receiptDataViewKey: DataViewKey='S@SaveReceipt@originalDraftSave'
+ const host={runtime:{resolveView:(key:DataViewKey)=>key===receiptDataViewKey?view:undefined},scenarioId:'S',projectId:'P',
   draftId:'D',actorUserId:'U',receiptDataViewKey,assertCurrent:()=>{}}
  try{
   const original=readRegisteredOriginalContentDraftSave(host,input).then(value=>({state:value.state}),error=>({error}))

@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 /**
  * @module app:views/features/application/smart-bid/authoring/model/content-requirement-reader
  * 职责：读取项目内指定谱系及版本的要求原记录。
@@ -19,7 +20,7 @@ export type ContentRequirementSelection=Readonly<{
 /** 原版本可读证明；两个待核标志不因status=ADOPTED而消失。 */
 export type ContentRequirementBinding=Readonly<{
  /** 在本次页面调用内定位已声明视图的绑定地址。 */
- dataViewKey:string;
+ dataViewKey:DataViewKey;
    /** 用于核对要求原文是否变化的内容摘要。 */
    requirementContentHash:string;
    /** 要求检查对象确实属于所选基线。 */

@@ -14,6 +14,8 @@ AI用途：迁移系统运维数据恢复时，核对级联输入、data_id取�
 </template>
 
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {capturePageRoute} from '@spark-appworks/spark-component'
 import {computed, nextTick, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import {PageTool} from '@spark-appworks/spark-project-model'
@@ -82,7 +84,7 @@ const tab = ref<string | number>('deleted')
 const table = shallowRef<{rowid: string; label: string}>()
 const columns = shallowRef<readonly {name: string; label: string}[]>([])
 useSystemPageDirtySource({get isDirty() {return locked.value}})
-const view = (dataViewKey: string): DataView => {
+const view = (dataViewKey: DataViewKey): DataView => {
   const found = session.runtime?.resolveView(dataViewKey)
   if (!found) throw new Error(`数据恢复缺少正式视图 ${dataViewKey}`)
   return found

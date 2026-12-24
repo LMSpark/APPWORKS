@@ -12,14 +12,16 @@ AI用途：核对步骤钻取的查询条件和可见字段。
 </template>
 
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed, onBeforeUnmount, ref, shallowRef, useId, watch} from 'vue'
 import {assertFlowStepDrilldown} from '@/platform-adapters/resources/system/workflow/manage'
 import {buildDataViewKey, parseDataViewKey, RequestState, type DataView, type DataViewFilterTree, type SparkNode} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, RendererSection, SparkComponentRenderer, useSparkComponent} from '@spark-appworks/spark-component'
 
-const props = defineProps<{rule: SparkNode; viewKey: string; receivedNodeId?: string; sentNodeId?: string; showVoided?: boolean; statusError?: string}>()
+const props = defineProps<{rule: SparkNode; viewKey: DataViewKey; receivedNodeId?: string; sentNodeId?: string; showVoided?: boolean; statusError?: string}>()
 const {sparkConsume} = useSparkComponent({type: 'flow-run-detail-step-table'})
-const detailView = shallowRef<DataView>(), detailViewKey = ref(''), error = ref('')
+const detailView = shallowRef<DataView>(), detailViewKey = ref<DataViewKey | undefined>(), error = ref('')
 const viewId = `step-detail-${useId()}`
 let generation = 0
 let stopObserving: (() => void) | undefined
@@ -31,7 +33,7 @@ const tableConfig = computed(() => ({
 function release(): void {
   stopObserving?.(); stopObserving = undefined
   const previous = detailView.value
-  detailView.value = undefined; detailViewKey.value = ''
+  detailView.value = undefined; detailViewKey.value = undefined
   if (previous && !previous.destroyed) previous.dataTable?.destroyView(previous.viewId)
 }
 watch(() => [sparkConsume(PAGE_RUNTIME), props.viewKey, props.receivedNodeId, props.sentNodeId, props.showVoided] as const, async ([runtime, key, received, sent, showVoided]) => {

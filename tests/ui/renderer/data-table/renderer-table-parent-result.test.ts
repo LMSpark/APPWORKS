@@ -2,7 +2,7 @@ import {afterEach, expect, it, vi} from 'vitest'
 import {config, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {defineComponent, h, shallowRef} from 'vue'
 import ElementPlus, {ElTable, ElTableColumn} from 'element-plus'
-import {DataSet, type SparkNode} from '@spark-appworks/spark-data'
+import {DataSet, type SparkNode, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {FieldText, PAGE_RUNTIME, PAGE_RUNTIME_SERVICES, RendererTable, RendererFilter, Spark, useSparkComponent} from '@spark-appworks/spark-component'
 const cleanups: Array<() => void> = []
@@ -12,13 +12,13 @@ async function fixture(children?: SparkNode[], slot = false) {
   const ds = DataSet.fromJson({scenarioId: 'S', tables: {
     Parent: {tableName: 'Parent', resourceType: 'static-data', columns: [{name: 'name', type: 'string'}], views: {default: {rows: [{name: 'Parent'}]}}},
     Child: {tableName: 'Child', resourceType: 'static-data', modelBinding: {modelId: 'C', modelName: 'Child'}, columns: [{name: 'name', type: 'string'}], views: {
-      default: {queryConfig: {pagination: 'none', autoQuery: false, parentResult: {dataViewKey: 'S@Parent@default', childModelName: 'Child'}}},
+      default: {queryConfig: {pagination: 'none', autoQuery: false, parentResult: {dataViewKey: 'S@Parent@default' as DataViewKey, childModelName: 'Child'}}},
       ordinary: {rows: [{name: 'ordinary'}]},
     }},
   }})
   const runtime = new PageRuntime({pageId: 'parent-query-ui', scenarioIds: ['S'], loadScenario: async () => ds}); await runtime.load()
   cleanups.push(() => {runtime.dispose(); ds.destroy()})
-  const binding = shallowRef('S@Child@default'), filterBinding = shallowRef('S@Child@default'), showRowIndex = shallowRef(false)
+  const binding = shallowRef<DataViewKey>('S@Child@default'), filterBinding = shallowRef<DataViewKey>('S@Child@default'), showRowIndex = shallowRef(false)
   const registry = Spark.createRegistry(); registry.register({type: 'r-text', component: FieldText}); registry.register({type: 'r-filter', component: RendererFilter})
   const logger = {debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn()}
   const Host = defineComponent({setup() {
@@ -91,7 +91,7 @@ it('preserves explicit manual mode when the same filter view switches to parentR
   filterBinding.value = 'S@Child@ordinary'; await flushPromises()
   const view = ds.getView('Child', 'ordinary')!
   expect(view.queryConfig.autoQuery).toBe(false)
-  view.queryConfig = {pagination: 'none', autoQuery: false, parentResult: {dataViewKey: 'S@Parent@default', childModelName: 'Child'}}
+  view.queryConfig = {pagination: 'none', autoQuery: false, parentResult: {dataViewKey: 'S@Parent@default' as DataViewKey, childModelName: 'Child'}}
   await flushPromises()
   expect(view.queryConfig.autoQuery).toBe(false)
   expect(view.supportsQueryFiltering).toBe(false)
@@ -161,7 +161,7 @@ it('reacts to same-view query configuration and preserves explicit sortable fals
   await flushPromises()
   expect(child.supportsQuerySorting).toBe(true)
   expect(wrapper.findAll('th.is-sortable')).toHaveLength(0)
-  child.queryConfig = {pagination: 'none', autoQuery: false, parentResult: {dataViewKey: 'S@Parent@default', childModelName: 'Child'}}
+  child.queryConfig = {pagination: 'none', autoQuery: false, parentResult: {dataViewKey: 'S@Parent@default' as DataViewKey, childModelName: 'Child'}}
   await flushPromises()
   expect(child.supportsQuerySorting).toBe(false)
   expect(wrapper.findAll('th.is-sortable')).toHaveLength(0)

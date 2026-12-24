@@ -36,13 +36,15 @@ AI用途：调整导航属性表单时只改本组件绑定，候选视图键由
 </template>
 
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import * as SparkComponent from '@spark-appworks/spark-component'
 import type {useBlueprintNavigation} from './use-blueprint-navigation'
 
 const {DisplayAlert, FieldCheckbox, FieldNumber, FieldSelect, FieldText, RendererForm} = SparkComponent
 defineProps<{
   navigation: ReturnType<typeof useBlueprintNavigation>
-  binding: Readonly<{dataViewKey?: string}>
+  binding: Readonly<{dataViewKey?: DataViewKey}>
   changed: () => void
 }>()
 </script>

@@ -7,12 +7,14 @@
 import { computed, shallowRef, toRaw, toValue, watch } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter } from 'vue'
 import {
+  buildDataViewKey,
   resolveDataViewCapabilities,
   type DataMember,
   type DataViewKeyDiagnostic,
   type DataViewMemberDiagnostic,
   type DataView,
   type DataRow,
+  type DataViewKey,
 } from '@spark-appworks/spark-data'
 import { PAGE_RUNTIME } from '../../internal'
 import type { SparkCapabilityConsumer } from '@spark-appworks/spark-utils'
@@ -54,7 +56,7 @@ function isDataView(value: unknown): value is DataView {
 /** 容器解析 DataView 或派生数据源时使用的统一输入。 */
 type UseContainerDataSourceOptions<TSource> = {
   /** 显式 DataView 定位键，完整格式为 scenarioId@modelName@viewId；局部格式须由运行实例明确主场景。 */
-  dataViewKey: MaybeRefOrGetter<string | undefined>
+  dataViewKey: MaybeRefOrGetter<DataViewKey | undefined>
   /** 从上级 DataView 上下文读取的成员名，例如 currentRow、rows 或 selectedRows。 */
   contextDataMember?: MaybeRefOrGetter<DataMember | `${DataMember}` | undefined>
   /** 在 contextDataMember 解析结果上继续读取的字段路径。 */
@@ -140,7 +142,7 @@ function useContainerDataSourceCore<TSource>(options: UseContainerDataSourceOpti
     if (!dataField && (dataMember === undefined || dataMember === 'currentRow')) return pickRowFromSource(view)
     if (!isDataView(view)) return null
     const capabilities = resolveDataViewCapabilities({
-      dataViewKey: `${view.tableName}@${view.viewId}`, dataMember, dataField,
+      dataViewKey: buildDataViewKey(view.tableName, view.viewId), dataMember, dataField,
     }, view.dataSet)
     return toRaw(capabilities.dataSource) === toRaw(view) ? capabilities.dataRow : null
   })

@@ -2,7 +2,7 @@ import {afterEach,expect,it,vi} from 'vitest'
 import {config,flushPromises,mount} from '@vue/test-utils'
 import {defineComponent,h,inject} from 'vue'
 import ElementPlus from 'element-plus'
-import {DataSet,type DataRow} from '@spark-appworks/spark-data'
+import {DataSet,type DataRow, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {RendererForm,RendererButton,FieldText,Spark,PAGE_RUNTIME,PAGE_RUNTIME_SERVICES,DATA_ROW,useSparkComponent} from '@spark-appworks/spark-component'
 import {resolveReactiveRow} from '../../../../packages/spark-component/src/components/containers/support/scope/row-mirror-sync'
@@ -27,7 +27,7 @@ async function fixture(pinned=false,empty=false){
  const click=vi.fn(),submit=vi.fn(),Host=defineComponent({setup(){
   const {sparkProvide}=useSparkComponent({type:'form-probe'})
   sparkProvide(PAGE_RUNTIME,runtime);sparkProvide(PAGE_RUNTIME_SERVICES,{logger:{debug:vi.fn(),info:vi.fn(),warn:vi.fn(),error:vi.fn()}})
-  return()=>h(RendererForm,{dataViewKey:'SCENE@Rows@default',autoColumns:false,showDataViewMeta:false,onSubmit:submit,...(pinned?{contextRowId:'A'}:{})},()=>[h(FieldText,{field:'name',label:'Name',prefixIcon:'User'}),h(Probe),h(RendererButton,{label:'Accept',onClick:click})])
+  return()=>h(RendererForm,{dataViewKey:'SCENE@Rows@default' as DataViewKey,autoColumns:false,showDataViewMeta:false,onSubmit:submit,...(pinned?{contextRowId:'A'}:{})},()=>[h(FieldText,{field:'name',label:'Name',prefixIcon:'User'}),h(Probe),h(RendererButton,{label:'Accept',onClick:click})])
  }})
  const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin()]}});cleanups.push(()=>runtime.dispose(),()=>wrapper.unmount());await flushPromises()
  return{wrapper,view,click,submit,sourceRow:()=>sourceRow(),fieldRow:()=>fieldRow()}

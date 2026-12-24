@@ -6,7 +6,7 @@ import {prepareScenarioDefinitionSave, ProjectWorkspace, ScenarioDefinitionDocum
 import {createRuntimeMock, fixtureText} from '../../../dev/use-dev-state-page-data-history.fixtures'
 import {BLUEPRINT_DATA_SPACE_CATALOG_KEY} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
-import {installFunctionPageLifecycle, TARGET, setup} from './application-function-page-entry.fixtures'
+import {installFunctionPageLifecycle, TARGET, setup, requireDataViewKey} from './application-function-page-entry.fixtures'
 import {fixtureState, sceneChoice} from './application-function-page-entry.mock-state'
 
 vi.mock('@/services/sse-events', async importOriginal => ({
@@ -425,7 +425,7 @@ describe('application function page entry', () => {
     state.notifyExternalDataViewChanged()
     page.prototype.beginCreateVersion()
     expect(page.prototype.versionDialogOpen.value).toBe(true)
-    const input = state.blueprintPageRuntime.value.resolveView(page.inputViewKey.value)
+    const input = state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.inputViewKey.value))
     input?.updateEditingValue(page.inputRowId, 'versionDescription', '原版描述')
     page.touchInput()
     state.editor.hasPendingScenarioChanges = true
@@ -685,7 +685,7 @@ describe('application function page data space', () => {
     expect(page.error.value).toBe('')
     expect(page.dataSpace.impactError.value).toBe('')
     expect(page.dataSpace.impactTitle.value).toBe(`应用 ${TARGET} · 数据空间 SPACE-A`)
-    const impact = state.blueprintPageRuntime.value.resolveView(page.dataSpace.impactViewKey.value)
+    const impact = state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.dataSpace.impactViewKey.value))
     expect(impact?.dataTable?.resourceType).toBe('static-data')
     expect(impact?.rows.map(row => ({nodeId: row['nodeId'], path: row['path'], navigationTarget: row['navigationTarget']}))).toEqual([
       {nodeId: 'NODE-2', path: 'Root / Child', navigationTarget: '/g'},

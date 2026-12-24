@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 /**
  * @module app:views/features/application/smart-bid/authoring/model/content-authoring-host
  * 职责：以当前认证作者及明确项目装配正文编制的原生运行实例。
@@ -41,7 +42,7 @@ export type ContentAuthoringBinding = Readonly<{
  /** 在当前页面调用内解析场景和视图的运行实例。 */
  runtime:PageRuntime;
    /** 在本次页面调用内定位已声明视图的绑定地址。 */
-   dataViewKey:string;
+   dataViewKey:DataViewKey;
    /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
    projectId:string;
      /** 定位本次编辑所用草稿，独立于已发布修订。 */

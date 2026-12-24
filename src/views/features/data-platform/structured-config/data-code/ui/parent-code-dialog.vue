@@ -21,10 +21,12 @@ AI用途：用字段组件编辑父编码参数和规则 JSON，按原行核验�
   </RendererDialog>
 </template>
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {FieldJson, FieldText, RendererDialog, RendererForm, RendererButton} from '@spark-appworks/spark-component'
 import type {JsonSchemaObject} from '@spark-appworks/spark-json-document'
 import {useCodeNodeRuleDialog} from './dialogs/use-code-node-rule-dialog'
-const props = defineProps<{dataViewKey: string; nodeId: string | number; busTableRowid: string}>()
+const props = defineProps<{dataViewKey: DataViewKey; nodeId: string | number; busTableRowid: string}>()
 const emit = defineEmits<{close: []}>()
 const state = useCodeNodeRuleDialog(props, 'parent', () => emit('close'))
 const schema: JsonSchemaObject = {type: 'object', required: ['RefCodeId', 'parentCodeBizField'], properties: {

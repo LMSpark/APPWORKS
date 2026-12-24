@@ -105,7 +105,7 @@ const scenarioId = computed(() => typeof route.meta['blueprintScenarioId'] === '
 const projectId = computed(() => parseApplicationPathScope(route.path)?.projectId ?? '')
 const catalogKey = computed(() => buildDataViewKey('Base_DataSet', 'catalog', scenarioId.value))
 const appsKey = computed(() => {revision.value; const apps = owner.value?.appCatalog.scenarioId
-  return apps ? buildDataViewKey('Base_AppSystemList', 'catalogApps', apps) : ''})
+  return apps ? buildDataViewKey('Base_AppSystemList', 'catalogApps', apps) : undefined})
 const listError = computed(() => {revision.value; return owner.value?.view.loadingError?.message ?? ''})
 const appsError = computed(() => {revision.value; return owner.value?.apps.loadingError?.message ?? ''})
 const unresolved = computed(() => {revision.value; return owner.value?.unresolvedCreatorCount ?? 0})
@@ -114,7 +114,7 @@ const deletionRecovery = computed(() => {revision.value; return owner.value?.del
 const deletionMessage = computed(() => deletionRecovery.value === 'verify' ? '删除结果尚未确认，请核验原提交。'
   : deletionRecovery.value === 'read' ? '已删除，但目录尚未重新读取成功。' : `确认删除“${deleteName.value}”吗？`)
 const bindingsKey = computed(() => {revision.value; const view = owner.value?.bindings
-  return view ? buildDataViewKey('Base_NavigationInfo', view.viewId, scenarioId.value) : ''})
+  return view ? buildDataViewKey('Base_NavigationInfo', view.viewId, scenarioId.value) : undefined})
 const bindingsEmpty = computed(() => {revision.value; return owner.value?.bindings?.rows.length === 0})
 const bindingFields: SparkNode[] = [
   {type: 'r-text', props: {field: 'rowid', label: '功能路径', readonly: true, minWidth: 220,

@@ -29,19 +29,21 @@ AI用途：编码设计宿主传完整主记录视图键，弹窗不接收第二
   </RendererDialog>
 </template>
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed,onBeforeUnmount,onMounted,ref,shallowRef} from 'vue'
 import {buildDataViewKey,parseDataViewKey,RequestState,type SparkNode} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME,FieldDate,FieldText,RendererButton,RendererDialog,RendererForm,RendererTable,useSparkComponent} from '@spark-appworks/spark-component'
 import {LowcodeDataCode} from '@/platform-adapters/resources/structured-config/data-code/resource'
 import type {CodeInitializationWorkspace} from '@/platform-adapters/resources/structured-config/data-code/initialization-workspace'
 import type {InitializationDate} from '@spark-appworks/spark-numbering'
-const props=defineProps<{dataViewKey:string}>(),emit=defineEmits<{close:[]}>()
+const props=defineProps<{dataViewKey:DataViewKey}>(),emit=defineEmits<{close:[]}>()
 const {sparkConsume}=useSparkComponent({type:'code-init-dialog'}),runtime=sparkConsume(PAGE_RUNTIME),target=props.dataViewKey
 const workspace=shallowRef<CodeInitializationWorkspace>(),loading=ref(true),acting=ref(false),ready=ref(false),error=ref(''),revision=ref(0)
 const date=ref<InitializationDate>({visible:false,format:'',valueFormat:'',dateType:'date',value:''})
 let active=true,unsubscribe:(()=>void)|undefined
 const scope=parseDataViewKey(target)?.scope
-const inputsKey=scope?buildDataViewKey('CodeInitializationInput','default',scope):'',candidateKey=scope?buildDataViewKey('CodeInitialization','default',scope):''
+const inputsKey=scope?buildDataViewKey('CodeInitializationInput','default',scope):undefined,candidateKey=scope?buildDataViewKey('CodeInitialization','default',scope):undefined
 const busy=computed(()=>{revision.value;const view=workspace.value?.view;return loading.value||acting.value||view?.mutating===true||view?.requestState===RequestState.Loading||view?.requestState===RequestState.Preparing})
 const dirty=computed(()=>{revision.value;const view=workspace.value?.view;return !!view&&(view.hasEditingChanges()||view.dirtyTracking.hasPendingChanges())})
 const unconfirmed=computed(()=>{revision.value;return workspace.value?.view.hasUnconfirmedSave===true})

@@ -21,8 +21,10 @@ AI用途：追踪首稿创建确认与宿主重读目录的交接。
   </RendererDialog>
 </template>
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {PAGE_RUNTIME,RendererDialog,RendererForm,RendererButton,FieldText,useSparkComponent,useDataViewRecordEditing,type DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
-const props = defineProps<{dataViewKey: string; recordId: string | number}>()
+const props = defineProps<{dataViewKey: DataViewKey; recordId: string | number}>()
 const emit = defineEmits<{finish: [result: DataViewRecordEditingFinish]}>()
 const {sparkConsume} = useSparkComponent({type: 'workflow-create-dialog'})
 const {busy,error,locked,ownUnconfirmed,foreignRecovery,recoveryEnded,save,cancel} = useDataViewRecordEditing({mode: 'edit', created: () => true,

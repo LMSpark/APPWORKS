@@ -4,7 +4,7 @@
  * 边界：场景文件不覆盖模型字段，每个命名视图绑定既有 query/save owner。
  * AI用途：按场景建立独立 DataSet，命名视图复用正式模型的读写执行器。
  */
-import type { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
+import type {DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import type * as SparkData from '@spark-appworks/spark-data'
 import { DataSet, DataViewQuery, bindDataSetCommandSubmit, bindDataSetReadonlyCommandQuery, compileRuntimeDataSetPlan } from '@spark-appworks/spark-data'

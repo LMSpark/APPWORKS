@@ -14,12 +14,14 @@ AI用途：切换触发表时重新加载字段，按当前可用字段组织条
  </div>
 </template>
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed,onBeforeUnmount,ref,watch} from 'vue'
 import {buildDataViewKey,RequestState} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME,RendererFilterExpression,useSparkComponent} from '@spark-appworks/spark-component'
 import {WorkflowTriggerCondition} from '@/platform-adapters/resources/structured-config/workflow-definition/trigger/trigger-condition'
 import configuration from '../../../../../../../config/pages/structured-config/workflow-catalog/pagedata.json'
-const props=defineProps<{workflowId:string;dataViewKey:string;readonly:boolean}>()
+const props=defineProps<{workflowId:string;dataViewKey:DataViewKey;readonly:boolean}>()
 const emit=defineEmits<{editing:[value:boolean]}>()
 const {sparkConsume}=useSparkComponent({type:'workflow-trigger-condition'}),runtime=sparkConsume(PAGE_RUNTIME)
 const scene=configuration.scenarioId

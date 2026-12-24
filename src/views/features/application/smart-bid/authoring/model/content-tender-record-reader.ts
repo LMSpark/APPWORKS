@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 /**
  * @module app:views/features/application/smart-bid/authoring/model/content-tender-record-reader
  * 职责：按固定引用读取同项目已核定的原文解析记录。
@@ -17,7 +18,7 @@ function scoped(view:DataView):boolean {
 
 /** 返回原视图和失效证明，当前用途由业务调用链另核。 */
 export async function readContentTenderRecord(host:ContentRevisionReadHost,reference:unknown,viewName='selectedTenderRecord'):Promise<Readonly<{
- dataViewKey:string;assertCurrent:()=>void
+ dataViewKey:DataViewKey;assertCurrent:()=>void
 }>>{
  const {runtime,scenarioId,projectId}=host
  host.assertCurrent()

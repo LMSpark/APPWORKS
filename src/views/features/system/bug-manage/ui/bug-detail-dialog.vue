@@ -34,13 +34,15 @@ AI用途：追踪缺陷处理人选择、姓名同步与原记录保存。
   </RendererDialog>
 </template>
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed,ref,onBeforeUnmount} from 'vue'
 import type {BugReadback} from '../model/bug-save-readback'
 import {saveBugAssignment} from '../model/bug-handler-assignment'
 import * as Components from '@spark-appworks/spark-component'
 import type {DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
 const {PAGE_RUNTIME,RendererDialog,RendererForm,RendererButton,FieldText,FieldSelect,FieldRadio,FieldHtmlEditor,useSparkComponent,useDataViewRecordEditing}=Components
-const props=defineProps<{dataViewKey:string;recordId:string|number;systemKey:string;typeKey:string;stateKey:string;userKey:string}>()
+const props=defineProps<{dataViewKey:DataViewKey;recordId:string|number;systemKey:DataViewKey;typeKey:DataViewKey;stateKey:DataViewKey;userKey:DataViewKey}>()
 const emit=defineEmits<{close:[result:DataViewRecordEditingFinish | 'recovered']; deferRead:[task:BugReadback]}>()
 const {sparkConsume}=useSparkComponent({type:'bug-detail-dialog'})
 const runtime=()=>sparkConsume(PAGE_RUNTIME)

@@ -4,7 +4,7 @@ import {beforeEach, describe, expect, it, vi} from 'vitest'
 import {effectScope, ref, defineComponent, h} from 'vue'
 import {mount} from '@vue/test-utils'
 import {usePageDesign} from '@/views/features/application/application-function-management/ui/page-design/use-page-design'
-import {DataSet} from '@spark-appworks/spark-data'
+import {DataSet, type DataViewKey} from '@spark-appworks/spark-data'
 import {LOWCODE_APPLICATION_CATALOG_FORM_KEY} from '@/platform-adapters/api'
 import {markFileMutationMayHaveApplied} from '@/platform-adapters/api/design/file-mutation-state'
 import {useDevState} from '@/views/features/application/application-function-management/ui/blueprint-state/useDevState'
@@ -999,7 +999,7 @@ describe('DevState 页面文件闭环', () => {
       const tool = state.project.openPageDesign('demo')
       const duringEdit = vi.fn()
       const proposal = mode === 'revertedCandidate' || mode.startsWith('scene')
-        ? JSON.stringify([{type:'r-table',id:'list',props:{dataViewKey:'OTHER@Orders@default'}}])
+        ? JSON.stringify([{type:'r-table',id:'list',props:{dataViewKey:'OTHER@Orders@default' as DataViewKey}}])
         : JSON.stringify([{type:'r-text',id:'label',props:{label:'AI'}}])
       pageDesignAiRun.run.mockImplementationOnce(async () => {
         const context = readPageDesignRunContext('review-rule')
@@ -1073,7 +1073,7 @@ describe('DevState 页面文件闭环', () => {
       expect(review).toMatchObject({name:'rule.json', proposed:proposal, nodeId:'demo-node'})
       expect(pageFiles.upload).not.toHaveBeenCalled()
       expect(tool.getFileText('rule.json')).toBe('[]')
-      const foreign = JSON.stringify([{type:'r-table',id:'list',props:{dataViewKey:'OTHER@Orders@default'}}])
+      const foreign = JSON.stringify([{type:'r-table',id:'list',props:{dataViewKey:'OTHER@Orders@default' as DataViewKey}}])
       if (mode === 'validCandidate') {
         review.decide('accept')
         expect(state.pageAiReview.value).toHaveLength(0)

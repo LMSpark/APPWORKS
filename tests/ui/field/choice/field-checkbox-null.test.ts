@@ -2,7 +2,7 @@ import {describe,expect,it} from 'vitest'
 import {flushPromises,mount} from '@vue/test-utils'
 import {defineComponent,h} from 'vue'
 import ElementPlus from 'element-plus'
-import {SparkData} from '@spark-appworks/spark-data'
+import {SparkData, type DataViewKey} from '@spark-appworks/spark-data'
 import {RendererForm,FieldCheckbox,Spark,PAGE_RUNTIME,useSparkComponent} from '@spark-appworks/spark-component'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 
@@ -14,7 +14,7 @@ describe('standard checkbox explicit null display',()=>{
   const view=ds.getView('Flags');if(!view)throw Error('Missing view');view.setCurrentRowById('1')
   const runtime=new PageRuntime({pageId:'null-checkbox',scenarioIds:['T'],loadScenario:async()=>ds});await runtime.load()
   const wrapper=mount(defineComponent({setup(){useSparkComponent({type:'null-checkbox-host'}).sparkProvide(PAGE_RUNTIME,runtime)
-   return()=>h(RendererForm,{dataViewKey:'T@Flags@default',autoColumns:false,showDataViewMeta:false},{default:()=>h(FieldCheckbox,{field:'flag',trueValue:1,falseValue:0,nullChecked})})
+   return()=>h(RendererForm,{dataViewKey:'T@Flags@default' as DataViewKey,autoColumns:false,showDataViewMeta:false},{default:()=>h(FieldCheckbox,{field:'flag',trueValue:1,falseValue:0,nullChecked})})
   }}),{global:{plugins:[ElementPlus,Spark.createPlugin()]}})
   try{
    const checkbox=()=>wrapper.getComponent({name:'ElCheckbox'})

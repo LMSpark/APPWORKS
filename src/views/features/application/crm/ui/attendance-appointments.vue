@@ -13,12 +13,14 @@ AI用途：沿原签到人员键读取任职，保留多岗结果，不把首行
 </template>
 
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {onBeforeUnmount, ref} from 'vue'
 import {buildDataViewKey, RequestState, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, RendererButton, RendererSection, RendererTable, useSparkComponent} from '@spark-appworks/spark-component'
 import {assertMasterDataRelationPage} from '@/views/features/shared/runtime/master-data-relationship-page'
 
-const props = defineProps<{detailKey: string}>()
+const props = defineProps<{detailKey: DataViewKey}>()
 const {sparkConsume} = useSparkComponent({type: 'crm-attendance-appointments'})
 const runtime = sparkConsume(PAGE_RUNTIME), detail = runtime?.resolveView(props.detailKey)
 const dataSet = detail?.getDataSet(), record = detail?.currentRow

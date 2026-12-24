@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 /**
  * @module app:views/features/application/application-function-management/ui/use-application-function-ai
  * 职责：协调项目蓝图的 AI 生成、预览与确认，候选、表单预览及逐项结果仅存于当前工作区的命名视图。
@@ -23,8 +24,8 @@ type AiViewResource = Readonly<{
   resultTableName:string
   candidate:DataView
   result:DataView
-  candidateViewKey:string
-  resultViewKey:string
+  candidateViewKey:DataViewKey
+  resultViewKey:DataViewKey
 }>
 type ResultStatus='已拒绝'|'待写入'|'写入中'|'已写入'|'失败'|'结果未知'|'待回读'
 
@@ -102,8 +103,8 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
   }
   const treeAiConfirming=ref(false)
   const aiGenerating=ref(false)
-  const aiCandidateViewKey=ref('')
-  const aiResultViewKey=ref('')
+  const aiCandidateViewKey=ref<DataViewKey | undefined>()
+  const aiResultViewKey=ref<DataViewKey | undefined>()
   const viewRevision=ref(0)
   let revision=0
   let controller:AbortController|undefined
@@ -203,8 +204,8 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
   function releaseResources():void{
     const current=resources
     resources=undefined
-    aiCandidateViewKey.value=''
-    aiResultViewKey.value=''
+    aiCandidateViewKey.value=undefined
+    aiResultViewKey.value=undefined
     if(!current)return
     current.candidate.events.off('editingFieldChanged',refreshReview)
     current.candidate.events.off('editingDiscarded',refreshReview)

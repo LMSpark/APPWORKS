@@ -5,7 +5,7 @@
  * AI用途：标签页等布局需要标准数据成员绑定时复用；视图实例变化须以 scopeKey 重建消费子树。
  */
 import {computed, shallowReactive, shallowRef, toRaw, toRef, watch} from 'vue'
-import {DataMember, resolveDataViewCapabilities, type DataRow} from '@spark-appworks/spark-data'
+import {DataMember, buildDataViewKey, resolveDataViewCapabilities, type DataRow} from '@spark-appworks/spark-data'
 import {DATA_MEMBER, DATA_ROW, DATA_SOURCE, useSparkPageComponent} from '../../internal'
 import type {SparkNodeProps, SparkTableModelProps} from '../../shared-types'
 import type {SparkNodeInput} from '../../../core/useSparkComponent'
@@ -60,7 +60,7 @@ export function useLayoutDataContext(
     const source = state.resolvedView.value
     if (!source) return null
     if (aggregateError.value && (dataMember.value === DataMember.AggregateResult || dataMember.value === DataMember.SelectionAggregateResult)) return null
-    return resolveDataViewCapabilities({dataViewKey: `${source.tableName}@${source.viewId}`,
+    return resolveDataViewCapabilities({dataViewKey: buildDataViewKey(source.tableName, source.viewId),
       dataMember: dataMember.value, dataField: props.dataField}, source.dataSet).dataRow
   })
   watch([row, dataMember, () => props.dataField, inheritsRow], ([value]) => {

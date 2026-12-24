@@ -22,11 +22,11 @@ AI用途：核对字段显隐、条件只读、必填和选项视图的标签映
 
 <script setup lang="ts">
 import {computed} from 'vue'
-import type {DataRow} from '@spark-appworks/spark-data'
+import type {DataRow, DataViewKey} from '@spark-appworks/spark-data'
 import {RendererForm, FieldText, FieldTextarea, FieldNumber, FieldSelect, FieldRadio, FieldSwitch} from '@spark-appworks/spark-component'
 import {visibleFeatureFields, type FeatureFieldSpec} from './feature-field-spec'
 
-const props = withDefaults(defineProps<{dataViewKey: string; recordId: string | number; row?: Readonly<DataRow> | undefined
+const props = withDefaults(defineProps<{dataViewKey: DataViewKey; recordId: string | number; row?: Readonly<DataRow> | undefined
   specs: readonly FeatureFieldSpec[]; locked?: boolean; columns?: number}>(), {locked: false, columns: 1})
 const visible = computed(() => visibleFeatureFields(props.specs, props.row))
 

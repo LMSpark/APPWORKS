@@ -6,7 +6,7 @@ import ElementPlus from 'element-plus'
 import { FieldCheckbox, FieldText, RendererButton, RendererForm } from '@spark-appworks/spark-component'
 import { getMountedComponentApi, mountWithPageDataSet } from '../../support/helpers/mount-with-page-dataset'
 import { RequestState, SparkData } from '@spark-appworks/spark-data'
-import type { DataRow, DataView } from '@spark-appworks/spark-data'
+import type {DataRow, DataView, DataViewKey} from '@spark-appworks/spark-data'
 import { createRequest } from '@spark-appworks/spark-utils'
 import { isActionDescriptorDisabled } from '../../../packages/spark-component/src/page/actions/executor-helpers'
 import { executeActionDescriptor } from '../../../packages/spark-component/src/page/actions/action-executor'
@@ -314,7 +314,7 @@ describe('DataView CRUD bridge', () => {
       type: 'r-button',
       props: {
         action: 'append-row',
-        dataViewKey: 'Users@default',
+        dataViewKey: 'Users@default' as DataViewKey,
         appendPayload: { id: 2, name: 'Bob' },
       },
     })!
@@ -333,7 +333,7 @@ describe('DataView CRUD bridge', () => {
       type: 'r-button',
       props: {
         action: 'append-row',
-        dataViewKey: 'Users@default',
+        dataViewKey: 'Users@default' as DataViewKey,
         setCurrentRowOnSuccess: true,
         appendPayload: { id: 2, name: 'Bob' },
       },
@@ -357,7 +357,7 @@ describe('DataView CRUD bridge', () => {
       type: 'r-button',
       props: {
         action: 'prompt-edit',
-        dataViewKey: 'Users@default',
+        dataViewKey: 'Users@default' as DataViewKey,
         targetRow: 'current',
         field: 'name',
       },
@@ -387,7 +387,7 @@ describe('DataView CRUD bridge', () => {
       type: 'r-button',
       props: {
         action: 'submit-current-form',
-        dataViewKey: 'Users@default',
+        dataViewKey: 'Users@default' as DataViewKey,
       },
     })!
     const scope: ActionExecutionScope = { formApi }
@@ -434,7 +434,7 @@ describe('DataView CRUD bridge', () => {
       type: 'r-button',
       props: {
         action: 'prompt-append',
-        dataViewKey: 'Nodes@default', dataMember: 'rows',
+        dataViewKey: 'Nodes@default' as DataViewKey, dataMember: 'rows',
         field: 'title',
         inheritFieldMap: { parentId: 'id' },
         appendPayload: { nodeKind: 'page' },
@@ -469,7 +469,7 @@ describe('DataView CRUD bridge', () => {
       type: 'r-button',
       props: {
         action: 'clear-rows',
-        dataViewKey: 'Users@default',
+        dataViewKey: 'Users@default' as DataViewKey,
       },
     })!
     await executeActionDescriptor(desc, createActionContext(dataSet, pageService))
@@ -486,7 +486,7 @@ describe('DataView CRUD bridge', () => {
     const context = {...createActionContext(dataSet, createPageService()), getPageService: () => null}
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      await executeActionDescriptor({action: 'clear-rows', dataViewKey: 'Users@default'}, context)
+      await executeActionDescriptor({action: 'clear-rows', dataViewKey: 'Users@default' as DataViewKey}, context)
       expect(view.rows).toHaveLength(1)
       expect(error.mock.calls.flat().join(' ')).toContain('PAGE_SERVICE')
     } finally {error.mockRestore()}
@@ -498,7 +498,7 @@ describe('DataView CRUD bridge', () => {
     const remove = vi.spyOn(view, 'removeRow').mockResolvedValue(true)
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      await executeActionDescriptor({action: 'delete', target: 'current', dataViewKey: 'Users@default'}, context)
+      await executeActionDescriptor({action: 'delete', target: 'current', dataViewKey: 'Users@default' as DataViewKey}, context)
       expect(remove).not.toHaveBeenCalled()
       expect(error.mock.calls.flat().join(' ')).toContain('PAGE_SERVICE')
     } finally {error.mockRestore()}
@@ -508,7 +508,7 @@ describe('DataView CRUD bridge', () => {
     const { dataSet, view } = await createDataView()
     const context = {...createActionContext(dataSet, createPageService()), getPageService: () => null}
     const remove = vi.spyOn(view, 'removeRow').mockResolvedValue(true)
-    await executeActionDescriptor({action: 'delete', target: 'current', dataViewKey: 'Users@default',
+    await executeActionDescriptor({action: 'delete', target: 'current', dataViewKey: 'Users@default' as DataViewKey,
       confirmMessage, silent: true}, context)
     expect(remove).toHaveBeenCalledWith(1)
   })
@@ -559,7 +559,7 @@ describe('DataView CRUD bridge', () => {
     await executeActionDescriptor(
       {
         action: 'append-row',
-        dataViewKey: 'Users@default',
+        dataViewKey: 'Users@default' as DataViewKey,
         appendPayload: { id: 2, name: 'Bob' },
       },
       createActionContext(dataSet, pageService),
@@ -581,7 +581,7 @@ describe('DataView CRUD bridge', () => {
       {
         action: 'delete',
         target: 'current',
-        dataViewKey: 'Users@default',
+        dataViewKey: 'Users@default' as DataViewKey,
         confirmMessage: '确认删除？',
       },
       createActionContext(dataSet, pageService),
@@ -602,7 +602,7 @@ describe('DataView CRUD bridge', () => {
       {
         action: 'patch',
         target: 'current',
-        dataViewKey: 'Users@default',
+        dataViewKey: 'Users@default' as DataViewKey,
         field: 'name',
         value: 'Blocked',
       },
@@ -623,7 +623,7 @@ describe('DataView CRUD bridge', () => {
       {
         action: 'message-row',
         target: 'current',
-        dataViewKey: 'Users@default',
+        dataViewKey: 'Users@default' as DataViewKey,
         message: '{name}|{secret}|{mobile}',
       },
       createActionContext(dataSet, pageService),
@@ -723,7 +723,7 @@ describe('message-row original query permissions', () => {
   it('listed fields preserve zero and false and exclude hidden and system fields', async () => {
     const { dataSet } = await createMessageDataView()
     const pageService = createPageService()
-    await executeActionDescriptor({ action: 'message-row', target: 'current', dataViewKey: 'Users@default',
+    await executeActionDescriptor({ action: 'message-row', target: 'current', dataViewKey: 'Users@default' as DataViewKey,
       messageFields: ['name', 'secret', 'mobile', 'count', 'active', 'lingma_sys_key'],
     }, createActionContext(dataSet, pageService))
     expect(pageService.showMessage).toHaveBeenCalledWith('name: Alice | mobile: •••• | count: 0 | active: false', 'info')
@@ -732,7 +732,7 @@ describe('message-row original query permissions', () => {
   it('compact messages consume the same query owner', async () => {
     const { dataSet } = await createMessageDataView()
     const pageService = createPageService()
-    await executeActionDescriptor({ action: 'message-row', target: 'current', dataViewKey: 'Users@default' },
+    await executeActionDescriptor({ action: 'message-row', target: 'current', dataViewKey: 'Users@default' as DataViewKey },
       createActionContext(dataSet, pageService))
     expect(pageService.showMessage).toHaveBeenCalledWith(
       JSON.stringify({ id: 1, name: 'Alice', mobile: '••••', count: 0, active: false, _pk: 1 }), 'info')
@@ -742,7 +742,7 @@ describe('message-row original query permissions', () => {
     const { dataSet, view } = await createMessageDataView()
     const pageService = createPageService()
     const row: DataRow = { ...view.currentRow, lingma_sys_params: { e: ['secret', 'mobile'], r: [], h: [], m: [], d: true } }
-    await executeActionDescriptor({ action: 'message-row', target: 'scope', dataViewKey: 'Users@default',
+    await executeActionDescriptor({ action: 'message-row', target: 'scope', dataViewKey: 'Users@default' as DataViewKey,
       message: '{name}|{secret}|{mobile}' }, createActionContext(dataSet, pageService), { scope: { row } })
     expect(pageService.showMessage).not.toHaveBeenCalled()
   })
@@ -751,7 +751,7 @@ describe('message-row original query permissions', () => {
     const { dataSet } = await createMessageDataView()
     const pageService = createPageService()
     const row: DataRow = { id: 99, name: 'unregistered', lingma_sys_params: { e: ['name'], r: [], h: [], m: [], d: true } }
-    await executeActionDescriptor({ action: 'message-row', target: 'scope', dataViewKey: 'Users@default',
+    await executeActionDescriptor({ action: 'message-row', target: 'scope', dataViewKey: 'Users@default' as DataViewKey,
       message: '{name}' }, createActionContext(dataSet, pageService), { scope: { row } })
     expect(pageService.showMessage).not.toHaveBeenCalled()
   })
@@ -760,7 +760,7 @@ describe('message-row original query permissions', () => {
     const { dataSet, invalidate } = await createMessageDataView()
     const pageService = createPageService()
     invalidate()
-    await executeActionDescriptor({ action: 'message-row', target: 'current', dataViewKey: 'Users@default',
+    await executeActionDescriptor({ action: 'message-row', target: 'current', dataViewKey: 'Users@default' as DataViewKey,
       message: '{name}|{secret}|{mobile}' }, createActionContext(dataSet, pageService))
     expect(pageService.showMessage).toHaveBeenCalledWith(expect.stringContaining('SPARK_QUERY_CONTEXT_STALE'), 'error')
     expect(pageService.showMessage).not.toHaveBeenCalledWith(expect.stringContaining('Alice'), 'info')
@@ -891,10 +891,10 @@ it.each(['current','pinned'])('passes the nearest mounted %s form to its submit 
   const edit = vi.spyOn(view,'editRowById')
   const service = createPageService()
   if (mode === 'pinned') view.setCurrentRow(null)
-  const wrapper = mountWithPageDataSet(RendererForm,{dataSet,props:{dataViewKey:'Users@default',
+  const wrapper = mountWithPageDataSet(RendererForm,{dataSet,props:{dataViewKey:'Users@default' as DataViewKey,
     ...(mode === 'pinned' ? {contextRowId:1} : {})},
     pageService:service,global:{plugins:[ElementPlus]},slots:{default:()=>[
-      h(FieldText,{dataViewKey:'Users@default',dataField:'name'}),
+      h(FieldText,{dataViewKey:'Users@default' as DataViewKey,dataField:'name'}),
       h(RendererButton,{type:'r-button', action:'submit-current-form'}),
     ]}})
   try {
@@ -930,7 +930,7 @@ it('does not submit a disposed form after native validation returns', async () =
     expose({validate})
     return () => h('form', slots['default']?.())
   }})
-  const wrapper = mountWithPageDataSet(RendererForm,{dataSet,props:{dataViewKey:'Users@default'},
+  const wrapper = mountWithPageDataSet(RendererForm,{dataSet,props:{dataViewKey:'Users@default' as DataViewKey},
     global:{plugins:[ElementPlus],stubs:{'el-form':NativeForm}},
     slots:{default:()=>h(RendererButton,{type:'r-button',action:'submit-current-form'})}})
   try {
@@ -955,7 +955,7 @@ describe('confirmed discard targets', () => {
     try {
       view.updateEditingValue(1,'name','first')
       view.updateEditingValue(2,'name','second')
-      const discard={action:'discard-changes' as const,dataViewKey:'Users@default',target:'current' as const}
+      const discard={action:'discard-changes' as const,dataViewKey:'Users@default' as DataViewKey,target:'current' as const}
       Object.assign(discard,{target:'selected'})
       const service=createPageService()
       await executeActionDescriptor(discard,createActionContext(dataSet,service))
@@ -972,7 +972,7 @@ describe('confirmed discard targets', () => {
         view.updateEditingValue(1,'name','first')
         if(mode!=='more')view.updateEditingValue(2,'name','second')
         const action=nodeToActionDescriptor({type:'r-button',props:{action:'discard-changes',
-          dataViewKey:'Users@default',target:['all','more'].includes(mode)?'all':'current',
+          dataViewKey:'Users@default' as DataViewKey,target:['all','more'].includes(mode)?'all':'current',
           confirmMessage:'放弃修改？',confirmTitle:'取消编辑',then:{action:'show-message',message:'done'}}})
         if(!action)throw Error('Missing discard descriptor')
         let live=true
@@ -1007,7 +1007,7 @@ describe('confirmed discard targets', () => {
         other.view.updateEditingValue(1,'name','other')
         let active = view
         const target: 'all' | 'current' = ['all','more','binding'].includes(mode) ? 'all' : 'current'
-        const discard = {action:'discard-changes' as const,dataViewKey:'Users@default',
+        const discard = {action:'discard-changes' as const,dataViewKey:'Users@default' as DataViewKey,
           target,then:{action:'show-message' as const,message:'done'}}
         const service = createPageService({showConfirm:vi.fn(async () => {
           if (mode === 'binding') active = other.view
@@ -1047,7 +1047,7 @@ describe('message-row confirmation and origin', () => {
         let active: typeof first.view | null = change === 'missing' ? null : first.view
         const scope = {row:first.view.rows[1]!}
         const target: 'scope' | 'current' = change === 'current' ? 'current' : 'scope'
-        const action = {action:'message-row' as const,target,dataViewKey:'Users@default',message:'person:{name}',
+        const action = {action:'message-row' as const,target,dataViewKey:'Users@default' as DataViewKey,message:'person:{name}',
           then:{action:'show-message' as const,message:'done'}}
         const service = createPageService({showConfirm:vi.fn(async () => {
           if (change === 'cursor' || change === 'current') first.view.setCurrentRow(first.view.rows[1]!)
@@ -1087,7 +1087,7 @@ describe('message-row confirmation and origin', () => {
       const mirror: DataRow = {}
       syncReactiveRow(mirror, a.view.currentRow, {sourceRow: a.view.currentRow})
       for (const row of [a.view.currentRow!, mirror]) {
-        await executeActionDescriptor({action:'message-row',target:'scope',dataViewKey:'Users@default',
+        await executeActionDescriptor({action:'message-row',target:'scope',dataViewKey:'Users@default' as DataViewKey,
           message:'person:{name}',then:{action:'show-message',message:'done'}},
         createActionContext(b.dataSet, service), {scope:{row}})
       }
@@ -1101,7 +1101,7 @@ describe('message-row confirmation and origin', () => {
       const service = createPageService()
       const row: DataRow = {}
       syncReactiveRow(row, {...view.currentRow,name:'other',mobile:'other',secret:'other'}, {sourceRow:view.currentRow})
-      await executeActionDescriptor({action:'message-row',target:'scope',dataViewKey:'Users@default',
+      await executeActionDescriptor({action:'message-row',target:'scope',dataViewKey:'Users@default' as DataViewKey,
         message:'{name}|{secret}|{mobile}|{count}|{active}'},createActionContext(dataSet,service),{scope:{row}})
       expect(service.showMessage).toHaveBeenCalledWith('Alice||••••|0|false','info')
     } finally {dataSet.destroy()}
@@ -1114,7 +1114,7 @@ describe('confirmed refresh targets', () => {
     try {
       let active: typeof first.view | null = mode === 'missing' ? null : first.view
       let live = true
-      const action = {action:'refresh' as const,dataViewKey:'Users@default',successMessage:'updated',
+      const action = {action:'refresh' as const,dataViewKey:'Users@default' as DataViewKey,successMessage:'updated',
         then:{action:'show-message' as const,message:'done'}}
       const service = createPageService({showConfirm:vi.fn(async () => {
         if (mode === 'switch' || mode === 'missing') active = other.view
@@ -1150,8 +1150,8 @@ it.each(['refresh','show-message'])('isolates pending refresh feedback when only
   const service = createPageService()
   const visible = ref(true)
   const button = (key:string) => h(RendererButton,{key,type:'r-button',action:'refresh',
-    dataViewKey:'Users@default',successMessage:key,then:follow === 'refresh'
-      ? {action:'refresh',dataViewKey:'Users@default',successMessage:`${key} done`}
+    dataViewKey:'Users@default' as DataViewKey,successMessage:key,then:follow === 'refresh'
+      ? {action:'refresh',dataViewKey:'Users@default' as DataViewKey,successMessage:`${key} done`}
       : {action:'show-message',message:`${key} done`,messageType:'warning'}})
   const host = defineComponent({setup:()=>()=>h('div',[visible.value ? button('old') : null,button('live')])})
   let resume = () => { /* 初始化后由测试释放 */ }
@@ -1197,9 +1197,9 @@ it.each([
   const {dataSet,view,requests} = await createMessageDataView('mixed')
   const edit = vi.spyOn(view,'editRowById')
   const service = createPageService()
-  const wrapper = mountWithPageDataSet(RendererForm,{dataSet,props:{dataViewKey:'Users@default'},
+  const wrapper = mountWithPageDataSet(RendererForm,{dataSet,props:{dataViewKey:'Users@default' as DataViewKey},
     pageService:service,global:{plugins:[browser.default]},slots:{default:()=>[
-      ...['count','secret','mobile','name'].map(dataField=>h(FieldText,{dataViewKey:'Users@default',dataField})),
+      ...['count','secret','mobile','name'].map(dataField=>h(FieldText,{dataViewKey:'Users@default' as DataViewKey,dataField})),
       h(RendererButton,{type:'r-button',action:'submit-current-form'}),
     ]}})
   try {
@@ -1242,7 +1242,7 @@ describe('formal field input policy',()=>{
       expose({validate})
       return ()=>h('form',slots['default']?.())
     }})
-    const wrapper = mountWithPageDataSet(RendererForm,{dataSet,props:{dataViewKey:'Users@default'},
+    const wrapper = mountWithPageDataSet(RendererForm,{dataSet,props:{dataViewKey:'Users@default' as DataViewKey},
       global:{plugins:[ElementPlus],stubs:{'el-form':NativeForm}}})
     try {
       await flushPromises()
@@ -1268,7 +1268,7 @@ describe('formal field input policy',()=>{
       expose(state==='missing' ? {} : {validate:async()=>true,fields:[{validateState:state}]})
       return ()=>h('form',slots['default']?.())
     }})
-    const wrapper = mountWithPageDataSet(RendererForm,{dataSet,props:{dataViewKey:'Users@default'},
+    const wrapper = mountWithPageDataSet(RendererForm,{dataSet,props:{dataViewKey:'Users@default' as DataViewKey},
       global:{plugins:[ElementPlus],stubs:{'el-form':NativeForm}},
       slots:{default:()=>h(RendererButton,{type:'r-button',action:'submit-current-form'})}})
     try {
@@ -1286,8 +1286,8 @@ describe('formal field input policy',()=>{
   it.each(['default','deny','visible-readonly','deny-when-system-key','empty'] as const)(
     'respects the original model query policy: %s',async mode=>{
       const {dataSet,view} = await createMessageDataView(mode)
-      const wrapper = mountWithPageDataSet(RendererForm,{dataSet,props:{dataViewKey:'Users@default'},
-        global:{plugins:[ElementPlus]},slots:{default:()=>h(FieldText,{dataViewKey:'Users@default',dataField:'name'})}})
+      const wrapper = mountWithPageDataSet(RendererForm,{dataSet,props:{dataViewKey:'Users@default' as DataViewKey},
+        global:{plugins:[ElementPlus]},slots:{default:()=>h(FieldText,{dataViewKey:'Users@default' as DataViewKey,dataField:'name'})}})
       try {
         await flushPromises()
         const editable = mode === 'default'
@@ -1313,10 +1313,10 @@ describe('formal field input policy',()=>{
     const {dataSet,view,requests} = await createMessageDataView('required', trim)
     const service = createPageService()
     const edit = vi.spyOn(view,'editRowById')
-    const wrapper = mountWithPageDataSet(RendererForm,{dataSet,props:{dataViewKey:'Users@default'},
+    const wrapper = mountWithPageDataSet(RendererForm,{dataSet,props:{dataViewKey:'Users@default' as DataViewKey},
       pageService:service,global:{plugins:[browser.default]},slots:{default:()=>[
-        h(FieldText,{dataViewKey:'Users@default',dataField:'name',label:'工单名称'}),
-        h(FieldCheckbox,{dataViewKey:'Users@default',dataField:'active'}),
+        h(FieldText,{dataViewKey:'Users@default' as DataViewKey,dataField:'name',label:'工单名称'}),
+        h(FieldCheckbox,{dataViewKey:'Users@default' as DataViewKey,dataField:'active'}),
         h(RendererButton,{type:'r-button',action:'submit-current-form'}),
       ]}})
     try {
@@ -1357,7 +1357,7 @@ it('does not resume an old button interaction after KeepAlive reactivation',asyn
   const service = createPageService()
   const visible = ref(true)
   const host = defineComponent({setup:()=>()=>h(KeepAlive,null,{default:()=>visible.value
-    ? h(RendererButton,{type:'r-button',action:'refresh',dataViewKey:'Users@default',successMessage:'updated'})
+    ? h(RendererButton,{type:'r-button',action:'refresh',dataViewKey:'Users@default' as DataViewKey,successMessage:'updated'})
     : null})})
   const refresh = view.requestRefresh.bind(view)
   let resume:()=>void=vi.fn()

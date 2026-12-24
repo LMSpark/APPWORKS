@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it} from 'vitest'
 import {config, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {defineComponent, h, ref} from 'vue'
 import ElementPlus, {ElButton, ElTable} from 'element-plus'
-import {SparkData} from '@spark-appworks/spark-data'
+import {SparkData, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {Spark, PAGE_RUNTIME, RendererForm, registerAllRenderers, useSparkComponent} from '@spark-appworks/spark-component'
 import JsonArrayRows from '../../../../packages/spark-component/src/components/fields/data-components/text/FieldJson/JsonArrayRows.vue'
@@ -20,7 +20,7 @@ async function fixture(value = '[{"name":"first","count":2,"active":false,"extra
   const view=ds.getView('Models')!; view.setCurrentRowById('a')
   const readonly=ref(false), pending=ref(false), operations=ref<Array<'create'|'edit'|'delete'>|undefined>()
   const host=defineComponent({setup(){useSparkComponent({type:'array-test'}).sparkProvide(PAGE_RUNTIME,runtime)
-    return()=>h(RendererForm,{autoColumns:false,showDataViewMeta:false,dataViewKey:'S@Models@default',children:[
+    return()=>h(RendererForm,{autoColumns:false,showDataViewMeta:false,dataViewKey:'S@Models@default' as DataViewKey,children:[
       {type:'r-json',props:{field:'items',label:'数组',mode:'rows',reorderable,rowAdapter,rowEditMode,...settings,rowOperations:operations.value,readonly:readonly.value,...onChange?{onChange}:{},onEditingChange:(v:boolean)=>{pending.value=v}},children:[
         {type:'r-text',props:{field:'name',label:'名称',onChange:onTextChange}},{type:'r-number',props:{field:'count',label:'数量'}},
         {type:'r-checkbox',props:{field:'active',label:'启用'}},

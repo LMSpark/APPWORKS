@@ -5,7 +5,7 @@
  * AI用途：定位父字段和选中键的取值方式，避免转成展示字符串。
  */
 import { isRecord } from '@spark-appworks/spark-utils'
-import { DataMember, resolveDataViewMember } from '../../core/data-view-key'
+import { DataMember, buildDataViewKey, resolveDataViewMember } from '../../core/data-view-key'
 import type { DataSet } from '../../dataset/dataset'
 import { RequestState, type DataViewFieldCascade } from '../../types'
 
@@ -29,7 +29,7 @@ export class DataViewCascadeValueBinding {
 
   /** 按级联源提取原生字段值或选中行键。 */
   static read(dataSet: DataSet, source: ValueSource): unknown {
-    return resolveDataViewMember({dataViewKey: `${source.tableName}@${source.viewId}`,
+    return resolveDataViewMember({dataViewKey: buildDataViewKey(source.tableName, source.viewId),
       dataMember: DataMember.Value, dataField: source.field}, dataSet)
   }
 

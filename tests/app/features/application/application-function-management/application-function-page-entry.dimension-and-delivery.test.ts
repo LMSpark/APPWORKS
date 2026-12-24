@@ -6,7 +6,7 @@ import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import * as BlueprintDocument from '@/platform-adapters/resources/application/project-blueprint-document'
 import {catalogField, createDimensionDataSet} from '../../../../runtime/application/dimension/dimension.fixture'
 import {getVuePageOptions} from '@/registries/vue-page-registry'
-import {installFunctionPageLifecycle, CATALOG, DIMENSION, LEDGER, TARGET, disposals, setup} from './application-function-page-entry.fixtures'
+import {installFunctionPageLifecycle, CATALOG, DIMENSION, LEDGER, TARGET, disposals, setup, requireDataViewKey} from './application-function-page-entry.fixtures'
 import {fixtureState} from './application-function-page-entry.mock-state'
 
 vi.mock('@/services/sse-events', async importOriginal => ({
@@ -121,7 +121,7 @@ describe('application function page dimension source design', () => {
     await page.dimensionSource.openEditor()
     expect(page.dimensionSource.dialogError.value).toBe('')
     expect(runtime.getDataSet(DIMENSION)).toBe(f.dataSet)
-    const models = runtime.resolveView(page.dimensionSource.modelViewKey.value)
+    const models = runtime.resolveView(requireDataViewKey(page.dimensionSource.modelViewKey.value))
     expect(models?.rows.map(row => row['rowid'])).toEqual(['MODEL'])
     expect(models?.dataSet).toBe(runtime.getDataSet(CATALOG))
   })
@@ -141,7 +141,7 @@ describe('application function page dimension source design', () => {
     await pending
     expect(page.dimensionSource.open.value).toBe(false)
     expect(page.dimensionSource.dialogError.value).toBe('')
-    expect(page.dimensionSource.modelViewKey.value).toBe('')
+    expect(page.dimensionSource.modelViewKey.value).toBeUndefined()
   })
 
   it('cancels a drafted binding without writing anything', async () => {
@@ -150,7 +150,7 @@ describe('application function page dimension source design', () => {
     await page.dimensionSource.openEditor()
     await page.dimensionSource.selectModel({rowid: 'MODEL'})
     expect(page.dimensionSource.dialogError.value).toBe('')
-    const binding = state.blueprintPageRuntime.value.resolveView(page.dimensionSource.bindingViewKey.value)!
+    const binding = state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.dimensionSource.bindingViewKey.value))!
     binding.updateEditingValue(page.dimensionSource.bindingId.value!, 'binding_code', 'draft')
     await page.dimensionSource.addMapping()
     page.dimensionSource.close()
@@ -165,13 +165,13 @@ describe('application function page dimension source design', () => {
     await page.dimensionSource.openEditor()
     await page.dimensionSource.selectModel({rowid: 'MODEL'})
     const runtime = state.blueprintPageRuntime.value
-    const binding = runtime.resolveView(page.dimensionSource.bindingViewKey.value)!
+    const binding = runtime.resolveView(requireDataViewKey(page.dimensionSource.bindingViewKey.value))!
     const id = page.dimensionSource.bindingId.value!
     for (const [key, value] of Object.entries({binding_code: 'expense-source', event_code: 'expense', status: '1'})) {
       binding.updateEditingValue(id, key, value)
     }
     await page.dimensionSource.addMapping()
-    const mapping = runtime.resolveView(page.dimensionSource.mappingViewKey.value)!
+    const mapping = runtime.resolveView(requireDataViewKey(page.dimensionSource.mappingViewKey.value))!
     const mappingId = mapping.rows.map(row => mapping.getPkKey(row)).at(-1)!
     mapping.updateEditingValue(mappingId, 'source_field_id', 'F-AMOUNT')
     mapping.updateEditingValue(mappingId, 'target_definition_id', 'D1')
@@ -215,11 +215,11 @@ describe('application function page dimension source design', () => {
     await source.openEditor()
     await source.selectModel({rowid: 'MODEL'})
     const runtime = state.blueprintPageRuntime.value
-    const binding = runtime.resolveView(source.bindingViewKey.value)!
+    const binding = runtime.resolveView(requireDataViewKey(source.bindingViewKey.value))!
     binding.updateEditingValue(source.bindingId.value!, 'binding_code', 'expense-source')
     binding.updateEditingValue(source.bindingId.value!, 'event_code', 'expense')
     await source.addMapping()
-    const mapping = runtime.resolveView(source.mappingViewKey.value)!
+    const mapping = runtime.resolveView(requireDataViewKey(source.mappingViewKey.value))!
     const id = mapping.getPkKey(mapping.rows[0]!)!
     mapping.updateEditingValue(id, 'source_field_id', 'F-AMOUNT')
     mapping.updateEditingValue(id, 'target_definition_id', 'D1')
@@ -288,11 +288,11 @@ describe('application function page dimension source design', () => {
     const {page, state} = await bound()
     await page.dimensionSource.openEditor()
     expect(page.dimensionSource.candidateKind.value).toBe('platform-event')
-    const contracts = state.blueprintPageRuntime.value.resolveView(page.dimensionSource.contractViewKey.value)!
+    const contracts = state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.dimensionSource.contractViewKey.value))!
     await page.dimensionSource.selectContract(contracts.rows[0]!)
     expect(page.dimensionSource.dialogError.value).toBe('')
     expect(page.dimensionSource.sourceKind.value).toBe('platform-event')
-    const binding = state.blueprintPageRuntime.value.resolveView(page.dimensionSource.bindingViewKey.value)!
+    const binding = state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.dimensionSource.bindingViewKey.value))!
     expect(binding.getEditingRow(page.dimensionSource.bindingId.value!)).toMatchObject({source_kind: 'platform-event',
       event_code: 'enterprise.task.changed'})
     expect(page.dimensionSource.bindingSpecs.value.map(spec => spec.field)).not.toContain('account_field_id')
@@ -313,7 +313,7 @@ describe('application function page dimension source design', () => {
     const source = page.dimensionSource
     await source.openEditor()
     await source.selectModel({rowid: 'MODEL'})
-    const binding = state.blueprintPageRuntime.value.resolveView(source.bindingViewKey.value)!
+    const binding = state.blueprintPageRuntime.value.resolveView(requireDataViewKey(source.bindingViewKey.value))!
     binding.updateEditingValue('B', 'description', '核对目标')
     const parent = f.http.records['Bil_Dimension_Source_Binding']![0]!
     parent['binding_version'] = 4

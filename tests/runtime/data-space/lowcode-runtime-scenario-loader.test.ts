@@ -8,7 +8,7 @@ import {PageRuntimePool} from '../../../packages/spark-app/src/router/page-runti
 import {createPageToolPublicationManifest} from '@spark-appworks/spark-page-delivery'
 import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
 import { DATA_SPACE_DESIGN_FORM_KEY, LowcodeApiError } from '@/platform-adapters/api'
-import { assertRuntimeDataSetPlanViewDefaults, buildRuntimeDataSetPlan, DataSet, DataViewFilter, parseRuntimeDataSetPlanFile } from '@spark-appworks/spark-data'
+import {assertRuntimeDataSetPlanViewDefaults, buildRuntimeDataSetPlan, DataSet, DataViewFilter, parseRuntimeDataSetPlanFile, type DataViewKey} from '@spark-appworks/spark-data'
 import { PageRuntime, PageTool, ScenarioViewConfig, ProjectToolResource, ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import {getSystemScenarioResource} from '@/registries/system-scenario-registry'
 import {miniappWorkingModels} from './miniapp-working-plan.fixture'
@@ -1087,7 +1087,7 @@ it('loads the complete parent query plan when only a persisted named child view 
     {modelName: 'CHILD', fields: ['id']}, {modelName: 'EXTRA', fields: ['id']},
   ]}
   input.tables.CHILD.views.default.queryConfig = {pagination: 'none', autoQuery: false,
-    parentResult: {dataViewKey: 'SCENE@PARENT@default', childModelName: 'CHILD'}}
+    parentResult: {dataViewKey: 'SCENE@PARENT@default' as DataViewKey, childModelName: 'CHILD'}}
   input.tables.ThirdConfig = {modelBinding: {modelId: 'EXTRA', modelName: 'EXTRA'}, views: {default: {}}}
   input.tables.Unavailable = {modelBinding: {modelId: 'MISSING', modelName: 'Unavailable'}, views: {default: {}}}
   const extra = {...models[1]!, id: 'EXTRA', name: 'EXTRA', metaName: 'EXTRA', sourceName: 'physical_extra',
@@ -1101,7 +1101,7 @@ it('loads the complete parent query plan when only a persisted named child view 
       dataSpaceId: 'SCENE', metaNames: ['PARENT', 'CHILD', 'EXTRA']}, undefined)
     expect(assembly.diagnostics).toEqual([])
     expect(Object.keys(assembly.dataSet.tables)).toEqual(['PARENT', 'CHILD', 'ThirdConfig'])
-    expect(assembly.dataSet.getView('CHILD')!.queryConfig.parentResult).toEqual({dataViewKey: 'SCENE@PARENT@default', childModelName: 'CHILD'})
+    expect(assembly.dataSet.getView('CHILD')!.queryConfig.parentResult).toEqual({dataViewKey: 'SCENE@PARENT@default' as DataViewKey, childModelName: 'CHILD'})
     expect(assembly.dataSet.resourceRelations).toEqual([])
     expect(mocks.readRelations).not.toHaveBeenCalled()
     expect(mocks.request).not.toHaveBeenCalled()
@@ -1115,9 +1115,9 @@ it('rejects a persisted concrete-view parentResult cycle during native assembly 
   const {text} = relationFixture('rowid'), input = JSON.parse(text)
   input.schemaVersion = 2; input.resourceRelations = []
   input.tables.PARENT.views.default.queryConfig = {pagination: 'none', autoQuery: false,
-    parentResult: {dataViewKey: 'SCENE@CHILD@default', childModelName: 'PARENT'}}
+    parentResult: {dataViewKey: 'SCENE@CHILD@default' as DataViewKey, childModelName: 'PARENT'}}
   input.tables.CHILD.views.default.queryConfig = {pagination: 'none', autoQuery: false,
-    parentResult: {dataViewKey: 'SCENE@PARENT@default', childModelName: 'CHILD'}}
+    parentResult: {dataViewKey: 'SCENE@PARENT@default' as DataViewKey, childModelName: 'CHILD'}}
   await expect(loadScenarioDataSet({scenarioId: 'SCENE', config: new ScenarioViewConfig('SCENE', JSON.stringify(input)), modelScope: 'CHILD'})).rejects.toThrow('PARENT_CYCLE')
   expect(mocks.request).not.toHaveBeenCalled()
 })

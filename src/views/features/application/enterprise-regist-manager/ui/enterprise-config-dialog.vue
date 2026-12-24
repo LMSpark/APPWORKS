@@ -42,7 +42,7 @@ AI用途：按原企业回读实际提交的配置字段，默认应用变化时
 
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref} from 'vue'
-import type {DataView} from '@spark-appworks/spark-data'
+import type {DataView, DataViewKey} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
 import type {DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
@@ -52,7 +52,7 @@ import {assertDefaultApplicationTarget, assertEnterpriseConfigDraft, captureEnte
   verifyEnterpriseConfig, type EnterpriseConfigSubmission} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback'
 const {PAGE_RUNTIME, RendererDialog, RendererForm, RendererButton, RendererDivider, FieldText, FieldNumber, FieldSwitch, FieldSelect, FieldJson,
   useSparkComponent, useDataViewRecordEditing, consumeRequiredPageService} = Components
-const props = defineProps<{dataViewKey: string; policyKey: string; applicationKey: string; resolveQualification: () => DataView; assertEntry: () => void; recordId: string; title: string}>()
+const props = defineProps<{dataViewKey: DataViewKey; policyKey: DataViewKey; applicationKey: DataViewKey; resolveQualification: () => DataView; assertEntry: () => void; recordId: string; title: string}>()
 const emit = defineEmits<{close: [result: DataViewRecordEditingFinish]}>()
 const {sparkConsume} = useSparkComponent({type: 'enterprise-config-dialog'})
 const pageService = consumeRequiredPageService(sparkConsume, 'enterprise-config-dialog')

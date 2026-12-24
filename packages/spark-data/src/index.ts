@@ -239,6 +239,7 @@ export type {
 export {
   DataMember,
   isDataViewKey,
+  readDataViewKey,
   parseDataViewKey,
   diagnoseDataViewKey,
   resolveDataViewKey,
@@ -250,6 +251,7 @@ export {
   resolveDataViewCapabilities,
 } from './core/data-view-key'
 export type {
+  DataViewKey,
   DataViewKeyDescriptor,
   DataViewKeyDiagnostic,
   DataViewKeyDiagnosticStatus,

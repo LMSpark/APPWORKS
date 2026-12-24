@@ -77,7 +77,7 @@ AI用途：按DataTable.columns中DataColumn.allowAIAdd与原DataView权限显�
 
 <script setup lang="ts">
 import {computed, onBeforeUnmount, onMounted, ref, shallowRef, watch} from 'vue'
-import {buildDataViewKey, parseDataViewKey, type DataColumn, type DataView, type SparkNode} from '@spark-appworks/spark-data'
+import {buildDataViewKey, parseDataViewKey, type DataColumn, type DataView, type DataViewKey, type SparkNode} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {PAGE_RUNTIME} from '../../../core/capability-keys'
 import {useSparkPageComponent} from '../../../core/useSparkComponent'
@@ -117,9 +117,9 @@ const attachment = shallowRef<AiDataEntryAttachment>()
 const session = shallowRef<AiDataEntrySessionSurface>()
 const localError = ref('')
 const revision = ref(0)
-const inputKey = ref('')
-const candidatesKey = ref('')
-const turnKey = ref('')
+const inputKey = ref<DataViewKey>()
+const candidatesKey = ref<DataViewKey>()
+const turnKey = ref<DataViewKey>()
 let unsubscribe: (() => void) | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
 let signalListener: (() => void) | undefined
@@ -172,7 +172,7 @@ const turnFieldNodes = computed<readonly DataColumn[]>(() => {
   return state.turn.columns.filter(column => ['status', 'errorCode', 'errorMessage'].includes(column.name))
 })
 
-function keyFor(runtime: PageRuntime, view: DataView): string {
+function keyFor(runtime: PageRuntime, view: DataView): DataViewKey {
   const table = view.dataTable
   const dataSet = table?.dataSet
   const scenarioId = dataSet?.scenarioId
@@ -318,7 +318,11 @@ const actionNodes = computed<readonly SparkNode[]>(() => {
   ]
 })
 
-const toolbarConfig = computed(() => ({dataViewKey: candidatesKey.value, dataMember: 'currentRow' as const, children: [...actionNodes.value]}))
+const toolbarConfig = computed(() => ({
+  ...(candidatesKey.value === undefined ? {} : {dataViewKey: candidatesKey.value}),
+  dataMember: 'currentRow' as const,
+  children: [...actionNodes.value],
+}))
 
 onMounted(() => { mounted = true; connect() })
 watch(() => props.dataViewKey, () => {
@@ -326,9 +330,9 @@ watch(() => props.dataViewKey, () => {
   const current = attachment.value
   if (current !== undefined) cleanupLocal(current, true)
   else clearTimer()
-  inputKey.value = ''
-  candidatesKey.value = ''
-  turnKey.value = ''
+  inputKey.value = undefined
+  candidatesKey.value = undefined
+  turnKey.value = undefined
   localError.value = ''
   connect()
 })

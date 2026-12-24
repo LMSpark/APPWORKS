@@ -19,7 +19,7 @@ AI用途：核对原生类型、选项是否禁用及候选变化后的选择有
 </template>
 <script setup lang="ts">
 import {computed, onBeforeUnmount} from 'vue'
-import {parseDataViewKey} from '@spark-appworks/spark-data'
+import {parseDataViewKey, readDataViewKey, type DataViewKey} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, useSparkConsume} from '../../../../internal'
 import {useFieldOptions} from '../../../options/useFieldOptions'
 
@@ -27,7 +27,7 @@ const props = defineProps<{
   /** 原JSON成员值，不填默认值或改变未知值。 */
   modelValue: unknown
   /** 必须包含场景、正式模型及视图身份的选项键。 */
-  optionDataViewKey: string
+  optionDataViewKey: DataViewKey
   /** JSON成员的显示标题。 */
   label?: string
   /** 原字段只读或提交锁，只能进一步限制交互。 */
@@ -52,7 +52,7 @@ const source = computed(() => {
     return {view, error: ''}
   } catch (cause) {return {view: undefined, error: cause instanceof Error ? cause.message : String(cause)}}
 })
-const helpers = useFieldOptions({get optionDataViewKey() {return source.value.view ? props.optionDataViewKey : undefined}})
+const helpers = useFieldOptions({get optionDataViewKey() {return source.value.view ? readDataViewKey(props.optionDataViewKey) : undefined}})
 const state = computed(() => {
   const options = helpers.flatOptions.value, view = source.value.view
   return {options, error: source.value.error || helpers.optionError.value,

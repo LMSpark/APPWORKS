@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest'
 import {config, flushPromises, mount} from '@vue/test-utils'
 import {defineComponent, h, onBeforeUnmount} from 'vue'
 import ElementPlus, {ElTable, ElTableColumn} from 'element-plus'
-import {DataSet} from '@spark-appworks/spark-data'
+import {DataSet, type DataViewKey} from '@spark-appworks/spark-data'
 import {FieldText, RendererTable, Spark, PAGE_RUNTIME, useSparkComponent} from '@spark-appworks/spark-component'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
@@ -31,7 +31,7 @@ async function fixture(http = paramsBackend()) {
   const Host = defineComponent({setup() {
     useSparkComponent({type: 'cell-save'}).sparkProvide(PAGE_RUNTIME, runtime)
     onBeforeUnmount(() => runtime.dispose())
-    return () => h(RendererTable, {dataViewKey: 'SPACE@Params@default', showPagination: false, showDataViewMeta: false,
+    return () => h(RendererTable, {dataViewKey: 'SPACE@Params@default' as DataViewKey, showPagination: false, showDataViewMeta: false,
       children: [{type: 'r-text', props: {field: 'parname', editOnDblclick: true, saveOnCellExit: true}}]})
   }})
   const wrapper = mount(Host, {attachTo: document.body, global: {plugins: [ElementPlus, Spark.createPlugin({registry})],

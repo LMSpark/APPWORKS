@@ -4,7 +4,7 @@ import ElementPlus from 'element-plus'
 import {Spark, SparkPageRenderer, registerAllRenderers} from '@spark-appworks/spark-component'
 import {createMemoryHistory,createRouter} from 'vue-router'
 import VXETable from 'vxe-table'
-import {DataSet, type DataView, type QueryParams, type DataViewFilterTree} from '@spark-appworks/spark-data'
+import {DataSet, type DataView, type QueryParams, type DataViewFilterTree, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime,PageTool} from '@spark-appworks/spark-project-model'
 import {captureContentAuthoringSession,ContentAuthoringHost, type ContentAuthoringTarget} from '@/views/features/application/smart-bid/authoring/model/content-authoring-host'
 import ContentDraftWorkspace from '@/views/features/application/smart-bid/authoring/ui/content-draft-workspace.vue'
@@ -355,7 +355,8 @@ it.each([
   expectedDraftVersion,state,draftVersion:'V2',receiptRef:'RC',terminalRef:'STOP'}
  const {ds,queries,save,draftResult}=fixture(true,false,'id',scenarioId,1,undefined,receipt)
  if(mode==='empty')draftResult.emptyCount=0
- const entry={nodeId:'fixture-navigation',pageId:'fixture-tool',receiptDataViewKey:`${scenarioId}@SaveReceipt@originalSave`}
+ const receiptDataViewKey: DataViewKey=`${scenarioId}@SaveReceipt@originalSave`
+ const entry={nodeId:'fixture-navigation',pageId:'fixture-tool',receiptDataViewKey}
  const tool={pageId:entry.pageId,projectId:applicationId}
  const path=`/apps/${applicationId}/__page/${entry.nodeId}`
  const call=preparePublishedContentAuthoringCall({path,
@@ -448,7 +449,7 @@ it('invalidates the binding when the runtime no longer resolves the original dra
 })
 it('materializes the explicit three-file tool in the same authenticated runtime and rejects a mismatched tool identity',async()=>{
  const f=fixture(),host=new ContentAuthoringHost(),tool=new PageTool({pageId:target.pageId})
- tool.hydrateFileText('rule.json',JSON.stringify([{type:'r-form',props:{dataViewKey:'SPACE@WorkingDraft@personalDraft'}}]))
+ tool.hydrateFileText('rule.json',JSON.stringify([{type:'r-form',props:{dataViewKey:'SPACE@WorkingDraft@personalDraft' as DataViewKey}}]))
  tool.hydrateFileText('script.js','function __init__() {}');tool.hydrateFileText('style.css','');tool.markLoaded()
  const binding=await host.open(target,tool)
  expect(binding.runtime.tool).toBe(tool)

@@ -5,6 +5,7 @@
  * AI用途：核对筛选、分页和排序怎样进入一次视图调用。
  */
 import type { DataViewFilterTree } from '../query/filter/data-view-filter-contract'
+import type { DataViewKey } from '../core/data-view-key'
 import type { DataRow } from './foundation'
 import type { ColumnType, DataColumnOptionsView } from './column-and-table'
 import type { TreeConfig } from './tree'
@@ -136,7 +137,7 @@ export type DataViewFilterLookupConfig = Readonly<{
   /** 当前视图的正式输出字段；其他操作符继续按原字段值过滤。 */
   field: string
   /** 同一DataSet内的完整空间ID@模型名称@视图名称；不允许回退绑定。 */
-  sourceViewKey: string
+  sourceViewKey: DataViewKey
   /** 辅助视图用于文本contains查询的字段，必须可读且未脱敏。 */
   matchField: string
   /** 辅助结果映射到目标字段的原生值；不默认替换成源主键。 */
@@ -312,7 +313,7 @@ export type QueryParams = {
   /** 读取同DataSet父视图当前行的直接子结果；只引用完整父键与正式子模型名，不发独立HTTP。 */
   parentResult?: Readonly<{
     /** 父视图的空间ID@正式模型名@视图ID。 */
-    dataViewKey: string
+    dataViewKey: DataViewKey
     /** 本目标视图所属的正式直接子模型Name。 */
     childModelName: string
   }>

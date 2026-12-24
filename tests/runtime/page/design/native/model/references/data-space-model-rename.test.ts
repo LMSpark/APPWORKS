@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 import {afterEach, describe, expect, it, vi} from 'vitest'
 import {DataView, resolveDataViewKey, type DataSet} from '@spark-appworks/spark-data'
 import {LowcodeDataSpaceModelRenameTools} from '../../../../../../../src/platform-adapters/data-space/model-source/rename/model-rename-tools'
@@ -31,7 +32,7 @@ function toolFixture(onRead?: (key: string) => void) {
   const files = new Map<string, string>(), saves: string[] = [], pages = ['ONE', 'TWO'], targets = new Map<string, string>(), versions = new Map<string, string>()
   let lose = '', denyRead = '', beforeSave: (() => void) | undefined
   for (const id of pages) {
-    files.set(`${id}/rule.json`, JSON.stringify({type: 'r-table', props: {dataViewKey: 'A@Orders@shared'}}))
+    files.set(`${id}/rule.json`, JSON.stringify({type: 'r-table', props: {dataViewKey: 'A@Orders@shared' as DataViewKey}}))
     files.set(`${id}/script.js`, ''); files.set(`${id}/style.css`, '')
   }
   const f = fixture({projectToolFileExecutor:createTestProjectToolFileExecutor(files,saves,{beforeRead:key=>{onRead?.(key);if(denyRead===key)throw new Error('file unavailable')},beforeWrite:()=>beforeSave?.(),afterWrite:key=>{if(lose===key.split('/')[0]){lose='';throw new Error('tool receipt lost')}
@@ -397,10 +398,10 @@ describe('formal model registration rename', () => {
     operation.input.updateEditingValue('rename', 'name', 'SalesOrders'); await operation.preview()
     const release = t.f.holdModelResponse(), saving = operation.save()
     await new Promise(resolve => setTimeout(resolve, 0))
-    t.files.set('ONE/rule.json', JSON.stringify({type: 'r-table', props: {dataViewKey: 'A@Orders@shared', label: 'Concurrent'}})); release()
+    t.files.set('ONE/rule.json', JSON.stringify({type: 'r-table', props: {dataViewKey: 'A@Orders@shared' as DataViewKey, label: 'Concurrent'}})); release()
     await expect(saving).rejects.toThrow(/远端/)
     expect(await operation.verify()).toBe(true)
-    expect(JSON.parse(t.files.get('ONE/rule.json')!).props).toEqual({dataViewKey: 'A@SalesOrders@shared', label: 'Concurrent'})
+    expect(JSON.parse(t.files.get('ONE/rule.json')!).props).toEqual({dataViewKey: 'A@SalesOrders@shared' as DataViewKey, label: 'Concurrent'})
     expect(loaded.rule.children[0]?.props?.['label']).toBe('Concurrent'); expect(loaded.isDirty()).toBe(false)
     expect(writes(t.f)).toHaveLength(1)
   })
@@ -449,10 +450,10 @@ describe('formal model registration rename', () => {
   })
 
   it('migrates mounted tool bindings through file owners and reopens the same business view', async () => {
-    const rule = {type: 'r-table', props: {dataViewKey: 'A@Orders@shared', label: 'A@Orders@shared',
-      filter: {dataViewKey: '#A@Orders@shared'}, additionalNodeSources: [{dataViewKey: 'A@Orders@shared', labelField: 'Name'}, {dataViewKey: 'B@Orders@shared'}], toolbar: {children: [{type: 'r-button', props: {dataViewKey: 'A@Orders@default', then: {action: 'refresh', dataViewKey: 'A@Orders@shared'}}}]}},
-      children: [{type: 'r-select', props: {optionDataViewKey: 'A@Orders@shared', dataViewKey: 'B@Orders@shared'}},
-        {type: 'r-text', props: {dataViewKey: 'OrdersAlias@shared', modelValue: {dataViewKey: 'A@Orders@shared'}}}]}
+    const rule = {type: 'r-table', props: {dataViewKey: 'A@Orders@shared' as DataViewKey, label: 'A@Orders@shared',
+      filter: {dataViewKey: '#A@Orders@shared' as DataViewKey}, additionalNodeSources: [{dataViewKey: 'A@Orders@shared' as DataViewKey, labelField: 'Name'}, {dataViewKey: 'B@Orders@shared' as DataViewKey}], toolbar: {children: [{type: 'r-button', props: {dataViewKey: 'A@Orders@default' as DataViewKey, then: {action: 'refresh', dataViewKey: 'A@Orders@shared' as DataViewKey}}}]}},
+      children: [{type: 'r-select', props: {optionDataViewKey: 'A@Orders@shared', dataViewKey: 'B@Orders@shared' as DataViewKey}},
+        {type: 'r-text', props: {dataViewKey: 'OrdersAlias@shared' as DataViewKey, modelValue: {dataViewKey: 'A@Orders@shared' as DataViewKey}}}]}
     const files = new Map([['TOOL/rule.json', JSON.stringify(rule)], ['TOOL/script.js', ''], ['TOOL/style.css', '.Orders { color: red; }']])
     const saved: string[] = []
     const f = fixture({businessRows: {SalesOrders: [{rowid: 'O1', parentId: null}]},
@@ -465,10 +466,10 @@ describe('formal model registration rename', () => {
     const persisted = JSON.parse(files.get('TOOL/rule.json')!)
     expect(persisted.props.dataViewKey).toBe('A@SalesOrders@shared')
     expect(persisted.props.filter.dataViewKey).toBe('A@SalesOrders@shared')
-    expect(persisted.props.additionalNodeSources).toEqual([{dataViewKey: 'A@SalesOrders@shared', labelField: 'Name'}, {dataViewKey: 'B@Orders@shared'}])
+    expect(persisted.props.additionalNodeSources).toEqual([{dataViewKey: 'A@SalesOrders@shared' as DataViewKey, labelField: 'Name'}, {dataViewKey: 'B@Orders@shared' as DataViewKey}])
     expect(persisted.props.toolbar.children[0].props.dataViewKey).toBe('A@SalesOrders@default')
     expect(persisted.props.toolbar.children[0].props.then.dataViewKey).toBe('A@SalesOrders@shared')
-    expect(persisted.children[0].props).toEqual({optionDataViewKey: 'A@SalesOrders@shared', dataViewKey: 'B@Orders@shared'})
+    expect(persisted.children[0].props).toEqual({optionDataViewKey: 'A@SalesOrders@shared', dataViewKey: 'B@Orders@shared' as DataViewKey})
     expect(persisted.children[1].props).toEqual(rule.children[1]!.props)
     expect(persisted.props.label).toBe('A@Orders@shared')
     expect(saved).toEqual(['TOOL/rule.json']); expect(writes(f)).toHaveLength(1)
@@ -1007,7 +1008,7 @@ it.each(['working','published','rename','other'])('tracks editor sources in dial
 it.each(['remove','rename'])('blocks %s when a popover still consumes an unmigrated model', async mode => {
   const t = toolFixture()
   for (const id of t.pages) t.files.set(`${id}/rule.json`,JSON.stringify({type:'r-popover',props:{
-    contentChildren:[{type:'r-table',props:{dataViewKey:'A@Orders@shared'}}],
+    contentChildren:[{type:'r-table',props:{dataViewKey:'A@Orders@shared' as DataViewKey}}],
   }}))
   const session = await t.f.open('A')
   try {
@@ -1025,7 +1026,7 @@ it.each(['remove','rename'])('blocks %s when a popover still consumes an unmigra
 
 it.each(['ProjectToolCatalog','ProjectToolFile'])('rejects incomplete %s before removing or renaming a model', async name => {
   const t = toolFixture()
-  for (const id of t.pages) t.files.set(`${id}/rule.json`,JSON.stringify({type:'r-table',props:{dataViewKey:'B@Orders@shared'}}))
+  for (const id of t.pages) t.files.set(`${id}/rule.json`,JSON.stringify({type:'r-table',props:{dataViewKey:'B@Orders@shared' as DataViewKey}}))
   const session = await t.f.open('A')
   const original = DataView.prototype.loadFromServer
   const reads = vi.spyOn(DataView.prototype,'loadFromServer').mockImplementation(async function(this: DataView, options) {
@@ -1051,7 +1052,7 @@ it.each(['preview','before-save','readback'])('rejects a catalog change during t
     if (phase === 'before-save') t.pages.push('THREE')
     else t.versions.set('ONE','rule=3;script=2;style=1')
   })
-  for (const id of t.pages) t.files.set(`${id}/rule.json`, JSON.stringify({type:'r-table',props:{dataViewKey:'B@Orders@shared'}}))
+  for (const id of t.pages) t.files.set(`${id}/rule.json`, JSON.stringify({type:'r-table',props:{dataViewKey:'B@Orders@shared' as DataViewKey}}))
   const session = await t.f.open('A')
   const prepare = () => LowcodeDataSpaceModelRenameTools.prepare({
     dataSet: session.metadataDataSet, targetId: 'A', before: 'Orders', after: 'SalesOrders', assertLive: () => {},

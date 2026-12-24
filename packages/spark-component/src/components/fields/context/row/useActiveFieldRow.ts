@@ -5,7 +5,7 @@
  * AI用途：标准字段取值、权限及选项级联共用此上下文。
  */
 import {computed, inject, onScopeDispose, readonly, shallowRef, watch} from 'vue'
-import {DataMember, resolveDataViewMember, type DataRow} from '@spark-appworks/spark-data'
+import {DataMember, buildDataViewKey, resolveDataViewMember, type DataRow} from '@spark-appworks/spark-data'
 import {DATA_MEMBER, DATA_ROW, DATA_SOURCE, PAGE_RUNTIME, useSparkConsume} from '../../../internal'
 import type {SparkFieldSemanticProps} from '../../../shared-types'
 import type {FieldComposableProps} from '../field-composable-props'
@@ -94,7 +94,7 @@ export function useActiveFieldRow(props: FieldValueBindingProps = {}) {
     revision.value
     const source = dataSource.value
     if (!source || source.destroyed || source.dataSet?.destroyed) return undefined
-    return resolveDataViewMember({dataViewKey: `${source.tableName}@${source.viewId}`, dataMember: member.value,
+    return resolveDataViewMember({dataViewKey: buildDataViewKey(source.tableName, source.viewId), dataMember: member.value,
       dataField: fieldName.value || undefined}, source.dataSet)
   })
   // 编辑覆盖每次读取可产生新对象；同一行连续编辑不换身份，行替换由rowsChanged单独失效。

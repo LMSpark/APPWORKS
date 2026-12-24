@@ -5,7 +5,7 @@
  * AI用途：定位步骤上下文、可选人员目录和追加命令的绑定。
  */
 import {computed, onBeforeUnmount, reactive, ref, shallowRef, toRaw, watch} from 'vue'
-import {buildDataViewKey, type DataView} from '@spark-appworks/spark-data'
+import {buildDataViewKey, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, useDataViewState, useSparkComponent} from '@spark-appworks/spark-component'
 import {normalizeFlowAppendUserContext, type FlowAppendUserContext} from '@/platform-adapters/resources/system/workflow/manage'
 import {FlowAppendInputWorkspace} from '@/platform-adapters/resources/system/workflow/manage/flow-append-user/input-workspace'
@@ -22,9 +22,9 @@ export type UseFlowAppendUserOptions = Readonly<{
   /** 是否在已有流程页面中嵌入显示。 */
   embedded?: () => boolean
   /** 定位接收人候选的目录视图。 */
-  userDirectoryViewKey?: () => string | undefined
+  userDirectoryViewKey?: () => DataViewKey | undefined
   /** 定位当前办理步骤的视图。 */
-  stepViewKey: () => string
+  stepViewKey: () => DataViewKey
 }>
 
 export function useFlowAppendUser(options: UseFlowAppendUserOptions) {
@@ -33,9 +33,9 @@ export function useFlowAppendUser(options: UseFlowAppendUserOptions) {
   const pageError = ref('')
   const listView = shallowRef<DataView>()
   const listViewKey = computed(() => listView.value?.dataSet?.scenarioId
-    ? buildDataViewKey(STEP_MODEL, 'appendParticipants', listView.value.dataSet.scenarioId) : '')
-  const stepStateViewKey = computed(() => listView.value?.dataSet?.scenarioId ? buildDataViewKey('AppendStepStates', 'default', listView.value.dataSet.scenarioId) : '')
-  const handleStateViewKey = computed(() => listView.value?.dataSet?.scenarioId ? buildDataViewKey('AppendHandleStates', 'default', listView.value.dataSet.scenarioId) : '')
+    ? buildDataViewKey(STEP_MODEL, 'appendParticipants', listView.value.dataSet.scenarioId) : undefined)
+  const stepStateViewKey = computed(() => listView.value?.dataSet?.scenarioId ? buildDataViewKey('AppendStepStates', 'default', listView.value.dataSet.scenarioId) : undefined)
+  const handleStateViewKey = computed(() => listView.value?.dataSet?.scenarioId ? buildDataViewKey('AppendHandleStates', 'default', listView.value.dataSet.scenarioId) : undefined)
   const revoking = ref(false)
   const commandView = computed(() => {listView.value; return stepView()?.dataSet?.getView('ApprovalCommand') ?? null})
   const commandState = useDataViewState(commandView)
@@ -56,19 +56,17 @@ export function useFlowAppendUser(options: UseFlowAppendUserOptions) {
   const parameterState = useDataViewState(parameterView)
   const addCloseDisabled = computed(() => addDialog.loading || addDialog.submitting || commandLocked.value || parameterState.resultReplacementBlocked.value)
   const parameterViewKey = computed(() => workspace.value?.parameters.dataSet?.scenarioId
-    ? buildDataViewKey('AppendInput', 'default', workspace.value.parameters.dataSet.scenarioId) : '')
+    ? buildDataViewKey('AppendInput', 'default', workspace.value.parameters.dataSet.scenarioId) : undefined)
   const optionsViewKey = computed(() => workspace.value?.parameters.dataSet?.scenarioId
-    ? buildDataViewKey('AppendOptions', 'default', workspace.value.parameters.dataSet.scenarioId) : '')
-  const candidateViewKey = computed(() => {addDialog.loading; addDialog.visible; return workspace.value?.candidateKey ?? ''})
+    ? buildDataViewKey('AppendOptions', 'default', workspace.value.parameters.dataSet.scenarioId) : undefined)
+  const candidateViewKey = computed(() => {addDialog.loading; addDialog.visible; return workspace.value?.candidateKey})
   const contextTitle = computed(() => {addDialog.visible; addDialog.loading; return workspace.value?.active ? workspace.value.title : normalizeFlowAppendUserContext(options.context()).TITLE || '-'})
   const embedded = computed(() => options.embedded?.() === true)
 
   function stepView(): DataView | undefined {
     const runtime = sparkConsume(PAGE_RUNTIME)
     if (!runtime) return undefined
-    const key = options.stepViewKey()
-    if (!key) throw Error('追加参与人缺少宿主原步骤完整键')
-    return runtime.resolveView(key)
+    return runtime.resolveView(options.stepViewKey())
   }
   function assertListCurrent(): DataView {
     const view = listView.value, context = normalizeFlowAppendUserContext(options.context())

@@ -1,6 +1,6 @@
 import {connectedView, DataSpaceFixtureHttpClient} from '../data-space/formal-owner/runtime-api.fixture'
 import {describe, it, expect, vi} from 'vitest'
-import type {DataRow, DataSet, DataView} from '@spark-appworks/spark-data'
+import type {DataRow, DataSet, DataView, DataViewKey} from '@spark-appworks/spark-data'
 import type {PageServiceCapability} from '@spark-appworks/spark-component'
 import type {ActionExecutionContext} from '../../../packages/spark-component/src/page/actions/action-types'
 import {executeActionDescriptor} from '../../../packages/spark-component/src/page/actions/action-executor'
@@ -28,7 +28,7 @@ export function registerAppendCases({createDataView, createPageService, createAc
           const prompt = {field:'title',message:'title'}
           const payload = {kind:{name:'item'}}
           const map = {parentId:'id'}
-          const action = {action:'append-row' as const,dataViewKey:'Users@default',prompt,appendPayload:payload,
+          const action = {action:'append-row' as const,dataViewKey:'Users@default' as DataViewKey,prompt,appendPayload:payload,
             inheritFields:['name'],inheritFieldMap:map,then:{action:'show-message' as const,message:'done'}}
           let active = view, live = true
           const changeTarget = () => {
@@ -83,7 +83,7 @@ export function registerAppendCases({createDataView, createPageService, createAc
         })
         if (change === 'redirect') select.mockReturnValue(true)
         if (change === 'switch') select.mockImplementation(() => {active = false; return true})
-        await executeActionDescriptor({action:'append-row',dataViewKey:'Users@default',
+        await executeActionDescriptor({action:'append-row',dataViewKey:'Users@default' as DataViewKey,
           setCurrentRowOnSuccess:change !== 'optional',then:{action:'show-message',message:'next'}},
         {...createActionContext(dataSet,service),resolveView:()=>active ? view : null})
         expect(add).toHaveBeenCalledTimes(1)
@@ -118,7 +118,7 @@ export function registerAppendCases({createDataView, createPageService, createAc
           if (change === 'stable' || change === 'mirror') view.replaceRows([...view.rows,{id:3}])
           return {id:3}
         })
-        await executeActionDescriptor({action:'append-row',dataViewKey:'Users@default',inheritFieldMap:{parentId:'id'},
+        await executeActionDescriptor({action:'append-row',dataViewKey:'Users@default' as DataViewKey,inheritFieldMap:{parentId:'id'},
           setCurrentRowOnSuccess:true,then:{action:'show-message',message:'done'}},
         {...createActionContext(destination.dataSet,service),resolveView:()=>target,getDataSource:()=>parent,isCurrent:()=>live},
         {scope:{row}})
@@ -140,7 +140,7 @@ export function registerAppendCases({createDataView, createPageService, createAc
     const {ds,view} = connectedView(http)
     try {
       await view.loadFromServer()
-      await executeActionDescriptor({action:'append-row',dataViewKey:'Payroll@list',
+      await executeActionDescriptor({action:'append-row',dataViewKey:'Payroll@list' as DataViewKey,
         appendPayload:{rowid:'FIXED',salary:115},setCurrentRowOnSuccess:true},createActionContext(ds,service))
       expect(view.currentRow?.['rowid']).toBe('FIXED')
       expect(view.dirtyTracking.isPendingCreate('FIXED')).toBe(true)

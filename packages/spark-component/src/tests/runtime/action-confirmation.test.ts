@@ -111,10 +111,99 @@ it.each(['missing','removed','replaced','unrelated','stable'])('requires the ori
   else expect(result).toBe(false)
 })
 
-it.each([{target:'selected'},{target:''},{target:null},{confirmMessage:true},{dataViewKey:' '},{dataViewKey:42}])(
+it.each([{target:'selected'},{target:''},{target:null},{confirmMessage:true}])(
   'never widens malformed discard settings to the whole inherited view (%j)',props=>{
     expect(()=>nodeToActionDescriptor({type:'r-button',props:{action:'discard-changes',...props}})).toThrow('discard-changes')
   })
+it.each([{dataViewKey:' '},{dataViewKey:42}])(
+  'rejects a malformed discard dataViewKey before inheriting the view (%j)',props=>{
+    expect(()=>nodeToActionDescriptor({type:'r-button',props:{action:'discard-changes',...props}})).toThrow('动作 dataViewKey 必须是 scenarioId@modelName@viewId 或 modelName@viewId')
+  })
+type ConfirmDispatchAction = 'delete' | 'patch' | 'move'
+type ConfirmDispatchChange =
+  | 'current' | 'scope' | 'selected' | 'denied' | 'field' | 'rewrite' | 'cancel' | 'close'
+  | 'outer-current' | 'outer-denied' | 'outer-rewrite' | 'default' | 'selected-stable' | 'stable'
+
+function confirmChoice(change: ConfirmDispatchChange): unknown {
+  if (change === 'cancel') return 'cancel'
+  if (change === 'close') return 'close'
+  return true
+}
+
+function confirmDispatchCases(): Array<{action: ConfirmDispatchAction; change: ConfirmDispatchChange}> {
+  const shared: ConfirmDispatchChange[] = [
+    'current', 'scope', 'denied', 'cancel', 'close', 'outer-current', 'outer-denied', 'stable',
+  ]
+  return (['delete', 'patch', 'move'] as const).flatMap(action => {
+    const changes = [...shared]
+    if (action !== 'move') changes.push('selected', 'selected-stable')
+    if (action === 'delete') changes.push('default')
+    if (action === 'patch') changes.push('field', 'rewrite', 'outer-rewrite')
+    return changes.map(change => ({action, change}))
+  })
+}
+
+it.each(confirmDispatchCases())(
+  'rechecks the original $action target after confirmation ($change)', async ({action, change}) => {
+    const ds = SparkData.createDataSet({dataSetName: 'Tickets', tables: {Ticket: {tableName: 'Ticket',
+      columns: [{name: 'id', type: 'number', isPrimaryKey: true}, {name: 'name', type: 'string'}],
+      views: {default: {rows: [{id: 0, name: 'A'}, {id: 1, name: 'B'}]}}}}})
+    try {
+      const view = ds.getView('Ticket', 'default')!
+      const first = view.rows[0]!
+      const second = view.rows[1]!
+      const scope = {row: first}
+      view.setCurrentRow(first)
+      if (change === 'selected' || change === 'selected-stable') view.setSelectedRows([first])
+      let rowWritable = true
+      let fieldWritable = true
+      vi.spyOn(view, 'deleteActionState').mockImplementation(() => rowWritable ? 'enabled' : 'disabled')
+      vi.spyOn(view, 'editActionState').mockImplementation(() => rowWritable ? 'enabled' : 'disabled')
+      const access = view.fieldAccess.bind(view)
+      vi.spyOn(view, 'fieldAccess').mockImplementation((row, field) => ({
+        ...access(row, field), write: fieldWritable ? 'allowed' as const : 'denied' as const,
+      }))
+      const remove = vi.spyOn(view, 'removeRow').mockResolvedValue(true)
+      const edit = vi.spyOn(view, 'editRowById').mockResolvedValue(true)
+      const move = vi.spyOn(view, 'moveTreeNode').mockResolvedValue(first)
+      const patch = {name: 'new'}
+      const target = change === 'selected' || change === 'selected-stable' ? 'selected' as const
+        : change === 'scope' ? 'scope' as const : 'current' as const
+      const skipInnerConfirm = change.startsWith('outer')
+      const inner = action === 'delete'
+        ? {action, target, ...(change === 'default' ? {} : {confirmMessage: skipInnerConfirm ? '' : '确认删除'})}
+        : action === 'patch'
+          ? {action, target, patch, confirmMessage: skipInnerConfirm ? '' : '确认更新'}
+          : {action, target: change === 'scope' ? 'scope' as const : 'current' as const, newParentId: null,
+            confirmMessage: skipInnerConfirm ? '' : '确认移动'}
+      const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}), {
+        confirmService: {confirm: async () => {
+          if (change === 'current' || change === 'outer-current') view.setCurrentRow(second)
+          if (change === 'scope') scope.row = second
+          if (change === 'selected') view.setSelectedRows([second])
+          if (change === 'denied' || change === 'outer-denied') rowWritable = false
+          if (change === 'field') fieldWritable = false
+          if (change === 'rewrite' || change === 'outer-rewrite') patch.name = 'rewritten'
+          return confirmChoice(change)
+        }, alert: async () => undefined},
+      })
+      const confirm = vi.spyOn(service, 'showConfirm')
+      vi.spyOn(service, 'showMessage').mockImplementation(() => {})
+      const descriptor = change.startsWith('outer')
+        ? {action: 'confirm' as const, message: '确认', onConfirm: inner}
+        : inner
+      await executeActionDescriptor(descriptor, {
+        getDataSet: () => ds, getDataSource: () => view, resolveView: () => view,
+        getRouter: () => null, getPageService: () => service,
+      }, {scope})
+      expect(confirm).toHaveBeenCalledOnce()
+      const dispatched = change === 'stable' || change === 'default' || change === 'selected-stable'
+      if (action === 'delete') expect(remove.mock.calls.map(([id]) => id)).toEqual(dispatched ? [0] : [])
+      if (action === 'patch') expect(edit.mock.calls.map(([id, value]) => [id, value])).toEqual(dispatched ? [[0, {name: 'new'}]] : [])
+      if (action === 'move') expect(move.mock.calls).toEqual(dispatched ? [[0, null, undefined]] : [])
+    } finally {ds.destroy()}
+  })
+
 it.each([null,undefined])('does not capture the current row for an explicitly empty navigation scope (%s)',async value=>{
   const ds=SparkData.createDataSet({dataSetName:'Tickets',tables:{Ticket:{tableName:'Ticket',
     columns:[{name:'id',type:'number',isPrimaryKey:true}],views:{default:{rows:[{id:0}]}}}}})

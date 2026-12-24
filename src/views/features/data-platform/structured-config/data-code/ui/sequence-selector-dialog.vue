@@ -27,16 +27,18 @@ AI用途：先处理顺序号串自身变更，再将已选记录交给原编码
   </RendererDialog>
 </template>
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import {buildDataViewKey, parseDataViewKey, RequestState, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, RendererButton, RendererDialog, RendererTable, useSparkComponent} from '@spark-appworks/spark-component'
 import {codeNodeTypeLabel} from '@spark-appworks/spark-numbering'
 import {saveCodingSequences, selectCodingSequence} from '@/platform-adapters/resources/structured-config/data-code/design-ops'
-const props = defineProps<{dataViewKey: string; nodeId: string | number}>()
+const props = defineProps<{dataViewKey: DataViewKey; nodeId: string | number}>()
 const emit = defineEmits<{close: []}>()
 const {sparkConsume} = useSparkComponent({type: 'sequence-selector-dialog'}), runtime = sparkConsume(PAGE_RUNTIME)
 const target = {...props}, parsed = parseDataViewKey(target.dataViewKey)
-const sequenceKey = parsed?.scope ? buildDataViewKey('Base_CodingSequence', 'default', parsed.scope) : ''
+const sequenceKey = parsed?.scope ? buildDataViewKey('Base_CodingSequence', 'default', parsed.scope) : undefined
 const view = shallowRef<DataView>(), ready = ref(false), acting = ref(true), error = ref(''), revision = ref(0)
 let active = true, nodes: DataView | undefined, original: DataRow | null = null, unsubscribe: (() => void) | undefined
 const busy = computed(() => {revision.value; return acting.value || view.value?.requestState === RequestState.Preparing || view.value?.requestState === RequestState.Loading})
@@ -47,7 +49,7 @@ const selected = computed(() => {revision.value; return view.value?.currentRow ?
 function assertTarget(): DataView {
   if (!active || props.dataViewKey !== target.dataViewKey || props.nodeId !== target.nodeId || !nodes || nodes.destroyed
     || runtime?.resolveView(target.dataViewKey) !== nodes || nodes.currentRow !== original || !original || nodes.getPkKey(original) !== target.nodeId
-    || !view.value || view.value.destroyed || runtime.resolveView(sequenceKey) !== view.value) throw new Error('编码段目标已改变，请重新打开')
+    || !view.value || view.value.destroyed || !sequenceKey || runtime.resolveView(sequenceKey) !== view.value) throw new Error('编码段目标已改变，请重新打开')
   return view.value
 }
 function guardEdit(): void {assertTarget(); if (!ready.value || busy.value || unconfirmed.value) throw new Error('顺序号规则当前不可编辑')}
@@ -102,7 +104,7 @@ async function open(): Promise<void> {
     if (!nodes?.setCurrentRowById(target.nodeId) || !nodes.dataSet) throw new Error('当前编码段不存在')
     original = nodes.currentRow
     if (!original || nodes.fieldAccess(original, 'NodeType').read !== 'visible' || codeNodeTypeLabel(nodes.dataSet, (nodes.getEditingRow(target.nodeId) ?? original)['NodeType']) !== '顺序号串') throw new Error('当前编码段不是顺序号串')
-    view.value = runtime?.resolveView(sequenceKey) ?? undefined
+    view.value = sequenceKey ? runtime?.resolveView(sequenceKey) ?? undefined : undefined
     if (!view.value) throw new Error('顺序号目录视图缺失')
     const changed = () => revision.value++
     unsubscribe = nodes.dataSet.onAnyViewChange({rowsChanged: changed, editingChanged: changed, requestStateChanged: changed, currentRowChanged: changed, mutatingChanged: changed})

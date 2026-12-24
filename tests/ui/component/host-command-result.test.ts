@@ -1,9 +1,9 @@
 import {expect, it, vi} from 'vitest'
-import {SparkData} from '@spark-appworks/spark-data'
+import {SparkData, type DataViewKey} from '@spark-appworks/spark-data'
 import {executeActionDescriptor} from '../../../packages/spark-component/src/page/actions/action-executor'
 import {navigationFixture, createPageService} from './zero-code-events.fixture'
 
-const command = {action:'host-command', command:'ticket.read', resultDataViewKey:'NAV@Users@default', successMessage:'已读取'} as const
+const command = {action:'host-command', command:'ticket.read', resultDataViewKey:'NAV@Users@default' as DataViewKey, successMessage:'已读取'} as const
 
 it.each(['confirm','sent','replace'])('preserves a newer result of the same query (%s)', async mode => {
   const {ds,view,ctx,service} = await navigationFixture('Bob')
@@ -40,8 +40,8 @@ it.each(['old-first','old-last','independent','cancel'])('publishes only the cur
     return {name}
   })
   const ctx={getDataSet:()=>ds,getPageService:()=>service,getRouter:()=>null,invokeHostCommand,
-    resolveView:(key:string)=>key==='Result@other'?second:first}
-  const run=(name:string)=>({...command,command:name,resultDataViewKey:name==='new'&&mode==='independent'?'Result@other':'Result@default'})
+    resolveView:(key:DataViewKey)=>key==='Result@other'?second:first}
+  const run=(name:string)=>({...command,command:name,resultDataViewKey:(name==='new'&&mode==='independent'?'Result@other':'Result@default') as DataViewKey})
   try{
     const a=executeActionDescriptor(run('old'),ctx)
     const b=executeActionDescriptor(mode==='cancel'?{action:'confirm',message:'继续',onConfirm:run('new')}:run('new'),ctx)

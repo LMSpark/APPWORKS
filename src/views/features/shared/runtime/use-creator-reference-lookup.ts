@@ -5,7 +5,7 @@
  * AI用途：跟踪来源刷新、人员视图重查和未解析的创建人。
  */
 import {ref, watch} from 'vue'
-import {DataViewFilter, RequestState, type DataView} from '@spark-appworks/spark-data'
+import {DataViewFilter, RequestState, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 
 /** 同一页面调用中的来源视图、创建人引用字段和人员视图定位方式。 */
@@ -13,9 +13,9 @@ type CreatorLookup = Readonly<{
   /** 为本次页面提供独立视图的运行实例。 */
   runtime: () => PageRuntime | undefined
   /** 定位创建人信息的来源视图。 */
-  sourceKey: () => string
+  sourceKey: () => DataViewKey
   /** 在候选记录中用于匹配身份的键。 */
-  lookupKey: string
+  lookupKey: DataViewKey
   /** 原记录中引用创建人的字段。 */
   referenceField: string
 }>

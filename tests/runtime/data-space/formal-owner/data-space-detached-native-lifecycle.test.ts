@@ -1,7 +1,7 @@
 import {flushPromises, mount} from '@vue/test-utils'
 import {defineComponent, h, watch} from 'vue'
 import {createMemoryHistory, createRouter} from 'vue-router'
-import {DataSet, bindDataSetReadonlyCommandQuery} from '@spark-appworks/spark-data'
+import {DataSet, bindDataSetReadonlyCommandQuery, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {Spark} from '@spark-appworks/spark-component'
 import {SystemPageIdentityPool} from '../../../../packages/spark-app/src/router/system-page-identity/system-page-identity-pool'
@@ -183,9 +183,9 @@ it.each(['valid','override','overlap','replace','remove','append','inject','nest
 it.each(['missing','late','required','available','edit-first','detail-first','edit-input','detail-input','retained','pending','changed-input'])('isolates optional peer assembly from required native reads (%s)', async mode => {
   const http = new DataSpaceFixtureHttpClient()
   const {ds,view} = connectedView(http)
-  const key = 'DEVICE@Device@detail'
-  const edit = 'DEVICE@Device@edit'
-  const optionalViews = ['edit-first','edit-input'].includes(mode) ? [edit,key] : ['detail-first','detail-input'].includes(mode) ? [key,edit] : [key]
+  const key: DataViewKey = 'DEVICE@Device@detail'
+  const edit: DataViewKey = 'DEVICE@Device@edit'
+  const optionalViews: DataViewKey[] = ['edit-first','edit-input'].includes(mode) ? [edit,key] : ['detail-first','detail-input'].includes(mode) ? [key,edit] : [key]
   let release = () => {}
   const delay = new Promise<void>(resolve => {release = resolve})
   const shared = {kind:'original'}
@@ -325,7 +325,7 @@ it.each(['drop-view','drop-model','append','short','undeclared'])('uses the requ
   const prepare = vi.fn(), replacement = vi.fn()
   const hooks = {prepareView:prepare}
   const optionModels = mode === 'drop-model' ? ['MissingModel'] : []
-  const optionViews = mode === 'drop-view' ? ['FORM-1@Payroll@missing']
+  const optionViews: DataViewKey[] = mode === 'drop-view' ? ['FORM-1@Payroll@missing']
     : mode === 'short' ? ['Payroll@list'] : mode === 'undeclared' ? ['OTHER@Payroll@list'] : []
   nativeLoader.mockReset().mockImplementation(async () => {
     if (mode === 'append') hooks.prepareView = replacement

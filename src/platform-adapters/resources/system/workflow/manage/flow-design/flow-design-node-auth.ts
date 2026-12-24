@@ -4,7 +4,7 @@
  * 边界：只按选中节点定位权限配置，不由设计权限推导办理资格。
  * AI用途：切换选中节点后按原模型和节点键更新配置范围。
  */
-import {buildDataViewKey, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {buildDataViewKey, type DataSet, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {assertFlowDesignTarget, FLOW_DESIGN_SCENARIO_ID} from '../flow-design-client'
 
@@ -44,7 +44,7 @@ export type SyncFlowDesignNodeAuthCommand = Readonly<{
 }>
 
 /** 按当前可读的正式节点刷新授权视图，并保留同一次节点证明。 */
-export async function syncFlowDesignNodeAuthView(command: SyncFlowDesignNodeAuthCommand): Promise<string> {
+export async function syncFlowDesignNodeAuthView(command: SyncFlowDesignNodeAuthCommand): Promise<DataViewKey> {
   const targetId = assertFlowDesignTarget({
     flowModelId: command.flowModelId,
     ...(command.assertCurrent ? {assertCurrent: command.assertCurrent} : {}),

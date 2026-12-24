@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 import {afterEach, describe, expect, it, vi} from 'vitest'
 import {flushPromises, mount} from '@vue/test-utils'
 import {defineComponent, h} from 'vue'
@@ -63,8 +64,8 @@ describe('page binding uses scenario, model name and view identity', () => {
   it('materializes complete and local model bindings without mutating the tool definition', async () => {
     const call = await callWithModels({InternalOrders: 'Orders'})
     call.tool.hydrateFileText('rule.json', JSON.stringify([
-      {type: 'r-form', props: {dataViewKey: 'SPACE@Orders@detail'}},
-      {type: 'r-form', props: {dataViewKey: 'Orders@default'}},
+      {type: 'r-form', props: {dataViewKey: 'SPACE@Orders@detail' as DataViewKey}},
+      {type: 'r-form', props: {dataViewKey: 'Orders@default' as DataViewKey}},
     ]))
     expect(call.materialize().rule.map(node => node.props?.['dataViewKey'])).toEqual(['SPACE@Orders@detail', 'SPACE@Orders@default'])
     expect(call.tool.getFileText('rule.json')).toContain('Orders@default')
@@ -205,20 +206,20 @@ it.each([true, false])('reuses one tool through URL spaces, rendering, queries a
   const http = new ModelHttp()
   const queryOwner = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'SCOPE', headers: {'X-AppId': 'APP'}})})
   const assembler = new LowcodeDataSpaceAssembler(queryOwner, http)
-  const binding = {dataViewKey: 'Orders@detail', dataMember: 'currentRow', dataField: 'title'}
+  const binding = {dataViewKey: 'Orders@detail' as DataViewKey, dataMember: 'currentRow', dataField: 'title'}
   const rule = JSON.stringify([
     {type: 'r-descriptions', children: [{type: 'r-descriptions-item', props: {...binding, label: 'Order title'}}]},
     {type: 'r-tag', props: {...binding, closable: true, disableTransitions: true, dynamicType: {'A original': 'success', 'B accepted': 'warning', '': 'danger'}}},
     {type: 'r-badge', props: binding},
-    {type: 'r-text-display', props: {dataViewKey: 'Orders@detail', dataMember: 'currentRow', dataField: 'title', textClass: 'main-title'}},
-    {type: 'r-text-display', props: {dataViewKey: '#LOOKUP@Orders@detail', dataMember: 'currentRow', dataField: 'title', textClass: 'lookup-title'}},
-    {type: 'r-text-display', props: {dataViewKey: 'LOOKUP@Orders@detail', dataMember: 'currentRow', field: 'title', textClass: 'lookup-field'}},
+    {type: 'r-text-display', props: {dataViewKey: 'Orders@detail' as DataViewKey, dataMember: 'currentRow', dataField: 'title', textClass: 'main-title'}},
+    {type: 'r-text-display', props: {dataViewKey: '#LOOKUP@Orders@detail' as DataViewKey, dataMember: 'currentRow', dataField: 'title', textClass: 'lookup-title'}},
+    {type: 'r-text-display', props: {dataViewKey: 'LOOKUP@Orders@detail' as DataViewKey, dataMember: 'currentRow', field: 'title', textClass: 'lookup-field'}},
     ...[0, 1, 2].map(precision => ({type: 'r-text-display', props: {
-      dataViewKey: 'LOOKUP@Orders@detail', dataMember: 'currentRow', dataField: 'title',
+      dataViewKey: 'LOOKUP@Orders@detail' as DataViewKey, dataMember: 'currentRow', dataField: 'title',
       format: 'currency', precision, textClass: 'lookup-money',
     }})),
     ...['r-progress', 'r-statistic'].flatMap(type => [
-      {type, props: {dataViewKey: 'Orders@detail', dataMember: 'currentRow', dataField: 'title'}},
+      {type, props: {dataViewKey: 'Orders@detail' as DataViewKey, dataMember: 'currentRow', dataField: 'title'}},
       {type, props: {value: 0}},
     ]),
     {type: 'button', props: {onClick: 'saveTitle'}, children: ['Save']},
@@ -432,7 +433,7 @@ it('stops binding a disposed detail without falling back to a same-name table or
   call.tool.hydrateFileText('rule.json',JSON.stringify([{type:'r-form',props:{dataViewKey:key}}]))
   expect(call.materialize().rule).toHaveLength(1)
   detail.destroy()
-  for(const binding of [key,'Orders@detail','#SPACE@Orders@detail']){
+  for(const binding of [key,'Orders@detail','#SPACE@Orders@detail'] as const){
     expect(call.resolveView(binding)).toBeUndefined()
   }
   expect(()=>call.materialize()).toThrow('页面绑定的视图不存在')

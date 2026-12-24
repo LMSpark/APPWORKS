@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it} from 'vitest'
 import {config, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {defineComponent, h, ref} from 'vue'
 import ElementPlus, {ElSelect} from 'element-plus'
-import {SparkData,RequestState} from '@spark-appworks/spark-data'
+import {SparkData,RequestState, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import type {JsonSchemaObject} from '@spark-appworks/spark-json-document'
 import {PAGE_RUNTIME, RendererForm, Spark, registerAllRenderers, useSparkComponent} from '@spark-appworks/spark-component'
@@ -37,7 +37,7 @@ async function fixture(key = 'O@Choices@default', field: unknown = 'old', multip
   const wrapper = mount(defineComponent({setup() {
     const {sparkProvide} = useSparkComponent({type: 'json-options-test'})
     sparkProvide(PAGE_RUNTIME, runtime)
-    return () => h(RendererForm, {dataViewKey: 'S@Inputs@default', children: [{type: 'r-json', props: {
+    return () => h(RendererForm, {dataViewKey: 'S@Inputs@default' as DataViewKey, children: [{type: 'r-json', props: {
       field: 'json', mode: 'form', schema: schema.value, readonly: readonly.value, onChange:onChange.value,
     }}]})
   }}), {global: {plugins: [ElementPlus, Spark.createPlugin()]}})

@@ -16,7 +16,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { defineComponent, h, nextTick } from 'vue'
 import { SparkData } from '@spark-appworks/spark-data'
-import type { DataRow } from '@spark-appworks/spark-data'
+import type {DataRow, DataViewKey} from '@spark-appworks/spark-data'
 import { isRecord } from '@spark-appworks/spark-utils'
 import { RendererTable } from '@spark-appworks/spark-component'
 import { normalizeRuleEvents, normalizeOnProps } from '../../../packages/spark-component/src/page/binding/bind-normalize'
@@ -137,7 +137,7 @@ describe('cancelDefault — 控制器传播 + action descriptor', () => {
         messageType: 'success',
         cancelDefault: true,
       },
-      dataViewKey: 'Users@default',
+      dataViewKey: 'Users@default' as DataViewKey,
       dataMember: 'rows',
     }
 
@@ -338,7 +338,7 @@ describe('string handler — callFunc 透传', () => {
     const callFunc = vi.fn()
 
     const props: Record<string, unknown> = {
-      dataViewKey: 'Users@default',
+      dataViewKey: 'Users@default' as DataViewKey,
       dataMember: 'rows',
       label: '姓名',
       onRowClick: 'fn1',
@@ -494,7 +494,7 @@ describe('navigate action — 事件行插值', () => {
         const eventArgs = ['current','scope','switch'].includes(mode) ? [] : [mode === 'copy' ? {...row} : row]
         if (mode === 'unbound' || mode === 'wrapper') delete ctx.getDataSource
         const action = {action:'navigate' as const,path:'/user/{id}/{name}',
-          ...(mode === 'wrapper' ? {dataViewKey:'NAV@Users@default'} : mode === 'wrong-view' ? {dataViewKey:'other'} : {})}
+          ...(mode === 'wrapper' ? {dataViewKey:'NAV@Users@default' as DataViewKey} : mode === 'wrong-view' ? {dataViewKey:'NAV@Other@default' as DataViewKey} : {})}
         service.showConfirm = async () => {
           if (mode === 'changed') row['name'] = 'other'
           if (mode === 'requery') await view.loadFromServer()
@@ -669,7 +669,7 @@ describe('集成测试 — RendererTable cancelDefault 全链路', () => {
 
     // 使用 normalizeOnProps 包装 action descriptor
     const nodeProps: Record<string, unknown> = {
-      dataViewKey: 'Users@default',
+      dataViewKey: 'Users@default' as DataViewKey,
       onRowClick: {
         action: 'show-message',
         message: 'clicked-row',
@@ -718,7 +718,7 @@ describe('集成测试 — RendererTable cancelDefault 全链路', () => {
     })
 
     const nodeProps: Record<string, unknown> = {
-      dataViewKey: 'Users@default',
+      dataViewKey: 'Users@default' as DataViewKey,
       onSelectionChange: {
         action: 'show-message',
         message: 'selection-changed',
@@ -765,7 +765,7 @@ describe('集成测试 — RendererTable cancelDefault 全链路', () => {
     })
 
     const nodeProps: Record<string, unknown> = {
-      dataViewKey: 'Users@default',
+      dataViewKey: 'Users@default' as DataViewKey,
       onRowClick: {
         action: 'show-message',
         message: 'clicked',
@@ -809,7 +809,7 @@ describe('host command result views', () => {
       const second=createInlineDataSet('Result',[])
       let output=first.getView('Result','default')!
       let inputs:Readonly<{mode:string}>=Object.freeze({mode:'assign'})
-      const action={action:'host-command' as const,command:'ticket.assign',resultDataViewKey:'Result@default',
+      const action={action:'host-command' as const,command:'ticket.assign',resultDataViewKey:'Result@default' as DataViewKey,
         input:{id:{$rowKey:true},owner:'A',mode:{$pageInput:'mode'}}}
       service.showConfirm=async()=>{
         if(mode==='cursor')view.setCurrentRow(view.rows[0]!)
@@ -1015,7 +1015,7 @@ describe('host command result views', () => {
      const ctx=createActionContext({resolveView:binding=>binding==='S@CommandResult@default'?view:null,
       invokeHostCommand:async()=>({record:{name:'A'},assertCurrent:()=>{}})})
      await executeActionDescriptor({action:'host-command',command:'bid.read',
-      resultDataViewKey:'S@CommandResult@default',resultPath:'record'},ctx)
+      resultDataViewKey:'S@CommandResult@default' as DataViewKey,resultPath:'record'},ctx)
      expect(replaceRows).toHaveBeenCalledExactlyOnceWith([{name:'A'}])
      expect(view.rows).toEqual([{name:'A'}])
     })
@@ -1026,7 +1026,7 @@ describe('host command result views', () => {
     const ctx = createActionContext({resolveView: () => null, invokeHostCommand: command,
       getPageService: () => createPageService({showMessage})})
     await executeActionDescriptor({
-      action: 'host-command', command: 'fixture.read', resultDataViewKey: 'Result@default',
+      action: 'host-command', command: 'fixture.read', resultDataViewKey: 'Result@default' as DataViewKey,
     }, ctx)
     expect(showMessage).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('结果 DataView 未就绪'), 'error')
     expect(command).not.toHaveBeenCalled()
@@ -1045,7 +1045,7 @@ describe('host command result views', () => {
     const ctx = createActionContext({resolveView: () => current, invokeHostCommand,
       getPageService: () => createPageService({showMessage})})
     const pending = executeActionDescriptor({
-      action: 'host-command', command: 'fixture.read', resultDataViewKey: 'Result@default',
+      action: 'host-command', command: 'fixture.read', resultDataViewKey: 'Result@default' as DataViewKey,
     }, ctx)
     await vi.waitFor(() => expect(invokeHostCommand).toHaveBeenCalledOnce())
     current = replacementView
@@ -1115,7 +1115,7 @@ describe('confirmed set-field targets', () => {
         let active = original
         const explicit = ['replace','view','nested','unrelated'].includes(change)
         const assign = {action:'set-field' as const, field:'name', value:'changed',
-          ...(explicit ? {dataViewKey:'S@Ticket@default'} : {}),
+          ...(explicit ? {dataViewKey:'S@Ticket@default' as DataViewKey} : {}),
           then:{action:'show-message' as const, message:'done'}}
         const service = createPageService({showConfirm:vi.fn(async () => {
           if (change === 'view') active = other
@@ -1274,7 +1274,7 @@ describe('delete delivery targets', () => {
           resolveView:key=>active && key === 'S@Ticket@default' ? view : null})
         const target = batch ? 'selected' as const : ['scope','stable'].includes(change) ? 'scope' as const : 'current' as const
         const action = {action:'delete' as const,target,...(change === 'wrong-id' ? {idField:'other'} : {}),
-          ...(change === 'view' || batch ? {dataViewKey:'S@Ticket@default'} : {}),
+          ...(change === 'view' || batch ? {dataViewKey:'S@Ticket@default' as DataViewKey} : {}),
           then:{action:'show-message' as const,message:'done'}}
         await executeActionDescriptor(change === 'outer' ? {action:'confirm',message:'确认',onConfirm:action} : action,ctx,{scope})
         expect(spy.mock.calls.map(([id]) => id)).toEqual(['batch','batch-partial'].includes(change) ? [0,1] : batch || change === 'stable' ? [0] : [])
@@ -1350,7 +1350,7 @@ describe('confirmed local clear', () => {
       let active = original, live = true, permitted = true
       for (const view of [original,other]) vi.spyOn(view,'deleteActionState').mockImplementation(() => permitted ? 'enabled' : 'disabled')
       const outer = ['outer','cancel','nested'].includes(change)
-      const clear = {action:'clear-rows' as const, dataViewKey:'S@Ticket@default', ...(outer ? {confirmMessage:''} : {}),
+      const clear = {action:'clear-rows' as const, dataViewKey:'S@Ticket@default' as DataViewKey, ...(outer ? {confirmMessage:''} : {}),
         then:{action:'show-message' as const, message:'done'}}
       const service = createPageService({showConfirm:vi.fn(async () => {
         if (change === 'cursor') original.setCurrentRow(original.rows[1]!)
@@ -1399,7 +1399,7 @@ describe('host command return lifetime',()=>{
     try {
       await executeActionDescriptor({
         action:'host-command',command:'ticket.open',input:{key:{$route:'id'}},prompt:{message:'open?'},
-        resultMethod:'select',resultDataViewKey:'Result@default',resultAlertTitle:'result',
+        resultMethod:'select',resultDataViewKey:'Result@default' as DataViewKey,resultAlertTitle:'result',
         successMessage:'success',then:{action:'show-message',message:'next'},
       },createActionContext({isCurrent:()=>active,resolveView:()=>bound?view:null,invokeHostCommand,
         getPageService:()=>service,getRouteQuery:()=>({id:route})}))
@@ -1436,7 +1436,7 @@ it.each(['stable','replace','key','denied','outer','append'])('rechecks loaded c
       if (change === 'append') children.push({id:2,name:'new'})
       return true
     })})
-    const clear = {action:'clear-rows' as const,dataViewKey:'S@Ticket@default',
+    const clear = {action:'clear-rows' as const,dataViewKey:'S@Ticket@default' as DataViewKey,
       ...(change === 'outer' ? {confirmMessage:''} : {}),then:{action:'show-message' as const,message:'done'}}
     await executeActionDescriptor(change === 'outer' ? {action:'confirm',message:'clear?',onConfirm:clear} : clear,
       createActionContext({getPageService:()=>service,resolveView:()=>view}))

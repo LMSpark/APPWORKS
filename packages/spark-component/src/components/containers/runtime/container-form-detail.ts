@@ -6,7 +6,7 @@
  */
 
 import { computed, inject, provide, shallowReactive, shallowRef, toRaw, toRef, watch } from 'vue'
-import { DataMember, getSparkNodeChildren, type DataRow, type DataView, type SparkNode } from '@spark-appworks/spark-data'
+import { DataMember, getSparkNodeChildren, type DataRow, type DataView, type DataViewKey, type SparkNode } from '@spark-appworks/spark-data'
 import {
   DATA_SOURCE,
   MODULE_CONTEXT,
@@ -58,7 +58,7 @@ type FormDetailContainerProps = {
   /** 表单自适应项宽；详情未声明时保留原固定栅格。 */
   gridMinWidth?: string | undefined
     /** DataView 定位键。 */
-dataViewKey?: string | undefined
+dataViewKey?: DataViewKey | undefined
         /** 容器读取的视图成员，决定展示当前行、汇总或选中行汇总。 */
 contextDataMember?: DataMember | `${DataMember}` | undefined
         /** 在所选视图成员中定位上下文值的字段名。 */

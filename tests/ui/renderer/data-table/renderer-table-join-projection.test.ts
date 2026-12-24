@@ -2,7 +2,7 @@ import {afterEach, expect, it, vi} from 'vitest'
 import {flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {defineComponent, effectScope, h, shallowRef} from 'vue'
 import ElementPlus, {ElTable, ElTableColumn} from 'element-plus'
-import {DataSet, type DataColumn} from '@spark-appworks/spark-data'
+import {DataSet, type DataColumn, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {FieldText, PAGE_RUNTIME, RendererTable, Spark, useSparkComponent} from '@spark-appworks/spark-component'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
@@ -46,7 +46,7 @@ it('binds duplicate-root joined rows and switches accepted projection columns th
   const registry = Spark.createRegistry(); registry.register({type: 'r-text', component: FieldText})
   const Host = defineComponent({setup() {
     useSparkComponent({type: 'join-projection-host'}).sparkProvide(PAGE_RUNTIME, runtime)
-    return () => h(RendererTable, {dataViewKey: 'SPACE@Orders@default', autoColumns: true,
+    return () => h(RendererTable, {dataViewKey: 'SPACE@Orders@default' as DataViewKey, autoColumns: true,
       highlightCurrentRow: true, showDataViewMeta: false, showPagination: false})
   }})
   const wrapper = mount(Host, {global: {plugins: [ElementPlus, Spark.createPlugin({registry})],

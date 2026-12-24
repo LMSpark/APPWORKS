@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 /**
  * @module app:views/features/application/smart-bid/authoring/model/content-fact-version-reader
  * 职责：在正文宿主原DataView读取精确事实键及版本，保留原事实和来源决定引用。
@@ -20,7 +21,7 @@ export type ContentFactVersionSelection=Readonly<{
 /** 原版本可读证明；两个待核标志不因status=ADOPTED而消失。 */
 export type ContentFactVersionBinding=Readonly<{
  /** 在本次页面调用内定位已声明视图的绑定地址。 */
- dataViewKey:string;
+ dataViewKey:DataViewKey;
    /** 要求检查对象确实属于所选基线。 */
    requiresBaselineMembershipCheck:true;
    /** 要求按本次用途重新核验可用性，历史通过记录不能代替。 */

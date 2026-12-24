@@ -47,7 +47,7 @@ AI用途：按规则键绑定子视图，分组核对保存结果与未确认操
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, shallowRef} from 'vue'
 import {DimensionRuleDefinitions, DimensionSourceBindings} from '@spark-appworks/spark-reference-data'
-import {DataSetSavePreflightError, DataViewFilter, type DataRow, type DataSetSaveJournal, type DataView} from '@spark-appworks/spark-data'
+import {DataSetSavePreflightError, DataViewFilter, type DataRow, type DataSetSaveJournal, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, RendererButton, RendererDialog, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {formalBit} from '@/platform-adapters/resources/structured-config/dimension-source/view-support'
 import FeatureRecordFields from '@/views/features/shared/record/feature-record-fields.vue'
@@ -59,7 +59,7 @@ type Id = string | number
 type ExpectedRow = Readonly<{id: Id; action: 'added' | 'changed' | 'deleted'; values: Readonly<Record<string, unknown>>
   identity: Readonly<Record<string, unknown>>}>
 type SaveGroup = Readonly<{view: DataView; ids: readonly Id[]; rows: readonly ExpectedRow[]}>
-type RuleEditorProps = Readonly<{ruleKey: string; conditionKey: string; resultKey: string; eventKey: string; bindingKey: string; definitionKey: string
+type RuleEditorProps = Readonly<{ruleKey: DataViewKey; conditionKey: DataViewKey; resultKey: DataViewKey; eventKey: DataViewKey; bindingKey: DataViewKey; definitionKey: DataViewKey
   ruleId: Id; created: boolean}>
 
 const props = defineProps<RuleEditorProps>()
@@ -68,7 +68,7 @@ const {sparkConsume} = useSparkComponent({type: 'dimension-rule-editor'})
 const pageService = consumeRequiredPageService(sparkConsume, 'dimension-rule-editor')
 
 const runtime = sparkConsume(PAGE_RUNTIME)
-function view(key: string): DataView {
+function view(key: DataViewKey): DataView {
   const found = runtime?.resolveView(key)
   if (!found) throw new Error(`规则编辑器缺少正式视图 ${key}`)
   return found

@@ -22,13 +22,13 @@ AI用途：定位表头、字段和关系的编辑范围，以及数据流和预
       </RendererTabPane>
       <RendererTabPane name="relations" label="关系" :index="1" :lazy="true">
         <p v-if="relationError" role="alert">{{ relationError }}</p>
-        <RendererTable v-if="relationKey.length > 0" :data-view-key="relationKey" :children="relationListFields" :toolbar="relationToolbar"
+        <RendererTable v-if="relationKey" :data-view-key="relationKey" :children="relationListFields" :toolbar="relationToolbar"
           :stripe="true" :show-pagination="false" :show-data-view-meta="false" :highlight-current-row="true"
           v-bind="relationRowClickBind" />
       </RendererTabPane>
       <RendererTabPane name="flow" label="数据流" :index="2" :lazy="true">
         <p v-if="workflowError" role="alert">{{ workflowError }}</p>
-        <RendererTable v-if="workflowKey.length > 0" :data-view-key="workflowKey" :children="workflowListFields"
+        <RendererTable v-if="workflowKey" :data-view-key="workflowKey" :children="workflowListFields"
           :toolbar="workflowToolbar" :filter="workflowFilter" :on-row-click="onWorkflowRowClick"
           :stripe="true" :show-pagination="false" :show-data-view-meta="false" />
         <table v-else class="design-empty-grid">
@@ -38,7 +38,7 @@ AI用途：定位表头、字段和关系的编辑范围，以及数据流和预
       </RendererTabPane>
       <RendererTabPane name="data" label="数据" :index="3" :lazy="true">
         <p v-if="previewError" role="alert">{{ previewError }}</p>
-        <RendererTable v-if="previewKey.length > 0" :data-view-key="previewKey" :children="previewChildren" :auto-columns="false" :stripe="true"
+        <RendererTable v-if="previewKey" :data-view-key="previewKey" :children="previewChildren" :auto-columns="false" :stripe="true"
           :show-pagination="true" :show-data-view-meta="false" />
       </RendererTabPane>
       </RendererTabs>
@@ -48,7 +48,7 @@ AI用途：定位表头、字段和关系的编辑范围，以及数据流和预
 
 <script setup lang="ts">
 import {computed, ref, watch} from 'vue'
-import type {DataRow, SparkNode} from '@spark-appworks/spark-data'
+import type {DataRow, SparkNode, DataViewKey} from '@spark-appworks/spark-data'
 import {
   RendererButton,
   RendererDialog,
@@ -62,22 +62,22 @@ import {
 
 const props = defineProps<{
   title: string
-  objectMetaKey: string
+  objectMetaKey: DataViewKey
   objectHeaderChildren: SparkNode[]
-  fieldKey: string
+  fieldKey: DataViewKey
   fieldChildren: SparkNode[]
   toolbar: RToolbarProps
-  relationKey: string
+  relationKey: DataViewKey | undefined
   relationListFields: SparkNode[]
   relationToolbar: RToolbarProps
   relationError: string
   onWorkflowRowClick: (row: DataRow) => void
-  workflowKey: string
+  workflowKey: DataViewKey | undefined
   workflowListFields: SparkNode[]
   workflowToolbar: RToolbarProps
   workflowFilter: RFilterProps
   workflowError: string
-  previewKey: string
+  previewKey: DataViewKey | undefined
   previewChildren: SparkNode[]
   previewError: string
   busy: boolean
@@ -92,7 +92,7 @@ const activeTab = ref<'design' | 'relations' | 'flow' | 'data'>('design')
 
 watch(activeTab, tab => {
   if (tab === 'data') emit('openPreview')
-  if (tab === 'flow' && props.workflowKey.length > 0) emit('openWorkflow')
+  if (tab === 'flow' && props.workflowKey) emit('openWorkflow')
 })
 </script>
 

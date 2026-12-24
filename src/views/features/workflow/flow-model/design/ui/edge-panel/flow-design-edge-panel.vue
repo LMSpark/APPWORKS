@@ -13,12 +13,12 @@ AI用途：核对连线表格与图上选中边的对应关系。
 </template>
 
 <script setup lang="ts">
-import type {DataRow, SparkNode} from '@spark-appworks/spark-data'
+import type {DataRow, SparkNode, DataViewKey} from '@spark-appworks/spark-data'
 import {RendererSection, RendererTable} from '@spark-appworks/spark-component'
 import {FLOW_RELATION_EDGE_MARKERS} from '@/platform-adapters/resources/system/workflow/manage'
 import {useFlowDesignViewHighlight} from '../use-flow-design-view-highlight'
 
-const props = defineProps<{viewKey: string; highlightId?: string | number | null}>()
+const props = defineProps<{viewKey: DataViewKey; highlightId?: string | number | null}>()
 const emit = defineEmits<{selectGraphId: [id: string | number]}>()
 const originalRowKey = useFlowDesignViewHighlight(() => props.viewKey, () => props.highlightId ?? null)
 

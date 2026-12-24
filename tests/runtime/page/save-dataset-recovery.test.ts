@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs'
 import {describe, expect, it, vi} from 'vitest'
 import {defineComponent, h} from 'vue'
 import {flushPromises, mount} from '@vue/test-utils'
-import {DataSet} from '@spark-appworks/spark-data'
+import {DataSet, type DataViewKey} from '@spark-appworks/spark-data'
 import {connectedView,DataSpaceFixtureHttpClient} from '../data-space/formal-owner/runtime-api.fixture'
 import {PageRuntime, ProjectWorkspace, ScenarioDefinitionResource} from '@spark-appworks/spark-project-model'
 import {PAGE_RUNTIME, PAGE_SERVICE, RendererButton, Spark, useSparkComponent} from '@spark-appworks/spark-component'
@@ -406,7 +406,7 @@ describe('save-dataset target completion after real source receipts', () => {
       sparkProvide(PAGE_SERVICE, f.pageService)
       sparkProvide(PAGE_RUNTIME, runtime)
       return () => h(RendererButton, {action: 'save-dataset', scenarioId: 'META',
-        dataViewKey: 'META@DataViewDefinition@default', views: f.desc.views, label: '保存'})
+        dataViewKey: 'META@DataViewDefinition@default' as DataViewKey, views: f.desc.views, label: '保存'})
     }})
     const wrapper = mount(Harness, {global: {plugins: [Spark.createPlugin({registry: Spark.createRegistry()})]}})
     try {

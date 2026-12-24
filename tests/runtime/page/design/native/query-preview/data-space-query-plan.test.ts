@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 import {expect, it, vi} from 'vitest'
 import {config, DOMWrapper, flushPromises, mount} from '@vue/test-utils'
 import {defineComponent, h, markRaw} from 'vue'
@@ -116,7 +117,7 @@ it('makes source-mode conflicts explicit, hides independent controls and preserv
     expect(f.wrapper.find('[data-query-output]').exists()).toBe(false)
     const parent = f.wrapper.findAllComponents(FieldJson).find(field => JSON.stringify(field.props('valuePath')) === '["parentResult"]')!
     parent.getComponent(ElSelect).vm.$emit('update:modelValue', 'A@Customers@default'); await flushPromises()
-    expect(f.view.getEditingRow(f.key)?.['queryConfig']).toEqual({pagination: 'none', parentResult: {dataViewKey: 'A@Customers@default', childModelName: 'Orders'}})
+    expect(f.view.getEditingRow(f.key)?.['queryConfig']).toEqual({pagination: 'none', parentResult: {dataViewKey: 'A@Customers@default' as DataViewKey, childModelName: 'Orders'}})
     await f.wrapper.get('[data-action="discard-view-edits"]').trigger('click'); await flushPromises()
     expect(f.view.getEditingRow(f.key)?.['queryConfig']).toBeUndefined()
     expect(f.f.fileWrites).toEqual([])

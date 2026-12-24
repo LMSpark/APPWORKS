@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {DOMWrapper,config, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import ElementPlus from 'element-plus'
@@ -36,7 +37,7 @@ vi.mock('@/views/features/shared/runtime/use-feature-page-runtime', async () => 
       const runtime = markRaw({...(fixturePageRuntime ?? createRuntime()), tool, pageId: tool.pageId, materialize: () => tool.toDefinition()})
       return {
         session: {runtime, isCurrent: (candidate: unknown) => candidate === runtime},
-        viewKey: ref('E328FBBF518141973C575D612CD75151@View_FlowObjList@default'),
+        viewKey: ref<DataViewKey>('E328FBBF518141973C575D612CD75151@View_FlowObjList@default'),
         ready: ref(true),
         loading: ref(false),
         error: ref(''),

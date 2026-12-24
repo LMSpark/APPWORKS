@@ -40,6 +40,8 @@ AI用途：区分表和视图名单，核对选择、提交进度和未知结果
 </template>
 
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed, ref, watch} from 'vue'
 import {FieldCheckbox, RendererButton, RendererDialog, RendererForm, RendererTable} from '@spark-appworks/spark-component'
 
@@ -49,9 +51,9 @@ export type RegisterObjectType = 'table' | 'view'
 const props = defineProps<{
   databaseLabel: string
   objectType: RegisterObjectType
-  listKey: string
-  progressKey: string
-  commandInputKey: string
+  listKey: DataViewKey
+  progressKey: DataViewKey
+  commandInputKey: DataViewKey
   busy: boolean
   hasUnconfirmed: boolean
   hasPending: boolean

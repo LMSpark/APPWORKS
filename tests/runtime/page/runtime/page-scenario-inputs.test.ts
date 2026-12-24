@@ -5,7 +5,7 @@ import {flushPromises} from '@vue/test-utils'
 import {PageRuntime, PageTool, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import {HttpClientBase, isRecord, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
-import type {DataSet} from '@spark-appworks/spark-data'
+import type {DataSet, DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntimePool} from '../../../../packages/spark-app/src/router/page-runtime-pool'
 import {executeActionDescriptor} from '../../../../packages/spark-component/src/page/actions/action-executor'
 import {buildPageService} from '../../../../packages/spark-component/src/page/services/buildPageService'
@@ -385,7 +385,7 @@ it.each([true,false])('isolates route object keys and re-queries the named targe
     await origin.load()
     const source = origin.resolveView('META@Records@default')!
     await source.loadFromServer()
-    await executeActionDescriptor({action:'navigate',path:'/apps/APP/detail/{id}',dataViewKey:'META@Records@default'},{
+    await executeActionDescriptor({action:'navigate',path:'/apps/APP/detail/{id}',dataViewKey:'META@Records@default' as DataViewKey},{
       getRouter:()=>router,getPageService:()=>null,getDataSet:id=>origin.getDataSet(id) ?? null,
       resolveView:binding=>origin.resolveView(binding) ?? null,
     },{eventArgs:[source.rows[0]]})
@@ -535,7 +535,7 @@ it('validates the first host delivery before caching either invocation of the sh
         get viewInputs(){return {'META@Records@detail':{limit:++views===1?0:9}}},
         get nodeInputs(){
           const first=++nodes===1
-          return {declarations:{formid:{type:'string' as const,viewKey:'META@Records@default'}},
+          return {declarations:{formid:{type:'string' as const,viewKey:'META@Records@default' as const}},
             args:{formid:first ? (node==='all'&&invalid?false:node) : 'replacement'}}
         },
       }

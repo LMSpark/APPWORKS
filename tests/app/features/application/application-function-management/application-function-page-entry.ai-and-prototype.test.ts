@@ -7,7 +7,7 @@ import {sanitizeRichTextHtml} from '@spark-appworks/spark-component'
 import {BLUEPRINT_AI_REJECTED} from '@/views/features/application/application-function-management/ui/application-function-page-contract'
 import {BlueprintWorkspaceDataView} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
-import {installFunctionPageLifecycle, TARGET, catalogDataSet, bindRows, setup} from './application-function-page-entry.fixtures'
+import {installFunctionPageLifecycle, TARGET, catalogDataSet, bindRows, setup, requireDataViewKey} from './application-function-page-entry.fixtures'
 import {fixtureState, aiRunner} from './application-function-page-entry.mock-state'
 
 vi.mock('@/services/sse-events', async importOriginal => ({
@@ -84,7 +84,7 @@ function aiDraft(name: string, kind = 'page') {
 /** 按标准字段路径写入页面输入 DataView（static-data，不参与正式保存）。 */
 function typeInput(setupResult: Awaited<ReturnType<typeof setup>>, field: string, value: string): void {
   const {page, state} = setupResult
-  const input = state.blueprintPageRuntime.value.resolveView(page.inputViewKey.value)
+  const input = state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.inputViewKey.value))
   expect(input?.dataTable?.resourceType).toBe('static-data')
   input?.updateEditingValue(page.inputRowId, field, value)
   page.touchInput()
@@ -285,13 +285,13 @@ describe('application function page AI and prototype', () => {
     await page.ai.generateTreeAi()
     expect(page.error.value).toBe('')
     expect(page.ai.treeAiCandidateRows.value).toHaveLength(1)
-    expect(state.blueprintPageRuntime.value.resolveView(page.ai.aiCandidateViewKey.value)?.rows).toHaveLength(1)
-    expect(state.blueprintPageRuntime.value.resolveView(page.ai.aiResultViewKey.value)?.rows).toHaveLength(1)
+    expect(state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.ai.aiCandidateViewKey.value))?.rows).toHaveLength(1)
+    expect(state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.ai.aiResultViewKey.value))?.rows).toHaveLength(1)
     expect(aiRunner.run.mock.calls[0]?.[0]).toContain('写入位置：Root')
     page.ai.cancelAi()
     expect(page.ai.treeAiPreview.value).toBeUndefined()
-    expect(state.blueprintPageRuntime.value.resolveView(page.ai.aiCandidateViewKey.value)?.rows).toHaveLength(0)
-    expect(state.blueprintPageRuntime.value.resolveView(page.ai.aiResultViewKey.value)?.rows).toHaveLength(0)
+    expect(state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.ai.aiCandidateViewKey.value))?.rows).toHaveLength(0)
+    expect(state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.ai.aiResultViewKey.value))?.rows).toHaveLength(0)
     expect(state.addBlueprintModuleNode).not.toHaveBeenCalled()
     await flushPromises()
   })
@@ -314,7 +314,7 @@ describe('application function page AI and prototype', () => {
       await button!.trigger('click')
       await flushPromises()
     }
-    const view=state.blueprintPageRuntime.value.resolveView(page.ai.aiCandidateViewKey.value)!
+    const view=state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.ai.aiCandidateViewKey.value))!
     if(mode!=='restore')view.updateEditingValue(ids[1]!,'capabilityName','First')
     await toggle(2)
     if(mode==='restore')await toggle(2,'恢复此项')
@@ -352,8 +352,8 @@ describe('application function page AI and prototype', () => {
     const saveCandidate=state.saveBlueprintModuleCandidate
     const original=saveCandidate.getMockImplementation()
     if(!original)throw new Error('candidate saver missing')
-    const candidates=state.blueprintPageRuntime.value.resolveView(page.ai.aiCandidateViewKey.value)!
-    const progress=state.blueprintPageRuntime.value.resolveView(page.ai.aiResultViewKey.value)!
+    const candidates=state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.ai.aiCandidateViewKey.value))!
+    const progress=state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.ai.aiResultViewKey.value))!
     candidates.updateEditingValue(candidateIds[0]!,'capabilityName','ManualA')
     candidates.updateEditingValue(candidateIds[1]!,'capabilityName','ManualB')
     const attempts:unknown[]=[]
@@ -368,7 +368,7 @@ describe('application function page AI and prototype', () => {
     expect(ctx.wrapper.get('[data-candidate-order="1"]').findAll('textarea:enabled:not([readonly])')).toHaveLength(0)
     expect(ctx.wrapper.get('[data-candidate-order="2"]').findAll('textarea:enabled:not([readonly])')).toHaveLength(4)
     expect(page.ai.treeAiCreated.value).toBe(1)
-    expect(state.blueprintPageRuntime.value.resolveView(page.ai.aiResultViewKey.value)?.rows.map(row=>row['status']))
+    expect(state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.ai.aiResultViewKey.value))?.rows.map(row=>row['status']))
       .toEqual(['已写入', '失败'])
     expect(progress.rows).toMatchObject([
       {candidateLabel:'PageA',submittedLabel:'ManualA'},
@@ -408,7 +408,7 @@ describe('application function page AI and prototype', () => {
     await page.ai.generateTreeAi()
     const candidate=page.ai.treeAiCandidateRows.value[0]!
     const candidateId=String(candidate['candidateId'])
-    const candidateView=state.blueprintPageRuntime.value.resolveView(page.ai.aiCandidateViewKey.value)!
+    const candidateView=state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.ai.aiCandidateViewKey.value))!
     expect(candidateView.updateRowById(candidateId,{navigationTitle:'From DataView',capabilityName:'FromView',description:'Exact candidate payload'})).toBe(true)
     await page.ai.confirmTreeAi()
     expect(rows.filter(row=>row['rowid']===candidateId)).toHaveLength(1)
@@ -440,18 +440,18 @@ describe('application function page AI and prototype', () => {
 
     await page.ai.confirmTreeAi()
     expect(page.ai.treeAiPreview.value).toBeDefined()
-    expect(state.blueprintPageRuntime.value.resolveView(page.ai.aiResultViewKey.value)?.rows[0]?.['status']).toBe('结果未知')
+    expect(state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.ai.aiResultViewKey.value))?.rows[0]?.['status']).toBe('结果未知')
     await flushPromises()
     expect(ctx.wrapper.get('[data-candidate-order="1"]').findAll('textarea:enabled:not([readonly])')).toHaveLength(0)
     expect(rows.filter(row=>row['rowid']===candidateId)).toHaveLength(1)
     page.ai.toggleCandidate(candidateId)
     expect(page.ai.rejectedIds.value.size).toBe(0)
 
-    const candidates=state.blueprintPageRuntime.value.resolveView(page.ai.aiCandidateViewKey.value)!
+    const candidates=state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.ai.aiCandidateViewKey.value))!
     expect(candidates.updateRowById(candidateId,{capabilityName:'Tampered'})).toBe(true)
     await page.ai.confirmTreeAi()
     expect(page.error.value).toContain('原提交身份或字段不一致')
-    expect(state.blueprintPageRuntime.value.resolveView(page.ai.aiResultViewKey.value)?.rows[0]?.['submittedLabel']).toBe('AckLost')
+    expect(state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.ai.aiResultViewKey.value))?.rows[0]?.['submittedLabel']).toBe('AckLost')
     expect(rows.filter(row=>row['rowid']===candidateId)).toHaveLength(1)
     expect(candidates.updateRowById(candidateId,{capabilityName:'AckLost'})).toBe(true)
 
@@ -474,13 +474,13 @@ describe('application function page AI and prototype', () => {
     typeInput(ctx,'requirement','scope page')
     aiRunner.run.mockResolvedValueOnce(JSON.stringify({rows:[aiDraft('Scoped')]}))
     await page.ai.generateTreeAi()
-    expect(state.blueprintPageRuntime.value.resolveView(page.ai.aiCandidateViewKey.value)?.rows).toHaveLength(1)
+    expect(state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.ai.aiCandidateViewKey.value))?.rows).toHaveLength(1)
     page.onNodeClick({rowid:'NODE-2'})
     await flushPromises()
     expect(page.selectedNodeId.value).toBe('NODE-2')
     expect(page.ai.treeAiPreview.value).toBeUndefined()
-    expect(state.blueprintPageRuntime.value.resolveView(page.ai.aiCandidateViewKey.value)?.rows).toHaveLength(0)
-    expect(state.blueprintPageRuntime.value.resolveView(page.ai.aiResultViewKey.value)?.rows).toHaveLength(0)
+    expect(state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.ai.aiCandidateViewKey.value))?.rows).toHaveLength(0)
+    expect(state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.ai.aiResultViewKey.value))?.rows).toHaveLength(0)
     expect(state.saveBlueprintModuleCandidate).not.toHaveBeenCalled()
     await flushPromises()
   })
@@ -550,7 +550,7 @@ describe('application function page AI and prototype', () => {
       originalValue:'Root',value:'Filled',
     })
     expect(view.getEditingRow('NODE-1')?.['name']).toBe('Root')
-    const candidate=state.blueprintPageRuntime.value.resolveView(page.ai.aiCandidateViewKey.value)!
+    const candidate=state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.ai.aiCandidateViewKey.value))!
     expect(candidate.updateRowById('FORM:NODE-1:capabilityName',{value:'FilledFromView'})).toBe(true)
     page.ai.confirmFormAi()
     expect(page.error.value).toBe('')
@@ -643,7 +643,7 @@ describe('application function page AI and prototype', () => {
     const previous = wrapper.get('.renderer-list-item-shell')
     await previous.trigger('click')
     expect(page.prototype.selectedVersion.value?.['prowid']).toBe('NODE-1')
-    const oldView = state.blueprintPageRuntime.value.resolveView(page.prototype.versionViewKey.value)
+    const oldView = state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.prototype.versionViewKey.value))
     const oldRow = oldView?.rows[0]
     fixtureState.failVersionRead = true
     page.onNodeClick({rowid:'NODE-2'})
@@ -699,7 +699,7 @@ describe('application function page AI and prototype', () => {
   it('cannot replay a delete dialog after another query returns the same version key', async () => {
     const {page, state, versionSave} = await setup({nodeId:'NODE-1', blueprintTab:'prototype'})
     await flushPromises()
-    const view = state.blueprintPageRuntime.value.resolveView(page.prototype.versionViewKey.value)
+    const view = state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.prototype.versionViewKey.value))
     const initial = originalVersion(view, 'VER-1')
     page.prototype.selectVersion(initial)
     page.prototype.beginDeleteVersion()
@@ -742,7 +742,7 @@ describe('application function page AI and prototype', () => {
   it('does not present a partial read as available history', async () => {
     const {page, wrapper, state} = await setup({nodeId:'NODE-1', blueprintTab:'prototype'})
     await flushPromises()
-    const view = state.blueprintPageRuntime.value.resolveView(page.prototype.versionViewKey.value)
+    const view = state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.prototype.versionViewKey.value))
     if (!view) throw new Error('missing version view')
     vi.spyOn(view, 'isCompleteResult').mockReturnValue(false)
     await expect(page.prototype.loadVersions()).resolves.toBe(false)
@@ -783,7 +783,7 @@ describe('application function page AI and prototype', () => {
   it('retains version deletion confirmation separately when the subsequent read fails', async () => {
     const {page, state, versionRows, versionSave} = await setup({nodeId: 'NODE-1', blueprintTab: 'prototype'})
     await flushPromises()
-    const view = state.blueprintPageRuntime.value.resolveView(page.prototype.versionViewKey.value)
+    const view = state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.prototype.versionViewKey.value))
     expect(view?.rows.map(row => row['rowid'])).toEqual(['VER-1'])
     page.prototype.selectVersion(originalVersion(view, 'VER-1'))
     page.prototype.beginDeleteVersion()
@@ -800,7 +800,7 @@ describe('application function page AI and prototype', () => {
     fixtureState.loseVersionReply = true
     const {page, state, versionRows, versionSave, router, wrapper} = await setup({nodeId: 'NODE-1', blueprintTab: 'prototype'})
     await flushPromises()
-    const view = state.blueprintPageRuntime.value.resolveView(page.prototype.versionViewKey.value)
+    const view = state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.prototype.versionViewKey.value))
     const dataSet = view?.dataSet
     if (!view || !dataSet) throw new Error('missing version view or DataSet')
     const save = vi.spyOn(dataSet, 'saveChanges')
@@ -820,7 +820,7 @@ describe('application function page AI and prototype', () => {
     const originalFilter = structuredClone(view.filterExpression)
     page.onNodeClick({rowid: 'NODE-2'})
     await vi.waitFor(() => expect(page.selectedNodeId.value).toBe('NODE-2'))
-    expect(page.prototype.versionViewKey.value).toBe('')
+    expect(page.prototype.versionViewKey.value).toBeUndefined()
     expect(page.prototype.canVerifyOriginalVersion.value).toBe(false)
     expect(wrapper.text()).not.toContain('核验原版本提交')
     expect(view.filterExpression).toEqual(originalFilter)
@@ -850,7 +850,7 @@ describe('application function page AI and prototype', () => {
     expect(versionRows.find(row => row['rowid'] === 'FORMAL-VERSION')).toMatchObject({
       prowid: 'NODE-1', VersionName: expect.stringContaining('remapped'), desc: '',
     })
-    const view = state.blueprintPageRuntime.value.resolveView(page.prototype.versionViewKey.value)
+    const view = state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.prototype.versionViewKey.value))
     expect(view?.rows.map(row => row['rowid'])).toContain('FORMAL-VERSION')
     expect(page.notice.value).toBe('历史版本保存成功')
     expect(page.error.value).toBe('')
@@ -862,7 +862,7 @@ describe('application function page AI and prototype', () => {
     const ctx = await setup({nodeId: 'NODE-1', blueprintTab: 'prototype'})
     const {page, state, versionRows} = ctx
     await flushPromises()
-    const view = state.blueprintPageRuntime.value.resolveView(page.prototype.versionViewKey.value)
+    const view = state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.prototype.versionViewKey.value))
     const dataSet = view?.dataSet
     if (!view || !dataSet) throw new Error('missing version view or DataSet')
     const save = vi.spyOn(dataSet, 'saveChanges')
@@ -902,7 +902,7 @@ describe('application function page AI and prototype', () => {
   it.each(['otherField','body','upload','source'])('stops version adoption before dispatch on %s change',async mode=>{
     const {page,state,owner,view,save}=await setup({nodeId:'NODE-1',blueprintTab:'prototype'})
     await flushPromises()
-    const versions=state.blueprintPageRuntime.value.resolveView(page.prototype.versionViewKey.value)!
+    const versions=state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.prototype.versionViewKey.value))!
     const original=originalVersion(versions,'VER-1')
     page.prototype.selectVersion(original)
     const update=owner.update.bind(owner)
@@ -924,7 +924,7 @@ describe('application function page AI and prototype', () => {
     const ctx = await setup({nodeId: 'NODE-1', blueprintTab: 'prototype'})
     const {page, state, rows, versionRows} = ctx
     await flushPromises()
-    const versions = state.blueprintPageRuntime.value.resolveView(page.prototype.versionViewKey.value)
+    const versions = state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.prototype.versionViewKey.value))
     expect(versions?.rows.map(row => row['rowid'])).toEqual(['VER-1'])
     page.prototype.selectVersion(originalVersion(versions, 'VER-1'))
     page.prototype.openVersionPreview()
@@ -1003,7 +1003,7 @@ describe('application function page AI and prototype', () => {
     const ctx = await setup({nodeId:'NODE-1', blueprintTab:'prototype'})
     const {page, view, state, versionSave} = ctx
     await flushPromises()
-    const history = state.blueprintPageRuntime.value.resolveView(page.prototype.versionViewKey.value)
+    const history = state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.prototype.versionViewKey.value))
     if (!history) throw Error('缺少历史版本视图')
     const add = history.addRow.bind(history)
     vi.spyOn(history, 'addRow').mockImplementationOnce(async (...args) => {
@@ -1029,7 +1029,7 @@ describe('application function page AI and prototype', () => {
   it('discards only the unsent prototype deletion when execution changes during staging', async () => {
     const {page, state, versionSave, versionRows} = await setup({nodeId:'NODE-1', blueprintTab:'prototype'})
     await flushPromises()
-    const history = state.blueprintPageRuntime.value.resolveView(page.prototype.versionViewKey.value)
+    const history = state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.prototype.versionViewKey.value))
     if (!history) throw Error('缺少历史版本视图')
     page.prototype.selectVersion(originalVersion(history, 'VER-1'))
     page.prototype.beginDeleteVersion()
@@ -1051,7 +1051,7 @@ describe('application function page AI and prototype', () => {
   it('preserves a later same-key deletion while rejecting an obsolete staged command', async () => {
     const {page, state, versionSave} = await setup({nodeId:'NODE-1', blueprintTab:'prototype'})
     await flushPromises()
-    const history = state.blueprintPageRuntime.value.resolveView(page.prototype.versionViewKey.value)
+    const history = state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.prototype.versionViewKey.value))
     if (!history) throw Error('缺少历史版本视图')
     const initial = originalVersion(history, 'VER-1')
     page.prototype.selectVersion(initial)
@@ -1177,8 +1177,8 @@ describe('application function page AI and prototype', () => {
     aiRunner.run.mockResolvedValueOnce(JSON.stringify({rows:[aiDraft('First'), aiDraft('Second')]}))
     await page.ai.generateTreeAi()
     const runtime = state.blueprintPageRuntime.value
-    const candidates = runtime.resolveView(page.ai.aiCandidateViewKey.value)!
-    const results = runtime.resolveView(page.ai.aiResultViewKey.value)!
+    const candidates = runtime.resolveView(requireDataViewKey(page.ai.aiCandidateViewKey.value))!
+    const results = runtime.resolveView(requireDataViewKey(page.ai.aiResultViewKey.value))!
     const id = String(candidates.rows[1]?.['candidateId'])
     const submit = state.saveBlueprintModuleCandidate
     const original = submit.getMockImplementation()
@@ -1215,7 +1215,7 @@ describe('application function page AI and prototype', () => {
     typeInput(ctx, 'requirement', 'two nodes')
     aiRunner.run.mockResolvedValueOnce(JSON.stringify({rows:[aiDraft('First'), aiDraft('Second')]}))
     await page.ai.generateTreeAi()
-    const results = state.blueprintPageRuntime.value.resolveView(page.ai.aiResultViewKey.value)!
+    const results = state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.ai.aiResultViewKey.value))!
     const ids = results.rows.map(row => String(row['candidateId']))
     const submit = state.saveBlueprintModuleCandidate
     const original = submit.getMockImplementation()
@@ -1263,7 +1263,7 @@ describe('application function page AI and prototype', () => {
     await page.ai.confirmTreeAi()
     if (phase === 'lostCandidates' || phase === 'lostResults') {
       const key = phase === 'lostCandidates' ? page.ai.aiCandidateViewKey : page.ai.aiResultViewKey
-      state.blueprintPageRuntime.value.resolveView(key.value)!.replaceRows([])
+      state.blueprintPageRuntime.value.resolveView(requireDataViewKey(key.value))!.replaceRows([])
       await page.ai.confirmTreeAi()
       expect(state.saveBlueprintModuleCandidate.mock.calls[1]?.[0]).toEqual({
         verifyOnly:true,candidateId:id,parentNodeId:'NODE-1',
@@ -1280,7 +1280,7 @@ describe('application function page AI and prototype', () => {
     if (phase === 'rewritten' || phase === 'reverted' || phase === 'inFlight') {
       if (phase !== 'inFlight') typeInput(ctx, 'requirement', 'new request')
       if (phase === 'reverted') typeInput(ctx, 'requirement', 'two nodes')
-      const candidates = state.blueprintPageRuntime.value.resolveView(page.ai.aiCandidateViewKey.value)!
+      const candidates = state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.ai.aiCandidateViewKey.value))!
       if (phase === 'rewritten') candidates.replaceRows([])
       expect(page.ai.receiptOnly.value).toBe(true)
       await flushPromises()
@@ -1304,7 +1304,7 @@ describe('application function page AI and prototype', () => {
       return
     }
     if (phase !== 'pending') page.ai.cancelAi()
-    const candidates = state.blueprintPageRuntime.value.resolveView(page.ai.aiCandidateViewKey.value)!
+    const candidates = state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.ai.aiCandidateViewKey.value))!
     if (phase === 'edited') candidates.updateRowById(String(id), {capabilityName:'Modified'})
     if (phase === 'removed') candidates.replaceRows([])
     expect(page.ai.treeAiPreview.value).toBeUndefined()
@@ -1346,7 +1346,7 @@ describe('application function page AI and prototype', () => {
     aiRunner.run.mockResolvedValueOnce(JSON.stringify(aiDraft('Suggested','module')))
     await page.ai.generateFormAi()
     await flushPromises()
-    const candidate = state.blueprintPageRuntime.value.resolveView(page.ai.aiCandidateViewKey.value)!
+    const candidate = state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.ai.aiCandidateViewKey.value))!
     const id = 'FORM:NODE-1:capabilityName'
     const row = candidate.rows.find(item => item['candidateId'] === id)
     expect(row).toMatchObject({originalValue:'Root', suggestedValue:'Suggested', value:'Suggested'})
@@ -1390,7 +1390,7 @@ describe('application function page AI and prototype', () => {
     await page.ai.generateTreeAi()
     await flushPromises()
     const [first,second]=page.ai.treeAiPreview.value!.candidateIds
-    const view=state.blueprintPageRuntime.value.resolveView(page.ai.aiCandidateViewKey.value)!
+    const view=state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.ai.aiCandidateViewKey.value))!
     const panel=wrapper.get('[data-candidate-order="2"]')
     await panel.get('summary').trigger('click')
     const editor=panel.findAll('textarea').find(item=>item.element.value==='Second')!
@@ -1443,7 +1443,7 @@ describe('application function page AI and prototype', () => {
     expect(page.error.value).toContain('已保存，回读未完成')
     await flushPromises()
     expect(ctx.wrapper.text()).toContain('已回读确认 0 个')
-    expect(state.blueprintPageRuntime.value.resolveView(page.ai.aiResultViewKey.value)?.rows[0]?.['status']).toBe('待回读')
+    expect(state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.ai.aiResultViewKey.value))?.rows[0]?.['status']).toBe('待回读')
     typeInput(ctx,'requirement','replacement')
     await page.ai.confirmTreeAi()
     expect(state.saveBlueprintModuleCandidate.mock.calls[1]?.[0]).toEqual({verifyOnly:true,candidateId:id,parentNodeId:null})
@@ -1457,7 +1457,7 @@ describe('application function page AI and prototype', () => {
     const {page,state,view,save}=await setup({nodeId:'NODE-1'})
     aiRunner.run.mockResolvedValueOnce(JSON.stringify(aiDraft('Suggested','module')))
     await page.ai.generateFormAi()
-    const candidate=state.blueprintPageRuntime.value.resolveView(page.ai.aiCandidateViewKey.value)!
+    const candidate=state.blueprintPageRuntime.value.resolveView(requireDataViewKey(page.ai.aiCandidateViewKey.value))!
     const row=candidate.rows.find(item=>item['field']==='capabilityName')!
     expect(row['value']).toBe('Suggested')
     if(change==='replace')candidate.replaceRows(candidate.rows.map(item=>item===row?{...item,candidateLabel:'Other',value:'Other'}:item))

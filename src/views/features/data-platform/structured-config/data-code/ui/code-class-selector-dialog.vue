@@ -30,9 +30,11 @@ AI用途：恢复分类编码段的来源选择时复用此弹窗，并提供完
       <RendererButton :data-view-key="catalogKey" label="确定删除" perm-action="delete" :disabled="acting || unconfirmed" @click="confirmRemoveClass" />
     </template>
   </RendererDialog>
-  <CodeClassEditDialog v-if="editing" :data-view-key="catalogKey" :class-id="editing.classId" :bus-table-rowid="editing.busTableRowid" @accepted="acceptEdit" @close="closeEdit" />
+  <CodeClassEditDialog v-if="editing && catalogKey" :data-view-key="catalogKey" :class-id="editing.classId" :bus-table-rowid="editing.busTableRowid" @accepted="acceptEdit" @close="closeEdit" />
 </template>
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import {buildDataViewKey, parseDataViewKey, RequestState, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, RendererButton, RendererDialog, RendererTable, useSparkComponent} from '@spark-appworks/spark-component'
@@ -40,11 +42,11 @@ import {codeNodeTypeLabel} from '@spark-appworks/spark-numbering'
 import {captureCodeRemoval, saveCodeClasses, selectCodeClass} from '@/platform-adapters/resources/structured-config/data-code/design-ops'
 import {readCodeRuleBusinessTable} from '@/platform-adapters/resources/structured-config/data-code/rule-target'
 import CodeClassEditDialog from './code-class-edit-dialog.vue'
-const props = defineProps<{dataViewKey: string; nodeId: string | number}>()
+const props = defineProps<{dataViewKey: DataViewKey; nodeId: string | number}>()
 const emit = defineEmits<{close: []}>()
 const {sparkConsume} = useSparkComponent({type: 'code-class-selector-dialog'}), runtime = sparkConsume(PAGE_RUNTIME)
 const target = {...props}, parsed = parseDataViewKey(target.dataViewKey)
-const catalogKey = parsed?.scope ? buildDataViewKey('Base_CodeClassTable', 'default', parsed.scope) : ''
+const catalogKey = parsed?.scope ? buildDataViewKey('Base_CodeClassTable', 'default', parsed.scope) : undefined
 const catalog = shallowRef<DataView>(), ready = ref(false), loading = ref(true), acting = ref(false), error = ref(''), revision = ref(0)
 const editing = shallowRef<{classId: string | number; busTableRowid: string; created?: boolean}>()
 const removing = shallowRef<ReturnType<typeof captureCodeRemoval>>()
@@ -58,7 +60,7 @@ const fields: SparkNode[] = Object.entries({Name: '名称', TableName: '引用�
 function assertTarget(): DataView {
   if (!active || props.dataViewKey !== target.dataViewKey || props.nodeId !== target.nodeId || !nodes || nodes.destroyed || !original
     || runtime?.resolveView(target.dataViewKey) !== nodes || nodes.currentRow !== original || nodes.getPkKey(original) !== target.nodeId
-    || !catalog.value || catalog.value.destroyed || runtime.resolveView(catalogKey) !== catalog.value) throw new Error('编码段目标已改变，请重新打开')
+    || !catalog.value || catalog.value.destroyed || !catalogKey || runtime.resolveView(catalogKey) !== catalog.value) throw new Error('编码段目标已改变，请重新打开')
   return catalog.value
 }
 function confirm(): void {
@@ -156,7 +158,7 @@ async function open(): Promise<void> {
     if (!nodes?.setCurrentRowById(target.nodeId) || !nodes.dataSet) throw new Error('当前编码段不存在')
     original = nodes.currentRow
     if (!original || nodes.fieldAccess(original, 'NodeType').read !== 'visible' || codeNodeTypeLabel(nodes.dataSet, (nodes.getEditingRow(target.nodeId) ?? original)['NodeType']) !== '分类字符串') throw new Error('当前编码段不是分类字符串')
-    catalog.value = runtime?.resolveView(catalogKey) ?? undefined
+    catalog.value = catalogKey ? runtime?.resolveView(catalogKey) ?? undefined : undefined
     if (!catalog.value) throw new Error('分类目录视图缺失')
     const changed = () => revision.value++
     unsubscribe = nodes.dataSet.onAnyViewChange({rowsChanged: changed, editingChanged: changed, currentRowChanged: changed, requestStateChanged: changed, mutatingChanged: changed})

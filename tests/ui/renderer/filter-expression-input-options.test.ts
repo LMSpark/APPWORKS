@@ -2,7 +2,7 @@ import {afterEach,describe,expect,it} from 'vitest'
 import {mount,flushPromises,type VueWrapper} from '@vue/test-utils'
 import {defineComponent,h,ref} from 'vue'
 import ElementPlus from 'element-plus'
-import {SparkData} from '@spark-appworks/spark-data'
+import {SparkData, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {PAGE_RUNTIME,RendererFilterExpression,FilterExpressionEditor,useSparkComponent} from '@spark-appworks/spark-component'
 
@@ -17,9 +17,9 @@ describe('filter definition input parameter view binding',()=>{
   }})
   const runtime=new PageRuntime({pageId:'input-options',scenarioIds:['S'],loadScenario:async()=>ds});await runtime.load();runtimes.push(runtime)
   const definitions=ds.getView('Definitions')!,inputs=ds.getView('Inputs')!;definitions.setCurrentRowById('a')
-  const inputKey=ref('S@Inputs@default')
+  const inputKey=ref<DataViewKey>('S@Inputs@default')
   const host=defineComponent({setup(){const {sparkProvide}=useSparkComponent({type:'input-options-test'});sparkProvide(PAGE_RUNTIME,runtime)
-   return()=>h(RendererFilterExpression,{dataViewKey:'S@Definitions@default',field:'Filter',display:'inline',columns:[{name:'code',type:'string'}],
+   return()=>h(RendererFilterExpression,{dataViewKey:'S@Definitions@default' as DataViewKey,field:'Filter',display:'inline',columns:[{name:'code',type:'string'}],
     inputParameterDataViewKey:inputKey.value,functionContext:{inputParams:[{value:'START.code',label:'旧标题'},{value:'declared',label:'声明参数'}]}})
   }})
   const wrapper=mount(host,{attachTo:document.body,global:{plugins:[ElementPlus],stubs:{SparkJsonEditor:true,JsonTreeEditor:true}}});wrappers.push(wrapper);await flushPromises()

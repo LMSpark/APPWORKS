@@ -2,7 +2,7 @@ import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest'
 import {flushPromises, mount} from '@vue/test-utils'
 import {defineComponent, h, reactive} from 'vue'
 import ElementPlus from 'element-plus'
-import {SparkData} from '@spark-appworks/spark-data'
+import {SparkData, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {PAGE_RUNTIME, RendererCard, RendererCol, RendererCollapseItem, RendererRow, RendererSteps, Spark, SparkComponentRenderer, registerAllRenderers, useSparkComponent} from '@spark-appworks/spark-component'
 
@@ -22,18 +22,18 @@ async function fixture(layout: 'card' | 'collapse' | 'steps', includeExplicitCol
   for (const item of [view, other]) {item.commitMode = 'staged'; item.setCurrentRowById(item.rows[0]!['id'] as string)}
   const requestDefault = vi.spyOn(view, 'requestData')
   const requestOther = vi.spyOn(other, 'requestData')
-  const input = reactive({key: 'T@Models@default', step: 'one'})
+  const input = reactive<{key: DataViewKey; step: string}>({key: 'T@Models@default', step: 'one'})
   const children = [{type: 'r-text', props: {field: 'name', label: '名称'}}]
   const expanded = includeExplicitCollapseItem ? ['main', 'override'] : ['main']
   const collapseItems = [
     {type: 'r-collapse-item', props: {name: 'main'}, children},
     ...(includeExplicitCollapseItem
-      ? [{type: 'r-collapse-item', props: {name: 'override', dataViewKey: 'T@Models@other'}, children}]
+      ? [{type: 'r-collapse-item', props: {name: 'override', dataViewKey: 'T@Models@other' as DataViewKey}, children}]
       : []),
   ]
   const steps = [
     {type: 'r-step', props: {name: 'one', title: '第一步'}, children},
-    {type: 'r-step', props: {name: 'two', title: '第二步', dataViewKey: 'T@Models@other'}, children: [{type: 'r-text', props: {field: 'name', label: '名称'}}]},
+    {type: 'r-step', props: {name: 'two', title: '第二步', dataViewKey: 'T@Models@other' as DataViewKey}, children: [{type: 'r-text', props: {field: 'name', label: '名称'}}]},
   ]
   const Host = defineComponent({setup() {
     const {sparkProvide} = useSparkComponent({type: 'r-form'})

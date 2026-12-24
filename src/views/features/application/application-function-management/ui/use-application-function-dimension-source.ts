@@ -8,7 +8,7 @@
  * AI用途：调整入口门禁或对话框交互时修改本模块，不在页面另建查询或保存链。
  */
 import {computed, ref, shallowRef, watch, type Ref} from 'vue'
-import type {DataRow, DataView, SparkNode} from '@spark-appworks/spark-data'
+import type {DataRow, DataView, DataViewKey, SparkNode} from '@spark-appworks/spark-data'
 import {toErrorMessage} from '@spark-appworks/spark-utils'
 import {DimensionSourceBindingEditor, type DimensionSourceBindingEditorInput, type DimensionSourceKind}
   from '@/platform-adapters/resources/structured-config/dimension-source/binding-editor'
@@ -170,7 +170,7 @@ export function useApplicationFunctionDimensionSource(input: ApplicationFunction
     void generation.value
     return commitLoaded.value ? commitEditor.value : undefined
   }
-  const keyOf = <T>(owner: T | undefined, pick: (owner: T) => DataView): string => owner === undefined ? '' : viewKey(pick(owner))
+  const keyOf = <T>(owner: T | undefined, pick: (owner: T) => DataView): DataViewKey | undefined => owner === undefined ? undefined : viewKey(pick(owner))
 
   const modelViewKey = computed(() => keyOf(active(), current => current.models))
   const contractViewKey = computed(() => keyOf(active(), current => current.contracts))

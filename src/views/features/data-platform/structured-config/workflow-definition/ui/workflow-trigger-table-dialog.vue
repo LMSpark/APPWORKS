@@ -22,12 +22,14 @@ AI用途：按当前数据库查询表，确认前核对原选择和宿主。
   </SparkComponent.RendererDialog>
 </template>
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed,onBeforeUnmount,onMounted,ref} from 'vue'
 import {buildDataViewKey,RequestState,type DataRow,type SparkNode} from '@spark-appworks/spark-data'
 import * as SparkComponent from '@spark-appworks/spark-component'
 import {LowcodeWorkflowDefinition} from '@/platform-adapters/resources/structured-config/workflow-definition/resource'
 import {applyWorkflowTriggerSelection,projectWorkflowTriggerSelection} from '@/platform-adapters/resources/structured-config/workflow-definition/trigger/trigger-selection'
-const props=defineProps<{workflowId:string;dataViewKey:string;validateTarget:()=>void}>()
+const props=defineProps<{workflowId:string;dataViewKey:DataViewKey;validateTarget:()=>void}>()
 const emit=defineEmits<{close:[];applied:[]}>()
 const {sparkConsume}=SparkComponent.useSparkComponent({type:'workflow-trigger-table-dialog'}),runtime=sparkConsume(SparkComponent.PAGE_RUNTIME)
 const captured={id:props.workflowId,key:props.dataViewKey},scene=LowcodeWorkflowDefinition.navigationScenarioId

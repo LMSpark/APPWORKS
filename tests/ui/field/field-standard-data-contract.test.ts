@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
 import {flushPromises, mount} from '@vue/test-utils'
 import {defineComponent, h, reactive} from 'vue'
-import {SparkData} from '@spark-appworks/spark-data'
+import {SparkData, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {DisplayPagination, FieldCheckTag, FieldEntityPicker, FieldMention, FieldUserPicker, PAGE_RUNTIME, useSparkComponent} from '@spark-appworks/spark-component'
 
@@ -43,7 +43,7 @@ async function fixture(child: (props: Record<string, unknown>) => ReturnType<typ
 
 describe('standard data contract of field and display components', () => {
   it('FieldCheckTag reads and writes its bound field through the full view key, rebinds and releases', async () => {
-    const {wrapper, view, other, input} = await fixture(props => h(FieldCheckTag, props), {dataViewKey: 'T@Models@default', dataField: 'active', label: '启用'})
+    const {wrapper, view, other, input} = await fixture(props => h(FieldCheckTag, props), {dataViewKey: 'T@Models@default' as DataViewKey, dataField: 'active', label: '启用'})
     const off = vi.spyOn(view.events, 'off')
     expect(wrapper.get('.check-tag').attributes('data-checked')).toBe('false')
     expect(wrapper.get('.check-tag').text()).toBe('启用')
@@ -61,7 +61,7 @@ describe('standard data contract of field and display components', () => {
   it('FieldMention writes text and the writeback field into the bound view editing overlay instead of the row', async () => {
     const triggers = [{prefix: '@', split: ' ', writebackField: 'ownerId'}]
     const {wrapper, view, other, input} = await fixture(props => h(FieldMention, {...props, mentionTriggers: triggers,
-      options: [{value: 'Alice', label: 'Alice', persistedValue: 'U1'}]}), {dataViewKey: 'T@Models@default', dataField: 'name'})
+      options: [{value: 'Alice', label: 'Alice', persistedValue: 'U1'}]}), {dataViewKey: 'T@Models@default' as DataViewKey, dataField: 'name'})
     expect(wrapper.get('.mention').attributes('data-value')).toBe('Alpha')
     const mention = () => wrapper.findComponent(Mention)
     mention().vm.$emit('update:model-value', 'Hi @Alice '); await flushPromises()
@@ -77,9 +77,9 @@ describe('standard data contract of field and display components', () => {
 
   it('picker presets forward the standard binding props to the entity picker', async () => {
     const {wrapper, input} = await fixture(props => h(FieldUserPicker, props),
-      {dataViewKey: 'T@Models@default', dataMember: 'currentRow', dataField: 'ownerId',
+      {dataViewKey: 'T@Models@default' as DataViewKey, dataMember: 'currentRow', dataField: 'ownerId',
         optionDataViewKey: 'T@Models@default', optionLabelFields: ['name', 'id'], optionLabelJoiner: ' / ', optionValueField: 'id'})
-    expect(wrapper.getComponent(FieldEntityPicker).props()).toMatchObject({dataViewKey: 'T@Models@default', dataMember: 'currentRow',
+    expect(wrapper.getComponent(FieldEntityPicker).props()).toMatchObject({dataViewKey: 'T@Models@default' as DataViewKey, dataMember: 'currentRow',
       dataField: 'ownerId', optionLabelFields: ['name', 'id'], optionLabelJoiner: ' / '})
     input['optionLabelJoiner'] = ' · '; await flushPromises()
     expect(wrapper.getComponent(FieldEntityPicker).props('optionLabelJoiner')).toBe(' · ')
@@ -88,7 +88,7 @@ describe('standard data contract of field and display components', () => {
   })
 
   it('DisplayPagination consumes the bound view paging state and pages through the view, then rebinds', async () => {
-    const {wrapper, view, other, input} = await fixture(props => h(DisplayPagination, props), {dataViewKey: 'T@Models@default'})
+    const {wrapper, view, other, input} = await fixture(props => h(DisplayPagination, props), {dataViewKey: 'T@Models@default' as DataViewKey})
     const setPage = vi.spyOn(view, 'setPage').mockResolvedValue(undefined)
     const setPageSize = vi.spyOn(other, 'setPageSize').mockResolvedValue(undefined)
     const pagination = () => wrapper.get('.pagination')
@@ -103,7 +103,7 @@ describe('standard data contract of field and display components', () => {
   })
 
   it('DisplayPagination fails fast on an unknown explicit view instead of falling back', async () => {
-    await expect(fixture(props => h(DisplayPagination, props), {dataViewKey: 'T@Models@missing'})).rejects.toThrow(/DATA_VIEW_MISSING/)
+    await expect(fixture(props => h(DisplayPagination, props), {dataViewKey: 'T@Models@missing' as DataViewKey})).rejects.toThrow(/DATA_VIEW_MISSING/)
   })
 })
 
@@ -112,7 +112,7 @@ it.each(['row', 'prefix', 'disabled', 'removed', 'ambiguous', 'destination'])('r
   const option = {value: 'Alice', persistedValue: 'U1'}
   const {wrapper, view, input} = await fixture(props => h(FieldMention, {...props, onSelect,
     mentionTriggers: [{prefix: '@', split: ' ', writebackField: props['destination'] === 'name' ? 'name' : 'ownerId'}]}),
-  {dataViewKey: 'T@Models@default', dataField: 'name', options: [option]})
+  {dataViewKey: 'T@Models@default' as DataViewKey, dataField: 'name', options: [option]})
   const mention = wrapper.getComponent(Mention)
   mention.vm.$emit('search', 'Al', '@')
   if (mode === 'row') view.setCurrentRowById('B')

@@ -19,11 +19,11 @@ AI用途：按所选应用的原键回填名称，将报表头与初始版本交
 
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, shallowRef} from 'vue'
-import {getSparkNodeChildren, nodeId, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
+import {getSparkNodeChildren, nodeId, type DataRow, type DataView, type SparkNode, type DataViewKey} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
 import {isReportFlagOn as isOn, syncReportAppName as syncAppName, reportFieldText as textOf} from '@spark-appworks/spark-report'
 const {PAGE_RUNTIME, RendererDialog, SparkComponentRenderer, DisplayAlert, useSparkComponent, consumeRequiredPageService} = Components
-const props = defineProps<{infoKey: string; reportKey: string; appKey: string; infoId: string | number; reportId: string | number; infoRule: SparkNode; versionRule: SparkNode | undefined; footerRule: SparkNode | undefined}>()
+const props = defineProps<{infoKey: DataViewKey; reportKey: DataViewKey; appKey: DataViewKey; infoId: string | number; reportId: string | number; infoRule: SparkNode; versionRule: SparkNode | undefined; footerRule: SparkNode | undefined}>()
 const emit = defineEmits<{close: [reason?: 'abandoned']}>()
 const {sparkConsume} = useSparkComponent({type: 'report-create-dialog'})
 const pageService = consumeRequiredPageService(sparkConsume, 'report-create-dialog')
@@ -33,7 +33,7 @@ let preparedBatchId:string|null=null
 const confirmed = shallowRef<ReadonlySet<DataView>>(new Set())
 const runtime = sparkConsume(PAGE_RUNTIME)
 
-function view(key: string): DataView {
+function view(key: DataViewKey): DataView {
   const found = runtime?.resolveView(key)
   if (!found) throw new Error(`新增报表缺少正式视图 ${key}`)
   return found
@@ -95,7 +95,7 @@ const editing = (target: DataView, id: string | number): Readonly<DataRow> | und
   return target.getEditingRow(id) ?? undefined
 }
 const merged = computed(() => isOn(editing(report, binding.reportId)?.['isMerg']))
-function bindForm(form: SparkNode | undefined, viewKey: string, id: string | number): SparkNode {
+function bindForm(form: SparkNode | undefined, viewKey: DataViewKey, id: string | number): SparkNode {
   if (form?.type !== 'r-form' || form.props?.['dataViewKey'] !== viewKey) throw new Error('新增报表表单与原记录视图绑定不一致')
   const children = getSparkNodeChildren(form.children).map(node => ({
     ...node, props: {...node.props, readonly: locked.value || node.props?.['readonly'] === true

@@ -26,11 +26,11 @@ AI用途：核对新增表的所属数据库、物理表名提示及确认入口
 
 <script setup lang="ts">
 import {RendererButton, RendererDialog, RendererForm} from '@spark-appworks/spark-component'
-import type {SparkNode} from '@spark-appworks/spark-data'
+import type {SparkNode, DataViewKey} from '@spark-appworks/spark-data'
 import type {DatabaseCatalogTableEditingUi} from '@/platform-adapters/resources/database/catalog/table/view-ops'
 
 defineProps<{
-  tableKey: string
+  tableKey: DataViewKey
   fields: SparkNode[]
   databaseLabel: string
   editing: DatabaseCatalogTableEditingUi

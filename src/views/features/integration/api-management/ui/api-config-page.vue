@@ -9,6 +9,8 @@ AI用途：每个页签只保存本页签视图，不夹带其它页签草稿；
 </template>
 
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed, onBeforeUnmount, reactive, ref} from 'vue'
 import {useSystemPageDirtySource} from '@spark-appworks/spark-app'
 import {buildDataViewKey, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
@@ -32,7 +34,7 @@ const accountKey = key('Base_InterfaceProvider_Account'), headerTypeKey = key('�
 /** 按认证配置、请求头、公共参数和账号区分加载与保存范围。 */
 type TabName = 'jwt' | 'headers' | 'publicParams' | 'accounts'
 /** 各页签首次打开时读取的视图；接口与输出字段候选由字段级联按当前值读取。 */
-const tabViews: Readonly<Record<TabName, readonly string[]>> = {
+const tabViews: Readonly<Record<TabName, readonly DataViewKey[]>> = {
   jwt: [authKey],
   headers: [headerKey, headerTypeKey, referencesKey],
   publicParams: [parameterKey],
@@ -49,7 +51,7 @@ let dataSet: DataSet | undefined, active = true, unsubscribe: (() => void) | und
 const runtime = sparkConsume(PAGE_RUNTIME)
 const failure = (cause: unknown) => cause instanceof Error ? cause.message : String(cause)
 const changed = () => {revision.value++}
-const view = (viewKey: string): DataView => {
+const view = (viewKey: DataViewKey): DataView => {
   const found = runtime?.resolveView(viewKey)
   if (!found) throw new Error(`配置信息设置缺少视图 ${viewKey}`)
   return found
@@ -59,7 +61,7 @@ const dirty = computed(() => views.value.some(item => item.hasEditingChanges() |
 const unconfirmed = computed(() => views.value.some(item => item.hasUnconfirmedSave))
 useSystemPageDirtySource({get isDirty() {return busy.value || dirty.value || unconfirmed.value}})
 
-function invalid(viewKey: string, field: string): boolean {
+function invalid(viewKey: DataViewKey, field: string): boolean {
   revision.value
   if (!ready.value || !dataSet) return false
   const target = view(viewKey), row = target.currentRow
@@ -74,7 +76,7 @@ const tableTabs = {
   headers: {viewKey: headerKey, actions: ['add', 'remove', 'save', 'cancel']},
   publicParams: {viewKey: parameterKey, actions: ['save', 'add', 'remove']},
   accounts: {viewKey: accountKey, actions: ['add', 'remove', 'save', 'cancel']},
-} satisfies Record<Exclude<TabName, 'jwt'>, {viewKey: string; actions: FeatureTableAction[]}>
+} satisfies Record<Exclude<TabName, 'jwt'>, {viewKey: DataViewKey; actions: FeatureTableAction[]}>
 
 function selectTab(name: unknown): void {
   if (typeof name !== 'string') return
@@ -105,7 +107,7 @@ async function act(action: () => Promise<unknown>): Promise<void> {
   try {await action()} catch (cause) {error.value = failure(cause)}
   finally {busy.value = false; changed()}
 }
-function run(viewKey: string, action: FeatureTableAction): Promise<void> {
+function run(viewKey: DataViewKey, action: FeatureTableAction): Promise<void> {
   return act(() => runFeatureTableAction(view(viewKey), action, {
     ui: pageService,
     readback: () => active && viewKey === parameterKey && loaded.has('headers') ? view(referencesKey) : undefined,

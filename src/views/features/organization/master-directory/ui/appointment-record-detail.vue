@@ -19,11 +19,13 @@ AI用途：按原人员、机构和岗位核对任职后再维护字段。
 </template>
 
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {RendererButton, RendererDialog} from '@spark-appworks/spark-component'
 import type {useScopedRecordDetail} from '@/views/features/shared/runtime/use-scoped-record-detail'
 import {appointmentRecordEditor} from './hr-record-maintenance'
 import OrganizationRecordEditor from './organization-record-editor.vue'
 
-const props = defineProps<{details: ReturnType<typeof useScopedRecordDetail>; dataViewKey: string; viewId: string}>()
+const props = defineProps<{details: ReturnType<typeof useScopedRecordDetail>; dataViewKey: DataViewKey; viewId: string}>()
 const spec = appointmentRecordEditor(props.viewId)
 </script>

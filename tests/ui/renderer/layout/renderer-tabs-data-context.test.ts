@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest'
 import {DOMWrapper, flushPromises, mount} from '@vue/test-utils'
 import {defineComponent, h, reactive} from 'vue'
 import ElementPlus, {ElDialog} from 'element-plus'
-import {SparkData, type DataMember} from '@spark-appworks/spark-data'
+import {SparkData, type DataMember, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {DATA_ROW, DATA_SOURCE, PAGE_RUNTIME, FieldText, RendererTabs, RendererTabPane, RendererDialog, RendererSection, useSparkComponent, useSparkConsume} from '@spark-appworks/spark-component'
 
@@ -20,7 +20,7 @@ async function fixture(options: {inherit?: boolean; pane?: boolean; member?: `${
   const view = ds.getView('Models', 'default')!, other = ds.getView('Models', 'other')!
   for (const item of [view, other]) {item.commitMode = 'staged'; item.setCurrentRowById(item.rows[0]!['id'] as string)}
   const request = vi.spyOn(view, 'requestData')
-  const input = reactive({key: 'T@Models@default', member: options.member, paneKey: 'T@Models@other'})
+  const input = reactive<{key: DataViewKey; member: `${DataMember}` | undefined; paneKey: DataViewKey}>({key: 'T@Models@default', member: options.member, paneKey: 'T@Models@other'})
   const Probe = defineComponent({setup() {
     const {sparkConsume} = useSparkConsume(), row = sparkConsume(DATA_ROW), source = sparkConsume(DATA_SOURCE)
     return () => h('output', `${source?.viewId ?? 'none'}:${String(row?.['id'] ?? 'none')}`)

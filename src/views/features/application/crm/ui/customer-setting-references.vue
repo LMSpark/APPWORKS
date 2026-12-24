@@ -24,12 +24,14 @@ AI用途：按客户和人员原键排查缺失引用，任职机构沿所选任
 </template>
 
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import { onBeforeUnmount, reactive, toRaw } from 'vue'
 import { buildDataViewKey, RequestState, type DataRow, type DataView, type SparkNode } from '@spark-appworks/spark-data'
 import { PAGE_RUNTIME, RendererButton, RendererDetail, RendererSection, RendererTable, useSparkComponent, type RToolbarProps } from '@spark-appworks/spark-component'
 import { assertMasterDataRelationPage } from '@/views/features/shared/runtime/master-data-relationship-page'
 
-const props = defineProps<{detailKey: string}>()
+const props = defineProps<{detailKey: DataViewKey}>()
 const {sparkConsume} = useSparkComponent({type: 'crm-customer-setting-references'})
 const runtime = sparkConsume(PAGE_RUNTIME)
 const detail = runtime?.resolveView(props.detailKey)

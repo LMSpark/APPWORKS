@@ -6,13 +6,15 @@ AI用途：为Excel映射设置引用时复用本次PageRuntime的命名视图�
 -->
 <template><slot /></template>
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed,onBeforeUnmount,onMounted,ref,shallowRef} from 'vue'
 import {buildDataViewKey,RequestState,type DataRow,type DataSet} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME,useSparkComponent} from '@spark-appworks/spark-component'
 import {LowcodeExcelImport} from '@/platform-adapters/resources/semi-structured/excel-import/resource'
 import {LowcodeDictionary} from '@/platform-adapters/resources/structured-config/dictionary/resource'
 import {ExcelDictionaryReferenceFields,type ExcelFieldReference} from '@/platform-adapters/resources/semi-structured/excel-import/field-reference'
-const props=defineProps<{dataViewKey:string;reference:ExcelFieldReference;busy:boolean}>(),emit=defineEmits<{close:[]}>()
+const props=defineProps<{dataViewKey:DataViewKey;reference:ExcelFieldReference;busy:boolean}>(),emit=defineEmits<{close:[]}>()
 const {sparkConsume}=useSparkComponent({type:'excel-import-reference-dialog'}),runtime=sparkConsume(PAGE_RUNTIME)
 /** Excel 字段映射的引用来源类别，区分数据表、物理视图与字典候选。 */
 type Kind='Table'|'View'|'Dict'
@@ -23,9 +25,9 @@ const unsubscribers:Array<()=>void>=[]
 const key=(table:string,view='default')=>buildDataViewKey(table,view,LowcodeExcelImport.referenceScenarioId)
 const appsKey=key('Base_AppSystemList'),databasesKey=key('Base_AppAndSource_Relation'),dictionaryKey=computed(()=>buildDataViewKey('_Base_DictType',mode.value==='stored'?'excelStoredReference':'excelReferences',LowcodeDictionary.editorScenarioId))
 const objectKey=computed(()=>key(kind.value==='View'?'_Base_ViewList':'_Base_TblList',mode.value==='stored'?'storedObject':'default'))
-const textKey=computed(()=>kind.value==='Dict'?dictionaryFields.value?.text.dataViewKey??'':key('Base_TblField',mode.value==='stored'?(kind.value==='View'?'storedViewText':'storedTableText'):(kind.value==='View'?'viewTextFields':'textFields')))
-const valueKey=computed(()=>kind.value==='Dict'?dictionaryFields.value?.value.dataViewKey??'':key('Base_TblField',mode.value==='stored'?(kind.value==='View'?'storedViewValue':'storedTableValue'):(kind.value==='View'?'viewValueFields':'valueFields')))
-const querying=computed(()=>{revision.value;const bindings=kind.value==='Dict'?[dictionaryKey.value,textKey.value,valueKey.value]:mode.value==='stored'?[objectKey.value,textKey.value,valueKey.value]:[appsKey,databasesKey,objectKey.value,textKey.value,valueKey.value];return loading.value||bindings.filter(Boolean).some(binding=>{const view=runtime?.resolveView(binding);return view?.requestState===RequestState.Loading||view?.requestState===RequestState.Preparing})})
+const textKey=computed(()=>kind.value==='Dict'?dictionaryFields.value?.text.dataViewKey:key('Base_TblField',mode.value==='stored'?(kind.value==='View'?'storedViewText':'storedTableText'):(kind.value==='View'?'viewTextFields':'textFields')))
+const valueKey=computed(()=>kind.value==='Dict'?dictionaryFields.value?.value.dataViewKey:key('Base_TblField',mode.value==='stored'?(kind.value==='View'?'storedViewValue':'storedTableValue'):(kind.value==='View'?'viewValueFields':'valueFields')))
+const querying=computed(()=>{revision.value;const bindings=(kind.value==='Dict'?[dictionaryKey.value,textKey.value,valueKey.value]:mode.value==='stored'?[objectKey.value,textKey.value,valueKey.value]:[appsKey,databasesKey,objectKey.value,textKey.value,valueKey.value]).filter((binding): binding is DataViewKey => binding !== undefined);return loading.value||bindings.some(binding=>{const view=runtime?.resolveView(binding);return view?.requestState===RequestState.Loading||view?.requestState===RequestState.Preparing})})
 function observe(dataSet:DataSet):void{unsubscribers.push(dataSet.onAnyViewChange({rowsChanged:()=>revision.value++,requestStateChanged:()=>revision.value++}))}
 async function loadViews():Promise<void>{const database=runtime?.resolveView(databasesKey);if(database?.getSelectedValues().length===1)await source?.getView('_Base_ViewList')?.refresh()}
 function check(own:number):void{if(!active||own!==generation)throw new Error('引用选择已关闭或切换')}
@@ -68,7 +70,7 @@ async function restoreCurrent():Promise<void>{
  }catch(cause){if(active&&own===generation){mode.value='unresolved';error.value=`当前引用未能定位，原值已保留。${cause instanceof Error?cause.message:String(cause)}`}}
  finally{if(active&&own===generation)loading.value=false}
 }
-function choose(binding:string,row:DataRow):void{if(props.busy)return;const view=runtime?.resolveView(binding);view?.setCurrentRow(row);view?.setSelectedRows([row])}
+function choose(binding:DataViewKey,row:DataRow):void{if(props.busy)return;const view=runtime?.resolveView(binding);view?.setCurrentRow(row);view?.setSelectedRows([row])}
 async function chooseDatabase(row:DataRow):Promise<void>{choose(databasesKey,row);if(kind.value==='View'){try{await loadViews()}catch(cause){error.value=cause instanceof Error?cause.message:String(cause)}}}
 function chooseObject(row:DataRow):void{choose(objectKey.value,row)}
 function chooseDictionary(row:DataRow):void{try{choose(dictionaryKey.value,row);dictionaryFields.value?.refresh();error.value=''}catch(cause){error.value=cause instanceof Error?cause.message:String(cause)}}

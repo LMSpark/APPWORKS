@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it} from 'vitest'
 import {config, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {defineComponent, h, ref} from 'vue'
 import ElementPlus from 'element-plus'
-import {SparkData} from '@spark-appworks/spark-data'
+import {SparkData, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {Spark, PAGE_RUNTIME, RendererForm, FieldJson, registerAllRenderers, useSparkComponent} from '@spark-appworks/spark-component'
 
@@ -28,7 +28,7 @@ async function fixture(options:{baseline?:string;outline?:Record<string,unknown>
   view.setCurrentRowById('a')
   const path=ref<ReadonlyArray<string|number>|null>(null)
   const host=defineComponent({setup(){useSparkComponent({type:'outline-host'}).sparkProvide(PAGE_RUNTIME,runtime!)
-    return()=>options.standalone?h(FieldJson,{dataViewKey:'S@Design@default',field:'json',mode:'outline',outlineChildrenField:'ChildTables',readonly:true,children:[{type:'r-text',props:{field:'Name',label:'名称'}}]}):h(RendererForm,{dataViewKey:'S@Design@default',autoColumns:false,showDataViewMeta:false,children:[{
+    return()=>options.standalone?h(FieldJson,{dataViewKey:'S@Design@default' as DataViewKey,field:'json',mode:'outline',outlineChildrenField:'ChildTables',readonly:true,children:[{type:'r-text',props:{field:'Name',label:'名称'}}]}):h(RendererForm,{dataViewKey:'S@Design@default' as DataViewKey,autoColumns:false,showDataViewMeta:false,children:[{
       type:'r-json',props:{field:'json',mode:'outline',outlineChildrenField:'ChildTables',...options.outline,selectedPath:path.value,
         onSelectedPathChange:(value:ReadonlyArray<string|number>|null)=>{path.value=value}},children:[
         {type:'r-text',props:{field:'Type',label:'类型'}},{type:'r-text',props:{field:'Name',label:'名称'}},

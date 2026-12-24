@@ -8,19 +8,21 @@ AI用途：按原机构和所选岗位限定任职列表，重开关联登记时
   <RendererSection :title="title" :bordered="false" :grid-columns="1" :error="error || positionDetail?.selectionError.value || appointmentDetail?.selectionError.value || ''"
     :status="loading ? `正在核对机构并读取${title}…` : status">
     <RendererButton v-if="canRead && !ready" :label="`查看${title}`" :disabled="loading" @click="read" />
-    <RendererTable v-if="ready" :data-view-key="registerKey" :children="fields" v-bind="tableOptions" :auto-columns="false"
+    <RendererTable v-if="ready && registerKey" :data-view-key="registerKey" :children="fields" v-bind="tableOptions" :auto-columns="false"
       :show-data-view-meta="false" :pagination="{pageSizes: [20, 50, 100]}" />
-    <PositionDetailDialog v-if="positionDetail?.opening.value" :data-view-key="positionDetailKey" :fields="fields"
+    <PositionDetailDialog v-if="positionDetail?.opening.value && positionDetailKey" :data-view-key="positionDetailKey" :fields="fields"
       :loading="positionDetail.detailLoading.value" :error="positionDetail.detailError.value" :ready="positionDetail.detailReady.value"
       @close="positionDetail.closeDetail(false)">
       <slot name="position-detail" :position-key="positionDetailKey" />
     </PositionDetailDialog>
-    <AppointmentRecordDetail v-if="appointmentDetail" :details="appointmentDetail"
+    <AppointmentRecordDetail v-if="appointmentDetail && appointmentDetailKey" :details="appointmentDetail"
       :data-view-key="appointmentDetailKey" :view-id="appointmentViewId" />
   </RendererSection>
 </template>
 
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed, onBeforeUnmount, ref} from 'vue'
 import {buildDataViewKey, RequestState, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import type {NativePageRuntimeSession} from '@spark-appworks/spark-app'
@@ -110,7 +112,7 @@ const registers: Record<RegisterKind, DepartmentRegister> = {
   },
 }
 
-const props = defineProps<{detailKey: string; kind: RegisterKind; runtimeSession?: NativePageRuntimeSession; positionKey?: string}>()
+const props = defineProps<{detailKey: DataViewKey; kind: RegisterKind; runtimeSession?: NativePageRuntimeSession; positionKey?: DataViewKey}>()
 const relation = registers[props.kind]
 const {title, qualifier, primaryKey, fields} = relation
 const {sparkConsume} = useSparkComponent({type: `department-${props.kind}`})
@@ -120,7 +122,7 @@ const runtime = sparkConsume(PAGE_RUNTIME), detail = runtime?.resolveView(props.
 const dataSet = detail?.getDataSet()
 const byPosition = props.kind === 'positionAppointments'
 const positionView = byPosition && props.positionKey ? runtime?.resolveView(props.positionKey) : undefined
-const registerKey = dataSet ? buildDataViewKey(relation.model, relation.view, dataSet.scenarioId) : ''
+const registerKey = dataSet ? buildDataViewKey(relation.model, relation.view, dataSet.scenarioId) : undefined
 const register = registerKey ? runtime?.resolveView(registerKey) : undefined
 const codeCheck = dataSet ? runtime?.resolveView(buildDataViewKey('Base_DepartInfo', relation.codeCheckView, dataSet.scenarioId)) : undefined
 const status = ref(''), error = ref(''), loading = ref(false), ready = ref(false)
@@ -203,7 +205,7 @@ function assertDepartment(): void {
 }
 
 const positionDetailKey = dataSet && props.kind === 'positions'
-  ? buildDataViewKey(relation.model, 'byDepartmentAndId', dataSet.scenarioId) : ''
+  ? buildDataViewKey(relation.model, 'byDepartmentAndId', dataSet.scenarioId) : undefined
 const positionDetail = props.runtimeSession && positionDetailKey ? useScopedRecordDetail({
   host: {ready, session: props.runtimeSession, viewKey: computed(() => registerKey)},
   detailKey: positionDetailKey, keyParameter: 'jobRecordId', primaryKey, recordName: '适用岗位',
@@ -227,7 +229,7 @@ const positionDetail = props.runtimeSession && positionDetailKey ? useScopedReco
 }) : undefined
 const appointmentViewId = byPosition ? 'byAppointmentId' : 'byDepartmentAppointmentId'
 const appointmentDetailKey = dataSet && (byPosition || props.kind === 'appointments')
-  ? buildDataViewKey(relation.model, appointmentViewId, dataSet.scenarioId) : ''
+  ? buildDataViewKey(relation.model, appointmentViewId, dataSet.scenarioId) : undefined
 const appointmentDetail = props.runtimeSession && appointmentDetailKey ? useScopedRecordDetail({
   host: {ready, session: props.runtimeSession, viewKey: computed(() => registerKey)},
   detailKey: appointmentDetailKey, keyParameter: 'appointmentRecordId', primaryKey, recordName: '任职',

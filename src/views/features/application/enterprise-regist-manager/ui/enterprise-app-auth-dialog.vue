@@ -40,7 +40,7 @@ AI用途：区分应用使用关系与模块授权，撤销后按企业、原关
 
 <script setup lang="ts">
 import {computed, onBeforeUnmount, onMounted, ref, shallowRef, toRaw} from 'vue'
-import {buildDataViewKey, type DataRow, type DataSetSaveChangesViewResult, type DataView, type SparkNode} from '@spark-appworks/spark-data'
+import {buildDataViewKey, type DataRow, type DataSetSaveChangesViewResult, type DataView, type DataViewKey, type SparkNode} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {isAppAuthRelationId, isAppAuthTextKey} from '@/platform-adapters/resources/system/application-authorization/authorization-identity'
@@ -59,7 +59,7 @@ const navigationKey = buildDataViewKey('Base_NavigationInfo', 'default', props.s
 const moduleKey = buildDataViewKey('enterprise_module_auth', 'default', props.scenarioId)
 const ROOT_PARENT = '000000'
 
-function resolve(key: string): DataView {
+function resolve(key: DataViewKey): DataView {
   const view = sparkConsume(PAGE_RUNTIME)?.resolveView(key)
   if (!view) throw new Error(`应用授权缺少数据视图 ${key}`)
   return view

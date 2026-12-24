@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 /**
  * @module app:views/features/application/smart-bid/domain/content-tree-editor-layout
  * 职责：以标准表单和JSON字段配置表达人工内容树及选中正文。
@@ -17,7 +18,7 @@ export type ContentTreeEditorLayoutInput = Readonly<{
   /** 持有当前查询与编辑状态的视图实例。 */
   view: DataView
   /** 在本次页面调用内定位已声明视图的绑定地址。 */
-  dataViewKey: string
+  dataViewKey: DataViewKey
   /** 定位本次编辑所用草稿，独立于已发布修订。 */
   draftId: string | number
   /** 定位本次投标业务项目，独立于承载页面的应用标识。 */

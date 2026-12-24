@@ -2,7 +2,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {defineComponent} from 'vue'
 import {createMemoryHistory, createRouter} from 'vue-router'
 import {createDynamicRouter} from '@spark-appworks/spark-app'
-import {buildRuntimeDataSetPlanText, DataSet, parseRuntimeDataSetPlanFile} from '@spark-appworks/spark-data'
+import {buildRuntimeDataSetPlanText, DataSet, parseRuntimeDataSetPlanFile, type DataViewKey} from '@spark-appworks/spark-data'
 import * as runtimeSpace from '@/platform-adapters/data-space/runtime'
 import * as repositoryScenarios from '@/platform-adapters/resources/repository/scenarios/resource'
 import blueprintFileConfig from '../../../../config/pages/application/project-blueprint/pagedata.json'
@@ -1271,7 +1271,7 @@ it.each(['B', 'A again', 'read-only A'])('checks tenant assignment boundaries fo
     const dispatch = async (current: typeof old, source = current) => {
       const row = {}, control = {cancel:false}
       syncReactiveRow(row,{id:'K'}, {sourceRow:source.rows[0]!})
-      await executeActionDescriptor({action:'patch',target:'scope',dataViewKey:'TICKETS@Tickets@default',
+      await executeActionDescriptor({action:'patch',target:'scope',dataViewKey:'TICKETS@Tickets@default' as DataViewKey,
         field:'assignee',value:'Assigned',silent:true}, {
         getDataSet:id=>id===scenarioId ? current.dataSet ?? null : null,getRouter:()=>null,getPageService:()=>null,
         resolveView:key=>key==='TICKETS@Tickets@default'?current:null,

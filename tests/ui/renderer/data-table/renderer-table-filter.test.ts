@@ -4,7 +4,7 @@ import {defineComponent, h, shallowRef} from 'vue'
 import ElementPlus from 'element-plus'
 import {FieldText, RendererTable, RendererFilter, type RFilterProps, Spark, JsonTreeEditor, PAGE_RUNTIME, useSparkComponent} from '@spark-appworks/spark-component'
 import RendererFieldScope from '../../../../packages/spark-component/src/components/containers/support/scope/RendererFieldScope.vue'
-import {DataSet} from '@spark-appworks/spark-data'
+import {DataSet, type DataViewKey} from '@spark-appworks/spark-data'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import {ApiBackend} from '../../../runtime/page/api-provider/api-provider.fixture'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
@@ -42,7 +42,7 @@ async function fixture(filter?: RFilterProps,remote=false) {
   const filterConfig = shallowRef(filter)
   const Host = defineComponent({setup() {
     useSparkComponent({type: 'filter-test-host'}).sparkProvide(PAGE_RUNTIME, runtime)
-    return () => h(RendererTable, {dataViewKey: 'SPACE@Orders@default', autoColumns: true, showPagination: false, showDataViewMeta: false,
+    return () => h(RendererTable, {dataViewKey: 'SPACE@Orders@default' as DataViewKey, autoColumns: true, showPagination: false, showDataViewMeta: false,
       ...(filterConfig.value !== undefined ? {filter: filterConfig.value} : {})})
   }})
   const wrapper = mount(Host, {attachTo: document.body, global: {plugins: [ElementPlus, Spark.createPlugin({registry})], stubs: {JsonTreeEditor: true}}})
@@ -152,11 +152,12 @@ describe('container unified DataView filter', () => {
   })
 
   it('rejects an empty filter binding instead of querying the table view', async () => {
+    // @ts-expect-error 空绑定不是 DataViewKey，编译期拒绝；运行时仍核 JSON 配置拒绝
     await expect(fixture({dataViewKey: ''})).rejects.toThrow('视图绑定必须')
   })
 
   it('uses the explicit filter view and switches without overwriting the previous view filter', async () => {
-    const {wrapper, filterConfig, view, other} = await fixture({dataViewKey: 'SPACE@Orders@other', class: 'custom-filter'})
+    const {wrapper, filterConfig, view, other} = await fixture({dataViewKey: 'SPACE@Orders@other' as DataViewKey, class: 'custom-filter'})
     await applyName(wrapper, 'kept')
     expect(other.rows.map(row => row['id'])).toEqual([2])
     expect(view.rows.map(row => row['id'])).toEqual([1, 2])

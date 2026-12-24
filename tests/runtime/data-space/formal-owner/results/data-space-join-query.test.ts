@@ -1,5 +1,5 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
-import {DataSet, DataViewQuery} from '@spark-appworks/spark-data'
+import {DataSet, DataViewQuery, type DataViewKey} from '@spark-appworks/spark-data'
 import {HttpClientBase, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
 import {DataSpaceDesignApi} from '../../../../../src/platform-adapters/api/platform/data-space/design/data-space-design-api'
 import {DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
@@ -279,7 +279,7 @@ it('binds a named child view to the current parent result without a second HTTP 
   view.queryConfig = {outputType: 'Navigation', pagination: 'none', children: [{modelName: 'Details', fields: ['detailId', 'detailName']}]}
   http.nestedRowExtras = [{Details: [{detailId: 'FIRST', detailName: 'One'}]}, {Details: [{detailId: 'SECOND', detailName: 'Two'}]}]
   const child = ds.getView('DetailConfig')!
-  child.queryConfig = DataViewQuery.parse({pagination: 'none', parentResult: {dataViewKey: 'SPACE@Orders@default', childModelName: 'Details'}})
+  child.queryConfig = DataViewQuery.parse({pagination: 'none', parentResult: {dataViewKey: 'SPACE@Orders@default' as DataViewKey, childModelName: 'Details'}})
   await child.requestData()
   expect(child.readSnapshot().rows[0]?.['detailId']).toBe('FIRST')
   expect(child.resultKind).toBe('navigation')
@@ -298,7 +298,7 @@ function parentResultViews(autoQuery = true) {
   view.queryConfig = {outputType: 'Navigation', pagination: 'none', children: [{modelName: 'Details', fields: ['detailId', 'detailName']}]}
   http.nestedRowExtras = [{Details: [{detailId: 'FIRST', detailName: 'One'}]}, {Details: [{detailId: 'SECOND', detailName: 'Two'}]}]
   const child = ds.getView('DetailConfig')!
-  child.queryConfig = {pagination: 'none', autoQuery, parentResult: {dataViewKey: 'SPACE@Orders@default', childModelName: 'Details'}}
+  child.queryConfig = {pagination: 'none', autoQuery, parentResult: {dataViewKey: 'SPACE@Orders@default' as DataViewKey, childModelName: 'Details'}}
   return {...fixture, child}
 }
 describe('named parent-result lifecycle', () => {
@@ -438,11 +438,11 @@ describe('named parent-result lifecycle', () => {
   it('rejects cross-space, wrong model and cyclic parent bindings before HTTP', () => {
     const {child, view, http} = parentResultViews()
     for (const parentResult of [
-      {dataViewKey: 'OTHER@Orders@default', childModelName: 'Details'},
-      {dataViewKey: 'SPACE@Orders@default', childModelName: 'Orders'},
+      {dataViewKey: 'OTHER@Orders@default' as DataViewKey, childModelName: 'Details'},
+      {dataViewKey: 'SPACE@Orders@default' as DataViewKey, childModelName: 'Orders'},
     ]) expect(() => {child.queryConfig = {pagination: 'none', parentResult}}).toThrow(/PARENT/)
-    child.queryConfig = {pagination: 'none', parentResult: {dataViewKey: 'SPACE@Orders@default', childModelName: 'Details'}}
-    expect(() => {view.queryConfig = {pagination: 'none', parentResult: {dataViewKey: 'SPACE@Details@default', childModelName: 'Orders'}}}).toThrow('CYCLE')
+    child.queryConfig = {pagination: 'none', parentResult: {dataViewKey: 'SPACE@Orders@default' as DataViewKey, childModelName: 'Details'}}
+    expect(() => {view.queryConfig = {pagination: 'none', parentResult: {dataViewKey: 'SPACE@Details@default' as DataViewKey, childModelName: 'Orders'}}}).toThrow('CYCLE')
     expect(http.calls).toHaveLength(0)
   })
   it.each(['h', 'm'] as const)('consumes child %s independently of the parent and rejects all mutations', async permission => {
@@ -494,7 +494,7 @@ it('keeps a valid parent binding and its subscriptions after an invalid configur
   const {view, child, http} = parentResultViews()
   await child.requestData()
   const before = child.toJson().queryConfig
-  expect(() => {child.queryConfig = {pagination: 'none', parentResult: {dataViewKey: 'WRONG@Orders@default', childModelName: 'Details'}}}).toThrow('PARENT_SCOPE')
+  expect(() => {child.queryConfig = {pagination: 'none', parentResult: {dataViewKey: 'WRONG@Orders@default' as DataViewKey, childModelName: 'Details'}}}).toThrow('PARENT_SCOPE')
   expect(child.toJson().queryConfig).toEqual(before)
   view.setCurrentRow(view.rows[1]!)
   expect(child.rows).toEqual([])
@@ -606,7 +606,7 @@ it('restores named parentResult views before their DataTable and DataSet are att
   for (const table of Object.values(json.tables)) {
     const saved = table.views.default!
     table.views = {default: {}, smoke: {...saved, viewId: 'smoke', ...(saved.queryConfig?.parentResult ? {
-      queryConfig: {...saved.queryConfig, parentResult: {...saved.queryConfig.parentResult, dataViewKey: 'SPACE@Orders@smoke'}},
+      queryConfig: {...saved.queryConfig, parentResult: {...saved.queryConfig.parentResult, dataViewKey: 'SPACE@Orders@smoke' as DataViewKey}},
     } : {})}}
   }
   json.tables = Object.fromEntries(Object.entries(json.tables).reverse())
@@ -625,15 +625,15 @@ it.each(['scope', 'missing', 'identity', 'cycle'] as const)('still rejects inval
   for (const table of Object.values(json.tables)) {
     const saved = table.views.default!
     table.views = {default: {}, smoke: {...saved, viewId: 'smoke', ...(saved.queryConfig?.parentResult ? {
-      queryConfig: {...saved.queryConfig, parentResult: {...saved.queryConfig.parentResult, dataViewKey: 'SPACE@Orders@smoke'}},
+      queryConfig: {...saved.queryConfig, parentResult: {...saved.queryConfig.parentResult, dataViewKey: 'SPACE@Orders@smoke' as DataViewKey}},
     } : {})}}
   }
   const child = json.tables['DetailConfig']!.views['smoke']!, parent = json.tables['RootConfig']!.views['smoke']!
   const source = child.queryConfig!.parentResult!
-  if (kind === 'scope') child.queryConfig = {...child.queryConfig, parentResult: {...source, dataViewKey: 'OTHER@Orders@smoke'}}
-  if (kind === 'missing') child.queryConfig = {...child.queryConfig, parentResult: {...source, dataViewKey: 'SPACE@Orders@missing'}}
+  if (kind === 'scope') child.queryConfig = {...child.queryConfig, parentResult: {...source, dataViewKey: 'OTHER@Orders@smoke' as DataViewKey}}
+  if (kind === 'missing') child.queryConfig = {...child.queryConfig, parentResult: {...source, dataViewKey: 'SPACE@Orders@missing' as DataViewKey}}
   if (kind === 'identity') child.queryConfig = {...child.queryConfig, parentResult: {...source, childModelName: 'Other'}}
-  if (kind === 'cycle') parent.queryConfig = {pagination: 'none', autoQuery: false, parentResult: {dataViewKey: 'SPACE@Details@smoke', childModelName: 'Orders'}}
+  if (kind === 'cycle') parent.queryConfig = {pagination: 'none', autoQuery: false, parentResult: {dataViewKey: 'SPACE@Details@smoke' as DataViewKey, childModelName: 'Orders'}}
   expect(() => DataSet.fromJson(json)).toThrow(kind === 'scope' ? 'PARENT_SCOPE' : kind === 'identity' ? 'PARENT_MODEL' : kind === 'cycle' ? 'PARENT_CYCLE' : 'PARENT_SOURCE')
 })
 
@@ -674,7 +674,7 @@ it.each(['Table', 'Join'] as const)('does not borrow a sibling nested plan when 
   sibling.queryConfig = view.queryConfig
   view.queryConfig = {outputType, pagination: 'none'}
   expect(() => runtime.validateQueryDefinitions(ds)).toThrow('SPARK_PARENT_PLAN')
-  child.queryConfig = {...child.queryConfig, parentResult: {dataViewKey: 'SPACE@Orders@sibling', childModelName: 'Details'}}
+  child.queryConfig = {...child.queryConfig, parentResult: {dataViewKey: 'SPACE@Orders@sibling' as DataViewKey, childModelName: 'Details'}}
   expect(() => runtime.validateQueryDefinitions(ds)).not.toThrow()
   expect(http.calls).toHaveLength(0)
 })
@@ -694,11 +694,11 @@ it.each(['Navigation', 'HierarchyData'] as const)('inherits an effective grandch
     children: [{modelName: 'Products', fields: ['productId'], filter: {field: 'productId', operator: 'eq',
       value: {Type: 'GetInputParam', ParamName: 'missingDesignInput'}}}]}]}
   view.queryContext = {}
-  leaf.queryConfig = {pagination: 'none', parentResult: {dataViewKey: 'SPACE@Details@default', childModelName: 'Products'}}
+  leaf.queryConfig = {pagination: 'none', parentResult: {dataViewKey: 'SPACE@Details@default' as DataViewKey, childModelName: 'Products'}}
   const before = JSON.stringify(ds.toJson())
   expect(() => runtime.validateQueryDefinitions(ds)).not.toThrow()
   expect(JSON.stringify(ds.toJson())).toBe(before)
-  leaf.queryConfig = {pagination: 'none', parentResult: {dataViewKey: 'SPACE@Orders@default', childModelName: 'Products'}}
+  leaf.queryConfig = {pagination: 'none', parentResult: {dataViewKey: 'SPACE@Orders@default' as DataViewKey, childModelName: 'Products'}}
   expect(() => runtime.validateQueryDefinitions(ds)).toThrow('SPARK_PARENT_PLAN')
   expect(child.requestState).toBe(0)
   expect(http.calls).toHaveLength(0)

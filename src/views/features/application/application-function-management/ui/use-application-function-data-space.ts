@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 /**
  * @module app:views/features/application/application-function-management/ui/use-application-function-data-space
  * 职责：项目蓝图页“数据空间”页签：主数据空间绑定/改绑的单独保存与回读核验、数据空间影响范围查询、内容设计入口门禁。
@@ -21,7 +22,7 @@ export const BLUEPRINT_IMPACT_COLUMNS: readonly SparkNode[] = Object.freeze([
 ])
 
 type ImpactTarget = Readonly<{contextKey: string; nodeId: string; dataSpaceId: string; request: number}>
-type ImpactResource = Readonly<{dataSet: DataSet; tableName: string; view: DataView; viewKey: string}>
+type ImpactResource = Readonly<{dataSet: DataSet; tableName: string; view: DataView; viewKey: DataViewKey}>
 
 /** 页面向数据空间流程提供的上下文、正式绑定状态与保存入口。 */
 export type ApplicationFunctionDataSpaceInput = Readonly<{
@@ -52,7 +53,7 @@ export function useApplicationFunctionDataSpace(input: ApplicationFunctionDataSp
   const impactLoading = ref(false)
   const impactError = ref('')
   const impactTitle = ref('')
-  const impactViewKey = ref('')
+  const impactViewKey = ref<DataViewKey | undefined>()
   const designOpen = ref(false)
   let impactRequest = 0
   let impactTarget: ImpactTarget | undefined
@@ -70,7 +71,7 @@ export function useApplicationFunctionDataSpace(input: ApplicationFunctionDataSp
   function releaseImpact(): void {
     const current = impact
     impact = undefined
-    impactViewKey.value = ''
+    impactViewKey.value = undefined
     if (current && !current.dataSet.destroyed && current.dataSet.getView(current.tableName, 'default') === current.view) {
       current.dataSet.removeTable(current.tableName)
     }

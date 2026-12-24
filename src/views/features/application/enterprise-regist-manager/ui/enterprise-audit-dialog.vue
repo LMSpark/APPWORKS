@@ -59,11 +59,11 @@ AI用途：区分初始化命令受理、原企业审核结果和实际开通，
 import {computed, onBeforeUnmount, ref, toRaw} from 'vue'
 import {hasObservedAdmission} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource'
 import {readEnterpriseAuditState, uniqueEnterpriseRow} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-audit-readback'
-import {submitDataSetCommand, type DataSetSaveJournal} from '@spark-appworks/spark-data'
+import {submitDataSetCommand, type DataSetSaveJournal, type DataViewKey} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
 import type {DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
 const {PAGE_RUNTIME, RendererDialog, RendererSection, RendererForm, RendererButton, FieldText, FieldImage, useSparkComponent, useDataViewRecordEditing, consumeRequiredPageService} = Components
-const props = defineProps<{assertEntry: () => void; listKey: string; commandKey: string; rejectionReadbackKey: string; recordId: string; title: string}>()
+const props = defineProps<{assertEntry: () => void; listKey: DataViewKey; commandKey: DataViewKey; rejectionReadbackKey: DataViewKey; recordId: string; title: string}>()
 const emit = defineEmits<{close: [result: DataViewRecordEditingFinish]}>()
 const {sparkConsume} = useSparkComponent({type: 'enterprise-audit-dialog'})
 const pageService = consumeRequiredPageService(sparkConsume, 'enterprise-audit-dialog')

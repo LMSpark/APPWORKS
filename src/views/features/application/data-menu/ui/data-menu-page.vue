@@ -37,6 +37,8 @@ AI用途：迁移导航宿主时核对宿主记录写入字段、空间→资源
 </template>
 
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed, defineAsyncComponent, onBeforeUnmount, ref, watch} from 'vue'
 import {onBeforeRouteLeave, onBeforeRouteUpdate, useRoute} from 'vue-router'
 import {buildDataViewKey, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
@@ -66,7 +68,7 @@ const designPage = ref<{hasPending: boolean} | null>(null)
 /** 设计页有未保存修改或在途操作时禁止关闭，避免卸载时静默丢弃草稿。 */
 const designPending = computed(() => designPage.value?.hasPending === true)
 let epoch = 0
-const view = (dataViewKey: string): DataView => {
+const view = (dataViewKey: DataViewKey): DataView => {
   const found = session.runtime?.resolveView(dataViewKey)
   if (!found) throw new Error(`导航宿主缺少正式视图 ${dataViewKey}`)
   return found

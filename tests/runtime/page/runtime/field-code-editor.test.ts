@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it} from 'vitest'
 import {flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {defineComponent, h} from 'vue'
 import ElementPlus from 'element-plus'
-import {SparkData} from '@spark-appworks/spark-data'
+import {SparkData, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {FieldCodeEditor, PAGE_RUNTIME, RendererForm, Spark, useSparkComponent} from '@spark-appworks/spark-component'
 
@@ -35,8 +35,8 @@ async function editor(options: {readonly?: boolean} = {}) {
   const Host = defineComponent({setup() {
     const {sparkProvide} = useSparkComponent({type: 'code-editor-binding-test'})
     sparkProvide(PAGE_RUNTIME, runtime)
-    return () => h(RendererForm, {dataViewKey: 'CODE@Files@default', autoColumns: false, showDataViewMeta: false}, () => h(FieldCodeEditor, {
-        dataViewKey: 'CODE@Files@default', dataMember: 'currentRow', dataField: 'text',
+    return () => h(RendererForm, {dataViewKey: 'CODE@Files@default' as DataViewKey, autoColumns: false, showDataViewMeta: false}, () => h(FieldCodeEditor, {
+        dataViewKey: 'CODE@Files@default' as DataViewKey, dataMember: 'currentRow', dataField: 'text',
         language: 'javascript', ...(options.readonly === undefined ? {} : {readonly: options.readonly}),
       }))
   }})

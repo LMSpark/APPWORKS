@@ -31,6 +31,8 @@ AI用途：区分企业注册的管理员待核状态与可重新发起的明确
   </RendererDrawer>
 </template>
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed, ref} from 'vue'
 import * as Components from '@spark-appworks/spark-component'
 import type {DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
@@ -38,7 +40,7 @@ import VerificationCodeButton from './verification-code-button.vue'
 const {PAGE_RUNTIME, FieldSelect, FieldText, RendererButton, RendererDrawer, RendererForm, useDataViewRecordEditing, useSparkComponent} = Components
 
 /** dataViewKey/recordId 为注册租户命令行；codeDataViewKey 为发送验证码命令视图；rejection 为上一命令行的明确失败。 */
-const props = defineProps<{minimized: boolean; dataViewKey: string; recordId: string | number; codeDataViewKey: string; rejection?: string}>()
+const props = defineProps<{minimized: boolean; dataViewKey: DataViewKey; recordId: string | number; codeDataViewKey: DataViewKey; rejection?: string}>()
 const emit = defineEmits<{minimize: []; finish: [result: DataViewRecordEditingFinish]; rejected: [reason: string]}>()
 const channelOptions = [{label: '手机号', value: 'MOBILE'}, {label: '邮箱', value: 'EMAIL'}]
 const shownRejection = ref(props.rejection ?? '')

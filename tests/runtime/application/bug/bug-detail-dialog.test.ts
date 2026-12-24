@@ -6,7 +6,7 @@ import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
 import ElementPlus from 'element-plus'
 import VXETable from 'vxe-table'
 import {PageRuntime, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
-import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
+import {DataSpaceRuntimeApi, type DataViewKey} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, RendererButton, Spark, SparkPageRenderer, registerAllRenderers, useSparkComponent} from '@spark-appworks/spark-component'
 import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
 import BugDetailDialog from '@/views/features/system/bug-manage/ui/bug-detail-dialog.vue'
@@ -37,7 +37,7 @@ async function open(hidden = false) {
   const generation = ref(0)
   const wrapper = mount(defineComponent({setup() {
     useSparkComponent({type: 'bug-host'}).sparkProvide(PAGE_RUNTIME, runtime)
-    return () => h(BugDetailDialog, {key: generation.value, dataViewKey: 'BUG@Bugs@default', recordId: 'B',
+    return () => h(BugDetailDialog, {key: generation.value, dataViewKey: 'BUG@Bugs@default' as DataViewKey, recordId: 'B',
       userKey: 'BUG@Users@default', systemKey: 'BUG@Users@default', typeKey: 'BUG@Users@default', stateKey: 'BUG@Users@default'})
   }}), {global: {stubs: {RendererDialog: {template: '<div><slot/><slot name="footer"/></div>'}}}})
   dispose.push(() => runtime.dispose(), () => wrapper.unmount())

@@ -57,7 +57,7 @@ import { resolveButtonStyle } from '../../../../../page/actions/index'
 import { matchesButtonRoute } from './button-route-visibility'
 import type { RButtonProps } from './RendererButton.props'
 import { usePermission } from '../../../../../permission'
-import { type SparkNode, type DataView, type DataRow, getSparkNodeChildren, nodeId } from '@spark-appworks/spark-data'
+import { type SparkNode, type DataView, type DataRow, type DataViewKey, getSparkNodeChildren, nodeId } from '@spark-appworks/spark-data'
 import { isRecord } from '@spark-appworks/spark-utils'
 import { useActionButtonRuntime } from './useActionButtonRuntime'
 import {useContainerDataSource} from '../../../data-views/view-data-source'
@@ -102,17 +102,25 @@ function resolveActionView(): DataView | null {
 // DATA_ROW 镜像换回所属视图原行；无主键视图的行与字段授权只认原行身份。
 function resolveScopedDataRow(dataSource: DataView | null): DataRow | null {
   const dataRow = dataSource === sparkConsume(DATA_SOURCE) ? sparkConsume(DATA_ROW) : null
-  return dataRow === null ? null : resolveDataViewRow(dataSource, dataRow) ?? dataRow
+  const resolved = dataRow === null ? null : resolveDataViewRow(dataSource, dataRow) ?? dataRow
+  // 行内按钮以本次触发行作为目标。工具栏布局镜像里的自动当前行只供展示。
+  if (resolved && dataSource && !rowItemContext?.row()
+    && resolved === dataSource.currentRow && !dataSource.currentRowExplicit) return null
+  return resolved
 }
 
-// 优先 DATA_ROW；退化到 DATA_SOURCE.currentRow（覆盖行内按钮与工具栏按钮）
+// 优先 DATA_ROW；工具栏按钮只认显式当前行，自动首选不能当作动作目标。
 function resolveScopedRow(): DataRow | undefined {
-  return (resolveScopedDataRow(resolveActionView()) ?? dataState.currentRow.value) ?? undefined
+  const view = resolveActionView()
+  const scoped = resolveScopedDataRow(view)
+  if (scoped) return scoped
+  return view?.currentRowExplicit ? view.currentRow ?? undefined : undefined
 }
 
 function resolvePermissionScopeRows(): DataRow[] {
   const dataSource = resolveActionView()
-  const dataRow = resolveScopedDataRow(dataSource)
+  const injected = dataSource === sparkConsume(DATA_SOURCE) ? sparkConsume(DATA_ROW) : null
+  const dataRow = injected === null ? null : resolveDataViewRow(dataSource, injected) ?? injected
   if (dataRow !== null) {
     return [dataRow]
   }
@@ -136,7 +144,7 @@ const { activation, hasBuiltinAction, actionDescriptor, hostActionDisabled, exec
     return {
       isCurrent: () => !pageRuntime?.destroyed && sparkConsume(PAGE_RUNTIME) === pageRuntime && item === itemBinding.value && (!item || !!rowItemContext?.row()),
       getDataSet: (scenarioId: string) => pageRuntime?.getDataSet(scenarioId) ?? null,
-      resolveView: (binding: string) => pageRuntime?.resolveView(binding) ?? null,
+      resolveView: (binding: DataViewKey) => pageRuntime?.resolveView(binding) ?? null,
       getDataSource: resolveActionView,
       getPageService: () => sparkConsume(PAGE_SERVICE),
       getRouter: () => null,

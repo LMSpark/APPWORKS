@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 /**
  * @module app:views/features/application/smart-bid/authoring/model/content-baseline-reader
  * 职责：从原基线视图核项目、阶段及固定事实成员，再读取原事实版本。
@@ -21,7 +22,7 @@ import {checkFixedFactUse} from '@/views/features/application/smart-bid/domain/c
 /** 原基线挂接诊断；不是要求原记录或当前用途证明。 */
 export type ContentBaselineRequirementPinsBinding=Readonly<{
  /** 定位本次基线记录的视图地址。 */
- baselineDataViewKey:string;
+ baselineDataViewKey:DataViewKey;
    /** 按对象列出本次核对发现的问题。 */
    issues:readonly BaselineRequirementPinIssue[];
    /** 要求核对所选记录仍属于目标修订。 */
@@ -55,11 +56,11 @@ export type ContentBaselineFactSelection=Readonly<{
 /** 仅原基线成员和原事实版本读取成立；准用继续由责任域核验。 */
 export type ContentBaselineFactBinding=Readonly<{
  /** 定位本次基线记录的视图地址。 */
- baselineDataViewKey:string;
+ baselineDataViewKey:DataViewKey;
    /** 在本次调用中定位事实记录的视图地址。 */
-   factDataViewKey:string;
+   factDataViewKey:DataViewKey;
    /** 定位原始业务来源的视图地址。 */
-   sourceDataViewKey?:string;
+   sourceDataViewKey?:DataViewKey;
    /** 标记是否已确认目标属于指定基线。 */
    baselineMembershipVerified:true;
    /** 要求核对所选记录仍属于目标修订。 */
@@ -144,7 +145,7 @@ export async function readContentBaselineFactIndex(host:ContentRevisionReadHost,
 /** 证明原基线固定了这条完整来源引用，原核定记录内容和准用另核。 */
 export async function readContentBaselineTenderRecord(
  host:ContentRevisionReadHost,input:Readonly<{baselineId:string;stageRef:unknown;viewName?:string}>,selection:unknown,
-):Promise<Readonly<{baselineDataViewKey:string;assertCurrent:()=>void}>>{
+):Promise<Readonly<{baselineDataViewKey:DataViewKey;assertCurrent:()=>void}>>{
  const baseline=await readOriginalBaseline(host,input,'tenderRecords')
  assertBaselineTenderRecordMember(baseline.row['tenderRecords'],selection)
  baseline.assertCurrent()
@@ -152,7 +153,7 @@ export async function readContentBaselineTenderRecord(
 }
 /** 事实与要求共用同一份基线的来源成员与原记录证明。 */
 async function readBaselineMemberSource(host:ContentRevisionReadHost,baseline:Awaited<ReturnType<typeof readOriginalBaseline>>,
- member:Readonly<{dataViewKey:string;assertCurrent:()=>void}>,
+ member:Readonly<{dataViewKey:DataViewKey;assertCurrent:()=>void}>,
 ){
  member.assertCurrent()
  const sourceRecord=host.runtime.resolveView(member.dataViewKey)?.rows[0]?.['sourceRecord']
@@ -212,13 +213,13 @@ export async function readContentBaselineRequirement(
  input:ContentRequirementSelection&Readonly<{baselineId:string;stageRef:unknown}>,
 ):Promise<Readonly<{
  /** 定位本次基线记录的视图地址。 */
- baselineDataViewKey:string;
+ baselineDataViewKey:DataViewKey;
    /** 定位投标要求的视图地址。 */
-   requirementDataViewKey:string;
+   requirementDataViewKey:DataViewKey;
    /** 用于核对要求原文是否变化的内容摘要。 */
    requirementContentHash:string;
    /** 定位原始业务来源的视图地址。 */
-   sourceDataViewKey?:string;
+   sourceDataViewKey?:DataViewKey;
    /** 标记是否已确认目标属于指定基线。 */
    baselineMembershipVerified:true
  requiresRevisionMatchCheck:true;

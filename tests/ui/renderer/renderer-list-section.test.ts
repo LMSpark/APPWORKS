@@ -5,7 +5,7 @@ import ElementPlus from 'element-plus'
 import { RendererToolbar, RendererList, RendererVirtualCard, RendererTable, RendererSection, RendererButton, FieldText, PAGE_RUNTIME, Spark, useSparkComponent } from '@spark-appworks/spark-component'
 import { defineCapability } from '@spark-appworks/spark-utils'
 import { SparkData, getSparkNodeChildren, nodeInputProps, isSparkNode } from '@spark-appworks/spark-data'
-import type { DataRow, DataView, SparkNode } from '@spark-appworks/spark-data'
+import type {DataRow, DataView, SparkNode, DataViewKey} from '@spark-appworks/spark-data'
 import { PageRuntime } from '@spark-appworks/spark-project-model'
 import { DataSpaceQueryTable } from '@spark-appworks/spark-data'
 import { DataSpaceQueryContext } from '@spark-appworks/spark-data'
@@ -73,7 +73,7 @@ describe('RendererList and RendererSection container integration', () => {
     const click = vi.fn()
     const wrapper = mountWithPageDataSet(RendererVirtualCard, {
       dataSet: ds,
-      props: {dataViewKey: 'Cards@default', overscanPages: 1, onItemClick: click},
+      props: {dataViewKey: 'Cards@default' as DataViewKey, overscanPages: 1, onItemClick: click},
       slots: {default: ({row, rowIndex, dataSource}: Record<string, unknown>) => h('span', {
         'data-card-key': requireRecord(row, 'virtual card row')['id'],
         'data-index': rowIndex,
@@ -100,7 +100,7 @@ describe('RendererList and RendererSection container integration', () => {
     const Host = defineComponent({setup() {
       const {sparkProvide} = useSparkComponent({type: 'list-item-gap-test-root'})
       sparkProvide(PAGE_RUNTIME, runtime)
-      const listProps = {dataViewKey: 'Users@default', gridColumns: 24, gridGap: 20, itemGridGap: 0,
+      const listProps = {dataViewKey: 'Users@default' as DataViewKey, gridColumns: 24, gridGap: 20, itemGridGap: 0,
         columns: 4, itemColSpan: 6, useCard: true, showPagination: false, children: [{type: 'list-card-content'}]}
       return () => h(RendererList, listProps as never)
     }})
@@ -270,7 +270,7 @@ describe('RendererList and RendererSection container integration', () => {
     const wrapper = mountWithPageDataSet(RendererList, {
       dataSet: ds,
       props: {
-        dataViewKey: 'Users@default',
+        dataViewKey: 'Users@default' as DataViewKey,
         gridGap: 12,
         itemColSpan: 12,
         toolbar: { position: 'bottom', children: [{ type: 'list-toolbar-action' }] },
@@ -329,7 +329,7 @@ describe('RendererList and RendererSection container integration', () => {
     const wrapper = mountWithPageDataSet(RendererList, {
       dataSet: ds,
       props: {
-        dataViewKey: 'Users@default',
+        dataViewKey: 'Users@default' as DataViewKey,
         actions: {
           type: 'r-toolbar',
           position: 'left',
@@ -378,7 +378,7 @@ describe('RendererList and RendererSection container integration', () => {
     const wrapper = mountWithPageDataSet(RendererList, {
       dataSet: ds,
       props: {
-        dataViewKey: 'Users@default',
+        dataViewKey: 'Users@default' as DataViewKey,
       },
       global: {
         stubs: {
@@ -456,7 +456,7 @@ describe('RendererList and RendererSection container integration', () => {
     const wrapper = mountWithPageDataSet(RendererList, {
       dataSet: ds,
       props: {
-        dataViewKey: 'Users@default',
+        dataViewKey: 'Users@default' as DataViewKey,
         onItemClick: async (_row: unknown, _index: number, _event: Event, control: { cancel: boolean }) => {
           observed.push(`item:${String(view.currentRow?.['id'] ?? 'null')}:${String(control.cancel)}`)
           control.cancel = true
@@ -487,7 +487,7 @@ describe('RendererList and RendererSection container integration', () => {
     const ds = SparkData.createDataSet({dataSetName: 'ListCurrentDS', tables: {Users: {tableName: 'Users',
       columns: [{name: 'id', type: 'number' as const, isPrimaryKey: true}], views: {default: {autoCurrentFirst: false, rows: [{id: 1}, {id: 2}]}}}}})
     const view = ds.getView('Users', 'default')!
-    const wrapper = mountWithPageDataSet(RendererList, {dataSet: ds, props: {dataViewKey: 'Users@default', highlightCurrent: true},
+    const wrapper = mountWithPageDataSet(RendererList, {dataSet: ds, props: {dataViewKey: 'Users@default' as DataViewKey, highlightCurrent: true},
       slots: {default: () => h('div', 'item')}, global: {stubs: {SparkComponentRenderer: SparkActionStub, 'el-card': ElCardStub}}})
     const current = () => wrapper.findAll('.renderer-list-item-shell').map(item => item.classes('renderer-list-item-shell--current'))
     expect(current()).toEqual([false, false])

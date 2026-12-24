@@ -73,22 +73,22 @@ export function useTableAndViewKeys(options: TableAndViewKeysOptions) {
     objectTab.value === 'views' ? DATABASE_CATALOG_FIELD_VIEW_VIEW : DATABASE_CATALOG_FIELD_TABLE_VIEW, catalogScenarioId.value))
   const relationKey = computed(() => {
     revision.value
-    if (!relationView.value) return ''
+    if (!relationView.value) return undefined
     return buildDataViewKey(DATABASE_CATALOG_RELATION_MODEL, DATABASE_CATALOG_RELATION_TABLE_VIEW, catalogScenarioId.value)
   })
   const previewKey = computed(() => {
     revision.value
-    if (!previewView.value) return ''
+    if (!previewView.value) return undefined
     return buildDataViewKey(DATABASE_TABLE_PREVIEW_RESULT_TABLE, 'default', catalogScenarioId.value)
   })
   const viewPreviewKey = computed(() => {
     revision.value
-    if (!viewPreviewView.value) return ''
+    if (!viewPreviewView.value) return undefined
     return buildDataViewKey(DATABASE_VIEW_PREVIEW_RESULT_TABLE, 'default', catalogScenarioId.value)
   })
   const workflowKey = computed(() => {
     revision.value
-    if (!workflowView.value) return ''
+    if (!workflowView.value) return undefined
     return buildDataViewKey(DATABASE_CATALOG_WORKFLOW_MODEL, DATABASE_CATALOG_WORKFLOW_TABLE_VIEW, catalogScenarioId.value)
   })
   const workflowFilter = computed<RFilterProps>(() => ({

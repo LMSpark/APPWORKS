@@ -25,12 +25,14 @@ AI用途：核对当前服务器、物理库候选和本次登记字段。
 </template>
 
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {RendererButton, RendererDialog, RendererForm} from '@spark-appworks/spark-component'
 import type {DatabaseCatalogDbEditingUi} from '@/platform-adapters/resources/database/catalog/db-view-ops'
 import {DATABASE_DIRECTORY_EDIT_FORM_FIELDS, DATABASE_DIRECTORY_FORM_FIELDS} from '@/platform-adapters/resources/database/directory'
 
 defineProps<{
-  catalogKey: string
+  catalogKey: DataViewKey
   serverLabel: string
   editing: DatabaseCatalogDbEditingUi
   busy: boolean

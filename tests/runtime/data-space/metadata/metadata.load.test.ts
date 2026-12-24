@@ -4,7 +4,7 @@ import {defineComponent, h} from 'vue'
 import ElementPlus from 'element-plus'
 import {FieldNumber, PAGE_RUNTIME, RendererForm, RendererSection, registerAllRenderers, useSparkComponent} from '@spark-appworks/spark-component'
 import {DATA_SPACE_DESIGN_FORM_KEY} from '@/platform-adapters/api'
-import {DataMember, DataSet, RequestState, resolveDataViewMember} from '@spark-appworks/spark-data'
+import {DataMember, DataSet, RequestState, resolveDataViewMember, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime, ProjectWorkspace} from '@spark-appworks/spark-project-model'
 import type {RequestConfig} from '@spark-appworks/spark-utils'
 import {loadLowcodeDataSpaceMetadata, loadScenarioDataSet} from '@/platform-adapters/data-space/runtime'
@@ -498,7 +498,7 @@ describe('data-space metadata DataSet', () => {
       for (const selection of [[first], [first, second], [second], []]) {
         models.setSelectedRows(selection)
         const ids = selection.map(row => models.getPkKey(row))
-        expect(resolveDataViewMember({dataViewKey: 'Base_DataModel@modelOptions', dataMember: DataMember.Value}, dataSet)).toEqual(ids)
+        expect(resolveDataViewMember({dataViewKey: 'Base_DataModel@modelOptions' as DataViewKey, dataMember: DataMember.Value}, dataSet)).toEqual(ids)
         expect(models.value).toBe(selection.map(row => row['Name']).join('|'))
         await vi.waitFor(() => {
           expect(fields.requestState).toBe(RequestState.Loaded)

@@ -57,6 +57,8 @@ AI用途：编辑字段或关联时使用原节点路径，保留同层其他节
   </RendererDialog>
 </template>
 <script setup lang="ts">
+import type { DataViewKey } from '@spark-appworks/spark-data'
+
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import {buildDataViewKey,type DataSet,type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {getValueAtJsonPath,isJsonObject, parseJsonDocument, type JsonPath, type JsonSchemaObject} from '@spark-appworks/spark-json-document'
@@ -66,7 +68,7 @@ import {LogicViewNodeCommands,type LogicViewNodeProof} from '@/platform-adapters
 import {logicFieldRowAdapter} from '@/platform-adapters/resources/structured-config/logic-view/field-row-adapter'
 import {logicNodeFunctionContext} from '@/platform-adapters/resources/structured-config/logic-view/function-context'
 import {LowcodeDataSpaceSourceCatalog} from '@/platform-adapters/data-space/model-source/source-catalog'
-const props=defineProps<{viewKey:string;view:DataView;parameterViewKey:string;metadata?:DataSet|undefined;disabled:boolean}>()
+const props=defineProps<{viewKey:DataViewKey;view:DataView;parameterViewKey:DataViewKey;metadata?:DataSet|undefined;disabled:boolean}>()
 const emit=defineEmits<{'editing-change':[value:boolean]}>()
 const path=ref<JsonPath|null>(null),tab=ref('basic'),revision=ref(0),pending=ref(new Set<string>())
 let active=true,sourceGeneration=0

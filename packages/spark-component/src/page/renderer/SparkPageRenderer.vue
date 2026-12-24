@@ -35,7 +35,7 @@ AI用途：接入页面调用渲染或检查多实例隔离、脚本响应更新
 
 <script setup lang="ts">
 import { cloneVNode, toRaw, ref, watch, nextTick, getCurrentInstance, shallowRef, defineComponent, markRaw, onActivated, onDeactivated, onErrorCaptured, onUnmounted, isVNode, type VNode, type VNodeArrayChildren } from 'vue'
-import { type DataSet, type SparkNode, getSparkNodeChildren, nodeId, SparkNodeTree, buildDataViewKey } from '@spark-appworks/spark-data'
+import { type DataSet, type DataViewKey, type SparkNode, getSparkNodeChildren, nodeId, SparkNodeTree, buildDataViewKey } from '@spark-appworks/spark-data'
 import { Logger, isCallable } from '@spark-appworks/spark-utils'
 import type { PageRuntime, PageToolDefinition } from '@spark-appworks/spark-project-model'
 import {capturePageRoute} from '../../runtime/page-route'
@@ -372,7 +372,7 @@ async function loadConfig():Promise<void> {
   nodeTree=SparkNodeTree.fromPageChildren(definition.rule)
   children.value=buildPageChildren(getSparkNodeChildren(nodeTree.root.children),{callFunc,callBeforeRender,actionCtx:{
    getDataSet(scenarioId:string){if(!current())throw new Error('PAGE_RUNTIME_STALE');return runtime.getDataSet(scenarioId) ?? null},
-   resolveView(binding:string){if(!current())throw new Error('PAGE_RUNTIME_STALE');return runtime.resolveView(binding) ?? null},
+   resolveView(binding:DataViewKey){if(!current())throw new Error('PAGE_RUNTIME_STALE');return runtime.resolveView(binding) ?? null},
    resolveOverlay:name=>current()?resolvePageOverlay(componentRegistry,name):null,
    captureEvent(){
     const initial=activation

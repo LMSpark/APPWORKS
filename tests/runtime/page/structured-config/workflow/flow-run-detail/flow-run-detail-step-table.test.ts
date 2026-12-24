@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 import {afterEach, beforeEach, expect, it, vi} from 'vitest'
 import {config, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {defineComponent, h, reactive} from 'vue'
@@ -54,7 +55,7 @@ async function fixture(hidden = false) {
   await states.refresh()
   const runtime = new PageRuntime({pageId: 'step-detail', scenarioIds: [FLOW_WORKBENCH_SCENARIO_ID], loadScenario: async () => ds})
   await runtime.load()
-  const options = reactive<{viewKey: string; receivedNodeId?: string; sentNodeId?: string; showVoided: boolean}>({viewKey: buildDataViewKey('Steps','default',FLOW_WORKBENCH_SCENARIO_ID), receivedNodeId: 'N1', showVoided: false})
+  const options = reactive<{viewKey: DataViewKey; receivedNodeId?: string; sentNodeId?: string; showVoided: boolean}>({viewKey: buildDataViewKey('Steps','default',FLOW_WORKBENCH_SCENARIO_ID), receivedNodeId: 'N1', showVoided: false})
   const rule = detailRule[0]?.children.find(node => node.id === 'stepDrilldowns')?.props.stepTable
   if (!isSparkNode(rule)) throw Error('运行详情缺少钻取表规则')
   const Host = defineComponent({setup() {const {sparkProvide} = useSparkComponent({type: 'step-host'}); sparkProvide(PAGE_RUNTIME, runtime); return () => h(StepTable, {...options, rule})}})
@@ -69,7 +70,7 @@ it('binds a native derived view, preserves the source scope and switches voided-
   const {ds, source, http, runtime, wrapper, options} = await fixture()
   const rendered = wrapper.findComponent(RendererTable)
   expect(rendered.exists()).toBe(true)
-  const key = rendered.props('dataViewKey') as string
+  const key = rendered.props('dataViewKey') as DataViewKey
   expect(key.startsWith(`${FLOW_WORKBENCH_SCENARIO_ID}@Steps@`)).toBe(true)
   expect(runtime.resolveView(key)?.rows.map(row => row['rowid'])).toEqual(['A'])
   options.showVoided = true; await flushPromises()
@@ -93,7 +94,7 @@ it('routes start-time header sorting through the derived query view only', async
   expect(header?.classes()).toContain('is-sortable')
   await header?.trigger('click')
   await flushPromises()
-  const key = table.props('dataViewKey') as string
+  const key = table.props('dataViewKey') as DataViewKey
   expect(runtime.resolveView(key)?.sortExpression).toEqual([{field: 'STARTTIME', direction: 'asc'}])
   expect(http.reads.at(-1)).toMatchObject({table: 'Steps', data: {
     Table: [{Fields: expect.arrayContaining([expect.objectContaining({Name: 'STARTTIME', OrderType: 'ascending'})])}],
@@ -120,7 +121,7 @@ it('releases the derived view when its source is disposed', async () => {
 
 it('queries sent, edge and all-step scopes through the same original source', async () => {
   const {runtime, wrapper, options} = await fixture()
-  const rows = () => runtime.resolveView(wrapper.findComponent(RendererTable).props('dataViewKey') as string)?.rows.map(row => row['rowid'])
+  const rows = () => runtime.resolveView(wrapper.findComponent(RendererTable).props('dataViewKey') as DataViewKey)?.rows.map(row => row['rowid'])
   delete options.receivedNodeId; options.sentNodeId = 'N1'; await flushPromises()
   expect(rows()).toEqual(['C'])
   options.receivedNodeId = 'N2'; await flushPromises()
@@ -149,7 +150,7 @@ it('keeps the current drilldown after an older node query completes late', async
   delete options.receivedNodeId
   options.sentNodeId = 'N1'
   await flushPromises()
-  const key = wrapper.getComponent(RendererTable).props('dataViewKey') as string
+  const key = wrapper.getComponent(RendererTable).props('dataViewKey') as DataViewKey
   const current = runtime.resolveView(key)
   expect(current?.rows.map(row => row['rowid'])).toEqual(['C'])
   releaseOldQuery()
@@ -220,7 +221,7 @@ it('allows an empty drilldown when no original step belongs to the selected node
   options.receivedNodeId = 'N9'
   await flushPromises()
   const table = wrapper.getComponent(RendererTable)
-  expect(runtime.resolveView(table.props('dataViewKey') as string)?.rows).toEqual([])
+  expect(runtime.resolveView(table.props('dataViewKey') as DataViewKey)?.rows).toEqual([])
   expect(wrapper.text()).not.toContain('步骤钻取失败')
 })
 
@@ -247,7 +248,7 @@ it('keeps a permitted detail without exposing newly hidden participant reference
 it.each(['source', 'detail', 'both', 'removed', 'sorted'])('withdraws the open table when original drilldown evidence changes (%s)', async fault => {
   const {runtime, wrapper, source, http, ds} = await fixture()
   const table = wrapper.getComponent(RendererTable)
-  const detail = runtime.resolveView(table.props('dataViewKey') as string)!
+  const detail = runtime.resolveView(table.props('dataViewKey') as DataViewKey)!
   if (fault === 'sorted') {
     await table.findAll('th').find(item => item.text() === '开始时间')!.trigger('click')
     await flushPromises()
@@ -270,7 +271,7 @@ it.each(['source', 'detail', 'both', 'removed', 'sorted'])('withdraws the open t
 
 it('retains an unchanged open table across row notifications and releases both observers on unmount', async () => {
   const {runtime, wrapper, source, http} = await fixture()
-  const detail = runtime.resolveView(wrapper.getComponent(RendererTable).props('dataViewKey') as string)!
+  const detail = runtime.resolveView(wrapper.getComponent(RendererTable).props('dataViewKey') as DataViewKey)!
   const reads = http.reads.length
   source.events.emit('rowsChanged')
   detail.events.emit('rowsChanged')

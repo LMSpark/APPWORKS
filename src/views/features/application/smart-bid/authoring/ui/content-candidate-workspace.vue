@@ -52,6 +52,7 @@ AI用途：正文宿主读取候选后传入同次绑定；采用须另完成完
 
 <script setup lang="ts">
 import {computed,onBeforeUnmount,ref,shallowRef,toRaw,watch} from 'vue'
+import type {DataViewKey} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {PAGE_RUNTIME,RendererButton,RendererForm,RendererSection,RendererTree,useSparkComponent} from '@spark-appworks/spark-component'
 import type {ContentCandidateBinding} from '../model/content-candidate-reader'
@@ -102,7 +103,7 @@ let nodeSelectionVersion=0
 type TextOffsets=Readonly<{start:number;end:number}>
 type TextSide='candidate'|'head'
 type TextOperation='replace'|'insert'|'delete'
-type NodeTextTarget={key:string;rowId:string|number;fields:ReturnType<typeof nodeTextFields>}
+type NodeTextTarget={key:DataViewKey;rowId:string|number;fields:ReturnType<typeof nodeTextFields>}
 type NodeTextState={candidate?:NodeTextTarget;head?:NodeTextTarget;error?:string;assertCurrent:()=>void;
  previewChange?:(operation:TextOperation,target:TextOffsets,source?:TextOffsets)=>Promise<Readonly<{before:string;after:string;scopeCheckPassed:boolean;assertCurrent:()=>void}>>}
 const nodeTextLoading=ref(false),nodeText=shallowRef<NodeTextState>()
@@ -150,7 +151,7 @@ const referenceError=computed(()=>{
  revision.value
  try{referenceFailure.value?.assertSelected();return referenceFailure.value}catch{return undefined}
 })
-type ReferenceResult={key:string;sourceDataViewKey?:string;assertCurrent:()=>void}
+type ReferenceResult={key:DataViewKey;sourceDataViewKey?:DataViewKey;assertCurrent:()=>void}
 const referenceResult=shallowRef<ReferenceResult & {kind:ReferenceKind;assertSelected:()=>void}>()
 let active=true
 let unsubscribe:(()=>void)|undefined
@@ -217,7 +218,7 @@ const referenceState=computed(()=>{
   return {...target,source,title:`固定${kind}原记录`,fields:kind==='事实'?factFields:requirementFields}
  }catch{return null}
 })
-function readFormTarget(key:string){
+function readFormTarget(key:DataViewKey){
  const view=toRaw(props.runtime).resolveView(key),row=view?.rows[0],rowId=row?view?.getPkKey(row):undefined
  return rowId===undefined?undefined:{key,rowId}
 }
@@ -251,7 +252,7 @@ async function readReference(kind:ReferenceKind,assertOrigin:()=>void,
  }
  finally{referenceLoading.value=false}
 }
-const state=computed<{revisionKey?:string;revisionRowId?:string|number;nodesKey?:string;selectedNode?:boolean;error:string}>(()=>{
+const state=computed<{revisionKey?:DataViewKey;revisionRowId?:string|number;nodesKey?:DataViewKey;selectedNode?:boolean;error:string}>(()=>{
  revision.value
  try{
   const binding=toRaw(props.binding),runtime=toRaw(props.runtime)

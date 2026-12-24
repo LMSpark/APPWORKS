@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { executeActionDescriptor } from '../../../packages/spark-component/src/page/actions/action-executor'
 import {
   DataSet,
+  type DataViewKey,
 } from '@spark-appworks/spark-data'
 import { permission } from '../../../packages/spark-component/src/index'
 import { isActionDescriptorPermitted, isDataViewSavePermitted } from '../../../packages/spark-component/src/page/actions/executor-helpers'
@@ -134,7 +135,7 @@ describe('declarative actions consume DataView query permissions', () => {
 it.each(['scoped', 'explicit'])('uses only the original primary key for %s set-field', async mode => {
   const {dataSet, view} = await actionViewFixture()
   try {
-    const binding = 'SCENE@Orders@default'
+    const binding: DataViewKey = 'SCENE@Orders@default'
     const edit = vi.spyOn(view, 'editRowById').mockResolvedValue(true)
     const ctx = {
       getDataSet: () => dataSet, getRouter: () => null, getPageService: () => null,

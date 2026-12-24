@@ -8,7 +8,7 @@ import {
   Spark,
   useSparkComponent,
 } from '@spark-appworks/spark-component'
-import { DataMember, SparkData, type SparkNode } from '@spark-appworks/spark-data'
+import { DataMember, SparkData, type DataViewKey, type SparkNode } from '@spark-appworks/spark-data'
 import { useFieldOptions } from '../../../../packages/spark-component/src/components/fields/options/useFieldOptions'
 import {buildOptionSourceFromView} from '../../../../packages/spark-component/src/components/fields/options/option-source'
 
@@ -20,7 +20,7 @@ const OptionProbe = defineComponent({
   },
   setup(props) {
     const { options, formatOptionValue } = useFieldOptions({
-      optionDataViewKey: props.optionDataViewKey,
+      optionDataViewKey: props.optionDataViewKey as DataViewKey,
       optionDataMember: DataMember.Rows,
       ...(props.unmatchedText === undefined ? {} : {unmatchedText: props.unmatchedText}),
     })

@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest'
 import {flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {defineComponent, h, ref, type Component} from 'vue'
 import ElementPlus, {ElTable, ElTableColumn} from 'element-plus'
-import {bindDataSetReadonlyCommandQuery, DataSet, ensureDataSetResourceView, ensureDataSetStaticInputTable, type DataView} from '@spark-appworks/spark-data'
+import {bindDataSetReadonlyCommandQuery, DataSet, ensureDataSetResourceView, ensureDataSetStaticInputTable, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime, PageTool} from '@spark-appworks/spark-project-model'
 import {PAGE_RUNTIME, FieldText, RendererForm, RendererTable, Spark, registerAllRenderers, useSparkComponent, AI_DATA_ENTRY_HOST} from '@spark-appworks/spark-component'
 import type {PageRuntime as PageRuntimeType} from '@spark-appworks/spark-project-model'
@@ -162,7 +162,7 @@ describe('SparkAiDataEntry renderer', () => {
   it.each([
     ['different space', 'OTHER-SPACE@Items@default'],
     ['different model', 'AI-ENTRY-SPACE@Other@default'],
-  ])('rejects a full PAGE_RUNTIME key for a %s without acquiring an attachment', async (_label, dataViewKey) => {
+  ] as const)('rejects a full PAGE_RUNTIME key for a %s without acquiring an attachment', async (_label, dataViewKey) => {
     const f = await createTarget()
     const detach = vi.fn()
     const host: HostCapability = {openSession: vi.fn(() => ({session: f.session, signal: new AbortController().signal, detach}))}
@@ -385,7 +385,7 @@ describe('SparkAiDataEntry renderer', () => {
     const f = await createTarget({autoRefresh: true})
     const alternate = f.dataSet.getView('Rows', 'alternate')
     if (alternate === undefined) throw new Error('alternate target DataView fixture is missing')
-    const key = ref('AI-ENTRY-SPACE@Items@default')
+    const key = ref<DataViewKey>('AI-ENTRY-SPACE@Items@default')
     let releaseQuery: (() => void) | undefined
     const oldRefresh = vi.fn(() => new Promise<void>((_resolve, reject) => {
       releaseQuery = () => reject(new Error('stale old target result'))

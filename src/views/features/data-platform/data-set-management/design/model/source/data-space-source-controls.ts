@@ -4,7 +4,7 @@
  * 边界：候选查询由DataView执行；原owner负责精确预览、差异和保存，不复制候选结果。
  * AI用途：来源组件的绑定、候选级联及生命周期释放。
  */
-import {RequestState, buildDataViewKey, type DataColumn, type DataRow, type DataSet, type DataTable, type DataView} from '@spark-appworks/spark-data'
+import {RequestState, buildDataViewKey, type DataColumn, type DataRow, type DataSet, type DataTable, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import {LowcodeDataSpaceSourceCatalog} from '@/platform-adapters/data-space/model-source/source-catalog'
 type PageDataSpaceModelSourceType = Parameters<typeof LowcodeDataSpaceSourceCatalog.config>[0]
 import type {ModelCreateHandle} from '@/platform-adapters/data-space/model-source/model/model-create-session'
@@ -149,7 +149,7 @@ export class DataSpaceSourceControls {
   }
 
   /** 组件只通过同一元数据空间的完整命名视图键消费这些局部输入/展示视图。 */
-  key(view: DataView): string {
+  key(view: DataView): DataViewKey {
     if (!this.dataSet.scenarioId || view.dataSet !== this.dataSet) throw new Error('来源视图不属于当前元数据空间')
     return buildDataViewKey(view.tableName, view.viewId, this.dataSet.scenarioId)
   }

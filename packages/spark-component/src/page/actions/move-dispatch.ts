@@ -35,7 +35,7 @@ export async function moveForOriginalTarget({view, ctx, desc, scope, row, id, pa
     if (ctx.isCurrent?.() === false || view.destroyed || desc.dataViewKey !== dataViewKey || desc.target !== target
       || toRaw(resolveReactiveRow(scope?.row)) !== trigger) return false
     const current = dataViewKey === undefined ? ctx.getDataSource?.() : ctx.resolveView(dataViewKey)
-    return current === view && (target !== 'current' || view.currentRow === row || view.currentRow === moved)
+    return current === view && (target !== 'current' || (view.currentRowExplicit && (view.currentRow === row || view.currentRow === moved)))
   }
   try {
     const moved = await view.moveTreeNode(id, parent.id, parent.index)

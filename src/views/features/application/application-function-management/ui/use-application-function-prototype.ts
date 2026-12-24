@@ -103,9 +103,9 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
   })
 
   const versionViewKey = computed(() => {
-    if (versionCommitPending.value) return ''
+    if (versionCommitPending.value) return undefined
     const scenarioId = currentHistory()?.view.dataSet?.scenarioId
-    return typeof scenarioId === 'string' ? buildDataViewKey(VERSION_MODEL, 'default', scenarioId) : ''
+    return typeof scenarioId === 'string' ? buildDataViewKey(VERSION_MODEL, 'default', scenarioId) : undefined
   })
 
   function versionView(context: BlueprintTreeContext): DataView {

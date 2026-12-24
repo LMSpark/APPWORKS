@@ -2,7 +2,7 @@ import {afterEach,describe,expect,it,vi} from 'vitest'
 import {mount,flushPromises,type VueWrapper} from '@vue/test-utils'
 import {defineComponent,h} from 'vue'
 import ElementPlus from 'element-plus'
-import {SparkData,DataViewFilterCodec} from '@spark-appworks/spark-data'
+import {SparkData,DataViewFilterCodec, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {PAGE_RUNTIME,RendererFilterExpression,FilterExpressionEditor,useSparkComponent} from '@spark-appworks/spark-component'
 const wrappers:VueWrapper[]=[],pages:PageRuntime[]=[]
@@ -15,7 +15,7 @@ async function fixture(){
  const page=new PageRuntime({pageId:'filter-columns',scenarioIds:['S'],loadScenario:async()=>ds});await page.load();pages.push(page)
  const definitions=ds.getView('Definitions')!,fields=ds.getView('Fields')!;definitions.setCurrentRowById('A')
  const wrapper=mount(defineComponent({setup(){useSparkComponent({type:'column-directory-host'}).sparkProvide(PAGE_RUNTIME,page)
-  return()=>h(RendererFilterExpression,{dataViewKey:'S@Definitions@default',field:'Filter',format:'spark-json',columnDataViewKey:'S@Fields@default',columnTypeField:'kind',columnTypeMap:{'0':'string','1':'number'},columnTable:{name:'CurrentFields',label:'当前字段'}})
+  return()=>h(RendererFilterExpression,{dataViewKey:'S@Definitions@default' as DataViewKey,field:'Filter',format:'spark-json',columnDataViewKey:'S@Fields@default',columnTypeField:'kind',columnTypeMap:{'0':'string','1':'number'},columnTable:{name:'CurrentFields',label:'当前字段'}})
  }}),{attachTo:document.body,global:{plugins:[ElementPlus],stubs:{SparkJsonEditor:true,JsonTreeEditor:true}}});wrappers.push(wrapper);await flushPromises()
  return {ds,page,definitions,fields,wrapper}
 }

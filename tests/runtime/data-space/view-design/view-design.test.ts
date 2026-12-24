@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import {createConfirmedMetadataFixture, withDefinitionResources} from './definition-resource.fixture'
-import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
+import {DataSpaceRuntimeApi, type DataViewKey} from '@spark-appworks/spark-data'
 import {HttpClientBase, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
 import {LowcodeDataSpaceAssembler} from '../../../../src/platform-adapters/data-space/assembler'
 import { DataSet, RequestState, type DataView, type QueryParams, type ViewMetadata } from '@spark-appworks/spark-data'
@@ -601,7 +601,7 @@ it('rejects a derived definition whose named parent has no nested result before 
   const f = fixture(), {session, view, key} = await openNative(f)
   if (key === undefined) throw new Error('definition row key missing')
   const original = f.getRemote(), config = {pagination: 'none', autoQuery: false,
-    parentResult: {dataViewKey: 'SPACE@OrdersModel@default', childModelName: 'OrdersModel'}}
+    parentResult: {dataViewKey: 'SPACE@OrdersModel@default' as DataViewKey, childModelName: 'OrdersModel'}}
   try {
     view.updateEditingValue(key, 'queryConfig', config)
     await expect(session.metadataDataSet.saveChanges(definitionSave)).rejects.toThrow('SPARK_PARENT_PLAN')

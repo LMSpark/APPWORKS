@@ -1,3 +1,4 @@
+import type { DataViewKey } from '@spark-appworks/spark-data'
 import {expect,it,vi} from 'vitest'
 import {DataSet,parseDataViewKey} from '@spark-appworks/spark-data'
 import {readContentSnapshotIndex} from '@/views/features/application/smart-bid/authoring/model/hashes/content-snapshot-reader'
@@ -52,7 +53,7 @@ it('reopens a historical merge snapshot independently of candidate reads',async(
   const candidate=await readContentSnapshotIndex(f.host,{snapshotHash:f.hash})
   await f.mergeView.refresh()
   const assertCurrent=f.mergeView.captureReadResult()
-  const merge=await readAdoptionSnapshot(f.host,{dataViewKey:'S@ContentRevision@selectedAdoptionRevision',assertCurrent})
+  const merge=await readAdoptionSnapshot(f.host,{dataViewKey:'S@ContentRevision@selectedAdoptionRevision' as DataViewKey,assertCurrent})
   expect(merge.snapshot.dataViewKey).toBe('S@RevisionSnapshot@selectedAdoptionSnapshot')
   expect(merge.nodes.dataViewKey).toBeNull()
   merge.assertCurrent();candidate.assertCurrent()
@@ -65,14 +66,14 @@ it('verifies the recorded historical root against the exact baseline and refuses
  const f=await fixture(),wrong=await fixture({wrongRoot:true})
  try{
   await f.mergeView.refresh()
-  const result=await readAdoptionSnapshot(f.host,{dataViewKey:'S@ContentRevision@selectedAdoptionRevision',assertCurrent:f.mergeView.captureReadResult()})
+  const result=await readAdoptionSnapshot(f.host,{dataViewKey:'S@ContentRevision@selectedAdoptionRevision' as DataViewKey,assertCurrent:f.mergeView.captureReadResult()})
   const root=await result.verifyRootHash(CONTENT_ROOT_HASH_CONTRACT)
   expect(root.rootHashVerified).toBe(true)
   expect(f.baselineView.queryContext).toMatchObject({projectId:'P',baselineId:'BASE'})
   await f.baselineView.refresh()
   expect(()=>root.assertCurrent()).toThrow('DATA_VIEW_READ_RESULT')
   await wrong.mergeView.refresh()
-  const wrongResult=await readAdoptionSnapshot(wrong.host,{dataViewKey:'S@ContentRevision@selectedAdoptionRevision',assertCurrent:wrong.mergeView.captureReadResult()})
+  const wrongResult=await readAdoptionSnapshot(wrong.host,{dataViewKey:'S@ContentRevision@selectedAdoptionRevision' as DataViewKey,assertCurrent:wrong.mergeView.captureReadResult()})
   await expect(wrongResult.verifyRootHash(CONTENT_ROOT_HASH_CONTRACT)).rejects.toThrow('CONTENT_ROOT_HASH_MISMATCH')
  }finally{f.ds.destroy();wrong.ds.destroy()}
 })

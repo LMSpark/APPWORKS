@@ -11,7 +11,6 @@
  * 请求编排：requestData(上行) / refresh(下行) / requestState(唯一状态源)。
  */
 import { assertSourceWriteAllowed } from '../dataset/preview'
-
 import { sameQueryReplacementValue } from './data-view-query-replacement'
 import { parseViewMetadataInput } from '../metadata'
 import {DataTreeField} from '../core/tree-field'
@@ -28,7 +27,6 @@ import type {
   DataViewApplyEditingRowsResult,
   DataViewFieldProjection, DataViewQueryContext, DataColumnOptionsView,
 } from '../types'
-
 import type { DataViewFilter } from '../query/filter/data-view-filter'
 import {DataViewParentResult} from '../query/data-view-parent-result'
 import { DataViewQuery } from '../query/data-view-query'
@@ -598,6 +596,8 @@ rows: DataRow[] = []
     this._srCache = { selVer: this._selectionIdsVersion, rowsVer: this._rowsVersion, rows }
     return rows
   }
+  get currentRowExplicit(): boolean { return this.selectionDelegate.currentRowExplicit }
+  get selectionExplicit(): boolean { return this.selectionDelegate.selectionExplicit }
 
   // ─────────────────────────────────────────────
   // 值序列化层（委托给 SelectionDelegate）

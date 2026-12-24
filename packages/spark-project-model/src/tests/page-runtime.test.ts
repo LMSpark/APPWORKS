@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
-import { bindFileResourceAdapter, DataSet } from '@spark-appworks/spark-data'
-import { PageRuntime } from '../page/runtime-page'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
+import { bindFileResourceAdapter, DataSet, type DataViewKey } from '@spark-appworks/spark-data'
+import { PageRuntime, type PageRuntimeCall, type PageRuntimeOptions } from '../page/runtime-page'
 import { capturePageRuntimeCall } from '../page/runtime-call'
 import { PageTool } from '../page/page-tool'
 import { ScenarioViewFile } from '../scenario/scenario-view-file'
@@ -910,4 +910,13 @@ it('takes each scenario and view input once for the validated invocation',()=>{
     expect(runtime.call.optionalViewKeys).toEqual(['A@Orders@edit'])
     expect([main,optional,shared,direct]).toEqual([1,1,1,1])
   } finally {runtime.dispose()}
+})
+
+it('keeps optional view keys and view inputs on DataViewKey', () => {
+  expectTypeOf<PageRuntimeOptions['optionalViewKeys']>().toEqualTypeOf<readonly DataViewKey[] | undefined>()
+  expectTypeOf<PageRuntimeCall['optionalViewKeys']>().toEqualTypeOf<readonly DataViewKey[] | undefined>()
+  expectTypeOf<NonNullable<PageRuntimeOptions['viewInputs']>>().toEqualTypeOf<Readonly<Partial<Record<DataViewKey, Readonly<Record<string, unknown>>>>>>()
+  // @ts-expect-error 裸模型名不能作为可选视图键
+  const bare: PageRuntimeOptions['optionalViewKeys'] = ['Orders']
+  expect(bare).toEqual(['Orders'])
 })

@@ -4,6 +4,7 @@
  * 边界：不注册路由、不换接领域页面；配置页继续走 PageRuntimePool。
  * AI用途：原生页需要同一调用身份复用实例、目标切换后停旧写入时，用本模块。
  */
+import type {DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime, type PageRuntimeOptions} from '@spark-appworks/spark-project-model'
 
 /** 原生页一次调用的固定身份；targetId 是业务目标，不是第二个场景身份。tool 与 pageId 二选一。 */
@@ -19,7 +20,7 @@ export type NativePageRuntimeIdentity = Readonly<{
   /** 本次调用声明但推迟加载的场景。 */
   deferredScenarioIds?: readonly string[]
   /** 由页面指定的可选视图完整键，缺失只阻断对应区块。 */
-  optionalViewKeys?: readonly string[]
+  optionalViewKeys?: readonly DataViewKey[]
   /** 本次原生页面处理的业务目标标识，独立于场景身份。 */
   targetId?: string
   /** 分别传给已声明场景的装载输入。 */

@@ -6,7 +6,7 @@
  */
 import {captureUniqueFlowStep} from '../../flow-step-identity'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
-import {parseDataViewKey, resolveDataViewKey} from '@spark-appworks/spark-data'
+import {parseDataViewKey, readDataViewKey, resolveDataViewKey} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {LowcodeDataSpaceAssemblerInput} from '@/platform-adapters/data-space/assembler'
 import {captureHandlingPeople} from '@spark-appworks/spark-approval'
@@ -58,7 +58,7 @@ export function createApprovalCommandBindings(input: Input): Pick<LowcodeDataSpa
         const descriptor = typeof key === 'string' ? parseDataViewKey(key) : null
         if (explicit && (row['action'] !== 'revoke' || !descriptor || descriptor.scope !== ds?.scenarioId
           || descriptor.tableName !== 'WFOBJ_FLOW_RELATIONLINE_STEP' || descriptor.viewId !== 'appendParticipants')) throw Error('撤回追加行缺少本空间原步骤完整视图键')
-        const resolveSteps = () => explicit && typeof key === 'string' ? resolveDataViewKey(key, ds) : ds?.getView('WFOBJ_FLOW_RELATIONLINE_STEP')
+        const resolveSteps = () => explicit && typeof key === 'string' ? resolveDataViewKey(readDataViewKey(key), ds) : ds?.getView('WFOBJ_FLOW_RELATIONLINE_STEP')
         const steps = resolveSteps()
         const instances = ds?.getView('WFOBJ_FLOW')
         const targets = steps?.rows.filter(item => item['rowid'] === row['stepId']) ?? []

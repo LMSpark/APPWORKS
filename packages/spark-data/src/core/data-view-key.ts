@@ -286,7 +286,7 @@ function resolveActiveView(descriptor: DataViewKeyDescriptor, dataSet: DataSetCo
 }
 
 export function resolveDataViewKey(
-  dataViewKey: string | undefined,
+  dataViewKey: DataViewKey | undefined,
   dataSet: DataSetContract | null | undefined,
 ): DataView | undefined {
   if (!dataViewKey || !dataSet) return undefined

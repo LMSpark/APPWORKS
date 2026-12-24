@@ -40,6 +40,8 @@
 
 2026-12-23 [第 1301 批](../data-space-retirement-ledger.md#appworks-formal-source-1301)（03-04-05-02-01，本地已验）。核正式模型、物理登记和主键的可读性、同源性与复查消费。
 
+2026-12-24 公共包连续落地（本地已验）。[resolveDataViewKey](../../packages/spark-data/src/core/data-view-key.ts#L288) 只接收 `DataViewKey`。[applyAutoFirst](../../packages/spark-data/src/strategies/selection/selection-delegate.ts#L126) 在原行仍在本次结果中时保留显式当前行和选择集；查询替换后仍通知订阅方。过滤或翻页丢掉原行后回到自动指针，后续动作零派发。根测试 `--maxWorkers=3` 953 文件 20,938 项通过。未提交。
+
 2026-12-23 公共包连续落地（本地已验）。[DataViewMemberInput.dataViewKey](../../packages/spark-data/src/core/data-view-key.ts#L95) 与 [NodeInputRule.viewKey](../../packages/spark-project-model/src/page/node-inputs.ts#L23) 收成 `DataViewKey`。自动首选仍供展示和级联；[导航](../../packages/spark-component/src/page/actions/action-executor.ts#L208)、[disabledWhenRow](../../packages/spark-component/src/page/actions/executor-helpers.ts#L673) 和工具栏按钮只认显式当前行。[data-view.ts](../../packages/spark-data/src/data-view/data-view.ts#L599) 收回文件大小基线。根测试 `--maxWorkers=3` 953 文件 20,930 项通过。未提交。
 
 2026-12-23 公共设计契约（DataViewKey，本地已验）。[DataViewKey](../../packages/spark-data/src/core/data-view-key.ts#L67) 用模板字面量拒绝裸名称和空串。[PageRuntime.resolveView](../../packages/spark-project-model/src/page/runtime-page.ts#L433) 只接收该类型。运行时 JSON 仍经 `readDataViewKey` 收窄。根测试 951 文件 20,892 项、15 包测试通过。未提交。

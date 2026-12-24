@@ -216,6 +216,7 @@ export async function verifyDataSpaceDefinitionCapture(dataSet: DataSet, batch: 
         if (view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()) {
           throw new Error('读取当前正式结果期间出现新草稿；已保留修改，请重新明确选择采用当前结果')
         }
+        await waitForDefinitionViewLoad(view)
         const result = await view.loadFromServer({...(view.filterExpression ? {filter: view.filterExpression} : {}), allPages: true, maxRows: 50000})
         if (!result.success) throw new Error(result.message ?? '读取当前正式结果失败；定义核验状态仍保留')
         assertOriginalViews()
@@ -552,6 +553,25 @@ export async function verifyDesignMetadataSave(gate: DesignSessionCommandGate, i
       throw result.verificationError ?? result.journal.originalError ?? new Error('原元数据提交仍未确认')
     }
     gate.metadataSave = undefined
+}
+
+/** 父视图回读可能已触发子级联查询。等原请求结束后再按本批参数读取。 */
+async function waitForDefinitionViewLoad(view: DataView): Promise<void> {
+  if (view.requestState !== RequestState.Loading && view.requestState !== RequestState.Preparing) return
+  await new Promise<void>((resolve, reject) => {
+    const finish = () => {
+      if (view.destroyed) {
+        view.events.off('requestStateChanged', finish)
+        reject(new Error('读取当前正式结果失败；定义核验状态仍保留'))
+        return
+      }
+      if (view.requestState === RequestState.Loading || view.requestState === RequestState.Preparing) return
+      view.events.off('requestStateChanged', finish)
+      resolve()
+    }
+    view.events.on('requestStateChanged', finish)
+    finish()
+  })
 }
 
 /** 父查询刷新会使子视图的旧证明失效。仅排序本批回读，不改变保存顺序或扩大读取范围。 */

@@ -6,7 +6,7 @@
  */
 import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import { deepClone, isRecord, Logger } from '@spark-appworks/spark-utils'
-import { SparkData, hasDetachedCreateDrafts, visitSparkNodeDataViewBindings, type DataSet, type DataView, type DataViewKey, type DataViewQueryContext } from '@spark-appworks/spark-data'
+import { SparkData, hasDetachedCreateDrafts, isDataViewKey, visitSparkNodeDataViewBindings, type DataSet, type DataView, type DataViewKey, type DataViewQueryContext } from '@spark-appworks/spark-data'
 import {inputScenario, resolveNodeInputs, type NodeInputs} from './node-inputs'
 import type { PageTool, PageToolDefinition } from './page-tool'
 import { PageContentRuntime, notifyContentObservers } from './content/runtime-content'
@@ -21,6 +21,8 @@ function detachDirtySource(unsubscribe:()=>void):void {
 
 /** 按本次声明空间 ID 分组的业务查询输入；空间参数名称保留原样。 */
 type PageScenarioInputs = Readonly<Record<string, DataViewQueryContext>>
+/** 按完整视图键定向的查询条件；键必须是 DataViewKey。 */
+type PageViewInputs = Readonly<Partial<Record<DataViewKey, DataViewQueryContext>>>
 /** 本次页面装载来源的模式。设计使用工作稿，预览标明临时修订，发布运行须核对发布引用。 */
 export type PageRuntimeMode = 'design' | 'preview' | 'published'
 /** Immutable source identity for one complete runtime configuration. */
@@ -49,9 +51,9 @@ export type PageRuntimeOptions = {
   /** 按已声明空间 ID 提供 JSON 业务输入，覆盖该空间各视图的同名 queryContext。 */
   scenarioInputs?: PageScenarioInputs
   /** 宿主按 scenarioId@modelName@viewId 定向传入的查询条件，禁止覆盖场景共用参数。 */
-  viewInputs?: PageScenarioInputs
+  viewInputs?: PageViewInputs
   /** 页面显式声明的可选区块完整视图键。仅允许目标缺失，不放宽实参和场景校验。 */
-  optionalViewKeys?: readonly string[]
+  optionalViewKeys?: readonly DataViewKey[]
   /** 当前节点的输入声明及宿主传递的调用实参。 */
   nodeInputs?: NodeInputs
   /** 本次页面调用的独立身份，隔离同页多次打开。 */
@@ -84,9 +86,9 @@ export type PageRuntimeCall = Readonly<{
   /** 深冻结的调用输入快照；不包含数据权限，reload 保持原值。 */
   scenarioInputs?: PageScenarioInputs
   /** 本次装配允许独立缺失的视图，不由参数是否必填推断。 */
-  optionalViewKeys?: readonly string[]
+  optionalViewKeys?: readonly DataViewKey[]
   /** 本次调用的不可变命名视图条件，按需装配及重载沿用同一快照。 */
-  viewInputs?: PageScenarioInputs
+  viewInputs?: PageViewInputs
   /** 按节点声明核对后的页面参数，不自动广播给数据视图。 */
   pageInputs?: DataViewQueryContext }>
 /** 页面外部编辑源提供的未保存标记和订阅解除函数，供实例汇总离开前的待处理状态。 */
@@ -162,10 +164,11 @@ export class PageRuntime {
     this.#tool=options.tool;this.#loadScenario=options.loadScenario;this.#loadTool=options.loadTool
     this.#resolveSource=options.resolveSource;this.#verifyLoad=options.verifyLoad
     const {viewInputs:requestedViews,nodeInputs:inputs}=options
-    const direct=requestedViews===undefined ? undefined : PageRuntime.#snapshotInputs(requestedViews,'viewInputs')
+    const direct=requestedViews===undefined ? undefined : PageRuntime.#snapshotViewInputs(requestedViews)
     const resolved=inputs===undefined ? undefined : resolveNodeInputs(PageRuntime.#copyInput(inputs,new Set(),'nodeInputs'),ids,{shared:scenarioInputs,views:direct})
     const viewInputs=resolved?.views??direct
     for(const [key,values] of Object.entries(viewInputs??{})){
+      if(!values)continue
       const scope=inputScenario(key,ids)
       const shared=scenarioInputs?.[scope]
       if(shared && Object.keys(values).some(field=>Object.hasOwn(shared,field)))throw new Error(`viewInputs 不能覆盖场景共用输入: ${key}`)
@@ -190,6 +193,15 @@ export class PageRuntime {
       if(!isRecord(context) || Object.keys(context).some(name=>!name.trim()))throw new TypeError(`${source}[${JSON.stringify(id)}] 必须是具名参数对象`)
       return [id,context]
     })))
+  }
+  static #snapshotViewInputs(value:unknown):PageViewInputs {
+    const copy=PageRuntime.#snapshotInputs(value,'viewInputs')
+    const entries: Array<readonly [DataViewKey, DataViewQueryContext]> = []
+    for(const [key,context] of Object.entries(copy)){
+      if(!isDataViewKey(key))throw new TypeError(`viewInputs 必须使用完整视图键: ${key}`)
+      entries.push([key,context])
+    }
+    return Object.freeze(Object.fromEntries(entries))
   }
   static #copyInput(value:unknown,ancestors:Set<object>,path:string):unknown {
     if(value===null || typeof value==='string' || typeof value==='boolean')return value
@@ -415,7 +427,7 @@ export class PageRuntime {
       view.queryContext=deepClone({...view.queryContext,...inputs[id]})
     }
     for(const [key,values] of Object.entries(this.call.viewInputs??{})){
-      if(SparkData.parseDataViewKey(key)?.scope!==id)continue
+      if(!values || !isDataViewKey(key) || SparkData.parseDataViewKey(key)?.scope!==id)continue
       const view=SparkData.resolveDataViewKey(key,ds)
       if(this.call.optionalViewKeys?.includes(key)){
         const targets=this.#optionalTargets.get(ds) ?? new Map<string,DataView|undefined>()
@@ -501,11 +513,11 @@ function inputMemberPath(path:string,name:string):string {
 }
 
 /** 可选区块只使用本次已声明的完整视图键。 */
-function snapshotOptionalViews(value:unknown,ids:readonly string[]):readonly string[] {
+function snapshotOptionalViews(value:unknown,ids:readonly string[]):readonly DataViewKey[] {
   if(!Array.isArray(value))throw new Error('optionalViewKeys 必须是完整视图键数组')
-  const keys=new Set<string>()
+  const keys=new Set<DataViewKey>()
   for(const key of value){
-    if(typeof key!=='string'||keys.has(key))throw new Error('optionalViewKeys 视图键无效或重复')
+    if(typeof key!=='string'||!isDataViewKey(key)||keys.has(key))throw new Error('optionalViewKeys 视图键无效或重复')
     inputScenario(key,ids,'optionalViewKeys ')
     keys.add(key)
   }

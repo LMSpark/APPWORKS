@@ -26,7 +26,7 @@
 
 <a id="w-14"></a>
 
-页面按 dataViewKey 定位 scenarioId@modelName@viewId，按组件合同声明 dataMember、dataField。表单、动作与脚本使用同次调用的同一绑定。2026-12-23 起公共绑定键改为编译期 `DataViewKey`，裸名称和空串在类型检查失败；运行时 JSON 仍解析后拒绝非法键。同日将 `DataViewMemberInput.dataViewKey` 与节点输入 `viewKey` 一并收成该类型。
+页面按 dataViewKey 定位 scenarioId@modelName@viewId，按组件合同声明 dataMember、dataField。表单、动作与脚本使用同次调用的同一绑定。2026-12-23 起公共绑定键改为编译期 `DataViewKey`，裸名称和空串在类型检查失败；运行时 JSON 仍解析后拒绝非法键。同日将 `DataViewMemberInput.dataViewKey` 与节点输入 `viewKey` 一并收成该类型。2026-12-24 将 `optionalViewKeys`、`viewInputs` 键和 `resolveDataViewKey` 公共入参收成 `DataViewKey`。
 
 交字段组件本次可读状态，交编辑组件可写范围，交动作真实目标和本次视图。
 

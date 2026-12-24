@@ -3,8 +3,8 @@ import { config, flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, ref, shallowReactive, type Component } from 'vue'
 import ElementPlus, {ElTable, ElTableColumn, ElTree} from 'element-plus'
 import { RendererToolbar, RendererTable, RendererTree, RendererList, RendererForm, RendererDetail,
-  RendererVirtualCard, RendererTabs, RendererSteps, RendererCollapse, RendererButton, FieldText,
-  Spark, PAGE_RUNTIME, PAGE_RUNTIME_SERVICES, useSparkComponent, type RToolbarProps } from '@spark-appworks/spark-component'
+  RendererVirtualCard, RendererTabs, RendererSteps, RendererCollapse,   RendererButton, FieldText,
+  Spark, PAGE_RUNTIME, PAGE_RUNTIME_SERVICES, PAGE_HOST_COMMAND, useSparkComponent, type RToolbarProps } from '@spark-appworks/spark-component'
 import { SparkData } from '@spark-appworks/spark-data'
 import { PageRuntime } from '@spark-appworks/spark-project-model'
 import type {SparkNode, DataViewKey} from '@spark-appworks/spark-data'
@@ -816,6 +816,49 @@ describe('RendererToolbar integration', () => {
       await wrapper.get('button').trigger('click')
       await flushPromises()
       expect(remove).toHaveBeenCalledExactlyOnceWith('B')
+    } finally {wrapper.unmount(); runtime.dispose()}
+  })
+
+  it('does not treat an auto current row as a toolbar host-command target', async () => {
+    const stubs = {...config.global.stubs}
+    delete stubs['SparkComponentRenderer']; delete stubs['spark-component-renderer']
+    delete stubs['el-button']
+    config.global.stubs = stubs
+    const ds = SparkData.createDataSet({scenarioId: 'SCENE', dataSetName: 'ToolbarHost', tables: {Items: {
+      tableName: 'Items', modelBinding: {modelId: 'MODEL', modelName: 'Items'},
+      columns: [{name: 'id', type: 'string', isPrimaryKey: true}],
+      views: {default: {rows: [{id: 'A'}, {id: 'B'}]}},
+    }}})
+    const view = ds.getView('Items', 'default')!
+    const runtime = new PageRuntime({pageId: 'toolbar-host', scenarioIds: ['SCENE'], loadScenario: async () => ds})
+    await runtime.load()
+    view.initAutoSelection()
+    expect(view.currentRow?.['id']).toBe('A')
+    expect(view.currentRowExplicit).toBe(false)
+    const invokeHostCommand = vi.fn(async () => ({}))
+    const registry = Spark.createRegistry()
+    registry.register({type: 'r-toolbar', component: RendererToolbar})
+    registry.register({type: 'r-button', component: RendererButton})
+    const Host = defineComponent({setup() {
+      const spark = useSparkComponent({type: 'toolbar-host-command'})
+      spark.sparkProvide(PAGE_RUNTIME, runtime)
+      spark.sparkProvide(PAGE_HOST_COMMAND, invokeHostCommand)
+      return () => h(RendererToolbar, {dataViewKey: 'SCENE@Items@default' as DataViewKey, children: [
+        {type: 'r-button', props: {label: 'Open current', action: 'host-command', command: 'ticket.open',
+          input: {key: {$rowKey: true}}}},
+      ]})
+    }})
+    const wrapper = mount(Host, {global: {plugins: [ElementPlus, Spark.createPlugin({registry})]}})
+    try {
+      await flushPromises()
+      await wrapper.get('button').trigger('click')
+      await flushPromises()
+      expect(invokeHostCommand).not.toHaveBeenCalled()
+      view.setCurrentRowById('B')
+      await flushPromises()
+      await wrapper.get('button').trigger('click')
+      await flushPromises()
+      expect(invokeHostCommand).toHaveBeenCalledExactlyOnceWith('ticket.open', {key: 'B'})
     } finally {wrapper.unmount(); runtime.dispose()}
   })
 })

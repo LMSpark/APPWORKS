@@ -139,6 +139,7 @@ describe('DataViewKey', () => {
     expectTypeOf<'Users@grid'>().toExtend<DataViewKey>()
     expectTypeOf<'SharedDS@Users@grid'>().toExtend<DataViewKey>()
     expectTypeOf<DataViewMemberInput['dataViewKey']>().toEqualTypeOf<DataViewKey | undefined>()
+    expectTypeOf(resolveDataViewKey).parameter(0).toEqualTypeOf<DataViewKey | undefined>()
     // @ts-expect-error 裸模型名不能作为视图绑定键
     const bareName: DataViewKey = 'Users'
     expect(bareName).toBe('Users')

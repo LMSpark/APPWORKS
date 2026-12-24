@@ -3,6 +3,7 @@ import {defineComponent,h,KeepAlive,markRaw,ref} from 'vue'
 import {createMemoryHistory,createRouter} from 'vue-router'
 import {expect,it} from 'vitest'
 import {Spark,SparkPageRenderer} from '@spark-appworks/spark-component'
+import {DataSet} from '@spark-appworks/spark-data'
 import {PageRuntime,PageTool} from '@spark-appworks/spark-project-model'
 
 function create() {
@@ -88,4 +89,47 @@ it('keeps the other page instance editing after one layout reloads', async () =>
     expect(wrapper.html()).toContain('.probe-B')
     expect(second.destroyed).toBe(false)
   } finally {wrapper.unmount(); first.dispose(); second.dispose()}
+})
+
+it('keeps the explicit current row and draft when the same PageRuntime remounts its renderer', async () => {
+  const router = createRouter({history: createMemoryHistory(), routes: [{path: '/probe', component: defineComponent({render: () => null})}]})
+  await router.push('/probe')
+  const routeSnapshot = {path: '/probe', fullPath: '/probe', name: null, params: {}, query: {}, hash: ''}
+  const tool = new PageTool({pageId: 'items'})
+  tool.hydrateFileText('rule.json', JSON.stringify([{type: 'RenderProbe'}]))
+  tool.hydrateFileText('script.js', `function RenderProbe() { return h('div', {class:'probe'}, 'probe') }`)
+  tool.hydrateFileText('style.css', '')
+  tool.markLoaded()
+  const runtime = markRaw(new PageRuntime({
+    tool, scenarioIds: ['SCENE'],
+    loadScenario: async () => DataSet.fromJson({
+      scenarioId: 'SCENE', dataSetName: 'Items',
+      tables: {Items: {
+        tableName: 'Items', modelBinding: {modelId: 'MODEL', modelName: 'Items'},
+        columns: [{name: 'id', type: 'string', isPrimaryKey: true}, {name: 'name', type: 'string'}],
+        views: {default: {autoLoad: false, rows: [{id: 'A', name: 'first'}, {id: 'B', name: 'second'}]}},
+      }},
+    }),
+  }))
+  const reload = ref(0)
+  const parent = defineComponent({setup: () => () => h(SparkPageRenderer, {key: reload.value, routeSnapshot, pageRuntime: runtime})})
+  const wrapper = mount(parent, {global: {stubs: {SparkComponentRenderer: false, 'spark-component-renderer': false}, plugins: [Spark.createPlugin(), router]}})
+  try {
+    await flushPromises()
+    const view = runtime.getDataSet('SCENE')?.getView('Items', 'default')
+    if (!view) throw new Error('Items@default missing')
+    view.setCurrentRowById('B')
+    view.setSelectedRows([view.rows[1]!])
+    view.updateEditingValue('B', 'name', 'draft-B')
+    expect(view.currentRow?.['id']).toBe('B')
+    expect(view.currentRowExplicit).toBe(true)
+    reload.value += 1
+    await flushPromises()
+    expect(runtime.destroyed).toBe(false)
+    expect(view.currentRow?.['id']).toBe('B')
+    expect(view.selectedRows.map(row => row['id'])).toEqual(['B'])
+    expect(view.currentRowExplicit).toBe(true)
+    expect(view.selectionExplicit).toBe(true)
+    expect(view.getEditingPatch('B')).toEqual({name: 'draft-B'})
+  } finally {wrapper.unmount(); runtime.dispose()}
 })

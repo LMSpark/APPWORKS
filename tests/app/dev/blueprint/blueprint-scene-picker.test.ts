@@ -1,7 +1,7 @@
 import {defineComponent, h, nextTick, ref} from 'vue'
 import {flushPromises, mount} from '@vue/test-utils'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
-import {DataSet, RequestState, resolveDataViewKey} from '@spark-appworks/spark-data'
+import {DataSet, RequestState, readDataViewKey, resolveDataViewKey} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, Spark, useSparkComponent} from '@spark-appworks/spark-component'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import RendererDialog from '@/../packages/spark-component/src/components/containers/layout/overlay/RendererDialog/RendererDialog.vue'
@@ -92,7 +92,7 @@ function makeState(options: {refreshError?: Error; deferred?: boolean; hiddenNam
   let completeRefresh: (() => void) | undefined
   const runtime = {instanceId: 'runtime-A', isLoaded: true, getDataSet:vi.fn((scenarioId:string)=>scenarioId===BLUEPRINT_SCENARIO_ID?activeBlueprintDataSet:undefined),
     dispose:vi.fn(),materialize:vi.fn(),resolveView: vi.fn((key: string) =>
-      !options.catalogMissing && key === CATALOG_KEY ? view : resolveDataViewKey(key,activeBlueprintDataSet))}
+      !options.catalogMissing && key === CATALOG_KEY ? view : resolveDataViewKey(readDataViewKey(key),activeBlueprintDataSet))}
   const state = {
     selectedNode,
     projectId: 'APP-A',

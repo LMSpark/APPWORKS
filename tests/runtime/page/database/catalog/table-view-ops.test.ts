@@ -357,7 +357,13 @@ describe('database/catalog/table/view-ops', () => {
     vi.spyOn(view, 'refresh').mockRejectedValueOnce(new Error('首次回读中断'))
     await expect(databaseCatalogTableSaveEdit(ds, view, edit)).rejects.toThrow('首次回读中断')
     expect(edit.savedId).toBeDefined()
+    http.rows['_base_dbInfo']!.push({rowid: 'DB2', Id: 'DB2', serverId: 'S1', Name: '另一库', ServerName: '主库', SchemaName: 'dbo'})
     await db.refresh()
+    expect(db.selectionExplicit).toBe(true)
+    expect(db.selectedRows.map(row => db.getPkKey(row))).toEqual(['DB1'])
+    const other = db.rows.find(row => db.getPkKey(row) === 'DB2')
+    if (!other) throw new Error('DB2 missing')
+    db.setSelectedRows([other])
     const before = http.requests.length
     await expect(databaseCatalogTableSaveEdit(ds, view, edit)).resolves.toBeUndefined()
     expect(submit).toHaveBeenCalledOnce()

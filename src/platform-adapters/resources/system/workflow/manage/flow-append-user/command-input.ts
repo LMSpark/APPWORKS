@@ -4,7 +4,7 @@
  * 边界：不保存业务数据，不生成权限或另建命令状态。
  * AI用途：确认加签前分开复核正式步骤目标和本次人员输入。
  */
-import {parseDataViewKey, resolveDataViewKey, type DataRow, type DataSet} from '@spark-appworks/spark-data'
+import {parseDataViewKey, readDataViewKey, resolveDataViewKey, type DataRow, type DataSet} from '@spark-appworks/spark-data'
 import {captureWorkflowUserSelection} from '@spark-appworks/spark-approval'
 
 export function readFlowAppendReceivers(input: unknown): string[] {
@@ -33,13 +33,14 @@ export function captureAppendSelection(dataSet: DataSet | undefined, input: Read
   const config = captureAppendConfiguration(dataSet, input), key = input['candidateViewKey']
   const descriptor = typeof key === 'string' ? parseDataViewKey(key) : null
   if (!dataSet?.scenarioId || typeof key !== 'string' || descriptor?.scope !== dataSet.scenarioId || descriptor.tableName !== 'AppendCandidates' || descriptor.viewId === 'default') throw Error('追加命令未绑定原候选视图')
-  const view = resolveDataViewKey(key, dataSet)
+  const binding = readDataViewKey(key)
+  const view = resolveDataViewKey(binding, dataSet)
   if (!view || view.dataTable?.resourceId !== 'workflow:append-candidates' || view.queryContext['nodeId'] !== config.nodeId) throw Error('追加候选与原节点不符')
   if (config.max < 1) throw Error('当前节点不可追加办理人')
   const selected = captureWorkflowUserSelection({view, input: readFlowAppendReceivers(input['receiveUsers']), min: Math.max(1, config.min), max: config.max, label: '追加办理'})
   return () => {
     config.assertCurrent(); selected.assertCurrent()
-    if (resolveDataViewKey(key, dataSet) !== view) throw Error('原追加候选实例已变化')
+    if (resolveDataViewKey(binding, dataSet) !== view) throw Error('原追加候选实例已变化')
   }
 }
 

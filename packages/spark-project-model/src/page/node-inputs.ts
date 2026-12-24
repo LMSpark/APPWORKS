@@ -59,7 +59,7 @@ type InputContexts = Readonly<{
   /** 可由多个视图共享的查询上下文。 */
   shared: Readonly<Record<string, DataViewQueryContext>> | undefined
   /** 按视图区分的查询上下文。 */
-  views: Readonly<Record<string, DataViewQueryContext>> | undefined
+  views: Readonly<Partial<Record<string, DataViewQueryContext>>> | undefined
 }>
 
 /** 仅对已深冻结的 JSON 快照执行，禁止未声明输入和重名覆盖。 */
@@ -74,7 +74,7 @@ export function resolveNodeInputs(input:unknown, ids:readonly string[], contexts
   const page=new Map<string,unknown>()
   const targets=new Map(Object.entries(contexts.views??{}))
   // 只核本次调用显式传入的查询条件，视图自身配置的默认条件仍由视图维护。
-  const queryNames=new Set([...Object.values(contexts.shared??{}),...targets.values()].flatMap(values=>Object.keys(values)))
+  const queryNames=new Set([...Object.values(contexts.shared??{}),...[...targets.values()].filter((values): values is DataViewQueryContext => values !== undefined)].flatMap(values=>Object.keys(values)))
   for(const [name,rule] of Object.entries(declarations)){
     const field=JSON.stringify(name)
     const declaration=`nodeInputs.declarations[${field}]`

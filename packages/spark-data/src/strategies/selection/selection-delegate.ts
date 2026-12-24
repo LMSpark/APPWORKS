@@ -42,6 +42,8 @@ export class SelectionDelegate {
   /** @internal version-cached pk→row Map: reused while host.rows reference is stable */
   private _cachedRows: DataRow[] | undefined
   private _cachedIdToRowMap: Map<string | number, DataRow> | undefined
+  /** @internal 上次自动定位时的 rows 引用，用来区分渲染重载和查询替换。 */
+  private _autoFirstRows: DataRow[] | undefined
 
     /** 绑定当前视图及当前行、选中行两类独立的变更通知。 */
 constructor(
@@ -114,8 +116,8 @@ constructor(
    * 数据加载完成后应用 autoCurrentFirst / autoSelectFirst 逻辑。
    *
    * updateFromServer() 替换了全部行引用，旧的 currentRow/selectedRows 指针已失效。
-   * 先强制清零（无事件），再通过正式 setter 写入新值；setter 发射领域事件，
-   * DataSet.onAnyViewChange 订阅者（如 SparkPageRenderer）因此能正确收到事件。
+   * 显式当前行或选择集若仍在本次结果中则保留；查询替换后行对象已变，仍通知订阅方。
+   * 其余情况先强制清零（无事件），再通过正式 setter 写入新值。
    *
    * autoCurrentFirst / autoSelectFirst 彼此独立，各自触发自己的事件。
    * 单选模式下 setCurrentRow 内部会自动同步 selectedRows，这里用
@@ -123,14 +125,21 @@ constructor(
    */
   applyAutoFirst(): void {
     const host = this.host
+    const keepCurrent = this.currentRowExplicit
+    const keepSelected = this.selectionExplicit
+    const rowsReplaced = this._autoFirstRows !== undefined && host.rows !== this._autoFirstRows
     const prevHadCurrent = host._currentRowId !== null || host._keylessCurrentRow !== null
     const prevHadSelected = host._selectedRowIds.length > 0 || host._keylessSelectedRows.length > 0
-    host._currentRowId = null
-    host._keylessCurrentRow = null
-    host._selectedRowIds = []
-    host._keylessSelectedRows = []
-    this._currentOrigin = 'none'
-    this._selectedOrigin = 'none'
+    if (!keepCurrent) {
+      host._currentRowId = null
+      host._keylessCurrentRow = null
+      this._currentOrigin = 'none'
+    }
+    if (!keepSelected) {
+      host._selectedRowIds = []
+      host._keylessSelectedRows = []
+      this._selectedOrigin = 'none'
+    }
 
     const firstRow = host.rows[0] ?? null
     const firstPk = firstRow !== null ? (host.getPkKey(firstRow) ?? null) : null
@@ -138,32 +147,35 @@ constructor(
     this._autoApplying = true
     try {
       // ── autoCurrentFirst ──
-      if (host.autoCurrentFirst !== false && firstRow !== null && host.primaryKey === '') {
+      if (!keepCurrent && host.autoCurrentFirst !== false && firstRow !== null && host.primaryKey === '') {
         this._suppressSelectionSync = true
         this.setCurrentRow(firstRow)
         this._suppressSelectionSync = false
-      } else if (host.autoCurrentFirst !== false && firstPk !== null) {
+      } else if (!keepCurrent && host.autoCurrentFirst !== false && firstPk !== null) {
         // 抑制单选同步，让 autoSelectFirst 独立控制
         this._suppressSelectionSync = true
         this._setCurrentId(firstPk)
         this._suppressSelectionSync = false
-      } else if (prevHadCurrent) {
+      } else if (!keepCurrent && prevHadCurrent) {
         this.emitCurrentRowChanged()
       }
 
       // ── autoSelectFirst ──
-      if (host.autoSelectFirst !== false && firstRow !== null && host.primaryKey === '') {
+      if (!keepSelected && host.autoSelectFirst !== false && firstRow !== null && host.primaryKey === '') {
         this.setSelectedRows([firstRow])
-      } else if (host.autoSelectFirst !== false && firstPk !== null) {
+      } else if (!keepSelected && host.autoSelectFirst !== false && firstPk !== null) {
         this._setSelectedIds([firstPk])
-      } else if (prevHadSelected) {
+      } else if (!keepSelected && prevHadSelected) {
         this.emitSelectedRowsChanged()
       }
+      if (keepCurrent && rowsReplaced) this.emitCurrentRowChanged()
+      if (keepSelected && rowsReplaced) this.emitSelectedRowsChanged()
     } finally {
       this._autoApplying = false
     }
-    this._currentOrigin = host.currentRow ? 'auto' : 'none'
-    this._selectedOrigin = host.selectedRows.length > 0 ? 'auto' : 'none'
+    if (!keepCurrent) this._currentOrigin = host.currentRow ? 'auto' : 'none'
+    if (!keepSelected) this._selectedOrigin = host.selectedRows.length > 0 ? 'auto' : 'none'
+    this._autoFirstRows = host.rows
   }
 
   // ─────────────────────────────────────────────

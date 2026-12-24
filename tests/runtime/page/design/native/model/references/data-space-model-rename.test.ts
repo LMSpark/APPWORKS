@@ -1,6 +1,6 @@
 import type { DataViewKey } from '@spark-appworks/spark-data'
 import {afterEach, describe, expect, it, vi} from 'vitest'
-import {DataView, resolveDataViewKey, type DataSet} from '@spark-appworks/spark-data'
+import {DataView, readDataViewKey, resolveDataViewKey, type DataSet} from '@spark-appworks/spark-data'
 import {LowcodeDataSpaceModelRenameTools} from '../../../../../../../src/platform-adapters/data-space/model-source/rename/model-rename-tools'
 import {createModelRenameHandle, createModelRenameHost} from '../../../../../../../src/platform-adapters/data-space/model-source/rename/model-rename-session'
 import {createTestProjectToolFileExecutor, dataSpacePageFixture} from '../../data-space-page.fixture'
@@ -474,7 +474,7 @@ describe('formal model registration rename', () => {
     expect(persisted.props.label).toBe('A@Orders@shared')
     expect(saved).toEqual(['TOOL/rule.json']); expect(writes(f)).toHaveLength(1)
     const reopened = await f.open('A'),text=await readToolFile(reopened.metadataDataSet,'TOOL','rule.json'),definition=JSON.parse(text) as {props?:{dataViewKey?:string}}
-    const view = resolveDataViewKey(String(definition.props?.dataViewKey), reopened.definitionDataSet!)!
+    const view = resolveDataViewKey(readDataViewKey(definition.props?.dataViewKey), reopened.definitionDataSet!)!
     await view.refresh(); expect(view.rows).toMatchObject([{rowid: 'O1'}])
     expect(f.workspaces[0]!.getActivePageTool()).toBeNull()
   })

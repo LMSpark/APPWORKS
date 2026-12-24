@@ -99,6 +99,12 @@ function collectHostCommandRouteKeys(value:unknown,keys:Set<string>):void{
  for(const item of Object.values(value))collectHostCommandRouteKeys(item,keys)
 }
 
+function resolveHostCommandRow(context: Pick<HostCommandInputContext, 'scope' | 'dataSource'>): DataRow | undefined {
+  if (context.scope?.row) return context.scope.row
+  const view = context.dataSource
+  return view?.currentRowExplicit ? view.currentRow ?? undefined : undefined
+}
+
 function resolveHostCommandInput(value:unknown,context:HostCommandInputContext):unknown{
  if(Array.isArray(value))return value.map(item=>resolveHostCommandInput(item,context))
  if(!isRecord(value))return value
@@ -121,11 +127,11 @@ function resolveHostCommandInput(value:unknown,context:HostCommandInputContext):
   return selected
  }
  if(record['$rowKey']===true) {
-  const row=context.scope?.row
+  const row=resolveHostCommandRow(context)
   return row && context.dataSource ? context.dataSource.getPkKey(row) : undefined
  }
- if(record['$row']===true)return context.scope?.row
- if(typeof record['$row']==='string')return context.scope?.row?.[record['$row']]
+ if(record['$row']===true)return resolveHostCommandRow(context)
+ if(typeof record['$row']==='string')return resolveHostCommandRow(context)?.[record['$row']]
  if(record['$prompt']===true)return context.promptValue
  return Object.fromEntries(Object.entries(record).map(([key,item])=>[key,resolveHostCommandInput(item,context)]))
 }
@@ -775,8 +781,9 @@ function captureHostRow(action: HostCommandAction, ctx: ActionExecutionContext, 
     if (refs.length !== current.length || refs.some((ref, i) => ref !== current[i])) throw Error('host-command 行参数已变化')
   }
   if (!refs.length) return {checkRow: checkReferences, ownsSource: () => true}
-  const row = scope?.row
+  const scoped = Boolean(scope?.row)
   const view = ctx.getDataSource?.()
+  const row = resolveHostCommandRow({scope, dataSource: view})
   const query = view?.captureRefreshTarget()
   const read = view?.resultKind === undefined ? undefined : view.captureReadResult()
   const fields = view?.effectivePkFields ?? []
@@ -790,7 +797,8 @@ function captureHostRow(action: HostCommandAction, ctx: ActionExecutionContext, 
     if (!query?.()) throw Error('host-command 原行已失效')
     read?.()
     checkFields?.()
-    if (!row || scope.row !== row || !view || view.destroyed || ctx.getDataSource?.() !== view
+    const stillSame = scoped ? scope?.row === row : !!view && view.currentRowExplicit && view.currentRow === row
+    if (!row || !stillSame || !view || view.destroyed || ctx.getDataSource?.() !== view
       || key === undefined || view.getPkKey(row) !== key) throw Error('host-command 原行已失效')
     const current = view.effectivePkFields
     const membership = { present: false }

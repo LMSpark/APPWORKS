@@ -1,7 +1,7 @@
-import {describe, expect, it} from 'vitest'
+import {describe, expect, it, vi} from 'vitest'
 import {SparkData, DataSpaceQueryContext, DataSpaceQueryTable} from '@spark-appworks/spark-data'
 
-async function openItems() {
+async function openItems(readRows?: () => Array<{id: string; name: string}>) {
   const dataSet = SparkData.createDataSet({
     scenarioId: 'SCENE', dataSetName: 'Items',
     tables: {Items: {
@@ -14,12 +14,14 @@ async function openItems() {
   if (!view) throw new Error('Items@default missing')
   const identity = {scenarioId: 'SCENE', metaName: 'Items'}
   const table = new DataSpaceQueryTable(identity)
-  const rows = view.rows.map(row => ({...row, lingma_sys_params: {r: [], e: ['name'], d: true, h: [], m: []}}))
-  const context = new DataSpaceQueryContext({
-    identity, scope: 'fixture', readScope: () => 'fixture',
-    snapshot: table.applyResult({Result: {primaryKeyField: 'id', allowAdd: true, data: {Items: rows, Count: rows.length}}}),
-  })
-  view.bindQueryExecutor({executeQuery: async () => context})
+  view.bindQueryExecutor({executeQuery: async () => {
+    const source = readRows?.() ?? view.rows.map(row => ({id: String(row['id']), name: String(row['name'])}))
+    const rows = source.map(row => ({...row, lingma_sys_params: {r: [], e: ['name'], d: true, h: [], m: []}}))
+    return new DataSpaceQueryContext({
+      identity, scope: 'fixture', readScope: () => 'fixture',
+      snapshot: table.applyResult({Result: {primaryKeyField: 'id', allowAdd: true, data: {Items: rows, Count: rows.length}}}),
+    })
+  }})
   await view.loadFromServer()
   return {dataSet, view}
 }
@@ -42,8 +44,44 @@ describe('DataView selection origin', () => {
       expect(view.currentRowExplicit).toBe(true)
       expect(view.selectionExplicit).toBe(true)
       await view.refresh()
+      expect(view.currentRow?.['id']).toBe('B')
+      expect(view.selectedRows.map(row => row['id'])).toEqual(['B'])
+      expect(view.currentRowExplicit).toBe(true)
+      expect(view.selectionExplicit).toBe(true)
+      const currentRowChanged = vi.fn()
+      view.events.on('currentRowChanged', currentRowChanged)
+      await view.refresh()
+      expect(view.currentRow?.['id']).toBe('B')
+      expect(view.currentRowExplicit).toBe(true)
+      expect(currentRowChanged).toHaveBeenCalled()
+    } finally {dataSet.destroy()}
+  })
+
+  it('keeps an explicit current row and selection when auto selection runs again', async () => {
+    const {dataSet, view} = await openItems()
+    try {
+      view.setCurrentRowById('B')
+      view.setSelectedRows([view.rows[1]!])
+      view.updateEditingValue('B', 'name', 'draft-B')
+      view.initAutoSelection()
+      expect(view.currentRow?.['id']).toBe('B')
+      expect(view.selectedRows.map(row => row['id'])).toEqual(['B'])
+      expect(view.currentRowExplicit).toBe(true)
+      expect(view.selectionExplicit).toBe(true)
+      expect(view.getEditingPatch('B')).toEqual({name: 'draft-B'})
+    } finally {dataSet.destroy()}
+  })
+
+  it('returns to the auto pointer when a refresh drops the explicit row', async () => {
+    let rows = [{id: 'A', name: 'first'}, {id: 'B', name: 'second'}]
+    const {dataSet, view} = await openItems(() => rows)
+    try {
+      view.setCurrentRowById('B')
+      view.setSelectedRows([view.rows[1]!])
+      rows = [{id: 'A', name: 'first'}]
+      await view.refresh()
+      expect(view.rows.map(row => row['id'])).toEqual(['A'])
       expect(view.currentRow?.['id']).toBe('A')
-      expect(view.selectedRows.map(row => row['id'])).toEqual(['A'])
       expect(view.currentRowExplicit).toBe(false)
       expect(view.selectionExplicit).toBe(false)
     } finally {dataSet.destroy()}

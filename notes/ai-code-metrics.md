@@ -12667,6 +12667,78 @@
 - 先复现默认开关下 delete-current 未禁用。实现后定向 5 文件 306 项、级联与汇总 71 项通过。首轮全量 1 项工作流计算字段超时，原文件 55 项通过。定版根测试 `--maxWorkers=3` 953 文件 20,895 项通过。15 包 3,690 项通过。typecheck、lint、verify:ai-codegen、verify:class-model 通过。
 - 未写知识库。2027-01-22 回填 30 天存活，复查自动首行零派发、显式选择后原行变更、刷新后回到自动指针及级联仍可读当前行。
 
+### 2026-12-24 公共包连续落地：工具栏连击重核
+
+- 小复杂度。盘点后补工具栏宿主命令连击反例。人工改码 0 次。
+- 首次命令尚未返回时再次点击，仍只派发原键一次。反例先写后跑，现状已锁住发起按钮，未改生产路径。定向工具栏 42 项通过。定版根测试 `--maxWorkers=3` 953 文件 20,992 项通过。typecheck、lint、verify-file-size 通过。
+- 未写知识库。2027-01-24 回填 30 天存活，复查工具栏连击只派发一次。其后公共包剩余缺口主要是缺权限载荷策略、实服回执和双企业生效绑定，需服务合同或授权后再开。
+
+### 2026-12-24 公共包连续落地：重名模型诊断
+
+- 小复杂度。盘点后让诊断入口把模型名称不唯一报告为 `ambiguous-table`，解析入口仍抛错。人工改码 0 次。
+- 反例先失败：诊断入口原先把重名抛出。改后 `diagnoseDataViewKey` 与 `diagnoseDataViewMember` 返回失败诊断。正式生成 ClassModel 后分片含新状态。spark-data 1,985 项通过。定版根测试 `--maxWorkers=3` 953 文件 20,991 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
+- 未写知识库。2027-01-24 回填 30 天存活，复查重名完整键诊断为 `ambiguous-table`，解析仍拒绝且不回退第一张表。
+
+### 2026-12-24 公共包连续落地：可选视图结果键
+
+- 小复杂度。盘点后把原生功能页可选结果表收成 `DataViewKey`。人工改码 0 次。
+- `useFeaturePageRuntime.optionalResults` 不再用裸 `string` 作键。类型反例改前失败，改后根类型检查通过。定向原生生命周期 83 项、渠道页 46 项通过。定版根测试 `--maxWorkers=3` 953 文件 20,991 项通过。lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
+- 未写知识库。2027-01-24 回填 30 天存活，复查可选结果只按完整视图键读取，裸名不能作为结果键。
+
+### 2026-12-24 公共包连续落地：过滤翻页后的表单与撤销
+
+- 中等复杂度。补过滤翻页后当前行 discard 与表单提交复核。人工改码 0 次。
+- 显式当前行离开结果集后，`discard-changes` 的 `target:'current'` 与 `submit-current-form` 零派发，不把自动首选行当成撤销或提交目标。原行仍在时只按原键办理一次；撤写许可后表单提交零派发。首轮反例因未保存草稿阻断过滤翻页、以及表单改项与编辑草稿不一致而失败，修正夹具后通过。未改生产路径。定版根测试 `--maxWorkers=3` 953 文件 20,990 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
+- 未写知识库。2027-01-24 回填 30 天存活，复查过滤翻页后表单与当前行撤销零派发，以及原行仍在时一次办理。
+
+### 2026-12-24 公共包连续落地：确认期间剩余动作
+
+- 中等复杂度。补确认期间 host-command、append-row、set-field、navigate、message-row、discard-changes 的原目标复核。人工改码 0 次。
+- 确认时换当前行或触发行后上述动作零派发。触发行与当前行不同时仍按声明取原目标，稳定对照只按原键派发一次。反例先写后跑，现状已停办，未改生产路径。定版根测试 `--maxWorkers=3` 953 文件 20,986 项通过。spark-component 443 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
+- 未写知识库。2027-01-23 回填 30 天存活，复查确认期间换行零派发，以及触发行与当前行不同时按原目标办理。
+
+### 2026-12-24 公共包连续落地：同调用命名视图与重名绑定
+
+- 中等复杂度。补同一调用内同表命名视图隔离，以及正式模型名不唯一时的绑定拒绝。人工改码 0 次。
+- 同一 `PageRuntime` 的 `pending` 与 `detail` 各自保留当前行、选择集和草稿。两个表共用 `modelName: Orders` 时，`resolveDataViewKey`、诊断入口和 `PageRuntime.resolveView` 拒绝完整键，不回退第一张表。反例先写后跑，现状已隔离并拒绝，未改生产路径。定版根测试 `--maxWorkers=3` 953 文件 20,966 项通过。spark-data 1,985 项、spark-component 423 项、spark-project-model 454 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
+- 未写知识库。2027-01-23 回填 30 天存活，复查同调用命名视图不串选择和草稿，以及重名模型绑定拒绝。
+
+### 2026-12-24 公共包连续落地：宿主命令禁用与新增继承
+
+- 中等复杂度。盘点后补宿主命令、导航禁用和新增继承的显式选择合同。人工改码 0 次。
+- 需要 `$row`/`$rowKey` 的宿主命令、带 `{field}` 的导航在自动首选时禁用。`append-row` 继承无触发行时只认显式当前行，自动首选零 `addRow`。过滤或翻页丢掉显式父行后继承和宿主命令零派发。反例先失败后修正。定版根测试 `--maxWorkers=3` 953 文件 20,962 项通过。spark-component 423 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
+- 未写知识库。2027-01-23 回填 30 天存活，复查自动首选时宿主命令和导航禁用、新增继承不认自动父行，以及显式当前行一次继承。
+
+### 2026-12-24 公共包连续落地：工具栏多选权限
+
+- 中等复杂度。工具栏删除/修改选择的权限范围改为只认显式选择。人工改码 0 次。
+- `RendererButton` 对 `delete-selected`/`patch-selected` 不再把自动勾选或布局当前行当作已选业务行。反例先失败后修正。首轮把表单编辑也收成仅显式当前行，草稿工作区和接口配置保存失败，改为多选动作走显式选择、表单编辑仍按当前行核许可。定版根测试 `--maxWorkers=3` 953 文件 20,957 项通过。spark-component 423 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
+- 未写知识库。2027-01-23 回填 30 天存活，复查自动勾选时删除选择禁用、显式无权行禁用，以及显式许可行一次删除。
+
+### 2026-12-24 公共包连续落地：剩余键与动作能力
+
+- 中等复杂度。盘点后继续收紧剩余视图键，并让动作能力解析的选中集只认显式选择。人工改码 0 次。
+- `inputScenario`、节点输入视图上下文、可选视图目标表和页面工具绑定收集改为 `DataViewKey`。`resolveActionDataCapabilities.selectedRows` 在自动首选时返回空，显式勾选后返回原行。触发行与当前行不同时按声明删除触发行。首轮反例失败后修正能力解析和类型合同。定版根测试 `--maxWorkers=3` 953 文件 20,956 项通过。spark-data 1,984 项、spark-component 423 项、spark-project-model 453 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
+- 未写知识库。2027-01-23 回填 30 天存活，复查自动首选不暴露业务选中集、裸输入场景键编译失败，以及触发行与当前行不同时按声明派发。
+
+### 2026-12-24 公共包连续落地：跨实例同名视图
+
+- 中等复杂度。补两个页面同时绑定同名视图的隔离反例。人工改码 0 次。
+- 两个 `PageRuntime` 同时解析 `SCENE@Items@default` 时各回本实例视图；未声明场景键拒绝；一侧改当前行、选择集和草稿不影响另一侧；释放一侧后另一侧仍可编辑。反例先写后跑，现状已隔离，未改生产解析路径。定版根测试 `--maxWorkers=3` 953 文件 20,955 项通过。spark-project-model 453 项、spark-component 423 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
+- 未写知识库。2027-01-23 回填 30 天存活，复查同名视图不串实例、错键拒绝，以及释放一侧后另一侧仍可编辑。
+
+### 2026-12-24 公共包连续落地：剩余动作复核
+
+- 中等复杂度。补过滤翻页后剩余当前行动作与选中集撤权反例。人工改码 0 次。
+- 显式当前行离开结果集后 set-field、navigate、message-row、move 零派发；选中集撤权后 selected delete/patch 零派发。许可仍在时只按原键派发一次。行内触发行仍用本次点击行。反例先写后跑，现状已零派发，未改生产动作路径。定版根测试 `--maxWorkers=3` 953 文件 20,954 项通过。spark-data 1,984 项、spark-component 423 项、spark-project-model 453 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
+- 未写知识库。2027-01-23 回填 30 天存活，复查过滤翻页后剩余动作零派发、选中集撤权零派发，以及稳定原键一次派发。
+
+### 2026-12-24 公共包连续落地：绑定收集与选择集复核
+
+- 高复杂度。在已提交的键合同与选择生命周期上继续收紧节点树绑定收集，并补选中集过滤翻页复核与显式选中后撤权。人工改码 0 次。
+- `visitSparkNodeDataViewBindings` 与 `collectDataViewKeys` 收成 `DataViewKey`。裸名在遍历边界失败。查询替换后剔除离开结果集的显式选中键，剩余原键仍可派发；选中集空则 selected 动作零派发。显式当前行撤权后 delete/patch 零派发。包 typecheck 暴露上一批测试仍把裸字符串传给已收紧的公共入参，按 `DataViewKey` 与 `@ts-expect-error` 修正后通过。定版根测试 `--maxWorkers=3` 953 文件 20,945 项通过。spark-data 1,984 项、spark-component 423 项、spark-project-model 453 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
+- 未写知识库。2027-01-23 回填 30 天存活，复查裸绑定收集失败、选中集过滤翻页复核、剩余原键一次派发，以及显式选中后撤权零派发。
+
 ### 2026-12-24 公共包连续落地：键合同与选择生命周期
 
 - 高复杂度。在已提交的 DataViewKey 与显式选择合同上继续收紧剩余公共键，并补渲染重载与宿主命令缺口。人工改码 0 次。

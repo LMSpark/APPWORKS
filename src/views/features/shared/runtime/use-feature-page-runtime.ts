@@ -118,7 +118,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
   }, false)
   const ready = ref(false), loading = ref(false), error = ref('')
   const reloadBlocked = ref(false)
-  const optionalResults = shallowRef<ReadonlyMap<string, DataView | Error>>(new Map())
+  const optionalResults = shallowRef<ReadonlyMap<DataViewKey, DataView | Error>>(new Map())
   const readTarget = () => ({
     projectId: resolveExecutionProjectId(route.path),
     scenario: route.meta['blueprintScenarioId'],

@@ -111,6 +111,7 @@ import type {
   SparkNodeTreeSetPropsParams,
 } from './spark-node-tree-types.js'
 import type { SparkNodeLocation } from './spark-node-tree-types.js'
+import type { DataViewKey } from '../core/data-view-key.js'
 import { visitSparkNodeDataViewBindings } from './spark-node-tree-visit-bindings.js'
 
 export { SPARK_PAGE_NODE_TYPE, SPARK_PAGE_ROOT_ID } from './spark-node-tree-types.js'
@@ -490,8 +491,8 @@ export class SparkNodeTree {
    * 不作为绑定配置递归解释。
    *
    */
-  collectDataViewKeys(): Set<string> {
-    const keys = new Set<string>()
+  collectDataViewKeys(): Set<DataViewKey> {
+    const keys = new Set<DataViewKey>()
     visitSparkNodeDataViewBindings([this._root], key => keys.add(key))
     return keys
   }

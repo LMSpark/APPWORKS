@@ -58,6 +58,8 @@ export function registerAppendCases({createDataView, createPageService, createAc
           expect(second).not.toHaveBeenCalled()
           if (['stable','cursor','mirror'].includes(change)) {
             expect(add).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({title:'child',name:'Bob',parentId:2,kind:{name:'item'}}))
+          } else if (change === 'missing') {
+            expect(add).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({title:'child',name:'Alice',parentId:1,kind:{name:'item'}}))
           } else {
             expect(add).not.toHaveBeenCalled()
             expect(service.showMessage).not.toHaveBeenCalledWith('done',expect.anything())

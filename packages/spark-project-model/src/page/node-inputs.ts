@@ -46,7 +46,7 @@ function accepts(rule:NodeInputRule,value:unknown):boolean {
 }
 
 /** 校验声明目标，即使本次省略了该可选参数也不能引用未声明的空间。 */
-export function inputScenario(key:string, ids:readonly string[], source=''):string {
+export function inputScenario(key:DataViewKey, ids:readonly string[], source=''):string {
   const descriptor=parseDataViewKey(key)
   if(!descriptor?.scope || descriptor.crossPage || !ids.includes(descriptor.scope) || key.split('@').some(part=>part.trim()!==part)){
     throw new Error(`${source}viewInputs 必须使用已声明场景的完整视图键: ${key}`)
@@ -59,7 +59,7 @@ type InputContexts = Readonly<{
   /** 可由多个视图共享的查询上下文。 */
   shared: Readonly<Record<string, DataViewQueryContext>> | undefined
   /** 按视图区分的查询上下文。 */
-  views: Readonly<Partial<Record<string, DataViewQueryContext>>> | undefined
+  views: Readonly<Partial<Record<DataViewKey, DataViewQueryContext>>> | undefined
 }>
 
 /** 仅对已深冻结的 JSON 快照执行，禁止未声明输入和重名覆盖。 */
@@ -72,9 +72,13 @@ export function resolveNodeInputs(input:unknown, ids:readonly string[], contexts
     if(!Object.hasOwn(declarations,name))throw new Error(`nodeInputs.args[${JSON.stringify(name)}] 未声明的实参`)
   }
   const page=new Map<string,unknown>()
-  const targets=new Map(Object.entries(contexts.views??{}))
+  const targets=new Map<DataViewKey, DataViewQueryContext>()
+  for(const [key,values] of Object.entries(contexts.views??{})){
+    if(!isDataViewKey(key)||values===undefined)continue
+    targets.set(key,values)
+  }
   // 只核本次调用显式传入的查询条件，视图自身配置的默认条件仍由视图维护。
-  const queryNames=new Set([...Object.values(contexts.shared??{}),...[...targets.values()].filter((values): values is DataViewQueryContext => values !== undefined)].flatMap(values=>Object.keys(values)))
+  const queryNames=new Set([...Object.values(contexts.shared??{}),...targets.values()].flatMap(values=>Object.keys(values)))
   for(const [name,rule] of Object.entries(declarations)){
     const field=JSON.stringify(name)
     const declaration=`nodeInputs.declarations[${field}]`

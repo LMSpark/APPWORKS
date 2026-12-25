@@ -1,5 +1,6 @@
-import {expect, it} from 'vitest'
-import {visitSparkNodeDataViewBindings} from '../../node-tree/spark-node-tree-visit-bindings'
+import {expect, expectTypeOf, it} from 'vitest'
+import {SparkNodeTree, visitSparkNodeDataViewBindings} from '../../node-tree/spark-node-tree'
+import type {DataViewKey} from '../../core/data-view-key'
 
 it('keeps row fields on their own view when options and actions share the component', () => {
   const seen: Array<[string, string | undefined]> = []
@@ -100,4 +101,16 @@ it('keeps editor catalogs independent of the edited field and literal payloads',
   expect(seen).toHaveLength(4)
   expect(seen).toContainEqual(['A@Orders@edit','formula'])
   for (const name of ['Inputs','Public','Fields']) expect(seen).toContainEqual([`A@${name}@all`,undefined])
+})
+
+it('collects only DataViewKey bindings and rejects a bare runtime name', () => {
+  expectTypeOf<ReturnType<SparkNodeTree['collectDataViewKeys']>>().toEqualTypeOf<Set<DataViewKey>>()
+  const tree = SparkNodeTree.fromRuleJson([{id:'orders', type:'r-table', props:{
+    dataViewKey:'S@Orders@list', optionDataViewKey:'S@States@list',
+  }}])
+  expect([...tree.collectDataViewKeys()].sort()).toEqual(['S@Orders@list', 'S@States@list'])
+  const bare: string[] = []
+  expect(() => visitSparkNodeDataViewBindings([{id:'orders', type:'r-table', props:{dataViewKey:'Orders'}}],
+    key => bare.push(key))).toThrow(/视图绑定/)
+  expect(bare).toEqual([])
 })

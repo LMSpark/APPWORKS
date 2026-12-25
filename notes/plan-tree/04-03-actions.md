@@ -44,6 +44,16 @@
 
 ## 验收标准
 
+2026-12-24 公共包连续落地（04-03-01，本地验证）。[过滤或翻页丢掉显式行](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L621)后，当前行 discard 与 `submit-current-form` 零派发；原行仍在且许可仍在时只按原键办理一次。根测试 `--maxWorkers=3` 953 文件 20,990 项通过。未接实服回执。
+
+2026-12-24 公共包连续落地（04-03-01，本地验证）。[确认期间剩余动作](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L304)在换当前行或触发行后，host-command、append-row、set-field、navigate、message-row、discard-changes 零派发。触发行与当前行不同时仍按声明取原目标；稳定对照只按原键派发一次。反例先写后跑，现状已停办。根测试 `--maxWorkers=3` 953 文件 20,986 项通过。未接实服回执。
+
+2026-12-24 公共包连续落地（04-03-01，本地验证）。[需要原行的宿主命令](../../packages/spark-component/src/page/actions/executor-helpers.ts#L712)和[带字段占位的导航](../../packages/spark-component/src/page/actions/executor-helpers.ts#L702)在自动首选时禁用；[新增继承](../../packages/spark-component/src/page/actions/executor-helpers.ts#L205)无触发行时只认显式当前行。过滤或翻页丢掉显式父行后继承和宿主命令零派发。根测试 `--maxWorkers=3` 953 文件 20,962 项通过。未接实服回执。
+
+2026-12-24 公共包连续落地（04-03-01，本地验证）。[触发行与当前行不同](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L527)时按声明删除触发行，不改认当前行。根测试 `--maxWorkers=3` 953 文件 20,956 项通过。未接实服回执。
+
+2026-12-24 公共包连续落地（04-03-01，本地验证）。[剩余当前行动作](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L385)在显式行离开结果集后零派发；[选中集撤权](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L471)后 selected 变更零派发。稳定对照只按原键派发一次。根测试 `--maxWorkers=3` 953 文件 20,954 项通过。未接实服回执。
+
 2026-12-21 第 1260 批（04-03-01，本地）。[标准按钮条件](../../packages/spark-component/src/components/containers/layout/action/RendererButton/button-route-visibility.ts#L12)要求单值，路由仍保留重复参数。[条件组合](../../packages/spark-component/src/tests/runtime/button-route-visibility.test.ts#L20)区分单值可用、存在和缺失。[宿主合同](../../packages/spark-component/src/page/context/buildPageContext.ts#L44)允许按固定动作标识区分同名命令。按钮传声明，派发传实际输入，最终业务核验仍归宿主。[递交移交](03-05-05-03-bid-acceptance.md#验收标准)核新旧请求与同页其他动作。
 
 2026-12-21 [第 1273 批](../data-space-retirement-ledger.md#appworks-operation-handoff-1273)（04-03-01）。宿主命令的路由 JSON 仅在声明可选且键不存在时允许省略。损坏、多值与缺失必填项在[执行前停止](../../packages/spark-component/src/page/actions/action-executor.ts#L114)。有值时保留原解析，JSON 文本 null 不能触发回退。

@@ -361,3 +361,35 @@ it('does not expose a disposed named view through key, member or capability bind
     expect(resolveDataViewKey('Users@default',ds)).toBe(ds.getView('Users','default'))
   }finally{ds.destroy()}
 })
+
+it('rejects a scoped model name that matches more than one table', () => {
+  const dataSet = DataSet.fromJson({
+    scenarioId: 'SCENE', dataSetName: 'Orders',
+    tables: {
+      OrdersA: {
+        tableName: 'OrdersA', modelBinding: {modelId: 'A', modelName: 'Orders'},
+        columns: [{name: 'id', type: 'string', isPrimaryKey: true}],
+        views: {default: {autoLoad: false, rows: [{id: 'A'}]}},
+      },
+      OrdersB: {
+        tableName: 'OrdersB', modelBinding: {modelId: 'B', modelName: 'Orders'},
+        columns: [{name: 'id', type: 'string', isPrimaryKey: true}],
+        views: {default: {autoLoad: false, rows: [{id: 'B'}]}},
+      },
+    },
+  })
+  try {
+    expect(dataSet.getView('OrdersA', 'default')?.rows[0]?.['id']).toBe('A')
+    expect(dataSet.getView('OrdersB', 'default')?.rows[0]?.['id']).toBe('B')
+    expect(() => resolveDataViewKey('SCENE@Orders@default', dataSet)).toThrow('视图绑定模型名称不唯一')
+    expect(diagnoseDataViewKey('SCENE@Orders@default', dataSet)).toMatchObject({
+      ok: false, status: 'ambiguous-table', message: '视图绑定模型名称不唯一: SCENE@Orders',
+    })
+    expect(diagnoseDataViewMember({
+      dataViewKey: 'SCENE@Orders@default', dataMember: DataMember.Rows,
+    }, dataSet)).toMatchObject({
+      ok: false, status: 'ambiguous-table', message: '视图绑定模型名称不唯一: SCENE@Orders',
+    })
+    expect(resolveDataViewKey('OrdersA@default', dataSet)).toBe(dataSet.getView('OrdersA', 'default'))
+  } finally { dataSet.destroy() }
+})

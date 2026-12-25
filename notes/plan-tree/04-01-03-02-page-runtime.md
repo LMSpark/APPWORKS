@@ -44,9 +44,15 @@
 
 ## 验收标准
 
+2026-12-24（公共包连续落地，本地验证）。[同一调用同表命名视图](../../tests/runtime/page/spark-page-renderer-event-lifecycle.test.ts#L200)各自保留当前行、选择集和草稿；未声明场景拒绝，缺失视图返回空。根测试 `--maxWorkers=3` 953 文件 20,966 项通过。未接实服回执。
+
+2026-12-24（公共包连续落地，本地验证）。[两个 PageRuntime 同名视图](../../tests/runtime/page/spark-page-renderer-event-lifecycle.test.ts#L139)各自解析本实例；错键拒绝；编辑隔离；释放一侧后另一侧仍可办理。根测试 `--maxWorkers=3` 953 文件 20,955 项通过。未接实服回执。
+
 2026-12-24（公共包连续落地，本地验证）。[PageRuntime.optionalViewKeys](../../packages/spark-project-model/src/page/runtime-page.ts#L56) 与 `viewInputs` 键改为 `DataViewKey`。[同一实例重挂渲染器](../../tests/runtime/page/spark-page-renderer-event-lifecycle.test.ts#L94)保留显式当前行、选择集和编辑草稿。根测试 `--maxWorkers=3` 953 文件 20,938 项通过。未接实服回执。
 
 2026-12-23（公共包连续落地，本地验证）。[双实例重载](../../tests/runtime/page/spark-page-renderer-event-lifecycle.test.ts#L51)同页挂两个 `PageRuntime`，重载一侧布局后另一侧脚本、样式和点击仍有效。[取消与退出](../../tests/runtime/page/save-dataset-recovery.test.ts#L739)复跑提交前退出、提交后退出和回读失败，已发事项不被当成可撤销草稿。导航、禁用条件和工具栏按钮只认显式当前行。根测试 `--maxWorkers=3` 953 文件 20,930 项通过。未接实服回执。
+
+2026-12-24（04-01-03-02-04，本地验证）。[确认期间剩余动作](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L304)覆盖 host-command、append-row、set-field、navigate、message-row、discard-changes：确认时换当前行或触发行均零派发，触发行与当前行不同时仍按原目标办理。根测试 `--maxWorkers=3` 953 文件 20,986 项通过。未接实服回执。
 
 2026-12-23（04-01-03-02-04，本地验证）。[确认重核反例](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L146)覆盖 `delete`、`patch`、`move`：确认期间换当前行或触发行、改选中行、撤销行或字段写许可、改写声明 patch、取消或关闭弹窗，均零 `removeRow` / `editRowById` / `moveTreeNode`。稳定对照只按原键 `0` 派发一次。独立 `confirm` 包装后仍核首次捕获，内层不改认新目标。[patch](../../packages/spark-component/src/page/actions/action-data.ts#L485)在弹窗前固定静态改项，返回后只核这份捕获。定向 4 文件 582 项、组件包 39 文件 423 项、根测试 `--maxWorkers=3` 953 文件 20,927 项通过。未接实服回执。
 

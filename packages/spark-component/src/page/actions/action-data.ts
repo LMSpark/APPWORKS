@@ -55,6 +55,7 @@ import {
   confirmIfNeeded,
   createActionNotifier,
   resolveActionTargetRows,
+  resolveAppendParentRow,
   type ActionNotifier,
 } from './executor-helpers'
 import { isCrudResult, isCrudSuccess, getCrudErrorMessage } from '../../components/containers/support/crud/crud-result-helpers.js'
@@ -104,7 +105,7 @@ export function ensureView(
   return dataSource
 }
 
-/** 捕获本次新增的目标视图、配置和继承来源。继承只能使用触发行的可读字段。 */
+/** 捕获本次新增的目标视图、配置和继承来源。继承只认触发行或显式当前行的可读字段。 */
 export function captureAppendTarget(desc: AppendRowAction, ctx: ActionExecutionContext, scope: ActionExecutionScope | undefined) {
   const {dataViewKey,idField} = desc
   const view = resolveActionDataCapabilities(dataViewKey,ctx).dataSource
@@ -117,7 +118,7 @@ export function captureAppendTarget(desc: AppendRowAction, ctx: ActionExecutionC
     ...Object.entries(desc.inheritFieldMap ?? {})]
   const source = () => ctx.getDataSource ? ctx.getDataSource() : view
   const parent = assignments.length ? source() : null
-  const row = resolveDataViewRow(parent, scope?.row)
+  const row = resolveAppendParentRow(parent, scope)
   const fields = [...new Set(assignments.map(([,field]) => field))]
   if (assignments.length && (!parent || !row || assignments.some(([target,field]) =>
     !target.trim() || !field.trim() || !Object.hasOwn(row,field) || row[field] === undefined))) {
@@ -130,7 +131,7 @@ export function captureAppendTarget(desc: AppendRowAction, ctx: ActionExecutionC
       || view.addActionState() !== 'enabled' || ctx.isCurrent?.() === false) return false
     query?.()
     view.dataSet?.formalQueryGuard?.()
-    if (parent && (source() !== parent || resolveDataViewRow(parent, scope?.row) !== row)) return false
+    if (parent && (source() !== parent || resolveAppendParentRow(parent, scope) !== row)) return false
     parent?.dataSet?.formalQueryGuard?.()
     proof?.()
     return true
@@ -175,7 +176,7 @@ export async function executeAppendRow(
   const payload = deepClone(toRaw(desc.appendPayload ?? {}))
   const inherited = (desc.inheritFields?.length ?? 0) > 0 || Object.keys(desc.inheritFieldMap ?? {}).length > 0
   const parent = inherited && ctx.getDataSource ? ctx.getDataSource() : view
-  const row = inherited ? resolveDataViewRow(parent, scope?.row) : null
+  const row = inherited ? resolveAppendParentRow(parent, scope) : null
   if (inherited && !row) throw Error('新增父行已变化')
   if (row) {
     for (const field of desc.inheritFields ?? []) payload[field] = deepClone(toRaw(row[field]))
@@ -192,7 +193,7 @@ export async function executeAppendRow(
       if (!inherited) return true
       if (!parent || parent.destroyed || (ctx.getDataSource && ctx.getDataSource() !== parent)) return false
       parent.dataSet?.formalQueryGuard?.()
-      return !!row && resolveDataViewRow(parent, scope?.row) === row
+      return !!row && resolveAppendParentRow(parent, scope) === row
     } catch {return false}
   }
   try {

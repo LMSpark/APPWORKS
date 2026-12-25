@@ -1,6 +1,7 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { bindFileResourceAdapter, DataSet, type DataViewKey } from '@spark-appworks/spark-data'
 import { PageRuntime, type PageRuntimeCall, type PageRuntimeOptions } from '../page/runtime-page'
+import { inputScenario } from '../page/node-inputs'
 import { capturePageRuntimeCall } from '../page/runtime-call'
 import { PageTool } from '../page/page-tool'
 import { ScenarioViewFile } from '../scenario/scenario-view-file'
@@ -832,7 +833,7 @@ it.each(['dispose','reload'])('rejects a deferred result after an observer initi
 
 it.each([true,false])('keeps declared inputs on their original optional view until a new assembly (deferred %s)',async deferred=>{
   const edit='A@Orders@edit',detail='A@Orders@detail'
-  const optionalViewKeys=[edit]
+  const optionalViewKeys: DataViewKey[]=[edit]
   const load=(available:boolean)=>DataSet.fromJson({scenarioId:'A',tables:{Orders:{
     columns:[{name:'id',type:'string',isPrimaryKey:true}],views:{default:{},detail:{},...(available?{edit:{}}:{})},
   }}})
@@ -860,7 +861,7 @@ it.each([true,false])('keeps declared inputs on their original optional view unt
   }finally{runtime.dispose()}
 })
 
-it.each([['Orders@edit'],['B@Orders@edit'],['#A@Orders@edit'],['A@Orders@edit','A@Orders@edit']])(
+it.each([['Orders@edit'],['B@Orders@edit'],['#A@Orders@edit'],['A@Orders@edit','A@Orders@edit']] as const)(
   'rejects invalid optional input scopes %s',(...keys)=>{
     expect(()=>new PageRuntime({pageId:'orders',scenarioIds:['A'],optionalViewKeys:keys,loadScenario:async id=>data(id)})).toThrow('optionalViewKeys')
   })
@@ -899,7 +900,7 @@ it('takes each scenario and view input once for the validated invocation',()=>{
   let shared=0, direct=0, main=0, optional=0
   const runtime=new PageRuntime({pageId:'orders',scenarioIds:['A','B'],loadScenario:async id=>data(id),
     get mainScenarioId(){return ++main===1?'A':'B'},
-    get optionalViewKeys(){return [++optional===1?'A@Orders@edit':'B@Orders@edit']},
+    get optionalViewKeys(): readonly DataViewKey[] {return [++optional===1?'A@Orders@edit':'B@Orders@edit']},
     get scenarioInputs(){return {A:{active:++shared!==1}}},
     get viewInputs(){return {'A@Orders@list':{limit:++direct===1?0:9}}},
   })
@@ -912,6 +913,32 @@ it('takes each scenario and view input once for the validated invocation',()=>{
   } finally {runtime.dispose()}
 })
 
+it('rejects a page binding whose model name matches more than one table', async () => {
+  const runtime = new PageRuntime({
+    tool: tool(), scenarioIds: ['SCENE'], mainScenarioId: 'SCENE',
+    loadScenario: async () => DataSet.fromJson({
+      dataSetName: 'SCENE', scenarioId: 'SCENE',
+      tables: {
+        OrdersA: {
+          tableName: 'OrdersA', modelBinding: {modelId: 'A', modelName: 'Orders'},
+          columns: [{name: 'id', type: 'string', isPrimaryKey: true}],
+          views: {default: {autoLoad: false, rows: [{id: 'A'}]}},
+        },
+        OrdersB: {
+          tableName: 'OrdersB', modelBinding: {modelId: 'B', modelName: 'Orders'},
+          columns: [{name: 'id', type: 'string', isPrimaryKey: true}],
+          views: {default: {autoLoad: false, rows: [{id: 'B'}]}},
+        },
+      },
+    }),
+  })
+  try {
+    await runtime.load()
+    expect(() => runtime.resolveView('SCENE@Orders@default')).toThrow('视图绑定模型名称不唯一')
+    expect(runtime.getDataSet('SCENE')?.getView('OrdersA', 'default')?.rows[0]?.['id']).toBe('A')
+  } finally { runtime.dispose() }
+})
+
 it('keeps optional view keys and view inputs on DataViewKey', () => {
   expectTypeOf<PageRuntimeOptions['optionalViewKeys']>().toEqualTypeOf<readonly DataViewKey[] | undefined>()
   expectTypeOf<PageRuntimeCall['optionalViewKeys']>().toEqualTypeOf<readonly DataViewKey[] | undefined>()
@@ -919,4 +946,8 @@ it('keeps optional view keys and view inputs on DataViewKey', () => {
   // @ts-expect-error 裸模型名不能作为可选视图键
   const bare: PageRuntimeOptions['optionalViewKeys'] = ['Orders']
   expect(bare).toEqual(['Orders'])
+  expectTypeOf(inputScenario).parameter(0).toEqualTypeOf<DataViewKey>()
+  // @ts-expect-error 裸模型名不能作为输入场景键
+  const bareScenario: Parameters<typeof inputScenario>[0] = 'Orders'
+  expect(bareScenario).toBe('Orders')
 })

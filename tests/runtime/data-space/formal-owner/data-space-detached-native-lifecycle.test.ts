@@ -1,12 +1,12 @@
 import {flushPromises, mount} from '@vue/test-utils'
 import {defineComponent, h, watch} from 'vue'
 import {createMemoryHistory, createRouter} from 'vue-router'
-import {DataSet, bindDataSetReadonlyCommandQuery, type DataViewKey} from '@spark-appworks/spark-data'
+import {DataSet, bindDataSetReadonlyCommandQuery, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {Spark} from '@spark-appworks/spark-component'
 import {SystemPageIdentityPool} from '../../../../packages/spark-app/src/router/system-page-identity/system-page-identity-pool'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
-import {expect, it, vi} from 'vitest'
+import {expect, expectTypeOf, it, vi} from 'vitest'
 import {DataSpaceFixtureHttpClient, connectedView} from './runtime-api.fixture'
 
 const nativeLoader = vi.hoisted(() => vi.fn())
@@ -726,4 +726,9 @@ it.each(['before','independent-before','independent-after','optional','optional-
       if (mode.endsWith('before')) expect(http.queryRequests.length).toBeLessThanOrEqual(1)
     }
   } finally {wrapper.unmount();if(!ds.destroyed)ds.destroy()}
+})
+
+it('keeps optional native view results on DataViewKey', () => {
+  expectTypeOf<ReturnType<typeof useFeaturePageRuntime>['optionalResults']['value']>()
+    .toEqualTypeOf<ReadonlyMap<DataViewKey, DataView | Error>>()
 })

@@ -277,6 +277,10 @@ function resolveBindingTable(descriptor: DataViewKeyDescriptor, dataSet: DataSet
   return tables[0]
 }
 
+function readAmbiguousTableMessage(error: unknown): string | undefined {
+  return error instanceof Error && error.message.startsWith('视图绑定模型名称不唯一:') ? error.message : undefined
+}
+
 /** 表可保留已释放视图供清理，运行绑定只接收当前仍可使用的命名视图。 */
 function resolveActiveView(descriptor: DataViewKeyDescriptor, dataSet: DataSetContract, member?: DataMember): DataView | undefined {
   const view = resolveBindingTable(descriptor, dataSet)?.getView(descriptor.viewId)
@@ -358,12 +362,13 @@ export function resolveDataViewMemberBinding(
   }
 }
 
-/** 区分视图键有效、键格式不合法以及数据集、表或视图缺失的定位结果。 */
+/** 区分视图键有效、键格式不合法以及数据集、表或视图缺失、模型名称不唯一的定位结果。 */
 export type DataViewKeyDiagnosticStatus =
   | 'ok'
   | 'invalid-key'
   | 'missing-dataset'
   | 'missing-table'
+  | 'ambiguous-table'
   | 'missing-view'
 
 /** 保留原始视图键和解析状态，返回可用的视图描述或失败原因。 */
@@ -450,7 +455,14 @@ export function diagnoseDataViewKey(
   if (!dataSet) {
     return dataViewKeyDiagnostic({ status: 'missing-dataset', rawKey, descriptor, message: `DataSet 未就绪: ${rawKey}` })
   }
-  const table = resolveBindingTable(descriptor, dataSet)
+  let table: ReturnType<typeof resolveBindingTable>
+  try {
+    table = resolveBindingTable(descriptor, dataSet)
+  } catch (error) {
+    const message = readAmbiguousTableMessage(error)
+    if (!message) throw error
+    return dataViewKeyDiagnostic({ status: 'ambiguous-table', rawKey, descriptor, message })
+  }
   if (!table) {
     return dataViewKeyDiagnostic({ status: 'missing-table', rawKey, descriptor, message: `DataViewKey 表不存在: ${descriptor.tableName}` })
   }
@@ -489,7 +501,14 @@ export function diagnoseDataViewMember(
     return dataViewMemberDiagnostic({ status: 'missing-dataset', rawKey, descriptor, message: `DataSet 未就绪: ${rawKey}` })
   }
 
-  const table = resolveBindingTable(descriptor, dataSet)
+  let table: ReturnType<typeof resolveBindingTable>
+  try {
+    table = resolveBindingTable(descriptor, dataSet)
+  } catch (error) {
+    const message = readAmbiguousTableMessage(error)
+    if (!message) throw error
+    return dataViewMemberDiagnostic({ status: 'ambiguous-table', rawKey, descriptor, message })
+  }
   if (!table) {
     return dataViewMemberDiagnostic({ status: 'missing-table', rawKey, descriptor, message: `DataViewKey 表不存在: ${descriptor.tableName}` })
   }

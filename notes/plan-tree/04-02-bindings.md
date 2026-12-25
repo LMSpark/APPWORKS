@@ -26,7 +26,7 @@
 
 <a id="w-14"></a>
 
-页面按 dataViewKey 定位 scenarioId@modelName@viewId，按组件合同声明 dataMember、dataField。表单、动作与脚本使用同次调用的同一绑定。2026-12-23 起公共绑定键改为编译期 `DataViewKey`，裸名称和空串在类型检查失败；运行时 JSON 仍解析后拒绝非法键。同日将 `DataViewMemberInput.dataViewKey` 与节点输入 `viewKey` 一并收成该类型。2026-12-24 将 `optionalViewKeys`、`viewInputs` 键和 `resolveDataViewKey` 公共入参收成 `DataViewKey`。
+页面按 dataViewKey 定位 scenarioId@modelName@viewId，按组件合同声明 dataMember、dataField。表单、动作与脚本使用同次调用的同一绑定。2026-12-23 起公共绑定键改为编译期 `DataViewKey`，裸名称和空串在类型检查失败；运行时 JSON 仍解析后拒绝非法键。同日将 `DataViewMemberInput.dataViewKey` 与节点输入 `viewKey` 一并收成该类型。2026-12-24 将 `optionalViewKeys`、`viewInputs` 键和 `resolveDataViewKey` 公共入参收成 `DataViewKey`。同日将节点树绑定收集 `visitSparkNodeDataViewBindings` 与 `collectDataViewKeys` 收成 `DataViewKey`。同日将 `inputScenario`、节点输入视图上下文和可选视图目标表收成 `DataViewKey`。
 
 交字段组件本次可读状态，交编辑组件可写范围，交动作真实目标和本次视图。
 
@@ -43,6 +43,12 @@
 | [04-02-03](#04-02-03) 数据查询与展示 | [NFR-02](../../docs/architecture/appworks-functional-requirements.md#nfr-02) 响应与一致性 <a id="nfr-02"></a> | 可追 | [data-view.ts 1915](../../packages/spark-data/src/data-view/data-view.ts#L1915-L1916)、[cascade-delegate.ts 98](../../packages/spark-data/src/strategies/cascade/cascade-delegate.ts#L98)、[RendererTable.vue 16](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L16) | 视图刷新、级联监听和表格行读取可追踪 | 乱序返回、分页和撤权后不得残留上次行或权限，空、无权、未完成分别显示 | — |
 
 ## 验收标准
+
+2026-12-24 公共包连续落地（04-02-01，本地验证）。[原生可选视图结果表](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L121)按 `DataViewKey` 收录本次可选区块结果。根测试 `--maxWorkers=3` 953 文件 20,991 项通过。未接实服回执。
+
+2026-12-24 公共包连续落地（04-02-02，本地验证）。[重名模型诊断](../../packages/spark-data/src/tests/data-view/data-view-key.test.ts#L385)对歧义完整键返回 `ambiguous-table`，解析入口仍拒绝，不回退第一张表。根测试 `--maxWorkers=3` 953 文件 20,991 项通过。未接实服回执。
+
+2026-12-24 公共包连续落地（04-02-02，本地验证）。[同一调用同表命名视图](../../tests/runtime/page/spark-page-renderer-event-lifecycle.test.ts#L200)中，`pending` 改当前行、选择集和草稿后，`detail` 仍保持自动首选且无草稿。[重名模型绑定](../../packages/spark-data/src/tests/data-view/data-view-key.test.ts#L365)拒绝 `SCENE@Orders@default`，不回退第一张表。[页面解析](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L916)同样拒绝该重名键。反例先写后跑，现状已拒绝，未改生产解析路径。根测试 `--maxWorkers=3` 953 文件 20,966 项通过。未接实服回执。
 
 2026-12-18 第 1037 批（04-02-03，本地验证）。[标准树](../../packages/spark-component/src/components/containers/data-views/RendererTree/RendererTree.vue#L138)忽略原生选项 treeProps.data，只显示绑定视图的节点。[投影](../../packages/spark-component/src/components/containers/data-views/view-tree-state.ts#L267)遇到读取失败立即撤下旧节点，保留视图原行。读取中与失败时不报正常空树。总数为 3 的空页提示当前页没有记录，确认零条后恢复自定义空提示。[包内状态切换](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L279)与[工单挂载](../../tests/ui/renderer/data-view-errors.test.ts#L128)覆盖失败、恢复及传入额外行的反例。
 

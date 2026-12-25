@@ -4,28 +4,38 @@
  * 边界：只收集引用，不创建视图或推导用户权限。
  * AI用途：检查页面所需视图是否在调用场景中逐项装配。
  */
-import { parseDataViewKey } from '../core/data-view-key.js'
+import { parseDataViewKey, readDataViewKey, type DataViewKey } from '../core/data-view-key.js'
 import { isSparkNode, type SparkNode } from './spark-node.js'
 import { isRecord } from '@spark-appworks/spark-utils'
+
+const INVALID_VIEW_KEY = '视图绑定必须是 scenarioId@modelName@viewId 或 modelName@viewId'
 
 // 使用 useLayoutDataContext 的布局节点可以切换子树的视图及成员。
 const layoutProviders = new Set(['r-card', 'r-section', 'r-page-header', 'r-toolbar', 'r-dialog', 'r-drawer',
   'r-collapse', 'r-collapse-item', 'r-tabs', 'r-tab-pane', 'r-steps', 'r-step-item'])
 
-type RowScope = Readonly<{key: string | undefined; member: unknown}>
+type RowScope = Readonly<{key: DataViewKey | undefined; member: unknown}>
+
+/** 空串表示未绑定；非空非法键立即失败，不进入收集结果。 */
+function readBindingKey(value: unknown): DataViewKey | undefined {
+  if (value === undefined || value === '') return undefined
+  const key = readDataViewKey(value)
+  if (!key) throw new Error(INVALID_VIEW_KEY)
+  return key
+}
 
 /** 结构化区域与布局容器都按最近的视图和成员建立子树上下文。 */
 function rowScope(props: Record<string, unknown>, inherited?: RowScope, form = false): RowScope {
   const source = props['dataSource'] === undefined ? props['dataViewKey'] ?? inherited?.key : undefined
-  return {key: typeof source === 'string' ? source : undefined,
+  return {key: typeof source === 'string' || source === undefined ? readBindingKey(source) : undefined,
     member: form ? props['contextDataMember'] ?? 'currentRow' : props['dataMember'] ?? inherited?.member}
 }
 
 /** 显式键允许原位规范化。继承字段只读父视图，不能在子组件补写绑定。 */
 export function visitSparkNodeDataViewBindings(
   nodes: readonly SparkNode[],
-  visit: (key: string, replace: (next: string) => void, rowField?: string) => void,
-  visitInherited?: (key: string, field: string) => void,
+  visit: (key: DataViewKey, replace: (next: DataViewKey) => void, rowField?: string) => void,
+  visitInherited?: (key: DataViewKey, field: string) => void,
 ): void {
   const bindingProperties = ['dataViewKey', 'optionDataViewKey', 'edgeDataViewKey', 'additionalEdgeDataViewKey'] as const
   const structuredProperties = ['toolbar', 'actions', 'filter', 'header', 'footer', 'tail'] as const
@@ -37,11 +47,11 @@ export function visitSparkNodeDataViewBindings(
     'refresh', 'clear-rows', 'submit-current-form', 'discard-changes'])
 
   const visitProperty = (record: Record<string, unknown>, property: string, rowField?: string): void => {
-    const key = record[property]
-    if (typeof key === 'string' && key.length > 0) visit(key, next => { record[property] = next }, rowField)
+    const key = readBindingKey(record[property])
+    if (key) visit(key, next => { record[property] = next }, rowField)
   }
 
-  const visitActionChildren = (action: Record<string, unknown>, buttonKey?: string): void => {
+  const visitActionChildren = (action: Record<string, unknown>, buttonKey?: DataViewKey): void => {
     visitAction(action['then'], buttonKey)
     if (action['action'] === 'confirm') {
       visitAction(action['onConfirm'], buttonKey)
@@ -49,7 +59,7 @@ export function visitSparkNodeDataViewBindings(
     }
   }
 
-  const visitAction = (action: unknown, buttonKey?: string): void => {
+  const visitAction = (action: unknown, buttonKey?: DataViewKey): void => {
     if (!isRecord(action) || typeof action['action'] !== 'string' || visitedActions.has(action)) return
     visitedActions.add(action)
     const field = action['action'] === 'set-field' && typeof action['field'] === 'string' ? action['field'] : undefined

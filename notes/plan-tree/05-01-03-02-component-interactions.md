@@ -36,6 +36,16 @@
 | [05-01-03-02-03](#05-01-03-02-03) 展示与输入 | 行许可、字段访问和文本输入有实际消费者。本窗首写预检明确拒绝且未派发时保留原行修正。四个文件控件值均为字符串。数字框未设限时按实际有限数值交由模型校验，显式上下限和只读约束保留。[FieldNumber.vue 118](../../packages/spark-component/src/components/fields/data-components/value/FieldNumber/FieldNumber.vue#L118)、[field-basic-value-controls.test.ts 696](../../tests/ui/field/value/field-basic-value-controls.test.ts#L696)、[useDataViewRecordEditing.ts 221](../../packages/spark-component/src/components/containers/support/crud/useDataViewRecordEditing.ts#L221)、[file-field-value-props.test.ts 35](../../packages/spark-component/src/tests/runtime/file-field-value-props.test.ts#L35)、[row-permission.ts 52](../../packages/spark-data/src/query/formal-owner/model/row-permission.ts#L52)、[useFieldPermission.ts 98](../../packages/spark-component/src/components/fields/context/useFieldPermission.ts#L98)、[FieldText.vue 56](../../packages/spark-component/src/components/fields/data-components/text/FieldText/FieldText.vue#L56) | 核定合同 | 缺授权结果与显式空授权的行为需正式确认 | 按字段逐项验隐藏、脱敏、只读、必填和写入，禁止自行扩大许可 |
 | [05-01-03-02-04](#05-01-03-02-04) 事件与销毁 | 表格捕获选择，按钮调用处理函数，运行实例可释放。[RendererTable.vue 614](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L614)、[RendererButton.vue 272](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L272)、[runtime-page.ts 478](../../packages/spark-project-model/src/page/runtime-page.ts#L478) | 验证复用 | 异步确认后原目标可能变化 | 触发行与当前行设为不同对象，确认时切行或销毁，核零误提交 |
 
+2026-12-24 公共包连续落地（05-01-03-02-04，本地已验）。[确认期间剩余动作](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L304)在触发行与当前行不同时按声明取原目标；确认时切行后零误提交。根测试 `--maxWorkers=3` 953 文件 20,986 项通过。未接实服回执。
+
+2026-12-24 公共包连续落地（05-01-03-02-02，本地已验）。[同一调用同表命名视图](../../tests/runtime/page/spark-page-renderer-event-lifecycle.test.ts#L200)一侧改当前行、选择集和草稿后，另一侧保持原值。根测试 `--maxWorkers=3` 953 文件 20,966 项通过。未接实服回执。
+
+2026-12-24 公共包连续落地（05-01-03-02-04，本地已验）。[工具栏宿主命令](../../tests/ui/renderer/layout/renderer-toolbar.test.ts#L822)在自动首选时禁用且零派发，显式选中后只派发原键一次。[新增继承反例](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L555)在自动首选时零 `addRow`，显式选中 B 后只按 B 继承一次。根测试 `--maxWorkers=3` 953 文件 20,959 项通过。未接实服回执。
+
+2026-12-24 公共包连续落地（05-01-03-02-04，本地已验）。[工具栏多选权限](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L120)对 `delete-selected`/`patch-selected` 只认显式选择；自动勾选 A 时按钮禁用且零派发，显式勾选无权行 B 仍禁用，显式勾选 A 后只删原键一次。表单编辑按钮继续按当前行核许可。根测试 `--maxWorkers=3` 953 文件 20,957 项通过。未接实服回执。
+
+2026-12-24 公共包连续落地（05-01-03-02-02，本地已验）。[两个页面同时绑定同名视图](../../tests/runtime/page/spark-page-renderer-event-lifecycle.test.ts#L139)时，`resolveView` 只返回本实例视图；错场景键拒绝；一侧改当前行、选择集和草稿不影响另一侧；释放一侧后另一侧仍可编辑。根测试 `--maxWorkers=3` 953 文件 20,955 项通过。未接实服回执。
+
 2026-12-24 公共包连续落地（05-01-03-02-04，本地已验）。[宿主命令行参数](../../packages/spark-component/src/page/actions/action-executor.ts#L102) 有触发行用触发行，否则只认显式当前行。[工具栏宿主命令](../../tests/ui/renderer/layout/renderer-toolbar.test.ts#L822) 在自动首选下零派发，显式选中后只派发原键一次。
 
 2026-12-23 公共包连续落地（05-01-03-02-04，本地已验）。[RendererButton](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L103) 行内按钮仍用本次触发行；无行作用域的工具栏按钮不把自动当前行当作动作目标。[工具栏反例](../../tests/ui/renderer/layout/renderer-toolbar.test.ts#L780) 覆盖自动首选时删除当前行禁用、显式选中后只删原行。

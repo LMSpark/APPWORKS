@@ -40,6 +40,12 @@
 
 2026-12-23 [第 1301 批](../data-space-retirement-ledger.md#appworks-formal-source-1301)（03-04-05-02-01，本地已验）。核正式模型、物理登记和主键的可读性、同源性与复查消费。
 
+2026-12-24 公共包连续落地（本地已验）。[重名模型诊断](../../packages/spark-data/src/tests/data-view/data-view-key.test.ts#L385)在两个表共用 `modelName: Orders` 时，[diagnoseDataViewKey](../../packages/spark-data/src/core/data-view-key.ts#L446) 与成员诊断返回 `ambiguous-table`，不再抛错；[resolveDataViewKey](../../packages/spark-data/src/core/data-view-key.ts#L293) 仍拒绝该键。反例先失败后修正。ClassModel 分片已含 `ambiguous-table`。根测试 `--maxWorkers=3` 953 文件 20,991 项通过。未提交。
+
+2026-12-24 公共包连续落地（本地已验）。[重名模型绑定](../../packages/spark-data/src/tests/data-view/data-view-key.test.ts#L365)在两个表共用 `modelName: Orders` 时，[resolveDataViewKey](../../packages/spark-data/src/core/data-view-key.ts#L293) 拒绝 `SCENE@Orders@default`，本地表键 `OrdersA@default` 仍可解析。反例先写后跑，现状已拒绝。根测试 `--maxWorkers=3` 953 文件 20,966 项通过。未提交。
+
+2026-12-24 公共包连续落地（本地已验）。[visitSparkNodeDataViewBindings](../../packages/spark-data/src/node-tree/spark-node-tree-visit-bindings.ts#L35) 与 [collectDataViewKeys](../../packages/spark-data/src/node-tree/spark-node-tree.ts#L494) 收成 `DataViewKey`。裸名在遍历边界失败，不进入收集结果。[applyAutoFirst](../../packages/spark-data/src/strategies/selection/selection-delegate.ts#L126) 剔除离开结果集的显式选中键，剩余原键仍为显式选择。过滤或翻页丢掉选中行后 selected 动作零派发；显式当前行撤权后 delete/patch 零派发。根测试 `--maxWorkers=3` 953 文件 20,945 项通过。未提交。
+
 2026-12-24 公共包连续落地（本地已验）。[resolveDataViewKey](../../packages/spark-data/src/core/data-view-key.ts#L288) 只接收 `DataViewKey`。[applyAutoFirst](../../packages/spark-data/src/strategies/selection/selection-delegate.ts#L126) 在原行仍在本次结果中时保留显式当前行和选择集；查询替换后仍通知订阅方。过滤或翻页丢掉原行后回到自动指针，后续动作零派发。根测试 `--maxWorkers=3` 953 文件 20,938 项通过。未提交。
 
 2026-12-23 公共包连续落地（本地已验）。[DataViewMemberInput.dataViewKey](../../packages/spark-data/src/core/data-view-key.ts#L95) 与 [NodeInputRule.viewKey](../../packages/spark-project-model/src/page/node-inputs.ts#L23) 收成 `DataViewKey`。自动首选仍供展示和级联；[导航](../../packages/spark-component/src/page/actions/action-executor.ts#L208)、[disabledWhenRow](../../packages/spark-component/src/page/actions/executor-helpers.ts#L673) 和工具栏按钮只认显式当前行。[data-view.ts](../../packages/spark-data/src/data-view/data-view.ts#L599) 收回文件大小基线。根测试 `--maxWorkers=3` 953 文件 20,930 项通过。未提交。

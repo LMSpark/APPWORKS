@@ -1,5 +1,5 @@
 import {expect,it,vi} from 'vitest'
-import {SparkData} from '@spark-appworks/spark-data'
+import {DataSpaceQueryContext, DataSpaceQueryTable, SparkData, type DataView} from '@spark-appworks/spark-data'
 import {nodeToActionDescriptor} from '../../page/actions/node-to-descriptor'
 import {capturePatchSelection,dispatchSinglePatch} from '../../page/actions/patch-dispatch'
 import {createMemoryHistory,createRouter} from 'vue-router'
@@ -278,4 +278,111 @@ it('allows an omitted optional route JSON value without accepting a missing requ
   expect(invokeHostCommand).toHaveBeenLastCalledWith('inspect',{source:null})
   await run({source:'{"key":0}'},true)
   expect(invokeHostCommand).toHaveBeenLastCalledWith('inspect',{source:{key:0}})
+})
+
+async function openConfirmTickets(): Promise<{view: DataView; destroy: () => void}> {
+  const dataSet = SparkData.createDataSet({
+    dataSetName: 'Tickets', scenarioId: 'SCENE',
+    tables: {Ticket: {
+      tableName: 'Ticket', modelBinding: {modelId: 'MODEL', modelName: 'Ticket'},
+      columns: [{name: 'id', type: 'number', isPrimaryKey: true}, {name: 'name', type: 'string'}, {name: 'parentId', type: 'number'}],
+      views: {default: {commitMode: 'staged', rows: [{id: 0, name: 'A', parentId: 0}, {id: 1, name: 'B', parentId: 1}]}},
+    }},
+  })
+  const view = dataSet.getView('Ticket', 'default')
+  if (!view) throw new Error('Ticket@default missing')
+  const identity = {scenarioId: 'SCENE', metaName: 'Ticket'}
+  const table = new DataSpaceQueryTable(identity)
+  const rows = view.rows.map(row => ({...row, lingma_sys_params: {r: [], e: ['name', 'parentId'], d: true, h: [], m: []}}))
+  view.bindQueryExecutor({executeQuery: async () => new DataSpaceQueryContext({
+    identity, scope: 'fixture', readScope: () => 'fixture',
+    snapshot: table.applyResult({Result: {primaryKeyField: 'id', allowAdd: true, data: {Items: rows, Count: rows.length}}}),
+  })})
+  await view.loadFromServer()
+  return {view, destroy: () => dataSet.destroy()}
+}
+
+it.each([
+  ['host-command', 'current'],
+  ['host-command', 'scope'],
+  ['host-command', 'stable'],
+  ['host-command', 'scope-stable'],
+  ['append-row', 'current'],
+  ['append-row', 'scope'],
+  ['append-row', 'stable'],
+  ['append-row', 'scope-stable'],
+  ['set-field', 'current'],
+  ['set-field', 'stable'],
+  ['navigate', 'current'],
+  ['navigate', 'scope'],
+  ['navigate', 'stable'],
+  ['navigate', 'scope-stable'],
+  ['message-row', 'current'],
+  ['message-row', 'scope'],
+  ['message-row', 'stable'],
+  ['message-row', 'scope-stable'],
+  ['discard-changes', 'current'],
+  ['discard-changes', 'stable'],
+] as const)('rechecks the original %s target after confirmation (%s)', async (action, change) => {
+  const {view, destroy} = await openConfirmTickets()
+  try {
+    const first = view.rows[0]!
+    const second = view.rows[1]!
+    const scoped = change === 'scope' || change === 'scope-stable'
+    const scope = scoped ? {row: first} : undefined
+    view.setCurrentRow(scoped ? second : first)
+    if (action === 'discard-changes') view.updateEditingValue(0, 'name', 'draft-A')
+    const add = vi.spyOn(view, 'addRow').mockResolvedValue({id: 2, name: 'child', parentId: 0})
+    const edit = vi.spyOn(view, 'editRowById').mockResolvedValue(true)
+    const invokeHostCommand = vi.fn(async (_command: string, _input: unknown) => ({}))
+    const router = {push: vi.fn()}
+    const inner = action === 'host-command'
+      ? {action, command: 'ticket.open', input: {key: {$rowKey: true}}}
+      : action === 'append-row'
+        ? {action, inheritFieldMap: {parentId: 'id'}}
+        : action === 'set-field'
+          ? {action, field: 'name', value: 'picked'}
+          : action === 'navigate'
+            ? {action, path: '/ticket/{id}'}
+            : action === 'message-row'
+              ? {action, target: scoped ? 'scope' as const : 'current' as const, message: '{name}'}
+              : {action, target: 'current' as const, confirmMessage: '取消修改'}
+    const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}), {
+      confirmService: {confirm: async () => {
+        if (change === 'current') view.setCurrentRow(second)
+        if (change === 'scope' && scope) scope.row = second
+        return true
+      }, alert: async () => undefined},
+    })
+    const confirm = vi.spyOn(service, 'showConfirm')
+    const show = vi.spyOn(service, 'showMessage').mockImplementation(() => {})
+    const descriptor = action === 'discard-changes'
+      ? inner
+      : {action: 'confirm' as const, message: '确认', onConfirm: inner}
+    await executeActionDescriptor(descriptor, {
+      getDataSet: () => view.dataSet ?? null, getDataSource: () => view, resolveView: () => view,
+      getRouter: () => router, getPageService: () => service, invokeHostCommand,
+    }, scope ? {scope} : {})
+    expect(confirm).toHaveBeenCalled()
+    const dispatched = change === 'stable' || change === 'scope-stable'
+    if (action === 'host-command') {
+      expect(invokeHostCommand.mock.calls.map(([, input]) => input)).toEqual(dispatched ? [{key: 0}] : [])
+    }
+    if (action === 'append-row') {
+      expect(add.mock.calls.map(([payload]) => payload)).toEqual(dispatched ? [expect.objectContaining({parentId: 0})] : [])
+    }
+    if (action === 'set-field') {
+      expect(edit.mock.calls.map(([id, patch]) => [id, patch])).toEqual(change === 'stable' ? [[0, {name: 'picked'}]] : [])
+    }
+    if (action === 'navigate') {
+      expect(router.push.mock.calls.map(([path]) => path)).toEqual(dispatched ? ['/ticket/0'] : [])
+    }
+    if (action === 'message-row') {
+      if (dispatched) expect(show).toHaveBeenCalledWith('A', 'info')
+      else expect(show).not.toHaveBeenCalledWith('A', 'info')
+    }
+    if (action === 'discard-changes') {
+      expect(view.getEditingPatch(0)).toEqual(change === 'stable' ? undefined : {name: 'draft-A'})
+    }
+  } finally {destroy()}
 })

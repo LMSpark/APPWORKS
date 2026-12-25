@@ -169,6 +169,7 @@ export class PageRuntime {
     const viewInputs=resolved?.views??direct
     for(const [key,values] of Object.entries(viewInputs??{})){
       if(!values)continue
+      if(!isDataViewKey(key))throw new Error(`viewInputs 必须使用完整视图键: ${key}`)
       const scope=inputScenario(key,ids)
       const shared=scenarioInputs?.[scope]
       if(shared && Object.keys(values).some(field=>Object.hasOwn(shared,field)))throw new Error(`viewInputs 不能覆盖场景共用输入: ${key}`)
@@ -420,7 +421,7 @@ export class PageRuntime {
     ds.bindPeerDataSets(id=>!this.#destroyed && this.call.scenarioIds.includes(id) ? this.#dataSets.get(id) : undefined)
   }
   // 可选视图按本次数据集固定。晚到的同名视图未接收原参数，不能替代原区块。
-  readonly #optionalTargets=new WeakMap<DataSet,Map<string,DataView|undefined>>()
+  readonly #optionalTargets=new WeakMap<DataSet,Map<DataViewKey,DataView|undefined>>()
   #applyScenarioInputs(id:string,ds:DataSet):void {
     const inputs=this.call.scenarioInputs
     if(inputs && Object.hasOwn(inputs,id))for(const table of Object.values(ds.tables))for(const view of Object.values(table.views)){
@@ -430,7 +431,7 @@ export class PageRuntime {
       if(!values || !isDataViewKey(key) || SparkData.parseDataViewKey(key)?.scope!==id)continue
       const view=SparkData.resolveDataViewKey(key,ds)
       if(this.call.optionalViewKeys?.includes(key)){
-        const targets=this.#optionalTargets.get(ds) ?? new Map<string,DataView|undefined>()
+        const targets=this.#optionalTargets.get(ds) ?? new Map<DataViewKey,DataView|undefined>()
         targets.set(key,view)
         this.#optionalTargets.set(ds,targets)
         if(!view)continue
@@ -461,7 +462,7 @@ export class PageRuntime {
     const definition=deepClone(this.tool.toDefinition())
     // 显式和继承的行字段都按本次命名视图核对。动态无列视图留待查询后解析。
     const outputs = new Map<DataView, Set<string>>()
-    const check = (binding:string, field?:string) => {
+    const check = (binding:DataViewKey, field?:string) => {
       const descriptor = SparkData.parseDataViewKey(binding)
       if (!descriptor) throw new Error(`视图绑定必须是 scenarioId@modelName@viewId 或 modelName@viewId`)
       const key = SparkData.buildDataViewKey(descriptor.tableName, descriptor.viewId, descriptor.scope ?? this.call.mainScenarioId)
@@ -480,12 +481,14 @@ export class PageRuntime {
     visitSparkNodeDataViewBindings(definition.rule, (binding, replace, field) => {
       const descriptor=SparkData.parseDataViewKey(binding)
       if(!descriptor)throw new Error('视图绑定必须是 scenarioId@modelName@viewId 或 modelName@viewId')
-      const normalized=descriptor.scope===undefined
-        ? this.call.mainScenarioId ? SparkData.buildDataViewKey(descriptor.tableName,descriptor.viewId,this.call.mainScenarioId) : ''
-        : binding
-      if(!normalized)throw new Error('局部视图绑定必须声明主场景')
-      check(normalized,field)
-      if(normalized!==binding)replace(normalized)
+      if(descriptor.scope===undefined) {
+        if(!this.call.mainScenarioId)throw new Error('局部视图绑定必须声明主场景')
+        const normalized=SparkData.buildDataViewKey(descriptor.tableName,descriptor.viewId,this.call.mainScenarioId)
+        check(normalized,field)
+        if(normalized!==binding)replace(normalized)
+        return
+      }
+      check(binding,field)
     },check)
     return definition
   }

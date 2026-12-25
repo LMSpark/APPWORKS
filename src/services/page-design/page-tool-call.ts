@@ -4,7 +4,7 @@
  * 边界：只读本地场景，缺失配置由调用者记录待核。引用检查不查询业务数据，也不证明发布或授权。
  * AI用途：检查候选规则时保留原节点主场景，使用标准组件登记并在交付前复核组件版本。
  */
-import { parseDataViewKey, visitSparkNodeDataViewBindings } from '@spark-appworks/spark-data'
+import { parseDataViewKey, visitSparkNodeDataViewBindings, type DataViewKey } from '@spark-appworks/spark-data'
 import { parseConfigToolPageId, type PageTool, type ScenarioViewConfig } from '@spark-appworks/spark-project-model'
 import { readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
 import { captureComponentVersionCheck, type ComponentRegistry } from '@spark-appworks/spark-component'
@@ -72,8 +72,8 @@ export function resolvePageToolCall(tool: PageTool, target: string, options: Pag
   const configs = new Map<string, ScenarioViewConfig | undefined>()
   if (parseConfigToolPageId(target) !== tool.pageId) throw new Error('配置工具调用目标与页面身份不符')
   const call = readConfigPageScenarioCall(target, mainScenarioId)
-  const bindings = new Map<string, Set<string>>()
-  const collect = (key: string, field?: string): void => {
+  const bindings = new Map<DataViewKey, Set<string>>()
+  const collect = (key: DataViewKey, field?: string): void => {
     const fields = bindings.get(key) ?? new Set<string>()
     if (field) fields.add(field)
     bindings.set(key, fields)

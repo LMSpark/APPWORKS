@@ -116,8 +116,8 @@ constructor(
    * 数据加载完成后应用 autoCurrentFirst / autoSelectFirst 逻辑。
    *
    * updateFromServer() 替换了全部行引用，旧的 currentRow/selectedRows 指针已失效。
-   * 显式当前行或选择集若仍在本次结果中则保留；查询替换后行对象已变，仍通知订阅方。
-   * 其余情况先强制清零（无事件），再通过正式 setter 写入新值。
+   * 显式当前行或选择集若仍在本次结果中则保留；离开结果集的选中键先剔除，不把自动首选写回选择集。
+   * 查询替换后行对象已变，仍通知订阅方。其余情况先强制清零（无事件），再通过正式 setter 写入新值。
    *
    * autoCurrentFirst / autoSelectFirst 彼此独立，各自触发自己的事件。
    * 单选模式下 setCurrentRow 内部会自动同步 selectedRows，这里用
@@ -126,10 +126,19 @@ constructor(
   applyAutoFirst(): void {
     const host = this.host
     const keepCurrent = this.currentRowExplicit
-    const keepSelected = this.selectionExplicit
+    let keepSelected = this.selectionExplicit
     const rowsReplaced = this._autoFirstRows !== undefined && host.rows !== this._autoFirstRows
     const prevHadCurrent = host._currentRowId !== null || host._keylessCurrentRow !== null
     const prevHadSelected = host._selectedRowIds.length > 0 || host._keylessSelectedRows.length > 0
+    if (keepSelected && host.primaryKey !== '') {
+      const valid = new Set(this.getIdToRowMap().keys())
+      const kept = host._selectedRowIds.filter(id => valid.has(id))
+      if (kept.length !== host._selectedRowIds.length) {
+        host._selectedRowIds = kept
+        this.emitSelectedRowsChanged()
+      }
+      keepSelected = kept.length > 0 && this._selectedOrigin === 'explicit'
+    }
     if (!keepCurrent) {
       host._currentRowId = null
       host._keylessCurrentRow = null

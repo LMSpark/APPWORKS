@@ -86,4 +86,19 @@ describe('DataView selection origin', () => {
       expect(view.selectionExplicit).toBe(false)
     } finally {dataSet.destroy()}
   })
+
+  it('keeps remaining explicit selected keys after a refresh drops only some rows', async () => {
+    let rows = [{id: 'A', name: 'first'}, {id: 'B', name: 'second'}, {id: 'C', name: 'third'}]
+    const {dataSet, view} = await openItems(() => rows)
+    try {
+      view.setSelectedRows([view.rows[0]!, view.rows[1]!])
+      expect(view.selectionExplicit).toBe(true)
+      rows = [{id: 'A', name: 'first'}, {id: 'C', name: 'third'}]
+      await view.refresh()
+      expect(view.rows.map(row => row['id'])).toEqual(['A', 'C'])
+      expect(view.selectedRows.map(row => row['id'])).toEqual(['A'])
+      expect(view.selectionExplicit).toBe(true)
+      expect(view.value).toBe('A')
+    } finally {dataSet.destroy()}
+  })
 })

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DataMember, SparkData } from '@spark-appworks/spark-data'
 import {
+  readDataViewKey,
   resolveDataViewCapabilities,
   resolveDataViewKey,
 } from '@spark-appworks/spark-data'
@@ -63,9 +64,11 @@ describe('spark-component DataView resolver', () => {
     const dataSet = createDataSet()
 
     expect(resolveDataViewKey(undefined, dataSet)).toBeUndefined()
+    // @ts-expect-error 空串不是视图绑定键
     expect(resolveDataViewKey('', dataSet)).toBeUndefined()
+    // @ts-expect-error 裸模型名不是视图绑定键
     expect(resolveDataViewKey('Users', dataSet)).toBeUndefined()
-    expect(resolveDataViewKey(['Users', 'missingView'].join('@'), dataSet)).toBeUndefined()
+    expect(resolveDataViewKey(readDataViewKey(['Users', 'missingView'].join('@')), dataSet)).toBeUndefined()
     expect(resolveDataViewKey('Missing@default', dataSet)).toBeUndefined()
     expect(resolveDataViewKey('Users@default', null)).toBeUndefined()
   })

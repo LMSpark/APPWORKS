@@ -27,6 +27,8 @@
 
 ## 验收标准
 
+2026-12-24 公共包连续落地（04-02-01-04，本地验证）。[原生可选视图结果表](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L121)改为 `ReadonlyMap<DataViewKey, DataView | Error>`。裸模型名不能再作为结果键。[类型反例](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L731)改前编译失败，改后通过。定向 83 项与渠道页 46 项通过。根测试 `--maxWorkers=3` 953 文件 20,991 项通过。未验实服。
+
 2026-12-18 第 1035 批（04-02-01，四项本地合并复验）。[页面声明](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L201)经[原生会话](../../packages/spark-app/src/router/native-page-runtime-session.ts#L55)把完整可选视图键交给[页面装配](../../packages/spark-project-model/src/page/runtime-page.ts#L420)。参数可省略与视图可缺失分别判断。未显式选为可选的目标仍须存在，节点固定值及类型仍逐项校验。
 
 - [详情与编辑共用设备空间](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L183)。两种声明顺序下，缺少已声明可选的编辑视图只停编辑区。详情保留 active=false，只读一次，编辑键不进详情或主视图。

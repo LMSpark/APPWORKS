@@ -201,6 +201,24 @@ export type ActionTargetRows = Readonly<{
   primary: DataRow | null
 }>
 
+/** 新增继承只认触发行；无触发行时只认显式当前行，自动首选不能当父行。 */
+export function resolveAppendParentRow(
+  parent: DataView | null | undefined,
+  scope: ActionExecutionScope | undefined,
+): DataRow | null {
+  if (!parent) return null
+  if (scope?.row !== undefined) return resolveDataViewRow(parent, scope.row)
+  return parent.currentRowExplicit ? parent.currentRow : null
+}
+
+function hostCommandNeedsRow(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(hostCommandNeedsRow)
+  const record = asRecord(value)
+  if (!record || Object.hasOwn(record, '$pageInput') || typeof record['$route'] === 'string') return false
+  if (record['$rowKey'] === true || record['$row'] === true || typeof record['$row'] === 'string') return true
+  return record['$prompt'] === true ? false : Object.values(record).some(hostCommandNeedsRow)
+}
+
 /** 权限预检与实际变更只接受本视图原行或其标准镜像，禁止按同键回落。 */
 export function resolveActionTargetRows(
   view: DataView,
@@ -361,7 +379,7 @@ export type ResolvedActionDataCapabilities = {
   dataSource: DataView | null
   /** DataView 当前行（currentRow）；无当前行时为 null */
   currentRow: DataRow | null
-  /** DataView 当前选中行列表（快照副本） */
+  /** 显式选中行列表（快照副本）；自动首选不作为业务选择。 */
   selectedRows: DataRow[]}
 
 /**
@@ -385,7 +403,7 @@ export function resolveActionDataCapabilities(
     return {
       dataSource: scopedView,
       currentRow: scopedView.currentRowExplicit && isRowLike(scopedView.currentRow) ? scopedView.currentRow : null,
-      selectedRows: getSelectedRows(scopedView),
+      selectedRows: scopedView.selectionExplicit ? getSelectedRows(scopedView) : [],
     }
   }
 
@@ -395,7 +413,7 @@ export function resolveActionDataCapabilities(
   return {
     dataSource,
     currentRow: dataSource.currentRowExplicit && isRowLike(dataSource.currentRow) ? dataSource.currentRow : null,
-    selectedRows: getSelectedRows(dataSource),
+    selectedRows: dataSource.selectionExplicit ? getSelectedRows(dataSource) : [],
   }
 }
 
@@ -678,17 +696,26 @@ export function isActionDescriptorDisabled(
     case 'show-message':
     case 'confirm':
     case 'alert':
-    case 'navigate':
     case 'open':
     case 'refresh':
       return false
+    case 'navigate':
+      if (![...descriptor.path.matchAll(/\{\w+\}/g)].length) return false
+      if (scope?.row) return false
+      return !view.currentRowExplicit || view.currentRow === null
 
     case 'set-field':
       return resolveSetFieldRowId(descriptor, view) === null
-    case 'append-row':
+    case 'append-row': {
+      const inherit = (descriptor.inheritFields?.length ?? 0) > 0 || Object.keys(descriptor.inheritFieldMap ?? {}).length > 0
+      return inherit && resolveAppendParentRow(view, scope) === null
+    }
     case 'save-dataset':
-    case 'host-command':
       return false
+    case 'host-command':
+      if (!hostCommandNeedsRow(descriptor.input) && !hostCommandNeedsRow(descriptor.methodArgs)) return false
+      if (scope?.row) return false
+      return !view.currentRowExplicit || view.currentRow === null
     case 'discard-changes':
       if (descriptor.target === 'current' && !view.currentRowExplicit) return true
       return discardBlockReason(view) !== undefined

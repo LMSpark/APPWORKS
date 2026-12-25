@@ -851,12 +851,106 @@ describe('RendererToolbar integration', () => {
     const wrapper = mount(Host, {global: {plugins: [ElementPlus, Spark.createPlugin({registry})]}})
     try {
       await flushPromises()
+      expect(wrapper.get('button').attributes('disabled')).toBeDefined()
       await wrapper.get('button').trigger('click')
       await flushPromises()
       expect(invokeHostCommand).not.toHaveBeenCalled()
       view.setCurrentRowById('B')
       await flushPromises()
+      expect(wrapper.get('button').attributes('disabled')).toBeUndefined()
       await wrapper.get('button').trigger('click')
+      await flushPromises()
+      expect(invokeHostCommand).toHaveBeenCalledExactlyOnceWith('ticket.open', {key: 'B'})
+    } finally {wrapper.unmount(); runtime.dispose()}
+  })
+
+  it('does not use an auto selected row as the toolbar multi-select permission target', async () => {
+    const stubs = {...config.global.stubs}
+    delete stubs['SparkComponentRenderer']; delete stubs['spark-component-renderer']
+    delete stubs['el-button']
+    config.global.stubs = stubs
+    const ds = SparkData.createDataSet({scenarioId: 'SCENE', dataSetName: 'ToolbarSelected', tables: {Items: {
+      tableName: 'Items', modelBinding: {modelId: 'MODEL', modelName: 'Items'},
+      columns: [{name: 'id', type: 'string', isPrimaryKey: true}],
+      views: {default: {rows: [{id: 'A'}, {id: 'B'}]}},
+    }}})
+    const view = ds.getView('Items', 'default')!
+    const runtime = new PageRuntime({pageId: 'toolbar-selected', scenarioIds: ['SCENE'], loadScenario: async () => ds})
+    await runtime.load()
+    view.initAutoSelection()
+    expect(view.isMultiSelect).toBe(true)
+    expect(view.selectedRows.map(row => row['id'])).toEqual(['A'])
+    expect(view.selectionExplicit).toBe(false)
+    vi.spyOn(view, 'deleteActionState').mockImplementation(row => row?.['id'] === 'B' ? 'disabled' : 'enabled')
+    const remove = vi.spyOn(view, 'removeRow').mockResolvedValue(true)
+    const registry = Spark.createRegistry()
+    registry.register({type: 'r-toolbar', component: RendererToolbar})
+    registry.register({type: 'r-button', component: RendererButton})
+    const Host = defineComponent({setup() {
+      useSparkComponent({type: 'toolbar-selected-host'}).sparkProvide(PAGE_RUNTIME, runtime)
+      return () => h(RendererToolbar, {dataViewKey: 'SCENE@Items@default' as DataViewKey, children: [
+        {type: 'r-button', props: {label: 'Delete selected', action: 'delete-selected', confirmMessage: ''}},
+      ]})
+    }})
+    const wrapper = mount(Host, {global: {plugins: [ElementPlus, Spark.createPlugin({registry})]}})
+    try {
+      await flushPromises()
+      expect(wrapper.get('button').attributes('disabled')).toBeDefined()
+      await wrapper.get('button').trigger('click')
+      expect(remove).not.toHaveBeenCalled()
+      view.setSelectedRows([view.rows[1]!])
+      await flushPromises()
+      expect(view.selectionExplicit).toBe(true)
+      expect(wrapper.get('button').attributes('disabled')).toBeDefined()
+      await wrapper.get('button').trigger('click')
+      expect(remove).not.toHaveBeenCalled()
+      view.setSelectedRows([view.rows[0]!])
+      await flushPromises()
+      expect(wrapper.get('button').attributes('disabled')).toBeUndefined()
+      await wrapper.get('button').trigger('click')
+      await flushPromises()
+      expect(remove).toHaveBeenCalledExactlyOnceWith('A')
+    } finally {wrapper.unmount(); runtime.dispose()}
+  })
+
+  it('does not dispatch a second toolbar host-command while the first click is still running', async () => {
+    const stubs = {...config.global.stubs}
+    delete stubs['SparkComponentRenderer']; delete stubs['spark-component-renderer']
+    delete stubs['el-button']
+    config.global.stubs = stubs
+    const ds = SparkData.createDataSet({scenarioId: 'SCENE', dataSetName: 'ToolbarBusy', tables: {Items: {
+      tableName: 'Items', modelBinding: {modelId: 'MODEL', modelName: 'Items'},
+      columns: [{name: 'id', type: 'string', isPrimaryKey: true}],
+      views: {default: {rows: [{id: 'A'}, {id: 'B'}]}},
+    }}})
+    const view = ds.getView('Items', 'default')!
+    const runtime = new PageRuntime({pageId: 'toolbar-busy', scenarioIds: ['SCENE'], loadScenario: async () => ds})
+    await runtime.load()
+    view.setCurrentRowById('B')
+    let release!: () => void
+    const pending = new Promise<void>(resolve => { release = resolve })
+    const invokeHostCommand = vi.fn(async () => { await pending; return {} })
+    const registry = Spark.createRegistry()
+    registry.register({type: 'r-toolbar', component: RendererToolbar})
+    registry.register({type: 'r-button', component: RendererButton})
+    const Host = defineComponent({setup() {
+      const spark = useSparkComponent({type: 'toolbar-busy-command'})
+      spark.sparkProvide(PAGE_RUNTIME, runtime)
+      spark.sparkProvide(PAGE_HOST_COMMAND, invokeHostCommand)
+      return () => h(RendererToolbar, {dataViewKey: 'SCENE@Items@default' as DataViewKey, children: [
+        {type: 'r-button', props: {label: 'Open current', action: 'host-command', command: 'ticket.open',
+          input: {key: {$rowKey: true}}}},
+      ]})
+    }})
+    const wrapper = mount(Host, {global: {plugins: [ElementPlus, Spark.createPlugin({registry})]}})
+    try {
+      await flushPromises()
+      const first = wrapper.get('button').trigger('click')
+      await flushPromises()
+      await wrapper.get('button').trigger('click')
+      expect(invokeHostCommand).toHaveBeenCalledTimes(1)
+      release()
+      await first
       await flushPromises()
       expect(invokeHostCommand).toHaveBeenCalledExactlyOnceWith('ticket.open', {key: 'B'})
     } finally {wrapper.unmount(); runtime.dispose()}

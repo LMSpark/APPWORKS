@@ -119,17 +119,15 @@ function resolveScopedRow(): DataRow | undefined {
 
 function resolvePermissionScopeRows(): DataRow[] {
   const dataSource = resolveActionView()
-  const injected = dataSource === sparkConsume(DATA_SOURCE) ? sparkConsume(DATA_ROW) : null
-  const dataRow = injected === null ? null : resolveDataViewRow(dataSource, injected) ?? injected
-  if (dataRow !== null) {
-    return [dataRow]
+  const scoped = resolveScopedDataRow(dataSource)
+  if (scoped) return [scoped]
+  const action = currentNode.value.props?.['action']
+  if (action === 'delete-selected' || action === 'patch-selected') {
+    return dataSource?.selectionExplicit ? dataSource.selectedRows.slice() : []
   }
-  if (dataSource && dataSource.isMultiSelect === true) {
-    const selected = dataState.selectedRows.value
-    return selected.length > 0 ? selected.slice() : []
-  }
-  const currentRow = dataState.currentRow.value
-  return currentRow !== null && currentRow !== undefined ? [currentRow] : []
+  if (dataSource?.selectionExplicit) return dataSource.selectedRows.slice()
+  // 表单编辑继续按当前行核许可；自动首选只提供展示指针。
+  return dataSource?.currentRow ? [dataSource.currentRow] : []
 }
 
 // ── 三、内置动作运行时（beforeRender → disabled → execute） ─────────────

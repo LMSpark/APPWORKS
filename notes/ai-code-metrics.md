@@ -12751,6 +12751,12 @@
 - 收回 `data-view.ts` 文件大小基线；剩余公共键收成 `DataViewKey`。导航、`disabledWhenRow`、工具栏按钮和动作能力解析只认显式当前行。行内按钮仍用本次触发行。补同页双实例重载反例。复跑取消与退出用例。首轮全量 6 项因行内 host-command 丢失触发行失败，修正后定向通过。第二轮全量 1 项查询预览超时，原文件 29 项通过。定版根测试 `--maxWorkers=3` 953 文件 20,930 项通过。spark-data 1,980 项、spark-component 423 项、spark-project-model 452 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
 - 未写知识库。2027-01-22 回填 30 天存活，复查裸键编译失败、自动当前行零跳转、工具栏删除禁用、双实例重载隔离及已发事项不被退出撤销。
 
+### 2026-12-25 公共包连续落地：行替换裁剪、内置确认与保存按钮
+
+- 中等复杂度。按平铺树数字节点滚动落地三处本地缺口。人工改码 0 次。
+- 反例先失败后修正：`updateFromServer` 丢掉已选行后 `value` 仍序列化旧键；`refresh`/`save-dataset` 配置 `confirmMessage` 不弹确认；保存按钮按继承视图核许可，无视图时点击被静默吞掉。改后选择裁剪、确认复核和场景范围许可对齐。spark-data 1,988 项、spark-component 451 项通过。定版根测试 `--maxWorkers=3` 953 文件 21,005 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
+- 未写知识库。2027-01-24 回填 30 天存活，复查行替换后选择与 value 一致、内置确认取消零派发、保存按钮按声明视图禁用。其后公共包剩余缺口主要是缺权限载荷策略、实服回执和双企业生效绑定，需服务合同或授权后再开。
+
 ### 2026-12-23 04-01-03-02-04 确认到派发之间重核原目标
 
 - 中等复杂度。叠在未提交的 DataViewKey 与选择来源候选上。人工改码 0 次。

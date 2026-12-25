@@ -45,6 +45,8 @@
 
 ## 验收标准
 
+2026-12-25 公共包连续落地（05-02，本地验证）。[保存按钮按声明视图核许可](../../tests/ui/renderer/layout/renderer-toolbar.test.ts#L959)与[无继承视图仍派发保存](../../tests/ui/renderer/layout/renderer-toolbar.test.ts#L993)已落地。定向工具栏 44 项通过。根测试 `--maxWorkers=3` 953 文件 21,005 项通过。未验实服。
+
 2026-12-24 公共包连续落地（05-02-04，本地验证）。[工具栏连击反例](../../tests/ui/renderer/layout/renderer-toolbar.test.ts#L916)在首次宿主命令尚未返回时再次点击，仍只派发原键一次。反例先写后跑，现状已锁住发起按钮，未改生产路径。定向工具栏 42 项通过。根测试 `--maxWorkers=3` 953 文件 20,992 项通过。未验实服。
 
 2026-12-24 公共包连续落地（05-02-03，本地验证）。[过滤或翻页丢掉显式行](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L621)后，当前行 discard 与表单提交零派发，自动首选行上的草稿不被当前行撤销带走。原行仍在结果中时只按原键提交和撤销；撤写许可后表单提交零派发。反例先失败后修正夹具，未改生产路径。根测试 `--maxWorkers=3` 953 文件 20,990 项通过。未验实服。

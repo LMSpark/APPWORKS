@@ -386,3 +386,72 @@ it.each([
     }
   } finally {destroy()}
 })
+
+it.each(['confirm', 'cancel', 'skip', 'rebind'] as const)(
+  'honors builtin refresh confirmation (%s)', async mode => {
+    const first = SparkData.createDataSet({dataSetName: 'Tickets', tables: {Ticket: {tableName: 'Ticket',
+      columns: [{name: 'id', type: 'number', isPrimaryKey: true}], views: {default: {rows: [{id: 0}]}}}}})
+    const second = SparkData.createDataSet({dataSetName: 'Other', tables: {Ticket: {tableName: 'Ticket',
+      columns: [{name: 'id', type: 'number', isPrimaryKey: true}], views: {default: {rows: [{id: 1}]}}}}})
+    try {
+      const view = first.getView('Ticket', 'default')!
+      const other = second.getView('Ticket', 'default')!
+      let active = view
+      const refresh = vi.spyOn(view, 'requestRefresh').mockResolvedValue({success: true, refreshStatus: 'read'})
+      const replacement = vi.spyOn(other, 'requestRefresh')
+      const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}), {
+        confirmService: {confirm: async () => {
+          if (mode === 'rebind') active = other
+          return mode !== 'cancel'
+        }, alert: async () => undefined},
+      })
+      const showConfirm = vi.spyOn(service, 'showConfirm')
+      await executeActionDescriptor({
+        action: 'refresh', dataViewKey: 'Ticket@default',
+        ...(mode === 'skip' ? {confirmMessage: ''} : {confirmMessage: '确定刷新？'}),
+      }, {
+        getDataSet: () => first, resolveView: () => active, getRouter: () => null, getPageService: () => service,
+      })
+      expect(showConfirm).toHaveBeenCalledTimes(mode === 'skip' ? 0 : 1)
+      expect(refresh).toHaveBeenCalledTimes(mode === 'confirm' || mode === 'skip' ? 1 : 0)
+      expect(replacement).not.toHaveBeenCalled()
+    } finally {first.destroy(); second.destroy()}
+  })
+
+it.each(['confirm', 'cancel', 'skip', 'rewrite'] as const)(
+  'honors builtin save-dataset confirmation (%s)', async mode => {
+    const dataSet = SparkData.createDataSet({dataSetName: 'Tickets', scenarioId: 'SCENE', tables: {Ticket: {tableName: 'Ticket',
+      columns: [{name: 'id', type: 'number', isPrimaryKey: true}, {name: 'name', type: 'string'}],
+      views: {default: {rows: [{id: 0, name: 'A'}]}}}}})
+    try {
+      const view = dataSet.getView('Ticket', 'default')!
+      view.updateEditingValue(0, 'name', 'draft')
+      vi.spyOn(view, 'editActionState').mockReturnValue('enabled')
+      const access = view.fieldAccess.bind(view)
+      vi.spyOn(view, 'fieldAccess').mockImplementation((row, field) => ({
+        ...access(row, field), write: 'allowed' as const,
+      }))
+      const save = vi.spyOn(dataSet, 'saveChanges').mockResolvedValue({success: true, data: {
+        viewCount: 1, appliedEditingRows: 1, failedEditingRows: 0, createdCount: 0, savedCount: 1,
+        deletedCount: 0, failedCount: 0, failedViews: [], viewResults: [],
+      }})
+      const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}), {
+        confirmService: {confirm: async () => {
+          if (mode === 'rewrite') {
+            view.discardPendingChanges([0])
+            view.updateEditingValue(0, 'name', 'draft')
+          }
+          return mode !== 'cancel'
+        }, alert: async () => undefined},
+      })
+      const showConfirm = vi.spyOn(service, 'showConfirm')
+      await executeActionDescriptor({
+        action: 'save-dataset', scenarioId: 'SCENE',
+        ...(mode === 'skip' ? {confirmMessage: ''} : {confirmMessage: '确定保存？'}),
+      }, {
+        getDataSet: id => id === 'SCENE' ? dataSet : null, resolveView: () => view, getRouter: () => null, getPageService: () => service,
+      })
+      expect(showConfirm).toHaveBeenCalledTimes(mode === 'skip' ? 0 : 1)
+      expect(save).toHaveBeenCalledTimes(mode === 'confirm' || mode === 'skip' ? 1 : 0)
+    } finally {dataSet.destroy()}
+  })

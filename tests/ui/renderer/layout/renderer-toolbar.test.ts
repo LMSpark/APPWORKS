@@ -955,4 +955,74 @@ describe('RendererToolbar integration', () => {
       expect(invokeHostCommand).toHaveBeenCalledExactlyOnceWith('ticket.open', {key: 'B'})
     } finally {wrapper.unmount(); runtime.dispose()}
   })
+
+  it('disables save-dataset from the declared views rather than the inherited toolbar view', async () => {
+    const stubs = {...config.global.stubs}
+    delete stubs['SparkComponentRenderer']; delete stubs['spark-component-renderer']
+    delete stubs['el-button']
+    config.global.stubs = stubs
+    const ds = SparkData.createDataSet({scenarioId: 'SCENE', dataSetName: 'ToolbarSave', tables: {Items: {
+      tableName: 'Items', modelBinding: {modelId: 'MODEL', modelName: 'Items'},
+      columns: [{name: 'id', type: 'string', isPrimaryKey: true}, {name: 'label', type: 'string'}],
+      views: {default: {rows: [{id: 'A', label: 'First'}]}, other: {rows: [{id: 'C', label: 'Other'}]}},
+    }}})
+    const current = ds.getView('Items', 'default')!
+    const other = ds.getView('Items', 'other')!
+    other.updateEditingValue('C', 'label', 'changed')
+    vi.spyOn(other, 'editActionState').mockReturnValue('disabled')
+    const runtime = new PageRuntime({pageId: 'toolbar-save-scope', scenarioIds: ['SCENE'], loadScenario: async () => ds})
+    await runtime.load()
+    const registry = Spark.createRegistry()
+    registry.register({type: 'r-toolbar', component: RendererToolbar})
+    registry.register({type: 'r-button', component: RendererButton})
+    const Host = defineComponent({setup() {
+      useSparkComponent({type: 'toolbar-save-scope'}).sparkProvide(PAGE_RUNTIME, runtime)
+      return () => h(RendererToolbar, {dataViewKey: 'SCENE@Items@default' as DataViewKey, children: [
+        {type: 'r-button', props: {label: 'Save other', action: 'save-dataset', scenarioId: 'SCENE',
+          views: [{tableName: 'Items', viewId: 'other'}]}},
+      ]})
+    }})
+    const wrapper = mount(Host, {global: {plugins: [ElementPlus, Spark.createPlugin({registry})]}})
+    try {
+      await flushPromises()
+      expect(current.hasEditingChanges()).toBe(false)
+      expect(wrapper.get('button').attributes('disabled')).toBeDefined()
+    } finally {wrapper.unmount(); runtime.dispose()}
+  })
+
+  it('dispatches save-dataset when the button has a scenario but no inherited view', async () => {
+    const stubs = {...config.global.stubs}
+    delete stubs['el-button']
+    config.global.stubs = stubs
+    const ds = SparkData.createDataSet({scenarioId: 'SCENE', dataSetName: 'BareSave', tables: {Items: {
+      tableName: 'Items', modelBinding: {modelId: 'MODEL', modelName: 'Items'},
+      columns: [{name: 'id', type: 'string', isPrimaryKey: true}, {name: 'label', type: 'string'}],
+      views: {default: {rows: [{id: 'A', label: 'First'}]}},
+    }}})
+    const view = ds.getView('Items', 'default')!
+    view.updateEditingValue('A', 'label', 'changed')
+    vi.spyOn(view, 'editActionState').mockReturnValue('enabled')
+    const access = view.fieldAccess.bind(view)
+    vi.spyOn(view, 'fieldAccess').mockImplementation((row, field) => ({...access(row, field), write: 'allowed' as const}))
+    const save = vi.spyOn(ds, 'saveChanges').mockResolvedValue({success: true, data: {
+      viewCount: 1, appliedEditingRows: 1, failedEditingRows: 0, createdCount: 0, savedCount: 1,
+      deletedCount: 0, failedCount: 0, failedViews: [], viewResults: [],
+    }})
+    const runtime = new PageRuntime({pageId: 'bare-save', scenarioIds: ['SCENE'], loadScenario: async () => ds})
+    await runtime.load()
+    const registry = Spark.createRegistry()
+    registry.register({type: 'r-button', component: RendererButton})
+    const Host = defineComponent({setup() {
+      useSparkComponent({type: 'bare-save'}).sparkProvide(PAGE_RUNTIME, runtime)
+      return () => h(RendererButton, {label: 'Save scene', action: 'save-dataset', scenarioId: 'SCENE'})
+    }})
+    const wrapper = mount(Host, {global: {plugins: [ElementPlus, Spark.createPlugin({registry})]}})
+    try {
+      await flushPromises()
+      expect(wrapper.get('button').attributes('disabled')).toBeUndefined()
+      await wrapper.get('button').trigger('click')
+      await flushPromises()
+      expect(save).toHaveBeenCalledOnce()
+    } finally {wrapper.unmount(); runtime.dispose()}
+  })
 })

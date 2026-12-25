@@ -71,6 +71,11 @@ constructor(
     data: { rows?: DataRow[]; total?: number; page?: number; pageSize?: number } | DataRow[],
   ): void {
     const h = this.host
+    const selectionBefore = {
+      currentRowId: h._currentRowId,
+      selectedRowIds: [...h._selectedRowIds],
+    }
+    const rowsReplaced = Array.isArray(data) || data.rows !== undefined
     if (Array.isArray(data)) {
       h.rows = [...data]
     } else {
@@ -81,7 +86,14 @@ constructor(
     }
     // 清除索引缓存（行数据变更后缓存失效）
     h.rowIndexMap = undefined
+    if (rowsReplaced) {
+      const validPks = buildPkSet(h.rows, r => h.getPkKey(r))
+      pruneInvalidSelections(h, validPks)
+    }
     this.postMutation?.('all')
+    if (rowsReplaced && this.hasSelectionStateChanged(selectionBefore)) {
+      this.emitRowsChanged({ selectionChanged: true })
+    }
   }
 
   /** 本地追加一行，发射 rowsChanged */

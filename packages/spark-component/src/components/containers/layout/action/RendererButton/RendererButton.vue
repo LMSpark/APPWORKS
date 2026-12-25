@@ -264,7 +264,7 @@ async function handleClick(event: MouseEvent): Promise<void> {
 async function dispatchClick(event: MouseEvent): Promise<void> {
   if (hasBuiltinAction.value) {
     if (itemBinding.value && !rowItemContext?.row()) return
-    if (props.action !== 'host-command' && !resolveActionView()) return
+    if (props.action !== 'host-command' && props.action !== 'save-dataset' && !resolveActionView()) return
     await executeAction()
     return
   }

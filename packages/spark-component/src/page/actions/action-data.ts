@@ -682,7 +682,7 @@ export async function executeRefresh(
   const notifier = createActionNotifier(ctx, desc)
   const {dataViewKey} = desc
   const view = ensureView(desc, ctx, notifier)
-  if (!view || view.destroyed || ctx.isCurrent?.() === false || (confirmed && !confirmed(view))) return false
+  if (!view || view.destroyed || ctx.isCurrent?.() === false) return false
 
   const matches = view.captureRefreshTarget()
   const current = () => {
@@ -691,6 +691,11 @@ export async function executeRefresh(
         && resolveActionDataCapabilities(dataViewKey,ctx).dataSource === view && matches()
     } catch {return false}
   }
+  if (desc.confirmMessage?.trim()) {
+    if (!await confirmIfNeeded(ctx, desc, {fallbackMessage: '', fallbackTitle: desc.confirmTitle ?? '刷新确认'})) return false
+  }
+  if (confirmed && !confirmed(view)) return false
+  if (!current()) return false
   let result
   try {result = await view.requestRefresh({ defer: false })}
   catch (error) {
@@ -828,7 +833,11 @@ export async function executeSaveDataSet(
   }
 
   const options = saveOptions(desc)
-  if (matchesSave && !matchesSave(dataSet,options)) throw Error('原保存范围或草稿已变化，请重新确认')
+  const matches = matchesSave ?? captureSaveAction(desc, ctx)
+  if (desc.confirmMessage?.trim()) {
+    if (!await confirmIfNeeded(ctx, desc, {fallbackMessage: '', fallbackTitle: desc.confirmTitle ?? '保存确认'})) return false
+  }
+  if (!matches(dataSet, options)) throw Error('原保存范围或草稿已变化，请重新确认')
 
   // Capture the same target instances and row range before awaiting the receipt.
   // An omitted viewId selects default, as in DataSet.saveChanges; other drafts do not affect this action.

@@ -101,4 +101,50 @@ describe('DataView selection origin', () => {
       expect(view.value).toBe('A')
     } finally {dataSet.destroy()}
   })
+
+  it('prunes stale selection after updateFromServer drops the selected row', () => {
+    const dataSet = SparkData.createDataSet({
+      dataSetName: 'Items',
+      tables: {Items: {
+        tableName: 'Items',
+        columns: [{name: 'id', type: 'string', isPrimaryKey: true}, {name: 'name', type: 'string'}],
+        views: {default: {rows: [{id: 'A', name: 'first'}, {id: 'B', name: 'second'}], autoCurrentFirst: false, autoSelectFirst: false}},
+      }},
+    })
+    const view = dataSet.getView('Items', 'default')
+    if (!view) throw new Error('Items@default missing')
+    try {
+      view.setCurrentRowById('B')
+      view.setSelectedRows([view.rows[1]!])
+      expect(view.value).toBe('B')
+      expect(view.selectionExplicit).toBe(true)
+      view.updateFromServer([{id: 'A', name: 'first'}])
+      expect(view.rows.map(row => row['id'])).toEqual(['A'])
+      expect(view.selectedRows).toEqual([])
+      expect(view.value).toBe('')
+      expect(view.selectionExplicit).toBe(false)
+      expect(view.currentRow).toBeNull()
+      expect(view.currentRowExplicit).toBe(false)
+    } finally {dataSet.destroy()}
+  })
+
+  it('keeps remaining explicit selected keys after updateFromServer drops only some rows', () => {
+    const dataSet = SparkData.createDataSet({
+      dataSetName: 'Items',
+      tables: {Items: {
+        tableName: 'Items',
+        columns: [{name: 'id', type: 'string', isPrimaryKey: true}, {name: 'name', type: 'string'}],
+        views: {default: {rows: [{id: 'A', name: 'first'}, {id: 'B', name: 'second'}, {id: 'C', name: 'third'}], autoCurrentFirst: false, autoSelectFirst: false}},
+      }},
+    })
+    const view = dataSet.getView('Items', 'default')
+    if (!view) throw new Error('Items@default missing')
+    try {
+      view.setSelectedRows([view.rows[0]!, view.rows[1]!])
+      view.updateFromServer([{id: 'A', name: 'first'}, {id: 'C', name: 'third'}])
+      expect(view.selectedRows.map(row => row['id'])).toEqual(['A'])
+      expect(view.value).toBe('A')
+      expect(view.selectionExplicit).toBe(true)
+    } finally {dataSet.destroy()}
+  })
 })

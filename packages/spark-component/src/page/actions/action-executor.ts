@@ -47,9 +47,8 @@ import {
   interpolate,
   createActionNotifier,
   confirmIfNeeded,
-  createDataViewSavePermissionInput,
   isActionDescriptorPermitted, discardBlockReason,
-  isDataViewSavePermitted,
+  isDataSetSavePermitted,
   isRowLike,
   resolveActionDataCapabilities,
 } from './executor-helpers'
@@ -340,6 +339,7 @@ async function runActionDescriptor(
       throw Error('discard-changes 撤销范围无效')
     }
     const needsConfirmation = descriptor.action === 'confirm' || !!discard?.confirmMessage?.trim()
+      || ((descriptor.action === 'refresh' || descriptor.action === 'save-dataset') && !!descriptor.confirmMessage?.trim())
     if (needsConfirmation && !next.confirmedTargets) {
       const captured = captureConfirmedTargets(descriptor, ctx, next)
       next.confirmedTargets = captured.targets
@@ -417,35 +417,6 @@ function resolveActionDataCapabilitiesForGuard(
     default:
       return { dataSource: null }
   }
-}
-
-function isDataSetSavePermitted(
-  descriptor: Extract<ActionDescriptor, { action: 'save-dataset' }>,
-  ctx: ActionExecutionContext,
-): boolean {
-  if (!descriptor.scenarioId.trim()) throw new Error('save-dataset 必须指定场景 scenarioId')
-  const dataSet = ctx.getDataSet(descriptor.scenarioId)
-  if (!dataSet) return false
-
-  if (descriptor.views === undefined) {
-    return Object.values(dataSet.tables).every(table => Object.values(table.views).every(view => (
-      isDataViewSavePermitted(
-        createDataViewSavePermissionInput(view, undefined, descriptor.applyEditingRows),
-      )
-    )))
-  }
-
-  if (descriptor.views.length === 0) throw new Error('save-dataset views 不能是空集合')
-  for (const selector of descriptor.views) {
-    const table = dataSet.tables[selector.tableName]
-    if (!table) return false
-    if (selector.viewId !== undefined && !selector.viewId.trim()) throw new Error('save-dataset viewId 必须非空')
-    const view = table.views[selector.viewId ?? 'default']
-    if (!view || !isDataViewSavePermitted(
-      createDataViewSavePermissionInput(view, selector.ids, descriptor.applyEditingRows),
-    )) return false
-  }
-  return true
 }
 
 /** 提取 descriptor 上的 UI 装饰字段（data-mutating 类型才有，其他类型安全转型取 undefined）。 */

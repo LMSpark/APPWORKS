@@ -24,7 +24,7 @@ import {
   type ActionExecutionScope,
   type ActionExecutionContext,
 } from '../../../../../page/actions/index'
-import { getActionProps, readBoolean } from '../../../../../page/actions/executor-helpers'
+import { getActionProps, isDataSetSavePermitted, readBoolean } from '../../../../../page/actions/executor-helpers'
 import type { DataView, DataRow, SparkNode } from '@spark-appworks/spark-data'
 
 // ── 私有：beforeRender 解析（从 view + scope 取上下文，不从 node props 取） ──
@@ -113,8 +113,6 @@ export function useActionButtonRuntime(options: ActionButtonRuntimeOptions): Act
   const hostActionDisabled = computed<boolean>(() => {
     if (!hasBuiltinAction.value) return false
     const view = resolveView()
-    if (!view) return false
-
     const scope = actionScope()
     const resolved = resolveActionNode(currentNode.value, view, scope)
 
@@ -125,6 +123,8 @@ export function useActionButtonRuntime(options: ActionButtonRuntimeOptions): Act
     // 语义禁用（descriptor 层）
     const descriptor = nodeToActionDescriptor(resolved)
     if (!descriptor) return false
+    if (descriptor.action === 'save-dataset') return !isDataSetSavePermitted(descriptor, resolveContext())
+    if (!view) return false
     return isActionDescriptorDisabled(descriptor, view, scope)
   })
 

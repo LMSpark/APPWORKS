@@ -704,6 +704,25 @@ describe('DataView 领域事件覆盖运行时状态', () => {
     expect(emittedRows?.[0]?.['id']).toBe(2)
   })
 
+  it('updateFromServer 裁剪选中行时随 rowsChanged 补发 selectedRowsChanged', async () => {
+    const ds = createTestDataSet()
+    const deptView = ds.getView('Departments')!
+    const selectedRowsChanged = vi.fn()
+
+    deptView.setSelectedRows([deptView.rows[0]!, deptView.rows[1]!])
+    deptView.events.on('selectedRowsChanged', selectedRowsChanged)
+
+    deptView.updateFromServer([{ id: 2, name: 'Marketing' }])
+    await waitRowsDebounce()
+
+    expect(deptView.selectedRows).toHaveLength(1)
+    expect(deptView.selectedRows[0]?.['id']).toBe(2)
+    expect(deptView.value).toBe('2')
+    const emittedRows = selectedRowsChanged.mock.calls.at(-1)?.[0]
+    expect(emittedRows).toHaveLength(1)
+    expect(emittedRows?.[0]?.['id']).toBe(2)
+  })
+
   it('editingChanged 不携带整批 editingRows，editingRows 仅显式读取时生成', () => {
     const ds = createTestDataSet()
     const deptView = ds.getView('Departments')!

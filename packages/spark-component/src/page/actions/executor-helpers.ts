@@ -576,6 +576,36 @@ export function isDataViewSavePermitted(input: DataViewSavePermissionInput): boo
   return true
 }
 
+/** 按声明的场景和视图范围核对待保存许可，不拿继承视图代替保存范围。 */
+export function isDataSetSavePermitted(
+  descriptor: Extract<ActionDescriptor, {action: 'save-dataset'}>,
+  ctx: Pick<ActionExecutionContext, 'getDataSet'>,
+): boolean {
+  if (!descriptor.scenarioId.trim()) throw new Error('save-dataset 必须指定场景 scenarioId')
+  const dataSet = ctx.getDataSet(descriptor.scenarioId)
+  if (!dataSet) return false
+
+  if (descriptor.views === undefined) {
+    return Object.values(dataSet.tables).every(table => Object.values(table.views).every(view => (
+      isDataViewSavePermitted(
+        createDataViewSavePermissionInput(view, undefined, descriptor.applyEditingRows),
+      )
+    )))
+  }
+
+  if (descriptor.views.length === 0) throw new Error('save-dataset views 不能是空集合')
+  for (const selector of descriptor.views) {
+    const table = dataSet.tables[selector.tableName]
+    if (!table) return false
+    if (selector.viewId !== undefined && !selector.viewId.trim()) throw new Error('save-dataset viewId 必须非空')
+    const view = table.views[selector.viewId ?? 'default']
+    if (!view || !isDataViewSavePermitted(
+      createDataViewSavePermissionInput(view, selector.ids, descriptor.applyEditingRows),
+    )) return false
+  }
+  return true
+}
+
 /** 按表单镜像对应的原行核对差异。主键只定位，未绑定的表单不能借用视图当前行。 */
 export function resolveFormChanges(
   descriptor: Extract<ActionDescriptor, {action:'submit-current-form'}>,

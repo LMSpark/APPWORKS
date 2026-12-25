@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-25 公共包连续落地（04-03-01，本地验证）。[内置刷新确认](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L391)与保存确认在 `confirmMessage` 时弹出确认；取消、换视图或确认期间改草稿后零派发。`confirmMessage: ''` 仍跳过确认。[executeRefresh](../../packages/spark-component/src/page/actions/action-data.ts#L695) 与 [executeSaveDataSet](../../packages/spark-component/src/page/actions/action-data.ts#L838) 在确认前固定原目标。根测试 `--maxWorkers=3` 953 文件 21,005 项通过。未接实服回执。
+
 2026-12-24 公共包连续落地（04-03-01，本地验证）。[过滤或翻页丢掉显式行](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L621)后，当前行 discard 与 `submit-current-form` 零派发；原行仍在且许可仍在时只按原键办理一次。根测试 `--maxWorkers=3` 953 文件 20,990 项通过。未接实服回执。
 
 2026-12-24 公共包连续落地（04-03-01，本地验证）。[确认期间剩余动作](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L304)在换当前行或触发行后，host-command、append-row、set-field、navigate、message-row、discard-changes 零派发。触发行与当前行不同时仍按声明取原目标；稳定对照只按原键派发一次。反例先写后跑，现状已停办。根测试 `--maxWorkers=3` 953 文件 20,986 项通过。未接实服回执。

@@ -200,7 +200,9 @@ constructor(
 
     // 幂等守卫：指针未变时仍更新来源，用户点击自动首行后应变为显式选择。
     if (id === host._currentRowId) {
+      const previous = this._currentOrigin
       this._currentOrigin = id === null ? 'none' : this.originNow()
+      if (previous !== this._currentOrigin) this.emitCurrentRowChanged(originatorId)
       if (!this._suppressSelectionSync && !host.isMultiSelect) this._setSelectedIds(id !== null ? [id] : [], originatorId)
       return
     }
@@ -234,7 +236,9 @@ constructor(
       }
       const oldSet = new Set(oldIds)
       if (ids.every(id => oldSet.has(id))) {
+        const previous = this._selectedOrigin
         this._selectedOrigin = this.originNow()
+        if (previous !== this._selectedOrigin) this.emitSelectedRowsChanged(originatorId)
         return
       }
     }
@@ -270,11 +274,13 @@ constructor(
     const host = this.host
     if (host.primaryKey === '') {
       if (row !== null && !host.rows.includes(row)) return
+      const previous = this._currentOrigin
       if (host._keylessCurrentRow !== row) {
         host._keylessCurrentRow = row
         this.emitCurrentRowChanged(originatorId)
       }
       this._currentOrigin = row === null ? 'none' : this.originNow()
+      if (host._keylessCurrentRow === row && previous !== this._currentOrigin) this.emitCurrentRowChanged(originatorId)
       if (!this._suppressSelectionSync && !host.isMultiSelect) this.setSelectedRows(row ? [row] : [], originatorId)
       return
     }

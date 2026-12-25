@@ -203,20 +203,32 @@ action: 'navigate'
      */
     path: string
     /** 动态参数的正式视图。未声明时只接受容器明确提供的当前视图。 */
-    dataViewKey?: DataViewKey | undefined}
+    dataViewKey?: DataViewKey | undefined
+    /** 操作前的确认弹窗文案；留空字符串 `''` 表示有意跳过确认 */
+    confirmMessage?: string
+    /** 确认弹窗标题 */
+    confirmTitle?: string
+    /** 确认弹窗类型（warning / danger 等） */
+    confirmType?: PageMessageType}
 
 /** 发射自定义事件，触发容器（如 Drawer/Dialog）打开指定目标。 */
 export type OpenAction = ActionDescriptorBase & {
     /** 选择打开目标的动作，目标由本次配置提供。 */
 action: 'open'
     /** 容器标识，由容器的 `name` prop 匹配 */
-    target: string}
+    target: string
+    /** 操作前的确认弹窗文案；留空字符串 `''` 表示有意跳过确认 */
+    confirmMessage?: string
+    /** 确认弹窗标题 */
+    confirmTitle?: string
+    /** 确认弹窗类型（warning / danger 等） */
+    confirmType?: PageMessageType}
 
-// ── 字段操作（静默，无 UI 装饰） ─────────────────────────────────────────
+// ── 字段操作（静默赋值，可声明确认） ─────────────────────────────────────
 
 /**
- * 静默更新当前行的单个字段，不弹任何消息。
- * 与 patch 的区别：不带 ActionUiDecorator，语义上是"配置驱动的字段赋值"。
+ * 静默更新当前行的单个字段。未声明 confirmMessage 时不弹确认，也不展示成功消息。
+ * 与 patch 的区别：不带完整 ActionUiDecorator，语义上是"配置驱动的字段赋值"。
  */
 export type SetFieldAction = ActionDescriptorBase & {
     /** 选择字段赋值动作，按绑定定位目标字段。 */
@@ -228,7 +240,13 @@ action: 'set-field'
     /** 新值 */
     value: unknown
     /** 省略时使用目标视图主键。显式指定时必须与该主键字段名一致。 */
-    idField?: string}
+    idField?: string
+    /** 操作前的确认弹窗文案；留空字符串 `''` 表示有意跳过确认 */
+    confirmMessage?: string
+    /** 确认弹窗标题 */
+    confirmTitle?: string
+    /** 确认弹窗类型（warning / danger 等） */
+    confirmType?: PageMessageType}
 
 // ── 数据变更类动作（均继承 ActionUiDecorator） ───────────────────────────
 

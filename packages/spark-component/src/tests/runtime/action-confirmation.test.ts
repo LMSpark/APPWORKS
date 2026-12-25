@@ -531,6 +531,88 @@ it.each(['confirm', 'cancel', 'skip'] as const)(
     expect(invokeHostCommand).toHaveBeenCalledTimes(mode === 'confirm' || mode === 'skip' ? 1 : 0)
   })
 
+it.each(['confirm', 'cancel', 'skip', 'rebind'] as const)(
+  'honors builtin navigate confirmation (%s)', async mode => {
+    const {view, destroy} = await openConfirmTickets()
+    try {
+      view.setCurrentRow(view.rows[0]!)
+      const router = {push: vi.fn()}
+      const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}), {
+        confirmService: {confirm: async () => {
+          if (mode === 'rebind') view.setCurrentRow(view.rows[1]!)
+          return mode !== 'cancel'
+        }, alert: async () => undefined},
+      })
+      const showConfirm = vi.spyOn(service, 'showConfirm')
+      vi.spyOn(service, 'showMessage').mockImplementation(() => {})
+      await executeActionDescriptor({
+        action: 'navigate', path: '/ticket/{id}', dataViewKey: 'SCENE@Ticket@default',
+        ...(mode === 'skip' ? {confirmMessage: ''} : {confirmMessage: '确定跳转？'}),
+      }, {
+        getDataSet: () => view.dataSet ?? null, getDataSource: () => view, resolveView: () => view,
+        getRouter: () => router, getPageService: () => service,
+      })
+      expect(showConfirm).toHaveBeenCalledTimes(mode === 'skip' ? 0 : 1)
+      expect(router.push.mock.calls.map(([path]) => path)).toEqual(
+        mode === 'confirm' || mode === 'skip' ? ['/ticket/0'] : [],
+      )
+    } finally {destroy()}
+  })
+
+it.each(['confirm', 'cancel', 'skip', 'rebind'] as const)(
+  'honors builtin open confirmation (%s)', async mode => {
+    let visible = false
+    const original = {open: vi.fn(() => {visible = true}), isVisible: () => visible}
+    const replacement = {open: vi.fn(), isVisible: () => false}
+    let active = original
+    const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}), {
+      confirmService: {confirm: async () => {
+        if (mode === 'rebind') active = replacement
+        return mode !== 'cancel'
+      }, alert: async () => undefined},
+    })
+    const showConfirm = vi.spyOn(service, 'showConfirm')
+    vi.spyOn(service, 'showMessage').mockImplementation(() => {})
+    await executeActionDescriptor({
+      action: 'open', target: 'detail',
+      ...(mode === 'skip' ? {confirmMessage: ''} : {confirmMessage: '确定打开？'}),
+    }, {
+      getDataSet: () => null, resolveView: () => null, getRouter: () => null, getPageService: () => service,
+      resolveOverlay: () => active,
+    })
+    expect(showConfirm).toHaveBeenCalledTimes(mode === 'skip' ? 0 : 1)
+    expect(original.open).toHaveBeenCalledTimes(mode === 'confirm' || mode === 'skip' ? 1 : 0)
+    expect(replacement.open).not.toHaveBeenCalled()
+  })
+
+it.each(['confirm', 'cancel', 'skip', 'rebind'] as const)(
+  'honors builtin set-field confirmation (%s)', async mode => {
+    const {view, destroy} = await openConfirmTickets()
+    try {
+      view.setCurrentRow(view.rows[0]!)
+      const edit = vi.spyOn(view, 'editRowById').mockResolvedValue(true)
+      const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}), {
+        confirmService: {confirm: async () => {
+          if (mode === 'rebind') view.setCurrentRow(view.rows[1]!)
+          return mode !== 'cancel'
+        }, alert: async () => undefined},
+      })
+      const showConfirm = vi.spyOn(service, 'showConfirm')
+      vi.spyOn(service, 'showMessage').mockImplementation(() => {})
+      await executeActionDescriptor({
+        action: 'set-field', dataViewKey: 'SCENE@Ticket@default', field: 'name', value: 'picked',
+        ...(mode === 'skip' ? {confirmMessage: ''} : {confirmMessage: '确定赋值？'}),
+      }, {
+        getDataSet: () => view.dataSet ?? null, getDataSource: () => view, resolveView: () => view,
+        getRouter: () => null, getPageService: () => service,
+      })
+      expect(showConfirm).toHaveBeenCalledTimes(mode === 'skip' ? 0 : 1)
+      expect(edit.mock.calls.map(([id, patch]) => [id, patch])).toEqual(
+        mode === 'confirm' || mode === 'skip' ? [[0, {name: 'picked'}]] : [],
+      )
+    } finally {destroy()}
+  })
+
 it('reports a missing page service instead of silently skipping prompt append', async () => {
   const dataSet = SparkData.createDataSet({dataSetName: 'Tickets', tables: {Ticket: {tableName: 'Ticket',
     columns: [{name: 'id', type: 'number', isPrimaryKey: true}, {name: 'name', type: 'string'}],

@@ -184,6 +184,26 @@ describe('RendererLink 权限作用域', () => {
     dataSet.destroy()
   })
 
+  it.each([RendererLink, RendererButton])('does not apply auto-first row permission to hide a toolbar action', async (component) => {
+    const { dataSet, view } = await fixture()
+    view.setCurrentRowById(null)
+    view.initAutoSelection()
+    expect(view.currentRow?.['id']).toBe(1)
+    expect(view.currentRowExplicit).toBe(false)
+    const wrapper = mountRendererLinkWithDataSource(view, {
+      permAction: 'delete', permissionDeniedMode: 'hide',
+    }, component)
+    try {
+      expect(wrapper.find('.el-link-stub').exists()).toBe(false)
+      view.setCurrentRowById(1)
+      await nextTick()
+      expect(wrapper.get('.el-link-stub').attributes('data-disabled')).toBe('false')
+      view.setCurrentRowById(2)
+      await nextTick()
+      expect(wrapper.find('.el-link-stub').exists()).toBe(false)
+    } finally {wrapper.unmount(); dataSet.destroy()}
+  })
+
   it('多选工具栏应按 selectedRows 做行权限裁决，而不是只看 currentRow', async () => {
     const { dataSet, view } = await fixture()
     view.setSelectedRows([view.rows[0]!])

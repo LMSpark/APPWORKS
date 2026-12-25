@@ -341,7 +341,8 @@ async function runActionDescriptor(
       throw Error('discard-changes 撤销范围无效')
     }
     const builtinConfirm = (descriptor.action === 'refresh' || descriptor.action === 'save-dataset'
-      || descriptor.action === 'append-row' || descriptor.action === 'message-row' || descriptor.action === 'host-command')
+      || descriptor.action === 'append-row' || descriptor.action === 'message-row' || descriptor.action === 'host-command'
+      || descriptor.action === 'navigate' || descriptor.action === 'open' || descriptor.action === 'set-field')
       && !!descriptor.confirmMessage?.trim()
     const needsConfirmation = descriptor.action === 'confirm' || !!discard?.confirmMessage?.trim() || builtinConfirm
     if (needsConfirmation && !next.confirmedTargets) {
@@ -359,12 +360,18 @@ async function runActionDescriptor(
       if (!await confirmIfNeeded(ctx, discard, {fallbackMessage:'', fallbackTitle:'取消修改'})) return false
       if (ctx.isCurrent?.() === false || !next.confirmedLinks?.get(discard)?.()) return false
     }
-    if (builtinConfirm && (descriptor.action === 'append-row' || descriptor.action === 'message-row' || descriptor.action === 'host-command')) {
+    if (builtinConfirm && (descriptor.action === 'append-row' || descriptor.action === 'message-row' || descriptor.action === 'host-command'
+      || descriptor.action === 'navigate' || descriptor.action === 'open' || descriptor.action === 'set-field')) {
       if (!await confirmIfNeeded(ctx, descriptor, {fallbackMessage: '', fallbackTitle: descriptor.confirmTitle ?? '操作确认'})) return false
       if (ctx.isCurrent?.() === false || !next.confirmedLinks?.get(descriptor)?.()) return false
       if (descriptor.action === 'host-command' && !next.confirmedHosts?.get(descriptor)) return false
-      if (descriptor.action !== 'host-command' && !next.confirmedTargets?.get(descriptor)?.(
-        resolveActionDataCapabilities(descriptor.dataViewKey, ctx).dataSource ?? null,
+      if (descriptor.action === 'navigate') {
+        const resolve = next.confirmedNavigation?.get(descriptor)
+        if (!resolve) throw Error('页面跳转缺少原目标')
+        resolve()
+      } else if (descriptor.action !== 'host-command' && !next.confirmedTargets?.get(descriptor)?.(
+        descriptor.action === 'open' ? null
+          : resolveActionDataCapabilities(descriptor.dataViewKey, ctx).dataSource ?? null,
       )) return false
     }
     // 宿主办理期间同名列表可能重新挂载。返回后只接续原调用声明的刷新。
@@ -921,7 +928,7 @@ function hostReadFields(refs: ReturnType<typeof hostRowReferences>, keyFields: r
 function captureActionLinks(action: ActionDescriptor) {
   const {action:kind,then} = action
   const matches = () => action.action === kind && action.then === then
-  if (action.action === 'discard-changes') {
+  if (action.action === 'discard-changes' || action.action === 'navigate' || action.action === 'open' || action.action === 'set-field') {
     const {confirmMessage,confirmTitle,confirmType} = action
     return () => matches() && action.confirmMessage === confirmMessage
       && action.confirmTitle === confirmTitle && action.confirmType === confirmType

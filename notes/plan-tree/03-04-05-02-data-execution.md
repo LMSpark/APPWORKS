@@ -40,6 +40,8 @@
 
 2026-12-23 [第 1301 批](../data-space-retirement-ledger.md#appworks-formal-source-1301)（03-04-05-02-01，本地已验）。核正式模型、物理登记和主键的可读性、同源性与复查消费。
 
+2026-12-25 公共包连续落地（本地已验）。[点击已自动首选的首行](../../packages/spark-data/src/tests/data-view/data-view-selection-origin.test.ts#L41)后发出 `currentRowChanged`/`selectedRowsChanged`。[父级联字段不可读](../../packages/spark-data/src/tests/cascade-event-filter.test.ts#L273)时子视图 `addRow` 拒绝 `DATA_VIEW_VALUE_READ`，不建行。[queryOwnershipDefaults](../../packages/spark-data/src/strategies/query-save/query-save-validation-delegate.ts#L218) 不再吞掉级联读取失败。根测试 `pnpm run test:run` 954 文件 21,054 项通过。未提交。
+
 2026-12-25 公共包连续落地（本地已验）。[无主键摄取回滚](../../packages/spark-data/src/tests/query/data-view-result-ingestion-characterization.test.ts#L179)后仍恢复原显式选择。反例先写后跑，现状已恢复，未改生产路径。spark-data 80 文件 1,991 项通过。根测试 `--maxWorkers=3` 953 文件 21,031 项通过。未提交。
 
 2026-12-25 公共包连续落地（本地已验）。[摄取失败回滚](../../packages/spark-data/src/tests/query/data-view-result-ingestion-characterization.test.ts#L141)后恢复显式选择与 `value`。[无主键行替换](../../packages/spark-data/src/tests/query/data-view-result-ingestion-characterization.test.ts#L161)后裁剪失效的无主键选择引用。spark-data 80 文件 1,990 项通过。根测试 `--maxWorkers=3` 953 文件 21,021 项通过。未提交。

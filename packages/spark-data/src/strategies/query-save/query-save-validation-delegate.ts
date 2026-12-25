@@ -219,8 +219,7 @@ export class QuerySaveValidationDelegate {
     const filters = [this.host.getScopeFilter(), this.host.getFilterExpression()].filter(filter => filter !== undefined)
     const ds = this.host.getDataSet()
     for (const rel of ds?.getParentCascades(this.host.getTableName(), this.host.getViewId()) ?? []) {
-      let resolved: DataViewFilterTree | undefined | null
-      try { resolved = ds?.resolveCascadeFilter(rel) } catch { resolved = null }
+      const resolved = ds?.resolveCascadeFilter(rel)
       if (resolved) filters.push(resolved)
     }
     const defaults: Record<string, unknown> = {}

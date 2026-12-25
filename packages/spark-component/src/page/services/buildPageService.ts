@@ -118,7 +118,9 @@ export function normalizePageSelectorKeys(value: PageSelectEntitiesOptions['curr
 function selectFallbackEntities(options: PageSelectEntitiesOptions): PageSelectorOption[] | null {
   const candidates = options.options?.filter(option => option.disabled !== true) ?? []
   if (candidates.length === 0) return null
-  if (typeof window === 'undefined' || typeof window.prompt !== 'function') return null
+  if (typeof window === 'undefined' || typeof window.prompt !== 'function') {
+    throw new Error('PAGE_SERVICE_REQUIRED: 缺少实体选择能力，操作已阻止')
+  }
 
   const title = options.title ?? `选择${options.entityName ?? '项目'}`
   const defaultValue = normalizePageSelectorKeys(options.currentValue).join(', ')
@@ -214,8 +216,7 @@ async function showFallbackDialog(options: PageDialogOptions): Promise<PageDialo
   } catch (error) {
     if (error === 'cancel') return 'cancel'
     if (error === 'close' || isElCancelAction(error)) return 'close'
-    pageLogger.warn('showDialog 异常', { error })
-    return 'close'
+    throw error
   }
 }
 
@@ -363,9 +364,6 @@ export function buildPageService(
       pageLogger.warn('showLoading 尚未接入全局加载遮罩服务')
     },
 
-    navigate: (path, params) => {
-      router.push(params ? { path, query: stringifyPageRouteQuery(params) } : path)
-        .catch((err: unknown) => { pageLogger.warn('导航失败', { path, error: err }) })
-    },
+    navigate: (path, params) => router.push(params ? { path, query: stringifyPageRouteQuery(params) } : path),
   }
 }

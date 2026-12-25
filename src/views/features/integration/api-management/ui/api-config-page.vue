@@ -169,8 +169,15 @@ async function loadTab(name: string | number): Promise<void> {
     const failed = targets.find(target => target.loadingError)
     if (failed?.loadingError) throw failed.loadingError
     if (!active) return
+    if (name === 'jwt') {
+      const auth = view(authKey)
+      const row = auth.rows.find(item => String(auth.getPkKey(item) ?? '') === props.providerId)
+      if (!row) throw new Error('配置信息设置未按原服务商键读到认证记录')
+      auth.setCurrentRow(row)
+      auth.setSelectedRows([row])
+      ready.value = true
+    }
     loaded.add(name)
-    if (name === 'jwt') ready.value = true
   } catch (cause) {
     if (active) tabErrors.set(name, failure(cause))
   } finally {

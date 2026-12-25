@@ -26,7 +26,7 @@ AI用途：需要理解 renderer link 的实际渲染结构、slot/toolbar/状�
 /**
  * @description 链接组件，可渲染子内容。
  */
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 import { type SparkNode, type DataRow, getSparkNodeChildren, nodeId } from '@spark-appworks/spark-data'
 import {
   DATA_ROW,
@@ -36,6 +36,9 @@ import {
 } from '../../../../internal'
 import type { RLinkProps } from './RendererLink.props'
 import { usePermission } from '../../../../../permission'
+import {FORM_ACTION_API} from '../../../data-views/RendererForm/types'
+import {ROW_ITEM_CONTEXT} from '../../../support/scope/row-item-context'
+import {resolveDataViewRow} from '../../../support/scope/row-mirror-sync'
 
 const props = withDefaults(defineProps<RLinkProps>(), {
   type: 'r-link',
@@ -46,6 +49,8 @@ const props = withDefaults(defineProps<RLinkProps>(), {
 
 const { isVisible, isDisabled, resolvedProps, sparkConsume } = useSparkPageComponent(props)
 const permission = usePermission()
+const rowItemContext = inject(ROW_ITEM_CONTEXT, undefined)
+const formApi = inject(FORM_ACTION_API, null)
 
 function readActionNode(): SparkNode {
   return {
@@ -56,17 +61,19 @@ function readActionNode(): SparkNode {
 }
 
 function resolvePermissionScopeRows(): DataRow[] {
-  const dataRow = sparkConsume(DATA_ROW)
-  if (dataRow !== null) {
-    return [dataRow]
-  }
   const dataSource = sparkConsume(DATA_SOURCE)
-  if (dataSource && dataSource.isMultiSelect === true) {
-    const selected = dataSource.selectedRows ?? []
-    return selected.length > 0 ? selected.slice() : []
+  const dataRow = sparkConsume(DATA_ROW)
+  const resolved = dataRow === null ? null : resolveDataViewRow(dataSource, dataRow) ?? dataRow
+  if (resolved && !(dataSource && !rowItemContext?.row()
+    && resolved === dataSource.currentRow && !dataSource.currentRowExplicit)) {
+    return [resolved]
   }
-  const currentRow = dataSource?.currentRow
-  return currentRow !== null && currentRow !== undefined ? [currentRow] : []
+  if (dataSource?.selectionExplicit) return dataSource.selectedRows.slice()
+  if (formApi && dataSource && formApi.getDataSource() === dataSource) {
+    const row = formApi.getCurrentRow()
+    return row ? [row] : []
+  }
+  return dataSource?.currentRowExplicit && dataSource.currentRow ? [dataSource.currentRow] : []
 }
 
 const permissionAllowed = computed(() => {

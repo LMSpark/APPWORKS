@@ -1,6 +1,7 @@
 import {expect, it, vi} from 'vitest'
 import {ref} from 'vue'
 import {createMemoryHistory, createRouter} from 'vue-router'
+import {ElMessageBox} from 'element-plus'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {buildPageContext} from '../../page/context/buildPageContext'
 import {createPageComponentRegistry} from '../../page/context/page-component-registry'
@@ -192,4 +193,56 @@ it('refuses a command without a bound source while keeping reads on the same pag
     await expect(context.$page.invokeHostCommand('read')).resolves.toBe('original')
     expect(invoke).toHaveBeenCalledExactlyOnceWith('read',undefined,controller.signal)
   } finally {controller.abort();runtime.dispose()}
+})
+
+it('rethrows unexpected dialog failures instead of treating them as close', async () => {
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}))
+  const failure = new Error('dialog unavailable')
+  const confirm = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValueOnce(failure)
+  try {
+    await expect(service.showDialog({content: '继续', showCancelButton: true})).rejects.toBe(failure)
+    confirm.mockRejectedValueOnce('cancel')
+    await expect(service.showDialog({content: '继续', showCancelButton: true})).resolves.toBe('cancel')
+    confirm.mockRejectedValueOnce('close')
+    await expect(service.showDialog({content: '继续', showCancelButton: true})).resolves.toBe('close')
+  } finally {confirm.mockRestore()}
+})
+
+it('surfaces navigation failure instead of logging it away', async () => {
+  const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div />'}}]})
+  await router.push('/')
+  const failure = new Error('navigation blocked')
+  vi.spyOn(router, 'push').mockRejectedValueOnce(failure)
+  const service = buildPageService(router)
+  await expect(Promise.resolve(service.navigate('/missing'))).rejects.toBe(failure)
+  const runtime = new PageRuntime({pageId: 'orders', scenarioIds: [], loadScenario: vi.fn()})
+  const context = buildPageContext({pageRuntime: runtime, signal: new AbortController().signal, pageContainer: ref(null),
+    pageRoute: {path: '/', fullPath: '/', name: null, params: {}, query: {}, hash: ''}, pageService: service})
+  try {
+    vi.spyOn(router, 'push').mockRejectedValueOnce(failure)
+    await expect(Promise.resolve(context.$page.navigate('/missing'))).rejects.toBe(failure)
+  } finally {runtime.dispose()}
+})
+
+it('fails entity selection when neither a host selector nor prompt is available', async () => {
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}))
+  const options = [{label: 'Ticket', value: 'K'}]
+  const prompt = vi.spyOn(window, 'prompt')
+  try {
+    prompt.mockImplementation(() => { throw new Error('prompt should not run') })
+    vi.stubGlobal('prompt', undefined)
+    await expect(service.selectEntities({options})).rejects.toThrow(/选择|PAGE_SERVICE|prompt/)
+    vi.unstubAllGlobals()
+    prompt.mockReturnValueOnce(null)
+    await expect(service.selectEntities({options})).resolves.toBeNull()
+    prompt.mockReturnValueOnce('K')
+    await expect(service.selectEntities({options})).resolves.toEqual(options)
+    const runtime = new PageRuntime({pageId: 'orders', scenarioIds: [], loadScenario: vi.fn()})
+    const context = buildPageContext({pageRuntime: runtime, signal: new AbortController().signal, pageContainer: ref(null),
+      pageRoute: {path: '/', fullPath: '/', name: null, params: {}, query: {}, hash: ''}, pageService: service})
+    try {
+      vi.stubGlobal('prompt', undefined)
+      await expect(context.$page.selectEntities({options})).rejects.toThrow(/选择|PAGE_SERVICE|prompt/)
+    } finally {vi.unstubAllGlobals(); runtime.dispose()}
+  } finally {prompt.mockRestore(); vi.unstubAllGlobals()}
 })

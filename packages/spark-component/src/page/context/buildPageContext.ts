@@ -207,7 +207,7 @@ export function buildPageContext(deps: PageContextDeps): PageContext {
       browseFiles(...args) { return interact(() => pageService.browseFiles(...args)) },
       uploadFiles(...args) { return interact(() => pageService.uploadFiles(...args)) },
       showLoading(...args) { assertCurrent(); pageService.showLoading(...args) },
-      navigate(...args) { assertCurrent(); pageService.navigate(...args) },
+      navigate(...args) { assertCurrent(); return pageService.navigate(...args) },
       getDataSet(scenarioId: string) { assertCurrent(); return pageRuntime.getDataSet(scenarioId) },
       resolveView(binding: DataViewKey) { assertCurrent(); return pageRuntime.resolveView(binding) },
       async invokeHostCommand(name, input) {

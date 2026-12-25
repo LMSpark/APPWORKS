@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-25 公共包连续落地（04-03-01，本地验证）。[navigate 内置确认](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L534)、[open 内置确认](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L562)与[set-field 内置确认](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L588)在 `confirmMessage` 时弹出确认；取消或确认期间换目标后零派发。`confirmMessage: ''` 仍跳过确认。[action-executor.ts 343](../../packages/spark-component/src/page/actions/action-executor.ts#L343) 把这三类动作纳入确认捕获与重核。根测试 `pnpm run test:run` 954 文件 21,054 项通过。未接实服回执。
+
 2026-12-25 公共包连续落地（04-03-01，本地验证）。[缺页面服务的消息、确认与提示](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L597)、[缺路由跳转](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L611)、[缺弹窗打开](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L620)、[宿主命令缺页面服务](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L629)改为明确失败，不再静默返回。根测试 `--maxWorkers=3` 953 文件 21,031 项通过。未接实服回执。
 
 2026-12-25 公共包连续落地（04-03-01，本地验证）。[prompt 缺页面服务](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L534)、[空行消息](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L555)与[确认后刷新目标失效](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L573)改为明确失败，不再静默返回。根测试 `--maxWorkers=3` 953 文件 21,021 项通过。未接实服回执。

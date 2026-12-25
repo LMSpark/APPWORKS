@@ -61,6 +61,7 @@ import { type SparkNode, type DataView, type DataRow, type DataViewKey, getSpark
 import { isRecord } from '@spark-appworks/spark-utils'
 import { useActionButtonRuntime } from './useActionButtonRuntime'
 import {useContainerDataSource} from '../../../data-views/view-data-source'
+import {FORM_ACTION_API} from '../../../data-views/RendererForm/types'
 import {ROW_ITEM_CONTEXT} from '../../../support/scope/row-item-context'
 import {resolveDataViewRow} from '../../../support/scope/row-mirror-sync'
 
@@ -83,6 +84,7 @@ function isClickHandler(value: unknown): value is ClickHandler {
 // useSparkPageComponent 负责接入可见性、禁用态、规范化 props 以及 capability 消费入口。
 const { isVisible, isDisabled, resolvedProps, sparkConsume, logger } = useSparkPageComponent(props)
 const rowItemContext = inject(ROW_ITEM_CONTEXT, undefined)
+const formApi = inject(FORM_ACTION_API, null)
 const dataState = useContainerDataSource({dataViewKey: toRef(props, 'dataViewKey'), sparkConsume,
   inheritedDataSource: () => sparkConsume(DATA_SOURCE), skipAutoLoadEffect: true, logger, logPrefix: 'RendererButton'})
 // 权限能力用于模型级与行级动作授权判断。
@@ -126,8 +128,12 @@ function resolvePermissionScopeRows(): DataRow[] {
     return dataSource?.selectionExplicit ? dataSource.selectedRows.slice() : []
   }
   if (dataSource?.selectionExplicit) return dataSource.selectedRows.slice()
-  // 表单编辑继续按当前行核许可；自动首选只提供展示指针。
-  return dataSource?.currentRow ? [dataSource.currentRow] : []
+  // 表单编辑继续按表单当前行核许可；工具栏自动首选只提供展示指针。
+  if (formApi && dataSource && formApi.getDataSource() === dataSource) {
+    const row = formApi.getCurrentRow()
+    return row ? [row] : []
+  }
+  return dataSource?.currentRowExplicit && dataSource.currentRow ? [dataSource.currentRow] : []
 }
 
 // ── 三、内置动作运行时（beforeRender → disabled → execute） ─────────────

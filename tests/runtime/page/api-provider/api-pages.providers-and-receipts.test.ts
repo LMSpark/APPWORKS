@@ -166,6 +166,8 @@ describe('external API pages assembled through the standard scenario entry', () 
     const ds = [...observed].find(page => page.getDataSet(CONFIG))!.getDataSet(CONFIG)!
     const auth = ds.getView('Base_InterfaceProvider', 'authentication')!
     expect(auth.rows.map(row => row['rowid'])).toEqual(['P1'])
+    expect(auth.currentRow?.['rowid']).toBe('P1')
+    expect(auth.currentRowExplicit).toBe(true)
     expect(api.current.state.http.reads.some(read => read.table === 'Base_InterfaceProvider_Headers')).toBe(false)
     auth.updateEditingValue('P1', 'loginApiName', 'I1')
     await vi.waitFor(() => expect(ds.getFieldCascadeState({tableName: 'Base_InterfaceProvider', viewId: 'authentication', field: 'TokenField'})

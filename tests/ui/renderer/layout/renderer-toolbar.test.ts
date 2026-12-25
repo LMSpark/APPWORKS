@@ -913,6 +913,80 @@ describe('RendererToolbar integration', () => {
     } finally {wrapper.unmount(); runtime.dispose()}
   })
 
+  it('does not hide a toolbar button from auto-first row permission', async () => {
+    const stubs = {...config.global.stubs}
+    delete stubs['SparkComponentRenderer']; delete stubs['spark-component-renderer']
+    delete stubs['el-button']
+    config.global.stubs = stubs
+    const ds = SparkData.createDataSet({scenarioId: 'SCENE', dataSetName: 'ToolbarHide', tables: {Items: {
+      tableName: 'Items', modelBinding: {modelId: 'MODEL', modelName: 'Items'},
+      columns: [{name: 'id', type: 'string', isPrimaryKey: true}],
+      views: {default: {rows: [{id: 'A'}, {id: 'B'}]}},
+    }}})
+    const view = ds.getView('Items', 'default')!
+    const runtime = new PageRuntime({pageId: 'toolbar-hide', scenarioIds: ['SCENE'], loadScenario: async () => ds})
+    await runtime.load()
+    view.initAutoSelection()
+    expect(view.currentRow?.['id']).toBe('A')
+    expect(view.currentRowExplicit).toBe(false)
+    vi.spyOn(view, 'deleteActionState').mockImplementation(row => row?.['id'] === 'B' ? 'disabled' : 'enabled')
+    const registry = Spark.createRegistry()
+    registry.register({type: 'r-toolbar', component: RendererToolbar})
+    registry.register({type: 'r-button', component: RendererButton})
+    const Host = defineComponent({setup() {
+      useSparkComponent({type: 'toolbar-hide-host'}).sparkProvide(PAGE_RUNTIME, runtime)
+      return () => h(RendererToolbar, {dataViewKey: 'SCENE@Items@default' as DataViewKey, children: [
+        {type: 'r-button', props: {label: 'Delete current', action: 'delete-current',
+          permissionDeniedMode: 'hide', confirmMessage: ''}},
+      ]})
+    }})
+    const wrapper = mount(Host, {global: {plugins: [ElementPlus, Spark.createPlugin({registry})]}})
+    try {
+      await flushPromises()
+      expect(wrapper.find('button').exists()).toBe(false)
+      view.setCurrentRowById('A')
+      await flushPromises()
+      expect(view.currentRowExplicit).toBe(true)
+      expect(wrapper.get('button').attributes('disabled')).toBeUndefined()
+      view.setCurrentRowById('B')
+      await flushPromises()
+      expect(wrapper.find('button').exists()).toBe(false)
+    } finally {wrapper.unmount(); runtime.dispose()}
+  })
+
+  it('keeps form toolbar permission on the form current row', async () => {
+    const stubs = {...config.global.stubs}
+    delete stubs['SparkComponentRenderer']; delete stubs['spark-component-renderer']
+    delete stubs['el-button']
+    config.global.stubs = stubs
+    const ds = SparkData.createDataSet({scenarioId: 'SCENE', dataSetName: 'FormHide', tables: {Items: {
+      tableName: 'Items', modelBinding: {modelId: 'MODEL', modelName: 'Items'},
+      columns: [{name: 'id', type: 'string', isPrimaryKey: true}],
+      views: {default: {rows: [{id: 'A'}, {id: 'B'}]}},
+    }}})
+    const view = ds.getView('Items', 'default')!
+    const runtime = new PageRuntime({pageId: 'form-hide', scenarioIds: ['SCENE'], loadScenario: async () => ds})
+    await runtime.load()
+    view.initAutoSelection()
+    expect(view.currentRow?.['id']).toBe('A')
+    vi.spyOn(view, 'deleteActionState').mockImplementation(row => row?.['id'] === 'A' ? 'enabled' : 'disabled')
+    const registry = Spark.createRegistry()
+    registry.register({type: 'r-toolbar', component: RendererToolbar})
+    registry.register({type: 'r-button', component: RendererButton})
+    const Host = defineComponent({setup() {
+      useSparkComponent({type: 'form-hide-host'}).sparkProvide(PAGE_RUNTIME, runtime)
+      return () => h(RendererForm, {dataViewKey: 'SCENE@Items@default' as DataViewKey, toolbar: {
+        children: [{type: 'r-button', props: {label: 'Delete current', action: 'delete-current',
+          permissionDeniedMode: 'hide', confirmMessage: ''}}],
+      }})
+    }})
+    const wrapper = mount(Host, {global: {plugins: [ElementPlus, Spark.createPlugin({registry})]}})
+    try {
+      await flushPromises()
+      expect(wrapper.get('button').text()).toContain('Delete current')
+    } finally {wrapper.unmount(); runtime.dispose()}
+  })
+
   it('does not dispatch a second toolbar host-command while the first click is still running', async () => {
     const stubs = {...config.global.stubs}
     delete stubs['SparkComponentRenderer']; delete stubs['spark-component-renderer']

@@ -270,6 +270,48 @@ describe('query cascade native values', () => {
     } finally { list.mockRestore(); ds.destroy() }
   })
 
+  it('does not create a child row when the parent cascade value cannot be read', async () => {
+    const ds = SparkData.fromJson({scenarioId: 'Values', dataSetName: 'Values', tables: {
+      Parent: {modelBinding: {modelId: 'P', modelName: 'Parent'},
+        columns: [{name: 'id', type: 'number', isPrimaryKey: true}, {name: 'region', type: 'string'}],
+        views: {default: {autoCurrentFirst: true}}},
+      Child: {modelBinding: {modelId: 'C', modelName: 'Child'},
+        columns: [{name: 'id', type: 'number', isPrimaryKey: true}, {name: 'region', type: 'string'}],
+        views: {default: {}}},
+    }})
+    const source = ds.getView('Parent', 'default')!
+    source.bindQueryExecutor({executeQuery: async () => ({
+      rows: [{id: 1, region: 'A'}], total: 1, rowKey: row => row['id'],
+      assertIdentity: identity => {
+        if (identity.scenarioId !== 'Values' || identity.metaName !== 'Parent') throw new Error('query identity mismatch')
+      },
+      fieldAccess: (_key, field) => ({read: field === 'region' ? 'invisible' : 'visible', write: 'allowed',
+        required: false, component: 'editable', writeMode: 'editable'}),
+      readFieldAccess: (_row, field) => field === 'region' ? 'invisible' : 'visible',
+      addActionState: () => 'hidden', editActionState: () => 'hidden', deleteActionState: () => 'hidden',
+      createChildActionState: () => 'hidden', viewActionState: () => 'hidden',
+    })})
+    await source.loadFromServer()
+    const child = ds.getView('Child', 'default')!
+    child.bindQueryExecutor({executeQuery: async () => ({
+      rows: [], total: 0, rowKey: row => row['id'],
+      assertIdentity: identity => {
+        if (identity.scenarioId !== 'Values' || identity.metaName !== 'Child') throw new Error('query identity mismatch')
+      },
+      prepareNewRow: row => ({...row, id: 10}),
+      addActionState: () => 'enabled', editActionState: () => 'enabled', deleteActionState: () => 'enabled',
+      createChildActionState: () => 'hidden', viewActionState: () => 'enabled',
+      fieldAccess: () => ({read: 'visible', write: 'allowed', required: false, component: 'editable', writeMode: 'editable'}),
+      readFieldAccess: () => 'visible',
+    })})
+    try {
+      ds.addCascade({...fieldCascade, autoLoad: false})
+      await child.loadFromServer()
+      await expect(child.addRow({})).rejects.toThrow('DATA_VIEW_VALUE_READ')
+      expect(child.rows).toEqual([])
+    } finally { ds.destroy() }
+  })
+
   it('preserves unsaved child edits when a parent value requests replacement', async () => {
     const ds = await values()
     const child = ds.getView('Child', 'default')!

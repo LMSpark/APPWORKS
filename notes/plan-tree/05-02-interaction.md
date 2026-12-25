@@ -45,6 +45,8 @@
 
 ## 验收标准
 
+2026-12-25 公共包连续落地（05-02-04，本地验证）。[工具栏隐藏模式不采用自动首选行许可](../../tests/ui/renderer/layout/renderer-toolbar.test.ts#L916)；点击该行成为显式当前行后，允许的删除按钮出现。表单工具栏仍按表单当前行核许可。根测试 `pnpm run test:run` 954 文件 21,054 项通过。未验实服。
+
 2026-12-25 公共包连续落地（05-02-02，本地验证）。[文件字段缺页面服务](../../packages/spark-component/src/tests/runtime/file-field-actions.test.ts#L21)与[选择器缺选择服务](../../packages/spark-component/src/tests/runtime/selector-field-actions.test.ts#L5)改为明确失败，不再静默返回空结果。根测试 `--maxWorkers=3` 954 文件 21,034 项通过。未验实服。
 
 2026-12-25 公共包连续落地（05-02-04，本地验证）。[缺页面服务、路由或弹窗的动作](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L597)给出明确失败，不再静默返回。根测试 `--maxWorkers=3` 953 文件 21,031 项通过。未验实服。

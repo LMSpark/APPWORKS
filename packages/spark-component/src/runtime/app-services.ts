@@ -229,9 +229,9 @@ export type PageServiceCapability = {
   showPrompt(message: string, title?: string, options?: { placeholder?: string; defaultValue?: string }): Promise<string | null>
   /** 显示提示框（无取消操作）；用户关闭正常完成，对话框自身异常向调用方抛出。 */
   showAlert(message: string, title?: string, options?: { type?: PageMessageType }): Promise<void>
-  /** 显示自定义对话框 */
+  /** 显示自定义对话框；用户取消或关闭返回对应结果，对话框自身异常向调用方抛出。 */
   showDialog(options: PageDialogOptions): Promise<PageDialogResult>
-  /** 返回确认的实体项，空数组表示确认空选择，取消或关闭返回 null。 */
+  /** 返回确认的实体项，空数组表示确认空选择，取消或关闭返回 null。缺选择能力时抛出，不把失败收成取消。 */
   selectEntities(options: PageSelectEntitiesOptions): Promise<PageSelectorOption[] | null>
   /** 打开文件浏览对话框 */
   browseFiles(options?: PageBrowseFilesOptions): Promise<PageSelectedFile[]>
@@ -242,8 +242,8 @@ export type PageServiceCapability = {
   uploadFiles(options: PageUploadFilesOptions): Promise<PageUploadedFile[]>
   /** 显示 / 隐藏全局 Loading */
   showLoading(show: boolean, text?: string): void
-  /** 路由跳转；参数为标量或标量数组，复杂对象须先显式序列化。 */
-  navigate(path: string, params?: Record<string, unknown>): void
+  /** 路由跳转；参数为标量或标量数组，复杂对象须先显式序列化。失败向调用方抛出。 */
+  navigate(path: string, params?: Record<string, unknown>): void | Promise<unknown>
 }
 
 /** 路由服务：query 与页面服务一致，保留标量数组；复杂对象须先显式序列化。 */

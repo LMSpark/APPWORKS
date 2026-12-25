@@ -45,6 +45,8 @@
 
 ## 验收标准
 
+2026-12-25 公共包连续落地（05-02-04，本地验证）。[默认确认、提示、输入与对话框](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L366)经标准消息框组件办理；[宿主确认失败](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L335)上抛，不改走默认框。用户取消或关闭仍返回 `false` / `null` / `cancel` / `close`，[意外失败](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L400)继续上抛。根测试首轮因 worker 内存不足未定版；独立复跑超时文件通过后，定版 `--maxWorkers=3` 954 文件 21,063 项通过。未验实服。
+
 2026-12-25 公共包连续落地（05-02-04，本地验证）。[默认轻提示](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L279)经标准消息组件展示；[宿主消息失败](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L257)上抛，页面不出现失败文案。[全局加载遮罩](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L293)随 `$page.showLoading` 开关，嵌套调用在最后一次关闭后消失。根测试首轮因 worker 内存不足未定版；独立复跑超时文件通过后，定版 `--maxWorkers=3` 954 文件 21,059 项通过。未验实服。
 
 2026-12-25 公共包连续落地（05-02-04，本地验证）。[工具栏隐藏模式不采用自动首选行许可](../../tests/ui/renderer/layout/renderer-toolbar.test.ts#L916)；点击该行成为显式当前行后，允许的删除按钮出现。表单工具栏仍按表单当前行核许可。根测试 `pnpm run test:run` 954 文件 21,054 项通过。未验实服。

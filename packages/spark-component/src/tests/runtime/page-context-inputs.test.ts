@@ -326,3 +326,91 @@ it('uses a host loading overlay when pageService.showLoading is provided', () =>
   showLoading.mockImplementation(() => { throw failure })
   expect(() => service.showLoading(true)).toThrow(failure)
 })
+
+it('registers the standard message box component for page and Vue consumers', () => {
+  registerAllRenderers()
+  expect(Spark.getRegistry().get('r-message-box')?.component).toBeTruthy()
+})
+
+it('rethrows injected confirmService failures instead of falling back to another dialog', async () => {
+  const router = createRouter({history: createMemoryHistory(), routes: []})
+  const failure = new Error('HOST_CONFIRM_FAILED')
+  const confirm = vi.spyOn(ElMessageBox, 'confirm')
+  const alert = vi.spyOn(ElMessageBox, 'alert')
+  const prompt = vi.spyOn(ElMessageBox, 'prompt')
+  const service = buildPageService(router, {
+    confirmService: {
+      confirm: async () => { throw failure },
+      alert: async () => { throw failure },
+      prompt: async () => { throw failure },
+    },
+  })
+  try {
+    await expect(service.showConfirm('host-confirm')).rejects.toBe(failure)
+    await expect(service.showAlert('host-alert')).rejects.toBe(failure)
+    await expect(service.showPrompt('host-prompt')).rejects.toBe(failure)
+    expect(confirm).not.toHaveBeenCalled()
+    expect(alert).not.toHaveBeenCalled()
+    expect(prompt).not.toHaveBeenCalled()
+  } finally {
+    confirm.mockRestore()
+    alert.mockRestore()
+    prompt.mockRestore()
+  }
+})
+
+function resolvedMessageBox(value = '') {
+  return Object.assign('confirm', {value, action: 'confirm' as const})
+}
+
+it('keeps default confirm, alert, prompt and dialog cancel semantics', async () => {
+  const router = createRouter({history: createMemoryHistory(), routes: []})
+  const service = buildPageService(router)
+  const confirm = vi.spyOn(ElMessageBox, 'confirm')
+  const alert = vi.spyOn(ElMessageBox, 'alert')
+  const prompt = vi.spyOn(ElMessageBox, 'prompt')
+  try {
+    confirm.mockResolvedValueOnce(resolvedMessageBox())
+    await expect(service.showConfirm('继续')).resolves.toBe(true)
+    confirm.mockRejectedValueOnce('cancel')
+    await expect(service.showConfirm('继续')).resolves.toBe(false)
+    confirm.mockRejectedValueOnce('close')
+    await expect(service.showConfirm('继续')).resolves.toBe(false)
+    alert.mockResolvedValueOnce(resolvedMessageBox())
+    await expect(service.showAlert('提示')).resolves.toBeUndefined()
+    alert.mockRejectedValueOnce('close')
+    await expect(service.showAlert('提示')).resolves.toBeUndefined()
+    prompt.mockResolvedValueOnce(resolvedMessageBox('typed'))
+    await expect(service.showPrompt('请输入')).resolves.toBe('typed')
+    prompt.mockRejectedValueOnce('cancel')
+    await expect(service.showPrompt('请输入')).resolves.toBeNull()
+    confirm.mockResolvedValueOnce(resolvedMessageBox())
+    await expect(service.showDialog({content: '继续', showCancelButton: true})).resolves.toBe('confirm')
+    confirm.mockRejectedValueOnce('cancel')
+    await expect(service.showDialog({content: '继续', showCancelButton: true})).resolves.toBe('cancel')
+    confirm.mockRejectedValueOnce('close')
+    await expect(service.showDialog({content: '继续', showCancelButton: true})).resolves.toBe('close')
+  } finally {
+    confirm.mockRestore()
+    alert.mockRestore()
+    prompt.mockRestore()
+  }
+})
+
+it('rethrows unexpected confirm, alert and prompt failures instead of treating them as close', async () => {
+  const router = createRouter({history: createMemoryHistory(), routes: []})
+  const service = buildPageService(router)
+  const failure = new Error('message box unavailable')
+  const confirm = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValueOnce(failure)
+  const alert = vi.spyOn(ElMessageBox, 'alert').mockRejectedValueOnce(failure)
+  const prompt = vi.spyOn(ElMessageBox, 'prompt').mockRejectedValueOnce(failure)
+  try {
+    await expect(service.showConfirm('继续')).rejects.toBe(failure)
+    await expect(service.showAlert('提示')).rejects.toBe(failure)
+    await expect(service.showPrompt('请输入')).rejects.toBe(failure)
+  } finally {
+    confirm.mockRestore()
+    alert.mockRestore()
+    prompt.mockRestore()
+  }
+})

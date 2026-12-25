@@ -8,34 +8,32 @@
  * PAGE_SERVICE 能力构建工厂
  *
  * 构建 PageServiceCapability 实现，
- * 优先使用 props 注入的 UI 服务（测试或宿主覆盖），回退到标准消息与加载组件。
+ * 优先使用 props 注入的 UI 服务（测试或宿主覆盖），回退到标准消息、加载与消息框组件。
  */
 
 import type { Router } from 'vue-router'
-import { ElMessageBox } from 'element-plus'
 import { showDisplayMessage } from '../../components/display/non-data-components/feedback/DisplayMessage/show-display-message'
 import { openDisplayLoading, type DisplayLoadingHandle } from '../../components/display/non-data-components/feedback/DisplayLoading/show-display-loading'
+import {
+  isDisplayMessageBoxCancel,
+  openDisplayAlert,
+  openDisplayConfirm,
+  openDisplayDialog,
+  openDisplayPrompt,
+} from '../../components/display/non-data-components/feedback/DisplayMessageBox/show-display-message-box'
 import type {
   PageBrowseFilesOptions,
-  PageDialogOptions,
   PageSelectorOption,
   PageSelectEntitiesOptions,
   PageServiceCapability,
   PageSelectedFile,
   PageUploadFilesOptions,
   PageUploadedFile,
-  PageDialogResult,
 } from '../../core/capability-keys.js'
 import { createRequest, isRecord, isRequestError } from '@spark-appworks/spark-utils'
 import { PageUploadError } from '../../runtime/app-services.js'
 import { pageLogger } from './pageLogger'
 import { stringifyPageRouteQuery } from './page-route-query'
-
-/** 内部实现：ElMessageBox 取消或关闭时抛出 'cancel'/'close' 字符串或 { action }，属于用户操作结果；其余异常须抛给调用方，不能当成取消。script.js 不能直接访问 ElMessageBox（已从沙箱移除）。 */
-function isElCancelAction(e: unknown): boolean {
-  if (e === 'cancel' || e === 'close') return true
-  return isRecord(e) && (e['action'] === 'cancel' || e['action'] === 'close')
-}
 
 /** 确认和取消均可触发业务动作，未知结果不能替用户选择任一分支。 */
 function confirmationChoice(choice: unknown): boolean {
@@ -195,33 +193,6 @@ async function uploadSelectedFiles(options: PageUploadFilesOptions): Promise<Pag
   return results
 }
 
-async function showFallbackDialog(options: PageDialogOptions): Promise<PageDialogResult> {
-  const title = options.title ?? '提示'
-  const message = options.content ?? options.message ?? ''
-  try {
-    const sharedOptions = {
-      confirmButtonText: options.confirmText ?? '确定',
-      cancelButtonText: options.cancelText ?? '取消',
-      dangerouslyUseHTMLString: options.dangerouslyUseHTMLString === true,
-      type: options.type ?? 'info',
-      ...(options.width ? { customStyle: { width: options.width } } : {}),
-    }
-    if (options.showCancelButton === true) {
-      await ElMessageBox.confirm(message, title, {
-        ...sharedOptions,
-        distinguishCancelAndClose: true,
-      })
-    } else {
-      await ElMessageBox.alert(message, title, sharedOptions)
-    }
-    return 'confirm'
-  } catch (error) {
-    if (error === 'cancel') return 'cancel'
-    if (error === 'close' || isElCancelAction(error)) return 'close'
-    throw error
-  }
-}
-
 /**
  * 构建 PAGE_SERVICE 能力实现
  *
@@ -268,17 +239,16 @@ export function buildPageService(
           const choice = await overrides.confirmService.confirm(message, title)
           return confirmationChoice(choice)
         }
-        const confirmText: string = options?.confirmText ?? '确定'
-        const cancelText: string  = options?.cancelText  ?? '取消'
-        const confirmType          = options?.type ?? 'warning'
-        const choice = await ElMessageBox.confirm(message, title ?? '确认', {
-          confirmButtonText: confirmText,
-          cancelButtonText:  cancelText,
-          type: confirmType,
+        const choice = await openDisplayConfirm({
+          message,
+          title,
+          confirmText: options?.confirmText,
+          cancelText: options?.cancelText,
+          type: options?.type,
         })
         return confirmationChoice(choice)
       } catch (e) {
-        if (isElCancelAction(e)) return false
+        if (isDisplayMessageBoxCancel(e)) return false
         pageLogger.warn('showConfirm 异常', { error: e })
         throw e
       }
@@ -293,20 +263,17 @@ export function buildPageService(
         if (overrides?.confirmService?.prompt) {
           return await overrides.confirmService.prompt(message, title)
         }
-        const placeholder: string  = options?.placeholder  ?? ''
-        const defaultValue: string = options?.defaultValue ?? ''
-        const result = await ElMessageBox.prompt(message, title ?? '请输入', {
-          confirmButtonText: '确定',
-          cancelButtonText:  '取消',
-          inputPlaceholder:  placeholder,
-          inputValue:        defaultValue,
+        const result = await openDisplayPrompt({
+          message,
+          title,
+          placeholder: options?.placeholder,
+          defaultValue: options?.defaultValue,
         })
-        // ElMessageBox.prompt 结果类型是 MessageBoxData，需要运行时检查
         return isRecord(result) && typeof result['value'] === 'string'
           ? result['value']
           : null
       } catch (e) {
-        if (isElCancelAction(e)) return null
+        if (isDisplayMessageBoxCancel(e)) return null
         pageLogger.warn('showPrompt 异常', { error: e })
         throw e
       }
@@ -323,12 +290,13 @@ export function buildPageService(
           await overrides.confirmService.alert(message, title)
           return
         }
-        await ElMessageBox.alert(message, title ?? '提示', {
-          confirmButtonText: '确定',
+        await openDisplayAlert({
+          message,
+          title,
           type: alertType,
         })
       } catch (e) {
-        if (isElCancelAction(e)) return
+        if (isDisplayMessageBoxCancel(e)) return
         pageLogger.warn('showAlert 异常', { error: e })
         throw e
       }
@@ -338,7 +306,7 @@ export function buildPageService(
       if (typeof extension?.showDialog === 'function') {
         return await extension.showDialog(options)
       }
-      return await showFallbackDialog(options)
+      return await openDisplayDialog(options)
     },
 
     selectEntities: async (options) => {

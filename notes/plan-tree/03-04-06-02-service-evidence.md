@@ -52,6 +52,8 @@
 
 ## 验收标准
 
+2026-12-25 只读实服回读（03-04-06-02）。现有网关 `GetData` 成功外壳含 `data.Count/Items/hasNextPage`、`primaryKeyField`、`allowAdd`、`lingma_sys_key`。目录行权限载荷为对象，通道为 `d/e/h/m`。空结果是 Code 200 且 Count 0，不是失败。未登录查询失败为 Code 500。未写业务数据。双企业范围与缺载荷行仍待更多样本。
+
 2026-12-17 第 836 批（03-04-06-02-04，本地）。[申请核验](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L278)区分未提供新增键映射与映射矛盾。[五例对照](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L149)中，提交键不符、重复映射或关系键含首尾空白时，不展示成功卡、不发起回读，保留原申请核验入口。已确认新增但未提供映射时提示缺少关系键。唯一有效映射只按返回的正式键查询一次。五例均只提交一次。夹具模拟原次查询结果，服务方仍须提供正式请求键、终态及跨模型关系键映射。
 
 2026-12-17 第 835 批（03-04-06-02-03，本地）。[单记录提交](../../packages/spark-data/src/strategies/dataset/dataset-save-execution-delegate.ts#L73)派发前捕获原操作，回执必须与该操作及唯一视图一致，批次和分项的增改删计数必须相符。失败视图、失败行或错误明细与成功结论冲突时拒绝确认。若有新增键映射，须唯一并对应原新增键。[六个矛盾反例和正常对照](../../packages/spark-data/src/tests/crud/validation/single-record-receipt.test.ts#L5)在执行方已保存后检查结果，均只派发一次。回执不一致不能推断原写入未发生。服务端原子竞争及重复请求裁决仍待独立证明。

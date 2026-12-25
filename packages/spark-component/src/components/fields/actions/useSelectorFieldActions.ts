@@ -28,7 +28,9 @@ export function useSelectorFieldActions(options: UseSelectorFieldActionsOptions)
   const primaryAction = chooseByMode<'select' | 'view'>('select', 'view')
 
   async function selectEntities(selectorOptions: PageSelectEntitiesOptions): Promise<PageSelectorOption[] | null> {
-    if (typeof pageService?.selectEntities !== 'function') return null
+    if (typeof pageService?.selectEntities !== 'function') {
+      throw new Error('PAGE_SERVICE_REQUIRED: 缺少实体选择服务，操作已阻止')
+    }
     return await pageService.selectEntities(selectorOptions)
   }
 

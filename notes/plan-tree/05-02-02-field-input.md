@@ -23,6 +23,8 @@
 
 ## 验收标准
 
+2026-12-25 公共包连续落地（05-02-02，本地验证）。[文件浏览/上传缺服务](../../packages/spark-component/src/tests/runtime/file-field-actions.test.ts#L34)拒绝并提示缺少服务；[错误反馈缺页面服务](../../packages/spark-component/src/tests/runtime/file-field-actions.test.ts#L21)记录 `PAGE_SERVICE`。[实体选择缺服务](../../packages/spark-component/src/tests/runtime/selector-field-actions.test.ts#L5)拒绝，选择器把失败显示在字段下方。根测试 `--maxWorkers=3` 954 文件 21,034 项通过。未验实服。
+
 2026-12-23 [第 1292 批](../data-space-retirement-ledger.md#appworks-definition-version-1292)（05-02-02-02，本地已验）。未设限时保留原有限数值给模型校验，版本超出安全整数范围不写入。原有上下限、清空和只读仍按字段合同。[FieldNumber.vue 118](../../packages/spark-component/src/components/fields/data-components/value/FieldNumber/FieldNumber.vue#L118)、[dimension-design-page.test.ts 270](../../tests/runtime/application/dimension/dimension-design-page.test.ts#L270)。
 
 2026-12-23 [第 1291 批](../data-space-retirement-ledger.md#appworks-directory-save-1291)（05-02-02-01、02，本地已验）。图片、路径、浏览与上传两项值显式声明字符串类型。交替编译三个布尔控件，核开发和生产输出。[file-field-value-props.test.ts 35](../../packages/spark-component/src/tests/runtime/file-field-value-props.test.ts#L35)。

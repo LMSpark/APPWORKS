@@ -146,6 +146,8 @@ export function useEntityPickerState(options: UseEntityPickerStateOptions) {
       const canWrite = () => !controller.signal.aborted && isCurrentIntent() && options.isCurrentFieldEditable.value
       if (selected === null || !canWrite()) return
       await options.updateValue(buildNextValue(selected.map(item => item.value)), canWrite)
+    } catch (cause) {
+      if (!controller.signal.aborted && isOptionsCurrent()) throw cause
     } finally {
       if (pending.value === request) pending.value = null
     }

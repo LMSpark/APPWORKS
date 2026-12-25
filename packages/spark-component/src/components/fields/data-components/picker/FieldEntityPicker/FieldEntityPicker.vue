@@ -122,7 +122,13 @@ const serverConfigurationError = computed(() => {
 const canOpenSelector = computed(() => props.serverCandidate ? !serverConfigurationError.value : hasSelectorCapability.value)
 
 function openPicker(): void {
-  if (!props.serverCandidate) {void openSelector(); return}
+  if (!props.serverCandidate) {
+    serverIssue.value = ''
+    void openSelector().catch(cause => {
+      serverIssue.value = cause instanceof Error ? cause.message : String(cause)
+    })
+    return
+  }
   if (serverConfigurationError.value) return
   recheckDisplay()
   try {

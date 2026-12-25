@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-25 公共包连续落地（04-03-01，本地验证）。[缺页面服务的消息、确认与提示](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L597)、[缺路由跳转](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L611)、[缺弹窗打开](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L620)、[宿主命令缺页面服务](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L629)改为明确失败，不再静默返回。根测试 `--maxWorkers=3` 953 文件 21,031 项通过。未接实服回执。
+
 2026-12-25 公共包连续落地（04-03-01，本地验证）。[prompt 缺页面服务](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L534)、[空行消息](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L555)与[确认后刷新目标失效](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L573)改为明确失败，不再静默返回。根测试 `--maxWorkers=3` 953 文件 21,021 项通过。未接实服回执。
 
 2026-12-25 公共包连续落地（04-03-01，本地验证）。[新增、行消息与宿主命令的内置确认](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L460)在 `confirmMessage` 时弹出确认；取消或确认期间换视图后零派发。`confirmMessage: ''` 仍跳过确认。确认前固定原目标，确认后复核。[action-executor.ts 341](../../packages/spark-component/src/page/actions/action-executor.ts#L341) 把这三类动作纳入确认捕获。根测试 `--maxWorkers=3` 953 文件 21,016 项通过。未接实服回执。

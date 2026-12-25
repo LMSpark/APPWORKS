@@ -75,7 +75,7 @@ import { executeClearRows, captureClearTarget } from './action-clear-rows'
 /** 展示消息通知，不阻塞，直接返回。 */
 function executeShowMessage(desc: ShowMessageAction, ctx: ActionExecutionContext): boolean {
   const ps = ctx.getPageService()
-  if (!ps) return false
+  if (!ps) throw new Error('PAGE_SERVICE_REQUIRED: 缺少确认服务，操作已阻止')
   ps.showMessage(desc.message, desc.messageType ?? 'info')
   return true
 }
@@ -160,7 +160,7 @@ async function callHostCommandResultMethod(result:unknown,methodPath:string,args
 /** 展示 Alert 弹窗（异步阻塞，只有确认按钮）。 */
 async function executeAlert(desc: ShowAlertAction, ctx: ActionExecutionContext): Promise<boolean> {
   const ps = ctx.getPageService()
-  if (!ps) return false
+  if (!ps) throw new Error('PAGE_SERVICE_REQUIRED: 缺少确认服务，操作已阻止')
   await ps.showAlert(desc.message, desc.title, {})
   return true
 }
@@ -175,7 +175,7 @@ async function executeAlert(desc: ShowAlertAction, ctx: ActionExecutionContext):
 async function executeConfirm(input: ConfirmExecutionInput): Promise<boolean> {
   const { desc, ctx, options } = input
   const ps = ctx.getPageService()
-  if (!ps) return false
+  if (!ps) throw new Error('PAGE_SERVICE_REQUIRED: 缺少确认服务，操作已阻止')
 
   const opts: { type?: PageMessageType } = {}
   if (desc.confirmType) opts.type = desc.confirmType
@@ -224,7 +224,7 @@ function captureNavigation({desc,ctx,options}: NavigateExecutionInput) {
 async function executeNavigate(input: NavigateExecutionInput): Promise<boolean> {
   const {desc,ctx,options} = input
   const router = ctx.getRouter()
-  if (!router) return false
+  if (!router) throw Error('页面路由未就绪')
   const resolve = options.confirmedNavigation ? options.confirmedNavigation.get(desc) : captureNavigation(input)
   if (!resolve) throw Error('页面跳转缺少原目标')
   const row = resolve()
@@ -325,7 +325,9 @@ async function runActionDescriptor(
     const blocked = actionExecutionBlock(descriptor, ctx, scope)
     if (blocked) {
       if (control) control.cancel = true
-      ctx.getPageService()?.showMessage(blocked, 'warning')
+      const ps = ctx.getPageService()
+      if (!ps) throw new Error('PAGE_SERVICE_REQUIRED: 缺少确认服务，操作已阻止')
+      ps.showMessage(blocked, 'warning')
       return false
     }
     if (descriptor.cancelDefault && control) control.cancel = true
@@ -513,7 +515,7 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
       if (options.confirmedTargets && !options.confirmedTargets.get(descriptor)?.(null)) return false
       const name = descriptor.target
       const api = ctx.resolveOverlay?.(name)
-      if (!api) return false
+      if (!api) throw Error('页面弹窗未就绪')
       api.open()
       return ctx.isCurrent?.() !== false && descriptor.target === name
         && ctx.resolveOverlay?.(name) === api && api.isVisible() === true
@@ -591,7 +593,8 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
       const pageService=ctx.getPageService()
       let promptValue: string | null | undefined
       if (descriptor.prompt) {
-        try { promptValue = await pageService?.showPrompt(descriptor.prompt.message,descriptor.prompt.title??'输入') }
+        if (!pageService) throw new Error('PAGE_SERVICE_REQUIRED: 缺少确认服务，操作已阻止')
+        try { promptValue = await pageService.showPrompt(descriptor.prompt.message,descriptor.prompt.title??'输入') }
         catch (error) { return reportFailure(error) }
       }
       if (ctx.isCurrent?.() === false || (descriptor.prompt && !promptValue)) return false
@@ -646,12 +649,18 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
        const text=typeof selected==='string'?selected:serializeHostCommandResult(selected)
        if (ctx.isCurrent?.() === false || !target.isLatest()) return false
        assertDelivery()
-       try { await ctx.getPageService()?.showAlert(text,descriptor.resultAlertTitle,{}) }
+       const alertService = ctx.getPageService()
+       if (!alertService) throw new Error('PAGE_SERVICE_REQUIRED: 缺少确认服务，操作已阻止')
+       try { await alertService.showAlert(text,descriptor.resultAlertTitle,{}) }
        catch (error) { return reportFailure(error) }
        if (ctx.isCurrent?.() === false || !target.isLatest()) return false
        assertDelivery()
       }
-      if(descriptor.successMessage)ctx.getPageService()?.showMessage(descriptor.successMessage,'success')
+      if(descriptor.successMessage){
+       const successService = ctx.getPageService()
+       if (!successService) throw new Error('PAGE_SERVICE_REQUIRED: 缺少确认服务，操作已阻止')
+       successService.showMessage(descriptor.successMessage,'success')
+      }
       return true
     }
     default: {

@@ -175,6 +175,30 @@ describe('query result ingestion', () => {
     expect(f.view._keylessSelectedRows).toEqual([])
     expect(f.view._keylessCurrentRow).toBeNull()
   })
+
+  it('restores keyless explicit selection when ingestion rolls rows back', async () => {
+    const f = await start()
+    f.configureResult({resultPrimaryKey: ''})
+    await f.view.loadFromServer()
+    const selected = f.view.rows[1]!
+    f.view.setCurrentRow(selected)
+    f.view.setSelectedRows([selected])
+    expect(f.view.currentRow).toBe(selected)
+    expect(f.view.selectionExplicit).toBe(true)
+
+    const replace = f.view.updateFromServer.bind(f.view)
+    vi.spyOn(f.view, 'updateFromServer').mockImplementation(data => {
+      replace(data)
+      throw new Error('INGEST_AFTER_REPLACE')
+    })
+    f.store([{id: '9', name: 'nine'}])
+    await expect(f.view.loadFromServer()).rejects.toThrow('INGEST_AFTER_REPLACE')
+    expect(f.view.rows.map(row => row['id'])).toEqual(['1', '2'])
+    expect(f.view.currentRow).toBe(selected)
+    expect(f.view.selectedRows).toEqual([selected])
+    expect(f.view.currentRowExplicit).toBe(true)
+    expect(f.view.selectionExplicit).toBe(true)
+  })
 })
 
 describe('tree-mode query parameters', () => {

@@ -593,3 +593,100 @@ it('reports a stale refresh target after confirmation instead of silently return
     expect(show).toHaveBeenCalledWith(expect.stringContaining('刷新目标已变化'), 'warning')
   } finally {first.destroy(); second.destroy()}
 })
+
+it.each(['show-message', 'alert', 'confirm'] as const)(
+  'reports a missing page service instead of silently skipping %s', async action => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const descriptor = action === 'confirm'
+        ? {action, message: '继续', onConfirm: {action: 'show-message' as const, message: '办理'}}
+        : {action, message: '提示'}
+      await executeActionDescriptor(descriptor, {
+        getDataSet: () => null, resolveView: () => null, getRouter: () => null, getPageService: () => null,
+      })
+      expect(error.mock.calls.flat().join(' ')).toContain('PAGE_SERVICE')
+    } finally {error.mockRestore()}
+  })
+
+it('reports a missing router instead of silently skipping navigate', async () => {
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}))
+  const show = vi.spyOn(service, 'showMessage').mockImplementation(() => {})
+  await executeActionDescriptor({action: 'navigate', path: '/ticket'}, {
+    getDataSet: () => null, resolveView: () => null, getRouter: () => null, getPageService: () => service,
+  })
+  expect(show).toHaveBeenCalledWith(expect.stringContaining('页面路由未就绪'), 'error')
+})
+
+it('reports a missing overlay instead of silently skipping open', async () => {
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}))
+  const show = vi.spyOn(service, 'showMessage').mockImplementation(() => {})
+  await executeActionDescriptor({action: 'open', target: 'detail'}, {
+    getDataSet: () => null, resolveView: () => null, getRouter: () => null, getPageService: () => service,
+  })
+  expect(show).toHaveBeenCalledWith(expect.stringContaining('页面弹窗未就绪'), 'error')
+})
+
+it('reports a missing page service instead of silently skipping host-command prompt', async () => {
+  const invokeHostCommand = vi.fn(async () => ({}))
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    await executeActionDescriptor({
+      action: 'host-command', command: 'inspect', prompt: {message: '请输入'},
+    }, {
+      getDataSet: () => null, resolveView: () => null, getRouter: () => null, getPageService: () => null,
+      invokeHostCommand,
+    })
+    expect(invokeHostCommand).not.toHaveBeenCalled()
+    expect(error.mock.calls.flat().join(' ')).toContain('PAGE_SERVICE')
+  } finally {error.mockRestore()}
+})
+
+it('reports a missing page service instead of silently skipping a blocked action warning', async () => {
+  const dataSet = SparkData.createDataSet({dataSetName: 'Tickets', tables: {Ticket: {tableName: 'Ticket',
+    columns: [{name: 'id', type: 'number', isPrimaryKey: true}, {name: 'name', type: 'string'}],
+    views: {default: {rows: [{id: 0, name: 'A'}]}}}}})
+  try {
+    const view = dataSet.getView('Ticket', 'default')!
+    view.setCurrentRowById(0)
+    vi.spyOn(view, 'editActionState').mockReturnValue('disabled')
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await executeActionDescriptor({
+        action: 'patch', target: 'current', dataViewKey: 'Ticket@default', field: 'name', value: 'B',
+      }, {
+        getDataSet: () => dataSet, resolveView: () => view, getRouter: () => null, getPageService: () => null,
+      })
+      expect(error.mock.calls.flat().join(' ')).toMatch(/PAGE_SERVICE|权限/)
+    } finally {error.mockRestore()}
+  } finally {dataSet.destroy()}
+})
+
+it('reports a missing page service instead of silently skipping host-command result alert', async () => {
+  const invokeHostCommand = vi.fn(async () => ({name: 'A'}))
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    await executeActionDescriptor({
+      action: 'host-command', command: 'inspect', resultAlertTitle: '详情',
+    }, {
+      getDataSet: () => null, resolveView: () => null, getRouter: () => null, getPageService: () => null,
+      invokeHostCommand,
+    })
+    expect(invokeHostCommand).toHaveBeenCalledOnce()
+    expect(error.mock.calls.flat().join(' ')).toContain('PAGE_SERVICE')
+  } finally {error.mockRestore()}
+})
+
+it('reports a missing page service instead of silently skipping host-command success message', async () => {
+  const invokeHostCommand = vi.fn(async () => ({name: 'A'}))
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    await executeActionDescriptor({
+      action: 'host-command', command: 'inspect', successMessage: '已读取',
+    }, {
+      getDataSet: () => null, resolveView: () => null, getRouter: () => null, getPageService: () => null,
+      invokeHostCommand,
+    })
+    expect(invokeHostCommand).toHaveBeenCalledOnce()
+    expect(error.mock.calls.flat().join(' ')).toContain('PAGE_SERVICE')
+  } finally {error.mockRestore()}
+})

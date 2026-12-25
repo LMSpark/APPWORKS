@@ -12751,6 +12751,12 @@
 - 收回 `data-view.ts` 文件大小基线；剩余公共键收成 `DataViewKey`。导航、`disabledWhenRow`、工具栏按钮和动作能力解析只认显式当前行。行内按钮仍用本次触发行。补同页双实例重载反例。复跑取消与退出用例。首轮全量 6 项因行内 host-command 丢失触发行失败，修正后定向通过。第二轮全量 1 项查询预览超时，原文件 29 项通过。定版根测试 `--maxWorkers=3` 953 文件 20,930 项通过。spark-data 1,980 项、spark-component 423 项、spark-project-model 452 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
 - 未写知识库。2027-01-22 回填 30 天存活，复查裸键编译失败、自动当前行零跳转、工具栏删除禁用、双实例重载隔离及已发事项不被退出撤销。
 
+### 2026-12-25 公共包连续落地：缺页面服务与路由时明确失败
+
+- 中等复杂度。按平铺树继续滚动公共包缺口。人工改码 0 次。
+- 反例先失败：`show-message`/`alert`/`confirm`、导航、打开弹窗、宿主命令 prompt/结果提示/成功消息，以及权限拦截警告，在缺页面服务、路由或弹窗时静默返回。无主键摄取回滚反例先写后跑，现状已恢复选择。spark-data 1,991 项、spark-component 473 项通过。定版根测试 `--maxWorkers=3` 953 文件 21,031 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify:file-size 通过。
+- 未写知识库。2027-01-24 回填 30 天存活，复查缺页面服务、路由或弹窗时的明确失败。剩余项按现有后端做实服回读，不扩展服务、不建 Node 服务。
+
 ### 2026-12-25 公共包连续落地：摄取回滚、无主键选择与明确失败
 
 - 中等复杂度。按平铺树继续滚动公共包缺口。人工改码 0 次。

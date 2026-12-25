@@ -42,11 +42,14 @@ function descriptor(label:string) {
 
 function context(invokeHostCommand:NonNullable<ActionExecutionContext['invokeHostCommand']>,
  query:Readonly<Record<string,unknown>>):ActionExecutionContext {
+ const pageService=buildPageService(createRouter({history:createMemoryHistory(),routes:[]}),{
+  confirmService:{confirm:async()=>true,alert:async()=>undefined},
+ })
  return {
   getDataSet:()=>null,
   resolveView:()=>null,
   getDataSource:()=>null,
-  getPageService:()=>null,
+  getPageService:()=>pageService,
   invokeHostCommand,
   getRouteQuery:()=>query,
   getRouter:()=>null,

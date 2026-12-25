@@ -455,3 +455,141 @@ it.each(['confirm', 'cancel', 'skip', 'rewrite'] as const)(
       expect(save).toHaveBeenCalledTimes(mode === 'confirm' || mode === 'skip' ? 1 : 0)
     } finally {dataSet.destroy()}
   })
+
+it.each(['confirm', 'cancel', 'skip', 'rebind'] as const)(
+  'honors builtin append-row confirmation (%s)', async mode => {
+    const dataSet = SparkData.createDataSet({dataSetName: 'Tickets', tables: {Ticket: {tableName: 'Ticket',
+      columns: [{name: 'id', type: 'number', isPrimaryKey: true}, {name: 'name', type: 'string'}],
+      views: {default: {rows: [{id: 0, name: 'A'}]}, other: {rows: [{id: 1, name: 'B'}]}}}}})
+    try {
+      const view = dataSet.getView('Ticket', 'default')!
+      const other = dataSet.getView('Ticket', 'other')!
+      let active = view
+      vi.spyOn(view, 'addActionState').mockReturnValue('enabled')
+      vi.spyOn(other, 'addActionState').mockReturnValue('enabled')
+      const add = vi.spyOn(view, 'addRow').mockResolvedValue({id: 2, name: 'C'})
+      const replacement = vi.spyOn(other, 'addRow')
+      const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}), {
+        confirmService: {confirm: async () => {
+          if (mode === 'rebind') active = other
+          return mode !== 'cancel'
+        }, alert: async () => undefined},
+      })
+      const showConfirm = vi.spyOn(service, 'showConfirm')
+      await executeActionDescriptor({
+        action: 'append-row', dataViewKey: 'Ticket@default', appendPayload: {name: 'B'},
+        ...(mode === 'skip' ? {confirmMessage: ''} : {confirmMessage: '确定新增？'}),
+      }, {
+        getDataSet: () => dataSet, resolveView: () => active, getRouter: () => null, getPageService: () => service,
+      })
+      expect(showConfirm).toHaveBeenCalledTimes(mode === 'skip' ? 0 : 1)
+      expect(add).toHaveBeenCalledTimes(mode === 'confirm' || mode === 'skip' ? 1 : 0)
+      expect(replacement).not.toHaveBeenCalled()
+    } finally {dataSet.destroy()}
+  })
+
+it.each(['confirm', 'cancel', 'skip'] as const)(
+  'honors builtin message-row confirmation (%s)', async mode => {
+    const dataSet = SparkData.createDataSet({dataSetName: 'Tickets', tables: {Ticket: {tableName: 'Ticket',
+      columns: [{name: 'id', type: 'number', isPrimaryKey: true}, {name: 'name', type: 'string'}],
+      views: {default: {rows: [{id: 0, name: 'A'}]}}}}})
+    try {
+      const view = dataSet.getView('Ticket', 'default')!
+      view.setCurrentRowById(0)
+      const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}), {
+        confirmService: {confirm: async () => mode !== 'cancel', alert: async () => undefined},
+      })
+      const showConfirm = vi.spyOn(service, 'showConfirm')
+      const show = vi.spyOn(service, 'showMessage').mockImplementation(() => {})
+      await executeActionDescriptor({
+        action: 'message-row', dataViewKey: 'Ticket@default', target: 'current', message: 'A',
+        ...(mode === 'skip' ? {confirmMessage: ''} : {confirmMessage: '确定查看？'}),
+      }, {
+        getDataSet: () => dataSet, resolveView: () => view, getRouter: () => null, getPageService: () => service,
+      })
+      expect(showConfirm).toHaveBeenCalledTimes(mode === 'skip' ? 0 : 1)
+      if (mode === 'cancel') expect(show).not.toHaveBeenCalledWith('A', 'info')
+      else expect(show).toHaveBeenCalledWith('A', 'info')
+    } finally {dataSet.destroy()}
+  })
+
+it.each(['confirm', 'cancel', 'skip'] as const)(
+  'honors builtin host-command confirmation (%s)', async mode => {
+    const invokeHostCommand = vi.fn(async () => ({}))
+    const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}), {
+      confirmService: {confirm: async () => mode !== 'cancel', alert: async () => undefined},
+    })
+    const showConfirm = vi.spyOn(service, 'showConfirm')
+    await executeActionDescriptor({
+      action: 'host-command', command: 'inspect',
+      ...(mode === 'skip' ? {confirmMessage: ''} : {confirmMessage: '确定执行？'}),
+    }, {
+      getDataSet: () => null, resolveView: () => null, getRouter: () => null, getPageService: () => service,
+      invokeHostCommand,
+    })
+    expect(showConfirm).toHaveBeenCalledTimes(mode === 'skip' ? 0 : 1)
+    expect(invokeHostCommand).toHaveBeenCalledTimes(mode === 'confirm' || mode === 'skip' ? 1 : 0)
+  })
+
+it('reports a missing page service instead of silently skipping prompt append', async () => {
+  const dataSet = SparkData.createDataSet({dataSetName: 'Tickets', tables: {Ticket: {tableName: 'Ticket',
+    columns: [{name: 'id', type: 'number', isPrimaryKey: true}, {name: 'name', type: 'string'}],
+    views: {default: {rows: [{id: 0, name: 'A'}]}}}}})
+  try {
+    const view = dataSet.getView('Ticket', 'default')!
+    vi.spyOn(view, 'addActionState').mockReturnValue('enabled')
+    const add = vi.spyOn(view, 'addRow')
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await executeActionDescriptor({
+        action: 'append-row', dataViewKey: 'Ticket@default', prompt: {field: 'name'},
+      }, {
+        getDataSet: () => dataSet, resolveView: () => view, getRouter: () => null, getPageService: () => null,
+      })
+      expect(add).not.toHaveBeenCalled()
+      expect(error.mock.calls.flat().join(' ')).toContain('PAGE_SERVICE')
+    } finally {error.mockRestore()}
+  } finally {dataSet.destroy()}
+})
+
+it('reports an empty row message instead of silently returning', async () => {
+  const dataSet = SparkData.createDataSet({dataSetName: 'Tickets', tables: {Ticket: {tableName: 'Ticket',
+    columns: [{name: 'id', type: 'number', isPrimaryKey: true}, {name: 'name', type: 'string'}],
+    views: {default: {rows: [{id: 0, name: ''}]}}}}})
+  try {
+    const view = dataSet.getView('Ticket', 'default')!
+    view.setCurrentRowById(0)
+    const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}))
+    const show = vi.spyOn(service, 'showMessage').mockImplementation(() => {})
+    await executeActionDescriptor({
+      action: 'message-row', dataViewKey: 'Ticket@default', target: 'current', message: '   ',
+    }, {
+      getDataSet: () => dataSet, resolveView: () => view, getRouter: () => null, getPageService: () => service,
+    })
+    expect(show).toHaveBeenCalledWith(expect.stringContaining('消息'), 'warning')
+  } finally {dataSet.destroy()}
+})
+
+it('reports a stale refresh target after confirmation instead of silently returning', async () => {
+  const first = SparkData.createDataSet({dataSetName: 'Tickets', tables: {Ticket: {tableName: 'Ticket',
+    columns: [{name: 'id', type: 'number', isPrimaryKey: true}], views: {default: {rows: [{id: 0}]}}}}})
+  const second = SparkData.createDataSet({dataSetName: 'Other', tables: {Ticket: {tableName: 'Ticket',
+    columns: [{name: 'id', type: 'number', isPrimaryKey: true}], views: {default: {rows: [{id: 1}]}}}}})
+  try {
+    const view = first.getView('Ticket', 'default')!
+    const other = second.getView('Ticket', 'default')!
+    let active = view
+    const refresh = vi.spyOn(view, 'requestRefresh')
+    const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}), {
+      confirmService: {confirm: async () => {active = other; return true}, alert: async () => undefined},
+    })
+    const show = vi.spyOn(service, 'showMessage').mockImplementation(() => {})
+    await executeActionDescriptor({
+      action: 'refresh', dataViewKey: 'Ticket@default', confirmMessage: '确定刷新？',
+    }, {
+      getDataSet: () => first, resolveView: () => active, getRouter: () => null, getPageService: () => service,
+    })
+    expect(refresh).not.toHaveBeenCalled()
+    expect(show).toHaveBeenCalledWith(expect.stringContaining('刷新目标已变化'), 'warning')
+  } finally {first.destroy(); second.destroy()}
+})

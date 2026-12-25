@@ -338,8 +338,10 @@ async function runActionDescriptor(
     if (discardTarget !== undefined && discardTarget !== 'current' && discardTarget !== 'all') {
       throw Error('discard-changes 撤销范围无效')
     }
-    const needsConfirmation = descriptor.action === 'confirm' || !!discard?.confirmMessage?.trim()
-      || ((descriptor.action === 'refresh' || descriptor.action === 'save-dataset') && !!descriptor.confirmMessage?.trim())
+    const builtinConfirm = (descriptor.action === 'refresh' || descriptor.action === 'save-dataset'
+      || descriptor.action === 'append-row' || descriptor.action === 'message-row' || descriptor.action === 'host-command')
+      && !!descriptor.confirmMessage?.trim()
+    const needsConfirmation = descriptor.action === 'confirm' || !!discard?.confirmMessage?.trim() || builtinConfirm
     if (needsConfirmation && !next.confirmedTargets) {
       const captured = captureConfirmedTargets(descriptor, ctx, next)
       next.confirmedTargets = captured.targets
@@ -354,6 +356,14 @@ async function runActionDescriptor(
     if (discard && needsConfirmation) {
       if (!await confirmIfNeeded(ctx, discard, {fallbackMessage:'', fallbackTitle:'取消修改'})) return false
       if (ctx.isCurrent?.() === false || !next.confirmedLinks?.get(discard)?.()) return false
+    }
+    if (builtinConfirm && (descriptor.action === 'append-row' || descriptor.action === 'message-row' || descriptor.action === 'host-command')) {
+      if (!await confirmIfNeeded(ctx, descriptor, {fallbackMessage: '', fallbackTitle: descriptor.confirmTitle ?? '操作确认'})) return false
+      if (ctx.isCurrent?.() === false || !next.confirmedLinks?.get(descriptor)?.()) return false
+      if (descriptor.action === 'host-command' && !next.confirmedHosts?.get(descriptor)) return false
+      if (descriptor.action !== 'host-command' && !next.confirmedTargets?.get(descriptor)?.(
+        resolveActionDataCapabilities(descriptor.dataViewKey, ctx).dataSource ?? null,
+      )) return false
     }
     // 宿主办理期间同名列表可能重新挂载。返回后只接续原调用声明的刷新。
     const followUp = descriptor.action === 'host-command' ? descriptor.then : undefined

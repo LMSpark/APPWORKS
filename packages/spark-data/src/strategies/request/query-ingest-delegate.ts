@@ -45,6 +45,10 @@ export class QueryIngestDelegate {
     const previousRows = view.rows
     const previousTotal = view.total
     const previousIndex = view.rowIndexMap
+    const previousCurrent = view.currentRow
+    const previousSelected = view.selectedRows.slice()
+    const currentExplicit = view.currentRowExplicit
+    const selectionExplicit = view.selectionExplicit
     try {
       this.host.installQueryResult({context, refreshIdentity, originalRows})
       if (publication) {
@@ -57,6 +61,9 @@ export class QueryIngestDelegate {
       view.rows = previousRows
       view.total = previousTotal
       view.rowIndexMap = previousIndex
+      if (currentExplicit) view.setCurrentRow(previousCurrent)
+      if (selectionExplicit) view.setSelectedRows(previousSelected)
+      if (!currentExplicit || !selectionExplicit) view.initAutoSelection()
       publication?.restore()
       throw error
     } finally {

@@ -66,7 +66,10 @@ export function executeMessageRow(desc: MessageRowAction, ctx: ActionExecutionCo
   if (!row) return false
   view.dataSet?.formalQueryGuard?.()
   const text = formatRowMessage(view,row,desc)
-  if (!text.trim()) return false
+  if (!text.trim()) {
+    notifier.notify('warning', desc.emptyMessage ?? '当前行没有可显示的消息')
+    return false
+  }
   notifier.notify(desc.messageType ?? 'info',text)
   return true
 }

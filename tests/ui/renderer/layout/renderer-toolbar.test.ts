@@ -4,7 +4,7 @@ import { defineComponent, h, ref, shallowReactive, type Component } from 'vue'
 import ElementPlus, {ElTable, ElTableColumn, ElTree} from 'element-plus'
 import { RendererToolbar, RendererTable, RendererTree, RendererList, RendererForm, RendererDetail,
   RendererVirtualCard, RendererTabs, RendererSteps, RendererCollapse,   RendererButton, FieldText,
-  Spark, PAGE_RUNTIME, PAGE_RUNTIME_SERVICES, PAGE_HOST_COMMAND, useSparkComponent, type RToolbarProps } from '@spark-appworks/spark-component'
+  Spark, PAGE_RUNTIME, PAGE_RUNTIME_SERVICES, PAGE_HOST_COMMAND, PAGE_SERVICE, useSparkComponent, type RToolbarProps } from '@spark-appworks/spark-component'
 import { SparkData } from '@spark-appworks/spark-data'
 import { PageRuntime } from '@spark-appworks/spark-project-model'
 import type {SparkNode, DataViewKey} from '@spark-appworks/spark-data'
@@ -1024,5 +1024,30 @@ describe('RendererToolbar integration', () => {
       await flushPromises()
       expect(save).toHaveBeenCalledOnce()
     } finally {wrapper.unmount(); runtime.dispose()}
+  })
+
+  it('reports a missing view instead of swallowing a refresh click', async () => {
+    const stubs = {...config.global.stubs}
+    delete stubs['el-button']
+    config.global.stubs = stubs
+    const showMessage = vi.fn()
+    const registry = Spark.createRegistry()
+    registry.register({type: 'r-button', component: RendererButton})
+    const Host = defineComponent({setup() {
+      const spark = useSparkComponent({type: 'bare-refresh'})
+      spark.sparkProvide(PAGE_SERVICE, {
+        copyText: async () => {}, showMessage, showConfirm: async () => true, showPrompt: async () => null,
+        showAlert: async () => undefined, showDialog: async () => 'cancel', selectEntities: async () => [],
+        browseFiles: async () => [], uploadFiles: async () => [], showLoading: () => {}, navigate: () => {},
+      })
+      return () => h(RendererButton, {label: 'Reload', action: 'refresh'})
+    }})
+    const wrapper = mount(Host, {global: {plugins: [ElementPlus, Spark.createPlugin({registry})]}})
+    try {
+      await flushPromises()
+      await wrapper.get('button').trigger('click')
+      await flushPromises()
+      expect(showMessage).toHaveBeenCalledWith('数据视图未就绪', 'warning')
+    } finally {wrapper.unmount()}
   })
 })

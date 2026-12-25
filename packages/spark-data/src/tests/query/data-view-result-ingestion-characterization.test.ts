@@ -137,6 +137,44 @@ describe('query result ingestion', () => {
     expect(f.view.total).toBe(2)
     expect(f.view.requestState).toBe(RequestState.Failed)
   })
+
+  it('restores explicit selection and value when ingestion rolls rows back', async () => {
+    const f = await start({rows: [{id: '1', name: 'a', parentId: null, rank: 1}, {id: '2', name: 'b', parentId: '1', rank: 2}]})
+    f.view.setTreeConfig({idField: 'id', parentIdField: 'parentId', orderField: 'rank'})
+    await f.view.loadFromServer()
+    f.view.setCurrentRowById('2')
+    f.view.setSelectedRows([f.view.rows[1]!])
+    expect(f.view.value).toBe('2')
+    expect(f.view.selectionExplicit).toBe(true)
+
+    f.store([{id: '5', name: 'bad', parentId: null, rank: 'not-a-number'}, {id: '6', name: 'worse', parentId: null, rank: 2}])
+    f.configureResult({total: 40})
+    await expect(f.view.loadFromServer()).rejects.toThrow('TREE_ORDER_FIELD')
+    expect(ids(f.view)).toEqual(['1', '2'])
+    expect(f.view.currentRow?.['id']).toBe('2')
+    expect(f.view.selectedRows.map(row => row['id'])).toEqual(['2'])
+    expect(f.view.value).toBe('2')
+    expect(f.view.selectionExplicit).toBe(true)
+    expect(f.view.currentRowExplicit).toBe(true)
+  })
+
+  it('prunes keyless selection references after updateFromServer replaces row objects', async () => {
+    const f = await start()
+    f.configureResult({resultPrimaryKey: ''})
+    await f.view.loadFromServer()
+    const selected = f.view.rows[1]!
+    f.view.setCurrentRow(selected)
+    f.view.setSelectedRows([selected])
+    expect(f.view.selectionExplicit).toBe(true)
+    f.view.updateFromServer([{id: '9', name: 'nine'}])
+    expect(f.view.rows.map(row => row['id'])).toEqual(['9'])
+    expect(f.view.selectedRows).toEqual([])
+    expect(f.view.currentRow).toBeNull()
+    expect(f.view.selectionExplicit).toBe(false)
+    expect(f.view.currentRowExplicit).toBe(false)
+    expect(f.view._keylessSelectedRows).toEqual([])
+    expect(f.view._keylessCurrentRow).toBeNull()
+  })
 })
 
 describe('tree-mode query parameters', () => {

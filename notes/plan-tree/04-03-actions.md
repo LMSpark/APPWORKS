@@ -44,6 +44,10 @@
 
 ## 验收标准
 
+2026-12-25 公共包连续落地（04-03-01，本地验证）。[prompt 缺页面服务](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L534)、[空行消息](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L555)与[确认后刷新目标失效](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L573)改为明确失败，不再静默返回。根测试 `--maxWorkers=3` 953 文件 21,021 项通过。未接实服回执。
+
+2026-12-25 公共包连续落地（04-03-01，本地验证）。[新增、行消息与宿主命令的内置确认](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L460)在 `confirmMessage` 时弹出确认；取消或确认期间换视图后零派发。`confirmMessage: ''` 仍跳过确认。确认前固定原目标，确认后复核。[action-executor.ts 341](../../packages/spark-component/src/page/actions/action-executor.ts#L341) 把这三类动作纳入确认捕获。根测试 `--maxWorkers=3` 953 文件 21,016 项通过。未接实服回执。
+
 2026-12-25 公共包连续落地（04-03-01，本地验证）。[内置刷新确认](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L391)与保存确认在 `confirmMessage` 时弹出确认；取消、换视图或确认期间改草稿后零派发。`confirmMessage: ''` 仍跳过确认。[executeRefresh](../../packages/spark-component/src/page/actions/action-data.ts#L695) 与 [executeSaveDataSet](../../packages/spark-component/src/page/actions/action-data.ts#L838) 在确认前固定原目标。根测试 `--maxWorkers=3` 953 文件 21,005 项通过。未接实服回执。
 
 2026-12-24 公共包连续落地（04-03-01，本地验证）。[过滤或翻页丢掉显式行](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L621)后，当前行 discard 与 `submit-current-form` 零派发；原行仍在且许可仍在时只按原键办理一次。根测试 `--maxWorkers=3` 953 文件 20,990 项通过。未接实服回执。

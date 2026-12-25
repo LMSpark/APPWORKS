@@ -54,6 +54,8 @@
 | [03-02-03-02-11](#03-02-03-02-11) 管理会话与工具调度 | 内核固定本次工具派发，宿主由原编辑门面接收，会话请求绑定数据命令。[ai-turn-resource.ts 179](../../packages/spark-ai/src/agent/conversation/turn/ai-turn-resource.ts#L179)、[project-planning-ai-runner.ts 211](../../src/services/project-planning/project-planning-ai-runner.ts#L211)、[project-planning-ai-runner.ts 271](../../src/services/project-planning/project-planning-ai-runner.ts#L271)、[tool-call-executor.ts 198](../../packages/spark-ai/src/agent/tool-loop/tool-call-executor.ts#L198) | 验证复用 | 并行会话隔离及退出后的工具结果需联验 | 同一用户同时设计两个应用，逐次比对工具输入、返回和取消范围 |
 | [03-02-03-02-12](#03-02-03-02-12) 核 Agent 定义的正式来源 | 定义页有发布和原定义核对路径。[WorkflowDesigns.vue 926](../../src/views/app/WorkflowDesigns.vue#L926)、[publication.ts 110](../../src/platform-adapters/resources/repository/agent-workflow/publication.ts#L110) | 验证复用 | 定义发布、运行采用及应用候选采纳是三份证据 | 新会话按实际定义版核执行，再以原候选核工作台采纳，分别签收 |
 
+2026-12-25 公共包连续落地（03-02-03-02-05，本地已验）。[失败候选拒绝采纳](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1087)后不写决定摘要，不会把失败记成未执行。原候选失败与决定稿通过仍分开记录。反例先写后跑，现状已区分，未改生产路径。根测试 `--maxWorkers=3` 953 文件 21,021 项通过。正式发布版本对账仍待核。
+
 2026-12-23 [第 1300 批](../data-space-retirement-ledger.md#appworks-agent-turn-binding-1300)（03-02-03-02-02、06、08、10、11，本地已验）。沿当前服务会话、首次受理、实际工具子轮次和调用号交给策划审批、原命令与逐文件审查。已记录的说明文本不执行工具。不同待处理键不合并。完成结果只回传一次，保留本地摘要，回执丢失只查原操作。跨层 35 与 19 项、宿主 614 项通过，范围有重叠。正式材料、版本与跨会话回读分别核验。
 
 2026-12-20 [第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)（03-02-03-02-11）。轨迹的订阅者原来能改动后续订阅者读到的工具状态。内核固定已交付的条目及嵌套对象，后续轮次替换条目，历史轨迹仍能独立读取。

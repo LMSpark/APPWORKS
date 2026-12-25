@@ -45,11 +45,19 @@ constructor(
   private hasSelectionStateChanged(before: {
     currentRowId: string | number | null
     selectedRowIds: Array<string | number>
+    keylessCurrentRow?: DataRow | null
+    keylessSelectedRows?: DataRow[]
   }): boolean {
     const host = this.host
     if (before.currentRowId !== host._currentRowId) return true
     if (before.selectedRowIds.length !== host._selectedRowIds.length) return true
-    return before.selectedRowIds.some((id, index) => id !== host._selectedRowIds[index])
+    if (before.selectedRowIds.some((id, index) => id !== host._selectedRowIds[index])) return true
+    if (before.keylessCurrentRow !== undefined && before.keylessCurrentRow !== host._keylessCurrentRow) return true
+    if (before.keylessSelectedRows !== undefined) {
+      if (before.keylessSelectedRows.length !== host._keylessSelectedRows.length) return true
+      return before.keylessSelectedRows.some((row, index) => row !== host._keylessSelectedRows[index])
+    }
+    return false
   }
 
   /** 构建 row → index 映射（O(n)），供 updateRowById 原地更新 rowIndexMap 复用 */
@@ -74,6 +82,8 @@ constructor(
     const selectionBefore = {
       currentRowId: h._currentRowId,
       selectedRowIds: [...h._selectedRowIds],
+      keylessCurrentRow: h._keylessCurrentRow,
+      keylessSelectedRows: [...h._keylessSelectedRows],
     }
     const rowsReplaced = Array.isArray(data) || data.rows !== undefined
     if (Array.isArray(data)) {
@@ -89,11 +99,23 @@ constructor(
     if (rowsReplaced) {
       const validPks = buildPkSet(h.rows, r => h.getPkKey(r))
       pruneInvalidSelections(h, validPks)
+      this.pruneKeylessSelections()
     }
     this.postMutation?.('all')
     if (rowsReplaced && this.hasSelectionStateChanged(selectionBefore)) {
       this.emitRowsChanged({ selectionChanged: true })
     }
+  }
+
+  private pruneKeylessSelections(): void {
+    const h = this.host
+    if (h.primaryKey !== '') {
+      h._keylessCurrentRow = null
+      h._keylessSelectedRows = []
+      return
+    }
+    if (h._keylessCurrentRow !== null && !h.rows.includes(h._keylessCurrentRow)) h._keylessCurrentRow = null
+    h._keylessSelectedRows = h._keylessSelectedRows.filter(row => h.rows.includes(row))
   }
 
   /** 本地追加一行，发射 rowsChanged */
@@ -205,6 +227,8 @@ constructor(
     const selectionBefore = {
       currentRowId: h._currentRowId,
       selectedRowIds: [...h._selectedRowIds],
+      keylessCurrentRow: h._keylessCurrentRow,
+      keylessSelectedRows: [...h._keylessSelectedRows],
     }
     h.rows = [...rows]
     h.rowIndexMap = undefined  // 行集合已替换，缓存失效
@@ -212,6 +236,7 @@ constructor(
     // Phase 5 M4: 委托 pruneInvalidSelections 清理已失效的选中状态（纯状态修改，不发事件）
     const validPks = buildPkSet(rows, r => h.getPkKey(r))
     pruneInvalidSelections(h, validPks)
+    this.pruneKeylessSelections()
 
     this.postMutation?.('all')
     if (this.hasSelectionStateChanged(selectionBefore)) {

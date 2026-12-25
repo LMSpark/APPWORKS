@@ -1091,6 +1091,7 @@ describe('DevState 页面文件闭环', () => {
         expect(tool.getFileText('rule.json')).toBe('[]')
         expect(state.pageAiReview.value[0]).toBe(review)
         expect(state.statusMessages.value.some(message => message.text.includes('未声明的数据空间'))).toBe(true)
+        await expect(state.capturePageAiDecisions('demo-node','demo').read()).resolves.toEqual([])
       }
       if(mode==='missingView'){
         const config=new ScenarioViewFile('OTHER',JSON.stringify({scenarioId:'OTHER',tables:{

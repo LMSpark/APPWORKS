@@ -165,7 +165,7 @@ export async function executeAppendRow(
   let input: string | null = null
   if (prompt) {
     const ps = ctx.getPageService()
-    if (!ps) return false
+    if (!ps) throw new Error('PAGE_SERVICE_REQUIRED: 缺少确认服务，操作已阻止')
     const opts: {defaultValue?: string; placeholder?: string} = {}
     if (prompt.defaultValue !== undefined) opts.defaultValue = prompt.defaultValue
     if (prompt.placeholder !== undefined) opts.placeholder = prompt.placeholder
@@ -505,7 +505,7 @@ export async function executePatch(
     const row = primary
     if (!row) return false
     const ps = ctx.getPageService()
-    if (!ps) return false
+    if (!ps) throw new Error('PAGE_SERVICE_REQUIRED: 缺少确认服务，操作已阻止')
     const id = resolveRowId(row, idField)
     if (id === null) {
       notifier.notifyError(`当前行缺少主键字段: ${idField}`)
@@ -694,8 +694,10 @@ export async function executeRefresh(
   if (desc.confirmMessage?.trim()) {
     if (!await confirmIfNeeded(ctx, desc, {fallbackMessage: '', fallbackTitle: desc.confirmTitle ?? '刷新确认'})) return false
   }
-  if (confirmed && !confirmed(view)) return false
-  if (!current()) return false
+  if ((confirmed && !confirmed(view)) || !current()) {
+    if (desc.confirmMessage?.trim()) notifier.notify('warning', '刷新目标已变化')
+    return false
+  }
   let result
   try {result = await view.requestRefresh({ defer: false })}
   catch (error) {

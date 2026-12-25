@@ -6,6 +6,7 @@ import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {buildPageContext} from '../../page/context/buildPageContext'
 import {createPageComponentRegistry} from '../../page/context/page-component-registry'
 import {buildPageService} from '../../page/services/buildPageService'
+import {Spark, registerAllRenderers} from '../../index'
 
 it('exposes only declared page inputs and expires the script context on abort', async () => {
   const loadScenario=vi.fn()
@@ -245,4 +246,83 @@ it('fails entity selection when neither a host selector nor prompt is available'
       await expect(context.$page.selectEntities({options})).rejects.toThrow(/选择|PAGE_SERVICE|prompt/)
     } finally {vi.unstubAllGlobals(); runtime.dispose()}
   } finally {prompt.mockRestore(); vi.unstubAllGlobals()}
+})
+
+it('registers the standard message and loading components for page and Vue consumers', () => {
+  registerAllRenderers()
+  expect(Spark.getRegistry().get('r-message')?.component).toBeTruthy()
+  expect(Spark.getRegistry().get('r-loading')?.component).toBeTruthy()
+})
+
+it('rethrows injected messageService failures instead of falling back to another toast', async () => {
+  const router = createRouter({history: createMemoryHistory(), routes: []})
+  const failure = new Error('HOST_MESSAGE_FAILED')
+  const service = buildPageService(router, {
+    messageService: {
+      info: () => { throw failure },
+      success: () => { throw failure },
+      warning: () => { throw failure },
+      error: () => { throw failure },
+    },
+  })
+  expect(() => service.showMessage('host-failed', 'error')).toThrow(failure)
+  const runtime = new PageRuntime({pageId: 'orders', scenarioIds: [], loadScenario: vi.fn()})
+  const context = buildPageContext({pageRuntime: runtime, signal: new AbortController().signal, pageContainer: ref(null),
+    pageRoute: {path: '/', fullPath: '/', name: null, params: {}, query: {}, hash: ''}, pageService: service})
+  try {
+    expect(() => context.$page.showMessage('page-host-failed', 'warning')).toThrow(failure)
+    expect(document.body.textContent).not.toContain('host-failed')
+    expect(document.body.textContent).not.toContain('page-host-failed')
+  } finally {runtime.dispose()}
+})
+
+it('shows default page messages through the standard message component', async () => {
+  const router = createRouter({history: createMemoryHistory(), routes: []})
+  const service = buildPageService(router)
+  service.showMessage('standard-toast', 'success')
+  await vi.waitFor(() => expect(document.body.textContent).toContain('standard-toast'))
+  const runtime = new PageRuntime({pageId: 'orders', scenarioIds: [], loadScenario: vi.fn()})
+  const context = buildPageContext({pageRuntime: runtime, signal: new AbortController().signal, pageContainer: ref(null),
+    pageRoute: {path: '/', fullPath: '/', name: null, params: {}, query: {}, hash: ''}, pageService: service})
+  try {
+    context.$page.showMessage('page-standard-toast', 'info')
+    await vi.waitFor(() => expect(document.body.textContent).toContain('page-standard-toast'))
+  } finally {runtime.dispose()}
+})
+
+it('opens and closes the global loading overlay, including nested show calls', async () => {
+  const router = createRouter({history: createMemoryHistory(), routes: []})
+  const service = buildPageService(router)
+  try {
+    service.showLoading(true, 'saving')
+    await vi.waitFor(() => expect(document.querySelector('.el-loading-mask')).not.toBeNull())
+    service.showLoading(true, 'saving')
+    service.showLoading(false)
+    expect(document.querySelector('.el-loading-mask')).not.toBeNull()
+    service.showLoading(false)
+    await vi.waitFor(() => expect(document.querySelector('.el-loading-mask')).toBeNull())
+    const runtime = new PageRuntime({pageId: 'orders', scenarioIds: [], loadScenario: vi.fn()})
+    const context = buildPageContext({pageRuntime: runtime, signal: new AbortController().signal, pageContainer: ref(null),
+      pageRoute: {path: '/', fullPath: '/', name: null, params: {}, query: {}, hash: ''}, pageService: service})
+    try {
+      context.$page.showLoading(true, 'page-saving')
+      await vi.waitFor(() => expect(document.querySelector('.el-loading-mask')).not.toBeNull())
+      context.$page.showLoading(false)
+      await vi.waitFor(() => expect(document.querySelector('.el-loading-mask')).toBeNull())
+    } finally {runtime.dispose()}
+  } finally {
+    service.showLoading(false)
+  }
+})
+
+it('uses a host loading overlay when pageService.showLoading is provided', () => {
+  const router = createRouter({history: createMemoryHistory(), routes: []})
+  const showLoading = vi.fn()
+  const service = buildPageService(router, {pageService: {showLoading}})
+  service.showLoading(true, 'host-loading')
+  service.showLoading(false)
+  expect(showLoading.mock.calls).toEqual([[true, 'host-loading'], [false, undefined]])
+  const failure = new Error('HOST_LOADING_FAILED')
+  showLoading.mockImplementation(() => { throw failure })
+  expect(() => service.showLoading(true)).toThrow(failure)
 })

@@ -8,11 +8,13 @@
  * PAGE_SERVICE 能力构建工厂
  *
  * 构建 PageServiceCapability 实现，
- * 优先使用 props 注入的 UI 服务（测试或宿主覆盖），回退到 Element Plus。
+ * 优先使用 props 注入的 UI 服务（测试或宿主覆盖），回退到标准消息与加载组件。
  */
 
 import type { Router } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessageBox } from 'element-plus'
+import { showDisplayMessage } from '../../components/display/non-data-components/feedback/DisplayMessage/show-display-message'
+import { openDisplayLoading, type DisplayLoadingHandle } from '../../components/display/non-data-components/feedback/DisplayLoading/show-display-loading'
 import type {
   PageBrowseFilesOptions,
   PageDialogOptions,
@@ -231,6 +233,8 @@ export function buildPageService(
   overrides?: PageServiceOverrides
 ): PageServiceCapability {
   const extension = overrides?.pageService
+  let loadingCount = 0
+  let loadingHandle: DisplayLoadingHandle | undefined
 
   return {
     copyText: async (text) => {
@@ -246,13 +250,12 @@ export function buildPageService(
     },
 
     showMessage: (message, type = 'info') => {
-      try {
-        const fn = overrides?.messageService?.[type]
-        if (typeof fn === 'function') { fn(message); return }
-      } catch (e) {
-        pageLogger.warn('messageService 调用异常', { type, error: e })
+      const fn = overrides?.messageService?.[type]
+      if (typeof fn === 'function') {
+        fn(message)
+        return
       }
-      ElMessage({ message, type })
+      showDisplayMessage(message, type)
     },
 
     showConfirm: async (
@@ -360,8 +363,22 @@ export function buildPageService(
       return await uploadSelectedFiles(options)
     },
 
-    showLoading: (_show, _text) => {
-      pageLogger.warn('showLoading 尚未接入全局加载遮罩服务')
+    showLoading: (show, text) => {
+      if (typeof extension?.showLoading === 'function') {
+        extension.showLoading(show, text)
+        return
+      }
+      if (show) {
+        loadingCount += 1
+        if (loadingCount === 1) loadingHandle = openDisplayLoading(text)
+        return
+      }
+      if (loadingCount === 0) return
+      loadingCount -= 1
+      if (loadingCount === 0) {
+        loadingHandle?.close()
+        loadingHandle = undefined
+      }
     },
 
     navigate: (path, params) => router.push(params ? { path, query: stringifyPageRouteQuery(params) } : path),

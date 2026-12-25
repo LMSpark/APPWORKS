@@ -221,7 +221,7 @@ export type PageSelectEntitiesOptions = {
 export type PageServiceCapability = {
   /** 写入剪贴板文本；仅在宿主确认写入成功后完成。 */
   copyText(text: string): Promise<void>
-  /** 显示提示消息 */
+  /** 显示提示消息；宿主或默认标准消息组件失败时向调用方抛出。 */
   showMessage(message: string, type?: PageMessageType): void
   /** 显示确认对话框，返回用户操作结果；用户取消或关闭为 false，对话框自身异常向调用方抛出。 */
   showConfirm(message: string, title?: string, options?: { confirmText?: string; cancelText?: string; type?: PageMessageType }): Promise<boolean>
@@ -240,7 +240,7 @@ export type PageServiceCapability = {
    * 字段组件随后仍通过原 DataView 字段写入该引用，上传服务本身不提交 DataSet。
    */
   uploadFiles(options: PageUploadFilesOptions): Promise<PageUploadedFile[]>
-  /** 显示 / 隐藏全局 Loading */
+  /** 显示 / 隐藏全局 Loading；宿主或默认标准加载组件失败时向调用方抛出。 */
   showLoading(show: boolean, text?: string): void
   /** 路由跳转；参数为标量或标量数组，复杂对象须先显式序列化。失败向调用方抛出。 */
   navigate(path: string, params?: Record<string, unknown>): void | Promise<unknown>

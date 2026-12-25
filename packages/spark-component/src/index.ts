@@ -147,6 +147,8 @@ export {consumeRequiredPageService} from './page/services/consumeRequiredPageSer
 // 组件层公共导出（容器 / 字段 / 展示 / 支持组件）
 export {
   DisplayAlert,
+  DisplayMessage,
+  DisplayLoading,
   DisplayAvatar,
   DisplayBadge,
   DisplayBreadcrumb,
@@ -276,6 +278,8 @@ export type {
   FetchSuggestionsCallback,
   MultiValue,
   RAlertProps,
+  RMessageProps,
+  RLoadingProps,
   RAnchorLinkProps,
   RAnchorProps,
   RAutocompleteProps,

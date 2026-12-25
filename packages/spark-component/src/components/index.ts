@@ -252,6 +252,8 @@ export type {
 
 export {
   DisplayAlert,
+  DisplayMessage,
+  DisplayLoading,
   DisplayBreadcrumb,
   DisplayBreadcrumbItem,
   DisplayCalendar,
@@ -268,6 +270,8 @@ export {
 
 export type {
   RAlertProps,
+  RMessageProps,
+  RLoadingProps,
   RBreadcrumbItemProps,
   RBreadcrumbProps,
   RDescriptionsItemProps,

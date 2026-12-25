@@ -75,6 +75,8 @@ import {
 } from './display/data-components/index.js'
 import {
   DisplayAlert,
+  DisplayMessage,
+  DisplayLoading,
   DisplayCalendar,
   DisplayCountdown,
   DisplayIcon,
@@ -164,6 +166,8 @@ const CORE_COMPONENTS: Array<readonly [string, unknown]> = [
   ['r-pagination', DisplayPagination],
   ['r-statistic', DisplayStatistic],
   ['r-alert', DisplayAlert],
+  ['r-message', DisplayMessage],
+  ['r-loading', DisplayLoading],
   ['display-image', DisplayImage],
   ['display-calendar', DisplayCalendar],
   ['display-countdown', DisplayCountdown],

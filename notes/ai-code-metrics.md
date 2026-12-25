@@ -12751,6 +12751,12 @@
 - 收回 `data-view.ts` 文件大小基线；剩余公共键收成 `DataViewKey`。导航、`disabledWhenRow`、工具栏按钮和动作能力解析只认显式当前行。行内按钮仍用本次触发行。补同页双实例重载反例。复跑取消与退出用例。首轮全量 6 项因行内 host-command 丢失触发行失败，修正后定向通过。第二轮全量 1 项查询预览超时，原文件 29 项通过。定版根测试 `--maxWorkers=3` 953 文件 20,930 项通过。spark-data 1,980 项、spark-component 423 项、spark-project-model 452 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
 - 未写知识库。2027-01-22 回填 30 天存活，复查裸键编译失败、自动当前行零跳转、工具栏删除禁用、双实例重载隔离及已发事项不被退出撤销。
 
+### 2026-12-25 公共包连续落地：标准消息与加载组件
+
+- 中等复杂度。按 P05 标准组件包包装轻提示与全局加载，页面服务默认路径改调标准组件。人工改码 0 次。用户纠正：不要在页面服务里直调 Element Plus，走组件包项目。
+- 反例先失败：`r-message` 未登记；宿主 `messageService` 失败后仍弹出轻提示；`showLoading` 不出现遮罩；宿主 `showLoading` 未被调用。改后定向 page-context-inputs、action-confirmation、sparknode-runtime-contract 165 项通过；spark-component 40 文件 496 项通过。`pnpm run verify` 通过，含 verify:class-model。全量首轮 `pnpm run test:run` 954 文件中 7 项超时，伴随 3 次 worker 内存不足退出；5 个失败文件与 page-context-inputs 独立复跑 230 项通过。定版 `pnpm exec vitest run --maxWorkers=3` 954 文件 21,059 项通过，用时 2364.71 秒。提交前已拆除调试日志。
+- 未写知识库。2027-01-24 回填 30 天存活，复查 `r-message`/`r-loading` 登记、宿主消息失败上抛、默认轻提示 DOM、嵌套 Loading 遮罩与宿主 Loading 覆盖。未提交。其后公共包剩余缺口主要是缺权限载荷策略、实服回执和双企业生效绑定，需服务合同或授权后再开。
+
 ### 2026-12-25 公共包连续落地：内置确认、显式行许可与页面服务失败
 
 - 中等复杂度。按已批准工作令落地 navigate/open/set-field 确认、工具栏显式行许可、默认页面服务明确失败，并滚动选择来源通知与级联读取失败。人工改码 0 次。

@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-25（公共包连续落地，本地验证）。默认页面服务的[轻提示](../../packages/spark-component/src/page/services/buildPageService.ts#L252)改走标准 `DisplayMessage`，[宿主 messageService 失败](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L257)上抛且不改走另一条提示。[默认消息](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L279)出现在页面 DOM。[showLoading](../../packages/spark-component/src/page/services/buildPageService.ts#L380) 接入标准全局遮罩，[嵌套开关](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L293)按次数关闭，[宿主覆盖](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L318)优先且失败上抛。根测试首轮因 worker 内存不足 7 项超时，独立复跑通过；定版 `--maxWorkers=3` 954 文件 21,059 项通过。未接实服回执。
+
 2026-12-25（公共包连续落地，本地验证）。默认页面服务的[对话框异常](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L198)重新抛出，[导航失败](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L211)交给调用方，[缺 prompt 的实体选择](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L227)抛出 `PAGE_SERVICE_REQUIRED`。`$page.navigate` 返回页面服务结果。[showLoading](../../packages/spark-component/src/page/services/buildPageService.ts#L363) 仍只记日志，未接入全局遮罩。根测试 `pnpm run test:run` 954 文件 21,054 项通过。未接实服回执。
 
 2026-12-24（公共包连续落地，本地验证）。[同一调用同表命名视图](../../tests/runtime/page/spark-page-renderer-event-lifecycle.test.ts#L200)各自保留当前行、选择集和草稿；未声明场景拒绝，缺失视图返回空。根测试 `--maxWorkers=3` 953 文件 20,966 项通过。未接实服回执。

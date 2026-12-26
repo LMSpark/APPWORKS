@@ -14,6 +14,9 @@ const pageService: PageServiceCapability = {
   assignUrl: async () => {},
   replaceUrl: async () => {},
   toggleFullscreen: async () => {},
+  readDesktopNotificationPermission: () => 'unsupported' as const,
+  requestDesktopNotificationPermission: async () => 'unsupported' as const,
+  showDesktopNotification: async () => {},
   uploadFiles: async () => { throw new Error('settings fixture must not upload') }, showLoading: () => {}, navigate: () => {},
 }
 

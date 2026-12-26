@@ -148,6 +148,9 @@ async function mountAt(path: string) {
     assignUrl: async () => {},
     replaceUrl: async () => {},
     toggleFullscreen: async () => {},
+    readDesktopNotificationPermission: () => 'unsupported' as const,
+    requestDesktopNotificationPermission: async () => 'unsupported' as const,
+    showDesktopNotification: async () => {},
     uploadFiles: async () => { throw new Error('app list fixture must not upload') }, showLoading: () => {}, navigate: () => {},
   }
   const visible = ref(true)

@@ -24,6 +24,8 @@ export type {
   PageSelectedFile,
   PageUploadFilesOptions,
   PageUploadedFile,
+  PageDesktopNotificationOptions,
+  PageDesktopNotificationPermission,
 } from './app-services'
 
 export type {

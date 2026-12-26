@@ -8,6 +8,11 @@ import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import type { LowcodeNotificationMessage } from '@spark-appworks/spark-ai/agent'
 import { lowcodeRealtime } from '@/platform-adapters/lowcode-http'
 import { onNotificationEvent } from '@/services/sse-events'
+import {
+  readDisplayDesktopNotificationPermission,
+  requestDisplayDesktopNotificationPermission,
+  showDisplayDesktopNotification,
+} from '@spark-appworks/spark-component'
 
 /** 通知列表中的单条消息，记录展示内容、时间和已读状态，可关联远端通知及消息日志。 */
 export type NotificationItem = {
@@ -83,26 +88,26 @@ function pushNotification(item: NotificationItem): NotificationItem {
 // Desktop notification --------------------------------------------------------
 
 function readDesktopPermission(): DesktopNotificationPermission {
-  return typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
+  return readDisplayDesktopNotificationPermission()
 }
 
 /** 页面在前台时站内面板已可见，只在后台且已授权时弹系统通知；同一 remoteId 由 tag 合并。 */
 function showDesktopNotification(item: NotificationItem): void {
   if (desktopPermission.value !== 'granted' || !document.hidden) return
-  const desktop = new Notification(item.title, {
+  void showDisplayDesktopNotification({
+    title: item.title,
     body: item.message,
     ...(item.remoteId === undefined ? {} : { tag: item.remoteId }),
+    onClick: () => {
+      window.focus()
+      void markItemsRead([item])
+    },
   })
-  desktop.onclick = () => {
-    window.focus()
-    void markItemsRead([item])
-    desktop.close()
-  }
 }
 
 async function enableDesktopNotifications(): Promise<DesktopNotificationPermission> {
   if (desktopPermission.value === 'unsupported') return 'unsupported'
-  desktopPermission.value = await Notification.requestPermission()
+  desktopPermission.value = await requestDisplayDesktopNotificationPermission()
   return desktopPermission.value
 }
 

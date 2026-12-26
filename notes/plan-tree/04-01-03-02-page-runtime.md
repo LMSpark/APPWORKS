@@ -38,6 +38,8 @@
 | [04-01-03-02-04](#04-01-03-02-04) 重核与交付 | 确认前固定原视图、原行、真实改项；返回后重核目标与许可，稳定时按原键派发一次。[captureMutationTarget](../../packages/spark-component/src/page/actions/action-data.ts#L417)、[executePatch 捕获](../../packages/spark-component/src/page/actions/action-data.ts#L485)、[delete 确认后重核](../../packages/spark-component/src/page/actions/action-data.ts#L372)、[move 确认后重核](../../packages/spark-component/src/page/actions/action-data.ts#L664)、[action-executor.ts 178](../../packages/spark-component/src/page/actions/action-executor.ts#L178) | 验证复用 | 正式回执与独立重开仍待实服 | 分别换行、撤权、关闭弹窗，符合条件才发一次，并按原键返回结果 |
 | [04-01-03-02-05](#04-01-03-02-05) 取消与退出 | 配置和原生路径都有释放动作，本地可撤编辑。[runtime-page.ts 478](../../packages/spark-project-model/src/page/runtime-page.ts#L478)、[native-page-runtime-session.ts 135](../../packages/spark-app/src/router/native-page-runtime-session.ts#L135)、[action-data.ts 963](../../packages/spark-component/src/page/actions/action-data.ts#L963) | 验证复用 | 撤编辑、已派发和回读失败需分开接续 | 分别在提交前后退出，接收人只核已发原次，不重发 |
 
+2026-12-26 公共包连续落地（04-01-03-02，本地已验）。页面脚本 `$page.showDesktopNotification` 走标准桌面通知组件。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未接实服回执。
+
 2026-12-26 公共包连续落地（04-01-03-02，本地已验）。页面脚本 `$page.toggleFullscreen` 走标准全屏组件。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未接实服回执。
 
 2026-12-26 公共包连续落地（04-01-03-02，本地已验）。页面脚本 `$page.assignUrl` / `replaceUrl` 走标准同窗口跳转组件。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未接实服回执。

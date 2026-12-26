@@ -69,6 +69,7 @@ describe('useNotifications', () => {
   })
 
   afterEach(() => {
+    document.querySelectorAll('.r-desktop-notification').forEach(node => node.remove())
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
     vi.resetModules()
@@ -83,6 +84,7 @@ describe('useNotifications', () => {
 
     setHidden(true)
     sse.notify?.(message({ messageId: 'M2' }))
+    expect(document.querySelector('.r-desktop-notification')).not.toBeNull()
     expect(created).toHaveLength(1)
     expect(created[0]).toMatchObject({ title: '审批', options: { body: '有新待办', tag: 'M2' } })
 
@@ -102,6 +104,7 @@ describe('useNotifications', () => {
     sse.notify?.(message())
     expect(created).toHaveLength(0)
     await expect(api.enableDesktopNotifications()).resolves.toBe('denied')
+    expect(document.querySelector('.r-desktop-notification')).not.toBeNull()
     sse.notify?.(message({ messageId: 'M2' }))
     expect(created).toHaveLength(0)
     expect(api.notifications).toHaveLength(2)

@@ -213,6 +213,9 @@ export function buildPageContext(deps: PageContextDeps): PageContext {
       assignUrl(...args) { return interact(() => pageService.assignUrl(...args)) },
       replaceUrl(...args) { return interact(() => pageService.replaceUrl(...args)) },
       toggleFullscreen() { return interact(() => pageService.toggleFullscreen()) },
+      readDesktopNotificationPermission() { assertCurrent(); return pageService.readDesktopNotificationPermission() },
+      requestDesktopNotificationPermission() { return interact(() => pageService.requestDesktopNotificationPermission()) },
+      showDesktopNotification(...args) { return interact(() => pageService.showDesktopNotification(...args)) },
       getDataSet(scenarioId: string) { assertCurrent(); return pageRuntime.getDataSet(scenarioId) },
       resolveView(binding: DataViewKey) { assertCurrent(); return pageRuntime.resolveView(binding) },
       async invokeHostCommand(name, input) {

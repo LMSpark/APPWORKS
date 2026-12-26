@@ -262,6 +262,27 @@ export type PageServiceCapability = {
   replaceUrl(url: string): Promise<void>
   /** 切换文档全屏；宿主或默认标准全屏组件失败时向调用方抛出。 */
   toggleFullscreen(): Promise<void>
+  /** 读取桌面通知授权；环境不支持时返回 unsupported。 */
+  readDesktopNotificationPermission(): PageDesktopNotificationPermission
+  /** 申请桌面通知授权；宿主或默认标准桌面通知组件失败时向调用方抛出。环境不支持时返回 unsupported。 */
+  requestDesktopNotificationPermission(): Promise<PageDesktopNotificationPermission>
+  /** 弹出已核对的桌面通知；宿主或默认标准桌面通知组件失败时向调用方抛出。 */
+  showDesktopNotification(options: PageDesktopNotificationOptions): Promise<void>
+}
+
+/** 浏览器系统通知授权状态；unsupported 表示当前环境没有 Notification API。 */
+export type PageDesktopNotificationPermission = NotificationPermission | 'unsupported'
+
+/** 弹出桌面通知的已核对输入。 */
+export type PageDesktopNotificationOptions = {
+  /** 通知标题 */
+  title: string
+  /** 通知正文 */
+  body: string
+  /** 同一业务键合并通知 */
+  tag?: string
+  /** 用户点击通知后回送 */
+  onClick?: () => void
 }
 
 /** 路由服务：query 与页面服务一致，保留标量数组；复杂对象须先显式序列化。 */

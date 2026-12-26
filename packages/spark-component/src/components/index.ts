@@ -261,6 +261,7 @@ export {
   DisplayLinkOpener,
   DisplayLocation,
   DisplayFullscreen,
+  DisplayDesktopNotification,
   DisplayClipboard,
   DisplayBreadcrumb,
   DisplayBreadcrumbItem,

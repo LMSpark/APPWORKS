@@ -54,6 +54,8 @@ export type {
   PageUploadedFile,
   PageSelectorOption,
   PageSelectEntitiesOptions,
+  PageDesktopNotificationOptions,
+  PageDesktopNotificationPermission,
   PageServiceCapability,
 } from '../runtime'
 

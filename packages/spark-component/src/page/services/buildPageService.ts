@@ -31,6 +31,11 @@ import { downloadDisplayFile } from '../../components/display/non-data-component
 import { openDisplayLink } from '../../components/display/non-data-components/feedback/DisplayLinkOpener/show-display-link-opener'
 import { assignDisplayLocation, replaceDisplayLocation } from '../../components/display/non-data-components/feedback/DisplayLocation/show-display-location'
 import { toggleDisplayFullscreen } from '../../components/display/non-data-components/feedback/DisplayFullscreen/show-display-fullscreen'
+import {
+  readDisplayDesktopNotificationPermission,
+  requestDisplayDesktopNotificationPermission,
+  showDisplayDesktopNotification,
+} from '../../components/display/non-data-components/feedback/DisplayDesktopNotification/show-display-desktop-notification'
 import type {
   PageServiceCapability,
   PageSelectedFile,
@@ -338,6 +343,28 @@ export function buildPageService(
         return
       }
       await toggleDisplayFullscreen()
+    },
+
+    readDesktopNotificationPermission: () => {
+      if (typeof extension?.readDesktopNotificationPermission === 'function') {
+        return extension.readDesktopNotificationPermission()
+      }
+      return readDisplayDesktopNotificationPermission()
+    },
+
+    requestDesktopNotificationPermission: async () => {
+      if (typeof extension?.requestDesktopNotificationPermission === 'function') {
+        return await extension.requestDesktopNotificationPermission()
+      }
+      return await requestDisplayDesktopNotificationPermission()
+    },
+
+    showDesktopNotification: async (options) => {
+      if (typeof extension?.showDesktopNotification === 'function') {
+        await extension.showDesktopNotification(options)
+        return
+      }
+      await showDisplayDesktopNotification(options)
     },
   }
 }

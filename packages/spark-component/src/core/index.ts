@@ -45,6 +45,8 @@ export type {
   PageSelectorOption,
   PageSelectedFile,
   PageUploadedFile,
+  PageDesktopNotificationOptions,
+  PageDesktopNotificationPermission,
 } from './capability-keys.js'
 
 export {

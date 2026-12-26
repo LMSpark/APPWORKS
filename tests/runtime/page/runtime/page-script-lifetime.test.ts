@@ -11,7 +11,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 const service: PageServiceCapability = {
  copyText:async()=>{},
  showMessage() {}, showConfirm:async()=>true, showPrompt:async()=>null, showAlert:async()=>{}, showDialog:async()=> 'confirm',
- selectEntities:async()=>[], browseFiles:async()=>[], downloadFile:async()=>{}, openUrl:async()=>{}, assignUrl:async()=>{}, replaceUrl:async()=>{}, toggleFullscreen:async()=>{}, uploadFiles:async()=>[], showLoading() {}, navigate() {},
+ selectEntities:async()=>[], browseFiles:async()=>[], downloadFile:async()=>{}, openUrl:async()=>{}, assignUrl:async()=>{}, replaceUrl:async()=>{}, toggleFullscreen:async()=>{}, readDesktopNotificationPermission:()=>'unsupported', requestDesktopNotificationPermission:async()=>'unsupported', showDesktopNotification:async()=>{}, uploadFiles:async()=>[], showLoading() {}, navigate() {},
 }
 describe('page script call lifetime', () => {
  it.each(['page', 'caller'])('dismisses the script selector when the %s signal is aborted', async origin => {

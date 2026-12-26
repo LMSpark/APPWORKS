@@ -21,6 +21,9 @@ export function createPageService(overrides: Partial<PageServiceCapability> = {}
     assignUrl: vi.fn(async () => {}),
     replaceUrl: vi.fn(async () => {}),
     toggleFullscreen: vi.fn(async () => {}),
+    readDesktopNotificationPermission: () => 'unsupported' as const,
+    requestDesktopNotificationPermission: vi.fn(async () => 'unsupported' as const),
+    showDesktopNotification: vi.fn(async () => {}),
     uploadFiles: vi.fn(async () => []),
     ...overrides,
   }

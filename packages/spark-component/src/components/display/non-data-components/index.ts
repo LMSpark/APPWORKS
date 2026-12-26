@@ -18,6 +18,7 @@ export { default as DisplayFileDownload } from './feedback/DisplayFileDownload/D
 export { default as DisplayLinkOpener } from './feedback/DisplayLinkOpener/DisplayLinkOpener.vue'
 export { default as DisplayLocation } from './feedback/DisplayLocation/DisplayLocation.vue'
 export { default as DisplayFullscreen } from './feedback/DisplayFullscreen/DisplayFullscreen.vue'
+export { default as DisplayDesktopNotification } from './feedback/DisplayDesktopNotification/DisplayDesktopNotification.vue'
 export { default as DisplayClipboard } from './feedback/DisplayClipboard/DisplayClipboard.vue'
 export { default as DisplayEmpty } from './feedback/DisplayEmpty/DisplayEmpty.vue'
 export { default as DisplayResult } from './feedback/DisplayResult/DisplayResult.vue'

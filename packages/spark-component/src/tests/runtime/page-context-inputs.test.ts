@@ -836,6 +836,80 @@ it('fails explicitly when default fullscreen is unsupported', async () => {
   }
 })
 
+it('registers the standard desktop notification component for page and Vue consumers', () => {
+  registerAllRenderers()
+  expect(Spark.getRegistry().get('r-desktop-notification')?.component).toBeTruthy()
+})
+
+it('reads, requests, and shows default desktop notifications through the standard component', async () => {
+  const created: Array<{ title: string; options: NotificationOptions; onclick: (() => void) | null }> = []
+  const Fake = vi.fn(function (this: { title: string; options: NotificationOptions; onclick: (() => void) | null }, title: string, options: NotificationOptions) {
+    this.title = title
+    this.options = options
+    this.onclick = null
+    created.push(this)
+  })
+  Object.assign(Fake, { permission: 'granted' as NotificationPermission, requestPermission: vi.fn(async () => 'granted' as NotificationPermission) })
+  vi.stubGlobal('Notification', Fake)
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}))
+  try {
+    expect(service.readDesktopNotificationPermission()).toBe('granted')
+    await expect(service.requestDesktopNotificationPermission()).resolves.toBe('granted')
+    const clicked = vi.fn()
+    await service.showDesktopNotification({title: '审批', body: '有新待办', tag: 'M2', onClick: clicked})
+    expect(document.querySelector('.r-desktop-notification')).not.toBeNull()
+    expect(created).toHaveLength(1)
+    expect(created[0]).toMatchObject({ title: '审批', options: { body: '有新待办', tag: 'M2' } })
+    created[0]?.onclick?.()
+    expect(clicked).toHaveBeenCalledOnce()
+    const runtime = new PageRuntime({pageId: 'orders', scenarioIds: [], loadScenario: vi.fn()})
+    const context = buildPageContext({pageRuntime: runtime, signal: new AbortController().signal, pageContainer: ref(null),
+      pageRoute: {path: '/', fullPath: '/', name: null, params: {}, query: {}, hash: ''}, pageService: service})
+    try {
+      await context.$page.showDesktopNotification({title: '审批', body: '有新待办'})
+      expect(created).toHaveLength(2)
+    } finally {runtime.dispose()}
+  } finally {
+    vi.unstubAllGlobals()
+    document.querySelectorAll('.r-desktop-notification').forEach(node => node.remove())
+  }
+})
+
+it('fails explicitly when default desktop notification is unsupported or invalid', async () => {
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}))
+  const original = globalThis.Notification
+  try {
+    Reflect.deleteProperty(globalThis, 'Notification')
+    expect(service.readDesktopNotificationPermission()).toBe('unsupported')
+    await expect(service.requestDesktopNotificationPermission()).resolves.toBe('unsupported')
+    await expect(service.showDesktopNotification({title: '审批', body: '有新待办'})).rejects.toThrow('当前环境不支持桌面通知')
+    Object.defineProperty(globalThis, 'Notification', {configurable: true, value: original})
+    await expect(service.showDesktopNotification({title: '', body: '有新待办'})).rejects.toThrow('桌面通知缺少正式标题')
+  } finally {
+    Object.defineProperty(globalThis, 'Notification', {configurable: true, value: original})
+    document.querySelectorAll('.r-desktop-notification').forEach(node => node.remove())
+  }
+})
+
+it('rethrows injected showDesktopNotification failures instead of falling back to Notification', async () => {
+  const failure = new Error('HOST_DESKTOP_NOTIFICATION_FAILED')
+  const Fake = vi.fn()
+  Object.assign(Fake, { permission: 'granted' as NotificationPermission, requestPermission: vi.fn(async () => 'granted' as NotificationPermission) })
+  vi.stubGlobal('Notification', Fake)
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}), {
+    pageService: {
+      showDesktopNotification: async () => { throw failure },
+    },
+  })
+  try {
+    await expect(service.showDesktopNotification({title: '审批', body: '有新待办'})).rejects.toBe(failure)
+    expect(Fake).not.toHaveBeenCalled()
+    expect(document.querySelector('.r-desktop-notification')).toBeNull()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
 it('rethrows injected toggleFullscreen failures instead of falling back to requestFullscreen', async () => {
   const failure = new Error('HOST_FULLSCREEN_FAILED')
   const requestFullscreen = vi.fn(async () => {})

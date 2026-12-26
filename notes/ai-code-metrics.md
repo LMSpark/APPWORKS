@@ -12751,11 +12751,17 @@
 - 收回 `data-view.ts` 文件大小基线；剩余公共键收成 `DataViewKey`。导航、`disabledWhenRow`、工具栏按钮和动作能力解析只认显式当前行。行内按钮仍用本次触发行。补同页双实例重载反例。复跑取消与退出用例。首轮全量 6 项因行内 host-command 丢失触发行失败，修正后定向通过。第二轮全量 1 项查询预览超时，原文件 29 项通过。定版根测试 `--maxWorkers=3` 953 文件 20,930 项通过。spark-data 1,980 项、spark-component 423 项、spark-project-model 452 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
 - 未写知识库。2027-01-22 回填 30 天存活，复查裸键编译失败、自动当前行零跳转、工具栏删除禁用、双实例重载隔离及已发事项不被退出撤销。
 
+### 2026-12-26 公共包连续落地：标准选择组件
+
+- 中等复杂度。按 P05 标准组件包包装默认实体选择，页面服务默认路径改调标准组件。人工改码 0 次。沿用上轮公共逻辑：交互实现只出现在标准组件唯一封装点，宿主覆盖优先，失败上抛。
+- 反例先失败：`r-selector` 未登记；默认选择仍调用 `window.prompt`；无候选时把结果收成 `null`。改后定向 page-context-inputs、action-confirmation、selector-field-actions、sparknode-runtime-contract、candidates-picker、page-components-access 205 项通过；spark-component 40 文件 505 项通过。消费者测试 `page-components-access` 仍按 prompt 合同断言，改为操作标准选择框后通过。`pnpm run verify` 通过，含 verify:class-model。全量首轮 `pnpm run test:run` 因 worker 内存不足失败；失败文件与选择器消费者独立复跑 88 项通过。定版 `pnpm exec vitest run --maxWorkers=3` 954 文件 21,068 项通过，用时 1444.64 秒。
+- 未写知识库。2027-01-25 回填 30 天存活，复查 `r-selector` 登记、宿主选择失败上抛、默认选择取消/空确认与不再调用 `window.prompt`。未提交。其后公共包剩余缺口主要是缺权限载荷策略、实服回执和双企业生效绑定，需服务合同或授权后再开。
+
 ### 2026-12-25 公共包连续落地：标准消息框组件
 
 - 中等复杂度。按 P05 标准组件包包装确认、提示、输入与对话框，页面服务默认路径改调标准组件。人工改码 0 次。沿用上轮公共逻辑：Element Plus 只出现在标准组件唯一封装点，宿主覆盖优先，失败上抛。
 - 反例先失败：`r-message-box` 未登记。改后定向 page-context-inputs、action-confirmation、sparknode-runtime-contract 169 项通过；spark-component 40 文件 500 项通过。包级 typecheck 曾因测试 mock 的 `MessageBoxData` 失败，改为 `Object.assign` 后通过。`pnpm run verify` 通过，含 verify:class-model。全量首轮 `pnpm run test:run` 954 文件中 1 项超时，伴随 1 次 worker 内存不足退出；超时文件与 page-context-inputs 独立复跑 61 项通过。定版 `pnpm exec vitest run --maxWorkers=3` 954 文件 21,063 项通过，用时 2164.46 秒。
-- 未写知识库。2027-01-24 回填 30 天存活，复查 `r-message-box` 登记、宿主确认失败上抛、默认确认/提示/输入/对话框取消语义与意外失败上抛。未提交。其后公共包剩余缺口主要是缺权限载荷策略、实服回执和双企业生效绑定，需服务合同或授权后再开。
+- 未写知识库。2027-01-24 回填 30 天存活，复查 `r-message-box` 登记、宿主确认失败上抛、默认确认/提示/输入/对话框取消语义与意外失败上抛。已提交 `31d4e8fdb` 并推送三远端。其后公共包剩余缺口主要是缺权限载荷策略、实服回执和双企业生效绑定，需服务合同或授权后再开。
 
 ### 2026-12-25 公共包连续落地：标准消息与加载组件
 

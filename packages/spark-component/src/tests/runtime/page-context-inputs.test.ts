@@ -225,26 +225,51 @@ it('surfaces navigation failure instead of logging it away', async () => {
   } finally {runtime.dispose()}
 })
 
-it('fails entity selection when neither a host selector nor prompt is available', async () => {
+async function waitForSelectorDialog(): Promise<ParentNode> {
+  await vi.waitFor(() => expect(document.querySelector('.el-overlay .r-selector-body')).not.toBeNull())
+  const body = document.querySelector('.el-overlay .r-selector-body')
+  if (!body) throw new Error('standard selector dialog did not open')
+  return body.closest('.el-dialog') ?? document.body
+}
+
+async function clickSelectorButton(text: string): Promise<void> {
+  const dialog = await waitForSelectorDialog()
+  const button = Array.from(dialog.querySelectorAll('button')).find(item => item.textContent?.trim() === text)
+  if (!button) throw new Error(`standard selector button missing: ${text}`)
+  button.click()
+  await vi.waitFor(() => expect(document.querySelector('.el-overlay .r-selector-body')).toBeNull())
+}
+
+async function chooseSelectorValue(value: string): Promise<void> {
+  const dialog = await waitForSelectorDialog()
+  const input = dialog.querySelector(`input[value="${value}"]`)
+  if (!(input instanceof HTMLInputElement)) throw new Error(`standard selector option missing: ${value}`)
+  input.click()
+}
+
+it('opens default entity selection through the standard selector without window.prompt', async () => {
   const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}))
   const options = [{label: 'Ticket', value: 'K'}]
   const prompt = vi.spyOn(window, 'prompt')
   try {
-    prompt.mockImplementation(() => { throw new Error('prompt should not run') })
     vi.stubGlobal('prompt', undefined)
-    await expect(service.selectEntities({options})).rejects.toThrow(/选择|PAGE_SERVICE|prompt/)
-    vi.unstubAllGlobals()
-    prompt.mockReturnValueOnce(null)
-    await expect(service.selectEntities({options})).resolves.toBeNull()
-    prompt.mockReturnValueOnce('K')
-    await expect(service.selectEntities({options})).resolves.toEqual(options)
+    const cancelled = service.selectEntities({options})
+    await clickSelectorButton('取消')
+    await expect(cancelled).resolves.toBeNull()
+    const selected = service.selectEntities({options})
+    await chooseSelectorValue('K')
+    await clickSelectorButton('确定')
+    await expect(selected).resolves.toEqual(options)
     const runtime = new PageRuntime({pageId: 'orders', scenarioIds: [], loadScenario: vi.fn()})
     const context = buildPageContext({pageRuntime: runtime, signal: new AbortController().signal, pageContainer: ref(null),
       pageRoute: {path: '/', fullPath: '/', name: null, params: {}, query: {}, hash: ''}, pageService: service})
     try {
-      vi.stubGlobal('prompt', undefined)
-      await expect(context.$page.selectEntities({options})).rejects.toThrow(/选择|PAGE_SERVICE|prompt/)
-    } finally {vi.unstubAllGlobals(); runtime.dispose()}
+      const pageSelected = context.$page.selectEntities({options})
+      await chooseSelectorValue('K')
+      await clickSelectorButton('确定')
+      await expect(pageSelected).resolves.toEqual(options)
+    } finally {runtime.dispose()}
+    expect(prompt).not.toHaveBeenCalled()
   } finally {prompt.mockRestore(); vi.unstubAllGlobals()}
 })
 
@@ -411,6 +436,65 @@ it('rethrows unexpected confirm, alert and prompt failures instead of treating t
   } finally {
     confirm.mockRestore()
     alert.mockRestore()
+    prompt.mockRestore()
+  }
+})
+
+it('registers the standard selector component for page and Vue consumers', () => {
+  registerAllRenderers()
+  expect(Spark.getRegistry().get('r-selector')?.component).toBeTruthy()
+})
+
+it('opens default entity selection without window.prompt', async () => {
+  const router = createRouter({history: createMemoryHistory(), routes: []})
+  const service = buildPageService(router)
+  const options = [{label: 'Ticket', value: 'K'}]
+  const prompt = vi.spyOn(window, 'prompt').mockReturnValue('K')
+  try {
+    const pending = service.selectEntities({options})
+    expect(prompt).not.toHaveBeenCalled()
+    await chooseSelectorValue('K')
+    await clickSelectorButton('确定')
+    await expect(pending).resolves.toEqual(options)
+  } finally {
+    prompt.mockRestore()
+  }
+})
+
+it('treats confirming an empty candidate list as an empty selection', async () => {
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}))
+  const pending = service.selectEntities({multiple: true, currentValue: [], options: []})
+  await clickSelectorButton('确定')
+  await expect(pending).resolves.toEqual([])
+})
+
+it('returns null when default entity selection is cancelled or aborted', async () => {
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}))
+  const options = [{label: 'Ticket', value: 'K'}]
+  const cancelled = service.selectEntities({options})
+  await clickSelectorButton('取消')
+  await expect(cancelled).resolves.toBeNull()
+  const controller = new AbortController()
+  const aborted = service.selectEntities({options, signal: controller.signal})
+  await waitForSelectorDialog()
+  controller.abort()
+  await expect(aborted).resolves.toBeNull()
+  await vi.waitFor(() => expect(document.querySelector('.el-overlay .r-selector-body')).toBeNull())
+})
+
+it('rethrows injected selectEntities failures instead of falling back to another selector', async () => {
+  const router = createRouter({history: createMemoryHistory(), routes: []})
+  const failure = new Error('HOST_SELECT_FAILED')
+  const prompt = vi.spyOn(window, 'prompt')
+  const service = buildPageService(router, {
+    pageService: {
+      selectEntities: async () => { throw failure },
+    },
+  })
+  try {
+    await expect(service.selectEntities({options: [{label: 'Ticket', value: 'K'}]})).rejects.toBe(failure)
+    expect(prompt).not.toHaveBeenCalled()
+  } finally {
     prompt.mockRestore()
   }
 })

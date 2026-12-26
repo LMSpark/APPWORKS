@@ -8,7 +8,7 @@
  * PAGE_SERVICE 能力构建工厂
  *
  * 构建 PageServiceCapability 实现，
- * 优先使用 props 注入的 UI 服务（测试或宿主覆盖），回退到标准消息、加载与消息框组件。
+ * 优先使用 props 注入的 UI 服务（测试或宿主覆盖），回退到标准消息、加载、消息框与选择组件。
  */
 
 import type { Router } from 'vue-router'
@@ -21,10 +21,12 @@ import {
   openDisplayDialog,
   openDisplayPrompt,
 } from '../../components/display/non-data-components/feedback/DisplayMessageBox/show-display-message-box'
+import {
+  normalizePageSelectorKeys,
+  openDisplaySelector,
+} from '../../components/display/non-data-components/feedback/DisplaySelector/show-display-selector'
 import type {
   PageBrowseFilesOptions,
-  PageSelectorOption,
-  PageSelectEntitiesOptions,
   PageServiceCapability,
   PageSelectedFile,
   PageUploadFilesOptions,
@@ -105,40 +107,7 @@ function createFilePicker(options?: PageBrowseFilesOptions): Promise<PageSelecte
 }
 
 /** 按页面选项值合同统一整理初始键和提示框输入。 */
-export function normalizePageSelectorKeys(value: PageSelectEntitiesOptions['currentValue'] | undefined): string[] {
-  if (Array.isArray(value)) return value.map(item => String(item))
-  if (typeof value === 'string') {
-    if (!value.trim()) return []
-    return value.split(',').map(item => item.trim()).filter(Boolean)
-  }
-  if (typeof value === 'number' || typeof value === 'boolean') return [String(value)]
-  return []
-}
-
-function selectFallbackEntities(options: PageSelectEntitiesOptions): PageSelectorOption[] | null {
-  const candidates = options.options?.filter(option => option.disabled !== true) ?? []
-  if (candidates.length === 0) return null
-  if (typeof window === 'undefined' || typeof window.prompt !== 'function') {
-    throw new Error('PAGE_SERVICE_REQUIRED: 缺少实体选择能力，操作已阻止')
-  }
-
-  const title = options.title ?? `选择${options.entityName ?? '项目'}`
-  const defaultValue = normalizePageSelectorKeys(options.currentValue).join(', ')
-  const message = [
-    title,
-    candidates.map(option => `${option.label} (${String(option.value)})`).join('\n'),
-    options.multiple ? '请输入 value，多个用逗号分隔' : '请输入 value',
-  ].join('\n\n')
-
-  const input = window.prompt(message, defaultValue)
-  if (input === null) return null
-
-  const selectedKeys = normalizePageSelectorKeys(input)
-  const matched = candidates.filter(option => selectedKeys.includes(String(option.value)))
-  if (options.multiple === true) return matched
-  const firstMatch = matched[0]
-  return firstMatch ? [firstMatch] : []
-}
+export { normalizePageSelectorKeys }
 
 async function uploadSelectedFiles(options: PageUploadFilesOptions): Promise<PageUploadedFile[]> {
   const selectedFiles = options.files ?? (await createFilePicker(options)).map(item => item.file)
@@ -314,7 +283,7 @@ export function buildPageService(
       if (typeof extension?.selectEntities === 'function') {
         return await extension.selectEntities(options)
       }
-      return selectFallbackEntities(options)
+      return await openDisplaySelector(options)
     },
 
     browseFiles: async (options) => {

@@ -38,18 +38,43 @@ function contextRuntime(dataSet?: DataSet): PageRuntime {
 }
 
 describe('PageContext $components (metadata only)', () => {
-  it('distinguishes dismissing the native selector fallback from confirming an empty selection', async () => {
+  async function waitForSelectorDialog(): Promise<ParentNode> {
+    await vi.waitFor(() => expect(document.querySelector('.el-overlay .r-selector-body')).not.toBeNull())
+    const body = document.querySelector('.el-overlay .r-selector-body')
+    if (!body) throw new Error('standard selector dialog did not open')
+    return body.closest('.el-dialog') ?? document.body
+  }
+
+  async function clickSelectorButton(text: string): Promise<void> {
+    const dialog = await waitForSelectorDialog()
+    const button = Array.from(dialog.querySelectorAll('button')).find(item => item.textContent?.trim() === text)
+    if (!button) throw new Error(`standard selector button missing: ${text}`)
+    button.click()
+    await vi.waitFor(() => expect(document.querySelector('.el-overlay .r-selector-body')).toBeNull())
+  }
+
+  it('distinguishes dismissing the standard selector from confirming an empty selection', async () => {
     const router = createRouter({ history: createMemoryHistory(), routes: [] })
     const service = buildPageService(router)
-    const prompt = vi.spyOn(window, 'prompt').mockReturnValueOnce(null).mockReturnValueOnce('')
+    const prompt = vi.spyOn(window, 'prompt')
     const options = { options: [{ label: '张三', value: 'U1' }], currentValue: 'U1' }
     try {
-      await expect(service.selectEntities(options)).resolves.toBeNull()
-      await expect(service.selectEntities(options)).resolves.toEqual([])
-      await expect(service.selectEntities({...options, options: []})).resolves.toBeNull()
-      expect(prompt).toHaveBeenCalledTimes(2)
+      const dismissed = service.selectEntities(options)
+      await clickSelectorButton('取消')
+      await expect(dismissed).resolves.toBeNull()
+
+      const emptied = service.selectEntities({ options: options.options })
+      await clickSelectorButton('确定')
+      await expect(emptied).resolves.toEqual([])
+
+      const emptyCandidates = service.selectEntities({ options: [], currentValue: [] })
+      await clickSelectorButton('确定')
+      await expect(emptyCandidates).resolves.toEqual([])
+      expect(prompt).not.toHaveBeenCalled()
     } finally {
       prompt.mockRestore()
+      const leftover = Array.from(document.querySelectorAll('button')).find(item => item.textContent?.trim() === '取消')
+      leftover?.click()
     }
   })
 

@@ -90,7 +90,9 @@
 
 当前规划有 19 个包项目、1 个组合宿主。仓内现有 16 个包，包含构建插件。一项能力可以由多个包和宿主共同提供。点击项目看合同、直接依赖与所有消费者，点击功能看逐项源码、差距和建设动作，按行内编号回到输入、办理、输出及失败条件。从[供给与首个接收方对照](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#对应计划节点)可查每个项目交给谁、在哪个交付点核什么。首个接收节点负责业务复验，版本变化还须核其他受影响消费者。
 
-2026-12-25 公共包连续落地（本地已验）。标准组件包登记 `r-message-box`。默认 `$page.showConfirm` / `showAlert` / `showPrompt` / `showDialog` 走 `DisplayMessageBox`，宿主 `confirmService` 与 `pageService.showDialog` 优先；宿主失败上抛，不改走默认框。用户取消或关闭仍是业务结果，意外失败上抛。根测试首轮 `pnpm run test:run` 因 worker 内存不足 1 项超时，独立复跑超时文件通过；定版 `pnpm exec vitest run --maxWorkers=3` 954 文件 21,063 项通过。未提交。
+2026-12-26 公共包连续落地（本地已验）。标准组件包登记 `r-selector`。默认 `$page.selectEntities` 走 `DisplaySelector`，宿主 `pageService.selectEntities` 优先；宿主失败上抛，不改走默认选择框。取消、关闭、中止返回 `null`，确认空选择返回空数组。根测试首轮 `pnpm run test:run` 因 worker 内存不足失败，独立复跑失败文件通过；定版 `pnpm exec vitest run --maxWorkers=3` 954 文件 21,068 项通过。未提交。
+
+2026-12-25 公共包连续落地（已提交 `31d4e8fdb`）。标准组件包登记 `r-message-box`。默认 `$page.showConfirm` / `showAlert` / `showPrompt` / `showDialog` 走 `DisplayMessageBox`，宿主 `confirmService` 与 `pageService.showDialog` 优先；宿主失败上抛，不改走默认框。用户取消或关闭仍是业务结果，意外失败上抛。根测试首轮 `pnpm run test:run` 因 worker 内存不足 1 项超时，独立复跑超时文件通过；定版 `pnpm exec vitest run --maxWorkers=3` 954 文件 21,063 项通过。已推送 `origin/main`、`gitlab/1031`、`github/master`。
 
 2026-12-25 公共包连续落地（已提交 `7f0fb2541`）。标准组件包登记 `r-message` 与 `r-loading`。默认 `$page.showMessage` 走 `DisplayMessage`，宿主 `messageService` 失败上抛，不再改走另一条轻提示。默认 `$page.showLoading` 走 `DisplayLoading` 全局遮罩，嵌套开关按次数关闭；宿主 `pageService.showLoading` 优先。根测试首轮 `pnpm run test:run` 因 worker 内存不足 7 项超时，独立复跑 5 个失败文件通过；定版 `pnpm exec vitest run --maxWorkers=3` 954 文件 21,059 项通过。已推送 `origin/main`、`gitlab/1031`、`github/master`。
 

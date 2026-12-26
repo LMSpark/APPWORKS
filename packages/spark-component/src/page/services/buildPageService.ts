@@ -8,7 +8,7 @@
  * PAGE_SERVICE 能力构建工厂
  *
  * 构建 PageServiceCapability 实现，
- * 优先使用 props 注入的 UI 服务（测试或宿主覆盖），回退到标准消息、加载、消息框、选择与文件选择组件。
+ * 优先使用 props 注入的 UI 服务（测试或宿主覆盖），回退到标准消息、加载、消息框、选择、文件选择与剪贴板组件。
  */
 
 import type { Router } from 'vue-router'
@@ -26,6 +26,7 @@ import {
   openDisplaySelector,
 } from '../../components/display/non-data-components/feedback/DisplaySelector/show-display-selector'
 import { openDisplayFilePicker } from '../../components/display/non-data-components/feedback/DisplayFilePicker/show-display-file-picker'
+import { copyDisplayClipboard } from '../../components/display/non-data-components/feedback/DisplayClipboard/show-display-clipboard'
 import type {
   PageServiceCapability,
   PageSelectedFile,
@@ -161,11 +162,7 @@ export function buildPageService(
         await extension.copyText(text)
         return
       }
-      const clipboard = typeof navigator === 'undefined' ? undefined : Reflect.get(navigator, 'clipboard')
-      if (!isRecord(clipboard) || typeof clipboard['writeText'] !== 'function') {
-        throw new Error('当前环境不支持剪贴板写入')
-      }
-      await Reflect.apply(clipboard['writeText'], clipboard, [text])
+      await copyDisplayClipboard(text)
     },
 
     showMessage: (message, type = 'info') => {

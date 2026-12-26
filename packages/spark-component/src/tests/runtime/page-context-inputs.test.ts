@@ -574,3 +574,74 @@ it('opens the standard file picker when default upload has no explicit files', a
     click.mockRestore()
   }
 })
+
+it('registers the standard clipboard component for page and Vue consumers', () => {
+  registerAllRenderers()
+  expect(Spark.getRegistry().get('r-clipboard')?.component).toBeTruthy()
+})
+
+it('writes default clipboard text through the standard clipboard component', async () => {
+  const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  let resolveWrite: (() => void) | undefined
+  const writeText = vi.fn(() => new Promise<void>(resolve => { resolveWrite = resolve }))
+  Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText}})
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}))
+  try {
+    const pending = service.copyText('standard-copy')
+    expect(document.querySelector('.r-clipboard')).not.toBeNull()
+    expect(writeText).toHaveBeenCalledWith('standard-copy')
+    resolveWrite?.()
+    await expect(pending).resolves.toBeUndefined()
+    const runtime = new PageRuntime({pageId: 'orders', scenarioIds: [], loadScenario: vi.fn()})
+    const context = buildPageContext({pageRuntime: runtime, signal: new AbortController().signal, pageContainer: ref(null),
+      pageRoute: {path: '/', fullPath: '/', name: null, params: {}, query: {}, hash: ''}, pageService: service})
+    try {
+      const pagePending = context.$page.copyText('page-standard-copy')
+      expect(writeText).toHaveBeenCalledWith('page-standard-copy')
+      resolveWrite?.()
+      await expect(pagePending).resolves.toBeUndefined()
+    } finally {runtime.dispose()}
+  } finally {
+    document.querySelectorAll('.r-clipboard').forEach(node => node.remove())
+    if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard)
+    else Reflect.deleteProperty(navigator, 'clipboard')
+  }
+})
+
+it('fails explicitly when default clipboard writing is unavailable or rejected', async () => {
+  const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}))
+  try {
+    Object.defineProperty(navigator, 'clipboard', {configurable: true, value: undefined})
+    await expect(service.copyText('unavailable')).rejects.toThrow('当前环境不支持剪贴板写入')
+    const nativeError = new Error('native clipboard denied')
+    const writeText = vi.fn(async () => { throw nativeError })
+    Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText}})
+    await expect(service.copyText('denied')).rejects.toBe(nativeError)
+    expect(writeText).toHaveBeenCalledTimes(1)
+  } finally {
+    document.querySelectorAll('.r-clipboard').forEach(node => node.remove())
+    if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard)
+    else Reflect.deleteProperty(navigator, 'clipboard')
+  }
+})
+
+it('rethrows injected copyText failures instead of falling back to the default clipboard', async () => {
+  const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  const fallbackWrite = vi.fn(async () => {})
+  Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: fallbackWrite}})
+  const failure = new Error('HOST_COPY_FAILED')
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}), {
+    pageService: {
+      copyText: async () => { throw failure },
+    },
+  })
+  try {
+    await expect(service.copyText('host-copy')).rejects.toBe(failure)
+    expect(fallbackWrite).not.toHaveBeenCalled()
+    expect(document.querySelector('.r-clipboard')).toBeNull()
+  } finally {
+    if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard)
+    else Reflect.deleteProperty(navigator, 'clipboard')
+  }
+})

@@ -12751,6 +12751,12 @@
 - 收回 `data-view.ts` 文件大小基线；剩余公共键收成 `DataViewKey`。导航、`disabledWhenRow`、工具栏按钮和动作能力解析只认显式当前行。行内按钮仍用本次触发行。补同页双实例重载反例。复跑取消与退出用例。首轮全量 6 项因行内 host-command 丢失触发行失败，修正后定向通过。第二轮全量 1 项查询预览超时，原文件 29 项通过。定版根测试 `--maxWorkers=3` 953 文件 20,930 项通过。spark-data 1,980 项、spark-component 423 项、spark-project-model 452 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
 - 未写知识库。2027-01-22 回填 30 天存活，复查裸键编译失败、自动当前行零跳转、工具栏删除禁用、双实例重载隔离及已发事项不被退出撤销。
 
+### 2026-12-26 公共包连续落地：标准剪贴板组件
+
+- 中等复杂度。按 P05 标准组件包包装默认剪贴板写入，页面服务默认路径改调标准组件。人工改码 0 次。沿用上轮公共逻辑：交互实现只出现在标准组件唯一封装点，宿主覆盖优先，失败上抛。
+- 反例先失败：`r-clipboard` 未登记；默认复制未出现标准剪贴板标记。改后定向 page-context-inputs、page-components-access 46 项通过；spark-component 40 文件 514 项通过。跨层 page-context-inputs 35/35、page-components-access 11/11。`pnpm run verify` 通过，含 verify:class-model。本轮按持续研发指令不跑会 `listen` 的 `pnpm run test:run` / `pnpm run test:all`，定向通过不记作全量通过。
+- 未写知识库。2027-01-25 回填 30 天存活，复查 `r-clipboard` 登记、宿主复制失败上抛、默认写入成功与剪贴板缺失/拒绝明确失败。未提交。其后公共包剩余缺口主要是缺权限载荷策略、实服回执和双企业生效绑定，需服务合同或授权后再开。原生页仍直调 `navigator.clipboard` 的入口不在本轮页面服务默认路径范围内。
+
 ### 2026-12-26 公共包连续落地：标准文件选择组件
 
 - 中等复杂度。按 P05 标准组件包包装默认文件选择，页面服务默认路径改调标准组件。人工改码 0 次。沿用上轮公共逻辑：交互实现只出现在标准组件唯一封装点，宿主覆盖优先，失败上抛。上传仍只做传输，不提交 DataSet。

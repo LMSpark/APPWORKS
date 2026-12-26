@@ -12751,6 +12751,12 @@
 - 收回 `data-view.ts` 文件大小基线；剩余公共键收成 `DataViewKey`。导航、`disabledWhenRow`、工具栏按钮和动作能力解析只认显式当前行。行内按钮仍用本次触发行。补同页双实例重载反例。复跑取消与退出用例。首轮全量 6 项因行内 host-command 丢失触发行失败，修正后定向通过。第二轮全量 1 项查询预览超时，原文件 29 项通过。定版根测试 `--maxWorkers=3` 953 文件 20,930 项通过。spark-data 1,980 项、spark-component 423 项、spark-project-model 452 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
 - 未写知识库。2027-01-22 回填 30 天存活，复查裸键编译失败、自动当前行零跳转、工具栏删除禁用、双实例重载隔离及已发事项不被退出撤销。
 
+### 2026-12-26 公共包连续落地：应用壳接通标准对话框与选择
+
+- 中等复杂度。上轮已把默认对话框和实体选择收进标准组件。本轮去掉应用壳对 `showDialog`/`selectEntities` 的宿主覆盖，删除 spark-app 重复的 `AppPageUiHost`。人工改码 0 次。沿用公共逻辑：生产路径走标准组件，宿主覆盖仍可优先。
+- 反例先失败：原生系统页 `showDialog` 未出现标准消息框。改后定向身份页 32 项、脚本寿命、选择器缓存、办理人选择、文件选择、应用切换共 7 文件 156 项通过；spark-app 17 文件 136 项、spark-component 40 文件 514 项通过。跨层 page-context-inputs 35/35、system-page-identity-tabs 32/32。`pnpm run verify` 通过，含 verify:class-model。本轮按持续研发指令不跑会 `listen` 的 `pnpm run test:run` / `pnpm run test:all`，定向通过不记作全量通过。
+- 未写知识库。2027-01-25 回填 30 天存活，复查应用壳对话框走标准消息框、办理人选择走标准选择框、旧选择请求不关闭新选择。未提交。其后公共包剩余缺口主要是缺权限载荷策略、实服回执和双企业生效绑定，需服务合同或授权后再开。
+
 ### 2026-12-26 公共包连续落地：原生页接通剪贴板服务
 
 - 中等复杂度。上轮已把默认 `copyText` 收进 `DisplayClipboard`。本轮把仍直调 `navigator.clipboard` 的工作流设计、数据空间列表和数据空间设计改走 `pageService.copyText`。人工改码 0 次。沿用公共逻辑：宿主覆盖优先，失败上抛。

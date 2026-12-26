@@ -45,6 +45,8 @@
 
 ## 验收标准
 
+2026-12-26 公共包连续落地（05-02-03／05-02-04，本地验证）。[应用壳页面服务](../../tests/runtime/page/runtime/system-page-identity-tabs.test.ts#L211)的对话框走标准消息框；[办理人选择](../../tests/runtime/page/structured-config/workflow/flow-run-page/query/candidates-picker.test.ts#L53)走标准选择框。取消、关闭、替换和无法核对的原值保持原合同。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未验实服。
+
 2026-12-26 公共包连续落地（05-02-04，本地验证）。[工作流设计复制](../../tests/ui/views/workflow-designs.test.ts#L194)、[数据空间列表复制](../../tests/runtime/data-space/catalog.test.ts#L614)和[数据空间设计复制](../../tests/runtime/page/design/native/design-page/data-space-design-page.entry-history-arrays.test.ts#L834)改走页面服务；宿主 `copyText` 优先，不改走浏览器剪贴板。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未验实服。
 
 2026-12-26 公共包连续落地（05-02-04，本地验证）。[默认剪贴板写入](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L583)经标准剪贴板组件办理；[宿主复制失败](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L629)上抛，不改走默认剪贴板。[剪贴板缺失或写入拒绝](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L611)明确失败。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未验实服。

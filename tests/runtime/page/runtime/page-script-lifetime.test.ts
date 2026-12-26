@@ -6,7 +6,8 @@ import { buildPageContext } from '../../../../packages/spark-component/src/page/
 import type { PageServiceCapability } from '../../../../packages/spark-component/src/runtime'
 import { compileFunctions } from '../../../../packages/spark-component/src/page/createSandbox'
 import { SparkData } from '@spark-appworks/spark-data'
-import { appPageUiService, appPageUiState, closeAppSelector } from '@spark-appworks/spark-app'
+import { buildPageService, closeDisplaySelector, displaySelectorState } from '@spark-appworks/spark-component'
+import { createMemoryHistory, createRouter } from 'vue-router'
 const service: PageServiceCapability = {
  copyText:async()=>{},
  showMessage() {}, showConfirm:async()=>true, showPrompt:async()=>null, showAlert:async()=>{}, showDialog:async()=> 'confirm',
@@ -18,10 +19,10 @@ describe('page script call lifetime', () => {
   const page = new AbortController(), caller = new AbortController()
   const context = buildPageContext({pageRuntime:runtime,signal:page.signal,
    pageRoute:{path:'/',fullPath:'/',name:null,params:{},query:{},hash:''},pageContainer:ref(null),
-   pageService:{...service,...appPageUiService}})
+   pageService: buildPageService(createRouter({history: createMemoryHistory(), routes: []}))})
   try {
    const pending = context.$page.selectEntities({signal:caller.signal, options:[{label:'张三',value:'U1'}]})
-   expect(appPageUiState.selector.visible).toBe(true)
+   expect(displaySelectorState.visible).toBe(true)
    if (origin === 'page') {
     page.abort()
     await expect(pending).rejects.toThrow('PAGE_RUNTIME_STALE')
@@ -29,10 +30,10 @@ describe('page script call lifetime', () => {
     caller.abort()
     await expect(pending).resolves.toBeNull()
    }
-   expect(appPageUiState.selector.visible).toBe(false)
-   expect(appPageUiState.selector.options).toEqual([])
+   expect(displaySelectorState.visible).toBe(false)
+   expect(displaySelectorState.options).toEqual([])
   } finally {
-   closeAppSelector()
+   closeDisplaySelector()
    runtime.dispose()
   }
  })

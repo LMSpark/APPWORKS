@@ -202,7 +202,7 @@ async function mountRealApp(mountShell = true) {
     plugins: [router],
     stubs: {
       AppLayout: AppLayoutProbe, AppHeader: AppHeaderProbe, AppBreadcrumb: true, AppFooter: true, AppSidebar: true,
-      AppTabBar: true, NavHeaderBar: true, NavContextSelector: true, ThemeConfigurator: true, AppPageUiHost: true,
+      AppTabBar: true, NavHeaderBar: true, NavContextSelector: true, ThemeConfigurator: true,
     },
   } }) : null
   if (wrapper) mountedWrappers.push(wrapper)

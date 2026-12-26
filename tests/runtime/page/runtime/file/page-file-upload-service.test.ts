@@ -1,7 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 import {createMemoryHistory, createRouter} from 'vue-router'
 import {buildPageService} from '../../../../../packages/spark-component/src/page/services/buildPageService'
-import {appPageUiService} from '../../../../../packages/spark-app/src/shell/page-ui/pageUiService'
 
 const {post} = vi.hoisted(() => ({post: vi.fn()}))
 vi.mock('@spark-appworks/spark-utils', async importOriginal => ({
@@ -49,7 +48,7 @@ describe('default page upload service receipts', () => {
   it('retains confirmed receipts and rejects an unconfirmed upload through the actual app shell', async () => {
     const first = file('one.txt'), second = file('two.txt'), third = file('three.txt')
     post.mockResolvedValueOnce({url: '/files/one.txt'}).mockRejectedValueOnce(new Error('connection lost'))
-    await expect(buildPageService(router(), {pageService: appPageUiService}).uploadFiles({
+    await expect(buildPageService(router()).uploadFiles({
       action: '/upload', files: [first, second, third],
     })).rejects.toMatchObject({
       confirmedFiles: [expect.objectContaining({file: first, url: '/files/one.txt'})],
@@ -79,7 +78,7 @@ describe('app shell page file selection', () => {
     let input: HTMLInputElement | null = null
     try {
       const selected = new File(['{}'], 'document.json', {type: 'application/json', lastModified: 123})
-      const pending = buildPageService(router(), {pageService: appPageUiService}).browseFiles({accept: '.json', multiple: true})
+      const pending = buildPageService(router()).browseFiles({accept: '.json', multiple: true})
       input = document.querySelector<HTMLInputElement>('input[type="file"]')
       if (!input) throw new Error('file picker input missing')
       expect(input.accept).toBe('.json')
@@ -91,7 +90,6 @@ describe('app shell page file selection', () => {
         name: selected.name, size: selected.size, type: selected.type, lastModified: selected.lastModified, file: selected,
       }])
       expect(input.isConnected).toBe(false)
-      expect(appPageUiService).not.toHaveProperty('browseFiles')
     } finally {
       input?.remove()
       click.mockRestore()
@@ -102,7 +100,7 @@ describe('app shell page file selection', () => {
     const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {})
     let input: HTMLInputElement | null = null
     try {
-      const pending = buildPageService(router(), {pageService: appPageUiService}).browseFiles()
+      const pending = buildPageService(router()).browseFiles()
       input = document.querySelector<HTMLInputElement>('input[type="file"]')
       if (!input) throw new Error('file picker input missing')
       input.dispatchEvent(new Event('cancel'))

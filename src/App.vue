@@ -109,9 +109,6 @@ AI用途：需要理解应用入口、平台视图或业务服务接线时，用
       :mode="mode"
       @update:mode="changePageMode"
     />
-
-    <!-- page-ui host 承载应用壳层的对话框和选择器。 -->
-    <AppPageUiHost />
   </template>
 </template>
 
@@ -157,8 +154,6 @@ import { lowcodePlatformNavigation } from '@/platform-adapters/application-acces
 import { getPublicPaths } from '@/registries/vue-page-registry'
 
 const {
-  AppPageUiHost,
-  appPageUiService,
   createNavigationActionRegistry,
   getDynamicRouter,
   getNavTree,
@@ -175,7 +170,7 @@ const { sparkProvide } = useSparkComponent({ type: 'app-shell' })
 
 const route = useRoute()
 const router = useRouter()
-const pageService = buildPageService(router, { pageService: appPageUiService })
+const pageService = buildPageService(router)
 const isLoginPage = computed(() => route.path === '/login' || route.path === '/')
 const isSystemPageIdentityHost = computed(() => route.meta['systemPageIdentityHost'] === true)
 const isConfigPageRoute = computed(() => route.meta['type'] === 'config-page')
@@ -427,7 +422,7 @@ const nav = useNavigation(_navRoot, {
   actionRegistry: navigationActionRegistry,
   onNavigationError: error => pageService.showMessage(error instanceof Error ? error.message : '页面导航失败', 'error'),
 })
-sparkProvide(PAGE_RUNTIME_SERVICES, { pageService: appPageUiService })
+sparkProvide(PAGE_RUNTIME_SERVICES, { pageService })
 sparkProvide(PAGE_SERVICE, pageService)
 const pageModuleContext = computed<ContextSnapshot | null>(() => {
   const state = nav.moduleContext.value

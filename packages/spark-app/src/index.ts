@@ -96,18 +96,6 @@ export type {
 // Error Handler
 export { setupErrorHandler, createErrorBoundary } from './app/error-handler'
 
-// Page UI Service
-export {
-  appPageUiState,
-  appPageUiService,
-  confirmAppDialog,
-  cancelAppDialog,
-  closeAppDialog,
-  confirmAppSelector,
-  cancelAppSelector,
-  closeAppSelector,
-} from './shell/page-ui/pageUiService'
-
 // Composables
 // ⚠️ DI 架构已统一到 SPARK 能力系统（管道 B）
 // - 推荐：使用 sparkConsume(PAGE_RUNTIME_SERVICES) 获取页面运行时服务
@@ -174,9 +162,6 @@ export {
   getNavTree,
   getNavHomePath,
 } from './navigation/nav-access'
-
-// ── Page UI Host Component ──
-export { default as AppPageUiHost } from './shell/page-ui/AppPageUiHost.vue'
 
 // ── AI run adapter（headless） ──
 export {

@@ -3,8 +3,8 @@ import { defineComponent, h, KeepAlive, markRaw, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { DataSet, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView } from '@spark-appworks/spark-data'
-import {appPageUiService,appPageUiState,closeAppSelector} from '@spark-appworks/spark-app'
-import { PAGE_RUNTIME_SERVICES, useSparkComponent, Spark, SparkPageRenderer } from '@spark-appworks/spark-component'
+import { PAGE_RUNTIME_SERVICES, useSparkComponent, Spark, SparkPageRenderer, closeDisplaySelector, displaySelectorState } from '@spark-appworks/spark-component'
+import {createTestPageService} from '../../support/helpers/page-service-host'
 import { PageRuntime, PageTool } from '@spark-appworks/spark-project-model'
 import { isRecord } from '@spark-appworks/spark-utils'
 
@@ -186,30 +186,30 @@ it('clears the original selector when the page is cached and keeps a reopened ch
   const runtime=markRaw(new PageRuntime({tool,scenarioIds:[],loadScenario:vi.fn()}))
   const copyText=vi.fn(async()=>{})
   const host=defineComponent({setup(){
-    useSparkComponent({type:'picker-host'}).sparkProvide(PAGE_RUNTIME_SERVICES,{pageService:{...appPageUiService,copyText}})
+    useSparkComponent({type:'picker-host'}).sparkProvide(PAGE_RUNTIME_SERVICES,{pageService:{...createTestPageService(router),copyText}})
     return ()=>h(KeepAlive,null,{default:()=>visible.value?h(SparkPageRenderer,{pageRuntime:runtime,routeSnapshot}):null})
   }})
   const wrapper=mount(host,{global:{stubs:{SparkComponentRenderer:false,'spark-component-renderer':false},plugins:[Spark.createPlugin(),router]}})
   try {
     await flushPromises()
     await wrapper.get('.pick').trigger('click')
-    expect(appPageUiState.selector.visible).toBe(true)
-    const first=appPageUiState.selector.requestId
+    expect(displaySelectorState.visible).toBe(true)
+    const first=displaySelectorState.requestId
     visible.value=false
     await flushPromises()
-    expect(appPageUiState.selector.visible).toBe(false)
-    expect(appPageUiState.selector.options).toEqual([])
+    expect(displaySelectorState.visible).toBe(false)
+    expect(displaySelectorState.options).toEqual([])
     visible.value=true
     await flushPromises()
     await wrapper.get('.pick').trigger('click')
-    expect(appPageUiState.selector.requestId).not.toBe(first)
-    closeAppSelector(first)
-    expect(appPageUiState.selector.visible).toBe(true)
+    expect(displaySelectorState.requestId).not.toBe(first)
+    closeDisplaySelector(first)
+    expect(displaySelectorState.visible).toBe(true)
     expect(copyText).not.toHaveBeenCalled()
-    closeAppSelector()
+    closeDisplaySelector()
     await flushPromises()
     expect(copyText).toHaveBeenCalledExactlyOnceWith('returned')
-  } finally {wrapper.unmount();closeAppSelector();runtime.dispose()}
+  } finally {wrapper.unmount();closeDisplaySelector();runtime.dispose()}
 })
 
 it.each(['copy','upload'])('prevents a late %s from navigating after a cached page reopens', async kind => {

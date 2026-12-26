@@ -143,6 +143,13 @@ export {
   validatePageScriptSyntax,
 } from './page/index.js'
 export { buildPageService, normalizePageSelectorKeys } from './page/services/buildPageService.js'
+export {
+  displaySelectorState,
+  openDisplaySelector,
+  confirmDisplaySelector,
+  cancelDisplaySelector,
+  closeDisplaySelector,
+} from './components/display/non-data-components/feedback/DisplaySelector/show-display-selector.js'
 export {consumeRequiredPageService} from './page/services/consumeRequiredPageService.js'
 // 组件层公共导出（容器 / 字段 / 展示 / 支持组件）
 export {

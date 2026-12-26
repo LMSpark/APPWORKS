@@ -4,8 +4,7 @@ import {defineComponent, h} from 'vue'
 import ElementPlus from 'element-plus'
 import {DataSet, ensureDataSetResourceView, ensureDataSetStaticInputTable, bindDataSetReadonlyCommandQuery, bindDataSetCommandSubmit, type DataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
-import {AppPageUiHost, appPageUiService, appPageUiState, cancelAppSelector, closeAppSelector, confirmAppSelector} from '@spark-appworks/spark-app'
-import {PAGE_RUNTIME, PAGE_SERVICE, RendererForm, Spark, registerAllRenderers, useSparkComponent, type PageSelectorOption} from '@spark-appworks/spark-component'
+import {PAGE_RUNTIME, PAGE_SERVICE, RendererForm, Spark, registerAllRenderers, useSparkComponent, cancelDisplaySelector, closeDisplaySelector, confirmDisplaySelector, displaySelectorState, openDisplaySelector, type PageSelectorOption} from '@spark-appworks/spark-component'
 import {createTestPageService} from '../../../../../../support/helpers/page-service-host'
 import {createFlowRunCandidatesBinding} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/query/candidates-binding'
 import {FlowRunCommandResource} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/command/flow-run-command-resource'
@@ -36,7 +35,7 @@ async function fixture(freeChoice = false, nodeId = 'N1', useAppSelector = false
   const runtime = new PageRuntime({pageId: 'candidate-picker', scenarioIds: ['S'], loadScenario: async () => ds})
   await runtime.load(); registerAllRenderers()
   const select = vi.fn<(options: {options?: PageSelectorOption[]}) => Promise<PageSelectorOption[]>>(async options => options.options ?? [])
-  const service = {...createTestPageService(), selectEntities: useAppSelector ? appPageUiService.selectEntities : select}
+  const service = useAppSelector ? createTestPageService() : {...createTestPageService(), selectEntities: select}
   const Host = defineComponent({setup() {
     const {sparkProvide} = useSparkComponent({type: 'candidate-test'})
     sparkProvide(PAGE_RUNTIME, runtime); sparkProvide(PAGE_SERVICE, service)
@@ -57,25 +56,25 @@ it.each(['scope-disposal', 'candidate-refresh', 'replacement-disposal'])('retire
   try {
     await f.wrapper.get('.primary-action-button').trigger('click')
     await flushPromises()
-    expect(appPageUiState.selector.options.map(item => item.value)).toEqual(['U1:张三'])
+    expect(displaySelectorState.options.map(item => item.value)).toEqual(['U1:张三'])
     if (action === 'replacement-disposal') {
-      const originalRequestId = appPageUiState.selector.requestId
-      void appPageUiService.selectEntities({title: '另一选择框', options: [{label: '王五', value: 'U3'}]})
+      const originalRequestId = displaySelectorState.requestId
+      void openDisplaySelector({title: '另一选择框', options: [{label: '王五', value: 'U3'}]})
       unmount()
-      closeAppSelector(originalRequestId)
-      expect(appPageUiState.selector.visible).toBe(true)
-      expect(appPageUiState.selector.options.map(item => item.value)).toEqual(['U3'])
+      closeDisplaySelector(originalRequestId)
+      expect(displaySelectorState.visible).toBe(true)
+      expect(displaySelectorState.options.map(item => item.value)).toEqual(['U3'])
     } else {
       if (action === 'scope-disposal') unmount()
       else { f.candidates.queryContext = {nodeId: 'N2'}; await f.candidates.refresh() }
       await flushPromises()
-      expect(appPageUiState.selector.visible).toBe(false)
-      expect(appPageUiState.selector.options).toEqual([])
+      expect(displaySelectorState.visible).toBe(false)
+      expect(displaySelectorState.options).toEqual([])
     }
     expect(f.dispatch).not.toHaveBeenCalled()
   } finally {
     if (mounted) unmount()
-    closeAppSelector()
+    closeDisplaySelector()
     f.runtime.dispose()
   }
 })
@@ -88,18 +87,18 @@ it.each(['cancel', 'close', 'replacement', 'confirm-empty'])('settles %s on the 
   }
   try {
     await open()
-    appPageUiState.selector.selectedValues = ['U1:张三']
-    confirmAppSelector()
+    displaySelectorState.selectedValues = ['U1:张三']
+    confirmDisplaySelector()
     await flushPromises()
     expect(f.input.getEditingRow(f.id)?.['nextNode']).toEqual([{NodeId: 'N1', ExecUserList: ['U1:张三']}])
 
     await open()
-    if (action === 'cancel') cancelAppSelector()
-    else if (action === 'close') closeAppSelector()
-    else if (action === 'replacement') void appPageUiService.selectEntities({title: '其他选择'})
+    if (action === 'cancel') cancelDisplaySelector()
+    else if (action === 'close') closeDisplaySelector()
+    else if (action === 'replacement') void openDisplaySelector({title: '其他选择'})
     else {
-      appPageUiState.selector.selectedValues = []
-      confirmAppSelector()
+      displaySelectorState.selectedValues = []
+      confirmDisplaySelector()
     }
     await flushPromises()
     expect(f.input.getEditingRow(f.id)?.['nextNode']).toEqual([
@@ -108,7 +107,7 @@ it.each(['cancel', 'close', 'replacement', 'confirm-empty'])('settles %s on the 
     expect(f.dispatch).not.toHaveBeenCalled()
   } finally {
     f.wrapper.unmount()
-    closeAppSelector()
+    closeDisplaySelector()
     f.runtime.dispose()
   }
 })
@@ -190,14 +189,10 @@ it('selects directory people through the same standard picker and refuses a late
 })
 
 function mountSelectorHost() {
-  const wrapper = mount(AppPageUiHost, {
-    attachTo: document.body,
-    global: {plugins: [ElementPlus], stubs: {ElDialog: false, ElButton: false, teleport: false}},
-  })
   const body = new DOMWrapper(document.body)
   function dialog() {
-    const rendered = body.findAll('.el-dialog').find(item => item.find('.app-page-selector-body').exists())
-    if (!rendered) throw new Error('未找到原应用壳选择弹窗')
+    const rendered = body.findAll('.el-dialog').find(item => item.find('.r-selector-body').exists())
+    if (!rendered) throw new Error('未找到标准选择弹窗')
     return rendered
   }
   async function click(label: string) {
@@ -206,7 +201,7 @@ function mountSelectorHost() {
     await control.trigger('click')
     await flushPromises()
   }
-  return {wrapper, dialog, click}
+  return {dialog, click}
 }
 
 it.each([
@@ -223,23 +218,22 @@ it.each([
     try {
       await f.wrapper.get('.primary-action-button').trigger('click')
       await flushPromises()
-      expect(appPageUiState.selector.options.map(item => item.value)).toEqual(returned)
-      expect(appPageUiState.selector.selectedValues).toEqual(previous)
+      expect(displaySelectorState.options.map(item => item.value)).toEqual(returned)
+      expect(displaySelectorState.selectedValues).toEqual(previous)
       expect(host.dialog().text()).not.toContain('U9:不可解析样本')
       if (returned.length === 0) expect(host.dialog().text()).toContain('暂无可选项')
       await host.click('确定')
       expect(f.dispatch).not.toHaveBeenCalled()
-      expect({visible: appPageUiState.selector.visible, value: f.input.getEditingRow(f.id)?.['nextNode'], writeEvents: changes.mock.calls.length})
+      expect({visible: displaySelectorState.visible, value: f.input.getEditingRow(f.id)?.['nextNode'], writeEvents: changes.mock.calls.length})
         .toEqual({visible: true, value: before, writeEvents: 0})
-      expect(appPageUiState.selector.selectedValues).toEqual(previous)
-      expect(appPageUiState.selector.options.map(item => item.value)).toEqual(returned)
+      expect(displaySelectorState.selectedValues).toEqual(previous)
+      expect(displaySelectorState.options.map(item => item.value)).toEqual(returned)
       expect(host.dialog().get('[role="status"]').text()).toContain('原选择中有当前候选无法核对的项')
       expect(host.dialog().text()).not.toContain('U9:不可解析样本')
     } finally {f.input.events.off('editingFieldChanged', changes)}
   } finally {
     f.wrapper.unmount()
-    host.wrapper.unmount()
-    closeAppSelector()
+    closeDisplaySelector()
     f.runtime.dispose()
   }
 })
@@ -260,8 +254,7 @@ it('preserves an original unresolved person on actual cancel and explicitly clea
     expect(f.dispatch).not.toHaveBeenCalled()
   } finally {
     f.wrapper.unmount()
-    host.wrapper.unmount()
-    closeAppSelector()
+    closeDisplaySelector()
     f.runtime.dispose()
   }
 })
@@ -269,7 +262,7 @@ it('preserves an original unresolved person on actual cancel and explicitly clea
 it('uses the explicitly chosen replacement in the actual single selector dialog', async () => {
   const host = mountSelectorHost()
   try {
-    const result = appPageUiService.selectEntities({
+    const result = openDisplaySelector({
       currentValue: 'U9:不可解析样本',
       options: [{label: '新候选', value: 'U1:张三'}],
     })
@@ -283,19 +276,18 @@ it('uses the explicitly chosen replacement in the actual single selector dialog'
     await host.click('确定')
     await expect(result).resolves.toEqual([{label: '新候选', value: 'U1:张三'}])
   } finally {
-    host.wrapper.unmount()
-    closeAppSelector()
+    closeDisplaySelector()
   }
 })
 it('confirms an initially empty selection and an explicitly unchecked visible option', async () => {
   const host = mountSelectorHost()
   try {
-    const initiallyEmpty = appPageUiService.selectEntities({multiple: true, currentValue: [], options: []})
+    const initiallyEmpty = openDisplaySelector({multiple: true, currentValue: [], options: []})
     await flushPromises()
     await host.click('确定')
     await expect(initiallyEmpty).resolves.toEqual([])
 
-    const visible = appPageUiService.selectEntities({
+    const visible = openDisplaySelector({
       multiple: true,
       currentValue: ['U1:张三'],
       options: [{label: '张三', value: 'U1:张三'}],
@@ -305,7 +297,6 @@ it('confirms an initially empty selection and an explicitly unchecked visible op
     await host.click('确定')
     await expect(visible).resolves.toEqual([])
   } finally {
-    host.wrapper.unmount()
-    closeAppSelector()
+    closeDisplaySelector()
   }
 })

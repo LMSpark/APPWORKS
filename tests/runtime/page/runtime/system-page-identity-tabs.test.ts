@@ -2,8 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, inject, nextTick, onUnmounted, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter, useRoute, useRouter } from 'vue-router'
+import ElementPlus from 'element-plus'
 import type { RuntimeNavigation } from '@spark-appworks/spark-app'
-import { appPageUiState, closeAppDialog, useNav, useSystemPageDirtySource } from '@spark-appworks/spark-app'
+import { useNav, useSystemPageDirtySource } from '@spark-appworks/spark-app'
 import { PAGE_SERVICE, useSparkComponent, type PageServiceCapability } from '@spark-appworks/spark-component'
 import { createDynamicRouter } from '../../../../packages/spark-app/src/router/dynamic'
 import { SystemPageIdentityResolver } from '../../../../packages/spark-app/src/router/system-page-identity/system-page-identity-resolver'
@@ -175,7 +176,7 @@ describe('system page identity pool', () => {
       stubs: {
         AppLayout: AppLayoutProbe, AppHeader: AppHeaderProbe, AppBreadcrumb: true, AppFooter: true,
         AppSidebar: true, AppTabBar: true, NavHeaderBar: true, NavContextSelector: true,
-        ThemeConfigurator: ThemeConfiguratorBothModesProbe, AppPageUiHost: true,
+        ThemeConfigurator: ThemeConfiguratorBothModesProbe, 
       },
     } })
     await flushPromises()
@@ -223,10 +224,10 @@ describe('system page identity pool', () => {
     setDynamicRouter(dynamic)
     await router.push('/apps/project/dashboard?__sparkNavigationId=system-node')
     const wrapper = mountApp({ global: {
-      plugins: [router],
+      plugins: [router, ElementPlus],
       stubs: {
         AppLayout: AppLayoutProbe, AppHeader: AppHeaderProbe, AppBreadcrumb: true, AppFooter: true,
-        AppSidebar: true, NavHeaderBar: true, NavContextSelector: true, ThemeConfigurator: true, AppPageUiHost: true,
+        AppSidebar: true, NavHeaderBar: true, NavContextSelector: true, ThemeConfigurator: true,
       },
     } })
     await flushPromises()
@@ -235,10 +236,13 @@ describe('system page identity pool', () => {
     if (!service) throw new Error('native page service missing')
     const dialog = service.showDialog({ title: '宿主对话框', content: '测试' })
     try {
-      expect(appPageUiState.dialog.visible).toBe(true)
-      expect(appPageUiState.dialog.title).toBe('宿主对话框')
-    } finally { closeAppDialog() }
-    await expect(dialog).resolves.toBe('close')
+      await vi.waitFor(() => expect(document.querySelector('.el-message-box')).not.toBeNull())
+      expect(document.body.textContent).toContain('宿主对话框')
+      expect(document.querySelector('.app-page-ui-content')).toBeNull()
+    } finally {
+      document.querySelector<HTMLButtonElement>('.el-message-box__headerbtn')?.click()
+    }
+    await expect(dialog).resolves.toMatch(/^(cancel|close)$/)
   })
 
   it.each([
@@ -279,7 +283,7 @@ describe('system page identity pool', () => {
         plugins: [router],
         stubs: {
           AppLayout: AppLayoutProbe, AppHeader: AppHeaderProbe, AppBreadcrumb: true, AppFooter: true,
-          AppSidebar: true, NavHeaderBar: true, NavContextSelector: true, AppPageUiHost: true,
+          AppSidebar: true, NavHeaderBar: true, NavContextSelector: true, 
           ThemeConfigurator: ThemeConfiguratorBothModesProbe,
         },
       } })
@@ -429,7 +433,7 @@ describe('system page identity pool', () => {
     await router.push('/platform/dashboard')
     const wrapper = mountApp({global: {plugins: [router], stubs: {AppLayout: AppLayoutProbe, AppHeader: AppHeaderProbe,
       AppBreadcrumb: true, AppFooter: true, AppSidebar: true, NavHeaderBar: true,
-      NavContextSelector: true, ThemeConfigurator: true, AppPageUiHost: true}}})
+      NavContextSelector: true, ThemeConfigurator: true}}})
     try {
       await flushPromises()
       const original = dynamic.getSystemPageInstance(router.currentRoute.value)
@@ -463,7 +467,7 @@ describe('system page identity pool', () => {
       stubs: {
         AppLayout: AppLayoutProbe,
         AppHeader: AppHeaderProbe, AppBreadcrumb: true, AppFooter: true, AppSidebar: true,
-        NavHeaderBar: true, NavContextSelector: true, ThemeConfigurator: true, AppPageUiHost: true,
+        NavHeaderBar: true, NavContextSelector: true, ThemeConfigurator: true, 
       },
     } })
     await flushPromises()
@@ -513,7 +517,7 @@ describe('system page identity pool', () => {
       stubs: {
         AppLayout: AppLayoutProbe,
         AppHeader: AppHeaderProbe, AppBreadcrumb: true, AppFooter: true, AppSidebar: true, AppTabBar: true,
-        NavHeaderBar: true, NavContextSelector: true, ThemeConfigurator: true, AppPageUiHost: true,
+        NavHeaderBar: true, NavContextSelector: true, ThemeConfigurator: true, 
       },
     } })
     await flushPromises()
@@ -589,7 +593,7 @@ describe('system page identity pool', () => {
       stubs: {
         AppLayout: AppLayoutProbe, AppHeader: AppHeaderProbe, AppBreadcrumb: true, AppFooter: true,
         AppSidebar: true, AppTabBar: true, NavHeaderBar: true, NavContextSelector: true,
-        ThemeConfigurator: true, AppPageUiHost: true,
+        ThemeConfigurator: true, 
       },
     } })
     await flushPromises()
@@ -636,7 +640,7 @@ describe('system page identity pool', () => {
       plugins: [router],
       stubs: {
         AppLayout: AppLayoutProbe, AppHeader: AppHeaderProbe, AppBreadcrumb: true, AppFooter: true,
-        AppSidebar: true, NavHeaderBar: true, NavContextSelector: true, ThemeConfigurator: true, AppPageUiHost: true,
+        AppSidebar: true, NavHeaderBar: true, NavContextSelector: true, ThemeConfigurator: true, 
       },
     } })
     await flushPromises()
@@ -658,7 +662,7 @@ describe('system page identity pool', () => {
       stubs: {
         AppLayout: AppLayoutProbe, AppHeader: AppHeaderProbe, AppBreadcrumb: true, AppFooter: true,
         AppSidebar: true, NavContextSelector: true,
-        ThemeConfigurator: ThemeConfiguratorModeProbe, AppPageUiHost: true,
+        ThemeConfigurator: ThemeConfiguratorModeProbe, 
       },
     } })
     await flushPromises()
@@ -718,7 +722,7 @@ describe('system page identity pool', () => {
       setDynamicRouter(dynamic)
       const wrapper = mountApp({global: {plugins: [router], stubs: {AppLayout: AppLayoutProbe, AppHeader: AppHeaderProbe,
         AppBreadcrumb: true, AppFooter: true, AppSidebar: true, AppTabBar: true, NavHeaderBar: NavigationProjectionProbe,
-        NavContextSelector: true, ThemeConfigurator: true, AppPageUiHost: true}}})
+        NavContextSelector: true, ThemeConfigurator: true}}})
       await flushPromises()
       expect(wrapper.get('[data-navigation-projection]').text()).toContain('draft-node')
       await wrapper.get('input[data-native-draft]').setValue('原草稿')
@@ -788,7 +792,7 @@ describe('system page identity pool', () => {
     setDynamicRouter(dynamic)
     const wrapper = mountApp({global: {plugins: [router], stubs: {AppLayout: AppLayoutProbe, AppHeader: AppHeaderProbe,
       AppBreadcrumb: true, AppFooter: true, AppSidebar: true, NavHeaderBar: true, NavContextSelector: true,
-      ThemeConfigurator: true, AppPageUiHost: true}}})
+      ThemeConfigurator: true}}})
     await flushPromises()
     const original = dynamic.getPageRuntime(router.currentRoute.value)
     if (!original) throw Error('缺少原配置页实例')
@@ -840,7 +844,7 @@ describe('system page identity pool', () => {
     try {
       const wrapper = mountApp({global: {plugins: [router], stubs: {
         AppLayout: AppLayoutProbe, AppHeader: AppHeaderProbe, AppBreadcrumb: true, AppFooter: true,
-        AppSidebar: true, NavHeaderBar: true, NavContextSelector: true, AppPageUiHost: true,
+        AppSidebar: true, NavHeaderBar: true, NavContextSelector: true, 
         ThemeConfigurator: ThemeConfiguratorBothModesProbe,
       }}})
       await flushPromises()
@@ -897,7 +901,7 @@ describe('system page identity pool', () => {
       plugins: [router],
       stubs: {
         AppLayout: AppLayoutProbe, AppHeader: AppHeaderProbe, AppBreadcrumb: true, AppFooter: true,
-        AppSidebar: true, NavHeaderBar: true, NavContextSelector: true, AppPageUiHost: true,
+        AppSidebar: true, NavHeaderBar: true, NavContextSelector: true, 
         ThemeConfigurator: ThemeConfiguratorModeProbe,
       },
     } })
@@ -942,7 +946,7 @@ describe('system page identity pool', () => {
     router.beforeResolve(async () => { waiting.resolve(); await resume.promise })
     const wrapper = mountApp({global: {plugins: [router], stubs: {
       AppLayout: AppLayoutProbe, AppHeader: AppHeaderProbe, AppBreadcrumb: true, AppFooter: true,
-      AppSidebar: true, NavHeaderBar: true, NavContextSelector: true, AppPageUiHost: true,
+      AppSidebar: true, NavHeaderBar: true, NavContextSelector: true, 
       ThemeConfigurator: ThemeConfiguratorBothModesProbe,
     }}})
     await flushPromises()

@@ -90,7 +90,7 @@
 
 当前规划有 19 个包项目、1 个组合宿主。仓内现有 16 个包，包含构建插件。一项能力可以由多个包和宿主共同提供。点击项目看合同、直接依赖与所有消费者，点击功能看逐项源码、差距和建设动作，按行内编号回到输入、办理、输出及失败条件。从[供给与首个接收方对照](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#对应计划节点)可查每个项目交给谁、在哪个交付点核什么。首个接收节点负责业务复验，版本变化还须核其他受影响消费者。
 
-2026-12-26 公共包连续落地（本地已验）。标准组件包登记 `r-desktop-notification`。默认 `$page.readDesktopNotificationPermission` / `requestDesktopNotificationPermission` / `showDesktopNotification` 走 `DisplayDesktopNotification`；宿主覆盖优先，失败上抛。应用壳通知组合式改走标准封装。本轮按持续研发指令不跑会 `listen` 的全量 `test:run`；定向 page-context-inputs 55 项、use-notifications-desktop 7 项、spark-component 40 文件 534 项、跨层 55＋7 项、`pnpm run verify` 通过。未提交。
+2026-12-26 公共包连续落地（已提交 `c90f35a40`）。标准组件包登记 `r-desktop-notification`。默认 `$page.readDesktopNotificationPermission` / `requestDesktopNotificationPermission` / `showDesktopNotification` 走 `DisplayDesktopNotification`；宿主覆盖优先，失败上抛。应用壳通知组合式改走标准封装。本轮按持续研发指令不跑会 `listen` 的全量 `test:run`；定向 page-context-inputs 55 项、use-notifications-desktop 7 项、spark-component 40 文件 534 项、跨层 55＋7 项、`pnpm run verify` 通过。已推送 `origin/main`、`gitlab/1031`、`github/master`。第 1 批后扫描：页面与包内默认桌面通知、同窗口跳转、新标签打开、全屏、剪贴板、文件下载已收进标准组件；剩余是缺权限载荷正式含义、双企业绑定、弹窗/嵌入本人入口、正式发布版本、导入批次键、流程触发实例键、报表正式出件、文件引用解除等外部合同项。
 
 2026-12-26 公共包连续落地（已提交 `948002b01`）。标准组件包登记 `r-fullscreen`。默认 `$page.toggleFullscreen` 走 `DisplayFullscreen`；宿主覆盖优先，失败上抛。应用壳全屏动作改走页面服务。本轮按持续研发指令不跑会 `listen` 的全量 `test:run`；定向 page-context-inputs 51 项、application-switch 27 项、spark-component 40 文件 530 项、跨层 51＋27 项、`pnpm run verify` 通过。已推送 `origin/main`、`gitlab/1031`、`github/master`。第 2 批后扫描：页面与包内默认同窗口跳转、新标签打开、全屏、剪贴板、文件下载已收进标准组件；剩余是缺权限载荷正式含义、双企业绑定、弹窗/嵌入本人入口、正式发布版本、导入批次键、流程触发实例键、报表正式出件、文件引用解除等外部合同项。
 

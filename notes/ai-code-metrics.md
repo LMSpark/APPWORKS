@@ -12755,7 +12755,7 @@
 
 - 中等复杂度。按 P05 标准组件包包装默认 Notification API，页面服务默认路径改调标准组件。人工改码 0 次。沿用上轮公共逻辑：交互实现只出现在标准组件唯一封装点，宿主覆盖优先，失败上抛。前台不弹、后台已授权才弹、同一 remoteId 用 tag 合并的现有合同保持。
 - 反例先失败：`r-desktop-notification` 未登记；默认授权/弹出未出现标准标记；通知组合式仍直调 `Notification`。改后定向 page-context-inputs 55 项、use-notifications-desktop 7 项通过；spark-component 40 文件 534 项通过。跨层 page-context-inputs 55/55、use-notifications-desktop 7/7。`pnpm run verify` 通过，含 verify:class-model。本轮按持续研发指令不跑会 `listen` 的 `pnpm run test:run` / `pnpm run test:all`，定向通过不记作全量通过。
-- 未写知识库。2027-01-25 回填 30 天存活，复查 `r-desktop-notification` 登记、宿主通知失败上抛、通知组合式走标准组件。未提交。其后公共包剩余缺口主要是缺权限载荷策略、实服回执和双企业生效绑定，需服务合同或授权后再开。
+- 未写知识库。2027-01-25 回填 30 天存活，复查 `r-desktop-notification` 登记、宿主通知失败上抛、通知组合式走标准组件。已提交 `c90f35a40`。其后公共包剩余缺口主要是缺权限载荷策略、实服回执和双企业生效绑定，需服务合同或授权后再开。
 
 ### 2026-12-26 公共包连续落地：标准全屏切换组件
 

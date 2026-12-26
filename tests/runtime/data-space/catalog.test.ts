@@ -2,10 +2,11 @@ import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest'
 import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {config,flushPromises,mount} from '@vue/test-utils'
+import {defineComponent,h} from 'vue'
 import {createMemoryHistory,createRouter} from 'vue-router'
 import ElementPlus, {ElSelect} from 'element-plus'
 import {DataSet,type DataView,type QueryParams,type DataViewFilterTree} from '@spark-appworks/spark-data'
-import {Spark,FieldText,FieldSelect,RendererButton,RendererTable,RendererFilter,RendererToolbar,RendererForm,RendererDialog} from '@spark-appworks/spark-component'
+import {Spark,FieldText,FieldSelect,RendererButton,RendererTable,RendererFilter,RendererToolbar,RendererForm,RendererDialog,PAGE_SERVICE,useSparkComponent,type PageServiceCapability} from '@spark-appworks/spark-component'
 import RendererFieldScope from '../../../packages/spark-component/src/components/containers/support/scope/RendererFieldScope.vue'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
@@ -20,7 +21,7 @@ vi.mock('@/platform-adapters/data-space/design',()=>({openLowcodeDataSpaceDesign
 vi.mock('@spark-appworks/spark-app',async importOriginal=>({...await importOriginal<Record<string,unknown>>(),useSystemPageDirtySource:()=>undefined}))
 import {LowcodeDataSpaceCatalog} from '@/platform-adapters/data-space/catalog'
 import CatalogPage from '@/views/features/data-platform/data-set-management/ui/data-set-list-page.vue'
-import {withTestPageService} from '../../support/helpers/page-service-host'
+import {createTestPageService,withTestPageService} from '../../support/helpers/page-service-host'
 const disposals:Array<()=>void>=[],originalStubs=config.global.stubs
 const models={Base_DataSet:['rowid','Name','Type','description','sysid','createuser','createtime'],
   Base_DataModel:['rowid','dataSetId'],
@@ -609,6 +610,29 @@ describe('catalog page entry',()=>{
     const {wrapper}=await page();await wrapper.get('tbody tr').trigger('click');await flushPromises()
     await button(wrapper,'复制API').trigger('click');await flushPromises()
     expect(writeText).toHaveBeenCalledWith('formal API information');expect(session.dispose).toHaveBeenCalledOnce();expect(document.body.textContent).toContain('API信息已复制到剪贴板')
+  })
+  it('copies API information through host copyText instead of navigator.clipboard',async()=>{
+    const writeText=vi.fn(async()=>{})
+    const copyText=vi.fn(async(_text:string)=>{})
+    vi.stubGlobal('navigator',{...navigator,clipboard:{writeText}})
+    const session={loadMetadataViews:vi.fn(),readApiInfo:vi.fn(async()=>'formal API information'),dispose:vi.fn()};openDesign.mockResolvedValue(session)
+    const router=createRouter({history:createMemoryHistory(),routes:[{path,component:CatalogPage,meta:{blueprintScenarioId:'SCENE'}}]})
+    await router.push(`${path}?scenarioId=UNTRUSTED&__sparkNavigationId=node`)
+    const registry=Spark.createRegistry()
+    for(const [type,component] of [['r-text',FieldText],['r-select',FieldSelect],['r-button',RendererButton],['r-filter',RendererFilter],['r-toolbar',RendererToolbar]] as const)registry.register({type,component})
+    registry.register({type:'r-field-scope',component:RendererFieldScope})
+    const Host=defineComponent({setup(){
+      const pageService:PageServiceCapability={...createTestPageService(router),copyText}
+      useSparkComponent({type:'catalog-copy-host'}).sparkProvide(PAGE_SERVICE,pageService)
+      return()=>h(CatalogPage)
+    }})
+    const wrapper=mount(Host,{attachTo:document.body,global:{plugins:[router,ElementPlus,Spark.createPlugin({registry})]}})
+    disposals.push(()=>wrapper.unmount());await flushPromises()
+    await wrapper.get('tbody tr').trigger('click');await flushPromises()
+    await button(wrapper,'复制API').trigger('click');await flushPromises()
+    expect(copyText).toHaveBeenCalledWith('formal API information')
+    expect(writeText).not.toHaveBeenCalled()
+    expect(document.body.textContent).toContain('API信息已复制到剪贴板')
   })
   it('opens the original catalog row in a standard bound edit form and cancels without saving',async()=>{
     writable()

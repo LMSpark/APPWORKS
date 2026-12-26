@@ -366,10 +366,11 @@ import {useDataSetDesignSelection} from './use-data-set-design-selection'
 import {useDataSetDesignState} from './use-data-set-design-state'
 
 type RGraphProps = SparkComponent.RGraphProps
-const {PAGE_RUNTIME, DisplayAlert, DisplayText, FieldJson, RendererForm, RendererButton, RendererTree, RendererGraph, RendererSection, RendererTabs, RendererTabPane, RendererDialog, RendererDetail, useSparkComponent} = SparkComponent
+const {PAGE_RUNTIME, DisplayAlert, DisplayText, FieldJson, RendererForm, RendererButton, RendererTree, RendererGraph, RendererSection, RendererTabs, RendererTabPane, RendererDialog, RendererDetail, useSparkComponent, consumeRequiredPageService} = SparkComponent
 /** 唯一被设计空间 ID 由宿主（数据空间目录对话框）传入；页面不读路由参数，也不接受第二个空间身份。 */
 const props = defineProps<{targetId: string}>()
-const {sparkProvide, sparkRemove} = useSparkComponent({type: 'data-space-design'})
+const {sparkProvide, sparkRemove, sparkConsume} = useSparkComponent({type: 'data-space-design'})
+const pageService = consumeRequiredPageService(sparkConsume, 'data-space-design')
 const runtimeSession = new NativePageRuntimeSession({
   // 导航 DataView 接管完成后再提供；释放时由会话撤销。
   provide: () => undefined,
@@ -436,7 +437,7 @@ const {
   sourceFieldId, dataFieldId, fieldModelId, fieldEditorId, viewContext, modelViewKey, sourceLabelParts, activeModelSection, modelToolbar, removalModelId, beginModelRemoval, beginFieldRemoval, endFieldRemoval, endModelRemoval, selectView, selectRelation, selectCascade, detail, workspaceBusy
 } = workspace
 const graphCluster = useDataSetDesignGraph({state, hierarchy, pending, layout, selection, fileModel, parameters,
-  editors: {graph, fileViewEditor, modelRemovalEditor, relationEditor}, load})
+  editors: {graph, fileViewEditor, modelRemovalEditor, relationEditor}, load, copyText: text => pageService.copyText(text)})
 const {
   graphBinding, graphToolbar, graphCurrent, graphConnectKeys, connectGraph, selectGraph, selectEdgeModel, openPendingEdge
 } = graphCluster

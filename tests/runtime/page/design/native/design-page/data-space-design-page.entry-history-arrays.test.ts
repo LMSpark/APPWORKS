@@ -1,11 +1,18 @@
 import type { DataViewKey } from '@spark-appworks/spark-data'
 import {resolve} from 'node:path'
 import {describe, expect, it, vi} from 'vitest'
-import {DOMWrapper, flushPromises, type VueWrapper} from '@vue/test-utils'
-import {ElInputNumber, ElTable, ElTableColumn} from 'element-plus'
+import {DOMWrapper, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
+import {defineComponent, h} from 'vue'
+import {createMemoryHistory, createRouter} from 'vue-router'
+import ElementPlus from 'element-plus'
+import {ElButton, ElInputNumber, ElTable, ElTableColumn} from 'element-plus'
 import {installDesignPageHooks, SourceTable, fixture, sourceButton, parameterInput, page, select, openModelFieldsTab, writes, dragLayout, chooseBound, writeBound, fieldContractDom, openViewProperties} from './data-space-design-page.fixtures'
 import {openLowcodeDataSpaceDesignSession} from '@/platform-adapters/data-space/design'
-import {FieldJson, FieldValueFunction, FieldCheckbox, FieldText, FieldTextarea, RendererButton, RendererForm, RendererTable, RendererTabs, RendererDialog} from '@spark-appworks/spark-component'
+import {FieldJson, FieldValueFunction, FieldCheckbox, FieldText, FieldTextarea, RendererButton, RendererForm, RendererTable, RendererTabs, RendererDialog, PAGE_SERVICE, Spark, useSparkComponent, type PageServiceCapability} from '@spark-appworks/spark-component'
+import {createTestPageService} from '../../../../../support/helpers/page-service-host'
+import {getVuePageEntry} from '@/registries/vue-page-registry'
+import {createDynamicRouter} from '../../../../../../packages/spark-app/src/router/dynamic'
+import {designPageHost} from '../data-space-page.fixture'
 import {DataSet, DataView, RequestState, resolveDataViewKey} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import DataSpaceViewEditor from '@/views/features/data-platform/data-set-management/design/views/DataSpaceViewEditor.vue'
@@ -822,6 +829,38 @@ describe('native data-space design entry', () => {
     expect(f.fileWrites).toHaveLength(0)
     expect(f.requests.every(request => !request.url?.includes('BatchTableOperate'))).toBe(true)
     expect(instance.isDirty).toBe(false)
+  })
+
+  it('copies API information through host copyText instead of navigator.clipboard', async () => {
+    fixture()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    const copyText = vi.fn(async (_text: string) => {})
+    vi.stubGlobal('navigator', {clipboard: {writeText}})
+    const path = '/features/data-platform/data-set-management/design/ui/data-set-design-page'
+    const entry = getVuePageEntry(path)
+    expect(entry).toBeDefined()
+    const component = (await entry!.load()).default
+    const router = createRouter({history: createMemoryHistory(), routes: []})
+    const Host = defineComponent({setup() {
+      const pageService: PageServiceCapability = {...createTestPageService(router), copyText}
+      useSparkComponent({type: 'design-copy-host'}).sparkProvide(PAGE_SERVICE, pageService)
+      return () => h(component, {targetId: 'A'})
+    }})
+    const dynamic = createDynamicRouter({router, pageComponent: Host, componentMap: {[path]: Host},
+      loadNavigation: async () => ({id: 'root', title: 'Root', childPlacement: 'header',
+        items: [{id: 'design', title: '数据空间设计', path, itemKind: 'system-page'}]})})
+    await dynamic.registerRoutes()
+    await router.push(`${path}?scenarioId=A`)
+    const instance = dynamic.getSystemPageInstance(router.currentRoute.value)!
+    const wrapper = mount(instance.view, {attachTo: document.body, global: {plugins: [router, ElementPlus, Spark.createPlugin()],
+      stubs: {SparkComponentRenderer: false, 'spark-component-renderer': false, JsonTreeEditor: true, SparkJsonEditor: true, 'el-button': ElButton,
+        'el-table': SourceTable, 'el-table-column': ElTableColumn}}})
+    await flushPromises()
+    await wrapper.get('[data-action="copy-api"]').trigger('click'); await flushPromises()
+    expect(copyText).toHaveBeenCalledTimes(1)
+    expect(writeText).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('API 信息已复制')
+    wrapper.unmount()
   })
 
   it('restores reference computed creation: confirm stages, multiple additions stay editable, top save submits one batch', async () => {

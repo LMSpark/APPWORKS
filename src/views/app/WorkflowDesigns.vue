@@ -772,7 +772,7 @@ async function copyJson(): Promise<void> {
   const current = owner.value
   if (!current) return
   try {
-    await navigator.clipboard.writeText(await current.readDocument(workflowId.value, 'design.json'))
+    await pageService.copyText(await current.readDocument(workflowId.value, 'design.json'))
     pageService.showMessage('已保存的 design.json 已复制', 'success')
   } catch (error) {pageService.showMessage(`复制失败: ${message(error)}`, 'error')}
 }

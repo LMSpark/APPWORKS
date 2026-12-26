@@ -12751,6 +12751,12 @@
 - 收回 `data-view.ts` 文件大小基线；剩余公共键收成 `DataViewKey`。导航、`disabledWhenRow`、工具栏按钮和动作能力解析只认显式当前行。行内按钮仍用本次触发行。补同页双实例重载反例。复跑取消与退出用例。首轮全量 6 项因行内 host-command 丢失触发行失败，修正后定向通过。第二轮全量 1 项查询预览超时，原文件 29 项通过。定版根测试 `--maxWorkers=3` 953 文件 20,930 项通过。spark-data 1,980 项、spark-component 423 项、spark-project-model 452 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
 - 未写知识库。2027-01-22 回填 30 天存活，复查裸键编译失败、自动当前行零跳转、工具栏删除禁用、双实例重载隔离及已发事项不被退出撤销。
 
+### 2026-12-26 公共包连续落地：原生页接通剪贴板服务
+
+- 中等复杂度。上轮已把默认 `copyText` 收进 `DisplayClipboard`。本轮把仍直调 `navigator.clipboard` 的工作流设计、数据空间列表和数据空间设计改走 `pageService.copyText`。人工改码 0 次。沿用公共逻辑：宿主覆盖优先，失败上抛。
+- 反例先失败：三处复制在宿主提供 `copyText` 时仍写浏览器剪贴板。改后定向 workflow-designs 57 项、catalog 77 项、设计页 history-arrays 48 项通过；native 设计页 59 文件中 58 文件 1909 项先通过，参数输入夹具补 `PAGE_SERVICE` 后 5 项通过。跨层 page-context-inputs 35/35、catalog 77/77。`pnpm run verify` 通过。本轮按持续研发指令不跑会 `listen` 的 `pnpm run test:run` / `pnpm run test:all`，定向通过不记作全量通过。
+- 未写知识库。2027-01-25 回填 30 天存活，复查三处原生页复制走页面服务、宿主覆盖不写浏览器剪贴板。未提交。其后公共包剩余缺口主要是缺权限载荷策略、实服回执和双企业生效绑定，需服务合同或授权后再开。
+
 ### 2026-12-26 公共包连续落地：标准剪贴板组件
 
 - 中等复杂度。按 P05 标准组件包包装默认剪贴板写入，页面服务默认路径改调标准组件。人工改码 0 次。沿用上轮公共逻辑：交互实现只出现在标准组件唯一封装点，宿主覆盖优先，失败上抛。

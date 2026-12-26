@@ -29,9 +29,6 @@ export type DataSetDesignGraphEditors = Readonly<{
   relationEditor: Readonly<{value: Readonly<{remove: () => Promise<void>}> | undefined}>
 }>
 
-/** 读取浏览器剪贴板；非安全上下文可能缺失，声明为可选以保留运行时判断。 */
-function readClipboard(): Clipboard | undefined {return navigator.clipboard}
-
 /** 读取全局 crypto；缺失时返回 undefined，由调用处给出明确失败。 */
 function readCrypto(): Crypto | undefined {return globalThis.crypto}
 
@@ -58,6 +55,8 @@ export type DataSetDesignGraphOptions = Readonly<{
   editors: DataSetDesignGraphEditors
   /** 页面重新打开动作（工具栏“重新打开”）。 */
   load: () => Promise<void>
+  /** 把 API 信息写入当前页面服务的剪贴板。 */
+  copyText: (text: string) => Promise<void>
 }>
 
 /** 创建画布簇。 */
@@ -76,7 +75,7 @@ export function useDataSetDesignGraph(options: DataSetDesignGraphOptions) {
   const {fileBindingKey} = options.fileModel
   const {parameterViewKey} = options.parameters
   const {graph, fileViewEditor, modelRemovalEditor, relationEditor} = options.editors
-  const {load} = options
+  const {load, copyText} = options
   // await 之后重新读取详情窗口状态，不沿用 await 之前的收窄结果。
   const detailVisible = (): boolean => detailOpen.value
   async function copyApi(): Promise<void> {
@@ -87,9 +86,7 @@ export function useDataSetDesignGraph(options: DataSetDesignGraphOptions) {
       const content = await current.readApiInfo()
       if (!isActive() || current !== session.value || targetId.value !== current.targetId) return
       if (current.viewState?.dirty) throw new Error('配置已变化，请重新读取 API 信息')
-      const clipboard = readClipboard()
-      if (!clipboard?.writeText) throw new Error('当前环境不支持剪贴板写入')
-      await clipboard.writeText(content)
+      await copyText(content)
       if (isActive() && current === session.value) apiMessage.value = 'API 信息已复制（空间、模型、正式主键及命名视图）'
     } catch (cause) {if (isActive() && current === session.value) error.value = readError(cause)}
     finally {if (isActive() && current === session.value) busy.value = false}

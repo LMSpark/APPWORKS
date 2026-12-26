@@ -13,6 +13,7 @@ import DataSpaceDesignPage from '@/views/features/data-platform/data-set-managem
 import * as lowcodeDataSpaceDesign from '@/platform-adapters/data-space/design'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
 import {dataSpacePageFixture} from './data-space-page.fixture'
+import {withTestPageService} from '../../../../support/helpers/page-service-host'
 
 vi.mock('@/platform-adapters/data-space/runtime', () => ({
   loadLowcodeRuntimeScenario: vi.fn(),
@@ -205,7 +206,7 @@ it('keeps the selected named view identity through a late field-directory respon
   const mountPage = async () => {
     const route = {path: '/data-space-design', fullPath: '/data-space-design', query: {}, hash: '', params: {}, meta: {}, matched: []} as unknown as RouteLocationNormalizedLoaded
     const instance = new SystemPageIdentityPool().get(route, {scope: 'public', path: '/data-space-design', nodeId: 'a8-data-space-design',
-      title: '数据空间设计', pageId: '/data-space-design', explicitQuery: {}, component: DataSpaceDesignPage})
+      title: '数据空间设计', pageId: '/data-space-design', explicitQuery: {}, component: withTestPageService(DataSpaceDesignPage)})
     const wrapper = mount(instance.view, {props: {targetId}, global: {plugins: [ElementPlus, Spark.createPlugin()], stubs: {
       SparkComponentRenderer: false, 'spark-component-renderer': false, 'el-button': ElButton,
       'el-table': ElTable, 'el-table-column': ElTableColumn,

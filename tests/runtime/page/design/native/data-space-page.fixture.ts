@@ -13,6 +13,7 @@ import metadataConfig from '../../../../../config/pages/data-platform/data-space
 import {createFileResourceAdapterExecutor, type DataView, type DataViewFilterTree, type FileResourceSnapshot, type FileResourceTarget} from '@spark-appworks/spark-data'
 import {defineComponent, h, type Component} from 'vue'
 import {useRoute} from 'vue-router'
+import {withTestPageService} from '../../../../support/helpers/page-service-host'
 
 export function createTestProjectToolFileExecutor(files:Map<string,string>,saves:string[],hooks:Readonly<{
   beforeRead?:(key:string)=>void;beforeWrite?:(key:string)=>void;afterWrite?:(key:string)=>void
@@ -38,10 +39,10 @@ export function createTestProjectToolFileExecutor(files:Map<string,string>,saves
 
 /** 测试宿主：把路由 scenarioId 作为唯一 targetId 传入设计页（生产由数据空间目录对话框传入）。 */
 export function designPageHost(page: Component): Component {
-  return defineComponent({name: 'DesignPageTestHost', setup() {
+  return withTestPageService(defineComponent({name: 'DesignPageTestHost', setup() {
     const route = useRoute()
     return () => {const id = route.query['scenarioId']; return h(page, {targetId: typeof id === 'string' ? id : ''})}
-  }})
+  }}))
 }
 
 type FormalModel = Awaited<ReturnType<DataSpaceDesignApi['readModel']>>

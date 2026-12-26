@@ -205,8 +205,7 @@ async function copyApi(): Promise<void> {
   await act(async catalog => {
     const content = await catalog.readApiInfo()
     if (owner.value !== catalog) return
-    if (!navigator.clipboard?.writeText) throw new Error('当前环境不支持剪贴板写入')
-    await navigator.clipboard.writeText(content)
+    await pageService.copyText(content)
   }, 'API信息已复制到剪贴板')
 }
 async function queryBindings(): Promise<void> {

@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   leave: (): boolean | Promise<boolean> => true,
   message: {success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn()},
   messageBox: {confirm: vi.fn(async () => 'confirm'), prompt: vi.fn()},
+  copyText: vi.fn(async (_text: string) => {}),
 }))
 
 vi.mock('element-plus', async importOriginal => ({
@@ -94,6 +95,8 @@ beforeEach(() => {
   mocks.files.set('definition.json', JSON.stringify({kind: 'old'}))
   vi.stubGlobal('ResizeObserver', class {observe() {} unobserve() {} disconnect() {}})
   Object.values(mocks.message).forEach(fn => fn.mockClear())
+  mocks.copyText.mockReset()
+  mocks.copyText.mockResolvedValue(undefined)
 })
 afterEach(() => {
   mounted.splice(0).forEach(wrapper => wrapper.unmount())
@@ -108,7 +111,7 @@ async function mountPage() {
   const original = config.global.stubs; config.global.stubs = stubs
   restore.push(() => {config.global.stubs = original})
   const pageService: PageServiceCapability = {
-    copyText: async () => {},
+    copyText: (text: string) => mocks.copyText(text),
     showMessage: (message, type = 'info') => { mocks.message[type](message) },
     showConfirm: async () => mocks.messageBox.confirm().then(() => true, () => false),
     showPrompt: async () => {
@@ -188,6 +191,20 @@ function mockKnowledgeQuery() {
 }
 
 describe('WorkflowDesigns on design projection DataViews', () => {
+  it('copies saved design JSON through host copyText instead of navigator.clipboard', async () => {
+    const writeText = vi.fn(async (_text: string) => {})
+    vi.stubGlobal('navigator', {clipboard: {writeText}})
+    const wrapper = await mountPage()
+    wrapper.findComponent(RendererTable).props('onRowClick')?.({workflowId: 'alpha'}, undefined, undefined, {cancel: false})
+    await flushPromises()
+    await button(wrapper, '复制已保存 JSON').trigger('click')
+    await flushPromises()
+    expect(mocks.copyText).toHaveBeenCalledTimes(1)
+    expect(String(mocks.copyText.mock.calls[0]![0])).toContain('"id": "alpha"')
+    expect(writeText).not.toHaveBeenCalled()
+    expect(mocks.message.success).toHaveBeenCalledWith('已保存的 design.json 已复制')
+  })
+
   it('ClassModel 工作线程加载失败后可重新读取，原设计保持干净', async () => {
     const {query, terminate, workers} = mockKnowledgeQuery()
     query.mockImplementationOnce(() => new Promise(() => undefined)).mockResolvedValueOnce({models: [{kind: 'RecoveredCatalog'}]})

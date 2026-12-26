@@ -13,6 +13,7 @@ const pageService: PageServiceCapability = {
   openUrl: async () => {},
   assignUrl: async () => {},
   replaceUrl: async () => {},
+  toggleFullscreen: async () => {},
   uploadFiles: async () => { throw new Error('settings fixture must not upload') }, showLoading: () => {}, navigate: () => {},
 }
 

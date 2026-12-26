@@ -68,6 +68,7 @@ async function open(startupNotice?: string) {
     openUrl: async () => {},
     assignUrl: async () => {},
     replaceUrl: async () => {},
+    toggleFullscreen: async () => {},
     uploadFiles: async () => { throw new Error('login fixture must not upload') },
     showLoading: () => {},
     navigate: () => {},

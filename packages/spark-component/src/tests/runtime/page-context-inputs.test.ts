@@ -791,6 +791,66 @@ it('fails explicitly when default same-window location is invalid or unsupported
   }
 })
 
+it('registers the standard fullscreen component for page and Vue consumers', () => {
+  registerAllRenderers()
+  expect(Spark.getRegistry().get('r-fullscreen')?.component).toBeTruthy()
+})
+
+it('toggles default fullscreen through the standard fullscreen component', async () => {
+  const requestFullscreen = vi.fn(async () => {})
+  const exitFullscreen = vi.fn(async () => {})
+  Object.defineProperty(document.documentElement, 'requestFullscreen', {configurable: true, value: requestFullscreen})
+  Object.defineProperty(document, 'exitFullscreen', {configurable: true, value: exitFullscreen})
+  Object.defineProperty(document, 'fullscreenElement', {configurable: true, value: null})
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}))
+  try {
+    await service.toggleFullscreen()
+    expect(document.querySelector('.r-fullscreen')).not.toBeNull()
+    expect(requestFullscreen).toHaveBeenCalledOnce()
+    Object.defineProperty(document, 'fullscreenElement', {configurable: true, value: document.documentElement})
+    await service.toggleFullscreen()
+    expect(exitFullscreen).toHaveBeenCalledOnce()
+    const runtime = new PageRuntime({pageId: 'orders', scenarioIds: [], loadScenario: vi.fn()})
+    const context = buildPageContext({pageRuntime: runtime, signal: new AbortController().signal, pageContainer: ref(null),
+      pageRoute: {path: '/', fullPath: '/', name: null, params: {}, query: {}, hash: ''}, pageService: service})
+    try {
+      Object.defineProperty(document, 'fullscreenElement', {configurable: true, value: null})
+      await context.$page.toggleFullscreen()
+      expect(requestFullscreen).toHaveBeenCalledTimes(2)
+    } finally {runtime.dispose()}
+  } finally {
+    document.querySelectorAll('.r-fullscreen').forEach(node => node.remove())
+  }
+})
+
+it('fails explicitly when default fullscreen is unsupported', async () => {
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}))
+  const originalRequest = document.documentElement.requestFullscreen
+  try {
+    Object.defineProperty(document.documentElement, 'requestFullscreen', {configurable: true, value: undefined})
+    Object.defineProperty(document, 'fullscreenElement', {configurable: true, value: null})
+    await expect(service.toggleFullscreen()).rejects.toThrow('当前环境不支持全屏切换')
+  } finally {
+    Object.defineProperty(document.documentElement, 'requestFullscreen', {configurable: true, value: originalRequest})
+    document.querySelectorAll('.r-fullscreen').forEach(node => node.remove())
+  }
+})
+
+it('rethrows injected toggleFullscreen failures instead of falling back to requestFullscreen', async () => {
+  const failure = new Error('HOST_FULLSCREEN_FAILED')
+  const requestFullscreen = vi.fn(async () => {})
+  Object.defineProperty(document.documentElement, 'requestFullscreen', {configurable: true, value: requestFullscreen})
+  Object.defineProperty(document, 'fullscreenElement', {configurable: true, value: null})
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}), {
+    pageService: {
+      toggleFullscreen: async () => { throw failure },
+    },
+  })
+  await expect(service.toggleFullscreen()).rejects.toBe(failure)
+  expect(requestFullscreen).not.toHaveBeenCalled()
+  expect(document.querySelector('.r-fullscreen')).toBeNull()
+})
+
 it('rethrows injected assignUrl failures instead of falling back to location.assign', async () => {
   const failure = new Error('HOST_ASSIGN_FAILED')
   const location = stubLocationNavigation()

@@ -260,6 +260,7 @@ export {
   DisplayFileDownload,
   DisplayLinkOpener,
   DisplayLocation,
+  DisplayFullscreen,
   DisplayClipboard,
   DisplayBreadcrumb,
   DisplayBreadcrumbItem,

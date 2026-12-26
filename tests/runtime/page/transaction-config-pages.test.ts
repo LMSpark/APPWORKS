@@ -276,6 +276,7 @@ describe('transaction validation page configs', () => {
         openUrl: vi.fn(async () => {}),
         assignUrl: vi.fn(async () => {}),
         replaceUrl: vi.fn(async () => {}),
+        toggleFullscreen: vi.fn(async () => {}),
         uploadFiles: vi.fn(async () => []),
         showLoading: vi.fn(),
         navigate: vi.fn(),

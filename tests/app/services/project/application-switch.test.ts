@@ -155,6 +155,7 @@ function mountWithPageService(component: Component, options: PageServiceHostMoun
     openUrl: async () => {},
     assignUrl: async () => {},
     replaceUrl: async () => {},
+    toggleFullscreen: async () => {},
     uploadFiles: async () => { throw new Error('application switch fixture must not upload') },
     showLoading: () => {},
     navigate: () => {},
@@ -545,6 +546,21 @@ it.each(['catalog','signed-out'])('rechecks the workspace on recovery after chan
   await action.trigger('click')
   await flushPromises()
   expect(replace).toHaveBeenCalledExactlyOnceWith(mode==='catalog'?'/apps/homepage/app-list':'/login')
+})
+
+it('toggles fullscreen through the standard fullscreen component', async () => {
+  const {wrapper} = await mountRealApp()
+  if (!wrapper) throw Error('missing shell')
+  const actions = mountedNavigationActions
+  if (!actions) throw new Error('navigation action registry was not provided')
+  const requestFullscreen = vi.fn(async () => {})
+  Object.defineProperty(document.documentElement, 'requestFullscreen', {configurable: true, value: requestFullscreen})
+  Object.defineProperty(document, 'fullscreenElement', {configurable: true, value: null})
+  await actions.execute('fullscreen')
+  await flushPromises()
+  expect(document.querySelector('.r-fullscreen')).not.toBeNull()
+  expect(requestFullscreen).toHaveBeenCalledOnce()
+  document.querySelectorAll('.r-fullscreen').forEach(node => node.remove())
 })
 
 it('returns home through the standard location component after logout clears the session', async () => {

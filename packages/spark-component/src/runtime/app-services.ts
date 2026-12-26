@@ -260,6 +260,8 @@ export type PageServiceCapability = {
   assignUrl(url: string): Promise<void>
   /** 在当前窗口替换为已核对的 http/https 地址；宿主或默认标准同窗口跳转组件失败时向调用方抛出。 */
   replaceUrl(url: string): Promise<void>
+  /** 切换文档全屏；宿主或默认标准全屏组件失败时向调用方抛出。 */
+  toggleFullscreen(): Promise<void>
 }
 
 /** 路由服务：query 与页面服务一致，保留标量数组；复杂对象须先显式序列化。 */

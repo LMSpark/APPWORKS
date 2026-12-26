@@ -347,12 +347,7 @@ function emitNavigationAction(command: string): void {
 }
 
 async function toggleFullscreen(): Promise<void> {
-  if (typeof document === 'undefined') return
-  if (document.fullscreenElement) {
-    await document.exitFullscreen()
-    return
-  }
-  await document.documentElement.requestFullscreen()
+  await pageService.toggleFullscreen()
 }
 
 navigationActionRegistry.register('profile', () => {

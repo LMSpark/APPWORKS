@@ -150,6 +150,7 @@ function actionContext(view: DataView) {
     openUrl: async () => {},
     assignUrl: async () => {},
     replaceUrl: async () => {},
+    toggleFullscreen: async () => {},
     uploadFiles: async () => [],
   }
   return {

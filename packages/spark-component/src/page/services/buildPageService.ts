@@ -30,6 +30,7 @@ import { copyDisplayClipboard } from '../../components/display/non-data-componen
 import { downloadDisplayFile } from '../../components/display/non-data-components/feedback/DisplayFileDownload/show-display-file-download'
 import { openDisplayLink } from '../../components/display/non-data-components/feedback/DisplayLinkOpener/show-display-link-opener'
 import { assignDisplayLocation, replaceDisplayLocation } from '../../components/display/non-data-components/feedback/DisplayLocation/show-display-location'
+import { toggleDisplayFullscreen } from '../../components/display/non-data-components/feedback/DisplayFullscreen/show-display-fullscreen'
 import type {
   PageServiceCapability,
   PageSelectedFile,
@@ -329,6 +330,14 @@ export function buildPageService(
         return
       }
       await replaceDisplayLocation(url)
+    },
+
+    toggleFullscreen: async () => {
+      if (typeof extension?.toggleFullscreen === 'function') {
+        await extension.toggleFullscreen()
+        return
+      }
+      await toggleDisplayFullscreen()
     },
   }
 }

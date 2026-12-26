@@ -165,6 +165,7 @@ export {
   DisplayFileDownload,
   DisplayLinkOpener,
   DisplayLocation,
+  DisplayFullscreen,
   DisplayClipboard,
   DisplayAvatar,
   DisplayBadge,

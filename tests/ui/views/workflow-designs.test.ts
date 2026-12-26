@@ -127,6 +127,7 @@ async function mountPage() {
     openUrl: async () => {},
     assignUrl: async () => {},
     replaceUrl: async () => {},
+    toggleFullscreen: async () => {},
     uploadFiles: async () => { throw new Error('workflow-designs fixture must not upload') },
     showLoading: () => {},
     navigate: () => {},

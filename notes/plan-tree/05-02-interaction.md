@@ -45,6 +45,8 @@
 
 ## 验收标准
 
+2026-12-26 公共包连续落地（05-02-04，本地验证）。[默认全屏切换](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L799)经标准全屏组件办理；[宿主全屏失败](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L839)上抛。[应用壳全屏](../../tests/app/services/project/application-switch.test.ts#L551)走标准组件。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未验实服。
+
 2026-12-26 公共包连续落地（05-02-04，本地验证）。[默认同窗口跳转](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L756)经标准跳转组件办理；[宿主跳转失败](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L794)上抛。[导航跨域自开](../../packages/spark-app/src/tests/use-navigation-actions.test.ts#L209)、[退出回首页](../../tests/app/services/project/application-switch.test.ts#L550)和 [401 回首页](../../tests/runtime/auth-nav/navigation/auth-state-guard.test.ts#L471)走标准组件。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未验实服。
 
 2026-12-26 公共包连续落地（05-02-04，本地验证）。[导航新标签打开](../../packages/spark-app/src/tests/use-navigation-actions.test.ts#L200)经标准链接打开组件办理。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未验实服。

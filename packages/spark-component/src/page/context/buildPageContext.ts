@@ -212,6 +212,7 @@ export function buildPageContext(deps: PageContextDeps): PageContext {
       openUrl(...args) { return interact(() => pageService.openUrl(...args)) },
       assignUrl(...args) { return interact(() => pageService.assignUrl(...args)) },
       replaceUrl(...args) { return interact(() => pageService.replaceUrl(...args)) },
+      toggleFullscreen() { return interact(() => pageService.toggleFullscreen()) },
       getDataSet(scenarioId: string) { assertCurrent(); return pageRuntime.getDataSet(scenarioId) },
       resolveView(binding: DataViewKey) { assertCurrent(); return pageRuntime.resolveView(binding) },
       async invokeHostCommand(name, input) {

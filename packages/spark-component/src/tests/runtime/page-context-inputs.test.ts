@@ -498,3 +498,79 @@ it('rethrows injected selectEntities failures instead of falling back to another
     prompt.mockRestore()
   }
 })
+
+it('registers the standard file picker component for page and Vue consumers', () => {
+  registerAllRenderers()
+  expect(Spark.getRegistry().get('r-file-picker')?.component).toBeTruthy()
+})
+
+it('opens default file browsing through the standard file picker', async () => {
+  const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {})
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}))
+  let input: HTMLInputElement | null = null
+  try {
+    const pending = service.browseFiles({accept: '.json', multiple: true})
+    input = document.querySelector<HTMLInputElement>('input[type="file"].r-file-picker')
+    expect(input).not.toBeNull()
+    expect(input?.accept).toBe('.json')
+    expect(input?.multiple).toBe(true)
+    const selected = new File(['{}'], 'document.json', {type: 'application/json', lastModified: 123})
+    Object.defineProperty(input, 'files', {value: [selected], configurable: true})
+    input?.dispatchEvent(new Event('change'))
+    await expect(pending).resolves.toEqual([{
+      name: selected.name, size: selected.size, type: selected.type, lastModified: selected.lastModified, file: selected,
+    }])
+  } finally {
+    input?.remove()
+    click.mockRestore()
+  }
+})
+
+it('returns an empty file selection when default browsing is cancelled', async () => {
+  const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {})
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}))
+  let input: HTMLInputElement | null = null
+  try {
+    const pending = service.browseFiles()
+    input = document.querySelector<HTMLInputElement>('input[type="file"]')
+    if (!input) throw new Error('file picker input missing')
+    input.dispatchEvent(new Event('cancel'))
+    await expect(pending).resolves.toEqual([])
+  } finally {
+    input?.remove()
+    click.mockRestore()
+  }
+})
+
+it('rethrows injected browseFiles failures instead of falling back to another picker', async () => {
+  const failure = new Error('HOST_BROWSE_FAILED')
+  const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {})
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}), {
+    pageService: {
+      browseFiles: async () => { throw failure },
+    },
+  })
+  try {
+    await expect(service.browseFiles({accept: '.txt'})).rejects.toBe(failure)
+    expect(click).not.toHaveBeenCalled()
+    expect(document.querySelector('input[type="file"]')).toBeNull()
+  } finally {
+    click.mockRestore()
+  }
+})
+
+it('opens the standard file picker when default upload has no explicit files', async () => {
+  const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {})
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}))
+  let input: HTMLInputElement | null = null
+  try {
+    const pending = service.uploadFiles({action: '/upload'})
+    input = document.querySelector<HTMLInputElement>('input[type="file"].r-file-picker')
+    expect(input).not.toBeNull()
+    input?.dispatchEvent(new Event('cancel'))
+    await expect(pending).resolves.toEqual([])
+  } finally {
+    input?.remove()
+    click.mockRestore()
+  }
+})

@@ -45,6 +45,8 @@
 
 ## 验收标准
 
+2026-12-26 公共包连续落地（05-02-02，本地验证）。[默认文件浏览](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L507)经标准文件选择组件办理；[宿主浏览失败](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L545)上抛，不改走默认选择器。取消返回空数组，[未传入文件的默认上传](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L562)也走同一选择器。根测试首轮有超时未定版；独立复跑超时文件通过后，定版 `--maxWorkers=3` 954 文件 21,073 项通过。未验实服。
+
 2026-12-26 公共包连续落地（05-02-03，本地验证）。[默认实体选择](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L250)经标准选择组件办理；[宿主选择失败](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L485)上抛，不改走默认框。取消、关闭、中止返回 `null`，[确认空选择](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L464)返回空数组。根测试首轮因 worker 内存不足未定版；独立复跑失败文件通过后，定版 `--maxWorkers=3` 954 文件 21,068 项通过。未验实服。
 
 2026-12-25 公共包连续落地（05-02-04，本地验证）。[默认确认、提示、输入与对话框](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L366)经标准消息框组件办理；[宿主确认失败](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L335)上抛，不改走默认框。用户取消或关闭仍返回 `false` / `null` / `cancel` / `close`，[意外失败](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L400)继续上抛。根测试首轮因 worker 内存不足未定版；独立复跑超时文件通过后，定版 `--maxWorkers=3` 954 文件 21,063 项通过。未验实服。

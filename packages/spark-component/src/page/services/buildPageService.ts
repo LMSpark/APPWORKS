@@ -8,7 +8,7 @@
  * PAGE_SERVICE 能力构建工厂
  *
  * 构建 PageServiceCapability 实现，
- * 优先使用 props 注入的 UI 服务（测试或宿主覆盖），回退到标准消息、加载、消息框与选择组件。
+ * 优先使用 props 注入的 UI 服务（测试或宿主覆盖），回退到标准消息、加载、消息框、选择与文件选择组件。
  */
 
 import type { Router } from 'vue-router'
@@ -25,8 +25,8 @@ import {
   normalizePageSelectorKeys,
   openDisplaySelector,
 } from '../../components/display/non-data-components/feedback/DisplaySelector/show-display-selector'
+import { openDisplayFilePicker } from '../../components/display/non-data-components/feedback/DisplayFilePicker/show-display-file-picker'
 import type {
-  PageBrowseFilesOptions,
   PageServiceCapability,
   PageSelectedFile,
   PageUploadFilesOptions,
@@ -85,32 +85,11 @@ function extractUploadedUrl(response: unknown): string | undefined {
   return undefined
 }
 
-function createFilePicker(options?: PageBrowseFilesOptions): Promise<PageSelectedFile[]> {
-  return new Promise((resolve) => {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.style.display = 'none'
-    input.accept = options?.accept ?? ''
-    input.multiple = options?.multiple === true
-    input.onchange = () => {
-      const files = Array.from(input.files ?? []).map(mapFile)
-      input.remove()
-      resolve(files)
-    }
-    input.oncancel = () => {
-      input.remove()
-      resolve([])
-    }
-    document.body.appendChild(input)
-    input.click()
-  })
-}
-
 /** 按页面选项值合同统一整理初始键和提示框输入。 */
 export { normalizePageSelectorKeys }
 
 async function uploadSelectedFiles(options: PageUploadFilesOptions): Promise<PageUploadedFile[]> {
-  const selectedFiles = options.files ?? (await createFilePicker(options)).map(item => item.file)
+  const selectedFiles = options.files ?? (await openDisplayFilePicker(options)).map(item => item.file)
   if (selectedFiles.length === 0) return []
 
   const results: PageUploadedFile[] = []
@@ -290,7 +269,7 @@ export function buildPageService(
       if (typeof extension?.browseFiles === 'function') {
         return await extension.browseFiles(options)
       }
-      return await createFilePicker(options)
+      return await openDisplayFilePicker(options)
     },
 
     uploadFiles: async (options) => {

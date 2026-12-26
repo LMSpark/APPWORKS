@@ -1398,7 +1398,7 @@ describe('application manager restored with standard components and formal DataV
     const {wrapper, view} = await open()
     http.records['Base_AppSystemList']![0]!['WebUrl'] = value
     await view('Base_AppSystemList').refresh(); await settle()
-    const openWindow = vi.spyOn(window, 'open').mockReturnValue(null)
+    const openWindow = vi.spyOn(window, 'open').mockReturnValue(window)
     rowButtonFor(wrapper, 'needle description', '应用链接').click(); await settle()
     expect(openWindow).toHaveBeenCalledWith(expected, '_blank', 'noopener,noreferrer')
     expect(pageUi.showMessage).toHaveBeenCalledWith('已请求打开应用链接；浏览器打开状态无法确认。', 'info')

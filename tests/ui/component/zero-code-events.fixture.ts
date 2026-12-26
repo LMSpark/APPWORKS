@@ -17,6 +17,7 @@ export function createPageService(overrides: Partial<PageServiceCapability> = {}
     selectEntities: vi.fn(async () => []),
     browseFiles: vi.fn(async () => []),
     downloadFile: vi.fn(async () => {}),
+    openUrl: vi.fn(async () => {}),
     uploadFiles: vi.fn(async () => []),
     ...overrides,
   }

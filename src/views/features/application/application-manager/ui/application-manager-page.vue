@@ -409,7 +409,7 @@ watch(loading, active => {
   if (active) linkScopeIsCurrent = lowcodeApi.platform.captureAuthenticationScope()
 }, {immediate: true, flush: 'sync'})
 
-function openApplicationLink(row: DataRow): void {
+async function openApplicationLink(row: DataRow): Promise<void> {
   let url: string
   try {
     if (!linkScopeIsCurrent?.()) throw Error('原应用目录的登录范围已变化，请重新打开')
@@ -422,7 +422,7 @@ function openApplicationLink(row: DataRow): void {
     return
   }
   try {
-    window.open(url, '_blank', 'noopener,noreferrer')
+    await pageService.openUrl(url)
     pageService.showMessage('已请求打开应用链接；浏览器打开状态无法确认。', 'info')
   } catch (cause) {
     pageService.showMessage(`请求打开应用链接时浏览器报错：${failure(cause)}；打开状态无法确认。`, 'warning')

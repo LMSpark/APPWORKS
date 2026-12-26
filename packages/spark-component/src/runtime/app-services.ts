@@ -254,6 +254,8 @@ export type PageServiceCapability = {
   showLoading(show: boolean, text?: string): void
   /** 路由跳转；参数为标量或标量数组，复杂对象须先显式序列化。失败向调用方抛出。 */
   navigate(path: string, params?: Record<string, unknown>): void | Promise<unknown>
+  /** 打开已核对的 http/https 地址；宿主或默认标准链接打开组件失败时向调用方抛出。 */
+  openUrl(url: string): Promise<void>
 }
 
 /** 路由服务：query 与页面服务一致，保留标量数组；复杂对象须先显式序列化。 */

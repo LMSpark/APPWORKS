@@ -45,6 +45,8 @@
 
 ## 验收标准
 
+2026-12-26 公共包连续落地（05-02-04，本地验证）。[默认打开链接](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L687)经标准链接打开组件办理；[宿主打开失败](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L727)上抛，不改走 `window.open`。[应用管理页](../../tests/runtime/application/application-manager/application-address-settings.test.ts#L155)打开链接走标准组件。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未验实服。
+
 2026-12-26 公共包连续落地（05-02-04，本地验证）。[默认文件下载](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L634)经标准下载组件办理；[宿主下载失败](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L684)上抛，不改走默认下载。[文件管理页](../../tests/runtime/page/semi-structured/file-data-resource.test.ts#L209)在宿主提供 `downloadFile` 时不再创建浏览器锚点。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未验实服。
 
 2026-12-26 公共包连续落地（05-02-03／05-02-04，本地验证）。[应用壳页面服务](../../tests/runtime/page/runtime/system-page-identity-tabs.test.ts#L211)的对话框走标准消息框；[办理人选择](../../tests/runtime/page/structured-config/workflow/flow-run-page/query/candidates-picker.test.ts#L53)走标准选择框。取消、关闭、替换和无法核对的原值保持原合同。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未验实服。

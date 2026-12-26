@@ -28,6 +28,7 @@ import {
 import { openDisplayFilePicker } from '../../components/display/non-data-components/feedback/DisplayFilePicker/show-display-file-picker'
 import { copyDisplayClipboard } from '../../components/display/non-data-components/feedback/DisplayClipboard/show-display-clipboard'
 import { downloadDisplayFile } from '../../components/display/non-data-components/feedback/DisplayFileDownload/show-display-file-download'
+import { openDisplayLink } from '../../components/display/non-data-components/feedback/DisplayLinkOpener/show-display-link-opener'
 import type {
   PageServiceCapability,
   PageSelectedFile,
@@ -304,5 +305,13 @@ export function buildPageService(
     },
 
     navigate: (path, params) => router.push(params ? { path, query: stringifyPageRouteQuery(params) } : path),
+
+    openUrl: async (url) => {
+      if (typeof extension?.openUrl === 'function') {
+        await extension.openUrl(url)
+        return
+      }
+      await openDisplayLink(url)
+    },
   }
 }

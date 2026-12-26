@@ -52,6 +52,7 @@ async function mountAt(component: Component, props: Record<string, unknown> = {}
         selectEntities: async () => [],
         browseFiles: async () => [],
         downloadFile: async () => {},
+        openUrl: async () => {},
         uploadFiles: async () => { throw new Error('API provider page fixture must not upload files') },
         showLoading: () => {},
         navigate: () => {},

@@ -679,6 +679,68 @@ it('fails explicitly when default file download input is missing or unsupported'
   }
 })
 
+it('registers the standard link opener component for page and Vue consumers', () => {
+  registerAllRenderers()
+  expect(Spark.getRegistry().get('r-link-opener')?.component).toBeTruthy()
+})
+
+it('opens default external links through the standard link opener', async () => {
+  const openWindow = vi.spyOn(window, 'open').mockReturnValue(window)
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}))
+  try {
+    await service.openUrl('https://external.example/path?app=1#home')
+    expect(document.querySelector('.r-link-opener')).not.toBeNull()
+    expect(openWindow).toHaveBeenCalledWith('https://external.example/path?app=1#home', '_blank', 'noopener,noreferrer')
+    const runtime = new PageRuntime({pageId: 'orders', scenarioIds: [], loadScenario: vi.fn()})
+    const context = buildPageContext({pageRuntime: runtime, signal: new AbortController().signal, pageContainer: ref(null),
+      pageRoute: {path: '/', fullPath: '/', name: null, params: {}, query: {}, hash: ''}, pageService: service})
+    try {
+      await context.$page.openUrl('/apps/APP-1')
+      expect(openWindow).toHaveBeenCalledWith(`${window.location.origin}/apps/APP-1`, '_blank', 'noopener,noreferrer')
+    } finally {runtime.dispose()}
+  } finally {
+    openWindow.mockRestore()
+    document.querySelectorAll('.r-link-opener').forEach(node => node.remove())
+  }
+})
+
+it('fails explicitly when default link opening is invalid, blocked, or unsupported', async () => {
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}))
+  await expect(service.openUrl('')).rejects.toThrow('打开链接缺少正式地址')
+  await expect(service.openUrl('javascript:alert(1)')).rejects.toThrow('打开链接地址无效')
+  const openWindow = vi.spyOn(window, 'open').mockReturnValue(null)
+  try {
+    await expect(service.openUrl('https://external.example/path')).rejects.toThrow('浏览器拦截了打开链接')
+  } finally {
+    openWindow.mockRestore()
+    document.querySelectorAll('.r-link-opener').forEach(node => node.remove())
+  }
+  const originalOpen = window.open
+  try {
+    Object.defineProperty(window, 'open', {configurable: true, value: undefined})
+    await expect(service.openUrl('https://external.example/path')).rejects.toThrow('当前环境不支持打开链接')
+  } finally {
+    Object.defineProperty(window, 'open', {configurable: true, value: originalOpen})
+  }
+})
+
+it('rethrows injected openUrl failures instead of falling back to window.open', async () => {
+  const failure = new Error('HOST_OPEN_FAILED')
+  const openWindow = vi.spyOn(window, 'open').mockReturnValue(window)
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}), {
+    pageService: {
+      openUrl: async () => { throw failure },
+    },
+  })
+  try {
+    await expect(service.openUrl('https://external.example/path')).rejects.toBe(failure)
+    expect(openWindow).not.toHaveBeenCalled()
+    expect(document.querySelector('.r-link-opener')).toBeNull()
+  } finally {
+    openWindow.mockRestore()
+  }
+})
+
 it('rethrows injected downloadFile failures instead of falling back to the default download', async () => {
   const failure = new Error('HOST_DOWNLOAD_FAILED')
   const browserClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})

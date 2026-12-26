@@ -151,3 +151,14 @@ it('目录运行地址按触发行消费，两企业重开同一应用，切回�
     session.revision++
   }
 })
+
+it('opens application links through the standard link opener instead of a page-owned window.open', async () => {
+  const {wrapper, view} = await open()
+  http.records['Base_AppSystemList']![0]!['WebUrl'] = 'https://external.example/path?app=1#home'
+  await view('Base_AppSystemList').refresh(); await settle()
+  const openWindow = vi.spyOn(window, 'open').mockReturnValue(window)
+  rowButtonFor(wrapper, 'needle description', '应用链接').click(); await settle()
+  expect(document.querySelector('.r-link-opener')).not.toBeNull()
+  expect(openWindow).toHaveBeenCalledWith('https://external.example/path?app=1#home', '_blank', 'noopener,noreferrer')
+  expect(pageUi.showMessage).toHaveBeenCalledWith('已请求打开应用链接；浏览器打开状态无法确认。', 'info')
+})

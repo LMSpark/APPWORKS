@@ -152,6 +152,7 @@ function mountWithPageService(component: Component, options: PageServiceHostMoun
     selectEntities: async () => [],
     browseFiles: async () => [],
     downloadFile: async () => {},
+    openUrl: async () => {},
     uploadFiles: async () => { throw new Error('application switch fixture must not upload') },
     showLoading: () => {},
     navigate: () => {},

@@ -5,6 +5,7 @@ import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
 import ElementPlus from 'element-plus'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {PAGE_SERVICE, Spark, useSparkComponent, type PageServiceCapability} from '@spark-appworks/spark-component'
+import {createTestPageService} from '../../../support/helpers/page-service-host'
 import {createDynamicRouter, getNavHomePath, type DynamicRouter, type RuntimeNavigation} from '@spark-appworks/spark-app'
 import {ProjectNavigationGuard} from '@/services/project/navigation/project-navigation-guard'
 import * as Fixture from './application-manager.fixture'
@@ -64,18 +65,10 @@ export function createApplicationManagerPageHarness(options: ApplicationManagerH
       : `/apps/APP${APPLICATION_MANAGER_PATH}`)
     await router.isReady()
     const pageService: PageServiceCapability = {
-      copyText: async () => {},
+      ...createTestPageService(router),
       showMessage: options.showMessage,
       showConfirm: options.showConfirm,
-      showPrompt: async () => null,
-      showAlert: async () => {},
-      showDialog: async () => 'cancel',
-      selectEntities: async () => [],
-      browseFiles: async () => [],
-      downloadFile: async () => {},
       uploadFiles: async () => { throw new Error('应用管理页测试不模拟上传') },
-      showLoading: () => {},
-      navigate: () => {},
     }
     const wrapper = mount(defineComponent({
       setup() {

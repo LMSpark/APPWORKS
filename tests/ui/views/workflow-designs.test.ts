@@ -124,6 +124,7 @@ async function mountPage() {
     selectEntities: async () => [],
     browseFiles: async () => [],
     downloadFile: async () => {},
+    openUrl: async () => {},
     uploadFiles: async () => { throw new Error('workflow-designs fixture must not upload') },
     showLoading: () => {},
     navigate: () => {},

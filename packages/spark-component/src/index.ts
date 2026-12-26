@@ -152,6 +152,7 @@ export {
   closeDisplaySelector,
 } from './components/display/non-data-components/feedback/DisplaySelector/show-display-selector.js'
 export { openDisplayLink } from './components/display/non-data-components/feedback/DisplayLinkOpener/show-display-link-opener.js'
+export { assignDisplayLocation, replaceDisplayLocation } from './components/display/non-data-components/feedback/DisplayLocation/show-display-location.js'
 export {consumeRequiredPageService} from './page/services/consumeRequiredPageService.js'
 // 组件层公共导出（容器 / 字段 / 展示 / 支持组件）
 export {
@@ -163,6 +164,7 @@ export {
   DisplayFilePicker,
   DisplayFileDownload,
   DisplayLinkOpener,
+  DisplayLocation,
   DisplayClipboard,
   DisplayAvatar,
   DisplayBadge,
@@ -300,6 +302,7 @@ export type {
   RFilePickerProps,
   RFileDownloadProps,
   RLinkOpenerProps,
+  RLocationProps,
   RClipboardProps,
   RAnchorLinkProps,
   RAnchorProps,

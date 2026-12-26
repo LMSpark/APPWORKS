@@ -20,6 +20,8 @@ const mockPageService: PageServiceCapability = {
   browseFiles: vi.fn(async () => []),
   downloadFile: vi.fn(async () => {}),
   openUrl: vi.fn(async () => {}),
+  assignUrl: vi.fn(async () => {}),
+  replaceUrl: vi.fn(async () => {}),
   uploadFiles: vi.fn(async () => []),
   showMessage: vi.fn(),
   showConfirm: vi.fn(async () => true),

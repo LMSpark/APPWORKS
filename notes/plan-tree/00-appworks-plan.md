@@ -90,7 +90,9 @@
 
 当前规划有 19 个包项目、1 个组合宿主。仓内现有 16 个包，包含构建插件。一项能力可以由多个包和宿主共同提供。点击项目看合同、直接依赖与所有消费者，点击功能看逐项源码、差距和建设动作，按行内编号回到输入、办理、输出及失败条件。从[供给与首个接收方对照](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#对应计划节点)可查每个项目交给谁、在哪个交付点核什么。首个接收节点负责业务复验，版本变化还须核其他受影响消费者。
 
-2026-12-26 公共包连续落地（本地已验）。应用导航新标签与外链页“新标签打开”改走标准 `openDisplayLink`，不再直调 `window.open`。本轮按持续研发指令不跑会 `listen` 的全量 `test:run`；定向 use-navigation-actions 8 项、spark-app 17 文件 136 项、跨层 43＋8 项、`pnpm run verify` 通过。未提交。
+2026-12-26 公共包连续落地（本地已验）。标准组件包登记 `r-location`。默认 `$page.assignUrl` / `replaceUrl` 走 `DisplayLocation`；宿主覆盖优先，失败上抛。导航跨域自开、退出回首页和 401 回首页改走标准组件。本轮按持续研发指令不跑会 `listen` 的全量 `test:run`；定向 page-context-inputs 47 项、use-navigation-actions 9 项、application-switch 26 项、auth-state-guard 39 项、spark-component 40 文件 526 项、spark-app 17 文件 137 项、跨层 47＋9 项、`pnpm run verify` 通过。未提交。
+
+2026-12-26 公共包连续落地（已提交 `5ad102662`）。应用导航新标签与外链页“新标签打开”改走标准 `openDisplayLink`，不再直调 `window.open`。本轮按持续研发指令不跑会 `listen` 的全量 `test:run`；定向 use-navigation-actions 8 项、spark-app 17 文件 136 项、跨层 43＋8 项、`pnpm run verify` 通过。已推送 `origin/main`、`gitlab/1031`、`github/master`。
 
 2026-12-26 公共包连续落地（已提交 `2458bae5a`）。标准组件包登记 `r-link-opener`。默认 `$page.openUrl` 走 `DisplayLinkOpener`；宿主覆盖优先，失败上抛。应用管理页打开链接改走页面服务，不再直调 `window.open`。本轮按持续研发指令不跑会 `listen` 的全量 `test:run`；定向 page-context-inputs 43 项、application-address-settings 14 项、spark-component 40 文件 522 项、跨层 43＋14 项、`pnpm run verify` 通过。已推送 `origin/main`、`gitlab/1031`、`github/master`。
 

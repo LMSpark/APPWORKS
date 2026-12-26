@@ -145,6 +145,8 @@ async function mountAt(path: string) {
     showAlert: async () => {}, showDialog: async () => 'cancel', selectEntities: async () => [], browseFiles: async () => [],
     downloadFile: async () => {},
     openUrl: async () => {},
+    assignUrl: async () => {},
+    replaceUrl: async () => {},
     uploadFiles: async () => { throw new Error('app list fixture must not upload') }, showLoading: () => {}, navigate: () => {},
   }
   const visible = ref(true)

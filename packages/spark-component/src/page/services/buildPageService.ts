@@ -29,6 +29,7 @@ import { openDisplayFilePicker } from '../../components/display/non-data-compone
 import { copyDisplayClipboard } from '../../components/display/non-data-components/feedback/DisplayClipboard/show-display-clipboard'
 import { downloadDisplayFile } from '../../components/display/non-data-components/feedback/DisplayFileDownload/show-display-file-download'
 import { openDisplayLink } from '../../components/display/non-data-components/feedback/DisplayLinkOpener/show-display-link-opener'
+import { assignDisplayLocation, replaceDisplayLocation } from '../../components/display/non-data-components/feedback/DisplayLocation/show-display-location'
 import type {
   PageServiceCapability,
   PageSelectedFile,
@@ -312,6 +313,22 @@ export function buildPageService(
         return
       }
       await openDisplayLink(url)
+    },
+
+    assignUrl: async (url) => {
+      if (typeof extension?.assignUrl === 'function') {
+        await extension.assignUrl(url)
+        return
+      }
+      await assignDisplayLocation(url)
+    },
+
+    replaceUrl: async (url) => {
+      if (typeof extension?.replaceUrl === 'function') {
+        await extension.replaceUrl(url)
+        return
+      }
+      await replaceDisplayLocation(url)
     },
   }
 }

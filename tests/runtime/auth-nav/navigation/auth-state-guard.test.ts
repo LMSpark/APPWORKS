@@ -468,6 +468,35 @@ describe('actual host request ownership', () => {
     expect(transport).toHaveBeenCalledOnce()
   })
 
+  it('returns home through the standard location component after a current unauthorized response', async () => {
+    const session = sessionFixture()
+    lowcodeApi.session.save(session)
+    selectApplicationFixture('APP-A')
+    window.history.replaceState({}, '', '/apps/APP-A')
+    const assigned: string[] = []
+    const original = window.location
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: {
+        origin: original.origin,
+        pathname: '/apps/APP-A',
+        assign: (url: string) => { assigned.push(url) },
+        replace: () => {},
+      },
+    })
+    const wire = pauseTransport()
+    const task = runtime.lowcodeHttp.get('/api/fixture', undefined, { headers: lowcodeApi.readRequestScope().headers })
+    const settled = task.then(() => null, (error: unknown) => error)
+    const config = await wire.started
+    wire.unauthorized(config)
+    expect(await settled).toMatchObject({ message: 'fixture unauthorized' })
+    expect(document.querySelector('.r-location')).not.toBeNull()
+    expect(assigned).toEqual([`${original.origin}/`])
+    Object.defineProperty(window, 'location', {configurable: true, value: original})
+    document.querySelectorAll('.r-location').forEach(node => node.remove())
+    window.history.replaceState({}, '', '/')
+  })
+
   it.each(['current', 'new-app', 'catalog'] as const)('checks execution scope after renewal: %s', async mode => {
     const session = sessionFixture()
     lowcodeApi.session.save({ ...session, accessExpiresAt: 0 })

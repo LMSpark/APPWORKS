@@ -43,7 +43,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   hasLowcodeSession: () => !lowcodeState.signedOut,
   lowcodeApi: {
     application: { get: () => lowcodeState.applicationId ? ({ application: { id: lowcodeState.applicationId } }) : null },
-    session: { get: () => ({ enterprise: { id: lowcodeState.enterpriseId, shortName: 'acme' }, identity: { account: 'admin' } }) },
+    session: { get: () => lowcodeState.signedOut ? null : ({ enterprise: { id: lowcodeState.enterpriseId, shortName: 'acme' }, identity: { account: 'admin' } }) },
     platform: {
       logout: vi.fn(async () => undefined),
       cancelPendingApplicationSelection: vi.fn(),
@@ -153,6 +153,8 @@ function mountWithPageService(component: Component, options: PageServiceHostMoun
     browseFiles: async () => [],
     downloadFile: async () => {},
     openUrl: async () => {},
+    assignUrl: async () => {},
+    replaceUrl: async () => {},
     uploadFiles: async () => { throw new Error('application switch fixture must not upload') },
     showLoading: () => {},
     navigate: () => {},
@@ -543,4 +545,33 @@ it.each(['catalog','signed-out'])('rechecks the workspace on recovery after chan
   await action.trigger('click')
   await flushPromises()
   expect(replace).toHaveBeenCalledExactlyOnceWith(mode==='catalog'?'/apps/homepage/app-list':'/login')
+})
+
+it('returns home through the standard location component after logout clears the session', async () => {
+  const {wrapper} = await mountRealApp()
+  if (!wrapper) throw Error('missing shell')
+  const actions = mountedNavigationActions
+  if (!actions) throw new Error('navigation action registry was not provided')
+  const replaced: string[] = []
+  const original = window.location
+  Object.defineProperty(window, 'location', {
+    configurable: true,
+    value: {
+      origin: original.origin,
+      pathname: original.pathname,
+      href: original.href,
+      assign: () => {},
+      replace: (url: string) => { replaced.push(url) },
+    },
+  })
+  lowcodeState.signedOut = true
+  try {
+    await actions.execute('logout')
+    await flushPromises()
+    expect(document.querySelector('.r-location')).not.toBeNull()
+    expect(replaced).toEqual([original.href.endsWith('/') ? original.href : `${original.origin}/`])
+  } finally {
+    Object.defineProperty(window, 'location', {configurable: true, value: original})
+    document.querySelectorAll('.r-location').forEach(node => node.remove())
+  }
 })

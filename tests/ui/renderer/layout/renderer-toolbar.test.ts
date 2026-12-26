@@ -1112,7 +1112,7 @@ describe('RendererToolbar integration', () => {
       spark.sparkProvide(PAGE_SERVICE, {
         copyText: async () => {}, showMessage, showConfirm: async () => true, showPrompt: async () => null,
         showAlert: async () => undefined, showDialog: async () => 'cancel', selectEntities: async () => [],
-        browseFiles: async () => [], downloadFile: async () => {}, openUrl: async () => {}, uploadFiles: async () => [], showLoading: () => {}, navigate: () => {},
+        browseFiles: async () => [], downloadFile: async () => {}, openUrl: async () => {}, assignUrl: async () => {}, replaceUrl: async () => {}, uploadFiles: async () => [], showLoading: () => {}, navigate: () => {},
       })
       return () => h(RendererButton, {label: 'Reload', action: 'refresh'})
     }})

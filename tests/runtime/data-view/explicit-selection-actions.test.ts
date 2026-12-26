@@ -148,6 +148,8 @@ function actionContext(view: DataView) {
     browseFiles: async () => [],
     downloadFile: async () => {},
     openUrl: async () => {},
+    assignUrl: async () => {},
+    replaceUrl: async () => {},
     uploadFiles: async () => [],
   }
   return {

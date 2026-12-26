@@ -118,7 +118,7 @@ import { computed, onMounted, onUnmounted, provide, reactive, ref, watch, type C
 import { useRoute, useRouter } from 'vue-router'
 import * as SparkAppRuntime from '@spark-appworks/spark-app'
 import type { PageMode, RuntimeNavigation } from '@spark-appworks/spark-app'
-import { PAGE_RUNTIME_SERVICES, PAGE_SERVICE, buildPageService } from '@spark-appworks/spark-component'
+import { PAGE_RUNTIME_SERVICES, PAGE_SERVICE, buildPageService, replaceDisplayLocation } from '@spark-appworks/spark-component'
 import {
   MODULE_CONTEXT,
   RendererButton,
@@ -391,7 +391,7 @@ navigationActionRegistry.register('logout', () => {
     }
   }).finally(() => {
     if (lowcodeApi.session.get() === null) {
-      window.location.replace(router.resolve('/').href)
+      void replaceDisplayLocation(router.resolve('/').href)
     }
   })
 })

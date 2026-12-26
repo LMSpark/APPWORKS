@@ -48,7 +48,7 @@ async function fixture() {
     showMessage: (message: string, type = 'info') => {messages.push({message, type})},
     showConfirm: vi.fn(async () => true), showPrompt: vi.fn(async () => null),
     showAlert: vi.fn(async () => undefined), showDialog: vi.fn(async (): Promise<'cancel'> => 'cancel'),
-    selectEntities: vi.fn(async () => []), browseFiles: vi.fn(async () => []), downloadFile: vi.fn(async () => {}), openUrl: vi.fn(async () => {}), uploadFiles: vi.fn(async () => []),
+    selectEntities: vi.fn(async () => []), browseFiles: vi.fn(async () => []), downloadFile: vi.fn(async () => {}), openUrl: vi.fn(async () => {}), assignUrl: vi.fn(async () => {}), replaceUrl: vi.fn(async () => {}), uploadFiles: vi.fn(async () => []),
     showLoading: vi.fn(), navigate: vi.fn(),
   }
   const ctx: ActionExecutionContext = {

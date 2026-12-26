@@ -210,6 +210,8 @@ export function buildPageContext(deps: PageContextDeps): PageContext {
       showLoading(...args) { assertCurrent(); pageService.showLoading(...args) },
       navigate(...args) { assertCurrent(); return pageService.navigate(...args) },
       openUrl(...args) { return interact(() => pageService.openUrl(...args)) },
+      assignUrl(...args) { return interact(() => pageService.assignUrl(...args)) },
+      replaceUrl(...args) { return interact(() => pageService.replaceUrl(...args)) },
       getDataSet(scenarioId: string) { assertCurrent(); return pageRuntime.getDataSet(scenarioId) },
       resolveView(binding: DataViewKey) { assertCurrent(); return pageRuntime.resolveView(binding) },
       async invokeHostCommand(name, input) {

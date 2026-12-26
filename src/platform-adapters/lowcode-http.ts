@@ -9,6 +9,7 @@ import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
 import { LowcodeRealtimeApi } from '@spark-appworks/spark-ai/agent'
 import * as ProjectModel from '@spark-appworks/spark-project-model'
 import { createRequest } from '@spark-appworks/spark-utils'
+import { assignDisplayLocation } from '@spark-appworks/spark-component'
 
 /** 当前真实登录身份与选中应用；未选中应用时 applicationId 为 null。 */
 export type LowcodePrincipal = Readonly<{
@@ -79,7 +80,7 @@ lowcodeHttp.interceptors.response.use({
   onResponseError: (error, dispatchedConfig) => {
     if (error.status === 401 && lowcodeApi.expireUnauthorizedRequest(dispatchedConfig)) {
       if (typeof window !== 'undefined' && window.location.pathname !== '/') {
-        window.location.href = '/'
+        void assignDisplayLocation('/')
       }
     }
     throw error

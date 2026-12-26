@@ -206,6 +206,36 @@ describe('useNavigation system-action handling', () => {
     open.mockRestore()
   })
 
+  it('opens a cross-origin self link through the standard location component', async () => {
+    const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div />'}}]})
+    await router.push('/')
+    const root = reactive<RuntimeNavigation>({title: '应用', childPlacement: 'header', items: []})
+    const context: {nav?: NavigationContext} = {}
+    mount(defineComponent({setup() {
+      context.nav = useNavigation(root)
+      return () => null
+    }}), {global: {plugins: [router]}})
+    const assigned: string[] = []
+    const original = window.location
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: {
+        origin: original.origin,
+        pathname: original.pathname,
+        assign: (url: string) => { assigned.push(url) },
+        replace: () => {},
+      },
+    })
+    try {
+      context.nav!.navigateTo({id: 'docs', title: 'Docs', itemKind: 'link', path: 'https://docs.example/guide', linkTarget: 'self'})
+      expect(document.querySelector('.r-location')).not.toBeNull()
+      expect(assigned).toEqual(['https://docs.example/guide'])
+    } finally {
+      Object.defineProperty(window, 'location', {configurable: true, value: original})
+      document.querySelectorAll('.r-location').forEach(node => node.remove())
+    }
+  })
+
   it('isolates module selection across project and tree changes even for identical module IDs', async () => {
     const router = createRouter({history: createMemoryHistory(), routes: [
       {path: '/orders', component: {template: '<div />'}}, {path: '/details', component: {template: '<div />'}},

@@ -66,6 +66,8 @@ async function open(startupNotice?: string) {
     browseFiles: async () => [],
     downloadFile: async () => {},
     openUrl: async () => {},
+    assignUrl: async () => {},
+    replaceUrl: async () => {},
     uploadFiles: async () => { throw new Error('login fixture must not upload') },
     showLoading: () => {},
     navigate: () => {},

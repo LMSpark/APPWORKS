@@ -256,6 +256,10 @@ export type PageServiceCapability = {
   navigate(path: string, params?: Record<string, unknown>): void | Promise<unknown>
   /** 打开已核对的 http/https 地址；宿主或默认标准链接打开组件失败时向调用方抛出。 */
   openUrl(url: string): Promise<void>
+  /** 在当前窗口打开已核对的 http/https 地址；宿主或默认标准同窗口跳转组件失败时向调用方抛出。 */
+  assignUrl(url: string): Promise<void>
+  /** 在当前窗口替换为已核对的 http/https 地址；宿主或默认标准同窗口跳转组件失败时向调用方抛出。 */
+  replaceUrl(url: string): Promise<void>
 }
 
 /** 路由服务：query 与页面服务一致，保留标量数组；复杂对象须先显式序列化。 */

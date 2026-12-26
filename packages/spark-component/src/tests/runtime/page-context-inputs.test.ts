@@ -724,6 +724,90 @@ it('fails explicitly when default link opening is invalid, blocked, or unsupport
   }
 })
 
+it('registers the standard location component for page and Vue consumers', () => {
+  registerAllRenderers()
+  expect(Spark.getRegistry().get('r-location')?.component).toBeTruthy()
+})
+
+function stubLocationNavigation() {
+  const assigned: string[] = []
+  const replaced: string[] = []
+  const original = window.location
+  Object.defineProperty(window, 'location', {
+    configurable: true,
+    value: {
+      get href() { return original.href },
+      set href(value: string) { assigned.push(String(value)) },
+      origin: original.origin,
+      pathname: original.pathname,
+      assign: (url: string) => { assigned.push(url) },
+      replace: (url: string) => { replaced.push(url) },
+    },
+  })
+  return {
+    assigned,
+    replaced,
+    restore() {
+      Object.defineProperty(window, 'location', {configurable: true, value: original})
+    },
+  }
+}
+
+it('assigns and replaces default same-window locations through the standard location component', async () => {
+  const location = stubLocationNavigation()
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}))
+  try {
+    await service.assignUrl('https://external.example/path?app=1#home')
+    expect(document.querySelector('.r-location')).not.toBeNull()
+    expect(location.assigned).toEqual(['https://external.example/path?app=1#home'])
+    await service.replaceUrl('/login')
+    expect(location.replaced).toEqual([`${window.location.origin}/login`])
+    const runtime = new PageRuntime({pageId: 'orders', scenarioIds: [], loadScenario: vi.fn()})
+    const context = buildPageContext({pageRuntime: runtime, signal: new AbortController().signal, pageContainer: ref(null),
+      pageRoute: {path: '/', fullPath: '/', name: null, params: {}, query: {}, hash: ''}, pageService: service})
+    try {
+      await context.$page.assignUrl('/apps/APP-1')
+      expect(location.assigned).toEqual([
+        'https://external.example/path?app=1#home',
+        `${window.location.origin}/apps/APP-1`,
+      ])
+    } finally {runtime.dispose()}
+  } finally {
+    location.restore()
+    document.querySelectorAll('.r-location').forEach(node => node.remove())
+  }
+})
+
+it('fails explicitly when default same-window location is invalid or unsupported', async () => {
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}))
+  await expect(service.assignUrl('')).rejects.toThrow('同窗口跳转缺少正式地址')
+  await expect(service.replaceUrl('javascript:alert(1)')).rejects.toThrow('同窗口跳转地址无效')
+  const location = stubLocationNavigation()
+  try {
+    Object.defineProperty(window.location, 'assign', {configurable: true, value: undefined})
+    await expect(service.assignUrl('https://external.example/path')).rejects.toThrow('当前环境不支持同窗口跳转')
+  } finally {
+    location.restore()
+  }
+})
+
+it('rethrows injected assignUrl failures instead of falling back to location.assign', async () => {
+  const failure = new Error('HOST_ASSIGN_FAILED')
+  const location = stubLocationNavigation()
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}), {
+    pageService: {
+      assignUrl: async () => { throw failure },
+    },
+  })
+  try {
+    await expect(service.assignUrl('https://external.example/path')).rejects.toBe(failure)
+    expect(location.assigned).toEqual([])
+    expect(document.querySelector('.r-location')).toBeNull()
+  } finally {
+    location.restore()
+  }
+})
+
 it('rethrows injected openUrl failures instead of falling back to window.open', async () => {
   const failure = new Error('HOST_OPEN_FAILED')
   const openWindow = vi.spyOn(window, 'open').mockReturnValue(window)

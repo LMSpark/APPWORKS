@@ -26,6 +26,8 @@ function createPageService(overrides?: Partial<PageServiceCapability>): PageServ
     browseFiles: async () => [],
     downloadFile: async () => {},
     openUrl: async () => {},
+    assignUrl: async () => {},
+    replaceUrl: async () => {},
     uploadFiles: async () => [],
     showLoading: () => {},
     navigate: () => {},

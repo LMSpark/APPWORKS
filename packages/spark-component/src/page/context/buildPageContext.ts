@@ -205,6 +205,7 @@ export function buildPageContext(deps: PageContextDeps): PageContext {
         })
       },
       browseFiles(...args) { return interact(() => pageService.browseFiles(...args)) },
+      downloadFile(...args) { return interact(() => pageService.downloadFile(...args)) },
       uploadFiles(...args) { return interact(() => pageService.uploadFiles(...args)) },
       showLoading(...args) { assertCurrent(); pageService.showLoading(...args) },
       navigate(...args) { assertCurrent(); return pageService.navigate(...args) },

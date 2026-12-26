@@ -272,6 +272,7 @@ describe('transaction validation page configs', () => {
         showDialog: vi.fn(async (): Promise<'cancel'> => 'cancel'),
         selectEntities: vi.fn(async () => []),
         browseFiles: vi.fn(async () => []),
+        downloadFile: vi.fn(async () => {}),
         uploadFiles: vi.fn(async () => []),
         showLoading: vi.fn(),
         navigate: vi.fn(),

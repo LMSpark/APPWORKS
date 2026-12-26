@@ -155,15 +155,10 @@ async function download(row: DataRow): Promise<void> {
       if (snapshot.total !== 1 || result?.['fileName'] !== fileName || !ArrayBuffer.isView(bytes) || Object.prototype.toString.call(bytes) !== '[object Uint8Array]') {
         throw new Error('文件下载结果与原记录不一致')
       }
-      const url = URL.createObjectURL(new Blob([new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength).slice()]))
-      try {
-        const link = document.createElement('a')
-        link.href = url
-        link.download = fileName
-        link.click()
-      } finally {
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-      }
+      await pageService.downloadFile({
+        fileName,
+        bytes: new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength).slice(),
+      })
     } finally {
       if (!content.destroyed) content.queryContext = {fileName:''}
     }

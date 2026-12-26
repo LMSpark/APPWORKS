@@ -18,6 +18,7 @@ const mockPageService: PageServiceCapability = {
   showDialog: vi.fn(async (_options: PageDialogOptions): Promise<PageDialogResult> => 'close'),
   selectEntities: vi.fn(async () => []),
   browseFiles: vi.fn(async () => []),
+  downloadFile: vi.fn(async () => {}),
   uploadFiles: vi.fn(async () => []),
   showMessage: vi.fn(),
   showConfirm: vi.fn(async () => true),

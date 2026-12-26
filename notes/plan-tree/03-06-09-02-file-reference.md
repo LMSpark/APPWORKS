@@ -36,6 +36,8 @@
 | [03-06-09-02-03](#03-06-09-02-03) 关联与解除 | releaseUnpublished 只清理本地占用，RemoveFile 操作原文件。已有关联可核模板原件。个人 AI 文件不能直接绑定为项目附件，仍缺原项目、需求修订、原文件键之间的条件关联和解除回执。[file-resource-adapter.ts 586](../../packages/spark-data/src/query/file-resource-adapter.ts#L586)、[file-resource-adapter.ts 793](../../packages/spark-data/src/query/file-resource-adapter.ts#L793) | 核定合同 | 文件方以同版双引用核解除一条后另一条仍能读，再核最后一条的保留策略。不能把删除文件当成解除一个关联。 | 由文件方和业务方各查原键，已确认上传只补办明确未完成的关联 |
 | [03-06-09-02-04](#03-06-09-02-04) 只读消费 | 正式目标有只读快照和文本读取入口。[file-resource-adapter.ts 375](../../packages/spark-data/src/query/file-resource-adapter.ts#L375)、[document-resource.ts 81](../../src/platform-adapters/resources/semi-structured/json-data/document-resource.ts#L81) | 验证复用 | 只读重开须证实没有新增引用、上传或隐式覆盖 | 核同一原版连续打开两次，再撤权重开，检查访问结果与写入次数 |
 
+2026-12-26 公共包连续落地（03-06-09-02-04，本地已验）。[文件管理页下载](../../src/views/FileDataManager/FileManager/index.vue#L158)在核完原目录行与字节后走 `pageService.downloadFile`，浏览器保存不提交 DataSet。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未接实服回执。
+
 2026-12-20 [第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)（03-06-09-02-02）。独立建立 spark-files，统一单文件上传、原回执核验、快照名与版本清单。三个上传命令继续使用原 DataView，十个版本调用点直接消费包。
 
 2026-12-21 [第 1270 批](../data-space-retirement-ledger.md#appworks-snapshot-identity-1270)（03-06-09-02-01、04，本地已验）。[文件包](../../packages/spark-files/src/snapshot.ts#L44)按原文件和唯一编号核历史。[工具预览](../../src/platform-adapters/page-delivery/page-tool-file-dataview.ts#L343)拒绝非规范输入。[场景快照](../../packages/spark-project-model/src/project/project-workspace.ts#L646)共用顺序扫描，版本零可读，新快照至少为 1。目录矛盾保留已发原次，纠正后只读核验，不重传。

@@ -146,6 +146,7 @@ function actionContext(view: DataView) {
     navigate: () => undefined,
     selectEntities: async () => [],
     browseFiles: async () => [],
+    downloadFile: async () => {},
     uploadFiles: async () => [],
   }
   return {

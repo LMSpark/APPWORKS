@@ -123,6 +123,7 @@ async function mountPage() {
     showDialog: async () => 'cancel',
     selectEntities: async () => [],
     browseFiles: async () => [],
+    downloadFile: async () => {},
     uploadFiles: async () => { throw new Error('workflow-designs fixture must not upload') },
     showLoading: () => {},
     navigate: () => {},

@@ -89,6 +89,14 @@ export type PageBrowseFilesOptions = {
   currentValue?: string
 }
 
+/** 把已核对字节保存到浏览器的输入。 */
+export type PageDownloadFileOptions = {
+  /** 下载文件名 */
+  fileName: string
+  /** 已核对的文件字节 */
+  bytes: Uint8Array
+}
+
 /** 已选择的文件信息 */
 export type PageSelectedFile = {
   /** 文件名 */
@@ -235,6 +243,8 @@ export type PageServiceCapability = {
   selectEntities(options: PageSelectEntitiesOptions): Promise<PageSelectorOption[] | null>
   /** 打开文件浏览对话框 */
   browseFiles(options?: PageBrowseFilesOptions): Promise<PageSelectedFile[]>
+  /** 把已核对的文件字节保存到浏览器；宿主或默认标准下载组件失败时向调用方抛出。下载本身不提交 DataSet。 */
+  downloadFile(options: PageDownloadFileOptions): Promise<void>
   /**
    * 通过宿主文件传输能力上传文件。默认实现要求每个成功项返回非空 URL，传输失败或回执缺失时以 PageUploadError 拒绝并保留已确认/未确认文件；宿主覆盖可返回正式的非 URL 引用。
    * 字段组件随后仍通过原 DataView 字段写入该引用，上传服务本身不提交 DataSet。

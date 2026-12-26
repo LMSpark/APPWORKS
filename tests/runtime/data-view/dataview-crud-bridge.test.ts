@@ -176,6 +176,7 @@ function createPageService(overrides: Partial<PageServiceCapability> = {}): Page
     navigate: vi.fn(),
     selectEntities: vi.fn(async () => []),
     browseFiles: vi.fn(async () => []),
+    downloadFile: vi.fn(async () => {}),
     uploadFiles: vi.fn(async () => []),
     ...overrides,
   }

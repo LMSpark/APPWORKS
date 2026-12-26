@@ -143,6 +143,7 @@ async function mountAt(path: string) {
   const pageService: PageServiceCapability = {
     copyText: async () => {}, showMessage: vi.fn(), showConfirm: async () => true, showPrompt: async () => null,
     showAlert: async () => {}, showDialog: async () => 'cancel', selectEntities: async () => [], browseFiles: async () => [],
+    downloadFile: async () => {},
     uploadFiles: async () => { throw new Error('app list fixture must not upload') }, showLoading: () => {}, navigate: () => {},
   }
   const visible = ref(true)

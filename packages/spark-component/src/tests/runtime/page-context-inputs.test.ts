@@ -626,6 +626,76 @@ it('fails explicitly when default clipboard writing is unavailable or rejected',
   }
 })
 
+it('registers the standard file download component for page and Vue consumers', () => {
+  registerAllRenderers()
+  expect(Spark.getRegistry().get('r-file-download')?.component).toBeTruthy()
+})
+
+it('saves default file bytes through the standard file download component', async () => {
+  const createObjectURL = vi.fn((_blob: Blob) => 'blob:standard-download')
+  const revokeObjectURL = vi.fn()
+  const browserURL = URL
+  vi.stubGlobal('URL', class extends browserURL {
+    static override createObjectURL = createObjectURL
+    static override revokeObjectURL = revokeObjectURL
+  })
+  const clicked: HTMLAnchorElement[] = []
+  const browserClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    clicked.push(this)
+  })
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}))
+  try {
+    await service.downloadFile({fileName: 'a.txt', bytes: new Uint8Array([0, 255, 42])})
+    expect(document.querySelector('.r-file-download')).not.toBeNull()
+    expect(clicked).toHaveLength(1)
+    expect(clicked[0]?.download).toBe('a.txt')
+    expect(clicked[0]?.href).toBe('blob:standard-download')
+    const runtime = new PageRuntime({pageId: 'orders', scenarioIds: [], loadScenario: vi.fn()})
+    const context = buildPageContext({pageRuntime: runtime, signal: new AbortController().signal, pageContainer: ref(null),
+      pageRoute: {path: '/', fullPath: '/', name: null, params: {}, query: {}, hash: ''}, pageService: service})
+    try {
+      await context.$page.downloadFile({fileName: 'b.txt', bytes: new Uint8Array([1])})
+      expect(clicked).toHaveLength(2)
+      expect(clicked[1]?.download).toBe('b.txt')
+    } finally {runtime.dispose()}
+  } finally {
+    browserClick.mockRestore()
+    document.querySelectorAll('.r-file-download').forEach(node => node.remove())
+    vi.unstubAllGlobals()
+  }
+})
+
+it('fails explicitly when default file download input is missing or unsupported', async () => {
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}))
+  await expect(service.downloadFile({fileName: '', bytes: new Uint8Array([1])})).rejects.toThrow('文件下载缺少正式文件名')
+  await expect(service.downloadFile({fileName: 'a.txt', bytes: new Uint8Array()})).rejects.toThrow('文件下载缺少正式字节')
+  const createObjectURL = URL.createObjectURL
+  try {
+    Object.defineProperty(URL, 'createObjectURL', {configurable: true, value: undefined})
+    await expect(service.downloadFile({fileName: 'a.txt', bytes: new Uint8Array([1])})).rejects.toThrow('当前环境不支持文件下载')
+  } finally {
+    Object.defineProperty(URL, 'createObjectURL', {configurable: true, value: createObjectURL})
+    document.querySelectorAll('.r-file-download').forEach(node => node.remove())
+  }
+})
+
+it('rethrows injected downloadFile failures instead of falling back to the default download', async () => {
+  const failure = new Error('HOST_DOWNLOAD_FAILED')
+  const browserClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  const service = buildPageService(createRouter({history: createMemoryHistory(), routes: []}), {
+    pageService: {
+      downloadFile: async () => { throw failure },
+    },
+  })
+  try {
+    await expect(service.downloadFile({fileName: 'a.txt', bytes: new Uint8Array([1])})).rejects.toBe(failure)
+    expect(browserClick).not.toHaveBeenCalled()
+    expect(document.querySelector('.r-file-download')).toBeNull()
+  } finally {
+    browserClick.mockRestore()
+  }
+})
+
 it('rethrows injected copyText failures instead of falling back to the default clipboard', async () => {
   const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
   const fallbackWrite = vi.fn(async () => {})

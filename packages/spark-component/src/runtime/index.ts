@@ -20,6 +20,7 @@ export type {
 
 export type {
   PageBrowseFilesOptions,
+  PageDownloadFileOptions,
   PageSelectedFile,
   PageUploadFilesOptions,
   PageUploadedFile,

@@ -48,6 +48,7 @@ export type {
   PageDialogResult,
   PageDialogOptions,
   PageBrowseFilesOptions,
+  PageDownloadFileOptions,
   PageSelectedFile,
   PageUploadFilesOptions,
   PageUploadedFile,

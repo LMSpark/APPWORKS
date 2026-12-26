@@ -206,6 +206,53 @@ async function mountFormalFileManager(file?:File){
   }catch(cause){close();throw cause}
 }
 
+it('downloads through the host page service instead of creating a browser anchor', async()=>{
+  const downloadFile=vi.fn(async(_options:{fileName:string;bytes:Uint8Array})=>{})
+  const clicked:HTMLAnchorElement[]=[]
+  const browserClick=vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(function(this:HTMLAnchorElement){clicked.push(this)})
+  const formal=DataSet.fromJson(JSON.parse(configText))
+  const resource=fixture(formal),{dataSet}=resource
+  runtimeSource.dataSet=dataSet
+  registerAllRenderers()
+  const stubs=config.global.stubs
+  const activeStubs={...stubs}
+  for(const key of ['SparkComponentRenderer','spark-component-renderer','el-table','el-table-column'])delete activeStubs[key]
+  config.global.stubs=activeStubs
+  const path = '/FileDataManager/FileManager/index'
+  const registered = getVuePageEntry(path)
+  if (!registered?.navigationId || !registered.dataSpaceId) throw new Error('文件管理缺少正式导航或场景登记')
+  const {title, navigationId, dataSpaceId} = registered
+  const router = createRouter({history: createMemoryHistory(), routes: []})
+  const dynamic = createDynamicRouter({router, applicationPathPrefix: '/apps/:projectId', pageComponent: FileManager,
+    componentMap: {[path]: FileManager}, loadNavigation: async () => ({id: 'root', title: 'app', projectId: 'app', childPlacement: 'header',
+      items: [{id: navigationId, title, itemKind: 'system-page', path, blueprintScenarioId: dataSpaceId}]})})
+  await dynamic.registerRoutes()
+  await router.push(`/apps/app${path}`)
+  const wrapper=mount(defineComponent({setup(){
+    const service=provideTestPageService(router)
+    service.downloadFile=downloadFile
+    return()=>h(RouterView)
+  }}),{global:{plugins:[router,ElementPlus,Spark.createPlugin()]}})
+  try{
+    await vi.waitFor(()=>expect(wrapper.findComponent(SparkPageRenderer).exists()).toBe(true))
+    const download=()=>wrapper.getComponent(RendererTable).get('tbody tr').findAll('button').find(button=>button.text()==='下载')!
+    await vi.waitFor(()=>expect(download().text()).toBe('下载'))
+    await download().trigger('click')
+    await vi.waitFor(()=>expect(downloadFile).toHaveBeenCalledOnce())
+    const downloaded = downloadFile.mock.calls[0]?.[0]
+    if (!downloaded) throw new Error('downloadFile was not called')
+    expect(downloaded).toEqual({fileName:'a.txt', bytes:expect.any(Uint8Array)})
+    expect(Array.from(downloaded.bytes)).toEqual([0,255,42])
+    expect(clicked).toHaveLength(0)
+  }finally{
+    browserClick.mockRestore()
+    wrapper.unmount()
+    config.global.stubs=stubs
+    runtimeSource.dataSet=undefined
+    if(!dataSet.destroyed)dataSet.destroy()
+  }
+})
+
 it('consumes the file catalog tool and verifies the original row again after confirming deletion', async()=>{
   const {wrapper,view,api,dataSet,remove,confirm,messages,close}=await mountFormalFileManager()
   try{

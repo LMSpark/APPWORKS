@@ -90,7 +90,9 @@
 
 当前规划有 19 个包项目、1 个组合宿主。仓内现有 16 个包，包含构建插件。一项能力可以由多个包和宿主共同提供。点击项目看合同、直接依赖与所有消费者，点击功能看逐项源码、差距和建设动作，按行内编号回到输入、办理、输出及失败条件。从[供给与首个接收方对照](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#对应计划节点)可查每个项目交给谁、在哪个交付点核什么。首个接收节点负责业务复验，版本变化还须核其他受影响消费者。
 
-2026-12-26 公共包连续落地（本地已验）。应用壳不再覆盖 `showDialog`/`selectEntities`，生产路径改走标准对话框与标准选择组件；删除 spark-app 重复的 `AppPageUiHost`。本轮按持续研发指令不跑会 `listen` 的全量 `test:run`；定向身份页、脚本寿命、选择器缓存、办理人选择、文件选择、应用切换，spark-app 136 项、spark-component 514 项、跨层 35＋32 项、`pnpm run verify` 通过。未提交。
+2026-12-26 公共包连续落地（本地已验）。标准组件包登记 `r-file-download`。默认 `$page.downloadFile` 走 `DisplayFileDownload`；宿主覆盖优先，失败上抛。文件管理页下载改走页面服务，不再自行创建 `<a download>`。本轮按持续研发指令不跑会 `listen` 的全量 `test:run`；定向 page-context-inputs 39 项、file-data-resource 21 项、spark-component 40 文件 518 项、跨层 39＋21 项、`pnpm run verify` 通过。未提交。
+
+2026-12-26 公共包连续落地（已提交 `eb89a4ed0`）。应用壳不再覆盖 `showDialog`/`selectEntities`，生产路径改走标准对话框与标准选择组件；删除 spark-app 重复的 `AppPageUiHost`。本轮按持续研发指令不跑会 `listen` 的全量 `test:run`；定向身份页、脚本寿命、选择器缓存、办理人选择、文件选择、应用切换，spark-app 136 项、spark-component 514 项、跨层 35＋32 项、`pnpm run verify` 通过。已推送 `origin/main`、`gitlab/1031`、`github/master`。
 
 2026-12-26 公共包连续落地（已提交 `69881a420`）。工作流设计、数据空间列表和数据空间设计三处原生页复制改走 `pageService.copyText`，宿主覆盖优先，不再直调 `navigator.clipboard`。本轮按持续研发指令不跑会 `listen` 的全量 `test:run`；定向 workflow-designs、catalog、设计页复制反例与 native 设计页回归、跨层 35＋77 项、`pnpm run verify` 通过。已推送 `origin/main`、`gitlab/1031`、`github/master`。
 

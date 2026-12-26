@@ -35,6 +35,7 @@ function createMockPageService(): PageContext['$page'] {
     showDialog: vi.fn(async () => 'confirm' as const),
     selectEntities: vi.fn(async () => []),
     browseFiles: vi.fn(async () => []),
+    downloadFile: vi.fn(async () => {}),
     uploadFiles: vi.fn(async () => []),
     showMessage: vi.fn(),
     showConfirm: vi.fn(async () => true),

@@ -8,7 +8,7 @@
  * PAGE_SERVICE 能力构建工厂
  *
  * 构建 PageServiceCapability 实现，
- * 优先使用 props 注入的 UI 服务（测试或宿主覆盖），回退到标准消息、加载、消息框、选择、文件选择与剪贴板组件。
+ * 优先使用 props 注入的 UI 服务（测试或宿主覆盖），回退到标准消息、加载、消息框、选择、文件选择、文件下载与剪贴板组件。
  */
 
 import type { Router } from 'vue-router'
@@ -27,6 +27,7 @@ import {
 } from '../../components/display/non-data-components/feedback/DisplaySelector/show-display-selector'
 import { openDisplayFilePicker } from '../../components/display/non-data-components/feedback/DisplayFilePicker/show-display-file-picker'
 import { copyDisplayClipboard } from '../../components/display/non-data-components/feedback/DisplayClipboard/show-display-clipboard'
+import { downloadDisplayFile } from '../../components/display/non-data-components/feedback/DisplayFileDownload/show-display-file-download'
 import type {
   PageServiceCapability,
   PageSelectedFile,
@@ -267,6 +268,14 @@ export function buildPageService(
         return await extension.browseFiles(options)
       }
       return await openDisplayFilePicker(options)
+    },
+
+    downloadFile: async (options) => {
+      if (typeof extension?.downloadFile === 'function') {
+        await extension.downloadFile(options)
+        return
+      }
+      await downloadDisplayFile(options)
     },
 
     uploadFiles: async (options) => {

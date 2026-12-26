@@ -72,6 +72,7 @@ export function createApplicationManagerPageHarness(options: ApplicationManagerH
       showDialog: async () => 'cancel',
       selectEntities: async () => [],
       browseFiles: async () => [],
+      downloadFile: async () => {},
       uploadFiles: async () => { throw new Error('应用管理页测试不模拟上传') },
       showLoading: () => {},
       navigate: () => {},

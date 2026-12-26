@@ -23,7 +23,7 @@ describe('SPARK component loading strategy', () => {
     if (mode === 'excluded') await writeFile(join(directory, 'App.vue'), source)
     const server = await createServer({
       configFile: false, root, logLevel: 'silent',
-      server: {middlewareMode: true, watch: null},
+      server: {middlewareMode: true, ws: false, watch: null},
       plugins: [sparkComponentsPlugin({})],
     })
     try {
@@ -55,7 +55,7 @@ describe('SPARK component loading strategy', () => {
     await writeFile(join(root, 'src', 'excluded', 'order-card.vue'), source)
     const server = await createServer({
       configFile: false, root, logLevel: 'silent',
-      server: {middlewareMode: true, watch: null},
+      server: {middlewareMode: true, ws: false, watch: null},
       plugins: [sparkComponentsPlugin({
         patterns: ['./src/**/*.vue', 'src/*.vue'],
         exclude: ['**/excluded/**'],
@@ -122,7 +122,7 @@ describe('SPARK component loading strategy', () => {
       configFile: false,
       root,
       logLevel: 'silent',
-      server: { middlewareMode: true, watch: null },
+      server: { middlewareMode: true, ws: false, watch: null },
       plugins: [sparkComponentsPlugin(options)],
     })
 
@@ -154,7 +154,7 @@ describe('SPARK component loading strategy', () => {
       configFile: false,
       root,
       logLevel: 'silent',
-      server: { middlewareMode: true, watch: null },
+      server: { middlewareMode: true, ws: false, watch: null },
       plugins: [sparkComponentsPlugin({
         patterns: ['./src/**/*.vue'],
         syncComponents: ['PageRenderer'],
@@ -189,7 +189,7 @@ describe('SPARK component loading strategy', () => {
     `)
     await writeFile(join(root, 'vue.js'), 'export const defineAsyncComponent = load => load')
     const server = await createServer({
-      configFile: false, root, logLevel: 'silent', server: {middlewareMode: true, watch: null},
+      configFile: false, root, logLevel: 'silent', server: {middlewareMode: true, ws: false, watch: null},
       resolve: {alias: {'@spark-appworks/spark-component': join(root, 'registry.js'), vue: join(root, 'vue.js')}},
       plugins: [sparkComponentsPlugin({patterns: ['src/**/*.vue'], asyncComponents: ['Order-2']})],
     })

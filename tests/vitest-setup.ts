@@ -6,6 +6,18 @@
  */
 import { defineComponent, h } from 'vue'
 import { config } from '@vue/test-utils'
+import { afterAll, afterEach } from 'vitest'
+import {
+  assertNoUnexpectedTestNetworkListenAttempts,
+} from './support/helpers/forbid-test-network-listen'
+
+afterEach(() => {
+  assertNoUnexpectedTestNetworkListenAttempts()
+})
+
+afterAll(() => {
+  assertNoUnexpectedTestNetworkListenAttempts()
+})
 
 const GlobalElTableStub = defineComponent({
 	name: 'GlobalElTableStub',

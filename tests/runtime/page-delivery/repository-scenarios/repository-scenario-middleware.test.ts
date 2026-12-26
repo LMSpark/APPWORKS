@@ -1,4 +1,3 @@
-import {createServer, type IncomingMessage, type ServerResponse} from 'node:http'
 import {mkdtemp, mkdir, readFile, rm, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
@@ -6,10 +5,10 @@ import {createServer as createViteServer, normalizePath, type HotUpdateOptions, 
 import {afterEach, describe, expect, it} from 'vitest'
 import {getSystemScenarioResource} from '@/registries/system-scenario-registry'
 import {repositoryScenarioPlugin} from '../../../../tools/vite-plugin-repository-scenarios'
+import {startRepositoryScenarioPluginHost} from '../../../support/helpers/repository-scenario-plugin-host'
 
 const resource = {scenarioId: 'SCENE-1', resourceId: 'repository:scenario-view:SCENE-1', path: 'config/pages/scene/pagedata.json'}
 const roots: string[] = []
-const servers: ReturnType<typeof createServer>[] = []
 const viteServers: ViteDevServer[] = []
 
 describe('repository scenario Vite middleware', () => {
@@ -20,25 +19,25 @@ describe('repository scenario Vite middleware', () => {
     const before = JSON.stringify({scenarioId: resource.scenarioId, revision: 'before'})
     const after = JSON.stringify({scenarioId: resource.scenarioId, revision: 'after'})
     await writeFile(file, before)
-    const base = await startPluginServer(repositoryScenarioPlugin({root, resources: [resource]}))
+    const host = startRepositoryScenarioPluginHost(repositoryScenarioPlugin({root, resources: [resource]}))
 
-    const read = await fetch(`${base}/__spark/repository-scenarios?resourceId=${encodeURIComponent(resource.resourceId)}`)
+    const read = await host.request({path: `/__spark/repository-scenarios?resourceId=${encodeURIComponent(resource.resourceId)}`})
     expect(read.status).toBe(200)
-    expect(await read.json()).toMatchObject({resourceId: resource.resourceId, scenarioId: resource.scenarioId, text: before})
+    expect(read.json()).toMatchObject({resourceId: resource.resourceId, scenarioId: resource.scenarioId, text: before})
 
-    const write = await fetch(`${base}/__spark/repository-scenarios`, {method: 'POST',
-      headers: {'Content-Type': 'application/json', Origin: base},
+    const write = await host.request({method: 'POST', path: '/__spark/repository-scenarios',
+      headers: {'Content-Type': 'application/json', Origin: host.origin},
       body: JSON.stringify({resourceId: resource.resourceId, text: after, expectedText: before})})
-    const writeBody = await write.json()
+    const writeBody = write.json()
     expect(write.status, JSON.stringify(writeBody)).toBe(200)
     expect(writeBody).toMatchObject({resourceId: resource.resourceId, scenarioId: resource.scenarioId, text: after})
     expect(await readFile(file, 'utf8')).toBe(after)
 
-    const conflict = await fetch(`${base}/__spark/repository-scenarios`, {method: 'POST',
-      headers: {'Content-Type': 'application/json', Origin: base},
+    const conflict = await host.request({method: 'POST', path: '/__spark/repository-scenarios',
+      headers: {'Content-Type': 'application/json', Origin: host.origin},
       body: JSON.stringify({resourceId: resource.resourceId, text: JSON.stringify({scenarioId: resource.scenarioId}), expectedText: before})})
     expect(conflict.status).toBe(409)
-    expect(await conflict.json()).toMatchObject({resourceId: resource.resourceId, outcome: 'not-applied',
+    expect(conflict.json()).toMatchObject({resourceId: resource.resourceId, outcome: 'not-applied',
       code: 'REPOSITORY_SCENARIO_CONFLICT'})
     expect(await readFile(file, 'utf8')).toBe(after)
   })
@@ -50,27 +49,27 @@ describe('repository scenario Vite middleware', () => {
     const before = JSON.stringify({scenarioId: resource.scenarioId, tables: {}, viewCascades: []})
     const snapshot = before
     await writeFile(file, before)
-    const base = await startPluginServer(repositoryScenarioPlugin({root, resources: [resource]}))
-    const endpoint = `${base}/__spark/repository-scenarios`
+    const host = startRepositoryScenarioPluginHost(repositoryScenarioPlugin({root, resources: [resource]}))
+    const endpoint = '/__spark/repository-scenarios'
     const query = (params: Record<string, string>) => `${endpoint}?${new URLSearchParams({resourceId: resource.resourceId, ...params})}`
 
-    const empty = await fetch(query({history: 'list'}))
+    const empty = await host.request({path: query({history: 'list'})})
     expect(empty.status).toBe(200)
-    expect(await empty.json()).toMatchObject({resourceId: resource.resourceId, scenarioId: resource.scenarioId, versions: []})
-    const created = await fetch(endpoint, {method: 'POST', headers: {'Content-Type': 'application/json', Origin: base},
+    expect(empty.json()).toMatchObject({resourceId: resource.resourceId, scenarioId: resource.scenarioId, versions: []})
+    const created = await host.request({method: 'POST', path: endpoint, headers: {'Content-Type': 'application/json', Origin: host.origin},
       body: JSON.stringify({operation: 'create-version', resourceId: resource.resourceId, version: 0, text: snapshot, expectedText: before})})
     expect(created.status).toBe(200)
-    expect(await created.json()).toMatchObject({resourceId: resource.resourceId, scenarioId: resource.scenarioId,
+    expect(created.json()).toMatchObject({resourceId: resource.resourceId, scenarioId: resource.scenarioId,
       version: 0, fileName: '0__pagedata.json'})
-    const versions = await fetch(query({history: 'list'}))
-    expect(await versions.json()).toMatchObject({versions: [{version: 0, fileName: '0__pagedata.json'}]})
-    const preview = await fetch(query({version: '0'}))
-    expect(await preview.json()).toMatchObject({resourceId: resource.resourceId, scenarioId: resource.scenarioId,
+    const versions = await host.request({path: query({history: 'list'})})
+    expect(versions.json()).toMatchObject({versions: [{version: 0, fileName: '0__pagedata.json'}]})
+    const preview = await host.request({path: query({version: '0'})})
+    expect(preview.json()).toMatchObject({resourceId: resource.resourceId, scenarioId: resource.scenarioId,
       version: 0, fileName: '0__pagedata.json', text: snapshot})
-    const collision = await fetch(endpoint, {method: 'POST', headers: {'Content-Type': 'application/json', Origin: base},
+    const collision = await host.request({method: 'POST', path: endpoint, headers: {'Content-Type': 'application/json', Origin: host.origin},
       body: JSON.stringify({operation: 'create-version', resourceId: resource.resourceId, version: 0, text: before, expectedText: before})})
     expect(collision.status).toBe(409)
-    expect(await collision.json()).toMatchObject({resourceId: resource.resourceId, version: 0, outcome: 'not-applied'})
+    expect(collision.json()).toMatchObject({resourceId: resource.resourceId, version: 0, outcome: 'not-applied'})
     expect(await readFile(file, 'utf8')).toBe(before)
   })
 
@@ -79,19 +78,19 @@ describe('repository scenario Vite middleware', () => {
     const file = path.join(root, resource.path)
     await mkdir(path.dirname(file), {recursive: true})
     await writeFile(file, 'before')
-    const base = await startPluginServer(repositoryScenarioPlugin({root, resources: [resource]}))
+    const host = startRepositoryScenarioPluginHost(repositoryScenarioPlugin({root, resources: [resource]}))
 
-    const wrongOrigin = await fetch(`${base}/__spark/repository-scenarios`, {method: 'POST',
+    const wrongOrigin = await host.request({method: 'POST', path: '/__spark/repository-scenarios',
       headers: {'Content-Type': 'application/json', Origin: 'http://localhost:1'},
       body: JSON.stringify({resourceId: resource.resourceId, text: 'after', expectedText: 'before'})})
     expect(wrongOrigin.status).toBe(403)
-    expect(await wrongOrigin.json()).toMatchObject({resourceId: null, outcome: 'not-applied', code: 'REPOSITORY_SCENARIO_ORIGIN_INVALID'})
+    expect(wrongOrigin.json()).toMatchObject({resourceId: null, outcome: 'not-applied', code: 'REPOSITORY_SCENARIO_ORIGIN_INVALID'})
 
-    const tooLarge = await fetch(`${base}/__spark/repository-scenarios`, {method: 'POST',
-      headers: {'Content-Type': 'application/json', Origin: base},
+    const tooLarge = await host.request({method: 'POST', path: '/__spark/repository-scenarios',
+      headers: {'Content-Type': 'application/json', Origin: host.origin},
       body: JSON.stringify({resourceId: resource.resourceId, text: 'x'.repeat(1024 * 1024), expectedText: 'before'})})
     expect(tooLarge.status).toBe(413)
-    expect(await tooLarge.json()).toMatchObject({resourceId: null, outcome: 'not-applied', code: 'REPOSITORY_SCENARIO_BODY_TOO_LARGE'})
+    expect(tooLarge.json()).toMatchObject({resourceId: null, outcome: 'not-applied', code: 'REPOSITORY_SCENARIO_BODY_TOO_LARGE'})
     expect(await readFile(file, 'utf8')).toBe('before')
   })
 
@@ -101,17 +100,19 @@ describe('repository scenario Vite middleware', () => {
     await mkdir(path.dirname(file), {recursive: true})
     const before = JSON.stringify({scenarioId: resource.scenarioId})
     await writeFile(file, before)
-    const base = await startPluginServer(repositoryScenarioPlugin({root, resources: [resource]}))
+    const host = startRepositoryScenarioPluginHost(repositoryScenarioPlugin({root, resources: [resource]}))
 
-    const crossSite = await fetch(`${base}/__spark/repository-scenarios?resourceId=${encodeURIComponent(resource.resourceId)}`,
-      {headers: {'Sec-Fetch-Site': 'cross-site'}})
+    const crossSite = await host.request({
+      path: `/__spark/repository-scenarios?resourceId=${encodeURIComponent(resource.resourceId)}`,
+      headers: {'Sec-Fetch-Site': 'cross-site'},
+    })
     expect(crossSite.status).toBe(403)
-    expect(await crossSite.json()).toMatchObject({code: 'REPOSITORY_SCENARIO_ORIGIN_INVALID', outcome: 'not-applied'})
+    expect(crossSite.json()).toMatchObject({code: 'REPOSITORY_SCENARIO_ORIGIN_INVALID', outcome: 'not-applied'})
 
-    const invalidUtf8 = await fetch(`${base}/__spark/repository-scenarios`, {method: 'POST',
-      headers: {'Content-Type': 'application/json', Origin: base}, body: new Uint8Array([0x7b, 0x22, 0xff, 0x7d])})
+    const invalidUtf8 = await host.request({method: 'POST', path: '/__spark/repository-scenarios',
+      headers: {'Content-Type': 'application/json', Origin: host.origin}, body: new Uint8Array([0x7b, 0x22, 0xff, 0x7d])})
     expect(invalidUtf8.status).toBe(400)
-    expect(await invalidUtf8.json()).toMatchObject({code: 'REPOSITORY_SCENARIO_JSON_INVALID', outcome: 'not-applied'})
+    expect(invalidUtf8.json()).toMatchObject({code: 'REPOSITORY_SCENARIO_JSON_INVALID', outcome: 'not-applied'})
     expect(await readFile(file, 'utf8')).toBe(before)
   })
 
@@ -121,25 +122,24 @@ describe('repository scenario Vite middleware', () => {
     await mkdir(path.dirname(file), {recursive: true})
     await writeFile(file, JSON.stringify({scenarioId: resource.scenarioId}))
     const plugin = repositoryScenarioPlugin({root, resources: [resource]})
+    const readPath = `/__spark/repository-scenarios?resourceId=${encodeURIComponent(resource.resourceId)}`
 
-    const wildcard = await startPluginServer(plugin, '0.0.0.0')
-    const wildcardResponse = await fetch(`${wildcard}/__spark/repository-scenarios?resourceId=${encodeURIComponent(resource.resourceId)}`)
+    const wildcard = startRepositoryScenarioPluginHost(plugin, {host: '0.0.0.0'})
+    const wildcardResponse = await wildcard.request({path: readPath})
     expect(wildcardResponse.status).toBe(403)
-    expect(await wildcardResponse.json()).toMatchObject({code: 'REPOSITORY_SCENARIO_LOOPBACK_REQUIRED'})
+    expect(wildcardResponse.json()).toMatchObject({code: 'REPOSITORY_SCENARIO_LOOPBACK_REQUIRED'})
 
-    const loopback = await startPluginServer(plugin, '127.0.0.1', request => {
+    const loopback = startRepositoryScenarioPluginHost(plugin, {host: '127.0.0.1', beforePlugins: request => {
       request.headers.host = `spoof.invalid:${request.socket.localPort}`
-    })
-    const spoofed = await fetch(`${loopback}/__spark/repository-scenarios?resourceId=${encodeURIComponent(resource.resourceId)}`)
+    }})
+    const spoofed = await loopback.request({path: readPath})
     expect(spoofed.status).toBe(403)
-    expect(await spoofed.json()).toMatchObject({code: 'REPOSITORY_SCENARIO_HOST_INVALID'})
+    expect(spoofed.json()).toMatchObject({code: 'REPOSITORY_SCENARIO_HOST_INVALID'})
 
-    const remotePeer = await startPluginServer(plugin, '127.0.0.1', request => {
-      Object.defineProperty(request.socket, 'remoteAddress', {configurable: true, value: '192.0.2.10'})
-    })
-    const remoteResponse = await fetch(`${remotePeer}/__spark/repository-scenarios?resourceId=${encodeURIComponent(resource.resourceId)}`)
+    const remotePeer = startRepositoryScenarioPluginHost(plugin, {host: '127.0.0.1', remoteAddress: '192.0.2.10'})
+    const remoteResponse = await remotePeer.request({path: readPath})
     expect(remoteResponse.status).toBe(403)
-    expect(await remoteResponse.json()).toMatchObject({code: 'REPOSITORY_SCENARIO_LOOPBACK_REQUIRED'})
+    expect(remoteResponse.json()).toMatchObject({code: 'REPOSITORY_SCENARIO_LOOPBACK_REQUIRED'})
   })
 
   it('is registered only for the Vite dev server, not build or preview', () => {
@@ -169,7 +169,10 @@ describe('repository scenario Vite middleware', () => {
     const navigationPath = path.join(root, 'config/navigation/vue-pages.json')
     await mkdir(path.dirname(navigationPath), {recursive: true})
     await writeFile(navigationPath, '[]')
-    const server = await createViteServer({configFile: false, root, plugins: [plugin], logLevel: 'silent', server: {watch: null}})
+    const server = await createViteServer({
+      configFile: false, root, plugins: [plugin], logLevel: 'silent',
+      server: {middlewareMode: true, ws: false, watch: null},
+    })
     viteServers.push(server)
     const context = server.environments.client.pluginContainer.minimalContext
     await server.transformRequest('/src/glob-fixture.ts')
@@ -232,7 +235,6 @@ describe('repository scenario Vite middleware', () => {
 
 afterEach(async () => {
   await Promise.all(viteServers.splice(0).map(server => server.close()))
-  await Promise.all(servers.splice(0).map(server => new Promise<void>(resolve => server.close(() => resolve()))))
   await Promise.all(roots.splice(0).map(root => rm(root, {recursive: true, force: true})))
 })
 
@@ -246,29 +248,4 @@ function rank(order: string): number {
   if (order === 'pre') return 0
   if (order === 'post') return 2
   return 1
-}
-
-async function startPluginServer(plugin: Plugin, host = '127.0.0.1', beforePlugins?: (request: IncomingMessage) => void): Promise<string> {
-  const handlers: Array<(req: IncomingMessage, res: ServerResponse, next: () => void) => void> = []
-  const httpServer = createServer((request, response) => {
-    beforePlugins?.(request)
-    let index = 0
-    const next = (): void => {
-      const handler = handlers[index++]
-      if (handler) handler(request, response, next)
-      else {response.statusCode = 404; response.end()}
-    }
-    next()
-  })
-  servers.push(httpServer)
-  const server = {httpServer, middlewares: {use: (handler: typeof handlers[number]) => handlers.push(handler)}} as unknown as ViteDevServer
-  const configure = plugin.configureServer as ((server: ViteDevServer) => void) | undefined
-  if (typeof configure === 'function') configure(server)
-  await new Promise<void>((resolve, reject) => {
-    httpServer.once('error', reject)
-    httpServer.listen(0, host, () => {httpServer.off('error', reject); resolve()})
-  })
-  const address = httpServer.address()
-  if (!address || typeof address === 'string') throw new Error('test server did not bind to TCP')
-  return `http://127.0.0.1:${address.port}`
 }

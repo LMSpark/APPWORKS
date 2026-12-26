@@ -6,6 +6,7 @@
  */
 import { computed, defineComponent, h } from 'vue'
 import { useRoute } from 'vue-router'
+import { openDisplayLink } from '@spark-appworks/spark-component'
 
 const rootStyle: Record<string, string> = {
   width: '100%',
@@ -161,7 +162,7 @@ export const ExternalLinkFramePage = defineComponent({
 
     function openInNewTab() {
       if (sourceUrl.value === '') return
-      window.open(sourceUrl.value, '_blank', 'noopener,noreferrer')
+      void openDisplayLink(sourceUrl.value)
     }
 
     return () => {

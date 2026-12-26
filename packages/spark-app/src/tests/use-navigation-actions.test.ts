@@ -179,7 +179,7 @@ describe('useNavigation system-action handling', () => {
     expect(handler).toHaveBeenCalledWith(expect.objectContaining({ command: 'settings', node: actionNode }))
     expect(push).not.toHaveBeenCalled()
     const link: RuntimeNavigationItem = {id: 'help', title: 'Help', itemKind: 'link', path: 'https://example.org/', linkTarget: 'new-tab'}
-    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    const open = vi.spyOn(window, 'open').mockReturnValue(window)
     for (const childPlacement of ['toolbar', 'user-menu'] as const) {
       const region = childPlacement === 'toolbar' ? 'toolbar' : 'userMenu'
       navRoot.items = [{id: 'group', title: 'Group', itemKind: 'module', childPlacement, disabled: true, children: [actionNode, link]}]
@@ -197,6 +197,7 @@ describe('useNavigation system-action handling', () => {
       group.disabled = false
       expect(nav.regionItems.value[region]).toEqual([actionNode, link])
       nav.navigateTo(link)
+      expect(document.querySelector('.r-link-opener')).not.toBeNull()
       expect(open).toHaveBeenCalledOnce()
       nav.navigateTo(actionNode)
       await Promise.resolve()

@@ -12751,11 +12751,17 @@
 - 收回 `data-view.ts` 文件大小基线；剩余公共键收成 `DataViewKey`。导航、`disabledWhenRow`、工具栏按钮和动作能力解析只认显式当前行。行内按钮仍用本次触发行。补同页双实例重载反例。复跑取消与退出用例。首轮全量 6 项因行内 host-command 丢失触发行失败，修正后定向通过。第二轮全量 1 项查询预览超时，原文件 29 项通过。定版根测试 `--maxWorkers=3` 953 文件 20,930 项通过。spark-data 1,980 项、spark-component 423 项、spark-project-model 452 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
 - 未写知识库。2027-01-22 回填 30 天存活，复查裸键编译失败、自动当前行零跳转、工具栏删除禁用、双实例重载隔离及已发事项不被退出撤销。
 
+### 2026-12-26 公共包连续落地：应用壳新标签打开走标准组件
+
+- 中等复杂度。上轮已把默认 `openUrl` 收进 `DisplayLinkOpener`。本轮把仍直调 `window.open` 的应用导航新标签和外链页“新标签打开”改走公开的 `openDisplayLink`。人工改码 0 次。沿用公共逻辑：打开实现只出现在标准组件唯一封装点，失败上抛。
+- 反例先失败：导航新标签打开未出现标准打开标记。改后定向 use-navigation-actions 8 项通过；spark-app 17 文件 136 项通过。跨层 page-context-inputs 43/43、use-navigation-actions 8/8。`pnpm run verify` 通过，含 verify:class-model。本轮按持续研发指令不跑会 `listen` 的 `pnpm run test:run` / `pnpm run test:all`，定向通过不记作全量通过。
+- 未写知识库。2027-01-25 回填 30 天存活，复查导航新标签与外链页新标签打开走标准组件。未提交。其后公共包剩余缺口主要是缺权限载荷策略、实服回执和双企业生效绑定，需服务合同或授权后再开。
+
 ### 2026-12-26 公共包连续落地：标准链接打开组件
 
 - 中等复杂度。按 P05 标准组件包包装默认 `window.open`，页面服务默认路径改调标准组件。人工改码 0 次。沿用上轮公共逻辑：交互实现只出现在标准组件唯一封装点，宿主覆盖优先，失败上抛。
 - 反例先失败：`r-link-opener` 未登记；默认打开未出现标准打开标记；应用管理页打开链接未走标准组件。改后定向 page-context-inputs 43 项、application-address-settings 14 项、application-manager-page 113 项通过；spark-component 40 文件 522 项通过。跨层 page-context-inputs 43/43、application-address-settings 14/14。`pnpm run verify` 通过，含 verify:class-model。本轮按持续研发指令不跑会 `listen` 的 `pnpm run test:run` / `pnpm run test:all`，定向通过不记作全量通过。
-- 未写知识库。2027-01-25 回填 30 天存活，复查 `r-link-opener` 登记、宿主打开失败上抛、应用管理页走页面服务。未提交。其后公共包剩余缺口主要是缺权限载荷策略、实服回执和双企业生效绑定，需服务合同或授权后再开。
+- 未写知识库。2027-01-25 回填 30 天存活，复查 `r-link-opener` 登记、宿主打开失败上抛、应用管理页走页面服务。已提交 `2458bae5a`。其后公共包剩余缺口主要是缺权限载荷策略、实服回执和双企业生效绑定，需服务合同或授权后再开。
 
 ### 2026-12-26 公共包连续落地：标准文件下载组件
 

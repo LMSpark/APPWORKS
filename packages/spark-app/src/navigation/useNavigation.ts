@@ -8,6 +8,7 @@ import { computed, inject, provide, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter, type LocationQueryRaw, type RouteLocationRaw } from 'vue-router'
 import { createLogger } from '../logger'
 import { createRequest } from '@spark-appworks/spark-utils'
+import { openDisplayLink } from '@spark-appworks/spark-component'
 import { readPrototypeProperty } from '@spark-appworks/spark-utils/internal'
 import type { NavigationContext } from './nav-types'
 import { NAV_KEY } from './nav-types'
@@ -612,7 +613,9 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
 
     // new-tab 外部链接：直接新标签页打开
     if (target.kind === 'external' && target.mode === 'new-tab' && target.href !== '') {
-      window.open(target.href, '_blank', 'noopener,noreferrer')
+      void openDisplayLink(target.href).catch((error: unknown) => {
+        _options?.onNavigationError?.(error)
+      })
       return
     }
 

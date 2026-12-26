@@ -151,6 +151,7 @@ export {
   cancelDisplaySelector,
   closeDisplaySelector,
 } from './components/display/non-data-components/feedback/DisplaySelector/show-display-selector.js'
+export { openDisplayLink } from './components/display/non-data-components/feedback/DisplayLinkOpener/show-display-link-opener.js'
 export {consumeRequiredPageService} from './page/services/consumeRequiredPageService.js'
 // 组件层公共导出（容器 / 字段 / 展示 / 支持组件）
 export {

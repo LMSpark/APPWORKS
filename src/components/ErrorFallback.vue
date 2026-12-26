@@ -49,6 +49,7 @@ AI用途：需要理解应用入口、平台视图或业务服务接线时，用
  * @author SPARK Team
  * @since 1.0.0
  */
+import { reloadDisplayLocation } from '@spark-appworks/spark-component'
 import { ref } from 'vue'
 
 /**
@@ -68,7 +69,7 @@ defineProps<{
 const showDetails = ref(false)
 
 const reload = () => {
-  location.reload()
+  void reloadDisplayLocation()
 }
 
 const toggleDetails = () => {

@@ -13,12 +13,12 @@ AI用途：定位页面加载异常的显示和用户恢复方式。
 </template>
 
 <script setup lang="ts">
-import { RendererButton } from '@spark-appworks/spark-component'
+import { reloadDisplayLocation, RendererButton } from '@spark-appworks/spark-component'
 
 defineProps<{ error: Error }>()
 
 function reload(): void {
-  window.location.reload()
+  void reloadDisplayLocation()
 }
 </script>
 

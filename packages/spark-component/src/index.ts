@@ -154,7 +154,7 @@ export {
   closeDisplaySelector,
 } from './components/display/non-data-components/feedback/DisplaySelector/show-display-selector.js'
 export { openDisplayLink } from './components/display/non-data-components/feedback/DisplayLinkOpener/show-display-link-opener.js'
-export { assignDisplayLocation, replaceDisplayLocation } from './components/display/non-data-components/feedback/DisplayLocation/show-display-location.js'
+export { assignDisplayLocation, replaceDisplayLocation, reloadDisplayLocation } from './components/display/non-data-components/feedback/DisplayLocation/show-display-location.js'
 export {
   readDisplayDesktopNotificationPermission,
   requestDisplayDesktopNotificationPermission,

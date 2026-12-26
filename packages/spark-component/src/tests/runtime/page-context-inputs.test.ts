@@ -6,7 +6,7 @@ import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {buildPageContext} from '../../page/context/buildPageContext'
 import {createPageComponentRegistry} from '../../page/context/page-component-registry'
 import {buildPageService} from '../../page/services/buildPageService'
-import {Spark, registerAllRenderers} from '../../index'
+import {Spark, registerAllRenderers, reloadDisplayLocation} from '../../index'
 
 it('exposes only declared page inputs and expires the script context on abort', async () => {
   const loadScenario=vi.fn()
@@ -775,6 +775,49 @@ it('assigns and replaces default same-window locations through the standard loca
   } finally {
     location.restore()
     document.querySelectorAll('.r-location').forEach(node => node.remove())
+  }
+})
+
+it('reloads the current window through the standard location component', async () => {
+  const reloaded: string[] = []
+  const original = window.location
+  Object.defineProperty(window, 'location', {
+    configurable: true,
+    value: {
+      get href() { return original.href },
+      origin: original.origin,
+      pathname: original.pathname,
+      assign: original.assign.bind(original),
+      replace: original.replace.bind(original),
+      reload: () => { reloaded.push('reload') },
+    },
+  })
+  try {
+    await reloadDisplayLocation()
+    expect(document.querySelector('.r-location')).not.toBeNull()
+    expect(reloaded).toEqual(['reload'])
+  } finally {
+    Object.defineProperty(window, 'location', {configurable: true, value: original})
+    document.querySelectorAll('.r-location').forEach(node => node.remove())
+  }
+})
+
+it('fails explicitly when default same-window reload is unsupported', async () => {
+  const original = window.location
+  Object.defineProperty(window, 'location', {
+    configurable: true,
+    value: {
+      get href() { return original.href },
+      origin: original.origin,
+      pathname: original.pathname,
+      assign: original.assign.bind(original),
+      replace: original.replace.bind(original),
+    },
+  })
+  try {
+    await expect(reloadDisplayLocation()).rejects.toThrow('当前环境不支持重新加载')
+  } finally {
+    Object.defineProperty(window, 'location', {configurable: true, value: original})
   }
 })
 

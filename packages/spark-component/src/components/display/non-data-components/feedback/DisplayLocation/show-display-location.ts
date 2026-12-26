@@ -1,8 +1,8 @@
 /**
  * @module @spark-appworks/spark-component:components/display/non-data-components/feedback/DisplayLocation/show-display-location
- * 职责：由标准同窗口跳转组件持有默认 location.assign / location.replace 实现，供页面服务默认路径调用。
- * 边界：只跳转已核对地址，不处理宿主 assignUrl / replaceUrl，也不改走新标签打开。
- * AI用途：排查默认同窗口跳转是否仍绕过标准组件、由页面直调 location 时，用本模块确认唯一封装点。
+ * 职责：由标准同窗口跳转组件持有默认 location.assign / location.replace / location.reload 实现，供页面服务和宿主错误恢复调用。
+ * 边界：只跳转已核对地址或重新加载当前窗口，不处理宿主 assignUrl / replaceUrl，也不改走新标签打开。
+ * AI用途：排查默认同窗口跳转或重新加载是否仍绕过标准组件、由页面直调 location 时，用本模块确认唯一封装点。
  */
 
 function attachLocationMarker(): HTMLElement | undefined {
@@ -52,4 +52,18 @@ export async function assignDisplayLocation(url: string): Promise<void> {
 /** 通过标准同窗口跳转组件替换当前地址。地址无效或环境不支持时抛出。 */
 export async function replaceDisplayLocation(url: string): Promise<void> {
   await navigateDisplayLocation(url, 'replace')
+}
+
+/** 通过标准同窗口跳转组件重新加载当前窗口。环境不支持时抛出。重新加载不确认此前业务提交结果。 */
+export async function reloadDisplayLocation(): Promise<void> {
+  if (typeof window === 'undefined' || typeof window.location.reload !== 'function') {
+    throw new Error('当前环境不支持重新加载')
+  }
+  const marker = attachLocationMarker()
+  try {
+    window.location.reload()
+    await Promise.resolve()
+  } finally {
+    window.setTimeout(() => marker?.remove(), 1000)
+  }
 }

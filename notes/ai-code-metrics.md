@@ -12751,11 +12751,17 @@
 - 收回 `data-view.ts` 文件大小基线；剩余公共键收成 `DataViewKey`。导航、`disabledWhenRow`、工具栏按钮和动作能力解析只认显式当前行。行内按钮仍用本次触发行。补同页双实例重载反例。复跑取消与退出用例。首轮全量 6 项因行内 host-command 丢失触发行失败，修正后定向通过。第二轮全量 1 项查询预览超时，原文件 29 项通过。定版根测试 `--maxWorkers=3` 953 文件 20,930 项通过。spark-data 1,980 项、spark-component 423 项、spark-project-model 452 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
 - 未写知识库。2027-01-22 回填 30 天存活，复查裸键编译失败、自动当前行零跳转、工具栏删除禁用、双实例重载隔离及已发事项不被退出撤销。
 
+### 2026-12-26 公共包连续落地：标准重新加载
+
+- 中等复杂度。按 P05 标准组件包把默认 `location.reload` 收进 `DisplayLocation`。人工改码 0 次。页面加载失败与应用启动失败两处宿主改走 `reloadDisplayLocation`。重新加载不确认此前业务提交结果。
+- 反例先失败：`reloadDisplayLocation` 未导出；两处宿主点击后未出现 `r-location`。改后定向 page-context-inputs 57 项、page-load-error-reload 2 项通过；spark-component 40 文件 536 项通过。跨层 page-context-inputs 57/57、page-load-error-reload 2/2。`pnpm run verify` 通过，含 verify:class-model。定版 `pnpm exec vitest run --maxWorkers=3` 956 文件 21,112 项通过。
+- 未写知识库。2027-01-25 回填 30 天存活，复查宿主错误恢复走标准重新加载、默认路径出现 `r-location`。已提交 `dc30153f0`。其后公共包剩余缺口主要是缺权限载荷策略、实服回执和双企业生效绑定，需服务合同或授权后再开。
+
 ### 2026-12-26 无监听全量测试
 
 - 中等复杂度。把场景中间件测试从 `httpServer.listen(0)` 改为进程内派发，测试 Vite 实例关闭 WebSocket，根 setup 拦截 TCP 监听。人工改码 0 次。生产插件校验未改。
 - 定向守卫、中间件与组件加载 3 文件 15 项通过。`pnpm run verify` 通过。首轮 `pnpm run test:run` 954 文件收集后 7 项超时并伴随 worker 内存不足，退出 1。定版 `pnpm exec vitest run --maxWorkers=3` 955 文件 21,108 项通过，退出 0，无跳过。守卫自测预期拒绝与意外拦截分开计数。
-- 未写知识库。2027-01-25 回填 30 天存活，复查中间件测试不再监听端口、根测试守卫仍拦截 `listen`、全量可在无监听条件下跑完。已提交 `167a22168`。
+- 未写知识库。2027-01-25 回填 30 天存活，复查中间件测试不再监听端口、根测试守卫仍拦截 `listen`、全量可在无监听条件下跑完。已提交 `167a22168`，记录 `082358d76`，三端回读一致。
 
 ### 2026-12-26 公共包连续落地：标准桌面通知组件
 

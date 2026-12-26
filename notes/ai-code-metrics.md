@@ -12755,7 +12755,7 @@
 
 - 中等复杂度。按 P05 标准组件包包装默认 Fullscreen API，页面服务默认路径改调标准组件。人工改码 0 次。沿用上轮公共逻辑：交互实现只出现在标准组件唯一封装点，宿主覆盖优先，失败上抛。顶栏只读全屏状态仍听 `fullscreenchange`。
 - 反例先失败：`r-fullscreen` 未登记；默认全屏未出现标准标记；应用壳全屏仍直调 `requestFullscreen`。改后定向 page-context-inputs 51 项、application-switch 27 项通过；spark-component 40 文件 530 项通过。跨层 page-context-inputs 51/51、application-switch 27/27。`pnpm run verify` 通过，含 verify:class-model。本轮按持续研发指令不跑会 `listen` 的 `pnpm run test:run` / `pnpm run test:all`，定向通过不记作全量通过。
-- 未写知识库。2027-01-25 回填 30 天存活，复查 `r-fullscreen` 登记、宿主全屏失败上抛、应用壳全屏走页面服务。未提交。其后公共包剩余缺口主要是缺权限载荷策略、实服回执和双企业生效绑定，需服务合同或授权后再开。
+- 未写知识库。2027-01-25 回填 30 天存活，复查 `r-fullscreen` 登记、宿主全屏失败上抛、应用壳全屏走页面服务。已提交 `948002b01`。其后公共包剩余缺口主要是缺权限载荷策略、实服回执和双企业生效绑定，需服务合同或授权后再开。
 
 ### 2026-12-26 公共包连续落地：标准同窗口跳转组件
 

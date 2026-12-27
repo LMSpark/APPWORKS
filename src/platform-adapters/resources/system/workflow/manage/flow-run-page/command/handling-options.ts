@@ -21,7 +21,11 @@ export function captureHandlingOptions(ds: DataSet, step: DataRow, input: Readon
       || context['modelId'] !== input['flowId'] || context['busRowId'] !== (input['busRowid'] ?? '')
       || context['formid'] !== (input['formKey'] ?? '')) throw Error('命令与原办理选项目标不符')
     assertFlowRunCurrentNode(payload, step['ReceiveNodeModelId'])
-    if (input['action'] === 'submit') assertFlowRunBranches(payload, input['nextNode'], input['isReturn'] === true)
+    if (input['action'] === 'submit') {
+      const returning=input['isReturn']===true
+      if (input['type'] !== undefined && input['type'] !== '' && input['type']!==(returning?'10':'0')) throw Error('审批提交类型与原路返回选择冲突')
+      assertFlowRunBranches(payload, input['nextNode'], returning)
+    }
     assertFlowRunReturn(payload, input['action'], input['nodeId'])
   }
 }

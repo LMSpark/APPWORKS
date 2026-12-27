@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {readStepHandover,compareFlowRunSuccessors,captureFlowRunBranches,readCanAutoSubmitAfter,parseFlowRunExecUsers,readFlowRunBackTargets,assertFlowRunReturn} from '../index'
+import {readStepDecision,readStepHandover,compareFlowRunSuccessors,captureFlowRunBranches,readCanAutoSubmitAfter,parseFlowRunExecUsers,readFlowRunBackTargets,assertFlowRunReturn} from '../index'
 
 it('requires a single consistent history list before showing or dispatching a normal return',()=>{
   const allowed={allowToBackSteps:[{rowid:'S1'},{rowid:'S2'}]}
@@ -107,4 +107,15 @@ it('checks the exact handover on a complete graph and rejects inferred, ambiguou
     {nodes:[{...a,ReceiveNodeModelId:'X'},b]},{currentNodeId:'step:A'},{relationsComplete:false},{issues:[{}]},
     {edges:[]},{edges:[edge,edge]},{edges:[{...edge,type:'ROLLBACK'}]},{edges:[edge,{...edge,type:'MERGE'}]},
     {edges:[{...edge,from:'step:C'}]}]) expect(() => readStepHandover({...graph,...diff},row,()=>undefined)).toThrow()
+})
+
+it('用实际执行人区分本人决定、汇合代办和未决，不能只看接收人或状态',()=>{
+  const row={STATUS:1,StepState:'1',ReceiveUserId:'U1',Executor:'U1'}
+  expect(readStepDecision(row)).toEqual({kind:'receiver',executor:'U1',receiver:'U1'})
+  expect(readStepDecision({...row,Executor:'U2'})).toEqual({kind:'other',executor:'U2',receiver:'U1'})
+  expect(readStepDecision({...row,Executor:null}).kind).toBe('unverified')
+  expect(readStepDecision({...row,STATUS:0,Executor:null}).kind).toBe('pending')
+  expect(readStepDecision({...row,STATUS:0}).kind).toBe('unverified')
+  expect(readStepDecision({...row,StepState:9}).kind).toBe('unverified')
+  expect(()=>readStepDecision({...row,Executor:' U2 '})).toThrow()
 })

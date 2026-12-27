@@ -16,9 +16,9 @@ export const reportScenarioId = 'FB291E325272007AEED8921C28B93CFD'
 
 function readEvidence(text:string):ReportFileEvidence {
   const result:unknown = JSON.parse(text)
-  if (!isRecord(result) || typeof result['identity'] !== 'string' || typeof result['tenantId'] !== 'string'
+  if (!isRecord(result) || typeof result['outputId'] !== 'string' || typeof result['identity'] !== 'string' || typeof result['tenantId'] !== 'string'
     || typeof result['sha256'] !== 'string') throw Error('缺少原出件证据')
-  return {identity:result['identity'],tenantId:result['tenantId'],sha256:result['sha256']}
+  return Object.freeze({outputId:result['outputId'],identity:result['identity'],tenantId:result['tenantId'],sha256:result['sha256']})
 }
 
 /** 使用原业务视图，读取单个报表头及其正式版本。每次执行前重查模板及功能许可。 */
@@ -32,7 +32,7 @@ export async function deliverBusinessReport(call: BusinessFileCall, operation:'e
   const original = reopen ? readEvidence(read('evidenceField')) : undefined
   let proof: ReportFileEvidence | undefined
   const order:ReportOutputOrder = {
-    business,rowId,reportId,version,saveType,savePath,format,assertCurrent:check,claim:call.claim,
+    business,rowId,reportId,version,saveType,savePath,outputId:original?.outputId ?? crypto.randomUUID(),format,assertCurrent:check,claim:call.claim,
     ...(original ? {original} : {}), receive(value) {check(); proof = value},
   }
   await verify()
@@ -66,7 +66,7 @@ export async function deliverBusinessReport(call: BusinessFileCall, operation:'e
       await verify()
       return latest
     })
-    if (!reopen && !await ui.showConfirm(`业务行 ${rowId}，报表 ${reportId}，版本 ${version}，主表 ${initial.scope.model}，关联明细 ${initial.scope.details.join('、') || '无'}，${format}，目录 ${savePath}。确认出件？`,'正式出件')) {
+    if (!reopen && !await ui.showConfirm(`业务行 ${rowId}，报表 ${reportId}，版本 ${version}，主表 ${initial.scope.model}，关联明细 ${initial.scope.details.join('、') || '无'}，${format}，独立目录 ${delivery.savePath}。确认出件？`,'正式出件')) {
       throw Error('已取消，未出件')
     }
     check()
@@ -79,6 +79,6 @@ export async function deliverBusinessReport(call: BusinessFileCall, operation:'e
       await ui.downloadFile({fileName,bytes})
     } : undefined)
     if (!proof) throw Error('原文件证据未交接')
-    return {message,evidence:proof,records:[delivery.record(proof)]}
+    return Object.freeze({message,evidence:proof,records:Object.freeze([delivery.record(proof)])})
   } finally {ds.destroy()}
 }

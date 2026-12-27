@@ -5,6 +5,8 @@
  * AI用途：在办理历史中按正式键查证交接。
  */
 import type {BindReadonlyCommandQueryOptions, DataSet, DataView} from '@spark-appworks/spark-data'
+import {captureFlowWorkbenchInstance,type FlowRunPreparedPage} from '../flow-run-page-runtime'
+import {describeStepDecision} from './decision'
 import {readStepHandover} from '@spark-appworks/spark-approval'
 import {hasRegisteredFields} from '@/platform-adapters/data-space/registered-table'
 import {captureUniqueFlowStep} from '../../flow-step-identity'
@@ -74,22 +76,41 @@ export function createHistoryBinding({view,client,user,guard}: HistoryInput): Bi
       const graph = await client.fetchStepHistory(id)
       check()
       const evidence = readStepHandover(graph,row,visible)
-      const next = evidence.next.map(item=>`步骤 ${item.step}（节点 ${item.node}，接收人 ${item.receiver}，步骤状态码 ${item.state}）`)
+      const source=view.dataSet?.getView(FLOW_WORKBENCH_PROCESSED_META)
+      if (!source) throw Error('原步骤已失效')
+      const actor=describeStepDecision(source,row)
+      const next = evidence.next.map(item=>{
+        const step=visible(item.step)
+        if (!step) throw Error('后继步骤已变化')
+        return `步骤 ${item.step}（节点 ${item.node}，接收人 ${item.receiver}，步骤状态码 ${item.state}）。${describeStepDecision(source,step)}`
+      })
       const continuation = next.length ? `已核直接后继记录：${next.join('、')}` : '未核到可见直接后继，不代表流程结束'
-      return [{id:evidence.step,previous:evidence.previous,direction,relation:`${evidence.relation}。${continuation}`}]
+      return [{id:evidence.step,previous:evidence.previous,direction,relation:`${evidence.relation}。${actor}。${continuation}`}]
     },
   }
 }
 
-/** 只核对本人点击的历史行，按本次查询结果展示前后键。 */
-export async function queryStepHandover(ds: DataSet, wfid: string, stepId: string) {
+/** 交接原业务键和流程实例来自本次装配，查证的历史行可与当前办理步骤不同。 */
+type HandoverTarget=Pick<FlowRunPreparedPage,'flowObjectId'|'flowModelId'|'busRowId'|'stepId'>
+
+/** 双方各自使用当次查询。原业务单据、流程模型或步骤失效即停止交付。 */
+export async function queryStepHandover(ds:DataSet,target:HandoverTarget) {
+  const {flowObjectId:wfid,flowModelId:modelId,busRowId:businessRowId,stepId}=target
+  const instance=ds.getView('WFOBJ_FLOW')
+  const original={objectId:wfid,modelId,businessRowId}
+  const check=captureFlowWorkbenchInstance(instance,original)
+  check()
   const view = ds.getView(table)
   if (!view || view.dataTable?.resourceId !== 'workflow:approval-history') throw Error('当前实例缺少步骤查证入口')
   view.queryContext = {wfid,stepId}
   const result = await view.requestRefresh({defer:false})
   if (result.refreshStatus !== 'read') throw view.loadingError ?? result.error ?? Error('本次步骤查证未完成')
+  check()
+  if (ds.getView('WFOBJ_FLOW')!==instance || ds.getView(table)!==view) throw Error('原交接查询已变化')
+  captureFlowWorkbenchInstance(instance,original)()
   const rows = view.readSnapshot().rows, row = rows[0]
   if (rows.length !== 1 || row?.['id'] !== stepId || typeof row['previous'] !== 'string' || typeof row['direction'] !== 'string' || typeof row['relation'] !== 'string' || !row['relation']
     || view.queryContext['wfid'] !== wfid || view.queryContext['stepId'] !== stepId) throw Error('步骤查证与本次选择不符')
-  return `${row['direction']}，步骤 ${row['previous']} → ${stepId}。${row['relation']}。仅核对交接关系，未确认审批决定。`
+  const subject=businessRowId ? `业务行 ${businessRowId}，` : ''
+  return `${subject}流程实例 ${wfid}。${row['direction']}，步骤 ${row['previous']} → ${stepId}。${row['relation']}。仅核对交接关系，未确认审批决定。`
 }

@@ -504,24 +504,25 @@ it.each(['confirmed','reopen','replaced','stale','revoked','unknown','contradict
   })})
   await business.refresh()
   business.setCurrentRow(business.rows[0]!)
-  const order={business,rowId:'O1',reportId:'R1',version:'V1',saveType:'upload',savePath:'original/01',
+  const outputId=crypto.randomUUID()
+  const order={business,outputId,rowId:'O1',reportId:'R1',version:'V1',saveType:'upload',savePath:'original/01',
     format:'pdf' as const,assertCurrent:()=>undefined,claim:()=>undefined,receive:()=>undefined}
   const receive=vi.fn()
   let allowed=true
     const model={id:'M1',name:'Order',sourceId:'DB',sourceType:'表',sourceName:'orders',businessMain:true,primaryKey:'orderId'}
     const scopeHash=await sha256(describeReportScope([model],[]).binding)
   const identity=JSON.stringify(['APP','D1','M1','orderId','V1',scopeHash,
-    {rowid:'O1',reportid:'R1',saveType:'upload',savePath:'original/01',format:'pdf',isCrossEnt:false}])
+    {rowid:'O1',reportid:'R1',saveType:'upload',savePath:`original/01/${outputId}`,format:'pdf',isCrossEnt:false}])
   const reopen=mode==='reopen'||mode==='replaced'
   scope.hash.mockReset().mockResolvedValue((mode==='replaced'?'b':'a').repeat(64))
   scope.send.mockReset().mockImplementation(async request=>{
     request.onTransportAttempt(true)
     if(mode==='unknown')throw Error('offline')
-    return {Code:200,Type:mode==='contradictory'?'error':'success',Result:{state:'success',fileName:'O1.pdf',filePath:'tenant/original/01/O1.pdf'}}
+    return {Code:200,Type:mode==='contradictory'?'error':'success',Result:{state:'success',fileName:'O1.pdf',filePath:`tenant/original/01/${outputId}/O1.pdf`}}
   })
   try {
     const f=await open({...order,receive,assertCurrent:()=>{if(!allowed)throw Error('已撤权')},
-      ...(reopen?{original:{identity,tenantId:'T',sha256:'a'.repeat(64)}}:{})})
+      ...(reopen?{original:{outputId,identity,tenantId:'T',sha256:'a'.repeat(64)}}:{})})
     await seed(f)
     scope.models.mockResolvedValue([model])
     scope.relations.mockResolvedValue([])
@@ -542,7 +543,7 @@ it.each(['confirmed','reopen','replaced','stale','revoked','unknown','contradict
       await vi.waitFor(()=>expect(f.wrapper.text()).toContain('不得重复提交'))
       expect(scope.send).toHaveBeenCalledOnce()
     }
-    if(mode==='confirmed'||mode==='reopen')expect(receive).toHaveBeenCalledWith({identity,tenantId:'T',sha256:'a'.repeat(64)})
+    if(mode==='confirmed'||mode==='reopen')expect(receive).toHaveBeenCalledWith({outputId,identity,tenantId:'T',sha256:'a'.repeat(64)})
     else expect(receive).not.toHaveBeenCalled()
   } finally {ds.destroy()}
 })

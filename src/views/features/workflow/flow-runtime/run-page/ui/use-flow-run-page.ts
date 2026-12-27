@@ -115,6 +115,7 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
   let generation = 0
   onBeforeUnmount(() => {
     generation += 1
+    unknownRead=undefined
     businessRegistry.clear()
   })
 
@@ -151,12 +152,12 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
     if (value !== generation) throw new Error('流程办理目标已失效')
   }
 
-  // 撤回须沿用装配时的指定步骤，即使当前路由或新查询仍返回同名记录。
-  function assertRevokeTarget(prep: FlowRunPreparedPage): void {
+  // 撤回与原次复查须沿用装配时的指定步骤，即使当前路由或新查询仍返回同名记录。
+  function assertOriginalStep(prep: FlowRunPreparedPage): void {
     const query = routeQuery()
     if (navigationBlocked() || prep !== prepared.value || query.wfid !== prep.flowObjectId ||
       query.flowid !== prep.flowModelId || query.stepid !== prep.stepId) {
-      throw Error('撤回入口或当前步骤已切换')
+      throw Error('原办理入口或当前步骤已切换')
     }
     prep.assertStepCurrent()
   }
@@ -176,13 +177,26 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
     return row['payload']
   }
 
+  // 只保留原命令批次和仍有效的只读入口，不持有另一份审批数据。
+  let unknownRead:Readonly<{batchId:string; read:()=>Promise<string>}>|undefined
   async function verifyOriginalApproval(): Promise<void> {
+    if (handleLoading.value) return
     const own = generation
     handleLoading.value = true
     handleError.value = ''
     try {
       const ds = getRuntime()?.getDataSet(FLOW_WORKBENCH_SCENARIO_ID)
       if (!ds) throw Error('原审批命令空间未装配')
+      const pending=unknownRead
+      if (pending?.batchId && ds.saveJournal.batchId===pending.batchId && ds.getView('ApprovalCommand')?.hasUnconfirmedSave) {
+        const message=await pending.read()
+        assertGeneration(own)
+        if (pending!==unknownRead || ds.saveJournal.batchId!==pending.batchId || !ds.getView('ApprovalCommand')?.hasUnconfirmedSave) {
+          throw Error('原审批命令已变化，请重查')
+        }
+        handleError.value=message
+        return
+      }
       await verifyApprovalCommand(ds)
       assertGeneration(own)
     } catch (error) {
@@ -209,6 +223,7 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
     if (approvalWorkspace.value?.dirty) {handleError.value = '请先确认或取消原办理参数'; return}
     if (approvalWorkspace.value?.active) approvalWorkspace.value.close()
     const own = ++generation
+    unknownRead=undefined
     readbackStatus.value = ''
     let receipt = pendingReadback
     handleOpen.value = false
@@ -375,14 +390,25 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
         isUnconfirmed: () => command.hasUnconfirmedSave,
         submit: async assertReady => {
           assertCurrent()
-          await submitApprovalCommand(ds, captured.input, assertReady)
-          submission.confirmed = true
+          try {
+            await submitApprovalCommand(ds, captured.input, assertReady)
+            submission.confirmed = true
+          } catch (error) {
+            const batchId=ds.saveJournal.batchId
+            if (own===generation && batchId && command.hasUnconfirmedSave) {
+              unknownRead={batchId,read:()=>{
+                assertOriginalStep(source)
+                return readHandoff('unknown')
+              }}
+            }
+            throw error
+          }
         },
       })
       assertGeneration(own)
       if (!submitted) return
       workspace.close(); handleOpen.value = false; handleLoading.value = false
-      await readConfirmedStep(runtime, source, {label:'审批提交已确认', readHandoff})
+      await readConfirmedStep(runtime, source, {label:'审批提交已确认', readHandoff:()=>readHandoff('confirmed')})
     } catch (error) {
       if (own === generation) {
         if (submission.confirmed && workspace) {workspace.close(); handleOpen.value = false}
@@ -433,7 +459,7 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
       const assertCurrent = () => {
         try {
           assertGeneration(own)
-          assertRevokeTarget(prep)
+          assertOriginalStep(prep)
           if (getRuntime() !== runtime || runtime.getDataSet(FLOW_WORKBENCH_SCENARIO_ID) !== ds ||
             ds.getView('ApprovalCommand', 'default') !== command || command.destroyed || readCurrentStep() !== step) {
             throw Error('撤回实例或原步骤行已替换')

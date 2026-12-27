@@ -156,19 +156,24 @@ it('核对原行、模板、存储目录和再读字节，换行、换件或换�
   })})
   await business.refresh()
   business.setCurrentRow(business.rows[0]!)
-  const order={business,rowId:'O1',reportId:'R1',version:'V1',saveType:'upload',savePath:'original/01',
+  const order={business,outputId:crypto.randomUUID(),rowId:'O1',reportId:'R1',version:'V1',saveType:'upload',savePath:'original/01',
     format:'pdf' as const,assertCurrent:()=>undefined,claim:()=>undefined,receive:()=>undefined}
   try {
     const source={id:'R1',version:'V1',model:'D1',name:'单据',appId:'APP',appName:'应用'}
     const scope={scopeHash:'c'.repeat(64),...describeReportScope([{...main,id:'M1'}],[])}
     const result=captureReportOutput(order,source,scope)
     expect(result.data).toMatchObject({rowid:'O1',reportid:'R1',isCrossEnt:false})
-    const response={state:'success',fileName:'O1.pdf',filePath:'tenant/original/01/O1.pdf'}
+    const response={state:'success',fileName:'O1.pdf',filePath:`tenant/original/01/${order.outputId}/O1.pdf`}
     expect(result.accept(response,'tenant')).toBe('O1.pdf')
     expect(()=>result.accept(response,'other')).toThrow()
     const proof=result.verify('a'.repeat(64),'T')
     expect(result.record(proof,'T')).toMatchObject({rowId:'O1',reportId:'R1',version:'V1',fileName:'O1.pdf',receipt:JSON.stringify(proof)})
     expect(()=>captureReportOutput(order,source,{...scope,scopeHash:'f'.repeat(64)}).verify(proof.sha256,'T',proof)).toThrow('已变化')
+    const other=captureReportOutput({...order,outputId:crypto.randomUUID()},source,scope)
+    expect(other.data.savePath).not.toEqual(result.data.savePath)
+    expect(()=>other.accept(response,'tenant')).toThrow()
+    expect(()=>other.verify(proof.sha256,'T',proof)).toThrow()
+    expect(()=>captureReportOutput({...order,outputId:'../another'},source,scope)).toThrow()
     expect(proof.identity).not.toContain('orders')
     expect(()=>result.record(proof,'another')).toThrow('成果证据')
     expect(()=>result.record({...proof,identity:'other'},'T')).toThrow('成果证据')

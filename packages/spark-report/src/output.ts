@@ -9,6 +9,8 @@ import type {readReportOutputSource} from './output-source'
 
 /** 交付给原业务调用的定位证据，只能用于同一对象的再次核对。 */
 export type ReportFileEvidence = Readonly<{
+  /** 出件时在业务目录下分配的本次文件夹，重新打开必须沿用。 */
+  outputId:string
   /** 生成时的原企业标识，不是登录凭据。 */
   tenantId: string
   /** 原应用、模型、行、模板、版本、关联范围摘要和存储参数的精确组合。 */
@@ -29,7 +31,9 @@ export type ReportOutputOrder = Readonly<{
   version: string
   /** 已有正式存储类型。 */
   saveType: string
-  /** 原调用分配的独立相对目录。 */
+  /** 本次出件使用的独立子目录键，只能是 UUID v4。 */
+  outputId:string
+  /** 原调用指定的获准相对目录。 */
   savePath: string
   /** 本次明确选择的文件格式。 */
   format: 'docx'|'pdf'|'html'|'txt'
@@ -49,7 +53,7 @@ function segment(value:string):boolean {
 
 /** 业务页和模板页必须同属当前应用，并持有同一正式数据空间的主模型。 */
 export function captureReportOutput(order:ReportOutputOrder, source:Awaited<ReturnType<typeof readReportOutputSource>>, scope:VerifiedScope) {
-  const {business:view,rowId,reportId,version,saveType,savePath,format} = order
+  const {business:view,rowId,reportId,version,saveType,savePath,format,outputId} = order
   const row = view.currentRow
   if (!row || view.effectivePkFields.length !== 1 || view.effectivePkFields[0] !== scope.key ||
     view.dataTable?.resourceType !== 'database-table' || view.dataSet?.scenarioId !== source.model ||
@@ -57,6 +61,8 @@ export function captureReportOutput(order:ReportOutputOrder, source:Awaited<Retu
     reportId !== source.id || !version || version !== source.version) throw Error('原业务模型、模板或版本不符')
   if (!segment(rowId) || !segment(saveType) || !savePath.split('/').every(segment) ||
     !['docx','pdf','html','txt'].includes(format)) throw Error('出件键、格式或存储范围无效')
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(outputId) ||
+      (order.original && order.original.outputId!==outputId)) throw Error('原出件目录标识无效')
   const original = view.captureReadRow(row,[scope.key])
   const check = () => {
     order.assertCurrent()
@@ -64,11 +70,11 @@ export function captureReportOutput(order:ReportOutputOrder, source:Awaited<Retu
     if (view.destroyed || view.currentRow !== row || view.getPkKey(row) !== rowId || row[scope.key] !== rowId ||
       view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges() || view.hasUnconfirmedSave ||
       order.business !== view || order.rowId !== rowId || order.reportId !== reportId || order.version !== version ||
-      order.savePath !== savePath || order.saveType !== saveType || order.format !== format) throw Error('业务行或出件参数已变化')
+      order.outputId !== outputId || order.savePath !== savePath || order.saveType !== saveType || order.format !== format) throw Error('业务行或出件参数已变化')
   }
   check()
   const fileName = `${rowId}.${format}`
-  const data = Object.freeze({rowid:rowId,reportid:reportId,saveType,savePath,format,isCrossEnt:false})
+  const data = Object.freeze({rowid:rowId,reportid:reportId,saveType,savePath:`${savePath}/${outputId}`,format,isCrossEnt:false})
   if (!/^[0-9a-f]{64}$/.test(scope.scopeHash)) throw Error('模型及关联范围摘要无效')
   const identity = JSON.stringify([source.appId,source.model,scope.modelId,scope.key,version,scope.scopeHash,data])
   return {
@@ -77,23 +83,23 @@ export function captureReportOutput(order:ReportOutputOrder, source:Awaited<Retu
       check()
       const prefix = saveType.toLowerCase()==='designfile' ? `DesignFilePaths_${tenant}` : tenant
       if (!segment(tenant) || result['state']!=='success' || result['fileName']!==fileName ||
-        result['filePath']!==[prefix,savePath,fileName].join('/')) throw Error('文件回执与原业务行或获准目录不符')
+        result['filePath']!==[prefix,data.savePath,fileName].join('/')) throw Error('文件回执与原业务行或获准目录不符')
       return fileName
     },
     /** 只交付本次的已验身份与摘要，不把查询凭据带入接收视图。 */
     record(evidence: ReportFileEvidence, tenantId:string) {
       check()
-      if (!tenantId || evidence.tenantId !== tenantId || evidence.identity !== identity || !/^[0-9a-f]{64}$/.test(evidence.sha256)) {
+      if (!tenantId || evidence.outputId!==outputId || evidence.tenantId !== tenantId || evidence.identity !== identity || !/^[0-9a-f]{64}$/.test(evidence.sha256)) {
         throw Error('成果证据不属于原出件')
       }
       return Object.freeze({rowId,reportId,version,fileName,sha256:evidence.sha256,receipt:JSON.stringify(evidence)})
     },
     verify(hash:string, tenantId:string, previous?:ReportFileEvidence): ReportFileEvidence {
       check()
-      if (!tenantId || !/^[0-9a-f]{64}$/.test(hash) || (previous && (previous.tenantId !== tenantId || previous.identity !== identity || previous.sha256 !== hash))) {
+      if (!tenantId || !/^[0-9a-f]{64}$/.test(hash) || (previous && (previous.outputId!==outputId || previous.tenantId !== tenantId || previous.identity !== identity || previous.sha256 !== hash))) {
         throw Error('原报表文件、目录或内容已变化')
       }
-      return Object.freeze({identity,tenantId,sha256:hash})
+      return Object.freeze({outputId,identity,tenantId,sha256:hash})
     },
   }
 }

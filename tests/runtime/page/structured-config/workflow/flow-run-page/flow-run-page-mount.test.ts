@@ -316,7 +316,7 @@ describe('flow run page mount', () => {
       const handover = ensureDataSetResourceView({dataSet:workbench,tableName:'ApprovalHistory',
         resource:{resourceType:'logical-view',resourceId:'workflow:approval-history'},
         columns:[{name:'id',primary:true},{name:'previous'},{name:'direction'},{name:'relation'}]})
-      const original = {STATUS:1,LastStepID:'STEP-0',SendUserId:'sender',ReceiveUserId:'receiver',SendNodeModelId:'N0',ReceiveNodeModelId:'N1'}
+      const original = {Executor:'receiver',STATUS:1,LastStepID:'STEP-0',SendUserId:'sender',ReceiveUserId:'receiver',SendNodeModelId:'N0',ReceiveNodeModelId:'N1'}
       let user = mode === 'mobile' ? 'receiver' : 'sender'
       const following = {...original,rowid:'STEP-4',WFOBJID:'WF-1',StepState:0,LastStepID:'STEP-1',
         SendUserId:'receiver',ReceiveUserId:'next-user',SendNodeModelId:'N1',ReceiveNodeModelId:'N4',STEPTYPE:0}
@@ -379,6 +379,8 @@ describe('flow run page mount', () => {
       await flushPromises()
       expect(fetchStepHistory).toHaveBeenCalledWith('STEP-1')
       expect(surface.text()).toContain(`${mode === 'mobile' ? '本人接收' : '本人发送'}，步骤 STEP-0 → STEP-1`)
+      expect(surface.text()).toContain('业务行 BUS-1，流程实例 WF-1')
+      expect(surface.text()).toContain('原步骤由指定接收人办理，执行人 receiver')
       expect(surface.text()).toContain('已核直接后继记录：步骤 STEP-4（节点 N4，接收人 next-user，步骤状态码 0）')
       for (const [type,label] of [['MERGE','汇合，共 2 个来源步骤'],['ROLLBACK','退回，目标步骤 STEP-2'],['RESUMED','退回恢复后转交，退回步骤 STEP-2']] as const) {
         kind = type
@@ -387,12 +389,14 @@ describe('flow run page mount', () => {
         expect(surface.text()).toContain(label)
         expect(surface.text()).toContain('未确认审批决定')
       }
+      const target={flowObjectId:'WF-1',flowModelId:'FM-1',busRowId:'BUS-1',stepId:'STEP-1'}
+      await expect(queryStepHandover(workbench,{...target,busRowId:'BUS-OTHER'})).rejects.toThrow('业务行')
       kind = 'CHANGED'
-      await expect(queryStepHandover(workbench,'WF-1','STEP-1')).rejects.toThrow('步骤状态')
+      await expect(queryStepHandover(workbench,target)).rejects.toThrow('步骤状态')
       kind = 'FLOW'
       changeUser = true
-      await expect(queryStepHandover(workbench,'WF-1','STEP-1')).rejects.toThrow()
-      await expect(queryStepHandover(workbench,'WF-1','STEP-1')).rejects.toThrow()
+      await expect(queryStepHandover(workbench,target)).rejects.toThrow()
+      await expect(queryStepHandover(workbench,target)).rejects.toThrow()
       expect(fetchStepHistory).toHaveBeenCalledTimes(6)
       expect(historyText).not.toContain('2026-11-19')
       expect(wrapper.findAll('button').some(button => button.text() === '核验原办理结果')).toBe(true)
@@ -459,9 +463,19 @@ describe('flow run page mount', () => {
     const view = ensureDataSetResourceView({dataSet: ds, tableName: 'ApprovalOptions', resource: {resourceType: 'logical-view', resourceId: 'workflow:approval-options'}, columns: [{name: 'id', primary: true}, {name: 'payload', type: 'object'}]})
     ensureDataSetResourceView({dataSet: ds, tableName: 'ApprovalCandidates', resource: {resourceType: 'logical-view', resourceId: 'workflow:approval-candidates'}, columns: [{name: 'id', primary: true}, {name: 'name'}, {name: 'value'}, {name: 'nodeId'}]})
     const model = 'WFOBJ_FLOW_RELATIONLINE_STEP'
-    const steps = ensureDataSetResourceView({dataSet: ds, tableName: model, resource: {resourceType: 'service-query', resourceId: 'steps'}, columns: [{name: 'rowid', primary: true}, ...['WFOBJID', 'description', 'ReceiveUserId', 'ReceiveUserName', 'STARTTIME', 'StepState', 'SendNodeModelId', 'ReceiveNodeModelId', 'LastStepID', 'SendUserId', 'STEPTYPE', 'FlowID', 'WFMID'].map(name => ({name}))]})
+    const steps = ensureDataSetResourceView({dataSet: ds, tableName: model, resource: {resourceType: 'service-query', resourceId: 'steps'}, columns: [{name: 'rowid', primary: true}, ...['WFOBJID', 'description', 'ReceiveUserId', 'ReceiveUserName', 'STARTTIME', 'StepState', 'SendNodeModelId', 'ReceiveNodeModelId', 'LastStepID', 'SendUserId', 'STEPTYPE', 'FlowID', 'WFMID', 'Executor', 'STATUS'].map(name => ({name}))]})
     const {waiting, rows: waitingRows} = handlingFixture(ds, 'WF-1', 'FM-1')
     if (outcome === 'waiting-missing') waitingRows.splice(0)
+    const decision=steps.dataTable?.addView('handlingDecision')
+    if(!decision) throw Error('缺少办理决定复查视图')
+    const decisionConfig=workbenchScenario.tables.WFOBJ_FLOW_RELATIONLINE_STEP.views.handlingDecision
+    const decisionFilter=DataViewFilter.parse(decisionConfig.filterExpression)
+    if (!decisionFilter.ok) throw Error('办理决定过滤声明无效')
+    decision.configure({...decisionConfig,queryConfig:{...decisionConfig.queryConfig,cacheType:'none'},filterExpression:decisionFilter.value.toJSON()})
+    const actor=outcome==='unknown'?'U2':'U1'
+    bindDataSetReadonlyCommandQuery(decision,{resource:{resourceType:'service-query',resourceId:'steps'},guard:()=>{},loadPage:async()=>({
+      rows:[{rowid:'S1',WFOBJID:'WF-1',FlowID:'FM-1',WFMID:'FM-1',ReceiveNodeModelId:'N2',ReceiveUserId:'U1',Executor:actor,StepState:'1',STATUS:1}],total:1,
+    })})
     const processed = steps.dataTable?.addView('handlingProcessed')
     if (!processed) throw Error('缺少回读视图')
     const definition = workbenchScenario.tables.WFOBJ_FLOW_RELATIONLINE_STEP.views.handlingProcessed
@@ -999,6 +1013,7 @@ describe('flow run page mount', () => {
         expect(wrapper.text()).toContain(['handoff-empty','handoff-sibling'].includes(outcome)
           ? '所选节点暂无可见后继：NEXT-1' : '所选节点可见后继：NEXT-1（2 条）')
         if(outcome==='handoff'){
+          expect(wrapper.text()).toContain('原步骤由指定接收人办理，执行人 U1')
           expect(wrapper.text()).toContain('NEXT-1 所选第 1 人对应步骤 S2')
         expect(wrapper.text()).toContain('所选节点另有其他接收人的步骤 S3')
           expect(wrapper.text()).not.toContain('对应步骤 S2、S3')
@@ -1021,7 +1036,10 @@ describe('flow run page mount', () => {
           dialog()?.vm.$emit('update:modelValue', false); await flushPromises()
           expect(dialog()?.props('modelValue')).toBe(true)
           await approval().findAll('button').find(item => item.text() === '核验原办理结果')!.trigger('click'); await flushPromises()
-          expect(approval().text()).toContain('原审批命令权威核验合同')
+          await vi.waitFor(()=>expect(approval().text()).toContain('原步骤由其他执行人办理，执行人 U2'))
+          expect(approval().text()).toContain('原命令结果仍待核验，禁止重发')
+          expect(readProcessed).toHaveBeenCalledOnce()
+          expect(decision.queryContext).toEqual({wfid:'WF-1',stepId:'S1',currentUserId:'U1'})
           expect(command.hasUnconfirmedSave).toBe(true)
         } else {
           await wrapper.findAll('button').find(item => item.text() === '关闭')!.trigger('click'); await flushPromises()

@@ -106,7 +106,7 @@ export function createApprovalCommandBindings(input: Input): Pick<LowcodeDataSpa
             await client.submitOrStart({flowId: String(row['flowId'] ?? ''), flowObjId, curStepId, nextNode,
               formKey: String(row['formKey'] ?? ''),
               ...(row['formParams'] === undefined || row['formParams'] === '' ? {} : {formParams: readFlowFormParams(row['formParams'])}),
-              busRowid: String(row['busRowid'] ?? ''), idea: params.idea, isReturn: row['isReturn'] === true, notifyType: String(row['notifyType'] ?? ''), type: String(row['type'] ?? '')}, onTransportAttempt)
+              busRowid: String(row['busRowid'] ?? ''), idea: params.idea, isReturn: row['isReturn'] === true, notifyType: String(row['notifyType'] ?? '')}, onTransportAttempt)
             break
           }
           case 'back': await client.backByHistory(params, onTransportAttempt); break

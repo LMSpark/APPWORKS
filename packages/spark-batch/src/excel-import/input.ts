@@ -160,6 +160,11 @@ export class ExcelImportInput {
     return new ExcelImportInput(await fingerprints(input))
   }
 
+  /** 对原次所有有序输入摘要再做一次摘要。仅用于本地交接核对，不代替服务版本或许可。 */
+  async digest():Promise<string> {
+    return sha256(JSON.stringify([...this.#parts]))
+  }
+
   /** 只为已明确提供运行输入的原次请求准备传输，异步核对期间不再读取可变调用参数。 */
   async prepareImport(input: Submission) {
     const projectId = key(input.projectId)

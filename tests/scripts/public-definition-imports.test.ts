@@ -1,12 +1,12 @@
 import {DictionarySchema, DictionaryWorkspace, DimensionSourceBindings, DimensionSourceMappings, DimensionSourceCollections, readDimensionDictionary, dimensionDirectoryCodeRule, DimensionValidity, DimensionDefinitionVersion, DimensionRuleDefinitions, verifyDimensionReferences, PhysicalSource} from '@spark-appworks/spark-reference-data'
 import {readCodeUsage, codeSegmentReferenceFilter, matchCodeAllocation, CodeSequenceRange, getCodeInitializationPlan, prepareInitializationRecords, readInitializationCombinations, resolveCodeNodeType, takeCodeSegmentNumber} from '@spark-appworks/spark-numbering'
-import {prepareInspectionReview, describeExcelImport, prepareExcelRuleTrial, assertExcelPreviewSheet, readExcelLayoutPreview, validateSingleExportLayout, validatePdfRuleConfig, excelTransformPolicy, excelTransformTypePatch, readExcelTransformConfig, isExcelTransformRuleActive, selectExcelTransformInputs, projectExcelExportFields} from '@spark-appworks/spark-batch'
-import {readStepHandover, assertFlowRunBranches, compareFlowRunSuccessors, captureFlowRunBranches, captureHandlingPeople} from '@spark-appworks/spark-approval'
+import {prepareExcelTarget, prepareInspectionReview, describeExcelImport, prepareExcelRuleTrial, assertExcelPreviewSheet, readExcelLayoutPreview, validateSingleExportLayout, validatePdfRuleConfig, excelTransformPolicy, excelTransformTypePatch, readExcelTransformConfig, isExcelTransformRuleActive, selectExcelTransformInputs, projectExcelExportFields} from '@spark-appworks/spark-batch'
+import {readStepDecision, readStepHandover, assertFlowRunBranches, compareFlowRunSuccessors, captureFlowRunBranches, captureHandlingPeople} from '@spark-appworks/spark-approval'
 import {agentToolBindingKey} from '@spark-appworks/spark-ai/agent'
 import {captureReportOutput, describeReportScope, readReportOutputSource, readReportVersionLink, captureReportDeletionReadback, readReportVersionSet, assertReportVersionScope, commitReportChangesAndRead} from '@spark-appworks/spark-report'
 import {parsePageToolPublicationManifest} from '@spark-appworks/spark-page-delivery'
 import {FileReferences, type FileReferenceList, FileUploadAttempt, verifyRegisteredFile, fileSnapshotHistory, fileSnapshotVersions, formatFileSnapshotName, parseFileSnapshotVersion} from '@spark-appworks/spark-files'
-import {selectWorkflowRun, readWorkflowInstance, ApprovalLayout, WorkflowLayoutDocument, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder} from '@spark-appworks/spark-process'
+import {readWorkflowStart, selectWorkflowRun, readWorkflowInstance, ApprovalLayout, WorkflowLayoutDocument, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder} from '@spark-appworks/spark-process'
 import {resolveFormalPrimaryKey, captureSaveReceiptCheck, pendingSaveIds, DataViewSelectionValue, queryRecordPresence, settleViewSave} from '@spark-appworks/spark-data'
 import {capturePageRoute,readCatalogSelection} from '@spark-appworks/spark-component'
 import {freezeOwnData, sha256} from '@spark-appworks/spark-utils'
@@ -31,7 +31,7 @@ it('exposes the shared scenario definition save through the project model root',
 
 it('imports shared capture, upload and diagram contracts through workspace package roots', () => {
   expect([capturePageRoute, readCatalogSelection, DataViewSelectionValue.singleString, freezeOwnData, FileUploadAttempt, verifyRegisteredFile, fileSnapshotHistory, fileSnapshotVersions, formatFileSnapshotName, parseFileSnapshotVersion,
-    selectWorkflowRun, readWorkflowInstance, ApprovalLayout.project, WorkflowLayoutDocument.arrange, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder].every(item => typeof item === 'function')).toBe(true)
+    readWorkflowStart, selectWorkflowRun, readWorkflowInstance, ApprovalLayout.project, WorkflowLayoutDocument.arrange, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder].every(item => typeof item === 'function')).toBe(true)
 })
 
 it('checks PDF recovery through the batch package root without assuming an upload list', async () => {
@@ -43,8 +43,8 @@ it('checks PDF recovery through the batch package root without assuming an uploa
 
 it('loads domain contracts and their shared primitives through package exports', () => {
   expect([readCodeUsage, FileReferences, DimensionSourceBindings.capture, DimensionSourceBindings.verify, DimensionSourceBindings.requireActive, DimensionSourceBindings.policyDraft, DimensionSourceBindings.policyVersion, DimensionSourceMappings.validateDraft, DimensionSourceMappings.checkRows, DimensionSourceMappings.checkPairs, DimensionSourceCollections.capture, DimensionSourceCollections.validate, readDimensionDictionary, dimensionDirectoryCodeRule, DimensionValidity.read, DimensionDefinitionVersion.validateDraft, DimensionDefinitionVersion.read, DimensionRuleDefinitions.resolve, DimensionRuleDefinitions.prototype.assertEffective, verifyDimensionReferences, PhysicalSource.captureTable, PhysicalSource.captureStoredDatabases, PhysicalSource.verifyStoredDatabase, PhysicalSource.verifyTable, PhysicalSource.verifyOutputs, DictionarySchema.validateEntry, DictionaryWorkspace, codeSegmentReferenceFilter, matchCodeAllocation, CodeSequenceRange, getCodeInitializationPlan, prepareInitializationRecords, readInitializationCombinations, resolveCodeNodeType, takeCodeSegmentNumber,
-    prepareInspectionReview, describeExcelImport, prepareExcelRuleTrial, assertExcelPreviewSheet, readExcelLayoutPreview, validateSingleExportLayout, validatePdfRuleConfig, excelTransformPolicy, excelTransformTypePatch, readExcelTransformConfig, isExcelTransformRuleActive, selectExcelTransformInputs, projectExcelExportFields,
-    readStepHandover, assertFlowRunBranches, compareFlowRunSuccessors, captureFlowRunBranches, captureHandlingPeople,
+    prepareExcelTarget, prepareInspectionReview, describeExcelImport, prepareExcelRuleTrial, assertExcelPreviewSheet, readExcelLayoutPreview, validateSingleExportLayout, validatePdfRuleConfig, excelTransformPolicy, excelTransformTypePatch, readExcelTransformConfig, isExcelTransformRuleActive, selectExcelTransformInputs, projectExcelExportFields,
+    readStepDecision, readStepHandover, assertFlowRunBranches, compareFlowRunSuccessors, captureFlowRunBranches, captureHandlingPeople,
     agentToolBindingKey, captureReportOutput, describeReportScope, readReportOutputSource, readReportVersionLink, captureReportDeletionReadback, readReportVersionSet, assertReportVersionScope, commitReportChangesAndRead, parsePageToolPublicationManifest, resolveFormalPrimaryKey, queryRecordPresence, settleViewSave, captureSaveReceiptCheck, pendingSaveIds, sha256].every(item => typeof item === 'function')).toBe(true)
 })
 
@@ -71,6 +71,13 @@ it('requires registered fields and typed domain receipts at the public boundary'
   expectTypeOf<Parameters<FileReferences['verify']>[1]>().toEqualTypeOf<'linked'|'detached'>()
   type SourcePath = Parameters<typeof PhysicalSource.verifyPath>[0]
   expectTypeOf<Omit<SourcePath,'viewVersion'>>().not.toExtend<SourcePath>()
+  type Submission = Parameters<typeof prepareExcelTarget>[0]
+  expectTypeOf<Omit<Submission,'previousLogId'>>().not.toExtend<Submission>()
+  type Review = Parameters<ReturnType<typeof prepareExcelTarget>['read']>[2]
+  expectTypeOf<Readonly<Record<string,never>>>().not.toExtend<Review>()
+  type Match = ReturnType<ReturnType<typeof prepareExcelTarget>['read']>
+  expectTypeOf<Match['status']>().toEqualTypeOf<'success'|'voided'>()
+  expectTypeOf<Match['replayAllowed']>().toEqualTypeOf<false>()
   type TargetRow = Parameters<ReturnType<typeof describeExcelImport>['locate']>[1][number]
   expectTypeOf<Omit<TargetRow,'logId'>>().not.toExtend<TargetRow>()
   type ReviewHistory = Parameters<typeof prepareInspectionReview>[1]
@@ -89,6 +96,14 @@ it('requires registered fields and typed domain receipts at the public boundary'
   type Result = ReturnType<typeof readWorkflowInstance>
   expectTypeOf<Result['status']>().toEqualTypeOf<'READY'|'RUNNING'|'SUCCESS'|'FAILED'>()
   expectTypeOf<Result['steps'][number]['retryCount']>().toEqualTypeOf<number|null>()
+  type Start = Parameters<typeof readWorkflowStart>
+  expectTypeOf<Omit<Start[0],'executionId'>>().not.toExtend<Start[0]>()
+  expectTypeOf<Omit<Start[1],'position_type'>>().not.toExtend<Start[1]>()
+  expectTypeOf<Omit<Start[2],'input_params'>>().not.toExtend<Start[2]>()
+  expectTypeOf<ReturnType<typeof readWorkflowStart>['inputCount']>().toEqualTypeOf<number>()
+  type Decision = Parameters<typeof readStepDecision>[0]
+  expectTypeOf<Omit<Decision,'Executor'>>().not.toExtend<Decision>()
+  expectTypeOf<ReturnType<typeof readStepDecision>['kind']>().toEqualTypeOf<'pending'|'receiver'|'other'|'unverified'>()
   type Step = Parameters<typeof readStepHandover>[1]
   expectTypeOf<Omit<Step,'STATUS'>>().not.toExtend<Step>()
   type Next = NonNullable<ReturnType<Parameters<typeof readStepHandover>[2]>>

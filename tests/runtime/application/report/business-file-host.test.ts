@@ -43,7 +43,7 @@ beforeEach(()=>{
     if(req.url===endpoint)return menuGrant()
     if(req.url!==output)throw Error('非预期操作')
     req.onTransportAttempt(true)
-    return {Code:200,Type:'success',Result:{state:'success',fileName:'O1.pdf',filePath:'tenant/original/01/O1.pdf'}}
+    return {Code:200,Type:'success',Result:{state:'success',fileName:'O1.pdf',filePath:`tenant/${req.data.savePath}/O1.pdf`}}
   })
 })
 
@@ -52,7 +52,10 @@ it('issues for one business row and verifies the received proof in a new instanc
   const result=await first.run()
   expect(result).toMatchObject({message:'出件已确认，文件摘要已回读',evidence:{tenantId:'T',sha256:'a'.repeat(64)}})
   expect(scope.send.mock.calls.map(([request])=>request.url)).toEqual([endpoint,endpoint,output,endpoint])
-  expect(scope.send.mock.calls[2]?.[0].data).toEqual({rowid:'O1',reportid:'R1',format:'pdf',saveType:'upload',savePath:'original/01',isCrossEnt:false})
+  const folder=scope.send.mock.calls[2]?.[0].data.savePath
+  expect(folder).toMatch(/^original\/01\/[0-9a-f-]{36}$/)
+  expect(scope.hash.mock.calls[0]?.[0].customPath).toBe(folder)
+  expect(scope.send.mock.calls[2]?.[0].data).toEqual({rowid:'O1',reportid:'R1',format:'pdf',saveType:'upload',savePath:folder,isCrossEnt:false})
   await expect(first.run()).rejects.toThrow('禁止重发')
   first.runtime.dispose()
   if(!result||typeof result!=='object'||!('evidence' in result))throw Error('缺少出件证据')
@@ -61,6 +64,7 @@ it('issues for one business row and verifies the received proof in a new instanc
     await expect(next.run()).resolves.toMatchObject({message:'原成果摘要一致，未重新出件'})
     expect(scope.send.mock.calls.filter(([request])=>request.url===output)).toHaveLength(1)
     expect(scope.hash).toHaveBeenCalledTimes(2)
+    expect(scope.hash.mock.calls[1]?.[0].customPath).toBe(folder)
     scope.sourceId='DB2'
     await expect(next.run()).rejects.toThrow('原成果归属或版本不符')
     expect(scope.hash).toHaveBeenCalledTimes(2)
@@ -151,7 +155,7 @@ it.each(['exact','changed','revoked'])('downloads only the verified original byt
       await expect(next.run()).rejects.toThrow(mode==='changed'?'已变化':'功能标签')
       expect(ui.downloadFile).not.toHaveBeenCalled()
     }
-    expect(scope.bytes).toHaveBeenCalledExactlyOnceWith({appType:'upload',customPath:'original/01',fileName:'O1.pdf',isCrossEnterprise:false})
+    expect(scope.bytes).toHaveBeenCalledExactlyOnceWith({appType:'upload',customPath:scope.hash.mock.calls[0]?.[0].customPath,fileName:'O1.pdf',isCrossEnterprise:false})
     expect(scope.send.mock.calls.filter(([request])=>request.url===output)).toHaveLength(1)
   }finally{next.runtime.dispose()}
 })
@@ -189,4 +193,15 @@ it('dispatches a real published button through the application runtime pool and 
     expect(scope.send.mock.calls.map(([request])=>request.url)).toEqual([endpoint,endpoint,output,endpoint])
     expect(recheck).toHaveBeenCalledTimes(4)
   }finally{wrapper.unmount();pool.invalidatePageRuntimes()}
+})
+
+it('keeps concurrent outputs for the same row in separate folders even for identical bytes',async()=>{
+  const pages=await Promise.all([businessPage({projectId:'APP',command,input,ui}),businessPage({projectId:'APP',command,input,ui})])
+  try {
+    const outcomes=await Promise.all(pages.map(page=>page.run()))
+    const paths=scope.send.mock.calls.filter(([req])=>req.url===output).map(([req])=>req.data.savePath)
+    expect(new Set(paths).size).toBe(2)
+    expect(scope.hash.mock.calls.map(([request])=>request.customPath).sort()).toEqual([...paths].sort())
+    expect(outcomes[0]).not.toEqual(outcomes[1])
+  } finally {for(const page of pages)page.runtime.dispose()}
 })

@@ -114,7 +114,7 @@ onBeforeRouteLeave(()=>!designPending.value&&!definitionPending.value)
 onBeforeRouteUpdate(()=>!designPending.value&&!definitionPending.value)
 const instanceSummary = ref(''), readingInstance = ref(false)
 const runs = shallowRef<ReturnType<typeof captureWorkflowInstanceQuery>>()
-async function inspectInstance(browse = false) {
+async function inspectInstance(mode:'catalog'|'instance'|'start') {
   const catalog = view.value, own = generation
   if (!catalog || runs.value || readingInstance.value || editTarget.value || designTarget.value) return
   instanceSummary.value = ''; error.value = ''; readingInstance.value = true
@@ -122,10 +122,12 @@ async function inspectInstance(browse = false) {
     const source = captureWorkflowInstanceQuery(catalog,()=>{
       if (!active || own !== generation || view.value !== catalog || editTarget.value || designTarget.value) throw Error('请从原目录重新选择')
     })
-    if (browse) {runs.value=source;return}
-    const id = await pageService.showPrompt('输入本次执行的实例 ID。仅查询本人可见的运行和节点记录。','核对运行实例')
+    if (mode==='catalog') {runs.value=source;return}
+    const id = mode==='start'
+      ? await pageService.showPrompt('输入起始节点的执行记录 ID，按该记录定位实例。不会重新触发流程。','按起始执行查实例')
+      : await pageService.showPrompt('输入本次执行的实例 ID。仅查询本人可见的运行和节点记录。','核对运行实例')
     if (id !== null) {
-      const result = await source.read(id.trim())
+      const result = mode==='start' ? await source.fromStart(id.trim()) : await source.read(id.trim())
       if (active && own === generation) instanceSummary.value = result.summary
     }
   } catch (cause) {
@@ -142,8 +144,9 @@ const toolbar = computed<SparkComponent.RToolbarProps>(() => ({wrap: true, child
   {type: 'r-button', props: {label: '打开设计', disabled: !selected.value || loading.value, onClick: openDesign}},
   {type: 'r-button', props: {label:'编辑定义',disabled:!selected.value||loading.value||!!editTarget.value,onClick:openDefinition}},
   {type: 'r-button', props: {label: '触发表…', disabled: !selected.value || loading.value, onClick: openTrigger}},
-  {type:'r-button', props:{label:'运行记录',disabled:!selected.value||loading.value||readingInstance.value||!!editTarget.value||!!designTarget.value,onClick:()=>inspectInstance(true)}},
-  {type:'r-button', props:{label:'核对运行实例',disabled:!selected.value||loading.value||readingInstance.value||!!editTarget.value||!!designTarget.value,onClick:()=>inspectInstance()}},
+  {type:'r-button', props:{label:'运行记录',disabled:!selected.value||loading.value||readingInstance.value||!!editTarget.value||!!designTarget.value,onClick:()=>inspectInstance('catalog')}},
+  {type:'r-button', props:{label:'按起始执行查实例',disabled:!selected.value||loading.value||readingInstance.value||!!editTarget.value||!!designTarget.value,onClick:()=>inspectInstance('start')}},
+  {type:'r-button', props:{label:'核对运行实例',disabled:!selected.value||loading.value||readingInstance.value||!!editTarget.value||!!designTarget.value,onClick:()=>inspectInstance('instance')}},
   {type: 'r-button', props: {label: '刷新', action: 'refresh'}},
 ]}))
 const fields = computed<SparkNode[]>(() => [

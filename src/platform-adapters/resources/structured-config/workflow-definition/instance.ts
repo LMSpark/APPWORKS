@@ -1,11 +1,11 @@
 /**
  * @module app:resources/structured-config/workflow-definition/instance
  * 职责：按当前选中定义和指定实例查询执行情况，核对关联的节点记录。
- * 边界：实例和明细无跨表快照，前后状态变化拒绝旧明细。不查原始业务输入，不运行或重试流程。
+ * 边界：实例和明细无跨表快照，前后状态变化拒绝旧明细。起始记录只核所选节点输入，不交付正文或重试流程。
  * AI用途：核已运行的步骤及终态，不能从定义版本推断历史运行版本。
  */
 import {sha256} from '@spark-appworks/spark-utils'
-import {readWorkflowInstance,selectWorkflowRun} from '@spark-appworks/spark-process'
+import {readWorkflowInstance,readWorkflowStart,selectWorkflowRun} from '@spark-appworks/spark-process'
 import {DataViewSelectionValue,type DataView,type DataRow} from '@spark-appworks/spark-data'
 import {captureRegisteredSource,hasRegisteredFields,readRegisteredRecords,loadRegisteredCatalog} from '../../../data-space/registered-table'
 import {readLowcodeExecutionProject} from '../../../data-space/runtime'
@@ -61,8 +61,39 @@ export function captureWorkflowInstanceQuery(view: DataView, current: () => void
     assertCurrent()
     return last.result
   }
+  async function fromStart(executionId:string) {
+    assertCurrent()
+    const sourceName='Base_Workflow_NodeInstance'
+    const fields=['rowid','workflow_instance_id','node_id','status'] as const
+    const head=await readRegisteredRecords(lookup,{sourceName,fields,equals:{rowid:executionId},single:true},rows=>rows[0])
+    if (!head || typeof head.node_id!=='string' || typeof head.workflow_instance_id!=='string') throw Error('未取得起始执行与实例键')
+    const nodeId=head.node_id, instanceId=head.workflow_instance_id
+    const definition={sourceName:'Base_WorkflowNodeDefinition',fields:['rowid','workflow_id','position_type'] as const,
+      equals:{rowid:nodeId,workflow_id:definitionId},single:true,checkRegistration:captureRegisteredSource()}
+    const entry={sourceName,fields:[...fields,'input_params'] as const,
+      equals:{rowid:executionId,workflow_instance_id:instanceId,node_id:nodeId},single:true,checkRegistration:captureRegisteredSource()}
+    const confirm=async()=>{
+      const node=await readRegisteredRecords(lookup,definition,rows=>rows[0])
+      if (!node || (node.position_type!==0 && node.position_type!=='0')) throw Error('该记录不是所选定义的起点')
+      return readRegisteredRecords(lookup,entry,async rows=>{
+        const step=rows[0]
+        if (!step || step.status!==head.status) throw Error('执行记录已变化')
+        const start=readWorkflowStart({executionId,definitionId},node,step)
+        const digest=await sha256(JSON.stringify(step.input_params))
+        return {start,digest}
+      })
+    }
+    const {start,digest}=await confirm()
+    const result=await read(instanceId)
+    const same=result.steps.find(step=>step.id===executionId)
+    if (same?.nodeId!==nodeId || same.status!==start.status || (await confirm()).digest!==digest) {
+      throw Error('原起始执行与实例记录已变化，请重新核对')
+    }
+    assertCurrent()
+    return Object.freeze({...result,start,summary:`起始执行 ${executionId}，节点 ${nodeId}，输入 ${start.inputCount} 行。${result.summary}`})
+  }
   return {
-    scenarioId, assertCurrent, read,
+    scenarioId, assertCurrent, read, fromStart,
     load: () => loadRegisteredCatalog(lookup,{...source,equals:{workflow_id:definitionId}}),
     async inspect(selected: Readonly<DataRow>, verify: () => Promise<void>) {
       assertCurrent()

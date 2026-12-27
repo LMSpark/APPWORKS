@@ -56,6 +56,10 @@ it('核原方案、工作簿、参数及二级值后才交派发，不把缺失�
   const runtime = {params:'{"n":1}', values:'{"dict":{"enabled":1}}'}
   const source = {...input(),runtime,projectId:'app'}
   const original = await ExcelImportInput.capture(source)
+  const same=await ExcelImportInput.capture(source)
+  expect(await original.digest()).toBe(await same.digest())
+  const changed=await ExcelImportInput.capture({...source,templateDigest:'33'.repeat(32)})
+  expect(await original.digest()).not.toBe(await changed.digest())
   expect(await original.prepareImport(source)).toEqual({encodingId:'E1',file:source.file,...runtime})
   for (const patch of [{params:'{}'},{values:'{}'},{params:'[]'},{values:'{"a":2}'}]) {
     await expect(original.prepareImport({...source,runtime:{...runtime,...patch}})).rejects.toThrow()

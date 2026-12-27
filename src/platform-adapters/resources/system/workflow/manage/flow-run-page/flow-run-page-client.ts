@@ -38,33 +38,31 @@ export type FlowRunSubmitNode = Readonly<{
   /** 指定接收任务的目标节点。 */
   NodeId: string
   /** 本次明确选定的执行人集合。 */
-  ExecUserList?: readonly string[]
+  ExecUserList: readonly string[]
 }>
 
 /** 原实例和步骤的办理输入，包含业务表单、后继节点、意见与通知设置。 */
 export type FlowRunSubmitParams = Readonly<{
-  /** 区分本次流程提交方式。 */
-  type?: string
   /** 本次办理选定的后续节点。 */
-  nextNode?: readonly FlowRunSubmitNode[]
+  nextNode: readonly FlowRunSubmitNode[]
   /** 本次提交关联的流程标识。 */
   flowId: string
   /** 在办理实例内定位对应表单的键。 */
-  formKey?: string
+  formKey: string
   /** 正式命令的 JSON 对象。与实例表单寻址用的 FormParams 查询串独立。 */
   formParams?: JsonObject
   /** 本次提交关联的业务单据行键。 */
-  busRowid?: string
+  busRowid: string
   /** 提交时要求仍有效的当前步骤标识。 */
-  curStepId?: string
+  curStepId: string
   /** 本次处理涉及的流程对象标识。 */
-  flowObjId?: string
+  flowObjId: string
   /** 标记本次操作是否涉及退回。 */
-  isReturn?: boolean
+  isReturn: boolean
   /** 本次流程办理填写的意见。 */
-  idea?: string
+  idea: string
   /** 本次办理要求的通知方式。 */
-  notifyType?: string
+  notifyType: string
 }>
 
 /** 退回命令使用的流程实例、原步骤、适用目标节点和办理意见。 */
@@ -156,16 +154,16 @@ export class FlowRunPageClient {
       method: 'POST',
       path: '/api/Flow/FlowSubmitOrStart',
       data: {
-        type: normalizeText(params.type),
-        nextNode: params.nextNode ?? [],
+        type: params.isReturn ? '10' : '0',
+        nextNode: params.nextNode,
         flowId: normalizeText(params.flowId),
         formKey: normalizeText(params.formKey),
         ...(params.formParams === undefined ? {} : {formParams: readFlowFormParams(params.formParams)}),
         busRowid: normalizeText(params.busRowid),
         curStepId: normalizeText(params.curStepId),
         flowObjId: normalizeText(params.flowObjId),
-        isReturn: params.isReturn === true,
-        Idea: params.idea ?? '',
+        isReturn: params.isReturn,
+        Idea: params.idea,
         notifyType: normalizeText(params.notifyType),
       },
       headers: this.#headers(scope),

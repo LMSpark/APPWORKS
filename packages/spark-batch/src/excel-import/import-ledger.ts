@@ -15,7 +15,7 @@ type FileLog = Readonly<{
   type: unknown
   /** 只能是成功或整文件已作废，不代表每行结果。 */
   import_status: unknown
-  /** 原上传名称，仅用于展示。 */
+  /** 原上传名称，用于展示和比对原提交标记，不参与定位日志。 */
   uploadFileName: unknown
 }>
 /** 每次读取都必须交齐正式明细键、文件外键、目标表与数量。 */
@@ -97,4 +97,59 @@ export function describeExcelImport(file: FileLog, tables: readonly TableLog[]) 
     visibility:details.length ? 'visible' as const : 'not-visible' as const,
     rowOutcome:'unknown', replayAllowed:false} as const)
 
+}
+
+/** 业务按钮明确指定被更新的业务行，原日志为空时也必须提供原值。 */
+type TargetInput = Readonly<{
+  /** 当前业务模型的正式名称。 */
+  model: string
+  /** 提交前显式选中的正式目标行键。 */
+  key: string
+  /** 本次原查询的日志外键，未导入过的行可为空。 */
+  previousLogId: string | null
+  /** 含原模板、映射、运行参数及工作簿内容的固定输入摘要。 */
+  inputDigest:string
+  /** 用户已选择的工作簿名称，不用它推断日志主键。 */
+  workbook: string
+}>
+
+/** 重开只读取原业务留存的提交凭据。仅凭相同的文件、方案与目标无法区分多次导入。 */
+type TargetReview = Readonly<{
+  /** 含上传标记及已核日志键的原提交凭据，不授予权限。 */
+  evidence:string
+}>
+
+/** 为本次上传附加随机标记。先从原目标行取得正式新外键，再比对日志和上传标记。 */
+export function prepareExcelTarget(input: TargetInput) {
+  const model = identity(input.model), key = identity(input.key)
+  const previous = input.previousLogId === null ? null : identity(input.previousLogId)
+  const name = identity(input.workbook)
+  const suffix = /\.xlsx?$/i.exec(name)?.[0]
+  if (!suffix || /[\\/"\r\n]/.test(name)) throw Error('工作簿名不能用于原次复核')
+  const digest=input.inputDigest
+  if (!/^[a-f0-9]{64}$/.test(digest)) throw Error('导入输入摘要无效')
+  const prefix=`${name.slice(0,-suffix.length)}-`
+  const ending=`-${digest}${suffix}`
+  const uploadName = prefix + crypto.randomUUID() + ending
+  // ImportLedgerWriter 将上传名裁到 255 字符，禁止提交后才发现末尾标记无法核验。
+  if (uploadName.length > 255) throw Error('工作簿名过长，请缩短后再确认导入')
+  const receipt=(uploaded:string,id:string|null)=>JSON.stringify([model,key,digest,uploaded.slice(prefix.length,-ending.length),id])
+  return Object.freeze({
+    uploadName,
+    pendingEvidence:receipt(uploadName,null),
+    read(row:ImportTarget, file:FileLog, mode:'submitted'|TargetReview) {
+      const actual=file.uploadFileName
+      if (typeof actual!=='string' || !actual.startsWith(prefix) || !actual.endsWith(ending) ||
+        !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(actual.slice(prefix.length,-ending.length))) {
+        throw Error('工作簿、模板、映射、规则或运行参数已变化，无法匹配原次提交')
+      }
+      const evidence=receipt(actual,row.logId)
+      const matches=mode==='submitted' ? row.logId!==previous && actual===uploadName :
+        row.logId===previous && (mode.evidence===evidence || mode.evidence===receipt(actual,null))
+      if (!matches || row.key !== key || identity(row.logId) !== file.rowid ||
+        file.batch_id !== row.logId || file.type !== 'excel' ||
+        (file.import_status !== 'success' && file.import_status !== 'voided')) throw Error('原行、日志外键或本次上传标记不符')
+      return Object.freeze({model,key,logId:row.logId,evidence,inputDigest:digest,status:file.import_status,replayAllowed:false} as const)
+    },
+  })
 }

@@ -9,6 +9,7 @@ type BusinessFileTest = {
   input:Record<string,string>
   ui:Pick<PageServiceCapability,'showConfirm'|'browseFiles'|'downloadFile'>
   evidence?:string
+  targetLog?:()=>string
 }
 
 export const binding = {dataViewKey:'D1@Order@default',tagId:'TAG'}
@@ -17,8 +18,8 @@ export function menuGrant(tag:unknown = permitted) {
   return {Code:200,Type:'success',Result:{Count:1,Items:[{rowid:'NODE',conid:'D1',permCodes:[tag]}]}}
 }
 
-export async function businessPage({projectId,command,input,ui,evidence}:BusinessFileTest) {
-  const {ds,view}=makeBusinessData(evidence)
+export async function businessPage({projectId,command,input,ui,evidence,targetLog}:BusinessFileTest) {
+  const {ds,view}=makeBusinessData(evidence,targetLog)
   const runtime = new PageRuntime({pageId:'T1',scenarioIds:['D1'],mainScenarioId:'D1',loadScenario:async()=>ds})
   await runtime.load()
   await view.refresh()
@@ -31,7 +32,7 @@ export async function businessPage({projectId,command,input,ui,evidence}:Busines
   return {runtime,view,host,run,controller}
 }
 
-export function makeBusinessData(evidence?:string) {
+export function makeBusinessData(evidence?:string,targetLog?:()=>string) {
   const row = {orderId:'O1',sourceLog:'L2',folder:'original/01',receipt:evidence ?? '',params:'{"p":1}',values:'{"dict":{"v":1}}'}
   const fields = Object.keys(row)
   const ds=DataSet.fromJson({scenarioId:'D1',tables:{Receipt:{
@@ -42,8 +43,12 @@ export function makeBusinessData(evidence?:string) {
     columns:fields.map(name=>({name,type:'string',isPrimaryKey:name==='orderId'})),views:{default:{autoLoad:false}},
   }}})
   const view=ds.getView('Order')!
-  view.bindQueryExecutor({executeQuery:async owner=>DataViewLocalQuery.readonlyResult({
-    view:owner,primaryKey:'orderId',params:{},fields:new Set(fields),rows:[row,{...row,orderId:'O2'}],serverTotal:2,guard:()=>undefined,
-  })})
+  view.bindQueryExecutor({executeQuery:async owner=>{
+    const existing={...row,sourceLog:targetLog?.()??row.sourceLog}
+    const rows=owner.filterExpression && targetLog ? [existing] : [existing,{...existing,orderId:'O2'}]
+    return DataViewLocalQuery.readonlyResult({
+      view:owner,primaryKey:'orderId',params:{},fields:new Set(fields),rows,serverTotal:rows.length,guard:()=>undefined,
+    })
+  }})
   return {ds,view}
 }

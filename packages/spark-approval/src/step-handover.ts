@@ -139,3 +139,29 @@ export function readStepHandover(graph: unknown, original: HandoverRow, visible:
   return Object.freeze({step, previous, relation:resumed ? `退回恢复后${sources.size>1?relation:'转交'}，退回步骤 ${resumed}` : relation,
     next:Object.freeze(next)})
 }
+
+/** 原步骤实际执行人。执行人独立于接收人和待办，汇合时可能由他人完成。 */
+type StepDecision = Readonly<{
+  /** 原步骤办理标志。 */
+  STATUS:unknown
+  /** 当前步骤状态。 */
+  StepState:unknown
+  /** 原查询可读的接收人。 */
+  ReceiveUserId:string
+  /** 执行人不可读或未记录时显式传 null。 */
+  Executor:string|null
+}>
+
+/** 只核已落库的执行事实。多个会话可属于同一人，不能据此认领某次网络请求。 */
+export function readStepDecision(row:StepDecision) {
+  const receiver=key(row.ReceiveUserId)
+  const executor=row.Executor===null ? null : key(row.Executor)
+  const status=stateCode(row.STATUS), state=stateCode(row.StepState)
+  if (status==='1' && state==='1' && executor) {
+    return Object.freeze({kind:executor===receiver?'receiver':'other',executor,receiver} as const)
+  }
+  if (status==='0' && (state==='0' || state==='1') && !executor) {
+    return Object.freeze({kind:'pending',executor:null,receiver} as const)
+  }
+  return Object.freeze({kind:'unverified',executor:null,receiver} as const)
+}

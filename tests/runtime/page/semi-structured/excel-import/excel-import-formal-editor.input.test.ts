@@ -2,6 +2,7 @@ import {businessPage,binding,menuGrant,permitted} from '../../runtime/business-f
 import {readSingleExportLayout} from '@spark-appworks/spark-batch'
 import type {PageSelectedFile} from '@spark-appworks/spark-component'
 import {expect, it, vi} from 'vitest'
+import {buildFormalModels} from '../../structured-config/catalog/structured-config-catalog.fixture'
 import {topicModels, topicTexts} from '../../structured-config/catalog/formal-topic.fixture'
 import {EXCEL_DESIGN, excelDesignModels, designText, EXCEL_DICTIONARY, excelDictionaryReferenceModels} from './excel-import-design.fixture'
 import {sourceModels, SOURCE_SCENE} from '../../structured-config/data-code/source-picker/fixture'
@@ -28,6 +29,11 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   }, dataSpace: {
     get runtime() {return state.runtime}, design: {
       readSpaceDefinition: async ({dataSpaceId}: {dataSpaceId: string}) => ({dataSpaceId, name: 'Excel'}),
+      readTableModel:async({sourceName}:{sourceName:string})=>{
+        const fields=sourceName==='Base_ImportData_log' ? ['rowid','batch_id','type','import_status','uploadFileName']
+          : ['rowid','log_id','db_name','table_name','row_count']
+        return {...buildFormalModels({[sourceName]:fields})[0]!,sourceTableId:`${sourceName}-register`}
+      },
       readModelBatch: async ({dataSpaceId, metaNames}: {dataSpaceId: string; metaNames: string[]}) => (dataSpaceId === EXCEL_DESIGN ? excelDesignModels() : dataSpaceId === SOURCE_SCENE ? await sourceModels() : dataSpaceId===EXCEL_DICTIONARY?excelDictionaryReferenceModels():topicModels(dataSpaceId)).filter(model => metaNames.includes(model.metaName)),
       readRelations: async () => [],
     },
@@ -299,7 +305,7 @@ it.each(['accepted','revoked','wrongApp','cancel','changed','switchRow'])('publi
       return mode!=='cancel'
     })
     if(mode==='accepted'){
-      await expect(f.run()).resolves.toContain('批次未定位')
+      await expect(f.run()).resolves.toMatchObject({receipt:'accepted',target:null,message:expect.stringContaining('批次未定位')})
       expect(posted[0]?.get('encodingId')).toBe('E1')
       expect(posted[0]?.get('params')).toBe('{"p":1}')
       expect(posted[0]?.get('values')).toBe('{"dict":{"v":1}}')
@@ -308,4 +314,75 @@ it.each(['accepted','revoked','wrongApp','cancel','changed','switchRow'])('publi
     expect(checks).toBe(mode==='accepted'||mode==='revoked'?2:1)
     expect(posted).toHaveLength(mode==='accepted'?1:0)
   } finally {spy.mockRestore();f.runtime.dispose()}
+})
+
+it.each(['observed','lost','old','other-upload','changed','revoked','replaced-before'])('follows the submitted target to its formal log without replay (%s)',async mode=>{
+  completeDesign()
+  const projectId='D99A1DCE9894698799101EFD70F8FC76'
+  for (const node of state.http.records['Base_ImportData_Config']!) node['relatedappid']=projectId
+  const request=state.http.request.bind(state.http)
+  let writes=0, reads=0, grants=0, uploaded=''
+  function targetLog(){
+    if (!writes) return mode==='replaced-before' && ++reads>1?'OTHER':'L2'
+    if (mode==='old') return 'L2'
+    return mode==='changed' && ++reads>1?'REPLACED':'L3'
+  }
+  const spy=vi.spyOn(state.http,'request').mockImplementation(async config=>{
+    if(config.url === `/api/FormDesign/menus/withPermissions/${projectId}/U1`){
+      grants++
+      return menuGrant({...permitted,hasPermission:mode!=='revoked'||grants<4})
+    }
+    if(config.url!=='/api/File/importExcel') return request(config)
+    config.onTransportAttempt?.(true)
+    writes++
+    const file=config.data instanceof FormData ? config.data.get('upCtrl_Input'):null
+    if (!(file instanceof File)) throw Error('缺少工作簿')
+    uploaded=file.name
+    state.http.records['Base_ImportData_log']=['L3','latest'].map(id=>({rowid:id,batch_id:id,type:'excel',import_status:'success',
+      uploadFileName:mode==='other-upload'?'订单.xlsx':uploaded}))
+    state.http.records['Base_ImportData_log_table']=[{rowid:'D3',log_id:'L3',db_name:'db',table_name:'order',row_count:2}]
+    if (mode==='lost') throw Error('lost')
+    return {Code:200,Type:'success',Message:'导入成功'}
+  })
+  const showConfirm=vi.fn(async(_message:string)=>true)
+  const f=await businessPage({projectId,command:'business.importExcel',targetLog,
+    input:{...binding,schemeId:'E1',paramsField:'params',valuesField:'values',logField:'sourceLog'},
+    ui:{browseFiles:browse,showConfirm,downloadFile:vi.fn()}})
+  try{
+    if (mode==='replaced-before'){
+      await expect(f.run()).rejects.toThrow('已被其他导入')
+      expect(writes).toBe(0)
+      return
+    }
+    const result=await f.run()
+    expect(uploaded).toMatch(/^订单-[a-f0-9-]{36}-[a-f0-9]{64}\.xlsx$/)
+    expect(showConfirm.mock.calls[0]?.[0]).toContain(uploaded)
+    if(mode==='observed'||mode==='lost'){
+      expect(result).toMatchObject({receipt:mode==='lost'?'unknown':'accepted',target:{key:'O1',model:'Order',logId:'L3'},
+        records:[{key:'D3',logId:'L3',written:2}],replayAllowed:false})
+    } else expect(result).toMatchObject({target:null,replayAllowed:false})
+    if (mode==='observed' || mode==='lost'){
+      if(!result || typeof result!=='object' || !('proofs' in result) || !Array.isArray(result.proofs)) throw Error('缺少原凭据')
+      const evidence:unknown=result.proofs[0]?.receipt
+      if(typeof evidence!=='string') throw Error('凭据未回传')
+      const next=await businessPage({projectId,command:'business.verifyExcelImport',targetLog,evidence,
+        input:{...binding,schemeId:'E1',paramsField:'params',valuesField:'values',logField:'sourceLog',evidenceField:'receipt'},
+        ui:{browseFiles:browse,showConfirm,downloadFile:vi.fn()}})
+      try{
+        await expect(next.run()).resolves.toMatchObject({receipt:'reviewed',target:{key:'O1',logId:'L3'},records:[{key:'D3'}]})
+        const file=state.http.records['Base_ImportData_log']![0]!
+        file['uploadFileName']=uploaded.replace(/[a-f0-9-]{36}(?=-[a-f0-9]{64})/,crypto.randomUUID())
+        await expect(next.run()).rejects.toThrow('原行、日志外键或本次上传标记不符')
+        file['uploadFileName']=uploaded
+        browse.mockResolvedValueOnce([workbook('changed')])
+        await expect(next.run()).rejects.toThrow('无法匹配原次提交')
+        scope.digest='ee'.repeat(32)
+        await expect(next.run()).rejects.toThrow('无法匹配原次提交')
+        expect(showConfirm).toHaveBeenCalledOnce()
+      } finally {next.runtime.dispose()}
+    }
+    expect(f.view.currentRow?.['sourceLog']).toBe('L2')
+    await expect(f.run()).rejects.toThrow('禁止重发')
+    expect(writes).toBe(1)
+  }finally{spy.mockRestore();f.runtime.dispose()}
 })

@@ -157,7 +157,9 @@ const host = computed(() => {
     if (!source || !ds || typeof id !== 'string' || handover.value?.busy || reloadBlocked.value) return
     handover.value = {source, message:'正在核对交接步骤', busy:true}
     try {
-      const message = await queryStepHandover(ds,source.flowObjectId,id)
+      const message = await queryStepHandover(ds,{
+        flowObjectId:source.flowObjectId,flowModelId:source.flowModelId,busRowId:source.busRowId,stepId:id,
+      })
       assertCurrent()
       if (source === prepared.value) handover.value = {source,message,busy:false}
     } catch (reason) {

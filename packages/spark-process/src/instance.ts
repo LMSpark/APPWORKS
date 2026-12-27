@@ -106,3 +106,38 @@ export function readWorkflowInstance(run: InstanceRow, steps: readonly Execution
   const summary = `实例 ${target.instanceId} ${states[state]}。${warning}仅列本人可见记录，人工任务未关联。${lines.join('。') || '未查到可见节点，不能推定未执行'}。`
   return Object.freeze({instanceId:target.instanceId,definitionId:target.definitionId,status:state,unsettled,steps:Object.freeze(executions),summary})
 }
+
+/** 起始执行记录的实际输入属于当前人可见字段，不允许用最后一次输出代替。 */
+type StartExecution = ExecutionRow & Readonly<{
+  /** 执行时共用的参数表。下游可能增加其他节点，仅读正式起点。 */
+  input_params:unknown
+}>
+/** 原定义中起始节点的必要投影。 */
+type StartDefinition = Readonly<{
+  /** 正式节点键。 */
+  rowid:unknown
+  /** 节点所属定义。 */
+  workflow_id:unknown
+  /** 只认服务定义的起点 0。 */
+  position_type:unknown
+}>
+/** 运行人员指定的正式执行记录，不能用节点定义键或实例键代填。 */
+type StartSelection = Readonly<{
+  /** 明确选择的工作流定义。 */
+  definitionId:string
+  /** 起始节点本次执行的独立键。 */
+  executionId:string
+}>
+
+/** 根据已落库的起始执行反查实例。输入只给出条数，不外传原业务行，不推断定时或表操作来源。 */
+export function readWorkflowStart(target:StartSelection, node:StartDefinition, execution:StartExecution) {
+  const instanceId=key(execution.workflow_instance_id), nodeId=key(execution.node_id)
+  if (key(target.executionId)!==execution.rowid || key(target.definitionId)!==node.workflow_id ||
+    nodeId!==node.rowid || (node.position_type!==0 && node.position_type!=='0')) throw Error('执行记录并非所选定义的起始节点')
+  const inputs=typeof execution.input_params==='string'?parseJsonValue(execution.input_params):execution.input_params
+  if (!isRecord(inputs) || !Object.hasOwn(inputs,nodeId)) throw Error('未取得起始节点输入')
+  const rows=inputs[nodeId]
+  if (!Array.isArray(rows) || !rows.every(isRecord)) throw Error('起始输入无法核对')
+  return Object.freeze({definitionId:target.definitionId,executionId:target.executionId,nodeId,instanceId,
+    status:status(execution.status),inputCount:rows.length})
+}

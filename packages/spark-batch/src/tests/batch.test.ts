@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {prepareInspectionReview,describeExcelImport,prepareExcelRuleTrial,createSingleExportLayout,readSingleExportLayout,readExcelLayoutPreview,PdfInspectionTaskEvidence,validatePdfRuleConfig,validateSingleExportLayout} from '../index'
+import {prepareExcelTarget,prepareInspectionReview,describeExcelImport,prepareExcelRuleTrial,createSingleExportLayout,readSingleExportLayout,readExcelLayoutPreview,PdfInspectionTaskEvidence,validatePdfRuleConfig,validateSingleExportLayout} from '../index'
 
 it('requires a scalar id of an earlier rule, never a coerced array',()=>{
   const rule={type:'DB_EXISTS',database:{}}
@@ -204,4 +204,25 @@ it('按原任务、来源和规则结果核对 PDF 复核清单，ZIP 同名成�
   expect(await updated?.manifest(0,bytes)).not.toContain('内部原文')
   expect(await prepareInspectionReview({...row,status:'RUNNING'},history)).toBeUndefined()
   await expect(prepareInspectionReview(row,{...history,requestId:'other'})).rejects.toThrow()
+})
+
+it('matches a submitted workbook only through the original target and its new ledger key',()=>{
+  const input={model:'Order',key:'O1',inputDigest:'a'.repeat(64),previousLogId:'OLD',workbook:'原件.xlsx'}
+  const target=prepareExcelTarget(input), other=prepareExcelTarget(input)
+  const row={key:'O1',logId:'LOG'}, file={...logRow,uploadFileName:target.uploadName}
+  expect(target.uploadName).not.toBe(other.uploadName)
+  const original=target.read(row,file,'submitted')
+  expect(original).toEqual({evidence:expect.any(String),model:'Order',key:'O1',logId:'LOG',inputDigest:input.inputDigest,status:'success',replayAllowed:false})
+  expect(()=>target.read({...row,key:'O2'},file,'submitted')).toThrow()
+  expect(()=>target.read({...row,logId:'OLD'},{...file,rowid:'OLD',batch_id:'OLD'},'submitted')).toThrow()
+  expect(()=>target.read(row,{...file,uploadFileName:other.uploadName},'submitted')).toThrow()
+  expect(()=>target.read(row,{...file,batch_id:'OTHER'},'submitted')).toThrow()
+  const reopened=prepareExcelTarget({...input,previousLogId:'LOG'})
+  expect(reopened.read(row,file,original).inputDigest).toBe(input.inputDigest)
+  expect(reopened.read(row,file,{evidence:target.pendingEvidence})).toEqual(original)
+  expect(()=>reopened.read(row,{...file,uploadFileName:other.uploadName},original)).toThrow()
+  expect(()=>prepareExcelTarget({...input,previousLogId:'OTHER'}).read({...row,logId:'OTHER'},
+    {...file,rowid:'OTHER',batch_id:'OTHER'},original)).toThrow()
+  expect(()=>prepareExcelTarget({...input,previousLogId:'LOG',inputDigest:'b'.repeat(64)}).read(row,file,original)).toThrow()
+  expect(()=>prepareExcelTarget({...input,workbook:`${'A'.repeat(230)}.xlsx`})).toThrow()
 })

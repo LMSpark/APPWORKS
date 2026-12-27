@@ -92,7 +92,7 @@ export function prepareReportDelivery(order:ReportOutputOrder, initial:OutputSou
     } finally {ds.destroy()}
   }
 
-  return {reopen:!!previous,record:(proof:ReportFileEvidence)=>original.record(proof,tenantId), async execute(receiveFile?:ReceiveFile) {
+  return {reopen:!!previous,savePath:data.savePath,record:(proof:ReportFileEvidence)=>original.record(proof,tenantId), async execute(receiveFile?:ReceiveFile) {
     if (receiveFile && !previous) throw Error('下载须持有原成果证据')
     await revalidate()
     if (!previous) {

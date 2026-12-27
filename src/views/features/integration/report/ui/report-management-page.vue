@@ -252,7 +252,7 @@ const host = computed(() => {
       sourceNote.value = {page:current,...(delivery ? {delivery} : {}),text:'本次核对报表 ' + source.id + '，启用版本 ' + source.version + '，模型 ' + source.name
         + '（' + source.model + '），所属应用系统 ' + source.appName + '（' + source.appId + '）。'
         + '主表 ' + model + '，业务主键 ' + businessKey + '，关联明细 ' + (details.join('、') || '无')
-        + (order ? `。业务行 ${order.rowId}，格式 ${order.format}，存储目录 ${order.savePath}。` : '。未执行出件，仍需一条获准的业务记录和存储位置。')}
+        + (order && delivery ? `。业务行 ${order.rowId}，格式 ${order.format}，存储目录 ${delivery.savePath}。` : '。未执行出件，仍需一条获准的业务记录和存储位置。')}
     })
     if (command === 'reports.remove') await remove(row)
     if (command === 'reports.edit') open('edit', row)

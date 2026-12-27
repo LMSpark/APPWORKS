@@ -88,6 +88,7 @@
               "ReceiveUserId",
               "STARTTIME",
               "ProcessingTime",
+              "Executor",
               "STATUS",
               "StepState",
               "STEPTYPE",
@@ -115,6 +116,25 @@
           "queryConfig": {
             "allPages": true,
             "fields": ["rowid", "WFOBJID", "SendNodeModelId", "ReceiveNodeModelId", "LastStepID", "ReceiveUserId", "ReceiveUserName", "StepState", "STATUS"]
+          }
+        },
+        "handlingDecision": {
+          "autoLoad": false,
+          "autoCurrentFirst": false,
+          "autoSelectFirst": false,
+          "queryContext": {"wfid": "", "stepId": "", "currentUserId": ""},
+          "filterExpression": {
+            "logic": "and",
+            "filters": [
+              {"field": "WFOBJID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "wfid"}},
+              {"field": "rowid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "stepId"}},
+              {"field": "ReceiveUserId", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "currentUserId"}}
+            ]
+          },
+          "queryConfig": {
+            "allPages": true,
+            "cacheType": "none",
+            "fields": ["rowid", "WFOBJID", "FlowID", "WFMID", "ReceiveNodeModelId", "ReceiveUserId", "Executor", "STATUS", "StepState"]
           }
         },
         "handlingProcessed": {

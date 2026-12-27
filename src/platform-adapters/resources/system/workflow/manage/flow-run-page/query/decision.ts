@@ -1,0 +1,65 @@
+/**
+ * @module app:workflow/flow-run-page/query/decision
+ * 职责：在本人获准的原步骤上，分别核实际执行人、指定接收人和完成状态。
+ * 边界：汇合能结束其他人的步骤，不能认作其本人签收，也不结算未知命令。
+ * AI用途：回读只交付执行事实，不携带意见原文或查询凭据。
+ */
+import {readStepDecision} from '@spark-appworks/spark-approval'
+import type {DataRow,DataView} from '@spark-appworks/spark-data'
+import {captureUniqueFlowStep} from '../../flow-step-identity'
+
+/** 仅在查询授权允许读取时核实执行人，隐藏、空白与缺失均不可猜测。 */
+export function describeStepDecision(view:DataView,row:DataRow) {
+  const receiver=row['ReceiveUserId']
+  if (typeof receiver!=='string' || !receiver.trim()) return '本步未核到接收人'
+  const readable=Object.hasOwn(row,'Executor') && view.fieldAccess(row,'Executor').read==='visible'
+  const fields=['rowid','STATUS','StepState','ReceiveUserId',...(readable?['Executor']:[])]
+  captureUniqueFlowStep(view,row,fields)()
+  const person=readable?row['Executor']:null
+  const result=readStepDecision({ReceiveUserId:receiver,Executor:typeof person==='string' && person.trim()?person:null,
+    StepState:row['StepState'],STATUS:row['STATUS']})
+  switch(result.kind){
+    case 'receiver': return `原步骤由指定接收人办理，执行人 ${result.executor}`
+    case 'other': return `原步骤由其他执行人办理，执行人 ${result.executor}，不能认作接收人本人办理`
+    case 'pending': return '原步骤仍为未办'
+    case 'unverified': return '原步骤实际执行人待核'
+  }
+}
+
+/** 只读原次办理目标。条件均取自原查询，不能由后继记录反推。 */
+type DecisionTarget = Readonly<{
+  /** 原流程实例。 */
+  wfid:string
+  /** 具体步骤，不能替换为同节点的另一条。 */
+  stepId:string
+  /** 受理时的接收人。 */
+  currentUserId:string
+  /** 接收节点正式键。 */
+  nodeId:string
+  /** 当前实例对应的正式流程模型。 */
+  flowModelId:string
+  /** 每次读取均需保有原实例和本人执行域。 */
+  guard():void
+}>
+
+/** 不刷新原命令依赖的步骤与待办，使用独立命名视图重查原执行人。 */
+export async function queryStepDecision(view:DataView, target:DecisionTarget) {
+  const {wfid,stepId,currentUserId,nodeId,flowModelId,guard}=target
+  guard()
+  view.queryContext={wfid,stepId,currentUserId}
+  const result=await view.requestRefresh({defer:false})
+  guard()
+  const row=view.rows[0]
+  if (result.refreshStatus!=='read'||view.loadingError||!row||view.rows.length!==1||!view.isCompleteResult(1)||
+    view.queryContext['wfid']!==wfid||view.queryContext['stepId']!==stepId||view.queryContext['currentUserId']!==currentUserId) {
+    throw Error('未读到唯一原办理步骤')
+  }
+  const models=['FlowID','WFMID'].filter(field=>Object.hasOwn(row,field))
+  const fields=['rowid','WFOBJID','ReceiveNodeModelId','ReceiveUserId','StepState','STATUS',...models]
+  captureUniqueFlowStep(view,row,fields)()
+  if (row['rowid']!==stepId || row['WFOBJID']!==wfid || row['ReceiveUserId']!==currentUserId ||
+    row['ReceiveNodeModelId']!==nodeId || !models.length || models.some(field=>row[field]!==flowModelId)) {
+    throw Error('办理决定与原人、模型或步骤不符')
+  }
+  return describeStepDecision(view,row)
+}

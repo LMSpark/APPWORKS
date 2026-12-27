@@ -26,6 +26,8 @@ export type ExcelImportOrder = Readonly<{
 type ExcelImportSource = Readonly<{
   /** 方案所在场景。 */
   scenarioId:string
+  /** 明确绑定目标行时采用经用户确认的标记名，其余入口保持原名。 */
+  uploadName:string
   /** 当前页面持有的输入基准。 */
   check():void
 }>
@@ -43,7 +45,7 @@ export async function submitExcelImport(order:ExcelImportOrder, prepared:Awaited
     },
     send:async(headers,onTransportAttempt)=>{
       const data = new FormData()
-      data.append('upCtrl_Input',prepared.file)
+      data.append('upCtrl_Input',prepared.file,source.uploadName)
       data.append('encodingId',prepared.encodingId)
       data.append('params',prepared.params)
       data.append('values',prepared.values)

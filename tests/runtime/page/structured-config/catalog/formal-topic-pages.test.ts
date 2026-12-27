@@ -51,7 +51,10 @@ vi.mock('@/platform-adapters/lowcode-http', () => {
             : ['rowid','log_id','db_name','table_name','row_count']
           return {...buildFormalModels({[sourceName]:fields})[0]!,sourceTableId:`${sourceName}-register`}
         }
-        const fields=sourceName==='Base_Workflow_Instance'?['rowid','workflow_id','status']:['rowid','workflow_instance_id','node_id','status','error_message','retry_count','output_params']
+        if(sourceName==='Base_WorkflowNodeDefinition'){
+          return {...buildFormalModels({[sourceName]:['rowid','workflow_id','position_type']})[0]!,sourceTableId:'NODES'}
+        }
+        const fields=sourceName==='Base_Workflow_Instance'?['rowid','workflow_id','status']:['rowid','workflow_instance_id','node_id','status','error_message','retry_count','output_params','input_params']
         const model = buildFormalModels({[sourceName]:fields})[0]!
         if(sourceName==='Base_Workflow_Instance'){
           return {...model,...state.instanceSource,fields:model.fields.map(field=>field.name==='status'?{...field,id:state.statusFieldId}:field)}
@@ -577,7 +580,7 @@ describe('formal topic catalog pages', () => {
       expect(state.http.saves[0]?.table).toBe('Base_WorkflowDefinition')
     }
   })
-  it.each(['browse','read','changed-node','changed-output','other-definition','hidden','changed','database','registration','field-registration','missing-registration'])('checks one run from the selected workflow through both registered models (%s)',async mode=>{
+  it.each(['start','start-moved','start-hidden','start-trial','start-changed','browse','read','changed-node','changed-output','other-definition','hidden','changed','database','registration','field-registration','missing-registration'])('checks one run from the selected workflow through both registered models (%s)',async mode=>{
     const run={rowid:'I1',workflow_id:mode==='other-definition'?'W2':'W1',status:'RUNNING'}
     state.http.records['Base_Workflow_Instance']=[run,{...run,rowid:'I2'},{...run,rowid:'I3',workflow_id:'W3'}]
     state.http.records['Base_Workflow_NodeInstance']=[
@@ -585,6 +588,18 @@ describe('formal topic catalog pages', () => {
       {rowid:'S3',workflow_instance_id:'I1',node_id:'N1',status:'FAILED',retry_count:2,error_message:'条目失效'},
       {rowid:'S2',workflow_instance_id:'I2',node_id:'N2',status:'FAILED'},
     ]
+    const fromStart=mode.startsWith('start')
+    if(fromStart){
+      state.http.records['Base_WorkflowNodeDefinition']=[{rowid:'N2',workflow_id:'W1',position_type:mode==='start-moved'?1:0}]
+      const entry=state.http.records['Base_Workflow_NodeInstance']![2]!
+      entry['input_params']=JSON.stringify({N2:[{business:'sensitive'}],other:[{}]})
+      if(mode==='start-trial')entry['workflow_instance_id']='virtual'
+      if(mode==='start-hidden')state.http.hiddenFields['Base_Workflow_NodeInstance']=['input_params']
+      let reads=0
+      if(mode==='start-changed')state.http.beforeDefinitionRead=async table=>{
+        if(table==='Base_Workflow_NodeInstance' && ++reads===5) entry['input_params']=JSON.stringify({N2:[{business:'other'}]})
+      }
+    }
     if(mode==='hidden')state.http.hiddenFields['Base_Workflow_NodeInstance']=['status']
     if(mode==='missing-registration')state.instanceSource.sourceTableId=''
     if(mode==='database'||mode==='registration'||mode==='field-registration')state.http.beforeDefinitionRead=async table=>{
@@ -606,12 +621,20 @@ describe('formal topic catalog pages', () => {
     const router=createRouter({history:createMemoryHistory(),routes:[{path,component:Workflow,meta:{blueprintScenarioId:WORKFLOW}}]})
     await router.push(path);await router.isReady()
     const host=defineComponent({setup(){
-      useSparkComponent({type:'instance-host'}).sparkProvide(PAGE_SERVICE,{...createTestPageService(router),showPrompt:async()=>'I1'})
+      useSparkComponent({type:'instance-host'}).sparkProvide(PAGE_SERVICE,{...createTestPageService(router),showPrompt:async()=>fromStart?'S2':'I1'})
       return ()=>h(RouterView)
     }})
     const wrapper=mount(host,{attachTo:document.body,global:{plugins:[router,ElementPlus,Spark.createPlugin()]}});wrappers.push(wrapper)
     await vi.waitFor(()=>expect(wrapper.text()).toContain('入库流程'))
     await wrapper.getComponent(RendererTable).get('tbody tr').trigger('click');await flushPromises()
+    if(fromStart){
+      wrapper.findAllComponents(RendererButton).find(button=>button.props('label')==='按起始执行查实例')?.vm.$emit('click')
+      await vi.waitFor(()=>expect(wrapper.text()).toContain(mode==='start'?'起始执行 S2，节点 N2，输入 1 行。实例 I2 执行中':'未能核对运行实例'))
+      expect(wrapper.text()).not.toContain('sensitive')
+      expect(wrapper.text()).not.toContain('实例 I1')
+      expect(state.http.saves).toHaveLength(0)
+      return
+    }
     if (mode==='browse') {
       wrapper.findAllComponents(RendererButton).find(button=>button.props('label')==='运行记录')?.vm.$emit('click')
       await vi.waitFor(()=>expect(wrapper.findComponent(DataViewEntityPickerDialog).exists()).toBe(true))

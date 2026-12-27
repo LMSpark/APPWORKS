@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {selectWorkflowRun, readWorkflowInstance, reconcileWorkflowReceipts, assertWorkflowConnection, workflowExecutionOrder, workflowInputAncestors} from '../index'
+import {readWorkflowStart,selectWorkflowRun, readWorkflowInstance, reconcileWorkflowReceipts, assertWorkflowConnection, workflowExecutionOrder, workflowInputAncestors} from '../index'
 
 describe('technical workflow connections', () => {
   const graph = [
@@ -97,4 +97,19 @@ it('保留原选择的实例和登记状态，不接受跨定义选择',()=>{
   expect(Object.isFrozen(target)).toBe(true)
   expect(()=>selectWorkflowRun(row,'D2')).toThrow()
   expect(()=>selectWorkflowRun({...row,rowid:''},'D')).toThrow()
+})
+
+it('区分起始执行、共用输入的后继与另一流程，交付只读实例键并隔离原文',()=>{
+  const target={executionId:'E2',definitionId:'D1'}
+  const node={rowid:'START',workflow_id:'D1',position_type:0}
+  const step={rowid:'E2',node_id:'START',workflow_instance_id:'I2',status:'SUCCESS',
+    input_params:JSON.stringify({START:[{key:'private'}],OTHER:[{}]})}
+  const source=readWorkflowStart(target,node,step)
+  expect(source).toEqual({...target,nodeId:'START',instanceId:'I2',status:'SUCCESS',inputCount:1})
+  expect(Object.isFrozen(source)).toBe(true)
+  expect(()=>readWorkflowStart(target,{...node,position_type:1},step)).toThrow()
+  expect(()=>readWorkflowStart(target,{...node,workflow_id:'D2'},step)).toThrow()
+  for(const changed of [{rowid:'E3'},{node_id:'OTHER'},{workflow_instance_id:''},{input_params:'{}'},{input_params:{START:[1]}}]){
+    expect(()=>readWorkflowStart(target,node,{...step,...changed})).toThrow()
+  }
 })

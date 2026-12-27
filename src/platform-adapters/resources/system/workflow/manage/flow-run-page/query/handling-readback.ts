@@ -4,6 +4,7 @@
  * 边界：只读本次获准的可见结果，不补写决定或代签接收。
  * AI用途：区分原办理人可见的待办与已办变化、命令回执及后继接收。
  */
+import {queryStepDecision} from './decision'
 import {compareFlowRunSuccessors} from '@spark-appworks/spark-approval'
 import {captureUniqueFlowStep} from '../../flow-step-identity'
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
@@ -38,7 +39,7 @@ type HandlingTarget = Readonly<{
 }>
 
 /** 只保留原次正式键。重试复用同一目标，不能从当前待办或工作台页码另选。 */
-export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, target: HandlingTarget): () => Promise<string> {
+export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, target: HandlingTarget) {
   const {current,selectedTargets} = target
   const waiting = ds.getView(FLOW_WORKBENCH_WAITING_META, 'handlingWaiting')
   const original = waiting?.rows[0]
@@ -47,26 +48,33 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
   const waitingId = key(original['rowid']), currentUserId = key(original['UserID']), nodeId = key(original['NodeID'])
   const {flowObjectId:wfid, stepId, flowModelId} = page
   const context = {wfid, stepId, currentUserId}
-  return async () => {
+  return async (receipt:'confirmed'|'unknown') => {
+    const decision=ds.getView(FLOW_WORKBENCH_PROCESSED_META,'handlingDecision')
     const processed = ds.getView(FLOW_WORKBENCH_PROCESSED_META, 'handlingProcessed')
     const history = ds.getView(FLOW_WORKBENCH_PROCESSED_META)
     const step = history?.rows.find(row => row['rowid'] === stepId)
-    if (!processed || !history || !step) throw Error('缺少原步骤或已办回读视图')
+    if (!processed || !history || !step || !decision) throw Error('缺少原步骤或已办回读视图')
     const assertStep = captureUniqueFlowStep(history, step, ['rowid','WFOBJID','ReceiveNodeModelId'])
     const guard = () => {
       assertStep()
-      if (current() !== ds || readLowcodePrincipal()?.userId !== currentUserId || step['WFOBJID'] !== wfid || step['ReceiveNodeModelId'] !== nodeId
+      if (current() !== ds || ds.getView(FLOW_WORKBENCH_PROCESSED_META,'handlingDecision')!==decision || readLowcodePrincipal()?.userId !== currentUserId || step['WFOBJID'] !== wfid || step['ReceiveNodeModelId'] !== nodeId
         || ds.getView(FLOW_WORKBENCH_PROCESSED_META) !== history || ds.getView(FLOW_WORKBENCH_PROCESSED_META, 'handlingProcessed') !== processed
         || ds.getView(FLOW_WORKBENCH_WAITING_META, 'handlingWaiting') !== waiting) throw Error('原办理人、节点或回读视图已变化')
     }
     guard()
-    waiting.queryContext = {...context}
+    const readActor=()=>queryStepDecision(decision,{...context,nodeId,flowModelId,guard})
+    const actor=await readActor()
     processed.queryContext = {...context}
-    await Promise.all([waiting.refresh(), processed.refresh()])
+    if (receipt==='confirmed') {
+      waiting.queryContext = {...context}
+      await Promise.all([waiting.refresh(), processed.refresh()])
+      guard()
+      checkResult(waiting, context)
+    } else await processed.refresh()
     guard()
-    checkResult(waiting, context)
     checkResult(processed, context)
-    if (waiting.rows.length) {
+    const stillCurrent=processed.captureReadResult()
+    if (receipt==='confirmed' && waiting.rows.length) {
       captureHandlingWaiting(ds, step, flowModelId)()
       if (waiting.rows[0]?.['rowid'] !== waitingId) throw Error('同一步骤的待办键已变化')
     }
@@ -90,9 +98,12 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
       }
       seen.add(id)
     }
-    const pending = waiting.rows.length ? '本人原待办仍可见' : '本次未查到本人原待办'
+    if (await readActor()!==actor) throw Error('原办理决定已变化，请复查原步骤')
+    stillCurrent()
+    guard()
+    const pending = receipt==='unknown' ? '原命令结果仍待核验，禁止重发' : waiting.rows.length ? '本人原待办仍可见' : '本次未查到本人原待办'
     const sent = seen.size ? `本人已办中可见 ${seen.size} 条关联后继步骤` : '本次未查到关联已办'
-    const lines = [pending,sent]
+    const lines = [actor,pending,sent]
     if (selectedTargets.length) {
       const {matched,missing,additional,recipients,unverified,otherRecipients} = compareFlowRunSuccessors(selectedTargets,visible)
       for (const {nodeId:branch,ordinal,steps} of recipients) {

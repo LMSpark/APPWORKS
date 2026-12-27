@@ -36,7 +36,7 @@ export type BusinessFileCall = Readonly<{
 }>
 
 function declaration(rule:string, name:string, input:unknown) {
-  if (!isRecord(input) || !['business.importExcel','business.readExcelImport','business.exportReport','business.verifyReport','business.downloadReport'].includes(name)) return undefined
+  if (!isRecord(input) || !['business.importExcel','business.verifyExcelImport','business.readExcelImport','business.exportReport','business.verifyReport','business.downloadReport'].includes(name)) return undefined
   const nodes:unknown = JSON.parse(rule)
   if (!Array.isArray(nodes)) return undefined
   const pending:unknown[] = nodes.slice()
@@ -124,7 +124,7 @@ export function createBusinessFileHost(source:PublishedPageCommandSource, intera
       if (!fixed || busy) throw Error('未找到唯一的已发布文件动作或原操作尚未结束')
       const call = capture(source,fixed,signal)
       const id = JSON.stringify([name,call.business.dataSet?.scenarioId,call.business.dataTable?.modelBinding?.modelId,
-        call.rowId,call.options(name === 'business.readExcelImport' ? 'logField' : name === 'business.importExcel' ? 'schemeId' : 'reportId')])
+        call.rowId,call.options(name === 'business.readExcelImport' ? 'logField' : (name === 'business.importExcel' || name === 'business.verifyExcelImport') ? 'schemeId' : 'reportId')])
       if (claimed.has(id)) throw Error('原文件操作已确认或结果待核，禁止重发')
       const claim = () => {
         call.check()
@@ -140,13 +140,15 @@ export function createBusinessFileHost(source:PublishedPageCommandSource, intera
           call.read('logField')
           await call.verify()
           const result = await inspectBusinessImport({view:call.business,logField,assertCurrent:call.check})
-        await call.verify()
-        call.check()
-        return result
+          await call.verify()
+          call.check()
+          return result
         }
-        if (name === 'business.importExcel') {
+        if (name === 'business.importExcel' || name === 'business.verifyExcelImport') {
           const {importBusinessWorkbook} = await import('../semi-structured/excel-import/business-import')
-          return await importBusinessWorkbook(request)
+          if (name==='business.verifyExcelImport') return await importBusinessWorkbook(request,{kind:'verify',logField:call.options('logField')})
+          const target = Object.hasOwn(fixed,'logField') ? {kind:'target',logField:call.options('logField')} as const : {kind:'request'} as const
+          return await importBusinessWorkbook(request,target)
         }
         const {deliverBusinessReport} = await import('../integration/report/business-output')
         return await deliverBusinessReport(request,name === 'business.downloadReport' ? 'download' : name === 'business.verifyReport' ? 'verify' : 'export')

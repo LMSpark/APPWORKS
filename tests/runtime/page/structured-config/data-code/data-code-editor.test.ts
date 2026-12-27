@@ -538,3 +538,22 @@ describe('code editor formal main and node views', () => {
     expect(state.current.http.saves).toHaveLength(1)
   })
 })
+
+it('traces one business key on the actual design and checks again when the segment is removed',async()=>{
+ const loaded=vi.spyOn(LowcodeDataCode,'loadEditor'),{wrapper}=await open()
+ await vi.waitFor(()=>expect(wrapper.text()).toContain('核对业务占用'))
+ const ds=await loaded.mock.results[0]!.value,nodes=ds.getView('Base_CodeNodeDesign')!
+ const click=async(label:string)=>{
+  await wrapper.findAllComponents(RendererButton).find(item=>item.props('label')===label)!.get('button').trigger('click')
+  await flushPromises()
+ }
+ await click('核对业务占用')
+ await vi.waitFor(()=>expect(wrapper.text()).toContain('本次未查到可见分配'))
+ state.current.http.records['CodeLog']=[{rowid:'LINK',CodeDesignId:'C1',BusRowid:'BUS'}]
+ nodes.setCurrentRowById('N1');nodes.setSelectedRows([nodes.currentRow!]);await flushPromises()
+ await click('删除分段');await click('确定删除分段');await click('保存设计')
+ await vi.waitFor(()=>expect(wrapper.text()).toContain('分配 LINK'))
+ expect(wrapper.text()).toContain('业务行 BUS')
+ expect(state.current.http.saves).toEqual([])
+ expect(state.current.http.reads.filter(read=>read.table==='CodeLog')).toHaveLength(2)
+})

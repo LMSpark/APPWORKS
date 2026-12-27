@@ -5,7 +5,8 @@ import {PageRuntime, ScenarioViewConfig} from '@spark-appworks/spark-project-mod
 import {RequestState} from '@spark-appworks/spark-data'
 import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
 import {ApiBackend} from '../../api-provider/api-provider.fixture'
-import {codeModels, DESIGN} from './data-code.fixture'
+import {bindCodeUsage} from '@/platform-adapters/resources/structured-config/data-code/allocation-readback'
+import {codeModels, DESIGN,readUsageModel} from './data-code.fixture'
 import {addCodeSegment, changeCodeSegmentType} from '@/platform-adapters/resources/structured-config/data-code/segment-ops'
 import {saveCodeClasses, saveCodingSequences, saveDataCodeDesign} from '@/platform-adapters/resources/structured-config/data-code/design-ops'
 
@@ -30,13 +31,16 @@ async function open(applicationId = 'A', codeDesignId = 'C1', independentSaves =
     Dict_CodeNodeType: [{rowid: 'D1', val: '2', txt: '固定字符串', ordIdx: '1'}],
     Base_CodingSequence: [{rowid: 'S1', Name: '序号', Incre: '1', StartNo: '1', EndNo: '1', Format: '001-999'}],
     Base_CodeClassTable: [{rowid: 'K1', Name: '订单分类', BusTableName: '订单', BusFilterField: 'class_id',
-      TableRowid: 'T2', TableName: '分类', TextFieldName: 'code', ValueFieldName: 'id'}], Base_TblField: [], Base_CodeSerialPerform: [],
+      TableRowid: 'T2', TableName: '分类', TextFieldName: 'code', ValueFieldName: 'id'}], Base_TblField: [], Base_CodeSerialPerform: [],CodeLog:[],
   }
   const api = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'scope', headers: {'X-AppId': 'EXECUTION_APP'}})})
   if (independentSaves) Object.assign(api, {saveIndependently: true})
   const assembled = new LowcodeDataSpaceAssembler(api, http).assemble({config: new ScenarioViewConfig(SCENE, text),
     space: {dataSpaceId: SCENE, name: '编码设计'}, models, relations: []})
   expect(assembled.diagnostics).toEqual([])
+  bindCodeUsage(assembled.dataSet,{http,runtime:api,assertCurrent:()=>{},design:{
+    readSpaceDefinition:async()=>({dataSpaceId:SCENE,name:'Code'}),readTableModel:readUsageModel,
+  }})
   const page = new PageRuntime({pageId: 'code-contract', scenarioIds: [SCENE],
     scenarioInputs: {[SCENE]: {applicationId, codeDesignId}}, loadScenario: async () => assembled.dataSet})
   pages.push(page)

@@ -9,6 +9,7 @@ AI用途：按编码段类别选择规则弹窗，核对业务表后用原视图
     <h1>编码方案设计</h1>
     <p v-if="loading" role="status">正在读取编码设计…</p>
     <p v-if="error || queryError" role="alert">{{ error || queryError }}</p>
+    <p v-if="usage" role="status">{{ usage }}</p>
     <p v-if="unconfirmed" role="status">保存结果尚未确认，请核验保存结果。</p>
     <p v-if="newDefinition" role="status">先保存主定义，再进入设计维护分段。</p>
     <p v-if="missingDefinition" role="alert">当前应用下未找到该编码设计</p>
@@ -24,6 +25,7 @@ AI用途：按编码段类别选择规则弹窗，核对业务表后用原视图
       <CodeSegmentEditor ref="segmentEditor" :data-view-key="nodesKey" :interaction-locked="saving || loading || !!openDialog" @select="openRule" />
       <div class="structured-editor-actions">
         <RendererButton :label="unconfirmed ? '核验保存结果' : '保存设计'" button-type="primary" :disabled="busy" @click="save" />
+        <RendererButton label="核对业务占用" :disabled="busy || unconfirmed || newDefinition" @click="checkUsage" />
         <RendererButton label="取消修改" :disabled="busy || unconfirmed" @click="cancel" />
         <RendererButton label="编码类选择…" :disabled="busy || unconfirmed" @click="openCurrentClass" />
         <RendererButton label="初始化数据…" :disabled="busy" @click="openInitialization" />
@@ -46,6 +48,7 @@ import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
 import {PAGE_RUNTIME, FieldText, RendererForm, RendererButton, useSparkComponent} from '@spark-appworks/spark-component'
 import {LowcodeDataCode} from '@/platform-adapters/resources/structured-config/data-code/resource'
 import {codeNodeTypeLabel, getCodeInitializationPlan} from '@spark-appworks/spark-numbering'
+import {inspectCodeUsage} from '@/platform-adapters/resources/structured-config/data-code/allocation-readback'
 import {saveDataCodeDesign} from '@/platform-adapters/resources/structured-config/data-code/design-ops'
 import {readCodeRuleBusinessTable} from '@/platform-adapters/resources/structured-config/data-code/rule-target'
 import CodeClassSelectorDialog from './code-class-selector-dialog.vue'
@@ -76,6 +79,7 @@ const session = new NativePageRuntimeSession({
 const scene = LowcodeDataCode.designScenarioId
 const dataSet = shallowRef<DataSet>()
 const segmentEditor = ref<InstanceType<typeof CodeSegmentEditor>>()
+const usage = ref('')
 const opening = ref(false)
 let unsubscribe: (() => void) | undefined, generation = 0, active = true
 const hostTarget = computed(() => props.applicationId !== undefined || props.codeDesignId !== undefined)
@@ -146,7 +150,7 @@ function openRule(row: DataRow): void {
 watch([applicationId, codeDesignId, () => props.create], async ([app, code, create]) => {
   const own = ++generation
   unsubscribe?.(); dataSet.value = undefined; session.dispose()
-  error.value = ''; openDialog.value = ''; businessTarget.value = undefined; opening.value = true; saving.value = false
+  usage.value = ''; error.value = ''; openDialog.value = ''; businessTarget.value = undefined; opening.value = true; saving.value = false
   try {
     if (!app.trim() || !code.trim()) throw new Error('缺少唯一 applicationId 或 codeDesignId 参数')
     if (create && !hostTarget.value) throw new Error('新增编码必须由目录宿主提供完整目标')
@@ -187,7 +191,20 @@ watch([applicationId, codeDesignId, () => props.create], async ([app, code, crea
   } catch (cause) {if (active && own === generation) error.value = cause instanceof Error ? cause.message : String(cause)}
   finally {if (active && own === generation) opening.value = false}
 }, {immediate: true})
+async function checkUsage():Promise<void>{
+  const ds=dataSet.value,own=generation
+  if(!ds||busy.value||unconfirmed.value||newDefinition.value)return
+  saving.value=true;usage.value='';error.value=''
+  try{
+    const result=await inspectCodeUsage(ds)
+    if(!active||own!==generation)return
+    usage.value=result?`本次可见业务占用示例：原分配 ${result.allocationId}，业务行 ${result.rowId}。保留原分段。`
+      :'本次未查到可见分配。移除分段时仍会复查，不能据此回收编号。'
+  }catch(cause){if(active&&own===generation)error.value=cause instanceof Error?cause.message:String(cause)}
+  finally{if(active&&own===generation)saving.value=false}
+}
 async function save(): Promise<void> {
+  usage.value=''
   if (!dataSet.value || busy.value || !hasDefinition.value) return
   const own = generation
   saving.value = true; error.value = ''

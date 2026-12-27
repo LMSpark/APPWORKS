@@ -4,7 +4,7 @@ import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import type {HttpResponse,RequestConfig} from '@spark-appworks/spark-utils'
 import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
-import {createExcelCatalogBindings,startExcelSchemeCreation,saveExcelSchemeCreation,cancelExcelSchemeCreation,readExcelSchemeCreation,endExcelSchemeCreation} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/creation'
+import {inspectExcelAllocation,createExcelCatalogBindings,startExcelSchemeCreation,saveExcelSchemeCreation,cancelExcelSchemeCreation,readExcelSchemeCreation,endExcelSchemeCreation} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/creation'
 import {ApiBackend} from '../../api-provider/api-provider.fixture'
 import {buildFormalModels} from './structured-config-catalog.fixture'
 import {EXCEL,topicModels,topicTexts} from './formal-topic.fixture'
@@ -291,4 +291,61 @@ it.each(['pending','assigned','written'] as const)('checks the original scheme b
  else expect(f.command.rows[0]).toMatchObject({commandId:command,rowId:id,code:'EXCEL-002'})
  expect(f.http.allocations).toHaveLength(mode==='pending'?0:1)
  expect(f.http.saves).toHaveLength(mode==='written'?2:1)
+})
+
+const savedAllocation={rowid:'LOG',CodeDesignId:'A3A38857F7584319844A826EF9AAA881',BusRowid:'OLD',Creator:'U',UesCode:'EXCEL-005'}
+it('reopens the original allocation on another instance and only writes the missing coding once',async()=>{
+ const original=await fixture()
+ original.http.records['CodeLog']=[savedAllocation]
+ original.ds.destroy()
+ const f=await fixture(original.http,true)
+ const review=await inspectExcelAllocation(f.ds,'OLD')
+ expect(review.allocation).toEqual({rowId:'OLD',ruleId:savedAllocation.CodeDesignId,actorId:'U',allocationId:'LOG',code:'EXCEL-005'})
+ expect(f.http.saves).toEqual([])
+ if(review.status!=='pending')throw Error(review.status)
+ review.resume()
+ expect(()=>review.resume()).toThrow()
+ await saveExcelSchemeCreation(f.ds)
+ expect(f.http.saves).toHaveLength(1)
+ expect(f.http.saves[0]?.changed).toEqual([{rowid:'OLD',coding:'EXCEL-005'}])
+ const reopened=await fixture(f.http,true)
+ expect((await inspectExcelAllocation(reopened.ds,'OLD')).status).toBe('linked')
+ expect(f.http.allocations).toEqual([])
+})
+it.each(['replaced','other','missing','conflict','switched','masked','stale'])('does not reallocate or overwrite a changed association: %s',async mode=>{
+ const f=await fixture(undefined,true)
+ f.http.records['CodeLog']=[{...savedAllocation}]
+ const review=await inspectExcelAllocation(f.ds,'OLD')
+ if(review.status!=='pending')throw Error(review.status)
+ if(mode==='stale'){await f.list.refresh();expect(()=>review.resume()).toThrow()}
+ else{
+  review.resume()
+  if(mode==='replaced')f.http.records['CodeLog']=[{...savedAllocation,rowid:'OTHER'}]
+  if(mode==='other')f.http.records['CodeLog']=[{...savedAllocation,Creator:'V'}]
+  if(mode==='missing')f.http.records['CodeLog']=[]
+  if(mode==='conflict')f.http.records['Base_Import_solution']![0]!['coding']='OTHER'
+  if(mode==='switched')f.actor.id='V'
+  if(mode==='masked')f.http.maskedFields['CodeLog']=['UesCode']
+  await expect(saveExcelSchemeCreation(f.ds)).rejects.toThrow()
+ }
+ expect(f.http.saves).toEqual([])
+ expect(f.http.allocations).toEqual([])
+})
+
+it('resumes a rejected coding write from the original allocation after reopening the catalog',async()=>{
+ const original=await fixture(undefined,true),id=await original.start()
+ original.http.rejectWriteback=true
+ original.http.records['CodeLog']=[{...savedAllocation,BusRowid:id,UesCode:'EXCEL-002'}]
+ await expect(saveExcelSchemeCreation(original.ds)).rejects.toThrow()
+ expect(readExcelSchemeCreation(original.ds)).toMatchObject({phase:'writeback',unconfirmed:false})
+ expect(original.http.allocations).toHaveLength(1)
+ original.ds.destroy()
+ const next=await fixture(original.http,true)
+ const review=await inspectExcelAllocation(next.ds,id)
+ if(review.status!=='pending')throw Error(review.status)
+ review.resume()
+ await saveExcelSchemeCreation(next.ds)
+ expect(next.http.allocations).toHaveLength(1)
+ expect(next.http.saves.at(-1)?.changed).toEqual([{rowid:id,coding:'EXCEL-002'}])
+ expect(readExcelSchemeCreation(next.ds)?.phase).toBe('complete')
 })

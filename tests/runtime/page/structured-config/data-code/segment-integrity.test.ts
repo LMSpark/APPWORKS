@@ -123,3 +123,17 @@ describe('one effective segment order for code design, example and initializatio
     expect(service.http.saves).toHaveLength(0)
   })
 })
+
+it.each(['occupied','foreign','masked','late'])('checks business allocations even without a serial counter: %s',async mode=>{
+ const {ds,service}=await fixture()
+ service.http.records['CodeLog']=[{rowid:'LINK',CodeDesignId:mode==='foreign'?'C2':'C1',BusRowid:'BUS'}]
+ if(mode==='masked')service.http.maskedFields['CodeLog']=['BusRowid']
+ if(mode==='late')service.http.beforeDefinitionRead=async table=>{if(table==='CodeLog')await ds.getView('Base_CodeDesign')!.refresh()}
+ await removeCodeSegments(ds,['SEQ'])
+ if(mode==='foreign')expect((await saveDataCodeDesign(ds)).success).toBe(true)
+ else{
+  await expect(saveDataCodeDesign(ds)).rejects.toThrow(mode==='occupied'?/分配 LINK/:undefined)
+  expect(service.http.saves).toEqual([])
+ }
+ expect(service.http.reads.some(read=>read.table==='CodeLog')).toBe(true)
+})

@@ -16,10 +16,14 @@
           "toolbar": {"wrap":true,"children":[
             {"type":"r-button","props":{"label":"新增方案","permAction":"create","onBeforeRender":"bindMaintenanceAction","onClick":"createScheme"}},
             {"type":"r-button","props":{"label":"打开设计","onBeforeRender":"bindSelectedAction","onClick":"openSelectedScheme"}},
+            {"type":"r-button","props":{"label":"核验原解除结果","onBeforeRender":"bindVerifyDetach","onClick":"checkDetach"}},
+            {"type":"r-button","props":{"label":"结束复查","onBeforeRender":"bindLeaveDetach","onClick":"leaveDetach"}},
             {"type":"r-button","props":{"label":"导入批次","onBeforeRender":"bindMaintenanceAction","onClick":"openImportHistory"}},
             {"type":"r-button","props":{"label":"刷新","action":"refresh","onBeforeRender":"bindMaintenanceAction"}}
           ]},
           "actions": {"children":[
+            {"type":"r-button","props":{"label":"核对领码","onBeforeRender":"bindMaintenanceAction","onClick":"checkAllocation"}},
+            {"type":"r-button","props":{"label":"模板关联","onBeforeRender":"bindMaintenanceAction","onClick":"inspectReferences"}},
             {"type":"r-button","props":{"label":"复制KEY","onBeforeRender":"bindCopyAction","onClick":"copySchemeKey"}},
             {"type":"r-button","props":{"label":"设计","permAction":"edit","onBeforeRender":"bindDesignRowAction","onClick":"designScheme"}},
             {"type":"r-button","props":{"label":"编辑","permAction":"edit","onBeforeRender":"bindMaintenanceAction","onClick":"editScheme"}}

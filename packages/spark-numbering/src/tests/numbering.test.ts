@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest'
 import {DataViewFilterLocal} from '@spark-appworks/spark-data'
-import {codeSegmentReferenceFilter,matchCodeAllocation,CodeSequenceRange, prepareInitializationRecords, readInitializationCombinations, takeCodeSegmentNumber} from '../index'
+import {readCodeUsage, codeSegmentReferenceFilter,matchCodeAllocation,CodeSequenceRange, prepareInitializationRecords, readInitializationCombinations, takeCodeSegmentNumber} from '../index'
 
 it('never proposes an initialization predecessor outside the configured interval',()=>{
   expect(()=>new CodeSequenceRange('100-200',3).previous('101')).toThrow(/前驱/)
@@ -78,7 +78,9 @@ it('rejects ambiguous, malformed or out-of-rule combinations before returning an
 it('accepts only one exact allocation for the original actor, object and rule', () => {
   const target = {actorId:'U',rowId:'B',ruleId:'R'}
   const row = {rowid:'REL',Creator:'U',CodeDesignId:'R',BusRowid:'B',UesCode:'A-123'}
-  expect(matchCodeAllocation([row],target)).toBe('A-123')
+  const proof = matchCodeAllocation([row],target)
+  expect(proof).toEqual({...target,allocationId:'REL',code:'A-123'})
+  expect(Object.isFrozen(proof)).toBe(true)
   for (const invalid of [[],[row,row],...[{Creator:'X'},{rowid:''},{BusRowid:'C'},{CodeDesignId:'X'},{UesCode:' '},{UesCode:42}].map(change => [{...row,...change}])]) {
     expect(() => matchCodeAllocation(invalid,target)).toThrow()
   }
@@ -96,4 +98,11 @@ it('checks every removed segment and unassigned counter only in the original des
   expect(()=>codeSegmentReferenceFilter('C1',[])).toThrow(/正式/)
   // @ts-expect-error 正式号段是文本键，不接受数字转换
   expect(()=>codeSegmentReferenceFilter('C1',[1])).toThrow(/正式/)
+})
+
+it('shows reference keys for a design without returning the allocated number or granting writeback',()=>{
+  const row={rowid:'A',BusRowid:'B',CodeDesignId:'C',UesCode:'private',Creator:'someone'}
+  expect(readCodeUsage(row,'C')).toEqual({allocationId:'A',rowId:'B',ruleId:'C'})
+  expect(()=>readCodeUsage(row,'other')).toThrow()
+  expect(()=>readCodeUsage({...row,BusRowid:' '},'C')).toThrow()
 })

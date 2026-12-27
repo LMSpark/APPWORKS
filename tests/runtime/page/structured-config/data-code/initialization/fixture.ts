@@ -1,6 +1,7 @@
 import {afterEach} from 'vitest'
 import {PageRuntime,ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
+import {bindCodeUsage} from '@/platform-adapters/resources/structured-config/data-code/allocation-readback'
 import {codeService,designText,DESIGN} from '../data-code.fixture'
 
 
@@ -13,6 +14,7 @@ export async function fixture(){
     {rowid:'TIME',CodeDesignID:'C1',NodeNo:2,NodeType:3,ParameterName:'过期显示标题',CodeNodeDesignJson:'{"DateFormat":"yyyyMM"}'})
   const models=await service.readModelBatch({metaNames:Object.keys(JSON.parse(designText).tables)})
   const ds=new LowcodeDataSpaceAssembler(service.runtime,service.http).assemble({config:new ScenarioViewConfig(DESIGN,designText),space:{dataSpaceId:DESIGN,name:'Code'},models,relations:[]}).dataSet
+  bindCodeUsage(ds,{design:service,http:service.http,runtime:service.runtime,assertCurrent:()=>{}})
   const page=new PageRuntime({pageId:'init-plan',scenarioIds:[DESIGN],scenarioInputs:{[DESIGN]:{applicationId:'A',codeDesignId:'C1'}},loadScenario:async()=>ds})
   pages.push(page);await page.load();await ds.getView('Base_CodeDesign')!.refresh();await ds.getView('Base_CodeNodeDesign')!.refresh();await ds.getView('Dict_CodeNodeType')!.refresh()
   return {ds,service,page}

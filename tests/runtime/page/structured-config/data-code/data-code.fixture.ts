@@ -24,6 +24,10 @@ export function codeModels() {
   })))
 }
 
+export async function readUsageModel(){
+  const record=buildFormalModels({CodeLog:['rowid','CodeDesignId','BusRowid']})[0]!
+  return {...record,sourceName:'Base_CodeAndBusInfo',sourceTableId:'CODES',fields:record.fields.map(field=>field.primaryKey?{...field,name:'row_id'}:field)}
+}
 export function codeService() {
   const http = new ApiBackend()
   http.records = {
@@ -32,11 +36,11 @@ export function codeService() {
     Base_CodeNodeDesign: [{rowid: 'N1', CodeDesignID: 'C1', NodeNo: 1, NodeType: 2, ParameterName: 'A', CodeNodeDesignJson: '{"ConstString":"A"}'},
       {rowid: 'N2', CodeDesignID: 'C2', NodeNo: 1, NodeType: 2, ParameterName: 'B', CodeNodeDesignJson: '{"ConstString":"B"}'}],
     Dict_CodeNodeType: [{rowid: 'D2', val: '2', txt: '固定字符串', ordIdx: '2'}],
-    Base_CodingSequence: [], Base_CodeClassTable: [], Base_TblField: [], Base_CodeSerialPerform: [],
+    Base_CodingSequence: [], Base_CodeClassTable: [], Base_TblField: [], Base_CodeSerialPerform: [],CodeLog:[],
   }
   const readRequestScope = vi.fn(() => ({token: 'scope', headers: {'X-AppId': 'EXECUTION_APP'}}))
   const models = codeModels()
-  return {http, runtime: new DataSpaceRuntimeApi({http, readScope: readRequestScope}), readRequestScope,
+  return {http, readTableModel:readUsageModel,runtime: new DataSpaceRuntimeApi({http, readScope: readRequestScope}), readRequestScope,
     readSpaceDefinition: async ({dataSpaceId}: {dataSpaceId: string}) => ({dataSpaceId, name: '编码设计'}),
     readModelBatch: async ({metaNames}: {metaNames: string[]}) => models.filter(model => metaNames.includes(model.metaName)),
     readRelations: async () => [],

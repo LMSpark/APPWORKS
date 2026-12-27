@@ -30,7 +30,8 @@ import {buildDataViewKey, RequestState, type DataRow, type DataView, settleViewS
 import * as SparkComponent from '@spark-appworks/spark-component'
 import {APPLICATION_CATALOG_PROJECT_ID, resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
 import {LowcodeExcelImport} from '@/platform-adapters/resources/semi-structured/excel-import/resource'
-import {startExcelSchemeCreation,saveExcelSchemeCreation,cancelExcelSchemeCreation,readExcelSchemeCreation,endExcelSchemeCreation} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/creation'
+import {inspectTemplateReferences,pendingTemplateDetach,verifyTemplateDetach,leaveTemplateVerification} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/template-reference'
+import {inspectExcelAllocation,startExcelSchemeCreation,saveExcelSchemeCreation,cancelExcelSchemeCreation,readExcelSchemeCreation,endExcelSchemeCreation} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/creation'
 import {selectExcelTemplate,cancelExcelTemplate,saveExcelTemplate,readExcelTemplate,retainExcelTemplate} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/template'
 import ExcelImportHistoryDialog from './excel-import-history-dialog.vue'
 import type {ExcelImportOrigin} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/import-ledger'
@@ -68,10 +69,11 @@ const creationSaved=computed(()=>creating.value&&creation.value?.phase!=='input'
 const pending=computed(()=>{revision.value;return view.value?.hasEditingChanges()===true||view.value?.dirtyTracking.hasPendingChanges()===true})
 const unconfirmed=computed(()=>{revision.value;return view.value?.hasUnconfirmedSave===true||creation.value?.unconfirmed===true||templateUpload.value?.unconfirmed===true})
 const querying=computed(()=>{revision.value;return loading.value||view.value?.requestState===RequestState.Loading||view.value?.requestState===RequestState.Preparing})
-const locked=computed(()=>showHistory.value||querying.value||acting.value||editingId.value!==undefined||pending.value||unconfirmed.value||!!designTarget.value)
-useSystemPageDirtySource({get isDirty(){return acting.value||pending.value||unconfirmed.value||designPending.value||creating.value||templatePending.value}})
-onBeforeRouteLeave(()=>!acting.value&&!pending.value&&!unconfirmed.value&&!designPending.value&&!creating.value&&!templatePending.value)
-onBeforeRouteUpdate(()=>!acting.value&&!pending.value&&!unconfirmed.value&&!designPending.value&&!creating.value&&!templatePending.value)
+const detaching=computed(()=>{revision.value;const ds=view.value?.dataSet;return ds?pendingTemplateDetach(ds):undefined})
+const locked=computed(()=>!!detaching.value||showHistory.value||querying.value||acting.value||editingId.value!==undefined||pending.value||unconfirmed.value||!!designTarget.value)
+useSystemPageDirtySource({get isDirty(){return !!detaching.value||acting.value||pending.value||unconfirmed.value||designPending.value||creating.value||templatePending.value}})
+onBeforeRouteLeave(()=>!detaching.value&&!acting.value&&!pending.value&&!unconfirmed.value&&!designPending.value&&!creating.value&&!templatePending.value)
+onBeforeRouteUpdate(()=>!detaching.value&&!acting.value&&!pending.value&&!unconfirmed.value&&!designPending.value&&!creating.value&&!templatePending.value)
 let unsubscribe: (() => void) | undefined, generation = 0, active = true
 const selected= computed(() => {
   revision.value
@@ -106,6 +108,57 @@ async function copyKey(row:DataRow):Promise<void>{
   if(active&&own===generation)pageService.showMessage(`已复制 KEY：${id}`,'success')
  }catch{if(active&&own===generation)error.value=requested?'复制失败，请手动复制':'方案KEY不可读或原查询已失效'}
  finally{if(active&&own===generation)acting.value=false}
+}
+async function inspectAllocation(row:DataRow):Promise<void>{
+ const target=view.value,ds=target?.dataSet,id=target?.getPkKey(row),own=generation
+ if(!ds||!pageService||locked.value||typeof id!=='string')return
+ acting.value=true;error.value=''
+ let resume=false
+ try{
+  const result=await inspectExcelAllocation(ds,id)
+  if(!active||own!==generation)return
+  const {code,allocationId}=result.allocation
+  const detail=`方案 ${id}，原分配 ${allocationId}，编号 ${code}`
+  if(result.status!=='pending'){
+   await pageService.showAlert(detail+(result.status==='linked'?'，原方案已写入该编号。':'，当前不可回写。'),'原领码记录')
+   return
+  }
+  if(!await pageService.showConfirm(detail+'。是否仅将此编号写回原方案？不会重新领码。','核对原领码',{confirmText:'回写原编号',cancelText:'取消'}))return
+  if(!active||own!==generation)return
+  result.resume();editingId.value=id;resume=true
+ }catch(cause){if(active&&own===generation)error.value=cause instanceof Error?cause.message:String(cause)}
+ finally{if(active&&own===generation){acting.value=false;revision.value++}}
+ if(resume&&active&&own===generation)await saveEdit()
+}
+
+async function templateAssociation(input:DataRow|'verify'|'leave'):Promise<void>{
+ const action=typeof input==='string'?input:'inspect'
+ const target=view.value,ds=target?.dataSet,own=generation
+ if(!target||!ds||!pageService||acting.value||action==='inspect'&&locked.value)return
+ acting.value=true;error.value=''
+ try{
+  if(typeof input!=='string'){
+   const id=target.getPkKey(input)
+   if(typeof id!=='string')throw Error('模板关联缺少原方案键')
+   const review=await inspectTemplateReferences(ds,id)
+   if(!active||own!==generation)return
+   const {fileKey,digest,ownerIds}=review.references.original
+   const detail=`原件 ${fileKey}，SHA-256 ${digest}。当前可见的方案键为 ${ownerIds.join('、')}。`
+   if(review.status==='readonly'){
+    await pageService.showAlert(detail+'本次仅可查看。','模板关联')
+    return
+   }
+   if(!await pageService.showConfirm(detail+`仅解除方案 ${id} 的关联并保留原件？重新关联前该方案不能按原模板导入。`,'模板关联',{type:'warning',confirmText:'仅解除本方案',cancelText:'保留关联'}))return
+   if(!active||own!==generation)return
+   await review.detach()
+  }else if(action==='verify')await verifyTemplateDetach(ds)
+  else leaveTemplateVerification(ds)
+  if(!active||own!==generation)return
+  const message=action==='leave'?'解除保存已确认，原件或其他关联仍待核对':'已解除当前方案关联，原件和其他可见引用已核实'
+  pageService.showMessage(message,action==='leave'?'warning':'success')
+  await refreshCreationCatalog(target,message)
+ }catch(cause){if(active&&own===generation)error.value=cause instanceof Error?cause.message:String(cause)}
+ finally{if(active&&own===generation){acting.value=false;revision.value++}}
 }
 function editRow(row:DataRow):void{
   const target=view.value,id=target?.getPkKey(row)
@@ -211,6 +264,7 @@ function makeCatalogHost(runtime:PageRuntime,editable:boolean){
       editable, locked:()=>locked.value, selected:()=>!!designId(selected.value), canDesign:(row:DataRow|null|undefined)=>!!designId(row), canCopy:()=>!!pageService?.copyText,
       error:()=>error.value||catalogReadError.value,
       historyResult:()=>historyResult.value,
+      detachState:()=>({pending:detaching.value,busy:acting.value||querying.value}),
       retainedOutcome:()=>creation.value?.retained,
       editState:()=>({
         id:editingId.value, creating:creating.value, acting:acting.value, pending:pending.value,
@@ -229,6 +283,11 @@ function makeCatalogHost(runtime:PageRuntime,editable:boolean){
       if(command==='excel.catalog.retainTemplate'){await retainTemplate();return}
       if(command==='excel.catalog.endCreation'){await endCreation();return}
     }
+    if(editable&&detaching.value&&!querying.value){
+      if(command==='excel.catalog.verifyDetach')await templateAssociation('verify')
+      if(command==='excel.catalog.leaveDetach')await templateAssociation('leave')
+      return
+    }
     if(!editable||locked.value)return
     if(command==='excel.catalog.history'){historyResult.value='';showHistory.value=true;return}
     if(command==='excel.catalog.create'){await createScheme();return}
@@ -237,6 +296,8 @@ function makeCatalogHost(runtime:PageRuntime,editable:boolean){
     const row=target?.rows.find(record=>target.getPkKey(record)===input)
     if(!row)return
     if(command==='excel.catalog.select')choose(row)
+    else if(command==='excel.catalog.allocation')await inspectAllocation(row)
+    else if(command==='excel.catalog.references')await templateAssociation(row)
     else if(command==='excel.catalog.copy')await copyKey(row)
     else if(command==='excel.catalog.design')openEditor(row)
     else if(command==='excel.catalog.edit')editRow(row)

@@ -5,6 +5,7 @@ import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import type {HttpResponse,RequestConfig} from '@spark-appworks/spark-utils'
 import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
 import {createExcelCatalogBindings,startExcelSchemeCreation,saveExcelSchemeCreation} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/creation'
+import {inspectTemplateReferences,verifyTemplateDetach,pendingTemplateDetach,leaveTemplateVerification} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/template-reference'
 import {selectExcelTemplate,cancelExcelTemplate,saveExcelTemplate,readExcelTemplate,retainExcelTemplate} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/template'
 import {ApiBackend} from '../../api-provider/api-provider.fixture'
 import {EXCEL,topicModels,topicTexts} from './formal-topic.fixture'
@@ -251,4 +252,89 @@ it.each(['publish','confirm','retain'])('rechecks the business link after file d
  expect(f.http.files.filter(request=>request.url==='/api/File/UploadFile')).toHaveLength(1)
  expect(f.http.saves.length).toBe(phase==='confirm'?1:0)
  expect(scheme['templatePath']).toBe('/tenant/xlsxtemp/other.xlsx')
+})
+
+async function linked(){
+ const f=await fixture()
+ f.http.records['Base_Import_solution']!.push({rowid:'S2',solutionName:'另一个方案',coding:'EXCEL2',templatePath:'/tenant/xlsxtemp/old.xlsx'})
+ const review=await inspectTemplateReferences(f.ds,'S1')
+ if(review.status!=='linked')throw Error('不能核对原方案')
+ return {...f,review}
+}
+it('unlinks only the selected scheme and reopens the other reference on the same file version',async()=>{
+ const f=await linked()
+ expect(f.review.references.original.ownerIds).toEqual(['S1','S2'])
+ expect(f.http.saves).toEqual([])
+ await f.review.detach()
+ expect(f.http.saves).toHaveLength(1)
+ expect(f.http.saves[0]?.changed).toEqual([{rowid:'S1',templatePath:null}])
+ expect(f.http.files.map(file=>file.url)).toEqual(Array(3).fill('/api/File/DownFile'))
+ expect(pendingTemplateDetach(f.ds)).toBeUndefined()
+ const next=await fixture()
+ next.http.records=f.http.records
+ await next.list.refresh()
+ const again=await inspectTemplateReferences(next.ds,'S2')
+ expect(again.references.original).toEqual({...f.review.references.original,ownerIds:['S2']})
+ await expect(inspectTemplateReferences(next.ds,'S1')).rejects.toThrow()
+ await expect(f.review.detach()).rejects.toThrow()
+ expect(f.http.saves).toHaveLength(1)
+})
+it.each(['switched','relinked','other','content','hidden','stale','during-read'])('keeps both associations on conflict before detach: %s',async mode=>{
+ const f=await linked(),rows=f.http.records['Base_Import_solution']!
+ if(mode==='switched')f.scope.token='changed'
+ if(mode==='relinked')rows[0]!['templatePath']='/tenant/xlsxtemp/new.xlsx'
+ if(mode==='other')rows[1]!['templatePath']=null
+ if(mode==='content')f.http.stored[0]=1
+ if(mode==='hidden')f.http.maskedFields['Base_Import_solution']=['templatePath']
+ if(mode==='stale')await f.list.refresh()
+ if(mode==='during-read')f.http.onDownload=()=>{rows[0]!['templatePath']=null}
+ await expect(f.review.detach()).rejects.toThrow()
+ expect(f.http.saves).toEqual([])
+})
+it('verifies an unknown detach without submitting the path again',async()=>{
+ const f=await linked()
+ f.http.failAfterWrite=true
+ await expect(f.review.detach()).rejects.toThrow()
+ expect(pendingTemplateDetach(f.ds)).toEqual({id:'S1',confirmed:false})
+ expect(()=>leaveTemplateVerification(f.ds)).toThrow()
+ await expect(verifyTemplateDetach(f.ds)).rejects.toThrow()
+ expect(f.http.saves).toHaveLength(1)
+})
+it('rechecks a confirmed path after a failed original file read without a second save',async()=>{
+ const f=await linked()
+ f.http.onDownload=()=>{if(f.http.saves.length)f.http.failRead=true}
+ await expect(f.review.detach()).rejects.toThrow(/解除保存已确认/)
+ expect(pendingTemplateDetach(f.ds)).toEqual({id:'S1',confirmed:true})
+ delete f.http.onDownload
+ await verifyTemplateDetach(f.ds)
+ expect(pendingTemplateDetach(f.ds)).toBeUndefined()
+ expect(f.http.saves).toHaveLength(1)
+})
+
+it('discards only its own rejected path change and allows a fresh decision',async()=>{
+ const f=await linked()
+ f.http.rejectNextSave=true
+ await expect(f.review.detach()).rejects.toThrow()
+ expect(pendingTemplateDetach(f.ds)).toBeUndefined()
+ expect(f.target.hasEditingChanges()).toBe(false)
+ expect(f.target.dirtyTracking.hasPendingChanges()).toBe(false)
+ expect((await inspectTemplateReferences(f.ds,'S1')).status).toBe('linked')
+})
+
+it('does not report a verified detach when the other owner disappears during the final file read',async()=>{
+ const f=await linked()
+ f.http.onDownload=()=>{if(f.http.saves.length)f.http.records['Base_Import_solution']![1]!['templatePath']=null}
+ await expect(f.review.detach()).rejects.toThrow(/已确认/)
+ expect(pendingTemplateDetach(f.ds)?.confirmed).toBe(true)
+ leaveTemplateVerification(f.ds)
+ expect(f.http.saves).toHaveLength(1)
+})
+
+it('does not equate an omitted transform setting with an explicit null during template review',async()=>{
+ const f=await linked()
+ const row=f.http.records['Base_Import_solution']![0]!
+ expect(row['transform_enabled']).toBeUndefined()
+ f.http.onDownload=()=>{row['transform_enabled']=null}
+ await expect(f.review.detach()).rejects.toThrow(/原方案已变化/)
+ expect(f.http.saves).toEqual([])
 })

@@ -55,6 +55,8 @@
 
 ## 验收标准
 
+2026-12-27 [第 1307 批](../data-space-retirement-ledger.md#appworks-handoff-1307)（主仓 main，本地合并验收通过，实服另验）。按计划文件名核原 22 项，限一个合并批。02 出件范围已绑定。逐项列明实际接收路径和未核条件。
+
 2026-12-27 [第 1306 批](../data-space-retirement-ledger.md#appworks-handoff-1306)（主仓 main，原编号合并验收通过）。按计划文件名核余下 22 项，限一个合并批。02 出件范围已绑定。逐项列明实际接收路径和未核条件。
 
 2026-12-27 [第 1304 批](../data-space-retirement-ledger.md#appworks-scope-1304)（主仓 main，本地合并验收通过）。按计划文件名核原 23 项，限一个合并批。02 出件复查已接。逐项列明实际接收路径和未核条件。

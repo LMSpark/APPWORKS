@@ -8,6 +8,7 @@ import {ExcelImportInput, prepareExcelRuleTrial} from '@spark-appworks/spark-bat
 import type {DataSet, DataViewFilterTree} from '@spark-appworks/spark-data'
 import {fingerprint} from '../../../api/request-input-shared'
 import {lowcodeApi} from '../../../lowcode-http'
+import {excelTemplateLocator} from './catalog/template-locator'
 import {previewExcelLayout} from './layout-preview'
 import {readExcelTransformRows} from './metadata/queries'
 
@@ -34,15 +35,11 @@ type TemplateDigestRead = Readonly<{
 async function readTemplateDigest(input: TemplateDigestRead): Promise<string> {
   const {templatePath, check} = input
   const tenant = lowcodeApi.readRequestScope().headers['tenant-id']
-  if (typeof tenant !== 'string' || !tenant.trim() || tenant !== tenant.trim()) throw Error('模板路径不能定位')
-  const prefix = `/${tenant}/xlsxtemp/`
-  if (!templatePath.startsWith(prefix) || templatePath !== templatePath.trim()) throw Error('模板路径不能定位')
-  const fileName = templatePath.slice(prefix.length)
-  if (!fileName || /[/\\]/.test(fileName) || fileName === '.' || fileName === '..') throw Error('模板路径不能定位')
+  const locator = excelTemplateLocator(templatePath,tenant)
   check()
   let digest: string
   try {
-    digest = await lowcodeApi.design.readFileHash({appType:'xlsxtemp', customPath:'xlsxtemp', fileName})
+    digest = await lowcodeApi.design.readFileHash(locator)
   } catch (cause) {
     throw new Error('模板不可读，无法固定导入输入', {cause})
   }

@@ -41,6 +41,10 @@ vi.mock('@/platform-adapters/lowcode-http', () => {
     get runtime() {return state.runtime}, design: {
       readSpaceDefinition: async ({dataSpaceId}: {dataSpaceId: string}) => ({dataSpaceId, name: 'formal topic'}),
       readTableModel:async({sourceName}:{sourceName:string})=>{
+        if(sourceName==='Base_CodeAndBusInfo'){
+          const model=buildFormalModels({[sourceName]:['rowid','CodeDesignId','BusRowid','Creator','UesCode']})[0]!
+          return {...model,sourceTableId:'CODES',fields:model.fields.map(field=>field.primaryKey?{...field,name:'row_id'}:field)}
+        }
         if(sourceName==='Base_ImportData_log'||sourceName==='Base_ImportData_log_table'){
           const fields=sourceName==='Base_ImportData_log'
             ? ['rowid','batch_id','type','import_status','uploadFileName']
@@ -367,7 +371,13 @@ describe('formal topic catalog pages', () => {
     else{expect(copy).toHaveBeenCalledWith('E2');if(mode==='failure'){expect(wrapper.text()).toContain('复制失败');expect(message).not.toHaveBeenCalled()}else expect(message).toHaveBeenCalledWith('已复制 KEY：E2','success')}
     expect(state.http.saves).toEqual([]);expect(state.http.reads).toHaveLength(reads);expect((state.http as TopicBackend).templateRequests).toEqual([])
   })
-  it.each(['cancel','upload','multiple','stale'] as const)('uses standard Excel template buttons through %s',async mode=>{
+  it.each(['cancel','upload','multiple','stale','allocation','detach','keep'] as const)('uses standard Excel catalog buttons through %s',async mode=>{
+    const confirm=vi.fn(async()=>mode!=='keep')
+    if(mode==='allocation'){
+      state.http.records['Base_Import_solution']![0]!['coding']=''
+      state.http.records['Base_CodeAndBusInfo']=[{rowid:'LOG',Creator:'U',BusRowid:'E1',CodeDesignId:'A3A38857F7584319844A826EF9AAA881',UesCode:'X-041'}]
+    }
+    if(mode==='detach'||mode==='keep')state.http.records['Base_Import_solution']![0]!['templatePath']='/tenant/xlsxtemp/old.xlsx'
     const router=createRouter({history:createMemoryHistory(),routes:[{path:'/catalog',component:Excel,meta:{blueprintScenarioId:EXCEL}}]});await router.push('/catalog');await router.isReady()
     const file=new File([new Uint8Array([0,255])],'chosen.xlsx')
     const selected={name:file.name,size:file.size,type:file.type,lastModified:file.lastModified,file}
@@ -376,10 +386,21 @@ describe('formal topic catalog pages', () => {
       if(mode==='stale')await refreshCatalog()
       return mode==='multiple'?[selected,selected]:[selected]
     }),upload=vi.fn(async()=>{throw Error('page upload forbidden')})
-    const wrapper=mount(defineComponent({setup(){const {sparkProvide}=useSparkComponent({type:'excel-template-host'});const service:PageServiceCapability={copyText:async()=>{},showMessage:()=>{},showConfirm:async()=>true,showPrompt:async()=>null,showAlert:async()=>{},showDialog:async()=>'cancel',selectEntities:async()=>[],browseFiles:browse,downloadFile:async()=>{},openUrl:async()=>{},assignUrl:async()=>{},replaceUrl:async()=>{},toggleFullscreen:async()=>{},readDesktopNotificationPermission:()=>'unsupported',requestDesktopNotificationPermission:async()=>'unsupported',showDesktopNotification:async()=>{},uploadFiles:upload,showLoading:()=>{},navigate:()=>{}};sparkProvide(PAGE_SERVICE,service);return()=>h(RouterView)}}),{attachTo:document.body,global:{plugins:[router,ElementPlus,Spark.createPlugin()]}});wrappers.push(wrapper);await vi.waitFor(()=>expect(wrapper.text()).toContain('订单导入'))
+    const wrapper=mount(defineComponent({setup(){const {sparkProvide}=useSparkComponent({type:'excel-template-host'});const service:PageServiceCapability={copyText:async()=>{},showMessage:()=>{},showConfirm:confirm,showPrompt:async()=>null,showAlert:async()=>{},showDialog:async()=>'cancel',selectEntities:async()=>[],browseFiles:browse,downloadFile:async()=>{},openUrl:async()=>{},assignUrl:async()=>{},replaceUrl:async()=>{},toggleFullscreen:async()=>{},readDesktopNotificationPermission:()=>'unsupported',requestDesktopNotificationPermission:async()=>'unsupported',showDesktopNotification:async()=>{},uploadFiles:upload,showLoading:()=>{},navigate:()=>{}};sparkProvide(PAGE_SERVICE,service);return()=>h(RouterView)}}),{attachTo:document.body,global:{plugins:[router,ElementPlus,Spark.createPlugin()]}});wrappers.push(wrapper);await vi.waitFor(()=>expect(wrapper.text()).toContain('订单导入'))
     const click=async(label:string)=>{const button=wrapper.findAll('button').find(item=>item.text()===label);expect(button,label).toBeDefined();await button!.trigger('click');await flushPromises()}
     const catalog=wrapper.getComponent(SparkPageRenderer).props('pageRuntime').getDataSet(EXCEL)?.getView('Base_Import_solution')
     refreshCatalog=async()=>await catalog?.refresh()
+    if(mode==='allocation'||mode==='detach'||mode==='keep'){
+      await click(mode==='allocation'?'核对领码':'模板关联')
+      await vi.waitFor(()=>expect(confirm,wrapper.text()).toHaveBeenCalledOnce())
+      if(mode==='keep'){expect(state.http.saves).toEqual([]);return}
+      await vi.waitFor(()=>expect(state.http.saves,wrapper.text()).toHaveLength(1))
+      expect(state.http.saves[0]?.changed).toEqual([mode==='allocation'?{rowid:'E1',coding:'X-041'}:{rowid:'E1',templatePath:null}])
+      expect((state.http as TopicBackend).allocations).toBe(0)
+      if(mode==='allocation')await vi.waitFor(()=>expect(wrapper.text()).toContain('X-041'))
+      else await vi.waitFor(()=>expect((state.http as TopicBackend).templateRequests.map(req=>req.url)).toEqual(Array(3).fill('/api/File/DownFile')))
+      return
+    }
     await click('编辑');await click('选择模板');expect(browse).toHaveBeenCalledWith({title:'选择Excel模板',accept:'.xls,.xlsx',multiple:false});expect(upload).not.toHaveBeenCalled();expect(state.http.saves).toEqual([])
     if(mode==='multiple'){
       expect(wrapper.getComponent(RendererDialog).text()).toContain('每次只能选择一个 Excel 模板')

@@ -162,3 +162,18 @@ async function chooseSchemeTemplate() { await runCatalogAction('chooseTemplate')
 async function cancelSchemeTemplate() { await runCatalogAction('cancelTemplate') }
 async function retainSchemeTemplate() { await runCatalogAction('retainTemplate') }
 async function uploadSchemeTemplate() { await runCatalogAction('uploadTemplate') }
+
+function bindVerifyDetach() {
+  const state = catalog?.detachState()
+  return {visible:!!state?.pending, disabled:!!state?.busy, label:state?.pending?.confirmed ? '复查原件与关联' : '核验原解除结果'}
+}
+
+function bindLeaveDetach() {
+  const state = catalog?.detachState()
+  return {visible:!!state?.pending?.confirmed, disabled:!!state?.busy}
+}
+
+async function checkAllocation(row) { await runCatalogAction('allocation', row) }
+async function inspectReferences(row) { await runCatalogAction('references', row) }
+async function checkDetach() { await runCatalogAction('verifyDetach') }
+async function leaveDetach() { await runCatalogAction('leaveDetach') }

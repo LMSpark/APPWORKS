@@ -15,9 +15,17 @@
       }, "editorTarget": {
         "autoLoad": false, "autoCurrentFirst": true, "autoSelectFirst": false, "selectionDelimiter": "", "commitMode": "staged",
         "queryContext": {"importConfigId": ""},
-        "queryConfig": {"fields": ["rowid", "coding", "solutionName", "description", "dataSetId", "templatePath", "transform_enabled"]},
+        "queryConfig": {"cacheType": "none", "fields": ["rowid", "coding", "solutionName", "description", "dataSetId", "templatePath", "transform_enabled"]},
         "filterExpression": {"field": "rowid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "importConfigId"}}
       }}
+    },
+    "TemplateContent": {
+      "resourceType": "logical-view", "resourceId": "excel:template-content",
+      "columns": [
+        {"name": "schemeId", "type": "string", "isPrimaryKey": true},
+        {"name": "digest", "type": "string"}
+      ],
+      "views": {"default": {"autoLoad": false, "queryContext": {"schemeId": ""}, "queryConfig": {"pagination": "none", "cacheType": "none"}}}
     },
     "TemplateVerification": {
       "resourceType": "logical-view", "resourceId": "excel:template-verification",

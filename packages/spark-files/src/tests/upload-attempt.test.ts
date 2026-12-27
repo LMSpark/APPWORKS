@@ -1,5 +1,5 @@
 import {expect, it, vi} from 'vitest'
-import {FileUploadAttempt, FileUploadUnconfirmed, verifyRegisteredFile} from '../index'
+import {FileReferences, FileUploadAttempt, FileUploadUnconfirmed, verifyRegisteredFile} from '../index'
 
 function fixture() {
   const file = new File(['a'],'a.pdf')
@@ -110,4 +110,20 @@ it('rejects a processing version rollback when the reader reuses the same object
   await expect(verifyRegisteredFile({file,fileId:record.fileId,bytes:Uint8Array.of(97),read:async()=>record,
     download:async()=>{record.statusVersion=3;return Uint8Array.of(97)},assertCurrent:()=>undefined,
   })).rejects.toThrow('处理版本')
+})
+
+it('checks the exact original version and remaining business references independently of ordering',()=>{
+  const list={fileKey:'/A/doc',digest:'a'.repeat(64),ownerIds:['B','A']}
+  const refs=new FileReferences(list,'A')
+  list.ownerIds.pop()
+  expect(refs.remaining).toEqual(['B'])
+  refs.verify({...list,ownerIds:['A','B']},'linked')
+  refs.verify(list,'detached')
+  for(const change of [{ownerIds:[]},{ownerIds:['B','B']},{ownerIds:['A']},{fileKey:'/B/doc'},{digest:'b'.repeat(64)}]){
+    expect(()=>refs.verify({...list,...change},'detached')).toThrow()
+  }
+  expect(()=>refs.verify(list,'linked')).toThrow()
+  expect(()=>new FileReferences(list,'A')).toThrow()
+  const only=new FileReferences(list,'B')
+  only.verify({...list,ownerIds:[]},'detached')
 })

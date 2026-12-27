@@ -14,18 +14,16 @@ import {
 } from '@spark-appworks/spark-data'
 import { ExcelTemplateUploadResource, LowcodeDesignFileUpload } from '@/platform-adapters/api'
 import type {HttpClientBase} from '@spark-appworks/spark-utils'
+import {bindingFields,schemeBinding,type SchemeBinding} from './template-locator'
+import {registerTemplateReferences} from './template-reference'
 import {empty} from '@/platform-adapters/resources/wire-value-shared'
 
 const model='Base_Import_solution',scene='36B01771C627B9BF5CD493DC75B996A1'
 /** 模板交互阶段；文件确认与方案发布分开，retained明确表示已保留而未发布。 */
 type ExcelTemplatePhase='selected'|'upload'|'publication'|'complete'|'retained'
-const bindingFields=['coding','dataSetId','transform_enabled'] as const
-type SchemeBinding=Readonly<{coding:unknown;dataSetId:unknown;transform_enabled:unknown}>
-function schemeBinding(row:DataRow):SchemeBinding{
- return {coding:row['coding'],dataSetId:row['dataSetId'],transform_enabled:row['transform_enabled']}
-}
+
 type Intent={id:string;binding:SchemeBinding;file:File|undefined;name:string;phase:ExcelTemplatePhase;verificationPath?:string;commandId:string|undefined;oldPath:unknown;wasAdded:boolean;retainedPath:string|undefined;ready:(()=>void)|undefined;pathConfirmed:boolean}
-type State={checking?:(()=>void);verify:BindCommandSubmitOptions['verify'];ds:DataSet;list:DataView;target:DataView;command:DataView;resource:ExcelTemplateUploadResource;guard:()=>void;creationReady:()=>boolean;intent:Intent|undefined;busy:boolean;permit:boolean}
+type State={referencesBusy?:()=>boolean;checking?:(()=>void);verify:BindCommandSubmitOptions['verify'];ds:DataSet;list:DataView;target:DataView;command:DataView;resource:ExcelTemplateUploadResource;guard:()=>void;creationReady:()=>boolean;intent:Intent|undefined;busy:boolean;permit:boolean}
 const states=new WeakMap<DataSet,State>()
 function clean(view:DataView):boolean{return !view.hasUnconfirmedSave&&!view.mutating&&!view.hasEditingChanges()&&!view.dirtyTracking.hasPendingChanges()}
 function stateFor(ds:DataSet):State{const state=states.get(ds);if(!state)throw Error('模板命令尚未绑定');state.guard();return state}
@@ -93,14 +91,19 @@ export function bindExcelTemplate(command:DataView,input:Readonly<{http:HttpClie
  }})
  const binding=resource.binding(command)
  const state:State={verify:binding.verify,ds,list,target,command,resource,guard,creationReady:input.creationReady,intent:undefined,busy:false,permit:false};states.set(ds,state)
+ const references=registerTemplateReferences(ds,{list,target,transport:input,ready:()=>{
+  guard()
+  if(state.busy||!input.creationReady()||state.intent&&!['complete','retained'].includes(state.intent.phase))throw Error('请先处理原模板或编码')
+ }})
+ state.referencesBusy=references.occupied
  const table=target.dataTable;if(!table)throw Error('模板原模型缺失');const previous=table.querySaveRule
- table.setQuerySaveRule({groups:[...(previous?.groups??[]),{fields:['templatePath'],validate:()=>{const intent=state.intent;if(intent?.phase==='publication'&&(target.hasEditingChanges()||target.dirtyTracking.hasPendingChanges()))onlyPath(state,intent,path(state,intent))}}]})
+ table.setQuerySaveRule({groups:[...(previous?.groups??[]),{fields:['templatePath'],validate:()=>{references.validate();const intent=state.intent;if(intent?.phase==='publication'&&(target.hasEditingChanges()||target.dirtyTracking.hasPendingChanges()))onlyPath(state,intent,path(state,intent))}}]})
  return binding
 }
 /** 选择/替换只持原File，不写templatePath、不创建上传命令、不联网。 */
 export function selectExcelTemplate(ds:DataSet,id:string,file:File):void{
  const state=stateFor(ds),current=state.intent,row=state.list.rows.find(item=>state.list.getPkKey(item)===id)
- if(state.busy||current&&current.phase!=='selected'&&current.phase!=='complete'&&current.phase!=='retained'||!row||state.list.fieldAccess(row,'templatePath').read!=='visible'||!(/\.xlsx?$/i.test(file.name)))throw Error('请先处理原模板或选择xls/xlsx文件')
+ if(state.busy||state.referencesBusy?.()||current&&current.phase!=='selected'&&current.phase!=='complete'&&current.phase!=='retained'||!row||state.list.fieldAccess(row,'templatePath').read!=='visible'||!(/\.xlsx?$/i.test(file.name)))throw Error('请先处理原模板或选择xls/xlsx文件')
  const wasAdded=state.list.dirtyTracking.isPendingCreate(id)
  if(state.list.fieldAccess(row,'dataSetId').read!=='visible'||!wasAdded&&state.list.fieldAccess(row,'coding').read!=='visible')throw Error('模板原方案绑定不可读')
  const binding=schemeBinding(state.list.getEditingRow(id)??row)

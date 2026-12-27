@@ -8,3 +8,5 @@ export {FileUploadAttempt, FileUploadUnconfirmed} from './upload-attempt'
 export {fileSnapshotHistory, fileSnapshotVersions, formatFileSnapshotName, isFileBasename, parseFileSnapshotVersion} from './snapshot'
 
 export {verifyRegisteredFile, type RegisteredFile} from './registered-file'
+
+export {FileReferences, type FileReferenceList} from './file-references'

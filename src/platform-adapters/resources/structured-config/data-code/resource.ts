@@ -8,6 +8,8 @@ import type {DataSet} from '@spark-appworks/spark-data'
 import { CodeInitializationClient, CodeExampleClient } from '@/platform-adapters/api'
 import {lowcodeApi, lowcodeHttp} from '../../../lowcode-http'
 import {loadLowcodeRuntimeScenario} from '../../../data-space/runtime'
+import {fingerprint} from '../../../api/request-input-shared'
+import {bindCodeUsage} from './allocation-readback'
 import {CodeInitializationWorkspace} from './initialization-workspace'
 import {CodeExampleWorkspace} from './example-workspace'
 
@@ -61,8 +63,20 @@ export class LowcodeDataCode {
   /** 按目标目录项装配编辑工作区。 */
   static async loadEditor(scenarioId: string): Promise<DataSet> {
     if (scenarioId !== this.designScenarioId) throw new Error('编码设计场景身份不匹配')
-    const projectId = lowcodeApi.readRequestScope().headers['X-AppId']
+    const scope = lowcodeApi.readRequestScope()
+    const projectId = scope.headers['X-AppId']
     if (!projectId) throw new Error('请先选择执行应用')
-    return loadLowcodeRuntimeScenario({projectId, scenarioId})
+    const original = fingerprint(scope)
+    const ds = await loadLowcodeRuntimeScenario({projectId, scenarioId})
+    // 设计场景独立加载。仅核对业务占用或移除分段时读取分配表登记能力。
+    bindCodeUsage(ds, {
+      get runtime() { return lowcodeApi.dataSpace.runtime },
+      get design() { return lowcodeApi.dataSpace.design },
+      get http() { return lowcodeHttp },
+      assertCurrent: () => {
+        if (ds.destroyed || original !== fingerprint(lowcodeApi.readRequestScope())) throw Error('编码设计原执行域已失效')
+      },
+    })
+    return ds
   }
 }

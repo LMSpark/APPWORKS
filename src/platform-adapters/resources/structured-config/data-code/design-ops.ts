@@ -8,6 +8,8 @@ import {codeSegmentReferenceFilter, codeNodeTypeLabel, resolveCodeNodeType, take
 import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import {withQueryView, captureSaveReceiptCheck, hasConsistentSaveTotals, type CrudResult, type DataRow, type DataSet, type DataSetSaveChangesResult, type DataView} from '@spark-appworks/spark-data'
 
+import {inspectCodeUsage} from './allocation-readback'
+
 const SCENE = '868E62F90DB8118C74CDC9F6BCA61157'
 const text = (value: unknown): string => String(value ?? '').trim()
 function editableRow(view: DataView, row: DataRow): DataRow {
@@ -236,6 +238,10 @@ export async function saveDataCodeDesign(dataSet: DataSet) {
       probe.captureReadResult()()
     })
     if (main.rows[0] !== mainRow || !same(target)) throw Error('流水核验期间编码设计已变化，请重新确认')
+    // 分配以规则为粒度，没有逐段归属。存量分配不能因当前段无流水而被忽略。
+    const usage=await inspectCodeUsage(dataSet)
+    if (main.rows[0] !== mainRow || !same(target)) throw Error('核对分配期间编码设计已变化，请重新确认')
+    if (usage) throw Error(`原规则仍有业务分配 ${usage.allocationId}，请保留原分段并核对业务行 ${usage.rowId}`)
   }
   if (nodes.hasEditingChanges() || nodes.dirtyTracking.hasPendingChanges()) {
     if (!main.isCompleteEditScope() || !nodes.isCompleteEditScope()) throw new Error('编码主定义或分段未完整读取，不能编译描述')

@@ -12,3 +12,5 @@ export {WorkflowLayoutDocument} from './workflow-layout-document'
 export {readWorkflowEvent, readWorkflowStart, readWorkflowInstance, selectWorkflowRun} from './instance'
 
 export {prepareWorkflowRun,readWorkflowOutput} from './run'
+
+export {prepareWorkflowDraft,readWorkflowDisabled,readWorkflowDraft} from './definition'

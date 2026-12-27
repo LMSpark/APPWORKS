@@ -43,6 +43,14 @@ vi.mock('@/platform-adapters/lowcode-http', () => {
       readTableModel:async({sourceName}:{sourceName:string})=>{
         if (sourceName==='Orders') return {id:'M1',name:'Order',sourceName,sourceTableId:'T1',sourceId:'D1',primaryKey:'orderId',
           fields:[{id:'F',modelId:'M1',primaryKey:true,output:true,canonicalName:'orderId',name:'order_id'}]}
+        if(sourceName==='Base_WorkflowDefinition'){
+          const model=topicModels(WORKFLOW).find(entry=>entry.name===sourceName)!
+          return {...model,sourceTableId:'WF',fields:model.fields.map(field=>field.primaryKey?{...field,name:'row_id'}:field)}
+        }
+        if(sourceName==='Base_CodeDesign'){
+          const fields=['rowid','AppID','BusTableRowid','BusTableName','KeyFields','SaveCodeField']
+          return {...buildFormalModels({[sourceName]:fields})[0]!,sourceTableId:'RULES'}
+        }
         if(sourceName==='Base_CodeAndBusInfo'){
           const model=buildFormalModels({[sourceName]:['rowid','CodeDesignId','BusRowid','Creator','UesCode']})[0]!
           return {...model,sourceTableId:'CODES',fields:model.fields.map(field=>field.primaryKey?{...field,name:'row_id'}:field)}
@@ -77,7 +85,9 @@ vi.mock('@/platform-adapters/lowcode-http', () => {
 })
 const original = {...config.global.stubs}, wrappers: VueWrapper[] = []
 const originalWorkflowText = topicTexts[WORKFLOW]!
+const workflowRule='E06753D019382D5E479264B70258ADE0'
 class TopicBackend extends ApiBackend{
+ workflowMode=''
  allocations=0
  templateRequests:RequestConfig[]=[]
  allocationBody:unknown={Code:200,Result:'EXCEL-NEW'}
@@ -85,6 +95,16 @@ class TopicBackend extends ApiBackend{
  protected override async executeRequest(request:RequestConfig):Promise<HttpResponse<unknown>>{
   if(request.url==='/api/File/UploadFile'){this.templateRequests.push(request);return{data:{Code:200,Result:[{state:'success',filePath:'/tenant/xlsxtemp/actual.xlsx'}]},status:200,statusText:'OK',headers:{}}}
   if(request.url==='/api/File/DownFile'){this.templateRequests.push(request);return{data:new Uint8Array([0,255]).buffer,status:200,statusText:'OK',headers:{}}}
+  if(request.url.startsWith('/api/Codeing/GetCodeString/')&&request.url.endsWith(`/${workflowRule}`)){
+    this.allocations++
+    const id=request.url.split('/').at(-2)
+    const row=this.records['Base_WorkflowDefinition']?.find(row=>row['rowid']===id)
+    if(!row||row['workflow_key']!==''||row['status']!=='2'||request.headers?.['X-FormKey']!==WORKFLOW)throw Error('invalid original workflow')
+    if(this.workflowMode==='lost-write')this.failAfterWrite=true
+    if(this.workflowMode==='collision')row['workflow_key']='OTHER'
+    this.records['Base_CodeAndBusInfo']!.push({rowid:'RECEIPT',CodeDesignId:workflowRule,BusRowid:id,Creator:this.workflowMode==='wrong-actor'?'OTHER':'U',UesCode:'WF-007'})
+    return {data:this.workflowMode==='lost'?{Code:500}:{Code:200,Message:'WF-007'},status:200,statusText:'OK',headers:{}}
+  }
   if(request.url.startsWith('/api/Codeing/GetCodeString/')){this.allocations++;if(this.conflictCode){const id=request.url.split('/').at(-2),row=this.records['Base_Import_solution']?.find(row=>row['rowid']===id);if(row)row['coding']='EXTERNAL'}return{data:this.allocationBody,status:200,statusText:'OK',headers:{}}}
   return super.executeRequest(request)
  }
@@ -1084,15 +1104,114 @@ describe('formal topic catalog pages', () => {
     expect(wrapper.text()).not.toContain('定义保存已确认，目录刷新失败')
     expect(wrapper.getComponent(RendererTable).text()).toContain('正式修改')
   })
-  it('does not open a nonexistent workflow or allocate a random identity for unsupported creation',async()=>{
+  async function mountWorkflowCatalog(name:string|null='出库流程'){
     const path=`/apps/${state.appId}/catalog`
     const router=createRouter({history:createMemoryHistory(),routes:[{path,component:Workflow,meta:{blueprintScenarioId:WORKFLOW}}]})
     await router.push(path);await router.isReady()
-    const wrapper=mount(withTestPageService(Workflow,router),{global:{plugins:[router,ElementPlus,Spark.createPlugin()]}});wrappers.push(wrapper)
+    const host=defineComponent({setup(){
+      useSparkComponent({type:'creation-host'}).sparkProvide(PAGE_SERVICE,{...createTestPageService(router),showPrompt:async()=>name,showConfirm:async()=>true})
+      return ()=>h(RouterView)
+    }})
+    const wrapper=mount(host,{global:{plugins:[router,ElementPlus,Spark.createPlugin()]}})
+    wrappers.push(wrapper)
     await vi.waitFor(()=>expect(wrapper.text()).toContain('入库流程'))
-    await wrapper.findAll('button').find(button=>button.text()==='新增工作流')!.trigger('click');await flushPromises()
+    const click=async(label:string)=>{
+      const button=wrapper.findAll('button').find(entry=>entry.text()===label)
+      if(!button)throw Error(wrapper.text())
+      await button.trigger('click');await flushPromises()
+    }
+    return {wrapper,click}
+  }
+  it.each(['confirmed','lost','wrong-rule','wrong-actor','cancel','collision','lost-insert','lost-write'])('creates the disabled workflow using its original assignment with %s',async mode=>{
+    const http=state.http
+    if(!(http instanceof TopicBackend))throw Error('fixture missing')
+    http.workflowMode=mode
+    if(mode==='lost-insert')http.failAfterWrite=true
+    http.records['workflowStatus']!.push({rowid:'STATUS2',val:2,txt:'停用',ordIdx:0})
+    http.records['Base_CodeDesign']=[{rowid:workflowRule,AppID:state.appId,BusTableName:'Base_WorkflowDefinition',
+      BusTableRowid:mode==='wrong-rule'?'OTHER':'WF',KeyFields:'row_id',SaveCodeField:'workflow_key'}]
+    http.records['Base_CodeAndBusInfo']=[]
+    const {wrapper,click}=await mountWorkflowCatalog(mode==='cancel'?null:' 出库流程 ')
+    await click('新增工作流')
+    if(mode==='wrong-rule'||mode==='cancel'){
+      if(mode==='wrong-rule')await vi.waitFor(()=>expect(wrapper.text()).toContain('领码规则与执行应用'))
+      expect(http.saves).toHaveLength(0);expect(http.allocations).toBe(0)
+      return
+    }
+    await vi.waitFor(()=>expect(wrapper.text()).toContain(mode==='confirmed'?'已完成工作流赋码':mode==='collision'?'原工作流初版':'核验原操作'))
+    const original=http.records['Base_WorkflowDefinition']!.find(row=>row['name']==='出库流程')!
+    expect(original).toMatchObject({status:'2',version:'1',activeType:'table',sysid:state.appId})
+    if(mode==='lost-insert'||mode==='lost-write'){
+      const inserted=mode==='lost-insert'
+      expect(original['workflow_key']).toBe(inserted?'':'WF-007')
+      await click('核验原操作')
+      expect(http.saves).toHaveLength(inserted?1:2)
+      expect(http.allocations).toBe(inserted?0:1)
+      expect(wrapper.text()).not.toContain('已完成工作流赋码')
+      expect(wrapper.text()).toContain('核验原操作')
+      return
+    }
+    expect(http.allocations).toBe(1)
+    if(mode!=='confirmed'){
+      expect(http.saves).toHaveLength(1)
+      if(mode==='collision'){
+        expect(original['workflow_key']).toBe('OTHER')
+        return
+      }
+      expect(original['workflow_key']).toBe('')
+      await click('核验原操作')
+      if(mode==='wrong-actor'){
+        await vi.waitFor(()=>expect(wrapper.text()).toContain('核验原操作'))
+        expect(http.saves).toHaveLength(1);expect(http.allocations).toBe(1)
+        return
+      }
+      await vi.waitFor(()=>expect(wrapper.text()).toContain('继续处理原定义'))
+      expect(http.saves).toHaveLength(1)
+      await click('继续处理原定义')
+      await vi.waitFor(()=>expect(wrapper.text()).toContain('已完成工作流赋码'))
+    }
+    expect(http.allocations).toBe(1)
+    expect(http.saves).toHaveLength(2)
+    expect(original['rowid']).toMatch(/^[\da-f]{32}$/i)
+    expect(http.saves[1]?.changed).toEqual([{rowid:original['rowid'],workflow_key:'WF-007'}])
+    const next=await mountWorkflowCatalog()
+    await vi.waitFor(()=>expect(next.wrapper.getComponent(RendererTable).text()).toContain('WF-007'))
+    const row=next.wrapper.getComponent(RendererTable).findAll('tbody tr').find(entry=>entry.text().includes('WF-007'))!
+    await row.trigger('click');await flushPromises()
+    await next.click('打开设计')
+    await vi.waitFor(()=>expect(next.wrapper.findComponent({name:'WorkflowEditorStub'}).exists()).toBe(true))
+    expect(http.saves).toHaveLength(2)
+  })
+  it.each(['assigned','missing','other-actor','other-app','enabled','null-code','switched'])('reopens a disabled definition without another allocation with %s',async mode=>{
+    const http=state.http
+    if(!(http instanceof TopicBackend))throw Error('fixture missing')
+    http.records['Base_CodeDesign']=[{rowid:workflowRule,AppID:state.appId,BusTableName:'Base_WorkflowDefinition',
+      BusTableRowid:'WF',KeyFields:'row_id',SaveCodeField:null}]
+    http.records['Base_CodeAndBusInfo']=mode==='missing'?[]:[{rowid:'PROOF',CodeDesignId:workflowRule,BusRowid:'W1',
+      Creator:mode==='other-actor'?'OTHER':'U',UesCode:'RETAINED'}]
+    Object.assign(http.records['Base_WorkflowDefinition']![0]!,{workflow_key:mode==='null-code'?null:'',status:mode==='enabled'?1:2,
+      sysid:mode==='other-app'?'OTHER':state.appId,version:'1',activeType:'table'})
+    const {wrapper,click}=await mountWorkflowCatalog()
+    await wrapper.getComponent(RendererTable).get('tbody tr').trigger('click');await flushPromises()
+    await click('打开设计')
     expect(wrapper.findComponent({name:'WorkflowEditorStub'}).exists()).toBe(false)
-    expect(wrapper.text()).toContain('领码要求工作流记录已存在')
+    if(mode==='switched')state.appId='new'
+    await click('补写工作流编码')
+    if(mode==='assigned'){
+      await vi.waitFor(()=>expect(wrapper.text()).toContain('已完成工作流赋码'))
+      expect(http.saves).toHaveLength(1)
+      expect(http.saves[0]?.changed).toEqual([{rowid:'W1',workflow_key:'RETAINED'}])
+    }else{
+      await vi.waitFor(()=>expect(wrapper.find('[role="alert"]').exists()).toBe(true))
+      expect(http.saves).toHaveLength(0)
+    }
+    expect(http.allocations).toBe(0)
+  })
+  it('rejects creation when the initial disabled status is unavailable',async()=>{
+    const {wrapper,click}=await mountWorkflowCatalog()
+    await click('新增工作流')
+    expect(wrapper.findComponent({name:'WorkflowEditorStub'}).exists()).toBe(false)
+    expect(wrapper.text()).toContain('状态选项不存在或不唯一')
     expect(state.http.saves).toEqual([])
   })
   it.each(['dirty','busy','unknown'])('guards the workflow dialog while %s and permits only a safe explicit discard',async kind=>{

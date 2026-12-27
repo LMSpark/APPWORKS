@@ -15,6 +15,16 @@
         "filterExpression": {"field":"rowid","operator":"eq","value":{"Type":"GetInputParam","ParamName":"definitionId"}}
       }}
     },
+    "BusinessCodeAssignment": {
+      "resourceType": "command", "resourceId": "business-code:assignment",
+      "columns": [
+        {"name": "commandId", "type": "string", "isPrimaryKey": true},
+        {"name": "rowId", "type": "string"},
+        {"name": "ruleId", "type": "string"},
+        {"name": "code", "type": "string"}
+      ],
+      "views": {"default": {"autoLoad": false, "commitMode": "staged", "queryConfig": {"pagination": "none"}}}
+    },
     "_base_dbInfo": {
       "modelBinding":{"modelId":"09e9afae-a093-494e-8699-4f0ed4cfe68e","modelName":"_base_dbInfo"},
       "views":{"default":{"autoLoad":false,"autoCurrentFirst":false,"autoSelectFirst":false,"selectionDelimiter":"","valueField":"Id","labelField":"Name","queryConfig":{"fields":["Id","Name","Remark"],"allPages":true},"sortExpression":[{"field":"Name","direction":"asc"}]}}

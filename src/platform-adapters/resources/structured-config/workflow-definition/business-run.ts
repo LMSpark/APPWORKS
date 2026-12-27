@@ -15,7 +15,7 @@ import {LowcodeWorkflowDefinition} from './resource'
 import {workflowInstanceReader} from './instance'
 
 const scenarioId=LowcodeWorkflowDefinition.navigationScenarioId
-const fields=['rowid','sysid','version','status','tblName','dbName','tblid','activeType','tableOperate','filter'] as const
+const fields=['rowid','workflow_key','sysid','version','status','tblName','dbName','tblid','activeType','tableOperate','filter'] as const
 
 /** 当前人按定义原键和业务行原键分别重读，命令只允许从经正式登记的物理表发起。 */
 async function prepare(call:BusinessFileCall) {

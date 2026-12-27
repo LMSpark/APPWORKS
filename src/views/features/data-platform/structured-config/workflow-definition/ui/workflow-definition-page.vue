@@ -9,6 +9,11 @@ AI用途：编辑触发方式时沿原定义校验触发表及定时输入。
     <header><h1>数据工作流</h1><p>工作流目录（与 Agent Workflow 分离）。</p></header>
     <p v-if="loading" role="status">正在读取工作流目录…</p>
     <p v-if="error || selectionState.error" role="alert">{{ error || selectionState.error }}</p>
+    <p v-if="creationMessage" role="status">{{ creationMessage }}</p>
+    <p v-if="pendingCreation" role="status">原定义 {{ pendingCreation.rowId }} 待{{ creationSteps[pendingCreation.phase] }}。
+      <SparkComponent.RendererButton :label="pendingCreation.unknown?'核验原操作':'继续处理原定义'" :disabled="creating" @click="createFlow('resume')" />
+      <SparkComponent.RendererButton v-if="!pendingCreation.unknown" label="结束本次处理" :disabled="creating" @click="leaveCreation" />
+    </p>
     <p v-if="instanceSummary" role="status">{{ instanceSummary }}</p>
     <SparkComponent.RendererTable v-if="ready" :data-view-key="catalogKey" :children="fields" :toolbar="toolbar"
       :stripe="true" :highlight-current-row="true" :on-row-click="choose" :show-data-view-meta="false" />
@@ -55,6 +60,7 @@ AI用途：编辑触发方式时沿原定义校验触发表及定时输入。
   </section>
 </template>
 <script setup lang="ts">
+import {leaveWorkflowCreation, pendingWorkflowCreation, saveWorkflowCreation} from '@/platform-adapters/resources/structured-config/workflow-definition/creation'
 import {captureWorkflowInstanceQuery} from '@/platform-adapters/resources/structured-config/workflow-definition/instance'
 import {settleWorkflowSave} from '@/platform-adapters/resources/structured-config/workflow-definition/save-receipt'
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
@@ -111,14 +117,59 @@ const scenarioId = computed(() => typeof route.meta['blueprintScenarioId'] === '
 const catalogKey = computed(() => buildDataViewKey(LowcodeWorkflowDefinition.catalogMetaName, 'default', scenarioId.value))
 const editKey=computed(()=>buildDataViewKey(LowcodeWorkflowDefinition.catalogMetaName,'edit',scenarioId.value))
 const statusKey=computed(()=>buildDataViewKey('workflowStatus','default',scenarioId.value))
-useSystemPageDirtySource({get isDirty(){return designPending.value||definitionPending.value}})
-onBeforeRouteLeave(()=>!designPending.value&&!definitionPending.value)
-onBeforeRouteUpdate(()=>!designPending.value&&!definitionPending.value)
+const creating=ref(false),creationMessage=ref('')
+const pendingCreation=computed(()=>{revision.value;return view.value?pendingWorkflowCreation(view.value):undefined})
+const creationLocked=computed(()=>creating.value||!!pendingCreation.value)
+const creationSteps={insert:'保存禁用初版',created:'按原行领码',allocate:'确认领码结果',write:'回写原号',readback:'复读原定义'}
+function hasCode(){
+  const catalog=view.value,row=catalog?.rows.find(item=>catalog.getPkKey(item)===selected.value)
+  if(!row||catalog?.fieldAccess(row,'workflow_key').read!=='visible'||typeof row['workflow_key']!=='string'||!row['workflow_key'].trim()){
+    error.value='请先核对并完成工作流赋码'
+    return false
+  }
+  return true
+}
+function leaveCreation(){
+  const catalog=view.value
+  if(!catalog||creating.value)return
+  try{
+    leaveWorkflowCreation(catalog)
+    creationMessage.value='本次处理已结束。已保存记录和已领编号仍保留。'
+    error.value=''
+  }catch(cause){error.value=cause instanceof Error?cause.message:String(cause)}
+  revision.value++
+}
+async function createFlow(kind:'new'|'recover'|'resume'){
+  const catalog=view.value,own=generation,rowId=selected.value
+  if(!catalog||loading.value||creating.value||editTarget.value||designTarget.value||runs.value||readingInstance.value)return
+  creating.value=true
+  error.value='';creationMessage.value=''
+  const current=()=>active&&own===generation&&catalog===view.value
+  try{
+    const name=kind==='new'?await pageService.showPrompt('输入名称。将创建禁用的第 1 版，按该行领码并回写，不会启动流程。','新增工作流'):''
+    if(!current()||name===null)return
+    if(kind==='recover'&&!await pageService.showConfirm('只核对本人原分配，向所选禁用初版补写已有编码，不会重新领码。','补写工作流编码'))return
+    if(!current()||kind==='recover'&&selected.value!==rowId)return
+    const result=await saveWorkflowCreation(catalog,kind==='new'?{kind,name}:kind==='recover'?{kind,rowId}:{kind})
+    if(!current())return
+    if(!result){creationMessage.value='原操作已核验。请确认后继续。';return}
+    creationMessage.value=`已完成工作流赋码，编号 ${result.code}，第 ${result.version} 版仍禁用。`
+    const refreshed=await catalog.requestRefresh({defer:false})
+    if(current()&&refreshed.refreshStatus!=='read')error.value='赋码已确认，目录刷新失败，请刷新目录。'
+  }catch(cause){
+    if(current())error.value=cause instanceof Error?cause.message:String(cause)
+  }finally{
+    if(current()){creating.value=false;revision.value++}
+  }
+}
+useSystemPageDirtySource({get isDirty(){return designPending.value||definitionPending.value||creationLocked.value}})
+onBeforeRouteLeave(()=>!creationLocked.value&&!designPending.value&&!definitionPending.value)
+onBeforeRouteUpdate(()=>!creationLocked.value&&!designPending.value&&!definitionPending.value)
 const instanceSummary = ref(''), readingInstance = ref(false)
 const runs = shallowRef<ReturnType<typeof captureWorkflowInstanceQuery>>()
 async function inspectInstance(mode:'catalog'|'instance'|'start'|'event') {
   const catalog = view.value, own = generation
-  if (!catalog || runs.value || readingInstance.value || editTarget.value || designTarget.value) return
+  if (creationLocked.value || !catalog || runs.value || readingInstance.value || editTarget.value || designTarget.value) return
   instanceSummary.value = ''; error.value = ''; readingInstance.value = true
   try {
     const source = captureWorkflowInstanceQuery(catalog,()=>{
@@ -153,7 +204,8 @@ watch(editTarget,()=>{pendingCron.value=undefined;toolSummary.value=''},{flush:'
 watch([revision,editTarget,designTarget],()=>{instanceSummary.value='';runs.value=undefined}, {flush:'sync'})
 
 const toolbar = computed<SparkComponent.RToolbarProps>(() => ({wrap: true, children: [
-  {type: 'r-button', props: {label: '新增工作流', permAction: 'create', disabled: loading.value, onClick: createFlow}},
+  {type: 'r-button', props: {label: '新增工作流', permAction: 'create', disabled: loading.value||creationLocked.value, onClick: ()=>createFlow('new')}},
+  {type: 'r-button', props: {label: '补写工作流编码', disabled: !selected.value||loading.value||creationLocked.value, onClick: ()=>createFlow('recover')}},
   {type: 'r-button', props: {label: '打开设计', disabled: !selected.value || loading.value, onClick: openDesign}},
   {type: 'r-button', props: {label:'编辑定义',disabled:!selected.value||loading.value||!!editTarget.value,onClick:openDefinition}},
   {type: 'r-button', props: {label: '触发表…', disabled: !selected.value || loading.value, onClick: openTrigger}},
@@ -161,7 +213,7 @@ const toolbar = computed<SparkComponent.RToolbarProps>(() => ({wrap: true, child
   {type:'r-button', props:{label:'按起始执行查实例',disabled:!selected.value||loading.value||readingInstance.value||!!editTarget.value||!!designTarget.value,onClick:()=>inspectInstance('start')}},
   {type:'r-button', props:{label:'核对原事件',disabled:!selected.value||loading.value||readingInstance.value||!!editTarget.value||!!designTarget.value,onClick:()=>inspectInstance('event')}},
   {type:'r-button', props:{label:'核对运行实例',disabled:!selected.value||loading.value||readingInstance.value||!!editTarget.value||!!designTarget.value,onClick:()=>inspectInstance('instance')}},
-  {type: 'r-button', props: {label: '刷新', action: 'refresh'}},
+  {type: 'r-button', props: {label: '刷新', disabled: creationLocked.value, action: 'refresh'}},
 ]}))
 const fields = computed<SparkNode[]>(() => [
   {type: 'r-text', props: {field: 'name', label: '工作流名称', width: 260}},
@@ -171,15 +223,14 @@ const fields = computed<SparkNode[]>(() => [
     optionDataViewKey: statusKey.value}},
 ])
 function choose(row: DataRow): void {view.value?.setSelectedRows([row])}
-function createFlow(): void {error.value='暂不能创建工作流：领码要求工作流记录已存在，创建时的建行及编码回写流程尚未确认。'}
-function openDesign(): void {if(selected.value&&!designTarget.value&&!editTarget.value)designTarget.value=selected.value}
+function openDesign(): void {if(!creationLocked.value&&selected.value&&!designTarget.value&&!editTarget.value&&hasCode())designTarget.value=selected.value}
 async function openTrigger():Promise<void>{if(conditionEditing.value){error.value='请先应用或取消触发条件编辑';return}await openDefinition();if(editReady.value)triggerOpen.value=true}
 function validateTriggerTarget():void{
  const target=editor(),row=target?.currentRow
  if(conditionEditing.value||editBusy.value||!editReady.value||!row||target?.getPkKey(row)!==editTarget.value||target.queryContext['definitionId']!==editTarget.value||target.hasUnconfirmedSave)throw Error('工作流定义目标已变化或正在保存')
 }
 async function openDefinition():Promise<void>{
- if(!selected.value||editTarget.value||designTarget.value)return
+ if(creationLocked.value||!selected.value||editTarget.value||designTarget.value||!hasCode())return
  const id=selected.value,target=editor(),own=generation
  if(!target){error.value='工作流定义编辑视图缺失';return}
  editTarget.value=id;editReady.value=false;editBusy.value=true;error.value=''
@@ -188,6 +239,8 @@ async function openDefinition():Promise<void>{
   const status=session.runtime?.resolveView(statusKey.value);if(!status)throw Error('工作流状态视图缺失')
   await Promise.all([target.refresh(),status.refresh()]);if(target.loadingError)throw target.loadingError;if(status.loadingError)throw status.loadingError
   if(target.rows.length!==1||target.getPkKey(target.rows[0]!)!==id)throw Error('工作流定义不存在或身份不唯一')
+  const row=target.rows[0]
+  if(!row||target.fieldAccess(row,'workflow_key').read!=='visible'||typeof row['workflow_key']!=='string'||!row['workflow_key'].trim())throw Error('请先核对并完成工作流赋码')
   if(active&&own===generation)editReady.value=true
  }catch(cause){if(active&&own===generation)error.value=cause instanceof Error?cause.message:String(cause)}
  finally{if(active&&own===generation)editBusy.value=false}
@@ -341,6 +394,7 @@ watch([scenarioId, projectId], async ([id, project]) => {
   const own = ++generation
   cancelCronRequest()
   ready.value = false; loading.value = true; error.value = ''; instanceSummary.value = ''; readingInstance.value = false
+  creating.value=false;creationMessage.value=''
   designTarget.value=''; editTarget.value=''; editReady.value=false; editBusy.value=false
   pendingCatalogRead.value=undefined; verifyRuns=undefined; triggerOpen.value=false; conditionEditing.value=false
   unsubscribe?.(); view.value = undefined; session.dispose()

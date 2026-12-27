@@ -85,7 +85,7 @@ export class LowcodeWorkflowDefinition {
   }
 
   /** 按选择器的字符串值匹配，保留原生值与正式键，拒绝同码歧义。 */
-  private static statusOption(view:DataView,code:unknown):DataRow{
+  static statusOption(view:DataView,code:unknown):DataRow{
     if(view.loadingError||view.requestState!==RequestState.Loaded||!view.isCompleteResult()||
       (typeof code!=='string'&&typeof code!=='number')||!String(code).trim())throw Error('状态目录不完整或未选择有效状态')
     const matches=view.rows.filter(item=>{

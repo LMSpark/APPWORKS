@@ -30,6 +30,8 @@ type WorkflowRunSource=Readonly<{
 type RunDefinition=Readonly<{
   /** 正式定义键。 */
   rowid:unknown
+  /** 已写入的正式流程编码，未领码的初版不能运行。 */
+  workflow_key:unknown
   /** 该定义所属应用键。 */
   sysid:unknown
   /** 触发种类，定时定义禁止手动替代。 */
@@ -60,6 +62,8 @@ export function prepareWorkflowRun(source:WorkflowRunSource,definition:RunDefini
     !/^[1-9][0-9]*$/.test(version)||definition.version!==version||(definition.status!==1&&definition.status!=='1')) {
     throw Error('原应用、工作流版本或启用状态不符')
   }
+  const code=definition.workflow_key
+  if (typeof code!=='string'||code===''||code.trim()!==code||Array.from(code).length>32) throw Error('工作流尚未完成赋码')
   if (definition.dbName!==database || definition.tblid!==tableId || definition.tblName!==tableName) throw Error('原业务表与触发表登记不符')
   if (definition.activeType!=='table'||typeof definition.tableOperate!=='string'||
     !definition.tableOperate.split(',').every(op=>op==='add'||op==='edit')||

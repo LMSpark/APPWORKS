@@ -64,3 +64,47 @@ export function readCodeUsage(row:Pick<AllocationRow,'rowid'|'CodeDesignId'|'Bus
     [ruleId,rowId,allocationId].some(id=>typeof id!=='string'||!id.trim()||id.trim()!==id))throw Error('业务占用记录与原规则不符')
   return Object.freeze({ruleId,allocationId,rowId})
 }
+
+/** 同一应用内已登记的业务表、物理主键、编码列及业务指定的编号方案。 */
+type CodeRuleTarget=Readonly<{
+  /** 当前执行应用，不取当前选中项的显示名。 */
+  applicationId:string
+  /** 已确定的原编号方案。 */
+  ruleId:string
+  /** 业务模型的来源表登记键。 */
+  tableId:string
+  /** 来源物理表名。 */
+  tableName:string
+  /** 模型唯一主键的物理名。 */
+  keyField:string
+  /** 业务实际回写的编码字段。 */
+  codeField:string
+}>
+
+/** 正式设计的可见投影，必须读到全部字段才能决定是否使用。 */
+type CodeRuleRow=Readonly<{
+  /** 规则主键。 */
+  rowid:unknown
+  /** 规则应用归属。 */
+  AppID:unknown
+  /** 来源表的登记键。 */
+  BusTableRowid:unknown
+  /** 物理表名。 */
+  BusTableName:unknown
+  /** 服务查询原行的物理字段。 */
+  KeyFields:unknown
+  /** 设计可留空，显式指定时不得与业务写回列相冲突。 */
+  SaveCodeField:unknown
+}>
+
+/** 领码服务按物理主键查行。把规则和目标逐项对应，保留设计声明以便派发前复读。 */
+export function matchBusinessCodeRule(row:CodeRuleRow,target:CodeRuleTarget) {
+  const {applicationId,ruleId,tableId,tableName,keyField,codeField}=target
+  const declared=row.SaveCodeField
+  if ([applicationId,ruleId,tableId,tableName,keyField,codeField].some(value=>typeof value!=='string'||value===''||value.trim()!==value)||
+    row.rowid!==ruleId||row.AppID!==applicationId||row.BusTableRowid!==tableId||row.BusTableName!==tableName||
+    row.KeyFields!==keyField||keyField===codeField||declared!==null&&declared!==''&&declared!==codeField) {
+    throw Error('领码规则与执行应用、原表、主键或编码列不符')
+  }
+  return Object.freeze({applicationId,ruleId,tableId,tableName,keyField,codeField,declared})
+}

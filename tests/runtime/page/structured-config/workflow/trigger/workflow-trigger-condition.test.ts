@@ -1,16 +1,14 @@
 import {afterEach,describe,expect,it,vi} from 'vitest'
-import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
-import {PageRuntime,ScenarioViewConfig} from '@spark-appworks/spark-project-model'
-import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
+import {PageRuntime} from '@spark-appworks/spark-project-model'
+import {assembleTriggerCatalog} from './workflow-trigger.fixture'
 import {WorkflowTriggerCondition} from '@/platform-adapters/resources/structured-config/workflow-definition/trigger/trigger-condition'
 import {ApiBackend} from '../../../api-provider/api-provider.fixture'
-import {WORKFLOW,topicModels,topicTexts} from '../../catalog/formal-topic.fixture'
+import {WORKFLOW} from '../../catalog/formal-topic.fixture'
 const pages:PageRuntime[]=[]
 afterEach(()=>pages.splice(0).forEach(p=>p.dispose()))
 async function fixture(){
  const http=new ApiBackend();http.records={Base_WorkflowDefinition:[{rowid:'W1',tblid:'T1',tblName:'Orders',filter:'keep'}],Base_TblField:[{rowid:'F1',tblid:'T1',enname:'Count',cnname:'数量',DataType:'INT'},{rowid:'F2',tblid:'T1',enname:'At',cnname:'时间',DataType:'DATETIME'},{rowid:'OTHER',tblid:'T2',enname:'Secret',cnname:'其他表',DataType:'VARCHAR'}]}
- const api=new DataSpaceRuntimeApi({http,readScope:()=>({token:'scope',headers:{'X-AppId':'APP'}})})
- const ds=new LowcodeDataSpaceAssembler(api,http).assemble({config:new ScenarioViewConfig(WORKFLOW,topicTexts[WORKFLOW]!),space:{dataSpaceId:WORKFLOW,name:'工作流目录'},models:topicModels(WORKFLOW),relations:[]}).dataSet
+ const ds=assembleTriggerCatalog(http)
  const page=new PageRuntime({pageId:'condition-test',scenarioIds:[WORKFLOW],loadScenario:async()=>ds});pages.push(page);await page.load()
  const edit=ds.getView('Base_WorkflowDefinition','edit')!;edit.queryContext={definitionId:'W1'};await edit.refresh()
  return{ds,http,edit}

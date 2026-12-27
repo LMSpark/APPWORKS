@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {prepareWorkflowRun,readWorkflowOutput,readWorkflowEvent,readWorkflowStart,selectWorkflowRun, readWorkflowInstance, reconcileWorkflowReceipts, assertWorkflowConnection, workflowExecutionOrder, workflowInputAncestors} from '../index'
+import {prepareWorkflowDraft,readWorkflowDisabled,readWorkflowDraft,prepareWorkflowRun,readWorkflowOutput,readWorkflowEvent,readWorkflowStart,selectWorkflowRun, readWorkflowInstance, reconcileWorkflowReceipts, assertWorkflowConnection, workflowExecutionOrder, workflowInputAncestors} from '../index'
 
 describe('technical workflow connections', () => {
   const graph = [
@@ -140,11 +140,25 @@ it('区分起始执行、共用输入的后继与另一流程，交付只读实�
 
 it('projects only the original source key and keeps synchronous output separate from an instance',()=>{
   const source={projectId:'A',definitionId:'D',version:'2',database:'db',tableId:'T',tableName:'Orders',primary:'row_id',rowId:'B'}
-  const definition={rowid:'D',version:'2',status:1,sysid:'A',dbName:'db',tblName:'Orders',tblid:'T',filter:'',activeType:'table',tableOperate:'add,edit'}
+  const definition={rowid:'D',workflow_key:'FORMAL',version:'2',status:1,sysid:'A',dbName:'db',tblName:'Orders',tblid:'T',filter:'',activeType:'table',tableOperate:'add,edit'}
   expect(prepareWorkflowRun(source,definition)).toEqual({definitionId:'D',version:'2',data:[{row_id:'B'}]})
-  for (const patch of [{sysid:'other'},{tblid:'other'},{filter:'{}'},{status:0},{version:'1'},{activeType:'time'},{tableOperate:'add,delete'}]) {
+  for (const patch of [{workflow_key:''},{workflow_key:null},{sysid:'other'},{tblid:'other'},{filter:'{}'},{status:0},{version:'1'},{activeType:'time'},{tableOperate:'add,delete'}]) {
     expect(()=>prepareWorkflowRun(source,{...definition,...patch})).toThrow()
   }
   expect(readWorkflowOutput([{private:'value'}])).toEqual({receipt:'returned',outputCount:1,instanceId:null,replayAllowed:false})
   expect(()=>readWorkflowOutput([1])).toThrow()
+})
+
+it('requires the disabled initial definition and the original number before delivery',()=>{
+  const input={name:' 入库 ',projectId:'APP',disabled:readWorkflowDisabled(2)}
+  const draft=prepareWorkflowDraft(input),row={...draft,rowid:'D'}
+  const expected={draft,rowId:'D',code:null}
+  expect(draft).toEqual({sysid:'APP',name:'入库',version:'1',activeType:'table',status:'2',workflow_key:''})
+  expect(readWorkflowDraft(row,expected)).toEqual({state:'unassigned',rowId:'D'})
+  expect(readWorkflowDraft({...row,workflow_key:'0001',status:2},{...expected,code:'0001'})).toEqual({state:'assigned',rowId:'D',version:'1',code:'0001'})
+  for(const patch of [{status:1},{rowid:'E'},{version:'2'},{sysid:'other'},{workflow_key:null},{workflow_key:'0001'}])
+    expect(()=>readWorkflowDraft({...row,...patch},expected)).toThrow()
+  for(const code of ['',' a','0'.repeat(33)]) expect(()=>readWorkflowDraft({...row,workflow_key:code},{...expected,code})).toThrow()
+  for(const value of [0,'0',1,'1',null])expect(()=>readWorkflowDisabled(value)).toThrow()
+  for(const patch of [{name:' '},{name:'a'.repeat(201)},{projectId:''}]) expect(()=>prepareWorkflowDraft({...input,...patch})).toThrow()
 })

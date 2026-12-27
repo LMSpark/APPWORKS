@@ -11,4 +11,4 @@ export {type CodeInitializationPlan, getCodeInitializationPlan} from './initiali
 export {codeSegmentReferenceFilter, type CodeInitializationRecords, prepareInitializationRecords} from './initialization-records'
 export {type CodeInitializationCombination, readInitializationCombinations} from './initialization-combinations'
 
-export {matchCodeAllocation, readCodeUsage, type CodeUsage, type CodeAllocation} from './allocation'
+export {matchBusinessCodeRule, matchCodeAllocation, readCodeUsage, type CodeUsage, type CodeAllocation} from './allocation'

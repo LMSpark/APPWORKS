@@ -18,6 +18,7 @@ import {createAgentWorkflowCreationBindings} from '../resources/repository/agent
 import {createAgentWorkflowPublicationBindings} from '../resources/repository/agent-workflow/publication'
 import {createAgentWorkflowDeletionBindings} from '../resources/repository/agent-workflow/deletion'
 import {excelPreviewBindings} from '../resources/semi-structured/excel-import/layout-preview'
+import {workflowCreationBindings} from '../resources/structured-config/workflow-definition/creation'
 import {createExcelCatalogBindings} from '../resources/semi-structured/excel-import/catalog/creation'
 import {createPdfInspectionUploadBindings} from '../resources/semi-structured/pdf-inspect/upload-command'
 import {createPdfInspectionInitBindings} from '../resources/semi-structured/pdf-inspect/init-command'
@@ -55,9 +56,8 @@ type CommandBindings = NonNullable<LowcodeDataSpaceAssemblerInput['commandBindin
 /** 每次为当前配置建立独立注册表，重复的正式资源声明拒绝装配。 */
 export function createRuntimeCommandBindings(input: RuntimeCommandBindingsInput) {
  const cache = createCacheScenarioBindings(input)
- const excel = input.allowExcelCommands ? createExcelCatalogBindings({...input,recovery:{
-  runtime:input.runtime,design:input.modelReader,readActor:()=>input.readOwner().actorId,
- }}) : undefined
+ const reader={runtime:input.runtime,design:input.modelReader,readActor:()=>input.readOwner().actorId}
+ const excel = input.allowExcelCommands ? createExcelCatalogBindings({...input,recovery:reader}) : undefined
  const groups = [
   cache.commandBindings,
   createAgentWorkflowCreationBindings(input).commandBindings,
@@ -65,6 +65,7 @@ export function createRuntimeCommandBindings(input: RuntimeCommandBindingsInput)
   createAgentWorkflowDeletionBindings(input).commandBindings,
   createApprovalCommandBindings(input).commandBindings,
   createWorkflowScenarioBindings(input).commandBindings,
+  workflowCreationBindings({...input,scenarioId:input.config.scenarioId,reader}),
   excel?.commandBindings,
   createEnterpriseRegistrationBindings(input).commandBindings,
   createApiInterfaceBindings(input).commandBindings,

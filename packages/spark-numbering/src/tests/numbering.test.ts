@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest'
 import {DataViewFilterLocal} from '@spark-appworks/spark-data'
-import {readCodeUsage, codeSegmentReferenceFilter,matchCodeAllocation,CodeSequenceRange, prepareInitializationRecords, readInitializationCombinations, takeCodeSegmentNumber} from '../index'
+import {matchBusinessCodeRule,readCodeUsage, codeSegmentReferenceFilter,matchCodeAllocation,CodeSequenceRange, prepareInitializationRecords, readInitializationCombinations, takeCodeSegmentNumber} from '../index'
 
 it('never proposes an initialization predecessor outside the configured interval',()=>{
   expect(()=>new CodeSequenceRange('100-200',3).previous('101')).toThrow(/前驱/)
@@ -105,4 +105,12 @@ it('shows reference keys for a design without returning the allocated number or 
   expect(readCodeUsage(row,'C')).toEqual({allocationId:'A',rowId:'B',ruleId:'C'})
   expect(()=>readCodeUsage(row,'other')).toThrow()
   expect(()=>readCodeUsage({...row,BusRowid:' '},'C')).toThrow()
+})
+
+it('checks application and physical business identity before allocating a number',()=>{
+  const target={applicationId:'A',ruleId:'R',tableId:'T',tableName:'Orders',keyField:'row_id',codeField:'coding'}
+  const rule={rowid:'R',AppID:'A',BusTableRowid:'T',BusTableName:'Orders',KeyFields:'row_id',SaveCodeField:'coding'}
+  for(const declared of ['coding',null,'']) expect(matchBusinessCodeRule({...rule,SaveCodeField:declared},target)).toEqual({...target,declared})
+  for(const patch of [{rowid:'other'},{AppID:'B'},{KeyFields:'rowid'},{BusTableName:'Other'},{BusTableRowid:'another'},{SaveCodeField:'other'},{SaveCodeField:undefined}])
+    expect(()=>matchBusinessCodeRule({...rule,...patch},target)).toThrow()
 })

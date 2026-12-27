@@ -48,6 +48,12 @@ async function fixture(hidden = false) {
   const source = ds.getView('Steps')!, api = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'fixture', headers: {}})})
   api.bindModelView(source, buildFormalModels({Steps: fields})[0]!)
   await source.refresh()
+  const record={resourceType:'logical-view',resourceId:'instances'} as const
+  const instance=ensureDataSetResourceView({dataSet:ds,tableName:'WFOBJ_FLOW',resource:record,
+    columns:[{name:'rowid',primary:true},{name:'WFMID'}]})
+  bindDataSetReadonlyCommandQuery(instance,{resource:record,guard:()=>{},loadRows:async()=>[{rowid:'WF-1',WFMID:'FM-1'}]})
+  instance.queryContext={rowid:'WF-1'}
+  await instance.refresh()
   const resource = {resourceType: 'logical-view', resourceId: 'application-dictionary:流程步骤状态'}
   const states = ensureDataSetResourceView({dataSet: ds, tableName: 'AppendStepStates', resource,
     columns: [{name: 'rowid', primary: true}, {name: 'value'}, {name: 'label'}]})

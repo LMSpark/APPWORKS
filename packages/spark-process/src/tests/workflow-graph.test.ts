@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {readWorkflowEvent,readWorkflowStart,selectWorkflowRun, readWorkflowInstance, reconcileWorkflowReceipts, assertWorkflowConnection, workflowExecutionOrder, workflowInputAncestors} from '../index'
+import {prepareWorkflowRun,readWorkflowOutput,readWorkflowEvent,readWorkflowStart,selectWorkflowRun, readWorkflowInstance, reconcileWorkflowReceipts, assertWorkflowConnection, workflowExecutionOrder, workflowInputAncestors} from '../index'
 
 describe('technical workflow connections', () => {
   const graph = [
@@ -136,4 +136,15 @@ it('区分起始执行、共用输入的后继与另一流程，交付只读实�
   for(const changed of [{rowid:'E3'},{node_id:'OTHER'},{workflow_instance_id:''},{input_params:'{}'},{input_params:{START:[1]}}]){
     expect(()=>readWorkflowStart(target,node,{...step,...changed})).toThrow()
   }
+})
+
+it('projects only the original source key and keeps synchronous output separate from an instance',()=>{
+  const source={projectId:'A',definitionId:'D',version:'2',database:'db',tableId:'T',tableName:'Orders',primary:'row_id',rowId:'B'}
+  const definition={rowid:'D',version:'2',status:1,sysid:'A',dbName:'db',tblName:'Orders',tblid:'T',filter:'',activeType:'table',tableOperate:'add,edit'}
+  expect(prepareWorkflowRun(source,definition)).toEqual({definitionId:'D',version:'2',data:[{row_id:'B'}]})
+  for (const patch of [{sysid:'other'},{tblid:'other'},{filter:'{}'},{status:0},{version:'1'},{activeType:'time'},{tableOperate:'add,delete'}]) {
+    expect(()=>prepareWorkflowRun(source,{...definition,...patch})).toThrow()
+  }
+  expect(readWorkflowOutput([{private:'value'}])).toEqual({receipt:'returned',outputCount:1,instanceId:null,replayAllowed:false})
+  expect(()=>readWorkflowOutput([1])).toThrow()
 })

@@ -6,7 +6,7 @@ import {agentToolBindingKey} from '@spark-appworks/spark-ai/agent'
 import {captureReportOutput, describeReportScope, readReportOutputSource, readReportVersionLink, captureReportDeletionReadback, readReportVersionSet, assertReportVersionScope, commitReportChangesAndRead} from '@spark-appworks/spark-report'
 import {parsePageToolPublicationManifest} from '@spark-appworks/spark-page-delivery'
 import {FileReferences, type FileReferenceList, FileUploadAttempt, verifyRegisteredFile, fileSnapshotHistory, fileSnapshotVersions, formatFileSnapshotName, parseFileSnapshotVersion} from '@spark-appworks/spark-files'
-import {readWorkflowEvent, readWorkflowStart, selectWorkflowRun, readWorkflowInstance, ApprovalLayout, WorkflowLayoutDocument, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder} from '@spark-appworks/spark-process'
+import {prepareWorkflowRun, readWorkflowOutput, readWorkflowEvent, readWorkflowStart, selectWorkflowRun, readWorkflowInstance, ApprovalLayout, WorkflowLayoutDocument, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder} from '@spark-appworks/spark-process'
 import {resolveFormalPrimaryKey, captureSaveReceiptCheck, pendingSaveIds, DataViewSelectionValue, queryRecordPresence, settleViewSave} from '@spark-appworks/spark-data'
 import {capturePageRoute,readCatalogSelection} from '@spark-appworks/spark-component'
 import {freezeOwnData, sha256} from '@spark-appworks/spark-utils'
@@ -31,7 +31,7 @@ it('exposes the shared scenario definition save through the project model root',
 
 it('imports shared capture, upload and diagram contracts through workspace package roots', () => {
   expect([capturePageRoute, readCatalogSelection, DataViewSelectionValue.singleString, freezeOwnData, FileUploadAttempt, verifyRegisteredFile, fileSnapshotHistory, fileSnapshotVersions, formatFileSnapshotName, parseFileSnapshotVersion,
-    readWorkflowEvent, readWorkflowStart, selectWorkflowRun, readWorkflowInstance, ApprovalLayout.project, WorkflowLayoutDocument.arrange, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder].every(item => typeof item === 'function')).toBe(true)
+    prepareWorkflowRun, readWorkflowOutput, readWorkflowEvent, readWorkflowStart, selectWorkflowRun, readWorkflowInstance, ApprovalLayout.project, WorkflowLayoutDocument.arrange, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder].every(item => typeof item === 'function')).toBe(true)
 })
 
 it('checks PDF recovery through the batch package root without assuming an upload list', async () => {
@@ -100,6 +100,10 @@ it('requires registered fields and typed domain receipts at the public boundary'
   type Result = ReturnType<typeof readWorkflowInstance>
   expectTypeOf<Result['status']>().toEqualTypeOf<'READY'|'RUNNING'|'SUCCESS'|'FAILED'>()
   expectTypeOf<Result['steps'][number]['retryCount']>().toEqualTypeOf<number|null>()
+  type Run = Parameters<typeof prepareWorkflowRun>[0]
+  expectTypeOf<Omit<Run,'version'>>().not.toExtend<Run>()
+  expectTypeOf<Omit<Run,'primary'>>().not.toExtend<Run>()
+  expectTypeOf<ReturnType<typeof readWorkflowOutput>['instanceId']>().toEqualTypeOf<null>()
   type EventInput = Parameters<typeof readWorkflowEvent>[0]
   expectTypeOf<Omit<EventInput,'eventKey'>>().not.toExtend<EventInput>()
   expectTypeOf<Omit<EventInput,'eventField'>>().not.toExtend<EventInput>()

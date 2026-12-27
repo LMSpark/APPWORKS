@@ -41,6 +41,8 @@ vi.mock('@/platform-adapters/lowcode-http', () => {
     get runtime() {return state.runtime}, design: {
       readSpaceDefinition: async ({dataSpaceId}: {dataSpaceId: string}) => ({dataSpaceId, name: 'formal topic'}),
       readTableModel:async({sourceName}:{sourceName:string})=>{
+        if (sourceName==='Orders') return {id:'M1',name:'Order',sourceName,sourceTableId:'T1',sourceId:'D1',primaryKey:'orderId',
+          fields:[{id:'F',modelId:'M1',primaryKey:true,output:true,canonicalName:'orderId',name:'order_id'}]}
         if(sourceName==='Base_CodeAndBusInfo'){
           const model=buildFormalModels({[sourceName]:['rowid','CodeDesignId','BusRowid','Creator','UesCode']})[0]!
           return {...model,sourceTableId:'CODES',fields:model.fields.map(field=>field.primaryKey?{...field,name:'row_id'}:field)}
@@ -111,6 +113,54 @@ afterEach(() => {
   topicTexts[WORKFLOW] = originalWorkflowText
 })
 describe('formal topic catalog pages', () => {
+  it.each(['returned','lost','conflict','declined','revoked','version','verify','wrong-event'])('runs the published workflow command with %s',async mode=>{
+    const definition=state.http.records['Base_WorkflowDefinition']![0]!
+    Object.assign(definition,{version:'1',sysid:state.appId,dbName:'physical_db',tblName:'Orders',tblid:'T1',activeType:'table',tableOperate:'edit',filter:''})
+    state.http.records['_base_dbInfo']=[{Id:'D1',Name:'physical_db'}]
+    state.http.records['Base_Workflow_Instance']=[{rowid:'I1',workflow_id:'W1',status:'SUCCESS'}]
+    state.http.records['Base_WorkflowNodeDefinition']=[{rowid:'N2',workflow_id:'W1',position_type:0}]
+    state.http.records['Base_Workflow_NodeInstance']=[{rowid:'S2',workflow_instance_id:'I1',node_id:'N2',status:'SUCCESS',
+      input_params:JSON.stringify({N2:[{sourceLog:'L2'}]}),output_params:JSON.stringify([{sourceLog:'L2'}])}]
+    const request=state.http.request.bind(state.http)
+    const writes:unknown[]=[]
+    let grants=0
+    const spy=vi.spyOn(state.http,'request').mockImplementation(async config=>{
+      if (config.url===`/api/FormDesign/menus/withPermissions/${state.appId}/U`) {
+        return ++grants>1&&mode==='revoked'?menuGrant({rowid:'TAG',hasPermission:false,status:1}):menuGrant()
+      }
+      if (config.url!=='/api/Workflow/Run/W1') return request(config)
+      config.onTransportAttempt?.(true)
+      writes.push(config.data)
+      if (mode==='lost') throw Error('失联')
+      return {Code:200,Type:mode==='conflict'?'error':'success',Result:[{internal:'private'}]}
+    })
+    const showConfirm=vi.fn(async()=>{
+      if (mode==='version') definition['version']='2'
+      return mode!=='declined'
+    })
+    const verify=mode==='verify'||mode==='wrong-event'
+    const f=await businessPage({projectId:state.appId,command:verify?'business.verifyWorkflow':'business.runWorkflow',
+      input:verify?{...binding,definitionId:'W1',eventField:'sourceLog',executionField:'receipt'}:{...binding,definitionId:'W1',version:'1'},
+      evidence:'S2',targetLog:()=>mode==='wrong-event'?'other':'L2',ui:{browseFiles:vi.fn(),showConfirm,downloadFile:vi.fn()}})
+    try {
+      if (verify) {
+        if (mode==='wrong-event') await expect(f.run()).rejects.toThrow('未命中原事件')
+        else await expect(f.run()).resolves.toMatchObject({receipt:'reviewed',instanceId:'I1',status:'SUCCESS',replayAllowed:false})
+        expect(showConfirm).not.toHaveBeenCalled()
+      } else if (mode==='declined'||mode==='revoked'||mode==='version') {
+        await expect(f.run()).rejects.toThrow(mode==='declined'?'已取消':mode==='revoked'?'功能标签':'版本')
+      } else {
+        const result=await f.run()
+        expect(result).toMatchObject({receipt:mode==='returned'?'returned':'unknown',instanceId:null,
+          outputCount:mode==='returned'?1:null,requestedVersion:'1',replayAllowed:false})
+        expect(JSON.stringify(result)).not.toContain('private')
+        await expect(f.run()).rejects.toThrow('禁止重发')
+        expect(writes).toEqual([[{order_id:'O1'}]])
+        return
+      }
+      expect(writes).toEqual([])
+    } finally {spy.mockRestore();f.runtime.dispose()}
+  })
   it('binds the workflow catalog to the routed application and drops the prior clean definition',async()=>{
     const router=createRouter({history:createMemoryHistory(),routes:[{path:'/apps/:projectId/workflows',component:Workflow,meta:{blueprintScenarioId:WORKFLOW}}]})
     state.appId='app-a'
@@ -676,7 +726,7 @@ describe('formal topic catalog pages', () => {
     expect(state.http.saves).toHaveLength(0)
   })
 
-  it.each(['adopt','decline','manual-edit','close','invalid','denied','resume','resume-edited'])('settles a Cron candidate with %s against the original definition',async outcome=>{
+  it.each(['adopt','decline','manual-edit','close','invalid','denied','resume','resume-edited','tool-check'])('settles a Cron candidate with %s against the original definition',async outcome=>{
     Object.assign(state.http.records['Base_WorkflowDefinition']![0]!,{version:'1',activeType:'time',timeExp:'0 0 8 * * ?'})
     if(outcome==='denied')state.http.readonlyFields['Base_WorkflowDefinition']=['timeExp']
     vi.stubEnv('VITE_AI_DATA_ENTRY_AGENTS','{"tenant":"AGENT1"}')
@@ -709,6 +759,19 @@ describe('formal topic catalog pages', () => {
       await wrapper.getComponent(RendererTable).get('tbody tr').trigger('click');await flushPromises();await click('编辑定义')
       await vi.waitFor(()=>expect(wrapper.findComponent(RendererForm).exists()).toBe(true))
       const cron=wrapper.getComponent(RendererForm).findAllComponents(FieldText).find(f=>f.props('field')==='timeExp')!
+      if (outcome==='tool-check') {
+        const inspect=vi.spyOn(AiTurnDraftRunner.prototype,'inspectTools').mockResolvedValueOnce({...pointer,
+          status:'WAITING_APPROVAL',replayAllowed:false,items:[{toolCallId:'K1',toolName:'read',state:'WAITING_APPROVAL',pending:true}]})
+        try {
+          showPrompt.mockResolvedValueOnce('C1').mockResolvedValueOnce('TURN')
+          await click('核对原 AI 工具')
+          expect(inspect).toHaveBeenCalledWith({conversationId:'C1',turnId:'TURN'},expect.any(AbortSignal))
+          await vi.waitFor(()=>expect(document.body.textContent).toContain('read（K1）等待审批'))
+          expect(run).not.toHaveBeenCalled()
+          expect(state.http.saves).toEqual([])
+        } finally {inspect.mockRestore()}
+        return
+      }
       await click('AI 生成时间表达式')
       if(outcome==='denied'){
         expect(showPrompt).not.toHaveBeenCalled()

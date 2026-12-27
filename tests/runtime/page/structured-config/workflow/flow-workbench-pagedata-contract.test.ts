@@ -13,7 +13,7 @@ describe('flow-workbench pagedata contract', () => {
     tables?: Record<string, {views?: Record<string, unknown>}>
   }
 
-  it.each(['default','handlingDecision','handlingProcessed'])('uses the instance foreign key in %s without invented model columns',id=>{
+  it.each(['default','handlingDecision','handlingProcessed','workbenchProcessed','workbenchShared'])('uses the instance foreign key in %s without invented model columns',id=>{
     const step=doc.tables?.['WFOBJ_FLOW_RELATIONLINE_STEP']?.views?.[id]
     expect(step).toMatchObject({queryConfig:{fields:expect.arrayContaining(['rowid','WFOBJID'])}})
     for (const name of ['FlowID','WFMID']) {

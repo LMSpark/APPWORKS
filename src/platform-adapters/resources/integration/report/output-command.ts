@@ -10,7 +10,7 @@ import {isRecord,sha256} from '@spark-appworks/spark-utils'
 import {exactFileContentPath,exactFileName} from '../../../api/design/lowcode-file-identity'
 import {fingerprint} from '../../../api/request-input-shared'
 import {lowcodeApi,lowcodeHttp} from '../../../lowcode-http'
-import {isSuccessfulFileResponse,submitFileOperation} from '../../shared/file-operation'
+import {isSuccessfulBusinessResponse,submitBusinessOperation} from '../../shared/file-operation'
 
 /** 同次复读的模板和主从模型，两者必须一并复查。 */
 type OutputSource = Readonly<{
@@ -96,12 +96,12 @@ export function prepareReportDelivery(order:ReportOutputOrder, initial:OutputSou
     if (receiveFile && !previous) throw Error('下载须持有原成果证据')
     await revalidate()
     if (!previous) {
-      await submitFileOperation({
+      await submitBusinessOperation({
         order,resourceId:'report:export',scenarioId,target:data.reportid,check:guard,
         send:async(headers,onTransportAttempt)=>{
           const body = await lowcodeHttp.request<unknown>({url:'/api/File/report/export',method:'POST',data,headers,
             retry:0,cache:false,meta:{rawEnvelope:true},onTransportAttempt})
-          if (!isSuccessfulFileResponse(body) || !isRecord(body['Result'])) throw Error('未取得出件回执')
+          if (!isSuccessfulBusinessResponse(body) || !isRecord(body['Result'])) throw Error('未取得出件回执')
           return original.accept(body['Result'],tenant)
         },
       })

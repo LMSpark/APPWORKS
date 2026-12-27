@@ -264,7 +264,10 @@ it.each([
         const freshWorkbench = DataSet.fromJson({scenarioId: FLOW_WORKBENCH_SCENARIO_ID, tables: {}})
         bind(freshMonitor, 'View_FlowObjList', instance)
         bind(freshMonitor, 'Dict_state')
-        bind(freshWorkbench, 'WFOBJ_FLOW_RELATIONLINE_STEP', step)
+        bind(freshWorkbench, 'WFOBJ_FLOW', instance)
+        const {WFMID: model,...physicalStep}=step
+        expect(model).toBe(instance.WFMID)
+        bind(freshWorkbench, 'WFOBJ_FLOW_RELATIONLINE_STEP', physicalStep)
         bind(freshWorkbench, 'WFOBJ_FLOW_Waiting')
         bind(freshWorkbench, 'AppendStepStates', {rowid: '0', value: '0', label: '未签收'})
         scenarios.set(FLOW_MONITOR_SCENARIO_ID, freshMonitor)

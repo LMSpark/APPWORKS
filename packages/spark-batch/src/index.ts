@@ -7,7 +7,7 @@
 export {describeExcelImport,prepareExcelBatch,prepareExcelTarget} from './excel-import/import-ledger'
 export {prepareExcelRuleTrial} from './excel-import/rule-trial'
 export {assertExcelPreviewSheet, readExcelLayoutPreview} from './excel-import/preview'
-export {ExcelImportInput} from './excel-import/input'
+export {ExcelImportInput,type ExcelImportRuntime} from './excel-import/input'
 export {createSingleExportLayout, readSingleExportLayout, validateSingleExportLayout} from './excel-import/layout/definition'
 export {sameExcelLayoutValue} from './excel-import/layout/layout-shared'
 export {EXCEL_TRANSFORM_RULE_TYPES, EXCEL_TRANSFORM_ERROR_POLICIES, excelTransformEnumValue, createExcelTransformConfig, excelTransformPolicy, excelTransformTypePatch, isExcelTransformRuleActive, readExcelTransformConfig, selectExcelTransformInputs} from './excel-import/transform/definition'

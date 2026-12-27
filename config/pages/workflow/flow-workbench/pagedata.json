@@ -222,8 +222,6 @@
             "fields": [
               "rowid",
               "WFOBJID",
-              "WFMID",
-              "FlowID",
               "SendUserId",
               "description",
               "ReceiveUserName",
@@ -266,8 +264,6 @@
             "fields": [
               "rowid",
               "WFOBJID",
-              "WFMID",
-              "FlowID",
               "ReceiveUserId",
               "description",
               "ReceiveUserName",

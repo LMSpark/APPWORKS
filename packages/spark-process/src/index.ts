@@ -10,3 +10,5 @@ export {reconcileWorkflowReceipts} from './workflow-receipts'
 export {WorkflowLayoutDocument} from './workflow-layout-document'
 
 export {readWorkflowEvent, readWorkflowStart, readWorkflowInstance, selectWorkflowRun} from './instance'
+
+export {prepareWorkflowRun,readWorkflowOutput} from './run'

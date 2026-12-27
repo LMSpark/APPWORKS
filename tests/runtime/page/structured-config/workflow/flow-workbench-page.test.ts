@@ -41,9 +41,14 @@ it.each(['pending-duplicate','pending-alias','pending-detail','pending-other','p
       ['WFOBJ_FLOW_RELATIONLINE_STEP', 'workbenchShared', 'steps', {rowid: 'R3', WFOBJID: 'WF3', FlowID: 'DEF3', WFMID:'DEF3', ReceiveUserId: owner, description: '传阅流程'}],
       ['WFOBJ_FLOW', 'workbenchStarted', 'started', {rowid: 'WF4', WFMID: 'DEF4', createuser:owner, TITLE: '发起流程'}],
     ] as const
+    const instance=ds.getView('WFOBJ_FLOW','default')!
+    bindDataSetReadonlyCommandQuery(instance,{resource:{resourceType:'logical-view',resourceId:'started'},guard:()=>{},
+      loadRows:async()=>instance.queryContext['rowid']==='WF2'?[{rowid:'WF2',WFMID:'DEF2'}]:[{rowid:'WF3',WFMID:'DEF3'}]})
     for (const [model, view, resourceId, row] of bindings) {
       bindDataSetReadonlyCommandQuery(ds.getView(model, view)!, {resource: {resourceType: 'logical-view', resourceId}, guard: () => {}, loadRows: async () =>
-        variant === 'pending-duplicate' && view === 'workbenchPending' ? [{...row},{...row,rowid:'R9',StepID:'STEP9'}] : [{...row}]})
+        variant === 'pending-duplicate' && view === 'workbenchPending' ? [{...row},{...row,rowid:'R9',StepID:'STEP9'}] :
+          (variant==='processed'||variant==='shared')&&resourceId==='steps'
+            ? [Object.fromEntries(Object.entries(row).filter(([name])=>name!=='FlowID'&&name!=='WFMID'))] : [{...row}]})
     }
     return ds
   }

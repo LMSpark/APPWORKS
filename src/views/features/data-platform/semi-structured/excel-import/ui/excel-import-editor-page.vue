@@ -223,7 +223,7 @@ function makeTreeHost(runtime:PageRuntime){
       if (!files.length) return
       const file = files[0]?.file
       if (!file || files.length !== 1) throw Error('请只选择一个工作簿')
-      const review = await reviewExcelInput({catalog:directory,design,schemeId,file,original,check,submit,...(order ? {runtime:{params:order.params,values:order.values}} : {}),...(preview && typeof node === 'string' ? {previewNode:node,trial} : {})})
+      const review = await reviewExcelInput({catalog:directory,design,schemeId,file,original,check,submit,...(order ? {runtime:order} : {}),...(preview && typeof node === 'string' ? {previewNode:node,trial} : {})})
       check()
       if (submit) {
         if (!order || !review.prepared) throw Error('未准备原导入命令')

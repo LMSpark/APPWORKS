@@ -9,12 +9,14 @@ import {prepareExcelBatch,prepareExcelTarget} from '@spark-appworks/spark-batch'
 import {captureRegisteredSource,readRegisteredRecords} from '../../../../data-space/registered-table'
 import {lowcodeApi,lowcodeHttp} from '../../../../lowcode-http'
 import {LowcodeExcelImport} from '../resource'
-import {captureExcelImportHistory, importLogFields,type ExcelImportOrigin} from './import-ledger'
+import {captureExcelImportHistory,readImportTargets,describeImportTargets, importLogFields,type ExcelImportOrigin} from './import-ledger'
 
 /** 文件与目标键均来自已获准的原业务调用。 */
 type Selection = Omit<ExcelImportOrigin,'logField'> & Readonly<{
   /** 参数来源显式传空。已声明目标的调用禁止退回文件级核对。 */
   logField:string|null
+  /** 仅参数行入口可明确指定原次目标视图。 */
+  targetView:ExcelImportOrigin|null
   /** 明确选中且持有读取权限的主键。 */
   key:string
   /** 完整工作簿和原方案的合并摘要。 */
@@ -30,13 +32,14 @@ function logKey(value:unknown) {
 }
 
 /** 保留同一读取范围。目标行另开临时视图，避免刷新主页面后丢失原次输入。 */
-export function captureImportSubmission({view,logField,key,workbook,inputDigest,assertCurrent}:Selection) {
+export function captureImportSubmission({view,logField,targetView,key,workbook,inputDigest,assertCurrent}:Selection) {
   const row=view.currentRow, pk=view.effectivePkFields[0], model=view.dataTable?.modelBinding?.modelName
   if (!row || !pk || !model || view.effectivePkFields.length!==1 || view.getPkKey(row)!==key || row[pk]!==key) throw Error('缺少原业务行')
   if (logField===null) {
     const batch=prepareExcelBatch({model,key,workbook,inputDigest})
     const check=()=>{
       assertCurrent()
+      targetView?.assertCurrent()
       if (view.currentRow!==row || row[pk]!==key) throw Error('原参数行已变化')
     }
     return {
@@ -60,12 +63,13 @@ export function captureImportSubmission({view,logField,key,workbook,inputDigest,
           return rows[0]
         })
         const result=await history.inspect(file,check)
+        const targets=targetView?await readImportTargets(targetView,result,check):null
         const current=await find()
         if (current.logId!==logId || current.status!==match.status) throw Error('原批次已变化')
         history.assertCurrent()
-        return Object.freeze({target:null,batch:match,records:result.records,visibility:result.visibility,
+        return Object.freeze({target:null,batch:match,targets,records:result.records,visibility:result.visibility,
           proofs:Object.freeze([Object.freeze({receipt:match.evidence})]),
-          message:`已核原上传标记和文件登记。\n${result.text}。逐行结果待核，禁止重发。`} as const)
+          message:`已核原上传标记和文件登记。\n${result.text}。${targets?`${describeImportTargets(targets)}。`:''}逐行结果待核，禁止重发。`} as const)
       },
     }
   }

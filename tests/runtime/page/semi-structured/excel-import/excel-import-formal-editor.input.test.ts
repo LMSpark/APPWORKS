@@ -316,10 +316,15 @@ it.each(['accepted','revoked','wrongApp','cancel','changed','switchRow'])('publi
   } finally {spy.mockRestore();f.runtime.dispose()}
 })
 
-it.each(['insert','insert-lost','duplicate','observed','lost','old','other-upload','changed','revoked','replaced-before'])('follows the submitted target to its formal log without replay (%s)',async mode=>{
+it.each(['snapshot','snapshot-lost','insert','insert-lost','duplicate','observed','lost','old','other-upload','changed','revoked','replaced-before'])('follows the submitted target to its formal log without replay (%s)',async mode=>{
   completeDesign()
   const projectId='D99A1DCE9894698799101EFD70F8FC76'
   for (const node of state.http.records['Base_ImportData_Config']!) node['relatedappid']=projectId
+  const snapshot=mode.startsWith('snapshot')
+  if (snapshot) {
+    for (const row of state.http.records['Base_ImportData_Field']!) row['index']='C'
+    state.http.records['Base_Import_solution']![0]!['transform_enabled']=1
+  }
   const request=state.http.request.bind(state.http)
   let writes=0, reads=0, grants=0, uploaded=''
   function targetLog(){
@@ -332,7 +337,14 @@ it.each(['insert','insert-lost','duplicate','observed','lost','old','other-uploa
       grants++
       return menuGrant({...permitted,hasPermission:mode!=='revoked'||grants<4})
     }
-    if(config.url!=='/api/File/importExcel') return request(config)
+    if(config.url!==(snapshot?'/api/File/importExcelData':'/api/File/importExcel')) return request(config)
+    if (snapshot) {
+      const data=config.data
+      if (!(data instanceof FormData)) throw Error('即时导入缺少配置')
+      expect([...data.keys()]).toEqual(['upCtrl_Input','sheetConfigs'])
+      expect(JSON.parse(String(data.get('sheetConfigs')))).toMatchObject([{rowid:'C1',fields:[{index:'C'}],
+        transformRules:[{id:'R1'}],childTables:[{rowid:'C2',fields:[{name:'price'}]}]}])
+    }
     config.onTransportAttempt?.(true)
     writes++
     const file=config.data instanceof FormData ? config.data.get('upCtrl_Input'):null
@@ -341,14 +353,14 @@ it.each(['insert','insert-lost','duplicate','observed','lost','old','other-uploa
     state.http.records['Base_ImportData_log']=['L3','latest'].map(id=>({rowid:id,batch_id:id,type:'excel',import_status:'success',
       uploadFileName:mode==='other-upload'||(id==='latest' && mode!=='duplicate')?'订单.xlsx':uploaded}))
     state.http.records['Base_ImportData_log_table']=[{rowid:'D3',log_id:'L3',db_name:'db',table_name:'order',row_count:2}]
-    if (mode==='lost' || mode==='insert-lost') throw Error('lost')
+    if (mode==='lost' || mode.endsWith('-lost')) throw Error('lost')
     return {Code:200,Type:'success',Message:'导入成功'}
   })
   const showConfirm=vi.fn(async(_message:string)=>true)
-  const insert=mode.startsWith('insert') || mode==='duplicate'
-  const fields=insert?{}:{logField:'sourceLog'}
+  const insert=snapshot || mode.startsWith('insert') || mode==='duplicate'
+  const fields=snapshot?{importMode:'snapshot',targetViewKey:binding.dataViewKey,targetLogField:'sourceLog'}:{paramsField:'params',valuesField:'values',...(insert?{}:{logField:'sourceLog'})}
   const f=await businessPage({projectId,command:'business.importExcel',targetLog,
-    input:{...binding,schemeId:'E1',paramsField:'params',valuesField:'values',...fields},
+    input:{...binding,schemeId:'E1',...fields},
     ui:{browseFiles:browse,showConfirm,downloadFile:vi.fn()}})
   try{
     if (mode==='replaced-before'){
@@ -359,10 +371,11 @@ it.each(['insert','insert-lost','duplicate','observed','lost','old','other-uploa
     const result=await f.run()
     expect(uploaded).toMatch(/^订单-[a-f0-9-]{36}-[a-f0-9]{64}\.xlsx$/)
     expect(showConfirm.mock.calls[0]?.[0]).toContain(uploaded)
+    if (snapshot) expect(result).toMatchObject({targets:[{model:'Order',key:'O1',logId:'L3',rowOutcome:'unknown',replayAllowed:false}]})
     if(mode==='duplicate') {
       expect(result).toMatchObject({message:expect.stringContaining('批次未定位'),target:null,replayAllowed:false})
     } else if(insert) {
-      expect(result).toMatchObject({receipt:mode==='insert-lost'?'unknown':'accepted',target:null,batch:{logId:'L3',rowOutcome:'unknown'},
+      expect(result).toMatchObject({receipt:mode.endsWith('-lost')?'unknown':'accepted',target:null,batch:{logId:'L3',rowOutcome:'unknown'},
         records:[{key:'D3',logId:'L3',written:2}],replayAllowed:false})
     } else if(mode==='observed'||mode==='lost'){
       expect(result).toMatchObject({receipt:mode==='lost'?'unknown':'accepted',target:{key:'O1',model:'Order',logId:'L3'},
@@ -374,10 +387,12 @@ it.each(['insert','insert-lost','duplicate','observed','lost','old','other-uploa
       const evidence:unknown=result.proofs[0]?.receipt
       if(typeof evidence!=='string') throw Error('凭据未回传')
       const next=await businessPage({projectId,command:'business.verifyExcelImport',targetLog,evidence,
-        input:{...binding,schemeId:'E1',paramsField:'params',valuesField:'values',...fields,evidenceField:'receipt'},
+        input:{...binding,schemeId:'E1',...fields,evidenceField:'receipt'},
         ui:{browseFiles:browse,showConfirm,downloadFile:vi.fn()}})
       try{
-        await expect(next.run()).resolves.toMatchObject({receipt:'reviewed',target:insert?null:{key:'O1',logId:'L3'},records:[{key:'D3'}]})
+        const reopened=await next.run()
+        expect(reopened).toMatchObject({receipt:'reviewed',target:insert?null:{key:'O1',logId:'L3'},records:[{key:'D3'}]})
+        if (snapshot) expect(reopened).toMatchObject({targets:[{model:'Order',key:'O1',logId:'L3',rowOutcome:'unknown'}]})
         const file=state.http.records['Base_ImportData_log']![0]!
         file['uploadFileName']=uploaded.replace(/[a-f0-9-]{36}(?=-[a-f0-9]{64})/,crypto.randomUUID())
         await expect(next.run()).rejects.toThrow(insert?/原记录|范围|关联/:/原行、日志外键或本次上传标记不符/)

@@ -4,18 +4,14 @@
  * 边界：服务只返回成功文字，不推算批次键或行结果。
  * AI用途：只在正式动作许可和同次输入复核通过后提交一次。
  */
-import type {ExcelImportInput} from '@spark-appworks/spark-batch'
+import type {ExcelImportInput, ExcelImportRuntime} from '@spark-appworks/spark-batch'
 import {lowcodeHttp} from '../../../lowcode-http'
-import {isSuccessfulFileResponse,submitFileOperation} from '../../shared/file-operation'
+import {isSuccessfulBusinessResponse,submitBusinessOperation} from '../../shared/file-operation'
 
 /** 上游原业务操作提供的单次授权，不能通过目录路由触发。 */
-export type ExcelImportOrder = Readonly<{
+export type ExcelImportOrder = ExcelImportRuntime & Readonly<{
   /** 经原业务页选择的已保存方案。 */
   schemeId:string
-  /** 本次运行的参数 JSON 对象。 */
-  params:string
-  /** 本次运行的二级外部值对象。 */
-  values:string
   /** 重核原业务查询、目标和导入许可。 */
   assertCurrent():void
   /** 仅在传输将开始时登记原次派发。 */
@@ -34,24 +30,31 @@ type ExcelImportSource = Readonly<{
 
 /** 只认本端点明确的成功文案，不以 HTTP 成功代替正式批次。 */
 export async function submitExcelImport(order:ExcelImportOrder, prepared:Awaited<ReturnType<ExcelImportInput['prepareImport']>>, source:ExcelImportSource) {
-  return submitFileOperation({
+  return submitBusinessOperation({
     order,resourceId:'excel:import',scenarioId:source.scenarioId,target:prepared.encodingId,
     check:()=>{
       order.assertCurrent()
       source.check()
-      if (order.schemeId !== prepared.encodingId || order.params !== prepared.params || order.values !== prepared.values) {
+      if (order.kind !== prepared.kind || order.schemeId !== prepared.encodingId ||
+          (prepared.kind!=='snapshot' && (order.params !== prepared.params || order.values !== prepared.values))) {
         throw Error('原方案或运行参数已变化')
       }
     },
     send:async(headers,onTransportAttempt)=>{
       const data = new FormData()
       data.append('upCtrl_Input',prepared.file,source.uploadName)
-      data.append('encodingId',prepared.encodingId)
-      data.append('params',prepared.params)
-      data.append('values',prepared.values)
-      const body = await lowcodeHttp.request<unknown>({url:'/api/File/importExcel',method:'POST',data,headers,
-        retry:0,cache:false,meta:{rawEnvelope:true},onTransportAttempt})
-      if (!isSuccessfulFileResponse(body) || body['Message'] !== '导入成功' || (body['Result'] !== undefined && body['Result'] !== null)) throw Error('未取得导入受理证明')
+      const options={data,headers,retry:0,cache:false,meta:{rawEnvelope:true},onTransportAttempt} as const
+      let body:unknown
+      if (prepared.kind==='snapshot') {
+        data.append('sheetConfigs',prepared.sheetConfigs)
+        body=await lowcodeHttp.request<unknown>({...options,url:'/api/File/importExcelData',method:'POST'})
+      } else {
+        data.append('encodingId',prepared.encodingId)
+        data.append('params',prepared.params)
+        data.append('values',prepared.values)
+        body=await lowcodeHttp.request<unknown>({...options,url:'/api/File/importExcel',method:'POST'})
+      }
+      if (!isSuccessfulBusinessResponse(body) || body['Message'] !== '导入成功' || (body['Result'] !== undefined && body['Result'] !== null)) throw Error('未取得导入受理证明')
       return '服务已返回导入成功，批次未定位，逐行结果待核，请勿重复导入'
     },
   })

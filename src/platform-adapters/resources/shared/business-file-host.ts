@@ -1,6 +1,6 @@
 /**
  * @module app:resources/shared/business-file-host
- * 职责：将已发布的业务按钮、本人有效功能标签和原查询行绑定成一次文件操作。
+ * 职责：将已发布的业务按钮、本人有效功能标签和原查询行绑定成一次业务操作。
  * 边界：路由、脚本、设计稿不能替换动作参数。配置只声明用途，不能授予权限。
  * AI用途：先核发布原文，再读原业务行。选件或确认后重新查询该人、该节点的正式标签。
  */
@@ -10,7 +10,7 @@ import {isDataViewKey,parseDataViewKey,type DataView} from '@spark-appworks/spar
 import {isRecord} from '@spark-appworks/spark-utils'
 import {captureBusinessFilePermission} from './business-file-permission'
 
-/** 业务文件命令仅使用确认、选件和下载三种页面交互能力。 */
+/** 业务命令仅使用确认、选件和下载三种页面交互能力。 */
 type Interaction = Pick<PageServiceCapability,'showConfirm'|'browseFiles'|'downloadFile'>
 
 /** 只在原页面的一次用户交互内有效。 */
@@ -36,7 +36,7 @@ export type BusinessFileCall = Readonly<{
 }>
 
 function declaration(rule:string, name:string, input:unknown) {
-  if (!isRecord(input) || !['business.importExcel','business.verifyExcelImport','business.readExcelImport','business.exportReport','business.verifyReport','business.downloadReport'].includes(name)) return undefined
+  if (!isRecord(input) || !['business.runWorkflow','business.verifyWorkflow','business.importExcel','business.verifyExcelImport','business.readExcelImport','business.exportReport','business.verifyReport','business.downloadReport'].includes(name)) return undefined
   const nodes:unknown = JSON.parse(rule)
   if (!Array.isArray(nodes)) return undefined
   const pending:unknown[] = nodes.slice()
@@ -123,8 +123,11 @@ export function createBusinessFileHost(source:PublishedPageCommandSource, intera
       const fixed = declaration(source.readRule(),name,input)
       if (!fixed || busy) throw Error('未找到唯一的已发布文件动作或原操作尚未结束')
       const call = capture(source,fixed,signal)
+      const workflow=name==='business.runWorkflow'||name==='business.verifyWorkflow'
+      const field=workflow?'definitionId':name==='business.readExcelImport'?'logField':
+        (name==='business.importExcel'||name==='business.verifyExcelImport')?'schemeId':'reportId'
       const id = JSON.stringify([name,call.business.dataSet?.scenarioId,call.business.dataTable?.modelBinding?.modelId,
-        call.rowId,call.options(name === 'business.readExcelImport' ? 'logField' : (name === 'business.importExcel' || name === 'business.verifyExcelImport') ? 'schemeId' : 'reportId')])
+        call.rowId,call.options(field)])
       if (claimed.has(id)) throw Error('原文件操作已确认或结果待核，禁止重发')
       const claim = () => {
         call.check()
@@ -134,6 +137,10 @@ export function createBusinessFileHost(source:PublishedPageCommandSource, intera
       busy = true
       try {
         const request = {...call,ui:interaction(),claim}
+        if (workflow) {
+          const {executeBusinessWorkflow,verifyBusinessWorkflow}=await import('../structured-config/workflow-definition/business-run')
+          return name==='business.runWorkflow'?await executeBusinessWorkflow(request):await verifyBusinessWorkflow(request)
+        }
         if (name === 'business.readExcelImport') {
           const {inspectBusinessImport} = await import('../semi-structured/excel-import/catalog/import-ledger')
           const logField = call.options('logField')
@@ -147,11 +154,38 @@ export function createBusinessFileHost(source:PublishedPageCommandSource, intera
         if (name === 'business.importExcel' || name === 'business.verifyExcelImport') {
           const {importBusinessWorkbook} = await import('../semi-structured/excel-import/business-import')
           const logField=Object.hasOwn(fixed,'logField')?call.options('logField'):null
-          return await importBusinessWorkbook(request,{kind:name==='business.verifyExcelImport'?'verify':'import',logField})
+          const mode=Object.hasOwn(fixed,'importMode')?call.options('importMode'):'scheme'
+          if (mode!=='scheme' && mode!=='snapshot') throw Error('未识别的导入模式')
+          if (mode==='snapshot' && (Object.hasOwn(fixed,'paramsField')||Object.hasOwn(fixed,'valuesField'))) {
+            throw Error('即时配置不接受运行参数或外部值')
+          }
+          const target=Object.hasOwn(fixed,'targetViewKey')||Object.hasOwn(fixed,'targetLogField')
+            ? captureImportTarget(source,request) : null
+          if (logField && target) throw Error('不能同时绑定原行和独立目标视图')
+          return await importBusinessWorkbook(request,{kind:name==='business.verifyExcelImport'?'verify':'import',logField,mode,target})
         }
         const {deliverBusinessReport} = await import('../integration/report/business-output')
         return await deliverBusinessReport(request,name === 'business.downloadReport' ? 'download' : name === 'business.verifyReport' ? 'verify' : 'export')
       } finally {busy = false}
     },
   }
+}
+
+/** 参数行无需冒充导入目标。只从本次场景的正式绑定选取获准的业务输出。 */
+function captureImportTarget(source:PublishedPageCommandSource,call:BusinessFileCall) {
+  const key=call.options('targetViewKey'),logField=call.options('targetLogField')
+  const parsed=parseDataViewKey(key)
+  if (!isDataViewKey(key)||parsed?.scope!==source.scenarioId||parsed.crossPage||logField.toLowerCase().startsWith('lingma_sys_')) {
+    throw Error('导入目标必须是当前主场景的正式视图和业务日志字段')
+  }
+  const view=source.runtime.resolveView(key)
+  if (!view||view.dataSet!==call.business.dataSet||view.dataTable?.resourceType!=='database-table'||
+      view.dataTable.modelBinding?.modelName!==parsed.tableName) throw Error('导入目标未登记')
+  const assertCurrent=()=>{
+    call.check()
+    if (source.runtime.resolveView(key)!==view||view.destroyed||view.hasEditingChanges()||
+        view.dirtyTracking.hasPendingChanges()||view.hasUnconfirmedSave) throw Error('目标业务视图已变化或存在未决编辑')
+  }
+  assertCurrent()
+  return {view,logField,assertCurrent}
 }

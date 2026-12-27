@@ -8,9 +8,9 @@
     "pathCandidateCount compares case-sensitive shapes with whole parameter segments only, methodCandidateCount further requires an explicit literal method on the same request object.",
     "dispatches are observed literal arguments to private methods, not all possible runtime values. No entry proves a request or permission."
   ],
-  "consumerCount": 258,
-  "directUnmatchedCount": 103,
-  "productionConsumerCount": 82,
+  "consumerCount": 261,
+  "directUnmatchedCount": 105,
+  "productionConsumerCount": 85,
   "consumers": [
     {
       "expression": "/api/ai-agent/create",
@@ -90,30 +90,37 @@
       "pathCandidateCount": 1
     },
     {
+      "expression": "/api/ai/v1/turns/{dynamic}/tool-executions",
+      "sourceFile": "packages/spark-ai/src/agent/conversation/turn/ai-turn-resource.ts",
+      "sourceLine": 190,
+      "scope": "package",
+      "pathCandidateCount": 1
+    },
+    {
       "expression": "/api/ai/v1/agents",
       "sourceFile": "packages/spark-ai/src/agent/conversation/turn/ai-turn-resource.ts",
-      "sourceLine": 230,
+      "sourceLine": 263,
       "scope": "package",
       "pathCandidateCount": 1
     },
     {
       "expression": "/api/ai/v1/turns/{dynamic}",
       "sourceFile": "packages/spark-ai/src/agent/conversation/turn/ai-turn-resource.ts",
-      "sourceLine": 234,
+      "sourceLine": 267,
       "scope": "package",
       "pathCandidateCount": 1
     },
     {
       "expression": "/api/ai/v1/turns",
       "sourceFile": "packages/spark-ai/src/agent/conversation/turn/ai-turn-resource.ts",
-      "sourceLine": 253,
+      "sourceLine": 286,
       "scope": "package",
       "pathCandidateCount": 1
     },
     {
       "expression": "/api/ai/v1/turns/{dynamic}/cancel",
       "sourceFile": "packages/spark-ai/src/agent/conversation/turn/ai-turn-resource.ts",
-      "sourceLine": 271,
+      "sourceLine": 304,
       "scope": "package",
       "pathCandidateCount": 1
     },
@@ -187,14 +194,14 @@
     {
       "expression": "/api/ai/v1/turns/T1/cancel",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-draft-runner.test.ts",
-      "sourceLine": 80,
+      "sourceLine": 109,
       "scope": "test",
       "method": "POST"
     },
     {
       "expression": "/api/ai/v1/turns",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-draft-runner.test.ts",
-      "sourceLine": 118,
+      "sourceLine": 147,
       "scope": "test"
     },
     {
@@ -1679,9 +1686,18 @@
       "methodCandidateCount": 1
     },
     {
+      "expression": "/api/File/importExcelData",
+      "sourceFile": "src/platform-adapters/resources/semi-structured/excel-import/import-command.ts",
+      "sourceLine": 50,
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
+    },
+    {
       "expression": "/api/File/importExcel",
       "sourceFile": "src/platform-adapters/resources/semi-structured/excel-import/import-command.ts",
-      "sourceLine": 52,
+      "sourceLine": 55,
       "scope": "app-composition",
       "method": "POST",
       "pathCandidateCount": 1,
@@ -1748,6 +1764,15 @@
       "scope": "app-composition",
       "method": "POST",
       "pathCandidateCount": 2,
+      "methodCandidateCount": 1
+    },
+    {
+      "expression": "/api/Workflow/Run/{dynamic}",
+      "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/business-run.ts",
+      "sourceLine": 96,
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
       "methodCandidateCount": 1
     },
     {

@@ -10,14 +10,19 @@ import type {BusinessFileCall} from '../../shared/business-file-host'
 import {LowcodeExcelImport} from './resource'
 import {reviewExcelInput} from './input-review'
 import {submitExcelImport} from './import-command'
+import type {ExcelImportOrigin} from './catalog/import-ledger'
 import {captureImportSubmission} from './catalog/submission'
 
 /** 原业务行可以是参数来源，也可以是明确配置日志引用的导入目标。 */
 type BusinessImportSource = Readonly<{
   /** 复核只读，不能重新提交。 */
   kind:'import'|'verify'
+  /** 只由已发布动作选择，复核必须重现同一模式。 */
+  mode:'scheme'|'snapshot'
   /** 参数来源显式为空，目标来源必须指定日志列。 */
   logField:string|null
+  /** 参数来源可声明与其分离的已发布目标视图。 */
+  target:ExcelImportOrigin|null
 }>
 
 /** 在业务调用拥有的临时配置实例中核对当前保存的方案。 */
@@ -25,7 +30,8 @@ export async function importBusinessWorkbook(call:BusinessFileCall, source:Busin
   const {projectId, options, read, ui, check, verify, claim} = call
   const schemeId = options('schemeId')
   const original=source.kind==='verify'?{evidence:read('evidenceField')}:undefined
-  const order = {schemeId, params:read('paramsField'), values:read('valuesField'), assertCurrent:check, claim}
+  const runtime=source.mode==='snapshot'?{kind:'snapshot'} as const:{params:read('paramsField'), values:read('valuesField')}
+  const order = {schemeId,...runtime,assertCurrent:check,claim}
   await verify()
   const selected = await ui.browseFiles({title:source.kind==='verify'?'选择原工作簿核对批次，仅读取':'选择本次业务导入工作簿',accept:'.xls,.xlsx',multiple:false})
   check()
@@ -51,11 +57,11 @@ export async function importBusinessWorkbook(call:BusinessFileCall, source:Busin
     check()
     const catalog = page.getDataSet(catalogId), design = page.getDataSet(designId)
     if (!catalog || !design) throw Error('未装配原导入方案')
-    const input = {catalog,design,schemeId,file,check,runtime:{params:order.params,values:order.values}}
+    const input = {catalog,design,schemeId,file,check,runtime}
     const first = await reviewExcelInput({...input,original:undefined})
     check()
     const submission=captureImportSubmission({
-      view:call.business,logField:source.logField,key:call.rowId,workbook:file.name,assertCurrent:check,inputDigest:await first.baseline.digest(),
+      targetView:source.target,view:call.business,logField:source.logField,key:call.rowId,workbook:file.name,assertCurrent:check,inputDigest:await first.baseline.digest(),
     })
     check()
     if (source.kind==='verify') {
@@ -68,7 +74,8 @@ export async function importBusinessWorkbook(call:BusinessFileCall, source:Busin
       return Object.freeze({...result,receipt:'reviewed',replayAllowed:false,
         message:`原批输入与本次复核一致，未执行导入。${result.message}`} as const)
     }
-    const notice=`为复核本次导入，上传名将使用 ${submission.uploadName}。本地文件不变。`
+    const execution=source.mode==='snapshot'?'按本次核定的工作表配置执行，不传外部参数。':'按已保存方案和业务参数执行。'
+    const notice=`${execution}为复核本次导入，上传名将使用 ${submission.uploadName}。本地文件不变。`
     if (!await ui.showConfirm(`业务行 ${call.rowId}，方案 ${schemeId}，工作簿 ${file.name}，共 ${first.nodes} 个节点。${notice}确认正式导入？`,'正式导入')) {
       throw Error('已取消，未导入')
     }

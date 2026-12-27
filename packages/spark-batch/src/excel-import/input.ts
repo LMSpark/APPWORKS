@@ -6,17 +6,34 @@
  */
 import type {DataRow} from '@spark-appworks/spark-data'
 import {isRecord, sha256} from '@spark-appworks/spark-utils'
+import {freezeExcelSheets} from './snapshot'
 
-/** 运行输入为服务接收的两个 JSON 文本，外部值必须是二级对象。 */
-type RuntimeInput = Readonly<{
-  /** 原业务调用传入的方案参数。 */
-  params: string
-  /** 原业务调用传入的关联值。 */
-  values: string
+/** 按方案执行须同时提供两项 JSON。即时配置只用原查询的配置，不支持任何运行参数。 */
+export type ExcelImportRuntime = Readonly<{
+  /** 原方案按编码取配置，不能混用即时模式。 */
+  kind?:never
+  /** 业务方案的参数对象 JSON。 */
+  params:string
+  /** 按目标分组的外部值 JSON。 */
+  values:string
+} | {
+  /** 只发送经两次读取核对的工作表配置。 */
+  kind:'snapshot'
+  /** 即时端点不接收运行参数。 */
+  params?:never
+  /** 即时端点不接收外部值。 */
+  values?:never
 }>
 
-function runtimeInput(input?: RuntimeInput): RuntimeInput {
-  const {params,values} = input ?? {params:'{}',values:'{}'}
+function runtimeInput(input:unknown): ExcelImportRuntime {
+  if (input===undefined) return {params:'{}',values:'{}'}
+  if (!isRecord(input)) throw Error('运行参数结构无效')
+  if ('kind' in input) {
+    if (input['kind']!=='snapshot' || 'params' in input || 'values' in input) throw Error('即时配置不能携带运行参数或外部值')
+    return {kind:'snapshot'}
+  }
+  const {params,values} = input
+  if (typeof params!=='string'||typeof values!=='string') throw Error('运行参数与外部值缺少 JSON 文本')
   const root: unknown = JSON.parse(params)
   const groups: unknown = JSON.parse(values)
   if (!isRecord(root) || !isRecord(groups) || Object.values(groups).some(group => !isRecord(group))) {
@@ -30,7 +47,7 @@ type Input = Readonly<{
   /** 待导入原件，绝不作为已上传的模板。 */
   file: File
   /** 省略仅适用于无参数方案的本地试算。 */
-  runtime?: RuntimeInput
+  runtime?: ExcelImportRuntime
   /** 本次设计调用的正式方案键。 */
   schemeId: string
   /** 按原键独立查询的唯一方案。 */
@@ -50,7 +67,7 @@ type Submission = Input & Readonly<{
   /** 当前登录会话的应用键。 */
   projectId:string
   /** 本次确定的两类运行输入。 */
-  runtime:RuntimeInput
+  runtime:ExcelImportRuntime
 }>
 
 function key(value: unknown): string {
@@ -128,6 +145,7 @@ async function fingerprints(input: Input): Promise<ReadonlyMap<string, string>> 
   const {templatePath, ...scheme} = input.scheme
   key(templatePath)
   const templateDigest = contentDigest(input.templateDigest)
+  const runtime=runtimeInput(input.runtime)
   const parts = new Map([
     ['方案', projection([scheme], 'rowid')],
     ['模板引用', JSON.stringify(templatePath)],
@@ -135,7 +153,7 @@ async function fingerprints(input: Input): Promise<ReadonlyMap<string, string>> 
     ['配置节点', projection(nodes, 'rowid')],
     ['字段映射', projection(fields, 'rowid')],
     ['转换规则', projection(rules, 'id')],
-    ['运行参数与外部值', JSON.stringify(runtimeInput(input.runtime))],
+    ['运行参数与外部值', runtime.kind==='snapshot'?freezeExcelSheets(input):JSON.stringify(runtime)],
   ])
   if (!('subtle' in crypto)) throw Error('当前浏览器环境不支持文件摘要，无法核对导入输入')
   const bytes = await file.arrayBuffer()
@@ -171,9 +189,13 @@ export class ExcelImportInput {
     if (input.nodes.some(node=>node['relatedappid'] !== projectId)) throw Error('配置节点不属于当前导入应用')
     if (!isRecord(input.runtime)) throw Error('缺少明确运行参数')
     const original = {...input, runtime:runtimeInput(input.runtime)}
+    const common={file:original.file,encodingId:original.schemeId}
+    const prepared=original.runtime.kind==='snapshot'
+      ? Object.freeze({...common,kind:'snapshot',sheetConfigs:freezeExcelSheets(original)} as const)
+      : Object.freeze({...common,...original.runtime})
     const changes = await this.compare(original)
     if (changes.length) throw Error(`导入输入已变化，未派发：${changes.join('、')}`)
-    return Object.freeze({file:original.file, encodingId:original.schemeId, ...original.runtime})
+    return prepared
   }
 
   /** 返回发生变化的维度。缺失或越界时直接失败，不产生“无变化”结果。 */

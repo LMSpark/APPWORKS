@@ -32,7 +32,7 @@ import {
   useSparkComponent,
 } from '@spark-appworks/spark-component'
 import {buildFlowRunDetailRoute, buildFlowRunPageRoute} from '@/platform-adapters/resources/system/workflow/manage'
-import {captureFlowWorkbenchRoute} from '@/platform-adapters/resources/system/workflow/manage/flow-workbench/flow-workbench-row'
+import {resolveFlowWorkbenchRoute} from '@/platform-adapters/resources/system/workflow/manage/flow-workbench/flow-workbench-row'
 import {useFlowWorkbenchTodo} from '../model/use-flow-workbench-todo'
 
 import rules from './tool/rule.json'
@@ -78,16 +78,19 @@ const host = computed(() => {
     const row = input
     const source = current.resolveView(key)
     if (!source?.rows.includes(row)) return undefined
-    if (command === 'workbench.run' && tab === 'pending') openRoute(source, row, false)
-    if (command === 'workbench.detail') openRoute(source, row, true)
+    if (command === 'workbench.run' && tab === 'pending') return openRoute(source, row, false)
+    if (command === 'workbench.detail') return openRoute(source, row, true)
     return undefined
   }}
 })
 
-function openRoute(source: DataView, row: DataRow, detail: boolean): void {
+async function openRoute(source: DataView, row: DataRow, detail: boolean): Promise<void> {
+  const current=runtime.value, original=host.value
   const tab = activeTab.value
   try {
-    const {route: {wfid, flowid, stepId}, assertCurrent} = captureFlowWorkbenchRoute(source, row, tab)
+    const {route: {wfid, flowid, stepId}, assertCurrent} = await resolveFlowWorkbenchRoute(source, row, tab)
+    if (!current || !original || runtime.value!==current || host.value!==original) return
+    original.assertCurrent()
     if (!detail && !stepId) throw Error('流程办理缺少步骤')
     const scope = appScope()
     const target = detail ? buildFlowRunDetailRoute({wfid, flowid, ...(stepId ? {stepid:stepId} : {})}, scope)
@@ -102,6 +105,7 @@ function openRoute(source: DataView, row: DataRow, detail: boolean): void {
     assertCurrent()
     void router.push(target)
   } catch {
+    if (!current || runtime.value!==current || activeTab.value!==tab) return
     void pageService.showMessage('当前流程身份不可读或查询已失效，请重新查询', 'warning')
   }
 }

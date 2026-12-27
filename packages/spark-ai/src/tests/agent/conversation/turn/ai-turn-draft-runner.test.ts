@@ -61,6 +61,35 @@ describe('AiTurnDraftRunner', () => {
     await expect(f.runner.resume(target)).rejects.toThrow()
     expect(f.http.requests.filter(r=>r.method==='POST').map(r=>r.url)).toEqual(['/api/ai/v1/turns'])
   })
+  it('按本人 V1 回执跨实例核分项，等待工具时不重复创建、取消或回传',async()=>{
+    const f=fixture()
+    f.accepted()
+    f.http.responses.push(f.turn('WAITING_CLIENT_TOOL'))
+    await expect(f.runner.run('生成')).rejects.toThrow('等待客户端结果')
+    const receipt=f.runner.pendingRead
+    if (!receipt) throw Error('未保留回执')
+    const other=fixture()
+    const steps=[{...receipt,toolCallId:'K',toolName:'lookup',status:'SUCCESS',resultJson:'private'},
+      {...receipt,toolCallId:'B',toolName:'edit',status:'WAITING_CLIENT',paramsJson:'private'}]
+    const head=f.turn('WAITING_CLIENT_TOOL')
+    other.http.responses.push([{id:'A1',agentName:null,description:null}],head,steps,steps,head)
+    const result=await other.runner.inspectTools(receipt,new AbortController().signal)
+    expect(result).toMatchObject({turnId:'T1',items:[{toolCallId:'K',pending:false},{toolCallId:'B',pending:true}],replayAllowed:false})
+    expect(JSON.stringify(result)).not.toContain('private')
+    expect(other.http.requests.filter(r=>r.url.endsWith('/T1/tool-executions'))).toHaveLength(2)
+    expect(other.http.requests.every(r=>r.method==='GET')).toBe(true)
+    expect(f.runner.pendingRead).toBe(receipt)
+  })
+  it.each(['other','duplicate','moved','unrecognized','revoked'])('rejects invalid tool receipts %s',async mode=>{
+    const f=fixture(), receipt={turnId:'T1',conversationId:'C1'}
+    const row={...receipt,toolCallId:'K1',toolName:'read',status:'SUCCESS'}
+    const steps=mode==='other'?[{...row,conversationId:'C2'}]:mode==='duplicate'?[row,row]:
+      mode==='unrecognized'?[{...row,status:'invalid'}]:[row]
+    f.http.responses.push(mode==='revoked'?[]:[{id:'A1',agentName:null,description:null}],f.turn('RUNNING'),steps,
+      [{...row,status:mode==='moved'?'ERROR':'SUCCESS'}],f.turn('RUNNING'))
+    await expect(f.runner.inspectTools(receipt,new AbortController().signal)).rejects.toThrow()
+    expect(f.http.requests.every(r=>r.method==='GET')).toBe(true)
+  })
   it('rejects an unconfigured agent before creating any turn', async () => {
     const f = fixture(); f.http.responses.push([{id: 'OTHER', agentName: null, description: null}])
     await expect(f.runner.run('生成')).rejects.toThrow('Agent目录'); expect(f.http.requests).toHaveLength(1)

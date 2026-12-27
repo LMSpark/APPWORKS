@@ -1,14 +1,14 @@
-import type { DataViewKey } from '@spark-appworks/spark-data'
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-run-detail-runtime
  * 职责：运行详情页聚合刷新步骤/待办与设计只读图，不发起办理写入。
  * 边界：按原实例及指定步骤核对查询结果，图形选中状态不授予办理资格。
  * AI用途：从运行详情进入办理前复核指定步骤的唯一身份和实例归属。
  */
-import {buildDataViewKey, type DataRow, type DataView} from '@spark-appworks/spark-data'
+import {buildDataViewKey, type DataViewKey, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {FLOW_DESIGN_SCENARIO_ID} from '../flow-design-client'
 import type {FlowDesignGraphLayout} from '../flow-design-graph-projection'
+import {captureFlowWorkbenchInstance} from '../flow-run-page/flow-run-page-runtime'
 import {prepareFlowDesignViews} from '../flow-design-runtime'
 import {
   projectFlowRunDesign,
@@ -96,11 +96,19 @@ export async function prepareFlowRunDetailPage(
   const stepStates = workbench.getView('AppendStepStates', 'default')
   const stepView = requireView(workbench.getView(STEP_MODEL, 'default'), STEP_MODEL)
   const waitingView = requireView(workbench.getView(WAITING_MODEL, 'default'), WAITING_MODEL)
+  const instanceView=requireView(workbench.getView('WFOBJ_FLOW','default'),'WFOBJ_FLOW')
+  instanceView.queryContext={...instanceView.queryContext,rowid:wfid}
   stepView.queryContext = {...stepView.queryContext, WFOBJID: wfid}
   waitingView.queryContext = {...waitingView.queryContext, wfid}
   command.assertCurrent?.()
-  await Promise.all([stepView.refresh(), waitingView.refresh(), stepStates?.refresh()])
+  await Promise.all([instanceView.refresh(),stepView.refresh(), waitingView.refresh(), stepStates?.refresh()])
   command.assertCurrent?.()
+  const verifyInstance=captureFlowWorkbenchInstance(instanceView,{objectId:wfid,modelId:flowid})
+  const assertInstance=()=>{
+    verifyInstance()
+    if (workbench.getView('WFOBJ_FLOW','default')!==instanceView||instanceView.queryContext['rowid']!==wfid) throw Error('流程实例查询已变化')
+  }
+  assertInstance()
   const assertSteps = captureHistory(stepView, '步骤')
   // 办理入口只依赖本次步骤查询，不等待设计图。重查或行归属变化后不可沿用。
   const stepId = command.stepId
@@ -114,6 +122,7 @@ export async function prepareFlowRunDetailPage(
       throw Error('原步骤不可读或已变化，请重新读取')
     }
     const assertStep = () => {
+      assertInstance()
       assertRow(); stepModels(stepView, original, flowid)
       assertSteps()
       const matches = stepView.rows.filter(row => row['rowid'] === stepId)
@@ -121,11 +130,16 @@ export async function prepareFlowRunDetailPage(
         || matches.length !== 1 || matches[0] !== original) throw Error('原步骤不唯一或查询范围已变化，请重新读取')
     }
     assertStep()
-    command.onStepReady?.(assertStep, invalidate => observeQuery(stepView, assertStep, invalidate))
+    command.onStepReady?.(assertStep, invalidate => {
+      const stopStep=observeQuery(stepView,assertStep,invalidate)
+      const stopInstance=observeQuery(instanceView,assertStep,invalidate)
+      return ()=>{stopStep();stopInstance()}
+    })
   }
   const assertWaiting = captureHistory(waitingView, '待办')
   const proofs = new WeakMap<DataRow, () => void>()
   const queries = new Map<DataView, () => void>([
+    [instanceView,assertInstance],
     [stepView, captureHistoryRows(stepView, assertSteps, {proofs})],
     [waitingView, captureHistoryRows(waitingView, assertWaiting, {proofs, waitingInstance: wfid})],
   ])
@@ -182,7 +196,7 @@ export async function prepareFlowRunDetailPage(
     graphLayout: design.graphLayout,
     nodeBadgeField: FLOW_RUN_GRAPH_NODE_BADGE_FIELD,
     nodeBadges: badges, designNotice,
-    showsWaitingStep: captureWaitingMarkers(stepView, badgeWaiting, proofs),
+    showsWaitingStep: captureWaitingMarkers(stepView, badgeWaiting, {proofs,flowid,assertInstance}),
     assertHistory() {
       command.assertCurrent?.()
       for (const check of queries.values()) check()
@@ -200,10 +214,10 @@ function identity(value: unknown): value is string {
   return typeof value === 'string' && !!value && value.trim() === value
 }
 
-/** 步骤与已办查询沿用同一模型身份约束。返回原行捕获所需的全部模型字段。 */
+/** 模型来自正式实例。步骤若另有模型字段则逐个核对，不允许隐藏或冲突的别名。 */
 function stepModels(view: DataView, row: DataRow, modelId: string): string[] {
   const fields = ['FlowID', 'WFMID'].filter(field => Object.hasOwn(row, field))
-  if (!fields.length || fields.some(field => view.fieldAccess(row, field).read !== 'visible' || row[field] !== modelId)) {
+  if (fields.some(field => view.fieldAccess(row, field).read !== 'visible' || row[field] !== modelId)) {
     throw Error('流程步骤模型不符或不可读')
   }
   return fields
@@ -224,6 +238,15 @@ export function assertFlowStepDrilldown(source: DataView, detail: DataView, scop
   const instance = source.queryContext['WFOBJID']
   if (!identity(instance) || detail.queryContext['WFOBJID'] !== instance || detail.dataTable !== source.dataTable
     || detail === source || source.primaryKey !== 'rowid' || detail.primaryKey !== 'rowid') throw Error('步骤查询来源不符')
+  const instanceView=source.dataSet?.getView('WFOBJ_FLOW','default')
+  const verify=captureFlowWorkbenchInstance(instanceView,{objectId:instance})
+  const modelId=instanceView?.rows[0]?.['WFMID']
+  const checkInstance=()=>{
+    verify()
+    if (instanceView?.queryContext['rowid']!==instance||source.dataSet?.getView('WFOBJ_FLOW','default')!==instanceView) throw Error('原审批实例已变化')
+  }
+  checkInstance()
+  if (!identity(modelId)) throw Error('原实例模型不可读')
   const checkSource = captureHistory(source, '步骤')
   const checkDetail = captureHistory(detail, '步骤明细')
   checkSource(); checkDetail()
@@ -248,9 +271,6 @@ export function assertFlowStepDrilldown(source: DataView, detail: DataView, scop
     seen.add(id)
     const original = originals.get(id)
     if (!original) throw Error('步骤不在原查询中，请刷新流程详情')
-    const model = Object.hasOwn(original, 'FlowID') ? 'FlowID' : 'WFMID'
-    const modelId = original[model]
-    if (source.fieldAccess(original, model).read !== 'visible' || !identity(modelId)) throw Error('原步骤模型不可读')
     stepModels(source, original, modelId)
     stepModels(detail, row, modelId)
     for (const [field, expected] of endpoints) {
@@ -278,7 +298,7 @@ export function assertFlowStepDrilldown(source: DataView, detail: DataView, scop
   // 两边同时被改成相同值也不能替代两次各自的正式结果。
   const sourceRows = captureHistoryRows(source, checkSource)
   const detailRows = captureHistoryRows(detail, checkDetail)
-  return () => {sourceRows(); detailRows()}
+  return () => {checkInstance(); sourceRows(); detailRows()}
 }
 
 /** 正式状态允许整数与对应文本，不能用不可读或非标量结果推定状态。 */
@@ -362,7 +382,9 @@ function captureVisibleRows(view: DataView, check: () => void, options: HistoryF
 }
 
 /** 同一步骤可有多人待办。只使用原图已核对的待办行，不按新值重分配标记，也不授予办理权。 */
-function captureWaitingMarkers(steps: DataView, matches: readonly DataRow[], proofs: WeakMap<DataRow, () => void>): FlowRunDetailPreparedPage['showsWaitingStep'] {
+type MarkerSource=Readonly<{proofs:WeakMap<DataRow,()=>void>;flowid:string;assertInstance():void}>
+function captureWaitingMarkers(steps: DataView, matches: readonly DataRow[], source:MarkerSource): FlowRunDetailPreparedPage['showsWaitingStep'] {
+  const {proofs,flowid,assertInstance}=source
   const originals = new Map(steps.rows.map(row => [row['rowid'], row]))
   const markers = new Map<string, Array<() => void>>()
   for (const item of matches) {
@@ -382,10 +404,11 @@ function captureWaitingMarkers(steps: DataView, matches: readonly DataRow[], pro
       const checks = markers.get(key)
       if (!original || !checks) return false
       for (const check of checks) check()
-      const model = original['FlowID'] ?? original['WFMID']
-      if (!identity(model) || row['WFOBJID'] !== original['WFOBJID'] || detail.queryContext['WFOBJID'] !== row['WFOBJID']
+      assertInstance()
+      if (row['WFOBJID'] !== original['WFOBJID'] || detail.queryContext['WFOBJID'] !== row['WFOBJID']
         || row['ReceiveNodeModelId'] !== original['ReceiveNodeModelId']) return false
-      detail.captureReadRow(row, stepModels(detail, row, model))()
+      const aliases=stepModels(detail,row,flowid)
+      if (aliases.length) detail.captureReadRow(row,aliases)()
       return true
     } catch {return false}
   }

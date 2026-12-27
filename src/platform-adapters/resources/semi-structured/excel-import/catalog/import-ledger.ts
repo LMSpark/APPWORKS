@@ -29,7 +29,7 @@ export function captureExcelImportHistory(scenarioId: string, current: () => voi
   origin?.assertCurrent()
   const business = origin?.view, field = origin?.logField
   const row = business?.currentRow
-  if (business && (!row || !field?.trim() || field.startsWith('lingma_sys_') || business.dataTable?.resourceType !== 'database-table' || !business.dataTable.modelBinding)) {
+  if (business && (!row || !field?.trim() || field.toLowerCase().startsWith('lingma_sys_') || business.dataTable?.resourceType !== 'database-table' || !business.dataTable.modelBinding)) {
     throw Error('请先选择已查询的正式业务行')
   }
   const proof = business && row && field ? business.captureReadRow(row,[...business.effectivePkFields,field]) : undefined
@@ -76,8 +76,9 @@ export function captureExcelImportHistory(scenarioId: string, current: () => voi
 }
 
 /** 保留原视图范围，在服务端按外键分页找目标。可见目标和历史写入量是两类独立事实。 */
-async function readImportTargets(origin:ExcelImportOrigin, log:ReturnType<typeof describeExcelImport>, check:()=>void) {
-  const {view,logField} = origin
+export async function readImportTargets(origin:ExcelImportOrigin, log:ReturnType<typeof describeExcelImport>, check:()=>void) {
+  const {view,logField}=origin
+  origin.assertCurrent()
   const pk = view.effectivePkFields[0], model = view.dataTable?.modelBinding?.modelName
   if (!pk || pk===logField || view.effectivePkFields.length!==1 || !model) throw Error('导入目标缺少独立的正式主键或日志引用')
   return withQueryView(view,'importTargets',async probe=>{
@@ -89,6 +90,7 @@ async function readImportTargets(origin:ExcelImportOrigin, log:ReturnType<typeof
     probe.sortExpression=[{field:pk,direction:'asc'}]
     const read=await probe.requestRefresh({defer:false})
     check()
+    origin.assertCurrent()
     if (read.refreshStatus!=='read' || probe.loadingError || probe.rows.length>20) throw probe.loadingError ?? Error('未取得当前批次的业务目标页')
     probe.captureReadResult()()
     const rows=probe.rows.map(row=>{
@@ -127,8 +129,12 @@ export async function inspectBusinessImport(origin: ExcelImportOrigin) {
     const last = await exact()
     if (importLogFields.some((name,i)=>last.row[name] !== values[i])) throw Error('原文件日志已变化，须重新核验')
     const {id,status,records,visibility,rowOutcome,replayAllowed,text,details}=result
-    const targetText = targets.length ? `本人可见的同批目标（首屏最多 20 条）${targets.map(item=>`${item.model} / ${item.key}`).join('、')}`
-      : '本次未取得可见业务目标，不能推断已删除'
-    return Object.freeze({id,status,records,visibility,rowOutcome,replayAllowed,text,details,targets,message:`${text}\n${targetText}。逐行结果待核，禁止重放。`})
+    return Object.freeze({id,status,records,visibility,rowOutcome,replayAllowed,text,details,targets,message:`${text}\n${describeImportTargets(targets)}。逐行结果待核。`})
   } finally {ds.destroy()}
+}
+
+/** 只显示经正式过滤的首屏记录，不用可见数量推断实际写入或删除。 */
+export function describeImportTargets(targets:Awaited<ReturnType<typeof readImportTargets>>) {
+  return targets.length ? `本人可见的同批目标（首屏最多 20 条）${targets.map(item=>`${item.model} / ${item.key}`).join('、')}`
+    : '本次未取得可见业务目标，不能推断已删除'
 }

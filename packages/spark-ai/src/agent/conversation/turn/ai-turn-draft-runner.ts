@@ -7,10 +7,11 @@
 import type {DataSet} from '@spark-appworks/spark-data'
 
 import {selectedView} from '../../data-resource-shared.js'
-import type {AiTurnResource} from './ai-turn-resource.js'
+import {turnStatus,type AiTurnResource} from './ai-turn-resource.js'
 
 const TERMINAL = new Set(['COMPLETED', 'FAILED', 'CANCELLED'])
 const MAX_MESSAGE = 100000
+const TOOL_STATES=['WAITING_APPROVAL','WAITING_CLIENT','APPROVED','RUNNING','SUCCESS','ERROR','REJECTED','CANCELLED'] as const
 
 /** 构造输入：已在 dataSet 上装配的 AiTurnResource 与正式 Agent。 */
 export type AiTurnDraftRunnerInput = Readonly<{
@@ -61,9 +62,9 @@ export class AiTurnDraftRunner {
   /** 校验轮次视图属于 dataSet 且 Agent 非空；不发请求。 */
   public constructor(input: AiTurnDraftRunnerInput) {
     if (!input.agentId.trim()) throw new Error('AI生成缺少正式Agent ID')
-    const views = [input.turnResource.agents, input.turnResource.requests, input.turnResource.turns, input.turnResource.cancellations]
+    const views = [input.turnResource.agents, input.turnResource.tools, input.turnResource.requests, input.turnResource.turns, input.turnResource.cancellations]
     if (input.dataSet.destroyed || views.some(view => input.dataSet.getView(view.tableName, view.viewId) !== view)) {
-      throw new Error('AiTurnResource必须复用当前DataSet中的四个正式轮次视图')
+      throw new Error('AiTurnResource必须复用当前DataSet中的五个正式轮次视图')
     }
     this.#dataSet = input.dataSet
     this.#turns = input.turnResource
@@ -140,6 +141,58 @@ export class AiTurnDraftRunner {
     } finally {this.#busy=false}
   }
 
+  /** 独立实例可按 V1 创建回执读取本人工具分项。只交状态，不恢复指令、执行权限或自动应用草稿。 */
+  public async inspectTools(receipt: Pick<DraftTarget,'turnId'|'conversationId'>,signal:AbortSignal) {
+    const {turnId,conversationId}=receipt
+    if (this.#busy || this.hasUnconfirmedSave || this.#dataSet.destroyed || !turnId.trim() || !conversationId.trim() ||
+      turnId!==turnId.trim() || conversationId!==conversationId.trim()) throw Error('无法核对原会话和轮次')
+    this.#busy=true
+    try {
+      signal.throwIfAborted()
+      const {agents,turns,tools}=this.#turns
+      await agents.refresh()
+      signal.throwIfAborted()
+      const agent=agents.rows.find(row=>row['id']===this.#agentId)
+      if (agents.loadingError || !agent) throw Error('原 Agent 已不可用')
+      const check=agents.captureReadRow(agent,['id'])
+      const readStatus=async()=>{
+        check()
+        signal.throwIfAborted()
+        turns.queryContext={turnId}
+        const result=await turns.requestRefresh({defer:false})
+        signal.throwIfAborted()
+        const row=turns.rows[0]
+        if (result.refreshStatus!=='read' || turns.loadingError || turns.rows.length!==1 ||
+            row?.['id']!==turnId || row['conversationId']!==conversationId || row['agentId']!==this.#agentId) throw Error('原会话、轮次或 Agent 不符')
+        turns.captureReadRow(row,['id','conversationId','agentId','status'])()
+        return turnStatus(row['status'])
+      }
+      const status=await readStatus()
+      const read=async()=>{
+        check()
+        signal.throwIfAborted()
+        tools.queryContext={turnId,conversationId}
+        const result=await tools.requestRefresh({defer:false})
+        signal.throwIfAborted()
+        if (result.refreshStatus!=='read' || tools.loadingError) throw tools.loadingError ?? result.error ?? Error('无法核对工具分项')
+        tools.captureReadResult()()
+        return tools.rows.map(row=>{
+          tools.captureReadRow(row,['turnId','conversationId','toolCallId','toolName','status'])()
+          const toolCallId=row['toolCallId'],toolName=row['toolName']
+          const state=TOOL_STATES.find(value=>value===row['status'])
+          if (row['turnId']!==turnId || row['conversationId']!==conversationId || !state ||
+            typeof toolCallId!=='string' || typeof toolName!=='string') throw Error('工具分项不可核对')
+          const pending=state==='WAITING_APPROVAL'||state==='WAITING_CLIENT'||state==='RUNNING'||state==='APPROVED'
+          return Object.freeze({toolCallId,toolName,state,pending})
+        })
+      }
+      const items=await read()
+      if (JSON.stringify(items)!==JSON.stringify(await read()) || await readStatus()!==status) throw Error('原轮次或工具状态已变化，请重新核对')
+      check()
+      return Object.freeze({turnId,conversationId,agentId:this.#agentId,status,items:Object.freeze(items),replayAllowed:false} as const)
+    } finally {this.#busy=false}
+  }
+
   private async readDraft(target: DraftTarget, signal?: AbortSignal) {
     const {turnId,conversationId,agentId} = target
     const deadline = Date.now() + this.#timeout
@@ -156,8 +209,10 @@ export class AiTurnDraftRunner {
         throw new Error('AI轮次结果与当前Agent或会话身份不匹配')
       }
       view.captureReadRow(turn,['id','agentId','conversationId','status','assistantDraft','errorMessage'])()
-      const status = turn['status']
-      if (typeof status!=='string') throw Error('AI轮次缺少正式状态')
+      const status = turnStatus(turn['status'])
+      if (status==='WAITING_APPROVAL' || status==='WAITING_CLIENT_TOOL') {
+        throw Error(`原轮次等待${status==='WAITING_APPROVAL'?'工具审批':'客户端结果'}，可核对工具分项。会话 ${conversationId}，轮次 ${turnId}`)
+      }
       if (TERMINAL.has(status)) {
         this.#pending = undefined
         if (status!=='COMPLETED') throw new Error(typeof turn['errorMessage']==='string' && turn['errorMessage'] ? turn['errorMessage'] : `AI轮次已结束: ${status}`)

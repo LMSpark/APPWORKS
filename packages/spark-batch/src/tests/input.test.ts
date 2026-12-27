@@ -75,3 +75,25 @@ it('原方案虽未变更，明细节点或本次应用不一致仍拒绝正式�
   await expect(original.prepareImport(source)).rejects.toThrow('当前导入应用')
   await expect(original.prepareImport({...source,projectId:'other'})).rejects.toThrow('当前导入应用')
 })
+
+it('freezes only formal mapped fields and active transforms into the original sheet tree',async()=>{
+  const base=input()
+  const nodes=base.nodes.map(row=>({...row,sheet:0,sheetName:'订单',titleIndex:1,dataIndex:2,filters:'{"field":"key"}',sorted:'[]',
+    sheet_layout_json:'',exportType:null,parentField:null,foreignKeyField:null,dbName:'private'}))
+  const fields=base.fields.map(row=>({...row,index:'ab',title:'编码',type:1,isReadOnly:0,isDict:0,
+    refTable:null,textField:null,valueField:null,filterField:null,filterValue:null,DesenID:null}))
+  const rules=[...base.rules,{...base.rules[0],id:'R2',enabled:1,rule_type:'TRIM',rule_name:'整理',phase:'IMPORT',
+    source_field:'code',target_field:'code',condition_json:'',sort_order:1,on_error:'FAIL_ROW'}]
+  const source={...base,projectId:'app',nodes,fields,rules,runtime:{kind:'snapshot'} as const}
+  const original=await ExcelImportInput.capture(source)
+  const prepared=await original.prepareImport(source)
+  if (prepared.kind!=='snapshot') throw Error('缺少配置')
+  expect(prepared.sheetConfigs).not.toContain('private')
+  expect(JSON.parse(prepared.sheetConfigs)).toMatchObject([{rowid:'A',filters:{field:'key'},fields:[{index:'AB'}],
+    transformRules:[],childTables:[{rowid:'B',fields:[{name:'amount'}],transformRules:[{id:'R2'}]}]}])
+  await expect(original.prepareImport({...source,runtime:{params:'{}',values:'{}'}})).rejects.toThrow('导入输入已变化')
+  fields[0]!.index='00'
+  await expect(original.prepareImport(source)).rejects.toThrow('列标')
+  fields[0]!.index='A'
+  await expect(original.prepareImport(source)).rejects.toThrow('字段映射')
+})

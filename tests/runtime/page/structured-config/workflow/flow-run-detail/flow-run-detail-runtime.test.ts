@@ -24,6 +24,7 @@ async function createRuntime(multiple = false) {
   }
   const step = {rowid: 'S1', WFOBJID: 'WF-1', FlowID: 'FM-1', WFMID: 'FM-1', STATUS: '1', SendNodeModelId: 'N2', ReceiveNodeModelId: 'N1'}
   const waiting = {rowid: 'W1', UserID: 'U1', wfid: 'WF-1', WFOBJID: 'WF-1', FlowID: 'FM-1', StepID: 'S1', NodeID: 'N1'}
+  const instance=bind('WFOBJ_FLOW',{rowid:'WF-1',WFMID:'FM-1'})
   const steps = bind('WFOBJ_FLOW_RELATIONLINE_STEP', step)
   const pending = bind('WFOBJ_FLOW_Waiting', waiting)
   const sets = new Map([[FLOW_DESIGN_SCENARIO_ID, design], [MONITOR_SCENARIO_ID, monitor], [FLOW_WORKBENCH_SCENARIO_ID, workbench]])
@@ -34,7 +35,7 @@ async function createRuntime(multiple = false) {
   }})
   onTestFinished(() => runtime.dispose())
   await runtime.load()
-  return {runtime, step, waiting, steps, pending, http}
+  return {runtime, step, waiting, steps, pending, http, instance}
 }
 
 describe('prepareFlowRunDetailPage', () => {
@@ -128,18 +129,33 @@ it('keeps distinct recipients of the same step in the original waiting view', as
   expect(pending.rows.map(row => row['UserID'])).toEqual(['U1', 'U2'])
 })
 
+it('reads the original model via the instance when the step has only WFOBJID and expires both proofs',async()=>{
+  const {runtime,step,instance}=await createRuntime()
+  Reflect.deleteProperty(step,'FlowID')
+  Reflect.deleteProperty(step,'WFMID')
+  const onStepReady=vi.fn()
+  const graph=await prepareFlowRunDetailPage({runtime,wfid:'WF-1',flowid:'FM-1',stepId:'S1',onStepReady})
+  expect(onStepReady).toHaveBeenCalledOnce()
+  expect(instance.queryContext['rowid']).toBe('WF-1')
+  expect(graph.nodeBadges).toEqual({N1:'waiting',N2:'completed'})
+  await instance.refresh()
+  expect(()=>onStepReady.mock.calls[0]![0]()).toThrow()
+  expect(()=>graph.assertHistory()).toThrow()
+})
+
 it.each(['hidden', 'missing'] as const)('does not hand off a step with %s model evidence', async kind => {
-  const {runtime, steps, step} = await createRuntime()
+  const {runtime, steps, step,instance} = await createRuntime()
   if (kind === 'missing') {
     Reflect.deleteProperty(step, 'FlowID')
     Reflect.deleteProperty(step, 'WFMID')
+    vi.spyOn(instance,'total','get').mockReturnValue(0)
   } else {
     const access = steps.fieldAccess.bind(steps)
     vi.spyOn(steps, 'fieldAccess').mockImplementation((row, field) => field === 'WFMID'
       ? {...access(row, field), read: 'masked'} : access(row, field))
   }
   const onStepReady = vi.fn()
-  await expect(prepareFlowRunDetailPage({runtime, wfid: 'WF-1', flowid: 'FM-1', stepId: 'S1', onStepReady})).rejects.toThrow('步骤')
+  await expect(prepareFlowRunDetailPage({runtime, wfid: 'WF-1', flowid: 'FM-1', stepId: 'S1', onStepReady})).rejects.toThrow(kind==='missing'?'实例':'步骤')
   expect(onStepReady).not.toHaveBeenCalled()
 })
 

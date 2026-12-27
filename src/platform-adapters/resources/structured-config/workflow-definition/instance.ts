@@ -29,6 +29,21 @@ export function captureWorkflowInstanceQuery(view: DataView, current: () => void
     if (view.destroyed || view.hasUnconfirmedSave || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()
       || DataViewSelectionValue.singleString(view) !== definitionId || row['rowid'] !== definitionId) throw Error('原定义或选中项已变化')
   }
+  return workflowInstanceReader({definitionId,scenarioId,assertCurrent})
+}
+
+/** 定义目录和已发布业务页分别持有原查询，读取执行记录时复用同一组正式关联。 */
+type InstanceSource=Readonly<{
+  /** 从原定义或发布动作取得的正式键。 */
+  definitionId:string
+  /** 装配执行记录的正式场景。 */
+  scenarioId:string
+  /** 每次读取复核原会话、视图和业务输入。 */
+  assertCurrent():void
+}>
+
+/** 调用者必须在每次读取时保持原定义或已发布业务动作有效。 */
+export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:InstanceSource) {
   assertCurrent()
   const {design,runtime} = lowcodeApi.dataSpace
   const lookup = {design,runtime,scenarioId,http:lowcodeHttp,assertCurrent}

@@ -11,16 +11,38 @@ import {parseWorkflowCronCandidate} from './cron-candidate'
 
 const runners = new WeakMap<DataSet, AiTurnDraftRunner>()
 
-/** 仅发送调度需求，候选结果仍须由用户确认。 */
-export async function requestWorkflowCronCandidate(dataSet: DataSet, requirement: string, signal: AbortSignal): Promise<string> {
-  const description = requirement.trim()
-  if (!description || description.length > 1000) throw Error('请输入 1 至 1000 个字符的调度说明')
-  signal.throwIfAborted()
+function cronRunner(dataSet:DataSet) {
   let runner = runners.get(dataSet)
   if (!runner) {
     runner = new AiDataEntryHost({dataSet}).createDraftRunner()
     runners.set(dataSet, runner)
   }
+  return runner
+}
+
+/** 已打开的原轮次优先，重开后只接收明确的 V1 会话和轮次，不将回读结果写入定义。 */
+export async function inspectCronTools(dataSet:DataSet,ask:(label:string)=>Promise<string|null>,signal:AbortSignal) {
+  const runner=cronRunner(dataSet)
+  const pending=runner.pendingRead
+  const conversationId=pending?.conversationId ?? await ask('输入原 V1 会话 ID')
+  if (conversationId===null) return ''
+  signal.throwIfAborted()
+  const turnId=pending?.turnId ?? await ask('输入该会话的原 V1 轮次 ID')
+  if (turnId===null) return ''
+  const report=await runner.inspectTools({turnId,conversationId},signal)
+  signal.throwIfAborted()
+  const labels={WAITING_APPROVAL:'等待审批',WAITING_CLIENT:'等待客户端结果',APPROVED:'已批准待执行',RUNNING:'执行中',
+    SUCCESS:'执行成功',ERROR:'执行失败',REJECTED:'已拒绝',CANCELLED:'已取消'}
+  const entries=report.items.map(item=>`${item.toolName}（${item.toolCallId}）${labels[item.state]}`)
+  return `会话 ${conversationId}，轮次 ${turnId}（${report.status}）。${entries.join('。')||'未读到工具分项'}。仅核对执行记录，未重新调用工具或修改定义。`
+}
+
+/** 仅发送调度需求，候选结果仍须由用户确认。 */
+export async function requestWorkflowCronCandidate(dataSet: DataSet, requirement: string, signal: AbortSignal): Promise<string> {
+  const description = requirement.trim()
+  if (!description || description.length > 1000) throw Error('请输入 1 至 1000 个字符的调度说明')
+  signal.throwIfAborted()
+  const runner=cronRunner(dataSet)
   const draft = await runner.run([
     '根据调度说明生成一条六段 Quartz Cron 表达式，依次为秒、分、时、日、月、周。',
     '仅输出表达式，使用数字、英文月份或星期、星号、列表、范围、步长。日和周中恰好一项用问号。不要输出多行、Markdown 或解释。',

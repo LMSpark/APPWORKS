@@ -6,6 +6,7 @@
  */
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
 import {readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
+import {captureFlowWorkbenchInstance} from '../flow-run-page/flow-run-page-runtime'
 import {flowWorkbenchTabBinding, type FlowWorkbenchTab} from './flow-workbench-filters'
 
 function identifier(row: DataRow, keys: readonly string[]): string {
@@ -45,7 +46,7 @@ export function readFlowWorkbenchRowRoute(row: DataRow, tab: FlowWorkbenchTab = 
 }
 
 /** 工作台只从当前人、当前页签的原始可读行提取寻址参数。目标页仍独立查询。 */
-export function captureFlowWorkbenchRoute(view: DataView, row: DataRow, tab: FlowWorkbenchTab) {
+function captureSource(view: DataView, row: DataRow, tab: FlowWorkbenchTab) {
   const binding = flowWorkbenchTabBinding(tab)
   const owner = {pending:'UserID', processed:'SendUserId', shared:'ReceiveUserId', started:'createuser'}[tab]
   const identityFields = [...primaryKeys, ...instanceKeys, ...modelKeys, 'StepID', owner]
@@ -69,7 +70,37 @@ export function captureFlowWorkbenchRoute(view: DataView, row: DataRow, tab: Flo
     }
   }
   assertCurrent()
+  return {assertCurrent,id}
+}
+
+/** 待办和发起记录由本人查询直接提供模型身份。 */
+export function captureFlowWorkbenchRoute(view: DataView, row: DataRow, tab: FlowWorkbenchTab) {
+  const {assertCurrent}=captureSource(view,row,tab)
   const route = readFlowWorkbenchRowRoute(row, tab)
   if (!route) throw Error('流程原行身份缺失或冲突')
   return {route, assertCurrent}
+}
+
+/** 已办与传阅的步骤表只有实例外键。按该键独立读正式实例，不把步骤键或 URL 当模型。 */
+export async function resolveFlowWorkbenchRoute(view:DataView,row:DataRow,tab:FlowWorkbenchTab) {
+  if (tab!=='processed'&&tab!=='shared') return captureFlowWorkbenchRoute(view,row,tab)
+  const {assertCurrent,id}=captureSource(view,row,tab)
+  const wfid=identifier(row,instanceKeys)
+  const instance=view.dataSet?.getView('WFOBJ_FLOW','default')
+  if (!instance||!wfid||row['WFOBJID']!==wfid||identifier(row,[...primaryKeys,'StepID'])!==id) throw Error('原步骤或实例键不符')
+  instance.queryContext={...instance.queryContext,rowid:wfid}
+  const loaded=await instance.requestRefresh({defer:false})
+  assertCurrent()
+  if (loaded.refreshStatus!=='read') throw Error('未读取原流程实例')
+  const verify=captureFlowWorkbenchInstance(instance,{objectId:wfid})
+  const flowid=instance.rows[0]?.['WFMID']
+  const check=()=>{
+    assertCurrent()
+    verify()
+    if (view.dataSet?.getView('WFOBJ_FLOW','default')!==instance||instance.queryContext['rowid']!==wfid||
+        modelKeys.some(field=>Object.hasOwn(row,field)&&row[field]!==flowid)) throw Error('原实例模型冲突或查询已变化')
+  }
+  check()
+  if (typeof flowid!=='string'||flowid.trim()!==flowid) throw Error('原实例模型无效')
+  return {route:{wfid,flowid,stepId:id},assertCurrent:check}
 }

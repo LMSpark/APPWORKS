@@ -28,6 +28,8 @@ AI用途：编辑触发方式时沿原定义校验触发表及定时输入。
         <SparkComponent.FieldText field="timeExp" label="时间表达式" placeholder="请输入时间表达式（Cron）" :readonly="definitionLocked" />
         <SparkComponent.RendererButton v-if="!pendingCron" label="AI 生成时间表达式" :disabled="!canAssistCron || !!cronRequest" @click="assistCron" />
         <SparkComponent.RendererButton v-if="pendingCron" label="复查原时间表达式" :disabled="!canAssistCron || !!cronRequest" @click="assistCron" />
+        <SparkComponent.RendererButton label="核对原 AI 工具" :disabled="!canAssistCron || !!cronRequest" @click="inspectTools" />
+        <p v-if="toolSummary" role="status">{{ toolSummary }}</p>
         <SparkComponent.RendererButton v-if="pendingCron && !cronRequest" label="放弃本次候选" @click="cancelCronRequest" />
         <SparkComponent.RendererButton v-if="cronRequest" :label="pendingCron?'停止复查':'取消时间表达式生成'" @click="cancelCronRequest" />
         <SparkComponent.FieldText field="tblName" label="触发表" :readonly="true" />
@@ -62,7 +64,7 @@ import * as SparkComponent from '@spark-appworks/spark-component'
 import {NativePageRuntimeSession, useSystemPageDirtySource} from '@spark-appworks/spark-app'
 import {readLowcodeExecutionProject} from '@/platform-adapters/data-space/runtime'
 import {LowcodeWorkflowDefinition} from '@/platform-adapters/resources/structured-config/workflow-definition/resource'
-import {captureCronReadback, captureWorkflowCronTarget, requestWorkflowCronCandidate} from '@/platform-adapters/resources/structured-config/workflow-definition/trigger/cron-assistance'
+import {inspectCronTools, captureCronReadback, captureWorkflowCronTarget, requestWorkflowCronCandidate} from '@/platform-adapters/resources/structured-config/workflow-definition/trigger/cron-assistance'
 import {resolveExecutionProjectId, APPLICATION_CATALOG_PROJECT_ID} from '@/platform-adapters/application-access/application-scope'
 import WorkflowRunDialog from './workflow-run-dialog.vue'
 import WorkflowTriggerTableDialog from './workflow-trigger-table-dialog.vue'
@@ -147,7 +149,7 @@ async function inspectInstance(mode:'catalog'|'instance'|'start'|'event') {
     if (own === generation) readingInstance.value = false
   }
 }
-watch(editTarget,()=>{pendingCron.value=undefined},{flush:'sync'})
+watch(editTarget,()=>{pendingCron.value=undefined;toolSummary.value=''},{flush:'sync'})
 watch([revision,editTarget,designTarget],()=>{instanceSummary.value='';runs.value=undefined}, {flush:'sync'})
 
 const toolbar = computed<SparkComponent.RToolbarProps>(() => ({wrap: true, children: [
@@ -202,7 +204,28 @@ function cancelCronRequest(): void {
   cronRequest.value?.abort()
   cronRequest.value = undefined
 }
+const toolSummary=ref('')
+async function inspectTools():Promise<void> {
+  const view=editor(),dataSet=view?.dataSet,own=generation,id=editTarget.value
+  if (!view || !dataSet || !canAssistCron.value || cronRequest.value) return
+  const request=new AbortController()
+  cronRequest.value=request
+  toolSummary.value=''
+  error.value=''
+  try {
+    const target=captureWorkflowCronTarget(view,id)
+    const result=await inspectCronTools(dataSet,label=>pageService.showPrompt(label,'核对原 AI 工具'),request.signal)
+    request.signal.throwIfAborted()
+    target.assertCurrent()
+    if (active && own===generation && id===editTarget.value && editor()===view) toolSummary.value=result
+  } catch(cause) {
+    if (!request.signal.aborted && active && own===generation && editTarget.value===id) error.value=cause instanceof Error?cause.message:String(cause)
+  } finally {
+    if (cronRequest.value===request) cronRequest.value=undefined
+  }
+}
 async function assistCron(): Promise<void> {
+  toolSummary.value=''
   const view = editor(), runtime = session.runtime, dataSet = view?.dataSet
   const id = editTarget.value, own = generation
   if (!view || !runtime || !dataSet || !canAssistCron.value || cronRequest.value) return

@@ -4,7 +4,7 @@
  * 边界：只读取配置和已保存模板字节，字段沿用正式视图声明，不取来源业务行，不提交导入或改动用户选择。
  * AI用途：复核时重新选件并取完整配置与模板摘要，不把当前节点、模板路径、最后修改时间或本地缓存当成原版本。
  */
-import {ExcelImportInput, prepareExcelRuleTrial} from '@spark-appworks/spark-batch'
+import {ExcelImportInput, type ExcelImportRuntime, prepareExcelRuleTrial} from '@spark-appworks/spark-batch'
 import type {DataSet, DataViewFilterTree} from '@spark-appworks/spark-data'
 import {fingerprint} from '../../../api/request-input-shared'
 import {lowcodeApi} from '../../../lowcode-http'
@@ -65,7 +65,7 @@ type ExcelInputReviewRequest = Readonly<{
   /** 复核始终保留初次基准。 */
   original: ExcelImportInput | undefined
   /** 原业务操作唯一的参数和关联值。 */
-  runtime?: Readonly<{params:string;values:string}>
+  runtime?: ExcelImportRuntime
   /** 仅正式入口在重读原配置后准备单次提交。 */
   submit?:boolean
   /** 每次异步前后确认调用、查询及待处理状态未改变。 */

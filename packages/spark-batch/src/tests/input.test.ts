@@ -97,3 +97,15 @@ it('freezes only formal mapped fields and active transforms into the original sh
   fields[0]!.index='A'
   await expect(original.prepareImport(source)).rejects.toThrow('字段映射')
 })
+
+it('only pairs an import target with a physical table and application from the captured scheme',async()=>{
+  const source=input()
+  source.nodes[1]!.table='db@lines'
+  const baseline=await ExcelImportInput.capture(source)
+  const origin={projectId:'app',db:'db',table:'lines'}
+  source.nodes[1]!.table='db@later'
+  expect(()=>baseline.assertTarget(origin)).not.toThrow()
+  for (const changed of [{projectId:'foreign'},{db:'other'},{table:'later'},{table:'lines '}]) {
+    expect(()=>baseline.assertTarget({...origin,...changed})).toThrow()
+  }
+})

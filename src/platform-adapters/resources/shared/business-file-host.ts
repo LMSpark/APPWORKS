@@ -164,10 +164,13 @@ export function createBusinessFileHost(source:PublishedPageCommandSource, intera
           if (mode==='snapshot' && (Object.hasOwn(fixed,'paramsField')||Object.hasOwn(fixed,'valuesField'))) {
             throw Error('即时配置不接受运行参数或外部值')
           }
-          const target=Object.hasOwn(fixed,'targetViewKey')||Object.hasOwn(fixed,'targetLogField')
-            ? captureImportTarget(source,request) : null
+          const exact=Object.hasOwn(fixed,'targetKeyField')
+          const scoped=Object.hasOwn(fixed,'targetViewKey')||Object.hasOwn(fixed,'targetLogField')
+          if (exact&&(!scoped||name!=='business.verifyExcelImport')) throw Error('指定目标键只适用于原批次独立目标复核')
+          const target=scoped?captureImportTarget(source,request,exact?call.read('targetKeyField'):null):null
           if (logField && target) throw Error('不能同时绑定原行和独立目标视图')
-          return await importBusinessWorkbook(request,{kind:name==='business.verifyExcelImport'?'verify':'import',logField,mode,target})
+          const binding=logField===null?{logField,targetView:target}:{logField,targetView:null}
+          return await importBusinessWorkbook(request,{kind:name==='business.verifyExcelImport'?'verify':'import',mode,binding})
         }
         const {deliverBusinessReport} = await import('../integration/report/business-output')
         return await deliverBusinessReport(request,name === 'business.downloadReport' ? 'download' : name === 'business.verifyReport' ? 'verify' : 'export')
@@ -177,7 +180,7 @@ export function createBusinessFileHost(source:PublishedPageCommandSource, intera
 }
 
 /** 参数行无需冒充导入目标。只从本次场景的正式绑定选取获准的业务输出。 */
-function captureImportTarget(source:PublishedPageCommandSource,call:BusinessFileCall) {
+function captureImportTarget(source:PublishedPageCommandSource,call:BusinessFileCall,targetKey:string|null) {
   const key=call.options('targetViewKey'),logField=call.options('targetLogField')
   const parsed=parseDataViewKey(key)
   if (!isDataViewKey(key)||parsed?.scope!==source.scenarioId||parsed.crossPage||logField.toLowerCase().startsWith('lingma_sys_')) {
@@ -192,5 +195,5 @@ function captureImportTarget(source:PublishedPageCommandSource,call:BusinessFile
         view.dirtyTracking.hasPendingChanges()||view.hasUnconfirmedSave) throw Error('目标业务视图已变化或存在未决编辑')
   }
   assertCurrent()
-  return {view,logField,assertCurrent}
+  return {view,logField,targetKey,assertCurrent}
 }

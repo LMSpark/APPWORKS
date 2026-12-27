@@ -23,6 +23,8 @@
 
 ## 验收标准
 
+2026-12-28 [第 1316 批](../data-space-retirement-ledger.md#appworks-excel-1316)（03-07-04-01，合并验收通过）。[拒绝新增输出](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L744)按原接口和输出键等本次返回，再核权限拒绝、零草稿、零保存和单次调用。未改变接口实现。
+
 2026-12-22 [第 1276 批](../data-space-retirement-ledger.md#appworks-dialog-controls-1276)（03-07-04-01）。[导入](../../src/views/features/integration/api-management/ui/interface-list/interface-json-import-dialog.vue#L9)从实际输入控件确认。未完成输入、重名与精度损失不覆盖原行，保留请求类型、原接口及权限复核。明确采用后仅加入编辑，原页面显式保存。
 
 2026-12-22 [第 1275 批](../data-space-retirement-ledger.md#appworks-config-consumers-1275)（03-07-04-01）。参数、请求体和结果四处按标准表单属性交接顶部标签。[原页挂载](../../tests/runtime/page/api-provider/api-pages.providers-and-receipts.test.ts#L338)检查 Params 标签及本次接口视图。未用外部调用验证排版。

@@ -4,25 +4,16 @@
  * 边界：不使用方案行键关联批次，不发导入、作废或目标库直查。
  * AI用途：分别核原批次和本人可见的历史明细，原选择失效必须重开。
  */
-import {withQueryView,type DataRow,type DataView} from '@spark-appworks/spark-data'
-import {describeExcelImport} from '@spark-appworks/spark-batch'
+import type {DataRow} from '@spark-appworks/spark-data'
+import {describeExcelImport,type ExcelImportLedger} from '@spark-appworks/spark-batch'
 import {captureRegisteredSource,hasRegisteredFields,loadRegisteredCatalog,readRegisteredRecords} from '../../../../data-space/registered-table'
 import {readLowcodeExecutionProject} from '../../../../data-space/runtime'
 import {lowcodeApi,lowcodeHttp} from '../../../../lowcode-http'
 import {LowcodeExcelImport} from '../resource'
+import {captureImportTargetReader,type ExcelImportOrigin} from './import-target'
 
 /** 列表与两次按键回读使用同一组字段，避免文件或状态漂移。 */
 export const importLogFields = ['rowid','batch_id','type','import_status','uploadFileName'] as const
-
-/** 原业务场景正式声明的日志外键，禁止直接暴露或读取保留的系统列。 */
-export type ExcelImportOrigin = Readonly<{
-  /** 本人当前正式业务查询。 */
-  view:DataView
-  /** 已登记为导入日志引用且允许读取的业务输出名。 */
-  logField:string
-  /** 复核外键映射及业务执行域。 */
-  assertCurrent():void
-}>
 
 /** 只在本人进入应用内的 Excel 目录后使用。每次打开都重新取得表登记和当次读取许可。 */
 export function captureExcelImportHistory(scenarioId: string, current: () => void, origin?: ExcelImportOrigin) {
@@ -36,7 +27,7 @@ export function captureExcelImportHistory(scenarioId: string, current: () => voi
   proof?.()
   const logId = field ? row?.[field] : undefined
   const rowKey = row && business.getPkKey(row)
-  if (business && (rowKey === undefined || typeof logId !== 'string' || !logId.trim() || logId.trim() !== logId)) {
+  if (business && (typeof rowKey !== 'string' || typeof logId !== 'string' || !logId.trim() || logId.trim() !== logId)) {
     throw Error('原业务行没有可核对的导入日志键')
   }
   const execution = readLowcodeExecutionProject()
@@ -53,11 +44,18 @@ export function captureExcelImportHistory(scenarioId: string, current: () => voi
   assertCurrent()
   const {design,runtime} = lowcodeApi.dataSpace
   const lookup = {design,runtime,http:lowcodeHttp,scenarioId,assertCurrent}
+  const targetReader=origin?captureImportTargetReader({...origin,assertCurrent},null):null
   return {
     assertCurrent,
-    load: () => loadRegisteredCatalog(lookup,{
-      sourceName:'Base_ImportData_log', fields:[...importLogFields], equals:{type:'excel',...(typeof logId === 'string' ? {rowid:logId,batch_id:logId} : {})},
-    }),
+    async load() {
+      assertCurrent()
+      if (targetReader && (typeof rowKey!=='string'||await targetReader.currentLog(rowKey)!==logId)) {
+        throw Error('原目标行的日志引用已变化')
+      }
+      return loadRegisteredCatalog(lookup,{
+        sourceName:'Base_ImportData_log',fields:[...importLogFields],equals:{type:'excel',...(typeof logId==='string'?{rowid:logId,batch_id:logId}:{})},
+      })
+    },
     async inspect(file: Readonly<DataRow>, check: () => void) {
       const guard = () => {assertCurrent(); check()}
       guard()
@@ -70,38 +68,17 @@ export function captureExcelImportHistory(scenarioId: string, current: () => voi
       guard()
       await readRegisteredRecords(reader,query,result.verifyDetails)
       guard()
-      return result
+      if (!targetReader) return {...result,target:null,targets:Object.freeze([])}
+      if (typeof rowKey!=='string') throw Error('未取得原目标行键')
+      const {target,targets}=await targetReader.inspect(result,rowKey)
+      guard()
+      return {...result,target,targets}
     },
   }
 }
 
-/** 保留原视图范围，在服务端按外键分页找目标。可见目标和历史写入量是两类独立事实。 */
-export async function readImportTargets(origin:ExcelImportOrigin, log:ReturnType<typeof describeExcelImport>, check:()=>void) {
-  const {view,logField}=origin
-  origin.assertCurrent()
-  const pk = view.effectivePkFields[0], model = view.dataTable?.modelBinding?.modelName
-  if (!pk || pk===logField || view.effectivePkFields.length!==1 || !model) throw Error('导入目标缺少独立的正式主键或日志引用')
-  return withQueryView(view,'importTargets',async probe=>{
-    check()
-    probe.queryContext={...view.queryContext}
-    probe.queryConfig={...probe.queryConfig,fields:[pk,logField],allPages:false,pagination:'paged',cacheType:'none'}
-    probe.pageSize=20
-    probe.filterExpression={field:logField,operator:'eq',value:log.id}
-    probe.sortExpression=[{field:pk,direction:'asc'}]
-    const read=await probe.requestRefresh({defer:false})
-    check()
-    origin.assertCurrent()
-    if (read.refreshStatus!=='read' || probe.loadingError || probe.rows.length>20) throw probe.loadingError ?? Error('未取得当前批次的业务目标页')
-    probe.captureReadResult()()
-    const rows=probe.rows.map(row=>{
-      probe.captureReadRow(row,[pk,logField])()
-      const key=probe.getPkKey(row), logId=row[logField]
-      if(typeof key!=='string'||key!==row[pk]||typeof logId!=='string') throw Error('业务目标键或批次不可核')
-      return {key,logId}
-    })
-    return log.locate(model,rows)
-  })
-}
+/** 可交付目标仅包含业务定位和日志分表身份。 */
+type VisibleTargets=ReturnType<ExcelImportLedger['locate']>
 
 /** 业务入口以本次明确选中的原行外键查单个文件，核分表后再读原文件防止跨状态拼接。 */
 export async function inspectBusinessImport(origin: ExcelImportOrigin) {
@@ -125,16 +102,17 @@ export async function inspectBusinessImport(origin: ExcelImportOrigin) {
     const first = await exact()
     const values = importLogFields.map(name=>first.row[name])
     const result = await history.inspect(first.row,first.check)
-    const targets = await readImportTargets(origin,result,history.assertCurrent)
     const last = await exact()
     if (importLogFields.some((name,i)=>last.row[name] !== values[i])) throw Error('原文件日志已变化，须重新核验')
-    const {id,status,records,visibility,rowOutcome,replayAllowed,text,details}=result
-    return Object.freeze({id,status,records,visibility,rowOutcome,replayAllowed,text,details,targets,message:`${text}\n${describeImportTargets(targets)}。逐行结果待核。`})
+    history.assertCurrent()
+    const {id,status,records,visibility,rowOutcome,replayAllowed,text,details,targets,target}=result
+    if (!target) throw Error('原目标行不可见')
+    return Object.freeze({id,status,records,visibility,rowOutcome,replayAllowed,text,details,target,targets,targetScope:'page' as const,message:`${text}\n已按主键复核 ${target.model} / ${target.key}，分表 ${target.detailKey}。${describeImportTargets(targets)}。逐行结果待核。`})
   } finally {ds.destroy()}
 }
 
 /** 只显示经正式过滤的首屏记录，不用可见数量推断实际写入或删除。 */
-export function describeImportTargets(targets:Awaited<ReturnType<typeof readImportTargets>>) {
+export function describeImportTargets(targets:VisibleTargets) {
   return targets.length ? `本人可见的同批目标（首屏最多 20 条）${targets.map(item=>`${item.model} / ${item.key}`).join('、')}`
     : '本次未取得可见业务目标，不能推断已删除'
 }

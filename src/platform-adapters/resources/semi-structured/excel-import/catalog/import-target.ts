@@ -1,0 +1,145 @@
+/**
+ * @module app:resources/semi-structured/excel-import/catalog/import-target
+ * 职责：从当前业务视图还原获准的日志投影，按原应用、库、表和主键查目标。
+ * 边界：系统列名仅作元数据核对。读写始终受原业务 DataView 的字段、行和查询范围限制。
+ * AI用途：复查指定对象不能截取同批首屏代替，也不能从目标行反推工作簿行号。
+ */
+import {withQueryView,resolveFormalTableResource,type DataView} from '@spark-appworks/spark-data'
+import type {ExcelImportLedger,ExcelImportInput} from '@spark-appworks/spark-batch'
+import {DATA_SPACE_DESIGN_FORM_KEY} from '@/platform-adapters/api'
+import {captureRegisteredSource,readRegisteredRecords} from '../../../../data-space/registered-table'
+import {readLowcodeExecutionProject} from '../../../../data-space/runtime'
+import {lowcodeApi,lowcodeHttp} from '../../../../lowcode-http'
+import {LowcodeExcelImport} from '../resource'
+
+/** 原业务场景正式声明的日志外键，禁止直接暴露或读取保留的系统列。 */
+export type ExcelImportOrigin = Readonly<{
+  /** 本人当前正式业务查询。 */
+  view:DataView
+  /** 已登记为导入日志引用且允许读取的业务输出名。 */
+  logField:string
+  /** 复核外键映射及业务执行域。 */
+  assertCurrent():void
+}>
+
+/** 首屏必须提供日志键，单行读取可先按主键取得原日志号。 */
+type TargetQuery = Readonly<{
+  /** 非空时仅查指定业务行。 */
+  key:string
+  /** 非空时还须属于指定的导入。 */
+  logId:string|null
+}|{
+  /** 整批预览不指定单行。 */
+  key:null
+  /** 只预览此日志键下的业务行。 */
+  logId:string
+}>
+
+/** 未发生导入时允许原值为空。空白、数值、未返回和隐藏均不能视为空值。 */
+export function importLogKey(value:unknown) {
+  if (value === null || value === '') return null
+  if (typeof value !== 'string' || !value.trim() || value.trim()!==value) throw Error('未读到原行的正式日志字段')
+  return value
+}
+
+/** 每次业务命令独占登记基准。仅查询业务字段别名，拒绝以同值普通字段代替导入任务号。 */
+export function captureImportTargetReader(origin:ExcelImportOrigin,baseline:ExcelImportInput|null) {
+  const {view,logField}=origin
+  const pk=view.effectivePkFields[0],binding=view.dataTable?.modelBinding,scenarioId=view.dataSet?.scenarioId
+  if (!pk || view.effectivePkFields.length!==1 || !binding || !scenarioId || view.dataTable?.resourceType!=='database-table' ||
+      pk===logField || !logField.trim() || logField.toLowerCase().startsWith('lingma_sys_')) throw Error('未绑定正式目标的业务日志引用')
+  const model=binding.modelName
+  const execution=readLowcodeExecutionProject()
+  const check=()=>{
+    origin.assertCurrent()
+    execution.assertCurrent()
+    if (view.destroyed || view.dataSet?.scenarioId!==scenarioId || view.dataTable?.modelBinding?.modelId!==binding.modelId ||
+        view.dataTable.modelBinding.modelName!==model || view.effectivePkFields.length!==1 || view.effectivePkFields[0]!==pk) {
+      throw Error('导入目标登记已变化')
+    }
+  }
+  const checkRelation=captureRegisteredSource(),checkOrigin=captureRegisteredSource()
+  const verify=async()=>{
+    check()
+    const {design,runtime}=lowcodeApi.dataSpace
+    const registered=await design.readModel({dataSpaceId:scenarioId,metaName:model,designScenarioId:DATA_SPACE_DESIGN_FORM_KEY,assertCurrent:check})
+    check()
+    const resource=resolveFormalTableResource(registered)
+    const projections=view.fieldProjection.filter(field=>field.viewField===logField)
+    const projection=projections[0]
+    const columns=registered.fields.filter(field=>field.canonicalName===logField)
+    const primary=registered.fields.filter(field=>field.primaryKey)
+    const column=columns[0],key=primary[0]
+    if (resource.resourceType!=='database-table'||resource.resourceId!==view.dataTable?.resourceId||
+      registered.id!==binding.modelId || registered.name!==model || !registered.sourceId || !registered.sourceTableId ||
+      !registered.sourceName || registered.primaryKey!==pk || primary.length!==1 || !key?.id || key.canonicalName!==pk ||
+      key.modelId!==binding.modelId || key.computed || !key.output || columns.length!==1 || !column?.id ||
+      column.modelId!==binding.modelId || column.name!=='lingma_sys_task_id' || !column.output || column.computed ||
+      column.primaryKey || column.id===key.id || projections.length!==1 || projection?.resourceFieldId!==column.id ||
+      projection.resourceField!==logField || !projection.output || projection.valueFunction || projection.expression) throw Error('目标模型或原生导入日志引用登记不符')
+    const relation=await readRegisteredRecords({design,runtime,http:lowcodeHttp,scenarioId:LowcodeExcelImport.referenceScenarioId,assertCurrent:check},{
+      sourceName:'Base_AppAndSource_Relation',fields:['rowid','sysid','conid','conName'],single:true,
+      equals:{sysid:execution.projectId,conid:registered.sourceId},checkRegistration:checkRelation,
+    },rows=>rows[0])
+    check()
+    if (!relation || typeof relation.conName!=='string' || !relation.conName.trim()) throw Error('未确认目标所属应用和数据库')
+    const db=relation.conName, table=registered.sourceName
+    checkOrigin(JSON.stringify([registered.id,registered.sourceId,registered.sourceTableId,table,relation.rowid,db,key.id,key.name,column.id]))
+    baseline?.assertTarget({projectId:execution.projectId,db,table})
+    return {model,db,table}
+  }
+
+  // 查询条件始终在原视图的权限和固定范围内下推。精确查不因位于首屏以外而漏掉原行。
+  const query=async({key,logId}:TargetQuery)=>withQueryView(view,'importTargets',async probe=>{
+    check()
+    probe.queryContext={...view.queryContext}
+    probe.queryConfig={...probe.queryConfig,fields:[pk,logField],allPages:false,pagination:'paged',cacheType:'none'}
+    probe.pageSize=key===null?20:2
+    probe.filterExpression=key===null?{field:logField,operator:'eq',value:logId}:{field:pk,operator:'eq',value:key}
+    probe.sortExpression=[{field:pk,direction:'asc'}]
+    const read=await probe.requestRefresh({defer:false})
+    check()
+    if (read.refreshStatus!=='read' || probe.loadingError || probe.rows.length>probe.pageSize ||
+        (key!==null && (!probe.isCompleteResult(1)||probe.rows.length!==1))) throw probe.loadingError ?? Error('无法精确复读原目标行')
+    probe.captureReadResult()()
+    return probe.rows.map(row=>{
+      probe.captureReadRow(row,[pk,logField])()
+      const actual=probe.getPkKey(row), value=importLogKey(row[logField])
+      if (typeof actual!=='string'||actual!==row[pk]||(key!==null&&actual!==key)||
+          (logId!==null&&value!==logId)) throw Error('原目标行或导入批次已变化')
+      return {key:actual,logId:value}
+    })
+  })
+  async function readTargets(source:Awaited<ReturnType<typeof verify>>,log:ExcelImportLedger,key:string|null) {
+    const rows=await query({key,logId:log.id})
+    check()
+    return log.locate({...source,key},rows.map(row=>{
+      if (!row.logId) throw Error('目标缺少正式日志键')
+      return {key:row.key,logId:row.logId}
+    }))
+  }
+  return {
+    verify,
+    async currentLog(key:string) {
+      await verify()
+      const row=(await query({key,logId:null}))[0]
+      check()
+      if (!row) throw Error('未取得原目标行')
+      return row.logId
+    },
+    async locate(log:ExcelImportLedger,key:string|null) {
+      const source=await verify()
+      const targets=await readTargets(source,log,key)
+      await verify()
+      return targets
+    },
+    async inspect(log:ExcelImportLedger,key:string) {
+      const source=await verify()
+      const targets=await readTargets(source,log,null)
+      const [target]=await readTargets(source,log,key)
+      if (!target) throw Error('原目标行不可见')
+      await verify()
+      return {target,targets}
+    },
+  }
+}

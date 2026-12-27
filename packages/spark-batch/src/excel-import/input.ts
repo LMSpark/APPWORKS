@@ -6,6 +6,7 @@
  */
 import type {DataRow} from '@spark-appworks/spark-data'
 import {isRecord, sha256} from '@spark-appworks/spark-utils'
+import type {ExcelTargetScope} from './import-ledger'
 import {freezeExcelSheets} from './snapshot'
 
 /** 按方案执行须同时提供两项 JSON。即时配置只用原查询的配置，不支持任何运行参数。 */
@@ -60,6 +61,12 @@ type Input = Readonly<{
   rules: readonly DataRow[]
   /** 本次按已保存路径读到的模板内容 SHA-256。缺项、非小写十六进制或与原基准不同都不得固定或派发。 */
   templateDigest: string
+}>
+
+/** 已选业务视图在当前应用对应的物理库表。 */
+type SchemeTarget=Pick<ExcelTargetScope,'db'|'table'> & Readonly<{
+  /** 本人本次执行的应用键。 */
+  projectId:string
 }>
 
 /** 正式派发还必须持有当前业务应用，不能把同一方案中的其他应用当作隐式授权。 */
@@ -167,15 +174,26 @@ async function fingerprints(input: Input): Promise<ReadonlyMap<string, string>> 
 export class ExcelImportInput {
   /** 仅供本实例再次核对，不对外提供持久化或执行凭据。 */
   readonly #parts: ReadonlyMap<string, string>
+  /** 仅保留本次原方案节点中的应用和库表身份，不缓存原业务行。 */
+  readonly #targets: ReadonlySet<string>
 
   /** 只接受核对通过且已完成摘要计算的输入。 */
-  private constructor(parts: ReadonlyMap<string, string>) {
+  private constructor(parts: ReadonlyMap<string, string>,targets:ReadonlySet<string>) {
     this.#parts = parts
+    this.#targets = targets
   }
 
   /** 用同一设计实例的文件及完整声明建立比较基准。 */
   static async capture(input: Input): Promise<ExcelImportInput> {
-    return new ExcelImportInput(await fingerprints(input))
+    const targets=new Set(input.nodes.map(node=>JSON.stringify([key(node['relatedappid']),key(node['table'])])))
+    return new ExcelImportInput(await fingerprints(input),targets)
+  }
+
+  /** 指定的业务目标必须出现在已核输入中。目标归属不能只靠文件名、同名表或可读的日志号。 */
+  assertTarget(source:SchemeTarget):void {
+    const physical=`${key(source.db)}@${key(source.table)}`
+    if (source.db.includes('@')||source.table.includes('@')||
+      !this.#targets.has(JSON.stringify([key(source.projectId),physical]))) throw Error('目标应用或库表不在原方案中')
   }
 
   /** 对原次所有有序输入摘要再做一次摘要。仅用于本地交接核对，不代替服务版本或许可。 */

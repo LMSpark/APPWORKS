@@ -34,7 +34,7 @@ import {inspectTemplateReferences,pendingTemplateDetach,verifyTemplateDetach,lea
 import {inspectExcelAllocation,startExcelSchemeCreation,saveExcelSchemeCreation,cancelExcelSchemeCreation,readExcelSchemeCreation,endExcelSchemeCreation} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/creation'
 import {selectExcelTemplate,cancelExcelTemplate,saveExcelTemplate,readExcelTemplate,retainExcelTemplate} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/template'
 import ExcelImportHistoryDialog from './excel-import-history-dialog.vue'
-import type {ExcelImportOrigin} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/import-ledger'
+import type {ExcelImportOrigin} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/import-target'
 import type {ExcelImportOrder} from '@/platform-adapters/resources/semi-structured/excel-import/import-command'
 import ExcelEditor from './excel-import-editor-page.vue'
 import {NativePageRuntimeSession, useSystemPageDirtySource} from '@spark-appworks/spark-app'

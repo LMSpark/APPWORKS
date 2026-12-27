@@ -20,7 +20,8 @@ import {onBeforeUnmount,onMounted,ref} from 'vue'
 import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
 import {buildDataViewKey,type DataRow,type SparkNode} from '@spark-appworks/spark-data'
 import {DataViewEntityPickerDialog,PAGE_RUNTIME,RendererDialog,RendererSection,useSparkComponent,type DataViewEntityPickerProof} from '@spark-appworks/spark-component'
-import {captureExcelImportHistory,importLogFields,type ExcelImportOrigin} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/import-ledger'
+import type {ExcelImportOrigin} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/import-target'
+import {captureExcelImportHistory,importLogFields} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/import-ledger'
 
 const props = defineProps<{scenarioId:string;business?:ExcelImportOrigin|undefined}>()
 const emit = defineEmits<{close:[]; result:[text:string]}>()
@@ -74,6 +75,7 @@ async function inspect(file: DataRow, proof: DataViewEntityPickerProof) {
     await proof.verify()
     history.assertCurrent()
     emit('result',summary.text + (summary.visibility === 'not-visible' ? '。明细可见性待核' : '。已核分表 ' + summary.details.length + ' 项')
+      + (summary.target?`。已按主键核对 ${summary.target.model} / ${summary.target.key}，分表 ${summary.target.detailKey}`:'')
       + '。逐行结果未知，未授权重放。')
   } catch (error) {
     if (active) issue.value = '批次核对失败。' + (error instanceof Error ? error.message : String(error))

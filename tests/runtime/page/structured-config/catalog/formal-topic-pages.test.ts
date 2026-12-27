@@ -1,5 +1,5 @@
-import {DataSet,DataViewLocalQuery} from '@spark-appworks/spark-data'
-import {binding,businessPage,menuGrant} from '../../runtime/business-file.fixture'
+import {DataSet} from '@spark-appworks/spark-data'
+import {binding,businessPage,makeBusinessData,menuGrant,orderRegistration} from '../../runtime/business-file.fixture'
 import {captureExcelImportHistory} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/import-ledger'
 import {createHash} from 'node:crypto'
 import {resolve} from 'node:path'
@@ -30,7 +30,7 @@ vi.mock('@spark-appworks/spark-app', async () => {
   const {NativePageRuntimeSession} = await import('../../../../../packages/spark-app/src/router/native-page-runtime-session')
   return {NativePageRuntimeSession, useSystemPageDirtySource: () => {}}
 })
-const state = vi.hoisted(() => ({instanceSource:{sourceId:'DB',sourceTableId:'RUNS'},statusFieldId:'status',http: undefined as unknown as ApiBackend, runtime: undefined as unknown as DataSpaceRuntimeApi,appId:'D99A1DCE9894698799101EFD70F8FC76'}))
+const state = vi.hoisted(() => ({logColumn:'lingma_sys_task_id',instanceSource:{sourceId:'DB',sourceTableId:'RUNS'},statusFieldId:'status',http: undefined as unknown as ApiBackend, runtime: undefined as unknown as DataSpaceRuntimeApi,appId:'D99A1DCE9894698799101EFD70F8FC76'}))
 vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: () => ({scenarioViews: {readText: async (id: string) => topicTexts[id] ?? null}}),
 }))
@@ -40,7 +40,16 @@ vi.mock('@/platform-adapters/lowcode-http', () => {
   lowcodeApi: {session:{get:()=>({identity:{userId:'U'},enterprise:{id:'tenant',shortName:'enterprise'}})},application:{get:()=>null},readAuthenticatedRequestScope:()=>({token:'catalog',headers:{'tenant-id':'tenant'}}),readRequestScope: () => ({token: `scope:${state.appId}`, headers: {'X-AppId': state.appId,'tenant-id':'tenant'}}), dataSpace: {
     get runtime() {return state.runtime}, design: {
       readSpaceDefinition: async ({dataSpaceId}: {dataSpaceId: string}) => ({dataSpaceId, name: 'formal topic'}),
+      readModel:async()=>{
+        const model=orderRegistration()
+        model.fields[1]!.name=state.logColumn
+        return model
+      },
       readTableModel:async({sourceName}:{sourceName:string})=>{
+        if (sourceName==='Base_AppAndSource_Relation') {
+          const fields=['rowid','sysid','conid','conName']
+          return {...buildFormalModels({[sourceName]:fields})[0]!,sourceTableId:'Relations'}
+        }
         if (sourceName==='Orders') return {id:'M1',name:'Order',sourceName,sourceTableId:'T1',sourceId:'D1',primaryKey:'orderId',
           fields:[{id:'F',modelId:'M1',primaryKey:true,output:true,canonicalName:'orderId',name:'order_id'},
             {id:'F2',modelId:'M1',primaryKey:false,output:true,canonicalName:'sourceLog',name:'source_log'}]}
@@ -112,6 +121,7 @@ class TopicBackend extends ApiBackend{
 }
 beforeEach(() => {
   state.statusFieldId='status'
+  state.logColumn='lingma_sys_task_id'
   state.instanceSource = {sourceId:'DB',sourceTableId:'RUNS'}
   state.appId='D99A1DCE9894698799101EFD70F8FC76'
   state.http = new TopicBackend(); state.http.primaryKeys['Base_FileInspectConfig'] = 'id'
@@ -273,11 +283,16 @@ describe('formal topic catalog pages', () => {
     }finally{release();catalog.mockRestore()}
   })
 
-  it.each([false,true])('已发布的业务按钮按目标行的正式外键读取文件与分表，禁止重新导入，回读后撤权 %s',async revoked=>{
+  it.each(['ok','revoked','same-value','other-db','projection-changed','stale','replaced','wrong-table'])('原业务行复读真实导入来源及分表，禁止重发 %s',async mode=>{
+    const revoked=mode==='revoked'
+    if(mode==='same-value')state.logColumn='reference_number'
+    let reads=0
+    const targetLog=mode==='replaced'||mode==='stale'?()=>++reads> (mode==='stale'?1:2)?'L9':'L2':undefined
+    state.http.records['Base_AppAndSource_Relation']=[{rowid:'R1',sysid:state.appId,conid:'D1',conName:mode==='other-db'?'other':'db'}]
     state.http.records['Base_ImportData_log']=['L1','L2'].map(id=>({rowid:id,batch_id:id,type:'excel',import_status:'success',uploadFileName:'同名.xlsx'}))
     state.http.records['Base_ImportData_log_table']=[
       {rowid:'D1',log_id:'L1',db_name:'db',table_name:'other',row_count:9},
-      {rowid:'D2',log_id:'L2',db_name:'db',table_name:'orders',row_count:17},
+      {rowid:'D2',log_id:'L2',db_name:'db',table_name:mode==='wrong-table'?'other':'orders',row_count:17},
     ]
     let grants=0
     const request = state.http.request.bind(state.http)
@@ -285,28 +300,24 @@ describe('formal topic catalog pages', () => {
       if(config.url===`/api/FormDesign/menus/withPermissions/${state.appId}/U`)return ++grants>1&&revoked?menuGrant({rowid:'TAG',hasPermission:false,status:1}):menuGrant()
       return request(config)
     })
-    const f=await businessPage({projectId:state.appId,command:'business.readExcelImport',input:{...binding,logField:'sourceLog'},
+    const f=await businessPage({projectId:state.appId,command:'business.readExcelImport',...(targetLog?{targetLog}:{}),input:{...binding,logField:'sourceLog'},
       ui:{browseFiles:vi.fn(),showConfirm:vi.fn(),downloadFile:vi.fn()}})
     try {
-      if(revoked)await expect(f.run()).rejects.toThrow()
+      if (mode==='projection-changed') f.view.fieldProjection=f.view.fieldProjection.map(field=>
+        field.viewField==='sourceLog'?{...field,resourceFieldId:'unrelated'}:field)
+      if(mode!=='ok')await expect(f.run()).rejects.toThrow(revoked?'功能标签':mode==='same-value'||mode==='projection-changed'?'日志引用':mode==='stale'||mode==='replaced'?'原目标':'分表')
       else await expect(f.run()).resolves.toMatchObject({id:'L2',message:expect.stringContaining('db.orders 17 行'),
+      target:{key:'O1',model:'Order',logId:'L2',detailKey:'D2',db:'db',table:'orders',rowOutcome:'unknown'},
       targets:[{model:'Order',key:'O1',logId:'L2',replayAllowed:false},{model:'Order',key:'O2',logId:'L2',replayAllowed:false}],
         records:[{logId:'L2',key:'D2',table:'orders',written:17,status:'success',rowOutcome:'unknown',replayAllowed:false}]})
-      expect(grants).toBe(2)
+      expect(grants).toBe(mode==='ok'||revoked?2:1)
       expect(spy.mock.calls.every(([config])=>config.url!=='/api/File/importExcel')).toBe(true)
     }finally{spy.mockRestore();f.runtime.dispose()}
   })
 
   it('从原业务视图的已读正式键反查同名工作簿，切行后原查询失效',async()=>{
-    const ds=DataSet.fromJson({scenarioId:'S1',tables:{Order:{
-      resourceType:'database-table',resourceId:'orders',modelBinding:{modelId:'M1',modelName:'Order'},
-      columns:[{name:'orderId',type:'string',isPrimaryKey:true},{name:'sourceLog',type:'string'}],views:{default:{autoLoad:false}},
-    }}})
-    const business=ds.getView('Order')!
-    business.bindQueryExecutor({executeQuery:async view=>DataViewLocalQuery.readonlyResult({
-      view,primaryKey:'orderId',params:{},fields:new Set(['orderId','sourceLog']),
-      rows:[{orderId:'O1',sourceLog:'L2'},{orderId:'O2',sourceLog:'L1'}],serverTotal:2,guard:()=>undefined,
-    })})
+    const {ds,view:business}=makeBusinessData()
+    state.http.records['Base_AppAndSource_Relation']=[{rowid:'R1',sysid:state.appId,conid:'D1',conName:'db'}]
     try {
       await business.refresh()
       business.setCurrentRow(business.rows[0]!)

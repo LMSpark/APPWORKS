@@ -4,19 +4,17 @@
  * 边界：不按最新文件或原始文件名猜测，不代替逐源行结果或重新授权。
  * AI用途：原行未变或被其他导入覆盖时保留待核，不重复派发。
  */
-import {withQueryView} from '@spark-appworks/spark-data'
-import {prepareExcelBatch,prepareExcelTarget} from '@spark-appworks/spark-batch'
+import {captureImportTargetReader,importLogKey,type ExcelImportOrigin} from './import-target'
+import {prepareExcelBatch,prepareExcelTarget,type ExcelImportInput} from '@spark-appworks/spark-batch'
 import {captureRegisteredSource,readRegisteredRecords} from '../../../../data-space/registered-table'
 import {lowcodeApi,lowcodeHttp} from '../../../../lowcode-http'
 import {LowcodeExcelImport} from '../resource'
-import {captureExcelImportHistory,readImportTargets,describeImportTargets, importLogFields,type ExcelImportOrigin} from './import-ledger'
+import {captureExcelImportHistory,describeImportTargets, importLogFields} from './import-ledger'
 
 /** 文件与目标键均来自已获准的原业务调用。 */
-type Selection = Omit<ExcelImportOrigin,'logField'> & Readonly<{
-  /** 参数来源显式传空。已声明目标的调用禁止退回文件级核对。 */
-  logField:string|null
-  /** 仅参数行入口可明确指定原次目标视图。 */
-  targetView:ExcelImportOrigin|null
+type Selection = Omit<ExcelImportOrigin,'logField'> & ExcelTargetBinding & Readonly<{
+  /** 工作簿及已保存的方案范围，由本次核对取得。 */
+  baseline:ExcelImportInput
   /** 明确选中且持有读取权限的主键。 */
   key:string
   /** 完整工作簿和原方案的合并摘要。 */
@@ -25,17 +23,31 @@ type Selection = Omit<ExcelImportOrigin,'logField'> & Readonly<{
   workbook:string
 }>
 
-function logKey(value:unknown) {
-  if (value === null || value === '') return null
-  if (typeof value !== 'string' || !value.trim() || value.trim()!==value) throw Error('未读到原行的正式日志字段')
-  return value
-}
+/** 只有独立复核能指定原参数行存放的目标主键，禁止由路由或手填传入。 */
+type ExcelTargetView=ExcelImportOrigin & Readonly<{
+  /** 明确指定时按主键读单行，否则预览首屏。 */
+  targetKey:string|null
+}>
+
+/** 选中原行、另行指定目标和仅核文件三种来源不得相互替代。 */
+export type ExcelTargetBinding=Readonly<{
+  /** 当前行业务视图直接提供导入日志外键。 */
+  logField:string
+  /** 原行模式禁止同时绑定第二个视图。 */
+  targetView:null
+}|{
+  /** 参数行不持有目标日志。 */
+  logField:null
+  /** 未明确指定目标时只按原件核文件批次。 */
+  targetView:ExcelTargetView|null
+}>
 
 /** 保留同一读取范围。目标行另开临时视图，避免刷新主页面后丢失原次输入。 */
-export function captureImportSubmission({view,logField,targetView,key,workbook,inputDigest,assertCurrent}:Selection) {
+export function captureImportSubmission({view,logField,targetView,baseline,key,workbook,inputDigest,assertCurrent}:Selection) {
   const row=view.currentRow, pk=view.effectivePkFields[0], model=view.dataTable?.modelBinding?.modelName
   if (!row || !pk || !model || view.effectivePkFields.length!==1 || view.getPkKey(row)!==key || row[pk]!==key) throw Error('缺少原业务行')
   if (logField===null) {
+    const reader=targetView?captureImportTargetReader(targetView,baseline):null
     const batch=prepareExcelBatch({model,key,workbook,inputDigest})
     const check=()=>{
       assertCurrent()
@@ -43,7 +55,8 @@ export function captureImportSubmission({view,logField,targetView,key,workbook,i
       if (view.currentRow!==row || row[pk]!==key) throw Error('原参数行已变化')
     }
     return {
-      uploadName:batch.uploadName,pendingEvidence:batch.pendingEvidence,check,before:check,
+      uploadName:batch.uploadName,pendingEvidence:batch.pendingEvidence,check,
+      async before(){check();await reader?.verify();check()},
       async read(mode:Parameters<typeof batch.locate>[0]) {
         check()
         const marker=batch.locate(mode)
@@ -62,43 +75,30 @@ export function captureImportSubmission({view,logField,targetView,key,workbook,i
           if (!rows[0] || marker.read(rows[0]).status!==match.status) throw Error('原提交登记状态已变化')
           return rows[0]
         })
+        if (targetView?.targetKey && await reader?.currentLog(targetView.targetKey)!==logId) throw Error('原目标行已换批')
         const result=await history.inspect(file,check)
-        const targets=targetView?await readImportTargets(targetView,result,check):null
+        const targetScope=!targetView?'none':targetView.targetKey===null?'page':'exact'
+        const targets=reader && targetView?await reader.locate(result,targetView.targetKey):Object.freeze([])
         const current=await find()
         if (current.logId!==logId || current.status!==match.status) throw Error('原批次已变化')
         history.assertCurrent()
-        return Object.freeze({target:null,batch:match,targets,records:result.records,visibility:result.visibility,
+        return Object.freeze({target:null,batch:match,targets,targetScope,rowOutcome:result.rowOutcome,records:result.records,visibility:result.visibility,
           proofs:Object.freeze([Object.freeze({receipt:match.evidence})]),
-          message:`已核原上传标记和文件登记。\n${result.text}。${targets?`${describeImportTargets(targets)}。`:''}逐行结果待核，禁止重发。`} as const)
+          message:`已核原上传标记和文件登记。\n${result.text}。${targetScope==='exact'?'已复查指定目标行。':targetScope==='page'?`${describeImportTargets(targets)}。`:''}逐行结果待核，禁止重发。`} as const)
       },
     }
   }
-  if (pk===logField || !logField.trim() || logField.toLowerCase().startsWith('lingma_sys_')) throw Error('未绑定导入目标的正式日志引用')
+  const reader=captureImportTargetReader({view,logField,assertCurrent},baseline)
   const checkRow=view.captureReadRow(row,[pk,logField])
   checkRow()
-  const previousLogId=logKey(row[logField])
+  const previousLogId=importLogKey(row[logField])
   const target=prepareExcelTarget({model,key,previousLogId,workbook,inputDigest})
   const check=()=>{
     assertCurrent()
     checkRow()
-    if (view.currentRow!==row || row[pk]!==key || logKey(row[logField])!==previousLogId) throw Error('原业务行已变化')
+    if (view.currentRow!==row || row[pk]!==key || importLogKey(row[logField])!==previousLogId) throw Error('原业务行已变化')
   }
-  const currentLog=()=>withQueryView(view,'importSubmission',async probe=>{
-    check()
-    probe.queryContext={...view.queryContext}
-    probe.queryConfig={...probe.queryConfig,fields:[pk,logField],allPages:false,pagination:'paged',cacheType:'none'}
-    probe.pageSize=2
-    probe.filterExpression={field:pk,operator:'eq',value:key}
-    const result=await probe.requestRefresh({defer:false})
-    check()
-    const current=probe.rows[0]
-    if (result.refreshStatus!=='read' || !current || probe.rows.length!==1 || !probe.isCompleteResult(1)) {
-      throw probe.loadingError ?? Error('无法精确复读原目标行')
-    }
-    probe.captureReadRow(current,[pk,logField])()
-    if (current[pk]!==key || probe.getPkKey(current)!==key) throw Error('原目标键不同')
-    return logKey(current[logField])
-  })
+  const currentLog=()=>reader.currentLog(key)
   return {
     uploadName:target.uploadName,
     pendingEvidence:target.pendingEvidence,
@@ -124,9 +124,11 @@ export function captureImportSubmission({view,logField,targetView,key,workbook,i
       const {file,match}=await exact()
       const result=await history.inspect(file,check)
       const latest=await exact()
-      if (latest.file.uploadFileName!==file.uploadFileName || latest.match.status!==match.status || await currentLog()!==logId) throw Error('目标或文件状态在复查中变化')
+      if (latest.file.uploadFileName!==file.uploadFileName || latest.match.status!==match.status) throw Error('目标或文件状态在复查中变化')
       history.assertCurrent()
-      return Object.freeze({target:match,records:result.records,visibility:result.visibility,
+      const targets=await reader.locate(result,key)
+      history.assertCurrent()
+      return Object.freeze({target:match,batch:null,targets,targetScope:'exact',rowOutcome:result.rowOutcome,records:result.records,visibility:result.visibility,
         proofs:Object.freeze([Object.freeze({receipt:match.evidence})]),
         message:`目标 ${model} / ${key} 已核。\n${result.text}。逐行结果待核，禁止重发。`} as const)
     },

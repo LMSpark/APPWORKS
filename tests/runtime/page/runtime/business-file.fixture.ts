@@ -10,6 +10,7 @@ type BusinessFileTest = {
   ui:Pick<PageServiceCapability,'showConfirm'|'browseFiles'|'downloadFile'>
   evidence?:string
   targetLog?:()=>string
+  targetKeys?:readonly string[]
 }
 
 export const binding = {dataViewKey:'D1@Order@default',tagId:'TAG'}
@@ -18,8 +19,8 @@ export function menuGrant(tag:unknown = permitted) {
   return {Code:200,Type:'success',Result:{Count:1,Items:[{rowid:'NODE',conid:'D1',permCodes:[tag]}]}}
 }
 
-export async function businessPage({projectId,command,input,ui,evidence,targetLog}:BusinessFileTest) {
-  const {ds,view}=makeBusinessData(evidence,targetLog)
+export async function businessPage({projectId,command,input,ui,evidence,targetLog,targetKeys}:BusinessFileTest) {
+  const {ds,view}=makeBusinessData(evidence,targetLog,targetKeys)
   const runtime = new PageRuntime({pageId:'T1',scenarioIds:['D1'],mainScenarioId:'D1',loadScenario:async()=>ds})
   await runtime.load()
   await view.refresh()
@@ -32,8 +33,8 @@ export async function businessPage({projectId,command,input,ui,evidence,targetLo
   return {runtime,view,host,run,controller}
 }
 
-export function makeBusinessData(evidence?:string,targetLog?:()=>string) {
-  const row = {orderId:'O1',sourceLog:'L2',folder:'original/01',receipt:evidence ?? '',params:'{"p":1}',values:'{"dict":{"v":1}}'}
+export function makeBusinessData(evidence?:string,targetLog?:()=>string,targetKeys?:readonly string[]) {
+  const row = {orderId:'O1',sourceLog:'L2',targetOrder:'O27',folder:'original/01',receipt:evidence ?? '',params:'{"p":1}',values:'{"dict":{"v":1}}'}
   const fields = Object.keys(row)
   const ds=DataSet.fromJson({scenarioId:'D1',tables:{Receipt:{
     resourceType:'static-data',columns:['rowId','reportId','version','fileName','sha256','receipt'].map(name=>({name,type:'string'})),
@@ -43,12 +44,26 @@ export function makeBusinessData(evidence?:string,targetLog?:()=>string) {
     columns:fields.map(name=>({name,type:'string',isPrimaryKey:name==='orderId'})),views:{default:{autoLoad:false}},
   }}})
   const view=ds.getView('Order')!
+  view.fieldProjection=fields.map((field,i)=>({fieldId:`F${i+1}`,resourceFieldId:`F${i+1}`,source:'resource',resourceField:field,
+    viewField:field,type:'string',label:field,output:true,primaryKey:field==='orderId',sortOrder:0,sortDirection:null,group:0,
+    distinct:false,value:'',valueFunction:'',expression:''}))
   view.bindQueryExecutor({executeQuery:async owner=>{
     const existing={...row,sourceLog:targetLog?.()??row.sourceLog}
-    const rows=owner.filterExpression && targetLog ? [existing] : [existing,{...existing,orderId:'O2'}]
+    const filter=owner.filterExpression
+    const all=(targetKeys??(filter && targetLog?['O1']:['O1','O2'])).map(orderId=>({...existing,orderId}))
+    const matches=filter && 'field' in filter && filter.field==='orderId'
+      ? all.filter(row=>row.orderId===filter.value) : all
+    const rows=matches.slice(0,owner.pageSize)
     return DataViewLocalQuery.readonlyResult({
-      view:owner,primaryKey:'orderId',params:{},fields:new Set(fields),rows,serverTotal:rows.length,guard:()=>undefined,
+      view:owner,primaryKey:'orderId',params:{},fields:new Set(fields),rows,serverTotal:matches.length,guard:()=>undefined,
     })
   }})
   return {ds,view}
+}
+
+/** 原始任务号只通过登记的业务别名读取，模型和物理表分别命名。 */
+export function orderRegistration() {
+  return {id:'M1',name:'Order',metaName:'Order',sourceName:'orders',sourceType:'table',sourceId:'D1',sourceTableId:'T1',primaryKey:'orderId',
+    fields:[{id:'F1',modelId:'M1',name:'order_id',canonicalName:'orderId',primaryKey:true,output:true,computed:false},
+      {id:'F2',modelId:'M1',name:'lingma_sys_task_id',canonicalName:'sourceLog',primaryKey:false,output:true,computed:false}]}
 }

@@ -4,7 +4,7 @@
  * 边界：保留原文件和原规则，恢复定位不能证明执行成功。上传和任务派发归原命令。
  * AI用途：把校验结果交给原导入或核验命令。
  */
-export {describeExcelImport,prepareExcelBatch,prepareExcelTarget} from './excel-import/import-ledger'
+export {type ExcelImportLedger,type ExcelTargetScope,describeExcelImport,prepareExcelBatch,prepareExcelTarget} from './excel-import/import-ledger'
 export {prepareExcelRuleTrial} from './excel-import/rule-trial'
 export {assertExcelPreviewSheet, readExcelLayoutPreview} from './excel-import/preview'
 export {ExcelImportInput,type ExcelImportRuntime} from './excel-import/input'

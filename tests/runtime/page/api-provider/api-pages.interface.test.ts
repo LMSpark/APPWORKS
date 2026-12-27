@@ -745,12 +745,12 @@ describe('external API pages assembled through the standard scenario entry', () 
     const f = await interfaceFixture()
     f.http.denyAdd.add('Base_TblField')
     f.http.invocationResult = {token: 1, replacement: true}
-    f.select('I1')
-    await f.tab('输出内容')
-    const outputs = f.ds.getView('Base_TblField')!
-    await vi.waitFor(() => expect(outputs.rows).toHaveLength(1))
+    f.select('I1'); await f.tab('输出内容')
+    const outputs = f.ds.getView('Base_TblField')!, calls = f.ds.getView('InterfaceCallRequest')!
+    await vi.waitFor(() => expect(outputs.rows.map(row => row['rowid'])).toEqual(['F1']))
     await button(f.wrapper, '重新设置输出')!.trigger('click')
-    await vi.waitFor(() => expect(f.wrapper.text()).toContain('当前查询不允许新增输出字段'))
+    await vi.waitFor(() => expect(calls.rows[0]).toMatchObject({interfaceId:'I1', result:expect.stringContaining('replacement')}), {timeout: 5_000})
+    await vi.waitFor(() => expect(f.wrapper.text()).toContain('当前查询不允许新增输出字段'), {timeout: 3_000})
     expect(outputs.getEditingPatch('F1')).toBeUndefined()
     expect(outputs.dirtyTracking.hasPendingChanges()).toBe(false)
     expect(f.http.invocations).toHaveLength(1)

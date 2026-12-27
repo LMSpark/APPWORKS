@@ -1,6 +1,6 @@
 import {DictionarySchema, DictionaryWorkspace, DimensionSourceBindings, DimensionSourceMappings, DimensionSourceCollections, readDimensionDictionary, dimensionDirectoryCodeRule, DimensionValidity, DimensionDefinitionVersion, DimensionRuleDefinitions, verifyDimensionReferences, PhysicalSource} from '@spark-appworks/spark-reference-data'
 import {matchBusinessCodeRule, readCodeUsage, codeSegmentReferenceFilter, matchCodeAllocation, CodeSequenceRange, getCodeInitializationPlan, prepareInitializationRecords, readInitializationCombinations, resolveCodeNodeType, takeCodeSegmentNumber} from '@spark-appworks/spark-numbering'
-import {prepareExcelBatch, prepareExcelTarget, prepareInspectionReview, describeExcelImport, prepareExcelRuleTrial, assertExcelPreviewSheet, readExcelLayoutPreview, validateSingleExportLayout, validatePdfRuleConfig, excelTransformPolicy, excelTransformTypePatch, readExcelTransformConfig, isExcelTransformRuleActive, selectExcelTransformInputs, projectExcelExportFields} from '@spark-appworks/spark-batch'
+import {type ExcelImportLedger,type ExcelTargetScope,prepareExcelBatch, prepareExcelTarget, prepareInspectionReview, describeExcelImport, prepareExcelRuleTrial, assertExcelPreviewSheet, readExcelLayoutPreview, validateSingleExportLayout, validatePdfRuleConfig, excelTransformPolicy, excelTransformTypePatch, readExcelTransformConfig, isExcelTransformRuleActive, selectExcelTransformInputs, projectExcelExportFields} from '@spark-appworks/spark-batch'
 import {readStepDecision, readStepHandover, assertFlowRunBranches, compareFlowRunSuccessors, captureFlowRunBranches, captureHandlingPeople} from '@spark-appworks/spark-approval'
 import {agentToolBindingKey} from '@spark-appworks/spark-ai/agent'
 import {captureReportOutput, describeReportScope, readReportOutputSource, readReportVersionLink, captureReportDeletionReadback, readReportVersionSet, assertReportVersionScope, commitReportChangesAndRead} from '@spark-appworks/spark-report'
@@ -11,6 +11,7 @@ import {resolveFormalPrimaryKey, captureSaveReceiptCheck, pendingSaveIds, DataVi
 import {capturePageRoute,readCatalogSelection} from '@spark-appworks/spark-component'
 import {freezeOwnData, sha256} from '@spark-appworks/spark-utils'
 import {expect, expectTypeOf, it} from 'vitest'
+import type {ExcelTargetBinding} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/submission'
 import type {readRegisteredRecords} from '@/platform-adapters/data-space/registered-table'
 import {isJsonLiteralValue} from '@spark-appworks/spark-json-document'
 import {BLUEPRINT_NAVIGATION_OPEN_MODES, isRootBlueprintParent, prepareScenarioDefinitionSave} from '@spark-appworks/spark-project-model'
@@ -88,7 +89,17 @@ it('requires registered fields and typed domain receipts at the public boundary'
   type Match = ReturnType<ReturnType<typeof prepareExcelTarget>['read']>
   expectTypeOf<Match['status']>().toEqualTypeOf<'success'|'voided'>()
   expectTypeOf<Match['replayAllowed']>().toEqualTypeOf<false>()
-  type TargetRow = Parameters<ReturnType<typeof describeExcelImport>['locate']>[1][number]
+  type SeparateTarget = NonNullable<ExcelTargetBinding['targetView']>
+  expectTypeOf<{logField:string;targetView:SeparateTarget}>().not.toExtend<ExcelTargetBinding>()
+  expectTypeOf<Omit<SeparateTarget,'targetKey'>>().not.toExtend<SeparateTarget>()
+  expectTypeOf<ReturnType<typeof describeExcelImport>>().toEqualTypeOf<ExcelImportLedger>()
+  type TargetOrigin = Parameters<ExcelImportLedger['locate']>[0]
+  expectTypeOf<TargetOrigin>().toEqualTypeOf<ExcelTargetScope>()
+  expectTypeOf<Omit<TargetOrigin,'key'>>().not.toExtend<TargetOrigin>()
+  expectTypeOf<Omit<TargetOrigin,'db'>>().not.toExtend<TargetOrigin>()
+  expectTypeOf<Omit<TargetOrigin,'table'>>().not.toExtend<TargetOrigin>()
+  expectTypeOf<ReturnType<ExcelImportLedger['locate']>[number]['detailKey']>().toEqualTypeOf<string>()
+  type TargetRow = Parameters<ExcelImportLedger['locate']>[1][number]
   expectTypeOf<Omit<TargetRow,'logId'>>().not.toExtend<TargetRow>()
   type ReviewHistory = Parameters<typeof prepareInspectionReview>[1]
   expectTypeOf<Omit<ReviewHistory,'sourceFiles'>>().not.toExtend<ReviewHistory>()
@@ -96,7 +107,7 @@ it('requires registered fields and typed domain receipts at the public boundary'
   type Detail = Parameters<typeof describeExcelImport>[1][number]
   expectTypeOf<Omit<FileLog,'import_status'>>().not.toExtend<FileLog>()
   expectTypeOf<Omit<Detail,'log_id'>>().not.toExtend<Detail>()
-  type RecordRow = ReturnType<typeof describeExcelImport>['records'][number]
+  type RecordRow = ExcelImportLedger['records'][number]
   expectTypeOf<RecordRow['written']>().toEqualTypeOf<number>()
   expectTypeOf<RecordRow['status']>().toEqualTypeOf<'success'|'voided'>()
   expectTypeOf<RecordRow['replayAllowed']>().toEqualTypeOf<false>()

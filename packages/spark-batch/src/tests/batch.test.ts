@@ -158,9 +158,17 @@ it('reads only original per-table counts and distinguishes a whole-file void fro
     expect(result.records).toEqual(result.details.map(detail=>({...detail,logId:'LOG',status:'success',rowOutcome:'unknown',replayAllowed:false})))
     expect(Object.isFrozen(result.records)).toBe(true)
   const target={key:'ORDER',logId:'LOG'}
-  expect(result.locate('Order',[target])).toEqual([{...target,model:'Order',rowOutcome:'unknown',replayAllowed:false}])
-  expect(()=>result.locate('Order',[target,target])).toThrow('重复')
-  expect(()=>result.locate('Order',[{...target,logId:'other'}])).toThrow('跨批')
+  const origin={model:'Order',db:'db',table:'orders',key:null}
+  expect(result.locate({...origin,key:'ORDER'},[target])).toEqual([{...target,db:'db',table:'orders',detailKey:'D1',model:'Order',rowOutcome:'unknown',replayAllowed:false}])
+  expect(()=>result.locate(origin,[target,target])).toThrow('重复')
+  expect(()=>result.locate(origin,[{...target,logId:'other'}])).toThrow('跨批')
+  for (const change of [{key:'other'},{db:'other'},{table:'invoices'},{db:'missing'}]) {
+    expect(()=>result.locate({...origin,...change},[target])).toThrow()
+  }
+  expect(()=>result.locate({...origin,key:'ORDER'},[])).toThrow()
+  expect(()=>describeExcelImport({...logRow,import_status:'voided'},[detail]).locate(origin,[target])).toThrow()
+  expect(()=>describeExcelImport(logRow,[]).locate(origin,[target])).toThrow()
+  expect(result.locate(origin,[])).toEqual([])
   const other={...detail,rowid:'D2',db_name:'other',row_count:0}
   result.verifyDetails([other,{...detail,row_count:12}])
   for(const changed of [{rowid:'D3'},{log_id:'B'},{db_name:'new'},{row_count:13},{table_name:'new'},{rowid:'D2'}]){

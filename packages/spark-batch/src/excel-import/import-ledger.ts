@@ -43,6 +43,18 @@ function count(value: unknown) {
   return rows
 }
 
+/** 指向应用已登记的目标表。按原业务行核对时指定正式键，批次预览时显式传空。 */
+export type ExcelTargetScope = Readonly<{
+  /** 业务模型名，用于后继 DataView 定位。 */
+  model:string
+  /** 由正式应用与数据库关系取得的数据库名称。 */
+  db:string
+  /** 物理表名，不能用模型显示名代填。 */
+  table:string
+  /** 精确目标的原查询键。首屏预览无指定目标。 */
+  key:string|null
+}>
+
 /** 正式业务视图允许读取的主键及导入来源，不能用行序号或工作簿名替代。 */
 type ImportTarget = Readonly<{
   /** DataView 按模型解析出的业务行键。 */
@@ -51,8 +63,62 @@ type ImportTarget = Readonly<{
   logId: string
 }>
 
+/** 来自服务的一条分表原写入记录。 */
+type ExcelTableWrite = Readonly<{
+  /** 文件下的分表日志主键，与业务主键不同。 */
+  key:string
+  /** 正式数据库名称。 */
+  db:string
+  /** 正式物理表名称。 */
+  table:string
+  /** 该次原写入量，不能解释为现存行数。 */
+  written:number
+}>
+
+/** 文件和目标都不能代替原工作簿逐行结果。 */
+type ExcelRowOutcome = Readonly<{
+  /** 没有源行裁决时固定待核。 */
+  rowOutcome:'unknown'
+  /** 原批不允许自动重发。 */
+  replayAllowed:false
+}>
+
+/** 能按业务键独立重读的目标，以及该目标所属的分表明细。 */
+type ExcelTargetReceipt = ImportTarget & ExcelRowOutcome & Omit<ExcelTargetScope,'key'> & Readonly<{
+  /** 指定库表在本次文件日志下的明细主键。 */
+  detailKey:string
+}>
+
+/** 分表日志的标准结果视图行。 */
+type ExcelTableRecord = ExcelTableWrite & ExcelRowOutcome & Readonly<{
+  /** 原文件键。 */
+  logId:string
+  /** 该文件的整批登记状态。 */
+  status:'success'|'voided'
+}>
+
+/** 原文件状态及本人可见的写入记录。方法仅在本次核对期间使用，不交付视图权限。 */
+export type ExcelImportLedger = ExcelRowOutcome & Readonly<{
+  /** 单文件批次键，等同该文件日志主键。 */
+  id:string
+  /** 只描述整文件登记，部分作废仍可能为 success。 */
+  status:'success'|'voided'
+  /** 只对当前人已读全的分表记录作解释。 */
+  visibility:'visible'|'not-visible'
+  /** 可读的文件登记及原写入摘要。 */
+  text:string
+  /** 按正式分表键逐项保留，禁止在前端二次合计。 */
+  details:readonly ExcelTableWrite[]
+  /** 已带文件键和状态的本地结果视图行。 */
+  records:readonly ExcelTableRecord[]
+  /** 比对两次读取的分表登记及原写入量。 */
+  verifyDetails(next:readonly TableLog[]):void
+  /** 目标须同时属于原批与该物理库表。指定主键时只接受唯一命中。 */
+  locate(scope:ExcelTargetScope,rows:readonly ImportTarget[]):readonly ExcelTargetReceipt[]
+}>
+
 /** 仅处理 Excel 单文件导入。服务按库表合并原写入数，前端不再次合计或推断未返回的目标。 */
-export function describeExcelImport(file: FileLog, tables: readonly TableLog[]) {
+export function describeExcelImport(file: FileLog, tables: readonly TableLog[]):ExcelImportLedger {
   const id = identity(file['rowid'])
   const status = file['import_status']
   const name = file['uploadFileName']
@@ -84,13 +150,18 @@ export function describeExcelImport(file: FileLog, tables: readonly TableLog[]) 
       observed.delete(key)
     }
   }
-  const locate = (model:string, rows:readonly ImportTarget[])=>{
+  const locate = (source:ExcelTargetScope, rows:readonly ImportTarget[])=>{
+    const model=identity(source.model), db=identity(source.db), table=identity(source.table)
+    const detail=details.find(item=>item.db===db && item.table===table)
+    if (!detail) throw Error('未取得原目标库表对应的导入分表记录')
+    if (source.key!==null && (rows.length!==1 || rows[0]?.key!==identity(source.key))) throw Error('未核到指定的原目标行')
+    if (rows.length && (status==='voided'||!detail.written)) throw Error('可见目标与分表写入或整文件作废状态冲突')
     const seen = new Set<string>()
     return Object.freeze(rows.map(row=>{
       const key = identity(row.key)
       if (seen.has(key) || row.logId!==id) throw Error('业务目标跨批或主键重复')
       seen.add(key)
-      return Object.freeze({model:identity(model),key,logId:id,rowOutcome:'unknown',replayAllowed:false} as const)
+      return Object.freeze({model,db,table,detailKey:detail.key,key,logId:id,rowOutcome:'unknown',replayAllowed:false} as const)
     }))
   }
   return Object.freeze({id,status,verifyDetails,locate,details:Object.freeze(details),records:Object.freeze(records),text,

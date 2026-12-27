@@ -10,8 +10,7 @@ import type {BusinessFileCall} from '../../shared/business-file-host'
 import {LowcodeExcelImport} from './resource'
 import {reviewExcelInput} from './input-review'
 import {submitExcelImport} from './import-command'
-import type {ExcelImportOrigin} from './catalog/import-ledger'
-import {captureImportSubmission} from './catalog/submission'
+import {captureImportSubmission,type ExcelTargetBinding} from './catalog/submission'
 
 /** 原业务行可以是参数来源，也可以是明确配置日志引用的导入目标。 */
 type BusinessImportSource = Readonly<{
@@ -19,10 +18,8 @@ type BusinessImportSource = Readonly<{
   kind:'import'|'verify'
   /** 只由已发布动作选择，复核必须重现同一模式。 */
   mode:'scheme'|'snapshot'
-  /** 参数来源显式为空，目标来源必须指定日志列。 */
-  logField:string|null
-  /** 参数来源可声明与其分离的已发布目标视图。 */
-  target:ExcelImportOrigin|null
+  /** 目标模式已由本次静态发布声明唯一确定。 */
+  binding:ExcelTargetBinding
 }>
 
 /** 在业务调用拥有的临时配置实例中核对当前保存的方案。 */
@@ -61,7 +58,7 @@ export async function importBusinessWorkbook(call:BusinessFileCall, source:Busin
     const first = await reviewExcelInput({...input,original:undefined})
     check()
     const submission=captureImportSubmission({
-      targetView:source.target,view:call.business,logField:source.logField,key:call.rowId,workbook:file.name,assertCurrent:check,inputDigest:await first.baseline.digest(),
+      baseline:first.baseline,...source.binding,view:call.business,key:call.rowId,workbook:file.name,assertCurrent:check,inputDigest:await first.baseline.digest(),
     })
     check()
     if (source.kind==='verify') {
@@ -97,7 +94,8 @@ export async function importBusinessWorkbook(call:BusinessFileCall, source:Busin
     check()
     const message=receipt==='accepted'?'服务已返回导入成功':'原提交回包待核'
     const proofs=Object.freeze([Object.freeze({receipt:submission.pendingEvidence})])
-    const pending=Object.freeze({receipt,target:null,proofs,replayAllowed:false,
+    const pending=Object.freeze({receipt,target:null,batch:null,proofs,replayAllowed:false,
+      targets:Object.freeze([]),records:Object.freeze([]),visibility:'unverified',targetScope:'pending',rowOutcome:'unknown',
       message:`${message}，批次未定位，逐行结果待核，禁止重发`} as const)
     try {
       await verify()

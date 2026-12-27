@@ -8,7 +8,7 @@
     "pathCandidateCount compares case-sensitive shapes with whole parameter segments only, methodCandidateCount further requires an explicit literal method on the same request object.",
     "dispatches are observed literal arguments to private methods, not all possible runtime values. No entry proves a request or permission."
   ],
-  "consumerCount": 257,
+  "consumerCount": 258,
   "directUnmatchedCount": 103,
   "productionConsumerCount": 82,
   "consumers": [
@@ -179,16 +179,22 @@
       "method": "POST"
     },
     {
-      "expression": "/api/ai/v1/turns/T1/cancel",
+      "expression": "/api/ai/v1/turns",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-draft-runner.test.ts",
       "sourceLine": 62,
+      "scope": "test"
+    },
+    {
+      "expression": "/api/ai/v1/turns/T1/cancel",
+      "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-draft-runner.test.ts",
+      "sourceLine": 80,
       "scope": "test",
       "method": "POST"
     },
     {
       "expression": "/api/ai/v1/turns",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-draft-runner.test.ts",
-      "sourceLine": 100,
+      "sourceLine": 118,
       "scope": "test"
     },
     {

@@ -5,11 +5,14 @@
  * AI用途：核已运行的步骤及终态，不能从定义版本推断历史运行版本。
  */
 import {sha256} from '@spark-appworks/spark-utils'
-import {readWorkflowInstance} from '@spark-appworks/spark-process'
-import {DataViewSelectionValue,type DataView} from '@spark-appworks/spark-data'
-import {captureRegisteredSource,readRegisteredRecords,loadRegisteredCatalog} from '../../../data-space/registered-table'
+import {readWorkflowInstance,selectWorkflowRun} from '@spark-appworks/spark-process'
+import {DataViewSelectionValue,type DataView,type DataRow} from '@spark-appworks/spark-data'
+import {captureRegisteredSource,hasRegisteredFields,readRegisteredRecords,loadRegisteredCatalog} from '../../../data-space/registered-table'
 import {readLowcodeExecutionProject} from '../../../data-space/runtime'
 import {lowcodeApi,lowcodeHttp} from '../../../lowcode-http'
+
+/** 运行目录和按键复查共用相同的实例头。 */
+export const workflowRunFields = ['rowid','workflow_id','status'] as const
 
 /** 输入原实例键期间也固定当前查询，换选、切域、改动定义或重复装配均须重新开始。 */
 export function captureWorkflowInstanceQuery(view: DataView, current: () => void) {
@@ -27,12 +30,14 @@ export function captureWorkflowInstanceQuery(view: DataView, current: () => void
       || DataViewSelectionValue.singleString(view) !== definitionId || row['rowid'] !== definitionId) throw Error('原定义或选中项已变化')
   }
   assertCurrent()
-  return async (instanceId: string) => {
-    const {design,runtime} = lowcodeApi.dataSpace
-    const lookup = {design,runtime,scenarioId,http:lowcodeHttp,assertCurrent}
-    const checkRegistration = captureRegisteredSource()
+  const {design,runtime} = lowcodeApi.dataSpace
+  const lookup = {design,runtime,scenarioId,http:lowcodeHttp,assertCurrent}
+  const checkRegistration = captureRegisteredSource()
+  const source = {sourceName:'Base_Workflow_Instance',fields:[...workflowRunFields],checkRegistration}
+  async function read(instanceId: string) {
+    assertCurrent()
     const readState = () => readRegisteredRecords(lookup,{
-      sourceName:'Base_Workflow_Instance',checkRegistration,fields:['rowid','workflow_id','status'],
+      ...source,
       equals:{rowid:instanceId,workflow_id:definitionId},single:true,
     },rows => rows[0])
     const run = await readState()
@@ -56,6 +61,20 @@ export function captureWorkflowInstanceQuery(view: DataView, current: () => void
     assertCurrent()
     return last.result
   }
+  return {
+    scenarioId, assertCurrent, read,
+    load: () => loadRegisteredCatalog(lookup,{...source,equals:{workflow_id:definitionId}}),
+    async inspect(selected: Readonly<DataRow>, verify: () => Promise<void>) {
+      assertCurrent()
+      if (!hasRegisteredFields(selected,workflowRunFields)) throw Error('未取得所选实例头')
+      const target = selectWorkflowRun(selected,definitionId)
+      const result = await read(target.instanceId)
+      await verify()
+      assertCurrent()
+      if (result.status !== target.status) throw Error('所选实例状态已变化，请刷新目录')
+      return result
+    },
+  }
 }
 
 /** 保存前后在同一登记上一次查两种在途状态，首个可见实例即可否决。空集不证明历史可删。 */
@@ -66,7 +85,7 @@ export function captureWorkflowInFlight(editor:DataView, definitionId:string) {
 
   const {design,runtime} = lowcodeApi.dataSpace
   const checkRegistration = captureRegisteredSource()
-  const fields = ['rowid','workflow_id','status'] as const
+  const fields = workflowRunFields
   return async (current:()=>void, phase:'before-save'|'after-save') => {
     const assertCurrent = () => {current();execution.assertCurrent()}
     assertCurrent()

@@ -56,17 +56,27 @@ export function createHistoryBinding({view,client,user,guard}: HistoryInput): Bi
       if (!sent && !received) throw Error('只能核对本人发送或接收的步骤')
     }
     check()
-    return {id, row, check, direction: sent ? received ? '本人发送并接收' : '本人发送' : '本人接收'}
+    function visible(stepId:string) {
+      check()
+      const next = source?.rows.find(item=>item['rowid']===stepId)
+      if (!source || !next || !hasRegisteredFields(next,required)
+        || required.some(field=>source.fieldAccess(next,field).read!=='visible')) return undefined
+      captureUniqueFlowStep(source,next,required)()
+      return next
+    }
+    return {id, row, check, visible, direction: sent ? received ? '本人发送并接收' : '本人发送' : '本人接收'}
   }
   return {
     resource:{resourceType:'logical-view',resourceId:'workflow:approval-history'}, derivedQueries:'bound-view-only', guard,
     captureQueryInputs: () => capture().check,
     loadRows: async () => {
-      const {id,row,check,direction} = capture()
+      const {id,row,check,visible,direction} = capture()
       const graph = await client.fetchStepHistory(id)
       check()
-      const evidence = readStepHandover(graph,row)
-      return [{id:evidence.step,previous:evidence.previous,direction,relation:evidence.relation}]
+      const evidence = readStepHandover(graph,row,visible)
+      const next = evidence.next.map(item=>`步骤 ${item.step}（节点 ${item.node}，接收人 ${item.receiver}，步骤状态码 ${item.state}）`)
+      const continuation = next.length ? `已核直接后继记录：${next.join('、')}` : '未核到可见直接后继，不代表流程结束'
+      return [{id:evidence.step,previous:evidence.previous,direction,relation:`${evidence.relation}。${continuation}`}]
     },
   }
 }

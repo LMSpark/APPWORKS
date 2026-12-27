@@ -68,10 +68,17 @@ function outputState(value: unknown): 'unknown'|'invalid'|'empty'|'located' {
   return output.length ? 'located' : 'empty'
 }
 
+/** 按选中的实例生成复查目标。允许重复执行同一定义，不能将列表第一条当作上次执行。 */
+export function selectWorkflowRun(row: InstanceRow, definitionId: string) {
+  if (key(row.workflow_id) !== key(definitionId)) throw Error('运行记录与原定义不符')
+  return Object.freeze({instanceId:key(row.rowid),definitionId,status:status(row.status)})
+}
+
 /** 仅描述原服务记录。节点可多次执行，执行键不能重复。 */
 export function readWorkflowInstance(run: InstanceRow, steps: readonly ExecutionRow[], target: InstanceTarget) {
-  if (key(run['rowid']) !== target.instanceId || key(run['workflow_id']) !== target.definitionId) throw Error('实例与原定义不符')
-  const state = status(run.status)
+  const source = selectWorkflowRun(run,target.definitionId)
+  if (source.instanceId !== target.instanceId) throw Error('实例与原定义不符')
+  const state = source.status
   const ids = new Set<string>()
   const executions = steps.map(row => {
     const id = key(row.rowid)

@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {describeExcelImport,prepareExcelRuleTrial,createSingleExportLayout,readSingleExportLayout,readExcelLayoutPreview,PdfInspectionTaskEvidence,validatePdfRuleConfig,validateSingleExportLayout} from '../index'
+import {prepareInspectionReview,describeExcelImport,prepareExcelRuleTrial,createSingleExportLayout,readSingleExportLayout,readExcelLayoutPreview,PdfInspectionTaskEvidence,validatePdfRuleConfig,validateSingleExportLayout} from '../index'
 
 it('requires a scalar id of an earlier rule, never a coerced array',()=>{
   const rule={type:'DB_EXISTS',database:{}}
@@ -157,6 +157,10 @@ it('reads only original per-table counts and distinguishes a whole-file void fro
     details:[{key:'D1',written:12},{key:'D2',written:0}]})
     expect(result.records).toEqual(result.details.map(detail=>({...detail,logId:'LOG',status:'success',rowOutcome:'unknown',replayAllowed:false})))
     expect(Object.isFrozen(result.records)).toBe(true)
+  const target={key:'ORDER',logId:'LOG'}
+  expect(result.locate('Order',[target])).toEqual([{...target,model:'Order',rowOutcome:'unknown',replayAllowed:false}])
+  expect(()=>result.locate('Order',[target,target])).toThrow('重复')
+  expect(()=>result.locate('Order',[{...target,logId:'other'}])).toThrow('跨批')
   const other={...detail,rowid:'D2',db_name:'other',row_count:0}
   result.verifyDetails([other,{...detail,row_count:12}])
   for(const changed of [{rowid:'D3'},{log_id:'B'},{db_name:'new'},{row_count:13},{table_name:'new'},{rowid:'D2'}]){
@@ -177,4 +181,27 @@ it('rejects a different file, unknown decision and mismatched or repeated detail
     expect(()=>describeExcelImport(logRow,[{...detail,...change}])).toThrow()
   expect(()=>describeExcelImport(logRow,[detail,{...detail,table_name:'extra'}])).toThrow()
   expect(()=>describeExcelImport(logRow,[detail,{...detail,rowid:'D2'}])).toThrow()
+})
+
+it('按原任务、来源和规则结果核对 PDF 复核清单，ZIP 同名成员不能互换',async()=>{
+  const history={inspectJobId:'J',requestId:'R',configId:'C',status:'COMPLETED',fileCount:2,sourceFiles:[{fileId:'Z',format:'ZIP'}]}
+  const issue={fileId:'E',sourceFileId:'Z',entryName:'doc.pdf',rules:[{ruleId:'x',status:'FAIL',evidence:{page:1}}]}
+  const row={...history,total:2,finished:2,files:[issue,{...issue,fileId:'F'}]}
+  const bytes=new Uint8Array([1,2])
+  const review=await prepareInspectionReview(row,history)
+  expect(review?.targets[0]).toEqual({fileId:'E',source:'Z',format:'ZIP'})
+  const manifest=await review?.manifest(0,bytes)
+  expect(manifest).not.toContain('doc.pdf')
+  expect(await review?.manifest(1,bytes)).not.toEqual(manifest)
+  expect(await review?.manifest(0,new Uint8Array([2,1]))).not.toEqual(manifest)
+  const reordered=await prepareInspectionReview({...row,files:row.files.slice().reverse()},history)
+  expect(await reordered?.manifest(1,bytes)).toBe(manifest)
+  const changed=await prepareInspectionReview({...row,files:[{...issue,rules:[]},row.files[1]]},history)
+  expect(changed?.reportDigest).not.toBe(review?.reportDigest)
+  const detail={...issue,rules:[{...issue.rules[0],actualRaw:'内部原文',expected:'另一个值'}]}
+  const updated=await prepareInspectionReview({...row,files:[detail,row.files[1]]},history)
+  expect(updated?.reportDigest).not.toBe(review?.reportDigest)
+  expect(await updated?.manifest(0,bytes)).not.toContain('内部原文')
+  expect(await prepareInspectionReview({...row,status:'RUNNING'},history)).toBeUndefined()
+  await expect(prepareInspectionReview(row,{...history,requestId:'other'})).rejects.toThrow()
 })

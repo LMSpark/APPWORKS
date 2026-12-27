@@ -38,8 +38,14 @@ type HandoverRow = Readonly<{
   STATUS: unknown
 }>
 
-/** 只返回原交接键、汇合来源数或明确的退回目标键。恢复引用不计为新的办理步骤。 */
-export function readStepHandover(graph: unknown, original: HandoverRow) {
+/** 正式行独有的发件人。历史图本身不能证明后继由原接收人发送。 */
+type SentStep = HandoverRow & Readonly<{
+  /** 当前用户获准读取的发送人正式键。 */
+  SendUserId: unknown
+}>
+
+/** 前后两步都依赖本人原查询。只给出可复核的直接普通后继，不能据此推断决定或签收。 */
+export function readStepHandover(graph: unknown, original: HandoverRow, visible: (stepId:string)=>SentStep | undefined) {
   const step = key(original['rowid']), previous = key(original['LastStepID']), instance = key(original['WFOBJID'])
   const target = `step:${step}`, source = `step:${previous}`
   if (step === previous || !isRecord(graph) || graph['currentNodeId'] !== target || !Array.isArray(graph['nodes'])
@@ -109,12 +115,27 @@ export function readStepHandover(graph: unknown, original: HandoverRow) {
     }
   }
   if (!primary) throw Error('缺少原交接主连线')
+  function nextStep(id: string) {
+    const node = nodes.get(id)
+    const nextId = key(node?.['stepId'])
+    const record = visible(nextId)
+    if (!record) return []
+    if (!node || nextId === previous || record.rowid !== nextId || record.WFOBJID !== instance || record.LastStepID !== step
+      || record.SendUserId !== original.ReceiveUserId || record.SendNodeModelId !== original.ReceiveNodeModelId
+      || (['LastStepID','ReceiveUserId','ReceiveNodeModelId','SendNodeModelId'] as const).some(field => node[field] !== key(record[field]))
+      || (['StepState','STATUS'] as const).some(field => stateCode(node[field]) !== stateCode(record[field]))) {
+      throw Error('后继步骤与原交接或本次历史不符，请重新查询')
+    }
+    return [Object.freeze({step:nextId,node:key(record.ReceiveNodeModelId),receiver:key(record.ReceiveUserId),state:stateCode(record.StepState)})]
+  }
   const rollbackTarget = targets.get(target)
   if (primary === 'ROLLBACK') {
     if (!rollbackTarget || sources.size !== 1) throw Error('退回缺少明确目标或混入汇合')
-    return {step,previous,relation:`${resumed?'退回恢复后再次':''}退回，目标步骤 ${key(nodes.get(rollbackTarget)?.['stepId'])}`}
+    return Object.freeze({step,previous,relation:`${resumed?'退回恢复后再次':''}退回，目标步骤 ${key(nodes.get(rollbackTarget)?.['stepId'])}`,next:Object.freeze([])})
   }
   if (rollbackTarget) throw Error('普通交接不能指向退回目标')
   const relation = sources.size > 1 ? `汇合，共 ${sources.size} 个来源步骤` : '普通转交'
-  return {step, previous, relation:resumed ? `退回恢复后${sources.size>1?relation:'转交'}，退回步骤 ${resumed}` : relation}
+  const next = [...incoming].flatMap(([id,edges])=>edges.get(target)==='FLOW' && edges.size===1 && !targets.has(id) ? nextStep(id) : [])
+  return Object.freeze({step, previous, relation:resumed ? `退回恢复后${sources.size>1?relation:'转交'}，退回步骤 ${resumed}` : relation,
+    next:Object.freeze(next)})
 }

@@ -246,7 +246,7 @@ it('rejects an old dialog after its node context has changed',async()=>{
 })
 async function viewFixture(){
  const f=await fixture(),view=f.source.dataSet.getView('_Base_ViewList')!
- f.source.http.records['_Base_ViewList']=[{rowid:'V1',dbid:'D1',vewname:'view_one',vewdesc:'视图一'}]
+ f.source.http.records['_Base_ViewList']=[{rowid:'V1',dbid:'D1',vewname:'view_one',vewdesc:'视图一',version:3}]
  f.source.http.records['Base_TblField']!.push({rowid:'VF1',tblid:'V1',enname:'id',cnname:'视图编码'},{rowid:'VF2',tblid:'V1',enname:'name',cnname:'视图标题'})
  await view.refresh();f.choose('_Base_ViewList','V1')
  await vi.waitFor(()=>expect(f.source.dataSet.getView('Base_TblField','viewTextFields')!.requestState).toBe(RequestState.Loaded))
@@ -392,4 +392,14 @@ it('clears a manual view after a database change and rejects an old database ret
  expect(views.getSelectedValues()).toEqual(['V1'])
  await expect(f.command.select({check:()=>{},scope:'browse',kind:'View',source:f.source.dataSet})).rejects.toThrow('数据库')
  expect(f.target.fields.hasEditingChanges()).toBe(false)
+})
+
+it.each(['selection','save'] as const)('拒绝同键同名视图在 %s 时换版',async stage=>{
+ const f=await viewFixture()
+ const select=()=>f.command.select({check:()=>{},scope:'browse',kind:'View',source:f.source.dataSet})
+ if(stage==='save')await select()
+ f.source.http.records['_Base_ViewList']![0]!['version']=4
+ const run=stage==='selection'?select():f.target.ds.saveChanges({views:[{tableName:'Base_ImportData_Field',viewId:'default'}]})
+ await expect(run).rejects.toThrow('换版')
+ expect(f.target.http.saves).toEqual([])
 })

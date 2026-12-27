@@ -24,7 +24,7 @@ import {LowcodePdfInspect} from '@/platform-adapters/resources/semi-structured/p
 import {PDF_INSPECTION_HISTORY_TABLE} from '@/platform-adapters/resources/semi-structured/pdf-inspect/runtime-bindings'
 import {readPdfExecutionRule} from '@/platform-adapters/resources/semi-structured/pdf-inspect/execution-rule'
 import {PDF_INSPECTION_UPLOAD_TABLE} from '@/platform-adapters/resources/semi-structured/pdf-inspect/upload-command'
-import {PDF_INSPECTION_INIT_TABLE, PDF_INSPECTION_RECOVERY_TABLE, PdfInspectionExecutionSession, PdfInspectionRecoveryProofError, pendingPdfInspectionRequests, recoverPdfInspectionTask, pdfInspectionFileEvidence} from '@/platform-adapters/resources/semi-structured/pdf-inspect/init-command'
+import {PDF_INSPECTION_INIT_TABLE, PDF_INSPECTION_RECOVERY_TABLE, PdfInspectionExecutionSession, PdfInspectionRecoveryProofError, pendingPdfInspectionRequests, recoverPdfInspectionTask, pdfInspectionFileEvidence, capturePdfReview} from '@/platform-adapters/resources/semi-structured/pdf-inspect/init-command'
 import {APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath, parseApplicationPathScope, resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
 import FeatureRecordDialog from '@/views/features/shared/record/feature-record-dialog.vue'
 import type {FeatureFieldSpec} from '@/views/features/shared/record/feature-field-spec'
@@ -95,6 +95,8 @@ const historyAvailable = ref(false), historyOpen = ref(false), historyLoading = 
 const resultOpen = ref(false), resultLoading = ref(false), resultReady = ref(false), resultError = ref('')
 const recovering = ref(false)
 const fileEvidence=ref('')
+const review = shallowRef<Awaited<ReturnType<typeof capturePdfReview>>>()
+const reviewing = ref(false), reviewMessage = ref('')
 let resultGeneration = 0
 const executionAvailable = ref(false), preparationOpen = ref(false), preparing = ref(false)
 const preparationReady = ref(false), preparationError = ref('')
@@ -211,6 +213,7 @@ function checkDisplayed(): void {
   if (!resultReady.value || !assertDisplayed) return
   try {assertDisplayed()} catch {
     resultReady.value = false
+    review.value = undefined
     resultError.value = '原核验结果已失效，请重新读取'
     assertDisplayed = undefined
   }
@@ -223,10 +226,11 @@ async function readHistoryResult(row: DataRow): Promise<void> {
   if (!history || !result) return
   const own = ++resultGeneration
   recovering.value = false
+  review.value = undefined; reviewMessage.value = ''
   resultOpen.value = true; resultLoading.value = true; resultReady.value = false; resultError.value = ''
   try {
     const assertHistory = history.captureReadResult()
-    const assertOriginal = history.captureReadRow(row, ['inspectJobId', 'requestId', 'configId', 'fileCount', 'sourceFiles'])
+    const assertOriginal = history.captureReadRow(row, ['inspectJobId', 'requestId', 'configId', 'status', 'fileCount', 'sourceFiles'])
     const {inspectJobId, requestId} = row
     if (typeof inspectJobId !== 'string' || typeof requestId !== 'string') throw Error('历史记录缺少原任务或请求编号')
     result.queryContext = {inspectJobId}
@@ -249,6 +253,10 @@ async function readHistoryResult(row: DataRow): Promise<void> {
       if (result.currentRow !== original) throw Error('原任务结果已失效')
     }
     assertDisplayed()
+    const evidence = await capturePdfReview(result.dataSet,original,row)
+    if (!active || own !== resultGeneration) return
+    assertDisplayed()
+    review.value = evidence
     resultReady.value = true
   } catch (cause) {
     if (active && own === resultGeneration) resultError.value = cause instanceof Error ? cause.message : String(cause)
@@ -295,6 +303,45 @@ watch([ready, recoveryRequest], ([loaded, requestId]) => {
     recovering.value = false; resultOpen.value = false; resultLoading.value = false; resultReady.value = false; resultError.value = ''
   }
 })
+async function reviewFile(action:'original'|'manifest'|'compare') {
+  const proof = review.value, own = resultGeneration, check = assertDisplayed
+  if (!proof || !check || !resultReady.value || recovering.value || reviewing.value) return
+  const assertCurrent = () => {
+    if (!active || own !== resultGeneration || proof !== review.value || !resultReady.value || recovering.value) throw Error('原任务已变化')
+    check()
+  }
+  reviewing.value = true; resultError.value = ''; reviewMessage.value = ''
+  try {
+    assertCurrent()
+    const ordinal = proof.targets.length===1 ? '1' : await pageService.showPrompt('输入问题明细中的结果序号（从 1 开始）','定位原件')
+    if (ordinal===null) return
+    assertCurrent()
+    const index = Number(ordinal)-1, target = proof.targets[index]
+    if (!target || !/^[1-9][0-9]*$/.test(ordinal)) throw Error('该结果序号没有可核实的原件')
+    if (action==='compare') {
+      const selected = await pageService.browseFiles({title:'同时选择复核清单和原 PDF 或 ZIP',accept:'.json,.pdf,.zip',multiple:true})
+      if (!selected.length) return
+      assertCurrent()
+      const manifest = selected.find(item=>/\.json$/i.test(item.name))
+      const original = selected.find(item=>item.name.toUpperCase().endsWith('.'+target.format))
+      if (selected.length!==2 || !manifest || !original || manifest.file.size>16384) throw Error('请选择一份复核清单和对应的原 '+target.format)
+      const expected = await proof.manifest(index,new Uint8Array(await original.file.arrayBuffer()))
+      const supplied = await manifest.file.text()
+      assertCurrent()
+      if (supplied!==expected) throw Error('清单与本次报告或原件不一致，请核对原任务和结果序号')
+      reviewMessage.value = `结果 #${index+1} 的原件 ${original.name} 和当前报告均与本地清单一致。清单不代表服务签章。`
+    } else {
+      const result = await proof.retrieve(index)
+      assertCurrent()
+      await pageService.downloadFile(action==='original' ? result.original : {
+        fileName:`复核-${proof.reportDigest.slice(0,12)}-${index+1}.json`,bytes:new TextEncoder().encode(result.manifest),
+      })
+    }
+  } catch (cause) {
+    if (active && own===resultGeneration) resultError.value = cause instanceof Error ? cause.message : '原件核对失败'
+  } finally {reviewing.value = false}
+}
+
 async function openHistory(): Promise<void> {
   const current = session.runtime, history = current?.resolveView(historyKey.value)
   if (!history || historyLoading.value) return
@@ -329,7 +376,8 @@ function makeCatalogHost(runtime:PageRuntime){
        dispatched:execution.value?.dispatched===true,hasRequest:!!execution.value?.requestId,submitLabel:execution.value?.submitLabel}},
       history:()=>({open:ready.value&&historyOpen.value,error:historyError.value,key:historyKey.value}),
       result:()=>({open:resultOpen.value,recovering:recovering.value,loading:resultLoading.value,ready:resultReady.value,
-        error:resultError.value,fileEvidence:resultReady.value?fileEvidence.value:undefined,key:recovering.value?recoveryKey.value:resultKey.value}),
+        review:!recovering.value && resultReady.value ? review.value?.reportDigest : undefined,canRetrieve:review.value?.canRetrieve,
+      reviewing:reviewing.value,reviewMessage:reviewMessage.value,error:resultError.value,fileEvidence:resultReady.value?fileEvidence.value:undefined,key:recovering.value?recoveryKey.value:resultKey.value}),
     }
     if(command==='pdf.catalog.openResult'){
       const row=runtime.resolveView(historyKey.value)?.rows.find(item=>toRaw(item)===toRaw(input))
@@ -345,6 +393,9 @@ function makeCatalogHost(runtime:PageRuntime){
     if(command==='pdf.catalog.openRequest'&&typeof input==='string'&&pendingRequests.value.includes(input)&&!resultLoading.value&&!pendingExecution()){
       await router.push(resolveInspectionRecoveryUrl(input))
     }
+    if(command==='pdf.catalog.original')await reviewFile('original')
+    if(command==='pdf.catalog.manifest')await reviewFile('manifest')
+    if(command==='pdf.catalog.compare')await reviewFile('compare')
     if(command==='pdf.catalog.recover')await recoverOriginal()
     if(command==='pdf.catalog.selectFiles')await selectInspectionFiles()
     if(command==='pdf.catalog.submitInspection')await submitInspection()

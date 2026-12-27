@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {readWorkflowInstance, reconcileWorkflowReceipts, assertWorkflowConnection, workflowExecutionOrder, workflowInputAncestors} from '../index'
+import {selectWorkflowRun, readWorkflowInstance, reconcileWorkflowReceipts, assertWorkflowConnection, workflowExecutionOrder, workflowInputAncestors} from '../index'
 
 describe('technical workflow connections', () => {
   const graph = [
@@ -87,4 +87,14 @@ it('reports visible execution states without turning missing, repeated or foreig
   }
   expect(()=>readWorkflowInstance(run,[node,node],target)).toThrow()
   expect(()=>readWorkflowInstance({...run,workflow_id:'X'},[node],target)).toThrow()
+})
+
+it('保留原选择的实例和登记状态，不接受跨定义选择',()=>{
+  const row={rowid:'I2',workflow_id:'D',status:'READY'}
+  const target=selectWorkflowRun(row,'D')
+  row.status='FAILED'
+  expect(target).toEqual({instanceId:'I2',definitionId:'D',status:'READY'})
+  expect(Object.isFrozen(target)).toBe(true)
+  expect(()=>selectWorkflowRun(row,'D2')).toThrow()
+  expect(()=>selectWorkflowRun({...row,rowid:''},'D')).toThrow()
 })

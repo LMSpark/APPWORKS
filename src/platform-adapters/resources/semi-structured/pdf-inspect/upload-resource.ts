@@ -66,7 +66,7 @@ export class PdfInspectionUploadResource{
   }
  }
  /** 只把同一视图已确认回执的真实ACK交给init；不接受手工路径。 */
- fileInput(view:DataView,uploadId:string):Readonly<{archive:boolean;input:PdfInspectionFileInput;assertOriginal:()=>void;assertCurrent:()=>void;verifyBytes:()=>Promise<void>}>{
+ fileInput(view:DataView,uploadId:string):Readonly<{archive:boolean;input:PdfInspectionFileInput;assertOriginal:()=>void;assertCurrent:()=>void;verifyBytes:()=>Promise<void>;readOriginal:()=>Promise<Readonly<{fileName:string;bytes:Uint8Array}>>}>{
   const intent=this.intents.get(view)?.get(uploadId),row=view.rows.find(item=>view.getPkKey(item)===uploadId)
   if(!intent?.confirmed||!row)throw Error('PDF_UPLOAD_ACK: 尚无确认回执')
   const ack=intent.confirmedFor(row['originalName'],row['size'])
@@ -87,7 +87,14 @@ export class PdfInspectionUploadResource{
    await intent.verify()
    assertCurrent()
   }
-  assertCurrent();return{archive:/\.zip$/iu.test(intent.file.name),input:{fileId:uploadId,appType:'filedata',filePath:ack.templatePath},assertOriginal,assertCurrent,verifyBytes}
+  const readOriginal=async()=>{
+   assertCurrent()
+   const bytes = new Uint8Array(await intent.file.arrayBuffer())
+   assertCurrent()
+   if (bytes.length !== intent.file.size) throw Error('原上传文件不完整')
+   return {fileName:intent.file.name,bytes}
+  }
+  assertCurrent();return{readOriginal,archive:/\.zip$/iu.test(intent.file.name),input:{fileId:uploadId,appType:'filedata',filePath:ack.templatePath},assertOriginal,assertCurrent,verifyBytes}
  }
  /** 仅释放原视图已取消且从未派发的File，不删除物理文件。 */
  releaseCancelled(view:DataView,uploadId:string):void{

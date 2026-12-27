@@ -183,13 +183,14 @@ export class ExcelFieldReference{
   if(!databaseId||!databaseName||!storedOrigins||!name)throw new Error('已存引用物理库身份缺失')
   const object=selected(input.source,input.kind==='Table'?'_Base_TblList':'_Base_ViewList','storedObject')
   if(object.view.currentRow!==object.row||text(object,'rowid')!==reference.refDataid||text(object,input.kind==='Table'?'tblname':'vewname')!==name)throw new Error('已存引用对象已变化')
+  const viewVersion=input.kind==='View'?PhysicalSource.viewVersion(object.view,object.row):null
   const fields=this.physicalFields({source:input.source,kind:input.kind,scope:'stored',id:reference.refDataid})
   const check=()=>{this.assertStored(input,input.kind);for(const source of [object,...fields.witnesses]){if(selected(input.source,source.view.tableName,source.view.viewId).row!==source.row)throw new Error('引用路径校验期间来源选择已变化')}}
   await PhysicalSource.verifyStoredDatabase(input.source,{databaseName,databaseId,storedOrigins},check)
   if(fields.values.textField===reference.textField&&fields.values.valueField===reference.valueField){input.check();return}
-  await PhysicalSource.verifyPath({source:input.source,databaseId,name,id:reference.refDataid,kind:input.kind,check});check()
+  await PhysicalSource.verifyPath({source:input.source,databaseId,name,id:reference.refDataid,kind:input.kind,viewVersion,check});check()
   this.apply({isDict:0,refDataid:reference.refDataid,refTable:reference.refTable,refTableDesc:text(object,input.kind==='Table'?'tbldesc':'vewdesc',true)||name,filterField:'',filterValue:'',...fields.values},input.check,
-   {source:input.source,resolveSource:this.input.resolveSource,kind:input.kind,databaseId,storedOrigins,objectId:reference.refDataid,textId:fields.textId,valueId:fields.valueId})
+   {source:input.source,resolveSource:this.input.resolveSource,kind:input.kind,viewVersion,databaseId,storedOrigins,objectId:reference.refDataid,textId:fields.textId,valueId:fields.valueId})
  }
  /** @param input 原正式来源中的选择；确认前不修改原映射，成功后仍未保存。 */
  async select(input:Selection):Promise<void>{
@@ -211,6 +212,7 @@ export class ExcelFieldReference{
   if(input.kind==='View'&&text(object,'dbid')!==text(database,'conid'))throw new Error('引用视图不属于当前数据库')
   const cascades=input.source.getParentCascades(object.view.tableName,object.view.viewId),cascade=cascades[0],filter=cascade?input.source.resolveCascadeFilter(cascade):undefined
   if(cascades.length!==1||cascade?.parentTable!==database.view.tableName||cascade.parentViewId!==database.view.viewId||!filter||'logic' in filter||filter.field!=='dbid'||filter.operator!=='eq'||filter.value!==text(database,'conid'))throw new Error('引用对象不属于当前数据库查询')
+  const viewVersion=input.kind==='View'?PhysicalSource.viewVersion(object.view,object.row):null
   const id=text(object,'rowid'),fields=this.physicalFields({source:input.source,kind:input.kind,scope:'browse',id})
   witnesses.push(...fields.witnesses)
   const name=text(object,input.kind==='Table'?'tblname':'vewname'),path=`${text(database,'conName')}@${name}`,title=text(object,input.kind==='Table'?'tbldesc':'vewdesc',true)
@@ -222,10 +224,10 @@ export class ExcelFieldReference{
     for(const source of witnesses){const current=selected(input.source,source.view.tableName,source.view.viewId);if(current.row!==source.row)throw new Error('引用路径校验期间来源选择已变化')}
     if(database.view.currentRow!==database.row||object.view.currentRow!==object.row)throw new Error('引用路径校验期间来源选择已变化')
    }
-   await PhysicalSource.verifyPath({source:input.source,databaseId:text(database,'conid'),name,id,kind:input.kind,check});check()
+   await PhysicalSource.verifyPath({source:input.source,databaseId:text(database,'conid'),name,id,kind:input.kind,viewVersion,check});check()
   }
   this.apply({isDict:0,refDataid:id,refTable:path,refTableDesc:title||name,...fields.values,filterField:'',filterValue:''},input.check,
-   {source:input.source,resolveSource:this.input.resolveSource,kind:input.kind,databaseId:text(database,'conid'),objectId:id,textId:fields.textId,valueId:fields.valueId,
+   {source:input.source,resolveSource:this.input.resolveSource,kind:input.kind,viewVersion,databaseId:text(database,'conid'),objectId:id,textId:fields.textId,valueId:fields.valueId,
     origin:{applicationId:text(app,'rowid'),relationId:text(database,'rowid')}})
  }
  /** 明确清空引用的全部业务字段；取消仍由原DataView负责。 */

@@ -530,6 +530,7 @@ function bindReferenceObject() {
   return {dataViewKey:picker?.bindings().objectKey,onRowClick:picker?.state().mode === 'browse' ? picker.chooseObject : undefined}
 }
 function bindReferenceObjectName() { return {field:referencePickerState()?.kind === 'View' ? 'vewname' : 'tblname'} }
+function bindReferenceVersion() { return referencePickerState()?.kind === 'View' ? {field:'version',visible:true} : {visible:false} }
 function bindReferenceObjectDescription() { return {field:referencePickerState()?.kind === 'View' ? 'vewdesc' : 'tbldesc'} }
 function bindReferenceDictionary() {
   const picker = referencePicker(), state = picker?.state()

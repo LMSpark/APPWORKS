@@ -103,6 +103,14 @@ export class PdfInspectionInitResource{
   if(captured&&!captured.mayHaveDispatched)throw Error('原请求尚未派发')
   return binding.tasks.checkResult(row,captured?.prepared,history)
  }
+ /** 只允许已派发的本次任务取回它自己提交的原件，不接受历史明细传入的路径。 */
+ ownsSource(view:DataView,requestId:string,source:string):boolean{
+  const binding=this.bindings.get(view)
+  if(!binding)throw Error('原任务视图未绑定')
+  binding.guard()
+  const intent=binding.intents.get(requestId)
+  return intent?.mayHaveDispatched===true && intent.prepared.input.files.some(file=>file.fileId===source)
+ }
  /** 只在DataSet已接纳原回执后结算定位；HTTP成功本身不触发清理。 */
  settleConfirmed(view:DataView,requestId:string):string{
   const binding=this.bindings.get(view);binding?.guard()

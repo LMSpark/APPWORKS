@@ -22,7 +22,7 @@ export type AiTurnDraftRunnerInput = Readonly<{
   agentId: string
   /** 两次轮次状态读回间隔（毫秒），默认 1000。 */
   pollIntervalMs?: number
-  /** 最长等待终态时间（毫秒），默认 180000；超时会发出取消命令。 */
+  /** 最长等待终态时间（毫秒），默认 180000。超时保留原轮次供只读复查。 */
   timeoutMs?: number
 }>
 
@@ -35,6 +35,16 @@ function wait(ms: number, signal: AbortSignal | undefined): Promise<void> {
   })
 }
 
+/** 正式创建回执确定的 V1 草稿身份。不能接受其他会话渠道的同名操作。 */
+type DraftTarget = Readonly<{
+  /** 当前 Agent 目录中的原 Agent。 */
+  agentId: string
+  /** 由创建回执确认的原会话。 */
+  conversationId: string
+  /** 服务已受理的原轮次。 */
+  turnId: string
+}>
+
 /** 单实例串行；一次 run 对应一个正式轮次。 */
 export class AiTurnDraftRunner {
   readonly #dataSet: DataSet
@@ -43,6 +53,10 @@ export class AiTurnDraftRunner {
   readonly #interval: number
   readonly #timeout: number
   #busy = false
+  #pending: DraftTarget | undefined
+
+  /** 仅在已有创建回执、终态读取中断时允许复查。不会提供未确认创建的重放入口。 */
+  public get pendingRead(): DraftTarget | undefined {return this.#busy ? undefined : this.#pending}
 
   /** 校验轮次视图属于 dataSet 且 Agent 非空；不发请求。 */
   public constructor(input: AiTurnDraftRunnerInput) {
@@ -76,6 +90,7 @@ export class AiTurnDraftRunner {
     if (!message.trim()) throw new Error('AI生成消息不能为空')
     if (message.length > MAX_MESSAGE) throw new Error('AI生成消息不能超过100000字符')
     this.#busy = true
+    this.#pending = undefined
     let turnId: string | undefined
     try {
       await this.#turns.agents.refresh()
@@ -96,33 +111,63 @@ export class AiTurnDraftRunner {
       if (typeof request?.['turnId'] !== 'string' || !request['turnId']) throw new Error('AI轮次创建未返回正式turnId')
       turnId = request['turnId']
       const conversationId = request['conversationId']
-      const deadline = Date.now() + this.#timeout
-      for (;;) {
-        if (signal?.aborted) throw new Error('AI生成已取消')
-        this.#turns.turns.queryContext = {turnId}
-        await this.#turns.turns.refresh()
-        const turn = this.#turns.turns.rows.find(row => row['id'] === turnId)
-        if (turn === undefined) throw new Error('AI轮次正式状态没有返回当前turnId')
-        if (turn['agentId'] !== this.#agentId || turn['conversationId'] !== conversationId) throw new Error('AI轮次结果与当前Agent或会话身份不匹配')
-        const status = String(turn['status'])
-        if (TERMINAL.has(status)) {
-          turnId = undefined
-          if (status !== 'COMPLETED') throw new Error(typeof turn['errorMessage'] === 'string' && turn['errorMessage'] ? turn['errorMessage'] : `AI轮次已结束: ${status}`)
-          const draft = turn['assistantDraft']
-          if (typeof draft !== 'string' || !draft.trim()) throw new Error('AI轮次完成但没有返回内容')
-          return draft
-        }
-        if (Date.now() >= deadline) throw new Error('AI生成超时')
-        await wait(this.#interval, signal)
-      }
+      if (typeof conversationId !== 'string' || !conversationId.trim()) throw new Error('AI轮次创建未返回原会话')
+      this.#pending = Object.freeze({turnId,conversationId,agentId:this.#agentId})
+      const result = await this.readDraft(this.#pending,signal)
+      return result.draft
     } catch (error) {
-      if (turnId !== undefined) {
+      if (turnId !== undefined && signal?.aborted) {
+        this.#pending = undefined
         try { await this.cancel(turnId) } catch (cancelError) {
           throw new Error(`${error instanceof Error ? error.message : String(error)}；取消命令未确认：${cancelError instanceof Error ? cancelError.message : String(cancelError)}`, {cause: error})
         }
       }
       throw error
     } finally { this.#busy = false }
+  }
+
+  /** 串行复查同一回执，只读状态。终止复查不取消已受理的服务任务。 */
+  public async resume(target: DraftTarget, signal?: AbortSignal) {
+    if (this.#busy || this.hasUnconfirmedSave || !this.#pending || this.#pending !== target || this.#dataSet.destroyed) {
+      throw Error('原轮次不可复查')
+    }
+    this.#busy = true
+    try {
+      signal?.throwIfAborted()
+      await this.#turns.agents.refresh()
+      if (this.#turns.agents.loadingError || !this.#turns.agents.rows.some(row=>row['id']===target.agentId)) throw Error('原 Agent 已不可用')
+      return await this.readDraft(target,signal)
+    } finally {this.#busy=false}
+  }
+
+  private async readDraft(target: DraftTarget, signal?: AbortSignal) {
+    const {turnId,conversationId,agentId} = target
+    const deadline = Date.now() + this.#timeout
+    const view = this.#turns.turns
+    for (;;) {
+      if (signal?.aborted) throw new Error('AI生成已取消')
+      view.queryContext = {turnId}
+      const read = await view.requestRefresh({defer:false})
+      if (signal?.aborted) throw new Error('AI生成已取消')
+      if (read.refreshStatus!=='read' || view.loadingError) throw view.loadingError ?? read.error ?? Error('原轮次读取中断')
+      const turn = view.rows[0]
+      if (!turn || view.rows.length!==1 || turn['id']!==turnId || view.queryContext['turnId']!==turnId
+        || turn['agentId']!==agentId || turn['conversationId']!==conversationId || this.#pending!==target) {
+        throw new Error('AI轮次结果与当前Agent或会话身份不匹配')
+      }
+      view.captureReadRow(turn,['id','agentId','conversationId','status','assistantDraft','errorMessage'])()
+      const status = turn['status']
+      if (typeof status!=='string') throw Error('AI轮次缺少正式状态')
+      if (TERMINAL.has(status)) {
+        this.#pending = undefined
+        if (status!=='COMPLETED') throw new Error(typeof turn['errorMessage']==='string' && turn['errorMessage'] ? turn['errorMessage'] : `AI轮次已结束: ${status}`)
+        const draft = turn['assistantDraft']
+        if (typeof draft!=='string' || !draft.trim()) throw new Error('AI轮次完成但没有返回内容')
+        return Object.freeze({...target,status,draft} as const)
+      }
+      if (Date.now() >= deadline) throw new Error('AI生成超时，请复查原轮次')
+      await wait(this.#interval,signal)
+    }
   }
 
   private async cancel(turnId: string): Promise<void> {

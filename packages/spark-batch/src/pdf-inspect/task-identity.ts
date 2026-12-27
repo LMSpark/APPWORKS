@@ -4,7 +4,7 @@
  * 边界：只保留已核对的请求、任务与规则键，不存文件内容或路径，不派发命令，不跨实例推断。
  * AI用途：判断初始化回执、原请求恢复和历史明细是否仍能交给同一批次。
  */
-import {isRecord} from '@spark-appworks/spark-utils'
+import {isRecord,sha256} from '@spark-appworks/spark-utils'
 
 /** 当前实例派发前固定的清单。压缩包的展开成员需要独立的服务映射。 */
 type OriginalBatch = Readonly<{
@@ -215,7 +215,7 @@ function describeResults(files: unknown, batch?: OriginalBatch): string {
 
 
 /** 同一任务重开时比较可核的终态字段，不能用同号替换的报告解释原问题。 */
-function completionEvidence(files: unknown): string {
+function completionEvidence(files: unknown, mode:'identity'|'report'='identity'): string {
   if (!Array.isArray(files) || !files.length) throw Error('已完成任务缺少文件明细')
   const ids = new Set<string>()
   const members = files.map(file=>{
@@ -228,10 +228,71 @@ function completionEvidence(files: unknown): string {
     const positions = rules.map(rule=>{
       if (!isRecord(rule)) throw Error('规则核验明细无效')
       const evidence = rule['evidence']
-      return JSON.stringify([rule['ruleId'],rule['type'],rule['status'],rule['matched'],rule['reasonCode'],rule['reasonSource'],
+      // 原始值仅在计算报告摘要时短暂使用。实例的同步身份记录不保留正文或实测值。
+      const detail = mode==='report' ? [rule['actualRaw'],rule['actual'],rule['expected'],rule['sealCount'],rule['ruleName'],
+        rule['statusText'],rule['reasonMessage'],rule['suggestion']] : null
+      return JSON.stringify([detail,rule['ruleId'],rule['type'],rule['status'],rule['matched'],rule['reasonCode'],rule['reasonSource'],
         isRecord(evidence)?[evidence['page'],evidence['method'],evidenceRegion(evidence),evidence['confidence']]:null])
     }).sort()
     return JSON.stringify([id,file['fileName'],file['sourceFileId'],file['sourceFileName'],file['reasonCode'],file['entryName'],file['executionStatus'],file['conclusion'],positions])
   })
   return JSON.stringify(members.sort())
+}
+
+/** 核验任务的完整结果投影。恢复定位和单独一行文件都不足以生成复核清单。 */
+type ReviewResult = Readonly<{
+  /** 结果对应的任务号。 */
+  inspectJobId: unknown
+  /** 任务初始化原请求。 */
+  requestId: unknown
+  /** 原规则编号，结果允许为空，此时由历史行补证。 */
+  configId: unknown
+  /** 只有已完成任务有可交接的终态摘要。 */
+  status: unknown
+  /** 展开后的总件数。 */
+  total: unknown
+  /** 处理完成件数。 */
+  finished: unknown
+  /** 由正式服务返回的逐件结论。 */
+  files: unknown
+}>
+
+/** 复核方从本次历史查询取得的原件和任务身份。 */
+type ReviewHistory = Pick<ReviewResult,'inspectJobId'|'requestId'|'configId'|'status'> & Readonly<{
+  /** 原任务展开后的文件数。 */
+  fileCount: unknown
+  /** 服务去重后的原件键和格式。 */
+  sourceFiles: unknown
+}>
+
+/** 本地复核清单比对当前正式结果与用户持有的原件。清单不授予下载权，也不证明服务端规则版本。 */
+export async function prepareInspectionReview(row: ReviewResult, history: ReviewHistory) {
+  const batch = historyBatch(row,history)
+  if (!batch || row.status !== 'COMPLETED' || history.status !== 'COMPLETED') return undefined
+  const files = row.files, job = row.inspectJobId
+  if (typeof job !== 'string' || !job.trim() || !Array.isArray(files) || files.length !== row.total || row.total !== row.finished) {
+    throw Error('原任务结果尚未齐全')
+  }
+  checkFiles(row,batch)
+  const archives = new Set(batch.archiveIds)
+  const sources = batch.input.files.map(({fileId})=>JSON.stringify([fileId,archives.has(fileId)])).sort()
+  const report = completionEvidence(files,'report')
+  const targets = files.map(file=>{
+    if (!isRecord(file) || typeof file['fileId']!=='string') throw Error('原结果缺少文件编号')
+    const source = file['sourceFileId'] ?? (batch.hasArchive ? undefined : file['fileId'])
+    if (typeof source !== 'string') return undefined
+    const format = archives.has(source) ? 'ZIP' : 'PDF'
+    return Object.freeze({fileId:file['fileId'],source,format})
+  })
+  const {requestId,configId} = batch.input
+  const reportDigest = await sha256(JSON.stringify([job,requestId,configId,sources,report]))
+  return Object.freeze({
+    reportDigest,targets:Object.freeze(targets),
+    async manifest(index:number, bytes:Uint8Array) {
+      const target = targets[index]
+      if (!target || !bytes.length) throw Error('未定位到该项原件')
+      const originalDigest = await sha256(bytes)
+      return JSON.stringify({inspectJobId:job,requestId,configId,...target,reportDigest,originalDigest})
+    },
+  })
 }

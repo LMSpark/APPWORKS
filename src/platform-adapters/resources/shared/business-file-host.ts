@@ -142,7 +142,7 @@ export function createBusinessFileHost(source:PublishedPageCommandSource, intera
           const result = await inspectBusinessImport({view:call.business,logField,assertCurrent:call.check})
         await call.verify()
         call.check()
-        return {...result,message:result.text}
+        return result
         }
         if (name === 'business.importExcel') {
           const {importBusinessWorkbook} = await import('../semi-structured/excel-import/business-import')

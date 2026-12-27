@@ -18,8 +18,20 @@ type PhysicalPath = Readonly<{
   id: string
   /** 表、视图不可互换。 */
   kind: 'Table' | 'View'
+  /** 正式视图的 version。表及未标版的视图须明确传 null，不把更新时间当版本。 */
+  viewVersion: number | null
   /** 每次读取前后复核原命令与执行域。 */
   check(): void
+}>
+
+/** 同一数据库的一组未注册候选，只在本次显式选择和本次读取权限下核定。 */
+type RegistrationSelection = Readonly<{
+  /** 表与视图分别按各自正式目录读取。 */
+  kind: 'table'|'view'
+  /** 本次选中的原数据库。 */
+  databaseId:string
+  /** 当前名单中明确勾选的物理对象名称。 */
+  names: readonly string[]
 }>
 
 /** 选中列及其原目录键。 */
@@ -214,6 +226,38 @@ async function verifyOrigin(source: DataSet, target: PhysicalSourceOrigin & Pick
 
 /** 当前业务表目录的选用和原键复核。宿主负责本次业务投影、暂存和保存。 */
 export class PhysicalSource {
+  /** 按本批候选向正式目录查询可见登记。已登记的交回原键，空结果不代表取得登记权。 */
+  static async registered(source:DataSet, selection:RegistrationSelection, check:()=>void) {
+    const {kind,databaseId,names}=selection
+    const chosen = new Set(names)
+    if (!databaseId.trim() || !names.length || chosen.size!==names.length || names.some(name=>!name.trim()||name.trim()!==name)) {
+      throw Error('数据库或登记候选不完整、重复')
+    }
+    const table = kind==='table' ? '_Base_TblList' : '_Base_ViewList'
+    const field = kind==='table' ? 'tblname' : 'vewname'
+    return inspect({view:model(source,table,'registrationVerify'),check,fields:['rowid','dbid',field],
+      filter:{logic:'and',filters:[{field:'dbid',operator:'eq',value:databaseId},{field,operator:'in',value:[...names]}]}},view=>{
+      const seen = new Set<string>()
+      return Object.freeze(view.rows.map(row=>{
+        const key=text(view,row,'rowid'), name=text(view,row,field)
+        if(text(view,row,'dbid')!==databaseId || !chosen.delete(name) || seen.has(key))throw Error('登记对象与原库或所选名称不符')
+        seen.add(key)
+        return Object.freeze({key,name,kind,databaseId})
+      }))
+    })
+  }
+
+  /** 读取本人原查询的视图版本。允许服务显式返回空版本，漏列、掩码和非整数均不能交接。 */
+  static viewVersion(view:DataView, row:DataRow):number|null {
+    if(view.dataTable?.modelBinding?.modelName!=='_Base_ViewList')throw Error('来源不是正式视图目录')
+    view.captureReadRow(row,['rowid','version'])()
+    const value=row['version']
+    if(value===null)return null
+    if(typeof value==='number' && Number.isSafeInteger(value))return value
+    if(typeof value==='string' && /^(0|-?[1-9][0-9]*)$/.test(value) && Number.isSafeInteger(Number(value)))return Number(value)
+    throw Error('正式视图版本不可读')
+  }
+
   /** 按已选应用及当前库、表确认整表来源，不要求应用选择器设置当前行。 */
   static captureTable(source: DataSet, fieldViewId: string): TableSelection {
     const apps = model(source, 'Base_AppSystemList'), databases = model(source, 'Base_AppAndSource_Relation')
@@ -268,11 +312,12 @@ export class PhysicalSource {
 
   /** 核原表或视图，拒绝重名、同名换键和优先命中的表别名。返回当次可读说明。 */
   static async verifyPath(input: PhysicalPath): Promise<string> {
+    if(input.kind==='Table' && input.viewVersion!==null)throw Error('数据表不能使用视图版本')
     const read = (table: string, nameField: string, titleField: string) => {
       const isTable = table === '_Base_TblList'
       return inspect({view: model(input.source, table), check: input.check,
         // 表目录允许 dbid 仅作过滤，视图目录同时声明为可读输出。
-        fields: isTable ? ['rowid', nameField, titleField] : ['rowid', 'dbid', nameField, titleField],
+        fields: isTable ? ['rowid', nameField, titleField] : ['rowid', 'dbid', nameField, titleField,'version'],
         filter: {logic:'and',filters:[{field:'dbid',operator:'eq',value:input.databaseId},
           {logic:'or',filters:[{field:nameField,operator:'eq',value:input.name},{field:'rowid',operator:'eq',value:input.name}]}]}}, view => {
         if (isTable && input.kind === 'View') {
@@ -282,6 +327,7 @@ export class PhysicalSource {
         const row = view.rows[0]
         if (!row || view.rows.length !== 1 || text(view, row, 'rowid') !== input.id || text(view, row, nameField) !== input.name
           || (!isTable || Object.hasOwn(row,'dbid')) && text(view, row, 'dbid') !== input.databaseId) throw Error('物理引用路径不唯一或已变化')
+        if (!isTable && this.viewVersion(view,row)!==input.viewVersion) throw Error('物理视图已换版，请重新选择')
         return description(view, row, titleField)
       })
     }
@@ -314,7 +360,7 @@ export class PhysicalSource {
       if (text(view, uniqueRow(view, target.applicationId), 'AppName') !== target.applicationName) throw Error('物理来源应用名称已变化')
     })
     await verifyOrigin(source, target, check)
-    const title = await this.verifyPath({source, databaseId:target.databaseId, name:target.name, id:target.id, kind:'Table', check})
+    const title = await this.verifyPath({source, databaseId:target.databaseId, name:target.name, id:target.id, kind:'Table', viewVersion:null, check})
     if (title !== target.description) throw Error('物理来源表说明已变化')
     await inspect({view: model(source, 'Base_TblField', target.fieldViewId), check,
       filter: {field:'tblid',operator:'eq',value:target.id}, fields: ['rowid','tblid','enname','cnname','DataType']}, view => {
@@ -326,7 +372,7 @@ export class PhysicalSource {
       }
     })
     // 字段读取期间，同名换表和原关系撤销必须分别复查。
-    if (await this.verifyPath({source, databaseId:target.databaseId, name:target.name, id:target.id, kind:'Table', check}) !== title) {
+    if (await this.verifyPath({source, databaseId:target.databaseId, name:target.name, id:target.id, kind:'Table', viewVersion:null, check}) !== title) {
       throw Error('读取字段期间物理来源表说明已变化')
     }
     await verifyOrigin(source, target, check)

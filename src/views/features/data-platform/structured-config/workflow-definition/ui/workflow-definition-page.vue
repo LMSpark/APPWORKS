@@ -12,6 +12,7 @@ AI用途：编辑触发方式时沿原定义校验触发表及定时输入。
     <p v-if="instanceSummary" role="status">{{ instanceSummary }}</p>
     <SparkComponent.RendererTable v-if="ready" :data-view-key="catalogKey" :children="fields" :toolbar="toolbar"
       :stripe="true" :highlight-current-row="true" :on-row-click="choose" :show-data-view-meta="false" />
+    <WorkflowRunDialog v-if="runs" :source="runs" @close="runs=undefined" @result="text=>{instanceSummary=text;runs=undefined}" />
     <WorkflowTriggerTableDialog v-if="triggerOpen && editTarget" :workflow-id="editTarget" :data-view-key="editKey" :validate-target="validateTriggerTarget" @applied="revision++" @close="triggerOpen = false" />
     <SparkComponent.RendererDialog v-if="editTarget" :model-value="true" title="映射信息设置" :data-view-key="editKey" width="920px" :append-to-body="true" :destroy-on-close="true" :close-disabled="definitionPending" @update:model-value="closeDefinition">
       <p>保存定义仅核对目录中的配置。实际调度、在途实例和历史保留须另行核实。</p>
@@ -25,8 +26,10 @@ AI用途：编辑触发方式时沿原定义校验触发表及定时输入。
         <SparkComponent.FieldText field="sysid" label="所属应用ID" :readonly="true" />
         <SparkComponent.FieldRadio field="activeType" label="触发类型" :options="triggerTypes" :readonly="definitionLocked" />
         <SparkComponent.FieldText field="timeExp" label="时间表达式" placeholder="请输入时间表达式（Cron）" :readonly="definitionLocked" />
-        <SparkComponent.RendererButton label="AI 生成时间表达式" :disabled="!canAssistCron || !!cronRequest" @click="assistCron" />
-        <SparkComponent.RendererButton v-if="cronRequest" label="取消时间表达式生成" @click="cancelCronRequest" />
+        <SparkComponent.RendererButton v-if="!pendingCron" label="AI 生成时间表达式" :disabled="!canAssistCron || !!cronRequest" @click="assistCron" />
+        <SparkComponent.RendererButton v-if="pendingCron" label="复查原时间表达式" :disabled="!canAssistCron || !!cronRequest" @click="assistCron" />
+        <SparkComponent.RendererButton v-if="pendingCron && !cronRequest" label="放弃本次候选" @click="cancelCronRequest" />
+        <SparkComponent.RendererButton v-if="cronRequest" :label="pendingCron?'停止复查':'取消时间表达式生成'" @click="cancelCronRequest" />
         <SparkComponent.FieldText field="tblName" label="触发表" :readonly="true" />
         <SparkComponent.RendererButton label="选择触发表" :disabled="definitionLocked || conditionEditing" @click="triggerOpen = true" />
         <SparkComponent.FieldCheckboxGroup field="tableOperate" label="操作方式" :options="triggerOperations" value-mode="separated-string" value-separator="," :readonly="definitionLocked" />
@@ -59,8 +62,9 @@ import * as SparkComponent from '@spark-appworks/spark-component'
 import {NativePageRuntimeSession, useSystemPageDirtySource} from '@spark-appworks/spark-app'
 import {readLowcodeExecutionProject} from '@/platform-adapters/data-space/runtime'
 import {LowcodeWorkflowDefinition} from '@/platform-adapters/resources/structured-config/workflow-definition/resource'
-import {captureWorkflowCronTarget, requestWorkflowCronCandidate} from '@/platform-adapters/resources/structured-config/workflow-definition/trigger/cron-assistance'
+import {captureCronReadback, captureWorkflowCronTarget, requestWorkflowCronCandidate} from '@/platform-adapters/resources/structured-config/workflow-definition/trigger/cron-assistance'
 import {resolveExecutionProjectId, APPLICATION_CATALOG_PROJECT_ID} from '@/platform-adapters/application-access/application-scope'
+import WorkflowRunDialog from './workflow-run-dialog.vue'
 import WorkflowTriggerTableDialog from './workflow-trigger-table-dialog.vue'
 import WorkflowTriggerCondition from './workflow-trigger-condition.vue'
 import WorkflowDesign from '../design/ui/workflow-design-page.vue'
@@ -109,17 +113,19 @@ useSystemPageDirtySource({get isDirty(){return designPending.value||definitionPe
 onBeforeRouteLeave(()=>!designPending.value&&!definitionPending.value)
 onBeforeRouteUpdate(()=>!designPending.value&&!definitionPending.value)
 const instanceSummary = ref(''), readingInstance = ref(false)
-async function inspectInstance() {
+const runs = shallowRef<ReturnType<typeof captureWorkflowInstanceQuery>>()
+async function inspectInstance(browse = false) {
   const catalog = view.value, own = generation
-  if (!catalog || readingInstance.value || editTarget.value || designTarget.value) return
+  if (!catalog || runs.value || readingInstance.value || editTarget.value || designTarget.value) return
   instanceSummary.value = ''; error.value = ''; readingInstance.value = true
   try {
-    const read = captureWorkflowInstanceQuery(catalog,()=>{
+    const source = captureWorkflowInstanceQuery(catalog,()=>{
       if (!active || own !== generation || view.value !== catalog || editTarget.value || designTarget.value) throw Error('请从原目录重新选择')
     })
+    if (browse) {runs.value=source;return}
     const id = await pageService.showPrompt('输入本次执行的实例 ID。仅查询本人可见的运行和节点记录。','核对运行实例')
     if (id !== null) {
-      const result = await read(id.trim())
+      const result = await source.read(id.trim())
       if (active && own === generation) instanceSummary.value = result.summary
     }
   } catch (cause) {
@@ -128,14 +134,16 @@ async function inspectInstance() {
     if (own === generation) readingInstance.value = false
   }
 }
-watch([revision,editTarget,designTarget],()=>{instanceSummary.value=''}, {flush:'sync'})
+watch(editTarget,()=>{pendingCron.value=undefined},{flush:'sync'})
+watch([revision,editTarget,designTarget],()=>{instanceSummary.value='';runs.value=undefined}, {flush:'sync'})
 
 const toolbar = computed<SparkComponent.RToolbarProps>(() => ({wrap: true, children: [
   {type: 'r-button', props: {label: '新增工作流', permAction: 'create', disabled: loading.value, onClick: createFlow}},
   {type: 'r-button', props: {label: '打开设计', disabled: !selected.value || loading.value, onClick: openDesign}},
   {type: 'r-button', props: {label:'编辑定义',disabled:!selected.value||loading.value||!!editTarget.value,onClick:openDefinition}},
   {type: 'r-button', props: {label: '触发表…', disabled: !selected.value || loading.value, onClick: openTrigger}},
-  {type:'r-button', props:{label:'核对运行实例',disabled:!selected.value||loading.value||readingInstance.value||!!editTarget.value||!!designTarget.value,onClick:inspectInstance}},
+  {type:'r-button', props:{label:'运行记录',disabled:!selected.value||loading.value||readingInstance.value||!!editTarget.value||!!designTarget.value,onClick:()=>inspectInstance(true)}},
+  {type:'r-button', props:{label:'核对运行实例',disabled:!selected.value||loading.value||readingInstance.value||!!editTarget.value||!!designTarget.value,onClick:()=>inspectInstance()}},
   {type: 'r-button', props: {label: '刷新', action: 'refresh'}},
 ]}))
 const fields = computed<SparkNode[]>(() => [
@@ -167,7 +175,15 @@ async function openDefinition():Promise<void>{
  }catch(cause){if(active&&own===generation)error.value=cause instanceof Error?cause.message:String(cause)}
  finally{if(active&&own===generation)editBusy.value=false}
 }
+type CronReadback = Readonly<{
+  /** 中断前的原行、执行域与字段草稿复核。 */
+  assertOriginal():void
+  /** 只从已确认轮次取回原候选。 */
+  read:NonNullable<ReturnType<typeof captureCronReadback>>
+}>
+const pendingCron = shallowRef<CronReadback>()
 function cancelCronRequest(): void {
+  if (!cronRequest.value) pendingCron.value = undefined
   cronRequest.value?.abort()
   cronRequest.value = undefined
 }
@@ -181,6 +197,8 @@ async function assistCron(): Promise<void> {
   try {
     const execution = readLowcodeExecutionProject()
     const target = captureWorkflowCronTarget(view, id)
+    const pending=pendingCron.value
+    const assertOriginal = pending?.assertOriginal ?? (()=>{execution.assertCurrent();target.assertCurrent()})
     const assertCurrent = () => {
       request.signal.throwIfAborted()
       execution.assertCurrent()
@@ -188,13 +206,26 @@ async function assistCron(): Promise<void> {
         || id !== editTarget.value || !editReady.value || definitionLocked.value || conditionEditing.value) {
         throw Error('时间触发定义已变化，请重新生成候选')
       }
+      pending?.assertOriginal()
       target.assertCurrent()
     }
-    const requirement = await pageService.showPrompt('描述计划运行的时间，例如每天上午九点。', '生成时间表达式')
+    const requirement = pending ? undefined : await pageService.showPrompt('描述计划运行的时间，例如每天上午九点。', '生成时间表达式')
     if (requirement === null) return
     assertCurrent()
-    const candidate = await requestWorkflowCronCandidate(dataSet, requirement, request.signal)
-    assertCurrent()
+    let candidate: string
+    try {
+      if (pending) candidate = await pending.read(request.signal)
+      else if (requirement) candidate = await requestWorkflowCronCandidate(dataSet,requirement,request.signal)
+      else throw Error('请输入调度说明')
+      assertCurrent()
+      pendingCron.value = undefined
+    } catch (cause) {
+      if (!request.signal.aborted && active && own===generation && editTarget.value===id) {
+        const read=captureCronReadback(dataSet)
+        pendingCron.value=read ? {read,assertOriginal} : undefined
+      }
+      throw cause
+    }
     const confirmed = await pageService.showConfirm(`采用 ${candidate}？这会更新定义草稿，保存后才提交。`, '确认时间表达式')
     if (!confirmed) return
     assertCurrent()

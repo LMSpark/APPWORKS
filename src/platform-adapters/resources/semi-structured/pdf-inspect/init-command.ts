@@ -7,12 +7,13 @@
 import { PdfInspectionApi } from '@/platform-adapters/api'
 import { PdfInspectionInitResource } from './init-resource'
 import {
-  PdfInspectionRecoveryJournal,
+  PdfInspectionRecoveryJournal,prepareInspectionReview,
   type PdfInspectionRecoveryOwner,
   type PdfInspectionRecoveryStorage,
 } from '@spark-appworks/spark-batch'
 import {type DataSet, type DataView, settleViewSave} from '@spark-appworks/spark-data'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
+import {hasRegisteredFields} from '../../../data-space/registered-table'
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {LowcodeDataSpaceAssemblerInput} from '@/platform-adapters/data-space/assembler'
 import {cancelPdfInspectionFile,capturePdfInspectionUpload,PDF_INSPECTION_UPLOAD_TABLE,stagePdfInspectionFile} from './upload-command'
@@ -451,4 +452,28 @@ export function pdfInspectionFileEvidence(dataSet:DataSet, row:Readonly<Record<s
   const binding=bindings.get(dataSet)
   if(!binding)throw Error('原任务命令视图未绑定')
   return binding.resource.fileEvidence(binding.view,row,history)
+}
+
+/** 复核资料只取当前装配的历史与结果，单独重开后只能比对本人另行提供的文件。 */
+export async function capturePdfReview(dataSet:DataSet, row:Readonly<Record<string,unknown>>, history:Readonly<Record<string,unknown>>){
+  const binding=bindings.get(dataSet), requestId=row['requestId']
+  if(!binding || typeof requestId!=='string' ||
+    !hasRegisteredFields(row,['inspectJobId','requestId','configId','status','total','finished','files'] as const)
+    || !hasRegisteredFields(history,['inspectJobId','requestId','configId','status','fileCount','sourceFiles'] as const)) return undefined
+  binding.resource.fileEvidence(binding.view,row,history)
+  const review = await prepareInspectionReview(row,history)
+  if(!review?.targets.some(target=>target))return undefined
+  const owns=(source:string)=>binding.resource.ownsSource(binding.view,requestId,source)
+  return Object.freeze({
+    ...review, canRetrieve:review.targets.some(item=>item && owns(item.source)),
+    async retrieve(index:number) {
+      const target=review.targets[index]
+      if(!target || !owns(target.source))throw Error('仅原上传页面可取回本次文件')
+      const proof=capturePdfInspectionUpload(dataSet,target.source)
+      const original=await proof.readOriginal()
+      const manifest=await review.manifest(index,original.bytes)
+      proof.assertCurrent()
+      return {original,manifest}
+    },
+  })
 }

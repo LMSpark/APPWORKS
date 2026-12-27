@@ -86,7 +86,8 @@ export async function restoreExcelStoredObject(input:Readonly<{source:DataSet;re
   if(matches.length!==1)throw new Error('已存引用的物理库无法唯一确定');databaseId=matches[0]
  }
  if(!databaseId||!databaseIds.includes(databaseId))throw new Error('已存引用的物理库归属不匹配')
- const title=await PhysicalSource.verifyPath({source,databaseId,name,id:reference.refDataid,kind,check})
+ const viewVersion=kind==='View'?PhysicalSource.viewVersion(object,row):null
+ const title=await PhysicalSource.verifyPath({source,databaseId,name,id:reference.refDataid,kind,viewVersion,check})
  check();pick(object,row,check)
  const verifyObject=object.captureReadRow(row,['rowid',kind==='View'?'vewname':'tblname'])
  const verifyDatabase=databases.captureReadResult()
@@ -103,7 +104,7 @@ export async function restoreExcelStoredObject(input:Readonly<{source:DataSet;re
  const storedOrigins=origins.get(databaseId)
  if(!storedOrigins)throw new Error('已存引用的数据库关系缺失')
  // 两个字段视图依赖原对象。最后一个字段读完前不回填，避免跨页关系撤销后交付旧选择。
- if(await PhysicalSource.verifyPath({source,databaseId,name,id:reference.refDataid,kind,check})!==title)throw Error('原对象在读取字段时已变化')
+ if(await PhysicalSource.verifyPath({source,databaseId,name,id:reference.refDataid,kind,viewVersion,check})!==title)throw Error('原对象在读取字段时已变化')
  await PhysicalSource.verifyStoredDatabase(source,{databaseId,databaseName,storedOrigins},check)
  check();verifyDatabase();verifyObject()
  for(const choice of choices)choice.verify()

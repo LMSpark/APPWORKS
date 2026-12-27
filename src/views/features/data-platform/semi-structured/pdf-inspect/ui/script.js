@@ -22,9 +22,22 @@ function bindHistoryTable() { return {dataViewKey:catalog?.history().key} }
 
 function bindResult() {
   const result = catalog?.result()
+  const review = result?.review ? ' 本次报告摘要 ' + result.review + '。' + (result.reviewMessage || '重开核对时请同时选择清单与原件。') : ''
   return {visible:result?.open === true,title:result?.recovering ? '恢复原核验请求' : '原任务结果',
-    status:result?.loading ? '正在读取原任务…' : result?.fileEvidence || '',error:result?.error || ''}
+    status:result?.loading ? '正在读取原任务…' : (result?.fileEvidence || '') + review,error:result?.error || ''}
 }
+
+function bindOriginal() {
+  const result = catalog?.result()
+  return {visible:!!result?.review && result.canRetrieve === true,disabled:!!result?.reviewing}
+}
+function bindCompare() {
+  const result = catalog?.result()
+  return {visible:!!result?.review,disabled:!!result?.reviewing}
+}
+async function downloadOriginal() { await $page.invokeHostCommand('pdf.catalog.original') }
+async function downloadManifest() { await $page.invokeHostCommand('pdf.catalog.manifest') }
+async function compareOriginal() { await $page.invokeHostCommand('pdf.catalog.compare') }
 
 function bindRecover() {
   const result = catalog?.result()

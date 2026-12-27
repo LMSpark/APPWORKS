@@ -825,7 +825,7 @@ describe('table-and-view-page', () => {
     await defaultFieldsField.find('.el-checkbox').trigger('click')
     await flushPromises()
     expect(defaultFieldsField.find('.el-checkbox').classes()).not.toContain('is-checked')
-    if(!lost){http.failNextCatalogRead=true;http.failNextVerifyRead=true}
+    if(!lost)http.onRegisterTable=()=>{http.failNextCatalogRead=true;http.failNextVerifyRead=true}
     await dialog.find('.el-table__body-wrapper tbody tr').trigger('click')
     await flushPromises()
     await dialog.findAll('button').find(button => button.text() === '确认')!.trigger('click')
@@ -895,9 +895,9 @@ describe('table-and-view-page', () => {
     expect(dialog.findAll('button').find(button => button.text() === '取消未完成项')).toBeTruthy()
   })
 
-  it('requires cancellation instead of reposting an already-registered true command, then allows a fresh false batch', async () => {
+  it('handles concurrent registration during submit and reads the existing key before any new batch', async () => {
     http.unregisteredByDb = {DB1: ['AlreadyRegisteredWithDefaults']}
-    http.rows[DATABASE_CATALOG_TABLE_MODEL]!.push({
+    http.onRegisterTable=()=>http.rows[DATABASE_CATALOG_TABLE_MODEL]!.push({
       rowid: 'T-ALREADY-DEFAULT-UI', dbid: 'DB1', tblname: 'AlreadyRegisteredWithDefaults', schemaName: 'dbo',
     })
     http.registerTableResult = {AlreadyRegisteredWithDefaults: '表已注册'}
@@ -943,11 +943,12 @@ describe('table-and-view-page', () => {
     await flushPromises()
     await flushPromises()
 
-    expect(requests()).toHaveLength(2)
-    expect((requests()[1]?.data as Array<{hasDefaultFields: number}>)[0]?.hasDefaultFields).toBe(0)
+    expect(requests()).toHaveLength(1)
+    expect(wrapper.text()).toContain('正式目录已有登记')
+    expect(wrapper.text()).toContain('T-ALREADY-DEFAULT-UI')
   })
 
-  it('starts a fresh batch after close and reopen when the same unregistered name reappears', async () => {
+  it('reads back the registered key after reopening even when an old unregistered name reappears', async () => {
     http.unregisteredByDb = {DB1: ['RepeatAcrossBatches']}
     const wrapper = await open(DATABASE_TABLE_VIEW_SCENARIO_ID)
     await selectDatabase(wrapper)
@@ -978,7 +979,8 @@ describe('table-and-view-page', () => {
     await flushPromises()
     await flushPromises()
 
-    expect(http.requests.filter(request => request.url === '/api/Table/registerTable/DB1')).toHaveLength(2)
+    expect(http.requests.filter(request => request.url === '/api/Table/registerTable/DB1')).toHaveLength(1)
+    expect(wrapper.text()).toContain('T-REG-RepeatAcrossBatches')
     expect(wrapper.text()).not.toContain('batchId')
     expect(wrapper.text()).not.toContain('batchKey')
   })

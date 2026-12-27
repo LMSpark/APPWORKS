@@ -30,6 +30,17 @@ export async function requestWorkflowCronCandidate(dataSet: DataSet, requirement
   return parseWorkflowCronCandidate(draft)
 }
 
+/** 只为当前运行器已经收到正式回执的草稿提供原轮次复查。关闭定义后不能把结果转交给另一份草稿。 */
+export function captureCronReadback(dataSet:DataSet) {
+  const runner=runners.get(dataSet), target=runner?.pendingRead
+  if (!runner || !target) return undefined
+  return async (signal:AbortSignal)=>{
+    const result=await runner.resume(target,signal)
+    signal.throwIfAborted()
+    return parseWorkflowCronCandidate(result.draft)
+  }
+}
+
 /** 草稿确认需要同一正式查询、同一原行及未变更的触发字段。 */
 export function captureWorkflowCronTarget(view: DataView, definitionId: string) {
   const row = view.currentRow

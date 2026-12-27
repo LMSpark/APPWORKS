@@ -26,6 +26,8 @@ type PhysicalKeys = Readonly<{
   resolveSource(id: string): DataSet | undefined
   /** 表与视图不能互换。 */
   kind: 'Table' | 'View'
+  /** 选中时可见的物理视图版本，不能以派发前的新值覆盖。 */
+  viewVersion:number|null
   /** 初次点选的应用及关系。重开旧引用时不猜应用。 */
   origin?: PhysicalSourceOrigin
   /** 旧引用本次打开时的正式关系集合。 */
@@ -78,7 +80,7 @@ async function verifyPhysical(change: DataTableQueryReferenceChange, dataSet: Da
   if (!databaseName || !name || parts.length !== 2 || objectId !== values['refDataid']
     || values['filterField'] !== '' || values['filterValue'] !== '') throw Error('物理来源引用与原选择不一致')
   const fieldViewId = kind === 'Table' ? 'textFields' : 'viewTextFields'
-  await PhysicalSource.verifyOutputs({source, kind, databaseId, databaseName, name, id:objectId, fieldViewId,
+  await PhysicalSource.verifyOutputs({source, kind, viewVersion:keys.viewVersion, databaseId, databaseName, name, id:objectId, fieldViewId,
     ...(origin ? {origin} : keys.storedOrigins ? {storedOrigins:keys.storedOrigins} : {}), check}, [
     {id:textId, name:text(values['textField']), title:text(values['textFieldDesc'])},
     {id:valueId, name:text(values['valueField']), title:text(values['valueFieldDesc'])},

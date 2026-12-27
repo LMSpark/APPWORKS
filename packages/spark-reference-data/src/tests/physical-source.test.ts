@@ -2,10 +2,11 @@ import {expect, it} from 'vitest'
 import {DataSet, type DataRow} from '@spark-appworks/spark-data'
 import {PhysicalSource} from '../index'
 
-function catalog() {
+function catalog(register=false) {
   const records: Record<string,DataRow[]> = {
     Base_AppSystemList: [{rowid:'A',AppName:'业务应用'}],
     Base_AppAndSource_Relation: [{rowid:'R',sysid:'A',conid:'D',conName:'业务库'}],
+    _Base_ViewList: [{rowid:'V',dbid:'D',vewname:'V1',vewdesc:'视图',version:3}],
     _Base_TblList: [{rowid:'T',dbid:'D',tblname:'Orders',tbldesc:'订单'}],
     Base_TblField: [
       {rowid:'F1',tblid:'T',enname:'code',cnname:'编码',DataType:'varchar'},
@@ -13,14 +14,14 @@ function catalog() {
     ],
   }
   const table = (name:string) => ({
-    modelBinding:{modelName:name,modelId:name}, views:{default:{autoLoad:false}},
+    modelBinding:{modelName:name,modelId:name}, views:{default:{autoLoad:false},...(register && name==='_Base_TblList'?{registrationVerify:{autoLoad:false}}:{})},
     columns:Object.keys(records[name]![0]!).map(field=>({name:field,type:'string' as const,isPrimaryKey:field==='rowid'})),
   })
   const source=DataSet.fromJson({scenarioId:'catalog',tables:Object.fromEntries(Object.keys(records).map(name=>[name,table(name)]))})
   const hidden = new Set<string>()
   const report={missing:0}
   for(const name of Object.keys(records)){
-    source.getView(name)!.bindQueryExecutor({executeQuery:async()=>({
+    for(const view of source.getTable(name)!.viewList)view.bindQueryExecutor({executeQuery:async()=>({
       rows:structuredClone(records[name]!),total:records[name]!.length+(name==='Base_TblField'?report.missing:0),countReported:true,
       resultPrimaryKey:'rowid',rowKey:row=>row['rowid'],assertIdentity:()=>undefined,
       readFieldAccess:(_row,field)=>hidden.has(field)?'invisible':'visible',
@@ -33,7 +34,7 @@ function catalog() {
     id:'T',name:'Orders',description:'订单',fieldViewId:'default',
     columns:[{id:'F1',name:'code',title:'编码',dataType:'varchar'},{id:'F2',name:'quantity',title:'数量',dataType:'int'}]}
   const verify=()=>PhysicalSource.verifyTable(source,target,()=>undefined)
-  const outputs=()=>PhysicalSource.verifyOutputs({source,fieldViewId:'default',kind:'Table',id:'T',name:'Orders',
+  const outputs=()=>PhysicalSource.verifyOutputs({source,fieldViewId:'default',kind:'Table',viewVersion:null,id:'T',name:'Orders',
     databaseId:'D',databaseName:'业务库',origin:{applicationId:'A',relationId:'R'},check:()=>undefined},[target.columns[0]!],'订单')
   return {source,records,target,verify,outputs,hidden,report}
 }
@@ -133,5 +134,29 @@ it.each(['table','outputs'])('rejects a same-name table moved during field selec
   }})
   try {
     await expect(mode==='table'?verify():outputs()).rejects.toThrow('物理引用路径')
+  }finally{source.destroy()}
+})
+
+it('distinguishes registered view revisions from a new object with identical names', async()=>{
+  const {source,records}=catalog()
+  try{
+    records['_Base_TblList']=[]
+    const input={source,kind:'View',name:'V1',id:'V',databaseId:'D',check:()=>undefined,viewVersion:3} as const
+    await expect(PhysicalSource.verifyPath(input)).resolves.toBe('视图')
+    records['_Base_ViewList']![0]!['version']=4
+    await expect(PhysicalSource.verifyPath(input)).rejects.toThrow('换版')
+    records['_Base_ViewList']![0]!['version']=null
+    await expect(PhysicalSource.verifyPath({...input,viewVersion:null})).resolves.toBe('视图')
+    await expect(PhysicalSource.verifyPath(input)).rejects.toThrow('换版')
+  }finally{source.destroy()}
+})
+
+it('returns only the current database and candidate registration identities',async()=>{
+  const {source,records}=catalog(true)
+  try{
+    const selection={kind:'table',databaseId:'D',names:['Orders']} as const
+    await expect(PhysicalSource.registered(source,selection,()=>undefined)).resolves.toEqual([{key:'T',name:'Orders',databaseId:'D',kind:'table'}])
+    records['_Base_TblList']![0]!['dbid']='OTHER'
+    await expect(PhysicalSource.registered(source,selection,()=>undefined)).rejects.toThrow('原库')
   }finally{source.destroy()}
 })

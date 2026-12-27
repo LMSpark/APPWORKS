@@ -318,16 +318,20 @@ describe('flow run page mount', () => {
         columns:[{name:'id',primary:true},{name:'previous'},{name:'direction'},{name:'relation'}]})
       const original = {STATUS:1,LastStepID:'STEP-0',SendUserId:'sender',ReceiveUserId:'receiver',SendNodeModelId:'N0',ReceiveNodeModelId:'N1'}
       let user = mode === 'mobile' ? 'receiver' : 'sender'
+      const following = {...original,rowid:'STEP-4',WFOBJID:'WF-1',StepState:0,LastStepID:'STEP-1',
+        SendUserId:'receiver',ReceiveUserId:'next-user',SendNodeModelId:'N1',ReceiveNodeModelId:'N4',STEPTYPE:0}
       let changeUser = false
       let kind = 'FLOW'
       const fetchStepHistory = vi.fn(async (stepId:string) => {
         if (changeUser) user = 'other'
         return {currentNodeId:`step:${stepId}`,relationsComplete:true,issues:[],nodes:[
+          {...following,stepId:'STEP-4',nodeId:'step:STEP-4',nodeType:'STEP'},
           {nodeId:'step:STEP-0',nodeType:'STEP',rowid:'STEP-0',stepId:'STEP-0',WFOBJID:'WF-1',ReceiveNodeModelId:'N0'},
           {...original,StepState:kind==='CHANGED'?0:1,nodeId:'step:STEP-1',nodeType:'STEP',stepId:'STEP-1',rowid:'STEP-1',WFOBJID:'WF-1'},
           {nodeId:'step:STEP-2',nodeType:'STEP',rowid:'STEP-2',stepId:'STEP-2',WFOBJID:'WF-1',ReceiveNodeModelId:'N0',LastStepID:'STEP-3'},
           {nodeId:'step:STEP-3',nodeType:'STEP',rowid:'STEP-3',stepId:'STEP-3',WFOBJID:'WF-1'},
         ],edges:[
+          {from:'step:STEP-1',to:'step:STEP-4',type:'FLOW'},
           {from:kind==='RESUMED'?'step:STEP-2':'step:STEP-0',to:'step:STEP-1',type:kind === 'ROLLBACK' ? kind : 'FLOW'},
           ...(kind==='RESUMED'?[{from:'step:STEP-3',to:'step:STEP-2',type:'ROLLBACK'},
             {from:'step:STEP-2',to:'step:STEP-0',type:'ROLLBACK_TARGET'}]:[]),
@@ -342,8 +346,8 @@ describe('flow run page mount', () => {
       const readAccess = (field: string) => field === 'STARTTIME' ? 'invisible' as const : 'visible' as const
       history.bindQueryExecutor({executeQuery: async () => ({
         rows: [{...original,rowid: 'STEP-1', WFOBJID: 'WF-1', STEPTYPE: 0, description: '原步骤摘要',
-          ReceiveUserName: '测试办理人', STARTTIME: '2026-11-19', StepState: '1'}],
-        total: 1, countReported: true,
+          ReceiveUserName: '测试办理人', STARTTIME: '2026-11-19', StepState: '1'},following],
+        total: 2, countReported: true,
         assertIdentity: identity => expect(identity).toMatchObject({scenarioId: FLOW_WORKBENCH_SCENARIO_ID, metaName: model}),
         rowKey: row => row['rowid'],
         fieldAccess: (_key, field) => ({read: readAccess(field), write: 'denied', required: false,
@@ -366,7 +370,7 @@ describe('flow run page mount', () => {
         expect(dialog?.props('modelValue')).toBe(true)
         expect(dialog?.props('fullscreen')).toBe(true)
       } else expect(wrapper.text()).toContain('步骤历史')
-      expect(wrapper.findComponent({name: 'ElTable'}).props('data')).toMatchObject([{rowid: 'STEP-1', description: '原步骤摘要', ReceiveUserName: '测试办理人'}])
+      expect(wrapper.findComponent({name: 'ElTable'}).props('data')).toMatchObject([{rowid: 'STEP-1', description: '原步骤摘要', ReceiveUserName: '测试办理人'},{rowid:'STEP-4'}])
       const historyText = mode === 'mobile' ? new DOMWrapper(document.body).text() : wrapper.text()
       expect(historyText).toContain('原步骤摘要')
       expect(historyText).toContain('测试办理人')
@@ -375,6 +379,7 @@ describe('flow run page mount', () => {
       await flushPromises()
       expect(fetchStepHistory).toHaveBeenCalledWith('STEP-1')
       expect(surface.text()).toContain(`${mode === 'mobile' ? '本人接收' : '本人发送'}，步骤 STEP-0 → STEP-1`)
+      expect(surface.text()).toContain('已核直接后继记录：步骤 STEP-4（节点 N4，接收人 next-user，步骤状态码 0）')
       for (const [type,label] of [['MERGE','汇合，共 2 个来源步骤'],['ROLLBACK','退回，目标步骤 STEP-2'],['RESUMED','退回恢复后转交，退回步骤 STEP-2']] as const) {
         kind = type
         await surface.findAll('button').find(button => button.text() === '核对交接')!.trigger('click')

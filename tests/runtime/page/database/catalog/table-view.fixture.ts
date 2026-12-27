@@ -100,6 +100,7 @@ export class DatabaseTableViewHttp extends HttpClientBase {
   allowAddByModel = new Set<string>()
   rejectNextRelationSave = false
   /** Registration response overrides model per-item AjaxResult shapes. */
+  onRegisterTable?:()=>void
   registerTableResult: unknown = undefined
   registerViewResult: unknown = undefined
   failRegisterTableNames = new Set<string>()
@@ -196,6 +197,7 @@ export class DatabaseTableViewHttp extends HttpClientBase {
       return {data: this.unregisteredViewBody !== undefined ? this.unregisteredViewBody : {Code: 200, Type: 'success', Result: (this.unregisteredViewsByDb[dbId] ?? []).map(name => ({table_name: name, table_comment: ''}))}, status: 200, statusText: 'OK', headers: {}}
     }
     if (config.url?.startsWith('/api/Table/registerTable/')) {
+      this.onRegisterTable?.()
       const dbId = decodeURIComponent(config.url.slice('/api/Table/registerTable/'.length))
       const payload = config.data as Array<{table_name?: string; table_comment?: string; hasDefaultFields?: number}>
       const names = payload.map(item => String(item.table_name ?? '').trim())

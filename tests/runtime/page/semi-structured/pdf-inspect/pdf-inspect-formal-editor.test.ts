@@ -92,15 +92,20 @@ async function open(ruleId = 'P1',catalog:boolean|string=false,recoveryRequestId
   }
   await router.push({path:catalog?path:'/editor',query:catalog?{__sparkNavigationId:PDF,pdfInspectionRequestId:recoveryRequestId}:{ruleId}}); await router.isReady()
   const copied: string[] = []
+  const downloads:File[]=[]
+  const reviewFiles:File[]=[]
+  const selection=()=>reviewFiles.length?reviewFiles:Array.isArray(file)?file:file?[file]:[]
   const wrapper = mount(defineComponent({setup: () => {
     const service = provideTestPageService(router)
-    if (file) service.browseFiles = async () => (Array.isArray(file)?file:[file]).map(item=>({name:item.name,size:item.size,type:item.type,lastModified:item.lastModified,file:item}))
+    service.showPrompt = async ()=>'1'
+    service.downloadFile = async target => {downloads.push(new File([new Uint8Array(target.bytes)],target.fileName))}
+    service.browseFiles = async () => selection().map(item=>({name:item.name,size:item.size,type:item.type,lastModified:item.lastModified,file:item}))
     service.copyText = async text => {copied.push(text)}
     return () => h(RouterView)
   }}), {global: {plugins: [router, ElementPlus, Spark.createPlugin()]}}); wrappers.push(wrapper)
   await flushPromises()
   const click = async (label: string) => {await wrapper.findAll('button').find(button => button.text() === label)!.trigger('click'); await flushPromises()}
-  return {wrapper, click, router, copied, editor}
+  return {wrapper, click, router, copied, editor,downloads,reviewFiles}
 }
 describe('formal PDF rule editor', () => {
   it('disposes the rule editor when its route changes to a different application with the same rule ID',async()=>{
@@ -179,7 +184,8 @@ describe('formal PDF rule editor', () => {
           result = {protocolVersion:'2.0',maxFiles:4,maxFileBytes:1024,maxTotalFileBytes:4096,maxTotalSourceBytes:8192,
             maxZipBytes:4096,maxZipEntries:16,maxPages:32,maxTextCharsPerPage:512,maxRenderedPixels:4096}
         } else if (multiple && request.url === '/api/File/inspect/history') {
-          result={page:1,pageSize:20,total:1,items:[{inspectJobId:'JOB',requestId:Reflect.get(Object(this.initCalls[0]?.data),'requestId'),configId:'P1',status:'COMPLETED'}]}
+          result={page:1,pageSize:20,total:1,items:[{inspectJobId:'JOB',requestId:Reflect.get(Object(this.initCalls[0]?.data),'requestId'),configId:'P1',status:'COMPLETED',fileCount:3,
+            sourceFiles:Reflect.get(Object(this.initCalls[0]?.data),'files').map((item: Record<string,string>)=>({fileId:item['fileId'],format:'PDF'}))}]}
         } else if (multiple && request.url === '/api/File/inspect/result') {
           result={protocolVersion:'2.0',inspectJobId:'JOB',requestId:Reflect.get(Object(this.initCalls[0]?.data),'requestId'),
             status:this.reportIds.length===3?'COMPLETED':'RUNNING',progress:{total:3,finished:this.reportIds.length},files:this.reportIds.map(fileId=>({fileId}))}
@@ -291,6 +297,24 @@ describe('formal PDF rule editor', () => {
         await vi.waitFor(()=>expect(f.wrapper.text()).toContain('已核对 3 项文件编号'))
         expect(f.wrapper.text()).not.toContain('尚无明细')
         expect(f.wrapper.text()).toContain('文件与规则核验明细')
+        await vi.waitFor(()=>expect(f.wrapper.text()).toContain('下载复核清单'))
+        await f.click('取回原件')
+        await vi.waitFor(()=>expect(f.downloads[0]?.name,f.wrapper.text()).toBe('three.pdf'))
+        await f.click('下载复核清单')
+        await vi.waitFor(()=>expect(f.downloads[1]?.name).toMatch(/\.json$/))
+        const reopened=await open('P1',true)
+        await reopened.click('核验历史')
+        const another=reopened.wrapper.findAllComponents(RendererTable).find(item=>item.props('dataViewKey')?.includes('@PdfInspectionHistory@'))!
+        await vi.waitFor(()=>expect(another.find('.el-table__body .el-table__row').exists()).toBe(true))
+        await another.get('.el-table__body .el-table__row').trigger('click')
+        await vi.waitFor(()=>expect(reopened.wrapper.text()).toContain('比对清单与原件'))
+        expect(reopened.wrapper.text()).not.toContain('取回原件')
+        reopened.reviewFiles.push(new File(['changed'],'three.pdf'),f.downloads[1]!)
+        await reopened.click('比对清单与原件')
+        await vi.waitFor(()=>expect(reopened.wrapper.text()).toContain('清单与本次报告或原件不一致'))
+        reopened.reviewFiles[0]=f.downloads[0]!
+        await reopened.click('比对清单与原件')
+        await vi.waitFor(()=>expect(reopened.wrapper.text()).toContain('three.pdf 和当前报告均与本地清单一致'))
         expect(backend.initCalls).toHaveLength(1)
         return
       }

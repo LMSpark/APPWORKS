@@ -90,6 +90,9 @@
         "props":{"bordered":false,"onBeforeRender":"bindResult"},
         "children":[
           {"type":"r-button","props":{"label":"重新核验原请求","onBeforeRender":"bindRecover","onClick":"recoverOriginal"}},
+          {"type":"r-button","props":{"label":"取回原件","onBeforeRender":"bindOriginal","onClick":"downloadOriginal"}},
+          {"type":"r-button","props":{"label":"下载复核清单","onBeforeRender":"bindOriginal","onClick":"downloadManifest"}},
+          {"type":"r-button","props":{"label":"比对清单与原件","onBeforeRender":"bindCompare","onClick":"compareOriginal"}},
           {"type":"r-form","props":{"autoColumns":false,"showDataViewMeta":false,"onBeforeRender":"bindResultForm"},"children":[
             {"type":"r-text","props":{"field":"inspectJobId","label":"任务编号","readonly":true}},
             {"type":"r-text","props":{"field":"requestId","label":"请求编号","readonly":true}},

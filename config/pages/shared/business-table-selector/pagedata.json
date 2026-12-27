@@ -24,9 +24,9 @@
     "_Base_ViewList": {
       "modelBinding": {"modelId": "7bba3b1f-23d9-40ac-86b5-11e8dfece6cf", "modelName": "_Base_ViewList"},
       "views": {"storedObject": {"autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "valueField": "rowid", "labelField": "vewname",
-        "queryConfig": {"fields": ["rowid", "dbid", "vewname", "vewdesc"], "allPages": true}},
+        "queryConfig": {"fields": ["rowid", "dbid", "vewname", "vewdesc", "version"], "allPages": true}},
         "default": {"autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 20,
-        "valueField": "rowid", "labelField": "vewname", "queryConfig": {"fields": ["rowid", "dbid", "vewname", "vewdesc"]}}}
+        "valueField": "rowid", "labelField": "vewname", "queryConfig": {"fields": ["rowid", "dbid", "vewname", "vewdesc", "version"]}}}
     },
     "Base_TblField": {
       "modelBinding": {"modelId": "5d94198d-34fb-43a8-9d0a-e96b54eab33a", "modelName": "Base_TblField"},

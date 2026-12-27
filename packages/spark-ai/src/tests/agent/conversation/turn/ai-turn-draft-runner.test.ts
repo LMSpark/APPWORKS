@@ -43,6 +43,24 @@ describe('AiTurnDraftRunner', () => {
     expect(f.http.requests[1]!.data).toMatchObject({agentId: 'A1', message: '生成'})
     expect(f.runner.busy).toBe(false)
   })
+  it('recovers an acknowledged draft by its exact original turn without a second create or cancel',async()=>{
+    const f=fixture()
+    f.accepted()
+    f.http.responses.push(null)
+    await expect(f.runner.run('原需求')).rejects.toThrow()
+    const target=f.runner.pendingRead
+    if(!target)throw Error('未保留原轮次')
+    expect(target).toEqual({turnId:'T1',conversationId:'C1',agentId:'A1'})
+    await expect(f.runner.resume({...target})).rejects.toThrow()
+    const agents=[{id:'A1',agentName:'a',description:null}]
+    f.http.responses.push(agents,{...f.turn('COMPLETED','错误会话'),conversationId:'C2'})
+    await expect(f.runner.resume(target)).rejects.toThrow('身份')
+    f.http.responses.push(agents,f.turn('COMPLETED','已恢复'))
+    await expect(f.runner.resume(target)).resolves.toEqual({...target,status:'COMPLETED',draft:'已恢复'})
+    expect(f.runner.pendingRead).toBeUndefined()
+    await expect(f.runner.resume(target)).rejects.toThrow()
+    expect(f.http.requests.filter(r=>r.method==='POST').map(r=>r.url)).toEqual(['/api/ai/v1/turns'])
+  })
   it('rejects an unconfigured agent before creating any turn', async () => {
     const f = fixture(); f.http.responses.push([{id: 'OTHER', agentName: null, description: null}])
     await expect(f.runner.run('生成')).rejects.toThrow('Agent目录'); expect(f.http.requests).toHaveLength(1)

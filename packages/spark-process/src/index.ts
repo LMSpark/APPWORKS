@@ -9,4 +9,4 @@ export {assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder
 export {reconcileWorkflowReceipts} from './workflow-receipts'
 export {WorkflowLayoutDocument} from './workflow-layout-document'
 
-export {readWorkflowInstance} from './instance'
+export {readWorkflowInstance, selectWorkflowRun} from './instance'

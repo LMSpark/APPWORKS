@@ -33,7 +33,7 @@
 | --- | --- | --- | --- | --- |
 | [01-01-03-02-01](#01-01-03-02-01) 公共与企业入口 | 可解析应用路径，系统菜单按登记构造。[application-scope.ts 24](../../src/platform-adapters/application-access/application-scope.ts#L24)、[system-navigation.ts 37](../../src/platform-adapters/application-access/system-navigation.ts#L37) | 核定合同 | 无应用目录的本人正式入口合同未由菜单证明 | 核匿名入口、企业目录和指定租户管理入口，目录请求不伪造应用身份 |
 | [01-01-03-02-02](#01-01-03-02-02) 投影应用导航 | 按节点键匹配蓝图，核显式所属应用、父键和维护状态。[blueprint-navigation-authorization.ts 22](../../src/platform-adapters/application-access/blueprint-navigation-authorization.ts#L22)、[lowcode-navigation.ts 487](../../src/platform-adapters/application-access/lowcode-navigation.ts#L487) | 验证复用 | 隐藏节点和跨应用同名入口须联验 | 保留设计节点，按当前人交集生成导航，分别核隐藏与撤权 |
-| [01-01-03-02-03](#01-01-03-02-03) 核验直达 | GetNavigationMenus 给出本人菜单。主项目读发布文件后复核原应用、节点、场景、指针和打开方式。读取中改为弹窗或嵌入即拒绝原入口。[lowcode-navigation.ts 280](../../src/platform-adapters/application-access/lowcode-navigation.ts#L280)、[lowcode-page-publication.test.ts 842](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L842) | 核定合同 | 侧栏和直达已验。仍须由原发起节点和目标引用共同核准弹窗、嵌入，再验撤权后的既有页与新实例。GetNavChildPermissions 仅核子功能。 | 服务合同包定义引用适用条件，平台适配读取正式结果，宿主注入应用壳后交页面独立装配。分验四种入口 |
+| [01-01-03-02-03](#01-01-03-02-03) 核验直达 | GetNavigationMenus 给出本人菜单。主项目读发布文件后复核原应用、节点、场景、指针和打开方式。读取中改为弹窗或嵌入即拒绝原入口。[lowcode-navigation.ts 280](../../src/platform-adapters/application-access/lowcode-navigation.ts#L280)、[lowcode-page-publication.test.ts 842](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L842) | 核定合同 | 弹窗和嵌入要核原发起节点、目标引用与打开方式，撤权后在原页和新实例各验一次。本人菜单及 GetNavChildPermissions 子功能结果没有证明这次调用关系。 | 服务合同包定义引用适用条件，平台适配读取正式结果，宿主注入应用壳后交页面独立装配。分验四种入口 |
 | [01-01-03-02-04](#01-01-03-02-04) 刷新与退出 | 守卫捕获认证有效性，运行池可销毁旧实例。[project-navigation-guard.ts 270](../../src/services/project/navigation/project-navigation-guard.ts#L270)、[page-runtime-pool.ts 886](../../packages/spark-app/src/router/page-runtime-pool.ts#L886) | 验证复用 | 退出、切企与旧授权迟到需要同组复测 | 切换主体后再返回旧结果，检查旧菜单、路由和实例均未重现 |
 
 2026-12-26 公共包连续落地（01-01-03-02，本地已验）。应用壳页面服务改由 `buildPageService(router)` 装配，不再挂载 spark-app 的对话框/选择器宿主。原生系统页 [showDialog](../../tests/runtime/page/runtime/system-page-identity-tabs.test.ts#L236) 打开标准消息框。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未接实服回执。
@@ -50,6 +50,8 @@
 2026-12-22 [第 1284 批](../data-space-retirement-ledger.md#appworks-connections-1284)（03，本地复核，合并回归通过）。导航直达与运行池沿用原验证。弹窗、嵌入缺发起人与原引用的联合结果，不借导航扩大访问。
 
 ## 验收标准
+
+2026-12-27 [第 1308 批](../data-space-retirement-ledger.md#appworks-handoff-1308)（主仓 main，七组跨层通过，根全量一项超时后原文件 48 项复验通过）。按计划文件名核原 20 项，限一个合并批。03 打开方式已复查。逐项列明实际接收路径和未核条件。
 
 2026-12-27 [第 1307 批](../data-space-retirement-ledger.md#appworks-handoff-1307)（主仓 main，本地合并验收通过，实服另验）。按计划文件名核原 22 项，限一个合并批。03 打开方式已复查。逐项列明实际接收路径和未核条件。
 

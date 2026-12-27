@@ -183,6 +183,7 @@ describe('formal topic catalog pages', () => {
     try {
       if(revoked)await expect(f.run()).rejects.toThrow()
       else await expect(f.run()).resolves.toMatchObject({id:'L2',message:expect.stringContaining('db.orders 17 行'),
+      targets:[{model:'Order',key:'O1',logId:'L2',replayAllowed:false},{model:'Order',key:'O2',logId:'L2',replayAllowed:false}],
         records:[{logId:'L2',key:'D2',table:'orders',written:17,status:'success',rowOutcome:'unknown',replayAllowed:false}]})
       expect(grants).toBe(2)
       expect(spy.mock.calls.every(([config])=>config.url!=='/api/File/importExcel')).toBe(true)
@@ -576,9 +577,9 @@ describe('formal topic catalog pages', () => {
       expect(state.http.saves[0]?.table).toBe('Base_WorkflowDefinition')
     }
   })
-  it.each(['read','changed-node','changed-output','other-definition','hidden','changed','database','registration','field-registration','missing-registration'])('checks one run from the selected workflow through both registered models (%s)',async mode=>{
+  it.each(['browse','read','changed-node','changed-output','other-definition','hidden','changed','database','registration','field-registration','missing-registration'])('checks one run from the selected workflow through both registered models (%s)',async mode=>{
     const run={rowid:'I1',workflow_id:mode==='other-definition'?'W2':'W1',status:'RUNNING'}
-    state.http.records['Base_Workflow_Instance']=[run,{...run,rowid:'I2'}]
+    state.http.records['Base_Workflow_Instance']=[run,{...run,rowid:'I2'},{...run,rowid:'I3',workflow_id:'W3'}]
     state.http.records['Base_Workflow_NodeInstance']=[
       {rowid:'S1',workflow_instance_id:'I1',node_id:'N1',status:'SUCCESS',retry_count:0,output_params:'[{"value":"private"}]'},
       {rowid:'S3',workflow_instance_id:'I1',node_id:'N1',status:'FAILED',retry_count:2,error_message:'条目失效'},
@@ -611,6 +612,21 @@ describe('formal topic catalog pages', () => {
     const wrapper=mount(host,{attachTo:document.body,global:{plugins:[router,ElementPlus,Spark.createPlugin()]}});wrappers.push(wrapper)
     await vi.waitFor(()=>expect(wrapper.text()).toContain('入库流程'))
     await wrapper.getComponent(RendererTable).get('tbody tr').trigger('click');await flushPromises()
+    if (mode==='browse') {
+      wrapper.findAllComponents(RendererButton).find(button=>button.props('label')==='运行记录')?.vm.$emit('click')
+      await vi.waitFor(()=>expect(wrapper.findComponent(DataViewEntityPickerDialog).exists()).toBe(true))
+      const dialog=wrapper.getComponent(DataViewEntityPickerDialog)
+      const actions=()=>dialog.findAllComponents(RendererButton).filter(button=>button.props('label')==='查看步骤')
+      await vi.waitFor(()=>expect(actions()).toHaveLength(2))
+      expect(state.http.reads.find(request=>request.table==='Base_Workflow_Instance')?.data).toMatchObject({PageParam:{index:1,size:20}})
+      expect(dialog.text()).not.toContain('I3')
+      await actions()[1]?.trigger('click')
+      await vi.waitFor(()=>expect(wrapper.text()).toContain('实例 I2 执行中'))
+      expect(wrapper.text()).toContain('节点 N2 失败')
+      expect(wrapper.text()).not.toContain('节点 N1')
+      expect(state.http.saves).toHaveLength(0)
+      return
+    }
     const action=wrapper.findAllComponents(RendererButton).find(button=>button.props('label')==='核对运行实例')
     expect(action).toBeDefined()
     action?.vm.$emit('click')
@@ -626,12 +642,21 @@ describe('formal topic catalog pages', () => {
     expect(state.http.saves).toHaveLength(0)
   })
 
-  it.each(['adopt','decline','manual-edit','close','invalid','denied'])('settles a Cron candidate with %s against the original definition',async outcome=>{
+  it.each(['adopt','decline','manual-edit','close','invalid','denied','resume','resume-edited'])('settles a Cron candidate with %s against the original definition',async outcome=>{
     Object.assign(state.http.records['Base_WorkflowDefinition']![0]!,{version:'1',activeType:'time',timeExp:'0 0 8 * * ?'})
     if(outcome==='denied')state.http.readonlyFields['Base_WorkflowDefinition']=['timeExp']
     vi.stubEnv('VITE_AI_DATA_ENTRY_AGENTS','{"tenant":"AGENT1"}')
     let finish:((candidate:string)=>void)|undefined
     const run=vi.spyOn(AiTurnDraftRunner.prototype,'run').mockImplementation(()=>new Promise(resolve=>{finish=resolve}))
+  const interrupted=outcome==='resume'||outcome==='resume-edited'
+  const pending=vi.spyOn(AiTurnDraftRunner.prototype,'pendingRead','get')
+  const resume=vi.spyOn(AiTurnDraftRunner.prototype,'resume')
+  const pointer={turnId:'TURN',agentId:'AGENT1',conversationId:'C1'}
+  if(interrupted){
+    run.mockRejectedValueOnce(Error('读取中断'))
+    pending.mockReturnValue(pointer)
+    resume.mockResolvedValueOnce({...pointer,status:'COMPLETED',draft:'0 0 9 * * ?'})
+  }
     const path=`/apps/${state.appId}/catalog`
     const router=createRouter({history:createMemoryHistory(),routes:[{path,component:Workflow,meta:{blueprintScenarioId:WORKFLOW}}]})
     await router.push(path);await router.isReady()
@@ -658,6 +683,22 @@ describe('formal topic catalog pages', () => {
         return
       }
       expect(run).toHaveBeenCalledWith(expect.stringContaining('每天九点'),expect.any(AbortSignal))
+    if(interrupted){
+      if(outcome==='resume-edited')await cron.get('input').setValue('0 0 10 * * ?')
+      await click('复查原时间表达式')
+      expect(showPrompt).toHaveBeenCalledTimes(1)
+      expect(run).toHaveBeenCalledTimes(1)
+      if(outcome==='resume-edited'){
+        expect(resume).not.toHaveBeenCalled()
+        expect(confirm).not.toHaveBeenCalled()
+        expect(cron.get('input').element.value).toBe('0 0 10 * * ?')
+        return
+      }
+      expect(resume).toHaveBeenCalledWith(pointer,expect.any(AbortSignal))
+      expect(cron.get('input').element.value).toBe('0 0 9 * * ?')
+      expect(state.http.saves).toEqual([])
+      return
+    }
       if(outcome==='manual-edit')await cron.get('input').setValue('0 0 10 * * ?')
       if(outcome==='close'){
         expect(wrapper.text()).not.toContain('定义保存已确认，目录刷新失败')
@@ -687,7 +728,7 @@ describe('formal topic catalog pages', () => {
         await vi.waitFor(()=>expect(wrapper.findComponent(RendererForm).exists()).toBe(true))
         expect(wrapper.getComponent(RendererForm).findAllComponents(FieldText).find(f=>f.props('field')==='timeExp')?.get('input').element.value).toBe('0 0 9 * * ?')
       }
-    }finally{run.mockRestore();vi.unstubAllEnvs()}
+    }finally{resume.mockRestore();pending.mockRestore();run.mockRestore();vi.unstubAllEnvs()}
   })
   it.each(['save','cancel','wrong-key','wrong-version','wrong-cron','hidden-cron','wrong-filter'])('edits trigger type and Cron through standard bound fields and %s',async outcome=>{
     Object.assign(state.http.records['Base_WorkflowDefinition']![0]!,{version:'1',activeType:'table',timeExp:'original-expression',tblid:'KEEP_TABLE',filter:'keep-filter',tableOperate:'add,edit'})

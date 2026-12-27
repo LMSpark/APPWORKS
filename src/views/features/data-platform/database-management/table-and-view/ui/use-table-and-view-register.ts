@@ -4,6 +4,7 @@
  * 边界：命令、选项与进度均经正式 DataView/平台适配；提交后只在仍是同一目录、数据库、类型与操作代次时刷新并关闭；未知结果只核验原命令，不自动重发。
  * AI用途：注册对话框打不开/关不掉、注册后列表未刷新、提示“本批命令尚未完成”或核验按钮行为异常时从这里入手。
  */
+import {PhysicalSource} from '@spark-appworks/spark-reference-data'
 import {
   DATABASE_CATALOG_COMMAND_INPUT_TABLE,
   DATABASE_UNREGISTERED_TABLE_NAMES_TABLE,
@@ -111,6 +112,21 @@ export function useTableAndViewRegister(options: TableAndViewRegisterOptions) {
       const action = generations.action
       const operationIsCurrent = (): boolean => isActive() && dataSet.value === ds && dbView.value === db
         && objectRegisterType.value === type && generations.action === action
+      // 首次登记前查正式目录。已有未决批次由原命令逐项核验，不能将已确认项当作新冲突。
+      if (!hasPending()) {
+        const checkSelection = () => {
+          assertRegistrationSource(listView)
+          const option = inputView.getEditingRow(inputId) ?? inputRow
+          const rows = listView.selectedRows
+          if (!operationIsCurrent() || !objectRegisterOpen.value || rows.length!==names.length
+            || rows.some((row,index)=>row['name']!==names[index]) || (option['addDefaultFields']==='1')!==addDefaultFields) {
+            throw Error('原数据库、所选对象或默认字段选项已变化')
+          }
+        }
+        const existing=await PhysicalSource.registered(ds,{kind:type,databaseId:dbId,names},checkSelection)
+        checkSelection()
+        if(existing.length)throw Error(`正式目录已有登记，本批未提交，请刷新名单。${existing.map(item=>`${item.name}（${item.key}）`).join('、')}`)
+      }
       if (type === 'table') {
         await databaseCatalogRegisterTables(ds, dbId, names.map(tableName => ({
           tableName,

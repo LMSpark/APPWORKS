@@ -621,7 +621,8 @@
               {"type":"r-section","props":{"bordered":false,"onBeforeRender":"bindReferenceObjectTitle","colSpan":2},"children":[
                 {"type":"r-table","props":{"onBeforeRender":"bindReferenceObject","maxHeight":200,"highlightCurrentRow":true},"children":[
                   {"type":"r-text","props":{"label":"名称","readonly":true,"onBeforeRender":"bindReferenceObjectName"}},
-                  {"type":"r-text","props":{"label":"描述","readonly":true,"onBeforeRender":"bindReferenceObjectDescription"}}
+                  {"type":"r-text","props":{"label":"描述","readonly":true,"onBeforeRender":"bindReferenceObjectDescription"}},
+              {"type":"r-text","props":{"label":"当前登记版本","readonly":true,"onBeforeRender":"bindReferenceVersion"}}
                 ]}
               ]}
             ]}

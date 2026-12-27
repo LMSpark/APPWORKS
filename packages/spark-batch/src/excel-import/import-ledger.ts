@@ -43,6 +43,14 @@ function count(value: unknown) {
   return rows
 }
 
+/** 正式业务视图允许读取的主键及导入来源，不能用行序号或工作簿名替代。 */
+type ImportTarget = Readonly<{
+  /** DataView 按模型解析出的业务行键。 */
+  key: string
+  /** 当前行可见的原日志引用。 */
+  logId: string
+}>
+
 /** 仅处理 Excel 单文件导入。服务按库表合并原写入数，前端不再次合计或推断未返回的目标。 */
 export function describeExcelImport(file: FileLog, tables: readonly TableLog[]) {
   const id = identity(file['rowid'])
@@ -76,7 +84,16 @@ export function describeExcelImport(file: FileLog, tables: readonly TableLog[]) 
       observed.delete(key)
     }
   }
-  return Object.freeze({id,status,verifyDetails,details:Object.freeze(details),records:Object.freeze(records),text,
+  const locate = (model:string, rows:readonly ImportTarget[])=>{
+    const seen = new Set<string>()
+    return Object.freeze(rows.map(row=>{
+      const key = identity(row.key)
+      if (seen.has(key) || row.logId!==id) throw Error('业务目标跨批或主键重复')
+      seen.add(key)
+      return Object.freeze({model:identity(model),key,logId:id,rowOutcome:'unknown',replayAllowed:false} as const)
+    }))
+  }
+  return Object.freeze({id,status,verifyDetails,locate,details:Object.freeze(details),records:Object.freeze(records),text,
     visibility:details.length ? 'visible' as const : 'not-visible' as const,
     rowOutcome:'unknown', replayAllowed:false} as const)
 

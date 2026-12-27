@@ -56,7 +56,7 @@
 
 2026-12-21 [第 1257 批](../data-space-retirement-ledger.md#appworks-batch-directions-1257)（03-07-05-02-01、02，本地已验）。[宿主](../../src/platform-adapters/resources/semi-structured/excel-import/transform/references.ts#L72)用批量包按同次重读的原对象区分旧错误与待校验的新方向。按选出的导出规则查物理列，再核完整前后集合。[分两次修正](../../tests/runtime/page/semi-structured/excel-import/transform/references.test.ts#L66)均只提交目标键和配置。未修复规则不能提供输入，移除上游仍报实际断链。[导出](../../tests/runtime/page/semi-structured/excel-import/transform/export-reference.test.ts#L44)保持原物理字段查询。实服执行和逐行回执仍待原合同。
 
-2026-12-21 [第 1272 批](../data-space-retirement-ledger.md#appworks-pdf-task-1272)（03-07-05-02-03、04，本地已验）。[批量包](../../packages/spark-batch/src/pdf-inspect/task-identity.ts#L25)按原视图核请求和任务的一一对应，先核普通 PDF 文件集合再采信结果。若两笔初始化收到同一任务号，第二笔[仅按原请求恢复](../../src/platform-adapters/resources/semi-structured/pdf-inspect/init-resource.ts#L86)。冷开只采信本次查到的对应关系，不推断原文件。正式跨实例版本与 ZIP 成员仍待核。
+2026-12-21 [第 1272 批](../data-space-retirement-ledger.md#appworks-pdf-task-1272)（03-07-05-02-03、04，本地已验）。[批量包](../../packages/spark-batch/src/pdf-inspect/task-identity.ts#L27)按原视图核请求和任务的一一对应，先核普通 PDF 文件集合再采信结果。若两笔初始化收到同一任务号，第二笔[仅按原请求恢复](../../src/platform-adapters/resources/semi-structured/pdf-inspect/init-resource.ts#L86)。冷开只采信本次查到的对应关系，不推断原文件。正式跨实例版本与 ZIP 成员仍待核。
 
 2026-12-22 [第 1277 批](../data-space-retirement-ledger.md#appworks-excel-input-1277)（03-07-05-02-01，本地已验）。[批量包](../../packages/spark-batch/src/excel-import/input.ts#L120)按方案、模板引用、节点、映射、规则和工作簿核变化。复核不替换原基准。重复键、越界、父级断链、缺目标或缺映射无法取得一致结论。尚缺可独立回查的正式批次与分项。
 

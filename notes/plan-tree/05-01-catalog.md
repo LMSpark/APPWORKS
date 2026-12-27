@@ -52,7 +52,7 @@
 
 [两类场景来源](../../tests/app/dev/page-publication-component-contracts.ts#L275)各核五种情况。缺少宿主、直接使用未登记的 r-input 或缺少由表格筛选区生成的 r-filter 时，快照与指针均零写入。快照读回期间移除筛选组件则保留已确认快照、停止切换指针。登记齐全时指针写一次并读回。正式停用仍须核所有实际消费者。
 
-2026-12-16 第 711 批（05-01-02，本地验证）。[折叠面板](../../packages/spark-component/src/components/containers/layout/structure/RendererCollapse/RendererCollapse.vue#L71)按当前回调通知宿主，视图实例改变时静默恢复当前输入指定的展开项。[并存实例](../../tests/ui/renderer/layout/renderer-tabs-collapse.test.ts#L266)验证替换回调后旧接收方零调用、卸载一个后另一个仍可交互。[数据视图切换](../../tests/ui/renderer/layout/renderer-card-collapse-data-context.test.ts#L75)固定同一输入数组，验证上次折叠状态不带入新视图。两个应用的正式采用另验。
+2026-12-16 第 711 批（05-01-02，本地验证）。[折叠面板](../../packages/spark-component/src/components/containers/layout/structure/RendererCollapse/RendererCollapse.vue#L71)按当前回调通知宿主，视图实例改变时静默恢复当前输入指定的展开项。[并存实例](../../tests/ui/renderer/layout/renderer-tabs-collapse.test.ts#L287)验证替换回调后旧接收方零调用、卸载一个后另一个仍可交互。[数据视图切换](../../tests/ui/renderer/layout/renderer-card-collapse-data-context.test.ts#L75)固定同一输入数组，验证上次折叠状态不带入新视图。两个应用的正式采用另验。
 
 2026-12-16 第 710 批（05-01-01，本地验证）。[版本检查](../../packages/spark-component/src/components/component-version.ts#L35)纳入表格筛选对象生成的 r-filter 和工具栏插槽生成的 r-toolbar。[登记测试](../../packages/spark-component/src/tests/capability/vue-plugin.test.ts#L128)覆盖缺失、恢复、移除和版本变化。[AI 交付](../../tests/app/services/page-design-ai-runner.test.ts#L745)缺少任一实际组件时保留候选、原规则不写入。[影响分析](../../tests/scripts/component-consumers.test.ts#L292)覆盖配置与 Vue 引用。r-filter 停用检查退出 2，涉及 15 个配置页、3 处直接引用、7 处间接引用，另有 40 个文件待核，保留登记。
 
@@ -72,7 +72,7 @@
 
 2026-12-14 第 339 批（05-01-01，本地验证）。[模板标签](../../scripts/lib/component-source-references.ts#L284)按本地默认导入及常量别名连接，[向上查找](../../scripts/component-consumers.ts#L146)按文件保留一条最短引用路径。[同名、循环及未使用导入](../../tests/scripts/component-consumers.test.ts#L39)复验通过。r-table 原 63 份直接源码候选外新增 18 份间接文件，含[设置页](../../src/views/app/Settings.vue#L43)经[缓存卡片](../../src/views/app/settings/local-page-cache-card.vue#L14)使用表格。动态加载、跨模块再导出和正式发布范围需另核。
 
-2026-12-14 第 338 批（05-01-01，本地验证）。[消费者检查](../../scripts/component-consumers.ts#L76)按 --retire 或 --version 逐处列出停用、版本冲突、匹配、未锁版本和无效要求，按文件交接复核。[双应用同名页面](../../tests/scripts/component-consumers.test.ts#L103)对照实际发布版本判定。r-table 停用涉及 28 份配置、63 份源码候选。r-user-picker 对 0.4.5 有 1 份未锁版本配置。另有 19 份动态选择，不能算指定组件命中。未核线上发布清单及责任方确认。
+2026-12-14 第 338 批（05-01-01，本地验证）。[消费者检查](../../scripts/component-consumers.ts#L77)按 --retire 或 --version 逐处列出停用、版本冲突、匹配、未锁版本和无效要求，按文件交接复核。[双应用同名页面](../../tests/scripts/component-consumers.test.ts#L103)对照实际发布版本判定。r-table 停用涉及 28 份配置、63 份源码候选。r-user-picker 对 0.4.5 有 1 份未锁版本配置。另有 19 份动态选择，不能算指定组件命中。未核线上发布清单及责任方确认。
 
 2026-12-14 第 231 批（05-01-02，本地验证）。[应用 X、Y 同键复验](../../tests/runtime/page/runtime/page-runtime-tabs.test.ts#L23)使用同一页面、场景、视图与行键，各自维护选择、草稿和原值。X 重开又关闭，迟回错误引用 Y 的对象时，Y 不受影响。[数据集归属](04-01-03-02-page-runtime.md#验收标准)由页面运行时维护。此处为设计路由和本地数据，正式发布与双企业验收仍待取证。
 
@@ -84,7 +84,7 @@
 
 2026-12-13 第 227 批（05-01-01，本地验证）。[源码引用检查](../../scripts/lib/component-source-references.ts#L135)按模板、脚本节点、渲染调用、条件分支定位。[反例](../../tests/scripts/component-consumers.test.ts#L142)核别名、命名空间、动态输入及注释。r-table 扫描 1064 份 Vue、JS 和 TS 源文件，63 份有 101 处候选，另列 19 份含动态选择的文件，不累加为表格引用。复核[工作流设计](../../src/views/app/WorkflowDesigns.vue#L14)和[缓存卡片](../../src/views/app/settings/local-page-cache-card.vue#L14)。仍需核间接转发、实际分支和发布版本。
 
-2026-12-13 第 226 批（05-01-01，本地验证）。[变更前查引用](../../scripts/component-consumers.ts#L75)执行 pnpm run inspect:component-consumers r-table。先刷新 ClassModel，按本地包版本、清单和分片定位类型，以原文件摘要及 JSON Pointer 回查候选引用。0.4.5 包对应源码树扫描 46 份页面配置，表格 28 份共 56 处，人员选择器 1 份共 2 处。[反例](../../tests/scripts/component-consumers.test.ts#L20)覆盖目录移除后保留引用、两处同名页面、配置损坏。需逐处排除同名业务对象，另核动态构造、Vue 和已发布页面，不能据静态零命中批准停用。
+2026-12-13 第 226 批（05-01-01，本地验证）。[变更前查引用](../../scripts/component-consumers.ts#L75)执行 pnpm run inspect:component-consumers r-table。先刷新 ClassModel，按本地包版本、清单和分片定位类型，以原文件摘要及 JSON Pointer 回查候选引用。0.4.5 包对应源码树扫描 46 份页面配置，表格 28 份共 56 处，人员选择器 1 份共 2 处。[反例](../../tests/scripts/component-consumers.test.ts#L21)覆盖目录移除后保留引用、两处同名页面、配置损坏。需逐处排除同名业务对象，另核动态构造、Vue 和已发布页面，不能据静态零命中批准停用。
 
 2026-12-13 第 225 批（05-01-01，本地验证）。[目录加载器](../../packages/spark-ai/src/class-model/class-model/bundle/dts-class-model-bundle-loader.ts#L107)在等待清单前共享分片读取。清空或刷新后拒绝旧请求写入，核分片来源再装配，失败只移除本次请求供下次读取重试。[六种反例](../../packages/spark-ai/src/tests/class-model/read-dts-class-model-bundle-json.bundle-loader-and-reflection.test.ts#L373)覆盖旧清单及分片迟到、新版先到、来源不匹配、清单和分片失败重试。缓存代次只标识本次加载，不能充当组件发布版本。
 

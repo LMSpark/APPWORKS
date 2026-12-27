@@ -206,6 +206,45 @@ describe('useNavigation system-action handling', () => {
     open.mockRestore()
   })
 
+  it.each(['page','system-page'] as const)('opens a %s in a new tab without changing the current route or losing its input', async itemKind => {
+    const component = {template: '<div />'}
+    const router = createRouter({history:createMemoryHistory('/portal'), routes:[
+      {path:'/apps/:projectId/start',component},
+      {path:'/apps/:projectId/orders',name:'orders',component,meta:{systemPageIdentityHost:itemKind === 'system-page'}},
+    ]})
+    await router.push('/apps/P1/start')
+    const path = '/orders?item=A&item=B#detail'
+    const node: RuntimeNavigationItem = {id:'ORDER',title:'订单',path,itemKind,linkTarget:'new-tab'}
+    const root = reactive<RuntimeNavigation>({title:'应用',projectId:'P1',childPlacement:'header',items:[node]})
+    const context: {nav?: NavigationContext} = {}
+    const onNavigationError = vi.fn()
+    const wrapper = mount(defineComponent({setup() {
+      context.nav = useNavigation(root,{onNavigationError})
+      return () => null
+    }}), {global: {plugins:[router]}})
+    const open = vi.spyOn(window,'open').mockReturnValue(window)
+    try {
+      context.nav!.navigateTo(node)
+      const extra = itemKind === 'system-page' ? '&__sparkNavigationId=ORDER' : ''
+      expect(open).toHaveBeenCalledExactlyOnceWith(
+        `${window.location.origin}/portal/apps/P1/orders?item=A&item=B${extra}#detail`, '_blank', 'noopener,noreferrer')
+      open.mockReturnValue(null)
+      context.nav!.navigateToPath(path,node)
+      await flushPromises()
+      expect(onNavigationError).toHaveBeenCalledWith(expect.objectContaining({message:'浏览器拦截了打开链接'}))
+      root.items = [{...node,path:'/other'}]
+      context.nav!.navigateTo(node)
+      expect(onNavigationError).toHaveBeenCalledTimes(2)
+      root.items = [{...node,disabled:true}]
+      context.nav!.navigateTo(node)
+      expect(open).toHaveBeenCalledTimes(2)
+      expect(router.currentRoute.value.fullPath).toBe('/apps/P1/start')
+    } finally {
+      open.mockRestore()
+      wrapper.unmount()
+    }
+  })
+
   it('opens a cross-origin self link through the standard location component', async () => {
     const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div />'}}]})
     await router.push('/')

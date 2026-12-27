@@ -20,6 +20,9 @@ type BlueprintCapability = {
   /** 记录该能力的交付进展。 */
   deliveryStatus?: string
 }
+/** 数组下标即 Base_NavigationInfo.NavigationType 整数。0 表示嵌入，未配置时不代填。 */
+export const BLUEPRINT_NAVIGATION_OPEN_MODES = Object.freeze(['embedded', 'modal', 'new-window', 'current', 'subsystem'] as const)
+
 /** 导航展示、目标与布局，不能反向决定正式业务kind。 */
 type BlueprintNavigation = {
   /** 供导航或项目摘要展示的标题。 */
@@ -35,7 +38,7 @@ type BlueprintNavigation = {
   /** 移动端打开时采用的目标地址。 */
   mobileTarget?: string;
   /** 指定链接在何种容器中打开。 */
-  openMode?: 'subsystem' | 'current' | 'new-window' | 'modal' | 'embedded';
+  openMode?: typeof BLUEPRINT_NAVIGATION_OPEN_MODES[number];
   /** 决定子项采用的导航展示方式。 */
   displayMode?: string;
   /** 导航内容在水平方向上的对齐方式。 */

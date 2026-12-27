@@ -39,7 +39,7 @@ function mockRegisteredBlueprintMetadata() {
   const models = vi.spyOn(lowcodeApi.dataSpace.design, 'readModelBatch').mockResolvedValue([{
     id: modelId, metaName: modelName, name: modelName, sourceType: '数据库表', sourceId: 'DB', sourceName: modelName,
     primaryKey: 'rowid', businessMain: false, raw: {},
-    fields: ['rowid', 'SysId', 'conid', 'NavigationUrl', 'IsShowAtNav', 'status', 'VersionId', 'prowid', 'conType', 'FunName', 'name']
+    fields: ['rowid', 'SysId', 'conid', 'NavigationUrl', 'NavigationType', 'IsShowAtNav', 'status', 'VersionId', 'prowid', 'conType', 'FunName', 'name']
       .map(name => ({id: name, modelId, name, canonicalName: name, type: 'varchar', description: '', output: true, computed: false,
         order: 0, orderType: '', primaryKey: name === 'rowid', raw: {}})),
   }])
@@ -87,13 +87,13 @@ describe('lowcode page publication resolver', () => {
     const {models} = mockRegisteredBlueprintMetadata()
     const views = vi.spyOn(DataSet.prototype, 'getView')
     vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockResolvedValue({
-      items: [authorizedNode], contexts: [],
+      items: [{...authorizedNode, openMode:'new-window'}], contexts: [],
     })
     const query = vi.spyOn(lowcodeHttp, 'request').mockResolvedValue({
       status: 200, statusText: 'OK', headers: {}, data: {Code: 200, Result: {
         primaryKeyField: 'rowid', data: {Count: 1, Items: [{
           rowid: 'NODE', prowid: 'ROOT', SysId: projectId, conType: 'Navitem', FunName: 'TOOL',
-          conid: 'SCENE', NavigationUrl: 'cfg:TOOL', IsShowAtNav: 1, status: 'ready',
+          conid: 'SCENE', NavigationUrl: 'cfg:TOOL', NavigationType: 2, IsShowAtNav: 1, status: 'ready',
           VersionId: 'rule=2;script=3;style=4;manifest=6',
         }]},
       }},
@@ -120,7 +120,7 @@ describe('lowcode page publication resolver', () => {
       expect(request).toMatchObject({url: '/api/DataOperation/GetData', headers: {'X-AppId': projectId},
         data: {Table: [{Name: 'Base_NavigationInfo'}], PageParam: {index: 1, size: 2}}})
       const body = JSON.stringify(request?.data)
-      expect(body).toContain('"Field":"rowid"')
+      for (const marker of ['NavigationType', '"Field":"rowid"']) expect(body).toContain(marker)
       expect(body).toContain('"Value":"NODE"')
       expect(body).toContain(`"Value":"${projectId}"`)
     }
@@ -128,7 +128,6 @@ describe('lowcode page publication resolver', () => {
       appType: 'designfile', customPath: `${projectId}/TOOL`, fileName: '6__publication-manifest.json',
     })
   })
-
 
   it.each(['wrong-app','session','capture','stable'])('ties direct Plan assembly to the original execution scope at %s', async mode => {
     const projectId = 'APP', scenarioId = 'SCENE'
@@ -839,7 +838,7 @@ describe('lowcode page publication resolver', () => {
 
     it.each([
       ['rolled back', 'IDENTITY_CONFLICT'], ['rebound', 'IDENTITY_CONFLICT'], ['grant moved', 'IDENTITY_CONFLICT'],
-    ['modal', 'IDENTITY_CONFLICT'], ['embedded', 'IDENTITY_CONFLICT'],
+      ['modal', 'IDENTITY_CONFLICT'], ['embedded', 'IDENTITY_CONFLICT'], ['grant mode', 'IDENTITY_CONFLICT'],
       ['revoked', 'BLUEPRINT_ONLY'], ['unpublished', 'BLUEPRINT_ONLY'], ['title edited', 'READY'],
     ] as const)('rechecks the original node and grant after file reads when %s', async (change, expected) => {
       const projectId = 'APP-OPEN-RECHECK'
@@ -858,7 +857,8 @@ describe('lowcode page publication resolver', () => {
         if (change === 'rebound') records.mockResolvedValue([{...initial, dataSpace:{scenarioId:'OTHER', models:[]}}])
         if (change === 'unpublished') records.mockResolvedValue([{...initial, navigation:{...originalNav, publishInMenu:false}}])
         if (change === 'title edited') records.mockResolvedValue([{...initial, navigation:{...originalNav, title:'新名称'}}])
-      if (change === 'modal' || change === 'embedded') records.mockResolvedValue([{...initial,navigation:{...originalNav,openMode:change}}])
+        if (change === 'grant mode') auth.mockResolvedValue({items:[{...authorizedNode,openMode:'new-window'}], contexts:[]})
+        if (change === 'modal' || change === 'embedded') records.mockResolvedValue([{...initial,navigation:{...originalNav,openMode:change}}])
         if (change === 'grant moved') auth.mockResolvedValue({items:[{...authorizedNode, formKey:'OTHER'}], contexts:[]})
         if (change === 'revoked') auth.mockResolvedValue({items:[], contexts:[]})
         return ['[]', '', '']

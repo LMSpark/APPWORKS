@@ -1,7 +1,7 @@
 import type { HttpResponse, RequestConfig } from '@spark-appworks/spark-utils'
 import { HttpClientBase, isRecord } from '@spark-appworks/spark-utils'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
-import { createProjectBlueprintRecordReader } from '@spark-appworks/spark-project-model'
+import { createProjectBlueprintRecordReader, decodeProjectBlueprintRows, encodeProjectBlueprintFields } from '@spark-appworks/spark-project-model'
 import { describe, expect, it } from 'vitest'
 
 import { PROJECT_BLUEPRINT_MUTABLE_FIELDS, ProjectBlueprintRecordStore } from '../../io/project-blueprint-record-store'
@@ -79,14 +79,22 @@ function row(id: string, parentId: string, showAtNavigation: number): Readonly<R
 }
 
 describe('ProjectBlueprintRecordStore', () => {
+  it.each([[null,undefined], [0,'embedded'], [1,'modal'], [2,'new-window'], [3,'current'], [4,'subsystem']] as const)(
+    'keeps an unset opening mode distinct from wire value %s on a blueprint round trip', (code, mode) => {
+      const [node] = decodeProjectBlueprintRows([{...row('NODE','ROOT',1), conType:'Navitem', NavigationType: code}])
+      expect(node?.navigation?.openMode).toBe(mode)
+      expect(encodeProjectBlueprintFields(node!, ['NavigationType'])).toEqual({NavigationType: code === null ? null : String(code)})
+    })
+
   it('reads one formal publication node by project and node keys using the registered model', async () => {
-    const source = {...row('TOOL-1', 'ROOT', 1), conType:'Navitem', NavigationUrl:'cfg:shared/orders', VersionId:'r=1;s=1;t=1;m=1'}
+    const source = {...row('TOOL-1', 'ROOT', 1), conType:'Navitem', NavigationUrl:'cfg:shared/orders', NavigationType:2, VersionId:'r=1;s=1;t=1;m=1'}
     const http = new FixtureHttpClient({Code:200, Result:{Items:[source]}})
     const {reader} = fixture(http)
     await expect(reader.readRecord('P1', 'TOOL-1')).resolves.toMatchObject({projectId:'P1', nodeId:'TOOL-1',
-      navigation:{target:'cfg:shared/orders', publishInMenu:true}, source:{VersionId:'r=1;s=1;t=1;m=1'}})
+      navigation:{target:'cfg:shared/orders', publishInMenu:true, openMode:'new-window'}, source:{VersionId:'r=1;s=1;t=1;m=1'}})
     expect(http.requestConfig?.data).toMatchObject({Table:[{Name:'Base_NavigationInfo'}], PageParam:{index:1,size:2}})
     const request = JSON.stringify(http.requestConfig?.data)
+    expect(request).toContain('NavigationType')
     expect(request).toContain('TOOL-1')
     expect(request).toContain('P1')
   })
@@ -280,6 +288,21 @@ describe('ProjectBlueprintRecordStore', () => {
     await expect(fixture(http).store.updateNodeFields('P1', 'PAGE', patch))
       .rejects.toEqual(new Error('导航字段不属于蓝图写入合同：_pk'))
     expect(http.requestConfig?.url).toBe('/api/DataOperation/GetData')
+  })
+
+  it('keeps zero distinct from clearing the mode through save and an independent read', async () => {
+    const http = new BlueprintMutationHttp()
+    const api = fixture(http).store
+    const node = {nodeId:'N',parentNodeId:'',projectId:'P1',kind:'page' as const,capability:{name:'Orders'},
+      navigation:{title:'订单',order:1,target:'cfg:orders',publishInMenu:true,showChildren:false,beginGroup:false},source:{}}
+    const created = await api.createNode('P1',node)
+    expect(created.navigation?.openMode).toBeUndefined()
+    const embedded = await api.updateNode('P1',{...node,navigation:{...node.navigation,openMode:'embedded'}})
+    expect(embedded.navigation?.openMode).toBe('embedded')
+    await api.updateNode('P1',node)
+    expect(http.rows.get('N')?.['NavigationType']).toBeNull()
+    expect((await fixture(http).reader.readRecords('P1'))[0]?.navigation?.openMode).toBeUndefined()
+    expect(http.writes).toHaveLength(3)
   })
 
   it('creates, updates, moves and deletes through registered model requests and confirms readback', async () => {

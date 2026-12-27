@@ -129,8 +129,6 @@ export function diffBlueprintNodeForm(input: Readonly<{
   const nextRecord = toRecord(input.next)
   const currentWire: Record<string, string | number | null> = encodeProjectBlueprintFields(beforeRecord, input.fields)
   const nextWire: Record<string, string | number | null> = encodeProjectBlueprintFields(nextRecord, input.fields)
-  if (input.before.navigation?.openMode === undefined) currentWire['NavigationType'] = null
-  if (input.next.navigation?.openMode === undefined) nextWire['NavigationType'] = null
   if (!input.before.navigation?.displayMode?.trim()) currentWire['NavigationShowType'] = null
   if (!input.next.navigation?.displayMode?.trim()) nextWire['NavigationShowType'] = null
   const changes = Object.entries(nextWire).filter(([field, value]) => !sameWireValue(currentWire[field], value))

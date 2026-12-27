@@ -60,7 +60,7 @@
 
 2026-12-23 公共设计契约（DataViewKey，本地已验）。[DataViewKey](../../packages/spark-data/src/core/data-view-key.ts#L67) 用模板字面量拒绝裸名称和空串。[PageRuntime.resolveView](../../packages/spark-project-model/src/page/runtime-page.ts#L433) 只接收该类型。运行时 JSON 仍经 `readDataViewKey` 收窄。根测试 951 文件 20,892 项、15 包测试通过。未提交。
 
-2026-12-23 03-04-05-02-03（本地已验）。[applyAutoFirst](../../packages/spark-data/src/strategies/selection/selection-delegate.ts#L124) 仍可建立展示和级联指针，但 [currentRowExplicit / selectionExplicit](../../packages/spark-data/src/data-view/data-view.ts#L603) 区分自动首选与显式选择。[动作目标解析](../../packages/spark-component/src/page/actions/executor-helpers.ts#L214) 在无显式选择时拒绝 current/selected 变更。[包内来源](../../packages/spark-data/src/tests/data-view/data-view-selection-origin.test.ts#L28) 与 [动作反例](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L62) 覆盖加载后零派发、点击或勾选后只改原行、再次查询回到自动指针。第 629 批迟到查询与跨页汇总用例保持通过。根测试 953 文件 20,895 项、15 包 3,690 项通过。未提交，未核实服。
+2026-12-23 03-04-05-02-03（本地已验）。[applyAutoFirst](../../packages/spark-data/src/strategies/selection/selection-delegate.ts#L124) 仍可建立展示和级联指针，但 [currentRowExplicit / selectionExplicit](../../packages/spark-data/src/data-view/data-view.ts#L603) 区分自动首选与显式选择。[动作目标解析](../../packages/spark-component/src/page/actions/executor-helpers.ts#L214) 在无显式选择时拒绝 current/selected 变更。[包内来源](../../packages/spark-data/src/tests/data-view/data-view-selection-origin.test.ts#L30) 与 [动作反例](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L62) 覆盖加载后零派发、点击或勾选后只改原行、再次查询回到自动指针。第 629 批迟到查询与跨页汇总用例保持通过。根测试 953 文件 20,895 项、15 包 3,690 项通过。未提交，未核实服。
 
 2026-12-19 第 1198 批（03-04-05-02-03，本地）。[级联输入](../../packages/spark-data/src/strategies/cascade/query-cascade-inputs.ts#L164)在改写活动配置前与 GetInputParam 共用 [JSON 值校验](../../packages/spark-data/src/query/filter/data-view-filter.ts#L337)。[包内反例](../../packages/spark-data/src/tests/query-input-cascade.test.ts#L328)验证嵌套数值溢出或原生单键无穷大时，保留原参数且不发请求，修正后保留 0、false、null。[订单查询](../../tests/runtime/data-space/formal-owner/data-space-view-input.test.ts#L87)核对恢复后的筛选常量和调用参数均为数值 0。HTTP 为夹具，未核实服。
 
@@ -159,9 +159,9 @@
 
 2026-12-15 第 511 批（03-04-05-02，本地）。[同域同键对照](../../tests/runtime/data-space/metadata/submit.test.ts#L588)共享运行执行器、更新地址与行键，分别验证异空间同注册名、同空间异注册名。原记录待核后，另一资源用自身凭据提交，两边独立重开核空间头、模型名和返回值，原资源仍禁重发。模拟查询及回执，不证明跨企业实服隔离。
 
-2026-12-15 第 510 批（03-04-05-02，本地）。[快照重开](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L243)原 DataSet 销毁后重查 A，新实例不能认领原待核或提交另一修改。[同执行器换址](../../tests/runtime/data-space/metadata/submit.test.ts#L559)新实例可用本次凭据保存 B，A 仍被拦截。仅覆盖同进程同执行域及共享 owner，跨进程须服务方提供原请求终态及去重合同，以原键与原次独立核验。
+2026-12-15 第 510 批（03-04-05-02，本地）。[快照重开](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L242)原 DataSet 销毁后重查 A，新实例不能认领原待核或提交另一修改。[同执行器换址](../../tests/runtime/data-space/metadata/submit.test.ts#L559)新实例可用本次凭据保存 B，A 仍被拦截。仅覆盖同进程同执行域及共享 owner，跨进程须服务方提供原请求终态及去重合同，以原键与原次独立核验。
 
-2026-12-15 第 509 批（03-04-05-02，本地）。[快照提交](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L250)在工作文件删除后通过原更新地址、应用头和超时仅提交 A 的键、原行凭据及变更字段。模拟 HTTP 成功但缺分项回执，再保存仅按原键查询，值相同仍待核，全程一次更新。只证明本实例保留待核，未证明跨实例恢复或服务终态。
+2026-12-15 第 509 批（03-04-05-02，本地）。[快照提交](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L249)在工作文件删除后通过原更新地址、应用头和超时仅提交 A 的键、原行凭据及变更字段。模拟 HTTP 成功但缺分项回执，再保存仅按原键查询，值相同仍待核，全程一次更新。只证明本实例保留待核，未证明跨实例恢复或服务终态。
 
 2026-12-15 第 508 批（03-04-05-02，本地）。[冷启动](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L190)经发布清单、场景加载、模型装配和 DataView 查询。仅改接口或分页时旧文件引用拒绝加载。工作计划改址或删除后内嵌快照仍按原地址、超时、固定参数及当前应用头查询，核原回执策略装配及结果行。当前用户失去空间访问权时无额外业务查询。元数据与传输为模拟，未验证实服写入。
 

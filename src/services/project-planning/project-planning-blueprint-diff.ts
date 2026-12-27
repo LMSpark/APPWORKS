@@ -5,7 +5,7 @@
  * AI用途：核查人工采纳后节点的父级、排序、字段差异和删除范围。
  */
 import { deepClone, freezeOwnData, isProjectBlueprintNodeKind } from '@spark-appworks/spark-utils'
-import { createProjectBlueprintRecord, encodeProjectBlueprintFields,
+import { BLUEPRINT_NAVIGATION_OPEN_MODES, createProjectBlueprintRecord, encodeProjectBlueprintFields,
   type ProjectBlueprintTreeData, type ProjectBlueprintTreeNodeData } from '@spark-appworks/spark-project-model'
 
 /** 拆分蓝图差异命令时可发送的标量字段集合。 */
@@ -193,7 +193,7 @@ function validateNodeShape(node: ProjectBlueprintTreeNodeData, projectId: string
     for (const field of ['publishInMenu', 'showChildren', 'beginGroup'] as const) {
       if (typeof node.navigation[field] !== 'boolean') throw new Error(`蓝图节点 ${node.nodeId} navigation.${field} 必须是布尔值`)
     }
-    if (node.navigation.openMode !== undefined && !['subsystem', 'current', 'new-window', 'modal', 'embedded'].includes(node.navigation.openMode)) {
+    if (node.navigation.openMode !== undefined && !BLUEPRINT_NAVIGATION_OPEN_MODES.includes(node.navigation.openMode)) {
       throw new Error(`蓝图节点 ${node.nodeId} navigation.openMode 不是正式 wire 值`)
     }
     if (node.navigation.placement !== undefined && !['top', 'left', 'right', 'parent', 'tabs', 'popup'].includes(node.navigation.placement)) {
@@ -238,7 +238,6 @@ function toWireFields(node: ProjectBlueprintTreeNodeData): WireFields {
     ...(node.prototype === undefined ? {} : {prototype: node.prototype}), source: node.source,
   })
   const fields: WireFields = encodeProjectBlueprintFields(record)
-  if (node.navigation?.openMode === undefined) fields['NavigationType'] = null
   if (!node.navigation?.displayMode?.trim()) fields['NavigationShowType'] = null
   return fields
 }

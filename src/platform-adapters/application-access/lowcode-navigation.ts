@@ -25,7 +25,7 @@ import { capturePublicationManifestFile, readLowcodePageFiles } from '../page-de
 import { readNavigationAuthorizationDataView } from '../resources/shared/navigation-authorization-resource'
 import type { LowcodeNavigationAuthorizationEvidence, LowcodeNavigationAuthorizationItem, LowcodeNavigationTargetKind } from '../resources/shared/navigation-authorization-wire'
 import { applicationDesignItems, lowcodeEnterpriseNavigation, withApplicationDesign } from './system-navigation'
-import { findAvailableBlueprintEntryGrant, indexBlueprintNavigationGrants, isBlueprintNodeInMaintenance, isVuePageNode, matchesConfigPageGrant, matchesVuePageGrant } from './blueprint-navigation-authorization'
+import { findAvailableBlueprintEntryGrant, indexBlueprintNavigationGrants, isBlueprintNodeInMaintenance, isVuePageNode, matchesConfigPageGrant, matchesDirectPageMode, matchesVuePageGrant } from './blueprint-navigation-authorization'
 
 /** 核验指定应用、节点、页面和场景输入所需的导航回执参数。 */
 type LowcodePageNavigationReceiptCommand = Readonly<{
@@ -150,7 +150,7 @@ export async function resolveLowcodePageNavigationReceipt(
     return receipt('SCENARIO_MISSING', {assertCurrent, reason: '主场景身份缺失'})
   }
   if (!matchesPageCall(record, authorizedNode, target)) {
-    return receipt('IDENTITY_CONFLICT', {assertCurrent, reason: '正式授权入口的工具或主场景与当前蓝图不一致'})
+    return receipt('IDENTITY_CONFLICT', {assertCurrent, reason: '正式授权入口的工具、打开方式或主场景与当前蓝图不一致'})
   }
   const declaration = readRuntimeDeclaration(target, blueprintScenarioId)
   if (!declaration) return receipt('IDENTITY_CONFLICT', {assertCurrent, reason: '正式蓝图的场景声明无效'})
@@ -402,7 +402,8 @@ function buildRuntimeNavigationItem(record: ProjectModel.ProjectBlueprintRecord,
     ...(configPage ? { tool: {
       projectId: record.projectId, pageId: ProjectModel.parseConfigToolPageId(navigationTarget),
     } } : {}),
-    ...(target.linkTarget === undefined ? {} : { linkTarget: target.linkTarget }),
+    ...(target.linkTarget === 'new-tab' || ((itemKind === 'page' || itemKind === 'system-page') && record.navigation?.openMode === 'new-window')
+      ? {linkTarget: 'new-tab'} : {}),
     ...(record.navigation?.icon === undefined ? {} : { icon: record.navigation.icon }),
     order: (record.navigation?.order ?? 0),
     disabled: tree.paused.has(record.nodeId),
@@ -413,7 +414,7 @@ function buildRuntimeNavigationItem(record: ProjectModel.ProjectBlueprintRecord,
 function* runtimePages(items: readonly RuntimeNavigationItem[]): Iterable<RuntimeNavigationItem> {
   for (const item of items) {
     if (item.disabled || item.hidden) continue
-    if ((item.itemKind === 'page' || item.itemKind === 'system-page') && item.path !== undefined) {
+    if ((item.itemKind === 'page' || item.itemKind === 'system-page') && item.path !== undefined && item.linkTarget !== 'new-tab') {
       yield item
     }
     yield* runtimePages(item.children ?? [])
@@ -464,6 +465,7 @@ function matchesBlueprintEntryAuthorization(
     const call = readRuntimeDeclaration(target, scenarioId)
     return call !== undefined && (call.scenarioIds.length > 0 || call.inputText === undefined)
   }
+  if ((granted.targetKind === 'vue' || granted.targetKind === 'route') && !matchesDirectPageMode(record, granted)) return false
   const pageScope = target === undefined ? undefined : readVuePageTargetScope(target)
   if (pageScope !== undefined && pageScope !== 'app') {
     // 机构和人员的原目录也由已保存的项目蓝图调用，应用入口仍须匹配当前人的正式授权。
@@ -668,7 +670,7 @@ function businessNavigationRoots(input: LowcodeRuntimeNavigationAssemblyInput, c
 /** 菜单、首次打开及装配复核都按正式节点种类判断，残留的 cfg 地址不能创建页面调用。 */
 function matchesPageCall(record: ProjectModel.ProjectBlueprintRecord, grant: LowcodeNavigationAuthorizationItem, target: string): boolean {
   return record.kind !== 'unknown' && ProjectModel.projectNodeDeliveryKind(record) === 'page' &&
-    matchesConfigPageGrant(grant, target, record.dataSpace?.scenarioId)
+    matchesDirectPageMode(record, grant) && matchesConfigPageGrant(grant, target, record.dataSpace?.scenarioId)
 }
 
 /** 普通本地地址也可能残留在已改种类的节点上，只有正式页面交付类型可注册为页面路由。 */

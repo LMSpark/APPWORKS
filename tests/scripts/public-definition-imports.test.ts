@@ -13,7 +13,7 @@ import {freezeOwnData, sha256} from '@spark-appworks/spark-utils'
 import {expect, expectTypeOf, it} from 'vitest'
 import type {readRegisteredRecords} from '@/platform-adapters/data-space/registered-table'
 import {isJsonLiteralValue} from '@spark-appworks/spark-json-document'
-import {isRootBlueprintParent, prepareScenarioDefinitionSave} from '@spark-appworks/spark-project-model'
+import {BLUEPRINT_NAVIGATION_OPEN_MODES, isRootBlueprintParent, prepareScenarioDefinitionSave} from '@spark-appworks/spark-project-model'
 
 it('imports the JSON scalar contract used by ClassModel through the package root', () => {
   expect([null, false, 0, ''].every(isJsonLiteralValue)).toBe(true)
@@ -21,6 +21,7 @@ it('imports the JSON scalar contract used by ClassModel through the package root
 })
 
 it('imports the blueprint root markers shared by record validation and navigation', () => {
+  expect(BLUEPRINT_NAVIGATION_OPEN_MODES).toEqual(['embedded', 'modal', 'new-window', 'current', 'subsystem'])
   expect(['', '0', '000000'].every(isRootBlueprintParent)).toBe(true)
   expect(['00', ' 0', 'NODE'].some(isRootBlueprintParent)).toBe(false)
 })

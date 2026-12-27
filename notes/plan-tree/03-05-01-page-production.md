@@ -45,7 +45,7 @@
 
 [设计器首发与新宿主](../../tests/ui/views/workflow-designs.test.ts#L954)对两类任务使用模拟文件服务。页面设计的发布结果除独立校验的时间戳外逐字段对照仓内编译定义。新宿主核对本次发布原文摘要，撤下后按原路径拒绝激活。[激活前](../../src/services/ai/agent-workflow-bindings.ts#L291)拒绝校验无效、缺失或错用另一任务完成方法的定义。现有部署须由发布方核对旧定义并发布适用版本。尚需独立验证真实工具轮次、人工采纳、发布后重开及企业实际消费。
 
-第 643 批（03-05-01-02，本地）。[任务宿主](../../src/services/ai/agent-workflow-bindings.ts#L280)按构建配置 VITE_PAGE_DESIGN_WORKFLOW_DIRECTORY 和 VITE_PROJECT_PLANNING_WORKFLOW_DIRECTORY 分别定位当前应用 workflow-designs 下的单段目录。部署方提供各应用实际发布所用的目录键，应用之间仍按执行域隔离，同一构建按任务使用同名目录。禁止用含点的内部 ID 拼目录或回退到仓内文件。[缺少或无效键](../../tests/app/services/workflow-designs.test.ts#L541)在创建文件执行方前失败。定义中的内部工作流、来源设计、工具检查和原文摘要另核。
+第 643 批（03-05-01-02，本地）。[任务宿主](../../src/services/ai/agent-workflow-bindings.ts#L281)按构建配置 VITE_PAGE_DESIGN_WORKFLOW_DIRECTORY 和 VITE_PROJECT_PLANNING_WORKFLOW_DIRECTORY 分别定位当前应用 workflow-designs 下的单段目录。部署方提供各应用实际发布所用的目录键，应用之间仍按执行域隔离，同一构建按任务使用同名目录。禁止用含点的内部 ID 拼目录或回退到仓内文件。[缺少或无效键](../../tests/app/services/workflow-designs.test.ts#L541)在创建文件执行方前失败。定义中的内部工作流、来源设计、工具检查和原文摘要另核。
 
 [策划首发](../../tests/ui/views/workflow-designs.test.ts#L954)在模拟文件服务中通过设计器发布项目策划定义，独立宿主经文件视图激活，来源摘要与发布原文一致。撤下后新宿主按原路径报告文件缺失且零注册。第 643 批发现页面设计样本因五个节点缺少完成方法而无法首发，第 644 批已修复并复验。部署方仍需在真实应用提供目录映射、正式发布回读与新会话证据。
 

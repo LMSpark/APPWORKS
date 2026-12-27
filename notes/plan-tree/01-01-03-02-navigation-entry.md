@@ -32,9 +32,11 @@
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |
 | [01-01-03-02-01](#01-01-03-02-01) 公共与企业入口 | 可解析应用路径，系统菜单按登记构造。[application-scope.ts 24](../../src/platform-adapters/application-access/application-scope.ts#L24)、[system-navigation.ts 37](../../src/platform-adapters/application-access/system-navigation.ts#L37) | 核定合同 | 无应用目录的本人正式入口合同未由菜单证明 | 核匿名入口、企业目录和指定租户管理入口，目录请求不伪造应用身份 |
-| [01-01-03-02-02](#01-01-03-02-02) 投影应用导航 | 按节点键匹配蓝图，核显式所属应用、父键和维护状态。[blueprint-navigation-authorization.ts 22](../../src/platform-adapters/application-access/blueprint-navigation-authorization.ts#L22)、[lowcode-navigation.ts 487](../../src/platform-adapters/application-access/lowcode-navigation.ts#L487) | 验证复用 | 隐藏节点和跨应用同名入口须联验 | 保留设计节点，按当前人交集生成导航，分别核隐藏与撤权 |
-| [01-01-03-02-03](#01-01-03-02-03) 核验直达 | 打开运行页和发布复核共用本人正式导航。核项目、节点、工具、路径、场景和父级可用性，独立装载再核授权与发布版本。[lowcode-navigation.ts 280](../../src/platform-adapters/application-access/lowcode-navigation.ts#L280)、[publication-delivery.ts 26](../../src/platform-adapters/project/publication-delivery.ts#L26)、[published-delivery.ts 29](../../packages/spark-app/src/router/published-delivery.ts#L29)、[page-runtime-pool-inputs.test.ts 113](../../packages/spark-app/src/tests/page-runtime-pool-inputs.test.ts#L113) | 核定合同 | GetNavigationMenus 提供菜单引用，GetNavChildPermissions 给子功能许可，均未给本次发起节点和目标的调用关系。按正式弹窗及嵌入配置核发起节点、目标与打开方式，撤权后原页及重开各验一次。 | 服务合同包定义引用适用条件，平台适配读取正式结果，宿主注入应用壳后交页面独立装配。分验四种入口 |
+| [01-01-03-02-02](#01-01-03-02-02) 投影应用导航 | 按节点键匹配蓝图，核显式所属应用、父键和维护状态。[blueprint-navigation-authorization.ts 22](../../src/platform-adapters/application-access/blueprint-navigation-authorization.ts#L22)、[lowcode-navigation.ts 489](../../src/platform-adapters/application-access/lowcode-navigation.ts#L489) | 验证复用 | 隐藏节点和跨应用同名入口须联验 | 保留设计节点，按当前人交集生成导航，分别核隐藏与撤权 |
+| [01-01-03-02-03](#01-01-03-02-03) 核验直达 | 本人树形菜单和已保存节点共同核打开方式。新窗口保留正式应用、原节点、参数及片段，跳过自动首页。配置页读完文件再核，原生工作计划沿用相同入口判断。[本人菜单](../../src/platform-adapters/resources/shared/navigation-authorization-wire.ts#L137)、[原节点查询](../../src/platform-adapters/project/blueprint-node-read.ts#L133)、[直达条件](../../src/platform-adapters/application-access/blueprint-navigation-authorization.ts#L56)、[菜单投影](../../src/platform-adapters/application-access/lowcode-navigation.ts#L405)、[新窗口交接](../../packages/spark-app/src/navigation/useNavigation.ts#L559)、[主项目开页](../../tests/runtime/auth-nav/navigation/navigation-entry-identity.test.ts#L173)、[文件读后复核](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L843) | 核定合同 | 树形菜单的 NavigationType 明确打开方式。弹窗和嵌入还需本次发起入口与目标页面的正式引用，在原页撤权和独立重开时核对。子功能许可和数据菜单关系均不能代替页面引用。 | 继续按正式引用复查发起人、原执行域、节点与目标，分别验证选择、取消和提交回传 |
 | [01-01-03-02-04](#01-01-03-02-04) 刷新与退出 | 守卫捕获认证有效性，运行池可销毁旧实例。[project-navigation-guard.ts 270](../../src/services/project/navigation/project-navigation-guard.ts#L270)、[page-runtime-pool.ts 906](../../packages/spark-app/src/router/page-runtime-pool.ts#L906) | 验证复用 | 退出、切企与旧授权迟到需要同组复测 | 切换主体后再返回旧结果，检查旧菜单、路由和实例均未重现 |
+
+2026-12-28 [第 1313 批](../data-space-retirement-ledger.md#appworks-navigation-mode-1313)（01-01-03-02-03，新窗口本地已验）。工作包 01、02 一个合并批。补齐本人树形菜单与两处原节点查询的 NavigationType。蓝图包区分未配置与嵌入，应用壳点击时核原节点并按登记路由开新窗口。核原生与配置页、首页、重开、迟到结果与撤权。两包 602 项、跨层 166 项、根全量 958 文件 21,350 项通过。弹窗与嵌入仍须按发起关系核目标。未操作实服。
 
 2026-12-26 公共包连续落地（01-01-03-02，本地已验）。应用壳页面服务改由 `buildPageService(router)` 装配，不再挂载 spark-app 的对话框/选择器宿主。原生系统页 [showDialog](../../tests/runtime/page/runtime/system-page-identity-tabs.test.ts#L236) 打开标准消息框。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未接实服回执。
 
@@ -71,7 +73,7 @@
 
 2026-12-22 [第 1282 批](../data-space-retirement-ledger.md#appworks-contracts-1282)（本地已验）。03。发布页在应用投影缺失或根应用错误时拒绝进入，投影恢复不重新启用旧实例。未改变设计态调用。仍缺弹窗及嵌入的本人授权结果。
 
-2026-12-19 第 1218 批（01-01-03-02-02、01-01-03-02-03，实服只读烟测）。原应用 94 个蓝图节点中，个人菜单含子项共 61 个不同节点，全部能按键对上。其中 48 项的非空目标及场景与蓝图一致。手动进入后落在数据编码，转到[数据空间管理](../../src/views/features/data-platform/data-set-management/ui/data-set-list-page.vue#L21)并刷新，应用键保持一致。[工单候选](03-05-04-work-order.md#验收标准)只命中无目标节点，按[首页选择规则](../../src/platform-adapters/application-access/lowcode-navigation.ts#L509)进入项目蓝图。正式部署直链、逐页打开及撤权待验。
+2026-12-19 第 1218 批（01-01-03-02-02、01-01-03-02-03，实服只读烟测）。原应用 94 个蓝图节点中，个人菜单含子项共 61 个不同节点，全部能按键对上。其中 48 项的非空目标及场景与蓝图一致。手动进入后落在数据编码，转到[数据空间管理](../../src/views/features/data-platform/data-set-management/ui/data-set-list-page.vue#L21)并刷新，应用键保持一致。[工单候选](03-05-04-work-order.md#验收标准)只命中无目标节点，按[首页选择规则](../../src/platform-adapters/application-access/lowcode-navigation.ts#L511)进入项目蓝图。正式部署直链、逐页打开及撤权待验。
 
 2026-12-20 第 1240 批（01-01-03-02-02，工作包 01、02，本地已验）。[应用壳](../../packages/spark-app/src/navigation/useNavigation.ts#L257)按正式根与任务组保留顶部、侧栏和同级入口，[宿主菜单](../../tests/runtime/auth-nav/navigation/blueprint-maintenance-routes.test.ts#L44)按可见顺序分组。明确隐藏的子项退出菜单和首页候选，原直达条件不变。Edge 核顶部、左侧、跟随父项、混排及组外返回。见[本批记录](../data-space-retirement-ledger.md#appworks-blueprint-layout-1240)。
 
@@ -79,7 +81,7 @@
 
 2026-12-16 第 732 批（01-01-03-02-04，本地反向审核）。[刷新与退出联验](../../tests/runtime/auth-nav/navigation/navigation-refresh-lifecycle.test.ts#L16)先打开工单并加载 WORK 数据集，挂起旧导航刷新，再分别切企业、同企业换人或退出。新范围提交时旧调用和数据集已销毁。旧导航随后返回，菜单仍属于新范围，原路由和迟到路由都不存在，原实例按 ID 不可取。换人或换企业后同址重开取得新实例及可用数据集，退出只留登录路由且不再读取应用菜单。范围由夹具注入，未核实服会话。
 
-2026-12-16 第 731 批（01-01-03-02-03，部分已验，非导航入口 blocked）。[蓝图读写](../../packages/spark-project-model/src/io/project-blueprint-record-codec.ts#L65)支持 modal 和 embedded，但[菜单装配](../../src/platform-adapters/application-access/lowcode-navigation.ts#L376)到[运行导航项](../../packages/spark-app/src/navigation/runtime-navigation.ts#L39)未传递 openMode。[发布文件读取期间撤权](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L842)后不交付文件。[流程页专用嵌入](04-02-bindings.md#验收标准)仅证明该宿主，不覆盖通用弹窗或嵌入。配置首页预装也不能证明收藏地址已实际打开。
+[蓝图读写](../../packages/spark-project-model/src/io/project-blueprint-record-codec.ts#L49)区分未设置与嵌入。菜单点击只按适用方式进入独立页面。[流程页专用嵌入](04-02-bindings.md#验收标准)仅覆盖该宿主，不能作为通用弹窗或嵌入的调用证明。
 
 按[入口合同](../../docs/architecture/appworks-project-planning/host-contract-and-data-transfer.md)恢复时，由平台服务方给出当前人、企业、应用绑定下发起节点与目标页面正式引用、允许的调用方式、版本及失效结果的合同和脱敏样本。宿主按当前调用重核，不能由打开方式推导许可，也不能用菜单隐藏判定内部引用失效。缺结果时不建立目标业务调用。
 
@@ -87,7 +89,7 @@
 
 2026-12-16 第 729 批（01-01-03-02-01，本地反向审核）。[工作区不匹配](../../src/App.vue#L311)时只提供一个恢复入口，[点击时重核](../../src/App.vue#L336)登录与当前应用，分别返回登录页、应用目录或当前应用根路径。禁止将原任务路径、参数或片段拼入其他应用。[路径反例](../../tests/app/services/project/application-switch.test.ts#L513)和[提示后切域](../../tests/app/services/project/application-switch.test.ts#L532)核对实际路由替换目标。个人平台入口仍待正式合同和实服验证。
 
-2026-12-15 第 439 批（企业接入、01-01-03-02-04，本地验证）。[页面入口](../../packages/spark-app/src/router/dynamic.ts#L276-L292)和[实例查找](../../packages/spark-app/src/router/dynamic.ts#L323-L329)复核已提交导航所属范围。换会话且导航尚未刷新时，旧实例不可按 ID 找回，缓存名单为空，旧加载不得读取工具或装配场景。[同应用同节点同场景](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L506-L531)刷新后释放旧实例，新会话可独立打开。未验实服。
+2026-12-15 第 439 批（企业接入、01-01-03-02-04，本地验证）。[页面入口](../../packages/spark-app/src/router/dynamic.ts#L276-L292)和[实例查找](../../packages/spark-app/src/router/dynamic.ts#L324-L326)复核已提交导航所属范围。换会话且导航尚未刷新时，旧实例不可按 ID 找回，缓存名单为空，旧加载不得读取工具或装配场景。[同应用同节点同场景](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L506-L531)刷新后释放旧实例，新会话可独立打开。未验实服。
 
 2026-12-14 第 257 批（01-01-03-02-04，本地与单企业浏览器验证）。[应用目录](../../src/views/app/AppList.vue#L216)停用时释放旧查询及订阅，重返时重新读取目录与当前应用。[缓存切换反例](../../tests/app/views/app/app-list-dataview.test.ts#L203)验证原选择失效、旧错误不再显示、当前应用不再提供进入按钮。浏览器另验登录与刷新后均有实际列表内容，退出回公共首页。多标签换应用由本地夹具覆盖。
 

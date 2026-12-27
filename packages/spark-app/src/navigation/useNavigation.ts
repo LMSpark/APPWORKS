@@ -14,7 +14,7 @@ import type { NavigationContext } from './nav-types'
 import { NAV_KEY } from './nav-types'
 import { getDynamicRouter, refreshRoutes } from './nav-access'
 import { CROSS_PROJECT_REF_HOST_ROUTE_NAME } from '../router/cross-project-ref-route'
-import { normalizeNavRuntimePath, resolveNavNodeRuntimeTarget, retainsNavigationReference } from './runtime-target'
+import { findEnabledNavigationItem, normalizeNavRuntimePath, resolveNavNodeRuntimeTarget, retainsNavigationReference } from './runtime-target'
 import type { NavigationActionRegistry } from './action-registry'
 import type { ContextItem } from '@spark-appworks/spark-utils'
 import type {
@@ -38,7 +38,7 @@ import { SYSTEM_PAGE_NAVIGATION_ID_QUERY } from './runtime-navigation'
  * ══════════════════════════════════════════════════════════ */
 
 const PLATFORM_PATH_PREFIX = '/platform'
-type NamedRoutePush = Readonly<{
+type NamedRouteInput = Readonly<{
   routeName: string | symbol
   routePath: string
   inputPath: string
@@ -407,10 +407,12 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
 
   /** 菜单不等待路由结果。正常取消由路由维持原选择，异常拒绝交回宿主。 */
   function submitRoute(target: RouteLocationRaw, method: 'push' | 'replace' = 'push'): void {
-    void router[method](target).catch((error: unknown) => {
-      if (_options?.onNavigationError) _options.onNavigationError(error)
-      else createLogger('navigation').error('页面导航失败', error instanceof Error ? error : {error: String(error)})
-    })
+    void router[method](target).catch(navigationFailed)
+  }
+
+  function navigationFailed(error: unknown): void {
+    if (_options?.onNavigationError) _options.onNavigationError(error)
+    else createLogger('navigation').error('页面导航失败', error instanceof Error ? error : {error: String(error)})
   }
 
   function setContextValue(value: string | number | null) {
@@ -435,7 +437,7 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
    * 导航操作
    * ──────────────────────────────────────────── */
 
-  function pushNamedRoute(command: NamedRoutePush): void {
+  function namedRoute(command: NamedRouteInput): RouteLocationRaw {
     const projectId = route.params['projectId']
     const params: Record<string, string> = {}
     if (command.routePath.startsWith('/apps/')) {
@@ -451,12 +453,12 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
       }
       query[SYSTEM_PAGE_NAVIGATION_ID_QUERY] = command.identityNodeId
     }
-    submitRoute({
+    return {
       ...(command.preserveInputPath ? {path: requested.path} : {name: command.routeName}),
       query,
       hash: requested.hash,
       ...(Object.keys(params).length > 0 ? { params } : {}),
-    })
+    }
   }
 
   function ensureCrossProjectRefHostRoute(): boolean {
@@ -496,35 +498,19 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
     submitRoute(targetPath)
   }
 
-  /**
-   * 导航到指定路径 — 统一从路由表 meta.type 自动判定
-   *
-   * 如果该路径存在 system-page / cross-project-ref 路由，优先按 name 跳转（精确匹配）；
-   * 否则降级为 router.push(path)。
-   * 不再依赖导航节点的 linkTarget 字段 —— 路由表是唯一权威。
-   */
-  function navigateByPath(path: string, identityNode?: RuntimeNavigationItem): void {
-    // 跨应用导航：@app:projectId/path → 委托给外部回调
-    if (path.startsWith('@app:') && _options?.onCrossAppNavigate) {
-      const match = /^@app:([^/]+)(\/.*)?$/.exec(path)
-      if (match?.[1]) {
-        void _options.onCrossAppNavigate(match[1], match[2] ?? '/')
-        return
-      }
-    }
-
+  /** 普通跳转和新窗口使用同一次路由解析，保留重复参数、片段与原生页节点身份。 */
+  function pageLocation(path: string, identityNode?: RuntimeNavigationItem): RouteLocationRaw {
     const targetPath = addApplicationPrefix(path)
     if (identityNode !== undefined) {
       const resolvedTarget = router.resolve(targetPath)
       const selectedRoute = router.getRoutes().find(routeRecord => routeRecord.name === resolvedTarget.name)
       if (selectedRoute?.meta['systemPageIdentityHost'] === true && selectedRoute.name !== undefined) {
-        pushNamedRoute({
+        return namedRoute({
           routeName: selectedRoute.name,
           routePath: selectedRoute.path,
           inputPath: targetPath,
           identityNodeId: identityNode.id,
         })
-        return
       }
     }
 
@@ -537,8 +523,7 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
       )
 
     if (exactSystemRoute?.name !== undefined) {
-      pushNamedRoute({ routeName: exactSystemRoute.name, routePath: exactSystemRoute.path, inputPath: path })
-      return
+      return namedRoute({ routeName: exactSystemRoute.name, routePath: exactSystemRoute.path, inputPath: path })
     }
 
     const targetComparablePath = normalizeComparablePath(targetPath.split(/[?#]/, 1)[0] ?? '')
@@ -552,8 +537,7 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
       )
 
     if (vueRoute?.name !== undefined) {
-      pushNamedRoute({ routeName: vueRoute.name, routePath: vueRoute.path, inputPath: targetPath })
-      return
+      return namedRoute({ routeName: vueRoute.name, routePath: vueRoute.path, inputPath: targetPath })
     }
 
     const crossProjectRoute = router
@@ -564,11 +548,43 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
       )
 
     if (crossProjectRoute?.name !== undefined) {
-      pushNamedRoute({ routeName: crossProjectRoute.name, routePath: crossProjectRoute.path, inputPath: targetPath })
-      return
+      return namedRoute({ routeName: crossProjectRoute.name, routePath: crossProjectRoute.path, inputPath: targetPath })
     }
 
-    submitRoute(targetPath)
+    return targetPath
+  }
+
+  function navigateByPath(path: string, identityNode?: RuntimeNavigationItem): void {
+    if (identityNode?.linkTarget === 'new-tab') {
+      const current = findEnabledNavigationItem(navRoot.items, identityNode.id)
+      const projectId = route.params['projectId']
+      if (!current?.path || current.linkTarget !== 'new-tab' || current.itemKind !== identityNode.itemKind
+        || (current.itemKind !== 'page' && current.itemKind !== 'system-page')
+        || current.path !== identityNode.path || normalizeNavRuntimePath(current.path) !== normalizeNavRuntimePath(path)
+        || current.tool?.projectId !== identityNode.tool?.projectId || current.tool?.pageId !== identityNode.tool?.pageId
+        || current.blueprintScenarioId !== identityNode.blueprintScenarioId
+        || typeof projectId !== 'string' || !projectId || navRoot.projectId !== projectId) {
+        navigationFailed(new Error('页面入口已变化，请刷新菜单后重试'))
+        return
+      }
+      const destination = router.resolve(pageLocation(path, current))
+      if (!destination.matched.length || destination.params['projectId'] !== projectId) {
+        navigationFailed(new Error('新窗口目标不属于当前应用的已登记路由'))
+        return
+      }
+      void openDisplayLink(destination.href).catch(navigationFailed)
+      return
+    }
+    // 跨应用导航：@app:projectId/path → 委托给外部回调
+    if (path.startsWith('@app:') && _options?.onCrossAppNavigate) {
+      const match = /^@app:([^/]+)(\/.*)?$/.exec(path)
+      if (match?.[1]) {
+        void _options.onCrossAppNavigate(match[1], match[2] ?? '/')
+        return
+      }
+    }
+
+    submitRoute(pageLocation(path, identityNode))
   }
 
   function navigateToPath(path: string, node?: RuntimeNavigationItem) {

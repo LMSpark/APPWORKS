@@ -5,6 +5,7 @@
  * AI用途：核对正式节点与后端字段的读写对应，避免 source 成为权限或模型定义来源。
  */
 import { isProjectBlueprintNodeKind, isRecord, type ProjectBlueprintNodeKind } from '@spark-appworks/spark-utils'
+import { BLUEPRINT_NAVIGATION_OPEN_MODES } from '../blueprint/project-blueprint-node'
 import {
   createProjectBlueprintRecord,
   type ProjectBlueprintRecord,
@@ -39,11 +40,17 @@ function flag(value: unknown): boolean {
 type BlueprintNavigation = NonNullable<ProjectBlueprintRecord['navigation']>
 
 function openMode(value: string): BlueprintNavigation['openMode'] {
-  const modes: Record<string, BlueprintNavigation['openMode']> = {
-    '4': 'subsystem', '3': 'current', '2': 'new-window', '1': 'modal', '0': 'embedded',
-    subsystem: 'subsystem', current: 'current', 'new-window': 'new-window', modal: 'modal', embedded: 'embedded',
-  }
-  return modes[value.toLowerCase()]
+  if (!value) return undefined
+  const mode = BLUEPRINT_NAVIGATION_OPEN_MODES.find((name, code) => name === value.toLowerCase() || String(code) === value)
+  if (mode === undefined) throw Error('蓝图 NavigationType 不是已登记的打开方式')
+  return mode
+}
+
+function encodeOpenMode(mode: BlueprintNavigation['openMode']): string | null {
+  if (mode === undefined) return null
+  const code = BLUEPRINT_NAVIGATION_OPEN_MODES.indexOf(mode)
+  if (code < 0) throw Error('蓝图打开方式无法写入 NavigationType')
+  return String(code)
 }
 
 function placement(value: string): BlueprintNavigation['placement'] {
@@ -58,26 +65,25 @@ function placement(value: string): BlueprintNavigation['placement'] {
 export function encodeProjectBlueprintFields(
   node: ProjectBlueprintRecord,
   selectedFields?: readonly string[],
-): Record<string, string | number> {
+): Record<string, string | number | null> {
   if (selectedFields === undefined && node.kind === 'unknown') throw new Error('未知蓝图 kind 不能保存')
   if (selectedFields?.includes('conType') && node.kind === 'unknown') throw new Error('未知蓝图 kind 不能写入 conType')
   const navigation = node.navigation
-  const openModes = { subsystem: '4', current: '3', 'new-window': '2', modal: '1', embedded: '0' }
   const placements = { top: 'Top', left: 'Left', right: 'Right', parent: 'Parent', tabs: 'Tabs', popup: 'Popup' }
-  const fields: Record<string, string | number> = {
+  const fields: Record<string, string | number | null> = {
     name: node.capability.name, memo: node.capability.description ?? '', funCode: node.capability.code ?? '',
     personCharge: node.capability.ownerId ?? '', status: node.capability.deliveryStatus ?? '',
     conType: node.kind === 'unknown' ? '' : node.kind === 'module' ? 'Model' : node.kind === 'page' ? 'Navitem' : node.kind,
     FunName: navigation?.title ?? '', FunOrderValue: navigation?.order ?? 0,
     NavigationImageWxz: navigation?.icon ?? '', NavigationUrl: navigation?.target ?? '', MobileUrl: navigation?.mobileTarget ?? '',
-    NavigationType: navigation?.openMode === undefined ? 0 : openModes[navigation.openMode],
+    NavigationType: encodeOpenMode(navigation?.openMode),
     ChildItemLocation: navigation?.placement === undefined ? '' : placements[navigation.placement],
     NavigationShowType: navigation?.displayMode ?? 0, HorizontalAlignment: navigation?.horizontalAlignment ?? '',
     IsShowAtNav: navigation?.publishInMenu ? 1 : 0, IsShowChildItem: navigation?.showChildren ? 1 : 0,
     BeginGroup: navigation?.beginGroup ? 1 : 0, conid: node.dataSpace?.scenarioId ?? '',
     htmlDesc: node.prototype?.htmlDescription ?? '',
   }
-  return selectedFields === undefined ? fields : Object.fromEntries(selectedFields.map(field => [field, fields[field]]).filter((entry): entry is [string, string | number] => entry[1] !== undefined))
+  return selectedFields === undefined ? fields : Object.fromEntries(selectedFields.map(field => [field, fields[field]]).filter((entry): entry is [string, string | number | null] => entry[1] !== undefined))
 }
 
 /** 将原 query context 的消费行归一化为蓝图记录，保留未知 kind 供领域层诊断。 */

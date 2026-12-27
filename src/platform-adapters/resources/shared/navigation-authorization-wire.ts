@@ -5,6 +5,7 @@
  * AI用途：区分入口拒绝、响应损坏、空菜单与可供蓝图匹配的正式节点。
  * wire 键大小写敏感：NavigationUrl、conId/conid、prowid、childrowid；cfg:/vue: 协议须小写。
  */
+import { BLUEPRINT_NAVIGATION_OPEN_MODES } from '@spark-appworks/spark-project-model'
 import { LowcodeApiError } from '@/platform-adapters/api'
 import { isRecord, requestAjaxResult, type HttpClientBase } from '@spark-appworks/spark-utils'
 import { text } from '@/platform-adapters/wire-text-shared'
@@ -46,6 +47,8 @@ export type LowcodeNavigationAuthorizationItem = Readonly<{
   parentNodeId?: string
   /** 本次查询返回的节点交付状态，缺省时仍须核已保存蓝图。 */
   deliveryStatus?: string
+  /** 树形菜单 NavigationType 对应的正式打开方式。数据库空值表示未配置。 */
+  openMode?: typeof BLUEPRINT_NAVIGATION_OPEN_MODES[number]
   /** 服务返回的导航目标。 */
   target: string
   /** 按目标协议判定的资源种类。 */
@@ -131,12 +134,16 @@ function authorizationItem(value: unknown, projectId: string, enclosingId?: stri
   const status = raw['status']
   if (status !== undefined && status !== null && typeof status !== 'string') throw new LowcodeApiError(0, '运行导航授权项状态必须为文本')
   const deliveryStatus = status?.trim()
+  const modeCode = raw['NavigationType']
+  const openMode = typeof modeCode === 'number' ? BLUEPRINT_NAVIGATION_OPEN_MODES[modeCode] : undefined
+  if (modeCode !== null && modeCode !== undefined && openMode === undefined) throw new LowcodeApiError(0, '运行导航授权项 NavigationType 不是登记的整数')
   const normalizedTarget = target(menuValue(raw, 'NavigationUrl', 'url'))
   const kind = targetKind(normalizedTarget)
   return {
     id,
     ...(parentNodeId === undefined ? {} : {parentNodeId}),
     ...(deliveryStatus ? {deliveryStatus} : {}),
+    ...(openMode === undefined ? {} : {openMode}),
     target: normalizedTarget,
     targetKind: kind,
     formKey: kind === 'cfg' || kind === 'route' || kind === 'vue'

@@ -83,11 +83,11 @@ type NavigationFixtureOptions = {
 let lastNavigationDataSet: NavigationDataSetFixture | undefined
 function createNavigationDataSet(options: NavigationFixtureOptions = {}): NavigationDataSetFixture {
   const scenarioId = LOWCODE_APPLICATION_CATALOG_FORM_KEY
-  const fields = ['rowid', 'SysId', 'prowid', 'FunOrderValue', 'name', 'FunName', 'conType', 'conid', 'NavigationUrl', 'IsShowAtNav']
+  const fields = ['rowid', 'SysId', 'prowid', 'FunOrderValue', 'name', 'FunName', 'conType', 'conid', 'NavigationUrl', 'NavigationType', 'IsShowAtNav']
   const saved = blueprintScenario.tables.Base_NavigationInfo.views.savedProjectNodes
   const dataSet = DataSet.fromJson({scenarioId, tables: {Base_NavigationInfo: {
     modelBinding: {modelId: `${scenarioId}p000`, modelName: 'Base_NavigationInfo'},
-    columns: fields.map(name => ({name, type: name === 'FunOrderValue' || name === 'IsShowAtNav' ? 'number' : 'string', isPrimaryKey: name === 'rowid'})),
+    columns: fields.map(name => ({name, type: name === 'FunOrderValue' || name === 'IsShowAtNav' || name === 'NavigationType' ? 'number' : 'string', isPrimaryKey: name === 'rowid'})),
     views: {default: {autoLoad: false}, ...(options.omitSavedView ? {} : {savedProjectNodes: saved})},
   }}})
   const queries: QueryParams[] = []
@@ -326,13 +326,13 @@ describe('lowcode project navigation projection', () => {
     saveExecutionScope('APP-A')
     const row = {SysId: 'APP-A', prowid: 'ROOT-APP-A', name: '订单', FunName: '订单', conType: 'Navitem', conid: 'SCENE', IsShowAtNav: 1}
     const target = 'vue:/orders?item=A&item=B#details'
-    const saved = { ...row, rowid: 'ORDER', FunOrderValue: 1, NavigationUrl: target }
+    const saved = { ...row, rowid: 'ORDER', FunOrderValue: 1, NavigationUrl: target, NavigationType: 3 }
     const draft = { ...row, rowid: 'DRAFT', FunOrderValue: 0, NavigationUrl: 'vue:/draft' }
     const fixture = createNavigationDataSet({rows: [saved], defaultRows: [draft, saved]})
     vi.mocked(loadLowcodeRuntimeScenario).mockResolvedValue(fixture.dataSet)
     const authorization = vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockResolvedValue({items: [
       {id: 'DRAFT', target: draft.NavigationUrl, targetKind: 'vue', formKey: 'SCENE', children: []},
-      {id: 'ORDER', target, targetKind: 'vue', formKey: 'SCENE', children: []},
+      {id: 'ORDER', target, targetKind: 'vue', formKey: 'SCENE', openMode: 'current', children: []},
     ], contexts: []})
     const navigation = await readLowcodeRuntimeNavigation()
     expect(fixture.queryViews).toEqual(['savedProjectNodes'])

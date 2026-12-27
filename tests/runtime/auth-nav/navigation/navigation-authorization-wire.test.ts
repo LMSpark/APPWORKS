@@ -93,6 +93,21 @@ describe('navigation authorization wire', () => {
       .rejects.toMatchObject({code: 0})
   })
 
+  it('keeps the personal tree opening mode for top, nested and left entries including zero', async () => {
+    const http = new AuthorizationFixtureHttpClient()
+    http.result = {TopMenus: [{id:'G', NavigationType:4, items:[{id:'A', NavigationType:0},{id:'B', NavigationType:1}]}],
+      LeftMenus: [{id:'C', NavigationType:2},{id:'D', NavigationType:3}]}
+    const result = await createNavigationAuthorizationReader(http).readNavigationAuthorization('PROJECT','ROOT')
+    expect(result.items).toMatchObject([{openMode:'subsystem',children:[{openMode:'embedded'},{openMode:'modal'}]},
+      {openMode:'new-window'},{openMode:'current'}])
+  })
+
+  it.each([false,'2',1.5,5,-1,[],{}])('rejects malformed tree NavigationType %j', async value => {
+    const http = new AuthorizationFixtureHttpClient()
+    http.result = {LeftMenus:[{id:'A',NavigationType:value}]}
+    await expect(createNavigationAuthorizationReader(http).readNavigationAuthorization('PROJECT','ROOT')).rejects.toThrow(/NavigationType/)
+  })
+
   it('retains explicit parents across the two collections independently of sibling order', async () => {
     const http = new AuthorizationFixtureHttpClient()
     http.result = {

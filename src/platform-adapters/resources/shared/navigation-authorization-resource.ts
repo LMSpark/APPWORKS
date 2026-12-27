@@ -6,6 +6,7 @@
  */
 import {DataSet, DataViewLocalQuery, type DataView, type QueryParams} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
+import {BLUEPRINT_NAVIGATION_OPEN_MODES} from '@spark-appworks/spark-project-model'
 import {lowcodeApi, lowcodeHttp} from '@/platform-adapters/lowcode-http'
 import {createNavigationAuthorizationReader, type LowcodeNavigationAuthorizationContext,
   type LowcodeNavigationAuthorizationEvidence, type LowcodeNavigationAuthorizationItem} from './navigation-authorization-wire'
@@ -160,6 +161,7 @@ function isAuthorizationItem(value: unknown): value is LowcodeNavigationAuthoriz
   const kind = value['targetKind']
   return typeof value['id'] === 'string' && typeof value['target'] === 'string'
     && (value['parentNodeId'] === undefined || (typeof value['parentNodeId'] === 'string' && value['parentNodeId'].trim() !== ''))
+    && (value['openMode'] === undefined || BLUEPRINT_NAVIGATION_OPEN_MODES.some(mode => value['openMode'] === mode))
     && (value['deliveryStatus'] === undefined || typeof value['deliveryStatus'] === 'string')
     && (kind === 'cfg' || kind === 'empty' || kind === 'external' || kind === 'route' || kind === 'vue')
     && (value['formKey'] === null || typeof value['formKey'] === 'string')

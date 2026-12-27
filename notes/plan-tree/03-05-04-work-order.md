@@ -36,7 +36,7 @@ A、B 按各自配置和数据宿主启用同一正式定义。由[04-03 页面�
 
 2026-12-19 第 1212 批（03-05-04-01，本地）。[再次生成前](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L397)核前次决定所在节点、原文件绑定与原稿。[拒绝候选时](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L517)复核本轮审查稿，只有延续同一稿件才向发布对照交接前次来源。换稿或丢失原稿连续性时仅记录当轮决定。[工单脚本对照](../../tests/app/dev/page-publication-ai-review.ts#L271)在重新生成前、交还审查后分别人工重建同文稿，连续拒绝两轮后不借用旧采纳来源。原稿未换时保留来源。均核正式指针格式及独立重开后的查询动作，服务、模型与发布存储由夹具模拟。A 创建的 X、B 的正式需求修订及独立 Vue 分派版本待建设方提供，未签收实际采用。
 
-2026-12-19 第 1213 批（03-05-04-02，本地）。[运行租户请求头](../../src/platform-adapters/api/lowcode-api.ts#L170)按原会话企业取值，拒绝首尾空白和控制字符。[工单联验](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1498)固定应用归属 A，登记、查询与[同键分派](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1290)按运行企业取数。[同一发布清单重开](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L339)核 B 的异常标识在读取空间和模型前失败，缺少工单模型时零业务查询，正常时按 B 的三个租户头查询 K。四组均在切回 A 后独立装配并查询 A 的 K。使用模拟会话、正式格式清单及模拟模型服务，未证实正式启用记录、实际资源归属与授权。
+2026-12-19 第 1213 批（03-05-04-02，本地）。[运行租户请求头](../../src/platform-adapters/api/lowcode-api.ts#L170)按原会话企业取值，拒绝首尾空白和控制字符。[工单联验](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1500)固定应用归属 A，登记、查询与[同键分派](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1290)按运行企业取数。[同一发布清单重开](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L339)核 B 的异常标识在读取空间和模型前失败，缺少工单模型时零业务查询，正常时按 B 的三个租户头查询 K。四组均在切回 A 后独立装配并查询 A 的 K。使用模拟会话、正式格式清单及模拟模型服务，未证实正式启用记录、实际资源归属与授权。
 
 ## 验收标准
 
@@ -64,7 +64,7 @@ A、B 按各自配置和数据宿主启用同一正式定义。由[04-03 页面�
 
 第 650 批（03-05-04-03，本地集成）。[页面装配](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L82)以独立 PageTool 和 PageRuntime 打开登记与查询配置。缺少命名视图时规则物化报错，零业务请求。登记动作使用表单规则展开后的绑定，经本次实例解析。释放后查询实例按正式键读取，显式定位该行，[标准文本组件](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L36)通过 SparkPageRenderer 显示查询所得标题，未重复请求。配置和服务使用测试夹具，登记动作由测试触发，未验正式版本、浏览器操作及企业启用。
 
-第 649 批（03-05-04-03，本地集成）。[登记与查询视图](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L53)用 B 的 WORK 应用和同一份 TICKETS 计划分别装配 registration 与 lookup。首次查询不允许新增时，直接执行 append-row 取消，零草稿、零写入。获准时仅提交一条新增，回执给出正式键 K，登记视图按 K 自动回读。销毁后新实例按 K 等值查询，取得独立正文和只读字段状态。四次请求含一次写入。模型与 HTTP 响应均为夹具，未加载正式配置页，未证明真实登记、发布启用或与分派共用服务记录。
+第 649 批（03-05-04-03，本地集成）。[登记与查询视图](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L56)用 B 的 WORK 应用和同一份 TICKETS 计划分别装配 registration 与 lookup。首次查询不允许新增时，直接执行 append-row 取消，零草稿、零写入。获准时仅提交一条新增，回执给出正式键 K，登记视图按 K 自动回读。销毁后新实例按 K 等值查询，取得独立正文和只读字段状态。四次请求含一次写入。模型与 HTTP 响应均为夹具，未加载正式配置页，未证明真实登记、发布启用或与分派共用服务记录。
 
 2026-12-15 第 528 批（03-05-04-03，本地集成）。[目标查询前隔离](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1336)在 A 装配未查询的工单视图。切 B 或切回 A 后旧视图均零业务请求，新实例按当前企业、WORK、TICKETS 和 K 查询一次。B 同名模型换数据库或换正式模型 ID 时，A 的预期绑定不能通过装配。模型元数据使用夹具。[模型摘要](../../src/platform-adapters/data-space/runtime.ts#L418)只核模型及执行配置，同摘要可以在新企业重新装配。服务方仍须给出两企业正式引用、归属与授权核验合同。需用同摘要不同归属复验 B 持 A 引用零目标查询、B 自有引用查 K、撤销后已开与新开均拒绝。
 

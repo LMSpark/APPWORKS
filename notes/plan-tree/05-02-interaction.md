@@ -45,11 +45,11 @@
 
 ## 验收标准
 
-2026-12-26 公共包连续落地（05-02-04，本地验证）。[默认桌面通知](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L844)经标准桌面通知组件办理；[宿主通知失败](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L894)上抛。[通知组合式](../../tests/app/composables/use-notifications-desktop.test.ts#L77)走标准组件。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未验实服。
+2026-12-26 公共包连续落地（05-02-04，本地验证）。[默认桌面通知](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L844)经标准桌面通知组件办理；[宿主通知失败](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L894)上抛。[通知组合式](../../tests/app/composables/use-notifications-desktop.test.ts#L78)走标准组件。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未验实服。
 
 2026-12-26 公共包连续落地（05-02-04，本地验证）。[默认全屏切换](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L799)经标准全屏组件办理；[宿主全屏失败](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L839)上抛。[应用壳全屏](../../tests/app/services/project/application-switch.test.ts#L551)走标准组件。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未验实服。
 
-2026-12-26 公共包连续落地（05-02-04，本地验证）。[默认同窗口跳转](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L756)经标准跳转组件办理；[宿主跳转失败](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L794)上抛。[导航跨域自开](../../packages/spark-app/src/tests/use-navigation-actions.test.ts#L209)、[退出回首页](../../tests/app/services/project/application-switch.test.ts#L550)和 [401 回首页](../../tests/runtime/auth-nav/navigation/auth-state-guard.test.ts#L471)走标准组件。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未验实服。
+2026-12-26 公共包连续落地（05-02-04，本地验证）。[默认同窗口跳转](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L756)经标准跳转组件办理；[宿主跳转失败](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L794)上抛。[导航跨域自开](../../packages/spark-app/src/tests/use-navigation-actions.test.ts#L248)、[退出回首页](../../tests/app/services/project/application-switch.test.ts#L550)和 [401 回首页](../../tests/runtime/auth-nav/navigation/auth-state-guard.test.ts#L471)走标准组件。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未验实服。
 
 2026-12-26 公共包连续落地（05-02-04，本地验证）。[导航新标签打开](../../packages/spark-app/src/tests/use-navigation-actions.test.ts#L200)经标准链接打开组件办理。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未验实服。
 
@@ -57,7 +57,7 @@
 
 2026-12-26 公共包连续落地（05-02-04，本地验证）。[默认文件下载](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L634)经标准下载组件办理；[宿主下载失败](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L684)上抛，不改走默认下载。[文件管理页](../../tests/runtime/page/semi-structured/file-data-resource.test.ts#L209)在宿主提供 `downloadFile` 时不再创建浏览器锚点。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未验实服。
 
-2026-12-26 公共包连续落地（05-02-03／05-02-04，本地验证）。[应用壳页面服务](../../tests/runtime/page/runtime/system-page-identity-tabs.test.ts#L211)的对话框走标准消息框；[办理人选择](../../tests/runtime/page/structured-config/workflow/flow-run-page/query/candidates-picker.test.ts#L53)走标准选择框。取消、关闭、替换和无法核对的原值保持原合同。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未验实服。
+2026-12-26 公共包连续落地（05-02-03／05-02-04，本地验证）。[应用壳页面服务](../../tests/runtime/page/runtime/system-page-identity-tabs.test.ts#L212)的对话框走标准消息框；[办理人选择](../../tests/runtime/page/structured-config/workflow/flow-run-page/query/candidates-picker.test.ts#L53)走标准选择框。取消、关闭、替换和无法核对的原值保持原合同。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未验实服。
 
 2026-12-26 公共包连续落地（05-02-04，本地验证）。[工作流设计复制](../../tests/ui/views/workflow-designs.test.ts#L194)、[数据空间列表复制](../../tests/runtime/data-space/catalog.test.ts#L614)和[数据空间设计复制](../../tests/runtime/page/design/native/design-page/data-space-design-page.entry-history-arrays.test.ts#L834)改走页面服务；宿主 `copyText` 优先，不改走浏览器剪贴板。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未验实服。
 
@@ -119,7 +119,7 @@
 
 2026-12-15 第 437 批（05-02-04，本地验证）。[按钮动作绑定](../../packages/spark-component/src/components/containers/layout/action/RendererButton/useActionButtonRuntime.ts#L85-L93)更换动作、视图键、命令、结果方法或结果视图键时使旧监听及原次界面反馈失效。[宿主命令验证](../../tests/ui/renderer/layout/button-row-callback.test.ts#L114-L166)切换命令及切换后恢复原名，已发命令各执行一次，旧结果不提示成功，旧监听不能重发，新点击可办理。只改文案仍接收原次反馈。未验实服。
 
-2026-12-15 第 436 批（05-02-03，本地验证）。[多选事件](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L620-L635)在异步取消后复核原视图、可见范围、原选择和事件次序，仅对仍有效的操作按视图恢复复选框。[真实勾选](../../tests/ui/renderer/data-table/search/current-page-search.test.ts#L112-L134)使用无主键行，按本页搜索隐藏已选项后，分别取消勾选和取消撤选。原集合及可见勾选保持一致，业务回调各一次。未验实服跨页选择。
+2026-12-15 第 436 批（05-02-03，本地验证）。[多选事件](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L619-L634)在异步取消后复核原视图、可见范围、原选择和事件次序，仅对仍有效的操作按视图恢复复选框。[真实勾选](../../tests/ui/renderer/data-table/search/current-page-search.test.ts#L112-L134)使用无主键行，按本页搜索隐藏已选项后，分别取消勾选和取消撤选。原集合及可见勾选保持一致，业务回调各一次。未验实服跨页选择。
 
 2026-12-15 第 434 批（05-02-01，本地验证）。[附加视图复查](../../tests/runtime/page/runtime/page-model-view-binding.test.ts#L389-L413)逐次查询零、false、空串、null 和恢复值，前两项显示原值，两类空值显示占位。读许可变为脱敏、隐藏后分别显示掩码和占位，页面 HTML 不含原文，主视图仍显示 B 的结果。未验实服。
 
@@ -133,7 +133,7 @@
 
 2026-12-14 第 341 批（05-02-01，本地验证）。[详情列表](../../packages/spark-component/src/components/display/non-data-components/structure/DisplayDescriptions/DisplayDescriptions.vue#L49)按 Element Plus 直接子项排版，内部仍由通用渲染器交[详情项](../../packages/spark-component/src/components/display/non-data-components/structure/DisplayDescriptions/DisplayDescriptionsItem.props.ts#L10)读取指定视图。[标签](../../packages/spark-component/src/components/display/data-components/value/DisplayTag/DisplayTag.vue#L60)按展示值选色，空标签不提供关闭入口。[徽标](../../packages/spark-component/src/components/display/data-components/value/DisplayBadge/DisplayBadge.vue#L56)隐藏空值并提示读取失败。[真实控件复验](../../tests/runtime/page/runtime/page-model-view-binding.test.ts#L328)核标题、关闭空载荷、脱敏、隐藏、失败及重查恢复。使用模拟数据来源，未验实服。
 
-2026-12-14 第 340 批（05-02-01，本地验证）。[展示来源](../../packages/spark-component/src/components/display/useDisplayDataSource.ts#L82)分开传递读取失败和可展示值，原视图缺值不回落外层行。[文本](../../packages/spark-component/src/components/display/data-components/value/DisplayText/DisplayText.vue#L14)、[统计](../../packages/spark-component/src/components/display/data-components/value/DisplayStatistic/DisplayStatistic.vue#L9)、[进度](../../packages/spark-component/src/components/display/data-components/visual/DisplayProgress/DisplayProgress.vue#L9)提示失败，缺失数值不补零。[同页双视图](../../tests/runtime/page/runtime/page-model-view-binding.test.ts#L346)核隐藏、保留显式零、失败不展示异常原文、独立视图不变及重新读取恢复。数值控件使用替身核传值，未验实服。
+2026-12-14 第 340 批（05-02-01，本地验证）。[展示来源](../../packages/spark-component/src/components/display/useDisplayDataSource.ts#L84)分开传递读取失败和可展示值，原视图缺值不回落外层行。[文本](../../packages/spark-component/src/components/display/data-components/value/DisplayText/DisplayText.vue#L14)、[统计](../../packages/spark-component/src/components/display/data-components/value/DisplayStatistic/DisplayStatistic.vue#L9)、[进度](../../packages/spark-component/src/components/display/data-components/visual/DisplayProgress/DisplayProgress.vue#L9)提示失败，缺失数值不补零。[同页双视图](../../tests/runtime/page/runtime/page-model-view-binding.test.ts#L346)核隐藏、保留显式零、失败不展示异常原文、独立视图不变及重新读取恢复。数值控件使用替身核传值，未验实服。
 
 2026-12-14 第 252 批（05-02-04，本地阶段回归）。[标准按钮](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L250)派发前重核可见、禁用和忙碌，等待动作链时仅锁原按钮，结束后恢复。[连击与直触](../../tests/ui/renderer/layout/button-row-callback.test.ts#L67)和同页双按钮反例改前共 5 例失败。企业配置读取按最新意图接收，机构范围切换由页面原代次和加载状态控制。标书原保存结果须先确认弹窗才可再查。与[页面运行](04-01-03-02-page-runtime.md#验收标准)合验，定版全仓 859 文件、15661 例通过。页面与数据、原次操作及恢复的正式资源回执及下游仍按原场景另验，跨应用复用另核[公共能力](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-11)。
 

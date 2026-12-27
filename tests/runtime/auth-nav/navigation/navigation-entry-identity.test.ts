@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { defineComponent } from 'vue'
+import { defineComponent, h } from 'vue'
+import { mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { createDynamicRouter } from '@spark-appworks/spark-app'
+import { createDynamicRouter, SYSTEM_PAGE_NAVIGATION_ID_QUERY, useNavigation } from '@spark-appworks/spark-app'
 import { createPageToolPublicationManifest } from '@spark-appworks/spark-page-delivery'
 import { decodeProjectBlueprintRows } from '@spark-appworks/spark-project-model'
 import { lowcodeApi, lowcodeHttp } from '@/platform-adapters/lowcode-http'
@@ -30,10 +31,11 @@ type MenuChange = {
   taskParent?: string
   groupStatus?: string
   taskStatus?: string
+  mode?: number
 }
 
 function menu(change: MenuChange = {}) {
-  const leaf = {SysId: change.app ?? 'APP', pid: change.taskParent ?? 'GROUP', status: change.taskStatus ?? 'ready', conId: 'WORK'}
+  const leaf = {NavigationType: change.mode, SysId: change.app ?? 'APP', pid: change.taskParent ?? 'GROUP', status: change.taskStatus ?? 'ready', conId: 'WORK'}
   return {Code: 200, Result: {
     TopMenus: [
       {id: 'GROUP', pid: change.groupParent ?? 'ROOT', SysId: 'APP', status: change.groupStatus ?? 'ready'},
@@ -76,6 +78,7 @@ it.each([
   {taskParent: 'OTHER'},
   {taskStatus: 'Maintenance'},
   {groupStatus: 'maintenance'},
+  {mode:0}, {mode:1}, {mode:2},
 ])('refreshes the actual menu, landing, direct route and both page readers together for %j', async change => {
   const request = vi.spyOn(lowcodeHttp, 'request').mockResolvedValue(menu())
   const readBlueprintNode = vi.spyOn(runtimeSpace, 'readLowcodeSavedBlueprintNode').mockImplementation(async input =>
@@ -102,7 +105,7 @@ it.each([
   expect.soft(homeIds()).toEqual(['READY'])
   expect.soft(available('ORDER')).toBe(0)
   expect(available('READY')).toBe(1)
-  expect.soft((await config()).state).toBe('BLUEPRINT_ONLY')
+  expect.soft((await config()).state).toBe(change.mode === undefined ? 'BLUEPRINT_ONLY' : 'IDENTITY_CONFLICT')
   await expect.soft(native()).rejects.toThrow('NATIVE_DATASET_PLAN_NAVIGATION_UNAUTHORIZED')
   request.mockResolvedValue(menu())
   await dynamic.refreshRoutes()
@@ -166,3 +169,59 @@ it.each([{taskParent: 'OTHER'}, {groupStatus: 'maintenance'}])(
     expect(files).toHaveBeenCalledTimes(2)
   },
 )
+
+it('opens the granted native node from a tree response in a new window and reopens the original route', async () => {
+  const row = {SysId:'APP',prowid:'ROOT',name:'订单',FunName:'订单',conType:'Navitem',conid:'SCENE',IsShowAtNav:1}
+  const target = 'vue:/orders?item=A&item=B#details'
+  const saved = decodeProjectBlueprintRows([
+    {...row,rowid:'ORDER',FunOrderValue:1,NavigationUrl:target,NavigationType:2},
+    {...row,rowid:'CURRENT',FunOrderValue:2,NavigationUrl:'cfg:orders',NavigationType:3},
+  ])
+  vi.spyOn(lowcodeHttp,'request').mockResolvedValue({Code:200, Result:{TopMenus:[
+    {id:'ORDER',NavigationUrl:target,conId:'SCENE',NavigationType:2},
+    {id:'CURRENT',NavigationUrl:'cfg:orders',conId:'SCENE',NavigationType:3},
+  ]}})
+  const authorization = await readNavigationAuthorizationDataView({applicationId:'APP',navigationRootId:'ROOT',assertCurrent})
+  const navTree = assembleLowcodeRuntimeNavigation({...application,records:saved,authorization})
+  expect(navTree.items.find(item => item.id === 'ORDER')).toMatchObject({linkTarget:'new-tab',path:'/orders?item=A&item=B#details'})
+  expect(Array.from(readLowcodeBusinessHomeCandidates(navTree)).map(item => item.nodeId)).toEqual(['CURRENT'])
+  expect(navTree.homePath).toContain('/__page/CURRENT')
+
+  const page = defineComponent({setup:() => () => h('main','orders')})
+  const router = createRouter({history:createMemoryHistory(),routes:[{path:'/apps/:projectId/start',component:page}]})
+  const dynamic = createDynamicRouter({router,pageComponent:page,applicationPathPrefix:'/apps/:projectId',
+    loadNavigation:async () => navTree,componentMap:{'/orders':page}})
+  await dynamic.registerRoutes()
+  await router.push('/apps/APP/start')
+  const open = vi.spyOn(window,'open').mockReturnValue(window)
+  const wrapper = mount(defineComponent({setup() {
+    const nav = useNavigation(navTree)
+    return () => h('button',{onClick:() => nav.navigateTo(navTree.items.find(item => item.id === 'ORDER')!)})
+  }}),{global:{plugins:[router]}})
+  try {
+    await wrapper.get('button').trigger('click')
+    expect(router.currentRoute.value.fullPath).toBe('/apps/APP/start')
+    const address = new URL(String(open.mock.calls[0]?.[0]))
+    expect(address.searchParams.getAll('item')).toEqual(['A','B'])
+    expect(address.searchParams.get(SYSTEM_PAGE_NAVIGATION_ID_QUERY)).toBe('ORDER')
+    await router.push(address.pathname + address.search + address.hash)
+    expect(router.currentRoute.value.meta['nodeId']).toBe('ORDER')
+    expect(dynamic.getSystemPageInstance(router.currentRoute.value)).toBeDefined()
+  } finally {
+    wrapper.unmount()
+    open.mockRestore()
+  }
+})
+
+it.each(['cfg:orders','vue:/orders'] as const)('keeps internal calls and mode conflicts off direct routes for %s', async target => {
+  const http = vi.spyOn(lowcodeHttp,'request')
+  for (const [savedMode, grant] of [[0,0],[1,1],[3,2],[2,null],[null,1]] as const) {
+    const saved = decodeProjectBlueprintRows([{...task,SysId:'APP',IsShowAtNav:1,rowid:'NODE',prowid:'ROOT',
+      NavigationUrl:target,NavigationType:savedMode,FunName:'订单'}])
+    http.mockResolvedValue({Code:200,Result:{TopMenus:[{id:'NODE',NavigationUrl:target,conId:'WORK',NavigationType:grant}]}})
+    const authorization = await readNavigationAuthorizationDataView({applicationId:'APP',navigationRootId:'ROOT',assertCurrent})
+    const projection = assembleLowcodeRuntimeNavigation({...application,records:saved,authorization})
+    expect(projection.items.some(item => item.id === 'NODE')).toBe(false)
+    expect([...readLowcodeBusinessHomeCandidates(projection)]).toEqual([])
+  }
+})

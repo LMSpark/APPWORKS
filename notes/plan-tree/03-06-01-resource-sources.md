@@ -27,7 +27,7 @@
 
 2026-12-20 [第 1246 批](../data-space-retirement-ledger.md#appworks-shared-host-1246)（03-06-01-02、03-06-01-03，本地已验）。复制表按原表头和非空字段集合核全部新增。数据库与数据表登记共用单记录回执和原键回读，空结果、丢回执及重读不得造成重复创建。验证撤回草稿、缺正式键、回读失败重查及复制时多出视图，回读重试不重发。
 
-第 1088 批（03-06-01-03，本地验证）。[关系结构保存](../../tests/runtime/page/database/catalog/table-and-view-page.relations-and-commands.test.ts#L720)要求主从端点与字段查询完整，写入前再次核对两次原查询、可读字段与编辑快照。查询重置、原表改名或字段未读全时保留原草稿，零提交。[应用名称](../../tests/runtime/page/database/catalog/table-and-view-page.catalog-and-dialogs.test.ts#L1274)只按正式键解析，带首尾空格的引用保留原值，不套用其他应用名称。实服关系版本及重开仍待验。
+第 1088 批（03-06-01-03，本地验证）。[关系结构保存](../../tests/runtime/page/database/catalog/table-and-view-page.relations-and-commands.test.ts#L720)要求主从端点与字段查询完整，写入前再次核对两次原查询、可读字段与编辑快照。查询重置、原表改名或字段未读全时保留原草稿，零提交。[应用名称](../../tests/runtime/page/database/catalog/table-and-view-page.catalog-and-dialogs.test.ts#L1276)只按正式键解析，带首尾空格的引用保留原值，不套用其他应用名称。实服关系版本及重开仍待验。
 
 第 883 批（03-06-01-04，JSON 定义和业务值）。[新增和导入](../../src/views/features/data-platform/semi-structured/json-data/ui/json-data-script-host.ts#L176)分别确认正文和目录后，按[原键及新增时的完整路径](../../src/platform-adapters/resources/semi-structured/json-data/document-resource.ts#L124)核对登记。回读缺行或改指时，保留已保存提示和[重新读取](../../src/views/features/data-platform/semi-structured/json-data/ui/json-data-script-host.ts#L102)，不装载替代文件，不重放任一写入。[页面复核](../../tests/runtime/page/semi-structured/json-data-page.test.ts#L553)覆盖缺行、同键换文件和恢复。[空白正文](../../src/platform-adapters/resources/semi-structured/json-data/document-resource.ts#L88)提示核实原文件，禁止按空对象编辑，[对照](../../tests/runtime/page/semi-structured/json-data-page.test.ts#L604)确认合法空对象和空数组仍可重开。[嵌套值](../../tests/runtime/page/semi-structured/json-document-file.test.ts#L28)保留显式空值和布尔值。待服务方核原文件版本条件及两项原次回执，再由消费应用按正式来源与命名视图独立查询。
 

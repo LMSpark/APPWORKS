@@ -75,7 +75,7 @@
 
 2026-12-14 第 270 批（03-02-02，本地验证）。多行更新在[暂存前](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts#L497)核对原查询和所有目标的后续编辑，预检结果仅限原工作区使用一次。[七项用例](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L251)覆盖重新查询、后续人工编辑、复制、跨工作区、重复暂存及正常更新和混合保存。
 
-2026-12-14 第 269 批（03-02-02，本地验证）。单叶、多叶、混合新增均由[原树更新命令](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L49)传入原名称、需求及目标字段。[重载预检](../../src/platform-adapters/project/blueprint-workspace/blueprint-node-form.ts#L137)在编辑前拒绝原值变化、字段增减或目标值不符。[DataView 五例](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L289)覆盖合法差异和四项拒绝，拒绝时无暂存及保存请求。
+2026-12-14 第 269 批（03-02-02，本地验证）。单叶、多叶、混合新增均由[原树更新命令](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L49)传入原名称、需求及目标字段。[重载预检](../../src/platform-adapters/project/blueprint-workspace/blueprint-node-form.ts#L135)在编辑前拒绝原值变化、字段增减或目标值不符。[DataView 五例](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L289)覆盖合法差异和四项拒绝，拒绝时无暂存及保存请求。
 
 2026-12-14 第 268 批（03-02-02，本地验证）。[工作区投影](../../src/services/project-planning/project-planning-ai-runner.ts#L434)按本次命令核对改名和需求，未改字段仍以原输入为准。正式记录已保存但投影过期时保留原回执，拒绝覆盖工作区。[单叶六例](../../tests/app/services/project-planning-ai-runner.test.ts#L318)覆盖两项合法变更、两项过期投影和两项并发改动。
 
@@ -93,7 +93,7 @@
 
 2026-12-13 第 176 批（03-02-02，[范围核对](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L246)和[启动反例](../../tests/app/services/project-planning-ai-runner.test.ts#L127)本地已核）。局部策划启动前按原选节点逐一核对当次蓝图。缺项、重复或无效选择不得缩为部分材料继续生成。显式空选保持仅项目材料，未指定范围仍按需求和附件筛选。
 
-2026-12-13 第 175 批（03-02-01，[准备与审批](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L739)及[需求变化反例](../../tests/app/dev/dev-state-project-planning.test.ts#L218)本地已核）。项目策划在点击时确定需求和蓝图修订，准备期间变化则停止原次生成，保留新需求供人工确认。
+2026-12-13 第 175 批（03-02-01，[准备与审批](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L741)及[需求变化反例](../../tests/app/dev/dev-state-project-planning.test.ts#L218)本地已核）。项目策划在点击时确定需求和蓝图修订，准备期间变化则停止原次生成，保留新需求供人工确认。
 
 2026-12-13 第九十二批核[删除派发前的执行域变化](../../src/views/features/application/application-function-management/ui/use-application-function-prototype.ts#L363)。原查询仍有效时撤销本次未发出的删除，恢复原版本行。若已重新查询，则旧操作不能清除新查询下同键行的待删除标记。[两项页面反例](../../tests/app/features/application/application-function-management/application-function-page-entry.ai-and-prototype.test.ts#L971)均要求零派发。
 

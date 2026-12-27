@@ -52,6 +52,12 @@ export function indexBlueprintNavigationGrants(
   return {grants, paused}
 }
 
+/** 页面须有同一种入口。弹窗和嵌入需要发起方的正式引用，不能改走菜单或直达地址。 */
+export function matchesDirectPageMode(record: ProjectBlueprintRecord, grant: LowcodeNavigationAuthorizationItem): boolean {
+  const mode = record.navigation?.openMode
+  return mode === grant.openMode && mode !== 'modal' && mode !== 'embedded'
+}
+
 /** 配置入口的个人授权必须与蓝图的工具目标及主场景同时匹配。 */
 export function matchesConfigPageGrant(item: LowcodeNavigationAuthorizationItem, target: string, scenarioId: string | undefined): boolean {
   return item.targetKind === 'cfg' && item.target === target && item.formKey === (scenarioId ?? null)
@@ -118,7 +124,7 @@ export async function verifyLowcodeNativeApplicationPlan(command: Readonly<{
   command.assertCurrent()
   const granted = findAvailableBlueprintEntryGrant(leaf, authorization.items, command.nodeId)
   if (lowcodeApi.application.get()?.navigationRootId !== active.navigationRootId
-    || !matchesVuePageGrant(granted, target, command.scenarioId)) {
+    || !granted || !matchesDirectPageMode(leaf, granted) || !matchesVuePageGrant(granted, target, command.scenarioId)) {
     throw new Error('NATIVE_DATASET_PLAN_NAVIGATION_UNAUTHORIZED: 当前人缺少本入口和主场景的正式授权')
   }
 }

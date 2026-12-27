@@ -42,7 +42,7 @@
 
 2026-12-26 公共包连续落地（05-01-03-02，本地已验）。标准组件包登记 [r-location](../../packages/spark-component/src/components/register-renderers.ts#L183)。[注册反例](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L727)核该组件进入运行登记。默认同窗口跳转由 [assignDisplayLocation](../../packages/spark-component/src/components/display/non-data-components/feedback/DisplayLocation/show-display-location.ts#L48) 持有。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未接实服回执。
 
-2026-12-26 公共包连续落地（05-01-03-02，本地已验）。[应用导航新标签](../../packages/spark-app/src/navigation/useNavigation.ts#L619)与[外链页新标签打开](../../packages/spark-app/src/router/external-link-frame-page.ts#L165)改走公开的 `openDisplayLink`。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未接实服回执。
+2026-12-26 公共包连续落地（05-01-03-02，本地已验）。[应用导航新标签](../../packages/spark-app/src/navigation/useNavigation.ts#L635)与[外链页新标签打开](../../packages/spark-app/src/router/external-link-frame-page.ts#L165)改走公开的 `openDisplayLink`。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未接实服回执。
 
 2026-12-26 公共包连续落地（05-01-03-02，本地已验）。标准组件包登记 [r-link-opener](../../packages/spark-component/src/components/register-renderers.ts#L181)。[注册反例](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L682)核该组件进入运行登记。默认打开链接由 [openDisplayLink](../../packages/spark-component/src/components/display/non-data-components/feedback/DisplayLinkOpener/show-display-link-opener.ts#L34) 持有。页面服务默认路径调用该封装。本轮不跑会 `listen` 的全量测试；定向与跨层、`pnpm run verify` 通过。未接实服回执。
 
@@ -62,7 +62,7 @@
 
 2026-12-25 公共包连续落地（05-01-03-02，本地已验）。标准组件包登记 [r-message 与 r-loading](../../packages/spark-component/src/components/register-renderers.ts#L170)。[注册反例](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L251)核两类组件进入运行登记。Element Plus 轻提示由 [showDisplayMessage](../../packages/spark-component/src/components/display/non-data-components/feedback/DisplayMessage/show-display-message.ts#L13) 持有，全局遮罩由 [openDisplayLoading](../../packages/spark-component/src/components/display/non-data-components/feedback/DisplayLoading/show-display-loading.ts#L16) 持有。页面服务默认路径调用这两处，不再直调 `ElMessage`。根测试首轮因 worker 内存不足未定版；独立复跑超时文件通过后，定版 `--maxWorkers=3` 954 文件 21,059 项通过。未接实服回执。
 
-2026-12-25 公共包连续落地（05-01-03-02，本地已验）。[工具栏按钮不按自动首选行隐藏](../../tests/ui/renderer/layout/renderer-toolbar.test.ts#L916)，[链接与按钮同样只认显式行](../../tests/ui/renderer/renderer-link-permission.test.ts#L187)。表单按钮仍按表单当前行核许可。[RendererButton.vue 122](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L122) 与 [RendererLink.vue 63](../../packages/spark-component/src/components/containers/layout/navigation/RendererLink/RendererLink.vue#L63) 不再把自动首选当作许可范围。[对话框失败](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L198)、[导航失败](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L211)与[缺选择能力](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L227)明确失败。用户取消仍返回 cancel/close/`null`。`showLoading` 仍只记日志。配置页打开后[按原服务商键显式选中认证行](../../tests/runtime/page/api-provider/api-pages.providers-and-receipts.test.ts#L170)。根测试 `pnpm run test:run` 954 文件 21,054 项通过。未接实服回执。
+2026-12-25 公共包连续落地（05-01-03-02，本地已验）。[工具栏按钮不按自动首选行隐藏](../../tests/ui/renderer/layout/renderer-toolbar.test.ts#L916)，[链接与按钮同样只认显式行](../../tests/ui/renderer/renderer-link-permission.test.ts#L187)。表单按钮仍按表单当前行核许可。[RendererButton.vue 122](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L122) 与 [RendererLink.vue 63](../../packages/spark-component/src/components/containers/layout/navigation/RendererLink/RendererLink.vue#L63) 不再把自动首选当作许可范围。[对话框失败](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L199)、[导航失败](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L212)向调用方报告异常。[默认选择器](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L250)不依赖浏览器输入框，取消与异常分开处理。[全局加载](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L318)按嵌套次数关闭。配置页打开后[按原服务商键显式选中认证行](../../tests/runtime/page/api-provider/api-pages.providers-and-receipts.test.ts#L170)。根测试 `pnpm run test:run` 954 文件 21,054 项通过。未接实服回执。
 
 2026-12-25 公共包连续落地（05-01-03-02，本地已验）。[文件字段与实体选择缺页面服务](../../packages/spark-component/src/tests/runtime/file-field-actions.test.ts#L21)明确失败，不再返回空数组或 `null`。根测试 `--maxWorkers=3` 954 文件 21,034 项通过。未接实服回执。
 
@@ -72,7 +72,7 @@
 
 2026-12-25 公共包连续落地（05-01-03-02，本地已验）。[保存按钮按声明视图核许可](../../tests/ui/renderer/layout/renderer-toolbar.test.ts#L959)：继承工具栏视图可写、声明的 `other` 视图撤写后按钮禁用。[无继承视图的保存按钮](../../tests/ui/renderer/layout/renderer-toolbar.test.ts#L993)按 `scenarioId` 派发，不再静默吞掉点击。[hostActionDisabled](../../packages/spark-component/src/components/containers/layout/action/RendererButton/useActionButtonRuntime.ts#L126) 对 `save-dataset` 走场景范围许可。根测试 `--maxWorkers=3` 953 文件 21,005 项通过。未接实服回执。
 
-2026-12-24 公共包连续落地（05-01-03-02-04，本地已验）。[确认期间剩余动作](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L304)在触发行与当前行不同时按声明取原目标；确认时切行后零误提交。根测试 `--maxWorkers=3` 953 文件 20,986 项通过。未接实服回执。
+2026-12-24 公共包连续落地（05-01-03-02-04，本地已验）。[确认期间剩余动作](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L305)在触发行与当前行不同时按声明取原目标；确认时切行后零误提交。根测试 `--maxWorkers=3` 953 文件 20,986 项通过。未接实服回执。
 
 2026-12-24 公共包连续落地（05-01-03-02-02，本地已验）。[同一调用同表命名视图](../../tests/runtime/page/spark-page-renderer-event-lifecycle.test.ts#L200)一侧改当前行、选择集和草稿后，另一侧保持原值。根测试 `--maxWorkers=3` 953 文件 20,966 项通过。未接实服回执。
 
@@ -84,7 +84,7 @@
 
 2026-12-24 公共包连续落地（05-01-03-02-04，本地已验）。[宿主命令行参数](../../packages/spark-component/src/page/actions/action-executor.ts#L102) 有触发行用触发行，否则只认显式当前行。[工具栏宿主命令](../../tests/ui/renderer/layout/renderer-toolbar.test.ts#L822) 在自动首选下零派发，显式选中后只派发原键一次。
 
-2026-12-23 公共包连续落地（05-01-03-02-04，本地已验）。[RendererButton](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L103) 行内按钮仍用本次触发行；无行作用域的工具栏按钮不把自动当前行当作动作目标。[工具栏反例](../../tests/ui/renderer/layout/renderer-toolbar.test.ts#L780) 覆盖自动首选时删除当前行禁用、显式选中后只删原行。
+2026-12-23 公共包连续落地（05-01-03-02-04，本地已验）。[RendererButton](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L105) 行内按钮仍用本次触发行；无行作用域的工具栏按钮不把自动当前行当作动作目标。[工具栏反例](../../tests/ui/renderer/layout/renderer-toolbar.test.ts#L780) 覆盖自动首选时删除当前行禁用、显式选中后只删原行。
 
 2026-12-23 公共设计契约（05-01-03-02-02，本地已验）。组件 `dataViewKey`、动作描述和 JSON 选项键改为 `DataViewKey`。[JsonObjectForm](../../packages/spark-component/src/components/fields/data-components/text/FieldJson/JsonObjectForm.vue#L26) 在 Schema 声明了 `x-optionDataViewKey` 但键非法时明确报错，不回退静态候选。[field-json-view-options.test.ts 80](../../tests/ui/field/text/field-json-view-options.test.ts#L80) 覆盖空串、缺场景和缺失视图。
 
@@ -144,13 +144,13 @@
 
 2026-12-14 第 246 批（05-01-03-02-04，本地验证）。[行消息](../../packages/spark-component/src/page/actions/action-message-row.ts#L28)按[第 317 批来源约束](03-04-resources.md#验收标准)核原行身份，标准镜像不提供展示值或许可。确认分支复核原行、查询、模板和获准展示内容，变化时不展示原消息、不执行成功续接。[十四项场景](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1042)区分触发行和当前行，覆盖同键重查、换视图、字段变化、空来源及副本改值。
 
-2026-12-14 第 245 批（05-01-03-02-04，本地验证）。[新增目标](../../packages/spark-component/src/page/actions/action-data.ts#L107)在外层确认或输入前固定视图、配置与继承来源，派发前复核触发行、原查询、可读字段和新增许可。[继承反例](../../tests/runtime/data-view/append-action-cases.ts#L15)区分原触发行与当前行，输入或目标失效不得新增。[跨视图返回](../../tests/runtime/data-view/append-action-cases.ts#L103)已派发一次后，父视图、目标视图切换或页面释放不再定位、提示或续接。
+2026-12-14 第 245 批（05-01-03-02-04，本地验证）。[新增目标](../../packages/spark-component/src/page/actions/action-data.ts#L109)在外层确认或输入前固定视图、配置与继承来源，派发前复核触发行、原查询、可读字段和新增许可。[继承反例](../../tests/runtime/data-view/append-action-cases.ts#L15)区分原触发行与当前行，输入或目标失效不得新增。[跨视图返回](../../tests/runtime/data-view/append-action-cases.ts#L103)已派发一次后，父视图、目标视图切换或页面释放不再定位、提示或续接。
 
 2026-12-14 第 244 批（05-01-03-02，本地验证）。[保存确认](../../packages/spark-component/src/page/actions/action-data.ts#L976)固定原空间、请求键策略和保存参数。[数据层](../../packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts#L73)按实际保存范围核对视图、待提交行及草稿，不预建批次。指定表未指定视图时只核默认视图。[十五项用例](../../tests/runtime/page/save-dataset-recovery.test.ts#L462)核查改值、同值重写、增行、换空间、请求键与模式变化、取消和嵌套分支，保留未选行编辑及未选视图隔离。
 
 2026-12-14 第 243 批（05-01-03-02，本地验证）。[确认分支](../../packages/spark-component/src/page/actions/action-executor.ts#L827)固定视图与撤销范围，[数据层](../../packages/spark-data/src/strategies/request/discard-pending-delegate.ts#L83)复用原草稿校验。单行撤销只核原行，整表撤销另核全部待处理键与[暂离视图的后续意图](../../packages/spark-data/src/tests/dataset/dataset-save-journal-projection.test.ts#L52)。[十二项用例](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L952)覆盖范围变化、换行、同值重写、换视图及嵌套、取消和成功续接。目标变化时保留编辑并停止续接。
 
-2026-12-14 第 242 批（05-01-03-02，本地验证）。[清空列表](../../packages/spark-component/src/page/actions/action-clear-rows.ts#L13)作用于原视图整组行，单独移动当前行不改变列表。直接确认和[外层确认](../../packages/spark-component/src/page/actions/action-executor.ts#L848)均固定原绑定、查询、行对象和主键字段，执行前重核逐行许可。[十项用例](../../tests/ui/component/zero-code-events.test.ts#L1343)覆盖正常清空、移动当前行、同键替换、换视图、外层及取消分支、嵌套确认、页面释放、换键、许可收回。失效时保留列表，不执行成功续接。
+2026-12-14 第 242 批（05-01-03-02，本地验证）。[清空列表](../../packages/spark-component/src/page/actions/action-clear-rows.ts#L13)作用于原视图整组行，单独移动当前行不改变列表。直接确认和[外层确认](../../packages/spark-component/src/page/actions/action-executor.ts#L848)均固定原绑定、查询、行对象和主键字段，执行前重核逐行许可。[十项用例](../../tests/ui/component/zero-code-events.test.ts#L1344)覆盖正常清空、移动当前行、同键替换、换视图、外层及取消分支、嵌套确认、页面释放、换键、许可收回。失效时保留列表，不执行成功续接。
 
 2026-12-14 第 241 批（05-01-03-02，本地验证）。[负责人办理目标](../../src/views/features/application/application-manager/model/application-manager-model.ts#L337)在打开时核对原应用、关系、原人员和字段许可。[候选查询](../../src/views/features/application/application-manager/ui/application-reference-dialog.vue#L53)在派发前复核，按人员引用读回后再次复核才允许暂存。[五项反例](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L112)覆盖撤销后的搜索、翻页、确认，人员核验迟回及编辑时原负责人已变。保留人员主键 ID 与关系引用 rowid 的独立核验。
 

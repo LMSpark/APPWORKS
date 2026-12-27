@@ -139,7 +139,7 @@ function flatten(root: ProjectBlueprintTreeNodeData): ProjectBlueprintTreeNodeDa
   return [root, ...(root.children ?? []).flatMap(flatten)]
 }
 
-function wireFields(node: ProjectBlueprintTreeNodeData): Record<string, string | number> {
+function wireFields(node: ProjectBlueprintTreeNodeData): Record<string, string | number | null> {
   const record = decodeProjectBlueprintRows([node.source])[0]
   if (!record) throw new Error(`蓝图 DataView 移动节点缺少正式 wire 投影：${node.nodeId}`)
   return encodeProjectBlueprintFields({ ...record, parentNodeId: node.parentNodeId, ...(node.navigation === undefined ? {} : { navigation: node.navigation }) })

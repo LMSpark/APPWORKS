@@ -126,8 +126,8 @@ export function resolveNavNodeRuntimeTarget(node: RuntimeNavigationItem): NavNod
   return redirect === undefined ? { kind: 'container' } : { kind: 'container', redirect }
 }
 
-/** 点击及引用页装配共同核对唯一节点，父级禁用传递至子项。 */
-export function findNavigationReference(items: readonly RuntimeNavigationItem[], id: string): RuntimeNavigationItem | undefined {
+/** 新窗口和跨项目引用共用菜单唯一性及父级禁用判断。 */
+export function findEnabledNavigationItem(items: readonly RuntimeNavigationItem[], id: string): RuntimeNavigationItem | undefined {
   let matches = 0
   let reference: RuntimeNavigationItem | undefined
   function visit(nodes: readonly RuntimeNavigationItem[], disabled: boolean): void {
@@ -135,13 +135,19 @@ export function findNavigationReference(items: readonly RuntimeNavigationItem[],
       const blocked = disabled || node.disabled === true
       if (node.id === id) {
         matches++
-        if (!blocked && !node.refBroken && node.itemKind === 'ref') reference = node
+        if (!blocked && !node.refBroken) reference = node
       }
       if (node.children) visit(node.children, blocked)
     }
   }
   visit(items, false)
   return matches === 1 ? reference : undefined
+}
+
+/** 引用宿主只能接收正式引用节点。 */
+export function findNavigationReference(items: readonly RuntimeNavigationItem[], id: string): RuntimeNavigationItem | undefined {
+  const node = findEnabledNavigationItem(items, id)
+  return node?.itemKind === 'ref' ? node : undefined
 }
 
 /** 标题和排序变化不影响原目标。 */

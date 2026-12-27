@@ -703,14 +703,14 @@
     {
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "packages/spark-project-model/src/tests/io/project-blueprint-record-store.test.ts",
-      "sourceLine": 211,
+      "sourceLine": 219,
       "scope": "test",
       "method": "POST"
     },
     {
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "packages/spark-project-model/src/tests/io/project-blueprint-record-store.test.ts",
-      "sourceLine": 282,
+      "sourceLine": 290,
       "scope": "test"
     },
     {
@@ -1733,7 +1733,7 @@
     {
       "expression": "/api/FormDesign/GetNavigationMenus/{dynamic}/{dynamic}",
       "sourceFile": "src/platform-adapters/resources/shared/navigation-authorization-wire.ts",
-      "sourceLine": 231,
+      "sourceLine": 238,
       "scope": "app-composition",
       "method": "GET",
       "pathCandidateCount": 1,

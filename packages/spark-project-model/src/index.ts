@@ -66,6 +66,7 @@ export type {
 } from './blueprint/project-blueprint-document'
 
 export {
+  BLUEPRINT_NAVIGATION_OPEN_MODES,
   isProjectBlueprintTreeNodeData,
   projectNodeDeliveryKind,
 } from './blueprint/project-blueprint-node'

@@ -130,7 +130,7 @@ export async function readSavedBlueprintNodeView(dataSet: DataSet, input: SavedB
   return view
 }
 
-const ENTRY_FIELDS = ['rowid', 'SysId', 'conid', 'NavigationUrl', 'IsShowAtNav', 'status'] as const
+const ENTRY_FIELDS = ['rowid', 'SysId', 'conid', 'NavigationUrl', 'NavigationType', 'IsShowAtNav', 'status'] as const
 const ENTRY_LABEL_FIELDS = ['prowid', 'conType', 'FunName', 'name'] as const
 
 /** 以原节点键在指定项目查询，按需请求发布字段。 */

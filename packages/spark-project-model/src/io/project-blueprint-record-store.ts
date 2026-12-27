@@ -64,7 +64,9 @@ type ProjectBlueprintMutableField = typeof PROJECT_BLUEPRINT_MUTABLE_FIELDS[numb
  * @property Total 随策划变更提交的总量值，以服务回读为准。
  * @property VersionId 用于定位本次蓝图记录的版本。
  */
-type BlueprintPatchFields = Partial<Record<ProjectBlueprintMutableField, string | number>>
+type BlueprintPatchFields = {
+  [Field in ProjectBlueprintMutableField]?: Field extends 'NavigationType' ? string | number | null : string | number
+}
 /**
  * 一次节点修改提交的只读字段集合，仅包含调用方实际提供的可变字段。
  * @property BeginGroup 记录当前导航项是否开启新分组。
@@ -149,7 +151,7 @@ export class ProjectBlueprintRecordStore {
     if (!normalizedProjectId || normalizedProjectId !== projectId || !normalizedNodeId || normalizedNodeId !== nodeId) {
       throw Error('正式蓝图查询缺少有效的项目或节点原键')
     }
-    const identityFields = ['rowid', 'SysId', 'conid', 'NavigationUrl', 'IsShowAtNav', 'VersionId', 'status']
+    const identityFields = ['rowid', 'SysId', 'conid', 'NavigationUrl', 'NavigationType', 'IsShowAtNav', 'VersionId', 'status']
     const context = await this.#owner.query(this.#identity, {
       filter: DataViewFilter.group({logic: 'and', filters: [
         {field: 'sysid', operator: 'eq', value: projectId}, {field: 'rowid', operator: 'eq', value: nodeId},
@@ -184,9 +186,9 @@ export class ProjectBlueprintRecordStore {
     const {context, records} = await this.readQuery(projectId)
     const preimage = records.find(record => record.nodeId === normalizedNodeId)
     if (preimage === undefined) throw new Error(`项目中不存在导航节点 ${normalizedNodeId}`)
-    const writes: Array<[ProjectBlueprintMutableField, string | number]> = []
+    const writes: Array<[ProjectBlueprintMutableField, string | number | null]> = []
     for (const [field, value] of entries) {
-      if (!isMutableField(field)) {
+      if (!isMutableField(field) || (value === null && field !== 'NavigationType')) {
         throw new Error(`导航字段不属于蓝图写入合同：${field}`)
       }
       if (context.fieldAccess(normalizedNodeId, field).write !== 'allowed') throw new Error(`后端权限不允许修改导航字段 ${field}`)
@@ -197,7 +199,7 @@ export class ProjectBlueprintRecordStore {
     if (readback === undefined) throw new Error(`导航节点 ${normalizedNodeId} 更新后无法读回`)
     for (const [field, expected] of writes) {
       const actual = readbackValue(readback, field)
-      const matches = typeof expected === 'number'
+      const matches = expected === null ? actual === null : typeof expected === 'number'
         ? Number(actual ?? 0) === expected
         : String(actual ?? '') === expected
       if (!matches) {
@@ -213,7 +215,7 @@ export class ProjectBlueprintRecordStore {
     if (!before) throw new Error(`项目中不存在导航节点 ${node.nodeId}`)
     const fields = encodeProjectBlueprintFields(node)
     const previous = encodeProjectBlueprintFields(before)
-    const patch: Record<string, string | number> = {}
+    const patch: Record<string, string | number | null> = {}
     for (const [field, value] of Object.entries(fields)) if (previous[field] !== value) patch[field] = value
     const version = node.source['VersionId']
     if (typeof version === 'string' && readbackValue(before, 'VersionId') !== version) patch['VersionId'] = version

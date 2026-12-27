@@ -1,4 +1,3 @@
-import type { DataViewKey } from '@spark-appworks/spark-data'
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-run-page/flow-run-page-runtime
  * 职责：办理页装配：刷新实例、表单候选与步骤上下文。
@@ -6,7 +5,7 @@ import type { DataViewKey } from '@spark-appworks/spark-data'
  * AI用途：按实例及模型装配业务表单与历史，切换目标后重新取得证明。
  */
 import {captureUniqueFlowStep} from '../flow-step-identity'
-import {buildDataViewKey, type DataView} from '@spark-appworks/spark-data'
+import {buildDataViewKey, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {FLOW_DESIGN_SCENARIO_ID} from '../flow-design-client'
 import {FLOW_MONITOR_SCENARIO_ID, FLOW_WORKBENCH_SCENARIO_ID} from '../flow-runtime-client'
@@ -53,9 +52,14 @@ export type FlowRunPreparedPage = Readonly<{
   userDirectoryViewKey: DataViewKey
   /** 用于读取办理历史的视图地址。 */
   stepHistoryViewKey: DataViewKey
+  /** 业务详情没有办理步骤，也须复核装配时的实例与整次步骤查询。 */
+  assertHistoryCurrent: () => void
   /** 撤回依赖原实例和指定步骤的查询，不要求业务表单参与。 */
   assertStepCurrent: () => void
 }>
+
+/** 无需办理资格的查证输入，业务详情、运行详情和办理页共用同一份查询范围。 */
+export type FlowHandoverSource=Pick<FlowRunPreparedPage,'flowObjectId'|'flowModelId'|'busRowId'|'assertHistoryCurrent'>
 
 function requireView(view: DataView | undefined, modelName: string): DataView {
   if (!view || view.destroyed) throw new Error(`流程办理缺少正式 ${modelName} 视图`)
@@ -277,7 +281,14 @@ export async function prepareFlowRunPage(command: PrepareFlowRunPageCommand): Pr
     }
     formTabs = readDesignForms(formView, {objectId: wfid, modelId: flowid, preferMobile: command.preferMobileForm === true}, proofs)
   }
+  const assertHistoryCurrent=()=>{
+    assertViews(false)
+    assertWorkbench()
+    assertHistory()
+  }
+  assertHistoryCurrent()
   return {
+    assertHistoryCurrent,
     instanceTitle: title || wfid,
     flowObjectId: wfid,
     flowModelId: flowid,
@@ -286,10 +297,8 @@ export async function prepareFlowRunPage(command: PrepareFlowRunPageCommand): Pr
     formTabs,
     assertStepCurrent: () => {
       if (!assertStep) throw Error('未定位到原办理步骤')
-      assertViews(false)
-      assertWorkbench()
+      assertHistoryCurrent()
       assertStep()
-      assertHistory()
     },
     assertFormCurrent: key => {
       try {
@@ -329,7 +338,7 @@ export function buildAppendUserContext(
 }
 
 /** 申请人可不指定步骤。两种入口都只能展示本次实例内可核对的历史，不能从步骤推断实际接收。 */
-function captureStepHistory(view: DataView, objectId: string, modelId: string): () => void {
+export function captureStepHistory(view: DataView, objectId: string, modelId: string): () => void {
   const assertResult = view.captureReadResult()
   const proofs = new Map(view.rows.map(row => {
     const models = ['WFMID','FlowID'].filter(field => Object.hasOwn(row,field))
@@ -347,10 +356,10 @@ function captureStepHistory(view: DataView, objectId: string, modelId: string): 
       if (['WFMID','FlowID'].some(field => Object.hasOwn(row,field) !== models.includes(field))) throw Error('流程步骤模型来源已变化')
       assertRow()
       const id = row['rowid']
-      if (typeof id !== 'string' || !id.trim() || id.trim() !== id || seen.has(id) ||
-        row['WFOBJID'] !== objectId || models.some(field => row[field] !== modelId)) {
-        throw Error('流程历史步骤身份重复或与原实例、模型不符')
-      }
+      if (typeof id !== 'string' || !id.trim() || id.trim() !== id) throw Error('流程历史步骤键无效')
+      if (seen.has(id)) throw Error('流程历史步骤键不唯一')
+      if (row['WFOBJID'] !== objectId) throw Error('流程历史步骤与原实例不符')
+      if (models.some(field => row[field] !== modelId)) throw Error('流程历史步骤与原模型不符')
       seen.add(id)
     }
   }

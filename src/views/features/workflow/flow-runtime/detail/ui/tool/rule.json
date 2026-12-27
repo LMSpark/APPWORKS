@@ -141,6 +141,26 @@
         ]
       },
       {
+        "id":"handover",
+        "type":"r-section",
+        "props":{"title":"交接查证","bordered":false,"gridColumns":1,"onBeforeRender":"bindHandover"},
+        "children":[{
+          "type":"r-table",
+          "props":{
+            "dataViewKey":"A5BADCEE11D2438CB9E75C2453A220A6@WFOBJ_FLOW_RELATIONLINE_STEP@default",
+            "stripe":true,"showPagination":false,"showDataViewMeta":false,"maxHeight":260,
+            "actions":{"children":[
+              {"type":"r-button","props":{"label":"核对交接","onBeforeRender":"bindHistoryCheck","onClick":"checkHistory"}}
+            ]}
+          },
+          "children":[
+            {"type":"r-text","props":{"field":"description","label":"交接摘要","readonly":true,"minWidth":220}},
+            {"type":"r-text","props":{"field":"ReceiveUserName","label":"接收人","readonly":true,"minWidth":100}},
+            {"type":"r-text","props":{"field":"STARTTIME","label":"开始时间","readonly":true,"minWidth":150}}
+          ]
+        }]
+      },
+      {
         "id": "stepDrilldowns",
         "type": "RenderFlowStepDrilldowns",
         "props": {

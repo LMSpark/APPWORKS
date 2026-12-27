@@ -15,6 +15,7 @@ import {
   captureFlowWorkbenchInstance,
   type FlowRunDetailPreparedPage,
 } from '@/platform-adapters/resources/system/workflow/manage'
+import type {FlowHandoverSource} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-page-runtime'
 
 /** 运行详情以实例和模型共同定位，可选步骤只限定钻取目标。 */
 export type FlowRunDetailRouteQuery = Readonly<{
@@ -93,12 +94,14 @@ export function useFlowRunDetailPage(routeQuery: () => FlowRunDetailRouteQuery, 
   const nodeActiveTab = ref<'received' | 'sent' | 'all'>('received')
   const edgeActiveTab = ref<'edge' | 'all'>('edge')
   const selectedNodeId = ref(''), edgeSourceId = ref(''), edgeTargetId = ref('')
+  const historySource=shallowRef<FlowHandoverSource>()
   const stepCheck = shallowRef<StepBinding>()
   let generation = 0
-  const withdraw = () => {generation++; stepCheck.value = undefined; prepared.value = undefined; graphReady.value = false; graphLoading.value = false; graphError.value = ''; nodeDialogOpen.value = false; edgeDialogOpen.value = false}
+  const withdraw = () => {generation++; historySource.value=undefined; stepCheck.value = undefined; prepared.value = undefined; graphReady.value = false; graphLoading.value = false; graphError.value = ''; nodeDialogOpen.value = false; edgeDialogOpen.value = false}
 
   async function loadGraph(): Promise<void> {
     const own = ++generation
+    historySource.value=undefined
     stepCheck.value = undefined
     nodeDialogOpen.value = false; edgeDialogOpen.value = false
     graphReady.value = false
@@ -113,6 +116,9 @@ export function useFlowRunDetailPage(routeQuery: () => FlowRunDetailRouteQuery, 
         runtime,
         wfid: query.wfid,
         flowid: query.flowid,
+        onHistoryReady(source) {
+          if (own===generation && getRuntime()===runtime) historySource.value=source
+        },
         ...(query.stepid ? {stepId: query.stepid, onStepReady(check: () => void, observe: StepBinding['observe']) {
           if (own === generation && getRuntime() === runtime) stepCheck.value = {check, observe}
         }} : {}),
@@ -202,7 +208,7 @@ export function useFlowRunDetailPage(routeQuery: () => FlowRunDetailRouteQuery, 
   onBeforeUnmount(withdraw)
 
   return {
-    prepared,
+    prepared, historySource,
     canOpenRun: () => !routeQuery().stepid || !!stepCheck.value,
     assertRunStep() {
       if (!routeQuery().stepid) return

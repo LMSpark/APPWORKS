@@ -18,34 +18,73 @@ function stateCode(value: unknown) {
   throw Error('步骤状态缺失或无效，请刷新原步骤')
 }
 
-/** 原步骤交接依赖的必读投影。服务原值由正式键及状态校验分别收窄。 */
-type HandoverRow = Readonly<{
-  /** 原查询步骤的正式键。 */
-  rowid: unknown
-  /** 原步骤所属流程实例。 */
-  WFOBJID: unknown
-  /** 原表的前一步引用，保留退回恢复目标。 */
-  LastStepID: unknown
-  /** 原步骤正式接收人，用于核实历史节点。 */
-  ReceiveUserId: unknown
-  /** 原步骤的发送节点模型。 */
-  SendNodeModelId: unknown
-  /** 原步骤的接收节点模型。 */
-  ReceiveNodeModelId: unknown
-  /** 原步骤状态码，读取历史期间须保持一致。 */
-  StepState: unknown
-  /** 步骤记录状态列，独立于 StepState 校验。 */
-  STATUS: unknown
+/** 原业务查询的授权步骤。系统状态可为整数或等值十进制文本，空接收人仅用于已处理的无人员记录。 */
+export type ApprovalHandoverRow = Readonly<{
+  /** 步骤正式键。 */
+  rowid:string
+  /** 所属运行实例。 */
+  WFOBJID:string
+  /** 原表前一步，发起行可为空。 */
+  LastStepID:string|null
+  /** 当前人原查询可读的发件人。 */
+  SendUserId:string
+  /** 当前步骤接收人。 */
+  ReceiveUserId:string
+  /** 发送节点模型键。 */
+  SendNodeModelId:string
+  /** 接收节点模型键。 */
+  ReceiveNodeModelId:string
+  /** 步骤类型。仅当字段可读且为普通提交时允许无人员记录。 */
+  STEPTYPE:number|string|null
+  /** 步骤状态码。 */
+  StepState:number|string
+  /** 办理标志。 */
+  STATUS:number|string
 }>
 
-/** 正式行独有的发件人。历史图本身不能证明后继由原接收人发送。 */
-type SentStep = HandoverRow & Readonly<{
-  /** 当前用户获准读取的发送人正式键。 */
-  SendUserId: unknown
+/** 本人可见的直接关联步骤。接收人为空不能据此宣告整笔审批完成。 */
+type RelatedStep = Readonly<{
+  /** 关联步骤正式键。 */
+  step:string
+  /** 关联接收节点。 */
+  node:string
+  /** 空值表示服务明确未指定接收人。 */
+  receiver:string|null
+  /** 原查询和历史图核对一致的状态码。 */
+  state:string
 }>
+
+/** 仅说明同一流程实例的交接事实，不代表动作授权或服务并发裁决。 */
+export type ApprovalHandover = Readonly<{
+  /** 本次查证所属实例。 */
+  instance:string
+  /** 本人参与的原步骤。 */
+  step:string
+  /** 原步骤指定的接收人。 */
+  receiver:string|null
+  /** 原行的前一步键，退回恢复时仍保留原值。 */
+  previous:string
+  /** 仅普通直连且本人可独立读取前序行时提供。 */
+  predecessor:RelatedStep|null
+  /** 交接、汇合或退回的实际解释。 */
+  relation:string
+  /** 本人可见的直接普通后继。 */
+  next:readonly RelatedStep[]
+}>
+
+function recipient(row:ApprovalHandoverRow) {
+  key(row.SendUserId)
+  if (row.ReceiveUserId==='' && stateCode(row.STEPTYPE)==='0' && stateCode(row.STATUS)==='1' && stateCode(row.StepState)==='1') return null
+  return key(row.ReceiveUserId)
+}
+
+function relatedStep(row:ApprovalHandoverRow):RelatedStep {
+  return Object.freeze({step:key(row.rowid),node:key(row.ReceiveNodeModelId),receiver:recipient(row),state:stateCode(row.StepState)})
+}
 
 /** 前后两步都依赖本人原查询。只给出可复核的直接普通后继，不能据此推断决定或签收。 */
-export function readStepHandover(graph: unknown, original: HandoverRow, visible: (stepId:string)=>SentStep | undefined) {
+export function readStepHandover(graph: unknown, original: ApprovalHandoverRow, visible: (stepId:string)=>ApprovalHandoverRow | undefined):ApprovalHandover {
+  const receiver=recipient(original)
   const step = key(original['rowid']), previous = key(original['LastStepID']), instance = key(original['WFOBJID'])
   const target = `step:${step}`, source = `step:${previous}`
   if (step === previous || !isRecord(graph) || graph['currentNodeId'] !== target || !Array.isArray(graph['nodes'])
@@ -60,8 +99,8 @@ export function readStepHandover(graph: unknown, original: HandoverRow, visible:
     nodes.set(id, item)
   }
   const row = nodes.get(target), parent = nodes.get(source)
-  if (!row || parent?.['ReceiveNodeModelId'] !== key(original['SendNodeModelId'])
-    || (['LastStepID','ReceiveUserId','ReceiveNodeModelId','SendNodeModelId'] as const).some(field => row[field] !== key(original[field]))) {
+  if (row?.['ReceiveUserId']!==original.ReceiveUserId || parent?.['ReceiveNodeModelId'] !== key(original['SendNodeModelId'])
+    || (['LastStepID','ReceiveNodeModelId','SendNodeModelId'] as const).some(field => row[field] !== key(original[field]))) {
     throw Error('前后步骤、接收人或节点与原查询不符')
   }
   for (const field of ['StepState','STATUS'] as const) {
@@ -120,23 +159,35 @@ export function readStepHandover(graph: unknown, original: HandoverRow, visible:
     const nextId = key(node?.['stepId'])
     const record = visible(nextId)
     if (!record) return []
-    if (!node || nextId === previous || record.rowid !== nextId || record.WFOBJID !== instance || record.LastStepID !== step
+    if (!node || !receiver || node['ReceiveUserId']!==record.ReceiveUserId || nextId === previous || record.rowid !== nextId || record.WFOBJID !== instance || record.LastStepID !== step
       || record.SendUserId !== original.ReceiveUserId || record.SendNodeModelId !== original.ReceiveNodeModelId
-      || (['LastStepID','ReceiveUserId','ReceiveNodeModelId','SendNodeModelId'] as const).some(field => node[field] !== key(record[field]))
+      || (['LastStepID','ReceiveNodeModelId','SendNodeModelId'] as const).some(field => node[field] !== key(record[field]))
       || (['StepState','STATUS'] as const).some(field => stateCode(node[field]) !== stateCode(record[field]))) {
       throw Error('后继步骤与原交接或本次历史不符，请重新查询')
     }
-    return [Object.freeze({step:nextId,node:key(record.ReceiveNodeModelId),receiver:key(record.ReceiveUserId),state:stateCode(record.StepState)})]
+    return [relatedStep(record)]
   }
   const rollbackTarget = targets.get(target)
   if (primary === 'ROLLBACK') {
     if (!rollbackTarget || sources.size !== 1) throw Error('退回缺少明确目标或混入汇合')
-    return Object.freeze({step,previous,relation:`${resumed?'退回恢复后再次':''}退回，目标步骤 ${key(nodes.get(rollbackTarget)?.['stepId'])}`,next:Object.freeze([])})
+    return Object.freeze({instance,step,receiver,previous,predecessor:null,relation:`${resumed?'退回恢复后再次':''}退回，目标步骤 ${key(nodes.get(rollbackTarget)?.['stepId'])}`,next:Object.freeze([])})
   }
   if (rollbackTarget) throw Error('普通交接不能指向退回目标')
   const relation = sources.size > 1 ? `汇合，共 ${sources.size} 个来源步骤` : '普通转交'
   const next = [...incoming].flatMap(([id,edges])=>edges.get(target)==='FLOW' && edges.size===1 && !targets.has(id) ? nextStep(id) : [])
-  return Object.freeze({step, previous, relation:resumed ? `退回恢复后${sources.size>1?relation:'转交'}，退回步骤 ${resumed}` : relation,
+  // 只在直连的普通交接上比对前序。汇合或恢复的发起者不能由单个上游步骤推定。
+  let predecessor:RelatedStep|null=null
+  const before=!resumed && sources.size===1 ? visible(previous) : undefined
+  if (before) {
+    if (before.rowid!==previous || before.WFOBJID!==instance || before.ReceiveUserId!==original.SendUserId ||
+        before.ReceiveNodeModelId!==original.SendNodeModelId ||
+        (['ReceiveUserId','ReceiveNodeModelId','SendNodeModelId'] as const).some(field=>parent[field]!==key(before[field])) ||
+        (['StepState','STATUS'] as const).some(field=>stateCode(parent[field])!==stateCode(before[field]))) {
+      throw Error('前序办理记录与原交接或本次历史不符')
+    }
+    predecessor=relatedStep(before)
+  }
+  return Object.freeze({instance, step, receiver, previous, predecessor, relation:resumed ? `退回恢复后${sources.size>1?relation:'转交'}，退回步骤 ${resumed}` : relation,
     next:Object.freeze(next)})
 }
 

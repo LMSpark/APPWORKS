@@ -1,7 +1,7 @@
 import {DictionarySchema, DictionaryWorkspace, DimensionSourceBindings, DimensionSourceMappings, DimensionSourceCollections, readDimensionDictionary, dimensionDirectoryCodeRule, DimensionValidity, DimensionDefinitionVersion, DimensionRuleDefinitions, verifyDimensionReferences, PhysicalSource} from '@spark-appworks/spark-reference-data'
 import {matchBusinessCodeRule, readCodeUsage, codeSegmentReferenceFilter, matchCodeAllocation, CodeSequenceRange, getCodeInitializationPlan, prepareInitializationRecords, readInitializationCombinations, resolveCodeNodeType, takeCodeSegmentNumber} from '@spark-appworks/spark-numbering'
 import {type ExcelImportLedger,type ExcelTargetScope,prepareExcelBatch, prepareExcelTarget, prepareInspectionReview, describeExcelImport, prepareExcelRuleTrial, assertExcelPreviewSheet, readExcelLayoutPreview, validateSingleExportLayout, validatePdfRuleConfig, excelTransformPolicy, excelTransformTypePatch, readExcelTransformConfig, isExcelTransformRuleActive, selectExcelTransformInputs, projectExcelExportFields} from '@spark-appworks/spark-batch'
-import {readStepDecision, readStepHandover, assertFlowRunBranches, compareFlowRunSuccessors, captureFlowRunBranches, captureHandlingPeople} from '@spark-appworks/spark-approval'
+import {type ApprovalHandoverRow,type ApprovalHandover,readStepDecision, readStepHandover, assertFlowRunBranches, compareFlowRunSuccessors, captureFlowRunBranches, captureHandlingPeople} from '@spark-appworks/spark-approval'
 import {agentToolBindingKey} from '@spark-appworks/spark-ai/agent'
 import {captureReportOutput, describeReportScope, readReportOutputSource, readReportVersionLink, captureReportDeletionReadback, readReportVersionSet, assertReportVersionScope, commitReportChangesAndRead} from '@spark-appworks/spark-report'
 import {parsePageToolPublicationManifest} from '@spark-appworks/spark-page-delivery'
@@ -140,7 +140,11 @@ it('requires registered fields and typed domain receipts at the public boundary'
   expectTypeOf<Omit<Step,'STATUS'>>().not.toExtend<Step>()
   type Next = NonNullable<ReturnType<Parameters<typeof readStepHandover>[2]>>
   expectTypeOf<Omit<Next,'SendUserId'>>().not.toExtend<Next>()
-  expectTypeOf<ReturnType<typeof readStepHandover>['next'][number]['receiver']>().toEqualTypeOf<string>()
+  expectTypeOf<Step>().toEqualTypeOf<ApprovalHandoverRow>()
+  expectTypeOf<Omit<Step,'STEPTYPE'>>().not.toExtend<Step>()
+  expectTypeOf<Omit<Step,'ReceiveUserId'> & {ReceiveUserId:number}>().not.toExtend<Step>()
+  expectTypeOf<ReturnType<typeof readStepHandover>>().toEqualTypeOf<ApprovalHandover>()
+  expectTypeOf<ApprovalHandover['next'][number]['receiver']>().toEqualTypeOf<string|null>()
   expectTypeOf<ReturnType<typeof selectWorkflowRun>['status']>().toEqualTypeOf<Result['status']>()
   type Successor = Parameters<typeof compareFlowRunSuccessors>[1][number]
   expectTypeOf<Omit<Successor,'userId'>>().not.toExtend<Successor>()

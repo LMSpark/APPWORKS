@@ -13,6 +13,7 @@ AI用途：定位只读业务表单与流程摘要的实例来源。
 <script setup lang="ts">
 import {computed, ref, shallowRef, watch} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
+import {useFlowStepHandover} from '../../use-flow-step-handover'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import rule from './tool/rule.json?raw'
 import script from './tool/script.js?raw'
@@ -69,15 +70,18 @@ const currentPrepared = computed(() => {
   const query = routeQuery()
   return source?.flowObjectId === query.wfid && source.flowModelId === query.flowid ? source : undefined
 })
+const history=useFlowStepHandover(()=>runtime.value,()=>currentPrepared.value)
 const host = computed(() => {
   const current = runtime.value
   if (!current) return undefined
   const assertCurrent = () => {
     if (runtime.value !== current || !session.isCurrent(current)) throw Error('业务流程详情运行实例已失效')
   }
-  return {runtime: current, assertCurrent, invoke(command: string) {
+  return {runtime: current, assertCurrent, invoke(command: string, input:unknown) {
     assertCurrent()
+    if (command === 'workflow.history') return history.verifyHandover(input)
     if (command === 'workflow.connectBusinessDetail') return {
+      historyStatus:history.historyStatus, handover:history.handover,
       controls: {empty: DisplayEmpty, tabs: RendererTabs, pane: RendererTabPane, route: FlowRunRouteRenderer},
       registry: businessRegistry,
       status: () => ({loading: loading.value, error: error.value, ready: !!currentPrepared.value}),

@@ -61,3 +61,7 @@ function RenderFlowStepDrilldowns({node, edge, stepTable}) {
 
 async function retryDetail() { await $page.invokeHostCommand('workflow.retryDetail') }
 async function openRun() { await $page.invokeHostCommand('workflow.openRun') }
+
+function bindHandover() { return detail?.historyStatus() ?? {visible:false} }
+function bindHistoryCheck() { return {disabled:!detail || detail.handover()?.busy === true} }
+async function checkHistory(row) { await $page.invokeHostCommand('workflow.history', row?.rowid) }

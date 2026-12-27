@@ -1,3 +1,4 @@
+import {createHistoryBinding} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/query/history-binding'
 import {afterEach, beforeEach, expect, it, vi} from 'vitest'
 import {config, flushPromises, mount} from '@vue/test-utils'
 import ElementPlus, {ElTable, ElTableColumn} from 'element-plus'
@@ -7,6 +8,7 @@ import {DataSet, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView} fro
 import {RendererDialog, RendererTable, RendererTabs, Spark, SparkPageRenderer, registerAllRenderers} from '@spark-appworks/spark-component'
 import {SYSTEM_PAGE_NAVIGATION_ID_QUERY} from '@spark-appworks/spark-app'
 import {FLOW_DESIGN_SCENARIO_ID, FLOW_MONITOR_SCENARIO_ID, FLOW_WORKBENCH_SCENARIO_ID} from '@/platform-adapters/resources/system/workflow/manage'
+import workbenchScenario from '../../../../../../config/pages/workflow/flow-workbench/pagedata.json'
 import monitorScenario from '../../../../../../config/pages/system/flow-monitor/pagedata.json'
 import BusFlowDetailPage from '@/views/features/workflow/flow-runtime/bus-detail/ui/bus-flow-detail-page.vue'
 import FlowRunPage from '@/views/features/workflow/flow-runtime/run-page/ui/flow-run-page.vue'
@@ -43,6 +45,11 @@ beforeEach(() => {
 afterEach(() => {config.global.stubs = defaultStubs; vi.unstubAllGlobals()})
 
 it.each([
+  {name:'applicant handover',component:BusFlowDetailPage,nodeId:'business-detail',suffix:'bus-detail/ui/bus-flow-detail-page',denyDictionary:false,formMode:'check-applicant'},
+  ...['recipient','end','other','switched','reloaded','unreadable','changed','no-design','actor-revoked','source-changed'].map(mode=>({
+    name:`runtime handover ${mode}`,component:FlowRunDetailPage,nodeId:FLOW_MONITOR_SCENARIO_ID,
+    suffix:'detail/ui/flow-run-detail-page',denyDictionary:false,formMode:`check-${mode}`,
+  })),
   ...['history-instance','history-model','history-uncounted'].flatMap(formMode=>[
     {name:`applicant ${formMode}`,component:BusFlowDetailPage,nodeId:'business-detail',suffix:'bus-detail/ui/bus-flow-detail-page',denyDictionary:false,formMode},
     {name:`recipient ${formMode}`,component:FlowRunPage,nodeId:FLOW_MONITOR_SCENARIO_ID,suffix:'run-page/ui/flow-run-page',denyDictionary:false,formMode},
@@ -81,6 +88,9 @@ it.each([
     const resource = {resourceType: 'logical-view', resourceId: tableName}
     const rows = Array.isArray(value) ? value : value ? [value] : []
     const names = new Set(Object.keys(rows[0] ?? {rowid: ''}))
+    if (tableName==='WFOBJ_FLOW_RELATIONLINE_STEP') {
+      for (const name of workbenchScenario.tables.WFOBJ_FLOW_RELATIONLINE_STEP.views.default.queryConfig.fields) names.add(name)
+    }
     if (tableName === 'View_FlowObjList') {
       const model = monitorScenario.tables.View_FlowObjList
       for (const name of model.views.default.queryConfig.fields) names.add(name)
@@ -88,7 +98,7 @@ it.each([
     const columns = [...names].map(name => ({name, primary: name === 'rowid'}))
     const view = ensureDataSetResourceView({dataSet, tableName, resource, columns})
     if (tableName === 'Dict_state') {view.valueField = 'val'; view.labelField = 'txt'}
-    if (!runtimeDetail && tableName === 'WFOBJ_FLOW_RELATIONLINE_STEP' && formMode !== 'history-uncounted') {
+    if ((!runtimeDetail || formMode?.startsWith('check-')) && tableName === 'WFOBJ_FLOW_RELATIONLINE_STEP' && formMode !== 'history-uncounted') {
       bindDataSetReadonlyCommandQuery(view,{resource,guard:()=>{},loadPage:async()=>{
         reads.set(tableName,{...view.queryContext})
         return {rows,total:rows.length}
@@ -129,7 +139,32 @@ it.each([
     {...step, rowid: 'S3', StepState: '2', description: '节点收到的作废步骤'},
     {...step, rowid: 'S4', StepState: '2', description: '连线发出的作废步骤', SendNodeModelId: 'N1', ReceiveNodeModelId: 'N2'},
   ] : []
-  bind(workbench, 'WFOBJ_FLOW_RELATIONLINE_STEP', [step, otherStep, ...voided])
+  const checking = formMode?.startsWith('check-')
+  let person = formMode==='check-applicant'?'APPLICANT':formMode==='check-other'?'OTHER':'U1'
+  const current={...step,LastStepID:'S0',SendUserId:'APPLICANT',ReceiveUserId:'U1',Executor:'U1',STATUS:'1',StepState:'1'}
+  const previous={...current,rowid:'S0',LastStepID:'',SendNodeModelId:'N0',ReceiveNodeModelId:'N2',
+    ReceiveUserId:'APPLICANT',Executor:'APPLICANT',description:'发起原步骤'}
+  const closed={...current,rowid:'S9',LastStepID:'S1',SendUserId:'U1',ReceiveUserId:'',Executor:'',
+    SendNodeModelId:'N1',ReceiveNodeModelId:'N9',description:'结束记录'}
+  const handoverRows=[current,previous,closed]
+  const fetchStepHistory=vi.fn(async (id:string)=>{
+    if(formMode==='check-switched')person='OTHER'
+    if(formMode==='check-reloaded')await workbench.getView('WFOBJ_FLOW')!.refresh()
+    return {currentNodeId:`step:${id}`,relationsComplete:true,issues:[],
+      nodes:handoverRows.map(item=>({rowid:item.rowid,stepId:item.rowid,nodeId:`step:${item.rowid}`,nodeType:'STEP',
+        WFOBJID:item.WFOBJID,SendNodeModelId:item.SendNodeModelId,ReceiveNodeModelId:item.ReceiveNodeModelId,ReceiveUserId:item.ReceiveUserId,
+        LastStepID:item.LastStepID,STATUS:item.STATUS,StepState:item===previous&&formMode==='check-changed'?'8':item.StepState})),
+      edges:[{from:'step:S0',to:'step:S1',type:'FLOW'},{from:'step:S1',to:'step:S9',type:'FLOW'}]}
+  })
+  if(checking){
+    if(formMode==='check-no-design')vi.spyOn(design.getView('WFM_FLOW_NODE')!,'refresh').mockRejectedValueOnce(Error('不能读取设计节点'))
+    const source=workbenchScenario.tables.ApprovalHistory
+    const view=ensureDataSetResourceView({dataSet:workbench,tableName:'ApprovalHistory',
+      resource:{resourceType:'logical-view',resourceId:source.resourceId},
+      columns:source.columns.map(field=>({name:field.name,primary:'isPrimaryKey' in field&&field.isPrimaryKey===true}))})
+    bindDataSetReadonlyCommandQuery(view,createHistoryBinding({view,client:{fetchStepHistory},guard:()=>{},user:()=>person}))
+  }
+  bind(workbench, 'WFOBJ_FLOW_RELATIONLINE_STEP', checking ? handoverRows : [step, otherStep, ...voided])
   if (formMode === 'partial') vi.spyOn(workbench.getView('WFOBJ_FLOW_RELATIONLINE_STEP')!, 'countReported', 'get').mockReturnValue(false)
   bind(workbench, 'AppendStepStates', {rowid: '0', value: '0', label: '未签收'})
   bind(workbench, 'WFOBJ_FLOW', instance)
@@ -142,9 +177,13 @@ it.each([
     const embedded = useRoute()
     return () => h('div', {class: 'fixture-embedded-form'}, `表单当前业务行 ${embedded.query['rowid']}`)
   }})})
-  const byStep = formMode?.startsWith('step-')
+  const byStep = formMode?.startsWith('step-') || formMode==='check-recipient'
   const query = {wfid: 'WF-1', flowid: 'FM-1', ...(byStep ? {stepid: formMode === 'step-missing' ? 'S3' : 'S1'} : {})}
   const steps = workbench.getView('WFOBJ_FLOW_RELATIONLINE_STEP')!
+  if(formMode==='check-unreadable'){
+    const v=workbench.getView('WFOBJ_FLOW')!, access=v.fieldAccess.bind(v)
+    vi.spyOn(v,'fieldAccess').mockImplementation((row,field)=>field==='BusTblObjID'?{...access(row,field),read:'invisible'}:access(row,field))
+  }
   if (formMode === 'step-hidden') {
     const access = steps.fieldAccess.bind(steps)
     vi.spyOn(steps, 'fieldAccess').mockImplementation((row, field) => {
@@ -170,9 +209,61 @@ it.each([
     const viewKey = `${FLOW_MONITOR_SCENARIO_ID}@View_FlowObjList@default`
     const expected = runtimeDetail ? {rowid:'WF-1', WFMID:'FM-1'} : {rowid:'WF-1', WFOBJID:'WF-1'}
     expect(reads.get('View_FlowObjList')).toMatchObject(expected)
+    if(checking) {
+      if(formMode==='check-no-design')expect(wrapper.text()).toContain('不能读取设计节点')
+      const id=formMode==='check-end'?'S9':'S1'
+      const label=id==='S9'?'结束记录':'待处理的正式步骤'
+      const action=()=>wrapper.findAll('tr').find(tr=>tr.text().includes(label))?.findAll('button').find(button=>button.text()==='核对交接')
+      if(formMode==='check-unreadable'){
+        expect(wrapper.text()).toContain('流程实例摘要')
+        expect(action()).toBeUndefined()
+        expect(fetchStepHistory).not.toHaveBeenCalled()
+        return
+      }
+      await vi.waitFor(()=>expect(action(),wrapper.text().slice(-240)).toBeDefined())
+      const go=vi.spyOn(router,'push')
+      await action()!.trigger('click')
+      await flushPromises()
+      expect(go).not.toHaveBeenCalled()
+      if(formMode==='check-other'){
+        expect(fetchStepHistory).not.toHaveBeenCalled()
+        expect(wrapper.text()).not.toContain('已核直接后继')
+        return
+      }
+      expect(fetchStepHistory).toHaveBeenCalledExactlyOnceWith(id)
+      if(formMode==='check-switched'||formMode==='check-reloaded'||formMode==='check-changed'){
+        expect(wrapper.text()).not.toContain('已核直接后继')
+        expect(wrapper.text()).not.toContain('执行人 APPLICANT')
+        return
+      }
+      expect(wrapper.text()).toContain('业务行 BUS-1，流程实例 WF-1')
+      if(id==='S9'){
+        expect(wrapper.text()).toContain('本人发送，步骤 S1 → S9')
+        expect(wrapper.text()).toContain('前序步骤 S1')
+        expect(wrapper.text()).toContain('无指定接收人')
+      } else {
+        expect(wrapper.text()).toContain(`${formMode==='check-applicant'?'本人发送':'本人接收'}，步骤 S0 → S1`)
+        expect(wrapper.text()).toContain('执行人 APPLICANT')
+        expect(wrapper.text()).toContain('执行人 U1')
+        expect(wrapper.text()).toContain('步骤 S9（节点 N9，无指定接收人')
+      }
+      expect(wrapper.text()).not.toContain('已签收')
+      if (formMode==='check-actor-revoked'){
+        const access=steps.fieldAccess.bind(steps)
+        vi.spyOn(steps,'fieldAccess').mockImplementation((row,field)=>row?.['rowid']==='S0'&&field==='Executor'
+          ? {...access(row,field),read:'invisible'}:access(row,field))
+        steps.events.emit('rowsChanged')
+      } else if (formMode==='check-source-changed') {
+        steps.rows[0]!['StepState']='8'
+        steps.events.emit('rowsChanged')
+      } else await steps.refresh()
+      await flushPromises()
+      expect(wrapper.text()).not.toContain('业务行 BUS-1，流程实例 WF-1')
+      return
+    }
     if (formMode?.startsWith('history-')) {
       expect(reads.get('WFOBJ_FLOW_RELATIONLINE_STEP')).toMatchObject({WFOBJID:'WF-1'})
-      expect(wrapper.text()).toContain(formMode==='history-uncounted'?'结果不完整':'与原实例、模型不符')
+      expect(wrapper.text()).toContain(formMode==='history-uncounted'?'结果不完整':formMode==='history-instance'?'与原实例不符':'与原模型不符')
       expect(wrapper.text()).not.toContain('另一实例同键步骤')
       expect(wrapper.findComponent(RendererTable).exists()).toBe(false)
       return

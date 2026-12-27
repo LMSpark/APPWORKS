@@ -8,7 +8,7 @@ import {buildDataViewKey, type DataViewKey, type DataRow, type DataView} from '@
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {FLOW_DESIGN_SCENARIO_ID} from '../flow-design-client'
 import type {FlowDesignGraphLayout} from '../flow-design-graph-projection'
-import {captureFlowWorkbenchInstance} from '../flow-run-page/flow-run-page-runtime'
+import {captureFlowWorkbenchInstance, captureStepHistory, type FlowHandoverSource} from '../flow-run-page/flow-run-page-runtime'
 import {prepareFlowDesignViews} from '../flow-design-runtime'
 import {
   projectFlowRunDesign,
@@ -73,6 +73,8 @@ export type PrepareFlowRunDetailPageCommand = Readonly<{
   assertCurrent?: () => void
   /** 关联本次办理或回读的原步骤标识。 */
   stepId?: string
+  /** 只读交接独立于流程图和办理入口，仅使用原工作台已授权的步骤。 */
+  onHistoryReady?: (source: FlowHandoverSource) => void
   /** 步骤记录完成装载后通知调用方。 */
   onStepReady?: (assertStep: () => void, observe: (invalidate: () => void) => () => void) => void
 }>
@@ -135,6 +137,26 @@ export async function prepareFlowRunDetailPage(
       const stopInstance=observeQuery(instanceView,assertStep,invalidate)
       return ()=>{stopStep();stopInstance()}
     })
+  }
+  const application=instanceView.rows[0]
+  if (command.onHistoryReady && stepView.isCompleteResult() && application && instanceView.fieldAccess(application,'BusTblObjID').read==='visible') {
+    const business=application['BusTblObjID']
+    if (business===null || (typeof business==='string' && business.trim()===business)) {
+      const busRowId=business??''
+      const checkBusiness=captureFlowWorkbenchInstance(instanceView,{objectId:wfid,modelId:flowid,businessRowId:busRowId})
+      const checkSteps=captureStepHistory(stepView,wfid,flowid)
+      const assertHistoryCurrent=()=>{
+        command.assertCurrent?.()
+        assertInstance()
+        checkBusiness()
+        checkSteps()
+        if (command.runtime.getDataSet(FLOW_WORKBENCH_SCENARIO_ID)!==workbench || workbench.getView(STEP_MODEL)!==stepView) {
+          throw Error('运行详情的原交接来源已变化')
+        }
+      }
+      assertHistoryCurrent()
+      command.onHistoryReady({flowObjectId:wfid,flowModelId:flowid,busRowId,assertHistoryCurrent})
+    }
   }
   const assertWaiting = captureHistory(waitingView, '待办')
   const proofs = new WeakMap<DataRow, () => void>()

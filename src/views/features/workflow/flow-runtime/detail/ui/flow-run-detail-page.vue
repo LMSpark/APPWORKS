@@ -15,6 +15,7 @@ import {capturePageRoute} from '@spark-appworks/spark-component'
 import {computed} from 'vue'
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
 import {useRoute, useRouter} from 'vue-router'
+import {useFlowStepHandover} from '../../use-flow-step-handover'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import rule from './tool/rule.json?raw'
 import script from './tool/script.js?raw'
@@ -79,25 +80,28 @@ const {runtime, summaryError, currentRuntime} = useFlowDetailSummary(
   () => ready.value ? session.runtime : undefined, () => readFlowRuntimeRouteQuery(route.query), () => viewKey.value,
 )
 const {
-  canOpenRun, assertRunStep, prepared, graphLoading, graphError, graphReady, nodeBadgeRules, nodeDialogOpen, edgeDialogOpen,
+  canOpenRun, assertRunStep, prepared, historySource, graphLoading, graphError, graphReady, nodeBadgeRules, nodeDialogOpen, edgeDialogOpen,
   nodeShowVoided, edgeShowVoided, nodeDialogTitle, edgeDialogTitle, nodeActiveTab, edgeActiveTab,
   selectedNodeId, edgeSourceId, edgeTargetId, onGraphSelect,
 } = useFlowRunDetailPage(() => routeQuery.value, currentRuntime)
 
+const history=useFlowStepHandover(()=>runtime.value,()=>historySource.value)
 const host = computed(() => {
   const current = runtime.value
   if (!current) return undefined
   const assertCurrent = () => {
     if (runtime.value !== current || !session.isCurrent(current)) throw Error('流程运行详情实例已失效')
   }
-  return {runtime: current, assertCurrent, invoke(command: string) {
+  return {runtime: current, assertCurrent, invoke(command: string, input:unknown) {
     assertCurrent()
     if (command === 'workflow.openRun') {
       openRunPage()
       return undefined
     }
     if (command === 'workflow.retryDetail') return loadCurrentRoute()
+    if (command === 'workflow.history') return history.verifyHandover(input)
     if (command === 'workflow.connectDetail') return {
+      historyStatus:history.historyStatus, handover:history.handover,
       controls: {dialog: RendererDialog, render: SparkComponentRenderer, tabs: RendererTabs, tabPane: RendererTabPane, stepTable: FlowRunDetailStepTable},
       status: () => ({loading: loading.value || graphLoading.value, error: error.value || graphError.value, ready: graphReady.value, designNotice: prepared.value?.designNotice}),
       identity: () => `实例 ${routeQuery.value.wfid} · 模型 ${routeQuery.value.flowid}`,

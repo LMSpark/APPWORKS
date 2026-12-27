@@ -31,3 +31,7 @@ function RenderBusinessDetailForms({empty, tabs, pane}) {
 async function retryBusinessDetail() { await $page.invokeHostCommand('workflow.retryBusinessDetail') }
 async function openRun() { await $page.invokeHostCommand('workflow.openRun') }
 async function openDetail() { await $page.invokeHostCommand('workflow.openDetail') }
+
+function bindHandover() { return detail?.historyStatus() ?? {visible:false} }
+function bindHistoryCheck() { return {disabled:!detail || detail.handover()?.busy === true} }
+async function checkHistory(row) { await $page.invokeHostCommand('workflow.history', row?.rowid) }

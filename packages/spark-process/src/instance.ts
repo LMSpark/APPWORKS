@@ -6,6 +6,7 @@
  */
 import {parseJsonValue} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
+import {assertWorkflowRow,type WorkflowBusinessRow} from './run'
 
 /** 原实例头只依赖定义、实例和执行状态。 */
 type InstanceRow = Readonly<{
@@ -155,18 +156,23 @@ type EventSelection = StartSelection & Readonly<{
   eventField:string
   /** 该次提交独有的文本事件键。 */
   eventKey:string
+  /** 业务页必须核原表行。独立监控按已指定的执行号查阅时显式传空。 */
+  business:WorkflowBusinessRow|null
 }>
 
 /** 服务把命中行传至起始节点，成功时按原顺序输出。只交付匹配结果，不暴露命中行。 */
 export function readWorkflowEvent(target:EventSelection, node:StartDefinition, execution:StartExecution) {
   const {rows,nodeId,instanceId}=startRows(target,node,execution)
   const field=key(target.eventField), value=key(target.eventKey)
+  const {business}=target
+  if (business && (business.primary===field||business.rowId===value)) throw Error('事件与业务行必须有独立身份')
   const state=status(execution.status)
   const locate=(items:readonly unknown[])=>{
     let index=-1
     for (const [i,row] of items.entries()) {
       if (!isRecord(row) || !Object.hasOwn(row,field)) throw Error('缺少原事件字段')
       if (key(row[field])!==value) continue
+      if (business) assertWorkflowRow(row,business)
       if (index!==-1) throw Error('本次输入中事件键重复')
       index=i
     }

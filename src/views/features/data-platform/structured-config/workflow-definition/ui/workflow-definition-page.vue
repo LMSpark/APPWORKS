@@ -187,7 +187,7 @@ async function inspectInstance(mode:'catalog'|'instance'|'start'|'event') {
         source.assertCurrent()
         const eventKey=await pageService.showPrompt('输入本次事件独有的文本键。同一业务行可触发多次，请勿使用行主键。','核对原事件')
         if (eventKey===null) return
-        const result=await source.fromEvent({executionId:id.trim(),eventField,eventKey})
+        const result=await source.fromEvent({executionId:id.trim(),eventField,eventKey,business:null})
         if (active && own===generation) instanceSummary.value=result.summary
         return
       }

@@ -80,7 +80,19 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
   }
   const read=(instanceId:string)=>inspectRun(instanceId,null)
   type EventSource=Omit<Parameters<typeof readWorkflowEvent>[0],'definitionId'>
-  async function inspectStart(executionId:string,event:EventSource|null) {
+  function startGuard() {
+    let original:string|undefined
+    return {
+      node:captureRegisteredSource(),entry:captureRegisteredSource(),
+      async record(step:Readonly<Record<'rowid'|'node_id'|'workflow_instance_id'|'status'|'input_params',unknown>>) {
+        const output='output_params' in step?step.output_params:null
+        const digest=await sha256(JSON.stringify([step.rowid,step.node_id,step.workflow_instance_id,step.status,step.input_params,output]))
+        original??=digest
+        if (original!==digest) throw Error('原起始执行已变化，请重新核对')
+      },
+    }
+  }
+  async function inspectStart(executionId:string,event:EventSource|null,guard=startGuard()) {
     assertCurrent()
     const sourceName='Base_Workflow_NodeInstance'
     const fields=['rowid','workflow_instance_id','node_id','status'] as const
@@ -88,38 +100,72 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
     if (!head || typeof head.node_id!=='string' || typeof head.workflow_instance_id!=='string') throw Error('未取得起始执行与实例键')
     const nodeId=head.node_id, instanceId=head.workflow_instance_id
     const definition={sourceName:'Base_WorkflowNodeDefinition',fields:['rowid','workflow_id','position_type'] as const,
-      equals:{rowid:nodeId,workflow_id:definitionId},single:true,checkRegistration:captureRegisteredSource()}
+      equals:{rowid:nodeId,workflow_id:definitionId},single:true,checkRegistration:guard.node}
     const entry={sourceName,fields:[...fields,'input_params'] as const,
       optionalFields:event?['output_params']:[],
-      equals:{rowid:executionId,workflow_instance_id:instanceId,node_id:nodeId},single:true,checkRegistration:captureRegisteredSource()}
+      equals:{rowid:executionId,workflow_instance_id:instanceId,node_id:nodeId},single:true,checkRegistration:guard.entry}
     const confirm=async()=>{
       const node=await readRegisteredRecords(lookup,definition,rows=>rows[0])
       if (!node || (node.position_type!==0 && node.position_type!=='0')) throw Error('该记录不是所选定义的起点')
       return readRegisteredRecords(lookup,entry,async rows=>{
         const step=rows[0]
         if (!step || step.status!==head.status) throw Error('执行记录已变化')
-        const digest=await sha256(JSON.stringify([step.input_params,'output_params' in step?step.output_params:null]))
+        await guard.record(step)
         if (event) {
           const {inspectSteps,...start}=readWorkflowEvent({...event,definitionId},node,step)
-          return {start:Object.freeze(start),digest,inspectSteps,eventMatch:start.eventMatch}
+          return {start:Object.freeze(start),inspectSteps,eventMatch:start.eventMatch}
         }
-        return {start:readWorkflowStart({executionId,definitionId},node,step),digest,inspectSteps:null,eventMatch:null}
+        return {start:readWorkflowStart({executionId,definitionId},node,step),inspectSteps:null,eventMatch:null}
       })
     }
-    const {start,digest,inspectSteps,eventMatch}=await confirm()
+    const {start,inspectSteps,eventMatch}=await confirm()
     const result=await inspectRun(instanceId,inspectSteps)
     const same=result.steps.find(step=>step.id===executionId)
-    if (same?.nodeId!==nodeId || same.status!==start.status || (await confirm()).digest!==digest) {
+    await confirm()
+    if (same?.nodeId!==nodeId || same.status!==start.status) {
       throw Error('原起始执行与实例记录已变化，请重新核对')
     }
     assertCurrent()
     const match=eventMatch ? (eventMatch==='input-and-output'?'原事件在起始输入和输出中均唯一命中。':'原事件在起始输入中唯一命中，尚未核实成功输出。') : ''
     const carried=result.transfer
     const trace=carried ? `其他节点共享输入命中原事件的执行记录：${carried.observed.join('、')||'未核到'}。另有 ${carried.unavailable.length} 条无法核实。共享输入不证明人工签收。` : ''
-    return Object.freeze({...result,start,summary:`${match}起始执行 ${executionId}，节点 ${nodeId}，输入 ${start.inputCount} 行。${trace}${result.summary}`})
+    return Object.freeze({...result,start,eventMatch,summary:`${match}起始执行 ${executionId}，节点 ${nodeId}，输入 ${start.inputCount} 行。${trace}${result.summary}`})
+  }
+  type BusinessEvent=Omit<EventSource,'executionId'|'business'> & Readonly<{business:NonNullable<EventSource['business']>}>
+  // 关联范围与候选条件同时下推。起点和执行都只查一页两条，缺失、重复或不可见时不得推断原次。
+  async function findEvent(event:BusinessEvent) {
+    const guard=startGuard()
+    const locate=async()=>{
+      const nodeId=await readRegisteredRecords(lookup,{
+        sourceName:'Base_WorkflowNodeDefinition',fields:['rowid','workflow_id','position_type'],
+        equals:{workflow_id:definitionId},single:true,checkRegistration:guard.node,
+        candidate:{field:'position_type',operator:'eq',value:0},
+      },rows=>{
+        const node=rows[0]
+        if (!node||typeof node.rowid!=='string'||(node.position_type!==0&&node.position_type!=='0')) throw Error('未定位唯一流程起点')
+        return node.rowid
+      })
+      return readRegisteredRecords(lookup,{
+        sourceName:'Base_Workflow_NodeInstance',fields:['rowid','workflow_instance_id','node_id','status','input_params'],
+        optionalFields:['output_params'],equals:{node_id:nodeId},single:true,checkRegistration:guard.entry,
+        candidate:{field:'input_params',operator:'contains',value:JSON.stringify(event.eventKey)},
+      },async rows=>{
+        const step=rows[0]
+        if (!step||typeof step.rowid!=='string'||typeof step.workflow_instance_id!=='string') throw Error('未定位唯一事件执行')
+        await guard.record(step)
+        return step.rowid
+      })
+    }
+    const first=await locate()
+    assertCurrent()
+    if (first===event.eventKey) throw Error('原事件缺少独立身份')
+    const result=await inspectStart(first,{...event,executionId:first},guard)
+    await locate()
+    assertCurrent()
+    return result
   }
   return {
-    scenarioId, assertCurrent, read,
+    scenarioId, assertCurrent, read,findEvent,
     fromStart:(executionId:string)=>inspectStart(executionId,null),
     fromEvent:(event:EventSource)=>inspectStart(event.executionId,event),
     load: () => loadRegisteredCatalog(lookup,{...source,equals:{workflow_id:definitionId}}),

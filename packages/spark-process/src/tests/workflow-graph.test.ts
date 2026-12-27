@@ -100,7 +100,7 @@ it('保留原选择的实例和登记状态，不接受跨定义选择',()=>{
 })
 
 it('同一业务对象多次触发只按原次命中的事件键核对起始输入和成功输出',()=>{
-  const target={executionId:'S',definitionId:'D',eventField:'event',eventKey:'private'}
+  const target={executionId:'S',definitionId:'D',eventField:'event',eventKey:'private',business:{primary:'order',rowId:'same'}}
   const node={workflow_id:'D',rowid:'N',position_type:0}
   const rows=[{event:'first',order:'same'},{event:'private',order:'same'}]
   const step={rowid:'S',node_id:'N',workflow_instance_id:'I',status:'SUCCESS',
@@ -114,9 +114,13 @@ it('同一业务对象多次触发只按原次命中的事件键核对起始输�
   for (const change of [{workflow_instance_id:'other'},{rowid:'S'},{node_id:'N'},{input_params:{N:[{event:'other'}]}}]) {
     expect(()=>result.inspectSteps([step,{...next,...change}])).toThrow()
   }
+  const unrelated=[rows[0],{event:'private',order:'other'}]
+  expect(()=>readWorkflowEvent(target,node,{...step,input_params:{N:unrelated}})).toThrow('业务行')
+  expect(()=>readWorkflowEvent(target,node,{...step,output_params:unrelated})).toThrow('业务行')
+  expect(()=>result.inspectSteps([step,{...next,input_params:{N:unrelated}}])).toThrow('业务行')
   expect(readWorkflowEvent(target,node,{...step,status:'FAILED'}).eventMatch).toBe('input')
   expect(()=>readWorkflowEvent({...target,eventKey:'first '},node,step)).toThrow()
-  expect(()=>readWorkflowEvent({...target,eventField:'order',eventKey:'same'},node,step)).toThrow('重复')
+  expect(()=>readWorkflowEvent({...target,business:null,eventField:'order',eventKey:'same'},node,step)).toThrow('重复')
   for (const changed of [{output_params:[...rows].reverse()},{output_params:null},{input_params:{N:[rows[0]],OTHER:rows}},
     {input_params:{N:[{},rows[1]]}},{input_params:{N:[{event:123}]}}]){
     expect(()=>readWorkflowEvent(target,node,{...step,...changed})).toThrow()
@@ -145,8 +149,10 @@ it('projects only the original source key and keeps synchronous output separate 
   for (const patch of [{workflow_key:''},{workflow_key:null},{sysid:'other'},{tblid:'other'},{filter:'{}'},{status:0},{version:'1'},{activeType:'time'},{tableOperate:'add,delete'}]) {
     expect(()=>prepareWorkflowRun(source,{...definition,...patch})).toThrow()
   }
-  expect(readWorkflowOutput([{private:'value'}])).toEqual({receipt:'returned',outputCount:1,instanceId:null,replayAllowed:false})
-  expect(()=>readWorkflowOutput([1])).toThrow()
+  expect(readWorkflowOutput([{row_id:'B',private:'value'}],source)).toEqual({receipt:'returned',outputCount:1,instanceId:null,replayAllowed:false})
+  for (const output of [[1],[],[{}],[{row_id:'C'}],[{row_id:'B'},{row_id:'B'}]]) {
+    expect(()=>readWorkflowOutput(output,source)).toThrow()
+  }
 })
 
 it('requires the disabled initial definition and the original number before delivery',()=>{

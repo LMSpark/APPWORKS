@@ -139,7 +139,12 @@ export function createBusinessFileHost(source:PublishedPageCommandSource, intera
         const request = {...call,ui:interaction(),claim}
         if (workflow) {
           const {executeBusinessWorkflow,verifyBusinessWorkflow}=await import('../structured-config/workflow-definition/business-run')
-          return name==='business.runWorkflow'?await executeBusinessWorkflow(request):await verifyBusinessWorkflow(request)
+          if (name==='business.runWorkflow') return await executeBusinessWorkflow(request)
+          if (Object.hasOwn(fixed,'lookup')) {
+            if (call.options('lookup')!=='event'||Object.hasOwn(fixed,'executionField')) throw Error('流程核对必须指定唯一定位方式')
+            return await verifyBusinessWorkflow(request,{lookup:'event'})
+          }
+          return await verifyBusinessWorkflow(request,{lookup:'execution',executionId:call.read('executionField')})
         }
         if (name === 'business.readExcelImport') {
           const {inspectBusinessImport} = await import('../semi-structured/excel-import/catalog/import-ledger')

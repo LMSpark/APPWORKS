@@ -130,13 +130,36 @@ export function hasRegisteredFields<K extends string>(row: Readonly<DataRow>, fi
   return fields.every(field => Object.hasOwn(row,field))
 }
 
+/** 在原关联范围内缩小到一条候选。文本包含只用于服务端预选，消费者仍须按原始结构精确核对。 */
+type Candidate<K extends string> = Readonly<{
+  /** 仅允许用必读的原生列筛选。 */
+  field: K
+} & ({
+  /** 精确查询数值标记，保留零值。 */
+  operator:'eq'
+  /** 原列的有限数值。 */
+  value:number
+}|{
+  /** 在正式文本列内预选，不能据此断定内容相等。 */
+  operator:'contains'
+  /** 必须非空，结构化内容按原记录复核。 */
+  value:string
+})>
+
 /** 消费者在视图释放前核对值，只能依赖声明的必读列，不能将行或查询权限带出。 */
-export async function readRegisteredRecords<const K extends string,T>(lookup: Lookup, selection: RegisteredSelection<K>,
+export async function readRegisteredRecords<const K extends string,T>(lookup: Lookup, selection: RegisteredSelection<K> &
+    (Readonly<{single:true;candidate:Candidate<NoInfer<K>>}> | Readonly<{candidate?:never}>),
   consume: (rows: ReadonlyArray<Readonly<Record<NoInfer<K>,unknown>>>) => T) {
   const {assertCurrent} = lookup
   const {fields,single} = selection
   const {dataSet,view,filters,optional} = await assembleRegisteredTable(lookup,selection,single ? 'single' : 'details')
   try {
+    const {candidate} = selection
+    if (candidate) {
+      if (!single || !fields.includes(candidate.field) || (candidate.operator === 'contains'
+        ? !candidate.value.trim() : !Number.isFinite(candidate.value))) throw Error('原记录候选过滤不完整')
+      view.filterExpression = candidate
+    }
     const result = await view.requestRefresh({defer:false})
     assertCurrent()
     if (result.refreshStatus !== 'read' || !view.isCompleteResult() || (single && view.rows.length !== 1)) {

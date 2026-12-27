@@ -6,7 +6,7 @@ import {agentToolBindingKey} from '@spark-appworks/spark-ai/agent'
 import {captureReportOutput, describeReportScope, readReportOutputSource, readReportVersionLink, captureReportDeletionReadback, readReportVersionSet, assertReportVersionScope, commitReportChangesAndRead} from '@spark-appworks/spark-report'
 import {parsePageToolPublicationManifest} from '@spark-appworks/spark-page-delivery'
 import {FileReferences, type FileReferenceList, FileUploadAttempt, verifyRegisteredFile, fileSnapshotHistory, fileSnapshotVersions, formatFileSnapshotName, parseFileSnapshotVersion} from '@spark-appworks/spark-files'
-import {prepareWorkflowDraft, readWorkflowDisabled, readWorkflowDraft, prepareWorkflowRun, readWorkflowOutput, readWorkflowEvent, readWorkflowStart, selectWorkflowRun, readWorkflowInstance, ApprovalLayout, WorkflowLayoutDocument, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder} from '@spark-appworks/spark-process'
+import {type WorkflowBusinessRow, prepareWorkflowDraft, readWorkflowDisabled, readWorkflowDraft, prepareWorkflowRun, readWorkflowOutput, readWorkflowEvent, readWorkflowStart, selectWorkflowRun, readWorkflowInstance, ApprovalLayout, WorkflowLayoutDocument, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder} from '@spark-appworks/spark-process'
 import {resolveFormalPrimaryKey, captureSaveReceiptCheck, pendingSaveIds, DataViewSelectionValue, queryRecordPresence, settleViewSave} from '@spark-appworks/spark-data'
 import {capturePageRoute,readCatalogSelection} from '@spark-appworks/spark-component'
 import {freezeOwnData, sha256} from '@spark-appworks/spark-utils'
@@ -57,6 +57,11 @@ it('requires registered fields and typed domain receipts at the public boundary'
   expectTypeOf<Parameters<typeof readRegisteredRecords<'status',void>>[1]['fields']>().toBeNever()
   expectTypeOf<Parameters<typeof readRegisteredRecords<string,void>>[1]['fields']>().toBeNever()
 
+  type Filter = NonNullable<Lookup['candidate']>
+  expectTypeOf<{field:'missing';operator:'contains';value:string}>().not.toExtend<Filter>()
+  expectTypeOf<{field:'status';operator:'contains';value:number}>().not.toExtend<Filter>()
+  expectTypeOf<Extract<Lookup,{single:true}>['single']>().toEqualTypeOf<true>()
+
   type Counter = Parameters<typeof codeSegmentReferenceFilter>
   expectTypeOf<[number,['N']]>().not.toExtend<Counter>()
   expectTypeOf<[string,[]]>().not.toExtend<Counter>()
@@ -105,7 +110,10 @@ it('requires registered fields and typed domain receipts at the public boundary'
   expectTypeOf<Omit<Run,'version'>>().not.toExtend<Run>()
   expectTypeOf<Omit<Run,'primary'>>().not.toExtend<Run>()
   expectTypeOf<ReturnType<typeof readWorkflowOutput>['instanceId']>().toEqualTypeOf<null>()
+  expectTypeOf<Parameters<typeof readWorkflowOutput>>().toEqualTypeOf<[unknown,WorkflowBusinessRow]>()
   type EventInput = Parameters<typeof readWorkflowEvent>[0]
+  expectTypeOf<Omit<EventInput,'business'>>().not.toExtend<EventInput>()
+  expectTypeOf<Omit<WorkflowBusinessRow,'primary'>>().not.toExtend<WorkflowBusinessRow>()
   expectTypeOf<Omit<EventInput,'eventKey'>>().not.toExtend<EventInput>()
   expectTypeOf<Omit<EventInput,'eventField'>>().not.toExtend<EventInput>()
   expectTypeOf<ReturnType<typeof readWorkflowEvent>['eventMatch']>().toEqualTypeOf<'input'|'input-and-output'>()

@@ -42,7 +42,8 @@ vi.mock('@/platform-adapters/lowcode-http', () => {
       readSpaceDefinition: async ({dataSpaceId}: {dataSpaceId: string}) => ({dataSpaceId, name: 'formal topic'}),
       readTableModel:async({sourceName}:{sourceName:string})=>{
         if (sourceName==='Orders') return {id:'M1',name:'Order',sourceName,sourceTableId:'T1',sourceId:'D1',primaryKey:'orderId',
-          fields:[{id:'F',modelId:'M1',primaryKey:true,output:true,canonicalName:'orderId',name:'order_id'}]}
+          fields:[{id:'F',modelId:'M1',primaryKey:true,output:true,canonicalName:'orderId',name:'order_id'},
+            {id:'F2',modelId:'M1',primaryKey:false,output:true,canonicalName:'sourceLog',name:'source_log'}]}
         if(sourceName==='Base_WorkflowDefinition'){
           const model=topicModels(WORKFLOW).find(entry=>entry.name===sourceName)!
           return {...model,sourceTableId:'WF',fields:model.fields.map(field=>field.primaryKey?{...field,name:'row_id'}:field)}
@@ -133,39 +134,72 @@ afterEach(() => {
   topicTexts[WORKFLOW] = originalWorkflowText
 })
 describe('formal topic catalog pages', () => {
-  it.each(['returned','lost','conflict','declined','revoked','version','verify','wrong-event'])('runs the published workflow command with %s',async mode=>{
+  it.each(['returned','lost','conflict','declined','revoked','version','wrong-return','verify','wrong-event',
+    'event','event-duplicate','event-moved','event-other-row','event-other-field','event-revoked','event-mixed','event-hidden','event-source','event-output','event-gone','event-two-starts'])('runs the published workflow command with %s',async mode=>{
     const definition=state.http.records['Base_WorkflowDefinition']![0]!
     Object.assign(definition,{version:'1',sysid:state.appId,dbName:'physical_db',tblName:'Orders',tblid:'T1',activeType:'table',tableOperate:'edit',filter:''})
     state.http.records['_base_dbInfo']=[{Id:'D1',Name:'physical_db'}]
     state.http.records['Base_Workflow_Instance']=[{rowid:'I1',workflow_id:'W1',status:'SUCCESS'}]
     state.http.records['Base_WorkflowNodeDefinition']=[{rowid:'N2',workflow_id:'W1',position_type:0}]
-    state.http.records['Base_Workflow_NodeInstance']=[{rowid:'S2',workflow_instance_id:'I1',node_id:'N2',status:'SUCCESS',
-      input_params:JSON.stringify({N2:[{sourceLog:'L2'}]}),output_params:JSON.stringify([{sourceLog:'L2'}])}]
+    const byEvent=mode.startsWith('event')
+    const original={order_id:mode==='event-other-row'?'O2':'O1',source_log:mode==='event-other-field'?'L1':'L2',note:'L2'}
+    const entry={rowid:'S2',workflow_instance_id:'I1',node_id:'N2',status:'SUCCESS',
+      input_params:JSON.stringify({N2:[original]}),output_params:JSON.stringify([original])}
+    const executions=[entry,{...entry,rowid:'S1',workflow_instance_id:'I2',input_params:JSON.stringify({N2:[{order_id:'O1',source_log:'L1'}]})},
+      {...entry,rowid:'S3',node_id:'N3'}]
+    state.http.records['Base_Workflow_NodeInstance']=executions
+    const duplicate=()=>executions.push({...entry,rowid:'S4',workflow_instance_id:'I4'})
+    if (mode==='event-duplicate') duplicate()
+    if (mode==='event-two-starts') state.http.records['Base_WorkflowNodeDefinition']!.push({rowid:'N3',workflow_id:'W1',position_type:0})
+    if (mode==='event-gone') executions.shift()
+    if (mode==='event-output') {
+      let calls=0
+      state.http.beforeDefinitionRead=async table=>{
+        if (table==='Base_Workflow_NodeInstance'&&++calls===2) entry.output_params=JSON.stringify([{...original,note:'changed'}])
+      }
+    }
+    if (mode==='event-moved') state.http.beforeDefinitionRead=async table=>{if (table==='Base_Workflow_Instance'&&executions.length===3) duplicate()}
+    if (mode==='event-hidden') state.http.hiddenFields['Base_Workflow_NodeInstance']=['input_params']
     const request=state.http.request.bind(state.http)
     const writes:unknown[]=[]
     let grants=0
     const spy=vi.spyOn(state.http,'request').mockImplementation(async config=>{
       if (config.url===`/api/FormDesign/menus/withPermissions/${state.appId}/U`) {
-        return ++grants>1&&mode==='revoked'?menuGrant({rowid:'TAG',hasPermission:false,status:1}):menuGrant()
+        return ++grants>1&&(mode==='revoked'||mode==='event-revoked')?menuGrant({rowid:'TAG',hasPermission:false,status:1}):menuGrant()
       }
       if (config.url!=='/api/Workflow/Run/W1') return request(config)
       config.onTransportAttempt?.(true)
       writes.push(config.data)
       if (mode==='lost') throw Error('失联')
-      return {Code:200,Type:mode==='conflict'?'error':'success',Result:[{internal:'private'}]}
+      return {Code:200,Type:mode==='conflict'?'error':'success',Result:[{internal:'private',order_id:mode==='wrong-return'?'O2':'O1'}]}
     })
     const showConfirm=vi.fn(async()=>{
       if (mode==='version') definition['version']='2'
       return mode!=='declined'
     })
-    const verify=mode==='verify'||mode==='wrong-event'
+    const verify=byEvent||mode==='verify'||mode==='wrong-event'
+    const lookup:Record<string,string>=byEvent?{lookup:'event'}:{executionField:'receipt'}
+    if (mode==='event-mixed') lookup['executionField']='receipt'
+    let reads=0
     const f=await businessPage({projectId:state.appId,command:verify?'business.verifyWorkflow':'business.runWorkflow',
-      input:verify?{...binding,definitionId:'W1',eventField:'sourceLog',executionField:'receipt'}:{...binding,definitionId:'W1',version:'1'},
-      evidence:'S2',targetLog:()=>mode==='wrong-event'?'other':'L2',ui:{browseFiles:vi.fn(),showConfirm,downloadFile:vi.fn()}})
+      input:verify?{...binding,definitionId:'W1',eventField:'sourceLog',...lookup}:{...binding,definitionId:'W1',version:'1'},
+      evidence:byEvent?'':'S2',targetLog:()=>mode==='wrong-event'||(mode==='event-source'&&++reads===3)?'other':'L2',ui:{browseFiles:vi.fn(),showConfirm,downloadFile:vi.fn()}})
     try {
       if (verify) {
         if (mode==='wrong-event') await expect(f.run()).rejects.toThrow('未命中原事件')
-        else await expect(f.run()).resolves.toMatchObject({receipt:'reviewed',instanceId:'I1',status:'SUCCESS',replayAllowed:false})
+        else if (mode==='event'||mode==='verify') {
+          const reviewed=await f.run()
+          expect(reviewed).toMatchObject({receipt:'reviewed',executionId:'S2',instanceId:'I1',nodeId:'N2',status:'SUCCESS',
+            eventMatch:'input-and-output',transfer:{observed:['S3'],unavailable:[]},unsettled:false,replayAllowed:false})
+          expect(reviewed).toMatchObject({steps:expect.arrayContaining([{id:'S2',nodeId:'N2',status:'SUCCESS'},{id:'S3',nodeId:'N3',status:'SUCCESS'}])})
+          expect(JSON.stringify(reviewed)).not.toContain('L2')
+        } else {
+          const failures:Record<string,string>={
+            'event-revoked':'功能标签','event-other-row':'业务行','event-other-field':'未命中原事件','event-output':'起始执行已变化',
+            'event-mixed':'唯一定位方式','event-source':'事件已变化','event-hidden':'原正式字段不可读',
+          }
+          await expect(f.run()).rejects.toThrow(failures[mode]??'完整原记录')
+        }
         expect(showConfirm).not.toHaveBeenCalled()
       } else if (mode==='declined'||mode==='revoked'||mode==='version') {
         await expect(f.run()).rejects.toThrow(mode==='declined'?'已取消':mode==='revoked'?'功能标签':'版本')

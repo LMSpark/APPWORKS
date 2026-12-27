@@ -54,6 +54,8 @@
 | [03-02-03-02-11](#03-02-03-02-11) 管理会话与工具调度 | 内核固定本次工具派发，宿主由原编辑门面接收，会话请求绑定数据命令。[ai-turn-resource.ts 212](../../packages/spark-ai/src/agent/conversation/turn/ai-turn-resource.ts#L212)、[project-planning-ai-runner.ts 211](../../src/services/project-planning/project-planning-ai-runner.ts#L211)、[project-planning-ai-runner.ts 271](../../src/services/project-planning/project-planning-ai-runner.ts#L271)、[tool-call-executor.ts 198](../../packages/spark-ai/src/agent/tool-loop/tool-call-executor.ts#L198) | 验证复用 | 并行会话隔离及退出后的工具结果需联验 | 同一用户同时设计两个应用，逐次比对工具输入、返回和取消范围 |
 | [03-02-03-02-12](#03-02-03-02-12) 核 Agent 定义的正式来源 | 定义页有发布和原定义核对路径。[WorkflowDesigns.vue 926](../../src/views/app/WorkflowDesigns.vue#L926)、[publication.ts 110](../../src/platform-adapters/resources/repository/agent-workflow/publication.ts#L110) | 验证复用 | 定义发布、运行采用及应用候选采纳是三份证据 | 新会话按实际定义版核执行，再以原候选核工作台采纳，分别签收 |
 
+2026-12-28 [第 1314 批](../data-space-retirement-ledger.md#appworks-contract-cleanup-1314)（03-02-03-02-06）。页面设计的项目入口和页面工具按同一操作范围读写三文件。异步树编辑在原运行失效后不能暂存，当前运行只改原文件视图。仍按原对象和命令核版本、分项与冲突。不以本地暂存代替正式提交。
+
 2026-12-25 公共包连续落地（03-02-03-02-05，本地已验）。[失败候选拒绝采纳](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1087)后不写决定摘要，不会把失败记成未执行。原候选失败与决定稿通过仍分开记录。反例先写后跑，现状已区分，未改生产路径。根测试 `--maxWorkers=3` 953 文件 21,021 项通过。正式发布版本对账仍待核。
 
 2026-12-23 [第 1300 批](../data-space-retirement-ledger.md#appworks-agent-turn-binding-1300)（03-02-03-02-02、06、08、10、11，本地已验）。沿当前服务会话、首次受理、实际工具子轮次和调用号交给策划审批、原命令与逐文件审查。已记录的说明文本不执行工具。不同待处理键不合并。完成结果只回传一次，保留本地摘要，回执丢失只查原操作。跨层 35 与 19 项、宿主 614 项通过，范围有重叠。正式材料、版本与跨会话回读分别核验。
@@ -163,7 +165,7 @@
 
 2026-12-14 第 384 批（本地验证）。[全部保存入口](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-blueprint-load-save.ts#L225)在等待外部会话前[捕获原文件](../../src/platform-adapters/page-delivery/page-tool-file-dataview.ts#L242)，按原 DataView、查询、行、待核状态和正文逐项复核。[工单文件采纳](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L97)本地不上传，脚本提交期间新增或改写的样式留待下次保存，原样式未变则本轮提交。
 
-2026-12-20 第 1243 批（03-02-03-02-06，本地已验）。继承第 384 批文件捕获。[全部保存](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-blueprint-load-save.ts#L227)在外部会话前固定场景范围，[首次打开和恢复工作区](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L242)复用同一处节点复核。上传脚本期间[新增或替换节点备注](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L764)和[修改场景](../../tests/app/dev/use-dev-state-page-data-history.scene-history-and-preview.test.ts#L322)均不会自动写入。只在再次明确保存时收取新稿，原文件只写一次。[页面设计脚本](../../src/services/page-design/page-design-operation-guard.ts#L28)不能调用宿主保存入口。见[本批证据](../data-space-retirement-ledger.md#appworks-scenario-save-scope-1243)。
+2026-12-20 第 1243 批（03-02-03-02-06，本地已验）。继承第 384 批文件捕获。[全部保存](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-blueprint-load-save.ts#L227)在外部会话前固定场景范围，[首次打开和恢复工作区](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L242)复用同一处节点复核。上传脚本期间[新增或替换节点备注](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L764)和[修改场景](../../tests/app/dev/use-dev-state-page-data-history.scene-history-and-preview.test.ts#L322)均不会自动写入。只在再次明确保存时收取新稿，原文件只写一次。[页面设计脚本](../../src/services/page-design/page-design-operation-guard.ts#L27)不能调用宿主保存入口。见[本批证据](../data-space-retirement-ledger.md#appworks-scenario-save-scope-1243)。
 
 2026-12-20 第 1244 批（03-02-03-02-07，本地已验）。第 785 批的原场景核验由项目模型包承接。[页面设计交付](../../src/services/page-design/page-design-inline-delivery.ts#L174)、[工作台场景保存](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-scenario-document.ts#L170)和[历史定义保存](../../src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-history.ts#L67)复用[同一入口](../../packages/spark-project-model/src/scenario/scenario-definition-save.ts#L76)，各自限定原目标。若请求指定行键，[原回执](../../tests/runtime/data-space/view-design/scenario-definition-resource.test.ts#L1165)不能被同视图另一行接收。见[本批证据](../data-space-retirement-ledger.md#appworks-definition-scope-1244)。
 
@@ -209,7 +211,7 @@
 
 2026-12-14 第 292 批（03-02-03-02-10，本地验证）。[原次回执](../../src/services/ai/ai-delivery-port.ts#L62)按[宿主保存调用](../../src/services/page-design/page-design-inline-delivery.ts#L233)区分已确认、已调用而无有效回执、未调用，失败消息附原请求及分项。待核先查原次，不能推断服务已收到。[部分成功](../../tests/app/services/page-design-inline-delivery.test.ts#L193)、[后来改稿](../../tests/app/services/page-design-inline-delivery.test.ts#L370)、[第二文件失效](../../tests/app/services/page-design-inline-delivery.test.ts#L440)保留原确认及独立草稿。尚未核实跨会话实服恢复。
 
-2026-12-14 第 291 批（03-02-03-02-09，本地验证）。[脚本门面](../../src/services/page-design/page-design-operation-guard.ts#L119)在异步查询返回前复核本轮操作与原定义视图。[查询测试](../../tests/app/services/page-design-inline-delivery.test.ts#L569)模拟换人、撤权、场景变化均拒绝继续，正常查询读到一行，四种情况均未调用视图保存或文件写入。范围限脚本消费，未证实实服通知或底层查询撤销。
+2026-12-14 第 291 批（03-02-03-02-09，本地验证）。[脚本门面](../../src/services/page-design/page-design-operation-guard.ts#L131)在异步查询返回前复核本轮操作与原定义视图。[查询测试](../../tests/app/services/page-design-inline-delivery.test.ts#L569)模拟换人、撤权、场景变化均拒绝继续，正常查询读到一行，四种情况均未调用视图保存或文件写入。范围限脚本消费，未证实实服通知或底层查询撤销。
 
 2026-12-14 第 290 批（03-02-03-02-09，本地验证）。[执行器](../../packages/spark-ai/src/agent/tool-loop/tool-call-executor.ts#L172)在两级审批前及派发前检查本次取消信号，未发则记录原调用中止，已发保留实际结果。[四种时序](../../packages/spark-ai/src/tests/tool-loop/tool-loop-nudge-hooks.test.ts#L43)覆盖初始取消、两级审批期间取消及已派发。未证明宿主换人或撤权必然触发取消。
 
@@ -227,7 +229,7 @@
 
 2026-12-14 第 283 批（03-02-03-02-06，本地验证）。[原交付目标](../../src/services/page-design/page-design-inline-delivery.ts#L106)固定工作区、页面、请求和场景。[宿主复核后](../../src/services/page-design/page-design-inline-delivery.ts#L146)逐文件检查原页面与捕获正文。[预检替换](../../tests/app/services/page-design-inline-delivery.test.ts#L385)不上传，[多文件交付](../../tests/app/services/page-design-inline-delivery.test.ts#L401)保留首份成功及第二份未提交修改。同文重查的文件行身份仍待核对。
 
-2026-12-14 第 282 批（03-02-03-02-06，本地验证）。[运行器](../../src/services/page-design/page-design-ai-runner.ts#L167)、[绑定请求](../../src/services/page-design/page-design-gates.ts#L101)及[交付端口](../../src/services/page-design/page-design-inline-delivery.ts#L94)固定原请求操作域和文件范围。[非法输入](../../tests/runtime/page/design/page-design-gates.test.ts#L33)不能覆盖原绑定，[修改调用方输入](../../tests/app/services/page-design-inline-delivery.test.ts#L234)不能增加上传文件。该范围仅约束候选交付，仍需当前人正式查询许可。
+2026-12-14 第 282 批（03-02-03-02-06，本地验证）。[运行器](../../src/services/page-design/page-design-ai-runner.ts#L167)、[绑定请求](../../src/services/page-design/page-design-gates.ts#L101)及[交付端口](../../src/services/page-design/page-design-inline-delivery.ts#L94)固定原请求操作域和文件范围。[非法输入](../../tests/runtime/page/design/page-design-gates.test.ts#L35)不能覆盖原绑定，[修改调用方输入](../../tests/app/services/page-design-inline-delivery.test.ts#L234)不能增加上传文件。该范围仅约束候选交付，仍需当前人正式查询许可。
 
 2026-12-14 第 281 批（03-02-03-02-05，本地验证）。[静态引用检查修订号](../../src/services/page-design/page-tool-call.ts#L67)随原请求结论展示。[自动交付](../../src/services/page-design/page-design-inline-delivery.ts#L165)选中规则时先核[未加载场景](../../src/services/page-design/page-design-ai-runner.ts#L362)，有缺项则交回原候选，不启动写入。[反例](../../tests/app/services/page-design-ai-runner.test.ts#L411)覆盖无读取能力、场景未加载、规则未选。修订号仅标识本地规则，未证明跨会话持久记录或实服结果。
 
@@ -319,7 +321,7 @@
 
 2026-12-13 第一百二十二批[页面编辑](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L251)捕获本次需求文本、输入修订和原运行实例。[审查面板](../../src/views/features/application/application-function-management/ui/page-design/page-design-pane.vue#L33)按请求展示生成时的需求。输入修订、文本或入口变化后禁止直接采纳，保留原稿和拒绝操作。[输入修订](../../tests/app/dev/page-design-file-notices.test.ts#L72)与[过期候选](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L218)分层验证。仅证明当前实例的输入交接。跨会话追踪待需求服务提供原需求键、修订与候选决定的正式关联，须以两个修订分别生成及独立重开回读验证，请求号不能替代需求版本。
 
-2026-12-13 第一百二十一批[启动和写工具检查](../../src/services/page-design/page-design-gates.ts#L210)统一标明蓝图节点和页面，移除手改 meta 或布尔值的提示。[同页两节点](../../tests/runtime/page/design/page-design-gates.test.ts#L136)分别缺实施放行和上游确认，本地 meta 不能放行。
+2026-12-13 第一百二十一批[启动和写工具检查](../../src/services/page-design/page-design-gates.ts#L210)统一标明蓝图节点和页面，移除手改 meta 或布尔值的提示。[同页两节点](../../tests/runtime/page/design/page-design-gates.test.ts#L146)分别缺实施放行和上游确认，本地 meta 不能放行。
 
 **正式确认回读 blocked**　[正式投影](../../src/platform-adapters/project/blueprint-node-read.ts#L25)仅转交输出且可读的登记字段，[解码](../../packages/spark-project-model/src/io/project-blueprint-record-codec.ts#L133)将其作为 source。现行列表不含节点模型读取的两项确认值。服务和蓝图负责人需给出按应用、节点及适用版本维护、撤销和查询确认结果的正式合同、字段可见性与脱敏样本。恢复时以同页双节点分别确认、保存后独立重开、撤销后再读，验证仅原节点两项均满足时可启动，缺失或不可读仍拒绝。未证实真实服务支持。
 

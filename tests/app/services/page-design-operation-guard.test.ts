@@ -1,10 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ProjectWorkspace } from '@spark-appworks/spark-project-model'
-import type {
-  ProjectBlueprintGateway,
-  ProjectBlueprintTreeData,
-  ProjectBlueprintTreeNodeData,
-} from '@spark-appworks/spark-project-model'
+import { bindFileResourceAdapter, DataSet } from '@spark-appworks/spark-data'
+import fileConfig from '../../../config/pages/application/project-blueprint/pagedata.json'
 import { guardPageDesignEditor } from '@/services/page-design/page-design-operation-guard'
 
 function createEditor(): ProjectWorkspace {
@@ -17,13 +14,17 @@ function createEditor(): ProjectWorkspace {
 }
 
 describe('guardPageDesignEditor', () => {
-  it('does not expose raw blueprint gateway read methods',()=>{
-    const editor=createEditor()
-    const guarded=guardPageDesignEditor(editor,{blueprint:true})
-    expect('loadBlueprint' in editor).toBe(false)
-    expect('previewBlueprintRemote' in editor).toBe(false)
-    expect('loadBlueprint' in guarded).toBe(false)
-    expect('previewBlueprintRemote' in guarded).toBe(false)
+  it('keeps direct persistence outside the editor and its script facade', () => {
+    const editor = createEditor()
+    const guarded = guardPageDesignEditor(editor, {blueprint: true})
+    for (const name of [
+      'loadBlueprint', 'previewBlueprintRemote', 'addBlueprintNode', 'deleteNode', 'moveMountedPage',
+      'saveProjectLayout', 'saveSelectedBlueprintNode', 'savePageFile', 'saveDirtyPageFiles', 'saveAll',
+      'createRemotePageVersion', 'listRemotePageVersions', 'restoreRemotePageVersion', 'deleteRemotePageVersion',
+      'restoreScenarioVersion',
+    ]) {
+      expect(name in editor || name in guarded, name).toBe(false)
+    }
   })
 
   it('always denies raw scenario storage even without an operation restriction', () => {
@@ -32,17 +33,30 @@ describe('guardPageDesignEditor', () => {
     expect(guarded.project.projectId).toBe('demo')
     expect(() => guarded.getScenarioViews('S')).toThrow('PAGE_DESIGN_STORAGE_INTERNAL')
     expect(() => guarded.loadScenarioViews({scenarioId: 'S'})).toThrow('PAGE_DESIGN_STORAGE_INTERNAL')
-    expect('restoreScenarioVersion' in editor).toBe(false)
     expect(() => guarded.saveDirtyScenarioDefinitions()).toThrow('PAGE_DESIGN_STORAGE_INTERNAL')
     expect(() => guarded.prepareDirtyScenarioSave()).toThrow('PAGE_DESIGN_STORAGE_INTERNAL')
     expect(() => guarded.dispose()).toThrow('PAGE_DESIGN_STORAGE_INTERNAL')
   })
 
-  it('blocks a forbidden file domain while allowing other files on the same tool', () => {
-    const guarded = guardPageDesignEditor(createEditor(), { script: false })
-    const page = guarded.project.openPageDesign('orders')
-    expect(() => page.setFileText('script.js', 'x')).toThrow('PAGE_DESIGN_OPERATION_FORBIDDEN')
-    expect(() => page.setFileText('style.css', 'a{}')).toThrow('PAGE_TOOL_FILE_VIEW_REQUIRED')
+  it.each([
+    {file: 'script.js', allowed: 'style.css', limits: {script: false}},
+    {file: 'style.css', allowed: 'script.js', limits: {style: false}},
+    {file: 'rule.json', allowed: 'script.js', limits: {nodeTree: false}},
+  ] as const)('uses the same operation domain for tool and project access to $file', ({file, allowed, limits}) => {
+    const editor = createEditor()
+    const original = editor.project.openPageDesign('orders')
+    original.hydrateFileText(file, file === 'rule.json' ? '[]' : 'original')
+    original.hydrateFileText(allowed, 'unchanged')
+    const {project} = guardPageDesignEditor(editor, limits)
+    const page = project.openPageDesign('orders')
+    expect(() => page.getFileText(file)).toThrow('PAGE_DESIGN_OPERATION_FORBIDDEN')
+    expect(() => project.readPageFileText(file, 'orders')).toThrow('PAGE_DESIGN_OPERATION_FORBIDDEN')
+    expect(() => page.setFileText(file, 'draft')).toThrow('PAGE_DESIGN_OPERATION_FORBIDDEN')
+    expect(() => project.writePageFile({pageId: 'orders', fileName: file, text: 'draft'})).toThrow('PAGE_DESIGN_OPERATION_FORBIDDEN')
+    expect(project.readPageFileText(allowed, 'orders')).toBe('unchanged')
+    expect(() => page.setFileText(allowed, 'draft')).toThrow('PAGE_TOOL_FILE_VIEW_REQUIRED')
+    expect(page.getFileText(allowed)).toBe('unchanged')
+    expect(() => page.hydrateFileText(allowed, 'replacement')).toThrow('PAGE_DESIGN_STORAGE_INTERNAL')
   })
 
   it('把已捕获的旧运行作用域应用到先前取得的编辑器代理',()=>{
@@ -54,18 +68,44 @@ describe('guardPageDesignEditor', () => {
     expect(()=>page.setFileText('script.js','stale edit')).toThrow('PAGE_TOOL_FILE_VIEW_STALE')
   })
 
-  it('异步 editNodeTree 在回调完成后、DataView写回前重新检查捕获的运行作用域',async()=>{
-    const editor=createEditor(),page=editor.project.openPageDesign('orders')
-    vi.spyOn(page,'editNodeTree').mockImplementation(async run=>{await run({} as never)})
-    let current=true,signalStart:()=>void=()=>undefined,release:()=>void=()=>undefined
-    const started=new Promise<void>(resolve=>{signalStart=resolve})
-    const gate=new Promise<void>(resolve=>{release=resolve})
-    const guarded=guardPageDesignEditor(editor,undefined,()=>{if(!current)throw new Error('PAGE_TOOL_FILE_VIEW_STALE: AI run owner lease changed')})
-    const editing=guarded.project.openPageDesign('orders').editNodeTree(async()=>{signalStart();await gate})
-    await started
-    current=false
-    release()
-    await expect(editing).rejects.toThrow('PAGE_TOOL_FILE_VIEW_STALE')
+  it.each([true, false])('only stages the edited rule in a current run (current=%s)', async current => {
+    const editor = createEditor()
+    const page = editor.project.openPageDesign('orders')
+    const config = fileConfig.tables.ProjectToolFile
+    const dataSet = DataSet.fromJson({scenarioId: fileConfig.scenarioId, tables: {ProjectToolFile: config}})
+    const view = dataSet.getView('ProjectToolFile')!
+    const fields = {pageId: 'orders', fileName: 'rule.json', versionId: ''}
+    view.queryContext = {appId: 'demo', ...fields}
+    const write = vi.fn(async () => {})
+    bindFileResourceAdapter(view, {
+      resourceId: config.resourceId, contentField: 'text', target: () => ({key: 'file', fields}),
+      transport: {read: async () => ({text: '[]', revision: '1'}), write, remove: async () => {}, isUnknown: () => false},
+    })
+    try {
+      await view.refresh()
+      page.bindFileDataView('rule.json', view)
+      let active = true
+      const guarded = guardPageDesignEditor(editor, {nodeTree: true}, () => {
+        if (!active) throw Error('PAGE_TOOL_FILE_VIEW_STALE')
+      })
+      const editing = guarded.project.openPageDesign('orders').editNodeTree(async tree => {
+        tree.replaceRoot({type: 'spark-page', id: 'spark-page-root', children: [{type: 'r-text', id: 'line'}]})
+        await Promise.resolve()
+        active = current
+      })
+      if (current) {
+        await editing
+        expect(page.getFileText('rule.json')).toContain('"line"')
+      } else {
+        await expect(editing).rejects.toThrow('PAGE_TOOL_FILE_VIEW_STALE')
+        expect(page.getFileText('rule.json')).toBe('[]')
+      }
+      expect(view.hasEditingChanges()).toBe(current)
+      expect(write).not.toHaveBeenCalled()
+    } finally {
+      dataSet.destroy()
+      editor.dispose()
+    }
   })
 
   it('blocks nodeTree access and scenario loading when their domains are closed', async () => {
@@ -80,39 +120,5 @@ describe('guardPageDesignEditor', () => {
     expect(() => guarded.project.replaceBlueprintChildren([])).toThrow('PAGE_DESIGN_OPERATION_FORBIDDEN')
     expect(guarded.project.projectId).toBe('demo')
     expect(guarded.project.readPlanningProjection()).toEqual([])
-  })
-
-  it('does not expose ProjectWorkspace blueprint write methods', async () => {
-    const root: ProjectBlueprintTreeData = { nodeId: 'root', parentNodeId: '', projectId: 'demo', kind: 'module', capability: { name: 'Root' }, source: {}, children: [] }
-    const gateway: ProjectBlueprintGateway = {}
-    const editor = new ProjectWorkspace({ projectId: 'demo', blueprint: gateway })
-    editor.project.replaceBlueprintTree(root)
-    const guarded = guardPageDesignEditor(editor, { blueprint: true })
-    for (const name of ['addBlueprintNode', 'deleteNode', 'moveMountedPage', 'saveProjectLayout', 'saveSelectedBlueprintNode']) {
-      expect(name in editor, name).toBe(false)
-    }
-    expect('loadBlueprint' in guarded).toBe(false)
-    expect('previewBlueprintRemote' in guarded).toBe(false)
-  })
-
-  it('denies remote PageTool file and version writes while keeping an unbound projection read-only', async () => {
-    const fileApi = { saveFileContent: vi.fn(async () => undefined) }
-    const editor = new ProjectWorkspace({
-      projectId: 'demo',
-      blueprint: {},
-    })
-    const guarded = guardPageDesignEditor(editor, { script: true, style: true, nodeTree: true })
-    const page = guarded.project.openPageDesign('orders')
-    guarded.project.setActivePage('orders')
-    expect(() => page.setFileText('script.js', 'draft')).toThrow('PAGE_TOOL_FILE_VIEW_REQUIRED')
-    expect('savePageFile' in editor).toBe(false)
-    expect('saveDirtyPageFiles' in editor).toBe(false)
-    expect('saveAll' in editor).toBe(false)
-    expect('createRemotePageVersion' in editor).toBe(false)
-    expect('listRemotePageVersions' in editor).toBe(false)
-    expect('restoreRemotePageVersion' in guarded).toBe(false)
-    expect('deleteRemotePageVersion' in editor).toBe(false)
-    expect(fileApi.saveFileContent).not.toHaveBeenCalled()
-    expect(page.getFileText('script.js')).toBe('')
   })
 })

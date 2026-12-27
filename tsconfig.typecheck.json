@@ -69,6 +69,7 @@
     "backend-api-contracts/**/*.ts",
     "scripts/lib/**/*.d.ts",
     "packages/spark-ai/src/**/*.ts",
+    "packages/spark-component/src/tests/**/*.typecheck.ts",
     "packages/spark-json-document/src/**/*.ts",
     "packages/spark-json-document/src/**/*.d.ts"
   ],

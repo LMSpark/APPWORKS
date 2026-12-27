@@ -4,12 +4,13 @@
  * 边界：只拦截方法调用与 nodeTree 属性读取，不改变领域对象状态；交付保存与闸门评估仍使用原编辑器。
  * AI用途：排查 model_script 为何被拒绝调用某个编辑方法时，用本模块确认操作域映射。
  */
-import type { ProjectWorkspace } from '@spark-appworks/spark-project-model'
+import type { PageTool, PageToolFileName, ProjectBlueprint, ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import { DataSet, DataView } from '@spark-appworks/spark-data'
 import { PAGE_TOOL_FILE_NAMES, ScenarioDefinitionRecords } from '@spark-appworks/spark-project-model'
 import type { PageDesignAllowedOperations, PageDesignRunContext } from '@/services/page-design/page-design-gates'
 
 type OperationDomain = keyof PageDesignAllowedOperations
+type EditorMember = keyof ProjectWorkspace | keyof ProjectBlueprint | keyof PageTool
 
 const METHOD_DOMAINS: Readonly<Record<string, OperationDomain>> = {
   editNodeTree: 'nodeTree',
@@ -21,33 +22,44 @@ const METHOD_DOMAINS: Readonly<Record<string, OperationDomain>> = {
   replaceBlueprintTree: 'blueprint',
   readBlueprintPlanningInputs: 'blueprint',
   readProjectPlanningInput: 'blueprint',
-}
+} satisfies Partial<Record<EditorMember, OperationDomain>>
 
-const STORAGE_METHODS = new Set(['loadScenarioViews', 'createScenarioViews', 'getScenarioViews', 'saveScenarioViews',
+const STORAGE_METHODS = new Set<string>(['loadScenarioViews', 'createScenarioViews', 'getScenarioViews', 'saveScenarioViews',
   'verifyScenarioViews', 'previewScenarioViewsRemote', 'adoptScenarioViews', 'listScenarioVersions', 'previewScenarioVersion',
-  'createScenarioVersion', 'getScenarioVersionStatus', 'verifyScenarioVersionAttempt', 'restoreScenarioVersion', 'saveDirtyScenarioDefinitions', 'prepareDirtyScenarioSave', 'dispose'])
+  'createScenarioVersion', 'getScenarioVersionStatus', 'verifyScenarioVersionAttempt',
+  'saveDirtyScenarioDefinitions', 'prepareDirtyScenarioSave', 'dispose',
+] satisfies Array<keyof ProjectWorkspace>)
 
-const PAGE_FILE_OWNER_METHODS=new Set(['bindFileDataView','unbindCleanFileDataViews','hydrateFileText','markLoaded','markUnloaded'])
+const PAGE_FILE_OWNER_METHODS = new Set<string>([
+  'bindFileDataView', 'unbindCleanFileDataViews', 'hydrateFileText', 'markLoaded', 'markUnloaded',
+] satisfies Array<keyof PageTool>)
 
-const FILE_METHODS = new Set(['setFileText', 'getFileText', 'writePageFile'])
+const FILE_METHODS = new Set<string>([
+  'setFileText', 'getFileText', 'writePageFile', 'readPageFileText',
+] satisfies Array<keyof PageTool | keyof ProjectBlueprint>)
 
-const FILE_DOMAINS: Readonly<Record<string, OperationDomain>> = {
+const FILE_DOMAINS: Readonly<Record<PageToolFileName, OperationDomain>> = {
   'rule.json': 'nodeTree',
   'script.js': 'script',
   'style.css': 'style',
 }
 
-function readFileName(args: readonly unknown[]): string | undefined {
+function pageFileName(name: unknown): PageToolFileName | undefined {
+  return PAGE_TOOL_FILE_NAMES.find(candidate => candidate === name)
+}
+
+function readFileName(args: readonly unknown[]): PageToolFileName | undefined {
   const first = args[0]
-  if (typeof first === 'string') return first
-  if (first !== null && typeof first === 'object' && 'fileName' in first && typeof first.fileName === 'string') return first.fileName
+  if (typeof first === 'string') return pageFileName(first)
+  if (first !== null && typeof first === 'object' && 'fileName' in first) return pageFileName(first.fileName)
   return undefined
 }
 
 function resolveDomain(name: string, args: readonly unknown[]): OperationDomain | undefined {
   if (FILE_METHODS.has(name)) {
     const fileName = readFileName(args)
-    return fileName === undefined ? undefined : FILE_DOMAINS[fileName]
+    if (fileName === undefined) throw Error('PAGE_DESIGN_OPERATION_FORBIDDEN: 缺少已登记的页面文件名')
+    return FILE_DOMAINS[fileName]
   }
   return METHOD_DOMAINS[name]
 }
@@ -146,8 +158,7 @@ export function guardPageDesignEditor(editor: ProjectWorkspace, allowedOperation
     }
     if (!run.beginFileWrite) return
     if (method !== 'setFileText' && method !== 'writePageFile' && method !== 'editNodeTree') return
-    const file = method === 'editNodeTree' ? 'rule.json' : readFileName(args)
-    const name = PAGE_TOOL_FILE_NAMES.find(candidate => candidate === file)
+    const name = method === 'editNodeTree' ? 'rule.json' : readFileName(args)
     const command = args[0]
     const requested = method === 'writePageFile' && command !== null && typeof command === 'object' && 'pageId' in command
       ? command.pageId : undefined
@@ -204,8 +215,8 @@ export function guardPageDesignEditor(editor: ProjectWorkspace, allowedOperation
 
 /** 保存与脚本使用同一文件操作域，未知文件不能交付。 */
 export function canDeliverPageFile(name: string, operations?: PageDesignAllowedOperations): boolean {
-  const domain = FILE_DOMAINS[name]
-  return domain !== undefined && operations?.[domain] !== false
+  const file = pageFileName(name)
+  return file !== undefined && operations?.[FILE_DOMAINS[file]] !== false
 }
 
 // 只开放正式定义查询和草稿编辑。保存、批次核验和资源装配属于宿主。

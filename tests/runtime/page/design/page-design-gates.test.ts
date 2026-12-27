@@ -18,7 +18,9 @@ describe('pageDesign save scope input', () => {
     null, 'script.js', { file: 'script.js' }].map(value => ({ value })))('rejects invalid scope $value without replacing the existing context', ({ value }) => {
     bindPageDesignRunContext('orders', { pageId: 'orders', deliverySaveFileNames: ['script.js'] })
     try {
-      expect(() => bindPageDesignRunContext('orders', { pageId:'orders', deliverySaveFileNames:value as never }))
+      const incoming = {pageId: 'orders'}
+      Reflect.set(incoming, 'deliverySaveFileNames', value)
+      expect(() => bindPageDesignRunContext('orders', incoming))
         .toThrow('PAGE_DESIGN_SAVE_SCOPE_INVALID')
       expect(readPageDesignRunContext('orders')?.deliverySaveFileNames).toEqual(['script.js'])
     } finally { clearPageDesignRunContext('orders') }
@@ -186,15 +188,12 @@ describe('isPageDesignMutationTool', () => {
 })
 
 describe('evaluatePageDesignScriptOperationGate', () => {
-  it('allows loadScenarioViews when dataSet-only preset is active', () => {
+  it('allows the current definition DataSet entry under the dataSet-only preset', () => {
     const result = evaluatePageDesignScriptOperationGate({
       toolName: 'model_script',
       allowedOperations: SCENARIO_ONLY_OPERATIONS,
       args: {
-        script: [
-          'const page = await this.openPageDesign({ pageId: "orders" })',
-          'await page.loadScenarioViews(tool => tool.addTable({ id: "orders", title: "Orders" }))',
-        ].join('\n'),
+        script: 'await this.loadScenarioDefinitions({ scenarioId: "orders" })',
       },
     })
     expect(result.ok).toBe(true)
@@ -205,7 +204,7 @@ describe('evaluatePageDesignScriptOperationGate', () => {
       toolName: 'model_script',
       allowedOperations: SCENARIO_ONLY_OPERATIONS,
       args: {
-        script: 'await this.openPageDesign({ pageId: "orders" }).editNodeTree(t => t)',
+        script: 'await this.project.openPageDesign("orders").editNodeTree(t => t)',
       },
     })
     expect(result.ok).toBe(false)
@@ -216,7 +215,7 @@ describe('evaluatePageDesignScriptOperationGate', () => {
     const result = evaluatePageDesignScriptOperationGate({
       toolName: 'model_script',
       args: {
-        script: 'await this.openPageDesign({ pageId: "orders" }).editNodeTree(t => t)',
+        script: 'await this.project.openPageDesign("orders").editNodeTree(t => t)',
       },
     })
     expect(result.ok).toBe(true)
@@ -231,7 +230,7 @@ describe('evaluatePageDesignMutationToolGate with allowedOperations', () => {
         effectiveDescription: '',
       }),
       allowedOperations: SCENARIO_ONLY_OPERATIONS,
-      toolArgs: { script: 'await this.openPageDesign({ pageId: "orders" }).loadScenarioViews(() => {})' },
+      toolArgs: { script: 'await this.project.editNodeTree(t => t)' },
     })
     expect(result.ok).toBe(false)
     expect(result.reason).toContain('effectiveDescription')

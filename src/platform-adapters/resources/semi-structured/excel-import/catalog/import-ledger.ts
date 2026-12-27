@@ -6,7 +6,7 @@
  */
 import type {DataRow,DataView} from '@spark-appworks/spark-data'
 import {describeExcelImport} from '@spark-appworks/spark-batch'
-import {loadRegisteredCatalog,readRegisteredRecords} from '../../../../data-space/registered-table'
+import {captureRegisteredSource,hasRegisteredFields,loadRegisteredCatalog,readRegisteredRecords} from '../../../../data-space/registered-table'
 import {readLowcodeExecutionProject} from '../../../../data-space/runtime'
 import {lowcodeApi,lowcodeHttp} from '../../../../lowcode-http'
 import {LowcodeExcelImport} from '../resource'
@@ -62,11 +62,15 @@ export function captureExcelImportHistory(scenarioId: string, current: () => voi
       const guard = () => {assertCurrent(); check()}
       guard()
       const id = file['rowid']
-      if (typeof id !== 'string' || (business && id !== logId) || file['batch_id'] !== id || file['type'] !== 'excel') throw Error('无法确认原 Excel 单文件日志')
-      return readRegisteredRecords({...lookup,assertCurrent:guard},{
-        sourceName:'Base_ImportData_log_table',fields:['rowid','log_id','db_name','table_name','row_count'],
-        equals:{log_id:id},single:false,
-      },rows=>describeExcelImport(file,rows))
+      if (!hasRegisteredFields(file,importLogFields) || typeof id !== 'string' || (business && id !== logId) || file['batch_id'] !== id || file['type'] !== 'excel') throw Error('无法确认原 Excel 单文件日志')
+      const query = {sourceName:'Base_ImportData_log_table',checkRegistration:captureRegisteredSource(),fields:['rowid','log_id','db_name','table_name','row_count'] as const,
+        equals:{log_id:id},single:false}
+      const reader = {...lookup,assertCurrent:guard}
+      const result = await readRegisteredRecords(reader,query,rows=>describeExcelImport(file,rows))
+      guard()
+      await readRegisteredRecords(reader,query,result.verifyDetails)
+      guard()
+      return result
     },
   }
 }

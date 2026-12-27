@@ -169,7 +169,18 @@ function checkArchives(row: Readonly<Record<string,unknown>>, original: Original
   return `${list.join('、')}。展开后尚无明细 ${total-files.length} 项。${pending}`
 }
 
-/** 仅按逐件正式结论汇总。缺明细不推断失败，规则定位只显示服务证据页，不显示文件内容。 */
+
+/** 服务原样返回的矩形位置，不猜单位或按屏幕比例换算。 */
+function evidenceRegion(evidence: unknown) {
+  const box = isRecord(evidence) ? evidence['region'] : undefined
+  if (box === null || box === undefined) return undefined
+  if (!isRecord(box)) throw Error('核验问题区域无效')
+  const coordinates = [box['x'],box['y'],box['width'],box['height']]
+  if (coordinates.some((value,i)=>typeof value!=='number' || !Number.isFinite(value) || (i>=2 && value<0))) throw Error('核验问题区域无效')
+  return coordinates
+}
+
+/** 仅按逐件正式结论汇总。问题位置来自服务页码及区域，不显示文件内容。 */
 function describeResults(files: unknown, batch?: OriginalBatch): string {
   if (!Array.isArray(files) || !files.length) return ''
   const counts = {PASS:0, FAIL:0, REVIEW:0, ERROR:0, FAILED:0, unknown:0}
@@ -194,7 +205,8 @@ function describeResults(files: unknown, batch?: OriginalBatch): string {
       const member = ordinal !== undefined && typeof source === 'string' && batch?.archiveIds?.includes(source) === true
       const location = member ? `ZIP 成员 ${file['entryName']}（${file['fileId']}）` : 'PDF'
       const origin = ordinal ? `，原件 #${ordinal}（${source}），${location}` : '，原件待核'
-      positions.push(`结果 #${index+1}，规则 ${typeof id === 'string' && id.trim() ? id : '待核'}，${at}${origin}`)
+      const region = evidenceRegion(evidence)
+      positions.push(`结果 #${index+1}，规则 ${typeof id === 'string' && id.trim() ? id : '待核'}，${at}${origin}${region ? `，原区域（x, y, 宽, 高）${region.join(', ')}` : ''}`)
     }
   }
   const summary = `通过 ${counts.PASS}，不通过 ${counts.FAIL}，待复核 ${counts.REVIEW}，核验异常 ${counts.ERROR}，执行失败 ${counts.FAILED}，状态待核 ${counts.unknown}。`
@@ -216,9 +228,10 @@ function completionEvidence(files: unknown): string {
     const positions = rules.map(rule=>{
       if (!isRecord(rule)) throw Error('规则核验明细无效')
       const evidence = rule['evidence']
-      return JSON.stringify([rule['ruleId'],rule['status'],rule['matched'],isRecord(evidence)?evidence['page']:null])
+      return JSON.stringify([rule['ruleId'],rule['type'],rule['status'],rule['matched'],rule['reasonCode'],rule['reasonSource'],
+        isRecord(evidence)?[evidence['page'],evidence['method'],evidenceRegion(evidence),evidence['confidence']]:null])
     }).sort()
-    return JSON.stringify([id,file['sourceFileId'],file['entryName'],file['executionStatus'],file['conclusion'],positions])
+    return JSON.stringify([id,file['fileName'],file['sourceFileId'],file['sourceFileName'],file['reasonCode'],file['entryName'],file['executionStatus'],file['conclusion'],positions])
   })
   return JSON.stringify(members.sort())
 }

@@ -521,6 +521,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
                 ? prior.read() : undefined
               const draft = file.view.captureDiscardTarget()
               const digest = digestPageAiDecision({projectId: workspace.project.projectId, nodeId, pageId, requestId:result.requestId, fileName:name, decision,
+                navigationSha256:address, mainScenarioId:nodeData?.dataSpace?.scenarioId ?? null,
                 ...(name === 'rule.json' ? {validation: Object.freeze({...result.ruleCheck, decided: checkRule ? '通过' : '未执行'})} : {}),
                 description, planningText, sourceText, before, proposed, decided, independentDraft}, retained).catch(() => {
                 if (!disposed && options.currentEditor.value === workspace && options.currentScopeKey() === scope) {

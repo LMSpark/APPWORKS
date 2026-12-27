@@ -71,7 +71,7 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
       if (waiting.rows[0]?.['rowid'] !== waitingId) throw Error('同一步骤的待办键已变化')
     }
     const seen = new Set<string>()
-    const visible: Array<{nodeId:string;step:string;userId?:string}> = []
+    const visible: Array<Parameters<typeof compareFlowRunSuccessors>[1][number]> = []
     for (const row of processed.rows) {
       const models = ['FlowID','WFMID'].filter(field => Object.hasOwn(row, field))
       processed.captureReadRow(row, ['rowid','WFOBJID','LastStepID','SendUserId','SendNodeModelId','ReceiveNodeModelId','StepState','STEPTYPE', ...models])()
@@ -81,7 +81,7 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
         && row['ReceiveUserId'] !== null && row['ReceiveUserId'] !== undefined && row['ReceiveUserId'] !== '') {
         processed.captureReadRow(row,['ReceiveUserId'])()
         visible.push({...next,userId:key(row['ReceiveUserId'])})
-      } else visible.push(next)
+      } else visible.push({...next,userId:null})
       if (seen.has(id) || id === stepId || row['WFOBJID'] !== wfid || row['LastStepID'] !== stepId
         || row['SendUserId'] !== currentUserId || row['SendNodeModelId'] !== nodeId
         || !models.length || models.some(field => row[field] !== flowModelId)
@@ -94,10 +94,12 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
     const sent = seen.size ? `本人已办中可见 ${seen.size} 条关联后继步骤` : '本次未查到关联已办'
     const lines = [pending,sent]
     if (selectedTargets.length) {
-      const {matched,missing,additional,recipients} = compareFlowRunSuccessors(selectedTargets,visible)
+      const {matched,missing,additional,recipients,unverified,otherRecipients} = compareFlowRunSuccessors(selectedTargets,visible)
       for (const {nodeId:branch,ordinal,steps} of recipients) {
         lines.push(`${branch} 所选第 ${ordinal} 人${steps.length ? `对应步骤 ${steps.join('、')}` : '暂无可核对的后继步骤'}`)
       }
+      if (otherRecipients.length) lines.push(`所选节点另有其他接收人的步骤 ${otherRecipients.join('、')}`)
+      if (unverified.length) lines.push(`接收人无法核对的步骤 ${unverified.join('、')}`)
       const describe = (items: typeof matched) => items.map(item => `${item.nodeId}（${item.count} 条）`).join('、')
       if (matched.length) lines.push(`所选节点可见后继：${describe(matched)}`)
       if (missing.length) lines.push(`所选节点暂无可见后继：${missing.join('、')}`)

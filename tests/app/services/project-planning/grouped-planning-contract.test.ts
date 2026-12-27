@@ -8,7 +8,7 @@ import type { ProjectBlueprintTreeData, ProjectBlueprintTreeNodeData } from '@sp
 import { decodeProjectBlueprintRows } from '@spark-appworks/spark-project-model'
 
 describe('projectPlanning formal node input', () => {
-  it.each(['unchanged', 'parentChanged', 'dirty', 'foreign', 'duplicate'])('checks mixed creates and updates before staging (%s)', async mode => {
+  it.each(['unchanged', 'parentChanged', 'dirty', 'foreign', 'duplicate', 'order', 'parent'])('checks mixed creates and updates before staging (%s)', async mode => {
     const projectId='APP-A'
     const existing={nodeId:'existing',parentNodeId:'root',projectId,kind:'page' as const,capability:{name:'Existing'},navigation:{order:0,title:'Existing',publishInMenu:false,showChildren:false,beginGroup:false},source:{rowid:'existing',SysId:projectId,prowid:'root',name:'Existing',memo:'',conType:'Navitem',FunOrderValue:'0'}}
     const root={nodeId:'root',parentNodeId:'',projectId,kind:'module' as const,capability:{name:'Root'},source:{},children:[existing]}
@@ -25,6 +25,8 @@ describe('projectPlanning formal node input', () => {
       readback={...root,children:[{...existing,capability:{name:'Existing revised',description:'Updated memo'},source:{...existing.source,name:'Existing revised',memo:'Updated memo'}},
         ...(mode === 'duplicate' ? [existing] : []),
         {nodeId:create.nodeId,parentNodeId:create.parentNodeId,projectId,kind:'page',capability:{name:'Created'},navigation:{order:1,title:'Created',publishInMenu:false,showChildren:false,beginGroup:false},source:{...create.fields,rowid:create.nodeId,SysId:mode === 'foreign' ? 'APP-B' : projectId,prowid:create.parentNodeId}}]}
+      if (mode === 'order') readback = {...readback, children:[...readback.children].reverse()}
+      if (mode === 'parent') readback = {...readback, children:readback.children.map(node=>node.nodeId==='existing'?{...node,parentNodeId:create.nodeId}:node)}
     })
     const owner={projectId,hasTreeProjection:true,dirty:false,hasPendingChildCreate:false,hasUnconfirmedSave:false,hasPendingBlueprintCommand:false,
       treeProjection:()=>readback,hasOutput:()=>true,addAndUpdateChildNodes:saveMixedNodes}
@@ -32,8 +34,8 @@ describe('projectPlanning formal node input', () => {
     const updated={...existing,capability:{name:'Existing revised',description:'Updated memo'}}
     const created={nodeId:'created',parentNodeId:'root',projectId,kind:'page' as const,capability:{name:'Created'},navigation:{order:1,title:'Created',publishInMenu:false,showChildren:false,beginGroup:false},source:{}}
 
-    if (mode === 'foreign' || mode === 'duplicate') {
-      await expect(facade.replaceBlueprintChildren({children:[updated,created]})).rejects.toThrow(mode === 'duplicate' ? '回读节点身份' : '回读来源身份不一致')
+    if (mode === 'foreign' || mode === 'duplicate' || mode === 'order' || mode === 'parent') {
+      await expect(facade.replaceBlueprintChildren({children:[updated,created]})).rejects.toThrow(mode === 'duplicate' ? '回读节点身份' : mode === 'order' ? '回读树结构' : '回读来源身份不一致')
       expect(saveMixedNodes).toHaveBeenCalledOnce()
       expect(editor.project.blueprintTree.children[0]?.capability.name).toBe('Existing')
       return

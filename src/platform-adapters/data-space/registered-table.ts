@@ -33,7 +33,7 @@ type Selection = Readonly<{
   /** 声明的正式来源表。 */
   sourceName: string
   /** 必须都是未计算且可读的原字段，包含 rowid。 */
-  fields: string[]
+  fields: readonly string[]
   /** 仅在存在唯一原生输出且本人可读时交给消费方，不能用作过滤或主键。 */
   optionalFields?: readonly string[]
   /** 必填精确过滤，多个条件同时生效。 */
@@ -107,13 +107,32 @@ async function assembleRegisteredTable(lookup: Lookup, selection: Omit<Selection
 }
 
 /** 供独立页面实例接收的分页视图，原场景与身份贯穿选行及再次回读。禁止自动选首行或拉全量。 */
-export async function loadRegisteredCatalog(lookup: Lookup, selection: Omit<Selection,'single'>) {
+export async function loadRegisteredCatalog<const K extends string>(lookup: Lookup, selection: Omit<RegisteredSelection<K>,'single'>) {
   const {dataSet} = await assembleRegisteredTable(lookup,selection,'catalog')
   return dataSet
 }
 
-/** 消费者在视图释放前同步核对值，不能把行、权限或视图带出原查询。 */
-export async function readRegisteredRecords<T>(lookup: Lookup, selection: Selection, consume: (rows: ReadonlyArray<Readonly<DataRow>>) => T) {
+/** 精确过滤至少含一个已声明的原字段，禁止使用可选输出作定位条件。 */
+type ExactFilter<K extends string> = {
+  [P in K]: Readonly<Record<P,string> & Partial<Record<K,string>>>
+}[K]
+
+/** 只从 fields 推断必读列。过滤、回调不能反过来补齐漏传的字段。 */
+type RegisteredSelection<K extends string> = Omit<Selection,'fields'|'equals'> & Readonly<{
+  /** 正式主键必须在投影内，字段顺序不影响合同。 */
+  fields: readonly K[] & (string extends K ? never : 'rowid' extends K ? unknown : never)
+  /** 同次查询按原键或原关联精确定位。 */
+  equals: ExactFilter<NoInfer<K>>
+}>
+
+/** 字段是否实际出现只依据原响应。权限和每一列的值由原查询和领域包分别核实。 */
+export function hasRegisteredFields<K extends string>(row: Readonly<DataRow>, fields: readonly K[]): row is Readonly<DataRow> & Readonly<Record<K,unknown>> {
+  return fields.every(field => Object.hasOwn(row,field))
+}
+
+/** 消费者在视图释放前核对值，只能依赖声明的必读列，不能将行或查询权限带出。 */
+export async function readRegisteredRecords<const K extends string,T>(lookup: Lookup, selection: RegisteredSelection<K>,
+  consume: (rows: ReadonlyArray<Readonly<Record<NoInfer<K>,unknown>>>) => T) {
   const {assertCurrent} = lookup
   const {fields,single} = selection
   const {dataSet,view,filters,optional} = await assembleRegisteredTable(lookup,selection,single ? 'single' : 'details')
@@ -131,10 +150,15 @@ export async function readRegisteredRecords<T>(lookup: Lookup, selection: Select
     const rows = view.rows.map(row => {
       const readable = optional.filter(name => view.fieldAccess(row,name).read === 'visible' && Object.hasOwn(row,name))
       if (readable.length) view.captureReadRow(row,readable)()
-      return Object.fromEntries([...fields,...readable].map(name=>[name,row[name]]))
+      const projected = Object.fromEntries([...fields,...readable].filter(name=>Object.hasOwn(row,name)).map(name=>[name,row[name]]))
+      if (!hasRegisteredFields(projected,fields)) {
+        const missing = fields.filter(field=>!Object.hasOwn(projected,field))
+        throw Error(`原记录未返回必读字段 ${selection.sourceName}.${missing.join('、')}`)
+      }
+      return Object.freeze(projected)
     })
     assertCurrent()
-    return consume(rows)
+    return consume(Object.freeze(rows))
   } finally {
     dataSet.destroy()
   }

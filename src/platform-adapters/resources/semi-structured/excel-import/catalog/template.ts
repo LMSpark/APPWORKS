@@ -181,8 +181,8 @@ export async function saveExcelTemplate(ds:DataSet):Promise<void>{
     if(row['templatePath']!==value){
      if(!Object.is(row['templatePath'],intent.oldPath))throw Error('原方案模板路径已被其他修改替换')
      if(state.target.fieldAccess(row,'templatePath').write!=='allowed')throw Error('原方案模板路径当前不可写')
-     await verifyTemplateBytes(state,intent,value)
-     if(state.target.fieldAccess(row,'templatePath').write!=='allowed')throw Error('原方案模板路径当前不可写')
+     const checked=await verifyTemplateBytes(state,intent,value)
+     if(state.target.fieldAccess(checked,'templatePath').write!=='allowed')throw Error('原方案模板路径当前不可写')
      state.target.updateEditingValue(intent.id,'templatePath',value);onlyPath(state,intent,value)
      const receipt=await save(state,state.target,intent.id)
      intent.pathConfirmed=true
@@ -230,10 +230,12 @@ function verificationView(state:State):DataView{
  return view
 }
 
-async function verifyTemplateBytes(state:State,intent:Intent,value:string):Promise<void>{
+async function verifyTemplateBytes(state:State,intent:Intent,value:string):Promise<DataRow>{
  const view=verificationView(state),id=intent.commandId
  if(!id)throw Error('模板核验缺少原命令')
- const assertTarget=state.target.captureReadRow(targetRow(state,intent),[...bindingFields,'templatePath'])
+ const before=targetRow(state,intent)
+ const expected=before['templatePath']
+ const assertTarget=state.target.captureReadRow(before,[...bindingFields,'templatePath'])
  state.checking=()=>{
   original(state,intent)
   assertTarget()
@@ -250,4 +252,10 @@ async function verifyTemplateBytes(state:State,intent:Intent,value:string):Promi
   if(!intent.pathConfirmed)throw cause
   throw new Error(`模板路径已确认，但文件复核失败：${cause instanceof Error?cause.message:String(cause)}`,{cause})
  }finally{delete state.checking}
+ // 下载期间另一会话可能换绑，旧查询行即使仍在本地有效也不能据此覆盖或结束。
+ const fresh=await readTarget(state,intent)
+ if(!Object.is(fresh['templatePath'],expected)||!clean(state.list)||!clean(state.target)||verificationPath(state,intent)!==value) {
+  throw Error('文件复核期间原方案模板关联已变化，请重新核对')
+ }
+ return fresh
 }

@@ -139,6 +139,7 @@ export async function resolveLowcodePageNavigationReceipt(
     return receipt('BLUEPRINT_ONLY', {assertCurrent, unavailableForLanding:true, reason: '当前蓝图节点没有可用的正式授权入口'})
   }
   const target = record.navigation?.target
+  const openMode = record.navigation?.openMode
   if (record.projectId !== command.projectId || target === undefined || !target.startsWith('cfg:')
     || ProjectModel.parseConfigToolPageId(target) !== command.pageId || authorizedNode.target !== target) {
     return receipt('IDENTITY_CONFLICT', {assertCurrent, reason: '授权菜单工具身份与页面调用不一致'})
@@ -276,9 +277,9 @@ export async function resolveLowcodePageNavigationReceipt(
       return receipt('BLUEPRINT_ONLY', {assertCurrent, unavailableForLanding: true, reason: '打开页面期间，原页面入口已撤下或失去授权'})
     }
     if (currentRecord.projectId !== command.projectId || currentRecord.nodeId !== command.nodeId
-      || currentRecord.navigation?.target !== target || currentRecord.dataSpace?.scenarioId !== blueprintScenarioId
+      || currentRecord.navigation?.target !== target || currentRecord.navigation.openMode !== openMode || currentRecord.dataSpace?.scenarioId !== blueprintScenarioId
       || rawPublicationPointer(currentRecord) !== raw || !matchesPageCall(currentRecord, currentGrant, target)) {
-      return receipt('IDENTITY_CONFLICT', {assertCurrent, reason: '打开页面期间，原节点指针、场景声明或个人授权已改变'})
+      return receipt('IDENTITY_CONFLICT', {assertCurrent, reason: '打开页面期间，原节点指针、打开方式、场景声明或个人授权已改变'})
     }
     return undefined
   }

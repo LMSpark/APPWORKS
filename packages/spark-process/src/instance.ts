@@ -7,8 +7,32 @@
 import {parseJsonValue} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
 
-/** 从本人可读的流程或节点执行视图取到的原始记录，使用前逐字段核验。 */
-type ExecutionRow = Readonly<Record<string,unknown>>
+/** 原实例头只依赖定义、实例和执行状态。 */
+type InstanceRow = Readonly<{
+  /** 实例正式键，与用户给出的原执行目标核对。 */
+  rowid: unknown
+  /** 所属定义，与原目录选中对象核对。 */
+  workflow_id: unknown
+  /** 本次服务返回的实例状态，不能从节点完成数推算。 */
+  status: unknown
+}>
+/** 节点必须携带所属实例、执行键及状态。重试和输出随原查询可读范围提供。 */
+type ExecutionRow = Readonly<{
+  /** 节点本次执行键，重复执行须有独立记录。 */
+  rowid: unknown
+  /** 节点实际所属实例，禁止跨实例拼接。 */
+  workflow_instance_id: unknown
+  /** 原流程节点标识，同一节点可多次执行。 */
+  node_id: unknown
+  /** 该次执行的状态，可能晚于实例终态更新。 */
+  status: unknown
+  /** 本人可见的原重试次数，未提供不作零次。 */
+  retry_count?: unknown
+  /** 仅在失败且可见时摘要展示的原因。 */
+  error_message?: unknown
+  /** 服务记录数组或其 JSON 表达，仅判断是否可定位。 */
+  output_params?: unknown
+}>
 /** 调用者固定的流程定义与实例，避免把另一次执行的结果归给原请求。 */
 type InstanceTarget = Readonly<{
   /** 当前选择的正式定义。 */
@@ -22,44 +46,56 @@ function key(value: unknown) {
   return value
 }
 
-function status(value: unknown) {
-  switch (value) {
-    case 'READY': return '待执行'
-    case 'RUNNING': return '执行中'
-    case 'SUCCESS': return '成功'
-    case 'FAILED': return '失败'
-    default: throw Error('未识别的运行状态')
-  }
+const states = {READY:'待执行',RUNNING:'执行中',SUCCESS:'成功',FAILED:'失败'} as const
+
+/** 运行和节点共用四种正式状态。未知状态不降级为空闲或成功。 */
+function status(value: unknown): keyof typeof states {
+  if (value==='READY'||value==='RUNNING'||value==='SUCCESS'||value==='FAILED') return value
+  throw Error('未识别的运行状态')
 }
 
-/** 服务映射后的记录数组与正式表的 JSON 列使用同一定位规则，绝不将输出内容写入摘要。 */
-function describeOutput(value: unknown, id: string) {
-  if (value === null || value === undefined || value === '') return '输出待核'
+/** 交接只含输出状态，不传业务原文。区分未提供、损坏、空数组和已有结果。 */
+function outputState(value: unknown): 'unknown'|'invalid'|'empty'|'located' {
+  if (value === null || value === undefined || value === '') return 'unknown'
   let output: unknown
   try {
     output = typeof value === 'string' ? parseJsonValue(value) : value
   } catch {
-    return '输出格式异常'
+    return 'invalid'
   }
-  if (output === null) return '输出待核'
-  if (!Array.isArray(output) || !output.every(isRecord)) return '输出格式异常'
-  return output.length ? `输出定位 ${id}/output_params` : '已记录空输出'
+  if (output === null) return 'unknown'
+  if (!Array.isArray(output) || !output.every(isRecord)) return 'invalid'
+  return output.length ? 'located' : 'empty'
 }
 
 /** 仅描述原服务记录。节点可多次执行，执行键不能重复。 */
-export function readWorkflowInstance(run: ExecutionRow, steps: readonly ExecutionRow[], target: InstanceTarget) {
+export function readWorkflowInstance(run: InstanceRow, steps: readonly ExecutionRow[], target: InstanceTarget) {
   if (key(run['rowid']) !== target.instanceId || key(run['workflow_id']) !== target.definitionId) throw Error('实例与原定义不符')
+  const state = status(run.status)
   const ids = new Set<string>()
-  const lines = steps.map(row => {
-    const id = key(row['rowid'])
-    if (ids.has(id) || key(row['workflow_instance_id']) !== target.instanceId) throw Error('节点执行记录跨实例或重复')
+  const executions = steps.map(row => {
+    const id = key(row.rowid)
+    if (ids.has(id) || key(row.workflow_instance_id) !== target.instanceId) throw Error('节点执行记录跨实例或重复')
     ids.add(id)
-    const retries = row['retry_count'], error = row['error_message'], output = row['output_params']
-    const note = typeof retries === 'number' && Number.isSafeInteger(retries) && retries >= 0 ? `重试 ${retries} 次` : '重试次数待核'
-    const reason = row['status'] !== 'FAILED' ? '' : typeof error === 'string' && error.trim()
-      ? `，失败原因 ${error.trim().slice(0,240)}` : '，失败原因不可见或未记录'
-    const result = describeOutput(output,id)
-    return `节点 ${key(row['node_id'])} ${status(row['status'])}（记录 ${id}），${note}${reason}，${result}`
+    const retries = row.retry_count, error = row.error_message
+    const current = status(row.status)
+    return Object.freeze({
+      id, nodeId:key(row.node_id), status:current,
+      retryCount:typeof retries === 'number' && Number.isSafeInteger(retries) && retries >= 0 ? retries : null,
+      reason:current==='FAILED' && typeof error==='string' && error.trim() ? error.trim().slice(0,240) : null,
+      output:outputState(row.output_params),
+    })
   })
-  return `实例 ${target.instanceId} ${status(run['status'])}。仅列本人可见记录，人工任务未关联。${lines.join('。') || '未查到可见节点，不能推定未执行'}。`
+  const lines = executions.map(step => {
+    const note = step.retryCount === null ? '重试次数待核' : `重试 ${step.retryCount} 次`
+    const reason = step.status !== 'FAILED' ? '' : step.reason ? `，失败原因 ${step.reason}` : '，失败原因不可见或未记录'
+    const result = {unknown:'输出待核',invalid:'输出格式异常',empty:'已记录空输出',located:`输出定位 ${step.id}/output_params`}[step.output]
+    return `节点 ${step.nodeId} ${states[step.status]}（记录 ${step.id}），${note}${reason}，${result}`
+  })
+  // 节点记录异步写入，不能将缺行、仍在执行或失败的步骤交作全程成功。
+  const unsettled = (state==='SUCCESS'||state==='FAILED') && (!executions.length ||
+    executions.some(step=>step.status==='READY'||step.status==='RUNNING'||state==='SUCCESS'&&step.status==='FAILED'))
+  const warning = unsettled ? '实例终态与可见步骤尚未对齐，请只复查原实例，勿重跑。' : ''
+  const summary = `实例 ${target.instanceId} ${states[state]}。${warning}仅列本人可见记录，人工任务未关联。${lines.join('。') || '未查到可见节点，不能推定未执行'}。`
+  return Object.freeze({instanceId:target.instanceId,definitionId:target.definitionId,status:state,unsettled,steps:Object.freeze(executions),summary})
 }

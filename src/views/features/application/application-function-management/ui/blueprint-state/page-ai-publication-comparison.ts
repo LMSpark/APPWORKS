@@ -19,10 +19,15 @@ type DecisionTarget = Readonly<{
   nodeId: string
   /** 页面工具键。 */
   pageId: string
+  /** 作出决定时的正式调用地址摘要，包括附加场景和输入。 */
+  navigationSha256: string
+  /** 主场景单独登记，不从目标地址推断。 */
+  mainScenarioId: string | null
 }>
 
 function sameTarget(left: DecisionTarget, right: DecisionTarget): boolean {
   return left.projectId === right.projectId && left.nodeId === right.nodeId && left.pageId === right.pageId
+    && left.navigationSha256 === right.navigationSha256 && left.mainScenarioId === right.mainScenarioId
 }
 
 /** 生成摘要前的原请求、需求来源、三份正文及可选的规则检查结果。 */
@@ -57,7 +62,8 @@ async function digestDecision(input: DecisionSource): Promise<DecisionRecord> {
     sha256(JSON.stringify([input.description, input.planningText, input.sourceText])),
     sha256(input.before), sha256(input.proposed), sha256(input.decided),
   ])
-  return Object.freeze({projectId:input.projectId, nodeId:input.nodeId, pageId:input.pageId, requestId:input.requestId, fileName:input.fileName, decision:input.decision, sourceText:input.sourceText,
+  return Object.freeze({navigationSha256:input.navigationSha256, mainScenarioId:input.mainScenarioId,
+    projectId:input.projectId, nodeId:input.nodeId, pageId:input.pageId, requestId:input.requestId, fileName:input.fileName, decision:input.decision, sourceText:input.sourceText,
     requestHash, beforeHash, candidateHash, decidedHash, ...(input.independentDraft ? {independentDraft:true} : {}), ...(input.validation ? {validation:input.validation} : {})})
 }
 
@@ -73,7 +79,7 @@ export function comparePageAiPublication(manifest: PageToolPublicationManifest, 
     const files = manifest.files.filter(entry => entry.fileName === item.fileName)
     const file = files[0]
     if (!manifest.call || !sameTarget(item, {...manifest.call, pageId: manifest.pageId}) || !file || files.length !== 1) {
-      return [{changed:true, text:`发布对照 ${item.requestId} · ${item.fileName} · 应用、节点、工具或清单文件无法唯一配对，待核`}]
+      return [{changed:true, text:`发布对照 ${item.requestId} · ${item.fileName} · 应用、节点、工具、场景调用或清单文件无法唯一配对，待核`}]
     }
     const changed = file.sha256 !== item.decidedHash
     const label = decisionLabel(item)

@@ -77,7 +77,10 @@ it('refreshes other named views after an earlier denial and rejects a stale call
     await DictionaryConsumer.refreshOptions([first,second],()=>undefined)
     const verify = (value:unknown) => DictionaryConsumer.verifyChoices([{view:first,value}],()=>undefined)
     await verify('0')
-    await verify(0)
+    const commit = await verify(0)
+    commit()
+    await first.refresh()
+    expect(commit).toThrow()
     changed=true
     await expect(verify('0')).rejects.toThrow('原字典条目')
     await verify(0)

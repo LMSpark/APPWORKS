@@ -49,13 +49,15 @@ export async function verifyRegisteredFile(input: RegistrationCheck): Promise<Re
           (record.statusVersion === prior.statusVersion && record.status !== prior.status)))) throw Error('文件处理版本或状态不一致')
   }
   assertCurrent()
-  if (input.receipt) verify(input.receipt)
-  const before = await input.read()
-  verify(before,input.receipt)
+  // 同一读取器可复用对象，先固定各次返回值，防止后一次就地更新掩盖退版。
+  const receipt = input.receipt && {...input.receipt}
+  if (receipt) verify(receipt)
+  const before = {...await input.read()}
+  verify(before,receipt)
   const content = await input.download()
   assertCurrent()
   if (content.length !== bytes.length || bytes.some((value,index) => content[index] !== value)) throw Error('文件原件字节不一致')
-  const after = await input.read()
+  const after = Object.freeze({...await input.read()})
   verify(after,before)
   return after
 }

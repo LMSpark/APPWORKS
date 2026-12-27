@@ -287,6 +287,13 @@ describe('ai-turn-bridge', () => {
     })
     await expect(callbacks.appendMessages(appendInput())).rejects.toThrow('stale continuation connection')
     expect(bridge.append).not.toHaveBeenCalled()
+    const next = lease(3)
+    bridge.wait.mockResolvedValueOnce(next.value)
+    await callbacks.appendMessages(appendInput())
+    expect(bridge.start).toHaveBeenCalledOnce()
+    expect(bridge.append).toHaveBeenCalledOnce()
+    await expect(callbacks.appendMessages(appendInput())).rejects.toThrow('缺少真实 turn 绑定')
+    next.close()
   })
 
   it('does not accept a same-turn event from a replacement connection', async () => {

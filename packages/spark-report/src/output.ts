@@ -5,14 +5,13 @@
  * AI用途：提交键为正式主记录，关联明细由服务读取，重新查看不重新生成。
  */
 import type {DataView} from '@spark-appworks/spark-data'
-import type {describeReportScope} from './output-scope'
 import type {readReportOutputSource} from './output-source'
 
 /** 交付给原业务调用的定位证据，只能用于同一对象的再次核对。 */
 export type ReportFileEvidence = Readonly<{
   /** 生成时的原企业标识，不是登录凭据。 */
   tenantId: string
-  /** 原应用、模型、行、模板、版本和存储参数的精确组合。 */
+  /** 原应用、模型、行、模板、版本、关联范围摘要和存储参数的精确组合。 */
   identity: string
   /** 原次独立读取的内容摘要。 */
   sha256: string
@@ -49,7 +48,7 @@ function segment(value:string):boolean {
 }
 
 /** 业务页和模板页必须同属当前应用，并持有同一正式数据空间的主模型。 */
-export function captureReportOutput(order:ReportOutputOrder, source:Awaited<ReturnType<typeof readReportOutputSource>>, scope:ReturnType<typeof describeReportScope>) {
+export function captureReportOutput(order:ReportOutputOrder, source:Awaited<ReturnType<typeof readReportOutputSource>>, scope:VerifiedScope) {
   const {business:view,rowId,reportId,version,saveType,savePath,format} = order
   const row = view.currentRow
   if (!row || view.effectivePkFields.length !== 1 || view.effectivePkFields[0] !== scope.key ||
@@ -70,7 +69,8 @@ export function captureReportOutput(order:ReportOutputOrder, source:Awaited<Retu
   check()
   const fileName = `${rowId}.${format}`
   const data = Object.freeze({rowid:rowId,reportid:reportId,saveType,savePath,format,isCrossEnt:false})
-  const identity = JSON.stringify([source.appId,source.model,scope.modelId,scope.key,version,data])
+  if (!/^[0-9a-f]{64}$/.test(scope.scopeHash)) throw Error('模型及关联范围摘要无效')
+  const identity = JSON.stringify([source.appId,source.model,scope.modelId,scope.key,version,scope.scopeHash,data])
   return {
     check, data, fileName, identity,
     accept(result:Readonly<Record<string,unknown>>, tenant:string) {
@@ -97,3 +97,17 @@ export function captureReportOutput(order:ReportOutputOrder, source:Awaited<Retu
     },
   }
 }
+
+/** 已按本次可达模型及正式关系计算摘要的范围，不传递原始表达式。 */
+type VerifiedScope = Readonly<{
+  /** 与当前业务视图的正式模型键一致。 */
+  modelId: string
+  /** 已核对的主模型名称，只在同一数据空间内解释。 */
+  model: string
+  /** 唯一主键列名，出件按此列核对原单据行。 */
+  key: string
+  /** 确认界面列出的可达明细名称，不用显示名称匹配回执。 */
+  details: readonly string[]
+  /** 登记范围的 SHA-256，与文件内容摘要分别核验。 */
+  scopeHash: string
+}>

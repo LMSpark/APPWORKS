@@ -7,6 +7,7 @@
 import {DataSet, ensureDataSetResourceView, bindDataSetCommandSubmit, bindDataSetReadonlyCommandQuery, submitDataSetCommand} from '@spark-appworks/spark-data'
 import {FileUploadAttempt, FileUploadUnconfirmed, verifyRegisteredFile, type RegisteredFile} from '@spark-appworks/spark-files'
 import {AjaxResultError, isRecord, requestAjaxResult} from '@spark-appworks/spark-utils'
+import {fingerprint} from '../../api/request-input-shared'
 import {lowcodeApi, lowcodeHttp} from '../../lowcode-http'
 
 /** 保留原工作区身份、执行域和本次选中的唯一原件，文件不进入命令行。 */
@@ -23,7 +24,7 @@ type PlanningSource = Readonly<{
   existingId?: string
 }>
 
-const readable = ['UPLOADED','SCANNING','EXTRACTING','OCR_PROCESSING','OCR_REQUIRED','CHUNKING','EMBEDDING','INDEXING','READY','NATIVE_READY','FAILED']
+const readable = ['UPLOADED','SCANNING','EXTRACTING','OCR_PROCESSING','OCR_REQUIRED','CHUNKING','EMBEDDING','INDEXING','READY','NATIVE_READY','FAILED'] as const
 const register = {resourceType:'command',resourceId:'ai-file:register'} as const
 const inspect = {resourceType:'service-query',resourceId:'ai-file:original'} as const
 
@@ -32,31 +33,33 @@ function fileKey(value: unknown): string {
   return value
 }
 
-function registration(value: unknown): RegisteredFile {
+function registration(value: unknown) {
   if (!isRecord(value)) throw Error('未取得文件登记记录')
-  const {fileId,originalName,sizeBytes,status,statusVersion} = value
+  const {fileId,originalName,sizeBytes,statusVersion} = value
+  const status = readable.find(item=>item===value['status'])
   if (typeof originalName !== 'string' || !originalName.trim() || typeof sizeBytes !== 'number' || !Number.isSafeInteger(sizeBytes)
     || sizeBytes <= 0 || typeof statusVersion !== 'number' || !Number.isSafeInteger(statusVersion) || statusVersion < 0 ||
-    typeof status !== 'string' || !readable.includes(status)) throw Error('文件登记不完整或当前状态不可读取')
-  return {fileId:fileKey(fileId), originalName, sizeBytes, status, statusVersion}
+    !status) throw Error('文件登记不完整或当前状态不可读取')
+  return Object.freeze({fileId:fileKey(fileId), originalName, sizeBytes, status, statusVersion} satisfies RegisteredFile)
 }
 
 /** 一个文件一次保存。独立 DataSet 隔离蓝图草稿，按租约释放，已有文件只有核对视图。 */
 export function createPlanningFileResource(input: PlanningSource) {
   const {file,original,executionProjectId} = input
   const scope = lowcodeApi.readRequestScope()
+  const identity = fingerprint(scope)
   const scenarioId = original.scenarioId
   if (!scenarioId || !executionProjectId || scope.headers['X-AppId'] !== executionProjectId) throw Error('项目策划文件缺少原执行域')
   const existingId = input.existingId === undefined ? undefined : fileKey(input.existingId)
   const guard = () => {
     input.assertCurrent()
     const current = lowcodeApi.readRequestScope()
-    if (original.destroyed || scope.token !== current.token || current.headers['X-AppId'] !== executionProjectId) throw Error('项目策划文件执行域已失效')
+    if (original.destroyed || fingerprint(current) !== identity) throw Error('项目策划文件执行域已失效')
   }
   guard()
   const dataSet = DataSet.fromJson({scenarioId,tables:{}})
   const request = {
-    retry:0, cache:false, headers:scope.headers, meta:{rawEnvelope:true},
+    retry:0, cache:false, headers:{...scope.headers}, meta:{rawEnvelope:true},
     onTransportAttempt:(started:boolean)=>{if(started)guard()},
   }
   const fields = [{name:'fileId'},{name:'originalName'},{name:'sizeBytes',type:'number'},{name:'status'},{name:'statusVersion',type:'number'}] as const

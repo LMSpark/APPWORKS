@@ -4,7 +4,19 @@
  * 边界：只消费当前人已获准完整读取的记录，空结果或他人分配不解除未决状态。
  * AI用途：恢复已领未写的同一编号，不申请新号。
  */
-import type {DataRow} from '@spark-appworks/spark-data'
+/** 领码回读的必读投影。接口原值经下方逐列核对后才作正式编号。 */
+type AllocationRow = Readonly<{
+  /** 分配关系的正式行键。 */
+  rowid: unknown
+  /** 领号人，须与最初派发人相同。 */
+  Creator: unknown
+  /** 本次领码使用的正式设计键。 */
+  CodeDesignId: unknown
+  /** 已保存的原业务行键。 */
+  BusRowid: unknown
+  /** 服务实际登记的分配编号，保留正式字段拼写。 */
+  UesCode: unknown
+}>
 
 /** 发起分配时固定的人员、正式业务行与编号规则，重查不能改用本次选择。 */
 type AllocationTarget = Readonly<{
@@ -17,7 +29,7 @@ type AllocationTarget = Readonly<{
 }>
 
 /** UesCode 是 CodeAndBusInfo 的正式输出名。核对业务分配，不推定对象已保存编号。 */
-export function matchCodeAllocation(rows: ReadonlyArray<Readonly<DataRow>>, target: AllocationTarget): string {
+export function matchCodeAllocation(rows: readonly AllocationRow[], target: AllocationTarget): string {
   const row = rows[0]
   if (rows.length !== 1 || !row || [target.actorId,target.rowId,target.ruleId,row['rowid'],row['UesCode']]
     .some(key => typeof key !== 'string' || !key.trim() || key.trim() !== key)

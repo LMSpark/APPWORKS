@@ -22,6 +22,26 @@ export type CodeInitializationRecords = Readonly<{
   confirm(context: DataSpaceQueryContext): readonly CodeInitializationCombination[]
 }>
 
+/** 分配服务允许仅按方案及计数键建立流水，空节点不能作为无引用的证据。 */
+function serialScope(ids: readonly string[]): DataViewFilterTree {
+  return {logic:'or', filters:[
+    {field:'NodeDesignId', operator:'in', value:[...ids]},
+    {field:'NodeDesignId', operator:'is-null'},
+    {field:'NodeDesignId', operator:'eq', value:''},
+  ]}
+}
+
+/** 只查原方案内待删分段和无法归属的流水。未命中不授予删除权。 */
+export function codeSegmentReferenceFilter(codeId: string, targets: readonly [string, ...string[]]): DataViewFilter {
+  const valid = (id: unknown): id is string => typeof id === 'string' && id.length > 0 && id.trim() === id
+  if (!valid(codeId) || !targets.length || !targets.every(valid) || new Set(targets).size !== targets.length) {
+    throw Error('编码分段删除缺少唯一正式方案键或分段键')
+  }
+  return DataViewFilter.group({logic:'and', filters:[
+    {field:'CodeDesignID', operator:'eq', value:codeId}, serialScope(targets),
+  ]})
+}
+
 /** 原键即使已被改挂也要核对。空组合不能退回查询整条规则。 */
 function recordFilter(rule: RecordRule, combinations: readonly CodeInitializationCombination[]): DataViewFilter {
   const ids = combinations.flatMap(item => item.recordId ? [item.recordId] : [])
@@ -29,11 +49,7 @@ function recordFilter(rule: RecordRule, combinations: readonly CodeInitializatio
   if (ids.length) alternatives.push({field:'rowid', operator:'in', value:ids})
   if (combinations.length) alternatives.push({logic:'and', filters:[
     {field:'NodeCode', operator:'in', value:combinations.map(item => item.prefix)},
-    {logic:'or', filters:[
-      {field:'NodeDesignId', operator:'eq', value:rule.nodeId},
-      {field:'NodeDesignId', operator:'is-null'},
-      {field:'NodeDesignId', operator:'eq', value:''},
-    ]},
+    serialScope([rule.nodeId]),
   ]})
   return DataViewFilter.group({logic:'and', filters:[
     {field:'CodeDesignID', operator:'eq', value:rule.codeId},

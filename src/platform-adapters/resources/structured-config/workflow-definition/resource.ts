@@ -5,7 +5,7 @@
  * AI用途：变更状态或版本前复读正式定义，保存后按原键核对目录与编辑结果。
  */
 import {RequestState,withQueryView,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
-import {checkWorkflowInFlight} from './instance'
+import {captureWorkflowInFlight} from './instance'
 import {lowcodeApi} from '../../../lowcode-http'
 import {loadLowcodeRuntimeScenario} from '../../../data-space/runtime'
 
@@ -37,7 +37,7 @@ export class LowcodeWorkflowDefinition {
   }
 
   /** 仅在变更状态或版本时复核编辑依据。临时查询不覆盖草稿，也不替代服务端条件写入。 */
-  static async prepareLifecycle(editor:DataView,id:string,status:DataView|undefined|null):Promise<()=>void>{
+  static async prepareLifecycle(editor:DataView,id:string,status:DataView|undefined|null){
     const row=editor.rows[0],fields=editor.queryConfig.fields
     if(!row||!fields||!['rowid','version','status'].every(key=>fields.includes(key)))throw Error('缺少定义或状态版本字段')
     const draft=editor.getEditingRow(id)??row
@@ -47,7 +47,7 @@ export class LowcodeWorkflowDefinition {
       if(editor.rows[0]!==row||editor.queryContext['definitionId']!==id||fields.some((key,i)=>!Object.is(snapshot[i],current[key])))
         throw Error('编辑目标或草稿已变化')
     }
-    if(['status','version'].every(key=>Object.is(row[key],draft[key])))return checkDraft
+    if(['status','version'].every(key=>Object.is(row[key],draft[key])))return {check:checkDraft,verifyRuns:undefined}
     // 取消编辑会按查询基线重建行。保留本次查询凭据，再逐字段对照独立读取的原行。
     const checkResult=editor.captureReadResult()
     const checkRow=()=>{
@@ -79,8 +79,9 @@ export class LowcodeWorkflowDefinition {
       if(fresh.editActionState(current)!=='enabled'||fields.some(key=>!Object.is(row[key],draft[key])&&fresh.fieldAccess(current,key).write!=='allowed'))
         throw Error('当前查询不允许修改定义或目标字段')
     })
-    await checkWorkflowInFlight(editor,id,check)
-    return check
+    const inspect = captureWorkflowInFlight(editor,id)
+    await inspect(check,'before-save')
+    return {check,verifyRuns:(current:()=>void)=>inspect(current,'after-save')}
   }
 
   /** 按选择器的字符串值匹配，保留原生值与正式键，拒绝同码歧义。 */

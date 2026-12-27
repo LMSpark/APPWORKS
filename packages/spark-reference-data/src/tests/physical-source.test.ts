@@ -123,3 +123,15 @@ it.each(['table','outputs'])('rejects revocation while reading fields for %s',as
     await expect(mode==='table'?verify():outputs()).rejects.toThrow('原键')
   }finally{source.destroy()}
 })
+
+it.each(['table','outputs'])('rejects a same-name table moved during field selection for %s',async mode=>{
+  const {source,records,verify,outputs}=catalog()
+  const fields=records['Base_TblField']!
+  Object.defineProperty(records,'Base_TblField',{get(){
+    records['_Base_TblList']![0]!['dbid']='MOVED'
+    return fields
+  }})
+  try {
+    await expect(mode==='table'?verify():outputs()).rejects.toThrow('物理引用路径')
+  }finally{source.destroy()}
+})

@@ -103,3 +103,11 @@ it.each(['exact','id','name','size','content','version','status','late'])('按�
     expect(read).toHaveBeenCalledTimes(2)
   }else await expect(result).rejects.toThrow()
 })
+
+it('rejects a processing version rollback when the reader reuses the same object',async()=>{
+  const file=new File(['a'],'original.docx')
+  const record={fileId:'f1',originalName:file.name,sizeBytes:1,status:'READY',statusVersion:4}
+  await expect(verifyRegisteredFile({file,fileId:record.fileId,bytes:Uint8Array.of(97),read:async()=>record,
+    download:async()=>{record.statusVersion=3;return Uint8Array.of(97)},assertCurrent:()=>undefined,
+  })).rejects.toThrow('处理版本')
+})

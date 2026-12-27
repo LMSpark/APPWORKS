@@ -34,45 +34,50 @@ export function captureWorkflowInstanceQuery(view: DataView, current: () => void
     const readState = () => readRegisteredRecords(lookup,{
       sourceName:'Base_Workflow_Instance',checkRegistration,fields:['rowid','workflow_id','status'],
       equals:{rowid:instanceId,workflow_id:definitionId},single:true,
-    },rows => rows[0]?.['status'])
-    const status = await readState()
+    },rows => rows[0])
+    const run = await readState()
+    if (!run) throw Error('原流程实例不存在')
     const checkNodes = captureRegisteredSource()
     const readSteps = () => readRegisteredRecords(lookup,{
       sourceName:'Base_Workflow_NodeInstance',checkRegistration:checkNodes,fields:['rowid','workflow_instance_id','node_id','status'],
       optionalFields:['retry_count','error_message','output_params'],
       equals:{workflow_instance_id:instanceId},single:false,
     },rows=>{
-      const summary = readWorkflowInstance({rowid:instanceId,workflow_id:definitionId,status},rows,{instanceId,definitionId})
+      const result = readWorkflowInstance(run,rows,{instanceId,definitionId})
       // 运行中可独立写入节点。只带出摘要，不按返回顺序配对，也不持有业务输出。
       const digest = sha256(JSON.stringify(rows.map(step=>JSON.stringify(step)).sort()))
-      return digest.then(value=>({value,summary}))
+      return digest.then(value=>({value,result}))
     })
     const first = await readSteps()
     assertCurrent()
     const last = await readSteps()
     if (first.value !== last.value) throw Error('步骤执行记录已变化，请重查原实例')
-    if (await readState() !== status) throw Error('运行状态已变化，请重查原实例')
+    if ((await readState())?.status !== run.status) throw Error('运行状态已变化，请重查原实例')
     assertCurrent()
-    return last.summary
+    return last.result
   }
 }
 
-/** 只查本定义的两种在途状态，首个可见实例即可否决。空集不证明历史可删。 */
-export async function checkWorkflowInFlight(editor:DataView, definitionId:string, current:()=>void) {
+/** 保存前后在同一登记上一次查两种在途状态，首个可见实例即可否决。空集不证明历史可删。 */
+export function captureWorkflowInFlight(editor:DataView, definitionId:string) {
   const scenarioId = editor.dataSet?.scenarioId
   if (!scenarioId) throw Error('缺少工作流定义的原空间')
   const execution = readLowcodeExecutionProject()
-  const assertCurrent = () => {current();execution.assertCurrent()}
+
   const {design,runtime} = lowcodeApi.dataSpace
   const checkRegistration = captureRegisteredSource()
-  const fields = ['rowid','workflow_id','status']
-  for (const status of ['READY','RUNNING']) {
+  const fields = ['rowid','workflow_id','status'] as const
+  return async (current:()=>void, phase:'before-save'|'after-save') => {
+    const assertCurrent = () => {current();execution.assertCurrent()}
+    assertCurrent()
     const ds = await loadRegisteredCatalog({design,runtime,http:lowcodeHttp,scenarioId,assertCurrent},{
-      sourceName:'Base_Workflow_Instance',fields,checkRegistration,equals:{workflow_id:definitionId,status},
+      sourceName:'Base_Workflow_Instance',fields,checkRegistration,equals:{workflow_id:definitionId},
     })
     try {
       const view = ds.getView('original')
       if (!view) throw Error('在途记录视图不可用')
+      const statuses = ['READY','RUNNING']
+      view.filterExpression = {field:'status',operator:'in',value:statuses}
       const result = await view.requestRefresh({defer:false})
       assertCurrent()
       if (result.refreshStatus !== 'read') throw Error('在途记录未读全')
@@ -80,11 +85,12 @@ export async function checkWorkflowInFlight(editor:DataView, definitionId:string
       const row = view.rows[0]
       if (row) {
         view.captureReadRow(row,fields)()
-        if (row['workflow_id'] !== definitionId || row['status'] !== status || row['rowid'] !== view.getPkKey(row)) throw Error('在途记录与原定义不符')
-        throw Error('该定义存在待执行或运行中的实例，不能变更状态或版本')
+        if (row['workflow_id'] !== definitionId || !statuses.some(status=>row['status']===status) || row['rowid'] !== view.getPkKey(row)) throw Error('在途记录与原定义不符')
+        throw Error(phase==='after-save' ? '保存后查到待执行或运行中的实例，须核对原定义影响，请勿重发'
+          : '该定义存在待执行或运行中的实例，不能变更状态或版本')
       }
       if (!view.isCompleteResult()) throw Error('在途记录未读全')
     } finally {ds.destroy()}
+    assertCurrent()
   }
-  assertCurrent()
 }

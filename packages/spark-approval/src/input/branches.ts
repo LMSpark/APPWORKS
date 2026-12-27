@@ -50,8 +50,8 @@ type VisibleSuccessor = Readonly<{
   nodeId: string
   /** 后继步骤键。 */
   step: string
-  /** 本次允许读取的接收人键。 */
-  userId?: string
+  /** 本次可读的接收人键。不可读时显式传 null，禁止漏传。 */
+  userId: string | null
 }>
 
 /** 按原节点和指定人逐个列出可见步骤。只交付所选顺序，不泄露其他办理人的身份或推断签收。 */
@@ -81,5 +81,13 @@ export function compareFlowRunSuccessors(selected: ReturnType<typeof captureFlow
     counts.delete(nodeId)
   }
   const additional = Array.from(counts, ([nodeId,count]) => ({nodeId,count}))
-  return {matched,missing,additional,recipients}
+  const assigned = new Map(selected.filter(item=>item.userIds.length).map(item=>[item.nodeId,new Set(item.userIds)]))
+  const unverified: string[] = [], otherRecipients: string[] = []
+  for (const {nodeId,step,userId} of visible) {
+    const expected = assigned.get(nodeId)
+    if (!expected) continue
+    if (!userId) unverified.push(step)
+    else if (!expected.has(userId)) otherRecipients.push(step)
+  }
+  return {matched,missing,additional,recipients,unverified,otherRecipients}
 }

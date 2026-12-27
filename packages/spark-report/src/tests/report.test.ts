@@ -123,20 +123,25 @@ it('refuses an application directory from another report session before querying
   } finally {first.destroy();second.destroy()}
 })
 
-const main = {id:'A',name:'Order',sourceType:'表',sourceName:'orders',businessMain:true,primaryKey:'orderId'}
+const main = {id:'A',name:'Order',sourceId:'DB',sourceType:'表',sourceName:'orders',businessMain:true,primaryKey:'orderId'}
 const line = {...main,id:'B',name:'Line',businessMain:false}
-const edge = {parentModelId:'A',childModelId:'B'}
+const edge = {sourceRelationId:'R',filterExpression:{toJSON:()=>({field:'fk',operator:'eq' as const,value:'A'})},parentModelId:'A',childModelId:'B'}
 it('describes the selected business key and reachable detail models independently of catalog rows',()=>{
   const other = {...line,id:'C',name:'Other'}
   expect(describeReportScope([main,line,other,{...main,id:'D',name:'List',sourceType:'数组'}],[edge]))
-    .toEqual({modelId:'A',model:'Order',key:'orderId',details:['Line']})
+    .toMatchObject({modelId:'A',model:'Order',key:'orderId',details:['Line']})
+  const basis=describeReportScope([main,line],[edge]).binding
+  expect(describeReportScope([other,line,main],[edge]).binding).toBe(basis)
+  expect(describeReportScope([main,{...line,sourceId:'DB2'}],[edge]).binding).not.toBe(basis)
+  const changed={...edge,filterExpression:{toJSON:()=>({field:'fk',operator:'eq' as const,value:'B'})}}
+  expect(describeReportScope([main,line],[changed]).binding).not.toBe(basis)
 })
 it('rejects ambiguous roots, missing keys and incomplete or cyclic descendants',()=>{
   expect(()=>describeReportScope([main,{...line,businessMain:true}],[])).toThrow('唯一')
   expect(()=>describeReportScope([{...main,primaryKey:''}],[])).toThrow('主键')
   expect(()=>describeReportScope([{...main,sourceType:'字典'}],[])).toThrow('数据库表')
   expect(()=>describeReportScope([main],[edge])).toThrow('明细')
-  expect(()=>describeReportScope([main,line],[edge,{parentModelId:'B',childModelId:'A'}])).toThrow('明细')
+  expect(()=>describeReportScope([main,line],[edge,{...edge,parentModelId:'B',childModelId:'A'}])).toThrow('明细')
   expect(()=>describeReportScope([main,line],[edge,edge])).toThrow('明细')
 })
 
@@ -155,7 +160,7 @@ it('核对原行、模板、存储目录和再读字节，换行、换件或换�
     format:'pdf' as const,assertCurrent:()=>undefined,claim:()=>undefined,receive:()=>undefined}
   try {
     const source={id:'R1',version:'V1',model:'D1',name:'单据',appId:'APP',appName:'应用'}
-    const scope=describeReportScope([{...main,id:'M1'}],[])
+    const scope={scopeHash:'c'.repeat(64),...describeReportScope([{...main,id:'M1'}],[])}
     const result=captureReportOutput(order,source,scope)
     expect(result.data).toMatchObject({rowid:'O1',reportid:'R1',isCrossEnt:false})
     const response={state:'success',fileName:'O1.pdf',filePath:'tenant/original/01/O1.pdf'}
@@ -163,6 +168,8 @@ it('核对原行、模板、存储目录和再读字节，换行、换件或换�
     expect(()=>result.accept(response,'other')).toThrow()
     const proof=result.verify('a'.repeat(64),'T')
     expect(result.record(proof,'T')).toMatchObject({rowId:'O1',reportId:'R1',version:'V1',fileName:'O1.pdf',receipt:JSON.stringify(proof)})
+    expect(()=>captureReportOutput(order,source,{...scope,scopeHash:'f'.repeat(64)}).verify(proof.sha256,'T',proof)).toThrow('已变化')
+    expect(proof.identity).not.toContain('orders')
     expect(()=>result.record(proof,'another')).toThrow('成果证据')
     expect(()=>result.record({...proof,identity:'other'},'T')).toThrow('成果证据')
     expect(()=>result.verify('b'.repeat(64),'T',proof)).toThrow()

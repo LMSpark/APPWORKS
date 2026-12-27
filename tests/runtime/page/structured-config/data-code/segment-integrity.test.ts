@@ -2,10 +2,28 @@ import {describe, expect, it} from 'vitest'
 import {codeNodeTypeLabel, getCodeInitializationPlan, resolveCodeInitializationDate} from '@spark-appworks/spark-numbering'
 import {saveDataCodeDesign} from '@/platform-adapters/resources/structured-config/data-code/design-ops'
 import {getCodeExamplePlan} from '@/platform-adapters/resources/structured-config/data-code/example-plan'
-import {addCodeSegment} from '@/platform-adapters/resources/structured-config/data-code/segment-ops'
+import {addCodeSegment,removeCodeSegments} from '@/platform-adapters/resources/structured-config/data-code/segment-ops'
 import {fixture} from './initialization/fixture'
 
 describe('one effective segment order for code design, example and initialization', () => {
+  it.each(['SEQ', null, '', 'TIME', 'foreign'])('checks counters before deleting the persisted sequence (%s)',async node=>{
+    const {ds,service}=await fixture()
+    const nodes=ds.getView('Base_CodeNodeDesign')!
+    service.http.records['Base_CodeSerialPerform']=[{rowid:'R1',CodeDesignID:node==='foreign'?'C2':'C1',NodeDesignId:node==='foreign'?'SEQ':node}]
+    await removeCodeSegments(ds,['SEQ'])
+    if (node==='TIME'||node==='foreign') {
+      expect((await saveDataCodeDesign(ds)).success).toBe(true)
+      await nodes.refresh()
+      expect(nodes.rows.some(row=>nodes.getPkKey(row)==='SEQ')).toBe(false)
+    } else {
+      await expect(saveDataCodeDesign(ds)).rejects.toThrow('分段流水')
+      expect(nodes.dirtyTracking.pendingDeleteIds.has('SEQ')).toBe(true)
+      expect(ds.getView('Base_CodeDesign')!.hasEditingChanges()).toBe(false)
+      expect(service.http.saves).toHaveLength(0)
+    }
+    expect(service.http.reads.filter(read=>read.table==='Base_CodeSerialPerform')).toHaveLength(1)
+  })
+
   it('stops a duplicate edited number before rewriting the description, then reopens the corrected rule', async () => {
     const {ds, service} = await fixture()
     const main = ds.getView('Base_CodeDesign')!, nodes = ds.getView('Base_CodeNodeDesign')!

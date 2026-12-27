@@ -19,6 +19,7 @@ export const httpFns = {
   delete: vi.fn(),
   clearCache: vi.fn(),
   scopeToken: 'fixture-token',
+  fileTenant: '',
   executionProjectId: 'APP-A',
   interceptors: {
     request: { use: vi.fn() },
@@ -140,7 +141,7 @@ export const createLowcodeHttpMock = () => ({
   readLowcodePrincipal: () => null,
   lowcodeApi: {
     session: {get: () => null},
-    readRequestScope: () => ({token:httpFns.scopeToken,headers:{'X-AppId':httpFns.executionProjectId}}),
+    readRequestScope: () => ({token:httpFns.scopeToken,headers:{'X-AppId':httpFns.executionProjectId,...(httpFns.fileTenant?{'tenant-id':httpFns.fileTenant}:{})}}),
     readAuthenticatedRequestScope: () => ({token: httpFns.scopeToken, headers: {'X-AppId': httpFns.executionProjectId}}),
     platform: {captureAuthenticationScope: () => {
       const token = httpFns.scopeToken
@@ -373,6 +374,7 @@ export async function resetDevStatePageFileFixture() {
   pageDesignWorkflow.activate.mockReset()
   pageDesignWorkflow.activate.mockImplementation(async options=>options.host)
   httpFns.scopeToken='fixture-token'
+  httpFns.fileTenant=''
   httpFns.executionProjectId='APP-A'
   pageFiles.files.clear()
   pageFiles.readFailures=0

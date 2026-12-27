@@ -6,6 +6,7 @@
  */
 import type {BindReadonlyCommandQueryOptions, DataSet, DataView} from '@spark-appworks/spark-data'
 import {readStepHandover} from '@spark-appworks/spark-approval'
+import {hasRegisteredFields} from '@/platform-adapters/data-space/registered-table'
 import {captureUniqueFlowStep} from '../../flow-step-identity'
 import {FLOW_WORKBENCH_PROCESSED_META} from '../../flow-workbench/flow-workbench-filters'
 import type {FlowRunPageClient} from '../flow-run-page-client'
@@ -33,8 +34,12 @@ export function createHistoryBinding({view,client,user,guard}: HistoryInput): Bi
     if (!ds || !source || !row || !person?.trim() || typeof id !== 'string' || !id.trim() || id !== id.trim()
       || typeof instance !== 'string' || !instance.trim()) throw Error('查证缺少原实例、人员或步骤')
     const checkResult = source.captureReadResult()
-    const fields = ['rowid','WFOBJID','LastStepID','SendUserId','ReceiveUserId','SendNodeModelId','ReceiveNodeModelId']
-    const checkRow = captureUniqueFlowStep(source, row, fields)
+    const fields = ['rowid','WFOBJID','LastStepID','SendUserId','ReceiveUserId','SendNodeModelId','ReceiveNodeModelId'] as const
+    const states = ['StepState','STATUS'] as const
+    const required = [...fields,...states] as const
+    const checkRow = captureUniqueFlowStep(source, row, [...required])
+    if (!hasRegisteredFields(row,required)) throw Error('原交接字段不全或人员、实例、步骤已变化')
+    const codes = states.map(field=>row[field])
     const snapshot = fields.map(field => row[field])
     const sent = row['SendUserId'] === person, received = row['ReceiveUserId'] === person
     const check = () => {
@@ -44,6 +49,7 @@ export function createHistoryBinding({view,client,user,guard}: HistoryInput): Bi
       if (ds.destroyed || view.destroyed || ds.getView(table) !== view || ds.getView(FLOW_WORKBENCH_PROCESSED_META) !== source
         || !source.isCompleteResult() || source.queryContext['WFOBJID'] !== instance || row['WFOBJID'] !== instance
         || view.queryContext['stepId'] !== id || view.queryContext['wfid'] !== instance || user() !== person
+        || states.some((field,i)=>codes[i]!==row[field])
         || fields.some((field,i) => typeof snapshot[i] !== 'string' || !snapshot[i].trim() || snapshot[i] !== row[field])) {
         throw Error('原交接字段不全或人员、实例、步骤已变化')
       }

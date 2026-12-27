@@ -213,13 +213,15 @@ describe('formal topic catalog pages', () => {
     } finally {ds.destroy()}
   })
 
-  it.each(['read','voided','changed','masked','switched','missing','more'])('reads an independent Excel batch from the paged history without touching the scheme (%s)',async mode=>{
+  it.each(['read','voided','changed','masked','switched','missing','more','detail-change','missing-count','invalid-count'])('reads an independent Excel batch from the paged history without touching the scheme (%s)',async mode=>{
     const head='Base_ImportData_log', detail='Base_ImportData_log_table'
     const first={rowid:'L1',batch_id:'L1',type:'excel',import_status:mode==='voided'?'voided':'success',uploadFileName:'同名.xlsx'}
     state.http.records[head]=[first,{...first,rowid:'L2',batch_id:'L2'},{...first,rowid:'L3',batch_id:'L3',type:'pdf'}]
     state.http.paginatedTables.add(head)
     state.http.records[detail]=[{rowid:'D2',log_id:'L2',db_name:'db',table_name:'foreign',row_count:9}]
     if(mode!=='missing')state.http.records[detail].push({rowid:'D1',log_id:'L1',db_name:'db',table_name:'orders',row_count:17})
+  if(mode==='missing-count')delete state.http.records[detail][1]!['row_count']
+  if(mode==='invalid-count')state.http.records[detail][1]!['row_count']='1e3'
     if(mode==='more'){
       state.http.paginatedTables.add(detail)
       for(let n=3;n<=21;n++){
@@ -232,8 +234,10 @@ describe('formal topic catalog pages', () => {
       })))
     }
     if(mode==='masked')state.http.maskedFields[detail]=['row_count']
+    let detailReads=0
     state.http.beforeDefinitionRead=async table=>{
       if(table!==detail)return
+      if(mode==='detail-change'&&++detailReads===2)state.http.records[detail]![1]!['row_count']=18
       if(mode==='changed')first.import_status='voided'
       if(mode==='switched')state.appId='app-b'
     }
@@ -273,7 +277,7 @@ describe('formal topic catalog pages', () => {
       }
       expect(wrapper.text()).not.toContain('db.orders')
       expect(state.http.reads.filter(request=>request.table===detail).length).toBeGreaterThan(1)
-    }else if(['changed','masked','switched'].includes(mode)){
+    }else if(['changed','masked','switched','detail-change','missing-count','invalid-count'].includes(mode)){
       await vi.waitFor(()=>expect(dialog.props('issue')).toContain('批次核对失败'))
       expect(wrapper.text()).not.toContain('db.orders')
     }else{
@@ -770,7 +774,7 @@ describe('formal topic catalog pages', () => {
       expect(state.http.saves[0]?.changed).toEqual([expect.objectContaining({rowid:'W1',dbName:'physical_db',tblName:'Orders',tblid:'T1',filter:''})])
     }else{await click('取消定义修改');expect(targetName()).toBe('OldTable');expect(state.http.saves).toEqual([])}
   })
-  it.each(['confirmed','lost-receipt','invalid-name','scope-changed','catalog-refresh-failed','catalog-cancel','catalog-mutated','catalog-exit','sequential','status-selection','status-version','status-original','status-trigger','status-label','status-duplicate','status-replaced','status-hidden','status-busy','status-ready','version-only'])('edits and cancels an existing definition with %s without touching other definitions',async outcome=>{
+  it.each(['confirmed','lost-receipt','invalid-name','scope-changed','catalog-refresh-failed','catalog-cancel','catalog-mutated','catalog-exit','sequential','status-selection','status-version','status-original','status-trigger','status-label','status-duplicate','status-replaced','status-hidden','status-late','status-source','status-busy','status-ready','version-only'])('edits and cancels an existing definition with %s without touching other definitions',async outcome=>{
     state.http.records['Base_WorkflowDefinition']![0]!['version']='1'
     state.http.records['Base_WorkflowDefinition']![0]!['status']=2
     state.http.records['workflowStatus']=[{rowid:'STATUS1',val:1,txt:'已启用',ordIdx:1},{rowid:'STATUS2',val:2,txt:'停用',ordIdx:2}]
@@ -799,6 +803,21 @@ describe('formal topic catalog pages', () => {
     if(outcome==='version-only'){
       const version=wrapper.getComponent(RendererForm).findAllComponents(FieldText).find(item=>item.props('field')==='version')!
       await version.get('input').setValue('2');await flushPromises()
+    }
+    if(outcome==='status-late'||outcome==='status-source'){
+      const source=state.statusFieldId
+      state.http.beforeSave=async()=>{
+        if(outcome==='status-late')state.http.records['Base_Workflow_Instance']=[{rowid:'NEW',workflow_id:'W1',status:'RUNNING'}]
+        else state.statusFieldId='MOVED'
+      }
+      await click('保存定义')
+      expect(wrapper.text()).toContain(outcome==='status-late'?'保存后查到待执行':'定义保存已确认，目录刷新失败')
+      state.statusFieldId=source
+      state.http.records['Base_Workflow_Instance']=[{rowid:'NEW',workflow_id:'W1',status:'SUCCESS'}]
+      await click('重读定义目录')
+      expect(wrapper.text()).not.toContain('定义保存已确认，目录刷新失败')
+      expect(state.http.saves).toHaveLength(1)
+      return
     }
     if(outcome==='version-only'||outcome.startsWith('status-')&&outcome!=='status-selection'){
       const definition=state.http.records['Base_WorkflowDefinition']![0]!, options=state.http.records['workflowStatus']!

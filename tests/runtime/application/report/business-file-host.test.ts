@@ -10,11 +10,11 @@ import {createBusinessFileHost} from '@/platform-adapters/resources/shared/busin
 import {businessPage,binding,menuGrant,permitted,makeBusinessData} from '../../page/runtime/business-file.fixture'
 import {createReportRuntime} from './report.fixture'
 
-const scope = vi.hoisted(()=>({send:vi.fn(),hash:vi.fn(),bytes:vi.fn(),load:vi.fn(),user:'U1'}))
+const scope = vi.hoisted(()=>({sourceId:'DB',send:vi.fn(),hash:vi.fn(),bytes:vi.fn(),load:vi.fn(),user:'U1'}))
 vi.mock('@/platform-adapters/lowcode-http',()=>({lowcodeHttp:{request:scope.send},lowcodeApi:{
   session:{get:()=>({identity:{userId:scope.user},enterprise:{shortName:'tenant'}})}, design:{readFileHash:scope.hash,readFileBytes:scope.bytes},
   readRequestScope:()=>({headers:{'X-AppId':'APP','tenant-id':'T'},token:'test'}),
-  dataSpace:{design:{readModels:async()=>[{id:'M1',name:'Order',sourceType:'表',sourceName:'orders',businessMain:true,primaryKey:'orderId'}],readRelations:async()=>[]}},
+  dataSpace:{design:{readModels:async()=>[{id:'M1',name:'Order',sourceId:scope.sourceId,sourceType:'表',sourceName:'orders',businessMain:true,primaryKey:'orderId'}],readRelations:async()=>[]}},
 }}))
 vi.mock('@/platform-adapters/data-space/runtime',async (readOriginal)=>({
   ...await readOriginal<typeof import('@/platform-adapters/data-space/runtime')>(), loadLowcodeRuntimeScenario:scope.load,
@@ -28,6 +28,7 @@ const output='/api/File/report/export'
 
 beforeEach(()=>{
   scope.user='U1'
+  scope.sourceId='DB'
   ui.downloadFile.mockClear()
   scope.bytes.mockReset()
   ui.showConfirm.mockReset().mockResolvedValue(true)
@@ -60,6 +61,10 @@ it('issues for one business row and verifies the received proof in a new instanc
     await expect(next.run()).resolves.toMatchObject({message:'原成果摘要一致，未重新出件'})
     expect(scope.send.mock.calls.filter(([request])=>request.url===output)).toHaveLength(1)
     expect(scope.hash).toHaveBeenCalledTimes(2)
+    scope.sourceId='DB2'
+    await expect(next.run()).rejects.toThrow('原成果归属或版本不符')
+    expect(scope.hash).toHaveBeenCalledTimes(2)
+    scope.sourceId='DB'
     scope.hash.mockResolvedValue('b'.repeat(64))
     await expect(next.run()).rejects.toThrow('已变化')
   }finally{next.runtime.dispose()}

@@ -516,7 +516,7 @@ describe('runProjectPlanningAiSession', () => {
     expect(owner.saveSelectedNode).toHaveBeenCalledOnce()
   })
 
-  it.each(['writeFailed', 'hostAfterSave', 'cancelWithDraft', 'cancelAfterCreate', 'cancelDuringBinding', 'changedDuringBinding', 'materialBefore', 'materialAfter', 'fileBefore', 'fileAfter', 'nodeMoved', 'movedAfter', 'nodeParent', 'parentAfter', 'rootForeign', 'childForeign', 'invalidRootRef', 'nodeProject', 'projectAfter', 'createdAttachment', 'createdInvalidRef', 'requirementAfter', 'attachmentAfter', 'titleAfter', 'kindAfter', 'nodeRequirement', 'nodeTitle', 'nodeAttachment', 'nodeInvalidRef', 'nodeKind', 'sceneBefore', 'sceneReplaced', 'sceneRemoved', 'sceneAfter', 'unchanged', 'cancelBefore', 'cancelAfter', 'savedEdit', 'requery', 'closedDialog', 'changedAttachment', 'caughtStale', 'beforeScript', 'afterDispatch', 'caughtConflict'])('binds DataView dispatch to the original planning run (%s)', async change => {
+  it.each(['writeFailed', 'hostAfterSave', 'cancelWithDraft', 'cancelAfterCreate', 'cancelDuringBinding', 'changedDuringBinding', 'materialBefore', 'materialAfter', 'fileBefore', 'fileAfter', 'nodeMoved', 'movedAfter', 'orderAfter', 'nodeParent', 'parentAfter', 'rootForeign', 'childForeign', 'invalidRootRef', 'nodeProject', 'projectAfter', 'createdAttachment', 'createdInvalidRef', 'requirementAfter', 'attachmentAfter', 'titleAfter', 'kindAfter', 'nodeRequirement', 'nodeTitle', 'nodeAttachment', 'nodeInvalidRef', 'nodeKind', 'sceneBefore', 'sceneReplaced', 'sceneRemoved', 'sceneAfter', 'unchanged', 'cancelBefore', 'cancelAfter', 'savedEdit', 'requery', 'closedDialog', 'changedAttachment', 'caughtStale', 'beforeScript', 'afterDispatch', 'caughtConflict'])('binds DataView dispatch to the original planning run (%s)', async change => {
     const editor = createEditor('demo')
     editor.project.markBlueprintClean('root')
     expect('saveAll' in editor).toBe(false)
@@ -568,6 +568,7 @@ describe('runProjectPlanningAiSession', () => {
         current = { ...current, children: [...current.children, { nodeId: id!, parentNodeId: current.nodeId, projectId: 'demo', kind: 'page', capability: { name: 'Planned' }, source: { ...fields, rowid: id!, prowid: parentId, SysId: 'demo', ...(change === 'createdAttachment' ? {planningAttachmentRef: 'unreviewed.docx'} : change === 'createdInvalidRef' ? {planningAttachmentRef: 17} : {}) } }] }
         if (change === 'materialAfter' || change === 'fileAfter') changeRoot()
         if (change === 'movedAfter') moveOrders()
+        if (change === 'orderAfter') current = {...current, children:[...current.children].reverse()}
         if (change === 'sceneAfter') rebind()
         if (['parentAfter', 'projectAfter', 'requirementAfter', 'attachmentAfter', 'titleAfter', 'kindAfter'].includes(change)) {
           current = {...current, children: current.children.map(node => {
@@ -660,7 +661,7 @@ describe('runProjectPlanningAiSession', () => {
       return createRunResult()
     })
     const run = start()
-    if (['materialAfter', 'fileAfter', 'movedAfter', 'parentAfter', 'projectAfter', 'sceneAfter', 'createdAttachment', 'createdInvalidRef', 'requirementAfter', 'attachmentAfter', 'titleAfter', 'kindAfter'].includes(change)) {
+    if (['materialAfter', 'fileAfter', 'movedAfter', 'orderAfter', 'parentAfter', 'projectAfter', 'sceneAfter', 'createdAttachment', 'createdInvalidRef', 'requirementAfter', 'attachmentAfter', 'titleAfter', 'kindAfter'].includes(change)) {
       await expect(run).rejects.toThrow('已确认保存')
       await expect(run).rejects.toMatchObject({
         __sparkAiDeliveryExtras: { delivery: { status: 'failed', artifacts: [{ status: 'saved' }] } },
@@ -1040,7 +1041,7 @@ it.each(['completed','aborted','rejected','thrown'])('closes planning tool and r
       for (const phase of ['tool','start','stage'] as const) {
         expect(() => prior?.assertPlanningInput?.(phase)).toThrow('策划工具会话已结束')
       }
-      expect(() => prior?.assertPlanningInput?.('confirmed')).not.toThrow()
+      expect(() => prior?.assertPlanningInput?.('confirmed',{tree:editor.project.blueprintTree,commands:change.commands,conflictNodeId:null})).not.toThrow()
       expect(() => prior?.tryBeginDataViewBlueprintWrite?.('demo',change.commands)).toThrow('策划工具会话已结束')
       expect(await prior?.reviewBlueprintChanges?.(change)).toBe(false)
       return 'completed'

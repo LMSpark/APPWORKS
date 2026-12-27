@@ -48,21 +48,28 @@ it('preserves one explicit return decision per selected branch and checks the co
 it('compares every selected branch without assigning extra visible steps to missing branches',()=>{
   const selected = [{nodeId:'A',userIds:['U1','U2']},{nodeId:'B',userIds:[]},{nodeId:'C',userIds:[]}]
   const rows = [{nodeId:'D',step:'1',userId:'U2'},{nodeId:'A',step:'2',userId:'U1'},
-    {nodeId:'A',step:'3'},{nodeId:'C',step:'4',userId:'U2'}]
+    {nodeId:'A',step:'3',userId:null},{nodeId:'C',step:'4',userId:'U2'}]
   expect(compareFlowRunSuccessors(selected,rows)).toEqual({
     matched:[{nodeId:'A',count:2},{nodeId:'C',count:1}],missing:['B'],additional:[{nodeId:'D',count:1}],
     recipients:[{nodeId:'A',ordinal:1,steps:['2']},{nodeId:'A',ordinal:2,steps:[]}],
+    unverified:['3'],otherRecipients:[],
   })
+  expect(compareFlowRunSuccessors(selected,[...rows,{nodeId:'A',step:'5',userId:'U3'}]))
+    .toMatchObject({unverified:['3'],otherRecipients:['5']})
   expect(()=>compareFlowRunSuccessors(selected,[...rows,rows[0]!])).toThrow(/步骤/)
 })
 
 it('checks the exact handover on a complete graph and rejects inferred, ambiguous or reversed links', () => {
-  const row = {rowid:'B',LastStepID:'A',WFOBJID:'F',ReceiveUserId:'U',ReceiveNodeModelId:'N2',SendNodeModelId:'N1'}
+  const row = {rowid:'B',StepState:'1',STATUS:0,LastStepID:'A',WFOBJID:'F',ReceiveUserId:'U',ReceiveNodeModelId:'N2',SendNodeModelId:'N1'}
   const a = {stepId:'A',rowid:'A',nodeType:'STEP',nodeId:'step:A',WFOBJID:'F',ReceiveNodeModelId:'N1'}
   const b = {...row,stepId:'B',nodeType:'STEP',nodeId:'step:B'}
   const edge = {from:'step:A',to:'step:B',type:'FLOW'}
   const graph = {currentNodeId:'step:B',nodes:[b,a],edges:[edge],relationsComplete:true,issues:[]}
   expect(readStepHandover(graph,row)).toEqual({step:'B',previous:'A',relation:'普通转交'})
+  expect(readStepHandover(graph,{...row,StepState:1,STATUS:'0'}).step).toBe('B')
+  for(const change of [{StepState:0},{STATUS:1},{StepState:['1']},{STATUS:null},{STATUS:''}]){
+    expect(()=>readStepHandover({...graph,nodes:[a,{...b,...change}]},row)).toThrow('步骤状态')
+  }
   const c = {...a,stepId:'C',rowid:'C',nodeId:'step:C',ReceiveUserId:'another'}
   const merge = {...edge,from:'step:C',type:'MERGE'}
   const rollback = {...edge,type:'ROLLBACK'}

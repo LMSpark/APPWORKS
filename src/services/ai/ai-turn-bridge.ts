@@ -154,6 +154,8 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
         const connection = await waitForAppSseConnectionLease()
         if (binding.input.signal?.aborted) throw new Error('lowcode Agent 工具回传已取消')
         connection.assertCurrent()
+        if (agentToolBindingKey(input,input.turn.turnId)!==bindingKey ||
+          agentToolBindingKey(binding.input,binding.input.turn.turnId)!==bindingKey) throw Error('工具回传的原调用已变化')
         if (!input.final) {
           collector = createLowcodeTurnCollector(binding.input, timeouts, connection)
           collector.bind({sessionId, turnId: pendingTurnId}, binding)
@@ -172,6 +174,10 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
         const status = sent ? '工具回传结果未确认，请核原操作，勿重复提交' : '未回传工具结果'
         const reason = error instanceof Error ? error.message : String(error)
         if (sent) unresolved.set(bindingKey, `${status} · ${identity}`)
+        // 原绑定只在确定未交给传输层时可供原调用方再次提交。未知回执继续锁住。
+        else if (!binding.input.signal?.aborted && agentToolBindingKey(binding.input,binding.input.turn.turnId)===bindingKey) {
+          toolBindings.set(bindingKey,binding)
+        }
         throw new Error(`${status} · ${identity} · ${reason}`, {cause: error})
       }
     },

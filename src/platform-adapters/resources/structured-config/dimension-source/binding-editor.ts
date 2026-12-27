@@ -476,11 +476,12 @@ export class DimensionSourceBindingEditor {
     if (referenced) {
       throw new Error('已有正式维度结果使用此来源绑定，不能变更角色、模型、关联字段或绑定版本，也不能变更维度映射')
     }
-    const checkSelection = selections.length ? await verifyDimensionReferences({
+    const verifySelection = () => verifyDimensionReferences({
       candidates: this.definition, verification: this.#definitionValidation, readFlag: formalBit, assertCurrent: target.assertCurrent,
       selections: selections.map(({index, mapping}) => ({line: index + 1, id: text(mapping['target_definition_id']),
         code: text(mapping['target_definition_code'])})),
-    }) : undefined
+    })
+    let checkSelection = selections.length ? await verifySelection() : undefined
     const assertDraft = () => { checkInputs(); checkSelection?.() }
     assertDraft()
     // 依赖检查期间同一映射键也可能被改挂。在原表独立读原绑定，不动编辑行，不重选历史定义。
@@ -505,7 +506,13 @@ export class DimensionSourceBindingEditor {
         }
       })
       assertDraft()
+      // 父绑定回读期间定义可能换版，复核同一批引用后再交给提交方。
+      if (checkSelection) {
+        checkSelection = await verifySelection()
+        assertDraft()
+      }
     }
+
     return {assertDraft, protectedChanged}
   }
 

@@ -422,7 +422,7 @@ describe('formal PDF rule editor', () => {
     const historyFields = snapshot ? {fileCount:1,sourceFiles:[{fileId:'ARCHIVE',format:'ZIP'}]} : {}
     const files = snapshot
       ? [{fileId:'FILE',sourceFileId:mode === 'snapshot' ? 'ARCHIVE' : 'OTHER',entryName:'doc.pdf',
-          rules:[{ruleId:'RULE',status:'FAIL',evidence:{page:5}}]}]
+          rules:[{ruleId:'RULE',status:'FAIL',evidence:{page:5,region:{x:1,y:2,width:31,height:42}}}]}]
       : [{fileId: 'FILE', rules: [{ruleId: 'RULE', matched: false}]}]
     const backend = new class extends ApiBackend {
       historyCalls = 0
@@ -491,6 +491,7 @@ describe('formal PDF rule editor', () => {
     } else if (mode === 'snapshot') {
       expect(f.wrapper.text()).toContain('第 1 件 ZIP 已对应 1 项')
       expect(f.wrapper.text()).toContain('第 5 页，原件 #1')
+    expect(f.wrapper.text()).toContain('原区域（x, y, 宽, 高）1, 2, 31, 42')
     } else if (mode === 'wrong-source') {
       expect(f.wrapper.text()).toContain('展开来源不属于原上传清单')
       expect(f.wrapper.text()).not.toContain('文件与规则核验明细')

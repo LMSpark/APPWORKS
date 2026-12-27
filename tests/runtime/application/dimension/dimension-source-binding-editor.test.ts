@@ -1005,6 +1005,18 @@ it.each(['0x3', '1e2', '0', '9007199254740993'])('新增映射拒绝无效的父
 describe('原绑定写前复查', () => {
   const table = 'Bil_Dimension_Source_Binding'
 
+  it('启用等待父绑定期间目标定义换版，仍保留未提交草稿',async()=>{
+    const f=await open({bindings:[binding({status:0})],mappings:[savedMapping]})
+    await f.editor.selectSource('data-model','MODEL')
+    edit(f,{status:'1'})
+    f.http.beforeDefinitionRead=async name=>{
+      if(name===table)f.http.records['Bil_Dimension_Definition']!.find(item=>item['id']==='D1')!['version_no']=777
+    }
+    await expect(f.editor.save()).rejects.toThrow('定义版本已变化')
+    expect(f.http.saves).toEqual([])
+    expect(f.editor.hasDraft()).toBe(true)
+  })
+
   it.each([
     {binding_version: '4'}, {binding_version: '0x2'}, {payload_version: '2'}, {event_code: 'other'},
     {source_node_id: 'OTHER'}, {source_application_id: 'OTHER'}, {source_model_id: 'OTHER'},

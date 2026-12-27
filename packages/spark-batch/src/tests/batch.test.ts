@@ -120,7 +120,7 @@ it('checks mixed archive members, separates failed execution and rule verdicts, 
     expect(() => tasks.checkResult({...row,files:[{...entry,...change},normal,other]},original)).toThrow()
   }
     expect(tasks.checkResult({...row,files:[normal,other,entry]},original)).toContain('第 3 页')
-    for(const changed of [{fileId:'entry3'},{conclusion:'PASS'},{rules:[{ruleId:'price',status:'FAIL',evidence:{page:4}}]}]){
+    for(const changed of [{sourceFileName:'new.zip'},{reasonCode:'ERR'},{rules:[{ruleId:'price',status:'FAIL',evidence:{page:3,region:{x:1,y:2,width:30,height:40}}}]},{fileId:'entry3'},{conclusion:'PASS'},{rules:[{ruleId:'price',status:'FAIL',evidence:{page:4}}]}]){
       expect(()=>tasks.checkResult({...row,files:[{...entry,...changed},normal,other]},original)).toThrow('已完成任务')
     }
     expect(()=>tasks.checkResult({...row,status:'RUNNING'},original)).toThrow('已完成任务')
@@ -157,6 +157,12 @@ it('reads only original per-table counts and distinguishes a whole-file void fro
     details:[{key:'D1',written:12},{key:'D2',written:0}]})
     expect(result.records).toEqual(result.details.map(detail=>({...detail,logId:'LOG',status:'success',rowOutcome:'unknown',replayAllowed:false})))
     expect(Object.isFrozen(result.records)).toBe(true)
+  const other={...detail,rowid:'D2',db_name:'other',row_count:0}
+  result.verifyDetails([other,{...detail,row_count:12}])
+  for(const changed of [{rowid:'D3'},{log_id:'B'},{db_name:'new'},{row_count:13},{table_name:'new'},{rowid:'D2'}]){
+    expect(()=>result.verifyDetails([{...detail,...changed},other])).toThrow()
+  }
+  expect(()=>result.verifyDetails([detail])).toThrow()
   expect(result.text).toContain('批次 LOG')
   expect(result.text).toContain('db.orders 12 行')
   expect(result.text).toContain('other.orders 0 行')

@@ -94,7 +94,7 @@ export class DictionaryConsumer {
   }
 
   /** 仅核本次采用的值。独立读原类型，保持原选择器和历史显示不变。 */
-  static async verifyChoices(selections:readonly SelectedChoice[], check:()=>void):Promise<void> {
+  static async verifyChoices(selections:readonly SelectedChoice[], check:()=>void):Promise<()=>void> {
     check()
     const targets = selections.map(({view,value}) => ({view,value,original:selectedChoice(view,value)}))
     for (const {view,value,original} of targets) {
@@ -111,8 +111,12 @@ export class DictionaryConsumer {
         }
       })
     }
-    check()
-    for (const {original} of targets) original.check()
+    const confirm = () => {
+      check()
+      for (const {original} of targets) original.check()
+    }
+    confirm()
+    return confirm
   }
 
   /** 需要核归属的选择器在查询前显式追加所属应用。共享场景的其他使用者不依赖此列。 */

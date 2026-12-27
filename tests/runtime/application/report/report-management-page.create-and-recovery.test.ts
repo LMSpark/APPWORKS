@@ -3,7 +3,8 @@ import {flushPromises} from '@vue/test-utils'
 import {DataSet, DataViewLocalQuery, getSparkNodeChildren, type DataSetSaveJournal, type DataSetSaveRecoverableAction, type DataView} from '@spark-appworks/spark-data'
 import {RendererButton, RendererDialog, RendererTable, RendererToolbar} from '@spark-appworks/spark-component'
 import {createReportRuntime, readPersistedReport} from './report.fixture'
-import {commitReportChanges} from '@spark-appworks/spark-report'
+import {sha256} from '@spark-appworks/spark-utils'
+import {commitReportChanges,describeReportScope} from '@spark-appworks/spark-report'
 import {installReportPageLifecycle, scenario, open, seed, rowAction, infoRow, confirmBox} from './report-management-page.fixtures'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 
@@ -454,12 +455,12 @@ it('checks output against fresh report, version and model reads without producin
   f.http.records['Base_DataSet'] = [{rowid:'D1',Name:'采购单'}]
   f.http.records['Base_AppSystemList'] = [{rowid:'APP',AppDesc:'本次应用'}]
   const original = infoRow(f)
-  const main = {id:'M1',name:'订单',sourceType:'表',sourceName:'orders',businessMain:true,primaryKey:'单号'}
+  const main = {id:'M1',name:'订单',sourceId:'DB',sourceType:'表',sourceName:'orders',businessMain:true,primaryKey:'单号'}
   scope.models.mockResolvedValue([main,{...main,id:'M2',name:'明细',businessMain:false}])
-  scope.relations.mockResolvedValue([{parentModelId:'M1',childModelId:'M2'}])
+  scope.relations.mockResolvedValue([{sourceRelationId:'R',filterExpression:{toJSON:()=>({field:'fk',operator:'eq',value:'A'})},parentModelId:'M1',childModelId:'M2'}])
   const review = () => rowAction(f,'核对出件来源',original)
   await review()
-  expect(f.wrapper.text()).toContain('启用版本 V1，模型 采购单（D1）')
+  await vi.waitFor(()=>expect(f.wrapper.text()).toContain('启用版本 V1，模型 采购单（D1）'))
   expect(f.wrapper.text()).toContain('未执行出件')
   expect(f.wrapper.text()).toContain('所属应用系统 本次应用（APP）')
   expect(scope.models).toHaveBeenCalledWith(expect.objectContaining({dataSpaceId:'D1'}))
@@ -507,7 +508,9 @@ it.each(['confirmed','reopen','replaced','stale','revoked','unknown','contradict
     format:'pdf' as const,assertCurrent:()=>undefined,claim:()=>undefined,receive:()=>undefined}
   const receive=vi.fn()
   let allowed=true
-  const identity=JSON.stringify(['APP','D1','M1','orderId','V1',
+    const model={id:'M1',name:'Order',sourceId:'DB',sourceType:'表',sourceName:'orders',businessMain:true,primaryKey:'orderId'}
+    const scopeHash=await sha256(describeReportScope([model],[]).binding)
+  const identity=JSON.stringify(['APP','D1','M1','orderId','V1',scopeHash,
     {rowid:'O1',reportid:'R1',saveType:'upload',savePath:'original/01',format:'pdf',isCrossEnt:false}])
   const reopen=mode==='reopen'||mode==='replaced'
   scope.hash.mockReset().mockResolvedValue((mode==='replaced'?'b':'a').repeat(64))
@@ -520,11 +523,11 @@ it.each(['confirmed','reopen','replaced','stale','revoked','unknown','contradict
     const f=await open({...order,receive,assertCurrent:()=>{if(!allowed)throw Error('已撤权')},
       ...(reopen?{original:{identity,tenantId:'T',sha256:'a'.repeat(64)}}:{})})
     await seed(f)
-    scope.models.mockResolvedValue([{id:'M1',name:'Order',sourceType:'表',sourceName:'orders',businessMain:true,primaryKey:'orderId'}])
+    scope.models.mockResolvedValue([model])
     scope.relations.mockResolvedValue([])
     const review=()=>rowAction(f,'核对出件来源',infoRow(f))
     await review()
-    expect(f.wrapper.text()).toContain('业务行 O1')
+    await vi.waitFor(()=>expect(f.wrapper.text()).toContain('业务行 O1'))
     if(mode==='stale')business.setCurrentRow(business.rows[1]!)
     if(mode==='revoked')allowed=false
     await f.click(reopen?'复核原成果':'按原业务行出件')
@@ -534,6 +537,7 @@ it.each(['confirmed','reopen','replaced','stale','revoked','unknown','contradict
     if(mode==='unknown'||mode==='contradictory'){
       expect(scope.hash).not.toHaveBeenCalled()
       await review()
+      await vi.waitFor(()=>expect(f.wrapper.text()).toContain('业务行 O1'))
       await f.click('按原业务行出件')
       await vi.waitFor(()=>expect(f.wrapper.text()).toContain('不得重复提交'))
       expect(scope.send).toHaveBeenCalledOnce()

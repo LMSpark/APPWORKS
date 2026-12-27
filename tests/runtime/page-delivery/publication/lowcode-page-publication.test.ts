@@ -839,6 +839,7 @@ describe('lowcode page publication resolver', () => {
 
     it.each([
       ['rolled back', 'IDENTITY_CONFLICT'], ['rebound', 'IDENTITY_CONFLICT'], ['grant moved', 'IDENTITY_CONFLICT'],
+    ['modal', 'IDENTITY_CONFLICT'], ['embedded', 'IDENTITY_CONFLICT'],
       ['revoked', 'BLUEPRINT_ONLY'], ['unpublished', 'BLUEPRINT_ONLY'], ['title edited', 'READY'],
     ] as const)('rechecks the original node and grant after file reads when %s', async (change, expected) => {
       const projectId = 'APP-OPEN-RECHECK'
@@ -857,6 +858,7 @@ describe('lowcode page publication resolver', () => {
         if (change === 'rebound') records.mockResolvedValue([{...initial, dataSpace:{scenarioId:'OTHER', models:[]}}])
         if (change === 'unpublished') records.mockResolvedValue([{...initial, navigation:{...originalNav, publishInMenu:false}}])
         if (change === 'title edited') records.mockResolvedValue([{...initial, navigation:{...originalNav, title:'新名称'}}])
+      if (change === 'modal' || change === 'embedded') records.mockResolvedValue([{...initial,navigation:{...originalNav,openMode:change}}])
         if (change === 'grant moved') auth.mockResolvedValue({items:[{...authorizedNode, formKey:'OTHER'}], contexts:[]})
         if (change === 'revoked') auth.mockResolvedValue({items:[], contexts:[]})
         return ['[]', '', '']
@@ -926,7 +928,7 @@ describe('lowcode page publication resolver', () => {
         await router.push(`/apps/${projectId}${navigation.items.find(node => node.id === 'NODE')?.path}`)
         const runtime = dynamic.getPageRuntime(router.currentRoute.value)
         if (!runtime) throw Error('缺少配置页调用')
-        await expect(runtime.load()).rejects.toThrow('原节点指针、场景声明或个人授权已改变')
+        await expect(runtime.load()).rejects.toThrow('原节点指针、打开方式、场景声明或个人授权已改变')
         expect(loadScenario).not.toHaveBeenCalled()
         await runtime.reload()
         expect(runtime.source.publicationRef).toBe('r=2;s=2;t=2;m=2')

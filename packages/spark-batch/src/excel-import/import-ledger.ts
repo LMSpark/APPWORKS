@@ -5,8 +5,32 @@
  * AI用途：按正式批次和文件日志键追溯原写入，不能按同名工作簿或方案推断。
  */
 
-/** 已由查询方核过字段读取许可的文件或明细日志行。 */
-type LogRow = Readonly<Record<string, unknown>>
+/** 原文件批次投影。动态列值在使用前按单文件日志的服务合同核实。 */
+type FileLog = Readonly<{
+  /** 原文件登记键，禁止用文件名定位。 */
+  rowid: unknown
+  /** 单文件导入须与文件登记键相同。 */
+  batch_id: unknown
+  /** 仅接纳 Excel 文件登记。 */
+  type: unknown
+  /** 只能是成功或整文件已作废，不代表每行结果。 */
+  import_status: unknown
+  /** 原上传名称，仅用于展示。 */
+  uploadFileName: unknown
+}>
+/** 每次读取都必须交齐正式明细键、文件外键、目标表与数量。 */
+type TableLog = Readonly<{
+  /** 同一批内唯一的明细键。 */
+  rowid: unknown
+  /** 关联本次原文件登记，不能跨批。 */
+  log_id: unknown
+  /** 分表所属数据库的正式名称。 */
+  db_name: unknown
+  /** 与库名共同限定原写入表。 */
+  table_name: unknown
+  /** 原写入数量，限非负安全整数或其规范十进制文本。 */
+  row_count: unknown
+}>
 
 function identity(value: unknown) {
   if (typeof value !== 'string' || !value.trim() || value.trim() !== value) throw Error('导入日志标识不完整')
@@ -20,7 +44,7 @@ function count(value: unknown) {
 }
 
 /** 仅处理 Excel 单文件导入。服务按库表合并原写入数，前端不再次合计或推断未返回的目标。 */
-export function describeExcelImport(file: LogRow, tables: readonly LogRow[]) {
+export function describeExcelImport(file: FileLog, tables: readonly TableLog[]) {
   const id = identity(file['rowid'])
   const status = file['import_status']
   const name = file['uploadFileName']
@@ -40,9 +64,20 @@ export function describeExcelImport(file: LogRow, tables: readonly LogRow[]) {
   const lines = details.map(item => `${item.db}.${item.table} ${item.written} 行`)
   const text = `批次 ${id}（${name}）${outcome}。本人可见的原写入量不代表当前存量。\n${lines.join('\n') || '无可见分表记录'}`
   // 结果视图只投影可核的原写入记录，不按行数虚构逐行成功。
-  const records = details.map(item=>Object.freeze({...item,logId:id,status,rowOutcome:'unknown' as const,replayAllowed:false as const}))
-  return Object.freeze({id,status,details:Object.freeze(details),records:Object.freeze(records),text,
+  const records = details.map(item=>Object.freeze({...item,logId:id,status,rowOutcome:'unknown',replayAllowed:false} as const))
+  // 逐分表按原日志行键复核。响应可重排，数量相同也不能掩盖换表或换键。
+  const verifyDetails = (next: readonly TableLog[]) => {
+    const observed = new Map(details.map(item=>[item.key,item]))
+    if(next.length!==observed.size) throw Error('导入分表记录可见范围已变化')
+    for(const row of next){
+      const key=identity(row['rowid']), item=observed.get(key)
+      if(!item || row['log_id']!==id || row['db_name']!==item.db || row['table_name']!==item.table ||
+        count(row['row_count'])!==item.written) throw Error('导入分表记录已变化，请重新核对原批次')
+      observed.delete(key)
+    }
+  }
+  return Object.freeze({id,status,verifyDetails,details:Object.freeze(details),records:Object.freeze(records),text,
     visibility:details.length ? 'visible' as const : 'not-visible' as const,
-    rowOutcome:'unknown' as const, replayAllowed:false as const})
+    rowOutcome:'unknown', replayAllowed:false} as const)
 
 }

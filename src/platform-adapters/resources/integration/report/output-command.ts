@@ -45,7 +45,7 @@ export function prepareReportDelivery(order:ReportOutputOrder, initial:OutputSou
     const fresh = await read()
     guard()
     const latest = captureReportOutput(order,fresh.source,fresh.scope)
-    if (latest.identity !== original.identity || JSON.stringify(fresh.scope) !== JSON.stringify(initial.scope)) throw Error('原模板或范围已变化')
+    if (latest.identity !== original.identity) throw Error('原模板或范围已变化')
   }
 
   type ReceiveFile = (fileName:string,bytes:Uint8Array)=>Promise<void>

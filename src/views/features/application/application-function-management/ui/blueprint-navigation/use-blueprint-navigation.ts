@@ -60,7 +60,7 @@ export function verifyBlueprintChoices(context:BlueprintTreeContext, read:()=>Re
     const latest = read()
     if (fields.some(({name,value})=>!Object.is(latest?.[name],value))) throw Error('字典选值已变化，请重新确认')
   }
-  return DictionaryConsumer.verifyChoices(selections,check).then(()=>check)
+  return DictionaryConsumer.verifyChoices(selections,check)
 }
 
 /** 保存时的目标类型和原业务视图守卫。 */

@@ -87,7 +87,11 @@ export type ProjectPlanningAgentInput = Readonly<{
 export type PlanningReadback = Readonly<{
   /** 回读后得到的项目节点树。 */ tree: ProjectBlueprint['blueprintTree']
   /** 本次蓝图替换涉及的有序操作明细。 */ commands: readonly ProjectBlueprintReplacementCommand[]
+  /** 未审的树结构差异阻止接管，但不能抹掉已逐项回读的保存回执。 */ conflictNodeId: string | null
 }>
+
+/** 只有已确认阶段接收回读，且必须携带本次完整业务证据。 */
+type PlanningInputArgs = [phase: 'start' | 'stage' | 'tool'] | [phase: 'confirmed', readback: PlanningReadback]
 
 /** 传入单个蓝图节点的标识、类型、标题和策划要求，可关联场景或附件。 */
 export type BlueprintPlanningAgentInput = Readonly<{
@@ -138,7 +142,7 @@ export type ProjectPlanningAgentWorkflowBindingOptions = Readonly<{
   /** 仅在 DataView receipt 与正式树回读确认后记录本次 completion result。 */
   onDataViewCompletionConfirmed?: (projectId: string, result: ProjectPlanningCompletionResult) => void
   /** 命令开始前核对原查询，命令内部重查后只核对项目，查询代次由命令自身守卫。 */
-  assertPlanningInput?: (phase: 'start' | 'stage' | 'confirmed' | 'tool', readback?: PlanningReadback) => void
+  assertPlanningInput?: (...args: PlanningInputArgs) => void
   /** AI 运行器提供逐批人工采纳入口。 */
   reviewBlueprintChanges?: ReviewBlueprintChanges
   /** 在本次 run 发出唯一 DataView 写命令前原子占用写入位。 */
@@ -380,6 +384,24 @@ function guardProjectPlanningBlueprint(
     }
     return index
   }
+  // 先逐目标核实服务回执与提交字段，再向本次运行交付结构冲突。禁止替换工作区或重发。
+  function confirmReadback(tree: PlanningReadback['tree'], index: ReturnType<typeof confirmedIndex>, plan: ProjectBlueprintReplacementPlan) {
+    let conflictNodeId: string | null = null
+    const planned: ProjectBlueprintTreeNodeData[] = [plan.expectedTree]
+    for (const node of planned) {
+      const actual = index.get(node.nodeId)
+      const children = node.children ?? []
+      if (actual?.projectId !== node.projectId || actual.parentNodeId !== node.parentNodeId ||
+        actual.kind !== node.kind || (actual.children?.length ?? 0) !== children.length ||
+        children.some((child, i) => child.nodeId !== actual.children?.[i]?.nodeId)) {
+        conflictNodeId = node.nodeId
+        break
+      }
+      for (const child of children) planned.push(child)
+    }
+    options.assertPlanningInput?.('confirmed', {tree, commands:plan.commands, conflictNodeId})
+    if (conflictNodeId !== null) throw Error(`原蓝图命令已确认保存，项目策划回读树结构与审定计划不一致 ${conflictNodeId}，请核对原提交，勿重复提交`)
+  }
   let confirmedDataViewCompletion: ReturnType<ProjectBlueprint['completeProjectPlanning']> | undefined
   let dataViewCommandStarted = false
   const tree = (): ProjectBlueprint['blueprintTree'] => owner?.treeProjection() ?? project.blueprintTree
@@ -454,7 +476,7 @@ function guardProjectPlanningBlueprint(
         if(Object.hasOwn(command.fields,'prowid')&&actual.parentNodeId!==String(command.fields['prowid']))throw new Error(`项目策划移动批次正式回读父身份不一致 ${command.nodeId}`)
         if(mismatches.length)throw new Error(`项目策划移动批次正式回读与命令字段不一致 ${command.nodeId}：${mismatches.map(([field])=>field).join(', ')}`)
       }
-      options.assertPlanningInput?.('confirmed', { tree: confirmed, commands: plan.commands })
+      confirmReadback(confirmed, confirmedNodes, plan)
       project.replaceBlueprintChildren(confirmed.children)
       confirmedDataViewCompletion=project.completeProjectPlanning()
       options.onDataViewCompletionConfirmed?.(project.projectId,confirmedDataViewCompletion)
@@ -506,7 +528,7 @@ function guardProjectPlanningBlueprint(
         const mismatches=Object.entries(expectedFields).filter(([field,value])=>String(wire[field])!==String(value))
         if(mismatches.length)throw new Error(`项目策划混合命令正式回读字段不一致 ${command.nodeId}：${mismatches.map(([field])=>field).join(', ')}`)
       }
-      options.assertPlanningInput?.('confirmed', { tree: confirmed, commands: plan.commands })
+      confirmReadback(confirmed, confirmedNodes, plan)
       project.replaceBlueprintChildren(confirmed.children)
       confirmedDataViewCompletion=project.completeProjectPlanning()
       options.onDataViewCompletionConfirmed?.(project.projectId,confirmedDataViewCompletion)
@@ -572,7 +594,7 @@ function guardProjectPlanningBlueprint(
         const mismatches=Object.entries(update.fields).filter(([field,value])=>String(confirmedWire[field])!==String(value))
         if(mismatches.length>0)throw new Error(`项目策划 DataView 正式回读与更新字段不一致 ${update.nodeId}：${mismatches.map(([field])=>field).join(', ')}`)
       }
-      options.assertPlanningInput?.('confirmed', { tree: confirmed, commands: plan.commands })
+      confirmReadback(confirmed, confirmedNodes, plan)
       project.replaceBlueprintChildren(confirmed.children)
       confirmedDataViewCompletion = project.completeProjectPlanning()
       options.onDataViewCompletionConfirmed?.(project.projectId, confirmedDataViewCompletion)
@@ -653,7 +675,7 @@ function guardProjectPlanningBlueprint(
         throw new Error(`项目策划 DataView 正式回读与提交字段不一致 ${submitted.nodeId}：${wireMismatches.map(([field]) => field).join(', ')}`)
       }
     }
-    options.assertPlanningInput?.('confirmed', { tree: confirmed, commands: plan.commands })
+    confirmReadback(confirmed, confirmedNodes, plan)
     project.replaceBlueprintChildren(confirmed.children)
     confirmedDataViewCompletion = project.completeProjectPlanning()
     options.onDataViewCompletionConfirmed?.(project.projectId, confirmedDataViewCompletion)

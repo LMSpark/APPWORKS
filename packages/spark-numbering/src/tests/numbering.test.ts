@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest'
 import {DataViewFilterLocal} from '@spark-appworks/spark-data'
-import {matchCodeAllocation,CodeSequenceRange, prepareInitializationRecords, readInitializationCombinations, takeCodeSegmentNumber} from '../index'
+import {codeSegmentReferenceFilter,matchCodeAllocation,CodeSequenceRange, prepareInitializationRecords, readInitializationCombinations, takeCodeSegmentNumber} from '../index'
 
 it('never proposes an initialization predecessor outside the configured interval',()=>{
   expect(()=>new CodeSequenceRange('100-200',3).previous('101')).toThrow(/前驱/)
@@ -82,4 +82,18 @@ it('accepts only one exact allocation for the original actor, object and rule', 
   for (const invalid of [[],[row,row],...[{Creator:'X'},{rowid:''},{BusRowid:'C'},{CodeDesignId:'X'},{UesCode:' '},{UesCode:42}].map(change => [{...row,...change}])]) {
     expect(() => matchCodeAllocation(invalid,target)).toThrow()
   }
+})
+
+it('checks every removed segment and unassigned counter only in the original design',()=>{
+  const scope = new DataViewFilterLocal(codeSegmentReferenceFilter('C1',['S1','S2']))
+  for(const NodeDesignId of ['S1','S2',null,'']) {
+    expect(scope.matches({CodeDesignID:'C1',NodeDesignId})).toBe(true)
+    expect(scope.matches({CodeDesignID:'C2',NodeDesignId})).toBe(false)
+  }
+  expect(scope.matches({CodeDesignID:'C1',NodeDesignId:'S3'})).toBe(false)
+  for(const keys of [['S','S'],[' ']] as const) expect(()=>codeSegmentReferenceFilter('C1',keys)).toThrow(/正式/)
+  // @ts-expect-error 动态入口仍须拒绝未选择任何号段的调用
+  expect(()=>codeSegmentReferenceFilter('C1',[])).toThrow(/正式/)
+  // @ts-expect-error 正式号段是文本键，不接受数字转换
+  expect(()=>codeSegmentReferenceFilter('C1',[1])).toThrow(/正式/)
 })

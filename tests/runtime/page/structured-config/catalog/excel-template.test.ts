@@ -13,13 +13,14 @@ const bytes=new Uint8Array([0,255,1,128]),sets:DataSet[]=[]
 class Service extends ApiBackend{
  files:RequestConfig[]=[]
  stored=bytes.slice()
+ onDownload?:()=>void
  failRead=false
  loseAck=false
  normalizeAddedPath=false
  protected override async executeRequest(request:RequestConfig):Promise<HttpResponse<unknown>>{
   if(request.url.startsWith('/api/Codeing/GetCodeString/'))return{data:{Code:200,Result:'EXCEL-NEW'},status:200,statusText:'OK',headers:{}}
   if(request.url==='/api/File/UploadFile'){this.files.push(request);if(this.loseAck)throw Error('ACK lost');return{data:{Code:200,Result:[{state:'success',filePath:'/tenant/xlsxtemp/renamed.xlsx'}]},status:200,statusText:'OK',headers:{}}}
-  if(request.url==='/api/File/DownFile'){this.files.push(request);if(this.failRead){this.failRead=false;throw Error('download lost')}return{data:this.stored.slice().buffer,status:200,statusText:'OK',headers:{}}}
+  if(request.url==='/api/File/DownFile'){this.files.push(request);this.onDownload?.();if(this.failRead){this.failRead=false;throw Error('download lost')}return{data:this.stored.slice().buffer,status:200,statusText:'OK',headers:{}}}
   const result=await super.executeRequest(request)
   if(this.normalizeAddedPath&&request.url==='/api/DataOperation/BatchTableOperateRequestByCRUD')for(const row of this.records['Base_Import_solution']??[])if(row['templatePath']===undefined)row['templatePath']=null
   return result
@@ -231,4 +232,23 @@ it('does not upload when the historical catalog lacks the byte verification view
  expect(f.http.files).toEqual([])
  expect(f.http.saves).toEqual([])
  cancelExcelTemplate(f.ds)
+})
+
+it.each(['publish','confirm','retain'])('rechecks the business link after file download during %s',async phase=>{
+ const f=await fixture()
+ f.choose()
+ if(phase==='retain'){
+  f.http.rejectNextSave=true
+  await expect(saveExcelTemplate(f.ds)).rejects.toThrow('Rejected before write')
+ }
+ const scheme=f.http.records['Base_Import_solution']![0]!
+ f.http.onDownload=()=>{
+  const downloads=f.http.files.filter(request=>request.url==='/api/File/DownFile').length
+  if(phase==='retain'||(phase==='confirm'?f.http.saves.length>0:downloads===2))scheme['templatePath']='/tenant/xlsxtemp/other.xlsx'
+ }
+ await expect(phase==='retain'?retainExcelTemplate(f.ds):saveExcelTemplate(f.ds)).rejects.toThrow('模板关联已变化')
+ expect(readExcelTemplate(f.ds)?.phase).toBe('publication')
+ expect(f.http.files.filter(request=>request.url==='/api/File/UploadFile')).toHaveLength(1)
+ expect(f.http.saves.length).toBe(phase==='confirm'?1:0)
+ expect(scheme['templatePath']).toBe('/tenant/xlsxtemp/other.xlsx')
 })

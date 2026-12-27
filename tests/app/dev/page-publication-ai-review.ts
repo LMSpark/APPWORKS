@@ -27,7 +27,7 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
     const pointer = vi.spyOn(savedVersions,'set')
     const snapshots = vi.spyOn(designVersions,'set')
     const original = vi.spyOn(state,'capturePageAiDecisions').mockReturnValue({
-      assertCurrent:vi.fn(), read:async () => [{projectId:'homepage',nodeId:'orders-page-node',pageId:'orders-page', requestId:'first', fileName:'script.js', decision:'accept',
+      assertCurrent:vi.fn(), read:async () => [{mainScenarioId:'scene',navigationSha256:await sha256('cfg:orders-page?additionalScenarioIds=extra'),projectId:'homepage',nodeId:'orders-page-node',pageId:'orders-page', requestId:'first', fileName:'script.js', decision:'accept',
         sourceText:`工作流 original · 原文 SHA-256 ${hash}`, requestHash:hash, beforeHash:hash, candidateHash:hash, decidedHash:hash}],
     })
     try {
@@ -72,7 +72,7 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
       const original = requestId
       return {
         assertCurrent() { if (original !== requestId) throw Error('人工决定已变化') },
-        read: async () => [{projectId:'homepage',nodeId:'orders-page-node',pageId:'orders-page', requestId:original, fileName:'script.js', decision:'accept',
+        read: async () => [{mainScenarioId:'scene',navigationSha256:await sha256('cfg:orders-page?additionalScenarioIds=extra'),projectId:'homepage',nodeId:'orders-page-node',pageId:'orders-page', requestId:original, fileName:'script.js', decision:'accept',
           sourceText:`工作流 original · 原文 SHA-256 ${hash}`, requestHash:hash, beforeHash:hash, candidateHash:hash, decidedHash:hash}],
       }
     })
@@ -160,11 +160,11 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
     const decision = scenario.decision ?? 'accept'
     const replacementHash = await sha256('function reviewed() {}')
     const decisions = vi.spyOn(state,'capturePageAiDecisions').mockReturnValue({assertCurrent:vi.fn(), read:async () => [{
-      projectId:'homepage',nodeId:'orders-page-node',pageId:'orders-page', requestId:'review-1', fileName:'script.js', decision, sourceText:'工作流 script', requestHash:await sha256('request'),
+      mainScenarioId:'scene',navigationSha256:await sha256('cfg:orders-page?additionalScenarioIds=extra'),projectId:'homepage',nodeId:'orders-page-node',pageId:'orders-page', requestId:'review-1', fileName:'script.js', decision, sourceText:'工作流 script', requestHash:await sha256('request'),
       beforeHash:decision === 'reject' ? originalHash : replacementHash, candidateHash:decision === 'reject' ? replacementHash : originalHash,
       decidedHash:decision === 'modified' ? replacementHash : originalHash,
     }, {
-      projectId:'homepage',nodeId:'orders-page-node',pageId:'orders-page', requestId:'review-rule', fileName:'rule.json', decision:'modified', sourceText:'工作流 rule', requestHash:await sha256('rule'),
+      mainScenarioId:'scene',navigationSha256:await sha256('cfg:orders-page?additionalScenarioIds=extra'),projectId:'homepage',nodeId:'orders-page-node',pageId:'orders-page', requestId:'review-rule', fileName:'rule.json', decision:'modified', sourceText:'工作流 rule', requestHash:await sha256('rule'),
       beforeHash:await sha256('prior rule'), candidateHash:await sha256('invalid'), decidedHash:await sha256('[]'),
       validation:{version:'page-tool-reference/v4', candidate:'失败', decided:'通过', pendingScenes:['ALT'], conflicts:['OTHER@Orders@default 未声明']},
     }]})
@@ -246,19 +246,24 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
   })
   it('refuses to compare an identically named file from another node or an incomplete manifest', async () => {
     const {digestPageAiDecision, comparePageAiPublication} = await import('@/views/features/application/application-function-management/ui/blueprint-state/page-ai-publication-comparison')
-    const decision = await digestPageAiDecision({projectId:'homepage',nodeId:'orders-page-node',pageId:'orders-page', description:'',planningText:'',before:'',proposed:'A',decided:'A',
+    const decision = await digestPageAiDecision({mainScenarioId:'scene',navigationSha256:await sha256('cfg:orders-page?additionalScenarioIds=extra'),projectId:'homepage',nodeId:'orders-page-node',pageId:'orders-page', description:'',planningText:'',before:'',proposed:'A',decided:'A',
       requestId:'request', fileName:'rule.json',sourceText:'description',decision:'accept'})
     const manifest = {format:'spark-page-tool-publication',schemaVersion:1,pageId:'orders-page',scenarioIds:[],pagedata:[],sourceRevision:'r',
       call:{version:1,projectId:'homepage',nodeId:'other',mainScenarioId:null,navigationSha256:''},
       files:[{fileName:'rule.json',version:1,sha256:decision.decidedHash}]} as const
     expect(comparePageAiPublication(manifest, [decision], 1)[0]?.text).toContain('待核')
     expect(comparePageAiPublication({...manifest,call:{...manifest.call,nodeId:decision.nodeId},files:[]}, [decision], 1)[0]?.text).toContain('待核')
+    const call = {...manifest.call,nodeId:decision.nodeId,mainScenarioId:'scene',navigationSha256:decision.navigationSha256}
+    expect(comparePageAiPublication({...manifest,call}, [decision], 1)[0]?.changed).toBe(false)
+    for(const changed of [{mainScenarioId:'other'},{navigationSha256:await sha256('cfg:orders-page')}]){
+      expect(comparePageAiPublication({...manifest,call:{...call,...changed}},[decision],1)[0]?.text).toContain('场景调用')
+    }
   })
   it('keeps all three AI sources and the confirmed pointer visible together', async () => {
     configurePublicationSources('Dataset Plan')
     const {page,state,wrapper} = await openPublication('[]')
     const {digestPageAiDecision} = await import('@/views/features/application/application-function-management/ui/blueprint-state/page-ai-publication-comparison')
-    const common = {projectId:'homepage',nodeId:'orders-page-node',pageId:'orders-page',description:'工单', planningText:'登记', before:'', proposed:'候选', decided:''}
+    const common = {mainScenarioId:'scene',navigationSha256:await sha256('cfg:orders-page?additionalScenarioIds=extra'),projectId:'homepage',nodeId:'orders-page-node',pageId:'orders-page',description:'工单', planningText:'登记', before:'', proposed:'候选', decided:''}
     const files = await Promise.all([
       digestPageAiDecision({...common,requestId:'first',fileName:'rule.json',sourceText:'来源甲',decision:'modified',decided:'[]'}),
       digestPageAiDecision({...common,requestId:'second',fileName:'script.js',sourceText:'来源乙',decision:'reject'}),

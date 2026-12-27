@@ -43,7 +43,7 @@ describe('项目策划附件与人工采纳', () => {
     } finally { scope.stop() }
   })
 
-  it.each(['register','existing','wrong','late','scope','content','unknown','denied','progress','stale','empty-id','late-read','quarantine','bad-ack','changed'])('核对个人 DOCX 登记，保留原项目输入 %s',async mode=>{
+  it.each(['register','existing','wrong','late','scope','tenant','content','unknown','denied','progress','stale','empty-id','late-read','quarantine','bad-ack','changed'])('核对个人 DOCX 登记，保留原项目输入 %s',async mode=>{
     const fixture=createBlueprintRuntimeDataSet('APP-A',blueprintRoot([], 'APP-A'))
     mockBlueprintScenarioFixture(fixture.dataSet)
     const scope=effectScope(), state=scope.run(()=>useDevState())!
@@ -69,6 +69,7 @@ describe('项目策划附件与人工采纳', () => {
           if(mode==='denied')return {Code:403,Message:'无权登记'}
           if(mode==='late'){state.closeProjectPlanningDocumentImportDialog();state.openProjectPlanningDocumentImportDialog()}
           if(mode==='scope')httpFns.scopeToken='different'
+          if(mode==='tenant')httpFns.fileTenant='changed'
           return {Code:200,Result:asset}
         }
         if(config.url.endsWith('/download')){
@@ -93,7 +94,7 @@ describe('项目策划附件与人工采纳', () => {
       }else{
         expect(detail?.verified).not.toBe(true)
         if(mode==='wrong'||mode==='stale'||mode==='quarantine')expect(calls).not.toContain(`GET ${item}/download`)
-        if(mode==='late'||mode==='scope')expect(calls).toEqual([`POST ${base}`])
+        if(mode==='late'||mode==='scope'||mode==='tenant')expect(calls).toEqual([`POST ${base}`])
         if(mode==='empty-id')expect(calls).toEqual([])
         if(mode==='denied')expect(detail?.text).toContain('无权登记')
         if(mode==='changed')expect(calls).toEqual([`POST ${base}`])

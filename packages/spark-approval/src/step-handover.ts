@@ -11,8 +11,35 @@ function key(value: unknown): string {
   return value
 }
 
+/** 历史图按整数返回，正式行可为同值的十进制文本。不能将缺项、数组或空串转成状态。 */
+function stateCode(value: unknown) {
+  if (typeof value === 'number' && Number.isSafeInteger(value)) return String(value)
+  if (typeof value === 'string' && /^(0|-?[1-9][0-9]*)$/.test(value)) return value
+  throw Error('步骤状态缺失或无效，请刷新原步骤')
+}
+
+/** 原步骤交接依赖的必读投影。服务原值由正式键及状态校验分别收窄。 */
+type HandoverRow = Readonly<{
+  /** 原查询步骤的正式键。 */
+  rowid: unknown
+  /** 原步骤所属流程实例。 */
+  WFOBJID: unknown
+  /** 原表的前一步引用，保留退回恢复目标。 */
+  LastStepID: unknown
+  /** 原步骤正式接收人，用于核实历史节点。 */
+  ReceiveUserId: unknown
+  /** 原步骤的发送节点模型。 */
+  SendNodeModelId: unknown
+  /** 原步骤的接收节点模型。 */
+  ReceiveNodeModelId: unknown
+  /** 原步骤状态码，读取历史期间须保持一致。 */
+  StepState: unknown
+  /** 步骤记录状态列，独立于 StepState 校验。 */
+  STATUS: unknown
+}>
+
 /** 只返回原交接键、汇合来源数或明确的退回目标键。恢复引用不计为新的办理步骤。 */
-export function readStepHandover(graph: unknown, original: Readonly<Record<string,unknown>>) {
+export function readStepHandover(graph: unknown, original: HandoverRow) {
   const step = key(original['rowid']), previous = key(original['LastStepID']), instance = key(original['WFOBJID'])
   const target = `step:${step}`, source = `step:${previous}`
   if (step === previous || !isRecord(graph) || graph['currentNodeId'] !== target || !Array.isArray(graph['nodes'])
@@ -28,8 +55,11 @@ export function readStepHandover(graph: unknown, original: Readonly<Record<strin
   }
   const row = nodes.get(target), parent = nodes.get(source)
   if (!row || parent?.['ReceiveNodeModelId'] !== key(original['SendNodeModelId'])
-    || ['LastStepID','ReceiveUserId','ReceiveNodeModelId','SendNodeModelId'].some(field => row[field] !== key(original[field]))) {
+    || (['LastStepID','ReceiveUserId','ReceiveNodeModelId','SendNodeModelId'] as const).some(field => row[field] !== key(original[field]))) {
     throw Error('前后步骤、接收人或节点与原查询不符')
+  }
+  for (const field of ['StepState','STATUS'] as const) {
+    if (stateCode(row[field]) !== stateCode(original[field])) throw Error('交接期间步骤状态已变化，请刷新原步骤')
   }
   const targets = new Map<string,string>()
   const incoming = new Map<string,Map<string,string>>()

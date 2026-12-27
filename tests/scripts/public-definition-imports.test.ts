@@ -1,5 +1,5 @@
 import {DictionarySchema, DictionaryWorkspace, DimensionSourceBindings, DimensionSourceMappings, DimensionSourceCollections, readDimensionDictionary, dimensionDirectoryCodeRule, DimensionValidity, DimensionDefinitionVersion, DimensionRuleDefinitions, verifyDimensionReferences, PhysicalSource} from '@spark-appworks/spark-reference-data'
-import {matchCodeAllocation, CodeSequenceRange, getCodeInitializationPlan, prepareInitializationRecords, readInitializationCombinations, resolveCodeNodeType, takeCodeSegmentNumber} from '@spark-appworks/spark-numbering'
+import {codeSegmentReferenceFilter, matchCodeAllocation, CodeSequenceRange, getCodeInitializationPlan, prepareInitializationRecords, readInitializationCombinations, resolveCodeNodeType, takeCodeSegmentNumber} from '@spark-appworks/spark-numbering'
 import {describeExcelImport, prepareExcelRuleTrial, assertExcelPreviewSheet, readExcelLayoutPreview, validateSingleExportLayout, validatePdfRuleConfig, excelTransformPolicy, excelTransformTypePatch, readExcelTransformConfig, isExcelTransformRuleActive, selectExcelTransformInputs, projectExcelExportFields} from '@spark-appworks/spark-batch'
 import {readStepHandover, assertFlowRunBranches, compareFlowRunSuccessors, captureFlowRunBranches, captureHandlingPeople} from '@spark-appworks/spark-approval'
 import {agentToolBindingKey} from '@spark-appworks/spark-ai/agent'
@@ -10,7 +10,8 @@ import {readWorkflowInstance, ApprovalLayout, WorkflowLayoutDocument, reconcileW
 import {resolveFormalPrimaryKey, captureSaveReceiptCheck, pendingSaveIds, DataViewSelectionValue, queryRecordPresence, settleViewSave} from '@spark-appworks/spark-data'
 import {capturePageRoute,readCatalogSelection} from '@spark-appworks/spark-component'
 import {freezeOwnData, sha256} from '@spark-appworks/spark-utils'
-import {expect, it} from 'vitest'
+import {expect, expectTypeOf, it} from 'vitest'
+import type {readRegisteredRecords} from '@/platform-adapters/data-space/registered-table'
 import {isJsonLiteralValue} from '@spark-appworks/spark-json-document'
 import {isRootBlueprintParent, prepareScenarioDefinitionSave} from '@spark-appworks/spark-project-model'
 
@@ -41,8 +42,45 @@ it('checks PDF recovery through the batch package root without assuming an uploa
 })
 
 it('loads domain contracts and their shared primitives through package exports', () => {
-  expect([DimensionSourceBindings.capture, DimensionSourceBindings.verify, DimensionSourceBindings.requireActive, DimensionSourceBindings.policyDraft, DimensionSourceBindings.policyVersion, DimensionSourceMappings.validateDraft, DimensionSourceMappings.checkRows, DimensionSourceMappings.checkPairs, DimensionSourceCollections.capture, DimensionSourceCollections.validate, readDimensionDictionary, dimensionDirectoryCodeRule, DimensionValidity.read, DimensionDefinitionVersion.validateDraft, DimensionDefinitionVersion.read, DimensionRuleDefinitions.resolve, DimensionRuleDefinitions.prototype.assertEffective, verifyDimensionReferences, PhysicalSource.captureTable, PhysicalSource.captureStoredDatabases, PhysicalSource.verifyStoredDatabase, PhysicalSource.verifyTable, PhysicalSource.verifyOutputs, DictionarySchema.validateEntry, DictionaryWorkspace, matchCodeAllocation, CodeSequenceRange, getCodeInitializationPlan, prepareInitializationRecords, readInitializationCombinations, resolveCodeNodeType, takeCodeSegmentNumber,
+  expect([DimensionSourceBindings.capture, DimensionSourceBindings.verify, DimensionSourceBindings.requireActive, DimensionSourceBindings.policyDraft, DimensionSourceBindings.policyVersion, DimensionSourceMappings.validateDraft, DimensionSourceMappings.checkRows, DimensionSourceMappings.checkPairs, DimensionSourceCollections.capture, DimensionSourceCollections.validate, readDimensionDictionary, dimensionDirectoryCodeRule, DimensionValidity.read, DimensionDefinitionVersion.validateDraft, DimensionDefinitionVersion.read, DimensionRuleDefinitions.resolve, DimensionRuleDefinitions.prototype.assertEffective, verifyDimensionReferences, PhysicalSource.captureTable, PhysicalSource.captureStoredDatabases, PhysicalSource.verifyStoredDatabase, PhysicalSource.verifyTable, PhysicalSource.verifyOutputs, DictionarySchema.validateEntry, DictionaryWorkspace, codeSegmentReferenceFilter, matchCodeAllocation, CodeSequenceRange, getCodeInitializationPlan, prepareInitializationRecords, readInitializationCombinations, resolveCodeNodeType, takeCodeSegmentNumber,
     describeExcelImport, prepareExcelRuleTrial, assertExcelPreviewSheet, readExcelLayoutPreview, validateSingleExportLayout, validatePdfRuleConfig, excelTransformPolicy, excelTransformTypePatch, readExcelTransformConfig, isExcelTransformRuleActive, selectExcelTransformInputs, projectExcelExportFields,
     readStepHandover, assertFlowRunBranches, compareFlowRunSuccessors, captureFlowRunBranches, captureHandlingPeople,
     agentToolBindingKey, captureReportOutput, describeReportScope, readReportOutputSource, readReportVersionLink, captureReportDeletionReadback, readReportVersionSet, assertReportVersionScope, commitReportChangesAndRead, parsePageToolPublicationManifest, resolveFormalPrimaryKey, queryRecordPresence, settleViewSave, captureSaveReceiptCheck, pendingSaveIds, sha256].every(item => typeof item === 'function')).toBe(true)
+})
+
+
+it('requires registered fields and typed domain receipts at the public boundary', () => {
+  type Lookup = Parameters<typeof readRegisteredRecords<'rowid'|'status',void>>[1]
+  expectTypeOf<{}>().not.toExtend<Lookup['equals']>()
+  expectTypeOf<{unknown:string}>().not.toExtend<Lookup['equals']>()
+  expectTypeOf<Parameters<typeof readRegisteredRecords<'status',void>>[1]['fields']>().toBeNever()
+  expectTypeOf<Parameters<typeof readRegisteredRecords<string,void>>[1]['fields']>().toBeNever()
+
+  type Counter = Parameters<typeof codeSegmentReferenceFilter>
+  expectTypeOf<[number,['N']]>().not.toExtend<Counter>()
+  expectTypeOf<[string,[]]>().not.toExtend<Counter>()
+  type Allocation = Parameters<typeof matchCodeAllocation>[0][number]
+  expectTypeOf<Omit<Allocation,'UesCode'>>().not.toExtend<Allocation>()
+  type FileLog = Parameters<typeof describeExcelImport>[0]
+  type Detail = Parameters<typeof describeExcelImport>[1][number]
+  expectTypeOf<Omit<FileLog,'import_status'>>().not.toExtend<FileLog>()
+  expectTypeOf<Omit<Detail,'log_id'>>().not.toExtend<Detail>()
+  type RecordRow = ReturnType<typeof describeExcelImport>['records'][number]
+  expectTypeOf<RecordRow['written']>().toEqualTypeOf<number>()
+  expectTypeOf<RecordRow['status']>().toEqualTypeOf<'success'|'voided'>()
+  expectTypeOf<RecordRow['replayAllowed']>().toEqualTypeOf<false>()
+
+  type Execution = Parameters<typeof readWorkflowInstance>[1][number]
+  expectTypeOf<Omit<Execution,'node_id'>>().not.toExtend<Execution>()
+  type Result = ReturnType<typeof readWorkflowInstance>
+  expectTypeOf<Result['status']>().toEqualTypeOf<'READY'|'RUNNING'|'SUCCESS'|'FAILED'>()
+  expectTypeOf<Result['steps'][number]['retryCount']>().toEqualTypeOf<number|null>()
+  type Step = Parameters<typeof readStepHandover>[1]
+  expectTypeOf<Omit<Step,'STATUS'>>().not.toExtend<Step>()
+  type Successor = Parameters<typeof compareFlowRunSuccessors>[1][number]
+  expectTypeOf<Omit<Successor,'userId'>>().not.toExtend<Successor>()
+  type Scope = Parameters<typeof captureReportOutput>[2]
+  expectTypeOf<Omit<Scope,'scopeHash'>>().not.toExtend<Scope>()
+  type Registration = Awaited<ReturnType<typeof verifyRegisteredFile>>
+  expectTypeOf<Omit<Registration,'statusVersion'>>().not.toExtend<Registration>()
 })

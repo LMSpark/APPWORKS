@@ -183,7 +183,7 @@ async function runBoundPlanningSession(
   const origin = () => ({requestId, ...commandState.started})
   let confirmedObjects: ProjectPlanningAiRunResult['confirmedObjects']
   let deliveryConflict: Error | undefined
-  const assertPlanningInput: PlanningInputCheck = (phase, readback) => {
+  const assertPlanningInput: PlanningInputCheck = (...[phase, readback]) => {
     if (deliveryConflict) throw deliveryConflict
     if (session.aborted && phase !== 'confirmed') throw new Error('项目策划已取消，禁止发起新的蓝图变更')
     // 原命令确认后查询及蓝图修订已更新，后续状态工具仍须核对原会话。
@@ -193,7 +193,7 @@ async function runBoundPlanningSession(
       return
     }
     const material = project.readProjectPlanningInput()
-    if (editor.project !== project || project.revision !== projectRevision || !matchesOriginalNodes() ||
+    if ((phase === 'confirmed' && readback.conflictNodeId !== null) || editor.project !== project || project.revision !== projectRevision || !matchesOriginalNodes() ||
       command.isPlanningCurrent?.() === false ||
       originalMaterial.requirement !== material.requirement || originalMaterial.planningAttachmentRef !== material.planningAttachmentRef ||
       ((phase === 'start' || phase === 'tool') && dataViewOwner?.queryRevision !== queryRevision) ||
@@ -209,7 +209,7 @@ async function runBoundPlanningSession(
       deliveryConflict = new Error('策划输入已过期，请按当前项目需求和蓝图重新生成候选')
       throw deliveryConflict
     }
-    if (phase === 'confirmed' && readback && commandState.started) {
+    if (phase === 'confirmed' && commandState.started) {
       confirmedObjects = Object.freeze(readback.commands.map(item => Object.freeze({
         nodeId: item.nodeId, kind: item.kind, fields: Object.freeze(Object.keys(item.fields)),
       })))
@@ -512,9 +512,9 @@ class PlanningToolSession {
   }
 
   guard(check: PlanningInputCheck): PlanningInputCheck {
-    return (phase, readback) => {
-      if (!this.running && phase !== 'confirmed') throw Error('策划工具会话已结束')
-      check(phase, readback)
+    return (...args) => {
+      if (!this.running && args[0] !== 'confirmed') throw Error('策划工具会话已结束')
+      check(...args)
     }
   }
 

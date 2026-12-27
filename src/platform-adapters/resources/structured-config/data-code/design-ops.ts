@@ -4,9 +4,9 @@
  * 边界：查询、草稿、权限及提交由原 DataSet 与 DataView 管理。
  * AI用途：选择分类或顺序号时核对目标节点，保存未结清时先处理原批次。
  */
-import {codeNodeTypeLabel, resolveCodeNodeType, takeCodeSegmentNumber} from '@spark-appworks/spark-numbering'
+import {codeSegmentReferenceFilter, codeNodeTypeLabel, resolveCodeNodeType, takeCodeSegmentNumber} from '@spark-appworks/spark-numbering'
 import { parseJsonValue } from '@spark-appworks/spark-json-document'
-import {captureSaveReceiptCheck, hasConsistentSaveTotals, type CrudResult, type DataRow, type DataSet, type DataSetSaveChangesResult, type DataView} from '@spark-appworks/spark-data'
+import {withQueryView, captureSaveReceiptCheck, hasConsistentSaveTotals, type CrudResult, type DataRow, type DataSet, type DataSetSaveChangesResult, type DataView} from '@spark-appworks/spark-data'
 
 const SCENE = '868E62F90DB8118C74CDC9F6BCA61157'
 const text = (value: unknown): string => String(value ?? '').trim()
@@ -212,6 +212,31 @@ export async function saveDataCodeDesign(dataSet: DataSet) {
   const views = [main, nodes]
   const journal = dataSet.saveJournal
   if (journal.batchId && !journal.completed) return settleCodeSave(dataSet, views)
+  if (nodes.dirtyTracking.pendingDeleteIds.size) {
+    const source = dataSet.getView('Base_CodeSerialPerform')
+    if (source?.dataTable?.modelBinding?.modelName !== 'Base_CodeSerialPerform' || source.primaryKey !== 'rowid') {
+      throw Error('缺少分段流水核验视图')
+    }
+    const target = {views:views.map(({tableName,viewId})=>({tableName,viewId}))}
+    const same = dataSet.captureSaveTarget(target)
+    const [first,...others] = nodes.dirtyTracking.pendingDeleteIds
+    if (typeof mainKey !== 'string' || typeof first !== 'string' || !others.every(key=>typeof key==='string')) {
+      throw Error('编码分段删除缺少正式文本键')
+    }
+    const filter = codeSegmentReferenceFilter(mainKey, [first,...others])
+    await withQueryView(source,'segmentCounters',async probe=>{
+      if (probe.scopeFilter) throw Error('流水核验范围已收窄')
+      probe.filterExpression = filter.toJSON()
+      probe.queryConfig = {fields:['rowid'], cacheType:'none', allPages:false}
+      probe.pageSize = 1
+      await probe.refresh()
+      if (probe.loadingError) throw probe.loadingError
+      if (probe.rows.length) throw Error('存在待删分段流水或未明确归属的方案流水，保留原分段并核对历史')
+      if (!probe.isCompleteResult(0)) throw Error('分段流水引用未能核实')
+      probe.captureReadResult()()
+    })
+    if (main.rows[0] !== mainRow || !same(target)) throw Error('流水核验期间编码设计已变化，请重新确认')
+  }
   if (nodes.hasEditingChanges() || nodes.dirtyTracking.hasPendingChanges()) {
     if (!main.isCompleteEditScope() || !nodes.isCompleteEditScope()) throw new Error('编码主定义或分段未完整读取，不能编译描述')
     const numbers = new Set<number>()

@@ -271,6 +271,7 @@ export class PhysicalSource {
     const read = (table: string, nameField: string, titleField: string) => {
       const isTable = table === '_Base_TblList'
       return inspect({view: model(input.source, table), check: input.check,
+        // 表目录允许 dbid 仅作过滤，视图目录同时声明为可读输出。
         fields: isTable ? ['rowid', nameField, titleField] : ['rowid', 'dbid', nameField, titleField],
         filter: {logic:'and',filters:[{field:'dbid',operator:'eq',value:input.databaseId},
           {logic:'or',filters:[{field:nameField,operator:'eq',value:input.name},{field:'rowid',operator:'eq',value:input.name}]}]}}, view => {
@@ -280,7 +281,7 @@ export class PhysicalSource {
         }
         const row = view.rows[0]
         if (!row || view.rows.length !== 1 || text(view, row, 'rowid') !== input.id || text(view, row, nameField) !== input.name
-          || !isTable && text(view, row, 'dbid') !== input.databaseId) throw Error('物理引用路径不唯一或已变化')
+          || (!isTable || Object.hasOwn(row,'dbid')) && text(view, row, 'dbid') !== input.databaseId) throw Error('物理引用路径不唯一或已变化')
         return description(view, row, titleField)
       })
     }
@@ -302,6 +303,7 @@ export class PhysicalSource {
     await inspect({view: model(input.source, 'Base_TblField', input.fieldViewId), check: input.check,
       filter: {field: 'tblid', operator: 'eq', value: input.id}, fields: ['rowid', 'tblid', 'enname', 'cnname']},
     view => matchColumns(columns(view, input.id), outputs))
+    if (await this.verifyPath(input) !== current) throw Error('读取字段期间物理来源对象已变化')
     await verifyRelation()
   }
 
@@ -323,7 +325,10 @@ export class PhysicalSource {
         throw Error('物理来源字段范围或类型已变化，请重新选择')
       }
     })
-    // 读取整表字段期间原关系可能已撤销，交回选择结果前按原键再查。
+    // 字段读取期间，同名换表和原关系撤销必须分别复查。
+    if (await this.verifyPath({source, databaseId:target.databaseId, name:target.name, id:target.id, kind:'Table', check}) !== title) {
+      throw Error('读取字段期间物理来源表说明已变化')
+    }
     await verifyOrigin(source, target, check)
   }
 }

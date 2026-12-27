@@ -54,21 +54,34 @@ it('reports visible execution states without turning missing, repeated or foreig
   const run={rowid:'I',workflow_id:'D',status:'SUCCESS'}
   const node={rowid:'S',workflow_instance_id:'I',node_id:'N',status:'SUCCESS'}
   const target={instanceId:'I',definitionId:'D'}
-  expect(readWorkflowInstance(run,[node],target)).toContain('节点 N 成功')
-  const text=readWorkflowInstance(run,[{...node,retry_count:0,output_params:[{raw:'private'}]},
+  expect(readWorkflowInstance(run,[node],target).summary).toContain('节点 N 成功')
+  const result=readWorkflowInstance(run,[{...node,retry_count:0,output_params:[{raw:'private'}]},
     {...node,rowid:'S2',status:'FAILED',error_message:'输入缺失',retry_count:2}],target)
+  const text=result.summary
+  expect(result).toMatchObject({instanceId:'I',definitionId:'D',status:'SUCCESS',unsettled:true})
+  expect(result.steps).toEqual([
+    {id:'S',nodeId:'N',status:'SUCCESS',retryCount:0,reason:null,output:'located'},
+    {id:'S2',nodeId:'N',status:'FAILED',retryCount:2,reason:'输入缺失',output:'unknown'},
+  ])
+  expect(Object.isFrozen(result) && Object.isFrozen(result.steps) && result.steps.every(Object.isFrozen)).toBe(true)
+  expect(JSON.stringify(result)).not.toContain('private')
   expect(text).toContain('记录 S2），重试 2 次，失败原因 输入缺失')
   expect(text).toContain('重试 0 次，输出定位 S/output_params')
+  expect(text).toContain('终态与可见步骤尚未对齐')
+  for(const status of ['READY','RUNNING']) {
+    expect(readWorkflowInstance(run,[{...node,status}],target).summary).toContain('勿重跑')
+  }
+  expect(readWorkflowInstance(run,[node],target).summary).not.toContain('尚未对齐')
     for(const [output,label] of [['[{"value":"private"}]','输出定位 S/output_params'],['[]','已记录空输出'],
       ['[1]','输出格式异常'],['{','输出格式异常'],['null','输出待核']] as const){
-      const message=readWorkflowInstance(run,[{...node,output_params:output}],target)
+      const message=readWorkflowInstance(run,[{...node,output_params:output}],target).summary
       expect(message).toContain(label)
       expect(message).not.toContain('private')
     }
   expect(text).not.toContain('private')
-  expect(readWorkflowInstance({...run,status:'FAILED'},[{...node,status:'FAILED'}],target)).toContain('节点 N 失败')
-  expect(readWorkflowInstance({...run,status:'RUNNING'},[],target)).toContain('执行中')
-  expect(readWorkflowInstance(run,[],target)).toContain('未查到可见节点')
+  expect(readWorkflowInstance({...run,status:'FAILED'},[{...node,status:'FAILED'}],target).summary).toContain('节点 N 失败')
+  expect(readWorkflowInstance({...run,status:'RUNNING'},[],target).summary).toContain('执行中')
+  expect(readWorkflowInstance(run,[],target).summary).toContain('未查到可见节点')
   for (const step of [{...node,workflow_instance_id:'other'},{...node,status:'missing'},{...node,node_id:''}]) {
     expect(()=>readWorkflowInstance(run,[step],target)).toThrow()
   }

@@ -4,6 +4,7 @@
  * 边界：沿用当前会话，不切到模板所属应用，不发起导出。
  * AI用途：核对模板输入，缺少设计读取能力时保留待核。
  */
+import {sha256} from '@spark-appworks/spark-utils'
 import {describeReportScope} from '@spark-appworks/spark-report'
 import {DATA_SPACE_DESIGN_FORM_KEY} from '../../../api'
 import {readLowcodeExecutionProject} from '../../../data-space/runtime'
@@ -21,6 +22,9 @@ export function captureReportScope(current: () => void) {
     assertCurrent()
     const relations = await design.readRelations(input)
     assertCurrent()
-    return describeReportScope(models,relations)
+    const {binding,...range} = describeReportScope(models,relations)
+    const scopeHash = await sha256(binding)
+    assertCurrent()
+    return {...range,scopeHash}
   }
 }

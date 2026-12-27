@@ -100,6 +100,16 @@ it('lets a new restore complete before an old temporary path query returns witho
  expect(original.dataTable!.viewList.length).toBe(before)
  expect(f.target.fields.hasEditingChanges()).toBe(false)
 })
+it('does not deliver a stored mapping if its table is replaced while resolving fields',async()=>{
+ const f=await fixture()
+ const command=await stored(f,{isDict:0,refDataid:'T1',refTable:'数据库一@table_one',textField:'name',valueField:'id',filterField:'',filterValue:''})
+ f.source.http.beforeDefinitionRead=async table=>{
+  if(table==='Base_TblField')f.source.http.records['_Base_TblList']![0]!['rowid']='REPLACED'
+ }
+ await expect(command.restoreStored({loadSource:loadSource(f),assertCurrent:()=>{}})).rejects.toThrow('物理引用路径')
+ expect(f.source.dataSet.getView('Base_TblField','storedTableText')!.getSelectedValues()).toEqual([])
+ expect(f.target.fields.hasEditingChanges()).toBe(false)
+})
 it.each(['keep-second','revoke-all','replace-second'])('checks original database relations across pages before restoring fields: %s',async mode=>{
  const f=await fixture()
  const name='Base_AppAndSource_Relation',db=f.source.dataSet.getView(name,'excelStoredDatabases')!

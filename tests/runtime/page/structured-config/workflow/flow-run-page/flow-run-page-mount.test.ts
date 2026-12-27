@@ -316,7 +316,7 @@ describe('flow run page mount', () => {
       const handover = ensureDataSetResourceView({dataSet:workbench,tableName:'ApprovalHistory',
         resource:{resourceType:'logical-view',resourceId:'workflow:approval-history'},
         columns:[{name:'id',primary:true},{name:'previous'},{name:'direction'},{name:'relation'}]})
-      const original = {LastStepID:'STEP-0',SendUserId:'sender',ReceiveUserId:'receiver',SendNodeModelId:'N0',ReceiveNodeModelId:'N1'}
+      const original = {STATUS:1,LastStepID:'STEP-0',SendUserId:'sender',ReceiveUserId:'receiver',SendNodeModelId:'N0',ReceiveNodeModelId:'N1'}
       let user = mode === 'mobile' ? 'receiver' : 'sender'
       let changeUser = false
       let kind = 'FLOW'
@@ -324,7 +324,7 @@ describe('flow run page mount', () => {
         if (changeUser) user = 'other'
         return {currentNodeId:`step:${stepId}`,relationsComplete:true,issues:[],nodes:[
           {nodeId:'step:STEP-0',nodeType:'STEP',rowid:'STEP-0',stepId:'STEP-0',WFOBJID:'WF-1',ReceiveNodeModelId:'N0'},
-          {...original,nodeId:'step:STEP-1',nodeType:'STEP',stepId:'STEP-1',rowid:'STEP-1',WFOBJID:'WF-1'},
+          {...original,StepState:kind==='CHANGED'?0:1,nodeId:'step:STEP-1',nodeType:'STEP',stepId:'STEP-1',rowid:'STEP-1',WFOBJID:'WF-1'},
           {nodeId:'step:STEP-2',nodeType:'STEP',rowid:'STEP-2',stepId:'STEP-2',WFOBJID:'WF-1',ReceiveNodeModelId:'N0',LastStepID:'STEP-3'},
           {nodeId:'step:STEP-3',nodeType:'STEP',rowid:'STEP-3',stepId:'STEP-3',WFOBJID:'WF-1'},
         ],edges:[
@@ -382,10 +382,13 @@ describe('flow run page mount', () => {
         expect(surface.text()).toContain(label)
         expect(surface.text()).toContain('未确认审批决定')
       }
+      kind = 'CHANGED'
+      await expect(queryStepHandover(workbench,'WF-1','STEP-1')).rejects.toThrow('步骤状态')
+      kind = 'FLOW'
       changeUser = true
       await expect(queryStepHandover(workbench,'WF-1','STEP-1')).rejects.toThrow()
       await expect(queryStepHandover(workbench,'WF-1','STEP-1')).rejects.toThrow()
-      expect(fetchStepHistory).toHaveBeenCalledTimes(5)
+      expect(fetchStepHistory).toHaveBeenCalledTimes(6)
       expect(historyText).not.toContain('2026-11-19')
       expect(wrapper.findAll('button').some(button => button.text() === '核验原办理结果')).toBe(true)
     } finally {
@@ -966,8 +969,9 @@ describe('flow run page mount', () => {
       callbacks.end.mockResolvedValue(true)
       await vi.waitFor(() => expect(submit()?.attributes('disabled')).toBeUndefined())
       await submit().trigger('click')
+      // 先让提交前的业务校验和确认回调完成，避免把本轮渲染耗时计入派发等待。
+      await flushPromises()
       await vi.waitFor(() => expect(dispatch).toHaveBeenCalledTimes(1))
-      expect(dispatch).toHaveBeenCalledTimes(1)
       expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({idea: '同意', notifyType: '0', nextNode: [{NodeId: 'NEXT-1', ExecUserList: selectPerson ? ['U2:李四'] : []}]}), expect.any(Function))
       if (outcome.startsWith('readback')) {await verifyReadback(); return}
       if (outcome.startsWith('handoff')) {
@@ -991,6 +995,7 @@ describe('flow run page mount', () => {
           ? '所选节点暂无可见后继：NEXT-1' : '所选节点可见后继：NEXT-1（2 条）')
         if(outcome==='handoff'){
           expect(wrapper.text()).toContain('NEXT-1 所选第 1 人对应步骤 S2')
+        expect(wrapper.text()).toContain('所选节点另有其他接收人的步骤 S3')
           expect(wrapper.text()).not.toContain('对应步骤 S2、S3')
         }
         expect(wrapper.text()).not.toContain('已接收')

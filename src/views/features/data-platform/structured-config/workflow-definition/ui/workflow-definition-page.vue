@@ -86,6 +86,7 @@ const definitionUnconfirmed=computed(()=>{revision.value;return editor()?.hasUnc
 const definitionLocked=computed(()=>editBusy.value||definitionUnconfirmed.value)
 const definitionEditing=computed(()=>{revision.value;const target=editor();return conditionEditing.value||editBusy.value||!!target&&(target.hasUnconfirmedSave||target.hasEditingChanges()||target.dirtyTracking.hasPendingChanges())})
 const pendingCatalogRead=shallowRef<Readonly<{view:DataView;id:string;verify:((catalog:DataView)=>void)|undefined}>>()
+let verifyRuns: Awaited<ReturnType<typeof LowcodeWorkflowDefinition.prepareLifecycle>>['verifyRuns']
 const definitionPending=computed(()=>definitionEditing.value||!!pendingCatalogRead.value)
 const canAssistCron = computed(() => {
   revision.value
@@ -119,7 +120,7 @@ async function inspectInstance() {
     const id = await pageService.showPrompt('输入本次执行的实例 ID。仅查询本人可见的运行和节点记录。','核对运行实例')
     if (id !== null) {
       const result = await read(id.trim())
-      if (active && own === generation) instanceSummary.value = result
+      if (active && own === generation) instanceSummary.value = result.summary
     }
   } catch (cause) {
     if (active && own === generation) error.value = `未能核对运行实例。${cause instanceof Error ? cause.message : String(cause)}`
@@ -206,7 +207,7 @@ async function assistCron(): Promise<void> {
     if (cronRequest.value === request) cronRequest.value = undefined
   }
 }
-function closeDefinition(open:boolean):void{if(!open&&!definitionPending.value){cancelCronRequest();pendingCatalogRead.value=undefined;triggerOpen.value=false;editTarget.value='';editReady.value=false}}
+function closeDefinition(open:boolean):void{if(!open&&!definitionPending.value){cancelCronRequest();pendingCatalogRead.value=undefined;verifyRuns=undefined;triggerOpen.value=false;editTarget.value='';editReady.value=false}}
 function cancelDefinition():void{if(definitionLocked.value)return;cancelCronRequest();try{editor()?.discardPendingChanges([editTarget.value]);error.value=pendingCatalogRead.value?'定义已保存，目录尚未核实。请重读定义目录。':'';revision.value++}catch(cause){error.value=cause instanceof Error?cause.message:String(cause)}}
 function finishDefinition():void{
  if(definitionEditing.value)return
@@ -232,9 +233,10 @@ async function saveDefinition():Promise<void>{
     throw Error('本次未提交定义变更')
    if(!target.hasUnconfirmedSave){
     try{
-     const check=await LowcodeWorkflowDefinition.prepareLifecycle(target,id,ds.getView('workflowStatus'))
+     const review=await LowcodeWorkflowDefinition.prepareLifecycle(target,id,ds.getView('workflowStatus'))
      if(!active||own!==generation||target!==editor()||id!==editTarget.value)return
-     check()
+     review.check()
+     verifyRuns=review.verifyRuns
     }catch(cause){throw Error(`定义保存前核对失败：${cause instanceof Error?cause.message:String(cause)}`,{cause})}
    }
    if(await settleWorkflowSave(target,id)==='not-submitted')throw Error('本次未提交定义变更')
@@ -250,6 +252,15 @@ async function saveDefinition():Promise<void>{
   if(!active||own!==generation||target!==editor()||id!==editTarget.value||catalog!==view.value)return
   if(!readback.success||readback.refreshStatus!=='read')throw Error(readback.message??'目录未完成本次读取')
   verify(catalog)
+  if(verifyRuns){
+   const check=catalog.captureReadResult()
+   await verifyRuns(()=>{
+    if(!active||own!==generation||target!==editor()||id!==editTarget.value||catalog!==view.value)throw Error('原定义调用已变化')
+    check()
+    verify(catalog)
+   })
+   verifyRuns=undefined
+  }
   if(pendingCatalogRead.value?.view===target&&pendingCatalogRead.value.id===id)pendingCatalogRead.value=undefined
  }
  catch(cause){if(active&&own===generation)error.value=(saved?'定义保存已确认，目录刷新失败：':'')+(cause instanceof Error?cause.message:String(cause))}
@@ -262,7 +273,7 @@ watch([scenarioId, projectId], async ([id, project]) => {
   cancelCronRequest()
   ready.value = false; loading.value = true; error.value = ''; instanceSummary.value = ''; readingInstance.value = false
   designTarget.value=''; editTarget.value=''; editReady.value=false; editBusy.value=false
-  pendingCatalogRead.value=undefined; triggerOpen.value=false; conditionEditing.value=false
+  pendingCatalogRead.value=undefined; verifyRuns=undefined; triggerOpen.value=false; conditionEditing.value=false
   unsubscribe?.(); view.value = undefined; session.dispose()
   try {
     if (!id) throw new Error('数据工作流入口缺少导航绑定的数据空间ID')

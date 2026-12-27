@@ -79,8 +79,6 @@
             "fields": [
               "rowid",
               "WFOBJID",
-              "WFMID",
-              "FlowID",
               "description",
               "ReceiveUserName",
               "SendUserName",
@@ -134,7 +132,7 @@
           "queryConfig": {
             "allPages": true,
             "cacheType": "none",
-            "fields": ["rowid", "WFOBJID", "FlowID", "WFMID", "ReceiveNodeModelId", "ReceiveUserId", "Executor", "STATUS", "StepState"]
+            "fields": ["rowid", "WFOBJID", "ReceiveNodeModelId", "ReceiveUserId", "Executor", "STATUS", "StepState"]
           }
         },
         "handlingProcessed": {
@@ -154,7 +152,7 @@
           },
           "queryConfig": {
             "allPages": true,
-            "fields": ["rowid", "WFOBJID", "WFMID", "FlowID", "LastStepID", "SendUserId", "SendNodeModelId", "ReceiveNodeModelId", "ReceiveUserId", "STEPTYPE", "StepState"]
+            "fields": ["rowid", "WFOBJID", "LastStepID", "SendUserId", "SendNodeModelId", "ReceiveNodeModelId", "ReceiveUserId", "STEPTYPE", "StepState"]
           }
         },
         "workbenchProcessed": {

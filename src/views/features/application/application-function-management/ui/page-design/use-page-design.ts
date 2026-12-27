@@ -8,14 +8,15 @@
 import { comparePageAiPublication } from '../blueprint-state/page-ai-publication-comparison'
 import { createPageFileResourceTarget } from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import { computed, inject, onScopeDispose, ref, shallowRef, watch } from 'vue'
-import { getNavTree, resolveNavNodeRuntimeTarget, useNav, type RuntimeNavigationItem } from '@spark-appworks/spark-app'
+import { getNavTree, useNav } from '@spark-appworks/spark-app'
+import { resolveDeliveryEntry,verifyPageDelivery } from '@/platform-adapters/project/publication-delivery'
 import { assertRuntimeDataSetPlanViewDefaults, buildDataViewKey, ensureDataSetStaticInputTable, parseRuntimeDataSetPlanFile,
  type DataSet, type DataTable, type DataView } from '@spark-appworks/spark-data'
 import * as ProjectModel from '@spark-appworks/spark-project-model'
 import { captureComponentVersionCheck, SPARK_REGISTRY_KEY, validatePageScriptSyntax } from '@spark-appworks/spark-component'
 import {toErrorMessage, sha256 as digestOf} from '@spark-appworks/spark-utils'
 import { resolvePageToolCall } from '@/services/page-design/page-tool-call'
-import { buildConfigPageNavigationPath, readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
+import { readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
 import { reloadAndSyncNavigation } from '@/platform-adapters/project/project-shell'
 import {
   createPageToolPublicationManifest,
@@ -190,50 +191,10 @@ export function usePageDesign(state: DevState) {
       state.addStatus('当前节点的数据空间身份不可读取，无法核对运行导航', 'warning')
       return
     }
-    const matches:Array<{node:RuntimeNavigationItem; unavailable:boolean}>=[]
-    const collect=(items:readonly RuntimeNavigationItem[], unavailable=false):void=>{
-      for (const node of items) {
-        const blocked=unavailable || node.disabled===true || node.hidden===true
-        if (node.id===scope.nodeId) matches.push({node,unavailable:blocked})
-        if (node.children) collect(node.children,blocked)
-      }
-    }
-    collect(tree.items)
-    const match=matches[0]
-    if (!match || matches.length !== 1 || match.unavailable) {
-      const warning = !match ? '当前应用的运行导航未返回所选节点'
-        : matches.length !== 1 ? '当前应用的运行导航返回了重复的节点身份'
-        : '所选运行节点或其上级已隐藏或停用'
-      state.addStatus(warning, 'warning')
-      return
-    }
-    const target=currentNavigationTarget.value
-    const scenarioId=String(scope.owner.value('conid') ?? '').trim()
-    const resource=target.startsWith('vue:') ? target.slice(4).replace(/^\/+/,'') : ''
-    const matchesNative=resource!=='' && match.node.itemKind==='system-page' && match.node.path===`/${resource}`
-    const toolPageId=ProjectModel.parseConfigToolPageId(target)
-    let configPath: string | undefined
-    if (toolPageId) {
-      try {configPath = buildConfigPageNavigationPath(scope.nodeId, scenarioId, target)}
-      catch (error) {state.addStatus(String(error), 'warning');return}
-    }
-    const matchesConfig=toolPageId!=='' && toolPageId===scope.pageId && match.node.itemKind==='page'
-      && match.node.tool?.projectId===scope.projectId && match.node.tool.pageId===toolPageId
-      && match.node.path===configPath
-    if (!matchesNative && !matchesConfig) {
-      state.addStatus('运行导航的页面类型、目标或路径与所选蓝图节点不一致', 'warning')
-      return
-    }
-    if ((match.node.blueprintScenarioId ?? '')!==scenarioId) {
-      state.addStatus('运行导航与所选蓝图节点的主数据空间不一致', 'warning')
-      return
-    }
-    const resolved=resolveNavNodeRuntimeTarget(match.node)
-    if (resolved.kind!=='route' || resolved.routeKind!=='page') {
-      state.addStatus('运行导航目标不是可打开的页面', 'warning')
-      return
-    }
-    navigation.navigateTo(match.node)
+    try {
+      const scenarioId=String(scope.owner.value('conid') ?? '').trim()
+      navigation.navigateTo(resolveDeliveryEntry(tree,{...scope,scenarioId,target:currentNavigationTarget.value}))
+    } catch (error) {state.addStatus(toErrorMessage(error),'warning')}
   }
 
   function switchToPreview(scope: NonNullable<typeof actionScope.value>): void {
@@ -424,6 +385,7 @@ export function usePageDesign(state: DevState) {
         throw new Error(`交付期间 DataView 出现未保存修改(owner=${current.dirty},fields=${changedFields.join(',')||'-'},rows=${submittedRowIds.join(',')||'-'})，后续交付已停止`)
       }
     }
+    let publishedRevision: string | undefined
     let comparisons: ReturnType<typeof comparePageAiPublication> = []
     let handoff = '仅核原指针，未复核调用清单'
     const finishPublication = async (result: 'published' | 'verified' | 'unchanged') => {
@@ -442,7 +404,17 @@ export function usePageDesign(state: DevState) {
       state.addStatus(`${publicationOutcome[result]} · 应用 ${projectId} · 节点 ${nodeId} · 页面 ${pageId} · 版本 ${readbackVersions} · ${handoff} · 企业启用及运行消费待核验`, 'success')
       if (comparisons.length) state.addStatus(comparisons.map(item => item.text).join('\n'), comparisons.some(item => item.changed) ? 'warning' : 'info')
       try {await reloadAndSyncNavigation()} catch (error) {
-        state.addStatus(`发布已确认，运行菜单刷新失败：${String(error)}`, 'warning')
+        if (isCurrentScope(captured)) state.addStatus(`发布已确认，运行菜单刷新失败：${String(error)}`, 'warning')
+        return
+      }
+      if (!comparisons.length || !publishedRevision || !isCurrentScope(captured)) return
+      try {
+        const proof=await verifyPageDelivery({projectId,nodeId,pageId,target:originalNavigationUrl,scenarioId:mainScenarioId,
+          publicationRef:readbackVersions,sourceRevision:publishedRevision,assertCurrent:()=>assertTarget()})
+        assertTarget()
+        state.addStatus(`本人独立装载已核对 · ${proof.projectId}/${proof.nodeId}/${proof.pageId} · ${proof.publicationRef} · 修订 ${proof.sourceRevision} · 实例 ${proof.instanceId} · 已释放，未执行页面动作`,'success')
+      } catch (error) {
+        if (isCurrentScope(captured)) state.addStatus(`发布已确认，本人独立装载未核实：${toErrorMessage(error)}。不重发发布。`,'warning')
       }
     }
     try {
@@ -877,6 +849,7 @@ export function usePageDesign(state: DevState) {
       assertTarget()
       written.push(formatFileSnapshotName(manifestVersion,'publication-manifest.json'))
       if (manifest.call?.projectId === projectId && manifest.call.nodeId === nodeId && manifest.pageId === pageId) {
+        publishedRevision=manifest.sourceRevision
         comparisons = comparePageAiPublication(manifest, decisions, manifestVersion)
       }
       versions = Object.freeze({...versions, manifest: manifestVersion})

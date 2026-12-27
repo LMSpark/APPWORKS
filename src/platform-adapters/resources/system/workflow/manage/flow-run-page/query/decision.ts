@@ -21,6 +21,10 @@ export function describeStepDecision(view:DataView,row:DataRow) {
   switch(result.kind){
     case 'receiver': return `原步骤由指定接收人办理，执行人 ${result.executor}`
     case 'other': return `原步骤由其他执行人办理，执行人 ${result.executor}，不能认作接收人本人办理`
+    case 'preempted': return `原步骤已被抢签，执行人 ${result.executor}，不能认作接收人本人办理`
+    case 'forced-return': return `原步骤已强制退回，执行人 ${result.executor}`
+    case 'forced-revoke': return `原步骤已强制撤回，执行人 ${result.executor}`
+    case 'rejected': return `原步骤已驳回，执行人 ${result.executor}`
     case 'pending': return '原步骤仍为未办'
     case 'unverified': return '原步骤实际执行人待核'
   }
@@ -58,7 +62,7 @@ export async function queryStepDecision(view:DataView, target:DecisionTarget) {
   const fields=['rowid','WFOBJID','ReceiveNodeModelId','ReceiveUserId','StepState','STATUS',...models]
   captureUniqueFlowStep(view,row,fields)()
   if (row['rowid']!==stepId || row['WFOBJID']!==wfid || row['ReceiveUserId']!==currentUserId ||
-    row['ReceiveNodeModelId']!==nodeId || !models.length || models.some(field=>row[field]!==flowModelId)) {
+    row['ReceiveNodeModelId']!==nodeId || models.some(field=>row[field]!==flowModelId)) {
     throw Error('办理决定与原人、模型或步骤不符')
   }
   return describeStepDecision(view,row)

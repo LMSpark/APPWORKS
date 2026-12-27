@@ -154,6 +154,7 @@ const hostInputKeys = ['nodeInputs', 'viewInputs', 'pageInputs'] as const
 type RuntimeRouteEntry = { runtime: PageRuntime; view: Component; route: RouteLocationNormalizedLoaded; nodeId: string; key: string;
   assertCurrent?: () => void; isBindingAvailable?: () => boolean;
   onApplicationNavigation?: (tree: RuntimeNavigation) => void;
+  verifyDelivery?: () => Promise<void>;
   checkPublication?: () => Promise<PublicationCheck> }
 
 /** 已装载页面与当前发布来源的核对结果，区分同版、更新、不可用、冲突和未取得结论。 */
@@ -164,6 +165,15 @@ type ManifestObservation = Readonly<{sourceRevision: string; conflict: boolean}>
 export type PreparedPageRuntime = Readonly<{
   /** 采纳装载结果前核对身份、入口和发布目标仍然有效。 */
   assertCurrent(route: RouteLocationNormalizedLoaded): void
+  /** 装配后再核正式入口，返回本次独立实例的发布定位，不授予数据权。 */
+  readDelivery(): Promise<Readonly<{
+    /** 独立装配实例。 */
+    instanceId:string
+    /** 原节点当前使用的发布指针。 */
+    publicationRef:string
+    /** 文件与场景整组修订。 */
+    sourceRevision:string
+  }>>
   /** 将准备完毕的实例交给当前路由使用。 */
   adopt(): void
   /** 释放未继续使用的本次调用资源。 */
@@ -399,6 +409,16 @@ export class PageRuntimePool {
           throw new Error('PAGE_RUNTIME_STALE: 配置首页调用在提交前已改变')
         }
         entry.assertCurrent?.()
+      },
+      readDelivery:async()=>{
+        const {runtime,verifyDelivery}=entry
+        if (!verifyDelivery || !this.pendingHomes.has(runtime)) throw Error('发布核对实例已失效')
+        await verifyDelivery()
+        entry.assertCurrent?.()
+        const {source}=runtime
+        if (!this.pendingHomes.has(runtime) || runtime.destroyed || !runtime.isLoaded ||
+          source.mode!=='published' || !source.publicationRef || !source.sourceRevision) throw Error('未取得原发布装载证明')
+        return Object.freeze({instanceId:runtime.instanceId,publicationRef:source.publicationRef,sourceRevision:source.sourceRevision})
       },
       adopt: () => {
         if (!this.pendingHomes.has(entry.runtime)) return
@@ -852,7 +872,7 @@ export class PageRuntimePool {
         })
       } }))
     return { runtime, view, route, nodeId: String(route.meta['nodeId']), key,
-      ...(published ? {checkPublication, isBindingAvailable, onApplicationNavigation(tree: RuntimeNavigation) {
+      ...(published ? {checkPublication, verifyDelivery:()=>verifyEntry(true), isBindingAvailable, onApplicationNavigation(tree: RuntimeNavigation) {
         if (tree.projectId === projectId && !matchesRegisteredNode(tree)) publishedBindingInvalidated = true
       }} : {}),
       ...(prepared || published ? {assertCurrent: assertSourceCurrent} : {}) }

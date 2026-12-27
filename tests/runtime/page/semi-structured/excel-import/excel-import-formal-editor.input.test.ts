@@ -311,12 +311,12 @@ it.each(['accepted','revoked','wrongApp','cancel','changed','switchRow'])('publi
       expect(posted[0]?.get('values')).toBe('{"dict":{"v":1}}')
       await expect(f.run()).rejects.toThrow('禁止重发')
     }else await expect(f.run()).rejects.toThrow()
-    expect(checks).toBe(mode==='accepted'||mode==='revoked'?2:1)
+    expect(checks).toBe(mode==='accepted'?3:mode==='revoked'?2:1)
     expect(posted).toHaveLength(mode==='accepted'?1:0)
   } finally {spy.mockRestore();f.runtime.dispose()}
 })
 
-it.each(['observed','lost','old','other-upload','changed','revoked','replaced-before'])('follows the submitted target to its formal log without replay (%s)',async mode=>{
+it.each(['insert','insert-lost','duplicate','observed','lost','old','other-upload','changed','revoked','replaced-before'])('follows the submitted target to its formal log without replay (%s)',async mode=>{
   completeDesign()
   const projectId='D99A1DCE9894698799101EFD70F8FC76'
   for (const node of state.http.records['Base_ImportData_Config']!) node['relatedappid']=projectId
@@ -339,14 +339,16 @@ it.each(['observed','lost','old','other-upload','changed','revoked','replaced-be
     if (!(file instanceof File)) throw Error('缺少工作簿')
     uploaded=file.name
     state.http.records['Base_ImportData_log']=['L3','latest'].map(id=>({rowid:id,batch_id:id,type:'excel',import_status:'success',
-      uploadFileName:mode==='other-upload'?'订单.xlsx':uploaded}))
+      uploadFileName:mode==='other-upload'||(id==='latest' && mode!=='duplicate')?'订单.xlsx':uploaded}))
     state.http.records['Base_ImportData_log_table']=[{rowid:'D3',log_id:'L3',db_name:'db',table_name:'order',row_count:2}]
-    if (mode==='lost') throw Error('lost')
+    if (mode==='lost' || mode==='insert-lost') throw Error('lost')
     return {Code:200,Type:'success',Message:'导入成功'}
   })
   const showConfirm=vi.fn(async(_message:string)=>true)
+  const insert=mode.startsWith('insert') || mode==='duplicate'
+  const fields=insert?{}:{logField:'sourceLog'}
   const f=await businessPage({projectId,command:'business.importExcel',targetLog,
-    input:{...binding,schemeId:'E1',paramsField:'params',valuesField:'values',logField:'sourceLog'},
+    input:{...binding,schemeId:'E1',paramsField:'params',valuesField:'values',...fields},
     ui:{browseFiles:browse,showConfirm,downloadFile:vi.fn()}})
   try{
     if (mode==='replaced-before'){
@@ -357,22 +359,28 @@ it.each(['observed','lost','old','other-upload','changed','revoked','replaced-be
     const result=await f.run()
     expect(uploaded).toMatch(/^订单-[a-f0-9-]{36}-[a-f0-9]{64}\.xlsx$/)
     expect(showConfirm.mock.calls[0]?.[0]).toContain(uploaded)
-    if(mode==='observed'||mode==='lost'){
+    if(mode==='duplicate') {
+      expect(result).toMatchObject({message:expect.stringContaining('批次未定位'),target:null,replayAllowed:false})
+    } else if(insert) {
+      expect(result).toMatchObject({receipt:mode==='insert-lost'?'unknown':'accepted',target:null,batch:{logId:'L3',rowOutcome:'unknown'},
+        records:[{key:'D3',logId:'L3',written:2}],replayAllowed:false})
+    } else if(mode==='observed'||mode==='lost'){
       expect(result).toMatchObject({receipt:mode==='lost'?'unknown':'accepted',target:{key:'O1',model:'Order',logId:'L3'},
         records:[{key:'D3',logId:'L3',written:2}],replayAllowed:false})
     } else expect(result).toMatchObject({target:null,replayAllowed:false})
-    if (mode==='observed' || mode==='lost'){
+    if (mode==='observed' || mode==='lost' || insert){
+      if (mode==='duplicate') state.http.records['Base_ImportData_log']!.pop()
       if(!result || typeof result!=='object' || !('proofs' in result) || !Array.isArray(result.proofs)) throw Error('缺少原凭据')
       const evidence:unknown=result.proofs[0]?.receipt
       if(typeof evidence!=='string') throw Error('凭据未回传')
       const next=await businessPage({projectId,command:'business.verifyExcelImport',targetLog,evidence,
-        input:{...binding,schemeId:'E1',paramsField:'params',valuesField:'values',logField:'sourceLog',evidenceField:'receipt'},
+        input:{...binding,schemeId:'E1',paramsField:'params',valuesField:'values',...fields,evidenceField:'receipt'},
         ui:{browseFiles:browse,showConfirm,downloadFile:vi.fn()}})
       try{
-        await expect(next.run()).resolves.toMatchObject({receipt:'reviewed',target:{key:'O1',logId:'L3'},records:[{key:'D3'}]})
+        await expect(next.run()).resolves.toMatchObject({receipt:'reviewed',target:insert?null:{key:'O1',logId:'L3'},records:[{key:'D3'}]})
         const file=state.http.records['Base_ImportData_log']![0]!
         file['uploadFileName']=uploaded.replace(/[a-f0-9-]{36}(?=-[a-f0-9]{64})/,crypto.randomUUID())
-        await expect(next.run()).rejects.toThrow('原行、日志外键或本次上传标记不符')
+        await expect(next.run()).rejects.toThrow(insert?/原记录|范围|关联/:/原行、日志外键或本次上传标记不符/)
         file['uploadFileName']=uploaded
         browse.mockResolvedValueOnce([workbook('changed')])
         await expect(next.run()).rejects.toThrow('无法匹配原次提交')

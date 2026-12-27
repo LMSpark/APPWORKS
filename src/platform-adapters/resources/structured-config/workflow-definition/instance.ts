@@ -5,7 +5,7 @@
  * AI用途：核已运行的步骤及终态，不能从定义版本推断历史运行版本。
  */
 import {sha256} from '@spark-appworks/spark-utils'
-import {readWorkflowInstance,readWorkflowStart,selectWorkflowRun} from '@spark-appworks/spark-process'
+import {readWorkflowEvent,readWorkflowInstance,readWorkflowStart,selectWorkflowRun} from '@spark-appworks/spark-process'
 import {DataViewSelectionValue,type DataView,type DataRow} from '@spark-appworks/spark-data'
 import {captureRegisteredSource,hasRegisteredFields,readRegisteredRecords,loadRegisteredCatalog} from '../../../data-space/registered-table'
 import {readLowcodeExecutionProject} from '../../../data-space/runtime'
@@ -34,7 +34,8 @@ export function captureWorkflowInstanceQuery(view: DataView, current: () => void
   const lookup = {design,runtime,scenarioId,http:lowcodeHttp,assertCurrent}
   const checkRegistration = captureRegisteredSource()
   const source = {sourceName:'Base_Workflow_Instance',fields:[...workflowRunFields],checkRegistration}
-  async function read(instanceId: string) {
+  type Trace=ReturnType<typeof readWorkflowEvent>['inspectSteps']
+  async function inspectRun(instanceId:string,trace:Trace|null) {
     assertCurrent()
     const readState = () => readRegisteredRecords(lookup,{
       ...source,
@@ -45,13 +46,14 @@ export function captureWorkflowInstanceQuery(view: DataView, current: () => void
     const checkNodes = captureRegisteredSource()
     const readSteps = () => readRegisteredRecords(lookup,{
       sourceName:'Base_Workflow_NodeInstance',checkRegistration:checkNodes,fields:['rowid','workflow_instance_id','node_id','status'],
-      optionalFields:['retry_count','error_message','output_params'],
+      optionalFields:['retry_count','error_message','output_params',...(trace?['input_params']:[])],
       equals:{workflow_instance_id:instanceId},single:false,
     },rows=>{
       const result = readWorkflowInstance(run,rows,{instanceId,definitionId})
       // 运行中可独立写入节点。只带出摘要，不按返回顺序配对，也不持有业务输出。
       const digest = sha256(JSON.stringify(rows.map(step=>JSON.stringify(step)).sort()))
-      return digest.then(value=>({value,result}))
+      const transfer=trace?.(rows)
+      return digest.then(value=>({value,result:{...result,transfer}}))
     })
     const first = await readSteps()
     assertCurrent()
@@ -61,7 +63,9 @@ export function captureWorkflowInstanceQuery(view: DataView, current: () => void
     assertCurrent()
     return last.result
   }
-  async function fromStart(executionId:string) {
+  const read=(instanceId:string)=>inspectRun(instanceId,null)
+  type EventSource=Omit<Parameters<typeof readWorkflowEvent>[0],'definitionId'>
+  async function inspectStart(executionId:string,event:EventSource|null) {
     assertCurrent()
     const sourceName='Base_Workflow_NodeInstance'
     const fields=['rowid','workflow_instance_id','node_id','status'] as const
@@ -71,6 +75,7 @@ export function captureWorkflowInstanceQuery(view: DataView, current: () => void
     const definition={sourceName:'Base_WorkflowNodeDefinition',fields:['rowid','workflow_id','position_type'] as const,
       equals:{rowid:nodeId,workflow_id:definitionId},single:true,checkRegistration:captureRegisteredSource()}
     const entry={sourceName,fields:[...fields,'input_params'] as const,
+      optionalFields:event?['output_params']:[],
       equals:{rowid:executionId,workflow_instance_id:instanceId,node_id:nodeId},single:true,checkRegistration:captureRegisteredSource()}
     const confirm=async()=>{
       const node=await readRegisteredRecords(lookup,definition,rows=>rows[0])
@@ -78,22 +83,30 @@ export function captureWorkflowInstanceQuery(view: DataView, current: () => void
       return readRegisteredRecords(lookup,entry,async rows=>{
         const step=rows[0]
         if (!step || step.status!==head.status) throw Error('执行记录已变化')
-        const start=readWorkflowStart({executionId,definitionId},node,step)
-        const digest=await sha256(JSON.stringify(step.input_params))
-        return {start,digest}
+        const digest=await sha256(JSON.stringify([step.input_params,'output_params' in step?step.output_params:null]))
+        if (event) {
+          const {inspectSteps,...start}=readWorkflowEvent({...event,definitionId},node,step)
+          return {start:Object.freeze(start),digest,inspectSteps,eventMatch:start.eventMatch}
+        }
+        return {start:readWorkflowStart({executionId,definitionId},node,step),digest,inspectSteps:null,eventMatch:null}
       })
     }
-    const {start,digest}=await confirm()
-    const result=await read(instanceId)
+    const {start,digest,inspectSteps,eventMatch}=await confirm()
+    const result=await inspectRun(instanceId,inspectSteps)
     const same=result.steps.find(step=>step.id===executionId)
     if (same?.nodeId!==nodeId || same.status!==start.status || (await confirm()).digest!==digest) {
       throw Error('原起始执行与实例记录已变化，请重新核对')
     }
     assertCurrent()
-    return Object.freeze({...result,start,summary:`起始执行 ${executionId}，节点 ${nodeId}，输入 ${start.inputCount} 行。${result.summary}`})
+    const match=eventMatch ? (eventMatch==='input-and-output'?'原事件在起始输入和输出中均唯一命中。':'原事件在起始输入中唯一命中，尚未核实成功输出。') : ''
+    const carried=result.transfer
+    const trace=carried ? `其他节点共享输入命中原事件的执行记录：${carried.observed.join('、')||'未核到'}。另有 ${carried.unavailable.length} 条无法核实。共享输入不证明人工签收。` : ''
+    return Object.freeze({...result,start,summary:`${match}起始执行 ${executionId}，节点 ${nodeId}，输入 ${start.inputCount} 行。${trace}${result.summary}`})
   }
   return {
-    scenarioId, assertCurrent, read, fromStart,
+    scenarioId, assertCurrent, read,
+    fromStart:(executionId:string)=>inspectStart(executionId,null),
+    fromEvent:(event:EventSource)=>inspectStart(event.executionId,event),
     load: () => loadRegisteredCatalog(lookup,{...source,equals:{workflow_id:definitionId}}),
     async inspect(selected: Readonly<DataRow>, verify: () => Promise<void>) {
       assertCurrent()

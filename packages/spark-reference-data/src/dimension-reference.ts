@@ -78,7 +78,7 @@ export class DimensionDefinitionVersion {
 }
 
 /** 核对正式定义并返回原查询与当前时点的复查函数。无可读正式行时拒绝新增引用。 */
-export async function verifyDimensionReferences(input: ReferenceCheck): Promise<() => void> {
+export async function verifyDimensionReferences(input: ReferenceCheck) {
   const {candidates, verification, selections, readFlag, assertCurrent} = input
   assertCurrent()
   if (candidates === verification || candidates.dataTable?.modelBinding?.modelName !== 'Bil_Dimension_Definition'
@@ -95,15 +95,25 @@ export async function verifyDimensionReferences(input: ReferenceCheck): Promise<
     selected.set(id, row)
     guards.push(candidates.captureReadRow(row, fields))
   }
-  const rows = await verification.queryOptionRows({fields,
-    filter: DataViewFilter.condition({field:'id', operator:'in', value:[...keys]}).toJSON()})
-  assertCurrent()
-  const byId = new Map<string, Readonly<DataRow>>()
-  for (const row of rows) {
-    const id = String(row['id'])
-    if (!keys.has(id) || byId.has(id)) throw Error('目标维度查询返回了无法确认的定义身份')
-    byId.set(id, row)
+  const table=verification.dataTable
+  const checkView=()=>{
+    assertCurrent()
+    if (verification.destroyed || verification.dataTable!==table) throw Error('目标维度核验视图已失效')
   }
+  const lookup=async()=>{
+    checkView()
+    const rows=await verification.queryOptionRows({fields,
+      filter:DataViewFilter.condition({field:'id',operator:'in',value:[...keys]}).toJSON()})
+    checkView()
+    const result=new Map<string,Readonly<DataRow>>()
+    for (const row of rows) {
+      const id=String(row['id'])
+      if (!keys.has(id) || result.has(id)) throw Error('目标维度查询返回了无法确认的定义身份')
+      result.set(id,row)
+    }
+    return result
+  }
+  const byId=await lookup()
   const periods = selections.map(({id, code, line}) => {
     const label = `第 ${line} 行目标维度`
     const current = byId.get(id)
@@ -115,7 +125,7 @@ export async function verifyDimensionReferences(input: ReferenceCheck): Promise<
       readFlag(candidate['status']) !== 1) throw Error(`${label}候选已变化，请刷新目标维度后核对`)
     const original = DimensionDefinitionVersion.read(candidate, label)
     original.assertUnchanged(current, label)
-    return {period: original.period, label}
+    return {id,key:current['id'],code,original,period:original.period,label}
   })
   const check = () => {
     assertCurrent()
@@ -125,7 +135,21 @@ export async function verifyDimensionReferences(input: ReferenceCheck): Promise<
     for (const {period, label} of periods) if (!period.contains(now)) throw Error(`${label}不在有效期内，请重新选择`)
   }
   check()
-  return check
+  // 提交后原选择器可以重载。只按提交时固定的身份和版本读正式定义，不拿新候选替换原选择。
+  const readback=async()=>{
+    const latest=await lookup()
+    const now=Date.now()
+    for (const {id,key,code,original,label} of periods) {
+      const row=latest.get(id)
+      if (!row || row['id']!==key || row['definition_code']!==code || readFlag(row['status'])!==1) {
+        throw Error(`${label}已不可见、停用或变更，请核对已保存引用`)
+      }
+      original.assertUnchanged(row,label)
+      if (!original.period.contains(now)) throw Error(`${label}已不在有效期内`)
+    }
+    assertCurrent()
+  }
+  return Object.freeze({assertCurrent:check,readback})
 }
 
 /** 规则中明确按常量取值的结果。行号只用于给出修正位置。 */

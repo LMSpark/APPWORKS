@@ -1,18 +1,20 @@
 /**
  * @module app:resources/semi-structured/excel-import/catalog/submission
- * 职责：只对发布页明确绑定的目标行复核提交前后的正式日志外键。
- * 边界：不得按最新文件或名称检索，不代替逐源行的执行结果或重新授权。
+ * 职责：以原目标行外键或完整上传标记找到正式登记，再复读日志与分表明细。
+ * 边界：不按最新文件或原始文件名猜测，不代替逐源行结果或重新授权。
  * AI用途：原行未变或被其他导入覆盖时保留待核，不重复派发。
  */
 import {withQueryView} from '@spark-appworks/spark-data'
-import {prepareExcelTarget} from '@spark-appworks/spark-batch'
+import {prepareExcelBatch,prepareExcelTarget} from '@spark-appworks/spark-batch'
 import {captureRegisteredSource,readRegisteredRecords} from '../../../../data-space/registered-table'
 import {lowcodeApi,lowcodeHttp} from '../../../../lowcode-http'
 import {LowcodeExcelImport} from '../resource'
 import {captureExcelImportHistory, importLogFields,type ExcelImportOrigin} from './import-ledger'
 
 /** 文件与目标键均来自已获准的原业务调用。 */
-type Selection = ExcelImportOrigin & Readonly<{
+type Selection = Omit<ExcelImportOrigin,'logField'> & Readonly<{
+  /** 参数来源显式传空。已声明目标的调用禁止退回文件级核对。 */
+  logField:string|null
   /** 明确选中且持有读取权限的主键。 */
   key:string
   /** 完整工作簿和原方案的合并摘要。 */
@@ -30,8 +32,44 @@ function logKey(value:unknown) {
 /** 保留同一读取范围。目标行另开临时视图，避免刷新主页面后丢失原次输入。 */
 export function captureImportSubmission({view,logField,key,workbook,inputDigest,assertCurrent}:Selection) {
   const row=view.currentRow, pk=view.effectivePkFields[0], model=view.dataTable?.modelBinding?.modelName
-  if (!row || !pk || !model || view.effectivePkFields.length!==1 || view.getPkKey(row)!==key || row[pk]!==key ||
-    pk===logField || !logField.trim() || logField.toLowerCase().startsWith('lingma_sys_')) throw Error('未绑定导入目标的正式日志引用')
+  if (!row || !pk || !model || view.effectivePkFields.length!==1 || view.getPkKey(row)!==key || row[pk]!==key) throw Error('缺少原业务行')
+  if (logField===null) {
+    const batch=prepareExcelBatch({model,key,workbook,inputDigest})
+    const check=()=>{
+      assertCurrent()
+      if (view.currentRow!==row || row[pk]!==key) throw Error('原参数行已变化')
+    }
+    return {
+      uploadName:batch.uploadName,pendingEvidence:batch.pendingEvidence,check,before:check,
+      async read(mode:Parameters<typeof batch.locate>[0]) {
+        check()
+        const marker=batch.locate(mode)
+        const scenarioId=LowcodeExcelImport.navigationScenarioId
+        const history=captureExcelImportHistory(scenarioId,check)
+        const {design,runtime}=lowcodeApi.dataSpace
+        const lookup={design,runtime,scenarioId,http:lowcodeHttp,assertCurrent:history.assertCurrent}
+        const source={sourceName:'Base_ImportData_log',fields:importLogFields,single:true,checkRegistration:captureRegisteredSource()}
+        const find=()=>readRegisteredRecords(lookup,{...source,equals:{type:'excel',uploadFileName:marker.uploadFileName}},rows=>{
+          if (!rows[0]) throw Error('未取得原提交登记')
+          return marker.read(rows[0])
+        })
+        const match=await find()
+        const logId=match.logId
+        const file=await readRegisteredRecords(lookup,{...source,equals:{type:'excel',rowid:logId,batch_id:logId}},rows=>{
+          if (!rows[0] || marker.read(rows[0]).status!==match.status) throw Error('原提交登记状态已变化')
+          return rows[0]
+        })
+        const result=await history.inspect(file,check)
+        const current=await find()
+        if (current.logId!==logId || current.status!==match.status) throw Error('原批次已变化')
+        history.assertCurrent()
+        return Object.freeze({target:null,batch:match,records:result.records,visibility:result.visibility,
+          proofs:Object.freeze([Object.freeze({receipt:match.evidence})]),
+          message:`已核原上传标记和文件登记。\n${result.text}。逐行结果待核，禁止重发。`} as const)
+      },
+    }
+  }
+  if (pk===logField || !logField.trim() || logField.toLowerCase().startsWith('lingma_sys_')) throw Error('未绑定导入目标的正式日志引用')
   const checkRow=view.captureReadRow(row,[pk,logField])
   checkRow()
   const previousLogId=logKey(row[logField])

@@ -13,6 +13,14 @@ describe('flow-workbench pagedata contract', () => {
     tables?: Record<string, {views?: Record<string, unknown>}>
   }
 
+  it.each(['default','handlingDecision','handlingProcessed'])('uses the instance foreign key in %s without invented model columns',id=>{
+    const step=doc.tables?.['WFOBJ_FLOW_RELATIONLINE_STEP']?.views?.[id]
+    expect(step).toMatchObject({queryConfig:{fields:expect.arrayContaining(['rowid','WFOBJID'])}})
+    for (const name of ['FlowID','WFMID']) {
+      expect(step).not.toMatchObject({queryConfig:{fields:expect.arrayContaining([name])}})
+    }
+  })
+
   it('narrows the processed tab to the original instance and previous step without paging the tab', () => {
     const filter = buildFlowWorkbenchTabFilterExpression('processed')
     if (!('filters' in filter)) throw Error('本人已办过滤缺失')

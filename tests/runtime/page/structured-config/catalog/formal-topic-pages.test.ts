@@ -580,7 +580,7 @@ describe('formal topic catalog pages', () => {
       expect(state.http.saves[0]?.table).toBe('Base_WorkflowDefinition')
     }
   })
-  it.each(['start','start-moved','start-hidden','start-trial','start-changed','browse','read','changed-node','changed-output','other-definition','hidden','changed','database','registration','field-registration','missing-registration'])('checks one run from the selected workflow through both registered models (%s)',async mode=>{
+  it.each(['start-event','start-event-conflict','start-event-other','start-event-hidden','start','start-moved','start-hidden','start-trial','start-changed','browse','read','changed-node','changed-output','other-definition','hidden','changed','database','registration','field-registration','missing-registration'])('checks one run from the selected workflow through both registered models (%s)',async mode=>{
     const run={rowid:'I1',workflow_id:mode==='other-definition'?'W2':'W1',status:'RUNNING'}
     state.http.records['Base_Workflow_Instance']=[run,{...run,rowid:'I2'},{...run,rowid:'I3',workflow_id:'W3'}]
     state.http.records['Base_Workflow_NodeInstance']=[
@@ -589,10 +589,20 @@ describe('formal topic catalog pages', () => {
       {rowid:'S2',workflow_instance_id:'I2',node_id:'N2',status:'FAILED'},
     ]
     const fromStart=mode.startsWith('start')
+    const event=mode.startsWith('start-event')
+    const answers=event?['S2','eventId','sensitive']:[fromStart?'S2':'I1']
     if(fromStart){
       state.http.records['Base_WorkflowNodeDefinition']=[{rowid:'N2',workflow_id:'W1',position_type:mode==='start-moved'?1:0}]
       const entry=state.http.records['Base_Workflow_NodeInstance']![2]!
       entry['input_params']=JSON.stringify({N2:[{business:'sensitive'}],other:[{}]})
+      if (event) {
+        entry['status']='SUCCESS'
+        entry['input_params']=JSON.stringify({N2:[{eventId:mode==='start-event-other'?'other':'sensitive'}]})
+        entry['output_params']=JSON.stringify([{eventId:'sensitive'}])
+        state.http.records['Base_Workflow_NodeInstance']!.push({rowid:'S4',workflow_instance_id:'I2',node_id:'N4',status:'RUNNING',
+          input_params:JSON.stringify({N2:[{eventId:mode==='start-event-conflict'?'other':'sensitive'}]})})
+        if (mode==='start-event-hidden') state.http.hiddenFields['Base_Workflow_NodeInstance']=['output_params']
+      }
       if(mode==='start-trial')entry['workflow_instance_id']='virtual'
       if(mode==='start-hidden')state.http.hiddenFields['Base_Workflow_NodeInstance']=['input_params']
       let reads=0
@@ -621,15 +631,16 @@ describe('formal topic catalog pages', () => {
     const router=createRouter({history:createMemoryHistory(),routes:[{path,component:Workflow,meta:{blueprintScenarioId:WORKFLOW}}]})
     await router.push(path);await router.isReady()
     const host=defineComponent({setup(){
-      useSparkComponent({type:'instance-host'}).sparkProvide(PAGE_SERVICE,{...createTestPageService(router),showPrompt:async()=>fromStart?'S2':'I1'})
+      useSparkComponent({type:'instance-host'}).sparkProvide(PAGE_SERVICE,{...createTestPageService(router),showPrompt:async()=>answers.shift()??null})
       return ()=>h(RouterView)
     }})
     const wrapper=mount(host,{attachTo:document.body,global:{plugins:[router,ElementPlus,Spark.createPlugin()]}});wrappers.push(wrapper)
     await vi.waitFor(()=>expect(wrapper.text()).toContain('入库流程'))
     await wrapper.getComponent(RendererTable).get('tbody tr').trigger('click');await flushPromises()
     if(fromStart){
-      wrapper.findAllComponents(RendererButton).find(button=>button.props('label')==='按起始执行查实例')?.vm.$emit('click')
-      await vi.waitFor(()=>expect(wrapper.text()).toContain(mode==='start'?'起始执行 S2，节点 N2，输入 1 行。实例 I2 执行中':'未能核对运行实例'))
+      wrapper.findAllComponents(RendererButton).find(button=>button.props('label')===(event?'核对原事件':'按起始执行查实例'))?.vm.$emit('click')
+      await vi.waitFor(()=>expect(wrapper.text()).toContain(mode==='start-event'?'原事件在起始输入和输出中均唯一命中。起始执行 S2':mode==='start'?'起始执行 S2，节点 N2，输入 1 行。实例 I2 执行中':'未能核对运行实例'))
+      if (mode==='start-event') expect(wrapper.text()).toContain('共享输入命中原事件的执行记录：S4')
       expect(wrapper.text()).not.toContain('sensitive')
       expect(wrapper.text()).not.toContain('实例 I1')
       expect(state.http.saves).toHaveLength(0)

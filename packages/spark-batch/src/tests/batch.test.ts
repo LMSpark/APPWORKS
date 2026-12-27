@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {prepareExcelTarget,prepareInspectionReview,describeExcelImport,prepareExcelRuleTrial,createSingleExportLayout,readSingleExportLayout,readExcelLayoutPreview,PdfInspectionTaskEvidence,validatePdfRuleConfig,validateSingleExportLayout} from '../index'
+import {prepareExcelBatch,prepareExcelTarget,prepareInspectionReview,describeExcelImport,prepareExcelRuleTrial,createSingleExportLayout,readSingleExportLayout,readExcelLayoutPreview,PdfInspectionTaskEvidence,validatePdfRuleConfig,validateSingleExportLayout} from '../index'
 
 it('requires a scalar id of an earlier rule, never a coerced array',()=>{
   const rule={type:'DB_EXISTS',database:{}}
@@ -204,6 +204,21 @@ it('按原任务、来源和规则结果核对 PDF 复核清单，ZIP 同名成�
   expect(await updated?.manifest(0,bytes)).not.toContain('内部原文')
   expect(await prepareInspectionReview({...row,status:'RUNNING'},history)).toBeUndefined()
   await expect(prepareInspectionReview(row,{...history,requestId:'other'})).rejects.toThrow()
+})
+
+it('pins the exact registration across parameter-only submissions and never infers target rows',()=>{
+  const input={model:'Order',key:'O1',inputDigest:'a'.repeat(64),workbook:'原件.xlsx'}
+  const batch=prepareExcelBatch(input), next=prepareExcelBatch(input)
+  const file={...logRow,uploadFileName:batch.uploadName}
+  const proof=batch.locate('submitted').read(file)
+  expect(proof).toMatchObject({logId:'LOG',status:'success',rowOutcome:'unknown',replayAllowed:false})
+  expect(()=>next.locate('submitted').read(file)).toThrow()
+  expect(next.locate({evidence:batch.pendingEvidence}).read(file)).toEqual(proof)
+  const lookup=next.locate(proof)
+  expect(()=>lookup.read({...file,rowid:'REPLACED',batch_id:'REPLACED'})).toThrow()
+  expect(lookup.read({...file,import_status:'voided'}).status).toBe('voided')
+  expect(()=>prepareExcelBatch({...input,key:'O2'}).locate(proof)).toThrow()
+  expect(()=>next.locate({evidence:'[]'})).toThrow()
 })
 
 it('matches a submitted workbook only through the original target and its new ledger key',()=>{

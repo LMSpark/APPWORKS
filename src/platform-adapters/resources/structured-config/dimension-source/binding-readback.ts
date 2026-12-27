@@ -11,6 +11,8 @@ import {formalBit, liveIds, type FieldKind, type Id} from './view-support'
 
 /** 原绑定键、绑定及子项视图和可选台账检查，供提交前捕获与确认后核验。 */
 type ReadbackInput = Readonly<{
+  /** 按原提交的正式键、编码及定义版本再读本次新选择或启用的引用。 */
+  readDefinitions: (()=>Promise<void>) | undefined
   /** 核对来源配置是否已进入对应台账。 */
   checkLedger: ((id: string, assertCurrent: () => void) => Promise<boolean>) | undefined
   /** 提交前参与校验的原绑定身份、版本和生效范围，回读时仍须一致。 */
@@ -51,7 +53,7 @@ function inspectChildren(view: DataView, expected: readonly ExpectedSourceRow[],
 }
 
 /** 只保留原提交证明，回读过程中必须核对同一目标、字段与子项。 */
-export function captureDimensionBindingReadback({binding, bindingId, headerFields, mapping, collection, collectionParents, checkLedger}: ReadbackInput) {
+export function captureDimensionBindingReadback({binding, bindingId, headerFields, mapping, collection, collectionParents, checkLedger,readDefinitions}: ReadbackInput) {
   const header = captureSourceRow(binding, bindingId, headerFields)
   const mappings = liveIds(mapping).map(id => captureSourceRow(mapping, id, DimensionSourceMappings.fields))
   const collections = liveIds(collection).map(id => captureSourceRow(collection, id, DimensionSourceCollections.fields))
@@ -64,6 +66,8 @@ export function captureDimensionBindingReadback({binding, bindingId, headerField
     if (checkLedger && await checkLedger(String(bindingId), assertCurrent)) {
       throw Error('台账已存在原绑定的活动结果，需核对引用与实际生效版本')
     }
+    assertCurrent()
+    await readDefinitions?.()
     assertCurrent()
     for (const prove of proofs) prove()
     const [row, duplicate] = binding.rows.filter(item => binding.getPkKey(item) === bindingId)

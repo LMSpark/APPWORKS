@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {readWorkflowStart,selectWorkflowRun, readWorkflowInstance, reconcileWorkflowReceipts, assertWorkflowConnection, workflowExecutionOrder, workflowInputAncestors} from '../index'
+import {readWorkflowEvent,readWorkflowStart,selectWorkflowRun, readWorkflowInstance, reconcileWorkflowReceipts, assertWorkflowConnection, workflowExecutionOrder, workflowInputAncestors} from '../index'
 
 describe('technical workflow connections', () => {
   const graph = [
@@ -97,6 +97,30 @@ it('保留原选择的实例和登记状态，不接受跨定义选择',()=>{
   expect(Object.isFrozen(target)).toBe(true)
   expect(()=>selectWorkflowRun(row,'D2')).toThrow()
   expect(()=>selectWorkflowRun({...row,rowid:''},'D')).toThrow()
+})
+
+it('同一业务对象多次触发只按原次命中的事件键核对起始输入和成功输出',()=>{
+  const target={executionId:'S',definitionId:'D',eventField:'event',eventKey:'private'}
+  const node={workflow_id:'D',rowid:'N',position_type:0}
+  const rows=[{event:'first',order:'same'},{event:'private',order:'same'}]
+  const step={rowid:'S',node_id:'N',workflow_instance_id:'I',status:'SUCCESS',
+    input_params:{N:rows},output_params:JSON.stringify(rows)}
+  const result=readWorkflowEvent(target,node,step)
+  expect(result).toMatchObject({eventMatch:'input-and-output',instanceId:'I'})
+  expect(JSON.stringify(result)).not.toContain('private')
+  const next={rowid:'NEXT',node_id:'B',workflow_instance_id:'I',status:'RUNNING'}
+  expect(result.inspectSteps([step,next])).toEqual({observed:[],unavailable:['NEXT']})
+  expect(result.inspectSteps([{...next,input_params:JSON.stringify(step.input_params)},step])).toEqual({observed:['NEXT'],unavailable:[]})
+  for (const change of [{workflow_instance_id:'other'},{rowid:'S'},{node_id:'N'},{input_params:{N:[{event:'other'}]}}]) {
+    expect(()=>result.inspectSteps([step,{...next,...change}])).toThrow()
+  }
+  expect(readWorkflowEvent(target,node,{...step,status:'FAILED'}).eventMatch).toBe('input')
+  expect(()=>readWorkflowEvent({...target,eventKey:'first '},node,step)).toThrow()
+  expect(()=>readWorkflowEvent({...target,eventField:'order',eventKey:'same'},node,step)).toThrow('重复')
+  for (const changed of [{output_params:[...rows].reverse()},{output_params:null},{input_params:{N:[rows[0]],OTHER:rows}},
+    {input_params:{N:[{},rows[1]]}},{input_params:{N:[{event:123}]}}]){
+    expect(()=>readWorkflowEvent(target,node,{...step,...changed})).toThrow()
+  }
 })
 
 it('区分起始执行、共用输入的后继与另一流程，交付只读实例键并隔离原文',()=>{

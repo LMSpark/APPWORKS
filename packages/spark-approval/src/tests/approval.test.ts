@@ -117,5 +117,11 @@ it('用实际执行人区分本人决定、汇合代办和未决，不能只看�
   expect(readStepDecision({...row,STATUS:0,Executor:null}).kind).toBe('pending')
   expect(readStepDecision({...row,STATUS:0}).kind).toBe('unverified')
   expect(readStepDecision({...row,StepState:9}).kind).toBe('unverified')
+  for (const [StepState,kind] of [[8,'preempted'],['4','forced-return'],[5,'forced-revoke'],['7','rejected']] as const) {
+    expect(readStepDecision({...row,StepState,Executor:'U2'})).toEqual({kind,executor:'U2',receiver:'U1'})
+    expect(readStepDecision({...row,StepState,Executor:null}).kind).toBe('unverified')
+    expect(readStepDecision({...row,StepState,STATUS:0,Executor:'U2'}).kind).toBe('unverified')
+  }
+  expect(readStepDecision({...row,StepState:8}).kind).toBe('unverified')
   expect(()=>readStepDecision({...row,Executor:' U2 '})).toThrow()
 })

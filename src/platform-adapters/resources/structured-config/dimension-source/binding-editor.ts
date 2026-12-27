@@ -360,12 +360,12 @@ export class DimensionSourceBindingEditor {
       if (this.unknown) {
         target.assertCurrent()
       } else {
-        const {assertDraft, protectedChanged} = await this.#validateDraft()
+        const {assertDraft, protectedChanged,readDefinitions} = await this.#validateDraft()
         assertDraft()
         if (!this.hasDraft()) return false
         this.#verifyReadback = captureDimensionBindingReadback({binding: this.binding, bindingId: this.#requireBinding(),
           headerFields: VALIDATED_HEADER_FIELDS, mapping: this.mapping, collection: this.collection, collectionParents: this.collectionParents,
-          checkLedger: protectedChanged ? this.#input.hasLedgerRecords : undefined})
+          readDefinitions,checkLedger: protectedChanged ? this.#input.hasLedgerRecords : undefined})
       }
       if (!this.#verifyReadback) throw Error('缺少原来源绑定的提交证明')
       if (!await saveDimensionSourcePhase({dataSet, targets, label: '来源绑定', assertCurrent: target.assertCurrent})) return false
@@ -417,7 +417,7 @@ export class DimensionSourceBindingEditor {
     await this.#validateDraft()
   }
 
-  async #validateDraft(): Promise<{assertDraft: () => void; protectedChanged: boolean}> {
+  async #validateDraft() {
     const bindingId = this.#requireBinding()
     const {target} = this.#input
     const header = this.binding.getEditingRow(bindingId)
@@ -482,7 +482,7 @@ export class DimensionSourceBindingEditor {
         code: text(mapping['target_definition_code'])})),
     })
     let checkSelection = selections.length ? await verifySelection() : undefined
-    const assertDraft = () => { checkInputs(); checkSelection?.() }
+    const assertDraft = () => { checkInputs(); checkSelection?.assertCurrent() }
     assertDraft()
     // 依赖检查期间同一映射键也可能被改挂。在原表独立读原绑定，不动编辑行，不重选历史定义。
     if (persisted && this.hasDraft()) {
@@ -513,7 +513,7 @@ export class DimensionSourceBindingEditor {
       }
     }
 
-    return {assertDraft, protectedChanged}
+    return {assertDraft, protectedChanged,readDefinitions:checkSelection?.readback}
   }
 
   /** 丢弃本编辑器持有的绑定、映射与集合草稿，不写入任何数据；保存结果未知时拒绝。 */

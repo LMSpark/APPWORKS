@@ -107,6 +107,21 @@ it.each([true,false])('binds only a verified published rule to a generic host, i
     loadScenario:async()=>DataSet.fromJson({scenarioId:'S',tables:{}}),
     createPublishedHost:source=>{sources.push(source);return {runtime:source.runtime,assertCurrent(){},invoke:vi.fn()}},
   })
+  const pending=await pool.preparePageRuntime(router.currentRoute.value,()=>{})
+  if ('unavailable' in pending) throw pending.unavailable
+  try {
+    const original=await pending.readDelivery()
+    expect(original).toMatchObject({publicationRef:'P1',sourceRevision:'R1'})
+    expect(original.instanceId).toBeTruthy()
+    expect(sources).toHaveLength(0)
+    if (revoked) {
+      allowed=false
+      await expect(pending.readDelivery()).rejects.toThrow('BLUEPRINT_ONLY')
+      allowed=true
+    }
+  } finally {pending.dispose()}
+  await expect(pending.readDelivery()).rejects.toThrow('失效')
+  recheck.mockClear()
   const view=pool.getPageRuntimeView(router.currentRoute.value)
   if (!view) throw Error('missing view')
   const app=createApp(view)

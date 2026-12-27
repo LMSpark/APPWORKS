@@ -35,6 +35,7 @@ import type { SystemPageInstance } from './system-page-identity/system-page-iden
 import { normalizeNavRuntimePath, resolveNavNodeRuntimeTarget } from '../navigation/runtime-target'
 import type { RuntimeNavigation, RuntimeNavigationItem } from '../navigation/runtime-navigation'
 import { PageRuntimePool, type PageRuntimePoolOptions, type RuntimeScenarioLoadCommand } from './page-runtime-pool'
+import {verifyPublishedDelivery,type PublishedDelivery} from './published-delivery'
 
 function isUnauthorizedError(error: unknown): boolean {
   return readProperty(error, 'status') === 401
@@ -284,9 +285,7 @@ constructor(options: DynamicRouterOptions) {
   /** 按当前路由查找已建立的页面运行实例。 */ getPageRuntime(route: RouteLocationNormalizedLoaded): PageRuntime | undefined {
     return this.isNavigationScopeCurrent(this.committedNavigationScope) ? this.runtimePool.getPageRuntime(route) : undefined
   }
-
-  /** 在自动导航提交前装配此发布页，供同一次路由提交接收。 */
-  preparePageRuntime(route: RouteLocationNormalizedLoaded, assertPendingRoute: () => void) {
+  /** 在自动导航提交前装配此发布页，供同一次路由提交接收。 */ preparePageRuntime(route: RouteLocationNormalizedLoaded, assertPendingRoute: () => void) {
     return this.runtimePool.preparePageRuntime(route, assertPendingRoute)
   }
 
@@ -338,7 +337,10 @@ constructor(options: DynamicRouterOptions) {
   /** 释放应用壳持有的页面运行实例。 */ disposePageRuntimes(): void {
     this.runtimePool.disposePageRuntimes()
   }
-
+  /** 单独核对刚交付的版本，保留当前路由和已开的实例。 */
+  verifyPublishedDelivery(input:PublishedDelivery) {
+    return verifyPublishedDelivery(this.router,this,input)
+  }
   /** 只核对当前正式调用，返回当次发布提示的可证结果。 */
   checkPublishedPageConfiguration(route: RouteLocationNormalizedLoaded, pageId: string) {
     if (!this.isNavigationScopeCurrent(this.committedNavigationScope)) return Promise.resolve(undefined)

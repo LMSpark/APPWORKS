@@ -6,6 +6,7 @@
  */
 import {withQueryView, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {captureUniqueFlowStep} from '../../flow-step-identity'
+import {captureFlowWorkbenchInstance} from '../flow-run-page-runtime'
 import {readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
 import {FLOW_WORKBENCH_WAITING_META} from '../../flow-workbench/flow-workbench-filters'
 
@@ -93,13 +94,14 @@ const decisionFields = ['rowid','WFOBJID','WFMID','FlowID','StepState','STATUS',
 
 /** 固定本次决定对应的原步骤。状态仅用于比对，不能由状态码或接收人推导本人办理资格。 */
 export function captureDecisionStep(view: DataView, step: DataRow, modelId: unknown): () => void {
-  const check = captureUniqueFlowStep(view, step, decisionFields)
+  const models = ['FlowID','WFMID'].filter(key => Object.hasOwn(step,key))
+  if (typeof modelId!=='string' || !modelId.trim() || models.some(key=>step[key]!==modelId)) throw Error('原审批步骤与正式流程模型不符')
+  const check = captureUniqueFlowStep(view, step, decisionFields.filter(field=>!['FlowID','WFMID'].includes(field)||models.includes(field)))
   const state = step['StepState']
   if (!(typeof state === 'number' && Number.isFinite(state) || typeof state === 'string' && state.trim())) {
     throw Error('原步骤缺少可核对的正式状态')
   }
-  const models = ['FlowID','WFMID'].filter(key => Object.hasOwn(step,key))
-  if (!models.length || models.some(key => step[key] !== modelId)) throw Error('原审批步骤与正式流程模型不符')
+  // 步骤表只持有 WFOBJID。模型由命令所属的实例和本人待办共同证明。
   return check
 }
 
@@ -109,7 +111,9 @@ async function recheckDecisionStep(ds: DataSet | undefined, waiting: DataRow): P
   const wfid = waiting['wfid'], stepId = waiting['StepID']
   if (typeof wfid !== 'string' || typeof stepId !== 'string') throw Error('原待办步骤键无效')
   const step = history?.rows.find(item => item['rowid'] === stepId)
-  if (!history || step?.['WFOBJID'] !== wfid) throw Error('原待办步骤已变化')
+  if (!ds || !history || step?.['WFOBJID'] !== wfid || typeof waiting['FlowID']!=='string') throw Error('原待办步骤已变化')
+  const instance=ds.getView('WFOBJ_FLOW')
+  const verify=captureFlowWorkbenchInstance(instance,{objectId:wfid,modelId:waiting['FlowID']})
   const check = captureDecisionStep(history, step, waiting['FlowID'])
   await withQueryView(history, 'approvalDecisionCheck', async fresh => {
     const original = fresh.filterExpression
@@ -120,10 +124,12 @@ async function recheckDecisionStep(ds: DataSet | undefined, waiting: DataRow): P
     ]}
     fresh.queryConfig = {...fresh.queryConfig, allPages:true}
     await fresh.refresh()
+    verify()
+    if (ds.getView('WFOBJ_FLOW')!==instance) throw Error('原办理实例已切换')
     check()
     if (fresh.loadingError) throw fresh.loadingError
     const current = fresh.rows[0]
-    if (!current || !fresh.isCompleteResult(1) || ds?.getView('WFOBJ_FLOW_RELATIONLINE_STEP') !== history)
+    if (!current || !fresh.isCompleteResult(1) || ds.getView('WFOBJ_FLOW_RELATIONLINE_STEP') !== history)
       throw Error('未查到唯一的原审批步骤')
     captureDecisionStep(fresh, current, waiting['FlowID'])()
     if (decisionFields.some(key => Object.hasOwn(step,key) !== Object.hasOwn(current,key) || !Object.is(step[key],current[key])))

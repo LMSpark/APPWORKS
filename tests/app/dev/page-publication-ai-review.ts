@@ -592,6 +592,21 @@ async function checkRuntimeConsumption(
     await dynamic.registerRoutes()
     const item = navigation.items.find(entry => entry.id === nodeId)
     if (!item) throw Error('缺少原发布路由')
+    if (script!==undefined) {
+      const app=await import('@spark-appworks/spark-app')
+      const selected=vi.spyOn(app,'getDynamicRouter').mockReturnValue(dynamic)
+      try {
+        const {verifyPageDelivery}=await import('@/platform-adapters/project/publication-delivery')
+        const source=(await open({projectId,nodeId,pageId:'orders-page',mainScenarioId:'scene',scenarioIds:['scene','extra']})).publication
+        if (!source || !record.navigation?.target) throw Error('缺少正式发布调用')
+        const original={projectId,nodeId,pageId:'orders-page',target:record.navigation.target,scenarioId:'scene',
+          publicationRef:source.publicationRef,sourceRevision:source.manifest.sourceRevision,assertCurrent}
+        const before=router.currentRoute.value
+        expect(await verifyPageDelivery(original)).toMatchObject({nodeId,publicationRef:source.publicationRef,sourceRevision:source.manifest.sourceRevision})
+        await expect(verifyPageDelivery({...original,sourceRevision:'other'})).rejects.toThrow('修订不符')
+        expect(router.currentRoute.value).toBe(before)
+      } finally {selected.mockRestore()}
+    }
     await router.push(`/apps/${projectId}${item.path}`)
     const runtime = dynamic.getPageRuntime(router.currentRoute.value)
     if (!runtime) throw Error('未创建发布实例')

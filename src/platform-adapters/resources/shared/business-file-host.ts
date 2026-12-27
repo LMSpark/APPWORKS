@@ -146,9 +146,8 @@ export function createBusinessFileHost(source:PublishedPageCommandSource, intera
         }
         if (name === 'business.importExcel' || name === 'business.verifyExcelImport') {
           const {importBusinessWorkbook} = await import('../semi-structured/excel-import/business-import')
-          if (name==='business.verifyExcelImport') return await importBusinessWorkbook(request,{kind:'verify',logField:call.options('logField')})
-          const target = Object.hasOwn(fixed,'logField') ? {kind:'target',logField:call.options('logField')} as const : {kind:'request'} as const
-          return await importBusinessWorkbook(request,target)
+          const logField=Object.hasOwn(fixed,'logField')?call.options('logField'):null
+          return await importBusinessWorkbook(request,{kind:name==='business.verifyExcelImport'?'verify':'import',logField})
         }
         const {deliverBusinessReport} = await import('../integration/report/business-output')
         return await deliverBusinessReport(request,name === 'business.downloadReport' ? 'download' : name === 'business.verifyReport' ? 'verify' : 'export')

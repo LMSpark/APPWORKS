@@ -11,7 +11,7 @@ import type {DataSet, DataView} from '@spark-appworks/spark-data'
 import {readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
 import {captureHandlingWaiting} from '../command/handling-waiting'
 import {FLOW_WORKBENCH_PROCESSED_META, FLOW_WORKBENCH_WAITING_META} from '../../flow-workbench/flow-workbench-filters'
-import type {FlowRunPreparedPage} from '../flow-run-page-runtime'
+import {captureFlowWorkbenchInstance,type FlowRunPreparedPage} from '../flow-run-page-runtime'
 
 function key(value: unknown): string {
   if (typeof value !== 'string' || value.length === 0 || value.trim() !== value) throw Error('办理回读缺少正式键')
@@ -48,6 +48,9 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
   const waitingId = key(original['rowid']), currentUserId = key(original['UserID']), nodeId = key(original['NodeID'])
   const {flowObjectId:wfid, stepId, flowModelId} = page
   const context = {wfid, stepId, currentUserId}
+  const instance=ds.getView('WFOBJ_FLOW')
+  const binding={objectId:wfid,modelId:flowModelId,businessRowId:page.busRowId}
+  const verify=captureFlowWorkbenchInstance(instance,binding)
   return async (receipt:'confirmed'|'unknown') => {
     const decision=ds.getView(FLOW_WORKBENCH_PROCESSED_META,'handlingDecision')
     const processed = ds.getView(FLOW_WORKBENCH_PROCESSED_META, 'handlingProcessed')
@@ -56,6 +59,9 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
     if (!processed || !history || !step || !decision) throw Error('缺少原步骤或已办回读视图')
     const assertStep = captureUniqueFlowStep(history, step, ['rowid','WFOBJID','ReceiveNodeModelId'])
     const guard = () => {
+      verify()
+      if (ds.getView('WFOBJ_FLOW')!==instance) throw Error('原办理实例已切换')
+      captureFlowWorkbenchInstance(instance,binding)()
       assertStep()
       if (current() !== ds || ds.getView(FLOW_WORKBENCH_PROCESSED_META,'handlingDecision')!==decision || readLowcodePrincipal()?.userId !== currentUserId || step['WFOBJID'] !== wfid || step['ReceiveNodeModelId'] !== nodeId
         || ds.getView(FLOW_WORKBENCH_PROCESSED_META) !== history || ds.getView(FLOW_WORKBENCH_PROCESSED_META, 'handlingProcessed') !== processed
@@ -92,7 +98,7 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
       } else visible.push({...next,userId:null})
       if (seen.has(id) || id === stepId || row['WFOBJID'] !== wfid || row['LastStepID'] !== stepId
         || row['SendUserId'] !== currentUserId || row['SendNodeModelId'] !== nodeId
-        || !models.length || models.some(field => row[field] !== flowModelId)
+        || models.some(field => row[field] !== flowModelId)
         || !matchesCode(row['STEPTYPE'], ['0','3','9']) || !matchesCode(row['StepState'], ['0','1','9'])) {
         throw Error('本人已办与原流程步骤不符')
       }
@@ -108,6 +114,7 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
       const {matched,missing,additional,recipients,unverified,otherRecipients} = compareFlowRunSuccessors(selectedTargets,visible)
       for (const {nodeId:branch,ordinal,steps} of recipients) {
         lines.push(`${branch} 所选第 ${ordinal} 人${steps.length ? `对应步骤 ${steps.join('、')}` : '暂无可核对的后继步骤'}`)
+        if (steps.length>1) lines.push(`${branch} 同一接收人存在多条后继，不能确认本次决定的有效次数，禁止重发`)
       }
       if (otherRecipients.length) lines.push(`所选节点另有其他接收人的步骤 ${otherRecipients.join('、')}`)
       if (unverified.length) lines.push(`接收人无法核对的步骤 ${unverified.join('、')}`)

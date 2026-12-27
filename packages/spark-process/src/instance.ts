@@ -30,6 +30,8 @@ type ExecutionRow = Readonly<{
   retry_count?: unknown
   /** 仅在失败且可见时摘要展示的原因。 */
   error_message?: unknown
+  /** 仅核原事件时读取，其他查询不投影输入。 */
+  input_params?:unknown
   /** 服务记录数组或其 JSON 表达，仅判断是否可定位。 */
   output_params?: unknown
 }>
@@ -129,8 +131,7 @@ type StartSelection = Readonly<{
   executionId:string
 }>
 
-/** 根据已落库的起始执行反查实例。输入只给出条数，不外传原业务行，不推断定时或表操作来源。 */
-export function readWorkflowStart(target:StartSelection, node:StartDefinition, execution:StartExecution) {
+function startRows(target:StartSelection, node:StartDefinition, execution:StartExecution) {
   const instanceId=key(execution.workflow_instance_id), nodeId=key(execution.node_id)
   if (key(target.executionId)!==execution.rowid || key(target.definitionId)!==node.workflow_id ||
     nodeId!==node.rowid || (node.position_type!==0 && node.position_type!=='0')) throw Error('执行记录并非所选定义的起始节点')
@@ -138,6 +139,69 @@ export function readWorkflowStart(target:StartSelection, node:StartDefinition, e
   if (!isRecord(inputs) || !Object.hasOwn(inputs,nodeId)) throw Error('未取得起始节点输入')
   const rows=inputs[nodeId]
   if (!Array.isArray(rows) || !rows.every(isRecord)) throw Error('起始输入无法核对')
+  return {nodeId,instanceId,rows}
+}
+
+/** 根据已落库的起始执行反查实例。输入只给出条数，不外传原业务行，不推断定时或表操作来源。 */
+export function readWorkflowStart(target:StartSelection, node:StartDefinition, execution:StartExecution) {
+  const {nodeId,instanceId,rows}=startRows(target,node,execution)
   return Object.freeze({definitionId:target.definitionId,executionId:target.executionId,nodeId,instanceId,
     status:status(execution.status),inputCount:rows.length})
+}
+
+/** 明确的原次业务事件引用，不能用固定业务主键代替同一行的多次触发。 */
+type EventSelection = StartSelection & Readonly<{
+  /** 已由业务回执给出的事件字段名，按原始大小写读取。 */
+  eventField:string
+  /** 该次提交独有的文本事件键。 */
+  eventKey:string
+}>
+
+/** 服务把命中行传至起始节点，成功时按原顺序输出。只交付匹配结果，不暴露命中行。 */
+export function readWorkflowEvent(target:EventSelection, node:StartDefinition, execution:StartExecution) {
+  const {rows,nodeId,instanceId}=startRows(target,node,execution)
+  const field=key(target.eventField), value=key(target.eventKey)
+  const state=status(execution.status)
+  const locate=(items:readonly unknown[])=>{
+    let index=-1
+    for (const [i,row] of items.entries()) {
+      if (!isRecord(row) || !Object.hasOwn(row,field)) throw Error('缺少原事件字段')
+      if (key(row[field])!==value) continue
+      if (index!==-1) throw Error('本次输入中事件键重复')
+      index=i
+    }
+    if (index===-1) throw Error('未命中原事件')
+    return index
+  }
+  const index=locate(rows)
+  if (state==='SUCCESS') {
+    const output=typeof execution.output_params==='string'?parseJsonValue(execution.output_params):execution.output_params
+    if (!Array.isArray(output) || output.length!==rows.length || locate(output)!==index) throw Error('起始输出未能核对原事件')
+  }
+  const count=rows.length
+  // 引擎在同一实例内共享参数表。只报告各执行实际记录的输入，不能据此推断直接连线、签收或人工审批。
+  const inspectSteps=(steps:readonly ExecutionRow[])=>{
+    const observed:string[]=[], unavailable:string[]=[]
+    const seen=new Set<string>()
+    for (const step of steps) {
+      const id=key(step.rowid)
+      if (step.workflow_instance_id!==instanceId || seen.has(id)) throw Error('执行记录不属于原事件实例或重复')
+      seen.add(id)
+      if (id===target.executionId) {
+        if (step.node_id!==nodeId || step.status!==state) throw Error('起始执行已变化')
+        continue
+      }
+      if (key(step.node_id)===nodeId) throw Error('同一实例有多次起始执行，无法区分事件来源')
+      if (state!=='SUCCESS' || step.input_params===null || step.input_params===undefined) {unavailable.push(id);continue}
+      const inputs=typeof step.input_params==='string'?parseJsonValue(step.input_params):step.input_params
+      if (!isRecord(inputs) || !Object.hasOwn(inputs,nodeId)) {unavailable.push(id);continue}
+      const original=inputs[nodeId]
+      if (!Array.isArray(original) || original.length!==count || locate(original)!==index) throw Error('节点记录的起始事件与原次不符')
+      observed.push(id)
+    }
+    if (!seen.has(target.executionId)) throw Error('原事件缺少起始执行')
+    return Object.freeze({observed:Object.freeze(observed),unavailable:Object.freeze(unavailable)})
+  }
+  return Object.freeze({definitionId:target.definitionId,executionId:target.executionId,nodeId,instanceId,status:state,inspectSteps,
+    inputCount:count,eventMatch:state==='SUCCESS'?'input-and-output' as const:'input' as const})
 }

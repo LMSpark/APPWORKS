@@ -7,7 +7,7 @@
 
 /** 原文件批次投影。动态列值在使用前按单文件日志的服务合同核实。 */
 type FileLog = Readonly<{
-  /** 原文件登记键，禁止用文件名定位。 */
+  /** 正式登记键，只取自日志行。 */
   rowid: unknown
   /** 单文件导入须与文件登记键相同。 */
   batch_id: unknown
@@ -15,7 +15,7 @@ type FileLog = Readonly<{
   type: unknown
   /** 只能是成功或整文件已作废，不代表每行结果。 */
   import_status: unknown
-  /** 原上传名称，用于展示和比对原提交标记，不参与定位日志。 */
+  /** 原上传名。只有完整的原提交标记可用于检索候选。 */
   uploadFileName: unknown
 }>
 /** 每次读取都必须交齐正式明细键、文件外键、目标表与数量。 */
@@ -119,10 +119,8 @@ type TargetReview = Readonly<{
   evidence:string
 }>
 
-/** 为本次上传附加随机标记。先从原目标行取得正式新外键，再比对日志和上传标记。 */
-export function prepareExcelTarget(input: TargetInput) {
+function uploadIdentity(input: Omit<TargetInput,'previousLogId'>) {
   const model = identity(input.model), key = identity(input.key)
-  const previous = input.previousLogId === null ? null : identity(input.previousLogId)
   const name = identity(input.workbook)
   const suffix = /\.xlsx?$/i.exec(name)?.[0]
   if (!suffix || /[\\/"\r\n]/.test(name)) throw Error('工作簿名不能用于原次复核')
@@ -133,16 +131,52 @@ export function prepareExcelTarget(input: TargetInput) {
   const uploadName = prefix + crypto.randomUUID() + ending
   // ImportLedgerWriter 将上传名裁到 255 字符，禁止提交后才发现末尾标记无法核验。
   if (uploadName.length > 255) throw Error('工作簿名过长，请缩短后再确认导入')
+  function verifyName(value:unknown) {
+    if (typeof value!=='string' || !value.startsWith(prefix) || !value.endsWith(ending) ||
+      !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value.slice(prefix.length,-ending.length))) {
+      throw Error('工作簿、模板、映射、规则或运行参数已变化，无法匹配原次提交')
+    }
+    return value
+  }
+  return {model,key,digest,prefix,ending,uploadName,verifyName}
+}
+
+/** 参数行不是导入目标。按原次完整标记检索单文件登记，再以服务返回的日志键复核。 */
+export function prepareExcelBatch(input: Omit<TargetInput,'previousLogId'>) {
+  const {model,key,digest,uploadName,verifyName}=uploadIdentity(input)
+  const receipt=(name:string,id:string|null)=>JSON.stringify(['batch',model,key,digest,name,id])
+  const pendingEvidence=receipt(uploadName,null)
+  return Object.freeze({
+    uploadName,pendingEvidence,
+    locate(mode:'submitted'|TargetReview) {
+      const evidence=mode==='submitted'?pendingEvidence:mode.evidence
+      const parsed:unknown=JSON.parse(evidence)
+      if (!Array.isArray(parsed)) throw Error('无法匹配原次提交')
+      const values:readonly unknown[]=parsed
+      const uploadFileName=verifyName(values[4]), known=values[5]===null?null:identity(values[5])
+      if (receipt(uploadFileName,known)!==evidence) throw Error('无法匹配原次提交')
+      return Object.freeze({
+        uploadFileName,
+        read(file:FileLog) {
+          const {id,status}=describeExcelImport(file,[])
+          if (file.uploadFileName!==uploadFileName || (known!==null && id!==known)) throw Error('原批次日志不符')
+          return Object.freeze({logId:id,status,evidence:receipt(uploadFileName,id),rowOutcome:'unknown',replayAllowed:false} as const)
+        },
+      })
+    },
+  })
+}
+
+/** 为本次上传附加随机标记。先从原目标行取得正式新外键，再比对日志和上传标记。 */
+export function prepareExcelTarget(input: TargetInput) {
+  const {model,key,digest,prefix,ending,uploadName,verifyName}=uploadIdentity(input)
+  const previous = input.previousLogId === null ? null : identity(input.previousLogId)
   const receipt=(uploaded:string,id:string|null)=>JSON.stringify([model,key,digest,uploaded.slice(prefix.length,-ending.length),id])
   return Object.freeze({
     uploadName,
     pendingEvidence:receipt(uploadName,null),
     read(row:ImportTarget, file:FileLog, mode:'submitted'|TargetReview) {
-      const actual=file.uploadFileName
-      if (typeof actual!=='string' || !actual.startsWith(prefix) || !actual.endsWith(ending) ||
-        !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(actual.slice(prefix.length,-ending.length))) {
-        throw Error('工作簿、模板、映射、规则或运行参数已变化，无法匹配原次提交')
-      }
+      const actual=verifyName(file.uploadFileName)
       const evidence=receipt(actual,row.logId)
       const matches=mode==='submitted' ? row.logId!==previous && actual===uploadName :
         row.logId===previous && (mode.evidence===evidence || mode.evidence===receipt(actual,null))

@@ -157,6 +157,12 @@ export function readStepDecision(row:StepDecision) {
   const receiver=key(row.ReceiveUserId)
   const executor=row.Executor===null ? null : key(row.Executor)
   const status=stateCode(row.STATUS), state=stateCode(row.StepState)
+  if (status==='1' && executor) {
+    if (state==='8' && executor!==receiver) return Object.freeze({kind:'preempted',executor,receiver} as const)
+    if (state==='4') return Object.freeze({kind:'forced-return',executor,receiver} as const)
+    if (state==='5') return Object.freeze({kind:'forced-revoke',executor,receiver} as const)
+    if (state==='7') return Object.freeze({kind:'rejected',executor,receiver} as const)
+  }
   if (status==='1' && state==='1' && executor) {
     return Object.freeze({kind:executor===receiver?'receiver':'other',executor,receiver} as const)
   }

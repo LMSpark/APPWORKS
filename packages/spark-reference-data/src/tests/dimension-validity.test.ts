@@ -84,7 +84,15 @@ it('isolates the original selection from rechecks and invalidates it after a ref
     await expect(verifyDimensionReferences(request)).rejects.toThrow('第 2 行目标维度有效期')
     expect(request.candidates.rows[0]).toBe(original)
     await request.candidates.refresh()
-    expect(check).toThrow('候选已变化')
+    expect(check.assertCurrent).toThrow('候选已变化')
+    await expect(check.readback()).rejects.toThrow('有效期')
+    row.effective_from='2020-01-01'
+    await expect(check.readback()).resolves.toBeUndefined()
+    row.version_no='4'
+    await expect(check.readback()).rejects.toThrow('定义版本已变化')
+    row.version_no='3'
+    row.status='0'
+    await expect(check.readback()).rejects.toThrow('停用')
     await expect(verifyDimensionReferences({...request,verification:request.candidates})).rejects.toThrow('独立核验视图')
   } finally {data.destroy()}
 })

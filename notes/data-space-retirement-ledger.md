@@ -44,6 +44,18 @@
 
 ### G2 本地工作令队列
 
+<a id="appworks-strategy-1331"></a>
+
+#### 第 1331 批 · 2026-12-29 公共包剩余 14 项的接通策略与定向验证
+
+**范围**　工作包 01、02、04、06、07、10、12、16、20。按用户要求设计完整解决步骤，预算一批。以主仓 main 的 `9c8348c57ccf440c0a2d569f8faf0d34c58a50b7` 为基线。沿[原编号与测试入口](plan-tree/00-appworks-plan.md#公共包剩余功能的实施与验收顺序)列出本地反例、可复用的调用、只读取证责任及关闭条件。只调整执行指引和验收记录，业务源码、测试与工作包分母不变。
+
+**查证结果**　[第 1324 批](#appworks-excel-1324)只读证据限当时应用和两会话。四个来源影响 Excel 2 项和流程 3 项的部分回读，另外 9 项独立。参考 Java `e1eccc1b5` 的 SheetDataServiceImpl 第 289 行在单文件 Excel 路径两次传入同一 logId，ImportLedgerWriter 第 47–63 行分别记录文件号、批号和分表写入量。流程在途查询只用实例，事件回读另核起点定义与节点输入。FlowServiceImpl 第 836–846 行结束分支锁实例并核条件，普通分支第 1012–1021 行按步骤键写，仍需核同笔并发决定。参考仓 `1147b00ee` 的 DimensionSourceBinding 第 157 行解析绑定版本，不能证明业务使用时的版本。以上源码未证明部署行为。
+
+**验证**　`pnpm run typecheck` 退出 0。六包按 `pnpm --filter @spark-appworks/<包名> exec vitest run --maxWorkers=1 --reporter=verbose <用例路径>` 定向验证，spark-app 20、spark-ai 94、spark-reference-data 69、spark-batch 43、spark-process 12、spark-approval 9，13 文件共 247 项。主项目 `pnpm exec vitest run --maxWorkers=1 --reporter=verbose <用例路径>` 覆盖业务入口、建模、发布、回读及恢复，20 文件 1,396 项。七组均退出 0，合计 1,643 项通过。`pnpm run verify` 退出 0，文档门禁覆盖 255 个文件。AI 模型检查仍有 2 条警告，页面检查有 94 条待审提示，均未阻断门禁。这些是现有用例，新增验收场景仍按原编号逐项举证。代码和测试收集范围未变，根全量沿用[第 1330 批](#appworks-ai-1330)同一代码结果，本批未重跑。
+
+**接续**　原 66 项仍为 52 项本地接通、14 项部分接通、0 项缺交付。先查同页两个入口的原目标引用。无新输入时继续处理下一个有实际差异的编号。遇到能复现的前端缺口，修主责包与实际消费路径。模型可见后按各自原键独立核验，审批无需等待四个模型。当前未访问实服，未修改 Java 或启动 Node 服务，未增加计划副本或测试产物。
+
 <a id="appworks-ai-1330"></a>
 
 #### 第 1330 批 · 2026-12-29 策划工具回传失联后刷新重开
@@ -2381,7 +2393,7 @@ contracts 按原 27 项逐个核了参考提交 `e1eccc1b56c225212481ba276302d5e
 
 从[唯一计划树的八项交付](plan-tree/00-appworks-plan.md#八项交付的证据边界)进入。实际进度取[工作令记录](#g2-本地工作令队列)、主责节点的验收日志和当前主仓。旧聊天与历史批次末尾的接续建议只供回查。
 
-- **剩余工作**　按[公共包依赖](plan-tree/00-appworks-plan.md#包项目功能与计划)和计划树文件名展开。以[逐项验收表](#appworks-package-lines-1263)核主项目接收，当前[第 1330 批](#appworks-ai-1330)为 52 项本地接通、14 项部分接通。包 05 的复制和同步、包 18 的运维只按可复现差额恢复。扩展交互及其他待决事项见[决策与阻断](../docs/architecture/appworks-project-planning/project-governance-contracts.md#决策与阻断)。
+- **剩余工作**　按[公共包依赖](plan-tree/00-appworks-plan.md#包项目功能与计划)和计划树文件名展开。以[逐项验收表](#appworks-package-lines-1263)核主项目接收，当前[第 1331 批](#appworks-strategy-1331)为 52 项本地接通、14 项部分接通。包 05 的复制和同步、包 18 的运维只按可复现差额恢复。扩展交互及其他待决事项见[决策与阻断](../docs/architecture/appworks-project-planning/project-governance-contracts.md#决策与阻断)。
 - **本地合并验收**　运行结果随[当批工作令](#g2-本地工作令队列)记录，包内、跨层和主仓收集范围重叠，分别计数。[旧看板与分批结果](https://github.com/LMSpark/spark-view-vue/blob/14f7b3b869dbf24f99bff67f31b12c1dc4b124a7/notes/data-space-retirement-ledger.md#L4807)仅供回查。保留[第 19 批原对照](#n7-n8-precheck-20261210)。
 - **正式验收（N9）**　[第 1252 批](#appworks-numbering-catalog-1252)已把编号实服复验定位到原应用目录空结果，待可见规则样本。A、D 已用本地构建核空默认配置登录、目录往返、原键菜单和数据空间首屏。企业方仍须提供有效默认应用的普通成员。发布方补齐同部署的在服版本、获准入口和原应用正式键映射后，按原候选独立冷开，核对实际应用键与本人入口。其他事项分别按[A–F 恢复条件](#appworks-formal-acceptance-resume)接收输入。DOCX 上传仍受文件合同阻断。工单候选的本人菜单无业务目标。工单方补同一需求修订、正式应用和 Vue 分派版本，两企业补各自启用、本人入口、绑定和同键样本。[SmartBid](plan-tree/03-05-05-03-bid-acceptance.md#验收标准)另由投标方和渠道交签后实件、递交记录与原回执。
 - **到期复查**　按[第 19 批清单](#n7-n8-precheck-20261210)，北京时间 2027-01-06 23:30 核 N7 的维度目录和流程监控计划，2027-01-08 23:30 核 N8 的 30 天留存。按届时主仓回填本台账及度量记录。[维度回填](#n7-dimension-directory-readback)。日期是复查安排，未核实自动化运行状态。

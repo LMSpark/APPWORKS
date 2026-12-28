@@ -35,6 +35,7 @@ AI用途：调整宿主列表列或表单分组时只改本组件；业务动作
         <FieldJson class="blueprint-nav-host__divider" field="paramType" label="参数处理方式" mode="form" :empty-value="{}" :schema="paramSchema" />
       </RendererForm>
       <template #footer>
+        <RendererButton v-if="host.canReselectParameter.value" label="清空处理方式并刷新选项" :disabled="host.busy.value" @click="host.reselectParameter" />
         <RendererButton label="取消" :disabled="host.busy.value || host.unknown.value" @click="host.cancelEdit()" />
         <RendererButton :label="host.readbackPending.value ? '重试回读' : host.unknown.value ? '核验保存结果' : '保存'" button-type="primary" :loading="host.busy.value" @click="host.save" />
       </template>
@@ -59,11 +60,11 @@ AI用途：调整宿主列表列或表单分组时只改本组件；业务动作
 
 <script setup lang="ts">
 import {computed, defineAsyncComponent, ref} from 'vue'
-import {buildDataViewKey, type DataRow, type SparkNode} from '@spark-appworks/spark-data'
+import type {DataRow, SparkNode} from '@spark-appworks/spark-data'
 import * as SparkComponent from '@spark-appworks/spark-component'
 import type {RToolbarProps} from '@spark-appworks/spark-component'
 import type {JsonSchemaObject} from '@spark-appworks/spark-json-document'
-import {LowcodeDictionary} from '@/platform-adapters/resources/structured-config/dictionary/resource'
+import {hostParameterKey} from './blueprint-choice-keys'
 import type {useBlueprintNavHost} from './use-blueprint-nav-host'
 
 const {DisplayAlert, FieldJson, FieldSelect, FieldText, RendererButton, RendererDialog, RendererDivider, RendererForm, RendererTable} = SparkComponent
@@ -74,7 +75,7 @@ const designPage = ref<{hasPending: boolean} | null>(null)
 const designPending = computed(() => designPage.value?.hasPending === true)
 
 const paramSchema: JsonSchemaObject = {type: 'object', properties: {
-  type: {title: '处理方式', type: 'string', 'x-optionDataViewKey': buildDataViewKey('_Base_DictData', 'DataCatalogParamType', LowcodeDictionary.editorScenarioId)},
+  type: {title: '处理方式', type: 'string', 'x-optionDataViewKey': hostParameterKey},
   name: {title: '属性名称', type: 'string'},
 }}
 

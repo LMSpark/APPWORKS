@@ -7,6 +7,9 @@
  */
 import {computed, ref, shallowRef, watch, type Ref} from 'vue'
 import {buildDataViewKey, type DataRow, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
+import {isJsonObject, parseJsonValue, type JsonObject} from '@spark-appworks/spark-json-document'
+import {DictionaryConsumer} from '@spark-appworks/spark-reference-data'
+import {hostParameterKey} from './blueprint-choice-keys'
 import {toErrorMessage} from '@spark-appworks/spark-utils'
 import type {BlueprintTreeContext} from '../use-application-function-page'
 import {readBlueprintCurrentText} from '../application-function-page-contract'
@@ -30,6 +33,34 @@ export type BlueprintNavHostInput = Readonly<{
   /** 向工作区展示本次处理结果。 */
   notice: Ref<string>
 }>
+
+/** 只解释正式文本列里的处理方式，保留属性名和原文档的其他属性。 */
+function parameterDocument(raw: unknown): JsonObject {
+  if (raw === undefined || raw === null || raw === '') return {}
+  if (typeof raw === 'string') {
+    try {
+      const doc = parseJsonValue(raw)
+      if (isJsonObject(doc) && (doc['type'] === undefined || typeof doc['type'] === 'string')
+        && (doc['name'] === undefined || typeof doc['name'] === 'string')) return doc
+    } catch (cause) {
+      throw Error('参数处理方式不是有效的 JSON 文本', {cause})
+    }
+  }
+  throw Error('参数处理方式必须是对象，方式和属性名须为文本')
+}
+
+/** 预检和重选只核当前原行。已应用编辑的差异仍以本次查询的快照为准。 */
+function hostParameter(view: DataView, id: Id) {
+  const row = view.currentRow
+  if (!row || view.getPkKey(row) !== id) throw Error('原导航宿主已变化')
+  const created = view.dirtyTracking.isPendingCreate(id)
+  const patch = view.getEditingPatch(id)
+  const raw = patch && Object.hasOwn(patch,'paramType') ? patch['paramType'] : row['paramType']
+  const original = created ? undefined : (view.dirtyTracking.getOriginal(id) ?? row)['paramType']
+  const access = created ? view.newRowFieldAccess('paramType') : view.fieldAccess(row,'paramType')
+  const writable = access.write === 'allowed' && (created || access.read === 'visible' && view.editActionState(row) === 'enabled')
+  return {row,raw,original,writable}
+}
 
 /** 导航宿主状态与动作。 */
 export function useBlueprintNavHost(input: BlueprintNavHostInput) {
@@ -159,15 +190,70 @@ export function useBlueprintNavHost(input: BlueprintNavHostInput) {
     }, error)
   }
 
+  const canReselectParameter = computed(() => {
+    void revision.value
+    const target = view.value, id = editingId.value
+    return !!target && id !== undefined && !recordSave.pending && !target.hasUnconfirmedSave &&
+      target.columns.some(column => column.name === 'paramType') && !!target.currentRow &&
+      target.getPkKey(target.currentRow) === id && hostParameter(target,id).writable
+  })
+
+  function parameterOptions(): DataView {
+    const options = input.context()?.runtime.resolveView(hostParameterKey)
+    if (!options) throw Error('缺少导航宿主处理方式字典')
+    return options
+  }
+
+  function captureParameter(target: DataView, id: Id, assertCurrent: () => void) {
+    const {row,raw,original,writable} = hostParameter(target,id)
+    if (!writable) throw Error('当前查询不允许修改参数处理方式')
+    const check = () => {
+      assertCurrent()
+      const now = hostParameter(target,id)
+      if (editingId.value !== id || now.row !== row || now.raw !== raw || now.original !== original || !now.writable)
+        throw Error('原导航宿主或参数处理方式已变化，请重新确认')
+    }
+    return {doc:parameterDocument(raw),original,check}
+  }
+
+  /** 明确清空本次选择后再加载候选，不能把同值的新条目自动当成旧选择。 */
+  async function reselectParameter(): Promise<void> {
+    const id = editingId.value
+    if (id === undefined || !canReselectParameter.value) return
+    await run(async (target, assertCurrent) => {
+      const {doc,check} = captureParameter(target,id,assertCurrent)
+      const options = parameterOptions()
+      check()
+      delete doc['type']
+      target.updateEditingValue(id,'paramType',JSON.stringify(doc))
+      await DictionaryConsumer.refreshOptions([options],assertCurrent)
+    }, dialogError)
+  }
+
+  function verifyParameter(target: DataView, id: Id, assertCurrent: () => void) {
+    if (!target.columns.some(column => column.name === 'paramType')) return undefined
+    const {raw,original} = hostParameter(target,id)
+    if (Object.is(raw,original)) return undefined
+    const {doc,check} = captureParameter(target,id,assertCurrent)
+    const value = doc['type']
+    if (value === undefined || value === '') return undefined
+    if (typeof value !== 'string') throw Error('参数处理方式必须为文本')
+    if (parameterDocument(original)['type'] === value) return undefined
+    return DictionaryConsumer.verifyChoices([{view:parameterOptions(),value}],check)
+  }
+
   async function save(): Promise<void> {
     const id = editingId.value
     if (id === undefined) return
     await run(async (target, assertCurrent) => {
       const operation = recordSave.pending?.operation === 'create' || target.dirtyTracking.isPendingCreate(id) ? 'create' : 'update'
-      const result = await recordSave.commit({view:target,id,operation,nodeId:input.selectedNodeId.value,scope:'host',assertCurrent})
+      const pending = recordSave.pending || target.hasUnconfirmedSave ? undefined : verifyParameter(target,id,assertCurrent)
+      const choices = pending ? await pending : undefined
+      const result = await recordSave.commit({view:target,id,operation,nodeId:input.selectedNodeId.value,scope:'host',choices,assertCurrent})
       assertCurrent()
       editingId.value = undefined
-      input.notice.value = result === 'not-submitted' ? '本次未提交导航宿主变更'
+      input.notice.value = !result.submitted ? '本次未提交导航宿主变更'
+        : result.warning ? `导航宿主已保存，${result.warning}`
         : operation === 'create' ? '新增导航宿主成功' : '修改导航宿主成功'
     }, dialogError)
   }
@@ -204,7 +290,7 @@ export function useBlueprintNavHost(input: BlueprintNavHostInput) {
         if (!row || target.deleteActionState(row) !== 'enabled') throw new Error('当前查询不允许删除该导航宿主')
         await target.removeRow(id)
       }
-      await recordSave.commit({view:target,id,operation:'delete',nodeId:input.selectedNodeId.value,scope:'host',assertCurrent})
+      await recordSave.commit({view:target,id,operation:'delete',nodeId:input.selectedNodeId.value,scope:'host',choices:undefined,assertCurrent})
       assertCurrent()
       deleteId.value = undefined
       input.notice.value = '删除导航宿主成功'
@@ -246,6 +332,8 @@ export function useBlueprintNavHost(input: BlueprintNavHostInput) {
     unknown,
     readbackPending,
     canCreate,
+    canReselectParameter,
+    reselectParameter,
     revision,
     openCreate,
     openEdit,

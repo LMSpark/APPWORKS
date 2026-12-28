@@ -11,6 +11,7 @@ import type { DataView, DataSet, DataSetSaveChangesResult, DataViewSourceWriteAt
 import type { PageRuntime } from '@spark-appworks/spark-project-model'
 import { lowcodeApi } from '@/platform-adapters/lowcode-http'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/resources/application/catalog-scenario-identity'
+import { blueprintChoiceKeys } from '../blueprint-navigation/blueprint-choice-keys'
 import { DictionaryConsumer } from '@spark-appworks/spark-reference-data'
 import { LowcodeDictionary } from '@/platform-adapters/resources/structured-config/dictionary/resource'
 import { assembleLowcodeRuntimeScenario, loadLowcodeRuntimeScenario } from '@/platform-adapters/data-space/runtime'
@@ -129,11 +130,9 @@ export async function refreshNavigationOptions(ctx:NavigationOptionSource):Promi
   const runtime=ctx.blueprintPageRuntime.value
   if(!runtime?.isLoaded)throw new Error('导航字典候选所需 PAGE_RUNTIME 未就绪')
   const projectKey=ctx.projectId.value,revision=ctx.blueprintWorkspaceLoadRevision.value
-  const scenarioId=LowcodeDictionary.editorScenarioId
-  const names=['NavigationType','NavigationShowType_Content','NavChildrenLocation','Navigationposition','DataCatalogParamType','Dict_Page_Popup','Dict_Desktop_AppType','DesktopStyle']
-  const views=names.map(viewId=>{
-    const view=runtime.resolveView(`${scenarioId}@_Base_DictData@${viewId}`)
-    if(!view)throw new Error(`导航字典视图缺失 ${viewId}`)
+  const views=blueprintChoiceKeys.map(key=>{
+    const view=runtime.resolveView(key)
+    if(!view)throw new Error(`导航字典视图缺失 ${key}`)
     return view
   })
   await DictionaryConsumer.refreshOptions(views,()=>{

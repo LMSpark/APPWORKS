@@ -6,10 +6,9 @@
  * AI用途：调整导航配置页签时在此维护候选视图，不另建导航草稿、候选常量或直调接口。
  */
 import {computed, ref, watch, type Ref} from 'vue'
-import {buildDataViewKey, type DataViewKey} from '@spark-appworks/spark-data'
+import {desktopChoiceKeys, navigationChoiceKeys} from './blueprint-choice-keys'
 import {DictionaryConsumer} from '@spark-appworks/spark-reference-data'
 import {toErrorMessage} from '@spark-appworks/spark-utils'
-import {LowcodeDictionary} from '@/platform-adapters/resources/structured-config/dictionary/resource'
 import type {BlueprintTreeContext} from '../use-application-function-page'
 import {readBlueprintCurrentText} from '../application-function-page-contract'
 
@@ -27,21 +26,6 @@ export type BlueprintNavigationInput = Readonly<{
   loadDictionaries: () => Promise<void>
 }>
 
-const dictionaryKey = (viewId: string): DataViewKey => buildDataViewKey('_Base_DictData', viewId, LowcodeDictionary.editorScenarioId)
-
-/** 选项视图与业务字段一一对应，显示和提交复核共用。 */
-export const desktopChoiceKeys = {
-  AppPopupMode:dictionaryKey('Dict_Page_Popup'),
-  AppType:dictionaryKey('Dict_Desktop_AppType'),
-  IconStyle:dictionaryKey('DesktopStyle'),
-} as const
-const navigationChoiceKeys = {
-  NavigationType:dictionaryKey('NavigationType'),
-  NavigationShowType:dictionaryKey('NavigationShowType_Content'),
-  ChildItemLocation:dictionaryKey('NavChildrenLocation'),
-  HorizontalAlignment:dictionaryKey('Navigationposition'),
-} as const
-
 /** 只复核本次写入的非空候选。清空或未参与提交的历史值不依赖当前可见性。 */
 export function verifyBlueprintChoices(context:BlueprintTreeContext, read:()=>Readonly<Record<string,unknown>>|undefined,
   input:BlueprintChoiceCheck) {
@@ -50,6 +34,7 @@ export function verifyBlueprintChoices(context:BlueprintTreeContext, read:()=>Re
   const fields = Object.entries(keys).map(([name,key])=>({name,key,value:draft?.[name]}))
   const selections = fields.flatMap(({name,key,value})=>{
     if(value===undefined||value===null||value==='')return []
+    if (typeof value !== 'string' && typeof value !== 'number') throw Error(`无效的 ${name} 字典值`)
     const view = context.runtime.resolveView(key)
     if (!view) throw Error(`缺少 ${name} 的正式字典`)
     return [{view,value}]

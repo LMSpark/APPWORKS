@@ -7,6 +7,7 @@
  */
 import {computed, ref, shallowRef, watch, type Ref} from 'vue'
 import {buildDataViewKey, type DataView} from '@spark-appworks/spark-data'
+import type {DictionaryChoiceCheck} from '@spark-appworks/spark-reference-data'
 import {toErrorMessage} from '@spark-appworks/spark-utils'
 import type {BlueprintTreeContext} from '../use-application-function-page'
 import {readBlueprintCurrentText} from '../application-function-page-contract'
@@ -162,16 +163,17 @@ export function useBlueprintDesktop(input: BlueprintDesktopInput) {
   async function saveCreate(): Promise<void> {
     await run(async (target, assertCurrent) => {
       const id = nodeId.value
+      let choices: DictionaryChoiceCheck | undefined
       if (!recordSave.pending && !target.hasUnconfirmedSave) {
         const context = input.context()
         if (!context) throw Error('原桌面节点已失效')
         const check = verifyBlueprintChoices(context,()=>target.getEditingRow(id) ?? target.currentRow ?? undefined,{desktop:true,assertCurrent})
-        if (check) (await check)()
+        if (check) choices = await check
       }
-      await recordSave.commit({view:target,id,operation:'create',nodeId:id,scope:'desktop',assertCurrent})
+      const result = await recordSave.commit({view:target,id,operation:'create',nodeId:id,scope:'desktop',choices,assertCurrent})
       assertCurrent()
       dialogOpen.value = false
-      input.notice.value = '桌面显示保存成功'
+      input.notice.value = result.warning ? `桌面显示已保存，${result.warning}` : '桌面显示保存成功'
     })
   }
 
@@ -193,7 +195,7 @@ export function useBlueprintDesktop(input: BlueprintDesktopInput) {
         if (!row || target.deleteActionState(row) !== 'enabled') throw new Error('当前查询不允许删除桌面记录')
         await target.removeRow(id)
       }
-      await recordSave.commit({view:target,id,operation:'delete',nodeId:id,scope:'desktop',assertCurrent})
+      await recordSave.commit({view:target,id,operation:'delete',nodeId:id,scope:'desktop',choices:undefined,assertCurrent})
       assertCurrent()
       confirmOpen.value = false
       input.notice.value = '取消桌面显示成功'

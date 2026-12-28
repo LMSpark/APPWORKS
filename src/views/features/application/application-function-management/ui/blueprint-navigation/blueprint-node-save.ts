@@ -4,6 +4,7 @@
  * 边界：数据和权限均来自原 SPARK Data，切走节点保留原操作，重试回读不派发。
  * AI用途：导航宿主和桌面配置共用本模块校验原记录及真实回读。
  */
+import type {DictionaryChoiceCheck} from '@spark-appworks/spark-reference-data'
 import type {DataRow,DataView} from '@spark-appworks/spark-data'
 import type {Ref} from 'vue'
 import type {BlueprintTreeContext} from '../use-application-function-page'
@@ -22,6 +23,8 @@ type SaveIntent=Readonly<{
  operation:'create'|'update'|'delete'
  /** 与本次正式读回查询的范围一致。 */
  scope:'host'|'desktop'
+ /** 首次写入核过的字典引用。删除、无新选值及恢复时显式不传新引用。 */
+ choices:DictionaryChoiceCheck|undefined
  /** 检查原视图、节点和页面调用是否仍可消费结果。 */
  assertCurrent:()=>void
 }>
@@ -31,6 +34,21 @@ type OriginalSave={
  batchId?:string
  formalId:unknown
  readback?:Readonly<{savedId:RecordKey|undefined}>
+}
+
+/** 保存本身是否发生与引用复查的提示分开，复查失败仍走原记录恢复。 */
+type SaveOutcome = Readonly<{
+ /** 仅无变更时为 false。 */
+ submitted: boolean
+ /** 已提交后原引用发生变化时的业务提示。 */
+ warning: string
+}>
+
+/** 写入已确认时，区分同值换键、改名和读不到原值。 */
+export function choiceWarning(state: Awaited<ReturnType<DictionaryChoiceCheck['readback']>> | undefined): string {
+ if(state==='changed')return '原字典条目已变化，请重新核对选值'
+ if(state==='missing')return '原字典值已不可见，无法确认当前可用性'
+ return ''
 }
 
 /** 同一编辑器只跟踪本次调用捕获的回执；新查询和原草稿仍由 SPARK Data 管理。 */
@@ -47,7 +65,7 @@ export class BlueprintNodeSave{
   * @param intent 从当前正式 DataView 捕获的原节点、行键、操作与实例校验。
   * @returns 已确认且精确回读，或修改意图无任何待提交值。
   */
- async commit(intent:SaveIntent):Promise<'confirmed'|'not-submitted'>{
+ async commit(intent:SaveIntent):Promise<SaveOutcome>{
   const {view,id,nodeId,operation,scope,assertCurrent}=intent
   const dataSet=view.dataSet
   if(!dataSet)throw Error('缺少原保存 DataSet')
@@ -57,7 +75,7 @@ export class BlueprintNodeSave{
    ||original.intent.nodeId!==nodeId))throw Error('请先处理原节点的保存结果')
   if(!original){
    if(view.hasUnconfirmedSave)throw Error('请通过原操作核验保存结果')
-   if(operation==='update'&&!view.hasEditingChanges(id)&&!view.dirtyTracking.hasPendingChanges(id))return 'not-submitted'
+   if(operation==='update'&&!view.hasEditingChanges(id)&&!view.dirtyTracking.hasPendingChanges(id))return {submitted:false,warning:''}
    const source=view.rows.find(row=>view.getPkKey(row)===id)??view.dirtyTracking.getPendingDeleteSnapshot(id)
    const formalId=view.effectivePkFields.length===1?source?.[view.primaryKey]:undefined
    const initial=operation==='create'&&source?Object.fromEntries(view.columns.flatMap(({name})=>
@@ -65,6 +83,7 @@ export class BlueprintNodeSave{
      ?[[name,source[name]]]:[])):{}
    const diff=source?Object.fromEntries(Object.entries(view.dirtyTracking.getDiff(id,source)).map(([field,change])=>[field,change.to])):{}
    const expected:Partial<DataRow>=operation==='delete'?{}:structuredClone({...initial,...diff,...view.getEditingPatch(id)})
+   intent.choices?.assertCurrent()
    original={intent,formalId,expected}
    this.#original=original
    const priorBatch=dataSet.saveJournal.batchId
@@ -107,12 +126,16 @@ export class BlueprintNodeSave{
    const readback=await view.requestRefresh({defer:false})
    assertCurrent()
    if(!readback.success||readback.refreshStatus!=='read')throw Error(readback.message??'原视图没有完成本次读取')
+   const stillRead=view.captureReadResult()
    verifyReadback(original,original.readback.savedId)
+   const warning=choiceWarning(await original.intent.choices?.readback(assertCurrent))
+   assertCurrent()
+   stillRead()
+   if(this.#original===original)this.#original=undefined
+   return {submitted:true,warning}
   }catch(cause){
    throw Error(`保存已确认，回读未完成：${cause instanceof Error?cause.message:String(cause)}`,{cause})
   }
-  if(this.#original===original)this.#original=undefined
-  return 'confirmed'
  }
 }
 

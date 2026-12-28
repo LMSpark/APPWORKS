@@ -389,7 +389,72 @@ describe('application function page navigation and delivery', () => {
     expect(page.navHost.dialogError.value).toBe('')
     expect(page.notice.value).toBe('修改导航宿主成功')
   })
-  it.each(['navigation','desktop'])('rejects a replaced dictionary identity before saving %s', async mode=>{
+  it('reselects a replaced host parameter in place, then only rereads its confirmed reference',async()=>{
+    const hosts:DataRow[]=[{rowid:'H1',prowid:'NODE-1',paramType:'{"type":"old","name":"p"}'}]
+    fixtureState.desktopReceipt={hostRows:hosts,desktopRows:[]}
+    const {page,receiptSaves,dictionaryRows}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
+    const host=page.navHost, save=receiptSaves!.host
+    await vi.waitFor(()=>expect(host.view.value?.rows).toHaveLength(1))
+    const view=host.view.value!, entry=dictionaryRows[0]!
+    const options=page.treeContext.value!.runtime.getDataSet(LowcodeDictionary.editorScenarioId)!.getView('_Base_DictData','DataCatalogParamType')!
+    entry['typeid']='DataCatalogParamType'
+    await options.refresh()
+    await host.openEdit(view.rows[0]!)
+    const draft='{"type":"3","name":"customer"}'
+    view.updateEditingValue('H1','paramType',draft)
+    expect((await view.applyEditingRows(['H1'])).success).toBe(true)
+    entry['rowid']='D2'
+    await host.save()
+    expect(save).not.toHaveBeenCalled()
+    expect(host.dialogError.value).toContain('原字典条目')
+    expect(options.rows[0]?.['rowid']).toBe('D1')
+    await host.reselectParameter()
+    expect(options.rows[0]?.['rowid']).toBe('D2')
+    expect(JSON.parse(String(view.getEditingPatch('H1')?.['paramType']))).toEqual({name:'customer'})
+    view.updateEditingValue('H1','paramType',draft)
+    const write=save.getMockImplementation()!
+    save.mockImplementationOnce(async command=>{
+      const result=await write(command)
+      dictionaryRows.push({...entry,rowid:'conflict'})
+      return result
+    })
+    await host.save()
+    expect(host.readbackPending.value).toBe(true)
+    expect(host.dialogError.value).toContain('保存已确认')
+    expect(hosts[0]?.['paramType']).toBe(draft)
+    dictionaryRows.pop()
+    entry['rowid']='D3'
+    await host.save()
+    expect(host.readbackPending.value).toBe(false)
+    expect(host.dialogError.value).toBe('')
+    expect(page.notice.value).toContain('字典条目已变化')
+    expect(save).toHaveBeenCalledTimes(1)
+    await host.openEdit(view.rows[0]!)
+    expect(view.currentRow?.['paramType']).toBe(draft)
+  })
+
+  it('keeps a historical type on a name-only edit and rejects a new non-string or malformed parameter',async()=>{
+    const hosts:DataRow[]=[{rowid:'H1',prowid:'NODE-1',paramType:'{"type":"hidden","name":"a"}'}]
+    fixtureState.desktopReceipt={hostRows:hosts,desktopRows:[]}
+    const {page,receiptSaves}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
+    const host=page.navHost
+    await vi.waitFor(()=>expect(host.view.value?.rows).toHaveLength(1))
+    const view=host.view.value!
+    await host.openEdit(view.rows[0]!)
+    for(const invalid of ['[','{"type":3}','{"name":3}']){
+      view.updateEditingValue('H1','paramType',invalid)
+      await host.save()
+      expect(host.dialogError.value).toContain('参数处理方式')
+      expect(receiptSaves?.host).not.toHaveBeenCalled()
+    }
+    const history='{"type":"hidden","name":"b"}'
+    view.updateEditingValue('H1','paramType',history)
+    await host.save()
+    expect(hosts[0]?.['paramType']).toBe(history)
+    expect(receiptSaves?.host).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['navigation','desktop'])('rejects a replaced %s option and reports loss after the confirmed write', async mode=>{
     fixtureState.desktopReceipt={hostRows:[],desktopRows:[]}
     const {page,view,save,receiptSaves,dictionaryRows}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
     await vi.waitFor(()=>expect(page.desktop.view.value).toBeDefined())
@@ -409,6 +474,19 @@ describe('application function page navigation and delivery', () => {
     expect(options.rows[0]?.['rowid']).toBe('D1')
     expect(receiptSaves?.desktop).not.toHaveBeenCalled()
     expect(save).not.toHaveBeenCalled()
+    entry['rowid']='D1'
+    const send=desktop?receiptSaves!.desktop:save
+    const write=send.getMockImplementation()!
+    send.mockImplementationOnce(async command=>{
+      const reply=await write(command)
+      dictionaryRows.length=0
+      return reply
+    })
+    if(desktop)await page.desktop.saveCreate()
+    else expect(await page.saveBlueprintChanges()).toBe(true)
+    if(desktop)expect(page.desktop.dialogError.value).toBe('')
+    expect(desktop?page.notice.value:page.error.value).toContain('原字典值已不可见')
+    expect(send).toHaveBeenCalledTimes(1)
   })
   it('can reopen the original desktop receipt after returning to its node',async()=>{
     const rows:DataRow[]=[]
@@ -437,13 +515,24 @@ describe('application function page navigation and delivery', () => {
   it('uses the confirmed navigation host key when the service assigns another key',async()=>{
     const hosts:DataRow[]=[{rowid:'OLDER',prowid:'NODE-1'}]
     fixtureState.desktopReceipt={hostRows:hosts,desktopRows:[],remapHost:true}
-    const {page,receiptSaves}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
+    const {page,receiptSaves,dictionaryRows}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
     await vi.waitFor(()=>expect(page.navHost.view.value?.rows).toHaveLength(1))
+    dictionaryRows[0]!['typeid']='DataCatalogParamType'
+    const options=page.treeContext.value!.runtime.getDataSet(LowcodeDictionary.editorScenarioId)!.getView('_Base_DictData','DataCatalogParamType')!
+    await options.refresh()
     await page.navHost.openCreate()
+    const id=page.navHost.editingId.value!
+    page.navHost.view.value!.updateEditingValue(id,'paramType','{"type":"3","name":"x"}')
+    const save=page.navHost.save()
+    page.navHost.view.value!.updateEditingValue(id,'paramType','{"type":"3","name":"y"}')
+    await save
+    expect(page.navHost.dialogError.value).toContain('变化')
+    expect(receiptSaves?.host).not.toHaveBeenCalled()
     expect(page.navHost.editingId.value).toMatch(/^NEW-/)
     await page.navHost.save()
     expect(receiptSaves?.host).toHaveBeenCalledTimes(1)
     expect(hosts.map(row=>row['rowid'])).toEqual(['OLDER','FORMAL-HOST'])
+    expect(hosts[1]?.['paramType']).toBe('{"type":"3","name":"y"}')
     expect(page.navHost.dialogError.value).toBe('')
     expect(page.notice.value).toBe('新增导航宿主成功')
   })

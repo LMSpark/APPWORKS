@@ -44,6 +44,8 @@ import { useApplicationFunctionAi } from './use-application-function-ai'
 import { useApplicationFunctionDataSpace } from './use-application-function-data-space'
 import { useApplicationFunctionDimensionSource } from './use-application-function-dimension-source'
 import { useApplicationFunctionPrototype } from './use-application-function-prototype'
+import type { DictionaryChoiceCheck } from '@spark-appworks/spark-reference-data'
+import { choiceWarning } from './blueprint-navigation/blueprint-node-save'
 import { useBlueprintNavigation, verifyBlueprintChoices } from './blueprint-navigation/use-blueprint-navigation'
 import { useBlueprintDesktop } from './blueprint-navigation/use-blueprint-desktop'
 import { useBlueprintNavHost } from './blueprint-navigation/use-blueprint-nav-host'
@@ -801,6 +803,7 @@ export function useApplicationFunctionPage() {
       const row = context.owner.row
       const rowId = row && context.owner.view.getPkKey(row)
       const patch = rowId === undefined ? undefined : context.owner.view.getEditingPatch(rowId)
+      let choices: DictionaryChoiceCheck | undefined
       if (rowId !== undefined && patch && !context.owner.view.hasUnconfirmedSave) {
         const check = verifyBlueprintChoices(context,()=>context.owner.view.getEditingPatch(rowId),{
           desktop:false,assertCurrent() {
@@ -810,7 +813,7 @@ export function useApplicationFunctionPage() {
               Object.entries(patch).some(([field,value])=>!Object.is(current[field],value))) throw Error('原导航草稿已变化')
           },
         })
-        if (check) (await check)()
+        if (check) choices = await check
       }
       const changedTarget = patch?.['NavigationUrl']
       const menuChanged = changedTarget !== undefined || patch?.['conid'] !== undefined || patch?.['prowid'] !== undefined
@@ -820,14 +823,28 @@ export function useApplicationFunctionPage() {
         if (!context.owner.canRead('conid')) throw new Error('主场景字段不可读，无法核对工具调用')
         readConfigPageScenarioCall(changedTarget, String(context.owner.value('conid') ?? '').trim())
       }
+      choices?.assertCurrent()
       await context.owner.save()
       if (!isCurrentContext(context.key)) throw new Error('保存期间蓝图项目或运行时身份已变化')
       state.refreshBlueprintTreeProjection()
       error.value = ''
+      if (choices) {
+        const assertScope = () => {
+          if (!isCurrentContext(context.key) || selectedNodeId.value !== rowId) throw Error('原节点已切换')
+        }
+        try {
+          const warning = choiceWarning(await choices.readback(assertScope))
+          assertScope()
+          if (warning) error.value = `蓝图已保存，${warning}`
+        } catch (cause) {
+          if (!isCurrentContext(context.key) || selectedNodeId.value !== rowId) return true
+          error.value = `蓝图已保存，字典回读失败：${String(cause)}`
+        }
+      }
       if (menuChanged) {
         try {
           if (readLowcodeExecutionProject().projectId === context.projectId) await reloadAndSyncNavigation()
-        } catch (cause) {error.value = `蓝图已保存，菜单刷新失败：${String(cause)}`}
+        } catch (cause) {error.value = [error.value,`蓝图已保存，菜单刷新失败：${String(cause)}`].filter(Boolean).join('。')}
       }
       return true
     } catch (cause) {

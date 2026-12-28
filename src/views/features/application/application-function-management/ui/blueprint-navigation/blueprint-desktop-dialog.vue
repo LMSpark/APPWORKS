@@ -48,7 +48,7 @@ AI用途：调整桌面字段分组或标签时只改模板。
 <script setup lang="ts">
 import {computed} from 'vue'
 import * as SparkComponent from '@spark-appworks/spark-component'
-import {desktopChoiceKeys} from './use-blueprint-navigation'
+import {desktopChoiceKeys} from './blueprint-choice-keys'
 import type {useBlueprintDesktop} from './use-blueprint-desktop'
 
 const {DisplayAlert, FieldCheckbox, FieldNumber, FieldSelect, FieldText, RendererButton, RendererDialog, RendererDivider, RendererForm} = SparkComponent

@@ -12751,6 +12751,12 @@
 - 收回 `data-view.ts` 文件大小基线；剩余公共键收成 `DataViewKey`。导航、`disabledWhenRow`、工具栏按钮和动作能力解析只认显式当前行。行内按钮仍用本次触发行。补同页双实例重载反例。复跑取消与退出用例。首轮全量 6 项因行内 host-command 丢失触发行失败，修正后定向通过。第二轮全量 1 项查询预览超时，原文件 29 项通过。定版根测试 `--maxWorkers=3` 953 文件 20,930 项通过。spark-data 1,980 项、spark-component 423 项、spark-project-model 452 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
 - 未写知识库。2027-01-22 回填 30 天存活，复查裸键编译失败、自动当前行零跳转、工具栏删除禁用、双实例重载隔离及已发事项不被退出撤销。
 
+### 2026-12-28 第 1323 批 策划工具回传原会话核验
+
+- 中高复杂度。14:05 至 15:31，合并验证约 86 分钟。工作包 20 一个合并批，[范围及恢复](data-space-retirement-ledger.md#appworks-tool-receipt-1323)。
+- 三轮复核。纠正跨协议会话结论，复核分组、超限及切域，按职责移出核验状态并合并重复测试操作。无人工改码，未新增知识库规则。2027-01-27 回填 30 天存活、返修与回退。
+- `pnpm run verify` 通过。AI 包类型检查和 406 项测试、主项目 189 项定向测试通过，跨层复核 58 与 21 项通过，范围重叠。TypeScript 6.0.3 拒绝 16 个漏传、错传及回包误用样例。`pnpm run test:run --maxWorkers=2 --reporter=verbose` 退出 0，958 文件、21,429 项通过，用时 2,676.87 秒。未操作实服。
+
 ### 2026-12-28 第 1322 批 审批后继按原提交复查
 
 - 中高复杂度。13:03 至 14:03，合并验证约 60 分钟。工作包 16 一个合并批，[范围及恢复](data-space-retirement-ledger.md#appworks-approval-1322)。

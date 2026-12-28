@@ -7,7 +7,7 @@ import {sanitizeRichTextHtml} from '@spark-appworks/spark-component'
 import {BLUEPRINT_AI_REJECTED} from '@/views/features/application/application-function-management/ui/application-function-page-contract'
 import {BlueprintWorkspaceDataView} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
-import {installFunctionPageLifecycle, TARGET, catalogDataSet, bindRows, setup, requireDataViewKey} from './application-function-page-entry.fixtures'
+import {installFunctionPageLifecycle, TARGET, catalogDataSet, bindRows, setup, openPlanningDialog, requireDataViewKey} from './application-function-page-entry.fixtures'
 import {fixtureState, aiRunner} from './application-function-page-entry.mock-state'
 
 vi.mock('@/services/sse-events', async importOriginal => ({
@@ -113,17 +113,13 @@ describe('application function page AI and prototype', () => {
     })
     try{
       if(mode==='pending')state.planningFileReview.value={text:'待原键核对',verified:false,pending:true,canCheck:true}
-      await wrapper.findAll('button').find(item=>item.text()==='AI 策划')!.trigger('click')
-      await flushPromises()
-      const area:Element|null=document.querySelector('.project-planning-import__files') ?? wrapper.element.querySelector('.project-planning-import__files')
-      const buttons=Array.from(area?.querySelectorAll('button') ?? [])
-      const choose=buttons.find(item=>item.textContent?.trim()===(mode==='existing'?'核对已有文件':'登记 DOCX'))
-      expect(choose).toBeDefined()
-      choose?.click()
+      const {findButton} = await openPlanningDialog(wrapper)
+      const choose = findButton(mode==='existing'?'核对已有文件':'登记 DOCX')
+      choose.click()
       await flushPromises()
       if(mode==='pending'){
-        expect(choose?.disabled).toBe(true)
-        buttons.find(item=>item.textContent?.trim()==='只核原件')?.click()
+        expect(choose.disabled).toBe(true)
+        findButton('只核原件').click()
         expect(state.recheckPlanningFile).toHaveBeenCalledOnce()
       }
       expect(browse).toHaveBeenCalledTimes(mode==='pending'?0:1)
@@ -132,7 +128,7 @@ describe('application function page AI and prototype', () => {
       if(mode==='register'||mode==='existing'){
         state.planningFileReview.value={text:'已核对',verified:true,fileId:'aif_17',pending:false}
         await flushPromises()
-        Array.from(area?.querySelectorAll('button')??[]).find(item=>item.textContent?.trim()==='复制文件 ID')?.click()
+        findButton('复制文件 ID').click()
         await flushPromises()
         expect(copy).toHaveBeenCalledWith('aif_17')
         expect(state.handleProjectPlanningDocumentFileSelected).toHaveBeenCalledWith(original,mode==='register'?undefined:'aif_17')
@@ -144,73 +140,67 @@ describe('application function page AI and prototype', () => {
 
   it.each(['pending', 'textOnly', 'missing', 'review', 'switch', 'allow', 'reject'])('opens planning on the current blueprint view (%s)', async mode => {
     const {state, wrapper} = await setup({nodeId: 'NODE-1'})
+    const verifyTool=vi.fn(async()=>undefined)
     const check=vi.fn(async()=>({type:'warning' as const,text:'新增 A 已对上，修改 B 不可读取'}))
     if (mode === 'pending') {
       vi.spyOn(state, 'hasUnconfirmedBlueprintWrite').mockReturnValue(true)
       state.capturePlanningBatchCheck.mockReturnValue(check)
+      state.planningToolChecks.value=[{source:'会话 S',detail:'待核调用',checking:false,check:verifyTool}]
     }
     if (mode === 'missing' || mode === 'textOnly') state.projectPlanningAttachmentRef.value = ''
     if (mode === 'textOnly') state.planningRequirement.value = '仅按工单需求策划'
-    const button = wrapper.findAll('button').find(item => item.text() === 'AI 策划')
-    expect(button).toBeDefined()
-    await button!.trigger('click')
-    await flushPromises()
-    const dialog: Element | null = document.querySelector('.project-planning-import') ?? wrapper.element.querySelector('.project-planning-import')
-    expect(dialog).toBeTruthy()
-    const findButton = (label: string) => Array.from(dialog?.closest('[role=dialog]')?.querySelectorAll('button') ?? [])
-      .find(item => item.textContent?.trim() === label)
+    const {dialog, findButton} = await openPlanningDialog(wrapper)
     const start = findButton('开始项目策划')
-    expect(start).toBeDefined()
-    start?.click()
+    start.click()
     await flushPromises()
     expect(state.runProjectPlanningDocumentImportAi).toHaveBeenCalledTimes(mode === 'missing' || mode === 'pending' ? 0 : 1)
     if (mode === 'pending') {
-      expect(dialog?.textContent).toContain('核验')
-      expect(start?.disabled).toBe(true)
-      findButton('只核原批节点')!.click()
+      expect(dialog.textContent).toContain('核验')
+      expect(start.disabled).toBe(true)
+      findButton('只核工具回传').click()
+      await flushPromises()
+      expect(verifyTool).toHaveBeenCalledOnce()
+      expect(check).not.toHaveBeenCalled()
+      findButton('只核原批节点').click()
       await flushPromises()
       expect(check).toHaveBeenCalledOnce()
-      expect(dialog?.textContent).toContain('新增 A 已对上，修改 B 不可读取')
+      expect(dialog.textContent).toContain('新增 A 已对上，修改 B 不可读取')
       expect(state.runProjectPlanningDocumentImportAi).not.toHaveBeenCalled()
       return
     }
     if (mode === 'textOnly') {
-      expect(dialog?.textContent).toContain('仅按工单需求策划')
+      expect(dialog.textContent).toContain('仅按工单需求策划')
       state.planningFeedback.value = { text: '请先核对原提交状态', type: 'warning', requiresReopen:true }
       await flushPromises()
-      expect(dialog?.textContent).toContain('请先核对原提交状态')
-      expect(dialog?.textContent).toContain('本次确认已失效')
-      expect(start?.disabled).toBe(true)
-      start?.click()
+      expect(dialog.textContent).toContain('请先核对原提交状态')
+      expect(dialog.textContent).toContain('本次确认已失效')
+      expect(start.disabled).toBe(true)
+      start.click()
       expect(state.runProjectPlanningDocumentImportAi).toHaveBeenCalledOnce()
       return
     }
     if (mode === 'missing') {
-      expect(dialog?.textContent).toContain('未绑定策划附件')
-      expect(dialog?.querySelector('input[type=file]')).toBeNull()
+      expect(dialog.textContent).toContain('未绑定策划附件')
+      expect(dialog.querySelector('input[type=file]')).toBeNull()
     } else {
-      expect(dialog?.textContent).toContain('orders.docx')
+      expect(dialog.textContent).toContain('orders.docx')
       state.aiToolApprovalPending.value = [{id:'A1', moduleId:'projectPlanning', toolName:'采纳并保存蓝图差异', argsPreview:'完整差异末项'}]
       await flushPromises()
-      expect(dialog?.querySelector('pre')?.textContent).toContain('完整差异末项')
+      expect(dialog.querySelector('pre')?.textContent).toContain('完整差异末项')
       if (mode === 'allow' || mode === 'reject') {
         if (mode === 'allow') {
-          findButton('允许')?.click()
+          findButton('允许').click()
           expect(state.approveAiTool).toHaveBeenCalledWith('A1')
         } else {
-          findButton('拒绝')?.click()
+          findButton('拒绝').click()
           await flushPromises()
-          findButton('确认拒绝')?.click()
+          findButton('确认拒绝').click()
           expect(state.rejectAiTool).toHaveBeenCalledWith('A1', '')
         }
         return
       }
       if (mode === 'switch') state.selectedNode.value = {nodeId:'NODE-2'}
-      else {
-        const cancel = findButton('取消')
-        expect(cancel).toBeDefined()
-        cancel?.click()
-      }
+      else findButton('取消').click()
       await flushPromises()
       expect(state.closeProjectPlanningDocumentImportDialog).toHaveBeenCalledOnce()
     }

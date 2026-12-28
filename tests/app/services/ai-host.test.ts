@@ -3,7 +3,7 @@ import {
   AiAgentRuntimeContext, AiAgentScope, AiAgentToolLoopRunner, ClassModelAgentAdapter, DefaultAiAgentSessionStore,
 } from '@spark-appworks/spark-ai/agent'
 import type {
-  AiAgentAppSseEvent,
+  AiAgentAppSseEvent, AiToolReceiptReview,
   AiAgentAppendMessagesInput,
   AiAgentStreamTurnInput,
 } from '@spark-appworks/spark-ai/agent'
@@ -18,6 +18,7 @@ const bridge = vi.hoisted(() => ({
   wait: vi.fn(),
   start: vi.fn(),
   append: vi.fn(),
+  read: vi.fn(), identity:'original',
   listeners: [] as Array<{
     active: boolean
     lease: TestLease
@@ -38,6 +39,9 @@ vi.mock('@/services/sse-events', () => ({
 }))
 
 vi.mock('@/platform-adapters/lowcode-http', () => ({
+  lowcodeApi: {readAuthenticatedRequestScope:()=>({token:bridge.identity}),application:{revision:1}},
+  readLowcodePrincipal:()=>({userId:'current'}),
+  lowcodeHttp:{request:(config:unknown)=>bridge.read(config)},
   lowcodeRealtime: {
     startAgentTurn: (...args: unknown[]) => bridge.start(...args),
     appendAgentToolResults: (...args: unknown[]) => bridge.append(...args),
@@ -393,6 +397,44 @@ describe('ai-turn-bridge', () => {
     expect(bridge.start).toHaveBeenCalledOnce()
     expect(bridge.append).toHaveBeenCalledOnce()
     expect(bridge.listeners.every(listener => !listener.active)).toBe(true)
+  })
+
+  it('回传断线后按原本人会话查消息，不重发，换登录代次后旧入口失效',async()=>{
+    let review: AiToolReceiptReview | undefined
+    let source=''
+    const connection=lease(1)
+    bridge.wait.mockResolvedValue(connection.value)
+    bridge.identity='original'
+    const callbacks=createAiAgentTurnCallbacks({receipt:{
+      scenarioId:'workspace',guard:()=>undefined,
+      receive:item=>{review=item;source=`${item.acceptedTurnId}/${item.pendingTurnId}`},
+    }})
+    const pending=callbacks.executeTurn(input())
+    await vi.waitFor(()=>expect(bridge.start).toHaveBeenCalledOnce())
+    emit(1,serverTool('SSE-TURN_0'))
+    await pending
+    bridge.append.mockRejectedValueOnce(new Error('lost'))
+    await expect(callbacks.appendMessages(appendInput())).rejects.toThrow(/未确认/)
+    expect(source).toBe('SSE-TURN/SSE-TURN_0')
+    if(!review)throw Error('缺少原次只读入口')
+    const head={id:'SSE-SESSION',agent_id:scope.businessRegistrationId,user_id:'current',status:1,message_count:3}
+    const messages=[
+      {role:'user',content:'dispatch'},
+      {role:'assistant',toolCalls:JSON.stringify([{type:'function',id:'CALL',function:{name:'model_script'}}])},
+      {role:'tool',toolCallId:'CALL',content:'{"ok":true}'},
+    ].map((row,i)=>({...row,seq:i+1,id:i+1,conversationId:head.id}))
+    bridge.read.mockResolvedValueOnce({Code:200,Result:head}).mockResolvedValueOnce({Code:200,Result:messages})
+      .mockResolvedValueOnce({Code:200,Result:head})
+    await expect(review.inspect()).resolves.toEqual([{toolCallId:'CALL',toolName:'model_script',status:'recorded'}])
+    expect(bridge.read.mock.calls.map(([config])=>config.url)).toEqual([
+      '/api/ai/v1/conversations/SSE-SESSION','/api/ai/v1/conversations/SSE-SESSION/messages','/api/ai/v1/conversations/SSE-SESSION',
+    ])
+    bridge.identity='other'
+    await expect(review.inspect()).rejects.toThrow()
+    expect(bridge.read).toHaveBeenCalledTimes(3)
+    await expect(callbacks.appendMessages(appendInput())).rejects.toThrow(/未确认/)
+    expect(bridge.append).toHaveBeenCalledOnce()
+    expect(bridge.start).toHaveBeenCalledOnce()
   })
 
   it('accepts only the matching local continuation and never starts a turn for a missing one', async () => {

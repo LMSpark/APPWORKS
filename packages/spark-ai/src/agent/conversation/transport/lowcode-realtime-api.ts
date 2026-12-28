@@ -233,7 +233,7 @@ export class LowcodeRealtimeApi {
     if (!agentId || !message) throw new AjaxResultError(0, 'Agent turn 的 agentId 和 message 不能为空')
     const result = await requestAjaxResult(this.dependencies.http, {
       url: '/api/ai/turns',
-      method: 'POST',
+      method: 'POST', retry: 0,
       data: {
         agentId,
         sessionId: input.sessionId?.trim() ?? '',
@@ -259,7 +259,7 @@ export class LowcodeRealtimeApi {
     }
     const response = await this.dependencies.http.request<unknown>({
       url: `/api/ai/sessions/${encodeURIComponent(sessionId)}/turn/append`,
-      method: 'POST',
+      method: 'POST', retry: 0,
       data: {
         turnId,
         toolResults: input.toolResults.map(normalizeToolResult),

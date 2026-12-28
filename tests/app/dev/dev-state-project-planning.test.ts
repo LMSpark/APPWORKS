@@ -259,7 +259,14 @@ describe('项目策划附件与人工采纳', () => {
     const fixture = createBlueprintRuntimeDataSet('APP-A', blueprintRoot([], 'APP-A'))
     mockBlueprintScenarioFixture(fixture.dataSet)
     const scope = effectScope(), state = scope.run(() => useDevState())!
-    const runner = vi.spyOn(planningRunner, 'runProjectPlanningAiSession').mockImplementation(async () => {
+    const inspect=vi.fn(async()=>[
+      {toolCallId:'C',toolName:'apply',status:'recorded' as const},
+      {toolCallId:'D',toolName:'review',status:'unconfirmed' as const},
+    ])
+    const runner = vi.spyOn(planningRunner, 'runProjectPlanningAiSession').mockImplementation(async command => {
+      if(mode==='savedError')command.events?.onToolReceiptMissing?.({
+        sessionId:'service-session',acceptedTurnId:'accepted',pendingTurnId:'accepted_2',inspect,
+      })
       if (mode === 'plainError') throw new Error('已确认保存')
       throw createAiDeliveryFailureError('后续处理失败', {
         toolCall: {turnId:'planning-turn', round:1, toolName:'model_script', callId:'apply-plan',
@@ -328,6 +335,19 @@ describe('项目策划附件与人工采纳', () => {
         expect(state.planningFeedback.value?.text).toContain('请求 run-A · 候选 plan-A')
         expect(state.planningFeedback.value?.text).toContain('APP-A')
         expect(state.planningFeedback.value?.text).toContain('勿重复提交')
+        if(mode==='savedError'){
+          state.closeProjectPlanningDocumentImportDialog()
+          state.openProjectPlanningDocumentImportDialog()
+          const item=state.planningToolChecks.value[0]
+          if(!item)throw Error('原工作区重开后未找到回传核验入口')
+          await Promise.all([item.check(),item.check()])
+          expect(inspect).toHaveBeenCalledOnce()
+          expect(state.planningToolChecks.value[0]?.detail).toMatch(/apply.*C.*已记录.*review.*D.*未确认/)
+          expect(runner).toHaveBeenCalledOnce()
+          scope.stop()
+          await item.check()
+          expect(inspect).toHaveBeenCalledOnce()
+        }
       }
       expect(state.projectPlanningDocumentImportDialogVisible.value).toBe(true)
       expect(fixture.save).not.toHaveBeenCalled()

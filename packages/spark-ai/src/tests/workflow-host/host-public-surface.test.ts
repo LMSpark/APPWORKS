@@ -51,6 +51,7 @@ describe('@spark-appworks/spark-ai/agent public surface', () => {
       'executeAiApiAction',
       'executeAiNativeScript',
       'interpretAgentWorkflowDefinition',
+      'prepareAiToolReceipt',
       'previewAiAgentDiagnosticValue',
       'resolveAgentWorkflowActivation',
       'runAiAgent',

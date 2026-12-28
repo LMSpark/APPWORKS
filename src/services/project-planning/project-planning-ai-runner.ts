@@ -34,7 +34,7 @@ import {
 } from '@/services/project-planning/project-planning-agent-workflow-binding'
 import { activateProjectPlanningAgentWorkflow } from '@/services/ai/agent-workflow-bindings'
 import { attachAiDeliveryResult, createAiDeliveryFailureError } from '@/services/ai/ai-delivery-port'
-import { createAiAgentTurnCallbacks } from '@/services/ai/ai-turn-bridge'
+import { createAiAgentTurnCallbacks, type AgentToolReceipt } from '@/services/ai/ai-turn-bridge'
 import { createProjectPlanningInlineDeliveryPort } from '@/services/project-planning/project-planning-inline-delivery'
 
 /** 指定本轮策划的范围、蓝图视图及运行结束后是否保存蓝图。 */
@@ -49,6 +49,8 @@ export type ProjectPlanningAiRunOptions = ResolveScopedProjectPlanningRunInputOp
 export type ProjectPlanningAiRunEvents = Readonly<{
   /** tool call 发生时的回调。 */
   onToolCall?: (record: AiAgentToolCallRecord) => void
+  /** 回执丢失时交付原服务会话的只读核验入口。 */
+  onToolReceiptMissing?: (review: AgentToolReceipt) => void
 }>
 
 /** 原轮次的生成材料与待采纳差异一并交给审核人，引用不代表附件正文版本。 */
@@ -144,7 +146,18 @@ async function runBoundPlanningSession(
   }
 
   // 每次运行独立 Host：全局 Host 的 ensure 幂等会保留首次 editor 闭包，切换项目后失配。
-  const aiAgentHost = command.host ?? createAiAgentHost({ turnCallbacks: createAiAgentTurnCallbacks(), maxToolRounds: 16 })
+  const receive = command.events?.onToolReceiptMissing
+  const receiptData = dataViewOwner?.dataSet
+  const scenarioId = receiptData?.scenarioId
+  const receipt = receive && receiptData && scenarioId ? {
+    receive, scenarioId, guard: () => {
+      if (receiptData.destroyed || dataViewOwner.dataSet !== receiptData || receiptData.scenarioId !== scenarioId ||
+        editor.project.projectId !== projectId) throw Error('原策划工作区已失效')
+    },
+  } : undefined
+  const aiAgentHost = command.host ?? createAiAgentHost({
+    turnCallbacks: createAiAgentTurnCallbacks(receipt ? {receipt} : {}), maxToolRounds: 16,
+  })
 
   // 关闭的窗口不能再同步工作区。正式树也可能带回不同的根需求或附件。
   const checkReview = () => {

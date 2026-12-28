@@ -45,6 +45,88 @@ async function stageRequest(resource: AiTurnResource, values: Row = {agentId: 'a
   return resource.requests.addRow(values)
 }
 
+describe('原会话工具消息只读回查', () => {
+  const first = {toolCallId:'C1',toolName:'apply',result:'工单内容'}
+  const second = {toolCallId:'C2',toolName:'read',result:'{}'}
+  const header = {id:'S1',user_id:'U',agent_id:'A',message_count:3,status:1,version:2}
+  const request = {sessionId:'S1',userId:'U',agentId:'A',scenarioId:'original',toolResults:[first,second]}
+  const calls = [first,second].map(item=>({id:item.toolCallId,type:'function',function:{name:item.toolName}}))
+  const messages = [
+    {role:'user',content:'需求'},
+    {role:'assistant',toolCalls:JSON.stringify(calls)},
+    {role:'tool',toolCallId:'C1',content:first.result},
+  ].map((message,i)=>({...message,id:i+1,conversationId:'S1',seq:i+1,turnId:null}))
+
+  it('新视图逐调用核对，下一次只读重查迟到消息，不投影正文',async()=>{
+    const {prepareAiToolReceipt} = await import('../../../../agent')
+    const http = new AiTurnHttp()
+    let current = true
+    const guard = () => { if (!current) throw Error('expired') }
+    const review = await prepareAiToolReceipt({...request,http,guard})
+    http.responses.push(header,messages,header)
+    const rows = await review.inspect()
+    expect(rows).toEqual([{toolCallId:'C1',toolName:'apply',status:'recorded'},{toolCallId:'C2',toolName:'read',status:'unconfirmed'}])
+    const next = {...header,message_count:4}
+    http.responses.push(next,[...messages,{id:4,seq:4,conversationId:'S1',role:'tool',toolCallId:'C2',content:'{}'}],next)
+    expect((await review.inspect()).map(row=>row.status)).toEqual(['recorded','recorded'])
+    expect(http.requests).toHaveLength(6)
+    expect(http.requests.every(item=>item.method==='GET' && item.retry===0 && !item.cache)).toBe(true)
+    expect(http.requests[1]).toMatchObject({url:'/api/ai/v1/conversations/S1/messages',params:{limit:500}})
+    expect(JSON.stringify({review,rows,requests:http.requests})).not.toContain(first.result)
+    current=false
+    await expect(review.inspect()).rejects.toThrow()
+    expect(http.requests).toHaveLength(6)
+  })
+
+  it.each(['owner','agent','status','large','count','version','late','denied','session','duplicate','turn','sequence','truncated','before','role','malformed','repeatedResult','split','unsafe'])(
+    '拒绝错误来源、非完整消息和迟到响应 %s',async mode=>{
+      const {prepareAiToolReceipt} = await import('../../../../agent')
+      const http=new AiTurnHttp()
+      let active=true
+      const review=await prepareAiToolReceipt({...request,http,guard:()=>{if(!active)throw Error('stale')}})
+      const source={...header}
+      const list: Row[]=messages.map(x=>({...x}))
+      if(mode==='owner')source.user_id='B'
+      if(mode==='agent')source.agent_id='B'
+      if(mode==='status')source.status=0
+      if(mode==='large')source.message_count=501
+      if(mode==='session')list[2]!['conversationId']='S2'
+      if(mode==='duplicate')list[1]!['toolCalls']=JSON.stringify([...calls,calls[0]])
+      if(mode==='turn')list[2]!['turnId']='V1'
+      if(mode==='sequence')list[1]!['seq']=1
+      if(mode==='truncated')list.pop()
+      if(mode==='before')list[0]={...list[2],id:1,seq:1}
+      if(mode==='role')list[2]!['role']='assistant'
+      if(mode==='malformed')list[1]!['toolCalls']='['
+      if(mode==='unsafe')list[0]!['id']=Number.MAX_SAFE_INTEGER+1
+      if(mode==='repeatedResult'){
+        source.message_count=4
+        list.push({...list[2],seq:4,id:4})
+      }
+      if(mode==='split'){
+        source.message_count=5
+        list[1]!['toolCalls']=JSON.stringify(calls.slice(0,1))
+        list.push({...list[1],seq:4,id:4,toolCalls:JSON.stringify(calls.slice(1))},
+          {...list[2],seq:5,id:5,toolCallId:'C2',content:'{}'})
+      }
+      http.responses.push(source,mode==='denied'?{Code:403}:list,()=>{
+        if(mode==='late')active=false
+        return {...source,version:mode==='version'?3:2,message_count:mode==='count'?4:3}
+      })
+      await expect(review.inspect()).rejects.toThrow()
+      if(['owner','agent','status','large'].includes(mode))expect(http.requests).toHaveLength(1)
+    })
+
+  it.each(['name','content'])('同号不同%s不得确认，原会话其他项不被冒认',async mode=>{
+    const {prepareAiToolReceipt} = await import('../../../../agent')
+    const http=new AiTurnHttp()
+    const expected=mode==='name'?{...first,toolName:'renamed'}:{...first,result:`${first.result} `}
+    const review=await prepareAiToolReceipt({...request,http,guard:()=>undefined,toolResults:[expected,second]})
+    http.responses.push(header,messages,header)
+    expect((await review.inspect()).map(row=>row.status)).toEqual(['conflict','unconfirmed'])
+  })
+})
+
 describe('AiTurnResource native DataSet contract', () => {
   it('reads the requested option turn context without replacing the displayed turn', async () => {
     const f = await fixture()

@@ -23,6 +23,13 @@ AI用途：排查需求文档到 projectPlanning 的导入链路时，用本模�
       <RendererButton v-if="dialogActions.verify" v-bind="bindingProps" label="只核原批节点"
         :disabled="state.allSaving.value || state.blueprintSaving.value || state.pageIoBusy.value || state.projectPlanningAiRunning.value || state.projectPlanningDocumentUploading.value"
         @click="dialogActions.verify" />
+      <section v-for="item in state.planningToolChecks.value" :key="item.source" class="project-planning-import__files">
+        <h3>工具回传核验</h3>
+        <p>{{ item.source }}</p>
+        <p>{{ item.detail }}</p>
+        <RendererButton v-bind="bindingProps" label="只核工具回传" :loading="item.checking"
+          :disabled="item.checking || state.projectPlanningAiRunning.value" @click="dialogActions.verifyTool(item.check)" />
+      </section>
       <section v-if="state.planningRequirement.value">
         <h3>项目需求</h3>
         <pre class="project-planning-import__changes">{{ state.planningRequirement.value }}</pre>
@@ -200,6 +207,9 @@ const dialogActions=computed(()=>{
   const captured=dialogSession.value
   const check=pendingWrite.value?props.state.capturePlanningBatchCheck():undefined
   return {
+    verifyTool:(inspect:()=>Promise<void>)=>{
+      if(isCurrentDialogSession(captured)&&!props.state.projectPlanningAiRunning.value)void inspect()
+    },
     verify:check?async()=>{
       if(!isCurrentDialogSession(captured))return
       const result=await check()

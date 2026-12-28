@@ -5,7 +5,7 @@
  * AI用途：追踪请求受理、实时事件与前端工具回执分别对应哪一轮对话。
  */
 
-import { agentToolBindingKey } from '@spark-appworks/spark-ai/agent'
+import { agentToolBindingKey, prepareAiToolReceipt, type AiToolReceiptReview } from '@spark-appworks/spark-ai/agent'
 import { parseJsonValue } from '@spark-appworks/spark-json-document'
 import type {
   AiAgentAppSseEvent,
@@ -15,7 +15,7 @@ import type {
   AiAgentTurnCallbacks,
 } from '@spark-appworks/spark-ai/agent'
 import { isRecord } from '@spark-appworks/spark-utils'
-import { lowcodeRealtime } from '@/platform-adapters/lowcode-http'
+import { lowcodeApi, lowcodeHttp, lowcodeRealtime, readLowcodePrincipal } from '@/platform-adapters/lowcode-http'
 import {
   onAnyServerEnvelopeEvent,
   waitForAppSseConnectionLease,
@@ -54,10 +54,25 @@ type LowcodeToolBinding = Readonly<{
   toolNames: ReadonlyMap<string, string>
 }>
 
+/** 原会话与工具子轮次来自 ACK 和 SSE，回查只能核消息，不能据此续发轮次。 */
+export type AgentToolReceipt = AiToolReceiptReview & Pick<NonNullable<AiAgentStreamTurnResult['serviceTurn']>, 'acceptedTurnId' | 'pendingTurnId'>
+
+/** 绑定本次工作区与只读回传核验的接收方。 */
+type ReceiptReceiver = Readonly<{
+  /** 只在当前工作区的数据空间身份下核对。 */
+  scenarioId: string
+  /** 已切换或释放原工作区时拒绝读回。 */
+  guard: () => void
+  /** 仅在派发后未获明确回执时移交。 */
+  receive: (review: AgentToolReceipt) => void
+}>
+
 /** 一轮代理请求的总时限、空闲时限及请求被接受后的通知。 */
 export type AiAgentTurnBridgeOptions = Readonly<{
   /** 单次任务允许等待的总毫秒数。 */
   timeoutMs?: number
+  /** 需要在原工作区继续核验未确认回传时，成组提供场景、范围和接收方。 */
+  receipt?: ReceiptReceiver
   /** 未收到新事件时允许持续等待的毫秒数。 */
   idleTimeoutMs?: number
   /** /api/ai/turns 正式 ACK；只有 bridge 已配对 session/turn 后交付。 */
@@ -66,6 +81,7 @@ export type AiAgentTurnBridgeOptions = Readonly<{
 
 export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {}): AiAgentTurnCallbacks {
   const timeouts = readTimeouts(options)
+  const receipt = options.receipt && bindReceiptScope(options.receipt)
   const toolBindings = new Map<string, LowcodeToolBinding>()
   // 仅保留本回调内的身份摘要。回执丢失时即使再次请求续接，也不能把它变成新一轮。
   const unresolved = new Map<string, string>()
@@ -107,6 +123,7 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
         connection.assertCurrent()
         // lowcode /api/ai/turns 每次创建一段新的持久会话；不复用 spark-ai
         // 的本地业务 sessionId，避免覆盖或重复创建已有后端会话。
+        receipt?.guard()
         dispatched = true
         started.set(localKey, '首轮派发结果未确认，禁止重发')
         const ack = await lowcodeRealtime.startAgentTurn({ agentId, message })
@@ -160,6 +177,7 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
           collector = createLowcodeTurnCollector(binding.input, timeouts, connection)
           collector.bind({sessionId, turnId: pendingTurnId}, binding)
         }
+        receipt?.guard()
         unresolved.set(bindingKey, `工具回传待核，勿重复提交 · ${identity}`)
         sent = true
         await lowcodeRealtime.appendAgentToolResults({
@@ -173,7 +191,21 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
         collector?.close()
         const status = sent ? '工具回传结果未确认，请核原操作，勿重复提交' : '未回传工具结果'
         const reason = error instanceof Error ? error.message : String(error)
-        if (sent) unresolved.set(bindingKey, `${status} · ${identity}`)
+        if (sent) {
+          unresolved.set(bindingKey, `${status} · ${identity}`)
+          if (receipt) {
+            try {
+              const review = await prepareAiToolReceipt({
+                sessionId, toolResults, agentId: binding.input.scope.businessRegistrationId.trim(),
+                scenarioId: receipt.scenarioId, userId: receipt.userId, guard: receipt.guard, http: lowcodeHttp,
+              })
+              receipt.guard()
+              receipt.receive({...review, acceptedTurnId, pendingTurnId})
+            } catch {
+              throw new Error(`${status} · ${identity} · 原次核验入口不可用`, {cause:error})
+            }
+          }
+        }
         // 原绑定只在确定未交给传输层时可供原调用方再次提交。未知回执继续锁住。
         else if (!binding.input.signal?.aborted && agentToolBindingKey(binding.input,binding.input.turn.turnId)===bindingKey) {
           toolBindings.set(bindingKey,binding)
@@ -182,6 +214,20 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
       }
     },
   }
+}
+
+/** 保留身份代次，不保存令牌或消息正文。重开后仍逐次检查。 */
+function bindReceiptScope(receiver: ReceiptReceiver) {
+  const userId = readLowcodePrincipal()?.userId
+  if (!userId) throw Error('原会话缺少当前用户身份')
+  const token = lowcodeApi.readAuthenticatedRequestScope().token
+  const revision = lowcodeApi.application.revision
+  const guard = () => {
+    receiver.guard()
+    if (userId !== readLowcodePrincipal()?.userId || token !== lowcodeApi.readAuthenticatedRequestScope().token ||
+      revision !== lowcodeApi.application.revision) throw Error('原会话登录或应用范围已失效')
+  }
+  return {...receiver, userId, guard}
 }
 
 function createLowcodeTurnCollector(

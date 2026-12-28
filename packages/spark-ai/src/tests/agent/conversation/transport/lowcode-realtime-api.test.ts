@@ -196,12 +196,12 @@ describe('LowcodeRealtimeApi', () => {
     expect(http.requests).toEqual([
       expect.objectContaining({
         url: '/api/ai/turns',
-        method: 'POST',
+        method: 'POST', retry: 0,
         data: { agentId: 'A1', sessionId: '', message: 'hello' },
       }),
       expect.objectContaining({
         url: '/api/ai/sessions/S1/turn/append',
-        method: 'POST',
+        method: 'POST', retry: 0,
         data: {
           turnId: 'T1',
           toolResults: [{ toolCallId: 'C1', toolName: 'read_page', result: '{"ok":true}' }],

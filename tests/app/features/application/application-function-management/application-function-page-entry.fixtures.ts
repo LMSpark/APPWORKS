@@ -312,6 +312,7 @@ export async function setup(query: Record<string, string | string[] | undefined>
   const projectPlanningDocumentImportDialogVisible = ref(false)
   const state = {
     projectPlanningDocumentImportDialogVisible,
+    planningToolChecks:ref<{source:string;detail:string;checking:boolean;check:()=>Promise<void>}[]>([]),
     planningRequirement: ref(''), planningFeedback: ref<{ text: string; type: 'warning'; requiresReopen?: boolean }>(),
     planningFileReview:ref<{text:string;pending:boolean;verified:boolean;canCheck?:boolean;fileId?:string}>(),
     handleProjectPlanningDocumentFileSelected:vi.fn(),recheckPlanningFile:vi.fn(),
@@ -368,4 +369,21 @@ export async function setup(query: Record<string, string | string[] | undefined>
   disposals.push(() => wrapper.unmount())
   await flushPromises()
   return {page: readPageInstance(), state, owner, view, rows, spaceCatalogRows, save, wrapper, router, path, versionRows, versionSave, receiptSaves, dictionaryRows}
+}
+
+/** 走页面真实入口，按当前模态窗口找按钮。缺少入口或按钮立即失败。 */
+export async function openPlanningDialog(wrapper: Awaited<ReturnType<typeof setup>>['wrapper']) {
+  const trigger = wrapper.findAll('button').find(item => item.text() === 'AI 策划')
+  if (!trigger) throw Error('缺少 AI 策划入口')
+  await trigger.trigger('click')
+  await flushPromises()
+  const dialog: Element | null = document.querySelector('.project-planning-import') ?? wrapper.element.querySelector('.project-planning-import')
+  if (!dialog) throw Error('未打开项目策划窗口')
+  const findButton = (label: string) => {
+    const button = Array.from(dialog.closest('[role=dialog]')?.querySelectorAll('button') ?? [])
+      .find(item => item.textContent?.trim() === label)
+    if (!button) throw Error(`策划窗口未找到按钮 ${label}`)
+    return button
+  }
+  return {dialog, findButton}
 }

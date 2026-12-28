@@ -97,7 +97,7 @@ type BlueprintPatchFields = {
  * @property Total 随策划变更提交的总量值，以服务回读为准。
  * @property VersionId 用于定位本次蓝图记录的版本。
  */
-type ProjectBlueprintRecordPatch = Readonly<BlueprintPatchFields>
+export type ProjectBlueprintRecordPatch = Readonly<BlueprintPatchFields>
 
 function isMutableField(field: string): field is ProjectBlueprintMutableField {
   return PROJECT_BLUEPRINT_MUTABLE_FIELDS.some(candidate => candidate === field)

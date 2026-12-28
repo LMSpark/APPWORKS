@@ -6,7 +6,8 @@
  * AI用途：多个叶子一起提交时冻结原命令；结果未知时核验原批，避免重复新增。
  */
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
-import {assertNewBlueprintBindingReadback, newBlueprintBindingId} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
+import {readBlueprintBatch,type BlueprintBatchReadback,type BlueprintBatchTarget} from '@spark-appworks/spark-project-model'
+import {newBlueprintBindingId} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
 import {assertUnpublishedChild, type BlueprintChildNodeCreateAtParent} from '@/platform-adapters/project/blueprint-workspace/blueprint-child-node'
 import type {BlueprintNodeDataBatchItem, BlueprintNodeFormData} from '@/platform-adapters/project/blueprint-workspace/blueprint-node-form'
 import type {PendingChildCreateBatch} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-receipt'
@@ -279,50 +280,49 @@ export class BlueprintWorkspaceChildBatch {
       await this.dispatchPendingChildBatch(this.#pendingChildBatch)
       return this.verifyPendingChildBatch()
     }
-    if(pending.state==='blocked'){
-      if(!pending.submitted||this.host.hasUnconfirmedSave())throw new Error('蓝图 DataView 原批次已阻断；保留原 IDs/patch，未解决的请求不得重放')
-      const revision=this.host.currentRevision(),selectedNodeId=this.host.currentNodeId()
-      await this.host.queryProjectRows(revision,selectedNodeId);this.host.setTreeQueryLoaded(true);this.host.treeProjection()
-      let complete=true
-      for(const id of pending.ids){
-        const row=this.view.rows.find(candidate=>this.view.getPkKey(candidate)===id&&candidate['SysId']===this.projectId)
-        const update=pending.updates.find(item=>item.nodeId===String(id)),create=pending.children.find(item=>item.nodeId===String(id))
-        const expected=pending.expected.get(id)
-        if(!row||!expected||(create&&row['prowid']!==create.parentNodeId)||(update&&row['prowid']!==update.parentNodeId)
-          ||Object.entries(expected).some(([field,value])=>!Object.hasOwn(row,field)||!sameWireValue(row[field],value)))complete=false
-        else if (create) assertNewBlueprintBindingReadback(this.view, row, expected)
-      }
-      if(!complete)throw new Error('蓝图 DataView 原批次刷新回读仍为部分或不可判明；owner 保持 blocked')
-      this.#pendingChildBatch=undefined
-      this.ledger.clear();this.ledger.releaseStageBlock()
-      return
+    const result=await this.readPendingBatch(pending)
+    if(!result.complete)throw Error(describeBlueprintBatch(result))
+  }
+
+  /** 只核验原命令。已明确未应用的批次需另行人工决定，不能由查证按钮派发。 */
+  captureVerification():(()=>Promise<BlueprintBatchReadback>)|undefined {
+    const pending=this.#pendingChildBatch
+    if(!pending?.submitted||pending.state==='not-applied')return undefined
+    return async()=>{
+      this.host.assertUsable()
+      if(this.host.isBusy()||this.#pendingChildBatch!==pending)throw Error('原蓝图批次已变化或正在核验')
+      return this.readPendingBatch(pending)
     }
-    if(pending.state==='unknown'){
-      if(!this.host.hasUnconfirmedSave())throw new Error('蓝图 DataView 批量新增未知回执已失去原查询捕获；拒绝重放')
-      await this.dispatchPendingChildBatch(pending)
+  }
+
+  private async readPendingBatch(original:PendingChildCreateBatch):Promise<BlueprintBatchReadback>{
+    if(!original.submitted||original.state==='not-applied')throw Error('蓝图 DataView 原批次未派发或已明确未应用')
+    if(original.state==='unknown'){
+      if(!this.host.hasUnconfirmedSave())throw Error('蓝图 DataView 批量新增未知回执已失去原查询捕获；拒绝重放')
+      // DataSet 持有原日志和精确键。只有原请求仍在待核验时才可经该入口复查。
+      await this.dispatchPendingChildBatch(original)
     }
-    const revision=this.host.currentRevision(),selectedNodeId=this.host.currentNodeId()
-    await this.host.queryProjectRows(revision,selectedNodeId)
+    const pending=this.#pendingChildBatch
+    if(pending?.ids!==original.ids||this.host.hasUnconfirmedSave())throw Error('原蓝图批次已变化或回执待核验')
+    const revision=this.host.currentRevision(),node=this.host.currentNodeId()
+    await this.host.queryProjectRows(revision,node)
+    if(this.#pendingChildBatch!==pending)throw Error('原蓝图批次已变化')
     this.host.setTreeQueryLoaded(true)
     this.host.treeProjection()
-    for(const id of pending.ids){
-      const matches=this.view.rows.filter(row=>row['rowid']===id&&row['SysId']===this.projectId)
-      const patch=pending.expected.get(id)
-      const row=matches.at(0)
-      if(matches.length!==1||!patch||!row)throw new Error(`蓝图 DataView 批量新增回读缺少唯一目标 ${String(id)}`)
-      const command=pending.children.find(child=>child.nodeId===String(id))
-      const update=pending.updates.find(item=>item.nodeId===String(id))
-      if(command&&row['prowid']!==command.parentNodeId||update&&row['prowid']!==update.parentNodeId||!command&&!update){
-        this.#pendingChildBatch=Object.freeze({...pending,state:'blocked'})
-        throw new Error(`蓝图 DataView 批量新增正式回读父身份不一致：${String(id)}`)
-      }
-      if(Object.keys(patch).some(field=>this.view.fieldAccess(row,field).read!=='visible'||!Object.hasOwn(row,field)||!sameWireValue(row[field],patch[field]))){
-        this.#pendingChildBatch=Object.freeze({...pending,state:'blocked'})
-        throw new Error(`蓝图 DataView 批量新增逐行 wire 回读不一致：${String(id)}`)
-      }
-      if (command) assertNewBlueprintBindingReadback(this.view, row, patch)
+    const targets:BlueprintBatchTarget[]=[]
+    const creates=new Set(pending.children.map(child=>child.nodeId))
+    for(const item of [...pending.children,...pending.updates]){
+      const fields=pending.expected.get(item.nodeId)
+      if(!fields)throw Error('原蓝图批次缺少目标字段')
+      targets.push({nodeId:item.nodeId,parentNodeId:item.parentNodeId,kind:creates.has(item.nodeId)?'create':'update',fields})
     }
-    this.#pendingChildBatch=undefined
+    if(targets.length!==pending.ids.length||targets.some((item,i)=>item.nodeId!==pending.ids[i]))throw Error('原批目标与派发键不符')
+    const result=readBlueprintBatch({view:this.view,projectId:this.projectId,targets,
+      receipt:pending.state==='accepted'?'accepted':'unconfirmed'})
+    this.host.assertTarget(revision,node)
+    if(this.#pendingChildBatch!==pending)throw Error('原蓝图批次已变化')
+    if(result.complete)this.#pendingChildBatch=undefined
+    return result
   }
 
   private snapshotFields(row:DataRow):Readonly<DataRow>{
@@ -417,4 +417,12 @@ export class BlueprintWorkspaceChildBatch {
       if(update&&Object.keys(expected).some(field=>!this.host.hasOutput(field)||this.view.fieldAccess(row,field).read!=='visible'||this.view.fieldAccess(row,field).write!=='allowed'))throw new Error(`蓝图 DataView 原批次更新权限已失效：${String(id)}`)
     }
   }
+}
+
+/** 核对仅展示原命令身份和可见性结论，不将原字段数据写入工作台记录。 */
+export function describeBlueprintBatch(result:BlueprintBatchReadback):string {
+  const labels={matched:'已对上',unreadable:'不可读取',identity:'身份不符',missing:'未查到',duplicate:'不唯一',different:'字段不符'}
+  const summary=result.complete?'原提交已确认':result.receipt==='accepted'?'原批已受理，部分节点待核':'原批回执未确认'
+  const items=result.items.map(item=>`${item.kind==='create'?'新增':'修改'} ${item.nodeId} ${labels[item.state]}`)
+  return `${summary}。${items.join('，')}`
 }

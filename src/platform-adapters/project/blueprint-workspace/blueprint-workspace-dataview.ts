@@ -386,6 +386,9 @@ export class BlueprintWorkspaceDataView {
   /** 检查子项创建是否仍需核验。 */
   public get hasPendingChildCreate():boolean{return this.#children.hasPendingChild||this.#batch.hasPendingBatch}
 
+  /** 限原批次的只读核验，明确未应用或尚未派发时不提供。 */
+  public capturePendingBatchVerification(){return this.#batch.captureVerification()}
+
   /** Allocate a stable formal node identity before rendering one page candidate DataView row. */
   public createModuleCandidateId():string{
     return this.#modules.createModuleCandidateId()

@@ -322,6 +322,7 @@ export async function setup(query: Record<string, string | string[] | undefined>
     blueprintWorkspaceDataView: shallowRef(owner), blueprintPageRuntime: shallowRef(runtime),
     selectedNode, externalDataViewRevision: revision, scenarioDefinitionRevision: ref(0),
     activePageId: ref(''), projectRevision: ref(0), aiToolApprovalPending: ref<Array<{id:string;moduleId:string;toolName:string;argsPreview:string}>>([]), pageAiReview: shallowRef<DevState['pageAiReview']['value']>([]), hasUnresolvedPageAiFiles: () => false, capturePageAiDecisions: () => ({read: async () => [], assertCurrent: vi.fn()}), pageDesignAiRunning: ref(false),
+    capturePlanningBatchCheck: vi.fn<()=>undefined|(()=>Promise<{type:'warning';text:string}>)>(),
     hasPendingBlueprintWrite: () => false, hasUnconfirmedBlueprintWrite: () => false, allSaving: ref(false), pageIoBusy: ref(false),
     persistedDataSpaceId: computed(() => dataSpaceBinding.value?.persistedId ?? ''),
     sceneBindingPending: computed(() => dataSpaceBinding.value?.pending ?? false),

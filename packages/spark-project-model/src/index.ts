@@ -127,3 +127,5 @@ export { ScenarioViewConfig } from './scenario/scenario-view-config'
 export {
   compileRule,
 } from './page/compile-files'
+
+export {readBlueprintBatch, type BlueprintBatchTarget, type BlueprintBatchReadback} from './io/blueprint-batch-readback'

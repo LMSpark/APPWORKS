@@ -18,7 +18,11 @@ AI用途：排查需求文档到 projectPlanning 的导入链路时，用本模�
       <DisplayAlert v-if="state.planningFeedback.value" :alert-type="state.planningFeedback.value.type"
         :description="state.planningFeedback.value.text" />
       <p v-if="state.planningFeedback.value?.requiresReopen && !pendingWrite">本次确认已失效。请关闭窗口，核对当前需求与蓝图后重新打开。</p>
-      <DisplayAlert v-if="pendingWrite" alert-type="warning" description="请关闭策划窗口，在工作台核验原提交后再开始策划。" />
+      <DisplayAlert v-if="pendingWrite" alert-type="warning"
+        :description="dialogActions.verify ? '请核验原批节点，勿重复提交。本次只查原命令。' : '请关闭策划窗口，在工作台核验原提交后再开始策划。'" />
+      <RendererButton v-if="dialogActions.verify" v-bind="bindingProps" label="只核原批节点"
+        :disabled="state.allSaving.value || state.blueprintSaving.value || state.pageIoBusy.value || state.projectPlanningAiRunning.value || state.projectPlanningDocumentUploading.value"
+        @click="dialogActions.verify" />
       <section v-if="state.planningRequirement.value">
         <h3>项目需求</h3>
         <pre class="project-planning-import__changes">{{ state.planningRequirement.value }}</pre>
@@ -194,7 +198,13 @@ function runImport(captured:ImportDialogSession|undefined):void{
 }
 const dialogActions=computed(()=>{
   const captured=dialogSession.value
+  const check=pendingWrite.value?props.state.capturePlanningBatchCheck():undefined
   return {
+    verify:check?async()=>{
+      if(!isCurrentDialogSession(captured))return
+      const result=await check()
+      if(result&&isCurrentDialogSession(captured))props.state.planningFeedback.value={...result,requiresReopen:true}
+    }:undefined,
     close:()=>handleClose(captured),
     runImport:()=>runImport(captured),
     register:()=>chooseDocument(captured,false),

@@ -511,7 +511,10 @@ describe('DevState 页面文件闭环', () => {
       const root=owner.treeProjection(),leaf=root.children[0]!,updated={...leaf,capability:{...leaf.capability,name:'Confirmed revised',description:'Confirmed memo'}}
       await expect(owner.addAndUpdateChildNodes([{nodeId:'MIXED-CONFIRMED',parentNodeId:root.nodeId,fields:{name:'Mixed confirmed',FunName:'Mixed confirmed',funCode:'MIXED-CONFIRMED',conType:'Navitem',FunOrderValue:'1',NavigationUrl:'cfg:mixed-confirmed'}}],[updated])).rejects.toThrow('transport timeout')
       const firstAdded=fixture.save.mock.calls[0]?.[0].changes[0]?.changes.added?.map(row=>row['rowid'])
-      await owner.save()
+      const receipt=await state.capturePlanningBatchCheck()!()
+      expect(receipt?.type).toBe('success')
+      expect(receipt?.text).toContain('新增 MIXED-CONFIRMED 已对上')
+      expect(receipt?.text).toContain(`修改 ${leaf.nodeId} 已对上`)
       expect(fixture.save).toHaveBeenCalledTimes(2)
       expect(fixture.save.mock.calls[1]?.[0].changes[0]?.changes.added?.map(row=>row['rowid'])).toEqual(firstAdded)
       expect(owner.hasPendingBlueprintCommand).toBe(false)
@@ -663,7 +666,7 @@ describe('DevState 页面文件闭环', () => {
     }finally{ownerScope.stop()}
   })
 
-  it('批次已受理但正式回读失败时仍阻止 蓝图 项目切换',async()=>{
+  it.each(['offline','hidden','different','summary','replaced'])('从原策划批逐项核验已受理和缺回执的新增，不重发 %s',async mode=>{
     const fixture=createBlueprintRuntimeDataSet('APP-A',undefined,{addAllowed:true,childAllowed:true})
     mockBlueprintScenarioFixture(fixture.dataSet)
     const ownerScope=effectScope(),state=ownerScope.run(()=>useDevState())!
@@ -672,12 +675,22 @@ describe('DevState 页面文件闭环', () => {
       const owner=await state.loadBlueprintWorkspaceDataView(),root=state.treeData.value[0]!
       await owner.loadProjectTree()
       const refresh=owner.view.refresh.bind(owner.view)
-      vi.spyOn(owner.view,'refresh').mockRejectedValueOnce(Error('batch readback unavailable')).mockImplementation(refresh)
+      if(mode==='summary'){
+        const submit=owner.dataSet.saveChanges.bind(owner.dataSet)
+        vi.spyOn(owner.dataSet,'saveChanges').mockImplementationOnce(async options=>{
+          const result=await submit(options)
+          return {...result,success:false}
+        })
+      }else vi.spyOn(owner.view,'refresh').mockRejectedValueOnce(Error('batch readback unavailable')).mockImplementation(refresh)
+      const access=owner.view.fieldAccess.bind(owner.view)
+      let hidden=false
+      vi.spyOn(owner.view,'fieldAccess').mockImplementation((row,field)=>
+        hidden&&row?.['rowid']==='READBACK-B'&&field==='name'?{...access(row,field),read:'invisible'}:access(row,field))
       const fields=(id:string)=>({name:id,FunName:id,funCode:id,conType:'Navitem',FunOrderValue:'1',NavigationUrl:`cfg:${id.toLowerCase()}`})
 
       await expect(owner.addChildNodes(root.nodeId,[
         {nodeId:'READBACK-A',fields:fields('READBACK-A')},{nodeId:'READBACK-B',fields:fields('READBACK-B')},
-      ])).rejects.toThrow('batch readback unavailable')
+      ])).rejects.toThrow(mode==='summary'?'批次回执计数不完整':'batch readback unavailable')
 
       expect(fixture.save).toHaveBeenCalledTimes(1)
       expect(owner.hasUnconfirmedSave).toBe(false)
@@ -685,6 +698,40 @@ describe('DevState 页面文件闭环', () => {
       expect(state.hasPendingBlueprintWrite()).toBe(true)
       expect(await state.openEditingProject({projectId:'APP-B'},{force:true})).toBe(false)
       expect(state.blueprintWorkspaceDataView.value?.projectId).toBe('APP-A')
+      const verify=state.capturePlanningBatchCheck()!
+      hidden=mode==='hidden'
+      if(mode==='different')vi.spyOn(owner.view,'refresh').mockImplementationOnce(async()=>{
+        const result=await refresh()
+        owner.view.rows.find(row=>row['rowid']==='READBACK-B')!['name']='不同的回读值'
+        return result
+      })
+      const first=await verify()
+      expect(first?.text).toContain('新增 READBACK-A 已对上')
+      expect(first?.text).toContain(`新增 READBACK-B ${hidden?'不可读取':mode==='different'?'字段不符':'已对上'}`)
+      expect(first?.text).not.toContain('不同的回读值')
+      if(mode==='hidden'||mode==='different'){
+        expect(owner.hasPendingBlueprintCommand).toBe(true)
+        hidden=true
+        await state.verifyUnconfirmedBlueprintWrites()
+        expect(owner.hasPendingBlueprintCommand).toBe(true)
+        expect(state.statusMessages.value[0]?.text).toContain('不可读取')
+        hidden=false
+        expect((await state.capturePlanningBatchCheck()!())?.type).toBe('success')
+      }else if(mode==='summary'){
+        expect(first?.type).toBe('warning')
+        expect(first?.text).toContain('原批回执未确认')
+        await expect(owner.save()).rejects.toThrow('原批回执未确认')
+      }else expect(first?.type).toBe('success')
+      expect(owner.hasPendingBlueprintCommand).toBe(mode==='summary')
+      if(mode==='replaced'){
+        vi.spyOn(owner.view,'refresh').mockRejectedValueOnce(Error('next unavailable'))
+        await expect(owner.addChildNodes(root.nodeId,[
+          {nodeId:'NEXT-A',fields:fields('NEXT-A')},{nodeId:'NEXT-B',fields:fields('NEXT-B')},
+        ])).rejects.toThrow('next unavailable')
+        expect((await verify())?.text).not.toContain('NEXT-A')
+        expect(owner.hasPendingBlueprintCommand).toBe(true)
+      }
+      expect(fixture.save).toHaveBeenCalledTimes(mode==='replaced'?2:1)
     }finally{ownerScope.stop()}
   })
 
@@ -801,7 +848,11 @@ describe('DevState 页面文件闭环', () => {
       await expect(owner.addChildNodes(root.nodeId,commands)).rejects.toThrow('transport timeout')
       expect(owner.hasUnconfirmedSave).toBe(true)
       candidates.length = 0
-      await expect(owner.save()).rejects.toThrow('SPARK_SAVE_NOT_APPLIED')
+      const check=state.capturePlanningBatchCheck()!
+      expect((await check())?.text).toContain('SPARK_SAVE_NOT_APPLIED')
+      expect(state.capturePlanningBatchCheck()).toBeUndefined()
+      expect((await check())?.text).toContain('已变化')
+      expect(fixture.save).toHaveBeenCalledTimes(2)
       expect(owner.hasUnconfirmedSave).toBe(false)
       expect(owner.hasPendingChildCreate).toBe(true)
       await expect(owner.save()).rejects.toThrow('拟绑定的数据空间已不在可见目录中')

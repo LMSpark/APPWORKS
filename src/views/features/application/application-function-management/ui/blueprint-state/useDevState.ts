@@ -25,6 +25,7 @@ import type { ProjectWorkspaceScope } from '@/platform-adapters/project/project-
 import { lowcodeApi, readLowcodePrincipal } from '@/platform-adapters/lowcode-http'
 import { APPLICATION_CATALOG_PROJECT_ID } from '@/platform-adapters/application-access/application-scope'
 import { hasPendingPageFileViews, hasUnconfirmedPageFileViews } from '@/platform-adapters/page-delivery/page-tool-file-dataview'
+import {describeBlueprintBatch} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-batch'
 import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import { BlueprintOwnerSession } from '@/services/project/blueprint-owner-session'
 import {
@@ -365,48 +366,54 @@ export function useDevState() {
       || (owner !== undefined && hasUnconfirmedPageFileViews(owner.dataSet))
   }
 
-  /** 只核验已捕获的提交或续办原命令。普通编辑仍由其保存入口处理。 */
-  async function verifyUnconfirmedBlueprintWrites(): Promise<void> {
-    const owner = blueprintWorkspaceDataView.value
-    if (!owner || allSaving.value || pageIoBusy.value || blueprintSaving.value || !hasUnconfirmedBlueprintWrite()) return
-    const lease = ownerSession.lease
-    const generation = ownerSession.generation
-    const workspace = currentEditor.value
-    const isCurrent = (): boolean => {
-      if (!lease || ownerSession.generation !== generation || currentEditor.value !== workspace ||
-        blueprintWorkspaceDataView.value !== owner) return false
-      try {
-        ownerSession.assertCurrent(lease)
-        return true
-      } catch {
-        // 已释放、重新接管或认证域变化，原结果不再投影到当前工作台。
-        return false
-      }
+  /** 仅返回原批的查证动作，点击时不得借当前工作区代验其他命令。 */
+  function capturePlanningBatchCheck(){
+    void externalDataViewRevision.value
+    const owner=blueprintWorkspaceDataView.value, generation=ownerSession.generation
+    const check=owner?.capturePendingBatchVerification()
+    if(!check)return undefined
+    return async()=>owner===blueprintWorkspaceDataView.value&&generation===ownerSession.generation?verifyWrites(check):undefined
+  }
+
+  async function verifyUnconfirmedBlueprintWrites():Promise<void>{await verifyWrites()}
+  async function verifyWrites(original?:NonNullable<ReturnType<BlueprintWorkspaceDataView['capturePendingBatchVerification']>>){
+    const owner=blueprintWorkspaceDataView.value,lease=ownerSession.lease
+    if(!owner||!lease||allSaving.value||pageIoBusy.value||blueprintSaving.value||!hasUnconfirmedBlueprintWrite())return
+    if(original&&(projectPlanningAiRunning.value||projectPlanningDocumentUploading.value))return
+    const generation=ownerSession.generation, workspace=currentEditor.value
+    const isCurrent=()=>{
+      if(ownerSession.generation!==generation||currentEditor.value!==workspace||blueprintWorkspaceDataView.value!==owner)return false
+      try{ownerSession.assertCurrent(lease);return true}catch{return false}
     }
-    if (!isCurrent()) return
-    allSaving.value = true
-    try {
-      if (pendingMountedPageDelete) await completePendingMountedPageDelete()
-      else if (pendingPageBindingCreate) await resumePendingPageBindingCreate()
-      else if (owner.hasPendingBlueprintCommand) await owner.save()
-      else await savePendingPageFiles(owner.dataSet, true)
-      if (!isCurrent()) return
-      if (hasUnconfirmedBlueprintWrite()) {
-        addStatus('仍有待核验的提交，请继续核对原命令及回执，勿重复提交。', 'warning')
-        return
+    if(!isCurrent())return
+    const report=(text:string,type:StatusMessage['type'])=>{
+      if(!isCurrent())return
+      addStatus(text,type)
+      return {text,type}
+    }
+    allSaving.value=true
+    try{
+      let confirmed='原提交已确认'
+      if(original){
+        const result=await original()
+        if(!isCurrent()||result.projectId!==owner.projectId)return
+        confirmed=describeBlueprintBatch(result)
+        if(!result.complete)return report(confirmed,'warning')
+      }else if(pendingMountedPageDelete)await completePendingMountedPageDelete()
+      else if(pendingPageBindingCreate)await resumePendingPageBindingCreate()
+      else if(owner.hasPendingBlueprintCommand)await owner.save()
+      else await savePendingPageFiles(owner.dataSet,true)
+      if(!isCurrent())return
+      if(hasUnconfirmedBlueprintWrite())return report(`${original?`${confirmed}。`:''}仍有待核验的提交，请继续核对原命令及回执，勿重复提交。`,'warning')
+      try{refreshBlueprintTreeProjection()}catch(error){
+        return report(`${confirmed}，蓝图刷新失败，请重新加载，勿重复提交。${String(error)}`,'warning')
       }
-      try {
-        refreshBlueprintTreeProjection()
-      } catch (error) {
-        if (isCurrent()) addStatus(`原提交已确认，蓝图刷新失败，请重新加载，勿重复提交。${String(error)}`, 'warning')
-        return
-      }
-      if (isCurrent()) addStatus('原提交已确认', 'success')
-    } catch (error) {
-      if (isCurrent()) addStatus(`原提交仍待核验：${String(error)}`, 'error')
-    } finally {
-      allSaving.value = false
-      if (isCurrent()) notifyExternalDataViewChanged()
+      return report(confirmed,'success')
+    }catch(error){
+      return report(`原提交仍待核验：${String(error)}`,'error')
+    }finally{
+      allSaving.value=false
+      if(isCurrent())notifyExternalDataViewChanged()
     }
   }
 
@@ -909,6 +916,7 @@ export function useDevState() {
     /** 检查蓝图、页面与关联视图是否仍有草稿。 */ hasAnyDirty,
     /** 检查蓝图是否有在途或未决提交。 */ hasPendingBlueprintWrite,
     /** 检查蓝图是否存在结果待核验的原提交。 */ hasUnconfirmedBlueprintWrite,
+    /** 按已派发的原节点批次回读，不能启动新保存。 */ capturePlanningBatchCheck,
     /** 依据原提交记录核实未决蓝图写入。 */ verifyUnconfirmedBlueprintWrites,
     /** 将其他编辑视图纳入本次工作区的状态检查。 */ registerExternalDataViewSession,
     /** 通知工作区外接视图的编辑状态已变化。 */ notifyExternalDataViewChanged,

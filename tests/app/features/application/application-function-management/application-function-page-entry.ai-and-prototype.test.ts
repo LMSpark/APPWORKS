@@ -144,7 +144,11 @@ describe('application function page AI and prototype', () => {
 
   it.each(['pending', 'textOnly', 'missing', 'review', 'switch', 'allow', 'reject'])('opens planning on the current blueprint view (%s)', async mode => {
     const {state, wrapper} = await setup({nodeId: 'NODE-1'})
-    if (mode === 'pending') vi.spyOn(state, 'hasUnconfirmedBlueprintWrite').mockReturnValue(true)
+    const check=vi.fn(async()=>({type:'warning' as const,text:'新增 A 已对上，修改 B 不可读取'}))
+    if (mode === 'pending') {
+      vi.spyOn(state, 'hasUnconfirmedBlueprintWrite').mockReturnValue(true)
+      state.capturePlanningBatchCheck.mockReturnValue(check)
+    }
     if (mode === 'missing' || mode === 'textOnly') state.projectPlanningAttachmentRef.value = ''
     if (mode === 'textOnly') state.planningRequirement.value = '仅按工单需求策划'
     const button = wrapper.findAll('button').find(item => item.text() === 'AI 策划')
@@ -163,6 +167,11 @@ describe('application function page AI and prototype', () => {
     if (mode === 'pending') {
       expect(dialog?.textContent).toContain('核验')
       expect(start?.disabled).toBe(true)
+      findButton('只核原批节点')!.click()
+      await flushPromises()
+      expect(check).toHaveBeenCalledOnce()
+      expect(dialog?.textContent).toContain('新增 A 已对上，修改 B 不可读取')
+      expect(state.runProjectPlanningDocumentImportAi).not.toHaveBeenCalled()
       return
     }
     if (mode === 'textOnly') {

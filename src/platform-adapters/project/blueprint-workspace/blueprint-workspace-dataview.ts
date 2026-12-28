@@ -8,6 +8,7 @@
  * 本类持有共享状态（代次、选中节点、树已加载标记、未确认账本），协作者只经具名宿主读取，并各自独占本簇私有状态。
  * AI用途：组织蓝图编辑时从本入口取得树和选中行，保存与取消共用原项目视图。
  */
+import type {DictionaryChoiceField} from '@spark-appworks/spark-reference-data'
 import {buildDataViewKey, DataViewFilter, RequestState, type DataRow, type DataSet, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
 import type {ProjectBlueprintRecord} from '@spark-appworks/spark-project-model'
@@ -45,11 +46,14 @@ const VIEW_NAME = BLUEPRINT_WORKSPACE_VIEW_NAME
 export class BlueprintWorkspaceDataView {
   static readonly #ownerLeases = new BlueprintOwnerLeaseIssuer()
   /** 创建编辑 owner，场景目录与蓝图视图都属于同一个页面运行实例。 */
-  static forEditing(dataSet: DataSet, projectId: string, options: Readonly<{
-    assertCurrent: () => void; dataSpaceCatalog: () => DataView | undefined
-  }>): BlueprintWorkspaceDataView {
+  static forEditing(
+    dataSet: DataSet,
+    projectId: string,
+    options: BlueprintEditingOptions,
+  ): BlueprintWorkspaceDataView {
     const owner = new BlueprintWorkspaceDataView(dataSet, projectId, options.assertCurrent)
     owner.#dataSpaceCatalog = options.dataSpaceCatalog
+    owner.#saves.trackNavigation(options.navigationChoices)
     return owner
   }
   /** 同一工作区与 scope key 上已停放、尚未被接管的租约。 */
@@ -235,6 +239,10 @@ export class BlueprintWorkspaceDataView {
     if (this.hasUnconfirmedSave) return true
     return this.view.rows.some(row => {const id=this.view.getPkKey(row);return id!==undefined&&(this.view.hasEditingChanges(id)||this.view.dirtyTracking.hasPendingChanges(id))})
   }
+  /** 上一次保存或恢复后，原字典条目的可读及一致状态。 */
+  get navigationChoiceState() {return this.#saves.navigationChoiceState}
+  /** 首次已派发的字典选用只能核原批。 */
+  get pendingNavigationChoices():boolean {return this.#ledger.readChoices!==undefined}
   /** 检查是否仍有待核验的原提交。 */
   public get hasUnconfirmedSave(): boolean {return this.view.hasUnconfirmedSave}
   /**
@@ -681,6 +689,7 @@ export class BlueprintWorkspaceDataView {
   /** 结束工作区并释放所持有的视图。 */
   public dispose(): void {
     this.#disposed = true
+    this.#saves.releaseNavigation()
     this.#revision++
     this.#nodeId = ''
     this.view.setCurrentRow(null)
@@ -787,6 +796,16 @@ export class BlueprintWorkspaceDataView {
     this.assertUsable()
   }
 }
+
+/** 由同一页面运行实例提供编辑、来源核验和租约检查。 */
+type BlueprintEditingOptions = Readonly<{
+  /** 只在持有当前项目和执行域租约时继续读写。 */
+  assertCurrent: () => void
+  /** 本次应用可引用的数据空间目录。 */
+  dataSpaceCatalog: () => DataView | undefined
+  /** 蓝图导航字段及各自的候选视图定位方式。 */
+  navigationChoices: readonly DictionaryChoiceField[]
+}>
 
 /** Confirm this exact workspace DataView is hosted by the PageRuntime DataSet for its scenario. */
 export function isBlueprintViewAttachedToRuntime(runtime: PageRuntime, scenarioId: string, workspace: BlueprintWorkspaceDataView): boolean {

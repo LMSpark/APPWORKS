@@ -22,7 +22,7 @@ AI用途：从选中节点追踪设计目标，区分预览、人工决定与已
         <RendererButton label="页面工具" :button-type="activeTab === 'pageDesign' ? 'primary' : 'default'" @click="selectTab('pageDesign')" />
         <RendererButton
           v-if="canSaveChanges || state.blueprintSaving.value"
-          label="保存蓝图修改"
+          :label="treeContext?.owner.pendingNavigationChoices ? (treeContext.owner.hasUnconfirmedSave ? '核验保存结果' : '重试回读') : '保存蓝图修改'"
           button-type="primary"
           :disabled="state.blueprintSaving.value"
           :loading="state.blueprintSaving.value"
@@ -130,6 +130,8 @@ AI用途：从选中节点追踪设计目标，区分预览、人工决定与已
             <h2>导航信息</h2>
             <RendererButton :label="desktop.readbackPending.value ? '重试桌面回读' : desktop.exists.value ? '取消桌面显示' : '+桌面'" :disabled="!desktop.view.value || desktop.busy.value"
               :loading="desktop.loading.value" @click="desktop.toggle" />
+            <RendererButton label="刷新字典选项" :loading="navigation.dictionaryLoading.value"
+              :disabled="state.blueprintSaving.value || treeContext.owner.pendingNavigationChoices" @click="navigation.refreshOptions" />
             <RendererButton label="核验当前节点" :disabled="verifying || !!verifyBlockedReason" :title="verifyBlockedReason"
               :loading="verifying" @click="verifyCurrentNode" />
           </div>
@@ -140,7 +142,7 @@ AI用途：从选中节点追踪设计目标，区分预览、人工决定与已
             :description="verifyResult.ok ? `核验通过：共核验 ${verifyResult.visitedNodeIds.length} 个节点` : formatBlueprintNodeVerifyFailure(verifyResult)" />
           <BlueprintNavigationConfig :navigation="navigation" :binding="treeBinding" :changed="state.notifyExternalDataViewChanged" />
           <BlueprintNavHostDialog :host="navHost" />
-          <BlueprintDesktopDialog :desktop="desktop" />
+          <BlueprintDesktopDialog :desktop="desktop" :navigation="navigation" />
         </template>
         <template v-else-if="isSelectedNodeReady && activeTab === 'dataSpace'">
           <div class="application-function-page__details-toolbar">

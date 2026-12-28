@@ -4,9 +4,9 @@
  * 边界：数据和权限均来自原 SPARK Data，切走节点保留原操作，重试回读不派发。
  * AI用途：导航宿主和桌面配置共用本模块校验原记录及真实回读。
  */
-import type {DictionaryChoiceCheck} from '@spark-appworks/spark-reference-data'
+import {DictionaryChoiceDraft, type DictionaryChoiceField,type DictionaryChoiceCheck} from '@spark-appworks/spark-reference-data'
 import type {DataRow,DataView} from '@spark-appworks/spark-data'
-import type {Ref} from 'vue'
+import {watch,type Ref} from 'vue'
 import type {BlueprintTreeContext} from '../use-application-function-page'
 
 /** 当前正式模型的标量记录主键。 */
@@ -165,6 +165,21 @@ function verifyReadback(original:OriginalSave,savedId:RecordKey):void{
   }
  }
  readResult()
+}
+
+/** 对话框只接收当前 DataView 的字段事件。待核回执仍由原记录持有。 */
+export function useNodeChoices(view:Readonly<Ref<DataView|undefined>>, fields:readonly DictionaryChoiceField[]) {
+  let draft: DictionaryChoiceDraft | undefined
+  watch(view,(target,_,cleanup)=>{
+    if (!target) return
+    const bound = new DictionaryChoiceDraft(target,fields)
+    draft=bound
+    cleanup(()=>{bound.dispose();draft=undefined})
+  },{flush:'sync',immediate:true})
+  return (id:RecordKey, guard:()=>void) => {
+    if (!draft) throw Error('原字典编辑窗口已失效')
+    return draft.verify([id],guard)
+  }
 }
 
 /** 提供树上下文、选中节点和存活检查，限定单条节点提交后的原目标回读。 */

@@ -10,6 +10,7 @@ import type {DevState} from '@/views/features/application/application-function-m
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {LOWCODE_APPLICATION_CATALOG_FORM_KEY} from '@/platform-adapters/api'
 import {BlueprintWorkspaceDataView, type BlueprintModuleCommand} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
+import {blueprintChoiceFields, navigationChoiceKeys} from '@/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-choice-keys'
 import {BLUEPRINT_DATA_SPACE_CATALOG_KEY} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
 import {LowcodeDictionary} from '@/platform-adapters/resources/structured-config/dictionary/resource'
@@ -43,7 +44,7 @@ export function installFunctionPageLifecycle() {
     disposals.splice(0).forEach(dispose => dispose())
     datasets.splice(0).forEach(dataSet => {if (!dataSet.destroyed) dataSet.destroy()})
   })
-  beforeEach(() => {fixtureState.allowRootCreate=false;fixtureState.failVersionRead=false;fixtureState.loseVersionReply=false;fixtureState.remapVersionKey=false;fixtureState.beforeReadVersions=undefined;fixtureState.versionHidden=[];fixtureState.desktopReceipt=undefined;fixtureState.execution = 'EXECUTION'; fixtureState.createChild = 'disabled'; fixtureState.patchRows = undefined; fixtureState.dimension = undefined; fixtureState.catalogModels = []; fixtureState.catalogFields = []; fixtureState.ledgerRows = []; fixtureState.applications = undefined; vi.mocked(loadLowcodeRuntimeScenario).mockReset(); aiRunner.run.mockReset()})
+  beforeEach(() => {fixtureState.allowRootCreate=false;fixtureState.loseNavigationReply=false;fixtureState.failVersionRead=false;fixtureState.loseVersionReply=false;fixtureState.remapVersionKey=false;fixtureState.beforeReadVersions=undefined;fixtureState.versionHidden=[];fixtureState.desktopReceipt=undefined;fixtureState.execution = 'EXECUTION'; fixtureState.createChild = 'disabled'; fixtureState.patchRows = undefined; fixtureState.dimension = undefined; fixtureState.catalogModels = []; fixtureState.catalogFields = []; fixtureState.ledgerRows = []; fixtureState.applications = undefined; vi.mocked(loadLowcodeRuntimeScenario).mockReset(); aiRunner.run.mockReset()})
 }
 
 function readPageInstance(): ReturnType<typeof useApplicationFunctionPage> {
@@ -223,7 +224,7 @@ export async function setup(query: Record<string, string | string[] | undefined>
   ]
   fixtureState.patchRows?.(rows)
   const view = ownerDataSet.getView('Base_NavigationInfo')!
-  const save = bindRows(view, rows,{crud:fixtureState.allowRootCreate})
+  const save = bindRows(view, rows,{crud:fixtureState.allowRootCreate,loseReply:fixtureState.loseNavigationReply})
   bindRows(ownerDataSet.getView('Base_NavigationInfo', 'savedProjectNodes')!, rows)
   bindAllViews(ownerDataSet, blueprintPagedata.tables, 'Base_DataModel', fixtureState.catalogModels)
   bindAllViews(ownerDataSet, blueprintPagedata.tables, 'Base_DataModel_Field', fixtureState.catalogFields)
@@ -248,6 +249,7 @@ export async function setup(query: Record<string, string | string[] | undefined>
     },
   })
   const spaceCatalogRows = ['SPACE-A', 'SPACE-B', 'SPACE-NEW', 'SPACE-FIRST', 'SPACE-LATER'].map(rowid => ({rowid, Name: '同名业务空间', sysid: 'ORIGINAL-APPLICATION'}))
+  const beforeChoiceRead = vi.fn<()=>void>()
   const dictionaryRows: DataRow[] = [{rowid: 'D1', typeid: 'NavigationType', val: '3', txt: '当前窗体'}]
   const statusScenario = 'FB291E325272007AEED8921C28B93CFD', memberScenario = '0C70F74793F9E858B71E0DBDEC784D57'
   const runtime = new PageRuntime({pageId: NAVIGATION, scenarioIds: [CATALOG, SPACE_CATALOG, LowcodeDictionary.editorScenarioId, statusScenario, memberScenario, DIMENSION, LEDGER],
@@ -265,7 +267,7 @@ export async function setup(query: Record<string, string | string[] | undefined>
           views: Object.fromEntries([['default', {autoLoad: false}], ...DICTIONARY_VIEWS.map(viewId => [viewId, {autoLoad: false, valueField: 'val', labelField: 'txt',
             filterExpression: {field: 'typeid', operator: 'eq', value: viewId}}])])}}})
         datasets.push(dictionary)
-        for (const viewId of DICTIONARY_VIEWS) bindRows(dictionary.getView('_Base_DictData', viewId)!, dictionaryRows)
+        for (const viewId of DICTIONARY_VIEWS) bindRows(dictionary.getView('_Base_DictData', viewId)!, dictionaryRows,{readRows:()=>{beforeChoiceRead();return dictionaryRows}})
         return dictionary
       }
       if (scenarioId === DIMENSION) {
@@ -299,6 +301,7 @@ export async function setup(query: Record<string, string | string[] | undefined>
   disposals.push(() => runtime.dispose())
   const owner = BlueprintWorkspaceDataView.forEditing(ownerDataSet, TARGET, {
     assertCurrent: () => {if (fixtureState.execution !== 'EXECUTION') throw new Error('owner执行应用已切换')},
+    navigationChoices: blueprintChoiceFields(navigationChoiceKeys,key=>runtime.resolveView(key)),
     dataSpaceCatalog: () => runtime.resolveView(BLUEPRINT_DATA_SPACE_CATALOG_KEY),
   })
   const selectedNode = ref<{nodeId: string}>()
@@ -368,7 +371,7 @@ export async function setup(query: Record<string, string | string[] | undefined>
   }})
   disposals.push(() => wrapper.unmount())
   await flushPromises()
-  return {page: readPageInstance(), state, owner, view, rows, spaceCatalogRows, save, wrapper, router, path, versionRows, versionSave, receiptSaves, dictionaryRows}
+  return {page: readPageInstance(), state, owner, view, rows, spaceCatalogRows, save, wrapper, router, path, versionRows, versionSave, receiptSaves, dictionaryRows, beforeChoiceRead}
 }
 
 /** 走页面真实入口，按当前模态窗口找按钮。缺少入口或按钮立即失败。 */

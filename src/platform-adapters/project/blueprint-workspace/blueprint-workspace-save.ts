@@ -5,6 +5,7 @@
  * 边界：只经同一蓝图 DataView 与 DataSet 保存；共享状态经 BlueprintSaveHost 与未确认账本读写；unknown 只核验原提交，不自动重发。
  * AI用途：保存节点后按原键逐字段核对正式值，结果未知时先追查原请求。
  */
+import {DictionaryChoiceDraft, type DictionaryChoiceCheck, type DictionaryChoiceField} from '@spark-appworks/spark-reference-data'
 import * as SparkData from '@spark-appworks/spark-data'
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
 import {LowcodeApiError} from '@/platform-adapters/api'
@@ -47,6 +48,41 @@ export class BlueprintWorkspaceSave {
   /** 通用字段回读不能为待核发布指针确认原请求。 */
   #publicationAwaitingReceipt = false
   #acceptedReceiptPending = false
+
+  #navigation: DictionaryChoiceDraft | undefined
+  #choiceFields: readonly DictionaryChoiceField[] = []
+  #choiceState: Awaited<ReturnType<DictionaryChoiceCheck['readback']>> | undefined
+
+  /** 只有编辑工作区装配正式字典。 */
+  trackNavigation(fields: readonly DictionaryChoiceField[]): void {
+    if (this.#navigation) throw Error('导航字典重复装配')
+    this.#navigation = new DictionaryChoiceDraft(this.view,fields)
+    this.#choiceFields = fields
+  }
+
+  /** 页面工作区退役时解除编辑监听。 */
+  releaseNavigation(): void {this.#navigation?.dispose()}
+
+  /** 由本次保存实际读到的结果，未核实不作当前有效提示。 */
+  get navigationChoiceState() {return this.#choiceState}
+
+  private async readNavigationChoices(revision:number, nodeId:string):Promise<void> {
+    const read = this.ledger.readChoices
+    if (!read) return
+    const stillRead = this.view.captureReadResult()
+    const check = () => {
+      this.host.assertTarget(revision,nodeId)
+      if (this.ledger.readChoices!==read) throw Error('原字典回读已失效')
+      stillRead()
+    }
+    try {
+      const result = await read(check)
+      check()
+      this.#choiceState = result
+    } catch (cause) {
+      throw Error('蓝图保存已确认，字典回读未完成，请重试回读，勿重新提交',{cause})
+    }
+  }
 
   /** 从保存宿主读取原视图，按共享账本中的提交范围核验回执。 */
   constructor(private readonly host: BlueprintSaveHost, private readonly ledger: BlueprintUnconfirmedLedger) {}
@@ -137,6 +173,7 @@ export class BlueprintWorkspaceSave {
   /** 仅提交本次明确指定的行键。 */
   async saveIds(targetIds?:Array<string|number>,expectedSavedCount?:number,progress?:SelectedNodeSaveProgress): Promise<void> {
     this.host.assertWritable()
+    this.#choiceState = undefined
     const verifyEdit = progress && !this.host.hasUnconfirmedSave() && !this.ledger.ids.length
       ? this.capturePublicationEdit() : undefined
     await this.host.lazyIdle()
@@ -169,6 +206,7 @@ export class BlueprintWorkspaceSave {
       const recoveredRow = this.view.rows.find(candidate => candidate['rowid'] === recoveryTargetId && candidate['SysId'] === this.projectId)
       if (!recoveredRow) throw new Error('蓝图 DataView 核验后未读回目标行')
       this.verifyReadBack('核验')
+      if (this.ledger.readChoices) await this.readNavigationChoices(revision,targetNodeId)
       this.ledger.clear()
       this.#acceptedReceiptPending=false
       this.host.clearPendingRoot()
@@ -208,6 +246,9 @@ export class BlueprintWorkspaceSave {
       }
     }
     if (bindings.size > 0) assertOrdinaryChanges()
+    const checkNavigation = this.#navigation?.verify(ids,()=>this.host.assertTarget(revision,targetNodeId))
+    const choices = checkNavigation ? await checkNavigation : undefined
+    choices?.assertCurrent()
     const patches=new Map(ids.map(key=>[key,this.view.getEditingPatch(key)]).filter((entry):entry is [string|number,Record<string,unknown>]=>entry[1]!==undefined))
     if ([...patches].some(([key,patch])=>{const target=this.view.rows.find(candidate=>this.view.getPkKey(candidate)===key);return !target||this.view.editActionState(target)!=='enabled'||Object.keys(patch).some(field=>this.view.fieldAccess(target,field).write!=='allowed')})) throw new Error('蓝图编辑包含当前查询不允许写入的字段')
     if (patches.size > 0) {
@@ -247,7 +288,17 @@ export class BlueprintWorkspaceSave {
     }
     const verification = new Map([...patches].filter(([key])=>changedIds.includes(key)))
     for (const [id, binding] of bindings) verification.set(id, {...verification.get(id), conid: binding.desired})
+    choices?.assertCurrent()
+    for (const id of changedIds) {
+      if (!this.view.dirtyTracking.isDirty(id)) continue
+      const diff = this.view.getDirtyChanges(id)
+      for (const {field} of this.#choiceFields) {
+        const change = diff[field]
+        if (change) verification.set(id,{...verification.get(id),[field]:change.to})
+      }
+    }
     this.ledger.stage([...changedIds], verification, {
+      readChoices: choices?.readback,
       originalDataSpaceBindings: new Map([...bindings].map(([id, binding]) => [id, binding.previous])),
       applyEditingRows: false,
     })
@@ -284,6 +335,7 @@ export class BlueprintWorkspaceSave {
     const saved = this.view.rows.find(candidate => candidate['rowid'] === verificationId && candidate['SysId'] === this.projectId)
     if (!saved) throw new Error('蓝图 DataView 保存后未读回目标行')
     this.verifyReadBack('保存后')
+    if (this.ledger.readChoices) await this.readNavigationChoices(revision,targetNodeId)
     this.ledger.clear()
     this.#acceptedReceiptPending=false
   }
@@ -295,6 +347,7 @@ export class BlueprintWorkspaceSave {
       if (!row) throw new Error(`蓝图行 ${String(key)} ${operation}未读回`)
       if (Object.hasOwn(patch, 'conid')) this.view.captureReadRow(row, ['rowid', 'SysId', 'conid'])()
       for (const [field, value] of Object.entries(patch)) {
+        if (this.#choiceFields.some(binding=>binding.field===field)) this.view.captureReadRow(row,['rowid','SysId',field])()
         if (!Object.is(row[field], value)) {
           const detail = operation === '保存后' ? '保存后读回不一致' : '核验回读不一致'
           throw new Error(`蓝图字段 ${field} ${detail}`)

@@ -52,7 +52,7 @@
 
 2026-12-19 第 1177 批（03-03-03-02-02，本地）。[宿主工具来源](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L413)每次装配只取一次。未选用工具的原生页仍用节点身份。已选用的工具提供函数返回空值、假值或同名仿造对象时，在创建实例和读取业务场景前报错。[六种无效来源与恢复](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L578)复核零查询，重试后以独立工具 ID 打开并首读一次。未证实服发布版本和数据授权。
 
-2026-12-19 第 1176 批（03-03-03-02-01，本地）。已有任务绑定工具时，[文件创建前预检](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-blueprint-load-save.ts#L280)与[绑定提交](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L669)沿用当前节点菜单可见、子项显示和分组设置。[隐藏任务](../../tests/app/dev/dev-state-mounted-page-tool.test.ts#L1019)分别以开关可写与只读验证，三文件各写一次，蓝图一次提交后目标已更新，仍隐藏、不展开子项且保留分组。未验实服及个人导航投影。
+2026-12-19 第 1176 批（03-03-03-02-01，本地）。已有任务绑定工具时，[文件创建前预检](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-blueprint-load-save.ts#L280)与[绑定提交](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L670)沿用当前节点菜单可见、子项显示和分组设置。[隐藏任务](../../tests/app/dev/dev-state-mounted-page-tool.test.ts#L1019)分别以开关可写与只读验证，三文件各写一次，蓝图一次提交后目标已更新，仍隐藏、不展开子项且保留分组。未验实服及个人导航投影。
 
 2026-12-18 第 1067 批（03-03-03-02-03，本地验证）。蓝图选择与[应用创建](03-01-identity.md#验收标准)共用[当前企业主键检查](../../src/platform-adapters/tenant/enterprise-identity.ts#L10)，不能按人员所属企业补造缺失的企业身份。
 
@@ -84,7 +84,7 @@
 
 2026-12-14 第 396 批（本地验证）。[节点查找](../../packages/spark-app/src/router/page-runtime-pool.ts#L421)核对导航树中节点 ID 唯一性，禁用分支同 ID 仍有歧义。不同节点可共用页面。[四项反例与对照](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L526)核首次冲突不读回执和场景，运行中出现冲突后恢复原树也不复用失效调用。实服待验。
 
-2026-12-14 第 389 批（本地验证）。[正式导航模型](../../src/platform-adapters/resources/system/project-blueprint/model-rules.ts#L47)按桌面、移动地址分别核对配置工具声明。改变主场景时核对受影响地址，声明依赖必须可读。[共同修改](../../tests/runtime/data-space/blueprint-navigation-model-rules.test.ts#L123)验证原地址冲突保留草稿，修正后仅交原键、conid 和对应地址并重开。[批量新增](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L206)重复附加场景整批零暂存。仅适用于已有 scenarioInputs 和 additionalScenarioIds，未将通用 nodeInputs 写入地址。
+2026-12-14 第 389 批（本地验证）。[正式导航模型](../../src/platform-adapters/resources/system/project-blueprint/model-rules.ts#L47)按桌面、移动地址分别核对配置工具声明。改变主场景时核对受影响地址，声明依赖必须可读。[共同修改](../../tests/runtime/data-space/blueprint-navigation-model-rules.test.ts#L123)验证原地址冲突保留草稿，修正后仅交原键、conid 和对应地址并重开。[批量新增](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L207)重复附加场景整批零暂存。仅适用于已有 scenarioInputs 和 additionalScenarioIds，未将通用 nodeInputs 写入地址。
 
 2026-12-14 第 388 批（本地验证）。[命名视图输入](../../packages/spark-project-model/src/page/node-inputs.ts#L91)即使省略可选值，也拒绝同场景共用参数占用该名称。声明指向的视图在[实际装配时](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L624)核验，延迟场景失败独立释放。[宿主联测](../../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L309)核准省略时保留详情原配置，显式传入 K 仅影响详情，列表保持自身范围。业务节点正式声明来源仍待核。
 
@@ -102,11 +102,11 @@
 
 2026-12-13 第六十七批（1 批）核配置页交付。菜单根应用、可用节点唯一性、正式主场景、工具、路径和三文件版本须同时相符。同路径错场景、跨应用菜单和重键均不得通过。[配置页交付用例](../../tests/app/features/application/application-function-management/application-function-page-entry.dimension-and-delivery.test.ts#L638)另核场景缺失、三文件版本缺项和正常交付。
 
-2026-12-13 第六十六批（1 批）核保存后子树读取。项目、节点和父级字段须可读，原查询失效、节点重键时拒绝核验。仅向核验方交付可读的必要字段。[保存后读取](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L535)核三项身份不可读、查询替换和字段投影。[重键反例](../../tests/app/features/application/application-function-management/blueprint-node-verify.test.ts#L121)双向换序均拒绝。
+2026-12-13 第六十六批（1 批）核保存后子树读取。项目、节点和父级字段须可读，原查询失效、节点重键时拒绝核验。仅向核验方交付可读的必要字段。[保存后读取](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L536)核三项身份不可读、查询替换和字段投影。[重键反例](../../tests/app/features/application/application-function-management/blueprint-node-verify.test.ts#L121)双向换序均拒绝。
 
 2026-12-13 第六十五批（1 批）核已保存子树的 Vue 交付。按应用资源路径匹配，保留调用参数和片段，公共入口不得冒充应用交付，原入口仍核精确身份。[路径匹配](../../tests/app/features/application/application-function-management/blueprint-node-verify.test.ts#L102)验证同路径重复登记和参数保留。[子树核验](../../tests/app/features/application/application-function-management/application-function-page-entry.dimension-and-delivery.test.ts#L596)区分应用页、原机构目录、公共登录和缺失页面。
 
-2026-12-13 第六十四批（1 批）核蓝图桌面和移动导航的页面作用域。正式模型和批量新增须拒绝跨域登记页面，保留原编辑，独立修改另一地址不重验历史值。[批量新增](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L188)改前接纳移动端登录页，改后整批零暂存。[模型提交](../../tests/runtime/data-space/blueprint-navigation-model-rules.test.ts#L105)核命名视图、DataSet Plan 拒绝越域以及合法移动地址保存重开。
+2026-12-13 第六十四批（1 批）核蓝图桌面和移动导航的页面作用域。正式模型和批量新增须拒绝跨域登记页面，保留原编辑，独立修改另一地址不重验历史值。[批量新增](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L189)改前接纳移动端登录页，改后整批零暂存。[模型提交](../../tests/runtime/data-space/blueprint-navigation-model-rules.test.ts#L105)核命名视图、DataSet Plan 拒绝越域以及合法移动地址保存重开。
 
 同页从两个节点进入，核入口实参、固定值、缺失与显式空、false 和 0。关闭一个实例后另一个仍能办理。
 

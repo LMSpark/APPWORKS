@@ -13,7 +13,7 @@ import {hostParameterKey} from './blueprint-choice-keys'
 import {toErrorMessage} from '@spark-appworks/spark-utils'
 import type {BlueprintTreeContext} from '../use-application-function-page'
 import {readBlueprintCurrentText} from '../application-function-page-contract'
-import {BlueprintNodeSave, createBlueprintNodeScope} from './blueprint-node-save'
+import {BlueprintNodeSave, createBlueprintNodeScope, useNodeChoices} from './blueprint-node-save'
 
 const HOST_TABLE = 'Base_Navigation_DataRelation'
 const HOST_VIEW = 'byNode'
@@ -65,6 +65,7 @@ function hostParameter(view: DataView, id: Id) {
 /** 导航宿主状态与动作。 */
 export function useBlueprintNavHost(input: BlueprintNavHostInput) {
   const view = shallowRef<DataView>()
+  const verifyType = useNodeChoices(view,[{field:'paramType',options:parameterOptions,read:raw=>parameterDocument(raw)['type']}])
   const loading = ref(false)
   const busy = ref(false)
   const error = ref('')
@@ -239,7 +240,7 @@ export function useBlueprintNavHost(input: BlueprintNavHostInput) {
     if (value === undefined || value === '') return undefined
     if (typeof value !== 'string') throw Error('参数处理方式必须为文本')
     if (parameterDocument(original)['type'] === value) return undefined
-    return DictionaryConsumer.verifyChoices([{view:parameterOptions(),value}],check)
+    return verifyType(id,check)
   }
 
   async function save(): Promise<void> {

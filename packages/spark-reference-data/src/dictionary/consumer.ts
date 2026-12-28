@@ -109,7 +109,7 @@ async function compareChoices(references: readonly ChoiceReference[], assertScop
       await fresh.refresh()
       assertScope()
       const current = selectedChoice({view:fresh,value})?.reference
-      if (!current) return 'missing'
+      if (!current) return fresh.rows.some(row => row['rowid']===id) ? 'changed' : 'missing'
       return current.id === id && current.type === type && current.label === label ? 'current' : 'changed'
     })
     assertScope()
@@ -138,12 +138,23 @@ export class DictionaryConsumer {
     }
   }
 
-  /** 仅核本次采用的值。独立读原类型，保持原选择器和历史显示不变。 */
-  static async verifyChoices(selections: readonly SelectedChoice[], check: () => void): Promise<DictionaryChoiceCheck> {
+  /** 从选用当时的正式行提取标识。返回值不携带原行和查询权限。 */
+  static captureChoice(selection: SelectedChoice): ChoiceReference {
+    const original = selectedChoice(selection)
+    if (!original) throw Error('原字典值已不可见或类型已变化，请重新选择')
+    return Object.freeze(original.reference)
+  }
+
+  /** 只核选用时已确认的原条目。刷新后同值换键或改名也须重选。 */
+  static async verifyChoices(selections: readonly ChoiceReference[], check: () => void): Promise<DictionaryChoiceCheck> {
     check()
     const targets = selections.map(selection => {
       const original = selectedChoice(selection)
       if (!original) throw Error('原字典值已不可见或类型已变化，请重新选择')
+      const {id,type,label} = original.reference
+      if (selection.id!==id || selection.type!==type || selection.label!==label) {
+        throw Error('原字典条目或显示名称已变化，请重新选择')
+      }
       return original
     })
     const assertCurrent = () => {

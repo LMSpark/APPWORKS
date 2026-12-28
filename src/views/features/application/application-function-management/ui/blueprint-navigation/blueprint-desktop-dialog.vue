@@ -9,6 +9,7 @@ AI用途：调整桌面字段分组或标签时只改模板。
   <RendererDialog v-if="desktop.dialogOpen.value && viewKey" :model-value="true" title="新增桌面" width="900px"
     :append-to-body="true" :close-disabled="desktop.busy.value || desktop.unknown.value" @update:model-value="desktop.cancelCreate">
     <DisplayAlert v-if="desktop.dialogError.value" :description="desktop.dialogError.value" alert-type="error" />
+    <DisplayAlert v-if="navigation.dictionaryError.value" :description="navigation.dictionaryError.value" alert-type="warning" />
     <RendererForm :data-view-key="viewKey" context-data-member="currentRow" :auto-columns="false" :show-data-view-meta="false"
       :grid-columns="2" label-width="110px">
       <RendererDivider class="blueprint-desktop__divider" content-position="left" content="系统基本信息" />
@@ -29,8 +30,10 @@ AI用途：调整桌面字段分组或标签时只改模板。
       <FieldSelect :data-view-key="viewKey" data-member="currentRow" data-field="IconStyle" label="图标风格" value-separator="" :option-data-view-key="desktopChoiceKeys.IconStyle" :clearable="true" />
     </RendererForm>
     <template #footer>
+      <RendererButton v-if="!desktop.unknown.value && !desktop.readbackPending.value" label="刷新字典选项"
+        :disabled="desktop.busy.value" :loading="navigation.dictionaryLoading.value" @click="navigation.refreshOptions" />
       <RendererButton label="取消" :disabled="desktop.busy.value || desktop.unknown.value" @click="desktop.cancelCreate()" />
-      <RendererButton :label="desktop.readbackPending.value ? '重试回读' : desktop.unknown.value ? '核验保存结果' : '保存'" button-type="primary" :loading="desktop.busy.value" @click="desktop.saveCreate" />
+      <RendererButton :disabled="navigation.dictionaryLoading.value" :label="desktop.readbackPending.value ? '重试回读' : desktop.unknown.value ? '核验保存结果' : '保存'" button-type="primary" :loading="desktop.busy.value" @click="desktop.saveCreate" />
     </template>
   </RendererDialog>
 
@@ -49,10 +52,11 @@ AI用途：调整桌面字段分组或标签时只改模板。
 import {computed} from 'vue'
 import * as SparkComponent from '@spark-appworks/spark-component'
 import {desktopChoiceKeys} from './blueprint-choice-keys'
+import type {useBlueprintNavigation} from './use-blueprint-navigation'
 import type {useBlueprintDesktop} from './use-blueprint-desktop'
 
 const {DisplayAlert, FieldCheckbox, FieldNumber, FieldSelect, FieldText, RendererButton, RendererDialog, RendererDivider, RendererForm} = SparkComponent
-const props = defineProps<{desktop: ReturnType<typeof useBlueprintDesktop>}>()
+const props = defineProps<{desktop: ReturnType<typeof useBlueprintDesktop>; navigation:ReturnType<typeof useBlueprintNavigation>}>()
 const viewKey = computed(() => props.desktop.viewKey.value)
 
 </script>

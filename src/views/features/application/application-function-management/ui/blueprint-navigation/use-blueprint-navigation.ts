@@ -6,8 +6,7 @@
  * AI用途：调整导航配置页签时在此维护候选视图，不另建导航草稿、候选常量或直调接口。
  */
 import {computed, ref, watch, type Ref} from 'vue'
-import {desktopChoiceKeys, navigationChoiceKeys} from './blueprint-choice-keys'
-import {DictionaryConsumer} from '@spark-appworks/spark-reference-data'
+import {navigationChoiceKeys} from './blueprint-choice-keys'
 import {toErrorMessage} from '@spark-appworks/spark-utils'
 import type {BlueprintTreeContext} from '../use-application-function-page'
 import {readBlueprintCurrentText} from '../application-function-page-contract'
@@ -26,40 +25,11 @@ export type BlueprintNavigationInput = Readonly<{
   loadDictionaries: () => Promise<void>
 }>
 
-/** 只复核本次写入的非空候选。清空或未参与提交的历史值不依赖当前可见性。 */
-export function verifyBlueprintChoices(context:BlueprintTreeContext, read:()=>Readonly<Record<string,unknown>>|undefined,
-  input:BlueprintChoiceCheck) {
-  const keys = input.desktop ? desktopChoiceKeys : navigationChoiceKeys
-  const draft = read()
-  const fields = Object.entries(keys).map(([name,key])=>({name,key,value:draft?.[name]}))
-  const selections = fields.flatMap(({name,key,value})=>{
-    if(value===undefined||value===null||value==='')return []
-    if (typeof value !== 'string' && typeof value !== 'number') throw Error(`无效的 ${name} 字典值`)
-    const view = context.runtime.resolveView(key)
-    if (!view) throw Error(`缺少 ${name} 的正式字典`)
-    return [{view,value}]
-  })
-  if (!selections.length) return undefined
-  const check = () => {
-    input.assertCurrent()
-    const latest = read()
-    if (fields.some(({name,value})=>!Object.is(latest?.[name],value))) throw Error('字典选值已变化，请重新确认')
-  }
-  return DictionaryConsumer.verifyChoices(selections,check)
-}
-
-/** 保存时的目标类型和原业务视图守卫。 */
-type BlueprintChoiceCheck = Readonly<{
-  /** 新增桌面只复核桌面字段，导航只复核原行修改。 */
-  desktop:boolean
-  /** 每次读取后检查项目、节点及页面存活。 */
-  assertCurrent():void
-}>
-
 /** 导航配置页签状态。 */
 export function useBlueprintNavigation(input: BlueprintNavigationInput) {
   const dictionaryError = ref('')
   const dictionaryReady = ref(false)
+  const dictionaryLoading = ref(false)
   let dictionaryRequest = 0
   const {NavigationType:openModeOptionsKey,NavigationShowType:showTypeOptionsKey,
     ChildItemLocation:placementOptionsKey,HorizontalAlignment:alignmentOptionsKey} = navigationChoiceKeys
@@ -70,20 +40,26 @@ export function useBlueprintNavigation(input: BlueprintNavigationInput) {
     return !!owner && owner.nodeId === input.selectedNodeId.value && readBlueprintCurrentText(owner, 'conType') === 'Model'
   })
 
-  watch([input.active, () => input.context()?.runtime.instanceId, input.selectedNodeId], async ([active]) => {
+  async function refreshOptions():Promise<void> {
     const request = ++dictionaryRequest
     dictionaryReady.value = false
     dictionaryError.value = ''
-    if (active !== true || input.context() === undefined) return
+    dictionaryLoading.value = input.active() && input.context() !== undefined
+    if (!dictionaryLoading.value) return
     try {
       await input.loadDictionaries()
       if (request === dictionaryRequest) dictionaryReady.value = true
     } catch (cause) {
       if (request === dictionaryRequest) dictionaryError.value = `导航字典读取失败：${toErrorMessage(cause)}`
+    } finally {
+      if (request === dictionaryRequest) dictionaryLoading.value = false
     }
-  }, {immediate: true})
+  }
+  watch([input.active, () => input.context()?.runtime.instanceId, input.selectedNodeId],refreshOptions,{immediate:true})
 
   return {
+    refreshOptions,
+    dictionaryLoading,
     dictionaryReady,
     dictionaryError,
     openModeOptionsKey,

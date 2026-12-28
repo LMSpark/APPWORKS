@@ -1,4 +1,5 @@
 import {describe, expect, it, vi} from 'vitest'
+import {blueprintChoiceFields, navigationChoiceKeys} from '@/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-choice-keys'
 import {DataSet, DataSpaceApiError, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
 import {BlueprintWorkspaceDataView} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
@@ -732,7 +733,7 @@ it.each(['single', 'siblings', 'parents'])('rechecks approval before preparing a
   const fixture = createFixture({allowChild:true, editableByRow:{'NAV-ROOT':fields,'NAV-GROUP':fields}})
   const {view, dataSet} = fixture
   const owner = BlueprintWorkspaceDataView.forEditing(dataSet, PROJECT, {
-    assertCurrent: () => undefined, dataSpaceCatalog: () => view,
+    assertCurrent: () => undefined, dataSpaceCatalog: () => view, navigationChoices:blueprintChoiceFields(navigationChoiceKeys,()=>undefined),
   })
   await owner.loadProjectTree()
   const child = {nodeId:'NEW-1', parentNodeId:'NAV-ROOT', fields:{conid:'SCENE-A',name:'工单',NavigationUrl:'cfg:orders',FunOrderValue:3}}

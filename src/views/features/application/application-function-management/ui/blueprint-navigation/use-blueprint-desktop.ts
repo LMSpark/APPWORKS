@@ -11,8 +11,8 @@ import type {DictionaryChoiceCheck} from '@spark-appworks/spark-reference-data'
 import {toErrorMessage} from '@spark-appworks/spark-utils'
 import type {BlueprintTreeContext} from '../use-application-function-page'
 import {readBlueprintCurrentText} from '../application-function-page-contract'
-import {BlueprintNodeSave, createBlueprintNodeScope} from './blueprint-node-save'
-import {verifyBlueprintChoices} from './use-blueprint-navigation'
+import {BlueprintNodeSave, createBlueprintNodeScope, useNodeChoices} from './blueprint-node-save'
+import {blueprintChoiceFields, desktopChoiceKeys} from './blueprint-choice-keys'
 
 const DESKTOP_TABLE = 'Base_Desktop_System'
 const DESKTOP_VIEW = 'byNode'
@@ -34,6 +34,7 @@ export type BlueprintDesktopInput = Readonly<{
 /** 桌面显示状态与动作。 */
 export function useBlueprintDesktop(input: BlueprintDesktopInput) {
   const view = shallowRef<DataView>()
+  const verifyDesktop = useNodeChoices(view,blueprintChoiceFields(desktopChoiceKeys,key=>input.context()?.runtime.resolveView(key)))
   const nodeId = ref('')
   const loading = ref(false)
   const busy = ref(false)
@@ -165,9 +166,7 @@ export function useBlueprintDesktop(input: BlueprintDesktopInput) {
       const id = nodeId.value
       let choices: DictionaryChoiceCheck | undefined
       if (!recordSave.pending && !target.hasUnconfirmedSave) {
-        const context = input.context()
-        if (!context) throw Error('原桌面节点已失效')
-        const check = verifyBlueprintChoices(context,()=>target.getEditingRow(id) ?? target.currentRow ?? undefined,{desktop:true,assertCurrent})
+        const check = verifyDesktop(id,assertCurrent)
         if (check) choices = await check
       }
       const result = await recordSave.commit({view:target,id,operation:'create',nodeId:id,scope:'desktop',choices,assertCurrent})

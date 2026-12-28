@@ -10,6 +10,8 @@
 
 [DictionaryConsumer](src/dictionary/consumer.ts) 为[导航配置](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts)刷新本次命名选项，为 [Excel 字段映射](../../src/platform-adapters/resources/semi-structured/excel-import/mapping-references.ts)按定义键复核采用的输出。重新查询不改变字典维护页的选择。正式写入的并发检查仍由服务端负责。
 
+[DictionaryChoiceDraft](src/dictionary/choice-draft.ts) 在首次编辑前绑定业务 DataView 和各字段的候选视图。选用时捕获原类型、条目键、原生值及显示名。再次加载候选不会改变原选择。保存前对原变更行调用 `verify`，派发前调用 `assertCurrent`。提交后只用原批的 `readback` 复查，已确认但查询失败保留原批，禁止重发。无变化的历史值不按当前候选重挂。业务视图释放时解除监听。
+
 [PhysicalSource](src/physical-source.ts) 供 [Excel 换表](../../src/platform-adapters/resources/semi-structured/excel-import/target-selection.ts)和[字段引用](../../src/platform-adapters/resources/semi-structured/excel-import/mapping-references.ts)共用。换表按原应用、数据库关系和登记键核完整列及物理类型。引用只比较所选输出，原表与视图沿用表优先及别名规则。两者通过原 DataTable 的独立查询视图读取目录，不加载目标业务记录，不占用选择器。目录重查与正式写入之间的版本条件由服务端保证。
 
 [verifyDimensionReferences](src/dimension-reference.ts) 由[来源绑定编辑器](../../src/platform-adapters/resources/structured-config/dimension-source/binding-editor.ts)调用。选用目标或启用绑定时，先固定原候选结果，等模型及台账检查完成，再以原正式键在同表的独立视图核对编码、状态、版本和有效期。期间变化时保留草稿，使用“刷新目标维度”重读候选，核对后显式保存。相同编码不能替换原键。原提交待核时只查原次。

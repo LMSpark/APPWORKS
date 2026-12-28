@@ -11,7 +11,7 @@ import type { DataView, DataSet, DataSetSaveChangesResult, DataViewSourceWriteAt
 import type { PageRuntime } from '@spark-appworks/spark-project-model'
 import { lowcodeApi } from '@/platform-adapters/lowcode-http'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/resources/application/catalog-scenario-identity'
-import { blueprintChoiceKeys } from '../blueprint-navigation/blueprint-choice-keys'
+import { blueprintChoiceFields, blueprintChoiceKeys, navigationChoiceKeys } from '../blueprint-navigation/blueprint-choice-keys'
 import { DictionaryConsumer } from '@spark-appworks/spark-reference-data'
 import { LowcodeDictionary } from '@/platform-adapters/resources/structured-config/dictionary/resource'
 import { assembleLowcodeRuntimeScenario, loadLowcodeRuntimeScenario } from '@/platform-adapters/data-space/runtime'
@@ -340,6 +340,7 @@ async function loadBlueprintWorkspaceDataView():Promise<BlueprintWorkspaceDataVi
     try{
       let assertLease:()=>void=()=>{throw new Error('蓝图 DataView owner 尚未取得活动租约')}
       session=BlueprintWorkspaceDataView.forEditing(dataSet,projectKey,{assertCurrent:()=>assertLease(),
+        navigationChoices:blueprintChoiceFields(navigationChoiceKeys,key=>runtime.resolveView(key)),
         dataSpaceCatalog:()=>runtime.resolveView(BLUEPRINT_DATA_SPACE_CATALOG_KEY)})
       const bundle=BlueprintWorkspaceDataView.acquire({key:bundleKey,workspace,scopeFingerprint,executionProjectId,runtime,session:runtimeSession,blueprint:session,attachment:new BlueprintLeaseAttachment()})
       assertLease=()=>ctx.ownerSession.assertCurrent(bundle)

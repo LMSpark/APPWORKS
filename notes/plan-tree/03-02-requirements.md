@@ -73,9 +73,9 @@
 
 2026-12-14 第 368 批（本地验证）。[策划输入](../../src/services/project-planning/project-planning-ai-runner.ts#L433)在派发前、确认回读后逐节点核对原应用。首次装载复用模型校验。应用不符时派发前零写入，已确认保存则保留回执、拒绝覆盖编辑器且不重发。见[四项反例](../../tests/app/services/project-planning-ai-runner.test.ts#L502)。
 
-2026-12-14 第 270 批（03-02-02，本地验证）。多行更新在[暂存前](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts#L500)核对原查询和所有目标的后续编辑，预检结果仅限原工作区使用一次。[七项用例](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L251)覆盖重新查询、后续人工编辑、复制、跨工作区、重复暂存及正常更新和混合保存。
+2026-12-14 第 270 批（03-02-02，本地验证）。多行更新在[暂存前](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts#L508)核对原查询和所有目标的后续编辑，预检结果仅限原工作区使用一次。[七项用例](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L252)覆盖重新查询、后续人工编辑、复制、跨工作区、重复暂存及正常更新和混合保存。
 
-2026-12-14 第 269 批（03-02-02，本地验证）。单叶、多叶、混合新增均由[原树更新命令](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L49)传入原名称、需求及目标字段。[重载预检](../../src/platform-adapters/project/blueprint-workspace/blueprint-node-form.ts#L135)在编辑前拒绝原值变化、字段增减或目标值不符。[DataView 五例](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L289)覆盖合法差异和四项拒绝，拒绝时无暂存及保存请求。
+2026-12-14 第 269 批（03-02-02，本地验证）。单叶、多叶、混合新增均由[原树更新命令](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L49)传入原名称、需求及目标字段。[重载预检](../../src/platform-adapters/project/blueprint-workspace/blueprint-node-form.ts#L135)在编辑前拒绝原值变化、字段增减或目标值不符。[DataView 五例](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L290)覆盖合法差异和四项拒绝，拒绝时无暂存及保存请求。
 
 2026-12-14 第 268 批（03-02-02，本地验证）。[工作区投影](../../src/services/project-planning/project-planning-ai-runner.ts#L455)按本次命令核对改名和需求，未改字段仍以原输入为准。正式记录已保存但投影过期时保留原回执，拒绝覆盖工作区。[单叶六例](../../tests/app/services/project-planning-ai-runner.test.ts#L318)覆盖两项合法变更、两项过期投影和两项并发改动。
 

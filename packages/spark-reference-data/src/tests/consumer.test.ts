@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest'
 import {DataSet} from '@spark-appworks/spark-data'
-import {DictionaryConsumer} from '../index'
+import {DictionaryChoiceDraft,DictionaryConsumer} from '../index'
 
 function definitionFixture() {
   const modelName = '_Base_DictType'
@@ -75,7 +75,8 @@ it('refreshes other named views after an earlier denial and rejects a stale call
       }
     }})
     await DictionaryConsumer.refreshOptions([first,second],()=>undefined)
-    const verify = (value:string|number) => DictionaryConsumer.verifyChoices([{view:first,value}],()=>undefined)
+    const picked = DictionaryConsumer.captureChoice({view:first,value:'0'})
+    const verify = async (value:string|number) => DictionaryConsumer.verifyChoices([DictionaryConsumer.captureChoice({view:first,value})],()=>undefined)
     const textChoice = await verify('0')
     const numericChoice = await verify(0)
     numericChoice.assertCurrent()
@@ -89,6 +90,10 @@ it('refreshes other named views after an earlier denial and rejects a stale call
     await verify(0)
     expect(first.rows[0]?.['rowid']).toBe('E')
     await expect(verify('absent')).rejects.toThrow('不可见')
+    await first.refresh()
+    await expect(DictionaryConsumer.verifyChoices([picked],()=>undefined)).rejects.toThrow('重新选择')
+    expect(Object.isFrozen(picked)).toBe(true)
+    await verify('0')
     rejected=true
     await expect(DictionaryConsumer.refreshOptions([first,second],()=>undefined)).rejects.toThrow('读取被拒绝')
     expect(second.rows[0]?.['txt']).toBe('新选项')
@@ -119,4 +124,58 @@ it('rejects an unchanged dictionary name and fields when its original owning app
     hidden.add('AppId')
     await expect(verify()).rejects.toThrow(/所属应用/)
   } finally {data.destroy()}
+})
+
+it.each(['换键','改名','改值','撤销','查询未读全','释放'])('字典引用跟随原行和原选项，重读发现%s后不冒用新键',async mode=>{
+  const data=DataSet.fromJson({scenarioId:'choices',tables:{
+    Items:{modelBinding:{modelId:'items',modelName:'Items'},columns:[{name:'id',type:'number',isPrimaryKey:true},{name:'choice',type:'string'}],
+      views:{default:{autoLoad:false}}},
+    _Base_DictData:{modelBinding:{modelId:'source',modelName:'_Base_DictData'},
+      columns:['rowid','typeid','val','txt'].map(name=>({name,type:'string',isPrimaryKey:name==='rowid'})),
+      views:{default:{autoLoad:false}}},
+  }})
+  const source=data.getView('Items')!, options=data.getView('_Base_DictData')!
+  source.commitMode='staged'
+  source.bindQueryExecutor({executeQuery:async()=>({
+    rows:[{id:1,choice:'old'},{id:2,choice:'old'}],total:2,countReported:true,resultPrimaryKey:'id',rowKey:row=>row['id'],assertIdentity:()=>undefined,
+    readFieldAccess:()=>'visible',fieldAccess:()=>({read:'visible',write:'allowed',component:'editable',required:false,writeMode:'editable'}),
+    addActionState:()=>'hidden',editActionState:()=>'enabled',deleteActionState:()=>'hidden',createChildActionState:()=>'hidden',viewActionState:()=>'enabled',
+  })})
+  options.filterExpression={field:'typeid',operator:'eq',value:'T'}
+  const entry={rowid:'entry',typeid:'T',val:'a',txt:'甲'}
+  const reply={rows:[entry],total:1}
+  options.bindQueryExecutor({executeQuery:async()=>({
+    ...reply,rows:structuredClone(reply.rows),countReported:true,resultPrimaryKey:'rowid',rowKey:row=>row['rowid'],assertIdentity:()=>undefined,
+    readFieldAccess:()=>'visible',fieldAccess:()=>({read:'visible',write:'denied',component:'readonly',required:false,writeMode:'readonly'}),
+    addActionState:()=>'hidden',editActionState:()=>'hidden',deleteActionState:()=>'hidden',createChildActionState:()=>'hidden',viewActionState:()=>'enabled',
+  })})
+  const guard=()=>undefined
+  const draft=new DictionaryChoiceDraft(source,[{field:'choice',options:()=>options}])
+  try {
+    await source.refresh()
+    await options.refresh()
+    source.updateEditingValue(1,'choice','a')
+    source.updateEditingValue(2,'choice','a')
+    source.discardEditingRows([2])
+    expect(draft.verify([2],guard)).toBeUndefined()
+    const check=await draft.verify([1],guard)
+    if(!check)throw Error('未捕获字典选择')
+    check.assertCurrent()
+    if(mode==='换键')entry.rowid='new'
+    if(mode==='改名')entry.txt='乙'
+    if(mode==='改值')entry.val='b'
+    if(mode==='撤销'){reply.rows=[];reply.total=0}
+    if(mode==='查询未读全')reply.total=2
+    if(mode==='释放')draft.dispose()
+    else await options.refresh()
+    expect(check.assertCurrent).toThrow()
+    if(mode==='查询未读全'){
+      await expect(check.readback(guard)).rejects.toThrow()
+      return
+    }
+    const expected=mode==='撤销'?'missing':mode==='释放'?'current':'changed'
+    expect(await check.readback(guard)).toBe(expected)
+    await expect(async()=>draft.verify([1],guard)).rejects.toThrow()
+    expect(source.getEditingPatch(1)).toEqual({choice:'a'})
+  } finally {draft.dispose();data.destroy()}
 })

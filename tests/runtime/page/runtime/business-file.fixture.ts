@@ -11,6 +11,8 @@ type BusinessFileTest = {
   evidence?:string
   targetLog?:()=>string
   targetKeys?:readonly string[]
+  sourcePage?:string
+  onPage?:(keys:string[],logId:string)=>string[]
 }
 
 export const binding = {dataViewKey:'D1@Order@default',tagId:'TAG'}
@@ -19,21 +21,23 @@ export function menuGrant(tag:unknown = permitted) {
   return {Code:200,Type:'success',Result:{Count:1,Items:[{rowid:'NODE',conid:'D1',permCodes:[tag]}]}}
 }
 
-export async function businessPage({projectId,command,input,ui,evidence,targetLog,targetKeys}:BusinessFileTest) {
-  const {ds,view}=makeBusinessData(evidence,targetLog,targetKeys)
+export async function businessPage(options:BusinessFileTest) {
+  const {projectId,command,input,ui}=options
+  const {ds,view}=makeBusinessData(options)
   const runtime = new PageRuntime({pageId:'T1',scenarioIds:['D1'],mainScenarioId:'D1',loadScenario:async()=>ds})
   await runtime.load()
   await view.refresh()
   view.setCurrentRow(view.rows[0]!)
   const rule = JSON.stringify([{type:'r-space',children:[{type:'r-button',props:{action:'host-command',command,input}}]}])
   const source = {runtime,projectId,nodeId:'NODE',scenarioId:'D1',readRule:()=>rule,verifyEntry:async()=>undefined}
-  const host = createBusinessFileHost(source,()=>ui)
+  const host = createBusinessFileHost(source,()=>({...ui,showPrompt:async()=>options.sourcePage??null}))
   const controller = new AbortController()
   const run = async () => host.invoke(command,input,controller.signal)
   return {runtime,view,host,run,controller}
 }
 
-export function makeBusinessData(evidence?:string,targetLog?:()=>string,targetKeys?:readonly string[]) {
+type BusinessFixtureOptions=Pick<BusinessFileTest,'evidence'|'targetLog'|'targetKeys'|'onPage'>
+export function makeBusinessData({evidence,targetLog,targetKeys,onPage}:BusinessFixtureOptions={}) {
   const row = {orderId:'O1',sourceLog:'L2',targetOrder:'O27',folder:'original/01',receipt:evidence ?? '',params:'{"p":1}',values:'{"dict":{"v":1}}'}
   const fields = Object.keys(row)
   const ds=DataSet.fromJson({scenarioId:'D1',tables:{Receipt:{
@@ -51,8 +55,14 @@ export function makeBusinessData(evidence?:string,targetLog?:()=>string,targetKe
     const existing={...row,sourceLog:targetLog?.()??row.sourceLog}
     const filter=owner.filterExpression
     const all=(targetKeys??(filter && targetLog?['O1']:['O1','O2'])).map(orderId=>({...existing,orderId}))
-    const matches=filter && 'field' in filter && filter.field==='orderId'
-      ? all.filter(row=>row.orderId===filter.value) : all
+    let matches=all
+    if(filter && 'filters' in filter && onPage){
+      const [log,keys]=filter.filters
+      if(filter.logic!=='and'||filter.filters.length!==2||!log||!keys||
+        !('field' in log)||log.field!=='sourceLog'||log.operator!=='eq'||typeof log.value!=='string' ||
+        !('field' in keys)||keys.field!=='orderId'||keys.operator!=='in'||!Array.isArray(keys.value))throw Error('未按原日志和本页主键下推')
+      matches=onPage(keys.value.map(String),log.value).map(orderId=>({...existing,orderId}))
+    }else if(filter && 'field' in filter && filter.field==='orderId')matches=all.filter(row=>row.orderId===filter.value)
     const rows=matches.slice(0,owner.pageSize)
     return DataViewLocalQuery.readonlyResult({
       view:owner,primaryKey:'orderId',params:{},fields:new Set(fields),rows,serverTotal:matches.length,guard:()=>undefined,

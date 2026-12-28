@@ -33,6 +33,8 @@ type TargetQuery = Readonly<{
   key:null
   /** 只预览此日志键下的业务行。 */
   logId:string
+  /** 原件复核时限定当前页的唯一键，空集合不能当作首屏。 */
+  sourceKeys?:readonly string[]
 }>
 
 /** 未发生导入时允许原值为空。空白、数值、未返回和隐藏均不能视为空值。 */
@@ -95,28 +97,42 @@ export function captureImportTargetReader(origin:ExcelImportOrigin,baseline:Exce
   }
 
   // 查询条件始终在原视图的权限和固定范围内下推。精确查不因位于首屏以外而漏掉原行。
-  const query=async({key,logId}:TargetQuery)=>withQueryView(view,'importTargets',async probe=>{
+  const query=async(selection:TargetQuery)=>withQueryView(view,'importTargets',async probe=>{
+    const {key,logId}=selection
+    const keys=selection.key===null ? selection.sourceKeys : undefined
+    if (keys && !keys.length) throw Error('不能以空键集查询导入目标')
     check()
     probe.queryContext={...view.queryContext}
     probe.queryConfig={...probe.queryConfig,fields:[pk,logField],allPages:false,pagination:'paged',cacheType:'none'}
-    probe.pageSize=key===null?20:2
-    probe.filterExpression=key===null?{field:logField,operator:'eq',value:logId}:{field:pk,operator:'eq',value:key}
+    probe.pageSize=keys ? keys.length : key===null ? 20 : 2
+    if (keys && logId) {
+      probe.filterExpression={logic:'and',filters:[
+        {field:logField,operator:'eq',value:logId},{field:pk,operator:'in',value:[...keys]},
+      ]}
+    } else {
+      probe.filterExpression=key===null?{field:logField,operator:'eq',value:logId}:{field:pk,operator:'eq',value:key}
+    }
     probe.sortExpression=[{field:pk,direction:'asc'}]
     const read=await probe.requestRefresh({defer:false})
     check()
     if (read.refreshStatus!=='read' || probe.loadingError || probe.rows.length>probe.pageSize ||
+        (keys && !probe.isCompleteResult()) ||
         (key!==null && (!probe.isCompleteResult(1)||probe.rows.length!==1))) throw probe.loadingError ?? Error('无法精确复读原目标行')
     probe.captureReadResult()()
     return probe.rows.map(row=>{
       probe.captureReadRow(row,[pk,logField])()
       const actual=probe.getPkKey(row), value=importLogKey(row[logField])
       if (typeof actual!=='string'||actual!==row[pk]||(key!==null&&actual!==key)||
-          (logId!==null&&value!==logId)) throw Error('原目标行或导入批次已变化')
+          (keys && !keys.includes(actual)) || (logId!==null&&value!==logId)) throw Error('原目标行或导入批次已变化')
       return {key:actual,logId:value}
     })
   })
-  async function readTargets(source:Awaited<ReturnType<typeof verify>>,log:ExcelImportLedger,key:string|null) {
-    const rows=await query({key,logId:log.id})
+  type SourceTable = Awaited<ReturnType<typeof verify>>
+  async function readTargets(source:SourceTable,log:ExcelImportLedger,selection:string|null|readonly string[]) {
+    const key=typeof selection==='string' ? selection : null
+    const keys=selection!==null && typeof selection!=='string' ? selection : null
+    const rows=keys ? (keys.length ? await query({key:null,logId:log.id,sourceKeys:keys}) : [])
+      : await query({key,logId:log.id})
     check()
     return log.locate({...source,key},rows.map(row=>{
       if (!row.logId) throw Error('目标缺少正式日志键')
@@ -125,10 +141,11 @@ export function captureImportTargetReader(origin:ExcelImportOrigin,baseline:Exce
   }
   return {
     verify,
-    async sourceField() {
-      const {primaryField}=await verify()
+    async sourceTable() {
+      const source=await verify()
+      const {primaryField}=source
       if (!primaryField?.trim()||primaryField.toLowerCase().startsWith('lingma_sys_')) throw Error('目标未登记直接文本主键')
-      return primaryField
+      return {...source,primaryField}
     },
     async currentLog(key:string) {
       await verify()
@@ -137,9 +154,9 @@ export function captureImportTargetReader(origin:ExcelImportOrigin,baseline:Exce
       if (!row) throw Error('未取得原目标行')
       return row.logId
     },
-    async locate(log:ExcelImportLedger,key:string|null) {
+    async locate(log:ExcelImportLedger,selection:string|null|readonly string[]) {
       const source=await verify()
-      const targets=await readTargets(source,log,key)
+      const targets=await readTargets(source,log,selection)
       await verify()
       return targets
     },

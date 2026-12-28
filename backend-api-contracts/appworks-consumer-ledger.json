@@ -1726,7 +1726,7 @@
     {
       "expression": "/api/File/excel-transform/layout/preview",
       "sourceFile": "src/platform-adapters/resources/semi-structured/excel-import/layout-preview.ts",
-      "sourceLine": 94,
+      "sourceLine": 102,
       "scope": "app-composition",
       "method": "POST",
       "pathCandidateCount": 1,
@@ -1735,7 +1735,7 @@
     {
       "expression": "/api/File/excel-transform/preview",
       "sourceFile": "src/platform-adapters/resources/semi-structured/excel-import/layout-preview.ts",
-      "sourceLine": 107,
+      "sourceLine": 123,
       "scope": "app-composition",
       "method": "POST",
       "pathCandidateCount": 1,

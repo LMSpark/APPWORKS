@@ -18,4 +18,6 @@ Excel 批量导入的版式、转换规则和 PDF 校验的原次恢复。保留
 
 [工作表行定位](src/excel-import/source-position.ts)按原格判断空行。试算的 `sourceRow` 指输入明细序号，`worksheetRow` 才是工作表行号。无法逐格还原时保留明细序号，工作表行号为空。问题视图列全部问题，摘要只列前十二项。原批目标复查另须核对直接文本主键与原格，禁止把同键定位用于重发或判断写入成功。
 
+对 v3 单明细的直接文本主键，`prepareExcelSourcePage` 在整份原件检查重复后再按明细分页。`excelSourceQueryKeys` 只交出本页全表唯一键，空集合跳过目标查询。调用方按原日志和这些键向本人 DataView 查询。`reconcileExcelSourcePage` 依原件顺序核对分表和可见行，未匹配的键不进入输出。同键无法证明历史写入结果，所有行均禁止重发。
+
 在根目录运行 `pnpm --filter @spark-appworks/spark-batch run test:run` 验证包内合同。

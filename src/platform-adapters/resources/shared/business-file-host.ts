@@ -110,7 +110,7 @@ function capture(source:PublishedPageCommandSource, fixed:Record<string,unknown>
 }
 
 /** 每个已发布页面实例独占一份派发记录。重开时不自动重发，验件仍需独立获准。 */
-export function createBusinessFileHost(source:PublishedPageCommandSource, interaction:()=>Interaction):PageCommandHost {
+export function createBusinessFileHost(source:PublishedPageCommandSource, interaction:()=>Interaction & Pick<PageServiceCapability,'showPrompt'>):PageCommandHost {
   const claimed = new Set<string>()
   let busy = false
   return {
@@ -175,7 +175,18 @@ export function createBusinessFileHost(source:PublishedPageCommandSource, intera
           if (logField && target) throw Error('不能同时绑定原行和独立目标视图')
           const binding=logField===null?{logField,targetView:target}:{logField,targetView:null}
           const sourceNodeId=Object.hasOwn(fixed,'sourceNodeId')?call.options('sourceNodeId'):null
-          if (sourceNodeId!==null && (name!=='business.verifyExcelImport'||!(logField||exact))) throw Error('仅精确复核原目标时可定位原工作表行')
+          if (sourceNodeId!==null) {
+            if (name!=='business.verifyExcelImport'||!(logField||target)) throw Error('复查原件必须指定导入目标')
+            if (target && !exact) {
+              await call.verify()
+              const value=await request.ui.showPrompt('按原件明细顺序每页 20 条，空行不计。请输入从 1 开始的页码。','核对原件明细',{defaultValue:'1'})
+              call.check()
+              if (value===null) throw Error('已取消原件明细核对')
+              if (!/^[1-9]\d*$/.test(value)||!Number.isSafeInteger(Number(value))) throw Error('原件明细页码必须是正整数')
+              return await importBusinessWorkbook(request,{kind:'source-page',mode,
+                binding:{logField:null,targetView:target},page:Number(value),sourceNodeId})
+            }
+          }
           if (name==='business.verifyExcelImport') return await importBusinessWorkbook(request,{kind:'verify',mode,binding,sourceNodeId})
           return await importBusinessWorkbook(request,{kind:'import',mode,binding})
         }

@@ -5,6 +5,7 @@
  * AI用途：两次读取用同一工作簿、原业务参数和外部值，确认后重查本人许可。
  */
 import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
+import {excelSourceQueryKeys,reconcileExcelSourcePage} from '@spark-appworks/spark-batch'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import type {BusinessFileCall} from '../../shared/business-file-host'
 import {LowcodeExcelImport} from './resource'
@@ -26,17 +27,26 @@ type BusinessImportSource = Readonly<{
   kind:'verify'
   /** 仅对明确指定的已保存节点重解析原文件。 */
   sourceNodeId:string|null
+}|{
+  /** 按本人输入的原件页码，限独立目标复查。 */
+  kind:'source-page'
+  /** 发布动作固定的明细节点。 */
+  sourceNodeId:string
+  /** 本次交互输入的一基页码。 */
+  page:number
+  /** 分页不能把原参数行当作目标行。 */
+  binding:{logField:null;targetView:NonNullable<ExcelTargetBinding['targetView']>}
 }>
 
 /** 在业务调用拥有的临时配置实例中核对当前保存的方案。 */
 export async function importBusinessWorkbook(call:BusinessFileCall, source:BusinessImportSource) {
   const {projectId, options, read, ui, check, verify, claim} = call
   const schemeId = options('schemeId')
-  const original=source.kind==='verify'?{evidence:read('evidenceField')}:undefined
+  const original=source.kind!=='import'?{evidence:read('evidenceField')}:undefined
   const runtime=source.mode==='snapshot'?{kind:'snapshot'} as const:{params:read('paramsField'), values:read('valuesField')}
   const order = {schemeId,...runtime,assertCurrent:check,claim}
   await verify()
-  const selected = await ui.browseFiles({title:source.kind==='verify'?'选择原工作簿核对批次，仅读取':'选择本次业务导入工作簿',accept:'.xls,.xlsx',multiple:false})
+  const selected = await ui.browseFiles({title:source.kind!=='import'?'选择原工作簿核对批次，仅读取':'选择本次业务导入工作簿',accept:'.xls,.xlsx',multiple:false})
   check()
   if (!selected.length) throw Error('已取消选件，未导入')
   const file = selected[0]?.file
@@ -67,6 +77,53 @@ export async function importBusinessWorkbook(call:BusinessFileCall, source:Busin
       baseline:first.baseline,...source.binding,view:call.business,key:call.rowId,workbook:file.name,assertCurrent:check,inputDigest:await first.baseline.digest(),
     })
     check()
+    if (source.kind==='source-page') {
+      if (!original || !submission.sourceTable) throw Error('缺少原批次凭据或目标视图')
+      const {sourceNodeId:nodeId,page:ordinal}=source
+      const table=await submission.sourceTable()
+      const {model,db,table:physical,primaryField}=table
+      const proof={...original,sourceKeys:[]}
+      const start=await submission.read(proof)
+      const detail=start.records.find(item=>item.db===db && item.table===physical)
+      if (start.targetScope!=='source-page' || start.batch.status!=='success' ||
+        detail?.logId!==start.batch.logId) throw Error('未核到原批次与分表登记')
+      const origin={model,db,table:physical,logId:detail.logId,detailKey:detail.key}
+      if (!await ui.showConfirm(`将上传原工作簿，只读解析第 ${ordinal} 页明细，每页最多 20 条。仅核对本人可见的同批目标，不执行导入。是否继续？`,'核对原件明细')) {
+        throw Error('已取消原表定位，未上传')
+      }
+      await verify()
+      submission.check()
+      const parsed=await reviewExcelInput({...input,original:first.baseline,preview:{
+        kind:'source-page',origin:{projectId,nodeId,primaryField,target:table,page:ordinal},
+      }})
+      const sourcePage=parsed.preview?.sourcePage
+      if (parsed.changes.length || sourcePage?.page!==ordinal) throw Error('原方案或工作簿已变化，未确认原件明细')
+      const selection={...original,sourceKeys:excelSourceQueryKeys(sourcePage)}
+      const reread=async()=>{
+        await verify()
+        const result=await submission.read(selection)
+        const current=result.records.find(item=>item.key===detail.key)
+        if (result.targetScope!=='source-page' || result.batch.status!=='success' || result.batch.logId!==origin.logId ||
+          current?.logId!==origin.logId || current.db!==db || current.table!==physical || current.written!==detail.written ||
+          result.targets.length>current.written) throw Error('原批次或分表在查证中发生变化')
+        const report=reconcileExcelSourcePage({page:sourcePage,origin,targets:result.targets})
+        return {result,report}
+      }
+      const before=await reread()
+      const review=await reviewExcelInput({...input,original:first.baseline})
+      if (review.changes.length) throw Error('复核中导入输入已变化')
+      const {result,report}=await reread()
+      const checked=await submission.sourceTable()
+      await verify()
+      submission.check()
+      if (checked.primaryField!==primaryField || report.sources.some((item,index)=>item.key!==before.report.sources[index]?.key)) {
+        throw Error('本次可见的原件对应关系已变化，请按原批重新复查')
+      }
+      const sources=Object.freeze(report.sources.map(item=>Object.freeze({...item,nodeId})))
+      const location=`原件第 ${ordinal} 页共 ${sources.length} 条，${result.targets.length} 条与同批可见目标同键。其余待核，不能据此重发。`
+      return Object.freeze({...result,...report,sources,receipt:'reviewed',replayAllowed:false,
+        message:`${location}${result.message}`} as const)
+    }
     if (source.kind==='verify') {
       if (!original) throw Error('复核缺少目标行或原提交凭据')
       const result=await submission.read(original)
@@ -74,14 +131,14 @@ export async function importBusinessWorkbook(call:BusinessFileCall, source:Busin
       const locate=async()=>{
         if (nodeId===null) return null
         const target=result.targets[0]
-        if (result.targetScope!=='exact'||result.targets.length!==1||!target||!submission.sourceField||
+        if (result.targetScope!=='exact'||result.targets.length!==1||!target||!submission.sourceTable||
           (result.target??result.batch).status!=='success') throw Error('未核到原批唯一目标行')
         if (!await ui.showConfirm('将上传所选原工作簿，只读解析并按原目标键定位工作表行，不执行导入。是否继续？','定位原工作表行')) {
           throw Error('已取消原表定位，未上传')
         }
         await verify()
         submission.check()
-        const primaryField=await submission.sourceField()
+        const {primaryField}=await submission.sourceTable()
         const origin={projectId,nodeId,primaryField,target}
         const located=await reviewExcelInput({...input,original:first.baseline,preview:{kind:'source',origin}})
         const position=located.preview?.source

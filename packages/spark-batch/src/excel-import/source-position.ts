@@ -34,7 +34,7 @@ export type ExcelSourceTarget = Readonly<{
 }>
 
 /** 只读取与固定输入相符的正式配置，不消费页面草稿。 */
-type SourceLookup = ExcelSourceTarget & Readonly<{
+type SavedSource = Readonly<{
   /** 已保存方案。 */
   scheme:Readonly<DataRow>
   /** 必须能唯一确定本次目标的来源。 */
@@ -44,6 +44,9 @@ type SourceLookup = ExcelSourceTarget & Readonly<{
   /** 原方案的规则，启用导入转换时禁止直接按原键认领。 */
   rules:ReadonlyArray<Readonly<DataRow>>
 }>
+
+/** 精确复核同时要求目标行及它所属的已保存配置。 */
+type SourceLookup = ExcelSourceTarget & SavedSource
 
 /** 版式引擎用 Java String.isBlank 判断空行，填充值不参与。 */
 function blank(raw:string):boolean {
@@ -101,7 +104,7 @@ export function worksheetRows(part:ExcelSingleExportLayout, parsed:unknown, shee
 }
 
 /** 限定单明细原键路径。服务可按忽略大小写匹配配置，物理列及注入列也须排除同名歧义。 */
-function directLayout(input:SourceLookup) {
+function directLayout(input:SourceLookup | PageLookup) {
   const {nodes,scheme,nodeId,primaryField,target,fields,rules}=input
   const node=nodes[0], sheet=node?.['sheet'], layout=node?.['sheet_layout_json']
   const route=`${target.db}@${target.table}`
@@ -127,12 +130,76 @@ function directLayout(input:SourceLookup) {
   return {part,layout,sheet}
 }
 
-/** 独立复查取本次原工作簿和已确认目标的唯一同键行，只向下游提供坐标。 */
-export function prepareExcelSourceLookup(input:SourceLookup) {
-  const {part,layout,sheet}=directLayout(input)
-  const {primaryField,target:{key}}=input
-  const detail=part.detailTable['id']
-  return {layout,sheet,locate(parsed:unknown):ExcelSourcePosition {
+/** 已核实注册的目标表和显式复查页，不要求业务方预先知道每条目标键。 */
+export type ExcelSourcePageInput = Omit<ExcelSourceTarget, 'target'> & Readonly<{
+  /** 从原业务 DataView 的模型登记取得。 */
+  target: Pick<ExcelTargetReceipt, 'model' | 'db' | 'table'>
+  /** 从 1 开始的明细页码，空白行不计入明细。 */
+  page: number
+}>
+
+/** 原件唯一文本键仅用于本次受权查询。缺键或全表重复时不交给查询。 */
+type SourceCandidate = ExcelSourcePosition & Readonly<{
+  /** 整份原件只出现一次的直接文本键。 */
+  state: 'unique'
+  /** 仅供正式查询筛选，不能授予目标行读取权。 */
+  sourceKey: string
+} | {
+  /** 重复或缺键均不向目标查询交出值。 */
+  state: 'duplicate' | 'unkeyed'
+  /** 不得以空串、猜测值或重复值查询。 */
+  sourceKey: null
+}>
+
+/** 查询期间的原件页，禁止直接送给业务结果视图。 */
+export type ExcelSourcePage = Readonly<{
+  /** 原件明细页码，不是目标查询页码。 */
+  page: number
+  /** 原工作簿的完整明细数量，不是已写入行数。 */
+  sourceCount: number
+  /** 用户选定的原件当前页，仅包含行号和查证所需的直接键。 */
+  rows: readonly SourceCandidate[]
+}>
+
+/** 一条分表登记所属的模型、库表与日志身份。 */
+type ReceiptOrigin = Pick<ExcelTargetReceipt, 'model' | 'db' | 'table' | 'logId' | 'detailKey'>
+/** 已核实的分表、本次原件页与目标查询结果，缺一不可。 */
+type SourceComparison = Readonly<{
+  /** 从当前原件独立解析的明细页。 */
+  page: ExcelSourcePage
+  /** 从同次文件和分表登记取得的核验范围。 */
+  origin: ReceiptOrigin
+  /** 仅限当前人可读、原批次和本页唯一键共同命中的业务行。 */
+  targets: readonly ExcelTargetReceipt[]
+}>
+
+/** 按原明细顺序交付。只有同批可见键才回显，任何状态均不授权重发。 */
+type SourceFinding = ExcelSourcePosition & ReceiptOrigin &
+  Pick<ExcelTargetReceipt, 'rowOutcome' | 'replayAllowed'> & Readonly<
+    {
+      /** 当前人能复读同批同键的目标。 */
+      state: 'matched'
+      /** 正式查询返回的可见主键。 */
+      key: string
+    } | {
+      /** 原件重复、无键或未能复读，不能推断失败。 */
+      state: 'duplicate' | 'unkeyed' | 'unconfirmed'
+      /** 未核到可读目标，不能回显原件值。 */
+      key: null
+    }
+  >
+
+const pageSize = 20
+
+/** 同一份已保存配置可按原件页码定位。 */
+type PageLookup = ExcelSourcePageInput & SavedSource
+
+/** 两种查证共用同一份原格证明。不能用表格输出或预检行数替代。 */
+function sourceReader(input: SourceLookup | PageLookup) {
+  const {part, layout, sheet} = directLayout(input)
+  const {primaryField} = input
+  const detail = part.detailTable['id']
+  const read = (parsed: unknown) => {
     const preview=readExcelLayoutPreview(parsed,sheet)
     const positions=worksheetRows(part,parsed,sheet)
     const rows=typeof detail==='string' && isRecord(parsed) && isRecord(parsed['tableLists']) ? parsed['tableLists'][detail] : undefined
@@ -141,14 +208,93 @@ export function prepareExcelSourceLookup(input:SourceLookup) {
       isRecord(cell)&&cell['role']==='list'&&cell['field']===primaryField&&cell['raw']!==cell['value'])) {
       throw Error('工作表主键与原格不一致')
     }
-    const matches:number[]=[]
-    for (const [index,row] of rows.entries()) {
-      const value:unknown=isRecord(row)?row[primaryField]:undefined
-      if (typeof value!=='string'||!value.trim()||value!==value.trim()) throw Error('原表主键缺失或非直接文本值')
-      if (value===key) matches.push(index)
-    }
-    const index=matches[0], worksheetRow=index===undefined?undefined:positions[index]
-    if (matches.length!==1||index===undefined||!worksheetRow) throw Error('原表中未定位唯一目标键')
-    return Object.freeze({sheetNumber:sheet+1,worksheetRow,sourceRow:index+1})
+    const keys = rows.map((row: unknown) => {
+      const value = isRecord(row) ? row[primaryField] : undefined
+      return typeof value === 'string' && value.trim() && value === value.trim() ? value : null
+    })
+    return {positions, keys}
+  }
+  return {layout, sheet, read}
+}
+
+/** 精确目标必须唯一命中，不能从重复键中任选一个位置。 */
+export function prepareExcelSourceLookup(input: SourceLookup) {
+  const {layout, sheet, read} = sourceReader(input)
+  const {key} = input.target
+  return {layout, sheet, locate(parsed: unknown): ExcelSourcePosition {
+    const {positions, keys} = read(parsed)
+    if (keys.includes(null)) throw Error('原表主键缺失或非直接文本值')
+    const index = keys.indexOf(key), worksheetRow = positions[index]
+    if (!worksheetRow || keys.lastIndexOf(key) !== index) throw Error('原表中未定位唯一目标键')
+    return Object.freeze({sheetNumber: sheet + 1, worksheetRow, sourceRow: index + 1})
   }}
+}
+
+function sourceOffset(page: number): number {
+  if (!Number.isSafeInteger(page) || page < 1 || page > Math.ceil(1048576 / pageSize)) throw Error('原件页码无效')
+  return (page - 1) * pageSize
+}
+
+/** 先在完整原件识别重复键，再取当前页。不得用当前页内唯一代替原件唯一。 */
+export function prepareExcelSourcePage(input: PageLookup) {
+  const {page} = input, start = sourceOffset(page)
+  const {layout, sheet, read} = sourceReader(input)
+  return {layout, sheet, locate(parsed: unknown): ExcelSourcePage {
+    const {positions, keys} = read(parsed)
+    if (start >= keys.length) throw Error('原件页码超出明细范围')
+    const seen = new Set<string>(), duplicate = new Set<string>()
+    for (const key of keys) {
+      if (key === null) continue
+      if (seen.has(key)) duplicate.add(key)
+      seen.add(key)
+    }
+    const rows = positions.slice(start, start + pageSize).map((worksheetRow, i): SourceCandidate => {
+      const key = keys[start + i]
+      const position = {sheetNumber: sheet + 1, worksheetRow, sourceRow: start + i + 1}
+      if (key && !duplicate.has(key)) return Object.freeze({...position, state: 'unique', sourceKey: key} as const)
+      return Object.freeze({...position, state: key ? 'duplicate' : 'unkeyed', sourceKey: null} as const)
+    })
+    return Object.freeze({page, sourceCount: keys.length, rows: Object.freeze(rows)})
+  }}
+}
+
+/** 在目标查询前复核 DataView 投影范围。零个可用键时不得发起无条件查询。 */
+export function excelSourceQueryKeys(page: ExcelSourcePage): readonly string[] {
+  const start = sourceOffset(page.page)
+  if (!Number.isSafeInteger(page.sourceCount) || page.sourceCount > 1048576 || start >= page.sourceCount ||
+    page.rows.length !== Math.min(pageSize, page.sourceCount - start)) throw Error('原件明细页不完整')
+  const keys = new Set<string>()
+  let prior = 0
+  for (const [i, row] of page.rows.entries()) {
+    if (row.sourceRow !== start + i + 1 || !Number.isSafeInteger(row.sheetNumber) || row.sheetNumber < 1 ||
+      row.sheetNumber !== page.rows[0]?.sheetNumber || !Number.isSafeInteger(row.worksheetRow) ||
+      row.worksheetRow <= prior || row.worksheetRow > 1048576) throw Error('原件明细位置异常')
+    prior = row.worksheetRow
+    if (row.state === 'unique') {
+      const key = row.sourceKey
+      if (key.length === 0 || key.trim() !== key || keys.has(key)) throw Error('原件直接键缺失或重复')
+      keys.add(key)
+    }
+  }
+  return Object.freeze([...keys])
+}
+
+/** 核对原批目标，结果只回显本次可见的直接键。命中只说明当前可见行带原日志号。 */
+export function reconcileExcelSourcePage({page, origin, targets}: SourceComparison) {
+  const keys = new Set(excelSourceQueryKeys(page))
+  const {model, db, table, logId, detailKey} = origin
+  const matched = new Set<string>()
+  for (const row of targets) {
+    if (!keys.has(row.key) || matched.has(row.key) || row.model !== model || row.db !== db || row.table !== table ||
+      row.logId !== logId || row.detailKey !== detailKey) throw Error('原件页目标越界、重复或来源不符')
+    matched.add(row.key)
+  }
+  const sources = page.rows.map(({sheetNumber, worksheetRow, sourceRow, state, sourceKey}): SourceFinding => {
+    const common = {sheetNumber, worksheetRow, sourceRow, model, db, table, logId, detailKey,
+      rowOutcome: 'unknown', replayAllowed: false} as const
+    if (state === 'unique' && matched.has(sourceKey)) return Object.freeze({...common, state: 'matched', key: sourceKey} as const)
+    return Object.freeze({...common, state: state === 'unique' ? 'unconfirmed' : state, key: null} as const)
+  })
+  return Object.freeze({sourcePage: page.page, sourceCount: page.sourceCount, hasNextPage: page.page * pageSize < page.sourceCount,
+    sources: Object.freeze(sources)})
 }

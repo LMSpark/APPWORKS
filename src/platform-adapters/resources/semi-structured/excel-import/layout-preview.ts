@@ -4,7 +4,8 @@
  * 边界：文件不进入查询上下文和业务行。离开原实例或选中行立即失效，禁止调用导入写入。
  * AI用途：为设计器提供本次解析的脱敏摘要。
  */
-import {assertExcelPreviewSheet,type ExcelSourcePosition,type prepareExcelSourceLookup,type prepareExcelRuleTrial,readExcelLayoutPreview} from '@spark-appworks/spark-batch'
+import {assertExcelPreviewSheet, type ExcelSourcePosition, type ExcelSourcePage, type prepareExcelSourcePage,
+  type prepareExcelSourceLookup, type prepareExcelRuleTrial, readExcelLayoutPreview} from '@spark-appworks/spark-batch'
 import type {BindReadonlyCommandQueryOptions, DataSet, DataSpaceRequestScope, DataView} from '@spark-appworks/spark-data'
 import {isRecord, type HttpClientBase} from '@spark-appworks/spark-utils'
 import {fingerprint} from '../../../api/request-input-shared'
@@ -34,6 +35,13 @@ type PreviewOperation = Readonly<{
   kind:'source'
   /** 仅返回经原格与目标键双重核对的坐标。 */
   locate:ReturnType<typeof prepareExcelSourceLookup>['locate']
+}|{
+  /** 仅在原参数行复核的临时 DataSet 中解析一页。 */
+  kind:'source-page'
+  /** 本次明确选定的原件明细页码。 */
+  page:number
+  /** 按完整原件查重，不向业务页面透出原件内容。 */
+  locate:ReturnType<typeof prepareExcelSourcePage>['locate']
 }>
 
 /** 单次显式预检输入，结束后解除与视图的关联。 */
@@ -100,6 +108,14 @@ export function excelPreviewBindings(id: string, input: PreviewBinding) {
         const {operation}=request
         if (operation.kind==='layout') return [{id:request.node, ...result}]
         if (operation.kind==='source') return [{id:request.node,...result,...operation.locate(response['Result'])}]
+        if (operation.kind==='source-page') {
+          const page=operation.locate(response['Result'])
+          if (page.page!==operation.page) throw Error('原件明细页码不一致')
+          return page.rows.map(({state,...row},i)=>({
+            ...(i===0 ? {...result,id:request.node} : {id:`${request.node}:${i}`}),
+            ...row, keyState:state, sourceCount:page.sourceCount,
+          }))
+        }
         if (result.warning) throw Error('请先核对版式预检中的截断、明细或解析提示，未发送明细试算')
         const trial = operation.select(response['Result'])
         check()
@@ -141,7 +157,7 @@ export async function previewExcelLayout(design: DataSet, request: PreviewReques
     const {rows,total} = view.readSnapshot(), row = rows[0]
     if (rows.length!==total || row?.['id'] !== request.node || typeof row['summary'] !== 'string' || typeof row['warning'] !== 'boolean') throw Error('版式预检结果与原节点不符')
     const issues=request.operation.kind==='trial' && typeof row['ruleId']==='string'
-    if (!issues && rows.length!==1) throw Error('版式读取范围异常')
+    if (!issues && request.operation.kind!=='source-page' && rows.length!==1) throw Error('版式读取范围异常')
     for (const [index,item] of rows.entries()) {
       if (item['id']!==(index===0?request.node:`${request.node}:${index}`) ||
         issues && (typeof item['ruleId']!=='string'||!item['ruleId'])) throw Error('试算明细与原节点不符')
@@ -149,7 +165,20 @@ export async function previewExcelLayout(design: DataSet, request: PreviewReques
     const source:ExcelSourcePosition|null=request.operation.kind==='source'
       ? Object.freeze({sheetNumber:position(row['sheetNumber']),worksheetRow:position(row['worksheetRow']),sourceRow:position(row['sourceRow'])})
       : null
-    return {summary:row['summary'],warning:row['warning'],issues,source}
+    const sourcePage:ExcelSourcePage|null=request.operation.kind==='source-page' ? Object.freeze({
+      page:request.operation.page,
+      sourceCount:position(row['sourceCount']),
+      rows:Object.freeze(rows.map((item):ExcelSourcePage['rows'][number]=>{
+        const state=item['keyState'], sourceKey=item['sourceKey']
+        if (item['sourceCount']!==row['sourceCount']) throw Error('原件明细总数不符')
+        const point={sheetNumber:position(item['sheetNumber']),worksheetRow:position(item['worksheetRow']),
+          sourceRow:position(item['sourceRow'])}
+        if (state==='unique' && typeof sourceKey==='string') return Object.freeze({...point,state,sourceKey} as const)
+        if ((state==='duplicate' || state==='unkeyed') && sourceKey===null) return Object.freeze({...point,state,sourceKey} as const)
+        throw Error('原件明细页投影无效')
+      })),
+    }) : null
+    return {summary:row['summary'],warning:row['warning'],issues,source,sourcePage}
   } finally {
     active.delete(view)
   }

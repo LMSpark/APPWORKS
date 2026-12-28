@@ -375,6 +375,9 @@
         {"name":"sheetNumber","type":"number"},
         {"name":"worksheetRow","type":"number"},
         {"name":"sourceRow","type":"number"},
+        {"name":"sourceCount","type":"number"},
+        {"name":"keyState","type":"string"},
+        {"name":"sourceKey","type":"string"},
         {"name":"ruleId","type":"string"}
       ],
       "views": {

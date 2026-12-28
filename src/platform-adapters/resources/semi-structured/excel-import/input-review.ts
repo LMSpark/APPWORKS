@@ -4,7 +4,8 @@
  * 边界：只读取配置和已保存模板字节，字段沿用正式视图声明，不取来源业务行，不提交导入或改动用户选择。
  * AI用途：复核时重新选件并取完整配置与模板摘要，不把当前节点、模板路径、最后修改时间或本地缓存当成原版本。
  */
-import {ExcelImportInput, type ExcelImportRuntime, type ExcelSourceTarget, prepareExcelRuleTrial,prepareExcelSourceLookup} from '@spark-appworks/spark-batch'
+import {ExcelImportInput, type ExcelImportRuntime, type ExcelSourceTarget, type ExcelSourcePageInput,
+  prepareExcelRuleTrial, prepareExcelSourceLookup, prepareExcelSourcePage} from '@spark-appworks/spark-batch'
 import type {DataSet, DataViewFilterTree} from '@spark-appworks/spark-data'
 import {fingerprint} from '../../../api/request-input-shared'
 import {lowcodeApi} from '../../../lowcode-http'
@@ -59,6 +60,11 @@ type ExcelPreviewSelection = Readonly<{
   kind:'source'
   /** 原录入应用、已发布节点和精确目标，不能由设计器选择替代。 */
   origin:ExcelSourceTarget
+}|{
+  /** 按原件明细顺序查证选定页，禁止按目标列表的排序推断位置。 */
+  kind:'source-page'
+  /** 原正式模型、工作表节点和本次复核的明细页。 */
+  origin:ExcelSourcePageInput
 }>
 
 /** 在同一次设计调用内核对工作簿和完整的已保存方案，原基准为空仅表示首次固定。 */
@@ -126,6 +132,14 @@ export async function reviewExcelInput(input: ExcelInputReviewRequest) {
   check()
   const selection=input.preview
   if (selection && original && !changes.length) {
+    if (selection.kind==='source-page') {
+      const {origin}=selection
+      const {sheet,layout,locate}=prepareExcelSourcePage({...origin,scheme,nodes,fields,rules})
+      const preview=await previewExcelLayout(design,{file,node:origin.nodeId,sheet,layout,
+        operation:{kind:'source-page',page:origin.page,locate},check})
+      check()
+      return {baseline,changes,preview,nodes:nodes.length,fields:fields.length,rules:rules.length}
+    }
     if (selection.kind==='source') {
       const {origin}=selection
       const {sheet,layout,locate}=prepareExcelSourceLookup({...origin,scheme,nodes,fields,rules})

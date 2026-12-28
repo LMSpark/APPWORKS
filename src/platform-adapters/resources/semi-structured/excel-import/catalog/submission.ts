@@ -42,6 +42,14 @@ export type ExcelTargetBinding=Readonly<{
   targetView:ExcelTargetView|null
 }>
 
+/** 按原件查证时必须显式限定待核键。空集只核日志和分表登记。 */
+type SourceReview = Readonly<{
+  /** 原次上传和方案摘要，由原业务查询提供。 */
+  evidence: string
+  /** 已剔除缺失或重复键的本页直接主键。 */
+  sourceKeys: readonly string[]
+}>
+
 /** 保留同一读取范围。目标行另开临时视图，避免刷新主页面后丢失原次输入。 */
 export function captureImportSubmission({view,logField,targetView,baseline,key,workbook,inputDigest,assertCurrent}:Selection) {
   const row=view.currentRow, pk=view.effectivePkFields[0], model=view.dataTable?.modelBinding?.modelName
@@ -55,11 +63,13 @@ export function captureImportSubmission({view,logField,targetView,baseline,key,w
       if (view.currentRow!==row || row[pk]!==key) throw Error('原参数行已变化')
     }
     return {
-      sourceField:reader?.sourceField,
+      sourceTable:reader?.sourceTable,
       uploadName:batch.uploadName,pendingEvidence:batch.pendingEvidence,check,
       async before(){check();await reader?.verify();check()},
-      async read(mode:Parameters<typeof batch.locate>[0]) {
+      async read(mode:Parameters<typeof batch.locate>[0] | SourceReview) {
         check()
+        const keys=mode!=='submitted' && 'sourceKeys' in mode ? mode.sourceKeys : null
+        if (keys && (!reader || targetView?.targetKey!==null)) throw Error('原件分页必须指定独立目标视图')
         const marker=batch.locate(mode)
         const scenarioId=LowcodeExcelImport.navigationScenarioId
         const history=captureExcelImportHistory(scenarioId,check)
@@ -78,8 +88,8 @@ export function captureImportSubmission({view,logField,targetView,baseline,key,w
         })
         if (targetView?.targetKey && await reader?.currentLog(targetView.targetKey)!==logId) throw Error('原目标行已换批')
         const result=await history.inspect(file,check)
-        const targetScope=!targetView?'none':targetView.targetKey===null?'page':'exact'
-        const targets=reader && targetView?await reader.locate(result,targetView.targetKey):Object.freeze([])
+        const targetScope=keys?'source-page':!targetView?'none':targetView.targetKey===null?'page':'exact'
+        const targets=reader && targetView?await reader.locate(result,keys??targetView.targetKey):Object.freeze([])
         const current=await find()
         if (current.logId!==logId || current.status!==match.status) throw Error('原批次已变化')
         history.assertCurrent()
@@ -101,7 +111,7 @@ export function captureImportSubmission({view,logField,targetView,baseline,key,w
   }
   const currentLog=()=>reader.currentLog(key)
   return {
-    sourceField:reader.sourceField,
+    sourceTable:reader.sourceTable,
     uploadName:target.uploadName,
     pendingEvidence:target.pendingEvidence,
     check,

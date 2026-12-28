@@ -22,7 +22,7 @@ vi.mock('@/platform-adapters/data-space/runtime',async (readOriginal)=>({
 
 const command='business.exportReport'
 const input={...binding,reportId:'R1',version:'V1',saveType:'upload',directory:'original',savePathField:'folder',format:'pdf'}
-const ui={downloadFile:vi.fn(async()=>{}),showConfirm:vi.fn(async()=>true),browseFiles:vi.fn(async()=>[])}
+const ui={showPrompt:vi.fn(async()=>null),downloadFile:vi.fn(async()=>{}),showConfirm:vi.fn(async()=>true),browseFiles:vi.fn(async()=>[])}
 const endpoint='/api/FormDesign/menus/withPermissions/APP/U1'
 const output='/api/File/report/export'
 

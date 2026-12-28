@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {createSingleExportLayout,readSingleExportLayout,prepareExcelRuleTrial,prepareExcelSourceLookup} from '../index'
+import {createSingleExportLayout,readSingleExportLayout,prepareExcelRuleTrial,prepareExcelSourceLookup,prepareExcelSourcePage,reconcileExcelSourcePage} from '../index'
 
 function fixture() {
   const part=readSingleExportLayout(JSON.stringify(createSingleExportLayout('db@master','db@orders')))!
@@ -59,6 +59,41 @@ it('refuses transforms, filters, key replacements and other source tables before
     {scheme:{rowid:'S',transform_enabled:1},rules:[{enabled:1,config_id:'C',config_json:'{}'}]}]){
     expect(()=>prepareExcelSourceLookup({...input,...diff})).toThrow()
   }
+})
+
+it('原件每页只按唯一直接键查证，跨行重复与未命中不认领，不回显未获准的键', () => {
+  const {input,parsed,values,highlights}=fixture()
+  const page = prepareExcelSourcePage({...input,page:1}).locate(parsed)
+  expect(page.sourceCount).toBe(2)
+  expect(page.rows.map(row=>row.worksheetRow)).toEqual([5,7])
+  const origin={...input.target,logId:'L',detailKey:'D'}
+  const {sources,hasNextPage}=reconcileExcelSourcePage({page,origin,targets:[input.target]})
+  expect(hasNextPage).toBe(false)
+  expect(sources).toMatchObject([
+    {worksheetRow:5,state:'unconfirmed',key:null,rowOutcome:'unknown',replayAllowed:false},
+    {worksheetRow:7,state:'matched',key:'B',model:'Order',logId:'L',detailKey:'D',rowOutcome:'unknown',replayAllowed:false},
+  ])
+  expect(JSON.stringify(sources)).not.toContain('"A"')
+  for (const change of [{key:'foreign'},{model:'other'},{db:'other'},{table:'other'},{logId:'other'},{detailKey:'other'}]) {
+    expect(()=>reconcileExcelSourcePage({page,origin,targets:[{...input.target,...change}]})).toThrow()
+  }
+  expect(()=>reconcileExcelSourcePage({page,origin,targets:[input.target,input.target]})).toThrow()
+  values[0]!.order_id='B'
+  highlights[0]!.raw=highlights[0]!.value='B'
+  const conflict=prepareExcelSourcePage({...input,page:1}).locate(parsed)
+  expect(conflict.rows.map(row=>row.sourceKey)).toEqual([null,null])
+  expect(reconcileExcelSourcePage({page:conflict,origin,targets:[]}).sources.map(row=>row.state)).toEqual(['duplicate','duplicate'])
+})
+
+it('无直接文本键的非空明细仍列为待核，错页、超页和排版截断不得给出结果',()=>{
+  const {input,parsed,values,highlights}=fixture()
+  values[0]!.order_id=''
+  highlights[0]!.raw=highlights[0]!.value=''
+  const first=prepareExcelSourcePage({...input,page:1})
+  expect(first.locate(parsed).rows[0]).toMatchObject({state:'unkeyed',sourceKey:null,sourceRow:1})
+  for(const page of [0,1.5,2,NaN,Number.MAX_SAFE_INTEGER]) expect(()=>prepareExcelSourcePage({...input,page}).locate(parsed)).toThrow()
+  expect(()=>first.locate({...parsed,truncated:true})).toThrow()
+  expect(()=>first.locate({...parsed,highlights:highlights.slice(2)})).toThrow()
 })
 
 it('exposes every trial issue without raw text, preserving the input ordinal when the physical row is uncertain',()=>{

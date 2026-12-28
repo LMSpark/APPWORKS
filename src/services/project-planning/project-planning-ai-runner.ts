@@ -28,7 +28,7 @@ import {
   PROJECT_PLANNING_MODULE_ID,
   synchronizeProjectPlanningTreeFromDataView, validPlanningAttachment, requirePlanningAttachments,
   type PlanningReadback, type ProjectPlanningAgentWorkflowBindingOptions,
-  type ReviewBlueprintChanges,
+  type ReviewBlueprintChanges, type BlueprintPlanningAgentInput,
   type ProjectPlanningAgentInput,
   type ResolveScopedProjectPlanningRunInputOptions,
 } from '@/services/project-planning/project-planning-agent-workflow-binding'
@@ -37,12 +37,35 @@ import { attachAiDeliveryResult, createAiDeliveryFailureError } from '@/services
 import { createAiAgentTurnCallbacks, type AgentToolReceipt } from '@/services/ai/ai-turn-bridge'
 import { createProjectPlanningInlineDeliveryPort } from '@/services/project-planning/project-planning-inline-delivery'
 
-/** 指定本轮策划的范围、蓝图视图及运行结束后是否保存蓝图。 */
-export type ProjectPlanningAiRunOptions = ResolveScopedProjectPlanningRunInputOptions & Readonly<{
-  /** inline 宿主显式启用后在 run 结束时保存蓝图；默认 false。 */
-  saveBlueprintAfterRun?: boolean
-  /** 蓝图 inline only: the live, already loaded PageRuntime DataView owner. */
+/** 工作台按已展示的材料运行，禁止覆盖指令、需求、附件及入选范围。 */
+type ReviewedPlanningOptions = Readonly<{
+  /** 工作台必须同时交付原窗口寿命与已展示的材料。无窗口的任务直接采用本次正式查询。 */
+  dialog: Readonly<{
+    /** 窗口关闭、切域或项目输入变化时失效。 */
+    isCurrent: () => boolean
+    /** 原窗口所依据的节点、引用和调用范围。 */
+    review: ReturnType<typeof capturePlanningReview>
+  }>
+  /** 重读正式树的原工作区视图。 */
+  blueprintDataView: BlueprintWorkspaceDataView
+  /** 窗口只发送已展示的项目需求。 */
+  userMessage?: never
+}> & {readonly [K in keyof ResolveScopedProjectPlanningRunInputOptions]?:never}
+
+/** 直接调用可限定范围，由本次查询确定输入。 */
+type DirectPlanningOptions = ResolveScopedProjectPlanningRunInputOptions & Readonly<{
+  /** 有人工窗口的调用必须交付已确认材料。 */
+  dialog?: never
+  /** 默认使用项目需求作为指令。 */
+  userMessage?: string
+  /** 可单独生成候选，涉及写入时须绑定原工作区视图。 */
   blueprintDataView?: BlueprintWorkspaceDataView
+}>
+
+/** 指定本轮策划的范围、蓝图视图及运行结束后是否保存蓝图。 */
+export type ProjectPlanningAiRunOptions = (ReviewedPlanningOptions | DirectPlanningOptions) & Readonly<{
+  /** 宿主显式启用后才在本轮结束时保存蓝图。 */
+  saveBlueprintAfterRun?: boolean
 }>
 
 /** 一次派发绑定本次策划请求和项目，重开时不能按最新一条配对。 */
@@ -81,8 +104,6 @@ export type ProjectPlanningAiRunCommand = ProjectPlanningAiRunOptions & Readonly
   editor: ProjectWorkspace
   /** 测试或编排层可注入 Host；省略时每次运行新建独立 Host。 */
   host?: AiAgentHost
-  /** 确认原工作区与附件会话仍可接收本轮策划结果。 */
-  isPlanningCurrent?: () => boolean
   /** 人工核对实际差异，未提供时不能写入蓝图。 */
   reviewBlueprintChanges?: (change: PlanningReview) => Promise<boolean>
   /** 运行期事件回调集合。 */
@@ -95,8 +116,6 @@ export type ProjectPlanningAiRunCommand = ProjectPlanningAiRunOptions & Readonly
   beforeFunctionCall?: AiRunBeforeFunctionCall
   /** 运行被中止时的回调。 */
   onAbort?: AiRunAbortHandler
-  /** 默认使用 requirement 作为 user turn 文本。 */
-  userMessage?: string
 }>
 
 /** 关联本轮请求、策划输入和候选标识，分别报告工具调用、蓝图修改和保存状态。 */
@@ -155,6 +174,11 @@ async function runBoundPlanningSession(
 
   // 每次运行独立 Host：全局 Host 的 ensure 幂等会保留首次 editor 闭包，切换项目后失配。
   const requestId = crypto.randomUUID()
+  // 脚本调用同样不能在人工窗口确认后追加一次性覆盖参数。
+  if (command.dialog && (!dataViewOwner || 'userMessage' in command || 'planningAttachmentRef' in command ||
+    'requirementOverride' in command || 'scopeNodeIds' in command || 'includeEmptyRequirement' in command)) {
+    throw new Error('策划窗口必须使用原蓝图视图和已确认材料')
+  }
   const receive = command.events?.onToolReceiptMissing
   const receiptData = dataViewOwner?.dataSet
   const scenarioId = receiptData?.scenarioId
@@ -171,14 +195,19 @@ async function runBoundPlanningSession(
 
   // 关闭的窗口不能再同步工作区。正式树也可能带回不同的根需求或附件。
   const checkReview = () => {
-    if (command.isPlanningCurrent?.() === false) throw new Error('策划材料或会话已变化，请重新确认需求和附件')
+    if (command.dialog?.isCurrent() === false) throw new Error('策划材料或会话已变化，请重新确认需求和附件')
   }
   checkReview()
+  const review = command.dialog?.review
+  if (review && !review.matchesOpened(editor.project)) throw new Error('原策划窗口的节点已变化，请重新确认')
   if (dataViewOwner) {
     synchronizeProjectPlanningTreeFromDataView(editor.project, dataViewOwner)
     checkReview()
   } else requirePlanningAttachments(editor.project.blueprintTree)
   const input = buildProjectPlanningAgentInput(editor.project, command)
+  if (review && !review.matchesRefreshed(editor.project,input)) {
+    throw new Error('正式蓝图的节点材料或调用范围已变化，请重新确认需求和附件')
+  }
   const planningInput = cloneFrozenPlanningValue(input)
   const userMessage = command.userMessage ?? input.requirement
   const project = editor.project
@@ -186,18 +215,8 @@ async function runBoundPlanningSession(
   const matchesOriginalNodes = capturePlanningNodes(project)
   const originalMaterial = project.readProjectPlanningInput()
   const queryRevision = dataViewOwner?.queryRevision
-  // 根节点即使未入选，也决定项目资料中的需求和附件是否生效。
-  const root = project.blueprintTree
-  const originalNodes: PlanningNodeSnapshot = {
-    scope: command.scopeNodeIds !== undefined ? 'explicit' : command.includeEmptyRequirement ? 'all' : 'material',
-    root: project.readBlueprintNodePlanningInput(root.nodeId),
-    projectId,
-    invocations: new Map(project.flatRows.map(node => [node.id, node.captureInvocation()])),
-    nodes: new Map(input.blueprintNodes.map(node => {
-      const original = project.findNodeById(node.nodeId)?.toNodeData()
-      return [node.nodeId, {...node, parentNodeId: original?.parentNodeId, capabilityName: original?.capability.name, menuTitle: original?.navigation?.title}]
-    })),
-  }
+  const originalNodes = planningNodeSnapshot(project,input.blueprintNodes,
+    command.scopeNodeIds !== undefined ? 'explicit' : command.includeEmptyRequirement ? 'all' : 'material')
   const session = new PlanningToolSession()
   type AcceptedCandidate = Pick<PlanningReview, 'candidateId'> & Pick<ProjectPlanningAiRunResult, 'toolCall'>
   const accepted = new WeakMap<PlanningReview['commands'], AcceptedCandidate>()
@@ -216,7 +235,7 @@ async function runBoundPlanningSession(
     }
     const material = project.readProjectPlanningInput()
     if ((phase === 'confirmed' && readback.conflictNodeId !== null) || editor.project !== project || project.revision !== projectRevision || !matchesOriginalNodes() ||
-      command.isPlanningCurrent?.() === false ||
+      command.dialog?.isCurrent() === false ||
       originalMaterial.requirement !== material.requirement || originalMaterial.planningAttachmentRef !== material.planningAttachmentRef ||
       ((phase === 'start' || phase === 'tool') && dataViewOwner?.queryRevision !== queryRevision) ||
       (phase !== 'stage' && dataViewOwner && !matchesPlanningNodes(readback?.tree ?? dataViewOwner.treeProjection(), originalNodes, readback))) {
@@ -419,8 +438,38 @@ type PlanningNodeSnapshot = Readonly<{
   /** 正式回读替换整树，未进入提示词的原节点也不可借本次保存更换页面或数据引用。 */
   invocations: ReadonlyMap<string, (node: ProjectBlueprintTreeNodeData) => boolean>
   projectId: string
-  nodes: ReadonlyMap<string, ProjectPlanningAgentInput['blueprintNodes'][number] & Readonly<{parentNodeId: string | undefined; capabilityName: string | undefined; menuTitle: string | undefined}>>
+  nodes: ReadonlyMap<string, BlueprintPlanningAgentInput & Readonly<{parentNodeId: string | undefined; capabilityName: string | undefined; menuTitle: string | undefined}>>
 }>
+
+/** 窗口和运行器使用同一份范围与字段规则，正式查询更新实例后按内容重新核对。 */
+function planningNodeSnapshot(project: ProjectBlueprint, selected: readonly BlueprintPlanningAgentInput[],
+  scope: PlanningNodeSnapshot['scope']): PlanningNodeSnapshot {
+  return {
+    scope,
+    root: project.readBlueprintNodePlanningInput(project.blueprintTree.nodeId),
+    projectId: project.projectId,
+    invocations: new Map(project.flatRows.map(node => [node.id, node.captureInvocation()])),
+    nodes: new Map(selected.map(node => {
+      const original = project.findNodeById(node.nodeId)?.toNodeData()
+      return [node.nodeId, {...node, parentNodeId: original?.parentNodeId, capabilityName: original?.capability.name, menuTitle: original?.navigation?.title}]
+    })),
+  }
+}
+
+/** 只展示默认入选的节点。确认前须仍是原工作区，正式查询同步后还要核实际送审范围和原引用。 */
+export function capturePlanningReview(project: ProjectBlueprint) {
+  const nodes = Object.freeze(filterBlueprintPlanningRunNodes(project.readBlueprintPlanningInputs()).map(node=>Object.freeze(node)))
+  const snapshot = planningNodeSnapshot(project,nodes,'material')
+  const matches = capturePlanningNodes(project)
+  return Object.freeze({
+    nodes,
+    matchesOpened:(current:ProjectBlueprint) => current === project && matches(),
+    matchesRefreshed:(current:ProjectBlueprint,input:ProjectPlanningAgentInput) =>
+      current === project && input.projectId === snapshot.projectId && input.blueprintNodes.length === nodes.length &&
+      input.blueprintNodes.every((node,index)=>node.nodeId === nodes[index]?.nodeId) &&
+      matchesPlanningNodes(current.blueprintTree,snapshot),
+  })
+}
 
 /** 以原入选节点为准，命令中间态可能只装载单行，完整树仅在派发前和正式回读后核对。 */
 function matchesPlanningNodes(

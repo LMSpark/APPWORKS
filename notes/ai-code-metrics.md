@@ -12751,6 +12751,12 @@
 - 收回 `data-view.ts` 文件大小基线；剩余公共键收成 `DataViewKey`。导航、`disabledWhenRow`、工具栏按钮和动作能力解析只认显式当前行。行内按钮仍用本次触发行。补同页双实例重载反例。复跑取消与退出用例。首轮全量 6 项因行内 host-command 丢失触发行失败，修正后定向通过。第二轮全量 1 项查询预览超时，原文件 29 项通过。定版根测试 `--maxWorkers=3` 953 文件 20,930 项通过。spark-data 1,980 项、spark-component 423 项、spark-project-model 452 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
 - 未写知识库。2027-01-22 回填 30 天存活，复查裸键编译失败、自动当前行零跳转、工具栏删除禁用、双实例重载隔离及已发事项不被退出撤销。
 
+### 2026-12-29 第 1334 批 策划节点材料与个人原件复核
+
+- 中高复杂度。04:46 至 05:53，约 67 分钟。工作包 02、20 一个合并批，[入口与验证](data-space-retirement-ledger.md#appworks-ai-1334)。
+- 两轮复核。新增 4 个反例先失败，补齐测试登录身份、类型与脚本反例，抽出策划依据展示并清理原附件重复输入。无人工改码，无新增知识库规则。2027-01-28 回填 30 天存活、返修与回退。
+- `pnpm run verify` 退出 0。文件包类型、lint 和 22 项测试通过。跨层文件包 17 项、工作台 73 项通过，运行器、页面与公共入口 3 文件 250 项通过。TypeScript 6.0.3 拒绝 16 个参数与回包误用反例。`pnpm run test:run --maxWorkers=2 --reporter=verbose` 退出 1，958 文件共 21,585 项，21,584 项通过，耗时 2425.82 秒。数据空间设计页切换数据库视图用例在 12,675 毫秒时报错，超出原 10 秒限制。随后用 `pnpm exec vitest run --maxWorkers=1 --reporter=verbose` 只复测 data-space-design-page.entry-source-binding.test.ts，退出 0，原文件 45 项通过，该例 2136 毫秒。未改该文件及超时配置，首次超时原因未定。
+
 ### 2026-12-29 第 1333 批 审批发起记录与汇合查证
 
 - 中高复杂度。03:40 至 04:43，约 63 分钟。工作包 16 一个合并批，[入口与验证](data-space-retirement-ledger.md#appworks-approval-1333)。

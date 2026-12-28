@@ -5,7 +5,7 @@ import {type ApprovalSuccessor,type ApprovalSuccessorOutcome,type ApprovalHandov
 import {agentToolBindingKey, prepareAiToolReceipt, restoreAiToolReceipt, type AiToolReceiptReview} from '@spark-appworks/spark-ai/agent'
 import {captureReportOutput, describeReportScope, readReportOutputSource, readReportVersionLink, captureReportDeletionReadback, readReportVersionSet, assertReportVersionScope, commitReportChangesAndRead} from '@spark-appworks/spark-report'
 import {parsePageToolPublicationManifest} from '@spark-appworks/spark-page-delivery'
-import {FileReferences, type FileReferenceList, FileUploadAttempt, verifyRegisteredFile, fileSnapshotHistory, fileSnapshotVersions, formatFileSnapshotName, parseFileSnapshotVersion} from '@spark-appworks/spark-files'
+import {FileReferences, type FileReferenceList, FileUploadAttempt, RegisteredFileReader, fileSnapshotHistory, fileSnapshotVersions, formatFileSnapshotName, parseFileSnapshotVersion} from '@spark-appworks/spark-files'
 import {type WorkflowBusinessRow,type WorkflowRunTarget, prepareWorkflowDraft, readWorkflowDisabled, readWorkflowDraft, prepareWorkflowRun, readWorkflowOutput, readWorkflowEvent, readRecordedWorkflowEvent, selectWorkflowEventExecution, readWorkflowStart, selectWorkflowRun, readWorkflowInstance, ApprovalLayout, WorkflowLayoutDocument, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder} from '@spark-appworks/spark-process'
 import {formalSourcePrimaryKey, resolveFormalReadProjection, type FormalReadProjection, resolveFormalPrimaryKey, captureSaveReceiptCheck, pendingSaveIds, DataViewSelectionValue, queryRecordPresence, settleViewSave} from '@spark-appworks/spark-data'
 import {capturePageRoute,readCatalogSelection} from '@spark-appworks/spark-component'
@@ -35,7 +35,7 @@ it('exposes the shared scenario definition save through the project model root',
 })
 
 it('imports shared capture, upload and diagram contracts through workspace package roots', () => {
-  expect([capturePageRoute, readCatalogSelection, DataViewSelectionValue.singleString, freezeOwnData, FileUploadAttempt, verifyRegisteredFile, fileSnapshotHistory, fileSnapshotVersions, formatFileSnapshotName, parseFileSnapshotVersion,
+  expect([capturePageRoute, readCatalogSelection, DataViewSelectionValue.singleString, freezeOwnData, FileUploadAttempt, RegisteredFileReader, fileSnapshotHistory, fileSnapshotVersions, formatFileSnapshotName, parseFileSnapshotVersion,
     prepareWorkflowDraft, readWorkflowDisabled, readWorkflowDraft, prepareWorkflowRun, readWorkflowOutput, readWorkflowEvent, readRecordedWorkflowEvent, selectWorkflowEventExecution, readWorkflowStart, selectWorkflowRun, readWorkflowInstance, ApprovalLayout.project, WorkflowLayoutDocument.arrange, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder].every(item => typeof item === 'function')).toBe(true)
 })
 
@@ -210,6 +210,9 @@ it('requires registered fields and typed domain receipts at the public boundary'
   expectTypeOf<Comparison['automatic'][number]['steps']>().toEqualTypeOf<readonly ApprovalSuccessorOutcome[]>()
   type Scope = Parameters<typeof captureReportOutput>[2]
   expectTypeOf<Omit<Scope,'scopeHash'>>().not.toExtend<Scope>()
-  type Registration = Awaited<ReturnType<typeof verifyRegisteredFile>>
+  type Original = ConstructorParameters<typeof RegisteredFileReader>[0]
+  expectTypeOf<Omit<Original, 'assertCurrent'>>().not.toExtend<Original>()
+  expectTypeOf<Omit<Original, 'fileId'>>().not.toExtend<Original>()
+  type Registration = Awaited<ReturnType<RegisteredFileReader['verify']>>
   expectTypeOf<Omit<Registration,'statusVersion'>>().not.toExtend<Registration>()
 })

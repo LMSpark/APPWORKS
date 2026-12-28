@@ -5,7 +5,7 @@
  * AI用途：核对上传、登记、下载三个受权步骤，无项目绑定或删除操作。
  */
 import {DataSet, ensureDataSetResourceView, bindDataSetCommandSubmit, bindDataSetReadonlyCommandQuery, submitDataSetCommand} from '@spark-appworks/spark-data'
-import {FileUploadAttempt, FileUploadUnconfirmed, verifyRegisteredFile, type RegisteredFile} from '@spark-appworks/spark-files'
+import {FileUploadAttempt, FileUploadUnconfirmed, RegisteredFileReader, type RegisteredFile} from '@spark-appworks/spark-files'
 import {AjaxResultError, isRecord, requestAjaxResult} from '@spark-appworks/spark-utils'
 import {fingerprint} from '../../api/request-input-shared'
 import {lowcodeApi, lowcodeHttp} from '../../lowcode-http'
@@ -51,10 +51,11 @@ export function createPlanningFileResource(input: PlanningSource) {
   const scenarioId = original.scenarioId
   if (!scenarioId || !executionProjectId || scope.headers['X-AppId'] !== executionProjectId) throw Error('项目策划文件缺少原执行域')
   const existingId = input.existingId === undefined ? undefined : fileKey(input.existingId)
+  let disposed = false
   const guard = () => {
     input.assertCurrent()
     const current = lowcodeApi.readRequestScope()
-    if (original.destroyed || fingerprint(current) !== identity) throw Error('项目策划文件执行域已失效')
+    if (original.destroyed || disposed || fingerprint(current) !== identity) throw Error('项目策划文件执行域已失效')
   }
   guard()
   const dataSet = DataSet.fromJson({scenarioId,tables:{}})
@@ -68,25 +69,30 @@ export function createPlanningFileResource(input: PlanningSource) {
   query.queryConfig = {...query.queryConfig,pagination:'none'}
   let bytes: Uint8Array | undefined
   let receipt: RegisteredFile | undefined
+  let reader: RegisteredFileReader | undefined
   bindDataSetReadonlyCommandQuery(query,{
     resource:inspect,guard,
     loadRows:async()=>{
       const id = fileKey(existingId ?? receipt?.fileId)
-      if (!bytes) throw Error('尚未取得本次原件')
-      const proof = await verifyRegisteredFile({
-        file,bytes,fileId:id,...(receipt ? {receipt}:{}),assertCurrent:guard,
-        read:async()=>registration(await requestAjaxResult(lowcodeHttp,{
-          ...request,url:`/api/ai/v1/files/${id}`,method:'GET',
-        })),
-        download:async()=>{
-          const value = await lowcodeHttp.request<unknown>({
-            ...request,url:`/api/ai/v1/files/${id}/download`,method:'GET',responseType:'arraybuffer',
-          })
-          if (value instanceof ArrayBuffer) return new Uint8Array(value)
-          if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer,value.byteOffset,value.byteLength)
-          throw Error('未取得文件原始字节')
-        },
-      })
+      if (!reader) {
+        if (!bytes) throw Error('尚未取得本次原件')
+        reader = new RegisteredFileReader({
+          file,bytes,fileId:id,...(receipt ? {receipt}:{}),assertCurrent:guard,
+          read:async()=>registration(await requestAjaxResult(lowcodeHttp,{
+            ...request,url:`/api/ai/v1/files/${id}`,method:'GET',
+          })),
+          download:async()=>{
+            const value = await lowcodeHttp.request<unknown>({
+              ...request,url:`/api/ai/v1/files/${id}/download`,method:'GET',responseType:'arraybuffer',
+            })
+            if (value instanceof ArrayBuffer) return new Uint8Array(value)
+            if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer,value.byteOffset,value.byteLength)
+            throw Error('未取得文件原始字节')
+          },
+        })
+        bytes = undefined
+      }
+      const proof = await reader.verify()
       return [{...proof}]
     },
   })
@@ -124,6 +130,7 @@ export function createPlanningFileResource(input: PlanningSource) {
     verify:()=>Promise.reject(new FileUploadUnconfirmed('缺少原文件回执，不能按文件名或时间猜测')),
   })
   let admitted = false
+  let confirmed = false
   const attempt = new FileUploadAttempt({
     file,label:'策划资料',assertCurrent:guard,
     dispatch:async()=>{
@@ -141,18 +148,22 @@ export function createPlanningFileResource(input: PlanningSource) {
   })
   return {
     get fileId(){return existingId ?? receipt?.fileId},
-    get dispatched(){return admitted && attempt.dispatched},
+    get pendingRegistration(){return admitted && attempt.dispatched && !confirmed},
     async check() {
       guard()
-      bytes ??= new Uint8Array(await file.arrayBuffer())
-      guard()
-      if (bytes.length !== file.size) throw Error('原件长度已变化')
+      if (!reader) {
+        bytes ??= new Uint8Array(await file.arrayBuffer())
+        guard()
+        if (bytes.length !== file.size) throw Error('原件长度已变化')
+      }
       if (existingId) return readOriginal()
       if (attempt.dispatched) await attempt.verify()
       else await attempt.submit()
       if (!attempt.confirmed) throw Error('原件未确认')
-      return registration(query.rows[0])
+      const result = registration(query.rows[0])
+      confirmed = true
+      return result
     },
-    dispose(){dataSet.destroy()},
+    dispose(){disposed = true; dataSet.destroy(); reader = undefined; bytes = undefined},
   }
 }

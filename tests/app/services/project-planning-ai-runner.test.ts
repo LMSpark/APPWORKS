@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { ProjectBlueprint, ProjectWorkspace, type ProjectBlueprintTreeNodeData } from '@spark-appworks/spark-project-model'
 import {
   createAiRunAdapter,
@@ -14,8 +14,10 @@ import type {
   AiAgentTurnCallbacks,
 } from '@spark-appworks/spark-ai/agent'
 import { createAiAgentHost } from '@spark-appworks/spark-ai/agent'
-import { runProjectPlanningAiSession, type ProjectPlanningAiRunCommand } from '@/services/project-planning/project-planning-ai-runner'
+import { capturePlanningReview, runProjectPlanningAiSession, type ProjectPlanningAiRunCommand } from '@/services/project-planning/project-planning-ai-runner'
 import { createProjectPlanningSystemPrompt, resolveProjectPlanningDomainRoot } from '@/services/project-planning/project-planning-agent-workflow-binding'
+import { createBlueprintRuntimeDataSet } from '../dev/dev-state-page-file-closed-loop.fixtures'
+import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import { BLUEPRINT_NODE_FIELDS } from '@/platform-adapters/project/blueprint-node-read'
 
 const mocks = vi.hoisted(() => {
@@ -39,6 +41,14 @@ vi.mock('@/services/ai/agent-workflow-bindings', async (importOriginal) => {
     activateProjectPlanningAgentWorkflow: mocks.activateProjectPlanningAgentWorkflow,
   }
 })
+
+function planningView(tree: ProjectBlueprint['blueprintTree']) {
+  const {dataSet} = createBlueprintRuntimeDataSet('demo',tree)
+  const owner = new BlueprintWorkspaceDataView(dataSet,'demo',()=>undefined)
+  vi.spyOn(owner,'hasTreeProjection','get').mockReturnValue(true)
+  vi.spyOn(owner,'treeProjection').mockReturnValue(tree)
+  return owner
+}
 
 function createEditor(projectId = 'demo'): ProjectWorkspace {
   const editor = new ProjectWorkspace({
@@ -587,7 +597,12 @@ describe('runProjectPlanningAiSession', () => {
         return id!
       }),
     }
-    const start = () => runProjectPlanningAiSession({ adapter, editor, reviewBlueprintChanges: async () => true, blueprintDataView: owner as never, saveBlueprintAfterRun: true, isPlanningCurrent: () => dialogOpen })
+    if (change.startsWith('material') || change.startsWith('file') || change === 'sceneReplaced' || change === 'sceneRemoved') {
+      editor.project.replaceBlueprintTree(current)
+      editor.project.markBlueprintClean('root')
+    }
+    const dialog = {isCurrent: () => dialogOpen, review: capturePlanningReview(editor.project)}
+    const start = () => runProjectPlanningAiSession({ adapter, editor, reviewBlueprintChanges: async () => true, blueprintDataView: owner as never, saveBlueprintAfterRun: true, dialog })
     if (change === 'rootForeign' || change === 'childForeign' || change === 'invalidRootRef') {
       await expect(start()).rejects.toThrow(change === 'invalidRootRef' ? '策划附件引用无效' : '属于其他项目')
       expect(mocks.activateProjectPlanningAgentWorkflow).not.toHaveBeenCalled()
@@ -848,6 +863,26 @@ describe('runProjectPlanningAiSession', () => {
     expect(confirmed.children.find(node=>node.nodeId==='branch')?.children?.map(node=>node.nodeId)).toEqual(['branch-page','branch-new'])
   })
 
+  it('窗口任务必须带原视图和人工审查依据，不能覆盖已确认输入',()=>{
+    type Reviewed = Extract<ProjectPlanningAiRunCommand,{dialog:unknown}>
+    expectTypeOf<Reviewed>().not.toBeNever()
+    expectTypeOf<Omit<Reviewed,'blueprintDataView'>>().not.toExtend<ProjectPlanningAiRunCommand>()
+    expectTypeOf<Omit<Reviewed,'dialog'> & {dialog:Pick<Reviewed['dialog'],'isCurrent'>}>().not.toExtend<ProjectPlanningAiRunCommand>()
+    expectTypeOf<Omit<Reviewed,'planningAttachmentRef'> & {planningAttachmentRef:string}>().not.toExtend<ProjectPlanningAiRunCommand>()
+    expectTypeOf<Omit<Reviewed,'userMessage'> & {userMessage:string}>().not.toExtend<ProjectPlanningAiRunCommand>()
+  })
+
+  it.each(['planningAttachmentRef','requirementOverride','userMessage','scopeNodeIds','includeEmptyRequirement'])('脚本追加 %s 不得替换已审材料',async key=>{
+    const editor=createEditor()
+    const blueprintDataView=planningView(editor.project.blueprintTree)
+    const dialog={isCurrent:()=>true,review:capturePlanningReview(editor.project)}
+    const command={editor,blueprintDataView,dialog}
+    Reflect.set(command,key,key==='scopeNodeIds'?['orders']:key==='includeEmptyRequirement'?true:'替换')
+    await expect(runProjectPlanningAiSession(command)).rejects.toThrow('已确认材料')
+    expect(blueprintDataView.treeProjection).not.toHaveBeenCalled()
+    expect(mocks.activateProjectPlanningAgentWorkflow).not.toHaveBeenCalled()
+  })
+
   it.each(['closed', 'requirement', 'attachment'])('checks the reviewed material before activation (%s)', async change => {
     const editor = createEditor('demo')
     editor.project.markBlueprintClean('root')
@@ -856,19 +891,43 @@ describe('runProjectPlanningAiSession', () => {
     const changed = change === 'attachment'
       ? { ...tree, source: { ...tree.source, planningAttachmentRef: 'new.docx' } }
       : { ...tree, capability: { ...tree.capability, description: '正式树新需求' } }
-    const owner = { projectId: 'demo', hasTreeProjection: true, dirty: false, treeProjection: () => changed }
+    const owner = planningView(changed)
     const isPlanningCurrent = () => {
       const current = editor.project.readProjectPlanningInput()
       return change !== 'closed' && current.requirement === original.requirement &&
         current.planningAttachmentRef === original.planningAttachmentRef
     }
-    await expect(runProjectPlanningAiSession({ editor, blueprintDataView: owner as never, isPlanningCurrent }))
+    await expect(runProjectPlanningAiSession({ editor, blueprintDataView: owner, dialog:{isCurrent:isPlanningCurrent,review:capturePlanningReview(editor.project)} }))
       .rejects.toThrow('重新确认')
     expect(mocks.activateProjectPlanningAgentWorkflow).not.toHaveBeenCalled()
     expect(mocks.projectPlanningRun).not.toHaveBeenCalled()
     expect(editor.project.readProjectPlanningInput()).toEqual(change === 'closed' ? original : expect.objectContaining(
       change === 'attachment' ? { planningAttachmentRef: 'new.docx' } : { requirement: '正式树新需求' },
     ))
+  })
+
+  it.each(['需求','附件','发布指针','场景','移除','工作区改回'])('项目需求不变时，正式树更换原节点的%s须重新确认',async mode=>{
+    const editor=createEditor()
+    const project=editor.project
+    project.markBlueprintClean('root')
+    const tree=project.blueprintTree
+    const dialog={isCurrent:()=>true,review:capturePlanningReview(project)}
+    const updated={...tree,children:tree.children.flatMap<ProjectBlueprintTreeNodeData>(node=>{
+      if(mode==='移除')return []
+      if(mode==='附件')return [{...node,source:{...node.source,planningAttachmentRef:'新件.docx'}}]
+      if(mode==='发布指针')return [{...node,source:{...node.source,VersionId:'next'}}]
+      if(mode==='场景')return [{...node,dataSpace:{scenarioId:'other',models:[]}}]
+      return [{...node,capability:{...node.capability,description:'新版订单页'}}]
+    })}
+    if(mode==='工作区改回'){
+      project.replaceBlueprintTree(updated)
+      project.replaceBlueprintTree(tree)
+      project.markBlueprintClean('root')
+    }
+    const blueprintDataView=planningView(mode==='工作区改回'?tree:updated)
+    await expect(runProjectPlanningAiSession({editor,blueprintDataView,dialog})).rejects.toThrow('重新确认')
+    expect(mocks.activateProjectPlanningAgentWorkflow).not.toHaveBeenCalled()
+    expect(mocks.projectPlanningRun).not.toHaveBeenCalled()
   })
 
   it('builds planning inputs from the complete DataView tree rather than stale workspace rows', async () => {

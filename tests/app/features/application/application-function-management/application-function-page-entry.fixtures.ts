@@ -318,8 +318,9 @@ export async function setup(query: Record<string, string | string[] | undefined>
   const state = {
     projectPlanningDocumentImportDialogVisible,
     planningToolChecks:ref<{source:string;detail:string;checking:boolean;check:()=>Promise<void>}[]>([]),
+    planningNodes:ref<DevState['planningNodes']['value']>([]),
     planningRequirement: ref(''), planningFeedback: ref<{ text: string; type: 'warning'; requiresReopen?: boolean }>(),
-    planningFileReview:ref<{text:string;pending:boolean;verified:boolean;canCheck?:boolean;fileId?:string}>(),
+    planningFileReview:ref<DevState['planningFileReview']['value']>(),
     handleProjectPlanningDocumentFileSelected:vi.fn(),recheckPlanningFile:vi.fn(),
     projectPlanningAttachmentRef: ref('orders.docx'), projectPlanningAiTimeline: ref([]),
     projectPlanningAiRunning: ref(false), projectPlanningDocumentUploading: ref(false),

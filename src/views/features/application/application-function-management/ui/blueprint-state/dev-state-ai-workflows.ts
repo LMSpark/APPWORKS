@@ -10,7 +10,7 @@ import { computed, shallowRef, getCurrentScope, hasInjectionContext, inject, nex
 import type { ComputedRef, Ref, ShallowRef } from 'vue'
 import {createPageFileResourceTarget} from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import {digestPageAiDecision} from './page-ai-publication-comparison'
-import { BLUEPRINT_REVIEW } from './dev-state-ai-tool-display'
+import { BLUEPRINT_REVIEW, describePlanningOrigin } from './dev-state-ai-tool-display'
 import { createPlanningToolChecks, retainPlanningToolCheck } from './dev-state-ai-run-state'
 import { readAiDeliveryFailure } from '@/services/ai/ai-delivery-port'
 import type { AiRunBeforeFunctionCall, createAiRunAdapter, createAiToolApprovalBridge } from '@spark-appworks/spark-app'
@@ -20,7 +20,7 @@ import { readConfigPageScenarioCall } from '@/platform-adapters/application-acce
 import { capturePagePlanningSource, resolvePageDesignPlanningContext } from '@/services/page-design/page-design-agent-workflow-binding'
 import { resolvePageCandidateCall } from '@/services/page-design/page-tool-call'
 import { runPageDesignAiSession } from '@/services/page-design/page-design-ai-runner'
-import { runProjectPlanningAiSession, type ProjectPlanningAiRunResult } from '@/services/project-planning/project-planning-ai-runner'
+import { capturePlanningReview, runProjectPlanningAiSession } from '@/services/project-planning/project-planning-ai-runner'
 import {preparePlanningDocument} from '@/services/project-planning/project-planning-attachments'
 import type { BlueprintOwnerSession } from '@/services/project/blueprint-owner-session'
 import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
@@ -579,6 +579,8 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
   let matchesOpenedPlan: (() => boolean) | undefined
   const planningDialogRevision = ref(0)
   const planningRequirement = ref('')
+  const planningReview = shallowRef<ReturnType<typeof capturePlanningReview>>()
+  const planningNodes = computed(() => planningReview.value?.nodes ?? [])
   const {planningToolChecks,releaseToolChecks} = createPlanningToolChecks({
     currentDialog:()=> !disposed && options.projectPlanningDocumentImportDialogVisible.value ? planningDialogRevision.value : undefined,
     currentEditor:()=>options.currentEditor.value,
@@ -589,6 +591,10 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
   const planningFeedback = shallowRef<Pick<StatusMessage, 'type' | 'text'> & {requiresReopen?: boolean}>()
   function reportPlanning(text: string, type: StatusMessage['type'], invalidate = false): void {
     if (invalidate) matchesOpenedPlan = undefined
+    if (!matchesOpenedPlan) {
+      planningReview.value = undefined
+      if (!registration?.pendingRegistration) releasePlanningFile()
+    }
     const reopen = !matchesOpenedPlan && (type === 'warning' || type === 'error')
     planningFeedback.value = { text, type, ...(reopen ? {requiresReopen:true} : {}) }
     options.addStatus(text, type)
@@ -607,8 +613,11 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     const revision = project.revision
     const scope = options.currentScopeKey()
     const ownerGeneration = options.ownerSession.generation
+    const review = capturePlanningReview(project)
+    planningReview.value = review
     matchesOpenedPlan = () => options.currentEditor.value === workspace && workspace.project === project &&
-      project.revision === revision && options.currentScopeKey() === scope && options.ownerSession.generation === ownerGeneration
+      project.revision === revision && options.currentScopeKey() === scope && options.ownerSession.generation === ownerGeneration &&
+      review.matchesOpened(project)
     const material = project.readProjectPlanningInput()
     planningFeedback.value = undefined
     planningRequirement.value = material.requirement
@@ -618,23 +627,30 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
   function closeProjectPlanningDocumentImportDialog(): void {
     planningDialogRevision.value++
     matchesOpenedPlan = undefined
+    planningReview.value = undefined
     options.projectPlanningDocumentImportDialogVisible.value = false
     if (planningFeedback.value?.type !== 'success') planningFeedback.value = undefined
-    if (registration?.dispatched) {
+    if (registration?.pendingRegistration) {
       const canCheck = !!registration.fileId
       planningFileReview.value = {pending:true,verified:false,canCheck,
         text:canCheck ? '文件已登记，请只核对原件。' : '原文件登记结果待核，尚无可靠回执，请核实原操作，禁止重传。'}
-    } else if (!options.projectPlanningDocumentUploading.value) releasePlanningFile()
+    } else releasePlanningFile()
     options.projectPlanningDocumentFileName.value = ''
   }
 
-  const planningFileReview = shallowRef<Readonly<{text:string;pending:boolean;verified:boolean;canCheck?:boolean;fileId?:string}>>()
+  /** 只给本次已确认结果提供可复制键。登记未知只能核原件，不能替换成新上传。 */
+  type PlanningFileReview = Readonly<{text:string} & (
+    | {verified:true;pending:false;canCheck:true;fileId:string}
+    | {verified:false;pending:boolean;canCheck:boolean;fileId?:never}
+  )>
+  const planningFileReview = shallowRef<PlanningFileReview>()
   let registration: ReturnType<typeof preparePlanningDocument> | undefined
   let materialDialog = 0
   function releasePlanningFile(): void {
     registration?.dispose()
     registration = undefined
     planningFileReview.value = undefined
+    options.projectPlanningDocumentFileName.value = ''
   }
   watch([options.currentEditor,options.currentScopeKey,()=>options.ownerSession.generation],releasePlanningFile,{flush:'sync'})
   if (getCurrentScope()) onScopeDispose(releasePlanningFile)
@@ -643,12 +659,15 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     await inspectPlanningFile(file,existingId)
   }
   async function recheckPlanningFile(): Promise<void> {
-    if (registration?.dispatched && registration.fileId) await inspectPlanningFile()
+    if (planningFileReview.value?.canCheck && registration?.fileId) await inspectPlanningFile()
   }
   async function inspectPlanningFile(file?: File, existingId?: string): Promise<void> {
     if (options.projectPlanningDocumentUploading.value || hasActiveWorkflow() ||
-      !options.projectPlanningDocumentImportDialogVisible.value || !matchesOpenedPlan?.() ||
-      !canStartPlanning() || (file && planningFileReview.value?.pending)) return
+      !options.projectPlanningDocumentImportDialogVisible.value || !canStartPlanning() || (file && planningFileReview.value?.pending)) return
+    if (!matchesOpenedPlan?.()) {
+      reportPlanning('工作区或蓝图版本已变化，请重新打开策划窗口并重新确认', 'warning', true)
+      return
+    }
     const dialog = planningDialogRevision.value
     const workspace = options.currentEditor.value
     const current = () => !disposed && dialog === planningDialogRevision.value &&
@@ -673,26 +692,24 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       }
       const operation = registration
       if (!operation) return
+      if (!file) planningFileReview.value = {
+        pending:operation.pendingRegistration,verified:false,canCheck:true,text:'正在按原文件 ID 重新核对原件…',
+      }
       const result = await operation.check()
       if (!current() || registration !== operation) return
-      planningFileReview.value = {pending:false,verified:true,fileId:result.fileId,
-        text:`原件已核对：${result.originalName}（${result.sizeBytes} 字节），文件 ID ${result.fileId}，处理状态 ${result.status}。仅确认原件一致，未更改项目绑定。`}
-      operation.dispose()
-      registration = undefined
+      planningFileReview.value = {pending:false,verified:true,canCheck:true,fileId:result.fileId,
+        text:`原件已核对：${result.originalName}（${result.sizeBytes} 字节），文件 ID ${result.fileId}，处理状态 ${result.status}，处理版本 ${result.statusVersion}。仅确认本次原件一致，未更改项目绑定。`}
     } catch (error) {
       if (!current()) return
-      const pending = !!registration?.dispatched
+      const pending = !!registration?.pendingRegistration
       const id = registration?.fileId
       const reason = error instanceof Error ? error.message : String(error)
       const action = pending ? (id ? `已取得文件 ID ${id}，请只核对原件` : '文件登记待核，禁止重传') :
         existingId === undefined && file ? '项目策划文档上传失败' : '策划原件核对失败'
       const text = `${action}。 ${reason}`
-      planningFileReview.value = {text,pending,verified:false,canCheck:pending && !!id}
-      if (!pending) {
-        registration?.dispose()
-        registration = undefined
-        options.projectPlanningDocumentFileName.value = ''
-      }
+      const canCheck = !!id && (pending || !file)
+      if (!pending && !canCheck) releasePlanningFile()
+      planningFileReview.value = {text,pending,verified:false,canCheck}
       options.addStatus(text,'error')
     } finally {
       options.projectPlanningDocumentUploading.value = false
@@ -715,7 +732,8 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     if (hasActiveWorkflow() ||
       options.projectPlanningDocumentUploading.value || !options.projectPlanningDocumentImportDialogVisible.value) return
     if (!canStartPlanning()) return
-    if (!matchesOpenedPlan) return
+    const review = planningReview.value
+    if (!matchesOpenedPlan || !review) return
     if (!matchesOpenedPlan()) {
       reportPlanning('工作区或蓝图版本已变化，请重新打开策划窗口并重新确认', 'warning', true)
       return
@@ -727,7 +745,6 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     const revision = project.revision
     const material = project.readProjectPlanningInput()
     const attachmentRef = material.planningAttachmentRef?.trim()
-    const originalFile = planningFileReview.value
     const ownerGeneration = options.ownerSession.generation
     if ((!attachmentRef && !material.requirement.trim()) || (attachmentRef ?? '') !== options.projectPlanningAttachmentRef.value.trim() ||
       planningRequirement.value !== material.requirement) {
@@ -741,7 +758,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     const matchesRequest = (): boolean => {
       if (!isPlanningCurrent()) return false
       const current = project.readProjectPlanningInput()
-      return planningFileReview.value === originalFile && options.projectPlanningAttachmentRef.value.trim() === (attachmentRef ?? '') &&
+      return options.projectPlanningAttachmentRef.value.trim() === (attachmentRef ?? '') &&
         current.planningAttachmentRef?.trim() === attachmentRef && current.requirement === material.requirement
     }
 
@@ -766,9 +783,8 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       await planningDataView.loadProjectTree()
       if (!canPrepare()) return
       const result = await runProjectPlanningAiSession({
-        ...(attachmentRef ? { planningAttachmentRef: attachmentRef } : {}),
         editor: workspace,
-        isPlanningCurrent: matchesRequest,
+        dialog: {review, isCurrent:matchesRequest},
         blueprintDataView: planningDataView,
         reviewBlueprintChanges: async ({ projectId, rootNodeId, commands, planningInput, userMessage, requestId, candidateId, definitionSource, toolCall }) => {
           const hasAttachment = planningInput.planningAttachmentRef !== undefined || planningInput.blueprintNodes.some(node => node.planningAttachmentRef !== undefined)
@@ -777,9 +793,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
             instanceId: candidateId, toolName: BLUEPRINT_REVIEW,
             args: { projectId, rootNodeId, requestId, candidateId, definitionSource: {...definitionSource}, userMessage, planningInput,
               ...(toolCall ? {toolCall: {...toolCall}} : {}),
-              personalFileEvidence: originalFile?.verified && originalFile.fileId
-                ? `个人原件已独立核对 ${originalFile.fileId}，未证明项目绑定或模型采用`
-                : '个人原件未核实，不作为项目材料',
+              personalFileEvidence: '个人文件登记和核对不作为项目材料或本次采纳依据',
               planningEvidence: `送审输入为以下需求、引用与指令，工作区修订 ${revision} 不代表正式需求版本`,
               ...(hasAttachment ? { attachmentEvidence: '附件正文版本未核验，请核对原材料后决定是否采纳' } : {}),
               commands: commands.map(item => ({ ...item, fields: { ...item.fields } })) },
@@ -795,8 +809,8 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         onAbort: approvals.cancel,
         saveBlueprintAfterRun: true,
         events: {
-          onToolReceiptMissing: review => {
-            retainPlanningToolCheck(workspace,review)
+          onToolReceiptMissing: receipt => {
+            retainPlanningToolCheck(workspace,receipt)
             if (!disposed && options.currentEditor.value === workspace && workspace.project === project &&
               options.currentScopeKey() === scope && options.ownerSession.generation === ownerGeneration) {
               if (isPlanningCurrent()) matchesOpenedPlan = undefined
@@ -886,6 +900,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     assertCandidateRecovery,
     pageAiReview,
     planningRequirement,
+    planningNodes,
     planningFeedback,
     planningToolChecks,
     openProjectPlanningDocumentImportDialog,
@@ -909,23 +924,6 @@ function bindDecisionSource<T>(digest: Promise<T>, assertSource: () => void) {
       return undefined
     }
   }
-}
-
-/** 只展示本次策划收到的项目与目标节点材料，未入选的节点不能借用当前描述。 */
-function describePlanningOrigin(source: string, input: ProjectPlanningAiRunResult['input'], nodeId: string) {
-  const nodes = input.blueprintNodes.filter(node => node.nodeId === nodeId)
-  if (nodes.length > 1) return undefined
-  const [node] = nodes
-  const lines = [source, `原项目需求：${input.requirement}`]
-  if (input.planningAttachmentRef) lines.push(`原项目附件引用（附件正文版本未核验）${input.planningAttachmentRef}`)
-  if (node) {
-    lines.push(`原节点 ${node.nodeId} · ${node.title} · ${node.kind}`, `原节点需求：${node.requirement}`)
-    if (node.scenarioId) lines.push(`原场景 ${node.scenarioId}`)
-    if (node.planningAttachmentRef) lines.push(`原节点附件引用（附件正文版本未核验）${node.planningAttachmentRef}`)
-  } else {
-    lines.push('本轮策划输入未包含该节点')
-  }
-  return {trace: source, text: lines.join('\n')}
 }
 
 /** 留下生成时声明的范围，审查时不读取当前选中节点或业务行。 */

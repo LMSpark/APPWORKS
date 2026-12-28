@@ -167,6 +167,84 @@ describe('项目策划附件与人工采纳', () => {
     expect(calls.filter(method=>method==='GET')).toHaveLength(12)
   })
 
+  it.each(['existing','register'])('核对成功后仅按原键重查，撤权和处理版本回退撤下原确认 %s',async mode=>{
+    const projectId='APP-A'
+    const fixture=createBlueprintRuntimeDataSet(projectId,blueprintRoot([],projectId))
+    mockBlueprintScenarioFixture(fixture.dataSet)
+    const scope=effectScope(), state=scope.run(()=>useDevState())!
+    const file=new File(['a'],'原件.docx')
+    const bytes=vi.fn(async()=>Uint8Array.of(97).buffer)
+    Object.defineProperty(file,'arrayBuffer',{value:bytes})
+    const asset={fileId:'aif_35',originalName:file.name,sizeBytes:1,status:'READY',statusVersion:4}
+    const calls:string[]=[]
+    let revoked=false
+    httpFns.request.mockImplementation(async config=>{
+      config.onTransportAttempt(true)
+      calls.push(config.method)
+      if(config.method==='POST')return {Code:200,Result:{...asset,statusVersion:1,status:'UPLOADED'}}
+      expect(config.url).toMatch(/^\/api\/ai\/v1\/files\/aif_35(?:\/download)?$/)
+      if(revoked)return {Code:403,Message:'无权读取'}
+      return config.url.endsWith('/download')?Uint8Array.of(97):{Code:200,Result:asset}
+    })
+    try{
+      await state.openEditingProject({projectId},{force:true})
+      state.openProjectPlanningDocumentImportDialog()
+      await state.handleProjectPlanningDocumentFileSelected(file,mode==='existing'?asset.fileId:undefined)
+      expect(state.planningFileReview.value).toMatchObject({verified:true,canCheck:true,fileId:asset.fileId})
+      asset.statusVersion=3
+      await state.recheckPlanningFile()
+      expect(state.planningFileReview.value).toMatchObject({verified:false,canCheck:true})
+      expect(state.planningFileReview.value?.fileId).toBeUndefined()
+      expect(state.planningFileReview.value?.text).toContain('版本')
+      revoked=true
+      await state.recheckPlanningFile()
+      expect(state.planningFileReview.value?.text).toContain('无权读取')
+      revoked=false
+      asset.statusVersion=5
+      const pending=state.recheckPlanningFile()
+      expect(state.planningFileReview.value?.verified).toBe(false)
+      await pending
+      expect(state.planningFileReview.value?.text).toContain('处理版本 5')
+      expect(state.planningFileReview.value?.verified).toBe(true)
+      getAppProjectBlueprintWorkspace({projectId}).project.replaceProjectInfo({description:'新修订'})
+      await state.recheckPlanningFile()
+      expect(state.planningFileReview.value).toBeUndefined()
+      expect(state.planningFeedback.value?.requiresReopen).toBe(true)
+      state.closeProjectPlanningDocumentImportDialog()
+      state.openProjectPlanningDocumentImportDialog()
+      expect(state.planningFileReview.value).toBeUndefined()
+      await state.recheckPlanningFile()
+      expect(bytes).toHaveBeenCalledOnce()
+      expect(calls.filter(call=>call==='POST')).toHaveLength(mode==='existing'?0:1)
+      expect(calls.filter(call=>call==='GET')).toHaveLength(8)
+      expect(fixture.save).not.toHaveBeenCalled()
+    }finally{scope.stop()}
+  })
+
+  it('项目需求不变时，新出现的节点材料也须重开确认，不能直接交给 Agent',async()=>{
+    const projectId='APP-A'
+    const fixture=createBlueprintRuntimeDataSet(projectId,blueprintRoot([node('one','同名','cfg:one',projectId,'按原件派单')],projectId))
+    mockBlueprintScenarioFixture(fixture.dataSet)
+    const scope=effectScope(), state=scope.run(()=>useDevState())!
+    login.userId='U'
+    try{
+      await state.openEditingProject({projectId},{force:true})
+      const project=getAppProjectBlueprintWorkspace({projectId}).project
+      project.replaceProjectInfo({description:'工单'})
+      state.openProjectPlanningDocumentImportDialog()
+      expect(state.planningNodes.value.map(item=>item.nodeId)).toEqual(['one'])
+      fixture.attachNode(node('two','同名','cfg:two',projectId,'新增收件人'))
+      await state.runProjectPlanningDocumentImportAi()
+      expect(state.planningFeedback.value?.text).toContain('重新确认')
+      expect(state.planningFeedback.value?.requiresReopen).toBe(true)
+      expect(state.aiToolApprovalPending.value).toHaveLength(0)
+      expect(fixture.save).not.toHaveBeenCalled()
+      state.closeProjectPlanningDocumentImportDialog()
+      state.openProjectPlanningDocumentImportDialog()
+      expect(state.planningNodes.value.map(item=>item.requirement).sort()).toEqual(['按原件派单','新增收件人'].sort())
+    }finally{login.userId='';scope.stop()}
+  })
+
   it.each([true, false])('reopens the approved node by original identity after recovery (accepted %s)', async accepted => {
     const projectId = 'APP-A'
     const manual = node('manual', '工单', 'cfg:manual', projectId, '人工版本')
@@ -498,7 +576,7 @@ describe('项目策划附件与人工采纳', () => {
     const runner = vi.spyOn(planningRunner, 'runProjectPlanningAiSession').mockImplementation(async command => {
       if (mode === 'treeChanged') {
         command.editor.project.replaceProjectInfo({description: '同步后需求'})
-        if (command.isPlanningCurrent?.() !== false) throw new Error('未阻止过期请求')
+        if (command.dialog?.isCurrent() !== false) throw new Error('未阻止过期请求')
         throw new Error('需求已变化，请重新确认')
       }
       if (mode === 'acceptPlan' || mode === 'rejectPlan') {
@@ -606,7 +684,7 @@ describe('项目策划附件与人工采纳', () => {
         expect(reviewPreview).toContain('原始工单要求')
         expect(reviewPreview).toContain('原节点需求')
         expect(reviewPreview).toContain('node.docx')
-        expect(reviewPreview).toContain('个人原件未核实')
+        expect(reviewPreview).toContain('个人文件登记和核对不作为项目材料')
         expect(reviewPreview).toContain('送审输入')
         expect(reviewPreview).toContain('附件正文版本未核验')
         expect(approvalStatus).toBe(String(mode === 'acceptPlan'))

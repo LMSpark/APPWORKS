@@ -1762,7 +1762,7 @@
     {
       "expression": "/api/ai/v1/files/{dynamic}",
       "sourceFile": "src/platform-adapters/resources/shared/planning-file-resource.ts",
-      "sourceLine": 79,
+      "sourceLine": 82,
       "scope": "app-composition",
       "method": "GET",
       "pathCandidateCount": 2,
@@ -1771,7 +1771,7 @@
     {
       "expression": "/api/ai/v1/files/{dynamic}/download",
       "sourceFile": "src/platform-adapters/resources/shared/planning-file-resource.ts",
-      "sourceLine": 83,
+      "sourceLine": 86,
       "scope": "app-composition",
       "method": "GET",
       "pathCandidateCount": 1,
@@ -1780,7 +1780,7 @@
     {
       "expression": "/api/ai/v1/files",
       "sourceFile": "src/platform-adapters/resources/shared/planning-file-resource.ts",
-      "sourceLine": 117,
+      "sourceLine": 123,
       "scope": "app-composition",
       "method": "POST",
       "pathCandidateCount": 2,

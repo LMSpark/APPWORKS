@@ -41,9 +41,20 @@ AI用途：排查需求文档到 projectPlanning 的导入链路时，用本模�
         <code>{{ state.projectPlanningAttachmentRef.value }}</code>
       </div>
 
+      <section v-if="state.planningNodes.value.length" class="project-planning-import__files">
+        <h3>本轮节点材料（{{ state.planningNodes.value.length }}）</h3>
+        <p>开始时会重读蓝图。材料有变化时，请重新打开窗口确认。附件引用只标识来源，正文和版本需另行核对。</p>
+        <div v-for="node in state.planningNodes.value" :key="node.nodeId">
+          <strong>{{ node.title }}</strong> · {{ node.kind }} · <code>{{ node.nodeId }}</code>
+          <p v-if="node.scenarioId">场景 {{ node.scenarioId }}</p>
+          <pre v-if="node.requirement" class="project-planning-import__changes">{{ node.requirement }}</pre>
+          <p v-if="node.planningAttachmentRef">节点附件 <code>{{ node.planningAttachmentRef }}</code></p>
+        </div>
+      </section>
+
       <section class="project-planning-import__files">
         <h3>我的 AI 文件</h3>
-        <p>登记 DOCX 会上传到当前企业下的个人 AI 文件库并启动处理。核对已有文件只在本地比对原件。两项操作均不会更改项目绑定或本轮策划输入。</p>
+        <p>登记 DOCX 会上传到当前企业下的个人 AI 文件库并启动处理。核对时只读下载并在本地比对原件。核对结果仅供本人查看，不会绑定到项目或送交 AI。</p>
         <RendererButton v-bind="bindingProps" label="登记 DOCX" :disabled="fileBusy || !!state.planningFileReview.value?.pending"
           @click="dialogActions.register" />
         <RendererButton v-bind="bindingProps" label="核对已有文件" :disabled="fileBusy || !!state.planningFileReview.value?.pending"

@@ -1,5 +1,5 @@
 import {expect, it, vi} from 'vitest'
-import {FileReferences, FileUploadAttempt, FileUploadUnconfirmed, verifyRegisteredFile} from '../index'
+import {FileReferences, FileUploadAttempt, FileUploadUnconfirmed, RegisteredFileReader} from '../index'
 
 function fixture() {
   const file = new File(['a'],'a.pdf')
@@ -93,11 +93,11 @@ it.each(['exact','id','name','size','content','version','status','late'])('按�
   const read = vi.fn().mockResolvedValueOnce({...ack,...(mode==='id'?{fileId:'f2'}:mode==='name'?{originalName:'b.docx'}:mode==='size'?{sizeBytes:2}:{})})
     .mockResolvedValueOnce({...ack,status:'READY',statusVersion:mode==='version'?1:mode==='status'?2:3})
   let expired=false
-  const result = verifyRegisteredFile({
+  const result = new RegisteredFileReader({
     file,bytes:new Uint8Array([97]),fileId:'f1',receipt:ack,read,
     download:async()=>{expired=mode==='late';return new Uint8Array([mode==='content'?98:97])},
     assertCurrent:()=>{if(expired)throw Error('expired')},
-  })
+  }).verify()
   if(mode==='exact'){
     await expect(result).resolves.toMatchObject({fileId:'f1',status:'READY',statusVersion:3})
     expect(read).toHaveBeenCalledTimes(2)
@@ -107,9 +107,32 @@ it.each(['exact','id','name','size','content','version','status','late'])('按�
 it('rejects a processing version rollback when the reader reuses the same object',async()=>{
   const file=new File(['a'],'original.docx')
   const record={fileId:'f1',originalName:file.name,sizeBytes:1,status:'READY',statusVersion:4}
-  await expect(verifyRegisteredFile({file,fileId:record.fileId,bytes:Uint8Array.of(97),read:async()=>record,
+  await expect(new RegisteredFileReader({file,fileId:record.fileId,bytes:Uint8Array.of(97),read:async()=>record,
     download:async()=>{record.statusVersion=3;return Uint8Array.of(97)},assertCurrent:()=>undefined,
-  })).rejects.toThrow('处理版本')
+  }).verify()).rejects.toThrow('处理版本')
+})
+
+it('在原次只读核对间保留最高处理版本，失败后仍不能退版或调换本地字节',async()=>{
+  const file = new File(['a'],'plan.docx')
+  const bytes = Uint8Array.of(97)
+  const record = {fileId:'f1',originalName:file.name,sizeBytes:1,status:'READY',statusVersion:3}
+  const download = vi.fn(async()=>Uint8Array.of(97))
+  const reader = new RegisteredFileReader({file,bytes,fileId:record.fileId,read:async()=>record,download,assertCurrent:()=>undefined})
+  bytes[0] = 98
+  const first = reader.verify()
+  await expect(reader.verify()).rejects.toThrow('核对中')
+  await expect(first).resolves.toMatchObject({statusVersion:3})
+  record.statusVersion = 6
+  download.mockResolvedValueOnce(Uint8Array.of(98))
+  await expect(reader.verify()).rejects.toThrow('字节')
+  record.statusVersion = 4
+  await expect(reader.verify()).rejects.toThrow('版本')
+  record.statusVersion = 6
+  record.status = 'FAILED'
+  await expect(reader.verify()).rejects.toThrow('状态')
+  expect(download).toHaveBeenCalledTimes(2)
+  record.statusVersion = 7
+  await expect(reader.verify()).resolves.toMatchObject({statusVersion:7})
 })
 
 it('checks the exact original version and remaining business references independently of ordering',()=>{

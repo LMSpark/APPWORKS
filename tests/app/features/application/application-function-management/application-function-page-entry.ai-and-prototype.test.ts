@@ -126,11 +126,14 @@ describe('application function page AI and prototype', () => {
       expect(prompt).toHaveBeenCalledTimes(mode==='existing'?1:0)
       expect(confirm).toHaveBeenCalledTimes(mode==='cancel'||mode==='register'?1:0)
       if(mode==='register'||mode==='existing'){
-        state.planningFileReview.value={text:'已核对',verified:true,fileId:'aif_17',pending:false}
+        state.planningFileReview.value={text:'已核对',verified:true,fileId:'aif_17',pending:false,canCheck:true}
         await flushPromises()
         findButton('复制文件 ID').click()
         await flushPromises()
         expect(copy).toHaveBeenCalledWith('aif_17')
+        findButton('只核原件').click()
+        expect(state.recheckPlanningFile).toHaveBeenCalledOnce()
+        expect(browse).toHaveBeenCalledOnce()
         expect(state.handleProjectPlanningDocumentFileSelected).toHaveBeenCalledWith(original,mode==='register'?undefined:'aif_17')
       }else expect(state.handleProjectPlanningDocumentFileSelected).not.toHaveBeenCalled()
       expect(state.projectPlanningAttachmentRef.value).toBe('orders.docx')
@@ -149,6 +152,10 @@ describe('application function page AI and prototype', () => {
     }
     if (mode === 'missing' || mode === 'textOnly') state.projectPlanningAttachmentRef.value = ''
     if (mode === 'textOnly') state.planningRequirement.value = '仅按工单需求策划'
+    if (mode === 'review') state.planningNodes.value = [
+      {nodeId:'original-key',kind:'page',title:'工单',requirement:'原需求最后一项',scenarioId:'工单空间'},
+      {nodeId:'second-key',kind:'page',title:'工单',requirement:'',planningAttachmentRef:'收件.docx'},
+    ]
     const {dialog, findButton} = await openPlanningDialog(wrapper)
     const start = findButton('开始项目策划')
     start.click()
@@ -186,7 +193,10 @@ describe('application function page AI and prototype', () => {
       expect(dialog.textContent).toContain('orders.docx')
       state.aiToolApprovalPending.value = [{id:'A1', moduleId:'projectPlanning', toolName:'采纳并保存蓝图差异', argsPreview:'完整差异末项'}]
       await flushPromises()
-      expect(dialog.querySelector('pre')?.textContent).toContain('完整差异末项')
+      if (mode === 'review') {
+        for (const item of ['original-key','second-key','原需求最后一项','工单空间','收件.docx']) expect(dialog.textContent).toContain(item)
+      }
+      expect(dialog.textContent).toContain('完整差异末项')
       if (mode === 'allow' || mode === 'reject') {
         if (mode === 'allow') {
           findButton('允许').click()

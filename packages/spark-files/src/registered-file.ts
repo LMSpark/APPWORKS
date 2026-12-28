@@ -37,27 +37,54 @@ type RegistrationCheck = Readonly<{
   assertCurrent: () => void
 }>
 
-/** 下载前后分别核登记，拒绝退版、同版异态、错件及迟到结果。 */
-export async function verifyRegisteredFile(input: RegistrationCheck): Promise<RegisteredFile> {
-  const {file,bytes,fileId,assertCurrent} = input
-  const verify = (record: RegisteredFile, prior?: RegisteredFile) => {
-    assertCurrent()
-    if (!fileId.trim() || record.fileId !== fileId || record.originalName !== file.name ||
-        record.sizeBytes !== file.size || bytes.length !== file.size) throw Error('文件登记与原件不符')
-    if (!Number.isSafeInteger(record.statusVersion) || record.statusVersion < 0 || !record.status.trim() ||
-        (prior && (record.statusVersion < prior.statusVersion ||
-          (record.statusVersion === prior.statusVersion && record.status !== prior.status)))) throw Error('文件处理版本或状态不一致')
+/**
+ * 一次选择只持有一个原件读取器。只由同一执行域的 owner 保留，不缓存可读权限。
+ * 已读到的新状态限制后续核对，即使该次下载失败也不能退回此前的低版本。
+ */
+export class RegisteredFileReader {
+  /** 固定原件及读取能力，不再引用外部可变字节视图。 */
+  readonly #input: RegistrationCheck
+  /** 最近一次通过身份及状态检查的记录，不是字节确认结果。 */
+  #last: RegisteredFile | undefined
+  /** 每次只接纳同一个下载及其前后登记。 */
+  #reading = false
+
+  /** 先固定首次登记回执，已有原键无需上传。 */
+  constructor(input: RegistrationCheck) {
+    const {receipt, ...source} = input
+    this.#input = {...source, bytes:Uint8Array.from(source.bytes)}
+    if (receipt) this.accept(receipt)
   }
-  assertCurrent()
-  // 同一读取器可复用对象，先固定各次返回值，防止后一次就地更新掩盖退版。
-  const receipt = input.receipt && {...input.receipt}
-  if (receipt) verify(receipt)
-  const before = {...await input.read()}
-  verify(before,receipt)
-  const content = await input.download()
-  assertCurrent()
-  if (content.length !== bytes.length || bytes.some((value,index) => content[index] !== value)) throw Error('文件原件字节不一致')
-  const after = Object.freeze({...await input.read()})
-  verify(after,before)
-  return after
+
+  /** 逐次核原键、名称、大小和处理版本，防止读取器复用同一行对象掩盖退版。 */
+  private accept(record: RegisteredFile): RegisteredFile {
+    const {file,bytes,fileId,assertCurrent} = this.#input
+    assertCurrent()
+    const next = Object.freeze({...record})
+    const prior = this.#last
+    if (!fileId.trim() || next.fileId !== fileId || next.originalName !== file.name ||
+        next.sizeBytes !== file.size || bytes.length !== file.size) throw Error('文件登记与原件不符')
+    if (!Number.isSafeInteger(next.statusVersion) || next.statusVersion < 0 || !next.status.trim() ||
+        (prior && (next.statusVersion < prior.statusVersion ||
+          (next.statusVersion === prior.statusVersion && next.status !== prior.status)))) throw Error('文件处理版本或状态不一致')
+    this.#last = next
+    return next
+  }
+
+  /** 每次均重新读本人登记、原件与登记。只有本次完整成功才交付只读结果。 */
+  async verify(): Promise<RegisteredFile> {
+    if (this.#reading) throw Error('原件核对中')
+    this.#reading = true
+    try {
+      const {assertCurrent,read,download,bytes} = this.#input
+      assertCurrent()
+      this.accept(await read())
+      const content = await download()
+      assertCurrent()
+      if (content.length !== bytes.length || bytes.some((value,index) => content[index] !== value)) throw Error('文件原件字节不一致')
+      return this.accept(await read())
+    } finally {
+      this.#reading = false
+    }
+  }
 }

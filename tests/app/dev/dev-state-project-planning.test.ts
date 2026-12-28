@@ -255,17 +255,83 @@ describe('项目策划附件与人工采纳', () => {
     } finally { files.mockRestore(); scope.stop() }
   })
 
+  it.each(['late','remount','otherProject','expired','staleRead','closed'])('策划回传跟随本人原项目，释放原页面再独立核对 %s',async mode=>{
+    const original=createBlueprintRuntimeDataSet('APP-A',blueprintRoot([], 'APP-A'))
+    const target=mode==='otherProject'?'APP-B':'APP-A'
+    const reopened=createBlueprintRuntimeDataSet(target,blueprintRoot([],target))
+    mockBlueprintScenarioFixture(original.dataSet,()=>reopened.dataSet)
+    let available=true
+    let notify:NonNullable<Parameters<typeof planningRunner.runProjectPlanningAiSession>[0]['events']>['onToolReceiptMissing']
+    const inspect=vi.fn(async()=>{
+      if(mode==='staleRead')available=false
+      return {items:[{toolCallId:'C',toolName:'apply',status:'recorded' as const}],next:'reply' as const}
+    })
+    const deliver=()=>notify?.({sessionId:'service',acceptedTurnId:'accepted',pendingTurnId:'accepted_1',
+      requestId:'original-request',projectId:'APP-A',available:()=>available,inspect})
+    const runner=vi.spyOn(planningRunner,'runProjectPlanningAiSession').mockImplementation(async command=>{
+      notify=command.events?.onToolReceiptMissing
+      if(mode!=='late')deliver()
+      throw Error('连接中断')
+    })
+    const first=effectScope(), second=effectScope()
+    try{
+      const state=first.run(()=>useDevState())!
+      await state.openEditingProject({projectId:'APP-A'})
+      await state.loadBlueprintWorkspaceDataView()
+      getAppProjectBlueprintWorkspace({projectId:'APP-A'}).project.replaceProjectInfo({description:'原策划'})
+      state.openProjectPlanningDocumentImportDialog()
+      await state.runProjectPlanningDocumentImportAi()
+      const old=state.planningToolChecks.value[0]
+      first.stop()
+      await old?.check()
+      expect(inspect).not.toHaveBeenCalled()
+      if(mode==='expired')available=false
+      const next=second.run(()=>useDevState())!
+      await next.openEditingProject({projectId:target})
+      const owner=await next.loadBlueprintWorkspaceDataView()
+      expect(owner.dataSet).toBe(reopened.dataSet)
+      next.openProjectPlanningDocumentImportDialog()
+      if(mode==='late')deliver()
+      if(mode==='otherProject'||mode==='expired'){
+        expect(next.planningToolChecks.value).toEqual([])
+        return
+      }
+      const check=next.planningToolChecks.value[0]
+      if(!check)throw Error('独立工作区缺少原工具核验')
+      expect(check.source).toContain('original-request')
+      if(mode==='closed')next.closeProjectPlanningDocumentImportDialog()
+      await Promise.all([check.check(),check.check()])
+      if(mode==='closed'){
+        expect(inspect).not.toHaveBeenCalled()
+        return
+      }
+      expect(inspect).toHaveBeenCalledOnce()
+      expect(inspect).toHaveBeenCalledWith(expect.objectContaining({scenarioId:reopened.dataSet.scenarioId}))
+      const detail=next.planningToolChecks.value[0]?.detail ?? ''
+      if(mode==='staleRead')expect(detail).not.toMatch(/消息已记录|后续答复/)
+      else{
+        expect(detail).toMatch(/消息已记录.*后续答复/)
+        next.closeProjectPlanningDocumentImportDialog()
+        next.openProjectPlanningDocumentImportDialog()
+        expect(next.planningToolChecks.value).toEqual([])
+      }
+      expect(runner).toHaveBeenCalledOnce()
+      expect(reopened.save).not.toHaveBeenCalled()
+    }finally{runner.mockRestore();first.stop();second.stop()}
+  })
+
   it.each(['otherPending', 'originalPending', 'lostReceipt', 'pending', 'saving', 'savedError', 'plainError'])('guards planning recovery on %s', async mode => {
     const fixture = createBlueprintRuntimeDataSet('APP-A', blueprintRoot([], 'APP-A'))
     mockBlueprintScenarioFixture(fixture.dataSet)
     const scope = effectScope(), state = scope.run(() => useDevState())!
-    const inspect=vi.fn(async()=>[
+    const inspect=vi.fn(async()=>({next:'unknown' as const,items:[
       {toolCallId:'C',toolName:'apply',status:'recorded' as const},
       {toolCallId:'D',toolName:'review',status:'unconfirmed' as const},
-    ])
+    ]}))
     const runner = vi.spyOn(planningRunner, 'runProjectPlanningAiSession').mockImplementation(async command => {
       if(mode==='savedError')command.events?.onToolReceiptMissing?.({
         sessionId:'service-session',acceptedTurnId:'accepted',pendingTurnId:'accepted_2',inspect,
+        requestId:'run-A',projectId:'APP-A',available:()=>true,
       })
       if (mode === 'plainError') throw new Error('已确认保存')
       throw createAiDeliveryFailureError('后续处理失败', {

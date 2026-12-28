@@ -38,7 +38,7 @@
 
 ## 验收标准
 
-2026-12-19 第 1221 批（03-04-03-02-03，本地）。第 619、620 批已核分项与汇总，本批补分项产生前的[公共响应解包](../../packages/spark-utils/src/http/ajax-result.ts#L54)。状态码溢出不再被当作明确拒绝。保留原有协议错误码 0、有限拒绝码、原始传输错误选项和成功载荷中的 false、0、null。[包内](../../packages/spark-utils/src/tests/http-client-base.test.ts#L80)核正常响应和错误响应体。[两类注册](../../src/platform-adapters/api/platform/resources/auth/tests/platform-auth-resource.test.ts#L221)再次保存不重发。[逻辑视图](../../tests/runtime/page/structured-config/design-clients.test.ts#L416)再保存只重读原对象，内容相同仍待原提交终态。未以模拟回执证明服务端执行。
+2026-12-19 第 1221 批（03-04-03-02-03，本地）。第 619、620 批已核分项与汇总，本批补分项产生前的[公共响应解包](../../packages/spark-utils/src/http/ajax-result.ts#L60)。状态码溢出不再被当作明确拒绝。保留原有协议错误码 0、有限拒绝码、原始传输错误选项和成功载荷中的 false、0、null。[包内](../../packages/spark-utils/src/tests/http-client-base.test.ts#L80)核正常响应和错误响应体。[两类注册](../../src/platform-adapters/api/platform/resources/auth/tests/platform-auth-resource.test.ts#L221)再次保存不重发。[逻辑视图](../../tests/runtime/page/structured-config/design-clients.test.ts#L416)再保存只重读原对象，内容相同仍待原提交终态。未以模拟回执证明服务端执行。
 
 2026-12-19 第 1188 批（03-04-03-02-03，本地）。[工作流关联模型复制](../../src/platform-adapters/data-space/model-source/model/model-component-fork.ts#L132)按原批次的表和新增键提供分项结论，交给[隔离核验列表](../../src/views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-query-source-edit.vue#L31)。批次未确认时区分未派发、未生效和未知。确认后按键核对缺行、重复、字段值和原定义保留范围，先前已核项与后续待回读项分开显示。任一项不符不得完成隔离。[补读对照](../../tests/runtime/page/structured-config/workflow/source/workflow-query-source-edit.test.ts#L599)验证缺关系、字段不同、读失败和原定义缺失，恢复后原键不变、写入次数不增。[派发状态](../../tests/runtime/page/structured-config/workflow/source/workflow-query-source-edit.test.ts#L634)覆盖丢回执、预检拒绝和未派发。未据此确认服务端部分提交明细。
 

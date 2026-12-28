@@ -45,12 +45,20 @@ export type ProjectPlanningAiRunOptions = ResolveScopedProjectPlanningRunInputOp
   blueprintDataView?: BlueprintWorkspaceDataView
 }>
 
+/** 一次派发绑定本次策划请求和项目，重开时不能按最新一条配对。 */
+export type PlanningToolReceipt = AgentToolReceipt & Readonly<{
+  /** 原策划工作区的正式项目键。 */
+  projectId:string
+  /** 本次策划命令号，不代表服务生成终态。 */
+  requestId:string
+}>
+
 /** 项目策划会话向调用方报告工具调用记录的可选回调集合。 */
 export type ProjectPlanningAiRunEvents = Readonly<{
   /** tool call 发生时的回调。 */
   onToolCall?: (record: AiAgentToolCallRecord) => void
   /** 回执丢失时交付原服务会话的只读核验入口。 */
-  onToolReceiptMissing?: (review: AgentToolReceipt) => void
+  onToolReceiptMissing?: (review: PlanningToolReceipt) => void
 }>
 
 /** 原轮次的生成材料与待采纳差异一并交给审核人，引用不代表附件正文版本。 */
@@ -146,11 +154,12 @@ async function runBoundPlanningSession(
   }
 
   // 每次运行独立 Host：全局 Host 的 ensure 幂等会保留首次 editor 闭包，切换项目后失配。
+  const requestId = crypto.randomUUID()
   const receive = command.events?.onToolReceiptMissing
   const receiptData = dataViewOwner?.dataSet
   const scenarioId = receiptData?.scenarioId
   const receipt = receive && receiptData && scenarioId ? {
-    receive, scenarioId, guard: () => {
+    receive:(review:AgentToolReceipt) => receive({...review,projectId,requestId}), scenarioId, guard: () => {
       if (receiptData.destroyed || dataViewOwner.dataSet !== receiptData || receiptData.scenarioId !== scenarioId ||
         editor.project.projectId !== projectId) throw Error('原策划工作区已失效')
     },
@@ -189,7 +198,6 @@ async function runBoundPlanningSession(
     })),
   }
   const session = new PlanningToolSession()
-  const requestId = crypto.randomUUID()
   type AcceptedCandidate = Pick<PlanningReview, 'candidateId'> & Pick<ProjectPlanningAiRunResult, 'toolCall'>
   const accepted = new WeakMap<PlanningReview['commands'], AcceptedCandidate>()
   const commandState: { started?: AcceptedCandidate } = {}

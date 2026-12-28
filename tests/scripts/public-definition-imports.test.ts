@@ -2,21 +2,23 @@ import {DictionaryConsumer, DictionarySchema, DictionaryWorkspace, DimensionSour
 import {matchBusinessCodeRule, readCodeUsage, codeSegmentReferenceFilter, matchCodeAllocation, CodeSequenceRange, getCodeInitializationPlan, prepareInitializationRecords, readInitializationCombinations, resolveCodeNodeType, takeCodeSegmentNumber} from '@spark-appworks/spark-numbering'
 import {type ExcelImportLedger,type ExcelTargetScope,prepareExcelBatch, prepareExcelTarget, prepareInspectionReview, describeExcelImport, prepareExcelSourceLookup, prepareExcelSourcePage, excelSourceQueryKeys, reconcileExcelSourcePage, prepareExcelRuleTrial, assertExcelPreviewSheet, readExcelLayoutPreview, validateSingleExportLayout, validatePdfRuleConfig, excelTransformPolicy, excelTransformTypePatch, readExcelTransformConfig, isExcelTransformRuleActive, selectExcelTransformInputs, projectExcelExportFields} from '@spark-appworks/spark-batch'
 import {type ApprovalSuccessor,type ApprovalSuccessorOutcome,type ApprovalHandoverRow,type ApprovalHandover,readApprovalStepCode,readStepDecision, readStepHandover, assertFlowRunBranches, compareFlowRunSuccessors, captureFlowRunBranches, captureHandlingPeople} from '@spark-appworks/spark-approval'
-import {agentToolBindingKey} from '@spark-appworks/spark-ai/agent'
+import {agentToolBindingKey, prepareAiToolReceipt, type AiToolReceiptReview} from '@spark-appworks/spark-ai/agent'
 import {captureReportOutput, describeReportScope, readReportOutputSource, readReportVersionLink, captureReportDeletionReadback, readReportVersionSet, assertReportVersionScope, commitReportChangesAndRead} from '@spark-appworks/spark-report'
 import {parsePageToolPublicationManifest} from '@spark-appworks/spark-page-delivery'
 import {FileReferences, type FileReferenceList, FileUploadAttempt, verifyRegisteredFile, fileSnapshotHistory, fileSnapshotVersions, formatFileSnapshotName, parseFileSnapshotVersion} from '@spark-appworks/spark-files'
 import {type WorkflowBusinessRow,type WorkflowRunTarget, prepareWorkflowDraft, readWorkflowDisabled, readWorkflowDraft, prepareWorkflowRun, readWorkflowOutput, readWorkflowEvent, readWorkflowStart, selectWorkflowRun, readWorkflowInstance, ApprovalLayout, WorkflowLayoutDocument, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder} from '@spark-appworks/spark-process'
 import {formalSourcePrimaryKey, resolveFormalReadProjection, type FormalReadProjection, resolveFormalPrimaryKey, captureSaveReceiptCheck, pendingSaveIds, DataViewSelectionValue, queryRecordPresence, settleViewSave} from '@spark-appworks/spark-data'
 import {capturePageRoute,readCatalogSelection} from '@spark-appworks/spark-component'
-import {freezeOwnData, sha256} from '@spark-appworks/spark-utils'
+import {freezeOwnData, requestAjaxResult, sha256} from '@spark-appworks/spark-utils'
 import {expect, expectTypeOf, it} from 'vitest'
 import type {ExcelTargetBinding} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/submission'
 import type {readRegisteredRecords} from '@/platform-adapters/data-space/registered-table'
-import {isJsonLiteralValue} from '@spark-appworks/spark-json-document'
+import {isJsonLiteralValue,parseJsonValue} from '@spark-appworks/spark-json-document'
 import {readBlueprintBatch, BLUEPRINT_NAVIGATION_OPEN_MODES, isRootBlueprintParent, prepareScenarioDefinitionSave} from '@spark-appworks/spark-project-model'
 
 it('imports the JSON scalar contract used by ClassModel through the package root', () => {
+  expect(parseJsonValue('9007199254740993',{unsafeInteger:'string'})).toBe('9007199254740993')
+  expectTypeOf<NonNullable<Parameters<typeof requestAjaxResult>[2]>['parseText']>().toEqualTypeOf<((raw:string)=>unknown)|undefined>()
   expect([null, false, 0, ''].every(isJsonLiteralValue)).toBe(true)
   expect([undefined, [], {}].some(isJsonLiteralValue)).toBe(false)
 })
@@ -48,12 +50,21 @@ it('loads domain contracts and their shared primitives through package exports',
   expect([matchBusinessCodeRule, readCodeUsage, FileReferences, DimensionSourceBindings.capture, DimensionSourceBindings.verify, DimensionSourceBindings.requireActive, DimensionSourceBindings.policyDraft, DimensionSourceBindings.policyVersion, DimensionSourceMappings.validateDraft, DimensionSourceMappings.checkRows, DimensionSourceMappings.checkPairs, DimensionSourceCollections.capture, DimensionSourceCollections.validate, readDimensionDictionary, dimensionDirectoryCodeRule, DimensionValidity.read, DimensionDefinitionVersion.validateDraft, DimensionDefinitionVersion.read, DimensionRuleDefinitions.resolve, DimensionRuleDefinitions.prototype.assertEffective, verifyDimensionReferences, PhysicalSource.captureTable, PhysicalSource.captureStoredDatabases, PhysicalSource.verifyStoredDatabase, PhysicalSource.verifyTable, PhysicalSource.verifyOutputs, DictionaryConsumer.verifyChoices, DictionarySchema.validateEntry, DictionaryWorkspace, codeSegmentReferenceFilter, matchCodeAllocation, CodeSequenceRange, getCodeInitializationPlan, prepareInitializationRecords, readInitializationCombinations, resolveCodeNodeType, takeCodeSegmentNumber,
     prepareExcelBatch, prepareExcelTarget, prepareInspectionReview, describeExcelImport, prepareExcelSourceLookup, prepareExcelSourcePage, excelSourceQueryKeys, reconcileExcelSourcePage, prepareExcelRuleTrial, assertExcelPreviewSheet, readExcelLayoutPreview, validateSingleExportLayout, validatePdfRuleConfig, excelTransformPolicy, excelTransformTypePatch, readExcelTransformConfig, isExcelTransformRuleActive, selectExcelTransformInputs, projectExcelExportFields,
     readApprovalStepCode, readStepDecision, readStepHandover, assertFlowRunBranches, compareFlowRunSuccessors, captureFlowRunBranches, captureHandlingPeople,
-    agentToolBindingKey, captureReportOutput, describeReportScope, readReportOutputSource, readReportVersionLink, captureReportDeletionReadback, readReportVersionSet, assertReportVersionScope, commitReportChangesAndRead, parsePageToolPublicationManifest, formalSourcePrimaryKey, resolveFormalReadProjection, resolveFormalPrimaryKey, queryRecordPresence, settleViewSave, captureSaveReceiptCheck, pendingSaveIds, sha256].every(item => typeof item === 'function')).toBe(true)
+    agentToolBindingKey, prepareAiToolReceipt, captureReportOutput, describeReportScope, readReportOutputSource, readReportVersionLink, captureReportDeletionReadback, readReportVersionSet, assertReportVersionScope, commitReportChangesAndRead, parsePageToolPublicationManifest, formalSourcePrimaryKey, resolveFormalReadProjection, resolveFormalPrimaryKey, queryRecordPresence, settleViewSave, captureSaveReceiptCheck, pendingSaveIds, sha256].every(item => typeof item === 'function')).toBe(true)
 })
 
 
 it('requires registered fields and typed domain receipts at the public boundary', () => {
   type Lookup = Parameters<typeof readRegisteredRecords<'rowid'|'status',void>>[1]
+  type ToolReceiptInput=Parameters<typeof prepareAiToolReceipt>[0]
+  type Reader=Parameters<AiToolReceiptReview['inspect']>[0]
+  type Evidence=Awaited<ReturnType<AiToolReceiptReview['inspect']>>
+  expectTypeOf<Omit<ToolReceiptInput,'toolResults'>>().not.toExtend<ToolReceiptInput>()
+  expectTypeOf<Omit<Reader,'userId'>>().not.toExtend<Reader>()
+  expectTypeOf<Omit<Reader,'guard'>>().not.toExtend<Reader>()
+  expectTypeOf<Omit<Reader,'scenarioId'>>().not.toExtend<Reader>()
+  expectTypeOf<Evidence['next']>().toEqualTypeOf<'reply'|'tools'|'unknown'>()
+  expectTypeOf<Evidence['items'][number]['status']>().toEqualTypeOf<'recorded'|'conflict'|'unconfirmed'>()
   type Required = FormalReadProjection<readonly ['rowid','batch_id']>
   expectTypeOf<Omit<Required,'fields'>>().not.toExtend<Required>()
   expectTypeOf<'unknown'>().not.toExtend<Required['primaryKey']>()

@@ -6,6 +6,16 @@ import {
 
 const raw = '{"version":1,"title":"old","__proto__":{"enabled":false},"extras":[{"__proto__":0,"":null,"a.b":[],"0":{}}]}'
 
+it('保留服务大整数原文，不改引号内数字、普通数字及精度拒绝规则',()=>{
+  const input='{"id":9007199254740993,"n":7,"list":[-9007199254740993,"1234567890123456789",9007199254740992]}'
+  const options={unsafeInteger:'string'} as const
+  expect(()=>parseJsonValue(input)).toThrow(/精度/)
+  expect(parseJsonValue(input,options)).toEqual({id:'9007199254740993',n:7,list:['-9007199254740993','1234567890123456789','9007199254740992']})
+  for(const text of ['{"id":9007199254740993,"id":1}', '[0.10000000000000001]', '[09007199254740993]']){
+    expect(()=>parseJsonValue(text,options)).toThrow()
+  }
+})
+
 it('preserves unedited historical fields in tree and flattened document round trips',()=>{
   const model = buildTreeModel(parseJsonDocument(raw))
   const title = Array.from(model.values()).find(row=>row.segment==='title')!
@@ -109,6 +119,12 @@ it.each([Infinity, -Infinity, NaN])('refuses to serialize %s as a valid null and
   expect(() => serializeJsonDocument(source)).toThrow('$["a.b"][0].limit')
   expect(source['a.b'][0]?.limit).toBe(value)
   expect(() => parseJsonDocument('{"a.b":[{"limit":1e400}]}')).toThrow('$["a.b"][0].limit')
+})
+
+it('数值溢出先报告无效字段路径，长编号选项只作用于有限整数', () => {
+  const raw = '{"id":9007199254740993,"args":[1e999]}'
+  expect(() => parseJsonValue(raw)).toThrow('JSON 值无效，位置 $.args[0]')
+  expect(() => parseJsonValue(raw, {unsafeInteger:'string'})).toThrow('JSON 值无效，位置 $.args[0]')
 })
 
 it('serializes the checked values once and never fills an array hole with null', () => {

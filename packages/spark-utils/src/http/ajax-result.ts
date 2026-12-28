@@ -28,11 +28,13 @@ export class AjaxResultError extends Error {
 type AjaxResultRequestOptions = Readonly<{
   /** Keep the original HTTP RequestError instead of unwrapping its response body. */
   preserveHttpError?: boolean
+  /** 声明后先取未转换的响应文本，再按接口的数字精度要求解析整个包。 */
+  parseText?: (raw: string) => unknown
   /** Let an adapter classify malformed or rejected envelopes in its own domain. */
   errorType?: new (code: number, message: string) => Error
 }>
 
-/** Return AjaxResult.Result only when Code is 200; requests use the caller's HTTP configuration unchanged. */
+/** Return AjaxResult.Result only for Code 200. Opting into a text parser disables transport JSON conversion. */
 export async function requestAjaxResult(
   http: HttpClientBase,
   config: RequestConfig,
@@ -40,13 +42,17 @@ export async function requestAjaxResult(
 ): Promise<unknown> {
   let response: unknown
   try {
-    response = await http.request<unknown>(config)
+    response = await http.request<unknown>(options.parseText ? {...config, responseType:'text'} : config)
   } catch (error) {
     if (!isRequestError(error) || options.preserveHttpError === true || error.response === undefined) throw error
     response = error.response
   }
 
   const ErrorType = options.errorType ?? AjaxResultError
+  if (options.parseText) {
+    if (typeof response !== 'string') throw new ErrorType(0, '未取得 AjaxResult 原始响应文本')
+    response = options.parseText(response)
+  }
   if (!isRecord(response)) throw new ErrorType(0, 'lowcode 响应不是 AjaxResult 对象')
   const code = response['Code']
   if (typeof code !== 'number') throw new ErrorType(0, 'lowcode 响应缺少数字 Code')

@@ -21,9 +21,13 @@ type ReceiptInput = Readonly<{
   userId: string
   /** 准确覆盖原回传批次，按提交次序返回结论。 */
   toolResults: readonly LowcodeAgentToolResult[]
-  /** 沿用原登录客户端，禁止改用另一身份回查。 */
+}>
+
+/** 每次核验由当前工作区重新提供读取范围。禁止沿用释放页面的 guard。 */
+type ReceiptReader = Readonly<Pick<ReceiptInput,'userId'|'scenarioId'> & {
+  /** 每次以当前登录客户端查询原会话。 */
   http: HttpClientBase
-  /** 每次请求前、派发时及接收后验证原调用仍可用。 */
+  /** 读取前、派发时和接收后均核对本次执行域。 */
   guard: () => void
 }>
 
@@ -33,16 +37,26 @@ type ReceiptItem = Readonly<Pick<LowcodeAgentToolResult, 'toolCallId' | 'toolNam
   status: 'recorded' | 'conflict' | 'unconfirmed'
 }>
 
-/** 原工作区保留的只读核验入口，释放工作区后失效。 */
+/** 后续消息只核紧随原整组的助手输出，不能据此宣称生成完毕或业务保存成功。 */
+type ReceiptEvidence = Readonly<{
+  /** 本批每一项的消息状态，不含工具输入和回传正文。 */
+  items: readonly ReceiptItem[]
+  /** reply 是后续答复，tools 是下一组指令，跨用户消息或缺项均为 unknown。 */
+  next: 'reply' | 'tools' | 'unknown'
+}>
+
+/** 原请求摘要只在当前登录的项目中保留，独立重开后须重新取得本人读取权。 */
 export type AiToolReceiptReview = Readonly<{
   /** 只认服务受理的会话号。 */
   sessionId: string
   /** 每次从本人会话重新取证，查询失败不可解释为没有回传。 */
-  inspect: () => Promise<readonly ReceiptItem[]>
+  inspect: (reader: ReceiptReader) => Promise<ReceiptEvidence>
 }>
 
+
 type Expected = Pick<LowcodeAgentToolResult, 'toolCallId' | 'toolName'> & { digest: string }
-type ReceiptScope = Omit<ReceiptInput, 'toolResults'>
+type ReceiptScope = Omit<ReceiptInput, 'toolResults'> & ReceiptReader
+type ReceiptRow = ReceiptItem & Pick<ReceiptEvidence,'next'>
 type Snapshot = Readonly<{ count: number; version: number | null; status: number }>
 type RecordedCall = { name: string; instruction: number; digest?: string }
 const resource = { resourceType: 'service-query', resourceId: 'ai-turn:AiToolReceipt' } as const
@@ -92,12 +106,14 @@ async function recordedCalls(raw: unknown, sessionId: string, count: number) {
   const ids = new Set<string>()
   const calls = new Map<string, RecordedCall>()
   let group = new Set<string>()
+  let instruction: number | undefined
+  const following = new Map<number,ReceiptEvidence['next']>()
   for (const [index, message] of raw.entries()) {
     if (!isRecord(message) || message['conversationId'] !== sessionId || message['seq'] !== index + 1 ||
       present(message['turnId']) || present(message['subtaskId'])) throw Error('原会话消息来源或顺序异常')
     const id = message['id']
     const key = typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? String(id) : identifier(id)
-    if (!/^[1-9]\d*$/.test(key)) throw Error('会话消息编号无效')
+    if (!/^[1-9]\d{0,18}$/.test(key) || (key.length === 19 && key > '9223372036854775807')) throw Error('会话消息编号无效')
     if (ids.has(key)) throw Error('原会话消息重复')
     ids.add(key)
     const role = message['role']
@@ -109,13 +125,21 @@ async function recordedCalls(raw: unknown, sessionId: string, count: number) {
       call.digest = await sha256(JSON.stringify(content))
     } else {
       if (present(message['toolCallId']) || (role !== 'assistant' && role !== 'user' && role !== 'system')) throw Error('会话消息角色不符')
+      const completed = group.size === 0 ? instruction : undefined
       group = declarations(message['toolCalls'], calls, index)
+      if (completed !== undefined && role === 'assistant') {
+        if (group.size) following.set(completed, 'tools')
+        else if (!present(message['toolCalls']) && typeof message['content'] === 'string' && message['content'].trim()) {
+          following.set(completed, 'reply')
+        }
+      }
+      instruction = group.size ? index : undefined
     }
   }
-  return calls
+  return { calls, following }
 }
 
-async function readSnapshot(scope: ReceiptScope, expected: readonly Expected[]): Promise<ReceiptItem[]> {
+async function readSnapshot(scope: ReceiptScope, expected: readonly Expected[]): Promise<ReceiptRow[]> {
   const sessionId = encodeURIComponent(scope.sessionId)
   const get = async (resourceName: 'conversation' | 'messages') => {
     scope.guard()
@@ -125,16 +149,17 @@ async function readSnapshot(scope: ReceiptScope, expected: readonly Expected[]):
         : { url: `/api/ai/v1/conversations/${sessionId}` }),
       method: 'GET', retry: 0, cache: false, meta: { rawEnvelope: true },
       onTransportAttempt: started => { if (started) scope.guard() },
-    }, { preserveHttpError: true })
+    }, { preserveHttpError: true, ...(resourceName === 'messages'
+      ? {parseText:(raw:string)=>parseJsonValue(raw,{unsafeInteger:'string'})} : {}) })
     scope.guard()
     return result
   }
   const before = snapshot(await get('conversation'), scope)
-  const calls = await recordedCalls(await get('messages'), scope.sessionId, before.count)
+  const { calls, following } = await recordedCalls(await get('messages'), scope.sessionId, before.count)
   const after = snapshot(await get('conversation'), scope)
   if (before.count !== after.count || before.status !== after.status || before.version !== after.version) throw Error('原会话核验期间发生变化')
   let instruction: number | undefined
-  return expected.map(({ toolCallId, toolName, digest }) => {
+  const items = expected.map(({ toolCallId, toolName, digest }): ReceiptItem => {
     const call = calls.get(toolCallId)
     if (!call) return { toolCallId, toolName, status: 'unconfirmed' }
     instruction ??= call.instruction
@@ -143,34 +168,40 @@ async function readSnapshot(scope: ReceiptScope, expected: readonly Expected[]):
     if (call.digest === undefined) return { toolCallId, toolName, status: 'unconfirmed' }
     return { toolCallId, toolName, status: call.digest === digest ? 'recorded' : 'conflict' }
   })
+  const next = instruction !== undefined && items.every(item => item.status === 'recorded')
+    ? following.get(instruction) ?? 'unknown' : 'unknown'
+  return items.map(item => ({ ...item, next }))
 }
 
-async function inspect(scope: ReceiptScope, expected: readonly Expected[]): Promise<readonly ReceiptItem[]> {
+async function inspect(scope: ReceiptScope, expected: readonly Expected[]): Promise<ReceiptEvidence> {
   scope.guard()
   const dataSet = DataSet.fromJson({ scenarioId: scope.scenarioId, tables: {} })
   try {
     const view = ensureDataSetResourceView({
       dataSet, tableName: 'AiToolReceipt', resource,
-      columns: [{ name: 'toolCallId', primary: true }, { name: 'toolName' }, { name: 'status' }]
+      columns: [{ name: 'toolCallId', primary: true }, { name: 'toolName' }, { name: 'status' }, { name: 'next' }]
     })
     view.queryConfig = { ...view.queryConfig, pagination: 'none', cacheType: 'none' }
     bindDataSetReadonlyCommandQuery(view, { resource, guard: scope.guard, loadRows: () => readSnapshot(scope, expected) })
     const read = await view.requestRefresh({ defer: false })
     scope.guard()
     if (read.refreshStatus !== 'read' || view.loadingError || view.rows.length !== expected.length) throw Error('原工具消息未核实')
-    return view.rows.map((row, index): ReceiptItem => {
+    const next = view.rows[0]?.['next']
+    if (next !== 'reply' && next !== 'tools' && next !== 'unknown') throw Error('原指令后续消息未核实')
+    const items = view.rows.map((row, index): ReceiptItem => {
       const original = expected[index], status = row['status']
-      if (!original || row['toolCallId'] !== original.toolCallId || row['toolName'] !== original.toolName ||
+      if (row['next'] !== next || !original || row['toolCallId'] !== original.toolCallId || row['toolName'] !== original.toolName ||
         (status !== 'unconfirmed' && status !== 'recorded' && status !== 'conflict')) throw Error('原工具分项不匹配')
       return { toolCallId: original.toolCallId, toolName: original.toolName, status }
     })
+    return Object.freeze({ items: Object.freeze(items), next })
   } finally { dataSet.destroy() }
 }
 
 /** 捕获本次回传的身份和内容摘要。只有显式 inspect 才读服务，永不重发。 */
 export async function prepareAiToolReceipt(input: ReceiptInput): Promise<AiToolReceiptReview> {
-  const { toolResults, ...scope } = input
-  scope.guard()
+  const { toolResults, sessionId, agentId, userId, scenarioId } = input
+  const scope = { sessionId, agentId, userId, scenarioId }
   for (const value of [scope.scenarioId, scope.userId, scope.agentId, scope.sessionId]) identifier(value)
   const seen = new Set<string>()
   if (!toolResults.length) throw Error('原回传缺少工具结果')
@@ -179,6 +210,11 @@ export async function prepareAiToolReceipt(input: ReceiptInput): Promise<AiToolR
     seen.add(toolCallId)
     return { toolCallId, toolName: identifier(toolName), digest: await sha256(JSON.stringify(result)) }
   }))
-  scope.guard()
-  return Object.freeze({ sessionId: scope.sessionId, inspect: () => inspect(scope, expected) })
+  return Object.freeze({
+    sessionId,
+    async inspect(reader: ReceiptReader) {
+      if (reader.userId !== userId || reader.scenarioId !== scenarioId) throw Error('原本人或策划场景已变化')
+      return inspect({ ...scope, guard: reader.guard, http: reader.http }, expected)
+    },
+  })
 }

@@ -4,8 +4,11 @@
  * 边界：只持有 Vue ref 与 AI 运行适配器；不发起 AI 运行（见 dev-state-ai-workflows.ts）、不读写蓝图或工具文件。
  * AI用途：排查工具审批弹窗、页面设计 AI 运行中状态或项目策划导入时间线时，用本模块定位。
  */
-import { computed, ref, shallowRef } from 'vue'
-import type { AgentToolReceipt } from '@/services/ai/ai-turn-bridge'
+import { computed, ref, shallowRef, watch, type ShallowRef } from 'vue'
+import type { PlanningToolReceipt } from '@/services/project-planning/project-planning-ai-runner'
+import type { BlueprintOwnerSession } from '@/services/project/blueprint-owner-session'
+import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
+import type { ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import { createAiRunAdapter, createAiToolApprovalBridge } from '@spark-appworks/spark-app'
 import type { AiRunTimelineEvent } from '@spark-appworks/spark-app'
 import type { ToolApprovalDisplayItem } from '@spark-appworks/spark-component'
@@ -18,16 +21,60 @@ export type DevStateAiRunStateOptions = Readonly<{
   addStatus: (text: string, type?: StatusMessage['type']) => void
 }>
 
-/** 核验跟随原工作区存活，关闭再打开窗口必须重新检查本次会话。 */
-export function createPlanningToolChecks(currentDialog: () => number | undefined) {
+/** 仅项目实例持有未决的原次摘要，页面、登录客户端和业务正文不进入待核清单。 */
+const pending = new WeakMap<ProjectWorkspace,ShallowRef<readonly PlanningToolReceipt[]>>()
+
+function receipts(workspace:ProjectWorkspace) {
+  const stored = pending.get(workspace)
+  if (stored) return stored
+  const entries = shallowRef<readonly PlanningToolReceipt[]>([])
+  pending.set(workspace,entries)
+  return entries
+}
+
+/** 回执可以迟于原页面释放。仅交接给发起项目，不借当前页改变归属。 */
+export function retainPlanningToolCheck(workspace:ProjectWorkspace, review:PlanningToolReceipt):void {
+  if (!review.available() || workspace.project.projectId!==review.projectId) return
+  const entries = receipts(workspace)
+  if (entries.value.includes(review)) return
+  entries.value = [...entries.value.filter(item=>item.available()),review]
+}
+
+/** 新页面只提供当前窗口、项目和蓝图租约，不能从旧页面接收权限或草稿。 */
+type PlanningCheckHost = Readonly<{
+  /** 当前窗口关闭后不再接收查询结果。 */
+  currentDialog:()=>number|undefined
+  /** 只在本人登录下已取得的项目实例间交接。 */
+  currentEditor:()=>ProjectWorkspace
+  /** 点击时再取得本次场景和工作区有效性检查。 */
+  load:()=>Promise<BlueprintWorkspaceDataView>
+  /** 重开或释放后以新工作区的原租约和代次核验。 */
+  ownerSession:BlueprintOwnerSession
+}>
+
+/** 每次进入从原项目取待核项，重读之前不展示上一窗口的结果。 */
+export function createPlanningToolChecks(host:PlanningCheckHost) {
   type ToolCheck = Readonly<{source:string; detail:string; checking:boolean; check:()=>Promise<void>}>
   const planningToolChecks = shallowRef<readonly ToolCheck[]>([])
   function releaseToolChecks():void {
     planningToolChecks.value = []
   }
 
-  function retainToolCheck(review: AgentToolReceipt):void {
-    const source = `服务会话 ${review.sessionId} · 受理轮次 ${review.acceptedTurnId} · 工具轮次 ${review.pendingTurnId}`
+  async function bind(workspace:ProjectWorkspace):Promise<Parameters<PlanningToolReceipt['inspect']>[0]> {
+    const owner = await host.load()
+    const lease = host.ownerSession.lease
+    const scenarioId=owner.dataSet.scenarioId
+    if (!scenarioId || lease?.blueprint!==owner || lease.workspace!==host.currentEditor()) throw Error('策划项目未装配')
+    const generation=host.ownerSession.generation
+    return {scenarioId,guard:()=>{
+      host.ownerSession.assertCurrent(lease)
+      if (owner.dataSet.destroyed || owner.dataSet.scenarioId!==scenarioId || generation!==host.ownerSession.generation ||
+        owner.projectId!==workspace.project.projectId) throw Error('策划核验工作区已释放')
+    }}
+  }
+
+  function attach(workspace:ProjectWorkspace,review:PlanningToolReceipt):void {
+    const source = `请求 ${review.requestId} · 服务会话 ${review.sessionId} · 受理轮次 ${review.acceptedTurnId} · 工具轮次 ${review.pendingTurnId}`
     if (planningToolChecks.value.some(row=>row.source===source)) return
     const current = () => planningToolChecks.value.find(row=>row.check===check)
     const update = (detail:string,checking:boolean) => {
@@ -35,25 +82,49 @@ export function createPlanningToolChecks(currentDialog: () => number | undefined
     }
     async function check():Promise<void> {
       const item = current()
-      const dialog = currentDialog()
+      const dialog = host.currentDialog()
       if (!item || item.checking || dialog === undefined) return
+      const assertCurrent = () => {
+        if (!current() || dialog!==host.currentDialog() || host.currentEditor()!==workspace ||
+          workspace.project.projectId!==review.projectId || !review.available()) throw Error('项目或会话已变化')
+      }
       update('正在核对原会话…',true)
       let detail = '未能核实原会话，请核对当前身份与读取权限。勿重发。'
       try {
-        const items = await review.inspect()
+        assertCurrent()
+        const binding = await bind(workspace)
+        const guard = () => {assertCurrent(); binding.guard()}
+        guard()
+        const {items,next} = await review.inspect({scenarioId:binding.scenarioId,guard})
+        guard()
         const labels = {recorded:'消息已记录',conflict:'同号内容或名称冲突',unconfirmed:'未确认'} as const
         const results = items.map(row=>`${row.toolName}（${row.toolCallId}）${labels[row.status]}`).join('，')
-        detail = `${results}。仅核工具消息，生成及蓝图保存结果请分别核对。勿重发。`
+        const follow = {reply:'已查到后续答复',tools:'已查到下一组工具指令',unknown:'后续消息待核'} as const
+        detail = `${results}。${follow[next]}。生成终态及蓝图保存请分别核对。勿重发。`
+        if (next!=='unknown' && items.length && items.every(row=>row.status==='recorded')) {
+          const list = receipts(workspace)
+          list.value = list.value.filter(row=>row!==review)
+        }
       } catch {
-        // 不能将服务的异常正文带入工作区；保留入口供同一人重查。
+        // 不回显异常正文。未核实仍保留入口，只有原登录下的项目能继续读取。
       } finally {
-        if (current()) update(dialog === currentDialog() ? detail : '窗口已变化，请重新核对原工具消息。',false)
+        if (current()) update(dialog === host.currentDialog() ? detail : '窗口已变化，请重新核对原工具消息。',false)
       }
     }
     planningToolChecks.value = [...planningToolChecks.value,{source,detail:'工具回执待核，请勿重发。',checking:false,check}]
   }
-  return {planningToolChecks, retainToolCheck, releaseToolChecks}
+  watch([host.currentEditor,host.currentDialog],releaseToolChecks,{flush:'sync'})
+  watch(()=> {
+    const dialog=host.currentDialog()
+    if (dialog===undefined) return
+    const workspace=host.currentEditor()
+    return {workspace,items:receipts(workspace).value}
+  },value=>{
+    if (value) for (const review of value.items) if (review.available()) attach(value.workspace,review)
+  },{flush:'sync',immediate:true})
+  return {planningToolChecks, releaseToolChecks}
 }
+
 
 export function createDevStateAiRunState(options: DevStateAiRunStateOptions) {
   const { addStatus } = options

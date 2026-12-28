@@ -80,6 +80,19 @@ describe('HttpClientBase request URL ownership', () => {
 describe('AjaxResult outcome classification', () => {
   const config = {url: '/command', method: 'POST', retry: 0, meta: {silentHttpError: true}} as const
 
+  it('按声明先取原文再解包，拒绝提前转数值的消息和非成功 Code',async()=>{
+    const client=new CapturingHttpClient()
+    const parseText=vi.fn((raw:string)=>({Code:raw==='refusal'?403:200,Result:raw}))
+    client.responseData='9007199254740993'
+    await expect(requestAjaxResult(client,config,{parseText})).resolves.toBe(client.responseData)
+    expect(client.captured?.responseType).toBe('text')
+    client.responseData='refusal'
+    await expect(requestAjaxResult(client,config,{parseText})).rejects.toMatchObject({code:403})
+    client.responseData={Code:200,Result:1}
+    await expect(requestAjaxResult(client,config,{parseText})).rejects.toMatchObject({code:0})
+    expect(parseText).toHaveBeenCalledTimes(2)
+  })
+
   it.each([Number.NaN, Infinity, -Infinity])('keeps invalid Code %s distinct from a service refusal', async Code => {
     const client = new CapturingHttpClient()
     client.responseData = {Code, Message: 'rejected'}

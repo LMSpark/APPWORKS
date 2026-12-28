@@ -11,7 +11,7 @@ import type { ComputedRef, Ref, ShallowRef } from 'vue'
 import {createPageFileResourceTarget} from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import {digestPageAiDecision} from './page-ai-publication-comparison'
 import { BLUEPRINT_REVIEW } from './dev-state-ai-tool-display'
-import { createPlanningToolChecks } from './dev-state-ai-run-state'
+import { createPlanningToolChecks, retainPlanningToolCheck } from './dev-state-ai-run-state'
 import { readAiDeliveryFailure } from '@/services/ai/ai-delivery-port'
 import type { AiRunBeforeFunctionCall, createAiRunAdapter, createAiToolApprovalBridge } from '@spark-appworks/spark-app'
 import type { PageToolSaveOutcome } from './dev-state-workspace-runtime'
@@ -579,9 +579,12 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
   let matchesOpenedPlan: (() => boolean) | undefined
   const planningDialogRevision = ref(0)
   const planningRequirement = ref('')
-  const {planningToolChecks,retainToolCheck,releaseToolChecks} = createPlanningToolChecks(() =>
-    !disposed && options.projectPlanningDocumentImportDialogVisible.value ? planningDialogRevision.value : undefined)
-  watch([options.currentEditor,options.currentScopeKey,()=>options.ownerSession.generation],releaseToolChecks,{flush:'sync'})
+  const {planningToolChecks,releaseToolChecks} = createPlanningToolChecks({
+    currentDialog:()=> !disposed && options.projectPlanningDocumentImportDialogVisible.value ? planningDialogRevision.value : undefined,
+    currentEditor:()=>options.currentEditor.value,
+    ownerSession:options.ownerSession,
+    load:options.loadBlueprintWorkspaceDataView,
+  })
   if (getCurrentScope()) onScopeDispose(releaseToolChecks)
   const planningFeedback = shallowRef<Pick<StatusMessage, 'type' | 'text'> & {requiresReopen?: boolean}>()
   function reportPlanning(text: string, type: StatusMessage['type'], invalidate = false): void {
@@ -793,9 +796,9 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         saveBlueprintAfterRun: true,
         events: {
           onToolReceiptMissing: review => {
+            retainPlanningToolCheck(workspace,review)
             if (!disposed && options.currentEditor.value === workspace && workspace.project === project &&
               options.currentScopeKey() === scope && options.ownerSession.generation === ownerGeneration) {
-              retainToolCheck(review)
               if (isPlanningCurrent()) matchesOpenedPlan = undefined
             }
           },

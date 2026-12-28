@@ -3,7 +3,7 @@ import {
   AiAgentRuntimeContext, AiAgentScope, AiAgentToolLoopRunner, ClassModelAgentAdapter, DefaultAiAgentSessionStore,
 } from '@spark-appworks/spark-ai/agent'
 import type {
-  AiAgentAppSseEvent, AiToolReceiptReview,
+  AiAgentAppSseEvent,
   AiAgentAppendMessagesInput,
   AiAgentStreamTurnInput,
 } from '@spark-appworks/spark-ai/agent'
@@ -48,7 +48,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   },
 }))
 
-import { createAiAgentTurnCallbacks } from '@/services/ai/ai-turn-bridge'
+import { createAiAgentTurnCallbacks, type AgentToolReceipt } from '@/services/ai/ai-turn-bridge'
 
 const scope = {
   businessRegistrationId: 'SmartBidOperationModule',
@@ -144,6 +144,7 @@ async function collectTools(events: AiAgentAppSseEvent[]) {
 describe('ai-turn-bridge', () => {
   beforeEach(() => {
     bridge.wait.mockReset()
+    bridge.read.mockReset()
     bridge.start.mockReset().mockResolvedValue({ sessionId: 'SSE-SESSION', turnId: 'SSE-TURN' })
     bridge.append.mockReset().mockResolvedValue(undefined)
     bridge.listeners.length = 0
@@ -399,22 +400,31 @@ describe('ai-turn-bridge', () => {
     expect(bridge.listeners.every(listener => !listener.active)).toBe(true)
   })
 
-  it('回传断线后按原本人会话查消息，不重发，换登录代次后旧入口失效',async()=>{
-    let review: AiToolReceiptReview | undefined
+  it.each(['lost','closed','stream'])('派发后离开仍核本人原消息，不重发，换登录后失效 %s',async mode=>{
+    let active=true
+    let review: AgentToolReceipt | undefined
     let source=''
     const connection=lease(1)
     bridge.wait.mockResolvedValue(connection.value)
     bridge.identity='original'
     const callbacks=createAiAgentTurnCallbacks({receipt:{
-      scenarioId:'workspace',guard:()=>undefined,
+      scenarioId:'workspace',guard:()=>{if(!active)throw Error('已离开')},
       receive:item=>{review=item;source=`${item.acceptedTurnId}/${item.pendingTurnId}`},
     }})
     const pending=callbacks.executeTurn(input())
     await vi.waitFor(()=>expect(bridge.start).toHaveBeenCalledOnce())
     emit(1,serverTool('SSE-TURN_0'))
     await pending
-    bridge.append.mockRejectedValueOnce(new Error('lost'))
-    await expect(callbacks.appendMessages(appendInput())).rejects.toThrow(/未确认/)
+    if(mode==='stream'){
+      await callbacks.appendMessages(appendInput())
+      active=false
+      connection.close()
+      await expect(callbacks.executeTurn({...input(),turn:{...turn,turnId:'NEXT'},continuationOf:turn.turnId})).rejects.toThrow()
+      await vi.waitFor(()=>expect(review).toBeDefined())
+    }else{
+      bridge.append.mockImplementationOnce(async()=>{if(mode==='closed')active=false;throw Error('lost')})
+      await expect(callbacks.appendMessages(appendInput())).rejects.toThrow(/未确认/)
+    }
     expect(source).toBe('SSE-TURN/SSE-TURN_0')
     if(!review)throw Error('缺少原次只读入口')
     const head={id:'SSE-SESSION',agent_id:scope.businessRegistrationId,user_id:'current',status:1,message_count:3}
@@ -423,16 +433,19 @@ describe('ai-turn-bridge', () => {
       {role:'assistant',toolCalls:JSON.stringify([{type:'function',id:'CALL',function:{name:'model_script'}}])},
       {role:'tool',toolCallId:'CALL',content:'{"ok":true}'},
     ].map((row,i)=>({...row,seq:i+1,id:i+1,conversationId:head.id}))
-    bridge.read.mockResolvedValueOnce({Code:200,Result:head}).mockResolvedValueOnce({Code:200,Result:messages})
+    bridge.read.mockResolvedValueOnce({Code:200,Result:head}).mockResolvedValueOnce(JSON.stringify({Code:200,Result:messages}))
       .mockResolvedValueOnce({Code:200,Result:head})
-    await expect(review.inspect()).resolves.toEqual([{toolCallId:'CALL',toolName:'model_script',status:'recorded'}])
+    const reader={scenarioId:'workspace',guard:()=>undefined}
+    await expect(review.inspect({...reader,scenarioId:'other'})).rejects.toThrow()
+    await expect(review.inspect(reader)).resolves.toEqual({items:[{toolCallId:'CALL',toolName:'model_script',status:'recorded'}],next:'unknown'})
     expect(bridge.read.mock.calls.map(([config])=>config.url)).toEqual([
       '/api/ai/v1/conversations/SSE-SESSION','/api/ai/v1/conversations/SSE-SESSION/messages','/api/ai/v1/conversations/SSE-SESSION',
     ])
     bridge.identity='other'
-    await expect(review.inspect()).rejects.toThrow()
+    expect(review.available()).toBe(false)
+    await expect(review.inspect(reader)).rejects.toThrow()
     expect(bridge.read).toHaveBeenCalledTimes(3)
-    await expect(callbacks.appendMessages(appendInput())).rejects.toThrow(/未确认/)
+    await expect(callbacks.appendMessages(appendInput())).rejects.toThrow(mode==='stream'?/接续中断/:/未确认/)
     expect(bridge.append).toHaveBeenCalledOnce()
     expect(bridge.start).toHaveBeenCalledOnce()
   })

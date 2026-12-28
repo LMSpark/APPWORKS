@@ -55,7 +55,19 @@ type LowcodeToolBinding = Readonly<{
 }>
 
 /** 原会话与工具子轮次来自 ACK 和 SSE，回查只能核消息，不能据此续发轮次。 */
-export type AgentToolReceipt = AiToolReceiptReview & Pick<NonNullable<AiAgentStreamTurnResult['serviceTurn']>, 'acceptedTurnId' | 'pendingTurnId'>
+type ReceiptBinding = Readonly<{
+  /** 当前正式场景，由重新装配的蓝图 owner 提供。 */
+  scenarioId:string
+  /** 每次查询都重新核对接收方。 */
+  guard():void
+}>
+/** 服务受理后的原调用身份及独立核对入口。已释放工作区的读取能力不可复用。 */
+export type AgentToolReceipt = Pick<AiToolReceiptReview,'sessionId'> & Pick<NonNullable<AiAgentStreamTurnResult['serviceTurn']>, 'acceptedTurnId' | 'pendingTurnId'> & Readonly<{
+  /** 仅用于拒绝过期入口，不代替本人查询。 */
+  available():boolean
+  /** 使用当前工作区读取，不依赖已释放的旧工作区。 */
+  inspect(binding:ReceiptBinding):ReturnType<AiToolReceiptReview['inspect']>
+}>
 
 /** 绑定本次工作区与只读回传核验的接收方。 */
 type ReceiptReceiver = Readonly<{
@@ -63,7 +75,7 @@ type ReceiptReceiver = Readonly<{
   scenarioId: string
   /** 已切换或释放原工作区时拒绝读回。 */
   guard: () => void
-  /** 仅在派发后未获明确回执时移交。 */
+  /** 仅在派发后未获明确回执或接续流中断时移交。 */
   receive: (review: AgentToolReceipt) => void
 }>
 
@@ -167,12 +179,23 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
       const identity = `服务会话 ${sessionId} · 受理轮次 ${acceptedTurnId} · 工具轮次 ${pendingTurnId} · 调用号 ${[...binding.toolNames.keys()].join('、')}`
       let collector: LowcodeTurnCollector | undefined
       let sent = false
+      let review: AgentToolReceipt | undefined
       try {
         const connection = await waitForAppSseConnectionLease()
         if (binding.input.signal?.aborted) throw new Error('lowcode Agent 工具回传已取消')
         connection.assertCurrent()
         if (agentToolBindingKey(input,input.turn.turnId)!==bindingKey ||
           agentToolBindingKey(binding.input,binding.input.turn.turnId)!==bindingKey) throw Error('工具回传的原调用已变化')
+        if (receipt) {
+          const captured = await prepareAiToolReceipt({
+            sessionId, toolResults, agentId: binding.input.scope.businessRegistrationId.trim(),
+            scenarioId: receipt.scenarioId, userId: receipt.userId,
+          })
+          connection.assertCurrent()
+          if (binding.input.signal?.aborted || agentToolBindingKey(input,input.turn.turnId)!==bindingKey ||
+            agentToolBindingKey(binding.input,binding.input.turn.turnId)!==bindingKey) throw Error('原工具回传已失效')
+          review = bindToolReview(captured, receipt.identity, {acceptedTurnId,pendingTurnId})
+        }
         if (!input.final) {
           collector = createLowcodeTurnCollector(binding.input, timeouts, connection)
           collector.bind({sessionId, turnId: pendingTurnId}, binding)
@@ -186,25 +209,22 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
           toolResults,
         })
         unresolved.delete(bindingKey)
-        if (collector) continuations.set(bindingKey, collector)
+        if (collector) {
+          continuations.set(bindingKey, collector)
+          // 追加已确认，但接续流可能在下一轮消费之前断开。原 promise 仍将错误交给消费方。
+          const retained = review
+          if (receipt && retained) void collector.result.catch(() => {
+            unresolved.set(bindingKey, `工具结果已追加，接续中断，禁止重发 · ${identity}`)
+            if (retained.available()) receipt.receive(retained)
+          })
+        }
       } catch (error) {
         collector?.close()
         const status = sent ? '工具回传结果未确认，请核原操作，勿重复提交' : '未回传工具结果'
         const reason = error instanceof Error ? error.message : String(error)
         if (sent) {
           unresolved.set(bindingKey, `${status} · ${identity}`)
-          if (receipt) {
-            try {
-              const review = await prepareAiToolReceipt({
-                sessionId, toolResults, agentId: binding.input.scope.businessRegistrationId.trim(),
-                scenarioId: receipt.scenarioId, userId: receipt.userId, guard: receipt.guard, http: lowcodeHttp,
-              })
-              receipt.guard()
-              receipt.receive({...review, acceptedTurnId, pendingTurnId})
-            } catch {
-              throw new Error(`${status} · ${identity} · 原次核验入口不可用`, {cause:error})
-            }
-          }
+          if (receipt && review?.available()) receipt.receive(review)
         }
         // 原绑定只在确定未交给传输层时可供原调用方再次提交。未知回执继续锁住。
         else if (!binding.input.signal?.aborted && agentToolBindingKey(binding.input,binding.input.turn.turnId)===bindingKey) {
@@ -216,18 +236,45 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
   }
 }
 
-/** 保留身份代次，不保存令牌或消息正文。重开后仍逐次检查。 */
-function bindReceiptScope(receiver: ReceiptReceiver) {
+/** 仅捕获登录身份代次和应用代次，不持有旧 editor、传输凭据或消息。 */
+function captureReceiptIdentity() {
   const userId = readLowcodePrincipal()?.userId
   if (!userId) throw Error('原会话缺少当前用户身份')
   const token = lowcodeApi.readAuthenticatedRequestScope().token
   const revision = lowcodeApi.application.revision
+  const available = () => {
+    try {
+      return userId === readLowcodePrincipal()?.userId && token === lowcodeApi.readAuthenticatedRequestScope().token &&
+        revision === lowcodeApi.application.revision
+    } catch { return false }
+  }
+  return {userId,available}
+}
+
+function bindReceiptScope(receiver: ReceiptReceiver) {
+  const identity = captureReceiptIdentity()
   const guard = () => {
     receiver.guard()
-    if (userId !== readLowcodePrincipal()?.userId || token !== lowcodeApi.readAuthenticatedRequestScope().token ||
-      revision !== lowcodeApi.application.revision) throw Error('原会话登录或应用范围已失效')
+    if (!identity.available()) throw Error('原会话登录或应用范围已失效')
   }
-  return {...receiver, userId, guard}
+  return {...receiver, userId:identity.userId, identity, guard}
+}
+
+/** 原次归属与新页生命周期同时有效，才可查询已派发的消息。 */
+function bindToolReview(review:AiToolReceiptReview, identity:ReturnType<typeof captureReceiptIdentity>,
+  turns:Pick<AgentToolReceipt,'acceptedTurnId'|'pendingTurnId'>):AgentToolReceipt {
+  return Object.freeze({
+    sessionId:review.sessionId,...turns,available:identity.available,
+    inspect(binding:ReceiptBinding) {
+      return review.inspect({
+        userId:identity.userId, scenarioId:binding.scenarioId, http:lowcodeHttp,
+        guard:()=>{
+          binding.guard()
+          if (!identity.available()) throw Error('原会话登录或应用范围已失效')
+        },
+      })
+    },
+  })
 }
 
 function createLowcodeTurnCollector(

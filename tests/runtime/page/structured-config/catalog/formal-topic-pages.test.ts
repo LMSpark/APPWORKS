@@ -145,13 +145,14 @@ afterEach(() => {
 })
 describe('formal topic catalog pages', () => {
   it.each(['returned','lost','conflict','declined','revoked','version','wrong-return','verify','wrong-event',
+    'tracked','tracked-lost','tracked-changed','tracked-delayed','tracked-existing','tracked-revoked','tracked-duplicate','tracked-mixed',
     'event','event-duplicate','event-moved','event-other-row','event-other-field','event-revoked','event-mixed','event-hidden','event-source','event-output','event-gone','event-two-starts'])('runs the published workflow command with %s',async mode=>{
     const definition=state.http.records['Base_WorkflowDefinition']![0]!
     Object.assign(definition,{version:'1',sysid:state.appId,dbName:'physical_db',tblName:'Orders',tblid:'T1',activeType:'table',tableOperate:'edit',filter:''})
     state.http.records['_base_dbInfo']=[{Id:'D1',Name:'physical_db'}]
     state.http.records['Base_Workflow_Instance']=[{rowid:'I1',workflow_id:'W1',status:'SUCCESS'}]
     state.http.records['Base_WorkflowNodeDefinition']=[{rowid:'N2',workflow_id:'W1',position_type:0}]
-    const byEvent=mode.startsWith('event')
+    const byEvent=mode.startsWith('event'),tracked=mode.startsWith('tracked')
     const original={order_id:mode==='event-other-row'?'O2':'O1',source_log:mode==='event-other-field'?'L1':'L2',note:'L2'}
     const entry={rowid:'S2',workflow_instance_id:'I1',node_id:'N2',status:'SUCCESS',
       input_params:JSON.stringify({N2:[original]}),output_params:JSON.stringify([original])}
@@ -159,6 +160,7 @@ describe('formal topic catalog pages', () => {
       {...entry,rowid:'S3',node_id:'N3'}]
     state.http.records['Base_Workflow_NodeInstance']=executions
     const duplicate=()=>executions.push({...entry,rowid:'S4',workflow_instance_id:'I4'})
+    if (tracked&&mode!=='tracked-existing') executions.splice(0)
     if (mode==='event-duplicate') duplicate()
     if (mode==='event-two-starts') state.http.records['Base_WorkflowNodeDefinition']!.push({rowid:'N3',workflow_id:'W1',position_type:0})
     if (mode==='event-gone') executions.shift()
@@ -175,11 +177,16 @@ describe('formal topic catalog pages', () => {
     let grants=0
     const spy=vi.spyOn(state.http,'request').mockImplementation(async config=>{
       if (config.url===`/api/FormDesign/menus/withPermissions/${state.appId}/U`) {
+        if (mode==='tracked-revoked'&&writes.length) return menuGrant({rowid:'TAG',hasPermission:false,status:1})
         return ++grants>1&&(mode==='revoked'||mode==='event-revoked')?menuGrant({rowid:'TAG',hasPermission:false,status:1}):menuGrant()
       }
       if (config.url!=='/api/Workflow/Run/W1') return request(config)
       config.onTransportAttempt?.(true)
       writes.push(config.data)
+      if(tracked&&mode!=='tracked-delayed') executions.push(entry,{...entry,rowid:'S3',node_id:'N3'})
+      if(mode==='tracked-duplicate')duplicate()
+      if(mode==='tracked-lost')throw Error('运行已派发，回包丢失')
+      if(tracked)return {Code:200,Type:'success',Result:[{...original,source_log:mode==='tracked-changed'?'L3':'L2',internal:'private'}]}
       if (mode==='lost') throw Error('失联')
       return {Code:200,Type:mode==='conflict'?'error':'success',Result:[{internal:'private',order_id:mode==='wrong-return'?'O2':'O1'}]}
     })
@@ -192,16 +199,49 @@ describe('formal topic catalog pages', () => {
     if (mode==='event-mixed') lookup['executionField']='receipt'
     let reads=0
     const f=await businessPage({projectId:state.appId,command:verify?'business.verifyWorkflow':'business.runWorkflow',
-      input:verify?{...binding,definitionId:'W1',eventField:'sourceLog',...lookup}:{...binding,definitionId:'W1',version:'1'},
+      input:verify?{...binding,definitionId:'W1',eventField:'sourceLog',...lookup}:{...binding,definitionId:'W1',version:'1',
+        ...(tracked?{eventField:'sourceLog'}:{}),...(mode==='tracked-mixed'?{executionField:'receipt'}:{})},
       evidence:byEvent?'':'S2',targetLog:()=>mode==='wrong-event'||(mode==='event-source'&&++reads===3)?'other':'L2',ui:{browseFiles:vi.fn(),showConfirm,downloadFile:vi.fn()}})
     try {
+      if (tracked) {
+        if(mode==='tracked-existing'||mode==='tracked-mixed'){
+          await expect(f.run()).rejects.toThrow(mode==='tracked-mixed'?'运行':'已有')
+          expect(writes).toHaveLength(0)
+          return
+        }
+        const result=await f.run()
+        const match=mode==='tracked'||mode==='tracked-lost'
+        expect(result).toMatchObject({receipt:['tracked-lost','tracked-changed'].includes(mode)?'unknown':'returned',
+          requestedVersion:'1',instanceId:match?'I1':null,eventState:match?'matched':'pending',replayAllowed:false})
+        if(match){
+          expect(result).toMatchObject({executionId:'S2',eventMatch:'input-and-output',status:'SUCCESS',steps:expect.arrayContaining([
+            expect.objectContaining({id:'S3',instanceId:'I1',input:'shared',eventOutput:'same-pair'}),
+          ])})
+        }else expect(result).toMatchObject({steps:[],executionId:null})
+        expect(JSON.stringify(result)).not.toMatch(/private|source_log|L2|L3/)
+        await expect(f.run()).rejects.toThrow('禁止重发')
+        if (mode==='tracked-delayed') {
+          f.runtime.dispose()
+          executions.push(entry,{...entry,rowid:'S3',node_id:'N3'})
+          const reopened=await businessPage({projectId:state.appId,command:'business.verifyWorkflow',
+            input:{...binding,definitionId:'W1',lookup:'event',eventField:'sourceLog'},evidence:'',targetLog:()=> 'L2',
+            ui:{browseFiles:vi.fn(),showConfirm,downloadFile:vi.fn()}})
+          try {
+            expect(await reopened.run()).toMatchObject({receipt:'reviewed',eventState:'matched',instanceId:'I1',executionId:'S2',
+              steps:expect.arrayContaining([expect.objectContaining({id:'S3',eventOutput:'same-pair'})]),replayAllowed:false})
+            expect(showConfirm).toHaveBeenCalledTimes(1)
+          } finally {reopened.runtime.dispose()}
+        }
+        expect(writes).toEqual([[{order_id:'O1'}]])
+        return
+      }
       if (verify) {
         if (mode==='wrong-event') await expect(f.run()).rejects.toThrow('未命中原事件')
         else if (mode==='event'||mode==='verify') {
           const reviewed=await f.run()
           expect(reviewed).toMatchObject({receipt:'reviewed',executionId:'S2',instanceId:'I1',nodeId:'N2',status:'SUCCESS',
             eventMatch:'input-and-output',transfer:{observed:['S3'],unavailable:[]},unsettled:false,replayAllowed:false})
-          expect(reviewed).toMatchObject({steps:expect.arrayContaining([{id:'S2',nodeId:'N2',status:'SUCCESS'},{id:'S3',nodeId:'N3',status:'SUCCESS'}])})
+          expect(reviewed).toMatchObject({steps:expect.arrayContaining([expect.objectContaining({id:'S2',nodeId:'N2',status:'SUCCESS',input:'start'}),expect.objectContaining({id:'S3',nodeId:'N3',status:'SUCCESS',input:'shared'})])})
           expect(JSON.stringify(reviewed)).not.toContain('L2')
         } else {
           const failures:Record<string,string>={

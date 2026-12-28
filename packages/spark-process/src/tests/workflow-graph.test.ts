@@ -109,8 +109,25 @@ it('同一业务对象多次触发只按原次命中的事件键核对起始输�
   expect(result).toMatchObject({eventMatch:'input-and-output',instanceId:'I'})
   expect(JSON.stringify(result)).not.toContain('private')
   const next={rowid:'NEXT',node_id:'B',workflow_instance_id:'I',status:'RUNNING'}
-  expect(result.inspectSteps([step,next])).toEqual({observed:[],unavailable:['NEXT']})
-  expect(result.inspectSteps([{...next,input_params:JSON.stringify(step.input_params)},step])).toEqual({observed:['NEXT'],unavailable:[]})
+  expect(result.inspectSteps([step,next])).toMatchObject({observed:[],unavailable:['NEXT']})
+  const follow={...next,status:'SUCCESS',input_params:step.input_params,output_params:[rows[1]]}
+  for (const change of [{input_params:{}},{output_params:'[]'}]) {
+    expect(()=>result.inspectSteps([{...step,...change},follow])).toThrow('起始执行已变化')
+  }
+  const transfer=result.inspectSteps([step,follow])
+  expect(transfer.steps).toEqual([
+    {definitionId:'D',instanceId:'I',id:'S',nodeId:'N',status:'SUCCESS',input:'start',output:'located',eventOutput:'same-pair'},
+    {definitionId:'D',instanceId:'I',id:'NEXT',nodeId:'B',status:'SUCCESS',input:'shared',output:'located',eventOutput:'same-pair'},
+  ])
+  expect(JSON.stringify(transfer)).not.toContain('private')
+  expect(Object.isFrozen(transfer.steps[1])).toBe(true)
+  for(const output of [[rows[0]],null,'bad',[{event:'private',order:'other'}],[]]){
+    expect(result.inspectSteps([step,{...follow,output_params:output}]).steps[1]?.eventOutput).toBe('unverified')
+  }
+  expect(result.inspectSteps([step,{...follow,output_params:[rows[1],rows[1]]}]).steps[1]?.eventOutput).toBe('multiple')
+  expect(result.inspectSteps([step,{...follow,status:'FAILED'}]).steps[1]?.eventOutput).toBe('unverified')
+  expect(result.inspectSteps([step,{...follow,input_params:null}]).steps[1]?.eventOutput).toBe('unverified')
+  expect(result.inspectSteps([{...next,input_params:JSON.stringify(step.input_params)},step])).toMatchObject({observed:['NEXT'],unavailable:[]})
   for (const change of [{workflow_instance_id:'other'},{rowid:'S'},{node_id:'N'},{input_params:{N:[{event:'other'}]}}]) {
     expect(()=>result.inspectSteps([step,{...next,...change}])).toThrow()
   }
@@ -143,13 +160,20 @@ it('区分起始执行、共用输入的后继与另一流程，交付只读实�
 })
 
 it('projects only the original source key and keeps synchronous output separate from an instance',()=>{
-  const source={projectId:'A',definitionId:'D',version:'2',database:'db',tableId:'T',tableName:'Orders',primary:'row_id',rowId:'B'}
+  const source={projectId:'A',definitionId:'D',version:'2',database:'db',tableId:'T',tableName:'Orders',primary:'row_id',rowId:'B',event:null}
   const definition={rowid:'D',workflow_key:'FORMAL',version:'2',status:1,sysid:'A',dbName:'db',tblName:'Orders',tblid:'T',filter:'',activeType:'table',tableOperate:'add,edit'}
   expect(prepareWorkflowRun(source,definition)).toEqual({definitionId:'D',version:'2',data:[{row_id:'B'}]})
   for (const patch of [{workflow_key:''},{workflow_key:null},{sysid:'other'},{tblid:'other'},{filter:'{}'},{status:0},{version:'1'},{activeType:'time'},{tableOperate:'add,delete'}]) {
     expect(()=>prepareWorkflowRun(source,{...definition,...patch})).toThrow()
   }
   expect(readWorkflowOutput([{row_id:'B',private:'value'}],source)).toEqual({receipt:'returned',outputCount:1,instanceId:null,replayAllowed:false})
+  const tagged={...source,event:{eventField:'ref',eventKey:'E'}}
+  expect(prepareWorkflowRun(tagged,definition).data).toEqual([{row_id:'B'}])
+  expect(readWorkflowOutput([{row_id:'B',ref:'E'}],tagged).receipt).toBe('returned')
+  for (const ref of ['other',undefined,' E',1]) expect(()=>readWorkflowOutput([{row_id:'B',ref}],tagged)).toThrow('事件')
+  for (const event of [{eventField:'ref',eventKey:'B'},{eventField:'row_id',eventKey:'E'},{eventField:'ref',eventKey:' E'}]){
+    expect(()=>prepareWorkflowRun({...source,event},definition)).toThrow('事件')
+  }
   for (const output of [[1],[],[{}],[{row_id:'C'}],[{row_id:'B'},{row_id:'B'}]]) {
     expect(()=>readWorkflowOutput(output,source)).toThrow()
   }

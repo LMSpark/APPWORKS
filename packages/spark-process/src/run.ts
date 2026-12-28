@@ -22,8 +22,31 @@ export function assertWorkflowRow(row:unknown, business:WorkflowBusinessRow) {
     !isRecord(row)||!Object.hasOwn(row,primary)||row[primary]!==rowId) throw Error('原业务行主键与流程记录不符')
 }
 
+/** 每次运行明确选择只核原行，或同时核原行上的正式事件。事件值不得拼进派发正文。 */
+export type WorkflowRunTarget=WorkflowBusinessRow & Readonly<{
+  /** 原查询已读的事件身份，未配置事件的普通运行须明确传空。 */
+  event:WorkflowRunEvent|null
+}>
+
+/** 原始业务行之外，供单次事件核对的两个独立字段。 */
+type WorkflowRunEvent=Readonly<{
+  /** 经正式业务模型核对的原生字段名。 */
+  eventField:string
+  /** 从同一业务行读取的本次事件键。 */
+  eventKey:string
+}>
+
+function assertRunEvent({primary,rowId,event}:WorkflowRunTarget) {
+  if (event===null) return
+  const {eventField,eventKey}=event
+  if (!eventField.trim()||eventField.trim()!==eventField||!eventKey.trim()||eventKey.trim()!==eventKey||
+      eventKey===rowId||eventField===primary||['_pk','constructor','prototype','__proto__'].includes(eventField)) {
+    throw Error('原事件缺少独立身份')
+  }
+}
+
 /** 原业务模型、当前应用和发布动作三者分别提供身份。 */
-type WorkflowRunSource=WorkflowBusinessRow & Readonly<{
+type WorkflowRunSource=WorkflowRunTarget & Readonly<{
   /** 当前应用。 */
   projectId:string
   /** 发布动作指定的流程。 */
@@ -82,12 +105,19 @@ export function prepareWorkflowRun(source:WorkflowRunSource,definition:RunDefini
     (definition.filter!==null && definition.filter!=='')) throw Error('不允许将此定义用于手动执行')
   const data=Object.freeze([Object.freeze({[primary]:rowId})])
   assertWorkflowRow(data[0],source)
+  assertRunEvent(source)
   return Object.freeze({definitionId,version,data})
 }
 
-/** 单行手动 Run 同步返回起点输出。只核原行，不交付业务正文或推断下游成功。 */
-export function readWorkflowOutput(output:unknown,business:WorkflowBusinessRow) {
+/** 单行手动 Run 同步返回起点输出。核原行和明确绑定的事件，不交付业务正文或推断下游成功。 */
+export function readWorkflowOutput(output:unknown,business:WorkflowRunTarget) {
   if (!Array.isArray(output)||output.length!==1) throw Error('正式执行未返回唯一的起始行')
-  assertWorkflowRow(output[0],business)
+  const row:unknown=output[0]
+  assertWorkflowRow(row,business)
+  assertRunEvent(business)
+  const {event}=business
+  if (event&&(!isRecord(row)||!Object.hasOwn(row,event.eventField)||row[event.eventField]!==event.eventKey)) {
+    throw Error('同步起始输出与原事件不符')
+  }
   return Object.freeze({receipt:'returned',outputCount:output.length,instanceId:null,replayAllowed:false} as const)
 }

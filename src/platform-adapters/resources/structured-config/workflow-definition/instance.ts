@@ -132,10 +132,12 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
     return Object.freeze({...result,start,eventMatch,summary:`${match}起始执行 ${executionId}，节点 ${nodeId}，输入 ${start.inputCount} 行。${trace}${result.summary}`})
   }
   type BusinessEvent=Omit<EventSource,'executionId'|'business'> & Readonly<{business:NonNullable<EventSource['business']>}>
-  // 关联范围与候选条件同时下推。起点和执行都只查一页两条，缺失、重复或不可见时不得推断原次。
-  async function findEvent(event:BusinessEvent) {
+  // 派发前查重和派发后定位使用同一原生投影、起点和候选条件。零条可见记录不能证明全局唯一。
+  function trackEvent(event:BusinessEvent) {
     const guard=startGuard()
-    const locate=async()=>{
+    let originalNode:string|undefined
+    const candidate={field:'input_params',operator:'contains',value:JSON.stringify(event.eventKey)} as const
+    const entry=async()=>{
       const nodeId=await readRegisteredRecords(lookup,{
         sourceName:'Base_WorkflowNodeDefinition',fields:['rowid','workflow_id','position_type'],
         equals:{workflow_id:definitionId},single:true,checkRegistration:guard.node,
@@ -145,27 +147,47 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
         if (!node||typeof node.rowid!=='string'||(node.position_type!==0&&node.position_type!=='0')) throw Error('未定位唯一流程起点')
         return node.rowid
       })
-      return readRegisteredRecords(lookup,{
+      assertCurrent()
+      originalNode??=nodeId
+      if (nodeId!==originalNode) throw Error('原事件的流程起点已变化')
+      return {
         sourceName:'Base_Workflow_NodeInstance',fields:['rowid','workflow_instance_id','node_id','status','input_params'],
-        optionalFields:['output_params'],equals:{node_id:nodeId},single:true,checkRegistration:guard.entry,
-        candidate:{field:'input_params',operator:'contains',value:JSON.stringify(event.eventKey)},
-      },async rows=>{
-        const step=rows[0]
-        if (!step||typeof step.rowid!=='string'||typeof step.workflow_instance_id!=='string') throw Error('未定位唯一事件执行')
-        await guard.record(step)
-        return step.rowid
-      })
+        optionalFields:['output_params'],equals:{node_id:nodeId},checkRegistration:guard.entry,
+      } as const
     }
-    const first=await locate()
-    assertCurrent()
-    if (first===event.eventKey) throw Error('原事件缺少独立身份')
-    const result=await inspectStart(first,{...event,executionId:first},guard)
-    await locate()
-    assertCurrent()
-    return result
+    async function beforeRun() {
+      const ds=await loadRegisteredCatalog(lookup,await entry())
+      try {
+        const view=ds.getView('original')
+        if (!view) throw Error('未装配原事件查重视图')
+        view.pageSize=2
+        view.filterExpression=candidate
+        const result=await view.requestRefresh({defer:false})
+        assertCurrent()
+        if (result.refreshStatus!=='read'||view.loadingError) throw Error('原事件查重失败，未发起运行')
+        view.captureReadResult()()
+        if (view.rows.length) throw Error('已有同事件候选，请核对原执行，禁止重发')
+        if (!view.isCompleteResult(0)) throw Error('原事件查重未读全，未发起运行')
+      } finally {ds.destroy()}
+    }
+    const locate=async()=>readRegisteredRecords(lookup,{...await entry(),single:true,candidate},async rows=>{
+      const step=rows[0]
+      if (!step||typeof step.rowid!=='string'||typeof step.workflow_instance_id!=='string') throw Error('未定位唯一事件执行')
+      await guard.record(step)
+      return step.rowid
+    })
+    return {beforeRun,async find() {
+      const first=await locate()
+      assertCurrent()
+      if (first===event.eventKey) throw Error('原事件缺少独立身份')
+      const result=await inspectStart(first,{...event,executionId:first},guard)
+      await locate()
+      assertCurrent()
+      return result
+    }}
   }
   return {
-    scenarioId, assertCurrent, read,findEvent,
+    scenarioId, assertCurrent, read,trackEvent,
     fromStart:(executionId:string)=>inspectStart(executionId,null),
     fromEvent:(event:EventSource)=>inspectStart(event.executionId,event),
     load: () => loadRegisteredCatalog(lookup,{...source,equals:{workflow_id:definitionId}}),

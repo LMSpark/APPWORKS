@@ -57,18 +57,18 @@ function status(value: unknown): keyof typeof states {
   throw Error('未识别的运行状态')
 }
 
-/** 交接只含输出状态，不传业务原文。区分未提供、损坏、空数组和已有结果。 */
-function outputState(value: unknown): 'unknown'|'invalid'|'empty'|'located' {
-  if (value === null || value === undefined || value === '') return 'unknown'
-  let output: unknown
+/** 相同的输出在监控页和业务页按相同规则处理，原始行只在本次计算中使用。 */
+function inspectOutput(value:unknown) {
+  if (value === undefined || value === '') return {state:'unknown',rows:null} as const
+  let output:unknown
   try {
-    output = typeof value === 'string' ? parseJsonValue(value) : value
+    output=typeof value==='string'?parseJsonValue(value):value
   } catch {
-    return 'invalid'
+    return {state:'invalid',rows:null} as const
   }
-  if (output === null) return 'unknown'
-  if (!Array.isArray(output) || !output.every(isRecord)) return 'invalid'
-  return output.length ? 'located' : 'empty'
+  if (output===null) return {state:'unknown',rows:null} as const
+  if (!Array.isArray(output)||!output.every(isRecord)) return {state:'invalid',rows:null} as const
+  return {state:output.length?'located':'empty',rows:output} as const
 }
 
 /** 按选中的实例生成复查目标。允许重复执行同一定义，不能将列表第一条当作上次执行。 */
@@ -93,7 +93,7 @@ export function readWorkflowInstance(run: InstanceRow, steps: readonly Execution
       id, nodeId:key(row.node_id), status:current,
       retryCount:typeof retries === 'number' && Number.isSafeInteger(retries) && retries >= 0 ? retries : null,
       reason:current==='FAILED' && typeof error==='string' && error.trim() ? error.trim().slice(0,240) : null,
-      output:outputState(row.output_params),
+      output:inspectOutput(row.output_params).state,
     })
   })
   const lines = executions.map(step => {
@@ -185,28 +185,47 @@ export function readWorkflowEvent(target:EventSelection, node:StartDefinition, e
     if (!Array.isArray(output) || output.length!==rows.length || locate(output)!==index) throw Error('起始输出未能核对原事件')
   }
   const count=rows.length
+  const startPayload=JSON.stringify([execution.input_params,execution.output_params])
   // 引擎在同一实例内共享参数表。只报告各执行实际记录的输入，不能据此推断直接连线、签收或人工审批。
+  function inputMatch(step:ExecutionRow):'start'|'shared'|'unavailable' {
+    if (step.rowid===target.executionId) {
+      if (step.node_id!==nodeId || step.status!==state ||
+          JSON.stringify([step.input_params,step.output_params])!==startPayload) throw Error('起始执行已变化')
+      return 'start'
+    }
+    if (key(step.node_id)===nodeId) throw Error('同一实例有多次起始执行，无法区分事件来源')
+    if (state!=='SUCCESS' || step.input_params===null || step.input_params===undefined) return 'unavailable'
+    const inputs=typeof step.input_params==='string'?parseJsonValue(step.input_params):step.input_params
+    if (!isRecord(inputs) || !Object.hasOwn(inputs,nodeId)) return 'unavailable'
+    const original=inputs[nodeId]
+    if (!Array.isArray(original) || original.length!==count || locate(original)!==index) throw Error('节点记录的起始事件与原次不符')
+    return 'shared'
+  }
+  // 输出可能换表、拆分或合并。只能证明原物理字段的两值同列同时出现，不证明哪个条件分支命中。
+  function pairedOutput(output:ReturnType<typeof inspectOutput>):'same-pair'|'multiple'|'unverified' {
+    if (!business||!output.rows) return 'unverified'
+    let matches=0
+    for (const row of output.rows) {
+      if (Object.hasOwn(row,field)&&row[field]===value&&Object.hasOwn(row,business.primary)&&row[business.primary]===business.rowId) matches++
+    }
+    return matches>1?'multiple':matches===1?'same-pair':'unverified'
+  }
   const inspectSteps=(steps:readonly ExecutionRow[])=>{
     const observed:string[]=[], unavailable:string[]=[]
     const seen=new Set<string>()
-    for (const step of steps) {
+    const records=steps.map(step=>{
       const id=key(step.rowid)
       if (step.workflow_instance_id!==instanceId || seen.has(id)) throw Error('执行记录不属于原事件实例或重复')
       seen.add(id)
-      if (id===target.executionId) {
-        if (step.node_id!==nodeId || step.status!==state) throw Error('起始执行已变化')
-        continue
-      }
-      if (key(step.node_id)===nodeId) throw Error('同一实例有多次起始执行，无法区分事件来源')
-      if (state!=='SUCCESS' || step.input_params===null || step.input_params===undefined) {unavailable.push(id);continue}
-      const inputs=typeof step.input_params==='string'?parseJsonValue(step.input_params):step.input_params
-      if (!isRecord(inputs) || !Object.hasOwn(inputs,nodeId)) {unavailable.push(id);continue}
-      const original=inputs[nodeId]
-      if (!Array.isArray(original) || original.length!==count || locate(original)!==index) throw Error('节点记录的起始事件与原次不符')
-      observed.push(id)
-    }
+      const input=inputMatch(step), output=inspectOutput(step.output_params), current=status(step.status)
+      if (input==='unavailable') unavailable.push(id)
+      if (input==='shared') observed.push(id)
+      const eventOutput=input!=='unavailable'&&current==='SUCCESS'?pairedOutput(output):'unverified'
+      return Object.freeze({definitionId:target.definitionId,instanceId,id,nodeId:key(step.node_id),status:current,
+        input,output:output.state,eventOutput} as const)
+    })
     if (!seen.has(target.executionId)) throw Error('原事件缺少起始执行')
-    return Object.freeze({observed:Object.freeze(observed),unavailable:Object.freeze(unavailable)})
+    return Object.freeze({observed:Object.freeze(observed),unavailable:Object.freeze(unavailable),steps:Object.freeze(records)})
   }
   return Object.freeze({definitionId:target.definitionId,executionId:target.executionId,nodeId,instanceId,status:state,inspectSteps,
     inputCount:count,eventMatch:state==='SUCCESS'?'input-and-output' as const:'input' as const})

@@ -6,7 +6,7 @@ import {agentToolBindingKey} from '@spark-appworks/spark-ai/agent'
 import {captureReportOutput, describeReportScope, readReportOutputSource, readReportVersionLink, captureReportDeletionReadback, readReportVersionSet, assertReportVersionScope, commitReportChangesAndRead} from '@spark-appworks/spark-report'
 import {parsePageToolPublicationManifest} from '@spark-appworks/spark-page-delivery'
 import {FileReferences, type FileReferenceList, FileUploadAttempt, verifyRegisteredFile, fileSnapshotHistory, fileSnapshotVersions, formatFileSnapshotName, parseFileSnapshotVersion} from '@spark-appworks/spark-files'
-import {type WorkflowBusinessRow, prepareWorkflowDraft, readWorkflowDisabled, readWorkflowDraft, prepareWorkflowRun, readWorkflowOutput, readWorkflowEvent, readWorkflowStart, selectWorkflowRun, readWorkflowInstance, ApprovalLayout, WorkflowLayoutDocument, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder} from '@spark-appworks/spark-process'
+import {type WorkflowBusinessRow,type WorkflowRunTarget, prepareWorkflowDraft, readWorkflowDisabled, readWorkflowDraft, prepareWorkflowRun, readWorkflowOutput, readWorkflowEvent, readWorkflowStart, selectWorkflowRun, readWorkflowInstance, ApprovalLayout, WorkflowLayoutDocument, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder} from '@spark-appworks/spark-process'
 import {resolveFormalPrimaryKey, captureSaveReceiptCheck, pendingSaveIds, DataViewSelectionValue, queryRecordPresence, settleViewSave} from '@spark-appworks/spark-data'
 import {capturePageRoute,readCatalogSelection} from '@spark-appworks/spark-component'
 import {freezeOwnData, sha256} from '@spark-appworks/spark-utils'
@@ -122,7 +122,15 @@ it('requires registered fields and typed domain receipts at the public boundary'
   expectTypeOf<Omit<Run,'version'>>().not.toExtend<Run>()
   expectTypeOf<Omit<Run,'primary'>>().not.toExtend<Run>()
   expectTypeOf<ReturnType<typeof readWorkflowOutput>['instanceId']>().toEqualTypeOf<null>()
-  expectTypeOf<Parameters<typeof readWorkflowOutput>>().toEqualTypeOf<[unknown,WorkflowBusinessRow]>()
+  expectTypeOf<Parameters<typeof readWorkflowOutput>>().toEqualTypeOf<[unknown,WorkflowRunTarget]>()
+  expectTypeOf<WorkflowBusinessRow>().not.toExtend<WorkflowRunTarget>()
+  expectTypeOf<Omit<Run,'event'>>().not.toExtend<Run>()
+  type Entry=NonNullable<WorkflowRunTarget['event']>
+  expectTypeOf<Omit<Entry,'eventField'>>().not.toExtend<Entry>()
+  expectTypeOf<Omit<Entry,'eventKey'>>().not.toExtend<Entry>()
+  type TracedStep=ReturnType<ReturnType<typeof readWorkflowEvent>['inspectSteps']>['steps'][number]
+  expectTypeOf<TracedStep['eventOutput']>().toEqualTypeOf<'same-pair'|'multiple'|'unverified'>()
+  expectTypeOf<TracedStep['input']>().toEqualTypeOf<'start'|'shared'|'unavailable'>()
   type EventInput = Parameters<typeof readWorkflowEvent>[0]
   expectTypeOf<Omit<EventInput,'business'>>().not.toExtend<EventInput>()
   expectTypeOf<Omit<WorkflowBusinessRow,'primary'>>().not.toExtend<WorkflowBusinessRow>()

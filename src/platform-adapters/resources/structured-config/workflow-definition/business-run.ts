@@ -58,8 +58,12 @@ async function origin(call:BusinessFileCall,event:OriginalEvent|null) {
         !field.output||field.canonicalName!==pk||!model.sourceId) throw Error('工作流启动行与正式表或主键登记不符')
     const candidates=event?model.fields.filter(item=>item.canonicalName===event.field):[]
     const column=candidates[0]
+    const projections=event?business.fieldProjection.filter(item=>item.viewField===event.field):[]
+    const projected=projections[0]
     if (event && (candidates.length!==1||!column?.id||!column.name.trim()||column.modelId!==model.id||column.computed||
-        column.primaryKey||!column.output||column.name===field.name||column.name==='_pk'||
+        projections.length!==1||projected?.source!=='resource'||!projected.output||projected.type!=='string'||
+        projected.resourceFieldId!==column.id||projected.resourceField!==event.field||projected.expression||projected.valueFunction||
+        column.primaryKey||column.id===field.id||!column.output||column.name===field.name||column.name==='_pk'||
         model.fields.some(item=>item!==column&&item.name===column.name))) throw Error('原事件字段缺少唯一物理登记')
     db.filterExpression={field:'Id',operator:'eq',value:model.sourceId}
     db.queryConfig={...db.queryConfig,fields:['Id','Name'],cacheType:'none'}
@@ -94,46 +98,95 @@ async function origin(call:BusinessFileCall,event:OriginalEvent|null) {
   } finally {catalog.destroy()}
 }
 
-async function prepare(call:BusinessFileCall) {
+/** 同步执行只提交主键，选定事件则将本次事件身份固定到回包核对中。 */
+async function prepare(call:BusinessFileCall,original:OriginalEvent|null) {
   const version=call.options('version')
-  const {source,definition,identity,businessRow}=await origin(call,null)
-  return {command:prepareWorkflowRun({...source,version},definition),identity,businessRow}
+  const {source,definition,identity,businessRow,eventField}=await origin(call,original)
+  if (original&&!eventField) throw Error('未取得原事件物理字段')
+  const event=original&&eventField?{eventField,eventKey:original.key}:null
+  const target={...businessRow,event}
+  const command=prepareWorkflowRun({...source,version,event},definition)
+  return {command,identity,target}
 }
 
-/** 仅确认一次发起意图。同步返回没有实例键，异常或失联绝不自动补发。 */
-export async function executeBusinessWorkflow(call:BusinessFileCall) {
+type EventRead=Awaited<ReturnType<ReturnType<typeof workflowInstanceReader>['fromEvent']>>
+
+/** 仅交付原事件下的逐步身份和可读输出特征，不交付业务行或失败正文。 */
+function delivery(observed:EventRead) {
+  const {executionId,instanceId,nodeId}=observed.start
+  const {transfer,status,unsettled,eventMatch}=observed
+  if (!eventMatch||!transfer) throw Error('缺少原事件核对结果')
+  const {steps,observed:shared,unavailable}=transfer
+  return Object.freeze({executionId,instanceId,nodeId,eventMatch,status,unsettled,steps,
+    transfer:Object.freeze({observed:shared,unavailable}),
+    message:`原事件对应实例 ${instanceId}，起始执行 ${executionId}，状态 ${status}。可见步骤 ${steps.length} 条。${unsettled?'步骤状态尚未对齐。':''}共享输入或输出同键不证明人工签收，请勿重发。`})
+}
+
+/** 网络提交和业务回执分别记录。已派发后不因解析失败或失联发起第二次运行。 */
+type WorkflowDispatch={
+  /** 传输层是否已认领本次运行。 */
+  sent:boolean
+  /** 已经取得服务回应，遇到明确错误或异行回包不得借同事件记录推翻。 */
+  received:boolean
+  /** 只保留已按物理字段复核的摘要。 */
+  output:ReturnType<typeof readWorkflowOutput>|null
+}
+
+/** 仅确认一次发起意图。无回包也只能读同事件，得到同键实例不改变原请求的回执状态。 */
+export async function executeBusinessWorkflow(call:BusinessFileCall,original:OriginalEvent|null) {
   await call.verify()
-  const first=await prepare(call)
+  const first=await prepare(call,original)
   const {definitionId,version}=first.command
-  if (!await call.ui.showConfirm(`正式运行工作流 ${definitionId}，版本 ${version}，业务行 ${call.rowId}。将按主键重新取数并执行，可能变更业务数据。确认执行一次？`,'正式运行')) {
+  const tracking=first.target.event
+    ? workflowInstanceReader({definitionId,scenarioId,assertCurrent:call.check}).trackEvent({...first.target.event,business:first.target})
+    : null
+  const notice=tracking?'将核对所选事件及其运行记录。':'未绑定事件，不能自动核对实例。'
+  if (!await call.ui.showConfirm(`正式运行工作流 ${definitionId}，版本 ${version}，业务行 ${call.rowId}。${notice}将按主键重新取数并执行，可能变更业务数据。确认执行一次？`,'正式运行')) {
     throw Error('已取消正式运行')
   }
-  call.check()
-  const {command,identity,businessRow}=await prepare(call)
+  await call.verify()
+  await tracking?.beforeRun()
+  const {command,identity,target}=await prepare(call,original)
   if (first.identity!==identity) throw Error('确认期间定义或来源已变化')
   await call.verify()
-  const attempt:{sent:boolean;output?:ReturnType<typeof readWorkflowOutput>}={sent:false}
+  const attempt:WorkflowDispatch={sent:false,received:false,output:null}
   const order={claim(){call.claim();attempt.sent=true}}
   try {
     await submitBusinessOperation({order,scenarioId,resourceId:'workflow:run',target:definitionId,check:call.check,
       async send(headers,onTransportAttempt) {
         const body=await lowcodeHttp.request<unknown>({method:'POST',url:`/api/Workflow/Run/${encodeURIComponent(definitionId)}`,
           data:command.data,headers,retry:0,cache:false,meta:{rawEnvelope:true},onTransportAttempt})
+        attempt.received=true
         if (!isSuccessfulBusinessResponse(body)) throw Error('工作流未取得成功回执')
-        attempt.output=readWorkflowOutput(body['Result'],businessRow)
+        attempt.output=readWorkflowOutput(body['Result'],target)
         return attempt.output.receipt
       },
     })
-    call.check()
-    if (!attempt.output) throw Error('工作流回执缺失')
-    return Object.freeze({...attempt.output,definitionId,requestedVersion:version,
-      message:`正式运行同步返回 ${attempt.output.outputCount} 行。未取得实例键和实际采用版本，请按原事件核对，禁止重发。`})
   } catch (error) {
     if (!attempt.sent) throw error
-    call.check()
-    return Object.freeze({receipt:'unknown',outputCount:null,instanceId:null,definitionId,requestedVersion:version,replayAllowed:false,
-      message:'工作流已派发，结果待核。仅按原事件核对，禁止重发。'} as const)
+    attempt.output=null
   }
+  call.check()
+  const output=attempt.output
+  const receipt=output??{receipt:'unknown',outputCount:null,instanceId:null,replayAllowed:false} as const
+  const result={...receipt,definitionId,requestedVersion:version}
+  const message=output?'正式运行同步返回原行。':'已派发，原请求结果待核。'
+  if (tracking&&(output||!attempt.received)) {
+    try {
+      await call.verify()
+      const observed=await tracking.find()
+      if (identity!==(await origin(call,original)).identity) throw Error('核对期间定义或业务来源已变化')
+      await call.verify()
+      call.check()
+      const detail=delivery(observed)
+      return Object.freeze({...result,...detail,eventState:'matched',
+        message:`${message}实际采用版本待核。${detail.message}`} as const)
+    } catch {
+      call.check()
+    }
+  }
+  return Object.freeze({...result,eventState:tracking?'pending':'unbound',executionId:null,steps:Object.freeze([]),
+    message:`${message}未确认实例与实际采用版本，请按原事件复核，禁止重发。`} as const)
 }
 
 /** 发布动作明确选择按原事件查找或按执行号直查。执行号缺失不能静默切换查询。 */
@@ -165,15 +218,9 @@ export async function verifyBusinessWorkflow(call:BusinessFileCall,selection:Wor
   const reader=workflowInstanceReader({definitionId,scenarioId,assertCurrent:check})
   const observed=selection.lookup==='execution'
     ? await reader.fromEvent({...event,executionId:selection.executionId})
-    : await reader.findEvent(event)
+    : await reader.trackEvent(event).find()
   if (first.identity!==(await origin(call,{field,key})).identity) throw Error('核对期间定义或业务来源已变化')
   await call.verify()
   check()
-  const {executionId,instanceId,nodeId}=observed.start
-  const {transfer,status,unsettled,eventMatch}=observed
-  if (!eventMatch||!transfer) throw Error('缺少原事件核对结果')
-  const steps=Object.freeze(observed.steps.map(step=>Object.freeze({id:step.id,nodeId:step.nodeId,status:step.status})))
-  return Object.freeze({receipt:'reviewed',definitionId,executionId,instanceId,nodeId,eventMatch,
-    status,unsettled,steps,transfer,replayAllowed:false,
-    message:`原事件对应实例 ${instanceId}，起始执行 ${executionId}，状态 ${status}。可见步骤 ${steps.length} 条。${unsettled?'步骤状态尚未对齐。':''}共享输入不证明人工签收，请勿重发。`} as const)
+  return Object.freeze({...delivery(observed),receipt:'reviewed',definitionId,eventState:'matched',replayAllowed:false} as const)
 }

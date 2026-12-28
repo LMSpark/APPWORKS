@@ -1,13 +1,6 @@
 import {beforeEach,expect,it,vi} from 'vitest'
 import {sha256} from '@spark-appworks/spark-utils'
-import {defineComponent} from 'vue'
-import {mount} from '@vue/test-utils'
-import {createMemoryHistory,createRouter} from 'vue-router'
-import ElementPlus from 'element-plus'
-import {Spark,SparkPageRenderer,registerAllRenderers} from '@spark-appworks/spark-component'
-import {PageRuntimePool} from '../../../../packages/spark-app/src/router/page-runtime-pool'
-import {createBusinessFileHost} from '@/platform-adapters/resources/shared/business-file-host'
-import {businessPage,binding,menuGrant,permitted,makeBusinessData} from '../../page/runtime/business-file.fixture'
+import {businessPage,binding,menuGrant,permitted,publishedBusinessButton} from '../../page/runtime/business-file.fixture'
 import {createReportRuntime} from './report.fixture'
 
 const scope = vi.hoisted(()=>({sourceId:'DB',send:vi.fn(),hash:vi.fn(),bytes:vi.fn(),load:vi.fn(),user:'U1'}))
@@ -161,30 +154,9 @@ it.each(['exact','changed','revoked'])('downloads only the verified original byt
 })
 
 it('dispatches a real published button through the application runtime pool and rechecks after confirmation',async()=>{
-  registerAllRenderers()
-  const tool={projectId:'APP',pageId:'TOOL'}
-  const rule=JSON.stringify([{type:'r-button',id:'print',props:{label:'按单出件',action:'host-command',command,input,resultDataViewKey:'D1@Receipt@default',resultPath:'records'}}])
-  const files=[{fileName:'rule.json',version:1,text:rule},{fileName:'script.js',version:1,text:''},{fileName:'style.css',version:1,text:''}] as const
-  const fileProofs=await Promise.all(files.map(async({fileName,version,text})=>({fileName,version,sha256:await sha256(text)})))
-  const publication={publicationRef:'P1',assertCurrent:()=>{},manifest:{schemaVersion:2 as const,pageId:'TOOL',sourceRevision:'R1',scenarioIds:['D1'],
-    dataset:[{scenarioId:'D1',fileName:'D1.dataset.json',sha256:'proof',sourceRevision:'plan'}],files:fileProofs}}
-  const router=createRouter({history:createMemoryHistory(),routes:[{path:'/orders',component:defineComponent({}),meta:{type:'config-page',nodeId:'NODE',blueprintScenarioId:'D1',tool}}]})
-  await router.push('/orders')
-  const recheck=vi.fn(async()=>undefined)
-  const {ds,view}=makeBusinessData()
-  const pool=new PageRuntimePool({pageComponent:SparkPageRenderer,readPageFile:undefined,readCurrentRoute:()=>router.currentRoute.value,
-    readNavTree:()=>({projectId:'APP',title:'App',childPlacement:'header',items:[{id:'NODE',title:'Order',path:'/orders',tool,blueprintScenarioId:'D1'}]}),
-    refreshRoutes:async()=>undefined,resolvePageNavigationReceipt:async()=>({state:'READY',publication,files,recheck,assertCurrent(){}}),
-    loadScenario:async()=>ds,createPublishedHost:source=>createBusinessFileHost(source,()=>ui),
-  })
-  const component=pool.getPageRuntimeView(router.currentRoute.value)
-  if(!component)throw Error('missing view')
-  const wrapper=mount(component,{global:{plugins:[router,Spark.createPlugin(),ElementPlus],stubs:{SparkComponentRenderer:false,'spark-component-renderer':false}}})
+  const {ds,recheck,dispose}=await publishedBusinessButton({command,input,ui,projectId:'APP',label:'按单出件',
+    resultDataViewKey:'D1@Receipt@default',resultPath:'records'})
   try{
-    await vi.waitFor(()=>expect(wrapper.text()).toContain('按单出件'),{timeout:3000})
-    await view.refresh()
-    view.setCurrentRow(view.rows[0]!)
-    await wrapper.get('button').trigger('click')
     await vi.waitFor(()=>expect(ds.getView('Receipt')?.rows[0]).toMatchObject({
       rowId:'O1',reportId:'R1',fileName:'O1.pdf',version:'V1',sha256:'a'.repeat(64),receipt:expect.stringContaining('tenantId'),
     }),{timeout:3000})
@@ -192,7 +164,7 @@ it('dispatches a real published button through the application runtime pool and 
     expect(ui.showConfirm).toHaveBeenCalledOnce()
     expect(scope.send.mock.calls.map(([request])=>request.url)).toEqual([endpoint,endpoint,output,endpoint])
     expect(recheck).toHaveBeenCalledTimes(4)
-  }finally{wrapper.unmount();pool.invalidatePageRuntimes()}
+  }finally{dispose()}
 })
 
 it('keeps concurrent outputs for the same row in separate folders even for identical bytes',async()=>{

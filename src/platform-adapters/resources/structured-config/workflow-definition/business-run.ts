@@ -25,8 +25,21 @@ type OriginalEvent=Readonly<{
   key:string
 }>
 
+/** 历史核查只使用原行上的执行引用，当前核查同时比对事件值。 */
+type ReviewReference=Readonly<{
+  /** 事件的业务投影名，用于还原起始输入的物理列。 */
+  field:string
+  /** 历史模式的原事件值仅从执行记录提取。 */
+  key:null
+  /** 历史核查必须复读原行上的正式执行引用。 */
+  execution:OriginalEvent
+}|OriginalEvent & {
+  /** 当前核查可以由事件定位，也可额外指定执行。 */
+  execution:OriginalEvent|null
+}>
+
 /** 发起和独立重查共同核实当前应用、定义、登记及原行业务输入，不以当前版本推断历史版本。 */
-async function origin(call:BusinessFileCall,event:OriginalEvent|null) {
+async function origin(call:BusinessFileCall,event:ReviewReference|null) {
   const {business,options,check,rowId,projectId}=call
   const definitionId=options('definitionId')
   const dataSpaceId=business.dataSet?.scenarioId,pk=business.effectivePkFields[0]
@@ -56,15 +69,22 @@ async function origin(call:BusinessFileCall,event:OriginalEvent|null) {
     if (model.id!==binding.modelId||model.name!==binding.modelName||model.sourceName!==row.tblName||
         model.primaryKey!==pk||primary.length!==1||!field?.id||field.modelId!==model.id||field.computed||
         !field.output||field.canonicalName!==pk||!model.sourceId) throw Error('工作流启动行与正式表或主键登记不符')
-    const candidates=event?model.fields.filter(item=>item.canonicalName===event.field):[]
-    const column=candidates[0]
-    const projections=event?business.fieldProjection.filter(item=>item.viewField===event.field):[]
-    const projected=projections[0]
-    if (event && (candidates.length!==1||!column?.id||!column.name.trim()||column.modelId!==model.id||column.computed||
-        projections.length!==1||projected?.source!=='resource'||!projected.output||projected.type!=='string'||
-        projected.resourceFieldId!==column.id||projected.resourceField!==event.field||projected.expression||projected.valueFunction||
-        column.primaryKey||column.id===field.id||!column.output||column.name===field.name||column.name==='_pk'||
-        model.fields.some(item=>item!==column&&item.name===column.name))) throw Error('原事件字段缺少唯一物理登记')
+    const referenceColumn=(name:string)=>{
+      const candidates=model.fields.filter(item=>item.canonicalName===name)
+      const column=candidates[0]
+      const projections=business.fieldProjection.filter(item=>item.viewField===name)
+      const projected=projections[0]
+      if (candidates.length!==1||!column?.id||!column.name.trim()||column.modelId!==model.id||column.computed||
+          projections.length!==1||projected?.source!=='resource'||!projected.output||projected.type!=='string'||
+          projected.resourceFieldId!==column.id||projected.resourceField!==name||projected.expression||projected.valueFunction||
+          column.primaryKey||column.id===field.id||!column.output||column.name===field.name||column.name==='_pk'||
+          model.fields.some(item=>item!==column&&item.name===column.name)) throw Error('流程引用字段缺少唯一物理登记')
+      return column
+    }
+    const column=event?referenceColumn(event.field):null
+    const execution=event?.execution
+    const pointer=execution?referenceColumn(execution.field):null
+    if (pointer && pointer.id===column?.id) throw Error('执行与事件不能共用登记')
     db.filterExpression={field:'Id',operator:'eq',value:model.sourceId}
     db.queryConfig={...db.queryConfig,fields:['Id','Name'],cacheType:'none'}
     const loaded=await db.requestRefresh({defer:false})
@@ -76,6 +96,7 @@ async function origin(call:BusinessFileCall,event:OriginalEvent|null) {
     if (row.sysid!==projectId||!model.sourceTableId||row.tblid!==model.sourceTableId||
       !source['Name'].trim()||row.dbName!==source['Name']) throw Error('工作流所属应用或触发表与原业务对象不符')
     const required=event?[pk,event.field]:[pk]
+    if (execution) required.push(execution.field)
     await withQueryView(business,'workflowOriginal',async probe=>{
       probe.queryContext={...business.queryContext}
       probe.queryConfig={...probe.queryConfig,fields:required,cacheType:'none',allPages:false,pagination:'paged'}
@@ -87,21 +108,22 @@ async function origin(call:BusinessFileCall,event:OriginalEvent|null) {
       if (read.refreshStatus!=='read'||!probe.isCompleteResult(1)||!original||probe.getPkKey(original)!==rowId||
         original[pk]!==rowId) throw Error('原业务行已失效或不可读')
       probe.captureReadRow(original,required)()
-      if (event && original[event.field]!==event.key) throw Error('原业务行的事件已变化')
+      if (event && event.key!==null && original[event.field]!==event.key) throw Error('原业务行的事件已变化')
+      if (execution && original[execution.field]!==execution.key) throw Error('原业务行的执行引用已变化')
     })
     check()
     current()
     const businessRow=Object.freeze({primary:field.name,rowId})
     const sourceRow={projectId,definitionId,database:source['Name'],tableId:model.sourceTableId,tableName:model.sourceName,...businessRow}
     return {source:sourceRow,definition:{...row},businessRow,eventField:column?.name,
-      identity:JSON.stringify([fields.map(key=>row[key]),model.sourceId,field.id,field.name,column?.id,column?.name])}
+      identity:JSON.stringify([fields.map(key=>row[key]),model.sourceId,field.id,field.name,column?.id,column?.name,pointer?.id,pointer?.name])}
   } finally {catalog.destroy()}
 }
 
 /** 同步执行只提交主键，选定事件则将本次事件身份固定到回包核对中。 */
 async function prepare(call:BusinessFileCall,original:OriginalEvent|null) {
   const version=call.options('version')
-  const {source,definition,identity,businessRow,eventField}=await origin(call,original)
+  const {source,definition,identity,businessRow,eventField}=await origin(call,original?{...original,execution:null}:null)
   if (original&&!eventField) throw Error('未取得原事件物理字段')
   const event=original&&eventField?{eventField,eventKey:original.key}:null
   const target={...businessRow,event}
@@ -116,8 +138,8 @@ function delivery(observed:EventRead) {
   const {executionId,instanceId,nodeId}=observed.start
   const {transfer,status,unsettled,eventMatch}=observed
   if (!eventMatch||!transfer) throw Error('缺少原事件核对结果')
-  const {steps,observed:shared,unavailable}=transfer
-  return Object.freeze({executionId,instanceId,nodeId,eventMatch,status,unsettled,steps,
+  const {steps,observed:shared,unavailable,eventState}=transfer
+  return Object.freeze({executionId,instanceId,nodeId,eventMatch,eventState,status,unsettled,steps,
     transfer:Object.freeze({observed:shared,unavailable}),
     message:`原事件对应实例 ${instanceId}，起始执行 ${executionId}，状态 ${status}。可见步骤 ${steps.length} 条。${unsettled?'步骤状态尚未对齐。':''}共享输入或输出同键不证明人工签收，请勿重发。`})
 }
@@ -175,11 +197,11 @@ export async function executeBusinessWorkflow(call:BusinessFileCall,original:Ori
     try {
       await call.verify()
       const observed=await tracking.find()
-      if (identity!==(await origin(call,original)).identity) throw Error('核对期间定义或业务来源已变化')
+      if (identity!==(await origin(call,original?{...original,execution:null}:null)).identity) throw Error('核对期间定义或业务来源已变化')
       await call.verify()
       call.check()
       const detail=delivery(observed)
-      return Object.freeze({...result,...detail,eventState:'matched',
+      return Object.freeze({...result,...detail,
         message:`${message}实际采用版本待核。${detail.message}`} as const)
     } catch {
       call.check()
@@ -196,8 +218,8 @@ type WorkflowLookup=Readonly<{
   /** 反查不接受外部指定的执行号。 */
   executionId?:never
 }|{
-  /** 按原行明确记载的执行号定位。 */
-  lookup:'execution'
+  /** 当前核对同时核事件和执行。历史核对只从指定执行提取当时的事件。 */
+  lookup:'execution'|'history'
   /** 发布动作从原行读取的正式执行键。 */
   executionId:string
 }>
@@ -206,21 +228,40 @@ type WorkflowLookup=Readonly<{
 export async function verifyBusinessWorkflow(call:BusinessFileCall,selection:WorkflowLookup) {
   const {options,read,check}=call
   const definitionId=options('definitionId')
-  const field=options('eventField'),key=read('eventField')
+  const field=options('eventField')
   const keys=[field,...call.business.effectivePkFields]
-  if (selection.lookup==='execution') keys.push(options('executionField'))
+  const original:ReviewReference=selection.lookup==='event'?{field,key:read('eventField'),execution:null}
+    : {field,key:selection.lookup==='history'?null:read('eventField'),execution:{field:options('executionField'),key:selection.executionId}}
+  const {key,execution}=original
+  if (execution) keys.push(execution.field)
   if (new Set(keys).size!==keys.length) throw Error('事件、执行和业务主键必须独立')
-  if (key.trim()!==key||key===call.rowId||key===selection.executionId) throw Error('原事件缺少独立身份')
+  if ((key!==null && (key.trim()!==key||key===call.rowId||key===selection.executionId)) ||
+    (execution && (execution.key.trim()!==execution.key||execution.key===call.rowId))) throw Error('原事件缺少独立身份')
+  const row=call.business.currentRow
+  if (!row) throw Error('原业务行已变化')
+  const proof=call.business.captureReadRow(row,keys)
+  const current=()=>{check();proof()}
   await call.verify()
-  const first=await origin(call,{field,key})
+  current()
+  const first=await origin(call,original)
   if (!first.eventField) throw Error('未取得事件物理字段')
-  const event={eventField:first.eventField,eventKey:key,business:first.businessRow}
-  const reader=workflowInstanceReader({definitionId,scenarioId,assertCurrent:check})
-  const observed=selection.lookup==='execution'
-    ? await reader.fromEvent({...event,executionId:selection.executionId})
-    : await reader.trackEvent(event).find()
-  if (first.identity!==(await origin(call,{field,key})).identity) throw Error('核对期间定义或业务来源已变化')
+  const reference={eventField:first.eventField,business:first.businessRow}
+  const reader=workflowInstanceReader({definitionId,scenarioId,assertCurrent:current})
+  const review=async()=>{
+    if (selection.lookup==='history') return reader.fromHistory({...reference,executionId:selection.executionId})
+    if (key===null) throw Error('当前核对缺少原事件键')
+    const event={...reference,eventKey:key}
+    return selection.lookup==='execution'
+      ? reader.fromEvent({...event,executionId:selection.executionId})
+      : reader.trackEvent(event).find()
+  }
+  const observed=await review()
+  if (first.identity!==(await origin(call,original)).identity) throw Error('核对期间定义或业务来源已变化')
   await call.verify()
-  check()
-  return Object.freeze({...delivery(observed),receipt:'reviewed',definitionId,eventState:'matched',replayAllowed:false} as const)
+  current()
+  const detail=delivery(observed)
+  const result={...detail,receipt:'reviewed',definitionId,replayAllowed:false} as const
+  if (detail.eventState==='historical') return Object.freeze({...result,
+    message:`按指定执行核到当时的事件，不代表当前事件。${detail.message}`} as const)
+  return Object.freeze(result)
 }

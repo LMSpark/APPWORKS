@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {prepareWorkflowDraft,readWorkflowDisabled,readWorkflowDraft,prepareWorkflowRun,readWorkflowOutput,readWorkflowEvent,readWorkflowStart,selectWorkflowRun, readWorkflowInstance, reconcileWorkflowReceipts, assertWorkflowConnection, workflowExecutionOrder, workflowInputAncestors} from '../index'
+import {prepareWorkflowDraft,readWorkflowDisabled,readWorkflowDraft,prepareWorkflowRun,readWorkflowOutput,readWorkflowEvent,readRecordedWorkflowEvent,selectWorkflowEventExecution,readWorkflowStart,selectWorkflowRun, readWorkflowInstance, reconcileWorkflowReceipts, assertWorkflowConnection, workflowExecutionOrder, workflowInputAncestors} from '../index'
 
 describe('technical workflow connections', () => {
   const graph = [
@@ -116,8 +116,8 @@ it('同一业务对象多次触发只按原次命中的事件键核对起始输�
   }
   const transfer=result.inspectSteps([step,follow])
   expect(transfer.steps).toEqual([
-    {definitionId:'D',instanceId:'I',id:'S',nodeId:'N',status:'SUCCESS',input:'start',output:'located',eventOutput:'same-pair'},
-    {definitionId:'D',instanceId:'I',id:'NEXT',nodeId:'B',status:'SUCCESS',input:'shared',output:'located',eventOutput:'same-pair'},
+    {definitionId:'D',instanceId:'I',startExecutionId:'S',eventState:'matched',id:'S',nodeId:'N',status:'SUCCESS',input:'start',output:'located',eventOutput:'same-pair'},
+    {definitionId:'D',instanceId:'I',startExecutionId:'S',eventState:'matched',id:'NEXT',nodeId:'B',status:'SUCCESS',input:'shared',output:'located',eventOutput:'same-pair'},
   ])
   expect(JSON.stringify(transfer)).not.toContain('private')
   expect(Object.isFrozen(transfer.steps[1])).toBe(true)
@@ -142,6 +142,41 @@ it('同一业务对象多次触发只按原次命中的事件键核对起始输�
     {input_params:{N:[{},rows[1]]}},{input_params:{N:[{event:123}]}}]){
     expect(()=>readWorkflowEvent(target,node,{...step,...changed})).toThrow()
   }
+})
+
+it('原行事件变更后，按指定执行的起点原值核查历史步骤，不夹带当前值或业务正文',()=>{
+  const target={definitionId:'D',executionId:'ENTRY',eventField:'event',business:{primary:'order',rowId:'R'}}
+  const node={workflow_id:'D',rowid:'N',position_type:0}
+  const prior={event:'original',order:'R'}, next={event:'later',order:'R'}
+  const inputs=[{event:'unrelated',order:'B'},prior]
+  const start={rowid:'ENTRY',workflow_instance_id:'I',node_id:'N',status:'SUCCESS',
+    input_params:{N:inputs,other:[next]},output_params:inputs}
+  const result=readRecordedWorkflowEvent(target,node,start)
+  const step={...start,rowid:'STEP',node_id:'NEXT',output_params:[prior]}
+  const review=result.inspectSteps([start,step])
+  expect(review.steps[1]).toMatchObject({id:'STEP',startExecutionId:'ENTRY',eventState:'historical',input:'shared',eventOutput:'same-pair'})
+  expect(result.inspectSteps([start,{...step,output_params:[next]}]).steps[1]?.eventOutput).toBe('unverified')
+  expect(JSON.stringify([result,review])).not.toMatch(/original|later|unrelated/)
+  for (const rows of [[next,prior],[{event:'E'}],[],[{...prior,event:'R'}],[{...prior,event:'ENTRY'}],[{...prior,event:1}]]){
+    expect(()=>readRecordedWorkflowEvent(target,node,{...start,input_params:{N:rows},output_params:rows})).toThrow()
+  }
+  expect(()=>readRecordedWorkflowEvent(target,node,{...start,output_params:[inputs[0],next]})).toThrow()
+})
+
+it('预选文本可能命中备注或共享节点，只按起点事件物理列决定是否唯一',()=>{
+  const target={nodeId:'N',eventField:'event',eventKey:'request',business:{primary:'order',rowId:'R'}}
+  const event={event:'request',order:'R'}
+  const hit={rowid:'E',node_id:'N',workflow_instance_id:'I',status:'SUCCESS',input_params:{N:[event]}}
+  const other={...hit,rowid:'X',input_params:JSON.stringify({N:[{...event,event:'different',memo:'request'}],other:[event]})}
+  expect(selectWorkflowEventExecution(target,[other,hit])).toBe('E')
+  expect(selectWorkflowEventExecution(target,[other])).toBeNull()
+  expect(selectWorkflowEventExecution(target,[])).toBeNull()
+  const third={...other,rowid:'Z'}
+  for (const conflicting of [{...hit,rowid:'Y'},other,{...third,node_id:'B'},{...third,input_params:'broken'},
+    {...third,input_params:{N:[{event:'request',order:'other'}]}},{...third,input_params:{N:[event,event]}}]){
+    expect(()=>selectWorkflowEventExecution(target,[other,hit,conflicting])).toThrow()
+  }
+  expect(()=>selectWorkflowEventExecution(target,[{...hit,input_params:{N:[{event:'request',order:'other'}]}}])).toThrow('业务行')
 })
 
 it('区分起始执行、共用输入的后继与另一流程，交付只读实例键并隔离原文',()=>{

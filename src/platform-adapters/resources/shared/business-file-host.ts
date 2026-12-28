@@ -146,7 +146,9 @@ export function createBusinessFileHost(source:PublishedPageCommandSource, intera
             return await executeBusinessWorkflow(request,event)
           }
           if (Object.hasOwn(fixed,'lookup')) {
-            if (call.options('lookup')!=='event'||Object.hasOwn(fixed,'executionField')) throw Error('流程核对必须指定唯一定位方式')
+            const lookup=call.options('lookup')
+            if (lookup==='history') return await verifyBusinessWorkflow(request,{lookup,executionId:call.read('executionField')})
+            if (lookup!=='event'||Object.hasOwn(fixed,'executionField')) throw Error('流程核对必须指定唯一定位方式')
             return await verifyBusinessWorkflow(request,{lookup:'event'})
           }
           return await verifyBusinessWorkflow(request,{lookup:'execution',executionId:call.read('executionField')})

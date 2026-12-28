@@ -5,7 +5,7 @@
  * AI用途：核已运行的步骤及终态，不能从定义版本推断历史运行版本。
  */
 import {sha256} from '@spark-appworks/spark-utils'
-import {readWorkflowEvent,readWorkflowInstance,readWorkflowStart,selectWorkflowRun} from '@spark-appworks/spark-process'
+import {readWorkflowEvent,readRecordedWorkflowEvent,selectWorkflowEventExecution,readWorkflowInstance,readWorkflowStart,selectWorkflowRun} from '@spark-appworks/spark-process'
 import {DataViewSelectionValue,type DataView,type DataRow} from '@spark-appworks/spark-data'
 import {captureRegisteredSource,hasRegisteredFields,readRegisteredRecords,loadRegisteredCatalog} from '../../../data-space/registered-table'
 import {readLowcodeExecutionProject} from '../../../data-space/runtime'
@@ -50,7 +50,7 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
   const lookup = {design,runtime,scenarioId,http:lowcodeHttp,assertCurrent}
   const checkRegistration = captureRegisteredSource()
   const source = {...workflowInstanceSource,checkRegistration}
-  type Trace=ReturnType<typeof readWorkflowEvent>['inspectSteps']
+  type Trace=ReturnType<typeof readWorkflowEvent | typeof readRecordedWorkflowEvent>['inspectSteps']
   async function inspectRun(instanceId:string,trace:Trace|null) {
     assertCurrent()
     const readState = () => readRegisteredRecords(lookup,{
@@ -81,6 +81,8 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
   }
   const read=(instanceId:string)=>inspectRun(instanceId,null)
   type EventSource=Omit<Parameters<typeof readWorkflowEvent>[0],'definitionId'>
+  type HistorySource=Omit<Parameters<typeof readRecordedWorkflowEvent>[0],'definitionId'>
+  type HistoryLookup=Readonly<{history:HistorySource}>
   function startGuard() {
     let original:string|undefined
     return {
@@ -93,7 +95,7 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
       },
     }
   }
-  async function inspectStart(executionId:string,event:EventSource|null,guard=startGuard()) {
+  async function inspectStart(executionId:string,event:EventSource|HistoryLookup|null,guard=startGuard()) {
     assertCurrent()
     const sourceName=workflowStepSource.sourceName
     const head=await readRegisteredRecords(lookup,{sourceName,fields:stepIdentityFields,equals:{rowid:executionId},single:true},rows=>rows[0])
@@ -112,7 +114,9 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
         if (!step || step.status!==head.status) throw Error('执行记录已变化')
         await guard.record(step)
         if (event) {
-          const {inspectSteps,...start}=readWorkflowEvent({...event,definitionId},node,step)
+          const {inspectSteps,...start}='history' in event
+            ? readRecordedWorkflowEvent({...event.history,definitionId},node,step)
+            : readWorkflowEvent({...event,definitionId},node,step)
           return {start:Object.freeze(start),inspectSteps,eventMatch:start.eventMatch}
         }
         return {start:readWorkflowStart({executionId,definitionId},node,step),inspectSteps:null,eventMatch:null}
@@ -155,33 +159,28 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
         optionalFields:['output_params'],equals:{node_id:nodeId},checkRegistration:guard.entry,
       } as const
     }
-    async function beforeRun() {
-      const ds=await loadRegisteredCatalog(lookup,await entry())
-      try {
-        const view=ds.getView('original')
-        if (!view) throw Error('未装配原事件查重视图')
-        view.pageSize=2
-        view.filterExpression=candidate
-        const result=await view.requestRefresh({defer:false})
-        assertCurrent()
-        if (result.refreshStatus!=='read'||view.loadingError) throw Error('原事件查重失败，未发起运行')
-        view.captureReadResult()()
-        if (view.rows.length) throw Error('已有同事件候选，请核对原执行，禁止重发')
-        if (!view.isCompleteResult(0)) throw Error('原事件查重未读全，未发起运行')
-      } finally {ds.destroy()}
+    // 先按正式节点和 JSON 文本下推查询，再从完整、有界的结果中核实起点实际事件。
+    async function locate(phase:'before'|'review') {
+      const startSource=await entry()
+      return readRegisteredRecords(lookup,{...startSource,single:false,candidate},async rows=>{
+        const executionId=selectWorkflowEventExecution({...event,nodeId:startSource.equals.node_id},rows)
+        if (phase==='before') {
+          if (executionId) throw Error('已有同事件执行，请核对原执行，禁止重发')
+          return null
+        }
+        const step=rows.find(row=>row.rowid===executionId)
+        if (!executionId || !step) throw Error('未命中原事件，请按原执行号核对')
+        await guard.record(step)
+        return executionId
+      })
     }
-    const locate=async()=>readRegisteredRecords(lookup,{...await entry(),single:true,candidate},async rows=>{
-      const step=rows[0]
-      if (!step||typeof step.rowid!=='string'||typeof step.workflow_instance_id!=='string') throw Error('未定位唯一事件执行')
-      await guard.record(step)
-      return step.rowid
-    })
-    return {beforeRun,async find() {
-      const first=await locate()
+    return {async beforeRun(){await locate('before')},async find() {
+      const first=await locate('review')
+      if (!first) throw Error('未定位原事件')
       assertCurrent()
       if (first===event.eventKey) throw Error('原事件缺少独立身份')
       const result=await inspectStart(first,{...event,executionId:first},guard)
-      await locate()
+      if (await locate('review')!==first) throw Error('原事件起始执行已变化')
       assertCurrent()
       return result
     }}
@@ -190,6 +189,7 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
     scenarioId, assertCurrent, read,trackEvent,
     fromStart:(executionId:string)=>inspectStart(executionId,null),
     fromEvent:(event:EventSource)=>inspectStart(event.executionId,event),
+    fromHistory:(history:HistorySource)=>inspectStart(history.executionId,{history}),
     load: () => loadRegisteredCatalog(lookup,{...source,equals:{workflow_id:definitionId}}),
     async inspect(selected: Readonly<DataRow>, verify: () => Promise<void>) {
       assertCurrent()

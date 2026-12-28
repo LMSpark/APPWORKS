@@ -6,7 +6,7 @@ import {agentToolBindingKey, prepareAiToolReceipt, type AiToolReceiptReview} fro
 import {captureReportOutput, describeReportScope, readReportOutputSource, readReportVersionLink, captureReportDeletionReadback, readReportVersionSet, assertReportVersionScope, commitReportChangesAndRead} from '@spark-appworks/spark-report'
 import {parsePageToolPublicationManifest} from '@spark-appworks/spark-page-delivery'
 import {FileReferences, type FileReferenceList, FileUploadAttempt, verifyRegisteredFile, fileSnapshotHistory, fileSnapshotVersions, formatFileSnapshotName, parseFileSnapshotVersion} from '@spark-appworks/spark-files'
-import {type WorkflowBusinessRow,type WorkflowRunTarget, prepareWorkflowDraft, readWorkflowDisabled, readWorkflowDraft, prepareWorkflowRun, readWorkflowOutput, readWorkflowEvent, readWorkflowStart, selectWorkflowRun, readWorkflowInstance, ApprovalLayout, WorkflowLayoutDocument, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder} from '@spark-appworks/spark-process'
+import {type WorkflowBusinessRow,type WorkflowRunTarget, prepareWorkflowDraft, readWorkflowDisabled, readWorkflowDraft, prepareWorkflowRun, readWorkflowOutput, readWorkflowEvent, readRecordedWorkflowEvent, selectWorkflowEventExecution, readWorkflowStart, selectWorkflowRun, readWorkflowInstance, ApprovalLayout, WorkflowLayoutDocument, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder} from '@spark-appworks/spark-process'
 import {formalSourcePrimaryKey, resolveFormalReadProjection, type FormalReadProjection, resolveFormalPrimaryKey, captureSaveReceiptCheck, pendingSaveIds, DataViewSelectionValue, queryRecordPresence, settleViewSave} from '@spark-appworks/spark-data'
 import {capturePageRoute,readCatalogSelection} from '@spark-appworks/spark-component'
 import {freezeOwnData, requestAjaxResult, sha256} from '@spark-appworks/spark-utils'
@@ -36,7 +36,7 @@ it('exposes the shared scenario definition save through the project model root',
 
 it('imports shared capture, upload and diagram contracts through workspace package roots', () => {
   expect([capturePageRoute, readCatalogSelection, DataViewSelectionValue.singleString, freezeOwnData, FileUploadAttempt, verifyRegisteredFile, fileSnapshotHistory, fileSnapshotVersions, formatFileSnapshotName, parseFileSnapshotVersion,
-    prepareWorkflowDraft, readWorkflowDisabled, readWorkflowDraft, prepareWorkflowRun, readWorkflowOutput, readWorkflowEvent, readWorkflowStart, selectWorkflowRun, readWorkflowInstance, ApprovalLayout.project, WorkflowLayoutDocument.arrange, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder].every(item => typeof item === 'function')).toBe(true)
+    prepareWorkflowDraft, readWorkflowDisabled, readWorkflowDraft, prepareWorkflowRun, readWorkflowOutput, readWorkflowEvent, readRecordedWorkflowEvent, selectWorkflowEventExecution, readWorkflowStart, selectWorkflowRun, readWorkflowInstance, ApprovalLayout.project, WorkflowLayoutDocument.arrange, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder].every(item => typeof item === 'function')).toBe(true)
 })
 
 it('checks PDF recovery through the batch package root without assuming an upload list', async () => {
@@ -163,6 +163,14 @@ it('requires registered fields and typed domain receipts at the public boundary'
   expectTypeOf<Omit<EventInput,'eventKey'>>().not.toExtend<EventInput>()
   expectTypeOf<Omit<EventInput,'eventField'>>().not.toExtend<EventInput>()
   expectTypeOf<ReturnType<typeof readWorkflowEvent>['eventMatch']>().toEqualTypeOf<'input'|'input-and-output'>()
+  type Historical = Parameters<typeof readRecordedWorkflowEvent>[0]
+  expectTypeOf<Historical['business']>().toEqualTypeOf<WorkflowBusinessRow>()
+  expectTypeOf<Omit<Historical,'executionId'>>().not.toExtend<Historical>()
+  type HistoricalStep=ReturnType<ReturnType<typeof readRecordedWorkflowEvent>['inspectSteps']>['steps'][number]
+  expectTypeOf<HistoricalStep['eventState']>().toEqualTypeOf<'historical'>()
+  expectTypeOf<HistoricalStep['startExecutionId']>().toEqualTypeOf<string>()
+  expectTypeOf<TracedStep['eventState']>().toEqualTypeOf<'matched'>()
+  expectTypeOf<ReturnType<typeof selectWorkflowEventExecution>>().toEqualTypeOf<string|null>()
   type Start = Parameters<typeof readWorkflowStart>
   expectTypeOf<Omit<Start[0],'executionId'>>().not.toExtend<Start[0]>()
   expectTypeOf<Omit<Start[1],'position_type'>>().not.toExtend<Start[1]>()

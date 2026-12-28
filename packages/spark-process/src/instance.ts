@@ -136,11 +136,15 @@ function startRows(target:StartSelection, node:StartDefinition, execution:StartE
   const instanceId=key(execution.workflow_instance_id), nodeId=key(execution.node_id)
   if (key(target.executionId)!==execution.rowid || key(target.definitionId)!==node.workflow_id ||
     nodeId!==node.rowid || (node.position_type!==0 && node.position_type!=='0')) throw Error('执行记录并非所选定义的起始节点')
+  return {nodeId,instanceId,rows:executionRows(execution,nodeId)}
+}
+
+function executionRows(execution:StartExecution,nodeId:string) {
   const inputs=typeof execution.input_params==='string'?parseJsonValue(execution.input_params):execution.input_params
   if (!isRecord(inputs) || !Object.hasOwn(inputs,nodeId)) throw Error('未取得起始节点输入')
   const rows=inputs[nodeId]
   if (!Array.isArray(rows) || !rows.every(isRecord)) throw Error('起始输入无法核对')
-  return {nodeId,instanceId,rows}
+  return rows
 }
 
 /** 根据已落库的起始执行反查实例。输入只给出条数，不外传原业务行，不推断定时或表操作来源。 */
@@ -160,22 +164,92 @@ type EventSelection = StartSelection & Readonly<{
   business:WorkflowBusinessRow|null
 }>
 
+/** 同一业务行可以有多次触发。历史定位只接受原起始执行，事件值由该执行的输入提供。 */
+type RecordedSelection = StartSelection & Readonly<{
+  /** 原业务表中映射到事件引用的物理列名。 */
+  eventField:string
+  /** 仅按原始查询确认的业务表主键定位。 */
+  business:WorkflowBusinessRow
+  /** 禁止用当前事件值替换历史输入。 */
+  eventKey?:never
+}>
+
+/** 从有界文本预选中核对起点本身，其他节点参数和同值备注均不参与事件匹配。 */
+type CandidateTarget = Pick<EventSelection,'eventField'|'eventKey'> & Readonly<{
+  /** 原定义唯一可见的起始节点键。 */
+  nodeId:string
+  /** 来自当前人的业务行与物理主键。 */
+  business:WorkflowBusinessRow
+}>
+
+function eventIndex(target:Pick<EventSelection,'eventField'|'eventKey'|'business'>,items:readonly unknown[]) {
+  const {eventField:field,eventKey:value,business}=target
+  let index=-1
+  for (const [i,row] of items.entries()) {
+    if (!isRecord(row) || !Object.hasOwn(row,field)) throw Error('缺少原事件字段')
+    if (key(row[field])!==value) continue
+    if (business) assertWorkflowRow(row,business)
+    if (index!==-1) throw Error('本次输入中事件键重复')
+    index=i
+  }
+  return index
+}
+
+/** 仅在全部候选均可判定且至多一个起点记录命中时返回执行号。零命中不证明服务未受理。 */
+export function selectWorkflowEventExecution(target:CandidateTarget,steps:readonly StartExecution[]):string|null {
+  const {nodeId,eventKey,eventField,business}=target
+  key(nodeId)
+  if (key(eventKey)===key(business.rowId) || key(eventField)===key(business.primary)) throw Error('原事件缺少独立身份')
+  const seen=new Set<string>()
+  let match:string|null=null
+  for (const step of steps) {
+    const id=key(step.rowid)
+    if (seen.has(id) || step.node_id!==nodeId) throw Error('起始候选重复或不属于原节点')
+    seen.add(id)
+    key(step.workflow_instance_id)
+    status(step.status)
+    if (eventIndex(target,executionRows(step,nodeId))===-1) continue
+    if (match!==null) throw Error('同一事件对应多个起始执行，须按原执行号核对')
+    match=id
+  }
+  return match
+}
+
+/** 历史模式按原执行中的业务主键取回唯一事件，再与成功输出和同实例步骤对照，不返回原事件值。 */
+export function readRecordedWorkflowEvent(target:RecordedSelection,node:StartDefinition,execution:StartExecution) {
+  const start=startRows(target,node,execution)
+  const {business,executionId,eventField}=target
+  const primary=key(business.primary)
+  const originals=start.rows.filter(row=>{
+    if (!Object.hasOwn(row,primary)) throw Error('起始输入缺少原业务行主键')
+    return key(row[primary])===business.rowId
+  })
+  const original=originals[0]
+  if (!original || originals.length!==1 || !Object.hasOwn(original,eventField)) throw Error('起始输入未能唯一定位原业务行及事件')
+  const eventKey=key(original[eventField])
+  if (eventKey===executionId || executionId===business.rowId) throw Error('事件、执行和原业务行必须有独立身份')
+  return inspectEvent({...target,eventKey},{...start,eventState:'historical'},execution)
+}
+
 /** 服务把命中行传至起始节点，成功时按原顺序输出。只交付匹配结果，不暴露命中行。 */
 export function readWorkflowEvent(target:EventSelection, node:StartDefinition, execution:StartExecution) {
-  const {rows,nodeId,instanceId}=startRows(target,node,execution)
+  return inspectEvent(target,{...startRows(target,node,execution),eventState:'matched'},execution)
+}
+
+/** 事件的来源随每条步骤传递，独立结果视图也能区分历史与当前。 */
+type EventStart<Mode> = ReturnType<typeof startRows> & Readonly<{
+  /** 历史执行不能作为当前事件的回执。 */
+  eventState:Mode
+}>
+
+function inspectEvent<Mode extends 'matched'|'historical'>(target:EventSelection,start:EventStart<Mode>,execution:StartExecution) {
+  const {rows,nodeId,instanceId}=start
   const field=key(target.eventField), value=key(target.eventKey)
   const {business}=target
   if (business && (business.primary===field||business.rowId===value)) throw Error('事件与业务行必须有独立身份')
   const state=status(execution.status)
   const locate=(items:readonly unknown[])=>{
-    let index=-1
-    for (const [i,row] of items.entries()) {
-      if (!isRecord(row) || !Object.hasOwn(row,field)) throw Error('缺少原事件字段')
-      if (key(row[field])!==value) continue
-      if (business) assertWorkflowRow(row,business)
-      if (index!==-1) throw Error('本次输入中事件键重复')
-      index=i
-    }
+    const index=eventIndex(target,items)
     if (index===-1) throw Error('未命中原事件')
     return index
   }
@@ -222,10 +296,10 @@ export function readWorkflowEvent(target:EventSelection, node:StartDefinition, e
       if (input==='shared') observed.push(id)
       const eventOutput=input!=='unavailable'&&current==='SUCCESS'?pairedOutput(output):'unverified'
       return Object.freeze({definitionId:target.definitionId,instanceId,id,nodeId:key(step.node_id),status:current,
-        input,output:output.state,eventOutput} as const)
+        startExecutionId:target.executionId,eventState:start.eventState,input,output:output.state,eventOutput} as const)
     })
     if (!seen.has(target.executionId)) throw Error('原事件缺少起始执行')
-    return Object.freeze({observed:Object.freeze(observed),unavailable:Object.freeze(unavailable),steps:Object.freeze(records)})
+    return Object.freeze({eventState:start.eventState,observed:Object.freeze(observed),unavailable:Object.freeze(unavailable),steps:Object.freeze(records)})
   }
   return Object.freeze({definitionId:target.definitionId,executionId:target.executionId,nodeId,instanceId,status:state,inspectSteps,
     inputCount:count,eventMatch:state==='SUCCESS'?'input-and-output' as const:'input' as const})

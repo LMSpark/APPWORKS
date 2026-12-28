@@ -1,6 +1,14 @@
 import {DataSet,DataViewLocalQuery} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import type {PageServiceCapability} from '@spark-appworks/spark-component'
+import {expect,vi} from 'vitest'
+import {sha256} from '@spark-appworks/spark-utils'
+import {defineComponent} from 'vue'
+import {mount} from '@vue/test-utils'
+import {createMemoryHistory,createRouter} from 'vue-router'
+import ElementPlus from 'element-plus'
+import {Spark,SparkPageRenderer,registerAllRenderers} from '@spark-appworks/spark-component'
+import {PageRuntimePool} from '../../../../packages/spark-app/src/router/page-runtime-pool'
 import {createBusinessFileHost} from '@/platform-adapters/resources/shared/business-file-host'
 
 type BusinessFileTest = {
@@ -8,7 +16,7 @@ type BusinessFileTest = {
   command:string
   input:Record<string,string>
   ui:Pick<PageServiceCapability,'showConfirm'|'browseFiles'|'downloadFile'>
-  evidence?:string
+  evidence?:string|(()=>string)
   targetLog?:()=>string
   targetKeys?:readonly string[]
   sourcePage?:string
@@ -38,11 +46,14 @@ export async function businessPage(options:BusinessFileTest) {
 
 type BusinessFixtureOptions=Pick<BusinessFileTest,'evidence'|'targetLog'|'targetKeys'|'onPage'>
 export function makeBusinessData({evidence,targetLog,targetKeys,onPage}:BusinessFixtureOptions={}) {
-  const row = {orderId:'O1',sourceLog:'L2',targetOrder:'O27',folder:'original/01',receipt:evidence ?? '',params:'{"p":1}',values:'{"dict":{"v":1}}'}
+  const row = {orderId:'O1',sourceLog:'L2',targetOrder:'O27',folder:'original/01',receipt:typeof evidence==='string'?evidence:'',params:'{"p":1}',values:'{"dict":{"v":1}}'}
   const fields = Object.keys(row)
   const ds=DataSet.fromJson({scenarioId:'D1',tables:{Receipt:{
     resourceType:'static-data',columns:['rowId','reportId','version','fileName','sha256','receipt'].map(name=>({name,type:'string'})),
     views:{default:{autoLoad:false}},
+  },WorkflowSteps:{
+    resourceType:'static-data',columns:['definitionId','instanceId','id','nodeId','startExecutionId','eventState','status','input','output','eventOutput']
+      .map(name=>({name,type:'string'})),views:{default:{autoLoad:false}},
   },Order:{
     resourceType:'database-table',resourceId:'orders',modelBinding:{modelId:'M1',modelName:'Order'},
     columns:fields.map(name=>({name,type:'string',isPrimaryKey:name==='orderId'})),views:{default:{autoLoad:false}},
@@ -52,7 +63,7 @@ export function makeBusinessData({evidence,targetLog,targetKeys,onPage}:Business
     viewField:field,type:'string',label:field,output:true,primaryKey:field==='orderId',sortOrder:0,sortDirection:null,group:0,
     distinct:false,value:'',valueFunction:'',expression:''}))
   view.bindQueryExecutor({executeQuery:async owner=>{
-    const existing={...row,sourceLog:targetLog?.()??row.sourceLog}
+    const existing={...row,receipt:typeof evidence==='function'?evidence():row.receipt,sourceLog:targetLog?.()??row.sourceLog}
     const filter=owner.filterExpression
     const all=(targetKeys??(filter && targetLog?['O1']:['O1','O2'])).map(orderId=>({...existing,orderId}))
     let matches=all
@@ -72,6 +83,47 @@ export function makeBusinessData({evidence,targetLog,targetKeys,onPage}:Business
 }
 
 /** 原始任务号只通过登记的业务别名读取，模型和物理表分别命名。 */
+type PublishedButton=BusinessFileTest & {
+  label:string
+  resultDataViewKey:string
+  resultPath:string
+}
+
+/** 用应用运行池装载三文件，点击真实按钮后交给各业务用例检查结果视图。 */
+export async function publishedBusinessButton(options:PublishedButton) {
+  registerAllRenderers()
+  const {projectId,command,input,ui,resultPath,resultDataViewKey,label}=options
+  const tool={projectId,pageId:'TOOL'}
+  const rule=JSON.stringify([{type:'r-button',id:'action',props:{label,action:'host-command',command,input,resultDataViewKey,resultPath}}])
+  const files=[{fileName:'rule.json',version:1,text:rule},{fileName:'script.js',version:1,text:''},{fileName:'style.css',version:1,text:''}] as const
+  const fileProofs=await Promise.all(files.map(async({fileName,version,text})=>({fileName,version,sha256:await sha256(text)})))
+  const publication={publicationRef:'P1',assertCurrent:()=>{},manifest:{schemaVersion:2 as const,pageId:'TOOL',sourceRevision:'R1',scenarioIds:['D1'],
+    dataset:[{scenarioId:'D1',fileName:'D1.dataset.json',sha256:'proof',sourceRevision:'plan'}],files:fileProofs}}
+  const router=createRouter({history:createMemoryHistory(),routes:[{path:'/orders',component:defineComponent({}),meta:{type:'config-page',nodeId:'NODE',blueprintScenarioId:'D1',tool}}]})
+  await router.push('/orders')
+  const recheck=vi.fn(async()=>undefined)
+  const {ds,view}=makeBusinessData(options)
+  const pool=new PageRuntimePool({pageComponent:SparkPageRenderer,readPageFile:undefined,readCurrentRoute:()=>router.currentRoute.value,
+    readNavTree:()=>({projectId,title:'App',childPlacement:'header',items:[{id:'NODE',title:'Order',path:'/orders',tool,blueprintScenarioId:'D1'}]}),
+    refreshRoutes:async()=>undefined,resolvePageNavigationReceipt:async()=>({state:'READY',publication,files,recheck,assertCurrent(){}}),
+    loadScenario:async()=>ds,createPublishedHost:source=>createBusinessFileHost(source,()=>({...ui,showPrompt:async()=>null})),
+  })
+  const component=pool.getPageRuntimeView(router.currentRoute.value)
+  if(!component)throw Error('missing view')
+  const wrapper=mount(component,{global:{plugins:[router,Spark.createPlugin(),ElementPlus],stubs:{SparkComponentRenderer:false,'spark-component-renderer':false}}})
+  try{
+    await vi.waitFor(()=>expect(wrapper.text()).toContain(label),{timeout:3000})
+    await view.refresh()
+    view.setCurrentRow(view.rows[0]!)
+    await wrapper.get('button').trigger('click')
+    return {ds,view,recheck,dispose(){wrapper.unmount();pool.invalidatePageRuntimes()}}
+  } catch (error) {
+    wrapper.unmount()
+    pool.invalidatePageRuntimes()
+    throw error
+  }
+}
+
 export function orderRegistration() {
   return {id:'M1',name:'Order',metaName:'Order',sourceName:'orders',sourceType:'table',sourceId:'D1',sourceTableId:'T1',primaryKey:'orderId',
     fields:[{id:'F1',modelId:'M1',name:'order_id',canonicalName:'orderId',primaryKey:true,output:true,computed:false},

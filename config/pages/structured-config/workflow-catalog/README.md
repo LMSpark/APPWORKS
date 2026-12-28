@@ -9,6 +9,12 @@
 - 编辑操作限定定义 ID 和当前命名视图；目录切换不得借用旧草稿、查询结果或权限。
 - 工作流设计通过同一导航节点打开独立设计场景，不复制定义或节点数据。
 
+## 已发布业务页复核
+
+用 `business.verifyWorkflow` 绑定原行的 `dataViewKey`、`tagId`、`definitionId` 和 `eventField`。按本次事件查用 `lookup=event`。同时核当前值和指定起始执行时只补 `executionField` 并省略 `lookup`。原行已发生新事件时，显式配置 `lookup=history` 和 `executionField`，从该字段读取原起始执行号。该字段必须仍保存所选执行的正式引用。不能按最新实例倒推，不能传常量或把步骤键当作起始执行。
+
+配置 `resultPath=steps` 和独立静态结果视图 `resultDataViewKey`。结果列为 `definitionId / instanceId / startExecutionId / eventState / id / nodeId / status / input / output / eventOutput`。展示时保留“当前核对”或“历史核对”标识。只读核对不发起运行，不能据此确认实际版本、人工签收或重发许可。
+
 ## 当前缺口
 
 - 正式新增仍受现有服务的“先有业务定义、再分配编码”合同约束，前端不能创建随机编码或占位定义。

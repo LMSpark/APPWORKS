@@ -130,7 +130,7 @@ export function hasRegisteredFields<K extends string>(row: Readonly<DataRow>, fi
   return fields.every(field => Object.hasOwn(row,field))
 }
 
-/** 在原关联范围内缩小到一条候选。文本包含只用于服务端预选，消费者仍须按原始结构精确核对。 */
+/** 在原关联范围内按必读列预选。文本包含只用于服务端预选，消费者仍须按原始结构精确核对。 */
 type Candidate<K extends string> = Readonly<{
   /** 仅允许用必读的原生列筛选。 */
   field: K
@@ -148,21 +148,25 @@ type Candidate<K extends string> = Readonly<{
 
 /** 消费者在视图释放前核对值，只能依赖声明的必读列，不能将行或查询权限带出。 */
 export async function readRegisteredRecords<const K extends string,T>(lookup: Lookup, selection: RegisteredSelection<K> &
-    (Readonly<{single:true;candidate:Candidate<NoInfer<K>>}> | Readonly<{candidate?:never}>),
+    (Readonly<{single:true;candidate:Candidate<NoInfer<K>>}> |
+      Readonly<{single:false;candidate:Extract<Candidate<NoInfer<K>>,{operator:'contains'}>}> |
+      Readonly<{candidate?:never}>),
   consume: (rows: ReadonlyArray<Readonly<Record<NoInfer<K>,unknown>>>) => T) {
   const {assertCurrent} = lookup
-  const {fields,single} = selection
-  const {dataSet,view,filters,optional} = await assembleRegisteredTable(lookup,selection,single ? 'single' : 'details')
+  const {fields,single,candidate} = selection
+  // 结构化文本允许多个待核候选，只取有界首屏。返回未读全时拒绝交给消费者挑选。
+  const mode=single ? 'single' : candidate ? 'catalog' : 'details'
+  const {dataSet,view,filters,optional} = await assembleRegisteredTable(lookup,selection,mode)
   try {
-    const {candidate} = selection
     if (candidate) {
-      if (!single || !fields.includes(candidate.field) || (candidate.operator === 'contains'
+      if (!fields.includes(candidate.field) || (candidate.operator === 'contains'
         ? !candidate.value.trim() : !Number.isFinite(candidate.value))) throw Error('原记录候选过滤不完整')
       view.filterExpression = candidate
     }
     const result = await view.requestRefresh({defer:false})
     assertCurrent()
-    if (result.refreshStatus !== 'read' || !view.isCompleteResult() || (single && view.rows.length !== 1)) {
+    if (result.refreshStatus !== 'read' || !view.isCompleteResult() || (single && view.rows.length !== 1) ||
+      (candidate && view.rows.length>view.pageSize)) {
       throw view.loadingError ?? Error('未取得符合范围的完整原记录')
     }
     view.captureReadResult()()

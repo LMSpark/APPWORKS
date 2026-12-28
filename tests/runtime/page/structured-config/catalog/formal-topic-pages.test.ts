@@ -1,5 +1,5 @@
 import {DataSet} from '@spark-appworks/spark-data'
-import {binding,businessPage,makeBusinessData,menuGrant,orderRegistration} from '../../runtime/business-file.fixture'
+import {binding,businessPage,makeBusinessData,menuGrant,orderRegistration,permitted,publishedBusinessButton} from '../../runtime/business-file.fixture'
 import {captureExcelImportHistory} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/import-ledger'
 import {createHash} from 'node:crypto'
 import {resolve} from 'node:path'
@@ -52,7 +52,8 @@ vi.mock('@/platform-adapters/lowcode-http', () => {
         }
         if (sourceName==='Orders') return {id:'M1',name:'Order',sourceName,sourceTableId:'T1',sourceId:'D1',primaryKey:'orderId',
           fields:[{id:'F',modelId:'M1',primaryKey:true,output:true,canonicalName:'orderId',name:'order_id'},
-            {id:'F2',modelId:'M1',primaryKey:false,output:true,canonicalName:'sourceLog',name:'source_log'}]}
+            {id:'F2',modelId:'M1',primaryKey:false,output:true,canonicalName:'sourceLog',name:'source_log'},
+            {id:'F5',modelId:'M1',primaryKey:false,output:true,canonicalName:'receipt',name:'start_execution'}]}
         if(sourceName==='Base_WorkflowDefinition'){
           const model=topicModels(WORKFLOW).find(entry=>entry.name===sourceName)!
           return {...model,sourceTableId:'WF',fields:model.fields.map(field=>field.primaryKey?{...field,name:'row_id'}:field)}
@@ -145,8 +146,8 @@ afterEach(() => {
 })
 describe('formal topic catalog pages', () => {
   it.each(['returned','lost','conflict','declined','revoked','version','wrong-return','verify','wrong-event',
-    'tracked','tracked-lost','tracked-changed','tracked-delayed','tracked-existing','tracked-revoked','tracked-duplicate','tracked-mixed',
-    'event','event-duplicate','event-moved','event-other-row','event-other-field','event-revoked','event-mixed','event-hidden','event-source','event-output','event-gone','event-two-starts'])('runs the published workflow command with %s',async mode=>{
+    'tracked','tracked-text','tracked-lost','tracked-changed','tracked-delayed','tracked-existing','tracked-revoked','tracked-duplicate','tracked-mixed',
+    'event','event-text','event-truncated','event-duplicate','event-moved','event-other-row','event-other-field','event-revoked','event-mixed','event-hidden','event-source','event-output','event-gone','event-two-starts'])('runs the published workflow command with %s',async mode=>{
     const definition=state.http.records['Base_WorkflowDefinition']![0]!
     Object.assign(definition,{version:'1',sysid:state.appId,dbName:'physical_db',tblName:'Orders',tblid:'T1',activeType:'table',tableOperate:'edit',filter:''})
     state.http.records['_base_dbInfo']=[{Id:'D1',Name:'physical_db'}]
@@ -161,6 +162,11 @@ describe('formal topic catalog pages', () => {
     state.http.records['Base_Workflow_NodeInstance']=executions
     const duplicate=()=>executions.push({...entry,rowid:'S4',workflow_instance_id:'I4'})
     if (tracked&&mode!=='tracked-existing') executions.splice(0)
+    if (mode==='event-text'||mode==='event-truncated'||mode==='tracked-text') {
+      const other={order_id:'O1',source_log:'L1',note:'L2'}
+      for (let i=0;i<(mode==='event-truncated'?21:2);i++) executions.unshift({...entry,rowid:`X${i}`,workflow_instance_id:`OTHER${i}`,
+        input_params:JSON.stringify({N2:[other]}),output_params:JSON.stringify([other])})
+    }
     if (mode==='event-duplicate') duplicate()
     if (mode==='event-two-starts') state.http.records['Base_WorkflowNodeDefinition']!.push({rowid:'N3',workflow_id:'W1',position_type:0})
     if (mode==='event-gone') executions.shift()
@@ -210,7 +216,7 @@ describe('formal topic catalog pages', () => {
           return
         }
         const result=await f.run()
-        const match=mode==='tracked'||mode==='tracked-lost'
+        const match=mode==='tracked'||mode==='tracked-text'||mode==='tracked-lost'
         expect(result).toMatchObject({receipt:['tracked-lost','tracked-changed'].includes(mode)?'unknown':'returned',
           requestedVersion:'1',instanceId:match?'I1':null,eventState:match?'matched':'pending',replayAllowed:false})
         if(match){
@@ -237,7 +243,7 @@ describe('formal topic catalog pages', () => {
       }
       if (verify) {
         if (mode==='wrong-event') await expect(f.run()).rejects.toThrow('未命中原事件')
-        else if (mode==='event'||mode==='verify') {
+        else if (mode==='event'||mode==='event-text'||mode==='verify') {
           const reviewed=await f.run()
           expect(reviewed).toMatchObject({receipt:'reviewed',executionId:'S2',instanceId:'I1',nodeId:'N2',status:'SUCCESS',
             eventMatch:'input-and-output',transfer:{observed:['S3'],unavailable:[]},unsettled:false,replayAllowed:false})
@@ -246,6 +252,7 @@ describe('formal topic catalog pages', () => {
         } else {
           const failures:Record<string,string>={
             'event-revoked':'功能标签','event-other-row':'业务行','event-other-field':'未命中原事件','event-output':'起始执行已变化',
+            'event-duplicate':'多个起始执行','event-moved':'多个起始执行','event-gone':'未命中原事件',
             'event-mixed':'唯一定位方式','event-source':'事件已变化','event-hidden':'原正式字段不可读',
           }
           await expect(f.run()).rejects.toThrow(failures[mode]??'完整原记录')
@@ -265,6 +272,68 @@ describe('formal topic catalog pages', () => {
       expect(writes).toEqual([])
     } finally {spy.mockRestore();f.runtime.dispose()}
   })
+  it.each(['history','button','changed','other-row','multiple','hidden','revoked','no-key','wrong-node','invalid-output','rebound','current-only'])(
+    '按原行保存的起始执行号重开同一行的历史事件 %s',async mode=>{
+      Object.assign(state.http.records['Base_WorkflowDefinition']![0]!,{version:'2',sysid:state.appId,dbName:'physical_db',
+        tblName:'Orders',tblid:'T1',activeType:'table',tableOperate:'edit',filter:''})
+      state.http.records['_base_dbInfo']=[{Id:'D1',Name:'physical_db'}]
+      state.http.records['Base_Workflow_Instance']=['I1','I2'].map(rowid=>({rowid,workflow_id:'W1',status:'SUCCESS'}))
+      state.http.records['Base_WorkflowNodeDefinition']=[{rowid:'N2',workflow_id:'W1',position_type:0}]
+      const old={order_id:mode==='other-row'?'O8':'O1',source_log:'EARLY',note:'private'}
+      const current={order_id:'O1',source_log:'L2'}
+      const first=mode==='multiple'?[old,current]:[old]
+      const start={rowid:'START1',workflow_instance_id:'I1',node_id:'N2',status:'SUCCESS',
+        input_params:JSON.stringify({N2:first}),output_params:JSON.stringify(mode==='invalid-output'?[current]:first)}
+      state.http.records['Base_Workflow_NodeInstance']=[
+        {...start,rowid:'START2',workflow_instance_id:'I2',input_params:JSON.stringify({N2:[current]}),output_params:JSON.stringify([current])},
+        start,{...start,rowid:'STEP1',node_id:'N3'}]
+      if (mode==='hidden') state.http.hiddenFields['Base_Workflow_NodeInstance']=['input_params']
+      const request=state.http.request.bind(state.http)
+      let grants=0,reads=0
+      const spy=vi.spyOn(state.http,'request').mockImplementation(async config=>{
+        if (config.url===`/api/FormDesign/menus/withPermissions/${state.appId}/U`) {
+          return mode==='revoked'&&++grants>1?menuGrant({...permitted,hasPermission:false}):menuGrant()
+        }
+        return request(config)
+      })
+      const options={projectId:state.appId,command:'business.verifyWorkflow',
+        input:{...binding,definitionId:'W1',eventField:'sourceLog',executionField:'receipt',...(mode==='current-only'?{}:{lookup:'history'})},
+        evidence:()=>mode==='no-key'?'':mode==='wrong-node'?'STEP1':mode==='changed'&&++reads>2?'START2':'START1',
+        ui:{browseFiles:vi.fn(),showConfirm:vi.fn(),downloadFile:vi.fn()}}
+      if (mode==='button') {
+        const page=await publishedBusinessButton({...options,label:'核对历史步骤',resultDataViewKey:'D1@WorkflowSteps@default',resultPath:'steps'})
+        try {
+          const view=page.ds.getView('WorkflowSteps')!
+          await vi.waitFor(()=>expect(view.rows).toHaveLength(2),{timeout:3000})
+          expect(view.rows.map(row=>row['id']).sort()).toEqual(['START1','STEP1'])
+          for (const row of view.rows) expect(row).toMatchObject({startExecutionId:'START1',instanceId:'I1',eventState:'historical',eventOutput:'same-pair'})
+          expect(JSON.stringify(view.rows)).not.toMatch(/EARLY|L2|private|START2|source_log/)
+          expect(page.view.currentRow?.['sourceLog']).toBe('L2')
+          expect(options.ui.showConfirm).not.toHaveBeenCalled()
+          expect(spy.mock.calls.some(([request])=>request.url.startsWith('/api/Workflow/'))).toBe(false)
+        } finally {page.dispose();spy.mockRestore()}
+        return
+      }
+      const f=await businessPage(options)
+      try {
+        if (mode==='rebound') f.view.fieldProjection=f.view.fieldProjection.map(col=>
+          col.viewField==='receipt'?{...col,resourceFieldId:'replaced'}:col)
+        if (mode==='history') {
+          const result=await f.run()
+          expect(result).toMatchObject({receipt:'reviewed',executionId:'START1',instanceId:'I1',eventState:'historical',
+            eventMatch:'input-and-output',transfer:{observed:['STEP1']},replayAllowed:false,
+            steps:expect.arrayContaining([expect.objectContaining({id:'STEP1',instanceId:'I1',eventOutput:'same-pair'})])})
+          expect(JSON.stringify(result)).not.toMatch(/EARLY|L2|private|START2|source_log/)
+          expect(f.view.currentRow?.['sourceLog']).toBe('L2')
+        } else {
+          const reasons:Record<string,string>={'current-only':'未命中原事件','other-row':'原业务行',multiple:'原业务行',hidden:'不可读',
+            revoked:'功能标签',changed:'执行引用已变化','no-key':'缺少原查询','wrong-node':'完整原记录','invalid-output':'未命中原事件',rebound:'物理登记'}
+          await expect(f.run()).rejects.toThrow(reasons[mode])
+        }
+        expect(spy.mock.calls.some(([request])=>request.url.startsWith('/api/Workflow/'))).toBe(false)
+      } finally {spy.mockRestore();f.runtime.dispose()}
+    })
+
   it('binds the workflow catalog to the routed application and drops the prior clean definition',async()=>{
     const router=createRouter({history:createMemoryHistory(),routes:[{path:'/apps/:projectId/workflows',component:Workflow,meta:{blueprintScenarioId:WORKFLOW}}]})
     state.appId='app-a'

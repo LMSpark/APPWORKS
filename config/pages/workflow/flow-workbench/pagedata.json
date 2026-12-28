@@ -389,6 +389,7 @@
               "rowid",
               "WFMID",
               "TITLE",
+              "CrtUserID",
               "BusTblObjID"
             ]
           }

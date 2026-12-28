@@ -45,6 +45,24 @@ function handoverRow(view:DataView,row:DataRow):ApprovalHandoverRow {
     ReceiveNodeModelId:text('ReceiveNodeModelId'),STATUS:code('STATUS'),StepState:code('StepState'),STEPTYPE:typed?code('STEPTYPE'):null})
 }
 
+/** 仅空前序需要实例创建人。按工作台的原查询证明身份，不能以当前人、显示名或审计列代替。 */
+function captureCreator(ds:DataSet,wfid:string,person:string) {
+  const view=ds.getView('WFOBJ_FLOW')
+  const row=view?.rows[0]
+  const verify=captureFlowWorkbenchInstance(view,{objectId:wfid})
+  if (!view || !row) throw Error('缺少原流程实例')
+  const fields=view.captureReadRow(row,['rowid','CrtUserID'])
+  const check=()=>{
+    verify()
+    fields()
+    if (ds.getView('WFOBJ_FLOW')!==view || row['CrtUserID']!==person) throw Error('发起步骤与原实例创建人不符')
+  }
+  check()
+  const id=row['CrtUserID']
+  if (typeof id!=='string') throw Error('原流程缺少创建人')
+  return {id,check}
+}
+
 /** 同时绑定历史查询和原行，切换人员或替换查询后不消费旧图。 */
 export function createHistoryBinding({view,client,user,guard}: HistoryInput): BindReadonlyCommandQueryOptions {
   function capture() {
@@ -67,32 +85,39 @@ export function createHistoryBinding({view,client,user,guard}: HistoryInput): Bi
     }
     retain(source,row)
     if (!hasRegisteredFields(row,required)) throw Error('原交接字段不全或人员、实例、步骤已变化')
+    const creator=row['LastStepID']==='' ? captureCreator(ds,instance,person) : undefined
     const codes = states.map(field=>row[field])
-    const snapshot = fields.map(field => row[field])
+    const snapshot = fields.map(field => {
+      const value=row[field]
+      if (typeof value!=='string' || value.trim()!==value ||
+          (!value && field!=='ReceiveUserId' && !(field==='LastStepID' && creator))) throw Error('原交接字段不全')
+      return value
+    })
     const sent = row['SendUserId'] === person, received = row['ReceiveUserId'] === person
     const check = () => {
       guard()
       checkResult()
+      creator?.check()
       for (const verify of evidence.values()) verify()
       if (ds.destroyed || view.destroyed || ds.getView(table) !== view || ds.getView(FLOW_WORKBENCH_PROCESSED_META) !== source
         || !source.isCompleteResult() || source.queryContext['WFOBJID'] !== instance || row['WFOBJID'] !== instance
         || view.queryContext['stepId'] !== id || view.queryContext['wfid'] !== instance || user() !== person
         || states.some((field,i)=>codes[i]!==row[field])
-        || fields.some((field,i) => typeof snapshot[i] !== 'string' || (field!=='ReceiveUserId' && !snapshot[i].trim()) || snapshot[i] !== row[field])) {
+        || fields.some((field,i) => snapshot[i] !== row[field])) {
         throw Error('原交接字段不全或人员、实例、步骤已变化')
       }
       if (!sent && !received) throw Error('只能核对本人发送或接收的步骤')
     }
     check()
+    // 从读图后到生成投影全程同步，首尾统一核原查询，避免每读一项都遍历前面所有来源。
     function visible(stepId:string) {
-      check()
       const next = source?.rows.find(item=>item['rowid']===stepId)
       if (!source || !next || !hasRegisteredFields(next,required)
         || required.some(field=>source.fieldAccess(next,field).read!=='visible')) return undefined
       retain(source,next)
       return next
     }
-    return {id, row, check, visible, direction: sent ? received ? '本人发送并接收' : '本人发送' : '本人接收'}
+    return {id, row, check, visible, creatorId:creator?.id??null, direction: sent ? received ? '本人发送并接收' : '本人发送' : '本人接收'}
   }
   // 同一次查询的 captureQueryInputs 与 loadRows 共享原行守卫，并发查询各用自己的参数对象。
   const inputs=new WeakMap<Readonly<QueryParams>,ReturnType<typeof capture>>()
@@ -112,9 +137,12 @@ export function createHistoryBinding({view,client,user,guard}: HistoryInput): Bi
       check()
       const source=view.dataSet?.getView(FLOW_WORKBENCH_PROCESSED_META)
       if (!source) throw Error('原步骤已失效')
-      const evidence = readStepHandover(graph,handoverRow(source,row),stepId=>{
-        const related=visible(stepId)
-        return related ? handoverRow(source,related) : undefined
+      const evidence = readStepHandover(graph,handoverRow(source,row),{
+        creatorId:original.creatorId,
+        visible(stepId) {
+          const related=visible(stepId)
+          return related ? handoverRow(source,related) : undefined
+        },
       })
       const actor=evidence.receiver===null?'无指定接收人，不推断签收或整笔结束':describeStepDecision(source,row)
       const describe=(item:ApprovalHandover['next'][number])=>{
@@ -125,10 +153,14 @@ export function createHistoryBinding({view,client,user,guard}: HistoryInput): Bi
         return `步骤 ${item.step}（节点 ${item.node}，${to}，步骤状态码 ${item.state}）。${decision}`
       }
       const before=evidence.predecessor?`前序${describe(evidence.predecessor)}。`:''
+      const sources=evidence.mergeSources.map(describe)
+      const merged=evidence.mergeTargets.map(describe)
+      const contribution=sources.length?`汇合来源：${sources.join('、')}。`:''
+      const subsequent=merged.length?`汇合后继：${merged.join('、')}。`:''
       const next=evidence.next.map(describe)
       const continuation = next.length ? `已核直接后继记录：${next.join('、')}` : '未核到可见直接后继，不代表流程结束'
       check()
-      return [{id:evidence.step,previous:evidence.previous,direction,relation:`${evidence.relation}。${before}${actor}。${continuation}`}]
+      return [{id:evidence.step,previous:evidence.previous,direction,relation:`${evidence.relation}。${before}${contribution}${actor}。${subsequent}${continuation}`}]
     },
   }
 }
@@ -138,8 +170,8 @@ type HandoverTarget=Pick<FlowRunPreparedPage,'flowObjectId'|'flowModelId'|'busRo
 
 /** 业务、监控与办理详情共用的查证结果。展示前重核本次实例和历史查询。 */
 type HandoverReceipt = HandoverTarget & Readonly<{
-  /** 原表中被选步骤的前一步。 */
-  previous:string
+  /** 发起步骤明确无前序，其余步骤保留原表前序键。 */
+  previous:string|null
   /** 仅限本次原行证明的参与关系。 */
   direction:'本人发送'|'本人接收'|'本人发送并接收'
   /** 面向业务页的交接说明。 */
@@ -164,12 +196,13 @@ export async function queryStepHandover(ds:DataSet,target:HandoverTarget):Promis
   if (ds.getView('WFOBJ_FLOW')!==instance || ds.getView(table)!==view) throw Error('原交接查询已变化')
   captureFlowWorkbenchInstance(instance,original)()
   const rows = view.readSnapshot().rows, row = rows[0]
-  if (rows.length !== 1 || row?.['id'] !== stepId || typeof row['previous'] !== 'string' || typeof row['direction'] !== 'string' || typeof row['relation'] !== 'string' || !row['relation']
+  if (rows.length !== 1 || row?.['id'] !== stepId || (row['previous']!==null && (typeof row['previous']!=='string'||!row['previous'].trim())) || typeof row['direction'] !== 'string' || typeof row['relation'] !== 'string' || !row['relation']
     || view.queryContext['wfid'] !== wfid || view.queryContext['stepId'] !== stepId) throw Error('步骤查证与本次选择不符')
   const direction=row['direction'], previous=row['previous']
   if (direction!=='本人发送' && direction!=='本人接收' && direction!=='本人发送并接收') throw Error('交接方向不明')
   const subject=businessRowId ? `业务行 ${businessRowId}，` : ''
-  const message=`${subject}流程实例 ${wfid}。${direction}，步骤 ${previous} → ${stepId}。${row['relation']}。仅核对交接关系，未确认审批决定。`
+  const path=previous===null?`发起步骤 ${stepId}`:`步骤 ${previous} → ${stepId}`
+  const message=`${subject}流程实例 ${wfid}。${direction}，${path}。${row['relation']}。仅核对交接关系，未确认审批决定。`
   const proof=view.captureReadResult()
   const assertCurrent=()=>{
     check()

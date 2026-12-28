@@ -10,7 +10,11 @@
 
 [普通退回](src/flow-run-handle-options.ts)要求唯一的历史列表和可辨认的各步原键。展示文本、重复键和相互冲突的列表均不能开放动作。
 
-[普通交接](src/step-handover.ts)由[步骤历史查询](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/query/history-binding.ts)接收。按本人原步骤、实例、前序和接收节点核对单条普通连线。换人、原行失效、回退、归并或不完整图均不按该交接确认。查到交接不授予审批权，也不能替申请人签收决定。
+[交接查证](src/step-handover.ts)由[工作台历史查询](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/query/history-binding.ts)接收。传入当次服务图、本人原步骤及 `ApprovalHandoverScope`。只按完整图的明确连线和原查询允许读取的行核对双方。换人、换业务、视图释放或字段失权时撤回结果。
+
+- 首步要求原行及图均明确空前序，原流程的 `CrtUserID` 与收发人相同，已办且无前序连线。返回 `previous: null`，缺字段、遮蔽和读不到前序都不能当作首步。
+- 普通前序与直接后继分别由 `predecessor` 和 `next` 交付。汇合需一条主来源和明确的贡献连线。接收方从 `mergeSources` 核对可见来源，贡献方从 `mergeTargets` 核对可见后继，双方独立查询。退回引用不计入普通交接。
+- 交接不授予办理权。不可见分支不从历史图补齐，也不据此判定签收、整笔结束或本次提交归属。
 
 [后继回读](src/input/branches.ts)接收本次提交的节点、所选人员及原步骤可见的直接后继。[办理页](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/query/handling-readback.ts)使用 `handlingSuccessors` 按原实例、上一步、本人发送和交接类型查询，保留抢签、强退、强撤和驳回。工作台已办列表仍按自己的状态筛选。用 `readApprovalStepCode` 读取整数或等值十进制文本，`STATUS`、`StepState`、`Executor` 与接收人共同决定办理结果。不可见的执行人不能从接收人推算。
 

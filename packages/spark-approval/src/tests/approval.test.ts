@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {readStepDecision,readStepHandover,compareFlowRunSuccessors,captureFlowRunBranches,readCanAutoSubmitAfter,parseFlowRunExecUsers,readFlowRunBackTargets,assertFlowRunReturn} from '../index'
+import {type ApprovalHandoverScope,readStepDecision,readStepHandover,compareFlowRunSuccessors,captureFlowRunBranches,readCanAutoSubmitAfter,parseFlowRunExecUsers,readFlowRunBackTargets,assertFlowRunReturn} from '../index'
 
 it('requires a single consistent history list before showing or dispatching a normal return',()=>{
   const allowed={allowToBackSteps:[{rowid:'S1'},{rowid:'S2'}]}
@@ -84,54 +84,56 @@ it('keeps the exact successor outcome for each selected person without exposing 
 })
 
 
+const none:ApprovalHandoverScope={creatorId:null,visible:()=>undefined}
+
 it('checks the exact handover on a complete graph and rejects inferred, ambiguous or reversed links', () => {
   const row = {rowid:'B',SendUserId:'sender',STEPTYPE:0,StepState:'1',STATUS:0,LastStepID:'A',WFOBJID:'F',ReceiveUserId:'U',ReceiveNodeModelId:'N2',SendNodeModelId:'N1'}
-  const a = {stepId:'A',rowid:'A',nodeType:'STEP',nodeId:'step:A',WFOBJID:'F',ReceiveNodeModelId:'N1'}
+  const a = {stepId:'A',rowid:'A',nodeType:'STEP',nodeId:'step:A',WFOBJID:'F',ReceiveNodeModelId:'N1',STATUS:1,StepState:1}
   const b = {...row,stepId:'B',nodeType:'STEP',nodeId:'step:B'}
   const edge = {from:'step:A',to:'step:B',type:'FLOW'}
   const graph = {currentNodeId:'step:B',nodes:[b,a],edges:[edge],relationsComplete:true,issues:[]}
-  expect(readStepHandover(graph,row,()=>undefined)).toEqual({instance:'F',receiver:'U',predecessor:null,next:[],step:'B',previous:'A',relation:'普通转交'})
-  expect(readStepHandover(graph,{...row,StepState:1,STATUS:'0'},()=>undefined).step).toBe('B')
+  expect(readStepHandover(graph,row,none)).toEqual({instance:'F',receiver:'U',predecessor:null,next:[],mergeSources:[],mergeTargets:[],step:'B',previous:'A',relation:'普通转交'})
+  expect(readStepHandover(graph,{...row,StepState:1,STATUS:'0'},none).step).toBe('B')
   for(const change of [{StepState:0},{STATUS:1},{StepState:['1']},{STATUS:null},{STATUS:''}]){
-    expect(()=>readStepHandover({...graph,nodes:[a,{...b,...change}]},row,()=>undefined)).toThrow('步骤状态')
+    expect(()=>readStepHandover({...graph,nodes:[a,{...b,...change}]},row,none)).toThrow('步骤状态')
   }
   const child = {...row,rowid:'D',LastStepID:'B',SendUserId:'U',SendNodeModelId:'N2',ReceiveNodeModelId:'N3',ReceiveUserId:'P'}
   const direct = {...graph,nodes:[a,b,{...child,nodeId:'step:D',nodeType:'STEP',stepId:'D'}],
     edges:[edge,{from:'step:B',to:'step:D',type:'FLOW'}]}
-  expect(readStepHandover(direct,row,id=>id==='D'?child:undefined).next).toEqual([{step:'D',node:'N3',receiver:'P',state:'1'}])
-  expect(readStepHandover(direct,row,()=>undefined).next).toEqual([])
+  expect(readStepHandover(direct,row,{creatorId:null,visible:id=>id==='D'?child:undefined}).next).toEqual([{step:'D',node:'N3',receiver:'P',state:'1'}])
+  expect(readStepHandover(direct,row,none).next).toEqual([])
   for (const change of [{SendUserId:'else'},{LastStepID:'A'},{WFOBJID:'other'},{STATUS:1},{ReceiveUserId:'other'},{StepState:0}]) {
-    expect(()=>readStepHandover(direct,row,id=>id==='D'?{...child,...change}:undefined)).toThrow('后继')
+    expect(()=>readStepHandover(direct,row,{creatorId:null,visible:id=>id==='D'?{...child,...change}:undefined})).toThrow('后继')
   }
   const c = {...a,stepId:'C',rowid:'C',nodeId:'step:C',ReceiveUserId:'another'}
   const merge = {...edge,from:'step:C',type:'MERGE'}
   const rollback = {...edge,type:'ROLLBACK'}
   const reference = {from:'step:B',to:'step:C',type:'ROLLBACK_TARGET'}
   const joined = {...graph,nodes:[b,c,a],edges:[merge,edge]}
-  expect(readStepHandover(joined,row,()=>undefined)).toEqual({instance:'F',receiver:'U',predecessor:null,next:[],step:'B',previous:'A',relation:'汇合，共 2 个来源步骤'})
-  expect(readStepHandover({...joined,edges:[reference,rollback]},row,()=>undefined).relation).toBe('退回，目标步骤 C')
+  expect(readStepHandover(joined,row,none)).toEqual({instance:'F',receiver:'U',predecessor:null,next:[],mergeSources:[],mergeTargets:[],step:'B',previous:'A',relation:'汇合，共 2 个来源步骤'})
+  expect(readStepHandover({...joined,edges:[reference,rollback]},row,none).relation).toBe('退回，目标步骤 C')
   const resumed = {...c,LastStepID:'P'}
   const parent = {...a,rowid:'P',stepId:'P',nodeId:'step:P'}
   const resumption = {...graph,nodes:[parent,resumed,b,a]}
   const back = {from:'step:P',to:'step:C',type:'ROLLBACK'}
   const ref = {from:'step:C',to:'step:A',type:'ROLLBACK_TARGET'}
   const next = {...edge,from:'step:C'}
-  expect(readStepHandover({...resumption,edges:[next,back,ref]},row,()=>undefined)).toEqual({
-    instance:'F',receiver:'U',predecessor:null,next:[],step:'B',previous:'A',relation:'退回恢复后转交，退回步骤 C',
+  expect(readStepHandover({...resumption,edges:[next,back,ref]},row,none)).toEqual({
+    instance:'F',receiver:'U',predecessor:null,next:[],mergeSources:[],mergeTargets:[],step:'B',previous:'A',relation:'退回恢复后转交，退回步骤 C',
   })
   for(const edges of [[next,ref],[next,back],[next,back,ref,edge],[next,ref,ref,back],[next,ref,back,{...back,from:'step:A'}],
     [next,ref,{...back,from:'step:A'}],[next,ref,back,{...ref,to:'step:P'}],[next,ref,back,{...next,type:'MERGE'}]]){
-    expect(()=>readStepHandover({...resumption,edges},row,()=>undefined)).toThrow()
+    expect(()=>readStepHandover({...resumption,edges},row,none)).toThrow()
   }
-  expect(() => readStepHandover({...joined,nodes:[b,{...c,ReceiveNodeModelId:'foreign'},a]},row,()=>undefined)).toThrow('汇合')
+  expect(() => readStepHandover({...joined,nodes:[b,{...c,ReceiveNodeModelId:'foreign'},a]},row,none)).toThrow('汇合')
   for (const edges of [[merge], [edge,merge,merge], [edge,reference], [reference,rollback,merge], [rollback,reference,reference]]) {
-    expect(() => readStepHandover({...joined,edges},row,()=>undefined)).toThrow()
+    expect(() => readStepHandover({...joined,edges},row,none)).toThrow()
   }
-  expect(() => readStepHandover(graph,{...row,LastStepID:''},()=>undefined)).toThrow('正式键')
+  expect(() => readStepHandover(graph,{...row,LastStepID:''},none)).toThrow('正式键')
   for (const diff of [{nodes:[a,b,b]},{nodes:[a,{...b,WFOBJID:'other'}]},{nodes:[a,{...b,ReceiveUserId:'X'}]},
     {nodes:[{...a,ReceiveNodeModelId:'X'},b]},{currentNodeId:'step:A'},{relationsComplete:false},{issues:[{}]},
     {edges:[]},{edges:[edge,edge]},{edges:[{...edge,type:'ROLLBACK'}]},{edges:[edge,{...edge,type:'MERGE'}]},
-    {edges:[{...edge,from:'step:C'}]}]) expect(() => readStepHandover({...graph,...diff},row,()=>undefined)).toThrow()
+    {edges:[{...edge,from:'step:C'}]}]) expect(() => readStepHandover({...graph,...diff},row,none)).toThrow()
 })
 
 it('用实际执行人区分本人决定、汇合代办和未决，不能只看接收人或状态',()=>{
@@ -161,19 +163,74 @@ it('按本人可见行复查上一步，结束连线明确无接收人时不虚�
   const graph={currentNodeId:'step:B',relationsComplete:true,issues:[],nodes,
     edges:[{from:'step:A',to:'step:B',type:'FLOW'},{from:'step:B',to:'step:C',type:'FLOW'}]}
   const visible=(id:string)=>rows.find(row=>row.rowid===id)
-  const actual=readStepHandover(graph,own,visible)
+  const actual=readStepHandover(graph,own,{creatorId:null,visible})
   expect(actual).toMatchObject({instance:'F',receiver:'U',predecessor:{step:'A',receiver:'S'},
     next:[{step:'C',node:'N9',receiver:null,state:'1'}]})
   expect(Object.isFrozen(actual.predecessor)).toBe(true)
-  expect(readStepHandover(graph,own,()=>undefined).predecessor).toBeNull()
+  expect(readStepHandover(graph,own,none).predecessor).toBeNull()
   const closed={...graph,currentNodeId:'step:C'}
-  expect(readStepHandover(closed,end,visible)).toMatchObject({receiver:null,predecessor:{step:'B',receiver:'U'},next:[]})
+  expect(readStepHandover(closed,end,{creatorId:null,visible})).toMatchObject({receiver:null,predecessor:{step:'B',receiver:'U'},next:[]})
   for (const change of [{STATUS:0},{StepState:'0'},{STEPTYPE:3},{STEPTYPE:null},{ReceiveUserId:' '},{SendUserId:''}]) {
     const current={...end,...change}, changed={...nodes[2],...change}
-    expect(()=>readStepHandover({...closed,nodes:[...nodes.slice(0,2),changed]},current,visible)).toThrow()
-    expect(()=>readStepHandover({...graph,nodes:[...nodes.slice(0,2),changed]},own,id=>id==='C'?current:visible(id))).toThrow()
+    expect(()=>readStepHandover({...closed,nodes:[...nodes.slice(0,2),changed]},current,{creatorId:null,visible})).toThrow()
+    expect(()=>readStepHandover({...graph,nodes:[...nodes.slice(0,2),changed]},own,{creatorId:null,visible:id=>id==='C'?current:visible(id)})).toThrow()
   }
   for (const change of [{StepState:'0'},{STATUS:0},{ReceiveUserId:'X'},{WFOBJID:'Z'},{ReceiveNodeModelId:'N3'}]){
-    expect(()=>readStepHandover(graph,own,id=>id==='A'?{...start,...change}:visible(id))).toThrow('前序')
+    expect(()=>readStepHandover(graph,own,{creatorId:null,visible:id=>id==='A'?{...start,...change}:visible(id)})).toThrow('前序')
+  }
+})
+
+it('发起人从明确的空前序查直接后继，不能由缺失、同名或残缺连线反推首步',()=>{
+  const start={rowid:'A',WFOBJID:'F',LastStepID:'',SendUserId:'S',ReceiveUserId:'S',STEPTYPE:'0',
+    SendNodeModelId:'N0',ReceiveNodeModelId:'N1',StepState:'1',STATUS:1}
+  const child={...start,rowid:'B',LastStepID:'A',SendNodeModelId:'N1',ReceiveNodeModelId:'N2',ReceiveUserId:'U',STATUS:0,StepState:'0'}
+  const a={...start,nodeType:'STEP',nodeId:'step:A',stepId:'A'}
+  const b={...child,nodeType:'STEP',nodeId:'step:B',stepId:'B'}
+  const graph={currentNodeId:a.nodeId,relationsComplete:true,issues:[],nodes:[b,a],edges:[{from:a.nodeId,to:b.nodeId,type:'FLOW'}]}
+  const scope={creatorId:'S',visible:(id:string)=>id==='B'?child:undefined}
+  const result=readStepHandover(graph,start,scope)
+  expect(result).toMatchObject({previous:null,predecessor:null,step:'A',next:[{step:'B',receiver:'U'}]})
+  expect(readStepHandover(graph,start,{...scope,visible:none.visible}).next).toEqual([])
+  for(const creatorId of [null,'U',' S'])expect(()=>readStepHandover(graph,start,{...scope,creatorId})).toThrow()
+  for(const change of [{LastStepID:null},{LastStepID:' '},{STATUS:0},{StepState:'0'},{STEPTYPE:null},{STEPTYPE:'3'},{SendUserId:'U'},{ReceiveUserId:'U'}]){
+    expect(()=>readStepHandover({...graph,nodes:[{...a,...change},b]},{...start,...change},scope)).toThrow()
+  }
+  for(const change of [{nodes:[{...a,LastStepID:null},b]},{relationsComplete:false},{issues:['PARENT_MISSING']},
+    {edges:[{from:b.nodeId,to:a.nodeId,type:'FLOW'}]},{edges:[{from:a.nodeId,to:b.nodeId,type:'ROLLBACK_TARGET'}]}]){
+    expect(()=>readStepHandover({...graph,...change},start,scope)).toThrow()
+  }
+})
+
+it('汇合双方独立查证可见来源和后继，贡献方不借主来源认领本次提交',()=>{
+  const a={rowid:'A',WFOBJID:'F',LastStepID:'',SendUserId:'S',ReceiveUserId:'S',STEPTYPE:0,
+    SendNodeModelId:'N0',ReceiveNodeModelId:'N1',StepState:1,STATUS:1}
+  const b={...a,rowid:'B',LastStepID:'A',ReceiveUserId:'U',SendNodeModelId:'N1',ReceiveNodeModelId:'N2'}
+  const c={...b,rowid:'C',ReceiveUserId:'V'}
+  const d={...b,rowid:'D',LastStepID:'B',SendUserId:'U',ReceiveUserId:'R',SendNodeModelId:'N2',ReceiveNodeModelId:'N3',STATUS:0}
+  const rows=[a,b,c,d]
+  const nodes=rows.map(item=>({...item,stepId:item.rowid,nodeId:`step:${item.rowid}`,nodeType:'STEP'}))
+  const edges=[{from:'step:A',to:'step:B',type:'FLOW'},{from:'step:A',to:'step:C',type:'FLOW'},
+    {from:'step:B',to:'step:D',type:'FLOW'},{from:'step:C',to:'step:D',type:'MERGE'}]
+  const graph={currentNodeId:'step:D',relationsComplete:true,issues:[],nodes,edges}
+  const scope={creatorId:null,visible:(id:string)=>rows.find(row=>row.rowid===id)}
+  const joined=readStepHandover(graph,d,scope)
+  expect(joined.predecessor).toBeNull()
+  expect(joined.mergeSources.map(item=>item.step)).toEqual(['B','C'])
+  expect(Object.isFrozen(joined.mergeSources)).toBe(true)
+  expect(readStepHandover(graph,d,{creatorId:null,visible:id=>id==='C'?c:undefined}).mergeSources.map(item=>item.step)).toEqual(['C'])
+  for(const original of [b,c]){
+    const own={...graph,currentNodeId:`step:${original.rowid}`}
+    const result=readStepHandover(own,original,scope)
+    expect(result.next).toEqual([])
+    expect(result.mergeTargets).toEqual([{step:'D',node:'N3',receiver:'R',state:'1'}])
+    expect(Object.isFrozen(result.mergeTargets)).toBe(true)
+    expect(readStepHandover(own,original,none).mergeTargets).toEqual([])
+    expect(()=>readStepHandover(own,original,{creatorId:null,visible:id=>id==='D'?{...d,LastStepID:'C'}:undefined})).toThrow('汇合')
+  }
+  for(const change of [{STATUS:0},{WFOBJID:'OTHER'},{rowid:'D'},{ReceiveUserId:'OTHER'},{LastStepID:'B'}]){
+    expect(()=>readStepHandover(graph,d,{creatorId:null,visible:id=>id==='C'?{...c,...change}:undefined})).toThrow('汇合')
+  }
+  for(const change of [{StepState:0},{STATUS:0},{ReceiveNodeModelId:'N0'}]){
+    expect(()=>readStepHandover({...graph,nodes:nodes.map(item=>item.rowid==='C'?{...item,...change}:item)},d,none)).toThrow('汇合')
   }
 })

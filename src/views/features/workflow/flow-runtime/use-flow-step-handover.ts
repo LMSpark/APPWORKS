@@ -43,7 +43,9 @@ export function useFlowStepHandover(runtime:()=>PageRuntime|undefined, read:()=>
     if (!source || !page || page.destroyed) return
     const ds=page.getDataSet(FLOW_WORKBENCH_SCENARIO_ID)
     const instance=ds?.getView('WFOBJ_FLOW'),steps=ds?.getView('WFOBJ_FLOW_RELATIONLINE_STEP')
-    if (!ds || !instance || !steps || !ds.getView('ApprovalHistory')) return
+    const history=ds?.getView('ApprovalHistory')
+    if (!ds || !instance || !steps || !history) return
+    const evidence=[instance,steps,history]
     const invalidate=()=>{
       generation++
       assertReceipt=undefined
@@ -54,7 +56,7 @@ export function useFlowStepHandover(runtime:()=>PageRuntime|undefined, read:()=>
       try {source.assertHistoryCurrent(); assertReceipt?.()} catch {invalidate()}
     }
     const events=['configChanged','rowsChanged','requestStateChanged','cleared'] as const
-    for (const view of [instance,steps]) {
+    for (const view of evidence) {
       for (const event of events) view.events.on(event,verify)
       view.events.on('disposing',invalidate)
     }
@@ -62,7 +64,7 @@ export function useFlowStepHandover(runtime:()=>PageRuntime|undefined, read:()=>
     verify()
     cleanup(()=>{
       invalidate()
-      for (const view of [instance,steps]) {
+      for (const view of evidence) {
         for (const event of events) view.events.off(event,verify)
         view.events.off('disposing',invalidate)
       }

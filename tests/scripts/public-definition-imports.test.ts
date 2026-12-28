@@ -1,7 +1,7 @@
 import {DictionaryChoiceDraft, DictionaryConsumer, DictionarySchema, DictionaryWorkspace, DimensionSourceBindings, DimensionSourceMappings, DimensionSourceCollections, readDimensionDictionary, dimensionDirectoryCodeRule, DimensionValidity, DimensionDefinitionVersion, DimensionRuleDefinitions, verifyDimensionReferences, PhysicalSource} from '@spark-appworks/spark-reference-data'
 import {matchBusinessCodeRule, readCodeUsage, codeSegmentReferenceFilter, matchCodeAllocation, CodeSequenceRange, getCodeInitializationPlan, prepareInitializationRecords, readInitializationCombinations, resolveCodeNodeType, takeCodeSegmentNumber} from '@spark-appworks/spark-numbering'
 import {type ExcelImportLedger,type ExcelTargetScope,readExcelTargetPage,prepareExcelBatch, prepareExcelTarget, prepareInspectionReview, describeExcelImport, prepareExcelSourceLookup, prepareExcelSourcePage, excelSourceQueryKeys, reconcileExcelSourcePage, prepareExcelRuleTrial, assertExcelPreviewSheet, readExcelLayoutPreview, validateSingleExportLayout, validatePdfRuleConfig, excelTransformPolicy, excelTransformTypePatch, readExcelTransformConfig, isExcelTransformRuleActive, selectExcelTransformInputs, projectExcelExportFields} from '@spark-appworks/spark-batch'
-import {type ApprovalSuccessor,type ApprovalSuccessorOutcome,type ApprovalHandoverRow,type ApprovalHandover,readApprovalStepCode,readStepDecision, readStepHandover, assertFlowRunBranches, compareFlowRunSuccessors, captureFlowRunBranches, captureHandlingPeople} from '@spark-appworks/spark-approval'
+import {type ApprovalSuccessor,type ApprovalSuccessorOutcome,type ApprovalHandoverScope,type ApprovalHandoverRow,type ApprovalHandover,readApprovalStepCode,readStepDecision, readStepHandover, assertFlowRunBranches, compareFlowRunSuccessors, captureFlowRunBranches, captureHandlingPeople} from '@spark-appworks/spark-approval'
 import {agentToolBindingKey, prepareAiToolReceipt, restoreAiToolReceipt, type AiToolReceiptReview} from '@spark-appworks/spark-ai/agent'
 import {captureReportOutput, describeReportScope, readReportOutputSource, readReportVersionLink, captureReportDeletionReadback, readReportVersionSet, assertReportVersionScope, commitReportChangesAndRead} from '@spark-appworks/spark-report'
 import {parsePageToolPublicationManifest} from '@spark-appworks/spark-page-delivery'
@@ -184,12 +184,19 @@ it('requires registered fields and typed domain receipts at the public boundary'
   expectTypeOf<ReturnType<typeof readStepDecision>['kind']>().toEqualTypeOf<'pending'|'receiver'|'other'|'preempted'|'forced-return'|'forced-revoke'|'rejected'|'unverified'>()
   type Step = Parameters<typeof readStepHandover>[1]
   expectTypeOf<Omit<Step,'STATUS'>>().not.toExtend<Step>()
-  type Next = NonNullable<ReturnType<Parameters<typeof readStepHandover>[2]>>
+  type ScopeProof = Parameters<typeof readStepHandover>[2]
+  expectTypeOf<ScopeProof>().toEqualTypeOf<ApprovalHandoverScope>()
+  expectTypeOf<Omit<ScopeProof,'creatorId'>>().not.toExtend<ScopeProof>()
+  expectTypeOf<Omit<ScopeProof,'visible'>>().not.toExtend<ScopeProof>()
+  type Next = NonNullable<ReturnType<ScopeProof['visible']>>
   expectTypeOf<Omit<Next,'SendUserId'>>().not.toExtend<Next>()
   expectTypeOf<Step>().toEqualTypeOf<ApprovalHandoverRow>()
   expectTypeOf<Omit<Step,'STEPTYPE'>>().not.toExtend<Step>()
   expectTypeOf<Omit<Step,'ReceiveUserId'> & {ReceiveUserId:number}>().not.toExtend<Step>()
   expectTypeOf<ReturnType<typeof readStepHandover>>().toEqualTypeOf<ApprovalHandover>()
+  expectTypeOf<ApprovalHandover['previous']>().toEqualTypeOf<string|null>()
+  expectTypeOf<ApprovalHandover['mergeSources']>().toEqualTypeOf<ApprovalHandover['next']>()
+  expectTypeOf<ApprovalHandover['mergeTargets']>().toEqualTypeOf<ApprovalHandover['next']>()
   expectTypeOf<ApprovalHandover['next'][number]['receiver']>().toEqualTypeOf<string|null>()
   expectTypeOf<ReturnType<typeof selectWorkflowRun>['status']>().toEqualTypeOf<Result['status']>()
   type Successor = Parameters<typeof compareFlowRunSuccessors>[1][number]

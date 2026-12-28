@@ -45,8 +45,11 @@ beforeEach(() => {
 afterEach(() => {config.global.stubs = defaultStubs; vi.unstubAllGlobals()})
 
 it.each([
-  {name:'applicant handover',component:BusFlowDetailPage,nodeId:'business-detail',suffix:'bus-detail/ui/bus-flow-detail-page',denyDictionary:false,formMode:'check-applicant'},
-  ...['recipient','end','other','switched','reloaded','unreadable','changed','no-design','actor-revoked','source-changed'].map(mode=>({
+  ...['applicant','start','start-hidden','start-changed','start-revoked'].map(mode=>({
+    name:`applicant handover ${mode}`,component:BusFlowDetailPage,nodeId:'business-detail',
+    suffix:'bus-detail/ui/bus-flow-detail-page',denyDictionary:false,formMode:`check-${mode}`,
+  })),
+  ...['recipient','end','other','switched','reloaded','unreadable','changed','no-design','actor-revoked','source-changed','merge','merge-hidden','merge-revoked','merge-cleared','contributor'].map(mode=>({
     name:`runtime handover ${mode}`,component:FlowRunDetailPage,nodeId:FLOW_MONITOR_SCENARIO_ID,
     suffix:'detail/ui/flow-run-detail-page',denyDictionary:false,formMode:`check-${mode}`,
   })),
@@ -82,11 +85,14 @@ it.each([
   }
   const design = designSource?.ds ?? DataSet.fromJson({scenarioId: FLOW_DESIGN_SCENARIO_ID, tables: {}})
   const workbench = DataSet.fromJson({scenarioId: FLOW_WORKBENCH_SCENARIO_ID, tables: {}})
-  const instance = {rowid: 'WF-1', WFMID: 'FM-1', TITLE: '流程实例摘要', status: '1', UserNameList: '正式经办人乙', BusTblObjID: 'BUS-1'}
+  const instance = {rowid: 'WF-1', WFMID: 'FM-1', TITLE: '流程实例摘要', status: '1', UserNameList: '正式经办人乙', BusTblObjID: 'BUS-1', CrtUserID:'APPLICANT'}
   const reads = new Map<string, unknown>()
   function bind(dataSet: DataSet, tableName: string, value?: Record<string, string> | Record<string, string>[]) {
     const resource = {resourceType: 'logical-view', resourceId: tableName}
-    const rows = Array.isArray(value) ? value : value ? [value] : []
+    const records = Array.isArray(value) ? value : value ? [value] : []
+    const fields=workbenchScenario.tables.WFOBJ_FLOW.views.default.queryConfig.fields
+    const rows = dataSet===workbench && tableName==='WFOBJ_FLOW'
+      ? records.map(row=>Object.fromEntries(Object.entries(row).filter(([field])=>fields.includes(field)))) : records
     const names = new Set(Object.keys(rows[0] ?? {rowid: ''}))
     if (tableName==='WFOBJ_FLOW_RELATIONLINE_STEP') {
       for (const name of workbenchScenario.tables.WFOBJ_FLOW_RELATIONLINE_STEP.views.default.queryConfig.fields) names.add(name)
@@ -140,21 +146,28 @@ it.each([
     {...step, rowid: 'S4', StepState: '2', description: '连线发出的作废步骤', SendNodeModelId: 'N1', ReceiveNodeModelId: 'N2'},
   ] : []
   const checking = formMode?.startsWith('check-')
-  let person = formMode==='check-applicant'?'APPLICANT':formMode==='check-other'?'OTHER':'U1'
+  const initial=formMode?.startsWith('check-start')
+  const merged=formMode?.startsWith('check-merge')
+  const contribution=formMode==='check-contributor'
+  let person = initial||formMode==='check-applicant'?'APPLICANT':merged?'U9':contribution?'U2':formMode==='check-other'?'OTHER':'U1'
   const current={...step,LastStepID:'S0',SendUserId:'APPLICANT',ReceiveUserId:'U1',Executor:'U1',STATUS:'1',StepState:'1'}
   const previous={...current,rowid:'S0',LastStepID:'',SendNodeModelId:'N0',ReceiveNodeModelId:'N2',
     ReceiveUserId:'APPLICANT',Executor:'APPLICANT',description:'发起原步骤'}
   const closed={...current,rowid:'S9',LastStepID:'S1',SendUserId:'U1',ReceiveUserId:'',Executor:'',
     SendNodeModelId:'N1',ReceiveNodeModelId:'N9',description:'结束记录'}
-  const handoverRows=[current,previous,closed]
+  const parallel={...current,rowid:'SM',ReceiveUserId:'U2',description:'并行办理'}
+  const joined={...closed,ReceiveUserId:'U9',Executor:'U9',description:'汇合后续'}
+  const handoverRows=merged||contribution?[current,previous,parallel,joined]:[current,previous,closed]
   const fetchStepHistory=vi.fn(async (id:string)=>{
     if(formMode==='check-switched')person='OTHER'
+    if(formMode==='check-start-changed')workbench.getView('WFOBJ_FLOW')!.rows[0]!['CrtUserID']='OTHER'
     if(formMode==='check-reloaded')await workbench.getView('WFOBJ_FLOW')!.refresh()
     return {currentNodeId:`step:${id}`,relationsComplete:true,issues:[],
       nodes:handoverRows.map(item=>({rowid:item.rowid,stepId:item.rowid,nodeId:`step:${item.rowid}`,nodeType:'STEP',
         WFOBJID:item.WFOBJID,SendNodeModelId:item.SendNodeModelId,ReceiveNodeModelId:item.ReceiveNodeModelId,ReceiveUserId:item.ReceiveUserId,
         LastStepID:item.LastStepID,STATUS:item.STATUS,StepState:item===previous&&formMode==='check-changed'?'8':item.StepState})),
-      edges:[{from:'step:S0',to:'step:S1',type:'FLOW'},{from:'step:S1',to:'step:S9',type:'FLOW'}]}
+      edges:[{from:'step:S0',to:'step:S1',type:'FLOW'},{from:'step:S1',to:'step:S9',type:'FLOW'},
+        ...(merged||contribution?[{from:'step:S0',to:'step:SM',type:'FLOW'},{from:'step:SM',to:'step:S9',type:'MERGE'}]:[])]}
   })
   if(checking){
     if(formMode==='check-no-design')vi.spyOn(design.getView('WFM_FLOW_NODE')!,'refresh').mockRejectedValueOnce(Error('不能读取设计节点'))
@@ -180,6 +193,13 @@ it.each([
   const byStep = formMode?.startsWith('step-') || formMode==='check-recipient'
   const query = {wfid: 'WF-1', flowid: 'FM-1', ...(byStep ? {stepid: formMode === 'step-missing' ? 'S3' : 'S1'} : {})}
   const steps = workbench.getView('WFOBJ_FLOW_RELATIONLINE_STEP')!
+  function hide(view:typeof steps,id:string,name:string){
+    const access=view.fieldAccess.bind(view)
+    vi.spyOn(view,'fieldAccess').mockImplementation((row,field)=>row?.['rowid']===id&&field===name
+      ? {...access(row,field),read:'invisible'}:access(row,field))
+  }
+  if(formMode==='check-start-hidden')hide(workbench.getView('WFOBJ_FLOW')!,'WF-1','CrtUserID')
+  if(formMode==='check-merge-hidden')hide(steps,'SM','ReceiveUserId')
   if(formMode==='check-unreadable'){
     const v=workbench.getView('WFOBJ_FLOW')!, access=v.fieldAccess.bind(v)
     vi.spyOn(v,'fieldAccess').mockImplementation((row,field)=>field==='BusTblObjID'?{...access(row,field),read:'invisible'}:access(row,field))
@@ -211,8 +231,8 @@ it.each([
     expect(reads.get('View_FlowObjList')).toMatchObject(expected)
     if(checking) {
       if(formMode==='check-no-design')expect(wrapper.text()).toContain('不能读取设计节点')
-      const id=formMode==='check-end'?'S9':'S1'
-      const label=id==='S9'?'结束记录':'待处理的正式步骤'
+      const selected=initial?previous:merged?joined:contribution?parallel:formMode==='check-end'?closed:current
+      const {rowid:id,description:label}=selected
       const action=()=>wrapper.findAll('tr').find(tr=>tr.text().includes(label))?.findAll('button').find(button=>button.text()==='核对交接')
       if(formMode==='check-unreadable'){
         expect(wrapper.text()).toContain('流程实例摘要')
@@ -225,19 +245,33 @@ it.each([
       await action()!.trigger('click')
       await flushPromises()
       expect(go).not.toHaveBeenCalled()
-      if(formMode==='check-other'){
+      if(formMode==='check-other'||formMode==='check-start-hidden'){
         expect(fetchStepHistory).not.toHaveBeenCalled()
         expect(wrapper.text()).not.toContain('已核直接后继')
         return
       }
       expect(fetchStepHistory).toHaveBeenCalledExactlyOnceWith(id)
-      if(formMode==='check-switched'||formMode==='check-reloaded'||formMode==='check-changed'){
+      if(formMode==='check-switched'||formMode==='check-reloaded'||formMode==='check-changed'||formMode==='check-start-changed'){
         expect(wrapper.text()).not.toContain('已核直接后继')
         expect(wrapper.text()).not.toContain('执行人 APPLICANT')
         return
       }
       expect(wrapper.text()).toContain('业务行 BUS-1，流程实例 WF-1')
-      if(id==='S9'){
+      if(initial){
+        expect(wrapper.text()).toContain('本人发送并接收，发起步骤 S0')
+        expect(wrapper.text()).toContain('已核直接后继记录：步骤 S1（节点 N1，接收人 U1')
+        expect(wrapper.text()).not.toContain('→ S0')
+        expect(wrapper.text()).not.toContain('前序步骤')
+      } else if(merged){
+        expect(wrapper.text()).toContain('汇合，共 2 个来源步骤')
+        expect(wrapper.text()).toContain('汇合来源：步骤 S1（节点 N1，接收人 U1')
+        expect(wrapper.text().includes('步骤 SM（节点 N1，接收人 U2')).toBe(formMode!=='check-merge-hidden')
+        expect(wrapper.text()).not.toContain('前序步骤')
+      } else if(contribution){
+        expect(wrapper.text()).toContain('本人接收，步骤 S0 → SM')
+        expect(wrapper.text()).toContain('汇合后继：步骤 S9（节点 N9，接收人 U9')
+        expect(wrapper.text()).not.toContain('已核直接后继')
+      } else if(id==='S9'){
         expect(wrapper.text()).toContain('本人发送，步骤 S1 → S9')
         expect(wrapper.text()).toContain('前序步骤 S1')
         expect(wrapper.text()).toContain('无指定接收人')
@@ -248,10 +282,14 @@ it.each([
         expect(wrapper.text()).toContain('步骤 S9（节点 N9，无指定接收人')
       }
       expect(wrapper.text()).not.toContain('已签收')
-      if (formMode==='check-actor-revoked'){
-        const access=steps.fieldAccess.bind(steps)
-        vi.spyOn(steps,'fieldAccess').mockImplementation((row,field)=>row?.['rowid']==='S0'&&field==='Executor'
-          ? {...access(row,field),read:'invisible'}:access(row,field))
+      if (formMode==='check-merge-cleared'){
+        workbench.getTable('ApprovalHistory')!.destroyView('default')
+      } else if (formMode==='check-start-revoked'){
+        const flow=workbench.getView('WFOBJ_FLOW')!
+        hide(flow,'WF-1','CrtUserID')
+        flow.events.emit('rowsChanged')
+      } else if (formMode==='check-actor-revoked'||formMode==='check-merge-revoked'){
+        hide(steps,merged?'SM':'S0','Executor')
         steps.events.emit('rowsChanged')
       } else if (formMode==='check-source-changed') {
         steps.rows[0]!['StepState']='8'

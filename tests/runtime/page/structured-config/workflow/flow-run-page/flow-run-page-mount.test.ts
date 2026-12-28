@@ -326,9 +326,9 @@ describe('flow run page mount', () => {
         if (changeUser) user = 'other'
         return {currentNodeId:`step:${stepId}`,relationsComplete:true,issues:[],nodes:[
           {...following,stepId:'STEP-4',nodeId:'step:STEP-4',nodeType:'STEP'},
-          {nodeId:'step:STEP-0',nodeType:'STEP',rowid:'STEP-0',stepId:'STEP-0',WFOBJID:'WF-1',ReceiveNodeModelId:'N0'},
+          {nodeId:'step:STEP-0',nodeType:'STEP',rowid:'STEP-0',stepId:'STEP-0',WFOBJID:'WF-1',ReceiveNodeModelId:'N0',STATUS:1,StepState:1},
           {...original,StepState:kind==='CHANGED'?0:1,nodeId:'step:STEP-1',nodeType:'STEP',stepId:'STEP-1',rowid:'STEP-1',WFOBJID:'WF-1'},
-          {nodeId:'step:STEP-2',nodeType:'STEP',rowid:'STEP-2',stepId:'STEP-2',WFOBJID:'WF-1',ReceiveNodeModelId:'N0',LastStepID:'STEP-3'},
+          {nodeId:'step:STEP-2',nodeType:'STEP',rowid:'STEP-2',stepId:'STEP-2',WFOBJID:'WF-1',ReceiveNodeModelId:'N0',LastStepID:'STEP-3',STATUS:1,StepState:1,ReceiveUserId:'other-branch'},
           {nodeId:'step:STEP-3',nodeType:'STEP',rowid:'STEP-3',stepId:'STEP-3',WFOBJID:'WF-1'},
         ],edges:[
           {from:'step:STEP-1',to:'step:STEP-4',type:'FLOW'},
@@ -385,8 +385,8 @@ describe('flow run page mount', () => {
       for (const [type,label] of [['MERGE','汇合，共 2 个来源步骤'],['ROLLBACK','退回，目标步骤 STEP-2'],['RESUMED','退回恢复后转交，退回步骤 STEP-2']] as const) {
         kind = type
         await surface.findAll('button').find(button => button.text() === '核对交接')!.trigger('click')
-        await flushPromises()
-        expect(surface.text()).toContain(label)
+        await vi.waitFor(()=>expect(surface.text()).toContain(label))
+        expect(surface.text()).not.toContain('other-branch')
         expect(surface.text()).toContain('未确认审批决定')
       }
       const target={flowObjectId:'WF-1',flowModelId:'FM-1',busRowId:'BUS-1',stepId:'STEP-1'}

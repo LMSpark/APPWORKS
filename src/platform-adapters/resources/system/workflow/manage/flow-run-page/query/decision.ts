@@ -4,20 +4,29 @@
  * 边界：汇合能结束其他人的步骤，不能认作其本人签收，也不结算未知命令。
  * AI用途：回读只交付执行事实，不携带意见原文或查询凭据。
  */
-import {readStepDecision} from '@spark-appworks/spark-approval'
+import {readApprovalStepCode,readStepDecision} from '@spark-appworks/spark-approval'
 import type {DataRow,DataView} from '@spark-appworks/spark-data'
 import {captureUniqueFlowStep} from '../../flow-step-identity'
 
-/** 仅在查询授权允许读取时核实执行人，隐藏、空白与缺失均不可猜测。 */
-export function describeStepDecision(view:DataView,row:DataRow) {
+function decisionFields(view:DataView,row:DataRow) {
   const receiver=row['ReceiveUserId']
-  if (typeof receiver!=='string' || !receiver.trim()) return '本步未核到接收人'
+  if (typeof receiver!=='string' || !receiver.trim()) return null
   const readable=Object.hasOwn(row,'Executor') && view.fieldAccess(row,'Executor').read==='visible'
   const fields=['rowid','STATUS','StepState','ReceiveUserId',...(readable?['Executor']:[])]
   captureUniqueFlowStep(view,row,fields)()
   const person=readable?row['Executor']:null
-  const result=readStepDecision({ReceiveUserId:receiver,Executor:typeof person==='string' && person.trim()?person:null,
-    StepState:row['StepState'],STATUS:row['STATUS']})
+  if (person!==null && person!==undefined && typeof person!=='string') throw Error('办理执行人无效')
+  return Object.freeze({ReceiveUserId:receiver,Executor:person===''?null:person??null,
+    StepState:readApprovalStepCode(row['StepState']),STATUS:readApprovalStepCode(row['STATUS'])})
+}
+
+/** 仅在查询授权允许读取时核实执行人，隐藏、空白与缺失均不可猜测。 */
+export function describeStepDecision(view:DataView,row:DataRow) {
+  const original=decisionFields(view,row)
+  return original?describe(readStepDecision(original)):'本步未核到接收人'
+}
+
+function describe(result:ReturnType<typeof readStepDecision>) {
   switch(result.kind){
     case 'receiver': return `原步骤由指定接收人办理，执行人 ${result.executor}`
     case 'other': return `原步骤由其他执行人办理，执行人 ${result.executor}，不能认作接收人本人办理`
@@ -65,5 +74,9 @@ export async function queryStepDecision(view:DataView, target:DecisionTarget) {
     row['ReceiveNodeModelId']!==nodeId || models.some(field=>row[field]!==flowModelId)) {
     throw Error('办理决定与原人、模型或步骤不符')
   }
-  return describeStepDecision(view,row)
+  const original=decisionFields(view,row)
+  if (!original) throw Error('原办理接收人不可读')
+  if (Object.hasOwn(row,'Executor')&&view.fieldAccess(row,'Executor').read==='visible') fields.push('Executor')
+  const assertCurrent=captureUniqueFlowStep(view,row,fields)
+  return Object.freeze({...original,assertCurrent,description:describe(readStepDecision(original))})
 }

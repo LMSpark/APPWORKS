@@ -51,6 +51,17 @@ type FlowRunPageOptions = Readonly<{
   preferMobileForm: boolean
 }>
 
+/** 同一次命令按原目标只读核查，保留回执类别，不带入下一次命令。 */
+type HandoffQuery=()=>ReturnType<ReturnType<typeof captureHandlingReadback>>
+
+/** 业务回执与复核入口。撤回命令没有提交分支。 */
+type ReadbackReceipt=Readonly<{
+  /** 已正式确认的动作说明。 */
+  label:string
+  /** 原提交捕获的只读分支查询，不能用当前参数重建。 */
+  readHandoff?:HandoffQuery
+}>
+
 export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, preferMobileForm}: FlowRunPageOptions) {
   const router = useRouter()
   const approvalWorkspace = shallowRef<FlowRunApprovalInputWorkspace>()
@@ -116,6 +127,7 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
   onBeforeUnmount(() => {
     generation += 1
     unknownRead=undefined
+    confirmedRead=undefined
     businessRegistry.clear()
   })
 
@@ -178,7 +190,8 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
   }
 
   // 只保留原命令批次和仍有效的只读入口，不持有另一份审批数据。
-  let unknownRead:Readonly<{batchId:string; read:()=>Promise<string>}>|undefined
+  let unknownRead:Readonly<{batchId:string; read:HandoffQuery}>|undefined
+  let confirmedRead:Readonly<{source:FlowRunPreparedPage;read:HandoffQuery}>|undefined
   async function verifyOriginalApproval(): Promise<void> {
     if (handleLoading.value) return
     const own = generation
@@ -189,12 +202,32 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
       if (!ds) throw Error('原审批命令空间未装配')
       const pending=unknownRead
       if (pending?.batchId && ds.saveJournal.batchId===pending.batchId && ds.getView('ApprovalCommand')?.hasUnconfirmedSave) {
-        const message=await pending.read()
+        const result=await pending.read()
         assertGeneration(own)
         if (pending!==unknownRead || ds.saveJournal.batchId!==pending.batchId || !ds.getView('ApprovalCommand')?.hasUnconfirmedSave) {
           throw Error('原审批命令已变化，请重查')
         }
-        handleError.value=message
+        result.assertCurrent()
+        handleError.value=result.message
+        return
+      }
+      const confirmed=confirmedRead
+      if (confirmed && !hasPendingApproval() && !hasPendingAppendInput()) {
+        const ensureOriginal=()=>{
+          assertGeneration(own)
+          if (confirmed!==confirmedRead || ds!==getRuntime()?.getDataSet(FLOW_WORKBENCH_SCENARIO_ID)) throw Error('原办理实例已变化')
+          assertOriginalStep(confirmed.source)
+        }
+        readbackStatus.value='审批提交已确认，正在复查后继办理情况'
+        try {
+          ensureOriginal()
+          const proof=await confirmed.read()
+          ensureOriginal()
+          proof.assertCurrent()
+          readbackStatus.value=`审批提交已确认，已复查原步骤。${proof.message}`
+        } catch {
+          if (own===generation && confirmed===confirmedRead) readbackStatus.value='审批提交已确认，后继复查失败。请重新核验，勿重复提交。'
+        }
         return
       }
       await verifyApprovalCommand(ds)
@@ -208,9 +241,9 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
 
   const readbackStatus = ref('')
   // 只保留本实例已确认动作的原键，重试不创建命令，也不把新实例当作原次回读。
-  let pendingReadback: Readonly<{runtime: PageRuntime; objectId: string; modelId: string; stepId: string; businessKey: string; label: string; readHandoff?: () => Promise<string>}> | undefined
+  let pendingReadback: ReadbackReceipt & Readonly<{runtime: PageRuntime; objectId: string; modelId: string; stepId: string; businessKey: string}> | undefined
 
-  async function readConfirmedStep(runtime: PageRuntime, source: FlowRunPreparedPage, receipt: Readonly<{label: string; readHandoff?: () => Promise<string>}>): Promise<void> {
+  async function readConfirmedStep(runtime: PageRuntime, source: FlowRunPreparedPage, receipt: ReadbackReceipt): Promise<void> {
     const {label} = receipt
     if (navigationBlocked() || getRuntime() !== runtime || prepared.value !== source) throw Error(`${label}，原办理目标已变化，请核对原步骤，勿重复操作`)
     pendingReadback = {runtime, objectId: source.flowObjectId, modelId: source.flowModelId, stepId: source.stepId, businessKey: source.busRowId, ...receipt}
@@ -224,6 +257,7 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
     if (approvalWorkspace.value?.active) approvalWorkspace.value.close()
     const own = ++generation
     unknownRead=undefined
+    confirmedRead=undefined
     readbackStatus.value = ''
     let receipt = pendingReadback
     handleOpen.value = false
@@ -258,10 +292,12 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
         result.assertStepCurrent()
         if (result.flowObjectId !== receipt.objectId || result.flowModelId !== receipt.modelId ||
           result.busRowId !== receipt.businessKey || result.stepId !== receipt.stepId) throw Error('原流程、业务行或步骤已变化')
-        const handoff = receipt.readHandoff ? await receipt.readHandoff() : '后继办理结果请在工作台核对。'
+        const handoff=await receipt.readHandoff?.()
         if (own !== generation) return
         result.assertStepCurrent()
-        readbackStatus.value = `${receipt.label}，已回读原步骤。${handoff}`
+        handoff?.assertCurrent()
+        if (receipt.readHandoff) confirmedRead={source:result,read:receipt.readHandoff}
+        readbackStatus.value = `${receipt.label}，已回读原步骤。${handoff?.message??'后继办理结果请在工作台核对。'}`
         pendingReadback = undefined
       }
       prepared.value = result
@@ -357,6 +393,7 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
     const own = generation
     handleLoading.value = true
     handleError.value = ''
+    confirmedRead=undefined
     readbackStatus.value = ''
     const workspace = approvalWorkspace.value
     const submission = {confirmed: false}
@@ -448,6 +485,7 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
     handleError.value = ''
     try {
       if (approvalWorkspace.value?.active) throw Error('请先确认或取消原办理参数后再撤回')
+      confirmedRead=undefined
       readbackStatus.value = ''
       const step = readCurrentStep()
       const prep = prepared.value

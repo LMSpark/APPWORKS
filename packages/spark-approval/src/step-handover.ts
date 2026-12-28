@@ -12,7 +12,7 @@ function key(value: unknown): string {
 }
 
 /** 历史图按整数返回，正式行可为同值的十进制文本。不能将缺项、数组或空串转成状态。 */
-function stateCode(value: unknown) {
+export function readApprovalStepCode(value: unknown) {
   if (typeof value === 'number' && Number.isSafeInteger(value)) return String(value)
   if (typeof value === 'string' && /^(0|-?[1-9][0-9]*)$/.test(value)) return value
   throw Error('步骤状态缺失或无效，请刷新原步骤')
@@ -74,12 +74,12 @@ export type ApprovalHandover = Readonly<{
 
 function recipient(row:ApprovalHandoverRow) {
   key(row.SendUserId)
-  if (row.ReceiveUserId==='' && stateCode(row.STEPTYPE)==='0' && stateCode(row.STATUS)==='1' && stateCode(row.StepState)==='1') return null
+  if (row.ReceiveUserId==='' && readApprovalStepCode(row.STEPTYPE)==='0' && readApprovalStepCode(row.STATUS)==='1' && readApprovalStepCode(row.StepState)==='1') return null
   return key(row.ReceiveUserId)
 }
 
 function relatedStep(row:ApprovalHandoverRow):RelatedStep {
-  return Object.freeze({step:key(row.rowid),node:key(row.ReceiveNodeModelId),receiver:recipient(row),state:stateCode(row.StepState)})
+  return Object.freeze({step:key(row.rowid),node:key(row.ReceiveNodeModelId),receiver:recipient(row),state:readApprovalStepCode(row.StepState)})
 }
 
 /** 前后两步都依赖本人原查询。只给出可复核的直接普通后继，不能据此推断决定或签收。 */
@@ -104,7 +104,7 @@ export function readStepHandover(graph: unknown, original: ApprovalHandoverRow, 
     throw Error('前后步骤、接收人或节点与原查询不符')
   }
   for (const field of ['StepState','STATUS'] as const) {
-    if (stateCode(row[field]) !== stateCode(original[field])) throw Error('交接期间步骤状态已变化，请刷新原步骤')
+    if (readApprovalStepCode(row[field]) !== readApprovalStepCode(original[field])) throw Error('交接期间步骤状态已变化，请刷新原步骤')
   }
   const targets = new Map<string,string>()
   const incoming = new Map<string,Map<string,string>>()
@@ -162,7 +162,7 @@ export function readStepHandover(graph: unknown, original: ApprovalHandoverRow, 
     if (!node || !receiver || node['ReceiveUserId']!==record.ReceiveUserId || nextId === previous || record.rowid !== nextId || record.WFOBJID !== instance || record.LastStepID !== step
       || record.SendUserId !== original.ReceiveUserId || record.SendNodeModelId !== original.ReceiveNodeModelId
       || (['LastStepID','ReceiveNodeModelId','SendNodeModelId'] as const).some(field => node[field] !== key(record[field]))
-      || (['StepState','STATUS'] as const).some(field => stateCode(node[field]) !== stateCode(record[field]))) {
+      || (['StepState','STATUS'] as const).some(field => readApprovalStepCode(node[field]) !== readApprovalStepCode(record[field]))) {
       throw Error('后继步骤与原交接或本次历史不符，请重新查询')
     }
     return [relatedStep(record)]
@@ -182,7 +182,7 @@ export function readStepHandover(graph: unknown, original: ApprovalHandoverRow, 
     if (before.rowid!==previous || before.WFOBJID!==instance || before.ReceiveUserId!==original.SendUserId ||
         before.ReceiveNodeModelId!==original.SendNodeModelId ||
         (['ReceiveUserId','ReceiveNodeModelId','SendNodeModelId'] as const).some(field=>parent[field]!==key(before[field])) ||
-        (['StepState','STATUS'] as const).some(field=>stateCode(parent[field])!==stateCode(before[field]))) {
+        (['StepState','STATUS'] as const).some(field=>readApprovalStepCode(parent[field])!==readApprovalStepCode(before[field]))) {
       throw Error('前序办理记录与原交接或本次历史不符')
     }
     predecessor=relatedStep(before)
@@ -194,9 +194,9 @@ export function readStepHandover(graph: unknown, original: ApprovalHandoverRow, 
 /** 原步骤实际执行人。执行人独立于接收人和待办，汇合时可能由他人完成。 */
 type StepDecision = Readonly<{
   /** 原步骤办理标志。 */
-  STATUS:unknown
+  STATUS:number|string
   /** 当前步骤状态。 */
-  StepState:unknown
+  StepState:number|string
   /** 原查询可读的接收人。 */
   ReceiveUserId:string
   /** 执行人不可读或未记录时显式传 null。 */
@@ -207,7 +207,7 @@ type StepDecision = Readonly<{
 export function readStepDecision(row:StepDecision) {
   const receiver=key(row.ReceiveUserId)
   const executor=row.Executor===null ? null : key(row.Executor)
-  const status=stateCode(row.STATUS), state=stateCode(row.StepState)
+  const status=readApprovalStepCode(row.STATUS), state=readApprovalStepCode(row.StepState)
   if (status==='1' && executor) {
     if (state==='8' && executor!==receiver) return Object.freeze({kind:'preempted',executor,receiver} as const)
     if (state==='4') return Object.freeze({kind:'forced-return',executor,receiver} as const)

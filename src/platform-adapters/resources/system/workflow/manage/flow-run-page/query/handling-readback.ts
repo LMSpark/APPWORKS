@@ -1,11 +1,11 @@
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-run-page/query/handling-readback
- * 职责：确认后按原办理人的待办和已办范围核对可见记录，不据此推断命令归属或实际接收。
+ * 职责：按原办理人和步骤核对直接后继及各自执行事实，不据此推断命令归属或实际接收。
  * 边界：只读本次获准的可见结果，不补写决定或代签接收。
  * AI用途：区分原办理人可见的待办与已办变化、命令回执及后继接收。
  */
 import {queryStepDecision} from './decision'
-import {compareFlowRunSuccessors} from '@spark-appworks/spark-approval'
+import {compareFlowRunSuccessors,readApprovalStepCode,type ApprovalSuccessor,type ApprovalSuccessorOutcome} from '@spark-appworks/spark-approval'
 import {captureUniqueFlowStep} from '../../flow-step-identity'
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
 import {readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
@@ -18,8 +18,13 @@ function key(value: unknown): string {
   return value
 }
 
-function matchesCode(value: unknown, allowed: readonly string[]): boolean {
-  return (typeof value === 'string' || typeof value === 'number') && allowed.includes(String(value))
+const outcomes={
+  receiver:'指定接收人已办理',other:'其他执行人已办理',pending:'尚未办结',preempted:'被抢签',
+  'forced-return':'已强制退回','forced-revoke':'已强制撤回',rejected:'已驳回',unverified:'执行情况待核',
+} as const satisfies Record<ApprovalSuccessorOutcome['kind'],string>
+
+function describeSteps(steps:readonly ApprovalSuccessorOutcome[]) {
+  return steps.map(({step,kind})=>`${step}（${outcomes[kind]}）`).join('、')
 }
 
 function checkResult(view: DataView, context: Record<string,string>): void {
@@ -53,10 +58,10 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
   const verify=captureFlowWorkbenchInstance(instance,binding)
   return async (receipt:'confirmed'|'unknown') => {
     const decision=ds.getView(FLOW_WORKBENCH_PROCESSED_META,'handlingDecision')
-    const processed = ds.getView(FLOW_WORKBENCH_PROCESSED_META, 'handlingProcessed')
+    const successors = ds.getView(FLOW_WORKBENCH_PROCESSED_META, 'handlingSuccessors')
     const history = ds.getView(FLOW_WORKBENCH_PROCESSED_META)
     const step = history?.rows.find(row => row['rowid'] === stepId)
-    if (!processed || !history || !step || !decision) throw Error('缺少原步骤或已办回读视图')
+    if (!successors || !history || !step || !decision) throw Error('缺少原步骤或后继回读视图')
     const assertStep = captureUniqueFlowStep(history, step, ['rowid','WFOBJID','ReceiveNodeModelId'])
     const guard = () => {
       verify()
@@ -64,56 +69,74 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
       captureFlowWorkbenchInstance(instance,binding)()
       assertStep()
       if (current() !== ds || ds.getView(FLOW_WORKBENCH_PROCESSED_META,'handlingDecision')!==decision || readLowcodePrincipal()?.userId !== currentUserId || step['WFOBJID'] !== wfid || step['ReceiveNodeModelId'] !== nodeId
-        || ds.getView(FLOW_WORKBENCH_PROCESSED_META) !== history || ds.getView(FLOW_WORKBENCH_PROCESSED_META, 'handlingProcessed') !== processed
+        || ds.getView(FLOW_WORKBENCH_PROCESSED_META) !== history || ds.getView(FLOW_WORKBENCH_PROCESSED_META, 'handlingSuccessors') !== successors
         || ds.getView(FLOW_WORKBENCH_WAITING_META, 'handlingWaiting') !== waiting) throw Error('原办理人、节点或回读视图已变化')
     }
     guard()
     const readActor=()=>queryStepDecision(decision,{...context,nodeId,flowModelId,guard})
     const actor=await readActor()
-    processed.queryContext = {...context}
+    successors.queryContext = {...context}
     if (receipt==='confirmed') {
       waiting.queryContext = {...context}
-      await Promise.all([waiting.refresh(), processed.refresh()])
+      await Promise.all([waiting.refresh(), successors.refresh()])
       guard()
       checkResult(waiting, context)
-    } else await processed.refresh()
+    } else await successors.refresh()
     guard()
-    checkResult(processed, context)
-    const stillCurrent=processed.captureReadResult()
+    checkResult(successors, context)
+    const stillCurrent=successors.captureReadResult()
+    const stillWaiting=receipt==='confirmed'?waiting.captureReadResult():undefined
     if (receipt==='confirmed' && waiting.rows.length) {
       captureHandlingWaiting(ds, step, flowModelId)()
       if (waiting.rows[0]?.['rowid'] !== waitingId) throw Error('同一步骤的待办键已变化')
     }
-    const seen = new Set<string>()
-    const visible: Array<Parameters<typeof compareFlowRunSuccessors>[1][number]> = []
-    for (const row of processed.rows) {
-      const models = ['FlowID','WFMID'].filter(field => Object.hasOwn(row, field))
-      processed.captureReadRow(row, ['rowid','WFOBJID','LastStepID','SendUserId','SendNodeModelId','ReceiveNodeModelId','StepState','STEPTYPE', ...models])()
-      const id = key(row['rowid'])
-      const next = {nodeId:key(row['ReceiveNodeModelId']),step:id}
-      if (Object.hasOwn(row,'ReceiveUserId') && processed.fieldAccess(row,'ReceiveUserId').read === 'visible'
-        && row['ReceiveUserId'] !== null && row['ReceiveUserId'] !== undefined && row['ReceiveUserId'] !== '') {
-        processed.captureReadRow(row,['ReceiveUserId'])()
-        visible.push({...next,userId:key(row['ReceiveUserId'])})
-      } else visible.push({...next,userId:null})
-      if (seen.has(id) || id === stepId || row['WFOBJID'] !== wfid || row['LastStepID'] !== stepId
-        || row['SendUserId'] !== currentUserId || row['SendNodeModelId'] !== nodeId
-        || models.some(field => row[field] !== flowModelId)
-        || !matchesCode(row['STEPTYPE'], ['0','3','9']) || !matchesCode(row['StepState'], ['0','1','9'])) {
-        throw Error('本人已办与原流程步骤不符')
+    const visible:ApprovalSuccessor[]=[]
+    const guards:Array<()=>void>=[]
+    for (const row of successors.rows) {
+      const models=['FlowID','WFMID'].filter(field=>Object.hasOwn(row,field))
+      const readable=(field:string)=>Object.hasOwn(row,field)&&successors.fieldAccess(row,field).read==='visible'
+      const optional=['ReceiveUserId','Executor','STATUS'].filter(readable)
+      const fields=['rowid','WFOBJID','LastStepID','SendUserId','SendNodeModelId','ReceiveNodeModelId','StepState','STEPTYPE',...models,...optional]
+      const currentRow=successors.captureReadRow(row,fields)
+      currentRow()
+      guards.push(currentRow)
+      const id=key(row['rowid'])
+      if (id===stepId||row['WFOBJID']!==wfid||row['LastStepID']!==stepId||
+          row['SendUserId']!==currentUserId||row['SendNodeModelId']!==nodeId||
+          models.some(field=>row[field]!==flowModelId)||!['0','3','9'].includes(readApprovalStepCode(row['STEPTYPE']))) {
+        throw Error('本人发送的后继与原流程步骤不符')
       }
-      seen.add(id)
+      const person=(field:string)=>{
+        const value=optional.includes(field)?row[field]:null
+        return value===null||value===undefined||value===''?null:key(value)
+      }
+      visible.push({nodeId:key(row['ReceiveNodeModelId']),step:id,userId:person('ReceiveUserId'),
+        executor:person('Executor'),state:readApprovalStepCode(row['StepState']),
+        status:optional.includes('STATUS')&&row['STATUS']!==undefined&&row['STATUS']!==null?readApprovalStepCode(row['STATUS']):null})
     }
-    if (await readActor()!==actor) throw Error('原办理决定已变化，请复查原步骤')
-    stillCurrent()
-    guard()
+    const currentActor=await readActor()
+    if (actor.STATUS!==currentActor.STATUS || actor.StepState!==currentActor.StepState || actor.Executor!==currentActor.Executor) {
+      throw Error('原办理决定已变化，请复查原步骤')
+    }
+    const assertCurrent=()=>{
+      guard()
+      stillWaiting?.()
+      stillCurrent()
+      currentActor.assertCurrent()
+      for (const check of guards) check()
+    }
+    assertCurrent()
     const pending = receipt==='unknown' ? '原命令结果仍待核验，禁止重发' : waiting.rows.length ? '本人原待办仍可见' : '本次未查到本人原待办'
-    const sent = seen.size ? `本人已办中可见 ${seen.size} 条关联后继步骤` : '本次未查到关联已办'
-    const lines = [actor,pending,sent]
+    const sent = visible.length ? `本人发送的直接后继可见 ${visible.length} 条` : '本次未查到关联后继'
+    const lines = [actor.description,pending,sent]
+    const comparison=compareFlowRunSuccessors(selectedTargets,visible)
+    const {matched,missing,additional,recipients,automatic,unverified,otherRecipients}=comparison
     if (selectedTargets.length) {
-      const {matched,missing,additional,recipients,unverified,otherRecipients} = compareFlowRunSuccessors(selectedTargets,visible)
+      for (const {nodeId:branch,steps} of automatic) {
+        lines.push(`${branch} 未指定人员的分支可见步骤 ${describeSteps(steps)}`)
+      }
       for (const {nodeId:branch,ordinal,steps} of recipients) {
-        lines.push(`${branch} 所选第 ${ordinal} 人${steps.length ? `对应步骤 ${steps.join('、')}` : '暂无可核对的后继步骤'}`)
+        lines.push(`${branch} 所选第 ${ordinal} 人${steps.length ? `对应步骤 ${describeSteps(steps)}` : '暂无可核对的后继步骤'}`)
         if (steps.length>1) lines.push(`${branch} 同一接收人存在多条后继，不能确认本次决定的有效次数，禁止重发`)
       }
       if (otherRecipients.length) lines.push(`所选节点另有其他接收人的步骤 ${otherRecipients.join('、')}`)
@@ -123,6 +146,7 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
       if (missing.length) lines.push(`所选节点暂无可见后继：${missing.join('、')}`)
       if (additional.length) lines.push(`另有其他节点可见后继：${describe(additional)}`)
     }
-    return `${lines.join('。')}。实际接收情况待核对。`
+    return Object.freeze({receipt,instanceId:wfid,stepId,comparison,assertCurrent,
+      message:`${lines.join('。')}。办理记录不能单独证明签收或本次提交生效次数。`})
   }
 }

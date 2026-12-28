@@ -5,6 +5,7 @@
  * AI用途：从原选项取节点身份、标题和方向，忽略未选分支的旧选择。
  */
 import {assertFlowRunBranches, readFlowRunNextTargets} from '../flow-run-handle-options'
+import {readStepDecision} from '../step-handover'
 import {handlingUserId} from './handling-people'
 
 /** 本次参数视图每个节点的有效输入，节点键由宿主从原行取得。 */
@@ -44,50 +45,79 @@ export function captureFlowRunBranches(data: Record<string, unknown>, inputs: re
   return {selected, nodes, isReturn, targetsForReadback}
 }
 
-/** 已按原实例、发送人、父步骤和流程核验的单个后继。不可读的接收人不得参与人员配对。 */
-type VisibleSuccessor = Readonly<{
-  /** 后继节点键。 */
-  nodeId: string
-  /** 后继步骤键。 */
-  step: string
-  /** 本次可读的接收人键。不可读时显式传 null，禁止漏传。 */
-  userId: string | null
+/** 原实例、本步、本人发送的可见后继。状态和执行人无读取权时显式传空。 */
+export type ApprovalSuccessor = Readonly<{
+  /** 后继接收节点键。 */
+  nodeId:string
+  /** 后继步骤正式键。 */
+  step:string
+  /** 原查询可读的指定接收人，不能用发送人替代。 */
+  userId:string|null
+  /** 步骤状态来自原表 StepState，已读不等于已办理。 */
+  state:number|string
+  /** 办理标志，原表 STATUS。 */
+  status:number|string|null
+  /** 原表 Executor，禁止从候选人或登录人补值。 */
+  executor:string|null
 }>
 
-/** 按原节点和指定人逐个列出可见步骤。只交付所选顺序，不泄露其他办理人的身份或推断签收。 */
-export function compareFlowRunSuccessors(selected: ReturnType<typeof captureFlowRunBranches>['targetsForReadback'], visible: readonly VisibleSuccessor[]) {
+/** 逐步交付可核实的执行事实，不向页面传回人员身份。 */
+export type ApprovalSuccessorOutcome = Readonly<{
+  /** 直接后继的原步骤键。 */
+  step:string
+  /** 本次核实到的办理事实，不代表签收或并发提交的胜者。 */
+  kind:ReturnType<typeof readStepDecision>['kind']
+}>
+
+function successorOutcome(row:ApprovalSuccessor):ApprovalSuccessorOutcome {
+  const {userId,step,state,status,executor}=row
+  const kind=userId===null||status===null?'unverified':
+    readStepDecision({ReceiveUserId:userId,StepState:state,STATUS:status,Executor:executor}).kind
+  return Object.freeze({step,kind})
+}
+
+/** 按原分支和人员顺序分别列出办理结果。未指定人时只按节点交付，不推断签收或并发决定次数。 */
+export function compareFlowRunSuccessors(selected: ReturnType<typeof captureFlowRunBranches>['targetsForReadback'], visible: readonly ApprovalSuccessor[]) {
   const counts = new Map<string, number>()
   const seen = new Set<string>()
-  const steps = new Map<string,string[]>()
-  for (const {nodeId,step,userId} of visible) {
+  const steps = new Map<string,ApprovalSuccessorOutcome[]>()
+  const assigned = new Map(selected.map(item=>[item.nodeId,new Set(item.userIds)]))
+  const unverified: string[] = [], otherRecipients: string[] = []
+  for (const row of visible) {
+    const {nodeId,step,userId}=row
     if (!step.trim() || step.trim()!==step || seen.has(step)) throw Error('交接步骤键缺失或重复')
     seen.add(step)
     counts.set(nodeId, (counts.get(nodeId) ?? 0) + 1)
-    if (!userId) continue
-    const key = JSON.stringify([nodeId,userId])
+    const expected=assigned.get(nodeId)
+    if (!expected) continue
+    if (expected.size) {
+      if (userId===null) {unverified.push(step);continue}
+      if (!expected.has(userId)) {otherRecipients.push(step);continue}
+    }
+    const key = JSON.stringify([nodeId,expected.size?userId:null])
     const list = steps.get(key) ?? []
-    list.push(step)
+    list.push(successorOutcome(row))
     steps.set(key,list)
   }
-  const recipients = selected.flatMap(({nodeId,userIds})=>userIds.map((id,index)=>({
-    nodeId,ordinal:index+1,steps:steps.get(JSON.stringify([nodeId,id])) ?? [],
+  const ordered=(nodeId:string,userId:string|null)=>Object.freeze(steps.get(JSON.stringify([nodeId,userId])) ?? [])
+  const recipients = selected.flatMap(({nodeId,userIds})=>userIds.map((id,index)=>Object.freeze({
+    nodeId,ordinal:index+1,steps:ordered(nodeId,id),
   })))
-  const matched: Array<{nodeId: string; count: number}> = []
+  const automatic=selected.flatMap(({nodeId,userIds})=>{
+    if (userIds.length) return []
+    const rows=ordered(nodeId,null)
+    return rows.length?[Object.freeze({nodeId,steps:rows})]:[]
+  })
+  const matched: Array<Readonly<{nodeId: string; count: number}>> = []
   const missing: string[] = []
   for (const {nodeId} of selected) {
     const count = counts.get(nodeId)
-    if (count) matched.push({nodeId,count})
+    if (count) matched.push(Object.freeze({nodeId,count}))
     else missing.push(nodeId)
     counts.delete(nodeId)
   }
-  const additional = Array.from(counts, ([nodeId,count]) => ({nodeId,count}))
-  const assigned = new Map(selected.filter(item=>item.userIds.length).map(item=>[item.nodeId,new Set(item.userIds)]))
-  const unverified: string[] = [], otherRecipients: string[] = []
-  for (const {nodeId,step,userId} of visible) {
-    const expected = assigned.get(nodeId)
-    if (!expected) continue
-    if (!userId) unverified.push(step)
-    else if (!expected.has(userId)) otherRecipients.push(step)
-  }
-  return {matched,missing,additional,recipients,unverified,otherRecipients}
+  const additional = Array.from(counts, ([nodeId,count]) => Object.freeze({nodeId,count}))
+  return Object.freeze({matched:Object.freeze(matched),missing:Object.freeze(missing),additional:Object.freeze(additional),
+    recipients:Object.freeze(recipients),automatic:Object.freeze(automatic),
+    unverified:Object.freeze(unverified),otherRecipients:Object.freeze(otherRecipients)})
 }

@@ -135,7 +135,7 @@
             "fields": ["rowid", "WFOBJID", "ReceiveNodeModelId", "ReceiveUserId", "Executor", "STATUS", "StepState"]
           }
         },
-        "handlingProcessed": {
+        "handlingSuccessors": {
           "autoLoad": false,
           "autoCurrentFirst": false,
           "autoSelectFirst": false,
@@ -146,13 +146,13 @@
               {"field": "WFOBJID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "wfid"}},
               {"field": "LastStepID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "stepId"}},
               {"field": "SendUserId", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "currentUserId"}},
-              {"logic": "or", "filters": [{"field": "STEPTYPE", "operator": "eq", "value": "0"}, {"field": "STEPTYPE", "operator": "eq", "value": "3"}, {"field": "STEPTYPE", "operator": "eq", "value": "9"}]},
-              {"logic": "or", "filters": [{"field": "StepState", "operator": "eq", "value": "0"}, {"field": "StepState", "operator": "eq", "value": "1"}, {"field": "StepState", "operator": "eq", "value": "9"}]}
+              {"logic": "or", "filters": [{"field": "STEPTYPE", "operator": "eq", "value": "0"}, {"field": "STEPTYPE", "operator": "eq", "value": "3"}, {"field": "STEPTYPE", "operator": "eq", "value": "9"}]}
             ]
           },
           "queryConfig": {
             "allPages": true,
-            "fields": ["rowid", "WFOBJID", "LastStepID", "SendUserId", "SendNodeModelId", "ReceiveNodeModelId", "ReceiveUserId", "STEPTYPE", "StepState"]
+            "cacheType": "none",
+            "fields": ["rowid", "WFOBJID", "LastStepID", "SendUserId", "SendNodeModelId", "ReceiveNodeModelId", "ReceiveUserId", "STEPTYPE", "StepState", "STATUS", "Executor"]
           }
         },
         "workbenchProcessed": {

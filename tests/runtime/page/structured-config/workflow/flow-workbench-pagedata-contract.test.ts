@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {describe, expect, it} from 'vitest'
-import {buildFlowWorkbenchTabFilterExpression, flowWorkbenchTabBinding} from '@/platform-adapters/resources/system/workflow/manage/flow-workbench/flow-workbench-filters'
+import {flowWorkbenchTabBinding} from '@/platform-adapters/resources/system/workflow/manage/flow-workbench/flow-workbench-filters'
 
 const FLOW_WORKBENCH_SCENARIO = 'A5BADCEE11D2438CB9E75C2453A220A6'
 
@@ -13,7 +13,7 @@ describe('flow-workbench pagedata contract', () => {
     tables?: Record<string, {views?: Record<string, unknown>}>
   }
 
-  it.each(['default','handlingDecision','handlingProcessed','workbenchProcessed','workbenchShared'])('uses the instance foreign key in %s without invented model columns',id=>{
+  it.each(['default','handlingDecision','handlingSuccessors','workbenchProcessed','workbenchShared'])('uses the instance foreign key in %s without invented model columns',id=>{
     const step=doc.tables?.['WFOBJ_FLOW_RELATIONLINE_STEP']?.views?.[id]
     expect(step).toMatchObject({queryConfig:{fields:expect.arrayContaining(['rowid','WFOBJID'])}})
     for (const name of ['FlowID','WFMID']) {
@@ -21,15 +21,16 @@ describe('flow-workbench pagedata contract', () => {
     }
   })
 
-  it('narrows the processed tab to the original instance and previous step without paging the tab', () => {
-    const filter = buildFlowWorkbenchTabFilterExpression('processed')
-    if (!('filters' in filter)) throw Error('本人已办过滤缺失')
-    expect(doc.tables?.['WFOBJ_FLOW_RELATIONLINE_STEP']?.views?.['handlingProcessed']).toMatchObject({
-      autoLoad:false, autoCurrentFirst:false, autoSelectFirst:false, queryConfig:{allPages:true},
+  it('keeps all states for the original person and step including preempted and rejected successors', () => {
+    const step=doc.tables?.['WFOBJ_FLOW_RELATIONLINE_STEP']?.views?.['handlingSuccessors']
+    expect(step).toMatchObject({
+      autoLoad:false, autoCurrentFirst:false, autoSelectFirst:false,
+      queryConfig:{allPages:true,cacheType:'none',fields:expect.arrayContaining(['ReceiveUserId','StepState','Executor','STATUS'])},
       filterExpression:{logic:'and', filters:[
         {field:'WFOBJID', operator:'eq', value:{Type:'GetInputParam', ParamName:'wfid'}},
         {field:'LastStepID', operator:'eq', value:{Type:'GetInputParam', ParamName:'stepId'}},
-        ...filter.filters,
+        {field:'SendUserId', operator:'eq', value:{Type:'GetInputParam', ParamName:'currentUserId'}},
+        {logic:'or',filters:['0','3','9'].map(value=>({field:'STEPTYPE',operator:'eq',value}))},
       ]},
     })
   })

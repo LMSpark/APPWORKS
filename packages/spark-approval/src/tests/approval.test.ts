@@ -47,17 +47,42 @@ it('preserves one explicit return decision per selected branch and checks the co
 
 it('compares every selected branch without assigning extra visible steps to missing branches',()=>{
   const selected = [{nodeId:'A',userIds:['U1','U2']},{nodeId:'B',userIds:[]},{nodeId:'C',userIds:[]}]
-  const rows = [{nodeId:'D',step:'1',userId:'U2'},{nodeId:'A',step:'2',userId:'U1'},
-    {nodeId:'A',step:'3',userId:null},{nodeId:'C',step:'4',userId:'U2'}]
-  expect(compareFlowRunSuccessors(selected,rows)).toEqual({
+  const pending={status:0,state:1,executor:null}
+  const rows = [{...pending,nodeId:'D',step:'1',userId:'U2'},{...pending,nodeId:'A',step:'2',userId:'U1'},
+    {...pending,nodeId:'A',step:'3',userId:null},{...pending,nodeId:'C',step:'4',userId:'U2'}]
+  const result=compareFlowRunSuccessors(selected,rows)
+  expect(result).toEqual({
     matched:[{nodeId:'A',count:2},{nodeId:'C',count:1}],missing:['B'],additional:[{nodeId:'D',count:1}],
-    recipients:[{nodeId:'A',ordinal:1,steps:['2']},{nodeId:'A',ordinal:2,steps:[]}],
+    recipients:[{nodeId:'A',ordinal:1,steps:[{step:'2',kind:'pending'}]},{nodeId:'A',ordinal:2,steps:[]}],
+    automatic:[{nodeId:'C',steps:[{step:'4',kind:'pending'}]}],
     unverified:['3'],otherRecipients:[],
   })
-  expect(compareFlowRunSuccessors(selected,[...rows,{nodeId:'A',step:'5',userId:'U3'}]))
+  expect(Object.isFrozen(result.recipients[0]?.steps)).toBe(true)
+  expect(compareFlowRunSuccessors(selected,[...rows,{...pending,nodeId:'A',step:'5',userId:'U3'}]))
     .toMatchObject({unverified:['3'],otherRecipients:['5']})
   expect(()=>compareFlowRunSuccessors(selected,[...rows,rows[0]!])).toThrow(/步骤/)
 })
+
+it('keeps the exact successor outcome for each selected person without exposing executors or counting wins',()=>{
+  const target=[{nodeId:'A',userIds:['U1']}]
+  const original={step:'S1',nodeId:'A',userId:'U1',status:1,state:'1',executor:'U1'}
+  const result=compareFlowRunSuccessors(target,[original,
+    {...original,step:'S2',executor:'foreign',state:'8'},
+    {...original,step:'S3',executor:null},
+    {...original,step:'S4',status:null},
+    {...original,step:'S5',state:'7'},
+    {...original,step:'S6',executor:'foreign',state:'1'},
+    {...original,step:'S7',state:'4'},
+    {...original,step:'S8',state:'5'},
+  ])
+  expect(result.recipients[0]?.steps).toEqual([
+    {step:'S1',kind:'receiver'},{step:'S2',kind:'preempted'},{step:'S3',kind:'unverified'},{step:'S4',kind:'unverified'},
+    {step:'S5',kind:'rejected'},{step:'S6',kind:'other'},{step:'S7',kind:'forced-return'},{step:'S8',kind:'forced-revoke'},
+  ])
+  expect(JSON.stringify(result)).not.toMatch(/U1|foreign/)
+  expect(()=>compareFlowRunSuccessors(target,[{...original,state:''}])).toThrow('步骤状态')
+})
+
 
 it('checks the exact handover on a complete graph and rejects inferred, ambiguous or reversed links', () => {
   const row = {rowid:'B',SendUserId:'sender',STEPTYPE:0,StepState:'1',STATUS:0,LastStepID:'A',WFOBJID:'F',ReceiveUserId:'U',ReceiveNodeModelId:'N2',SendNodeModelId:'N1'}

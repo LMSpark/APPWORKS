@@ -372,7 +372,7 @@ export {
 
 // ── 11. DataView-backed Agent resources and data entry ──────
 
-export { prepareAiToolReceipt, type AiToolReceiptReview } from './conversation/turn/ai-tool-receipt'
+export { prepareAiToolReceipt, restoreAiToolReceipt, type AiToolReceiptReview } from './conversation/turn/ai-tool-receipt'
 export { AiTurnResource } from './conversation/turn/ai-turn-resource'
 export { AiTurnDraftRunner } from './conversation/turn/ai-turn-draft-runner'
 export { AiAgentConfigResource } from './agent-config/ai-agent-config-resource'

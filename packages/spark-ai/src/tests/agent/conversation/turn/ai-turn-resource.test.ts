@@ -50,7 +50,7 @@ describe('原会话工具消息只读回查', () => {
   const first = {toolCallId:'C1',toolName:'apply',result:'工单内容'}
   const second = {toolCallId:'C2',toolName:'read',result:'{}'}
   const header = {id:'S1',user_id:'U',agent_id:'A',message_count:3,status:1,version:2}
-  const request = {sessionId:'S1',userId:'U',agentId:'A',scenarioId:'original',toolResults:[first,second]}
+  const request = {sessionId:'S1',userId:'U',agentId:'A',scenarioId:'original',prompt:'需求',toolResults:[first,second]}
   const calls = [first,second].map(item=>({id:item.toolCallId,type:'function',function:{name:item.toolName}}))
   const messages = [
     {role:'user',content:'需求'},
@@ -58,6 +58,40 @@ describe('原会话工具消息只读回查', () => {
     {role:'tool',toolCallId:'C1',content:first.result},
   ].map((message,i)=>({...message,id:i+1,conversationId:'S1',seq:i+1,turnId:null}))
 
+  it.each(['original','system','changed','missing','different-user-message','wrong-digest','duplicate','extra','blank'])(
+    '刷新后以原输入及工具摘要重新取证 %s',async mode=>{
+      const {prepareAiToolReceipt,restoreAiToolReceipt}=await import('../../../../agent')
+      const review=await prepareAiToolReceipt(request)
+      const pointer=review.serialize()
+      expect(pointer).not.toMatch(/需求|工单内容|toolResults|content|http|guard/)
+      const data=JSON.parse(pointer)
+      if(mode==='wrong-digest')data.expected[0].digest='bad'
+      if(mode==='duplicate')data.expected.push(data.expected[0])
+      if(mode==='extra')data.expected[0].result='unexpected'
+      if(mode==='blank')data.sessionId=''
+      if(['wrong-digest','duplicate','extra','blank'].includes(mode)){
+        expect(()=>restoreAiToolReceipt(JSON.stringify(data))).toThrow()
+        return
+      }
+      const restored=restoreAiToolReceipt(pointer)
+      const http=new AiTurnHttp()
+      const reader={scenarioId:'original',userId:'U',http,guard:()=>undefined}
+      await expect(restored.inspect({...reader,userId:'other'})).rejects.toThrow()
+      expect(http.requests).toHaveLength(0)
+      const history:Row[]=messages.map(row=>({...row}))
+      if(mode==='changed')history[0]!['content']='其他需求'
+      if(mode==='missing')history.shift()
+      if(mode==='system')history.unshift({role:'system',content:'system'})
+      if(mode==='different-user-message')history.splice(1,0,{role:'user',content:'其他需求'})
+      history.push({role:'tool',toolCallId:'C2',content:'{}'},{role:'assistant',content:'答复'})
+      const head={...header,message_count:history.length}
+      http.responses.push(head,history.map((row,i)=>({...row,conversationId:'S1',id:i+1,seq:i+1})),head)
+      if(mode==='original'||mode==='system'){
+        expect(await restored.inspect(reader)).toEqual({items:[
+          {toolCallId:'C1',toolName:'apply',status:'recorded'},{toolCallId:'C2',toolName:'read',status:'recorded'}],next:'reply'})
+      }else await expect(restored.inspect(reader)).rejects.toThrow()
+      expect(http.requests.every(row=>row.method==='GET')).toBe(true)
+    })
   it.each(['reply','tools','none','interrupted','partial','conflict','missingOther','extraResult'])('重开后按本次工具整组核紧随的助手记录 %s',async mode=>{
     const {prepareAiToolReceipt} = await import('../../../../agent')
     const http = new AiTurnHttp()

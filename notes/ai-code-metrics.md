@@ -12751,6 +12751,12 @@
 - 收回 `data-view.ts` 文件大小基线；剩余公共键收成 `DataViewKey`。导航、`disabledWhenRow`、工具栏按钮和动作能力解析只认显式当前行。行内按钮仍用本次触发行。补同页双实例重载反例。复跑取消与退出用例。首轮全量 6 项因行内 host-command 丢失触发行失败，修正后定向通过。第二轮全量 1 项查询预览超时，原文件 29 项通过。定版根测试 `--maxWorkers=3` 953 文件 20,930 项通过。spark-data 1,980 项、spark-component 423 项、spark-project-model 452 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
 - 未写知识库。2027-01-22 回填 30 天存活，复查裸键编译失败、自动当前行零跳转、工具栏删除禁用、双实例重载隔离及已发事项不被退出撤销。
 
+### 2026-12-29 第 1330 批 策划工具回传失联后刷新重开
+
+- 中高复杂度。00:40 至 02:13，约 93 分钟。工作包 02、20 一个合并批，[验收与恢复](data-space-retirement-ledger.md#appworks-ai-1330)。
+- 三轮复核。9 个新增用例先复现刷新丢失，纠正消息原文模拟、补齐公开导出断言。首次 AI 包回归另有 ClassModel 投影用例超时，按原时限单工作进程复验。原标签页只保留定位与摘要。无人工改码，无新增知识库规则。2027-01-28 回填 30 天存活、返修与回退。
+- `pnpm run verify` 通过。spark-ai 类型检查和 426 项测试通过。跨层 AI 包 78 项、主项目 30 项通过。公共入口、平台作用域、策划与工作台 331 项通过。TypeScript 6.0.3 拦截 12 个漏传、错传和误用回包示例。`pnpm run test:run --maxWorkers=2 --reporter=verbose` 退出 0，958 文件、21,552 项全部通过，耗时 3272.52 秒。
+
 ### 2026-12-28 第 1329 批 工作流指定历史事件与步骤复核
 
 - 中高复杂度。12 月 28 日 23:27 至 12 月 29 日 00:32，约 65 分钟。工作包 10 一个合并批，[验收与恢复](data-space-retirement-ledger.md#appworks-workflow-1329)。

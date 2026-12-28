@@ -4,6 +4,7 @@
  * 边界：应用目录读取器由应用入口模块登记；本模块不导入目录或导航。
  * AI用途：确认认证会话、应用请求身份和无应用目录读取之间的边界。
  */
+import {clearToolRecovery} from './resources/shared/ai-tool-recovery'
 import * as LowcodePlatform from '@/platform-adapters/api'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
 import { LowcodeRealtimeApi } from '@spark-appworks/spark-ai/agent'
@@ -28,6 +29,7 @@ export type LowcodePrincipal = Readonly<{
 export const lowcodeHttp = createRequest({ timeout: 30_000 })
 export const lowcodeApi = new LowcodePlatform.LowcodeApi({
   http: lowcodeHttp,
+  onScopeChange: clearToolRecovery,
   ...(typeof window === 'undefined' ? {} : { sessionStorage: window.sessionStorage }),
 })
 

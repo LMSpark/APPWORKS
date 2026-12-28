@@ -39,8 +39,9 @@ vi.mock('@/services/sse-events', () => ({
 }))
 
 vi.mock('@/platform-adapters/lowcode-http', () => ({
-  lowcodeApi: {readAuthenticatedRequestScope:()=>({token:bridge.identity}),application:{revision:1}},
-  readLowcodePrincipal:()=>({userId:'current'}),
+  lowcodeApi: {readAuthenticatedRequestScope:()=>({token:bridge.identity}),application:{revision:1},
+    session:{get:()=>({enterprise:{id:'tenant'},identity:{enterpriseId:'tenant'}})}},
+  readLowcodePrincipal:()=>({userId:'current',applicationId:'APP'}),
   lowcodeHttp:{request:(config:unknown)=>bridge.read(config)},
   lowcodeRealtime: {
     startAgentTurn: (...args: unknown[]) => bridge.start(...args),
@@ -48,7 +49,8 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   },
 }))
 
-import { createAiAgentTurnCallbacks, type AgentToolReceipt } from '@/services/ai/ai-turn-bridge'
+import {clearToolRecovery} from '@/platform-adapters/resources/shared/ai-tool-recovery'
+import { createAiAgentTurnCallbacks, restorePlanningToolChecks, type AgentToolReceipt } from '@/services/ai/ai-turn-bridge'
 
 const scope = {
   businessRegistrationId: 'SmartBidOperationModule',
@@ -143,6 +145,8 @@ async function collectTools(events: AiAgentAppSseEvent[]) {
 
 describe('ai-turn-bridge', () => {
   beforeEach(() => {
+    clearToolRecovery()
+    bridge.identity='original'
     bridge.wait.mockReset()
     bridge.read.mockReset()
     bridge.start.mockReset().mockResolvedValue({ sessionId: 'SSE-SESSION', turnId: 'SSE-TURN' })
@@ -400,6 +404,74 @@ describe('ai-turn-bridge', () => {
     expect(bridge.listeners.every(listener => !listener.active)).toBe(true)
   })
 
+  it.each(['lost','stream','reply','final','blocked','interrupted'])('策划工具在网络派发前可定位，刷新后只核原次 %s',async mode=>{
+    const connection=lease(1)
+    bridge.wait.mockResolvedValue(connection.value)
+    const receive=vi.fn()
+    const callbacks=createAiAgentTurnCallbacks({receipt:{scenarioId:'workspace',projectId:'PROJECT',requestId:'req',
+      guard:()=>undefined,receive}})
+    const first=callbacks.executeTurn(input())
+    await vi.waitFor(()=>expect(bridge.start).toHaveBeenCalledOnce())
+    emit(1,serverTool('SSE-TURN_0'))
+    await first
+    const blocked=mode==='blocked'?vi.spyOn(Storage.prototype,'setItem').mockImplementation(()=>{throw Error('no storage')}):undefined
+    let stored:string|null=null
+    bridge.append.mockImplementationOnce(async()=>{
+      stored=window.sessionStorage.getItem('spark_planning_tool_checks')
+      expect(restorePlanningToolChecks('PROJECT')).toEqual([])
+      if(mode==='lost'||mode==='blocked'||mode==='interrupted')throw Error('lost')
+    })
+    try {
+      const send=callbacks.appendMessages({...appendInput(),final:mode==='final'})
+      if(mode==='lost'||mode==='blocked'||mode==='interrupted')await expect(send).rejects.toThrow('未确认')
+      else await send
+      if(mode==='blocked'){
+        expect(receive).toHaveBeenCalledWith(expect.objectContaining({refreshable:false}))
+        expect(stored).toBeNull()
+        return
+      }
+      expect(stored).toContain('SSE-TURN_0')
+      expect(stored).not.toMatch(/original|dispatch|return 1|ok|token|permission/)
+      if(mode==='reply'){
+        emit(1,serverTool('SSE-TURN_0_0','NEXT'))
+        await callbacks.executeTurn({...input(),turn:{...turn,turnId:'NEXT'},continuationOf:turn.turnId})
+      }
+      if(mode==='stream'){
+        connection.close()
+        await vi.waitFor(()=>expect(receive).toHaveBeenCalledOnce())
+      }
+      if(mode==='reply'||mode==='final'){
+        expect(window.sessionStorage.getItem('spark_planning_tool_checks')).toBeNull()
+        expect(receive).not.toHaveBeenCalled()
+        return
+      }
+      expect(restorePlanningToolChecks('different')).toEqual([])
+      const restored=restorePlanningToolChecks('PROJECT')
+      expect(restored).toHaveLength(1)
+      expect(bridge.read).not.toHaveBeenCalled()
+      const history=[
+        {role:'user',content:'dispatch'},
+        {role:'assistant',toolCalls:JSON.stringify([{type:'function',id:'CALL',function:{name:'model_script'}}])},
+        {role:'tool',toolCallId:'CALL',content:'{"ok":true}'},
+        ...(mode==='interrupted'?[{role:'user',content:'later'}]:[]),{role:'assistant',content:'private reply'},
+      ]
+      const head={id:'SSE-SESSION',agent_id:scope.businessRegistrationId,user_id:'current',status:1,message_count:history.length}
+      bridge.read.mockResolvedValueOnce({Code:200,Result:head})
+        .mockResolvedValueOnce(JSON.stringify({Code:200,Result:history.map((row,i)=>({...row,seq:i+1,id:i+1,conversationId:head.id}))}))
+        .mockResolvedValueOnce({Code:200,Result:head})
+      const result=await restored[0]!.inspect({scenarioId:'workspace',guard:()=>undefined})
+      expect(result.next).toBe(mode==='interrupted'?'unknown':'reply')
+      expect(restorePlanningToolChecks('PROJECT')).toHaveLength(mode==='interrupted'?1:0)
+      expect(bridge.read.mock.calls.map(([config])=>config.method)).toEqual(['GET','GET','GET'])
+    }finally{
+      blocked?.mockRestore()
+      connection.close()
+      clearToolRecovery()
+      expect(bridge.start).toHaveBeenCalledOnce()
+      expect(bridge.append).toHaveBeenCalledOnce()
+    }
+  })
+
   it.each(['lost','closed','stream'])('派发后离开仍核本人原消息，不重发，换登录后失效 %s',async mode=>{
     let active=true
     let review: AgentToolReceipt | undefined
@@ -408,7 +480,7 @@ describe('ai-turn-bridge', () => {
     bridge.wait.mockResolvedValue(connection.value)
     bridge.identity='original'
     const callbacks=createAiAgentTurnCallbacks({receipt:{
-      scenarioId:'workspace',guard:()=>{if(!active)throw Error('已离开')},
+      projectId:'PROJECT',requestId:'original-request',scenarioId:'workspace',guard:()=>{if(!active)throw Error('已离开')},
       receive:item=>{review=item;source=`${item.acceptedTurnId}/${item.pendingTurnId}`},
     }})
     const pending=callbacks.executeTurn(input())
@@ -464,4 +536,33 @@ describe('ai-turn-bridge', () => {
     await expect(callbacks.executeTurn({...next, continuationOf: turn.turnId})).rejects.toThrow(/续接/)
     expect(bridge.start).toHaveBeenCalledOnce()
   })
+
+  it('工具送出尚无网络回执时刷新模块，只有新运行实例能恢复只读定位',async()=>{
+    const connection=lease(1)
+    bridge.wait.mockResolvedValue(connection.value)
+    const callbacks=createAiAgentTurnCallbacks({receipt:{projectId:'P',requestId:'req',scenarioId:'space',receive:vi.fn(),guard:()=>undefined}})
+    const initial=callbacks.executeTurn(input())
+    await vi.waitFor(()=>expect(bridge.start).toHaveBeenCalledOnce())
+    emit(1,serverTool('SSE-TURN_0'))
+    await initial
+    let release=()=>{}
+    bridge.append.mockImplementationOnce(()=>new Promise<void>(resolve=>{release=resolve}))
+    const posted=callbacks.appendMessages({...appendInput(),final:true})
+    try{
+      await vi.waitFor(()=>expect(bridge.append).toHaveBeenCalledOnce())
+      expect(restorePlanningToolChecks('P')).toEqual([])
+      vi.resetModules()
+      const fresh=await import('@/services/ai/ai-turn-bridge')
+      const items=fresh.restorePlanningToolChecks('P')
+      expect(items).toHaveLength(1)
+      expect(items[0]).toMatchObject({projectId:'P',sessionId:'SSE-SESSION',pendingTurnId:'SSE-TURN_0',requestId:'req'})
+      expect(bridge.read).not.toHaveBeenCalled()
+      expect(bridge.append).toHaveBeenCalledOnce()
+    }finally {
+      release()
+      await posted
+      connection.close()
+      clearToolRecovery()
+    }
+  },20000)
 })

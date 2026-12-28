@@ -5,6 +5,7 @@
  * AI用途：排查工具审批弹窗、页面设计 AI 运行中状态或项目策划导入时间线时，用本模块定位。
  */
 import { computed, ref, shallowRef, watch, type ShallowRef } from 'vue'
+import {restorePlanningToolChecks} from '@/services/ai/ai-turn-bridge'
 import type { PlanningToolReceipt } from '@/services/project-planning/project-planning-ai-runner'
 import type { BlueprintOwnerSession } from '@/services/project/blueprint-owner-session'
 import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
@@ -36,7 +37,8 @@ function receipts(workspace:ProjectWorkspace) {
 export function retainPlanningToolCheck(workspace:ProjectWorkspace, review:PlanningToolReceipt):void {
   if (!review.available() || workspace.project.projectId!==review.projectId) return
   const entries = receipts(workspace)
-  if (entries.value.includes(review)) return
+  if (entries.value.some(item=>item.available() && item.requestId===review.requestId && item.sessionId===review.sessionId &&
+    item.acceptedTurnId===review.acceptedTurnId && item.pendingTurnId===review.pendingTurnId)) return
   entries.value = [...entries.value.filter(item=>item.available()),review]
 }
 
@@ -111,9 +113,13 @@ export function createPlanningToolChecks(host:PlanningCheckHost) {
         if (current()) update(dialog === host.currentDialog() ? detail : '窗口已变化，请重新核对原工具消息。',false)
       }
     }
-    planningToolChecks.value = [...planningToolChecks.value,{source,detail:'工具回执待核，请勿重发。',checking:false,check}]
+    const detail=review.refreshable?'工具回执待核，请勿重发。':'仅当前工作区可核对。刷新将丢失入口，请勿重发。'
+    planningToolChecks.value = [...planningToolChecks.value,{source,detail,checking:false,check}]
   }
-  watch([host.currentEditor,host.currentDialog],releaseToolChecks,{flush:'sync'})
+  watch([host.currentEditor,host.currentDialog],([workspace,dialog])=>{
+    releaseToolChecks()
+    if(dialog!==undefined) for (const review of restorePlanningToolChecks(workspace.project.projectId)) retainPlanningToolCheck(workspace,review)
+  },{flush:'sync',immediate:true})
   watch(()=> {
     const dialog=host.currentDialog()
     if (dialog===undefined) return

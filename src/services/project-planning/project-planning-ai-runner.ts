@@ -159,6 +159,7 @@ async function runBoundPlanningSession(
   const receiptData = dataViewOwner?.dataSet
   const scenarioId = receiptData?.scenarioId
   const receipt = receive && receiptData && scenarioId ? {
+    projectId,requestId,
     receive:(review:AgentToolReceipt) => receive({...review,projectId,requestId}), scenarioId, guard: () => {
       if (receiptData.destroyed || dataViewOwner.dataSet !== receiptData || receiptData.scenarioId !== scenarioId ||
         editor.project.projectId !== projectId) throw Error('原策划工作区已失效')

@@ -54,6 +54,7 @@ describe('@spark-appworks/spark-ai/agent public surface', () => {
       'prepareAiToolReceipt',
       'previewAiAgentDiagnosticValue',
       'resolveAgentWorkflowActivation',
+      'restoreAiToolReceipt',
       'runAiAgent',
       'sparkAgUi',
       'startAiAgentRegistrationSession',

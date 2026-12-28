@@ -31,6 +31,26 @@ const session = (input: Readonly<{identity?: string; expiresAt?: number; accessT
 })
 
 describe('LowcodeApi request scopes', () => {
+  it('keeps same-tab recovery through reload and refresh but expires it on logout and app change',()=>{
+    const storage=new ScopeStorage()
+    const onScopeChange=vi.fn()
+    const open=()=>new LowcodeApi({http:new ScopeHttpClient(),sessionStorage:storage,onScopeChange})
+    const first=open()
+    first.session.save(session())
+    const app={application:{id:'HOST',name:'Host'},navigationRootId:'N'}
+    first.application.save(app)
+    onScopeChange.mockClear()
+    const second=open()
+    second.readRequestScope()
+    second.application.save(app)
+    second.session.save({...second.session.get()!,accessToken:'renewed'})
+    expect(onScopeChange).not.toHaveBeenCalled()
+    second.application.save({...app,navigationRootId:'other'})
+    second.session.clear()
+    second.session.save(session())
+    expect(onScopeChange).toHaveBeenCalledTimes(3)
+  })
+
   it('provides an authenticated session scope without requiring or adding an application', () => {
     const api = createApi()
     api.session.save(session())

@@ -25,19 +25,13 @@ JSON Schema / 值类型 SSOT 在 `@spark-appworks/spark-json-document`，本包�
 
 ## APP 消费示例
 
-```typescript
-import { createAiAgentHost } from '@spark-appworks/spark-ai/agent'
-import { createAiAgentTurnCallbacks } from '@/services/ai-turn-bridge'
-import { activatePageDesignAgentWorkflow } from '@/services/ai/agent-workflow-bindings'
+[页面设计](../../src/services/page-design/page-design-ai-runner.ts)以 `createAiAgentTurnCallbacks()` 启动独立 Host。[项目策划](../../src/services/project-planning/project-planning-ai-runner.ts)另传 `receipt`，绑定目标项目、请求、工作区场景与有效性检查。已发出的工具不能借新会话重试。
 
-const host = createAiAgentHost({
-  turnCallbacks: createAiAgentTurnCallbacks({ transport: 'session-turn' }),
-})
+### 策划工具回传失联
 
-await activatePageDesignAgentWorkflow({ host, getPageDesignEditor })
-```
-
-生产 Host 见 `src/services/ai/ai-turn-bridge.ts`（`appAiAgent`）。
+1. 派发前用 `prepareAiToolReceipt` 固定首条实际发出的用户消息和本组工具结果。`serialize()` 只输出会话、本人、Agent、场景、调用号、工具名和内容摘要，不含业务正文、令牌和授权。标签页保留原项目、执行域与轮次的定位信息。
+2. 原登录在同一标签页刷新后，`restoreAiToolReceipt` 只重建核查入口。点击后重新取得原项目的蓝图租约，按当前权限读同一服务会话及连续完整的消息，前后核会话头。仅核首条用户消息下的原指令，不能跨需求配对。
+3. 逐项区分 `recorded`、`conflict`、`unconfirmed`。所有分项核实且紧随后续答复或指令时清除该定位。正常完成、退出或切换应用也清理。禁用存储时仅保留工作区内存入口。工具消息的入库结果与生成终态、蓝图保存结果须分别核验。
 
 ## 开发
 

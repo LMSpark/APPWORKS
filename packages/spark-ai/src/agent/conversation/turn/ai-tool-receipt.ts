@@ -19,6 +19,8 @@ type ReceiptInput = Readonly<{
   agentId: string
   /** 原请求当前人，与本人会话详情独立核对。 */
   userId: string
+  /** 实际发给服务的首条用户消息。只记录摘要，不能由后续输入代替。 */
+  prompt: string
   /** 准确覆盖原回传批次，按提交次序返回结论。 */
   toolResults: readonly LowcodeAgentToolResult[]
 }>
@@ -49,13 +51,20 @@ type ReceiptEvidence = Readonly<{
 export type AiToolReceiptReview = Readonly<{
   /** 只认服务受理的会话号。 */
   sessionId: string
+  /** 仅序列化定位字段和摘要。重开时必须重新读取原消息，不得将其作为回执。 */
+  serialize(): string
   /** 每次从本人会话重新取证，查询失败不可解释为没有回传。 */
   inspect: (reader: ReceiptReader) => Promise<ReceiptEvidence>
 }>
 
 
 type Expected = Pick<LowcodeAgentToolResult, 'toolCallId' | 'toolName'> & { digest: string }
-type ReceiptScope = Omit<ReceiptInput, 'toolResults'> & ReceiptReader
+/** 原始回传和刷新重开共用的消息定位条件，无请求正文和读取能力。 */
+type ReceiptTarget = Omit<ReceiptInput, 'toolResults'|'prompt'> & Readonly<{
+  /** 按派发原文的 JSON 字符串核对首条用户消息。 */
+  promptDigest:string
+}>
+type ReceiptScope = ReceiptTarget & ReceiptReader
 type ReceiptRow = ReceiptItem & Pick<ReceiptEvidence,'next'>
 type Snapshot = Readonly<{ count: number; version: number | null; status: number }>
 type RecordedCall = { name: string; instruction: number; digest?: string }
@@ -101,8 +110,14 @@ function declarations(value: unknown, all: Map<string, RecordedCall>, instructio
 }
 
 /** 只允许同一条 assistant 指令后紧随的工具消息，不跨下一条指令配对。 */
-async function recordedCalls(raw: unknown, sessionId: string, count: number) {
+async function recordedCalls(raw: unknown, target: ReceiptTarget, count: number) {
+  const {sessionId,promptDigest}=target
   if (!Array.isArray(raw) || raw.length !== count) throw Error('原会话消息未读全')
+  const first = isRecord(raw[0]) && raw[0]['role']==='system' ? 1 : 0
+  const prompt:unknown = raw[first]
+  if (!isRecord(prompt) || prompt['role']!=='user' || typeof prompt['content']!=='string' ||
+    await sha256(JSON.stringify(prompt['content']))!==promptDigest) throw Error('原会话发起消息不符')
+  let boundary=count
   const ids = new Set<string>()
   const calls = new Map<string, RecordedCall>()
   let group = new Set<string>()
@@ -117,6 +132,7 @@ async function recordedCalls(raw: unknown, sessionId: string, count: number) {
     if (ids.has(key)) throw Error('原会话消息重复')
     ids.add(key)
     const role = message['role']
+    if (index>first && (role==='user' || role==='system')) boundary=Math.min(boundary,index)
     if (role !== 'assistant' && present(message['toolCalls'])) throw Error('非助手消息带有工具指令')
     if (role === 'tool') {
       const callId = identifier(message['toolCallId'])
@@ -136,7 +152,7 @@ async function recordedCalls(raw: unknown, sessionId: string, count: number) {
       instruction = group.size ? index : undefined
     }
   }
-  return { calls, following }
+  return { calls, following, boundary }
 }
 
 async function readSnapshot(scope: ReceiptScope, expected: readonly Expected[]): Promise<ReceiptRow[]> {
@@ -155,13 +171,14 @@ async function readSnapshot(scope: ReceiptScope, expected: readonly Expected[]):
     return result
   }
   const before = snapshot(await get('conversation'), scope)
-  const { calls, following } = await recordedCalls(await get('messages'), scope.sessionId, before.count)
+  const { calls, following, boundary } = await recordedCalls(await get('messages'), scope, before.count)
   const after = snapshot(await get('conversation'), scope)
   if (before.count !== after.count || before.status !== after.status || before.version !== after.version) throw Error('原会话核验期间发生变化')
   let instruction: number | undefined
   const items = expected.map(({ toolCallId, toolName, digest }): ReceiptItem => {
     const call = calls.get(toolCallId)
     if (!call) return { toolCallId, toolName, status: 'unconfirmed' }
+    if (call.instruction>=boundary) throw Error('原调用属于另一条用户消息')
     instruction ??= call.instruction
     if (instruction !== call.instruction) throw Error('同批工具分属不同的助手指令')
     if (call.name !== toolName) return { toolCallId, toolName, status: 'conflict' }
@@ -198,23 +215,52 @@ async function inspect(scope: ReceiptScope, expected: readonly Expected[]): Prom
   } finally { dataSet.destroy() }
 }
 
+function makeReview(target:ReceiptTarget,expected:readonly Expected[]):AiToolReceiptReview {
+  const pointer=JSON.stringify({...target,expected})
+  return Object.freeze({
+    sessionId:target.sessionId,
+    serialize:()=>pointer,
+    async inspect(reader: ReceiptReader) {
+      if (reader.userId !== target.userId || reader.scenarioId !== target.scenarioId) throw Error('原本人或策划场景已变化')
+      return inspect({ ...target, guard: reader.guard, http: reader.http }, expected)
+    },
+  })
+}
+
+function readDigest(value:unknown):string {
+  if (typeof value!=='string' || !/^[0-9a-f]{64}$/.test(value)) throw Error('原消息摘要不完整')
+  return value
+}
+
+/** 重建一次只读入口。外部定位信息不可信，不接受正文、授权、上次结论或派发参数。 */
+export function restoreAiToolReceipt(pointer:string):AiToolReceiptReview {
+  const data=parseJsonValue(pointer)
+  if (!isRecord(data) || Object.keys(data).length!==6 || !Array.isArray(data['expected']) ||
+    !data['expected'].length || data['expected'].length>limit) throw Error('原回传定位不完整')
+  const target={sessionId:identifier(data['sessionId']),agentId:identifier(data['agentId']),userId:identifier(data['userId']),
+    scenarioId:identifier(data['scenarioId']),promptDigest:readDigest(data['promptDigest'])}
+  const seen=new Set<string>()
+  const expected=data['expected'].map((value:unknown)=>{
+    if (!isRecord(value) || Object.keys(value).length!==3) throw Error('原回传分项不完整')
+    const toolCallId=identifier(value['toolCallId'])
+    if (seen.has(toolCallId)) throw Error('工具调用号重复')
+    seen.add(toolCallId)
+    return {toolCallId,toolName:identifier(value['toolName']),digest:readDigest(value['digest'])}
+  })
+  return makeReview(target,expected)
+}
+
 /** 捕获本次回传的身份和内容摘要。只有显式 inspect 才读服务，永不重发。 */
 export async function prepareAiToolReceipt(input: ReceiptInput): Promise<AiToolReceiptReview> {
-  const { toolResults, sessionId, agentId, userId, scenarioId } = input
+  const { toolResults, sessionId, agentId, userId, scenarioId, prompt } = input
   const scope = { sessionId, agentId, userId, scenarioId }
   for (const value of [scope.scenarioId, scope.userId, scope.agentId, scope.sessionId]) identifier(value)
   const seen = new Set<string>()
-  if (!toolResults.length) throw Error('原回传缺少工具结果')
+  if (!toolResults.length || toolResults.length>limit || typeof prompt!=='string' || !prompt.trim()) throw Error('原回传缺少发起消息或工具结果')
   const expected = await Promise.all(toolResults.map(async ({ toolCallId, toolName, result }) => {
     if (seen.has(identifier(toolCallId)) || typeof result !== 'string') throw Error('原回传内容无效或调用号重复')
     seen.add(toolCallId)
     return { toolCallId, toolName: identifier(toolName), digest: await sha256(JSON.stringify(result)) }
   }))
-  return Object.freeze({
-    sessionId,
-    async inspect(reader: ReceiptReader) {
-      if (reader.userId !== userId || reader.scenarioId !== scenarioId) throw Error('原本人或策划场景已变化')
-      return inspect({ ...scope, guard: reader.guard, http: reader.http }, expected)
-    },
-  })
+  return makeReview({...scope,promptDigest:await sha256(JSON.stringify(prompt))},expected)
 }

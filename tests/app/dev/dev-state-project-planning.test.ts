@@ -1,5 +1,7 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 import {effectScope} from 'vue'
+import {prepareAiToolReceipt} from '@spark-appworks/spark-ai/agent'
+import {beginToolRecovery, clearToolRecovery} from '@/platform-adapters/resources/shared/ai-tool-recovery'
 import * as pageFiles from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import {createAiDeliveryFailureError} from '@/services/ai/ai-delivery-port'
 import * as planningRunner from '@/services/project-planning/project-planning-ai-runner'
@@ -13,7 +15,12 @@ import {
 vi.mock('@/platform-adapters/data-space/runtime', async importOriginal => (await import('./dev-state-page-file-closed-loop.fixtures')).createDataSpaceRuntimeMock(importOriginal))
 vi.mock('@/services/ai/agent-workflow-bindings', async importOriginal => (await import('./dev-state-page-file-closed-loop.fixtures')).createPageDesignWorkflowMock(importOriginal))
 vi.mock('@spark-appworks/spark-app', async () => (await import('./dev-state-page-file-closed-loop.fixtures')).createSparkAppMock())
-vi.mock('@/platform-adapters/lowcode-http', async () => (await import('./dev-state-page-file-closed-loop.fixtures')).createLowcodeHttpMock())
+const login=vi.hoisted(()=>({userId:'',enterpriseId:'tenant',applicationId:'host'}))
+vi.mock('@/platform-adapters/lowcode-http', async () => {
+  const base=(await import('./dev-state-page-file-closed-loop.fixtures')).createLowcodeHttpMock()
+  return {...base,readLowcodePrincipal:()=>login.userId?login:null,lowcodeApi:{...base.lowcodeApi,application:{revision:1},
+    session:{get:()=>login.userId?{identity:{enterpriseId:login.enterpriseId},enterprise:{id:login.enterpriseId}}:null}}}
+})
 vi.mock('@/platform-adapters/project/project-gateways', async () => (await import('./dev-state-page-file-closed-loop.fixtures')).createProjectGatewaysMock())
 vi.mock('@/platform-adapters/page-delivery/file-transport', async () => (await import('./dev-state-page-file-closed-loop.fixtures')).createFileTransportMock())
 
@@ -255,6 +262,68 @@ describe('项目策划附件与人工采纳', () => {
     } finally { files.mockRestore(); scope.stop() }
   })
 
+  it.each(['fresh','user','tenant','app','project','conflict','corrupt','late','scope','sibling'])(
+    '刷新后新工作区独立恢复本人同应用原项目工具消息 %s',async mode=>{
+      const fixture=createBlueprintRuntimeDataSet('APP-A',blueprintRoot([], 'APP-A'))
+      mockBlueprintScenarioFixture(fixture.dataSet)
+      const scope=effectScope()
+      clearToolRecovery()
+      const review=await prepareAiToolReceipt({userId:'U',agentId:'agent',scenarioId:mode==='scope'?'other':fixture.dataSet.scenarioId!,
+        prompt:'私有策划内容',sessionId:'S1',toolResults:[{toolCallId:'C',toolName:'apply',result:'处理正文'}]})
+      const origin={userId:'U',applicationId:'host',enterpriseId:'tenant',projectId:'APP-A',requestId:'dispatch-id',
+        acceptedTurnId:'T',pendingTurnId:'T_1',review}
+      const saved=beginToolRecovery(origin)
+      saved.release()
+      const other=beginToolRecovery({...origin,requestId:'sibling',projectId:mode==='sibling'?'APP-A':'APP-B',pendingTurnId:'T_2'})
+      other.release()
+      if(mode==='corrupt') window.sessionStorage.setItem('spark_planning_tool_checks','["bad"]')
+      login.userId=mode==='user'?'someone':'U'
+      login.applicationId=mode==='app'?'other':'host'
+      login.enterpriseId=mode==='tenant'?'other':'tenant'
+      if(mode==='project')saved.finish()
+      try{
+        const state=scope.run(()=>useDevState())!
+        await state.openEditingProject({projectId:'APP-A'})
+        await state.loadBlueprintWorkspaceDataView()
+        state.openProjectPlanningDocumentImportDialog()
+        expect(httpFns.request).not.toHaveBeenCalled()
+        if(['user','tenant','app','project','corrupt'].includes(mode)){
+          expect(state.planningToolChecks.value).toEqual([])
+          return
+        }
+        const checks=state.planningToolChecks.value
+        expect(checks).toHaveLength(mode==='sibling'?2:1)
+        expect(checks[0]!.source).toMatch(/dispatch-id.*S1.*T_1/)
+        const head={id:'S1',agent_id:'agent',user_id:'U',message_count:4,status:1}
+        const messages=[{role:'user',content:'私有策划内容'},
+          {role:'assistant',toolCalls:JSON.stringify([{type:'function',id:'C',function:{name:'apply'}}])},
+          {role:'tool',toolCallId:'C',content:mode==='conflict'?'不一致':'处理正文'},
+          {role:'assistant',content:'回复正文'}].map((m,i)=>({...m,seq:i+1,id:i+1,conversationId:'S1'}))
+        httpFns.request.mockResolvedValueOnce({Code:200,Result:head}).mockImplementationOnce(async()=>{
+          if(mode==='late')httpFns.scopeToken='relogin'
+          return JSON.stringify({Code:200,Result:messages})
+        }).mockResolvedValueOnce({Code:200,Result:head})
+        await checks[0]!.check()
+        const detail=state.planningToolChecks.value[0]!.detail
+        expect(detail).not.toMatch(/私有策划内容|处理正文|回复正文/)
+        if(mode==='scope')expect(httpFns.request).not.toHaveBeenCalled()
+        if(mode==='late'||mode==='scope')expect(detail).toContain('未能核实')
+        else if(mode==='conflict')expect(detail).toContain('冲突')
+        else expect(detail).toMatch(/消息已记录.*后续答复/)
+        expect(httpFns.request.mock.calls.every(([request])=>request.method==='GET')).toBe(true)
+        expect(fixture.save).not.toHaveBeenCalled()
+        state.closeProjectPlanningDocumentImportDialog()
+        state.openProjectPlanningDocumentImportDialog()
+        expect(state.planningToolChecks.value).toHaveLength(['conflict','late','scope','sibling'].includes(mode)?1:0)
+        if(mode==='sibling')expect(state.planningToolChecks.value[0]?.source).toContain('sibling')
+        expect(window.sessionStorage.getItem('spark_planning_tool_checks')).toContain('sibling')
+      } finally {
+        login.userId=''
+        scope.stop()
+        clearToolRecovery()
+      }
+    })
+
   it.each(['late','remount','otherProject','expired','staleRead','closed'])('策划回传跟随本人原项目，释放原页面再独立核对 %s',async mode=>{
     const original=createBlueprintRuntimeDataSet('APP-A',blueprintRoot([], 'APP-A'))
     const target=mode==='otherProject'?'APP-B':'APP-A'
@@ -267,7 +336,7 @@ describe('项目策划附件与人工采纳', () => {
       return {items:[{toolCallId:'C',toolName:'apply',status:'recorded' as const}],next:'reply' as const}
     })
     const deliver=()=>notify?.({sessionId:'service',acceptedTurnId:'accepted',pendingTurnId:'accepted_1',
-      requestId:'original-request',projectId:'APP-A',available:()=>available,inspect})
+      requestId:'original-request',projectId:'APP-A',refreshable:true,available:()=>available,inspect})
     const runner=vi.spyOn(planningRunner,'runProjectPlanningAiSession').mockImplementation(async command=>{
       notify=command.events?.onToolReceiptMissing
       if(mode!=='late')deliver()
@@ -331,7 +400,7 @@ describe('项目策划附件与人工采纳', () => {
     const runner = vi.spyOn(planningRunner, 'runProjectPlanningAiSession').mockImplementation(async command => {
       if(mode==='savedError')command.events?.onToolReceiptMissing?.({
         sessionId:'service-session',acceptedTurnId:'accepted',pendingTurnId:'accepted_2',inspect,
-        requestId:'run-A',projectId:'APP-A',available:()=>true,
+        requestId:'run-A',projectId:'APP-A',refreshable:true,available:()=>true,
       })
       if (mode === 'plainError') throw new Error('已确认保存')
       throw createAiDeliveryFailureError('后续处理失败', {

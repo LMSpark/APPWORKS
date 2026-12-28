@@ -29,6 +29,8 @@ import {
 export type LowcodeApiOptions = Readonly<{
   /** 供资源适配器使用的请求客户端，执行域由宿主提供。 */
   http: HttpClientBase
+  /** 登录或实际选中应用变化时由宿主同步释放只读复核入口。 */
+  onScopeChange?: () => void
   /** 由宿主提供的会话存储实现。 */
   sessionStorage?: LowcodeSessionStorage
   /** 在会话存储中定位登录状态的键。 */
@@ -71,13 +73,17 @@ export class LowcodeApi {
 
   /** 装配各服务入口和会话请求拦截器，续期沿用当前会话。 */
   public constructor(options: LowcodeApiOptions) {
+    const onScopeChange=()=>{
+      this.dataSpace.runtime.invalidateQueryCache()
+      options.onScopeChange?.()
+    }
     this.session = new LowcodeSessionStore({
-      onScopeChange: () => this.dataSpace.runtime.invalidateQueryCache(),
+      onScopeChange,
       ...(options.sessionStorage === undefined ? {} : { storage: options.sessionStorage }),
       ...(options.sessionKey === undefined ? {} : { sessionKey: options.sessionKey }),
     })
     this.application = new LowcodeApplicationStore({
-      onScopeChange: () => this.dataSpace.runtime.invalidateQueryCache(),
+      onScopeChange,
       ...(options.sessionStorage === undefined ? {} : { storage: options.sessionStorage }),
       ...(options.applicationKey === undefined ? {} : { applicationKey: options.applicationKey }),
     })

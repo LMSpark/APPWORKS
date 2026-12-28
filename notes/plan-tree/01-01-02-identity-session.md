@@ -23,11 +23,11 @@
 
 ## 验收标准
 
-2026-12-19 第 1221 批（01-01-02-01、01-01-02-02，本地）。在第 81、167 批基础上，补验同页交错与恢复。两类[注册命令](../../src/platform-adapters/api/platform/resources/auth/platform-auth-resource.ts#L203)遇后继登录或退出只交还原注册回执，不续登。[登录接收](../../src/platform-adapters/api/platform/lowcode-platform-api.ts#L372)、[冷恢复](../../src/platform-adapters/api/platform/lowcode-session-store.ts#L101)和[无应用目录](../../src/platform-adapters/api/lowcode-api.ts#L156)共用企业原键校验。有人员归属时须一致，缺省时仍须有正式企业键。[命令](../../src/platform-adapters/api/platform/resources/auth/tests/platform-auth-resource.test.ts#L161)、[登录页](../../tests/app/views/platform/login-view.test.ts#L283)与[存量会话](../../src/platform-adapters/api/lowcode-api.test.ts#L178)验证后继应用未被清除，异常记录不可进入目录。否定、空结果或[无法判定的回执](03-04-03-02-identity-results.md#验收标准)保留待核，再保存不重发。未验证真实注册和跨企业切换。
+2026-12-19 第 1221 批（01-01-02-01、01-01-02-02，本地）。在第 81、167 批基础上，补验同页交错与恢复。两类[注册命令](../../src/platform-adapters/api/platform/resources/auth/platform-auth-resource.ts#L203)遇后继登录或退出只交还原注册回执，不续登。[登录接收](../../src/platform-adapters/api/platform/lowcode-platform-api.ts#L372)、[冷恢复](../../src/platform-adapters/api/platform/lowcode-session-store.ts#L101)和[无应用目录](../../src/platform-adapters/api/lowcode-api.ts#L162)共用企业原键校验。有人员归属时须一致，缺省时仍须有正式企业键。[命令](../../src/platform-adapters/api/platform/resources/auth/tests/platform-auth-resource.test.ts#L161)、[登录页](../../tests/app/views/platform/login-view.test.ts#L283)与[存量会话](../../src/platform-adapters/api/lowcode-api.test.ts#L198)验证后继应用未被清除，异常记录不可进入目录。否定、空结果或[无法判定的回执](03-04-03-02-identity-results.md#验收标准)保留待核，再保存不重发。未验证真实注册和跨企业切换。
 
 2026-12-19 第 1218 批（01-01-02-01、01-01-02-02，实服只读烟测）。同一冷会话经一次认证进入[应用列表](../../src/views/app/AppList.vue#L181)，从原应用返回目录再切入另一应用。两次目录均为 73 个不同正式键、73 张卡片，目录查询未附带应用身份。所选两应用的路由和菜单请求分别匹配各自原键。详见[本批记录](../data-space-retirement-ledger.md#appworks-smoke-1218)。仅覆盖同人同企业，跨企业和撤权后旧响应待验。
 
-2026-12-16 第 727 批（01-01-02-02，应用目录本地验证）。[目录请求范围](../../src/platform-adapters/api/lowcode-api.test.ts#L34)不附加业务应用身份。[应用列表](../../src/views/app/AppList.vue#L117)在视图事件及选择结束时复核原登录与读取，失效后撤下旧卡片，解除订阅并释放原实例。重新读取不沿用前次选择。[同键应用反例](../../tests/app/views/app/app-list-dataview.test.ts#L354)覆盖点击前换企业、切换过程中换企业后返回或报错，重读只显示新企业内容。[交错返回](../../tests/app/views/app/app-list-dataview.test.ts#L377)核原选择不得释放新目录。仅验证上述触发点，未做双企业实服联验。
+2026-12-16 第 727 批（01-01-02-02，应用目录本地验证）。[目录请求范围](../../src/platform-adapters/api/lowcode-api.test.ts#L54)不附加业务应用身份。[应用列表](../../src/views/app/AppList.vue#L117)在视图事件及选择结束时复核原登录与读取，失效后撤下旧卡片，解除订阅并释放原实例。重新读取不沿用前次选择。[同键应用反例](../../tests/app/views/app/app-list-dataview.test.ts#L354)覆盖点击前换企业、切换过程中换企业后返回或报错，重读只显示新企业内容。[交错返回](../../tests/app/views/app/app-list-dataview.test.ts#L377)核原选择不得释放新目录。仅验证上述触发点，未做双企业实服联验。
 
 2026-12-16 第 726 批（01-01-02-01，本地反向审核）。已登录但[默认应用](../../src/services/tenant/enterprise-landing.ts#L309)或[应用列表](../../src/services/tenant/enterprise-landing.ts#L326)导航中止且仍在原页时，[重新进入企业](../../src/views/platform/LoginView.vue#L197)按原会话、来源路由和导航代次核验。有效时重新读取配置并导航，不重发认证。重试时上下文失效则提示重新登录并打开空表单。[导航测试](../../tests/app/services/project/enterprise-landing.test.ts#L949)覆盖默认入口中止、异常与目录中止，[页面测试](../../tests/app/views/platform/login-view.test.ts#L454)核对原次可重试、过期阻止和认证次数。未验真实冷登录与企业开通。
 
@@ -43,11 +43,11 @@
 
 2026-12-13 第七十二批（1 批）验证同一存储连续写入。原请求在其他实例续期后才首次检查时，须核实最终人员和企业，拒绝换人或换企，连续正常续期仍可使用。分别改变人员所属企业与当前企业，损坏记录须使旧请求失效且读取报错，重复检查只释放一次缓存。
 
-2026-12-13 第七十一批（1 批）同一存储下同步登录失效。另一实例退出、换人或原身份重新登录时拒绝旧请求，单纯续期使用新会话内容并保持身份代次。[共享会话用例](../../src/platform-adapters/api/lowcode-api.test.ts#L131)另核直接换人，检查旧请求和查询缓存。验证限同一运行环境共享同一存储对象。
+2026-12-13 第七十一批（1 批）同一存储下同步登录失效。另一实例退出、换人或原身份重新登录时拒绝旧请求，单纯续期使用新会话内容并保持身份代次。[共享会话用例](../../src/platform-adapters/api/lowcode-api.test.ts#L151)另核直接换人，检查旧请求和查询缓存。验证限同一运行环境共享同一存储对象。
 
-2026-12-13 第七十批（1 批）两个实例共享同一应用存储时，换根、往返或清除重选后，读取原执行范围须使旧请求失效。独立存储、同根改名和旧快照读取保持兼容。[共享存储用例](../../src/platform-adapters/api/lowcode-api.test.ts#L104)用两个实例及独立存储对照，核下次访问失效和缓存清理。
+2026-12-13 第七十批（1 批）两个实例共享同一应用存储时，换根、往返或清除重选后，读取原执行范围须使旧请求失效。独立存储、同根改名和旧快照读取保持兼容。[共享存储用例](../../src/platform-adapters/api/lowcode-api.test.ts#L124)用两个实例及独立存储对照，核下次访问失效和缓存清理。
 
-2026-12-13 第六十九批（1 批）同一应用更换正式导航根使原执行代次失效。切回原根后迟到结果仍不得接纳，改名不失效，登录身份保持不变。[执行代次和缓存](../../src/platform-adapters/api/lowcode-api.test.ts#L81)及[原生入口迟到授权](../../tests/runtime/auth-nav/navigation/lowcode-runtime-navigation.test.ts#L1423)两项反例改前失败，改后通过。
+2026-12-13 第六十九批（1 批）同一应用更换正式导航根使原执行代次失效。切回原根后迟到结果仍不得接纳，改名不失效，登录身份保持不变。[执行代次和缓存](../../src/platform-adapters/api/lowcode-api.test.ts#L101)及[原生入口迟到授权](../../tests/runtime/auth-nav/navigation/lowcode-runtime-navigation.test.ts#L1423)两项反例改前失败，改后通过。
 
 2026-12-13 第六十三批（01-01-02-01，1 批）核公开登录场景装配。两个同场景实例各用自己的企业目录和命令，跨实例复用工厂、释放后再绑定均应拒绝。[登录绑定](../../src/platform-adapters/resources/system/platform-auth/runtime-bindings.ts#L47)按首次有效视图固定实例。[双实例用例](../../tests/runtime/auth-nav/platform-login/public-scenario.test.ts#L74)分别从目录和命令开始，验证原实例可用、跨实例拒绝、释放后不可改绑。
 

@@ -59,7 +59,13 @@
                     {"type":"r-button","props":{"label":"上传并试算明细规则","onBeforeRender":"bindPreviewInput","onClick":"trialInput"}},
                     {"type":"r-button","props":{"label":"解除固定","onBeforeRender":"bindReleaseInput","onClick":"releaseInput"}}
                   ]},
-                  {"type":"RenderExcelInputReview"}
+                  {"type":"RenderExcelInputReview"},
+                  {"type":"r-table","props":{"dataViewKey":"0F93B82141CF40852021D704B0E30BF4@ExcelLayoutPreview@default","onBeforeRender":"bindTrialIssues","showDataViewMeta":false,"maxHeight":280},"children":[
+                    {"type":"r-number","props":{"field":"sheetNumber","label":"工作表序号","readonly":true}},
+                    {"type":"r-number","props":{"field":"worksheetRow","label":"工作表行号","readonly":true}},
+                    {"type":"r-number","props":{"field":"sourceRow","label":"输入明细序号","readonly":true}},
+                    {"type":"r-text","props":{"field":"ruleId","label":"规则编号","readonly":true,"minWidth":200}}
+                  ]}
                 ]
               },
               {

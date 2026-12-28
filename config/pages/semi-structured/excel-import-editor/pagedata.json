@@ -371,7 +371,11 @@
         {
           "name": "warning",
           "type": "boolean"
-        }
+        },
+        {"name":"sheetNumber","type":"number"},
+        {"name":"worksheetRow","type":"number"},
+        {"name":"sourceRow","type":"number"},
+        {"name":"ruleId","type":"string"}
       ],
       "views": {
         "default": {

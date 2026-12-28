@@ -55,6 +55,7 @@ export function captureImportSubmission({view,logField,targetView,baseline,key,w
       if (view.currentRow!==row || row[pk]!==key) throw Error('原参数行已变化')
     }
     return {
+      sourceField:reader?.sourceField,
       uploadName:batch.uploadName,pendingEvidence:batch.pendingEvidence,check,
       async before(){check();await reader?.verify();check()},
       async read(mode:Parameters<typeof batch.locate>[0]) {
@@ -100,6 +101,7 @@ export function captureImportSubmission({view,logField,targetView,baseline,key,w
   }
   const currentLog=()=>reader.currentLog(key)
   return {
+    sourceField:reader.sourceField,
     uploadName:target.uploadName,
     pendingEvidence:target.pendingEvidence,
     check,

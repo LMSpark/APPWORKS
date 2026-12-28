@@ -7,6 +7,7 @@
 import type {DataRow} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {readSingleExportLayout} from './layout/definition'
+import {worksheetRows} from './source-position'
 import {readExcelTransformConfig} from './transform/definition'
 
 /** 独立重读并通过原输入比对的方案和规则。 */
@@ -15,6 +16,8 @@ type RuleSelection = Readonly<{
   scheme: Readonly<DataRow>
   /** 原配置节点键。 */
   node: string
+  /** 版式解析使用的零基工作表序号。 */
+  sheet: number
   /** 同一方案的全部已保存规则。 */
   rules: ReadonlyArray<Readonly<DataRow>>
 }>
@@ -44,36 +47,65 @@ function selectRules({scheme, node, rules}: RuleSelection) {
 /** 固定规则顺序，解析后只接受原版式的唯一明细表。每次显式试算创建一次。 */
 export function prepareExcelRuleTrial(input: RuleSelection, layout: string) {
   const rules = selectRules(input)
-  const detail = readSingleExportLayout(layout)?.detailTable['id']
+  const part=readSingleExportLayout(layout)
+  if(!part||!Number.isSafeInteger(input.sheet)||input.sheet<0)throw Error('缺少试算工作表')
+  const detail = part.detailTable['id']
   if (typeof detail !== 'string' || !detail.trim()) throw Error('版式缺少明细表标识')
   return (parsed: unknown) => {
     const lists = isRecord(parsed) && parsed['truncated'] === false ? parsed['tableLists'] : undefined
     const rows = isRecord(lists) && Object.keys(lists).length === 1 && Object.hasOwn(lists,detail) ? lists[detail] : undefined
     if (!Array.isArray(rows) || !rows.length || !rows.every(isRecord)) throw Error('请核对原版式明细表，截断或无明细不能试算')
     if (rows.length > 2000) throw Error('试算最多支持 2000 条明细，不能拆批或截取部分试算')
-    const size = rows.length
-    const positions = new Set(rules.map(rule => rule.id))
-    return {data:{rules, rows}, summarize: (value: unknown) => summarize(value, size, positions)}
+    const origin:TrialOrigin={size:rows.length,sheet:input.sheet,rows:worksheetRows(part,parsed,input.sheet),rules:new Set(rules.map(rule=>rule.id))}
+    return {data:{rules, rows}, summarize: (value: unknown) => summarize(value,origin)}
   }
 }
 
-/** 错误中的 sourceRow 为进入转换器的明细序号，从 1 开始。输出允许过滤、展开或合并。 */
-function summarize(value: unknown, size: number, positions: ReadonlySet<string>) {
+/** 试算的一条可公开诊断，不携带原值或服务错误原文。 */
+type ExcelRuleIssue = Readonly<{
+  /** 当前工作表的一基序号。 */
+  sheetNumber:number
+  /** 可逐格核对时才提供物理行。 */
+  worksheetRow:number|null
+  /** 服务跟踪的输入明细序号，经过合并时只代表报告指向的输入。 */
+  sourceRow:number
+  /** 原方案中实际参与试算的规则键。 */
+  ruleId:string
+}>
+
+/** 固定试算时的输入范围及其可证实的位置。 */
+type TrialOrigin = Readonly<{
+  /** 服务端输入明细数。 */
+  size:number
+  /** 零基工作表序号。 */
+  sheet:number
+  /** 逐格核对后的一基行号。 */
+  rows:readonly number[]|null
+  /** 仅限已发送的规则标识。 */
+  rules:ReadonlySet<string>
+}>
+
+/** 错误中的 sourceRow 为进入转换器的明细序号。界面摘要限十二条，结果视图接收全部位置。 */
+function summarize(value: unknown, origin:TrialOrigin) {
+  const {size,rows,rules,sheet}=origin
   if (!isRecord(value) || value['sourceRowCount'] !== size || !Array.isArray(value['rows'])
     || value['outputRowCount'] !== value['rows'].length || !value['rows'].every(isRecord)
     || !Array.isArray(value['errors'])) throw Error('试算输入或输出数量与明细不符')
-  const issues: string[] = []
+  const issues: ExcelRuleIssue[] = []
   for (const error of value['errors']) {
     if (!isRecord(error)) throw Error('试算错误明细无效')
     const row = error['sourceRow'], id = error['ruleId']
     if (typeof row !== 'number' || !Number.isSafeInteger(row) || row < 1 || row > size
-      || typeof id !== 'string' || !positions.has(id)) throw Error('试算问题未指向原明细与规则')
-    if (issues.length < 12) issues.push(`明细 #${row} / 规则 ${id}`)
+      || typeof id !== 'string' || !rules.has(id)) throw Error('试算问题未指向原明细与规则')
+    issues.push(Object.freeze({sheetNumber:sheet+1,worksheetRow:rows?.[row-1]??null,sourceRow:row,ruleId:id}))
   }
-  const count = value['errors'].length
-  const locations = issues.length ? `（${issues.join('、')}${count > issues.length ? '…' : ''}）` : ''
-  return {
+  const count = issues.length
+  const brief=issues.slice(0,12).map(issue=>
+    `明细 #${issue.sourceRow} / 规则 ${issue.ruleId} / ${issue.worksheetRow===null?'原行待核':`工作表第 ${issue.worksheetRow} 行`}`)
+  const locations = count ? `（${brief.join('、')}${count > 12 ? '…' : ''}）` : ''
+  return Object.freeze({
     warning: count > 0 || !value['rows'].length,
-    summary: `原明细试算 ${positions.size} 条规则，输入 ${size} 条，输出 ${value['rows'].length} 条，问题 ${count} 项${locations}`,
-  }
+    issues:Object.freeze(issues),
+    summary: `原明细试算 ${rules.size} 条规则，输入 ${size} 条，输出 ${value['rows'].length} 条，问题 ${count} 项${locations}`,
+  })
 }

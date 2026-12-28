@@ -180,9 +180,11 @@ function makeTreeHost(runtime:PageRuntime){
   const assertInputScope = captureExcelInputScope()
   const baseline = shallowRef<ExcelImportInput>()
   const summary = ref(''), result = ref(''), changed = ref(false)
+  const showIssues = ref(false)
   const previewTarget = shallowRef<typeof selectedNode.value>(null)
   const reviewState = () => ({
     fixed: !!baseline.value, busy: busy.value, preview: layoutEnabled.value,
+    issues: showIssues.value && !!baseline.value && !draftPending.value && !queryError.value && previewTarget.value===selectedNode.value,
     disabled: locked.value || draftPending.value || !!queryError.value,
     warning: changed.value && !draftPending.value && (!previewTarget.value || previewTarget.value === selectedNode.value),
     title: draftPending.value ? '请先保存或取消修改，再核对导入输入' : ((!previewTarget.value || previewTarget.value === selectedNode.value) && result.value) || summary.value || '尚未固定待导入工作簿',
@@ -198,6 +200,7 @@ function makeTreeHost(runtime:PageRuntime){
     if (reviewState().disabled || compare !== !!baseline.value) return
     const selected = selectedNode.value, node = selected?.['rowid']
     if (preview && (!layoutEnabled.value || typeof node !== 'string' || !node)) return
+    showIssues.value = false
     previewTarget.value = preview ? selected : null
     const original = baseline.value, schemeId = importConfigId.value
     result.value = ''
@@ -223,7 +226,7 @@ function makeTreeHost(runtime:PageRuntime){
       if (!files.length) return
       const file = files[0]?.file
       if (!file || files.length !== 1) throw Error('请只选择一个工作簿')
-      const review = await reviewExcelInput({catalog:directory,design,schemeId,file,original,check,submit,...(order ? {runtime:order} : {}),...(preview && typeof node === 'string' ? {previewNode:node,trial} : {})})
+      const review = await reviewExcelInput({catalog:directory,design,schemeId,file,original,check,submit,...(order ? {runtime:order} : {}),...(preview && typeof node === 'string' ? {preview:{kind:trial?'trial':'layout',node}} : {})})
       check()
       if (submit) {
         if (!order || !review.prepared) throw Error('未准备原导入命令')
@@ -234,6 +237,7 @@ function makeTreeHost(runtime:PageRuntime){
         baseline.value = review.baseline
         summary.value = `已固定 ${file.name}，${review.nodes} 个节点、${review.fields} 条映射、${review.rules} 条规则`
       } else if (review.preview) {
+        showIssues.value = review.preview.issues
         changed.value = review.preview.warning
         result.value = '版式预检，' + review.preview.summary + '，未执行导入'
       } else {
@@ -325,6 +329,7 @@ function makeTreeHost(runtime:PageRuntime){
     if (command === 'excel.design.releaseInput') {
       if (!busy.value) {
         baseline.value = undefined
+        showIssues.value = false
         summary.value = result.value = ''
         changed.value = false
       }

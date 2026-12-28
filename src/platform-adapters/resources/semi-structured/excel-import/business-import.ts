@@ -14,12 +14,18 @@ import {captureImportSubmission,type ExcelTargetBinding} from './catalog/submiss
 
 /** 原业务行可以是参数来源，也可以是明确配置日志引用的导入目标。 */
 type BusinessImportSource = Readonly<{
-  /** 复核只读，不能重新提交。 */
-  kind:'import'|'verify'
   /** 只由已发布动作选择，复核必须重现同一模式。 */
   mode:'scheme'|'snapshot'
   /** 目标模式已由本次静态发布声明唯一确定。 */
   binding:ExcelTargetBinding
+}> & Readonly<{
+  /** 正式提交只发起一次。 */
+  kind:'import'
+}|{
+  /** 复核只读，不能重新提交。 */
+  kind:'verify'
+  /** 仅对明确指定的已保存节点重解析原文件。 */
+  sourceNodeId:string|null
 }>
 
 /** 在业务调用拥有的临时配置实例中核对当前保存的方案。 */
@@ -64,12 +70,40 @@ export async function importBusinessWorkbook(call:BusinessFileCall, source:Busin
     if (source.kind==='verify') {
       if (!original) throw Error('复核缺少目标行或原提交凭据')
       const result=await submission.read(original)
+      const nodeId=source.sourceNodeId
+      const locate=async()=>{
+        if (nodeId===null) return null
+        const target=result.targets[0]
+        if (result.targetScope!=='exact'||result.targets.length!==1||!target||!submission.sourceField||
+          (result.target??result.batch).status!=='success') throw Error('未核到原批唯一目标行')
+        if (!await ui.showConfirm('将上传所选原工作簿，只读解析并按原目标键定位工作表行，不执行导入。是否继续？','定位原工作表行')) {
+          throw Error('已取消原表定位，未上传')
+        }
+        await verify()
+        submission.check()
+        const primaryField=await submission.sourceField()
+        const origin={projectId,nodeId,primaryField,target}
+        const located=await reviewExcelInput({...input,original:first.baseline,preview:{kind:'source',origin}})
+        const position=located.preview?.source
+        if (located.changes.length||!position) throw Error('原方案或工作簿已变化，未确认来源行')
+        await verify()
+        const latest=await submission.read(original)
+        const current=latest.targets[0]
+        if (latest.targetScope!=='exact'||latest.targets.length!==1||current?.key!==target.key||
+          current.logId!==target.logId||current.detailKey!==target.detailKey||current.model!==target.model||
+          current.db!==target.db||current.table!==target.table||(latest.target??latest.batch).status!=='success') {
+          throw Error('原目标或批次在定位中变化')
+        }
+        return Object.freeze({...target,nodeId,...position})
+      }
+      const row=await locate()
       const review=await reviewExcelInput({...input,original:first.baseline})
       if (review.changes.length) throw Error('复核中导入输入已变化')
       await verify()
       submission.check()
-      return Object.freeze({...result,receipt:'reviewed',replayAllowed:false,
-        message:`原批输入与本次复核一致，未执行导入。${result.message}`} as const)
+      const location=row?`原件同键位于工作表 ${row.sheetNumber} 第 ${row.worksheetRow} 行（明细 ${row.sourceRow}），不推断逐行写入。`:''
+      return Object.freeze({...result,receipt:'reviewed',replayAllowed:false,sources:Object.freeze(row?[row]:[]),
+        message:`原批输入与本次复核一致，未执行导入。${location}${result.message}`} as const)
     }
     const execution=source.mode==='snapshot'?'按本次核定的工作表配置执行，不传外部参数。':'按已保存方案和业务参数执行。'
     const notice=`${execution}为复核本次导入，上传名将使用 ${submission.uploadName}。本地文件不变。`

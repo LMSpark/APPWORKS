@@ -22,4 +22,5 @@
 
 - `business.readExcelImport` 从所选目标行的 `logField` 反查。结果 `target` 单独复核当前行，`targets` 仅列原批首屏最多 20 条。
 - `business.verifyExcelImport` 用原方案、工作簿和 `evidenceField` 复核。参数行可另配同场景的 `targetViewKey` 和 `targetLogField`，不与 `logField` 混用。需要精确核对时，再将 `targetKeyField` 指向原参数行中可读的正式目标键字段。该配置仅用于独立复查，按键下推，不扫描分页。
+- 需要定位原件时，在精确复核命令中静态指定 `sourceNodeId`。用户再次选定同一工作簿并单独同意上传后，使用只读版式预检。仅支持 v3 单节点单明细、无过滤、无导入转换、直接文本主键。按原格跳过空行，拒绝填充主键、重复目标键、截断或批次变化。通过 `resultPath=sources` 读取同键目标和 `nodeId`、`sheetNumber`、`worksheetRow`、`sourceRow`，后三者依次为从 1 开始的工作表、原件行、明细序号。重解析只证明原件中存在同键行。
 - 结果视图通过 `resultPath=targets` 接收模型、主键、日志键、物理库表和明细键 `detailKey`，通过 `resultPath=records` 接收原分表写入记录。`targetScope` 为 `exact`、`page`、`none` 或 `pending`。未核实时 `visibility=unverified`，不能将空数组显示为零写入。目标键不能还原源行次序，`rowOutcome=unknown` 时禁止重发。

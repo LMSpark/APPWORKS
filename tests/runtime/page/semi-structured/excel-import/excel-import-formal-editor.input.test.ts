@@ -222,13 +222,14 @@ it('sends only selected detail rows and projected rules on explicit trial and di
   const trials: unknown[] = []
   vi.spyOn(state.http, 'request').mockImplementation(async config => {
     if (config.url === '/api/File/excel-transform/layout/preview') return {Code:200,Result:{
-      gridRowCount:6,sourceRowCount:6,truncated:false,sections:[{}],messages:['layout.version=3'],
-      highlights:[{row:4,col:0,role:'list',field:'code'}],tableLists:{[detail]:[{code:'item'}]},tableForms:{other:{title:'hidden'}},
+      sheetIndex:0,gridRowCount:6,sourceRowCount:6,truncated:false,sections:[{listStartRow:5,listEndRow:5}],messages:['layout.version=3'],
+      highlights:['','item'].map((raw,i)=>({row:4+i,col:0,role:'list',field:'code',raw,value:raw})),
+      tableLists:{[detail]:[{code:'item'}]},tableForms:{other:{title:'hidden'}},
     }}
     if (config.url !== '/api/File/excel-transform/preview') return request(config)
     trials.push(config.data)
     if (trials.length === 2) scope.tenant = 'other'
-    return {Code:200,Result:{sourceRowCount:1,outputRowCount:0,rows:[],errors:[{ruleId:'R1',sourceRow:1,message:'private'}]}}
+    return {Code:200,Result:{sourceRowCount:1,outputRowCount:0,rows:[],errors:Array(15).fill({ruleId:'R1',sourceRow:1,message:'private'})}}
   })
   const {wrapper,click} = await open('E1','/editor',browse)
   const see = (text:string) => vi.waitFor(() => expect(wrapper.text()).toContain(text))
@@ -241,13 +242,17 @@ it('sends only selected detail rows and projected rules on explicit trial and di
   await see('扫描明细行号 5')
   expect(trials).toHaveLength(0)
   await click('上传并试算明细规则')
-  await see('明细 #1 / 规则 R1')
+  await see('明细 #1 / 规则 R1 / 工作表第 6 行')
+  await see('工作表行号')
+  expect(wrapper.text()).toContain('规则编号')
+  await vi.waitFor(()=>expect(wrapper.findAll('tr').filter(row=>row.text().replace(/\s/g,'')==='161R1')).toHaveLength(15))
   expect(wrapper.text()).not.toContain('private')
   expect(trials).toEqual([{rows:[{code:'item'}],rules:[expect.objectContaining({id:'R1',config_id:'C1'})]}])
   expect(JSON.stringify(trials)).not.toContain('description')
   await click('上传并试算明细规则')
   await vi.waitFor(() => expect(trials).toHaveLength(2))
   await vi.waitFor(() => expect(wrapper.text()).not.toContain('明细 #1 / 规则 R1'))
+  expect(wrapper.text()).not.toContain('工作表行号')
   scope.tenant = 'tenant'
   expect(state.http.saves).toEqual([])
 })
@@ -409,7 +414,7 @@ it.each(['snapshot','snapshot-lost','snapshot-exact','snapshot-other','insert','
         ui:{browseFiles:browse,showConfirm,downloadFile:vi.fn()}})
       try{
         const reopened=await next.run()
-        expect(reopened).toMatchObject({receipt:'reviewed',target:insert?null:{key:'O1',logId:'L3'},records:[{key:'D3'}]})
+        expect(reopened).toMatchObject({receipt:'reviewed',sources:[],target:insert?null:{key:'O1',logId:'L3'},records:[{key:'D3'}]})
         if (snapshot) expect(reopened).toMatchObject({targetScope:mode==='snapshot-exact'?'exact':'page',
           targets:[{model:'Order',key:mode==='snapshot-exact'?'O27':'O1',logId:'L3',rowOutcome:'unknown',detailKey:'D3'}]})
         const file=state.http.records['Base_ImportData_log']![0]!
@@ -426,5 +431,70 @@ it.each(['snapshot','snapshot-lost','snapshot-exact','snapshot-other','insert','
     expect(f.view.currentRow?.['sourceLog']).toBe('L2')
     await expect(f.run()).rejects.toThrow('禁止重发')
     expect(writes).toBe(1)
+  }finally{spy.mockRestore();f.runtime.dispose()}
+})
+
+it('reopens a submitted target to locate its exact workbook row, with separate consent and no second import',async()=>{
+  const {scheme,fields}=completeDesign()
+  const projectId='D99A1DCE9894698799101EFD70F8FC76'
+  const records=state.http.records, nodes=records['Base_ImportData_Config']!
+  const part=readSingleExportLayout(seedLayout())!
+  part.document['enabled']=true
+  part.rootTable['table']='db@master'
+  part.detailTable['table']='db@orders'
+  part.list['fields']=[{name:'order_id',locate:{mode:'listColumn',column:'A'}}]
+  const layout=JSON.stringify(part.document)
+  const detail=String(part.detailTable['id'])
+  scheme['transform_enabled']=0
+  nodes.splice(1)
+  fields.splice(1)
+  fields[0]!['name']='order_id'
+  Object.assign(nodes[0]!,{sheet:0,relatedappid:projectId,table:'db@orders',sheet_layout_json:layout})
+  records['Base_AppAndSource_Relation']=[{rowid:'R1',sysid:projectId,conid:'D1',conName:'db'}]
+  const request=state.http.request.bind(state.http)
+  let writes=0, previews=0, moved=false
+  const spy=vi.spyOn(state.http,'request').mockImplementation(async config=>{
+    if(config.url===`/api/FormDesign/menus/withPermissions/${projectId}/U1`)return menuGrant({...permitted,hasPermission:true})
+    if(config.url==='/api/File/excel-transform/layout/preview'){
+      previews++
+      if(!(config.data instanceof FormData))throw Error('未取得工作簿')
+      expect(config.data.get('layoutJson')).toBe(layout)
+      if(previews===2)moved=true
+      return {Code:200,Result:{sheetIndex:0,sourceRowCount:6,gridRowCount:6,truncated:false,sections:[{listStartRow:5,listEndRow:5}],
+        messages:['layout.version=3'],highlights:['','O1'].map((raw,index)=>({field:'order_id',role:'list',row:4+index,col:0,raw,value:raw})),
+        tableLists:{[detail]:[{order_id:'O1'}]}}}
+    }
+    if(config.url!=='/api/File/importExcel')return request(config)
+    config.onTransportAttempt?.(true)
+    writes++
+    const file=config.data instanceof FormData?config.data.get('upCtrl_Input'):null
+    if(!(file instanceof File))throw Error('未收到导入原件')
+    records['Base_ImportData_log']=[{rowid:'L3',batch_id:'L3',type:'excel',import_status:'success',uploadFileName:file.name}]
+    records['Base_ImportData_log_table']=[{rowid:'D3',log_id:'L3',db_name:'db',table_name:'orders',row_count:1}]
+    return {Code:200,Type:'success',Message:'导入成功'}
+  })
+  const showConfirm=vi.fn(async()=>true)
+  const context={projectId,targetLog:()=>moved?'L4':writes?'L3':'L2',ui:{browseFiles:browse,showConfirm,downloadFile:vi.fn()}}
+  const input={...binding,schemeId:'E1',paramsField:'params',valuesField:'values',logField:'sourceLog'}
+  const f=await businessPage({...context,command:'business.importExcel',input})
+  try{
+    const result=await f.run()
+    if(!result||typeof result!=='object'||!('proofs' in result)||!Array.isArray(result.proofs))throw Error('缺少原凭据')
+    const evidence:unknown=result.proofs[0]?.receipt
+    if(typeof evidence!=='string')throw Error('缺少原凭据')
+    f.runtime.dispose()
+    const next=await businessPage({...context,command:'business.verifyExcelImport',evidence,input:{...input,evidenceField:'receipt',sourceNodeId:'C1'}})
+    try{
+      showConfirm.mockResolvedValueOnce(false)
+      await expect(next.run()).rejects.toThrow('取消')
+      expect(previews).toBe(0)
+      const reply=await next.run()
+      expect(reply).toMatchObject({receipt:'reviewed',rowOutcome:'unknown',replayAllowed:false,
+        sources:[{nodeId:'C1',model:'Order',key:'O1',logId:'L3',detailKey:'D3',sheetNumber:1,sourceRow:1,worksheetRow:6}]})
+      expect(JSON.stringify(reply)).not.toContain('order_id')
+      await expect(next.run()).rejects.toThrow(/日志键|换批|变化/)
+      expect(moved).toBe(true)
+      expect(writes).toBe(1)
+    }finally{next.runtime.dispose()}
   }finally{spy.mockRestore();f.runtime.dispose()}
 })

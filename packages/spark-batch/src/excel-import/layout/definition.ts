@@ -55,7 +55,8 @@ export function readSingleExportLayout(raw:unknown):ExcelSingleExportLayout|unde
  }
  return {document,rootTable,detailTable,form,list,block,indexes}
 }
-function column(value:unknown):number{
+/** 将原版式列名换成一基列号，保存和读取格位使用同一边界。 */
+export function column(value:unknown):number{
  if(typeof value!=='string'||!/^[A-Z]{1,3}$/.test(value))throw Error('列号须为大写Excel列名')
  const result=[...value].reduce((total,char)=>total*26+char.charCodeAt(0)-64,0)
  if(result>16384)throw Error('列号超过Excel范围');return result

@@ -16,4 +16,6 @@ Excel 批量导入的版式、转换规则和 PDF 校验的原次恢复。保留
 
 [版式预检](src/excel-import/preview.ts)由[原设计场景](../../src/platform-adapters/resources/semi-structured/excel-import/layout-preview.ts)接收。仅在主动预检、同一工作簿和保存配置均未变化时上传。v3 高亮按零基行转换，扫描行可能包含空行。截断指网格范围，解析明细数和源行号都不能当作已写入的记录。
 
+[工作表行定位](src/excel-import/source-position.ts)按原格判断空行。试算的 `sourceRow` 指输入明细序号，`worksheetRow` 才是工作表行号。无法逐格还原时保留明细序号，工作表行号为空。问题视图列全部问题，摘要只列前十二项。原批目标复查另须核对直接文本主键与原格，禁止把同键定位用于重发或判断写入成功。
+
 在根目录运行 `pnpm --filter @spark-appworks/spark-batch run test:run` 验证包内合同。

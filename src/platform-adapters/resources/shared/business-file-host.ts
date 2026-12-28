@@ -170,7 +170,10 @@ export function createBusinessFileHost(source:PublishedPageCommandSource, intera
           const target=scoped?captureImportTarget(source,request,exact?call.read('targetKeyField'):null):null
           if (logField && target) throw Error('不能同时绑定原行和独立目标视图')
           const binding=logField===null?{logField,targetView:target}:{logField,targetView:null}
-          return await importBusinessWorkbook(request,{kind:name==='business.verifyExcelImport'?'verify':'import',mode,binding})
+          const sourceNodeId=Object.hasOwn(fixed,'sourceNodeId')?call.options('sourceNodeId'):null
+          if (sourceNodeId!==null && (name!=='business.verifyExcelImport'||!(logField||exact))) throw Error('仅精确复核原目标时可定位原工作表行')
+          if (name==='business.verifyExcelImport') return await importBusinessWorkbook(request,{kind:'verify',mode,binding,sourceNodeId})
+          return await importBusinessWorkbook(request,{kind:'import',mode,binding})
         }
         const {deliverBusinessReport} = await import('../integration/report/business-output')
         return await deliverBusinessReport(request,name === 'business.downloadReport' ? 'download' : name === 'business.verifyReport' ? 'verify' : 'export')

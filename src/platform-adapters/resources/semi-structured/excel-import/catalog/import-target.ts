@@ -86,7 +86,12 @@ export function captureImportTargetReader(origin:ExcelImportOrigin,baseline:Exce
     const db=relation.conName, table=registered.sourceName
     checkOrigin(JSON.stringify([registered.id,registered.sourceId,registered.sourceTableId,table,relation.rowid,db,key.id,key.name,column.id]))
     baseline?.assertTarget({projectId:execution.projectId,db,table})
-    return {model,db,table}
+    const fields=view.fieldProjection.filter(field=>field.viewField===pk)
+    const field=fields[0]
+    const primaryField=fields.length===1 && field?.source==='resource' && field.primaryKey && field.output &&
+      field.resourceFieldId===key.id && field.resourceField===pk && field.type==='string' && !field.expression &&
+      !field.valueFunction ? key.name : null
+    return {model,db,table,primaryField}
   }
 
   // 查询条件始终在原视图的权限和固定范围内下推。精确查不因位于首屏以外而漏掉原行。
@@ -120,6 +125,11 @@ export function captureImportTargetReader(origin:ExcelImportOrigin,baseline:Exce
   }
   return {
     verify,
+    async sourceField() {
+      const {primaryField}=await verify()
+      if (!primaryField?.trim()||primaryField.toLowerCase().startsWith('lingma_sys_')) throw Error('目标未登记直接文本主键')
+      return primaryField
+    },
     async currentLog(key:string) {
       await verify()
       const row=(await query({key,logId:null}))[0]

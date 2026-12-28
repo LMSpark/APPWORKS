@@ -4,7 +4,7 @@
  * 边界：文件不进入查询上下文和业务行。离开原实例或选中行立即失效，禁止调用导入写入。
  * AI用途：为设计器提供本次解析的脱敏摘要。
  */
-import {assertExcelPreviewSheet, type prepareExcelRuleTrial, readExcelLayoutPreview} from '@spark-appworks/spark-batch'
+import {assertExcelPreviewSheet,type ExcelSourcePosition,type prepareExcelSourceLookup,type prepareExcelRuleTrial,readExcelLayoutPreview} from '@spark-appworks/spark-batch'
 import type {BindReadonlyCommandQueryOptions, DataSet, DataSpaceRequestScope, DataView} from '@spark-appworks/spark-data'
 import {isRecord, type HttpClientBase} from '@spark-appworks/spark-utils'
 import {fingerprint} from '../../../api/request-input-shared'
@@ -20,6 +20,22 @@ type PreviewBinding = Readonly<{
   /** 已释放的页面实例不得接收预检结果。 */
   assertCurrent(): void
 }>
+/** 只读请求只允许一种用途，查原键时禁止派发试算。 */
+type PreviewOperation = Readonly<{
+  /** 只展示工作表版式摘要。 */
+  kind:'layout'
+}|{
+  /** 原方案明细试算，不执行保存。 */
+  kind:'trial'
+  /** 选择原节点规则和解析后明细。 */
+  select:ReturnType<typeof prepareExcelRuleTrial>
+}|{
+  /** 复核指定目标在原工作簿中的位置。 */
+  kind:'source'
+  /** 仅返回经原格与目标键双重核对的坐标。 */
+  locate:ReturnType<typeof prepareExcelSourceLookup>['locate']
+}>
+
 /** 单次显式预检输入，结束后解除与视图的关联。 */
 type PreviewRequest = Readonly<{
   /** 本次与固定输入字节一致的原工作簿。 */
@@ -30,8 +46,8 @@ type PreviewRequest = Readonly<{
   layout: string
   /** 解析默认工作表的零基序号，必须与版式区域一致。 */
   sheet: number
-  /** 仅限本人选择试算时固定的原节点规则。 */
-  trial: ReturnType<typeof prepareExcelRuleTrial> | undefined
+  /** 本人明确选择的版式、规则试算或原始行定位。 */
+  operation: PreviewOperation
   /** 复核原行权限、节点选择和待处理的修改。 */
   check(): void
 }>
@@ -45,15 +61,19 @@ export function excelPreviewBindings(id: string, input: PreviewBinding) {
       input.assertCurrent()
       if (view.destroyed || view.dataSet?.scenarioId !== scenario || view.dataSet.getView(table) !== view) throw Error('版式预检实例已失效')
     }
+    // 上传请求用完即释。结果守卫只持有原节点、会话和查询复核动作，供标准表格读取。
+    function resultGuard(node:string,verify:PreviewRequest['check'],identity:ReturnType<typeof fingerprint>) {
+      return () => {
+        guard()
+        if (view.queryContext['nodeId']!==node || fingerprint(input.readScope())!==identity) throw Error('预检执行域或原节点已变化')
+        verify()
+      }
+    }
     function capture() {
       guard()
-      const request = active.get(view), scope = input.readScope(), identity = fingerprint(scope)
+      const request = active.get(view), scope = input.readScope()
       if (!request || !scope.token || !scope.headers['X-AppId'] || !scope.headers['tenant-id']) throw Error('请在当前应用重新选择工作簿')
-      const check = () => {
-        guard()
-        if (request !== active.get(view) || view.queryContext['nodeId'] !== request.node || fingerprint(input.readScope()) !== identity) throw Error('预检执行域或原节点已变化')
-        request.check()
-      }
+      const check=resultGuard(request.node,request.check,fingerprint(scope))
       check()
       return {request, scope, check}
     }
@@ -61,7 +81,11 @@ export function excelPreviewBindings(id: string, input: PreviewBinding) {
       resource: {resourceType:'logical-view', resourceId:'excel:layout-preview'}, derivedQueries:'bound-view-only', guard,
       captureQueryInputs: () => capture().check,
       loadRows: async () => {
-        const {request, scope, check} = capture()
+        const {request, scope, check:verify} = capture()
+        const check=()=>{
+          if (active.get(view)!==request) throw Error('预检请求已失效')
+          verify()
+        }
         const data = new FormData()
         data.append('file', request.file)
         data.append('sheetIndex', String(request.sheet))
@@ -73,9 +97,11 @@ export function excelPreviewBindings(id: string, input: PreviewBinding) {
         check()
         if (!isRecord(response) || response['Code'] !== 200) throw Error('版式预检未取得有效响应，未执行导入')
         const result = readExcelLayoutPreview(response['Result'], request.sheet)
-        if (!request.trial) return [{id:request.node, ...result}]
+        const {operation}=request
+        if (operation.kind==='layout') return [{id:request.node, ...result}]
+        if (operation.kind==='source') return [{id:request.node,...result,...operation.locate(response['Result'])}]
         if (result.warning) throw Error('请先核对版式预检中的截断、明细或解析提示，未发送明细试算')
-        const trial = request.trial(response['Result'])
+        const trial = operation.select(response['Result'])
         check()
         const transformed = await input.http.request<unknown>({
           url:'/api/File/excel-transform/preview', method:'POST', headers:{...scope.headers,'X-FormKey':scenario},
@@ -84,13 +110,22 @@ export function excelPreviewBindings(id: string, input: PreviewBinding) {
         check()
         if (!isRecord(transformed) || transformed['Code'] !== 200) throw Error('规则试算未取得有效响应，未执行导入')
         const checked = trial.summarize(transformed['Result'])
-        return [{id:request.node, warning:checked.warning, summary:`${result.summary}。${checked.summary}`}]
+        const first={id:request.node,warning:checked.warning,summary:`${result.summary}。${checked.summary}`}
+        if (!checked.issues.length) return [first]
+        return checked.issues.map((issue,index)=>({
+          ...(index===0?first:{id:`${request.node}:${index}`}),...issue,
+        }))
       },
     }
   }}
 }
 
-/** 独立读取的配置必须与原视图中本人选择且可读的节点一致。 */
+function position(value:unknown): number {
+  if (typeof value!=='number'||!Number.isSafeInteger(value)||value<1) throw Error('未取得完整的原工作表位置')
+  return value
+}
+
+/** 设计器与原批复查都只读已固定的节点及版式。只向业务调用返回定位坐标。 */
 export async function previewExcelLayout(design: DataSet, request: PreviewRequest) {
   const view = design.getView(table)
   if (!view || view.dataTable?.resourceId !== 'excel:layout-preview' || active.has(view)) throw Error('当前预检不可用或正在进行')
@@ -102,9 +137,19 @@ export async function previewExcelLayout(design: DataSet, request: PreviewReques
     const result = await view.requestRefresh({defer:false})
     request.check()
     if (result.refreshStatus !== 'read') throw view.loadingError ?? result.error ?? Error('未取得本次版式预检结果')
-    const rows = view.readSnapshot().rows, row = rows[0]
-    if (rows.length !== 1 || row?.['id'] !== request.node || typeof row['summary'] !== 'string' || typeof row['warning'] !== 'boolean') throw Error('版式预检结果与原节点不符')
-    return {summary:row['summary'],warning:row['warning']}
+    // 本地只读投影未分页，total 是该次投影的行数，不充当服务端业务总数。
+    const {rows,total} = view.readSnapshot(), row = rows[0]
+    if (rows.length!==total || row?.['id'] !== request.node || typeof row['summary'] !== 'string' || typeof row['warning'] !== 'boolean') throw Error('版式预检结果与原节点不符')
+    const issues=request.operation.kind==='trial' && typeof row['ruleId']==='string'
+    if (!issues && rows.length!==1) throw Error('版式读取范围异常')
+    for (const [index,item] of rows.entries()) {
+      if (item['id']!==(index===0?request.node:`${request.node}:${index}`) ||
+        issues && (typeof item['ruleId']!=='string'||!item['ruleId'])) throw Error('试算明细与原节点不符')
+    }
+    const source:ExcelSourcePosition|null=request.operation.kind==='source'
+      ? Object.freeze({sheetNumber:position(row['sheetNumber']),worksheetRow:position(row['worksheetRow']),sourceRow:position(row['sourceRow'])})
+      : null
+    return {summary:row['summary'],warning:row['warning'],issues,source}
   } finally {
     active.delete(view)
   }

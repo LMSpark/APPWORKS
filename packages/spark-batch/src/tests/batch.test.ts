@@ -78,7 +78,7 @@ it('uses only enabled import rules on this node and reconciles errors by parsed 
   const text = JSON.stringify(layout)
   const detail = String(readSingleExportLayout(text)?.detailTable['id'])
   const rule = {scheme_id:'S', config_id:'N', id:'R1', enabled:1, sort_order:1, config_json:'{}', description:'private'}
-  const input = {scheme:{rowid:'S',transform_enabled:1}, node:'N', rules:[rule]}
+  const input = {scheme:{rowid:'S',transform_enabled:1}, node:'N', sheet:0, rules:[rule]}
   const select = prepareExcelRuleTrial({...input, rules:[
     {...rule, id:'R2', sort_order:2, config_json:'{"executionScope":"BOTH"}'},
     {...rule,id:'export',config_json:'{"executionScope":"EXPORT"}'}, {...rule,enabled:0},

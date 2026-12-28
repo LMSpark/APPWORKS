@@ -25,7 +25,7 @@
 
 2026-12-21 [第 1272 批](../data-space-retirement-ledger.md#appworks-pdf-task-1272)（03-07-01-04）接入[批量包的任务核验](03-07-05-02-batch-results.md#03-07-05-02-03)。[冷开后重查](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-execution-resources.test.ts#L143)返回不同任务时，原恢复定位保留，读回原任务才清理。
 
-2026-12-22 [第 1277 批](../data-space-retirement-ledger.md#appworks-excel-input-1277)（03-07-01-01，本地已验）。[设计器](../../src/views/features/data-platform/semi-structured/excel-import/ui/excel-import-editor-page.vue#L188)允许固定、重选复核及解除。用两张工作表验证未选中节点的变更，原查询和草稿不变。仅比较已保存声明和待导入文件，未核模板当前字节，未执行 03-07-01-02。
+2026-12-22 [第 1277 批](../data-space-retirement-ledger.md#appworks-excel-input-1277)（03-07-01-01，本地已验）。[设计器](../../src/views/features/data-platform/semi-structured/excel-import/ui/excel-import-editor-page.vue#L190)允许固定、重选复核及解除。用两张工作表验证未选中节点的变更，原查询和草稿不变。仅比较已保存声明和待导入文件，未核模板当前字节，未执行 03-07-01-02。
 
 2026-12-22 [第 1279 批](../data-space-retirement-ledger.md#appworks-physical-sources-1279)（03-07-01-01，本地已验）。[配置命令](../../src/platform-adapters/resources/semi-structured/excel-import/configuration-edit.ts#L191)在联合应用前重读目标及完整字段。类型、原键和库关系改变都不写入，保留原配置及草稿。表和视图的引用复核对象路径与两个字段。原回执未决时不重新选用或重发。逐行导入另验。
 
@@ -49,7 +49,7 @@
 
 03-07-01-02 仍受正式合同阻塞。[按工作表导入](../../backend-api-contracts/endpoints.ts#L1184)和[按编码导入](../../backend-api-contracts/endpoints.ts#L1209)已登记文件和参数，两者响应内容类型均为 unknown。需导入服务方明确批准版本、原批次与来源行、逐目标许可、未处理与拒绝原因、实际输出键、结果未知时原批次查询合同。恢复后用混合结果批次验证，接收人按输出键独立重开，未知不重发。
 
-第 928 批（03-07-01-01，版式引用和位置）。版式声明 configId 时，[主表](../../src/platform-adapters/resources/semi-structured/excel-import/layout/references.ts#L65)和[直接明细](../../src/platform-adapters/resources/semi-structured/excel-import/layout/references.ts#L85)分别核对原配置键，未声明仍按唯一物理来源及父子关系核验。[固定格](../../packages/spark-batch/src/excel-import/layout/definition.ts#L85)不能占用可能的明细行或随明细移动的表尾。核验[同来源换键和扩展保留](../../tests/runtime/page/semi-structured/excel-import/layout/references.test.ts#L79)、[第二行导致冲突时保留草稿](../../tests/runtime/page/semi-structured/excel-import/layout/references.test.ts#L112)、[相邻位置和动态同列](../../tests/runtime/page/semi-structured/excel-import/layout/definition.test.ts#L39)。实际工作簿一行、两行的输出仍待正式验证。
+第 928 批（03-07-01-01，版式引用和位置）。版式声明 configId 时，[主表](../../src/platform-adapters/resources/semi-structured/excel-import/layout/references.ts#L65)和[直接明细](../../src/platform-adapters/resources/semi-structured/excel-import/layout/references.ts#L85)分别核对原配置键，未声明仍按唯一物理来源及父子关系核验。[固定格](../../packages/spark-batch/src/excel-import/layout/definition.ts#L86)不能占用可能的明细行或随明细移动的表尾。核验[同来源换键和扩展保留](../../tests/runtime/page/semi-structured/excel-import/layout/references.test.ts#L79)、[第二行导致冲突时保留草稿](../../tests/runtime/page/semi-structured/excel-import/layout/references.test.ts#L112)、[相邻位置和动态同列](../../tests/runtime/page/semi-structured/excel-import/layout/definition.test.ts#L39)。实际工作簿一行、两行的输出仍待正式验证。
 
 第 927 批（03-07-01-01，模板原件核验）。[场景声明](../../config/pages/semi-structured/excel-import-catalog/pagedata.json#L22)经[应用装配](../../src/platform-adapters/data-space/runtime.ts#L237)绑定[只读核验](../../src/platform-adapters/resources/semi-structured/excel-import/catalog/template.ts#L188)，按原上传命令键、回执定位和所选文件逐字节核对。[同路径同长度换件](../../tests/runtime/page/structured-config/catalog/excel-template.test.ts#L175)覆盖写回前后、重试与保留。[核验失败](../../tests/runtime/page/structured-config/catalog/excel-template.test.ts#L200)保留已写路径，重读不重写，操作结束后旧快照失效。[缺少核验视图](../../tests/runtime/page/structured-config/catalog/excel-template.test.ts#L225)不上传。正式发布与执行间的换版仍需服务端不可变版本及条件提交。
 

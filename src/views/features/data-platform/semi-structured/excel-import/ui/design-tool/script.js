@@ -65,6 +65,7 @@ function bindReleaseInput() {
   const state = tree?.reviewState()
   return {disabled: !state?.fixed || state.busy}
 }
+function bindTrialIssues() { return {visible:tree?.reviewState().issues === true} }
 function RenderExcelInputReview() {
   const state = tree?.reviewState()
   if (!state) return null

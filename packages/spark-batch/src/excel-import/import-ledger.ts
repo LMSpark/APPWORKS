@@ -84,7 +84,7 @@ type ExcelRowOutcome = Readonly<{
 }>
 
 /** 能按业务键独立重读的目标，以及该目标所属的分表明细。 */
-type ExcelTargetReceipt = ImportTarget & ExcelRowOutcome & Omit<ExcelTargetScope,'key'> & Readonly<{
+export type ExcelTargetReceipt = ImportTarget & ExcelRowOutcome & Omit<ExcelTargetScope,'key'> & Readonly<{
   /** 指定库表在本次文件日志下的明细主键。 */
   detailKey:string
 }>

@@ -4,7 +4,7 @@
  * 边界：只读取配置和已保存模板字节，字段沿用正式视图声明，不取来源业务行，不提交导入或改动用户选择。
  * AI用途：复核时重新选件并取完整配置与模板摘要，不把当前节点、模板路径、最后修改时间或本地缓存当成原版本。
  */
-import {ExcelImportInput, type ExcelImportRuntime, prepareExcelRuleTrial} from '@spark-appworks/spark-batch'
+import {ExcelImportInput, type ExcelImportRuntime, type ExcelSourceTarget, prepareExcelRuleTrial,prepareExcelSourceLookup} from '@spark-appworks/spark-batch'
 import type {DataSet, DataViewFilterTree} from '@spark-appworks/spark-data'
 import {fingerprint} from '../../../api/request-input-shared'
 import {lowcodeApi} from '../../../lowcode-http'
@@ -48,6 +48,19 @@ async function readTemplateDigest(input: TemplateDigestRead): Promise<string> {
   return digest
 }
 
+/** 一次读取仅能指定一个用途。原批查证必须由已核对的目标和原节点发起。 */
+type ExcelPreviewSelection = Readonly<{
+  /** 仅对当前选中的已保存设计节点解析或试算。 */
+  kind:'layout'|'trial'
+  /** 设计场景当前行的正式键。 */
+  node:string
+}|{
+  /** 从已复核的原批目标反查工作表位置。 */
+  kind:'source'
+  /** 原录入应用、已发布节点和精确目标，不能由设计器选择替代。 */
+  origin:ExcelSourceTarget
+}>
+
 /** 在同一次设计调用内核对工作簿和完整的已保存方案，原基准为空仅表示首次固定。 */
 type ExcelInputReviewRequest = Readonly<{
   /** 本次调用的方案目录。 */
@@ -58,10 +71,8 @@ type ExcelInputReviewRequest = Readonly<{
   schemeId: string
   /** 用户刚选择的工作簿，仅显式预检且复核一致才交解析服务。 */
   file: File
-  /** 预检前由本人选定的原节点，普通复核不得设置。 */
-  previewNode?: string
-  /** 显式选择明细规则试算才允许发送解析行。 */
-  trial?: boolean
+  /** 只有选定预检或明确同意原件复查时才上传工作簿。 */
+  preview?:ExcelPreviewSelection
   /** 复核始终保留初次基准。 */
   original: ExcelImportInput | undefined
   /** 原业务操作唯一的参数和关联值。 */
@@ -103,7 +114,7 @@ export async function reviewExcelInput(input: ExcelInputReviewRequest) {
   check()
   const source = {schemeId, scheme, nodes, fields, rules, file, templateDigest,...(input.runtime ? {runtime:input.runtime} : {})}
   if (input.submit) {
-    if (!original || !input.runtime || input.previewNode) throw Error('正式导入缺少原基准或运行输入')
+    if (!original || !input.runtime || input.preview) throw Error('正式导入缺少原基准或运行输入')
     const projectId = lowcodeApi.readRequestScope().headers['X-AppId']
     if (!projectId) throw Error('正式导入缺少当前应用')
     const prepared = await original.prepareImport({...source,projectId,runtime:input.runtime})
@@ -113,15 +124,25 @@ export async function reviewExcelInput(input: ExcelInputReviewRequest) {
   const baseline = original ?? await ExcelImportInput.capture(source)
   const changes = original ? await original.compare(source) : []
   check()
-  if (input.previewNode && original && !changes.length) {
-    const node = input.previewNode
+  const selection=input.preview
+  if (selection && original && !changes.length) {
+    if (selection.kind==='source') {
+      const {origin}=selection
+      const {sheet,layout,locate}=prepareExcelSourceLookup({...origin,scheme,nodes,fields,rules})
+      const preview=await previewExcelLayout(design,{file,node:origin.nodeId,sheet,layout,operation:{kind:'source',locate},check})
+      check()
+      return {baseline,changes,preview,nodes:nodes.length,fields:fields.length,rules:rules.length}
+    }
+    const node = selection.node
     const matches = nodes.filter(row => row['rowid'] === node)
     const sheet = matches[0]?.['sheet'], layout = matches[0]?.['sheet_layout_json']
     const sourceView = design.getView('Base_ImportData_Config'), row = sourceView?.currentRow
     if (matches.length !== 1 || typeof sheet !== 'number' || typeof layout !== 'string' || !sourceView || row?.['rowid'] !== node || row['schemeid'] !== schemeId || row['sheet'] !== sheet || row['sheet_layout_json'] !== layout) throw Error('请重新打开原版式节点')
     const assertNode = sourceView.captureReadRow(row, ['rowid','schemeid','sheet','sheet_layout_json'])
-    const trial = input.trial ? prepareExcelRuleTrial({scheme,node,rules}, layout) : undefined
-    const preview = await previewExcelLayout(design, {file, node, sheet, layout, trial, check: () => {
+    const operation=selection.kind==='trial'
+      ? {kind:'trial',select:prepareExcelRuleTrial({scheme,node,rules,sheet},layout)} as const
+      : {kind:'layout'} as const
+    const preview = await previewExcelLayout(design, {file, node, sheet, layout, operation, check: () => {
       check()
       assertNode()
       if (sourceView.currentRow !== row || sourceView.queryContext['importConfigId'] !== schemeId) throw Error('预检节点已变化')

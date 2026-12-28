@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {prepareExcelBatch,prepareExcelTarget,prepareInspectionReview,describeExcelImport,prepareExcelRuleTrial,createSingleExportLayout,readSingleExportLayout,readExcelLayoutPreview,PdfInspectionTaskEvidence,validatePdfRuleConfig,validateSingleExportLayout} from '../index'
+import {prepareExcelBatch,prepareExcelTarget,prepareInspectionReview,describeExcelImport,readExcelTargetPage,prepareExcelRuleTrial,createSingleExportLayout,readSingleExportLayout,readExcelLayoutPreview,PdfInspectionTaskEvidence,validatePdfRuleConfig,validateSingleExportLayout} from '../index'
 
 it('requires a scalar id of an earlier rule, never a coerced array',()=>{
   const rule={type:'DB_EXISTS',database:{}}
@@ -150,6 +150,37 @@ it('restores original PDF and ZIP membership from history and rejects mismatched
 
 const logRow = {rowid:'LOG',batch_id:'LOG',type:'excel',import_status:'success',uploadFileName:'清单.xlsx'}
 const detail = {rowid:'D1',log_id:'LOG',db_name:'db',table_name:'orders',row_count:'12'}
+
+it.each(['next','first','missing-count','truncated','changed','reordered','duplicate','overlap','other-log','more-than-written','wrong-page','more','invalid'])('按原批查看当前人可见目标页 %s',async mode=>{
+  const ledger=describeExcelImport(logRow,[{...detail,row_count:mode==='more-than-written'?21:31}])
+  const pages:number[]=[]
+  const result=readExcelTargetPage({ledger,scope:{db:'db',table:'orders',model:'Order'},
+    choose:mode==='first'?null:async range=>{
+      expect(range).toEqual({visibleTotal:22,pageSize:20,pageCount:2})
+      return mode==='invalid'?1.5:2
+    },
+    read:async ({page,pageSize,logId})=>{
+      pages.push(page)
+      expect(logId).toBe('LOG')
+      const rows=Array.from({length:page===1?20:2},(_,i)=>({key:`K${(page-1)*pageSize+i}`,logId}))
+      if(page===2) {
+        if(mode==='truncated') rows.pop()
+        if(mode==='duplicate') rows[1]!.key=rows[0]!.key
+        if(mode==='overlap') rows[1]!.key='K0'
+        if(mode==='other-log') rows[1]!.logId='OTHER'
+        if(pages.length===3 && mode==='reordered') rows.reverse()
+        if(pages.length===3 && mode==='changed') rows[1]!.key='replacement'
+      }
+      return {rows,page:mode==='wrong-page'?1:page,pageSize,total:22,
+        countReported:mode==='missing-count'?undefined:true,nextPageAvailable:mode==='more'||page===1}
+    }})
+  if(mode!=='next'&&mode!=='first') return expect(result).rejects.toThrow()
+  const first=mode==='first'
+  const value=await result
+  expect(pages).toEqual(first?[1,1]:[1,2,2])
+  expect(value.targetPage).toEqual({page:first?1:2,pageSize:20,visibleTotal:22,hasNextPage:first})
+  expect(value.targets[0]).toMatchObject({key:first?'K0':'K20',detailKey:'D1',logId:'LOG',rowOutcome:'unknown',replayAllowed:false})
+})
 
 it('reads only original per-table counts and distinguishes a whole-file void from current contents',()=>{
   const result=describeExcelImport(logRow,[detail,{...detail,rowid:'D2',db_name:'other',row_count:0}])

@@ -5,6 +5,7 @@
  * AI用途：先核发布原文，再读原业务行。选件或确认后重新查询该人、该节点的正式标签。
  */
 import type {PublishedPageCommandSource} from '@spark-appworks/spark-app'
+import type {ExcelTargetPageChoice} from '@spark-appworks/spark-batch'
 import type {PageCommandHost, PageServiceCapability} from '@spark-appworks/spark-component'
 import {isDataViewKey,parseDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -150,12 +151,23 @@ export function createBusinessFileHost(source:PublishedPageCommandSource, intera
           }
           return await verifyBusinessWorkflow(request,{lookup:'execution',executionId:call.read('executionField')})
         }
+        const choosePage:ExcelTargetPageChoice=async({visibleTotal,pageSize,pageCount})=>{
+          await call.verify()
+          const value=await request.ui.showPrompt(
+            `本人可见同批目标 ${visibleTotal} 条，每页 ${pageSize} 条。按目标主键排序，与原件行序无关。请输入 1 至 ${pageCount} 的页码。`,
+            '核对导入目标',{defaultValue:'1'})
+          call.check()
+          if (value===null) throw Error('已取消目标核对')
+          if (!/^[1-9]\d*$/.test(value)) throw Error('目标页码必须是正整数')
+          await call.verify()
+          return Number(value)
+        }
         if (name === 'business.readExcelImport') {
           const {inspectBusinessImport} = await import('../semi-structured/excel-import/catalog/import-ledger')
           const logField = call.options('logField')
           call.read('logField')
           await call.verify()
-          const result = await inspectBusinessImport({view:call.business,logField,assertCurrent:call.check})
+          const result = await inspectBusinessImport({view:call.business,logField,assertCurrent:call.check,choosePage})
           await call.verify()
           call.check()
           return result
@@ -171,7 +183,8 @@ export function createBusinessFileHost(source:PublishedPageCommandSource, intera
           const exact=Object.hasOwn(fixed,'targetKeyField')
           const scoped=Object.hasOwn(fixed,'targetViewKey')||Object.hasOwn(fixed,'targetLogField')
           if (exact&&(!scoped||name!=='business.verifyExcelImport')) throw Error('指定目标键只适用于原批次独立目标复核')
-          const target=scoped?captureImportTarget(source,request,exact?call.read('targetKeyField'):null):null
+          const target=scoped?{...captureImportTarget(source,request,exact?call.read('targetKeyField'):null),
+            choosePage:name==='business.verifyExcelImport' ? choosePage : null}:null
           if (logField && target) throw Error('不能同时绑定原行和独立目标视图')
           const binding=logField===null?{logField,targetView:target}:{logField,targetView:null}
           const sourceNodeId=Object.hasOwn(fixed,'sourceNodeId')?call.options('sourceNodeId'):null

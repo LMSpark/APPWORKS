@@ -5,7 +5,7 @@
  * AI用途：分别核原批次和本人可见的历史明细，原选择失效必须重开。
  */
 import type {DataRow} from '@spark-appworks/spark-data'
-import {describeExcelImport,type ExcelImportLedger} from '@spark-appworks/spark-batch'
+import {describeExcelImport,type ExcelTargetPageChoice,type ExcelImportLedger,type ExcelTargetPageResult} from '@spark-appworks/spark-batch'
 import {captureRegisteredSource,hasRegisteredFields,loadRegisteredCatalog,readRegisteredRecords} from '../../../../data-space/registered-table'
 import {readLowcodeExecutionProject} from '../../../../data-space/runtime'
 import {lowcodeApi,lowcodeHttp} from '../../../../lowcode-http'
@@ -16,8 +16,17 @@ import {captureImportTargetReader,type ExcelImportOrigin} from './import-target'
 /** 列表与两次按键回读使用同一组字段，避免文件或状态漂移。 */
 export const importLogFields = importFileSource.fields
 
+/** 从当前业务行独立反查时，保留原行证明和本次选页入口。 */
+type HistoryOrigin=ExcelImportOrigin & Readonly<{
+  /** 原行反查允许用户从可见范围选页。 */
+  choosePage:ExcelTargetPageChoice
+}>
+
+/** 原参数行已持有独立目标视图，在两次分表读取之间核验选页。 */
+type ReadTargetPage=(log:ExcelImportLedger)=>Promise<ExcelTargetPageResult>
+
 /** 只在本人进入应用内的 Excel 目录后使用。每次打开都重新取得表登记和当次读取许可。 */
-export function captureExcelImportHistory(scenarioId: string, current: () => void, origin?: ExcelImportOrigin) {
+export function captureExcelImportHistory(scenarioId: string, current: () => void, origin?: HistoryOrigin) {
   origin?.assertCurrent()
   const business = origin?.view, field = origin?.logField
   const row = business?.currentRow
@@ -57,7 +66,7 @@ export function captureExcelImportHistory(scenarioId: string, current: () => voi
         ...importFileSource,equals:{type:'excel',...(typeof logId==='string'?{rowid:logId,batch_id:logId}:{})},
       })
     },
-    async inspect(file: Readonly<DataRow>, check: () => void) {
+    async inspect(file: Readonly<DataRow>, check: () => void, readPage?:ReadTargetPage) {
       const guard = () => {assertCurrent(); check()}
       guard()
       const id = file['rowid']
@@ -67,22 +76,30 @@ export function captureExcelImportHistory(scenarioId: string, current: () => voi
       const reader = {...lookup,assertCurrent:guard}
       const result = await readRegisteredRecords(reader,query,rows=>describeExcelImport(file,rows))
       guard()
+      if (targetReader && readPage) throw Error('不能同时核对原行和独立目标页')
+      const page=targetReader && origin ? await targetReader.page(result,origin.choosePage) : await readPage?.(result)
+      guard()
+      const selected=async()=>{
+        if (!targetReader) return null
+        if (typeof rowKey!=='string') throw Error('未取得原目标行键')
+        const [target]=await targetReader.locate(result,rowKey)
+        if (!target || !page?.targetPage.visibleTotal ||
+            (page.targetPage.visibleTotal<=page.targetPage.pageSize && !page.targets.some(item=>item.key===rowKey))) {
+          throw Error('原目标行和可见目标不一致')
+        }
+        return target
+      }
+      const target=await selected()
+      guard()
       await readRegisteredRecords(reader,query,result.verifyDetails)
       guard()
-      if (!targetReader) return {...result,target:null,targets:Object.freeze([])}
-      if (typeof rowKey!=='string') throw Error('未取得原目标行键')
-      const {target,targets}=await targetReader.inspect(result,rowKey)
-      guard()
-      return {...result,target,targets}
+      return {...result,target,page}
     },
   }
 }
 
-/** 可交付目标仅包含业务定位和日志分表身份。 */
-type VisibleTargets=ReturnType<ExcelImportLedger['locate']>
-
 /** 业务入口以本次明确选中的原行外键查单个文件，核分表后再读原文件防止跨状态拼接。 */
-export async function inspectBusinessImport(origin: ExcelImportOrigin) {
+export async function inspectBusinessImport(origin: HistoryOrigin) {
   const history = captureExcelImportHistory(LowcodeExcelImport.navigationScenarioId,origin.assertCurrent,origin)
   const ds = await history.load()
   try {
@@ -106,14 +123,14 @@ export async function inspectBusinessImport(origin: ExcelImportOrigin) {
     const last = await exact()
     if (importLogFields.some((name,i)=>last.row[name] !== values[i])) throw Error('原文件日志已变化，须重新核验')
     history.assertCurrent()
-    const {id,status,records,visibility,rowOutcome,replayAllowed,text,details,targets,target}=result
-    if (!target) throw Error('原目标行不可见')
-    return Object.freeze({id,status,records,visibility,rowOutcome,replayAllowed,text,details,target,targets,targetScope:'page' as const,message:`${text}\n已按主键复核 ${target.model} / ${target.key}，分表 ${target.detailKey}。${describeImportTargets(targets)}。逐行结果待核。`})
+    const {id,status,records,visibility,rowOutcome,replayAllowed,text,details,page,target}=result
+    if (!target || !page) throw Error('原目标行不可见')
+    return Object.freeze({id,status,records,visibility,rowOutcome,replayAllowed,text,details,target,...page,targetScope:'page' as const,message:`${text}\n已按主键复核 ${target.model} / ${target.key}，分表 ${target.detailKey}。${describeImportTargets(page)}。逐行结果待核。`})
   } finally {ds.destroy()}
 }
 
-/** 只显示经正式过滤的首屏记录，不用可见数量推断实际写入或删除。 */
-export function describeImportTargets(targets:VisibleTargets) {
-  return targets.length ? `本人可见的同批目标（首屏最多 20 条）${targets.map(item=>`${item.model} / ${item.key}`).join('、')}`
+/** 只显示经正式过滤的当页记录，不用可见数量推断实际写入或删除。 */
+export function describeImportTargets({targets,targetPage}:ExcelTargetPageResult) {
+  return targets.length ? `同批目标本人可见 ${targetPage.visibleTotal} 条，第 ${targetPage.page} 页 ${targets.map(item=>`${item.model} / ${item.key}`).join('、')}`
     : '本次未取得可见业务目标，不能推断已删除'
 }

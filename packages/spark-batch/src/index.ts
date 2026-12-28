@@ -5,6 +5,7 @@
  * AI用途：把校验结果交给原导入或核验命令。
  */
 export {type ExcelImportLedger,type ExcelTargetScope,describeExcelImport,prepareExcelBatch,prepareExcelTarget} from './excel-import/import-ledger'
+export {readExcelTargetPage,type ExcelTargetPageChoice,type ExcelTargetPageResult} from './excel-import/target-page'
 export {prepareExcelSourceLookup, prepareExcelSourcePage, excelSourceQueryKeys, reconcileExcelSourcePage,
   type ExcelSourcePosition, type ExcelSourceTarget, type ExcelSourcePageInput, type ExcelSourcePage} from './excel-import/source-position'
 export {prepareExcelRuleTrial} from './excel-import/rule-trial'

@@ -9,7 +9,7 @@ AI用途：区分模板上传和目录续办，使用选中方案的正式键进
   <RendererSection v-else title="Excel 导入配置" :bordered="false"
     :status="loading ? '正在读取导入目录…' : ''" :error="error" />
   <template v-if="ready">
-      <ExcelImportHistoryDialog v-if="showHistory" :business="business" :scenario-id="scenarioId" @close="showHistory=false"
+      <ExcelImportHistoryDialog v-if="showHistory" :scenario-id="scenarioId" @close="showHistory=false"
         @result="text=>{historyResult=text;showHistory=false}" />
       <RendererDialog v-if="designTarget" :model-value="true" title="Excel 导入方案设计" :data-view-key="catalogKey"
         :width="1560" :destroy-on-close="true" :close-disabled="designPending" @update:model-value="closeDesign">
@@ -34,7 +34,6 @@ import {inspectTemplateReferences,pendingTemplateDetach,verifyTemplateDetach,lea
 import {inspectExcelAllocation,startExcelSchemeCreation,saveExcelSchemeCreation,cancelExcelSchemeCreation,readExcelSchemeCreation,endExcelSchemeCreation} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/creation'
 import {selectExcelTemplate,cancelExcelTemplate,saveExcelTemplate,readExcelTemplate,retainExcelTemplate} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/template'
 import ExcelImportHistoryDialog from './excel-import-history-dialog.vue'
-import type {ExcelImportOrigin} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/import-target'
 import type {ExcelImportOrder} from '@/platform-adapters/resources/semi-structured/excel-import/import-command'
 import ExcelEditor from './excel-import-editor-page.vue'
 import {NativePageRuntimeSession, useSystemPageDirtySource} from '@spark-appworks/spark-app'
@@ -44,7 +43,7 @@ import script from './script.js?raw'
 import style from './style.css?raw'
 
 const {PAGE_RUNTIME,RendererSection,RendererDialog,RendererButton,SparkPageRenderer,useSparkComponent,consumeRequiredPageService}=SparkComponent
-defineProps<{importOrder?:ExcelImportOrder;business?:ExcelImportOrigin}>()
+defineProps<{importOrder?:ExcelImportOrder}>()
 const route = useRoute()
 const routeSnapshot = computed(() => capturePageRoute(route))
 const catalogToolRuntime=shallowRef<PageRuntime>()

@@ -63,7 +63,7 @@ export function makeBusinessData({evidence,targetLog,targetKeys,onPage}:Business
         !('field' in keys)||keys.field!=='orderId'||keys.operator!=='in'||!Array.isArray(keys.value))throw Error('未按原日志和本页主键下推')
       matches=onPage(keys.value.map(String),log.value).map(orderId=>({...existing,orderId}))
     }else if(filter && 'field' in filter && filter.field==='orderId')matches=all.filter(row=>row.orderId===filter.value)
-    const rows=matches.slice(0,owner.pageSize)
+    const rows=matches.slice((owner.page-1)*owner.pageSize,owner.page*owner.pageSize)
     return DataViewLocalQuery.readonlyResult({
       view:owner,primaryKey:'orderId',params:{},fields:new Set(fields),rows,serverTotal:matches.length,guard:()=>undefined,
     })

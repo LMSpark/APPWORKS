@@ -20,4 +20,6 @@ Excel 批量导入的版式、转换规则和 PDF 校验的原次恢复。保留
 
 对 v3 单明细的直接文本主键，`prepareExcelSourcePage` 在整份原件检查重复后再按明细分页。`excelSourceQueryKeys` 只交出本页全表唯一键，空集合跳过目标查询。调用方按原日志和这些键向本人 DataView 查询。`reconcileExcelSourcePage` 依原件顺序核对分表和可见行，未匹配的键不进入输出。同键无法证明历史写入结果，所有行均禁止重发。
 
+在原件键不可用时，用 `readExcelTargetPage` 核对同批目标。目标 DataView 按原日志号过滤并按主键排序，传入本次查询实际报告的页码、容量、可见总数和原生键。只有只读复核可传入 `choose` 回调。返回的 `targetPage` 只描述本次可见范围，`targets` 只含复读一致的目标页，不能和原件按位置配对。
+
 在根目录运行 `pnpm --filter @spark-appworks/spark-batch run test:run` 验证包内合同。

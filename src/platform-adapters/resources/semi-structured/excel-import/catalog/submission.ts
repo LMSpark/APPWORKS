@@ -5,7 +5,7 @@
  * AI用途：原行未变或被其他导入覆盖时保留待核，不重复派发。
  */
 import {captureImportTargetReader,importLogKey,type ExcelImportOrigin} from './import-target'
-import {prepareExcelBatch,prepareExcelTarget,type ExcelImportInput} from '@spark-appworks/spark-batch'
+import {prepareExcelBatch,prepareExcelTarget,type ExcelImportInput,type ExcelTargetPageChoice} from '@spark-appworks/spark-batch'
 import {captureRegisteredSource,readRegisteredRecords} from '../../../../data-space/registered-table'
 import {lowcodeApi,lowcodeHttp} from '../../../../lowcode-http'
 import {LowcodeExcelImport} from '../resource'
@@ -26,8 +26,10 @@ type Selection = Omit<ExcelImportOrigin,'logField'> & ExcelTargetBinding & Reado
 
 /** 只有独立复核能指定原参数行存放的目标主键，禁止由路由或手填传入。 */
 type ExcelTargetView=ExcelImportOrigin & Readonly<{
-  /** 明确指定时按主键读单行，否则预览首屏。 */
+  /** 明确指定时按主键读单行，否则按批核对目标页。 */
   targetKey:string|null
+  /** 只读复核允许选页，正式导入固定首屏。 */
+  choosePage:ExcelTargetPageChoice|null
 }>
 
 /** 选中原行、另行指定目标和仅核文件三种来源不得相互替代。 */
@@ -88,15 +90,17 @@ export function captureImportSubmission({view,logField,targetView,baseline,key,w
           return rows[0]
         })
         if (targetView?.targetKey && await reader?.currentLog(targetView.targetKey)!==logId) throw Error('原目标行已换批')
-        const result=await history.inspect(file,check)
+        const selection=keys??targetView?.targetKey
+        const result=await history.inspect(file,check,reader && targetView && selection===null ?
+          log=>reader.page(log,targetView.choosePage) : undefined)
         const targetScope=keys?'source-page':!targetView?'none':targetView.targetKey===null?'page':'exact'
-        const targets=reader && targetView?await reader.locate(result,keys??targetView.targetKey):Object.freeze([])
+        const targets=result.page?.targets??(reader && selection!==null && selection!==undefined ? await reader.locate(result,selection) : Object.freeze([]))
         const current=await find()
         if (current.logId!==logId || current.status!==match.status) throw Error('原批次已变化')
         history.assertCurrent()
-        return Object.freeze({target:null,batch:match,targets,targetScope,rowOutcome:result.rowOutcome,records:result.records,visibility:result.visibility,
+        return Object.freeze({target:null,batch:match,targets,targetScope,targetPage:result.page?.targetPage??null,rowOutcome:result.rowOutcome,records:result.records,visibility:result.visibility,
           proofs:Object.freeze([Object.freeze({receipt:match.evidence})]),
-          message:`已核原上传标记和文件登记。\n${result.text}。${targetScope==='exact'?'已复查指定目标行。':targetScope==='page'?`${describeImportTargets(targets)}。`:''}逐行结果待核，禁止重发。`} as const)
+          message:`已核原上传标记和文件登记。\n${result.text}。${targetScope==='exact'?'已复查指定目标行。':result.page?`${describeImportTargets(result.page)}。`:''}逐行结果待核，禁止重发。`} as const)
       },
     }
   }

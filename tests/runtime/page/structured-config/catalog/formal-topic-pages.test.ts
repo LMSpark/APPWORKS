@@ -323,8 +323,11 @@ describe('formal topic catalog pages', () => {
     }finally{release();catalog.mockRestore()}
   })
 
-  it.each(['ok','revoked','same-value','other-db','projection-changed','stale','replaced','wrong-table'])('原业务行复读真实导入来源及分表，禁止重发 %s',async mode=>{
+  it.each(['ok','second-page','out-of-range','cancel-page','revoked-page','revoked','same-value','other-db','projection-changed','stale','replaced','wrong-table'])('原业务行复读真实导入来源及分表，禁止重发 %s',async mode=>{
     const revoked=mode==='revoked'
+    const paged=['second-page','out-of-range','cancel-page','revoked-page'].includes(mode)
+    const targetKeys=Array.from({length:23},(_,i)=>`O${101+i}`)
+    targetKeys[0]='O1'
     if(mode==='same-value')state.logColumn='reference_number'
     let reads=0
     const targetLog=mode==='replaced'||mode==='stale'?()=>++reads> (mode==='stale'?1:2)?'L9':'L2':undefined
@@ -332,25 +335,32 @@ describe('formal topic catalog pages', () => {
     state.http.records['Base_ImportData_log']=['L1','L2'].map(id=>({rowid:id,batch_id:id,type:'excel',import_status:'success',uploadFileName:'同名.xlsx'}))
     state.http.records['Base_ImportData_log_table']=[
       {rowid:'D1',log_id:'L1',db_name:'db',table_name:'other',row_count:9},
-      {rowid:'D2',log_id:'L2',db_name:'db',table_name:mode==='wrong-table'?'other':'orders',row_count:17},
+      {rowid:'D2',log_id:'L2',db_name:'db',table_name:mode==='wrong-table'?'other':'orders',row_count:paged?31:17},
     ]
     let grants=0
     const request = state.http.request.bind(state.http)
     const spy=vi.spyOn(state.http,'request').mockImplementation(async config=>{
-      if(config.url===`/api/FormDesign/menus/withPermissions/${state.appId}/U`)return ++grants>1&&revoked?menuGrant({rowid:'TAG',hasPermission:false,status:1}):menuGrant()
+      if(config.url===`/api/FormDesign/menus/withPermissions/${state.appId}/U`)return (++grants>1&&revoked || mode==='revoked-page'&&grants===3)?menuGrant({rowid:'TAG',hasPermission:false,status:1}):menuGrant()
       return request(config)
     })
-    const f=await businessPage({projectId:state.appId,command:'business.readExcelImport',...(targetLog?{targetLog}:{}),input:{...binding,logField:'sourceLog'},
+    const f=await businessPage({projectId:state.appId,command:'business.readExcelImport',...(targetLog?{targetLog}:{}),
+      ...(paged?{targetKeys,...(mode==='cancel-page'?{}:{sourcePage:mode==='out-of-range'?'3':'2'})}:{}),input:{...binding,logField:'sourceLog'},
       ui:{browseFiles:vi.fn(),showConfirm:vi.fn(),downloadFile:vi.fn()}})
     try {
       if (mode==='projection-changed') f.view.fieldProjection=f.view.fieldProjection.map(field=>
         field.viewField==='sourceLog'?{...field,resourceFieldId:'unrelated'}:field)
-      if(mode!=='ok')await expect(f.run()).rejects.toThrow(revoked?'功能标签':mode==='same-value'||mode==='projection-changed'?'日志引用':mode==='stale'||mode==='replaced'?'原目标':'分表')
+      if (paged) {
+        if (mode==='second-page') await expect(f.run()).resolves.toMatchObject({target:{key:'O1'},targetScope:'page',
+          targetPage:{page:2,visibleTotal:23,hasNextPage:false},targets:targetKeys.slice(20).map(key=>({key,logId:'L2',detailKey:'D2'}))})
+        else await expect(f.run()).rejects.toThrow(mode==='cancel-page'?'取消':mode==='revoked-page'?'功能标签':'页码')
+        expect(f.view.page).toBe(1)
+        expect(f.view.currentRow?.['orderId']).toBe('O1')
+      } else if(mode!=='ok')await expect(f.run()).rejects.toThrow(revoked?'功能标签':mode==='same-value'||mode==='projection-changed'?'日志引用':mode==='stale'||mode==='replaced'?'原目标':'分表')
       else await expect(f.run()).resolves.toMatchObject({id:'L2',message:expect.stringContaining('db.orders 17 行'),
       target:{key:'O1',model:'Order',logId:'L2',detailKey:'D2',db:'db',table:'orders',rowOutcome:'unknown'},
       targets:[{model:'Order',key:'O1',logId:'L2',replayAllowed:false},{model:'Order',key:'O2',logId:'L2',replayAllowed:false}],
         records:[{logId:'L2',key:'D2',table:'orders',written:17,status:'success',rowOutcome:'unknown',replayAllowed:false}]})
-      expect(grants).toBe(mode==='ok'||revoked?2:1)
+      if (!paged) expect(grants).toBe(mode==='ok'||revoked?2:1)
       expect(spy.mock.calls.every(([config])=>config.url!=='/api/File/importExcel')).toBe(true)
     }finally{spy.mockRestore();f.runtime.dispose()}
   })
@@ -362,7 +372,7 @@ describe('formal topic catalog pages', () => {
       await business.refresh()
       business.setCurrentRow(business.rows[0]!)
       state.http.records['Base_ImportData_log']=['L1','L2'].map(id=>({rowid:id,batch_id:id,type:'excel',import_status:'success',uploadFileName:'同名.xlsx'}))
-      const origin={view:business,logField:'sourceLog',assertCurrent:()=>undefined}
+      const origin={view:business,logField:'sourceLog',assertCurrent:()=>undefined,choosePage:async()=>1}
       expect(()=>captureExcelImportHistory(EXCEL,()=>undefined,{...origin,logField:'lingma_sys_task_id'})).toThrow()
       const history=captureExcelImportHistory(EXCEL,()=>undefined,origin)
       const logs=await history.load()

@@ -5,7 +5,7 @@
  * AI用途：复查指定对象不能截取同批首屏代替，也不能从目标行反推工作簿行号。
  */
 import {withQueryView,resolveFormalTableResource,type DataView} from '@spark-appworks/spark-data'
-import type {ExcelImportLedger,ExcelImportInput} from '@spark-appworks/spark-batch'
+import {readExcelTargetPage,type ExcelTargetPageChoice,type ExcelImportLedger,type ExcelImportInput} from '@spark-appworks/spark-batch'
 import {DATA_SPACE_DESIGN_FORM_KEY} from '@/platform-adapters/api'
 import {captureRegisteredSource,readRegisteredRecords} from '../../../../data-space/registered-table'
 import {readLowcodeExecutionProject} from '../../../../data-space/runtime'
@@ -22,7 +22,7 @@ export type ExcelImportOrigin = Readonly<{
   assertCurrent():void
 }>
 
-/** 首屏必须提供日志键，单行读取可先按主键取得原日志号。 */
+/** 分页、按原件键和按单行互斥。只有单行读取能先按主键取得日志号。 */
 type TargetQuery = Readonly<{
   /** 非空时仅查指定业务行。 */
   key:string
@@ -34,7 +34,16 @@ type TargetQuery = Readonly<{
   /** 只预览此日志键下的业务行。 */
   logId:string
   /** 原件复核时限定当前页的唯一键，空集合不能当作首屏。 */
-  sourceKeys?:readonly string[]
+  sourceKeys:readonly string[]
+}|{
+  /** 按主键排序查询目标页，不按原件猜键。 */
+  key:null
+  /** 原批日志引用，限定服务端结果范围。 */
+  logId:string
+  /** 由批量包核定的目标页码。 */
+  page:number
+  /** 由批量包指定的读取上限。 */
+  pageSize:number
 }>
 
 /** 未发生导入时允许原值为空。空白、数值、未返回和隐藏均不能视为空值。 */
@@ -51,11 +60,12 @@ export function captureImportTargetReader(origin:ExcelImportOrigin,baseline:Exce
   if (!pk || view.effectivePkFields.length!==1 || !binding || !scenarioId || view.dataTable?.resourceType!=='database-table' ||
       pk===logField || !logField.trim() || logField.toLowerCase().startsWith('lingma_sys_')) throw Error('未绑定正式目标的业务日志引用')
   const model=binding.modelName
+  const sameQuery=view.captureIndependentQuerySource()
   const execution=readLowcodeExecutionProject()
   const check=()=>{
     origin.assertCurrent()
     execution.assertCurrent()
-    if (view.destroyed || view.dataSet?.scenarioId!==scenarioId || view.dataTable?.modelBinding?.modelId!==binding.modelId ||
+    if (!sameQuery() || view.dataSet?.scenarioId!==scenarioId || view.dataTable?.modelBinding?.modelId!==binding.modelId ||
         view.dataTable.modelBinding.modelName!==model || view.effectivePkFields.length!==1 || view.effectivePkFields[0]!==pk) {
       throw Error('导入目标登记已变化')
     }
@@ -99,12 +109,12 @@ export function captureImportTargetReader(origin:ExcelImportOrigin,baseline:Exce
   // 查询条件始终在原视图的权限和固定范围内下推。精确查不因位于首屏以外而漏掉原行。
   const query=async(selection:TargetQuery)=>withQueryView(view,'importTargets',async probe=>{
     const {key,logId}=selection
-    const keys=selection.key===null ? selection.sourceKeys : undefined
+    const keys='sourceKeys' in selection ? selection.sourceKeys : undefined
     if (keys && !keys.length) throw Error('不能以空键集查询导入目标')
     check()
     probe.queryContext={...view.queryContext}
     probe.queryConfig={...probe.queryConfig,fields:[pk,logField],allPages:false,pagination:'paged',cacheType:'none'}
-    probe.pageSize=keys ? keys.length : key===null ? 20 : 2
+    probe.pageSize='pageSize' in selection ? selection.pageSize : keys?.length ?? 2
     if (keys && logId) {
       probe.filterExpression={logic:'and',filters:[
         {field:logField,operator:'eq',value:logId},{field:pk,operator:'in',value:[...keys]},
@@ -113,31 +123,37 @@ export function captureImportTargetReader(origin:ExcelImportOrigin,baseline:Exce
       probe.filterExpression=key===null?{field:logField,operator:'eq',value:logId}:{field:pk,operator:'eq',value:key}
     }
     probe.sortExpression=[{field:pk,direction:'asc'}]
+    // 设置过滤条件会重置到首页，须最后写入用户选择的目标页。
+    probe.page='page' in selection ? selection.page : 1
     const read=await probe.requestRefresh({defer:false})
     check()
     if (read.refreshStatus!=='read' || probe.loadingError || probe.rows.length>probe.pageSize ||
         (keys && !probe.isCompleteResult()) ||
         (key!==null && (!probe.isCompleteResult(1)||probe.rows.length!==1))) throw probe.loadingError ?? Error('无法精确复读原目标行')
     probe.captureReadResult()()
-    return probe.rows.map(row=>{
+    const rows=probe.rows.map(row=>{
       probe.captureReadRow(row,[pk,logField])()
       const actual=probe.getPkKey(row), value=importLogKey(row[logField])
       if (typeof actual!=='string'||actual!==row[pk]||(key!==null&&actual!==key)||
           (keys && !keys.includes(actual)) || (logId!==null&&value!==logId)) throw Error('原目标行或导入批次已变化')
       return {key:actual,logId:value}
     })
+    return {rows,page:probe.page,pageSize:probe.pageSize,total:probe.total,
+      countReported:probe.countReported,nextPageAvailable:probe.nextPageAvailable}
   })
   type SourceTable = Awaited<ReturnType<typeof verify>>
-  async function readTargets(source:SourceTable,log:ExcelImportLedger,selection:string|null|readonly string[]) {
-    const key=typeof selection==='string' ? selection : null
-    const keys=selection!==null && typeof selection!=='string' ? selection : null
-    const rows=keys ? (keys.length ? await query({key:null,logId:log.id,sourceKeys:keys}) : [])
-      : await query({key,logId:log.id})
+  function verifiedRows(rows:Awaited<ReturnType<typeof query>>['rows']) {
     check()
-    return log.locate({...source,key},rows.map(row=>{
+    return rows.map(row=>{
       if (!row.logId) throw Error('目标缺少正式日志键')
       return {key:row.key,logId:row.logId}
-    }))
+    })
+  }
+  async function readTargets(source:SourceTable,log:ExcelImportLedger,selection:string|readonly string[]) {
+    const key=typeof selection==='string' ? selection : null
+    const rows=typeof selection==='string' ? (await query({key:selection,logId:log.id})).rows :
+      selection.length ? (await query({key:null,logId:log.id,sourceKeys:selection})).rows : []
+    return log.locate({...source,key},verifiedRows(rows))
   }
   return {
     verify,
@@ -149,24 +165,25 @@ export function captureImportTargetReader(origin:ExcelImportOrigin,baseline:Exce
     },
     async currentLog(key:string) {
       await verify()
-      const row=(await query({key,logId:null}))[0]
+      const row=(await query({key,logId:null})).rows[0]
       check()
       if (!row) throw Error('未取得原目标行')
       return row.logId
     },
-    async locate(log:ExcelImportLedger,selection:string|null|readonly string[]) {
+    async locate(log:ExcelImportLedger,selection:string|readonly string[]) {
       const source=await verify()
       const targets=await readTargets(source,log,selection)
       await verify()
       return targets
     },
-    async inspect(log:ExcelImportLedger,key:string) {
+    async page(log:ExcelImportLedger,choose:ExcelTargetPageChoice|null) {
       const source=await verify()
-      const targets=await readTargets(source,log,null)
-      const [target]=await readTargets(source,log,key)
-      if (!target) throw Error('原目标行不可见')
+      const result=await readExcelTargetPage({ledger:log,scope:source,choose,read:async request=>{
+        const data=await query({key:null,...request})
+        return {...data,rows:verifiedRows(data.rows)}
+      }})
       await verify()
-      return {target,targets}
+      return result
     },
   }
 }

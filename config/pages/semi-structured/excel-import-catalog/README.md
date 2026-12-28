@@ -20,8 +20,9 @@
 
 在已发布的 `host-command` 中声明当前主场景的 `dataViewKey` 与本人获准的 `tagId`。目标模型须将物理列 `lingma_sys_task_id` 登记为可读业务别名。只查别名，不开放原系统列。目标视图、应用与数据库关系、物理表、日志分表须一致，已指定目标的正式导入还要在原方案内核对该库表。
 
-- `business.readExcelImport` 从所选目标行的 `logField` 反查。结果 `target` 单独复核当前行，`targets` 仅列原批首屏最多 20 条。
+- `business.readExcelImport` 从所选目标行的 `logField` 反查。结果 `target` 单独复核当前行，`targets` 返回所选页的正式目标。
 - `business.verifyExcelImport` 用原方案、工作簿和 `evidenceField` 复核。参数行可另配同场景的 `targetViewKey` 和 `targetLogField`，不与 `logField` 混用。需要精确核对时，再将 `targetKeyField` 指向原参数行中可读的正式目标键字段。该配置仅用于独立复查，按键下推，不扫描分页。
+- 查目标页适用于原行反查，以及独立目标复核未指定 `targetKeyField` 和 `sourceNodeId` 的情况。按原日志号和正式主键升序查询，每页 20 条。本人可见记录超过一页时选择页码。返回 `targetPage.page`、`pageSize`、`visibleTotal`、`hasNextPage`。取消、超范围、换批、撤权、计数不完整或复读时键序变化均中止。正式导入只预览首页，重开从原凭据选择目标页，不再次导入。拆并和换键后可查实际目标，不能按其位置反推工作表行。
 - 在复核动作静态指定 `sourceNodeId` 后，用户再次选择原工作簿并单独同意上传，系统才调用只读版式预检。限 v3 单节点单明细、无过滤和转换、未填充的直接文本主键。原格跳过空行，拒绝截断。绑定 `logField` 或 `targetKeyField` 时核对唯一目标。通过 `resultPath=sources` 读取 `nodeId`、`sheetNumber`、`worksheetRow`、`sourceRow`，后三者依次为从 1 开始的工作表、原件行、明细序号。
 - 同时声明 `sourceNodeId`、`targetViewKey`、`targetLogField` 且不指定单行时，核对弹窗接收原件页码，每页 20 条明细。只查原日志与本页全表唯一键的交集。返回 `sourcePage`、`sourceCount`、`hasNextPage` 及原顺序的 `sources`。仅 `matched` 回显本次可见的同键目标。重复（`duplicate`）、缺少直接文本键（`unkeyed`）、未核到（`unconfirmed`）均返回空键。换批、撤权、结果不完整或两次可见键不一致时中止。全部状态只供查证，均不得重发。
-- 结果视图通过 `resultPath=targets` 接收模型、主键、日志键、物理库表和明细键 `detailKey`，通过 `resultPath=records` 接收原分表写入记录。`targetScope` 为 `exact`、`page`、`none` 或 `pending`。未核实时 `visibility=unverified`，不能将空数组显示为零写入。目标键不能还原源行次序，`rowOutcome=unknown` 时禁止重发。
+- 结果视图通过 `resultPath=targets` 接收模型、主键、日志键、物理库表和明细键 `detailKey`，通过 `resultPath=records` 接收原分表写入记录。`targetScope` 为 `exact`、`page`、`source-page`、`none` 或 `pending`。未核实时 `visibility=unverified`，不能将空数组显示为零写入。目标键不能还原源行次序，`rowOutcome=unknown` 时禁止重发。

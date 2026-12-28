@@ -217,13 +217,13 @@ export function blueprintRoot(children:ProjectBlueprintTreeNodeData[],projectId=
 
 export function createBlueprintRuntimeDataSet(projectId:string,root:ProjectBlueprintTreeData={...blueprintRoot([
   {...node('CHILD-A','Child','',projectId),capability:{name:'Child',code:'CHILD-CODE'}},
-],projectId),nodeId:'ROOT-A'},access:{initialRows?:readonly DataRow[];hiddenFields?:string[];readonlyFields?:string[];requiredFields?:string[];addAllowed?:boolean;childAllowed?:boolean;deleteAllowed?:boolean;explicitIdentity?:boolean;identityField?:'rowid'|'alternateKey'}={},unknownSave=false,knownSaveFailure=false,additionalUnknownReceipts=0,applyUnknownReceipt:boolean|number=true){
+],projectId),nodeId:'ROOT-A'},access:{sharedRows?:DataRow[];initialRows?:readonly DataRow[];hiddenFields?:string[];readonlyFields?:string[];requiredFields?:string[];addAllowed?:boolean;childAllowed?:boolean;deleteAllowed?:boolean;explicitIdentity?:boolean;identityField?:'rowid'|'alternateKey'}={},unknownSave=false,knownSaveFailure=false,additionalUnknownReceipts=0,applyUnknownReceipt:boolean|number=true){
   const identityField=access.identityField??'rowid'
   const fields=['rowid','SysId','prowid','FunOrderValue','name','FunName','funCode','NavigationUrl','NavigationImageWxz','MobileUrl',
     'NavigationType','ChildItemLocation','NavigationShowType','HorizontalAlignment','IsShowAtNav','IsShowChildItem','BeginGroup',
     'conid','conType','memo','htmlDesc','VersionId','DifficultyFactor','Manhour','Number','Sum','Total','personCharge','status',
     ...(identityField==='alternateKey'?['alternateKey']:[])]
-  const rows:Array<Record<string,unknown>>=[]
+  const rows:Array<Record<string,unknown>>=access.sharedRows??[]
   const collect=(item:ProjectBlueprintTreeNodeData,parentId:string,order:number):void=>{
     rows.push({rowid:item.nodeId,...(identityField==='alternateKey'?{alternateKey:item.nodeId}:{}),SysId:projectId,prowid:parentId,FunOrderValue:item.navigation?.order??order,
       name:item.capability.name,FunName:item.navigation?.title??'',funCode:item.capability.code??'',conType:item.kind,
@@ -236,7 +236,7 @@ export function createBlueprintRuntimeDataSet(projectId:string,root:ProjectBluep
     item.children?.forEach((child,index)=>collect(child,item.nodeId,index))
   }
   if (access.initialRows) rows.push(...access.initialRows.map(row => ({...row})))
-  else collect(root,'000000',0)
+  else if(!access.sharedRows)collect(root,'000000',0)
   const tables:Record<string,unknown>={ProjectToolFile:applicationPageData.tables.ProjectToolFile,Base_NavigationInfo:{
     modelBinding:{modelId:`${LOWCODE_APPLICATION_CATALOG_FORM_KEY}p000`,modelName:'Base_NavigationInfo'},
     columns:fields.map(name=>({name,type:'string',isPrimaryKey:name===identityField,...(access.requiredFields?.includes(name)?{required:true}:{})})),views:{default:{autoLoad:false}},
@@ -247,7 +247,7 @@ export function createBlueprintRuntimeDataSet(projectId:string,root:ProjectBluep
   const hiddenFields=new Set(access.hiddenFields??[]),readonlyFields=new Set(access.readonlyFields??[])
   const view=dataSet.getView('Base_NavigationInfo')!
   const result=(selected:Record<string,unknown>[])=>({
-    rows:selected,total:selected.length,countReported:true,resultPrimaryKey:identityField,
+    rows:access.sharedRows?selected.map(row=>({...row})):selected,total:selected.length,countReported:true,resultPrimaryKey:identityField,
     assertIdentity(identity:{scenarioId:string;metaName:string}){if(identity.scenarioId!==LOWCODE_APPLICATION_CATALOG_FORM_KEY||identity.metaName!=='Base_NavigationInfo')throw new Error('blueprint identity mismatch')},
     rowKey:(row:Readonly<Record<string,unknown>>)=>row[identityField],
     prepareNewRow:(row:Readonly<Record<string,unknown>>)=>({...row,rowid:crypto.randomUUID()}),
@@ -297,6 +297,7 @@ export function createBlueprintRuntimeDataSet(projectId:string,root:ProjectBluep
       for(const patch of changed){const current=rows.find(row=>row['rowid']===patch['rowid']);if(current)Object.assign(current,patch)}
       for(const removed of deleted){const index=rows.findIndex(row=>row['rowid']===removed['rowid']&&row['SysId']===projectId);if(index>=0)rows.splice(index,1)}
     }
+    if(access.sharedRows)changed.reverse()
     return {metaName:change.identity.metaName,added,changed,deleted,changedFields:changed.map(row=>Object.keys(row)),context:result(rows.filter(row=>row['SysId']===projectId))}
     })
     if(loseReceipt){unknownReceipt=true;throw new Error('transport timeout')}

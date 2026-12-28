@@ -395,7 +395,7 @@ export class BlueprintWorkspaceDataView {
   public get hasPendingChildCreate():boolean{return this.#children.hasPendingChild||this.#batch.hasPendingBatch}
 
   /** 限原批次的只读核验，明确未应用或尚未派发时不提供。 */
-  public capturePendingBatchVerification(){return this.#batch.captureVerification()}
+  public capturePendingBatchVerification(){return this.#batch.captureVerification()??this.#saves.captureVerification()}
 
   /** Allocate a stable formal node identity before rendering one page candidate DataView row. */
   public createModuleCandidateId():string{
@@ -623,7 +623,7 @@ export class BlueprintWorkspaceDataView {
   public cancel(): void {
     this.assertUsable()
     if (this.isBusy) throw new Error('保存或查询期间不能取消蓝图修改')
-    if (this.hasUnconfirmedSave || this.#saves.publicationAwaitingReceipt) throw new Error('保存结果未确认，不能取消；请先沿原 DataSet 保存入口核验')
+    if (this.hasUnconfirmedSave || this.#ledger.updates || this.#saves.publicationAwaitingReceipt) throw new Error('保存结果未确认，不能取消；请先沿原 DataSet 保存入口核验')
     if(this.#saves.acceptedReceiptPending)throw new Error('蓝图 DataView 已收到保存回执但正式回读未完成，不能取消；请沿原 DataSet 查询与保存入口核验')
     if(this.#leaf.pendingDeleteId!==undefined)throw new Error('蓝图 DataView 删除结果待核验，不能取消')
     if (!this.dirty) return

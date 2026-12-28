@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import type { DataRow } from '@spark-appworks/spark-data'
-import { readBlueprintBatch, type BlueprintBatchTarget } from '@spark-appworks/spark-project-model'
+import { captureBlueprintUpdates, readBlueprintBatch, type BlueprintBatchTarget } from '@spark-appworks/spark-project-model'
 
 const targets:readonly BlueprintBatchTarget[]=[
   {kind:'create',nodeId:'A',parentNodeId:'R',fields:{name:'a',FunOrderValue:'1',conid:'C'}},
@@ -51,4 +51,33 @@ it('同键的两个命令、缺少目标、未读全或查询失效时不得给�
   input.view.isCompleteResult=()=>true
   input.view.captureReadResult=()=>()=>{throw Error('换人')}
   expect(()=>readBlueprintBatch(input)).toThrow('换人')
+})
+
+it('冻结暂存和编辑的共同原值，换父、错行、编辑改变和无回执不能放行',()=>{
+  const {view}=fixture()
+  const edits:Record<string,DataRow>={A:{name:'甲'},B:{memo:'乙'}}
+  const source={
+    ...view,editActionState:()=>'enabled' as const,
+    dirtyTracking:{isDirty:()=>false,isPendingCreate:()=>false,isPendingDelete:()=>false},
+    getEditingPatch:(id:string|number)=>edits[id],getDirtyChanges:()=>({}),
+    fieldAccess:()=>({...view.fieldAccess(),write:'allowed' as const}),
+  }
+  const nodeIds=['A','B']
+  const batch=captureBlueprintUpdates({view:source,projectId:'P',nodeIds})
+  nodeIds.reverse()
+  batch.assertOriginal(view)
+  batch.assertCurrent()
+  edits['B']!['memo']='丙'
+  expect(()=>batch.assertCurrent()).toThrow('编辑已变化')
+  const fresh=fixture().view
+  fresh.rows[1]!['name']='甲'
+  fresh.rows[0]!['memo']='乙'
+  expect(()=>batch.assertOriginal(fresh)).toThrow('原值已变化')
+  expect(batch.read(fresh,'unconfirmed').complete).toBe(false)
+  expect(batch.read(fresh,'accepted').complete).toBe(true)
+  fresh.rows[0]!['prowid']='Q'
+  expect(batch.read(fresh,'accepted').items.map(item=>item.state)).toEqual(['matched','identity'])
+  expect(()=>captureBlueprintUpdates({view:source,projectId:'P',nodeIds:['A','A']})).toThrow()
+  edits['B']={VersionId:'伪版本'}
+  expect(()=>captureBlueprintUpdates({view:source,projectId:'P',nodeIds})).toThrow()
 })

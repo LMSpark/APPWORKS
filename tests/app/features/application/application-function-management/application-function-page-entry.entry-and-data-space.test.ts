@@ -641,6 +641,28 @@ describe('application function page data space', () => {
     expect(view.getEditingRow('NODE-1')?.['conid']).toBe('SPACE-NEW')
   })
 
+  it('多节点修改只取回原回执，旧核验动作不得确认下一批同键修改',async()=>{
+    fixtureState.loseNavigationReply=true
+    const {owner,view,rows,save}=await setup({nodeId:'NODE-1',blueprintTab:'dataSpace'})
+    const ids=['NODE-2','NODE-1']
+    for(const id of ids)view.updateEditingValue(id,'memo',`甲${id}`)
+    await expect(owner.saveNodes(ids)).rejects.toThrow()
+    const verify=owner.capturePendingBatchVerification()!
+    const result=await verify()
+    expect(result.complete).toBe(true)
+    expect(result.items.map(item=>item.nodeId)).toEqual(ids)
+    expect(save).toHaveBeenCalledOnce()
+    for(const id of ids)view.updateEditingValue(id,'memo',`乙${id}`)
+    vi.spyOn(view,'refresh').mockRejectedValueOnce(Error('回读断开'))
+    await expect(owner.saveNodes(ids)).rejects.toThrow('回读断开')
+    await expect(verify()).rejects.toThrow('原蓝图批次已变化')
+    expect(owner.hasPendingBlueprintCommand).toBe(true)
+    await owner.save()
+    expect(owner.hasPendingBlueprintCommand).toBe(false)
+    expect(rows.slice(0,2).map(row=>row['memo'])).toEqual(['乙NODE-1','乙NODE-2'])
+    expect(save).toHaveBeenCalledTimes(2)
+  })
+
   it('requires each original binding before submitting a multi-node rewrite', async () => {
     const {owner, view, rows, save} = await setup({nodeId: 'NODE-1', blueprintTab: 'dataSpace'})
     view.updateEditingValue('NODE-1', 'conid', 'SPACE-A')

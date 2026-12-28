@@ -666,6 +666,76 @@ describe('DevState 页面文件闭环', () => {
     }finally{ownerScope.stop()}
   })
 
+  it('同版两个工作区修改相同节点，第二批只要一行旧值变化就整批停在提交前',async()=>{
+    const rows=createBlueprintRuntimeDataSet('APP-A').snapshotRows()
+    const open=async()=>{
+      const fixture=createBlueprintRuntimeDataSet('APP-A',undefined,{sharedRows:rows})
+      const owner=new BlueprintWorkspaceDataView(fixture.dataSet,'APP-A',()=>undefined)
+      await owner.loadProjectTree()
+      return {owner,fixture}
+    }
+    const first=await open(),second=await open()
+    const ids=['ROOT-A','CHILD-A']
+    for(const id of ids){
+      first.owner.view.updateEditingValue(id,id==='ROOT-A'?'name':'memo',`甲${id}`)
+      second.owner.view.updateEditingValue(id,'memo',`乙${id}`)
+    }
+    await first.owner.saveNodes(ids)
+    await expect(second.owner.saveNodes(ids)).rejects.toThrow(/CHILD-A.*原值/)
+    await expect(second.owner.save()).rejects.toThrow(/CHILD-A.*原值/)
+    expect(second.fixture.save).not.toHaveBeenCalled()
+    expect(second.owner.view.getEditingRow('ROOT-A')?.['memo']).toBe('乙ROOT-A')
+    const reopened=await open()
+    expect(reopened.owner.view.rows.map(row=>row['memo'])).toEqual(['','甲CHILD-A'])
+  })
+
+  it.each(['conflict','count','failed','unknown','hidden'])('纯修改批次按原键核验，乱序和不完整回执均不重发 %s',async mode=>{
+    const rows=createBlueprintRuntimeDataSet('APP-A').snapshotRows()
+    const fixture=createBlueprintRuntimeDataSet('APP-A',undefined,{sharedRows:rows},mode==='unknown')
+    mockBlueprintScenarioFixture(fixture.dataSet)
+    const scope=effectScope(),state=scope.run(()=>useDevState())!
+    try{
+      await state.openEditingProject({projectId:'APP-A'},{force:true})
+      const owner=await state.loadBlueprintWorkspaceDataView()
+      await owner.loadProjectTree()
+      const ids=['CHILD-A','ROOT-A']
+      for(const id of ids)owner.view.updateEditingValue(id,'memo',`提交${id}`)
+      const submit=owner.dataSet.saveChanges.bind(owner.dataSet)
+      const dispatch=vi.spyOn(owner.dataSet,'saveChanges').mockImplementationOnce(async options=>{
+        const result=await submit(options)
+        if(mode==='count'&&result.data)return {...result,data:{...result.data,savedCount:1}}
+        if(mode==='failed')return {...result,success:false}
+        if(mode==='conflict')rows[0]!['memo']='另一人的修改'
+        return result
+      })
+      let hidden=mode==='hidden'
+      const access=owner.view.fieldAccess.bind(owner.view)
+      vi.spyOn(owner.view,'fieldAccess').mockImplementation((row,field)=>hidden&&fixture.readWriteCount()>0&&
+        row?.['rowid']==='ROOT-A'&&field==='memo'?{...access(row,field),read:'invisible'}:access(row,field))
+      await expect(owner.saveNodes(ids)).rejects.toThrow()
+      expect(owner.hasPendingBlueprintCommand).toBe(true)
+      expect(()=>owner.cancel()).toThrow()
+      const verify=state.capturePlanningBatchCheck()!
+      const report=await verify()
+      expect(report?.type).toBe('warning')
+      expect(report?.text).toContain(`修改 CHILD-A 已对上，修改 ROOT-A ${hidden?'不可读取':mode==='conflict'?'字段不符':'已对上'}`)
+      expect(report?.text).not.toContain('另一人的修改')
+      if(mode==='conflict'||hidden){
+        hidden=false
+        rows[0]!['memo']='提交ROOT-A'
+        expect((await verify())?.type).toBe('success')
+        expect(state.capturePlanningBatchCheck()).toBeUndefined()
+        expect(owner.hasPendingBlueprintCommand).toBe(false)
+      }else{
+        expect(report?.text).toContain('原批回执未确认')
+        await expect(owner.save()).rejects.toThrow('原批回执未确认')
+        expect(owner.hasPendingBlueprintCommand).toBe(true)
+      }
+      expect(dispatch).toHaveBeenCalledOnce()
+      expect(fixture.readWriteCount()).toBe(1)
+    }finally{scope.stop()}
+  })
+
   it.each(['offline','hidden','different','summary','replaced'])('从原策划批逐项核验已受理和缺回执的新增，不重发 %s',async mode=>{
     const fixture=createBlueprintRuntimeDataSet('APP-A',undefined,{addAllowed:true,childAllowed:true})
     mockBlueprintScenarioFixture(fixture.dataSet)

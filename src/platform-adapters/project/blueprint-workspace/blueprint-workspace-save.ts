@@ -8,6 +8,8 @@
 import {DictionaryChoiceDraft, type DictionaryChoiceCheck, type DictionaryChoiceField} from '@spark-appworks/spark-reference-data'
 import * as SparkData from '@spark-appworks/spark-data'
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
+import {captureBlueprintUpdates,type BlueprintBatchReadback,type BlueprintUpdateBatch} from '@spark-appworks/spark-project-model'
+import {describeBlueprintBatch} from './blueprint-workspace-child-batch'
 import {LowcodeApiError} from '@/platform-adapters/api'
 import type {BlueprintWorkspaceHost} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-host'
 import type {BlueprintUnconfirmedLedger} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger'
@@ -113,15 +115,97 @@ export class BlueprintWorkspaceSave {
   /** Save exactly the requested preflighted rows through this DataSet and verify every changed field. */
   async saveNodes(nodeIds:readonly string[]):Promise<void>{
     this.host.assertWritable()
-    if(nodeIds.length<2||new Set(nodeIds).size!==nodeIds.length)throw new Error('蓝图 DataView 多节点保存身份无效')
-    const ids=nodeIds.map(nodeId=>{
-      const row=this.view.rows.find(candidate=>candidate['rowid']===nodeId&&candidate['SysId']===this.projectId)
-      if(!row)throw new Error(`蓝图 DataView 保存目标不是当前项目正式行 ${nodeId}`)
-      const key=this.view.getPkKey(row)
-      if((typeof key!=='string'&&typeof key!=='number')||String(key)!==nodeId)throw new Error(`蓝图 DataView 正式主键与节点身份不匹配 ${nodeId}`)
-      return key
+    if(this.ledger.updates){
+      const original=this.ledger.updates
+      if(original.nodeIds.length!==nodeIds.length||original.nodeIds.some(id=>!nodeIds.includes(id)))throw Error('核验须包含原提交全部节点')
+      if(this.host.isBusy())throw Error('蓝图 DataView 正在查询或保存')
+      return this.confirmUpdates(original)
+    }
+    if(this.host.hasUnconfirmedSave()||this.ledger.ids.length)throw Error('请先核验原蓝图提交')
+    const updates=captureBlueprintUpdates({projectId:this.projectId,view:this.view,nodeIds})
+    await this.saveIds([...updates.nodeIds],updates)
+  }
+
+  /** 只核原批，已释放的旧按钮不能接管下一批同键修改。 */
+  captureVerification():(()=>Promise<BlueprintBatchReadback>)|undefined {
+    const updates=this.ledger.updates
+    if(!updates)return undefined
+    return async()=>{
+      this.host.assertUsable()
+      if(this.host.isBusy()||this.ledger.updates!==updates)throw Error('原蓝图批次已变化或正在核验')
+      return this.readUpdates(updates)
+    }
+  }
+
+  /** 原值预检与缺回执时的观察均使用原表派生的独立视图，不清空主视图草稿。 */
+  private async probeUpdates<T>(updates:BlueprintUpdateBatch,use:(probe:DataView)=>T):Promise<T>{
+    return SparkData.withQueryView(this.view,'blueprintUpdateReadback',async probe=>{
+      probe.queryContext={...this.view.queryContext,projectId:this.projectId}
+      probe.filterExpression={logic:'and',filters:[
+        {field:'SysId',operator:'eq',value:this.projectId},
+        {field:'rowid',operator:'in',value:[...updates.nodeIds]},
+      ]}
+      probe.queryConfig={...probe.queryConfig,fields:[...updates.fields],cacheType:'none',allPages:true,
+        distinct:false,maxRows:updates.nodeIds.length+1}
+      const result=await probe.requestRefresh({defer:false})
+      this.host.assertUsable()
+      if(!result.success||result.refreshStatus!=='read')throw result.error??Error('蓝图原批节点读取未完成')
+      return use(probe)
     })
-    await this.saveIds(ids,ids.length)
+  }
+
+  /** 仅当原日志中的唯一视图和行集均匹配时查询原回执。失败或计数异常只能观察现值。 */
+  private async verifyUpdateReceipt(updates:BlueprintUpdateBatch):Promise<void>{
+    const {views}=this.dataSet.saveJournal
+    const [entry]=views
+    if(views.length!==1||entry?.state!=='unknown'||entry.tableName!==this.view.tableName||entry.viewId!==this.view.viewId
+      ||entry.ids.length!==updates.nodeIds.length||updates.nodeIds.some(id=>!entry.ids.includes(id))){
+      throw Error('原蓝图修改批次与保存日志不符')
+    }
+    const verified=await this.dataSet.verifyViewSave(this.view,{requireOriginalReceipt:true})
+    if(this.ledger.updates!==updates)throw Error('原蓝图修改批次已变化')
+    if(verified.settlement==='not-applied'){
+      this.ledger.clear()
+      throw Error('蓝图修改明确未应用，请重新核对后办理')
+    }
+    const receipts=verified.confirmedViewResults,item=receipts?.[0]
+    if(verified.settlement==='confirmed'&&verified.journal.currentRecoverableAction==='none'&&receipts?.length===1
+      &&item?.tableName===this.view.tableName&&item.viewId===this.view.viewId&&item.savedCount===updates.nodeIds.length
+      &&item.appliedEditingRows===0&&item.createdCount===0&&item.deletedCount===0&&item.failedCount===0
+      &&item.failedEditingRows===0&&item.failedIds.length===0&&Object.keys(item.failedErrors).length===0){
+      this.#acceptedReceiptPending=true
+    }
+  }
+
+  private async readUpdates(updates:BlueprintUpdateBatch):Promise<BlueprintBatchReadback>{
+    const revision=this.host.currentRevision(),node=this.host.currentNodeId()
+    const check=()=>{
+      this.host.assertTarget(revision,node)
+      if(this.ledger.updates!==updates)throw Error('原蓝图修改批次已变化')
+    }
+    if(this.host.hasUnconfirmedSave())await this.verifyUpdateReceipt(updates)
+    check()
+    if(!this.#acceptedReceiptPending){
+      const observed=await this.probeUpdates(updates,probe=>updates.read(probe,'unconfirmed'))
+      check()
+      return observed
+    }
+    await this.host.refreshView()
+    check()
+    this.host.synchronizeCurrentRow()
+    const result=updates.read(this.view,'accepted')
+    if(result.complete){
+      if(this.ledger.readChoices)await this.readNavigationChoices(revision,node)
+      check()
+      this.ledger.clear()
+      this.#acceptedReceiptPending=false
+    }
+    return result
+  }
+
+  private async confirmUpdates(updates:BlueprintUpdateBatch):Promise<void>{
+    const result=await this.readUpdates(updates)
+    if(!result.complete)throw Error(describeBlueprintBatch(result))
   }
 
   /** Save only the selected node; any staged changes on other rows remain untouched. */
@@ -171,8 +255,10 @@ export class BlueprintWorkspaceSave {
   }
 
   /** 仅提交本次明确指定的行键。 */
-  async saveIds(targetIds?:Array<string|number>,expectedSavedCount?:number,progress?:SelectedNodeSaveProgress): Promise<void> {
+  async saveIds(targetIds?:Array<string|number>,expected?:number|BlueprintUpdateBatch,progress?:SelectedNodeSaveProgress): Promise<void> {
     this.host.assertWritable()
+    const updates=typeof expected==='object'?expected:undefined
+    const expectedSavedCount=typeof expected==='number'?expected:undefined
     this.#choiceState = undefined
     const verifyEdit = progress && !this.host.hasUnconfirmedSave() && !this.ledger.ids.length
       ? this.capturePublicationEdit() : undefined
@@ -183,6 +269,8 @@ export class BlueprintWorkspaceSave {
     const targetNodeId=this.host.currentNodeId(), revision=this.host.currentRevision()
     if (this.host.hasUnconfirmedSave() || this.ledger.ids.length>0) {
       if(targetIds&&this.ledger.ids.some(id=>!targetIds.includes(id)))throw new Error('蓝图 DataView 核验须包含原提交全部节点')
+      if(this.ledger.updates)return this.confirmUpdates(this.ledger.updates)
+      if(updates)throw Error('请先核验原蓝图提交')
       if (this.#publicationAwaitingReceipt) throw new Error('发布指针原提交缺少权威保存回执，请按原请求核验')
       if (this.host.hasUnconfirmedSave()) {
         const recovered = await this.dataSet.saveChanges({
@@ -214,6 +302,20 @@ export class BlueprintWorkspaceSave {
     }
     if(this.host.currentNodeId())this.host.currentRow()
     const ids=targetIds??this.view.rows.map(candidate=>this.view.getPkKey(candidate)).filter((key):key is string|number=>key!==undefined)
+    // 派发前发现旧值冲突会保留原草稿。普通保存也不能绕过同一批的原值复核。
+    if(!targetIds){
+      const dirty=ids.filter(id=>this.view.hasEditingChanges(id)||this.view.dirtyTracking.hasPendingChanges(id))
+      if(dirty.length>1&&dirty.every((id):id is string=>typeof id==='string'
+        &&!this.view.dirtyTracking.isPendingCreate(id)&&!this.view.dirtyTracking.isPendingDelete(id))){
+        // 拖动树节点只改父键和同级顺序，沿移动命令核验，不能要求仍在原父节点下。
+        const positionsOnly=dirty.every(id=>{
+          const staged=this.view.dirtyTracking.isDirty(id)?this.view.getDirtyChanges(id):{}
+          const fields=[...Object.keys(staged),...Object.keys(this.view.getEditingPatch(id)??{})]
+          return fields.length>0&&fields.every(field=>field==='prowid'||field==='FunOrderValue')
+        })
+        if(!positionsOnly)return this.saveNodes(dirty)
+      }
+    }
     // 普通保存不得代交发布指针。检查编辑覆盖与已暂存差异，原请求核验已在上方独立处理。
     const assertOrdinaryChanges = () => {
       if (progress) return
@@ -249,6 +351,14 @@ export class BlueprintWorkspaceSave {
     const checkNavigation = this.#navigation?.verify(ids,()=>this.host.assertTarget(revision,targetNodeId))
     const choices = checkNavigation ? await checkNavigation : undefined
     choices?.assertCurrent()
+    if(updates){
+      updates.assertCurrent()
+      await this.probeUpdates(updates,updates.assertOriginal)
+      this.host.assertTarget(revision,targetNodeId)
+      if(this.ledger.ids.length||this.host.hasUnconfirmedSave()||this.host.isBusy())throw Error('蓝图工作区出现其他提交')
+      updates.assertCurrent()
+      choices?.assertCurrent()
+    }
     const patches=new Map(ids.map(key=>[key,this.view.getEditingPatch(key)]).filter((entry):entry is [string|number,Record<string,unknown>]=>entry[1]!==undefined))
     if ([...patches].some(([key,patch])=>{const target=this.view.rows.find(candidate=>this.view.getPkKey(candidate)===key);return !target||this.view.editActionState(target)!=='enabled'||Object.keys(patch).some(field=>this.view.fieldAccess(target,field).write!=='allowed')})) throw new Error('蓝图编辑包含当前查询不允许写入的字段')
     if (patches.size > 0) {
@@ -259,6 +369,11 @@ export class BlueprintWorkspaceSave {
     assertBlueprintBindingChanges(this.view, ids, bindings)
     assertOrdinaryChanges()
     const changedIds=ids.filter(key=>this.view.dirtyTracking.hasPendingChanges(key))
+    if(updates){
+      if(changedIds.length!==updates.nodeIds.length||changedIds.some(id=>this.view.hasEditingChanges(id))
+        ||this.ledger.ids.length||this.host.hasUnconfirmedSave())throw Error('蓝图待提交节点与原批不符')
+      updates.assertCurrent()
+    }
     if (changedIds.length===0) {
       if (progress) throw new Error('发布指针缺少本次节点更新')
       return
@@ -298,7 +413,7 @@ export class BlueprintWorkspaceSave {
       }
     }
     this.ledger.stage([...changedIds], verification, {
-      readChoices: choices?.readback,
+      updates,readChoices: choices?.readback,
       originalDataSpaceBindings: new Map([...bindings].map(([id, binding]) => [id, binding.previous])),
       applyEditingRows: false,
     })
@@ -314,6 +429,17 @@ export class BlueprintWorkspaceSave {
       throw error
     })
     // 已接受的写入不能因工作区释放而转成拒绝。回读与界面更新仍要求当前目标。
+    if(updates){
+      if(!result.success&&!this.host.hasUnconfirmedSave()&&!(result.data?.createdCount||result.data?.savedCount||result.data?.deletedCount)){
+        this.ledger.clear()
+        throw result.error??Error(result.message??'蓝图 DataView 保存失败')
+      }
+      if(this.ledger.updates!==updates)throw Error('原蓝图修改批次已变化')
+      assertBlueprintBatchSaveCounts({result,view:this.view,expectedCreated:0,expectedSaved:updates.nodeIds.length})
+      this.#acceptedReceiptPending=true
+      this.host.assertTarget(revision,targetNodeId)
+      return this.confirmUpdates(updates)
+    }
     if(!progress && (result.success||(result.data?.createdCount??0)>0||(result.data?.savedCount??0)>0||(result.data?.deletedCount??0)>0))this.#acceptedReceiptPending=true
     this.host.assertTarget(revision, targetNodeId)
     if (!result.success) {

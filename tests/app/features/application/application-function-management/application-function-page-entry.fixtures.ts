@@ -10,6 +10,7 @@ import type {DevState} from '@/views/features/application/application-function-m
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {LOWCODE_APPLICATION_CATALOG_FORM_KEY} from '@/platform-adapters/api'
 import {BlueprintWorkspaceDataView, type BlueprintModuleCommand} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
+import {refreshNavigationOptions} from '@/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime'
 import {blueprintChoiceFields, navigationChoiceKeys} from '@/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-choice-keys'
 import {BLUEPRINT_DATA_SPACE_CATALOG_KEY} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
@@ -250,6 +251,7 @@ export async function setup(query: Record<string, string | string[] | undefined>
   })
   const spaceCatalogRows = ['SPACE-A', 'SPACE-B', 'SPACE-NEW', 'SPACE-FIRST', 'SPACE-LATER'].map(rowid => ({rowid, Name: '同名业务空间', sysid: 'ORIGINAL-APPLICATION'}))
   const beforeChoiceRead = vi.fn<()=>void>()
+  const workspaceRevision=ref(0)
   const dictionaryRows: DataRow[] = [{rowid: 'D1', typeid: 'NavigationType', val: '3', txt: '当前窗体'}]
   const statusScenario = 'FB291E325272007AEED8921C28B93CFD', memberScenario = '0C70F74793F9E858B71E0DBDEC784D57'
   const runtime = new PageRuntime({pageId: NAVIGATION, scenarioIds: [CATALOG, SPACE_CATALOG, LowcodeDictionary.editorScenarioId, statusScenario, memberScenario, DIMENSION, LEDGER],
@@ -348,7 +350,9 @@ export async function setup(query: Record<string, string | string[] | undefined>
     refreshBlueprintTreeProjection: vi.fn(),
     notifyExternalDataViewChanged: () => {revision.value++},
     childCreateActionState: () => 'disabled',
-    loadNavigationDictionaryOptions: vi.fn(async () => undefined),
+    loadNavigationDictionaryOptions: vi.fn((keys:readonly DataViewKey[])=>refreshNavigationOptions({
+      blueprintPageRuntime:shallowRef(runtime),projectId:computed(()=>editingProject.value),blueprintWorkspaceLoadRevision:workspaceRevision,
+    },keys)),
   }
   fixtureState.current = state
   let loadCount = 0

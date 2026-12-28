@@ -141,7 +141,7 @@ AI用途：从选中节点追踪设计目标，区分预览、人工决定与已
           <DisplayAlert v-if="verifyResult" :alert-type="verifyResult.ok ? 'success' : 'error'"
             :description="verifyResult.ok ? `核验通过：共核验 ${verifyResult.visitedNodeIds.length} 个节点` : formatBlueprintNodeVerifyFailure(verifyResult)" />
           <BlueprintNavigationConfig :navigation="navigation" :binding="treeBinding" :changed="state.notifyExternalDataViewChanged" />
-          <BlueprintNavHostDialog :host="navHost" />
+          <BlueprintNavHostDialog :host="navHost" :navigation="navigation" />
           <BlueprintDesktopDialog :desktop="desktop" :navigation="navigation" />
         </template>
         <template v-else-if="isSelectedNodeReady && activeTab === 'dataSpace'">

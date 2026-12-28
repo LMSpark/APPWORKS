@@ -8,7 +8,9 @@
 
 [workspace](src/dictionary/workspace.ts) 与[宿主调用](../../src/views/features/data-platform/structured-config/data-dictionary/model/use-dictionary-workspace.ts)对应。页面只注入本次允许的候选字段。目录发现不授予数据权限。
 
-[DictionaryConsumer](src/dictionary/consumer.ts) 为[导航配置](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts)刷新本次命名选项，为 [Excel 字段映射](../../src/platform-adapters/resources/semi-structured/excel-import/mapping-references.ts)按定义键复核采用的输出。重新查询不改变字典维护页的选择。正式写入的并发检查仍由服务端负责。
+[DictionaryConsumer](src/dictionary/consumer.ts) 为[导航配置](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts)刷新命名选项。传入完整视图键、当前实例的解析函数与执行域检查。按原键取读取器，使用时重核查询代次。`ready` 才可选，`empty` 表示本次读全且无候选，`unavailable` 表示读取失败或已失效。后两种只按原业务行的字段权限回显值，不沿用上次的候选，不推断删除或停用。导航、桌面及宿主各自使用本项结果。宿主重选须先刷新处理方式并确认原草稿未变，属性名仍可独立编辑。
+
+同一入口为 [Excel 字段映射](../../src/platform-adapters/resources/semi-structured/excel-import/mapping-references.ts)按定义键复核采用的输出。重新查询不改变字典维护页的选择。正式写入的并发检查仍由服务端负责。
 
 [DictionaryChoiceDraft](src/dictionary/choice-draft.ts) 在首次编辑前绑定业务 DataView 和各字段的候选视图。选用时捕获原类型、条目键、原生值及显示名。再次加载候选不会改变原选择。保存前对原变更行调用 `verify`，派发前调用 `assertCurrent`。提交后只用原批的 `readback` 复查，已确认但查询失败保留原批，禁止重发。无变化的历史值不按当前候选重挂。业务视图释放时解除监听。
 

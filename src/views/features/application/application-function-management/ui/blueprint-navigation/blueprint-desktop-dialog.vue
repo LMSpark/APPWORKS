@@ -19,15 +19,21 @@ AI用途：调整桌面字段分组或标签时只改模板。
       <FieldText :data-view-key="viewKey" data-member="currentRow" data-field="AppUrl" label="PC端地址" />
       <FieldText :data-view-key="viewKey" data-member="currentRow" data-field="MobileUrl" label="移动端地址" />
       <RendererDivider class="blueprint-desktop__divider" content-position="left" content="系统属性" />
-      <FieldSelect :data-view-key="viewKey" data-member="currentRow" data-field="AppPopupMode" label="弹出方式" value-separator="" :option-data-view-key="desktopChoiceKeys.AppPopupMode" :clearable="true" />
-      <FieldSelect :data-view-key="viewKey" data-member="currentRow" data-field="AppType" label="分类" value-separator="" :option-data-view-key="desktopChoiceKeys.AppType" :clearable="true" />
+      <FieldSelect v-if="navigation.canChoose(desktopChoiceKeys.AppPopupMode)" :data-view-key="viewKey" data-member="currentRow" data-field="AppPopupMode" label="弹出方式" value-separator="" :option-data-view-key="desktopChoiceKeys.AppPopupMode" :clearable="true" />
+      <FieldText v-else :data-view-key="viewKey" data-member="currentRow" data-field="AppPopupMode" label="弹出方式（只读）"
+        :readonly="true" :title="navigation.issue(desktopChoiceKeys.AppPopupMode)" :placeholder="navigation.issue(desktopChoiceKeys.AppPopupMode)" />
+      <FieldSelect v-if="navigation.canChoose(desktopChoiceKeys.AppType)" :data-view-key="viewKey" data-member="currentRow" data-field="AppType" label="分类" value-separator="" :option-data-view-key="desktopChoiceKeys.AppType" :clearable="true" />
+      <FieldText v-else :data-view-key="viewKey" data-member="currentRow" data-field="AppType" label="分类（只读）"
+        :readonly="true" :title="navigation.issue(desktopChoiceKeys.AppType)" :placeholder="navigation.issue(desktopChoiceKeys.AppType)" />
       <FieldCheckbox :data-view-key="viewKey" data-member="currentRow" data-field="IsDesktopShow" label="是否显示" checkbox-text="是否显示" :true-value="1" :false-value="0" />
       <FieldCheckbox :data-view-key="viewKey" data-member="currentRow" data-field="IsReqLogin" label="是否需要验证" checkbox-text="是否需要验证" :true-value="1" :false-value="0" />
       <RendererDivider class="blueprint-desktop__divider" content-position="left" content="系统图标设置" />
       <FieldText :data-view-key="viewKey" data-member="currentRow" data-field="AppSmallIconUrl" label="图标" />
       <FieldText :data-view-key="viewKey" data-member="currentRow" data-field="BgColor" label="背景颜色" />
       <FieldText :data-view-key="viewKey" data-member="currentRow" data-field="FontColor" label="字体颜色" />
-      <FieldSelect :data-view-key="viewKey" data-member="currentRow" data-field="IconStyle" label="图标风格" value-separator="" :option-data-view-key="desktopChoiceKeys.IconStyle" :clearable="true" />
+      <FieldSelect v-if="navigation.canChoose(desktopChoiceKeys.IconStyle)" :data-view-key="viewKey" data-member="currentRow" data-field="IconStyle" label="图标风格" value-separator="" :option-data-view-key="desktopChoiceKeys.IconStyle" :clearable="true" />
+      <FieldText v-else :data-view-key="viewKey" data-member="currentRow" data-field="IconStyle" label="图标风格（只读）"
+        :readonly="true" :title="navigation.issue(desktopChoiceKeys.IconStyle)" :placeholder="navigation.issue(desktopChoiceKeys.IconStyle)" />
     </RendererForm>
     <template #footer>
       <RendererButton v-if="!desktop.unknown.value && !desktop.readbackPending.value" label="刷新字典选项"

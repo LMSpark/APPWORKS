@@ -1,11 +1,12 @@
 import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {computed,shallowRef,ref} from 'vue'
+import {blueprintChoiceKeys} from '@/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-choice-keys'
 import {refreshNavigationOptions} from '@/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime'
 import {describe, expect, it, vi} from 'vitest'
 import {ScenarioViewConfig,PageRuntime} from '@spark-appworks/spark-project-model'
 
-import {DataSet} from '@spark-appworks/spark-data'
+import {DataSet,buildDataViewKey} from '@spark-appworks/spark-data'
 import {fixture} from '@/platform-adapters/api/platform/resources/structured-config/dictionary/tests/workspace.fixture'
 
 const pagedata = JSON.parse(readFileSync(resolve(process.cwd(), 'config/pages/data-platform/data-dictionary/pagedata.json'), 'utf8')) as {
@@ -77,7 +78,9 @@ it('reads the current choices on re-entry and never treats a rejected refresh as
     }
     await page.load()
     const context = {blueprintPageRuntime:shallowRef(page),projectId:computed(()=>'APP'),blueprintWorkspaceLoadRevision:ref(1)}
-    const load = () => refreshNavigationOptions(context)
+    const mode=buildDataViewKey(model.metaName,'NavigationType',pagedata.scenarioId)
+    const desktop=buildDataViewKey(model.metaName,'DesktopStyle',pagedata.scenarioId)
+    const load = () => refreshNavigationOptions(context,blueprintChoiceKeys)
     const first = data.getView(model.metaName,'NavigationType')!
     const filter = first.filterExpression
     const typeid = filter && 'value' in filter ? filter.value : undefined
@@ -85,19 +88,30 @@ it('reads the current choices on re-entry and never treats a rejected refresh as
     // 同时刷新八个视图，每个请求只取得自己过滤的原类型。
     http.filterRows = (request,rows) => JSON.stringify(request.data).includes(String(typeid)) ? [...rows] : []
     http.records[model.metaName] = [entry]
-    await load()
+    const before=await load()
+    expect(before.size).toBe(8)
+    expect(before.get(mode)?.().kind).toBe('ready')
+    expect(before.get(desktop)?.().kind).toBe('empty')
     expect(first.rows[0]?.['txt']).toBe('旧选项')
     http.records[model.metaName] = [entry,{...entry,rowid:'F',txt:'同值不同名'}]
-    await expect(load()).rejects.toThrow('字典原值重复')
+    const duplicate=await load()
+    expect(duplicate.get(mode)?.()).toMatchObject({kind:'unavailable',message:expect.stringContaining('字典原值重复')})
+    expect(duplicate.get(desktop)?.().kind).toBe('empty')
+    expect(before.get(mode)?.().kind).toBe('unavailable')
     http.records[model.metaName] = [{...entry,txt:'新选项'}]
     await load()
     expect(first.rows[0]?.['txt']).toBe('新选项')
     expect(first.rows[0]?.['val']).toBe('0')
-    const failure = vi.spyOn(first,'refresh').mockRejectedValueOnce(new Error('读取被拒绝'))
-    await expect(load()).rejects.toThrow('读取被拒绝')
+    const failure = vi.spyOn(first,'requestRefresh').mockRejectedValueOnce(new Error('读取被拒绝'))
+    const rejected=await load()
+    expect(rejected.get(mode)?.()).toEqual({kind:'unavailable',message:'读取被拒绝'})
+    expect(rejected.get(desktop)?.().kind).toBe('empty')
     failure.mockRestore()
     http.records[model.metaName] = []
-    await load()
+    const empty=await load()
     expect(first.rows).toHaveLength(0)
+    expect(empty.get(mode)?.().kind).toBe('empty')
+    context.blueprintWorkspaceLoadRevision.value++
+    expect(empty.get(mode)?.().kind).toBe('unavailable')
   } finally {page.dispose()}
 })

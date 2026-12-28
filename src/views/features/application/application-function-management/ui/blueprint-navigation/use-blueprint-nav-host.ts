@@ -8,7 +8,6 @@
 import {computed, ref, shallowRef, watch, type Ref} from 'vue'
 import {buildDataViewKey, type DataRow, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import {isJsonObject, parseJsonValue, type JsonObject} from '@spark-appworks/spark-json-document'
-import {DictionaryConsumer} from '@spark-appworks/spark-reference-data'
 import {hostParameterKey} from './blueprint-choice-keys'
 import {toErrorMessage} from '@spark-appworks/spark-utils'
 import type {BlueprintTreeContext} from '../use-application-function-page'
@@ -30,6 +29,8 @@ export type BlueprintNavHostInput = Readonly<{
   isLive: (context: BlueprintTreeContext, nodeId: string) => boolean
   /** 导航配置页签处于激活状态。 */
   active: () => boolean
+  /** 只复读当前宿主的参数处理方式，未取得候选时拒绝清空。 */
+  refreshParameter: () => Promise<void>
   /** 向工作区展示本次处理结果。 */
   notice: Ref<string>
 }>
@@ -217,17 +218,16 @@ export function useBlueprintNavHost(input: BlueprintNavHostInput) {
     return {doc:parameterDocument(raw),original,check}
   }
 
-  /** 明确清空本次选择后再加载候选，不能把同值的新条目自动当成旧选择。 */
+  /** 先核本次候选与原文档，查询失败或编辑已变化时保留当前输入。 */
   async function reselectParameter(): Promise<void> {
     const id = editingId.value
     if (id === undefined || !canReselectParameter.value) return
     await run(async (target, assertCurrent) => {
       const {doc,check} = captureParameter(target,id,assertCurrent)
-      const options = parameterOptions()
+      await input.refreshParameter()
       check()
       delete doc['type']
       target.updateEditingValue(id,'paramType',JSON.stringify(doc))
-      await DictionaryConsumer.refreshOptions([options],assertCurrent)
     }, dialogError)
   }
 

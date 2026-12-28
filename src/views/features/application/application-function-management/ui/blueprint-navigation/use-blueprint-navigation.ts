@@ -5,8 +5,10 @@
  *   跳转方式、显示方式、子项位置与水平对齐读取同一 PageRuntime 的正式字典视图；不自动保存。
  * AI用途：调整导航配置页签时在此维护候选视图，不另建导航草稿、候选常量或直调接口。
  */
-import {computed, ref, watch, type Ref} from 'vue'
-import {navigationChoiceKeys} from './blueprint-choice-keys'
+import {computed, ref, shallowRef, watch, type Ref} from 'vue'
+import type {DataViewKey} from '@spark-appworks/spark-data'
+import type {DictionaryOptionReader} from '@spark-appworks/spark-reference-data'
+import {blueprintChoiceKeys,hostParameterKey,navigationChoiceKeys} from './blueprint-choice-keys'
 import {toErrorMessage} from '@spark-appworks/spark-utils'
 import type {BlueprintTreeContext} from '../use-application-function-page'
 import {readBlueprintCurrentText} from '../application-function-page-contract'
@@ -22,13 +24,13 @@ export type BlueprintNavigationInput = Readonly<{
   /** 外部 DataView 修改计数，用于重新计算当前值派生的状态。 */
   revision: Readonly<Ref<number>>
   /** 读取导航相关的正式字典视图。 */
-  loadDictionaries: () => Promise<void>
+  loadDictionaries: (keys:readonly DataViewKey[]) => Promise<ReadonlyMap<DataViewKey,DictionaryOptionReader>>
 }>
 
 /** 导航配置页签状态。 */
 export function useBlueprintNavigation(input: BlueprintNavigationInput) {
   const dictionaryError = ref('')
-  const dictionaryReady = ref(false)
+  const options = shallowRef<ReadonlyMap<DataViewKey,DictionaryOptionReader>>(new Map())
   const dictionaryLoading = ref(false)
   let dictionaryRequest = 0
   const {NavigationType:openModeOptionsKey,NavigationShowType:showTypeOptionsKey,
@@ -40,27 +42,54 @@ export function useBlueprintNavigation(input: BlueprintNavigationInput) {
     return !!owner && owner.nodeId === input.selectedNodeId.value && readBlueprintCurrentText(owner, 'conType') === 'Model'
   })
 
-  async function refreshOptions():Promise<void> {
+  function canChoose(key:DataViewKey):boolean {
+    return options.value.get(key)?.().kind==='ready'
+  }
+
+  function issue(key:DataViewKey):string {
+    const state = options.value.get(key)?.()
+    if (!state) return ''
+    if (state.kind==='unavailable') return state.message
+    return state.kind==='empty'?'当前没有可选条目':''
+  }
+  async function load(keys:readonly DataViewKey[]):Promise<void> {
     const request = ++dictionaryRequest
-    dictionaryReady.value = false
+    const next = new Map(options.value)
+    for (const key of keys) next.delete(key)
+    options.value = next
     dictionaryError.value = ''
     dictionaryLoading.value = input.active() && input.context() !== undefined
     if (!dictionaryLoading.value) return
     try {
-      await input.loadDictionaries()
-      if (request === dictionaryRequest) dictionaryReady.value = true
+      const loaded = await input.loadDictionaries(keys)
+      if (request !== dictionaryRequest) return
+      options.value = new Map([...next,...loaded])
     } catch (cause) {
-      if (request === dictionaryRequest) dictionaryError.value = `导航字典读取失败：${toErrorMessage(cause)}`
+      if (request === dictionaryRequest) {
+        options.value = new Map()
+        dictionaryError.value = `导航字典读取失败：${toErrorMessage(cause)}`
+      }
     } finally {
       if (request === dictionaryRequest) dictionaryLoading.value = false
     }
+  }
+  function refreshOptions():Promise<void> {
+    return load(blueprintChoiceKeys)
+  }
+  /** 对话框只刷新本项，避免影响其他未提交的选值。 */
+  async function refreshParameter():Promise<void> {
+    if (dictionaryLoading.value) throw Error('正在读取字典选项')
+    await load([hostParameterKey])
+    if (!canChoose(hostParameterKey)) throw Error(dictionaryError.value || issue(hostParameterKey) || '处理方式查询已失效')
   }
   watch([input.active, () => input.context()?.runtime.instanceId, input.selectedNodeId],refreshOptions,{immediate:true})
 
   return {
     refreshOptions,
     dictionaryLoading,
-    dictionaryReady,
+    canChoose,
+    issue,
+    refreshParameter,
     dictionaryError,
     openModeOptionsKey,
     showTypeOptionsKey,

@@ -389,6 +389,28 @@ describe('application function page navigation and delivery', () => {
     expect(page.navHost.dialogError.value).toBe('')
     expect(page.notice.value).toBe('修改导航宿主成功')
   })
+  it.each(['unavailable','empty','replaced'])('重选处理方式遇到 %s 时保留原文档，恢复后只清空原类型',async mode=>{
+    const original='{"type":"3","name":"old"}'
+    fixtureState.desktopReceipt={hostRows:[{rowid:'H',prowid:'NODE-1',paramType:original}],desktopRows:[]}
+    const {page,dictionaryRows,receiptSaves,beforeChoiceRead}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
+    const host=page.navHost
+    await vi.waitFor(()=>expect(host.view.value?.rows).toHaveLength(1))
+    const source=host.view.value!
+    await host.openEdit(source.rows[0]!)
+    const draft='{"type":"3","name":"draft"}', later='{"type":"3","name":"later"}'
+    source.updateEditingValue('H','paramType',draft)
+    if(mode!=='empty')dictionaryRows[0]!['typeid']='DataCatalogParamType'
+    if(mode==='unavailable')beforeChoiceRead.mockImplementationOnce(()=>{throw Error('已撤权')})
+    if(mode==='replaced')beforeChoiceRead.mockImplementationOnce(()=>source.updateEditingValue('H','paramType',later))
+    await host.reselectParameter()
+    expect(source.getEditingPatch('H')?.['paramType']).toBe(mode==='replaced'?later:draft)
+    expect(host.dialogError.value).toContain(mode==='unavailable'?'已撤权':mode==='empty'?'没有可选':'已变化')
+    dictionaryRows[0]!['typeid']='DataCatalogParamType'
+    await host.reselectParameter()
+    expect(host.dialogError.value).toBe('')
+    expect(source.getEditingPatch('H')?.['paramType']).toBe(mode==='replaced'?'{"name":"later"}':'{"name":"draft"}')
+    expect(receiptSaves!.host).not.toHaveBeenCalled()
+  })
   it('reselects a replaced host parameter in place, then only rereads its confirmed reference',async()=>{
     const hosts:DataRow[]=[{rowid:'H1',prowid:'NODE-1',paramType:'{"type":"old","name":"p"}'}]
     fixtureState.desktopReceipt={hostRows:hosts,desktopRows:[]}
@@ -433,6 +455,36 @@ describe('application function page navigation and delivery', () => {
     expect(view.currentRow?.['paramType']).toBe(draft)
   })
 
+  it('处理方式拒读仍能从原表单改属性名，刷新后只保存原文档一次',async()=>{
+    const hosts:DataRow[]=[{rowid:'H',prowid:'NODE-1',paramType:'{"type":"hidden","name":"original","keep":"x"}'}]
+    fixtureState.desktopReceipt={hostRows:hosts,desktopRows:[]}
+    const {page,receiptSaves,dictionaryRows}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
+    const host=page.navHost
+    await vi.waitFor(()=>expect(host.view.value?.rows).toHaveLength(1))
+    const options=page.treeContext.value!.runtime.getDataSet(LowcodeDictionary.editorScenarioId)!.getView('_Base_DictData','DataCatalogParamType')!
+    vi.spyOn(options,'requestRefresh').mockRejectedValueOnce(Error('拒绝读取处理方式'))
+    await page.navigation.refreshOptions()
+    await host.openEdit(host.view.value!.rows[0]!)
+    const member=(key:string)=>document.querySelector<HTMLInputElement>(`[data-json-member="${key}"] input`)
+    await vi.waitFor(()=>expect(member('type')?.value).toBe('hidden'))
+    expect(member('type')?.disabled).toBe(true)
+    const name=member('name')!
+    expect(name.value).toBe('original')
+    expect(name.disabled).toBe(false)
+    name.value='renamed'
+    name.dispatchEvent(new Event('input',{bubbles:true}))
+    await flushPromises()
+    dictionaryRows[0]!['typeid']='DataCatalogParamType'
+    await page.navigation.refreshOptions()
+    await flushPromises()
+    expect(member('name')?.value).toBe('renamed')
+    name.dispatchEvent(new Event('change',{bubbles:true}))
+    await flushPromises()
+    await host.save()
+    expect(receiptSaves!.host).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(String(hosts[0]?.['paramType']))).toEqual({type:'hidden',name:'renamed',keep:'x'})
+  })
+
   it('keeps a historical type on a name-only edit and rejects a new non-string or malformed parameter',async()=>{
     const hosts:DataRow[]=[{rowid:'H1',prowid:'NODE-1',paramType:'{"type":"hidden","name":"a"}'}]
     fixtureState.desktopReceipt={hostRows:hosts,desktopRows:[]}
@@ -452,6 +504,32 @@ describe('application function page navigation and delivery', () => {
     await host.save()
     expect(hosts[0]?.['paramType']).toBe(history)
     expect(receiptSaves?.host).toHaveBeenCalledTimes(1)
+  })
+
+  it('桌面分类本次失败时旧查询即使有数据也不能重选，恢复后可继续原新增行',async()=>{
+    fixtureState.desktopReceipt={hostRows:[],desktopRows:[]}
+    const {page,wrapper,receiptSaves,dictionaryRows}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
+    const {desktop,navigation}=page
+    await vi.waitFor(()=>expect(desktop.view.value).toBeDefined())
+    const options=page.treeContext.value!.runtime.getDataSet(LowcodeDictionary.editorScenarioId)!.getView('_Base_DictData','Dict_Desktop_AppType')!
+    dictionaryRows.push({rowid:'A',typeid:'Dict_Desktop_AppType',val:'3',txt:'报表'})
+    await navigation.refreshOptions()
+    await desktop.toggle()
+    const target=desktop.view.value!
+    target.updateEditingValue('NODE-1','AppType','3')
+    const selectable=()=>wrapper.findAllComponents({name:'FieldSelect'}).some(field=>field.props('dataField')==='AppType')
+    await vi.waitFor(()=>expect(selectable()).toBe(true))
+    vi.spyOn(options,'requestRefresh').mockRejectedValueOnce(Error('已撤权'))
+    await navigation.refreshOptions()
+    await flushPromises()
+    expect(options.rows).toHaveLength(1)
+    expect(selectable()).toBe(false)
+    expect(navigation.canChoose(navigation.openModeOptionsKey)).toBe(true)
+    expect(target.getEditingPatch('NODE-1')?.['AppType']).toBe('3')
+    await navigation.refreshOptions()
+    await vi.waitFor(()=>expect(selectable()).toBe(true))
+    await desktop.saveCreate()
+    expect(receiptSaves?.desktop).toHaveBeenCalledTimes(1)
   })
 
   it.each(['navigation','desktop'])('rejects a replaced %s option and reports loss after the confirmed write', async mode=>{
@@ -614,23 +692,56 @@ describe('application function page navigation and delivery', () => {
     readSpace.mockRestore()
   })
 
+  it('一项字典拒读只展示可读原值，其他选项可用，刷新成功后原处恢复',async()=>{
+    fixtureState.patchRows=rows=>Object.assign(rows[0]!,{conType:'Navitem',NavigationType:'3',HorizontalAlignment:'historical'})
+    const {page,wrapper,view,dictionaryRows,save}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
+    const navigation=page.navigation
+    const mode=navigation.openModeOptionsKey, alignment=navigation.alignmentOptionsKey
+    const options=page.treeContext.value!.runtime.resolveView(mode)!
+    expect(navigation.canChoose(mode)).toBe(true)
+    expect(navigation.canChoose(alignment)).toBe(false)
+    expect(navigation.issue(alignment)).toContain('没有可选')
+    dictionaryRows.push({rowid:'A',typeid:'Navigationposition',val:'1',txt:'居中'})
+    vi.spyOn(options,'requestRefresh').mockRejectedValueOnce(Error('读取被拒绝'))
+    await navigation.refreshOptions()
+    await flushPromises()
+    expect(options.rows).toHaveLength(1)
+    expect(navigation.canChoose(mode)).toBe(false)
+    expect(navigation.issue(mode)).toContain('读取被拒绝')
+    expect(navigation.canChoose(alignment)).toBe(true)
+    const fields=()=>wrapper.findAllComponents({name:'FieldSelect'}).map(field=>field.props('dataField'))
+    expect(fields()).toContain('HorizontalAlignment')
+    expect(fields()).not.toContain('NavigationType')
+    const original=wrapper.findAllComponents({name:'FieldText'}).find(field=>field.props('dataField')==='NavigationType')
+    expect(original?.props('readonly')).toBe(true)
+    expect(view.currentRow?.['NavigationType']).toBe('3')
+    view.updateEditingValue('NODE-1','HorizontalAlignment','1')
+    expect(await page.saveBlueprintChanges()).toBe(true)
+    expect(save).toHaveBeenCalledTimes(1)
+    await navigation.refreshOptions()
+    await flushPromises()
+    expect(navigation.canChoose(mode)).toBe(true)
+    expect(fields()).toContain('NavigationType')
+    expect(view.currentRow?.['NavigationType']).toBe('3')
+  })
+
   it('drops the previous choices while a re-opened navigation tab reads again and recovers after denial',async()=>{
     const {page,state,wrapper}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
     await flushPromises()
-    expect(page.navigation.dictionaryReady.value).toBe(true)
+    expect(page.navigation.canChoose(page.navigation.openModeOptionsKey)).toBe(true)
     page.selectTab('basic')
     await flushPromises()
-    expect(page.navigation.dictionaryReady.value).toBe(false)
+    expect(page.navigation.canChoose(page.navigation.openModeOptionsKey)).toBe(false)
     state.loadNavigationDictionaryOptions.mockRejectedValueOnce(new Error('字典已不可读'))
     page.selectTab('navAttr')
     await flushPromises()
-    expect(page.navigation.dictionaryReady.value).toBe(false)
+    expect(page.navigation.canChoose(page.navigation.openModeOptionsKey)).toBe(false)
     expect(page.navigation.dictionaryError.value).toContain('字典已不可读')
     const retry=wrapper.findAll('button').find(button=>button.text().includes('刷新字典选项'))
     if(!retry)throw Error('缺少刷新字典入口')
     await retry.trigger('click')
     await flushPromises()
-    expect(page.navigation.dictionaryReady.value).toBe(true)
+    expect(page.navigation.canChoose(page.navigation.openModeOptionsKey)).toBe(true)
     expect(page.navigation.dictionaryError.value).toBe('')
   })
 
@@ -796,10 +907,9 @@ describe('application function page navigation and delivery', () => {
   })
 
   it('导航页切走后原选项被撤回，重开只显示本次可选范围，取消改选后不阻断其他字段',async()=>{
-    const {page,state,view,save,dictionaryRows}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
+    const {page,view,save,dictionaryRows}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
     const options=page.treeContext.value!.runtime.getDataSet(LowcodeDictionary.editorScenarioId)!.getView('_Base_DictData','NavigationType')!
     await options.refresh()
-    state.loadNavigationDictionaryOptions.mockImplementation(async()=>{await options.refresh()})
     view.updateEditingValue('NODE-1','NavigationType','3')
     page.selectTab('basic')
     await flushPromises()

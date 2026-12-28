@@ -12751,6 +12751,12 @@
 - 收回 `data-view.ts` 文件大小基线；剩余公共键收成 `DataViewKey`。导航、`disabledWhenRow`、工具栏按钮和动作能力解析只认显式当前行。行内按钮仍用本次触发行。补同页双实例重载反例。复跑取消与退出用例。首轮全量 6 项因行内 host-command 丢失触发行失败，修正后定向通过。第二轮全量 1 项查询预览超时，原文件 29 项通过。定版根测试 `--maxWorkers=3` 953 文件 20,930 项通过。spark-data 1,980 项、spark-component 423 项、spark-project-model 452 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
 - 未写知识库。2027-01-22 回填 30 天存活，复查裸键编译失败、自动当前行零跳转、工具栏删除禁用、双实例重载隔离及已发事项不被退出撤销。
 
+### 2026-12-29 第 1332 批 蓝图字典分项查询与重选恢复
+
+- 中高复杂度。02:32 至 03:36，约 64 分钟。工作包 02、06 一个合并批，[验证与恢复](data-space-retirement-ledger.md#appworks-dictionary-1332)。
+- 两轮复核。三个草稿保留反例先失败，补上分项结果和先查后清，按表单验证属性名独立提交。定向检查修正空值合并写法，架构检查后移除未声明的依赖。无人工改码，无新增知识库规则。2027-01-28 回填 30 天存活、返修与回退。
+- `pnpm run verify` 退出 0。spark-reference-data 类型检查和 131 项测试通过。跨层字典包 11 项、蓝图主项目 58 项通过。公共入口、工作区、蓝图页面与 Excel 引用等 9 文件 459 项通过。TypeScript 6.0.3 拦截 12 个漏传、错传和误用回包示例。`pnpm run test:run --maxWorkers=2 --reporter=verbose` 退出 0，958 文件、21,558 项全部通过，耗时 2442.74 秒。
+
 ### 2026-12-29 第 1331 批 公共包接通策略与验证入口
 
 - 中等复杂度。02:15 至 02:31 约 16 分钟完成策略与验证。按[原工作包](data-space-retirement-ledger.md#appworks-strategy-1331)组织现有反例，两个回读目录分开验证。没有生产代码变化。

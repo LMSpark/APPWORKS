@@ -7,11 +7,11 @@
 import { NativePageRuntimeSession } from '@spark-appworks/spark-app'
 import * as ProjectBlueprintDomain from '@spark-appworks/spark-project-model'
 import type { ComputedRef, Ref, ShallowRef } from 'vue'
-import type { DataView, DataSet, DataSetSaveChangesResult, DataViewSourceWriteAttemptStatus } from '@spark-appworks/spark-data'
+import type { DataView, DataViewKey, DataSet, DataSetSaveChangesResult, DataViewSourceWriteAttemptStatus } from '@spark-appworks/spark-data'
 import type { PageRuntime } from '@spark-appworks/spark-project-model'
 import { lowcodeApi } from '@/platform-adapters/lowcode-http'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/resources/application/catalog-scenario-identity'
-import { blueprintChoiceFields, blueprintChoiceKeys, navigationChoiceKeys } from '../blueprint-navigation/blueprint-choice-keys'
+import { blueprintChoiceFields, navigationChoiceKeys } from '../blueprint-navigation/blueprint-choice-keys'
 import { DictionaryConsumer } from '@spark-appworks/spark-reference-data'
 import { LowcodeDictionary } from '@/platform-adapters/resources/structured-config/dictionary/resource'
 import { assembleLowcodeRuntimeScenario, loadLowcodeRuntimeScenario } from '@/platform-adapters/data-space/runtime'
@@ -125,20 +125,19 @@ export type PageToolSaveOutcome = DataViewSourceWriteAttemptStatus
 /** 一次导航选项查询只依赖当前项目、工作区代次和运行实例。 */
 type NavigationOptionSource = Pick<DevStateWorkspaceRuntime,'blueprintPageRuntime'|'projectId'|'blueprintWorkspaceLoadRevision'>
 
-/** 每次激活导航配置均复核对应实例的八个命名字典，避免旧可选项继续参与本次编辑。 */
-export async function refreshNavigationOptions(ctx:NavigationOptionSource):Promise<void>{
+/** 主动刷新本次所需的命名视图，项目、工作区或运行实例变化后整批失效。 */
+export async function refreshNavigationOptions(ctx:NavigationOptionSource, keys:readonly DataViewKey[]){
   const runtime=ctx.blueprintPageRuntime.value
   if(!runtime?.isLoaded)throw new Error('导航字典候选所需 PAGE_RUNTIME 未就绪')
   const projectKey=ctx.projectId.value,revision=ctx.blueprintWorkspaceLoadRevision.value
-  const views=blueprintChoiceKeys.map(key=>{
-    const view=runtime.resolveView(key)
-    if(!view)throw new Error(`导航字典视图缺失 ${key}`)
-    return view
-  })
-  await DictionaryConsumer.refreshOptions(views,()=>{
-    if(ctx.blueprintPageRuntime.value!==runtime||runtime.destroyed||ctx.projectId.value!==projectKey||ctx.blueprintWorkspaceLoadRevision.value!==revision){
-      throw new Error('导航字典候选查询已因项目切换失效')
-    }
+  return DictionaryConsumer.refreshOptions({
+    keys,
+    resolve:key=>runtime.resolveView(key),
+    assertCurrent:()=>{
+      if(ctx.blueprintPageRuntime.value!==runtime||runtime.destroyed||ctx.projectId.value!==projectKey||ctx.blueprintWorkspaceLoadRevision.value!==revision){
+        throw new Error('导航字典候选查询已因项目切换失效')
+      }
+    },
   })
 }
 
@@ -706,7 +705,7 @@ async function resumePendingPageBindingCreate():Promise<void>{
     savePendingPageFiles,
     releaseBlueprintWorkspaceDataView,
     loadBlueprintWorkspaceDataView,
-    loadNavigationDictionaryOptions: () => refreshNavigationOptions(ctx),
+    loadNavigationDictionaryOptions: (keys:readonly DataViewKey[]) => refreshNavigationOptions(ctx,keys),
     restorePageToolVersion,
     savePageToolFile,
     loadPageToolFileDataView,

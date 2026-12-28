@@ -321,7 +321,7 @@ export function useApplicationFunctionPage() {
     selectedNodeId,
     active: navAttrActive,
     revision: state.externalDataViewRevision,
-    loadDictionaries: () => state.loadNavigationDictionaryOptions(),
+    loadDictionaries: keys => state.loadNavigationDictionaryOptions(keys),
   })
   const desktop = useBlueprintDesktop({
     context: () => treeContext.value,
@@ -331,7 +331,8 @@ export function useApplicationFunctionPage() {
     notice,
   })
   onScopeDispose(() => desktop.dispose())
-  const navHost = useBlueprintNavHost({context: () => treeContext.value, selectedNodeId, isLive, active: navAttrActive, notice})
+  const navHost = useBlueprintNavHost({context: () => treeContext.value, selectedNodeId, isLive, active: navAttrActive,
+    refreshParameter:navigation.refreshParameter, notice})
   onScopeDispose(() => navHost.dispose())
 
   // 子树交付核验：只读完整回读已保存节点，对照 Vue 页面注册表全部页面；节点、应用或页签变化即清除结果。

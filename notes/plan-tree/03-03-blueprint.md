@@ -54,7 +54,7 @@
 
 2026-12-19 第 1174 批（03-03-02，本地）。[宿主标识](../../src/registries/vue-page-registry.ts#L190)只按路由解码后的查询键识别。[保存](../../tests/runtime/data-space/blueprint-navigation-model-rules.test.ts#L213)时拒绝桌面和移动 Vue 地址自带保留键，保留编辑、零派发。[已保存节点核验](../../tests/app/features/application/application-function-management/blueprint-node-verify.test.ts#L144)区分查询键、参数值和片段。[菜单](../../src/platform-adapters/application-access/lowcode-navigation.ts#L476)单独排除错误调用。[同页双节点](../../tests/runtime/auth-nav/navigation/blueprint-maintenance-routes.test.ts#L245)分别把无效项放在合法项前后，合法项保留首页、重复值和片段，改用错误节点标识不交付实例。仅验证本地授权夹具和路由。
 
-2026-12-19 第 1173 批（03-03-01，本地）。[已保存节点核验](../../src/views/features/application/application-function-management/ui/use-application-function-page.ts#L376)按同一应用、节点、工具、调用路径与主场景比对可用菜单。无主场景的静态或仅附加场景调用可通过，不能借用其他主场景。发布指针须含三文件及清单版本，[旧单值或三文件指针](../../tests/app/features/application/application-function-management/application-function-page-entry.dimension-and-delivery.test.ts#L615)不通过。[零与假值](../../tests/app/features/application/application-function-management/application-function-page-entry.dimension-and-delivery.test.ts#L657)随附加场景按原路径核对，错参时不回显调用参数。此处只核入口及指针，运行时仍须核清单、快照和当次权限。
+2026-12-19 第 1173 批（03-03-01，本地）。[已保存节点核验](../../src/views/features/application/application-function-management/ui/use-application-function-page.ts#L377)按同一应用、节点、工具、调用路径与主场景比对可用菜单。无主场景的静态或仅附加场景调用可通过，不能借用其他主场景。发布指针须含三文件及清单版本，[旧单值或三文件指针](../../tests/app/features/application/application-function-management/application-function-page-entry.dimension-and-delivery.test.ts#L693)不通过。[零与假值](../../tests/app/features/application/application-function-management/application-function-page-entry.dimension-and-delivery.test.ts#L768)随附加场景按原路径核对，错参时不回显调用参数。此处只核入口及指针，运行时仍须核清单、快照和当次权限。
 
 2026-12-16 第 804 批（03-03-02，本地）。[应用导航候选](../../src/platform-adapters/application-access/lowcode-navigation.ts#L462)先按蓝图合同解析配置工具标识。原先[单个无效目录](../../tests/runtime/auth-nav/navigation/lowcode-runtime-navigation.test.ts#L1230)触发整份菜单异常，现仅排除该入口。[工单双节点](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1390)覆盖跨目录地址、伪主场景参数和空查询串，合法节点保留首页与路由，错误节点不注册路由，直接请求返回身份冲突且不读发布文件。正式授权响应格式及全局唯一性检查不变，未验实服。
 
@@ -68,9 +68,9 @@
 
 2026-12-14 第 395 批（03-03-01，本地验证）。旧工作区释放、新工作区尚未接管时，[普通节点首次提交](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-save.ts#L316)和[原次核验](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-save.ts#L192)先记已接受结果，再检查界面目标。接管后按原键回读，保留三文件，不再次写入。[交接时序](../../tests/app/dev/dev-state-mounted-page-tool.test.ts#L966)扩至八例。同进程验证，未验跨进程与实服。
 
-2026-12-14 第 394 批（03-03-01，本地验证）。[原操作交接](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L623)在提交中阻止再次办理。返回后接收方按原提交状态刷新、核验或在明确拒绝后补偿，旧工作区不再执行清理。[四种交接时序](../../tests/app/dev/dev-state-mounted-page-tool.test.ts#L966)在同运行环境内交接原工作区租约，跨进程与实服未验。
+2026-12-14 第 394 批（03-03-01，本地验证）。[原操作交接](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L622)在提交中阻止再次办理。返回后接收方按原提交状态刷新、核验或在明确拒绝后补偿，旧工作区不再执行清理。[四种交接时序](../../tests/app/dev/dev-state-mounted-page-tool.test.ts#L966)在同运行环境内交接原工作区租约，跨进程与实服未验。
 
-2026-12-14 第 393 批（03-03-01，本地验证）。[绑定原提交](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts#L254)核单节点键、原配置页目标及回执状态。[创建接续](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L665)区分明确拒绝、未知及已接受待回读。[原工作区和重开](../../tests/app/dev/dev-state-mounted-page-tool.test.ts#L925)刷新失败后各只写一次蓝图，保留三个文件。重开复用原运行租约，跨进程和实服未验。
+2026-12-14 第 393 批（03-03-01，本地验证）。[绑定原提交](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts#L254)核单节点键、原配置页目标及回执状态。[创建接续](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L664)区分明确拒绝、未知及已接受待回读。[原工作区和重开](../../tests/app/dev/dev-state-mounted-page-tool.test.ts#L925)刷新失败后各只写一次蓝图，保留三个文件。重开复用原运行租约，跨进程和实服未验。
 
 2026-12-13 第四十八批（蓝图声明，1 批）核验正式读取、改绑、工作区租约、原提交核验和场景文件读取的 ClassModel 声明与生成分片。 26 个项目适配文件均已按清单核对分片，模块、模型和构造器缺口减少 51 项。全仓语义门禁仍有 1,529 项，未通过。
 

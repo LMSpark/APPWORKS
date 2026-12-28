@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {DataSet} from '@spark-appworks/spark-data'
+import {DataSet,buildDataViewKey,type DataViewKey} from '@spark-appworks/spark-data'
 import {DictionaryChoiceDraft,DictionaryConsumer} from '../index'
 
 function definitionFixture() {
@@ -61,6 +61,8 @@ it('refreshes other named views after an earlier denial and rejects a stale call
     columns:['rowid','typeid','txt','val'].map(name=>({name,type:'string',isPrimaryKey:name==='rowid'})),
   }}})
   const first=data.getView(modelName,'a')!, second=data.getView(modelName,'b')!
+  const a=buildDataViewKey(modelName,'a','dictionary'), b=buildDataViewKey(modelName,'b','dictionary')
+  const input={keys:[a,b],resolve:(key:DataViewKey)=>key===a?first:second,assertCurrent:()=>undefined}
   let rejected=false, changed=false
   try {
     for(const view of [first,second])view.filterExpression={field:'typeid',operator:'eq',value:'T'}
@@ -74,7 +76,11 @@ it('refreshes other named views after an earlier denial and rejects a stale call
         createChildActionState:()=>'hidden',viewActionState:()=>'enabled',
       }
     }})
-    await DictionaryConsumer.refreshOptions([first,second],()=>undefined)
+    await expect(DictionaryConsumer.refreshOptions({...input,keys:[]})).rejects.toThrow('为空')
+    await expect(DictionaryConsumer.refreshOptions({...input,keys:[a,a]})).rejects.toThrow('重复')
+    const initial=await DictionaryConsumer.refreshOptions(input)
+    expect(initial.get(a)?.()).toEqual({kind:'ready'})
+    expect(initial.get(b)?.()).toEqual({kind:'ready'})
     const picked = DictionaryConsumer.captureChoice({view:first,value:'0'})
     const verify = async (value:string|number) => DictionaryConsumer.verifyChoices([DictionaryConsumer.captureChoice({view:first,value})],()=>undefined)
     const textChoice = await verify('0')
@@ -95,10 +101,17 @@ it('refreshes other named views after an earlier denial and rejects a stale call
     expect(Object.isFrozen(picked)).toBe(true)
     await verify('0')
     rejected=true
-    await expect(DictionaryConsumer.refreshOptions([first,second],()=>undefined)).rejects.toThrow('读取被拒绝')
+    const partial=await DictionaryConsumer.refreshOptions(input)
+    expect(partial.get(a)?.()).toMatchObject({kind:'unavailable',message:expect.stringContaining('读取被拒绝')})
+    expect(partial.get(b)?.()).toEqual({kind:'ready'})
+    expect(initial.get(a)?.().kind).toBe('unavailable')
+    expect(initial.get(b)?.().kind).toBe('unavailable')
     expect(second.rows[0]?.['txt']).toBe('新选项')
+    const wrong=await DictionaryConsumer.refreshOptions({...input,resolve:()=>second})
+    expect(wrong.get(a)?.().kind).toBe('unavailable')
+    expect(wrong.get(b)?.().kind).toBe('ready')
     let current=true
-    const late=DictionaryConsumer.refreshOptions([second],()=>{if(!current)throw Error('已切换')})
+    const late=DictionaryConsumer.refreshOptions({...input,keys:[b],assertCurrent:()=>{if(!current)throw Error('已切换')}})
     current=false
     await expect(late).rejects.toThrow('已切换')
   } finally {data.destroy()}

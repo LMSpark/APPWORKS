@@ -4,7 +4,8 @@
  * 边界：定义键与条目键分离。不按名称匹配、不改动选择器、不替代保存时的服务端裁决。
  * AI用途：选择字段和正式采用前使用同一输出规则，重新使用候选时检查本次结果。
  */
-import {RequestState,withQueryView,type DataView,type DataRow} from '@spark-appworks/spark-data'
+import {buildDataViewKey,RequestState,withQueryView,
+  type DataView,type DataRow,type DataViewKey} from '@spark-appworks/spark-data'
 import {DictionarySchema} from './schema'
 
 /** 消费者已选择的原定义及实际使用的输出，不包含条目或编辑对象。 */
@@ -118,24 +119,72 @@ async function compareChoices(references: readonly ChoiceReference[], assertScop
   return state
 }
 
+/** 每个来源独立交付。完整空集不等于查询失败，失败时只能按原业务字段权限读已有值。 */
+export type DictionaryOptionState =
+  | Readonly<{
+    /** 本次读取通过。空集不提供新候选。 */
+    kind: 'ready' | 'empty'
+  }>
+  | Readonly<{
+    /** 无法使用此来源的候选，包含旧查询仍留有数据的情况。 */
+    kind: 'unavailable'
+    /** 用于说明不可用原因，不携带条目内容。 */
+    message: string
+  }>
+
+/** 对应原实例中的命名视图。复用前重核身份和查询代次，不复制字典行。 */
+export type DictionaryOptionReader = () => DictionaryOptionState
+
+/** 一次读取的所有选择器共用执行域，选项和失败只归各自的完整绑定键。 */
+type OptionRequest = Readonly<{
+  /** 同一场景、正式模型和视图只能请求一次。 */
+  keys: readonly DataViewKey[]
+  /** 由当前 PageRuntime 解析，缺失时只停该字段。 */
+  resolve: (key: DataViewKey) => DataView | undefined
+  /** 切换项目或工作区后整个批次不能再供选用。 */
+  assertCurrent: () => void
+}>
+
+function unavailable(cause:unknown):DictionaryOptionState {
+  return {kind:'unavailable',message:cause instanceof Error && cause.message ? cause.message : '字典选项读取失败'}
+}
+
+async function readOptions(key:DataViewKey, input:OptionRequest):Promise<DictionaryOptionReader> {
+  try {
+    const view = input.resolve(key)
+    if (!view || view.destroyed || view.dataTable?.modelBinding?.modelName!=='_Base_DictData' ||
+      !view.dataSet?.scenarioId || buildDataViewKey('_Base_DictData',view.viewId,view.dataSet.scenarioId)!==key) {
+      throw Error('缺少原场景的正式字典选项视图')
+    }
+    const result=await view.requestRefresh({defer:false})
+    if (result.refreshStatus!=='read') throw view.loadingError ?? Error(result.message ?? '未读到本次字典选项')
+    complete(view)
+    readChoices(view)
+    const current=view.captureReadResult()
+    return () => {
+      try {
+        input.assertCurrent()
+        if (input.resolve(key)!==view) throw Error('字典选项视图已更换')
+        current()
+        return {kind:view.rows.length ? 'ready' : 'empty'}
+      } catch (cause) {return unavailable(cause)}
+    }
+  } catch (cause) {
+    const failure=unavailable(cause)
+    return () => failure
+  }
+}
+
 /** 字典选项与定义的读取约束。页面运行实例及执行域由调用方核对。 */
 export class DictionaryConsumer {
-  /** 每次选用都向原视图请求当前结果。单个来源失败时仍刷新其余来源，不留未触发的旧选项。 */
-  static async refreshOptions(views:readonly DataView[], check:()=>void):Promise<void> {
-    check()
-    const results=await Promise.allSettled(views.map(async view=>{
-      if(view.destroyed || view.dataTable?.modelBinding?.modelName!=='_Base_DictData') throw Error('字典选项缺少正式条目视图')
-      await view.refresh()
-      check()
-      complete(view)
-      readChoices(view)
-      return view.captureReadResult()
-    }))
-    check()
-    for(const result of results) {
-      if(result.status==='rejected') throw result.reason
-      result.value()
-    }
+  /** 所有来源均发起本次读取。单项失败不遮蔽其他项，切域则拒绝交付整批。 */
+  static async refreshOptions(input:OptionRequest):Promise<ReadonlyMap<DataViewKey,DictionaryOptionReader>> {
+    input.assertCurrent()
+    const keys=[...input.keys]
+    if (!keys.length || keys.length!==new Set(keys).size) throw Error('字典选项绑定键为空或重复')
+    const items=await Promise.all(keys.map(async key=>[key,await readOptions(key,input)] as const))
+    input.assertCurrent()
+    return new Map(items)
   }
 
   /** 从选用当时的正式行提取标识。返回值不携带原行和查询权限。 */

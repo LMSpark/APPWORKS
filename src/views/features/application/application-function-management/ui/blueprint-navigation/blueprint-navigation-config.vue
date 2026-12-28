@@ -19,17 +19,25 @@ AI用途：调整导航属性表单时只改本组件绑定，候选视图键由
         :true-value="1" :false-value="0" @update:model-value="changed" />
       <FieldCheckbox v-bind="binding" data-member="currentRow" data-field="IsShowChildItem" label="是否显示子项" checkbox-text="是否显示子项"
         :true-value="1" :false-value="0" @update:model-value="changed" />
-      <template v-if="navigation.dictionaryReady.value">
-        <FieldSelect v-if="navigation.isModule.value" v-bind="binding" data-member="currentRow" data-field="ChildItemLocation" label="子项位置"
+      <template v-if="navigation.isModule.value">
+        <FieldSelect v-if="navigation.canChoose(navigation.placementOptionsKey)" v-bind="binding" data-member="currentRow" data-field="ChildItemLocation" label="子项位置"
           value-separator="" :option-data-view-key="navigation.placementOptionsKey" :clearable="true" @update:model-value="changed" />
-        <template v-else>
-          <FieldSelect v-bind="binding" data-member="currentRow" data-field="NavigationType" label="跳转方式"
-            value-separator="" :option-data-view-key="navigation.openModeOptionsKey" :clearable="true" @update:model-value="changed" />
-          <FieldSelect v-bind="binding" data-member="currentRow" data-field="NavigationShowType" label="显示方式"
-            value-separator="" :option-data-view-key="navigation.showTypeOptionsKey" @update:model-value="changed" />
-          <FieldSelect v-bind="binding" data-member="currentRow" data-field="HorizontalAlignment" label="水平对齐"
-            value-separator="" :option-data-view-key="navigation.alignmentOptionsKey" @update:model-value="changed" />
-        </template>
+        <FieldText v-else v-bind="binding" data-member="currentRow" data-field="ChildItemLocation" label="子项位置（只读）"
+          :readonly="true" :title="navigation.issue(navigation.placementOptionsKey)" :placeholder="navigation.issue(navigation.placementOptionsKey)" />
+      </template>
+      <template v-else>
+        <FieldSelect v-if="navigation.canChoose(navigation.openModeOptionsKey)" v-bind="binding" data-member="currentRow" data-field="NavigationType" label="跳转方式"
+          value-separator="" :option-data-view-key="navigation.openModeOptionsKey" :clearable="true" @update:model-value="changed" />
+        <FieldText v-else v-bind="binding" data-member="currentRow" data-field="NavigationType" label="跳转方式（只读）"
+          :readonly="true" :title="navigation.issue(navigation.openModeOptionsKey)" :placeholder="navigation.issue(navigation.openModeOptionsKey)" />
+        <FieldSelect v-if="navigation.canChoose(navigation.showTypeOptionsKey)" v-bind="binding" data-member="currentRow" data-field="NavigationShowType" label="显示方式"
+          value-separator="" :option-data-view-key="navigation.showTypeOptionsKey" @update:model-value="changed" />
+        <FieldText v-else v-bind="binding" data-member="currentRow" data-field="NavigationShowType" label="显示方式（只读）"
+          :readonly="true" :title="navigation.issue(navigation.showTypeOptionsKey)" :placeholder="navigation.issue(navigation.showTypeOptionsKey)" />
+        <FieldSelect v-if="navigation.canChoose(navigation.alignmentOptionsKey)" v-bind="binding" data-member="currentRow" data-field="HorizontalAlignment" label="水平对齐"
+          value-separator="" :option-data-view-key="navigation.alignmentOptionsKey" @update:model-value="changed" />
+        <FieldText v-else v-bind="binding" data-member="currentRow" data-field="HorizontalAlignment" label="水平对齐（只读）"
+          :readonly="true" :title="navigation.issue(navigation.alignmentOptionsKey)" :placeholder="navigation.issue(navigation.alignmentOptionsKey)" />
       </template>
     </RendererForm>
   </section>

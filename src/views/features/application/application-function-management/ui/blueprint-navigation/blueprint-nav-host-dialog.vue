@@ -18,6 +18,8 @@ AI用途：调整宿主列表列或表单分组时只改本组件；业务动作
     <RendererDialog v-if="host.listKey.value && host.editingId.value !== undefined" :model-value="true" :title="host.created.value ? '新增导航宿主' : '编辑导航宿主'" width="680px"
       :append-to-body="true" :close-disabled="host.busy.value || host.unknown.value" @update:model-value="host.cancelEdit">
       <DisplayAlert v-if="host.dialogError.value" :description="host.dialogError.value" alert-type="error" />
+      <DisplayAlert v-if="navigation.dictionaryError.value || navigation.issue(hostParameterKey)"
+        :description="navigation.dictionaryError.value || navigation.issue(hostParameterKey)" alert-type="warning" />
       <RendererForm :data-view-key="host.listKey.value" :context-row-id="host.editingId.value" :auto-columns="false" :show-data-view-meta="false" :grid-columns="2" label-width="110px">
         <FieldText field="pName" label="导航名称" :readonly="true" />
         <FieldText field="title" label="标题" placeholder="请输入标题" />
@@ -32,10 +34,15 @@ AI用途：调整宿主列表列或表单分组时只改本组件；业务动作
         <FieldText field="ValParamName" label="值参数名称" placeholder="如：valueParam" />
         <FieldSelect field="selectPid" label="父级字段" :filterable="true" :clearable="true" />
         <RendererDivider class="blueprint-nav-host__divider" content-position="left" content="③ 参数处理方式：设置参数的处理方式和属性名称" />
-        <FieldJson class="blueprint-nav-host__divider" field="paramType" label="参数处理方式" mode="form" :empty-value="{}" :schema="paramSchema" />
+        <FieldJson field="paramType" label="参数处理方式" mode="form" :empty-value="{}" :readonly="!navigation.canChoose(hostParameterKey)"
+          :schema="navigation.canChoose(hostParameterKey) ? paramSchema : savedTypeSchema" />
+        <FieldJson field="paramType" label="参数属性" mode="form" :empty-value="{}" :schema="nameSchema" />
       </RendererForm>
       <template #footer>
-        <RendererButton v-if="host.canReselectParameter.value" label="清空处理方式并刷新选项" :disabled="host.busy.value" @click="host.reselectParameter" />
+        <RendererButton v-if="host.canReselectParameter.value && navigation.canChoose(hostParameterKey)" label="清空处理方式并刷新选项"
+          :disabled="host.busy.value || navigation.dictionaryLoading.value" @click="host.reselectParameter" />
+        <RendererButton v-else-if="host.canReselectParameter.value" label="刷新字典选项" :loading="navigation.dictionaryLoading.value"
+          :disabled="host.busy.value" @click="navigation.refreshOptions" />
         <RendererButton label="取消" :disabled="host.busy.value || host.unknown.value" @click="host.cancelEdit()" />
         <RendererButton :label="host.readbackPending.value ? '重试回读' : host.unknown.value ? '核验保存结果' : '保存'" button-type="primary" :loading="host.busy.value" @click="host.save" />
       </template>
@@ -65,20 +72,22 @@ import * as SparkComponent from '@spark-appworks/spark-component'
 import type {RToolbarProps} from '@spark-appworks/spark-component'
 import type {JsonSchemaObject} from '@spark-appworks/spark-json-document'
 import {hostParameterKey} from './blueprint-choice-keys'
+import type {useBlueprintNavigation} from './use-blueprint-navigation'
 import type {useBlueprintNavHost} from './use-blueprint-nav-host'
 
 const {DisplayAlert, FieldJson, FieldSelect, FieldText, RendererButton, RendererDialog, RendererDivider, RendererForm, RendererTable} = SparkComponent
 const DataSetDesign = defineAsyncComponent(() => import('@/views/features/data-platform/data-set-management/design/ui/data-set-design-page.vue'))
-const props = defineProps<{host: ReturnType<typeof useBlueprintNavHost>}>()
+const props = defineProps<{host: ReturnType<typeof useBlueprintNavHost>;navigation: ReturnType<typeof useBlueprintNavigation>}>()
 const designPage = ref<{hasPending: boolean} | null>(null)
 /** 设计页有未保存修改或在途操作时禁止关闭，避免卸载时静默丢弃草稿。 */
 const designPending = computed(() => designPage.value?.hasPending === true)
 
-const paramSchema: JsonSchemaObject = {type: 'object', properties: {
-  type: {title: '处理方式', type: 'string', 'x-optionDataViewKey': hostParameterKey},
-  name: {title: '属性名称', type: 'string'},
+// 两个编辑器都合并到原字段。只刷新处理方式，不因候选撤回而清除兄弟成员的输入。
+const paramSchema: JsonSchemaObject = {type:'object', properties:{
+  type:{title:'处理方式',type:'string','x-optionDataViewKey':hostParameterKey},
 }}
-
+const savedTypeSchema: JsonSchemaObject = {type:'object', properties:{type:{title:'当前值（只读）',type:'string'}}}
+const nameSchema: JsonSchemaObject = {type:'object', properties:{name:{title:'属性名称',type:'string'}}}
 const column = (field: string, label: string): SparkNode =>
   ({type: 'r-text', props: {field, label, readonly: true, minWidth: 130, showOverflowTooltip: true}})
 const columns: SparkNode[] = [

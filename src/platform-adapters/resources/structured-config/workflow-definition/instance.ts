@@ -9,10 +9,11 @@ import {readWorkflowEvent,readWorkflowInstance,readWorkflowStart,selectWorkflowR
 import {DataViewSelectionValue,type DataView,type DataRow} from '@spark-appworks/spark-data'
 import {captureRegisteredSource,hasRegisteredFields,readRegisteredRecords,loadRegisteredCatalog} from '../../../data-space/registered-table'
 import {readLowcodeExecutionProject} from '../../../data-space/runtime'
+import {workflowInstanceSource,workflowStepSource,workflowStartSource,stepIdentityFields} from '../../shared/record-sources'
 import {lowcodeApi,lowcodeHttp} from '../../../lowcode-http'
 
 /** 运行目录和按键复查共用相同的实例头。 */
-export const workflowRunFields = ['rowid','workflow_id','status'] as const
+export const workflowRunFields = workflowInstanceSource.fields
 
 /** 输入原实例键期间也固定当前查询，换选、切域、改动定义或重复装配均须重新开始。 */
 export function captureWorkflowInstanceQuery(view: DataView, current: () => void) {
@@ -48,7 +49,7 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
   const {design,runtime} = lowcodeApi.dataSpace
   const lookup = {design,runtime,scenarioId,http:lowcodeHttp,assertCurrent}
   const checkRegistration = captureRegisteredSource()
-  const source = {sourceName:'Base_Workflow_Instance',fields:[...workflowRunFields],checkRegistration}
+  const source = {...workflowInstanceSource,checkRegistration}
   type Trace=ReturnType<typeof readWorkflowEvent>['inspectSteps']
   async function inspectRun(instanceId:string,trace:Trace|null) {
     assertCurrent()
@@ -60,8 +61,8 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
     if (!run) throw Error('原流程实例不存在')
     const checkNodes = captureRegisteredSource()
     const readSteps = () => readRegisteredRecords(lookup,{
-      sourceName:'Base_Workflow_NodeInstance',checkRegistration:checkNodes,fields:['rowid','workflow_instance_id','node_id','status'],
-      optionalFields:['retry_count','error_message','output_params',...(trace?['input_params']:[])],
+      sourceName:workflowStepSource.sourceName,checkRegistration:checkNodes,fields:stepIdentityFields,
+      optionalFields:[...workflowStepSource.optionalFields,...(trace?['input_params']:[])],
       equals:{workflow_instance_id:instanceId},single:false,
     },rows=>{
       const result = readWorkflowInstance(run,rows,{instanceId,definitionId})
@@ -94,14 +95,13 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
   }
   async function inspectStart(executionId:string,event:EventSource|null,guard=startGuard()) {
     assertCurrent()
-    const sourceName='Base_Workflow_NodeInstance'
-    const fields=['rowid','workflow_instance_id','node_id','status'] as const
-    const head=await readRegisteredRecords(lookup,{sourceName,fields,equals:{rowid:executionId},single:true},rows=>rows[0])
+    const sourceName=workflowStepSource.sourceName
+    const head=await readRegisteredRecords(lookup,{sourceName,fields:stepIdentityFields,equals:{rowid:executionId},single:true},rows=>rows[0])
     if (!head || typeof head.node_id!=='string' || typeof head.workflow_instance_id!=='string') throw Error('未取得起始执行与实例键')
     const nodeId=head.node_id, instanceId=head.workflow_instance_id
-    const definition={sourceName:'Base_WorkflowNodeDefinition',fields:['rowid','workflow_id','position_type'] as const,
+    const definition={...workflowStartSource,
       equals:{rowid:nodeId,workflow_id:definitionId},single:true,checkRegistration:guard.node}
-    const entry={sourceName,fields:[...fields,'input_params'] as const,
+    const entry={...workflowStepSource,
       optionalFields:event?['output_params']:[],
       equals:{rowid:executionId,workflow_instance_id:instanceId,node_id:nodeId},single:true,checkRegistration:guard.entry}
     const confirm=async()=>{
@@ -139,7 +139,7 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
     const candidate={field:'input_params',operator:'contains',value:JSON.stringify(event.eventKey)} as const
     const entry=async()=>{
       const nodeId=await readRegisteredRecords(lookup,{
-        sourceName:'Base_WorkflowNodeDefinition',fields:['rowid','workflow_id','position_type'],
+        ...workflowStartSource,
         equals:{workflow_id:definitionId},single:true,checkRegistration:guard.node,
         candidate:{field:'position_type',operator:'eq',value:0},
       },rows=>{
@@ -151,7 +151,7 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
       originalNode??=nodeId
       if (nodeId!==originalNode) throw Error('原事件的流程起点已变化')
       return {
-        sourceName:'Base_Workflow_NodeInstance',fields:['rowid','workflow_instance_id','node_id','status','input_params'],
+        ...workflowStepSource,
         optionalFields:['output_params'],equals:{node_id:nodeId},checkRegistration:guard.entry,
       } as const
     }
@@ -217,7 +217,7 @@ export function captureWorkflowInFlight(editor:DataView, definitionId:string) {
     const assertCurrent = () => {current();execution.assertCurrent()}
     assertCurrent()
     const ds = await loadRegisteredCatalog({design,runtime,http:lowcodeHttp,scenarioId,assertCurrent},{
-      sourceName:'Base_Workflow_Instance',fields,checkRegistration,equals:{workflow_id:definitionId},
+      ...workflowInstanceSource,checkRegistration,equals:{workflow_id:definitionId},
     })
     try {
       const view = ds.getView('original')

@@ -1,11 +1,31 @@
 import {describe, expect, it} from 'vitest'
-import {resolveFormalPrimaryKey, type FormalModelField} from '../../query/formal-owner/model/formal-model'
+import {resolveFormalReadProjection, resolveFormalPrimaryKey, type FormalModelField} from '../../query/formal-owner/model/formal-model'
 
 const key: FormalModelField = {
   id:'F',modelId:'M',name:'rowid',canonicalName:'orderId',type:'string',primaryKey:true,
   description:'',output:true,computed:false,order:0,orderType:'',raw:{Value:{a:1,b:2}},
 }
 const table = {metaName:'Orders',sourceType:'数据库表',fields:[key]}
+
+describe('按消费合同装配原生输出',()=>{
+  const projection={sourceName:'orders',primaryKey:'id',fields:['id','code'],optionalFields:['note','label']} as const
+  const columns=['label','tenant','code','id','lingma_sys_ent'].map(name=>({id:`F-${name}`,name,type:'string',primaryKey:name==='id'||name==='lingma_sys_ent'}))
+  const source={sourceName:'orders',columns}
+  it('使用原字段登记、合同顺序和唯一业务键，不输出未声明字段',()=>{
+    const selected=resolveFormalReadProjection(projection,source)
+    expect(selected.map(field=>field.name)).toEqual(['id','code','label'])
+    expect(selected[0]).toBe(columns[3])
+    expect(Object.isFrozen(selected)).toBe(true)
+  })
+  it('拒绝异表、别名、缺键、复合键、跨列重名和身份冲突',()=>{
+    for(const candidate of [{...source,sourceName:'other'},{...source,columns:columns.slice(0,3)},
+      ...[{name:'CODE'},{id:'F-code'},{primaryKey:true},{type:''}].map(change=>({...source,columns:[...columns,{id:'new',name:'other',type:'string',primaryKey:false,...change}]}))]){
+      expect(()=>resolveFormalReadProjection(projection,candidate)).toThrow()
+    }
+    expect(()=>resolveFormalReadProjection({...projection,fields:['id','alias']},source)).toThrow(/alias/)
+    expect(()=>resolveFormalReadProjection({...projection,optionalFields:['id']},source)).toThrow()
+  })
+})
 
 describe('formal primary key projection', () => {
   it('keeps equivalent physical outputs without discarding their individual records', () => {

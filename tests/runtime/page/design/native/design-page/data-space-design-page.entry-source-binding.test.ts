@@ -1,3 +1,4 @@
+import {readbackFixture} from '../model/readback-source.fixture'
 import {resolve} from 'node:path'
 import {describe, expect, it, vi} from 'vitest'
 import {DOMWrapper, flushPromises} from '@vue/test-utils'
@@ -820,6 +821,32 @@ describe('native data-space design entry', () => {
     expect(f.sessions[0]!.hasPendingModelCreate()).toBe(true)
     expect(writes(f)).toHaveLength(1); expect(f.fileWrites).toHaveLength(0)
   }, 10000)
+
+  it.each(['confirm','cancel'])('从原目录明确选中文件日志后先显示字段，只有确认才提交 %s',async mode=>{
+    const target='36B01771C627B9BF5CD493DC75B996A1'
+    const sample=readbackFixture('Base_ImportData_log',['rowid','batch_id','type','import_status','uploadFileName'])
+    const f=fixture({allowModelAdd:true,allowFieldAdd:true,modelSources:sample.reader})
+    const {wrapper}=await page(`?scenarioId=${target}`)
+    await createDirectoryNode(wrapper)
+    const editor=wrapper.getComponent(DataSpaceModelSource)
+    await openSourcePicker(editor)
+    await previewSource(editor,f.sessions[0]!.metadataDataSet)
+    expect(writes(f)).toHaveLength(0)
+    expect(sourcePreviewDom().text()).toContain('Excel 文件日志')
+    expect(f.sessions[0]!.getModelCreate().getState().preview?.prepared.fields.map(field=>field.Name)).not.toContain('internal')
+    if(mode==='confirm'){
+      await sourceButton(editor,'create-model').trigger('click')
+      await flushPromises()
+      expect(writes(f)).toHaveLength(1)
+      expect(editor.emitted('created')).toEqual([[f.created.get('Base_DataModel')?.[0]?.['rowid']]])
+      expect(f.created.get('Base_DataModel_Field')?.map(field=>field['Name'])).toEqual(['rowid','batch_id','type','import_status','uploadFileName'])
+      return
+    }
+    await sourceButton(editor,'cancel-create').trigger('click')
+    await flushPromises()
+    expect(writes(f)).toHaveLength(0)
+    expect(f.sessions[0]!.getModelCreate().getState().preview).toBeNull()
+  })
 
   it('cancels a source preview without saving and invalidates it when filters change', async () => {
     const source = {type: 'dict' as const, id: 'D', name: 'Choices', description: '', dbid: '', databaseName: '', providerId: ''}

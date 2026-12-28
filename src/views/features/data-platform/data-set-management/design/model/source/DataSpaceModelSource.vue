@@ -51,6 +51,9 @@ AI用途：模型新增/来源替换入口，共用查询、取消、脏状态�
         <FieldText field="name" label="模型注册名" />
       </RendererForm>
       <p v-if="nameError" role="alert">{{ nameError }}</p>
+      <p v-if="'readPurpose' in state.data.preview && state.data.preview.readPurpose" role="status">
+        {{ state.data.preview.readPurpose }} · {{ state.data.preview.prepared.model.DbName }}。请核对下列输出后确认创建模型。查询权限需单独核验。
+      </p>
       <p>来源名：{{ state.data.preview.prepared.model.MetaName }}</p>
       <p>来源类型：{{ state.data.preview.prepared.model.Type }} · {{ state.data.preview.prepared.model.description }}</p>
       <RendererTable class="source-preview-table" :data-view-key="controls.key(controls.fields)" data-member="rows" :auto-columns="false" :show-data-view-meta="false" :show-pagination="false"
@@ -260,7 +263,9 @@ function search(): Promise<void> {return run(() => controls.results.refresh())}
 function previewSelected(): Promise<void> {
   return run(async () => {
     await owner.value.preview(controls.selected())
-    if (props.confirmOnSelection && !props.modelId) {
+    if (!active) return undefined
+    const preview = owner.value.getState().preview
+    if (props.confirmOnSelection && !props.modelId && preview && 'readPurpose' in preview && preview.readPurpose === null) {
       try {return await commitPrepared()}
       finally {if (active) {controls.setOpen(false); pickerOpen.value = false}}
     }

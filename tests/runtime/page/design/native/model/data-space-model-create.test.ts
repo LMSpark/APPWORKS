@@ -1,4 +1,5 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
+import {readbackFixture} from './readback-source.fixture'
 import {DataView} from '@spark-appworks/spark-data'
 import {definitionTargetDraftSignature} from '@/platform-adapters/data-space/model-source/data-space-definition-save'
 import {createModelCreateHost, modelCreatePreview, modelCreateSave, modelCreateVerify} from '@/platform-adapters/data-space/model-source/model/model-create-session'
@@ -41,6 +42,70 @@ async function confirmedCreateAwaitingReadback() {
   }
   return fixture
 }
+
+const excelCatalog='36B01771C627B9BF5CD493DC75B996A1'
+const runCatalog='5E9676B1E38860B023921F48FB4370DE'
+const logColumns=['rowid','batch_id','type','import_status','uploadFileName']
+const logName='Base_ImportData_log'
+
+describe('从正式目录创建回读模型',()=>{
+  it.each([
+    {target:excelCatalog,name:logName,columns:logColumns},
+    {target:excelCatalog,name:'Base_ImportData_log_table',columns:['rowid','log_id','db_name','table_name','row_count']},
+    {target:runCatalog,name:'Base_Workflow_Instance',columns:['rowid','workflow_id','status']},
+    {target:runCatalog,name:'Base_Workflow_NodeInstance',columns:['rowid','workflow_instance_id','node_id','status','input_params','output_params']},
+    {target:runCatalog,name:'Base_WorkflowNodeDefinition',columns:['rowid','workflow_id','position_type']},
+  ])('只为 $name 交付本次查证字段，改名保存后新实例读取',async({target,name,columns})=>{
+    const sample=readbackFixture(name,columns)
+    const row=Object.fromEntries(columns.map(key=>[key,`original-${key}`]))
+    const f=dataSpacePageFixture({allowModelAdd:true,allowFieldAdd:true,modelSources:sample.reader,formalProjection:{kind:'source',name:'rowid'},businessRows:{Receipt:[row]}})
+    fixtures.push(f)
+    const session=await f.open(target)
+    const owner=session.getModelCreate()
+    await owner.preview(sample.source)
+    const fields=owner.getState().preview?.prepared.fields
+    expect(fields?.map(field=>field.Name)).toEqual(columns)
+    expect(fields?.every(field=>field.IsOutput===1)).toBe(true)
+    expect(f.created.size).toBe(0)
+    owner.setName('Receipt')
+    const id=await owner.save()
+    expect(sample.reader.prepare).toHaveBeenCalledTimes(2)
+    expect(sample.reader.prepare.mock.calls.map(call=>call[2])).toEqual([{includeMemberKeys:true},{includeMemberKeys:true}])
+    expect(f.created.get('Base_DataModel_Field')).toHaveLength(columns.length)
+    const reopened=await f.open(target)
+    const ds=reopened.metadataDataSet
+    await ds.getView('DataViewDefinition')!.addRow({dataSetId:target,tableName:'History',dataModelId:id,dataModelName:'Receipt',viewId:'read'})
+    expect((await ds.saveChanges({views:[{tableName:'DataViewDefinition',viewId:'default'}]})).success).toBe(true)
+    const consumer=await f.open(target)
+    const view=consumer.definitionDataSet!.getView('History','read')!
+    expect(view.dataTable?.modelBinding).toEqual({modelId:id,modelName:'Receipt'})
+    expect((await view.loadFromServer()).success).toBe(true)
+    expect(view.rows).toMatchObject([row])
+    await expect(consumer.getModelCreate().preview(sample.source)).rejects.toThrow(/已登记/)
+  })
+
+  it.each(['missing','replaced','duplicate','denied','other-domain'])('来源或权限变化不提交，其他空间沿用默认字段 %s',async mode=>{
+    const sample=readbackFixture(logName,mode==='missing'?logColumns.slice(0,4):logColumns)
+    const f=dataSpacePageFixture({allowModelAdd:true,allowFieldAdd:true,modelSources:sample.reader})
+    fixtures.push(f)
+    const target=mode==='other-domain'?runCatalog:excelCatalog
+    const session=await f.open(target)
+    const owner=session.getModelCreate()
+    if(mode==='missing')await expect(owner.preview(sample.source)).rejects.toThrow(/uploadFileName/)
+    else{
+      await owner.preview(sample.source)
+      if(mode==='other-domain'){
+        expect(owner.getState().preview?.prepared.fields.filter(field=>field.IsOutput).map(field=>field.Name)).toEqual(['rowid'])
+      }else{
+        if(mode==='duplicate')f.setModelValues({MetaName:logName},target,'M1')
+        if(mode==='replaced')sample.replaceFields()
+        if(mode==='denied')f.denyFieldAdd()
+        await expect(owner.save()).rejects.toThrow(/已登记|变化|不允许|无权/)
+      }
+    }
+    expect(f.requests.filter(r=>r.url.endsWith('BatchTableOperateRequestByCRUD'))).toHaveLength(0)
+  })
+})
 
 describe('native model creation with formal metadata ownership', () => {
   it('creates through explicit host views without submitting the selected-model workspace draft', async () => {

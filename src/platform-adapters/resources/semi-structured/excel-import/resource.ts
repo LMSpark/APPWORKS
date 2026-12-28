@@ -9,6 +9,7 @@ import {APPLICATION_CATALOG_PROJECT_ID} from '@/platform-adapters/application-ac
 import {lowcodeApi} from '../../../lowcode-http'
 import {loadLowcodeRuntimeScenario} from '../../../data-space/runtime'
 import {validateExcelTransformRule, validateSingleExportLayout} from '@spark-appworks/spark-batch'
+import {excelHistoryScenario} from '../../shared/record-sources'
 import {excelMappingRule} from './mapping-references'
 import {createExcelTransformReferences} from './transform/references'
 import {createExcelSortReferences,validateExcelSort} from './transform/sort-fields'
@@ -18,7 +19,7 @@ import type {PageRuntime} from '@spark-appworks/spark-project-model'
 /** Excel 设计的静态入口，按应用装配目录、设计模型及引用来源，无需创建实例。 */
 export class LowcodeExcelImport {
   /** 目录入口引用的导航场景标识。 */
-  static readonly navigationScenarioId = '36B01771C627B9BF5CD493DC75B996A1'
+  static readonly navigationScenarioId = excelHistoryScenario
   /** 装配资源目录时使用的正式模型名。 */
   static readonly catalogMetaName = 'Base_Import_solution'
   /** 承载配置设计数据的场景身份。 */

@@ -369,9 +369,8 @@ export class DataSpaceDesignApi {
 
   /** 精确来源目录的远端业务主键；企业隔离键保留原标志但不作为业务行身份，不修改输入。 */
   public static resolveSourcePrimaryKey(fields: ReadonlyArray<Readonly<{name: string; primaryKey: boolean}>>): string {
-    const candidates = fields.filter(field => field.primaryKey && field.name.trim().length > 0 && field.name.toLowerCase() !== 'lingma_sys_ent')
-    const key = candidates[0]?.name
-    if (!key || candidates.length !== 1) throw new LowcodeApiError(0, '正式来源必须有且仅有一个非租户主键')
+    const key = SparkData.formalSourcePrimaryKey(fields)
+    if (!key) throw new LowcodeApiError(0, '正式来源必须有且仅有一个非租户主键')
     return key
   }
 

@@ -9,7 +9,8 @@ import {prepareExcelBatch,prepareExcelTarget,type ExcelImportInput} from '@spark
 import {captureRegisteredSource,readRegisteredRecords} from '../../../../data-space/registered-table'
 import {lowcodeApi,lowcodeHttp} from '../../../../lowcode-http'
 import {LowcodeExcelImport} from '../resource'
-import {captureExcelImportHistory,describeImportTargets, importLogFields} from './import-ledger'
+import {importFileSource} from '../../../shared/record-sources'
+import {captureExcelImportHistory,describeImportTargets} from './import-ledger'
 
 /** 文件与目标键均来自已获准的原业务调用。 */
 type Selection = Omit<ExcelImportOrigin,'logField'> & ExcelTargetBinding & Readonly<{
@@ -75,7 +76,7 @@ export function captureImportSubmission({view,logField,targetView,baseline,key,w
         const history=captureExcelImportHistory(scenarioId,check)
         const {design,runtime}=lowcodeApi.dataSpace
         const lookup={design,runtime,scenarioId,http:lowcodeHttp,assertCurrent:history.assertCurrent}
-        const source={sourceName:'Base_ImportData_log',fields:importLogFields,single:true,checkRegistration:captureRegisteredSource()}
+        const source={...importFileSource,single:true,checkRegistration:captureRegisteredSource()}
         const find=()=>readRegisteredRecords(lookup,{...source,equals:{type:'excel',uploadFileName:marker.uploadFileName}},rows=>{
           if (!rows[0]) throw Error('未取得原提交登记')
           return marker.read(rows[0])
@@ -126,7 +127,7 @@ export function captureImportSubmission({view,logField,targetView,baseline,key,w
       const history=captureExcelImportHistory(scenarioId,check)
       const {design,runtime}=lowcodeApi.dataSpace
       const lookup={design,runtime,scenarioId,http:lowcodeHttp,assertCurrent:history.assertCurrent}
-      const source={sourceName:'Base_ImportData_log',fields:importLogFields,single:true,
+      const source={...importFileSource,single:true,
         equals:{rowid:logId,batch_id:logId,type:'excel'},checkRegistration:captureRegisteredSource()}
       const exact=()=>readRegisteredRecords(lookup,source,rows=>{
         const file=rows[0]

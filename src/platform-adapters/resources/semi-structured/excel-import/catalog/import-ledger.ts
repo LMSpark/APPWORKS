@@ -9,11 +9,12 @@ import {describeExcelImport,type ExcelImportLedger} from '@spark-appworks/spark-
 import {captureRegisteredSource,hasRegisteredFields,loadRegisteredCatalog,readRegisteredRecords} from '../../../../data-space/registered-table'
 import {readLowcodeExecutionProject} from '../../../../data-space/runtime'
 import {lowcodeApi,lowcodeHttp} from '../../../../lowcode-http'
+import {importFileSource,importDetailSource} from '../../../shared/record-sources'
 import {LowcodeExcelImport} from '../resource'
 import {captureImportTargetReader,type ExcelImportOrigin} from './import-target'
 
 /** 列表与两次按键回读使用同一组字段，避免文件或状态漂移。 */
-export const importLogFields = ['rowid','batch_id','type','import_status','uploadFileName'] as const
+export const importLogFields = importFileSource.fields
 
 /** 只在本人进入应用内的 Excel 目录后使用。每次打开都重新取得表登记和当次读取许可。 */
 export function captureExcelImportHistory(scenarioId: string, current: () => void, origin?: ExcelImportOrigin) {
@@ -53,7 +54,7 @@ export function captureExcelImportHistory(scenarioId: string, current: () => voi
         throw Error('原目标行的日志引用已变化')
       }
       return loadRegisteredCatalog(lookup,{
-        sourceName:'Base_ImportData_log',fields:[...importLogFields],equals:{type:'excel',...(typeof logId==='string'?{rowid:logId,batch_id:logId}:{})},
+        ...importFileSource,equals:{type:'excel',...(typeof logId==='string'?{rowid:logId,batch_id:logId}:{})},
       })
     },
     async inspect(file: Readonly<DataRow>, check: () => void) {
@@ -61,7 +62,7 @@ export function captureExcelImportHistory(scenarioId: string, current: () => voi
       guard()
       const id = file['rowid']
       if (!hasRegisteredFields(file,importLogFields) || typeof id !== 'string' || (business && id !== logId) || file['batch_id'] !== id || file['type'] !== 'excel') throw Error('无法确认原 Excel 单文件日志')
-      const query = {sourceName:'Base_ImportData_log_table',checkRegistration:captureRegisteredSource(),fields:['rowid','log_id','db_name','table_name','row_count'] as const,
+      const query = {...importDetailSource,checkRegistration:captureRegisteredSource(),
         equals:{log_id:id},single:false}
       const reader = {...lookup,assertCurrent:guard}
       const result = await readRegisteredRecords(reader,query,rows=>describeExcelImport(file,rows))

@@ -82,12 +82,15 @@ export { DataSpaceRuntimeApi } from './query/formal-owner/request/runtime-api'
 export {
   createFormalFieldProjection,
   resolveFormalFields,
+  formalSourcePrimaryKey,
+  resolveFormalReadProjection,
   resolveFormalNewRowFields,
   resolveFormalOutputFields,
   resolveFormalPrimaryKey,
   resolveFormalTableResource,
 } from './query/formal-owner/model/formal-model'
 export type {
+  FormalReadProjection,
   FormalKeyBinding,
   FormalModelDescriptor,
   FormalModelField,

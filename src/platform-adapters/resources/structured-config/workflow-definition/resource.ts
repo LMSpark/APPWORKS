@@ -5,6 +5,7 @@
  * AI用途：变更状态或版本前复读正式定义，保存后按原键核对目录与编辑结果。
  */
 import {RequestState,withQueryView,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
+import {workflowHistoryScenario} from '../../shared/record-sources'
 import {captureWorkflowInFlight} from './instance'
 import {lowcodeApi} from '../../../lowcode-http'
 import {loadLowcodeRuntimeScenario} from '../../../data-space/runtime'
@@ -12,7 +13,7 @@ import {loadLowcodeRuntimeScenario} from '../../../data-space/runtime'
 /** 工作流定义静态入口，加载目录和设计并核对原定义版本，无需构造实例。 */
 export class LowcodeWorkflowDefinition {
   /** 目录入口引用的导航场景标识。 */
-  static readonly navigationScenarioId = '5E9676B1E38860B023921F48FB4370DE'
+  static readonly navigationScenarioId = workflowHistoryScenario
   /** 承载配置设计数据的场景身份。 */
   static readonly designScenarioId = '0DD8D28D462F51C5790AA6FBFAE39366'
   /** 装配资源目录时使用的正式模型名。 */

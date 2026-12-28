@@ -5,6 +5,7 @@
  * AI用途：选定来源后先核验输出和入参，再给候选分配注册名，未知回执按原提交恢复。
  */
 import {queryContextIdentity, sameQueryReplacementValue, RequestState, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {assertReadSourceAvailable,prepareReadModel,type ModelReadSource} from './read-model-projection'
 import type {PageDataSpaceModelSourceReader as SourceReader} from '../source-catalog'
 import {LowcodeDataSpaceArrayDraft, type ArrayDefinition} from '../array/array-draft'
 import {LowcodeDataSpaceModelForkDefinition,isModelForkBusinessMember,readModelForkRows} from './model-fork-definition'
@@ -23,6 +24,8 @@ type Candidate = {
   name: string;
   /** 已经核对、可供下一步使用的变更内容。 */
   prepared: Prepared
+  /** 目录回读用途要求先展示字段，再由设计者明确确认。 */
+  readPurpose: string | null
 }
 /** 原视图中的暂存目标键和本次准备写入的值。 */
 type Staged = {
@@ -88,6 +91,8 @@ export type ModelCreateHost = {
   readonly targetId: string
   /** 本次装配可选择的模型来源。 */
   readonly sources: ModelCreateSources
+  /** 当前目录特有的回读输出，仅用于明确选择的表。 */
+  readonly readSources: readonly ModelReadSource[]
   /** 本项编辑持有的草稿、提交与核验进度。 */
   flow: ModelCreateFlow
   /** 跟踪本次编辑的有效期与释放状态。 */
@@ -102,6 +107,8 @@ export type ModelCreateHostInput = Readonly<{
   targetId: string
   /** 本次装配可选择的模型来源。 */
   sources: ModelCreateSources
+  /** 未指定时保持通用来源的字段策略。 */
+  readSources?: readonly ModelReadSource[]
   /** 跟踪本次编辑的有效期与释放状态。 */
   lifecycle: ModelCreateLifecycle
   /** 宿主同一DataSet内的完整模型目录与所属字段查询模板；省略时沿用设计页正式视图。 */
@@ -115,7 +122,7 @@ export function createModelCreateHost(input: ModelCreateHostInput): ModelCreateH
   if (!models || !fields) throw new Error('缺少正式模型或所属字段视图配置 modelInputFields')
   const host: ModelCreateHost = {
     models, fieldSource: fields, fields: undefined, fieldContext: '', modelContext: queryContextIdentity(models.queryContext),
-    dataSet, targetId, sources,
+    dataSet, targetId, sources, readSources: input.readSources ?? [],
     flow: {fork:null,status: 'idle', generation: 0, preview: null, staged: [], capture: null, captureSignatures: null,
       readbackSignatures: null, unresolved: false, verification: []},
     lifecycle,
@@ -205,6 +212,7 @@ function names(host: ModelCreateHost, ownedId?: string): Set<string> {
 
 function validateName(host: ModelCreateHost, name: string, ownedId?: string): void {
   if (!name.trim() || name !== name.trim() || name.includes('@') || name.startsWith('#')) throw new Error('模型注册名不能为空、带首尾空白、包含 @ 或以 # 开头')
+  if (host.flow.preview?.readPurpose) assertReadSourceAvailable(host.models,host.flow.preview.prepared.source.name,ownedId)
   if (names(host, ownedId).has(name)) throw new Error(`模型注册名“${name}”已存在，请修改`)
 }
 
@@ -242,11 +250,12 @@ export async function modelCreatePreview(host: ModelCreateHost, source: Source):
   const generation = ++host.flow.generation
   host.flow.status = 'previewing'; host.flow.preview = null;host.flow.fork=null
   try {
-    const prepared = await host.sources.prepare(source, host.dataSet)
+    const {prepared,readPurpose} = await prepareReadModel(host.sources, source, host)
     assertOwner(host)
     if (generation !== host.flow.generation) return
     assertClean(host)
-    host.flow.preview = {name: uniqueName(host, prepared.source.name), prepared: structuredClone(prepared)}
+    if (readPurpose) assertReadSourceAvailable(host.models,prepared.source.name)
+    host.flow.preview = {name: uniqueName(host, prepared.source.name), prepared: structuredClone(prepared),readPurpose}
     host.flow.status = 'ready'
   } catch (error) {if (generation === host.flow.generation) host.flow.status = 'idle'; throw error}
 }
@@ -289,8 +298,14 @@ export async function modelCreateSave(host: ModelCreateHost): Promise<string> {
   host.flow.fork=null
   return modelCreateSaveDefinition({host,name:candidate.name,prepare:async () => {
     if (!host.sources) throw new Error('模型来源读取能力不可用')
-    const prepared = await host.sources.prepare(structuredClone(candidate.prepared.source), host.dataSet)
-    if (!sameQueryReplacementValue(prepared, candidate.prepared)) throw new Error('来源已变化，请重新预览')
+    const {prepared,readPurpose} = await prepareReadModel(host.sources, structuredClone(candidate.prepared.source), host)
+    if (candidate.readPurpose) {
+      assertClean(host)
+      await host.models.loadFromServer({allPages:true,maxRows:50000})
+      assertClean(host)
+      if (!host.models.isCompleteResult() || host.models.loadingError) throw Error('无法核对目标空间已登记的模型')
+    }
+    if (readPurpose!==candidate.readPurpose || !sameQueryReplacementValue(prepared, candidate.prepared)) throw new Error('来源已变化，请重新预览')
     return candidate.prepared
   }})
 }
@@ -467,6 +482,8 @@ async function modelCreateReadback(host: ModelCreateHost): Promise<boolean> {
     assertReadbackUnchanged()
     assertClean(host)
     for (const assertCurrent of reads) assertCurrent()
+    if (host.flow.preview?.readPurpose) assertReadSourceAvailable(host.models,host.flow.preview.prepared.source.name,
+      host.flow.staged.find(item=>item.view===host.models)?.id)
   host.flow.verification = host.flow.staged.map(item => {
     const rows = item.view.rows.filter(row => item.view.getPkKey(row) === item.id)
     const row = rows[0]

@@ -37,6 +37,64 @@ export type FormalModelField = Readonly<{
   raw: Readonly<Record<string, unknown>>
 }>
 
+/** 来源目录以正式字段键、物理名和原生类型识别一列。 */
+type FormalSourceColumn = Pick<FormalModelField, 'id' | 'name' | 'type' | 'primaryKey'>
+
+/** 指定业务读取所需的原生列。主键必须在必读列内，可选列不得成为定位条件。 */
+export type FormalReadProjection<Fields extends readonly [string,...string[]] = readonly [string,...string[]]> = Readonly<{
+  /** 选中来源的正式表名，不能替代模型注册名。 */
+  sourceName: string
+  /** 由来源主键登记核实的唯一业务键。 */
+  primaryKey: NoInfer<Fields[number]>
+  /** 依消费顺序列出必须存在的原生输出。 */
+  fields: Fields
+  /** 仅在来源确有登记时纳入预览。 */
+  optionalFields?: readonly string[]
+}>
+
+/** 当前目录已核到的单表，不接受业务行或前端构造的主键。 */
+type FormalProjectionSource<Column extends FormalSourceColumn> = Readonly<{
+  /** 实际选择的物理表名。 */
+  sourceName: string
+  /** 原表的完整列登记，含非输出和隔离列。 */
+  columns: readonly Column[]
+}>
+
+/** 数据库登记中排除企业隔离列后必须恰好剩一个业务主键。 */
+export function formalSourcePrimaryKey(fields: ReadonlyArray<Pick<FormalModelField,'name'|'primaryKey'>>): string | undefined {
+  const keys = fields.filter(field => field.primaryKey && field.name.trim().length > 0 && field.name.toLowerCase() !== 'lingma_sys_ent')
+  return keys.length === 1 ? keys[0]?.name : undefined
+}
+
+/** 从本次选表的真实列投影读取合同。保持来源身份和类型，不合并同名字段、不补默认列。 */
+export function resolveFormalReadProjection<const Fields extends readonly [string,...string[]], Column extends FormalSourceColumn>(
+  contract: FormalReadProjection<Fields>,
+  source: FormalProjectionSource<Column>,
+): readonly Column[] {
+  const {sourceName, columns} = source
+  if (!sourceName.trim() || sourceName !== contract.sourceName || !contract.fields.includes(contract.primaryKey)
+    || formalSourcePrimaryKey(columns) !== contract.primaryKey) throw Error('回读来源或业务主键与合同不符')
+  const byName = new Map<string,Column>(), identities = new Set<string>()
+  for (const field of columns) {
+    const name = field.name.toLowerCase()
+    if (name.length === 0 || name.trim() !== name || !field.id.trim() || !field.type.trim() ||
+      byName.has(name) || identities.has(field.id)) throw Error('原生列登记不完整或不唯一')
+    byName.set(name, field)
+    identities.add(field.id)
+  }
+  const selected: Column[] = [], seen = new Set<string>()
+  for (const name of [...contract.fields, ...contract.optionalFields ?? []]) {
+    const normalized = name.toLowerCase()
+    if (!name.trim() || name.trim() !== name || normalized === 'lingma_sys_ent' || seen.has(normalized)) throw Error('回读字段无效或重复')
+    seen.add(normalized)
+    const field = byName.get(normalized)
+    if (!field && !contract.fields.includes(name)) continue
+    if (field?.name !== name) throw Error(`原表缺少同名原生字段 ${name}`)
+    selected.push(field)
+  }
+  return Object.freeze(selected)
+}
+
 /** 来源输入的登记标识、名称及可选的取值函数。 */
 export type DataSpaceSourceInputBinding = Readonly<{
   /** 源输入参数绑定所关联的标识。 */

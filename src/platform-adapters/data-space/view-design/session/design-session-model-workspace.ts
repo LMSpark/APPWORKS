@@ -4,6 +4,7 @@
  * 边界：每项变更沿原会话办理，不跨模型借用编辑状态。
  * AI用途：发起改名或删除前检查当前模型是否仍有未决编辑。
  */
+import {catalogReadSources} from '../../../resources/shared/record-sources'
 import type * as SparkData from '@spark-appworks/spark-data'
 import { type ArrayEditHandle, createArrayHandle, createArrayHost } from '../../model-source/array/array-session'
 import { createModelEditHandle, createModelEditHost, type ModelEditSession } from '../../model-source/model/model-edit-session'
@@ -141,6 +142,7 @@ export function designSessionGetModelCreate(host: DesignSessionModelWorkspaceHos
   if (!created) {
     const createHost = createModelCreateHost({
       dataSet: host.metadataDataSet, targetId: host.targetId, sources: host.options.modelSources,
+      readSources: catalogReadSources(host.targetId),
       lifecycle: {assertCurrent: () => host.assertLive(), onDispatch: () => host.invalidate({preserveModelInputs: true})},
     })
     created = createModelCreateHandle(createHost)

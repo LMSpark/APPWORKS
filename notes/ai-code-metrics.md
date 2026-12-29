@@ -12751,6 +12751,12 @@
 - 收回 `data-view.ts` 文件大小基线；剩余公共键收成 `DataViewKey`。导航、`disabledWhenRow`、工具栏按钮和动作能力解析只认显式当前行。行内按钮仍用本次触发行。补同页双实例重载反例。复跑取消与退出用例。首轮全量 6 项因行内 host-command 丢失触发行失败，修正后定向通过。第二轮全量 1 项查询预览超时，原文件 29 项通过。定版根测试 `--maxWorkers=3` 953 文件 20,930 项通过。spark-data 1,980 项、spark-component 423 项、spark-project-model 452 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
 - 未写知识库。2027-01-22 回填 30 天存活，复查裸键编译失败、自动当前行零跳转、工具栏删除禁用、双实例重载隔离及已发事项不被退出撤销。
 
+### 2026-12-30 第 1350 批 多个字典来源独立复核与恢复
+
+- 中等复杂度。12 月 30 日 02:27 至 03:07，约 40 分钟。工作包 02、06 一个合并批。[实施和验收](data-space-retirement-ledger.md#appworks-dictionary-1350)。
+- 三轮复核。主项目先复现两个失败用例，再验公共包和三处接收，最后检查公开类型和合并结果。修正局部命名遮蔽。首次全仓类型检查拦下旧数组断言，更新为必填回包与反例。人工改码 0 次，知识库未新增规则。2027-01-29 回填 30 天存活、返修和回退。
+- 改前 `pnpm run typecheck` 通过。初次合并检查拦下仍要求旧数组的公开类型断言，已改为同时约束必填项和分项状态。定版 `spark-reference-data` 类型检查和 9 文件 140 项通过。`pnpm run verify:cross-layer` 包内 19 项、主项目 67 项通过，公开入口另验 9 项。重新生成 ClassModel，实查清单与分片中的必填字段及 8 种分项状态，原有 53 处说明缺口均不在本批文件。`pnpm run verify` 通过，含 ClassModel 5 文件 66 项、接口 625 个及调用 265 处。2 条模型警告和 92 处页面待审提示均未指向本批文件。`pnpm run test:run --maxWorkers=4 --reporter=verbose` 定版一次，958 文件 21,752 项全部通过，退出码 0。未改 Java，未启动 Node 服务，未写实服。
+
 ### 2026-12-30 第 1349 批 策划登记迟回和工具接续
 
 - 中高复杂度。12 月 30 日 01:38 至 02:26，约 47 分钟。工作包 02、20 一个合并批。[实施和验收](data-space-retirement-ledger.md#appworks-ai-1349)。

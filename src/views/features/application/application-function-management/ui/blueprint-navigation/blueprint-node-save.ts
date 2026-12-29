@@ -51,9 +51,11 @@ const choiceLabels = new Map([
 ])
 
 /** 只展示本笔的字段与差异，不把已失效的字典键、值或标签带回页面。 */
-export function choiceWarning(results: Awaited<ReturnType<DictionaryChoiceCheck['readback']>> | undefined): string {
- if (!results) return ''
+export function choiceWarning(report: Awaited<ReturnType<DictionaryChoiceCheck['readback']>> | undefined): string {
+ if (!report) return ''
+ const results = report.items
  const messages = {
+  unread:'原字典选项未读全，请重试回读',
   definitionMissing:'原字典定义已不可用，无法确认当前可用性',
   definitionChanged:'原字典定义归属或编码类型已变化，请重新核对选值',
   missing:'原字典值已不可见，无法确认当前可用性',
@@ -147,9 +149,11 @@ export class BlueprintNodeSave{
    if(!readback.success||readback.refreshStatus!=='read')throw Error(readback.message??'原视图没有完成本次读取')
    const stillRead=view.captureReadResult()
    verifyReadback(original,original.readback.savedId)
-   const warning=choiceWarning(await original.intent.choices?.readback(assertCurrent))
+   const report=await original.intent.choices?.readback(assertCurrent)
    assertCurrent()
    stillRead()
+   const warning=choiceWarning(report)
+   if(report && !report.complete)throw Error(warning)
    if(this.#original===original)this.#original=undefined
    return {submitted:true,warning}
   }catch(cause){

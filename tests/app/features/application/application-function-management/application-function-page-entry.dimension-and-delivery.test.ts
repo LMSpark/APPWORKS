@@ -1033,4 +1033,52 @@ describe('application function page navigation and delivery', () => {
     expect(owner.hasPendingBlueprintCommand).toBe(false)
     expect(save).toHaveBeenCalledTimes(1)
   })
+
+  it.each(['写前','写后'])('%s首个字典拒读仍收回另一字段已撤销的候选，修复后只执行一次保存',async phase=>{
+    const {page,view,save,dictionaryRows,owner,beforeChoiceRead}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
+    const nav=page.navigation
+    const alignment={rowid:'A',typeid:'Navigationposition',val:'1',txt:'居中'}
+    dictionaryRows.push(alignment)
+    await nav.refreshOptions()
+    view.updateEditingValue('NODE-1','NavigationType','3')
+    view.updateEditingValue('NODE-1','HorizontalAlignment','1')
+    const fail=()=>{
+      dictionaryRows.pop()
+      beforeChoiceRead.mockClear().mockImplementationOnce(()=>{throw Error('内部错误 D3')})
+    }
+    if(phase==='写前')fail()
+    else{
+      const write=save.getMockImplementation()!
+      save.mockImplementationOnce(async command=>{
+        const receipt=await write(command)
+        fail()
+        return receipt
+      })
+    }
+    expect(await page.saveBlueprintChanges()).toBe(false)
+    expect(beforeChoiceRead).toHaveBeenCalledTimes(2)
+    expect(nav.canChoose(nav.openModeOptionsKey)).toBe(false)
+    expect(nav.canChoose(nav.alignmentOptionsKey)).toBe(false)
+    expect(page.error.value).not.toMatch(/内部错误|D3|当前窗体|居中/)
+    expect(owner.hasPendingBlueprintCommand).toBe(phase==='写后')
+    if(phase==='写前'){
+      expect(save).not.toHaveBeenCalled()
+      expect(view.getEditingPatch('NODE-1')).toMatchObject({NavigationType:'3',HorizontalAlignment:'1'})
+      dictionaryRows.push(alignment)
+      await nav.refreshOptions()
+    }else{
+      expect(save).toHaveBeenCalledTimes(1)
+      expect(page.error.value).toContain('保存已确认')
+      expect(page.error.value).toContain('跳转方式，原字典选项未读全')
+      expect(page.error.value).toContain('水平对齐，原字典值已不可见')
+      dictionaryRows[0]!['rowid']='replacement'
+    }
+    expect(await page.saveBlueprintChanges()).toBe(true)
+    expect(owner.hasPendingBlueprintCommand).toBe(false)
+    expect(save).toHaveBeenCalledTimes(1)
+    if(phase==='写后'){
+      expect(page.error.value).toContain('跳转方式，原字典条目已变化')
+      expect(page.error.value).not.toContain('未读全')
+    }
+  })
 })

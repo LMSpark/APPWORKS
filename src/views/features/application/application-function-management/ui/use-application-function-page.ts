@@ -798,6 +798,7 @@ export function useApplicationFunctionPage() {
     }
     // 未决修改由实时提示呈现，避免在草稿处理后继续显示旧的阻断原因。
     if (blueprintSaveBlockReason()) return false
+    const priorChoices = context.owner.navigationChoiceState
     state.blueprintSaving.value = true
     try {
       const row = context.owner.row
@@ -824,7 +825,9 @@ export function useApplicationFunctionPage() {
       }
       return true
     } catch (cause) {
-      error.value = String(cause)
+      const report = isCurrentContext(context.key) ? context.owner.navigationChoiceState : undefined
+      const warning = report && report !== priorChoices && !report.complete ? choiceWarning(report) : ''
+      error.value = warning ? [String(cause),warning].join('。') : String(cause)
       return false
     } finally {
       state.blueprintSaving.value = false

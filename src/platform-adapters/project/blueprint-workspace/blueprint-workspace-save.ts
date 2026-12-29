@@ -92,6 +92,7 @@ export class BlueprintWorkspaceSave {
       const result = await read(check)
       check()
       this.#choiceState = result
+      if (!result.complete) throw Error('原字典选项尚未全部核实')
     } catch (cause) {
       throw Error('蓝图保存已确认，字典回读未完成，请重试回读，勿重新提交',{cause})
     }

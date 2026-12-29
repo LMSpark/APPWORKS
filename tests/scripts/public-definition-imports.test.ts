@@ -277,9 +277,13 @@ it('字典选用须给出原业务行和字段，每个选值独立返回核对�
   expectTypeOf<Omit<Choice,'rowId'>>().not.toExtend<Choice>()
   expectTypeOf<Omit<Choice,'field'>>().not.toExtend<Choice>()
   expectTypeOf<boolean>().not.toExtend<Choice['value']>()
-  expectTypeOf<Results>().toEqualTypeOf<readonly Readonly<{
-    rowId:string|number, field:string, state:'definitionMissing'|'definitionChanged'|'current'|'missing'|'recoded'|'replaced'|'renamed'
-  }>[]>()
+  type Result = Readonly<{
+    rowId:string|number, field:string, state:'unread'|'definitionMissing'|'definitionChanged'|'current'|'missing'|'recoded'|'replaced'|'renamed'
+  }>
+  expectTypeOf<Results>().toEqualTypeOf<Readonly<{complete:boolean,items:readonly Result[]}>>()
+  expectTypeOf<Omit<Results,'complete'>>().not.toExtend<Results>()
+  expectTypeOf<Omit<Results,'items'>>().not.toExtend<Results>()
+  expectTypeOf<readonly Result[]>().not.toExtend<Results>()
 })
 
 it('规则启用按原事件、账套和结果键准备，字段表达式不能冒充固定维度',()=>{

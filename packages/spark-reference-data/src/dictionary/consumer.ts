@@ -143,7 +143,15 @@ type ChoiceOutcome = Readonly<{
   /** 同一行各选值独立确认。 */
   field: string
   /** 定义不可用或变更与单条选项的差异分开报告。 */
-  state: 'definitionMissing' | 'definitionChanged' | 'current' | 'missing' | 'recoded' | 'replaced' | 'renamed'
+  state: 'unread' | 'definitionMissing' | 'definitionChanged' | 'current' | 'missing' | 'recoded' | 'replaced' | 'renamed'
+}>
+
+/** 本次复查按原选用顺序交付。读取完整只代表每个字段有确定结论。 */
+type ChoiceReadback = Readonly<{
+  /** 任一来源未读全时必须保留原回执，后续只允许重读。 */
+  complete: boolean
+  /** unread 表示本次无法判定，不能按不可见、停用或撤销解释。 */
+  items: readonly ChoiceOutcome[]
 }>
 
 /** 一次选用的提交守卫与原条目回读。只在原页面调用内有效。 */
@@ -151,7 +159,7 @@ export type DictionaryChoiceCheck = Readonly<{
   /** 提交前最后核对原选择器、选中行及本次编辑，失效时不派发。 */
   assertCurrent: () => void
   /** 提交后用当前业务执行域复读原条目，不再要求旧编辑行存在。读取失败交由原提交恢复。 */
-  readback: (assertScope: () => void) => Promise<readonly ChoiceOutcome[]>
+  readback: (assertScope: () => void) => Promise<ChoiceReadback>
 }>
 
 /** 只保存本次选用的条目身份与原展示值，不把查询权限带到下一次读取。 */
@@ -224,8 +232,23 @@ function stillVisible(view: DataView, fresh: ChoiceSource): boolean {
   return true
 }
 
-/** 同一命名视图只读一次。先完成本次各字段核对，再收回过时的候选，避免误伤同批核对。 */
-async function compareChoices(references: readonly ChoiceReference[], assertScope: () => void): Promise<readonly ChoiceOutcome[]> {
+/** 独立读取一个命名来源。只交出字段差异，不让临时查询行或凭据离开视图。 */
+async function compareSource(first: ChoiceReference, items: readonly ChoiceReference[]) {
+  const {view,type,definition}=first
+  return withQueryView(view,'selectedChoice',async fresh=>{
+    fresh.filterExpression = {field:'typeid',operator:'eq',value:type}
+    fresh.queryConfig = {...view.queryConfig,allPages:true,cacheType:'none'}
+    const result = await fresh.requestRefresh({defer:false})
+    if (result.refreshStatus!=='read') throw fresh.loadingError ?? Error('原字典选值读取失败')
+    complete(fresh)
+    const source = readChoices(fresh,definition.code)
+    const states = items.map(item=>compareChoice(source,item))
+    return {states,visible:stillVisible(view,source)}
+  })
+}
+
+/** 各命名视图分别核对。单项拒读仍查其他来源，切域和改稿则中止整批。 */
+async function compareChoices(references: readonly ChoiceReference[], assertScope: () => void): Promise<ChoiceReadback> {
   assertScope()
   const groups = new Map<DataView,ChoiceReference[]>()
   for (const item of references) {
@@ -233,58 +256,40 @@ async function compareChoices(references: readonly ChoiceReference[], assertScop
     if (group) group.push(item)
     else groups.set(item.view,[item])
   }
-  const results = new Map<ChoiceReference,ChoiceOutcome>()
+  const results = new Map<ChoiceReference,ChoiceOutcome['state']>()
   const withdraw = new Set<() => void>()
   const definitionView=references[0]?.definition.source
   if(!definitionView || references.some(item=>item.definition.source!==definitionView)) throw Error('原字典定义来源不一致')
   const retirements=new Map([...groups.keys()].map(view=>[view,captureWithdrawal(view)] as const))
+  const definitions=await readDefinitions(definitionView,new Set(references.map(item=>item.type))).catch(()=>undefined)
+  assertScope()
   try {
-    const definitions=await readDefinitions(definitionView,new Set(references.map(item=>item.type))).catch(cause=>{
-      assertScope()
-      for(const retire of retirements.values()) if(retire) withdraw.add(retire)
-      throw cause
-    })
-    assertScope()
     for (const [view,items] of groups) {
       const first = items[0]
       if (!first || view.destroyed) throw Error('原字典视图已释放或缺少选值')
       const retire=retirements.get(view)
-      const current=definitions.get(first.type)
+      const current=definitions?.get(first.type)
       if(!current || !sameDefinition(first.definition,current)){
         if(retire && (!current || !matchesDisplayedDefinition(view,current))) withdraw.add(retire)
-        for(const item of items) results.set(item,Object.freeze({rowId:item.rowId,field:item.field,
-          state:current?'definitionChanged':'definitionMissing'}))
+        const state = !definitions ? 'unread' : current ? 'definitionChanged' : 'definitionMissing'
+        for(const item of items) results.set(item,state)
         continue
       }
-      await withQueryView(view,'selectedChoice',async fresh=>{
-        fresh.filterExpression = {field:'typeid',operator:'eq',value:first.type}
-        fresh.queryConfig = {...view.queryConfig,allPages:true,cacheType:'none'}
-        if (retire) withdraw.add(retire)
-        const result = await fresh.requestRefresh({defer:false})
-        // 改稿或切域终止本次选用，不能据此判定原来源已拒读。
-        try { assertScope() } catch (cause) {
-          if (retire) withdraw.delete(retire)
-          throw cause
-        }
-        if (result.refreshStatus!=='read') throw fresh.loadingError ?? Error(result.message ?? '原字典选值读取失败')
-        complete(fresh)
-        const source = readChoices(fresh,current.code)
-        if (retire && stillVisible(view,source)) withdraw.delete(retire)
-        for (const item of items) {
-          const {rowId,field} = item
-          results.set(item,Object.freeze({rowId,field,state:compareChoice(source,item)}))
-        }
-      })
+      const compared=await compareSource(first,items).catch(()=>undefined)
+      // 执行域、草稿和原查询守卫不属于单个来源的读取错误，不能降级为字段提示。
       assertScope()
+      if (retire && !compared?.visible) withdraw.add(retire)
+      items.forEach((item,index)=>results.set(item,compared?.states[index] ?? 'unread'))
     }
   } finally {
     for (const retire of withdraw) retire()
   }
-  return Object.freeze(references.map(item=>{
-    const outcome = results.get(item)
-    if (!outcome) throw Error('原字典选值复核未完成')
-    return outcome
+  const items=Object.freeze(references.map(item=>{
+    const state = results.get(item)
+    if (!state) throw Error('原字典选值复核未完成')
+    return Object.freeze({rowId:item.rowId,field:item.field,state})
   }))
+  return Object.freeze({complete:items.every(item=>item.state!=='unread'),items})
 }
 
 /** 每个来源独立交付。完整空集不等于查询失败，失败时只能按原业务字段权限读已有值。 */
@@ -432,7 +437,8 @@ export class DictionaryConsumer {
       for (const original of targets) original.check()
     }
     const references = targets.map(target => target.reference)
-    const state = await compareChoices(references,assertCurrent)
+    const {complete:allRead,items:state} = await compareChoices(references,assertCurrent)
+    if (!allRead) throw Error('原字典选项未读全或编码冲突，请刷新后重新确认')
     if (state.some(item=>item.state==='definitionMissing' || item.state==='definitionChanged')) throw Error('原字典定义已变化或不可用，请刷新后重新选择')
     if (state.some(item=>item.state==='missing')) throw Error('原字典值已不可见或类型已变化，请重新选择')
     if (state.some(item=>item.state!=='current')) throw Error('原字典条目或显示名称已变化，请重新选择')

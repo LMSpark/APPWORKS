@@ -1,7 +1,7 @@
 import {DictionaryChoiceDraft, DictionaryConsumer, DictionarySchema, DictionaryWorkspace, DimensionSourceBindings, DimensionSourceMappings, DimensionSourceCollections, readDimensionDictionary, dimensionDirectoryCodeRule, DimensionValidity, DimensionDefinitionVersion, DimensionRuleDefinitions, DimensionRuleActivation, verifyDimensionReferences, PhysicalSource} from '@spark-appworks/spark-reference-data'
 import {matchBusinessCodeRule, readCodeUsage, codeSegmentReferenceFilter, matchCodeAllocation, CodeSequenceRange, getCodeInitializationPlan, prepareInitializationRecords, readInitializationCombinations, resolveCodeNodeType, takeCodeSegmentNumber} from '@spark-appworks/spark-numbering'
 import {type ExcelImportLedger,type ExcelTargetScope,readExcelTargetPage,prepareExcelBatch, prepareExcelTarget, prepareInspectionReview, describeExcelImport, prepareExcelSourceLookup, prepareExcelSourcePage, excelSourceQueryKeys, reconcileExcelSourcePage, prepareExcelRuleTrial, assertExcelPreviewSheet, readExcelLayoutPreview, validateSingleExportLayout, validatePdfRuleConfig, excelTransformPolicy, excelTransformTypePatch, readExcelTransformConfig, isExcelTransformRuleActive, selectExcelTransformInputs, projectExcelExportFields} from '@spark-appworks/spark-batch'
-import {type ApprovalSuccessor,type ApprovalSuccessorOutcome,type ApprovalHandoverScope,type ApprovalHandoverRow,type ApprovalHandover,readApprovalStepCode,readStepDecision, readStepHandover, assertFlowRunBranches, compareFlowRunSuccessors, captureFlowRunBranches, captureHandlingPeople} from '@spark-appworks/spark-approval'
+import {type ApprovalSuccessor,type ApprovalSuccessorOutcome,type ApprovalHandoverScope,type ApprovalHandoverRow,type ApprovalHandover,readApprovalStepCode,readStepDecision, readStepHandover, assertFlowRunBranches, captureFlowRunSuccessors, captureFlowRunBranches, captureHandlingPeople} from '@spark-appworks/spark-approval'
 import {agentToolBindingKey, prepareAiToolReceipt, restoreAiToolReceipt, type AiToolReceiptReview} from '@spark-appworks/spark-ai/agent'
 import {captureReportOutput, describeReportScope, readReportOutputSource, readReportVersionLink, captureReportDeletionReadback, readReportVersionSet, assertReportVersionScope, commitReportChangesAndRead} from '@spark-appworks/spark-report'
 import {parsePageToolPublicationManifest} from '@spark-appworks/spark-page-delivery'
@@ -52,7 +52,7 @@ it('checks PDF recovery through the batch package root without assuming an uploa
 it('loads domain contracts and their shared primitives through package exports', () => {
   expect([matchBusinessCodeRule, readCodeUsage, FileReferences, DimensionSourceBindings.capture, DimensionSourceBindings.verify, DimensionSourceBindings.requireActive, DimensionSourceBindings.policyDraft, DimensionSourceBindings.policyVersion, DimensionSourceMappings.validateDraft, DimensionSourceMappings.checkRows, DimensionSourceMappings.checkPairs, DimensionSourceCollections.capture, DimensionSourceCollections.validate, readDimensionDictionary, dimensionDirectoryCodeRule, DimensionValidity.read, DimensionDefinitionVersion.validateDraft, DimensionDefinitionVersion.read, DimensionRuleActivation.prepare, DimensionRuleActivation.prototype.readback, DimensionRuleDefinitions.resolve, DimensionRuleDefinitions.prototype.assertEffective, verifyDimensionReferences, PhysicalSource.captureTable, PhysicalSource.captureStoredDatabases, PhysicalSource.verifyStoredDatabase, PhysicalSource.verifyTable, PhysicalSource.verifyOutputs, DictionaryChoiceDraft, DictionaryConsumer.refreshOptions, DictionaryConsumer.captureChoice, DictionaryConsumer.verifyChoices, DictionarySchema.validateEntry, DictionaryWorkspace, codeSegmentReferenceFilter, matchCodeAllocation, CodeSequenceRange, getCodeInitializationPlan, prepareInitializationRecords, readInitializationCombinations, resolveCodeNodeType, takeCodeSegmentNumber,
     readExcelTargetPage, prepareExcelBatch, prepareExcelTarget, prepareInspectionReview, describeExcelImport, prepareExcelSourceLookup, prepareExcelSourcePage, excelSourceQueryKeys, reconcileExcelSourcePage, prepareExcelRuleTrial, assertExcelPreviewSheet, readExcelLayoutPreview, validateSingleExportLayout, validatePdfRuleConfig, excelTransformPolicy, excelTransformTypePatch, readExcelTransformConfig, isExcelTransformRuleActive, selectExcelTransformInputs, projectExcelExportFields,
-    readApprovalStepCode, readStepDecision, readStepHandover, assertFlowRunBranches, compareFlowRunSuccessors, captureFlowRunBranches, captureHandlingPeople,
+    readApprovalStepCode, readStepDecision, readStepHandover, assertFlowRunBranches, captureFlowRunSuccessors, captureFlowRunBranches, captureHandlingPeople,
     agentToolBindingKey, prepareAiToolReceipt, restoreAiToolReceipt, captureReportOutput, describeReportScope, readReportOutputSource, readReportVersionLink, captureReportDeletionReadback, readReportVersionSet, assertReportVersionScope, commitReportChangesAndRead, parsePageToolPublicationManifest, formalSourcePrimaryKey, resolveFormalReadProjection, resolveFormalPrimaryKey, queryRecordPresence, settleViewSave, captureSaveReceiptCheck, pendingSaveIds, sha256].every(item => typeof item === 'function')).toBe(true)
 })
 
@@ -247,8 +247,9 @@ it('requires registered fields and typed domain receipts at the public boundary'
   expectTypeOf<Rollback['kind']>().toEqualTypeOf<'return'|'backward'>()
   expectTypeOf<Rollback['transfers']>().toEqualTypeOf<ApprovalHandover['next']>()
   expectTypeOf<Omit<Rollback,'anchor'>>().not.toExtend<Rollback>()
-  type Successor = Parameters<typeof compareFlowRunSuccessors>[1][number]
-  type Target=Parameters<typeof compareFlowRunSuccessors>[0][number]
+  type Review=ReturnType<typeof captureFlowRunSuccessors>
+  type Successor=Parameters<Review>[0][number]
+  type Target=Parameters<typeof captureFlowRunSuccessors>[0][number]
   expectTypeOf<Omit<Target,'end'>>().not.toExtend<Target>()
   expectTypeOf<Omit<Successor,'stepType'>>().not.toExtend<Successor>()
   expectTypeOf<Successor>().toEqualTypeOf<ApprovalSuccessor>()
@@ -256,8 +257,8 @@ it('requires registered fields and typed domain receipts at the public boundary'
   expectTypeOf<Omit<Successor,'executor'>>().not.toExtend<Successor>()
   expectTypeOf<Omit<Successor,'status'>>().not.toExtend<Successor>()
   expectTypeOf<Omit<Successor,'state'>>().not.toExtend<Successor>()
-  type Comparison=ReturnType<typeof compareFlowRunSuccessors>
-  expectTypeOf<Parameters<typeof compareFlowRunSuccessors>[2]>().toEqualTypeOf<ReadonlySet<string>>()
+  type Comparison=ReturnType<Review>
+  expectTypeOf<Parameters<typeof captureFlowRunSuccessors>[1]>().toEqualTypeOf<ReadonlySet<string>>()
   expectTypeOf<Comparison['priorSteps']>().toEqualTypeOf<readonly string[]>()
   expectTypeOf<Comparison['recipients'][number]['steps']>().toEqualTypeOf<readonly ApprovalSuccessorOutcome[]>()
   expectTypeOf<Comparison['alignment']>().toEqualTypeOf<'unselected'|'matched'|'conflict'|'unverified'>()
@@ -308,4 +309,11 @@ it('规则启用按原事件、账套和结果键准备，字段表达式不能�
   expectTypeOf<Omit<Output,'id'>>().not.toExtend<Output>()
   expectTypeOf<Output['source']>().toEqualTypeOf<'CONST'|'FIELD'>()
   expectTypeOf<Awaited<ReturnType<typeof DimensionRuleActivation.prepare>>>().toEqualTypeOf<DimensionRuleActivation>()
+})
+
+it('执行人缺列和可读空值分别建模，不可省略读取状态',()=>{
+  type Actor=ApprovalSuccessor['executor']
+  expectTypeOf<Actor>().toEqualTypeOf<Readonly<{read:'unavailable'}|{read:'visible';value:string|null}>>()
+  expectTypeOf<{read:'visible'}>().not.toExtend<Actor>()
+  expectTypeOf<{value:null}>().not.toExtend<Actor>()
 })

@@ -251,6 +251,36 @@ it('projects only the original source key and keeps synchronous output separate 
     expect(()=>runs.assertNext({...event,key:'E3'})).not.toThrow()
   })
 
+it('迟写后逐次保留同一实例新见的执行，取消和并行复核都不能替换原次',async()=>{
+  const runs=createWorkflowRunSequence()
+  const event={field:'ref',key:'E1'}
+  const receipt=readWorkflowOutput([{id:'B',ref:'E1'}],{primary:'id',rowId:'B',event:{eventField:'ref',eventKey:'E1'}})
+  const first={id:'S',nodeId:'N',status:'SUCCESS'} as const
+  const next={id:'T',nodeId:'M',status:'SUCCESS'} as const
+  const proof={eventState:'matched',eventMatch:'input-and-output',instanceId:'I',executionId:'S',nodeId:'N',
+    status:'SUCCESS',unsettled:false,steps:[first,next]} as const
+  const input={event,identity:'A',review:async()=>proof}
+  const original=await runs.prepare(input)
+  original.accept({receipt,nodeId:'N',observed:null})
+  const second={...input,event:{...event,key:'E2'}}
+  type Observation=Awaited<ReturnType<Parameters<typeof runs.prepare>[0]['review']>>
+  const review=(patch:Partial<Observation>)=>
+    runs.prepare({...second,review:async()=>({...proof,...patch})})
+  for (const patch of [{instanceId:'X',eventState:'historical'},{instanceId:'X',steps:[first,first]},
+    {instanceId:'X',steps:[next]},{status:'RUNNING',eventMatch:'input',steps:[first]},
+    {instanceId:'X'},{executionId:'Y',steps:[{...first,id:'Y'}]},
+    {steps:[first,{...next,status:'RUNNING'}]},{steps:[first]}] as const) {
+    await expect(review(patch)).rejects.toThrow('禁止重发')
+  }
+  const more={...next,id:'U'}
+  const canceled=await review({steps:[next,first,more]})
+  await expect(review({})).rejects.toThrow('禁止重发')
+  const results=await Promise.allSettled([review({steps:[more,next,first]}),review({steps:[first,next,more]})])
+  expect(results.map(result=>result.status)).toEqual(['fulfilled','rejected'])
+  expect(()=>canceled.accept({receipt,nodeId:'N',observed:null})).toThrow()
+  expect((await review({steps:[first,next,more]})).reviewed).toBe(true)
+})
+
 it('requires the disabled initial definition and the original number before delivery',()=>{
   const input={name:' 入库 ',projectId:'APP',disabled:readWorkflowDisabled(2)}
   const draft=prepareWorkflowDraft(input),row={...draft,rowid:'D'}

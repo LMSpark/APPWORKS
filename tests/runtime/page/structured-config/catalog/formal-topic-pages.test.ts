@@ -239,6 +239,15 @@ describe('formal topic catalog pages', () => {
                 definition['workflow_key']='RENAMED'
                 await expect(f.run()).rejects.toThrow('禁止重发')
                 definition['workflow_key']='INBOUND'
+                const later=executions.pop()!
+                executions.push({...later,status:'RUNNING'})
+                await expect(f.run()).rejects.toThrow('禁止重发')
+                executions.pop()
+                await expect(f.run()).rejects.toThrow('禁止重发')
+                executions.push(later)
+                entry.rowid='OTHER'
+                await expect(f.run()).rejects.toThrow('禁止重发')
+                entry.rowid='S2'
               } else {
                 expect(result).toMatchObject({unsettled:true})
                 const known=executions.pop()!

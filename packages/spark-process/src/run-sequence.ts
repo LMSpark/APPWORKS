@@ -56,7 +56,7 @@ type Pending=Readonly<{
   /** 已经读到的实例和起始执行必须沿用。 */
   start:Pick<WorkflowObservation,'instanceId'|'executionId'>|null
   /** 曾见步骤逐一核对，不能用缺行冒充终态。 */
-  steps:ReadonlyArray<Pick<WorkflowExecutionProof,'id'|'nodeId'>>
+  steps:ReadonlyMap<string,string>
 }>
 
 /** 调用者已核对该次业务行与正式定义的来源。 */
@@ -79,14 +79,22 @@ type ReturnedRun=Readonly<{
   observed:WorkflowObservation|null
 }>
 
-function settled(original:Pending,current:WorkflowObservation) {
-  const {start,nodeId,steps}=original
-  if (current.eventState!=='matched'||current.eventMatch!=='input-and-output'||current.nodeId!==nodeId||
-      current.status!=='SUCCESS'||current.unsettled||current.steps.some(step=>step.status!=='SUCCESS')) return false
-  if (start&&(start.instanceId!==current.instanceId||start.executionId!==current.executionId)) return false
+/** 同一次复核既可补齐迟到的执行，也可能仍缺早先见过的步骤。只累计同一正式起点的身份。 */
+function observe(original:Pending,current:WorkflowObservation) {
+  const {start,nodeId}=original
+  const {instanceId,executionId}=current
+  if (current.eventState!=='matched'||current.nodeId!==nodeId||
+      start&&(start.instanceId!==instanceId||start.executionId!==executionId)) return null
   const visible=new Map(current.steps.map(step=>[step.id,step.nodeId]))
-  return visible.size===current.steps.length&&visible.get(current.executionId)===nodeId&&
-    steps.every(step=>visible.get(step.id)===step.nodeId)
+  if (visible.size!==current.steps.length||visible.get(executionId)!==nodeId) return null
+  const steps=new Map(original.steps)
+  for (const [id,node] of visible) {
+    if (steps.has(id)&&steps.get(id)!==node) return null
+    steps.set(id,node)
+  }
+  const settled=steps.size===visible.size&&current.eventMatch==='input-and-output'&&
+    current.status==='SUCCESS'&&!current.unsettled&&current.steps.every(step=>step.status==='SUCCESS')
+  return {settled,proof:{...original,start:{instanceId,executionId},steps}}
 }
 
 /** 每个页面按场景、模型、原行、定义隔离。核验和确认均不消费事件，只有核准的同步回执可登记。 */
@@ -105,23 +113,27 @@ export function createWorkflowRunSequence() {
     if (previous) {
       if (identity!==previous.identity) throw Error('前次流程的定义或登记已变化，禁止重发')
       try {
-        if (!settled(previous,await review(previous.key))) throw Error('前次步骤尚未核清')
+        const current=await review(previous.key)
+        if (pending!==previous) throw Error('前次流程已由其他复核更新')
+        const result=observe(previous,current)
+        if (!result) throw Error('前次流程身份不符')
+        pending=result.proof
+        if (!result.settled) throw Error('前次步骤尚未核清')
       } catch (cause) {
         throw Error('前次事件未核实成功，请复核原实例，禁止重发',{cause})
       }
     }
     // 用户取消、权限收回或结果未知，均不能清除待核身份。
+    const reviewed=pending
     const accept=({receipt,nodeId,observed}:ReturnedRun)=>{
-      if (!event||!nodeId||count!==recorded.size) throw Error('缺少原次事件与同步回执')
+      if (!event||!nodeId||count!==recorded.size||reviewed!==pending) throw Error('缺少原次事件与同步回执')
       assertNext(event)
-      if (observed&&(observed.nodeId!==nodeId||observed.eventState!=='matched'||observed.status==='FAILED'||
-          observed.steps.some(step=>step.status==='FAILED'))) return null
+      const original:Pending={key:event.key,identity,nodeId,start:null,steps:new Map()}
+      const result=observed?observe(original,observed):null
+      if (observed&&(!result||observed.status==='FAILED'||observed.steps.some(step=>step.status==='FAILED'))) return null
       field=event.field
       recorded.add(event.key)
-      const original={key:event.key,identity,nodeId,
-        start:observed?{instanceId:observed.instanceId,executionId:observed.executionId}:null,
-        steps:observed?.steps.map(step=>({id:step.id,nodeId:step.nodeId}))??[]}
-      pending=observed&&settled(original,observed)?null:original
+      pending=result?.settled?null:result?.proof??original
       return receipt
     }
     return Object.freeze({reviewed:previous!==null,accept})

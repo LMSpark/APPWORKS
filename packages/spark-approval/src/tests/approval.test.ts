@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {type ApprovalHandoverScope,readStepDecision,readStepHandover,compareFlowRunSuccessors,captureFlowRunBranches,readCanAutoSubmitAfter,parseFlowRunExecUsers,readFlowRunBackTargets,assertFlowRunReturn} from '../index'
+import {type ApprovalHandoverScope,readStepDecision,readStepHandover,captureFlowRunSuccessors,captureFlowRunBranches,readCanAutoSubmitAfter,parseFlowRunExecUsers,readFlowRunBackTargets,assertFlowRunReturn} from '../index'
 
 it('requires a single consistent history list before showing or dispatching a normal return',()=>{
   const allowed={allowToBackSteps:[{rowid:'S1'},{rowid:'S2'}]}
@@ -53,18 +53,37 @@ it('只接收原结束节点明确零人数且禁止扩选的空候选',()=>{
 
 it('结束步骤只认原节点的一条明确无人员普通记录，不推定整笔完成',()=>{
   const selected=[{nodeId:'N9',end:true,userIds:[]}]
-  const record={step:'END',stepType:'0',nodeId:'N9',userId:'',status:1,state:'1',executor:null}
-  const match=compareFlowRunSuccessors(selected,[record],new Set())
+  const record={step:'END',stepType:'0',nodeId:'N9',userId:'',status:1,state:'1',executor:{read:'visible' as const,value:null}}
+  const match=captureFlowRunSuccessors(selected,new Set())([record])
   const old=new Set([record.step])
-  expect(compareFlowRunSuccessors(selected,[record],old)).toMatchObject({alignment:'unverified',endStep:null,priorSteps:[record.step]})
-  expect(compareFlowRunSuccessors(selected,[record,{...record,step:'NEW'}],old)).toMatchObject({alignment:'matched',endStep:'NEW'})
-  expect(()=>compareFlowRunSuccessors(selected,[record,record],old)).toThrow('重复')
+  expect(captureFlowRunSuccessors(selected,old)([record])).toMatchObject({alignment:'unverified',endStep:null,priorSteps:[record.step]})
+  expect(captureFlowRunSuccessors(selected,old)([record,{...record,step:'NEW'}])).toMatchObject({alignment:'matched',endStep:'NEW'})
+  expect(()=>captureFlowRunSuccessors(selected,old)([record,record])).toThrow('重复')
   expect(match).toMatchObject({alignment:'matched',endStep:'END',automatic:[],recipients:[]})
-  for (const change of [{nodeId:'X'},{userId:null},{userId:'P'},{status:null},{state:0},{stepType:'3'},{executor:'P'}]) {
-    expect(compareFlowRunSuccessors(selected,[{...record,...change}],new Set()).endStep).toBeNull()
+  for (const change of [{nodeId:'X'},{userId:null},{userId:'P'},{status:null},{state:0},{stepType:'3'},{executor:{read:'visible' as const,value:'P'}},{executor:{read:'unavailable' as const}}]) {
+    expect(captureFlowRunSuccessors(selected,new Set())([{...record,...change}]).endStep).toBeNull()
   }
-  expect(compareFlowRunSuccessors(selected,[record,{...record,step:'OTHER'}],new Set())).toMatchObject({alignment:'conflict',endStep:null})
-  expect(compareFlowRunSuccessors([{...selected[0]!,end:false}],[record],new Set()).endStep).toBeNull()
+  expect(captureFlowRunSuccessors(selected,new Set())([record,{...record,step:'OTHER'}])).toMatchObject({alignment:'conflict',endStep:null})
+  expect(captureFlowRunSuccessors([{...selected[0]!,end:false}],new Set())([record]).endStep).toBeNull()
+})
+
+it('同次复核允许步骤迟到、同键状态推进和恢复，拒绝换人、换键及重复记录消失后误认唯一',()=>{
+  const selected=[{nodeId:'N',end:false,userIds:['P','Q']}]
+  const review=captureFlowRunSuccessors(selected,new Set(['OLD']))
+  const row={nodeId:'N',step:'A',userId:'P',stepType:0,state:1,status:0,executor:{read:'visible' as const,value:null}}
+  const another={...row,step:'B',userId:'Q'}
+  expect(review([{...row,step:'OLD'}]).alignment).toBe('unverified')
+  expect(review([row]).alignment).toBe('unverified')
+  expect(()=>review([{...row,step:'X'},another])).toThrow('原后继')
+  expect(()=>review([{...row,userId:'Q'},{...another,userId:'P'}])).toThrow('原后继')
+  expect(review([another,{...row,status:1,executor:{read:'visible' as const,value:'P'}}]).recipients[0]?.steps).toEqual([{step:'A',kind:'receiver'}])
+  expect(review([row,another,{...another,step:'C'}]).alignment).toBe('conflict')
+  expect(()=>review([another,row])).toThrow('原后继')
+  expect(captureFlowRunSuccessors(selected,new Set())([another,row]).alignment).toBe('matched')
+  const end=captureFlowRunSuccessors([{nodeId:'N',end:true,userIds:[]}],new Set())
+  const single={...row,status:1,userId:''}
+  expect(end([single,{...single,step:'D'}]).alignment).toBe('conflict')
+  expect(()=>end([single])).toThrow('原后继')
 })
 
 it('preserves one explicit return decision per selected branch and checks the complete original node set',()=>{
@@ -82,10 +101,10 @@ it('preserves one explicit return decision per selected branch and checks the co
 
 it('compares every selected branch without assigning extra visible steps to missing branches',()=>{
   const selected = [{nodeId:'A',end:false,userIds:['U1','U2']},{nodeId:'B',end:false,userIds:[]},{nodeId:'C',end:false,userIds:[]}]
-  const pending={stepType:0,status:0,state:1,executor:null}
+  const pending={stepType:0,status:0,state:1,executor:{read:'visible' as const,value:null}}
   const rows = [{...pending,nodeId:'D',step:'1',userId:'U2'},{...pending,nodeId:'A',step:'2',userId:'U1'},
     {...pending,nodeId:'A',step:'3',userId:null},{...pending,nodeId:'C',step:'4',userId:'U2'}]
-  const result=compareFlowRunSuccessors(selected,rows,new Set())
+  const result=captureFlowRunSuccessors(selected,new Set())(rows)
   expect(result).toEqual({
     alignment:'conflict',endStep:null,priorSteps:[],matched:[{nodeId:'A',count:2},{nodeId:'C',count:1}],missing:['B'],additional:[{nodeId:'D',count:1}],
     recipients:[{nodeId:'A',ordinal:1,steps:[{step:'2',kind:'pending'}]},{nodeId:'A',ordinal:2,steps:[]}],
@@ -93,32 +112,32 @@ it('compares every selected branch without assigning extra visible steps to miss
     unverified:['3'],otherRecipients:[],
   })
   expect(Object.isFrozen(result.recipients[0]?.steps)).toBe(true)
-  expect(compareFlowRunSuccessors(selected,[...rows,{...pending,nodeId:'A',step:'5',userId:'U3'}],new Set()))
+  expect(captureFlowRunSuccessors(selected,new Set())([...rows,{...pending,nodeId:'A',step:'5',userId:'U3'}]))
     .toMatchObject({unverified:['3'],otherRecipients:['5']})
-  expect(()=>compareFlowRunSuccessors(selected,[...rows,rows[0]!],new Set())).toThrow(/步骤/)
+  expect(()=>captureFlowRunSuccessors(selected,new Set())([...rows,rows[0]!])).toThrow(/步骤/)
 })
 
 it('keeps the exact successor outcome for each selected person without exposing executors or counting wins',()=>{
   const target=[{nodeId:'A',end:false,userIds:['U1']}]
-  const original={step:'S1',stepType:0,nodeId:'A',userId:'U1',status:1,state:'1',executor:'U1'}
-  expect(compareFlowRunSuccessors(target,[original],new Set()).alignment).toBe('matched')
-  expect(compareFlowRunSuccessors(target,[{...original,userId:null}],new Set()).alignment).toBe('unverified')
-  const result=compareFlowRunSuccessors(target,[original,
-    {...original,step:'S2',executor:'foreign',state:'8'},
-    {...original,step:'S3',executor:null},
+  const original={step:'S1',stepType:0,nodeId:'A',userId:'U1',status:1,state:'1',executor:{read:'visible' as const,value:'U1'}}
+  expect(captureFlowRunSuccessors(target,new Set())([original]).alignment).toBe('matched')
+  expect(captureFlowRunSuccessors(target,new Set())([{...original,userId:null}]).alignment).toBe('unverified')
+  const result=captureFlowRunSuccessors(target,new Set())([original,
+    {...original,step:'S2',executor:{read:'visible' as const,value:'foreign'},state:'8'},
+    {...original,step:'S3',executor:{read:'visible' as const,value:null}},
     {...original,step:'S4',status:null},
     {...original,step:'S5',state:'7'},
-    {...original,step:'S6',executor:'foreign',state:'1'},
+    {...original,step:'S6',executor:{read:'visible' as const,value:'foreign'},state:'1'},
     {...original,step:'S7',state:'4'},
     {...original,step:'S8',state:'5'},
-  ],new Set())
+  ])
   expect(result.alignment).toBe('conflict')
   expect(result.recipients[0]?.steps).toEqual([
     {step:'S1',kind:'receiver'},{step:'S2',kind:'preempted'},{step:'S3',kind:'unverified'},{step:'S4',kind:'unverified'},
     {step:'S5',kind:'rejected'},{step:'S6',kind:'other'},{step:'S7',kind:'forced-return'},{step:'S8',kind:'forced-revoke'},
   ])
   expect(JSON.stringify(result)).not.toMatch(/U1|foreign/)
-  expect(()=>compareFlowRunSuccessors(target,[{...original,state:''}],new Set())).toThrow('步骤状态')
+  expect(()=>captureFlowRunSuccessors(target,new Set())([{...original,state:''}])).toThrow('步骤状态')
 })
 
 

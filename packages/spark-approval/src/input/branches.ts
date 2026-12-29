@@ -45,7 +45,7 @@ export function captureFlowRunBranches(data: Record<string, unknown>, inputs: re
   return {selected, nodes, isReturn, targetsForReadback}
 }
 
-/** 原实例、本步、本人发送的可见后继。状态和执行人无读取权时显式传空。 */
+/** 原实例、本步、本人发送的可见后继。状态和执行人无读取权时不得认作已办。 */
 export type ApprovalSuccessor = Readonly<{
   /** 后继接收节点键。 */
   nodeId:string
@@ -59,8 +59,8 @@ export type ApprovalSuccessor = Readonly<{
   state:number|string
   /** 办理标志，原表 STATUS。 */
   status:number|string|null
-  /** 原表 Executor，禁止从候选人或登录人补值。 */
-  executor:string|null
+  /** 原表 Executor。缺列或不可见时没有值，只有可见时才可核实为空。 */
+  executor:Readonly<{read:'unavailable'}|{read:'visible';value:string|null}>
 }>
 
 /** 逐步交付可核实的执行事实，不向页面传回人员身份。 */
@@ -73,13 +73,16 @@ export type ApprovalSuccessorOutcome = Readonly<{
 
 function successorOutcome(row:ApprovalSuccessor):ApprovalSuccessorOutcome {
   const {userId,step,state,status,executor}=row
-  const kind=!userId||status===null?'unverified':
-    readStepDecision({ReceiveUserId:userId,StepState:state,STATUS:status,Executor:executor}).kind
+  const kind=!userId||status===null||executor.read==='unavailable'?'unverified':
+    readStepDecision({ReceiveUserId:userId,StepState:state,STATUS:status,Executor:executor.value}).kind
   return Object.freeze({step,kind})
 }
 
-/** 按原分支和人员顺序分别列出办理结果。未指定人时只按节点交付，不推断签收或并发决定次数。 */
-export function compareFlowRunSuccessors(selected: ReturnType<typeof captureFlowRunBranches>['targetsForReadback'], visible: readonly ApprovalSuccessor[], before:ReadonlySet<string>) {
+/** 仅接收本次确认的分支、结束标记和有序人员选择。 */
+type SelectedTargets=ReturnType<typeof captureFlowRunBranches>['targetsForReadback']
+
+/** 只比较本次可见的办理结果。未指定人时只按节点交付，不推断签收或并发决定次数。 */
+function compareSuccessors(selected:SelectedTargets, visible:readonly ApprovalSuccessor[], before:ReadonlySet<string>) {
   const ending=selected.find(item=>item.end)
   if (ending && (selected.length!==1 || ending.userIds.length)) throw Error('结束节点的原选择冲突')
   const counts = new Map<string, number>()
@@ -133,7 +136,7 @@ export function compareFlowRunSuccessors(selected: ReturnType<typeof captureFlow
   // 指定节点、唯一的本人直连、显式无接收人和已处理标志缺一不可。实例终态由实例查询另核。
   const count=seen.size-priorSteps.length
   const endStep=ending && count===1 && record?.nodeId===ending.nodeId &&
-    record.userId==='' && record.executor===null && readApprovalStepCode(record.stepType)==='0' &&
+    record.userId==='' && record.executor.read==='visible' && record.executor.value===null && readApprovalStepCode(record.stepType)==='0' &&
     record.status!==null && readApprovalStepCode(record.status)==='1' && readApprovalStepCode(record.state)==='1'
     ? record.step : null
   const alignment = !selected.length ? 'unselected' :
@@ -144,4 +147,33 @@ export function compareFlowRunSuccessors(selected: ReturnType<typeof captureFlow
   return Object.freeze({alignment,endStep,priorSteps:Object.freeze(priorSteps),matched:Object.freeze(matched),missing:Object.freeze(missing),additional:Object.freeze(additional),
     recipients:Object.freeze(recipients),automatic:Object.freeze(automatic),
     unverified:Object.freeze(unverified),otherRecipients:Object.freeze(otherRecipients)})
+}
+
+/** 每笔命令建立一次，供首次回读和原次复核共用。只有当次查询权限和原决定核准后才能调用。
+ * 同一后继可以推进状态，不能改挂节点、改配所选人或由另一条记录替代。仅保存键和原选择序号。 */
+export function captureFlowRunSuccessors(selected:SelectedTargets, prior:ReadonlySet<string>) {
+  const before=new Set(prior)
+  const targets=selected.map(({nodeId,userIds,end})=>({nodeId,userIds:[...userIds],end}))
+  const ending=targets.find(item=>item.end)
+  let known=new Map<string,string>()
+  return (visible:readonly ApprovalSuccessor[])=>{
+    const result=compareSuccessors(targets,visible,before)
+    const current=new Map<string,string>()
+    for (const {nodeId,ordinal,steps} of result.recipients) {
+      for (const {step} of steps) current.set(step,JSON.stringify([nodeId,ordinal]))
+    }
+    for (const {nodeId,steps} of result.automatic) {
+      for (const {step} of steps) current.set(step,JSON.stringify([nodeId]))
+    }
+    if (ending) {
+      for (const {nodeId,step} of visible) {
+        if (nodeId===ending.nodeId&&!before.has(step)) current.set(step,JSON.stringify([nodeId]))
+      }
+    }
+    for (const [step,position] of known) {
+      if (current.get(step)!==position) throw Error('原后继缺失或归属已变化，请复核原办理记录')
+    }
+    known=current
+    return result
+  }
 }

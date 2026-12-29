@@ -5,7 +5,7 @@
  * AI用途：区分原办理人可见的待办与已办变化、命令回执及后继接收。
  */
 import {captureInstanceState,queryStepDecision} from './decision'
-import {compareFlowRunSuccessors,readApprovalStepCode,type ApprovalSuccessor,type ApprovalSuccessorOutcome} from '@spark-appworks/spark-approval'
+import {captureFlowRunSuccessors,readApprovalStepCode,type ApprovalSuccessor,type ApprovalSuccessorOutcome} from '@spark-appworks/spark-approval'
 import {captureUniqueFlowStep} from '../../flow-step-identity'
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
 import {readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
@@ -58,7 +58,7 @@ function checkResult(view: DataView, context: Record<string,string>): void {
 /** 将本次办理选中的分支与原页面实例绑定，回读失败时仍核同一范围。 */
 type HandlingTarget = Readonly<{
   /** 提交确认时的原分支，不从回读结果反推。 */
-  selectedTargets: Parameters<typeof compareFlowRunSuccessors>[0]
+  selectedTargets: Parameters<typeof captureFlowRunSuccessors>[0]
   /** 页面仍在使用的原数据空间。 */
   current(): DataSet | undefined
 }>
@@ -80,7 +80,7 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
   const prior=ds.getView(FLOW_WORKBENCH_PROCESSED_META)
   if (!prior) throw Error('缺少原步骤列表，不能区分前次交接')
   captureStepHistory(prior,wfid,flowModelId)
-  const before=new Set(prior.rows.map(row=>key(row['rowid'])))
+  const review=captureFlowRunSuccessors(selectedTargets,new Set(prior.rows.map(row=>key(row['rowid']))))
   return async (receipt:'confirmed'|'unknown') => {
     // 已确认后办理页会重读实例，须按同一模型和业务行重新取证。失联流程仍绑定派发前查询。
     const verify=receipt==='confirmed'?captureFlowWorkbenchInstance(instance,binding):originalInstance
@@ -140,10 +140,10 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
       const unassigned=optional.includes('ReceiveUserId') && row['ReceiveUserId']===''
       visible.push({nodeId:key(row['ReceiveNodeModelId']),step:id,stepType:readApprovalStepCode(row['STEPTYPE']),
         userId:unassigned?'':person('ReceiveUserId'),
-        executor:person('Executor'),state:readApprovalStepCode(row['StepState']),
+        executor:optional.includes('Executor')&&row['Executor']!==undefined?{read:'visible',value:person('Executor')}:{read:'unavailable'},
+        state:readApprovalStepCode(row['StepState']),
         status:optional.includes('STATUS')&&row['STATUS']!==undefined&&row['STATUS']!==null?readApprovalStepCode(row['STATUS']):null})
     }
-    const comparison=compareFlowRunSuccessors(selectedTargets,visible,before)
     const ending=selectedTargets.some(item=>item.end)
     const instanceResult=ending ? await readEndingInstance(ds,binding,guard) : undefined
     const currentActor=await readActor()
@@ -159,6 +159,7 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
       for (const check of guards) check()
     }
     assertCurrent()
+    const comparison=review(visible)
     const pending = receipt==='unknown' ? '原命令结果仍待核验，禁止重发' : waiting.rows.length ? '本人原待办仍可见' : '本次未查到本人原待办'
     const sent = visible.length ? `本人发送的直接后继可见 ${visible.length} 条` : '本次未查到关联后继'
     const lines = [actor.description,pending,sent]

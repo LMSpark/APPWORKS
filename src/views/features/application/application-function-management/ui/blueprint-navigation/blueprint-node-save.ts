@@ -54,6 +54,8 @@ const choiceLabels = new Map([
 export function choiceWarning(results: Awaited<ReturnType<DictionaryChoiceCheck['readback']>> | undefined): string {
  if (!results) return ''
  const messages = {
+  definitionMissing:'原字典定义已不可用，无法确认当前可用性',
+  definitionChanged:'原字典定义归属或编码类型已变化，请重新核对选值',
   missing:'原字典值已不可见，无法确认当前可用性',
   replaced:'原字典条目已变化（同值换键），请重新核对选值',
   renamed:'原字典条目已变化（名称修改），请重新核对选值',

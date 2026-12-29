@@ -183,7 +183,7 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
       if(!receipt||!service||!binding||matches.length!==1||target.projectId!==receipt.projectId||target.callId!==origin.callId
         ||binding.tools.get(target.callId)?.name!==origin.toolName)throw Error('原工具与蓝图候选不能配对')
       const {sessionId,acceptedTurnId,pendingTurnId}=binding.serviceTurn
-      const captured=await prepareAiToolReceipt({sessionId,scenarioId:receipt.scenarioId,userId:receipt.userId,
+      const captured=await prepareAiToolReceipt({sessionId,scenarioId:receipt.scenarioId,conversationUserId:receipt.identity.conversationUserId,
         prompt:binding.prompt,agentId:binding.input.scope.businessRegistrationId.trim(),
         toolResults:[...binding.tools].map(([toolCallId,tool])=>({toolCallId,toolName:tool.name,arguments:tool.arguments,result:null}))})
       return ()=>{
@@ -289,7 +289,7 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
           const blueprint=prepared?.binding===binding?prepared:undefined
           const captured = await prepareAiToolReceipt({
             sessionId,prompt:binding.prompt,agentId:binding.input.scope.businessRegistrationId.trim(),
-            scenarioId:receipt.scenarioId,userId:receipt.userId,
+            scenarioId:receipt.scenarioId,conversationUserId:receipt.identity.conversationUserId,
             toolResults:toolResults.map(item=>{
               const tool=binding.tools.get(item.toolCallId)
               if(!tool)throw Error('原工具参数丢失')
@@ -355,23 +355,42 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
   }
 }
 
-/** 仅捕获登录身份代次和应用代次，不持有旧 editor、传输凭据或消息。 */
+/**
+ * V1 的 TenantContext 优先取 ID，仅在缺值时取 ROWID。平台登录和本地项目仍核对原登录行键。
+ * 来自同一次认证的两种身份各自比较，不能在会话不匹配时再尝试另一种键。
+ */
+function readConversationUserId(loginUserId:string):string {
+  const session=lowcodeApi.session.get()
+  if(session?.identity.userId!==loginUserId) throw Error('原会话登录身份已变化')
+  const {ID,ROWID}=session.identity.raw
+  if(ID!==null && ID!==undefined && typeof ID!=='string' ||
+    ROWID!==null && ROWID!==undefined && typeof ROWID!=='string') throw Error('登录身份格式无效')
+  const serviceId=ID?.trim()?ID:ROWID
+  const loginId=ROWID?.trim()?ROWID:ID
+  if(!serviceId?.trim() || serviceId.trim()!==serviceId || loginId!==loginUserId || loginUserId.trim()!==loginUserId){
+    throw Error('缺少本人会话身份或与本次登录不符')
+  }
+  return serviceId
+}
+
+/** 分别固定登录行、会话归属、企业与执行应用，切换任一身份后拒绝旧回执。 */
 function captureReceiptIdentity() {
   const principal = readLowcodePrincipal()
   if (!principal?.userId || !principal.applicationId) throw Error('原会话缺少当前用户或执行应用')
   const {userId,applicationId}=principal
+  const conversationUserId=readConversationUserId(userId)
   const enterpriseId=requireCurrentEnterpriseId(lowcodeApi.session.get())
   const token = lowcodeApi.readAuthenticatedRequestScope().token
   const revision = lowcodeApi.application.revision
   const available = () => {
     try {
       const current=readLowcodePrincipal()
-      return current?.userId===userId&&current.applicationId===applicationId&&
+      return current?.userId===userId&&current.applicationId===applicationId&&readConversationUserId(userId)===conversationUserId&&
         enterpriseId===requireCurrentEnterpriseId(lowcodeApi.session.get())&&token===lowcodeApi.readAuthenticatedRequestScope().token&&
         revision === lowcodeApi.application.revision
     } catch { return false }
   }
-  return {userId,location:{userId,applicationId,enterpriseId},available}
+  return {conversationUserId,location:{userId,applicationId,enterpriseId},available}
 }
 
 function bindReceiptScope(receiver: ReceiptReceiver) {
@@ -380,7 +399,7 @@ function bindReceiptScope(receiver: ReceiptReceiver) {
     receiver.guard()
     if (!identity.available()) throw Error('原会话登录或应用范围已失效')
   }
-  return {...receiver, userId:identity.userId, identity, guard}
+  return {...receiver, identity, guard}
 }
 
 /** 原次归属与新页生命周期同时有效，才可查询已派发的消息。 */
@@ -401,7 +420,7 @@ function bindToolReview(review:AiToolReceiptReview, identity:ReturnType<typeof c
         binding.guard()
         if (!identity.available()) throw Error('原会话登录或应用范围已失效')
       }
-      const result=await review.inspect({userId:identity.userId,scenarioId:binding.scenarioId,http:lowcodeHttp,guard})
+      const result=await review.inspect({conversationUserId:identity.conversationUserId,scenarioId:binding.scenarioId,http:lowcodeHttp,guard})
       guard()
       const target=turns.blueprint
       let evidence:ToolCheckResult=result
@@ -421,7 +440,8 @@ function bindToolReview(review:AiToolReceiptReview, identity:ReturnType<typeof c
 export function restorePlanningToolChecks(projectId:string) {
   try {
     const identity=captureReceiptIdentity()
-    return recoverToolChecks({...identity.location,projectId}).map(item=>({
+    return recoverToolChecks({...identity.location,projectId})
+      .filter(item=>item.review.matchesOwner(identity.conversationUserId)).map(item=>({
       ...bindToolReview(item.review,identity,{...item,refreshable:true}),projectId,requestId:item.requestId,
     }))
   } catch {

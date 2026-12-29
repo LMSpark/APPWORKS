@@ -420,7 +420,7 @@ describe('application function page navigation and delivery', () => {
     const view=host.view.value!, entry=dictionaryRows[0]!
     const options=page.treeContext.value!.runtime.getDataSet(LowcodeDictionary.editorScenarioId)!.getView('_Base_DictData','DataCatalogParamType')!
     entry['typeid']='DataCatalogParamType'
-    await options.refresh()
+    await page.navigation.refreshOptions()
     await host.openEdit(view.rows[0]!)
     const draft='{"type":"3","name":"customer"}'
     view.updateEditingValue('H1','paramType',draft)
@@ -542,7 +542,7 @@ describe('application function page navigation and delivery', () => {
     const options=page.treeContext.value!.runtime.getDataSet(LowcodeDictionary.editorScenarioId)!.getView('_Base_DictData',name)!
     const entry=dictionaryRows[0]!
     entry['typeid']=name
-    await options.refresh()
+    await page.navigation.refreshOptions()
     if(desktop)await page.desktop.toggle()
     const target=desktop?page.desktop.view.value!:view
     target.updateEditingValue('NODE-1',desktop?'AppType':'NavigationType','3')
@@ -599,8 +599,7 @@ describe('application function page navigation and delivery', () => {
     const {page,receiptSaves,dictionaryRows}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
     await vi.waitFor(()=>expect(page.navHost.view.value?.rows).toHaveLength(1))
     dictionaryRows[0]!['typeid']='DataCatalogParamType'
-    const options=page.treeContext.value!.runtime.getDataSet(LowcodeDictionary.editorScenarioId)!.getView('_Base_DictData','DataCatalogParamType')!
-    await options.refresh()
+    await page.navigation.refreshOptions()
     await page.navHost.openCreate()
     const id=page.navHost.editingId.value!
     page.navHost.view.value!.updateEditingValue(id,'paramType','{"type":"3","name":"x"}')
@@ -843,9 +842,8 @@ describe('application function page navigation and delivery', () => {
     const {desktop,navHost:host}=page
     await vi.waitFor(()=>expect(host.view.value?.rows).toHaveLength(1))
     const type=mode==='desktop'?'Dict_Desktop_AppType':mode==='host'?'DataCatalogParamType':'NavigationType'
-    const options=page.treeContext.value!.runtime.getDataSet(LowcodeDictionary.editorScenarioId)!.getView('_Base_DictData',type)!
     dictionaryRows[0]!['typeid']=type
-    await options.refresh()
+    await page.navigation.refreshOptions()
     if(mode==='desktop')await desktop.toggle()
     if(mode==='host')await host.openEdit(host.view.value!.rows[0]!)
     const id=mode==='host'?'H':'NODE-1'
@@ -857,7 +855,7 @@ describe('application function page navigation and delivery', () => {
     select()
     if(mode==='staged')expect((await target.applyEditingRows([id])).success).toBe(true)
     dictionaryRows[0]!['rowid']='D2'
-    await options.refresh()
+    await page.navigation.refreshOptions()
     if(mode==='host')target.updateEditingValue(id,field,'{"type":"3","name":"renamed"}')
     await commit()
     expect(send).not.toHaveBeenCalled()
@@ -872,8 +870,7 @@ describe('application function page navigation and delivery', () => {
   it.each(['lost','accepted','staged'])('导航只读恢复沿原提交核字典，确认后不再写入 %s',async mode=>{
     fixtureState.loseNavigationReply=mode==='lost'
     const {page,view,save,dictionaryRows,owner}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
-    const options=page.treeContext.value!.runtime.getDataSet(LowcodeDictionary.editorScenarioId)!.getView('_Base_DictData','NavigationType')!
-    await options.refresh()
+    await page.navigation.refreshOptions()
     view.updateEditingValue('NODE-1','NavigationType','3')
     if(mode==='staged')expect((await view.applyEditingRows(['NODE-1'])).success).toBe(true)
     const write=save.getMockImplementation()!
@@ -890,7 +887,7 @@ describe('application function page navigation and delivery', () => {
       dictionaryRows.pop()
     }
     dictionaryRows[0]!['rowid']='D3'
-    await options.refresh()
+    await page.navigation.refreshOptions()
     expect(await page.saveBlueprintChanges()).toBe(true)
     expect(page.error.value).toContain('原字典条目已变化')
     expect(owner.hasPendingBlueprintCommand).toBe(false)
@@ -899,8 +896,7 @@ describe('application function page navigation and delivery', () => {
 
   it('原字典核验期间改动其他字段，不把新草稿提交到上一次操作',async()=>{
     const {page,view,save,beforeChoiceRead}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
-    const options=page.treeContext.value!.runtime.getDataSet(LowcodeDictionary.editorScenarioId)!.getView('_Base_DictData','NavigationType')!
-    await options.refresh()
+    await page.navigation.refreshOptions()
     view.updateEditingValue('NODE-1','NavigationType','3')
     beforeChoiceRead.mockImplementationOnce(()=>view.updateEditingValue('NODE-1','FunName','核验中的新标题'))
     expect(await page.saveBlueprintChanges()).toBe(false)
@@ -909,9 +905,9 @@ describe('application function page navigation and delivery', () => {
     expect(view.getEditingPatch('NODE-1')).toMatchObject({FunName:'核验中的新标题',NavigationType:'3'})
   })
 
-  it.each(['撤回','拒读'])('保存前%s原候选，已开页与新实例均不能新选，独立来源和业务修改仍可用',async mode=>{
+  it.each(['撤回','拒读','定义撤回','定义删除'])('保存前%s原候选，已开页与新实例均不能新选，独立来源和业务修改仍可用',async mode=>{
     fixtureState.patchRows=rows=>Object.assign(rows[0]!,{conType:'Navitem'})
-    const {page,view,save,dictionaryRows,beforeChoiceRead,wrapper}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
+    const {page,view,save,dictionaryRows,dictionaryTypes,beforeChoiceRead,wrapper}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
     const navigation=page.navigation
     const key=navigation.openModeOptionsKey
     const original=page.treeContext.value!.runtime.resolveView(key)!
@@ -920,6 +916,8 @@ describe('application function page navigation and delivery', () => {
     view.updateEditingValue('NODE-1','NavigationType','3')
     view.updateEditingValue('NODE-1','FunName','业务修改')
     if(mode==='拒读')beforeChoiceRead.mockImplementationOnce(()=>{throw Error('选项读取被拒绝')})
+    else if(mode==='定义撤回')dictionaryTypes.shift()
+    else if(mode==='定义删除')dictionaryTypes[0]!['lingma_sys_is_delete']=1
     else dictionaryRows.shift()
     expect(await page.saveBlueprintChanges()).toBe(false)
     expect(save).not.toHaveBeenCalled()
@@ -933,6 +931,7 @@ describe('application function page navigation and delivery', () => {
     expect(fields()).toContain('HorizontalAlignment')
     expect(view.getEditingPatch('NODE-1')).toMatchObject({NavigationType:'3',FunName:'业务修改'})
     const reopened=await setup({nodeId:'NODE-1',blueprintTab:'basic'})
+    reopened.dictionaryTypes.splice(0,reopened.dictionaryTypes.length,...structuredClone(dictionaryTypes))
     reopened.dictionaryRows.splice(0,reopened.dictionaryRows.length,...structuredClone(dictionaryRows))
     const fresh=reopened.page.treeContext.value!.runtime.resolveView(key)!
     expect(fresh).not.toBe(original)
@@ -940,15 +939,40 @@ describe('application function page navigation and delivery', () => {
     reopened.page.selectTab('navAttr')
     await vi.waitFor(()=>expect(reopened.page.navigation.canChoose(navigation.alignmentOptionsKey)).toBe(true))
     expect(reopened.page.navigation.canChoose(key)).toBe(false)
-    expect(reopened.page.navigation.issue(key)).toContain(mode==='拒读'?'被拒绝':'没有可选')
+    expect(reopened.page.navigation.issue(key)).toContain(mode==='拒读'?'被拒绝':mode==='撤回'?'没有可选':'字典定义')
     expect(reopened.save).not.toHaveBeenCalled()
     expect(save).not.toHaveBeenCalled()
+  })
+
+  it('定义改挂后不能沿用旧选择，新选提交后定义撤回仅提示原字段，不重发',async()=>{
+    const {page,view,save,dictionaryTypes}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
+    await page.navigation.refreshOptions()
+    view.updateEditingValue('NODE-1','NavigationType','3')
+    dictionaryTypes[0]!['AppId']='NEW-OWNER'
+    await page.navigation.refreshOptions()
+    expect(await page.saveBlueprintChanges()).toBe(false)
+    expect(save).not.toHaveBeenCalled()
+    expect(page.error.value).toContain('定义')
+    view.updateEditingValue('NODE-1','NavigationType','')
+    view.updateEditingValue('NODE-1','NavigationType','3')
+    const write=save.getMockImplementation()!
+    save.mockImplementationOnce(async command=>{
+      const result=await write(command)
+      dictionaryTypes.shift()
+      return result
+    })
+    expect(await page.saveBlueprintChanges()).toBe(true)
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(page.error.value).toContain('跳转方式')
+    expect(page.error.value).toContain('字典定义')
+    expect(page.error.value).not.toMatch(/NEW-OWNER|当前窗体/)
+    expect(page.navigation.canChoose(page.navigation.openModeOptionsKey)).toBe(false)
   })
 
   it('导航页切走后原选项被撤回，重开只显示本次可选范围，取消改选后不阻断其他字段',async()=>{
     const {page,view,save,dictionaryRows}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
     const options=page.treeContext.value!.runtime.getDataSet(LowcodeDictionary.editorScenarioId)!.getView('_Base_DictData','NavigationType')!
-    await options.refresh()
+    await page.navigation.refreshOptions()
     view.updateEditingValue('NODE-1','NavigationType','3')
     page.selectTab('basic')
     await flushPromises()

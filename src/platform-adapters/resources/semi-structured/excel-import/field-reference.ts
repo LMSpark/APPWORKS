@@ -45,7 +45,7 @@ export class ExcelDictionaryReferenceFields{
   if(!dictionaryDefinitionViews.has(definitionViewId))throw new Error('字典字段必须明确指定引用定义视图')
   const definition=dataSet.getView('_Base_DictType',definitionViewId)
   if(!definition)throw new Error('字典引用定义视图缺失')
-  DictionaryConsumer.includeApplicationId(definition)
+  DictionaryConsumer.includeDefinitionIdentity(definition)
   this.text=new DataViewOptionCatalog(dataSet);this.value=new DataViewOptionCatalog(dataSet)
   const names=['rowsChanged','requestStateChanged','currentRowChanged','selectedRowsChanged','cleared'] as const
   const refresh=()=>{try{this.refresh()}catch{/* 查询或选择失效时refresh已经清空目录。 */}}

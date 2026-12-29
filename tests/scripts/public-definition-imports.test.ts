@@ -66,7 +66,9 @@ it('requires registered fields and typed domain receipts at the public boundary'
   expectTypeOf<ReturnType<typeof restoreAiToolReceipt>>().toEqualTypeOf<AiToolReceiptReview>()
   expectTypeOf<ReturnType<AiToolReceiptReview['serialize']>>().toEqualTypeOf<string>()
   expectTypeOf<Omit<ToolReceiptInput,'toolResults'>>().not.toExtend<ToolReceiptInput>()
-  expectTypeOf<Omit<Reader,'userId'>>().not.toExtend<Reader>()
+  expectTypeOf<Omit<ToolReceiptInput,'conversationUserId'>>().not.toExtend<ToolReceiptInput>()
+  expectTypeOf<Omit<Reader,'conversationUserId'>>().not.toExtend<Reader>()
+  expectTypeOf<ReturnType<AiToolReceiptReview['matchesOwner']>>().toEqualTypeOf<boolean>()
   expectTypeOf<Omit<Reader,'guard'>>().not.toExtend<Reader>()
   expectTypeOf<Omit<Reader,'scenarioId'>>().not.toExtend<Reader>()
   type Observation=ToolReceiptInput['toolResults'][number]
@@ -244,6 +246,13 @@ it('requires registered fields and typed domain receipts at the public boundary'
 })
 
 it('字典选用须给出原业务行和字段，每个选值独立返回核对结果',()=>{
+  type Request = Parameters<typeof DictionaryConsumer.refreshOptions>[0]
+  type Captured = ReturnType<typeof DictionaryConsumer.captureChoice>
+  expectTypeOf<Omit<Request,'definitionKey'>>().not.toExtend<Request>()
+  expectTypeOf<Request['definitionKey']>().toEqualTypeOf<Request['keys'][number]>()
+  expectTypeOf<Omit<Captured,'definition'>>().not.toExtend<Captured>()
+  expectTypeOf<Captured['definition']['applicationId']>().toEqualTypeOf<string>()
+  expectTypeOf<Captured['definition']['code']>().toEqualTypeOf<'0'|'1'|null>()
   type Choice = Parameters<typeof DictionaryConsumer.captureChoice>[0]
   type Check = Awaited<ReturnType<typeof DictionaryConsumer.verifyChoices>>
   type Results = Awaited<ReturnType<Check['readback']>>
@@ -251,7 +260,7 @@ it('字典选用须给出原业务行和字段，每个选值独立返回核对�
   expectTypeOf<Omit<Choice,'field'>>().not.toExtend<Choice>()
   expectTypeOf<boolean>().not.toExtend<Choice['value']>()
   expectTypeOf<Results>().toEqualTypeOf<readonly Readonly<{
-    rowId:string|number, field:string, state:'current'|'missing'|'recoded'|'replaced'|'renamed'
+    rowId:string|number, field:string, state:'definitionMissing'|'definitionChanged'|'current'|'missing'|'recoded'|'replaced'|'renamed'
   }>[]>()
 })
 

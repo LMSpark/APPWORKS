@@ -20,7 +20,7 @@ const login=vi.hoisted(()=>({userId:'',enterpriseId:'tenant',applicationId:'host
 vi.mock('@/platform-adapters/lowcode-http', async () => {
   const base=(await import('./dev-state-page-file-closed-loop.fixtures')).createLowcodeHttpMock()
   return {...base,readLowcodePrincipal:()=>login.userId?login:null,lowcodeApi:{...base.lowcodeApi,application:{revision:1},
-    session:{get:()=>login.userId?{identity:{enterpriseId:login.enterpriseId},enterprise:{id:login.enterpriseId}}:null}}}
+    session:{get:()=>login.userId?{identity:{enterpriseId:login.enterpriseId,userId:login.userId,raw:{ID:'OWNER',ROWID:login.userId}},enterprise:{id:login.enterpriseId}}:null}}}
 })
 vi.mock('@/platform-adapters/project/project-gateways', async () => (await import('./dev-state-page-file-closed-loop.fixtures')).createProjectGatewaysMock())
 vi.mock('@/platform-adapters/page-delivery/file-transport', async () => (await import('./dev-state-page-file-closed-loop.fixtures')).createFileTransportMock())
@@ -350,7 +350,7 @@ describe('项目策划附件与人工采纳', () => {
     const scope=effectScope()
     try{
       login.userId='U';login.applicationId='host';login.enterpriseId='tenant'
-      const review=await prepareAiToolReceipt({userId:'U',agentId:'agent',scenarioId:fixture.dataSet.scenarioId!,
+      const review=await prepareAiToolReceipt({conversationUserId:'OWNER',agentId:'agent',scenarioId:fixture.dataSet.scenarioId!,
         prompt:'秘密材料',sessionId:'S1',toolResults:[{toolCallId:'C',toolName:'apply',arguments:'原参数',result:mode==='prepared'?null:'回传正文'}]})
       const blueprint=await blueprintObservation.prepare({projectId:'APP-A',callId:'C',candidateId:'candidate',
         commands:['B','A'].map(nodeId=>({nodeId,kind:'update',parentNodeId:'APP-A_root',fields:{memo:nodeId==='A'?'说明甲':'说明乙'}}))})
@@ -372,7 +372,7 @@ describe('项目策划附件与人工采纳', () => {
         ...(mode==='later'?[{role:'tool',toolCallId:'D',content:'后续工具正文'}]:[]),
         {role:'assistant',content:'私有答复'},
       ].map((m,i)=>({...m,seq:i+1,id:i+1,conversationId:'S1'}))
-      const head={id:'S1',agent_id:'agent',user_id:'U',message_count:messages.length,status:1}
+      const head={id:'S1',agent_id:'agent',user_id:'OWNER',message_count:messages.length,status:1}
       httpFns.request.mockResolvedValueOnce({Code:200,Result:head}).mockResolvedValueOnce(JSON.stringify({Code:200,Result:messages}))
         .mockResolvedValueOnce({Code:200,Result:head})
       await request.check()
@@ -397,7 +397,7 @@ describe('项目策划附件与人工采纳', () => {
       mockBlueprintScenarioFixture(fixture.dataSet)
       const scope=effectScope()
       clearToolRecovery()
-      const review=await prepareAiToolReceipt({userId:'U',agentId:'agent',scenarioId:mode==='scope'?'other':fixture.dataSet.scenarioId!,
+      const review=await prepareAiToolReceipt({conversationUserId:'OWNER',agentId:'agent',scenarioId:mode==='scope'?'other':fixture.dataSet.scenarioId!,
         prompt:'私有策划内容',sessionId:'S1',toolResults:[{toolCallId:'C',toolName:'apply',arguments:'参数',result:'处理正文'}]})
       const origin={userId:'U',applicationId:'host',enterpriseId:'tenant',projectId:'APP-A',requestId:'dispatch-id',
         acceptedTurnId:'T',pendingTurnId:'T_1',review}
@@ -423,7 +423,7 @@ describe('项目策划附件与人工采纳', () => {
         const checks=state.planningToolChecks.value
         expect(checks).toHaveLength(mode==='sibling'?2:1)
         expect(checks[0]!.source).toMatch(/dispatch-id.*S1.*T_1/)
-        const head={id:'S1',agent_id:'agent',user_id:'U',message_count:4,status:1}
+        const head={id:'S1',agent_id:'agent',user_id:'OWNER',message_count:4,status:1}
         const messages=[{role:'user',content:'私有策划内容'},
           {role:'assistant',toolCalls:JSON.stringify([{type:'function',id:'C',function:{name:'apply',arguments:'参数'}}])},
           {role:'tool',toolCallId:'C',content:mode==='conflict'?'不一致':'处理正文'},

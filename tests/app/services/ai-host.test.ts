@@ -19,7 +19,7 @@ const bridge = vi.hoisted(() => ({
   wait: vi.fn(),
   start: vi.fn(),
   append: vi.fn(),
-  read: vi.fn(), identity:'original',tenant:'tenant',app:'APP',
+  read: vi.fn(), identity:'original',tenant:'tenant',app:'APP',rowId:'current',serviceId:'conversation-owner',
   listeners: [] as Array<{
     active: boolean
     lease: TestLease
@@ -41,8 +41,8 @@ vi.mock('@/services/sse-events', () => ({
 
 vi.mock('@/platform-adapters/lowcode-http', () => ({
   lowcodeApi: {readAuthenticatedRequestScope:()=>({token:bridge.identity}),application:{revision:1},
-    session:{get:()=>({enterprise:{id:bridge.tenant},identity:{enterpriseId:bridge.tenant}})}},
-  readLowcodePrincipal:()=>({userId:'current',applicationId:bridge.app}),
+    session:{get:()=>({enterprise:{id:bridge.tenant},identity:{enterpriseId:bridge.tenant,userId:bridge.rowId,raw:{ROWID:bridge.rowId,ID:bridge.serviceId}}})}},
+  readLowcodePrincipal:()=>({userId:bridge.rowId,applicationId:bridge.app}),
   lowcodeHttp:{request:(config:unknown)=>bridge.read(config)},
   lowcodeRealtime: {
     startAgentTurn: (...args: unknown[]) => bridge.start(...args),
@@ -147,6 +147,8 @@ async function collectTools(events: AiAgentAppSseEvent[]) {
 describe('ai-turn-bridge', () => {
   beforeEach(() => {
     clearToolRecovery()
+    bridge.rowId='current'
+    bridge.serviceId='conversation-owner'
     bridge.identity='original'
     bridge.wait.mockReset()
     bridge.read.mockReset()
@@ -447,6 +449,11 @@ describe('ai-turn-bridge', () => {
         return
       }
       expect(restorePlanningToolChecks('different')).toEqual([])
+      for(const field of ['rowId','serviceId'] as const){
+        const before=bridge[field]
+        bridge[field]='different'
+        try{expect(restorePlanningToolChecks('PROJECT')).toHaveLength(0)}finally{bridge[field]=before}
+      }
       const restored=restorePlanningToolChecks('PROJECT')
       expect(restored).toHaveLength(1)
       expect(bridge.read).not.toHaveBeenCalled()
@@ -456,7 +463,7 @@ describe('ai-turn-bridge', () => {
         {role:'tool',toolCallId:'CALL',content:'{"ok":true}'},
         ...(mode==='interrupted'?[{role:'user',content:'later'}]:[]),{role:'assistant',content:'private reply'},
       ]
-      const head={id:'SSE-SESSION',agent_id:scope.businessRegistrationId,user_id:'current',status:1,message_count:history.length}
+      const head={id:'SSE-SESSION',agent_id:scope.businessRegistrationId,user_id:'conversation-owner',status:1,message_count:history.length}
       bridge.read.mockResolvedValueOnce({Code:200,Result:head})
         .mockResolvedValueOnce(JSON.stringify({Code:200,Result:history.map((row,i)=>({...row,seq:i+1,id:i+1,conversationId:head.id}))}))
         .mockResolvedValueOnce({Code:200,Result:head})
@@ -474,6 +481,7 @@ describe('ai-turn-bridge', () => {
   })
 
   it.each(['lost','closed','stream'])('派发后离开仍核本人原消息，不重发，换登录后失效 %s',async mode=>{
+    if(mode==='closed')bridge.serviceId=''
     let active=true
     let review: AgentToolReceipt | undefined
     let source=''
@@ -500,7 +508,7 @@ describe('ai-turn-bridge', () => {
     }
     expect(source).toBe('SSE-TURN/SSE-TURN_0')
     if(!review)throw Error('缺少原次只读入口')
-    const head={id:'SSE-SESSION',agent_id:scope.businessRegistrationId,user_id:'current',status:1,message_count:3}
+    const head={id:'SSE-SESSION',agent_id:scope.businessRegistrationId,user_id:mode==='closed'?'current':'conversation-owner',status:1,message_count:3}
     const messages=[
       {role:'user',content:'dispatch'},
       {role:'assistant',toolCalls:JSON.stringify([{type:'function',id:'CALL',function:{name:'model_script',arguments:JSON.stringify({script:'return 1'})}}])},
@@ -514,7 +522,7 @@ describe('ai-turn-bridge', () => {
     expect(bridge.read.mock.calls.map(([config])=>config.url)).toEqual([
       '/api/ai/v1/conversations/SSE-SESSION','/api/ai/v1/conversations/SSE-SESSION/messages','/api/ai/v1/conversations/SSE-SESSION',
     ])
-    for(const field of ['tenant','app'] as const){
+    for(const field of ['tenant','app','rowId','serviceId'] as const){
       const original=bridge[field]
       bridge[field]='other'
       try{

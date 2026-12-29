@@ -1,12 +1,11 @@
 import {afterEach,expect,it,vi} from 'vitest'
 import {type DataSet,RequestState} from '@spark-appworks/spark-data'
 import {createSourceFixture} from '../../structured-config/data-code/source-picker/fixture'
-import {excelDesignRuntime} from './excel-import-design.fixture'
+import {excelDesignRuntime,excelDictionaryReferenceModels} from './excel-import-design.fixture'
 import {ExcelFieldReference,ExcelDictionaryReferenceFields} from '@/platform-adapters/resources/semi-structured/excel-import/field-reference'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
-import {buildFormalModels} from '../../structured-config/catalog/structured-config-catalog.fixture'
 import {ApiBackend} from '../../api-provider/api-provider.fixture'
 import dictionaryText from '../../../../../config/pages/data-platform/data-dictionary/pagedata.json?raw'
 const clean:Array<()=>void>=[]
@@ -298,15 +297,15 @@ it('does not edit a cancelled reference after its original exact route query ret
 })
 async function dictionary(){
  const http=new ApiBackend(),scene='69B79AB779DF4C12A5595DACDF3283F1'
- http.records['_Base_DictType']=[{rowid:'D1',AppId:'A1',TypeName:'状态',functiondesc:'状态选项',val:'状态码',txt:'状态名',secondValue:'扩展一',thirdValue:'',fourthvalue:'',fiveValue:''},{rowid:'D2',AppId:'A2',TypeName:'其他',val:'状态码',txt:'状态名'}]
- const models=buildFormalModels({_Base_DictType:['rowid','AppId','TypeName','functiondesc','val','txt','secondValue','thirdValue','fourthvalue','fiveValue'],_Base_DictData:['rowid','typeid','txt','val','ordIdx']}, name => name === '_Base_DictType' ? '69B79AB779DF4C12A5595DACDF3283F1p000' : 'FBC266CB81A3E3D1D6D67F9B9D7FFF04')
+ http.records['_Base_DictType']=[{rowid:'D1',AppId:'A1',lingma_sys_is_delete:0,TypeName:'状态',functiondesc:'状态选项',val:'状态码',txt:'状态名',secondValue:'扩展一',thirdValue:'',fourthvalue:'',fiveValue:''},{rowid:'D2',AppId:'A2',lingma_sys_is_delete:0,TypeName:'其他',val:'状态码',txt:'状态名'}]
+ const models=excelDictionaryReferenceModels()
  const api=new DataSpaceRuntimeApi({http,readScope:()=>({token:'scope',headers:{'X-AppId':'APP'}})})
  const assembly=new LowcodeDataSpaceAssembler(api,http).assemble({config:new ScenarioViewConfig(scene,dictionaryText),space:{dataSpaceId:scene,name:'字典'},models,relations:[]})
  expect(assembly.diagnostics).toEqual([])
  const ds=assembly.dataSet,view=ds.getView('_Base_DictType','excelReferences')!;clean.push(()=>ds.destroy())
  expect(view.queryConfig.fields).not.toContain('AppId')
  const fields=new ExcelDictionaryReferenceFields(ds,'excelReferences');clean.push(()=>fields.dispose())
- expect(view.queryConfig.fields).toContain('AppId')
+ expect(view.queryConfig.fields).toEqual(expect.arrayContaining(['AppId','lingma_sys_is_delete']))
  expect(ds.getView('_Base_DictType','excelStoredReference')!.queryConfig.fields).not.toContain('AppId')
  await view.refresh();view.setCurrentRow(view.rows[0]!);view.setSelectedRows([view.rows[0]!])
  fields.refresh()

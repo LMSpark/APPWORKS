@@ -5,7 +5,7 @@ import {DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
 import type {DataSpaceDesignApi} from '../../../../data-space/design/data-space-design-api'
 import {DictionarySchema, DictionaryWorkspace} from '@spark-appworks/spark-reference-data'
 
-const definitionFields = ['rowid', 'AppId', 'TypeName', 'dictionaryType', 'functiondesc', 'crttime', ...DictionarySchema.fields.map(field => field.titleField)]
+const definitionFields = ['rowid', 'AppId', 'lingma_sys_is_delete', 'TypeName', 'dictionaryType', 'functiondesc', 'crttime', ...DictionarySchema.fields.map(field => field.titleField)]
 const entryFields = ['rowid', 'typeid', 'ordIdx', 'crttime', 'createuser', ...DictionarySchema.fields.map(field => field.name)]
 const aiEntryFields = new Set(['ordIdx', 'createuser', 'exVal_4', 'val', 'txt'])
 export const initialDefinition = {rowid: 'D1', AppId: 'APP', TypeName: '配色', dictionaryType: '0', val: '代码', txt: '名称',

@@ -50,7 +50,7 @@ describe('原会话工具消息只读回查', () => {
   const first = {toolCallId:'C1',toolName:'apply',arguments:'秘密甲',result:'工单内容'}
   const second = {toolCallId:'C2',toolName:'read',arguments:'秘密乙',result:'{}'}
   const header = {id:'S1',user_id:'U',agent_id:'A',message_count:3,status:1,version:2}
-  const request = {sessionId:'S1',userId:'U',agentId:'A',scenarioId:'original',prompt:'需求',toolResults:[first,second]}
+  const request = {sessionId:'S1',conversationUserId:'U',agentId:'A',scenarioId:'original',prompt:'需求',toolResults:[first,second]}
   const calls = [first,second].map(item=>({id:item.toolCallId,type:'function',function:{name:item.toolName,arguments:item.arguments}}))
   const messages = [
     {role:'user',content:'需求'},
@@ -74,9 +74,13 @@ describe('原会话工具消息只读回查', () => {
         return
       }
       const restored=restoreAiToolReceipt(pointer)
+      expect(restored.matchesOwner('U')).toBe(true)
+      expect(restored.matchesOwner('OTHER')).toBe(false)
+      const {conversationUserId,...rest}=data
+      expect(()=>restoreAiToolReceipt(JSON.stringify({...rest,userId:conversationUserId}))).toThrow()
       const http=new AiTurnHttp()
-      const reader={scenarioId:'original',userId:'U',http,guard:()=>undefined}
-      await expect(restored.inspect({...reader,userId:'other'})).rejects.toThrow()
+      const reader={scenarioId:'original',conversationUserId:'U',http,guard:()=>undefined}
+      await expect(restored.inspect({...reader,conversationUserId:'other'})).rejects.toThrow()
       expect(http.requests).toHaveLength(0)
       const history:Row[]=messages.map(row=>({...row}))
       if(mode==='changed')history[0]!['content']='其他需求'
@@ -96,8 +100,8 @@ describe('原会话工具消息只读回查', () => {
     const {prepareAiToolReceipt} = await import('../../../../agent')
     const http = new AiTurnHttp()
     const review = await prepareAiToolReceipt(request)
-    const reader = {scenarioId:request.scenarioId,userId:request.userId,http,guard:()=>undefined}
-    await expect(review.inspect({...reader,userId:'other'})).rejects.toThrow()
+    const reader = {scenarioId:request.scenarioId,conversationUserId:request.conversationUserId,http,guard:()=>undefined}
+    await expect(review.inspect({...reader,conversationUserId:'other'})).rejects.toThrow()
     await expect(review.inspect({...reader,scenarioId:'other'})).rejects.toThrow()
     expect(http.requests).toHaveLength(0)
     const list: Row[] = messages.map(row=>({...row}))
@@ -137,7 +141,7 @@ describe('原会话工具消息只读回查', () => {
     list.push({role:'assistant',content:'后续回复'})
     const http=new AiTurnHttp(),current={...header,message_count:list.length}
     http.responses.push(current,list.map((row,i)=>({...row,id:i+1,seq:i+1,conversationId:'S1'})),current)
-    const result=await restoreAiToolReceipt(raw).inspect({scenarioId:'original',userId:'U',http,guard:()=>undefined})
+    const result=await restoreAiToolReceipt(raw).inspect({scenarioId:'original',conversationUserId:'U',http,guard:()=>undefined})
     expect(result.items.map(item=>item.status)).toEqual(mode==='prepared'?['unconfirmed','unconfirmed']:
       ['recorded',mode==='arguments'?'conflict':'recorded'])
     expect(result.replyObserved).toBe(mode==='chain')
@@ -151,7 +155,7 @@ describe('原会话工具消息只读回查', () => {
     const secondId=mode==='duplicate'?'9007199254740992':mode==='overflow'?'9223372036854775808':'9007199254740993'
     const text=JSON.stringify({Code:200,Result:messages}).replace('"id":1','"id":9007199254740992').replace('"id":2',`"id":${secondId}`)
     http.responses.push(header,text,header)
-    const inspection=review.inspect({http,guard:()=>undefined,userId:request.userId,scenarioId:request.scenarioId})
+    const inspection=review.inspect({http,guard:()=>undefined,conversationUserId:request.conversationUserId,scenarioId:request.scenarioId})
     if(mode==='distinct')expect((await inspection).items[0]?.status).toBe('recorded')
     else await expect(inspection).rejects.toThrow()
     expect(http.requests[1]?.responseType).toBe('text')
@@ -163,7 +167,7 @@ describe('原会话工具消息只读回查', () => {
     let current = true
     const guard = () => { if (!current) throw Error('expired') }
     const review = await prepareAiToolReceipt(request)
-    const reader = {userId:request.userId,scenarioId:request.scenarioId,http,guard}
+    const reader = {conversationUserId:request.conversationUserId,scenarioId:request.scenarioId,http,guard}
     http.responses.push(header,messages,header)
     const {items:rows} = await review.inspect(reader)
     expect(rows).toEqual([{toolCallId:'C1',toolName:'apply',status:'recorded'},{toolCallId:'C2',toolName:'read',status:'unconfirmed'}])
@@ -185,7 +189,7 @@ describe('原会话工具消息只读回查', () => {
       const http=new AiTurnHttp()
       let active=true
       const review=await prepareAiToolReceipt(request)
-      const reader={userId:request.userId,scenarioId:request.scenarioId,http,guard:()=>{if(!active)throw Error('stale')}}
+      const reader={conversationUserId:request.conversationUserId,scenarioId:request.scenarioId,http,guard:()=>{if(!active)throw Error('stale')}}
       const source={...header}
       const list: Row[]=messages.map(x=>({...x}))
       if(mode==='owner')source.user_id='B'
@@ -224,7 +228,7 @@ describe('原会话工具消息只读回查', () => {
     const http=new AiTurnHttp()
     const expected=mode==='name'?{...first,toolName:'renamed'}:{...first,result:`${first.result} `}
     const review=await prepareAiToolReceipt({...request,toolResults:[expected,second]})
-    const reader={userId:request.userId,scenarioId:request.scenarioId,http,guard:()=>undefined}
+    const reader={conversationUserId:request.conversationUserId,scenarioId:request.scenarioId,http,guard:()=>undefined}
     http.responses.push(header,messages,header)
     expect((await review.inspect(reader)).items.map(row=>row.status)).toEqual(['conflict','unconfirmed'])
   })

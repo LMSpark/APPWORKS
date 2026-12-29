@@ -252,6 +252,7 @@ export async function setup(query: Record<string, string | string[] | undefined>
   const spaceCatalogRows = ['SPACE-A', 'SPACE-B', 'SPACE-NEW', 'SPACE-FIRST', 'SPACE-LATER'].map(rowid => ({rowid, Name: '同名业务空间', sysid: 'ORIGINAL-APPLICATION'}))
   const beforeChoiceRead = vi.fn<()=>void>()
   const workspaceRevision=ref(0)
+  const dictionaryTypes: DataRow[] = DICTIONARY_VIEWS.map(rowid=>({rowid,AppId:'ORIGINAL',dictionaryType:null,lingma_sys_is_delete:0}))
   const dictionaryRows: DataRow[] = [{rowid: 'D1', typeid: 'NavigationType', val: '3', txt: '当前窗体'}]
   const statusScenario = 'FB291E325272007AEED8921C28B93CFD', memberScenario = '0C70F74793F9E858B71E0DBDEC784D57'
   const runtime = new PageRuntime({pageId: NAVIGATION, scenarioIds: [CATALOG, SPACE_CATALOG, LowcodeDictionary.editorScenarioId, statusScenario, memberScenario, DIMENSION, LEDGER],
@@ -264,10 +265,15 @@ export async function setup(query: Record<string, string | string[] | undefined>
         return catalog
       }
       if (scenarioId === LowcodeDictionary.editorScenarioId) {
-        const dictionary = DataSet.fromJson({scenarioId, tables: {_Base_DictData: {modelBinding: {modelId: 'DICT-ID', modelName: '_Base_DictData'},
+        const dictionary = DataSet.fromJson({scenarioId, tables: {
+          _Base_DictType:{modelBinding:{modelId:'TYPE-ID',modelName:'_Base_DictType'},
+            columns:['rowid','AppId','dictionaryType','lingma_sys_is_delete'].map(name=>({name,type:'string',isPrimaryKey:name==='rowid'})),
+            views:{default:{autoLoad:false},optionDefinitions:{autoLoad:false}}},
+          _Base_DictData: {modelBinding: {modelId: 'DICT-ID', modelName: '_Base_DictData'},
           columns: ['rowid', 'typeid', 'val', 'txt'].map(name => ({name, type: 'string', isPrimaryKey: name === 'rowid'})),
           views: Object.fromEntries([['default', {autoLoad: false}], ...DICTIONARY_VIEWS.map(viewId => [viewId, {autoLoad: false, valueField: 'val', labelField: 'txt',
             filterExpression: {field: 'typeid', operator: 'eq', value: viewId}}])])}}})
+        bindRows(dictionary.getView('_Base_DictType','optionDefinitions')!, dictionaryTypes)
         datasets.push(dictionary)
         for (const viewId of DICTIONARY_VIEWS) bindRows(dictionary.getView('_Base_DictData', viewId)!, dictionaryRows,{readRows:()=>{beforeChoiceRead();return dictionaryRows}})
         return dictionary
@@ -376,7 +382,7 @@ export async function setup(query: Record<string, string | string[] | undefined>
   }})
   disposals.push(() => wrapper.unmount())
   await flushPromises()
-  return {page: readPageInstance(), state, owner, view, rows, spaceCatalogRows, save, wrapper, router, path, versionRows, versionSave, receiptSaves, dictionaryRows, beforeChoiceRead}
+  return {page: readPageInstance(), state, owner, view, rows, spaceCatalogRows, save, wrapper, router, path, versionRows, versionSave, receiptSaves, dictionaryRows, dictionaryTypes, beforeChoiceRead}
 }
 
 /** 走页面真实入口，按当前模态窗口找按钮。缺少入口或按钮立即失败。 */

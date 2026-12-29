@@ -17,7 +17,7 @@ import { LowcodeDictionary } from '@/platform-adapters/resources/structured-conf
 import { assembleLowcodeRuntimeScenario, loadLowcodeRuntimeScenario } from '@/platform-adapters/data-space/runtime'
 import { readRepositoryScenarioText } from '@/platform-adapters/resources/repository/scenarios/resource'
 import { formatFileSnapshotName } from '@spark-appworks/spark-files'
-import { RequestState } from '@spark-appworks/spark-data'
+import { buildDataViewKey, RequestState } from '@spark-appworks/spark-data'
 import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import {BLUEPRINT_DATA_SPACE_CATALOG_KEY} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
 import type { BlueprintNodeFormData } from '@/platform-adapters/project/blueprint-workspace/blueprint-node-form'
@@ -132,6 +132,7 @@ export async function refreshNavigationOptions(ctx:NavigationOptionSource, keys:
   const projectKey=ctx.projectId.value,revision=ctx.blueprintWorkspaceLoadRevision.value
   return DictionaryConsumer.refreshOptions({
     keys,
+    definitionKey:buildDataViewKey('_Base_DictType','optionDefinitions',LowcodeDictionary.editorScenarioId),
     resolve:key=>runtime.resolveView(key),
     assertCurrent:()=>{
       if(ctx.blueprintPageRuntime.value!==runtime||runtime.destroyed||ctx.projectId.value!==projectKey||ctx.blueprintWorkspaceLoadRevision.value!==revision){

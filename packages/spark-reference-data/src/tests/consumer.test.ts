@@ -6,9 +6,9 @@ function definitionFixture() {
   const modelName = '_Base_DictType'
   const data = DataSet.fromJson({scenarioId:'dictionary',tables:{[modelName]:{
     modelBinding:{modelName,modelId:'definition'},views:{default:{autoLoad:false}},
-    columns:['rowid','AppId','TypeName','txt','val','secondValue'].map(name=>({name,type:'string',isPrimaryKey:name==='rowid'})),
+    columns:['rowid','AppId','lingma_sys_is_delete','TypeName','txt','val','secondValue'].map(name=>({name,type:'string',isPrimaryKey:name==='rowid'})),
   }}})
-  const definition = {rowid:'D',AppId:'A',TypeName:'状态',txt:'名称',val:'编码',secondValue:'扩展'}
+  const definition = {rowid:'D',AppId:'A',lingma_sys_is_delete:0,TypeName:'状态',txt:'名称',val:'编码',secondValue:'扩展'}
   const source = data.getView(modelName,'default')!
   const hidden = new Set<string>()
   const reply = {total:1, countReported:true, rows:[definition]}
@@ -54,15 +54,40 @@ it('does not accept an incomplete, duplicate or same-named substitute definition
   } finally {data.destroy()}
 })
 
+const definitionTable={
+  modelBinding:{modelName:'_Base_DictType',modelId:'definitions'},
+  columns:['rowid','AppId','dictionaryType','lingma_sys_is_delete'].map(name=>({name,type:'string',isPrimaryKey:name==='rowid'})),
+  views:{default:{autoLoad:false}},
+} as const
+
+function bindDefinitions(data:DataSet){
+  const view=data.getView('_Base_DictType')!
+  const definitionKey=buildDataViewKey('_Base_DictType','default',data.scenarioId!)
+  const row={rowid:'T',AppId:'SHARED',dictionaryType:'0',lingma_sys_is_delete:0}
+  const hidden=new Set<string>()
+  const reply={rows:[row],total:1,reads:0}
+  view.bindQueryExecutor({executeQuery:async()=>{
+    reply.reads++
+    return {
+      rows:structuredClone(reply.rows),total:reply.total,countReported:true,resultPrimaryKey:'rowid',rowKey:r=>r['rowid'],assertIdentity:()=>undefined,
+      readFieldAccess:(_r,field)=>hidden.has(field)?'invisible':'visible',
+      fieldAccess:(_key,field)=>({read:hidden.has(field)?'invisible':'visible',write:'denied',component:'readonly',required:false,writeMode:'readonly'}),
+      addActionState:()=>'hidden',editActionState:()=>'hidden',deleteActionState:()=>'hidden',createChildActionState:()=>'hidden',viewActionState:()=>'enabled',
+    }
+  }})
+  return {view,definitionKey,row,hidden,reply}
+}
+
 it('refreshes other named views after an earlier denial and rejects a stale caller',async()=>{
   const modelName='_Base_DictData'
-  const data=DataSet.fromJson({scenarioId:'dictionary',tables:{[modelName]:{
+  const data=DataSet.fromJson({scenarioId:'dictionary',tables:{_Base_DictType:definitionTable,[modelName]:{
     modelBinding:{modelName,modelId:'entry'},views:{default:{autoLoad:false},a:{autoLoad:false},b:{autoLoad:false}},
     columns:['rowid','typeid','txt','val'].map(name=>({name,type:'string',isPrimaryKey:name==='rowid'})),
   }}})
   const first=data.getView(modelName,'a')!, second=data.getView(modelName,'b')!
   const a=buildDataViewKey(modelName,'a','dictionary'), b=buildDataViewKey(modelName,'b','dictionary')
-  const input={keys:[a,b],resolve:(key:DataViewKey)=>key===a?first:second,assertCurrent:()=>undefined}
+  const {definitionKey,view:definitions,hidden,reply,row}=bindDefinitions(data)
+  const input={definitionKey,keys:[a,b],resolve:(key:DataViewKey)=>key===definitionKey?definitions:key===a?first:second,assertCurrent:()=>undefined}
   let rejected=false, changed=false
   try {
     for(const view of [first,second])view.filterExpression={field:'typeid',operator:'eq',value:'T'}
@@ -79,6 +104,8 @@ it('refreshes other named views after an earlier denial and rejects a stale call
     await expect(DictionaryConsumer.refreshOptions({...input,keys:[]})).rejects.toThrow('为空')
     await expect(DictionaryConsumer.refreshOptions({...input,keys:[a,a]})).rejects.toThrow('重复')
     const initial=await DictionaryConsumer.refreshOptions(input)
+    expect(reply.reads).toBe(1)
+    expect(definitions.dataTable?.viewList).toHaveLength(1)
     expect(initial.get(a)?.()).toEqual({kind:'ready'})
     expect(initial.get(b)?.()).toEqual({kind:'ready'})
     const picked = DictionaryConsumer.captureChoice({rowId:1,field:'choice',view:first,value:'0'})
@@ -97,13 +124,34 @@ it('refreshes other named views after an earlier denial and rejects a stale call
     expect(first.rows).toHaveLength(0)
     await expect(verify('0')).rejects.toThrow()
     await first.refresh()
+    await expect(verify(0)).rejects.toThrow()
+    await DictionaryConsumer.refreshOptions(input)
     await verify(0)
     expect(first.rows[0]?.['rowid']).toBe('replacement')
     await expect(verify('absent')).rejects.toThrow('不可见')
-    await first.refresh()
+    await DictionaryConsumer.refreshOptions(input)
     await expect(DictionaryConsumer.verifyChoices([picked],()=>undefined)).rejects.toThrow('重新选择')
     expect(Object.isFrozen(picked)).toBe(true)
-    await verify('0')
+    const selected=await verify('0')
+    row.dictionaryType='1'
+    expect(await selected.readback(()=>undefined)).toEqual([{rowId:1,field:'choice',state:'definitionChanged'}])
+    expect(first.rows).toHaveLength(0)
+    await DictionaryConsumer.refreshOptions(input)
+    await selected.readback(()=>undefined)
+    expect(first.rows).toHaveLength(2)
+    for(const field of ['AppId','lingma_sys_is_delete','dictionaryType']){
+      hidden.add(field)
+      const blocked=await DictionaryConsumer.refreshOptions({...input,keys:[a]})
+      expect(blocked.get(a)?.().kind).toBe('unavailable')
+      expect(first.rows).toHaveLength(0)
+      expect(second.rows).toHaveLength(2)
+      hidden.clear()
+    }
+    reply.total=2
+    const incomplete=await DictionaryConsumer.refreshOptions(input)
+    expect(incomplete.get(b)?.().kind).toBe('unavailable')
+    expect(second.rows).toHaveLength(0)
+    reply.total=1
     rejected=true
     const partial=await DictionaryConsumer.refreshOptions(input)
     expect(partial.get(a)?.()).toMatchObject({kind:'unavailable',message:expect.stringContaining('读取被拒绝')})
@@ -111,7 +159,7 @@ it('refreshes other named views after an earlier denial and rejects a stale call
     expect(initial.get(a)?.().kind).toBe('unavailable')
     expect(initial.get(b)?.().kind).toBe('unavailable')
     expect(second.rows[0]?.['txt']).toBe('新选项')
-    const wrong=await DictionaryConsumer.refreshOptions({...input,resolve:()=>second})
+    const wrong=await DictionaryConsumer.refreshOptions({...input,resolve:key=>key===definitionKey?definitions:second})
     expect(wrong.get(a)?.().kind).toBe('unavailable')
     expect(wrong.get(b)?.().kind).toBe('ready')
     let current=true
@@ -125,9 +173,9 @@ it('extends only the explicitly selected definition projection and preserves its
   const {data,source}=definitionFixture()
   try {
     source.queryConfig={fields:['rowid','TypeName'],allPages:true}
-    DictionaryConsumer.includeApplicationId(source)
-    DictionaryConsumer.includeApplicationId(source)
-    expect(source.queryConfig).toMatchObject({fields:['rowid','TypeName','AppId'],allPages:true})
+    DictionaryConsumer.includeDefinitionIdentity(source)
+    DictionaryConsumer.includeDefinitionIdentity(source)
+    expect(source.queryConfig).toMatchObject({fields:['rowid','TypeName','AppId','lingma_sys_is_delete'],allPages:true})
   } finally {data.destroy()}
 })
 
@@ -135,6 +183,12 @@ it('rejects an unchanged dictionary name and fields when its original owning app
   const {data,definition,hidden,verify}=definitionFixture()
   try {
     await verify()
+    definition.lingma_sys_is_delete=1
+    await expect(verify()).rejects.toThrow('字典定义不可用')
+    definition.lingma_sys_is_delete=0
+    hidden.add('lingma_sys_is_delete')
+    await expect(verify()).rejects.toThrow('字典定义不可用')
+    hidden.clear()
     definition.AppId='B'
     await expect(verify()).rejects.toThrow(/所属应用/)
     definition.AppId='A'
@@ -145,6 +199,7 @@ it('rejects an unchanged dictionary name and fields when its original owning app
 
 it.each(['换键','改名','改值','撤销','查询未读全','释放','原视图未刷新','旧查询迟回','同类型其他条目撤回'])('字典引用跟随原行和原选项，重读发现%s后不冒用新键',async mode=>{
   const data=DataSet.fromJson({scenarioId:'choices',tables:{
+    _Base_DictType:definitionTable,
     Items:{modelBinding:{modelId:'items',modelName:'Items'},columns:[{name:'id',type:'number',isPrimaryKey:true},{name:'choice',type:'string'}],
       views:{default:{autoLoad:false}}},
     _Base_DictData:{modelBinding:{modelId:'source',modelName:'_Base_DictData'},
@@ -179,8 +234,10 @@ it.each(['换键','改名','改值','撤销','查询未读全','释放','原视�
       reply.rows.push({rowid:'other',typeid:'T',val:'b',txt:'乙'})
       reply.total++
     }
+    const {definitionKey,view}=bindDefinitions(data)
+    const key=buildDataViewKey('_Base_DictData','default','choices')
     await source.refresh()
-    await options.refresh()
+    await DictionaryConsumer.refreshOptions({definitionKey,keys:[key],assertCurrent:guard,resolve:k=>k===key?options:view})
     source.updateEditingValue(1,'choice','a')
     source.updateEditingValue(2,'choice','a')
     const both=await draft.verify([2,1],guard)

@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file.
 
 ### Breaking changes
 
+- `spark-ai` 的 `prepareAiToolReceipt` 与回执 `inspect` 现在要求传 `conversationUserId`。工作台按 V1 的 `user_id` 核本人会话，独立校验平台登录行键。旧标签页仅含 `userId` 的工具定位无法恢复，待确认操作不得重发。
+- `spark-reference-data` 的 `DictionaryConsumer.refreshOptions` 新增必填的 `definitionKey`。选项与定义须来自同一场景实例。原 `includeApplicationId` 由 `includeDefinitionIdentity` 取代，提交与回读须处理 `definitionMissing`、`definitionChanged` 两种结果。
 - JSON文档文件资源必须由正式场景声明并在首次装配绑定；打开文档仅派生目标视图，不再临时建表或从打开参数注入文件提交器。
 - `WorkflowExecutionResource` 改为绑定正式场景声明的命令视图，不再动态创建表或公开 `requests`；执行目标及首轮定义由宿主准备并固定，未知执行保留原命令且禁止放弃后重跑。
 - `DataSpaceRuntimeApi.bindModelView(view, model, options)` 的第三个参数统一为具名绑定选项；数组来源改用 `{arrayRows}`。首次绑定确定读取或命令模式，不保留旧数组参数签名，也不允许重绑切换模式。

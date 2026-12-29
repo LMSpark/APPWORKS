@@ -31,7 +31,7 @@
 
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |
-| [03-03-03-02-01](#03-03-03-02-01) 组织蓝图节点 | 节点包含导航配置，读写投影及重查有入口。[project-blueprint-node.ts 27](../../packages/spark-project-model/src/blueprint/project-blueprint-node.ts#L27)、[blueprint-node-read.ts 187](../../src/platform-adapters/project/blueprint-node-read.ts#L187)、[blueprint-node-save.ts 143](../../src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-save.ts#L143) | 验证复用 | 仍要核隐藏任务、无页分组以及任务依赖保真 | 保存含隐藏任务的蓝图，重新读取后核层级、页面及场景引用 |
+| [03-03-03-02-01](#03-03-03-02-01) 组织蓝图节点 | 节点包含导航配置，读写投影及重查有入口。[project-blueprint-node.ts 27](../../packages/spark-project-model/src/blueprint/project-blueprint-node.ts#L27)、[blueprint-node-read.ts 187](../../src/platform-adapters/project/blueprint-node-read.ts#L187)、[blueprint-node-save.ts 145](../../src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-save.ts#L145) | 验证复用 | 仍要核隐藏任务、无页分组以及任务依赖保真 | 保存含隐藏任务的蓝图，重新读取后核层级、页面及场景引用 |
 | [03-03-03-02-02](#03-03-03-02-02) 核对页面声明 | 按正式引用核绑定，宿主按节点装载，失败释放后可独立重开。[runtime-page.ts 447](../../packages/spark-project-model/src/page/runtime-page.ts#L447)、[page-runtime-pool.ts 612](../../packages/spark-app/src/router/page-runtime-pool.ts#L612) | 验证复用 | 同组错版和缺视图已有反例，正式部署与在服入口仍须另核 | 把节点声明与正式页面逐项对照，错版和缺必需视图只停该节点 |
 | [03-03-03-02-03](#03-03-03-02-03) 绑定本次输入 | 运行池拒绝宿主预设与路由重复传参。调用核场景，场景输入会覆盖该场景各视图的同名查询上下文。[runtime-page.ts 156](../../packages/spark-project-model/src/page/runtime-page.ts#L156)、[runtime-page.ts 157](../../packages/spark-project-model/src/page/runtime-page.ts#L157)、[runtime-page.ts 414](../../packages/spark-project-model/src/page/runtime-page.ts#L414)、[page-runtime-pool.ts 425](../../packages/spark-app/src/router/page-runtime-pool.ts#L425)、[runtime-page.ts 415](../../packages/spark-project-model/src/page/runtime-page.ts#L415) | 补齐功能 | 宿主声明及默认值已通过本地联测，仍需核业务节点声明的正式来源 | 先按声明核节点固定值和允许的调用输入，再按用途分开页面状态、场景共用值与命名视图条件 |
 | [03-03-03-02-04](#03-03-03-02-04) 调用与返回 | 独立调用有实例标识、代次检查和销毁路径。[runtime-page.ts 173](../../packages/spark-project-model/src/page/runtime-page.ts#L173)、[runtime-call.ts 18](../../packages/spark-project-model/src/page/runtime-call.ts#L18)、[runtime-page.ts 478](../../packages/spark-project-model/src/page/runtime-page.ts#L478) | 验证复用 | 回传目标换版及发起页先关闭还要联验 | 同时打开两次，只向有效原调用回传声明内引用 |
@@ -52,7 +52,7 @@
 
 2026-12-19 第 1177 批（03-03-03-02-02，本地）。[宿主工具来源](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L413)每次装配只取一次。未选用工具的原生页仍用节点身份。已选用的工具提供函数返回空值、假值或同名仿造对象时，在创建实例和读取业务场景前报错。[六种无效来源与恢复](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L578)复核零查询，重试后以独立工具 ID 打开并首读一次。未证实服发布版本和数据授权。
 
-2026-12-19 第 1176 批（03-03-03-02-01，本地）。已有任务绑定工具时，[文件创建前预检](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-blueprint-load-save.ts#L280)与[绑定提交](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L669)沿用当前节点菜单可见、子项显示和分组设置。[隐藏任务](../../tests/app/dev/dev-state-mounted-page-tool.test.ts#L1019)分别以开关可写与只读验证，三文件各写一次，蓝图一次提交后目标已更新，仍隐藏、不展开子项且保留分组。未验实服及个人导航投影。
+2026-12-19 第 1176 批（03-03-03-02-01，本地）。已有任务绑定工具时，[文件创建前预检](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-blueprint-load-save.ts#L280)与[绑定提交](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L670)沿用当前节点菜单可见、子项显示和分组设置。[隐藏任务](../../tests/app/dev/dev-state-mounted-page-tool.test.ts#L1019)分别以开关可写与只读验证，三文件各写一次，蓝图一次提交后目标已更新，仍隐藏、不展开子项且保留分组。未验实服及个人导航投影。
 
 2026-12-18 第 1067 批（03-03-03-02-03，本地验证）。蓝图选择与[应用创建](03-01-identity.md#验收标准)共用[当前企业主键检查](../../src/platform-adapters/tenant/enterprise-identity.ts#L10)，不能按人员所属企业补造缺失的企业身份。
 
@@ -100,11 +100,11 @@
 
 2026-12-13 第六十八批（1 批）原生工作 Plan 读取和装配期间保持原应用导航根，交给页面前复核原蓝图及个人授权。换根停止后续读取，撤权释放已装配实例，不回退其他来源。[换根](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L1393)后未取模型元数据，[交付前撤权](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L1403)确认对应场景已销毁且工作文件仅读一次。
 
-2026-12-13 第六十七批（1 批）核配置页交付。菜单根应用、可用节点唯一性、正式主场景、工具、路径和三文件版本须同时相符。同路径错场景、跨应用菜单和重键均不得通过。[配置页交付用例](../../tests/app/features/application/application-function-management/application-function-page-entry.dimension-and-delivery.test.ts#L752)另核场景缺失、三文件版本缺项和正常交付。
+2026-12-13 第六十七批（1 批）核配置页交付。菜单根应用、可用节点唯一性、正式主场景、工具、路径和三文件版本须同时相符。同路径错场景、跨应用菜单和重键均不得通过。[配置页交付用例](../../tests/app/features/application/application-function-management/application-function-page-entry.dimension-and-delivery.test.ts#L751)另核场景缺失、三文件版本缺项和正常交付。
 
 2026-12-13 第六十六批（1 批）核保存后子树读取。项目、节点和父级字段须可读，原查询失效、节点重键时拒绝核验。仅向核验方交付可读的必要字段。[保存后读取](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L536)核三项身份不可读、查询替换和字段投影。[重键反例](../../tests/app/features/application/application-function-management/blueprint-node-verify.test.ts#L121)双向换序均拒绝。
 
-2026-12-13 第六十五批（1 批）核已保存子树的 Vue 交付。按应用资源路径匹配，保留调用参数和片段，公共入口不得冒充应用交付，原入口仍核精确身份。[路径匹配](../../tests/app/features/application/application-function-management/blueprint-node-verify.test.ts#L102)验证同路径重复登记和参数保留。[子树核验](../../tests/app/features/application/application-function-management/application-function-page-entry.dimension-and-delivery.test.ts#L677)区分应用页、原机构目录、公共登录和缺失页面。
+2026-12-13 第六十五批（1 批）核已保存子树的 Vue 交付。按应用资源路径匹配，保留调用参数和片段，公共入口不得冒充应用交付，原入口仍核精确身份。[路径匹配](../../tests/app/features/application/application-function-management/blueprint-node-verify.test.ts#L102)验证同路径重复登记和参数保留。[子树核验](../../tests/app/features/application/application-function-management/application-function-page-entry.dimension-and-delivery.test.ts#L676)区分应用页、原机构目录、公共登录和缺失页面。
 
 2026-12-13 第六十四批（1 批）核蓝图桌面和移动导航的页面作用域。正式模型和批量新增须拒绝跨域登记页面，保留原编辑，独立修改另一地址不重验历史值。[批量新增](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L189)改前接纳移动端登录页，改后整批零暂存。[模型提交](../../tests/runtime/data-space/blueprint-navigation-model-rules.test.ts#L105)核命名视图、DataSet Plan 拒绝越域以及合法移动地址保存重开。
 

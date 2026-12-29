@@ -67,15 +67,27 @@ it('reads the current choices on re-entry and never treats a rejected refresh as
   dataSet.destroy()
   const model = models.find(item => item.metaName === '_Base_DictData')!
   const table = pagedata.tables[model.metaName]!
+  const definition=models.find(item=>item.metaName==='_Base_DictType')!
+  const definitions=pagedata.tables[definition.metaName]!
   const data = DataSet.fromJson({scenarioId:pagedata.scenarioId, tables:{
+    [definition.metaName]:{...definitions,modelBinding:{modelId:definition.id,modelName:definition.metaName},
+      columns:definition.fields.map(field=>({name:field.name,type:field.type,isPrimaryKey:field.primaryKey}))},
     [model.metaName]:{...table, modelBinding:{modelId:model.id,modelName:model.metaName},
       columns:model.fields.map(field=>({name:field.name,type:field.type,isPrimaryKey:field.primaryKey}))},
   }})
   const page = new PageRuntime({pageId:'navigation',scenarioIds:[pagedata.scenarioId],loadScenario:async () => data})
   try {
+    const types=data.getView(definition.metaName,'optionDefinitions')!
+    runtime.bindModelView(types,definition)
+    const typeIds:string[]=[]
     for (const id of Object.keys(table.views).filter(id => id !== 'default')) {
-      runtime.bindModelView(data.getView(model.metaName,id)!,model)
+      const view=data.getView(model.metaName,id)!
+      runtime.bindModelView(view,model)
+      const filter=view.filterExpression
+      if(!filter || !('value' in filter) || typeof filter.value!=='string') throw Error('缺少原类型')
+      typeIds.push(filter.value)
     }
+    http.records[definition.metaName]=typeIds.map(rowid=>({rowid,AppId:'SHARED',dictionaryType:null,lingma_sys_is_delete:0}))
     await page.load()
     const context = {blueprintPageRuntime:shallowRef(page),projectId:computed(()=>'APP'),blueprintWorkspaceLoadRevision:ref(1)}
     const mode=buildDataViewKey(model.metaName,'NavigationType',pagedata.scenarioId)
@@ -89,6 +101,10 @@ it('reads the current choices on re-entry and never treats a rejected refresh as
     http.filterRows = (request,rows) => JSON.stringify(request.data).includes(String(typeid)) ? [...rows] : []
     http.records[model.metaName] = [entry]
     const before=await load()
+    const reads=http.reads.filter(request=>JSON.stringify(request.data).includes('_Base_DictType'))
+    expect(reads).toHaveLength(1)
+    expect(reads[0]?.data).toMatchObject({Table:[{Filter:{Field:'rowid',Operator:'in',ValueFun:{Value:expect.arrayContaining(typeIds)}}}]})
+    expect(types.rows).toHaveLength(0)
     expect(before.size).toBe(8)
     expect(before.get(mode)?.().kind).toBe('ready')
     expect(before.get(desktop)?.().kind).toBe('empty')

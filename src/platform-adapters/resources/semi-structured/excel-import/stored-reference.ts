@@ -60,9 +60,10 @@ export async function restoreExcelStoredObject(input:Readonly<{source:DataSet;re
  if(reference.isDict===1){
   if(reference.refTable!=='_Base_DictData'||reference.filterField!=='typeid'||reference.filterValue!==reference.refDataid)throw new Error('已存字典引用的身份或过滤不完整')
   const definition=view(source,'_Base_DictType','excelStoredReference')
-  DictionaryConsumer.includeApplicationId(definition)
+  DictionaryConsumer.includeDefinitionIdentity(definition)
   await load(definition,{field:'rowid',operator:'eq',value:reference.refDataid},check)
   const row=definition.rows[0];if(definition.rows.length!==1||!row||text(definition,row,'rowid')!==reference.refDataid)throw new Error('已存字典不存在或身份不唯一')
+  DictionaryConsumer.applicationId(definition,row)
   pick(definition,row,check);return {kind:'Dict',source}
  }
  if(reference.filterField||reference.filterValue)throw new Error('已存物理引用仍含字典过滤，请重新选择')

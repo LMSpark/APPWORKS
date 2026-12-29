@@ -34,11 +34,71 @@ function complete(view:DataView): void {
   view.captureReadResult()()
 }
 
-/** 核验命名视图的原类型过滤和唯一原值。标签可以重名，历史缺值不能推断已停用。 */
-function readChoices(view: DataView) {
+/** 字典条目只接受原查询明确限定的单个类型。 */
+function choiceType(view: DataView): string {
   const filter = view.filterExpression
   if (!filter || !('field' in filter) || filter.field !== 'typeid' || filter.operator !== 'eq' ||
-    typeof filter.value !== 'string' || !filter.value.trim()) throw Error('字典选项缺少唯一类型键')
+    typeof filter.value !== 'string' || !filter.value.trim() || filter.value.trim()!==filter.value) throw Error('字典选项缺少唯一类型键')
+  return filter.value
+}
+
+/** 本次定义的可见归属与原始编码标记。空标记沿用原值，不从当前应用推断归属。 */
+type ChoiceDefinition = Readonly<{
+  /** 本次独立核验的模型来源，不携带定义行及查询凭据。 */
+  source: DataView
+  /** 定义的原应用，允许经授权引用其他应用的字典。 */
+  applicationId: string
+  /** 存量定义可明确返回空标记，缺列或受限时不可新选。 */
+  code: '0' | '1' | null
+}>
+
+function sameDefinition(left:ChoiceDefinition,right:ChoiceDefinition):boolean {
+  return left.source===right.source && left.applicationId===right.applicationId && left.code===right.code
+}
+
+const definitionIdentity=['AppId','lingma_sys_is_delete'] as const
+
+/** 只接收本人可见且明确未删除的正式定义。逻辑删除不表示某一条字典值停用。 */
+function definitionOwner(view:DataView,row:DataRow):string|undefined {
+  const owner:unknown=row['AppId'], deleted:unknown=row['lingma_sys_is_delete']
+  if (definitionIdentity.some(field=>view.fieldAccess(row,field).read!=='visible') ||
+    typeof owner!=='string' || !owner.trim() || owner!==owner.trim() || (deleted!==0 && deleted!=='0')) return undefined
+  return owner
+}
+
+/** 仅查本次命名视图需要的原定义，单个不可读的定义不影响其他候选。 */
+async function readDefinitions(source: DataView, ids: ReadonlySet<string>) {
+  if (source.destroyed || source.dataTable?.modelBinding?.modelName!=='_Base_DictType' || !ids.size) throw Error('缺少正式字典定义来源')
+  return withQueryView(source,'selectedDefinitions',async view=>{
+    view.filterExpression={field:'rowid',operator:'in',value:[...ids]}
+    view.queryConfig={...source.queryConfig,fields:['rowid',...definitionIdentity,'dictionaryType'],allPages:true,cacheType:'none'}
+    const response=await view.requestRefresh({defer:false})
+    if (response.refreshStatus!=='read') throw view.loadingError ?? Error('字典定义读取失败')
+    complete(view)
+    const definitions=new Map<string,ChoiceDefinition>()
+    const seen=new Set<string>()
+    for(const row of view.rows) {
+      const id:unknown=row['rowid']
+      if(view.fieldAccess(row,'rowid').read!=='visible'||typeof id!=='string'||view.getPkKey(row)!==id||!ids.has(id)||seen.has(id)){
+        throw Error('字典定义身份错误或重复')
+      }
+      seen.add(id)
+      const code:unknown=row['dictionaryType']
+      const applicationId=definitionOwner(view,row)
+      if (!applicationId || view.fieldAccess(row,'dictionaryType').read!=='visible' ||
+        (code!==null && code!=='0' && code!=='1')) continue
+      definitions.set(id,Object.freeze({source,applicationId,code}))
+    }
+    return definitions
+  })
+}
+
+/** 各命名视图分别跟随自己的查询代次，局部刷新不替换其他选项的来源。 */
+const optionDefinitions=new WeakMap<DataView,()=>ChoiceDefinition>()
+
+/** 核验命名视图的原类型过滤和唯一原值。标签可以重名，历史缺值不能推断已停用。 */
+function readChoices(view: DataView) {
+  const type=choiceType(view)
   const ids = new Set<string>()
   const choices = new Map<string | number, Readonly<{id: string, label: string, row: DataRow}>>()
   for (const row of view.rows) {
@@ -48,13 +108,13 @@ function readChoices(view: DataView) {
     }
     ids.add(id)
     if (['rowid','typeid','val','txt'].some(field => view.fieldAccess(row,field).read !== 'visible') ||
-      row['typeid'] !== filter.value) throw Error('字典条目不可读或不属于当前类型')
+      row['typeid'] !== type) throw Error('字典条目不可读或不属于当前类型')
     const value = row['val']
     if (!(typeof value === 'string' && value.trim() || typeof value === 'number' && Number.isFinite(value)) ||
       typeof row['txt'] !== 'string' || !row['txt'].trim() || choices.has(value)) throw Error('字典原值重复或选项不完整')
     choices.set(value,{id,label:row['txt'],row})
   }
-  return {type:filter.value,ids,choices}
+  return {type,ids,choices}
 }
 
 /** 业务字段的原生选值与当次命名视图。 */
@@ -75,8 +135,8 @@ type ChoiceOutcome = Readonly<{
   rowId: string | number
   /** 同一行各选值独立确认。 */
   field: string
-  /** 原样、不可见、原键改值、同值换键、原键改名。 */
-  state: 'current' | 'missing' | 'recoded' | 'replaced' | 'renamed'
+  /** 定义不可用或变更与单条选项的差异分开报告。 */
+  state: 'definitionMissing' | 'definitionChanged' | 'current' | 'missing' | 'recoded' | 'replaced' | 'renamed'
 }>
 
 /** 一次选用的提交守卫与原条目回读。只在原页面调用内有效。 */
@@ -91,6 +151,8 @@ export type DictionaryChoiceCheck = Readonly<{
 type ChoiceReference = SelectedChoice & Readonly<{
   /** 条目正式行键。 */
   id: string
+  /** 选用时独立读取的原归属及编码类型。 */
+  definition: ChoiceDefinition
   /** 原视图限定的字典类型键。 */
   type: string
   /** 选用时可读的名称，不能用于反查原值。 */
@@ -108,9 +170,17 @@ function selectedChoice({view,value,rowId,field}: SelectedChoice) {
   const choice = choices.get(value)
   if (!choice || !Object.is(choice.row['val'],value)) return undefined
   const {id,label,row} = choice
-  const check = view.captureReadRow(row,['rowid','typeid','val','txt'])
+  const readDefinition=optionDefinitions.get(view)
+  if(!readDefinition) throw Error('未读取本次字典定义，请刷新字典选项')
+  const definition=readDefinition()
+  const checkRow = view.captureReadRow(row,['rowid','typeid','val','txt'])
+  const check=()=>{
+    if (optionDefinitions.get(view)!==readDefinition) throw Error('原字典定义查询已更换，请重新确认')
+    readDefinition()
+    checkRow()
+  }
   check()
-  const reference: ChoiceReference = {view,value,id,type,label,rowId,field}
+  const reference: ChoiceReference = {view,value,id,type,label,rowId,field,definition}
   return {reference,check}
 }
 
@@ -158,11 +228,27 @@ async function compareChoices(references: readonly ChoiceReference[], assertScop
   }
   const results = new Map<ChoiceReference,ChoiceOutcome>()
   const withdraw = new Set<() => void>()
+  const definitionView=references[0]?.definition.source
+  if(!definitionView || references.some(item=>item.definition.source!==definitionView)) throw Error('原字典定义来源不一致')
+  const retirements=new Map([...groups.keys()].map(view=>[view,captureWithdrawal(view)] as const))
   try {
+    const definitions=await readDefinitions(definitionView,new Set(references.map(item=>item.type))).catch(cause=>{
+      assertScope()
+      for(const retire of retirements.values()) if(retire) withdraw.add(retire)
+      throw cause
+    })
+    assertScope()
     for (const [view,items] of groups) {
       const first = items[0]
       if (!first || view.destroyed) throw Error('原字典视图已释放或缺少选值')
-      const retire=captureWithdrawal(view)
+      const retire=retirements.get(view)
+      const current=definitions.get(first.type)
+      if(!current || !sameDefinition(first.definition,current)){
+        if(retire && (!current || !matchesDisplayedDefinition(view,current))) withdraw.add(retire)
+        for(const item of items) results.set(item,Object.freeze({rowId:item.rowId,field:item.field,
+          state:current?'definitionChanged':'definitionMissing'}))
+        continue
+      }
       await withQueryView(view,'selectedChoice',async fresh=>{
         fresh.filterExpression = {field:'typeid',operator:'eq',value:first.type}
         fresh.queryConfig = {...view.queryConfig,allPages:true,cacheType:'none'}
@@ -212,6 +298,8 @@ export type DictionaryOptionReader = () => DictionaryOptionState
 
 /** 一次读取的所有选择器共用执行域，选项和失败只归各自的完整绑定键。 */
 type OptionRequest = Readonly<{
+  /** 同场景的正式定义视图，按本次选择器的类型键合并查询。 */
+  definitionKey: DataViewKey
   /** 同一场景、正式模型和视图只能请求一次。 */
   keys: readonly DataViewKey[]
   /** 由当前 PageRuntime 解析，缺失时只停该字段。 */
@@ -224,34 +312,63 @@ function unavailable(cause:unknown):DictionaryOptionState {
   return {kind:'unavailable',message:cause instanceof Error && cause.message ? cause.message : '字典选项读取失败'}
 }
 
-async function readOptions(key:DataViewKey, input:OptionRequest):Promise<DictionaryOptionReader> {
-  let withdraw: (()=>void) | undefined
+function matchesDisplayedDefinition(view:DataView,current:ChoiceDefinition):boolean {
   try {
-    const view = input.resolve(key)
-    if (!view || view.destroyed || view.dataTable?.modelBinding?.modelName!=='_Base_DictData' ||
-      !view.dataSet?.scenarioId || buildDataViewKey('_Base_DictData',view.viewId,view.dataSet.scenarioId)!==key) {
-      throw Error('缺少原场景的正式字典选项视图')
-    }
-    withdraw=captureWithdrawal(view)
+    const previous=optionDefinitions.get(view)?.()
+    return !!previous && sameDefinition(previous,current)
+  } catch { return false }
+}
+
+function resolveOption(input:OptionRequest,key:DataViewKey,model:'_Base_DictType'|'_Base_DictData'):DataView {
+  const view=input.resolve(key)
+  if(!view || view.destroyed || view.dataTable?.modelBinding?.modelName!==model ||
+    !view.dataSet?.scenarioId || buildDataViewKey(model,view.viewId,view.dataSet.scenarioId)!==key){
+    throw Error('缺少原场景的正式字典视图')
+  }
+  return view
+}
+
+/** 同步收集各字段的类型键，再共用一次异步定义查询。 */
+function prepareOption(key:DataViewKey,input:OptionRequest,ids:Set<string>) {
+  const view=resolveOption(input,key,'_Base_DictData')
+  const type=choiceType(view)
+  ids.add(type)
+  const pending=():never=>{throw Error('字典定义尚未读到，请刷新字典选项')}
+  optionDefinitions.set(view,pending)
+  let withdraw=captureWithdrawal(view)
+  return async (batch:Promise<ReadonlyMap<string,ChoiceDefinition>>):Promise<DictionaryOptionReader>=>{
+   try {
+    const definition=(await batch).get(type)
+    input.assertCurrent()
+    if(!definition || definition.source.dataSet!==view.dataSet) throw Error('原字典定义不可用，请刷新字典选项')
+    if(optionDefinitions.get(view)!==pending || input.resolve(key)!==view || choiceType(view)!==type) throw Error('字典选项视图已更换')
     const result=await view.requestRefresh({defer:false})
     if (result.refreshStatus!=='read') throw view.loadingError ?? Error(result.message ?? '未读到本次字典选项')
+    if(optionDefinitions.get(view)!==pending) throw Error('字典选项视图已更换')
     withdraw=captureWithdrawal(view)
     complete(view)
-    readChoices(view)
+    if(readChoices(view).type!==type) throw Error('字典选项类型已更换')
     const current=view.captureReadResult()
+    const read=()=>{
+      input.assertCurrent()
+      if (input.resolve(key)!==view || input.resolve(input.definitionKey)!==definition.source || definition.source.destroyed ||
+        optionDefinitions.get(view)!==read || choiceType(view)!==type) throw Error('字典选项视图已更换')
+      if (view.requestState===RequestState.Idle) throw Error('原字典选项已失效，请刷新字典选项')
+      current()
+      return definition
+    }
+    optionDefinitions.set(view,read)
     return () => {
       try {
-        input.assertCurrent()
-        if (input.resolve(key)!==view) throw Error('字典选项视图已更换')
-        if (view.requestState===RequestState.Idle) throw Error('原字典选项已失效，请刷新字典选项')
-        current()
+        read()
         return {kind:view.rows.length ? 'ready' : 'empty'}
       } catch (cause) {return unavailable(cause)}
     }
-  } catch (cause) {
-    withdraw?.()
+   } catch (cause) {
+    if(optionDefinitions.get(view)===pending) withdraw?.()
     const failure=unavailable(cause)
     return () => failure
+   }
   }
 }
 
@@ -262,7 +379,17 @@ export class DictionaryConsumer {
     input.assertCurrent()
     const keys=[...input.keys]
     if (!keys.length || keys.length!==new Set(keys).size) throw Error('字典选项绑定键为空或重复')
-    const items=await Promise.all(keys.map(async key=>[key,await readOptions(key,input)] as const))
+    const ids=new Set<string>()
+    const plans=keys.map(key=>{
+      try {return {key,run:prepareOption(key,input,ids)}}
+      catch(cause){return {key,run:()=>()=>unavailable(cause)}}
+    })
+    const load=async()=>{
+      if(!ids.size) return new Map<string,ChoiceDefinition>()
+      return readDefinitions(resolveOption(input,input.definitionKey,'_Base_DictType'),ids)
+    }
+    const batch=load()
+    const items=await Promise.all(plans.map(async ({key,run})=>[key,await run(batch)] as const))
     input.assertCurrent()
     return new Map(items)
   }
@@ -286,7 +413,8 @@ export class DictionaryConsumer {
       rows.set(selection.rowId,fields)
       const original = selectedChoice(selection)
       if (!original) throw Error('原字典值已不可见或类型已变化，请重新选择')
-      const {id,type,label} = original.reference
+      const {id,type,label,definition} = original.reference
+      if(!sameDefinition(selection.definition,definition)) throw Error('原字典定义已变化，请重新选择')
       if (selection.id!==id || selection.type!==type || selection.label!==label) {
         throw Error('原字典条目或显示名称已变化，请重新选择')
       }
@@ -298,6 +426,7 @@ export class DictionaryConsumer {
     }
     const references = targets.map(target => target.reference)
     const state = await compareChoices(references,assertCurrent)
+    if (state.some(item=>item.state==='definitionMissing' || item.state==='definitionChanged')) throw Error('原字典定义已变化或不可用，请刷新后重新选择')
     if (state.some(item=>item.state==='missing')) throw Error('原字典值已不可见或类型已变化，请重新选择')
     if (state.some(item=>item.state!=='current')) throw Error('原字典条目或显示名称已变化，请重新选择')
     // 同一来源的其他可选项也可能在核验时被收回。新提交须使用仍有效的选择器。
@@ -305,19 +434,20 @@ export class DictionaryConsumer {
     return {assertCurrent,readback: assertScope => compareChoices(references,assertScope)}
   }
 
-  /** 需要核归属的选择器在查询前显式追加所属应用。共享场景的其他使用者不依赖此列。 */
-  static includeApplicationId(view: DataView): void {
+  /** 仅在需要选用定义的视图追加归属和删除标记，不改变其他共享场景的投影。 */
+  static includeDefinitionIdentity(view: DataView): void {
     if (view.destroyed || view.dataTable?.modelBinding?.modelName !== '_Base_DictType') throw Error('字典定义来源已失效')
     const fields = view.queryConfig.fields
-    if (!fields?.length || fields.includes('AppId')) return
-    view.queryConfig = {...view.queryConfig, fields:[...fields,'AppId']}
+    if (!fields?.length) return
+    const missing=definitionIdentity.filter(field=>!fields.includes(field))
+    if(missing.length) view.queryConfig = {...view.queryConfig, fields:[...fields,...missing]}
   }
 
-  /** 仅接受原查询可读、正式归属明确的字典定义，不从当前应用补值。 */
+  /** 仅接受原查询可读、正式归属明确且未删除的字典定义，不从当前应用补值。 */
   static applicationId(view:DataView,row:DataRow): string {
-    const owner = row['AppId']
-    if (view.dataTable?.modelBinding?.modelName !== '_Base_DictType' || view.fieldAccess(row,'AppId').read !== 'visible'
-      || typeof owner !== 'string' || !owner.trim() || owner !== owner.trim()) throw Error('字典所属应用不可读或缺失')
+    const owner=definitionOwner(view,row)
+    if(view.dataTable?.modelBinding?.modelName!=='_Base_DictType' || !owner) throw Error('字典定义不可用或所属应用不可读')
+    // 删除标记只在本次定义读取中核对，不能作为可捕获的业务字段或保存凭据。
     view.captureReadRow(row,['rowid','AppId'])()
     return owner
   }
@@ -337,7 +467,7 @@ export class DictionaryConsumer {
   static async verifyDefinitions(source:DataView, selections:readonly DictionarySelection[], check:()=>void):Promise<void> {
     check()
     if(source.destroyed || source.dataTable?.modelBinding?.modelName!=='_Base_DictType') throw Error('字典定义来源已失效')
-    const ids=new Set<string>(), columns=new Set(['rowid','AppId','TypeName'])
+    const ids=new Set<string>(), columns=new Set(['rowid',...definitionIdentity,'TypeName'])
     for(const selection of selections){
       if(!selection.id.trim() || !selection.outputs.length)throw Error('字典引用不完整')
       ids.add(selection.id)

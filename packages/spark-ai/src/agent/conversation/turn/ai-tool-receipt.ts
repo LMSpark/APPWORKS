@@ -25,8 +25,8 @@ type ReceiptInput = Readonly<{
   sessionId: string
   /** 发起本轮的 Agent 登记键。 */
   agentId: string
-  /** 原请求当前人，与本人会话详情独立核对。 */
-  userId: string
+  /** V1 服务的会话归属键，与本人会话详情的 user_id 精确核对。 */
+  conversationUserId: string
   /** 实际发给服务的首条用户消息。只记录摘要，不能由后续输入代替。 */
   prompt: string
   /** 准确覆盖原回传批次，按提交次序返回结论。 */
@@ -34,7 +34,7 @@ type ReceiptInput = Readonly<{
 }>
 
 /** 每次核验由当前工作区重新提供读取范围。禁止沿用释放页面的 guard。 */
-type ReceiptReader = Readonly<Pick<ReceiptInput,'userId'|'scenarioId'> & {
+type ReceiptReader = Readonly<Pick<ReceiptInput,'conversationUserId'|'scenarioId'> & {
   /** 每次以当前登录客户端查询原会话。 */
   http: HttpClientBase
   /** 读取前、派发时和接收后均核对本次执行域。 */
@@ -61,6 +61,8 @@ type ReceiptEvidence = Readonly<{
 export type AiToolReceiptReview = Readonly<{
   /** 只认服务受理的会话号。 */
   sessionId: string
+  /** 只用于排除不属于当前服务用户的定位，仍须由服务核回原会话。 */
+  matchesOwner(conversationUserId:string):boolean
   /** 仅序列化定位字段和摘要。重开时必须重新读取原消息，不得将其作为回执。 */
   serialize(): string
   /** 每次从本人会话重新取证，查询失败不可解释为没有回传。 */
@@ -87,7 +89,7 @@ function identifier(value: unknown): string {
 }
 
 function snapshot(raw: unknown, target: ReceiptScope): Snapshot {
-  if (!isRecord(raw) || raw['id'] !== target.sessionId || raw['agent_id'] !== target.agentId || raw['user_id'] !== target.userId) {
+  if (!isRecord(raw) || raw['id'] !== target.sessionId || raw['agent_id'] !== target.agentId || raw['user_id'] !== target.conversationUserId) {
     throw Error('原会话、本人或 Agent 不匹配')
   }
   const count = raw['message_count'], status = raw['status'], version = raw['version'] ?? null
@@ -239,9 +241,10 @@ function makeReview(target:ReceiptTarget,expected:readonly Expected[]):AiToolRec
   const pointer=JSON.stringify({...target,expected})
   return Object.freeze({
     sessionId:target.sessionId,
+    matchesOwner:(conversationUserId:string)=>conversationUserId===target.conversationUserId,
     serialize:()=>pointer,
     async inspect(reader: ReceiptReader) {
-      if (reader.userId !== target.userId || reader.scenarioId !== target.scenarioId) throw Error('原本人或策划场景已变化')
+      if (reader.conversationUserId !== target.conversationUserId || reader.scenarioId !== target.scenarioId) throw Error('原本人或策划场景已变化')
       return inspect({ ...target, guard: reader.guard, http: reader.http }, expected)
     },
   })
@@ -257,7 +260,7 @@ export function restoreAiToolReceipt(pointer:string):AiToolReceiptReview {
   const data=parseJsonValue(pointer)
   if (!isRecord(data) || Object.keys(data).length!==6 || !Array.isArray(data['expected']) ||
     !data['expected'].length || data['expected'].length>limit) throw Error('原回传定位不完整')
-  const target={sessionId:identifier(data['sessionId']),agentId:identifier(data['agentId']),userId:identifier(data['userId']),
+  const target={sessionId:identifier(data['sessionId']),agentId:identifier(data['agentId']),conversationUserId:identifier(data['conversationUserId']),
     scenarioId:identifier(data['scenarioId']),promptDigest:readDigest(data['promptDigest'])}
   const seen=new Set<string>()
   const expected=data['expected'].map((value:unknown)=>{
@@ -273,9 +276,9 @@ export function restoreAiToolReceipt(pointer:string):AiToolReceiptReview {
 
 /** 捕获本次回传的身份和内容摘要。只有显式 inspect 才读服务，永不重发。 */
 export async function prepareAiToolReceipt(input: ReceiptInput): Promise<AiToolReceiptReview> {
-  const { toolResults, sessionId, agentId, userId, scenarioId, prompt } = input
-  const scope = { sessionId, agentId, userId, scenarioId }
-  for (const value of [scope.scenarioId, scope.userId, scope.agentId, scope.sessionId]) identifier(value)
+  const { toolResults, sessionId, agentId, conversationUserId, scenarioId, prompt } = input
+  const scope = { sessionId, agentId, conversationUserId, scenarioId }
+  for (const value of [scope.scenarioId, scope.conversationUserId, scope.agentId, scope.sessionId]) identifier(value)
   const seen = new Set<string>()
   if (!toolResults.length || toolResults.length>limit || typeof prompt!=='string' || !prompt.trim()) throw Error('原回传缺少发起消息或工具结果')
   const expected = await Promise.all(toolResults.map(async ({ toolCallId, toolName, arguments:args, result }) => {

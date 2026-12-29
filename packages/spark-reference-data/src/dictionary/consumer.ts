@@ -35,12 +35,12 @@ function complete(view:DataView): void {
 }
 
 /** 核验命名视图的原类型过滤和唯一原值。标签可以重名，历史缺值不能推断已停用。 */
-function readChoices(view: DataView, selected?: string | number) {
+function readChoices(view: DataView) {
   const filter = view.filterExpression
   if (!filter || !('field' in filter) || filter.field !== 'typeid' || filter.operator !== 'eq' ||
     typeof filter.value !== 'string' || !filter.value.trim()) throw Error('字典选项缺少唯一类型键')
-  const seen = new Set<string | number>(), ids = new Set<string>()
-  let choice: Readonly<{id: string, label: string, row: DataRow}> | undefined
+  const ids = new Set<string>()
+  const choices = new Map<string | number, Readonly<{id: string, label: string, row: DataRow}>>()
   for (const row of view.rows) {
     const id = row['rowid']
     if (typeof id !== 'string' || !id.trim() || id !== id.trim() || view.getPkKey(row) !== id || ids.has(id)) {
@@ -51,15 +51,18 @@ function readChoices(view: DataView, selected?: string | number) {
       row['typeid'] !== filter.value) throw Error('字典条目不可读或不属于当前类型')
     const value = row['val']
     if (!(typeof value === 'string' && value.trim() || typeof value === 'number' && Number.isFinite(value)) ||
-      typeof row['txt'] !== 'string' || !row['txt'].trim() || seen.has(value)) throw Error('字典原值重复或选项不完整')
-    seen.add(value)
-    if (Object.is(value,selected)) choice = {id,label:row['txt'],row}
+      typeof row['txt'] !== 'string' || !row['txt'].trim() || choices.has(value)) throw Error('字典原值重复或选项不完整')
+    choices.set(value,{id,label:row['txt'],row})
   }
-  return {type:filter.value,choice}
+  return {type:filter.value,ids,choices}
 }
 
 /** 业务字段的原生选值与当次命名视图。 */
 type SelectedChoice = Readonly<{
+  /** 消费方的原行键，与字典条目键分开。 */
+  rowId: string | number
+  /** 实际保存选值的业务字段。 */
+  field: string
   /** 用户实际见到候选的视图。 */
   view: DataView
   /** 不做文本与数字互转。 */
@@ -67,14 +70,21 @@ type SelectedChoice = Readonly<{
 }>
 
 /** 已选字典值在原类型下的核对结果。查不到不能推断删除、停用或权限撤回。 */
-type ChoiceState = 'current' | 'missing' | 'changed'
+type ChoiceOutcome = Readonly<{
+  /** 原业务行键，不返回字典行或凭据。 */
+  rowId: string | number
+  /** 同一行各选值独立确认。 */
+  field: string
+  /** 原样、不可见、原键改值、同值换键、原键改名。 */
+  state: 'current' | 'missing' | 'recoded' | 'replaced' | 'renamed'
+}>
 
 /** 一次选用的提交守卫与原条目回读。只在原页面调用内有效。 */
 export type DictionaryChoiceCheck = Readonly<{
   /** 提交前最后核对原选择器、选中行及本次编辑，失效时不派发。 */
   assertCurrent: () => void
   /** 提交后用当前业务执行域复读原条目，不再要求旧编辑行存在。读取失败交由原提交恢复。 */
-  readback: (assertScope: () => void) => Promise<ChoiceState>
+  readback: (assertScope: () => void) => Promise<readonly ChoiceOutcome[]>
 }>
 
 /** 只保存本次选用的条目身份与原展示值，不把查询权限带到下一次读取。 */
@@ -87,36 +97,64 @@ type ChoiceReference = SelectedChoice & Readonly<{
   label: string
 }>
 
-function selectedChoice({view,value}: SelectedChoice) {
+function selectedChoice({view,value,rowId,field}: SelectedChoice) {
+  if (typeof field!=='string' || !field.trim() || field.trim()!==field ||
+    !(typeof rowId==='string' && rowId.trim() || typeof rowId==='number' && Number.isFinite(rowId))) {
+    throw Error('字典选值缺少原业务行或字段')
+  }
   if (view.destroyed || view.dataTable?.modelBinding?.modelName !== '_Base_DictData') throw Error('字典选值缺少正式条目视图')
   complete(view)
-  const {type,choice} = readChoices(view,value)
-  if (!choice) return undefined
+  const {type,choices} = readChoices(view)
+  const choice = choices.get(value)
+  if (!choice || !Object.is(choice.row['val'],value)) return undefined
   const {id,label,row} = choice
   const check = view.captureReadRow(row,['rowid','typeid','val','txt'])
   check()
-  const reference: ChoiceReference = {view,value,id,type,label}
+  const reference: ChoiceReference = {view,value,id,type,label,rowId,field}
   return {reference,check}
 }
 
-async function compareChoices(references: readonly ChoiceReference[], assertScope: () => void): Promise<ChoiceState> {
+function compareChoice(source: ReturnType<typeof readChoices>, original: ChoiceReference): ChoiceOutcome['state'] {
+  if (source.type!==original.type) throw Error('原字典选值类型已变化')
+  const current = source.choices.get(original.value)
+  if (!current || !Object.is(current.row['val'],original.value)) return source.ids.has(original.id) ? 'recoded' : 'missing'
+  if (current.id!==original.id) return 'replaced'
+  return current.label===original.label ? 'current' : 'renamed'
+}
+
+/** 同一命名视图只读一次，按原提交次序交付各字段，不将条目带出查询。 */
+async function compareChoices(references: readonly ChoiceReference[], assertScope: () => void): Promise<readonly ChoiceOutcome[]> {
   assertScope()
-  let state: ChoiceState = 'current'
-  for (const {view,value,id,type,label} of references) {
-    if (view.destroyed) throw Error('原字典视图已释放')
-    const match = await withQueryView(view,'selectedChoice',async fresh=>{
-      fresh.filterExpression = {field:'typeid',operator:'eq',value:type}
+  const groups = new Map<DataView,ChoiceReference[]>()
+  for (const item of references) {
+    const group = groups.get(item.view)
+    if (group) group.push(item)
+    else groups.set(item.view,[item])
+  }
+  const results = new Map<ChoiceReference,ChoiceOutcome>()
+  for (const [view,items] of groups) {
+    const first = items[0]
+    if (!first || view.destroyed) throw Error('原字典视图已释放或缺少选值')
+    await withQueryView(view,'selectedChoice',async fresh=>{
+      fresh.filterExpression = {field:'typeid',operator:'eq',value:first.type}
       fresh.queryConfig = {...view.queryConfig,allPages:true,cacheType:'none'}
-      await fresh.refresh()
+      const result = await fresh.requestRefresh({defer:false})
       assertScope()
-      const current = selectedChoice({view:fresh,value})?.reference
-      if (!current) return fresh.rows.some(row => row['rowid']===id) ? 'changed' : 'missing'
-      return current.id === id && current.type === type && current.label === label ? 'current' : 'changed'
+      if (result.refreshStatus!=='read') throw fresh.loadingError ?? Error(result.message ?? '原字典选值读取失败')
+      complete(fresh)
+      const source = readChoices(fresh)
+      for (const item of items) {
+        const {rowId,field} = item
+        results.set(item,Object.freeze({rowId,field,state:compareChoice(source,item)}))
+      }
     })
     assertScope()
-    if (match === 'missing' || match === 'changed' && state === 'current') state = match
   }
-  return state
+  return Object.freeze(references.map(item=>{
+    const outcome = results.get(item)
+    if (!outcome) throw Error('原字典选值复核未完成')
+    return outcome
+  }))
 }
 
 /** 每个来源独立交付。完整空集不等于查询失败，失败时只能按原业务字段权限读已有值。 */
@@ -197,7 +235,13 @@ export class DictionaryConsumer {
   /** 只核选用时已确认的原条目。刷新后同值换键或改名也须重选。 */
   static async verifyChoices(selections: readonly ChoiceReference[], check: () => void): Promise<DictionaryChoiceCheck> {
     check()
+    if (!selections.length) throw Error('字典选用范围为空')
+    const rows = new Map<string | number,Set<string>>()
     const targets = selections.map(selection => {
+      const fields = rows.get(selection.rowId) ?? new Set<string>()
+      if (fields.has(selection.field)) throw Error('字典选用业务行字段重复')
+      fields.add(selection.field)
+      rows.set(selection.rowId,fields)
       const original = selectedChoice(selection)
       if (!original) throw Error('原字典值已不可见或类型已变化，请重新选择')
       const {id,type,label} = original.reference
@@ -212,8 +256,8 @@ export class DictionaryConsumer {
     }
     const references = targets.map(target => target.reference)
     const state = await compareChoices(references,assertCurrent)
-    if (state === 'missing') throw Error('原字典值已不可见或类型已变化，请重新选择')
-    if (state === 'changed') throw Error('原字典条目或显示名称已变化，请重新选择')
+    if (state.some(item=>item.state==='missing')) throw Error('原字典值已不可见或类型已变化，请重新选择')
+    if (state.some(item=>item.state!=='current')) throw Error('原字典条目或显示名称已变化，请重新选择')
     return {assertCurrent,readback: assertScope => compareChoices(references,assertScope)}
   }
 

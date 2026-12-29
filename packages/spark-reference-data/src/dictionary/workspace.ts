@@ -4,8 +4,18 @@
  * 边界：不发送HTTP、不保存第二份行数据、不把字典查询授权转换为元记录维护授权。
  * AI用途：设计页绑定definition，独立数据页绑定entries并消费已保存标题，各自通过明确的保存方法提交。
  */
-import {DataViewFilter, captureSaveReceiptCheck, pendingSaveIds, RequestState, type DataView, type DataSet, type DataRow} from '@spark-appworks/spark-data'
+import {withQueryView, DataViewFilter, captureSaveReceiptCheck, pendingSaveIds, RequestState, type DataView, type DataSet, type DataRow} from '@spark-appworks/spark-data'
 import {DictionarySchema} from './schema'
+
+/** 仅在当前字典工作区提交前使用，类型调整覆盖原定义下全部条目。 */
+type CodeReview = Readonly<{
+  /** 本次提交涉及编码的原行及新增行。 */
+  changedCodes: ReadonlySet<string | number>
+  /** 设计端调整字段类型时只核原条目，不要求业务条目的编辑权。 */
+  changingType: boolean
+  /** 拟保存的定义或当前数据端关联的原定义。 */
+  definition: DataRow
+}>
 
 /** 与既有字典创建合同一致的本地时间格式；由新增行创建时调用一次。 */
 function formatCreationTime(date = new Date()): string {
@@ -306,15 +316,23 @@ export class DictionaryWorkspace {
     if (other.hasEditingChanges() || other.dirtyTracking.hasPendingChanges()) throw new Error('设计配置与业务数据必须分别维护和保存，请先取消另一类修改')
     const row = this.definition.getEditingRow(this.#input.dictionaryId)
     if (!row) throw new Error('字典定义已失效')
+    const saveScope = () => ({views:[{tableName:target.tableName, viewId:target.viewId, ids:pendingSaveIds(target)}]})
     const definitionChanges = this.changedFields(this.definition, this.#input.dictionaryId)
-    if (target === this.definition && definitionChanges?.includes('dictionaryType') && !this.#entriesLoaded) {
+    const changingType = target === this.definition && !!definitionChanges?.includes('dictionaryType')
+    const original = changingType ? this.#input.dataSet.captureSaveTarget(saveScope()) : undefined
+    if (changingType && !this.#entriesLoaded) {
       this.#busy = true
       try {
         await this.loadEntries(true)
         this.assertScope()
       } finally { this.#busy = false }
     }
-    if (target === this.definition && definitionChanges?.includes('dictionaryType')) this.assertEntriesComplete()
+    if (changingType) {
+      if (!original?.(saveScope()) || this.entries.hasEditingChanges() || this.entries.dirtyTracking.hasPendingChanges()) {
+        throw Error('读取条目期间字典草稿已变化，请重新确认')
+      }
+      this.assertEntriesComplete()
+    }
     this.assertScope()
     for (const view of [this.definition, this.entries]) this.assertChangesAllowed(view)
     if (definitionChanges?.includes('AppId')) throw new Error('字典所属应用不可修改')
@@ -340,10 +358,103 @@ export class DictionaryWorkspace {
       if (!fields || fields.includes('val')) changedCodes.add(id)
     }
     if (changedCodes.size) this.entryCodes(row['dictionaryType'], changedCodes)
+    if (changedCodes.size || changingType) {
+      const matches = original ?? this.#input.dataSet.captureSaveTarget(saveScope())
+      const guard = () => {
+        this.assertEntryQuery()
+        if (!matches(saveScope()) || other.hasEditingChanges() || other.dirtyTracking.hasPendingChanges()) {
+          throw Error('核验期间字典草稿已变化，请重新确认')
+        }
+      }
+      this.#busy = true
+      try {
+        await this.reviewCodes({changedCodes, changingType, definition:row}, guard)
+        guard()
+        this.assertScope()
+        this.assertChangesAllowed(target)
+      } finally {this.#busy = false}
+    }
     if (this.#purpose === 'design') this.#entriesLoaded = false
     const confirmed = await this.commit(target)
     if (this.pending) throw new Error('本次提交已确认，仍有随后发生的编辑，请保留并处理')
     await this.reload(false, confirmed ? entryQuery : undefined)
+  }
+
+  /** 限定原定义和原类型的独立读取，不覆盖编辑视图、原查询凭据或待提交范围。 */
+  private async readCodeScope(fresh: DataView, definition: boolean): Promise<void> {
+    const id = this.#input.dictionaryId
+    const fields = definition ? ['rowid','AppId','dictionaryType'] : ['rowid','typeid','val']
+    fresh.queryContext = {rowid:id}
+    fresh.filterExpression = {field:definition ? 'rowid' : 'typeid',operator:'eq',value:id}
+    fresh.sortExpression = []
+    fresh.queryConfig = {fields,allPages:true,cacheType:'none'}
+    const result = await fresh.requestRefresh({defer:false})
+    if (result.refreshStatus !== 'read' || !fresh.isCompleteResult()) {
+      throw fresh.loadingError ?? Error('字典编码复核未完整读取，请重新核对')
+    }
+    fresh.captureReadResult()()
+    for (const row of fresh.rows) {
+      if (fresh.getPkKey(row) !== row['rowid'] || fields.some(field => fresh.fieldAccess(row,field).read !== 'visible')) {
+        throw Error('字典编码复核缺少正式行键或可读字段')
+      }
+      fresh.captureReadRow(row,fields)()
+    }
+  }
+
+  /** 查重以派发前已提交的同类型条目为准。最终并发唯一性仍由服务端决定。 */
+  private async reviewCodes(input: CodeReview, guard: () => void): Promise<void> {
+    const {dictionaryId} = this.#input
+    const {changedCodes,changingType,definition} = input
+    const type = definition['dictionaryType']
+    const previous = this.definition.getDirtyChanges(dictionaryId)['dictionaryType']
+    const originalType = previous ? previous.from : this.definition.rows[0]?.['dictionaryType']
+    guard()
+    await withQueryView(this.definition,'dictionaryTypeReview',async fresh => {
+      await this.readCodeScope(fresh,true)
+      guard()
+      const row = fresh.rows[0]
+      if (!row || fresh.rows.length !== 1 || row['rowid'] !== dictionaryId || row['AppId'] !== definition['AppId']
+        || row['dictionaryType'] !== originalType) throw Error('字典所属应用或编码类型已变化，请重新读取')
+      if (changingType && fresh.fieldAccess(row,'dictionaryType').write !== 'allowed') throw Error('当前查询不允许修改编码类型')
+    })
+    guard()
+    await withQueryView(this.entries,'dictionaryValueReview',async fresh => {
+      await this.readCodeScope(fresh,false)
+      guard()
+      const tracking = this.entries.dirtyTracking
+      if (tracking.pendingCreateIds.size && (fresh.addActionState() !== 'enabled'
+        || fresh.newRowFieldAccess('val').write !== 'allowed')) throw Error('当前查询不允许新增条目编码')
+      const remaining = new Set([...changedCodes,...tracking.pendingDeleteIds])
+      const occupied = new Set<string | number>(), seen = new Set<string | number>()
+      const originals = new Map(this.entries.rows.map(row => [this.entries.getPkKey(row),row]))
+      for (const row of fresh.rows) {
+        const id = fresh.getPkKey(row)
+        if (id === undefined || seen.has(id) || row['typeid'] !== dictionaryId || tracking.isPendingCreate(id)) {
+          throw Error('字典条目身份或类型已变化，请重新读取')
+        }
+        seen.add(id)
+        if (remaining.delete(id)) {
+          const deleted = tracking.pendingDeleteIds.has(id)
+          const before = deleted ? tracking.getPendingDeleteSnapshot(id) : originals.get(id)
+          const staged = this.entries.getDirtyChanges(id)['val']
+          if (!before || !Object.is(row['val'],staged ? staged.from : before['val'])) throw Error('原条目编码已变化，请重新读取')
+          if (deleted ? fresh.deleteActionState(row) !== 'enabled' : !changingType && fresh.fieldAccess(row,'val').write !== 'allowed') {
+            throw Error('当前查询不允许修改或移除原条目编码')
+          }
+        } else {
+          const key = DictionarySchema.comparisonKey(row['val'],type)
+          if (key !== undefined) occupied.add(key)
+        }
+      }
+      if (changingType && seen.size !== changedCodes.size || [...remaining].some(id => !tracking.isPendingCreate(id))) {
+        throw Error('原字典条目范围已变化，请重新读取')
+      }
+      for (const id of changedCodes) {
+        const value = this.entries.getEditingRow(id)?.['val']
+        const key = DictionarySchema.comparisonKey(value,type)
+        if (key === undefined || occupied.has(key)) throw Error('字典条目编码重复或不可用，请重新核对')
+      }
+    })
   }
 
   /** 删除前核实领域实际持久引用及定义、条目结果合同；当前尚未闭合。 */

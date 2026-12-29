@@ -81,16 +81,18 @@ it('refreshes other named views after an earlier denial and rejects a stale call
     const initial=await DictionaryConsumer.refreshOptions(input)
     expect(initial.get(a)?.()).toEqual({kind:'ready'})
     expect(initial.get(b)?.()).toEqual({kind:'ready'})
-    const picked = DictionaryConsumer.captureChoice({view:first,value:'0'})
-    const verify = async (value:string|number) => DictionaryConsumer.verifyChoices([DictionaryConsumer.captureChoice({view:first,value})],()=>undefined)
+    const picked = DictionaryConsumer.captureChoice({rowId:1,field:'choice',view:first,value:'0'})
+    const verify = async (value:string|number) => DictionaryConsumer.verifyChoices([DictionaryConsumer.captureChoice({rowId:1,field:'choice',view:first,value})],()=>undefined)
+    await expect(DictionaryConsumer.verifyChoices([picked,picked],()=>undefined)).rejects.toThrow('重复')
+    await expect(DictionaryConsumer.verifyChoices([],()=>undefined)).rejects.toThrow('为空')
     const textChoice = await verify('0')
     const numericChoice = await verify(0)
     numericChoice.assertCurrent()
     await first.refresh()
     expect(numericChoice.assertCurrent).toThrow()
     changed=true
-    expect(await textChoice.readback(()=>undefined)).toBe('changed')
-    expect(await numericChoice.readback(()=>undefined)).toBe('current')
+    expect(await textChoice.readback(()=>undefined)).toEqual([{rowId:1,field:'choice',state:'replaced'}])
+    expect(await numericChoice.readback(()=>undefined)).toEqual([{rowId:1,field:'choice',state:'current'}])
     await expect(numericChoice.readback(()=>{throw Error('已切换')})).rejects.toThrow('已切换')
     await expect(verify('0')).rejects.toThrow('原字典条目')
     await verify(0)
@@ -169,6 +171,11 @@ it.each(['换键','改名','改值','撤销','查询未读全','释放'])('字�
     await options.refresh()
     source.updateEditingValue(1,'choice','a')
     source.updateEditingValue(2,'choice','a')
+    const both=await draft.verify([2,1],guard)
+    const results=await both!.readback(guard)
+    expect(results).toEqual([2,1].map(rowId=>({rowId,field:'choice',state:'current'})))
+    expect(Object.isFrozen(results)).toBe(true)
+    expect(results.every(item=>Object.isFrozen(item))).toBe(true)
     source.discardEditingRows([2])
     expect(draft.verify([2],guard)).toBeUndefined()
     const check=await draft.verify([1],guard)
@@ -186,8 +193,8 @@ it.each(['换键','改名','改值','撤销','查询未读全','释放'])('字�
       await expect(check.readback(guard)).rejects.toThrow()
       return
     }
-    const expected=mode==='撤销'?'missing':mode==='释放'?'current':'changed'
-    expect(await check.readback(guard)).toBe(expected)
+    const expected=mode==='撤销'?'missing':mode==='释放'?'current':mode==='换键'?'replaced':mode==='改名'?'renamed':'recoded'
+    expect(await check.readback(guard)).toEqual([{rowId:1,field:'choice',state:expected}])
     await expect(async()=>draft.verify([1],guard)).rejects.toThrow()
     expect(source.getEditingPatch(1)).toEqual({choice:'a'})
   } finally {draft.dispose();data.destroy()}

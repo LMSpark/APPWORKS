@@ -78,7 +78,7 @@ export class DictionaryChoiceDraft {
       if (empty(value)) return
       const view = binding.options()
       if (!view || (typeof value !== 'number' && typeof value !== 'string')) return
-      choices.set(field,DictionaryConsumer.captureChoice({view,value}))
+      choices.set(field,DictionaryConsumer.captureChoice({view,value,rowId,field}))
       this.#selections.set(rowId,choices)
     } catch {
       // 输入中间态不打断字段事件。保存前仍需原引用，不能事后用新查询补认。

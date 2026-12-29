@@ -224,3 +224,15 @@ it('requires registered fields and typed domain receipts at the public boundary'
   type Registration = Awaited<ReturnType<RegisteredFileReader['verify']>>
   expectTypeOf<Omit<Registration,'statusVersion'>>().not.toExtend<Registration>()
 })
+
+it('字典选用须给出原业务行和字段，每个选值独立返回核对结果',()=>{
+  type Choice = Parameters<typeof DictionaryConsumer.captureChoice>[0]
+  type Check = Awaited<ReturnType<typeof DictionaryConsumer.verifyChoices>>
+  type Results = Awaited<ReturnType<Check['readback']>>
+  expectTypeOf<Omit<Choice,'rowId'>>().not.toExtend<Choice>()
+  expectTypeOf<Omit<Choice,'field'>>().not.toExtend<Choice>()
+  expectTypeOf<boolean>().not.toExtend<Choice['value']>()
+  expectTypeOf<Results>().toEqualTypeOf<readonly Readonly<{
+    rowId:string|number, field:string, state:'current'|'missing'|'recoded'|'replaced'|'renamed'
+  }>[]>()
+})

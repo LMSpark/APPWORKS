@@ -924,4 +924,27 @@ describe('application function page navigation and delivery', () => {
     expect(await page.saveBlueprintChanges()).toBe(true)
     expect(save).toHaveBeenCalledTimes(1)
   })
+
+  it('一笔导航提交同时报告换键和不可见的字段，保留原提交结果',async()=>{
+    const {page,view,save,dictionaryRows,owner}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
+    dictionaryRows.push({rowid:'A',typeid:'Navigationposition',val:'1',txt:'居中'})
+    await page.navigation.refreshOptions()
+    view.updateEditingValue('NODE-1','NavigationType','3')
+    view.updateEditingValue('NODE-1','HorizontalAlignment','1')
+    const write=save.getMockImplementation()!
+    save.mockImplementationOnce(async command=>{
+      const result=await write(command)
+      dictionaryRows[0]!['rowid']='replacement'
+      dictionaryRows.pop()
+      return result
+    })
+    expect(await page.saveBlueprintChanges()).toBe(true)
+    expect(page.error.value).toContain('跳转方式')
+    expect(page.error.value).toContain('原字典条目已变化')
+    expect(page.error.value).toContain('水平对齐')
+    expect(page.error.value).toContain('原字典值已不可见')
+    expect(page.error.value).not.toMatch(/replacement|当前窗体|居中/)
+    expect(owner.hasPendingBlueprintCommand).toBe(false)
+    expect(save).toHaveBeenCalledTimes(1)
+  })
 })

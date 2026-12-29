@@ -44,11 +44,28 @@ type SaveOutcome = Readonly<{
  warning: string
 }>
 
-/** 写入已确认时，区分同值换键、改名和读不到原值。 */
-export function choiceWarning(state: Awaited<ReturnType<DictionaryChoiceCheck['readback']>> | undefined): string {
- if(state==='changed')return '原字典条目已变化，请重新核对选值'
- if(state==='missing')return '原字典值已不可见，无法确认当前可用性'
- return ''
+const choiceLabels = new Map([
+ ['NavigationType','跳转方式'],['NavigationShowType','显示方式'],['ChildItemLocation','子项位置'],
+ ['HorizontalAlignment','水平对齐'],['paramType','处理方式'],['AppPopupMode','弹出方式'],
+ ['AppType','分类'],['IconStyle','图标风格'],
+])
+
+/** 只展示本笔的字段与差异，不把已失效的字典键、值或标签带回页面。 */
+export function choiceWarning(results: Awaited<ReturnType<DictionaryChoiceCheck['readback']>> | undefined): string {
+ if (!results) return ''
+ const messages = {
+  missing:'原字典值已不可见，无法确认当前可用性',
+  replaced:'原字典条目已变化（同值换键），请重新核对选值',
+  renamed:'原字典条目已变化（名称修改），请重新核对选值',
+  recoded:'原字典条目已变化（编码修改），请重新核对选值',
+ }
+ const rows = new Map<string|number,number>()
+ for (const {rowId} of results) if (!rows.has(rowId)) rows.set(rowId,rows.size+1)
+ return results.flatMap(({rowId,field,state})=>{
+  if (state==='current') return []
+  const prefix = rows.size>1 ? `第${rows.get(rowId)}条选用记录的` : ''
+  return [`${prefix}${choiceLabels.get(field) ?? '选值字段'}，${messages[state]}`]
+ }).join('。')
 }
 
 /** 同一编辑器只跟踪本次调用捕获的回执；新查询和原草稿仍由 SPARK Data 管理。 */

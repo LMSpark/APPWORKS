@@ -92,3 +92,76 @@ it('retains a legacy numeric collision during label-only maintenance and allows 
     expect(http.records['_Base_DictData']!.map(row => row['val'])).toEqual(['00', '2e-1'])
   } finally {dataSet.destroy()}
 })
+
+it('两个独立工作区交错提交时复查同类型已占编码，原草稿可改正后独立重开', async () => {
+  const first = fixture(), {http} = first, second = fixture(http), reopened = fixture(http)
+  http.records['_Base_DictType']![0]!['dictionaryType'] = '1'
+  try {
+    await Promise.all([first.workspace.load(), second.workspace.load()])
+    second.workspace.entries.updateEditingValue('E1', 'val', '1e0')
+    await first.workspace.appendEntries([{val: '01', txt: '另一人已提交'}])
+    await first.workspace.saveData()
+    await expect(second.workspace.saveData()).rejects.toThrow('编码重复')
+    expect(http.saves).toHaveLength(1)
+    expect(second.workspace.entries.getEditingPatch('E1')).toEqual({val: '1e0'})
+    second.workspace.entries.updateEditingValue('E1', 'val', '2')
+    await second.workspace.saveData()
+    await reopened.workspace.load()
+    expect(reopened.workspace.entries.rows.map(row => row['val']).sort()).toEqual(['01', '2'])
+    expect(http.saves).toHaveLength(2)
+  } finally {for (const item of [first, second, reopened]) item.dataSet.destroy()}
+})
+
+it.each(['应用', '编码类型', '原值', '不可读', '不可写', '核验中改稿', '新行占码'])('复核发现%s已变时保留草稿，绝不派发', async mode => {
+  const {workspace, http, dataSet} = fixture()
+  try {
+    await workspace.load()
+    workspace.entries.updateEditingValue('E1', 'val', 'abc')
+    const header = http.records['_Base_DictType']![0]!, entries = http.records['_Base_DictData']!
+    if (mode === '应用') header['AppId'] = 'OTHER'
+    if (mode === '编码类型') header['dictionaryType'] = '1'
+    if (mode === '原值') entries[0]!['val'] = 'other'
+    if (mode === '不可读') http.hidden = ['val']
+    if (mode === '不可写') http.denied = ['val']
+    if (mode === '新行占码') entries.push({...initialEntry, rowid:'E2', val:'ABC'})
+    if (mode === '核验中改稿') http.beforeRead = async () => {
+      delete http.beforeRead
+      workspace.entries.updateEditingValue('E1', 'txt', '保留新稿')
+    }
+    await expect(workspace.saveData()).rejects.toThrow()
+    expect(http.saves).toHaveLength(0)
+    expect(workspace.entries.getEditingPatch('E1')).toMatchObject({val:'abc'})
+    if (mode === '核验中改稿') expect(workspace.entries.getEditingPatch('E1')?.['txt']).toBe('保留新稿')
+  } finally {dataSet.destroy()}
+})
+
+it('字典原来为空时仍须复查类型调整，不能漏掉随后写入的非数值条目', async () => {
+  const {workspace, http, dataSet} = fixture()
+  http.records['_Base_DictData'] = []
+  try {
+    await workspace.load()
+    workspace.definition.updateEditingValue('D1','dictionaryType','1')
+    http.records['_Base_DictData'].push({...initialEntry,val:'abc'})
+    await expect(workspace.saveDesign()).rejects.toThrow('范围已变化')
+    expect(workspace.definition.getEditingPatch('D1')).toEqual({dictionaryType:'1'})
+    expect(http.saves).toHaveLength(0)
+  } finally {dataSet.destroy()}
+})
+
+it('暂存后按原值核对，拒绝覆盖另一人的改码，原编码恢复后只提交一次', async () => {
+  const {workspace, http, dataSet} = fixture()
+  try {
+    await workspace.load()
+    workspace.entries.updateEditingValue('E1','val','01')
+    expect((await workspace.entries.applyEditingRows()).success).toBe(true)
+    const original = http.records['_Base_DictData']![0]!
+    original['val'] = '02'
+    await expect(workspace.saveData()).rejects.toThrow('原条目编码已变化')
+    expect(http.saves).toHaveLength(0)
+    expect(workspace.entries.getDirtyChanges('E1')['val']).toMatchObject({from:'00',to:'01'})
+    original['val'] = '00'
+    await workspace.saveData()
+    expect(http.saves).toHaveLength(1)
+    expect(http.records['_Base_DictData']![0]?.['val']).toBe('01')
+  } finally {dataSet.destroy()}
+})

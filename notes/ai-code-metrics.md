@@ -12751,6 +12751,12 @@
 - 收回 `data-view.ts` 文件大小基线；剩余公共键收成 `DataViewKey`。导航、`disabledWhenRow`、工具栏按钮和动作能力解析只认显式当前行。行内按钮仍用本次触发行。补同页双实例重载反例。复跑取消与退出用例。首轮全量 6 项因行内 host-command 丢失触发行失败，修正后定向通过。第二轮全量 1 项查询预览超时，原文件 29 项通过。定版根测试 `--maxWorkers=3` 953 文件 20,930 项通过。spark-data 1,980 项、spark-component 423 项、spark-project-model 452 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
 - 未写知识库。2027-01-22 回填 30 天存活，复查裸键编译失败、自动当前行零跳转、工具栏删除禁用、双实例重载隔离及已发事项不被退出撤销。
 
+### 2026-12-29 第 1346 批 字典冲突与多工作表查证
+
+- 中高复杂度。22:55 至 23:46，约 50 分钟。工作包 02、06、12 合并一批。[验收与服务边界](data-space-retirement-ledger.md#appworks-reference-1346)。
+- 三轮审查。复现编码等价、原节点数量限制及错页，再核真实处理逻辑，最后验证跨层与重开。首次筛选参数被命令行拆分，改按测试文件执行。试算阶段过早校验格位导致原分层用例失败，改回试算只核结构，上传前核完整坐标。修正一处静态检查。用户调整次序后撤下维度试验，无人工改码，未新增知识库规则。2027-01-28 回填 30 天存活、返修及回退。
+- `pnpm run verify` 退出 0，含 625 个接口与 265 个调用方的现有合同检查。`pnpm run test:run --maxWorkers=4 --reporter=verbose` 退出 0，958 文件、21,716 项通过，用时 1,480.47 秒。改前类型检查、两包类型和定向 ESLint 通过。spark-reference-data 136 项、spark-batch 54 项通过。两次 `verify:cross-layer` 分别通过字典 15＋蓝图 65、原件 17＋业务导入 50，均与包测及根回归有重叠。重新生成并核对 ClassModel 的清单与分片，2,011 文件、53 个语义缺口。
+
 ### 2026-12-29 第 1345 批 策划采纳与原批回执
 
 - 中高复杂度。20:54 至 22:50，约 116 分钟。工作包 02、20，一个合并批。[验收与实服范围](data-space-retirement-ledger.md#appworks-planning-1345)。

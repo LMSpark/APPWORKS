@@ -6,9 +6,9 @@
  */
 import type {DataRow} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {column,readSingleExportLayout,type ExcelSingleExportLayout} from './layout/definition'
+import {column,assertExcelPreviewSheet,type ExcelSingleExportLayout} from './layout/definition'
 import type {ExcelTargetReceipt} from './import-ledger'
-import {assertExcelPreviewSheet,readExcelLayoutPreview} from './preview'
+import {readExcelLayoutPreview} from './preview'
 import {EXCEL_TRANSFORM_ROW_SHAPES,EXCEL_TRANSFORM_RULE_TYPES,excelTransformEnumValue,
   excelTransformPolicy,readExcelTransformConfig} from './transform/definition'
 
@@ -42,7 +42,7 @@ type SavedSource = Readonly<{
   nodes:ReadonlyArray<Readonly<DataRow>>
   /** 本次完整字段映射，用来排除只读及引用替换。 */
   fields:ReadonlyArray<Readonly<DataRow>>
-  /** 原方案的规则，启用导入转换时禁止直接按原键认领。 */
+  /** 原方案全部规则。仅按指定根节点核对实际导入的写入列和行数变化。 */
   rules:ReadonlyArray<Readonly<DataRow>>
 }>
 
@@ -62,11 +62,16 @@ function blank(raw:string):boolean {
 export function worksheetRows(part:ExcelSingleExportLayout, parsed:unknown, sheet:number):readonly number[] | null {
   const {list,detailTable,document}=part
   const fields=list['fields'], scan=list['scan'], merges=document['mergePolicies'], id=detailTable['id']
-  if (!isRecord(parsed) || parsed['sheetIndex']!==sheet || parsed['truncated']!==false || typeof id!=='string' ||
+  if (!isRecord(parsed) || parsed['truncated']!==false || typeof id!=='string' ||
     !Array.isArray(fields) || !fields.length || !isRecord(scan) || !isRecord(list['bounds']) || list['bounds']['sheet']!==sheet ||
     (merges!==undefined && merges!==null && (!Array.isArray(merges)||merges.length)) || !Array.isArray(parsed['highlights']) ||
     !Array.isArray(parsed['sections']) || parsed['sections'].length!==1 || !isRecord(parsed['sections'][0]) ||
     !isRecord(parsed['tableLists']) || Object.keys(parsed['tableLists']).length!==1) return null
+  // v3 的 fillSheet 会附原格网格但不一定回显页号。请求及三区已锁定同一工作表，缺回显时再逐格核对。
+  const implicitSheet=parsed['sheetIndex']===undefined || parsed['sheetIndex']===null
+  const grid:unknown=parsed['grid']
+  if(implicitSheet ? !Array.isArray(grid)||grid.length!==parsed['gridRowCount']||grid.length!==parsed['sourceRowCount']
+    : parsed['sheetIndex']!==sheet) return null
   const rows=parsed['tableLists'][id], section=parsed['sections'][0], header=scan['headerRow'], offset=scan['dataStartOffset']
   if (!Array.isArray(rows)||!rows.length||typeof header!=='number'||typeof offset!=='number') return null
   const expected=new Map<string,number>()
@@ -83,6 +88,11 @@ export function worksheetRows(part:ExcelSingleExportLayout, parsed:unknown, shee
     const name=cell['field'], raw=cell['raw']
     if (!Number.isSafeInteger(index)||index<0||index>=1048576||cell['row']!==index||typeof name!=='string'||
       !expected.has(name)||expected.get(name)!==cell['col']||cells.has(name)||!(raw===null||typeof raw==='string')) return null
+    if (implicitSheet) {
+      const line:unknown=Array.isArray(grid)?grid[index]:undefined
+      const col=expected.get(name)
+      if (!Array.isArray(line)||col===undefined||line[col]!==raw) return null
+    }
     if (raw!==null && !blank(raw)) empty=false
     cells.set(name,cell['value'])
     if (cells.size!==expected.size) continue
@@ -106,11 +116,10 @@ export function worksheetRows(part:ExcelSingleExportLayout, parsed:unknown, shee
 
 /** 正式导入按严格模式逐行执行，出错即停止。改行数或可能覆盖主键的规则不再按原格配对。 */
 function preservesSourceKey(input: SourceLookup | PageLookup): boolean {
-  const {scheme,rules,nodeId,primaryField}=input
+  const {scheme,rules,primaryField}=input
   if (scheme['transform_enabled']===0) return true
   if (scheme['transform_enabled']!==1) return false
   return rules.every(rule=>{
-    if (rule['scheme_id']!==scheme['rowid'] || rule['config_id']!==nodeId) return false
     // 已保存方案只加载 enabled=1；即时配置已在生成前要求明确的 0 或 1。
     if (rule['enabled']===0 || rule['enabled']===null) return true
     if (rule['enabled']!==1) return false
@@ -126,22 +135,47 @@ function preservesSourceKey(input: SourceLookup | PageLookup): boolean {
   })
 }
 
-/** 限定单明细原键路径。服务可按忽略大小写匹配配置，物理列及注入列也须排除同名歧义。 */
-function directLayout(input:SourceLookup | PageLookup) {
-  const {nodes,scheme,nodeId,primaryField,target,fields}=input
-  const node=nodes[0], sheet=node?.['sheet'], layout=node?.['sheet_layout_json']
+/** v3 每个根节点既可能写明细，也可能另写主表。分表日志只有物理路由，须排除其他写入者。 */
+function sourceLayout(input: SourceLookup | PageLookup) {
+  const {nodes,scheme,nodeId,target,projectId}=input
   const route=`${target.db}@${target.table}`
-  if (nodes.length!==1 || node?.['rowid']!==nodeId || node['schemeid']!==scheme['rowid'] || node['pid']!==scheme['rowid'] ||
-    node['relatedappid']!==input.projectId || node['table']!==route || typeof layout!=='string' || typeof sheet!=='number' ||
-    !(node['filters']===null||node['filters']==='')) throw Error('需唯一且无过滤的原方案明细节点')
-  if (!preservesSourceKey(input)) throw Error('导入转换可能更换目标键或行数，不能按原值定位')
-  assertExcelPreviewSheet(layout,sheet)
-  const part=readSingleExportLayout(layout)
-  const listFields=part?.list['fields'], link=part?.list['link'], scan=part?.list['scan']
+  const ids=new Set<string>()
+  let selected:Readonly<{part:ExcelSingleExportLayout;layout:string;sheet:number}> | undefined
+  for(const node of nodes){
+    const id=node['rowid'], sheet=node['sheet'], layout=node['sheet_layout_json']
+    if(typeof id!=='string'||id.length===0||id.trim()!==id||ids.has(id)||id===scheme['rowid']||
+      node['schemeid']!==scheme['rowid']||node['pid']!==scheme['rowid']||node['relatedappid']!==projectId||
+      typeof sheet!=='number'||typeof layout!=='string') throw Error('无法确认同一应用下的独立根节点')
+    ids.add(id)
+    const part=assertExcelPreviewSheet(layout,sheet)
+    const master=part.rootTable['table'], detail=part.detailTable['table']
+    if(typeof master!=='string'||typeof detail!=='string'||detail!==node['table']||
+      master.trim().toLowerCase()===route.toLowerCase()||(id!==nodeId && detail.trim().toLowerCase()===route.toLowerCase())){
+      throw Error('主表或明细路由冲突，无法唯一定位原目标')
+    }
+    if(id!==nodeId)continue
+    if(detail!==route||!(node['filters']===null||node['filters']===''))throw Error('需唯一且无过滤的原方案明细节点')
+    selected={part,layout,sheet}
+  }
+  if(!selected)throw Error('未找到指定的原方案明细节点')
+  const rules=input.rules.filter(rule=>{
+    const id=rule['config_id']
+    if(rule['scheme_id']!==scheme['rowid']||typeof id!=='string'||!ids.has(id))throw Error('转换规则不属于原方案节点')
+    return id===nodeId
+  })
+  if (!preservesSourceKey({...input,rules})) throw Error('导入转换可能更换目标键或行数，不能按原值定位')
+  return selected
+}
+
+/** 只用已核实的目标节点，物理列及注入列须排除同名歧义。 */
+function directLayout(input:SourceLookup | PageLookup) {
+  const {nodeId,primaryField,fields}=input
+  const {part,layout,sheet}=sourceLayout(input)
+  const listFields=part.list['fields'], link=part.list['link'], scan=part.list['scan']
   const sameKey=(name:unknown)=>typeof name==='string' && name.toLowerCase()===primaryField.toLowerCase()
   const mappings=fields.filter(field=>field['configid']===nodeId && sameKey(field['name']))
   const key=mappings[0]
-  if (part?.detailTable['table']!==route || !Array.isArray(listFields) ||
+  if (!Array.isArray(listFields) ||
     primaryField==='category'||listFields.filter(field=>isRecord(field)&&sameKey(field['name'])).length!==1 ||
     !listFields.some(field=>isRecord(field)&&field['name']===primaryField) ||
     !isRecord(link) || sameKey(link['foreignKeyField']) || !isRecord(scan) ||

@@ -197,7 +197,7 @@ it('rejects an unchanged dictionary name and fields when its original owning app
   } finally {data.destroy()}
 })
 
-it.each(['换键','改名','改值','撤销','查询未读全','释放','原视图未刷新','旧查询迟回','同类型其他条目撤回'])('字典引用跟随原行和原选项，重读发现%s后不冒用新键',async mode=>{
+it.each(['换键','改名','改值','撤销','查询未读全','释放','原视图未刷新','旧查询迟回','文本编码冲突','同类型其他条目撤回'])('字典引用跟随原行和原选项，重读发现%s后不冒用新键',async mode=>{
   const data=DataSet.fromJson({scenarioId:'choices',tables:{
     _Base_DictType:definitionTable,
     Items:{modelBinding:{modelId:'items',modelName:'Items'},columns:[{name:'id',type:'number',isPrimaryKey:true},{name:'choice',type:'string'}],
@@ -250,6 +250,17 @@ it.each(['换键','改名','改值','撤销','查询未读全','释放','原视�
     const check=await draft.verify([1],guard)
     if(!check)throw Error('未捕获字典选择')
     check.assertCurrent()
+    if(mode==='文本编码冲突'){
+      reply.rows.push({...entry,rowid:'other',val:' A '})
+      reply.total++
+      await expect(check.readback(guard)).rejects.toThrow('编码重复')
+      expect(options.rows).toHaveLength(0)
+      expect(source.getEditingPatch(1)).toEqual({choice:'a'})
+      reply.rows.pop()
+      reply.total--
+      expect(await check.readback(guard)).toEqual([{rowId:1,field:'choice',state:'current'}])
+      return
+    }
     if(mode==='旧查询迟回'){
       nextRead=async()=>{
         entry.rowid='new'

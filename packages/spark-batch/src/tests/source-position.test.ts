@@ -77,6 +77,41 @@ it('逐条核对方向、实际写入列和行数，不凭结果等长推断原�
   expect(prepareExcelSourceLookup({...query,rules}).locate(parsed).worksheetRow).toBe(7)
 })
 
+it('预演没有回显页号时须由指定工作表的完整网格逐格印证，明确错页始终拒绝',()=>{
+  const {input,parsed}=fixture()
+  const lookup=prepareExcelSourceLookup(input)
+  const grid=[[],[],[],[],['A','private'],['',''],['B',''],[]]
+  for(const sheetIndex of [null,undefined]){
+    const snapshot={...parsed,sheetIndex,grid}
+    expect(lookup.locate(snapshot).worksheetRow).toBe(7)
+    expect(()=>lookup.locate({...snapshot,grid:undefined})).toThrow()
+    expect(()=>lookup.locate({...snapshot,grid:grid.slice(0,7)})).toThrow()
+    expect(()=>lookup.locate({...snapshot,grid:grid.map((row,i)=>i===6?['A','']:row)})).toThrow()
+    expect(()=>lookup.locate({...snapshot,sheetIndex:1})).toThrow()
+  }
+})
+
+it('只在指定根节点独占目标表时定位，多工作表不按节点顺序配对',()=>{
+  const {input,node,field,layout,parsed}=fixture()
+  const other={...node,rowid:'C2',table:'db@items',sheet:1,
+    sheet_layout_json:layout.replace('db@master','db@header').replace('db@orders','db@items').replaceAll('"sheet":0','"sheet":1')}
+  const query={...input,scheme:{...input.scheme,transform_enabled:1},nodes:[other,node],
+    fields:[{...field,configid:'C2'},field],rules:[{id:'R',config_id:'C2',scheme_id:'S',enabled:1,rule_type:'FILTER',config_json:'{}'}]}
+  expect(prepareExcelSourceLookup(query).locate(parsed)).toEqual({sheetNumber:1,worksheetRow:7,sourceRow:2})
+  const page=prepareExcelSourcePage({...query,page:1}).locate(parsed)
+  expect(page.rows.map(row=>row.sourceKey)).toEqual(['A','B'])
+  for (const patch of [{table:'db@ORDERS'}, {rowid:'C'}, {pid:'C'}, {relatedappid:'OTHER'}, {schemeid:'OTHER'},
+    {sheet_layout_json:other.sheet_layout_json.replace('db@header','DB@ORDERS')},
+    {sheet_layout_json:other.sheet_layout_json.replace('db@items','db@orders')},
+    {sheet_layout_json:'{}'}, {sheet:0}]) {
+    const conflict={...query,nodes:[node,{...other,...patch}]}
+    expect(()=>prepareExcelSourceLookup(conflict)).toThrow()
+    expect(()=>prepareExcelSourcePage({...conflict,page:1})).toThrow()
+  }
+  expect(()=>prepareExcelSourceLookup({...query,rules:[{...query.rules[0],config_id:'missing'}]})).toThrow()
+  expect(()=>prepareExcelSourceLookup({...query,nodes:[{...node,sheet_layout_json:layout.replace('db@master','DB@ORDERS')},other]})).toThrow()
+})
+
 it('refuses incomplete rules, filters, key replacements and other source tables before uploading',()=>{
   const {input,field,node}=fixture()
   for(const diff of [{nodes:[node,node]},{nodes:[{...node,filters:'condition'}]},{primaryField:'orderId'},

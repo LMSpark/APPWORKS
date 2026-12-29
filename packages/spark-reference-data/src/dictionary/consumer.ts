@@ -97,9 +97,11 @@ async function readDefinitions(source: DataView, ids: ReadonlySet<string>) {
 const optionDefinitions=new WeakMap<DataView,()=>ChoiceDefinition>()
 
 /** 核验命名视图的原类型过滤和唯一原值。标签可以重名，历史缺值不能推断已停用。 */
-function readChoices(view: DataView) {
+function readChoices(view: DataView, code: ChoiceDefinition['code']) {
   const type=choiceType(view)
   const ids = new Set<string>()
+  // 单选严格区分数字和文本。两项同为文本时，沿用字典维护的字符或数值查重口径。
+  const textCodes = new Set<string | number>()
   const choices = new Map<string | number, Readonly<{id: string, label: string, row: DataRow}>>()
   for (const row of view.rows) {
     const id = row['rowid']
@@ -112,9 +114,14 @@ function readChoices(view: DataView) {
     const value = row['val']
     if (!(typeof value === 'string' && value.trim() || typeof value === 'number' && Number.isFinite(value)) ||
       typeof row['txt'] !== 'string' || !row['txt'].trim() || choices.has(value)) throw Error('字典原值重复或选项不完整')
+    if (typeof value === 'string') {
+      const key = DictionarySchema.comparisonKey(value, code)
+      if (key === undefined || textCodes.has(key)) throw Error('字典条目编码重复或无效，请核对原定义')
+      textCodes.add(key)
+    }
     choices.set(value,{id,label:row['txt'],row})
   }
-  return {type,ids,choices}
+  return {type,ids,choices,code}
 }
 
 /** 业务字段的原生选值与当次命名视图。 */
@@ -166,13 +173,13 @@ function selectedChoice({view,value,rowId,field}: SelectedChoice) {
   }
   if (view.destroyed || view.dataTable?.modelBinding?.modelName !== '_Base_DictData') throw Error('字典选值缺少正式条目视图')
   complete(view)
-  const {type,choices} = readChoices(view)
-  const choice = choices.get(value)
-  if (!choice || !Object.is(choice.row['val'],value)) return undefined
-  const {id,label,row} = choice
   const readDefinition=optionDefinitions.get(view)
   if(!readDefinition) throw Error('未读取本次字典定义，请刷新字典选项')
   const definition=readDefinition()
+  const {type,choices} = readChoices(view, definition.code)
+  const choice = choices.get(value)
+  if (!choice || !Object.is(choice.row['val'],value)) return undefined
+  const {id,label,row} = choice
   const checkRow = view.captureReadRow(row,['rowid','typeid','val','txt'])
   const check=()=>{
     if (optionDefinitions.get(view)!==readDefinition) throw Error('原字典定义查询已更换，请重新确认')
@@ -208,7 +215,7 @@ function captureWithdrawal(view: DataView) {
 
 /** 全部旧选项均须仍可按原生值、原键和名称识别。新增候选留给下次刷新。 */
 function stillVisible(view: DataView, fresh: ChoiceSource): boolean {
-  const previous=readChoices(view)
+  const previous=readChoices(view,fresh.code)
   if (previous.type!==fresh.type) return false
   for (const [value,item] of previous.choices) {
     const next=fresh.choices.get(value)
@@ -261,7 +268,7 @@ async function compareChoices(references: readonly ChoiceReference[], assertScop
         }
         if (result.refreshStatus!=='read') throw fresh.loadingError ?? Error(result.message ?? '原字典选值读取失败')
         complete(fresh)
-        const source = readChoices(fresh)
+        const source = readChoices(fresh,current.code)
         if (retire && stillVisible(view,source)) withdraw.delete(retire)
         for (const item of items) {
           const {rowId,field} = item
@@ -347,7 +354,7 @@ function prepareOption(key:DataViewKey,input:OptionRequest,ids:Set<string>) {
     if(optionDefinitions.get(view)!==pending) throw Error('字典选项视图已更换')
     withdraw=captureWithdrawal(view)
     complete(view)
-    if(readChoices(view).type!==type) throw Error('字典选项类型已更换')
+    if(readChoices(view,definition.code).type!==type) throw Error('字典选项类型已更换')
     const current=view.captureReadResult()
     const read=()=>{
       input.assertCurrent()

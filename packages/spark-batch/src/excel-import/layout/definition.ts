@@ -1,6 +1,6 @@
 /**
  * @module @spark-appworks/spark-batch:excel-import/layout/definition
- * 职责：已实服验证的单组导出版式结构与坐标校验。
+ * 职责：单组版式结构与坐标校验。导出编辑限首表，导入复核按原方案指定工作表。
  * 边界：不查询、不规范化历史定义、不保存；未知成员保持原文归属。
  * AI用途：生成单组导出版式时校验坐标并保留未知成员。
  */
@@ -38,6 +38,11 @@ export function createSingleExportLayout(root:string,detail:string):JsonObject{
 }
 /** 只识别可完整编辑的已证实单组合同；其他定义明确只读，不自动转换。 */
 export function readSingleExportLayout(raw:unknown):ExcelSingleExportLayout|undefined{
+ return readSheetLayout(raw,0)
+}
+
+/** 三个区域必须显式指向同一张表，不能从数组顺序或预演结果推断。 */
+export function readSheetLayout(raw:unknown,sheet:number):ExcelSingleExportLayout|undefined{
  if(raw===null||raw===undefined||raw==='')return undefined
  if(typeof raw!=='string')throw Error('版式必须是JSON文本')
  const document=object(parseJsonDocument(raw),'版式')
@@ -46,7 +51,7 @@ export function readSingleExportLayout(raw:unknown):ExcelSingleExportLayout|unde
  if(tables.length!==2||regions.length!==3||steps.length!==3||tables.some(table=>!text(table['id'])||!text(table['table']))||tables[0]?.['id']===tables[1]?.['id']||tables[0]?.['table']===tables[1]?.['table'])throw Error('单组版式须有主表和明细两条不同路由及三个区域')
  const indexes={form:regions.findIndex(region=>region['shape']==='form'),list:regions.findIndex(region=>region['shape']==='list'),block:regions.findIndex(region=>region['shape']==='block')}
  const form=regions[indexes.form],list=regions[indexes.list],block=regions[indexes.block],rootTable=tables[0],detailTable=tables[1]
- if(!form||!list||!block||!rootTable||!detailTable||new Set(regions.map(region=>region['id'])).size!==3||regions.some(region=>!text(region['id'])||!isJsonObject(region['bounds'])||region['bounds']['sheet']!==0||!Array.isArray(region['fields']))||form['tableId']!==rootTable['id']||block['tableId']!==rootTable['id']||list['tableId']!==detailTable['id'])throw Error('单组区域身份、来源或工作表无效')
+ if(!form||!list||!block||!rootTable||!detailTable||new Set(regions.map(region=>region['id'])).size!==3||regions.some(region=>!text(region['id'])||!isJsonObject(region['bounds'])||region['bounds']['sheet']!==sheet||!Array.isArray(region['fields']))||form['tableId']!==rootTable['id']||block['tableId']!==rootTable['id']||list['tableId']!==detailTable['id'])throw Error('单组区域身份、来源或工作表无效')
  if(!sameExcelLayoutValue(rootTable['regionIds'],[form['id'],block['id']])||!sameExcelLayoutValue(detailTable['regionIds'],[list['id']])||steps.some((step,index)=>step['regionId']!==[form['id'],list['id'],block['id']][index]||step['op']!==undefined&&step['op']!=='readWrite'))throw Error('区域归属或执行顺序不属于已验证的单组合同')
  const link=object(list['link'],'明细关联');object(list['scan'],'明细读取设置')
  if(link['fromTableId']!==rootTable['id']||link['fromRegionId']!==form['id'])throw Error('明细关联必须指向本组主表')
@@ -70,7 +75,21 @@ function cell(value:unknown):Readonly<{row:number;column:number}>{
 function integer(value:unknown,label:string):number{if(typeof value!=='number'||!Number.isSafeInteger(value)||value<1||value>1048576)throw Error(`${label}须为正整数`);return value}
 /** 原字段首次保存校验：结构、坐标、列与显式关联完整，不代替物理引用回读。 */
 export function validateSingleExportLayout(raw:unknown):undefined{
- const part=readSingleExportLayout(raw);if(!part)return undefined
+ const part=readSingleExportLayout(raw)
+ if(part)validateSheetFields(part)
+ return undefined
+}
+
+/** 仅解析明确指定工作表的启用版式，原稿和其他工作表均不改写。 */
+export function assertExcelPreviewSheet(raw:string,sheet:number):ExcelSingleExportLayout{
+ if(!Number.isSafeInteger(sheet)||sheet<0)throw Error('工作表序号无效')
+ const part=readSheetLayout(raw,sheet)
+ if(part?.document['enabled']!==true)throw Error('请选择启用 v3 版式且已指定工作表的节点')
+ validateSheetFields(part)
+ return part
+}
+
+function validateSheetFields(part:ExcelSingleExportLayout):void{
  const bounds=new Map<JsonObject,Readonly<{from:ReturnType<typeof cell>;to:ReturnType<typeof cell>}>>()
  for(const region of [part.form,part.list,part.block]){
   const box=object(region['bounds'],'区域范围'),from=cell(box['from']),to=cell(box['to'])
@@ -111,5 +130,4 @@ export function validateSingleExportLayout(raw:unknown):undefined{
   }
   if(positions.has(target))throw Error('字段位置重复');positions.add(target)
  }
- return undefined
 }

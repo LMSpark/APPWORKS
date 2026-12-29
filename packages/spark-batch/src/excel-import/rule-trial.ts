@@ -6,7 +6,7 @@
  */
 import type {DataRow} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {readSingleExportLayout} from './layout/definition'
+import {readSheetLayout} from './layout/definition'
 import {worksheetRows} from './source-position'
 import {readExcelTransformConfig} from './transform/definition'
 
@@ -47,7 +47,7 @@ function selectRules({scheme, node, rules}: RuleSelection) {
 /** 固定规则顺序，解析后只接受原版式的唯一明细表。每次显式试算创建一次。 */
 export function prepareExcelRuleTrial(input: RuleSelection, layout: string) {
   const rules = selectRules(input)
-  const part=readSingleExportLayout(layout)
+  const part=readSheetLayout(layout,input.sheet)
   if(!part||!Number.isSafeInteger(input.sheet)||input.sheet<0)throw Error('缺少试算工作表')
   const detail = part.detailTable['id']
   if (typeof detail !== 'string' || !detail.trim()) throw Error('版式缺少明细表标识')

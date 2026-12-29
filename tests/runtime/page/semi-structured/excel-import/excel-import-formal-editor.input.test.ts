@@ -440,9 +440,10 @@ it.each(['snapshot','snapshot-lost','snapshot-page-lost','snapshot-exact','snaps
   }finally{spy.mockRestore();f.runtime.dispose()}
 })
 
-it.each(['exact','page','transform-exact','transform-page','snapshot-page','changed','unauthorized','extra','truncated','invalid','cancel','switched'])('reopens the original workbook without another import (%s)',async mode=>{
+it.each(['exact','page','multi-exact','multi-page','multi-snapshot-page','transform-exact','transform-page','snapshot-page','changed','unauthorized','extra','truncated','invalid','cancel','switched'])('reopens the original workbook without another import (%s)',async mode=>{
   const pageMode=!mode.endsWith('exact')
-  const snapshot=mode==='snapshot-page'
+  const snapshot=mode.endsWith('snapshot-page')
+  const multiple=mode.startsWith('multi-'), sheet=multiple?1:0
   const {scheme,fields,rule}=completeDesign()
   const projectId='D99A1DCE9894698799101EFD70F8FC76'
   const records=state.http.records, nodes=records['Base_ImportData_Config']!
@@ -451,7 +452,8 @@ it.each(['exact','page','transform-exact','transform-page','snapshot-page','chan
   part.rootTable['table']='db@master'
   part.detailTable['table']='db@orders'
   part.list['fields']=[{name:'order_id',locate:{mode:'listColumn',column:'A'}}]
-  const layout=JSON.stringify(part.document)
+  const baseLayout=JSON.stringify(part.document)
+  const layout=multiple?baseLayout.replaceAll('"sheet":0','"sheet":1'):baseLayout
   const detail=String(part.detailTable['id'])
   scheme['transform_enabled']=mode.startsWith('transform-')||snapshot?1:0
   Object.assign(rule,{rule_type:'TRIM',source_field:'order_id',target_field:'note',enabled:1,config_json:'{}'})
@@ -459,7 +461,12 @@ it.each(['exact','page','transform-exact','transform-page','snapshot-page','chan
   nodes.splice(1)
   fields.splice(1)
   fields[0]!['name']='order_id'
-  Object.assign(nodes[0]!,{sheet:0,relatedappid:projectId,table:'db@orders',sheet_layout_json:layout})
+  Object.assign(nodes[0]!,{sheet,relatedappid:projectId,table:'db@orders',sheet_layout_json:layout})
+  if(multiple){
+    nodes.unshift({...nodes[0],rowid:'C0',sheet:0,table:'db@items',
+      sheet_layout_json:baseLayout.replace('db@master','db@header').replace('db@orders','db@items')})
+    fields.unshift({...fields[0],rowid:'F0',configid:'C0'})
+  }
   records['Base_AppAndSource_Relation']=[{rowid:'R1',sysid:projectId,conid:'D1',conName:'db'}]
   const request=state.http.request.bind(state.http)
   let writes=0, previews=0, moved=false
@@ -469,14 +476,16 @@ it.each(['exact','page','transform-exact','transform-page','snapshot-page','chan
       previews++
       if(!(config.data instanceof FormData))throw Error('未取得工作簿')
       expect(config.data.get('layoutJson')).toBe(layout)
+      expect(config.data.get('sheetIndex')).toBe(String(sheet))
       if(pageMode){
         const keys=['DUPLICATE',...Array.from({length:19},(_,i)=>`order-${i+2}`),'DUPLICATE','O22','PRIVATE-23','O24']
-        return {Code:200,Result:{sheetIndex:0,sourceRowCount:29,gridRowCount:29,truncated:false,sections:[{listStartRow:5,listEndRow:28}],
+        return {Code:200,Result:{sheetIndex:multiple?null:sheet,
+          ...(multiple?{grid:[[],[],[],[],[''],...keys.map(key=>[key])]}:{}),sourceRowCount:29,gridRowCount:29,truncated:false,sections:[{listStartRow:5,listEndRow:28}],
           messages:['layout.version=3'],highlights:['',...keys].map((raw,index)=>({field:'order_id',role:'list',row:4+index,col:0,raw,value:raw})),
           tableLists:{[detail]:keys.map(order_id=>({order_id}))}}}
       }
       if(previews===2)moved=true
-      return {Code:200,Result:{sheetIndex:0,sourceRowCount:6,gridRowCount:6,truncated:false,sections:[{listStartRow:5,listEndRow:5}],
+      return {Code:200,Result:{sheetIndex:sheet,sourceRowCount:6,gridRowCount:6,truncated:false,sections:[{listStartRow:5,listEndRow:5}],
         messages:['layout.version=3'],highlights:['','O1'].map((raw,index)=>({field:'order_id',role:'list',row:4+index,col:0,raw,value:raw})),
         tableLists:{[detail]:[{order_id:'O1'}]}}}
     }
@@ -487,6 +496,7 @@ it.each(['exact','page','transform-exact','transform-page','snapshot-page','chan
     if(!(file instanceof File))throw Error('未收到导入原件')
     records['Base_ImportData_log']=[{rowid:'L3',batch_id:'L3',type:'excel',import_status:'success',uploadFileName:file.name}]
     records['Base_ImportData_log_table']=[{rowid:'D3',log_id:'L3',db_name:'db',table_name:'orders',row_count:pageMode?24:1}]
+    if(multiple)records['Base_ImportData_log_table'].unshift({rowid:'D0',log_id:'L3',db_name:'db',table_name:'items',row_count:2})
     return {Code:200,Type:'success',Message:'导入成功'}
   })
   const showConfirm=vi.fn(async()=>true)
@@ -525,7 +535,7 @@ it.each(['exact','page','transform-exact','transform-page','snapshot-page','chan
           expect(reply).toMatchObject({receipt:'reviewed',targetScope:'source-page',sourcePage:2,sourceCount:24,
             hasNextPage:false,rowOutcome:'unknown',replayAllowed:false,
             sources:[
-              {nodeId:'C1',sourceRow:21,worksheetRow:26,key:null,state:'duplicate'},
+              {nodeId:'C1',sheetNumber:sheet+1,sourceRow:21,worksheetRow:26,key:null,state:'duplicate'},
               {sourceRow:22,worksheetRow:27,key:'O22',state:'matched',logId:'L3',detailKey:'D3'},
               {sourceRow:23,key:null,state:'unconfirmed',rowOutcome:'unknown',replayAllowed:false},
               {sourceRow:24,key:'O24',state:'matched'},
@@ -550,7 +560,7 @@ it.each(['exact','page','transform-exact','transform-page','snapshot-page','chan
       expect(previews).toBe(0)
       const reply=await next.run()
       expect(reply).toMatchObject({receipt:'reviewed',rowOutcome:'unknown',replayAllowed:false,
-        sources:[{nodeId:'C1',model:'Order',key:'O1',logId:'L3',detailKey:'D3',sheetNumber:1,sourceRow:1,worksheetRow:6}]})
+        sources:[{nodeId:'C1',model:'Order',key:'O1',logId:'L3',detailKey:'D3',sheetNumber:sheet+1,sourceRow:1,worksheetRow:6}]})
       expect(JSON.stringify(reply)).not.toContain('order_id')
       await expect(next.run()).rejects.toThrow(/日志键|换批|变化/)
       expect(moved).toBe(true)

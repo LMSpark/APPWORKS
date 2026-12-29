@@ -5,21 +5,9 @@
  * AI用途：展示原工作簿中需要人工复核的范围。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
-import {readSingleExportLayout, validateSingleExportLayout} from './layout/definition'
 
 function index(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-}
-
-/** 旧版高亮坐标基准不同，多表页的标记没有页码，均不能拼到当前页。 */
-export function assertExcelPreviewSheet(layout: string, sheet: number): void {
-  const parsed = readSingleExportLayout(layout)
-  if (parsed?.document['enabled'] !== true || !index(sheet)) throw Error('请选择启用 v3 版式且已指定工作表的节点')
-  validateSingleExportLayout(layout)
-  for (const region of [parsed.form, parsed.list, parsed.block]) {
-    const bounds = region['bounds']
-    if (!isRecord(bounds) || (bounds['sheet'] !== undefined && bounds['sheet'] !== null && bounds['sheet'] !== sheet)) throw Error('预检区域须属于同一工作表')
-  }
 }
 
 /** 只消费本次 v3 预览的结构信息，按 Excel 行号展示定位，解析异常和网格截断单列。 */

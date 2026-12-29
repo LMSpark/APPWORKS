@@ -9,9 +9,9 @@ export {readExcelTargetPage,type ExcelTargetPageChoice,type ExcelTargetPageResul
 export {prepareExcelSourceLookup, prepareExcelSourcePage, excelSourceQueryKeys, reconcileExcelSourcePage,
   type ExcelSourcePosition, type ExcelSourceTarget, type ExcelSourcePageInput, type ExcelSourcePage} from './excel-import/source-position'
 export {prepareExcelRuleTrial} from './excel-import/rule-trial'
-export {assertExcelPreviewSheet, readExcelLayoutPreview} from './excel-import/preview'
+export {readExcelLayoutPreview} from './excel-import/preview'
 export {ExcelImportInput,type ExcelImportRuntime} from './excel-import/input'
-export {createSingleExportLayout, readSingleExportLayout, validateSingleExportLayout} from './excel-import/layout/definition'
+export {assertExcelPreviewSheet, createSingleExportLayout, readSingleExportLayout, validateSingleExportLayout} from './excel-import/layout/definition'
 export {sameExcelLayoutValue} from './excel-import/layout/layout-shared'
 export {EXCEL_TRANSFORM_RULE_TYPES, EXCEL_TRANSFORM_ERROR_POLICIES, excelTransformEnumValue, createExcelTransformConfig, excelTransformPolicy, excelTransformTypePatch, isExcelTransformRuleActive, readExcelTransformConfig, selectExcelTransformInputs} from './excel-import/transform/definition'
 export {projectExcelExportFields} from './excel-import/transform/export-projection'

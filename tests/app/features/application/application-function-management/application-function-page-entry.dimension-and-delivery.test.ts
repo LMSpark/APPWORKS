@@ -944,6 +944,27 @@ describe('application function page navigation and delivery', () => {
     expect(save).not.toHaveBeenCalled()
   })
 
+  it('数值型字典追加等价编码时撤下冲突来源，重新读取后仍按原键保存',async()=>{
+    const {page,view,save,dictionaryRows,dictionaryTypes}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
+    dictionaryTypes[0]!['dictionaryType']='1'
+    dictionaryRows.push({rowid:'A',typeid:'Navigationposition',val:'1',txt:'居中'})
+    const nav=page.navigation
+    await nav.refreshOptions()
+    view.updateEditingValue('NODE-1','NavigationType','3')
+    dictionaryRows.push({rowid:'other',typeid:'NavigationType',val:'03',txt:'另一个窗口'})
+    expect(await page.saveBlueprintChanges()).toBe(false)
+    expect(save).not.toHaveBeenCalled()
+    expect(nav.canChoose(nav.openModeOptionsKey)).toBe(false)
+    await nav.refreshOptions()
+    expect(nav.issue(nav.openModeOptionsKey)).toContain('编码重复')
+    expect(nav.canChoose(nav.alignmentOptionsKey)).toBe(true)
+    expect(view.getEditingPatch('NODE-1')).toMatchObject({NavigationType:'3'})
+    dictionaryRows.pop()
+    await nav.refreshOptions()
+    expect(await page.saveBlueprintChanges()).toBe(true)
+    expect(save).toHaveBeenCalledTimes(1)
+  })
+
   it('定义改挂后不能沿用旧选择，新选提交后定义撤回仅提示原字段，不重发',async()=>{
     const {page,view,save,dictionaryTypes}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
     await page.navigation.refreshOptions()

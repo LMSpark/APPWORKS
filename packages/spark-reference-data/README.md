@@ -12,7 +12,7 @@
 
 同一入口为 [Excel 字段映射](../../src/platform-adapters/resources/semi-structured/excel-import/mapping-references.ts)按定义键复核采用的输出。重新查询不改变字典维护页的选择。正式写入的并发检查仍由服务端负责。
 
-[DictionaryChoiceDraft](src/dictionary/choice-draft.ts) 在首次编辑前绑定业务 DataView 和各字段的候选视图。选用时捕获原类型、条目键、原生值及显示名。再次加载候选不会改变原选择。保存前对原变更行调用 `verify`，派发前调用 `assertCurrent`。提交后只用原批的 `readback` 复查，已确认但查询失败保留原批，禁止重发。无变化的历史值不按当前候选重挂。业务视图释放时解除监听。
+[DictionaryChoiceDraft](src/dictionary/choice-draft.ts) 在首次编辑前绑定业务 DataView 和各字段的候选视图。选用时捕获原类型、条目键、原生值及显示名。再次加载候选不会改变原选择。保存前对原变更行调用 `verify`，派发前调用 `assertCurrent`。提交后只用原批的 `readback` 复查，已确认但查询失败保留原批，禁止重发。无变化的历史值不按当前候选重挂。业务视图释放时解除监听。 文本候选按原定义的字符型或数值型规则查重，选择和写回保持原生值。冲突只撤下该次选项查询，其他来源不受影响。
 
 [PhysicalSource](src/physical-source.ts) 供 [Excel 换表](../../src/platform-adapters/resources/semi-structured/excel-import/target-selection.ts)和[字段引用](../../src/platform-adapters/resources/semi-structured/excel-import/mapping-references.ts)共用。换表按原应用、数据库关系和登记键核完整列及物理类型。引用只比较所选输出，原表与视图沿用表优先及别名规则。两者通过原 DataTable 的独立查询视图读取目录，不加载目标业务记录，不占用选择器。目录重查与正式写入之间的版本条件由服务端保证。
 

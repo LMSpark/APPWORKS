@@ -233,6 +233,13 @@ export class DimensionRuleDefinitions {
     if (this.inactive.some(period => period.contains(now))) throw Error('固定维度出现多个有效定义，请重新核对')
   }
 
+  /** 只返回本次按固定编码唯一命中的身份和定义版本，绑定版本不能替代。 */
+  currentDefinition(code: string): Pick<ResolvedDefinition,'id'|'revision'> {
+    const current = this.selected.get(code)
+    if (!current || this.view.destroyed) throw Error('未核到本次固定维度定义')
+    return Object.freeze({id:current.id,revision:current.revision})
+  }
+
   /** 仅当原批次没有派发、同一视图的有效定义仍相同时才可沿用。 */
   assertUnchanged(original: DimensionRuleDefinitions): void {
     if (this.view !== original.view || this.selected.size !== original.selected.size) throw Error('原批次固定维度范围已变化')

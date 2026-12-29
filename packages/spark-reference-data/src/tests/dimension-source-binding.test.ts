@@ -84,3 +84,23 @@ it('accepts another valid platform source without replacing the view or inventin
     await expect(verify()).rejects.toThrow('按事件编码')
   } finally {data.destroy()}
 })
+
+it('keeps all eligible original sources and distinguishes same-name replacements in another application', async () => {
+  const rows = [{...active}, {...active, id:'C', source_application_id:'APP2'}]
+  const {data,verify} = sources(rows)
+  try {
+    const original = await verify()
+    rows.reverse()
+    rows[0]!.source_application_id = 'APP3'
+    const retained = await verify()
+    retained.assertRetained(original)
+    rows[1]!.source_node_id = 'OTHER'
+    const changed = await verify()
+    expect(() => changed.assertRetained(original)).toThrow('来源')
+    rows[1]!.source_node_id = 'NODE'
+    rows[1]!.binding_version = '9'
+    expect(() => changed.assertRetained(original)).toThrow('来源')
+    const newer = await verify()
+    expect(() => newer.assertRetained(original)).toThrow('来源')
+  } finally {data.destroy()}
+})

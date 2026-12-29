@@ -12,6 +12,16 @@ AI用途：按规则键绑定子视图，分组核对保存结果与未确认操
       <p v-if="!current" role="alert">原规则编辑身份已变化，不能处理本窗修改。</p>
       <p v-else-if="foreignUnknown" role="alert">存在其他操作的待核验提交，本窗不能接管。</p>
       <p>规则引用既有事件合同。停用草稿也须至少配置一条结果；启用前核对事件与有效来源，每个固定维度编码须有唯一有效定义。</p>
+      <RendererButton v-if="canReview" label="核对当前引用" :disabled="locked" @click="reviewReferences" />
+      <section v-if="canReview && reviewed.length" class="rule-editor__section" aria-live="polite">
+        <strong>本次查询的维度引用</strong>
+        <p>这里只显示本次查询的定义。业务发生时的版本须按原业务记录核对。</p>
+        <p v-for="(item, index) in reviewed" :key="item.id">
+          结果 {{ index + 1 }} · {{ item.code }} ·
+          <span v-if="item.source === 'CONST'">定义 {{ item.definitionId }}，版本 {{ item.revision }}</span>
+          <span v-else>运行时按字段取码</span>
+        </p>
+      </section>
       <FeatureRecordFields :data-view-key="ruleKey" :record-id="ruleId" :row="editing(rule, ruleId)"
         :specs="ruleFields" :locked="locked" :columns="2" />
 
@@ -46,7 +56,7 @@ AI用途：按规则键绑定子视图，分组核对保存结果与未确认操
 
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, shallowRef} from 'vue'
-import {DimensionRuleDefinitions, DimensionSourceBindings} from '@spark-appworks/spark-reference-data'
+import {DimensionRuleActivation} from '@spark-appworks/spark-reference-data'
 import {DataSetSavePreflightError, DataViewFilter, type DataRow, type DataSetSaveJournal, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, RendererButton, RendererDialog, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {formalBit} from '@/platform-adapters/resources/structured-config/dimension-source/view-support'
@@ -89,7 +99,8 @@ const binding = {...props}
 const ruleFields = ruleSpecs(props.eventKey).map(spec =>
   !binding.created && spec.field === 'account_set_id' ? {...spec, readonly: true} : spec)
 const conditionFields = conditionSpecs(props.resultKey)
-let activation: Readonly<{eventId: Id; definitions: DimensionRuleDefinitions}> | undefined
+let matchesDraft: ReturnType<typeof dataSet.captureSaveTarget> | undefined
+let activation: DimensionRuleActivation | undefined
 const busy = ref(false), hint = ref(''), revision = ref(0), accepted = ref(false)
 const proof = shallowRef<readonly SaveGroup[]>(), originalBatchId = shallowRef<string>()
 let active = true
@@ -158,7 +169,15 @@ function editing(target: DataView, id: Id): Readonly<DataRow> | undefined {
   void revision.value
   return target.getEditingRow(id) ?? undefined
 }
-function changed(): void {revision.value++}
+const reviewed = shallowRef<ReturnType<DimensionRuleActivation['currentOutputs']>>([])
+const canReview = computed(() => {
+  void revision.value
+  if (!current.value || binding.created || proof.value || unknown.value || editedViews.some(view =>
+    view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())) return false
+  const row = rule.rows.find(value => rule.getPkKey(value) === binding.ruleId)
+  return !!row && rule.fieldAccess(row,'status').read === 'visible' && enabled(row,'status')
+})
+function changed(): void {reviewed.value = [];revision.value++}
 const stop = dataSet.onAnyViewChange({rowsChanged: changed, editingChanged: changed, editingDiscarded: changed,
   mutatingChanged: changed, requestStateChanged: changed, editingFieldChanged: (table, viewId, event) => {
     changed()
@@ -233,6 +252,14 @@ function normalizeOrder(target: DataView, currentIds: readonly Id[]): void {
     if (Number(row['sort_no']) !== index + 1) target.updateEditingValue(id, 'sort_no', index + 1)
   }
 }
+// 暂存后由 DataView 持有替换行。只核原查询和本次读取权限，派发前还须独立核实原值。
+function assertRuleFields(view: DataView, row: DataRow, fields: string[]): void {
+  const id = view.getPkKey(row)
+  if (id === undefined || !view.dirtyTracking.isDirty(id)) return view.captureReadRow(row,fields)()
+  view.captureReadResult()()
+  if (fields.some(field=>view.fieldAccess(row,field).read !== 'visible')) throw Error('暂存规则的原字段不可读')
+}
+
 /** 既有规则未取得迁移合同。原规则和存量子项不可通过普通保存改挂账套。 */
 function ruleAccount(header: Readonly<DataRow>): string {
   const account = header['account_set_id']
@@ -240,7 +267,7 @@ function ruleAccount(header: Readonly<DataRow>): string {
   if (!binding.created) {
     const original = rule.rows.find(row => rule.getPkKey(row) === binding.ruleId)
     if (!original || original['account_set_id'] !== account) throw new Error('已有规则不允许直接更换账套')
-    rule.captureReadRow(original, [rule.primaryKey, 'account_set_id'])()
+    assertRuleFields(rule, original, [rule.primaryKey, 'account_set_id'])
   }
   for (const child of [condition, result]) for (const id of owned.get(child) ?? []) {
     if (!existingChildren.get(child)?.has(id)) {
@@ -257,27 +284,26 @@ function ruleAccount(header: Readonly<DataRow>): string {
     if (deleted) continue
     const source = child.rows.find(item => child.getPkKey(item) === id)
     if (!source || source['account_set_id'] !== account) throw new Error('存量子项账套与原规则不一致')
-    child.captureReadRow(source, [child.primaryKey, 'rule_id', 'account_set_id'])()
+    assertRuleFields(child, source, [child.primaryKey, 'rule_id', 'account_set_id'])
   }
   return account
 }
 
-function fixedCodes() {
-  return resultIds.value.flatMap((id, index) => {
+function activationOutputs(): Parameters<typeof DimensionRuleActivation.prepare>[0]['outputs'] {
+  return resultIds.value.map((id, index) => {
     const row = result.getEditingRow(id)
     if (!row) throw Error(`结果 ${index + 1} 已不存在`)
     if (existingChildren.get(result)?.has(id)) {
       const source = result.rows.find(item => result.getPkKey(item) === id)
       if (!source) throw Error('原规则结果已变化')
-      result.captureReadRow(source, ['dim_code_type', 'dim_code'])()
+      assertRuleFields(result, source, ['dim_code_type', 'dim_code'])
     }
-    if (row['dim_code_type'] === 'FIELD') return []
-    const code = row['dim_code']
-    if (row['dim_code_type'] !== 'CONST' || typeof code !== 'string') throw Error(`结果 ${index + 1} 固定维度编码无效`)
-    return [{line: index + 1, code}]
+    const source = row['dim_code_type'], code = row['dim_code']
+    if (source !== 'CONST' && source !== 'FIELD' || typeof code !== 'string') throw Error(`结果 ${index + 1} 固定维度编码无效`)
+    return {id,source,code}
   })
 }
-async function validateActivation(header: Readonly<DataRow>, retry: boolean): Promise<void> {
+async function prepareActivation(header: Readonly<DataRow>, retry: boolean): Promise<DimensionRuleActivation> {
   const code = header['event_code']
   if (typeof code !== 'string' || !code || code !== code.trim()) throw Error('规则事件编码无效')
   if (events.filterExpression || events.scopeFilter) throw Error('事件合同存在额外筛选，无法确认编码唯一')
@@ -298,26 +324,34 @@ async function validateActivation(header: Readonly<DataRow>, retry: boolean): Pr
   const assertCurrent = () => {
     if (!isCurrent()) throw new Error('规则编辑身份已变化')
     if (revision.value !== observed) throw new Error('规则或事件合同在核验期间已变化，请重新保存')
-    if (retry && (!preflightRetry.value || original?.eventId !== eventId)) throw Error('原保存批次或正式事件合同已变化，不能启用规则')
+    if (retry && (!preflightRetry.value || !original)) throw Error('原保存批次或正式事件合同已变化，不能启用规则')
     checkEvent()
   }
-  const codes = fixedCodes()
+  const prepared = await DimensionRuleActivation.prepare({
+    rule,result,events,bindings,definitions,ruleId:binding.ruleId,account:ruleAccount(header),
+    eventId,eventCode:code,category,outputs:activationOutputs(),readFlag:formalBit,
+  },assertCurrent)
   assertCurrent()
-  const fresh = await events.queryOptionRows({fields,
-    filter: DataViewFilter.condition({field: 'event_code', operator: 'eq', value: code}).toJSON()})
-  assertCurrent()
-  const matches = fresh.filter(item => item['event_code'] === code && enabled(item, 'status'))
-  const current = matches[0]
-  if (!current || matches.length !== 1 || events.getPkKey(current) !== eventId || current['biz_category'] !== category) {
-    throw new Error('正式事件合同已变化，请重新核对后启用规则')
-  }
-  const resolved = await DimensionRuleDefinitions.resolve({verification: definitions, codes, readFlag: formalBit, assertCurrent})
-  assertCurrent()
-  if (retry && original) resolved.assertUnchanged(original.definitions)
-  await DimensionSourceBindings.requireActive(bindings, code, enabled)
-  assertCurrent()
-  resolved.assertEffective()
-  if (!retry) activation = {eventId, definitions: resolved}
+  if (retry && original) prepared.assertUnchanged(original)
+  return prepared
+}
+
+/** 只读重开也走正式规则引用的核对链，结果不成为后续保存依据。 */
+async function reviewReferences(): Promise<void> {
+  if (!canReview.value || locked.value) return
+  const observed = revision.value
+  busy.value = true
+  hint.value = ''
+  reviewed.value = []
+  try {
+    const header = rule.getEditingRow(binding.ruleId)
+    if (!header) throw Error('原规则已不存在')
+    const prepared = await prepareActivation(header,false)
+    if (!isCurrent() || revision.value !== observed || !canReview.value) return
+    reviewed.value = prepared.currentOutputs()
+  } catch (cause) {
+    if (isCurrent() && revision.value === observed) hint.value = cause instanceof Error ? cause.message : String(cause)
+  } finally {if (active) busy.value = false}
 }
 async function validate(): Promise<void> {
   const header = rule.getEditingRow(binding.ruleId)
@@ -357,7 +391,8 @@ async function validate(): Promise<void> {
     const invalid = validateResult(row)
     if (invalid) throw new Error(`结果 ${index + 1}：${invalid}`)
   }
-  if (activeRule) await validateActivation(header, false)
+  activation = undefined
+  if (activeRule) activation = await prepareActivation(header, false)
   if (ruleAccount(header) !== account) throw new Error('规则账套已变化')
   for (const child of [condition, result]) for (const id of owned.get(child) ?? []) {
     if (child.dirtyTracking.isPendingCreate(id) && child.getEditingRow(id)?.['account_set_id'] !== account) {
@@ -376,7 +411,8 @@ function capture(): readonly SaveGroup[] {
       const row = deleted ? target.dirtyTracking.getPendingDeleteSnapshot(id) : target.getEditingRow(id)
       if (!row) throw new Error('待保存规则行已不存在')
       const added = target.dirtyTracking.isPendingCreate(id)
-      const names = added ? [...specs.map(spec => spec.field), 'rule_id', 'account_set_id'] : Object.keys(target.getEditingPatch(id) ?? {})
+      const names = added ? [...specs.map(spec => spec.field), 'rule_id', 'account_set_id']
+        : [...Object.keys(target.getDirtyChanges(id)), ...Object.keys(target.getEditingPatch(id) ?? {})]
       const values = Object.fromEntries([...new Set(names)].flatMap(name => row[name] === undefined ? [] : [[name, row[name]]]))
       const identity = Object.fromEntries(target.effectivePkFields.map(field => [field, row[field]]))
       return {id, action: deleted ? 'deleted' as const : added ? 'added' as const : 'changed' as const,
@@ -413,8 +449,7 @@ function bindOriginalJournal(groups: readonly SaveGroup[]): void {
   originalBatchId.value = journal.batchId
 }
 function matchesCaptured(groups: readonly SaveGroup[]): boolean {
-  let current: readonly SaveGroup[]
-  try {current = capture()} catch {return false}
+  if (!matchesDraft?.(groupSaveOptions(groups))) return false
   const changedIds = (target: DataView) => new Set<Id>([
     ...target.dirtyTracking.pendingCreateIds,
     ...target.dirtyTracking.dirtyRowIds,
@@ -425,10 +460,6 @@ function matchesCaptured(groups: readonly SaveGroup[]): boolean {
   return editedViews.every(target => {
     const ids = changedIds(target), expected = groups.find(group => group.view === target)?.ids ?? []
     return ids.size === expected.length && expected.every(id => ids.has(id))
-  }) && groups.every(group => {
-    const found = current.find(item => item.view === group.view)
-    return found !== undefined && JSON.stringify(found.ids) === JSON.stringify(group.ids)
-      && JSON.stringify(found.rows) === JSON.stringify(group.rows)
   })
 }
 function identityFilterValue(expected: ExpectedRow, field: string): string | number {
@@ -479,6 +510,13 @@ async function readback(groups: readonly SaveGroup[]): Promise<void> {
     for (const [field, value] of Object.entries(expected.values)) {
       if (!Object.is(row[field], value)) throw new Error(`记录 ${String(expected.id)} 的 ${field} 回读不一致`)
     }
+  }
+  if (activation) {
+    await activation.readback(() => {
+      if (!isCurrent() || !accepted.value || dataSet.saveJournal.batchId !== originalBatchId.value) {
+        throw Error('原规则或保存批次已变化，不能确认启用引用')
+      }
+    })
   }
 }
 function discardOwned(): void {
@@ -532,6 +570,7 @@ function releaseOriginalCapture(): void {
     const journal = dataSet.cancelPreparedSaveJournal(groupSaveOptions(groups), batchId)
     if (journal.batchId !== null) throw Error('原保存批次仍在办理')
     proof.value = undefined
+    matchesDraft = undefined
     activation = undefined
     originalBatchId.value = undefined
     hint.value = '已解除原保存批次，剩余草稿可重新确认'
@@ -577,19 +616,31 @@ async function submit(): Promise<void> {
     if (!proof.value) {
       await validate()
       if (!isCurrent()) throw new Error('规则编辑身份已变化')
-      proof.value = capture()
-      if (!proof.value.length) {emit('close'); return}
+      const selected = capture()
+      if (!selected.length) {emit('close'); return}
+      matchesDraft = dataSet.captureSaveTarget(groupSaveOptions(selected))
+      proof.value = selected
     } else if (preflightRetry.value) {
       const header = rule.getEditingRow(binding.ruleId)
       if (!header || !matchesCaptured(proof.value)) throw new Error('原规则保存目标或修改已变化，不能重新派发')
       ruleAccount(header)
-      if (enabled(header, 'status')) await validateActivation(header, true)
+      if (enabled(header, 'status')) await prepareActivation(header, true)
       if (!preflightRetry.value || !isCurrent()) throw new Error('原保存批次或规则编辑身份已变化')
     } else if (!isCurrent()) {
       throw new Error('规则编辑身份已变化')
     }
     const groups = proof.value
     if (!matchesCaptured(groups)) throw new Error('原规则保存目标或修改已变化，不能重新派发')
+    try {
+      await DimensionRuleActivation.verifyStaged({
+        rule,result,condition,ruleId:binding.ruleId,account:ruleAccount(editing(rule,binding.ruleId) ?? {}),
+      },() => {
+        if (!isCurrent() || !matchesCaptured(groups)) throw Error('原规则保存目标或修改已变化，不能派发')
+      })
+    } catch (cause) {
+      if (!originalBatchId.value) {proof.value = undefined; matchesDraft = undefined; activation = undefined}
+      throw cause
+    }
     bindOriginalJournal(groups)
     const response = await dataSet.saveChanges(groupSaveOptions(groups))
     changed()

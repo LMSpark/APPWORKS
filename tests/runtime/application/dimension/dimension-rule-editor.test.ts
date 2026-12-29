@@ -20,11 +20,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function open(existing = false, anchorMetadata = true) {
+async function open(existing = false, anchorMetadata = true, saved?: Awaited<ReturnType<typeof createDimensionRuntime>>['http']['records']) {
   const f = await createDimensionRuntime('R1', anchorMetadata)
   runtimes.push(f.runtime)
   f.http.records['Bil_Dimension_Definition'] = [validRuleDefinition()]
-  if (existing) {
+  if (saved) {
+    f.http.records = saved
+    await Promise.all([f.rule.refresh(), f.result.refresh(), f.condition.refresh(), f.events.refresh()])
+  } else if (existing) {
     await seedDimensionRule(f)
   } else {
     await f.rule.addRowWithIdentity({field: 'rowid', value: 'R1'}, {rule_code: 'new-rule', rule_name: '新规则', event_code: 'expense',
@@ -441,7 +444,8 @@ describe('维度规则整组编辑', () => {
     await f.click('保存规则')
     expect(f.closed).toHaveBeenCalledWith('规则已保存并回读确认')
     const queries = f.http.reads.slice(reads).filter(r => r.table === 'Bil_Dimension_Definition')
-    expect(queries).toHaveLength(1)
+    expect(queries).toHaveLength(2)
+    expect(JSON.stringify(queries[1]?.data)).not.toContain('root.dynamicCode')
     const query = JSON.stringify(queries[0]?.data)
     expect(query).toContain('cost')
     expect(query).toContain('dept')
@@ -880,7 +884,7 @@ it.each([true, false])('规则来源复核允许同事件多个来源，合法�
   const before = f.http.reads.length
   await f.click('保存规则')
   expect(f.closed).toHaveBeenCalledWith('规则已保存并回读确认')
-  expect(f.http.reads.slice(before).filter(r => r.table === 'Bil_Dimension_Source_Binding')).toHaveLength(1)
+  expect(f.http.reads.slice(before).filter(r => r.table === 'Bil_Dimension_Source_Binding')).toHaveLength(2)
   expect(f.validationBindings.rows).toHaveLength(0)
   expect(f.http.saves).toHaveLength(1)
 })
@@ -942,4 +946,167 @@ it('规则来源复核在零派发后重查版本，修正后只派发原批次�
   expect(f.http.saves).toHaveLength(1)
   expect(f.dataSet.saveJournal.batchId).toBe(batch)
   expect(f.closed).toHaveBeenCalledWith('规则已保存并回读确认')
+})
+
+
+it.each(['换键','改版','改期','停用','跨应用','换节点','换来源版本','事件替换','改结果','增结果','换账套','撤权'])(
+  '启用回执已确认后独立复核发现%s，只重查原引用，不重发', async mode => {
+    const f = await open(true)
+    const records = f.http.records
+    records['Bil_Dimension_Source_Binding'] = [anchor()]
+    f.rule.updateEditingValue('R1','status',true)
+    const definition = records['Bil_Dimension_Definition']![0]!
+    const event = records['Bil_Dimension_Rule_Template']![0]!
+    const results = records['Bil_Dimension_Rule_Result']!
+    const before = structuredClone({definition,event,results})
+    f.http.beforeSave = async () => {
+      if (mode === '换键') definition['id'] = 'D2'
+      if (mode === '改版') definition['version_no'] = 8
+      if (mode === '改期') definition['effective_from'] = '2024-01-01'
+      if (mode === '停用') definition['status'] = false
+      if (mode === '跨应用') records['Bil_Dimension_Source_Binding'] = [anchor({source_application_id:'OTHER'})]
+      if (mode === '换节点') records['Bil_Dimension_Source_Binding'] = [anchor({source_node_id:'N2'})]
+      if (mode === '换来源版本') records['Bil_Dimension_Source_Binding'] = [anchor({binding_version:2})]
+      if (mode === '事件替换') event['rowid'] = 'other-event'
+      if (mode === '改结果') results[0]!['dim_code'] = 'other'
+      if (mode === '增结果') results.push({...results[0],rowid:'R2'})
+      if (mode === '换账套') results[0]!['account_set_id'] = 'other'
+      if (mode === '撤权') f.http.hiddenFields['Bil_Dimension_Definition'] = ['version_no']
+    }
+    await f.click('保存规则')
+    expect(f.http.saves).toHaveLength(1)
+    expect(f.closed).not.toHaveBeenCalled()
+    expect(document.body.textContent).toContain('保存已确认，但回读失败')
+    expect(document.body.textContent).not.toContain('other-event')
+    await f.click('重试回读')
+    expect(f.closed).not.toHaveBeenCalled()
+    records['Bil_Dimension_Source_Binding'] = [anchor()]
+    records['Bil_Dimension_Definition'] = [before.definition]
+    records['Bil_Dimension_Rule_Template'] = [before.event]
+    records['Bil_Dimension_Rule_Result'] = before.results
+    f.http.hiddenFields['Bil_Dimension_Definition'] = []
+    await f.click('重试回读')
+    expect(f.closed).toHaveBeenCalledWith('规则已保存并回读确认')
+    expect(f.http.saves).toHaveLength(1)
+  })
+
+it('启用前未编辑结果已被另一人换码，拒绝派发，原规则可修正', async () => {
+  const f = await open(true)
+  f.http.records['Bil_Dimension_Source_Binding'] = [anchor()]
+  f.rule.updateEditingValue('R1','status',true)
+  const result = f.http.records['Bil_Dimension_Rule_Result']![0]!
+  result['dim_code'] = 'other'
+  await f.click('保存规则')
+  expect(f.http.saves).toHaveLength(0)
+  expect(document.body.textContent).toContain('规则结果')
+  expect(f.rule.getEditingRow('R1')?.['status']).toBe(true)
+  result['dim_code'] = 'cost'
+  await f.click('保存规则')
+  expect(f.closed).toHaveBeenCalledWith('规则已保存并回读确认')
+  expect(f.http.saves).toHaveLength(1)
+})
+
+it('失联后核原启用回执，不能用已换版的同码定义确认本次引用', async () => {
+  const f = await open(true)
+  f.http.records['Bil_Dimension_Source_Binding'] = [anchor()]
+  f.rule.updateEditingValue('R1','status',true)
+  f.http.failAfterWrite = true
+  await f.click('保存规则')
+  expect(f.rule.hasUnconfirmedSave).toBe(true)
+  f.http.records['Bil_Dimension_Definition'] = [{...validRuleDefinition(), version_no:8}]
+  await f.click('核验原保存结果')
+  expect(f.rule.hasUnconfirmedSave).toBe(false)
+  expect(f.closed).not.toHaveBeenCalled()
+  expect(document.body.textContent).toContain('保存已确认，但回读失败')
+  f.http.records['Bil_Dimension_Definition'] = [validRuleDefinition()]
+  await f.click('重试回读')
+  expect(f.closed).toHaveBeenCalledWith('规则已保存并回读确认')
+  expect(f.http.saves).toHaveLength(1)
+})
+
+
+it('独立重开只读查看本次定义，跨期换键重新读取，改稿后撤下上次结论', async () => {
+  const first = await open(true)
+  first.http.records['Bil_Dimension_Source_Binding'] = [anchor()]
+  first.rule.updateEditingValue('R1','status',true)
+  await first.click('保存规则')
+  expect(first.closed).toHaveBeenCalledWith('规则已保存并回读确认')
+  const f = await open(true,true,first.http.records)
+  expect(f.runtime).not.toBe(first.runtime)
+  await f.click('核对当前引用')
+  expect(document.body.textContent).toContain('定义 D1，版本 7')
+  expect(document.body.textContent).toContain('业务发生时的版本')
+  f.http.records['Bil_Dimension_Definition'] = [
+    {...validRuleDefinition(),effective_to:'2020-01-01'},
+    {...validRuleDefinition(),id:'D2',version_no:8,effective_from:'2020-01-02'},
+  ]
+  await f.click('核对当前引用')
+  expect(document.body.textContent).toContain('定义 D2，版本 8')
+  expect(document.body.textContent).not.toContain('定义 D1，版本 7')
+  f.http.hiddenFields['Bil_Dimension_Definition'] = ['version_no']
+  await f.click('核对当前引用')
+  expect(document.body.textContent).not.toContain('定义 D2，版本 8')
+  f.http.hiddenFields['Bil_Dimension_Definition'] = []
+  await f.click('核对当前引用')
+  expect(document.body.textContent).toContain('定义 D2，版本 8')
+  f.result.updateEditingValue('RESULT1','dim_code','other')
+  await flushPromises()
+  expect(document.body.textContent).not.toContain('定义 D2，版本 8')
+  expect(f.http.saves).toHaveLength(0)
+})
+
+it('启用前账套已被更改，不能派发另一账套的规则', async () => {
+  const f = await open(true)
+  f.http.records['Bil_Dimension_Source_Binding'] = [anchor()]
+  f.rule.updateEditingValue('R1','status',true)
+  f.http.records['Bil_Dimension_Rule']![0]!['account_set_id'] = 'OTHER'
+  await f.click('保存规则')
+  expect(f.closed).not.toHaveBeenCalled()
+  expect(f.http.saves).toHaveLength(0)
+  expect(document.body.textContent).toContain('账套')
+})
+
+it('暂存字段也按原值回读，不用成功回执掩盖不同的规则名称', async () => {
+  const f = await open(true)
+  f.rule.updateEditingValue('R1','rule_name','原提交名称')
+  expect((await f.rule.applyEditingRows(['R1'])).success).toBe(true)
+  expect(f.rule.getDirtyChanges('R1')['rule_name']).toMatchObject({to:'原提交名称'})
+  f.http.beforeSave = async () => {
+    f.http.beforeDefinitionRead = async table => {
+      if (table === 'Bil_Dimension_Rule') f.http.records[table]![0]!['rule_name'] = '他人改名'
+    }
+  }
+  await f.click('保存规则')
+  expect(f.http.saves,document.body.querySelector('[role=alert]')?.textContent ?? '').toHaveLength(1)
+  expect(f.closed).not.toHaveBeenCalled()
+  expect(document.body.textContent).toContain('rule_name 回读不一致')
+  delete f.http.beforeDefinitionRead
+  f.http.records['Bil_Dimension_Rule']![0]!['rule_name'] = '原提交名称'
+  await f.click('重试回读')
+  expect(f.closed).toHaveBeenCalledWith('规则已保存并回读确认')
+  expect(f.http.saves).toHaveLength(1)
+})
+
+it.each(['改名','改账套','撤权','重写草稿'])('暂存规则在启用前遇到%s，保留本地修改且零派发', async mode => {
+  const f = await open(true)
+  f.http.records['Bil_Dimension_Source_Binding'] = [anchor()]
+  f.rule.updateEditingValue('R1','rule_name','待提交名称')
+  expect((await f.rule.applyEditingRows(['R1'])).success).toBe(true)
+  f.rule.updateEditingValue('R1','status',true)
+  const record = f.http.records['Bil_Dimension_Rule']![0]!
+  if (mode === '改名') record['rule_name'] = '其他名称'
+  if (mode === '改账套') record['account_set_id'] = 'OTHER'
+  if (mode === '撤权') f.http.hiddenFields['Bil_Dimension_Rule'] = ['rule_name']
+  if (mode === '重写草稿') {
+    let reads = 0
+    f.http.beforeDefinitionRead = async table => {
+      if (table === 'Bil_Dimension_Rule' && ++reads === 2) f.rule.updateEditingValue('R1','priority',9)
+    }
+  }
+  await f.click('保存规则')
+  expect(f.http.saves).toHaveLength(0)
+  expect(f.closed).not.toHaveBeenCalled()
+  expect(f.rule.getEditingRow('R1')).toMatchObject({rule_name:'待提交名称', status:true})
+  if (mode === '重写草稿') expect(f.rule.getEditingRow('R1')?.['priority']).toBe(9)
+  expect(f.button('保存规则').props('disabled')).toBe(false)
 })

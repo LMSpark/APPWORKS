@@ -82,6 +82,36 @@ function assertEventScope(view: DataView): void {
   }
 }
 
+/** 在本次规则编辑内比对的有效来源。不同应用的同名来源不能互换。 */
+type EventSource = SourceOrigin & Pick<DimensionSourceSavedBinding,'applicationId'|'nodeId'|'bindingVersion'|'payloadVersion'> & Readonly<{
+  /** 绑定业务编码，须与正式行键一起保持一致。 */
+  code: string
+  /** 只比较已读取的两端，不推定业务发生时间。 */
+  period: DimensionValidity
+}>
+
+/** 同一事件可有多个合法来源。复查保留交集，不据列表顺序选定生产来源。 */
+class ActiveRuleSources {
+  /** 只保留本次按事件查到的有效身份、版本和期间，不复制行凭据。 */
+  constructor(private readonly view: DataView, private readonly event: string, private readonly entries: ReadonlyMap<string, EventSource>) {}
+
+  /** 至少一个原应用、节点、来源及版本组合仍有效。 */
+  assertRetained(original: ActiveRuleSources): void {
+    const now = Date.now()
+    if (this.view === original.view && this.event === original.event && !this.view.destroyed) {
+      for (const [id, current] of this.entries) {
+        const prior = original.entries.get(id)
+        if (current.applicationId === prior?.applicationId && current.nodeId === prior.nodeId
+          && current.code === prior.code && current.sourceKind === prior.sourceKind && current.contractId === prior.contractId
+          && current.modelId === prior.modelId && current.modelMetaName === prior.modelMetaName
+          && current.bindingVersion === prior.bindingVersion && current.payloadVersion === prior.payloadVersion
+          && current.period.matches(prior.period) && current.period.contains(now)) return
+      }
+    }
+    throw Error('原事件的有效来源、应用、节点、版本或期间已变化，请重新核对')
+  }
+}
+
 /** 核对来源的正式身份及版本，区分原绑定交接和规则所需的任一可用来源。 */
 export class DimensionSourceBindings {
   /** 必须在本次查询中可见的列，含未被当前编辑器直接显示的字段。 */
@@ -94,23 +124,8 @@ export class DimensionSourceBindings {
       payloadVersion: readDimensionVersion(row, '事件载荷', 'payload_version')}
   }
 
-  /** 只核已返回的候选。身份或版本失效只淘汰该行，读权限与查询失败由整次查询处理。 */
-  private static validIdentity(row: Readonly<DataRow>): boolean {
-    try {
-      identity(row['id'], '行键')
-      identity(row['binding_code'], '绑定编码')
-      identity(row['source_application_id'], '应用键')
-      identity(row['source_node_id'], '节点键')
-      sourceOrigin(row)
-      this.versions(row)
-      return true
-    } catch {
-      return false
-    }
-  }
-
   /** 启用前独立查找同事件的有效来源。调用方负责返回后核原编辑实例和原事件。 */
-  static async requireActive(view: DataView, eventCode: string, enabled: (row: Readonly<DataRow>, field: string) => boolean): Promise<void> {
+  static async requireActive(view: DataView, eventCode: string, enabled: (row: Readonly<DataRow>, field: string) => boolean): Promise<ActiveRuleSources> {
     identity(eventCode, '事件编码')
     assertEventScope(view)
     let rows: DataRow[]
@@ -121,10 +136,24 @@ export class DimensionSourceBindings {
     }
     assertEventScope(view)
     const now = Date.now()
-    if (!rows.some(row => row['event_code'] === eventCode && enabled(row, 'status')
-      && this.validIdentity(row) && DimensionValidity.read(row)?.contains(now))) {
-      throw Error('启用规则须存在身份完整且在有效期内的已启用来源锚点')
+    const entries = new Map<string, EventSource>()
+    for (const row of rows) {
+      if (row['event_code'] !== eventCode || !enabled(row, 'status')) continue
+      const period = DimensionValidity.read(row)
+      if (!period?.contains(now)) continue
+      // 单个不合格候选不能阻止同一事件的其他有效来源。
+      let id: string, source: EventSource
+      try {
+        id = identity(row['id'], '行键')
+        source = {code: identity(row['binding_code'], '绑定编码'), period,
+          applicationId: identity(row['source_application_id'], '应用键'), nodeId: identity(row['source_node_id'], '节点键'),
+          ...sourceOrigin(row), ...this.versions(row)}
+      } catch {continue}
+      if (entries.has(id)) throw Error('来源锚点正式键重复')
+      entries.set(id,source)
     }
+    if (!entries.size) throw Error('启用规则须存在身份完整且在有效期内的已启用来源锚点')
+    return new ActiveRuleSources(view,eventCode,entries)
   }
 
   /** 只解释受支持的协议格式。已有配置版本同样按精确正整数读取，用于版本排序和原草稿复查。 */

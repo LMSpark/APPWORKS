@@ -76,6 +76,9 @@ describe('原会话工具消息只读回查', () => {
       const restored=restoreAiToolReceipt(pointer)
       expect(restored.matchesOwner('U')).toBe(true)
       expect(restored.matchesOwner('OTHER')).toBe(false)
+      expect(restored.includesCall('original','C1')).toBe(true)
+      expect(restored.includesCall('original','X')).toBe(false)
+      expect(restored.includesCall('different','C1')).toBe(false)
       const {conversationUserId,...rest}=data
       expect(()=>restoreAiToolReceipt(JSON.stringify({...rest,userId:conversationUserId}))).toThrow()
       const http=new AiTurnHttp()
@@ -92,7 +95,7 @@ describe('原会话工具消息只读回查', () => {
       http.responses.push(head,history.map((row,i)=>({...row,conversationId:'S1',id:i+1,seq:i+1})),head)
       if(mode==='original'||mode==='system'){
         expect(await restored.inspect(reader)).toEqual({items:[
-          {toolCallId:'C1',toolName:'apply',status:'recorded'},{toolCallId:'C2',toolName:'read',status:'recorded'}],next:'reply',replyObserved:true})
+          {toolCallId:'C1',toolName:'apply',status:'recorded'},{toolCallId:'C2',toolName:'read',status:'recorded'}],origin:'initial',next:'reply',replyObserved:true})
       }else await expect(restored.inspect(reader)).rejects.toThrow()
       expect(http.requests.every(row=>row.method==='GET')).toBe(true)
     })
@@ -146,6 +149,34 @@ describe('原会话工具消息只读回查', () => {
       ['recorded',mode==='arguments'?'conflict':'recorded'])
     expect(result.replyObserved).toBe(mode==='chain')
     expect(JSON.stringify(result)).not.toMatch(/秘密甲|秘密乙|工单内容|下一组结果|后续回复/)
+  })
+
+
+  it.each(['origin','complete','parallel','missing','answer','empty','unrelated','absent'])('以首条需求追溯当前指令，前一组未闭合不能领走后到答复 %s',async mode=>{
+    const {prepareAiToolReceipt,restoreAiToolReceipt}=await import('../../../../agent')
+    const target=restoreAiToolReceipt((await prepareAiToolReceipt(request)).serialize())
+    const http=new AiTurnHttp()
+    const list:Row[]=[{role:'system',content:'系统'},{role:'user',content:'需求'}]
+    const instruction=(id:string)=>({...calls[0],id})
+    if(mode!=='origin'){
+      list.push({role:'assistant',toolCalls:JSON.stringify([instruction('prior'),instruction('peer')])},
+        {role:'tool',toolCallId:'peer',content:'并行结果'})
+      if(mode!=='missing'&&mode!=='unrelated')list.push({role:'tool',toolCallId:'prior',content:'前一组'})
+      if(mode==='unrelated'||mode==='parallel')list.push({role:'assistant',toolCalls:JSON.stringify([instruction('middle')])},
+        {role:'tool',toolCallId:'middle',content:'中间结果'})
+      if(mode==='answer'||mode==='empty')list.push({role:'assistant',content:mode==='answer'?'已经答复':''})
+    }
+    if(mode!=='absent')list.push(...messages.slice(1),{role:'tool',toolCallId:'C2',content:second.result})
+    list.push({role:'assistant',content:'后到答复'})
+    const current={...header,message_count:list.length}
+    http.responses.push(current,list.map((row,i)=>({...row,id:i+1,seq:i+1,conversationId:'S1'})),current)
+    const result=await target.inspect({scenarioId:'original',conversationUserId:'U',http,guard:()=>undefined})
+    const linked=['origin','complete','parallel'].includes(mode)
+    expect(result.replyObserved).toBe(linked)
+    expect(result.next).toBe(linked?'reply':'unknown')
+    expect(result.origin).toBe(mode==='origin'?'initial':linked?'continued':mode==='absent'?'missing':'interrupted')
+    expect(result.items.map(item=>item.status)).toEqual(mode==='absent'?['unconfirmed','unconfirmed']:['recorded','recorded'])
+    expect(http.requests.map(request=>request.method)).toEqual(['GET','GET','GET'])
   })
 
   it.each(['distinct','duplicate','overflow'])('按原始十进制区分 Long 编号 %s',async mode=>{

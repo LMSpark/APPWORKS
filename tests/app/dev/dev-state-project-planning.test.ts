@@ -51,7 +51,7 @@ describe('项目策划附件与人工采纳', () => {
     } finally { scope.stop() }
   })
 
-  it.each(['register','existing','wrong','late','scope','tenant','content','unknown','denied','progress','stale','empty-id','late-read','quarantine','bad-ack','changed'])('核对个人 DOCX 登记，保留原项目输入 %s',async mode=>{
+  it.each(['register','existing','wrong','late','late-closed','late-revision','late-denied','late-tenant','late-bytes','scope','tenant','content','unknown','denied','progress','stale','empty-id','late-read','quarantine','bad-ack','changed'])('核对个人 DOCX 登记，保留原项目输入 %s',async mode=>{
     const fixture=createBlueprintRuntimeDataSet('APP-A',blueprintRoot([], 'APP-A'))
     mockBlueprintScenarioFixture(fixture.dataSet)
     const scope=effectScope(), state=scope.run(()=>useDevState())!
@@ -64,7 +64,7 @@ describe('项目策划附件与人工采纳', () => {
       Object.defineProperty(file,'arrayBuffer',{value:async()=>new Uint8Array([97]).buffer})
       const asset={fileId:'aif_17',originalName:file.name,sizeBytes:1,statusVersion:2,status:'UPLOADED'}
       const calls:string[]=[]
-      let damaged=mode==='content'
+      let damaged=mode==='content'||mode==='late-bytes'
       httpFns.request.mockImplementation(async config=>{
         config.onTransportAttempt?.(true)
         calls.push(`${config.method} ${config.url}`)
@@ -75,7 +75,13 @@ describe('项目策划附件与人工采纳', () => {
           if(mode==='bad-ack')return {Code:200,Result:{}}
           if(mode==='changed')project.replaceProjectInfo({description:'changed'})
           if(mode==='denied')return {Code:403,Message:'无权登记'}
-          if(mode==='late'){state.closeProjectPlanningDocumentImportDialog();state.openProjectPlanningDocumentImportDialog()}
+          if(mode.startsWith('late')&&mode!=='late-read'){
+            state.closeProjectPlanningDocumentImportDialog()
+            if(mode==='late-revision')project.replaceProjectInfo({description:'其他版本'})
+            if(mode==='late-tenant')httpFns.fileTenant='changed'
+            if(mode!=='late-closed')state.openProjectPlanningDocumentImportDialog()
+            if(mode==='late-denied')return {Code:403,Message:'无权登记'}
+          }
           if(mode==='scope')httpFns.scopeToken='different'
           if(mode==='tenant')httpFns.fileTenant='changed'
           return {Code:200,Result:asset}
@@ -93,6 +99,7 @@ describe('项目策划附件与人工采纳', () => {
       })
       const known=mode==='existing'||mode==='wrong'?'aif_17':mode==='empty-id'?'':undefined
       await state.handleProjectPlanningDocumentFileSelected(file,known)
+      if(mode==='late-closed')state.openProjectPlanningDocumentImportDialog()
       const detail=state.planningFileReview.value
       const base='/api/ai/v1/files',item=`${base}/aif_17`
       if(['existing','register','progress'].includes(mode)){
@@ -102,18 +109,39 @@ describe('项目策划附件与人工采纳', () => {
       }else{
         expect(detail?.verified).not.toBe(true)
         if(mode==='wrong'||mode==='stale'||mode==='quarantine')expect(calls).not.toContain(`GET ${item}/download`)
-        if(mode==='late'||mode==='scope'||mode==='tenant')expect(calls).toEqual([`POST ${base}`])
+        if(mode==='scope'||mode==='tenant'||mode.startsWith('late')&&mode!=='late-read'){
+          expect(calls).toEqual([`POST ${base}`])
+          expect(detail?.fileId).toBeUndefined()
+          expect(detail?.text??'').not.toContain('aif_17')
+          if(['late-tenant','late-revision','tenant','scope'].includes(mode)){
+            expect(detail?.canCheck).not.toBe(true)
+            await state.recheckPlanningFile()
+            expect(calls).toEqual([`POST ${base}`])
+          }
+          if(mode==='late-denied')expect(detail?.pending).not.toBe(true)
+        }
         if(mode==='empty-id')expect(calls).toEqual([])
         if(mode==='denied')expect(detail?.text).toContain('无权登记')
         if(mode==='changed')expect(calls).toEqual([`POST ${base}`])
-        if(['content','unknown','bad-ack','late','late-read'].includes(mode)){
+        if(['content','unknown','bad-ack','late','late-read','late-closed','late-bytes'].includes(mode)){
           expect(detail?.pending).toBe(true)
-          expect(detail?.canCheck).toBe(mode==='content'||mode==='late-read')
-          damaged=false
+          const knownReceipt=mode==='content'||mode.startsWith('late')
+          expect(detail?.canCheck).toBe(knownReceipt)
+          damaged=mode==='late-bytes'
           await state.handleProjectPlanningDocumentFileSelected(file)
           await state.recheckPlanningFile()
           expect(calls.filter(call=>call.startsWith('POST'))).toHaveLength(1)
-          expect(state.planningFileReview.value?.verified).toBe(mode==='content'||mode==='late-read')
+          if(mode==='late-bytes'){
+            expect(state.planningFileReview.value?.verified).toBe(false)
+            damaged=false
+            await state.recheckPlanningFile()
+          }
+          expect(state.planningFileReview.value?.verified).toBe(knownReceipt)
+          if(knownReceipt){
+            expect(calls.slice(-3)).toEqual([`GET ${item}`,`GET ${item}/download`,`GET ${item}`])
+            expect(calls.filter(call=>call.startsWith('POST'))).toHaveLength(1)
+            expect(state.planningFileReview.value?.fileId).toBe('aif_17')
+          }
           if(mode==='bad-ack'||mode==='unknown')expect(calls).toHaveLength(1)
         }
       }
@@ -341,11 +369,11 @@ describe('项目策划附件与人工采纳', () => {
     } finally { files.mockRestore(); scope.stop() }
   })
 
-  it.each(['match','changed','hidden','chain','later','arguments','prepared'])('重开原项目从独立视图核候选，不把消息当成蓝图保存 %s',async mode=>{
+  it.each(['match','changed','hidden','chain','later','arguments','prepared','offline','offline-hidden','offline-expired'])('重开原项目从独立视图核候选，不把消息当成蓝图保存 %s',async mode=>{
     clearToolRecovery()
     const fixture=createBlueprintRuntimeDataSet('APP-A',blueprintRoot([
       node('A','甲','','APP-A','说明甲'),node('B','乙','','APP-A',mode==='changed'?'另一次编辑':'说明乙'),
-    ],'APP-A'),mode==='hidden'?{hiddenFields:['memo']}:{})
+    ],'APP-A'),mode==='hidden'||mode==='offline-hidden'?{hiddenFields:['memo']}:{})
     mockBlueprintScenarioFixture(fixture.dataSet)
     const scope=effectScope()
     try{
@@ -373,11 +401,30 @@ describe('项目策划附件与人工采纳', () => {
         {role:'assistant',content:'私有答复'},
       ].map((m,i)=>({...m,seq:i+1,id:i+1,conversationId:'S1'}))
       const head={id:'S1',agent_id:'agent',user_id:'OWNER',message_count:messages.length,status:1}
-      httpFns.request.mockResolvedValueOnce({Code:200,Result:head}).mockResolvedValueOnce(JSON.stringify({Code:200,Result:messages}))
+      if(mode.startsWith('offline'))httpFns.request.mockImplementationOnce(async()=>{
+        if(mode==='offline-expired')httpFns.scopeToken='relogin'
+        throw Error('私有答复')
+      })
+      else httpFns.request.mockResolvedValueOnce({Code:200,Result:head}).mockResolvedValueOnce(JSON.stringify({Code:200,Result:messages}))
         .mockResolvedValueOnce({Code:200,Result:head})
       await request.check()
       const detail=state.planningToolChecks.value[0]!.detail
-      expect(detail).toContain(mode==='hidden'?'B 不可读取，A 不可读取':mode==='changed'?'B 字段不符，A 现值相符':'B 现值相符，A 现值相符')
+      if(mode==='offline-expired'){
+        expect(detail).not.toMatch(/现值相符|原批保存回执|私有答复/)
+        expect(fixture.readWriteCount()).toBe(0)
+        return
+      }
+      if(mode.startsWith('offline')){
+        expect(detail).toContain('会话消息未核实')
+        expect(detail).not.toContain('消息已记录')
+        expect(httpFns.request).toHaveBeenCalledTimes(1)
+        httpFns.request.mockResolvedValueOnce({Code:200,Result:head}).mockResolvedValueOnce(JSON.stringify({Code:200,Result:messages}))
+          .mockResolvedValueOnce({Code:200,Result:head})
+        await request.check()
+        expect(state.planningToolChecks.value[0]!.detail).toMatch(/消息已记录.*原批保存回执待核/)
+        expect(httpFns.request).toHaveBeenCalledTimes(4)
+      }
+      expect(detail).toContain(mode==='hidden'||mode==='offline-hidden'?'B 不可读取，A 不可读取':mode==='changed'?'B 字段不符，A 现值相符':'B 现值相符，A 现值相符')
       if(mode==='arguments')expect(detail).toContain('冲突')
       if(mode==='prepared')expect(detail).toContain('未确认')
       if(mode==='later')expect(detail).toContain('连续工具组后已有答复')
@@ -392,7 +439,7 @@ describe('项目策划附件与人工采纳', () => {
     }finally{login.userId='';scope.stop();clearToolRecovery()}
   })
 
-  it.each(['fresh','user','tenant','app','project','conflict','corrupt','late','scope','sibling'])(
+  it.each(['fresh','user','tenant','app','project','conflict','corrupt','late','scope','sibling','detached'])(
     '刷新后新工作区独立恢复本人同应用原项目工具消息 %s',async mode=>{
       const fixture=createBlueprintRuntimeDataSet('APP-A',blueprintRoot([], 'APP-A'))
       mockBlueprintScenarioFixture(fixture.dataSet)
@@ -424,8 +471,9 @@ describe('项目策划附件与人工采纳', () => {
         const checks=state.planningToolChecks.value
         expect(checks).toHaveLength(mode==='sibling'?2:1)
         expect(checks[0]!.source).toMatch(/dispatch-id.*S1.*T_1/)
-        const head={id:'S1',agent_id:'agent',user_id:'OWNER',message_count:4,status:1}
+        const head={id:'S1',agent_id:'agent',user_id:'OWNER',message_count:mode==='detached'?5:4,status:1}
         const messages=[{role:'user',content:'私有策划内容'},
+          ...(mode==='detached'?[{role:'assistant',toolCalls:JSON.stringify([{type:'function',id:'prev',function:{name:'other',arguments:'{}'}}])}]:[]),
           {role:'assistant',toolCalls:JSON.stringify([{type:'function',id:'C',function:{name:'apply',arguments:'参数'}}])},
           {role:'tool',toolCallId:'C',content:mode==='conflict'?'不一致':'处理正文'},
           {role:'assistant',content:'回复正文'}].map((m,i)=>({...m,seq:i+1,id:i+1,conversationId:'S1'}))
@@ -439,12 +487,17 @@ describe('项目策划附件与人工采纳', () => {
         if(mode==='scope')expect(httpFns.request).not.toHaveBeenCalled()
         if(mode==='late'||mode==='scope')expect(detail).toContain('未能核实')
         else if(mode==='conflict')expect(detail).toContain('冲突')
+        else if(mode==='detached'){
+          expect(detail).toContain('消息已记录')
+          expect(detail).toContain('与原需求之间的工具记录不连续')
+          expect(detail).not.toContain('已查到后续答复')
+        }
         else expect(detail).toMatch(/消息已记录.*后续答复/)
         expect(httpFns.request.mock.calls.every(([request])=>request.method==='GET')).toBe(true)
         expect(fixture.save).not.toHaveBeenCalled()
         state.closeProjectPlanningDocumentImportDialog()
         state.openProjectPlanningDocumentImportDialog()
-        expect(state.planningToolChecks.value).toHaveLength(['conflict','late','scope','sibling'].includes(mode)?1:0)
+        expect(state.planningToolChecks.value).toHaveLength(['conflict','late','scope','sibling','detached'].includes(mode)?1:0)
         if(mode==='sibling')expect(state.planningToolChecks.value[0]?.source).toContain('sibling')
         expect(window.sessionStorage.getItem('spark_planning_tool_checks')).toContain('sibling')
       } finally {
@@ -463,7 +516,7 @@ describe('项目策划附件与人工采纳', () => {
     let notify:NonNullable<Parameters<typeof planningRunner.runProjectPlanningAiSession>[0]['events']>['onToolReceiptMissing']
     const inspect=vi.fn(async()=>{
       if(mode==='staleRead')available=false
-      return {items:[{toolCallId:'C',toolName:'apply',status:'recorded' as const}],next:'reply' as const,replyObserved:true}
+      return {origin:'initial' as const,items:[{toolCallId:'C',toolName:'apply',status:'recorded' as const}],next:'reply' as const,replyObserved:true}
     })
     const deliver=()=>notify?.({sessionId:'service',acceptedTurnId:'accepted',pendingTurnId:'accepted_1',
       requestId:'original-request',projectId:'APP-A',refreshable:true,available:()=>available,inspect})
@@ -523,7 +576,7 @@ describe('项目策划附件与人工采纳', () => {
     const fixture = createBlueprintRuntimeDataSet('APP-A', blueprintRoot([], 'APP-A'))
     mockBlueprintScenarioFixture(fixture.dataSet)
     const scope = effectScope(), state = scope.run(() => useDevState())!
-    const inspect=vi.fn(async()=>({next:'unknown' as const,replyObserved:false,items:[
+    const inspect=vi.fn(async()=>({origin:'initial' as const,next:'unknown' as const,replyObserved:false,items:[
       {toolCallId:'C',toolName:'apply',status:'recorded' as const},
       {toolCallId:'D',toolName:'review',status:'unconfirmed' as const},
     ]}))

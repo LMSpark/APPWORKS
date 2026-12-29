@@ -51,6 +51,8 @@ type ReceiptItem = Readonly<Pick<LowcodeAgentToolResult, 'toolCallId' | 'toolNam
 type ReceiptEvidence = Readonly<{
   /** 本批每一项的消息状态，不含工具输入和回传正文。 */
   items: readonly ReceiptItem[]
+  /** 当前指令是否由首条需求直接发起，或沿完整工具组接续。中断与查无指令分开。 */
+  origin:'initial'|'continued'|'interrupted'|'missing'
   /** reply 是后续答复，tools 是下一组指令，跨用户消息或缺项均为 unknown。 */
   next: 'reply' | 'tools' | 'unknown'
   /** 从本组沿连续且完整的工具组查到非空答复，不能充当服务终态。 */
@@ -63,6 +65,8 @@ export type AiToolReceiptReview = Readonly<{
   sessionId: string
   /** 只用于排除不属于当前服务用户的定位，仍须由服务核回原会话。 */
   matchesOwner(conversationUserId:string):boolean
+  /** 只核是否登记在本次原场景和工具组，不能代替会话或蓝图授权。 */
+  includesCall(scenarioId:string,toolCallId:string):boolean
   /** 仅序列化定位字段和摘要。重开时必须重新读取原消息，不得将其作为回执。 */
   serialize(): string
   /** 每次从本人会话重新取证，查询失败不可解释为没有回传。 */
@@ -77,7 +81,7 @@ type ReceiptTarget = Omit<ReceiptInput, 'toolResults'|'prompt'> & Readonly<{
   promptDigest:string
 }>
 type ReceiptScope = ReceiptTarget & ReceiptReader
-type ReceiptRow = ReceiptItem & Pick<ReceiptEvidence,'next'|'replyObserved'>
+type ReceiptRow = ReceiptItem & Pick<ReceiptEvidence,'origin'|'next'|'replyObserved'>
 type Snapshot = Readonly<{ count: number; version: number | null; status: number }>
 type RecordedCall = { name: string; instruction: number; arguments:string|undefined; digest?: string }
 const resource = { resourceType: 'service-query', resourceId: 'ai-turn:AiToolReceipt' } as const
@@ -166,7 +170,15 @@ async function recordedCalls(raw: unknown, target: ReceiptTarget, count: number)
       instruction = group.size ? index : undefined
     }
   }
-  return { calls, following, boundary }
+  // 后到的工具结果可以独立核对。只有从原需求连续到达的指令，才能继续认领后续答复。
+  const origin=(index:number|undefined):ReceiptEvidence['origin']=>{
+    if (index===undefined) return 'missing'
+    if (index===first+1) return 'initial'
+    let cursor:number|'reply'|undefined=first+1
+    while(typeof cursor==='number' && cursor<index) cursor=following.get(cursor)
+    return cursor===index?'continued':'interrupted'
+  }
+  return { calls, following, boundary, origin }
 }
 
 async function readSnapshot(scope: ReceiptScope, expected: readonly Expected[]): Promise<ReceiptRow[]> {
@@ -185,7 +197,7 @@ async function readSnapshot(scope: ReceiptScope, expected: readonly Expected[]):
     return result
   }
   const before = snapshot(await get('conversation'), scope)
-  const { calls, following, boundary } = await recordedCalls(await get('messages'), scope, before.count)
+  const { calls, following, boundary, origin:locate } = await recordedCalls(await get('messages'), scope, before.count)
   const after = snapshot(await get('conversation'), scope)
   if (before.count !== after.count || before.status !== after.status || before.version !== after.version) throw Error('原会话核验期间发生变化')
   let instruction: number | undefined
@@ -203,11 +215,12 @@ async function readSnapshot(scope: ReceiptScope, expected: readonly Expected[]):
   }))
   scope.guard()
   // 只沿本次助手指令后连续的整组结果前进。缺项、下一条用户消息或错误指令都切断链路。
-  const step = instruction !== undefined && items.every(item=>item.status==='recorded') ? following.get(instruction) : undefined
+  const origin=locate(instruction)
+  const step = instruction !== undefined && origin!=='interrupted' && items.every(item=>item.status==='recorded') ? following.get(instruction) : undefined
   const next = step==='reply'?'reply':typeof step==='number'?'tools':'unknown'
   let cursor=step
   while(typeof cursor==='number')cursor=following.get(cursor)
-  return items.map(item => ({ ...item, next,replyObserved:cursor==='reply' }))
+  return items.map(item => ({ ...item, origin,next,replyObserved:cursor==='reply' }))
 }
 
 async function inspect(scope: ReceiptScope, expected: readonly Expected[]): Promise<ReceiptEvidence> {
@@ -216,23 +229,25 @@ async function inspect(scope: ReceiptScope, expected: readonly Expected[]): Prom
   try {
     const view = ensureDataSetResourceView({
       dataSet, tableName: 'AiToolReceipt', resource,
-      columns: [{ name: 'toolCallId', primary: true }, { name: 'toolName' }, { name: 'status' }, { name: 'next' }, {name:'replyObserved'}]
+      columns: [{ name: 'toolCallId', primary: true }, { name: 'toolName' }, { name: 'status' }, {name:'origin'}, { name: 'next' }, {name:'replyObserved'}]
     })
     view.queryConfig = { ...view.queryConfig, pagination: 'none', cacheType: 'none' }
     bindDataSetReadonlyCommandQuery(view, { resource, guard: scope.guard, loadRows: () => readSnapshot(scope, expected) })
     const read = await view.requestRefresh({ defer: false })
     scope.guard()
     if (read.refreshStatus !== 'read' || view.loadingError || view.rows.length !== expected.length) throw Error('原工具消息未核实')
+    const origin=view.rows[0]?.['origin']
+    if(origin!=='initial'&&origin!=='continued'&&origin!=='interrupted'&&origin!=='missing')throw Error('原工具指令来源未核实')
     const next = view.rows[0]?.['next'],replyObserved=view.rows[0]?.['replyObserved']
     if(typeof replyObserved!=='boolean')throw Error('原指令答复状态未核实')
     if (next !== 'reply' && next !== 'tools' && next !== 'unknown') throw Error('原指令后续消息未核实')
     const items = view.rows.map((row, index): ReceiptItem => {
       const original = expected[index], status = row['status']
-      if (row['replyObserved']!==replyObserved || row['next'] !== next || !original || row['toolCallId'] !== original.toolCallId || row['toolName'] !== original.toolName ||
+      if (row['origin']!==origin || row['replyObserved']!==replyObserved || row['next'] !== next || !original || row['toolCallId'] !== original.toolCallId || row['toolName'] !== original.toolName ||
         (status !== 'unconfirmed' && status !== 'recorded' && status !== 'conflict')) throw Error('原工具分项不匹配')
       return Object.freeze({ toolCallId: original.toolCallId, toolName: original.toolName, status })
     })
-    return Object.freeze({ items: Object.freeze(items), next,replyObserved })
+    return Object.freeze({ items: Object.freeze(items), origin,next,replyObserved })
   } finally { dataSet.destroy() }
 }
 
@@ -242,6 +257,7 @@ function makeReview(target:ReceiptTarget,expected:readonly Expected[]):AiToolRec
   return Object.freeze({
     sessionId:target.sessionId,
     matchesOwner:(conversationUserId:string)=>conversationUserId===target.conversationUserId,
+    includesCall:(scenarioId:string,callId:string)=>target.scenarioId===scenarioId&&expected.some(item=>item.toolCallId===callId),
     serialize:()=>pointer,
     async inspect(reader: ReceiptReader) {
       if (reader.conversationUserId !== target.conversationUserId || reader.scenarioId !== target.scenarioId) throw Error('原本人或策划场景已变化')

@@ -630,12 +630,16 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     planningReview.value = undefined
     options.projectPlanningDocumentImportDialogVisible.value = false
     if (planningFeedback.value?.type !== 'success') planningFeedback.value = undefined
-    if (registration?.pendingRegistration) {
-      const canCheck = !!registration.fileId
-      planningFileReview.value = {pending:true,verified:false,canCheck,
-        text:canCheck ? '文件已登记，请只核对原件。' : '原文件登记结果待核，尚无可靠回执，请核实原操作，禁止重传。'}
-    } else releasePlanningFile()
+    retainPendingFile()
     options.projectPlanningDocumentFileName.value = ''
+  }
+
+  /** 重开只提供原命令的复查入口。没有新窗口的独立读取，不能显示原件键或沿用已核结论。 */
+  function retainPendingFile():void {
+    if (!registration?.pendingRegistration) { releasePlanningFile(); return }
+    const canCheck=!!registration.fileId
+    planningFileReview.value={pending:true,verified:false,canCheck,
+      text:canCheck?'文件已登记，请只核对原件。':'原文件登记结果待核，尚无可靠回执，请核实原操作，禁止重传。'}
   }
 
   /** 只给本次已确认结果提供可复制键。登记未知只能核原件，不能替换成新上传。 */
@@ -674,6 +678,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       workspace === options.currentEditor.value && options.projectPlanningDocumentImportDialogVisible.value
     const project = workspace.project, revision = project.revision
     materialDialog = dialog
+    let operation:typeof registration
     options.projectPlanningDocumentUploading.value = true
     try {
       if (file) {
@@ -684,13 +689,14 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         registration = preparePlanningDocument({
           file, projectId:options.projectId.value, session:options.ownerSession,
           ...(existingId === undefined ? {} : {existingId}),
-          current:()=> !disposed && materialDialog === planningDialogRevision.value && !!matchesOpenedPlan?.() &&
-            options.projectPlanningDocumentImportDialogVisible.value && workspace === options.currentEditor.value &&
-            workspace.project === project && project.revision === revision && !options.hasUnconfirmedBlueprintWrite() && !options.isBlueprintSaving(),
+          current:phase=> !disposed && workspace === options.currentEditor.value && workspace.project === project &&
+            project.revision === revision && !options.hasUnconfirmedBlueprintWrite() && !options.isBlueprintSaving() &&
+            (phase==='receipt'||(materialDialog===planningDialogRevision.value && !!matchesOpenedPlan?.() &&
+              options.projectPlanningDocumentImportDialogVisible.value)),
         })
         options.projectPlanningDocumentFileName.value = file.name
       }
-      const operation = registration
+      operation = registration
       if (!operation) return
       if (!file) planningFileReview.value = {
         pending:operation.pendingRegistration,verified:false,canCheck:true,text:'正在按原文件 ID 重新核对原件…',
@@ -712,6 +718,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       planningFileReview.value = {text,pending,verified:false,canCheck}
       options.addStatus(text,'error')
     } finally {
+      if (!current() && operation && registration===operation) retainPendingFile()
       options.projectPlanningDocumentUploading.value = false
     }
   }

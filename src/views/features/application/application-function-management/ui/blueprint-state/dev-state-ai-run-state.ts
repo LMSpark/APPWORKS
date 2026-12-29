@@ -101,14 +101,16 @@ export function createPlanningToolChecks(host:PlanningCheckHost) {
         const {items,next,nodes,replyObserved}=result
         guard()
         const labels = {recorded:'消息已记录',conflict:'同号参数、内容或名称冲突',unconfirmed:'未确认'} as const
-        const results = items.map(row=>`${row.toolName}（${row.toolCallId}）${labels[row.status]}`).join('，')
+        const results = items===null?'会话消息未核实':items.map(row=>`${row.toolName}（${row.toolCallId}）${labels[row.status]}`).join('，')
         const follow = {reply:'已查到后续答复',tools:'已查到下一组工具指令',unknown:'后续消息待核'} as const
         const nodeLabels={matched:'现值相符',unreadable:'不可读取',identity:'身份不符',missing:'未查到',duplicate:'不唯一',different:'字段不符'}
         const receipt=result.blueprintReceipt==='confirmed'?'原批保存回执已核实。':'原批保存回执待核。'
         const observed=nodes===undefined?'':receipt+(nodes===null?'节点独立回读未完成。':
           `节点核对：${nodes.map(node=>`${node.nodeId} ${nodeLabels[node.state]}`).join('，')}。`)
         const chain=next==='tools'?(replyObserved?'，连续工具组后已有答复':'，后续答复待核'):''
-        detail = `${results}。${follow[next]}${chain}。${observed}生成终态须另核。勿重发。`
+        const origin=result.origin==='interrupted'?'与原需求之间的工具记录不连续。':
+          result.origin==='missing'?'尚未找到原工具指令。':''
+        detail = `${results}。${origin}${follow[next]}${chain}。${observed}生成终态须另核。勿重发。`
         if (canReleaseToolCheck(result)) {
           const list = receipts(workspace)
           list.value = list.value.filter(row=>row!==review)

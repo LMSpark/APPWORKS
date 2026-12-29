@@ -12751,6 +12751,12 @@
 - 收回 `data-view.ts` 文件大小基线；剩余公共键收成 `DataViewKey`。导航、`disabledWhenRow`、工具栏按钮和动作能力解析只认显式当前行。行内按钮仍用本次触发行。补同页双实例重载反例。复跑取消与退出用例。首轮全量 6 项因行内 host-command 丢失触发行失败，修正后定向通过。第二轮全量 1 项查询预览超时，原文件 29 项通过。定版根测试 `--maxWorkers=3` 953 文件 20,930 项通过。spark-data 1,980 项、spark-component 423 项、spark-project-model 452 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
 - 未写知识库。2027-01-22 回填 30 天存活，复查裸键编译失败、自动当前行零跳转、工具栏删除禁用、双实例重载隔离及已发事项不被退出撤销。
 
+### 2026-12-30 第 1349 批 策划登记迟回和工具接续
+
+- 中高复杂度。12 月 30 日 01:38 至 02:26，约 47 分钟。工作包 02、20 一个合并批。[实施和验收](data-space-retirement-ledger.md#appworks-ai-1349)。
+- 三轮复核。先复现关窗、工具断链和会话不可用，再核本人授权与原批接收，最后交叉验证工作台和宿主。修正静态检查及 MessageEvidence 说明。重新生成后本批无新增说明缺口。人工改码 0 次，未新增知识库规则。2027-01-29 回填 30 天存活、返修和回退。
+- 改前与定版 `pnpm run typecheck` 通过。`spark-ai` 类型检查及全包 39 个文件、439 例通过。两组 `verify:cross-layer` 分别通过包 91 例与工作台 89 例、包 91 例与 AI 宿主 37 例。DOCX 定向 21 例通过。7 个漏传、错传和改写只读结果的编译反例均按预期报错。ClassModel 正式生成后核清单及分片，消息来源和文件操作阶段均为明确枚举，53 处说明缺口未涉及本批文件。`pnpm run verify` 通过，含 ClassModel 66 例和 625 个端点、265 处调用登记。门禁期间补充一条类型说明，核实差异后重新生成并复核类型。`pnpm run test:run --maxWorkers=4 --reporter=verbose` 定版一次通过 958 个文件、21,746 例。定版检查退出码均为 0。
+
 ### 2026-12-30 第 1348 批 审批退回重办与双方查证
 
 - 中高复杂度。12 月 30 日 00:45 至 01:36，约 51 分钟。工作包 16 一个合并批。[实施和验收](data-space-retirement-ledger.md#appworks-approval-1348)。

@@ -520,7 +520,7 @@ describe('ai-turn-bridge', () => {
       .mockResolvedValueOnce({Code:200,Result:head})
     const reader={scenarioId:'workspace',guard:()=>undefined}
     await expect(review.inspect({...reader,scenarioId:'other'})).rejects.toThrow()
-    await expect(review.inspect(reader)).resolves.toEqual({items:[{toolCallId:'CALL',toolName:'model_script',status:'recorded'}],next:'unknown',replyObserved:false})
+    await expect(review.inspect(reader)).resolves.toEqual({items:[{toolCallId:'CALL',toolName:'model_script',status:'recorded'}],origin:'initial',next:'unknown',replyObserved:false})
     expect(bridge.read.mock.calls.map(([config])=>config.url)).toEqual([
       '/api/ai/v1/conversations/SSE-SESSION','/api/ai/v1/conversations/SSE-SESSION/messages','/api/ai/v1/conversations/SSE-SESSION',
     ])
@@ -613,8 +613,14 @@ describe('ai-turn-bridge', () => {
               .mockResolvedValueOnce({Code:200,Result:head})
             return entry.inspect({scenarioId:'space',guard:()=>undefined,blueprintView:owner.view})
           }
-          expect(await check(original)).toMatchObject({replyObserved:true,nodes:[{nodeId:'CHILD-A',state:'matched'}],blueprintReceipt:'unconfirmed'})
+          expect(await check(original)).toMatchObject({origin:'continued',replyObserved:true,nodes:[{nodeId:'CHILD-A',state:'matched'}],blueprintReceipt:'unconfirmed'})
           confirmed=true
+          const binding={scenarioId:'space',guard:()=>undefined,blueprintView:owner.view}
+          await expect(original.inspect({...binding,scenarioId:'wrong'})).rejects.toThrow('场景')
+          bridge.read.mockRejectedValueOnce(Error('断网'))
+          expect(await original.inspect(binding)).toMatchObject({origin:'unavailable',items:null,replyObserved:false,
+            nodes:[{nodeId:'CHILD-A',state:'matched'}],blueprintReceipt:'confirmed'})
+          expect(restorePlanningToolChecks('P')).toHaveLength(1)
           expect((await check(restored)).blueprintReceipt).toBe('unconfirmed')
           expect(restorePlanningToolChecks('P')).toHaveLength(1)
           expect((await check(original)).blueprintReceipt).toBe('confirmed')

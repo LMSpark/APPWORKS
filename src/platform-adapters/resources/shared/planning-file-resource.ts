@@ -10,6 +10,9 @@ import {AjaxResultError, isRecord, requestAjaxResult} from '@spark-appworks/spar
 import {fingerprint} from '../../api/request-input-shared'
 import {lowcodeApi, lowcodeHttp} from '../../lowcode-http'
 
+/** 文件交互必须在原窗口。已发送的登记回执只归原工作区和修订。 */
+export type PlanningFilePhase = 'interaction'|'receipt'
+
 /** 保留原工作区身份、执行域和本次选中的唯一原件，文件不进入命令行。 */
 type PlanningSource = Readonly<{
   /** 当前工作区持有的正式数据空间，原件核对不得提交它的草稿。 */
@@ -18,8 +21,8 @@ type PlanningSource = Readonly<{
   executionProjectId: string
   /** 用户主动选择的原件，仅显式登记时上传。 */
   file: File
-  /** 阻止失效蓝图或过期会话继续派发和接纳结果。 */
-  assertCurrent: () => void
+  /** 已派发的原登记可在窗口关闭后接收回执。派发和原件读取仍要求当前窗口。 */
+  assertCurrent: (phase:PlanningFilePhase) => void
   /** 用户持有的原文件键，提供时只允许读取。 */
   existingId?: string
 }>
@@ -52,11 +55,12 @@ export function createPlanningFileResource(input: PlanningSource) {
   if (!scenarioId || !executionProjectId || scope.headers['X-AppId'] !== executionProjectId) throw Error('项目策划文件缺少原执行域')
   const existingId = input.existingId === undefined ? undefined : fileKey(input.existingId)
   let disposed = false
-  const guard = () => {
-    input.assertCurrent()
+  const check = (phase:PlanningFilePhase) => {
+    input.assertCurrent(phase)
     const current = lowcodeApi.readRequestScope()
     if (original.destroyed || disposed || fingerprint(current) !== identity) throw Error('项目策划文件执行域已失效')
   }
+  const guard = () => check('interaction')
   guard()
   const dataSet = DataSet.fromJson({scenarioId,tables:{}})
   const request = {
@@ -110,8 +114,10 @@ export function createPlanningFileResource(input: PlanningSource) {
   }
   const upload = existingId ? undefined : ensureDataSetResourceView({dataSet,tableName:'PlanningFileRegistration',resource:register,
     columns:[{name:'commandId',primary:true},...fields]})
+  // 仅登记命令收到有效返回后，允许原租约接收。不能据此触发下载或向新窗口交付旧结论。
+  let returned=false
   if (upload) bindDataSetCommandSubmit(upload,{
-    resource:register,guard,createKey:()=>crypto.randomUUID(),inputFields:['originalName','sizeBytes'],
+    resource:register,guard:()=>check(returned?'receipt':'interaction'),createKey:()=>crypto.randomUUID(),inputFields:['originalName','sizeBytes'],
     allowAbandonUnconfirmed:false,retainConfirmedOnRefresh:true,
     isUnconfirmed:error=>error instanceof FileUploadUnconfirmed,
     submit:async row=>{
@@ -121,7 +127,10 @@ export function createPlanningFileResource(input: PlanningSource) {
       form.append('file',file)
       try {
         const value = await requestAjaxResult(lowcodeHttp,{...request,url:'/api/ai/v1/files',method:'POST',data:form})
-        return {...row,...registration(value)}
+        const record=registration(value)
+        if (record.originalName!==file.name || record.sizeBytes!==file.size) throw Error('登记回执与原文件不符')
+        returned=true
+        return {...row,...record}
       } catch(error) {
         if (error instanceof AjaxResultError && error.code > 0 && (error.code < 500 || error.code > 599)) throw error
         throw new FileUploadUnconfirmed('登记结果未知，未取得可靠的文件 ID，禁止重传',{cause:error})
@@ -137,6 +146,7 @@ export function createPlanningFileResource(input: PlanningSource) {
       if (!upload) throw Error('只读核对不能上传')
       try {
         const row = await submitDataSetCommand(upload,{originalName:file.name,sizeBytes:file.size},{assertCurrent:guard,onOwnerAdmitted:()=>{admitted=true}})
+        check('receipt')
         receipt = registration(row)
         return receipt
       }catch(error){

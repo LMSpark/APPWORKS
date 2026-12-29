@@ -92,14 +92,14 @@
     {
       "expression": "/api/ai/v1/conversations/{dynamic}/messages",
       "sourceFile": "packages/spark-ai/src/agent/conversation/turn/ai-tool-receipt.ts",
-      "sourceLine": 178,
+      "sourceLine": 190,
       "scope": "package",
       "pathCandidateCount": 1
     },
     {
       "expression": "/api/ai/v1/conversations/{dynamic}",
       "sourceFile": "packages/spark-ai/src/agent/conversation/turn/ai-tool-receipt.ts",
-      "sourceLine": 179,
+      "sourceLine": 191,
       "scope": "package",
       "pathCandidateCount": 3
     },
@@ -221,53 +221,53 @@
     {
       "expression": "/api/ai/v1/conversations/S1/messages",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
-      "sourceLine": 179,
+      "sourceLine": 210,
       "scope": "test"
     },
     {
       "expression": "/api/ai/v1/turns/B",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
-      "sourceLine": 248,
+      "sourceLine": 279,
       "scope": "test"
     },
     {
       "expression": "/api/ai/v1/turns/B",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
-      "sourceLine": 275,
+      "sourceLine": 306,
       "scope": "test"
     },
     {
       "expression": "/api/ai/v1/agents",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
-      "sourceLine": 284,
+      "sourceLine": 315,
       "scope": "test",
       "method": "GET"
     },
     {
       "expression": "/api/ai/v1/turns/turn%2Fa%20b",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
-      "sourceLine": 310,
+      "sourceLine": 341,
       "scope": "test",
       "method": "GET"
     },
     {
       "expression": "/api/ai/v1/turns",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
-      "sourceLine": 340,
+      "sourceLine": 371,
       "scope": "test",
       "method": "POST"
     },
     {
       "expression": "/api/ai/v1/turns/T1",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
-      "sourceLine": 478,
+      "sourceLine": 509,
       "scope": "test",
       "method": "GET"
     },
     {
       "expression": "/api/ai/v1/turns/T1",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
-      "sourceLine": 497,
+      "sourceLine": 528,
       "scope": "test",
       "method": "GET"
     },
@@ -1771,7 +1771,7 @@
     {
       "expression": "/api/ai/v1/files/{dynamic}",
       "sourceFile": "src/platform-adapters/resources/shared/planning-file-resource.ts",
-      "sourceLine": 82,
+      "sourceLine": 86,
       "scope": "app-composition",
       "method": "GET",
       "pathCandidateCount": 2,
@@ -1780,7 +1780,7 @@
     {
       "expression": "/api/ai/v1/files/{dynamic}/download",
       "sourceFile": "src/platform-adapters/resources/shared/planning-file-resource.ts",
-      "sourceLine": 86,
+      "sourceLine": 90,
       "scope": "app-composition",
       "method": "GET",
       "pathCandidateCount": 1,
@@ -1789,7 +1789,7 @@
     {
       "expression": "/api/ai/v1/files",
       "sourceFile": "src/platform-adapters/resources/shared/planning-file-resource.ts",
-      "sourceLine": 123,
+      "sourceLine": 129,
       "scope": "app-composition",
       "method": "POST",
       "pathCandidateCount": 2,

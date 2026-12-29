@@ -79,21 +79,34 @@ export type AgentToolReceipt = Pick<AiToolReceiptReview,'sessionId'> & Pick<NonN
   /** 使用当前工作区读取，不依赖已释放的旧工作区。 */
   inspect(binding:ReceiptBinding):Promise<ToolCheckResult>
 }>
+/** 原工具组在本人会话中逐项读到的消息和接续状态，不能证明蓝图已保存。 */
+type MessageEvidence=Awaited<ReturnType<AiToolReceiptReview['inspect']>>
 
-/** 分开记录消息、连续答复和独立节点查询。节点状态不证明原提交。 */
-type ToolCheckResult=Awaited<ReturnType<AiToolReceiptReview['inspect']>> & (
-  | Readonly<{
-    /** 纯工具消息没有待核蓝图节点，禁止填入空列表冒充已读。 */ nodes?:never
-    /** 本组未采纳蓝图，不能携带其他请求的保存状态。 */ blueprintReceipt?:never
-  }>
-  | Readonly<{
-    /** 仅原请求接收保存确认。刷新后节点同值不能认定已保存。 */ blueprintReceipt:'confirmed'|'unconfirmed'
-    /** 原候选涉及的节点。null 表示未能独立回读。 */ nodes:Awaited<ReturnType<BlueprintObservation['inspect']>>|null
-  }>)
+/** 同一批次的保存回执与现值分开。节点读取失败不能当作零个节点。 */
+type BlueprintEvidence=Readonly<{
+  /** 只由原请求接收保存确认，刷新后同值不能证明保存。 */
+  blueprintReceipt:'confirmed'|'unconfirmed'
+  /** 本次独立读取的逐节点证据。null 表示本次未能读取。 */
+  nodes:Awaited<ReturnType<BlueprintObservation['inspect']>>|null
+}>
+
+/** 会话失败时仍可独立核蓝图。消息不可用与原查询没有某项回传分开。 */
+type ToolCheckResult=
+  | MessageEvidence & Readonly<{nodes?:never;blueprintReceipt?:never}>
+  | BlueprintEvidence & (MessageEvidence | Readonly<{
+      /** 本次没有可交付的会话证据，不能据此清除原组。 */
+      origin:'unavailable'
+      /** 不用空数组表示消息查询失败。 */
+      items:null
+      /** 尚不能核实后续指令。 */
+      next:'unknown'
+      /** 不得据节点现值认领生成结果。 */
+      replyObserved:false
+    }>)
 
 /** 采纳过的命令必须同时有原批确认和按键读回，节点现值相同不能代替原回执。 */
 export function canReleaseToolCheck(result:ToolCheckResult):boolean {
-  return result.replyObserved&&result.items.length>0&&result.items.every(item=>item.status==='recorded')
+  return (result.origin==='initial'||result.origin==='continued')&&result.replyObserved&&result.items.length>0&&result.items.every(item=>item.status==='recorded')
     &&(result.nodes===undefined||(result.blueprintReceipt==='confirmed'&&result.nodes!==null&&result.nodes.length>0&&result.nodes.every(node=>node.state==='matched')))
 }
 
@@ -427,15 +440,22 @@ function bindToolReview(review:AiToolReceiptReview, identity:ReturnType<typeof c
         binding.guard()
         if (!identity.available()) throw Error('原会话登录或应用范围已失效')
       }
-      const result=await review.inspect({conversationUserId:identity.conversationUserId,scenarioId:binding.scenarioId,http:lowcodeHttp,guard})
       guard()
       const target=turns.blueprint
-      let evidence:ToolCheckResult=result
+      if(target&&!review.includesCall(binding.scenarioId,target.callId))throw Error('蓝图候选与原工具组或场景不符')
+      const messages=review.inspect({conversationUserId:identity.conversationUserId,scenarioId:binding.scenarioId,http:lowcodeHttp,guard})
+      let evidence:ToolCheckResult
       if(target){
-        const nodes=binding.blueprintView&&result.items.some(item=>item.toolCallId===target.callId)
-          ?await readPlanningNodes(binding.blueprintView,target,guard).catch(()=>null):null
+        // 会话消息、原保存确认与节点现值有各自的来源。核节点仍须通过当前工作区的授权视图。
+        const result=await messages.catch(()=>({origin:'unavailable',items:null,next:'unknown',replyObserved:false} as const))
         guard()
-        evidence=Object.freeze({...result,nodes,blueprintReceipt:turns.confirmed?.()===true?'confirmed':'unconfirmed'})
+        const nodes=binding.blueprintView?await readPlanningNodes(binding.blueprintView,target,guard).catch(()=>null):null
+        guard()
+        const blueprintReceipt=turns.confirmed?.()===true?'confirmed':'unconfirmed'
+        evidence=Object.freeze({...result,nodes,blueprintReceipt})
+      }else{
+        evidence=await messages
+        guard()
       }
       if (canReleaseToolCheck(evidence)) finish()
       return evidence

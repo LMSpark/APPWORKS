@@ -20,6 +20,7 @@ import type {
 } from '@spark-appworks/spark-app'
 import type { AiAgentHost, AiAgentToolCallOrigin, AiAgentToolCallRecord } from '@spark-appworks/spark-ai/agent'
 import { createAiAgentHost } from '@spark-appworks/spark-ai/agent'
+import { blueprintObservation } from '@spark-appworks/spark-project-model'
 import type { ProjectBlueprint, ProjectBlueprintTreeNodeData, ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import {
@@ -179,18 +180,21 @@ async function runBoundPlanningSession(
     'requirementOverride' in command || 'scopeNodeIds' in command || 'includeEmptyRequirement' in command)) {
     throw new Error('策划窗口必须使用原蓝图视图和已确认材料')
   }
+  let dataViewBlueprintSaved: boolean | undefined
   const receive = command.events?.onToolReceiptMissing
   const receiptData = dataViewOwner?.dataSet
   const scenarioId = receiptData?.scenarioId
   const receipt = receive && receiptData && scenarioId ? {
     projectId,requestId,
+    blueprintConfirmed:()=>dataViewBlueprintSaved===true,
     receive:(review:AgentToolReceipt) => receive({...review,projectId,requestId}), scenarioId, guard: () => {
       if (receiptData.destroyed || dataViewOwner.dataSet !== receiptData || receiptData.scenarioId !== scenarioId ||
         editor.project.projectId !== projectId) throw Error('原策划工作区已失效')
     },
   } : undefined
+  const callbacks=receipt&&!command.host?createAiAgentTurnCallbacks({receipt}):undefined
   const aiAgentHost = command.host ?? createAiAgentHost({
-    turnCallbacks: createAiAgentTurnCallbacks(receipt ? {receipt} : {}), maxToolRounds: 16,
+    turnCallbacks: callbacks??createAiAgentTurnCallbacks(), maxToolRounds: 16,
   })
 
   // 关闭的窗口不能再同步工作区。正式树也可能带回不同的根需求或附件。
@@ -219,7 +223,8 @@ async function runBoundPlanningSession(
     command.scopeNodeIds !== undefined ? 'explicit' : command.includeEmptyRequirement ? 'all' : 'material')
   const session = new PlanningToolSession()
   type AcceptedCandidate = Pick<PlanningReview, 'candidateId'> & Pick<ProjectPlanningAiRunResult, 'toolCall'>
-  const accepted = new WeakMap<PlanningReview['commands'], AcceptedCandidate>()
+  type Decision=Readonly<{origin:AcceptedCandidate;begin:(()=>void)|undefined}>
+  const accepted = new WeakMap<PlanningReview['commands'], Decision>()
   const commandState: { started?: AcceptedCandidate } = {}
   const origin = () => ({requestId, ...commandState.started})
   let confirmedObjects: ProjectPlanningAiRunResult['confirmedObjects']
@@ -256,7 +261,6 @@ async function runBoundPlanningSession(
       })))
     }
   }
-  let dataViewBlueprintSaved: boolean | undefined
   let confirmedPlan: ProjectPlanningAiRunResult['matchesConfirmedPlan']
   let dataViewCompletionSnapshot: Readonly<{
     projectId: string
@@ -272,8 +276,22 @@ async function runBoundPlanningSession(
       const decision = await command.reviewBlueprintChanges?.(Object.freeze({
         ...change, requestId, candidateId, definitionSource, planningInput, userMessage,
       }))
-      if (decision !== true || !session.active) return false
-      accepted.set(change.commands, {candidateId, ...(change.toolCall ? {toolCall: change.toolCall} : {})})
+      const active=()=>session.active
+      if (decision !== true || !active()) return false
+      let begin:(()=>void)|undefined
+      if(callbacks){
+        const toolCall=change.toolCall
+        if(!toolCall?.callId||!toolCall.serviceTurn)throw Error('原蓝图命令缺少服务轮次或工具调用号')
+        if(!dataViewOwner)throw Error('原蓝图工作区已失效')
+        // 新增命令的可选默认值在模型未输出时不会提交，复查只包含实际提交范围和原父键。
+        const commands=change.commands.map(item=>item.kind!=='create'?item:{
+          ...item,fields:Object.fromEntries(Object.entries(item.fields).filter(([key])=>dataViewOwner.hasOutput(key))),
+        })
+        const target=await blueprintObservation.prepare({projectId,candidateId,callId:toolCall.callId,commands})
+        begin=await callbacks.prepareBlueprintCheck(toolCall,target)
+        if(!active())return false
+      }
+      accepted.set(change.commands,{origin:{candidateId,...(change.toolCall?{toolCall:change.toolCall}:{})},begin})
       return true
     }),
     ...(command.scopeNodeIds === undefined ? {} : { scopedPlanning: createScopedPlanningFacade(editor.project, input) }),
@@ -302,7 +320,8 @@ async function runBoundPlanningSession(
       const candidate = accepted.get(commands)
       if (!candidate) throw new Error('本次蓝图命令缺少对应的人工采纳决定')
       accepted.delete(commands)
-      commandState.started = candidate
+      candidate.begin?.()
+      commandState.started = candidate.origin
       return true
     },
     onRepeatedDataViewBlueprintWrite: (writeProjectId) => {
@@ -346,7 +365,7 @@ async function runBoundPlanningSession(
       },
     }),
     userMessage,
-  })).catch((cause: unknown) => ({cause}))
+  })).catch((cause: unknown) => ({cause})).finally(()=>callbacks?.releaseBlueprintCheck())
 
   // 即使脚本捕获异常，宿主仍须报告原命令已保存、工作区未同步。
   if (deliveryConflict) throw deliveryConflict

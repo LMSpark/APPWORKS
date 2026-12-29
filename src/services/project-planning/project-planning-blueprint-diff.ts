@@ -6,27 +6,19 @@
  */
 import { deepClone, freezeOwnData, isProjectBlueprintNodeKind } from '@spark-appworks/spark-utils'
 import { BLUEPRINT_NAVIGATION_OPEN_MODES, createProjectBlueprintRecord, encodeProjectBlueprintFields,
-  type ProjectBlueprintTreeData, type ProjectBlueprintTreeNodeData } from '@spark-appworks/spark-project-model'
+  type BlueprintCandidateCommand, type ProjectBlueprintTreeData, type ProjectBlueprintTreeNodeData } from '@spark-appworks/spark-project-model'
 
 /** 拆分蓝图差异命令时可发送的标量字段集合。 */
 type WireFields = Record<string, string | number | null>
 
 /** 针对原节点标识的新增、修改、移动、排序或删除命令，保留父级和同级位置。 */
-export type ProjectBlueprintReplacementCommand = Readonly<{
-  /** 区分新增、更新、移动、重排与删除。 */
-  kind: 'create' | 'update' | 'move' | 'reorder' | 'delete'
-  /** 在当前蓝图或工作流图中定位目标节点。 */
-  nodeId: string
-  /** 标识所属树结构中的直接父级。 */
-  parentNodeId: string
+export type ProjectBlueprintReplacementCommand = BlueprintCandidateCommand & Readonly<{
   /** 移动前的直属父级标识。 */
   previousParentNodeId?: string
   /** 目标节点相对根的层级深度。 */
   depth: number
   /** 节点在同级列表中的目标位置。 */
   siblingIndex: number
-  /** 本次命令明确写入的服务字段。 */
-  fields: Readonly<WireFields>
 }>
 
 /** 指定项目与根节点的有序变更命令及供重读核对的预期树。 */

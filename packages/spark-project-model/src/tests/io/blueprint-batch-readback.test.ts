@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import type { DataRow } from '@spark-appworks/spark-data'
-import { captureBlueprintUpdates, readBlueprintBatch, type BlueprintBatchTarget } from '@spark-appworks/spark-project-model'
+import { blueprintObservation, captureBlueprintUpdates, readBlueprintBatch, type BlueprintBatchTarget } from '@spark-appworks/spark-project-model'
 
 const targets:readonly BlueprintBatchTarget[]=[
   {kind:'create',nodeId:'A',parentNodeId:'R',fields:{name:'a',FunOrderValue:'1',conid:'C'}},
@@ -80,4 +80,28 @@ it('冻结暂存和编辑的共同原值，换父、错行、编辑改变和无�
   expect(()=>captureBlueprintUpdates({view:source,projectId:'P',nodeIds:['A','A']})).toThrow()
   edits['B']={VersionId:'伪版本'}
   expect(()=>captureBlueprintUpdates({view:source,projectId:'P',nodeIds})).toThrow()
+})
+
+it('独立重开按节点、父键与采纳字段摘要核现值，不能用存储数据恢复业务行',async()=>{
+  const review=await blueprintObservation.prepare({projectId:'P',callId:'call1',candidateId:'choice1',commands:[
+    {kind:'create',nodeId:'A',parentNodeId:'R',fields:{name:'秘密甲',FunOrderValue:'1'}},
+    {kind:'update',nodeId:'B',parentNodeId:'R',fields:{memo:'秘密乙'}},
+  ]})
+  const raw=review.serialize()
+  expect(raw).not.toMatch(/秘密甲|秘密乙/)
+  const check=blueprintObservation.restore(raw)
+  const {view}=fixture()
+  view.rows[1]!['name']='秘密甲'
+  expect(await check.inspect(view)).toEqual([{nodeId:'A',state:'matched'},{nodeId:'B',state:'different'}])
+  view.rows[0]!['memo']='秘密乙'
+  view.rows[1]!['prowid']='new'
+  expect((await check.inspect(view)).map(item=>item.state)).toEqual(['identity','matched'])
+  view.captureReadRow.mockImplementationOnce(()=>{throw Error('已撤权')})
+  expect((await check.inspect(view))[1]?.state).toBe('unreadable')
+  const data=JSON.parse(raw)
+  data.targets[1].names=['_pk']
+  expect(()=>blueprintObservation.restore(JSON.stringify(data))).toThrow()
+  data.targets[1].names=['memo']
+  data.targets[1].nodeId='A'
+  expect(()=>blueprintObservation.restore(JSON.stringify(data))).toThrow()
 })

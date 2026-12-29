@@ -92,14 +92,14 @@
     {
       "expression": "/api/ai/v1/conversations/{dynamic}/messages",
       "sourceFile": "packages/spark-ai/src/agent/conversation/turn/ai-tool-receipt.ts",
-      "sourceLine": 164,
+      "sourceLine": 176,
       "scope": "package",
       "pathCandidateCount": 1
     },
     {
       "expression": "/api/ai/v1/conversations/{dynamic}",
       "sourceFile": "packages/spark-ai/src/agent/conversation/turn/ai-tool-receipt.ts",
-      "sourceLine": 165,
+      "sourceLine": 177,
       "scope": "package",
       "pathCandidateCount": 3
     },
@@ -221,13 +221,7 @@
     {
       "expression": "/api/ai/v1/conversations/S1/messages",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
-      "sourceLine": 148,
-      "scope": "test"
-    },
-    {
-      "expression": "/api/ai/v1/turns/B",
-      "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
-      "sourceLine": 217,
+      "sourceLine": 175,
       "scope": "test"
     },
     {
@@ -237,37 +231,43 @@
       "scope": "test"
     },
     {
+      "expression": "/api/ai/v1/turns/B",
+      "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
+      "sourceLine": 271,
+      "scope": "test"
+    },
+    {
       "expression": "/api/ai/v1/agents",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
-      "sourceLine": 253,
+      "sourceLine": 280,
       "scope": "test",
       "method": "GET"
     },
     {
       "expression": "/api/ai/v1/turns/turn%2Fa%20b",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
-      "sourceLine": 279,
+      "sourceLine": 306,
       "scope": "test",
       "method": "GET"
     },
     {
       "expression": "/api/ai/v1/turns",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
-      "sourceLine": 309,
+      "sourceLine": 336,
       "scope": "test",
       "method": "POST"
     },
     {
       "expression": "/api/ai/v1/turns/T1",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
-      "sourceLine": 447,
+      "sourceLine": 474,
       "scope": "test",
       "method": "GET"
     },
     {
       "expression": "/api/ai/v1/turns/T1",
       "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
-      "sourceLine": 466,
+      "sourceLine": 493,
       "scope": "test",
       "method": "GET"
     },

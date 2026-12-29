@@ -6,6 +6,8 @@
  */
 import {restoreAiToolReceipt, type AiToolReceiptReview} from '@spark-appworks/spark-ai/agent'
 import {parseJsonValue} from '@spark-appworks/spark-json-document'
+import {blueprintObservation,type BlueprintObservation} from '@spark-appworks/spark-project-model'
+import {withQueryView,type DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 
 /** 项目和当前执行应用各有自己的正式键。 */
@@ -30,6 +32,8 @@ type Dispatch = Location & Readonly<{
   pendingTurnId:string
   /** 已捕获本组结果的只读复核对象。 */
   review:AiToolReceiptReview
+  /** 只有实际经过人工采纳的本组工具才有关联节点。 */
+  blueprint?:BlueprintObservation
 }>
 
 const storageKey='spark_planning_tool_checks'
@@ -52,8 +56,10 @@ function key(value:unknown):string {
 
 function readEntry(raw:string):Dispatch {
   const data=parseJsonValue(raw)
-  if (!isRecord(data)||Object.keys(data).length!==8||typeof data['pointer']!=='string') throw Error('原操作缺少定位信息')
-  return {userId:key(data['userId']),enterpriseId:key(data['enterpriseId']),applicationId:key(data['applicationId']),
+  if (!isRecord(data)||Object.keys(data).length!==9||typeof data['pointer']!=='string') throw Error('原操作缺少定位信息')
+  const blueprint=typeof data['blueprint']==='string'?blueprintObservation.restore(data['blueprint']):undefined
+  if(blueprint?blueprint.projectId!==data['projectId']:data['blueprint']!==null)throw Error('原工具候选归属无效')
+  return {...(blueprint?{blueprint}:{}),userId:key(data['userId']),enterpriseId:key(data['enterpriseId']),applicationId:key(data['applicationId']),
     projectId:key(data['projectId']),requestId:key(data['requestId']),acceptedTurnId:key(data['acceptedTurnId']),
     pendingTurnId:key(data['pendingTurnId']),review:restoreAiToolReceipt(data['pointer'])}
 }
@@ -78,9 +84,9 @@ export function clearToolRecovery():void {
 }
 
 /** 在派发前登记。存储不可用时显式降为本页核验，不能因本地容量耗尽而重发。 */
-export function beginToolRecovery(input:Dispatch) {
+export function beginToolRecovery(input:Dispatch,previous?:ReturnType<typeof createAttempt>) {
   const {userId,enterpriseId,applicationId,projectId,requestId,acceptedTurnId,pendingTurnId,review}=input
-  const raw=JSON.stringify({userId,enterpriseId,applicationId,projectId,requestId,acceptedTurnId,pendingTurnId,pointer:review.serialize()})
+  const raw=JSON.stringify({userId,enterpriseId,applicationId,projectId,requestId,acceptedTurnId,pendingTurnId,pointer:review.serialize(),blueprint:input.blueprint?.serialize()??null})
   readEntry(raw)
   if (inFlight.has(raw)) throw Error('原回传进行中，禁止重发')
   let stored=false
@@ -89,15 +95,21 @@ export function beginToolRecovery(input:Dispatch) {
     const rows=readPointers()
     duplicate=rows.includes(raw)
     if (!duplicate) {
-      window.sessionStorage.setItem(storageKey,JSON.stringify([...rows,raw]))
+      const remaining=previous?rows.filter(row=>row!==previous.raw):rows
+      window.sessionStorage.setItem(storageKey,JSON.stringify([...remaining,raw]))
       stored=true
     }
   } catch {
     // 由工作台告知本次只能在内存中复核。
   }
   if (duplicate) throw Error('原回传待核，禁止重发')
+  previous?.release()
+  return createAttempt(raw,stored)
+}
+
+function createAttempt(raw:string,stored:boolean) {
   inFlight.add(raw)
-  return {stored,release:()=>inFlight.delete(raw),finish:()=>forget(raw)}
+  return {raw,stored,release:()=>inFlight.delete(raw),finish:()=>forget(raw)}
 }
 
 /** 标签页中的信息只能用于定位。接收方核当前登录和新工作区，以只读 DataView 重新查询。 */
@@ -115,5 +127,25 @@ export function recoverToolChecks(scope:Location) {
       // 单条损坏不影响同一项目中其他待核项。不接受手填正文或结论。
       return []
     }
+  })
+}
+
+/** 使用重开后的蓝图 DataTable 读取本批节点，不改变当前树或工作区草稿。 */
+export async function readPlanningNodes(source:DataView,target:BlueprintObservation,guard:()=>void){
+  guard()
+  return withQueryView(source,'planningNodeReadback',async probe=>{
+    const {projectId,nodeIds,fields}=target
+    probe.queryContext={...source.queryContext,projectId}
+    probe.filterExpression={logic:'and',filters:[
+      {field:'SysId',operator:'eq',value:projectId},
+      {field:'rowid',operator:'in',value:[...nodeIds]},
+    ]}
+    probe.queryConfig={...probe.queryConfig,fields:[...fields],cacheType:'none',allPages:true,distinct:false,maxRows:nodeIds.length+1}
+    const response=await probe.requestRefresh({defer:false})
+    guard()
+    if(!response.success||response.refreshStatus!=='read')throw Error('蓝图原节点核对未完成')
+    const items=await target.inspect(probe)
+    guard()
+    return items
   })
 }

@@ -5,7 +5,9 @@
  * AI用途：追踪请求受理、实时事件与前端工具回执分别对应哪一轮对话。
  */
 
-import {beginToolRecovery, recoverToolChecks} from '@/platform-adapters/resources/shared/ai-tool-recovery'
+import type {BlueprintObservation} from '@spark-appworks/spark-project-model'
+import type {DataView} from '@spark-appworks/spark-data'
+import {beginToolRecovery, readPlanningNodes, recoverToolChecks} from '@/platform-adapters/resources/shared/ai-tool-recovery'
 import {requireCurrentEnterpriseId} from '@/platform-adapters/tenant/enterprise-identity'
 import { agentToolBindingKey, prepareAiToolReceipt, type AiToolReceiptReview } from '@spark-appworks/spark-ai/agent'
 import { parseJsonValue } from '@spark-appworks/spark-json-document'
@@ -13,7 +15,7 @@ import type {
   AiAgentAppSseEvent,
   AiAgentStreamTurnInput,
   AiAgentStreamTurnResult,
-  AiAgentTransportToolCall,
+  AiAgentToolCallOrigin,
   AiAgentTurnCallbacks,
 } from '@spark-appworks/spark-ai/agent'
 import { isRecord } from '@spark-appworks/spark-utils'
@@ -39,9 +41,10 @@ type LowcodeTurnIdentity = Readonly<{
   turnId: string
 }>
 
+type StreamToolCall = AiAgentStreamTurnResult['toolCalls'][number]
 type LowcodeTurnOutcome = Readonly<{
   result: AiAgentStreamTurnResult
-  toolNames: ReadonlyMap<string, string>
+  tools: ReadonlyMap<string,Readonly<{name:string;arguments:string}>>
 }>
 
 type LowcodeTurnCollector = Readonly<{
@@ -55,13 +58,15 @@ type LowcodeToolBinding = Readonly<{
   prompt:string
   input: AiAgentStreamTurnInput
   serviceTurn: NonNullable<AiAgentStreamTurnResult['serviceTurn']>
-  toolNames: ReadonlyMap<string, string>
+  tools: ReadonlyMap<string,Readonly<{name:string;arguments:string}>>
 }>
 
 /** 原会话与工具子轮次来自 ACK 和 SSE，回查只能核消息，不能据此续发轮次。 */
 type ReceiptBinding = Readonly<{
   /** 当前正式场景，由重新装配的蓝图 owner 提供。 */
   scenarioId:string
+  /** 经新工作区租约确认的正式蓝图视图。没有关联命令时无须读取。 */
+  blueprintView?:DataView
   /** 每次查询都重新核对接收方。 */
   guard():void
 }>
@@ -72,8 +77,20 @@ export type AgentToolReceipt = Pick<AiToolReceiptReview,'sessionId'> & Pick<NonN
   /** 仅用于拒绝过期入口，不代替本人查询。 */
   available():boolean
   /** 使用当前工作区读取，不依赖已释放的旧工作区。 */
-  inspect(binding:ReceiptBinding):ReturnType<AiToolReceiptReview['inspect']>
+  inspect(binding:ReceiptBinding):Promise<ToolCheckResult>
 }>
+
+/** 分开记录消息、连续答复和独立节点查询。节点状态不证明原提交。 */
+type ToolCheckResult=Awaited<ReturnType<AiToolReceiptReview['inspect']>> & Readonly<{
+  /** 缺省表示本组没有蓝图命令。null 表示未能独立回读。 */
+  nodes?:Awaited<ReturnType<BlueprintObservation['inspect']>>|null
+}>
+
+/** 只清除已查到连续答复且相关节点现值均相符的消息定位，蓝图保存账本独立结算。 */
+export function canReleaseToolCheck(result:ToolCheckResult):boolean {
+  return result.replyObserved&&result.items.length>0&&result.items.every(item=>item.status==='recorded')
+    &&(result.nodes===undefined||(result.nodes!==null&&result.nodes.length>0&&result.nodes.every(node=>node.state==='matched')))
+}
 
 /** 绑定本次工作区与只读回传核验的接收方。 */
 type ReceiptReceiver = Readonly<{
@@ -85,7 +102,9 @@ type ReceiptReceiver = Readonly<{
   scenarioId: string
   /** 已切换或释放原工作区时拒绝读回。 */
   guard: () => void
-  /** 仅在派发后未获明确回执或接续流中断时移交。 */
+  /** 仅原 owner 已核实人工采纳所涉的蓝图提交时为真。 */
+  blueprintConfirmed?:()=>boolean
+  /** 原命令启动后缺少回传、连续答复或蓝图确认时移交。 */
   receive: (review: AgentToolReceipt) => void
 }>
 
@@ -101,7 +120,34 @@ export type AiAgentTurnBridgeOptions = Readonly<{
   onAccepted?: (identity: Readonly<{sessionId:string;turnId:string;localTurnId:string}>) => void
 }>
 
-export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {}): AiAgentTurnCallbacks {
+/** 策划命令从人工采纳到会话释放期间持有的回传与原次核对入口。 */
+type PlanningCallbacks=AiAgentTurnCallbacks & Readonly<{
+  /** 准备只读定位。仅在同一候选正式进入写入流程时同步登记。 */
+  prepareBlueprintCheck:(origin:AiAgentToolCallOrigin,target:BlueprintObservation)=>Promise<()=>void>
+  /** 本轮已退出但工具未能回传时，交给原项目只读复核。 */
+  releaseBlueprintCheck:()=>void
+}>
+
+/** 已开始提交的原候选。仅允许同组回传接手该定位。 */
+type PendingBlueprint=Readonly<{
+  binding:LowcodeToolBinding
+  target:BlueprintObservation
+  attempt:ReturnType<typeof beginToolRecovery>
+  review:AgentToolReceipt
+}>
+
+/** 同一受理轮次中等待连续答复的单组回传。 */
+type PendingCheck=Pick<PendingBlueprint,'review'|'attempt'> & Readonly<{hasBlueprint:boolean}>
+/** 要登记蓝图候选，必须同时提供当前场景、原业务命令与接收方。 */
+type PlanningBridgeOptions=AiAgentTurnBridgeOptions & Readonly<{
+  /** 原命令的身份与工作区，负责接收未能核实的回传。 */
+  receipt:ReceiptReceiver
+}>
+
+/** 策划宿主必须绑定原工作区接收方才可在写入前登记人工采纳的候选。 */
+export function createAiAgentTurnCallbacks(options:PlanningBridgeOptions):PlanningCallbacks
+export function createAiAgentTurnCallbacks(options?:AiAgentTurnBridgeOptions):AiAgentTurnCallbacks
+export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {}): PlanningCallbacks {
   const timeouts = readTimeouts(options)
   const receipt = options.receipt && bindReceiptScope(options.receipt)
   const toolBindings = new Map<string, LowcodeToolBinding>()
@@ -111,8 +157,54 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
   const started = new Map<string, string>()
   const continuations = new Map<string, {collector:LowcodeTurnCollector;prompt:string}>()
 
+  // 受理轮次下可连续出现多个工具组。只有收到同一链路的非空答复才能结算此前各组。
+  const chains=new Map<string,PendingCheck[]>()
+  const handoff=({attempt,review}:Pick<PendingBlueprint,'review'|'attempt'>)=>{
+    attempt.release()
+    if(review.available())receipt?.receive(review)
+  }
+  const settle=(key:string,answered:boolean)=>{
+    const groups=chains.get(key)
+    chains.delete(key)
+    for(const item of groups??[]){
+      if(answered&&(!item.hasBlueprint||receipt?.blueprintConfirmed?.()))item.attempt.finish()
+      else handoff(item)
+    }
+  }
+  let prepared:PendingBlueprint|undefined
+  let released=false
   return {
     prepareSession: () => Promise.resolve(),
+    async prepareBlueprintCheck(origin,target){
+      const service=origin.serviceTurn
+      const matches=[...toolBindings.values()].filter(item=>item.serviceTurn.sessionId===service?.sessionId&&item.serviceTurn.acceptedTurnId===service.acceptedTurnId
+        &&item.serviceTurn.pendingTurnId===service.pendingTurnId)
+      const binding=matches[0]
+      if(!receipt||!service||!binding||matches.length!==1||target.projectId!==receipt.projectId||target.callId!==origin.callId
+        ||binding.tools.get(target.callId)?.name!==origin.toolName)throw Error('原工具与蓝图候选不能配对')
+      const {sessionId,acceptedTurnId,pendingTurnId}=binding.serviceTurn
+      const captured=await prepareAiToolReceipt({sessionId,scenarioId:receipt.scenarioId,userId:receipt.userId,
+        prompt:binding.prompt,agentId:binding.input.scope.businessRegistrationId.trim(),
+        toolResults:[...binding.tools].map(([toolCallId,tool])=>({toolCallId,toolName:tool.name,arguments:tool.arguments,result:null}))})
+      return ()=>{
+        receipt.guard()
+        if(released||prepared||binding.input.signal?.aborted||toolBindings.get(agentToolBindingKey(binding.input,binding.input.turn.turnId))!==binding){
+          throw Error('原蓝图工具已释放或重复登记')
+        }
+        const attempt=beginToolRecovery({...receipt.identity.location,projectId:receipt.projectId,requestId:receipt.requestId,
+          acceptedTurnId,pendingTurnId,review:captured,blueprint:target})
+        const review=bindToolReview(captured,receipt.identity,{acceptedTurnId,pendingTurnId,
+          finish:attempt.finish,refreshable:attempt.stored,blueprint:target})
+        prepared={binding,target,attempt,review}
+      }
+    },
+    releaseBlueprintCheck(){
+      released=true
+      const item=prepared
+      prepared=undefined
+      if(item)handoff(item)
+      for(const key of chains.keys())settle(key,false)
+    },
     executeTurn: async (input) => {
       const localKey = agentToolBindingKey(input, input.turn.turnId)
       if (input.continuationOf !== undefined) {
@@ -168,12 +260,12 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
       if (binding === undefined) {
         throw new Error(`lowcode Agent 工具回传缺少真实 turn 绑定：${input.turn.turnId}`)
       }
-      const remaining = new Map(binding.toolNames)
+      const remaining = new Map(binding.tools)
       const toolResults = input.messages
         .filter(message => message.role === 'tool')
         .map((message) => {
           const toolCallId = message.tool_call_id?.trim() ?? ''
-          const toolName = remaining.get(toolCallId)
+          const toolName = remaining.get(toolCallId)?.name
           if (toolCallId === '' || toolName === undefined) {
             throw new Error(`lowcode Agent 工具结果无法匹配真实工具调用：${toolCallId || '(empty)'}`)
           }
@@ -186,30 +278,39 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
 
       toolBindings.delete(bindingKey)
       const {sessionId, pendingTurnId, acceptedTurnId} = binding.serviceTurn
-      const identity = `服务会话 ${sessionId} · 受理轮次 ${acceptedTurnId} · 工具轮次 ${pendingTurnId} · 调用号 ${[...binding.toolNames.keys()].join('、')}`
+      const identity = `服务会话 ${sessionId} · 受理轮次 ${acceptedTurnId} · 工具轮次 ${pendingTurnId} · 调用号 ${[...binding.tools.keys()].join('、')}`
       let collector: LowcodeTurnCollector | undefined
       let sent = false
+      const chain=JSON.stringify([sessionId,acceptedTurnId])
       let review: AgentToolReceipt | undefined
       let attempt: ReturnType<typeof beginToolRecovery> | undefined
       try {
+        if (receipt) {
+          const blueprint=prepared?.binding===binding?prepared:undefined
+          const captured = await prepareAiToolReceipt({
+            sessionId,prompt:binding.prompt,agentId:binding.input.scope.businessRegistrationId.trim(),
+            scenarioId:receipt.scenarioId,userId:receipt.userId,
+            toolResults:toolResults.map(item=>{
+              const tool=binding.tools.get(item.toolCallId)
+              if(!tool)throw Error('原工具参数丢失')
+              return {...item,arguments:tool.arguments}
+            }),
+          })
+          if(released||!receipt.identity.available())throw Error('原工具登录已变化')
+          const target=blueprint?{blueprint:blueprint.target}:{}
+          attempt=beginToolRecovery({...receipt.identity.location,projectId:receipt.projectId,requestId:receipt.requestId,
+            acceptedTurnId,pendingTurnId,review:captured,...target},blueprint?.attempt)
+          if(blueprint)prepared=undefined
+          review = bindToolReview(captured, receipt.identity, {acceptedTurnId,pendingTurnId,finish:attempt.finish,refreshable:attempt.stored,...target})
+          const groups=chains.get(chain)??[]
+          groups.push({attempt,review,hasBlueprint:!!blueprint})
+          chains.set(chain,groups)
+        }
         const connection = await waitForAppSseConnectionLease()
-        if (binding.input.signal?.aborted) throw new Error('lowcode Agent 工具回传已取消')
+        if (released||binding.input.signal?.aborted) throw new Error('lowcode Agent 工具回传已取消')
         connection.assertCurrent()
         if (agentToolBindingKey(input,input.turn.turnId)!==bindingKey ||
           agentToolBindingKey(binding.input,binding.input.turn.turnId)!==bindingKey) throw Error('工具回传的原调用已变化')
-        if (receipt) {
-          const captured = await prepareAiToolReceipt({
-            sessionId, toolResults, prompt:binding.prompt, agentId: binding.input.scope.businessRegistrationId.trim(),
-            scenarioId: receipt.scenarioId, userId: receipt.userId,
-          })
-          connection.assertCurrent()
-          if (binding.input.signal?.aborted || agentToolBindingKey(input,input.turn.turnId)!==bindingKey ||
-            agentToolBindingKey(binding.input,binding.input.turn.turnId)!==bindingKey) throw Error('原工具回传已失效')
-          receipt.guard()
-          attempt=beginToolRecovery({...receipt.identity.location,projectId:receipt.projectId,requestId:receipt.requestId,
-            acceptedTurnId,pendingTurnId,review:captured})
-          review = bindToolReview(captured, receipt.identity, {acceptedTurnId,pendingTurnId,finish:attempt.finish,refreshable:attempt.stored})
-        }
         if (!input.final) {
           collector = createLowcodeTurnCollector(binding.input, timeouts, connection)
           collector.bind({sessionId, turnId: pendingTurnId}, binding)
@@ -226,24 +327,25 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
         if (collector) {
           continuations.set(bindingKey, {collector,prompt:binding.prompt})
           // 追加已确认，但接续流可能在下一轮消费之前断开。原 promise 仍将错误交给消费方。
-          const retained = review
-          if (receipt && retained) void collector.result.then(()=>attempt?.finish(),() => {
-            attempt?.release()
+          if (receipt && review) void collector.result.then(({result})=>{
+            if(!result.toolCalls.length)settle(chain,!!result.text.trim())
+          },() => {
             unresolved.set(bindingKey, `工具结果已追加，接续中断，禁止重发 · ${identity}`)
-            if (retained.available()) receipt.receive(retained)
+            settle(chain,false)
           })
-        } else attempt?.finish()
+        } else {
+          // final 只表示本地循环结束。追加 ACK 不证明服务已生成答复。
+          settle(chain,false)
+        }
       } catch (error) {
         collector?.close()
-        if (sent) attempt?.release()
-        else attempt?.finish()
+        settle(chain,false)
         const status = sent ? '工具回传结果未确认，请核原操作，勿重复提交' : '未回传工具结果'
         const reason = error instanceof Error ? error.message : String(error)
-        if (sent) {
+        if (sent || review) {
           unresolved.set(bindingKey, `${status} · ${identity}`)
-          if (receipt && review?.available()) receipt.receive(review)
         }
-        // 原绑定只在确定未交给传输层时可供原调用方再次提交。未知回执继续锁住。
+        // 无核验宿主且确定未派发时，原调用方可继续。已记录的策划命令只读查证。
         else if (!binding.input.signal?.aborted && agentToolBindingKey(binding.input,binding.input.turn.turnId)===bindingKey) {
           toolBindings.set(bindingKey,binding)
         }
@@ -263,7 +365,9 @@ function captureReceiptIdentity() {
   const revision = lowcodeApi.application.revision
   const available = () => {
     try {
-      return userId === readLowcodePrincipal()?.userId && token === lowcodeApi.readAuthenticatedRequestScope().token &&
+      const current=readLowcodePrincipal()
+      return current?.userId===userId&&current.applicationId===applicationId&&
+        enterpriseId===requireCurrentEnterpriseId(lowcodeApi.session.get())&&token===lowcodeApi.readAuthenticatedRequestScope().token&&
         revision === lowcodeApi.application.revision
     } catch { return false }
   }
@@ -281,6 +385,8 @@ function bindReceiptScope(receiver: ReceiptReceiver) {
 
 /** 原次归属与新页生命周期同时有效，才可查询已派发的消息。 */
 type ReceiptRecovery=Pick<AgentToolReceipt,'acceptedTurnId'|'pendingTurnId'|'refreshable'> & Readonly<{
+  /** 仅人工采纳且进入提交阶段的原工具附带节点摘要。 */
+  blueprint?:BlueprintObservation
   /** 只在本人原批完整复核且已有后续记录后清除此项。 */
   finish():void
 }>
@@ -297,8 +403,16 @@ function bindToolReview(review:AiToolReceiptReview, identity:ReturnType<typeof c
       }
       const result=await review.inspect({userId:identity.userId,scenarioId:binding.scenarioId,http:lowcodeHttp,guard})
       guard()
-      if (result.next!=='unknown' && result.items.length && result.items.every(item=>item.status==='recorded')) finish()
-      return result
+      const target=turns.blueprint
+      let evidence:ToolCheckResult=result
+      if(target){
+        const nodes=binding.blueprintView&&result.items.some(item=>item.toolCallId===target.callId)
+          ?await readPlanningNodes(binding.blueprintView,target,guard).catch(()=>null):null
+        guard()
+        evidence=Object.freeze({...result,nodes})
+      }
+      if (canReleaseToolCheck(evidence)) finish()
+      return evidence
     },
   })
 }
@@ -325,7 +439,7 @@ function createLowcodeTurnCollector(
   let previous: LowcodeToolBinding | undefined
   let settled = false
   let text = ''
-  const toolCalls: AiAgentTransportToolCall[] = []
+  const toolCalls: StreamToolCall[] = []
   let pendingTurnId: string | undefined
   const unboundEvents: AiAgentAppSseEvent[] = []
   let resolveResult: ((outcome: LowcodeTurnOutcome) => void) | null = null
@@ -368,7 +482,7 @@ function createLowcodeTurnCollector(
     if (settled || identity === null) return
     settled = true
     cleanup()
-    const toolNames = new Map(toolCalls.map(call => [call.id, call.function.name]))
+    const tools = new Map(toolCalls.map(call => [call.id, Object.freeze({...call.function})]))
     resolveResult?.({
       result: {
         text: toolCalls.length > 0 ? '' : text,
@@ -380,7 +494,7 @@ function createLowcodeTurnCollector(
           pendingTurnId,
         })}),
       },
-      toolNames,
+      tools,
     })
   }
   const resetIdleTimer = (): void => {
@@ -414,7 +528,7 @@ function createLowcodeTurnCollector(
         fail(new Error('lowcode tool_call 事件缺少有效工具调用'))
         return
       }
-      if (isRootTurn && previous?.toolNames.has(call.id)) return
+      if (isRootTurn && previous?.tools.has(call.id)) return
       // 服务按待处理轮次消费结果，且每次回传都会续跑，不能拼入第一笔或逐笔盲发。
       if (pendingTurnId !== undefined && pendingTurnId !== context.turnId) {
         fail(new Error('同批工具来自不同待处理轮次，未派发，请核对原会话'))
@@ -489,7 +603,7 @@ function retainToolBinding(
   bindings.set(agentToolBindingKey(input, input.turn.turnId), {
     input, prompt:outcome.prompt,
     serviceTurn: outcome.result.serviceTurn,
-    toolNames: outcome.toolNames,
+    tools: outcome.tools,
   })
 }
 
@@ -532,7 +646,7 @@ function readLowcodeDelta(data: unknown): string {
   return isRecord(data) && typeof data['content'] === 'string' ? data['content'] : ''
 }
 
-function readLowcodeToolCall(data: unknown): AiAgentTransportToolCall | null {
+function readLowcodeToolCall(data: unknown): StreamToolCall | null {
   if (!isRecord(data)) return null
   const toolCallId = readText(data['toolCallId'])
   const toolName = readText(data['toolName'])

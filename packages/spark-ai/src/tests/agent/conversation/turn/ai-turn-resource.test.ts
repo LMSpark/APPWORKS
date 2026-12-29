@@ -47,11 +47,11 @@ async function stageRequest(resource: AiTurnResource, values: Row = {agentId: 'a
 }
 
 describe('原会话工具消息只读回查', () => {
-  const first = {toolCallId:'C1',toolName:'apply',result:'工单内容'}
-  const second = {toolCallId:'C2',toolName:'read',result:'{}'}
+  const first = {toolCallId:'C1',toolName:'apply',arguments:'秘密甲',result:'工单内容'}
+  const second = {toolCallId:'C2',toolName:'read',arguments:'秘密乙',result:'{}'}
   const header = {id:'S1',user_id:'U',agent_id:'A',message_count:3,status:1,version:2}
   const request = {sessionId:'S1',userId:'U',agentId:'A',scenarioId:'original',prompt:'需求',toolResults:[first,second]}
-  const calls = [first,second].map(item=>({id:item.toolCallId,type:'function',function:{name:item.toolName}}))
+  const calls = [first,second].map(item=>({id:item.toolCallId,type:'function',function:{name:item.toolName,arguments:item.arguments}}))
   const messages = [
     {role:'user',content:'需求'},
     {role:'assistant',toolCalls:JSON.stringify(calls)},
@@ -88,7 +88,7 @@ describe('原会话工具消息只读回查', () => {
       http.responses.push(head,history.map((row,i)=>({...row,conversationId:'S1',id:i+1,seq:i+1})),head)
       if(mode==='original'||mode==='system'){
         expect(await restored.inspect(reader)).toEqual({items:[
-          {toolCallId:'C1',toolName:'apply',status:'recorded'},{toolCallId:'C2',toolName:'read',status:'recorded'}],next:'reply'})
+          {toolCallId:'C1',toolName:'apply',status:'recorded'},{toolCallId:'C2',toolName:'read',status:'recorded'}],next:'reply',replyObserved:true})
       }else await expect(restored.inspect(reader)).rejects.toThrow()
       expect(http.requests.every(row=>row.method==='GET')).toBe(true)
     })
@@ -115,6 +115,33 @@ describe('原会话工具消息只读回查', () => {
     expect(result.items.map(item=>item.status)).toEqual(['recorded',mode==='partial'?'unconfirmed':mode==='conflict'?'conflict':'recorded'])
     expect(JSON.stringify({review,result})).not.toMatch(/不应回显|工单内容|服务端结果/)
     expect(http.requests.map(r=>r.method)).toEqual(['GET','GET','GET'])
+  })
+
+  it.each(['arguments','chain','missing','interrupted','prepared'])('同名工具逐笔核参数和后续指令 %s',async mode=>{
+    const {prepareAiToolReceipt,restoreAiToolReceipt}=await import('../../../../agent')
+    const group=[first,{...second,toolName:first.toolName}]
+    const review=await prepareAiToolReceipt({...request,toolResults:mode==='prepared'
+      ?group.map(item=>({...item,result:null})):group})
+    const raw=review.serialize()
+    expect(raw).not.toMatch(/秘密甲|秘密乙|工单内容/)
+    const list:Row[]=[
+      {role:'user',content:'需求'},
+      {role:'assistant',toolCalls:JSON.stringify(group.map((item,index)=>({
+        id:item.toolCallId,type:'function',function:{name:item.toolName,arguments:mode==='arguments'&&index===1?first.arguments:item.arguments},
+      })))},
+      ...[...group].reverse().map(item=>({role:'tool',toolCallId:item.toolCallId,content:item.result})),
+      {role:'assistant',toolCalls:JSON.stringify([{...calls[0],id:'NEXT'}])},
+    ]
+    if(mode!=='missing')list.push({role:'tool',toolCallId:'NEXT',content:'下一组结果'})
+    if(mode==='interrupted')list.push({role:'user',content:'另一条需求'})
+    list.push({role:'assistant',content:'后续回复'})
+    const http=new AiTurnHttp(),current={...header,message_count:list.length}
+    http.responses.push(current,list.map((row,i)=>({...row,id:i+1,seq:i+1,conversationId:'S1'})),current)
+    const result=await restoreAiToolReceipt(raw).inspect({scenarioId:'original',userId:'U',http,guard:()=>undefined})
+    expect(result.items.map(item=>item.status)).toEqual(mode==='prepared'?['unconfirmed','unconfirmed']:
+      ['recorded',mode==='arguments'?'conflict':'recorded'])
+    expect(result.replyObserved).toBe(mode==='chain')
+    expect(JSON.stringify(result)).not.toMatch(/秘密甲|秘密乙|工单内容|下一组结果|后续回复/)
   })
 
   it.each(['distinct','duplicate','overflow'])('按原始十进制区分 Long 编号 %s',async mode=>{

@@ -1,3 +1,4 @@
+import {blueprintObservation} from '@spark-appworks/spark-project-model'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 import {effectScope} from 'vue'
 import {prepareAiToolReceipt} from '@spark-appworks/spark-ai/agent'
@@ -340,6 +341,56 @@ describe('项目策划附件与人工采纳', () => {
     } finally { files.mockRestore(); scope.stop() }
   })
 
+  it.each(['match','changed','hidden','chain','later','arguments','prepared'])('重开原项目从独立视图核候选，不把消息当成蓝图保存 %s',async mode=>{
+    clearToolRecovery()
+    const fixture=createBlueprintRuntimeDataSet('APP-A',blueprintRoot([
+      node('A','甲','','APP-A','说明甲'),node('B','乙','','APP-A',mode==='changed'?'另一次编辑':'说明乙'),
+    ],'APP-A'),mode==='hidden'?{hiddenFields:['memo']}:{})
+    mockBlueprintScenarioFixture(fixture.dataSet)
+    const scope=effectScope()
+    try{
+      login.userId='U';login.applicationId='host';login.enterpriseId='tenant'
+      const review=await prepareAiToolReceipt({userId:'U',agentId:'agent',scenarioId:fixture.dataSet.scenarioId!,
+        prompt:'秘密材料',sessionId:'S1',toolResults:[{toolCallId:'C',toolName:'apply',arguments:'原参数',result:mode==='prepared'?null:'回传正文'}]})
+      const blueprint=await blueprintObservation.prepare({projectId:'APP-A',callId:'C',candidateId:'candidate',
+        commands:['B','A'].map(nodeId=>({nodeId,kind:'update',parentNodeId:'APP-A_root',fields:{memo:nodeId==='A'?'说明甲':'说明乙'}}))})
+      const original=beginToolRecovery({userId:'U',applicationId:'host',enterpriseId:'tenant',projectId:'APP-A',
+        requestId:'dispatch-id',acceptedTurnId:'T',pendingTurnId:'T_1',review,blueprint})
+      original.release()
+      const state=scope.run(()=>useDevState())!
+      await state.openEditingProject({projectId:'APP-A'})
+      const owner=await state.loadBlueprintWorkspaceDataView()
+      await owner.loadProjectTree()
+      owner.view.updateEditingValue('A','name','当前未提交编辑')
+      state.openProjectPlanningDocumentImportDialog()
+      const request=state.planningToolChecks.value[0]!
+      const messages=[
+        {role:'user',content:'秘密材料'},
+        {role:'assistant',toolCalls:JSON.stringify([{type:'function',id:'C',function:{name:'apply',arguments:mode==='arguments'?'其他参数':'原参数'}}])},
+        {role:'tool',toolCallId:'C',content:'回传正文'},
+        ...(['chain','later'].includes(mode)?[{role:'assistant',toolCalls:JSON.stringify([{type:'function',id:'D',function:{name:'apply',arguments:'新参数'}}])}]:[]),
+        ...(mode==='later'?[{role:'tool',toolCallId:'D',content:'后续工具正文'}]:[]),
+        {role:'assistant',content:'私有答复'},
+      ].map((m,i)=>({...m,seq:i+1,id:i+1,conversationId:'S1'}))
+      const head={id:'S1',agent_id:'agent',user_id:'U',message_count:messages.length,status:1}
+      httpFns.request.mockResolvedValueOnce({Code:200,Result:head}).mockResolvedValueOnce(JSON.stringify({Code:200,Result:messages}))
+        .mockResolvedValueOnce({Code:200,Result:head})
+      await request.check()
+      const detail=state.planningToolChecks.value[0]!.detail
+      expect(detail).toContain(mode==='hidden'?'B 不可读取，A 不可读取':mode==='changed'?'B 字段不符，A 现值相符':'B 现值相符，A 现值相符')
+      if(mode==='arguments')expect(detail).toContain('冲突')
+      if(mode==='prepared')expect(detail).toContain('未确认')
+      if(mode==='later')expect(detail).toContain('连续工具组后已有答复')
+      expect(detail).not.toMatch(/说明甲|说明乙|当前未提交|另一次编辑|秘密材料|回传正文|原参数|私有答复|保存成功/)
+      expect(owner.view.getEditingRow('A')?.['name']).toBe('当前未提交编辑')
+      expect(fixture.readWriteCount()).toBe(0)
+      expect(httpFns.request.mock.calls.every(([request])=>request.method==='GET')).toBe(true)
+      state.closeProjectPlanningDocumentImportDialog()
+      state.openProjectPlanningDocumentImportDialog()
+      expect(state.planningToolChecks.value).toHaveLength(mode==='match'||mode==='later'?0:1)
+    }finally{login.userId='';scope.stop();clearToolRecovery()}
+  })
+
   it.each(['fresh','user','tenant','app','project','conflict','corrupt','late','scope','sibling'])(
     '刷新后新工作区独立恢复本人同应用原项目工具消息 %s',async mode=>{
       const fixture=createBlueprintRuntimeDataSet('APP-A',blueprintRoot([], 'APP-A'))
@@ -347,7 +398,7 @@ describe('项目策划附件与人工采纳', () => {
       const scope=effectScope()
       clearToolRecovery()
       const review=await prepareAiToolReceipt({userId:'U',agentId:'agent',scenarioId:mode==='scope'?'other':fixture.dataSet.scenarioId!,
-        prompt:'私有策划内容',sessionId:'S1',toolResults:[{toolCallId:'C',toolName:'apply',result:'处理正文'}]})
+        prompt:'私有策划内容',sessionId:'S1',toolResults:[{toolCallId:'C',toolName:'apply',arguments:'参数',result:'处理正文'}]})
       const origin={userId:'U',applicationId:'host',enterpriseId:'tenant',projectId:'APP-A',requestId:'dispatch-id',
         acceptedTurnId:'T',pendingTurnId:'T_1',review}
       const saved=beginToolRecovery(origin)
@@ -374,7 +425,7 @@ describe('项目策划附件与人工采纳', () => {
         expect(checks[0]!.source).toMatch(/dispatch-id.*S1.*T_1/)
         const head={id:'S1',agent_id:'agent',user_id:'U',message_count:4,status:1}
         const messages=[{role:'user',content:'私有策划内容'},
-          {role:'assistant',toolCalls:JSON.stringify([{type:'function',id:'C',function:{name:'apply'}}])},
+          {role:'assistant',toolCalls:JSON.stringify([{type:'function',id:'C',function:{name:'apply',arguments:'参数'}}])},
           {role:'tool',toolCallId:'C',content:mode==='conflict'?'不一致':'处理正文'},
           {role:'assistant',content:'回复正文'}].map((m,i)=>({...m,seq:i+1,id:i+1,conversationId:'S1'}))
         httpFns.request.mockResolvedValueOnce({Code:200,Result:head}).mockImplementationOnce(async()=>{
@@ -411,7 +462,7 @@ describe('项目策划附件与人工采纳', () => {
     let notify:NonNullable<Parameters<typeof planningRunner.runProjectPlanningAiSession>[0]['events']>['onToolReceiptMissing']
     const inspect=vi.fn(async()=>{
       if(mode==='staleRead')available=false
-      return {items:[{toolCallId:'C',toolName:'apply',status:'recorded' as const}],next:'reply' as const}
+      return {items:[{toolCallId:'C',toolName:'apply',status:'recorded' as const}],next:'reply' as const,replyObserved:true}
     })
     const deliver=()=>notify?.({sessionId:'service',acceptedTurnId:'accepted',pendingTurnId:'accepted_1',
       requestId:'original-request',projectId:'APP-A',refreshable:true,available:()=>available,inspect})
@@ -471,7 +522,7 @@ describe('项目策划附件与人工采纳', () => {
     const fixture = createBlueprintRuntimeDataSet('APP-A', blueprintRoot([], 'APP-A'))
     mockBlueprintScenarioFixture(fixture.dataSet)
     const scope = effectScope(), state = scope.run(() => useDevState())!
-    const inspect=vi.fn(async()=>({next:'unknown' as const,items:[
+    const inspect=vi.fn(async()=>({next:'unknown' as const,replyObserved:false,items:[
       {toolCallId:'C',toolName:'apply',status:'recorded' as const},
       {toolCallId:'D',toolName:'review',status:'unconfirmed' as const},
     ]}))

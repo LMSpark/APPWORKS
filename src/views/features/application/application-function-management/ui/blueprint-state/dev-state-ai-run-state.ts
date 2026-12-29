@@ -5,7 +5,7 @@
  * AI用途：排查工具审批弹窗、页面设计 AI 运行中状态或项目策划导入时间线时，用本模块定位。
  */
 import { computed, ref, shallowRef, watch, type ShallowRef } from 'vue'
-import {restorePlanningToolChecks} from '@/services/ai/ai-turn-bridge'
+import {canReleaseToolCheck,restorePlanningToolChecks} from '@/services/ai/ai-turn-bridge'
 import type { PlanningToolReceipt } from '@/services/project-planning/project-planning-ai-runner'
 import type { BlueprintOwnerSession } from '@/services/project/blueprint-owner-session'
 import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
@@ -68,7 +68,7 @@ export function createPlanningToolChecks(host:PlanningCheckHost) {
     const scenarioId=owner.dataSet.scenarioId
     if (!scenarioId || lease?.blueprint!==owner || lease.workspace!==host.currentEditor()) throw Error('策划项目未装配')
     const generation=host.ownerSession.generation
-    return {scenarioId,guard:()=>{
+    return {scenarioId,blueprintView:owner.view,guard:()=>{
       host.ownerSession.assertCurrent(lease)
       if (owner.dataSet.destroyed || owner.dataSet.scenarioId!==scenarioId || generation!==host.ownerSession.generation ||
         owner.projectId!==workspace.project.projectId) throw Error('策划核验工作区已释放')
@@ -97,13 +97,18 @@ export function createPlanningToolChecks(host:PlanningCheckHost) {
         const binding = await bind(workspace)
         const guard = () => {assertCurrent(); binding.guard()}
         guard()
-        const {items,next} = await review.inspect({scenarioId:binding.scenarioId,guard})
+        const result = await review.inspect({...binding,guard})
+        const {items,next,nodes,replyObserved}=result
         guard()
-        const labels = {recorded:'消息已记录',conflict:'同号内容或名称冲突',unconfirmed:'未确认'} as const
+        const labels = {recorded:'消息已记录',conflict:'同号参数、内容或名称冲突',unconfirmed:'未确认'} as const
         const results = items.map(row=>`${row.toolName}（${row.toolCallId}）${labels[row.status]}`).join('，')
         const follow = {reply:'已查到后续答复',tools:'已查到下一组工具指令',unknown:'后续消息待核'} as const
-        detail = `${results}。${follow[next]}。生成终态及蓝图保存请分别核对。勿重发。`
-        if (next!=='unknown' && items.length && items.every(row=>row.status==='recorded')) {
+        const nodeLabels={matched:'现值相符',unreadable:'不可读取',identity:'身份不符',missing:'未查到',duplicate:'不唯一',different:'字段不符'}
+        const observed=nodes===undefined?'':nodes===null?'节点独立回读未完成。':
+          `节点核对：${nodes.map(node=>`${node.nodeId} ${nodeLabels[node.state]}`).join('，')}。现值相符不能确认原次保存。`
+        const chain=next==='tools'?(replyObserved?'，连续工具组后已有答复':'，后续答复待核'):''
+        detail = `${results}。${follow[next]}${chain}。${observed}生成终态及蓝图保存请分别核对。勿重发。`
+        if (canReleaseToolCheck(result)) {
           const list = receipts(workspace)
           list.value = list.value.filter(row=>row!==review)
         }

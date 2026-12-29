@@ -4,6 +4,8 @@
  * 边界：回读相符不能代替原保存回执。结果不带业务行、字段值或查询凭据。
  * AI用途：让策划人按原对象查明待核项，禁止按结果顺序或更新总数分配成功。
  */
+import {isRecord,sha256} from '@spark-appworks/spark-utils'
+import {parseJsonValue} from '@spark-appworks/spark-json-document'
 import type {DataRow,DataView} from '@spark-appworks/spark-data'
 import {PROJECT_BLUEPRINT_MUTABLE_FIELDS,type ProjectBlueprintRecordPatch} from './project-blueprint-record-store'
 
@@ -58,10 +60,12 @@ type BatchInput=Readonly<{
   receipt:Receipt
 }>
 
+const numericFields=new Set(['FunOrderValue','NavigationType','IsShowAtNav','BeginGroup','IsShowChildItem','DifficultyFactor','Manhour','Number','Sum','Total'])
+
 /** 排序等数字字段可以按服务器十进制文本回读。标识、绑定和名称均须精确匹配。 */
 function matchesField(field:string,value:unknown,actual:unknown):boolean {
   if(Object.is(value,actual))return true
-  if(!['FunOrderValue','NavigationType','IsShowAtNav','BeginGroup','IsShowChildItem','DifficultyFactor','Manhour','Number','Sum','Total'].includes(field))return false
+  if(!numericFields.has(field))return false
   const number=typeof value==='number'?value:actual
   const text=typeof value==='string'?value:actual
   return typeof number==='number'&&Number.isFinite(number)&&typeof text==='string'&&String(number)===text
@@ -82,13 +86,17 @@ type Observation=Omit<BatchInput,'targets'> & Readonly<{
   targets:ReadonlyArray<Omit<BlueprintBatchTarget,'fields'> & Readonly<{fields:Readonly<Record<string,unknown>>}>>
 }>
 
-function readTargets(input:Observation):BlueprintBatchReadback {
-  const {projectId,view,targets,receipt}=input
+type NodeKey=Pick<BlueprintBatchTarget,'nodeId'|'parentNodeId'>
+type Lookup=Readonly<{state:'matched';row:DataRow;confirm:()=>boolean}>|Readonly<{state:Exclude<Item['state'],'matched'|'different'>}>
+type ReadScope=Pick<Observation,'view'|'projectId'> & Readonly<{targets:readonly NodeKey[]}>
+
+/** 只允许在同一次有效读取内比对。异步摘要完成后必须再验行及查询证明。 */
+function blueprintReadScope({projectId,view,targets}:ReadScope){
   if(!formalKey(projectId)||!targets.length||!view.isCompleteResult())throw Error('蓝图批次缺少项目、原命令或完整回读')
   const check=view.captureReadResult()
   const keys=new Set<string>()
   for(const item of targets){
-    if(!formalKey(item.nodeId)||!formalKey(item.parentNodeId)||!Object.keys(item.fields).length)throw Error('蓝图批次缺少原节点、父键或提交字段')
+    if(!formalKey(item.nodeId)||!formalKey(item.parentNodeId))throw Error('蓝图批次缺少原节点、父键或提交字段')
     if(keys.has(item.nodeId))throw Error('蓝图批次原目标重复')
     keys.add(item.nodeId)
   }
@@ -99,20 +107,32 @@ function readTargets(input:Observation):BlueprintBatchReadback {
     if(typeof id==='string'&&keys.has(id))byId.set(id,byId.has(id)?null:row)
   }
   const proofs:Array<()=>void>=[]
-  function compare(target:Observation['targets'][number]):Item['state'] {
+  function lookup(target:NodeKey,names:readonly string[]):Lookup {
+    if(!names.length)throw Error('蓝图批次缺少提交字段')
     const row=byId.get(target.nodeId)
-    if(row===undefined)return 'missing'
-    if(row===null)return 'duplicate'
-    const fields=[...new Set(['rowid','SysId','prowid',...Object.keys(target.fields)])]
-    if(fields.some(field=>!Object.hasOwn(row,field)||view.fieldAccess(row,field).read!=='visible'))return 'unreadable'
-    if(view.getPkKey(row)!==target.nodeId||row['SysId']!==projectId||row['prowid']!==target.parentNodeId)return 'identity'
-    if(Object.entries(target.fields).some(([field,value])=>!matchesField(field,value,row[field])))return 'different'
-    try{proofs.push(view.captureReadRow(row,fields))}catch{return 'unreadable'}
-    return 'matched'
+    if(row===undefined)return {state:'missing'}
+    if(row===null)return {state:'duplicate'}
+    const fields=[...new Set(['rowid','SysId','prowid',...names])]
+    if(fields.some(field=>!Object.hasOwn(row,field)||view.fieldAccess(row,field).read!=='visible'))return {state:'unreadable'}
+    if(view.getPkKey(row)!==target.nodeId||row['SysId']!==projectId||row['prowid']!==target.parentNodeId)return {state:'identity'}
+    return {state:'matched',row,confirm:()=>{
+      try{proofs.push(view.captureReadRow(row,fields));return true}catch{return false}
+    }}
+  }
+  return {lookup,check:()=>{for(const proof of proofs)proof();check()}}
+}
+
+function readTargets(input:Observation):BlueprintBatchReadback {
+  const {projectId,targets,receipt}=input
+  const rows=blueprintReadScope(input)
+  function compare(target:Observation['targets'][number]):Item['state']{
+    const found=rows.lookup(target,Object.keys(target.fields))
+    if(found.state!=='matched')return found.state
+    if(Object.entries(target.fields).some(([field,value])=>!matchesField(field,value,found.row[field])))return 'different'
+    return found.confirm()?'matched':'unreadable'
   }
   const items=Object.freeze(targets.map(target=>Object.freeze({nodeId:target.nodeId,kind:target.kind,state:compare(target)})))
-  for(const proof of proofs)proof()
-  check()
+  rows.check()
   return Object.freeze({projectId,receipt,items,complete:receipt==='accepted'&&items.every(item=>item.state==='matched')})
 }
 
@@ -227,3 +247,121 @@ export function captureBlueprintUpdates(input:UpdateInput):BlueprintUpdateBatch 
     read:(probe:Query,receipt:Receipt)=>readTargets({projectId,view:probe,targets:after,receipt}),
   })
 }
+
+/** 采纳时冻结的原项目和工具调用，只用于定位当前人获准复查的字段。 */
+type CandidateIdentity=Readonly<{
+  /** 当前蓝图所属项目。 */
+  projectId:string
+  /** 原前端工具调用号。 */
+  callId:string
+  /** 原次人工采纳决定的候选号。 */
+  candidateId:string
+}>
+
+/** 独立复读只比较存续节点。删除不能通过查无行认定。 */
+export type BlueprintCandidateCommand=Readonly<{
+  /** 原候选命令类型，删除在捕获时拒绝。 */
+  kind:'create'|'update'|'move'|'reorder'|'delete'
+  /** 正式节点键。 */
+  nodeId:string
+  /** 目标父键。 */
+  parentNodeId:string
+  /** 该目标实际送审的标量字段。 */
+  fields:Readonly<Record<string,string|number|null>>
+}>
+
+/** 只保留待查的正式字段名和整行目标摘要。 */
+type Fingerprint=Pick<BlueprintCandidateCommand,'nodeId'|'parentNodeId'> & Readonly<{
+  /** 本次采纳涉及的字段名，按名称升序。 */
+  names:readonly string[]
+  /** 包含原项目、候选、调用、键及字段值的摘要。 */
+  digest:string
+}>
+
+/** 只说明当前正式记录与采纳时的值是否一致。此结果没有原始保存回执。 */
+export type BlueprintObservation=CandidateIdentity & Readonly<{
+  /** 查询范围必须限定为原节点集合。 */
+  nodeIds:readonly string[]
+  /** 节点身份与原字段的最小并集。 */
+  fields:readonly string[]
+  /** 仅序列化原键、字段名和摘要，不保留业务行。 */
+  serialize:()=>string
+  /** 独立查询后按原行比对，不能作为提交、授权或发布依据。 */
+  inspect:(view:Query)=>Promise<ReadonlyArray<Pick<Item,'nodeId'|'state'>>>
+}>
+
+function candidateDigest(scope:CandidateIdentity,item:Omit<Fingerprint,'digest'>,row:Readonly<DataRow>){
+  const values=item.names.map(name=>{
+    const value=row[name]
+    if(!scalar(value))throw Error('蓝图候选字段缺失或不是正式标量')
+    return [name,numericFields.has(name)&&typeof value==='number'?String(value):value]
+  })
+  return sha256(JSON.stringify([scope.projectId,scope.callId,scope.candidateId,item.nodeId,item.parentNodeId,values]))
+}
+
+function candidateReview(scope:CandidateIdentity,targets:readonly Fingerprint[]):BlueprintObservation {
+  const {projectId,callId,candidateId}=scope
+  const nodeIds=Object.freeze(targets.map(t=>t.nodeId))
+  if(![projectId,callId,candidateId].every(formalKey)||!targets.length||new Set(nodeIds).size!==targets.length
+    ||targets.some(item=>!formalKey(item.nodeId)||!formalKey(item.parentNodeId)||!item.names.length
+      ||item.names.some((name,i)=>!mutable.has(name)||name==='VersionId'||(i>0&&name<=(item.names[i-1]??''))))){
+    throw Error('蓝图候选原键或字段范围无效')
+  }
+  const fields=Object.freeze([...new Set(['rowid','SysId','prowid',...targets.flatMap(item=>item.names)])])
+  const pointer=JSON.stringify({projectId,callId,candidateId,targets})
+  return Object.freeze({
+    projectId,callId,candidateId,nodeIds,fields,serialize:()=>pointer,
+    async inspect(view:Query){
+      const rows=blueprintReadScope({projectId,view,targets})
+      const items=await Promise.all(targets.map(async target=>{
+        const found=rows.lookup(target,target.names)
+        const state=found.state!=='matched'?found.state:!found.confirm()?'unreadable' as const:
+          await candidateDigest(scope,target,found.row)===target.digest?'matched' as const:'different' as const
+        return Object.freeze({nodeId:target.nodeId,state})
+      }))
+      rows.check()
+      return Object.freeze(items)
+    },
+  })
+}
+
+/** 人工采纳的候选及其正式节点命令，按原工具定位整批复查。 */
+type ObservationInput=CandidateIdentity & Readonly<{
+  /** 仅原提交涉及的字段，不能补入模型未输出的默认值。 */
+  commands:readonly BlueprintCandidateCommand[]
+}>
+
+/** 对同一批人工采纳目标计算摘要，异步等待期间不保存对原行的引用。 */
+async function prepareBlueprintObservation(input:ObservationInput):Promise<BlueprintObservation>{
+  const scope={projectId:input.projectId,callId:input.callId,candidateId:input.candidateId}
+  const targets=await Promise.all(input.commands.map(async command=>{
+    if(!['create','update','move','reorder'].includes(command.kind))throw Error('删除或未知命令不能按节点现值核验')
+    if(Object.hasOwn(command.fields,'prowid')&&command.fields['prowid']!==command.parentNodeId)throw Error('蓝图候选父键不符')
+    const names=Object.freeze(Object.keys(command.fields).sort())
+    const item={nodeId:command.nodeId,parentNodeId:command.parentNodeId,names}
+    return {...item,digest:await candidateDigest(scope,item,command.fields)}
+  }))
+  return candidateReview(scope,targets)
+}
+
+/** 外部定位不可信。拒绝多余正文、越界字段、重复节点与缺失的摘要。 */
+function restoreBlueprintObservation(pointer:string):BlueprintObservation {
+  const data=parseJsonValue(pointer)
+  if(!isRecord(data)||Object.keys(data).length!==4||typeof data['projectId']!=='string'||typeof data['callId']!=='string'
+    ||typeof data['candidateId']!=='string'||!Array.isArray(data['targets']))throw Error('蓝图候选定位损坏')
+  const targets=data['targets'].map(item=>{
+    if(!isRecord(item)||Object.keys(item).length!==4||typeof item['nodeId']!=='string'||typeof item['parentNodeId']!=='string'
+      ||typeof item['digest']!=='string'||!/^[0-9a-f]{64}$/.test(item['digest'])
+      ||!Array.isArray(item['names'])||!item['names'].every(name=>typeof name==='string'))throw Error('蓝图候选分项损坏')
+    return {nodeId:item['nodeId'],parentNodeId:item['parentNodeId'],digest:item['digest'],names:item['names']}
+  })
+  return candidateReview({projectId:data['projectId'],callId:data['callId'],candidateId:data['candidateId']},targets)
+}
+
+/** 原命令和刷新后的工作区通过同一入口创建只读核验，不接受原业务行作为恢复输入。 */
+export const blueprintObservation=Object.freeze({
+  /** 在原命令中按当前正式项目、工具、候选和目标计算摘要。 */
+  prepare:prepareBlueprintObservation,
+  /** 从只含身份、字段与摘要的定位信息恢复独立核验。 */
+  restore:restoreBlueprintObservation,
+})

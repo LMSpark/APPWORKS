@@ -128,4 +128,4 @@ export {
   compileRule,
 } from './page/compile-files'
 
-export {captureBlueprintUpdates, type BlueprintUpdateBatch, readBlueprintBatch, type BlueprintBatchTarget, type BlueprintBatchReadback} from './io/blueprint-batch-readback'
+export {blueprintObservation, type BlueprintObservation, type BlueprintCandidateCommand, captureBlueprintUpdates, type BlueprintUpdateBatch, readBlueprintBatch, type BlueprintBatchTarget, type BlueprintBatchReadback} from './io/blueprint-batch-readback'

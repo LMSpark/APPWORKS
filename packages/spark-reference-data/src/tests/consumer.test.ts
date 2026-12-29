@@ -94,9 +94,11 @@ it('refreshes other named views after an earlier denial and rejects a stale call
     expect(await textChoice.readback(()=>undefined)).toEqual([{rowId:1,field:'choice',state:'replaced'}])
     expect(await numericChoice.readback(()=>undefined)).toEqual([{rowId:1,field:'choice',state:'current'}])
     await expect(numericChoice.readback(()=>{throw Error('已切换')})).rejects.toThrow('已切换')
-    await expect(verify('0')).rejects.toThrow('原字典条目')
+    expect(first.rows).toHaveLength(0)
+    await expect(verify('0')).rejects.toThrow()
+    await first.refresh()
     await verify(0)
-    expect(first.rows[0]?.['rowid']).toBe('E')
+    expect(first.rows[0]?.['rowid']).toBe('replacement')
     await expect(verify('absent')).rejects.toThrow('不可见')
     await first.refresh()
     await expect(DictionaryConsumer.verifyChoices([picked],()=>undefined)).rejects.toThrow('重新选择')
@@ -141,7 +143,7 @@ it('rejects an unchanged dictionary name and fields when its original owning app
   } finally {data.destroy()}
 })
 
-it.each(['换键','改名','改值','撤销','查询未读全','释放'])('字典引用跟随原行和原选项，重读发现%s后不冒用新键',async mode=>{
+it.each(['换键','改名','改值','撤销','查询未读全','释放','原视图未刷新','旧查询迟回','同类型其他条目撤回'])('字典引用跟随原行和原选项，重读发现%s后不冒用新键',async mode=>{
   const data=DataSet.fromJson({scenarioId:'choices',tables:{
     Items:{modelBinding:{modelId:'items',modelName:'Items'},columns:[{name:'id',type:'number',isPrimaryKey:true},{name:'choice',type:'string'}],
       views:{default:{autoLoad:false}}},
@@ -159,14 +161,24 @@ it.each(['换键','改名','改值','撤销','查询未读全','释放'])('字�
   options.filterExpression={field:'typeid',operator:'eq',value:'T'}
   const entry={rowid:'entry',typeid:'T',val:'a',txt:'甲'}
   const reply={rows:[entry],total:1}
-  options.bindQueryExecutor({executeQuery:async()=>({
-    ...reply,rows:structuredClone(reply.rows),countReported:true,resultPrimaryKey:'rowid',rowKey:row=>row['rowid'],assertIdentity:()=>undefined,
-    readFieldAccess:()=>'visible',fieldAccess:()=>({read:'visible',write:'denied',component:'readonly',required:false,writeMode:'readonly'}),
-    addActionState:()=>'hidden',editActionState:()=>'hidden',deleteActionState:()=>'hidden',createChildActionState:()=>'hidden',viewActionState:()=>'enabled',
-  })})
+  let nextRead: (()=>Promise<void>) | undefined
+  options.bindQueryExecutor({executeQuery:async()=>{
+    const before=nextRead
+    nextRead=undefined
+    await before?.()
+    return {
+      ...reply,rows:structuredClone(reply.rows),countReported:true,resultPrimaryKey:'rowid',rowKey:row=>row['rowid'],assertIdentity:()=>undefined,
+      readFieldAccess:()=>'visible',fieldAccess:()=>({read:'visible',write:'denied',component:'readonly',required:false,writeMode:'readonly'}),
+      addActionState:()=>'hidden',editActionState:()=>'hidden',deleteActionState:()=>'hidden',createChildActionState:()=>'hidden',viewActionState:()=>'enabled',
+    }
+  }})
   const guard=()=>undefined
   const draft=new DictionaryChoiceDraft(source,[{field:'choice',options:()=>options}])
   try {
+    if(mode==='同类型其他条目撤回'){
+      reply.rows.push({rowid:'other',typeid:'T',val:'b',txt:'乙'})
+      reply.total++
+    }
     await source.refresh()
     await options.refresh()
     source.updateEditingValue(1,'choice','a')
@@ -181,18 +193,44 @@ it.each(['换键','改名','改值','撤销','查询未读全','释放'])('字�
     const check=await draft.verify([1],guard)
     if(!check)throw Error('未捕获字典选择')
     check.assertCurrent()
+    if(mode==='旧查询迟回'){
+      nextRead=async()=>{
+        entry.rowid='new'
+        await options.refresh()
+        throw Error('上一轮读取被拒绝')
+      }
+      await expect(check.readback(guard)).rejects.toThrow('读取被拒绝')
+      expect(options.rows[0]?.['rowid']).toBe('new')
+      expect(await check.readback(guard)).toEqual([{rowId:1,field:'choice',state:'replaced'}])
+      expect(options.rows[0]?.['rowid']).toBe('new')
+      return
+    }
+    if(mode==='同类型其他条目撤回'){
+      reply.rows.pop()
+      reply.total--
+      expect(await check.readback(guard)).toEqual([{rowId:1,field:'choice',state:'current'}])
+      expect(options.rows).toHaveLength(0)
+      expect(source.getEditingPatch(1)).toEqual({choice:'a'})
+      return
+    }
+    if(mode==='原视图未刷新'||mode==='查询未读全'){
+      if(mode==='原视图未刷新')entry.rowid='new'
+      else reply.total++
+      await expect(draft.verify([1],guard)).rejects.toThrow(mode==='原视图未刷新'?'原字典条目':'未读全')
+      expect(options.rows).toHaveLength(0)
+      expect(check.assertCurrent).toThrow()
+      expect(source.getEditingPatch(1)).toEqual({choice:'a'})
+      reply.total=1
+      expect((await check.readback(guard))[0]?.state).toBe(mode==='原视图未刷新'?'replaced':'current')
+      return
+    }
     if(mode==='换键')entry.rowid='new'
     if(mode==='改名')entry.txt='乙'
     if(mode==='改值')entry.val='b'
     if(mode==='撤销'){reply.rows=[];reply.total=0}
-    if(mode==='查询未读全')reply.total=2
     if(mode==='释放')draft.dispose()
     else await options.refresh()
     expect(check.assertCurrent).toThrow()
-    if(mode==='查询未读全'){
-      await expect(check.readback(guard)).rejects.toThrow()
-      return
-    }
     const expected=mode==='撤销'?'missing':mode==='释放'?'current':mode==='换键'?'replaced':mode==='改名'?'renamed':'recoded'
     expect(await check.readback(guard)).toEqual([{rowId:1,field:'choice',state:expected}])
     await expect(async()=>draft.verify([1],guard)).rejects.toThrow()

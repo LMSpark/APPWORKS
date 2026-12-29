@@ -42,12 +42,32 @@ export function useBlueprintNavigation(input: BlueprintNavigationInput) {
     return !!owner && owner.nodeId === input.selectedNodeId.value && readBlueprintCurrentText(owner, 'conType') === 'Model'
   })
 
+  // 独立核验可能收回正在显示的候选。三个编辑入口都要在原视图清空时立即停止选用。
+  const optionRevision=ref(0)
+  watch(options,(loaded,_,cleanup)=>{
+    const runtime=input.context()?.runtime
+    if (!runtime) return
+    const changed=()=>{optionRevision.value++}
+    for (const [key,read] of loaded) {
+      if (read().kind!=='ready') continue
+      const view=runtime.resolveView(key)
+      if (!view) continue
+      view.events.on('cleared',changed)
+      cleanup(()=>view.events.off('cleared',changed))
+    }
+  },{flush:'sync'})
+
+  function optionState(key:DataViewKey) {
+    void optionRevision.value
+    return options.value.get(key)?.()
+  }
+
   function canChoose(key:DataViewKey):boolean {
-    return options.value.get(key)?.().kind==='ready'
+    return optionState(key)?.kind==='ready'
   }
 
   function issue(key:DataViewKey):string {
-    const state = options.value.get(key)?.()
+    const state = optionState(key)
     if (!state) return ''
     if (state.kind==='unavailable') return state.message
     return state.kind==='empty'?'当前没有可选条目':''

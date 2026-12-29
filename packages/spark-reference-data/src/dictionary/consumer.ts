@@ -1,7 +1,7 @@
 /**
  * @module @spark-appworks/spark-reference-data:dictionary/consumer
  * 职责：按本次正式查询提供字典输出列，复核采用的定义与标题，重新读取命名选项。
- * 边界：定义键与条目键分离。不按名称匹配、不改动选择器、不替代保存时的服务端裁决。
+ * 边界：定义键与条目键分离。只收回本次已失效的候选，不替代保存时的服务端裁决。
  * AI用途：选择字段和正式采用前使用同一输出规则，重新使用候选时检查本次结果。
  */
 import {buildDataViewKey,RequestState,withQueryView,
@@ -114,7 +114,7 @@ function selectedChoice({view,value,rowId,field}: SelectedChoice) {
   return {reference,check}
 }
 
-function compareChoice(source: ReturnType<typeof readChoices>, original: ChoiceReference): ChoiceOutcome['state'] {
+function compareChoice(source: ChoiceSource, original: ChoiceReference): ChoiceOutcome['state'] {
   if (source.type!==original.type) throw Error('原字典选值类型已变化')
   const current = source.choices.get(original.value)
   if (!current || !Object.is(current.row['val'],original.value)) return source.ids.has(original.id) ? 'recoded' : 'missing'
@@ -122,7 +122,32 @@ function compareChoice(source: ReturnType<typeof readChoices>, original: ChoiceR
   return current.label===original.label ? 'current' : 'renamed'
 }
 
-/** 同一命名视图只读一次，按原提交次序交付各字段，不将条目带出查询。 */
+/** 单个正式类型的一次完整读取，原生值与条目身份分别核对。 */
+type ChoiceSource = ReturnType<typeof readChoices>
+
+/** 限定已展示的那一次查询。迟到的拒读不能清除刷新后的选项，已失效的查询也不续用。 */
+function captureWithdrawal(view: DataView) {
+  if (view.destroyed || view.requestState!==RequestState.Loaded) return undefined
+  let current: () => void
+  try { current=view.captureReadResult() } catch { return undefined }
+  return () => {
+    try { current() } catch { return }
+    view.clearAll()
+  }
+}
+
+/** 全部旧选项均须仍可按原生值、原键和名称识别。新增候选留给下次刷新。 */
+function stillVisible(view: DataView, fresh: ChoiceSource): boolean {
+  const previous=readChoices(view)
+  if (previous.type!==fresh.type) return false
+  for (const [value,item] of previous.choices) {
+    const next=fresh.choices.get(value)
+    if (next?.id!==item.id || next.label!==item.label || !Object.is(next.row['val'],value)) return false
+  }
+  return true
+}
+
+/** 同一命名视图只读一次。先完成本次各字段核对，再收回过时的候选，避免误伤同批核对。 */
 async function compareChoices(references: readonly ChoiceReference[], assertScope: () => void): Promise<readonly ChoiceOutcome[]> {
   assertScope()
   const groups = new Map<DataView,ChoiceReference[]>()
@@ -132,23 +157,35 @@ async function compareChoices(references: readonly ChoiceReference[], assertScop
     else groups.set(item.view,[item])
   }
   const results = new Map<ChoiceReference,ChoiceOutcome>()
-  for (const [view,items] of groups) {
-    const first = items[0]
-    if (!first || view.destroyed) throw Error('原字典视图已释放或缺少选值')
-    await withQueryView(view,'selectedChoice',async fresh=>{
-      fresh.filterExpression = {field:'typeid',operator:'eq',value:first.type}
-      fresh.queryConfig = {...view.queryConfig,allPages:true,cacheType:'none'}
-      const result = await fresh.requestRefresh({defer:false})
+  const withdraw = new Set<() => void>()
+  try {
+    for (const [view,items] of groups) {
+      const first = items[0]
+      if (!first || view.destroyed) throw Error('原字典视图已释放或缺少选值')
+      const retire=captureWithdrawal(view)
+      await withQueryView(view,'selectedChoice',async fresh=>{
+        fresh.filterExpression = {field:'typeid',operator:'eq',value:first.type}
+        fresh.queryConfig = {...view.queryConfig,allPages:true,cacheType:'none'}
+        if (retire) withdraw.add(retire)
+        const result = await fresh.requestRefresh({defer:false})
+        // 改稿或切域终止本次选用，不能据此判定原来源已拒读。
+        try { assertScope() } catch (cause) {
+          if (retire) withdraw.delete(retire)
+          throw cause
+        }
+        if (result.refreshStatus!=='read') throw fresh.loadingError ?? Error(result.message ?? '原字典选值读取失败')
+        complete(fresh)
+        const source = readChoices(fresh)
+        if (retire && stillVisible(view,source)) withdraw.delete(retire)
+        for (const item of items) {
+          const {rowId,field} = item
+          results.set(item,Object.freeze({rowId,field,state:compareChoice(source,item)}))
+        }
+      })
       assertScope()
-      if (result.refreshStatus!=='read') throw fresh.loadingError ?? Error(result.message ?? '原字典选值读取失败')
-      complete(fresh)
-      const source = readChoices(fresh)
-      for (const item of items) {
-        const {rowId,field} = item
-        results.set(item,Object.freeze({rowId,field,state:compareChoice(source,item)}))
-      }
-    })
-    assertScope()
+    }
+  } finally {
+    for (const retire of withdraw) retire()
   }
   return Object.freeze(references.map(item=>{
     const outcome = results.get(item)
@@ -188,14 +225,17 @@ function unavailable(cause:unknown):DictionaryOptionState {
 }
 
 async function readOptions(key:DataViewKey, input:OptionRequest):Promise<DictionaryOptionReader> {
+  let withdraw: (()=>void) | undefined
   try {
     const view = input.resolve(key)
     if (!view || view.destroyed || view.dataTable?.modelBinding?.modelName!=='_Base_DictData' ||
       !view.dataSet?.scenarioId || buildDataViewKey('_Base_DictData',view.viewId,view.dataSet.scenarioId)!==key) {
       throw Error('缺少原场景的正式字典选项视图')
     }
+    withdraw=captureWithdrawal(view)
     const result=await view.requestRefresh({defer:false})
     if (result.refreshStatus!=='read') throw view.loadingError ?? Error(result.message ?? '未读到本次字典选项')
+    withdraw=captureWithdrawal(view)
     complete(view)
     readChoices(view)
     const current=view.captureReadResult()
@@ -203,11 +243,13 @@ async function readOptions(key:DataViewKey, input:OptionRequest):Promise<Diction
       try {
         input.assertCurrent()
         if (input.resolve(key)!==view) throw Error('字典选项视图已更换')
+        if (view.requestState===RequestState.Idle) throw Error('原字典选项已失效，请刷新字典选项')
         current()
         return {kind:view.rows.length ? 'ready' : 'empty'}
       } catch (cause) {return unavailable(cause)}
     }
   } catch (cause) {
+    withdraw?.()
     const failure=unavailable(cause)
     return () => failure
   }
@@ -258,6 +300,8 @@ export class DictionaryConsumer {
     const state = await compareChoices(references,assertCurrent)
     if (state.some(item=>item.state==='missing')) throw Error('原字典值已不可见或类型已变化，请重新选择')
     if (state.some(item=>item.state!=='current')) throw Error('原字典条目或显示名称已变化，请重新选择')
+    // 同一来源的其他可选项也可能在核验时被收回。新提交须使用仍有效的选择器。
+    if (targets.some(({reference})=>reference.view.requestState===RequestState.Idle)) throw Error('字典选项范围已变化，请刷新后重新确认')
     return {assertCurrent,readback: assertScope => compareChoices(references,assertScope)}
   }
 

@@ -429,7 +429,7 @@ describe('application function page navigation and delivery', () => {
     await host.save()
     expect(save).not.toHaveBeenCalled()
     expect(host.dialogError.value).toContain('原字典条目')
-    expect(options.rows[0]?.['rowid']).toBe('D1')
+    expect(options.rows).toHaveLength(0)
     await host.reselectParameter()
     expect(options.rows[0]?.['rowid']).toBe('D2')
     expect(JSON.parse(String(view.getEditingPatch('H1')?.['paramType']))).toEqual({name:'customer'})
@@ -451,6 +451,7 @@ describe('application function page navigation and delivery', () => {
     expect(host.dialogError.value).toBe('')
     expect(page.notice.value).toContain('字典条目已变化')
     expect(save).toHaveBeenCalledTimes(1)
+    expect(options.rows).toHaveLength(0)
     await host.openEdit(view.rows[0]!)
     expect(view.currentRow?.['paramType']).toBe(draft)
   })
@@ -522,7 +523,7 @@ describe('application function page navigation and delivery', () => {
     vi.spyOn(options,'requestRefresh').mockRejectedValueOnce(Error('已撤权'))
     await navigation.refreshOptions()
     await flushPromises()
-    expect(options.rows).toHaveLength(1)
+    expect(options.rows).toHaveLength(0)
     expect(selectable()).toBe(false)
     expect(navigation.canChoose(navigation.openModeOptionsKey)).toBe(true)
     expect(target.getEditingPatch('NODE-1')?.['AppType']).toBe('3')
@@ -549,10 +550,12 @@ describe('application function page navigation and delivery', () => {
     if(desktop)await page.desktop.saveCreate()
     else await page.saveBlueprintChanges()
     expect(desktop?page.desktop.dialogError.value:page.error.value).toContain('原字典条目')
-    expect(options.rows[0]?.['rowid']).toBe('D1')
+    expect(options.rows).toHaveLength(0)
     expect(receiptSaves?.desktop).not.toHaveBeenCalled()
     expect(save).not.toHaveBeenCalled()
     entry['rowid']='D1'
+    expect(target.getEditingPatch('NODE-1')?.[desktop?'AppType':'NavigationType']).toBe('3')
+    await page.navigation.refreshOptions()
     const send=desktop?receiptSaves!.desktop:save
     const write=send.getMockImplementation()!
     send.mockImplementationOnce(async command=>{
@@ -705,7 +708,7 @@ describe('application function page navigation and delivery', () => {
     vi.spyOn(options,'requestRefresh').mockRejectedValueOnce(Error('读取被拒绝'))
     await navigation.refreshOptions()
     await flushPromises()
-    expect(options.rows).toHaveLength(1)
+    expect(options.rows).toHaveLength(0)
     expect(navigation.canChoose(mode)).toBe(false)
     expect(navigation.issue(mode)).toContain('读取被拒绝')
     expect(navigation.canChoose(alignment)).toBe(true)
@@ -906,6 +909,42 @@ describe('application function page navigation and delivery', () => {
     expect(view.getEditingPatch('NODE-1')).toMatchObject({FunName:'核验中的新标题',NavigationType:'3'})
   })
 
+  it.each(['撤回','拒读'])('保存前%s原候选，已开页与新实例均不能新选，独立来源和业务修改仍可用',async mode=>{
+    fixtureState.patchRows=rows=>Object.assign(rows[0]!,{conType:'Navitem'})
+    const {page,view,save,dictionaryRows,beforeChoiceRead,wrapper}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
+    const navigation=page.navigation
+    const key=navigation.openModeOptionsKey
+    const original=page.treeContext.value!.runtime.resolveView(key)!
+    dictionaryRows.push({rowid:'A',typeid:'Navigationposition',val:'1',txt:'居中'})
+    await navigation.refreshOptions()
+    view.updateEditingValue('NODE-1','NavigationType','3')
+    view.updateEditingValue('NODE-1','FunName','业务修改')
+    if(mode==='拒读')beforeChoiceRead.mockImplementationOnce(()=>{throw Error('选项读取被拒绝')})
+    else dictionaryRows.shift()
+    expect(await page.saveBlueprintChanges()).toBe(false)
+    expect(save).not.toHaveBeenCalled()
+    expect(original.rows).toHaveLength(0)
+    expect(navigation.canChoose(key)).toBe(false)
+    expect(navigation.issue(key)).toContain('刷新')
+    expect(navigation.canChoose(navigation.alignmentOptionsKey)).toBe(true)
+    await flushPromises()
+    const fields=()=>wrapper.findAllComponents({name:'FieldSelect'}).map(field=>field.props('dataField'))
+    expect(fields()).not.toContain('NavigationType')
+    expect(fields()).toContain('HorizontalAlignment')
+    expect(view.getEditingPatch('NODE-1')).toMatchObject({NavigationType:'3',FunName:'业务修改'})
+    const reopened=await setup({nodeId:'NODE-1',blueprintTab:'basic'})
+    reopened.dictionaryRows.splice(0,reopened.dictionaryRows.length,...structuredClone(dictionaryRows))
+    const fresh=reopened.page.treeContext.value!.runtime.resolveView(key)!
+    expect(fresh).not.toBe(original)
+    if(mode==='拒读')vi.spyOn(fresh,'requestRefresh').mockRejectedValueOnce(Error('本次读取被拒绝'))
+    reopened.page.selectTab('navAttr')
+    await vi.waitFor(()=>expect(reopened.page.navigation.canChoose(navigation.alignmentOptionsKey)).toBe(true))
+    expect(reopened.page.navigation.canChoose(key)).toBe(false)
+    expect(reopened.page.navigation.issue(key)).toContain(mode==='拒读'?'被拒绝':'没有可选')
+    expect(reopened.save).not.toHaveBeenCalled()
+    expect(save).not.toHaveBeenCalled()
+  })
+
   it('导航页切走后原选项被撤回，重开只显示本次可选范围，取消改选后不阻断其他字段',async()=>{
     const {page,view,save,dictionaryRows}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
     const options=page.treeContext.value!.runtime.getDataSet(LowcodeDictionary.editorScenarioId)!.getView('_Base_DictData','NavigationType')!
@@ -944,6 +983,8 @@ describe('application function page navigation and delivery', () => {
     expect(page.error.value).toContain('水平对齐')
     expect(page.error.value).toContain('原字典值已不可见')
     expect(page.error.value).not.toMatch(/replacement|当前窗体|居中/)
+    expect(page.navigation.canChoose(page.navigation.openModeOptionsKey)).toBe(false)
+    expect(page.navigation.canChoose(page.navigation.alignmentOptionsKey)).toBe(false)
     expect(owner.hasPendingBlueprintCommand).toBe(false)
     expect(save).toHaveBeenCalledTimes(1)
   })

@@ -9,7 +9,8 @@ import {isRecord} from '@spark-appworks/spark-utils'
 import {column,readSingleExportLayout,type ExcelSingleExportLayout} from './layout/definition'
 import type {ExcelTargetReceipt} from './import-ledger'
 import {assertExcelPreviewSheet,readExcelLayoutPreview} from './preview'
-import {readExcelTransformConfig} from './transform/definition'
+import {EXCEL_TRANSFORM_ROW_SHAPES,EXCEL_TRANSFORM_RULE_TYPES,excelTransformEnumValue,
+  excelTransformPolicy,readExcelTransformConfig} from './transform/definition'
 
 /** 面向工作簿接收人的三个一基序号。 */
 export type ExcelSourcePosition = Readonly<{
@@ -103,16 +104,37 @@ export function worksheetRows(part:ExcelSingleExportLayout, parsed:unknown, shee
   return Object.freeze(positions)
 }
 
+/** 正式导入按严格模式逐行执行，出错即停止。改行数或可能覆盖主键的规则不再按原格配对。 */
+function preservesSourceKey(input: SourceLookup | PageLookup): boolean {
+  const {scheme,rules,nodeId,primaryField}=input
+  if (scheme['transform_enabled']===0) return true
+  if (scheme['transform_enabled']!==1) return false
+  return rules.every(rule=>{
+    if (rule['scheme_id']!==scheme['rowid'] || rule['config_id']!==nodeId) return false
+    // 已保存方案只加载 enabled=1；即时配置已在生成前要求明确的 0 或 1。
+    if (rule['enabled']===0 || rule['enabled']===null) return true
+    if (rule['enabled']!==1) return false
+    if (readExcelTransformConfig(rule['config_json']).scope==='EXPORT') return true
+    const kind=excelTransformEnumValue(rule['rule_type'])
+    if (!EXCEL_TRANSFORM_RULE_TYPES.some(type=>type===kind) || EXCEL_TRANSFORM_ROW_SHAPES.some(type=>type===kind)) return false
+    if (!excelTransformPolicy(kind).target) return kind==='VALIDATE'
+    const target=rule['target_field']
+    if (target!==null && typeof target!=='string') return false
+    // 执行器遇到空白目标会写回来源字段，即使条件不一定命中也要核实实际写入列。
+    const field=target?.trim() ? target : rule['source_field']
+    return typeof field==='string' && !!field.trim() && field.trim().toLowerCase()!==primaryField.toLowerCase()
+  })
+}
+
 /** 限定单明细原键路径。服务可按忽略大小写匹配配置，物理列及注入列也须排除同名歧义。 */
 function directLayout(input:SourceLookup | PageLookup) {
-  const {nodes,scheme,nodeId,primaryField,target,fields,rules}=input
+  const {nodes,scheme,nodeId,primaryField,target,fields}=input
   const node=nodes[0], sheet=node?.['sheet'], layout=node?.['sheet_layout_json']
   const route=`${target.db}@${target.table}`
   if (nodes.length!==1 || node?.['rowid']!==nodeId || node['schemeid']!==scheme['rowid'] || node['pid']!==scheme['rowid'] ||
     node['relatedappid']!==input.projectId || node['table']!==route || typeof layout!=='string' || typeof sheet!=='number' ||
     !(node['filters']===null||node['filters']==='')) throw Error('需唯一且无过滤的原方案明细节点')
-  if (scheme['transform_enabled']!==0 && (scheme['transform_enabled']!==1 || rules.some(rule=>rule['config_id']===nodeId &&
-    rule['enabled']!==0 && readExcelTransformConfig(rule['config_json']).scope!=='EXPORT'))) throw Error('导入转换可能更换目标键，不能按原值定位')
+  if (!preservesSourceKey(input)) throw Error('导入转换可能更换目标键或行数，不能按原值定位')
   assertExcelPreviewSheet(layout,sheet)
   const part=readSingleExportLayout(layout)
   const listFields=part?.list['fields'], link=part?.list['link'], scan=part?.list['scan']

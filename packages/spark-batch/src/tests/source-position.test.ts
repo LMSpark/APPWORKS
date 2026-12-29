@@ -52,7 +52,32 @@ it('never pairs reordered, incomplete or ambiguous worksheet cells by row count 
   expect(()=>lookup.locate(parsed)).toThrow('唯一')
 })
 
-it('refuses transforms, filters, key replacements and other source tables before uploading',()=>{
+it.each(['TRIM','REPLACE','CONVERT','LOOKUP','COMPUTE','DEFAULT','OVERRIDE','VALIDATE'])('允许 %s 保持原主键的逐行转换，核查单行和原件页',kind=>{
+  const {input,parsed}=fixture()
+  const rule={id:'R',config_id:'C',scheme_id:'S',enabled:1,rule_type:kind,source_field:'group',target_field:kind==='VALIDATE'?'order_id':null,config_json:'{}'}
+  const query={...input,scheme:{rowid:'S',transform_enabled:1},rules:[rule]}
+  expect(prepareExcelSourceLookup(query).locate(parsed)).toMatchObject({worksheetRow:7,sourceRow:2})
+  const page=prepareExcelSourcePage({...query,page:1}).locate(parsed)
+  expect(page.rows.map(row=>row.sourceKey)).toEqual(['A','B'])
+})
+
+it('逐条核对方向、实际写入列和行数，不凭结果等长推断原行',()=>{
+  const {input,parsed}=fixture()
+  const rule={id:'R',config_id:'C',scheme_id:'S',enabled:1,rule_type:'TRIM',source_field:'order_id',target_field:'group',config_json:'{}'}
+  const query={...input,scheme:{rowid:'S',transform_enabled:1}}
+  const change={...rule,id:'R2',target_field:'ORDER_ID'}
+  for (const item of [change,{...change,target_field:''},{...change,target_field:'  '},{...change,target_field:null},
+    {...change,config_json:'{"executionScope":"BOTH"}'},{...change,scheme_id:'other'}, {...change,enabled:undefined},
+    ...['EXPLODE','FILTER','DEDUPLICATE','PIVOT','UNPIVOT','FUTURE'].map(rule_type=>({...change,rule_type,target_field:'group'}))]){
+    const rules=[rule,item]
+    expect(()=>prepareExcelSourceLookup({...query,rules})).toThrow()
+    expect(()=>prepareExcelSourcePage({...query,rules,page:1})).toThrow()
+  }
+  const rules=[rule,{...change,config_json:'{"executionScope":"EXPORT"}'},{...change,id:'R3',enabled:0}]
+  expect(prepareExcelSourceLookup({...query,rules}).locate(parsed).worksheetRow).toBe(7)
+})
+
+it('refuses incomplete rules, filters, key replacements and other source tables before uploading',()=>{
   const {input,field,node}=fixture()
   for(const diff of [{nodes:[node,node]},{nodes:[{...node,filters:'condition'}]},{primaryField:'orderId'},
     {fields:[field,{...field,name:'ORDER_ID'}]},{fields:[{...field,isReadOnly:1}]},{fields:[{...field,refTable:'other'}]},{projectId:'other'},

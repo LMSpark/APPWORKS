@@ -190,7 +190,8 @@ type TargetReview = Readonly<{
   evidence:string
 }>
 
-function uploadIdentity(input: Omit<TargetInput,'previousLogId'>) {
+/** 原行和参数行使用同一份标记解析规则。凭据明确区分两种用途，不携带读取权限。 */
+function uploadIdentity(input: Omit<TargetInput,'previousLogId'>, kind:'target'|'batch') {
   const model = identity(input.model), key = identity(input.key)
   const name = identity(input.workbook)
   const suffix = /\.xlsx?$/i.exec(name)?.[0]
@@ -202,59 +203,78 @@ function uploadIdentity(input: Omit<TargetInput,'previousLogId'>) {
   const uploadName = prefix + crypto.randomUUID() + ending
   // ImportLedgerWriter 将上传名裁到 255 字符，禁止提交后才发现末尾标记无法核验。
   if (uploadName.length > 255) throw Error('工作簿名过长，请缩短后再确认导入')
-  function verifyName(value:unknown) {
-    if (typeof value!=='string' || !value.startsWith(prefix) || !value.endsWith(ending) ||
-      !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value.slice(prefix.length,-ending.length))) {
-      throw Error('工作簿、模板、映射、规则或运行参数已变化，无法匹配原次提交')
+  // 原行留存本次随机标记，参数行留存完整上传名。两种正式凭据各自核对，不互换。
+  const receipt=(uploaded:string,id:string|null)=>JSON.stringify(kind==='target'
+    ? [model,key,digest,uploaded.slice(prefix.length,-ending.length),id]
+    : ['batch',model,key,digest,uploaded,id])
+  const pendingEvidence=receipt(uploadName,null)
+  function locate(mode:'submitted'|TargetReview) {
+    const evidence=mode==='submitted'?pendingEvidence:mode.evidence
+    const parsed:unknown=JSON.parse(evidence)
+    if (!Array.isArray(parsed)) throw Error('无法匹配原次提交')
+    const values:readonly unknown[]=parsed
+    const stored=kind==='target'?values[3]:values[4]
+    const rawId=kind==='target'?values[4]:values[5]
+    if (typeof stored!=='string') throw Error('无法匹配原次提交')
+    const token=kind==='target'?stored:stored.slice(prefix.length,-ending.length)
+    const known=rawId===null?null:identity(rawId)
+    if (!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(token)) {
+      throw Error('无法匹配原次提交')
     }
-    return value
+    const uploadFileName=prefix+token+ending
+    if (receipt(uploadFileName,known)!==evidence) throw Error('工作簿、模板、映射、规则或运行参数已变化，无法匹配原次提交')
+    return Object.freeze({
+      uploadFileName,
+      read(file:FileLog) {
+        const {id,status}=describeExcelImport(file,[])
+        if (file.uploadFileName!==uploadFileName || (known!==null && id!==known)) throw Error('原批次日志不符')
+        return Object.freeze({logId:id,status,evidence:receipt(uploadFileName,id),rowOutcome:'unknown',replayAllowed:false} as const)
+      },
+    })
   }
-  return {model,key,digest,prefix,ending,uploadName,verifyName}
+  return {uploadName,pendingEvidence,locate}
 }
 
-/** 参数行不是导入目标。按原次完整标记检索单文件登记，再以服务返回的日志键复核。 */
+/** 参数行只核原提交的文件，不认领业务目标。 */
 export function prepareExcelBatch(input: Omit<TargetInput,'previousLogId'>) {
-  const {model,key,digest,uploadName,verifyName}=uploadIdentity(input)
-  const receipt=(name:string,id:string|null)=>JSON.stringify(['batch',model,key,digest,name,id])
-  const pendingEvidence=receipt(uploadName,null)
+  return Object.freeze(uploadIdentity(input,'batch'))
+}
+
+/** 已经按原主键获得本人可读的业务行。空外键必须来自明确可见的列。 */
+type CurrentTarget = Readonly<{
+  /** 本次复查使用的正式业务键。 */
+  key:string
+  /** 本次独立查询的日志键，缺列或拒读不得以空值代替。 */
+  logId:string|null
+}>
+
+/** 新提交必须读到新外键。独立重开时若原行已属其他批次，只能交付原文件登记。 */
+export function prepareExcelTarget(input: TargetInput) {
+  const {model,key,inputDigest}=input
+  const {uploadName,pendingEvidence,locate}=uploadIdentity(input,'target')
+  const previous=input.previousLogId===null?null:identity(input.previousLogId)
   return Object.freeze({
     uploadName,pendingEvidence,
     locate(mode:'submitted'|TargetReview) {
-      const evidence=mode==='submitted'?pendingEvidence:mode.evidence
-      const parsed:unknown=JSON.parse(evidence)
-      if (!Array.isArray(parsed)) throw Error('无法匹配原次提交')
-      const values:readonly unknown[]=parsed
-      const uploadFileName=verifyName(values[4]), known=values[5]===null?null:identity(values[5])
-      if (receipt(uploadFileName,known)!==evidence) throw Error('无法匹配原次提交')
+      const marker=locate(mode)
       return Object.freeze({
-        uploadFileName,
-        read(file:FileLog) {
-          const {id,status}=describeExcelImport(file,[])
-          if (file.uploadFileName!==uploadFileName || (known!==null && id!==known)) throw Error('原批次日志不符')
-          return Object.freeze({logId:id,status,evidence:receipt(uploadFileName,id),rowOutcome:'unknown',replayAllowed:false} as const)
+        ...marker,
+        reconcile(row:CurrentTarget,file:FileLog) {
+          const batch=marker.read(file)
+          const current=row.logId===null?null:identity(row.logId)
+          if (row.key!==key || (mode==='submitted' ? current===previous || current!==batch.logId : current!==previous)) {
+            throw Error('原行或日志外键在核对中变化')
+          }
+          if (current!==batch.logId) {
+            const reason=current===null?'no-log':'different-log'
+            return Object.freeze({targetScope:'file-only',reason,target:null,batch} as const)
+          }
+          if (batch.status==='voided') throw Error('原行仍关联整文件已作废的批次')
+          const target=Object.freeze({model,key,logId:batch.logId,evidence:batch.evidence,inputDigest,
+            status:batch.status,replayAllowed:false} as const)
+          return Object.freeze({targetScope:'exact',target,batch:null} as const)
         },
       })
-    },
-  })
-}
-
-/** 为本次上传附加随机标记。先从原目标行取得正式新外键，再比对日志和上传标记。 */
-export function prepareExcelTarget(input: TargetInput) {
-  const {model,key,digest,prefix,ending,uploadName,verifyName}=uploadIdentity(input)
-  const previous = input.previousLogId === null ? null : identity(input.previousLogId)
-  const receipt=(uploaded:string,id:string|null)=>JSON.stringify([model,key,digest,uploaded.slice(prefix.length,-ending.length),id])
-  return Object.freeze({
-    uploadName,
-    pendingEvidence:receipt(uploadName,null),
-    read(row:ImportTarget, file:FileLog, mode:'submitted'|TargetReview) {
-      const actual=verifyName(file.uploadFileName)
-      const evidence=receipt(actual,row.logId)
-      const matches=mode==='submitted' ? row.logId!==previous && actual===uploadName :
-        row.logId===previous && (mode.evidence===evidence || mode.evidence===receipt(actual,null))
-      if (!matches || row.key !== key || identity(row.logId) !== file.rowid ||
-        file.batch_id !== row.logId || file.type !== 'excel' ||
-        (file.import_status !== 'success' && file.import_status !== 'voided')) throw Error('原行、日志外键或本次上传标记不符')
-      return Object.freeze({model,key,logId:row.logId,evidence,inputDigest:digest,status:file.import_status,replayAllowed:false} as const)
     },
   })
 }

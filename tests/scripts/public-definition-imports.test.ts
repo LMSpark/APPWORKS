@@ -111,11 +111,17 @@ it('requires registered fields and typed domain receipts at the public boundary'
   expectTypeOf<ReturnType<BatchLookup['read']>['rowOutcome']>().toEqualTypeOf<'unknown'>()
   type Submission = Parameters<typeof prepareExcelTarget>[0]
   expectTypeOf<Omit<Submission,'previousLogId'>>().not.toExtend<Submission>()
-  type Review = Parameters<ReturnType<typeof prepareExcelTarget>['read']>[2]
-  expectTypeOf<Readonly<Record<string,never>>>().not.toExtend<Review>()
-  type Match = ReturnType<ReturnType<typeof prepareExcelTarget>['read']>
-  expectTypeOf<Match['status']>().toEqualTypeOf<'success'|'voided'>()
-  expectTypeOf<Match['replayAllowed']>().toEqualTypeOf<false>()
+  type Locate = ReturnType<typeof prepareExcelTarget>['locate']
+  expectTypeOf<Readonly<Record<string,never>>>().not.toExtend<Parameters<Locate>[0]>()
+  type Reconcile = ReturnType<Locate>['reconcile']
+  type Reopened = ReturnType<Reconcile>
+  type FileOnly = Extract<Reopened,{targetScope:'file-only'}>
+  expectTypeOf<{key:string}>().not.toExtend<Parameters<Reconcile>[0]>()
+  expectTypeOf<FileOnly['target']>().toEqualTypeOf<null>()
+  expectTypeOf<FileOnly['reason']>().toEqualTypeOf<'different-log'|'no-log'>()
+  expectTypeOf<FileOnly['batch']['status']>().toEqualTypeOf<'success'|'voided'>()
+  expectTypeOf<FileOnly['batch']['replayAllowed']>().toEqualTypeOf<false>()
+  expectTypeOf<Extract<Reopened,{targetScope:'exact'}>['target']['status']>().toEqualTypeOf<'success'>()
   type SeparateTarget = NonNullable<ExcelTargetBinding['targetView']>
   expectTypeOf<{logField:string;targetView:SeparateTarget}>().not.toExtend<ExcelTargetBinding>()
   expectTypeOf<Omit<SeparateTarget,'targetKey'>>().not.toExtend<SeparateTarget>()

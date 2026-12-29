@@ -129,7 +129,8 @@ export async function importBusinessWorkbook(call:BusinessFileCall, source:Busin
       const result=await submission.read(original)
       const nodeId=source.sourceNodeId
       const locate=async()=>{
-        if (nodeId===null) return null
+        // 原行已换批时只交付旧文件登记，不上传或尝试用现行目标反推原格。
+        if (nodeId===null || result.targetScope==='file-only') return null
         const target=result.targets[0]
         if (result.targetScope!=='exact'||result.targets.length!==1||!target||!submission.sourceTable||
           (result.target??result.batch).status!=='success') throw Error('未核到原批唯一目标行')

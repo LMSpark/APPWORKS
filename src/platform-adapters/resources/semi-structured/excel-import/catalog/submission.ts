@@ -1,8 +1,8 @@
 /**
  * @module app:resources/semi-structured/excel-import/catalog/submission
- * 职责：以原目标行外键或完整上传标记找到正式登记，再复读日志与分表明细。
+ * 职责：以完整上传标记找到正式登记，按日志键、分表及当次目标视图分别核对。
  * 边界：不按最新文件或原始文件名猜测，不代替逐源行结果或重新授权。
- * AI用途：原行未变或被其他导入覆盖时保留待核，不重复派发。
+ * AI用途：目标换批后独立核原文件，无法重建原次写入时不派发。
  */
 import {captureImportTargetReader,importLogKey,type ExcelImportOrigin} from './import-target'
 import {prepareExcelBatch,prepareExcelTarget,type ExcelImportInput,type ExcelTargetPageChoice} from '@spark-appworks/spark-batch'
@@ -53,6 +53,33 @@ type SourceReview = Readonly<{
   sourceKeys: readonly string[]
 }>
 
+/** 两种原凭据均从完整标记唯一命中，再按单文件日志键独立重查。 */
+type UploadMarker = ReturnType<ReturnType<typeof prepareExcelBatch>['locate']>
+
+async function openRegistration(marker:UploadMarker,check:()=>void) {
+  const scenarioId=LowcodeExcelImport.navigationScenarioId
+  const history=captureExcelImportHistory(scenarioId,check)
+  const {design,runtime}=lowcodeApi.dataSpace
+  const lookup={design,runtime,scenarioId,http:lowcodeHttp,assertCurrent:history.assertCurrent}
+  const source={...importFileSource,single:true,checkRegistration:captureRegisteredSource()}
+  const find=()=>readRegisteredRecords(lookup,{...source,equals:{type:'excel',uploadFileName:marker.uploadFileName}},rows=>{
+    if (!rows[0]) throw Error('未取得原提交登记')
+    return marker.read(rows[0])
+  })
+  const match=await find()
+  const logId=match.logId
+  const file=await readRegisteredRecords(lookup,{...source,equals:{type:'excel',rowid:logId,batch_id:logId}},rows=>{
+    if (!rows[0] || marker.read(rows[0]).status!==match.status) throw Error('原提交登记状态已变化')
+    return rows[0]
+  })
+  async function confirm() {
+    const current=await find()
+    if (current.logId!==logId || current.status!==match.status) throw Error('原批次已变化')
+    history.assertCurrent()
+  }
+  return {history,match,file,confirm}
+}
+
 /** 保留同一读取范围。目标行另开临时视图，避免刷新主页面后丢失原次输入。 */
 export function captureImportSubmission({view,logField,targetView,baseline,key,workbook,inputDigest,assertCurrent}:Selection) {
   const row=view.currentRow, pk=view.effectivePkFields[0], model=view.dataTable?.modelBinding?.modelName
@@ -74,30 +101,15 @@ export function captureImportSubmission({view,logField,targetView,baseline,key,w
         const keys=mode!=='submitted' && 'sourceKeys' in mode ? mode.sourceKeys : null
         if (keys && (!reader || targetView?.targetKey!==null)) throw Error('原件分页必须指定独立目标视图')
         const marker=batch.locate(mode)
-        const scenarioId=LowcodeExcelImport.navigationScenarioId
-        const history=captureExcelImportHistory(scenarioId,check)
-        const {design,runtime}=lowcodeApi.dataSpace
-        const lookup={design,runtime,scenarioId,http:lowcodeHttp,assertCurrent:history.assertCurrent}
-        const source={...importFileSource,single:true,checkRegistration:captureRegisteredSource()}
-        const find=()=>readRegisteredRecords(lookup,{...source,equals:{type:'excel',uploadFileName:marker.uploadFileName}},rows=>{
-          if (!rows[0]) throw Error('未取得原提交登记')
-          return marker.read(rows[0])
-        })
-        const match=await find()
+        const {history,match,file,confirm}=await openRegistration(marker,check)
         const logId=match.logId
-        const file=await readRegisteredRecords(lookup,{...source,equals:{type:'excel',rowid:logId,batch_id:logId}},rows=>{
-          if (!rows[0] || marker.read(rows[0]).status!==match.status) throw Error('原提交登记状态已变化')
-          return rows[0]
-        })
         if (targetView?.targetKey && await reader?.currentLog(targetView.targetKey)!==logId) throw Error('原目标行已换批')
         const selection=keys??targetView?.targetKey
         const result=await history.inspect(file,check,reader && targetView && selection===null ?
           log=>reader.page(log,targetView.choosePage) : undefined)
         const targetScope=keys?'source-page':!targetView?'none':targetView.targetKey===null?'page':'exact'
         const targets=result.page?.targets??(reader && selection!==null && selection!==undefined ? await reader.locate(result,selection) : Object.freeze([]))
-        const current=await find()
-        if (current.logId!==logId || current.status!==match.status) throw Error('原批次已变化')
-        history.assertCurrent()
+        await confirm()
         return Object.freeze({target:null,batch:match,targets,targetScope,targetPage:result.page?.targetPage??null,rowOutcome:result.rowOutcome,records:result.records,visibility:result.visibility,
           proofs:Object.freeze([Object.freeze({receipt:match.evidence})]),
           message:`已核原上传标记和文件登记。\n${result.text}。${targetScope==='exact'?'已复查指定目标行。':result.page?`${describeImportTargets(result.page)}。`:''}逐行结果待核，禁止重发。`} as const)
@@ -124,29 +136,26 @@ export function captureImportSubmission({view,logField,targetView,baseline,key,w
       if (await currentLog()!==previousLogId) throw Error('原目标已被其他导入更新，请刷新后重新确认')
       check()
     },
-    async read(mode:Parameters<typeof target.read>[2]) {
+    async read(mode:Parameters<typeof target.locate>[0]) {
+      check()
+      const marker=target.locate(mode)
       const logId=await currentLog()
-      if (!logId || (mode==='submitted' ? logId===previousLogId : logId!==previousLogId)) throw Error('原行未取得新的正式日志键')
-      const scenarioId=LowcodeExcelImport.navigationScenarioId
-      const history=captureExcelImportHistory(scenarioId,check)
-      const {design,runtime}=lowcodeApi.dataSpace
-      const lookup={design,runtime,scenarioId,http:lowcodeHttp,assertCurrent:history.assertCurrent}
-      const source={...importFileSource,single:true,
-        equals:{rowid:logId,batch_id:logId,type:'excel'},checkRegistration:captureRegisteredSource()}
-      const exact=()=>readRegisteredRecords(lookup,source,rows=>{
-        const file=rows[0]
-        if (!file) throw Error('未取得目标行的文件日志')
-        return {file,match:target.read({key,logId},file,mode)}
-      })
-      const {file,match}=await exact()
+      const {history,file,confirm}=await openRegistration(marker,check)
+      const match=marker.reconcile({key,logId},file)
       const result=await history.inspect(file,check)
-      const latest=await exact()
-      if (latest.file.uploadFileName!==file.uploadFileName || latest.match.status!==match.status) throw Error('目标或文件状态在复查中变化')
-      history.assertCurrent()
+      const facts={rowOutcome:result.rowOutcome,records:result.records,visibility:result.visibility,
+        proofs:Object.freeze([Object.freeze({receipt:(match.target??match.batch).evidence})])}
+      if (match.targetScope==='file-only') {
+        await confirm()
+        if (await currentLog()!==logId) throw Error('原目标行在核对中变化')
+        history.assertCurrent()
+        const reason=match.reason==='no-log'?'当前行没有日志引用':'当前行已关联另一批次'
+        return Object.freeze({...facts,...match,targets:Object.freeze([]),
+          message:`${reason}，仅核到原文件登记，未确认原目标。\n${result.text}。逐行结果待核，禁止重发。`} as const)
+      }
       const targets=await reader.locate(result,key)
-      history.assertCurrent()
-      return Object.freeze({target:match,batch:null,targets,targetScope:'exact',rowOutcome:result.rowOutcome,records:result.records,visibility:result.visibility,
-        proofs:Object.freeze([Object.freeze({receipt:match.evidence})]),
+      await confirm()
+      return Object.freeze({...facts,...match,targets,
         message:`目标 ${model} / ${key} 已核。\n${result.text}。逐行结果待核，禁止重发。`} as const)
     },
   }

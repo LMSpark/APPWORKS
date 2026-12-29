@@ -425,7 +425,7 @@ it.each(['snapshot','snapshot-lost','snapshot-page-lost','snapshot-exact','snaps
           targets:[{model:'Order',key:mode==='snapshot-exact'?'O27':'O1',logId:'L3',rowOutcome:'unknown',detailKey:'D3'}]})
         const file=state.http.records['Base_ImportData_log']![0]!
         file['uploadFileName']=uploaded.replace(/[a-f0-9-]{36}(?=-[a-f0-9]{64})/,crypto.randomUUID())
-        await expect(next.run()).rejects.toThrow(insert?/原记录|范围|关联/:/原行、日志外键或本次上传标记不符/)
+        await expect(next.run()).rejects.toThrow(/原记录|范围|关联|原提交登记/)
         file['uploadFileName']=uploaded
         browse.mockResolvedValueOnce([workbook('changed')])
         await expect(next.run()).rejects.toThrow('无法匹配原次提交')
@@ -440,9 +440,10 @@ it.each(['snapshot','snapshot-lost','snapshot-page-lost','snapshot-exact','snaps
   }finally{spy.mockRestore();f.runtime.dispose()}
 })
 
-it.each(['exact','page','changed','unauthorized','extra','truncated','invalid','cancel','switched'])('reopens the original workbook without another import (%s)',async mode=>{
-  const pageMode=mode!=='exact'
-  const {scheme,fields}=completeDesign()
+it.each(['exact','page','transform-exact','transform-page','snapshot-page','changed','unauthorized','extra','truncated','invalid','cancel','switched'])('reopens the original workbook without another import (%s)',async mode=>{
+  const pageMode=!mode.endsWith('exact')
+  const snapshot=mode==='snapshot-page'
+  const {scheme,fields,rule}=completeDesign()
   const projectId='D99A1DCE9894698799101EFD70F8FC76'
   const records=state.http.records, nodes=records['Base_ImportData_Config']!
   const part=readSingleExportLayout(seedLayout())!
@@ -452,7 +453,9 @@ it.each(['exact','page','changed','unauthorized','extra','truncated','invalid','
   part.list['fields']=[{name:'order_id',locate:{mode:'listColumn',column:'A'}}]
   const layout=JSON.stringify(part.document)
   const detail=String(part.detailTable['id'])
-  scheme['transform_enabled']=0
+  scheme['transform_enabled']=mode.startsWith('transform-')||snapshot?1:0
+  Object.assign(rule,{rule_type:'TRIM',source_field:'order_id',target_field:'note',enabled:1,config_json:'{}'})
+  if (snapshot) fields[0]!['index']='A'
   nodes.splice(1)
   fields.splice(1)
   fields[0]!['name']='order_id'
@@ -477,7 +480,7 @@ it.each(['exact','page','changed','unauthorized','extra','truncated','invalid','
         messages:['layout.version=3'],highlights:['','O1'].map((raw,index)=>({field:'order_id',role:'list',row:4+index,col:0,raw,value:raw})),
         tableLists:{[detail]:[{order_id:'O1'}]}}}
     }
-    if(config.url!=='/api/File/importExcel')return request(config)
+    if(config.url!==(snapshot?'/api/File/importExcelData':'/api/File/importExcel'))return request(config)
     config.onTransportAttempt?.(true)
     writes++
     const file=config.data instanceof FormData?config.data.get('upCtrl_Input'):null
@@ -488,7 +491,7 @@ it.each(['exact','page','changed','unauthorized','extra','truncated','invalid','
   })
   const showConfirm=vi.fn(async()=>true)
   const context={projectId,targetLog:()=>moved?'L4':writes?'L3':'L2',ui:{browseFiles:browse,showConfirm,downloadFile:vi.fn()}}
-  const input={...binding,schemeId:'E1',paramsField:'params',valuesField:'values',...(pageMode?{}:{logField:'sourceLog'})}
+  const input={...binding,schemeId:'E1',...(snapshot?{importMode:'snapshot'}:{paramsField:'params',valuesField:'values'}),...(pageMode?{}:{logField:'sourceLog'})}
   const f=await businessPage({...context,command:'business.importExcel',input})
   try{
     const result=await f.run()
@@ -517,7 +520,7 @@ it.each(['exact','page','changed','unauthorized','extra','truncated','invalid','
         if(mode==='invalid' || mode==='cancel'){
           await expect(verify.run()).rejects.toThrow(mode==='invalid'?'页码':'取消')
           expect(previews).toBe(0)
-        } else if(mode==='page'){
+        } else if(mode.endsWith('page')){
           const reply=await verify.run()
           expect(reply).toMatchObject({receipt:'reviewed',targetScope:'source-page',sourcePage:2,sourceCount:24,
             hasNextPage:false,rowOutcome:'unknown',replayAllowed:false,
@@ -554,4 +557,70 @@ it.each(['exact','page','changed','unauthorized','extra','truncated','invalid','
       expect(writes).toBe(1)
     }finally{next.runtime.dispose()}
   }finally{spy.mockRestore();f.runtime.dispose()}
+})
+
+it.each(['known','pending','voided','duplicate','moving'])('同一行两次导入同一文件，旧凭据只核原文件和分表 %s',async mode=>{
+  completeDesign()
+  const projectId='D99A1DCE9894698799101EFD70F8FC76'
+  const records=state.http.records
+  for(const row of records['Base_ImportData_Config']!)row['relatedappid']=projectId
+  records['Base_ImportData_Config']![0]!['table']='db@orders'
+  records['Base_AppAndSource_Relation']=[{rowid:'R1',sysid:projectId,conid:'D1',conName:'db'}]
+  const logs: Array<Record<string,unknown>>=[]
+  records['Base_ImportData_log']=logs
+  const details: Array<Record<string,unknown>>=[]
+  records['Base_ImportData_log_table']=details
+  const request=state.http.request.bind(state.http)
+  let writes=0, current='L0', checking=false, reads=0
+  const spy=vi.spyOn(state.http,'request').mockImplementation(async config=>{
+    if(config.url===`/api/FormDesign/menus/withPermissions/${projectId}/U1`)return menuGrant()
+    if(config.url!=='/api/File/importExcel')return request(config)
+    config.onTransportAttempt?.(true)
+    const file=config.data instanceof FormData?config.data.get('upCtrl_Input'):null
+    if(!(file instanceof File))throw Error('缺少工作簿')
+    const id=`L${++writes}`
+    logs.push({rowid:id,batch_id:id,type:'excel',import_status:'success',uploadFileName:file.name})
+    details.push({rowid:`D${writes}`,log_id:id,db_name:'db',table_name:'orders',row_count:writes})
+    if(mode==='pending'&&writes===1)throw Error('首次回包失联')
+    current=id
+    return {Code:200,Type:'success',Message:'导入成功'}
+  })
+  const input={...binding,schemeId:'E1',paramsField:'params',valuesField:'values',logField:'sourceLog'}
+  const context={projectId,targetLog:()=>mode==='moving'&&checking&&++reads>2?'L3':current,
+    ui:{browseFiles:browse,showConfirm:vi.fn(async()=>true),downloadFile:vi.fn()}}
+  async function submit(){
+    const page=await businessPage({...context,input,command:'business.importExcel'})
+    try{
+      const result=await page.run()
+      if(!result||typeof result!=='object'||!('proofs' in result)||!Array.isArray(result.proofs))throw Error('缺少原凭据')
+      const proof:unknown=result.proofs[0]?.receipt
+      if(typeof proof!=='string')throw Error('凭据未回传')
+      if(mode==='pending'&&writes===1)expect(result).toMatchObject({targetScope:'pending',receipt:'unknown'})
+      return proof
+    }finally{page.runtime.dispose()}
+  }
+  try{
+    const evidence=await submit()
+    current='L1'
+    const second=await submit()
+    checking=true
+    expect(second).not.toBe(evidence)
+    expect(logs[0]!['uploadFileName']).not.toBe(logs[1]!['uploadFileName'])
+    if(mode==='duplicate')logs.push({...logs[0],rowid:'copy',batch_id:'copy'})
+    if(mode==='voided')logs[0]!['import_status']='voided'
+    const page=await businessPage({...context,evidence,command:'business.verifyExcelImport',input:{...input,evidenceField:'receipt'}})
+    try{
+      if(mode==='moving')await expect(page.run()).rejects.toThrow('原目标行在核对中变化')
+      else if(mode==='duplicate')await expect(page.run()).rejects.toThrow()
+      else{
+        const result=await page.run()
+        expect(result).toMatchObject({receipt:'reviewed',targetScope:'file-only',reason:'different-log',
+          batch:{logId:'L1',status:mode==='voided'?'voided':'success'},target:null,targets:[],sources:[],
+          records:[{key:'D1',logId:'L1',written:1}],rowOutcome:'unknown',replayAllowed:false})
+        expect(JSON.stringify(result)).not.toContain('"L2"')
+        expect(page.view.currentRow?.['sourceLog']).toBe('L2')
+      }
+      expect(writes).toBe(2)
+    }finally{page.runtime.dispose()}
+  }finally{spy.mockRestore()}
 })

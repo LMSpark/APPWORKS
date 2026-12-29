@@ -5,7 +5,7 @@
  * AI用途：从原选项取节点身份、标题和方向，忽略未选分支的旧选择。
  */
 import {assertFlowRunBranches, readFlowRunNextTargets} from '../flow-run-handle-options'
-import {readStepDecision} from '../step-handover'
+import {readApprovalStepCode,readStepDecision} from '../step-handover'
 import {handlingUserId} from './handling-people'
 
 /** 本次参数视图每个节点的有效输入，节点键由宿主从原行取得。 */
@@ -40,7 +40,7 @@ export function captureFlowRunBranches(data: Record<string, unknown>, inputs: re
   const isReturn = returning === true
   assertFlowRunBranches(data, nodes, isReturn)
   const targetsForReadback = Object.freeze(nodes.map(node=>Object.freeze({
-    nodeId:node.NodeId,userIds:Object.freeze(node.ExecUserList.map(handlingUserId)),
+    nodeId:node.NodeId,end:targets.some(target=>target.id===node.NodeId && target.end),userIds:Object.freeze(node.ExecUserList.map(handlingUserId)),
   })))
   return {selected, nodes, isReturn, targetsForReadback}
 }
@@ -51,7 +51,9 @@ export type ApprovalSuccessor = Readonly<{
   nodeId:string
   /** 后继步骤正式键。 */
   step:string
-  /** 原查询可读的指定接收人，不能用发送人替代。 */
+  /** 原查询的 STEPTYPE，仅普通提交可核无人员结束记录。 */
+  stepType:number|string
+  /** 明确空串表示无人员，null 表示不可核对，不能用发送人替代。 */
   userId:string|null
   /** 步骤状态来自原表 StepState，已读不等于已办理。 */
   state:number|string
@@ -71,13 +73,15 @@ export type ApprovalSuccessorOutcome = Readonly<{
 
 function successorOutcome(row:ApprovalSuccessor):ApprovalSuccessorOutcome {
   const {userId,step,state,status,executor}=row
-  const kind=userId===null||status===null?'unverified':
+  const kind=!userId||status===null?'unverified':
     readStepDecision({ReceiveUserId:userId,StepState:state,STATUS:status,Executor:executor}).kind
   return Object.freeze({step,kind})
 }
 
 /** 按原分支和人员顺序分别列出办理结果。未指定人时只按节点交付，不推断签收或并发决定次数。 */
 export function compareFlowRunSuccessors(selected: ReturnType<typeof captureFlowRunBranches>['targetsForReadback'], visible: readonly ApprovalSuccessor[]) {
+  const ending=selected.find(item=>item.end)
+  if (ending && (selected.length!==1 || ending.userIds.length)) throw Error('结束节点的原选择冲突')
   const counts = new Map<string, number>()
   const seen = new Set<string>()
   const steps = new Map<string,ApprovalSuccessorOutcome[]>()
@@ -88,10 +92,11 @@ export function compareFlowRunSuccessors(selected: ReturnType<typeof captureFlow
     if (!step.trim() || step.trim()!==step || seen.has(step)) throw Error('交接步骤键缺失或重复')
     seen.add(step)
     counts.set(nodeId, (counts.get(nodeId) ?? 0) + 1)
+    if (ending) continue
     const expected=assigned.get(nodeId)
     if (!expected) continue
     if (expected.size) {
-      if (userId===null) {unverified.push(step);continue}
+      if (!userId) {unverified.push(step);continue}
       if (!expected.has(userId)) {otherRecipients.push(step);continue}
     }
     const key = JSON.stringify([nodeId,expected.size?userId:null])
@@ -117,7 +122,18 @@ export function compareFlowRunSuccessors(selected: ReturnType<typeof captureFlow
     counts.delete(nodeId)
   }
   const additional = Array.from(counts, ([nodeId,count]) => Object.freeze({nodeId,count}))
-  return Object.freeze({matched:Object.freeze(matched),missing:Object.freeze(missing),additional:Object.freeze(additional),
+  // 指定节点、唯一的本人直连、显式无接收人和已处理标志缺一不可。实例终态由实例查询另核。
+  const record=visible[0]
+  const endStep=ending && visible.length===1 && record?.nodeId===ending.nodeId &&
+    record.userId==='' && record.executor===null && readApprovalStepCode(record.stepType)==='0' &&
+    record.status!==null && readApprovalStepCode(record.status)==='1' && readApprovalStepCode(record.state)==='1'
+    ? record.step : null
+  const alignment = !selected.length ? 'unselected' :
+    additional.length || otherRecipients.length || recipients.some(item=>item.steps.length>1) ||
+    (ending && visible.length>1) ? 'conflict' :
+    missing.length || unverified.length || recipients.some(item=>!item.steps.length) ||
+    (ending ? !endStep : selected.some(item=>!item.userIds.length)) ? 'unverified' : 'matched'
+  return Object.freeze({alignment,endStep,matched:Object.freeze(matched),missing:Object.freeze(missing),additional:Object.freeze(additional),
     recipients:Object.freeze(recipients),automatic:Object.freeze(automatic),
     unverified:Object.freeze(unverified),otherRecipients:Object.freeze(otherRecipients)})
 }

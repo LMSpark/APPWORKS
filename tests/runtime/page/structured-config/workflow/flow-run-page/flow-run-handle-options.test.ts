@@ -7,12 +7,12 @@ import {
 
 describe('flow-run-handle-options', () => {
   it('reads raw service ROWID and the original display memo without losing node identity', () => {
-    expect(parseFlowRunHandleNodeOptions({nextNodes: [{ROWID: 'RAW', TITLE: '标题', MEMO: '说明', direction: 'forward'}]}, ['nextNodes']))
-      .toEqual([{id: 'RAW', title: '说明', direction: 'forward'}])
+    expect(parseFlowRunHandleNodeOptions({nextNodes: [{ROWID: 'RAW', TITLE: '标题', MEMO: '说明', direction: 'forward', TYPEID: '9'}]}, ['nextNodes']))
+      .toEqual([{id: 'RAW', title: '说明', direction: 'forward', end: true}])
   })
   it('preserves declared direction and return semantics from the formal nextNodes payload', () => {
     expect(parseFlowRunHandleNodeOptions({nextNodes: [{rowid: 'N1', title: '退回审核', Direction: 'backward', IsTurnBack: true}]}, ['nextNodes']))
-      .toEqual([{id: 'N1', title: '退回审核', direction: 'backward', isTurnBack: true}])
+      .toEqual([{id: 'N1', title: '退回审核', direction: 'backward', isTurnBack: true, end: false}])
   })
   it('parses next and force back node lists with alias keys', () => {
     const source = {
@@ -20,8 +20,8 @@ describe('flow-run-handle-options', () => {
       ForceBackNodeList: [{nodeId: 'N0', Title: '发起'}],
       AllowToForceBack: true,
     }
-    expect(parseFlowRunHandleNodeOptions(source, ['NextNodeList'])).toEqual([{id: 'N2', title: '审批'}])
-    expect(parseFlowRunHandleNodeOptions(source, ['ForceBackNodeList'])).toEqual([{id: 'N0', title: '发起'}])
+    expect(parseFlowRunHandleNodeOptions(source, ['NextNodeList'])).toEqual([{id: 'N2', title: '审批', end: false}])
+    expect(parseFlowRunHandleNodeOptions(source, ['ForceBackNodeList'])).toEqual([{id: 'N0', title: '发起', end: false}])
     expect(readFlowRunAllowForceBack(source)).toBe(true)
   })
 })

@@ -16,6 +16,8 @@ export type FlowRunHandleNodeOption = Readonly<{
   direction?: string;
   /** 标明该办理选项是否为退回节点。 */
   isTurnBack?: boolean
+  /** 仅正式节点 TYPEID 为 9 时允许以无人员结束分支办理。 */
+  end: boolean
 }>
 
 function normalizeText(value: unknown): string {
@@ -41,6 +43,7 @@ export function parseFlowRunHandleNodeOptions(
   }
   if (!Array.isArray(raw)) return []
   return raw.filter(isRecord).map(row => ({
+    end: row['TYPEID'] === '9' || row['TYPEID'] === 9,
     id: normalizeText(row['NodeId'] ?? row['nodeId'] ?? row['rowid'] ?? row['ROWID'] ?? row['RowID'] ?? row['id']),
     title: normalizeText(row['MEMO'] ?? row['memo']) || normalizeText(
       row['TITLE'] ?? row['Title'] ?? row['title'] ?? row['nodeName'] ?? row['NodeId'] ?? row['nodeId'],
@@ -137,6 +140,9 @@ export function assertFlowRunBranches(data: Record<string, unknown>, nodes: unkn
     if (!target || seen.has(target.id)) throw Error('提交节点不在原候选内或重复')
     seen.add(target.id)
     if (target.direction !== 'forward' && target.direction !== 'backward') throw Error('办理节点方向尚未确认')
+    if (target.end && (target.direction!=='forward' || returning || nodes.length!==1 ||
+      (isRecord(current) && (current['TYPEID']==='20'||current['TYPEID']===20)) ||
+      !Array.isArray(item['ExecUserList']) || item['ExecUserList'].length!==0)) throw Error('结束节点须单独向前提交且不能指定办理人')
     directions.add(target.direction)
     if (returning && (target.direction !== 'backward' || target.isTurnBack !== true)) throw Error('该节点不允许返回原办理人')
   }

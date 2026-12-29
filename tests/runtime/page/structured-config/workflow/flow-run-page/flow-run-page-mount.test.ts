@@ -448,7 +448,7 @@ describe('flow run page mount', () => {
     await flushPromises()
     expect(dialog?.props('modelValue')).toBe(false)
   })
-  it.each(['handoff', 'mobile-handoff', 'handoff-actor', 'handoff-outcomes', 'mobile-handoff-outcomes', 'handoff-sibling', 'handoff-empty', 'handoff-other', 'handoff-self', 'handoff-state', 'handoff-kind', 'handoff-uncounted', 'handoff-empty-uncounted', 'handoff-partial', 'handoff-parent', 'handoff-node', 'handoff-model', 'handoff-instance', 'handoff-repeated', 'handoff-duplicate', 'handoff-pending', 'handoff-changed', 'handoff-error', 'readback', 'mobile-readback', 'readback-switch', 'readback-business', 'readback-failure', 'revoke-readback', 'mobile-revoke-readback', 'wrong-current', 'mobile-wrong-current', 'deny-returns', 'mobile-deny-returns', 'waiting-missing', 'mobile-waiting-missing', 'waiting-refresh', 'mobile-waiting-refresh', 'revoke-ok', 'mobile-revoke-ok', 'revoke-refresh', 'mobile-revoke-refresh', 'revoke-navigation', 'revoke-route', 'revoke-command', 'revoke-late', 'revoke-unknown', 'failure-wait', 'mobile-failure-wait', 'command-replaced', 'success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
+  it.each(['handoff-end','mobile-handoff-end','handoff-end-repeat','handoff-end-masked','handoff', 'mobile-handoff', 'handoff-actor', 'handoff-outcomes', 'mobile-handoff-outcomes', 'handoff-sibling', 'handoff-empty', 'handoff-other', 'handoff-self', 'handoff-state', 'handoff-kind', 'handoff-uncounted', 'handoff-empty-uncounted', 'handoff-partial', 'handoff-parent', 'handoff-node', 'handoff-model', 'handoff-instance', 'handoff-repeated', 'handoff-duplicate', 'handoff-pending', 'handoff-changed', 'handoff-error', 'readback', 'mobile-readback', 'readback-switch', 'readback-business', 'readback-failure', 'revoke-readback', 'mobile-revoke-readback', 'wrong-current', 'mobile-wrong-current', 'deny-returns', 'mobile-deny-returns', 'waiting-missing', 'mobile-waiting-missing', 'waiting-refresh', 'mobile-waiting-refresh', 'revoke-ok', 'mobile-revoke-ok', 'revoke-refresh', 'mobile-revoke-refresh', 'revoke-navigation', 'revoke-route', 'revoke-command', 'revoke-late', 'revoke-unknown', 'failure-wait', 'mobile-failure-wait', 'command-replaced', 'success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
     'append-masked-title', 'append-hidden-parent', 'mobile-success', 'mobile-unknown', 'mobile-directory',
     'identity-conflict', 'mobile-identity-conflict', 'form-proof-open', 'form-proof-gate', 'mobile-form-proof-gate', 'form-proof-sent',
     'pre-save-missing','mobile-pre-save-missing','pre-save-unknown','mobile-pre-save-unknown','pre-save-ok','mobile-pre-save-ok','pre-save-expired','mobile-pre-save-expired','receiver-delete', 'mobile-receiver-delete', 'receiver-remount', 'receiver-change', 'receiver-confirmed', 'receiver-unknown',
@@ -456,6 +456,7 @@ describe('flow run page mount', () => {
     'step-refresh-options', 'step-refresh', 'mobile-step-refresh', 'mobile-back', 'mobile-force-back', 'mobile-to-creator'])('uses original parameter views through the %s outcome', async variant => {
     const mobile = variant.startsWith('mobile-')
     const outcome = mobile ? variant.slice('mobile-'.length) : variant
+    const ending=outcome.startsWith('handoff-end')
     const selectPerson = outcome === 'directory' || outcome === 'handoff' || outcome === 'handoff-repeated' || outcome==='handoff-outcomes'
     requiredForm = outcome.startsWith('pre-save-') ? outcome : ''
     if (outcome === 'identity-conflict') formParams = 'rowid=BUS-9&busRowid=BUS-OTHER'
@@ -489,7 +490,27 @@ describe('flow run page mount', () => {
       ReceiveUserId:'U2', SendNodeModelId:'N2', ReceiveNodeModelId:'NEXT-1', STEPTYPE:'0', StepState:'1',STATUS:1,Executor:'U2'}
     let mismatch = true
     let nextDecision='original'
+    if (outcome.startsWith('handoff') || outcome==='unknown') {
+      const resource={resourceType:'service-query',resourceId:'instances'} as const
+      const source=ensureDataSetResourceView({dataSet:ds,tableName:'WFOBJ_FLOW',resource,
+        columns:[{name:'rowid',primary:true},...['WFMID','BusTblObjID','status'].map(name=>({name}))]})
+      const instance=source.dataTable!.addView('handlingInstance')
+      const config=workbenchScenario.tables.WFOBJ_FLOW.views.handlingInstance
+      const filter=DataViewFilter.parse(config.filterExpression)
+      if (!filter.ok) throw Error('流程实例过滤声明无效')
+      instance.configure({...config,queryConfig:{...config.queryConfig,cacheType:'none'},filterExpression:filter.value.toJSON()})
+      for (const view of [source,instance]) {
+        bindDataSetReadonlyCommandQuery(view,{resource,guard:()=>{},loadPage:async()=>{
+          if(view===instance && nextDecision==='revoked') throw Error('原实例不可读')
+          return {rows:[{rowid:'WF-1',WFMID:'FM-1',BusTblObjID:'BUS-1',status:nextDecision==='arrived'?1:0}],total:1}
+        }})
+      }
+    }
     const readSuccessors = vi.fn(async () => {
+      if (ending) {
+        const end={...successor,ReceiveUserId:outcome==='handoff-end-masked'?null:'',Executor:null}
+        return outcome==='handoff-end-repeat'?[end,{...end,rowid:'S3'}]:[end]
+      }
       if (nextDecision==='arrived') return [{...successor,StepState:'7'}]
       if (nextDecision==='revoked') throw Error('后继不可读')
       if (outcome==='handoff-outcomes') return [
@@ -562,8 +583,8 @@ describe('flow run page mount', () => {
     const readDirectory = vi.fn(async () => [{rowid: 'U1', UserName: '张三'}, {rowid: 'U2', UserName: '李四'}])
     bindDataSetReadonlyCommandQuery(directory, {resource: {resourceType: 'logical-view', resourceId: 'directory'}, guard: () => {}, loadRows: readDirectory})
     if (selectPerson) originalDirectoryView = directory
-    const payload = {curNode: {rowid: outcome === 'wrong-current' ? 'OTHER' : 'N2', ...(outcome === 'to-creator' ? {AllowToCreator:true} : {}), TYPEID: '1', TITLE: '当前'}, nextNodes: [{rowid: 'NEXT-1', title: '正式后续节点', direction: 'forward'}],
-      execUser: selectPerson ? [{nodeId: 'NEXT-1', minNum: 1, maxNum: 1, allowChange: '1', userList: [{UserId: 'U1', UserName: '张三'}]}] : [],
+    const payload = {curNode: {rowid: outcome === 'wrong-current' ? 'OTHER' : 'N2', ...(outcome === 'to-creator' ? {AllowToCreator:true} : {}), TYPEID: '1', TITLE: '当前'}, nextNodes: [{...(ending?{TYPEID:'9'}:{}),rowid: 'NEXT-1', title: '正式后续节点', direction: 'forward'}],
+      execUser: ending ? [{nodeId:'NEXT-1',minNum:0,maxNum:0,allowChange:'0',userList:null}] : selectPerson ? [{nodeId: 'NEXT-1', minNum: 1, maxNum: 1, allowChange: '1', userList: [{UserId: 'U1', UserName: '张三'}]}] : [],
       ...(outcome === 'back' ? {allowToBackSteps: [{rowid: 'PRIOR', title: '可退回步骤'}]} : {}),
       ...(outcome === 'force-back' || outcome === 'deny-returns' ? {AllowToForceBack: outcome === 'force-back', forceBackNodes: [{rowid: 'TARGET', title: '指定退回目标'}]} : {})}
     const query = vi.fn(async () => payload)
@@ -1013,6 +1034,25 @@ describe('flow run page mount', () => {
         await flushPromises()
         expect(readSuccessors).toHaveBeenCalledOnce()
         expect(successors.queryContext).toMatchObject({wfid:'WF-1', stepId:'S1', currentUserId:'U1'})
+        if(ending){
+          if(outcome!=='handoff-end') {
+            expect(wrapper.text()).toContain('结束记录缺失、冲突或无法核对')
+            expect(wrapper.text()).not.toContain('已核结束步骤')
+            return
+          }
+          expect(wrapper.text()).toContain('已核结束步骤 S2')
+          expect(wrapper.text()).toContain('原流程实例仍在运行')
+          const verify=()=>wrapper.findAll('button').find(item=>item.text()==='核验原办理结果')!
+          nextDecision='arrived'
+          await verify().trigger('click')
+          await vi.waitFor(()=>expect(wrapper.text()).toContain('原流程实例已结束'))
+          nextDecision='revoked'
+          await verify().trigger('click')
+          await vi.waitFor(()=>expect(wrapper.text()).toContain('后继复查失败'))
+          expect(wrapper.text()).not.toContain('原流程实例已结束')
+          expect(dispatch).toHaveBeenCalledTimes(1)
+          return
+        }
         if (outcome==='handoff-outcomes') {
           for (const item of ['S2（被抢签）','S3（已驳回）','S4（尚未办结）','S5（执行情况待核）']) expect(wrapper.text()).toContain(item)
           expect(wrapper.text()).not.toContain('OTHER-PERSON')
@@ -1041,6 +1081,7 @@ describe('flow run page mount', () => {
           expect(wrapper.text()).toContain('原步骤由指定接收人办理，执行人 U1')
           expect(wrapper.text()).toContain('NEXT-1 所选第 1 人对应步骤 S2（指定接收人已办理）')
           expect(wrapper.text()).toContain('所选节点另有其他接收人的步骤 S3')
+          expect(wrapper.text()).toContain('可见后继与原选择冲突')
           expect(wrapper.text()).not.toContain('对应步骤 S2、S3')
           const verify=()=>wrapper.findAll('button').find(item=>item.text()==='核验原办理结果')!
           nextDecision='arrived'

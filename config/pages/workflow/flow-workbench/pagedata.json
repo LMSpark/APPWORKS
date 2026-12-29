@@ -390,8 +390,26 @@
               "WFMID",
               "TITLE",
               "CrtUserID",
-              "BusTblObjID"
+              "BusTblObjID",
+              "status"
             ]
+          }
+        },
+        "handlingInstance": {
+          "autoLoad": false,
+          "autoCurrentFirst": false,
+          "autoSelectFirst": false,
+          "page": 1,
+          "pageSize": 1,
+          "queryContext": {"rowid": ""},
+          "filterExpression": {
+            "field": "rowid",
+            "operator": "eq",
+            "value": {"Type": "GetInputParam", "ParamName": "rowid"}
+          },
+          "queryConfig": {
+            "cacheType": "none",
+            "fields": ["rowid", "WFMID", "BusTblObjID", "status"]
           }
         },
         "workbenchStarted": {

@@ -8,6 +8,27 @@ import {readApprovalStepCode,readStepDecision} from '@spark-appworks/spark-appro
 import type {DataRow,DataView} from '@spark-appworks/spark-data'
 import {captureUniqueFlowStep} from '../../flow-step-identity'
 
+const instanceDescriptions={
+  running:'原流程实例仍在运行',ended:'原流程实例已结束',unverified:'原流程实例状态待核',
+} as const
+
+/** 只消费当前人对 WFOBJ_FLOW 的可见状态，不从后继数量推断整笔结束或业务表更新。 */
+export function captureInstanceState(view:DataView|undefined) {
+  const row=view?.rows[0]
+  if (!view || !row || !Object.hasOwn(row,'status') || view.fieldAccess(row,'status').read!=='visible') {
+    return Object.freeze({state:'unverified',description:instanceDescriptions.unverified,assertCurrent:undefined} as const)
+  }
+  const verify=view.captureReadRow(row,['status'])
+  const code=row['status']
+  const state=code===1 || code==='1' ? 'ended' : code===0 || code==='0' ? 'running' : 'unverified'
+  const assertCurrent=()=>{
+    verify()
+    if (view.rows[0]!==row || row['status']!==code) throw Error('流程实例状态已变化，请重新查询')
+  }
+  assertCurrent()
+  return Object.freeze({state,description:instanceDescriptions[state],assertCurrent} as const)
+}
+
 function decisionFields(view:DataView,row:DataRow) {
   const receiver=row['ReceiveUserId']
   if (typeof receiver!=='string' || !receiver.trim()) return null

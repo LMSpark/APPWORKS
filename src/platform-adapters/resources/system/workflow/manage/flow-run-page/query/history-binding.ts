@@ -6,7 +6,7 @@
  */
 import type {BindReadonlyCommandQueryOptions, DataRow, DataSet, DataView, QueryParams} from '@spark-appworks/spark-data'
 import {captureFlowWorkbenchInstance,type FlowRunPreparedPage} from '../flow-run-page-runtime'
-import {describeStepDecision} from './decision'
+import {captureInstanceState,describeStepDecision} from './decision'
 import {readStepHandover,type ApprovalHandover,type ApprovalHandoverRow} from '@spark-appworks/spark-approval'
 import {hasRegisteredFields} from '@/platform-adapters/data-space/registered-table'
 import {captureUniqueFlowStep} from '../../flow-step-identity'
@@ -169,24 +169,39 @@ export function createHistoryBinding({view,client,user,guard}: HistoryInput): Bi
 type HandoverTarget=Pick<FlowRunPreparedPage,'flowObjectId'|'flowModelId'|'busRowId'|'stepId'>
 
 /** 业务、监控与办理详情共用的查证结果。展示前重核本次实例和历史查询。 */
-type HandoverReceipt = HandoverTarget & Readonly<{
+type HandoverReceipt = Readonly<{
+  /** 原查询的流程实例键。 */
+  flowObjectId:HandoverTarget['flowObjectId']
+  /** 同一实例绑定的正式模型键。 */
+  flowModelId:HandoverTarget['flowModelId']
+  /** 当前业务行，正式无业务行时为空串。 */
+  busRowId:HandoverTarget['busRowId']
+  /** 参与交接的原步骤。 */
+  stepId:HandoverTarget['stepId']
   /** 发起步骤明确无前序，其余步骤保留原表前序键。 */
   previous:string|null
   /** 仅限本次原行证明的参与关系。 */
   direction:'本人发送'|'本人接收'|'本人发送并接收'
+  /** 本人独立打开时取得的实例状态，未核到时不推断。 */
+  instanceState:ReturnType<typeof captureInstanceState>['state']
   /** 面向业务页的交接说明。 */
   message:string
+}>
+
+/** 查询凭据只在原实例有效，不属于可交接的业务字段。 */
+type HandoverGuard = Readonly<{
   /** 原查询、步骤或实例已变化时不得沿用。 */
   assertCurrent():void
 }>
 
 /** 双方各自使用当次查询。原业务单据、流程模型或步骤失效即停止交付。 */
-export async function queryStepHandover(ds:DataSet,target:HandoverTarget):Promise<HandoverReceipt> {
+export async function queryStepHandover(ds:DataSet,target:HandoverTarget):Promise<HandoverReceipt & HandoverGuard> {
   const {flowObjectId:wfid,flowModelId:modelId,busRowId:businessRowId,stepId}=target
   const instance=ds.getView('WFOBJ_FLOW')
   const original={objectId:wfid,modelId,businessRowId}
   const check=captureFlowWorkbenchInstance(instance,original)
   check()
+  const status=captureInstanceState(instance)
   const view = ds.getView(table)
   if (!view || view.dataTable?.resourceId !== 'workflow:approval-history') throw Error('当前实例缺少步骤查证入口')
   view.queryContext = {wfid,stepId}
@@ -202,15 +217,16 @@ export async function queryStepHandover(ds:DataSet,target:HandoverTarget):Promis
   if (direction!=='本人发送' && direction!=='本人接收' && direction!=='本人发送并接收') throw Error('交接方向不明')
   const subject=businessRowId ? `业务行 ${businessRowId}，` : ''
   const path=previous===null?`发起步骤 ${stepId}`:`步骤 ${previous} → ${stepId}`
-  const message=`${subject}流程实例 ${wfid}。${direction}，${path}。${row['relation']}。仅核对交接关系，未确认审批决定。`
+  const message=`${subject}流程实例 ${wfid}。${direction}，${path}。${row['relation']}。打开时${status.description}。仅核对交接关系，未确认审批决定。`
   const proof=view.captureReadResult()
   const assertCurrent=()=>{
     check()
     proof()
+    status.assertCurrent?.()
     if (ds.getView('WFOBJ_FLOW')!==instance || ds.getView(table)!==view || view.queryContext['wfid']!==wfid ||
         view.queryContext['stepId']!==stepId) throw Error('原交接查询已变化')
     captureFlowWorkbenchInstance(instance,original)()
   }
   assertCurrent()
-  return Object.freeze({flowObjectId:wfid,flowModelId:modelId,busRowId:businessRowId,stepId,previous,direction,message,assertCurrent})
+  return Object.freeze({flowObjectId:wfid,flowModelId:modelId,busRowId:businessRowId,stepId,previous,direction,instanceState:status.state,message,assertCurrent})
 }

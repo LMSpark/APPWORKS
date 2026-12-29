@@ -18,6 +18,8 @@
 
 [后继回读](src/input/branches.ts)接收本次提交的节点、所选人员及原步骤可见的直接后继。[办理页](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/query/handling-readback.ts)使用 `handlingSuccessors` 按原实例、上一步、本人发送和交接类型查询，保留抢签、强退、强撤和驳回。工作台已办列表仍按自己的状态筛选。用 `readApprovalStepCode` 读取整数或等值十进制文本，`STATUS`、`StepState`、`Executor` 与接收人共同决定办理结果。不可见的执行人不能从接收人推算。
 
+结束节点按原选项的 `TYPEID` 9 与对应人员配置识别。明确零人数且不可扩选时，`userList` 可以是 null，提交 `ExecUserList: []`。普通节点缺少名单时拒绝。后继的 `stepType` 必传，`userId` 为空串表示可见且无接收人，null 表示未核实。只有所选结束节点上唯一的已办无人员普通步骤才交付 `endStep`。分支对照 `alignment` 只说明可见记录和原选择是否一致。办理页通过同一工作台的 `handlingInstance` 按原业务行另查实例状态。
+
 确认后或失联时，桌面端和移动端都可用“核验原办理结果”重新查询。只按原提交范围逐步显示办理事实。一个接收人有多个后继时不裁决有效次数。已读、后继存在和接收人本人办理各有不同含义，均不能替代原请求回执。
 
 在根目录运行 `pnpm --filter @spark-appworks/spark-approval run test:run` 验证包内合同。

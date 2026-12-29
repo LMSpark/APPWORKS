@@ -49,7 +49,7 @@ it.each([
     name:`applicant handover ${mode}`,component:BusFlowDetailPage,nodeId:'business-detail',
     suffix:'bus-detail/ui/bus-flow-detail-page',denyDictionary:false,formMode:`check-${mode}`,
   })),
-  ...['recipient','end','other','switched','reloaded','unreadable','changed','no-design','actor-revoked','source-changed','merge','merge-hidden','merge-revoked','merge-cleared','contributor'].map(mode=>({
+  ...['recipient','end','other','switched','reloaded','unreadable','changed','no-design','actor-revoked','status-revoked','status-hidden','source-changed','merge','merge-hidden','merge-revoked','merge-cleared','contributor'].map(mode=>({
     name:`runtime handover ${mode}`,component:FlowRunDetailPage,nodeId:FLOW_MONITOR_SCENARIO_ID,
     suffix:'detail/ui/flow-run-detail-page',denyDictionary:false,formMode:`check-${mode}`,
   })),
@@ -198,6 +198,7 @@ it.each([
     vi.spyOn(view,'fieldAccess').mockImplementation((row,field)=>row?.['rowid']===id&&field===name
       ? {...access(row,field),read:'invisible'}:access(row,field))
   }
+  if(formMode==='check-status-hidden')hide(workbench.getView('WFOBJ_FLOW')!,'WF-1','status')
   if(formMode==='check-start-hidden')hide(workbench.getView('WFOBJ_FLOW')!,'WF-1','CrtUserID')
   if(formMode==='check-merge-hidden')hide(steps,'SM','ReceiveUserId')
   if(formMode==='check-unreadable'){
@@ -257,6 +258,7 @@ it.each([
         return
       }
       expect(wrapper.text()).toContain('业务行 BUS-1，流程实例 WF-1')
+      expect(wrapper.text()).toContain(formMode==='check-status-hidden'?'原流程实例状态待核':'原流程实例已结束')
       if(initial){
         expect(wrapper.text()).toContain('本人发送并接收，发起步骤 S0')
         expect(wrapper.text()).toContain('已核直接后继记录：步骤 S1（节点 N1，接收人 U1')
@@ -284,9 +286,9 @@ it.each([
       expect(wrapper.text()).not.toContain('已签收')
       if (formMode==='check-merge-cleared'){
         workbench.getTable('ApprovalHistory')!.destroyView('default')
-      } else if (formMode==='check-start-revoked'){
+      } else if (formMode==='check-start-revoked'||formMode==='check-status-revoked'){
         const flow=workbench.getView('WFOBJ_FLOW')!
-        hide(flow,'WF-1','CrtUserID')
+        hide(flow,'WF-1',formMode==='check-status-revoked'?'status':'CrtUserID')
         flow.events.emit('rowsChanged')
       } else if (formMode==='check-actor-revoked'||formMode==='check-merge-revoked'){
         hide(steps,merged?'SM':'S0','Executor')
@@ -297,6 +299,7 @@ it.each([
       } else await steps.refresh()
       await flushPromises()
       expect(wrapper.text()).not.toContain('业务行 BUS-1，流程实例 WF-1')
+      expect(wrapper.text()).not.toContain('原流程实例已结束')
       return
     }
     if (formMode?.startsWith('history-')) {

@@ -32,6 +32,37 @@ it('rejects unsafe headcounts and duplicate people without widening an empty sel
   expect(parseFlowRunExecUsers({execUser:[input]})[0]?.users).toEqual([])
 })
 
+it('只接收原结束节点明确零人数且禁止扩选的空候选',()=>{
+  const end={ROWID:'N9',TYPEID:'9',direction:'forward'}
+  const none={nodeId:'N9',minNum:0,maxNum:0,allowChange:'0',userList:null}
+  const payload={curNode:{TYPEID:'1'},nextNodes:[end],execUser:[none]}
+  expect(parseFlowRunExecUsers(payload)).toEqual([{nodeId:'N9',minNum:0,maxNum:0,allowChange:false,users:[]}])
+  for (const item of [{...none,maxNum:1},{...none,allowChange:'1'},{...none,nodeId:'OTHER'},
+    {...none,minNum:null},{...none,userList:[{UserId:'P'}]}]) {
+    expect(()=>parseFlowRunExecUsers({...payload,execUser:[item]})).toThrow()
+  }
+  for (const TYPEID of ['1',undefined,['9']]) {
+    expect(()=>parseFlowRunExecUsers({...payload,nextNodes:[{...end,TYPEID}]})).toThrow()
+  }
+  const value={selected:true,checkedReturn:false,ExecUserList:[]}
+  const captured=captureFlowRunBranches(payload,[{nodeId:'N9',value}])
+  expect(captured.nodes).toEqual([{NodeId:'N9',ExecUserList:[]}])
+  expect(captured.targetsForReadback).toEqual([{nodeId:'N9',userIds:[],end:true}])
+  expect(()=>captureFlowRunBranches(payload,[{nodeId:'N9',value:{...value,ExecUserList:['P']}}])).toThrow()
+})
+
+it('结束步骤只认原节点的一条明确无人员普通记录，不推定整笔完成',()=>{
+  const selected=[{nodeId:'N9',end:true,userIds:[]}]
+  const record={step:'END',stepType:'0',nodeId:'N9',userId:'',status:1,state:'1',executor:null}
+  const match=compareFlowRunSuccessors(selected,[record])
+  expect(match).toMatchObject({alignment:'matched',endStep:'END',automatic:[],recipients:[]})
+  for (const change of [{nodeId:'X'},{userId:null},{userId:'P'},{status:null},{state:0},{stepType:'3'},{executor:'P'}]) {
+    expect(compareFlowRunSuccessors(selected,[{...record,...change}]).endStep).toBeNull()
+  }
+  expect(compareFlowRunSuccessors(selected,[record,{...record,step:'OTHER'}])).toMatchObject({alignment:'conflict',endStep:null})
+  expect(compareFlowRunSuccessors([{...selected[0]!,end:false}],[record]).endStep).toBeNull()
+})
+
 it('preserves one explicit return decision per selected branch and checks the complete original node set',()=>{
   const data={curNode:{TYPEID:20},nextNodes:['A','B'].map(rowid=>({rowid,direction:'backward',isTurnBack:true}))}
   const a={nodeId:'A',value:{selected:true,checkedReturn:false,ExecUserList:[]}}
@@ -46,13 +77,13 @@ it('preserves one explicit return decision per selected branch and checks the co
 })
 
 it('compares every selected branch without assigning extra visible steps to missing branches',()=>{
-  const selected = [{nodeId:'A',userIds:['U1','U2']},{nodeId:'B',userIds:[]},{nodeId:'C',userIds:[]}]
-  const pending={status:0,state:1,executor:null}
+  const selected = [{nodeId:'A',end:false,userIds:['U1','U2']},{nodeId:'B',end:false,userIds:[]},{nodeId:'C',end:false,userIds:[]}]
+  const pending={stepType:0,status:0,state:1,executor:null}
   const rows = [{...pending,nodeId:'D',step:'1',userId:'U2'},{...pending,nodeId:'A',step:'2',userId:'U1'},
     {...pending,nodeId:'A',step:'3',userId:null},{...pending,nodeId:'C',step:'4',userId:'U2'}]
   const result=compareFlowRunSuccessors(selected,rows)
   expect(result).toEqual({
-    matched:[{nodeId:'A',count:2},{nodeId:'C',count:1}],missing:['B'],additional:[{nodeId:'D',count:1}],
+    alignment:'conflict',endStep:null,matched:[{nodeId:'A',count:2},{nodeId:'C',count:1}],missing:['B'],additional:[{nodeId:'D',count:1}],
     recipients:[{nodeId:'A',ordinal:1,steps:[{step:'2',kind:'pending'}]},{nodeId:'A',ordinal:2,steps:[]}],
     automatic:[{nodeId:'C',steps:[{step:'4',kind:'pending'}]}],
     unverified:['3'],otherRecipients:[],
@@ -64,8 +95,10 @@ it('compares every selected branch without assigning extra visible steps to miss
 })
 
 it('keeps the exact successor outcome for each selected person without exposing executors or counting wins',()=>{
-  const target=[{nodeId:'A',userIds:['U1']}]
-  const original={step:'S1',nodeId:'A',userId:'U1',status:1,state:'1',executor:'U1'}
+  const target=[{nodeId:'A',end:false,userIds:['U1']}]
+  const original={step:'S1',stepType:0,nodeId:'A',userId:'U1',status:1,state:'1',executor:'U1'}
+  expect(compareFlowRunSuccessors(target,[original]).alignment).toBe('matched')
+  expect(compareFlowRunSuccessors(target,[{...original,userId:null}]).alignment).toBe('unverified')
   const result=compareFlowRunSuccessors(target,[original,
     {...original,step:'S2',executor:'foreign',state:'8'},
     {...original,step:'S3',executor:null},
@@ -75,6 +108,7 @@ it('keeps the exact successor outcome for each selected person without exposing 
     {...original,step:'S7',state:'4'},
     {...original,step:'S8',state:'5'},
   ])
+  expect(result.alignment).toBe('conflict')
   expect(result.recipients[0]?.steps).toEqual([
     {step:'S1',kind:'receiver'},{step:'S2',kind:'preempted'},{step:'S3',kind:'unverified'},{step:'S4',kind:'unverified'},
     {step:'S5',kind:'rejected'},{step:'S6',kind:'other'},{step:'S7',kind:'forced-return'},{step:'S8',kind:'forced-revoke'},

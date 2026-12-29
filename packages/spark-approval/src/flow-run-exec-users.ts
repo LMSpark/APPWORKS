@@ -5,6 +5,7 @@
  * AI用途：校验人员选择时使用节点本次人数限制和扩选标志。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
+import {readFlowRunNextTargets} from './flow-run-handle-options'
 /** 节点的默认人员集合、人数上下限及是否允许更改候选范围。 */
 export type FlowRunExecUsers = Readonly<{
   /** 标识当前编码或流程图中的目标节点。 */
@@ -27,10 +28,11 @@ function limit(value: unknown): number | undefined {
 }
 export function parseFlowRunExecUsers(source: Readonly<Record<string, unknown>>): readonly FlowRunExecUsers[] {
   const raw = source['execUser']
-  if (raw === undefined) return []
+  const ends=new Set(readFlowRunNextTargets(source).filter(node=>node.end).map(node=>node.id))
+  if (raw === undefined && !ends.size) return []
   if (!Array.isArray(raw)) throw Error('审批办理人配置须为数组')
   const ids = new Set<string>()
-  return raw.map((item: unknown) => {
+  const result=raw.map((item: unknown) => {
     if (!isRecord(item)) throw Error('审批办理人配置无效')
     const nodeId = item['nodeId'] ?? item['NodeId']
     if (typeof nodeId !== 'string' || nodeId.trim() !== nodeId || ['nodeId', 'NodeId'].some(key => Object.hasOwn(item, key) && item[key] !== nodeId)) throw Error('审批办理节点身份冲突')
@@ -38,7 +40,8 @@ export function parseFlowRunExecUsers(source: Readonly<Record<string, unknown>>)
     ids.add(nodeId)
     const minNum = limit(item['minNum']), maxNum = limit(item['maxNum'])
     if (minNum !== undefined && maxNum !== undefined && minNum > maxNum) throw Error('审批办理人数范围冲突')
-    const list = item['userList']
+    const end=ends.delete(nodeId)
+    const list = end && item['userList']===null ? [] : item['userList']
     if (!Array.isArray(list)) throw Error('审批办理人候选范围缺失')
     const users = list.map((user: unknown) => {
       if (!isRecord(user) || typeof user['UserId'] !== 'string' || !user['UserId'].trim()
@@ -55,7 +58,10 @@ export function parseFlowRunExecUsers(source: Readonly<Record<string, unknown>>)
     })
     if (new Set(flags).size > 1) throw Error('审批办理人变更标志冲突')
     const change = flags[0]
+    if (end && (minNum!==0 || maxNum!==0 || change!==false || users.length)) throw Error('结束节点的候选与人数限制冲突')
     return {nodeId, ...(minNum === undefined ? {} : {minNum}), ...(maxNum === undefined ? {} : {maxNum}),
       ...(change === undefined ? {} : {allowChange: change}), users}
   })
+  if (ends.size) throw Error('结束节点缺少本次办理人配置')
+  return result
 }

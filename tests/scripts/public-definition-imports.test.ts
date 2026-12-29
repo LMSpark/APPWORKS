@@ -221,6 +221,9 @@ it('requires registered fields and typed domain receipts at the public boundary'
   expectTypeOf<ApprovalHandover['next'][number]['receiver']>().toEqualTypeOf<string|null>()
   expectTypeOf<ReturnType<typeof selectWorkflowRun>['status']>().toEqualTypeOf<Result['status']>()
   type Successor = Parameters<typeof compareFlowRunSuccessors>[1][number]
+  type Target=Parameters<typeof compareFlowRunSuccessors>[0][number]
+  expectTypeOf<Omit<Target,'end'>>().not.toExtend<Target>()
+  expectTypeOf<Omit<Successor,'stepType'>>().not.toExtend<Successor>()
   expectTypeOf<Successor>().toEqualTypeOf<ApprovalSuccessor>()
   expectTypeOf<Omit<Successor,'userId'>>().not.toExtend<Successor>()
   expectTypeOf<Omit<Successor,'executor'>>().not.toExtend<Successor>()
@@ -228,6 +231,8 @@ it('requires registered fields and typed domain receipts at the public boundary'
   expectTypeOf<Omit<Successor,'state'>>().not.toExtend<Successor>()
   type Comparison=ReturnType<typeof compareFlowRunSuccessors>
   expectTypeOf<Comparison['recipients'][number]['steps']>().toEqualTypeOf<readonly ApprovalSuccessorOutcome[]>()
+  expectTypeOf<Comparison['alignment']>().toEqualTypeOf<'unselected'|'matched'|'conflict'|'unverified'>()
+  expectTypeOf<Comparison['endStep']>().toEqualTypeOf<string|null>()
   expectTypeOf<Comparison['automatic'][number]['steps']>().toEqualTypeOf<readonly ApprovalSuccessorOutcome[]>()
   type Scope = Parameters<typeof captureReportOutput>[2]
   expectTypeOf<Omit<Scope,'scopeHash'>>().not.toExtend<Scope>()

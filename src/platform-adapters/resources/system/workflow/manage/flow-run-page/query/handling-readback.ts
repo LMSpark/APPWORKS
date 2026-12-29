@@ -4,7 +4,7 @@
  * 边界：只读本次获准的可见结果，不补写决定或代签接收。
  * AI用途：区分原办理人可见的待办与已办变化、命令回执及后继接收。
  */
-import {queryStepDecision} from './decision'
+import {captureInstanceState,queryStepDecision} from './decision'
 import {compareFlowRunSuccessors,readApprovalStepCode,type ApprovalSuccessor,type ApprovalSuccessorOutcome} from '@spark-appworks/spark-approval'
 import {captureUniqueFlowStep} from '../../flow-step-identity'
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
@@ -25,6 +25,26 @@ const outcomes={
 
 function describeSteps(steps:readonly ApprovalSuccessorOutcome[]) {
   return steps.map(({step,kind})=>`${step}（${outcomes[kind]}）`).join('、')
+}
+
+async function readEndingInstance(ds:DataSet,binding:Parameters<typeof captureFlowWorkbenchInstance>[1],guard:()=>void) {
+  const view=ds.getView('WFOBJ_FLOW','handlingInstance')
+  if (!view || typeof binding.objectId!=='string') throw Error('缺少结束分支的实例复查视图')
+  guard()
+  view.queryContext={rowid:binding.objectId}
+  const result=await view.requestRefresh({defer:false})
+  guard()
+  if (result.refreshStatus!=='read') throw Error('原实例状态复查失败')
+  const original=captureFlowWorkbenchInstance(view,binding)
+  const status=captureInstanceState(view)
+  const assertCurrent=()=>{
+    original()
+    status.assertCurrent?.()
+    if (ds.getView('WFOBJ_FLOW','handlingInstance')!==view || view.queryContext['rowid']!==binding.objectId)
+      throw Error('结束分支的原实例已变化')
+  }
+  assertCurrent()
+  return Object.freeze({state:status.state,description:status.description,assertCurrent})
 }
 
 function checkResult(view: DataView, context: Record<string,string>): void {
@@ -55,8 +75,10 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
   const context = {wfid, stepId, currentUserId}
   const instance=ds.getView('WFOBJ_FLOW')
   const binding={objectId:wfid,modelId:flowModelId,businessRowId:page.busRowId}
-  const verify=captureFlowWorkbenchInstance(instance,binding)
+  const originalInstance=captureFlowWorkbenchInstance(instance,binding)
   return async (receipt:'confirmed'|'unknown') => {
+    // 已确认后办理页会重读实例，须按同一模型和业务行重新取证。失联流程仍绑定派发前查询。
+    const verify=receipt==='confirmed'?captureFlowWorkbenchInstance(instance,binding):originalInstance
     const decision=ds.getView(FLOW_WORKBENCH_PROCESSED_META,'handlingDecision')
     const successors = ds.getView(FLOW_WORKBENCH_PROCESSED_META, 'handlingSuccessors')
     const history = ds.getView(FLOW_WORKBENCH_PROCESSED_META)
@@ -110,10 +132,15 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
         const value=optional.includes(field)?row[field]:null
         return value===null||value===undefined||value===''?null:key(value)
       }
-      visible.push({nodeId:key(row['ReceiveNodeModelId']),step:id,userId:person('ReceiveUserId'),
+      const unassigned=optional.includes('ReceiveUserId') && row['ReceiveUserId']===''
+      visible.push({nodeId:key(row['ReceiveNodeModelId']),step:id,stepType:readApprovalStepCode(row['STEPTYPE']),
+        userId:unassigned?'':person('ReceiveUserId'),
         executor:person('Executor'),state:readApprovalStepCode(row['StepState']),
         status:optional.includes('STATUS')&&row['STATUS']!==undefined&&row['STATUS']!==null?readApprovalStepCode(row['STATUS']):null})
     }
+    const comparison=compareFlowRunSuccessors(selectedTargets,visible)
+    const ending=selectedTargets.some(item=>item.end)
+    const instanceResult=ending ? await readEndingInstance(ds,binding,guard) : undefined
     const currentActor=await readActor()
     if (actor.STATUS!==currentActor.STATUS || actor.StepState!==currentActor.StepState || actor.Executor!==currentActor.Executor) {
       throw Error('原办理决定已变化，请复查原步骤')
@@ -123,13 +150,18 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
       stillWaiting?.()
       stillCurrent()
       currentActor.assertCurrent()
+      instanceResult?.assertCurrent()
       for (const check of guards) check()
     }
     assertCurrent()
     const pending = receipt==='unknown' ? '原命令结果仍待核验，禁止重发' : waiting.rows.length ? '本人原待办仍可见' : '本次未查到本人原待办'
     const sent = visible.length ? `本人发送的直接后继可见 ${visible.length} 条` : '本次未查到关联后继'
     const lines = [actor.description,pending,sent]
-    const comparison=compareFlowRunSuccessors(selectedTargets,visible)
+    if (instanceResult) {
+      lines.push(comparison.endStep ? `已核结束步骤 ${comparison.endStep}` : '结束记录缺失、冲突或无法核对')
+      lines.push(instanceResult.description)
+    }
+    if (comparison.alignment==='conflict') lines.push('可见后继与原选择冲突，请复查原决定，禁止重发')
     const {matched,missing,additional,recipients,automatic,unverified,otherRecipients}=comparison
     if (selectedTargets.length) {
       for (const {nodeId:branch,steps} of automatic) {
@@ -146,7 +178,7 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
       if (missing.length) lines.push(`所选节点暂无可见后继：${missing.join('、')}`)
       if (additional.length) lines.push(`另有其他节点可见后继：${describe(additional)}`)
     }
-    return Object.freeze({receipt,instanceId:wfid,stepId,comparison,assertCurrent,
+    return Object.freeze({receipt,instanceId:wfid,stepId,comparison,instanceState:instanceResult?.state??null,assertCurrent,
       message:`${lines.join('。')}。办理记录不能单独证明签收或本次提交生效次数。`})
   }
 }

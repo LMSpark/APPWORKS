@@ -12751,6 +12751,12 @@
 - 收回 `data-view.ts` 文件大小基线；剩余公共键收成 `DataViewKey`。导航、`disabledWhenRow`、工具栏按钮和动作能力解析只认显式当前行。行内按钮仍用本次触发行。补同页双实例重载反例。复跑取消与退出用例。首轮全量 6 项因行内 host-command 丢失触发行失败，修正后定向通过。第二轮全量 1 项查询预览超时，原文件 29 项通过。定版根测试 `--maxWorkers=3` 953 文件 20,930 项通过。spark-data 1,980 项、spark-component 423 项、spark-project-model 452 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
 - 未写知识库。2027-01-22 回填 30 天存活，复查裸键编译失败、自动当前行零跳转、工具栏删除禁用、双实例重载隔离及已发事项不被退出撤销。
 
+### 2026-12-30 第 1351 批 Excel 参数行指定目标换批复查
+
+- 中等复杂度。12 月 30 日 03:09 至 03:54，约 45 分钟。工作包 12 一个合并批。[实施和验收](data-space-retirement-ledger.md#appworks-excel-1351)。
+- 三轮复核。先复现两次提交后换批、清空引用、已作废和核对期间变化的 4 项失败，再检验批量包及主项目复查入口，最后核公共类型及合并结果。首次合并静态检查指出两处重复状态判断，删去后按原层级复验。人工改码 0 次，知识库未新增规则。2027-01-29 回填 30 天存活、返修和回退。
+- 改前 `pnpm run typecheck` 通过。定版 `spark-batch` 类型检查和 4 文件 56 项通过。首次合并检查发现预演入口仍重复判断成功状态，修正后 `pnpm run verify:cross-layer` 包内 30 项、主项目 57 项通过，公共入口另验 9 项。重新生成 ClassModel，实查原凭据、目标键及回包必填字段，53 处原有说明缺口均在本批文件之外。`pnpm run verify` 通过，含 ClassModel 5 文件 66 项、接口 625 个和调用 265 处。2 条模型警告和 92 处页面待审提示均未指向本批文件。`pnpm run test:run --maxWorkers=4 --reporter=verbose` 定版一次，958 文件 21,761 项通过，退出码 0。未改 Java，未启动 Node 服务，未写实服。
+
 ### 2026-12-30 第 1350 批 多个字典来源独立复核与恢复
 
 - 中等复杂度。12 月 30 日 02:27 至 03:07，约 40 分钟。工作包 02、06 一个合并批。[实施和验收](data-space-retirement-ledger.md#appworks-dictionary-1350)。

@@ -80,6 +80,41 @@ async function openRegistration(marker:UploadMarker,check:()=>void) {
   return {history,match,file,confirm}
 }
 
+/** 两类精确复核各自捕获原凭据。两次查询均使用同一个目标视图和正式行键。 */
+type SelectedTarget = Readonly<{
+  /** 本次明确选定的业务主键，独立目标不沿用参数行身份。 */
+  key:string
+  /** 按本次绑定解析的正式业务查询。 */
+  reader:ReturnType<typeof captureImportTargetReader>
+  /** 原行可以核实本次提交，独立目标只接受重开凭据。 */
+  marker:ReturnType<ReturnType<typeof prepareExcelTarget>['locate']> | ReturnType<ReturnType<typeof prepareExcelBatch>['reviewTarget']>
+  /** 原页面实例、参数行与本次授权检查。 */
+  check:()=>void
+}>
+
+/** 核对开始前已换批只交付原文件。期间换批则中止，不能把两个时点的结果拼在一起。 */
+async function inspectTarget({key,reader,marker,check}:SelectedTarget) {
+  const logId=await reader.currentLog(key)
+  const {history,file,confirm}=await openRegistration(marker,check)
+  const match=marker.reconcile({key,logId},file)
+  const result=await history.inspect(file,check)
+  const facts={rowOutcome:result.rowOutcome,records:result.records,visibility:result.visibility,
+    proofs:Object.freeze([Object.freeze({receipt:(match.target??match.batch).evidence})])}
+  const targets=match.targetScope==='exact' ? await reader.locate(result,key) : Object.freeze([])
+  await confirm()
+  if (await reader.currentLog(key)!==logId) throw Error('原目标行在核对中变化')
+  history.assertCurrent()
+  if (match.targetScope==='file-only') {
+    const reason=match.reason==='no-log'?'指定行没有日志引用':'指定行已关联另一批次'
+    return Object.freeze({...facts,...match,targets:Object.freeze([]),
+      message:`${reason}，仅核到原文件登记，未确认原目标。\n${result.text}。逐行结果待核，禁止重发。`} as const)
+  }
+  const target=targets[0]
+  if (targets.length!==1 || target?.key!==key) throw Error('未核到指定的原目标行')
+  return Object.freeze({...facts,...match,targets,
+    message:`目标 ${target.model} / ${key} 已核。\n${result.text}。逐行结果待核，禁止重发。`} as const)
+}
+
 /** 保留同一读取范围。目标行另开临时视图，避免刷新主页面后丢失原次输入。 */
 export function captureImportSubmission({view,logField,targetView,baseline,key,workbook,inputDigest,assertCurrent}:Selection) {
   const row=view.currentRow, pk=view.effectivePkFields[0], model=view.dataTable?.modelBinding?.modelName
@@ -100,19 +135,21 @@ export function captureImportSubmission({view,logField,targetView,baseline,key,w
         check()
         const keys=mode!=='submitted' && 'sourceKeys' in mode ? mode.sourceKeys : null
         if (keys && (!reader || targetView?.targetKey!==null)) throw Error('原件分页必须指定独立目标视图')
+        if (targetView && targetView.targetKey!==null) {
+          if (!reader || mode==='submitted') throw Error('指定目标键只用于独立复核')
+          const marker=batch.reviewTarget({evidence:mode.evidence,targetKey:targetView.targetKey})
+          return inspectTarget({key:targetView.targetKey,reader,marker,check})
+        }
         const marker=batch.locate(mode)
         const {history,match,file,confirm}=await openRegistration(marker,check)
-        const logId=match.logId
-        if (targetView?.targetKey && await reader?.currentLog(targetView.targetKey)!==logId) throw Error('原目标行已换批')
-        const selection=keys??targetView?.targetKey
-        const result=await history.inspect(file,check,reader && targetView && selection===null ?
+        const result=await history.inspect(file,check,reader && targetView && !keys ?
           log=>reader.page(log,targetView.choosePage) : undefined)
-        const targetScope=keys?'source-page':!targetView?'none':targetView.targetKey===null?'page':'exact'
-        const targets=result.page?.targets??(reader && selection!==null && selection!==undefined ? await reader.locate(result,selection) : Object.freeze([]))
+        const targetScope=keys?'source-page':targetView?'page':'none'
+        const targets=result.page?.targets??(reader && keys ? await reader.locate(result,keys) : Object.freeze([]))
         await confirm()
         return Object.freeze({target:null,batch:match,targets,targetScope,targetPage:result.page?.targetPage??null,rowOutcome:result.rowOutcome,records:result.records,visibility:result.visibility,
           proofs:Object.freeze([Object.freeze({receipt:match.evidence})]),
-          message:`已核原上传标记和文件登记。\n${result.text}。${targetScope==='exact'?'已复查指定目标行。':result.page?`${describeImportTargets(result.page)}。`:''}逐行结果待核，禁止重发。`} as const)
+          message:`已核原上传标记和文件登记。\n${result.text}。${result.page?`${describeImportTargets(result.page)}。`:''}逐行结果待核，禁止重发。`} as const)
       },
     }
   }
@@ -138,25 +175,7 @@ export function captureImportSubmission({view,logField,targetView,baseline,key,w
     },
     async read(mode:Parameters<typeof target.locate>[0]) {
       check()
-      const marker=target.locate(mode)
-      const logId=await currentLog()
-      const {history,file,confirm}=await openRegistration(marker,check)
-      const match=marker.reconcile({key,logId},file)
-      const result=await history.inspect(file,check)
-      const facts={rowOutcome:result.rowOutcome,records:result.records,visibility:result.visibility,
-        proofs:Object.freeze([Object.freeze({receipt:(match.target??match.batch).evidence})])}
-      if (match.targetScope==='file-only') {
-        await confirm()
-        if (await currentLog()!==logId) throw Error('原目标行在核对中变化')
-        history.assertCurrent()
-        const reason=match.reason==='no-log'?'当前行没有日志引用':'当前行已关联另一批次'
-        return Object.freeze({...facts,...match,targets:Object.freeze([]),
-          message:`${reason}，仅核到原文件登记，未确认原目标。\n${result.text}。逐行结果待核，禁止重发。`} as const)
-      }
-      const targets=await reader.locate(result,key)
-      await confirm()
-      return Object.freeze({...facts,...match,targets,
-        message:`目标 ${model} / ${key} 已核。\n${result.text}。逐行结果待核，禁止重发。`} as const)
+      return inspectTarget({key,reader,marker:target.locate(mode),check})
     },
   }
 }

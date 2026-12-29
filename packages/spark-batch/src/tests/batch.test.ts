@@ -295,3 +295,29 @@ it('matches a submitted workbook only through the original target and its new le
   expect(()=>next.locate({evidence:prepareExcelBatch(input).pendingEvidence})).toThrow()
   expect(()=>prepareExcelTarget({...input,workbook:`${'A'.repeat(230)}.xlsx`})).toThrow()
 })
+
+it.each(['已定位','回包失联'])('参数行只用原文件凭据与另行指定的目标核对日志 %s',mode=>{
+  const input={model:'Parameters',key:'P1',inputDigest:'a'.repeat(64),workbook:'同一工作簿.xlsx'}
+  const first=prepareExcelBatch(input),second=prepareExcelBatch(input)
+  const file={...logRow,uploadFileName:first.uploadName}
+  const registered=first.locate('submitted').read(file)
+  const evidence=mode==='回包失联'?first.pendingEvidence:registered.evidence
+  const targetKey='O27'
+  const lookup=second.reviewTarget({evidence,targetKey})
+  const row={key:targetKey,logId:'LOG'}
+  expect(lookup.reconcile(row,file)).toEqual({targetScope:'exact',target:null,batch:registered})
+  const detached=lookup.reconcile({...row,logId:'ANOTHER'},file)
+  expect(detached).toEqual({targetScope:'file-only',target:null,reason:'different-log',batch:registered})
+  expect(JSON.stringify(detached)).not.toMatch(/ANOTHER|O27/)
+  expect(lookup.reconcile({...row,logId:null},{...file,import_status:'voided'})).toMatchObject({
+    targetScope:'file-only',reason:'no-log',batch:{status:'voided',replayAllowed:false},
+  })
+  expect(()=>lookup.reconcile({...row,key:'P1'},file)).toThrow('指定目标行')
+  expect(()=>lookup.reconcile({...row,logId:' '},file)).toThrow()
+  expect(()=>lookup.reconcile(row,{...file,import_status:'voided'})).toThrow('作废')
+  expect(()=>lookup.reconcile(row,{...file,uploadFileName:second.uploadName})).toThrow()
+  expect(()=>second.reviewTarget({evidence,targetKey:''})).toThrow()
+  expect(()=>prepareExcelBatch({...input,key:'P2'}).reviewTarget({evidence,targetKey})).toThrow()
+  const original=prepareExcelTarget({...input,previousLogId:null})
+  expect(()=>second.reviewTarget({evidence:original.pendingEvidence,targetKey})).toThrow()
+})

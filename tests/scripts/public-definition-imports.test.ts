@@ -114,6 +114,15 @@ it('requires registered fields and typed domain receipts at the public boundary'
   expectTypeOf<Omit<BatchInput,'inputDigest'>>().not.toExtend<BatchInput>()
   type BatchLookup = ReturnType<ReturnType<typeof prepareExcelBatch>['locate']>
   expectTypeOf<ReturnType<BatchLookup['read']>['rowOutcome']>().toEqualTypeOf<'unknown'>()
+  type IndependentReview = ReturnType<typeof prepareExcelBatch>['reviewTarget']
+  type ReviewInput = Parameters<IndependentReview>[0]
+  type Resolution = ReturnType<ReturnType<IndependentReview>['reconcile']>
+  expectTypeOf<Omit<ReviewInput,'targetKey'>>().not.toExtend<ReviewInput>()
+  expectTypeOf<Omit<ReviewInput,'evidence'>>().not.toExtend<ReviewInput>()
+  expectTypeOf<'submitted'>().not.toExtend<ReviewInput>()
+  expectTypeOf<Resolution['target']>().toEqualTypeOf<null>()
+  expectTypeOf<Extract<Resolution,{targetScope:'exact'}>['batch']['status']>().toEqualTypeOf<'success'>()
+  expectTypeOf<Extract<Resolution,{targetScope:'file-only'}>['reason']>().toEqualTypeOf<'different-log'|'no-log'>()
   type Submission = Parameters<typeof prepareExcelTarget>[0]
   expectTypeOf<Omit<Submission,'previousLogId'>>().not.toExtend<Submission>()
   type Locate = ReturnType<typeof prepareExcelTarget>['locate']

@@ -569,7 +569,11 @@ it.each(['exact','page','multi-exact','multi-page','multi-snapshot-page','transf
   }finally{spy.mockRestore();f.runtime.dispose()}
 })
 
-it.each(['known','pending','voided','duplicate','moving'])('同一行两次导入同一文件，旧凭据只核原文件和分表 %s',async mode=>{
+it.each([
+  'known','pending','voided','duplicate','moving',
+  '指定-换批','指定-空引用','指定-作废','指定-核对中换批','指定-目标不可见','指定-作废仍关联','指定-重复标记',
+])('两次导入同一文件，旧凭据只核原文件和分表 %s',async mode=>{
+  const separate=mode.startsWith('指定-')
   completeDesign()
   const projectId='D99A1DCE9894698799101EFD70F8FC76'
   const records=state.http.records
@@ -595,8 +599,14 @@ it.each(['known','pending','voided','duplicate','moving'])('同一行两次导�
     current=id
     return {Code:200,Type:'success',Message:'导入成功'}
   })
-  const input={...binding,schemeId:'E1',paramsField:'params',valuesField:'values',logField:'sourceLog'}
-  const context={projectId,targetLog:()=>mode==='moving'&&checking&&++reads>2?'L3':current,
+  const input={...binding,schemeId:'E1',paramsField:'params',valuesField:'values',...(separate?{}:{logField:'sourceLog'})}
+  const context={projectId,targetLog:()=>{
+    if(!checking)return current
+    if(mode==='指定-空引用')return ''
+    if(mode==='指定-作废仍关联')return 'L1'
+    if((mode==='moving'||mode==='指定-核对中换批')&&++reads>2)return 'L3'
+    return current
+  },
     ui:{browseFiles:browse,showConfirm:vi.fn(async()=>true),downloadFile:vi.fn()}}
   async function submit(){
     const page=await businessPage({...context,input,command:'business.importExcel'})
@@ -616,19 +626,26 @@ it.each(['known','pending','voided','duplicate','moving'])('同一行两次导�
     checking=true
     expect(second).not.toBe(evidence)
     expect(logs[0]!['uploadFileName']).not.toBe(logs[1]!['uploadFileName'])
-    if(mode==='duplicate')logs.push({...logs[0],rowid:'copy',batch_id:'copy'})
-    if(mode==='voided')logs[0]!['import_status']='voided'
-    const page=await businessPage({...context,evidence,command:'business.verifyExcelImport',input:{...input,evidenceField:'receipt'}})
+    if(mode==='duplicate'||mode==='指定-重复标记')logs.push({...logs[0],rowid:'copy',batch_id:'copy'})
+    const voided=mode==='voided'||mode.startsWith('指定-作废')
+    if(voided)logs[0]!['import_status']='voided'
+    const options=separate?{...input,evidenceField:'receipt',targetViewKey:binding.dataViewKey,
+      targetLogField:'sourceLog',targetKeyField:'targetOrder',sourceNodeId:'C1'}:{...input,evidenceField:'receipt'}
+    const page=await businessPage({...context,evidence,command:'business.verifyExcelImport',input:options,
+      ...(separate&&mode!=='指定-目标不可见'?{targetKeys:['O1','O27']}:{})})
     try{
-      if(mode==='moving')await expect(page.run()).rejects.toThrow('原目标行在核对中变化')
-      else if(mode==='duplicate')await expect(page.run()).rejects.toThrow()
+      if(mode==='moving'||mode==='指定-核对中换批')await expect(page.run()).rejects.toThrow('原目标行在核对中变化')
+      else if(mode==='duplicate'||mode==='指定-重复标记'||mode==='指定-目标不可见')await expect(page.run()).rejects.toThrow()
+      else if(mode==='指定-作废仍关联')await expect(page.run()).rejects.toThrow('作废')
       else{
         const result=await page.run()
-        expect(result).toMatchObject({receipt:'reviewed',targetScope:'file-only',reason:'different-log',
-          batch:{logId:'L1',status:mode==='voided'?'voided':'success'},target:null,targets:[],sources:[],
+        expect(result).toMatchObject({receipt:'reviewed',targetScope:'file-only',reason:mode==='指定-空引用'?'no-log':'different-log',
+          batch:{logId:'L1',status:voided?'voided':'success'},target:null,targets:[],sources:[],
           records:[{key:'D1',logId:'L1',written:1}],rowOutcome:'unknown',replayAllowed:false})
-        expect(JSON.stringify(result)).not.toContain('"L2"')
-        expect(page.view.currentRow?.['sourceLog']).toBe('L2')
+        expect(JSON.stringify(result)).not.toMatch(/"L2"|"O27"/)
+        expect(context.ui.showConfirm).toHaveBeenCalledTimes(2)
+        expect(spy.mock.calls.some(([command])=>command.url==='/api/File/excel-transform/layout/preview')).toBe(false)
+        expect(page.view.currentRow?.['sourceLog']).toBe(mode==='指定-空引用'?'':'L2')
       }
       expect(writes).toBe(2)
     }finally{page.runtime.dispose()}

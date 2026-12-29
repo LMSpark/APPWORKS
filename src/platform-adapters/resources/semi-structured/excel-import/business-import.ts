@@ -129,11 +129,11 @@ export async function importBusinessWorkbook(call:BusinessFileCall, source:Busin
       const result=await submission.read(original)
       const nodeId=source.sourceNodeId
       const locate=async()=>{
-        // 原行已换批时只交付旧文件登记，不上传或尝试用现行目标反推原格。
+        // 原行和另行指定的目标换批时都只核原文件。批量包已排除仍关联作废批次的目标。
         if (nodeId===null || result.targetScope==='file-only') return null
         const target=result.targets[0]
-        if (result.targetScope!=='exact'||result.targets.length!==1||!target||!submission.sourceTable||
-          (result.target??result.batch).status!=='success') throw Error('未核到原批唯一目标行')
+        if (result.targetScope!=='exact'||result.targets.length!==1||!target||!submission.sourceTable)
+          throw Error('未核到原批唯一目标行')
         if (!await ui.showConfirm('将上传所选原工作簿，只读解析并按原目标键定位工作表行，不执行导入。是否继续？','定位原工作表行')) {
           throw Error('已取消原表定位，未上传')
         }
@@ -149,7 +149,7 @@ export async function importBusinessWorkbook(call:BusinessFileCall, source:Busin
         const current=latest.targets[0]
         if (latest.targetScope!=='exact'||latest.targets.length!==1||current?.key!==target.key||
           current.logId!==target.logId||current.detailKey!==target.detailKey||current.model!==target.model||
-          current.db!==target.db||current.table!==target.table||(latest.target??latest.batch).status!=='success') {
+          current.db!==target.db||current.table!==target.table) {
           throw Error('原目标或批次在定位中变化')
         }
         return Object.freeze({...target,nodeId,...position})

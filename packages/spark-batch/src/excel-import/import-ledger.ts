@@ -225,7 +225,7 @@ function uploadIdentity(input: Omit<TargetInput,'previousLogId'>, kind:'target'|
     if (receipt(uploadFileName,known)!==evidence) throw Error('工作簿、模板、映射、规则或运行参数已变化，无法匹配原次提交')
     return Object.freeze({
       uploadFileName,
-      read(file:FileLog) {
+      read(file:FileLog):RegisteredBatch {
         const {id,status}=describeExcelImport(file,[])
         if (file.uploadFileName!==uploadFileName || (known!==null && id!==known)) throw Error('原批次日志不符')
         return Object.freeze({logId:id,status,evidence:receipt(uploadFileName,id),rowOutcome:'unknown',replayAllowed:false} as const)
@@ -235,9 +235,50 @@ function uploadIdentity(input: Omit<TargetInput,'previousLogId'>, kind:'target'|
   return {uploadName,pendingEvidence,locate}
 }
 
-/** 参数行只核原提交的文件，不认领业务目标。 */
+/** 参数行的原凭据只证明文件来源。另行指定的正式业务键必须独立复查。 */
+type SeparateTargetReview = TargetReview & Readonly<{
+  /** 由本次有权读取的参数字段提供，不能使用参数行主键代替。 */
+  targetKey:string
+}>
+
+/** 文件身份已由上传标记及正式日志键核定，不包含目标查询或权限。 */
+type RegisteredBatch = ExcelRowOutcome & Readonly<{
+  /** 经完整上传标记复核的文件日志键。 */
+  logId:string
+  /** 只描述整文件，不表示逐项执行结果。 */
+  status:ExcelImportLedger['status']
+  /** 含文件键的原提交凭据，用于下一次独立复核。 */
+  evidence:string
+}>
+
+/** 目标换批只解释本次可见关系，不交付其他批次的身份。 */
+function matchBatchTarget(batch:RegisteredBatch,current:string|null) {
+  if (current!==batch.logId) {
+    const reason=current===null?'no-log':'different-log'
+    return Object.freeze({targetScope:'file-only',reason,target:null,batch} as const)
+  }
+  if (batch.status==='voided') throw Error('原行仍关联整文件已作废的批次')
+  const verified=Object.freeze({...batch,status:batch.status})
+  return Object.freeze({targetScope:'exact',target:null,batch:verified} as const)
+}
+
+/** 参数行不能作为导入目标。只有独立重开并给出目标键时才允许核对此键的日志关系。 */
 export function prepareExcelBatch(input: Omit<TargetInput,'previousLogId'>) {
-  return Object.freeze(uploadIdentity(input,'batch'))
+  const batch=uploadIdentity(input,'batch')
+  return Object.freeze({
+    ...batch,
+    reviewTarget({evidence,targetKey}:SeparateTargetReview) {
+      const key=identity(targetKey)
+      const marker=batch.locate({evidence})
+      return Object.freeze({
+        ...marker,
+        reconcile(row:CurrentTarget,file:FileLog) {
+          if (row.key!==key) throw Error('指定目标行已变化')
+          return matchBatchTarget(marker.read(file),row.logId===null?null:identity(row.logId))
+        },
+      })
+    },
+  })
 }
 
 /** 已经按原主键获得本人可读的业务行。空外键必须来自明确可见的列。 */
@@ -265,13 +306,10 @@ export function prepareExcelTarget(input: TargetInput) {
           if (row.key!==key || (mode==='submitted' ? current===previous || current!==batch.logId : current!==previous)) {
             throw Error('原行或日志外键在核对中变化')
           }
-          if (current!==batch.logId) {
-            const reason=current===null?'no-log':'different-log'
-            return Object.freeze({targetScope:'file-only',reason,target:null,batch} as const)
-          }
-          if (batch.status==='voided') throw Error('原行仍关联整文件已作废的批次')
+          const match=matchBatchTarget(batch,current)
+          if (match.targetScope==='file-only') return match
           const target=Object.freeze({model,key,logId:batch.logId,evidence:batch.evidence,inputDigest,
-            status:batch.status,replayAllowed:false} as const)
+            status:match.batch.status,replayAllowed:false} as const)
           return Object.freeze({targetScope:'exact',target,batch:null} as const)
         },
       })

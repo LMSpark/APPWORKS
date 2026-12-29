@@ -12751,6 +12751,12 @@
 - 收回 `data-view.ts` 文件大小基线；剩余公共键收成 `DataViewKey`。导航、`disabledWhenRow`、工具栏按钮和动作能力解析只认显式当前行。行内按钮仍用本次触发行。补同页双实例重载反例。复跑取消与退出用例。首轮全量 6 项因行内 host-command 丢失触发行失败，修正后定向通过。第二轮全量 1 项查询预览超时，原文件 29 项通过。定版根测试 `--maxWorkers=3` 953 文件 20,930 项通过。spark-data 1,980 项、spark-component 423 项、spark-project-model 452 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
 - 未写知识库。2027-01-22 回填 30 天存活，复查裸键编译失败、自动当前行零跳转、工具栏删除禁用、双实例重载隔离及已发事项不被退出撤销。
 
+### 2026-12-30 第 1356 批 原实例重开与普通撤回查证
+
+- 中等复杂度。12 月 30 日 07:06 至 07:49，约 43 分钟。工作包 10、16，限一个合并批。[实施与验收](data-space-retirement-ledger.md#appworks-process-1356)。
+- 三轮复核。先复现仅存实例键时无法重开与撤回后历史全拒，再测无人员结束步骤撤回和字段失权。修正测试表达式、公共类型断言和新增返回字段预期，按门禁修正字符串模板与多余可选链。人工改码 0 次，未新增知识库规则。2027-01-29 回填 30 天存活、返修和回退。
+- 改前 `pnpm run typecheck` 通过。流程包 21 项、审批包 16 项及各自类型检查通过。`pnpm run verify:cross-layer` 三组均通过，流程 15 与页面 204，审批 16 分别与详情 75 和办理 122 配对。公共入口 11 项通过。按仓库 TypeScript 配置在内存编译，7 个合法调用通过，15 个漏传、错传和结果误用被拒。ClassModel 生成 2,013 份分片，核实必传实例号、撤回记录与结果枚举，原有 51 处语义缺口未涉及本批文件。`pnpm run verify` 通过，保留两条模型工厂告警，625 个端点、266 处静态消费，仅更新原调用的行号。`pnpm run test:run --maxWorkers=4 --reporter=verbose` 单次退出 1，21,834 项通过，[关系编辑器](../tests/runtime/page/design/native/relation/data-space-relation-editor.test.ts#L136) 1 项超时。用原命令指定该文件，改 `--maxWorkers=1`，30 项全过，原用例 15.277 秒降至 2.031 秒。按用例名与次数逐项核对，合计覆盖 958 文件 21,835 项。未放宽 15 秒限制，并发超时风险保留。测试进程树抽查 TCP 监听为零。
+
 ### 2026-12-30 第 1355 批 Excel 原件网格与分表复核
 
 - 中等复杂度。12 月 30 日 06:24 至 07:03，约 39 分钟。工作包 12，限一个合并批。[实施与验收](data-space-retirement-ledger.md#appworks-excel-1355)。

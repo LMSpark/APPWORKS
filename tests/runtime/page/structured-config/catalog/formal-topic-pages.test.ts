@@ -315,7 +315,7 @@ describe('formal topic catalog pages', () => {
       expect(writes).toEqual([])
     } finally {spy.mockRestore();f.runtime.dispose()}
   })
-  it.each(['history','button','step','step-button','step-missing','step-duplicate','step-wrong','step-start','step-moved','step-hidden','changed','other-row','multiple','hidden','revoked','no-key','wrong-node','invalid-output','rebound','current-only'])(
+  it.each(['instance','instance-button','instance-mixed','instance-duplicate','instance-missing','instance-revoked','instance-changed','instance-wrong','history','button','step','step-button','step-missing','step-duplicate','step-wrong','step-start','step-moved','step-hidden','changed','other-row','multiple','hidden','revoked','no-key','wrong-node','invalid-output','rebound','current-only'])(
     '按原行保存的起始执行号重开同一行的历史事件 %s',async mode=>{
       workflowOrderDefinition(state.http.records,state.appId,'2')
       state.http.records['Base_Workflow_Instance']=['I1','I2'].map(rowid=>({rowid,workflow_id:'W1',status:'SUCCESS'}))
@@ -327,11 +327,12 @@ describe('formal topic catalog pages', () => {
       state.http.records['Base_Workflow_NodeInstance']=[
         {...start,rowid:'START2',workflow_instance_id:'I2',input_params:JSON.stringify({N2:[current]}),output_params:JSON.stringify([current])},
         start,{...start,rowid:'STEP1',node_id:'N3'}]
-      const byStep=mode.startsWith('step')
+      const byStep=mode.startsWith('step'),byInstance=mode.startsWith('instance')
       const records=state.http.records['Base_Workflow_NodeInstance']
       if (byStep) records.push({...start,rowid:'OTHER',node_id:'N3'})
       if (mode==='step-missing') records[2]!['input_params']=null
-      if (mode==='step-duplicate') records.push({...start,rowid:'ALSO'})
+      if (mode==='step-duplicate'||mode==='instance-duplicate') records.push({...start,rowid:'ALSO'})
+      if (mode==='instance-wrong') start.input_params=JSON.stringify({N2:[{...old,order_id:'O8'}]})
       if (mode==='step-wrong') records[2]!['input_params']=JSON.stringify({N2:[current]})
       if (mode==='step-hidden') state.http.hiddenFields['Base_Workflow_NodeInstance']=['workflow_instance_id']
       if (mode==='step-moved') state.http.beforeDefinitionRead=async table=>{
@@ -342,15 +343,18 @@ describe('formal topic catalog pages', () => {
       let grants=0,reads=0
       const spy=vi.spyOn(state.http,'request').mockImplementation(async config=>{
         if (config.url===`/api/FormDesign/menus/withPermissions/${state.appId}/U`) {
-          return mode==='revoked'&&++grants>1?menuGrant({...permitted,hasPermission:false}):menuGrant()
+          return (mode==='revoked'||mode==='instance-revoked')&&++grants>1?menuGrant({...permitted,hasPermission:false}):menuGrant()
         }
         return request(config)
       })
       const options={projectId:state.appId,command:'business.verifyWorkflow',
-        input:{...binding,definitionId:'W1',eventField:'sourceLog',executionField:'receipt',...(mode==='current-only'?{}:{lookup:byStep?'step':'history'})},
-        evidence:()=>byStep&&mode!=='step-start'?'STEP1':mode==='no-key'?'':mode==='wrong-node'?'STEP1':mode==='changed'&&++reads>2?'START2':'START1',
+        input:{...binding,definitionId:'W1',eventField:'sourceLog',...(byInstance?
+          {instanceField:'receipt',lookup:'instance',...(mode==='instance-mixed'?{executionField:'receipt'}:{})}:
+          {executionField:'receipt',...(mode==='current-only'?{}:{lookup:byStep?'step':'history'})})},
+        evidence:()=>byInstance?(mode==='instance-missing'?'I3':mode==='instance-changed'&&++reads>2?'I2':'I1'):
+          byStep&&mode!=='step-start'?'STEP1':mode==='no-key'?'':mode==='wrong-node'?'STEP1':mode==='changed'&&++reads>2?'START2':'START1',
         ui:{browseFiles:vi.fn(),showConfirm:vi.fn(),downloadFile:vi.fn()}}
-      if (mode==='button'||mode==='step-button') {
+      if (mode==='button'||mode==='step-button'||mode==='instance-button') {
         const page=await publishedBusinessButton({...options,label:'核对历史步骤',resultDataViewKey:'D1@WorkflowSteps@default',resultPath:'steps'})
         try {
           const view=page.ds.getView('WorkflowSteps')!
@@ -368,7 +372,7 @@ describe('formal topic catalog pages', () => {
       try {
         if (mode==='rebound') f.view.fieldProjection=f.view.fieldProjection.map(col=>
           col.viewField==='receipt'?{...col,resourceFieldId:'replaced'}:col)
-        if (mode==='history'||mode==='step') {
+        if (mode==='history'||mode==='step'||mode==='instance') {
           const result=await f.run()
           expect(result).toMatchObject({receipt:'reviewed',executionId:'START1',instanceId:'I1',eventState:'historical',
             eventMatch:'input-and-output',transfer:{observed:['STEP1']},replayAllowed:false,
@@ -376,7 +380,9 @@ describe('formal topic catalog pages', () => {
           expect(JSON.stringify(result)).not.toMatch(/EARLY|L2|private|START2|source_log/)
           expect(f.view.currentRow?.['sourceLog']).toBe('L2')
         } else {
-          const reasons:Record<string,string>={'step-missing':'后继','step-duplicate':'完整原记录','step-wrong':'原事件',
+          const reasons:Record<string,string>={'instance-duplicate':'完整原记录','instance-missing':'完整原记录',
+            'instance-revoked':'功能标签','instance-changed':'实例引用已变化','instance-mixed':'唯一定位方式','instance-wrong':'原业务行',
+            'step-missing':'后继','step-duplicate':'完整原记录','step-wrong':'原事件',
             'step-start':'后继','step-moved':'后继','step-hidden':'不可读','current-only':'未命中原事件','other-row':'原业务行',multiple:'原业务行',hidden:'不可读',
             revoked:'功能标签',changed:'执行引用已变化','no-key':'缺少原查询','wrong-node':'完整原记录','invalid-output':'未命中原事件',rebound:'物理登记'}
           await expect(f.run()).rejects.toThrow(reasons[mode])

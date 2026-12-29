@@ -144,6 +144,17 @@ export function createHistoryBinding({view,client,user,guard}: HistoryInput): Bi
           return related ? handoverRow(source,related) : undefined
         },
       })
+      if (evidence.revocations.length) {
+        const records=evidence.revocations.map(item=>{
+          const record=visible(item.step)
+          if (!record) throw Error('原撤回记录已变化')
+          const executor=source.fieldAccess(record,'Executor').read==='visible'&&Object.hasOwn(record,'Executor')?record['Executor']:null
+          const actor=typeof executor==='string'&&executor.trim()&&executor===executor.trim()?`撤回执行人 ${executor}`:'撤回执行人待核'
+          return `普通撤回记录：步骤 ${item.step}（节点 ${item.node}，${item.receiver?`接收人 ${item.receiver}`:'无指定接收人'}）。${actor}`
+        })
+        check()
+        return [{id:evidence.step,previous:evidence.previous,direction,relation:[evidence.relation,...records].join('。')}]
+      }
       const actor=evidence.receiver===null?'无指定接收人，不推断签收或整笔结束':describeStepDecision(source,row)
       const describe=(item:ApprovalHandover['next'][number])=>{
         const step=visible(item.step)

@@ -55,6 +55,13 @@ it('结束步骤只认原节点的一条明确无人员普通记录，不推定�
   const selected=[{nodeId:'N9',end:true,userIds:[]}]
   const record={step:'END',stepType:'0',nodeId:'N9',userId:'',status:1,state:'1',executor:{read:'visible' as const,value:null}}
   const match=captureFlowRunSuccessors(selected,new Set())([record])
+  const revoked={...record,state:2,executor:{read:'visible' as const,value:'sender'}}
+  const inspect=captureFlowRunSuccessors(selected,new Set())
+  expect(inspect([record]).endStep).toBe('END')
+  expect(inspect([revoked])).toMatchObject({endStep:null,revokedEndStep:'END',alignment:'unverified'})
+  for(const change of [{status:0},{stepType:'9'},{userId:null},{executor:{read:'unavailable' as const}},{executor:{read:'visible' as const,value:null}}]){
+    expect(inspect([{...revoked,...change}]).revokedEndStep).toBeNull()
+  }
   const old=new Set([record.step])
   expect(captureFlowRunSuccessors(selected,old)([record])).toMatchObject({alignment:'unverified',endStep:null,priorSteps:[record.step]})
   expect(captureFlowRunSuccessors(selected,old)([record,{...record,step:'NEW'}])).toMatchObject({alignment:'matched',endStep:'NEW'})
@@ -106,7 +113,7 @@ it('compares every selected branch without assigning extra visible steps to miss
     {...pending,nodeId:'A',step:'3',userId:null},{...pending,nodeId:'C',step:'4',userId:'U2'}]
   const result=captureFlowRunSuccessors(selected,new Set())(rows)
   expect(result).toEqual({
-    alignment:'conflict',endStep:null,priorSteps:[],matched:[{nodeId:'A',count:2},{nodeId:'C',count:1}],missing:['B'],additional:[{nodeId:'D',count:1}],
+    alignment:'conflict',endStep:null,revokedEndStep:null,priorSteps:[],matched:[{nodeId:'A',count:2},{nodeId:'C',count:1}],missing:['B'],additional:[{nodeId:'D',count:1}],
     recipients:[{nodeId:'A',ordinal:1,steps:[{step:'2',kind:'pending'}]},{nodeId:'A',ordinal:2,steps:[]}],
     automatic:[{nodeId:'C',steps:[{step:'4',kind:'pending'}]}],
     unverified:['3'],otherRecipients:[],
@@ -143,13 +150,43 @@ it('keeps the exact successor outcome for each selected person without exposing 
 
 const none:ApprovalHandoverScope={creatorId:null,visible:()=>undefined}
 
+it('普通撤回只核有效原键，不从恢复提示推断转交轮次',()=>{
+  const sender={rowid:'A',WFOBJID:'F',SendUserId:'U',ReceiveUserId:'U',STEPTYPE:0,LastStepID:'',
+    ReceiveNodeModelId:'P',SendNodeModelId:'S',StepState:0,STATUS:0}
+  const revoked={...sender,rowid:'B',SendNodeModelId:'P',ReceiveNodeModelId:'N',ReceiveUserId:'R',LastStepID:'A',StepState:2,STATUS:1}
+  const active={...revoked,rowid:'C',StepState:0,STATUS:0}
+  const nodes=[sender,revoked,active].map(item=>({...item,nodeType:'STEP',nodeId:`step:${item.rowid}`,stepId:item.rowid}))
+  const edges=['B','C'].map(id=>({from:'step:A',to:`step:${id}`,type:'FLOW'}))
+  const issues=['A','B'].map(id=>({nodeId:`step:${id}`,code:'REVOKE_RESUME_UNKNOWN'}))
+  const history={nodes,edges,issues,currentNodeId:'step:A',relationsComplete:false}
+  const scope={creatorId:'U',visible:(id:string)=>[sender,revoked,active].find(item=>item.rowid===id)}
+  const result=readStepHandover(history,sender,scope)
+  expect(result).toMatchObject({previous:null,next:[],rollbacks:[],revocations:[{step:'B',state:'2'}]})
+  expect(readStepHandover({...history,currentNodeId:'step:B'},revoked,scope))
+    .toMatchObject({previous:'A',next:[],revocations:[{step:'B',receiver:'R'}]})
+  const empty={...revoked,ReceiveUserId:''}
+  expect(readStepHandover({...history,currentNodeId:'step:B',nodes:nodes.map(n=>n.rowid==='B'?{...n,ReceiveUserId:''}:n)},empty,scope))
+    .toMatchObject({receiver:null,revocations:[{step:'B',receiver:null}]})
+  for(const invalid of [{issues:[]},{issues:issues.slice(0,1)},{edges:[]},{relationsComplete:true},
+    {edges:[...edges,{from:'step:C',to:'step:B',type:'MERGE'}]},
+    {issues:[...issues,{nodeId:'step:C',code:'PARENT_MISSING'}]},{issues:[...issues,{nodeId:'step:X',code:'REVOKE_RESUME_UNKNOWN'}]}]){
+    expect(()=>readStepHandover({...history,...invalid},sender,scope)).toThrow()
+  }
+  for (const change of [{STATUS:0},{LastStepID:'X'},{SendUserId:'R'},{WFOBJID:'other'},{StepState:5}]) {
+    expect(()=>readStepHandover(history,sender,{...scope,visible:()=>({...revoked,...change})})).toThrow()
+  }
+  expect(()=>readStepHandover(history,sender,{...scope,visible:()=>undefined})).toThrow()
+  expect(readStepDecision({...revoked,Executor:'U'}).kind).toBe('revoked')
+  expect(readStepDecision({...revoked,Executor:null}).kind).toBe('unverified')
+})
+
 it('checks the exact handover on a complete graph and rejects inferred, ambiguous or reversed links', () => {
   const row = {rowid:'B',SendUserId:'sender',STEPTYPE:0,StepState:'1',STATUS:0,LastStepID:'A',WFOBJID:'F',ReceiveUserId:'U',ReceiveNodeModelId:'N2',SendNodeModelId:'N1'}
   const a = {stepId:'A',rowid:'A',nodeType:'STEP',nodeId:'step:A',WFOBJID:'F',ReceiveNodeModelId:'N1',STATUS:1,StepState:1}
   const b = {...row,stepId:'B',nodeType:'STEP',nodeId:'step:B'}
   const edge = {from:'step:A',to:'step:B',type:'FLOW'}
   const graph = {currentNodeId:'step:B',nodes:[b,a],edges:[edge],relationsComplete:true,issues:[]}
-  expect(readStepHandover(graph,row,none)).toEqual({instance:'F',receiver:'U',predecessor:null,next:[],rollbacks:[],mergeSources:[],mergeTargets:[],step:'B',previous:'A',relation:'普通转交'})
+  expect(readStepHandover(graph,row,none)).toEqual({instance:'F',receiver:'U',predecessor:null,next:[],revocations:[],rollbacks:[],mergeSources:[],mergeTargets:[],step:'B',previous:'A',relation:'普通转交'})
   expect(readStepHandover(graph,{...row,StepState:1,STATUS:'0'},none).step).toBe('B')
   for(const change of [{StepState:0},{STATUS:1},{StepState:['1']},{STATUS:null},{STATUS:''}]){
     expect(()=>readStepHandover({...graph,nodes:[a,{...b,...change}]},row,none)).toThrow('步骤状态')
@@ -167,7 +204,7 @@ it('checks the exact handover on a complete graph and rejects inferred, ambiguou
   const rollback = {...edge,type:'ROLLBACK'}
   const reference = {from:'step:B',to:'step:C',type:'ROLLBACK_TARGET'}
   const joined = {...graph,nodes:[b,c,a],edges:[merge,edge]}
-  expect(readStepHandover(joined,row,none)).toEqual({instance:'F',receiver:'U',predecessor:null,next:[],rollbacks:[],mergeSources:[],mergeTargets:[],step:'B',previous:'A',relation:'汇合，共 2 个来源步骤'})
+  expect(readStepHandover(joined,row,none)).toEqual({instance:'F',receiver:'U',predecessor:null,next:[],revocations:[],rollbacks:[],mergeSources:[],mergeTargets:[],step:'B',previous:'A',relation:'汇合，共 2 个来源步骤'})
   expect(readStepHandover({...joined,edges:[reference,rollback]},row,none).relation).toBe('退回，目标步骤不可见')
   const resumed = {...c,LastStepID:'P'}
   const parent = {...a,rowid:'P',stepId:'P',nodeId:'step:P'}
@@ -176,7 +213,7 @@ it('checks the exact handover on a complete graph and rejects inferred, ambiguou
   const ref = {from:'step:C',to:'step:A',type:'ROLLBACK_TARGET'}
   const next = {...edge,from:'step:C'}
   expect(readStepHandover({...resumption,edges:[next,back,ref]},row,none)).toEqual({
-    instance:'F',receiver:'U',predecessor:null,next:[],rollbacks:[],mergeSources:[],mergeTargets:[],step:'B',previous:'A',relation:'退回恢复后转交',
+    instance:'F',receiver:'U',predecessor:null,next:[],revocations:[],rollbacks:[],mergeSources:[],mergeTargets:[],step:'B',previous:'A',relation:'退回恢复后转交',
   })
   for(const edges of [[next,ref],[next,back],[next,back,ref,edge],[next,ref,ref,back],[next,ref,back,{...back,from:'step:A'}],
     [next,ref,{...back,from:'step:A'}],[next,ref,back,{...ref,to:'step:P'}],[next,ref,back,{...next,type:'MERGE'}]]){

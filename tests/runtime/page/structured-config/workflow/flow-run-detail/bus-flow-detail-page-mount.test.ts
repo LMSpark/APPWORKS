@@ -45,11 +45,11 @@ beforeEach(() => {
 afterEach(() => {config.global.stubs = defaultStubs; vi.unstubAllGlobals()})
 
 it.each([
-  ...['return-anchor','return-open','applicant','start','start-hidden','start-changed','start-revoked'].map(mode=>({
+  ...['revoke-sender','revoke-hidden','return-anchor','return-open','applicant','start','start-hidden','start-changed','start-revoked'].map(mode=>({
     name:`applicant handover ${mode}`,component:BusFlowDetailPage,nodeId:'business-detail',
     suffix:'bus-detail/ui/bus-flow-detail-page',denyDictionary:false,formMode:`check-${mode}`,
   })),
-  ...['return-actor','return-receiver','return-masked','return-revoked','recipient','end','other','switched','reloaded','unreadable','changed','no-design','actor-revoked','status-revoked','status-hidden','source-changed','merge','merge-hidden','merge-revoked','merge-cleared','contributor'].map(mode=>({
+  ...['revoke-recipient','revoke-end','return-actor','return-receiver','return-masked','return-revoked','recipient','end','other','switched','reloaded','unreadable','changed','no-design','actor-revoked','status-revoked','status-hidden','source-changed','merge','merge-hidden','merge-revoked','merge-cleared','contributor'].map(mode=>({
     name:`runtime handover ${mode}`,component:FlowRunDetailPage,nodeId:FLOW_MONITOR_SCENARIO_ID,
     suffix:'detail/ui/flow-run-detail-page',denyDictionary:false,formMode:`check-${mode}`,
   })),
@@ -146,9 +146,10 @@ it.each([
     {...step, rowid: 'S4', StepState: '2', description: '连线发出的作废步骤', SendNodeModelId: 'N1', ReceiveNodeModelId: 'N2'},
   ] : []
   const checking = formMode?.startsWith('check-')
+  const revoked=formMode?.startsWith('check-revoke-')
   const returned=formMode?.startsWith('check-return-')
   const waitingAgain=formMode==='check-return-open'
-  const initial=formMode?.startsWith('check-start')||formMode==='check-return-anchor'||waitingAgain
+  const initial=formMode==='check-revoke-sender'||formMode==='check-revoke-hidden'||formMode?.startsWith('check-start')||formMode==='check-return-anchor'||waitingAgain
   const merged=formMode?.startsWith('check-merge')
   const contribution=formMode==='check-contributor'
   let person = initial||formMode==='check-applicant'?'APPLICANT':merged?'U9':contribution?'U2':formMode==='check-other'?'OTHER':'U1'
@@ -161,19 +162,26 @@ it.each([
   const joined={...closed,ReceiveUserId:'U9',Executor:'U9',description:'汇合后续'}
   const trail={...closed,rowid:'TR',SendUserId:'',ReceiveNodeModelId:'N2',StepState:'3',Executor:'U1',description:'退回操作记录'}
   const retry={...current,rowid:'RETRY',ReceiveUserId:'U2',Executor:'U2',description:'重办后的节点'}
+  const canceled=formMode==='check-revoke-end'?closed:current
+  if(revoked){
+    canceled.StepState='2'
+    canceled.Executor=canceled.SendUserId
+    if(initial){previous.STATUS='0';previous.StepState='0';previous.Executor=''}
+  }
   if(returned) current.StepState='3'
   if(waitingAgain){previous.STATUS='0';previous.StepState='0'}
   if(formMode==='check-return-receiver') person='U2'
-  const handoverRows=returned?[current,previous,trail,...(waitingAgain?[]:[retry])]:merged||contribution?[current,previous,parallel,joined]:[current,previous,closed]
+  const handoverRows=revoked&&canceled===current?[current,previous]:returned?[current,previous,trail,...(waitingAgain?[]:[retry])]:merged||contribution?[current,previous,parallel,joined]:[current,previous,closed]
   const fetchStepHistory=vi.fn(async (id:string)=>{
     if(formMode==='check-switched')person='OTHER'
     if(formMode==='check-start-changed')workbench.getView('WFOBJ_FLOW')!.rows[0]!['CrtUserID']='OTHER'
     if(formMode==='check-reloaded')await workbench.getView('WFOBJ_FLOW')!.refresh()
-    return {currentNodeId:`step:${id}`,relationsComplete:true,issues:[],
+    return {currentNodeId:`step:${id}`,relationsComplete:!revoked,issues:revoked?
+        [canceled.LastStepID,canceled.rowid].map(key=>({nodeId:`step:${key}`,code:'REVOKE_RESUME_UNKNOWN'})):[],
       nodes:handoverRows.map(item=>({rowid:item.rowid,stepId:item.rowid,nodeId:`step:${item.rowid}`,nodeType:'STEP',
         WFOBJID:item.WFOBJID,SendNodeModelId:item.SendNodeModelId,ReceiveNodeModelId:item.ReceiveNodeModelId,ReceiveUserId:item.ReceiveUserId,
         LastStepID:item.LastStepID,STATUS:item.STATUS,StepState:item===previous&&formMode==='check-changed'?'8':item.StepState})),
-      edges:returned?[{from:'step:S0',to:'step:S1',type:'FLOW'},{from:'step:S1',to:'step:TR',type:'ROLLBACK'},
+      edges:revoked&&canceled===current?[{from:'step:S0',to:'step:S1',type:'FLOW'}]:returned?[{from:'step:S0',to:'step:S1',type:'FLOW'},{from:'step:S1',to:'step:TR',type:'ROLLBACK'},
         {from:'step:TR',to:'step:S0',type:'ROLLBACK_TARGET'},
         ...(waitingAgain?[]:[{from:'step:TR',to:'step:RETRY',type:'FLOW'}])]:
         [{from:'step:S0',to:'step:S1',type:'FLOW'},{from:'step:S1',to:'step:S9',type:'FLOW'},
@@ -210,6 +218,7 @@ it.each([
   }
   if(formMode==='check-status-hidden')hide(workbench.getView('WFOBJ_FLOW')!,'WF-1','status')
   if(formMode==='check-start-hidden')hide(workbench.getView('WFOBJ_FLOW')!,'WF-1','CrtUserID')
+  if(formMode==='check-revoke-hidden')hide(steps,'S1','Executor')
   if(formMode==='check-return-masked')hide(steps,'RETRY','ReceiveUserId')
   if(formMode==='check-merge-hidden')hide(steps,'SM','ReceiveUserId')
   if(formMode==='check-unreadable'){
@@ -243,7 +252,7 @@ it.each([
     expect(reads.get('View_FlowObjList')).toMatchObject(expected)
     if(checking) {
       if(formMode==='check-no-design')expect(wrapper.text()).toContain('不能读取设计节点')
-      const selected=formMode==='check-return-receiver'?retry:initial?previous:merged?joined:contribution?parallel:formMode==='check-end'?closed:current
+      const selected=formMode==='check-revoke-end'?closed:formMode==='check-return-receiver'?retry:initial?previous:merged?joined:contribution?parallel:formMode==='check-end'?closed:current
       const {rowid:id,description:label}=selected
       const action=()=>wrapper.findAll('tr').find(tr=>tr.text().includes(label))?.findAll('button').find(button=>button.text()==='核对交接')
       if(formMode==='check-unreadable'){
@@ -270,6 +279,19 @@ it.each([
       }
       expect(wrapper.text()).toContain('业务行 BUS-1，流程实例 WF-1')
       expect(wrapper.text()).toContain(formMode==='check-status-hidden'?'原流程实例状态待核':'原流程实例已结束')
+      if(revoked){
+        expect(wrapper.text()).toContain(`普通撤回记录：步骤 ${canceled.rowid}`)
+        expect(wrapper.text()).toContain('无法确认重办轮次')
+        expect(wrapper.text()).not.toContain('已核直接后继记录')
+        if(initial)expect(wrapper.text()).toContain('原发送步骤当前未办')
+        if(formMode==='check-revoke-hidden')expect(wrapper.text()).not.toContain('撤回执行人 APPLICANT')
+        else expect(wrapper.text()).toContain(`撤回执行人 ${canceled.SendUserId}`)
+        hide(steps,canceled.rowid,'StepState')
+        steps.events.emit('rowsChanged')
+        await flushPromises()
+        expect(wrapper.text()).not.toContain('普通撤回记录')
+        return
+      }
       if(returned){
         expect(wrapper.text()).toContain('普通退回记录 TR，原步骤 S1，恢复步骤 S0')
         if(waitingAgain){

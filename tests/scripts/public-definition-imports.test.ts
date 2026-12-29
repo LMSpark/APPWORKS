@@ -221,6 +221,8 @@ it('requires registered fields and typed domain receipts at the public boundary'
   expectTypeOf<ReturnType<typeof readWorkflowEvent>['eventMatch']>().toEqualTypeOf<'input'|'input-and-output'>()
   type Historical = Parameters<typeof readRecordedWorkflowEvent>[0]
   expectTypeOf<Historical['business']>().toEqualTypeOf<WorkflowBusinessRow>()
+  expectTypeOf<Omit<Historical,'instanceId'>>().not.toExtend<Historical>()
+  expectTypeOf<Historical['instanceId']>().toEqualTypeOf<string>()
   expectTypeOf<Omit<Historical,'executionId'>>().not.toExtend<Historical>()
   type HistoricalStep=ReturnType<ReturnType<typeof readRecordedWorkflowEvent>['inspectSteps']>['steps'][number]
   expectTypeOf<HistoricalStep['eventState']>().toEqualTypeOf<'historical'>()
@@ -234,7 +236,7 @@ it('requires registered fields and typed domain receipts at the public boundary'
   expectTypeOf<ReturnType<typeof readWorkflowStart>['inputCount']>().toEqualTypeOf<number>()
   type Decision = Parameters<typeof readStepDecision>[0]
   expectTypeOf<Omit<Decision,'Executor'>>().not.toExtend<Decision>()
-  expectTypeOf<ReturnType<typeof readStepDecision>['kind']>().toEqualTypeOf<'pending'|'receiver'|'other'|'preempted'|'returned'|'backward'|'forced-return'|'forced-revoke'|'rejected'|'unverified'>()
+  expectTypeOf<ReturnType<typeof readStepDecision>['kind']>().toEqualTypeOf<'pending'|'receiver'|'other'|'preempted'|'revoked'|'returned'|'backward'|'forced-return'|'forced-revoke'|'rejected'|'unverified'>()
   type Step = Parameters<typeof readStepHandover>[1]
   expectTypeOf<Omit<Step,'STATUS'>>().not.toExtend<Step>()
   type ScopeProof = Parameters<typeof readStepHandover>[2]
@@ -248,6 +250,7 @@ it('requires registered fields and typed domain receipts at the public boundary'
   expectTypeOf<Omit<Step,'ReceiveUserId'> & {ReceiveUserId:number}>().not.toExtend<Step>()
   expectTypeOf<ReturnType<typeof readStepHandover>>().toEqualTypeOf<ApprovalHandover>()
   expectTypeOf<ApprovalHandover['previous']>().toEqualTypeOf<string|null>()
+  expectTypeOf<ApprovalHandover['revocations']>().toEqualTypeOf<ApprovalHandover['next']>()
   expectTypeOf<ApprovalHandover['mergeSources']>().toEqualTypeOf<ApprovalHandover['next']>()
   expectTypeOf<ApprovalHandover['mergeTargets']>().toEqualTypeOf<ApprovalHandover['next']>()
   expectTypeOf<ApprovalHandover['next'][number]['receiver']>().toEqualTypeOf<string|null>()
@@ -271,6 +274,7 @@ it('requires registered fields and typed domain receipts at the public boundary'
   expectTypeOf<Comparison['priorSteps']>().toEqualTypeOf<readonly string[]>()
   expectTypeOf<Comparison['recipients'][number]['steps']>().toEqualTypeOf<readonly ApprovalSuccessorOutcome[]>()
   expectTypeOf<Comparison['alignment']>().toEqualTypeOf<'unselected'|'matched'|'conflict'|'unverified'>()
+  expectTypeOf<Comparison['revokedEndStep']>().toEqualTypeOf<string|null>()
   expectTypeOf<Comparison['endStep']>().toEqualTypeOf<string|null>()
   expectTypeOf<Comparison['automatic'][number]['steps']>().toEqualTypeOf<readonly ApprovalSuccessorOutcome[]>()
   type Scope = Parameters<typeof captureReportOutput>[2]

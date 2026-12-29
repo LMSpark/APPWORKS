@@ -23,8 +23,10 @@ type ReviewReference=Readonly<{
   field:string
   /** 历史模式的原事件值仅从执行记录提取。 */
   key:null
-  /** 历史核查必须复读原行上的正式执行引用。 */
+  /** 历史核查复读原行上的正式实例或执行引用，由发布动作指定。 */
   execution:WorkflowTrigger
+  /** 实例引用不可当作执行号使用。 */
+  reference:'instance'|'execution'
 }|WorkflowTrigger & {
   /** 当前核查可以由事件定位，也可额外指定执行。 */
   execution:WorkflowTrigger|null
@@ -101,7 +103,7 @@ async function origin(call:BusinessFileCall,event:ReviewReference|null) {
         original[pk]!==rowId) throw Error('原业务行已失效或不可读')
       probe.captureReadRow(original,required)()
       if (event && event.key!==null && original[event.field]!==event.key) throw Error('原业务行的事件已变化')
-      if (execution && original[execution.field]!==execution.key) throw Error('原业务行的执行引用已变化')
+      if (execution && original[execution.field]!==execution.key) throw Error(event.key===null&&event.reference==='instance'?'原业务行的实例引用已变化':'原业务行的执行引用已变化')
     })
     check()
     current()
@@ -231,8 +233,19 @@ export async function executeBusinessWorkflow(call:BusinessFileCall,intent:Workf
     message:`${message}未确认实例与实际采用版本，请按原事件复核，禁止重发。`} as const)
 }
 
-/** 发布动作明确选择按原事件查找或按执行号直查。执行号缺失不能静默切换查询。 */
+/** 发布动作明确选择事件、实例或执行引用，缺失不能切换查询。 */
 type WorkflowLookup=Readonly<{
+  /** 仅凭原行上的正式实例引用复查当时事件。 */
+  lookup:'instance'
+  /** 已发布声明指定的原行字段值。 */
+  instanceId:string
+  /** 拒绝混入执行或后继定位。 */
+  executionId?:never
+  /** 后继只能由另一种定位方式指定。 */
+  stepId?:never
+}|{
+  /** 事件反查不混入实例引用。 */
+  instanceId?:never
   /** 仅从起始输入反查本次触发。 */
   lookup:'event'
   /** 反查不接受外部指定的执行号。 */
@@ -240,6 +253,8 @@ type WorkflowLookup=Readonly<{
   /** 事件反查不接受后继键。 */
   stepId?:never
 }|{
+  /** 实例只从后继记录取得。 */
+  instanceId?:never
   /** 按后继节点的执行号复读当时的原事件。 */
   lookup:'step'
   /** 原行提供的后继执行号，不能拿来当起始执行号。 */
@@ -247,6 +262,8 @@ type WorkflowLookup=Readonly<{
   /** 起点由该次执行所属实例定位。 */
   executionId?:never
 }|{
+  /** 实例只从起始执行记录取得。 */
+  instanceId?:never
   /** 当前和历史按起点核对，不接收后继键。 */
   stepId?:never
   /** 当前核对同时核事件和执行。历史核对只从指定执行提取当时的事件。 */
@@ -262,8 +279,9 @@ export async function verifyBusinessWorkflow(call:BusinessFileCall,selection:Wor
   const field=options('eventField')
   const keys=[field,...call.business.effectivePkFields]
   const original:ReviewReference=selection.lookup==='event'?{field,key:read('eventField'),execution:null}
-    : {field,key:selection.lookup==='execution'?read('eventField'):null,
-      execution:{field:options('executionField'),key:selection.lookup==='step'?selection.stepId:selection.executionId}}
+    :selection.lookup==='instance'?{field,key:null,reference:'instance',execution:{field:options('instanceField'),key:selection.instanceId}}
+    :selection.lookup==='execution'?{field,key:read('eventField'),execution:{field:options('executionField'),key:selection.executionId}}
+    :{field,key:null,reference:'execution',execution:{field:options('executionField'),key:selection.lookup==='step'?selection.stepId:selection.executionId}}
   const {key,execution}=original
   if (execution) keys.push(execution.field)
   if (new Set(keys).size!==keys.length) throw Error('事件、执行和业务主键必须独立')
@@ -280,6 +298,7 @@ export async function verifyBusinessWorkflow(call:BusinessFileCall,selection:Wor
   const reference={eventField:first.eventField,business:first.businessRow}
   const reader=workflowInstanceReader({definitionId,scenarioId,assertCurrent:current})
   const review=async()=>{
+    if (selection.lookup==='instance') return reader.fromInstance({...reference,instanceId:selection.instanceId})
     if (selection.lookup==='step') return reader.fromStep({...reference,stepId:selection.stepId})
     if (selection.lookup==='history') return reader.fromHistory({...reference,executionId:selection.executionId})
     if (key===null) throw Error('当前核对缺少原事件键')
@@ -296,6 +315,8 @@ export async function verifyBusinessWorkflow(call:BusinessFileCall,selection:Wor
   const result={...detail,receipt:'reviewed',definitionId,replayAllowed:false} as const
   if (selection.lookup==='step') return Object.freeze({...result,stepId:selection.stepId,
     message:`按后继执行 ${selection.stepId} 核到当时的事件，仅列该次步骤。${detail.message}`} as const)
+  if (selection.lookup==='instance') return Object.freeze({...result,
+    message:`按原行保存的实例核到当时的事件，不代表当前事件。${detail.message}`} as const)
   if (detail.eventState==='historical') return Object.freeze({...result,
     message:`按指定执行核到当时的事件，不代表当前事件。${detail.message}`} as const)
   return Object.freeze(result)

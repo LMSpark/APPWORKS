@@ -449,7 +449,7 @@ describe('flow run page mount', () => {
     await flushPromises()
     expect(dialog?.props('modelValue')).toBe(false)
   })
-  it.each(['handoff-resumed','mobile-handoff-resumed','handoff-resumed-late','handoff-end','mobile-handoff-end','handoff-end-repeat','handoff-end-hidden','handoff-end-masked','handoff', 'mobile-handoff', 'handoff-actor', 'handoff-outcomes', 'mobile-handoff-outcomes', 'handoff-sibling', 'handoff-empty', 'handoff-other', 'handoff-self', 'handoff-state', 'handoff-kind', 'handoff-uncounted', 'handoff-empty-uncounted', 'handoff-partial', 'handoff-parent', 'handoff-node', 'handoff-model', 'handoff-instance', 'handoff-repeated', 'handoff-duplicate', 'handoff-pending', 'handoff-changed', 'handoff-error', 'readback', 'mobile-readback', 'readback-switch', 'readback-business', 'readback-failure', 'revoke-readback', 'mobile-revoke-readback', 'wrong-current', 'mobile-wrong-current', 'deny-returns', 'mobile-deny-returns', 'waiting-missing', 'mobile-waiting-missing', 'waiting-refresh', 'mobile-waiting-refresh', 'revoke-ok', 'mobile-revoke-ok', 'revoke-refresh', 'mobile-revoke-refresh', 'revoke-navigation', 'revoke-route', 'revoke-command', 'revoke-late', 'revoke-unknown', 'failure-wait', 'mobile-failure-wait', 'command-replaced', 'success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
+  it.each(['handoff-resumed','mobile-handoff-resumed','handoff-resumed-late','handoff-end','mobile-handoff-end','handoff-end-repeat','handoff-end-revoked','mobile-handoff-end-revoked','handoff-end-hidden','handoff-end-masked','handoff', 'mobile-handoff', 'handoff-actor', 'handoff-outcomes', 'mobile-handoff-outcomes', 'handoff-sibling', 'handoff-empty', 'handoff-other', 'handoff-self', 'handoff-state', 'handoff-kind', 'handoff-uncounted', 'handoff-empty-uncounted', 'handoff-partial', 'handoff-parent', 'handoff-node', 'handoff-model', 'handoff-instance', 'handoff-repeated', 'handoff-duplicate', 'handoff-pending', 'handoff-changed', 'handoff-error', 'readback', 'mobile-readback', 'readback-switch', 'readback-business', 'readback-failure', 'revoke-readback', 'mobile-revoke-readback', 'wrong-current', 'mobile-wrong-current', 'deny-returns', 'mobile-deny-returns', 'waiting-missing', 'mobile-waiting-missing', 'waiting-refresh', 'mobile-waiting-refresh', 'revoke-ok', 'mobile-revoke-ok', 'revoke-refresh', 'mobile-revoke-refresh', 'revoke-navigation', 'revoke-route', 'revoke-command', 'revoke-late', 'revoke-unknown', 'failure-wait', 'mobile-failure-wait', 'command-replaced', 'success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
     'append-masked-title', 'append-hidden-parent', 'mobile-success', 'mobile-unknown', 'mobile-directory',
     'identity-conflict', 'mobile-identity-conflict', 'form-proof-open', 'form-proof-gate', 'mobile-form-proof-gate', 'form-proof-sent',
     'pre-save-missing','mobile-pre-save-missing','pre-save-unknown','mobile-pre-save-unknown','pre-save-ok','mobile-pre-save-ok','pre-save-expired','mobile-pre-save-expired','receiver-delete', 'mobile-receiver-delete', 'receiver-remount', 'receiver-change', 'receiver-confirmed', 'receiver-unknown',
@@ -513,6 +513,7 @@ describe('flow run page mount', () => {
       if (resumed) return outcome==='handoff-resumed-late'&&nextDecision==='original'?[prior]:[successor,prior]
       if (ending) {
         const end={...successor,ReceiveUserId:outcome==='handoff-end-masked'?null:'',Executor:null}
+        if (outcome==='handoff-end-revoked') return [{...end,StepState:2,Executor:'U1'}]
         if (outcome==='handoff-end-hidden'&&nextDecision==='original') return [{...end,Executor:undefined}]
         if (nextDecision==='replaced') return [{...end,rowid:'S9'}]
         return outcome==='handoff-end-repeat'?[end,{...end,rowid:'S3'}]:[end]
@@ -521,7 +522,7 @@ describe('flow run page mount', () => {
       if (nextDecision==='revoked') throw Error('后继不可读')
       if (outcome==='handoff-outcomes') return [
         {...successor,StepState:'8',Executor:'OTHER-PERSON'}, {...successor,rowid:'S3',StepState:'7'},
-        {...successor,rowid:'S4',STATUS:0,Executor:''},{...successor,rowid:'S5',Executor:null},
+        {...successor,rowid:'S4',STATUS:0,Executor:''},{...successor,rowid:'S5',Executor:null},{...successor,rowid:'S6',StepState:'2',Executor:'U1'},
       ]
       if (outcome==='handoff-repeated') return [successor,{...successor,rowid:'S3'}]
       if (mismatch && outcome==='handoff-instance') {
@@ -1059,6 +1060,13 @@ describe('flow run page mount', () => {
           return
         }
         if(ending){
+          if(outcome==='handoff-end-revoked') {
+            expect(wrapper.text()).toContain('结束步骤 S2 已普通撤回')
+            expect(wrapper.text()).toContain('原流程实例仍在运行')
+            expect(wrapper.text()).not.toContain('已核结束步骤')
+            expect(dispatch).toHaveBeenCalledOnce()
+            return
+          }
           if(outcome!=='handoff-end') {
             expect(wrapper.text()).toContain('结束记录缺失、冲突或无法核对')
             expect(wrapper.text()).not.toContain('已核结束步骤')
@@ -1089,7 +1097,7 @@ describe('flow run page mount', () => {
           return
         }
         if (outcome==='handoff-outcomes') {
-          for (const item of ['S2（被抢签）','S3（已驳回）','S4（尚未办结）','S5（执行情况待核）']) expect(wrapper.text()).toContain(item)
+          for (const item of ['S2（被抢签）','S3（已驳回）','S4（尚未办结）','S5（执行情况待核）','S6（已普通撤回）']) expect(wrapper.text()).toContain(item)
           expect(wrapper.text()).not.toContain('OTHER-PERSON')
           expect(wrapper.text()).toContain('不能确认本次决定的有效次数')
           expect(dispatch).toHaveBeenCalledOnce()

@@ -20,7 +20,7 @@ function key(value: unknown): string {
 
 const outcomes={
   receiver:'指定接收人已办理',other:'其他执行人已办理',pending:'尚未办结',preempted:'被抢签',
-  returned:'已退回',backward:'已按向后连线退回','forced-return':'已强制退回','forced-revoke':'已强制撤回',rejected:'已驳回',unverified:'执行情况待核',
+  revoked:'已普通撤回',returned:'已退回',backward:'已按向后连线退回','forced-return':'已强制退回','forced-revoke':'已强制撤回',rejected:'已驳回',unverified:'执行情况待核',
 } as const satisfies Record<ApprovalSuccessorOutcome['kind'],string>
 
 function describeSteps(steps:readonly ApprovalSuccessorOutcome[]) {
@@ -167,7 +167,8 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
       lines.push(`提交前已可见的后继 ${comparison.priorSteps.join('、')}，不计入本次选择`)
     }
     if (instanceResult) {
-      lines.push(comparison.endStep ? `已核结束步骤 ${comparison.endStep}` : '结束记录缺失、冲突或无法核对')
+      lines.push(comparison.revokedEndStep ? `结束步骤 ${comparison.revokedEndStep} 已普通撤回` :
+        comparison.endStep ? `已核结束步骤 ${comparison.endStep}` : '结束记录缺失、冲突或无法核对')
       lines.push(instanceResult.description)
     }
     if (comparison.alignment==='conflict') lines.push('可见后继与原选择冲突，请复查原决定，禁止重发')

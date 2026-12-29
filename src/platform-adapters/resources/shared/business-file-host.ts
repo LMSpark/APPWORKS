@@ -143,6 +143,12 @@ export function createBusinessFileHost(source:PublishedPageCommandSource, intera
         const request = {...call,ui:interaction(),claim}
         if (workflow) {
           const {executeBusinessWorkflow,verifyBusinessWorkflow}=await import('../structured-config/workflow-definition/business-run')
+          if (Object.hasOwn(fixed,'instanceField')) {
+            if (name!=='business.verifyWorkflow'||fixed['lookup']!=='instance'||Object.hasOwn(fixed,'executionField')) {
+              throw Error('流程核对必须指定唯一定位方式')
+            }
+            return await verifyBusinessWorkflow(request,{lookup:'instance',instanceId:call.read('instanceField')})
+          }
           if (name==='business.runWorkflow') {
             if (Object.hasOwn(fixed,'lookup')||Object.hasOwn(fixed,'executionField')) throw Error('正式运行不能指定已有执行或复核方式')
             const event=Object.hasOwn(fixed,'eventField')?{field:call.options('eventField'),key:call.read('eventField')}:null

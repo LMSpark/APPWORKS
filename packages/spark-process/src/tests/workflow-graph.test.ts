@@ -145,12 +145,13 @@ it('同一业务对象多次触发只按原次命中的事件键核对起始输�
 })
 
 it('原行事件变更后，按指定执行的起点原值核查历史步骤，不夹带当前值或业务正文',()=>{
-  const target={definitionId:'D',executionId:'ENTRY',eventField:'event',business:{primary:'order',rowId:'R'}}
+  const target={definitionId:'D',instanceId:'I',executionId:'ENTRY',eventField:'event',business:{primary:'order',rowId:'R'}}
   const node={workflow_id:'D',rowid:'N',position_type:0}
   const prior={event:'original',order:'R'}, next={event:'later',order:'R'}
   const inputs=[{event:'unrelated',order:'B'},prior]
   const start={rowid:'ENTRY',workflow_instance_id:'I',node_id:'N',status:'SUCCESS',
     input_params:{N:inputs,other:[next]},output_params:inputs}
+  expect(()=>readRecordedWorkflowEvent({...target,instanceId:'OTHER'},node,start)).toThrow('原实例')
   const result=readRecordedWorkflowEvent(target,node,start)
   const step={...start,rowid:'STEP',node_id:'NEXT',output_params:[prior]}
   const review=result.inspectSteps([start,step])

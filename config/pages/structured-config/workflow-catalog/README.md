@@ -13,6 +13,8 @@
 
 用 `business.verifyWorkflow` 绑定原行的 `dataViewKey`、`tagId`、`definitionId` 和 `eventField`。按本次事件查用 `lookup=event`。同时核当前值和指定起始执行时只补 `executionField` 并省略 `lookup`。原行已发生新事件时，显式配置 `lookup=history` 和 `executionField`，从该字段读取原起始执行号。该字段必须仍保存所选执行的正式引用。不能按最新实例倒推，不能传常量或把步骤键当作起始执行。
 
+原行保存正式实例号时，配置 `lookup=instance` 和 `instanceField`。该字段必须是当前业务行中可读且唯一映射的物理字段，与主键和 `eventField` 分开。禁止同时配置 `executionField`。系统复核原行引用、原定义起点和该实例的起始执行，再从起始输入定位当时的业务行与事件。返回 `historical` 和该实例可见的步骤摘要。起点重复、实例引用改变或撤权时停止，不会切换到当前事件。
+
 配置 `resultPath=steps` 和独立静态结果视图 `resultDataViewKey`。结果列为 `definitionId / instanceId / startExecutionId / eventState / id / nodeId / status / input / output / eventOutput`。展示时保留“当前核对”或“历史核对”标识。只读核对不发起运行，不能据此确认实际版本、人工签收或重发许可。
 
 接收方只有后继执行号时，使用 `lookup=step` 与 `executionField`，后者指向原业务行保存该号的可读字段。按后继执行查所属实例，再按实例和唯一起点查起始执行。复读原行、定义和两次执行，核同一业务对象在当时的事件。结果保留 `executionId` 为起始执行号，`stepId` 为后继执行号。结果视图只收一条历史步骤，`id` 等于 `stepId`。缺少原输入、步骤跨实例或起点重复时停止查证，不切换到当前事件。

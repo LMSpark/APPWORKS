@@ -165,7 +165,7 @@ type EventSelection = StartSelection & Readonly<{
 }>
 
 /** 同一业务行可以有多次触发。历史定位只接受原起始执行，事件值由该执行的输入提供。 */
-type RecordedSelection = StartSelection & Readonly<{
+type RecordedSelection = StartSelection & InstanceTarget & Readonly<{
   /** 原业务表中映射到事件引用的物理列名。 */
   eventField:string
   /** 仅按原始查询确认的业务表主键定位。 */
@@ -218,6 +218,7 @@ export function selectWorkflowEventExecution(target:CandidateTarget,steps:readon
 /** 历史模式按原执行中的业务主键取回唯一事件，再与成功输出和同实例步骤对照，不返回原事件值。 */
 export function readRecordedWorkflowEvent(target:RecordedSelection,node:StartDefinition,execution:StartExecution) {
   const start=startRows(target,node,execution)
+  if (key(target.instanceId)!==start.instanceId) throw Error('起始执行与原实例不符')
   const {business,executionId,eventField}=target
   const primary=key(business.primary)
   const originals=start.rows.filter(row=>{

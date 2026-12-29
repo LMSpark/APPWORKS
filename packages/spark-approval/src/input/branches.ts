@@ -135,16 +135,19 @@ function compareSuccessors(selected:SelectedTargets, visible:readonly ApprovalSu
   const additional = Array.from(counts, ([nodeId,count]) => Object.freeze({nodeId,count}))
   // 指定节点、唯一的本人直连、显式无接收人和已处理标志缺一不可。实例终态由实例查询另核。
   const count=seen.size-priorSteps.length
-  const endStep=ending && count===1 && record?.nodeId===ending.nodeId &&
-    record.userId==='' && record.executor.read==='visible' && record.executor.value===null && readApprovalStepCode(record.stepType)==='0' &&
-    record.status!==null && readApprovalStepCode(record.status)==='1' && readApprovalStepCode(record.state)==='1'
-    ? record.step : null
+  const end=ending && count===1 && record?.nodeId===ending.nodeId &&
+    record.userId==='' && readApprovalStepCode(record.stepType)==='0' &&
+    record.status!==null && readApprovalStepCode(record.status)==='1' ? record : null
+  const endStep=end?.executor.read==='visible' && end.executor.value===null && readApprovalStepCode(end.state)==='1' ? end.step : null
+  // 普通撤回也会关闭无人员结束步骤，不能再把该步作为结束证据。
+  const revokedEndStep=end?.executor.read==='visible' && end.executor.value?.trim() &&
+    end.executor.value===end.executor.value.trim() && readApprovalStepCode(end.state)==='2' ? end.step : null
   const alignment = !selected.length ? 'unselected' :
     additional.length || otherRecipients.length || recipients.some(item=>item.steps.length>1) ||
     (ending && count>1) ? 'conflict' :
     missing.length || unverified.length || recipients.some(item=>!item.steps.length) ||
     (ending ? !endStep : selected.some(item=>!item.userIds.length)) ? 'unverified' : 'matched'
-  return Object.freeze({alignment,endStep,priorSteps:Object.freeze(priorSteps),matched:Object.freeze(matched),missing:Object.freeze(missing),additional:Object.freeze(additional),
+  return Object.freeze({alignment,endStep,revokedEndStep,priorSteps:Object.freeze(priorSteps),matched:Object.freeze(matched),missing:Object.freeze(missing),additional:Object.freeze(additional),
     recipients:Object.freeze(recipients),automatic:Object.freeze(automatic),
     unverified:Object.freeze(unverified),otherRecipients:Object.freeze(otherRecipients)})
 }

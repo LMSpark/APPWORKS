@@ -1,6 +1,6 @@
 /**
  * @module @spark-appworks/spark-approval:step-handover
- * 职责：将原查询中的一步与同一实例的历史图对齐，核对普通流转、汇合来源及退回目标。
+ * 职责：将原查询中的一步与同一实例的历史图对齐，核对普通流转、汇合来源、退回目标及普通撤回。
  * 边界：图不提供发送人身份或审批决定。不能把归并、回退、人员相同解释成普通转交。
  * AI用途：供双方按同一正式步骤键独立查证。
  */
@@ -98,13 +98,15 @@ export type ApprovalHandover = Readonly<{
   relation:string
   /** 与所选步骤直接相关的退回及重办，不从图中恢复不可读的业务行。 */
   rollbacks:readonly ApprovalRollback[]
+  /** 普通撤回只列本次能与发送步骤逐项对齐的撤回记录，不推定第几轮重办。 */
+  revocations:readonly RelatedStep[]
   /** 本人可见的直接普通后继。 */
   next:readonly RelatedStep[]
 }>
 
 function recipient(row:ApprovalHandoverRow) {
   key(row.SendUserId)
-  if (row.ReceiveUserId==='' && readApprovalStepCode(row.STEPTYPE)==='0' && readApprovalStepCode(row.STATUS)==='1' && readApprovalStepCode(row.StepState)==='1') return null
+  if (row.ReceiveUserId==='' && readApprovalStepCode(row.STEPTYPE)==='0' && readApprovalStepCode(row.STATUS)==='1' && ['1','2'].includes(readApprovalStepCode(row.StepState))) return null
   return key(row.ReceiveUserId)
 }
 
@@ -126,7 +128,7 @@ type LinkKind = 'FLOW'|'MERGE'|'ROLLBACK'
 /** 只解析一次原历史回包。服务的退回引用不参与正常前后顺序。 */
 function historyGraph(graph:unknown,instance:string,target:string) {
   if (!isRecord(graph) || graph['currentNodeId'] !== target || !Array.isArray(graph['nodes'])
-    || !Array.isArray(graph['edges']) || graph['relationsComplete'] !== true || !Array.isArray(graph['issues']) || graph['issues'].length) {
+    || !Array.isArray(graph['edges']) || !Array.isArray(graph['issues']) || graph['relationsComplete']!==(graph['issues'].length===0)) {
     throw Error('步骤历史关系不完整或未定位原步骤')
   }
   const nodes = new Map<string, Record<string,unknown>>()
@@ -135,6 +137,17 @@ function historyGraph(graph:unknown,instance:string,target:string) {
     const id = `step:${item['rowid']}`
     if (item['nodeId'] !== id || nodes.has(id)) throw Error('历史步骤键重复或冲突')
     nodes.set(id, item)
+  }
+  // FlowHistoryGraphBuilder 只给撤回记录和原发送步骤标记恢复轮次不明。其他不完整图一律拒绝。
+  const warnings=new Set<string>()
+  for (const issue of graph['issues']) {
+    if (!isRecord(issue)||issue['code']!=='REVOKE_RESUME_UNKNOWN') throw Error('步骤历史关系不完整')
+    const id=key(issue['nodeId'])
+    if (!nodes.has(id)||warnings.has(id)) throw Error('撤回提示与历史步骤不符')
+    warnings.add(id)
+  }
+  for (const [id,node] of nodes) {
+    if ((node['StepState']===2||node['StepState']==='2')&&!warnings.has(id)) throw Error('历史图缺少撤回提示')
   }
   const targets = new Map<string,string>()
   const incoming = new Map<string,Map<string,LinkKind>>()
@@ -175,7 +188,7 @@ function historyGraph(graph:unknown,instance:string,target:string) {
     }
     if (checked.has(current)) throw Error('退回恢复连线形成循环')
   }
-  return {nodes,targets,incoming,outgoing,checkPath}
+  return {nodes,targets,incoming,outgoing,checkPath,warnings}
 }
 
 /** 服务将恢复节点折叠到退回记录，业务行仍以实际恢复步骤为前序。两条路径须同时核实。 */
@@ -220,7 +233,34 @@ function readRollbacks(graph:ReturnType<typeof historyGraph>,target:string,read:
   return Object.freeze(result)
 }
 
-/** 本人原查询与完整历史图共同核对发起、直连、汇合及退回。不能据此推断决定或签收。 */
+/** 普通撤回关闭子步并重开父步。只核本人选择及可读的另一端，不将现在的父步状态归因到某次撤回。 */
+function readRevocations(graph:ReturnType<typeof historyGraph>,target:string,read:(id:string)=>ApprovalHandoverRow|undefined) {
+  const {nodes,warnings,incoming,targets}=graph
+  const records:RelatedStep[]=[]
+  let pending=false
+  for (const id of warnings) {
+    const point=nodes.get(id)
+    if (point?.['StepState']!==2&&point?.['StepState']!=='2') continue
+    const parent=`step:${key(point['LastStepID'])}`
+    if (target!==id&&target!==parent) continue
+    const links=incoming.get(id)
+    if (!warnings.has(parent)||links?.size!==1||links.get(parent)!=='FLOW'||targets.has(id)||targets.has(parent)) {
+      throw Error('撤回与原发送步骤缺少唯一普通连线')
+    }
+    const child=read(id),sender=read(parent)
+    if (!child||!sender) continue
+    if (child.LastStepID!==sender.rowid||child.SendUserId!==recipient(sender)||child.SendNodeModelId!==sender.ReceiveNodeModelId||
+        readApprovalStepCode(child.STATUS)!=='1'||readApprovalStepCode(child.StepState)!=='2') {
+      throw Error('普通撤回记录与原发送步骤不符')
+    }
+    records.push(relatedStep(child))
+    pending=readApprovalStepCode(sender.STATUS)==='0'&&['0','1'].includes(readApprovalStepCode(sender.StepState))
+  }
+  if (!records.length) throw Error('缺少可核实的本人普通撤回记录')
+  return {pending,records:Object.freeze(records)}
+}
+
+/** 完整图核发起、直连、汇合及退回。仅撤回轮次不明时单独核撤回，不交付普通后继。 */
 export function readStepHandover(graph: unknown, original: ApprovalHandoverRow, {creatorId,visible}:ApprovalHandoverScope):ApprovalHandover {
   const receiver=recipient(original)
   const step = key(original.rowid), instance = key(original.WFOBJID)
@@ -235,7 +275,7 @@ export function readStepHandover(graph: unknown, original: ApprovalHandoverRow, 
   for (const field of ['StepState','STATUS'] as const) {
     if (readApprovalStepCode(row[field]) !== readApprovalStepCode(original[field])) throw Error('交接期间步骤状态已变化，请刷新原步骤')
   }
-  function visibleRecord(id:string,relation:'后继'|'汇合'|'退回') {
+  function visibleRecord(id:string,relation:'后继'|'汇合'|'退回'|'撤回') {
     const point=nodes.get(id)
     const stepId=key(point?.['stepId'])
     const record=visible(stepId)
@@ -248,6 +288,15 @@ export function readStepHandover(graph: unknown, original: ApprovalHandoverRow, 
     }
     return record
   }
+  if (history.warnings.size) {
+    const {pending,records}=readRevocations(history,target,id=>id===target?original:visibleRecord(id,'撤回'))
+    const previous=previousStep(original,creatorId,pending)
+    if (previous===step|| (previous===null&&incoming.has(target))) throw Error('撤回记录的原步骤前序冲突')
+    const relation=`普通撤回，无法确认重办轮次${pending?'。原发送步骤当前未办':''}`
+    const empty=Object.freeze([])
+    return Object.freeze({instance,step,receiver,previous,predecessor:null,relation,revocations:records,
+      rollbacks:empty,next:empty,mergeSources:empty,mergeTargets:empty})
+  }
   const rollbacks=readRollbacks(history,target,id=>id===target?original:visibleRecord(id,'退回'))
   const previous=previousStep(original,creatorId,rollbacks.some(item=>item.anchor===step&&item.waiting))
   const source=previous===null?null:`step:${previous}`
@@ -258,7 +307,7 @@ export function readStepHandover(graph: unknown, original: ApprovalHandoverRow, 
   const mergeSources:RelatedStep[]=[],mergeTargets:RelatedStep[]=[]
   const next:RelatedStep[]=[]
   function result(relation:string,predecessor:RelatedStep|null=null):ApprovalHandover {
-    return Object.freeze({instance,step,receiver,previous,predecessor,relation,rollbacks,next:Object.freeze(next),
+    return Object.freeze({instance,step,receiver,previous,predecessor,relation,rollbacks,revocations:Object.freeze([]),next:Object.freeze(next),
       mergeSources:Object.freeze(mergeSources),mergeTargets:Object.freeze(mergeTargets)})
   }
   // 历史图用一条 FLOW 标出主来源，MERGE 逐条标出其他来源。普通前序不能代替整个汇合。
@@ -364,6 +413,7 @@ export function readStepDecision(row:StepDecision) {
   if (status==='1' && executor) {
     if (state==='8' && executor!==receiver) return Object.freeze({kind:'preempted',executor,receiver} as const)
     // 同批可能关闭多个步骤。仅解释本步的关闭状态，不从执行人反推发起退回的步骤。
+    if (state==='2') return Object.freeze({kind:'revoked',executor,receiver} as const)
     if (state==='3') return Object.freeze({kind:'returned',executor,receiver} as const)
     if (state==='9') return Object.freeze({kind:'backward',executor,receiver} as const)
     if (state==='4') return Object.freeze({kind:'forced-return',executor,receiver} as const)

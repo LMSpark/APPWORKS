@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {prepareExcelBatch,prepareExcelTarget,prepareInspectionReview,describeExcelImport,readExcelTargetPage,prepareExcelRuleTrial,createSingleExportLayout,readSingleExportLayout,readExcelLayoutPreview,PdfInspectionTaskEvidence,validatePdfRuleConfig,validateSingleExportLayout} from '../index'
+import {prepareExcelBatch,prepareExcelTarget,prepareInspectionReview,describeExcelImport,verifyExcelImportRecords,readExcelTargetPage,prepareExcelRuleTrial,createSingleExportLayout,readSingleExportLayout,readExcelLayoutPreview,PdfInspectionTaskEvidence,validatePdfRuleConfig,validateSingleExportLayout} from '../index'
 
 it('requires a scalar id of an earlier rule, never a coerced array',()=>{
   const rule={type:'DB_EXISTS',database:{}}
@@ -180,6 +180,19 @@ it.each(['next','first','missing-count','truncated','changed','reordered','dupli
   expect(pages).toEqual(first?[1,1]:[1,2,2])
   expect(value.targetPage).toEqual({page:first?1:2,pageSize:20,visibleTotal:22,hasNextPage:first})
   expect(value.targets[0]).toMatchObject({key:first?'K0':'K20',detailKey:'D1',logId:'LOG',rowOutcome:'unknown',replayAllowed:false})
+})
+
+it('跨查询核对分表时容许重排，其他表换键、少读或同键改量均不沿用原结论',()=>{
+  const other={...detail,rowid:'D2',db_name:'other',row_count:1}
+  const initial=describeExcelImport(logRow,[detail,other]).records
+  const current=describeExcelImport(logRow,[other,detail]).records
+  verifyExcelImportRecords(initial,current)
+  const [a,b]=current
+  if(!a||!b)throw Error('缺分表')
+  for(const changed of [{logId:'X'},{status:'voided'} as const,{written:0},{db:'db2'},{table:'new'},{key:'D3'}]){
+    expect(()=>verifyExcelImportRecords(initial,[{...a,...changed},b])).toThrow('分表')
+  }
+  for(const known of [[a],[a,a],[],[a,b,a]])expect(()=>verifyExcelImportRecords(initial,known)).toThrow('分表')
 })
 
 it('reads only original per-table counts and distinguishes a whole-file void from current contents',()=>{

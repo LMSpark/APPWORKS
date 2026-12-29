@@ -4,7 +4,7 @@
  * 边界：文件不进入查询上下文和业务行。离开原实例或选中行立即失效，禁止调用导入写入。
  * AI用途：为设计器提供本次解析的脱敏摘要。
  */
-import {assertExcelPreviewSheet, type ExcelSourcePosition, type ExcelSourcePage, type prepareExcelSourcePage,
+import {assertExcelPreviewSheet, type ExcelSourceGridReader, type ExcelSourcePosition, type ExcelSourcePage, type prepareExcelSourcePage,
   type prepareExcelSourceLookup, type prepareExcelRuleTrial, readExcelLayoutPreview} from '@spark-appworks/spark-batch'
 import type {BindReadonlyCommandQueryOptions, DataSet, DataSpaceRequestScope, DataView} from '@spark-appworks/spark-data'
 import {isRecord, type HttpClientBase} from '@spark-appworks/spark-utils'
@@ -33,11 +33,15 @@ type PreviewOperation = Readonly<{
 }|{
   /** 复核指定目标在原工作簿中的位置。 */
   kind:'source'
+  /** 同一工作簿补读前，重新核对业务入口、原行和本人权限。 */
+  verifyGrid(): Promise<void>
   /** 仅返回经原格与目标键双重核对的坐标。 */
   locate:ReturnType<typeof prepareExcelSourceLookup>['locate']
 }|{
   /** 仅在原参数行复核的临时 DataSet 中解析一页。 */
   kind:'source-page'
+  /** 同一工作簿补读前，重新核对业务入口、原行和本人权限。 */
+  verifyGrid(): Promise<void>
   /** 本次明确选定的原件明细页码。 */
   page:number
   /** 按完整原件查重，不向业务页面透出原件内容。 */
@@ -107,9 +111,29 @@ export function excelPreviewBindings(id: string, input: PreviewBinding) {
         const result = readExcelLayoutPreview(response['Result'], request.sheet)
         const {operation}=request
         if (operation.kind==='layout') return [{id:request.node, ...result}]
-        if (operation.kind==='source') return [{id:request.node,...result,...operation.locate(response['Result'])}]
+        const readGrid: ExcelSourceGridReader = async ({sheetIndex,maxRows,maxCols}) => {
+          if ((operation.kind!=='source' && operation.kind!=='source-page') || sheetIndex!==request.sheet) {
+            throw Error('仅允许补读原件复查指定的工作表')
+          }
+          check()
+          await operation.verifyGrid()
+          check()
+          const form = new FormData()
+          form.append('file', request.file)
+          form.append('sheetIndex', String(sheetIndex))
+          form.append('maxRows', String(maxRows))
+          form.append('maxCols', String(maxCols))
+          const grid = await input.http.request<unknown>({
+            url:'/api/File/excel-transform/layout/sheet-grid', method:'POST', headers:{...scope.headers,'X-FormKey':scenario},
+            data:form, retry:0, cache:false, meta:{rawEnvelope:true}, onTransportAttempt: started => {if (started) check()},
+          })
+          check()
+          if (!isRecord(grid) || grid['Code']!==200) throw Error('未取得原工作表完整网格，未确认来源行')
+          return grid['Result']
+        }
+        if (operation.kind==='source') return [{id:request.node,...result,...await operation.locate(response['Result'],readGrid)}]
         if (operation.kind==='source-page') {
-          const page=operation.locate(response['Result'])
+          const page=await operation.locate(response['Result'],readGrid)
           if (page.page!==operation.page) throw Error('原件明细页码不一致')
           return page.rows.map(({state,...row},i)=>({
             ...(i===0 ? {...result,id:request.node} : {id:`${request.node}:${i}`}),

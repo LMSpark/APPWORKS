@@ -56,7 +56,7 @@ export function prepareExcelRuleTrial(input: RuleSelection, layout: string) {
     const rows = isRecord(lists) && Object.keys(lists).length === 1 && Object.hasOwn(lists,detail) ? lists[detail] : undefined
     if (!Array.isArray(rows) || !rows.length || !rows.every(isRecord)) throw Error('请核对原版式明细表，截断或无明细不能试算')
     if (rows.length > 2000) throw Error('试算最多支持 2000 条明细，不能拆批或截取部分试算')
-    const origin:TrialOrigin={size:rows.length,sheet:input.sheet,rows:worksheetRows(part,parsed,input.sheet),rules:new Set(rules.map(rule=>rule.id))}
+    const origin:TrialOrigin={size:rows.length,sheet:input.sheet,rows:worksheetRows(part,parsed,{sheet:input.sheet, supplement:null}),rules:new Set(rules.map(rule=>rule.id))}
     return {data:{rules, rows}, summarize: (value: unknown) => summarize(value,origin)}
   }
 }

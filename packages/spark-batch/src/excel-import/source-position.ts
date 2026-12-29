@@ -6,9 +6,9 @@
  */
 import type {DataRow} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {column,assertExcelPreviewSheet,type ExcelSingleExportLayout} from './layout/definition'
+import {cell as layoutCell,column,assertExcelPreviewSheet,type ExcelSingleExportLayout} from './layout/definition'
 import type {ExcelTargetReceipt} from './import-ledger'
-import {readExcelLayoutPreview} from './preview'
+import {readSourceGrid,type ExcelSourceGridReader} from './preview'
 import {EXCEL_TRANSFORM_ROW_SHAPES,EXCEL_TRANSFORM_RULE_TYPES,excelTransformEnumValue,
   excelTransformPolicy,readExcelTransformConfig} from './transform/definition'
 
@@ -58,20 +58,38 @@ function blank(raw:string):boolean {
   })
 }
 
+/** 试算只读本次预演。原件定位在默认网格截断时另核同请求范围的完整工作表。 */
+type WorksheetScope = Readonly<{
+  /** 方案节点的零基工作表序号。 */
+  sheet: number
+  /** 仅经两次读取及目录核对的补充网格可用，原解析标志保留原值。 */
+  supplement: Awaited<ReturnType<typeof readSourceGrid>>
+}>
+
+/** 与 v3 停止锚点使用的 Java String.trim 范围一致，原始主键值不做修剪。 */
+function probeText(value:string):string {
+  let start=0, end=value.length
+  while(start<end && value.charCodeAt(start)<=32)start++
+  while(end>start && value.charCodeAt(end-1)<=32)end--
+  return value.slice(start,end)
+}
+
 /** 原版式仅一个明细区，要求按列逐格覆盖并与原表投影逐项相等。缺原格时试算仅保留明细序号。 */
-export function worksheetRows(part:ExcelSingleExportLayout, parsed:unknown, sheet:number):readonly number[] | null {
+export function worksheetRows(part:ExcelSingleExportLayout, parsed:unknown, {sheet,supplement}:WorksheetScope):readonly number[] | null {
   const {list,detailTable,document}=part
   const fields=list['fields'], scan=list['scan'], merges=document['mergePolicies'], id=detailTable['id']
-  if (!isRecord(parsed) || parsed['truncated']!==false || typeof id!=='string' ||
+  if (!isRecord(parsed) || parsed['truncated']!==(supplement!==null) || typeof id!=='string' ||
     !Array.isArray(fields) || !fields.length || !isRecord(scan) || !isRecord(list['bounds']) || list['bounds']['sheet']!==sheet ||
     (merges!==undefined && merges!==null && (!Array.isArray(merges)||merges.length)) || !Array.isArray(parsed['highlights']) ||
     !Array.isArray(parsed['sections']) || parsed['sections'].length!==1 || !isRecord(parsed['sections'][0]) ||
     !isRecord(parsed['tableLists']) || Object.keys(parsed['tableLists']).length!==1) return null
   // v3 的 fillSheet 会附原格网格但不一定回显页号。请求及三区已锁定同一工作表，缺回显时再逐格核对。
   const implicitSheet=parsed['sheetIndex']===undefined || parsed['sheetIndex']===null
-  const grid:unknown=parsed['grid']
-  if(implicitSheet ? !Array.isArray(grid)||grid.length!==parsed['gridRowCount']||grid.length!==parsed['sourceRowCount']
-    : parsed['sheetIndex']!==sheet) return null
+  const grid:unknown=supplement??parsed['grid']
+  const checkCells=implicitSheet || supplement!==null || grid!==undefined
+  if(!implicitSheet && parsed['sheetIndex']!==sheet) return null
+  if(checkCells && (!Array.isArray(grid)||grid.length!==parsed['sourceRowCount']||
+    (!supplement && grid.length!==parsed['gridRowCount']))) return null
   const rows=parsed['tableLists'][id], section=parsed['sections'][0], header=scan['headerRow'], offset=scan['dataStartOffset']
   if (!Array.isArray(rows)||!rows.length||typeof header!=='number'||typeof offset!=='number') return null
   const expected=new Map<string,number>()
@@ -81,14 +99,24 @@ export function worksheetRows(part:ExcelSingleExportLayout, parsed:unknown, shee
   }
   const positions:number[]=[]
   const cells=new Map<string,unknown>()
-  let index=header+offset-1, empty=true
+  const end=layoutCell(list['bounds']['to']).row
+  const anchors:unknown=scan['stopAnchors']
+  if(anchors!==null && anchors!==undefined && (!Array.isArray(anchors)||anchors.some((item:unknown)=>typeof item!=='string')))return null
+  const atAnchor=(r:number)=>{
+    const first=supplement?.[r]?.[0]
+    return typeof first==='string' && Array.isArray(anchors) &&
+      anchors.some((anchor:string)=>probeText(first).startsWith(probeText(anchor)))
+  }
+  const stopOnBlank=typeof scan['emptyRow']==='string' && scan['emptyRow'].toLowerCase()==='stop'
+  let index=header+offset-1, empty=true, stopped=false
   for (const cell of parsed['highlights']) {
     if (!isRecord(cell)) return null
     if (cell['role']!=='list') continue
     const name=cell['field'], raw=cell['raw']
     if (!Number.isSafeInteger(index)||index<0||index>=1048576||cell['row']!==index||typeof name!=='string'||
       !expected.has(name)||expected.get(name)!==cell['col']||cells.has(name)||!(raw===null||typeof raw==='string')) return null
-    if (implicitSheet) {
+    if(supplement && (stopped || index>=end || (!cells.size && atAnchor(index))))return null
+    if (checkCells) {
       const line:unknown=Array.isArray(grid)?grid[index]:undefined
       const col=expected.get(name)
       if (!Array.isArray(line)||col===undefined||line[col]!==raw) return null
@@ -103,11 +131,13 @@ export function worksheetRows(part:ExcelSingleExportLayout, parsed:unknown, shee
         if (value===undefined || !Object.hasOwn(row,field) || value!==row[field]) return null
       }
       positions.push(index+1)
-    }
+    } else if(stopOnBlank) stopped=true
     cells.clear()
     index++
     empty=true
   }
+  // 不能用截断点之前的唯一性代表整个明细区。空行停止包含该行，锚点停止不包含锚点行。
+  if(supplement && index<end && !stopped && !atAnchor(index))return null
   const first=positions[0],last=positions.at(-1)
   if (cells.size||positions.length!==rows.length||!first||!last||
     section['listStartRow']!==first-1||section['listEndRow']!==last-1) return null
@@ -255,11 +285,11 @@ function sourceReader(input: SourceLookup | PageLookup) {
   const {part, layout, sheet} = directLayout(input)
   const {primaryField} = input
   const detail = part.detailTable['id']
-  const read = (parsed: unknown) => {
-    const preview=readExcelLayoutPreview(parsed,sheet)
-    const positions=worksheetRows(part,parsed,sheet)
+  const read = async (parsed: unknown, readGrid: ExcelSourceGridReader) => {
+    const supplement=await readSourceGrid(parsed,sheet,readGrid)
+    const positions=worksheetRows(part,parsed,{sheet,supplement})
     const rows=typeof detail==='string' && isRecord(parsed) && isRecord(parsed['tableLists']) ? parsed['tableLists'][detail] : undefined
-    if (preview.warning||!positions||!Array.isArray(rows)) throw Error('工作表原格和明细不一致，未确认来源行')
+    if (!positions||!Array.isArray(rows)) throw Error('工作表原格和明细不一致，未确认来源行')
     if (!isRecord(parsed)||!Array.isArray(parsed['highlights'])||parsed['highlights'].some((cell:unknown)=>
       isRecord(cell)&&cell['role']==='list'&&cell['field']===primaryField&&cell['raw']!==cell['value'])) {
       throw Error('工作表主键与原格不一致')
@@ -277,8 +307,8 @@ function sourceReader(input: SourceLookup | PageLookup) {
 export function prepareExcelSourceLookup(input: SourceLookup) {
   const {layout, sheet, read} = sourceReader(input)
   const {key} = input.target
-  return {layout, sheet, locate(parsed: unknown): ExcelSourcePosition {
-    const {positions, keys} = read(parsed)
+  return {layout, sheet, async locate(parsed: unknown, readGrid: ExcelSourceGridReader): Promise<ExcelSourcePosition> {
+    const {positions, keys} = await read(parsed,readGrid)
     if (keys.includes(null)) throw Error('原表主键缺失或非直接文本值')
     const index = keys.indexOf(key), worksheetRow = positions[index]
     if (!worksheetRow || keys.lastIndexOf(key) !== index) throw Error('原表中未定位唯一目标键')
@@ -295,8 +325,8 @@ function sourceOffset(page: number): number {
 export function prepareExcelSourcePage(input: PageLookup) {
   const {page} = input, start = sourceOffset(page)
   const {layout, sheet, read} = sourceReader(input)
-  return {layout, sheet, locate(parsed: unknown): ExcelSourcePage {
-    const {positions, keys} = read(parsed)
+  return {layout, sheet, async locate(parsed: unknown, readGrid: ExcelSourceGridReader): Promise<ExcelSourcePage> {
+    const {positions, keys} = await read(parsed,readGrid)
     if (start >= keys.length) throw Error('原件页码超出明细范围')
     const seen = new Set<string>(), duplicate = new Set<string>()
     for (const key of keys) {

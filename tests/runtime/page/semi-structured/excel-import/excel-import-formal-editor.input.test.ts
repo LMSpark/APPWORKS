@@ -440,8 +440,27 @@ it.each(['snapshot','snapshot-lost','snapshot-page-lost','snapshot-exact','snaps
   }finally{spy.mockRestore();f.runtime.dispose()}
 })
 
-it.each(['exact','page','multi-exact','multi-page','multi-snapshot-page','transform-exact','transform-page','snapshot-page','changed','unauthorized','extra','truncated','invalid','cancel','switched'])('reopens the original workbook without another import (%s)',async mode=>{
+/** 完整版式解析与网格截断分别模拟。第 2006 行在默认快照之外。 */
+function longWorksheet(detail:string,sheet:number,pageMode:boolean) {
+  const keys=pageMode
+    ? ['DUPLICATE',...Array.from({length:1999},(_,i)=>`order-${i+2}`),'DUPLICATE','O22','PRIVATE-23','O24']
+    : [...Array<string>(2003).fill(''),'O1']
+  const grid=[...Array.from({length:5},()=>['','']),...keys.map(key=>[key,''])]
+  const size={sourceRowCount:grid.length,sourceColCount:2,gridColCount:2}
+  const sheets=Array.from({length:sheet+1},(_,index)=>({index,name:`表${index}`,rowCount:grid.length,colCount:2}))
+  const preview={...size,sheetIndex:null,truncated:true,grid:grid.slice(0,2000),gridRowCount:2000,
+    messages:['layout.version=3','网格已截断：源表 2009 行 × 2 列，本次返回 2000 行 × 2 列','v3 按 sheetOrder 解析完成：区域步数=3'],
+    sections:[{listStartRow:pageMode?5:2008,listEndRow:2008}],
+    highlights:['',...keys].map((raw,index)=>({field:'order_id',role:'list',row:4+index,col:0,raw,value:raw})),
+    tableLists:{[detail]:keys.filter(Boolean).map(order_id=>({order_id}))}}
+  return {preview,snapshot:{...size,sheets,sheetIndex:sheet,sheetName:`表${sheet}`,grid,gridRowCount:grid.length,
+    truncated:false,messages:['仅网格快照，未执行 Layout 解析']}}
+}
+
+it.each(['extended-drift-exact','multi-extended-other','extended-exact','multi-extended-page','extended-failed','extended-switched','extended-revoked','extended-conflict','extended-count','exact','page','multi-exact','multi-page','multi-snapshot-page','transform-exact','transform-page','snapshot-page','changed','unauthorized','extra','truncated','invalid','cancel','switched'])('reopens the original workbook without another import (%s)',async mode=>{
   const pageMode=!mode.endsWith('exact')
+  const extended=mode.includes('extended')
+  const count=extended?2004:24
   const snapshot=mode.endsWith('snapshot-page')
   const multiple=mode.startsWith('multi-'), sheet=multiple?1:0
   const {scheme,fields,rule}=completeDesign()
@@ -452,6 +471,10 @@ it.each(['exact','page','multi-exact','multi-page','multi-snapshot-page','transf
   part.rootTable['table']='db@master'
   part.detailTable['table']='db@orders'
   part.list['fields']=[{name:'order_id',locate:{mode:'listColumn',column:'A'}}]
+  if(pageMode || extended) {
+    part.list['bounds']={sheet:0,from:'A4',to:`A${count+5}`}
+    part.block['bounds']={sheet:0,from:'B6',to:`B${count+6}`}
+  }
   const baseLayout=JSON.stringify(part.document)
   const layout=multiple?baseLayout.replaceAll('"sheet":0','"sheet":1'):baseLayout
   const detail=String(part.detailTable['id'])
@@ -468,15 +491,38 @@ it.each(['exact','page','multi-exact','multi-page','multi-snapshot-page','transf
     fields.unshift({...fields[0],rowid:'F0',configid:'C0'})
   }
   records['Base_AppAndSource_Relation']=[{rowid:'R1',sysid:projectId,conid:'D1',conName:'db'}]
+  const large=extended?longWorksheet(detail,sheet,pageMode):null
+  let reads=0,selectedFile:FormDataEntryValue|null=null
   const request=state.http.request.bind(state.http)
   let writes=0, previews=0, moved=false
   const spy=vi.spyOn(state.http,'request').mockImplementation(async config=>{
-    if(config.url===`/api/FormDesign/menus/withPermissions/${projectId}/U1`)return menuGrant({...permitted,hasPermission:true})
+    if(config.url===`/api/FormDesign/menus/withPermissions/${projectId}/U1`)return menuGrant({...permitted,hasPermission:mode!=='extended-revoked'||!previews})
+    if(config.url==='/api/File/excel-transform/layout/sheet-grid'){
+      reads++
+      if(!large || !(config.data instanceof FormData))throw Error('未取得本次原工作表')
+      expect(config.data.get('file')).toBe(selectedFile)
+      expect(config.data.get('sheetIndex')).toBe(String(sheet))
+      expect(config.data.get('maxRows')).toBe('2009')
+      expect(config.data.get('maxCols')).toBe('2')
+      expect(config.data.has('layoutJson')).toBe(false)
+      expect(config).toMatchObject({method:'POST',retry:0,cache:false,headers:{'X-FormKey':EXCEL_DESIGN}})
+      if(mode==='extended-switched')scope.tenant='other'
+      if(mode==='extended-failed')return {Code:500,Result:large.snapshot}
+      if(mode==='extended-conflict')large.snapshot.grid[2008]=['OTHER','']
+      if(mode==='extended-drift-exact'||mode==='multi-extended-other')records['Base_ImportData_log_table']![0]!['row_count']=3
+      if(mode==='extended-count')records['Base_ImportData_log_table']![0]!['row_count']=1
+      return {Code:200,Result:large.snapshot}
+    }
     if(config.url==='/api/File/excel-transform/layout/preview'){
       previews++
       if(!(config.data instanceof FormData))throw Error('未取得工作簿')
       expect(config.data.get('layoutJson')).toBe(layout)
       expect(config.data.get('sheetIndex')).toBe(String(sheet))
+      if(previews===2)moved=true
+      if(large){
+        selectedFile=config.data.get('file')
+        return {Code:200,Result:large.preview}
+      }
       if(pageMode){
         const keys=['DUPLICATE',...Array.from({length:19},(_,i)=>`order-${i+2}`),'DUPLICATE','O22','PRIVATE-23','O24']
         return {Code:200,Result:{sheetIndex:multiple?null:sheet,
@@ -484,7 +530,6 @@ it.each(['exact','page','multi-exact','multi-page','multi-snapshot-page','transf
           messages:['layout.version=3'],highlights:['',...keys].map((raw,index)=>({field:'order_id',role:'list',row:4+index,col:0,raw,value:raw})),
           tableLists:{[detail]:keys.map(order_id=>({order_id}))}}}
       }
-      if(previews===2)moved=true
       return {Code:200,Result:{sheetIndex:sheet,sourceRowCount:6,gridRowCount:6,truncated:false,sections:[{listStartRow:5,listEndRow:5}],
         messages:['layout.version=3'],highlights:['','O1'].map((raw,index)=>({field:'order_id',role:'list',row:4+index,col:0,raw,value:raw})),
         tableLists:{[detail]:[{order_id:'O1'}]}}}
@@ -495,7 +540,7 @@ it.each(['exact','page','multi-exact','multi-page','multi-snapshot-page','transf
     const file=config.data instanceof FormData?config.data.get('upCtrl_Input'):null
     if(!(file instanceof File))throw Error('未收到导入原件')
     records['Base_ImportData_log']=[{rowid:'L3',batch_id:'L3',type:'excel',import_status:'success',uploadFileName:file.name}]
-    records['Base_ImportData_log_table']=[{rowid:'D3',log_id:'L3',db_name:'db',table_name:'orders',row_count:pageMode?24:1}]
+    records['Base_ImportData_log_table']=[{rowid:'D3',log_id:'L3',db_name:'db',table_name:'orders',row_count:pageMode?count:1}]
     if(multiple)records['Base_ImportData_log_table'].unshift({rowid:'D0',log_id:'L3',db_name:'db',table_name:'items',row_count:2})
     return {Code:200,Type:'success',Message:'导入成功'}
   })
@@ -513,7 +558,7 @@ it.each(['exact','page','multi-exact','multi-page','multi-snapshot-page','transf
       const queried:string[][]=[]
       const config={...input,evidenceField:'receipt',targetViewKey:binding.dataViewKey,targetLogField:'sourceLog',sourceNodeId:'C1'}
       const verify=await businessPage({...context,command:'business.verifyExcelImport',evidence,
-        ...(mode==='cancel'?{}:{sourcePage:mode==='invalid'?'02':'2'}),input:config,
+        ...(mode==='cancel'?{}:{sourcePage:mode==='invalid'?'02':extended?'101':'2'}),input:config,
         targetLog:()=>mode==='switched' && queried.length===1?'L4':'L3',
         onPage:(keys,logId)=>{
           queried.push([...keys])
@@ -532,21 +577,23 @@ it.each(['exact','page','multi-exact','multi-page','multi-snapshot-page','transf
           expect(previews).toBe(0)
         } else if(mode.endsWith('page')){
           const reply=await verify.run()
-          expect(reply).toMatchObject({receipt:'reviewed',targetScope:'source-page',sourcePage:2,sourceCount:24,
+          expect(reply).toMatchObject({receipt:'reviewed',targetScope:'source-page',sourcePage:extended?101:2,sourceCount:count,
             hasNextPage:false,rowOutcome:'unknown',replayAllowed:false,
             sources:[
-              {nodeId:'C1',sheetNumber:sheet+1,sourceRow:21,worksheetRow:26,key:null,state:'duplicate'},
-              {sourceRow:22,worksheetRow:27,key:'O22',state:'matched',logId:'L3',detailKey:'D3'},
-              {sourceRow:23,key:null,state:'unconfirmed',rowOutcome:'unknown',replayAllowed:false},
-              {sourceRow:24,key:'O24',state:'matched'},
+              {nodeId:'C1',sheetNumber:sheet+1,sourceRow:count-3,worksheetRow:count+2,key:null,state:'duplicate'},
+              {sourceRow:count-2,worksheetRow:count+3,key:'O22',state:'matched',logId:'L3',detailKey:'D3'},
+              {sourceRow:count-1,key:null,state:'unconfirmed',rowOutcome:'unknown',replayAllowed:false},
+              {sourceRow:count,key:'O24',state:'matched'},
             ]})
           expect(JSON.stringify(reply)).not.toContain('PRIVATE-23')
           expect(JSON.stringify(reply)).not.toContain('DUPLICATE')
           expect(queried).toEqual([['O22','PRIVATE-23','O24'],['O22','PRIVATE-23','O24']])
         } else {
           await expect(verify.run()).rejects.toThrow()
-          expect(queried.length).toBe(mode==='changed'||mode==='switched'?2:1)
+          if(!extended)expect(queried.length).toBe(mode==='changed'||mode==='switched'?2:1)
+          else if(!['extended-count','multi-extended-other'].includes(mode))expect(queried).toHaveLength(0)
         }
+        expect(reads).toBe(extended && mode!=='extended-revoked'?1:0)
         expect(writes).toBe(1)
         expect(verify.view.currentRow).toBe(selected)
         expect(verify.view.currentRow?.['sourceLog']).toBe(originalLog)
@@ -558,9 +605,16 @@ it.each(['exact','page','multi-exact','multi-page','multi-snapshot-page','transf
       showConfirm.mockResolvedValueOnce(false)
       await expect(next.run()).rejects.toThrow('取消')
       expect(previews).toBe(0)
+      if(mode==='extended-drift-exact'){
+        await expect(next.run()).rejects.toThrow('分表')
+        expect(reads).toBe(1)
+        expect(writes).toBe(1)
+        return
+      }
       const reply=await next.run()
       expect(reply).toMatchObject({receipt:'reviewed',rowOutcome:'unknown',replayAllowed:false,
-        sources:[{nodeId:'C1',model:'Order',key:'O1',logId:'L3',detailKey:'D3',sheetNumber:sheet+1,sourceRow:1,worksheetRow:6}]})
+        sources:[{nodeId:'C1',model:'Order',key:'O1',logId:'L3',detailKey:'D3',sheetNumber:sheet+1,sourceRow:1,worksheetRow:extended?2009:6}]})
+      expect(reads).toBe(extended?1:0)
       expect(JSON.stringify(reply)).not.toContain('order_id')
       await expect(next.run()).rejects.toThrow(/日志键|换批|变化/)
       expect(moved).toBe(true)

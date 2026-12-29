@@ -66,7 +66,8 @@ export function column(value:unknown):number{
  const result=[...value].reduce((total,char)=>total*26+char.charCodeAt(0)-64,0)
  if(result>16384)throw Error('列号超过Excel范围');return result
 }
-function cell(value:unknown):Readonly<{row:number;column:number}>{
+/** 将原区域边界与读写定位统一到 Excel 一基坐标。 */
+export function cell(value:unknown):Readonly<{row:number;column:number}>{
  if(typeof value!=='string')throw Error('请填写Excel单元格')
  const match=/^([A-Z]{1,3})([1-9]\d*)$/.exec(value),letters=match?.[1],row=Number(match?.[2])
  if(!letters||!Number.isSafeInteger(row)||row<1||row>1048576)throw Error('单元格超出Excel范围')

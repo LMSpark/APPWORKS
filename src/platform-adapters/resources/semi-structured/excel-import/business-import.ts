@@ -5,7 +5,7 @@
  * AI用途：两次读取用同一工作簿、原业务参数和外部值，确认后重查本人许可。
  */
 import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
-import {excelSourceQueryKeys,reconcileExcelSourcePage} from '@spark-appworks/spark-batch'
+import {excelSourceQueryKeys,reconcileExcelSourcePage,verifyExcelImportRecords} from '@spark-appworks/spark-batch'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import type {BusinessFileCall} from '../../shared/business-file-host'
 import {LowcodeExcelImport} from './resource'
@@ -77,6 +77,10 @@ export async function importBusinessWorkbook(call:BusinessFileCall, source:Busin
       baseline:first.baseline,...source.binding,view:call.business,key:call.rowId,workbook:file.name,assertCurrent:check,inputDigest:await first.baseline.digest(),
     })
     check()
+    const verifyGrid=async()=>{
+      await verify()
+      submission.check()
+    }
     if (source.kind==='source-page') {
       if (!original || !submission.sourceTable) throw Error('缺少原批次凭据或目标视图')
       const {sourceNodeId:nodeId,page:ordinal}=source
@@ -88,13 +92,13 @@ export async function importBusinessWorkbook(call:BusinessFileCall, source:Busin
       if (start.targetScope!=='source-page' || start.batch.status!=='success' ||
         detail?.logId!==start.batch.logId) throw Error('未核到原批次与分表登记')
       const origin={model,db,table:physical,logId:detail.logId,detailKey:detail.key}
-      if (!await ui.showConfirm(`将上传原工作簿，只读解析第 ${ordinal} 页明细，每页最多 20 条。仅核对本人可见的同批目标，不执行导入。是否继续？`,'核对原件明细')) {
+      if (!await ui.showConfirm(`将上传原工作簿，只读解析第 ${ordinal} 页明细，每页最多 20 条。如网格截断将用同一文件再读取一次完整工作表。仅核本人可见的同批目标，不执行导入。是否继续？`,'核对原件明细')) {
         throw Error('已取消原表定位，未上传')
       }
       await verify()
       submission.check()
       const parsed=await reviewExcelInput({...input,original:first.baseline,preview:{
-        kind:'source-page',origin:{projectId,nodeId,primaryField,target:table,page:ordinal},
+        kind:'source-page',verifyGrid,origin:{projectId,nodeId,primaryField,target:table,page:ordinal},
       }})
       const sourcePage=parsed.preview?.sourcePage
       if (parsed.changes.length || sourcePage?.page!==ordinal) throw Error('原方案或工作簿已变化，未确认原件明细')
@@ -102,10 +106,9 @@ export async function importBusinessWorkbook(call:BusinessFileCall, source:Busin
       const reread=async()=>{
         await verify()
         const result=await submission.read(selection)
-        const current=result.records.find(item=>item.key===detail.key)
+        verifyExcelImportRecords(start.records,result.records)
         if (result.targetScope!=='source-page' || result.batch.status!=='success' || result.batch.logId!==origin.logId ||
-          current?.logId!==origin.logId || current.db!==db || current.table!==physical || current.written!==detail.written ||
-          result.targets.length>current.written) throw Error('原批次或分表在查证中发生变化')
+          result.targets.length>detail.written) throw Error('原批次或分表在查证中发生变化')
         const report=reconcileExcelSourcePage({page:sourcePage,origin,targets:result.targets})
         return {result,report}
       }
@@ -134,30 +137,34 @@ export async function importBusinessWorkbook(call:BusinessFileCall, source:Busin
         const target=result.targets[0]
         if (result.targetScope!=='exact'||result.targets.length!==1||!target||!submission.sourceTable)
           throw Error('未核到原批唯一目标行')
-        if (!await ui.showConfirm('将上传所选原工作簿，只读解析并按原目标键定位工作表行，不执行导入。是否继续？','定位原工作表行')) {
+        if (!await ui.showConfirm('将上传所选原工作簿，只读解析并按原目标键定位工作表行。网格截断时将用同一文件再读取一次完整工作表，不执行导入。是否继续？','定位原工作表行')) {
           throw Error('已取消原表定位，未上传')
         }
         await verify()
         submission.check()
         const {primaryField}=await submission.sourceTable()
         const origin={projectId,nodeId,primaryField,target}
-        const located=await reviewExcelInput({...input,original:first.baseline,preview:{kind:'source',origin}})
+        const located=await reviewExcelInput({...input,original:first.baseline,preview:{kind:'source',origin,verifyGrid}})
         const position=located.preview?.source
         if (located.changes.length||!position) throw Error('原方案或工作簿已变化，未确认来源行')
-        await verify()
-        const latest=await submission.read(original)
-        const current=latest.targets[0]
-        if (latest.targetScope!=='exact'||latest.targets.length!==1||current?.key!==target.key||
-          current.logId!==target.logId||current.detailKey!==target.detailKey||current.model!==target.model||
-          current.db!==target.db||current.table!==target.table) {
-          throw Error('原目标或批次在定位中变化')
-        }
         return Object.freeze({...target,nodeId,...position})
       }
       const row=await locate()
       const review=await reviewExcelInput({...input,original:first.baseline})
       if (review.changes.length) throw Error('复核中导入输入已变化')
       await verify()
+      if (row) {
+        // 模板和规则复查也可能等待，完成后再独立核原批全部分表和目标。
+        const latest=await submission.read(original)
+        const current=latest.targets[0]
+        if (latest.targetScope!=='exact'||latest.targets.length!==1||current?.key!==row.key||
+          current.logId!==row.logId||current.detailKey!==row.detailKey||current.model!==row.model||
+          current.db!==row.db||current.table!==row.table) {
+          throw Error('原目标或批次在定位中变化')
+        }
+        verifyExcelImportRecords(result.records,latest.records)
+        await verify()
+      }
       submission.check()
       const location=row?`原件同键位于工作表 ${row.sheetNumber} 第 ${row.worksheetRow} 行（明细 ${row.sourceRow}），不推断逐行写入。`:''
       return Object.freeze({...result,receipt:'reviewed',replayAllowed:false,sources:Object.freeze(row?[row]:[]),

@@ -4,12 +4,12 @@
  * 边界：保留原文件和原规则，恢复定位不能证明执行成功。上传和任务派发归原命令。
  * AI用途：把校验结果交给原导入或核验命令。
  */
-export {type ExcelImportLedger,type ExcelTargetScope,describeExcelImport,prepareExcelBatch,prepareExcelTarget} from './excel-import/import-ledger'
+export {type ExcelImportLedger,type ExcelTargetScope,describeExcelImport,verifyExcelImportRecords,prepareExcelBatch,prepareExcelTarget} from './excel-import/import-ledger'
 export {readExcelTargetPage,type ExcelTargetPageChoice,type ExcelTargetPageResult} from './excel-import/target-page'
 export {prepareExcelSourceLookup, prepareExcelSourcePage, excelSourceQueryKeys, reconcileExcelSourcePage,
   type ExcelSourcePosition, type ExcelSourceTarget, type ExcelSourcePageInput, type ExcelSourcePage} from './excel-import/source-position'
 export {prepareExcelRuleTrial} from './excel-import/rule-trial'
-export {readExcelLayoutPreview} from './excel-import/preview'
+export {readExcelLayoutPreview, type ExcelSourceGridReader} from './excel-import/preview'
 export {ExcelImportInput,type ExcelImportRuntime} from './excel-import/input'
 export {assertExcelPreviewSheet, createSingleExportLayout, readSingleExportLayout, validateSingleExportLayout} from './excel-import/layout/definition'
 export {sameExcelLayoutValue} from './excel-import/layout/layout-shared'

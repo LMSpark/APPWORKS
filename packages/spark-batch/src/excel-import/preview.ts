@@ -41,3 +41,69 @@ export function readExcelLayoutPreview(value: unknown, sheet: number) {
        value['truncated'] ? '（已截断）' : ''}，扫描明细行号 ${locations}，解析明细 ${details} 条，额外提示 ${notices} 条`,
   }
 }
+
+/** 同一原件的只读补查。页号从零开始，行列数为本张表的完整大小，禁止使用样例。 */
+type SourceGridRequest = Readonly<{
+  /** 原动作指定且与三区版式相符的工作表序号。 */
+  sheetIndex: number
+  /** 原件实有行数，不得改为明细数或目标总量。 */
+  maxRows: number
+  /** 原件实有列数，包含版式区域外的列。 */
+  maxCols: number
+}>
+
+/** 宿主绑定已获同意的原文件与执行域。只交付当前请求的 Result，批量包解析后丢弃原格。 */
+export type ExcelSourceGridReader = (request: SourceGridRequest) => Promise<unknown>
+
+/** 仅在本次复核过程中使用的矩形文本快照。 */
+type SheetGrid = ReadonlyArray<readonly string[]>
+
+function validateGrid(value: unknown, rows: number, cols: number): asserts value is SheetGrid {
+  if (!Array.isArray(value) || value.length !== rows) throw Error('工作表网格行数不符')
+  for (const line of value) {
+    if (!Array.isArray(line) || line.length !== cols) throw Error('工作表网格列数不符')
+    for (const cell of line) if (typeof cell !== 'string') throw Error('工作表网格缺少原格文本')
+  }
+}
+
+/** v3 版式已解析整段明细，只有展示网格受默认上限约束。另查的网格不能替代原解析结果。 */
+export async function readSourceGrid(value: unknown, sheet: number, readGrid: ExcelSourceGridReader): Promise<SheetGrid | null> {
+  const preview = readExcelLayoutPreview(value, sheet)
+  if (!preview.warning) return null
+  if (!isRecord(value) || value['truncated'] !== true) throw Error('版式解析存在未解决的提示，未确认来源行')
+  const rows = value['sourceRowCount'], cols = value['sourceColCount']
+  const height = value['gridRowCount'], width = value['gridColCount'], notices = value['messages']
+  if (!index(rows) || !index(cols) || !rows || !cols || rows > 10000 || cols > 512) {
+    throw Error('原工作表大小不明或超出完整网格范围，未确认来源行')
+  }
+  // SheetGridSnapshots 的默认范围及原文。跳过区域、置空和其他消息不能作为截断继续。
+  if (height !== Math.min(rows, 2000) || width !== Math.min(cols, 128) || (height === rows && width === cols) ||
+    !Array.isArray(notices) || notices.length !== 3 ||
+    notices[1] !== `网格已截断：源表 ${rows} 行 × ${cols} 列，本次返回 ${height} 行 × ${width} 列` ||
+    notices[2] !== 'v3 按 sheetOrder 解析完成：区域步数=3') throw Error('未确认仅网格截断，无法补读原件')
+  const highlights = value['highlights'], lists = value['tableLists']
+  const details: unknown = isRecord(lists) && Object.keys(lists).length === 1 ? Object.values(lists)[0] : undefined
+  if (!Array.isArray(details) || !details.length || !Array.isArray(highlights) ||
+    !highlights.some((item: unknown) => isRecord(item) && item['role'] === 'list')) {
+    throw Error('预演未取得明细或原格，不补读工作簿')
+  }
+  const prefix: unknown = value['grid']
+  validateGrid(prefix, height, width)
+  const result = await readGrid(Object.freeze({sheetIndex: sheet, maxRows: rows, maxCols: cols}))
+  if (!isRecord(result) || result['truncated'] !== false || result['sheetIndex'] !== sheet ||
+    result['sourceRowCount'] !== rows || result['sourceColCount'] !== cols ||
+    result['gridRowCount'] !== rows || result['gridColCount'] !== cols ||
+    !Array.isArray(result['messages']) || result['messages'].length !== 1 ||
+    result['messages'][0] !== '仅网格快照，未执行 Layout 解析') throw Error('补读的工作表不符或网格仍不完整')
+  const sheets = result['sheets']
+  const current: unknown = Array.isArray(sheets) ? sheets[sheet] : undefined
+  if (!Array.isArray(sheets) || !sheets.every((entry: unknown, i) => isRecord(entry) && entry['index'] === i) ||
+    !isRecord(current) || typeof current['name'] !== 'string' || !current['name'] || current['name'] !== result['sheetName'] ||
+    current['rowCount'] !== rows || current['colCount'] !== cols) throw Error('补读的工作表与目录不符')
+  const grid: unknown = result['grid']
+  validateGrid(grid, rows, cols)
+  for (const [i, line] of prefix.entries()) {
+    if (line.some((cell, j) => grid[i]?.[j] !== cell)) throw Error('两次读取的原件网格不一致')
+  }
+  return grid
+}

@@ -58,11 +58,15 @@ type ExcelPreviewSelection = Readonly<{
 }|{
   /** 从已复核的原批目标反查工作表位置。 */
   kind:'source'
+  /** 同一工作簿补读前，重新核对业务入口、原行和本人权限。 */
+  verifyGrid(): Promise<void>
   /** 原录入应用、已发布节点和精确目标，不能由设计器选择替代。 */
   origin:ExcelSourceTarget
 }|{
   /** 按原件明细顺序查证选定页，禁止按目标列表的排序推断位置。 */
   kind:'source-page'
+  /** 同一工作簿补读前，重新核对业务入口、原行和本人权限。 */
+  verifyGrid(): Promise<void>
   /** 原正式模型、工作表节点和本次复核的明细页。 */
   origin:ExcelSourcePageInput
 }>
@@ -136,14 +140,14 @@ export async function reviewExcelInput(input: ExcelInputReviewRequest) {
       const {origin}=selection
       const {sheet,layout,locate}=prepareExcelSourcePage({...origin,scheme,nodes,fields,rules})
       const preview=await previewExcelLayout(design,{file,node:origin.nodeId,sheet,layout,
-        operation:{kind:'source-page',page:origin.page,locate},check})
+        operation:{kind:'source-page',page:origin.page,locate,verifyGrid:selection.verifyGrid},check})
       check()
       return {baseline,changes,preview,nodes:nodes.length,fields:fields.length,rules:rules.length}
     }
     if (selection.kind==='source') {
       const {origin}=selection
       const {sheet,layout,locate}=prepareExcelSourceLookup({...origin,scheme,nodes,fields,rules})
-      const preview=await previewExcelLayout(design,{file,node:origin.nodeId,sheet,layout,operation:{kind:'source',locate},check})
+      const preview=await previewExcelLayout(design,{file,node:origin.nodeId,sheet,layout,operation:{kind:'source',locate,verifyGrid:selection.verifyGrid},check})
       check()
       return {baseline,changes,preview,nodes:nodes.length,fields:fields.length,rules:rules.length}
     }

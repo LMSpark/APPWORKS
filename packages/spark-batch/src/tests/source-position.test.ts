@@ -1,6 +1,8 @@
 import {expect,it} from 'vitest'
 import {createSingleExportLayout,readSingleExportLayout,prepareExcelRuleTrial,prepareExcelSourceLookup,prepareExcelSourcePage,reconcileExcelSourcePage} from '../index'
 
+async function noGrid():Promise<never>{throw Error('完整预演不应补查工作表')}
+
 function fixture() {
   const part=readSingleExportLayout(JSON.stringify(createSingleExportLayout('db@master','db@orders')))!
   part.document['enabled']=true
@@ -28,40 +30,40 @@ function fixture() {
   return {input,parsed,field,node,values,layout,highlights}
 }
 
-it('links a verified physical text key to its original worksheet row across a blank with fill-down',()=>{
+it('links a verified physical text key to its original worksheet row across a blank with fill-down',async()=>{
   const {input,parsed}=fixture()
-  const position=prepareExcelSourceLookup(input).locate(parsed)
+  const position=await prepareExcelSourceLookup(input).locate(parsed,noGrid)
   expect(position).toEqual({sheetNumber:1,worksheetRow:7,sourceRow:2})
   expect(Object.isFrozen(position)).toBe(true)
 })
 
-it('never pairs reordered, incomplete or ambiguous worksheet cells by row count or by position alone',()=>{
+it('never pairs reordered, incomplete or ambiguous worksheet cells by row count or by position alone',async()=>{
   const {input,parsed,values,highlights}=fixture()
   const lookup=prepareExcelSourceLookup(input)
   for(const delta of [{sheetIndex:1},{truncated:true},{sections:[{listStartRow:5,listEndRow:6}]},
     {highlights:highlights.slice(2)},{highlights:highlights.slice(0,-1)},{highlights:[...highlights,highlights[0]]}]){
-    expect(()=>lookup.locate({...parsed,...delta})).toThrow()
+    await expect(lookup.locate({...parsed,...delta},noGrid)).rejects.toThrow()
   }
   highlights[2]!.raw='other'
-  expect(()=>lookup.locate(parsed)).toThrow('原格')
+  await expect(lookup.locate(parsed,noGrid)).rejects.toThrow('原格')
   highlights[2]!.raw=''
   values.reverse()
-  expect(()=>lookup.locate(parsed)).toThrow()
+  await expect(lookup.locate(parsed,noGrid)).rejects.toThrow()
   values[1]!.order_id='B'
   highlights[0]!.raw=highlights[0]!.value='B'
-  expect(()=>lookup.locate(parsed)).toThrow('唯一')
+  await expect(lookup.locate(parsed,noGrid)).rejects.toThrow('唯一')
 })
 
-it.each(['TRIM','REPLACE','CONVERT','LOOKUP','COMPUTE','DEFAULT','OVERRIDE','VALIDATE'])('允许 %s 保持原主键的逐行转换，核查单行和原件页',kind=>{
+it.each(['TRIM','REPLACE','CONVERT','LOOKUP','COMPUTE','DEFAULT','OVERRIDE','VALIDATE'])('允许 %s 保持原主键的逐行转换，核查单行和原件页',async kind=>{
   const {input,parsed}=fixture()
   const rule={id:'R',config_id:'C',scheme_id:'S',enabled:1,rule_type:kind,source_field:'group',target_field:kind==='VALIDATE'?'order_id':null,config_json:'{}'}
   const query={...input,scheme:{rowid:'S',transform_enabled:1},rules:[rule]}
-  expect(prepareExcelSourceLookup(query).locate(parsed)).toMatchObject({worksheetRow:7,sourceRow:2})
-  const page=prepareExcelSourcePage({...query,page:1}).locate(parsed)
+  expect(await prepareExcelSourceLookup(query).locate(parsed,noGrid)).toMatchObject({worksheetRow:7,sourceRow:2})
+  const page=await prepareExcelSourcePage({...query,page:1}).locate(parsed,noGrid)
   expect(page.rows.map(row=>row.sourceKey)).toEqual(['A','B'])
 })
 
-it('逐条核对方向、实际写入列和行数，不凭结果等长推断原行',()=>{
+it('逐条核对方向、实际写入列和行数，不凭结果等长推断原行',async()=>{
   const {input,parsed}=fixture()
   const rule={id:'R',config_id:'C',scheme_id:'S',enabled:1,rule_type:'TRIM',source_field:'order_id',target_field:'group',config_json:'{}'}
   const query={...input,scheme:{rowid:'S',transform_enabled:1}}
@@ -74,31 +76,31 @@ it('逐条核对方向、实际写入列和行数，不凭结果等长推断原�
     expect(()=>prepareExcelSourcePage({...query,rules,page:1})).toThrow()
   }
   const rules=[rule,{...change,config_json:'{"executionScope":"EXPORT"}'},{...change,id:'R3',enabled:0}]
-  expect(prepareExcelSourceLookup({...query,rules}).locate(parsed).worksheetRow).toBe(7)
+  expect((await prepareExcelSourceLookup({...query,rules}).locate(parsed,noGrid)).worksheetRow).toBe(7)
 })
 
-it('预演没有回显页号时须由指定工作表的完整网格逐格印证，明确错页始终拒绝',()=>{
+it('预演没有回显页号时须由指定工作表的完整网格逐格印证，明确错页始终拒绝',async()=>{
   const {input,parsed}=fixture()
   const lookup=prepareExcelSourceLookup(input)
   const grid=[[],[],[],[],['A','private'],['',''],['B',''],[]]
   for(const sheetIndex of [null,undefined]){
     const snapshot={...parsed,sheetIndex,grid}
-    expect(lookup.locate(snapshot).worksheetRow).toBe(7)
-    expect(()=>lookup.locate({...snapshot,grid:undefined})).toThrow()
-    expect(()=>lookup.locate({...snapshot,grid:grid.slice(0,7)})).toThrow()
-    expect(()=>lookup.locate({...snapshot,grid:grid.map((row,i)=>i===6?['A','']:row)})).toThrow()
-    expect(()=>lookup.locate({...snapshot,sheetIndex:1})).toThrow()
+    expect((await lookup.locate(snapshot,noGrid)).worksheetRow).toBe(7)
+    await expect(lookup.locate({...snapshot,grid:undefined},noGrid)).rejects.toThrow()
+    await expect(lookup.locate({...snapshot,grid:grid.slice(0,7)},noGrid)).rejects.toThrow()
+    await expect(lookup.locate({...snapshot,grid:grid.map((row,i)=>i===6?['A','']:row)},noGrid)).rejects.toThrow()
+    await expect(lookup.locate({...snapshot,sheetIndex:1},noGrid)).rejects.toThrow()
   }
 })
 
-it('只在指定根节点独占目标表时定位，多工作表不按节点顺序配对',()=>{
+it('只在指定根节点独占目标表时定位，多工作表不按节点顺序配对',async()=>{
   const {input,node,field,layout,parsed}=fixture()
   const other={...node,rowid:'C2',table:'db@items',sheet:1,
     sheet_layout_json:layout.replace('db@master','db@header').replace('db@orders','db@items').replaceAll('"sheet":0','"sheet":1')}
   const query={...input,scheme:{...input.scheme,transform_enabled:1},nodes:[other,node],
     fields:[{...field,configid:'C2'},field],rules:[{id:'R',config_id:'C2',scheme_id:'S',enabled:1,rule_type:'FILTER',config_json:'{}'}]}
-  expect(prepareExcelSourceLookup(query).locate(parsed)).toEqual({sheetNumber:1,worksheetRow:7,sourceRow:2})
-  const page=prepareExcelSourcePage({...query,page:1}).locate(parsed)
+  expect(await prepareExcelSourceLookup(query).locate(parsed,noGrid)).toEqual({sheetNumber:1,worksheetRow:7,sourceRow:2})
+  const page=await prepareExcelSourcePage({...query,page:1}).locate(parsed,noGrid)
   expect(page.rows.map(row=>row.sourceKey)).toEqual(['A','B'])
   for (const patch of [{table:'db@ORDERS'}, {rowid:'C'}, {pid:'C'}, {relatedappid:'OTHER'}, {schemeid:'OTHER'},
     {sheet_layout_json:other.sheet_layout_json.replace('db@header','DB@ORDERS')},
@@ -121,9 +123,9 @@ it('refuses incomplete rules, filters, key replacements and other source tables 
   }
 })
 
-it('原件每页只按唯一直接键查证，跨行重复与未命中不认领，不回显未获准的键', () => {
+it('原件每页只按唯一直接键查证，跨行重复与未命中不认领，不回显未获准的键', async () => {
   const {input,parsed,values,highlights}=fixture()
-  const page = prepareExcelSourcePage({...input,page:1}).locate(parsed)
+  const page=await prepareExcelSourcePage({...input,page:1}).locate(parsed,noGrid)
   expect(page.sourceCount).toBe(2)
   expect(page.rows.map(row=>row.worksheetRow)).toEqual([5,7])
   const origin={...input.target,logId:'L',detailKey:'D'}
@@ -140,20 +142,21 @@ it('原件每页只按唯一直接键查证，跨行重复与未命中不认领�
   expect(()=>reconcileExcelSourcePage({page,origin,targets:[input.target,input.target]})).toThrow()
   values[0]!.order_id='B'
   highlights[0]!.raw=highlights[0]!.value='B'
-  const conflict=prepareExcelSourcePage({...input,page:1}).locate(parsed)
+  const conflict=await prepareExcelSourcePage({...input,page:1}).locate(parsed,noGrid)
   expect(conflict.rows.map(row=>row.sourceKey)).toEqual([null,null])
   expect(reconcileExcelSourcePage({page:conflict,origin,targets:[]}).sources.map(row=>row.state)).toEqual(['duplicate','duplicate'])
 })
 
-it('无直接文本键的非空明细仍列为待核，错页、超页和排版截断不得给出结果',()=>{
+it('无直接文本键的非空明细仍列为待核，错页、超页和排版截断不得给出结果',async()=>{
   const {input,parsed,values,highlights}=fixture()
   values[0]!.order_id=''
   highlights[0]!.raw=highlights[0]!.value=''
   const first=prepareExcelSourcePage({...input,page:1})
-  expect(first.locate(parsed).rows[0]).toMatchObject({state:'unkeyed',sourceKey:null,sourceRow:1})
-  for(const page of [0,1.5,2,NaN,Number.MAX_SAFE_INTEGER]) expect(()=>prepareExcelSourcePage({...input,page}).locate(parsed)).toThrow()
-  expect(()=>first.locate({...parsed,truncated:true})).toThrow()
-  expect(()=>first.locate({...parsed,highlights:highlights.slice(2)})).toThrow()
+  expect((await first.locate(parsed,noGrid)).rows[0]).toMatchObject({state:'unkeyed',sourceKey:null,sourceRow:1})
+  await expect(prepareExcelSourcePage({...input,page:2}).locate(parsed,noGrid)).rejects.toThrow('超出')
+  for(const page of [0,1.5,NaN,Number.MAX_SAFE_INTEGER]) expect(()=>prepareExcelSourcePage({...input,page})).toThrow()
+  await expect(first.locate({...parsed,truncated:true},noGrid)).rejects.toThrow()
+  await expect(first.locate({...parsed,highlights:highlights.slice(2)},noGrid)).rejects.toThrow()
 })
 
 it('exposes every trial issue without raw text, preserving the input ordinal when the physical row is uncertain',()=>{
@@ -166,4 +169,72 @@ it('exposes every trial issue without raw text, preserving the input ordinal whe
   expect(report.issues[14]).toEqual({sheetNumber:1,worksheetRow:7,sourceRow:2,ruleId:'R1'})
   expect(JSON.stringify(report)).not.toContain('private')
   expect(trial({...parsed,highlights:[]}).summarize(response).issues[0]).toMatchObject({worksheetRow:null,sourceRow:2})
+})
+
+function wideSheet() {
+  const {input,node,parsed}=fixture()
+  const layout=node.sheet_layout_json.replace('"B8"','"DY8"').replace('"column":"A"','"column":"DY"')
+  const request={...input,nodes:[{...node,sheet_layout_json:layout}]}
+  const grid=Array.from({length:8},()=>Array<string>(129).fill(''))
+  grid[4]![1]='private'
+  grid[4]![128]='A'
+  grid[6]![128]='B'
+  const highlights=parsed.highlights.map(cell=>({...cell,col:cell.col===0?128:1}))
+  highlights.push(...highlights.slice(2,4).map(cell=>({...cell,row:7})))
+  const preview={...parsed,highlights,sheetIndex:null,sourceColCount:129,gridColCount:128,truncated:true,
+    grid:grid.map(row=>row.slice(0,128)),
+    messages:['layout.version=3','网格已截断：源表 8 行 × 129 列，本次返回 8 行 × 128 列','v3 按 sheetOrder 解析完成：区域步数=3']}
+  const snapshot={sheetIndex:0,sheetName:'订单',sheets:[{index:0,name:'订单',rowCount:8,colCount:129}],
+    grid,sourceColCount:129,gridColCount:129,sourceRowCount:8,gridRowCount:8,truncated:false,messages:['仅网格快照，未执行 Layout 解析']}
+  return {request,preview,snapshot}
+}
+
+it('直接主键在第 129 列时按指定工作表补读，原预演和完整网格各自保持原样',async()=>{
+  const {request,preview,snapshot}=wideSheet()
+  const before=JSON.stringify({preview,snapshot})
+  const answer=await prepareExcelSourceLookup(request).locate(preview,async range=>{
+    expect(range).toEqual({sheetIndex:0,maxRows:8,maxCols:129})
+    return snapshot
+  })
+  expect(answer).toEqual({sheetNumber:1,worksheetRow:7,sourceRow:2})
+  expect(JSON.stringify({preview,snapshot})).toBe(before)
+})
+
+it('仍截断、工作表不符、重叠区变化或第 129 列无法对应均拒绝原件定位',async()=>{
+  const {request,preview,snapshot}=wideSheet()
+  const page=prepareExcelSourcePage({...request,page:1})
+  const changed=(i:number,j:number,value:unknown)=>snapshot.grid.map((row,r)=>r===i?row.map((text,c)=>c===j?value:text):row)
+  for(const patch of [{truncated:true},{sheetIndex:1},{sheetName:'另一张'},{gridColCount:128},{gridRowCount:7},
+    {sheets:[]},{sheets:[...snapshot.sheets,...snapshot.sheets]},{sourceRowCount:7},{sourceColCount:130},
+    {grid:snapshot.grid.slice(1)},{grid:changed(0,0,'changed')},{grid:changed(0,128,5)},
+    {grid:changed(6,128,'X')},{grid:changed(7,128,'B')},{messages:[...snapshot.messages,'跳过区']}]) {
+    await expect(page.locate(preview,async()=>({...snapshot,...patch}))).rejects.toThrow()
+  }
+  await expect(page.locate({...preview,highlights:preview.highlights.slice(0,-2)},async()=>snapshot)).rejects.toThrow()
+})
+
+it('补读只将正式停止锚点或明确空行停止视为提前结束，不按当前明细数量配对',async()=>{
+  const {request,preview,snapshot}=wideSheet()
+  const node=request.nodes[0]!
+  const withStop=(scan:string)=>prepareExcelSourceLookup({...request,nodes:[{
+    ...node,sheet_layout_json:node.sheet_layout_json.replace('"headerRow"',`${scan},"headerRow"`),
+  }]})
+  const early={...preview,highlights:preview.highlights.slice(0,-2)}
+  const anchor=withStop('"stopAnchors":["合计"]')
+  await expect(anchor.locate(early,async()=>snapshot)).rejects.toThrow()
+  snapshot.grid[7]![0]=preview.grid[7]![0]='合计金额'
+  await expect(anchor.locate(early,async()=>snapshot)).resolves.toMatchObject({worksheetRow:7})
+  await expect(anchor.locate(preview,async()=>snapshot)).rejects.toThrow()
+  const stop=withStop('"emptyRow":"stop"')
+  await expect(stop.locate(preview,async()=>snapshot)).rejects.toThrow()
+})
+
+it('超上限、非默认截断、预演另有警告或原网格缺格时连补查都不发',async()=>{
+  const {request,preview,snapshot}=wideSheet()
+  let sent=0
+  for(const patch of [{sourceRowCount:10001},{sourceColCount:513},{gridRowCount:7},{gridColCount:127},{sheetIndex:1},
+    {highlights:[]},{tableLists:{}},{grid:preview.grid.slice(1)},{messages:[...preview.messages,'区置空']},{messages:preview.messages.slice(0,1)}]){
+    await expect(prepareExcelSourceLookup(request).locate({...preview,...patch},async()=>{sent++;return snapshot})).rejects.toThrow()
+  }
+  expect(sent).toBe(0)
 })

@@ -117,15 +117,21 @@ export type ExcelImportLedger = ExcelRowOutcome & Readonly<{
   locate(scope:ExcelTargetScope,rows:readonly ImportTarget[]):readonly ExcelTargetReceipt[]
 }>
 
-/** 仅处理 Excel 单文件导入。服务按库表合并原写入数，前端不再次合计或推断未返回的目标。 */
-export function describeExcelImport(file: FileLog, tables: readonly TableLog[]):ExcelImportLedger {
-  const id = identity(file['rowid'])
-  const status = file['import_status']
-  const name = file['uploadFileName']
-  if (file['type'] !== 'excel' || file['batch_id'] !== id || typeof name !== 'string' || !name.trim()
-    || (status !== 'success' && status !== 'voided')) throw Error('无法核对 Excel 单文件批次或状态')
+/** 原件复查期间逐项核对已获准的分表登记。允许重排，不能混合两个可见范围。 */
+export function verifyExcelImportRecords(original: readonly ExcelTableRecord[], current: readonly ExcelTableRecord[]): void {
+  const pending = new Map(original.map(item => [item.key, item]))
+  if (pending.size !== original.length || current.length !== original.length) throw Error('导入分表记录可见范围已变化')
+  for (const row of current) {
+    const item = pending.get(row.key)
+    if (item?.logId !== row.logId || row.status !== item.status || row.db !== item.db ||
+      row.table !== item.table || row.written !== item.written) throw Error('导入分表记录已变化，请重新核对原批次')
+    pending.delete(row.key)
+  }
+}
+
+function tableWrites(id: string, tables: readonly TableLog[]) {
   const keys = new Set<string>(), targets = new Set<string>()
-  const details = tables.map(row => {
+  return tables.map(row => {
     const key = identity(row['rowid'])
     const db = identity(row['db_name']), table = identity(row['table_name'])
     const target = JSON.stringify([db,table])
@@ -134,22 +140,25 @@ export function describeExcelImport(file: FileLog, tables: readonly TableLog[]):
     targets.add(target)
     return Object.freeze({key,db,table,written:count(row['row_count'])})
   })
+}
+
+/** 仅处理 Excel 单文件导入。服务按库表合并原写入数，前端不再次合计或推断未返回的目标。 */
+export function describeExcelImport(file: FileLog, tables: readonly TableLog[]):ExcelImportLedger {
+  const id = identity(file['rowid'])
+  const status = file['import_status']
+  const name = file['uploadFileName']
+  if (file['type'] !== 'excel' || file['batch_id'] !== id || typeof name !== 'string' || !name.trim()
+    || (status !== 'success' && status !== 'voided')) throw Error('无法核对 Excel 单文件批次或状态')
+  const details = tableWrites(id,tables)
   const outcome = status === 'voided' ? '整文件已作废' : '原导入已登记，可能有部分作废'
   const lines = details.map(item => `${item.db}.${item.table} ${item.written} 行`)
   const text = `批次 ${id}（${name}）${outcome}。本人可见的原写入量不代表当前存量。\n${lines.join('\n') || '无可见分表记录'}`
   // 结果视图只投影可核的原写入记录，不按行数虚构逐行成功。
-  const records = details.map(item=>Object.freeze({...item,logId:id,status,rowOutcome:'unknown',replayAllowed:false} as const))
-  // 逐分表按原日志行键复核。响应可重排，数量相同也不能掩盖换表或换键。
-  const verifyDetails = (next: readonly TableLog[]) => {
-    const observed = new Map(details.map(item=>[item.key,item]))
-    if(next.length!==observed.size) throw Error('导入分表记录可见范围已变化')
-    for(const row of next){
-      const key=identity(row['rowid']), item=observed.get(key)
-      if(!item || row['log_id']!==id || row['db_name']!==item.db || row['table_name']!==item.table ||
-        count(row['row_count'])!==item.written) throw Error('导入分表记录已变化，请重新核对原批次')
-      observed.delete(key)
-    }
-  }
+  const toRecords = (rows:readonly ExcelTableWrite[])=>rows.map(item=>Object.freeze({
+    ...item,logId:id,status,rowOutcome:'unknown',replayAllowed:false,
+  } as const))
+  const records = toRecords(details)
+  const verifyDetails = (next: readonly TableLog[]) => verifyExcelImportRecords(records,toRecords(tableWrites(id,next)))
   const locate = (source:ExcelTargetScope, rows:readonly ImportTarget[])=>{
     const model=identity(source.model), db=identity(source.db), table=identity(source.table)
     const detail=details.find(item=>item.db===db && item.table===table)

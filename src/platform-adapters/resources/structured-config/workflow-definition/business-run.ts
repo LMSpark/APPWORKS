@@ -5,7 +5,7 @@
  * AI用途：禁止将试跑、保存或查询结果作为执行请求。按事件核对永远只读。
  */
 import {withQueryView} from '@spark-appworks/spark-data'
-import {prepareWorkflowRun,readWorkflowOutput} from '@spark-appworks/spark-process'
+import {prepareWorkflowRun,readWorkflowOutput,type WorkflowTrigger,type createWorkflowRunSequence} from '@spark-appworks/spark-process'
 import {DATA_SPACE_DESIGN_FORM_KEY} from '@/platform-adapters/api'
 import {hasRegisteredFields} from '../../../data-space/registered-table'
 import {lowcodeApi,lowcodeHttp} from '../../../lowcode-http'
@@ -17,14 +17,6 @@ import {workflowInstanceReader} from './instance'
 const scenarioId=LowcodeWorkflowDefinition.navigationScenarioId
 const fields=['rowid','workflow_key','sysid','version','status','tblName','dbName','tblid','activeType','tableOperate','filter'] as const
 
-/** 原查询字段使用模型名，执行记录按登记的物理名查找。 */
-type OriginalEvent=Readonly<{
-  /** 已发布按钮指定的模型字段。 */
-  field:string
-  /** 点击时从原业务查询取得的事件键。 */
-  key:string
-}>
-
 /** 历史核查只使用原行上的执行引用，当前核查同时比对事件值。 */
 type ReviewReference=Readonly<{
   /** 事件的业务投影名，用于还原起始输入的物理列。 */
@@ -32,10 +24,10 @@ type ReviewReference=Readonly<{
   /** 历史模式的原事件值仅从执行记录提取。 */
   key:null
   /** 历史核查必须复读原行上的正式执行引用。 */
-  execution:OriginalEvent
-}|OriginalEvent & {
+  execution:WorkflowTrigger
+}|WorkflowTrigger & {
   /** 当前核查可以由事件定位，也可额外指定执行。 */
-  execution:OriginalEvent|null
+  execution:WorkflowTrigger|null
 }>
 
 /** 发起和独立重查共同核实当前应用、定义、登记及原行业务输入，不以当前版本推断历史版本。 */
@@ -116,12 +108,12 @@ async function origin(call:BusinessFileCall,event:ReviewReference|null) {
     const businessRow=Object.freeze({primary:field.name,rowId})
     const sourceRow={projectId,definitionId,database:source['Name'],tableId:model.sourceTableId,tableName:model.sourceName,...businessRow}
     return {source:sourceRow,definition:{...row},businessRow,eventField:column?.name,
-      identity:JSON.stringify([fields.map(key=>row[key]),model.sourceId,field.id,field.name,column?.id,column?.name,pointer?.id,pointer?.name])}
+      identity:JSON.stringify([fields.map(key=>row[key]),model.sourceId,model.id,field.id,field.name,column?.id,column?.name,pointer?.id,pointer?.name])}
   } finally {catalog.destroy()}
 }
 
 /** 同步执行只提交主键，选定事件则将本次事件身份固定到回包核对中。 */
-async function prepare(call:BusinessFileCall,original:OriginalEvent|null) {
+async function prepare(call:BusinessFileCall,original:WorkflowTrigger|null) {
   const version=call.options('version')
   const {source,definition,identity,businessRow,eventField}=await origin(call,original?{...original,execution:null}:null)
   if (original&&!eventField) throw Error('未取得原事件物理字段')
@@ -155,20 +147,42 @@ type WorkflowDispatch={
   output:ReturnType<typeof readWorkflowOutput>|null
 }
 
+/** 按原页面、业务行和定义隔离，未登记前派发锁仍归宿主。 */
+type WorkflowIntent=Readonly<{
+  /** 本次从发布按钮和原查询取得的事件。 */
+  event:WorkflowTrigger|null
+  /** 各次调用只共享已核过的身份，不共享行凭据。 */
+  sequence:ReturnType<typeof createWorkflowRunSequence>
+  /** 原行同步返回且完成登记后，改用逐事件防重。 */
+  recorded():void
+}>
+
 /** 仅确认一次发起意图。无回包也只能读同事件，得到同键实例不改变原请求的回执状态。 */
-export async function executeBusinessWorkflow(call:BusinessFileCall,original:OriginalEvent|null) {
+export async function executeBusinessWorkflow(call:BusinessFileCall,intent:WorkflowIntent) {
+  const {event:original,sequence}=intent
+  sequence.assertNext(original)
   await call.verify()
   const first=await prepare(call,original)
   const {definitionId,version}=first.command
-  const tracking=first.target.event
-    ? workflowInstanceReader({definitionId,scenarioId,assertCurrent:call.check}).trackEvent({...first.target.event,business:first.target})
-    : null
-  const notice=tracking?'将核对所选事件及其运行记录。':'未绑定事件，不能自动核对实例。'
+  const reader=workflowInstanceReader({definitionId,scenarioId,assertCurrent:call.check})
+  const {event,primary,rowId}=first.target
+  const business={primary,rowId}
+  const tracking=event?reader.trackEvent({...event,business}):null
+  const binding=JSON.stringify([first.identity,call.options('dataViewKey'),call.options('tagId')])
+  const {accept,reviewed}=await sequence.prepare({event:original,identity:binding,async review(eventKey){
+    if (!event) throw Error('缺少原事件列')
+    const previous=await reader.trackEvent({eventField:event.eventField,eventKey,business}).find()
+    await call.verify()
+    return delivery(previous)
+  }})
+  call.check()
+  const notice=reviewed?'前次事件已核实成功，本次仅运行新事件。':
+    tracking?'将核对所选事件及其运行记录。':'未绑定事件，不能自动核对实例。'
   if (!await call.ui.showConfirm(`正式运行工作流 ${definitionId}，版本 ${version}，业务行 ${call.rowId}。${notice}将按主键重新取数并执行，可能变更业务数据。确认执行一次？`,'正式运行')) {
     throw Error('已取消正式运行')
   }
   await call.verify()
-  await tracking?.beforeRun()
+  const startNode=await tracking?.beforeRun()
   const {command,identity,target}=await prepare(call,original)
   if (first.identity!==identity) throw Error('确认期间定义或来源已变化')
   await call.verify()
@@ -194,20 +208,25 @@ export async function executeBusinessWorkflow(call:BusinessFileCall,original:Ori
   const receipt=output??{receipt:'unknown',outputCount:null,instanceId:null,replayAllowed:false} as const
   const result={...receipt,definitionId,requestedVersion:version}
   const message=output?'正式运行同步返回原行。':'已派发，原请求结果待核。'
+  let detail:ReturnType<typeof delivery>|null|undefined
   if (tracking&&(output||!attempt.received)) {
     try {
       await call.verify()
-      const observed=await tracking.find()
+      const observed=await tracking.findIfVisible()
       if (identity!==(await origin(call,original?{...original,execution:null}:null)).identity) throw Error('核对期间定义或业务来源已变化')
       await call.verify()
       call.check()
-      const detail=delivery(observed)
-      return Object.freeze({...result,...detail,
-        message:`${message}实际采用版本待核。${detail.message}`} as const)
+      detail=observed?delivery(observed):null
     } catch {
       call.check()
     }
   }
+  // 缺失和冲突分开。仅同步成功且起点迟到或已有可信步骤时，转入包内逐事件防重。
+  if (output&&startNode&&detail!==undefined&&accept({receipt:output,nodeId:startNode,observed:detail})) {
+    intent.recorded()
+  }
+  if (detail) return Object.freeze({...result,...detail,
+    message:`${message}实际采用版本待核。${detail.message}`} as const)
   return Object.freeze({...result,eventState:tracking?'pending':'unbound',executionId:null,steps:Object.freeze([]),
     message:`${message}未确认实例与实际采用版本，请按原事件复核，禁止重发。`} as const)
 }

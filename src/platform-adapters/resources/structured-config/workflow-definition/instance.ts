@@ -212,22 +212,37 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
           if (executionId) throw Error('已有同事件执行，请核对原执行，禁止重发')
           return null
         }
+        if (!executionId) return null
         const step=rows.find(row=>row.rowid===executionId)
-        if (!executionId || !step) throw Error('未命中原事件，请按原执行号核对')
+        if (!step) throw Error('未命中原事件，请按原执行号核对')
         await guard.record(step)
         return executionId
       })
     }
-    return {async beforeRun(){await locate('before')},async find() {
+    // 只有完整候选确实零命中才允许等待迟写。权限失败、多个起点和两查漂移均不能视作迟写。
+    async function findIfVisible() {
       const first=await locate('review')
-      if (!first) throw Error('未定位原事件')
+      if (!first) return null
       assertCurrent()
       if (first===event.eventKey) throw Error('原事件缺少独立身份')
       const result=await inspectStart(first,{...event,executionId:first},guard)
       if (await locate('review')!==first) throw Error('原事件起始执行已变化')
       assertCurrent()
       return result
-    }}
+    }
+    return {
+      async beforeRun(){
+        await locate('before')
+        if (!originalNode) throw Error('未定位原事件起点')
+        return originalNode
+      },
+      findIfVisible,
+      async find(){
+        const result=await findIfVisible()
+        if (!result) throw Error('未命中原事件，请按原执行号核对')
+        return result
+      },
+    }
   }
   return {
     scenarioId, assertCurrent, read,trackEvent,fromStep,

@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {readWorkflowHistoryPage,selectWorkflowHandoff,prepareWorkflowDraft,readWorkflowDisabled,readWorkflowDraft,prepareWorkflowRun,readWorkflowOutput,readWorkflowEvent,readRecordedWorkflowEvent,selectWorkflowEventExecution,readWorkflowStart,selectWorkflowRun, readWorkflowInstance, reconcileWorkflowReceipts, assertWorkflowConnection, workflowExecutionOrder, workflowInputAncestors} from '../index'
+import {createWorkflowRunSequence,readWorkflowHistoryPage,selectWorkflowHandoff,prepareWorkflowDraft,readWorkflowDisabled,readWorkflowDraft,prepareWorkflowRun,readWorkflowOutput,readWorkflowEvent,readRecordedWorkflowEvent,selectWorkflowEventExecution,readWorkflowStart,selectWorkflowRun, readWorkflowInstance, reconcileWorkflowReceipts, assertWorkflowConnection, workflowExecutionOrder, workflowInputAncestors} from '../index'
 
 describe('technical workflow connections', () => {
   const graph = [
@@ -222,6 +222,34 @@ it('projects only the original source key and keeps synchronous output separate 
     expect(()=>readWorkflowOutput(output,source)).toThrow()
   }
 })
+
+  it('requires the original returned event and every known execution to settle before a different event',async()=>{
+    const event={field:'event',key:'E1'}
+    const receipt=readWorkflowOutput([{id:'B',entry:'E1'}],{primary:'id',rowId:'B',event:{eventField:'entry',eventKey:'E1'}})
+    const first={id:'S',nodeId:'N',status:'SUCCESS'} as const
+    const second={id:'T',nodeId:'M',status:'SUCCESS'} as const
+    const proof={eventState:'matched',eventMatch:'input-and-output',instanceId:'I',executionId:'S',nodeId:'N',
+      status:'SUCCESS',unsettled:false,steps:[first,second]} as const
+    const runs=createWorkflowRunSequence()
+    const {accept}=await runs.prepare({event,identity:'A',review:async()=>proof})
+    const failed=await createWorkflowRunSequence().prepare({event,identity:'A',review:async()=>proof})
+    expect(failed.accept({receipt,nodeId:'N',observed:{...proof,status:'FAILED'}})).toBeNull()
+    expect(accept({receipt,nodeId:'N',observed:{...proof,unsettled:true,steps:[first,{...second,status:'RUNNING'}]}})).toBe(receipt)
+    for (const replay of [event,null,{...event,field:'other',key:'E2'}]) expect(()=>runs.assertNext(replay)).toThrow('禁止重发')
+    const next={event:{...event,key:'E2'},identity:'A'}
+    for(const patch of [{instanceId:'other'},{executionId:'other'},{nodeId:'other'},{eventState:'historical'},
+      {eventMatch:'input'},{steps:[first]},{steps:[first,{...second,nodeId:'other'}]},{status:'FAILED'},{unsettled:true}] as const){
+      await expect(runs.prepare({...next,review:async()=>({...proof,...patch})})).rejects.toThrow('禁止重发')
+    }
+    await expect(runs.prepare({...next,identity:'B',review:async()=>proof})).rejects.toThrow('禁止重发')
+    const confirm=await runs.prepare({...next,review:async key=>{expect(key).toBe('E1');return proof}})
+    expect(confirm.reviewed).toBe(true)
+    confirm.accept({receipt:readWorkflowOutput([{id:'B',entry:'E2'}],{primary:'id',rowId:'B',event:{eventField:'entry',eventKey:'E2'}}),
+      nodeId:'N',observed:{...proof,instanceId:'I2',executionId:'S2',steps:[{...first,id:'S2'}]}})
+    expect(()=>runs.assertNext(event)).toThrow('禁止重发')
+    expect(()=>runs.assertNext(next.event)).toThrow('禁止重发')
+    expect(()=>runs.assertNext({...event,key:'E3'})).not.toThrow()
+  })
 
 it('requires the disabled initial definition and the original number before delivery',()=>{
   const input={name:' 入库 ',projectId:'APP',disabled:readWorkflowDisabled(2)}

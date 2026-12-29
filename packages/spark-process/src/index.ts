@@ -11,6 +11,7 @@ export {WorkflowLayoutDocument} from './workflow-layout-document'
 
 export {readWorkflowHistoryPage, selectWorkflowHandoff, readWorkflowEvent, readRecordedWorkflowEvent, selectWorkflowEventExecution, readWorkflowStart, readWorkflowInstance, selectWorkflowRun} from './instance'
 
+export {createWorkflowRunSequence,type WorkflowTrigger} from './run-sequence'
 export {prepareWorkflowRun,readWorkflowOutput,type WorkflowBusinessRow,type WorkflowRunTarget} from './run'
 
 export {prepareWorkflowDraft,readWorkflowDisabled,readWorkflowDraft} from './definition'

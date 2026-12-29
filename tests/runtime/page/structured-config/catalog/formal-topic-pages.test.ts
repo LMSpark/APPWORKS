@@ -21,7 +21,7 @@ import Excel from '@/views/features/data-platform/semi-structured/excel-import/u
 import {LowcodeExcelImport} from '@/platform-adapters/resources/semi-structured/excel-import/resource'
 import Pdf from '@/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-list-page.vue'
 import {buildFormalModels} from './structured-config-catalog.fixture'
-import {WORKFLOW, EXCEL, PDF, topicModels, topicTexts} from './formal-topic.fixture'
+import {WORKFLOW, EXCEL, PDF, topicModels, topicTexts,workflowOrderDefinition,workflowEventRecords} from './formal-topic.fixture'
 import workflowCatalog from '../../../../../config/pages/structured-config/workflow-catalog/pagedata.json'
 import {createTestPageService,withTestPageService} from '../../../../support/helpers/page-service-host'
 import type {HttpResponse,RequestConfig} from '@spark-appworks/spark-utils'
@@ -146,31 +146,15 @@ afterEach(() => {
 })
 describe('formal topic catalog pages', () => {
   it.each(['returned','lost','conflict','declined','revoked','version','wrong-return','verify','wrong-event',
-    'tracked','tracked-again','tracked-text','tracked-lost','tracked-changed','tracked-delayed','tracked-existing','tracked-revoked','tracked-duplicate','tracked-mixed',
+    'tracked','tracked-again','tracked-late','tracked-running','tracked-text','tracked-lost','tracked-changed','tracked-delayed','tracked-existing','tracked-revoked','tracked-duplicate','tracked-mixed',
     'event','event-text','event-truncated','event-duplicate','event-moved','event-other-row','event-other-field','event-revoked','event-mixed','event-hidden','event-source','event-output','event-gone','event-two-starts'])('runs the published workflow command with %s',async mode=>{
-    const definition=state.http.records['Base_WorkflowDefinition']![0]!
-    Object.assign(definition,{version:'1',sysid:state.appId,dbName:'physical_db',tblName:'Orders',tblid:'T1',activeType:'table',tableOperate:'edit',filter:''})
-    state.http.records['_base_dbInfo']=[{Id:'D1',Name:'physical_db'}]
+    const definition=workflowOrderDefinition(state.http.records,state.appId,'1')
     state.http.records['Base_Workflow_Instance']=[{rowid:'I1',workflow_id:'W1',status:'SUCCESS'}]
-    state.http.records['Base_WorkflowNodeDefinition']=[{rowid:'N2',workflow_id:'W1',position_type:0}]
     const byEvent=mode.startsWith('event'),tracked=mode.startsWith('tracked')
-    const original={order_id:mode==='event-other-row'?'O2':'O1',source_log:mode==='event-other-field'?'L1':'L2',note:'L2'}
-    const entry={rowid:'S2',workflow_instance_id:'I1',node_id:'N2',status:'SUCCESS',
-      input_params:JSON.stringify({N2:[original]}),output_params:JSON.stringify([original])}
-    const executions=[entry,{...entry,rowid:'S1',workflow_instance_id:'I2',input_params:JSON.stringify({N2:[{order_id:'O1',source_log:'L1'}]})},
-      {...entry,rowid:'S3',node_id:'N3'}]
+    const {original,entry,executions,duplicate}=workflowEventRecords(mode)
     state.http.records['Base_Workflow_NodeInstance']=executions
-    const duplicate=()=>executions.push({...entry,rowid:'S4',workflow_instance_id:'I4'})
-    let event='L2'
-    if (tracked&&mode!=='tracked-existing') executions.splice(0)
-    if (mode==='event-text'||mode==='event-truncated'||mode==='tracked-text') {
-      const other={order_id:'O1',source_log:'L1',note:'L2'}
-      for (let i=0;i<(mode==='event-truncated'?21:2);i++) executions.unshift({...entry,rowid:`X${i}`,workflow_instance_id:`OTHER${i}`,
-        input_params:JSON.stringify({N2:[other]}),output_params:JSON.stringify([other])})
-    }
-    if (mode==='event-duplicate') duplicate()
     if (mode==='event-two-starts') state.http.records['Base_WorkflowNodeDefinition']!.push({rowid:'N3',workflow_id:'W1',position_type:0})
-    if (mode==='event-gone') executions.shift()
+    let event='L2'
     if (mode==='event-output') {
       let calls=0
       state.http.beforeDefinitionRead=async table=>{
@@ -190,13 +174,15 @@ describe('formal topic catalog pages', () => {
       if (config.url!=='/api/Workflow/Run/W1') return request(config)
       config.onTransportAttempt?.(true)
       writes.push(config.data)
-      if(mode==='tracked-again'&&writes.length===2){
+      if(writes.length===2){
         const next={...original,source_log:event}
         state.http.records['Base_Workflow_Instance']!.push({workflow_id:'W1',rowid:'I2',status:'SUCCESS'})
         executions.push({...entry,rowid:'NEXT',workflow_instance_id:'I2',input_params:JSON.stringify({N2:[next]}),output_params:JSON.stringify([next])})
         return {Code:200,Type:'success',Result:[next]}
       }
-      if(tracked&&mode!=='tracked-delayed') executions.push(entry,{...entry,rowid:'S3',node_id:'N3'})
+      if(tracked&&mode!=='tracked-delayed'&&mode!=='tracked-late') {
+        executions.push(entry,{...entry,rowid:'S3',node_id:'N3',status:mode==='tracked-running'?'RUNNING':'SUCCESS'})
+      }
       if(mode==='tracked-duplicate')duplicate()
       if(mode==='tracked-lost')throw Error('运行已派发，回包丢失')
       if(tracked)return {Code:200,Type:'success',Result:[{...original,source_log:mode==='tracked-changed'?'L3':'L2',internal:'private'}]}
@@ -223,26 +209,50 @@ describe('formal topic catalog pages', () => {
           return
         }
         const result=await f.run()
-        const match=mode==='tracked'||mode==='tracked-again'||mode==='tracked-text'||mode==='tracked-lost'
+        const match=mode==='tracked'||mode==='tracked-again'||mode==='tracked-running'||mode==='tracked-text'||mode==='tracked-lost'
         expect(result).toMatchObject({receipt:['tracked-lost','tracked-changed'].includes(mode)?'unknown':'returned',
           requestedVersion:'1',instanceId:match?'I1':null,eventState:match?'matched':'pending',replayAllowed:false})
         if(match){
           expect(result).toMatchObject({executionId:'S2',eventMatch:'input-and-output',status:'SUCCESS',steps:expect.arrayContaining([
-            expect.objectContaining({id:'S3',instanceId:'I1',input:'shared',eventOutput:'same-pair'}),
+            expect.objectContaining({id:'S3',instanceId:'I1',input:'shared',eventOutput:mode==='tracked-running'?'unverified':'same-pair'}),
           ])})
         }else expect(result).toMatchObject({steps:[],executionId:null})
         expect(JSON.stringify(result)).not.toMatch(/private|source_log|L2|L3/)
         await expect(f.run()).rejects.toThrow('禁止重发')
-        if (mode==='tracked-again'||mode==='tracked-lost') {
+        if (['tracked-again','tracked-late','tracked-running','tracked-lost','tracked-changed','tracked-duplicate'].includes(mode)) {
           const select=async(value:string)=>{
             event=value
             await f.view.refresh()
             f.view.setCurrentRow(f.view.rows[0]!)
           }
           await select('L3')
-          if(mode==='tracked-lost')await expect(f.run()).rejects.toThrow('禁止重发')
-          else{
+          // 曾出现过冲突，后续即使只见唯一一条也不再视为普通迟写。
+          if(mode==='tracked-duplicate') executions.pop()
+          if(mode==='tracked-lost'||mode==='tracked-changed'||mode==='tracked-duplicate') {
+            await expect(f.run()).rejects.toThrow('禁止重发')
+            expect(showConfirm).toHaveBeenCalledTimes(1)
+          } else {
+            if (mode==='tracked-late'||mode==='tracked-running') {
+              await expect(f.run()).rejects.toThrow('禁止重发')
+              if(mode==='tracked-late') {
+                executions.push(entry,{...entry,rowid:'S3',node_id:'N3'})
+                definition['workflow_key']='RENAMED'
+                await expect(f.run()).rejects.toThrow('禁止重发')
+                definition['workflow_key']='INBOUND'
+              } else {
+                expect(result).toMatchObject({unsettled:true})
+                const known=executions.pop()!
+                await expect(f.run()).rejects.toThrow('禁止重发')
+                executions.push({...known,status:'SUCCESS'})
+                entry.rowid='OTHER'
+                await expect(f.run()).rejects.toThrow('禁止重发')
+                entry.rowid='S2'
+              }
+              expect(writes).toHaveLength(1)
+              expect(showConfirm).toHaveBeenCalledTimes(1)
+            }
             expect(await f.run()).toMatchObject({receipt:'returned',eventState:'matched',instanceId:'I2',executionId:'NEXT'})
+            if(mode!=='tracked-again')expect(showConfirm).toHaveBeenLastCalledWith(expect.stringContaining('本次仅运行新事件'),'正式运行')
             await select('L2')
             await expect(f.run()).rejects.toThrow('禁止重发')
             expect(writes).toEqual([[{order_id:'O1'}],[{order_id:'O1'}]])
@@ -298,11 +308,8 @@ describe('formal topic catalog pages', () => {
   })
   it.each(['history','button','step','step-button','step-missing','step-duplicate','step-wrong','step-start','step-moved','step-hidden','changed','other-row','multiple','hidden','revoked','no-key','wrong-node','invalid-output','rebound','current-only'])(
     '按原行保存的起始执行号重开同一行的历史事件 %s',async mode=>{
-      Object.assign(state.http.records['Base_WorkflowDefinition']![0]!,{version:'2',sysid:state.appId,dbName:'physical_db',
-        tblName:'Orders',tblid:'T1',activeType:'table',tableOperate:'edit',filter:''})
-      state.http.records['_base_dbInfo']=[{Id:'D1',Name:'physical_db'}]
+      workflowOrderDefinition(state.http.records,state.appId,'2')
       state.http.records['Base_Workflow_Instance']=['I1','I2'].map(rowid=>({rowid,workflow_id:'W1',status:'SUCCESS'}))
-      state.http.records['Base_WorkflowNodeDefinition']=[{rowid:'N2',workflow_id:'W1',position_type:0}]
       const old={order_id:mode==='other-row'?'O8':'O1',source_log:'EARLY',note:'private'}
       const current={order_id:'O1',source_log:'L2'}
       const first=mode==='multiple'?[old,current]:[old]

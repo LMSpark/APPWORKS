@@ -6,7 +6,7 @@ import {agentToolBindingKey, prepareAiToolReceipt, restoreAiToolReceipt, type Ai
 import {captureReportOutput, describeReportScope, readReportOutputSource, readReportVersionLink, captureReportDeletionReadback, readReportVersionSet, assertReportVersionScope, commitReportChangesAndRead} from '@spark-appworks/spark-report'
 import {parsePageToolPublicationManifest} from '@spark-appworks/spark-page-delivery'
 import {FileReferences, type FileReferenceList, FileUploadAttempt, RegisteredFileReader, fileSnapshotHistory, fileSnapshotVersions, formatFileSnapshotName, parseFileSnapshotVersion} from '@spark-appworks/spark-files'
-import {type WorkflowBusinessRow,type WorkflowRunTarget, prepareWorkflowDraft, readWorkflowDisabled, readWorkflowDraft, prepareWorkflowRun, readWorkflowOutput, readWorkflowEvent, readRecordedWorkflowEvent, selectWorkflowEventExecution, readWorkflowStart, selectWorkflowRun, readWorkflowInstance, selectWorkflowHandoff, readWorkflowHistoryPage, ApprovalLayout, WorkflowLayoutDocument, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder} from '@spark-appworks/spark-process'
+import {createWorkflowRunSequence,type WorkflowTrigger,type WorkflowBusinessRow,type WorkflowRunTarget, prepareWorkflowDraft, readWorkflowDisabled, readWorkflowDraft, prepareWorkflowRun, readWorkflowOutput, readWorkflowEvent, readRecordedWorkflowEvent, selectWorkflowEventExecution, readWorkflowStart, selectWorkflowRun, readWorkflowInstance, selectWorkflowHandoff, readWorkflowHistoryPage, ApprovalLayout, WorkflowLayoutDocument, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder} from '@spark-appworks/spark-process'
 import {formalSourcePrimaryKey, resolveFormalReadProjection, type FormalReadProjection, resolveFormalPrimaryKey, captureSaveReceiptCheck, pendingSaveIds, DataViewSelectionValue, queryRecordPresence, settleViewSave} from '@spark-appworks/spark-data'
 import {capturePageRoute,readCatalogSelection} from '@spark-appworks/spark-component'
 import {freezeOwnData, requestAjaxResult, sha256} from '@spark-appworks/spark-utils'
@@ -39,7 +39,7 @@ it('exposes the shared scenario definition save through the project model root',
 
 it('imports shared capture, upload and diagram contracts through workspace package roots', () => {
   expect([capturePageRoute, readCatalogSelection, DataViewSelectionValue.singleString, freezeOwnData, FileUploadAttempt, RegisteredFileReader, fileSnapshotHistory, fileSnapshotVersions, formatFileSnapshotName, parseFileSnapshotVersion,
-    prepareWorkflowDraft, readWorkflowDisabled, readWorkflowDraft, prepareWorkflowRun, readWorkflowOutput, readWorkflowEvent, readRecordedWorkflowEvent, selectWorkflowEventExecution, readWorkflowStart, selectWorkflowRun, readWorkflowInstance, selectWorkflowHandoff, readWorkflowHistoryPage, ApprovalLayout.project, WorkflowLayoutDocument.arrange, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder].every(item => typeof item === 'function')).toBe(true)
+    createWorkflowRunSequence, prepareWorkflowDraft, readWorkflowDisabled, readWorkflowDraft, prepareWorkflowRun, readWorkflowOutput, readWorkflowEvent, readRecordedWorkflowEvent, selectWorkflowEventExecution, readWorkflowStart, selectWorkflowRun, readWorkflowInstance, selectWorkflowHandoff, readWorkflowHistoryPage, ApprovalLayout.project, WorkflowLayoutDocument.arrange, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder].every(item => typeof item === 'function')).toBe(true)
 })
 
 it('checks PDF recovery through the batch package root without assuming an upload list', async () => {
@@ -177,6 +177,15 @@ it('requires registered fields and typed domain receipts at the public boundary'
   expectTypeOf<Parameters<typeof readWorkflowOutput>>().toEqualTypeOf<[unknown,WorkflowRunTarget]>()
   expectTypeOf<WorkflowBusinessRow>().not.toExtend<WorkflowRunTarget>()
   expectTypeOf<Omit<Run,'event'>>().not.toExtend<Run>()
+  type PrepareRun=ReturnType<typeof createWorkflowRunSequence>['prepare']
+  type NextRun=Parameters<PrepareRun>[0]
+  type RunConfirmation=Parameters<Awaited<ReturnType<PrepareRun>>['accept']>[0]
+  expectTypeOf<NextRun['event']>().toEqualTypeOf<WorkflowTrigger|null>()
+  expectTypeOf<Omit<NextRun,'review'>>().not.toExtend<NextRun>()
+  expectTypeOf<Omit<WorkflowTrigger,'key'>>().not.toExtend<WorkflowTrigger>()
+  expectTypeOf<Omit<RunConfirmation,'observed'>>().not.toExtend<RunConfirmation>()
+  expectTypeOf<RunConfirmation['receipt']>().toEqualTypeOf<ReturnType<typeof readWorkflowOutput>>()
+  expectTypeOf<NonNullable<RunConfirmation['observed']>['status']>().toEqualTypeOf<Result['status']>()
   type Entry=NonNullable<WorkflowRunTarget['event']>
   expectTypeOf<Omit<Entry,'eventField'>>().not.toExtend<Entry>()
   expectTypeOf<Omit<Entry,'eventKey'>>().not.toExtend<Entry>()

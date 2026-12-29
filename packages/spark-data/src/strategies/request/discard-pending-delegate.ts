@@ -5,6 +5,7 @@
  * AI用途：检查丢弃本地修改时如何按原基线恢复行集。
  */
 
+import { DataFieldMember, type DataFieldMemberRef } from '../../core/data-field-member'
 import type { DataView } from '../../data-view/data-view'
 import { dataViewRowFromRecord } from '../../data-view/data-view-rows'
 import type { DataViewQueryResult, DataViewQueryRow } from '../../data-view/data-view-query-save-types'
@@ -53,6 +54,79 @@ export class DiscardPendingDelegate {
   constructor(private readonly host: DiscardPendingHost) {}
 
   private get view(): DataView { return this.host.getView() }
+
+  /** 捕获一次字段撤回。只认原查询及同一行草稿，不用当前选项重建原值。 */
+  captureField(id:string|number, target:string|DataFieldMemberRef): (()=>void)|undefined {
+    const view=this.view
+    if(view.destroyed||view.requestState!==RequestState.Loaded||!this.host.hasQueryExecutor())return undefined
+    const field=typeof target==='string'?target:target.field
+    const column=view.getColumn(field)
+    if(!column||column.isComputed||column.computeExpression||field.startsWith('lingma_sys_')||
+      view.effectivePkFields.includes(field)) return undefined
+    const tracking=this.host.dirtyTracking(), editing=this.host.editingRows()
+    const added=tracking.isPendingCreate(id)
+    const diff=tracking.getOriginal(id), patch=editing.getEditingPatchIdentity(id)
+    if(!added&&!diff&&!patch) return undefined
+    const rows=view.rows.filter(row=>view.getPkKey(row)===id),row=rows[0]
+    if(!row||rows.length!==1)return undefined
+    const allowed=()=>{
+      if(view.mutating||view.hasUnconfirmedSave||tracking.isPendingDelete(id)||
+        added!==tracking.isPendingCreate(id))return false
+      const access=added?view.newRowFieldAccess(field):view.fieldAccess(row,field)
+      return access.read==='visible'&&access.write==='allowed'&&
+        (added?view.addActionState():view.editActionState(row))==='enabled'
+    }
+    if(!allowed())return undefined
+    const baseline=added?tracking.getPendingCreateSnapshot(id):diff??row
+    if(!baseline||(!added&&(!Object.hasOwn(row,field)||!Object.hasOwn(baseline,field))))return undefined
+    const original=baseline[field], staged=row[field], current=patch&&Object.hasOwn(patch,field)?patch[field]:staged
+    if(Object.is(original,staged)&&Object.is(staged,current))return undefined
+    const restore=(value:unknown)=>{
+      if(typeof target==='string'||Object.is(value,original))return original
+      const merged=DataFieldMember.merge(value,{...target,value:DataFieldMember.read(original,target)})
+      return DataFieldMember.equivalent(merged,original,target.format)?original:merged
+    }
+    const restored=restore(staged)
+    let next=Object.is(current,staged)?restored:restore(current)
+    if(typeof target!=='string'&&DataFieldMember.equivalent(next,restored,target.format))next=restored
+    const changeRow=!Object.is(staged,restored)
+    if(!changeRow&&Object.is(current,next))return undefined
+    const confirmQuery=view.captureReadResult(), confirmDraft=this.captureTarget(id)
+    let used=false
+    return ()=>{
+      confirmQuery()
+      editing.assertEditingApplyIdle([id])
+      if(used||!confirmDraft()||!allowed()||view.rows.find(candidate=>view.getPkKey(candidate)===id)!==row)
+        throw Error('DATA_VIEW_DISCARD_STALE: 原字段或草稿已变化，请重新确认')
+      used=true
+      if(!changeRow){
+        view.updateEditingValue(id,field,next)
+        return
+      }
+      // 在行更新通知之前同时恢复暂存基线与编辑覆盖，避免一次撤回清掉其他字段或被当成一次新修改。
+      const rest={...patch}
+      if(Object.is(next,restored))Reflect.deleteProperty(rest,field)
+      else rest[field]=next
+      const overlay=Object.keys(rest).length?rest:undefined
+      let restoredRow:DataRow|undefined
+      const updated=view.mutation.updateRowById(id,{[field]:restored},applied=>{
+        restoredRow=applied
+        if(diff&&!Object.keys(tracking.getDiff(id,applied)).length)tracking.clearDirty(id)
+        editing.replaceQueryDraft(id,{patch:overlay,original:overlay?{...applied}:undefined})
+      })
+      if(!updated)throw Error('DATA_VIEW_DISCARD_STALE: 原字段所在行已失效')
+      if(view.destroyed)return
+      this.host.syncTreeManagerFromRows()
+      // 行事件可能已经启动新编辑或切换查询，不能再通知旧字段值。
+      if(editing.getEditingPatchIdentity(id)!==overlay||view.requestState!==RequestState.Loaded||
+        view.rows.find(candidate=>view.getPkKey(candidate)===id)!==restoredRow)return
+      const editingRow=editing.getEditingRow(id)
+      if(!editingRow||!Object.is(editingRow[field],next))return
+      view.events.emit('editingFieldChanged',{tableName:view.tableName,viewId:view.viewId,rowId:id,field,
+        previousValue:current,nextValue:next,editingRow,patch:{...overlay}})
+      this.host.emitEditingChanged()
+    }
+  }
 
   /** 保存核验与撤销共用原行的编辑、增删及修改身份。 */
   captureRowIdentity(id: string | number, includeEditing: boolean, getRow: () => DataRow | undefined | null): () => boolean {

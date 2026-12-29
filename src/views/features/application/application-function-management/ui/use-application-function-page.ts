@@ -44,7 +44,8 @@ import { useApplicationFunctionAi } from './use-application-function-ai'
 import { useApplicationFunctionDataSpace } from './use-application-function-data-space'
 import { useApplicationFunctionDimensionSource } from './use-application-function-dimension-source'
 import { useApplicationFunctionPrototype } from './use-application-function-prototype'
-import { choiceWarning } from './blueprint-navigation/blueprint-node-save'
+import { choiceWarning, useChoiceDiscards } from './blueprint-navigation/blueprint-node-save'
+import { navigationChoiceKeys } from './blueprint-navigation/blueprint-choice-keys'
 import { useBlueprintNavigation } from './blueprint-navigation/use-blueprint-navigation'
 import { useBlueprintDesktop } from './blueprint-navigation/use-blueprint-desktop'
 import { useBlueprintNavHost } from './blueprint-navigation/use-blueprint-nav-host'
@@ -322,6 +323,17 @@ export function useApplicationFunctionPage() {
     active: navAttrActive,
     revision: state.externalDataViewRevision,
     loadDictionaries: keys => state.loadNavigationDictionaryOptions(keys),
+  })
+  const navigationDiscards=useChoiceDiscards({
+    view:()=>treeContext.value?.owner.view, rowId:()=>selectedNodeId.value,
+    fields:Object.keys(navigationChoiceKeys),error,
+    available:()=>{
+      void state.externalDataViewRevision.value
+      const owner=treeContext.value?.owner
+      return !!owner&&owner.nodeId===selectedNodeId.value&&navAttrActive()&&!state.blueprintSaving.value&&
+        !navigation.dictionaryLoading.value&&!owner.hasPendingBlueprintCommand
+    },
+    changed:()=>state.notifyExternalDataViewChanged(),
   })
   const desktop = useBlueprintDesktop({
     context: () => treeContext.value,
@@ -962,7 +974,7 @@ export function useApplicationFunctionPage() {
     prototype,
     dataSpace,
     dimensionSource,
-    navigation,
+    navigation, navigationDiscards,
     desktop,
     navHost,
     verifyResult,

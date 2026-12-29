@@ -990,23 +990,73 @@ describe('application function page navigation and delivery', () => {
     expect(page.navigation.canChoose(page.navigation.openModeOptionsKey)).toBe(false)
   })
 
-  it('导航页切走后原选项被撤回，重开只显示本次可选范围，取消改选后不阻断其他字段',async()=>{
-    const {page,view,save,dictionaryRows}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
-    const options=page.treeContext.value!.runtime.getDataSet(LowcodeDictionary.editorScenarioId)!.getView('_Base_DictData','NavigationType')!
+  it.each(['编辑','暂存','叠加'])('撤回失效选值只恢复原跳转方式，其他修改可独立提交 %s',async mode=>{
+    fixtureState.patchRows=rows=>Object.assign(rows[0]!,{conType:'Navitem',NavigationType:'1'})
+    const {page,view,save,dictionaryRows,wrapper}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
     await page.navigation.refreshOptions()
+    expect(page.navigation.canChoose(page.navigation.openModeOptionsKey),page.error.value).toBe(true)
     view.updateEditingValue('NODE-1','NavigationType','3')
+    if(mode!=='编辑')expect((await view.applyEditingRows(['NODE-1'])).success).toBe(true)
+    if(mode==='叠加')view.updateEditingValue('NODE-1','NavigationType','4')
+    view.updateEditingValue('NODE-1','FunName','其他编辑')
     page.selectTab('basic')
     await flushPromises()
     dictionaryRows.length=0
     page.selectTab('navAttr')
-    await vi.waitFor(()=>expect(options.rows).toHaveLength(0))
+    await flushPromises()
+    expect(page.navigation.issue(page.navigation.openModeOptionsKey)).toContain('没有可选')
     expect(await page.saveBlueprintChanges()).toBe(false)
-    expect(page.error.value).toContain('不可见')
     expect(save).not.toHaveBeenCalled()
-    view.updateEditingValue('NODE-1','NavigationType','')
-    view.updateEditingValue('NODE-1','FunName','其他编辑')
+    await flushPromises()
+    const action=()=>wrapper.findAll('button').find(b=>b.text()==='撤回跳转方式改选')
+    expect(action()).toBeDefined()
+    await action()!.trigger('click')
+    await flushPromises()
+    expect(action()).toBeUndefined()
+    expect(view.getEditingRow('NODE-1')).toMatchObject({NavigationType:'1',FunName:'其他编辑'})
+    expect(view.getEditingPatch('NODE-1')).toEqual({FunName:'其他编辑'})
+    expect(view.dirtyTracking.hasPendingChanges('NODE-1')).toBe(false)
+    expect(save).not.toHaveBeenCalled()
     expect(await page.saveBlueprintChanges()).toBe(true)
     expect(save).toHaveBeenCalledTimes(1)
+    expect(view.currentRow).toMatchObject({NavigationType:'1',FunName:'其他编辑'})
+  })
+
+  it.each(['desktop','host'])('撤回失效选值保留桌面新增和宿主属性，按原行保存 %s',async mode=>{
+    fixtureState.desktopReceipt={hostRows:[{rowid:'H',prowid:'NODE-1',paramType:'{"type":"old","name":"甲"}'}],desktopRows:[]}
+    const {page,wrapper,dictionaryRows,receiptSaves}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
+    const {desktop,navHost:host}=page
+    await vi.waitFor(()=>expect(host.view.value?.rows).toHaveLength(1))
+    const isDesktop=mode==='desktop'
+    dictionaryRows[0]!['typeid']=isDesktop?'Dict_Desktop_AppType':'DataCatalogParamType'
+    await page.navigation.refreshOptions()
+    if(isDesktop)await desktop.toggle()
+    else await host.openEdit(host.view.value!.rows[0]!)
+    const target=isDesktop?desktop.view.value!:host.view.value!
+    const send=isDesktop?receiptSaves!.desktop:receiptSaves!.host
+    const id=isDesktop?'NODE-1':'H'
+    if(isDesktop){
+      target.updateEditingValue(id,'ShortCNName','保留名称')
+      target.updateEditingValue(id,'AppType','3')
+    }else target.updateEditingValue(id,'paramType','{"type":"3","name":"乙","other":5}')
+    dictionaryRows.length=0
+    await page.navigation.refreshOptions()
+    const commit=()=>isDesktop?desktop.saveCreate():host.save()
+    await commit()
+    expect(send).not.toHaveBeenCalled()
+    const label=isDesktop?'撤回分类改选':'撤回处理方式改选'
+    const button=()=>[...wrapper.element.querySelectorAll('button'),...document.querySelectorAll('button')].find(b=>b.textContent.trim()===label)
+    await vi.waitFor(()=>expect(button()).toBeDefined())
+    button()!.click()
+    await flushPromises()
+    if(isDesktop){
+      expect(target.dirtyTracking.isPendingCreate(id)).toBe(true)
+      expect(target.getEditingPatch(id)).toEqual({ShortCNName:'保留名称'})
+    }else expect(target.getEditingPatch(id)).toEqual({paramType:'{"type":"old","name":"乙","other":5}'})
+    expect(send).not.toHaveBeenCalled()
+    await commit()
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(isDesktop?desktop.dialogError.value:host.dialogError.value).toBe('')
   })
 
   it('一笔导航提交同时报告换键和不可见的字段，保留原提交结果',async()=>{
@@ -1080,5 +1130,59 @@ describe('application function page navigation and delivery', () => {
       expect(page.error.value).toContain('跳转方式，原字典条目已变化')
       expect(page.error.value).not.toContain('未读全')
     }
+  })
+
+  it('旧按钮在切走节点后不能替另一行撤回，也不能跨新查询复用',async()=>{
+    const {page,view,save,router,path}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
+    await page.navigation.refreshOptions()
+    view.updateEditingValue('NODE-1','NavigationType','3')
+    await flushPromises()
+    const previous=page.navigationDiscards.value.find(action=>action.field==='NavigationType')!
+    expect(previous).toBeDefined()
+    page.selectTab('basic')
+    previous.run()
+    expect(view.getEditingPatch('NODE-1')).toMatchObject({NavigationType:'3'})
+    page.selectTab('navAttr')
+    await flushPromises()
+    page.navigationDiscards.value.find(item=>item.field==='NavigationType')!.run()
+    expect(view.hasEditingChanges()).toBe(false)
+    await router.push({path,query:{...router.currentRoute.value.query,nodeId:'NODE-2'}})
+    await vi.waitFor(()=>expect(page.selectedNodeId.value).toBe('NODE-2'))
+    await page.navigation.refreshOptions()
+    view.updateEditingValue('NODE-2','NavigationType','3')
+    previous.run()
+    expect(view.getEditingPatch('NODE-1')).toBeUndefined()
+    expect(view.getEditingPatch('NODE-2')).toMatchObject({NavigationType:'3'})
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it.each(['定义删除','标志异常'])('保存后%s按原行提示，缺依据时只复查不重发',async mode=>{
+    fixtureState.patchRows=rows=>Object.assign(rows[0]!,{conType:'Navitem'})
+    const {page,view,save,dictionaryTypes,wrapper,owner}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
+    await page.navigation.refreshOptions()
+    view.updateEditingValue('NODE-1','NavigationType','3')
+    await flushPromises()
+    const old=page.navigationDiscards.value.find(item=>item.field==='NavigationType')
+    expect(old).toBeDefined()
+    const write=save.getMockImplementation()!
+    save.mockImplementationOnce(async command=>{
+      const result=await write(command)
+      dictionaryTypes[0]!['lingma_sys_is_delete']=mode==='定义删除'?'1':9
+      return result
+    })
+    expect(await page.saveBlueprintChanges()).toBe(mode==='定义删除')
+    expect(owner.hasPendingBlueprintCommand).toBe(mode==='标志异常')
+    expect(page.error.value).toContain(mode==='定义删除'?'跳转方式，原字典定义已删除':'跳转方式，原字典选项未读全')
+    expect(page.error.value).not.toMatch(/停用|当前窗体|ORIGINAL/)
+    await flushPromises()
+    expect(wrapper.findAll('button').some(b=>b.text()==='撤回跳转方式改选')).toBe(false)
+    old!.run()
+    expect(view.hasEditingChanges()).toBe(false)
+    if(mode==='标志异常'){
+      dictionaryTypes[0]!['lingma_sys_is_delete']=0
+      expect(await page.saveBlueprintChanges()).toBe(true)
+      expect(owner.hasPendingBlueprintCommand).toBe(false)
+    }
+    expect(save).toHaveBeenCalledTimes(1)
   })
 })

@@ -596,12 +596,12 @@ rows: DataRow[] = []
     this._srCache = { selVer: this._selectionIdsVersion, rowsVer: this._rowsVersion, rows }
     return rows
   }
+  /** 当前行仍存在且由用户或脚本显式定位。自动取首行和空行均返回 false。 */
   get currentRowExplicit(): boolean { return this.selectionDelegate.currentRowExplicit }
+  /** 当前选择集非空且来源为显式选择。独立于当前行的定位方式。 */
   get selectionExplicit(): boolean { return this.selectionDelegate.selectionExplicit }
 
-  // ─────────────────────────────────────────────
   // 值序列化层（委托给 SelectionDelegate）
-  // ─────────────────────────────────────────────
 
   /** 选中行的序列化字符串（供 v-model / API 传值） */
   get value(): string { return this.selectionDelegate.value }
@@ -2135,21 +2135,20 @@ protected logger = Logger('DataView')
    */
   discardEditingRows(ids?: Array<string | number>): number { return this.editingRowsDelegate.discardEditingRows(ids) }
 
-  /**
-   * 捕获本次放弃修改的草稿范围，不创建提交或变更本地状态。
-   * @param id 指定原行键时只校验该行，省略时包含整张视图和待恢复的新增后编辑。
-   * @returns 确认返回后调用，目标已更换、增减或有未核回执时返回 false。
-   */
+  /** 捕获当前行或全视图草稿，确认时检查原范围、身份和未决回执，不执行丢弃。 */
   captureDiscardTarget(id?: string | number): () => boolean { return this.discardPendingDelegate.captureTarget(id) }
+
+  /** 按原查询和字段权限捕获一次本地撤回。可指定 JSON 成员，保留同一行其余编辑和待新增身份。无可撤回差异时不提供动作。 */
+  captureFieldDiscard(id: string | number, target: string | DataFieldMemberRef): (() => void) | undefined {
+    return this.discardPendingDelegate.captureField(id, target)
+  }
 
   /**
    * 丢弃 query-backed 视图的待提交本地状态；无变更的懒加载视图无需查询基线。
    * 实际取消完全部本地变更且无未知保存或新增权限恢复责任时，清理已知变更错误；空操作不清理错误。
    * 后续重新查询由调用方显式发起。
    */
-  discardPendingChanges(ids?: ReadonlyArray<string | number>): number {
-    return this.discardPendingDelegate.discardPendingChanges(ids)
-  }
+  discardPendingChanges(ids?: ReadonlyArray<string | number>): number { return this.discardPendingDelegate.discardPendingChanges(ids) }
 
   /**
    * 将编辑态 patch 应用到现有 editRowById 管线。

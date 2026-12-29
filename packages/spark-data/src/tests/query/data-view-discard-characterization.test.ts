@@ -1,4 +1,4 @@
-import {afterEach, describe, expect, it} from 'vitest'
+import {afterEach, describe, expect, it, vi} from 'vitest'
 import {DataSet} from '../../dataset/dataset'
 import type {DataView} from '../../data-view/data-view'
 import {NewRowDelegate} from '../../strategies/query/new-row-delegate'
@@ -219,5 +219,90 @@ describe('discard while a save is unconfirmed', () => {
     expect(newRowDelegate(f.view).getChildCreateParent('C1')).toBeUndefined()
     expect(newRowDelegate(f.view).hasExplicitNewRowId('C1')).toBe(false)
     expect(f.view.mutatingError).toBeNull()
+  })
+})
+
+describe('按原查询只撤回单字段草稿', () => {
+  it.each(['editing','staged','both'])('保留其他行、同一行其他字段与原行身份 %s', async mode => {
+    const f=await start({rows:[{id:'1',name:'甲',rank:1},{id:'2',name:'乙'}]})
+    const view=f.view
+    view.setCurrentRowById('1')
+    view.setSelectedRows([view.currentRow!])
+    view.updateEditingValue('2','name','乙改')
+    if(mode!=='editing') await view.editRowById('1',{name:'暂存',rank:2})
+    if(mode!=='staged') view.updateEditingValue('1','name','选择')
+    view.updateEditingValue('1','parentId','父')
+    const discard=view.captureFieldDiscard('1','name')!
+    discard()
+    expect(view.currentRow?.['name']).toBe('甲')
+    expect(view.selectedRows[0]).toBe(view.currentRow)
+    expect(view.getEditingPatch('1')).toEqual({parentId:'父'})
+    expect(view.getEditingPatch('2')).toEqual({name:'乙改'})
+    expect(view.getDirtyChanges('1')).toEqual(mode==='editing'?{}:{rank:{from:1,to:2}})
+    expect(()=>discard()).toThrow()
+    expect(view.captureFieldDiscard('1','name')).toBeUndefined()
+    view.updateEditingValue('1','name','暂存')
+    expect(view.getEditingPatch('1')?.['name']).toBe('暂存')
+    expect(f.saveCalls()).toBe(0)
+  })
+
+  it('撤回处理方式时保留两个编辑层的 JSON 兄弟成员，最后一项撤回后不制造空提交',async()=>{
+    const f=await start({rows:[{id:'1',name:'{ "type": "old", "name": "甲" }'}]})
+    const {view}=f
+    const type={field:'name',path:['type']} as const
+    await view.editRowById('1',{name:'{"type":"new","name":"乙"}'})
+    view.updateEditingValue('1','name','{"type":"third","name":"丙"}')
+    view.captureFieldDiscard('1',type)!()
+    expect(view.getDirtyChanges('1')['name']?.to).toBe('{"type":"old","name":"乙"}')
+    expect(view.getEditingPatch('1')).toEqual({name:'{"type":"old","name":"丙"}'})
+    expect(view.captureFieldDiscard('1',type)).toBeUndefined()
+    view.captureFieldDiscard('1',{field:'name',path:['name']})!()
+    expect(view.hasEditingChanges()).toBe(false)
+    expect(view.dirtyTracking.hasPendingChanges()).toBe(false)
+    expect(view.rows[0]?.['name']).toBe('{ "type": "old", "name": "甲" }')
+    expect(f.saveCalls()).toBe(0)
+  })
+
+  it('待新增仅撤回选值，保留显式键和其余新增字段',async()=>{
+    const {view}=await start()
+    await view.addRowWithIdentity({field:'id',value:'N'},{name:'标题'})
+    view.updateEditingValue('N','rank',4)
+    view.captureFieldDiscard('N','rank')!()
+    expect(view.dirtyTracking.isPendingCreate('N')).toBe(true)
+    expect(view.getEditingRow('N')).toMatchObject({id:'N',name:'标题'})
+    expect(view.hasEditingChanges('N')).toBe(false)
+  })
+
+  it.each(['隐藏','禁写','禁改'])('字段撤回也要按当前原行权限复核 %s',async mode=>{
+    const {view}=await start()
+    view.updateEditingValue('1','name','未提交')
+    const undo=view.captureFieldDiscard('1','name')!
+    const access=view.fieldAccess(view.rows[0]!,'name')
+    if(mode==='禁改')vi.spyOn(view,'editActionState').mockReturnValue('disabled')
+    else vi.spyOn(view,'fieldAccess').mockReturnValue(mode==='隐藏'?{...access,read:'invisible'}:{...access,write:'denied'})
+    expect(()=>undo()).toThrow()
+    expect(view.captureFieldDiscard('1','name')).toBeUndefined()
+    expect(view.getEditingPatch('1')).toEqual({name:'未提交'})
+  })
+
+  it('旧撤回动作不动同值重选、重查和回执未知的行',async()=>{
+    const f=await start()
+    const {view}=f
+    view.updateEditingValue('1','name','新')
+    const old=view.captureFieldDiscard('1','name')!
+    view.updateEditingValue('1','name','one')
+    view.updateEditingValue('1','name','新')
+    expect(()=>old()).toThrow()
+    const reload=view.captureFieldDiscard('1','name')!
+    view.discardPendingChanges()
+    await view.refresh()
+    await view.editRowById('1',{name:'新'})
+    expect(()=>reload()).toThrow()
+    const beforeSave=view.captureFieldDiscard('1','name')!
+    await expect(f.dataSet.saveChanges()).rejects.toThrow('acknowledgement lost')
+    expect(()=>beforeSave()).toThrow()
+    expect(view.captureFieldDiscard('1','name')).toBeUndefined()
+    expect(view.getDirtyChanges('1')['name']?.to).toBe('新')
+    expect(f.saveCalls()).toBe(1)
   })
 })

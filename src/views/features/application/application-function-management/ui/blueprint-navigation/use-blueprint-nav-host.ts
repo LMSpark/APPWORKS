@@ -12,7 +12,7 @@ import {hostParameterKey} from './blueprint-choice-keys'
 import {toErrorMessage} from '@spark-appworks/spark-utils'
 import type {BlueprintTreeContext} from '../use-application-function-page'
 import {readBlueprintCurrentText} from '../application-function-page-contract'
-import {BlueprintNodeSave, createBlueprintNodeScope, useNodeChoices} from './blueprint-node-save'
+import {BlueprintNodeSave, createBlueprintNodeScope, useChoiceDiscards, useNodeChoices} from './blueprint-node-save'
 
 const HOST_TABLE = 'Base_Navigation_DataRelation'
 const HOST_VIEW = 'byNode'
@@ -313,12 +313,20 @@ export function useBlueprintNavHost(input: BlueprintNavHostInput) {
     else error.value = '该导航宿主未关联数据空间，不能设计'
   }
 
+  const discards=useChoiceDiscards({
+    view:()=>view.value,rowId:()=>editingId.value,fields:[{field:'paramType',path:['type']}],error:dialogError,
+    available:()=>canReselectParameter.value&&!busy.value&&!recordSave.pending&&!!view.value&&
+      isCurrent(view.value,input.selectedNodeId.value,generation),
+    changed:()=>{revision.value++},
+  })
+
   function dispose(): void {
     generation++
     release()
   }
 
   return {
+    discards,
     view,
     listKey,
     dataSetOptionKey,

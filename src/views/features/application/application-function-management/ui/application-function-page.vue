@@ -132,6 +132,7 @@ AI用途：从选中节点追踪设计目标，区分预览、人工决定与已
               :loading="desktop.loading.value" @click="desktop.toggle" />
             <RendererButton label="刷新字典选项" :loading="navigation.dictionaryLoading.value"
               :disabled="state.blueprintSaving.value || treeContext.owner.pendingNavigationChoices" @click="navigation.refreshOptions" />
+            <RendererButton v-for="action in navigationDiscards" :key="action.field" :label="action.label" @click="action.run" />
             <RendererButton label="核验当前节点" :disabled="verifying || !!verifyBlockedReason" :title="verifyBlockedReason"
               :loading="verifying" @click="verifyCurrentNode" />
           </div>
@@ -427,7 +428,7 @@ const {
   prototype,
   dataSpace,
   dimensionSource,
-  navigation,
+  navigation, navigationDiscards,
   desktop,
   navHost,
   verifyResult,

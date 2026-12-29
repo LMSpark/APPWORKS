@@ -10,6 +10,8 @@
 
 [DictionaryConsumer](src/dictionary/consumer.ts) 为[导航配置](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts)刷新命名选项。传入完整视图键、当前实例的解析函数与执行域检查。按原键取读取器，使用时重核查询代次。`ready` 才可选，`empty` 表示本次读全且无候选，`unavailable` 表示读取失败或已失效。后两种只按原业务行的字段权限回显值，不沿用上次的候选，不推断删除或停用。导航、桌面及宿主各自使用本项结果。宿主重选须先刷新处理方式并确认原草稿未变，属性名仍可独立编辑。
 
+字典定义在原归属下明确返回逻辑删除标记时报告 `definitionDeleted`。原归属或标记受限报告 `definitionRestricted`，本次未查到报告 `definitionMissing`，非法标记报告 `unread` 并保留原次复查。以上结果均不能判定某条业务值停用。候选撤下后，蓝图仍可通过原业务 DataView 单独撤回未提交的改选。宿主只撤回处理方式，保留参数属性及其他成员。
+
 同一入口为 [Excel 字段映射](../../src/platform-adapters/resources/semi-structured/excel-import/mapping-references.ts)按定义键复核采用的输出。重新查询不改变字典维护页的选择。正式写入的并发检查仍由服务端负责。
 
 [DictionaryChoiceDraft](src/dictionary/choice-draft.ts) 在首次编辑前绑定业务 DataView 和各字段的候选视图。选用时捕获原类型、条目键、原生值及显示名。再次加载候选不会改变原选择。保存前对原变更行调用 `verify`，派发前调用 `assertCurrent`。提交后只用原批的 `readback` 复查。回包中 `items` 按原行和字段的选用顺序报告结果。单个来源未读全标记为 `unread`，继续检查其他来源。共用定义未读全时整批无法判定。只有 `complete` 为真才可结束回读，仍需展示已发生的差异。否则保留原回执，只重读、不重发。切域或改稿中止本次核对。无变化的历史值不按当前候选重挂。业务视图释放时解除监听。 文本候选按原定义的字符型或数值型规则查重，选择和写回保持原生值。冲突只撤下该次选项查询，其他来源不受影响。

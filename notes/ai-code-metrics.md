@@ -12751,6 +12751,12 @@
 - 收回 `data-view.ts` 文件大小基线；剩余公共键收成 `DataViewKey`。导航、`disabledWhenRow`、工具栏按钮和动作能力解析只认显式当前行。行内按钮仍用本次触发行。补同页双实例重载反例。复跑取消与退出用例。首轮全量 6 项因行内 host-command 丢失触发行失败，修正后定向通过。第二轮全量 1 项查询预览超时，原文件 29 项通过。定版根测试 `--maxWorkers=3` 953 文件 20,930 项通过。spark-data 1,980 项、spark-component 423 项、spark-project-model 452 项通过。typecheck、lint、verify:ai-codegen、verify:class-model、verify-file-size 通过。
 - 未写知识库。2027-01-22 回填 30 天存活，复查裸键编译失败、自动当前行零跳转、工具栏删除禁用、双实例重载隔离及已发事项不被退出撤销。
 
+### 2026-12-30 第 1354 批 撤回失效选值与字典定义复查
+
+- 中等复杂度。12 月 30 日 05:33 至 06:20，约 47 分钟。工作包 02、06 一个合并批。[实施和验收](data-space-retirement-ledger.md#appworks-reference-1354)。
+- 三轮复核。先确认下拉框默认支持清空但候选撤下后入口消失，再核单字段与原权限，最后校正导航原值、桌面夹具字段和切换前先处理原稿的测试顺序。人工改码 0 次，未新增知识库规则。2027-01-29 回填 30 天存活、返修和回退。
+- 改前 `pnpm run typecheck` 通过。`spark-data` 与 `spark-reference-data` 类型检查及包测通过，分别为 2,003 项、145 项。`pnpm run verify:cross-layer` 分别验数据包 25 项、字典包 24 项，均与同一份 74 项页面测试配对通过。重新生成 ClassModel 并核对撤回参数、字典结果的 3 个必填字段与 10 种状态，补齐两处既有说明，全仓缺口 53 降为 51。`pnpm run verify` 通过，核实 625 个端点和 265 处静态消费，DataViewFilter 和 ScenarioViewConfig 两条既有模型告警保留。`pnpm run test:run --maxWorkers=4 --reporter=verbose` 定版执行一次，958 文件 21,806 项全过，已含上述跨层文件及公开入口 11 项。
+
 ### 2026-12-30 第 1353 批 策划蓝图原回执与独立复查
 
 - 中等复杂度。12 月 30 日 04:43 至 05:31，约 47 分钟。工作包 02、20 一个合并批。[实施和验收](data-space-retirement-ledger.md#appworks-ai-1353)。

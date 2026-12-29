@@ -150,7 +150,7 @@
 
 2026-12-14 第 244 批（05-01-03-02，本地验证）。[保存确认](../../packages/spark-component/src/page/actions/action-data.ts#L976)固定原空间、请求键策略和保存参数。[数据层](../../packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts#L73)按实际保存范围核对视图、待提交行及草稿，不预建批次。指定表未指定视图时只核默认视图。[十五项用例](../../tests/runtime/page/save-dataset-recovery.test.ts#L462)核查改值、同值重写、增行、换空间、请求键与模式变化、取消和嵌套分支，保留未选行编辑及未选视图隔离。
 
-2026-12-14 第 243 批（05-01-03-02，本地验证）。[确认分支](../../packages/spark-component/src/page/actions/action-executor.ts#L827)固定视图与撤销范围，[数据层](../../packages/spark-data/src/strategies/request/discard-pending-delegate.ts#L83)复用原草稿校验。单行撤销只核原行，整表撤销另核全部待处理键与[暂离视图的后续意图](../../packages/spark-data/src/tests/dataset/dataset-save-journal-projection.test.ts#L52)。[十二项用例](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L952)覆盖范围变化、换行、同值重写、换视图及嵌套、取消和成功续接。目标变化时保留编辑并停止续接。
+2026-12-14 第 243 批（05-01-03-02，本地验证）。[确认分支](../../packages/spark-component/src/page/actions/action-executor.ts#L827)固定视图与撤销范围，[数据层](../../packages/spark-data/src/strategies/request/discard-pending-delegate.ts#L157)复用原草稿校验。单行撤销只核原行，整表撤销另核全部待处理键与[暂离视图的后续意图](../../packages/spark-data/src/tests/dataset/dataset-save-journal-projection.test.ts#L52)。[十二项用例](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L952)覆盖范围变化、换行、同值重写、换视图及嵌套、取消和成功续接。目标变化时保留编辑并停止续接。
 
 2026-12-14 第 242 批（05-01-03-02，本地验证）。[清空列表](../../packages/spark-component/src/page/actions/action-clear-rows.ts#L13)作用于原视图整组行，单独移动当前行不改变列表。直接确认和[外层确认](../../packages/spark-component/src/page/actions/action-executor.ts#L848)均固定原绑定、查询、行对象和主键字段，执行前重核逐行许可。[十项用例](../../tests/ui/component/zero-code-events.test.ts#L1344)覆盖正常清空、移动当前行、同键替换、换视图、外层及取消分支、嵌套确认、页面释放、换键、许可收回。失效时保留列表，不执行成功续接。
 

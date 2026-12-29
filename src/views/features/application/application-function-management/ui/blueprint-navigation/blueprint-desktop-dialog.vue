@@ -36,6 +36,7 @@ AI用途：调整桌面字段分组或标签时只改模板。
         :readonly="true" :title="navigation.issue(desktopChoiceKeys.IconStyle)" :placeholder="navigation.issue(desktopChoiceKeys.IconStyle)" />
     </RendererForm>
     <template #footer>
+      <RendererButton v-for="action in desktop.discards.value" :key="action.field" :label="action.label" @click="action.run" />
       <RendererButton v-if="!desktop.unknown.value && !desktop.readbackPending.value" label="刷新字典选项"
         :disabled="desktop.busy.value" :loading="navigation.dictionaryLoading.value" @click="navigation.refreshOptions" />
       <RendererButton label="取消" :disabled="desktop.busy.value || desktop.unknown.value" @click="desktop.cancelCreate()" />

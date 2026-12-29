@@ -11,7 +11,7 @@ import type {DictionaryChoiceCheck} from '@spark-appworks/spark-reference-data'
 import {toErrorMessage} from '@spark-appworks/spark-utils'
 import type {BlueprintTreeContext} from '../use-application-function-page'
 import {readBlueprintCurrentText} from '../application-function-page-contract'
-import {BlueprintNodeSave, createBlueprintNodeScope, useNodeChoices} from './blueprint-node-save'
+import {BlueprintNodeSave, createBlueprintNodeScope, useChoiceDiscards, useNodeChoices} from './blueprint-node-save'
 import {blueprintChoiceFields, desktopChoiceKeys} from './blueprint-choice-keys'
 
 const DESKTOP_TABLE = 'Base_Desktop_System'
@@ -210,12 +210,20 @@ export function useBlueprintDesktop(input: BlueprintDesktopInput) {
     revision.value++
   }
 
+  const discards=useChoiceDiscards({
+    view:()=>view.value,rowId:()=>nodeId.value,fields:Object.keys(desktopChoiceKeys),error:dialogError,
+    available:()=>dialogOpen.value&&!busy.value&&!recordSave.pending&&!!view.value&&
+      isCurrent(view.value,input.selectedNodeId.value,generation),
+    changed:()=>{revision.value++},
+  })
+
   function dispose(): void {
     generation++
     release()
   }
 
   return {
+    discards,
     view,
     viewKey,
     exists,

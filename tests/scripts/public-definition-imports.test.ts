@@ -7,7 +7,7 @@ import {captureReportOutput, describeReportScope, readReportOutputSource, readRe
 import {parsePageToolPublicationManifest} from '@spark-appworks/spark-page-delivery'
 import {FileReferences, type FileReferenceList, FileUploadAttempt, RegisteredFileReader, fileSnapshotHistory, fileSnapshotVersions, formatFileSnapshotName, parseFileSnapshotVersion} from '@spark-appworks/spark-files'
 import {createWorkflowRunSequence,type WorkflowTrigger,type WorkflowBusinessRow,type WorkflowRunTarget, prepareWorkflowDraft, readWorkflowDisabled, readWorkflowDraft, prepareWorkflowRun, readWorkflowOutput, readWorkflowEvent, readRecordedWorkflowEvent, selectWorkflowEventExecution, readWorkflowStart, selectWorkflowRun, readWorkflowInstance, selectWorkflowHandoff, readWorkflowHistoryPage, ApprovalLayout, WorkflowLayoutDocument, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder} from '@spark-appworks/spark-process'
-import {formalSourcePrimaryKey, resolveFormalReadProjection, type FormalReadProjection, resolveFormalPrimaryKey, captureSaveReceiptCheck, pendingSaveIds, DataViewSelectionValue, queryRecordPresence, settleViewSave} from '@spark-appworks/spark-data'
+import {formalSourcePrimaryKey, resolveFormalReadProjection, type FormalReadProjection, resolveFormalPrimaryKey, captureSaveReceiptCheck, pendingSaveIds, type DataView, type DataFieldMemberRef, DataViewSelectionValue, queryRecordPresence, settleViewSave} from '@spark-appworks/spark-data'
 import {capturePageRoute,readCatalogSelection} from '@spark-appworks/spark-component'
 import {freezeOwnData, requestAjaxResult, sha256} from '@spark-appworks/spark-utils'
 import {expect, expectTypeOf, it} from 'vitest'
@@ -274,6 +274,9 @@ it('requires registered fields and typed domain receipts at the public boundary'
 })
 
 it('字典选用须给出原业务行和字段，每个选值独立返回核对结果',()=>{
+  type Discard=DataView['captureFieldDiscard']
+  expectTypeOf<Parameters<Discard>>().toEqualTypeOf<[string|number,string|DataFieldMemberRef]>()
+  expectTypeOf<ReturnType<Discard>>().toEqualTypeOf<(()=>void)|undefined>()
   type Request = Parameters<typeof DictionaryConsumer.refreshOptions>[0]
   type Captured = ReturnType<typeof DictionaryConsumer.captureChoice>
   expectTypeOf<Omit<Request,'definitionKey'>>().not.toExtend<Request>()
@@ -288,7 +291,7 @@ it('字典选用须给出原业务行和字段，每个选值独立返回核对�
   expectTypeOf<Omit<Choice,'field'>>().not.toExtend<Choice>()
   expectTypeOf<boolean>().not.toExtend<Choice['value']>()
   type Result = Readonly<{
-    rowId:string|number, field:string, state:'unread'|'definitionMissing'|'definitionChanged'|'current'|'missing'|'recoded'|'replaced'|'renamed'
+    rowId:string|number, field:string, state:'unread'|'definitionMissing'|'definitionDeleted'|'definitionRestricted'|'definitionChanged'|'current'|'missing'|'recoded'|'replaced'|'renamed'
   }>
   expectTypeOf<Results>().toEqualTypeOf<Readonly<{complete:boolean,items:readonly Result[]}>>()
   expectTypeOf<Omit<Results,'complete'>>().not.toExtend<Results>()

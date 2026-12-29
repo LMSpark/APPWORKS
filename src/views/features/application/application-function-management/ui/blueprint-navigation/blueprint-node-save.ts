@@ -5,8 +5,8 @@
  * AI用途：导航宿主和桌面配置共用本模块校验原记录及真实回读。
  */
 import {DictionaryChoiceDraft, type DictionaryChoiceField,type DictionaryChoiceCheck} from '@spark-appworks/spark-reference-data'
-import type {DataRow,DataView} from '@spark-appworks/spark-data'
-import {watch,type Ref} from 'vue'
+import type {DataFieldMemberRef,DataRow,DataView} from '@spark-appworks/spark-data'
+import {computed,ref,watch,type Ref} from 'vue'
 import type {BlueprintTreeContext} from '../use-application-function-page'
 
 /** 当前正式模型的标量记录主键。 */
@@ -56,7 +56,9 @@ export function choiceWarning(report: Awaited<ReturnType<DictionaryChoiceCheck['
  const results = report.items
  const messages = {
   unread:'原字典选项未读全，请重试回读',
-  definitionMissing:'原字典定义已不可用，无法确认当前可用性',
+  definitionMissing:'本次未查到原字典定义，无法确认当前可用性',
+  definitionDeleted:'原字典定义已删除，不能继续选用',
+  definitionRestricted:'原字典定义字段不可读，无法确认当前可用性',
   definitionChanged:'原字典定义归属或编码类型已变化，请重新核对选值',
   missing:'原字典值已不可见，无法确认当前可用性',
   replaced:'原字典条目已变化（同值换键），请重新核对选值',
@@ -70,6 +72,59 @@ export function choiceWarning(report: Awaited<ReturnType<DictionaryChoiceCheck['
   const prefix = rows.size>1 ? `第${rows.get(rowId)}条选用记录的` : ''
   return [`${prefix}${choiceLabels.get(field) ?? '选值字段'}，${messages[state]}`]
  }).join('。')
+}
+
+/** 每个入口只交出当前编辑行和允许撤回的字段。授权与草稿版本由 DataView 再核。 */
+type ChoiceDiscardInput=Readonly<{
+  /** 当前工作区已装配的业务视图。 */
+  view:()=>DataView|undefined
+  /** 页面当前选中的原业务键。 */
+  rowId:()=>RecordKey|undefined
+  /** 仅行内字典字段。组合列只撤回指定的成员。 */
+  fields:ReadonlyArray<string|DataFieldMemberRef>
+  /** 已离开入口、开始保存或保留原回执时禁止改动。 */
+  available:()=>boolean
+  /** 当前页或当前对话框的操作结果。 */
+  error:Ref<string>
+  /** 通知外层重算保存能力，不发起请求。 */
+  changed:()=>void
+}>
+
+/** 原候选已撤回或同值换键时仍能单独放弃改选。只给出字段名，不展示旧字典内容。 */
+export function useChoiceDiscards(input:ChoiceDiscardInput){
+  const revision=ref(0)
+  watch(input.view,(view,_,cleanup)=>{
+    if(!view)return
+    const invalidate=()=>{revision.value++}
+    for(const event of ['editingChanged','rowsChanged','currentRowChanged','cleared','requestStateChanged','mutatingChanged'] as const){
+      view.events.on(event,invalidate)
+      cleanup(()=>view.events.off(event,invalidate))
+    }
+  },{immediate:true,flush:'sync'})
+  return computed(()=>{
+    const epoch=revision.value, view=input.view(), id=input.rowId()
+    if(!view||id===undefined)return []
+    const live=()=>epoch===revision.value&&input.available()&&input.view()===view&&!view.destroyed&&
+      input.rowId()===id&&view.currentRow!==null&&view.getPkKey(view.currentRow)===id
+    if(!live())return []
+    return input.fields.flatMap(target=>{
+      const field=typeof target==='string'?target:target.field
+      const label=choiceLabels.get(field)
+      if(!label)return []
+      let undo:(()=>void)|undefined
+      try{undo=view.captureFieldDiscard(id,target)}catch{return []}
+      if(!undo)return []
+      const revert=undo
+      return [{field,label:`撤回${label}改选`,run(){
+        if(!live())return
+        try{
+          revert()
+          input.error.value=''
+          input.changed()
+        }catch{input.error.value='原字段或草稿已变化，请重新核对'}
+      }}]
+    })
+  })
 }
 
 /** 同一编辑器只跟踪本次调用捕获的回执；新查询和原草稿仍由 SPARK Data 管理。 */

@@ -58,12 +58,35 @@ function sameDefinition(left:ChoiceDefinition,right:ChoiceDefinition):boolean {
 
 const definitionIdentity=['AppId','lingma_sys_is_delete'] as const
 
-/** 只接收本人可见且明确未删除的正式定义。逻辑删除不表示某一条字典值停用。 */
-function definitionOwner(view:DataView,row:DataRow):string|undefined {
+/** 定义行存在时，区分不可读、内容不足和原归属下明确的逻辑删除。 */
+type DefinitionIdentity =
+  | Readonly<{state:'definitionRestricted'|'unread'}>
+  | Readonly<{state:'definitionDeleted'|'active', applicationId:string}>
+
+/** 仅可读的 AppId 和删除标记能证明本条定义的归属及删除状态。 */
+function definitionOwner(view:DataView,row:DataRow):DefinitionIdentity {
+  if(definitionIdentity.some(field=>view.fieldAccess(row,field).read!=='visible'))return {state:'definitionRestricted'}
   const owner:unknown=row['AppId'], deleted:unknown=row['lingma_sys_is_delete']
-  if (definitionIdentity.some(field=>view.fieldAccess(row,field).read!=='visible') ||
-    typeof owner!=='string' || !owner.trim() || owner!==owner.trim() || (deleted!==0 && deleted!=='0')) return undefined
-  return owner
+  if(typeof owner!=='string'||!owner.trim()||owner!==owner.trim())return {state:'unread'}
+  if(deleted===1||deleted==='1')return {state:'definitionDeleted',applicationId:owner}
+  if(deleted!==0&&deleted!=='0')return {state:'unread'}
+  return {state:'active',applicationId:owner}
+}
+
+/** 单个定义的正式查询结果。只有当前有效定义可以继续查询候选。 */
+type DefinitionResult =
+  | Readonly<{state:'unread'|'definitionRestricted'}>
+  | Readonly<{state:'definitionDeleted',applicationId:string}>
+  | Readonly<{state:'available',definition:ChoiceDefinition}>
+
+function resolveDefinitionRow(source:DataView,view:DataView,row:DataRow):DefinitionResult {
+  const owner=definitionOwner(view,row)
+  if(owner.state==='definitionDeleted')return {state:owner.state,applicationId:owner.applicationId}
+  if(owner.state!=='active')return {state:owner.state}
+  if(view.fieldAccess(row,'dictionaryType').read!=='visible')return {state:'definitionRestricted'}
+  const code:unknown=row['dictionaryType']
+  if(code!==null&&code!=='0'&&code!=='1')return {state:'unread'}
+  return {state:'available',definition:Object.freeze({source,applicationId:owner.applicationId,code})}
 }
 
 /** 仅查本次命名视图需要的原定义，单个不可读的定义不影响其他候选。 */
@@ -75,19 +98,13 @@ async function readDefinitions(source: DataView, ids: ReadonlySet<string>) {
     const response=await view.requestRefresh({defer:false})
     if (response.refreshStatus!=='read') throw view.loadingError ?? Error('字典定义读取失败')
     complete(view)
-    const definitions=new Map<string,ChoiceDefinition>()
-    const seen=new Set<string>()
+    const definitions=new Map<string,DefinitionResult>()
     for(const row of view.rows) {
       const id:unknown=row['rowid']
-      if(view.fieldAccess(row,'rowid').read!=='visible'||typeof id!=='string'||view.getPkKey(row)!==id||!ids.has(id)||seen.has(id)){
+      if(view.fieldAccess(row,'rowid').read!=='visible'||typeof id!=='string'||view.getPkKey(row)!==id||!ids.has(id)||definitions.has(id)){
         throw Error('字典定义身份错误或重复')
       }
-      seen.add(id)
-      const code:unknown=row['dictionaryType']
-      const applicationId=definitionOwner(view,row)
-      if (!applicationId || view.fieldAccess(row,'dictionaryType').read!=='visible' ||
-        (code!==null && code!=='0' && code!=='1')) continue
-      definitions.set(id,Object.freeze({source,applicationId,code}))
+      definitions.set(id,resolveDefinitionRow(source,view,row))
     }
     return definitions
   })
@@ -143,7 +160,7 @@ type ChoiceOutcome = Readonly<{
   /** 同一行各选值独立确认。 */
   field: string
   /** 定义不可用或变更与单条选项的差异分开报告。 */
-  state: 'unread' | 'definitionMissing' | 'definitionChanged' | 'current' | 'missing' | 'recoded' | 'replaced' | 'renamed'
+  state: 'unread' | 'definitionMissing' | 'definitionDeleted' | 'definitionRestricted' | 'definitionChanged' | 'current' | 'missing' | 'recoded' | 'replaced' | 'renamed'
 }>
 
 /** 本次复查按原选用顺序交付。读取完整只代表每个字段有确定结论。 */
@@ -268,10 +285,13 @@ async function compareChoices(references: readonly ChoiceReference[], assertScop
       const first = items[0]
       if (!first || view.destroyed) throw Error('原字典视图已释放或缺少选值')
       const retire=retirements.get(view)
-      const current=definitions?.get(first.type)
+      const entry=definitions?.get(first.type)
+      const current=entry?.state==='available'?entry.definition:undefined
       if(!current || !sameDefinition(first.definition,current)){
         if(retire && (!current || !matchesDisplayedDefinition(view,current))) withdraw.add(retire)
-        const state = !definitions ? 'unread' : current ? 'definitionChanged' : 'definitionMissing'
+        const state = !definitions?'unread':!entry?'definitionMissing':
+          entry.state==='available'||(entry.state==='definitionDeleted'&&entry.applicationId!==first.definition.applicationId)
+            ?'definitionChanged':entry.state
         for(const item of items) results.set(item,state)
         continue
       }
@@ -348,10 +368,14 @@ function prepareOption(key:DataViewKey,input:OptionRequest,ids:Set<string>) {
   const pending=():never=>{throw Error('字典定义尚未读到，请刷新字典选项')}
   optionDefinitions.set(view,pending)
   let withdraw=captureWithdrawal(view)
-  return async (batch:Promise<ReadonlyMap<string,ChoiceDefinition>>):Promise<DictionaryOptionReader>=>{
+  return async (batch:Promise<ReadonlyMap<string,DefinitionResult>>):Promise<DictionaryOptionReader>=>{
    try {
-    const definition=(await batch).get(type)
+    const entry=(await batch).get(type)
     input.assertCurrent()
+    if(entry?.state==='definitionDeleted')throw Error('字典定义已删除，不能新选')
+    if(entry?.state==='definitionRestricted')throw Error('字典定义字段不可读，不能新选')
+    if(entry?.state==='unread')throw Error('字典定义未读全，请刷新字典选项')
+    const definition=entry?.state==='available'?entry.definition:undefined
     if(!definition || definition.source.dataSet!==view.dataSet) throw Error('原字典定义不可用，请刷新字典选项')
     if(optionDefinitions.get(view)!==pending || input.resolve(key)!==view || choiceType(view)!==type) throw Error('字典选项视图已更换')
     const result=await view.requestRefresh({defer:false})
@@ -397,7 +421,7 @@ export class DictionaryConsumer {
       catch(cause){return {key,run:()=>()=>unavailable(cause)}}
     })
     const load=async()=>{
-      if(!ids.size) return new Map<string,ChoiceDefinition>()
+      if(!ids.size) return new Map<string,DefinitionResult>()
       return readDefinitions(resolveOption(input,input.definitionKey,'_Base_DictType'),ids)
     }
     const batch=load()
@@ -439,6 +463,8 @@ export class DictionaryConsumer {
     const references = targets.map(target => target.reference)
     const {complete:allRead,items:state} = await compareChoices(references,assertCurrent)
     if (!allRead) throw Error('原字典选项未读全或编码冲突，请刷新后重新确认')
+    if (state.some(item=>item.state==='definitionDeleted')) throw Error('原字典定义已删除，请撤回改选')
+    if (state.some(item=>item.state==='definitionRestricted')) throw Error('原字典定义字段不可读，请撤回改选或重新核对权限')
     if (state.some(item=>item.state==='definitionMissing' || item.state==='definitionChanged')) throw Error('原字典定义已变化或不可用，请刷新后重新选择')
     if (state.some(item=>item.state==='missing')) throw Error('原字典值已不可见或类型已变化，请重新选择')
     if (state.some(item=>item.state!=='current')) throw Error('原字典条目或显示名称已变化，请重新选择')
@@ -459,10 +485,10 @@ export class DictionaryConsumer {
   /** 仅接受原查询可读、正式归属明确且未删除的字典定义，不从当前应用补值。 */
   static applicationId(view:DataView,row:DataRow): string {
     const owner=definitionOwner(view,row)
-    if(view.dataTable?.modelBinding?.modelName!=='_Base_DictType' || !owner) throw Error('字典定义不可用或所属应用不可读')
+    if(view.dataTable?.modelBinding?.modelName!=='_Base_DictType' || owner.state!=='active') throw Error('字典定义不可用或所属应用不可读')
     // 删除标记只在本次定义读取中核对，不能作为可捕获的业务字段或保存凭据。
     view.captureReadRow(row,['rowid','AppId'])()
-    return owner
+    return owner.applicationId
   }
 
   /** 只列出可读的基础输出和有标题的扩展输出。基础列未命名时沿用字典合同的默认标签。 */

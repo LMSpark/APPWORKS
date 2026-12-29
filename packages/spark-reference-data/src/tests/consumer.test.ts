@@ -353,3 +353,28 @@ it.each(['换键','改名','改值','撤销','查询未读全','释放','原视�
     expect(source.getEditingPatch(1)).toEqual({choice:'a'})
   } finally {draft.dispose();data.destroy()}
 })
+
+it.each(['删除','隐藏','空集','标志异常','归属变化'])('原定义%s只影响原选值，不借删除标记推断条目停用',async mode=>{
+  const {data,input,first,reply,state,row,hidden}=namedChoices()
+  try {
+    await DictionaryConsumer.refreshOptions(input)
+    const selected=DictionaryConsumer.captureChoice({rowId:1,field:'a',view:first,value:'0'})
+    const check=await DictionaryConsumer.verifyChoices([selected],input.assertCurrent)
+    state.reads.length=0
+    row.lingma_sys_is_delete=1
+    if(mode==='隐藏')hidden.add('lingma_sys_is_delete')
+    if(mode==='空集'){reply.rows=[];reply.total=0}
+    if(mode==='标志异常')row.lingma_sys_is_delete=9
+    if(mode==='归属变化')row.AppId='OTHER'
+    const expected=mode==='隐藏'?'definitionRestricted':mode==='空集'?'definitionMissing':
+      mode==='标志异常'?'unread':mode==='归属变化'?'definitionChanged':'definitionDeleted'
+    expect(await check.readback(input.assertCurrent)).toEqual({complete:mode!=='标志异常',items:[{rowId:1,field:'a',state:expected}]})
+    expect(state.reads).toHaveLength(0)
+    expect(first.rows).toHaveLength(0)
+    hidden.clear()
+    row.AppId='SHARED'
+    row.lingma_sys_is_delete=0
+    reply.rows=[row];reply.total=1
+    expect(await check.readback(input.assertCurrent)).toEqual({complete:true,items:[{rowId:1,field:'a',state:'current'}]})
+  } finally {data.destroy()}
+})

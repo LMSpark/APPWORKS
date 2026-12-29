@@ -118,7 +118,8 @@ export function catalogDataSet(numericFlags = false) {
     for(const table of ['Base_Navigation_DataRelation','Base_Desktop_System','Base_DataSet'])
       tables[table]=pagedataTable(blueprintPagedata.tables[table]!)
     const desktop = tables['Base_Desktop_System']
-    if(isDataRow(desktop) && Array.isArray(desktop['columns']))desktop['columns'].push({name:'AppType',type:'string',isPrimaryKey:false})
+    if(isDataRow(desktop) && Array.isArray(desktop['columns']))desktop['columns'].push(
+      {name:'AppType',type:'string',isPrimaryKey:false},{name:'ShortCNName',type:'string',isPrimaryKey:false})
     const host = tables['Base_Navigation_DataRelation']
     if(isDataRow(host) && Array.isArray(host['columns']))host['columns'].push({name:'title',type:'string',isPrimaryKey:false},{name:'paramType',type:'string',isPrimaryKey:false})
   }

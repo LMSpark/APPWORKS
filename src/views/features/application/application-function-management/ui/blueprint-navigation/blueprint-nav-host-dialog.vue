@@ -39,6 +39,7 @@ AI用途：调整宿主列表列或表单分组时只改本组件；业务动作
         <FieldJson field="paramType" label="参数属性" mode="form" :empty-value="{}" :schema="nameSchema" />
       </RendererForm>
       <template #footer>
+        <RendererButton v-for="action in host.discards.value" :key="action.field" :label="action.label" @click="action.run" />
         <RendererButton v-if="host.canReselectParameter.value && navigation.canChoose(hostParameterKey)" label="清空处理方式并刷新选项"
           :disabled="host.busy.value || navigation.dictionaryLoading.value" @click="host.reselectParameter" />
         <RendererButton v-else-if="host.canReselectParameter.value" label="刷新字典选项" :loading="navigation.dictionaryLoading.value"

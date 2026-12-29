@@ -4,6 +4,7 @@
  * 边界：只经同一蓝图 DataView 新增并保存；共享状态经 BlueprintChildNodesHost 与未确认账本读写；未知回执只核验原新增，不创建第二条。
  * AI用途：在现有父节点下新增一项时保留本次身份，以便按原键核验未知结果。
  */
+import type {BlueprintReceiptCheck} from '@spark-appworks/spark-project-model'
 import type {DataRow, DataView, DataViewChildRowInput} from '@spark-appworks/spark-data'
 import {assertBlueprintNavigationTargets} from '@/platform-adapters/resources/system/project-blueprint/model-rules'
 import {assertUnpublishedChild, childCreateFields, moduleChildFields, nextSiblingOrder} from '@/platform-adapters/project/blueprint-workspace/blueprint-child-node'
@@ -21,6 +22,8 @@ export type BlueprintChildReview = Readonly<{
   beforeStage: () => void
   /** 每行异步准备返回后复核会话。此时本次草稿已存在，不能再要求视图无修改。 */
   afterCreate: () => void
+  /** 原策划命令的接收方。非策划新增不记录。 */
+  receipt?:BlueprintReceiptCheck|undefined
 }>
 
 /** 人工采纳的单节点新增命令。固定目标节点 ID，暂存前与创建草稿后分别复核原会话，不接管已有待核验命令。 */

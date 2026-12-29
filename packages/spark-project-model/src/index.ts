@@ -129,3 +129,4 @@ export {
 } from './page/compile-files'
 
 export {blueprintObservation, type BlueprintObservation, type BlueprintCandidateCommand, captureBlueprintUpdates, type BlueprintUpdateBatch, readBlueprintBatch, type BlueprintBatchTarget, type BlueprintBatchReadback} from './io/blueprint-batch-readback'
+export {captureBlueprintReceipt, type BlueprintReceiptCheck, type BlueprintSaveReceipt} from './io/blueprint-save-receipt'

@@ -5,7 +5,7 @@
  * AI用途：核验未确认写入时取回原行身份、字段和改绑前来源，避免采用当前选中行。
  */
 
-import type {BlueprintUpdateBatch} from '@spark-appworks/spark-project-model'
+import type {BlueprintReceiptCheck,BlueprintUpdateBatch} from '@spark-appworks/spark-project-model'
 import type {DictionaryChoiceCheck} from '@spark-appworks/spark-reference-data'
 
 /** 原提交行身份：与 DataView 主键一致，字符串或数字。 */
@@ -15,6 +15,8 @@ export type BlueprintLedgerRowId = string | number
 type BlueprintLedgerStageOptions = Readonly<{
   /** 纯修改批次的原命令，其他保存不参与。 */
   updates: BlueprintUpdateBatch | undefined
+  /** 只核当前批准的原批次，普通手工编辑不接收。 */
+  receipt?:BlueprintReceiptCheck | undefined
   /** 原批选项的独立回读，缺失表示没有本次选用。 */
   readChoices: DictionaryChoiceCheck['readback'] | undefined
   /** 提交前读取的原数据空间。 */
@@ -45,6 +47,9 @@ export class BlueprintUnconfirmedLedger {
 
   /** 核验时仅允许指向原批的只读动作。 */
   get updates() {return this.#options?.updates}
+
+  /** 与暂存批次同时释放的原请求回执核验。 */
+  get receipt() {return this.#options?.receipt}
 
   /** 仅保留按本次选择复读的入口，不沿用编辑权限。 */
   get readChoices() {return this.#options?.readChoices}

@@ -46,6 +46,8 @@ src/
 
 工具文件查询、编辑、取消、历史和保存沿正式 `ProjectToolFile` FileResource DataView/DataSet；通用回执、冲突与 unknown attempt 由 spark-data 承接，PageTool 只在已确认且本地内容未变化时接收投影通知。工作文件与历史快照由应用层存储适配连接；发布运行由 PageRuntimePool 按 manifest proof 整组读取，缺少组成段失败关闭。当前应用启动由 `src/main.ts` 注入 `readLowcodePageFiles`，不再额外维护页面文件 loader/cache。场景配置保存不能走工具目录。
 
+采纳蓝图候选时，`captureBlueprintReceipt` 绑定项目、原 DataView 和本次全部命令。新增、修改、移动与排序共用一次 `observe`，由原工作区提交。只有分项和键一致时才交付 `BlueprintSaveReceipt`。失联后 `verify` 只核原保存日志及原回执。服务已确认后，仍需独立核对节点、整树与工具消息。当前值吻合不能补出原回执。
+
 正式蓝图数据为 nodeId/parentNodeId/projectId/kind/capability/navigation?/dataSpace?/prototype?/source，children 只是树投影。源 VersionId 的 rule/script/style 表示发布引用，裸文件表示工作内容。
 
 `PageRuntime` 持有一次调用的 instanceId、scenarioIds 和可选 mainScenarioId；多个调用可使用同一 PageTool，但不能共享运行 DataSet。新视图绑定使用`scenarioId@modelName@viewId`，模型名称按正式modelBinding.modelName解析，不以内部表键替代；局部`modelName@viewId`必须有明确主场景。装载期间销毁会清理迟到数据，脚本上下文与回执受代次和销毁边界约束。

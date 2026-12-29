@@ -14,7 +14,7 @@ import {expect, expectTypeOf, it} from 'vitest'
 import type {ExcelTargetBinding} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/submission'
 import type {readRegisteredRecords} from '@/platform-adapters/data-space/registered-table'
 import {isJsonLiteralValue,parseJsonValue} from '@spark-appworks/spark-json-document'
-import {type BlueprintCandidateCommand, blueprintObservation, captureBlueprintUpdates, readBlueprintBatch, BLUEPRINT_NAVIGATION_OPEN_MODES, isRootBlueprintParent, prepareScenarioDefinitionSave} from '@spark-appworks/spark-project-model'
+import {captureBlueprintReceipt,type BlueprintReceiptCheck,type BlueprintSaveReceipt,type BlueprintCandidateCommand, blueprintObservation, captureBlueprintUpdates, readBlueprintBatch, BLUEPRINT_NAVIGATION_OPEN_MODES, isRootBlueprintParent, prepareScenarioDefinitionSave} from '@spark-appworks/spark-project-model'
 
 it('imports the JSON scalar contract used by ClassModel through the package root', () => {
   expect(parseJsonValue('9007199254740993',{unsafeInteger:'string'})).toBe('9007199254740993')
@@ -316,4 +316,17 @@ it('执行人缺列和可读空值分别建模，不可省略读取状态',()=>{
   expectTypeOf<Actor>().toEqualTypeOf<Readonly<{read:'unavailable'}|{read:'visible';value:string|null}>>()
   expectTypeOf<{read:'visible'}>().not.toExtend<Actor>()
   expectTypeOf<{value:null}>().not.toExtend<Actor>()
+})
+
+it('策划批次接收方、目标键和原回执来源不能省略',()=>{
+  expect(captureBlueprintReceipt).toBeTypeOf('function')
+  type Input=Parameters<typeof captureBlueprintReceipt>[0]
+  expectTypeOf<ReturnType<typeof captureBlueprintReceipt>>().toEqualTypeOf<BlueprintReceiptCheck>()
+  expectTypeOf<Omit<Input,'view'>>().not.toExtend<Input>()
+  expectTypeOf<Omit<Input,'receive'>>().not.toExtend<Input>()
+  expectTypeOf<Omit<Input,'commands'>>().not.toExtend<Input>()
+  expectTypeOf<Parameters<Input['receive']>[0]>().toEqualTypeOf<BlueprintSaveReceipt>()
+  expectTypeOf<BlueprintSaveReceipt['source']>().toEqualTypeOf<'direct'|'verified'>()
+  expectTypeOf<Omit<BlueprintSaveReceipt,'updatedNodeIds'>>().not.toExtend<BlueprintSaveReceipt>()
+  expectTypeOf<Omit<BlueprintSaveReceipt,'createdNodeIds'>>().not.toExtend<BlueprintSaveReceipt>()
 })

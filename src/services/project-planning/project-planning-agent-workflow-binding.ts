@@ -18,7 +18,7 @@ import type {
   ProjectWorkspace,
   ProjectBlueprintTreeNodeData,
 } from '@spark-appworks/spark-project-model'
-import { decodeProjectBlueprintRows, encodeProjectBlueprintFields } from '@spark-appworks/spark-project-model'
+import { captureBlueprintReceipt, type BlueprintSaveReceipt, decodeProjectBlueprintRows, encodeProjectBlueprintFields } from '@spark-appworks/spark-project-model'
 import type { BlueprintLeafMoveBatchCommand, BlueprintNodeFormData, BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import { matchesReviewedBlueprint, planProjectBlueprintReplacement, type ProjectBlueprintReplacementCommand, type ProjectBlueprintReplacementPlan } from './project-planning-blueprint-diff'
 import { normalizeToolName } from '../tool-name-shared'
@@ -139,8 +139,8 @@ export type ProjectPlanningAgentWorkflowBindingOptions = Readonly<{
   blueprintDataView?: BlueprintWorkspaceDataView
   /** 本次 AI run 内，按项目身份读取已确认的 DataView completion result；作用域不跨 run。 */
   getDataViewCompletionResult?: (projectId: string) => ProjectPlanningCompletionResult | undefined
-  /** 修改回执和逐行回读均核实后通知原请求。原批次复验成功也通过此入口。 */
-  onUpdateBatchConfirmed?:()=>void
+  /** 原提交收到完整回执即通知本次请求。树回读和策划完成另核。 */
+  onBlueprintReceipt?:(receipt:BlueprintSaveReceipt)=>void
   /** 仅在 DataView receipt 与正式树回读确认后记录本次 completion result。 */
   onDataViewCompletionConfirmed?: (projectId: string, result: ProjectPlanningCompletionResult) => void
   /** 命令开始前核对原查询，命令内部重查后只核对项目，查询代次由命令自身守卫。 */
@@ -174,7 +174,7 @@ export type ProjectPlanningBlueprintFacade = Readonly<{
 }> & Readonly<Record<string, unknown>>
 
 type ProjectPlanningBlueprintGuardOptions = Pick<ProjectPlanningAgentWorkflowBindingOptions,
-  'blueprintDataView' | 'getDataViewCompletionResult' | 'onDataViewCompletionConfirmed' | 'onUpdateBatchConfirmed'
+  'blueprintDataView' | 'getDataViewCompletionResult' | 'onDataViewCompletionConfirmed' | 'onBlueprintReceipt'
   | 'assertPlanningInput' | 'reviewBlueprintChanges' | 'tryBeginDataViewBlueprintWrite' | 'onRepeatedDataViewBlueprintWrite'>
   & Pick<AiAgentRuntimeContext, 'toolCall'>
 
@@ -335,7 +335,7 @@ export function resolveProjectPlanningDomainRoot(
     ...(options.reviewBlueprintChanges === undefined ? {} : { reviewBlueprintChanges: options.reviewBlueprintChanges }),
     ...(options.blueprintDataView === undefined ? {} : { blueprintDataView: options.blueprintDataView }),
     ...(options.getDataViewCompletionResult === undefined ? {} : { getDataViewCompletionResult: options.getDataViewCompletionResult }),
-    ...(options.onUpdateBatchConfirmed ? {onUpdateBatchConfirmed:options.onUpdateBatchConfirmed} : {}),
+    ...(options.onBlueprintReceipt ? {onBlueprintReceipt:options.onBlueprintReceipt} : {}),
     ...(options.onDataViewCompletionConfirmed === undefined ? {} : { onDataViewCompletionConfirmed: options.onDataViewCompletionConfirmed }),
     ...(options.tryBeginDataViewBlueprintWrite === undefined ? {} : { tryBeginDataViewBlueprintWrite: options.tryBeginDataViewBlueprintWrite }),
     ...(options.onRepeatedDataViewBlueprintWrite === undefined ? {} : { onRepeatedDataViewBlueprintWrite: options.onRepeatedDataViewBlueprintWrite }),
@@ -449,6 +449,9 @@ function guardProjectPlanningBlueprint(
       options.assertPlanningInput?.('start')
     }
     // 混合预检会选行，移动预检会重查。两者都要在实际暂存前复核原树，再占用本轮写入机会。
+    const receipt=options.onBlueprintReceipt?captureBlueprintReceipt({
+      projectId:owner.projectId,view:owner.view,commands:plan.commands,receive:options.onBlueprintReceipt,
+    }):undefined
     const afterCreate = () => options.assertPlanningInput?.('stage')
     const beginReviewedBatch = (): boolean => {
       assertUnchangedTree()
@@ -472,7 +475,7 @@ function guardProjectPlanningBlueprint(
           throw new Error(`当前 DataView 仅允许移动原树现存同项目叶节点及其必要的显式 sibling reorder：${command.nodeId}`)
         }
       }
-      await owner.applyLeafMoveBatch({beforeTree:before,commands:moves,expectedTree:plan.expectedTree,beforeStage:beginReviewedBatch})
+      await owner.applyLeafMoveBatch({beforeTree:before,commands:moves,expectedTree:plan.expectedTree,beforeStage:beginReviewedBatch,receipt})
       const confirmed=owner.treeProjection(),confirmedNodes=confirmedIndex(confirmed)
       for(const command of moves){
         const actual=confirmedNodes.get(command.nodeId),planned=requestedNodes.find(node=>node.nodeId===command.nodeId)
@@ -522,7 +525,7 @@ function guardProjectPlanningBlueprint(
         beforeStage: () => {
           if (!beginReviewedBatch()) throw new Error('one DataView command per AI run is allowed; the additional blueprint plan change was rejected before staging')
         },
-        afterCreate,
+        afterCreate,receipt,
       })
       const confirmed=owner.treeProjection(),confirmedNodes=confirmedIndex(confirmed)
       for(const command of plan.commands){
@@ -574,7 +577,7 @@ function guardProjectPlanningBlueprint(
       else throw new Error('项目策划多节点更新缺少完整 DataView 预检结果')
       try {
         await owner.saveNodes(updates.map(node=>node.nodeId),{
-          commands:plan.commands,onConfirmed:options.onUpdateBatchConfirmed,
+          commands:plan.commands,receipt,
         })
       } catch (error: unknown) {
         const pendingError = error instanceof Error ? error.message : String(error)
@@ -651,10 +654,10 @@ function guardProjectPlanningBlueprint(
         assertUnchangedTree()
       }
       ids = plannedChildren.length === 1
-        ? [await owner.addChildNode(firstChild.parentNodeId, firstChild.fields, {nodeId:firstChild.nodeId, beforeStage, afterCreate})]
+        ? [await owner.addChildNode(firstChild.parentNodeId, firstChild.fields, {nodeId:firstChild.nodeId, beforeStage, afterCreate,receipt})]
         : parentIds.size === 1
-          ? await owner.addChildNodes(firstChild.parentNodeId,plannedChildren,{beforeStage, afterCreate})
-          : await owner.addChildNodesAcrossParents(plannedChildren,{beforeStage, afterCreate})
+          ? await owner.addChildNodes(firstChild.parentNodeId,plannedChildren,{beforeStage, afterCreate,receipt})
+          : await owner.addChildNodesAcrossParents(plannedChildren,{beforeStage, afterCreate,receipt})
     } catch (error: unknown) {
       const pendingError = error instanceof Error ? error.message : String(error)
       const ownerState = owner

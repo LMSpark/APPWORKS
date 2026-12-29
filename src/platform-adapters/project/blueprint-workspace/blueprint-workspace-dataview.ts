@@ -140,7 +140,7 @@ export class BlueprintWorkspaceDataView {
       queryProjectRows: (revision, selectedNodeId) => this.#tree.queryProjectRows(revision, selectedNodeId),
       forgetLazyParent: parentId => this.#tree.forgetParent(parentId),
       hasPendingChildBatch: () => this.#batch.hasPendingBatch,
-      saveIds: (targetIds, expectedSavedCount) => this.#saves.saveIds(targetIds, expectedSavedCount),
+      saveIds: (ids, expected, receipt) => this.#saves.saveIds(ids,{expected,receipt}),
       orderValue: order => this.orderValue(order),
     }, this.#ledger)
     this.#modules = new BlueprintWorkspaceModuleCreation({
@@ -439,7 +439,16 @@ export class BlueprintWorkspaceDataView {
   }
 
   /** 在已核对的父节点下新增正式子项。 */
-  public addChildNode(parentNodeId:string,input:Record<string,unknown>,target?:string | ReviewedChildCreate):Promise<string|number>{
+  public async addChildNode(parentNodeId:string,input:Record<string,unknown>,target?:string | ReviewedChildCreate):Promise<string|number>{
+    // 策划仅采纳一个节点也沿整批复核入口，避免旧行字段不符后无法重新取证。
+    if(typeof target==='object'&&target.receipt){
+      const guard=this.view.captureReadResult()
+      await this.#tree.lazyIdle()
+      guard()
+      const [id]=await this.#batch.addChildNodesAcrossParents([{nodeId:target.nodeId,parentNodeId,fields:input}],target)
+      if(id!==target.nodeId)throw Error('采纳新增回执与原节点不符')
+      return id
+    }
     return this.#children.addChildNode(parentNodeId,input,target)
   }
 

@@ -5,7 +5,7 @@
  * AI用途：根据落点选择追加或重排，按原行键生成变更并核对涉及行的编辑许可。
  */
 import type { DataRow } from '@spark-appworks/spark-data'
-import type { ProjectBlueprintTreeData, ProjectBlueprintTreeNodeData } from '@spark-appworks/spark-project-model'
+import type { BlueprintReceiptCheck, ProjectBlueprintTreeData, ProjectBlueprintTreeNodeData } from '@spark-appworks/spark-project-model'
 import { decodeProjectBlueprintRows, encodeProjectBlueprintFields } from '@spark-appworks/spark-project-model'
 
 /** Explicit pure move/reorder command emitted by the project-planning diff. */
@@ -36,6 +36,8 @@ export type BlueprintLeafMoveBatchOptions = Readonly<{
   expectedTree: ProjectBlueprintTreeData
   /** Called after owner preflight and immediately before staging. */
   beforeStage?: () => boolean
+  /** 仅策划原请求有权接收本次移动回执。 */
+  receipt?: BlueprintReceiptCheck | undefined
 }>
 
 /** 一条重排写入所指向的正式行及其变更字段。 */

@@ -63,7 +63,7 @@ export class BlueprintWorkspaceChildBatch {
   async addChildNodesAcrossParents(requestedChildren:readonly BlueprintChildNodeCreateAtParent[],review?:BlueprintChildReview):Promise<ReadonlyArray<string|number>>{
     this.host.assertWritable()
     const children = Object.freeze(requestedChildren.map(child => Object.freeze({...child, fields: Object.freeze({...child.fields})})))
-    if(children.length<2)throw new Error('蓝图 DataView 批量新增至少需要两个叶节点')
+    if(!children.length||children.length===1&&!review?.receipt)throw new Error('蓝图 DataView 批量新增至少需要两个叶节点')
     if(this.host.isBusy()||this.host.hasUnconfirmedSave()||this.host.hasPendingChildNode()||this.#pendingChildBatch!==undefined)throw new Error('蓝图 DataView 正在保存或存在原子节点命令待核验')
     if(this.host.isDirty())throw new Error('蓝图 DataView 有未保存修改，请先保存或取消')
     if(!this.host.isTreeQueryLoaded())throw new Error('蓝图 DataView 尚未加载完整项目树，不能批量新增')
@@ -145,7 +145,7 @@ export class BlueprintWorkspaceChildBatch {
     this.#pendingChildBatch=Object.freeze({
       children,
       updates:Object.freeze([]),
-      ids:Object.freeze(ids),expected,outgoing:this.capturePendingChildBatchOutgoing(ids),state:'unknown',submitted:true})
+      ids:Object.freeze(ids),expected,receipt:review?.receipt,outgoing:this.capturePendingChildBatchOutgoing(ids),state:'unknown',submitted:true})
     await this.dispatchPendingChildBatch(this.#pendingChildBatch)
     await this.verifyPendingChildBatch()
     return ids
@@ -260,7 +260,7 @@ export class BlueprintWorkspaceChildBatch {
       if(rollbackErrors.length)throw new Error(`蓝图混合暂存失败且清理未确认；原 IDs/patch 已锁定：${rollbackErrors.join('；')}`)
       throw error
     }
-    this.#pendingChildBatch=Object.freeze({...pending,outgoing:this.capturePendingChildBatchOutgoing(ids),state:'unknown',submitted:true})
+    this.#pendingChildBatch=Object.freeze({...pending,receipt:review?.receipt,outgoing:this.capturePendingChildBatchOutgoing(ids),state:'unknown',submitted:true})
     await this.dispatchPendingChildBatch(this.#pendingChildBatch)
     await this.verifyPendingChildBatch()
     return children.map(child=>child.nodeId)
@@ -276,7 +276,8 @@ export class BlueprintWorkspaceChildBatch {
         if (this.#pendingChildBatch !== pending) throw Error('原蓝图新增批次已变化')
       }
       this.assertPendingChildBatchReadyForRetry(pending)
-      this.#pendingChildBatch=Object.freeze({...pending,state:'unknown'})
+      // 明确未应用后的另一次人工提交不能补签原策划请求。
+      this.#pendingChildBatch=Object.freeze({...pending,receipt:undefined,state:'unknown'})
       await this.dispatchPendingChildBatch(this.#pendingChildBatch)
       return this.verifyPendingChildBatch()
     }
@@ -300,7 +301,13 @@ export class BlueprintWorkspaceChildBatch {
     if(original.state==='unknown'){
       if(!this.host.hasUnconfirmedSave())throw Error('蓝图 DataView 批量新增未知回执已失去原查询捕获；拒绝重放')
       // DataSet 持有原日志和精确键。只有原请求仍在待核验时才可经该入口复查。
-      await this.dispatchPendingChildBatch(original)
+      if(original.receipt){
+        const state=await original.receipt.verify(this.view)
+        if(this.#pendingChildBatch!==original)throw Error('原蓝图批次已变化')
+        if(state==='unknown')throw Error('原批新增回执待核验')
+        this.#pendingChildBatch=Object.freeze({...original,state:state==='confirmed'?'accepted':'not-applied'})
+        if(state==='not-applied')throw Error('原批新增明确未应用，请重新核对')
+      }else await this.dispatchPendingChildBatch(original)
     }
     const pending=this.#pendingChildBatch
     if(pending?.ids!==original.ids||this.host.hasUnconfirmedSave())throw Error('原蓝图批次已变化或回执待核验')
@@ -356,7 +363,8 @@ export class BlueprintWorkspaceChildBatch {
     const captured=this.#pendingChildBatch
     if(captured!==pending)throw new Error('蓝图 DataView 原批次在派发前已变化')
     try{
-      const result=await this.dataSet.saveChanges({views:[{tableName:this.view.tableName,viewId:this.view.viewId,ids:[...pending.ids]}]})
+      const save=()=>this.dataSet.saveChanges({views:[{tableName:this.view.tableName,viewId:this.view.viewId,ids:[...pending.ids]}]})
+      const result=await (pending.receipt?pending.receipt.observe(this.view,pending.ids,save):save())
       assertBlueprintBatchSaveCounts({result,view:this.view,expectedCreated:pending.children.length,expectedSaved:pending.updates.length})
       if(this.#pendingChildBatch!==pending)throw new Error('蓝图 DataView 原批次回执身份已变化')
       this.#pendingChildBatch=Object.freeze({...pending,state:'accepted'})

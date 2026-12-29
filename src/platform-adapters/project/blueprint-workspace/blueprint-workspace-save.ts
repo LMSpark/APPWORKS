@@ -8,7 +8,7 @@
 import {DictionaryChoiceDraft, type DictionaryChoiceCheck, type DictionaryChoiceField} from '@spark-appworks/spark-reference-data'
 import * as SparkData from '@spark-appworks/spark-data'
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
-import {captureBlueprintUpdates,type BlueprintBatchReadback,type BlueprintUpdateBatch,type BlueprintCandidateCommand} from '@spark-appworks/spark-project-model'
+import {captureBlueprintUpdates,type BlueprintBatchReadback,type BlueprintUpdateBatch,type BlueprintReceiptCheck,type BlueprintCandidateCommand} from '@spark-appworks/spark-project-model'
 import {describeBlueprintBatch} from './blueprint-workspace-child-batch'
 import {LowcodeApiError} from '@/platform-adapters/api'
 import type {BlueprintWorkspaceHost} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-host'
@@ -45,12 +45,20 @@ export type BlueprintSaveHost = BlueprintWorkspaceHost & Readonly<{
   clearPendingRoot: () => void
 }>
 
-/** 一次人工采纳的完整修改范围。只通知本批正式回执和全部目标读回均已确认。 */
+/** 一次人工采纳的完整修改范围。只核本次原回执，逐节点与整树另读。 */
 export type BlueprintUpdateApproval=Readonly<{
   /** 原批准的命令，不能从暂存值重新生成。 */
   commands:readonly BlueprintCandidateCommand[]
   /** 仅执行中的策划请求接收，不能跨刷新保存为结论。 */
-  onConfirmed:(()=>void)|undefined
+  receipt:BlueprintReceiptCheck|undefined
+}>
+
+/** 更新捕获或移动行数均与原次接收方绑定。 */
+type BlueprintWriteScope=Readonly<{
+  /** 纯修改逐字段核对，移动核实际行数。 */
+  expected:number|BlueprintUpdateBatch
+  /** 手工编辑没有策划接收方。 */
+  receipt:BlueprintReceiptCheck|undefined
 }>
 
 /** 蓝图节点保存与回读协作者。 */
@@ -59,8 +67,6 @@ export class BlueprintWorkspaceSave {
   #publicationAwaitingReceipt = false
   #acceptedReceiptPending = false
 
-  // 绑定本次捕获对象，不按可复用的节点键或当前选中行交接迟到回执。
-  readonly #confirmations=new WeakMap<BlueprintUpdateBatch,()=>void>()
   readonly #reviewedRows=new WeakSet<DataRow>()
   #navigation: DictionaryChoiceDraft | undefined
   #choiceFields: readonly DictionaryChoiceField[] = []
@@ -140,8 +146,7 @@ export class BlueprintWorkspaceSave {
       for(const row of this.view.rows)if(typeof row['rowid']==='string'&&ids.has(row['rowid']))this.#reviewedRows.add(row)
     }
     const updates=captureBlueprintUpdates({projectId:this.projectId,view:this.view,nodeIds,...(approval?{approved:approval.commands}:{})})
-    if(approval?.onConfirmed)this.#confirmations.set(updates,approval.onConfirmed)
-    await this.saveIds([...updates.nodeIds],updates)
+    await this.saveIds([...updates.nodeIds],{expected:updates,receipt:approval?.receipt})
   }
 
   /** 只核原批，已释放的旧按钮不能接管下一批同键修改。 */
@@ -174,6 +179,17 @@ export class BlueprintWorkspaceSave {
 
   /** 仅当原日志中的唯一视图和行集均匹配时查询原回执。失败或计数异常只能观察现值。 */
   private async verifyUpdateReceipt(updates:BlueprintUpdateBatch):Promise<void>{
+    const receipt=this.ledger.receipt
+    if(receipt){
+      const state=await receipt.verify(this.view)
+      if(this.ledger.updates!==updates)throw Error('原蓝图修改批次已变化')
+      if(state==='not-applied'){
+        this.ledger.clear()
+        throw Error('蓝图修改明确未应用，请重新核对后办理')
+      }
+      if(state==='confirmed')this.#acceptedReceiptPending=true
+      return
+    }
     const {views}=this.dataSet.saveJournal
     const [entry]=views
     if(views.length!==1||entry?.state!=='unknown'||entry.tableName!==this.view.tableName||entry.viewId!==this.view.viewId
@@ -217,9 +233,6 @@ export class BlueprintWorkspaceSave {
       check()
       this.ledger.clear()
       this.#acceptedReceiptPending=false
-      const notify=this.#confirmations.get(updates)
-      this.#confirmations.delete(updates)
-      notify?.()
     }
     return result
   }
@@ -276,8 +289,10 @@ export class BlueprintWorkspaceSave {
   }
 
   /** 仅提交本次明确指定的行键。 */
-  async saveIds(targetIds?:Array<string|number>,expected?:number|BlueprintUpdateBatch,progress?:SelectedNodeSaveProgress): Promise<void> {
+  async saveIds(targetIds?:Array<string|number>,scope?:number|BlueprintWriteScope,progress?:SelectedNodeSaveProgress): Promise<void> {
     this.host.assertWritable()
+    const expected=typeof scope==='object'?scope.expected:scope
+    const receipt=typeof scope==='object'?scope.receipt:undefined
     const updates=typeof expected==='object'?expected:undefined
     const expectedSavedCount=typeof expected==='number'?expected:undefined
     this.#choiceState = undefined
@@ -293,7 +308,18 @@ export class BlueprintWorkspaceSave {
       if(this.ledger.updates)return this.confirmUpdates(this.ledger.updates)
       if(updates)throw Error('请先核验原蓝图提交')
       if (this.#publicationAwaitingReceipt) throw new Error('发布指针原提交缺少权威保存回执，请按原请求核验')
-      if (this.host.hasUnconfirmedSave()) {
+      if(this.host.hasUnconfirmedSave()&&this.ledger.receipt){
+        const original=this.ledger.receipt
+        const state=await original.verify(this.view)
+        if(original!==this.ledger.receipt)throw Error('原移动批次已变化')
+        if(state==='not-applied'){
+          this.ledger.clear()
+          throw Error('原移动明确未应用，请重新核对')
+        }
+        if(state!=='confirmed')throw Error('原移动回执仍待核验')
+        this.#acceptedReceiptPending=true
+        this.host.assertTarget(revision,targetNodeId)
+      } else if (this.host.hasUnconfirmedSave()) {
         const recovered = await this.dataSet.saveChanges({
           ...(this.ledger.applyEditingRows === false ? {applyEditingRows: false} : {}),
           views: [{tableName: this.view.tableName, viewId: this.view.viewId, ids: this.ledger.ids}],
@@ -441,13 +467,14 @@ export class BlueprintWorkspaceSave {
       }
     }
     this.ledger.stage([...changedIds], verification, {
-      updates,readChoices: choices?.readback,
+      updates,receipt,readChoices: choices?.readback,
       originalDataSpaceBindings: new Map([...bindings].map(([id, binding]) => [id, binding.previous])),
       applyEditingRows: false,
     })
     this.#publicationAwaitingReceipt = progress !== undefined
-    const result = await this.dataSet.saveChanges({applyEditingRows: false,
-      views: [{tableName: this.view.tableName, viewId: this.view.viewId, ids: changedIds}]}).catch(error => {
+    const save = () => this.dataSet.saveChanges({applyEditingRows: false,
+      views: [{tableName: this.view.tableName, viewId: this.view.viewId, ids: changedIds}]})
+    const result = await (receipt?receipt.observe(this.view,changedIds,save):save()).catch(error => {
       if (!this.host.hasUnconfirmedSave() && (error instanceof SparkData.DataSetSavePreflightError
         || (progress && (error instanceof SparkData.DataSpaceApiError || (error instanceof LowcodeApiError && error.code !== 0))))) {
         this.#publicationAwaitingReceipt = false
@@ -468,7 +495,7 @@ export class BlueprintWorkspaceSave {
       this.host.assertTarget(revision,targetNodeId)
       return this.confirmUpdates(updates)
     }
-    if(!progress && (result.success||(result.data?.createdCount??0)>0||(result.data?.savedCount??0)>0||(result.data?.deletedCount??0)>0))this.#acceptedReceiptPending=true
+    if(!progress && (result.success||!receipt&&((result.data?.createdCount??0)>0||(result.data?.savedCount??0)>0||(result.data?.deletedCount??0)>0)))this.#acceptedReceiptPending=true
     this.host.assertTarget(revision, targetNodeId)
     if (!result.success) {
       if (!this.host.hasUnconfirmedSave() && !this.#acceptedReceiptPending && !this.#publicationAwaitingReceipt) {

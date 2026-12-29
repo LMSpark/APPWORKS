@@ -1,4 +1,5 @@
 import {describe, expect, it, vi} from 'vitest'
+import {captureBlueprintReceipt} from '@spark-appworks/spark-project-model'
 import {blueprintChoiceFields, navigationChoiceKeys} from '@/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-choice-keys'
 import {DataSet, DataSpaceApiError, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
@@ -403,14 +404,17 @@ describe('BlueprintWorkspaceDataView direct DataSet contract',()=>{
       {kind:'move' as const,nodeId:'NAV-BOUND-2',previousParentNodeId:'NAV-ROOT',parentNodeId:'NAV-GROUP',depth:2,siblingIndex:0,fields:{prowid:'NAV-GROUP',FunOrderValue:0}},
       {kind:'reorder' as const,nodeId:'NAV-OTHER',previousParentNodeId:'NAV-ROOT',parentNodeId:'NAV-ROOT',depth:1,siblingIndex:1,fields:{FunOrderValue:1}},
     ]
-    await fixture.owner.applyLeafMoveBatch({beforeTree:before,commands,expectedTree:expected})
+    const receive=vi.fn()
+    const receipt=captureBlueprintReceipt({projectId:PROJECT,view:fixture.view,commands,receive})
+    await fixture.owner.applyLeafMoveBatch({beforeTree:before,commands,expectedTree:expected,receipt})
+    expect(receive).toHaveBeenCalledWith({projectId:PROJECT,source:'direct',createdNodeIds:[],updatedNodeIds:commands.map(item=>item.nodeId)})
     expect(fixture.saveRequests).toHaveLength(1)
     expect([...fixture.saveRequests[0]?.ids??[]].sort()).toEqual(['NAV-BOUND','NAV-BOUND-2','NAV-OTHER'])
     expect(findNode(fixture.owner.treeProjection(),'NAV-BOUND-2')?.parentNodeId).toBe('NAV-GROUP')
     expect(fixture.owner.dirty).toBe(false)
   })
 
-  it('keeps an unknown multi-row move receipt pending and verifies the original ids without replay',async()=>{
+  it.each(['ordinary','planning'])('移动回执丢失只核原始多行，不重发 %s',async mode=>{
     const fixture=createFixture({unknownFirstSave:true})
     const before=await fixture.owner.loadProjectTree(),group=findNode(before,'NAV-GROUP'),bound=findNode(before,'NAV-BOUND'),bound2=findNode(before,'NAV-BOUND-2'),other=findNode(before,'NAV-OTHER')
     const expected={...before,children:[{...group,children:[withPosition(bound2,'NAV-GROUP',0)]},withPosition(other,'NAV-ROOT',1),withPosition(bound,'NAV-ROOT',2)]}
@@ -419,11 +423,20 @@ describe('BlueprintWorkspaceDataView direct DataSet contract',()=>{
       {kind:'move' as const,nodeId:'NAV-BOUND-2',previousParentNodeId:'NAV-ROOT',parentNodeId:'NAV-GROUP',depth:2,siblingIndex:0,fields:{prowid:'NAV-GROUP',FunOrderValue:0}},
       {kind:'reorder' as const,nodeId:'NAV-OTHER',previousParentNodeId:'NAV-ROOT',parentNodeId:'NAV-ROOT',depth:1,siblingIndex:1,fields:{FunOrderValue:1}},
     ]
-    await expect(fixture.owner.applyLeafMoveBatch({beforeTree:before,commands,expectedTree:expected})).rejects.toThrow('transport timeout after apply')
+    const receive=vi.fn()
+    const receipt=mode==='planning'?captureBlueprintReceipt({projectId:PROJECT,view:fixture.view,commands,receive}):undefined
+    await expect(fixture.owner.applyLeafMoveBatch({beforeTree:before,commands,expectedTree:expected,receipt})).rejects.toThrow('transport timeout after apply')
     expect(fixture.owner.hasPendingBlueprintCommand).toBe(true)
     const originalIds=['NAV-BOUND','NAV-BOUND-2','NAV-OTHER']
     expect([...fixture.saveRequests[0]?.ids??[]].sort()).toEqual(originalIds)
     expect(()=>fixture.owner.cancel()).toThrow('不能取消')
+    if(mode==='planning'){
+      await expect(fixture.owner.save()).rejects.toThrow('待核验')
+      expect(receive).not.toHaveBeenCalled()
+      expect(fixture.verificationIds).toEqual([])
+      expect(fixture.writeCount()).toBe(1)
+      return
+    }
     await fixture.owner.save()
     expect(fixture.saveRequests).toHaveLength(1)
     expect(fixture.verificationIds).toEqual([originalIds])
@@ -1021,4 +1034,50 @@ it.each(['summary', 'fraction', 'success'])('拒绝不一致的蓝图发布回�
     expect(progress.accepted).not.toHaveBeenCalled()
     expect(fixture.writeCount()).toBe(1)
   } finally {dataSet.destroy()}
+})
+
+it.each(['single','siblings','parents','mixed','lost','lostSingle'])('采纳新增后按原请求区分服务回执和整树回读 %s',async mode=>{
+  const single=mode==='single'||mode==='lostSingle'
+  const fields=['SysId','prowid','name','FunOrderValue']
+  const fixture=createFixture({allowChild:true,unknownFirstSave:mode.startsWith('lost'),editableByRow:{'NAV-ROOT':fields,'NAV-GROUP':fields,'NAV-OTHER':['memo']}})
+  const {owner,dataSet}=fixture
+  await owner.loadProjectTree()
+  await owner.load('NAV-OTHER')
+  const leaf=owner.nodeData()
+  const child={nodeId:'NEW-1',parentNodeId:'NAV-ROOT',fields:{name:'新增一',FunOrderValue:3}}
+  const second={nodeId:'NEW-2',parentNodeId:mode==='siblings'?'NAV-ROOT':'NAV-GROUP',fields:{name:'新增二',FunOrderValue:4}}
+  const createdNodeIds=single||mode==='mixed'?['NEW-1']:['NEW-1','NEW-2']
+  const updatedNodeIds=mode==='mixed'?['NAV-OTHER']:[]
+  const commands=[...createdNodeIds.map(nodeId=>({kind:'create' as const,nodeId})),...updatedNodeIds.map(nodeId=>({kind:'update' as const,nodeId}))]
+  const receive=vi.fn()
+  const receipt=captureBlueprintReceipt({projectId:PROJECT,view:fixture.view,commands,receive})
+  const review={beforeStage:vi.fn(),afterCreate:vi.fn(),receipt}
+  const save=dataSet.saveChanges.bind(dataSet)
+  const revise=(name:string)=>{
+    const index=fixture.rows.findIndex(row=>row['rowid']==='NEW-1')
+    if(index<0)throw Error('未找到原新增')
+    fixture.rows[index]={...fixture.rows[index],name}
+  }
+  const writes=vi.spyOn(dataSet,'saveChanges').mockImplementationOnce(async input=>{
+    const result=await save(input)
+    revise('后到变更')
+    return result
+  })
+  const command=single?owner.addChildNode('NAV-ROOT',child.fields,{nodeId:child.nodeId,...review})
+    :mode==='mixed'?owner.addAndUpdateChildNodes([child],[{...leaf,capability:{...leaf.capability,description:'新说明'}}],review)
+      :mode==='siblings'?owner.addChildNodes('NAV-ROOT',[child,second],review):owner.addChildNodesAcrossParents([child,second],review)
+  await expect(command).rejects.toThrow()
+  expect(writes).toHaveBeenCalledOnce()
+  if(mode.startsWith('lost')){
+    const verify=owner.capturePendingBatchVerification()!
+    await expect(verify()).rejects.toThrow('待核验')
+    expect(receive).not.toHaveBeenCalled()
+    expect(fixture.verificationIds).toEqual([])
+  }else{
+    expect(receive).toHaveBeenCalledWith({projectId:PROJECT,source:'direct',createdNodeIds,updatedNodeIds})
+    revise('新增一')
+    expect((await owner.capturePendingBatchVerification()!()).complete).toBe(true)
+    expect(receive).toHaveBeenCalledOnce()
+  }
+  expect(writes).toHaveBeenCalledOnce()
 })

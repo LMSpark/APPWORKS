@@ -556,12 +556,12 @@ describe('ai-turn-bridge', () => {
     expect(bridge.start).toHaveBeenCalledOnce()
   })
 
-  it.each(['before','posted','lost','confirmed','pending','empty'])('第二轮采纳后按服务原次接手蓝图，替换定位不留下两份 %s',async mode=>{
+  it.each(['before','posted','lost','confirmed','pending','accepted','empty'])('第二轮采纳后按服务原次接手蓝图，替换定位不留下两份 %s',async mode=>{
     const connection=lease(1),receive=vi.fn()
     bridge.wait.mockResolvedValue(connection.value)
     let confirmed=mode==='confirmed'
     const callbacks=createAiAgentTurnCallbacks({receipt:{projectId:'P',requestId:'req',scenarioId:'space',receive,
-      blueprintConfirmed:()=>confirmed,guard:()=>undefined}})
+      blueprintStatus:()=>confirmed?'complete':mode==='accepted'?'accepted':'unconfirmed',guard:()=>undefined}})
     try{
       const initial=callbacks.executeTurn(input())
       await vi.waitFor(()=>expect(bridge.start).toHaveBeenCalledOnce())
@@ -583,15 +583,15 @@ describe('ai-turn-bridge', () => {
       const staged=window.sessionStorage.getItem(key)!
       expect(staged).toContain('choice')
       expect(staged).not.toMatch(/未公开|return 2|dispatch|token/)
-      if(['confirmed','pending','empty'].includes(mode)){
+      if(['confirmed','pending','accepted','empty'].includes(mode)){
         await callbacks.appendMessages({...appendInput(),turn:sub,messages:[{role:'tool',tool_call_id:'SECOND',content:'实际回包'}]})
         emit(1,{...serverTool('SSE-TURN_1_0'),name:'llm-frame',data:{content:mode==='empty'?'':'reply'},event:{name:'llm-frame',terminal:true}})
         await callbacks.executeTurn({...input(),turn:{...turn,turnId:'THIRD'},continuationOf:sub.turnId})
         callbacks.releaseBlueprintCheck()
-        const expected=mode==='confirmed'?[]:mode==='pending'?['SSE-TURN_1_0']:['SSE-TURN_1','SSE-TURN_1_0']
+        const expected=mode==='confirmed'?[]:mode!=='empty'?['SSE-TURN_1_0']:['SSE-TURN_1','SSE-TURN_1_0']
         expect(restorePlanningToolChecks('P').map(item=>item.pendingTurnId).sort()).toEqual(expected)
         expect(receive).toHaveBeenCalledTimes(expected.length)
-        if(mode==='pending'){
+        if(mode==='pending'||mode==='accepted'){
           const rows=createBlueprintRuntimeDataSet('P').snapshotRows()
           rows.find(row=>row['rowid']==='CHILD-A')!['memo']='未公开的候选正文'
           const fixture=createBlueprintRuntimeDataSet('P',undefined,{sharedRows:rows})
@@ -612,6 +612,17 @@ describe('ai-turn-bridge', () => {
               .mockResolvedValueOnce(JSON.stringify({Code:200,Result:history.map((row,i)=>({...row,seq:i+1,id:i+1,conversationId:head.id}))}))
               .mockResolvedValueOnce({Code:200,Result:head})
             return entry.inspect({scenarioId:'space',guard:()=>undefined,blueprintView:owner.view})
+          }
+          if(mode==='accepted'){
+            const child=rows.find(row=>row['rowid']==='CHILD-A')!
+            child['memo']='已被再次修改'
+            expect(await check(original)).toMatchObject({nodes:[{nodeId:'CHILD-A',state:'different'}],blueprintReceipt:'confirmed'})
+            expect(restorePlanningToolChecks('P')).toHaveLength(1)
+            child['memo']='未公开的候选正文'
+            expect(await check(original)).toMatchObject({nodes:[{nodeId:'CHILD-A',state:'matched'}],blueprintReceipt:'confirmed'})
+            expect(restorePlanningToolChecks('P')).toHaveLength(0)
+            expect(fixture.readWriteCount()).toBe(0)
+            return
           }
           expect(await check(original)).toMatchObject({origin:'continued',replyObserved:true,nodes:[{nodeId:'CHILD-A',state:'matched'}],blueprintReceipt:'unconfirmed'})
           confirmed=true

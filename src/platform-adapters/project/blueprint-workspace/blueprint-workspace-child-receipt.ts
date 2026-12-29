@@ -4,6 +4,7 @@
  * 边界：只有类型，不持有状态；状态本身分别由单节点与批量协作者独占。
  * AI用途：区分单项回执阶段与批量命令快照，恢复时沿用原目标与字段。
  */
+import type {BlueprintReceiptCheck} from '@spark-appworks/spark-project-model'
 import type {BlueprintChildNodeCreateAtParent} from './blueprint-child-node'
 
 /** 单个子节点新增的回执阶段：待派发结果、结果未知、已被服务接纳。 */
@@ -25,4 +26,6 @@ export type PendingChildCreateBatch=Readonly<{
   state:'unknown'|'accepted'|'not-applied'|'blocked'
   /** 标记本批请求是否已经提交。 */
   submitted:boolean
+  /** 仅在原人工采纳的这一次保存中使用。 */
+  receipt?:BlueprintReceiptCheck|undefined
 }>

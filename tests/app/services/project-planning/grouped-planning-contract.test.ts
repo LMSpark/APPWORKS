@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createAppAgentWorkflowRuntimeBindings } from '@/services/ai/agent-workflow-bindings'
 import { createAgentWorkflowDefinitionFromDesign } from '@/services/workflow-design-definition'
 import { createScopedPlanningFacade, evaluateProjectPlanningToolGate, resolveProjectPlanningDomainRoot } from '@/services/project-planning/project-planning-agent-workflow-binding'
-import { ProjectWorkspace } from '@spark-appworks/spark-project-model'
+import { captureBlueprintReceipt, ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import type { ProjectBlueprintTreeData, ProjectBlueprintTreeNodeData } from '@spark-appworks/spark-project-model'
 import { decodeProjectBlueprintRows } from '@spark-appworks/spark-project-model'
 
@@ -237,7 +237,7 @@ describe('projectPlanning formal node input', () => {
     expect(otherProjectFacade.completeProjectPlanning()).toMatchObject({ ok: false, code: 'PROJECT_PLANNING_BLUEPRINT_NOT_WRITTEN' })
   })
 
-  it.each(['draft','diff','later','unknown','clean'])('单节点采纳核原批准范围及回执，只由原批完成后通知 %s',async mode=>{
+  it.each(['draft','diff','later','unknown','clean'])('单节点采纳核原批准范围及回执，原批回执与现值分开通知 %s',async mode=>{
     const rows=createBlueprintRuntimeDataSet('APP-A').snapshotRows()
     const fixture=createBlueprintRuntimeDataSet('APP-A',undefined,{sharedRows:rows},mode==='unknown')
     const owner=new BlueprintWorkspaceDataView(fixture.dataSet,'APP-A',()=>undefined)
@@ -246,7 +246,8 @@ describe('projectPlanning formal node input', () => {
     const onConfirmed=vi.fn()
     const commands=[{kind:'update',nodeId:'CHILD-A',parentNodeId:'ROOT-A',fields:{memo:'采纳'}}] as const
     owner.view.updateEditingValue('CHILD-A','memo',mode==='diff'?'手改':'采纳')
-    const send=()=>owner.saveNodes(['CHILD-A'],{commands,onConfirmed})
+    const receipt=captureBlueprintReceipt({projectId:'APP-A',view:owner.view,commands,receive:onConfirmed})
+    const send=()=>owner.saveNodes(['CHILD-A'],{commands,receipt})
     const child=rows.find(row=>row['rowid']==='CHILD-A')!
     if(mode==='draft')child['memo']='并发修改'
     if(mode==='draft'||mode==='diff'){
@@ -269,11 +270,11 @@ describe('projectPlanning formal node input', () => {
     if(mode==='clean')await send()
     else{
       await expect(send()).rejects.toThrow()
-      expect(onConfirmed).not.toHaveBeenCalled()
+      expect(onConfirmed).toHaveBeenCalledTimes(mode==='later'?1:0)
       const verify=owner.capturePendingBatchVerification()!
       if(mode==='later'){
         expect((await verify()).complete).toBe(false)
-        expect(onConfirmed).not.toHaveBeenCalled()
+        expect(onConfirmed).toHaveBeenCalledOnce()
         child['memo']='采纳'
         expect((await verify()).complete).toBe(true)
         await expect(verify()).rejects.toThrow()
@@ -284,10 +285,10 @@ describe('projectPlanning formal node input', () => {
   })
 
 
-  it.each(['same','conflict'])('策划工作区采纳一个叶节点经原 DataView 保存且只回告本请求 %s',async mode=>{
+  it.each(['same','conflict','later','lost'])('策划工作区采纳一个叶节点经原 DataView 保存且只回告本请求 %s',async mode=>{
     const projectId='APP-A',editor=new ProjectWorkspace({projectId,blueprint:{}})
     const rows=createBlueprintRuntimeDataSet(projectId).snapshotRows()
-    const fixture=createBlueprintRuntimeDataSet(projectId,undefined,{sharedRows:rows})
+    const fixture=createBlueprintRuntimeDataSet(projectId,undefined,{sharedRows:rows},mode==='lost')
     const owner=new BlueprintWorkspaceDataView(fixture.dataSet,projectId,()=>undefined)
     await owner.loadProjectTree()
     const tree=owner.treeProjection()
@@ -295,7 +296,7 @@ describe('projectPlanning formal node input', () => {
     editor.project.markBlueprintClean('root')
     const confirmed=vi.fn(),child=rows.find(row=>row['rowid']==='CHILD-A')!
     const facade=resolveProjectPlanningDomainRoot({
-      getProjectPlanningEditor:()=>editor,blueprintDataView:owner,onUpdateBatchConfirmed:confirmed,
+      getProjectPlanningEditor:()=>editor,blueprintDataView:owner,onBlueprintReceipt:confirmed,
       reviewBlueprintChanges:async()=>{
         if(mode==='conflict')child['memo']='并发值'
         return true
@@ -303,6 +304,24 @@ describe('projectPlanning formal node input', () => {
     },{moduleInstanceId:projectId})
     const target=tree.children[0]!
     const apply=()=>facade.replaceBlueprintChildren({children:[{...target,capability:{...target.capability,description:'新说明'}}]})
+    const save=fixture.dataSet.saveChanges.bind(fixture.dataSet)
+    const dispatch=vi.spyOn(fixture.dataSet,'saveChanges').mockImplementationOnce(async opts=>{
+      const result=await save(opts)
+      if(mode==='later')child['memo']='另一次修改'
+      return result
+    })
+    if(mode==='later'||mode==='lost'){
+      await expect(apply()).rejects.toThrow()
+      if(mode==='later'){
+        expect(confirmed).toHaveBeenCalledWith({projectId,source:'direct',createdNodeIds:[],updatedNodeIds:['CHILD-A']})
+        expect(tree.children[0]?.capability.description).not.toBe('新说明')
+      }else expect(confirmed).not.toHaveBeenCalled()
+      const verify=owner.capturePendingBatchVerification()!
+      expect((await verify()).receipt).toBe(mode==='later'?'accepted':'unconfirmed')
+      expect(dispatch).toHaveBeenCalledOnce()
+      expect(confirmed).toHaveBeenCalledTimes(mode==='later'?1:0)
+      return
+    }
     if(mode==='conflict')await expect(apply()).rejects.toThrow()
     else expect((await apply()).children[0]?.capability.description).toBe('新说明')
     expect(fixture.readWriteCount()).toBe(mode==='conflict'?0:1)

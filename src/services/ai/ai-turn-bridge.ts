@@ -120,8 +120,8 @@ type ReceiptReceiver = Readonly<{
   scenarioId: string
   /** 已切换或释放原工作区时拒绝读回。 */
   guard: () => void
-  /** 仅原 owner 已核实人工采纳所涉的蓝图提交时为真。 */
-  blueprintConfirmed?:()=>boolean
+  /** accepted 只核原回执。完成整树回读前不能因收到流式答复而清除待核项。 */
+  blueprintStatus?:()=>'unconfirmed'|'accepted'|'complete'
   /** 原命令启动后缺少回传、连续答复或蓝图确认时移交。 */
   receive: (review: AgentToolReceipt) => void
 }>
@@ -185,7 +185,7 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
     const groups=chains.get(key)
     chains.delete(key)
     for(const item of groups??[]){
-      if(answered&&(!item.hasBlueprint||receipt?.blueprintConfirmed?.()))item.attempt.finish()
+      if(answered&&(!item.hasBlueprint||receipt?.blueprintStatus?.()==='complete'))item.attempt.finish()
       else handoff(item)
     }
   }
@@ -212,7 +212,7 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
         const attempt=beginToolRecovery({...receipt.identity.location,projectId:receipt.projectId,requestId:receipt.requestId,
           acceptedTurnId,pendingTurnId,review:captured,blueprint:target})
         const review=bindToolReview(captured,receipt.identity,{acceptedTurnId,pendingTurnId,
-          finish:attempt.finish,refreshable:attempt.stored,blueprint:target,confirmed:receipt.blueprintConfirmed})
+          finish:attempt.finish,refreshable:attempt.stored,blueprint:target,status:receipt.blueprintStatus})
         prepared={binding,target,attempt,review}
       }
     },
@@ -319,7 +319,7 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
           attempt=beginToolRecovery({...receipt.identity.location,projectId:receipt.projectId,requestId:receipt.requestId,
             acceptedTurnId,pendingTurnId,review:captured,...target},blueprint?.attempt)
           if(blueprint)prepared=undefined
-          review = bindToolReview(captured, receipt.identity, {acceptedTurnId,pendingTurnId,finish:attempt.finish,refreshable:attempt.stored,confirmed:receipt.blueprintConfirmed,...target})
+          review = bindToolReview(captured, receipt.identity, {acceptedTurnId,pendingTurnId,finish:attempt.finish,refreshable:attempt.stored,status:receipt.blueprintStatus,...target})
           const groups=chains.get(chain)??[]
           groups.push({attempt,review,hasBlueprint:!!blueprint})
           chains.set(chain,groups)
@@ -425,7 +425,7 @@ type ReceiptRecovery=Pick<AgentToolReceipt,'acceptedTurnId'|'pendingTurnId'|'ref
   /** 仅人工采纳且进入提交阶段的原工具附带节点摘要。 */
   blueprint?:BlueprintObservation
   /** 只读原请求内存中的确认状态。持久定位恢复时没有确认能力。 */
-  confirmed?:(()=>boolean)|undefined
+  status?:ReceiptReceiver['blueprintStatus']
   /** 只在本人原批完整复核且已有后续记录后清除此项。 */
   finish():void
 }>
@@ -451,7 +451,8 @@ function bindToolReview(review:AiToolReceiptReview, identity:ReturnType<typeof c
         guard()
         const nodes=binding.blueprintView?await readPlanningNodes(binding.blueprintView,target,guard).catch(()=>null):null
         guard()
-        const blueprintReceipt=turns.confirmed?.()===true?'confirmed':'unconfirmed'
+        const phase=turns.status?.()
+        const blueprintReceipt=phase==='complete'||phase==='accepted'?'confirmed':'unconfirmed'
         evidence=Object.freeze({...result,nodes,blueprintReceipt})
       }else{
         evidence=await messages

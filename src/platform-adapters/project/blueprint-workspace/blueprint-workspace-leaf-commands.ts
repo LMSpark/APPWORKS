@@ -43,7 +43,7 @@ export type BlueprintLeafCommandsHost = BlueprintWorkspaceHost & Readonly<{
   /** 是否存在尚未核验的子节点批次原命令。 */
   hasPendingChildBatch: () => boolean
   /** 仅提交本次明确指定的行键。 */
-  saveIds: (targetIds:Array<string|number>,expectedSavedCount:number) => Promise<void>
+  saveIds: (targetIds:Array<string|number>,expectedSavedCount:number,receipt:BlueprintLeafMoveBatchOptions['receipt']) => Promise<void>
   /** 确定目标节点的同级排序值。 */
   orderValue: (order:number) => number|string
 }>
@@ -177,7 +177,7 @@ export class BlueprintWorkspaceLeafCommands {
       catch(rollbackError){this.ledger.blockStage();throw new Error(`蓝图移动批次暂存失败且回滚未确认，保存已阻断：${String(rollbackError)}`)}
       throw error
     }
-    await this.host.saveIds(ids,ids.length)
+    await this.host.saveIds(ids,ids.length,options.receipt)
     assertLeafMoveReadback(this.host.treeProjection(),expectedTree)
   }
 

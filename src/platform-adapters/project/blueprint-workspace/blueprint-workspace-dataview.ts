@@ -30,7 +30,7 @@ import {BlueprintWorkspaceLeafCommands, type BlueprintLeafDeleteCommand} from '.
 import {BlueprintWorkspaceModuleCreation} from './blueprint-workspace-module-creation'
 import {BlueprintWorkspaceChildNodes, type ReviewedChildCreate, type BlueprintChildReview} from './blueprint-workspace-child-nodes'
 import {BlueprintWorkspaceChildBatch} from './blueprint-workspace-child-batch'
-import {BlueprintWorkspaceSave, type SelectedNodeSaveProgress} from './blueprint-workspace-save'
+import {BlueprintWorkspaceSave, type BlueprintUpdateApproval, type SelectedNodeSaveProgress} from './blueprint-workspace-save'
 export type {BlueprintDataSpaceImpact} from './blueprint-data-space-impact'
 export type {BlueprintNodeDataBatchItem, BlueprintNodeFormData} from './blueprint-node-form'
 export type {BlueprintChildNodeCreate, BlueprintChildNodeCreateAtParent} from './blueprint-child-node'
@@ -528,8 +528,8 @@ export class BlueprintWorkspaceDataView {
   }
 
   /** Save exactly the requested preflighted rows through this DataSet and verify every changed field. */
-  public saveNodes(nodeIds:readonly string[]):Promise<void>{
-    return this.#saves.saveNodes(nodeIds)
+  public saveNodes(nodeIds:readonly string[],approval?:BlueprintUpdateApproval):Promise<void>{
+    return this.#saves.saveNodes(nodeIds,approval)
   }
 
   /** Build the display tree strictly from the current DataView rows and their edit overlays. */

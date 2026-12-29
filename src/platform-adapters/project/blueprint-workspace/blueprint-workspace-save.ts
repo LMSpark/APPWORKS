@@ -8,7 +8,7 @@
 import {DictionaryChoiceDraft, type DictionaryChoiceCheck, type DictionaryChoiceField} from '@spark-appworks/spark-reference-data'
 import * as SparkData from '@spark-appworks/spark-data'
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
-import {captureBlueprintUpdates,type BlueprintBatchReadback,type BlueprintUpdateBatch} from '@spark-appworks/spark-project-model'
+import {captureBlueprintUpdates,type BlueprintBatchReadback,type BlueprintUpdateBatch,type BlueprintCandidateCommand} from '@spark-appworks/spark-project-model'
 import {describeBlueprintBatch} from './blueprint-workspace-child-batch'
 import {LowcodeApiError} from '@/platform-adapters/api'
 import type {BlueprintWorkspaceHost} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-host'
@@ -45,12 +45,23 @@ export type BlueprintSaveHost = BlueprintWorkspaceHost & Readonly<{
   clearPendingRoot: () => void
 }>
 
+/** 一次人工采纳的完整修改范围。只通知本批正式回执和全部目标读回均已确认。 */
+export type BlueprintUpdateApproval=Readonly<{
+  /** 原批准的命令，不能从暂存值重新生成。 */
+  commands:readonly BlueprintCandidateCommand[]
+  /** 仅执行中的策划请求接收，不能跨刷新保存为结论。 */
+  onConfirmed:(()=>void)|undefined
+}>
+
 /** 蓝图节点保存与回读协作者。 */
 export class BlueprintWorkspaceSave {
   /** 通用字段回读不能为待核发布指针确认原请求。 */
   #publicationAwaitingReceipt = false
   #acceptedReceiptPending = false
 
+  // 绑定本次捕获对象，不按可复用的节点键或当前选中行交接迟到回执。
+  readonly #confirmations=new WeakMap<BlueprintUpdateBatch,()=>void>()
+  readonly #reviewedRows=new WeakSet<DataRow>()
   #navigation: DictionaryChoiceDraft | undefined
   #choiceFields: readonly DictionaryChoiceField[] = []
   #choiceState: Awaited<ReturnType<DictionaryChoiceCheck['readback']>> | undefined
@@ -113,16 +124,22 @@ export class BlueprintWorkspaceSave {
   }
 
   /** Save exactly the requested preflighted rows through this DataSet and verify every changed field. */
-  async saveNodes(nodeIds:readonly string[]):Promise<void>{
+  async saveNodes(nodeIds:readonly string[],approval?:BlueprintUpdateApproval):Promise<void>{
     this.host.assertWritable()
     if(this.ledger.updates){
+      if(approval)throw Error('原蓝图批次尚未确认，不能接收新的采纳命令')
       const original=this.ledger.updates
       if(original.nodeIds.length!==nodeIds.length||original.nodeIds.some(id=>!nodeIds.includes(id)))throw Error('核验须包含原提交全部节点')
       if(this.host.isBusy())throw Error('蓝图 DataView 正在查询或保存')
       return this.confirmUpdates(original)
     }
     if(this.host.hasUnconfirmedSave()||this.ledger.ids.length)throw Error('请先核验原蓝图提交')
-    const updates=captureBlueprintUpdates({projectId:this.projectId,view:this.view,nodeIds})
+    if(approval){
+      const ids=new Set(nodeIds)
+      for(const row of this.view.rows)if(typeof row['rowid']==='string'&&ids.has(row['rowid']))this.#reviewedRows.add(row)
+    }
+    const updates=captureBlueprintUpdates({projectId:this.projectId,view:this.view,nodeIds,...(approval?{approved:approval.commands}:{})})
+    if(approval?.onConfirmed)this.#confirmations.set(updates,approval.onConfirmed)
     await this.saveIds([...updates.nodeIds],updates)
   }
 
@@ -199,6 +216,9 @@ export class BlueprintWorkspaceSave {
       check()
       this.ledger.clear()
       this.#acceptedReceiptPending=false
+      const notify=this.#confirmations.get(updates)
+      this.#confirmations.delete(updates)
+      notify?.()
     }
     return result
   }
@@ -302,6 +322,13 @@ export class BlueprintWorkspaceSave {
     }
     if(this.host.currentNodeId())this.host.currentRow()
     const ids=targetIds??this.view.rows.map(candidate=>this.view.getPkKey(candidate)).filter((key):key is string|number=>key!==undefined)
+    // 采纳前置查询失败后，原行草稿从选中行或普通保存进入也要重核原值。
+    if(!updates&&!progress&&this.view.rows.some(row=>this.#reviewedRows.has(row)&&typeof row['rowid']==='string'
+      &&ids.includes(row['rowid'])&&(this.view.hasEditingChanges(row['rowid'])||this.view.dirtyTracking.hasPendingChanges(row['rowid'])))){
+      const pending=ids.filter(id=>this.view.hasEditingChanges(id)||this.view.dirtyTracking.hasPendingChanges(id))
+      if(!pending.every((id):id is string=>typeof id==='string'))throw Error('采纳修改存在无效行键')
+      return this.saveNodes(pending)
+    }
     // 派发前发现旧值冲突会保留原草稿。普通保存也不能绕过同一批的原值复核。
     if(!targetIds){
       const dirty=ids.filter(id=>this.view.hasEditingChanges(id)||this.view.dirtyTracking.hasPendingChanges(id))

@@ -62,6 +62,16 @@ it('冻结暂存和编辑的共同原值，换父、错行、编辑改变和无�
     getEditingPatch:(id:string|number)=>edits[id],getDirtyChanges:()=>({}),
     fieldAccess:()=>({...view.fieldAccess(),write:'allowed' as const}),
   }
+  const single = {view:source,projectId:'P',nodeIds:['A']}
+  const approved = {kind:'update',nodeId:'A',parentNodeId:'R',fields:{name:'甲'}} as const
+  const one=captureBlueprintUpdates({...single,approved:[approved]})
+  one.assertOriginal(view)
+  expect(()=>captureBlueprintUpdates({...single,approved:[]})).toThrow('采纳')
+  expect(()=>captureBlueprintUpdates({...single,approved:[{...approved,fields:{name:'另一份'}}]})).toThrow('采纳')
+  expect(()=>captureBlueprintUpdates({...single,approved:[{...approved,parentNodeId:'Q'}]})).toThrow('采纳')
+  expect(()=>captureBlueprintUpdates({...single,approved:[{...approved,fields:{name:'甲',memo:'未批准'}}]})).toThrow('采纳')
+  expect(()=>captureBlueprintUpdates({...single,approved:[{...approved,kind:'move'}]})).toThrow('采纳')
+  expect(()=>captureBlueprintUpdates({...single,nodeIds:[]})).toThrow()
   const nodeIds=['A','B']
   const batch=captureBlueprintUpdates({view:source,projectId:'P',nodeIds})
   nodeIds.reverse()

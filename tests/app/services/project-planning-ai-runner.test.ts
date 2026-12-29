@@ -362,7 +362,7 @@ describe('runProjectPlanningAiSession', () => {
         const read = readGeneration
         return () => { if (read !== readGeneration) throw new Error('原查询已变化') }
       } }, hasOutput: () => true,
-      saveSelectedNode: vi.fn(async () => {
+      saveNodes: vi.fn(async () => {
         const capability = {
           name: change === 'staleName' ? source.name : change === 'otherName' ? '并发改名' : name,
           description: change === 'staleMemo' ? source.memo : change === 'otherMemo' ? '并发修改' : description,
@@ -399,7 +399,7 @@ describe('runProjectPlanningAiSession', () => {
       }
       if (change === 'declineThenAccept') {
         await expect(resolve('declined').replaceBlueprintChildren({ children: [{ ...original, capability: { name, description } }] })).rejects.toThrow('未采纳')
-        expect(owner.saveSelectedNode).not.toHaveBeenCalled()
+        expect(owner.saveNodes).not.toHaveBeenCalled()
       }
       // 使用派发时实际投影，不能依靠请求的 source 与当前行不同来拦截旧策划。
       await Promise.resolve(facade.replaceBlueprintChildren({ children: [{ ...current.children[0]!, capability: { name, description } }] }))
@@ -439,21 +439,21 @@ describe('runProjectPlanningAiSession', () => {
       await expect(run).rejects.toThrow('策划输入已过期')
       expect(review).not.toHaveBeenCalled()
       expect(owner.updateNodeData).not.toHaveBeenCalled()
-      expect(owner.saveSelectedNode).not.toHaveBeenCalled()
+      expect(owner.saveNodes).not.toHaveBeenCalled()
       return
     }
     if (change === 'sourceDuringLoad' || change === 'queryDuringLoad') {
       await expect(run).rejects.toThrow(change === 'queryDuringLoad' ? '原查询已变化' : '蓝图状态已变化')
       expect(owner.load).toHaveBeenCalledOnce()
       expect(owner.updateNodeData).not.toHaveBeenCalled()
-      expect(owner.saveSelectedNode).not.toHaveBeenCalled()
+      expect(owner.saveNodes).not.toHaveBeenCalled()
       return
     }
     if (change === 'attachmentRestored' || change === 'nodeRestored') {
       await expect(run).rejects.toThrow('策划输入已过期')
       expect(review).toHaveBeenCalledOnce()
       expect(owner.load).not.toHaveBeenCalled()
-      expect(owner.saveSelectedNode).not.toHaveBeenCalled()
+      expect(owner.saveNodes).not.toHaveBeenCalled()
       return
     }
     if (change === 'sameNameDuringReview' || change === 'sourceDuringReview') {
@@ -461,7 +461,7 @@ describe('runProjectPlanningAiSession', () => {
       expect(review).toHaveBeenCalledOnce()
       expect(owner.load).not.toHaveBeenCalled()
       expect(owner.updateNodeData).not.toHaveBeenCalled()
-      expect(owner.saveSelectedNode).not.toHaveBeenCalled()
+      expect(owner.saveNodes).not.toHaveBeenCalled()
       return
     }
     if (['missingReview', 'declined', 'requeryDuringReview'].includes(change)) {
@@ -473,7 +473,7 @@ describe('runProjectPlanningAiSession', () => {
         projectId: 'demo', commands: [expect.objectContaining({ nodeId: 'orders', kind: 'update', fields: { memo: '工单页' } })],
       }))
       expect(owner.load).not.toHaveBeenCalled()
-      expect(owner.saveSelectedNode).not.toHaveBeenCalled()
+      expect(owner.saveNodes).not.toHaveBeenCalled()
       return
     }
     if (change === 'callStable' || change === 'nestedReload' || change === 'reloadBeforeDelivery' || change === 'selectBeforeDelivery' || change === 'menuKept' || change === 'name' || change === 'memo' || change === 'equivalentReview' || change === 'declineThenAccept') {
@@ -490,7 +490,7 @@ describe('runProjectPlanningAiSession', () => {
         expect(reviews[0]?.requestId).toBe(result.requestId)
         expect(reviews[0]?.candidateId).toBeTruthy()
         expect(reviews[0]?.candidateId).not.toBe(result.candidateId)
-        expect(owner.saveSelectedNode).toHaveBeenCalledOnce()
+        expect(owner.saveNodes).toHaveBeenCalledOnce()
       }
       expect(editor.project.blueprintTree.children[0]?.capability).toMatchObject({ name, description })
       const matches = result.matchesConfirmedPlan
@@ -523,7 +523,7 @@ describe('runProjectPlanningAiSession', () => {
         }}})
       }
     }
-    expect(owner.saveSelectedNode).toHaveBeenCalledOnce()
+    expect(owner.saveNodes).toHaveBeenCalledOnce()
   })
 
   it.each(['writeFailed', 'hostAfterSave', 'cancelWithDraft', 'cancelAfterCreate', 'cancelDuringBinding', 'changedDuringBinding', 'materialBefore', 'materialAfter', 'fileBefore', 'fileAfter', 'nodeMoved', 'movedAfter', 'orderAfter', 'nodeParent', 'parentAfter', 'rootForeign', 'childForeign', 'invalidRootRef', 'nodeProject', 'projectAfter', 'createdAttachment', 'createdInvalidRef', 'requirementAfter', 'attachmentAfter', 'titleAfter', 'kindAfter', 'nodeRequirement', 'nodeTitle', 'nodeAttachment', 'nodeInvalidRef', 'nodeKind', 'sceneBefore', 'sceneReplaced', 'sceneRemoved', 'sceneAfter', 'unchanged', 'cancelBefore', 'cancelAfter', 'savedEdit', 'requery', 'closedDialog', 'changedAttachment', 'caughtStale', 'beforeScript', 'afterDispatch', 'caughtConflict'])('binds DataView dispatch to the original planning run (%s)', async change => {

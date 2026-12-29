@@ -156,7 +156,7 @@ export type BlueprintUpdateBatch=Readonly<{
   read:(probe:Query,receipt:Receipt)=>BlueprintBatchReadback
 }>
 
-/** 显式的多节点原查询命令，不从选中行推导提交范围。 */
+/** 显式的原查询修改命令，不从选中行推导提交范围。 */
 type UpdateInput=Readonly<{
   /** 原查询所属项目。 */
   projectId:string
@@ -164,6 +164,8 @@ type UpdateInput=Readonly<{
   view:UpdateSource
   /** 本次人工确认的全部节点，顺序只用于展示。 */
   nodeIds:readonly string[]
+  /** 采纳的计划必须与原批逐字段相同，普通手工保存没有 AI 候选。 */
+  approved?:readonly BlueprintCandidateCommand[]
 }>
 
 const mutable=new Set<string>(PROJECT_BLUEPRINT_MUTABLE_FIELDS)
@@ -215,12 +217,24 @@ function collectUpdates({projectId,view,nodeIds}:UpdateInput) {
 /** 冻结纯修改批次。先验证原视图，提交后只接受原项目和父键下同一正式行的独立回读。 */
 export function captureBlueprintUpdates(input:UpdateInput):BlueprintUpdateBatch {
   const {projectId,view}=input,nodeIds=Object.freeze([...input.nodeIds])
-  if(!formalKey(projectId)||nodeIds.length<2||new Set(nodeIds).size!==nodeIds.length||!nodeIds.every(formalKey)){
-    throw Error('蓝图 DataView 多节点保存身份无效')
+  if(!formalKey(projectId)||nodeIds.length===0||new Set(nodeIds).size!==nodeIds.length||!nodeIds.every(formalKey)){
+    throw Error('蓝图 DataView 修改批次身份无效')
   }
   const check=view.captureReadResult()
   const capture=()=>collectUpdates({projectId,view,nodeIds})
   const original=capture()
+  const approved=input.approved
+  if(approved!==undefined){
+    const byId=new Map(approved.map(command=>[command.nodeId,command]))
+    if(approved.length!==original.length||byId.size!==approved.length)throw Error('采纳节点与提交范围不符')
+    for(const {nodeId,parentNodeId,after} of original){
+      const command=byId.get(nodeId),names=Object.keys(after)
+      if(command?.kind!=='update'||command.parentNodeId!==parentNodeId||names.length!==Object.keys(command.fields).length
+        ||names.some(name=>!Object.hasOwn(command.fields,name)||!Object.is(command.fields[name],after[name]))){
+        throw Error(`蓝图节点 ${nodeId} 与采纳的修改不符`)
+      }
+    }
+  }
   check()
   const before=original.map(({nodeId,parentNodeId,kind,before:fields})=>({nodeId,parentNodeId,kind,fields}))
   const after=original.map(({nodeId,parentNodeId,kind,after:fields})=>({nodeId,parentNodeId,kind,fields}))

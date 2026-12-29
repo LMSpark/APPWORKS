@@ -1,3 +1,5 @@
+import {createBlueprintRuntimeDataSet} from '../dev/dev-state-page-file-closed-loop.fixtures'
+import {BlueprintWorkspaceDataView} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import {blueprintObservation} from '@spark-appworks/spark-project-model'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -557,8 +559,9 @@ describe('ai-turn-bridge', () => {
   it.each(['before','posted','lost','confirmed','pending','empty'])('第二轮采纳后按服务原次接手蓝图，替换定位不留下两份 %s',async mode=>{
     const connection=lease(1),receive=vi.fn()
     bridge.wait.mockResolvedValue(connection.value)
+    let confirmed=mode==='confirmed'
     const callbacks=createAiAgentTurnCallbacks({receipt:{projectId:'P',requestId:'req',scenarioId:'space',receive,
-      blueprintConfirmed:()=>mode==='confirmed',guard:()=>undefined}})
+      blueprintConfirmed:()=>confirmed,guard:()=>undefined}})
     try{
       const initial=callbacks.executeTurn(input())
       await vi.waitFor(()=>expect(bridge.start).toHaveBeenCalledOnce())
@@ -571,7 +574,7 @@ describe('ai-turn-bridge', () => {
       if(!second.serviceTurn)throw Error('工具未配对')
       const origin={toolName:'model_script',turnId:turn.turnId,callId:'SECOND',round:2,serviceTurn:second.serviceTurn}
       const target=await blueprintObservation.prepare({projectId:'P',callId:'SECOND',candidateId:'choice',
-        commands:[{nodeId:'N',parentNodeId:'root',kind:'update',fields:{memo:'未公开的候选正文'}}]})
+        commands:[{nodeId:'CHILD-A',parentNodeId:'ROOT-A',kind:'update',fields:{memo:'未公开的候选正文'}}]})
       await expect(callbacks.prepareBlueprintCheck({...origin,callId:'CALL'},target)).rejects.toThrow()
       const begin=await callbacks.prepareBlueprintCheck(origin,target)
       begin()
@@ -588,6 +591,37 @@ describe('ai-turn-bridge', () => {
         const expected=mode==='confirmed'?[]:mode==='pending'?['SSE-TURN_1_0']:['SSE-TURN_1','SSE-TURN_1_0']
         expect(restorePlanningToolChecks('P').map(item=>item.pendingTurnId).sort()).toEqual(expected)
         expect(receive).toHaveBeenCalledTimes(expected.length)
+        if(mode==='pending'){
+          const rows=createBlueprintRuntimeDataSet('P').snapshotRows()
+          rows.find(row=>row['rowid']==='CHILD-A')!['memo']='未公开的候选正文'
+          const fixture=createBlueprintRuntimeDataSet('P',undefined,{sharedRows:rows})
+          const owner=new BlueprintWorkspaceDataView(fixture.dataSet,'P',()=>undefined)
+          const original:AgentToolReceipt=receive.mock.calls[0]![0]
+          const restored=restorePlanningToolChecks('P')[0]!
+          const history=[
+            {role:'user',content:'dispatch'},
+            {role:'assistant',toolCalls:JSON.stringify([{type:'function',id:'CALL',function:{name:'model_script',arguments:JSON.stringify({script:'return 1'})}}])},
+            {role:'tool',toolCallId:'CALL',content:'{"ok":true}'},
+            {role:'assistant',toolCalls:JSON.stringify([{type:'function',id:'SECOND',function:{name:'model_script',arguments:JSON.stringify({script:'return 2'})}}])},
+            {role:'tool',toolCallId:'SECOND',content:'实际回包'},
+            {role:'assistant',content:'reply'},
+          ]
+          const head={id:'SSE-SESSION',agent_id:scope.businessRegistrationId,user_id:'conversation-owner',status:1,message_count:history.length}
+          const check=async(entry:AgentToolReceipt)=>{
+            bridge.read.mockResolvedValueOnce({Code:200,Result:head})
+              .mockResolvedValueOnce(JSON.stringify({Code:200,Result:history.map((row,i)=>({...row,seq:i+1,id:i+1,conversationId:head.id}))}))
+              .mockResolvedValueOnce({Code:200,Result:head})
+            return entry.inspect({scenarioId:'space',guard:()=>undefined,blueprintView:owner.view})
+          }
+          expect(await check(original)).toMatchObject({replyObserved:true,nodes:[{nodeId:'CHILD-A',state:'matched'}],blueprintReceipt:'unconfirmed'})
+          confirmed=true
+          expect((await check(restored)).blueprintReceipt).toBe('unconfirmed')
+          expect(restorePlanningToolChecks('P')).toHaveLength(1)
+          expect((await check(original)).blueprintReceipt).toBe('confirmed')
+          expect(restorePlanningToolChecks('P')).toHaveLength(0)
+          expect(fixture.readWriteCount()).toBe(0)
+          expect(bridge.append).toHaveBeenCalledTimes(2)
+        }
         return
       }
       if(mode!=='before'){

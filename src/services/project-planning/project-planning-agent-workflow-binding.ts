@@ -139,6 +139,8 @@ export type ProjectPlanningAgentWorkflowBindingOptions = Readonly<{
   blueprintDataView?: BlueprintWorkspaceDataView
   /** 本次 AI run 内，按项目身份读取已确认的 DataView completion result；作用域不跨 run。 */
   getDataViewCompletionResult?: (projectId: string) => ProjectPlanningCompletionResult | undefined
+  /** 修改回执和逐行回读均核实后通知原请求。原批次复验成功也通过此入口。 */
+  onUpdateBatchConfirmed?:()=>void
   /** 仅在 DataView receipt 与正式树回读确认后记录本次 completion result。 */
   onDataViewCompletionConfirmed?: (projectId: string, result: ProjectPlanningCompletionResult) => void
   /** 命令开始前核对原查询，命令内部重查后只核对项目，查询代次由命令自身守卫。 */
@@ -153,7 +155,10 @@ export type ProjectPlanningAgentWorkflowBindingOptions = Readonly<{
   knowledge?: ClassModelKnowledgeProvider
 }>
 
-/** Read-only ProjectBlueprint surface exposed to dynamic planning scripts. */
+/** 采纳需等待原 DataView 保存和独立回读。保留正式动作输入，调用方不能同步取树。 */
+type ApplyPlanningChildren = (input: Parameters<ProjectBlueprint['replaceBlueprintChildren']>[0]) => Promise<ProjectBlueprint['blueprintTree']>
+
+/** 暴露给策划脚本的受限蓝图，采纳走异步数据视图。 */
 export type ProjectPlanningBlueprintFacade = Readonly<{
   /** 定位本次业务所属的应用，不能替代认证租户。 */ projectId: string
   /** 按父子关系组织的当前蓝图。 */ blueprintTree: ProjectBlueprint['blueprintTree']
@@ -165,11 +170,11 @@ export type ProjectPlanningBlueprintFacade = Readonly<{
   /** 取得目标节点下的直接子项。 */ getChildNodes: (nodeId?: string) => readonly unknown[]
   /** 按正式标识查找项目节点。 */ findNodeById: (nodeId: string) => unknown
   /** 汇总本轮策划完成情况与待处理项。 */ completeProjectPlanning: ProjectBlueprint['completeProjectPlanning']
-  /** 替换指定父级的子树并保留其他分支。 */ replaceBlueprintChildren: ProjectBlueprint['replaceBlueprintChildren']
+  /** 采纳子树后异步返回回读结果。 */ replaceBlueprintChildren: ApplyPlanningChildren
 }> & Readonly<Record<string, unknown>>
 
 type ProjectPlanningBlueprintGuardOptions = Pick<ProjectPlanningAgentWorkflowBindingOptions,
-  'blueprintDataView' | 'getDataViewCompletionResult' | 'onDataViewCompletionConfirmed'
+  'blueprintDataView' | 'getDataViewCompletionResult' | 'onDataViewCompletionConfirmed' | 'onUpdateBatchConfirmed'
   | 'assertPlanningInput' | 'reviewBlueprintChanges' | 'tryBeginDataViewBlueprintWrite' | 'onRepeatedDataViewBlueprintWrite'>
   & Pick<AiAgentRuntimeContext, 'toolCall'>
 
@@ -330,6 +335,7 @@ export function resolveProjectPlanningDomainRoot(
     ...(options.reviewBlueprintChanges === undefined ? {} : { reviewBlueprintChanges: options.reviewBlueprintChanges }),
     ...(options.blueprintDataView === undefined ? {} : { blueprintDataView: options.blueprintDataView }),
     ...(options.getDataViewCompletionResult === undefined ? {} : { getDataViewCompletionResult: options.getDataViewCompletionResult }),
+    ...(options.onUpdateBatchConfirmed ? {onUpdateBatchConfirmed:options.onUpdateBatchConfirmed} : {}),
     ...(options.onDataViewCompletionConfirmed === undefined ? {} : { onDataViewCompletionConfirmed: options.onDataViewCompletionConfirmed }),
     ...(options.tryBeginDataViewBlueprintWrite === undefined ? {} : { tryBeginDataViewBlueprintWrite: options.tryBeginDataViewBlueprintWrite }),
     ...(options.onRepeatedDataViewBlueprintWrite === undefined ? {} : { onRepeatedDataViewBlueprintWrite: options.onRepeatedDataViewBlueprintWrite }),
@@ -406,7 +412,7 @@ function guardProjectPlanningBlueprint(
   let dataViewCommandStarted = false
   const tree = (): ProjectBlueprint['blueprintTree'] => owner?.treeProjection() ?? project.blueprintTree
   const flatten = (root: ProjectBlueprintTreeNodeData): ProjectBlueprintTreeNodeData[] => [root, ...(root.children ?? []).flatMap(flatten)]
-  const addPlannedChildren = async (input: Parameters<ProjectBlueprint['replaceBlueprintChildren']>[0]): Promise<ProjectBlueprint['blueprintTree']> => {
+  const addPlannedChildren: ApplyPlanningChildren = async input => {
     if (!owner) throw new Error(PROJECT_PLANNING_BLUEPRINT_WRITE_BLOCKER)
     const alreadyCompleted = options.getDataViewCompletionResult?.(project.projectId)?.ok === true
     if (dataViewCommandStarted || alreadyCompleted) {
@@ -545,13 +551,6 @@ function guardProjectPlanningBlueprint(
           ||Object.keys(update.fields).length===0||Object.keys(update.fields).some(field=>!allowedFields.has(field)))throw new Error('当前 DataView 仅允许同批对原树既有叶节点同父更新正式 name/memo 字段')
         return plannedNodeUpdate(previous, requested, update)
       })
-      if(updates.length<2){
-        const update=plan.commands[0]
-        const requested=update===undefined?undefined:requestedNodes.find(node=>node.nodeId===update.nodeId)
-        const previous=update===undefined?undefined:previousNodes.find(node=>node.nodeId===update.nodeId)
-        if(!update||!requested||!previous)throw new Error('项目策划更新计划缺少原树目标')
-        if((previous.children?.length??0)!==0||previous.parentNodeId!==update.parentNodeId||requested.parentNodeId!==previous.parentNodeId)throw new Error('当前 DataView 仅允许对原树现存叶节点同父更新正式 name/memo 字段')
-      }
       const prepared=updates.length>1?await owner.preflightNodeDataBatch(updates):undefined
       if (options.tryBeginDataViewBlueprintWrite !== undefined && !options.tryBeginDataViewBlueprintWrite(project.projectId, plan.commands)) {
         options.onRepeatedDataViewBlueprintWrite?.(project.projectId)
@@ -574,8 +573,9 @@ function guardProjectPlanningBlueprint(
       }
       else throw new Error('项目策划多节点更新缺少完整 DataView 预检结果')
       try {
-        if(updates.length===1)await owner.saveSelectedNode()
-        else await owner.saveNodes(updates.map(node=>node.nodeId))
+        await owner.saveNodes(updates.map(node=>node.nodeId),{
+          commands:plan.commands,onConfirmed:options.onUpdateBatchConfirmed,
+        })
       } catch (error: unknown) {
         const pendingError = error instanceof Error ? error.message : String(error)
         const ownerState = owner
@@ -708,16 +708,8 @@ function guardProjectPlanningBlueprint(
         ...(summary ? { summary } : {}),
       })
     },
-    replaceBlueprintChildren: () => { throw new Error(PROJECT_PLANNING_BLUEPRINT_WRITE_BLOCKER) },
+    replaceBlueprintChildren: addPlannedChildren,
   }
-  // Keep the formal ProjectBlueprint action property in the declared facade;
-  // install its async DataView implementation before exposing/freezing it.
-  Object.defineProperty(facade, 'replaceBlueprintChildren', {
-    configurable: true,
-    enumerable: true,
-    value: addPlannedChildren,
-    writable: true,
-  })
   Object.freeze(facade)
   return new Proxy(facade, {
     get(target, property) {

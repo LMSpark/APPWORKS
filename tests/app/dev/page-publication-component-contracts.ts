@@ -1,6 +1,6 @@
 import type { DataViewKey } from '@spark-appworks/spark-data'
 import { expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, watch } from 'vue'
 import { mount } from '@vue/test-utils'
 import { usePageDesign } from '@/views/features/application/application-function-management/ui/page-design/use-page-design'
 import { createDevStateWithConfigPages, ensureDevStateActivePageLoaded } from './dev-state-test-fixture'
@@ -11,7 +11,7 @@ import {
 
 /** Reuse the designer suite's mounted page and publication owners. */
 type OpenPublication = (rule: string, script?: string, registry?: ComponentRegistry | null) => Promise<{
-  page: { actions: { readonly value: { saveDelivery(): void } } }
+  page: Pick<ReturnType<typeof usePageDesign>, 'actions' | 'delivering'>
   state: ReturnType<typeof createDevStateWithConfigPages>
   wrapper: { unmount(): void }
   save: { mock: { calls: readonly unknown[] } }
@@ -35,9 +35,9 @@ export function registerPublicationComponentCases(openPublication: OpenPublicati
           return result
         })
       }else file.setText(draft)
-      page.actions.value.saveDelivery()
+      await publishAndWait(page)
       const status=()=>state.statusMessages.value.map(message=>message.text).join(' ')
-      await vi.waitFor(()=>expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/))
+      expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/)
       expect(status()).toContain(`场景 ${id} 有未保存或未确认的 pagedata 修改`)
       expect(file.getText()).toBe(draft)
       expect(file.savedText).toBe(baseline)
@@ -74,9 +74,9 @@ export function registerPublicationComponentCases(openPublication: OpenPublicati
    }}}])
    const {page,state,save,wrapper} = await openPublication(rule)
    try {
-    page.actions.value.saveDelivery()
+    await publishAndWait(page)
     const status = () => state.statusMessages.value.map(message => message.text).join(' ')
-    await vi.waitFor(() => expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/))
+    expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/)
     expect(status()).toContain('JSON_OPTION_VIEW: 选项必须使用完整数据视图键')
     expect([designVersions.size,scenarioVersions.size,designWorking.size,save.mock.calls.length]).toEqual([0,0,0,0])
    } finally {wrapper.unmount()}
@@ -95,9 +95,9 @@ export function registerPublicationComponentCases(openPublication: OpenPublicati
       if (mode === 'changed') beforePublicationVersionRead.mockImplementation(async name => {
         if (name === 'rule.json') local.unregister(type)
       })
-      page.actions.value.saveDelivery()
+      await publishAndWait(page)
       const status = () => state.statusMessages.value.map(message => message.text).join(' ')
-      await vi.waitFor(() => expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/))
+      expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/)
       if (mode === 'compatible') {
         expect(status()).toContain('发布指针已一次切换并读回')
         expect(save).toHaveBeenCalledTimes(1)
@@ -144,9 +144,9 @@ export function registerPublicationComponentCases(openPublication: OpenPublicati
       : {type: 'r-table', props: {[slot]: area}}])
     const {page, state, save, wrapper} = await openPublication(rule)
     try {
-      page.actions.value.saveDelivery()
+      await publishAndWait(page)
       const status = () => state.statusMessages.value.map(message => message.text).join(' ')
-      await vi.waitFor(() => expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/))
+      expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/)
       expect(status()).toContain('组件版本不匹配，无法发布 r-toolbar')
       expect([designVersions.size, scenarioVersions.size, designWorking.size, save.mock.calls.length]).toEqual([0, 0, 0, 0])
     } finally {wrapper.unmount()}
@@ -160,9 +160,9 @@ export function registerPublicationComponentCases(openPublication: OpenPublicati
       :{type:'r-user-picker',props:{serverCandidate:{dataViewKey:'scene@Users@options' as DataViewKey,fields:[],[slot]:[node]}}}])
     const {page,state,save,wrapper} = await openPublication(rule)
     try {
-      page.actions.value.saveDelivery()
+      await publishAndWait(page)
       const status = () => state.statusMessages.value.map(message => message.text).join(' ')
-      await vi.waitFor(() => expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/))
+      expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/)
       expect(status()).toContain('组件版本不匹配')
       expect(status()).toContain(node.type)
       expect([designVersions.size,scenarioVersions.size,designWorking.size,save.mock.calls.length]).toEqual([0,0,0,0])
@@ -255,9 +255,9 @@ export function registerPublicationComponentCases(openPublication: OpenPublicati
     const rule = JSON.stringify([{type: 'r-table', props: {filter}}])
     const {page, state, save, wrapper} = await openPublication(rule, '', registry)
     try {
-      page.actions.value.saveDelivery()
+      await publishAndWait(page)
       const status = () => state.statusMessages.value.map(message => message.text).join(' ')
-      await vi.waitFor(() => expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/))
+      expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/)
       if (version === '1') {
         expect(status()).toContain('发布指针已一次切换并读回')
         expect(save).toHaveBeenCalledTimes(1)
@@ -284,9 +284,9 @@ function registerStandardPublicationCases(openPublication: OpenPublication) {
         if(name==='rule.json')registry.unregister('r-filter')
       })
       try {
-        page.actions.value.saveDelivery()
+        await publishAndWait(page)
         const status=()=>state.statusMessages.value.map(message=>message.text).join(' ')
-        await vi.waitFor(()=>expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/))
+        expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/)
         if(mode==='available'){
           expect(status()).toContain('发布指针已一次切换并读回')
           expect(save).toHaveBeenCalledOnce()
@@ -313,9 +313,9 @@ function registerStandardPublicationCases(openPublication: OpenPublication) {
       if (mode === 'retired') beforePublicationVersionRead.mockImplementation(async name => {
         if (name === 'rule.json') registry.unregister(type, '2')
       })
-      page.actions.value.saveDelivery()
+      await publishAndWait(page)
       const status = () => state.statusMessages.value.map(message => message.text).join(' ')
-      await vi.waitFor(() => expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/))
+      expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/)
       expect(designVersions.size).toBeGreaterThan(0)
       expect(registry.get(type)?.meta?.['componentVersion']).toBe('1')
       if (mode === 'retired') {
@@ -330,4 +330,15 @@ function registerStandardPublicationCases(openPublication: OpenPublication) {
       wrapper.unmount()
     }
   })
+}
+
+/** 只在本次发布已启动并结束后核回执，避免按提示出现的快慢提前卸载页面。 */
+async function publishAndWait(page: Pick<ReturnType<typeof usePageDesign>, 'actions' | 'delivering'>) {
+  expect(page.delivering.value).toBe(false)
+  page.actions.value.saveDelivery()
+  expect(page.delivering.value).toBe(true)
+  await new Promise<void>(resolve => {
+    watch(page.delivering, () => resolve(), { once: true, flush: 'sync' })
+  })
+  expect(page.delivering.value).toBe(false)
 }

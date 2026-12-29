@@ -387,7 +387,8 @@ describe('项目策划附件与人工采纳', () => {
       expect(httpFns.request.mock.calls.every(([request])=>request.method==='GET')).toBe(true)
       state.closeProjectPlanningDocumentImportDialog()
       state.openProjectPlanningDocumentImportDialog()
-      expect(state.planningToolChecks.value).toHaveLength(mode==='match'||mode==='later'?0:1)
+      expect(state.planningToolChecks.value).toHaveLength(1)
+      expect(detail).toContain('原批保存回执待核')
     }finally{login.userId='';scope.stop();clearToolRecovery()}
   })
 

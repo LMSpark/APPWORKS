@@ -180,13 +180,15 @@ async function runBoundPlanningSession(
     'requirementOverride' in command || 'scopeNodeIds' in command || 'includeEmptyRequirement' in command)) {
     throw new Error('策划窗口必须使用原蓝图视图和已确认材料')
   }
+  // 原批保存已证与整次策划完成各自记录。每次运行仅可接受一个蓝图写命令。
+  let updateBatchConfirmed=false
   let dataViewBlueprintSaved: boolean | undefined
   const receive = command.events?.onToolReceiptMissing
   const receiptData = dataViewOwner?.dataSet
   const scenarioId = receiptData?.scenarioId
   const receipt = receive && receiptData && scenarioId ? {
     projectId,requestId,
-    blueprintConfirmed:()=>dataViewBlueprintSaved===true,
+    blueprintConfirmed:()=>updateBatchConfirmed||dataViewBlueprintSaved===true,
     receive:(review:AgentToolReceipt) => receive({...review,projectId,requestId}), scenarioId, guard: () => {
       if (receiptData.destroyed || dataViewOwner.dataSet !== receiptData || receiptData.scenarioId !== scenarioId ||
         editor.project.projectId !== projectId) throw Error('原策划工作区已失效')
@@ -307,6 +309,7 @@ async function runBoundPlanningSession(
     getDataViewCompletionResult: (completionProjectId) => dataViewCompletionSnapshot?.projectId === completionProjectId
       ? dataViewCompletionSnapshot.result
       : undefined,
+    onUpdateBatchConfirmed:()=>{updateBatchConfirmed=true},
     onDataViewCompletionConfirmed: (completionProjectId, result) => {
       if (completionProjectId !== projectId) throw new Error('项目策划 DataView completion snapshot 项目身份不匹配')
       dataViewCompletionSnapshot = { projectId: completionProjectId, result }

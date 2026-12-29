@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file.
 
 ### Breaking changes
 
+- 项目策划门面的 `replaceBlueprintChildren` 返回异步结果，须等待蓝图保存与回读。单节点和多节点采纳统一核对原批。工具复查结果带节点时必须同时给出 `blueprintReceipt`，刷新后的现值不能补认原提交。
+
 - 编码设计页必须接收目录用 `NativePageRuntimeSession.openChild` 创建的原调用。移除从 URL 自行拼装设计目标的入口。业务菜单按当前人、目录节点、隐藏子功能和登记引用核对，嵌入或弹窗只向原实例回传。
 
 - `spark-ai` 的 `prepareAiToolReceipt` 与回执 `inspect` 现在要求传 `conversationUserId`。工作台按 V1 的 `user_id` 核本人会话，独立校验平台登录行键。旧标签页仅含 `userId` 的工具定位无法恢复，待确认操作不得重发。

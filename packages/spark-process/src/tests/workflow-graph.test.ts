@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {prepareWorkflowDraft,readWorkflowDisabled,readWorkflowDraft,prepareWorkflowRun,readWorkflowOutput,readWorkflowEvent,readRecordedWorkflowEvent,selectWorkflowEventExecution,readWorkflowStart,selectWorkflowRun, readWorkflowInstance, reconcileWorkflowReceipts, assertWorkflowConnection, workflowExecutionOrder, workflowInputAncestors} from '../index'
+import {readWorkflowHistoryPage,selectWorkflowHandoff,prepareWorkflowDraft,readWorkflowDisabled,readWorkflowDraft,prepareWorkflowRun,readWorkflowOutput,readWorkflowEvent,readRecordedWorkflowEvent,selectWorkflowEventExecution,readWorkflowStart,selectWorkflowRun, readWorkflowInstance, reconcileWorkflowReceipts, assertWorkflowConnection, workflowExecutionOrder, workflowInputAncestors} from '../index'
 
 describe('technical workflow connections', () => {
   const graph = [
@@ -156,6 +156,15 @@ it('原行事件变更后，按指定执行的起点原值核查历史步骤，�
   const review=result.inspectSteps([start,step])
   expect(review.steps[1]).toMatchObject({id:'STEP',startExecutionId:'ENTRY',eventState:'historical',input:'shared',eventOutput:'same-pair'})
   expect(result.inspectSteps([start,{...step,output_params:[next]}]).steps[1]?.eventOutput).toBe('unverified')
+  const targetStep={definitionId:'D',stepId:'STEP'}
+  expect(selectWorkflowHandoff(targetStep,step,review)).toMatchObject({id:'STEP',input:'shared',eventState:'historical'})
+  for (const changed of [{...step,workflow_instance_id:'OTHER'},{...step,node_id:'other'},{...step,status:'FAILED'},start]) {
+    expect(()=>selectWorkflowHandoff(targetStep,changed,review)).toThrow()
+  }
+  expect(()=>selectWorkflowHandoff(targetStep,step,result.inspectSteps([start,{...step,input_params:null}]))).toThrow()
+  expect(()=>selectWorkflowHandoff(targetStep,step,result.inspectSteps([start]))).toThrow()
+  expect(()=>selectWorkflowHandoff({...targetStep,stepId:'ENTRY'},start,review)).toThrow()
+  expect(()=>selectWorkflowHandoff({...targetStep,definitionId:'other'},step,review)).toThrow()
   expect(JSON.stringify([result,review])).not.toMatch(/original|later|unrelated/)
   for (const rows of [[next,prior],[{event:'E'}],[],[{...prior,event:'R'}],[{...prior,event:'ENTRY'}],[{...prior,event:1}]]){
     expect(()=>readRecordedWorkflowEvent(target,node,{...start,input_params:{N:rows},output_params:rows})).toThrow()
@@ -226,4 +235,17 @@ it('requires the disabled initial definition and the original number before deli
   for(const code of ['',' a','0'.repeat(33)]) expect(()=>readWorkflowDraft({...row,workflow_key:code},{...expected,code})).toThrow()
   for(const value of [0,'0',1,'1',null])expect(()=>readWorkflowDisabled(value)).toThrow()
   for(const patch of [{name:' '},{name:'a'.repeat(201)},{projectId:''}]) expect(()=>prepareWorkflowDraft({...input,...patch})).toThrow()
+})
+
+it('保留原定义可见总数与首页键，拒绝漏页、换域和伪造总数',()=>{
+  const run={rowid:'I1',workflow_id:'W',status:'SUCCESS'}
+  const page={definitionId:'W',rows:[run],page:1,pageSize:1,total:42,countReported:true}
+  const visible=readWorkflowHistoryPage(page)
+  expect(visible).toEqual({total:42,ids:['I1']})
+  expect(readWorkflowHistoryPage({...page,total:43})).not.toEqual(visible)
+  expect(readWorkflowHistoryPage({...page,rows:[{...run,rowid:'I2'}]})).not.toEqual(visible)
+  for(const change of [{countReported:false},{page:2},{total:0},{total:1.5},{pageSize:2},{rows:[]},
+    {definitionId:'other'},{rows:[run,run],pageSize:2},{rows:[{...run,status:'unknown'}]}]){
+    expect(()=>readWorkflowHistoryPage({...page,...change})).toThrow()
+  }
 })

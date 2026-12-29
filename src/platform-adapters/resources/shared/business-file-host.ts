@@ -113,6 +113,8 @@ function capture(source:PublishedPageCommandSource, fixed:Record<string,unknown>
 /** 每个已发布页面实例独占一份派发记录。重开时不自动重发，验件仍需独立获准。 */
 export function createBusinessFileHost(source:PublishedPageCommandSource, interaction:()=>Interaction & Pick<PageServiceCapability,'showPrompt'>):PageCommandHost {
   const claimed = new Set<string>()
+  // 只在原页面记住已经核实的事件。未确认、未绑定、换字段或同值均不能借另一按钮重发。
+  const completed = new Map<string,{field:string;keys:Set<string>}>()
   let busy = false
   return {
     runtime:source.runtime,
@@ -143,10 +145,23 @@ export function createBusinessFileHost(source:PublishedPageCommandSource, intera
           if (name==='business.runWorkflow') {
             if (Object.hasOwn(fixed,'lookup')||Object.hasOwn(fixed,'executionField')) throw Error('正式运行不能指定已有执行或复核方式')
             const event=Object.hasOwn(fixed,'eventField')?{field:call.options('eventField'),key:call.read('eventField')}:null
-            return await executeBusinessWorkflow(request,event)
+            const earlier=completed.get(id)
+            if (earlier && (event?.field!==earlier.field || earlier.keys.has(event.key))) {
+              throw Error('该业务行已按原事件处理，禁止重发')
+            }
+            const result=await executeBusinessWorkflow(request,event)
+            if (event && result.receipt==='returned' && result.eventState==='matched' &&
+                result.status==='SUCCESS' && !result.unsettled) {
+              const history=earlier??{field:event.field,keys:new Set<string>()}
+              history.keys.add(event.key)
+              completed.set(id,history)
+              claimed.delete(id)
+            }
+            return result
           }
           if (Object.hasOwn(fixed,'lookup')) {
             const lookup=call.options('lookup')
+            if (lookup==='step') return await verifyBusinessWorkflow(request,{lookup,stepId:call.read('executionField')})
             if (lookup==='history') return await verifyBusinessWorkflow(request,{lookup,executionId:call.read('executionField')})
             if (lookup!=='event'||Object.hasOwn(fixed,'executionField')) throw Error('流程核对必须指定唯一定位方式')
             return await verifyBusinessWorkflow(request,{lookup:'event'})

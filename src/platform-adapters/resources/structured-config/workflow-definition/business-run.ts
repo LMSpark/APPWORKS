@@ -131,7 +131,8 @@ async function prepare(call:BusinessFileCall,original:OriginalEvent|null) {
   return {command,identity,target}
 }
 
-type EventRead=Awaited<ReturnType<ReturnType<typeof workflowInstanceReader>['fromEvent']>>
+type EventRead=Pick<Awaited<ReturnType<ReturnType<typeof workflowInstanceReader>['fromEvent']>>,
+  'start'|'status'|'unsettled'|'eventMatch'|'transfer'>
 
 /** 仅交付原事件下的逐步身份和可读输出特征，不交付业务行或失败正文。 */
 function delivery(observed:EventRead) {
@@ -217,7 +218,18 @@ type WorkflowLookup=Readonly<{
   lookup:'event'
   /** 反查不接受外部指定的执行号。 */
   executionId?:never
+  /** 事件反查不接受后继键。 */
+  stepId?:never
 }|{
+  /** 按后继节点的执行号复读当时的原事件。 */
+  lookup:'step'
+  /** 原行提供的后继执行号，不能拿来当起始执行号。 */
+  stepId:string
+  /** 起点由该次执行所属实例定位。 */
+  executionId?:never
+}|{
+  /** 当前和历史按起点核对，不接收后继键。 */
+  stepId?:never
   /** 当前核对同时核事件和执行。历史核对只从指定执行提取当时的事件。 */
   lookup:'execution'|'history'
   /** 发布动作从原行读取的正式执行键。 */
@@ -231,11 +243,12 @@ export async function verifyBusinessWorkflow(call:BusinessFileCall,selection:Wor
   const field=options('eventField')
   const keys=[field,...call.business.effectivePkFields]
   const original:ReviewReference=selection.lookup==='event'?{field,key:read('eventField'),execution:null}
-    : {field,key:selection.lookup==='history'?null:read('eventField'),execution:{field:options('executionField'),key:selection.executionId}}
+    : {field,key:selection.lookup==='execution'?read('eventField'):null,
+      execution:{field:options('executionField'),key:selection.lookup==='step'?selection.stepId:selection.executionId}}
   const {key,execution}=original
   if (execution) keys.push(execution.field)
   if (new Set(keys).size!==keys.length) throw Error('事件、执行和业务主键必须独立')
-  if ((key!==null && (key.trim()!==key||key===call.rowId||key===selection.executionId)) ||
+  if ((key!==null && (key.trim()!==key||key===call.rowId||key===execution?.key)) ||
     (execution && (execution.key.trim()!==execution.key||execution.key===call.rowId))) throw Error('原事件缺少独立身份')
   const row=call.business.currentRow
   if (!row) throw Error('原业务行已变化')
@@ -248,6 +261,7 @@ export async function verifyBusinessWorkflow(call:BusinessFileCall,selection:Wor
   const reference={eventField:first.eventField,business:first.businessRow}
   const reader=workflowInstanceReader({definitionId,scenarioId,assertCurrent:current})
   const review=async()=>{
+    if (selection.lookup==='step') return reader.fromStep({...reference,stepId:selection.stepId})
     if (selection.lookup==='history') return reader.fromHistory({...reference,executionId:selection.executionId})
     if (key===null) throw Error('当前核对缺少原事件键')
     const event={...reference,eventKey:key}
@@ -261,6 +275,8 @@ export async function verifyBusinessWorkflow(call:BusinessFileCall,selection:Wor
   current()
   const detail=delivery(observed)
   const result={...detail,receipt:'reviewed',definitionId,replayAllowed:false} as const
+  if (selection.lookup==='step') return Object.freeze({...result,stepId:selection.stepId,
+    message:`按后继执行 ${selection.stepId} 核到当时的事件，仅列该次步骤。${detail.message}`} as const)
   if (detail.eventState==='historical') return Object.freeze({...result,
     message:`按指定执行核到当时的事件，不代表当前事件。${detail.message}`} as const)
   return Object.freeze(result)

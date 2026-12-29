@@ -236,6 +236,42 @@ export function readWorkflowEvent(target:EventSelection, node:StartDefinition, e
   return inspectEvent(target,{...startRows(target,node,execution),eventState:'matched'},execution)
 }
 
+/** 步骤视图只接收身份、状态与证据类型。业务行、事件原值和服务异常不进入结果。 */
+type WorkflowEventStep<Mode> = Readonly<{
+  /** 发布动作指定的正式流程定义。 */
+  definitionId:string
+  /** 起始执行和本次步骤共属的运行实例。 */
+  instanceId:string
+  /** 按原次执行记录查得的起始执行号。 */
+  startExecutionId:string
+  /** 当前事件匹配或按指定执行复核历史事件。 */
+  eventState:Mode
+  /** 节点本次执行的正式键，同节点的多次执行不得合并。 */
+  id:string
+  /** 节点定义键，不能代替执行键。 */
+  nodeId:string
+  /** 本次可读的步骤状态，不从实例状态推算。 */
+  status:keyof typeof states
+  /** 起点、共用起点输入或无法核实，不推断直接连线。 */
+  input:'start'|'shared'|'unavailable'
+  /** 输出的可见性和可解析性，空数组和未返回分别表示。 */
+  output:ReturnType<typeof inspectOutput>['state']
+  /** 原行键与事件键是否在同一输出行共同出现，不表示人工签收。 */
+  eventOutput:'same-pair'|'multiple'|'unverified'
+}>
+
+/** 一次事件在同一实例内的可读执行记录，历史模式的来源不得混入当前事件。 */
+type WorkflowTrace<Mode> = Readonly<{
+  /** 本次查证模式，所有步骤采用同一来源。 */
+  eventState:Mode
+  /** 输入确实包含原业务事件的后继执行号。 */
+  observed:readonly string[]
+  /** 未读到或无法确定输入来源的执行号。 */
+  unavailable:readonly string[]
+  /** 逐执行的摘要，同节点多次执行保留各自身份。 */
+  steps:ReadonlyArray<WorkflowEventStep<Mode>>
+}>
+
 /** 事件的来源随每条步骤传递，独立结果视图也能区分历史与当前。 */
 type EventStart<Mode> = ReturnType<typeof startRows> & Readonly<{
   /** 历史执行不能作为当前事件的回执。 */
@@ -284,7 +320,7 @@ function inspectEvent<Mode extends 'matched'|'historical'>(target:EventSelection
     }
     return matches>1?'multiple':matches===1?'same-pair':'unverified'
   }
-  const inspectSteps=(steps:readonly ExecutionRow[])=>{
+  const inspectSteps=(steps:readonly ExecutionRow[]):WorkflowTrace<Mode>=>{
     const observed:string[]=[], unavailable:string[]=[]
     const seen=new Set<string>()
     const records=steps.map(step=>{
@@ -303,4 +339,51 @@ function inspectEvent<Mode extends 'matched'|'historical'>(target:EventSelection
   }
   return Object.freeze({definitionId:target.definitionId,executionId:target.executionId,nodeId,instanceId,status:state,inspectSteps,
     inputCount:count,eventMatch:state==='SUCCESS'?'input-and-output' as const:'input' as const})
+}
+
+/** 接收页显式提供后继执行号，不能用起始执行、节点定义或实例键代填。 */
+type StepReference = Readonly<{
+  /** 发布动作选定的流程。 */
+  definitionId:string
+  /** 接收业务行持有的那一次节点执行。 */
+  stepId:string
+}>
+
+/** 只交付原行引用的这次后继执行。共享输入仅证明事件出现在记录中，不能证明人工签收。 */
+export function selectWorkflowHandoff(target:StepReference,original:ExecutionRow,trace:WorkflowTrace<'historical'>) {
+  const id=key(target.stepId)
+  const selected=trace.steps.filter(item=>item.id===id)
+  const step=selected[0]
+  if (original.rowid!==id || selected.length!==1 || step?.definitionId!==key(target.definitionId) ||
+    step.instanceId!==key(original.workflow_instance_id) || step.nodeId!==key(original.node_id) ||
+    step.status!==status(original.status) || step.startExecutionId===id || step.input!=='shared') throw Error('未能核实原事件对应的后继执行')
+  return step
+}
+
+/** 只比较服务明确给出的可见总数和有序首页的原键，不跨页拼历史。 */
+type HistoryPage = Readonly<{
+  /** 当前定义的正式键。 */
+  definitionId:string
+  /** 当前人独立查询所得的首页。 */
+  rows:readonly InstanceRow[]
+  /** 原查询页码，固定从第一页比较。 */
+  page:number
+  /** 两次查询使用相同的页面容量。 */
+  pageSize:number
+  /** 服务按本人权限和原定义返回的总数。 */
+  total:number
+  /** 服务是否实际报告总数，不接受以当前行数补值。 */
+  countReported:boolean
+}>
+
+/** 用于发现两次在途查询之间已经结束的执行变化。未发现变化不能证明期间没有启动。 */
+export function readWorkflowHistoryPage({definitionId,rows,page,pageSize,total,countReported}:HistoryPage) {
+  key(definitionId)
+  if (!countReported || page!==1 || !Number.isSafeInteger(total) || total<0 ||
+    !Number.isSafeInteger(pageSize) || pageSize<1 || rows.length!==Math.min(total,pageSize)) {
+    throw Error('未取得原定义的可见实例总数与完整首页')
+  }
+  const ids=rows.map(row=>selectWorkflowRun(row,definitionId).instanceId)
+  if (new Set(ids).size!==ids.length) throw Error('流程实例首页有重复键')
+  return Object.freeze({total,ids:Object.freeze(ids.sort())})
 }

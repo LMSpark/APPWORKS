@@ -6,7 +6,7 @@ import {agentToolBindingKey, prepareAiToolReceipt, restoreAiToolReceipt, type Ai
 import {captureReportOutput, describeReportScope, readReportOutputSource, readReportVersionLink, captureReportDeletionReadback, readReportVersionSet, assertReportVersionScope, commitReportChangesAndRead} from '@spark-appworks/spark-report'
 import {parsePageToolPublicationManifest} from '@spark-appworks/spark-page-delivery'
 import {FileReferences, type FileReferenceList, FileUploadAttempt, RegisteredFileReader, fileSnapshotHistory, fileSnapshotVersions, formatFileSnapshotName, parseFileSnapshotVersion} from '@spark-appworks/spark-files'
-import {type WorkflowBusinessRow,type WorkflowRunTarget, prepareWorkflowDraft, readWorkflowDisabled, readWorkflowDraft, prepareWorkflowRun, readWorkflowOutput, readWorkflowEvent, readRecordedWorkflowEvent, selectWorkflowEventExecution, readWorkflowStart, selectWorkflowRun, readWorkflowInstance, ApprovalLayout, WorkflowLayoutDocument, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder} from '@spark-appworks/spark-process'
+import {type WorkflowBusinessRow,type WorkflowRunTarget, prepareWorkflowDraft, readWorkflowDisabled, readWorkflowDraft, prepareWorkflowRun, readWorkflowOutput, readWorkflowEvent, readRecordedWorkflowEvent, selectWorkflowEventExecution, readWorkflowStart, selectWorkflowRun, readWorkflowInstance, selectWorkflowHandoff, readWorkflowHistoryPage, ApprovalLayout, WorkflowLayoutDocument, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder} from '@spark-appworks/spark-process'
 import {formalSourcePrimaryKey, resolveFormalReadProjection, type FormalReadProjection, resolveFormalPrimaryKey, captureSaveReceiptCheck, pendingSaveIds, DataViewSelectionValue, queryRecordPresence, settleViewSave} from '@spark-appworks/spark-data'
 import {capturePageRoute,readCatalogSelection} from '@spark-appworks/spark-component'
 import {freezeOwnData, requestAjaxResult, sha256} from '@spark-appworks/spark-utils'
@@ -39,7 +39,7 @@ it('exposes the shared scenario definition save through the project model root',
 
 it('imports shared capture, upload and diagram contracts through workspace package roots', () => {
   expect([capturePageRoute, readCatalogSelection, DataViewSelectionValue.singleString, freezeOwnData, FileUploadAttempt, RegisteredFileReader, fileSnapshotHistory, fileSnapshotVersions, formatFileSnapshotName, parseFileSnapshotVersion,
-    prepareWorkflowDraft, readWorkflowDisabled, readWorkflowDraft, prepareWorkflowRun, readWorkflowOutput, readWorkflowEvent, readRecordedWorkflowEvent, selectWorkflowEventExecution, readWorkflowStart, selectWorkflowRun, readWorkflowInstance, ApprovalLayout.project, WorkflowLayoutDocument.arrange, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder].every(item => typeof item === 'function')).toBe(true)
+    prepareWorkflowDraft, readWorkflowDisabled, readWorkflowDraft, prepareWorkflowRun, readWorkflowOutput, readWorkflowEvent, readRecordedWorkflowEvent, selectWorkflowEventExecution, readWorkflowStart, selectWorkflowRun, readWorkflowInstance, selectWorkflowHandoff, readWorkflowHistoryPage, ApprovalLayout.project, WorkflowLayoutDocument.arrange, reconcileWorkflowReceipts, assertWorkflowConnection, workflowInputAncestors, workflowExecutionOrder].every(item => typeof item === 'function')).toBe(true)
 })
 
 it('checks PDF recovery through the batch package root without assuming an upload list', async () => {
@@ -161,6 +161,13 @@ it('requires registered fields and typed domain receipts at the public boundary'
   type Result = ReturnType<typeof readWorkflowInstance>
   expectTypeOf<Result['status']>().toEqualTypeOf<'READY'|'RUNNING'|'SUCCESS'|'FAILED'>()
   expectTypeOf<Result['steps'][number]['retryCount']>().toEqualTypeOf<number|null>()
+  type Handoff=Parameters<typeof selectWorkflowHandoff>
+  expectTypeOf<{definitionId:string;executionId:string}>().not.toExtend<Handoff[0]>()
+  expectTypeOf<ReturnType<typeof selectWorkflowHandoff>['eventState']>().toEqualTypeOf<'historical'>()
+  expectTypeOf<ReturnType<ReturnType<typeof readWorkflowEvent>['inspectSteps']>>().not.toExtend<Handoff[2]>()
+  type HistoryPage=Parameters<typeof readWorkflowHistoryPage>[0]
+  expectTypeOf<Omit<HistoryPage,'countReported'>>().not.toExtend<HistoryPage>()
+  expectTypeOf<ReturnType<typeof readWorkflowHistoryPage>['ids']>().toEqualTypeOf<readonly string[]>()
   type Run = Parameters<typeof prepareWorkflowRun>[0]
   expectTypeOf<Omit<Run,'version'>>().not.toExtend<Run>()
   expectTypeOf<Omit<Run,'primary'>>().not.toExtend<Run>()

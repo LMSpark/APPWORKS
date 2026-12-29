@@ -5,7 +5,7 @@
  * AI用途：核已运行的步骤及终态，不能从定义版本推断历史运行版本。
  */
 import {sha256} from '@spark-appworks/spark-utils'
-import {readWorkflowEvent,readRecordedWorkflowEvent,selectWorkflowEventExecution,readWorkflowInstance,readWorkflowStart,selectWorkflowRun} from '@spark-appworks/spark-process'
+import {readWorkflowHistoryPage,selectWorkflowHandoff,readWorkflowEvent,readRecordedWorkflowEvent,selectWorkflowEventExecution,readWorkflowInstance,readWorkflowStart,selectWorkflowRun} from '@spark-appworks/spark-process'
 import {DataViewSelectionValue,type DataView,type DataRow} from '@spark-appworks/spark-data'
 import {captureRegisteredSource,hasRegisteredFields,readRegisteredRecords,loadRegisteredCatalog} from '../../../data-space/registered-table'
 import {readLowcodeExecutionProject} from '../../../data-space/runtime'
@@ -83,7 +83,7 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
   type EventSource=Omit<Parameters<typeof readWorkflowEvent>[0],'definitionId'>
   type HistorySource=Omit<Parameters<typeof readRecordedWorkflowEvent>[0],'definitionId'>
   type HistoryLookup=Readonly<{history:HistorySource}>
-  function startGuard() {
+  function startGuard(label='原起始执行') {
     let original:string|undefined
     return {
       node:captureRegisteredSource(),entry:captureRegisteredSource(),
@@ -91,7 +91,7 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
         const output='output_params' in step?step.output_params:null
         const digest=await sha256(JSON.stringify([step.rowid,step.node_id,step.workflow_instance_id,step.status,step.input_params,output]))
         original??=digest
-        if (original!==digest) throw Error('原起始执行已变化，请重新核对')
+        if (original!==digest) throw Error(`${label}已变化，请重新核对`)
       },
     }
   }
@@ -136,22 +136,66 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
     return Object.freeze({...result,start,eventMatch,summary:`${match}起始执行 ${executionId}，节点 ${nodeId}，输入 ${start.inputCount} 行。${trace}${result.summary}`})
   }
   type BusinessEvent=Omit<EventSource,'executionId'|'business'> & Readonly<{business:NonNullable<EventSource['business']>}>
+  async function readStartNode(guard:ReturnType<typeof startGuard>) {
+    const nodeId=await readRegisteredRecords(lookup,{
+      ...workflowStartSource,
+      equals:{workflow_id:definitionId},single:true,checkRegistration:guard.node,
+      candidate:{field:'position_type',operator:'eq',value:0},
+    },rows=>{
+      const node=rows[0]
+      if (!node||typeof node.rowid!=='string'||(node.position_type!==0&&node.position_type!=='0')) throw Error('未定位唯一流程起点')
+      return node.rowid
+    })
+    assertCurrent()
+    return nodeId
+  }
+  /** 仅按原行持有的后继执行号查其所属实例，再由同一实例的唯一起点取历史事件。 */
+  type StepLookup=Omit<HistorySource,'executionId'> & Readonly<{stepId:string}>
+  async function fromStep({stepId,...business}:StepLookup) {
+    const guard=startGuard(), downstream=startGuard('后继执行')
+    const original=()=>readRegisteredRecords(lookup,{
+      ...workflowStepSource,optionalFields:['output_params'],checkRegistration:downstream.entry,
+      equals:{rowid:stepId},single:true,
+    },async rows=>{
+      const row=rows[0]
+      if (!row || typeof row.workflow_instance_id!=='string') throw Error('后继执行缺少所属实例')
+      await downstream.record(row)
+      return {row,instanceId:row.workflow_instance_id}
+    })
+    const {row,instanceId}=await original()
+    const locate=async()=>{
+      const nodeId=await readStartNode(guard)
+      if (nodeId===row.node_id) throw Error('须提供后继执行，不能指定起点')
+      return readRegisteredRecords(lookup,{
+        ...workflowStepSource,optionalFields:['output_params'],checkRegistration:guard.entry,
+        equals:{workflow_instance_id:instanceId,node_id:nodeId},single:true,
+      },async rows=>{
+        const start=rows[0]
+        if (!start || typeof start.rowid!=='string') throw Error('未定位原实例唯一的起始执行')
+        await guard.record(start)
+        return start.rowid
+      })
+    }
+    const executionId=await locate()
+    const result=await inspectStart(executionId,{history:{...business,executionId}},guard)
+    const trace=result.transfer
+    if (trace?.eventState!=='historical') throw Error('后继执行未取得原事件')
+    const step=selectWorkflowHandoff({definitionId,stepId},row,trace)
+    await locate()
+    await original()
+    assertCurrent()
+    const transfer=Object.freeze({eventState:trace.eventState,steps:Object.freeze([step]),
+      observed:Object.freeze([stepId]),unavailable:Object.freeze([])})
+    const {start,status,unsettled,eventMatch}=result
+    return Object.freeze({start,status,unsettled,eventMatch,transfer})
+  }
   // 派发前查重和派发后定位使用同一原生投影、起点和候选条件。零条可见记录不能证明全局唯一。
   function trackEvent(event:BusinessEvent) {
     const guard=startGuard()
     let originalNode:string|undefined
     const candidate={field:'input_params',operator:'contains',value:JSON.stringify(event.eventKey)} as const
     const entry=async()=>{
-      const nodeId=await readRegisteredRecords(lookup,{
-        ...workflowStartSource,
-        equals:{workflow_id:definitionId},single:true,checkRegistration:guard.node,
-        candidate:{field:'position_type',operator:'eq',value:0},
-      },rows=>{
-        const node=rows[0]
-        if (!node||typeof node.rowid!=='string'||(node.position_type!==0&&node.position_type!=='0')) throw Error('未定位唯一流程起点')
-        return node.rowid
-      })
-      assertCurrent()
+      const nodeId=await readStartNode(guard)
       originalNode??=nodeId
       if (nodeId!==originalNode) throw Error('原事件的流程起点已变化')
       return {
@@ -186,7 +230,7 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
     }}
   }
   return {
-    scenarioId, assertCurrent, read,trackEvent,
+    scenarioId, assertCurrent, read,trackEvent,fromStep,
     fromStart:(executionId:string)=>inspectStart(executionId,null),
     fromEvent:(event:EventSource)=>inspectStart(event.executionId,event),
     fromHistory:(history:HistorySource)=>inspectStart(history.executionId,{history}),
@@ -213,6 +257,7 @@ export function captureWorkflowInFlight(editor:DataView, definitionId:string) {
   const {design,runtime} = lowcodeApi.dataSpace
   const checkRegistration = captureRegisteredSource()
   const fields = workflowRunFields
+  let previous:ReturnType<typeof readWorkflowHistoryPage>|undefined
   return async (current:()=>void, phase:'before-save'|'after-save') => {
     const assertCurrent = () => {current();execution.assertCurrent()}
     assertCurrent()
@@ -222,20 +267,40 @@ export function captureWorkflowInFlight(editor:DataView, definitionId:string) {
     try {
       const view = ds.getView('original')
       if (!view) throw Error('在途记录视图不可用')
+      // 实例可能在两次在途筛选之间已结束。独立读取本人可见总数和按原键排序的首页，不拉取历史全表。
+      const history=await view.requestRefresh({defer:false})
+      assertCurrent()
+      if (history.refreshStatus!=='read') throw Error('运行记录首页未能读取')
+      view.captureReadResult()()
+      const rows=view.rows.map(row=>{
+        view.captureReadRow(row,fields)()
+        if (!hasRegisteredFields(row,fields) || view.getPkKey(row)!==row.rowid) throw Error('运行记录缺少正式键或状态')
+        return row
+      })
+      const page=readWorkflowHistoryPage({definitionId,rows,page:view.page,pageSize:view.pageSize,
+        total:view.total,countReported:view.countReported===true})
       const statuses = ['READY','RUNNING']
       view.filterExpression = {field:'status',operator:'in',value:statuses}
       const result = await view.requestRefresh({defer:false})
       assertCurrent()
       if (result.refreshStatus !== 'read') throw Error('在途记录未读全')
       view.captureReadResult()()
+      const prior=previous
       const row = view.rows[0]
       if (row) {
         view.captureReadRow(row,fields)()
         if (row['workflow_id'] !== definitionId || !statuses.some(status=>row['status']===status) || row['rowid'] !== view.getPkKey(row)) throw Error('在途记录与原定义不符')
+        previous=page
         throw Error(phase==='after-save' ? '保存后查到待执行或运行中的实例，须核对原定义影响，请勿重发'
           : '该定义存在待执行或运行中的实例，不能变更状态或版本')
       }
       if (!view.isCompleteResult()) throw Error('在途记录未读全')
+      // 确认后仍有差异就停在只读复查。再次点击以本次已见的范围复核，不再保存定义。
+      previous=page
+      if (phase==='after-save' && (prior?.total!==page.total || prior.ids.length!==page.ids.length ||
+        prior.ids.some((id,index)=>id!==page.ids[index]))) {
+        throw Error('保存前后可见运行记录已变化，请核对原定义的运行目录，勿重发')
+      }
     } finally {ds.destroy()}
     assertCurrent()
   }

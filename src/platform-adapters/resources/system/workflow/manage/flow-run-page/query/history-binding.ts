@@ -157,10 +157,19 @@ export function createHistoryBinding({view,client,user,guard}: HistoryInput): Bi
       const merged=evidence.mergeTargets.map(describe)
       const contribution=sources.length?`汇合来源：${sources.join('、')}。`:''
       const subsequent=merged.length?`汇合后继：${merged.join('、')}。`:''
+      const returns=evidence.rollbacks.map(({trail,kind,from,anchor,transfers})=>{
+        const action=kind==='return'?'普通退回':'向后连线退回'
+        const resumed=transfers.map(item=>`恢复后转交${describe(item)}`)
+        return [`${action}记录 ${trail}，原步骤 ${from}，恢复步骤 ${anchor}`,...resumed].join('。')
+      })
+      const restored=evidence.rollbacks.some(item=>item.anchor===id)
+      const pending=evidence.rollbacks.some(item=>item.waiting&&item.anchor===id)
+      const rollback=returns.length?`${returns.join('。')}。`:''
       const next=evidence.next.map(describe)
-      const continuation = next.length ? `已核直接后继记录：${next.join('、')}` : '未核到可见直接后继，不代表流程结束'
+      const label=restored?'退回前直接后继':'已核直接后继记录'
+      const continuation=next.length?`${label}：${next.join('、')}`:'未核到可见直接后继，不代表流程结束'
       check()
-      return [{id:evidence.step,previous:evidence.previous,direction,relation:`${evidence.relation}。${before}${contribution}${actor}。${subsequent}${continuation}`}]
+      return [{id:evidence.step,previous:evidence.previous,direction,relation:`${evidence.relation}。${before}${contribution}${pending?'恢复步骤仍待办理':actor}。${rollback}${subsequent}${continuation}`}]
     },
   }
 }

@@ -11,7 +11,7 @@ import type {DataSet, DataView} from '@spark-appworks/spark-data'
 import {readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
 import {captureHandlingWaiting} from '../command/handling-waiting'
 import {FLOW_WORKBENCH_PROCESSED_META, FLOW_WORKBENCH_WAITING_META} from '../../flow-workbench/flow-workbench-filters'
-import {captureFlowWorkbenchInstance,type FlowRunPreparedPage} from '../flow-run-page-runtime'
+import {captureFlowWorkbenchInstance,captureStepHistory,type FlowRunPreparedPage} from '../flow-run-page-runtime'
 
 function key(value: unknown): string {
   if (typeof value !== 'string' || value.length === 0 || value.trim() !== value) throw Error('办理回读缺少正式键')
@@ -20,7 +20,7 @@ function key(value: unknown): string {
 
 const outcomes={
   receiver:'指定接收人已办理',other:'其他执行人已办理',pending:'尚未办结',preempted:'被抢签',
-  'forced-return':'已强制退回','forced-revoke':'已强制撤回',rejected:'已驳回',unverified:'执行情况待核',
+  returned:'已退回',backward:'已按向后连线退回','forced-return':'已强制退回','forced-revoke':'已强制撤回',rejected:'已驳回',unverified:'执行情况待核',
 } as const satisfies Record<ApprovalSuccessorOutcome['kind'],string>
 
 function describeSteps(steps:readonly ApprovalSuccessorOutcome[]) {
@@ -76,6 +76,11 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
   const instance=ds.getView('WFOBJ_FLOW')
   const binding={objectId:wfid,modelId:flowModelId,businessRowId:page.busRowId}
   const originalInstance=captureFlowWorkbenchInstance(instance,binding)
+  // 在已确认的页面重读步骤表之前固定原查询里的键。核对时仅交付新查询仍有权读取的交集。
+  const prior=ds.getView(FLOW_WORKBENCH_PROCESSED_META)
+  if (!prior) throw Error('缺少原步骤列表，不能区分前次交接')
+  captureStepHistory(prior,wfid,flowModelId)
+  const before=new Set(prior.rows.map(row=>key(row['rowid'])))
   return async (receipt:'confirmed'|'unknown') => {
     // 已确认后办理页会重读实例，须按同一模型和业务行重新取证。失联流程仍绑定派发前查询。
     const verify=receipt==='confirmed'?captureFlowWorkbenchInstance(instance,binding):originalInstance
@@ -138,7 +143,7 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
         executor:person('Executor'),state:readApprovalStepCode(row['StepState']),
         status:optional.includes('STATUS')&&row['STATUS']!==undefined&&row['STATUS']!==null?readApprovalStepCode(row['STATUS']):null})
     }
-    const comparison=compareFlowRunSuccessors(selectedTargets,visible)
+    const comparison=compareFlowRunSuccessors(selectedTargets,visible,before)
     const ending=selectedTargets.some(item=>item.end)
     const instanceResult=ending ? await readEndingInstance(ds,binding,guard) : undefined
     const currentActor=await readActor()
@@ -157,6 +162,9 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
     const pending = receipt==='unknown' ? '原命令结果仍待核验，禁止重发' : waiting.rows.length ? '本人原待办仍可见' : '本次未查到本人原待办'
     const sent = visible.length ? `本人发送的直接后继可见 ${visible.length} 条` : '本次未查到关联后继'
     const lines = [actor.description,pending,sent]
+    if (comparison.priorSteps.length) {
+      lines.push(`提交前已可见的后继 ${comparison.priorSteps.join('、')}，不计入本次选择`)
+    }
     if (instanceResult) {
       lines.push(comparison.endStep ? `已核结束步骤 ${comparison.endStep}` : '结束记录缺失、冲突或无法核对')
       lines.push(instanceResult.description)

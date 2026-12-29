@@ -52,6 +52,8 @@ function describe(result:ReturnType<typeof readStepDecision>) {
     case 'receiver': return `原步骤由指定接收人办理，执行人 ${result.executor}`
     case 'other': return `原步骤由其他执行人办理，执行人 ${result.executor}，不能认作接收人本人办理`
     case 'preempted': return `原步骤已被抢签，执行人 ${result.executor}，不能认作接收人本人办理`
+    case 'returned': return `原步骤已退回，执行人 ${result.executor}`
+    case 'backward': return `原步骤已按向后连线退回，执行人 ${result.executor}`
     case 'forced-return': return `原步骤已强制退回，执行人 ${result.executor}`
     case 'forced-revoke': return `原步骤已强制撤回，执行人 ${result.executor}`
     case 'rejected': return `原步骤已驳回，执行人 ${result.executor}`

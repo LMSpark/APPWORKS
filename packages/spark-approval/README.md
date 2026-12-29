@@ -12,11 +12,12 @@
 
 [交接查证](src/step-handover.ts)由[工作台历史查询](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/query/history-binding.ts)接收。传入当次服务图、本人原步骤及 `ApprovalHandoverScope`。只按完整图的明确连线和原查询允许读取的行核对双方。换人、换业务、视图释放或字段失权时撤回结果。
 
-- 首步要求原行及图均明确空前序，原流程的 `CrtUserID` 与收发人相同，已办且无前序连线。返回 `previous: null`，缺字段、遮蔽和读不到前序都不能当作首步。
+- 首步要求原行及图均明确空前序，原流程的 `CrtUserID` 与收发人相同，且无前序连线。首步通常已办。退回待重办须另核指向该步的退回记录和待办状态。返回 `previous: null`，缺字段、遮蔽和读不到前序都不能当作首步。
 - 普通前序与直接后继分别由 `predecessor` 和 `next` 交付。汇合需一条主来源和明确的贡献连线。接收方从 `mergeSources` 核对可见来源，贡献方从 `mergeTargets` 核对可见后继，双方独立查询。退回引用不计入普通交接。
+- `rollbacks` 按每条正式退回记录分组。原步骤、退回记录、恢复目标都可读时，按 `ROLLBACK` 和 `ROLLBACK_TARGET` 校对，区分普通退回和向后连线。恢复转交同时核图上的退回记录到后继的 `FLOW`、后继 `LastStepID` 指向的原目标及收发节点。反复退回同一目标也逐次列明。`waiting` 仅描述目标当前状态。
 - 交接不授予办理权。不可见分支不从历史图补齐，也不据此判定签收、整笔结束或本次提交归属。
 
-[后继回读](src/input/branches.ts)接收本次提交的节点、所选人员及原步骤可见的直接后继。[办理页](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/query/handling-readback.ts)使用 `handlingSuccessors` 按原实例、上一步、本人发送和交接类型查询，保留抢签、强退、强撤和驳回。工作台已办列表仍按自己的状态筛选。用 `readApprovalStepCode` 读取整数或等值十进制文本，`STATUS`、`StepState`、`Executor` 与接收人共同决定办理结果。不可见的执行人不能从接收人推算。
+[后继回读](src/input/branches.ts)接收本次提交的节点、所选人员及原步骤可见的直接后继。`compareFlowRunSuccessors` 第三个参数必传提交前同一实例已可见的正式步骤键集合（`ReadonlySet<string>`）。本次仍可见的旧后继单列在 `priorSteps`，不占本次分支、接收人或结束步骤名额。新出现的记录只说明两次查询的差异。[办理页](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/query/handling-readback.ts)使用 `handlingSuccessors` 按原实例、上一步、本人发送和交接类型查询，保留抢签、强退、强撤和驳回。工作台已办列表仍按自己的状态筛选。用 `readApprovalStepCode` 读取整数或等值十进制文本，`STATUS`、`StepState`、`Executor` 与接收人共同决定办理结果。不可见的执行人不能从接收人推算。
 
 结束节点按原选项的 `TYPEID` 9 与对应人员配置识别。明确零人数且不可扩选时，`userList` 可以是 null，提交 `ExecUserList: []`。普通节点缺少名单时拒绝。后继的 `stepType` 必传，`userId` 为空串表示可见且无接收人，null 表示未核实。只有所选结束节点上唯一的已办无人员普通步骤才交付 `endStep`。分支对照 `alignment` 只说明可见记录和原选择是否一致。办理页通过同一工作台的 `handlingInstance` 按原业务行另查实例状态。
 

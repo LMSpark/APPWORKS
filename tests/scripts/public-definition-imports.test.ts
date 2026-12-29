@@ -213,7 +213,7 @@ it('requires registered fields and typed domain receipts at the public boundary'
   expectTypeOf<ReturnType<typeof readWorkflowStart>['inputCount']>().toEqualTypeOf<number>()
   type Decision = Parameters<typeof readStepDecision>[0]
   expectTypeOf<Omit<Decision,'Executor'>>().not.toExtend<Decision>()
-  expectTypeOf<ReturnType<typeof readStepDecision>['kind']>().toEqualTypeOf<'pending'|'receiver'|'other'|'preempted'|'forced-return'|'forced-revoke'|'rejected'|'unverified'>()
+  expectTypeOf<ReturnType<typeof readStepDecision>['kind']>().toEqualTypeOf<'pending'|'receiver'|'other'|'preempted'|'returned'|'backward'|'forced-return'|'forced-revoke'|'rejected'|'unverified'>()
   type Step = Parameters<typeof readStepHandover>[1]
   expectTypeOf<Omit<Step,'STATUS'>>().not.toExtend<Step>()
   type ScopeProof = Parameters<typeof readStepHandover>[2]
@@ -231,6 +231,10 @@ it('requires registered fields and typed domain receipts at the public boundary'
   expectTypeOf<ApprovalHandover['mergeTargets']>().toEqualTypeOf<ApprovalHandover['next']>()
   expectTypeOf<ApprovalHandover['next'][number]['receiver']>().toEqualTypeOf<string|null>()
   expectTypeOf<ReturnType<typeof selectWorkflowRun>['status']>().toEqualTypeOf<Result['status']>()
+  type Rollback=ApprovalHandover['rollbacks'][number]
+  expectTypeOf<Rollback['kind']>().toEqualTypeOf<'return'|'backward'>()
+  expectTypeOf<Rollback['transfers']>().toEqualTypeOf<ApprovalHandover['next']>()
+  expectTypeOf<Omit<Rollback,'anchor'>>().not.toExtend<Rollback>()
   type Successor = Parameters<typeof compareFlowRunSuccessors>[1][number]
   type Target=Parameters<typeof compareFlowRunSuccessors>[0][number]
   expectTypeOf<Omit<Target,'end'>>().not.toExtend<Target>()
@@ -241,6 +245,8 @@ it('requires registered fields and typed domain receipts at the public boundary'
   expectTypeOf<Omit<Successor,'status'>>().not.toExtend<Successor>()
   expectTypeOf<Omit<Successor,'state'>>().not.toExtend<Successor>()
   type Comparison=ReturnType<typeof compareFlowRunSuccessors>
+  expectTypeOf<Parameters<typeof compareFlowRunSuccessors>[2]>().toEqualTypeOf<ReadonlySet<string>>()
+  expectTypeOf<Comparison['priorSteps']>().toEqualTypeOf<readonly string[]>()
   expectTypeOf<Comparison['recipients'][number]['steps']>().toEqualTypeOf<readonly ApprovalSuccessorOutcome[]>()
   expectTypeOf<Comparison['alignment']>().toEqualTypeOf<'unselected'|'matched'|'conflict'|'unverified'>()
   expectTypeOf<Comparison['endStep']>().toEqualTypeOf<string|null>()

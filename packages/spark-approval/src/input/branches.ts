@@ -79,11 +79,13 @@ function successorOutcome(row:ApprovalSuccessor):ApprovalSuccessorOutcome {
 }
 
 /** 按原分支和人员顺序分别列出办理结果。未指定人时只按节点交付，不推断签收或并发决定次数。 */
-export function compareFlowRunSuccessors(selected: ReturnType<typeof captureFlowRunBranches>['targetsForReadback'], visible: readonly ApprovalSuccessor[]) {
+export function compareFlowRunSuccessors(selected: ReturnType<typeof captureFlowRunBranches>['targetsForReadback'], visible: readonly ApprovalSuccessor[], before:ReadonlySet<string>) {
   const ending=selected.find(item=>item.end)
   if (ending && (selected.length!==1 || ending.userIds.length)) throw Error('结束节点的原选择冲突')
   const counts = new Map<string, number>()
   const seen = new Set<string>()
+  const priorSteps:string[]=[]
+  let record:ApprovalSuccessor|undefined
   const steps = new Map<string,ApprovalSuccessorOutcome[]>()
   const assigned = new Map(selected.map(item=>[item.nodeId,new Set(item.userIds)]))
   const unverified: string[] = [], otherRecipients: string[] = []
@@ -91,6 +93,12 @@ export function compareFlowRunSuccessors(selected: ReturnType<typeof captureFlow
     const {nodeId,step,userId}=row
     if (!step.trim() || step.trim()!==step || seen.has(step)) throw Error('交接步骤键缺失或重复')
     seen.add(step)
+    // 退回会恢复原步骤，早先的转交仍持有相同 LastStepID。只分出提交前已见的正式键。
+    if (before.has(step)) {
+      priorSteps.push(step)
+      continue
+    }
+    record??=row
     counts.set(nodeId, (counts.get(nodeId) ?? 0) + 1)
     if (ending) continue
     const expected=assigned.get(nodeId)
@@ -123,17 +131,17 @@ export function compareFlowRunSuccessors(selected: ReturnType<typeof captureFlow
   }
   const additional = Array.from(counts, ([nodeId,count]) => Object.freeze({nodeId,count}))
   // 指定节点、唯一的本人直连、显式无接收人和已处理标志缺一不可。实例终态由实例查询另核。
-  const record=visible[0]
-  const endStep=ending && visible.length===1 && record?.nodeId===ending.nodeId &&
+  const count=seen.size-priorSteps.length
+  const endStep=ending && count===1 && record?.nodeId===ending.nodeId &&
     record.userId==='' && record.executor===null && readApprovalStepCode(record.stepType)==='0' &&
     record.status!==null && readApprovalStepCode(record.status)==='1' && readApprovalStepCode(record.state)==='1'
     ? record.step : null
   const alignment = !selected.length ? 'unselected' :
     additional.length || otherRecipients.length || recipients.some(item=>item.steps.length>1) ||
-    (ending && visible.length>1) ? 'conflict' :
+    (ending && count>1) ? 'conflict' :
     missing.length || unverified.length || recipients.some(item=>!item.steps.length) ||
     (ending ? !endStep : selected.some(item=>!item.userIds.length)) ? 'unverified' : 'matched'
-  return Object.freeze({alignment,endStep,matched:Object.freeze(matched),missing:Object.freeze(missing),additional:Object.freeze(additional),
+  return Object.freeze({alignment,endStep,priorSteps:Object.freeze(priorSteps),matched:Object.freeze(matched),missing:Object.freeze(missing),additional:Object.freeze(additional),
     recipients:Object.freeze(recipients),automatic:Object.freeze(automatic),
     unverified:Object.freeze(unverified),otherRecipients:Object.freeze(otherRecipients)})
 }

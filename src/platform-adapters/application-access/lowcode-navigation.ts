@@ -394,6 +394,7 @@ function buildRuntimeNavigationItem(record: ProjectModel.ProjectBlueprintRecord,
     title: (record.navigation?.title ?? record.capability.name),
     description: (record.capability.description ?? ''),
     itemKind,
+    ...(itemKind === 'system-page' ? {blueprintEntry: true} : {}),
     ...(tree.hidden.has(record.nodeId) || (itemKind === 'module' && children.every(child => child.hidden)) ? {hidden: true} : {}),
     ...(placement === 'top' ? {childPlacement: 'header'} : placement === 'left' ? {childPlacement: 'sidebar'}
       : placement === 'parent' ? {childPlacement: 'parent'} : {}),
@@ -498,16 +499,19 @@ export function assembleLowcodeRuntimeNavigation(
     siblings.push(record)
     childrenByParent.set(record.parentNodeId, siblings)
   }
-  return applicationNavigation(input, buildRuntimeNavigationItems(roots, {childrenByParent, hidden, paused}), root)
+  return applicationNavigation({...input, records}, buildRuntimeNavigationItems(roots, {childrenByParent, hidden, paused}), root)
 }
 
 /** 系统设计页来自正式页面登记；业务菜单必须由授权后的投影传入。 */
 function applicationNavigation(
-  input: Pick<LowcodeRuntimeNavigationAssemblyInput, 'applicationName' | 'projectId' | 'navigationRootId'>,
+  input: Omit<LowcodeRuntimeNavigationAssemblyInput, 'authorization'>,
   businessChildren: readonly RuntimeNavigationItem[],
   root: ProjectModel.ProjectBlueprintRecord | undefined,
 ): RuntimeNavigation {
-  const navigationItems = withApplicationDesign(businessChildren)
+  // 保留当前应用的全部内部节点身份，防止撤权后由系统设计菜单补回入口。
+  const navigationItems = withApplicationDesign(businessChildren, input.records
+    .filter(node => node.navigation?.openMode === 'embedded' || node.navigation?.openMode === 'modal')
+    .map(node => node.nodeId))
   const candidates = Array.from(runtimePages(businessChildren))
   const [home] = candidates.length === 0 ? runtimePages(applicationDesignItems(navigationItems)) : candidates
   const homePath = home && systemPageLandingPath(home)
@@ -603,7 +607,7 @@ export async function readLowcodeRuntimeNavigation(projectId?: string): Promise<
           return flag === false || flag === 0 || flag === '0'
         })
       assertExecutionScope()
-      if (designOnly) return applicationNavigation(identity, [], root)
+      if (designOnly) return applicationNavigation({...identity, records}, [], root)
       const authorization = await readWithinExecutionScope(readNavigationAuthorizationDataView({applicationId: application.id,
         navigationRootId, assertCurrent: assertExecutionScope}))
       assertExecutionScope()

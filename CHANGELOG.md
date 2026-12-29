@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file.
 
 ### Breaking changes
 
+- 编码设计页必须接收目录用 `NativePageRuntimeSession.openChild` 创建的原调用。移除从 URL 自行拼装设计目标的入口。业务菜单按当前人、目录节点、隐藏子功能和登记引用核对，嵌入或弹窗只向原实例回传。
+
 - `spark-ai` 的 `prepareAiToolReceipt` 与回执 `inspect` 现在要求传 `conversationUserId`。工作台按 V1 的 `user_id` 核本人会话，独立校验平台登录行键。旧标签页仅含 `userId` 的工具定位无法恢复，待确认操作不得重发。
 - `spark-reference-data` 的 `DictionaryConsumer.refreshOptions` 新增必填的 `definitionKey`。选项与定义须来自同一场景实例。原 `includeApplicationId` 由 `includeDefinitionIdentity` 取代，提交与回读须处理 `definitionMissing`、`definitionChanged` 两种结果。
 - JSON文档文件资源必须由正式场景声明并在首次装配绑定；打开文档仅派生目标视图，不再临时建表或从打开参数注入文件提交器。

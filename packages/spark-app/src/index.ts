@@ -137,6 +137,8 @@ export { useTabPages } from './navigation/useTabPages'
 export { useSystemPageDirtySource } from './router/system-page-identity/system-page-identity-pool'
 export { NativePageRuntimeSession } from './router/native-page-runtime-session'
 export type {
+  NativeChildCall,
+  NativeChildReference,
   NativePageRuntimeAcquireInput,
   NativePageRuntimeBinder,
   NativePageRuntimeIdentity,

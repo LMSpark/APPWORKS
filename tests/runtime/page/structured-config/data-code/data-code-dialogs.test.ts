@@ -8,7 +8,7 @@ import SequenceSelectorDialog from '@/views/features/data-platform/structured-co
 import CodeClassSelectorDialog from '@/views/features/data-platform/structured-config/data-code/ui/code-class-selector-dialog.vue'
 import DataCodeEditor from '@/views/features/data-platform/structured-config/data-code/ui/data-code-editor-page.vue'
 import {LowcodeDataCode} from '@/platform-adapters/resources/structured-config/data-code/resource'
-import {codeService, designText} from './data-code.fixture'
+import {codeService, designCall, designText} from './data-code.fixture'
 const state = vi.hoisted(() => ({current: undefined as unknown as ReturnType<typeof codeService>}))
 vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return state.current.http},
@@ -34,7 +34,7 @@ async function mountEditor() {
   })
   await router.push({path: '/editor', query: {codeDesignId: 'C1', applicationId: 'A'}})
   await router.isReady()
-  const wrapper = mount(DataCodeEditor, {attachTo: document.body, global: {plugins: [router, ElementPlus, Spark.createPlugin()]}})
+  const wrapper = mount(DataCodeEditor, {props:{applicationId:'A',codeDesignId:'C1',create:false,call:designCall()},attachTo: document.body, global: {plugins: [router, ElementPlus, Spark.createPlugin()]}})
   await flushPromises()
   return wrapper
 }

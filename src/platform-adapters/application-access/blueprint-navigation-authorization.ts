@@ -5,7 +5,7 @@
  * AI用途：核查节点交集、隐藏入口及应用切换后的可见范围。
  */
 import { projectNodeDeliveryKind, type ProjectBlueprintRecord } from '@spark-appworks/spark-project-model'
-import { readVuePageTargetScope } from '@/registries/vue-page-registry'
+import { getVuePageEntry, readVuePageTargetScope } from '@/registries/vue-page-registry'
 import { lowcodeApi } from '../lowcode-http'
 import type {SavedBlueprintNodeQuery} from '../project/blueprint-node-read'
 import { readNavigationAuthorizationDataView } from '../resources/shared/navigation-authorization-resource'
@@ -52,10 +52,16 @@ export function indexBlueprintNavigationGrants(
   return {grants, paused}
 }
 
-/** 页面须有同一种入口。弹窗和嵌入需要发起方的正式引用，不能改走菜单或直达地址。 */
+/** 公开到本人菜单的 Vue 页可嵌入应用壳。隐藏子页、弹窗与无菜单引用不得借此直达。 */
 export function matchesDirectPageMode(record: ProjectBlueprintRecord, grant: LowcodeNavigationAuthorizationItem): boolean {
   const mode = record.navigation?.openMode
-  return mode === grant.openMode && mode !== 'modal' && mode !== 'embedded'
+  if (mode !== grant.openMode || mode === 'modal') return false
+  if (mode !== 'embedded') return true
+  const target = record.navigation?.target
+  if (!target?.startsWith('vue:') || !isBlueprintEntryPublished(record) || !isVuePageNode(record)
+    || !matchesVuePageGrant(grant, target, record.dataSpace?.scenarioId)) return false
+  const page = getVuePageEntry(target.slice(4).split(/[?#]/, 1)[0] ?? '')
+  return page?.scope === 'app' && page.hidden !== true
 }
 
 /** 配置入口的个人授权必须与蓝图的工具目标及主场景同时匹配。 */

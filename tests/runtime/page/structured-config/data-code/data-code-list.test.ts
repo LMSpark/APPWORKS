@@ -1,4 +1,7 @@
 import {resolve} from 'node:path'
+import {decodeProjectBlueprintRows} from '@spark-appworks/spark-project-model'
+import * as space from '@/platform-adapters/data-space/runtime'
+import * as access from '@/platform-adapters/resources/shared/navigation-authorization-resource'
 import catalogText from '../../../../../config/pages/structured-config/data-code-catalog/pagedata.json?raw'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
@@ -28,7 +31,7 @@ const models = buildFormalModels({
 vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return http},
   lowcodeDesignFileUpload: async () => {throw new Error('unexpected file upload')},
-  lowcodeApi: {readRequestScope: service.readRequestScope, dataSpace: {design: {...service, readRelations: async () => [], readModelBatch: async (input: {metaNames: string[]}) => Promise.all(input.metaNames.map(metaName => service.readModel({...input, metaName})))}, get runtime() {return runtime}}},
+  lowcodeApi: {application:{get:()=>({application:{id:'APP'},navigationRootId:'root'})},readRequestScope: service.readRequestScope, dataSpace: {design: {...service, readRelations: async () => [], readModelBatch: async (input: {metaNames: string[]}) => Promise.all(input.metaNames.map(metaName => service.readModel({...input, metaName})))}, get runtime() {return runtime}}},
 }))
 vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: () => ({scenarioViews: {readText: async (id: string) => id === DESIGN ? designText : catalogText}}),
@@ -63,24 +66,99 @@ async function chooseApplication(dataSet: DataSet, id = 'TARGET') {
   await vi.waitFor(() => expect(dataSet.getView('Base_CodeDesign')!.rows[0]?.['AppID']).toBe(id))
 }
 
-async function openList(select = true) {
+const catalogPath = '/features/data-platform/structured-config/data-code/ui/data-code-list-page'
+async function openList(select = true, business = false) {
   const load = vi.spyOn(LowcodeDataCode, 'loadCatalog')
   vi.stubGlobal('ResizeObserver', class {observe() {} unobserve() {} disconnect() {}})
   const router = createRouter({history: createMemoryHistory(), routes: []})
-  await createDynamicRouter({router, pageComponent: DataCodeList, componentMap: {'/code': DataCodeList},
+  const path = business ? catalogPath : '/code'
+  await createDynamicRouter({router, pageComponent: DataCodeList, componentMap: {[path]: DataCodeList},
+    ...(business ? {applicationPathPrefix:'/apps/:projectId'} : {}),
     loadNavigation: async () => ({id: 'root', title: 'Root', childPlacement: 'header', items: [
-      {id: 'code', title: '编码', path: '/code', itemKind: 'system-page', blueprintScenarioId: LowcodeDataCode.navigationScenarioId},
+      {id: 'code', title: '编码', path, itemKind: 'system-page', blueprintScenarioId: LowcodeDataCode.navigationScenarioId,
+        ...(business ? {blueprintEntry:true} : {})},
     ]})}).registerRoutes()
-  await router.push('/code'); await router.isReady()
+  await router.push(business ? `/apps/APP${path}` : path); await router.isReady()
   const wrapper = mount(defineComponent({setup: () => () => h(withTestPageService(RouterView, router))}), {attachTo: document.body,
     global: {plugins: [router, ElementPlus, Spark.createPlugin()]}})
   await flushPromises()
+  if (business) await vi.waitFor(() => expect(load).toHaveBeenCalled())
   const ds = await load.mock.results[0]!.value as DataSet
   if (select) {await chooseApplication(ds); await flushPromises()}
   return {wrapper, router, ds}
 }
 
 describe('data-code list page', () => {
+  it.each([[0,false],[1,false],[0,true],[1,true]] as const)(
+    'returns only the current internal design after cancel, revoke and reopen, mode %i, revoke during save %s', async (mode,revoke) => {
+    const scenario = LowcodeDataCode.navigationScenarioId, target = `vue:${catalogPath}`
+    const records = decodeProjectBlueprintRows([
+      {rowid:'code',prowid:'root',conType:'Navitem',FunName:'目录',SysId:'APP',NavigationUrl:target,NavigationType:0,conid:scenario,IsShowAtNav:1},
+      {rowid:DESIGN,prowid:'code',conType:'Navitem',FunName:'设计',SysId:'APP',NavigationUrl:'',NavigationType:mode,conid:DESIGN,IsShowAtNav:0},
+    ])
+    vi.spyOn(space,'readLowcodeSavedBlueprintNode').mockImplementation(async input=>records.find(n=>n.nodeId===input.nodeId))
+    vi.spyOn(access,'readNavigationAuthorizationDataView').mockResolvedValue({items:[
+      {id:'code',parentNodeId:'root',target,targetKind:'vue',formKey:scenario,openMode:'embedded',children:[]},
+    ],contexts:[]})
+    const grant = vi.spyOn(access,'readNavigationChildGrant').mockResolvedValue(true)
+    const loaded = vi.spyOn(LowcodeDataCode,'loadEditor')
+    const {wrapper,router} = await openList(true,true)
+    const click = async (text: string) => {
+      await wrapper.findAll('button').find(b => b.text() === text)!.trigger('click')
+      await flushPromises()
+    }
+    const edit = async (value:string) => {
+      await vi.waitFor(()=>expect(wrapper.findComponent(DataCodeEditor).findAllComponents(FieldText)
+        .some(f=>f.props('field')==='Name' && f.find('input').exists())).toBe(true))
+      const editor = wrapper.getComponent(DataCodeEditor)
+      const input = editor.findAllComponents(FieldText).find(f=>f.props('field')==='Name')!.get('input')
+      await input.setValue(value); await input.trigger('change'); await flushPromises()
+      return editor
+    }
+    const discard = mode ? '放弃修改并关闭' : '放弃修改并返回'
+    try {
+      expect(router.currentRoute.value.meta['blueprintEntry']).toBe(true)
+      await wrapper.getComponent(RendererTable).get('.el-table__body .el-table__row').trigger('click')
+      await click('方案设计')
+      const old = await edit('取消我的修改')
+      const original = old.props('call')
+      expect(original.reference.mode).toBe(mode ? 'modal' : 'embedded')
+      await click(discard)
+      await vi.waitFor(()=>expect(wrapper.findComponent(DataCodeEditor).exists()).toBe(false))
+      expect(() => original.assertCurrent()).toThrow('原调用')
+      grant.mockResolvedValue(false)
+      await click('方案设计')
+      expect(loaded).toHaveBeenCalledTimes(1)
+      expect(wrapper.text()).toContain('无权')
+      grant.mockResolvedValue(true)
+      await click('方案设计')
+      const next = await edit('未授权保存')
+      next.vm.$emit('saved',original)
+      await flushPromises()
+      expect(wrapper.getComponent(DataCodeEditor).props('call')).not.toBe(original)
+      grant.mockResolvedValue(false)
+      await click('保存设计')
+      await vi.waitFor(()=>expect(next.text()).toContain('无权'))
+      expect(http.saves).toEqual([])
+      await click(discard)
+      await vi.waitFor(()=>expect(wrapper.findComponent(DataCodeEditor).exists()).toBe(false))
+      grant.mockResolvedValue(true)
+      await click('方案设计')
+      const final = await edit('原入口确认')
+      if (revoke) http.beforeSave = async () => {grant.mockResolvedValue(false)}
+      await click('保存设计')
+      if (revoke) {
+        await vi.waitFor(()=>expect(final.text()).toContain('保存已确认，原目录未接收结果'))
+        expect(final.emitted('saved')).toBeUndefined()
+        expect(http.saves).toHaveLength(1)
+        expect(() => final.props('call').assertCurrent()).toThrow('原调用')
+        return
+      }
+      await vi.waitFor(()=>expect(wrapper.getComponent(RendererTable).text()).toContain('原入口确认'))
+      expect(http.saves).toHaveLength(1)
+      expect(wrapper.findComponent(DataCodeEditor).exists()).toBe(false)
+    } finally {wrapper.unmount()}
+  })
   it('gives the application selector a usable form column instead of the default 24-slot grid', async () => {
     const {wrapper} = await openList(false)
     await vi.waitFor(() => expect(wrapper.findComponent(RendererForm).exists()).toBe(true))

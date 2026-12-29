@@ -5,7 +5,7 @@
  * AI用途：原生页需要同一调用身份复用实例、目标切换后停旧写入时，用本模块。
  */
 import type {DataViewKey} from '@spark-appworks/spark-data'
-import {PageRuntime, type PageRuntimeOptions} from '@spark-appworks/spark-project-model'
+import {capturePageRuntimeCall, PageRuntime, type PageRuntimeOptions} from '@spark-appworks/spark-project-model'
 
 /** 原生页一次调用的固定身份；targetId 是业务目标，不是第二个场景身份。tool 与 pageId 二选一。 */
 export type NativePageRuntimeIdentity = Readonly<{
@@ -60,6 +60,38 @@ function identityKey(input: NativePageRuntimeIdentity, call?: PageRuntime['call'
     input.source ?? null,
   ])
 }
+
+/** 已登记的内部页引用。节点、页面与场景分别核对，打开方式只控制布局。 */
+export type NativeChildReference = Readonly<{
+  /** 当前功能的正式子节点键。 */
+  nodeId: string
+  /** 原生页面登记路径。 */
+  pageId: string
+  /** 子页加载的数据空间。 */
+  scenarioId: string
+  /** 仅在发起页内交付，不创建路由。 */
+  mode: 'embedded' | 'modal'
+}>
+
+/** 同一发起入口的授权读取和同步执行域检查。 */
+type NativeChildRequest = Readonly<{
+  /** 读取原入口、子节点和当前人的适用引用。 */
+  resolve: () => Promise<NativeChildReference>
+  /** 检查原路由、当前人及执行域。 */
+  assertCurrent: () => void
+}>
+
+/** 父页面的一次内部调用。各次关闭与复查互相独立。 */
+export type NativeChildCall = Readonly<{
+  /** 首次获准的准确目标。 */
+  reference: NativeChildReference
+  /** 请求派发及接收前同步检查发起实例、代次和执行域。 */
+  assertCurrent: () => void
+  /** 加载、提交和回传时重读当前人许可与原引用。 */
+  verify: () => Promise<void>
+  /** 取消或完成后永久关闭，原页面的其他调用不受影响。 */
+  release: () => void
+}>
 
 /** 原生页 PageRuntime 会话：同一身份复用，换目标先释放旧实例。 */
 export class NativePageRuntimeSession {
@@ -123,6 +155,36 @@ export class NativePageRuntimeSession {
       throw error
     }
     return runtime
+  }
+
+  /** 从已经加载的发起实例捕获内部调用。旧检查迟回或引用变化均不得向新实例回传。 */
+  async openChild(input: NativeChildRequest): Promise<NativeChildCall> {
+    const parent = this.#runtime
+    if (!parent?.isLoaded) throw Error('发起页尚未加载')
+    const live = capturePageRuntimeCall(parent)
+    let released = false
+    const release = (): void => { released = true }
+    const assertCurrent = (): void => {
+      if (released || !live() || !this.isCurrent(parent)) throw Error('子页面原调用已失效')
+      try { input.assertCurrent() } catch (cause) { release(); throw cause }
+    }
+    const read = async (): Promise<NativeChildReference> => {
+      assertCurrent()
+      const next = await input.resolve()
+      assertCurrent()
+      if (![next.pageId, next.nodeId, next.scenarioId].every(id => typeof id === 'string' && id.length > 0 && id.trim() === id)
+        || !['modal','embedded'].includes(next.mode)) throw Error('内部页面引用不完整')
+      return Object.freeze({...next})
+    }
+    const reference = await read()
+    const verify = async (): Promise<void> => {
+      try {
+        const current = await read()
+        if (current.pageId !== reference.pageId || current.nodeId !== reference.nodeId
+          || current.scenarioId !== reference.scenarioId || current.mode !== reference.mode) throw Error('子页面引用已改变，请重新打开')
+      } catch (cause) { release(); throw cause }
+    }
+    return Object.freeze({reference, assertCurrent, verify, release})
   }
 
   /** 仅当该实例仍是本会话当前 owner 时为 true。 */

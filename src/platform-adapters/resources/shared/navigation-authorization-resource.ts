@@ -29,7 +29,8 @@ export const lowcodeNavigationAuthorization = {readNavigationAuthorization}
 const TABLE_NAME = 'NavigationAuthorization'
 const COLUMNS = ['id', 'payload']
 
-type AuthorizationResourceIdentity = Readonly<{applicationId: string; navigationRootId: string; resourceId: string;
+type ChildGrant = Readonly<{parentId: string; childId: string}>
+type AuthorizationResourceIdentity = Readonly<{child?: ChildGrant; applicationId: string; navigationRootId: string; resourceId: string;
   executionToken: string; executionApplicationId: string; executionRootId: string; assertCallerCurrent: () => void}>
 type QueryResult = Awaited<ReturnType<Parameters<DataView['bindQueryExecutor']>[0]['executeQuery']>>
 
@@ -39,7 +40,27 @@ export async function readNavigationAuthorizationDataView(input: Readonly<{
   navigationRootId: string
   assertCurrent: () => void
 }>): Promise<LowcodeNavigationAuthorizationEvidence> {
-  const identity = captureIdentity(input)
+  return parseEvidence(await readPayload(captureIdentity(input)))
+}
+
+/** 以当前执行应用和已确认的原菜单节点查询子功能，不能借目标应用头查询。 */
+export async function readNavigationChildGrant(input: ChildGrant & Readonly<{
+  applicationId: string
+  assertCurrent: () => void
+}>): Promise<boolean> {
+  input.assertCurrent()
+  const active = lowcodeApi.application.get()
+  if (!active?.navigationRootId || active.application.id !== input.applicationId
+    || lowcodeApi.readRequestScope().headers['X-AppId'] !== input.applicationId) throw Error('子功能执行应用不匹配')
+  const identity = captureIdentity({...input, navigationRootId:active.navigationRootId})
+  const child = {parentId:input.parentId, childId:input.childId}
+  const resourceId = JSON.stringify([identity.resourceId,child.parentId,child.childId])
+  const payload = await readPayload({...identity, child, resourceId})
+  if (payload !== 'true' && payload !== 'false') throw Error('子功能授权响应损坏')
+  return payload === 'true'
+}
+
+async function readPayload(identity: AuthorizationResourceIdentity): Promise<string> {
   const dataSet = createAuthorizationDataSet(identity)
   try {
     const view = dataSet.getView(TABLE_NAME, 'default')
@@ -54,7 +75,7 @@ export async function readNavigationAuthorizationDataView(input: Readonly<{
     const row = view.rows.find(candidate => candidate['id'] === identity.resourceId)
     if (!row || typeof row['payload'] !== 'string') throw new Error('NAVIGATION_AUTHORIZATION_RESULT_MISSING: 授权响应不可读')
     if (view.fieldAccess(row, 'payload').read !== 'visible') throw new Error('NAVIGATION_AUTHORIZATION_RESULT_HIDDEN: 授权响应不可读')
-    return parseEvidence(row['payload'])
+    return row['payload']
   } finally {dataSet.destroy()}
 }
 
@@ -107,7 +128,9 @@ async function query(
 ): Promise<QueryResult> {
   assertIdentity(identity, view)
   assertExecutionCurrent(identity)
-  const evidence = await lowcodeNavigationAuthorization.readNavigationAuthorization(identity.applicationId, identity.navigationRootId)
+  const evidence = identity.child
+    ? await createNavigationAuthorizationReader(lowcodeHttp).readChildGrant(identity.child.parentId, identity.child.childId)
+    : await lowcodeNavigationAuthorization.readNavigationAuthorization(identity.applicationId, identity.navigationRootId)
   assertExecutionCurrent(identity)
   const payload = JSON.stringify(evidence)
   const selected = DataViewLocalQuery.select({rows: [{id: identity.resourceId, payload}],

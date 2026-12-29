@@ -15,7 +15,7 @@ import SequenceSelectorDialog from '@/views/features/data-platform/structured-co
 import TimeStringDialog from '@/views/features/data-platform/structured-config/data-code/ui/time-string-dialog.vue'
 import ParentCodeDialog from '@/views/features/data-platform/structured-config/data-code/ui/parent-code-dialog.vue'
 import DataCodeEditor from '@/views/features/data-platform/structured-config/data-code/ui/data-code-editor-page.vue'
-import {codeService, designText} from './data-code.fixture'
+import {codeService, designCall, designText} from './data-code.fixture'
 
 const state = vi.hoisted(() => ({current: undefined as unknown as ReturnType<typeof codeService>}))
 vi.mock('@/platform-adapters/lowcode-http', () => ({
@@ -39,7 +39,7 @@ beforeEach(() => {
 afterEach(() => {wrappers.splice(0).forEach(w => w.unmount()); config.global.stubs = originalStubs; vi.restoreAllMocks()})
 async function open(query: Record<string, string> = {codeDesignId: 'C1', applicationId: 'A'}, hostTarget?: {applicationId?: string; codeDesignId?: string; create?: boolean}) {
   const router = createRouter({history: createMemoryHistory(), routes: [{path: '/editor', component: DataCodeEditor,
-    props: hostTarget ?? false, meta: {blueprintScenarioId: 'A133D679691178F192D7E9DA06829506'}}, {path: '/other', component: {template: '<p>其他页</p>'}}]})
+    props: route => ({call:designCall(),create:false,...(hostTarget ?? route.query)}), meta: {blueprintScenarioId: 'A133D679691178F192D7E9DA06829506'}}, {path: '/other', component: {template: '<p>其他页</p>'}}]})
   await router.push({path: '/editor', query}); await router.isReady()
   const wrapper = mount(defineComponent({setup: () => () => h(RouterView)}), {attachTo: document.body,
     global: {plugins: [router, ElementPlus, Spark.createPlugin()]}})

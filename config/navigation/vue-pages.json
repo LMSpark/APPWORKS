@@ -329,6 +329,8 @@
       "scope": "app",
       "source": "src/views/features/data-platform/structured-config/data-code/ui/data-code-editor-page.vue",
       "description": "编码规则与辅助对话框",
+      "navigationId": "868E62F90DB8118C74CDC9F6BCA61157",
+      "dataSpaceId": "868E62F90DB8118C74CDC9F6BCA61157",
       "hidden": true
     },
     {

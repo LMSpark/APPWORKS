@@ -8,9 +8,9 @@
     "pathCandidateCount compares case-sensitive shapes with whole parameter segments only, methodCandidateCount further requires an explicit literal method on the same request object.",
     "dispatches are observed literal arguments to private methods, not all possible runtime values. No entry proves a request or permission."
   ],
-  "consumerCount": 264,
-  "directUnmatchedCount": 108,
-  "productionConsumerCount": 87,
+  "consumerCount": 265,
+  "directUnmatchedCount": 109,
+  "productionConsumerCount": 88,
   "consumers": [
     {
       "expression": "/api/ai-agent/create",
@@ -1751,9 +1751,18 @@
       "methodCandidateCount": 1
     },
     {
+      "expression": "/api/Function/GetNavChildPermissions/{dynamic}",
+      "sourceFile": "src/platform-adapters/resources/shared/navigation-authorization-wire.ts",
+      "sourceLine": 231,
+      "scope": "app-composition",
+      "method": "GET",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
+    },
+    {
       "expression": "/api/FormDesign/GetNavigationMenus/{dynamic}/{dynamic}",
       "sourceFile": "src/platform-adapters/resources/shared/navigation-authorization-wire.ts",
-      "sourceLine": 238,
+      "sourceLine": 258,
       "scope": "app-composition",
       "method": "GET",
       "pathCandidateCount": 1,

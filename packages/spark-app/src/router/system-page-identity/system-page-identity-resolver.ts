@@ -42,6 +42,8 @@ export type SystemPageIdentityOwner = Readonly<{
   permissionMode?: RuntimeNavigationItem['permissionMode']
   /** 本次系统页调用显式携带的路由参数。 */
   explicitQuery: LocationQuery
+  /** 标记原生页来自个人蓝图入口，禁止切回同名系统登记复用。 */
+  blueprintEntry?: true
   /** 蓝图节点所关联的场景标识。 */
   blueprintScenarioId?: string
   /** 已登记的伴随页主场景。正式宿主节点及蓝图场景仍由授权导航确定。 */
@@ -140,6 +142,7 @@ function applyResolvedOwner(route: RouteLocationNormalizedLoaded, result: Resolv
     delete route.meta['description']
     delete route.meta['icon']
     delete route.meta['permissionMode']
+    delete route.meta['blueprintEntry']
     delete route.meta['blueprintScenarioId']
     delete route.meta['companionScenarioId']
     return
@@ -152,6 +155,7 @@ function applyResolvedOwner(route: RouteLocationNormalizedLoaded, result: Resolv
   route.meta['description'] = result.owner.description
   route.meta['icon'] = result.owner.icon
   route.meta['permissionMode'] = result.owner.permissionMode
+  route.meta['blueprintEntry'] = result.owner.blueprintEntry
   route.meta['blueprintScenarioId'] = result.owner.blueprintScenarioId
   route.meta['companionScenarioId'] = result.owner.companionScenarioId
 }
@@ -318,6 +322,7 @@ export class SystemPageIdentityResolver {
       pageId: input.pageId,
       ...(input.node.description === undefined ? {} : { description: input.node.description }),
       ...(input.node.icon === undefined ? {} : { icon: input.node.icon }),
+      ...(input.node.blueprintEntry ? {blueprintEntry:true} : {}),
       ...(input.node.permissionMode === undefined ? {} : { permissionMode: input.node.permissionMode }),
       explicitQuery,
       ...(input.node.blueprintScenarioId === undefined ? {} : { blueprintScenarioId: input.node.blueprintScenarioId }),
@@ -351,6 +356,7 @@ function sameOwnerBinding(left: SystemPageIdentityOwner, right: SystemPageIdenti
   return left.scope === right.scope && left.path === right.path && left.projectId === right.projectId
     && left.nodeId === right.nodeId && left.pageId === right.pageId && left.component === right.component
     && left.permissionMode === right.permissionMode && left.blueprintScenarioId === right.blueprintScenarioId
+    && left.blueprintEntry === right.blueprintEntry
     && left.companionScenarioId === right.companionScenarioId
     && sameExplicitQuery(left.explicitQuery, right.explicitQuery)
 }

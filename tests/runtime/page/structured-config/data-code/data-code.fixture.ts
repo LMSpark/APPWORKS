@@ -1,3 +1,4 @@
+import type {NativeChildCall} from '@spark-appworks/spark-app'
 import {vi} from 'vitest'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import {ApiBackend} from '../../api-provider/api-provider.fixture'
@@ -6,6 +7,10 @@ import designText from '../../../../../config/pages/structured-config/data-code-
 
 export {designText}
 export const DESIGN = '868E62F90DB8118C74CDC9F6BCA61157'
+export function designCall(): NativeChildCall {
+  return Object.freeze({reference: {nodeId:'design', pageId:'/editor', scenarioId:DESIGN,mode:'modal' as const},
+    assertCurrent:()=>{},verify:async()=>{},release:()=>{}})
+}
 export function codeModels() {
   const specs = [
     ['Base_CodeDesign', 0, ['rowid', 'AppID', 'AppName', 'Name', 'BusTableRowid', 'BusTableName', 'KeyFields', 'CodeDescription', 'CodeExample']],

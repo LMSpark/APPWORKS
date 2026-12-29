@@ -2,11 +2,13 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { createDynamicRouter, SYSTEM_PAGE_NAVIGATION_ID_QUERY, useNavigation } from '@spark-appworks/spark-app'
+import { NativePageRuntimeSession, createDynamicRouter, SYSTEM_PAGE_NAVIGATION_ID_QUERY, useNavigation } from '@spark-appworks/spark-app'
 import { createPageToolPublicationManifest } from '@spark-appworks/spark-page-delivery'
 import { decodeProjectBlueprintRows } from '@spark-appworks/spark-project-model'
 import { lowcodeApi, lowcodeHttp } from '@/platform-adapters/lowcode-http'
 import { readNavigationAuthorizationDataView } from '@/platform-adapters/resources/shared/navigation-authorization-resource'
+import {captureCodeDesignEntry} from '@/platform-adapters/resources/structured-config/data-code/design-entry'
+import {LowcodeDataCode} from '@/platform-adapters/resources/structured-config/data-code/resource'
 import { verifyLowcodeNativeApplicationPlan } from '@/platform-adapters/application-access/blueprint-navigation-authorization'
 import {
   assembleLowcodeRuntimeNavigation, readLowcodeBusinessHomeCandidates, resolveLowcodePageNavigationReceipt,
@@ -67,6 +69,77 @@ afterEach(() => {
   vi.restoreAllMocks()
   lowcodeApi.application.clear()
   lowcodeApi.session.clear()
+})
+
+it('accepts an explicitly published embedded Vue entry, without granting a hidden page or a plain URL', async () => {
+  const request = vi.spyOn(lowcodeHttp, 'request').mockResolvedValue(menu({mode: 0}))
+  const saved = records.map(row => row.nodeId === 'NATIVE' || row.nodeId === 'ORDER'
+    ? {...row, navigation: {...row.navigation!, openMode: 'embedded' as const}} : row)
+  const readBlueprintNode = async () => saved.find(row => row.nodeId === 'NATIVE')
+  const verify = () => verifyLowcodeNativeApplicationPlan({
+    projectId: 'APP', nodeId: 'NATIVE', scenarioId: 'WORK', routePath, assertCurrent, readBlueprintNode,
+  })
+  const authorization = await readNavigationAuthorizationDataView({applicationId:'APP',navigationRootId:'ROOT',assertCurrent})
+  const load = () => assembleLowcodeRuntimeNavigation({...application,records:saved,authorization})
+  expect(Array.from(readLowcodeBusinessHomeCandidates(load()), item => item.nodeId)).toContain('NATIVE')
+  expect(Array.from(readLowcodeBusinessHomeCandidates(load()), item => item.nodeId)).not.toContain('ORDER')
+  await expect(verify()).resolves.toBeUndefined()
+  request.mockResolvedValue(menu({mode:1}))
+  await expect(verify()).rejects.toThrow('NATIVE_DATASET_PLAN_NAVIGATION_UNAUTHORIZED')
+})
+
+it.each([0,1])('reads the exact hidden child for mode %i and keeps menu and internal revocation independent', async mode => {
+  const nodeId = LowcodeDataCode.navigationScenarioId, childId = LowcodeDataCode.designScenarioId
+  const [parent, child] = decodeProjectBlueprintRows([
+    {rowid:nodeId, SysId:'APP',prowid:'ROOT',conid:nodeId,conType:'Navitem',FunName:'编码',NavigationType:0,
+      IsShowAtNav:1,NavigationUrl:`vue:${routePath}`},
+    {rowid:childId,SysId:'APP',prowid:nodeId,conid:childId,conType:'Navitem',FunName:'设计',NavigationType:mode,
+      IsShowAtNav:0,NavigationUrl:''},
+  ])
+  if (!parent || !child) throw Error('missing fixture')
+  let current = child, available = true
+  let childFun: unknown = [{id:childId,granted:true}]
+  const request = vi.spyOn(lowcodeHttp,'request').mockImplementation(async config => {
+    if (config.url === `/api/Function/GetNavChildPermissions/${nodeId}`) return {Code:200, Result:{childFun}}
+    if (config.url !== '/api/FormDesign/GetNavigationMenus/APP/ROOT') throw Error('unexpected navigation request')
+    return {Code:200,Result:{TopMenus:available ? [{id:nodeId,pid:'ROOT',SysId:'APP',conId:nodeId,NavigationType:0,NavigationUrl:`vue:${routePath}`}] : []}}
+  })
+  vi.spyOn(runtimeSpace,'readLowcodeSavedBlueprintNode').mockImplementation(async input =>
+    input.nodeId === nodeId ? parent : input.nodeId === childId ? current : undefined)
+  const session = new NativePageRuntimeSession()
+  const runtime = session.acquire({pageId:routePath,scenarioIds:[],loadScenario:async()=>{throw Error('unexpected')}})
+  await runtime.load()
+  const entry = captureCodeDesignEntry({projectId:'APP',nodeId,blueprint:true,scenarioId:nodeId,assertCurrent})
+  const open = () => session.openChild(entry)
+  const call = await open()
+  expect(call.reference).toEqual({pageId:routePath.replace('list-page','editor-page'),nodeId:childId,
+    scenarioId:childId,mode:mode === 1 ? 'modal' : 'embedded'})
+  childFun = [{id:'other',granted:true},{id:childId,granted:false}]
+  await expect(call.verify()).rejects.toThrow('原目录')
+  await entry.verifyCatalog()
+  for (const invalid of [[], [{id:childId,granted:'true'}], [{id:childId,hasPermission:true}],
+    [{id:childId,granted:true},{id:childId,granted:true}],null]) {
+    childFun = invalid
+    await expect(open()).rejects.toThrow()
+  }
+  childFun = [{id:childId,granted:true}]
+  await expect(call.verify()).rejects.toThrow('原调用')
+  for (const change of [{parentNodeId:'other'},{projectId:'other'},{dataSpace:{scenarioId:'other',models:[]}},
+    {navigation:{...child.navigation!,target:'vue:/other'}},{navigation:{...child.navigation!,publishInMenu:true}}]) {
+    current = {...child,...change}
+    await expect(open()).rejects.toThrow()
+  }
+  current = child
+  const next = await open()
+  available = false
+  await expect(next.verify()).rejects.toThrow('NATIVE_DATASET_PLAN_NAVIGATION_UNAUTHORIZED')
+  const authorization = await readNavigationAuthorizationDataView({applicationId:'APP',navigationRootId:'ROOT',assertCurrent})
+  const nav = assembleLowcodeRuntimeNavigation({...application,records:[parent,child],authorization})
+  expect(JSON.stringify(nav.items)).not.toContain(routePath)
+  available = true
+  await (await open()).verify()
+  session.dispose()
+  expect(request.mock.calls.every(([config])=>config.method === 'GET' && config.cache === false)).toBe(true)
 })
 
 it('rejects a different application even when two node IDs, targets and scenarios match', async () => {

@@ -223,6 +223,26 @@ function normalizeLowcodeNavigationAuthorization(value: unknown, projectId: stri
 /** Bind the existing host HTTP client; the owning DataView fences both sides of the request. */
 export function createNavigationAuthorizationReader(http: HttpClientBase) {
   return {
+    /** 服务按发起节点返回当前人可用的子功能。逐键核对，缺项不授权。 */
+    async readChildGrant(parentId: string, childId: string): Promise<boolean> {
+      if (![parentId, childId].every(id => id.trim().length > 0 && id.trim() === id && id !== '.' && id !== '..' && !/[\\/?#]/u.test(id))
+        || parentId === childId) throw Error('子功能授权缺少独立的父子节点')
+      const result = await requestAjaxResult(http, {
+        url: `/api/Function/GetNavChildPermissions/${encodeURIComponent(parentId)}`, method: 'GET', cache: false,
+      }, {errorType: LowcodeApiError, preserveHttpError: true})
+      const items = record(result, '子功能授权')['childFun']
+      if (!Array.isArray(items)) throw Error('子功能授权缺少 childFun')
+      const grants = new Map<string, boolean>()
+      for (const item of items) {
+        const row = record(item, '子功能授权项')
+        const id = row['id'], granted = row['granted']
+        if (typeof id !== 'string' || id.length === 0 || id !== id.trim() || id === parentId || grants.has(id)
+          || typeof granted !== 'boolean') throw Error('子功能授权项缺键、重复或缺少明确裁决')
+        grants.set(id, granted)
+      }
+      return grants.get(childId) === true
+    },
+
     /** 按当前用户与执行域读取正式入口授权。 */
     async readNavigationAuthorization(projectId: string, beginNodeId: string): Promise<LowcodeNavigationAuthorizationEvidence> {
       const normalizedProjectId = projectId.trim()

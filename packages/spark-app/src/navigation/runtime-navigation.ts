@@ -65,6 +65,8 @@ export type RuntimeNavigationItem = {
   children?: RuntimeNavigationItem[]
   /** 页面在所属执行域内的路由路径。 */
   path?: string
+  /** 由本人正式菜单和蓝图共同产生。此标记仅选择复核路径，不授予权限。 */
+  blueprintEntry?: true
   /** 蓝图节点所关联的场景标识。 */
   blueprintScenarioId?: string
   /** 显式指定配置工具所属应用与页面标识。 */

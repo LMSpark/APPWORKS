@@ -93,8 +93,9 @@ function withoutNavigationIds(items: readonly RuntimeNavigationItem[], ids: Read
 }
 
 /** 在应用业务导航末尾追加“应用设计”分组，设计目标即当前应用；业务导航已承载同一节点身份的系统页不再重复挂出。 */
-export function withApplicationDesign(businessItems: readonly RuntimeNavigationItem[]): RuntimeNavigationItem[] {
-  const children = withoutNavigationIds(buildSystemPageItems('app'), collectNavigationIds(businessItems, new Set()))
+export function withApplicationDesign(businessItems: readonly RuntimeNavigationItem[], reservedIds: readonly string[] = []): RuntimeNavigationItem[] {
+  // 被拒的嵌入或弹窗节点仍占用原身份，不能重新注册为同键系统入口。
+  const children = withoutNavigationIds(buildSystemPageItems('app'), collectNavigationIds(businessItems, new Set(reservedIds)))
   return children.length === 0 ? [...businessItems]
     : [...businessItems, {id: APPLICATION_DESIGN_GROUP_ID, title: '应用设计', itemKind: 'module', order: Number.MAX_SAFE_INTEGER, children}]
 }

@@ -42,9 +42,9 @@ AI用途：按编码段类别选择规则弹窗，核对业务表后用原视图
 </template>
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
-import {onBeforeRouteLeave, onBeforeRouteUpdate, useRoute} from 'vue-router'
+import {onBeforeRouteLeave, onBeforeRouteUpdate} from 'vue-router'
 import {buildDataViewKey, RequestState, type DataRow, type DataSet} from '@spark-appworks/spark-data'
-import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
+import {NativePageRuntimeSession, type NativeChildCall} from '@spark-appworks/spark-app'
 import {PAGE_RUNTIME, FieldText, RendererForm, RendererButton, useSparkComponent} from '@spark-appworks/spark-component'
 import {LowcodeDataCode} from '@/platform-adapters/resources/structured-config/data-code/resource'
 import {codeNodeTypeLabel, getCodeInitializationPlan} from '@spark-appworks/spark-numbering'
@@ -59,15 +59,17 @@ import TimeStringDialog from './time-string-dialog.vue'
 import CodeReferenceTableDialog from './code-reference-table-dialog.vue'
 import CodeSegmentEditor from './code-segment-editor.vue'
 const props = defineProps<{
-  /** 宿主传入的被管理应用ID；提供任一目标prop时必须同时提供另一项，不从路由补齐。 */
-  applicationId?: string
-  /** 宿主传入的编码主记录ID；独立路由入口仅在两个目标prop均未提供时读取URL参数。 */
-  codeDesignId?: string
-  /** 仅由目录宿主明确传入新增模式；沿原查询准备正式身份，不由URL或查询缺失推断。 */
-  create?: boolean
+  /** 目录持有的原调用，不接受独立路由补造。 */
+  call: NativeChildCall
+  /** 被管理应用，不改变宿主执行应用。 */
+  applicationId: string
+  /** 原设计主键，新增由发起目录生成。 */
+  codeDesignId: string
+  /** 只消费目录显式选择的新增模式。 */
+  create: boolean
 }>()
-const emit = defineEmits<{saved: []}>()
-const route = useRoute(), openDialog = ref(''), error = ref(''), saving = ref(false), revision = ref(0)
+const emit = defineEmits<{saved: [original: NativeChildCall]}>()
+const openDialog = ref(''), error = ref(''), saving = ref(false), revision = ref(0)
 const ruleTarget = shallowRef<{nodeId: string | number; busTableRowid: string}>()
 const businessTarget = shallowRef<{id: string | number; row: DataRow; generation: number; tableId: unknown; create: boolean}>()
 function closeRule(): void {openDialog.value = ''; ruleTarget.value = undefined}
@@ -82,9 +84,8 @@ const segmentEditor = ref<InstanceType<typeof CodeSegmentEditor>>()
 const usage = ref('')
 const opening = ref(false)
 let unsubscribe: (() => void) | undefined, generation = 0, active = true
-const hostTarget = computed(() => props.applicationId !== undefined || props.codeDesignId !== undefined)
-const applicationId = computed(() => hostTarget.value ? props.applicationId ?? '' : (typeof route.query['applicationId'] === 'string' ? route.query['applicationId'] : ''))
-const codeDesignId = computed(() => hostTarget.value ? props.codeDesignId ?? '' : (typeof route.query['codeDesignId'] === 'string' ? route.query['codeDesignId'] : ''))
+const applicationId = computed(() => props.applicationId)
+const codeDesignId = computed(() => props.codeDesignId)
 const mainKey = buildDataViewKey('Base_CodeDesign', 'default', scene), nodesKey = buildDataViewKey('Base_CodeNodeDesign', 'default', scene)
 const main = computed(() => dataSet.value?.getView('Base_CodeDesign')), nodes = computed(() => dataSet.value?.getView('Base_CodeNodeDesign'))
 const loading = computed(() => {revision.value; return opening.value || !!dataSet.value && Object.values(dataSet.value.tables).some(table => table.viewList.some(view =>
@@ -147,23 +148,36 @@ function openRule(row: DataRow): void {
   try {ruleTarget.value = {nodeId, busTableRowid: needsBusinessFields ? readCodeRuleBusinessTable(dataSet.value,nodeId) : ''}; openDialog.value = dialog}
   catch(cause){error.value=cause instanceof Error?cause.message:String(cause)}
 }
-watch([applicationId, codeDesignId, () => props.create], async ([app, code, create]) => {
+watch([applicationId, codeDesignId, () => props.create, () => props.call], async ([app, code, create, call]) => {
   const own = ++generation
   unsubscribe?.(); dataSet.value = undefined; session.dispose()
   usage.value = ''; error.value = ''; openDialog.value = ''; businessTarget.value = undefined; opening.value = true; saving.value = false
   try {
-    if (!app.trim() || !code.trim()) throw new Error('缺少唯一 applicationId 或 codeDesignId 参数')
-    if (create && !hostTarget.value) throw new Error('新增编码必须由目录宿主提供完整目标')
+    if (!app?.trim() || !code?.trim() || !call || call.reference.scenarioId !== scene) {
+      throw new Error('编码设计须由目录提供原调用、applicationId 和 codeDesignId')
+    }
+    call.assertCurrent()
     const loaded = await LowcodeDataCode.loadEditor(scene)
     if (!active || own !== generation) {loaded.destroy(); return}
     let current: ReturnType<NativePageRuntimeSession['acquire']>
     try {
-      current = session.acquire({pageId: 'data-code-editor-page', scenarioIds: [scene, LowcodeDataCode.referenceScenarioId],
+      await call.verify()
+      if (!active || own !== generation) {loaded.destroy(); return}
+      loaded.bindFormalQueryGuard(call.assertCurrent)
+      current = session.acquire({pageId: call.reference.pageId, scenarioIds: [scene, LowcodeDataCode.referenceScenarioId],
         deferredScenarioIds: [LowcodeDataCode.referenceScenarioId], targetId: `${app}:${code}`,
         scenarioInputs: {[scene]: {applicationId: app, codeDesignId: code}},
         loadScenario: async id => {
           if (id === scene) return loaded
-          if (id === LowcodeDataCode.referenceScenarioId) return LowcodeDataCode.loadReferenceSources()
+          if (id === LowcodeDataCode.referenceScenarioId) {
+            await call.verify()
+            const sources = await LowcodeDataCode.loadReferenceSources()
+            try {
+              call.assertCurrent()
+              sources.bindFormalQueryGuard(call.assertCurrent)
+              return sources
+            } catch (cause) {sources.destroy(); throw cause}
+          }
           throw new Error('引用来源空间未声明')
         }})
     } catch (cause) {
@@ -172,6 +186,7 @@ watch([applicationId, codeDesignId, () => props.create], async ([app, code, crea
     }
     await current.load()
     if (!active || own !== generation || !session.isCurrent(current)) return
+    call.assertCurrent()
     dataSet.value = loaded
     const changed = () => revision.value++
     unsubscribe = loaded.onAnyViewChange({rowsChanged: changed, editingChanged: changed, requestStateChanged: changed, selectedRowsChanged: changed})
@@ -208,11 +223,25 @@ async function save(): Promise<void> {
   if (!dataSet.value || busy.value || !hasDefinition.value) return
   const own = generation
   saving.value = true; error.value = ''
-  let saved = false
-  try {const result = await saveDataCodeDesign(dataSet.value); if (!result.success) throw new Error(result.message ?? '保存未完成'); saved = true}
-  catch (cause) {if (active && own === generation) error.value = cause instanceof Error ? cause.message : String(cause)}
+  const call = props.call, original = dataSet.value
+  let saved = false, verified = false
+  try {
+    await call.verify()
+    if (!active || own !== generation || original !== dataSet.value) return
+    const result = await saveDataCodeDesign(original)
+    if (!result.success) throw new Error(result.message ?? '保存未完成')
+    saved = true
+    if (!active || own !== generation) return
+    await call.verify()
+    verified = true
+  } catch (cause) {
+    if (active && own === generation) {
+      const message = cause instanceof Error ? cause.message : String(cause)
+      error.value = saved ? '保存已确认，原目录未接收结果。' + message : message
+    }
+  }
   finally {if (active && own === generation) {saving.value = false; revision.value++}}
-  if (saved && active && own === generation) emit('saved')
+  if (verified && active && own === generation) emit('saved', call)
 }
 async function refreshExample():Promise<void>{
   if(!dataSet.value||busy.value||unconfirmed.value)return

@@ -16,6 +16,28 @@ function identity(targetId = 'T1') {
 }
 
 describe('native PageRuntime session host', () => {
+  it('keeps same-target calls independent and retires an old check after release or parent reload', async () => {
+    const session = new NativePageRuntimeSession()
+    sessions.push(session)
+    const parent = session.acquire({...identity(),loadScenario:async id=>data(id)})
+    await parent.load()
+    const reference = {pageId:'editor',nodeId:'child',scenarioId:'edit',mode:'embedded' as const}
+    let current = {...reference}
+    const open = () => session.openChild({assertCurrent:()=>{},resolve:async()=>current})
+    const first = await open(), second = await open()
+    const late = first.verify()
+    first.release()
+    await expect(late).rejects.toThrow('原调用')
+    await second.verify()
+    current = {...reference,nodeId:'other'}
+    await expect(second.verify()).rejects.toThrow('引用')
+    current = reference
+    expect(() => second.assertCurrent()).toThrow('原调用')
+    const third = await open()
+    session.dispose()
+    await expect(third.verify()).rejects.toThrow('原调用')
+  })
+
   it('reuses one instance for the same route identity and provides it once', async () => {
     const provided: unknown[] = []
     const session = new NativePageRuntimeSession({

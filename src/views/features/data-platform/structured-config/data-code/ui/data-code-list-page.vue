@@ -22,15 +22,22 @@ AI用途：通过原编码键打开设计，返回时刷新对应目录。
         <RendererTable :data-view-key="catalogKey" :children="fields" :filter="filter" :stripe="true" :border="true"
           :on-row-click="choose" :highlight-current-row="true" :show-data-view-meta="false" />
       </div>
-      <RendererDialog v-if="designTarget" :model-value="true" :title="designTarget.create ? '新增编码' : '编码方案设计'"
+      <RendererDialog v-if="designTarget?.call.reference.mode === 'modal'" :model-value="true" :title="designTarget.create ? '新增编码' : '编码方案设计'"
         :data-view-key="catalogKey" :width="960" :destroy-on-close="true" :close-disabled="designPending"
-        @update:model-value="closeDesign">
-        <DataCodeEditor ref="designPage" :application-id="designTarget.applicationId" :code-design-id="designTarget.codeDesignId" :create="designTarget.create" @saved="savedDesign" />
+        @update:model-value="designTarget.close">
+        <DataCodeEditor ref="designPage" v-bind="designTarget.inputs" @saved="designTarget.saved" />
         <template #footer>
-          <RendererButton v-if="designPage?.hasPending" label="放弃修改并关闭" :disabled="designPage?.busy || designPage?.unconfirmed" @click="discardDesign" />
-          <RendererButton label="关闭" :disabled="designPending" @click="closeDesign(false)" />
+          <RendererButton v-if="designPage?.hasPending" label="放弃修改并关闭" :disabled="designPage?.busy || designPage?.unconfirmed" @click="designTarget.discard" />
+          <RendererButton label="关闭" :disabled="designPending" @click="designTarget.close(false)" />
         </template>
       </RendererDialog>
+      <RendererSection v-else-if="designTarget" :title="designTarget.create ? '新增编码' : '编码方案设计'" :grid-columns="1">
+        <template #header-actions>
+          <RendererButton v-if="designPage?.hasPending" label="放弃修改并返回" :disabled="designPage?.busy || designPage?.unconfirmed" @click="designTarget.discard" />
+          <RendererButton label="返回目录" :disabled="designPending" @click="designTarget.close(false)" />
+        </template>
+        <DataCodeEditor ref="designPage" v-bind="designTarget.inputs" @saved="designTarget.saved" />
+      </RendererSection>
     </template>
   </RendererSection>
 </template>
@@ -39,7 +46,9 @@ AI用途：通过原编码键打开设计，返回时刷新对应目录。
 import {computed, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import {useRoute} from 'vue-router'
 import {buildDataViewKey, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
-import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
+import {captureCodeDesignEntry} from '@/platform-adapters/resources/structured-config/data-code/design-entry'
+import {parseApplicationPathScope} from '@/platform-adapters/application-access/application-scope'
+import {NativePageRuntimeSession, type NativeChildCall} from '@spark-appworks/spark-app'
 import * as SparkComponent from '@spark-appworks/spark-component'
 import {LowcodeDataCode} from '@/platform-adapters/resources/structured-config/data-code/resource'
 
@@ -50,7 +59,9 @@ const route = useRoute()
 const {sparkProvide, sparkRemove, sparkConsume} = useSparkComponent({type: 'data-code-list-page'})
 consumeRequiredPageService(sparkConsume, 'data-code-list-page')
 const DataCodeEditor = defineAsyncComponent(() => import('./data-code-editor-page.vue'))
-const designTarget = shallowRef<{applicationId: string; codeDesignId: string; create: boolean}>()
+const designTarget = shallowRef<ReturnType<typeof bindDesign>>()
+const opening = ref(false)
+let entry: ReturnType<typeof captureCodeDesignEntry> | undefined
 const designPage = ref<{hasPending: boolean; busy: boolean; unconfirmed: boolean; discardChanges: () => boolean}>()
 const designPending = computed(() => designPage.value?.hasPending === true || designPage.value?.busy === true)
 const session = new NativePageRuntimeSession({
@@ -59,7 +70,7 @@ const session = new NativePageRuntimeSession({
 })
 const view = shallowRef<DataView>(), loading = ref(false), ready = ref(false), error = ref(''), revision = ref(0)
 let unsubscribe: (() => void) | undefined, generation = 0, active = true
-const catalogLocked = computed(() => loading.value || !!designTarget.value)
+const catalogLocked = computed(() => loading.value || opening.value || !!designTarget.value)
 const selectionState = computed(() => {
   revision.value
   return SparkComponent.readCatalogSelection(view.value, '当前查询无法读取所选编码身份')
@@ -113,9 +124,21 @@ function createCode(): void {
 function openEditor(): void {
   if (selected.value) openDesign(selected.value, false)
 }
-function openDesign(codeDesignId: string, create: boolean): void {
-  if (!selectedApplication.value || designTarget.value) return
-  designTarget.value = {applicationId: selectedApplication.value, codeDesignId, create}
+async function openDesign(codeDesignId: string, create: boolean): Promise<void> {
+  const origin = entry, applicationId = selectedApplication.value
+  if (!origin || !applicationId || catalogLocked.value) return
+  opening.value = true
+  error.value = ''
+  try {
+    const call = await session.openChild(origin)
+    if (entry !== origin || applicationId !== selectedApplication.value || (!create && selected.value !== codeDesignId)) {
+      call.release()
+      throw Error('目录选择已经变化，请重新选择编码')
+    }
+    designTarget.value = bindDesign(call, applicationId, {codeDesignId, create})
+  } catch (cause) {
+    if (entry === origin) error.value = cause instanceof Error ? cause.message : String(cause)
+  } finally { if (entry === origin) opening.value = false }
 }
 async function refreshCatalog(): Promise<void> {
   if (catalogLocked.value || !view.value) return
@@ -133,30 +156,52 @@ async function readCatalog(saved = false): Promise<void> {
     if (active && own === generation && view.value === current) error.value = saved ? `保存已确认，目录回读失败：${message}` : message
   }
 }
-async function closeDesign(open: boolean, reason?: 'saved' | 'discarded'): Promise<void> {
-  if (open || designPage.value?.unconfirmed || (reason === 'discarded' ? designPage.value?.hasPending : designPending.value)) return
-  designTarget.value = undefined
-  await readCatalog(reason === 'saved')
+type DesignSelection = Readonly<{codeDesignId: string; create: boolean}>
+function bindDesign(call: NativeChildCall, applicationId: string, selection: DesignSelection) {
+  const inputs = Object.freeze({applicationId,...selection,call})
+  const current = (): boolean => designTarget.value?.call === call
+  const close = async (open: boolean, reason?: 'saved' | 'discarded'): Promise<void> => {
+    if (open || !current() || designPage.value?.unconfirmed || (reason === 'discarded' ? designPage.value?.hasPending : designPending.value)) return
+    call.release()
+    designTarget.value = undefined
+    if (reason === 'saved') await readCatalog(true)
+  }
+  const discard = async (): Promise<void> => {
+    if (!current() || designPage.value?.busy || designPage.value?.unconfirmed || !designPage.value?.discardChanges()) return
+    await close(false, 'discarded')
+  }
+  const saved = async (original: NativeChildCall): Promise<void> => {
+    if (original === call && current()) await close(false, 'saved')
+  }
+  return {inputs, call, create:selection.create, close, discard, saved}
 }
-async function savedDesign(): Promise<void> {await closeDesign(false, 'saved')}
-async function discardDesign(): Promise<void> {
-  if (designPage.value?.busy || designPage.value?.unconfirmed) return
-  if (designPage.value?.discardChanges() !== true) return
-  await closeDesign(false, 'discarded')
-}
-watch(scenarioId, async id => {
+watch([scenarioId, () => route.meta['nodeId'], () => route.meta['blueprintEntry'],
+  () => parseApplicationPathScope(route.path)?.projectId], async ([id,nodeId,blueprint,projectId]) => {
   const own = ++generation
+  entry = undefined
+  designTarget.value?.call.release()
+  designTarget.value = undefined
+  opening.value = false
   ready.value = false; loading.value = true; error.value = ''
   unsubscribe?.(); view.value = undefined
   session.dispose()
   try {
     if (!id) throw new Error('编码管理入口缺少导航绑定的数据空间ID')
+    const origin = captureCodeDesignEntry({projectId,nodeId,scenarioId:id,blueprint:blueprint === true,
+      assertCurrent: () => {
+        if (!active || own !== generation || route.meta['nodeId'] !== nodeId || route.meta['blueprintEntry'] !== blueprint
+          || scenarioId.value !== id || parseApplicationPathScope(route.path)?.projectId !== projectId) throw Error('原编码目录已关闭')
+      }})
+    await origin.verifyCatalog()
     const dataSet = await LowcodeDataCode.loadCatalog(id)
     if (!active || own !== generation) {dataSet.destroy(); return}
     const current = session.acquire({pageId: 'data-code-list-page', scenarioIds: [id], targetId: id,
       loadScenario: async () => dataSet})
     await current.load()
     if (!active || own !== generation || !session.isCurrent(current)) return
+    await origin.verifyCatalog()
+    dataSet.bindFormalQueryGuard(origin.assertCurrent)
+    entry = origin
     view.value = dataSet.getView(LowcodeDataCode.catalogMetaName, 'default')
     unsubscribe = dataSet.onAnyViewChange({selectedRowsChanged: () => revision.value++, requestStateChanged: () => revision.value++})
     if (active && own === generation && session.isCurrent(current)) ready.value = true
@@ -164,7 +209,7 @@ watch(scenarioId, async id => {
   } catch (cause) {if (active && own === generation) error.value = cause instanceof Error ? cause.message : String(cause)}
   finally {if (active && own === generation) loading.value = false}
 }, {immediate: true})
-onBeforeUnmount(() => {active = false; generation++; unsubscribe?.(); session.dispose()})
+onBeforeUnmount(() => {active = false; generation++; entry = undefined; designTarget.value?.call.release(); unsubscribe?.(); session.dispose()})
 </script>
 
 <style scoped>

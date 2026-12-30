@@ -19,7 +19,7 @@ import type {
   ProjectBlueprintTreeNodeData,
 } from '@spark-appworks/spark-project-model'
 import * as ProjectModel from '@spark-appworks/spark-project-model'
-import type { BlueprintLeafMoveBatchCommand, BlueprintNodeFormData, BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
+import type { BlueprintNodeFormData, BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import type { BlueprintChangeDecision, BlueprintSaveReceipt, ProjectBlueprintReplacementCommand, ProjectBlueprintReplacementPlan } from '@spark-appworks/spark-project-model'
 import { readBlueprintNodeForm } from '@/platform-adapters/project/blueprint-workspace/blueprint-node-form'
 import { normalizeToolName } from '../tool-name-shared'
@@ -54,21 +54,17 @@ function readConfirmedBlueprintFields(
   return ProjectModel.encodeProjectBlueprintFields(record)
 }
 
-/** 以原树及已批准字段约束重载后的差异计算。 */
-function plannedNodeUpdate(previous: ProjectBlueprintTreeNodeData, requested: ProjectBlueprintTreeNodeData,
-  command: ProjectBlueprintReplacementCommand): BlueprintNodeFormData {
-  // 树可能省略未展示的菜单和排序。按原行生成表单，只覆盖本次批准的名称与说明。
+/** 只应用经项目模型确认的文本差异，保持原行中未展示的菜单配置及排序。 */
+type ApprovedUpdate = Extract<ProjectModel.ApprovedBlueprintPlan['commands'][number],{kind:'update'}>
+
+function plannedNodeUpdate(previous: ProjectBlueprintTreeNodeData, fields: ApprovedUpdate['fields']): BlueprintNodeFormData {
   const form = readBlueprintNodeForm(previous.source)
   const capability = { ...form.capability }
-  if (Object.hasOwn(command.fields,'name')) capability.name = requested.capability.name
-  if (Object.hasOwn(command.fields,'memo')) capability.description = requested.capability.description ?? ''
+  if (fields.name!==undefined) capability.name = fields.name
+  if (fields.memo!==undefined) capability.description = fields.memo
   return { ...form, capability, expectedUpdate: {
-    name: previous.capability.name, memo: previous.capability.description ?? '', fields: command.fields,
+    name: previous.capability.name, memo: previous.capability.description ?? '', fields,
   } }
-}
-
-function isPureLeafMoveBatch(commands:readonly ProjectBlueprintReplacementCommand[]):commands is readonly BlueprintLeafMoveBatchCommand[]{
-  return commands.length>0&&commands.some(command=>command.kind==='move')&&commands.every(command=>command.kind==='move'||command.kind==='reorder')
 }
 
 /** 提交项目策划需求及参与本轮策划的蓝图节点，可附带策划附件引用。 */
@@ -153,6 +149,8 @@ export type ProjectPlanningAgentWorkflowBindingOptions = Readonly<{
   blueprintDataView?: BlueprintWorkspaceDataView
   /** 本次 AI run 内，按项目身份读取已确认的 DataView completion result；作用域不跨 run。 */
   getDataViewCompletionResult?: (projectId: string) => ProjectPlanningCompletionResult | undefined
+  /** 仅限原 DataView 完成提交前检查后同步登记待核凭据，预检和草稿不产生保存记录。 */
+  onBlueprintDispatch?:()=>void
   /** 原提交收到完整回执即通知本次请求。树回读和策划完成另核。 */
   onBlueprintReceipt?:(receipt:BlueprintSaveReceipt)=>void
   /** 仅在 DataView receipt 与正式树回读确认后记录本次 completion result。 */
@@ -188,7 +186,7 @@ export type ProjectPlanningBlueprintFacade = Readonly<{
 }> & Readonly<Record<string, unknown>>
 
 type ProjectPlanningBlueprintGuardOptions = Pick<ProjectPlanningAgentWorkflowBindingOptions,
-  'blueprintDataView' | 'getDataViewCompletionResult' | 'onDataViewCompletionConfirmed' | 'onBlueprintReceipt'
+  'blueprintDataView' | 'getDataViewCompletionResult' | 'onDataViewCompletionConfirmed' | 'onBlueprintReceipt' | 'onBlueprintDispatch'
   | 'assertPlanningInput' | 'reviewBlueprintChanges' | 'tryBeginDataViewBlueprintWrite' | 'onRepeatedDataViewBlueprintWrite'>
   & Pick<AiAgentRuntimeContext, 'toolCall'>
 
@@ -349,6 +347,7 @@ export function resolveProjectPlanningDomainRoot(
     ...(options.reviewBlueprintChanges === undefined ? {} : { reviewBlueprintChanges: options.reviewBlueprintChanges }),
     ...(options.blueprintDataView === undefined ? {} : { blueprintDataView: options.blueprintDataView }),
     ...(options.getDataViewCompletionResult === undefined ? {} : { getDataViewCompletionResult: options.getDataViewCompletionResult }),
+    ...(options.onBlueprintDispatch ? {onBlueprintDispatch:options.onBlueprintDispatch} : {}),
     ...(options.onBlueprintReceipt ? {onBlueprintReceipt:options.onBlueprintReceipt} : {}),
     ...(options.onDataViewCompletionConfirmed === undefined ? {} : { onDataViewCompletionConfirmed: options.onDataViewCompletionConfirmed }),
     ...(options.tryBeginDataViewBlueprintWrite === undefined ? {} : { tryBeginDataViewBlueprintWrite: options.tryBeginDataViewBlueprintWrite }),
@@ -464,10 +463,6 @@ function guardProjectPlanningBlueprint(
         throw new Error(`项目策划完整 DataView 计划字段未正式输出：${missingFields.map(([field]) => field).join(', ')}`)
       }
     }
-    const hasChanges = plan.commands.every(item => item.kind === 'create' || item.kind === 'update')
-    if (!hasChanges && !isPureLeafMoveBatch(plan.commands)) {
-      throw Error('当前 DataView 仅支持独立叶子新增、原树叶节点 name/memo 更新，或纯 move/reorder 批次；删除、混合命令、父子同批及其他更新字段保持拒绝')
-    }
     if (review.confirm) {
       if (await review.confirm(plan.commands) !== 'submit') throw Error('未采纳本次蓝图差异，未提交保存')
       assertUnchangedTree()
@@ -476,6 +471,7 @@ function guardProjectPlanningBlueprint(
     // 混合预检会选行，移动预检会重查。两者都要在实际暂存前复核原树，再占用本轮写入机会。
     const receipt=options.onBlueprintReceipt?ProjectModel.captureBlueprintReceipt({
       projectId:owner.projectId,view:owner.view,commands:plan.commands,receive:options.onBlueprintReceipt,
+      ...(options.onBlueprintDispatch ? {beforeSave:options.onBlueprintDispatch} : {}),
     }):undefined
     const afterCreate = () => options.assertPlanningInput?.('stage')
     const beginReviewedBatch = (): boolean => {
@@ -487,218 +483,84 @@ function guardProjectPlanningBlueprint(
       dataViewCommandStarted = true
       return true
     }
-    if(isPureLeafMoveBatch(plan.commands)){
-      const previousNodes=flatten(before),requestedNodes=flatten(plan.expectedTree)
-      const moves=plan.commands
-      const movingIds=new Set(moves.filter(command=>command.kind==='move').map(command=>command.nodeId))
-      for(const command of moves){
-        const previous=previousNodes.find(node=>node.nodeId===command.nodeId),requested=requestedNodes.find(node=>node.nodeId===command.nodeId)
-        if(!previous||!requested||previous.projectId!==owner.projectId||requested.projectId!==owner.projectId
-          ||(previous.children?.length??0)>0||command.kind==='move'&&(!command.previousParentNodeId||command.previousParentNodeId!==previous.parentNodeId)
-          ||command.kind==='move'&&movingIds.has(command.parentNodeId)
-          ||Object.keys(command.fields).length===0||Object.keys(command.fields).some(field=>command.kind==='move'?field!=='prowid'&&field!=='FunOrderValue':field!=='FunOrderValue')){
-          throw new Error(`当前 DataView 仅允许移动原树现存同项目叶节点及其必要的显式 sibling reorder：${command.nodeId}`)
+    const createdFields = new Map<string, Readonly<Record<string,string|number|null>>>()
+    if (plan.mode === 'position') {
+      await owner.applyLeafMoveBatch({beforeTree:before,commands:plan.commands,expectedTree:plan.expectedTree,beforeStage:beginReviewedBatch,receipt})
+    } else {
+      const original = confirmedIndex(before)
+      const updates = plan.commands.filter(item => item.kind === 'update').map(command => {
+        const previous = original.get(command.nodeId)
+        if (previous?.parentNodeId !== command.parentNodeId) throw Error('原树更新节点或父键已变化')
+        return plannedNodeUpdate(previous, command.fields)
+      })
+      const creates = plan.commands.filter(item => item.kind === 'create').map(command => ({
+        nodeId:command.nodeId, parentNodeId:command.parentNodeId,
+        fields:Object.fromEntries(Object.entries(command.fields).filter(([key])=>key!=='prowid' && owner.hasOutput(key))),
+      }))
+      for (const child of creates) createdFields.set(child.nodeId,child.fields)
+      const begin = () => {
+        if (!beginReviewedBatch()) throw Error('one DataView command per AI run is allowed; the additional blueprint plan change was rejected before staging')
+      }
+      const first = creates[0]
+      if (first && updates.length) {
+        await owner.addAndUpdateChildNodes(creates,updates,{beforeStage:begin,afterCreate,receipt})
+      } else if (first) {
+        begin()
+        const beforeStage = () => {
+          options.assertPlanningInput?.('stage')
+          assertUnchangedTree()
+        }
+        const createReview = {beforeStage,afterCreate,receipt}
+        let ids: ReadonlyArray<string|number>
+        try {
+          ids = creates.length === 1
+            ? [await owner.addChildNode(first.parentNodeId, first.fields, {nodeId:first.nodeId, ...createReview})]
+            : creates.every(child=>child.parentNodeId===first.parentNodeId)
+              ? await owner.addChildNodes(first.parentNodeId,creates,createReview)
+              : await owner.addChildNodesAcrossParents(creates,createReview)
+        } catch (error: unknown) {
+          const pendingError = error instanceof Error ? error.message : String(error)
+          if (Boolean(owner.hasUnconfirmedSave)) throw Error(`项目策划 DataView 新增回执未知；保留原 DataView command，请沿蓝图核验待定提交 核验：${pendingError}`)
+          if (Boolean(owner.hasPendingChildCreate)) throw Error(`项目策划 DataView 新增命令仍待回读；保留原 DataView command，请沿蓝图核验待定提交 核验：${pendingError}`)
+          throw error
+        }
+        if (ids.length!==creates.length || ids.some((id,index)=>String(id)!==creates[index]?.nodeId)) {
+          throw Error('项目策划批量新增回执身份与稳定 nodeId 集合不一致')
+        }
+      } else {
+        const prepared = updates.length>1 ? await owner.preflightNodeDataBatch(updates) : undefined
+        begin()
+        if (prepared) owner.updateNodeDataBatch(prepared)
+        else {
+          const update=updates[0]
+          if (!update) throw Error('项目策划更新计划缺少目标')
+          const verifyRead = owner.view.captureReadResult()
+          await owner.load(update.nodeId)
+          verifyRead()
+          options.assertPlanningInput?.('stage')
+          assertUnchangedTree()
+          owner.updateNodeData(update)
+        }
+        try {
+          await owner.saveNodes(updates.map(node=>node.nodeId),{commands:plan.commands,receipt})
+        } catch (error:unknown) {
+          if (Boolean(owner.hasUnconfirmedSave) || Boolean(owner.hasPendingBlueprintCommand) || Boolean(owner.dirty)) {
+            const detail = error instanceof Error ? error.message : String(error)
+            throw Error(`项目策划 DataView 更新未确认；保留原 DataView command 并沿当前 owner 核验：${detail}`)
+          }
+          throw error
         }
       }
-      await owner.applyLeafMoveBatch({beforeTree:before,commands:moves,expectedTree:plan.expectedTree,beforeStage:beginReviewedBatch,receipt})
-      const confirmed=owner.treeProjection(),confirmedNodes=confirmedIndex(confirmed)
-      for(const command of moves){
-        const actual=confirmedNodes.get(command.nodeId),planned=requestedNodes.find(node=>node.nodeId===command.nodeId)
-        if(!actual||!planned||actual.projectId!==owner.projectId||actual.parentNodeId!==planned.parentNodeId)throw new Error(`项目策划移动批次正式回读身份不一致：${command.nodeId}`)
-        const wire = readConfirmedBlueprintFields(actual, command, project.projectId)
-        const mismatches=Object.entries(command.fields).filter(([field,value])=>field!=='prowid'&&String(wire[field])!==String(value))
-        if(Object.hasOwn(command.fields,'prowid')&&actual.parentNodeId!==String(command.fields['prowid']))throw new Error(`项目策划移动批次正式回读父身份不一致 ${command.nodeId}`)
-        if(mismatches.length)throw new Error(`项目策划移动批次正式回读与命令字段不一致 ${command.nodeId}：${mismatches.map(([field])=>field).join(', ')}`)
-      }
-      confirmReadback(confirmed, confirmedNodes, plan)
-      project.replaceBlueprintChildren(confirmed.children)
-      confirmedDataViewCompletion=project.completeProjectPlanning()
-      options.onDataViewCompletionConfirmed?.(project.projectId,confirmedDataViewCompletion)
-      project.markBlueprintClean('root')
-      return snapshot(project.blueprintTree)
     }
-    const mixedCreates=plan.commands.filter(command=>command.kind==='create')
-    const mixedUpdates=plan.commands.filter(command=>command.kind==='update')
-    if(mixedCreates.length>0&&mixedUpdates.length>0){
-      const previousNodes=flatten(before),requestedNodes=flatten(plan.expectedTree)
-      const updates=mixedUpdates.map(command=>{
-        const previous=previousNodes.find(node=>node.nodeId===command.nodeId),requested=requestedNodes.find(node=>node.nodeId===command.nodeId)
-        if(!previous||!requested||(previous.children?.length??0)!==0||previous.parentNodeId!==command.parentNodeId||requested.parentNodeId!==previous.parentNodeId
-          ||Object.keys(command.fields).length===0||Object.keys(command.fields).some(field=>field!=='name'&&field!=='memo'))throw new Error('当前 DataView 混合命令仅允许原树现存同父叶节点的非空 name/memo 更新')
-        return plannedNodeUpdate(previous, requested, command)
-      })
-      const existingNodes=flatten(before),existingById=new Map(existingNodes.map(node=>[node.nodeId,node]))
-      const parentDepth=(nodeId:string,current:ProjectBlueprintTreeNodeData,depth=0):number|undefined=>{
-        if(current.nodeId===nodeId)return depth
-        for(const child of current.children??[]){const found=parentDepth(nodeId,child,depth+1);if(found!==undefined)return found}
-        return undefined
-      }
-      const priorSiblingCounts=new Map<string,number>()
-      for(const node of existingNodes)priorSiblingCounts.set(node.parentNodeId,(priorSiblingCounts.get(node.parentNodeId)??0)+1)
-      const plannedSiblingCounts=new Map<string,number>()
-      const creates=mixedCreates.map(command=>{
-        const parent=existingById.get(command.parentNodeId),depth=parentDepth(command.parentNodeId,before)
-        const added=requestedNodes.find(node=>node.nodeId===command.nodeId)
-        const siblingIndex=(priorSiblingCounts.get(command.parentNodeId)??0)+(plannedSiblingCounts.get(command.parentNodeId)??0)
-        plannedSiblingCounts.set(command.parentNodeId,(plannedSiblingCounts.get(command.parentNodeId)??0)+1)
-        if(parent?.projectId!==owner.projectId||depth===undefined||!added||(added.children?.length??0)>0||added.parentNodeId!==command.parentNodeId
-          ||command.depth!==depth+1||command.siblingIndex!==siblingIndex||added.projectId!==owner.projectId||added.nodeId.trim()!==added.nodeId)throw new Error(`当前 DataView 混合新增仅允许原父节点下新增独立叶子：${command.nodeId}`)
-        const fields=Object.fromEntries(Object.entries(command.fields).filter(([field])=>field!=='prowid'&&owner.hasOutput(field)))
-        return {nodeId:command.nodeId,parentNodeId:command.parentNodeId,fields}
-      })
-      await owner.addAndUpdateChildNodes(creates, updates, {
-        beforeStage: () => {
-          if (!beginReviewedBatch()) throw new Error('one DataView command per AI run is allowed; the additional blueprint plan change was rejected before staging')
-        },
-        afterCreate,receipt,
-      })
-      const confirmed=owner.treeProjection(),confirmedNodes=confirmedIndex(confirmed)
-      for(const command of plan.commands){
-        const actual=confirmedNodes.get(command.nodeId)
-        if(actual?.projectId!==owner.projectId)throw new Error(`项目策划混合命令正式回读缺少目标 ${command.nodeId}`)
-        const wire = readConfirmedBlueprintFields(actual, command, project.projectId)
-        if(command.kind==='create'&&actual.parentNodeId!==command.parentNodeId)throw new Error(`项目策划混合新增回读父身份不一致 ${command.nodeId}`)
-        const expectedFields=command.kind==='create'?(creates.find(item=>item.nodeId===command.nodeId)?.fields??{}):command.fields
-        const mismatches=Object.entries(expectedFields).filter(([field,value])=>String(wire[field])!==String(value))
-        if(mismatches.length)throw new Error(`项目策划混合命令正式回读字段不一致 ${command.nodeId}：${mismatches.map(([field])=>field).join(', ')}`)
-      }
-      confirmReadback(confirmed, confirmedNodes, plan)
-      project.replaceBlueprintChildren(confirmed.children)
-      confirmedDataViewCompletion=project.completeProjectPlanning()
-      options.onDataViewCompletionConfirmed?.(project.projectId,confirmedDataViewCompletion)
-      project.markBlueprintClean('root')
-      return snapshot(project.blueprintTree)
-    }
-    if (plan.commands.every(command => command.kind === 'update')) {
-      const allowedFields = new Set(['name', 'memo'])
-      const previousNodes=flatten(before),requestedNodes=flatten(plan.expectedTree)
-      const updates=plan.commands.map(update=>{
-        const previous=previousNodes.find(node=>node.nodeId===update.nodeId)
-        const requested=requestedNodes.find(node=>node.nodeId===update.nodeId)
-        if(!previous||!requested||(previous.children?.length??0)!==0||previous.parentNodeId!==update.parentNodeId||requested.parentNodeId!==previous.parentNodeId
-          ||Object.keys(update.fields).length===0||Object.keys(update.fields).some(field=>!allowedFields.has(field)))throw new Error('当前 DataView 仅允许同批对原树既有叶节点同父更新正式 name/memo 字段')
-        return plannedNodeUpdate(previous, requested, update)
-      })
-      const prepared=updates.length>1?await owner.preflightNodeDataBatch(updates):undefined
-      if (options.tryBeginDataViewBlueprintWrite !== undefined && !options.tryBeginDataViewBlueprintWrite(project.projectId, plan.commands)) {
-        options.onRepeatedDataViewBlueprintWrite?.(project.projectId)
-        throw new Error('one DataView command per AI run is allowed; the additional blueprint plan change was rejected after the first DataView command started')
-      }
-      dataViewCommandStarted = true
-      if (updates.length === 1) {
-        const update = updates[0]
-        if (!update) throw new Error('项目策划更新计划缺少目标')
-        // 正常选行也会递增工作区代次，按 DataView 的原查询证明区分选行与同键重查。
-        const verifyRead = owner.view.captureReadResult()
-        await owner.load(update.nodeId)
-        verifyRead()
-        options.assertPlanningInput?.('stage')
-        assertUnchangedTree()
-        owner.updateNodeData(update)
-      } else if (prepared) {
-        assertUnchangedTree()
-        owner.updateNodeDataBatch(prepared)
-      }
-      else throw new Error('项目策划多节点更新缺少完整 DataView 预检结果')
-      try {
-        await owner.saveNodes(updates.map(node=>node.nodeId),{
-          commands:plan.commands,receipt,
-        })
-      } catch (error: unknown) {
-        const pendingError = error instanceof Error ? error.message : String(error)
-        const ownerState = owner
-        if (Boolean(ownerState.hasUnconfirmedSave) || Boolean(ownerState.hasPendingBlueprintCommand) || Boolean(ownerState.dirty)) {
-          throw new Error(`项目策划 DataView 更新未确认；保留原 DataView command 并沿当前 owner 核验：${pendingError}`)
-        }
-        throw error
-      }
-      const confirmed = owner.treeProjection(), confirmedNodes = confirmedIndex(confirmed)
-      for(const update of plan.commands){
-        const previous=previousNodes.find(node=>node.nodeId===update.nodeId)
-        const confirmedNode=confirmedNodes.get(update.nodeId)
-        if(!previous)throw new Error(`项目策划 DataView 更新缺少原树身份 ${update.nodeId}`)
-        if(confirmedNode?.parentNodeId!==previous.parentNodeId||(confirmedNode.children?.length??0)!==0)throw new Error(`项目策划 DataView 更新后正式树回读身份不一致 ${update.nodeId}`)
-        const confirmedWire = readConfirmedBlueprintFields(confirmedNode, update, project.projectId)
-        const mismatches=Object.entries(update.fields).filter(([field,value])=>String(confirmedWire[field])!==String(value))
-        if(mismatches.length>0)throw new Error(`项目策划 DataView 正式回读与更新字段不一致 ${update.nodeId}：${mismatches.map(([field])=>field).join(', ')}`)
-      }
-      confirmReadback(confirmed, confirmedNodes, plan)
-      project.replaceBlueprintChildren(confirmed.children)
-      confirmedDataViewCompletion = project.completeProjectPlanning()
-      options.onDataViewCompletionConfirmed?.(project.projectId, confirmedDataViewCompletion)
-      project.markBlueprintClean('root')
-      return snapshot(project.blueprintTree)
-    }
-    const creates = plan.commands
-    const existingNodes = flatten(before)
-    const existingById = new Map(existingNodes.map(node => [node.nodeId, node]))
-    const parentDepth = (nodeId: string, current: ProjectBlueprintTreeNodeData, depth = 0): number | undefined => {
-      if (current.nodeId === nodeId) return depth
-      for (const child of current.children ?? []) {
-        const found = parentDepth(nodeId, child, depth + 1)
-        if (found !== undefined) return found
-      }
-      return undefined
-    }
-    const priorSiblingCounts = new Map<string, number>()
-    for (const node of existingNodes) priorSiblingCounts.set(node.parentNodeId, (priorSiblingCounts.get(node.parentNodeId) ?? 0) + 1)
-    const plannedSiblingCounts = new Map<string, number>()
-    const plannedChildren = creates.map(command => {
-      const parentNodeId = command.parentNodeId
-      const parent = existingById.get(parentNodeId)
-      if (parent?.projectId !== owner.projectId) throw new Error(`当前 DataView 批量新增父节点必须是原查询返回的现存节点：${parentNodeId}`)
-      const depth = parentDepth(parentNodeId, before)
-      if (depth === undefined) throw new Error(`当前 DataView 批量新增父节点深度无法从原树确认：${parentNodeId}`)
-      const siblingIndex = (priorSiblingCounts.get(parentNodeId) ?? 0) + (plannedSiblingCounts.get(parentNodeId) ?? 0)
-      plannedSiblingCounts.set(parentNodeId, (plannedSiblingCounts.get(parentNodeId) ?? 0) + 1)
-      const added = flatten(plan.expectedTree).find(node => node.nodeId === command.nodeId)
-      if (!added || (added.children?.length ?? 0) > 0 || added.parentNodeId !== parentNodeId
-        || command.depth !== depth + 1 || command.siblingIndex !== siblingIndex
-        || added.projectId !== owner.projectId || added.nodeId.trim() !== added.nodeId) {
-        throw new Error(`当前 DataView 批量新增仅允许在各自原父节点末尾追加同项目叶子：${command.nodeId}`)
-      }
-      const fields = Object.fromEntries(Object.entries(command.fields)
-        .filter(([field]) => field !== 'prowid' && owner.hasOutput(field)))
-      return {nodeId: command.nodeId, parentNodeId, fields}
-    })
-    if (options.tryBeginDataViewBlueprintWrite !== undefined && !options.tryBeginDataViewBlueprintWrite(project.projectId, plan.commands)) {
-      options.onRepeatedDataViewBlueprintWrite?.(project.projectId)
-      throw new Error('one DataView command per AI run is allowed; the additional blueprint plan change was rejected after the first DataView command started')
-    }
-    dataViewCommandStarted = true
-    let ids: ReadonlyArray<string|number>
-    try {
-      const firstChild=plannedChildren.at(0)
-      if(firstChild===undefined)throw new Error('project planning children preflight returned no creatable rows')
-      const parentIds=new Set(plannedChildren.map(child=>child.parentNodeId))
-      const beforeStage = () => {
-        options.assertPlanningInput?.('stage')
-        assertUnchangedTree()
-      }
-      ids = plannedChildren.length === 1
-        ? [await owner.addChildNode(firstChild.parentNodeId, firstChild.fields, {nodeId:firstChild.nodeId, beforeStage, afterCreate,receipt})]
-        : parentIds.size === 1
-          ? await owner.addChildNodes(firstChild.parentNodeId,plannedChildren,{beforeStage, afterCreate,receipt})
-          : await owner.addChildNodesAcrossParents(plannedChildren,{beforeStage, afterCreate,receipt})
-    } catch (error: unknown) {
-      const pendingError = error instanceof Error ? error.message : String(error)
-      const ownerState = owner
-      if (Boolean(ownerState.hasUnconfirmedSave)) throw new Error(`项目策划 DataView 新增回执未知；保留原 DataView command，请沿蓝图核验待定提交 核验：${pendingError}`)
-      if (Boolean(ownerState.hasPendingChildCreate)) throw new Error(`项目策划 DataView 新增命令仍待回读；保留原 DataView command，请沿蓝图核验待定提交 核验：${pendingError}`)
-      throw error
-    }
-    if (ids.length !== plannedChildren.length || ids.some((id,index) => String(id) !== plannedChildren[index]?.nodeId)) {
-      throw new Error('项目策划批量新增回执身份与稳定 nodeId 集合不一致')
-    }
+    // 不论本批是新增、修改、混合或排序，均按获准字段和整树核验，不能用结果顺序配对。
     const confirmed = owner.treeProjection(), confirmedNodes = confirmedIndex(confirmed)
-    for (const submitted of plannedChildren) {
-      const confirmedNode = confirmedNodes.get(submitted.nodeId)
-      if (!confirmedNode) throw new Error(`项目策划新增命令完成后，当前 DataView 树回读缺少目标节点 ${submitted.nodeId}`)
-      const confirmedWire = readConfirmedBlueprintFields(confirmedNode, submitted, project.projectId)
-      const wireMismatches = Object.entries(submitted.fields).filter(([field, value]) => String(confirmedWire[field]) !== String(value))
-      if (wireMismatches.length > 0) {
-        throw new Error(`项目策划 DataView 正式回读与提交字段不一致 ${submitted.nodeId}：${wireMismatches.map(([field]) => field).join(', ')}`)
-      }
+    for (const command of plan.commands) {
+      const actual = confirmedNodes.get(command.nodeId)
+      if (!actual) throw Error(`项目策划正式回读缺少目标节点 ${command.nodeId}`)
+      const wire = readConfirmedBlueprintFields(actual,command,project.projectId)
+      const mismatches = Object.entries(command.fields).filter(([key,value]) =>
+        key!=='prowid' && String(wire[key])!==String(value))
+      if (mismatches.length) throw Error(`项目策划 DataView 正式回读与提交字段不一致 ${command.nodeId}：${mismatches.map(([key])=>key).join(', ')}`)
     }
     confirmReadback(confirmed, confirmedNodes, plan)
     project.replaceBlueprintChildren(confirmed.children)
@@ -767,7 +629,7 @@ export function createProjectPlanningSystemPrompt(input: ProjectPlanningAgentInp
     '执行规则: 不要把脚本写成普通文本回答；最终必须通过 model_script 的 script 字符串调用 this.xxx。',
     '知识查询规则: action 只用 model_action_guide({ kind: "ProjectBlueprint", actionName }) 查询；attribute 才用 model_attribute_guide；replaceBlueprintChildren/readProjectPlanningInput/readBlueprintPlanningInputs 都是 action。',
     '参数契约规则: 不要查询 ProjectBlueprintTreeNodeData 当作 attribute；children 的结构来自 model_action_guide({ kind: "ProjectBlueprint", actionName: "replaceBlueprintChildren" }) 的 paramsSchema.children。',
-    '执行前查询: model_action_guide({ kind: "ProjectBlueprint", actionName: "readProjectPlanningInput" }) + model_action_guide({ kind: "ProjectBlueprint", actionName: "readBlueprintPlanningInputs" }) + model_action_guide({ kind: "ProjectBlueprint", actionName: "replaceBlueprintChildren" })，然后 model_script 读取输入并写入 blueprint children。当前正式 DataView 命令允许一轮 AI 混合新增多个彼此独立的叶子并更新多个原树现存叶节点的正式 name/memo，作为单个 Base_NavigationInfo DataView/DataSet 保存批次；也允许单独新增、单独更新，或仅对原树现存叶节点执行纯 move/reorder 批次。move/reorder 的每项变化须显式出现在 plan 与正式 prowid/FunOrderValue；目标父节点来自当前完整原树且同项目，必要 sibling reorder 与 move 在同一 DataView 批次预检、保存和回读。严禁混入 create/update/delete，移动非叶或父子同批；删除和其他字段修改须保留结果并停止，不能拆批。',
+    '执行前查询: model_action_guide({ kind: "ProjectBlueprint", actionName: "readProjectPlanningInput" }) + model_action_guide({ kind: "ProjectBlueprint", actionName: "readBlueprintPlanningInputs" }) + model_action_guide({ kind: "ProjectBlueprint", actionName: "replaceBlueprintChildren" })，然后 model_script 读取输入并写入 blueprint children。',
     `蓝图结构规则: 正式节点种类仅为 ${PROJECT_BLUEPRINT_NODE_KINDS.join('/')}；unknown 仅用于读入草稿诊断，不得作为策划完成结果。module 可任意分级，不强制每个 module 直接包含 page。`,
     '完成自检: agent_complete 会调用 ProjectBlueprint.completeProjectPlanning({ summary })；如果返回失败，按 tool result 的 missingFacts/requiredCapabilities/知识恢复提示补查或补执行后再次 agent_complete。',
     '不要在 model_script 中直接调用 completeProjectPlanning；完成只通过 agent_complete FC 触发。',
@@ -851,16 +713,18 @@ function projectPlanningScriptSopLines(projectId: string): readonly string[] {
     'model_script 标准写法：以下内容必须作为 tool_call 参数 script 的 JavaScript 函数体交给运行时执行；不要作为自然语言回答。',
     '根对象就是 this（ProjectBlueprint）；通过 this.replaceBlueprintChildren({ children }) 写入项目蓝图。',
     '每个节点必须写 nodeId/parentNodeId/projectId/kind/capability/source；navigation/dataSpace/prototype 是可选正式分组，不把旧平铺字段写入蓝图。',
-    '当前运行时每次 AI run 最多发起一个 Base_NavigationInfo DataView/DataSet 保存批次；支持多个彼此独立的叶子新增与多个原树现存叶节点的正式 name/memo 更新混合，或单独新增、单独更新，或纯 move/reorder。移动批次只移动当前完整原树现存叶节点到同项目原树父节点；所有 move 与必要 sibling reorder 必须显式出现在计划的正式 prowid/FunOrderValue 变更中，统一预检及一次保存回读。不得混入 create/update/delete，不移动非叶节点或同批父子节点；删除及其他字段更新仍不支持。',
+    '当前运行时每次 AI run 最多发起一个 Base_NavigationInfo DataView/DataSet 保存批次。既有模块和页面可同批更新 name/memo，也可在原父行下新增独立叶节点，按显式 FunOrderValue 和节点键排列。新增权与修改权分开核验，不允许新父子同批创建。位置变化另成一批，可单独调整同父排序或移动原树叶节点，按 prowid/FunOrderValue 明确每项差异。未变的同级和下级保留，不重挂非叶节点，不混入内容修改或删除。每次均须人工逐项采纳后提交，不能拆单补发。',
     'const projectInput = await this.readProjectPlanningInput()',
     'const existingNodes = await this.readBlueprintPlanningInputs()',
     'const parentNodeId = this.blueprintTree.nodeId',
+    'const order = this.blueprintTree.children.reduce((max,node) => Math.max(max, node.navigation?.order ?? 0), 0) + 1',
     'const children = [...this.blueprintTree.children, {',
     '  nodeId: "core-overview",',
     '  parentNodeId,',
     `  projectId: "${projectId}",`,
     '  kind: "page",',
     '  capability: { name: "核心总览", description: projectInput.requirement },',
+    '  navigation: { title: "核心总览", order, publishInMenu: false, showChildren: false, beginGroup: false },',
     '  source: {},',
     '}]',
     'const blueprintTree = await this.replaceBlueprintChildren({ children })',

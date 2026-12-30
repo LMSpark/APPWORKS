@@ -151,7 +151,7 @@ export class BlueprintWorkspaceLeafCommands {
   async applyLeafMoveBatch(options:BlueprintLeafMoveBatchOptions):Promise<void>{
     const {beforeTree,commands,expectedTree,beforeStage}=options
     this.host.assertWritable()
-    if(commands.length===0||!commands.some(command=>command.kind==='move'))throw new Error('蓝图 DataView 仅接受含移动命令的纯 move/reorder 批次')
+    if(!commands.length || commands.some(item=>!['move','reorder'].includes(item.kind)))throw Error('蓝图 DataView 仅接受非空的移动或排序批次')
     if(this.host.isBusy()||this.host.hasUnconfirmedSave()||this.ledger.ids.length>0||this.host.hasPendingChildBatch()||this.#unconfirmedDeleteId!==undefined)throw new Error('蓝图 DataView 正在保存或原命令待核验')
     if(this.host.isDirty()||!this.host.isTreeQueryLoaded())throw new Error('蓝图 DataView 移动批次要求干净且已完整加载的项目树')
     for(const field of ['rowid','SysId','prowid','FunOrderValue'])if(!this.host.hasOutput(field))throw new Error(`蓝图 DataView 未正式输出树字段 ${field}`)
@@ -161,6 +161,7 @@ export class BlueprintWorkspaceLeafCommands {
     this.host.synchronizeCurrentRow()
     const patches=prepareLeafMoveBatch({
       projectId:this.projectId,beforeTree,current:this.host.treeProjection(),expectedTree,commands,rows,
+      orderValue:value=>this.host.orderValue(value),
       identifyRow:(row,id)=>{if(String(this.view.getPkKey(row))!==id||this.view.fieldAccess(row,'rowid').read!=='visible'||this.view.fieldAccess(row,'SysId').read!=='visible')throw new Error(`蓝图 DataView 移动目标身份无效：${id}`)},
       acceptRow:(row,id,patch)=>{
         const key=this.view.getPkKey(row),keys=Object.keys(patch)

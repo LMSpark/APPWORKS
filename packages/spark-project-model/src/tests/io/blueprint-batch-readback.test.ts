@@ -131,6 +131,24 @@ function receiptFixture(){
   return {ds,view,track,item,data,receive,scope}
 }
 
+it('只有原视图、原键和完整批次可登记恢复。派发前登记只触发一次',async()=>{
+  const {view,scope,data,receive}=receiptFixture()
+  const dispatch=vi.fn(),save=vi.fn(async()=>({success:true,data}))
+  const receipt=captureBlueprintReceipt({...scope,beforeSave:dispatch})
+  await expect(receipt.observe(receiptFixture().view,['A','B'],save)).rejects.toThrow()
+  await expect(receipt.observe(view,['A'],save)).rejects.toThrow()
+  expect(dispatch).not.toHaveBeenCalled()
+  await receipt.observe(view,['B','A'],save)
+  await expect(receipt.observe(view,['A','B'],save)).rejects.toThrow()
+  expect(dispatch).toHaveBeenCalledOnce()
+  expect(dispatch).toHaveBeenCalledBefore(save)
+  expect(save).toHaveBeenCalledBefore(receive)
+  const failed=captureBlueprintReceipt({...scope,beforeSave:()=>{throw Error('提交前会话失效')}})
+  await expect(failed.observe(view,['A','B'],save)).rejects.toThrow('提交前会话失效')
+  expect(save).toHaveBeenCalledOnce()
+  expect(receive).toHaveBeenCalledOnce()
+})
+
 it('只接收采纳时的原命令集，拒绝替换、漏项、额外动作和错配的新增键',async()=>{
   const {view,scope,track,data,item,receive}=receiptFixture()
   const submit=vi.fn(async()=>({success:true,data}))

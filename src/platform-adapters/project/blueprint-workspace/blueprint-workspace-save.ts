@@ -8,7 +8,7 @@
 import {DictionaryChoiceDraft, type DictionaryChoiceCheck, type DictionaryChoiceField} from '@spark-appworks/spark-reference-data'
 import * as SparkData from '@spark-appworks/spark-data'
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
-import {captureBlueprintUpdates,type BlueprintBatchReadback,type BlueprintUpdateBatch,type BlueprintReceiptCheck,type BlueprintCandidateCommand} from '@spark-appworks/spark-project-model'
+import {captureBlueprintUpdates,readBlueprintBatch,type BlueprintBatchTarget,type BlueprintBatchReadback,type BlueprintUpdateBatch,type BlueprintReceiptCheck,type BlueprintCandidateCommand} from '@spark-appworks/spark-project-model'
 import {describeBlueprintBatch} from './blueprint-workspace-child-batch'
 import {LowcodeApiError} from '@/platform-adapters/api'
 import type {BlueprintWorkspaceHost} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-host'
@@ -160,8 +160,19 @@ export class BlueprintWorkspaceSave {
     }
   }
 
+  /** 新增与修改同批时，子行已准备，修改尚未暂存。按被修改的原行复核父键和原字段。 */
+  async assertMixedOriginals(targets: readonly BlueprintBatchTarget[]):Promise<void>{
+    const nodeIds=targets.map(item=>item.nodeId)
+    const fields=[...new Set(['rowid','SysId','prowid',...targets.flatMap(item=>Object.keys(item.fields))])]
+    await this.probeUpdates({nodeIds,fields},view=>{
+      const result=readBlueprintBatch({projectId:this.projectId,view,targets,receipt:'unconfirmed'})
+      const changed=result.items.filter(item=>item.state!=='matched')
+      if(changed.length)throw Error(`蓝图节点 ${changed.map(item=>item.nodeId).join('、')} 原值已变化或身份不可核验，请重新读取后办理`)
+    })
+  }
+
   /** 原值预检与缺回执时的观察均使用原表派生的独立视图，不清空主视图草稿。 */
-  private async probeUpdates<T>(updates:BlueprintUpdateBatch,use:(probe:DataView)=>T):Promise<T>{
+  private async probeUpdates<T>(updates:Pick<BlueprintUpdateBatch,'nodeIds'|'fields'>,use:(probe:DataView)=>T):Promise<T>{
     return SparkData.withQueryView(this.view,'blueprintUpdateReadback',async probe=>{
       probe.queryContext={...this.view.queryContext,projectId:this.projectId}
       probe.filterExpression={logic:'and',filters:[

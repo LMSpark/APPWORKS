@@ -75,6 +75,80 @@ describe('projectPlanning formal node input', () => {
     }
   })
 
+  it.each(['模块修订','上下一起改','插入','同批','多个更新','纯排序','单行越位','双方无改序','拒改','拒增','拒排序','旧值变化','旧子页换父'])(
+    '在已有模块下采纳与重开，精确核对提交范围 %s', async mode => {
+      const projectId = 'APP-A', editor = new ProjectWorkspace({projectId, blueprint:{}})
+      const rows = createBlueprintRuntimeDataSet(projectId).snapshotRows()
+      const root = rows[0]!, page = rows[1]!
+      const group = {...page,rowid:'GROUP',conType:root['conType'],name:'业务','FunName':'业务入口',memo:'旧说明',FunOrderValue:10}
+      rows.splice(1,0,group,{...group,rowid:'NEXT',name:'其他',FunOrderValue:20})
+      page['prowid']='GROUP'
+      page['FunOrderValue']=10
+      const open = () => {
+        const fixture = createBlueprintRuntimeDataSet(projectId,undefined,{sharedRows:rows,addAllowed:true,
+          childAllowed:mode!=='拒增',readonlyFields:mode==='拒改'?['memo']:mode==='拒排序'?['FunOrderValue']:[]})
+        return {fixture,owner:new BlueprintWorkspaceDataView(fixture.dataSet,projectId,()=>undefined)}
+      }
+      const {owner,fixture}=open()
+      await owner.loadProjectTree()
+      const tree=owner.treeProjection(), [module, next]=tree.children
+      if(!module?.navigation||!next?.navigation||!module.children?.[0]) throw Error('模块或原页面缺失')
+      const child=module.children[0]
+      const receipt=vi.fn(), begin=vi.fn(()=>true)
+      const facade=resolveProjectPlanningDomainRoot({
+        getProjectPlanningEditor:()=>editor,blueprintDataView:owner,onBlueprintReceipt:receipt,tryBeginDataViewBlueprintWrite:begin,
+        reviewBlueprintChanges:async input=>{
+          if(mode==='旧值变化') group.memo='他人已改'
+          if(mode==='旧子页换父') page['prowid']='NEXT'
+          return acceptReviewedChanges(input)
+        },
+      },{moduleInstanceId:projectId})
+      const position=['纯排序','单行越位','拒排序','双方无改序'].includes(mode)
+      const create=!position&&!['模块修订','上下一起改'].includes(mode)
+      const edit=!position&&mode!=='插入'
+      const editPage=['上下一起改','多个更新','旧子页换父'].includes(mode)
+      const first={...module,capability:{...module.capability,...(edit?{description:'人工复核'}:{})},children:[
+        ...(create?[{nodeId:'INSERT',parentNodeId:module.nodeId,projectId,kind:'page' as const,capability:{name:'首项'},
+          navigation:{title:'首项',order:5,publishInMenu:false,showChildren:false,beginGroup:false},source:{}}]:[]),
+        editPage?{...child,capability:{...child.capability,name:'已改'}}:child,
+      ]}
+      const target=position?[
+        {...next,navigation:{...next.navigation,order:mode==='双方无改序'?20:5}},
+        {...module,navigation:{...module.navigation,order:mode==='纯排序'?30:10}},
+      ]:[first,next]
+      const outcome=facade.replaceBlueprintChildren({children:target})
+      if (['双方无改序','拒改','拒增','拒排序','旧值变化','旧子页换父'].includes(mode)) {
+        const reason = mode==='双方无改序'?/兄弟顺序/:mode.startsWith('拒')?/不允许|权限/:/原值已变化|身份不可核验/
+        await expect(outcome).rejects.toThrow(reason)
+        expect(fixture.save).not.toHaveBeenCalled()
+        expect(receipt).not.toHaveBeenCalled()
+        expect(owner.hasPendingChildCreate).toBe(false)
+        expect(owner.dirty).toBe(false)
+        expect(rows).toHaveLength(4)
+        if(mode==='旧值变化')expect(group.memo).toBe('他人已改')
+        return
+      }
+      await outcome
+      expect(fixture.readWriteCount()).toBe(1)
+      expect(begin).toHaveBeenCalledOnce()
+      const changed=position?(mode==='纯排序'?['GROUP','NEXT']:['NEXT']):editPage?['CHILD-A','GROUP']:edit?['GROUP']:[]
+      const batch=fixture.save.mock.calls[0]?.[0]?.changes[0]?.changes
+      expect(batch?.changed?.map(row=>row['rowid']).sort()??[]).toEqual(changed)
+      expect(batch?.added?.map(row=>row['rowid'])??[]).toEqual(create?['INSERT']:[])
+      expect(receipt).toHaveBeenCalledWith(expect.objectContaining({state:'confirmed',createdNodeIds:create?['INSERT']:[]}))
+      const reopened=open().owner
+      await reopened.loadProjectTree()
+      for(const original of [editor.project.blueprintTree,reopened.treeProjection()]){
+        expect(original.children.map(n=>n.nodeId)).toEqual(position?['NEXT','GROUP']:['GROUP','NEXT'])
+        const current=original.children.find(n=>n.nodeId==='GROUP')
+        expect(current?.capability.description).toBe(edit?'人工复核':'旧说明')
+        expect(current?.navigation?.title).toBe('业务入口')
+        expect(current?.children?.map(n=>n.nodeId)).toEqual(create?['INSERT','CHILD-A']:['CHILD-A'])
+        expect(current?.children?.at(-1)?.capability.name).toBe(editPage?'已改':'Child')
+      }
+    },
+  )
+
   it.each(['unchanged', 'parentChanged', 'dirty', 'foreign', 'duplicate', 'order', 'parent'])('checks mixed creates and updates before staging (%s)', async mode => {
     const projectId='APP-A'
     const existing={nodeId:'existing',parentNodeId:'root',projectId,kind:'page' as const,capability:{name:'Existing'},navigation:{order:0,title:'Existing',publishInMenu:false,showChildren:false,beginGroup:false},source:{rowid:'existing',SysId:projectId,prowid:'root',name:'Existing',memo:'',conType:'Navitem',FunOrderValue:'0'}}
@@ -439,7 +513,7 @@ describe('projectPlanning formal node input', () => {
     expect(saveNodes).toHaveBeenCalledOnce()
   })
 
-  it('rejects non-leaf updates and mixed move/create plans before calling the DataView owner', async()=>{
+  it('rejects out-of-scope field changes and mixed move/create plans before calling the DataView owner', async()=>{
     const projectId='APP-A'
     const leaf={nodeId:'leaf',parentNodeId:'parent-a',projectId,kind:'page' as const,capability:{name:'Leaf'},source:{}}
     const parentA={nodeId:'parent-a',parentNodeId:'root',projectId,kind:'module' as const,capability:{name:'A'},source:{},children:[leaf]}
@@ -452,7 +526,7 @@ describe('projectPlanning formal node input', () => {
     const facade=resolveProjectPlanningDomainRoot({getProjectPlanningEditor:()=>editor,reviewBlueprintChanges:acceptReviewedChanges, blueprintDataView:owner as never},{moduleInstanceId:projectId} as never)
     const originalProjectTree=editor.project.blueprintTree
 
-    await expect(facade.replaceBlueprintChildren({children:[{...parentA,capability:{name:'A updated'}} ,parentB]})).rejects.toThrow(/既有叶节点同父/iu)
+    await expect(facade.replaceBlueprintChildren({children:[{...parentA,capability:{name:'A',code:'extra'}},parentB]})).rejects.toThrow(/混合命令/iu)
     await expect(facade.replaceBlueprintChildren({children:[{...parentA,children:[{...leaf,projectId:'APP-B'}]},parentB]})).rejects.toThrow(/其他项目/iu)
     const moved={...leaf,parentNodeId:'parent-b'}
     const added={nodeId:'added',parentNodeId:'parent-b',projectId,kind:'page' as const,capability:{name:'Added'},navigation:{title:'Added',order:1,publishInMenu:false,showChildren:false,beginGroup:false},source:{}}
@@ -645,8 +719,10 @@ describe('projectPlanning formal node input', () => {
     expect(prompt).toContain('orders (page) 订单')
     expect(prompt).toContain('capability: { name:')
     expect(prompt).toContain('每次 AI run 最多发起一个 Base_NavigationInfo DataView/DataSet 保存批次')
-    expect(prompt).toContain('混合新增多个彼此独立的叶子并更新多个原树现存叶节点的正式 name/memo')
-    expect(prompt).toContain('父子同批')
+    expect(prompt).toContain('既有模块和页面可同批更新 name/memo')
+    expect(prompt).toContain('不允许新父子同批创建')
+    expect(prompt).toContain('可单独调整同父排序')
+    expect(prompt).toContain('node.navigation?.order')
     expect(prompt).toContain('parentNodeId,')
     expect(prompt).not.toContain('nodeId: "core-service"')
     expect(prompt).not.toContain('blueprintKind')

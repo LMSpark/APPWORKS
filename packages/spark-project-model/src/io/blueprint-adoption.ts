@@ -164,12 +164,110 @@ function reviewedChildren(before: ProjectBlueprintTreeData, proposed: ProjectBlu
   return result
 }
 
+/** 采纳后必须提供的节点位置。原父键仅适用于已经存在的节点。 */
+type Target = Pick<ProjectBlueprintReplacementCommand,'nodeId'|'parentNodeId'|'depth'|'siblingIndex'>
+
+/** 单批位置命令。重排不能夹带重挂，重挂必须明确给出目标父键。 */
+export type BlueprintPositionCommand = Target & Readonly<{
+  /** 原始父级，重排时必须仍是该父级。 */
+  previousParentNodeId: string
+} & (
+  | {
+    /** 同一父级内改变正式顺序，不修改父级。 */
+    kind: 'reorder'
+    /** 明确指定正式排序值，不能按界面下标重写整组。 */
+    fields: Readonly<{FunOrderValue: number; prowid?: never}>
+  }
+  | {
+    /** 把无下级的原节点重挂到同项目已有节点。 */
+    kind: 'move'
+    /** 目标父键必传，只有排序也发生变化时才含排序值。 */
+    fields: Readonly<{prowid: string; FunOrderValue?: number}>
+  }
+)>
+
+/** 现有节点只提交审查过的文本。至少指定一个字段，不动导航、授权、排序和子树。 */
+type TextUpdate = Target & Readonly<{
+  /** 只更新现有节点，不能连带新建子项。 */
+  kind: 'update'
+  /** 送审时的父节点，独立查询时必须一致。 */
+  previousParentNodeId: string
+  /** 正式字段与此次采纳一致，允许清空说明。 */
+  fields: Readonly<{name: string; memo?: string} | {name?: string; memo: string}>
+}>
+
+/** 新增项只能指向原树已存在的父行，正式新增权由原视图逐项复核。 */
+type NewChild = Target & Readonly<{
+  /** 以候选的稳定节点键在原父级下新增。 */
+  kind: 'create'
+  /** 提交前须逐项核实原父键、名称、节点类型和实际排序值。 */
+  fields: ProjectBlueprintReplacementCommand['fields'] & Readonly<{prowid:string; name:string; conType:string; FunOrderValue:number}>
+}>
+
+/** 单次采纳只能产生一个位置批次或一个内容批次，禁止宿主拆单或忽略不支持的操作。 */
+export type ApprovedBlueprintPlan = Omit<ProjectBlueprintReplacementPlan,'commands'> & (
+  | Readonly<{
+    /** 独立位置调整，不得混入内容编辑。 */
+    mode:'position'
+    /** 仅含实际重挂或修改排序值的节点。 */
+    commands: readonly BlueprintPositionCommand[]
+  }>
+  | Readonly<{
+    /** 新增或修改既有节点的名称、说明。 */
+    mode:'content'
+    /** 同表一次提交，每个原父行新增权与更新字段权独立检查。 */
+    commands: ReadonlyArray<NewChild | TextUpdate>
+  }>
+)
+
+function positionOnly(command: ProjectBlueprintReplacementCommand): command is BlueprintPositionCommand {
+  const {kind,fields,parentNodeId,previousParentNodeId}=command
+  if (!previousParentNodeId) return false
+  const keys=Object.keys(fields)
+  if (kind==='reorder') return previousParentNodeId===parentNodeId && keys.length===1 && Number.isFinite(fields['FunOrderValue'])
+  return kind==='move' && previousParentNodeId!==parentNodeId && fields['prowid']===parentNodeId &&
+    keys.every(key=>key==='prowid'||(key==='FunOrderValue' && Number.isFinite(fields[key])))
+}
+
+function contentOnly(command: ProjectBlueprintReplacementCommand): command is NewChild | TextUpdate {
+  if (command.kind==='create') {
+    const {fields,parentNodeId}=command
+    return fields['prowid']===parentNodeId && typeof fields['name']==='string' && typeof fields['conType']==='string' &&
+      Number.isFinite(fields['FunOrderValue'])
+  }
+  const entries=Object.entries(command.fields)
+  return command.kind==='update' && command.previousParentNodeId===command.parentNodeId && entries.length>0 &&
+    entries.every(([key,value])=>(key==='name'||key==='memo') && typeof value==='string')
+}
+
+/** 按原行身份判定可提交的组合。排序键从候选带入，未改排序的同级和未改内容的后代不补写。 */
+function approvedBatch(before: ProjectBlueprintTreeData, plan: ProjectBlueprintReplacementPlan): ApprovedBlueprintPlan {
+  const {commands}=plan
+  const original=nodeIndex(before)
+  if (!commands.length) throw Error('没有可提交的蓝图差异')
+  if (commands.every(positionOnly)) {
+    for (const command of commands) {
+      const node=original.get(command.nodeId)
+      if (node?.parentNodeId!==command.previousParentNodeId || !original.has(command.parentNodeId) ||
+        (command.kind==='move' && node.children?.length)) throw Error('仅允许移动原树叶节点，同父排序不得改变父级')
+    }
+    return Object.freeze({...plan,mode:'position' as const,commands})
+  }
+  if (commands.every(contentOnly)) {
+    for (const command of commands) {
+      if (!original.has(command.parentNodeId)) throw Error('新增子项须有原父节点，不能在尚未回读的新节点下继续新增')
+    }
+    return Object.freeze({...plan,mode:'content' as const,commands})
+  }
+  throw Error('不支持该蓝图混合命令。新增可与既有节点的 name/memo 更新合批，移动与排序须独立提交')
+}
+
 /** 重新计算同级下标及预期树，正式字段、目标、父级与深度不得超出逐项批准的命令。 */
 export function selectBlueprintChanges(
   before: ProjectBlueprintTreeData,
   proposal: ProjectBlueprintReplacementPlan,
   decisions: readonly BlueprintChangeDecision[],
-): ProjectBlueprintReplacementPlan {
+): ApprovedBlueprintPlan {
   if (before.projectId !== proposal.projectId || before.nodeId !== proposal.rootNodeId) {
     throw Error('蓝图审查的应用或根节点已变化')
   }
@@ -188,5 +286,5 @@ export function selectBlueprintChanges(
     approved.delete(item.nodeId)
   }
   if (approved.size) throw Error('采纳后缺少已确认的蓝图差异')
-  return selected
+  return approvedBatch(before, selected)
 }

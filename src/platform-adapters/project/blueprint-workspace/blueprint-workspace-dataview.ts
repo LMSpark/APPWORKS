@@ -35,7 +35,7 @@ export type {BlueprintDataSpaceImpact} from './blueprint-data-space-impact'
 export type {BlueprintNodeDataBatchItem, BlueprintNodeFormData} from './blueprint-node-form'
 export type {BlueprintChildNodeCreate, BlueprintChildNodeCreateAtParent} from './blueprint-child-node'
 export type {BlueprintModuleCreateCandidate, BlueprintModuleCommand} from './blueprint-module-candidate'
-export type {BlueprintLeafMoveBatchCommand, BlueprintLeafMoveBatchOptions} from './blueprint-leaf-move'
+export type {BlueprintLeafMoveBatchOptions} from './blueprint-leaf-move'
 const MODEL_NAME = BLUEPRINT_WORKSPACE_MODEL_NAME
 const VIEW_NAME = BLUEPRINT_WORKSPACE_VIEW_NAME
 
@@ -179,6 +179,7 @@ export class BlueprintWorkspaceDataView {
       verifyChildBindings: fields => this.verifyChildBindings(fields),
       load: nodeId => this.load(nodeId),
       preflightNodeData: next => this.preflightNodeData(next),
+      assertMixedOriginals: targets => this.#saves.assertMixedOriginals(targets),
       preflightNodeDataBatch: nodes => this.preflightNodeDataBatch(nodes),
       updateNodeDataBatch: prepared => this.updateNodeDataBatch(prepared),
     }, this.#ledger)
@@ -423,7 +424,7 @@ export class BlueprintWorkspaceDataView {
     return this.#batch.addChildNodesAcrossParents(children,review)
   }
 
-  /** Preflight, stage, and save creates plus existing leaf updates as one DataSet view batch. */
+  /** 原父行下的新增与已有节点的文字修改共用一次预检和保存，各自核权。 */
   public addAndUpdateChildNodes(children:readonly BlueprintChildNodeCreateAtParent[],updates:readonly BlueprintNodeFormData[],review?:BlueprintChildReview):Promise<ReadonlyArray<string|number>>{
     return this.#batch.addAndUpdateChildNodes(children,updates,review)
   }

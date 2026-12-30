@@ -35,6 +35,8 @@ type ReceiptInput=Readonly<{
   view:DataView
   /** 本次确认的完整命令集。 */
   commands:ReadonlyArray<Pick<BlueprintCandidateCommand,'kind'|'nodeId'>>
+  /** 原视图、键集与提交资格已核对，实际调用保存前同步登记本批恢复依据。预检失败时不登记。 */
+  beforeSave?:()=>void
   /** 只交给发起采纳的运行实例，不写入浏览器存储。 */
   receive:(receipt:BlueprintSaveReceipt)=>void
 }>
@@ -43,7 +45,7 @@ type ReceiptInput=Readonly<{
 type Save=()=>ReturnType<DataSet['saveChanges']>
 
 /** 只观察 owner 提供的原次保存。原视图和派发键集合必须与命令一致。 */
-export function captureBlueprintReceipt({projectId,commands,view:sourceView,receive}:ReceiptInput):BlueprintReceiptCheck {
+export function captureBlueprintReceipt({projectId,commands,view:sourceView,receive,beforeSave}:ReceiptInput):BlueprintReceiptCheck {
   const created=new Set<string>(),updated=new Set<string>()
   for (const {nodeId,kind} of commands) {
     if (!nodeId.trim()||nodeId.trim()!==nodeId||created.has(nodeId)||updated.has(nodeId)||
@@ -92,6 +94,7 @@ export function captureBlueprintReceipt({projectId,commands,view:sourceView,rece
       throw Error('采纳命令与蓝图原提交范围不符或重复派发')
     }
     dispatched=true
+    beforeSave?.()
     const previous=ds.saveJournal.batchId
     const empty=(item:Pick<DataSetSaveChangesViewResult,'createdCount'|'savedCount'|'deletedCount'>)=>
       item.createdCount===0&&item.savedCount===0&&item.deletedCount===0

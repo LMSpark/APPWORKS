@@ -5,33 +5,15 @@
  * AI用途：根据落点选择追加或重排，按原行键生成变更并核对涉及行的编辑许可。
  */
 import type { DataRow } from '@spark-appworks/spark-data'
-import type { BlueprintReceiptCheck, ProjectBlueprintTreeData, ProjectBlueprintTreeNodeData } from '@spark-appworks/spark-project-model'
+import type { BlueprintPositionCommand, BlueprintReceiptCheck, ProjectBlueprintTreeData, ProjectBlueprintTreeNodeData } from '@spark-appworks/spark-project-model'
 import { decodeProjectBlueprintRows, encodeProjectBlueprintFields } from '@spark-appworks/spark-project-model'
-
-/** Explicit pure move/reorder command emitted by the project-planning diff. */
-export type BlueprintLeafMoveBatchCommand = Readonly<{
-  /** `move` reparents an existing leaf; `reorder` changes only an existing sibling's formal order. */
-  kind: 'move' | 'reorder'
-  /** Existing rowid from the complete original project tree. */
-  nodeId: string
-  /** Parent identity in the target tree; must also exist in the original same-project tree. */
-  parentNodeId: string
-  /** Original parent identity captured by the replacement plan. */
-  previousParentNodeId?: string
-  /** Target depth and sibling position from the explicit replacement plan. */
-  depth: number
-  /** 移动后目标节点在同级中的位置。 */
-  siblingIndex: number
-  /** Exact formal wire fields for this command; only `prowid` and `FunOrderValue` are accepted. */
-  fields: Readonly<Record<string, string | number>>
-}>
 
 /** Named inputs for one preflighted AI move/reorder batch. */
 export type BlueprintLeafMoveBatchOptions = Readonly<{
   /** Complete original tree used by the planner. */
   beforeTree: ProjectBlueprintTreeData
   /** Explicit wire move/reorder commands from the plan. */
-  commands: readonly BlueprintLeafMoveBatchCommand[]
+  commands: readonly BlueprintPositionCommand[]
   /** Complete target tree represented by those commands. */
   expectedTree: ProjectBlueprintTreeData
   /** Called after owner preflight and immediately before staging. */
@@ -180,8 +162,9 @@ export function prepareLeafMoveBatch(input: Readonly<{
   beforeTree: ProjectBlueprintTreeData
   current: ProjectBlueprintTreeData
   expectedTree: ProjectBlueprintTreeData
-  commands: readonly BlueprintLeafMoveBatchCommand[]
+  commands: readonly BlueprintPositionCommand[]
   rows: readonly DataRow[]
+  orderValue: (order:number) => number|string
   identifyRow: (row: DataRow, id: string) => void
   acceptRow: (row: DataRow, id: string, patch: Readonly<Record<string, unknown>>) => string | number
 }>): PreparedLeafMove[] {
@@ -202,7 +185,7 @@ export function prepareLeafMoveBatch(input: Readonly<{
       || String(wireFields(before)['FunOrderValue']) !== String(wireFields(currentNode)['FunOrderValue']) || stableValue(nodeFields(before)) !== stableValue(nodeFields(currentNode))
       || String(before.source['rowid']) !== id || String(before.source['SysId']) !== projectId) throw new Error(`蓝图 DataView 移动批次原树已变化或身份无效：${id}`)
   }
-  const commandById = new Map<string, BlueprintLeafMoveBatchCommand>()
+  const commandById = new Map<string, BlueprintPositionCommand>()
   for (const command of commands) {
     if (!command.nodeId || commandById.has(command.nodeId)) throw new Error(`蓝图 DataView 移动批次目标重复或无效：${command.nodeId}`)
     commandById.set(command.nodeId, command)
@@ -224,12 +207,12 @@ export function prepareLeafMoveBatch(input: Readonly<{
     const row = input.rows.find(candidate => candidate['rowid'] === id && candidate['SysId'] === projectId)
     if (!original || !target || !row) throw new Error(`蓝图 DataView 移动目标身份无效：${id}`)
     input.identifyRow(row, id)
-    const patch = { ...command.fields }
+    const patch: Record<string,string|number> = { ...command.fields }
     const keys = Object.keys(patch)
     if (command.kind === 'move') {
       if ((original.children?.length ?? 0) > 0 || command.previousParentNodeId !== original.parentNodeId || command.parentNodeId !== target.parentNodeId || command.parentNodeId === id
         || !beforeById.has(command.parentNodeId) || !Object.hasOwn(patch, 'prowid') || String(patch['prowid']) !== target.parentNodeId || keys.some(field => field !== 'prowid' && field !== 'FunOrderValue')) throw new Error(`蓝图 DataView 仅允许重挂原树叶节点到原树父节点：${id}`)
-    } else if (command.previousParentNodeId !== original.parentNodeId || command.parentNodeId !== original.parentNodeId || target.parentNodeId !== original.parentNodeId
+    } else if (original.parentNodeId === '' || command.previousParentNodeId !== original.parentNodeId || command.parentNodeId !== original.parentNodeId || target.parentNodeId !== original.parentNodeId
       || keys.length !== 1 || keys[0] !== 'FunOrderValue') throw new Error(`蓝图 DataView reorder 仅允许同父显式排序字段：${id}`)
     const depth = (nodeId: string): number | undefined => {
       let cursor = targetById.get(nodeId)
@@ -252,6 +235,9 @@ export function prepareLeafMoveBatch(input: Readonly<{
     if (original.parentNodeId !== target.parentNodeId) expectedFields['prowid'] = target.parentNodeId
     if (String(wireFields(original)['FunOrderValue']) !== String(wireFields(target)['FunOrderValue'])) expectedFields['FunOrderValue'] = wireFields(target)['FunOrderValue']
     if (keys.length !== Object.keys(expectedFields).length || keys.some(field => !Object.hasOwn(expectedFields, field) || !Object.is(patch[field], expectedFields[field]))) throw new Error(`蓝图 DataView 命令字段与正式目标位置不一致：${id}`)
+    // 不改变审查过的数值，待正式顺序和字段核对通过后，才按当前表的列类型编码。
+    const order = patch['FunOrderValue']
+    if (typeof order==='number') patch['FunOrderValue']=input.orderValue(order)
     const key = input.acceptRow(row, id, patch)
     patches.push({ id, key, patch })
   }

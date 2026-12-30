@@ -13,6 +13,7 @@ import type {
   AiAgentToolCallRecord,
   AiAgentTurnCallbacks,
 } from '@spark-appworks/spark-ai/agent'
+import * as planningBridge from '@/services/ai/ai-turn-bridge'
 import { createAiAgentHost } from '@spark-appworks/spark-ai/agent'
 import { capturePlanningReview, runProjectPlanningAiSession, type ProjectPlanningAiRunCommand } from '@/services/project-planning/project-planning-ai-runner'
 import { createProjectPlanningSystemPrompt, resolveProjectPlanningDomainRoot } from '@/services/project-planning/project-planning-agent-workflow-binding'
@@ -948,6 +949,104 @@ describe('runProjectPlanningAiSession', () => {
 
     expect(result.input.blueprintNodes.map(node => node.nodeId)).toContain('data-view-only')
     expect(editor.project.blueprintDirty).toBe(false)
+  })
+
+  it.each(['原值冲突','已派发','回执丢失'])('混合批完成预检后才登记原候选核验 %s',async mode=>{
+    const editor=createEditor()
+    const tree=editor.project.blueprintTree
+    editor.project.markBlueprintClean('root')
+    const rows=createBlueprintRuntimeDataSet('demo',tree).snapshotRows()
+    const fixture=createBlueprintRuntimeDataSet('demo',tree,{sharedRows:rows,addAllowed:true,childAllowed:true},mode==='回执丢失')
+    const owner=new BlueprintWorkspaceDataView(fixture.dataSet,'demo',()=>undefined)
+    const current=await owner.loadProjectTree()
+    const register=vi.fn(), prepare=vi.fn(async()=>register)
+    const bridge={...planningBridge.createAiAgentTurnCallbacks(),prepareBlueprintCheck:prepare,releaseBlueprintCheck:vi.fn()}
+    const factory=vi.spyOn(planningBridge,'createAiAgentTurnCallbacks').mockReturnValueOnce(bridge)
+    try{
+      mocks.projectPlanningRun.mockImplementationOnce(async()=>{
+        const binding=mocks.activateProjectPlanningAgentWorkflow.mock.calls.at(-1)?.[0]
+        if(!binding)throw Error('缺少正式策划工作流')
+        const root=resolveProjectPlanningDomainRoot(binding,{moduleInstanceId:'demo',toolCall:{
+          turnId:'local-turn',toolName:'model_script',callId:'original',round:1,
+          serviceTurn:{sessionId:'s',acceptedTurnId:'accepted',pendingTurnId:'pending'},
+        }})
+        const first=current.children[0]!
+        await root.replaceBlueprintChildren({children:[
+          {...first,capability:{...first.capability,description:'策划版'}},
+          {nodeId:'added',projectId:'demo',parentNodeId:current.nodeId,kind:'page',capability:{name:'新增'},source:{},
+            navigation:{title:'新增',order:2,publishInMenu:false,showChildren:false,beginGroup:false}},
+        ]})
+        return createRunResult()
+      })
+      const run=runProjectPlanningAiSession({
+        editor,blueprintDataView:owner,saveBlueprintAfterRun:true,events:{onToolReceiptMissing:vi.fn()},
+        reviewBlueprintChanges:async change=>{
+          if(mode==='原值冲突') rows[1]!['memo']='他人先改'
+          return approvePlanning(change)
+        },
+      })
+      if(mode==='已派发')await expect(run).resolves.toMatchObject({savedBlueprint:true})
+      else await expect(run).rejects.toThrow(mode==='回执丢失'?/timeout|未知|核验/:/原值已变化/)
+      expect(prepare).toHaveBeenCalledOnce()
+      expect(bridge.releaseBlueprintCheck).toHaveBeenCalledOnce()
+      if(mode==='原值冲突'){
+        expect(fixture.save).not.toHaveBeenCalled()
+        expect(register).not.toHaveBeenCalled()
+        expect(owner.dirty).toBe(false)
+        expect(rows).toHaveLength(2)
+        expect(rows[1]!['memo']).toBe('他人先改')
+      }else{
+        expect(register).toHaveBeenCalledOnce()
+        expect(register).toHaveBeenCalledBefore(fixture.save)
+        expect(fixture.save).toHaveBeenCalledOnce()
+        expect(fixture.readWriteCount()).toBe(1)
+      }
+    }finally{factory.mockRestore()}
+  })
+
+  it.each(['修改并插入','只调整模块顺序'])('工作台交给页面的来源只含获准节点，不扩到子树 %s',async mode=>{
+    const editor=createEditor()
+    const {nodeId,children}=editor.project.blueprintTree
+    const existing=children[0]!
+    const group:ProjectBlueprintTreeNodeData={nodeId:'orders-group',parentNodeId:nodeId,projectId:'demo',kind:'module',
+      capability:{name:'订单模块',description:'原模块说明'},navigation:{title:'订单入口',order:10,publishInMenu:false,showChildren:false,beginGroup:false},
+      source:{},children:[{...existing,parentNodeId:'orders-group',navigation:{title:'订单页',order:10,publishInMenu:false,showChildren:false,beginGroup:false}}]}
+    const sibling:ProjectBlueprintTreeNodeData={...existing,nodeId:'other',navigation:{title:'其他业务',order:20,publishInMenu:false,showChildren:false,beginGroup:false}}
+    editor.project.replaceBlueprintChildren([group,sibling])
+    editor.project.markBlueprintClean('root')
+    const fixture=createBlueprintRuntimeDataSet('demo',editor.project.blueprintTree,{addAllowed:true,childAllowed:true})
+    const owner=new BlueprintWorkspaceDataView(fixture.dataSet,'demo',()=>undefined)
+    const [original,other]=(await owner.loadProjectTree()).children
+    if(!original?.children?.[0] || !other?.navigation)throw Error('缺少原树')
+    const current=original.children[0]
+    const reorder=mode==='只调整模块顺序'
+    mocks.projectPlanningRun.mockImplementationOnce(async()=>{
+      const binding=mocks.activateProjectPlanningAgentWorkflow.mock.calls.at(-1)?.[0]
+      if(!binding)throw Error('缺少正式策划工作流')
+      const root=resolveProjectPlanningDomainRoot(binding,{moduleInstanceId:'demo'})
+      await root.replaceBlueprintChildren({children:reorder
+        ? [{...other,navigation:{...other.navigation!,order:5}},original]
+        : [{...original,capability:{...original.capability,description:'修订模块'},children:[
+          {nodeId:'insert',projectId:'demo',parentNodeId:'orders-group',kind:'page',capability:{name:'新建订单'},source:{},
+            navigation:{title:'新建订单',order:5,publishInMenu:false,showChildren:false,beginGroup:false}},
+          {...current,capability:{...current.capability,description:'应拒绝'}},
+        ]},other]})
+      return createRunResult()
+    })
+    const result=await runProjectPlanningAiSession({
+      editor,blueprintDataView:owner,saveBlueprintAfterRun:true,
+      reviewBlueprintChanges:async({commands})=>({decisions:commands.map(command=>({
+        command,decision:command.nodeId==='orders'?'reject':'accept',
+      })),confirm:async()=>'submit'}),
+    })
+    expect(fixture.readWriteCount()).toBe(1)
+    expect(result.savedBlueprint).toBe(true)
+    expect(result.confirmedObjects?.map(item=>item.nodeId)).toEqual(reorder?['other']:['insert','orders-group'])
+    expect(result.matchesConfirmedPlan?.(editor.project,'orders-group')).toBe(!reorder)
+    expect(result.matchesConfirmedPlan?.(editor.project,'insert')).toBe(!reorder)
+    expect(result.matchesConfirmedPlan?.(editor.project,'other')).toBe(reorder)
+    expect(result.matchesConfirmedPlan?.(editor.project,'orders')).toBe(false)
+    expect(editor.project.readBlueprintNodePlanningInput('orders').requirement).toBe('订单页')
   })
 
   it('只向已采纳的节点交接策划来源，拒绝项保留原说明', async () => {

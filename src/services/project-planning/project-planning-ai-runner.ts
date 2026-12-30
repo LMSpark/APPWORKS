@@ -227,6 +227,8 @@ async function runBoundPlanningSession(
   type AcceptedCandidate = Pick<PlanningReview, 'candidateId'> & Pick<ProjectPlanningAiRunResult, 'toolCall'>
   type Decision=Readonly<{origin:AcceptedCandidate;begin:(()=>void)|undefined}>
   const accepted = new WeakMap<PlanningReview['commands'], Decision>()
+  // 占用一次写入机会只防止脚本再次提交。独立复核和暂存完成后才允许记录待核蓝图。
+  let beginRecovery: Decision['begin']
   const commandState: { started?: AcceptedCandidate } = {}
   const origin = () => ({requestId, ...commandState.started})
   let confirmedObjects: ProjectPlanningAiRunResult['confirmedObjects']
@@ -318,6 +320,13 @@ async function runBoundPlanningSession(
     getDataViewCompletionResult: (completionProjectId) => dataViewCompletionSnapshot?.projectId === completionProjectId
       ? dataViewCompletionSnapshot.result
       : undefined,
+    onBlueprintDispatch:()=>{
+      if (!commandState.started) throw Error('蓝图保存没有对应的原采纳决定')
+      session.guard(assertPlanningInput)('stage')
+      const register=beginRecovery
+      beginRecovery=undefined
+      register?.()
+    },
     onBlueprintReceipt:proof=>{
       if(proof.projectId===projectId&&commandState.started&&originalReceipt.state==='unconfirmed')originalReceipt.state=proof.state
     },
@@ -336,7 +345,7 @@ async function runBoundPlanningSession(
       const candidate = accepted.get(commands)
       if (!candidate) throw new Error('本次蓝图命令缺少对应的人工采纳决定')
       accepted.delete(commands)
-      candidate.begin?.()
+      beginRecovery = candidate.begin
       commandState.started = candidate.origin
       return true
     },

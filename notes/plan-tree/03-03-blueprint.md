@@ -66,11 +66,11 @@
 
 2026-12-15 第 505 批（03-03-01，本地）。[蓝图](../../config/pages/application/project-blueprint/pagedata.json#L5)节点、版本、数据关系、桌面与[导航宿主](../../config/pages/application/data-menu/pagedata.json#L7)要求核验原提交。[运行计划生成](../../packages/spark-data/src/runtime-data-set-plan/builder.ts#L640)按正式模型 ID 和注册名传递 requireOriginalReceipt，发布预检拒绝遗漏或额外启用，[解析](../../packages/spark-data/src/runtime-data-set-plan/parser.ts#L82)及[装配](../../packages/spark-data/src/runtime-data-set-plan/compiler.ts#L327)保留该约束。[默认与命名视图](../../tests/runtime/data-space/blueprint-navigation-model-rules.test.ts#L190)同值、[菜单删除](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L1287)记录消失均不替代回执。桌面成功恢复由夹具返回原次回执，非实服证明。未声明策略的旧计划保留原行为；先升级运行端，再为启用策略的场景重建并发布计划。
 
-2026-12-14 第 395 批（03-03-01，本地验证）。旧工作区释放、新工作区尚未接管时，[普通节点首次提交](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-save.ts#L499)和[原次核验](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-save.ts#L339)先记已接受结果，再检查界面目标。接管后按原键回读，保留三文件，不再次写入。[交接时序](../../tests/app/dev/dev-state-mounted-page-tool.test.ts#L966)扩至八例。同进程验证，未验跨进程与实服。
+2026-12-14 第 395 批（03-03-01，本地验证）。旧工作区释放、新工作区尚未接管时，[普通节点首次提交](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-save.ts#L510)和[原次核验](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-save.ts#L350)先记已接受结果，再检查界面目标。接管后按原键回读，保留三文件，不再次写入。[交接时序](../../tests/app/dev/dev-state-mounted-page-tool.test.ts#L966)扩至八例。同进程验证，未验跨进程与实服。
 
 2026-12-14 第 394 批（03-03-01，本地验证）。[原操作交接](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L623)在提交中阻止再次办理。返回后接收方按原提交状态刷新、核验或在明确拒绝后补偿，旧工作区不再执行清理。[四种交接时序](../../tests/app/dev/dev-state-mounted-page-tool.test.ts#L966)在同运行环境内交接原工作区租约，跨进程与实服未验。
 
-2026-12-14 第 393 批（03-03-01，本地验证）。[绑定原提交](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts#L254)核单节点键、原配置页目标及回执状态。[创建接续](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L665)区分明确拒绝、未知及已接受待回读。[原工作区和重开](../../tests/app/dev/dev-state-mounted-page-tool.test.ts#L925)刷新失败后各只写一次蓝图，保留三个文件。重开复用原运行租约，跨进程和实服未验。
+2026-12-14 第 393 批（03-03-01，本地验证）。[绑定原提交](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts#L255)核单节点键、原配置页目标及回执状态。[创建接续](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L665)区分明确拒绝、未知及已接受待回读。[原工作区和重开](../../tests/app/dev/dev-state-mounted-page-tool.test.ts#L925)刷新失败后各只写一次蓝图，保留三个文件。重开复用原运行租约，跨进程和实服未验。
 
 2026-12-13 第四十八批（蓝图声明，1 批）核验正式读取、改绑、工作区租约、原提交核验和场景文件读取的 ClassModel 声明与生成分片。 26 个项目适配文件均已按清单核对分片，模块、模型和构造器缺口减少 51 项。全仓语义门禁仍有 1,529 项，未通过。
 

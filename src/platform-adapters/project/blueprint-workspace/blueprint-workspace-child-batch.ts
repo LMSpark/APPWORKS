@@ -37,6 +37,8 @@ export type BlueprintChildBatchHost = BlueprintWorkspaceHost & Readonly<{
   load: (nodeId:string) => Promise<void>
   /** 对应公开 `preflightNodeData()`。 */
   preflightNodeData: (next:BlueprintNodeFormData) => Record<string,unknown>
+  /** 在新增准备完毕后独立复核原父级及更新前的字段。 */
+  assertMixedOriginals: (targets:readonly BlueprintBatchTarget[])=>Promise<void>
   /** 对应公开 `preflightNodeDataBatch()`。 */
   preflightNodeDataBatch: (nodes:readonly BlueprintNodeFormData[]) => Promise<readonly BlueprintNodeDataBatchItem[]>
   /** 对应公开 `updateNodeDataBatch()`。 */
@@ -151,7 +153,7 @@ export class BlueprintWorkspaceChildBatch {
     return ids
   }
 
-  /** Preflight, stage, and save creates plus existing leaf updates as one DataSet view batch. */
+  /** 同批新增及修改既有节点的文字，分别核对新增权、字段权限和独立原值。 */
   async addAndUpdateChildNodes(requestedChildren:readonly BlueprintChildNodeCreateAtParent[],updates:readonly BlueprintNodeFormData[],review?:BlueprintChildReview):Promise<ReadonlyArray<string|number>>{
     this.host.assertWritable()
     const children = Object.freeze(requestedChildren.map(child => Object.freeze({...child, fields: Object.freeze({...child.fields})})))
@@ -182,11 +184,18 @@ export class BlueprintWorkspaceChildBatch {
     verifyRead()
     const updateIds=new Set(prepared.map(item=>item.nodeId))
     if(prepared.some(item=>createIds.has(item.nodeId))||[...createIds].some(id=>updateIds.has(id)))throw new Error('蓝图 DataView 混合命令新增和更新身份重复')
-    if(children.some(child=>updateIds.has(child.parentNodeId)))throw new Error('蓝图 DataView 混合命令禁止新增父节点同时作为更新目标')
+    const originals:BlueprintBatchTarget[]=[]
+    const verifyOriginals:Array<()=>void>=[]
     for(const item of prepared){
       const row=this.view.rows.find(candidate=>this.view.getPkKey(candidate)===item.key)
-      if(row?.['SysId']!==this.projectId||row['rowid']!==item.nodeId||this.view.rows.some(candidate=>candidate['SysId']===this.projectId&&candidate['prowid']===item.nodeId))throw new Error(`蓝图 DataView 混合更新仅允许原树现存叶节点 ${item.nodeId}`)
-      if(Object.keys(item.patch).length===0||Object.keys(item.patch).some(field=>field!=='name'&&field!=='memo'))throw new Error(`蓝图 DataView 混合更新只允许非空 name/memo：${item.nodeId}`)
+      const parentNodeId=item.node.parentNodeId
+      if(row?.['SysId']!==this.projectId||row['rowid']!==item.nodeId||!parentNodeId||row['prowid']!==parentNodeId){
+        throw Error(`蓝图 DataView 混合更新缺少同项目原行或父键 ${item.nodeId}`)
+      }
+      const fields=Object.keys(item.patch)
+      if(!fields.length||fields.some(field=>field!=='name'&&field!=='memo'))throw new Error(`蓝图 DataView 混合更新只允许非空 name/memo：${item.nodeId}`)
+      verifyOriginals.push(this.view.captureReadRow(row,['rowid','SysId','prowid',...fields]))
+      originals.push({nodeId:item.nodeId,parentNodeId,kind:'update',fields:Object.fromEntries(fields.map(field=>[field,row[field]]))})
       createExpected.set(item.nodeId,{...item.patch})
     }
     if ([...createExpected.values()].some(fields => newBlueprintBindingId(fields) !== undefined)) {
@@ -197,7 +206,7 @@ export class BlueprintWorkspaceChildBatch {
     review?.beforeStage()
     verifyRead()
     const ids=[...children.map(child=>child.nodeId),...prepared.map(item=>item.key)]
-    const pendingUpdates=prepared.map(item=>Object.freeze({nodeId:item.nodeId,parentNodeId:String(this.view.rows.find(row=>this.view.getPkKey(row)===item.key)?.['prowid']??''),patch:Object.freeze({...item.patch})}))
+    const pendingUpdates=prepared.map(item=>Object.freeze({nodeId:item.nodeId,parentNodeId:item.node.parentNodeId,patch:Object.freeze({...item.patch})}))
     const pending:PendingChildCreateBatch=Object.freeze({children,updates:Object.freeze(pendingUpdates),ids:Object.freeze(ids),
       expected:createExpected,outgoing:new Map(),state:'blocked',submitted:false})
     const singlePrepared=prepared.at(0)
@@ -221,6 +230,12 @@ export class BlueprintWorkspaceChildBatch {
         if(Object.entries(expected).some(([field,value])=>!sameWireValue(row[field],value)))throw new Error(`蓝图混合新增字段不匹配 ${child.nodeId}`)
         preparedRows.set(child.nodeId,this.snapshotFields(row))
       }
+      const revision=this.host.currentRevision(),selected=this.host.currentNodeId()
+      await this.host.assertMixedOriginals(originals)
+      verifyRead()
+      this.host.assertTarget(revision,selected)
+      review?.afterCreate()
+      for(const verify of verifyOriginals)verify()
       // 新增准备会异步让出控制。已有行保持原样，直至所有新增就绪并确认没有后来的编辑。
       if(prepared.some(({key})=>this.view.hasEditingChanges(key)||this.view.dirtyTracking.hasPendingChanges(key))){
         throw new Error('蓝图 DataView 混合更新目标已有其他修改，请先核对')

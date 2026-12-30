@@ -82,6 +82,39 @@ describe('本次人工决定与重算后的蓝图', () => {
     expect(() => selectBlueprintChanges(before,plan,choose(plan,'c'))).toThrow('父节点')
   })
 
+  it('同级越过一条未变记录时只提交有正式排序差异的行', () => {
+    const group={...b,children:[node('child','b',0)]}
+    const current=root([a,group])
+    const plan=planProjectBlueprintReplacement(current,[{...group,navigation:{...b.navigation!,order:0}},a],{projectId})
+    expect(plan.commands).toMatchObject([{kind:'reorder',nodeId:'b',previousParentNodeId:'root',fields:{FunOrderValue:0}}])
+    const approved=selectBlueprintChanges(current,plan,choose(plan,'b'))
+    expect(approved.mode).toBe('position')
+    expect(approved.expectedTree.children[0]?.children?.[0]?.nodeId).toBe('child')
+    expect(()=>planProjectBlueprintReplacement(current,[group,a],{projectId})).toThrow('兄弟顺序')
+  })
+
+  it('原父节点允许更新和按正式位置插入。拒绝其文字时仍可独立采纳子项',()=>{
+    const parent={...a,children:[node('old','a',10)]}
+    const tree=root([parent])
+    const candidate={...parent,capability:{name:'新名称'},children:[node('new','a',5),...parent.children]}
+    const proposal=planProjectBlueprintReplacement(tree,[candidate],{projectId})
+    const selected=selectBlueprintChanges(tree,proposal,choose(proposal,'a','new'))
+    expect(selected.mode).toBe('content')
+    expect(selected.commands).toMatchObject([{kind:'create',nodeId:'new',parentNodeId:'a',siblingIndex:0},{kind:'update',nodeId:'a',fields:{name:'新名称'}}])
+    const add=selectBlueprintChanges(tree,proposal,choose(proposal,'new'))
+    expect(add.expectedTree.children[0]?.capability.name).toBe('a')
+    expect(add.commands.map(item=>item.nodeId)).toEqual(['new'])
+  })
+
+  it('新父没有原行新增许可，不能带子项。原模块也不能带整棵分支重挂',()=>{
+    const parent={...a,children:[node('old','a',10)]}
+    const proposal=planProjectBlueprintReplacement(root([]),[parent],{projectId})
+    expect(()=>selectBlueprintChanges(root([]),proposal,choose(proposal,'a','old'))).toThrow('原父节点')
+    const current=root([parent,b])
+    const move=planProjectBlueprintReplacement(current,[{...b,children:[{...parent,parentNodeId:'b'}]}],{projectId})
+    expect(()=>selectBlueprintChanges(current,move,choose(move,'a'))).toThrow('叶节点')
+  })
+
   it('联动贯穿移动的来源、目标和下一次移动，保留独立修改的决定', () => {
     const source = {...a,children:[node('item','a',0),node('left','a',1)]}
     const target = {...b,children:[node('next','b',0),node('right','b',1)]}

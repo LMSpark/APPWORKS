@@ -95,23 +95,11 @@ export function planProjectBlueprintReplacement(
 
     const fields = changedWireFields(before.node, item.node)
     const moved = before.parentNodeId !== item.parentNodeId
-    const previousSiblingPosition = retainedSiblingPosition({ source: current, counterpart: target, nodeId: item.node.nodeId, parentNodeId: before.parentNodeId })
-    const targetSiblingPosition = retainedSiblingPosition({ source: target, counterpart: current, nodeId: item.node.nodeId, parentNodeId: item.parentNodeId })
-    const relativeSiblingOrderChanged = !moved && previousSiblingPosition !== targetSiblingPosition
     if (moved) fields['prowid'] = item.parentNodeId
-    if (relativeSiblingOrderChanged || numericWireValue(fields['FunOrderValue']) !== undefined) {
-      const order = toWireFields(item.node)['FunOrderValue']
-      if ((typeof order !== 'string' && typeof order !== 'number') || numericWireValue(order) === undefined) {
-        throw new Error(`蓝图节点 ${item.node.nodeId} 的重排缺少正式 FunOrderValue`)
-      }
-      if (relativeSiblingOrderChanged && String(toWireFields(before.node)['FunOrderValue']) === String(order)) {
-        throw new Error(`蓝图节点 ${item.node.nodeId} 的兄弟顺序变化没有对应的正式 FunOrderValue 变化，拒绝推测排序值`)
-      }
-      fields['FunOrderValue'] = order
-    }
+    // 其他行仅因邻居越过而改变下标时，无需写入。目标顺序已由正式排序键和节点键共同校验。
     if (Object.keys(fields).length === 0) continue
     assertAvailableFields(fields, { availableFields: options.availableFields, allowDefaults: false, nodeId: item.node.nodeId })
-    const kind = moved ? 'move' : relativeSiblingOrderChanged || Object.hasOwn(fields, 'FunOrderValue') ? 'reorder' : 'update'
+    const kind = moved ? 'move' : Object.hasOwn(fields, 'FunOrderValue') ? 'reorder' : 'update'
     updates.push(command({ kind, item, fields, previousParentNodeId: before.parentNodeId }))
   }
 
@@ -263,21 +251,6 @@ function assertWireSiblingOrder(nodes: readonly FlatNode[]): void {
   }
 }
 
-function retainedSiblingPosition(input: {
-  source: readonly FlatNode[]
-  counterpart: readonly FlatNode[]
-  nodeId: string
-  parentNodeId: string
-}): number | undefined {
-  const { source, counterpart, nodeId, parentNodeId } = input
-  const counterpartParentById = new Map(counterpart.map(item => [item.node.nodeId, item.parentNodeId]))
-  const shared = source.filter(item => item.parentNodeId === parentNodeId
-    && counterpartParentById.get(item.node.nodeId) === parentNodeId)
-    .sort((left, right) => left.siblingIndex - right.siblingIndex)
-  const index = shared.findIndex(item => item.node.nodeId === nodeId)
-  return index < 0 ? undefined : index
-}
-
 function assertAvailableFields(fields: WireFields, options: { availableFields: readonly string[] | undefined; allowDefaults: boolean; nodeId: string }): void {
   const { availableFields, allowDefaults, nodeId } = options
   if (availableFields === undefined) return
@@ -314,11 +287,6 @@ function stableValue(value: unknown): string {
   if (value === undefined) return 'undefined'
   if (value === null) return 'null'
   return typeof value === 'string' ? JSON.stringify(value) : String(value)
-}
-
-function numericWireValue(value: unknown): number | undefined {
-  const number = Number(value)
-  return Number.isFinite(number) ? number : undefined
 }
 
 function requiredText(value: unknown, label: string): string {

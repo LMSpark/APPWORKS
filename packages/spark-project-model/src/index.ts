@@ -134,4 +134,4 @@ export {
   matchesReviewedBlueprint, planProjectBlueprintReplacement,
   type ProjectBlueprintReplacementCommand, type ProjectBlueprintReplacementPlan,
 } from './io/blueprint-replacement'
-export { groupBlueprintChanges, selectBlueprintChanges, type BlueprintChangeDecision } from './io/blueprint-adoption'
+export { groupBlueprintChanges, selectBlueprintChanges, type BlueprintChangeDecision, type ApprovedBlueprintPlan, type BlueprintPositionCommand } from './io/blueprint-adoption'

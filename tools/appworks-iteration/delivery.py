@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 
 from runtime import DATA, ROOT, HERE, LEDGER, PLAN, Unsafe, now, digest, read
-from commands import ask, git, workspace
+from commands import ask, git, workspace, work_roots
 from gates import check, command
 from orders import table, choose, watch
 from transport import commit, stage
@@ -34,8 +34,11 @@ def validate_result(session, result, after):
     if (result["run"] != state["run"] or result["order"] != state["order"]
             or sorted(result["files"]) != files or not state["commandCount"]):
         raise Unsafe("unverified-result")
+    allowed = work_roots(session)
     for file in files:
         path = ROOT / file
+        if not any(path.resolve().is_relative_to(folder) for folder in allowed):
+            raise Unsafe("out-of-scope-change")
         if (not re.fullmatch(r"(?:src|tests|packages|config|backend-api-contracts|notes|docs)/[\w.@ /-]+", file)
                 or ".." in Path(file).parts or not path.resolve().is_relative_to(ROOT)
                 or path.name in ("AGENTS.md", ".env") or path.suffix.lower() not in
@@ -280,7 +283,7 @@ def advance(session, snapshot):
             return
         session.checkpoint("order", "baseline", order=key, baseline=snapshot, fixes=[],
                            priorValidation=state.get("verified", {}),
-                           work="baseline", commit=None, candidate=snapshot, verified={},
+                           work="baseline", commit=None, candidate=snapshot, verified={}, writeRoots=None,
                            baselineLines=lines_for_recovery(snapshot))
     key = state["order"]
     if state["work"] == "baseline":
@@ -307,6 +310,17 @@ def advance(session, snapshot):
                        "核对 value.exhausted 的超预算事项并将原编号、失败与所需决定交接。未有充分的二十项真实证据禁止宣告关闭。仅在全部满足时在原台账内写最终总结、逐项验收和停机交接，使用 <!-- iteration:final --> 到 <!-- /iteration:final --> 独立段落，按行列 01 至 20，每行格式为两位编号、空格、#原台账证据锚点、空格、具体结论与证据。独立复核和最终三端回读由控制器负责。")
         else:
             prompt += "\n按原行工作，工程退出时只将本行工程状态改为已验，缺输入用外部或待决。不得漏掉业务待验要求。"
+        if key not in (COVERAGE, REVIEW) and state.get("writeRoots") is None:
+            session.checkpoint("select-write-roots", "implement", status="RUNNING")
+            scope = ask(session, "仅只读研判本次工作令的必要写入目录，禁止改动。核验主仓两份规约、现行总计划授权、"
+                        "台账原令 " + key + " 及调用链、测试、artifacts/appworks-iteration/state.json 的 value。"
+                        "按 schema 返回 run、order、roots。notes 已有，无需列出。只列需要编辑的最小现有相对目录，"
+                        "限 src 或 packages 的子目录、tests、docs、backend-api-contracts、config 及其子目录。"
+                        "路径用 /，禁止根目录、工具及其他目录。", "scope.json")
+            if (scope["run"] != state["run"] or scope["order"] != key or not state["commandCount"]
+                    or workspace() != snapshot):
+                raise Unsafe("scope-drift")
+            session.update(writeRoots=scope["roots"])
         session.checkpoint("implementing", "inspect-changes", status="RUNNING")
         result = ask(session, prompt, "result.json", write=True)
         after = workspace()

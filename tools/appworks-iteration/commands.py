@@ -159,11 +159,11 @@ class Output:
         return bytes(self.tail)
 
 
-def execute(session, args, data=b""):
+def execute(session, args, data=b"", *, cwd=ROOT):
     session.guard()
     if control() != "READY":
         raise Unsafe("manual-control")
-    proc = sp.Popen(args, cwd=ROOT, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE,
+    proc = sp.Popen(args, cwd=cwd, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE,
                     creationflags=sp.CREATE_NO_WINDOW)
     session.track(proc)
     output, errors = Output(proc.stdout), Output(proc.stderr)
@@ -194,6 +194,30 @@ def execute(session, args, data=b""):
     return proc.returncode, stdout, stderr
 
 
+def work_roots(session):
+    """Use the smallest existing writable roots. The repository root never needs a write ACL."""
+    notes = ROOT / "notes"
+    if notes.resolve() != notes or not notes.is_dir():
+        raise Unsafe("missing-notes-root")
+    if session.state["order"] in ("00-coverage", "00-review"):
+        return [notes]
+    requested = session.state.get("writeRoots")
+    if requested is None:
+        raise Unsafe("missing-order-roots")
+    paths = [notes]
+    for name in requested:
+        if (not re.fullmatch(r"(?:(?:src|packages)/[\w@.-]+|tests|docs|backend-api-contracts|config)(?:/[\w@.-]+)*", name)
+                or any(part in (".", "..", "node_modules", "dist", "generated") or part.startswith(".")
+                       for part in name.split("/"))):
+            raise Unsafe("invalid-order-root")
+        path = ROOT / name
+        if path.resolve() != path or not path.is_dir():
+            raise Unsafe("unavailable-order-root")
+        if path not in paths:
+            paths.append(path)
+    return paths
+
+
 def ask(session, prompt, schema, write=False):
     tools = read(DATA / "paths.json")
     model = "gpt-5.6-luna"
@@ -203,11 +227,18 @@ def ask(session, prompt, schema, write=False):
     effort = "xhigh" if write else "medium"
     session.update(model=model, effort=effort, modelExit=None, commandCount=None, mismatch=[],
                    commandErrors=[], turnCompleted=False)
+    roots = work_roots(session) if write else [ROOT]
+    extra = [part for directory in roots[1:] for part in ("--add-dir", str(directory))]
+    if write:
+        prompt = (f"主仓绝对路径为 {ROOT}。本次沙箱起始目录是它的 notes 子目录。先执行 Set-Location -LiteralPath '{ROOT}'，"
+                  "每个独立命令从 notes 开始，请显式定位主仓。所有文件路径和结果 files 都相对主仓，"
+                  "只允许在以下已批准目录内按工作令修改，绝不请求提权、修改 ACL 或另开写入路径。"
+                  + str([p.relative_to(ROOT).as_posix() for p in roots]) + "\n" + prompt)
     args = [tools["codex"], "-c", 'approval_policy="on-request"', "-m", model,
-            "-c", "model_reasoning_effort=" + effort, "exec", "-C", str(ROOT),
+            "-c", "model_reasoning_effort=" + effort, "exec", "-C", str(roots[0]), *extra,
             "--ephemeral", "--sandbox", "workspace-write" if write else "read-only",
             "--json", "--output-schema", str(HERE / schema), "-"]
-    code, out, err = execute(session, args, prompt.encode())
+    code, out, err = execute(session, args, prompt.encode(), cwd=roots[0])
     session.update(modelExit=code)
     if code != 0:
         raise failure(err + out)
@@ -239,6 +270,8 @@ def ask(session, prompt, schema, write=False):
             messages.append(item["text"])
     session.update(modelExit=code, commandCount=count, turnCompleted=completed, kinds=sorted(categories),
                    commandErrors=errors[-5:])
+    if count == 0 and errors and all(any(code.lower() == "sandbox" for code in e["codes"]) for e in errors):
+        raise Temporary("sandbox")
     if not completed or not messages:
         raise Temporary("no-final-result")
     try:

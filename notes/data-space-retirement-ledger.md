@@ -67,6 +67,8 @@
 **运行与处置**　在主仓用 `python -B -X utf8 tools/appworks-iteration/run.py health` 查看调度、持权、代次、工作令、心跳、证据、失败及三端。末参数可换为 `status`、`pause`、`stop`、`resume`。暂停在下一安全边界阻止继续派发，停止会在检查点终止本任务拥有的子进程。手动恢复只解除人工限制，仍须满足原重试、合同与现场条件。不要直接删除锁或状态，不另建调度。真实业务结果未知只核原次。工程运行记录不代表部署、正式服务验证、业务验收或运维签收。
 
 **工程核验**　改前 pnpm run typecheck 退出 0。按同一工程输入复用 pnpm run verify 退出 0，模型扫描 2 条警告、1 条提示。pnpm run verify:lowcode-contracts 和定向 vitest run 五文件 184 项通过。原会话 pnpm run test:run 的 959 文件 21,938 项通过，本次后续增量仅 Markdown 及独立 Python、PowerShell 与输出结构，未改动根测试输入，不重跑根全量。python -B -X utf8 tools/appworks-iteration/test_recovery.py -v 实跑 22 项，64.936 秒，退出 0。脚本版本、时间与输出摘要保留于 controller-tests.json，原工程验证摘要见 infrastructure-verify.json。文档和计划树按定版再次核查。未执行产品构建、部署或实服写入。
+
+**写入范围复验**　17:18:33 进入首次对账，CLI 进程退出 0，但文件命令成功数为 0，控制器拒收，未改业务与台账。Windows 受限沙箱未能为主仓根目录准备写入范围。改为仅从当前用户可用的 notes 开始，实测沙箱内读原仓 HEAD 与 AGENTS.md，随机独占临时文件写入并读回同一字节，关闭后确认已清除。对账、复核仅允许维护 notes，工程实施先以只读方式核最小业务目录，限制目录类型并核实际差异。禁止提权或手工修改安全设置。改前类型检查通过。首次复验入口误以在途空提交为上次结果，已改查独立交付记录，未运行时未计通过。定向恢复及目录边界共 23 项通过。重启原对账令前须先核无已写成果和修正提交三端一致。此次修正未改动根工程和 Vitest 输入，复用原工程门禁。
 <!-- /iteration:ledger -->
 
 <a id="appworks-process-1362"></a>

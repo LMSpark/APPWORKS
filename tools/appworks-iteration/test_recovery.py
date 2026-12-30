@@ -361,6 +361,18 @@ class Recovery(unittest.TestCase):
             self.assertIsNone(delivery.closure_evidence({**state, "blockers":{"01":[]}}, snapshot))
             self.assertIsNone(delivery.closure_evidence(state, {**snapshot,"head":"another"}))
 
+    def test_only_current_work_order_directories_are_writable(self):
+        with rt.Lock(self.dir) as lock:
+            session = rt.Session(lock, self.dir)
+            session.update(order="00-coverage", writeRoots=["tests"])
+            self.assertEqual(commands.work_roots(session), [rt.ROOT / "notes"])
+            session.update(order="01", writeRoots=["src/services", "tests"])
+            self.assertEqual(commands.work_roots(session), [rt.ROOT / "notes", rt.ROOT / "src/services", rt.ROOT / "tests"])
+            for path in ("src", "packages", ".", "tools", "tests/../.git", "tests/node_modules", "C:/Users", "tests/.secrets"):
+                session.update(writeRoots=[path])
+                self.assertRaises(rt.Unsafe, commands.work_roots, session)
+            session.finish()
+
     def test_live_renewal(self):
         with rt.Lock(self.dir) as lock, patch.object(commands, "control", lambda: rt.control(self.dir)):
             session = rt.Session(lock, self.dir)

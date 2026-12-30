@@ -20,6 +20,11 @@ import { createBlueprintRuntimeDataSet } from '../dev/dev-state-page-file-closed
 import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import { BLUEPRINT_NODE_FIELDS } from '@/platform-adapters/project/blueprint-node-read'
 
+type PlanningReviewer = NonNullable<ProjectPlanningAiRunCommand['reviewBlueprintChanges']>
+const approvePlanning: PlanningReviewer = async ({commands}) => ({
+  decisions:commands.map(command => ({command,decision:'accept'})),
+})
+
 const mocks = vi.hoisted(() => {
   const projectPlanningRun = vi.fn()
   const projectPlanningHost = {
@@ -430,7 +435,7 @@ describe('runProjectPlanningAiSession', () => {
       if (change === 'equivalentReview') {
         current = {...current, children: [{...original, source: {memo: source.memo, name: source.name, conType: source.conType, prowid: source.prowid, SysId: source.SysId, rowid: source.rowid}}]}
       }
-      return change !== 'declined' && (change !== 'declineThenAccept' || reviews.length > 1)
+      return change !== 'declined' && (change !== 'declineThenAccept' || reviews.length > 1) ? approvePlanning(item) : 'cancel' as const
     })
     const run = runProjectPlanningAiSession({ adapter: createAiRunAdapter(), editor,
       ...(change === 'missingReview' ? {} : { reviewBlueprintChanges: review }),
@@ -602,7 +607,7 @@ describe('runProjectPlanningAiSession', () => {
       editor.project.markBlueprintClean('root')
     }
     const dialog = {isCurrent: () => dialogOpen, review: capturePlanningReview(editor.project)}
-    const start = () => runProjectPlanningAiSession({ adapter, editor, reviewBlueprintChanges: async () => true, blueprintDataView: owner as never, saveBlueprintAfterRun: true, dialog })
+    const start = () => runProjectPlanningAiSession({ adapter, editor, reviewBlueprintChanges: approvePlanning, blueprintDataView: owner as never, saveBlueprintAfterRun: true, dialog })
     if (change === 'rootForeign' || change === 'childForeign' || change === 'invalidRootRef') {
       await expect(start()).rejects.toThrow(change === 'invalidRootRef' ? '策划附件引用无效' : '属于其他项目')
       expect(mocks.activateProjectPlanningAgentWorkflow).not.toHaveBeenCalled()
@@ -782,7 +787,7 @@ describe('runProjectPlanningAiSession', () => {
       return createRunResult()
     })
 
-    await expect(runProjectPlanningAiSession({ editor, reviewBlueprintChanges: async () => true, blueprintDataView: owner as never, saveBlueprintAfterRun: true })).resolves.toBeDefined()
+    await expect(runProjectPlanningAiSession({ editor, reviewBlueprintChanges: approvePlanning, blueprintDataView: owner as never, saveBlueprintAfterRun: true })).resolves.toBeDefined()
 
     expect(owner.addChildNodes).toHaveBeenCalledOnce()
     expect(owner.addChildNodes).toHaveBeenCalledWith(current.nodeId, expect.arrayContaining([
@@ -853,7 +858,7 @@ describe('runProjectPlanningAiSession', () => {
       return createRunResult()
     })
 
-    await expect(runProjectPlanningAiSession({editor,reviewBlueprintChanges: async () => true, blueprintDataView:owner as never,saveBlueprintAfterRun:true})).resolves.toBeDefined()
+    await expect(runProjectPlanningAiSession({editor,reviewBlueprintChanges: approvePlanning, blueprintDataView:owner as never,saveBlueprintAfterRun:true})).resolves.toBeDefined()
 
     expect(owner.addChildNodesAcrossParents).toHaveBeenCalledOnce()
     expect(additions.map(command=>[command.nodeId,command.parentNodeId])).toEqual([
@@ -945,6 +950,40 @@ describe('runProjectPlanningAiSession', () => {
     expect(editor.project.blueprintDirty).toBe(false)
   })
 
+  it('只向已采纳的节点交接策划来源，拒绝项保留原说明', async () => {
+    const editor = createEditor()
+    const tree = editor.project.blueprintTree
+    const first = tree.children[0]!
+    editor.project.replaceBlueprintChildren([{...first},{...first,nodeId:'stock'}])
+    editor.project.markBlueprintClean('root')
+    const fixture = createBlueprintRuntimeDataSet('demo',editor.project.blueprintTree)
+    const owner = new BlueprintWorkspaceDataView(fixture.dataSet,'demo',()=>undefined)
+    const current = await owner.loadProjectTree()
+    mocks.projectPlanningRun.mockImplementationOnce(async () => {
+      const binding = mocks.activateProjectPlanningAgentWorkflow.mock.calls.at(-1)?.[0]
+      if (!binding) throw Error('缺少正式策划工作流')
+      const root = resolveProjectPlanningDomainRoot(binding,{moduleInstanceId:'demo'})
+      await root.replaceBlueprintChildren({children:current.children.map(item => ({
+        ...item,capability:{...item.capability,description:'同名候选'},
+      }))})
+      return createRunResult()
+    })
+    const confirm = vi.fn(async () => 'submit' as const)
+    const result = await runProjectPlanningAiSession({
+      editor,blueprintDataView:owner,saveBlueprintAfterRun:true,
+      reviewBlueprintChanges:async ({commands}) => ({
+        decisions:commands.map(command => ({command,decision:command.nodeId === 'stock' ? 'accept' : 'reject'})),confirm,
+      }),
+    })
+    expect(confirm).toHaveBeenCalledWith([expect.objectContaining({nodeId:'stock',kind:'update'})])
+    expect(result.confirmedObjects).toEqual([{nodeId:'stock',kind:'update',fields:['memo']}])
+    expect(fixture.readWriteCount()).toBe(1)
+    expect(result.matchesConfirmedPlan?.(editor.project,current.nodeId)).toBe(true)
+    expect(result.matchesConfirmedPlan?.(editor.project,'stock')).toBe(true)
+    expect(result.matchesConfirmedPlan?.(editor.project,'orders')).toBe(false)
+    expect(editor.project.blueprintTree.children[0]?.capability.description).toBe('订单页')
+  })
+
   it.each([true,false])('原批被拒后即使工具截获异常也必须交付未应用结论 %s',async caught=>{
     const editor=createEditor()
     editor.project.markBlueprintClean('root')
@@ -961,7 +1000,7 @@ describe('runProjectPlanningAiSession', () => {
       }catch(error){if(!caught)throw error}
       return createRunResult()
     })
-    const run=runProjectPlanningAiSession({editor,blueprintDataView:owner,reviewBlueprintChanges:async()=>true,saveBlueprintAfterRun:true})
+    const run=runProjectPlanningAiSession({editor,blueprintDataView:owner,reviewBlueprintChanges: approvePlanning,saveBlueprintAfterRun:true})
     await expect(run).rejects.toThrow('明确未应用')
     await expect(run).rejects.toMatchObject({__sparkAiDeliveryExtras:{delivery:{
       status:'failed',requestId:expect.any(String),candidateId:expect.any(String),artifacts:[],
@@ -1001,7 +1040,7 @@ describe('runProjectPlanningAiSession', () => {
       return createRunResult()
     })
 
-    const run = runProjectPlanningAiSession({ adapter, editor, reviewBlueprintChanges: async () => true, blueprintDataView: owner as never, saveBlueprintAfterRun: true })
+    const run = runProjectPlanningAiSession({ adapter, editor, reviewBlueprintChanges: approvePlanning, blueprintDataView: owner as never, saveBlueprintAfterRun: true })
     await expect(run).rejects.toThrow(/DataView 命令仍待核验/iu)
     await expect(run).rejects.toMatchObject({
       __sparkAiDeliveryExtras: {delivery: {status:'failed', blueprintPending:true, artifacts:[{status:'dirty'}]}},
@@ -1101,8 +1140,8 @@ it.each(['completed','aborted','rejected','thrown'])('closes planning tool and r
   const revision = editor.project.revision
   const change = {projectId:'demo',rootNodeId:editor.project.blueprintTree.nodeId,commands:[]}
   let approve = () => {}
-  const review = vi.fn(() => new Promise<boolean>(resolve => { approve = () => resolve(true) }))
-  let late: Promise<boolean> | undefined
+  const review = vi.fn<PlanningReviewer>(() => new Promise(resolve => { approve = () => resolve({decisions:[]}) }))
+  let late: ReturnType<PlanningReviewer> | undefined
   const active = () => mocks.activateProjectPlanningAgentWorkflow.mock.calls.at(-1)?.[0]
   const adapter: AiRunAdapterState = {
     isRunning: () => false, abort: vi.fn(), snapshot: emptyAiRunSnapshot, subscribe: () => () => {},
@@ -1123,13 +1162,13 @@ it.each(['completed','aborted','rejected','thrown'])('closes planning tool and r
     await runProjectPlanningAiSession({editor,adapter:{...adapter,run:async () => {
       active()?.assertPlanningInput?.('tool')
       approve()
-      expect(await late).toBe(false)
+      expect(await late).toBe('cancel')
       for (const phase of ['tool','start','stage'] as const) {
         expect(() => prior?.assertPlanningInput?.(phase)).toThrow('策划工具会话已结束')
       }
       expect(() => prior?.assertPlanningInput?.('confirmed',{tree:editor.project.blueprintTree,commands:change.commands,conflictNodeId:null})).not.toThrow()
       expect(() => prior?.tryBeginDataViewBlueprintWrite?.('demo',change.commands)).toThrow('策划工具会话已结束')
-      expect(await prior?.reviewBlueprintChanges?.(change)).toBe(false)
+      expect(await prior?.reviewBlueprintChanges?.(change)).toBe('cancel')
       return 'completed'
     }}})
     expect(review).toHaveBeenCalledOnce()

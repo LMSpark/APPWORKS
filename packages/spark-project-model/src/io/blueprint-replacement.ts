@@ -1,12 +1,14 @@
 /**
- * @module app:services/project-planning/project-planning-blueprint-diff
+ * @module @spark-appworks/spark-project-model:io/blueprint-replacement
  * 职责：比较项目蓝图与候选树，生成按节点定位的替换命令。
  * 边界：差异计划不执行写入，预期树不能代替保存后的正式回读。
  * AI用途：核查人工采纳后节点的父级、排序、字段差异和删除范围。
  */
 import { deepClone, freezeOwnData, isProjectBlueprintNodeKind } from '@spark-appworks/spark-utils'
-import { BLUEPRINT_NAVIGATION_OPEN_MODES, createProjectBlueprintRecord, encodeProjectBlueprintFields,
-  type BlueprintCandidateCommand, type ProjectBlueprintTreeData, type ProjectBlueprintTreeNodeData } from '@spark-appworks/spark-project-model'
+import { BLUEPRINT_NAVIGATION_OPEN_MODES, type ProjectBlueprintTreeData, type ProjectBlueprintTreeNodeData } from '../blueprint/project-blueprint-node'
+import { createProjectBlueprintRecord } from '../blueprint/project-blueprint-record'
+import { encodeProjectBlueprintFields } from './project-blueprint-record-codec'
+import type { BlueprintCandidateCommand } from './blueprint-batch-readback'
 
 /** 拆分蓝图差异命令时可发送的标量字段集合。 */
 type WireFields = Record<string, string | number | null>
@@ -243,16 +245,18 @@ function changedWireFields(before: ProjectBlueprintTreeNodeData, after: ProjectB
       : String(previousFields[field]) !== String(value)))
 }
 
+/** 正式同级顺序同时用于初次送审与部分采纳后的重排。 */
+export function compareBlueprintPosition(left: ProjectBlueprintTreeNodeData, right: ProjectBlueprintTreeNodeData): number {
+  const order = Number(toWireFields(left)['FunOrderValue'] ?? 0) - Number(toWireFields(right)['FunOrderValue'] ?? 0)
+  return order || left.nodeId.localeCompare(right.nodeId)
+}
+
 function assertWireSiblingOrder(nodes: readonly FlatNode[]): void {
   const parents = new Set(nodes.map(item => item.parentNodeId))
   for (const parentNodeId of parents) {
     const siblings = nodes.filter(item => item.parentNodeId === parentNodeId)
       .sort((left, right) => left.siblingIndex - right.siblingIndex)
-    const persisted = [...siblings].sort((left, right) => {
-      const orderDifference = Number(toWireFields(left.node)['FunOrderValue'] ?? 0)
-        - Number(toWireFields(right.node)['FunOrderValue'] ?? 0)
-      return orderDifference || left.node.nodeId.localeCompare(right.node.nodeId)
-    })
+    const persisted = [...siblings].sort((left, right) => compareBlueprintPosition(left.node, right.node))
     if (siblings.some((item, index) => item.node.nodeId !== persisted[index]?.node.nodeId)) {
       throw new Error(`项目蓝图目标兄弟顺序与正式 FunOrderValue/rowid 排序不一致，父节点 ${parentNodeId}`)
     }

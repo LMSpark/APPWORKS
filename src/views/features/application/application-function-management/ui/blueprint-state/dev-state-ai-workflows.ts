@@ -4,13 +4,12 @@
  * 边界：只在原工作区和文件视图有效时处理草稿。采纳不发布，取消不撤销已经提交的业务结果。
  * AI用途：排查页面候选、并发人工改写和中断恢复时，先核对原节点、租约与文件行。
  */
-import type { AiAgentToolCallOrigin } from '@spark-appworks/spark-ai/agent'
 import { SPARK_REGISTRY_KEY } from '@spark-appworks/spark-component'
 import { computed, shallowRef, getCurrentScope, hasInjectionContext, inject, nextTick, onScopeDispose, ref, watch } from 'vue'
 import type { ComputedRef, Ref, ShallowRef } from 'vue'
 import {createPageFileResourceTarget} from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import {digestPageAiDecision} from './page-ai-publication-comparison'
-import { BLUEPRINT_REVIEW, describePlanningOrigin } from './dev-state-ai-tool-display'
+import { type PlanningAdjustment, describeToolCall, reviewPlanningChanges, describePlanningOrigin } from './dev-state-ai-tool-display'
 import { createPlanningToolChecks, retainPlanningToolCheck } from './dev-state-ai-run-state'
 import { readAiDeliveryFailure } from '@/services/ai/ai-delivery-port'
 import type { AiRunBeforeFunctionCall, createAiRunAdapter, createAiToolApprovalBridge } from '@spark-appworks/spark-app'
@@ -88,13 +87,6 @@ export type DevStateAiWorkflowOptions = Readonly<{
   /** 经原文件视图提交选定工具文件。 */
   savePageToolFile: (input: { pageId: string; fileName: ProjectBlueprintDomain.PageToolFileName; submittedText?: string }) => Promise<PageToolSaveOutcome | undefined>
 }>
-
-function describeToolCall(call?: AiAgentToolCallOrigin): string {
-  if (!call) return ''
-  const source = call.serviceTurn
-  const service = source ? ` · 服务会话 ${source.sessionId} · 受理轮次 ${source.acceptedTurnId} · 工具轮次 ${source.pendingTurnId}` : ''
-  return ` · ${call.toolName} · 会话轮次 ${call.turnId} · 第 ${call.round} 轮 · 调用 ${call.callId?.trim() ? call.callId : '未提供'}${service}`
-}
 
 function describeWorkflowSource(source: PageDesignAiRunResult['definitionSource']): string {
   return `目录 ${source.directoryKey} · 工作流 ${source.workflowId} · 设计 ${source.designId} · 设计格式 ${source.designSchema} · 原文 SHA-256 ${source.sha256}`
@@ -580,6 +572,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
   const planningDialogRevision = ref(0)
   const planningRequirement = ref('')
   const planningReview = shallowRef<ReturnType<typeof capturePlanningReview>>()
+  const planningAdjustment = shallowRef<PlanningAdjustment>()
   const planningNodes = computed(() => planningReview.value?.nodes ?? [])
   const {planningToolChecks,releaseToolChecks} = createPlanningToolChecks({
     currentDialog:()=> !disposed && options.projectPlanningDocumentImportDialogVisible.value ? planningDialogRevision.value : undefined,
@@ -793,24 +786,10 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         editor: workspace,
         dialog: {review, isCurrent:matchesRequest},
         blueprintDataView: planningDataView,
-        reviewBlueprintChanges: async ({ projectId, rootNodeId, commands, planningInput, userMessage, requestId, candidateId, definitionSource, toolCall }) => {
-          const hasAttachment = planningInput.planningAttachmentRef !== undefined || planningInput.blueprintNodes.some(node => node.planningAttachmentRef !== undefined)
-          const decision = await approvals.beforeFunctionCall({
-            moduleId: 'projectPlanning', moduleInstanceId: projectId,
-            instanceId: candidateId, toolName: BLUEPRINT_REVIEW,
-            args: { projectId, rootNodeId, requestId, candidateId, definitionSource: {...definitionSource}, userMessage, planningInput,
-              ...(toolCall ? {toolCall: {...toolCall}} : {}),
-              personalFileEvidence: '个人文件登记和核对不作为项目材料或本次采纳依据',
-              planningEvidence: `送审输入为以下需求、引用与指令，工作区修订 ${revision} 不代表正式需求版本`,
-              ...(hasAttachment ? { attachmentEvidence: '附件正文版本未核验，请核对原材料后决定是否采纳' } : {}),
-              commands: commands.map(item => ({ ...item, fields: { ...item.fields } })) },
-          })
-          if (approvals.valid()) {
-            const action = decision.status === 'allow' ? '接受' : decision.status === 'abort' ? '中止' : '拒绝'
-            options.addStatus(`应用 ${projectId} · 本地请求 ${requestId} · ${action}候选 ${candidateId}${describeToolCall(toolCall)}，尚未确认保存`, 'info')
-          }
-          return approvals.valid() && decision.status === 'allow'
-        },
+        reviewBlueprintChanges: change => reviewPlanningChanges(change, {
+          revision, adjustment:planningAdjustment, beforeFunctionCall: approvals.beforeFunctionCall, valid: approvals.valid,
+          record: text => options.addStatus(text, 'info'),
+        }),
         adapter: options.projectPlanningAdapter,
         beforeFunctionCall: approvals.beforeFunctionCall,
         onAbort: approvals.cancel,
@@ -908,6 +887,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     pageAiReview,
     planningRequirement,
     planningNodes,
+    planningAdjustment,
     planningFeedback,
     planningToolChecks,
     openProjectPlanningDocumentImportDialog,

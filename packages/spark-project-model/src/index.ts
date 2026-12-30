@@ -130,3 +130,8 @@ export {
 
 export {blueprintObservation, type BlueprintObservation, type BlueprintCandidateCommand, captureBlueprintUpdates, type BlueprintUpdateBatch, readBlueprintBatch, type BlueprintBatchTarget, type BlueprintBatchReadback} from './io/blueprint-batch-readback'
 export {captureBlueprintReceipt, type BlueprintReceiptCheck, type BlueprintSaveReceipt} from './io/blueprint-save-receipt'
+export {
+  matchesReviewedBlueprint, planProjectBlueprintReplacement,
+  type ProjectBlueprintReplacementCommand, type ProjectBlueprintReplacementPlan,
+} from './io/blueprint-replacement'
+export { groupBlueprintChanges, selectBlueprintChanges, type BlueprintChangeDecision } from './io/blueprint-adoption'

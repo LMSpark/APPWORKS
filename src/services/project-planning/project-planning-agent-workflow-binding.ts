@@ -18,14 +18,23 @@ import type {
   ProjectWorkspace,
   ProjectBlueprintTreeNodeData,
 } from '@spark-appworks/spark-project-model'
-import { captureBlueprintReceipt, type BlueprintSaveReceipt, decodeProjectBlueprintRows, encodeProjectBlueprintFields } from '@spark-appworks/spark-project-model'
+import * as ProjectModel from '@spark-appworks/spark-project-model'
 import type { BlueprintLeafMoveBatchCommand, BlueprintNodeFormData, BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
-import { matchesReviewedBlueprint, planProjectBlueprintReplacement, type ProjectBlueprintReplacementCommand, type ProjectBlueprintReplacementPlan } from './project-planning-blueprint-diff'
+import type { BlueprintChangeDecision, BlueprintSaveReceipt, ProjectBlueprintReplacementCommand, ProjectBlueprintReplacementPlan } from '@spark-appworks/spark-project-model'
+import { readBlueprintNodeForm } from '@/platform-adapters/project/blueprint-workspace/blueprint-node-form'
 import { normalizeToolName } from '../tool-name-shared'
+
+/** 审查到一半中止时作废本轮所有决定。多组确认在按原树重算之后，只展示最终提交范围。 */
+export type BlueprintReviewResult = 'cancel' | Readonly<{
+  /** 每条原命令都要有且只有一项决定。 */
+  decisions: readonly BlueprintChangeDecision[]
+  /** 仅可确认或中止，不得回传替代命令。 */
+  confirm?: (selected: ProjectBlueprintReplacementPlan['commands']) => Promise<'submit' | 'cancel'>
+}>
 
 /** 仅展示本次不可变的节点差异，不把整棵树交给审批端。 */
 export type ReviewBlueprintChanges = (change: Pick<ProjectBlueprintReplacementPlan, 'projectId' | 'rootNodeId' | 'commands'>
-  & Pick<AiAgentRuntimeContext, 'toolCall'>) => Promise<boolean>
+  & Pick<AiAgentRuntimeContext, 'toolCall'>) => Promise<BlueprintReviewResult>
 
 export const PROJECT_PLANNING_MODULE_ID = 'projectPlanning'
 
@@ -35,20 +44,25 @@ function readConfirmedBlueprintFields(
   target: Pick<ProjectBlueprintReplacementCommand, 'nodeId' | 'parentNodeId'>,
   projectId: string,
 ) {
-  const record = decodeProjectBlueprintRows([actual.source])[0]
+  const record = ProjectModel.decodeProjectBlueprintRows([actual.source])[0]
   if (record?.projectId !== projectId || actual.projectId !== projectId ||
     record.nodeId !== target.nodeId || actual.nodeId !== target.nodeId ||
     record.parentNodeId !== target.parentNodeId || actual.parentNodeId !== target.parentNodeId ||
     record.kind !== actual.kind) {
     throw new Error(`项目策划正式回读来源身份不一致 ${target.nodeId}，请核对原提交，勿重复提交`)
   }
-  return encodeProjectBlueprintFields(record)
+  return ProjectModel.encodeProjectBlueprintFields(record)
 }
 
 /** 以原树及已批准字段约束重载后的差异计算。 */
 function plannedNodeUpdate(previous: ProjectBlueprintTreeNodeData, requested: ProjectBlueprintTreeNodeData,
   command: ProjectBlueprintReplacementCommand): BlueprintNodeFormData {
-  return { ...requested, expectedUpdate: {
+  // 树可能省略未展示的菜单和排序。按原行生成表单，只覆盖本次批准的名称与说明。
+  const form = readBlueprintNodeForm(previous.source)
+  const capability = { ...form.capability }
+  if (Object.hasOwn(command.fields,'name')) capability.name = requested.capability.name
+  if (Object.hasOwn(command.fields,'memo')) capability.description = requested.capability.description ?? ''
+  return { ...form, capability, expectedUpdate: {
     name: previous.capability.name, memo: previous.capability.description ?? '', fields: command.fields,
   } }
 }
@@ -145,7 +159,7 @@ export type ProjectPlanningAgentWorkflowBindingOptions = Readonly<{
   onDataViewCompletionConfirmed?: (projectId: string, result: ProjectPlanningCompletionResult) => void
   /** 命令开始前核对原查询，命令内部重查后只核对项目，查询代次由命令自身守卫。 */
   assertPlanningInput?: (...args: PlanningInputArgs) => void
-  /** AI 运行器提供逐批人工采纳入口。 */
+  /** 没有逐项审查入口时仅可读取蓝图。 */
   reviewBlueprintChanges?: ReviewBlueprintChanges
   /** 在本次 run 发出唯一 DataView 写命令前原子占用写入位。 */
   tryBeginDataViewBlueprintWrite?: (projectId: string, commands: ProjectBlueprintReplacementPlan['commands']) => boolean
@@ -426,7 +440,23 @@ function guardProjectPlanningBlueprint(
     options.assertPlanningInput?.('start')
     const requestedChildren = Array.isArray(input) ? input : input.children
     const before = snapshot(owner.treeProjection())
-    const plan = planProjectBlueprintReplacement(before, requestedChildren, { projectId: owner.projectId })
+    const proposal = ProjectModel.planProjectBlueprintReplacement(before, requestedChildren, { projectId: owner.projectId })
+    const assertUnchangedTree = () => {
+      if (unavailable() || !ProjectModel.matchesReviewedBlueprint(before, owner.treeProjection())) {
+        throw new Error('审批期间蓝图状态已变化或预检目标已改变，请重新策划')
+      }
+    }
+    if (!proposal.commands.length) throw Error('本次策划没有可提交的蓝图差异')
+    if (!options.reviewBlueprintChanges) throw Error('缺少逐项审查入口，未采纳本次蓝图差异，未提交保存')
+    const { projectId, rootNodeId, commands } = proposal
+    const review = await options.reviewBlueprintChanges({
+      projectId, rootNodeId, commands, ...(options.toolCall ? {toolCall: options.toolCall} : {}),
+    })
+    if (review === 'cancel') throw Error('未采纳本次蓝图差异，未提交保存')
+    assertUnchangedTree()
+    options.assertPlanningInput?.('start')
+    if (!review.confirm && review.decisions.some(item => item.decision === 'revise')) throw Error('人工修订必须确认最终差异')
+    const plan = ProjectModel.selectBlueprintChanges(before, proposal, review.decisions)
     for (const planned of plan.commands) {
       const missingFields = Object.entries(planned.fields).filter(([field, value]) => !owner.hasOutput(field)
         && !(planned.kind === 'create' && (value === '' || value === 0)))
@@ -434,22 +464,17 @@ function guardProjectPlanningBlueprint(
         throw new Error(`项目策划完整 DataView 计划字段未正式输出：${missingFields.map(([field]) => field).join(', ')}`)
       }
     }
-    const assertUnchangedTree = () => {
-      if (unavailable() || !matchesReviewedBlueprint(before, owner.treeProjection())) {
-        throw new Error('审批期间蓝图状态已变化或预检目标已改变，请重新策划')
-      }
+    const hasChanges = plan.commands.every(item => item.kind === 'create' || item.kind === 'update')
+    if (!hasChanges && !isPureLeafMoveBatch(plan.commands)) {
+      throw Error('当前 DataView 仅支持独立叶子新增、原树叶节点 name/memo 更新，或纯 move/reorder 批次；删除、混合命令、父子同批及其他更新字段保持拒绝')
     }
-    if (plan.commands.length && options.reviewBlueprintChanges) {
-      const { projectId, rootNodeId, commands } = plan
-      const accepted = await options.reviewBlueprintChanges({
-        projectId, rootNodeId, commands, ...(options.toolCall ? {toolCall: options.toolCall} : {}),
-      })
-      if (accepted !== true) throw new Error('未采纳本次蓝图差异，未提交保存')
+    if (review.confirm) {
+      if (await review.confirm(plan.commands) !== 'submit') throw Error('未采纳本次蓝图差异，未提交保存')
       assertUnchangedTree()
       options.assertPlanningInput?.('start')
     }
     // 混合预检会选行，移动预检会重查。两者都要在实际暂存前复核原树，再占用本轮写入机会。
-    const receipt=options.onBlueprintReceipt?captureBlueprintReceipt({
+    const receipt=options.onBlueprintReceipt?ProjectModel.captureBlueprintReceipt({
       projectId:owner.projectId,view:owner.view,commands:plan.commands,receive:options.onBlueprintReceipt,
     }):undefined
     const afterCreate = () => options.assertPlanningInput?.('stage')
@@ -544,7 +569,7 @@ function guardProjectPlanningBlueprint(
       project.markBlueprintClean('root')
       return snapshot(project.blueprintTree)
     }
-    if (plan.commands.length > 0 && plan.commands.every(command => command.kind === 'update')) {
+    if (plan.commands.every(command => command.kind === 'update')) {
       const allowedFields = new Set(['name', 'memo'])
       const previousNodes=flatten(before),requestedNodes=flatten(plan.expectedTree)
       const updates=plan.commands.map(update=>{
@@ -603,9 +628,6 @@ function guardProjectPlanningBlueprint(
       options.onDataViewCompletionConfirmed?.(project.projectId, confirmedDataViewCompletion)
       project.markBlueprintClean('root')
       return snapshot(project.blueprintTree)
-    }
-    if (plan.commands.length === 0 || plan.commands.some(command => command.kind !== 'create')) {
-      throw new Error('当前 DataView 仅支持独立叶子新增、原树叶节点 name/memo 更新，或纯 move/reorder 批次；删除、混合命令、父子同批及其他更新字段保持拒绝')
     }
     const creates = plan.commands
     const existingNodes = flatten(before)

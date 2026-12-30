@@ -29,7 +29,7 @@ import {
   PROJECT_PLANNING_MODULE_ID,
   synchronizeProjectPlanningTreeFromDataView, validPlanningAttachment, requirePlanningAttachments,
   type PlanningReadback, type ProjectPlanningAgentWorkflowBindingOptions,
-  type ReviewBlueprintChanges, type BlueprintPlanningAgentInput,
+  type ReviewBlueprintChanges, type BlueprintReviewResult, type BlueprintPlanningAgentInput,
   type ProjectPlanningAgentInput,
   type ResolveScopedProjectPlanningRunInputOptions,
 } from '@/services/project-planning/project-planning-agent-workflow-binding'
@@ -106,7 +106,7 @@ export type ProjectPlanningAiRunCommand = ProjectPlanningAiRunOptions & Readonly
   /** 测试或编排层可注入 Host；省略时每次运行新建独立 Host。 */
   host?: AiAgentHost
   /** 人工核对实际差异，未提供时不能写入蓝图。 */
-  reviewBlueprintChanges?: (change: PlanningReview) => Promise<boolean>
+  reviewBlueprintChanges?: (change: PlanningReview) => Promise<BlueprintReviewResult>
   /** 运行期事件回调集合。 */
   events?: ProjectPlanningAiRunEvents
   /** trace 输出 sink。 */
@@ -278,23 +278,32 @@ async function runBoundPlanningSession(
       const decision = await command.reviewBlueprintChanges?.(Object.freeze({
         ...change, requestId, candidateId, definitionSource, planningInput, userMessage,
       }))
-      const active=()=>session.active
-      if (decision !== true || !active()) return false
-      let begin:(()=>void)|undefined
-      if(callbacks){
-        const toolCall=change.toolCall
-        if(!toolCall?.callId||!toolCall.serviceTurn)throw Error('原蓝图命令缺少服务轮次或工具调用号')
-        if(!dataViewOwner)throw Error('原蓝图工作区已失效')
-        // 新增命令的可选默认值在模型未输出时不会提交，复查只包含实际提交范围和原父键。
-        const commands=change.commands.map(item=>item.kind!=='create'?item:{
-          ...item,fields:Object.fromEntries(Object.entries(item.fields).filter(([key])=>dataViewOwner.hasOutput(key))),
-        })
-        const target=await blueprintObservation.prepare({projectId,candidateId,callId:toolCall.callId,commands})
-        begin=await callbacks.prepareBlueprintCheck(toolCall,target)
-        if(!active())return false
+      const active = () => session.active
+      if (decision === undefined || decision === 'cancel' || !active()) return 'cancel'
+      // 只有重算后的命令能占用本次写入机会。复查摘要、回执和保存使用相同的命令实例。
+      if (!decision.confirm && decision.decisions.some(item => item.decision === 'revise')) throw Error('人工修订必须确认最终差异')
+      const toolCall = change.toolCall
+      return {
+        decisions: decision.decisions,
+        confirm: async selected => {
+          if (!active() || (decision.confirm && await decision.confirm(selected) !== 'submit')) return 'cancel'
+          if (!active()) return 'cancel'
+          let begin: (() => void) | undefined
+          if (callbacks) {
+            if (!toolCall?.callId || !toolCall.serviceTurn) throw Error('原蓝图命令缺少服务轮次或工具调用号')
+            if (!dataViewOwner) throw Error('原蓝图工作区已失效')
+            const commands = selected.map(item => item.kind !== 'create' ? item : {
+              ...item, fields: Object.fromEntries(Object.entries(item.fields).filter(([key]) => dataViewOwner.hasOutput(key))),
+            })
+            const target = await blueprintObservation.prepare({projectId,candidateId,callId:toolCall.callId,commands})
+            if (!active()) return 'cancel'
+            begin = await callbacks.prepareBlueprintCheck(toolCall,target)
+            if (!active()) return 'cancel'
+          }
+          accepted.set(selected,{origin:{candidateId,...(toolCall ? {toolCall} : {})},begin})
+          return 'submit'
+        },
       }
-      accepted.set(change.commands,{origin:{candidateId,...(change.toolCall?{toolCall:change.toolCall}:{})},begin})
-      return true
     }),
     ...(command.scopeNodeIds === undefined ? {} : { scopedPlanning: createScopedPlanningFacade(editor.project, input) }),
     getProjectPlanningEditor: (context) => {
@@ -316,7 +325,9 @@ async function runBoundPlanningSession(
       if (completionProjectId !== projectId) throw new Error('项目策划 DataView completion snapshot 项目身份不匹配')
       dataViewCompletionSnapshot = { projectId: completionProjectId, result }
       dataViewBlueprintSaved = true
-      if (result.ok && commandState.started) confirmedPlan = untilBlueprintChange(project, captureConfirmedPlan(project))
+      if (result.ok && commandState.started && confirmedObjects) {
+        confirmedPlan = untilBlueprintChange(project, captureConfirmedPlan(project, confirmedObjects))
+      }
     },
     tryBeginDataViewBlueprintWrite: (writeProjectId, commands) => {
       if (writeProjectId !== projectId) throw new Error('项目策划 DataView 写入命令项目身份不匹配')
@@ -572,11 +583,13 @@ function capturePlanningNodes(project: ProjectBlueprint) {
 }
 
 /** 在正式回读装入编辑器时固定策划依据。之后切换页面可复用，替换同名节点则失效。 */
-function captureConfirmedPlan(project: ProjectBlueprint) {
+function captureConfirmedPlan(project: ProjectBlueprint, confirmed: NonNullable<ProjectPlanningAiRunResult['confirmedObjects']>) {
+  // 根只用于核工作区版本。页面来源仅交给原批逐项回读成功的节点。
+  const eligible = new Set([project.blueprintTree.nodeId, ...confirmed.map(item => item.nodeId)])
   const material = project.readProjectPlanningInput()
   const matchesNodes = capturePlanningNodes(project)
   return (current: ProjectBlueprint, nodeId: string): boolean => {
-    if (current !== project || current.blueprintDirty || !current.findNodeById(nodeId)) return false
+    if (current !== project || current.blueprintDirty || !eligible.has(nodeId) || !current.findNodeById(nodeId)) return false
     const input = current.readProjectPlanningInput()
     return input.requirement === material.requirement && input.planningAttachmentRef === material.planningAttachmentRef &&
       matchesNodes()
@@ -639,7 +652,7 @@ class PlanningToolSession {
   }
 
   review(invoke: ReviewBlueprintChanges): ReviewBlueprintChanges {
-    return async change => this.active && await invoke(change)
+    return async change => this.active ? invoke(change) : 'cancel'
   }
 }
 

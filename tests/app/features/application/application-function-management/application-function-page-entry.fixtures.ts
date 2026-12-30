@@ -3,7 +3,8 @@ import {resolve} from 'node:path'
 import {computed, defineComponent, h, ref, shallowRef} from 'vue'
 import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
 import {flushPromises, mount} from '@vue/test-utils'
-import {afterEach, beforeEach, vi} from 'vitest'
+import {afterEach, beforeEach, expect, vi} from 'vitest'
+import * as SparkComponent from '@spark-appworks/spark-component'
 import ElementPlus from 'element-plus'
 import {DataSet, DataViewFilter, isDataRow, type DataRow, type DataView, type DataViewFilterTree, type DataViewKey, type DataViewNewRowIdentity} from '@spark-appworks/spark-data'
 import type {DevState} from '@/views/features/application/application-function-management/ui/blueprint-state/useDevState'
@@ -326,6 +327,7 @@ export async function setup(query: Record<string, string | string[] | undefined>
     projectPlanningDocumentImportDialogVisible,
     planningToolChecks:ref<{source:string;detail:string;checking:boolean;check:()=>Promise<void>}[]>([]),
     planningNodes:ref<DevState['planningNodes']['value']>([]),
+    planningAdjustment:ref<DevState['planningAdjustment']['value']>(),
     planningRequirement: ref(''), planningFeedback: ref<{ text: string; type: 'warning'; requiresReopen?: boolean }>(),
     planningFileReview:ref<DevState['planningFileReview']['value']>(),
     handleProjectPlanningDocumentFileSelected:vi.fn(),recheckPlanningFile:vi.fn(),
@@ -401,4 +403,30 @@ export async function openPlanningDialog(wrapper: Awaited<ReturnType<typeof setu
     return button
   }
   return {dialog, findButton}
+}
+
+/** 在同一策划对话框内修订当前项，再切到下一项验证迟回不会覆盖新稿。 */
+export async function verifyPlanningAdjustment(
+  {state,router}: Pick<Awaited<ReturnType<typeof setup>>, 'state' | 'router'>,
+  {dialog,findButton}: Awaited<ReturnType<typeof openPlanningDialog>>,
+) {
+  state.planningAdjustment.value={nodeId:'original-key',fields:[{field:'memo',value:'初稿'}]}
+  const service=SparkComponent.buildPageService(router)
+  const call=vi.spyOn(SparkComponent,'consumeRequiredPageService').mockReturnValue(service)
+  const prompt=vi.spyOn(service,'showPrompt').mockResolvedValueOnce('修订稿').mockImplementationOnce(async()=>{
+    state.planningAdjustment.value={nodeId:'second-key',fields:[{field:'memo',value:'下一项'}]}
+    return '旧稿迟回'
+  })
+  try {
+    await flushPromises()
+    findButton('修订说明').click()
+    await flushPromises()
+    expect(prompt).toHaveBeenCalledWith(expect.stringContaining('original-key'),'修订说明',{defaultValue:'初稿'})
+    expect(dialog.textContent).toContain('修订稿')
+    findButton('修订说明').click()
+    await flushPromises()
+    expect(dialog.textContent).toContain('下一项')
+    expect(dialog.textContent).not.toContain('旧稿迟回')
+    expect(state.approveAiTool).not.toHaveBeenCalled()
+  } finally { call.mockRestore() }
 }

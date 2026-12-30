@@ -7,7 +7,7 @@ import {sanitizeRichTextHtml} from '@spark-appworks/spark-component'
 import {BLUEPRINT_AI_REJECTED} from '@/views/features/application/application-function-management/ui/application-function-page-contract'
 import {BlueprintWorkspaceDataView} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
-import {installFunctionPageLifecycle, TARGET, catalogDataSet, bindRows, setup, openPlanningDialog, requireDataViewKey} from './application-function-page-entry.fixtures'
+import {installFunctionPageLifecycle, TARGET, catalogDataSet, bindRows, setup, openPlanningDialog, verifyPlanningAdjustment, requireDataViewKey} from './application-function-page-entry.fixtures'
 import {fixtureState, aiRunner} from './application-function-page-entry.mock-state'
 
 vi.mock('@/services/sse-events', async importOriginal => ({
@@ -142,7 +142,7 @@ describe('application function page AI and prototype', () => {
   })
 
   it.each(['pending', 'textOnly', 'missing', 'review', 'switch', 'allow', 'reject'])('opens planning on the current blueprint view (%s)', async mode => {
-    const {state, wrapper} = await setup({nodeId: 'NODE-1'})
+    const {state, wrapper, router} = await setup({nodeId: 'NODE-1'})
     const verifyTool=vi.fn(async()=>undefined)
     const check=vi.fn(async()=>({type:'warning' as const,text:'新增 A 已对上，修改 B 不可读取'}))
     if (mode === 'pending') {
@@ -194,8 +194,10 @@ describe('application function page AI and prototype', () => {
       state.aiToolApprovalPending.value = [{id:'A1', moduleId:'projectPlanning', toolName:'采纳并保存蓝图差异', argsPreview:'完整差异末项'}]
       await flushPromises()
       if (mode === 'review') {
+        await verifyPlanningAdjustment({state,router},{dialog,findButton})
         for (const item of ['original-key','second-key','原需求最后一项','工单空间','收件.docx']) expect(dialog.textContent).toContain(item)
       }
+      expect(dialog.textContent).toContain('多项变更须再确认最终清单')
       expect(dialog.textContent).toContain('完整差异末项')
       if (mode === 'allow' || mode === 'reject') {
         if (mode === 'allow') {

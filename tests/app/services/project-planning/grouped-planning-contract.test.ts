@@ -5,11 +5,76 @@ import { describe, expect, it, vi } from 'vitest'
 import { createAppAgentWorkflowRuntimeBindings } from '@/services/ai/agent-workflow-bindings'
 import { createAgentWorkflowDefinitionFromDesign } from '@/services/workflow-design-definition'
 import { createScopedPlanningFacade, evaluateProjectPlanningToolGate, resolveProjectPlanningDomainRoot } from '@/services/project-planning/project-planning-agent-workflow-binding'
-import { captureBlueprintReceipt, ProjectWorkspace } from '@spark-appworks/spark-project-model'
+import { captureBlueprintReceipt, ProjectWorkspace, type ProjectBlueprintReplacementPlan } from '@spark-appworks/spark-project-model'
 import type { ProjectBlueprintTreeData, ProjectBlueprintTreeNodeData } from '@spark-appworks/spark-project-model'
 import { decodeProjectBlueprintRows } from '@spark-appworks/spark-project-model'
 
+async function acceptReviewedChanges({commands}: Pick<ProjectBlueprintReplacementPlan, 'commands'>) {
+  return {decisions:commands.map(command => ({command, decision:'accept' as const}))}
+}
+
 describe('projectPlanning formal node input', () => {
+  it.each(['update', 'create', 'cancel', 'missing', 'stale', 'decline'])('原视图只提交逐项采纳的节点，新工作区重开核原键 %s', async mode => {
+    const projectId = 'APP-A', editor = new ProjectWorkspace({projectId, blueprint:{}})
+    const rows = createBlueprintRuntimeDataSet(projectId).snapshotRows()
+    const createOwner = () => {
+      const fixture = createBlueprintRuntimeDataSet(projectId, undefined, {sharedRows:rows,addAllowed:true,childAllowed:true})
+      return {fixture, owner:new BlueprintWorkspaceDataView(fixture.dataSet, projectId, () => undefined)}
+    }
+    const {fixture, owner} = createOwner()
+    await owner.loadProjectTree()
+    const tree = owner.treeProjection()
+    editor.project.replaceBlueprintTree(tree)
+    editor.project.markBlueprintClean('root')
+    const receipt = vi.fn(), begin = vi.fn(() => true)
+    const binding = { getProjectPlanningEditor:() => editor, blueprintDataView:owner, onBlueprintReceipt:receipt,
+      tryBeginDataViewBlueprintWrite:begin }
+    const facade = resolveProjectPlanningDomainRoot(mode === 'missing' ? binding : {
+      ...binding, reviewBlueprintChanges:async ({commands}) => {
+        expect(commands.map(item => item.nodeId)).toEqual(['new-a','new-b','CHILD-A'])
+        if (mode === 'cancel') return 'cancel'
+        if (mode === 'stale') rows[1]!['memo'] = '人工版'
+        return { decisions:commands.map(command => ({command,
+          decision:(mode === 'create' ? command.nodeId === 'new-b' : mode !== 'decline' && command.kind === 'update') ? 'accept' : 'reject'})),
+          confirm:async selected => {
+            if (mode === 'stale') await owner.loadProjectTree()
+            expect(selected).toHaveLength(1)
+            return 'submit'
+          } }
+      },
+    }, {moduleInstanceId:projectId})
+    const child = tree.children[0]!
+    const append = (nodeId:string,order:number) => ({
+      nodeId, parentNodeId:tree.nodeId, projectId, kind:'page' as const, capability:{name:'新增'},
+      navigation:{title:'新增',order,publishInMenu:false,showChildren:false,beginGroup:false}, source:{},
+    })
+    const pending = facade.replaceBlueprintChildren({children:[
+      {...child,capability:{...child.capability,description:'新说明'}}, append('new-a',1), append('new-b',2),
+    ]})
+    if (mode !== 'create' && mode !== 'update') {
+      await expect(pending).rejects.toThrow(mode === 'stale' ? '蓝图状态已变化' : '未采纳')
+      expect(begin).not.toHaveBeenCalled()
+      expect(receipt).not.toHaveBeenCalled()
+      expect(fixture.save).not.toHaveBeenCalled()
+      return
+    }
+    await pending
+    expect(fixture.readWriteCount()).toBe(1)
+    const created = mode === 'create'
+    expect(begin).toHaveBeenCalledWith(projectId, [expect.objectContaining({
+      kind:mode,nodeId:created ? 'new-b' : 'CHILD-A',siblingIndex:created ? 1 : 0,
+    })])
+    expect(receipt).toHaveBeenCalledWith({projectId,state:'confirmed',source:'direct',
+      createdNodeIds:created ? ['new-b'] : [],updatedNodeIds:created ? [] : ['CHILD-A']})
+    const reopened = createOwner().owner
+    await reopened.loadProjectTree()
+    for (const current of [editor.project.blueprintTree, reopened.treeProjection()]) {
+      expect(current.children.map(item => item.nodeId)).toEqual(created ? ['CHILD-A','new-b'] : ['CHILD-A'])
+      expect(current.children[0]?.capability.description ?? '').toBe(created ? '' : '新说明')
+      if (created) expect(current.children[1]?.navigation?.order).toBe(2)
+    }
+  })
+
   it.each(['unchanged', 'parentChanged', 'dirty', 'foreign', 'duplicate', 'order', 'parent'])('checks mixed creates and updates before staging (%s)', async mode => {
     const projectId='APP-A'
     const existing={nodeId:'existing',parentNodeId:'root',projectId,kind:'page' as const,capability:{name:'Existing'},navigation:{order:0,title:'Existing',publishInMenu:false,showChildren:false,beginGroup:false},source:{rowid:'existing',SysId:projectId,prowid:'root',name:'Existing',memo:'',conType:'Navitem',FunOrderValue:'0'}}
@@ -32,7 +97,7 @@ describe('projectPlanning formal node input', () => {
     })
     const owner={projectId,hasTreeProjection:true,dirty:false,hasPendingChildCreate:false,hasUnconfirmedSave:false,hasPendingBlueprintCommand:false,
       treeProjection:()=>readback,hasOutput:()=>true,addAndUpdateChildNodes:saveMixedNodes}
-    const facade=resolveProjectPlanningDomainRoot({getProjectPlanningEditor:()=>editor,blueprintDataView:owner as never,tryBeginDataViewBlueprintWrite:quota,reviewBlueprintChanges:async()=>true},{moduleInstanceId:projectId} as never)
+    const facade=resolveProjectPlanningDomainRoot({getProjectPlanningEditor:()=>editor,reviewBlueprintChanges:acceptReviewedChanges, blueprintDataView:owner as never,tryBeginDataViewBlueprintWrite:quota},{moduleInstanceId:projectId} as never)
     const updated={...existing,capability:{name:'Existing revised',description:'Updated memo'}}
     const created={nodeId:'created',parentNodeId:'root',projectId,kind:'page' as const,capability:{name:'Created'},navigation:{order:1,title:'Created',publishInMenu:false,showChildren:false,beginGroup:false},source:{}}
 
@@ -94,7 +159,7 @@ describe('projectPlanning formal node input', () => {
     const owner={projectId,hasTreeProjection:true,dirty:false,hasPendingChildCreate:false,hasUnconfirmedSave:false,hasPendingBlueprintCommand:false,
       treeProjection:()=>readback,hasOutput:()=>true,applyLeafMoveBatch}
     const quota=vi.fn(()=>true)
-    const facade=resolveProjectPlanningDomainRoot({getProjectPlanningEditor:()=>editor,blueprintDataView:owner as never,tryBeginDataViewBlueprintWrite:quota},{moduleInstanceId:projectId} as never)
+    const facade=resolveProjectPlanningDomainRoot({getProjectPlanningEditor:()=>editor,reviewBlueprintChanges:acceptReviewedChanges, blueprintDataView:owner as never,tryBeginDataViewBlueprintWrite:quota},{moduleInstanceId:projectId} as never)
 
     if (mode === 'wrongParent') {
       await expect(facade.replaceBlueprintChildren({children:expectedTree.children})).rejects.toThrow('回读来源身份不一致')
@@ -131,7 +196,7 @@ describe('projectPlanning formal node input', () => {
       treeProjection:()=>readback,hasOutput:()=>true,load:vi.fn(async()=>{}),
       updateNodeDataBatch:vi.fn((prepared:readonly {node:typeof first}[])=>{readback={...root,children:prepared.map(({node})=>({...node,source:{...node.source,name:node.capability.name,memo:String(('description' in node.capability?node.capability.description:undefined)??'')}}))}}),
       saveNodes:vi.fn(async()=>{}),preflightNodeDataBatch:vi.fn(async(updates:readonly typeof first[])=>updates.map((node,index)=>({nodeId:node.nodeId,key:node.nodeId,patch:{memo:`updated ${index+1}`},node})))}
-    const facade=resolveProjectPlanningDomainRoot({getProjectPlanningEditor:()=>editor,blueprintDataView:owner as never},{moduleInstanceId:projectId} as never)
+    const facade=resolveProjectPlanningDomainRoot({getProjectPlanningEditor:()=>editor,reviewBlueprintChanges:acceptReviewedChanges, blueprintDataView:owner as never},{moduleInstanceId:projectId} as never)
     const requested=[{...first,capability:{name:'First revised',description:'one'}},{...second,capability:{name:'Second revised',description:'two'}}]
     if (mode === 'wrongKey') {
       owner.saveNodes.mockImplementationOnce(async () => {readback.children[1]!.source.rowid = 'first'})
@@ -206,7 +271,7 @@ describe('projectPlanning formal node input', () => {
     let completionSnapshot: { projectId: string; result: ReturnType<NonNullable<Parameters<typeof resolveProjectPlanningDomainRoot>[0]['getDataViewCompletionResult']>> } | undefined
     const getCompletion = (id: string) => completionSnapshot?.projectId === id ? completionSnapshot.result : undefined
     const onCompletion = (id: string, result: NonNullable<ReturnType<typeof getCompletion>>) => { completionSnapshot = { projectId: id, result } }
-    const binding = { getProjectPlanningEditor: () => editor, blueprintDataView: owner as never, getDataViewCompletionResult: getCompletion, onDataViewCompletionConfirmed: onCompletion }
+    const binding = { getProjectPlanningEditor: () => editor, reviewBlueprintChanges:acceptReviewedChanges, blueprintDataView:owner as never, getDataViewCompletionResult: getCompletion, onDataViewCompletionConfirmed: onCompletion }
     const planningRoot = resolveProjectPlanningDomainRoot(binding, { moduleInstanceId: projectId } as never)
 
     const pending = Promise.resolve(planningRoot.replaceBlueprintChildren({ children: [
@@ -297,9 +362,9 @@ describe('projectPlanning formal node input', () => {
     const confirmed=vi.fn(),child=rows.find(row=>row['rowid']==='CHILD-A')!
     const facade=resolveProjectPlanningDomainRoot({
       getProjectPlanningEditor:()=>editor,blueprintDataView:owner,onBlueprintReceipt:confirmed,
-      reviewBlueprintChanges:async()=>{
+      reviewBlueprintChanges:async change=>{
         if(mode==='conflict')child['memo']='并发值'
-        return true
+        return acceptReviewedChanges(change)
       },
     },{moduleInstanceId:projectId})
     const target=tree.children[0]!
@@ -340,7 +405,7 @@ describe('projectPlanning formal node input', () => {
       current = { ...current, children: [{ ...current.children[0]!, capability: { ...current.children[0]!.capability, description: 'New description' }, source: { ...current.children[0]!.source, memo: 'New description' } }] }
     })
     const owner = { projectId, hasTreeProjection: true, dirty: false, treeProjection: () => current, load: vi.fn(async () => {}), updateNodeData, saveNodes, view: { queryColumns: [], captureReadResult: () => vi.fn() }, hasOutput: () => true }
-    const planningRoot = resolveProjectPlanningDomainRoot({ getProjectPlanningEditor: () => editor, blueprintDataView: owner as never }, { moduleInstanceId: projectId } as never)
+    const planningRoot = resolveProjectPlanningDomainRoot({ getProjectPlanningEditor: () => editor, reviewBlueprintChanges:acceptReviewedChanges, blueprintDataView:owner as never }, { moduleInstanceId: projectId } as never)
     const changed = { ...current.children[0]!, capability: { ...current.children[0]!.capability, description: 'New description' } }
 
     const result = await Promise.resolve(planningRoot.replaceBlueprintChildren({ children: [changed] }))
@@ -364,7 +429,7 @@ describe('projectPlanning formal node input', () => {
     const updateNodeData = vi.fn(() => { staged = true })
     const saveNodes = vi.fn(async () => { throw new Error('receipt unknown') })
     const owner = { projectId, hasTreeProjection: true, get dirty() { return staged }, get hasUnconfirmedSave() { return staged }, treeProjection: () => current, load: vi.fn(async () => {}), updateNodeData, saveNodes, view: { queryColumns: [], captureReadResult: () => vi.fn() }, hasOutput: () => true }
-    const planningRoot = resolveProjectPlanningDomainRoot({ getProjectPlanningEditor: () => editor, blueprintDataView: owner as never }, { moduleInstanceId: projectId } as never)
+    const planningRoot = resolveProjectPlanningDomainRoot({ getProjectPlanningEditor: () => editor, reviewBlueprintChanges:acceptReviewedChanges, blueprintDataView:owner as never }, { moduleInstanceId: projectId } as never)
     const originalTree = editor.project.blueprintTree
     const changed = { ...current.children[0]!, capability: { ...current.children[0]!.capability, description: 'Unknown description' } }
 
@@ -384,7 +449,7 @@ describe('projectPlanning formal node input', () => {
     editor.project.replaceBlueprintTree(root);editor.project.markBlueprintClean('root')
     const load=vi.fn(),updateNodeData=vi.fn(),saveNodes=vi.fn(),applyLeafMoveBatch=vi.fn()
     const owner={projectId,hasTreeProjection:true,dirty:false,treeProjection:()=>root,load,updateNodeData,saveNodes,applyLeafMoveBatch,view:{queryColumns:[]},hasOutput:()=>true}
-    const facade=resolveProjectPlanningDomainRoot({getProjectPlanningEditor:()=>editor,blueprintDataView:owner as never},{moduleInstanceId:projectId} as never)
+    const facade=resolveProjectPlanningDomainRoot({getProjectPlanningEditor:()=>editor,reviewBlueprintChanges:acceptReviewedChanges, blueprintDataView:owner as never},{moduleInstanceId:projectId} as never)
     const originalProjectTree=editor.project.blueprintTree
 
     await expect(facade.replaceBlueprintChildren({children:[{...parentA,capability:{name:'A updated'}} ,parentB]})).rejects.toThrow(/既有叶节点同父/iu)
@@ -406,7 +471,7 @@ describe('projectPlanning formal node input', () => {
     const addChildNode = vi.fn()
     const owner = { projectId, hasTreeProjection: true, dirty: false, treeProjection: () => current, addChildNode,
       view: { queryColumns: [] }, hasOutput: (field: string) => field !== 'memo' }
-    const planningRoot = resolveProjectPlanningDomainRoot({ getProjectPlanningEditor: () => editor, blueprintDataView: owner as never }, { moduleInstanceId: projectId } as never)
+    const planningRoot = resolveProjectPlanningDomainRoot({ getProjectPlanningEditor: () => editor, reviewBlueprintChanges:acceptReviewedChanges, blueprintDataView:owner as never }, { moduleInstanceId: projectId } as never)
     const updated = { ...current.children[0]!, capability: { name: 'Existing', description: 'new description' } }
     const created = { nodeId: 'planned', parentNodeId: 'root', projectId, kind: 'page' as const, capability: { name: 'Planned' }, source: {} }
 
@@ -440,7 +505,7 @@ describe('projectPlanning formal node input', () => {
     }
     const planningRoot = resolveProjectPlanningDomainRoot({
       getProjectPlanningEditor: () => editor,
-      blueprintDataView: owner as never,
+      reviewBlueprintChanges:acceptReviewedChanges, blueprintDataView:owner as never,
       getDataViewCompletionResult: (id) => completion?.projectId === id ? completion.result as never : undefined,
       onDataViewCompletionConfirmed: (id, result) => { completion = { projectId: id, result } },
       onRepeatedDataViewBlueprintWrite: (id) => {
@@ -477,7 +542,7 @@ describe('projectPlanning formal node input', () => {
     })
     const owner = { projectId, hasTreeProjection: true, dirty: false, treeProjection: () => current, addChildNode,
       view: { queryColumns: [] }, hasOutput: () => true }
-    const planningRoot = resolveProjectPlanningDomainRoot({ getProjectPlanningEditor: () => editor, blueprintDataView: owner as never }, { moduleInstanceId: projectId } as never)
+    const planningRoot = resolveProjectPlanningDomainRoot({ getProjectPlanningEditor: () => editor, reviewBlueprintChanges:acceptReviewedChanges, blueprintDataView:owner as never }, { moduleInstanceId: projectId } as never)
 
     await expect(Promise.resolve(planningRoot.replaceBlueprintChildren({ children: [{
       nodeId: 'planned', parentNodeId: 'root', projectId, kind: 'page', capability: { name: 'Planned' }, source: {},
@@ -495,7 +560,7 @@ describe('projectPlanning formal node input', () => {
     const addChildNode = vi.fn(async (_parentId: string, _fields: Record<string, unknown>, id?: string) => id ?? '')
     const owner = { projectId, hasTreeProjection: true, dirty: false, treeProjection: () => editor.project.blueprintTree, addChildNode,
       view: { queryColumns: [] }, hasOutput: () => true }
-    const planningRoot = resolveProjectPlanningDomainRoot({ getProjectPlanningEditor: () => editor, blueprintDataView: owner as never }, { moduleInstanceId: projectId } as never)
+    const planningRoot = resolveProjectPlanningDomainRoot({ getProjectPlanningEditor: () => editor, reviewBlueprintChanges:acceptReviewedChanges, blueprintDataView:owner as never }, { moduleInstanceId: projectId } as never)
 
     await expect(Promise.resolve(planningRoot.replaceBlueprintChildren({ children: [{
       nodeId: 'planned', parentNodeId: 'root', projectId, kind: 'page', capability: { name: 'Planned' }, source: { generatedBy: 'AI' },
@@ -515,7 +580,7 @@ describe('projectPlanning formal node input', () => {
     const current = editor.project.blueprintTree
     const addChildNode = vi.fn()
     const owner = { projectId, hasTreeProjection: true, dirty: false, treeProjection: () => current, addChildNode, view: { queryColumns: [] }, hasOutput: () => true }
-    const planningRoot = resolveProjectPlanningDomainRoot({ getProjectPlanningEditor: () => editor, blueprintDataView: owner as never }, { moduleInstanceId: projectId } as never)
+    const planningRoot = resolveProjectPlanningDomainRoot({ getProjectPlanningEditor: () => editor, reviewBlueprintChanges:acceptReviewedChanges, blueprintDataView:owner as never }, { moduleInstanceId: projectId } as never)
 
     await expect(Promise.resolve(planningRoot.replaceBlueprintChildren({ children: [
       existing[0]!, existing[0]!, { nodeId: 'c', parentNodeId: 'root', projectId, kind: 'page', capability: { name: 'C' }, source: {} },

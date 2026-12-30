@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { decodeProjectBlueprintRows } from '@spark-appworks/spark-project-model'
+import { decodeProjectBlueprintRows, planProjectBlueprintReplacement } from '@spark-appworks/spark-project-model'
 import type { ProjectBlueprintTreeData, ProjectBlueprintTreeNodeData } from '@spark-appworks/spark-project-model'
-import { planProjectBlueprintReplacement } from '@/services/project-planning/project-planning-blueprint-diff'
+
 
 const projectId = 'APP-A'
 

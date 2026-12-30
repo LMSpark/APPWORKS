@@ -1,4 +1,4 @@
-import {blueprintObservation} from '@spark-appworks/spark-project-model'
+import {blueprintObservation, type ProjectBlueprintReplacementPlan} from '@spark-appworks/spark-project-model'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 import {effectScope} from 'vue'
 import {prepareAiToolReceipt} from '@spark-appworks/spark-ai/agent'
@@ -287,7 +287,9 @@ describe('项目策划附件与人工采纳', () => {
       await state.openEditingProject({projectId}, {force:true})
       const owner = await state.loadBlueprintWorkspaceDataView()
       await owner.loadProjectTree()
-      const review = vi.fn(async () => accepted)
+      const review = vi.fn(async ({commands}: Pick<ProjectBlueprintReplacementPlan,'commands'>) => ({
+      decisions:commands.map(command => ({command, decision:accepted ? 'accept' as const : 'reject' as const})),
+    }))
       const editor = getAppProjectBlueprintWorkspace({projectId})
       const facade = resolveProjectPlanningDomainRoot({
         getProjectPlanningEditor: () => editor, blueprintDataView: owner, reviewBlueprintChanges: review,
@@ -678,6 +680,78 @@ describe('项目策划附件与人工采纳', () => {
     } finally { runner.mockRestore(); scope.stop() }
   })
 
+  it.each(['submit','revise','abort','cancel','reopen','rejectAll'])('工作台逐项核对后仅提交最终确认范围 %s', async mode => {
+    const projectId = 'APP-A'
+    const fixture = createBlueprintRuntimeDataSet(projectId, blueprintRoot([
+      node('A','工单','',projectId,'原甲'), node('B','工单','',projectId,'原乙'),
+    ],projectId))
+    mockBlueprintScenarioFixture(fixture.dataSet)
+    const scope = effectScope(), state = scope.run(() => useDevState())!
+    const runner = vi.spyOn(planningRunner,'runProjectPlanningAiSession').mockImplementation(async command => {
+      const owner = command.blueprintDataView
+      if (!owner || !command.reviewBlueprintChanges) throw Error('工作台没有审查入口')
+      const review = command.reviewBlueprintChanges
+      const planningInput = buildProjectPlanningAgentInput(command.editor.project,command)
+      const source = {directoryKey:'planning',workflowId:'plan',designId:'plan',designSchema:1,sha256:'original'}
+      const facade = resolveProjectPlanningDomainRoot({
+        blueprintDataView: owner, getProjectPlanningEditor: () => command.editor,
+        reviewBlueprintChanges: change => review({...change,requestId:'R',candidateId:'C',planningInput,
+          userMessage:'分别处理同名工单',definitionSource:source}),
+      },{moduleInstanceId:projectId})
+      const children = owner.treeProjection().children.map(item => ({
+        ...item,capability:{...item.capability,description:item.nodeId === 'A' ? '候选甲' : '候选乙'},
+      }))
+      await facade.replaceBlueprintChildren({children})
+      return {input:planningInput,requestId:'R',definitionSource:source,savedBlueprint:true,sawToolCall:true,blueprintDirty:false}
+    })
+    try {
+      await state.openEditingProject({projectId},{force:true})
+      getAppProjectBlueprintWorkspace({projectId}).project.replaceProjectInfo({description:'分别处理同名工单'})
+      state.openProjectPlanningDocumentImportDialog()
+      const run = state.runProjectPlanningDocumentImportAi()
+      const next = async (step:string) => {
+        await vi.waitFor(() => expect(state.aiToolApprovalPending.value[0]?.argsPreview).toContain(step))
+        expect(fixture.save).not.toHaveBeenCalled()
+        return state.aiToolApprovalPending.value[0]!
+      }
+      const first = await next('第 1/2 项')
+      expect(first.argsPreview).toContain('候选甲')
+      expect(first.argsPreview).not.toContain('候选乙')
+      const draft = state.planningAdjustment.value
+      expect(draft?.fields.map(item => item.field)).toEqual(['memo'])
+      if (mode === 'revise' && draft) draft.fields[0]!.value = '人工修订甲'
+      if (mode === 'rejectAll') state.rejectAiTool(first.id,'保留甲')
+      else state.approveAiTool(first.id)
+      const second = await next('第 2/2 项')
+      expect(second.argsPreview).toContain('候选乙')
+      expect(state.planningAdjustment.value?.nodeId).toBe('B')
+      if (draft) draft.fields[0]!.value = '迟到文本'
+      state.approveAiTool(first.id)
+      expect(state.aiToolApprovalPending.value[0]?.id).toBe(second.id)
+      if (mode === 'abort') state.abortAiTool(second.id,'撤回全部决定')
+      else state.rejectAiTool(second.id,'保留乙')
+      if (mode !== 'abort' && mode !== 'rejectAll') {
+        const last = await next('最终确认')
+        expect(last.argsPreview).toContain(mode === 'revise' ? '人工修订甲' : '候选甲')
+        expect(state.planningAdjustment.value).toBeUndefined()
+        expect(last.argsPreview).not.toContain('候选乙')
+        if (mode === 'submit' || mode === 'revise') state.approveAiTool(last.id)
+        else if (mode === 'cancel') state.rejectAiTool(last.id,'暂不提交')
+        else {
+          state.closeProjectPlanningDocumentImportDialog()
+          state.openProjectPlanningDocumentImportDialog()
+          state.approveAiTool(last.id)
+        }
+      }
+      await run
+      expect(state.aiToolApprovalPending.value).toHaveLength(0)
+      expect(fixture.save).toHaveBeenCalledTimes(mode === 'submit' || mode === 'revise' ? 1 : 0)
+      const rows = fixture.snapshotRows()
+      expect(rows.find(item => item['rowid'] === 'A')?.['memo']).toBe(mode === 'revise' ? '人工修订甲' : mode === 'submit' ? '候选甲' : '原甲')
+      expect(rows.find(item => item['rowid'] === 'B')?.['memo']).toBe('原乙')
+    } finally { runner.mockRestore(); scope.stop() }
+  })
+
   it.each(['attachmentBefore', 'attachmentSaved', 'attachmentPending', 'textOnly', 'acceptPlan', 'rejectPlan', 'requirementChanged', 'savedAfterChange', 'unsavedAfterChange', 'treeChanged', 'beforeStart', 'unbound', 'pageBusy', 'doubleClick', 'reopen', 'disposed', 'saved'])('keeps attachment planning tied to one dialog and receipt (%s)', async mode => {
     const fixture = createBlueprintRuntimeDataSet('APP-A', blueprintRoot([], 'APP-A'))
     mockBlueprintScenarioFixture(fixture.dataSet)
@@ -708,7 +782,8 @@ describe('项目策划附件与人工采纳', () => {
         reviewPreview = request.argsPreview
         if (mode === 'acceptPlan') state.approveAiTool(request.id)
         else state.rejectAiTool(request.id, '需求需要修改')
-        approvalStatus = String(await review)
+        const result = await review
+        approvalStatus = result && result !== 'cancel' ? result.decisions[0]?.decision ?? '' : 'cancel'
       }
       const pending = mode === 'reopen' || mode === 'disposed' ? command.beforeFunctionCall?.({
         moduleId:'projectPlanning', moduleInstanceId:'original', instanceId:'original', toolName:'model_script', args:{},
@@ -798,7 +873,7 @@ describe('项目策划附件与人工采纳', () => {
         expect(reviewPreview).toContain('个人文件登记和核对不作为项目材料')
         expect(reviewPreview).toContain('送审输入')
         expect(reviewPreview).toContain('附件正文版本未核验')
-        expect(approvalStatus).toBe(String(mode === 'acceptPlan'))
+        expect(approvalStatus).toBe(mode === 'acceptPlan' ? 'accept' : 'reject')
         expect(state.aiToolApprovalPending.value).toHaveLength(0)
       }
       expect(runner).toHaveBeenCalledTimes(mode === 'attachmentBefore' || mode === 'unbound' || mode === 'pageBusy' || mode === 'requirementChanged' ? 0 : 1)

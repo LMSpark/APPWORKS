@@ -69,9 +69,20 @@ AI用途：排查需求文档到 projectPlanning 的导入链路时，用本模�
       </section>
       <section v-if="state.aiToolApprovalPending.value.length">
         <h3>策划审批</h3>
-        <p>工具执行和蓝图保存分别审批。允许保存将提交下方列出的全部节点变更。</p>
+        <p v-if="reviews.length">逐项选择允许或拒绝。移动和两侧排序一起决定。多项变更须再确认最终清单，中止会放弃本次全部选择。</p>
+        <p v-else>允许执行工具不会自动保存蓝图。保存前还需审查节点差异。</p>
         <pre v-for="item in reviews" :key="item.id" class="project-planning-import__changes">{{ item.argsPreview }}</pre>
-        <AiToolApprovalPanel :pending="state.aiToolApprovalPending.value"
+        <section v-if="reviews.length === 1 && adjustment?.fields.length" class="project-planning-import__files">
+          <DisplayAlert v-if="editIssue" alert-type="error" :description="editIssue" />
+          <h3>拟采纳内容 · {{ adjustment.nodeId }}</h3>
+          <p>可修改下方文字。允许后若有修订，将再次展示提交清单。拒绝会丢弃本项修订。</p>
+          <div v-for="item in adjustment.fields" :key="item.field">
+            <RendererButton v-bind="bindingProps" :label="item.field === 'name' ? '修订名称' : '修订说明'"
+              :disabled="editing" @click="revise(item.field)" />
+            <pre class="project-planning-import__changes">{{ item.value || '（空）' }}</pre>
+          </div>
+        </section>
+        <AiToolApprovalPanel v-if="!editing" :pending="state.aiToolApprovalPending.value"
           @allow="state.approveAiTool" @reject="state.rejectAiTool" @abort="state.abortAiTool" />
       </section>
 
@@ -170,6 +181,32 @@ function handleClose(captured:ImportDialogSession|undefined): void {
 }
 
 const {sparkConsume}=useSparkComponent({type:'project-planning-import'})
+const adjustment = computed(() => props.state.planningAdjustment.value)
+const editing = shallowRef(false), editIssue = shallowRef('')
+watch(adjustment, () => { editIssue.value = '' })
+
+async function revise(field: 'name' | 'memo') {
+  const captured = dialogSession.value, draft = adjustment.value
+  const item = draft?.fields.find(entry => entry.field === field)
+  if (editing.value || !isCurrentDialogSession(captured) || !draft || !item || reviews.value.length !== 1) return
+  const current = () => isCurrentDialogSession(captured) && draft === adjustment.value
+  editIssue.value = ''
+  editing.value = true
+  try {
+    const title = field === 'name' ? '修订名称' : '修订说明'
+    const service = consumeRequiredPageService(sparkConsume,'project-planning-import')
+    const value = await service.showPrompt(`节点 ${draft.nodeId}，修订后仍需确认最终清单。`,title,{defaultValue:item.value})
+    if (value === null || !current()) return
+    if (field === 'name' && !value.trim()) {
+      service.showMessage('名称不能为空，已保留原稿','warning')
+      return
+    }
+    item.value = value
+  } catch {
+    if (current()) editIssue.value = '修订未完成，请重新核对后再决定。'
+  } finally { editing.value = false }
+}
+
 const picking=shallowRef(false), fileIssue=shallowRef('')
 watch(dialogSession,()=>{fileIssue.value=''})
 const fileBlocked=computed(()=>pendingWrite.value || props.state.projectPlanningDocumentUploading.value ||

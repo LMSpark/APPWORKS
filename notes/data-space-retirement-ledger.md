@@ -69,7 +69,7 @@
 | 01-01-05-01 | 01-01-05-01 01-01-05-03 | 01 | [明确平台组合宿主合同](plan-tree/01-01-05-platform-host.md#01-01-05-01)　每次运行取得正确配置、正式来源、执行能力与版本<br>[验证实际使用](plan-tree/01-01-05-platform-host.md#01-01-05-03)　各次入口、绑定、实际页面及结果独立，无需为每个企业复制工程 | - | 2 | 待办 |
 | 01-01-05-02-01 | 01-01-05-02-01 01-01-05-02-02 | 01 | [装配基础运行环境](plan-tree/01-01-05-02-platform-assembly.md#01-01-05-02-01)　平台可启动并定位缺失依赖<br>[按范围注入](plan-tree/01-01-05-02-platform-assembly.md#01-01-05-02-02)　各包取得受限执行能力 | - | 2 | 待办 |
 | 01-01-05-02-03 | 01-01-05-02-03 01-01-05-02-04 01-01-05-02-05 | 01 | [解析启用组合](plan-tree/01-01-05-02-platform-assembly.md#01-01-05-02-03)　使用方可核本次实际生效来源<br>[启动及隔离](plan-tree/01-01-05-02-platform-assembly.md#01-01-05-02-04)　原任务在正确范围运行<br>[交付运行记录](plan-tree/01-01-05-02-platform-assembly.md#01-01-05-02-05)　运维人能按原范围恢复 | 01-01-05-02-01 | 2 | 待办 |
-| 01-02-01-01 | 01-02-01-01 01-02-01-02 | 01 19 | [绑定管理应用](plan-tree/01-02-01-management-binding.md#01-02-01-01)　宿主按绑定装载管理应用<br>[核初始委派](plan-tree/01-02-01-management-binding.md#01-02-01-02)　受托范围有逐应用凭据 | - | 1 | 待办 |
+| 01-02-01-01 | 01-02-01-01 01-02-01-02 | 01 19 | [绑定管理应用](plan-tree/01-02-01-management-binding.md#01-02-01-01)　宿主按绑定装载管理应用<br>[核初始委派](plan-tree/01-02-01-management-binding.md#01-02-01-02)　受托范围有逐应用凭据 | - | 1 | 外部 |
 | 01-02-01-03 | 01-02-01-03 01-02-01-04 | 01 19 | [维护管理关系](plan-tree/01-02-01-management-binding.md#01-02-01-03)　原受托方与接收方分别查可办范围<br>[办理和切换目标](plan-tree/01-02-01-management-binding.md#01-02-01-04)　管理人员只操作当前目标，已发结果仍归原目标 | 01-02-01-01 | 1 | 待办 |
 | 01-02-02-01 | 01-02-02-01 01-02-02-02 | 03 19 | [发现与发起](plan-tree/01-02-02-application-entitlement.md#01-02-02-01)　申请人与授权人得到各自正式事项<br>[核准与拒绝](plan-tree/01-02-02-application-entitlement.md#01-02-02-02)　申请方可查本笔结果 | - | 1 | 待办 |
 | 01-02-02-03 | 01-02-02-03 01-02-02-04 | 03 19 | [按范围开通](plan-tree/01-02-02-application-entitlement.md#01-02-02-03)　使用企业从目录进入并完成获准查询<br>[变更与撤销](plan-tree/01-02-02-application-entitlement.md#01-02-02-04)　原企业与新会话按变更后范围使用 | 01-02-02-01 | 1 | 待办 |
@@ -292,6 +292,21 @@
 
 **接收及复验**　普通实施领取时固定分组、依赖、接收方和同表其他行状态，写入范围研判和实施均接收全部末级项。控制器分别核当次身份、命令和文件，逐项检查新回执内的独立结果行和可定位的仓内证据文件。缺项不暂存，保留现场按原预算纠偏。旧锚点、相邻批次、重复行、空结果或失效文件不能补足本批。链接和行数只证明可追查，实服与业务结论仍按原证据核实。19:13:15 改前 pnpm run typecheck 通过，5 个新增用例定向通过，复核另补相邻标题和无结果反例。最终 python -B -X utf8 tools/appworks-iteration/test_recovery.py -v 实跑 32 项，66.690 秒，退出 0。回执摘要见本机 state.json 的 memberGate。未修改产品及根测试输入，沿用本令原工程门禁。
 <!-- /iteration:ledger -->
+
+<a id="appworks-01-02-01-01-20261230"></a>
+#### 2026-12-30 · 01-02-01-01 管理应用绑定和初始委派
+- 01-02-01-01 组合宿主收到目录与导航根的原应用身份，当前登录企业未被目录企业替换。正式创建归属、运行租户和版本绑定仍缺服务合同和精确回读。[宿主入口](../src/platform-adapters/application-access/lowcode-application-entry.ts) [受控验证](../tests/runtime/auth-nav/navigation/management-application-binding.test.ts)
+- 01-02-01-02 平台治理负责人尚未收到部署方逐应用委派的原次回执和当前关系，不能启用相应受托管理能力。[部署前置](../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-03)
+
+[原节点](plan-tree/01-02-01-management-binding.md#01-02-01-01)与[工作包矩阵](#appworks-current-work)共同适用。第 39 代返回材料未通过增量证据检查。复核发现临时绑定函数只有模拟调用者，未核创建归属，版本仅校验非空。已隔离该候选和原测试，未纳入产品。参考后端全景和工程 e1eccc1b56c225212481ba276302d5e6b288e883 中的 ApplicationOwnershipTransferController、EnterpriseController 及租户判定资料，应用所有权转让、设计副本修复、人员限时委托各有独立对象，均不能替代受托关系证明。未据检索推断服务不存在。
+
+**工程证据**　改前 main 无差异，pnpm run typecheck 退出 0。19:59:46 执行 pnpm exec vitest run tests/runtime/auth-nav/navigation/management-application-binding.test.ts，1 文件 5 项通过，9.53 秒，退出 0。以受控元数据和传输回包走仓内场景、目录 DataView、导航根 DataView、宿主提交前检查及选择回执。检查原应用键、目录请求不借应用头、系统标志不能覆盖宿主拒绝、导航根错属不提交。切租户后无论是否已选新应用，旧选择均失效。未执行生产请求、委派、授权或部署。
+
+**出口复验**　基于 main 0751f5bd70e635aaf4892a646dd619647f89e949，新增测试内容摘要 2eecb07062a93e64eb96ad6180c533e6949cc17d86e95be3bfe0e427c0988d11。计划树静态检查及 pnpm run verify 通过，退出 0。20:03:25 至 20:31:51 默认并发执行 pnpm run test:run，958/960 文件、21941/21943 项通过，退出 1。[设计页](../tests/runtime/page/design/native/design-page/data-space-design-page.graph-layout.test.ts)第 66 行和[数据链路](../tests/runtime/data-space/metadata/chain/data-space-chain.main.test.ts)第 617 行各超时 15 秒。分别用 pnpm exec vitest run 加原路径复验，40 项与 51 项均通过，退出 0。
+
+同一测试输入，实测默认运行出现 11 个工作进程，第二次仅在测试进程设置 VITEST_MAX_WORKERS=4。20:34:24 至 21:09:11 执行 pnpm run test:run，Vitest 计时 2082.61 秒，实测 4 个工作进程，960 文件、21943 项全部通过，退出 0。未改断言、收集范围或超时。现有证据只说明降低并发后该次通过。复验后仅补录本条和度量，执行计划树与文档核验。原结果及各次验证摘要见本机运行记录 bindingRegression。
+
+**恢复**　服务方先提供同一正式版本按应用、创建归属和运行租户定位的绑定与失效合同，独立只读回查后再核本人入口和目标切换。部署方按同一环境提供完整正式平台应用清单、版本、所有权标识、领码科技稳定租户身份及逐应用原次凭据。先逐个回读当前关系，核异主不覆盖、已解除不复活、原结果未知不重发。不借成员或系统菜单推定授权。仅阻断依赖该合同的工作，继续其他独立工作。
 
 <a id="appworks-process-1362"></a>
 

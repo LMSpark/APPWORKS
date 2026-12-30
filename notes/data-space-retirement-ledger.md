@@ -57,7 +57,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 01-01-01-01 | 01-01-01-01 01-01-01-02 | 03 19 | [接收与去重](plan-tree/01-01-01-tenant-lifecycle.md#01-01-01-01)　申请人可定位本次受理<br>[审核与告知](plan-tree/01-01-01-tenant-lifecycle.md#01-01-01-02)　申请人独立读决定和允许展示的原因 | - | 2 | 待办 |
 | 01-01-01-03 | 01-01-01-03 01-01-01-04 | 03 19 | [开通与初始化](plan-tree/01-01-01-tenant-lifecycle.md#01-01-01-03)　企业管理员接企业身份和分项结果<br>[停用与恢复](plan-tree/01-01-01-tenant-lifecycle.md#01-01-01-04)　成员下次访问和重新登录反映新状态 | 01-01-01-01 | 2 | 待办 |
-| 01-01-02-01 | 01-01-02-01 01-01-02-02 | 01 | [注册、登录与恢复](plan-tree/01-01-02-identity-session.md#01-01-02-01)　本人从冷会话取得正确企业入口<br>[传输与身份隔离](plan-tree/01-01-02-identity-session.md#01-01-02-02)　目录及应用只接收本域响应 | - | 1 | 待办 |
+| 01-01-02-01 | 01-01-02-01 01-01-02-02 | 01 | [注册、登录与恢复](plan-tree/01-01-02-identity-session.md#01-01-02-01)　本人从冷会话取得正确企业入口<br>[传输与身份隔离](plan-tree/01-01-02-identity-session.md#01-01-02-02)　目录及应用只接收本域响应 | - | 1 | 已验 |
 | 01-01-03-01 | 01-01-03-01 01-01-03-03 | 01 02 | [明确应用壳与导航合同](plan-tree/01-01-03-application-shell.md#01-01-03-01)　获准人员进入正确租户与应用的目标任务<br>[验证实际使用](plan-tree/01-01-03-application-shell.md#01-01-03-03)　仅目标入口有效时才进入，目录不伪造业务应用 | - | 2 | 待办 |
 | 01-01-03-02-01 | 01-01-03-02-01 | 01 02 | [公共与企业入口](plan-tree/01-01-03-02-navigation-entry.md#01-01-03-02-01)　组合宿主取得当前执行范围 | - | 2 | 已验 |
 | 01-01-03-02-02 | 01-01-03-02-02 | 01 02 | [投影应用导航](plan-tree/01-01-03-02-navigation-entry.md#01-01-03-02-02)　获准人员看到当前可见任务 | - | 2 | 已验 |
@@ -229,6 +229,21 @@
 | 05-02-01 | 05-02-01 05-02-03 05-02-04 | 04 20 | [信息展示](plan-tree/05-02-interaction.md#05-02-01)　用户在列表与详情看到各自获准信息，脱敏值只按许可展示<br>[选择与定位](plan-tree/05-02-interaction.md#05-02-03)　页面收到符合约定的目标或空选，级联消费显式值或选中键<br>[动作与反馈](plan-tree/05-02-interaction.md#05-02-04)　本人可区分未提交、等待、失败、部分完成、待核和已确认 | - | 2 | 待办 |
 | 05-02-02-01 | 05-02-02-01 05-02-02-02 | 04 20 | [字段能力消费](plan-tree/05-02-02-field-input.md#05-02-02-01)　表单按原查询显示可用操作<br>[输入与校验反馈](plan-tree/05-02-02-field-input.md#05-02-02-02)　编辑者获得可修正错误或有效改项 | 05-01-03-02-03 | 2 | 待办 |
 <!-- /iteration:orders -->
+
+<a id="appworks-01-01-02-01-20261230"></a>
+#### 2026-12-30 · 01-01-02-01 注册、登录与恢复工程交接
+
+[原节点](plan-tree/01-01-02-identity-session.md#01-01-02-01)与[工作包矩阵](#appworks-current-work)共同适用。主责为认证服务负责人，接收人为本人冷会话入口、登录页及后继企业入口。本批补核认证工程证据和正式网关的公开企业目录读取，未触发真实写入、审批、授权或部署。
+
+**正常、拒绝与反例**　正常场景覆盖公开企业目录、账号登录、冷会话恢复和企业落点；拒绝场景覆盖非法密码/验证码/企业原键、明确注册拒绝、未知注册回执、过期或损坏会话；反例覆盖后继登录、退出、换企业、换人、应用变化和迟到响应。结果均按当前会话/应用/导航归属判断，未知注册保留原命令，不自动重发。
+
+**工程证据**　改前 `pnpm run typecheck` 退出 0。控制器接管后按相同目标独立执行 `pnpm exec vitest run 'src/platform-adapters/api/platform/resources/auth/tests/platform-auth-resource.test.ts' 'src/platform-adapters/api/platform/lowcode-platform-api.test.ts' 'src/platform-adapters/api/lowcode-api.test.ts' 'tests/app/views/platform/login-view.test.ts' 'tests/app/services/project/enterprise-landing.test.ts' 'tests/runtime/auth-nav/navigation/auth-state-guard.test.ts' 'tests/runtime/auth-nav/navigation/navigation-refresh-lifecycle.test.ts'` 退出 0，7 文件 286 项全部通过（18:18:34，23.31 秒）。证据覆盖注册/登录命令、登录响应归一化、企业原键、冷启动、会话刷新、退出、应用消费以及导航迟回隔离。
+
+**调用失败与恢复**　直接运行 `pnpm exec vitest run ...` 被环境报告命令不可识别；正式脚本默认配置加载又因未批准目录 `node_modules/.vite-temp` 写入 EPERM 退出，均未改变仓内目标文件。原执行记录称使用 `test:run` 加 `--configLoader runner` 通过。第 20 代在保存检查点时中断，未持久化 CLI 最终退出码，工程结论采用上列独立补验。未重发业务操作，环境失败不计业务纠偏预算。
+
+**实服只读补证**　17:59:10（本机时间）以匿名身份装配登录页 `config/pages/platform/login/pagedata.json`，由 `PlatformAuthResource` 绑定 `EnterpriseCatalog@default`，仅刷新该 DataView 一次。经 `POST /api/DataOperation/GetBaseData` 读取 `Base_Enterprise_Info` 的 `rowid / ShortCName / ShortName`，未带授权、Cookie 或应用头。HTTP 与业务码均为 200，视图无加载错误，返回 13 行，原键、英文简称各 13 个不同值，必核项无缺失。13 行的英文简称在前端投影均不可写，读取后仍为匿名。只证明本次公开查询及其消费，未验证全库覆盖或服务端写拒绝。
+
+**三阶段边界**　工程实现与定向验证本轮已验；正式服务阶段仍缺真实注册原请求键与终态、有效默认应用成员、真实跨企业切换及撤权后旧实例证据；独立业务接收、部署版本和运维签收未执行。责任方提供材料后，恢复第一步是在同一目标版本以获准人员冷开原入口，按原请求/会话键只读回读本人、企业原键和入口结果；未知原操作只查原次，不重发注册或登录。本锚点是本轮唯一新增回执。
 
 <!-- iteration:ledger -->
 <a id="appworks-iteration"></a>

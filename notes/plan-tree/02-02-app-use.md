@@ -44,6 +44,10 @@
 
 ## 验收标准
 
+2026-12-30 工作令 02-02-01（本地定向验证，正式使用待外部取证）。建设人新增、编辑和回读时核对创建企业与创建人。原值变化时阻止写入或停止后继办理。使用人只从已保存蓝图和本人的匹配授权中取得业务首页候选。未发布、目标或主场景不符、维护中的节点均不进入业务菜单。无业务授权时，同路径的系统设计页仍可作为设计入口，不能据此获得个人业务入口。嵌入和弹窗节点撤权后不由设计菜单补回。目录切换、同键异应用、原创建归属和隐藏入口的本地证据见[企业应用管理交接](../data-space-retirement-ledger.md#appworks-02-02-01-20261230)。
+
+企业应用负责人按本节点的企业使用申请、直授、开通与撤销合同，以及应用创建与每项数据宿主的正式绑定合同接收。待服务方提供原使用关系、适用版本、数据宿主和双方独立会话，再由建设人、使用人和验收人核同一应用的个人入口、正式查询、撤销后已开与新开访问，并确认另一应用不受影响。
+
 2026-12-19 第 1145 批（02-02-03，本地验证）。工作包 02，FR-19-03。[关联数据库](../../src/views/features/application/application-context/ui/application-database-relations-content.vue#L53)只从本次完整、未额外筛选的目录显示可读详情。查询失效时撤下地址和端口，读取失败或不完整可[单独重读目录](../../src/views/features/application/application-context/ui/application-database-relations-content.vue#L163)。[独立页和管理弹窗](../../tests/runtime/application/application-manager/application-database-picker.test.ts#L398)分别验证收窄、请求失败、缺总数和恢复后显示新地址，全程零写入。通用资源共享及跨应用撤销仍待服务合同。
 
 2026-12-19 第 1144 批（02-02-02，本地验证）。工作包 03，FR-03-04、G-04。[申请详情](../../src/views/features/application/enterprise-app-auth-application/ui/my-app-auth-request-page.vue#L311)与[双方提交结果](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-submission-result.vue#L130)在查询条件改变、尚未刷新时立即撤下旧状态、进入按钮与决定核对结论，保留保存回执。[申请方](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L328)旧按钮零读取且不导航，重读原键显示已撤销。[审核方](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-handoff.test.ts#L181)按原键恢复核对，全程只提交一次。跨企业同键映射、并发条件及实际撤销强制仍待实服。

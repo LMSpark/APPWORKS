@@ -83,7 +83,7 @@
 | 01-04-01-03 | 01-04-01-03 | 18 | [中断接续和反馈](plan-tree/01-04-01-operations.md#01-04-01-03)　接续人知道可办事项及禁止动作 | - | 8 | 待办 |
 | 02-01-01 | 02-01-01 | 17 | [企业资料和配置](plan-tree/02-01-organization.md#02-01-01)　本企业经办人核回执、重读，使用者另查新旧会话生效值 | - | 6 | 待办 |
 | 02-01-02-01 | 02-01-02-01 02-01-02-02 | 17 | [主数据和任职](plan-tree/02-01-02-organization.md#02-01-02-01)　企业目录独立查到该次变更<br>[人员引用与跨应用选择](plan-tree/02-01-02-organization.md#02-01-02-02)　业务应用获得本次可用人员 | - | 6 | 待办 |
-| 02-02-01 | 02-02-01 | 02 19 | [企业应用管理](plan-tree/02-02-app-use.md#02-02-01)　建设人进入获准维护范围，使用人只见本人适用入口 | - | 1 | 待办 |
+| 02-02-01 | 02-02-01 | 02 19 | [企业应用管理](plan-tree/02-02-app-use.md#02-02-01)　建设人进入获准维护范围，使用人只见本人适用入口 | - | 1 | 外部 |
 | 02-02-02 | 02-02-02 | 03 19 | [申请、开通与撤销](plan-tree/02-02-app-use.md#02-02-02)　使用人验证初始化、模块、个人导航和实际查询，再核撤销 | - | 1 | 待办 |
 | 02-02-03 | 02-02-03 | 04 19 | [企业资源管理与共享](plan-tree/02-02-app-use.md#02-02-03)　消费应用在自身执行域使用获准视图，记录实际来源 | - | 1 | 待办 |
 | 02-03-01 | 02-03-01 02-03-02 | 17 19 | [企业内部事务](plan-tree/02-03-administration.md#02-03-01)　本企业按原对象查办理结果，内部列表只反映内部事务<br>[进入平台管理应用](plan-tree/02-03-administration.md#02-03-02)　经办人按目标的正式来源办理并在原范围重读结果 | 01-02-01-01 | 6 | 待办 |
@@ -298,6 +298,18 @@
 
 **控制器验收**　21:13:12 改前 pnpm run typecheck 退出 0。首轮 9 项定向检查有 3 项失败、5 项报错、1 项通过。修正输出流连接丢失首条失败位置后，9 项通过。另加两项边界检查，21:15:38 执行 python -B tools/appworks-iteration/test_recovery.py -v，43 项通过，69.001 秒，退出 0。见本机状态 controllerGate 和 parallelRefs。仅改控制脚本及记录，根测试相关输入未变，沿用上批 21943 项及工程门禁。真实接续效率按后续独立轮次核，未模拟用户重启。
 <!-- /iteration:ledger -->
+
+<a id="appworks-02-02-01-20261230"></a>
+#### 2026-12-30 · 02-02-01 企业应用管理
+- 02-02-01 企业应用负责人、建设人和使用人核对[个人业务首页候选](../tests/runtime/auth-nav/navigation/lowcode-runtime-navigation.test.ts#L1174)、[内部入口撤权及跨应用隔离](../tests/runtime/auth-nav/navigation/navigation-entry-identity.test.ts#L91)与[创建归属](../tests/runtime/application/application-manager/application-create-receipt.test.ts#L99)。本地验证覆盖拒绝与恢复，独立验收方仍需核正式使用关系、个人业务查询和其余应用不受影响。
+
+**本批证据与边界**　第 66 代实施回报为 8 个文件、356 项。回报列出 `tests/app/lowcode/resources/application/lowcode-application-catalog.test.ts`、`tests/app/views/app/app-list-dataview.test.ts`、`tests/app/services/project/application-switch.test.ts`、`tests/runtime/auth-nav/navigation/lowcode-runtime-navigation.test.ts`、`tests/runtime/auth-nav/navigation/project-navigation-guard.test.ts`、`tests/runtime/auth-nav/navigation/blueprint-maintenance-routes.test.ts`、`tests/runtime/app/app-list-dataview-binding.test.ts`及授权资源同组测试，未单列第八份文件路径，未将该汇总作为独立签收。首次调用 `pnpm exec vitest run ...` 因未找到 vitest 入口退出 1，直接调用 Vitest 又因默认配置加载要写未批准的 `node_modules/.vite-temp` 返回 EPERM；改用 `node node_modules/vitest/vitest.mjs run --configLoader runner ...` 运行同一组输入并复验 356/356 通过。正常、拒绝和反例均为本地工程夹具证据，未触发实服写入。C-04 缺正式关系/申请键、并发裁决、初始化与撤销后访问的独立会话和回读；C-07 缺同应用跨使用范围版本、数据宿主及实际业务查询回读。现行矩阵本行标为外部，不把目录或导航夹具通过折算为企业应用管理业务验收。
+
+**本地复核**　main 基线 876243b05d892637205289d65631f10acd3d739a，改前干净。23:46:03 pnpm run typecheck 退出 0。业务候选只来自本人获准的蓝图节点。相同路径的系统设计页可在业务候选为空时保留，不构成业务授权。另查应用维护时等待人员读取期间的原列表是否还有效，按应用创建维护主责 03-01-01 核验，未据此判定越权或丢失草稿。
+
+**补验与纠偏**　12 月 31 日 00:05 静态计划树检查退出 1。复核同一候选得到相同输出摘要，定位到节点正文含平行合同编号。已改用合同全称。另用 pnpm exec vitest run 对上列内部入口和创建归属两文件按标题筛选，10 项通过，68 项未选，39.07 秒，退出 0。企业和创建人各在新增、编辑、回读三个时点核对。归属被改时禁止写入，回读不符不派发依附操作，仅核原提交。另四项覆盖隐藏子项两种打开方式、不同应用同键及申请目标与执行应用分离。过滤条件和输出摘要见运行记录 managementEntryProof。仅将合同、接口元数据和本项独立验收文件作为外部输入，共用节点或台账更新不触发本项复办。
+
+**恢复条件**　服务方提供同一应用键的建设人和使用人独立会话、正式应用导航、本人适用入口、实际业务查询及撤销后已开/新开访问样本后，按 [C-04](../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-04) 和 [C-07](../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-07) 只读复验本批正常、拒绝与反例；在此之前不新增适配器、不发起业务写入、不将本行改为已验。
 
 <a id="appworks-01-02-02-01-20261230"></a>
 #### 2026-12-30 · 01-02-02-01 申请内容、原键和结果回读

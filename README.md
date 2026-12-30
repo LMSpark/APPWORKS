@@ -2,7 +2,7 @@
 
 > SPARK 融合平台的应用工场，面向 Vue 3 和 Element Plus，内置数据视图、权限策略和受约束的 AI 配置生成能力
 
-**AppWorks 现行项目策划**从[新项目计划树](notes/plan-tree/00-appworks-plan.md)进入。[完整策划资料](docs/architecture/appworks-project-planning/README.md)覆盖多租户应用建设、发布、运行与运维。
+**项目实施**从[总计划与持续实施目标](notes/plan-tree/00-appworks-plan.md#持续实施目标)进入。按[策划与验收依据](docs/architecture/appworks-project-planning/README.md#按问题选择依据)核需求、合同和交付条件，在[实施与验收台账](notes/data-space-retirement-ledger.md#appworks-current-work)查当前范围和实际证据。
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-blue.svg)](https://www.typescriptlang.org/)
 [![Vue 3](https://img.shields.io/badge/Vue-3.5-brightgreen.svg)](https://vuejs.org/)
@@ -246,15 +246,7 @@ SPARK 不直接把原始 JSON 丢给组件，而是通过 DataSet、DataTable、
 
 ## 🤝 贡献
 
-欢迎提交 Issue 和 Pull Request！请确保：
-
-1. 遵循现有的代码规范和 TypeScript 严格模式
-2. 添加相应的测试用例
-3. 更新相关文档
-4. 提交前运行 `pnpm run verify && pnpm run test:run`
-5. 提交信息遵循 Conventional Commits，格式示例：`feat(spark-data): add X`。
-   - 允许的 scope：`deps`, `docs`, `scripts`, `spark-data`, `spark-app`, `spark-ai`, `spark-component`, `spark-utils`, `spark-project-model`。
-   - 详情与示例见 `CONTRIBUTING.md`（新增）。
+欢迎提交 Issue 和 Pull Request。请按[贡献说明](CONTRIBUTING.md)核对变更范围、提交格式和适用检查。代码变更需覆盖实际调用方并同步相关测试和文档。纯文档修编核实引用和相关静态检查。代理按[全仓规约](AGENTS.md)确认授权与交付分支。
 
 ## 📄 许可证
 

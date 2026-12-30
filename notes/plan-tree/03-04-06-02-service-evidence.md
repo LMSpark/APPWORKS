@@ -52,6 +52,12 @@
 
 ## 验收标准
 
+**服务依据修编（03-04-06-02-03）**　工作包 05，本地一批，限登记工具、合同、对应测试与引用。服务适配及合同审查人员按[接口说明](../../backend-api-contracts/README.md#怎样核对一条调用)核对。元数据同步在控制器同一声明接受 POST 与兼容 GET。两者均写入，类型表与[当前适配器](../../src/platform-adapters/resources/database/dataset-extensions.ts#L551)采用 POST。旧工具只取首项，漏列 GET。现按显式方法分别登记，消费端识别两个路径候选。保留原有单方法登记，未改宿主请求或派发实服操作。
+
+本地改前类型基线通过。[登记回归](../../tests/scripts/lowcode-endpoints.test.ts)改前 2 项按预期失败，改后连同同步装配、表视图操作及目录入口共 4 文件 174 项通过。另验[消费端扫描](../../tests/scripts/lowcode-consumers.test.ts) 10 项通过。79 个类型化条目逐一对应参考控制器、路径和方法。原 49 处登记取证链接仍指向同一内容。部署、个人授权和实际写回按原合同另验。
+
+**2026-12-30 本地核验**　主仓 `main` 基线与三个正式远端均为 `7b4042f7facf75da7e037796bbb24436276413cb`。登记生成、定向复验、`pnpm run verify` 与计划树静态核验均退出 0。登记为 626 条方法与路径映射、266 处消费端表达式。根门禁另列两项模型警告与 92 项页面复核提示。共享主仓另有流程工作在途，既有全量运行早于本次合同修订，未计入本次结果。未提交、推送或作实服签收。
+
 2026-12-25 只读实服回读（03-04-06-02）。现有网关 `GetData` 成功外壳含 `data.Count/Items/hasNextPage`、`primaryKeyField`、`allowAdd`、`lingma_sys_key`。目录行权限载荷为对象，通道为 `d/e/h/m`。空结果是 Code 200 且 Count 0，不是失败。未登录查询失败为 Code 500。未写业务数据。双企业范围与缺载荷行仍待更多样本。
 
 2026-12-17 第 836 批（03-04-06-02-04，本地）。[申请核验](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L278)区分未提供新增键映射与映射矛盾。[五例对照](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L149)中，提交键不符、重复映射或关系键含首尾空白时，不展示成功卡、不发起回读，保留原申请核验入口。已确认新增但未提供映射时提示缺少关系键。唯一有效映射只按返回的正式键查询一次。五例均只提交一次。夹具模拟原次查询结果，服务方仍须提供正式请求键、终态及跨模型关系键映射。

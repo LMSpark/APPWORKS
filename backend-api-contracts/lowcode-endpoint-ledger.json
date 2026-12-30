@@ -4,10 +4,10 @@
   "generationMode": "read-only-static-characterization",
   "limitations": [
     "Records Spring mapping annotations from source; runtime gateway rewrites and Nacos routing are not inferred.",
-    "ANY means RequestMapping did not declare a single HTTP method.",
+    "Explicit RequestMethod values are indexed separately. ANY means no method was resolved from the annotation.",
     "Authentication, transaction, database and response semantics require linked source or behavior fixtures."
   ],
-  "endpointCount": 625,
+  "endpointCount": 626,
   "endpoints": [
     {
       "method": "GET",
@@ -4487,6 +4487,16 @@
       "sourceFile": "lowcode-mainbody/src/main/java/com/htong/controller/TableFieldController.java",
       "sourceLine": 120,
       "evidence": "@PostMapping(\"SyncData\")",
+      "confidence": "source-characterized"
+    },
+    {
+      "method": "GET",
+      "path": "/api/Table/SyncMetaData/{db}/{table}",
+      "controller": "TableFieldController",
+      "handler": "SyncMetaData",
+      "sourceFile": "lowcode-mainbody/src/main/java/com/htong/controller/TableFieldController.java",
+      "sourceLine": 81,
+      "evidence": "@RequestMapping( value = \"SyncMetaData/{db}/{table}\", method = {RequestMethod.POST, RequestMethod.GET})",
       "confidence": "source-characterized"
     },
     {

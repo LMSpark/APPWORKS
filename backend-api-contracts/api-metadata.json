@@ -1,7 +1,7 @@
 {
   "name": "lowcode-jdk17-backend-api",
   "source": "E:\\lowcode-jdk17",
-  "baseApplication": "apps/metadata",
+  "baseApplication": ".",
   "contractFiles": {
     "models": "./common.ts",
     "endpoints": "./endpoints.ts",
@@ -9,11 +9,11 @@
   },
   "serializationRules": [
     "字段名保留后端 Jackson 实际 JSON 名称，包括大小写和下划线",
-    "AjaxResult 使用 Code、Message、Result、Type、Extras、Time",
+    "AjaxResult 的 Code 为必填数字，Message、Result、Type、Extras、Time 按操作核实",
     "FlowBackInput 的 JSON 字段是 flowObjId，不是 Java 语义名 wfId",
     "SyncDataRequest 使用 source_db、source_table、target_db、target_table",
     "CodeNodesList 使用 codeNodesList",
-    "未声明专用 DTO 的 Map/list 参数保留为 Record<string, unknown>"
+    "动态对象按接口约定保留原字段，列表按实际元素类型保留数组结构"
   ],
   "responseKinds": {
     "ajax": "AjaxResult<T>",

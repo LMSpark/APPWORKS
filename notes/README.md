@@ -5,7 +5,7 @@
 - **新方案**从唯一的[编号计划树](plan-tree/00-appworks-plan.md)进入，按平台、企业、应用、页面和标准组件展开。组合宿主、应用项目和包项目都归入相应的业务任务。
 - **合并前的文件**由 Git 保存。计划树迁入本目录前的项目策划、SmartBid 任务书和 ClassModel 路线图，可从[迁移前提交](https://github.com/LMSpark/spark-view-vue/tree/9ebd807acf21d1b12e6e196d94bd0fcf4702367e)回查。用 `git ls-tree -r --name-only 9ebd807acf21d1b12e6e196d94bd0fcf4702367e -- docs/architecture/appworks-project-planning docs/smart-bid packages/spark-ai/docs/class-model` 查原路径。
 - **既有执行与取证**从[唯一实施台账](data-space-retirement-ledger.md)接续。按[工作包承接索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md#5-既有执行与取证资料)定位仍在使用的原章节。
-- **正在使用的规程**由[计划树核验](verify-appworks-plan-tree.md)和[A–F 正式验收接续](formal-acceptance-recovery.md)维护，按现行工作包和实施台账接续。
+- **正在使用的规程**由[计划树核验](verify-appworks-plan-tree.md)和[A–F 正式验收接续](formal-acceptance-recovery.md)维护。后者标为草案，只用于定位取证步骤。验收条件按[业务验收与回归](../docs/architecture/appworks-project-planning/project-governance-regression.md)核实，按现行工作包和实施台账接续。
 - **旧编号取证正文**从[发布基线 8a21ca4c7](https://github.com/LMSpark/spark-view-vue/tree/8a21ca4c7540e838ef8d77d273131dfc6eb304cb/notes)回查，原章节由承接索引逐条直达。
 - **旧专题计划和研读**通过[工作包承接索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md#5-既有执行与取证资料)查原文及待验事项。实施按现行编号计划树和台账推进。
 - **退役编号计划与历史台账**从[已推送的 Git 保底提交](https://github.com/LMSpark/spark-view-vue/commit/492238393258a6ed01c0599d993687de73f97a89)回查。可用 `git show <提交>:<原路径>` 在主仓读取原文。

@@ -79,11 +79,11 @@ const p = (
 ): ApiParameter => ({ name, location, type, required, description, defaultValue });
 
 /**
- * 后端接口完整注册表。
+ * 后端类型化接口表，仅覆盖已建模的条目。
  *
  * 每个条目标明所属控制器、HTTP 方法、路径、参数（名称/位置/类型/必填/含义）
- * 和响应类型。响应外壳统一为 AjaxResult，但 Result 内部结构由具体业务决定，
- * 故多数标为 AjaxResult<unknown>。
+ * 和响应类型。标准 JSON 使用 AjaxResult，具体业务决定 Result 的结构。
+ * AjaxResult<unknown> 的结果需要在运行时核验。二进制流、事件流及纯状态响应分别处理。
  *
  * 响应类型分类：
  * - `AjaxResult<T>`：标准 JSON 响应外壳，T 为 Result 内部结构。
@@ -725,9 +725,9 @@ export const backendApiEndpoints = [
   {
     id: "table.syncMetadata",
     controller: "TableFieldController",
-    method: "GET",
+    method: "POST",
     path: "/api/Table/SyncMetaData/{db}/{table}",
-    summary: "同步指定数据库表的元数据。",
+    summary: "按物理表更新字段元数据并清理缓存。旧客户端兼容 GET，两种方法均会写入。",
     parameters: [
       p("db", "path", "string", true, "数据库标识。"),
       p("table", "path", "string", true, "数据表名称。"),

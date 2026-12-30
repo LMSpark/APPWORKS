@@ -1673,7 +1673,7 @@
       "sourceFile": "src/platform-adapters/resources/database/dataset-extensions.ts",
       "sourceLine": 551,
       "scope": "app-composition",
-      "pathCandidateCount": 1
+      "pathCandidateCount": 2
     },
     {
       "expression": "/api/Db/testConnection",

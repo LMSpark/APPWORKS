@@ -40,7 +40,8 @@ function firstQuotedValue(argumentsText) {
   return /["']([^"']*)["']/.exec(argumentsText)?.[1] ?? ''
 }
 
-function mappingMethod(annotation, argumentsText) {
+// Spring can bind one handler to several methods. Each is a separate path candidate.
+function mappingMethods(annotation, argumentsText) {
   const direct = {
     GetMapping: 'GET',
     PostMapping: 'POST',
@@ -48,8 +49,10 @@ function mappingMethod(annotation, argumentsText) {
     DeleteMapping: 'DELETE',
     PatchMapping: 'PATCH',
   }[annotation]
-  if (direct !== undefined) return direct
-  return /RequestMethod\.(GET|POST|PUT|DELETE|PATCH)/.exec(argumentsText)?.[1] ?? 'ANY'
+  if (direct !== undefined) return [direct]
+  const declaration = /\bmethod\s*=\s*(\{[^}]*\}|[^,]+)/.exec(argumentsText)?.[1] ?? ''
+  const methods = new Set(Array.from(declaration.matchAll(/\bRequestMethod\.(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|TRACE)\b/g), match => match[1]))
+  return methods.size ? [...methods] : ['ANY']
 }
 
 function joinPath(base, child) {
@@ -90,8 +93,7 @@ async function buildLowcodeLedger() {
       if (handler === null) continue
       const annotation = match[1]
       const argumentsText = match[2] ?? ''
-      endpoints.push({
-        method: mappingMethod(annotation, argumentsText),
+      const mapping = {
         path: joinPath(basePath, firstQuotedValue(argumentsText)),
         controller,
         handler,
@@ -99,7 +101,8 @@ async function buildLowcodeLedger() {
         sourceLine: lineNumber(source, offset),
         evidence: match[0].replace(/\s+/g, ' ').trim(),
         confidence: 'source-characterized',
-      })
+      }
+      for (const method of mappingMethods(annotation, argumentsText)) endpoints.push({ method, ...mapping })
     }
   }
   endpoints.sort((left, right) => left.path.localeCompare(right.path) || left.method.localeCompare(right.method))
@@ -109,7 +112,7 @@ async function buildLowcodeLedger() {
     generationMode: 'read-only-static-characterization',
     limitations: [
       'Records Spring mapping annotations from source; runtime gateway rewrites and Nacos routing are not inferred.',
-      'ANY means RequestMapping did not declare a single HTTP method.',
+      'Explicit RequestMethod values are indexed separately. ANY means no method was resolved from the annotation.',
       'Authentication, transaction, database and response semantics require linked source or behavior fixtures.',
     ],
     endpointCount: endpoints.length,

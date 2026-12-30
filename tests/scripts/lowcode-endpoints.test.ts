@@ -1,6 +1,20 @@
 import {readFileSync} from 'node:fs'
 import {expect, it} from 'vitest'
 import {isRecord} from '@spark-appworks/spark-utils'
+import {backendApiEndpoints} from '../../backend-api-contracts'
+
+it('keeps both metadata sync mappings and advertises POST for new writes', () => {
+  const path = '/api/Table/SyncMetaData/{db}/{table}'
+  const source: unknown = JSON.parse(readFileSync('backend-api-contracts/lowcode-endpoint-ledger.json', 'utf8'))
+  if (!isRecord(source) || !Array.isArray(source['endpoints'])) throw Error('Missing endpoint list')
+  const methods = source['endpoints'].filter(isRecord)
+    .filter(item => item['controller'] === 'TableFieldController' && item['path'] === path)
+    .map(item => item['method'])
+  expect(methods.sort()).toEqual(['GET', 'POST'])
+  expect(backendApiEndpoints.find(entry => entry.id === 'table.syncMetadata')).toMatchObject({
+    controller: 'TableFieldController', path, method: 'POST',
+  })
+})
 
 it('indexes handlers behind long OpenAPI descriptions used by data, navigation and catalog views', () => {
   const data: unknown = JSON.parse(readFileSync('backend-api-contracts/lowcode-endpoint-ledger.json','utf8'))
@@ -44,6 +58,9 @@ it('records encoded host and package references and follows actual PDF dispatch 
     row['scope'] === 'app-composition')
   if (!isRecord(pdf)) throw Error('Missing PDF template')
   expect(pdf['method']).toBe('POST')
+  expect(consumers).toContainEqual(expect.objectContaining({
+    expression: '/api/Table/SyncMetaData/{dynamic}/{dynamic}', scope: 'app-composition', pathCandidateCount: 2,
+  }))
   expect(consumers).toContainEqual(expect.objectContaining({
     expression: '/api/ai/sessions/{dynamic}/turn/append', scope: 'package', pathCandidateCount: 2,
   }))

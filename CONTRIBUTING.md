@@ -4,23 +4,16 @@
 
 ## 开发准备
 
-- 克隆仓库并安装依赖：
-  ```bash
-  git clone <repo>
-  pnpm install
-  ```
-- 本地开发：
-  ```bash
-  pnpm run dev
-  ```
+按[根规约](AGENTS.md)在指定主仓和分支工作。Node 与 pnpm 版本取自 [package.json](package.json) 的 `engines` 与 `packageManager`。修改前检查分支、暂存与未提交内容，不覆盖其他任务。在无监听的工作令中，不启动开发、预览、代理或模拟服务。
 
 ## 质量检查（必须通过）
 
-在提交或打开 PR 之前，请确保：
+代码及结构性配置按[根规约的工程门禁](AGENTS.md#9-代码门禁与验证命令)验证，实际脚本以根及所属包清单为准。
 
 - 类型检查：`pnpm run typecheck`
 - 静态检查（ESLint）：`pnpm run lint`
-- 单元测试：`pnpm run test:run`
+- 每批做定向与受影响消费者验证。定版执行 `pnpm run verify` 及一次 `pnpm run test:run`。`verify` 含类型、Lint 和规则检查，不含根全量。`test:all` 包含根全量与独立包测试，同一候选不要重复跑根全量。
+- 纯文档修改核 `pnpm run verify:docs`、相关静态核验和差异。记录实际运行结果，未运行的业务测试不列通过。
 
 ## 提交信息规范（Conventional Commits）
 
@@ -47,16 +40,21 @@ feat(spark-data): add createDataView factory
 - update API docs and tests
 ```
 
-## Pull Request 指南
+## 提交与三端交付
 
-- 将变更推送到 feature 分支并发起 PR 到主分支或目标分支
-- PR 描述应包含变更说明、关联 Issue（如有）、兼容性与迁移信息（若破坏性变更）
-- 添加或更新相应的测试和文档
+提交、推送须有对应的明确授权。只暂存已验证且归本任务的内容。按[主仓交付要求](AGENTS.md#3-工作区与-git-安全)从本地 `main` 固定同一完整提交，在可安全快进时更新以下引用。
+
+| 远端 | 正式分支 | 独立回读 |
+| --- | --- | --- |
+| origin | main | `git ls-remote origin refs/heads/main` |
+| gitlab | 1031 | `git ls-remote gitlab refs/heads/1031` |
+| github | master | `git ls-remote github refs/heads/master` |
+
+三端完整哈希均等于本次本地提交才确认代码交付。中断后先查已成功的步骤，仅补缺失端。分叉、回读失败或无法隔离无关改动时保留现场，不强推、不改写历史。建分支或创建 PR 按用户另行要求执行。
 
 ## 其他约定
 
-- 提交前请运行 `pnpm run verify`（typecheck + lint + verify:rules；不预构建 packages dist）
-- 发布 npm 包或验证 dist 产物前运行 `pnpm run verify:dist`（含 `build:packages`）
+- 核验构建与发布产物时按根脚本执行 `pnpm run build`、`pnpm run verify:dist`，线上版本及实际业务另验。
 - 对于 Breaking Change，请在 PR 标题或正文中明确标注并在 CHANGELOG 中记录
 
 感谢你的贡献 — 任何问题请先在 Issue 中讨论。

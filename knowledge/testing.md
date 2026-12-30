@@ -1,16 +1,13 @@
 # 测试
 
-### 验证有固定顺序
+### 验证节奏
 
-- **场景**：AI 修改代码后需要运行验证
-- **规则**：必须按此顺序验证：1) `pnpm run typecheck` → 2) `pnpm run lint` → 3) `pnpm run test:run`。禁止跳过 typecheck 直接跑测试，禁止连续改多个点后再统一验证。
-- **违反后果**：跳过 typecheck → 类型错误在运行时才暴露，定位成本高；批量验证 → 难以定位是哪个改动导致失败
+- 改代码前执行 `pnpm run typecheck` 记录基线。改动后尽早跑定向烟测及受影响的包和消费者。每份工作令或阶段出口只对定版候选运行一次根全量。候选、输入及适用范围未变时复用有效结果。
+- 公共行为重构用 `pnpm run verify:cross-layer <包内用例> <消费者用例>`，两侧须实际执行并验证同一个业务合同。无参数的历史配对不代表本次覆盖。
 
 ### verify:rules 可拆项运行
 
-- **场景**：`pnpm run verify:rules` 失败，需要定位是哪一项
-- **规则**：十三项检查可单独运行：`verify:arch`、`verify:deps`、`verify:pages-config`、`verify:ai-codegen`、`verify:docs`、`verify:class-model`、`verify:workflow-designs`、`verify:lowcode-contracts`、`verify:ai-model`、`verify:project-blueprint-ssot`、`verify:ajax-result-parity`、`verify:send-code-parity`、`verify:wire-query-parity`。`pnpm run verify` = typecheck + lint + verify:rules 全量门禁。
-- **违反后果**：只知道全量失败不知道哪一项 → 排查方向错误
+[根脚本](../package.json) 的 `scripts.verify:rules` 给出当前子项和顺序，按调用的工具追查真实规则。不能用手写清单或旧数量代替当前脚本。区分 `verify`、`verify:rules`、根全量测试和包级测试的覆盖范围。
 
 ### verify:rules 可能被既有 arch 问题提前阻断
 
@@ -18,17 +15,11 @@
 - **规则**：先记录 `verify:arch` 的既有阻断项，再对本次触及的规则域运行定向命令（例如改了 codegen 规则或公共出口时补跑 `pnpm run verify:ai-codegen`），确认本次新增文件没有继续增加违规。
 - **违反后果**：只看 `verify:rules` 总失败会误判本次改动；不跑定向命令又可能漏掉新增违规。
 
-### 测试目录同样受文件数限制
+### 测试归属与包级命令
 
-- **场景**：在 `tests/` 或包内 `__tests__/` 新增测试文件
-- **规则**：超过 10 个测试文件时必须按被测模块拆分子目录。不要把所有测试堆在一个平级目录下。
-- **违反后果**：测试文件大平层 → 定位测试困难，`verify:ai-codegen` 可能检测到目录违规
-
-### 包级测试命令
-
-- **场景**：只修改了某个包的代码，不需要跑全量测试
-- **规则**：用 `pnpm --filter @spark-appworks/<pkg> run test` 或 `test:run` 跑单包测试。全量测试用 `pnpm run test:all`。
-- **违反后果**：每次改一行跑全量测试 → 反馈周期长，效率低
+- 按业务领域、生命周期和消费者组织用例，目录与文件约束以仓库现行门禁为准。
+- 从所属包的 `package.json` 核实脚本。优先使用一次执行的 `pnpm --filter @spark-appworks/<包名> run test:run`，另跑包级类型检查和受影响消费者。缺少脚本时核实际收集路径，不将未收集视为通过。
+- 根测试按 Vitest 的 include 收集，可能与包级用例重叠。全仓含独立包用 `pnpm run test:all`，已含根 `test:run` 和 `test:packages:run`。同一候选根全量已通过时只补必要的缺失覆盖。各层分别计数，不能简单相加。
 
 ### 定向路径仍受 Vitest include 约束
 
@@ -43,12 +34,10 @@
 - **规则**：`verify:class-model` 依赖 `generated/dts-class-model/` 下的生成物。如果修改了模型 class 的字段或 JSDoc，需要先 `pnpm run generate:class-model-surface` 重新生成，再跑验证。
 - **违反后果**：不重新生成就跑验证 → 基于旧的生成物检查，报出已修复的旧错误或漏掉新引入的错误
 
-### 提交前必须跑 verify:rules，不能只跑 typecheck + lint
+### 定向检查与定版门禁
 
-- **场景**：改了代码准备提交或推送，`typecheck` 和 `lint` 都已通过
-- **规则**：提交前至少补跑与改动相关的 `verify:*`；改了源码就必须跑 `pnpm run verify:ai-codegen`，条件允许时跑完整 `pnpm run verify:rules`。`typecheck` 与 `lint` 都不会检查"只允许 `as const` 的类型断言"这类规则。
-- **违反后果**：违规推送后才暴露，要再补一个修复提交（`944536a31` 中 `project-blueprint-api.ts` 的 `as Array<[…]>` 即如此）。
-- **发现来源**：2026-10-05 修复 `944536a31` 引入的回归
+- 定向命令用于定位问题。代码定版时运行 `pnpm run verify` 及适用全量。前置子命令失败会阻断后续检查，报告首个失败和未执行项，不能用局部成功签收整体。
+- 纯文档使用 `pnpm run verify:docs`。涉及计划归口、需求、源码链接或验收卡时，另按[计划树核验规程](../notes/verify-appworks-plan-tree.md#重跑命令)复核，不将静态核对记作业务测试。
 
 ### 全部用例通过仍可能因 unhandled rejection 以退出码 1 结束
 

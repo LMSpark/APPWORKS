@@ -8,6 +8,9 @@
 - **实现事实**：前端以当前源码、正式模型 class、类型/JSDoc、登记配置及实际调用链为准；架构文档解释跨包合同，冲突时回到实现核对。服务能力以正式服务合同、当前执行域的真实请求、回执和精确回读为据；参考 Java 源码、测试夹具或编译通过不证明线上行为。分别记录**已证事实、目标要求、已知缺陷、待核合同**。
 - **工作规程**：修改代码前读 [通用编码规程](ai-coding-kit/AGENTS.md)；若与本文件冲突，本文件优先，尤其是主仓/无额外 worktree、按完整业务阶段实施、权限与数据合同。技能、知识文件和历史计划只补充本文件，不覆盖它。[知识库](knowledge/README.md) 是排查指引，`notes/` 是研读、计划、证据和度量，不是产品真源。命令和可执行门禁以 [根 package.json](package.json) 及其调用的 `tools/`、`scripts/` 为准。
 
+- **判定范围与进度**：从[总目标](notes/plan-tree/00-appworks-plan.md)核主责和交接，按[规划资料分工](docs/architecture/appworks-project-planning/README.md#配套依据)区分已定案需求、评审稿和待决条件。按[工作包矩阵](notes/data-space-retirement-ledger.md#appworks-current-work)与用户排定的工作令界定可实施范围。台账摘要落后时核原批、当前候选及实际消费者，不能仅据旧数字开批。矩阵本身缺失或失实时适用第 12 节。
+- **验收与交付**：按[三阶段证据](docs/architecture/appworks-project-planning/project-governance-regression.md#5-实施后三阶段证据)区分工程实现、正式服务核验和独立业务验收。三端同一提交只说明代码交付，部署、启用及下游采用分别取证。
+
 ## 2. 按系统体系定位任务
 
 先沿系统层级定位对象，不能从页面按钮、文件名或旧 URL 反推架构。层号只用于[五个代码层](docs/architecture/technical-architecture-guide.md)。下面的调用链和任务定位表用来找对象。
@@ -30,13 +33,13 @@
 
 | 任务定位 | 唯一责任与真源 | 任务进入点 |
 |---|---|---|
-| 平台治理 | 平台应用管理委派、租户生命周期、跨企业应用使用授权；权限最终到当前登录人 | [治理实施事实](notes/data-space-retirement-ledger.md)、[架构审计](docs/architecture/project-architecture-audit.md) |
+| 平台治理 | 平台应用管理委派、租户生命周期、跨企业应用使用授权；权限最终到当前登录人 | [治理进度与待验证据](notes/data-space-retirement-ledger.md#appworks-codex-handoff)、[架构审计](docs/architecture/project-architecture-audit.md) |
 | 企业管理 | 当前企业内部应用、配置、维度、共享；受托应用仍是独立执行域 | `config/navigation/vue-pages.json`、`src/platform-adapters/application-access/system-navigation.ts`、正式查询 DataView |
 | 应用设计 | `ProjectBlueprint`、节点、导航、数据空间与工具引用 | `packages/spark-project-model/`、`src/services/project/` |
 | 数据空间 | `scenarioId -> DataSet -> DataTable(columns/views/resource/model/api/crudConfig) -> DataView`；接口与模型级执行契约归 DataTable | [数据链路主合同](docs/architecture/DATAFLOW_ARCHITECTURE.md)、`packages/spark-data/src/data-table.ts`、`src/platform-adapters/data-space/` |
 | 页面交付 | `PageTool` 三文件、共享场景文件、一次调用生命周期 | [页面配置架构](docs/architecture/SPARK_PAGE_CONFIG_ARCHITECTURE.md)、`SparkPageRenderer` |
 | 标准组件 | `dataViewKey/dataMember/dataField` 的运行绑定与权限消费 | `packages/spark-component/`、ClassModel |
-| 服务适配 | wire 合同归 `backend-api-contracts`；平台会话与特定服务 adapter 归 `src/platform-adapters`；数据 owner adapter 只进入 SPARK Data DataTable/DataView | [唯一实施台账](notes/data-space-retirement-ledger.md) |
+| 服务适配 | wire 合同归 `backend-api-contracts`；平台会话与特定服务 adapter 归 `src/platform-adapters`；数据 owner adapter 只进入 SPARK Data DataTable/DataView | [接口与报文](backend-api-contracts/README.md)、[服务前置](docs/architecture/appworks-project-planning/project-governance-contracts.md)、[实施与验收](notes/data-space-retirement-ledger.md) |
 | AI/工具链 | ClassModel、Workflow 与宿主 binding；不替代业务真源 | `packages/spark-ai/`、[AI Workflow 合同](packages/spark-ai/docs/business-factory-workflow-zh-cn.md) |
 
 跨层约束：
@@ -126,8 +129,9 @@ pnpm run verify
 pnpm run test:run
 ```
 
+- 文档修订按影响范围运行 `pnpm run verify:docs`。计划树、需求归口、验收卡和取证链接变更另按[计划树核验](notes/verify-appworks-plan-tree.md#重跑命令)执行静态核查。未指定联测参数时只核对追踪关系，不能据此声明业务通过。
 - 定位页面／架构问题：`pnpm run verify:pages-config`、`pnpm run verify:page-design`、`pnpm run verify:page-thin`、`pnpm run verify:ai-codegen`、`pnpm run verify:arch`。完整门禁为 `pnpm run verify:rules`。
-- 定向测试用 `pnpm exec vitest run <实际测试路径>`；根配置未收集的用例在所属包运行。公共包变更补 `pnpm --filter @spark-appworks/<包名> run typecheck` 和 `run test:run`，覆盖受影响消费者；全仓含包测试用 `pnpm run test:all`。
+- 定向测试用 `pnpm exec vitest run <实际测试路径>`；根配置未收集的用例在所属包运行。先核包清单，公共包变更按已声明的脚本补 `pnpm --filter @spark-appworks/<包名> run typecheck` 和 `run test:run`，覆盖受影响消费者；全仓含包测试用 `pnpm run test:all`，已包含根 `test:run` 和 `test:packages:run`。同一候选根全量已通过且只缺包测试时，仅补包测试。脚本缺失、未收集和未执行须列明。
 - **测试节奏**：每批跑定向测试和受影响消费者测试；全量 `pnpm run test:run` 只在工作令或阶段出口对定版候选运行一次，候选未变不重跑。
 - 公共行为重构按实际调用链执行 `pnpm run verify:cross-layer <包内测试文件> <消费者测试文件>`，记录两层验证的合同、实际执行数和退出码。无参数时运行 DataSet 保存日志与报表恢复的历史回归配对。[跨层验收示例](scripts/README.md#公共包重构的跨层验收)
 - ClassModel 变更：`pnpm run generate:class-model-surface` 后跑 `pnpm run verify:class-model`。构建验收用 `pnpm run build`，发布产物门禁用 `pnpm run verify:dist`。报告实际命令、退出结果和阻塞；未运行、未收集、前置门禁提前失败都不是通过。

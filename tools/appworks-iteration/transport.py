@@ -8,6 +8,10 @@ from commands import REFS, Temporary, git, remote, execute, workspace, read_refs
 
 def permission(session):
     session.guard()
+    if session.state.get("version") == 2:
+        from policy import check
+        from orders import table
+        check(session.state, table())
     if control() != "READY" or git("branch", "--show-current") != "main":
         raise Unsafe("write-not-current")
 
@@ -56,6 +60,28 @@ def publish(session, current):
     session.checkpoint("readback", "record-handoff", remotes=actual,
                        lastDelivery={"head": current, "at": now().isoformat(), "order": session.state["order"]})
 
+def staged_blobs(session, base, paths, patch):
+    """Apply the identical patch to a disposable index to know expected blobs before touching main."""
+    import os
+    import tempfile
+    with tempfile.TemporaryDirectory(dir=session.folder, prefix="stage-") as scratch:
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(scratch) / "index"))
+        def isolated(args, data=b""):
+            code, out, _ = execute(session, ["git", *args], data, env=env)
+            if code:
+                raise Unsafe("isolated-stage")
+            return out.decode("utf8").strip()
+        isolated(["read-tree", base["head"]])
+        isolated(["apply", "--cached", "-"], patch)
+        return {name: isolated(["rev-parse", ":" + name]) for name in paths}
+
+
+def verify_index(staged, expected):
+    for path in staged:
+        if git("rev-parse", ":" + path) != expected[path]:
+            raise Unsafe("staging-index-drift")
+
+
 def stage(session, base, candidate, paths, shared):
     """Never absorb previous edits. Shared Markdown gets only a clean, context-checked delta."""
     import difflib
@@ -81,12 +107,11 @@ def stage(session, base, candidate, paths, shared):
     permission(session)
     # Record the target blobs before the first index mutation. An interrupted add
     # is recoverable without clearing or restoring the user's index.
-    hashes = {}
-    if not patch:
-        for path in ordinary:
-            hashes[path] = git("hash-object", "--", path) if (ROOT / path).is_file() else None
-    session.checkpoint("before-stage", "inspect-index", status="DELIVERING", staging=hashes)
+    partial = staged_blobs(session, base, shared, patch) if patch else {}
+    hashes = {path: git("hash-object", "--", path) if (ROOT / path).is_file() else None for path in paths}
+    session.checkpoint("before-stage", "inspect-index", status="DELIVERING", staging=hashes, sharedIndex=partial)
     if patch:
+        permission(session)
         if execute(session, ["git", "apply", "--cached", "-"], patch)[0]:
             raise Unsafe("shared-hunk-conflict")
     if ordinary:
@@ -101,18 +126,29 @@ def resume_stage(session):
     permission(session)
     base = state["baseline"]
     targets = state["staging"]
-    if git("rev-parse", "HEAD") != base["head"] or (ROOT / ".git/index.lock").exists():
+    if (ROOT / ".git/index.lock").exists():
+        raise Temporary("git-in-use")
+    if git("rev-parse", "HEAD") != base["head"]:
         raise Unsafe("staging-head-drift")
     staged = set(git("-c", "core.quotepath=false", "diff", "--cached", "--no-renames",
                      "--name-only", "-z").strip("\0").split("\0")) - {""}
     if not targets or not staged <= targets.keys():
         raise Unsafe("ambiguous-index")
+    partial = state.get("sharedIndex", {})
     for path, expected in targets.items():
         present = (ROOT / path).is_file()
         if (git("hash-object", "--", path) if present else None) != expected:
             raise Unsafe("staging-content-drift")
-        if path in staged and git("--literal-pathspecs", "diff", "--name-only", "--", path):
+        if path in staged and path not in partial and git("--literal-pathspecs", "diff", "--name-only", "--", path):
             raise Unsafe("staging-index-drift")
+    if partial:
+        if not partial.keys() & staged and not staged:
+            from delivery import original_notes
+            current = workspace()
+            return stage(session, base, current, state["files"], original_notes(state, current))
+        if not partial.keys() <= staged:
+            raise Unsafe("incomplete-shared-index")
+        verify_index(partial.keys(), partial)
     missing = sorted(targets.keys() - staged)
     if missing:
         permission(session)
@@ -125,11 +161,14 @@ def finish_stage(session, base, paths):
     actual = git("-c", "core.quotepath=false", "diff", "--cached", "--no-renames", "--name-only", "-z")
     if sorted(actual.strip("\0").split("\0")) != sorted(paths):
         raise Unsafe("unexpected-index")
+    expected = {**session.state["staging"], **session.state.get("sharedIndex", {})}
+    verify_index([path for path in paths if expected[path] is not None], expected)
     if execute(session, ["git", "diff", "--cached", "--check"])[0]:
         raise Unsafe("patch-check")
+    permission(session)
     tree = git("write-tree")
     session.checkpoint("before-commit", "reconcile-head",
-                       staging=None, pending=dict(head=base["head"], tree=tree, message=session.state["message"]))
+                       staging=None, sharedIndex={}, pending=dict(head=base["head"], tree=tree, message=session.state["message"]))
     return commit(session)
 
 

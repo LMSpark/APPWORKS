@@ -1,6 +1,7 @@
 {
   "type": "object",
   "properties": {
+    "generation": {"type": "integer"},
     "run": {
       "type": "string"
     },
@@ -82,6 +83,7 @@
     }
   },
   "required": [
+    "generation",
     "run",
     "order",
     "result",

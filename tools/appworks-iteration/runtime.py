@@ -42,7 +42,10 @@ def digest(raw):
 
 
 def goal():
-    section = PLAN.read_text("utf-8").split("<!-- appworks-goal:start -->")
+    text = PLAN.read_text("utf-8")
+    if text.count("<!-- appworks-goal:end -->") != 1:
+        raise Unsafe("goal-section")
+    section = text.split("<!-- appworks-goal:start -->")
     if len(section) != 2 or section[1].count("<!-- appworks-goal:end -->") != 1:
         raise Unsafe("goal-section")
     return section[1].split("<!-- appworks-goal:end -->")[0].strip().replace("<br>\n", "\n")
@@ -101,6 +104,61 @@ def alive(pid):
         kernel.CloseHandle(w.HANDLE(handle))
 
 
+def process_sample(pid):
+    """Query one handle so that a recycled PID cannot supply another process's creation time."""
+    handle = windows_api("OpenProcess", w.HANDLE, w.DWORD, w.BOOL, w.DWORD)(0x101000, False, pid)
+    if not handle:
+        if c.get_last_error() == 87:
+            return None
+        raise Unsafe("process-access")
+    try:
+        times = (c.c_uint64 * 4)()
+        get = windows_api("GetProcessTimes", w.BOOL, w.HANDLE, *([w.LPVOID] * 4))
+        if not get(handle, *(c.byref(times, i * 8) for i in range(4))):
+            raise Unsafe("process-clock")
+        if times[1]:
+            return None
+        io = (c.c_uint64 * 6)()
+        if not windows_api("GetProcessIoCounters", w.BOOL, w.HANDLE, w.LPVOID)(handle, io):
+            raise Unsafe("process-counters")
+        return (times[0], times[2] + times[3], io[3] + io[4])
+    finally:
+        kernel.CloseHandle(w.HANDLE(handle))
+
+
+def still_owned(epoch, pid):
+    """Legacy PID-only epochs remain ambiguous until the process has actually exited."""
+    expected = epoch.get("created", {}).get(str(pid))
+    if expected is None:
+        return alive(pid)
+    current = process_sample(pid)
+    return current is not None and current[0] == expected
+
+
+_JOB = None
+
+
+def child_activity():
+    """Measure the whole job except the controller's own checkpoint and heartbeat traffic."""
+    if not _JOB:
+        return None
+    ids = (c.c_size_t * 1025)()
+    query = windows_api("QueryInformationJobObject", w.BOOL, w.HANDLE, c.c_int, w.LPVOID, w.DWORD, w.LPVOID)
+    if not query(_JOB, 3, ids, c.sizeof(ids), None):
+        return None
+    count = c.cast(ids, c.POINTER(w.DWORD))[1]
+    if count >= len(ids) or c.sizeof(c.c_size_t) != 8:
+        return None
+    try:
+        samples = {pid: process_sample(pid) for pid in ids[1:count + 1] if pid != os.getpid()}
+    except Unsafe:
+        return None
+    if not samples or not all(samples.values()):
+        return None
+    return dict(count=len(samples), cpu=sum(t[1] for t in samples.values()),
+                io=sum(t[2] for t in samples.values()), tree=digest(repr(sorted(samples.items())).encode()))
+
+
 class JobLimits(c.Structure):
     _fields_ = [("times", c.c_int64 * 2), ("flags", w.DWORD),
                 ("minimum", c.c_size_t), ("maximum", c.c_size_t),
@@ -120,6 +178,8 @@ def own_process_tree():
     assign = windows_api("AssignProcessToJobObject", w.BOOL, w.HANDLE, w.HANDLE)
     if not handle or not configure(handle, 9, c.byref(limits), c.sizeof(limits)) or not assign(handle, -1):
         raise Unsafe("job-containment")
+    global _JOB
+    _JOB = handle
     return handle
 
 
@@ -188,7 +248,7 @@ class Session:
         self.epoch = folder / "epoch.json"
         self.state, source = latest(folder)
         epoch = read(self.epoch)
-        if any(alive(pid) for pid in epoch["pids"]):
+        if any(still_owned(epoch, pid) for pid in epoch["pids"]):
             raise Unsafe("old-process-alive")
         if epoch["generation"] < self.state["generation"]:
             raise Unsafe("epoch-regressed")
@@ -202,7 +262,12 @@ class Session:
 
     def _stamp(self):
         pids = [os.getpid()] + ([self.child.pid] if self.child else [])
-        atomic(self.epoch, dict(self.identity, pids=pids))
+        created = {}
+        for pid in pids:
+            sample = process_sample(pid)
+            if sample:
+                created[str(pid)] = sample[0]
+        atomic(self.epoch, dict(self.identity, pids=pids, created=created))
 
     def guard(self):
         if self.lock.file.closed:
@@ -210,12 +275,17 @@ class Session:
         owner = read(self.epoch)
         if os.getpid() not in owner["pids"] or any(owner[k] != v for k, v in self.identity.items()):
             raise Unsafe("ownership-lost")
+        if not still_owned(owner, os.getpid()):
+            raise Unsafe("ownership-lost")
         if self.state.get("lease"):
             if datetime.fromisoformat(self.state["lease"]) <= now():
                 raise Unsafe("lease-lost")
 
     def update(self, **changes):
         self.guard()
+        status = changes.get("status")
+        if status and status != self.state["status"]:
+            self.state["waitingSince"] = now().isoformat() if status.startswith("WAIT_") else None
         self.state.update(changes, health=now().isoformat(), lease=(now() + LEASE).isoformat())
         save(self.folder, self.state)
 
@@ -263,6 +333,11 @@ try {
                 self.update(localNoticeExit=reply.returncode)
             except (OSError, subprocess.TimeoutExpired):
                 self.update(localNoticeExit=-1)
+
+    def resolved(self, *reasons):
+        active = self.state.get("notices", [])
+        if any(reason in active for reason in reasons):
+            self.update(notices=[v for v in active if v not in reasons])
 
     def finish(self):
         self.guard()

@@ -2,6 +2,7 @@
 from datetime import datetime
 import json
 import sys
+import os
 from pathlib import Path
 import traceback
 
@@ -17,15 +18,18 @@ def schedule():
         "$t=$s.GetFolder('\\').GetTask('" + TASK + "');"
         "[ordered]@{enabled=$t.Enabled;running=($t.State -eq 4);last=$t.LastRunTime.ToString('o');"
         "next=$t.NextRunTime.ToString('o');result=$t.LastTaskResult;"
-        "instances=$t.GetInstances(0).Count}|ConvertTo-Json -Compress"])
+        "instances=$t.GetInstances(0).Count;enginePid=($t.GetInstances(0)|Select-Object -First 1).EnginePID}"
+        "|ConvertTo-Json -Compress"])
     return json.loads(result)
 
 
 def available(state):
-    if state["completed"] or control() != "READY":
+    if state.get("maintenance") or state["completed"] or control() != "READY":
         return False
     if state["retry"] and datetime.fromisoformat(state["retry"]) > now():
         return False
+    if state.get("closing"):
+        return True
     if state["status"] in ("WAIT_DECISION", "WAIT_EXTERNAL"):
         return any(source_changed(item) for item in state["inputs"])
     if not state["accepted"] and len(state["proofs"]) >= 2:
@@ -35,6 +39,8 @@ def available(state):
 
 def source_changed(item):
     file = ROOT / item["path"]
+    if not file.resolve().is_relative_to(ROOT):
+        raise Unsafe("invalid-watch-path")
     return (digest(file.read_bytes()) if file.is_file() else None) != item["hash"]
 
 
@@ -46,12 +52,22 @@ def run(session):
     status = schedule()
     if not status["running"] or status["instances"] != 1 or not status["enabled"]:
         raise Unsafe("not-task-scheduler")
+    if state.get("accepted"):
+        from policy import check
+        from orders import table
+        check(state, table())
     if digest(goal().encode()) != state["goal"]:
         raise Unsafe("goal-version")
     # A verified pre-commit checkpoint may own the index. The recovery path
     # compares the complete tree and parent before taking any further step.
-    snapshot = None if state.get("pending") or state.get("staging") else workspace()
+    snapshot = None if state.get("pending") or state.get("staging") is not None else workspace()
     session.update(scheduler=status, environment=environment(tools), lastExecution=now().isoformat())
+    session.resolved("authentication", "controller-failure")
+    if state.get("upgrade") and not state.get("scheduledUpgradeCheck"):
+        session.checkpoint("scheduled-upgrade-check", "select-ready",
+                           scheduledUpgradeCheck=dict(session.identity, at=now().isoformat(), task=status,
+                                                      version=state["controllerVersion"], priorHead=state["upgrade"]["head"],
+                                                      head=(snapshot or state["candidate"])["head"]))
     session.update(checking="remote-refs")
     refs = read_refs(remote, lambda done: session.update(remotes=done))
     session.update(checking=None)
@@ -63,6 +79,9 @@ def run(session):
         return
     from delivery import advance
     advance(session, snapshot)
+    if session.state["status"] not in ("WAIT_ENVIRONMENT", "WAIT_DECISION"):
+        session.resolved(*[n for n in session.state.get("notices", []) if n == state.get("previousError")])
+        session.update(failures=0, retry=None)
 
 
 def stop_completed():
@@ -74,31 +93,89 @@ def stop_completed():
            "$t.Enabled=$false;if($t.Enabled){throw 'still active'}"])
 
 
+def shutdown(session):
+    """Once the irreversible dispatch fence exists, retry only task shutdown and readback."""
+    if not session.state.get("closing"):
+        raise Unsafe("no-closure")
+    session.checkpoint("disabling", "confirm-disabled", status="DELIVERING")
+    stop_completed()
+    confirm_disabled(session, schedule())
+
+
+def confirm_disabled(session, task):
+    if not session.state.get("closing"):
+        raise Unsafe("no-closure")
+    if task["enabled"] or task["instances"] > 1:
+        raise Temporary("shutdown-pending")
+    session.checkpoint("closed", "none", completed=True, closing=False, status="COMPLETED",
+                       error=None, retry=None, scheduler=task, disabledAt=now().isoformat())
+    session.alert("全项目验收与移交已完成")
+
+
+def recover_disabled():
+    """Health can finish a verified shutdown interrupted after Windows disabled the task."""
+    if control() != "READY":
+        return
+    with Lock(DATA) as lock:
+        state, _ = latest()
+        task = schedule()
+        if not state.get("closing") or task["enabled"] or task["instances"] or control() != "READY":
+            return
+        from policy import check
+        from orders import table
+        check(state, table())
+        head = state["closure"]["head"]
+        if (workspace() != state["candidate"] or state["candidate"]["head"] != head
+                or state["remotes"] != dict.fromkeys(REFS, head)):
+            raise Unsafe("shutdown-state-drift")
+        session = Session(lock)
+        try:
+            confirm_disabled(session, task)
+        finally:
+            session.finish()
+
+
 def tick(*, contained=False):
     with Lock(DATA) as lock:
         state, _ = latest()
+        if state.get("maintenance"):
+            return
         if state["completed"]:
-            stop_completed()
+            if control() == "READY" and schedule()["enabled"]:
+                stop_completed()
             return
         if not available(state):
             return
+        if DATA == ROOT / "artifacts/appworks-iteration":
+            from acceptance import task_contract
+            task = schedule()
+            if task.get("enginePid") != os.getpid() or task["instances"] != 1:
+                from time import sleep
+                sleep(.5)
+                task = schedule()
+                if task.get("enginePid") != os.getpid() or task["instances"] != 1:
+                    raise Unsafe("unconfirmed-task-process")
+            task_contract()
         if not contained:
             own_process_tree()
         session = Session(lock)
         try:
-            run(session)
+            if not state.get("closing"):
+                run(session)
+            if session.state.get("closing") and control() == "READY":
+                shutdown(session)
         except (Temporary, CheckpointBusy) as error:
             if isinstance(error, CheckpointBusy):
                 error = Temporary("checkpoint-busy")
             failures = session.state["failures"]
             session.update(status="WAIT_ENVIRONMENT", error=error.reason, failures=failures+1,
                            retry=backoff(failures, error))
-            if error.reason == "authentication":
-                session.alert("authentication")
+            if error.reason == "authentication" or failures >= 3:
+                session.alert(error.reason)
         except Unsafe as error:
             mode = control()
             if mode in ("STOPPED", "PAUSED") and str(error) in ("manual-control", "stop-in-flight", "write-not-current"):
-                session.update(status=mode, error=None, retry=None)
+                session.update(status="RECOVERING", error=None, retry=None)
             else:
                 session.update(status="WAIT_DECISION", error=str(error), retry=None, inputs=[])
                 session.alert(str(error))
@@ -108,9 +185,9 @@ def tick(*, contained=False):
             session.alert("controller-failure")
             raise
         finally:
-            session.finish()
+            if session.child is None or session.child.poll() is not None:
+                session.finish()
         if session.state["completed"]:
-            stop_completed()
             return False
         return delivered_cleanly(session.state)
 
@@ -162,6 +239,12 @@ def main(command):
         print(mode)
     elif command in ("status", "health"):
         state, source = latest()
+        if command == "health" and state.get("closing"):
+            try:
+                recover_disabled()
+            except Busy:
+                pass
+            state, source = latest()
         detail = {k: v for k, v in state.items() if k not in ("challenge", "candidate", "baseline", "baselineLines")}
         detail["control"] = control()
         detail["source"] = source
@@ -169,19 +252,29 @@ def main(command):
         detail["candidate"] = state.get("candidate", {}).get("fingerprint")
         detail["owner"] = read(DATA / "epoch.json")
         if (DATA / "incident.json").is_file():
-            detail["lastIncident"] = read(DATA / "incident.json")
+            event = read(DATA / "incident.json")
+            current = event.get("time", "") > (state.get("lastExecution") or "")
+            detail["currentIncident" if current else "priorIncident"] = event
         if state.get("coverage"):
-            from collections import Counter
             from orders import table
             try:
-                detail["orders"] = dict(Counter(row["status"] for row in table().values()))
+                from health import readiness
+                detail["queue"] = readiness(state, table())
+                detail["orders"] = detail["queue"]["counts"]
                 detail["remaining"] = sum(n for key, n in detail["orders"].items() if key != "已验")
             except (ValueError, Unsafe, IndexError):
                 detail["remaining"] = "工作令表正在变更或需核对"
         try:
             detail["scheduler"] = schedule()
-            if detail["control"] != "READY" and not detail["owner"]["pids"]:
-                detail["status"] = detail["control"]
+            from health import inspect, wait_info
+            detail["diagnostic"] = inspect(state, detail["owner"], detail["scheduler"], detail["control"])
+            detail["waiting"] = wait_info(state)
+            if command == "health":
+                from acceptance import task_contract
+                try:
+                    detail["activeContract"] = task_contract()
+                except Unsafe as error:
+                    detail["diagnostic"]["issues"].append(str(error))
         except Temporary:
             detail["scheduler"] = "unavailable"
         print(json.dumps(detail, ensure_ascii=False, indent=2))

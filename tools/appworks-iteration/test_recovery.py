@@ -17,6 +17,9 @@ import orders
 import transport
 import run
 import runtime as rt
+import inputs
+import policy
+import health
 
 
 def contender(folder):
@@ -694,9 +697,12 @@ class Recovery(unittest.TestCase):
                 "docs/architecture/appworks-project-planning/project-governance-contracts.md",
                 "backend-api-contracts/api-metadata.json", "artifacts/acceptance/02-02-01.json"})
             self.assertFalse(any(run.source_changed(item) for item in watches))
-            with patch.object(run, "source_changed", side_effect=lambda item: item["path"].endswith("02-02-01.json")):
+            with (patch.object(run, "source_changed", side_effect=lambda item: item["path"].endswith("02-02-01.json")),
+                  patch.object(inputs, "scope", return_value="edition"),
+                  patch.object(inputs, "confirm", return_value="satisfied")):
                 self.assertEqual(delivery.dispatch(session, {}), "02-02-01")
-            self.assertEqual(session.state["blockers"], {})
+            self.assertIn("02-02-01", session.state["blockers"])
+            self.assertEqual(session.state["screened"]["02-02-01"]["finding"], "satisfied")
             session.finish()
 
     def test_external_review_separates_evidence_by_order_and_retains_decisions(self):
@@ -741,12 +747,19 @@ class Recovery(unittest.TestCase):
                                     inputs=[delivery.LOG], message="docs: 记录入口的外部依赖")
 
             def receive(*_):
-                receipt.write_text("new proof", encoding="utf8")
+                receipt.write_text('{"order":"02-02-01","sample":"new proof"}', encoding="utf8")
                 return True
 
             verify.side_effect = receive
             delivery.advance(session, baseline)
-            self.assertEqual(delivery.dispatch(session, baseline), key)
+            with patch.object(inputs, "confirm", return_value="satisfied") as confirm:
+                self.assertEqual(delivery.dispatch(session, baseline), key)
+                confirm.assert_called_once()
+            self.assertIn(key, session.state["blockers"])
+            session.update(writeRoots=None)
+            with patch.object(delivery, "check", side_effect=commands.Temporary("network")):
+                self.assertRaises(commands.Temporary, delivery.advance, session, baseline)
+            self.assertEqual(session.state["order"], key)
             self.assertNotIn(key, session.state["blockers"])
             session.finish()
 
@@ -778,15 +791,18 @@ class Recovery(unittest.TestCase):
 
     def test_changed_external_input_does_not_lose_its_queue_position(self):
         with (rt.Lock(self.dir) as lock, patch.object(delivery, "table") as read_table,
-              patch.object(run, "source_changed", return_value=True)):
+              patch.object(run, "source_changed", return_value=True),
+              patch.object(inputs, "scope", return_value="qualified"),
+              patch.object(inputs, "confirm", return_value="satisfied") as assess):
             session = rt.Session(lock, self.dir)
-            session.update(coverage=True, blockers={"03": [{"path": "sample", "hash": None}]})
+            session.update(coverage=True, blockers={"03": [{"path": "artifacts/acceptance/03.json", "hash": None}]})
             read_table.return_value = {"02": dict(rank=2, status="待办", dependencies=[]),
                                        "03": dict(rank=3, ids=["03"], status="外部", dependencies=["02"])}
             self.assertEqual(delivery.dispatch(session, {}), "02")
             self.assertIn("03", session.state["blockers"])
             read_table.return_value["02"]["status"] = "已验"
             self.assertEqual(delivery.dispatch(session, {}), "03")
+            assess.assert_called_once()
             session.finish()
 
     def test_stage_recovery_only_adds_missing_verified_files(self):
@@ -858,6 +874,191 @@ class Recovery(unittest.TestCase):
             for path in ("src", "packages", ".", "tools", "tests/../.git", "tests/node_modules", "C:/Users", "tests/.secrets"):
                 session.update(writeRoots=[path])
                 self.assertRaises(rt.Unsafe, commands.work_roots, session)
+            session.finish()
+
+
+    def test_changed_unrelated_public_clause_and_partial_input_do_not_dispatch(self):
+        key = "02-02-03"
+        other = "02-02-04"
+        rows = {k: dict(ids=[k], rank=1, status=status, dependencies=[])
+                for k, status in [(key, "外部"), (other, "待办"), ("02-02-05", "待决")]}
+        with (rt.Lock(self.dir) as lock, patch.object(orders, "ROOT", self.dir),
+              patch.object(run, "ROOT", self.dir), patch.object(delivery, "table", return_value=rows),
+              patch.object(inputs, "confirm", return_value="unverified") as assess):
+            session = rt.Session(lock, self.dir)
+            contract, sample = "docs/contract.md", "artifacts/acceptance/" + key + ".json"
+            for path in (contract, sample):
+                (self.dir / path).parent.mkdir(parents=True, exist_ok=True)
+            document = self.dir / contract
+            document.write_text("C-05 version1\nC-04 v1")
+            watched = orders.watch([contract, sample])
+            session.update(coverage=True, blockers={key: watched, "02-02-05": watched},
+                           screened={key: dict(scope=inputs.baseline(key, rows[key], watched))})
+            document.write_text("C-05 version1\nC-04 version2")
+            self.assertEqual(delivery.dispatch(session, {}), other)
+            evidence = self.dir / sample
+            evidence.write_text("new proof")
+            self.assertEqual(delivery.dispatch(session, {}), other)
+            assess.assert_not_called()
+            evidence.write_text('{"proof":"partial"}')
+            self.assertEqual(delivery.dispatch(session, {}), other)
+            evidence.write_text(' { "proof" : "partial" }')
+            self.assertEqual(delivery.dispatch(session, {}), other)
+            assess.assert_called_once()
+            self.assertIn("02-02-05", session.state["blockers"])
+            assess.return_value = "satisfied"
+            document.write_text("C-05 version2\nC-04 version2")
+            self.assertEqual(delivery.dispatch(session, {}), key)
+            self.assertEqual(assess.call_count, 2)
+            session.finish()
+
+    def test_lost_or_recycled_pid_and_legacy_owner(self):
+        pid = os.getpid()
+        birth = rt.process_sample(pid)[0]
+        self.assertTrue(rt.still_owned({}, pid))
+        self.assertFalse(rt.still_owned({"created": {str(pid): birth - 1}}, pid))
+        with rt.Lock(self.dir) as lock:
+            session = rt.Session(lock, self.dir)
+            epoch = rt.read(session.epoch)
+            self.assertEqual(epoch["created"][str(pid)], birth)
+            epoch["created"][str(pid)] -= 1
+            rt.atomic(session.epoch, epoch)
+            self.assertRaises(rt.Unsafe, session.update)
+
+    def test_stall_requires_timing_tree_and_no_progress(self):
+        self.assertFalse(commands.stalled("model", 23000, 2, 1))
+        self.assertFalse(commands.stalled("test", 3600, 3600, 60))
+        self.assertFalse(commands.stalled("test", 24000, 12000, 0))
+        self.assertTrue(commands.stalled("test", 24000, 12000, 200))
+        with (rt.Lock(self.dir) as lock, patch.object(commands, "child_activity", return_value=None),
+              patch.object(commands, "control", return_value="READY"), patch.object(commands.sp, "Popen") as popen):
+            popen.side_effect = OSError("launch")
+            session = rt.Session(lock, self.dir)
+            self.assertRaises(commands.Temporary, commands.execute, session, ["git"])
+            self.assertNotIn("attempts", session.state)
+            session.finish()
+
+    def test_two_orders_share_one_failure_event_and_respect_budget(self):
+        state = dict(order="01", failure=dict(candidate="a", failedFiles=["tests/one.test.ts"], exit=1))
+        for key, candidate, used in (("01", "a", 1), ("02", "a", 1), ("02", "b", 2), ("01", "c", 3)):
+            state.update(order=key)
+            state["failure"]["candidate"] = candidate
+            attempts, groups, group = delivery.record_failure(state, "test:run")
+            state.update(attempts=attempts, failureGroups=groups)
+            self.assertEqual(attempts[key], used)
+        self.assertEqual(groups[group]["owner"], "01")
+        self.assertEqual(groups[group]["affected"], ["01", "02"])
+
+    def test_evidence_only_change_reopens_review_once(self):
+        with patch.object(orders, "ROOT", self.dir):
+            path = "artifacts/acceptance/review.json"
+            file = self.dir / path
+            file.parent.mkdir(parents=True)
+            state = dict(goal="approved", reviewInputs=orders.watch([path]))
+            original = inputs.review_version(state, "head")
+            file.write_text('{"deployment":"v2"}')
+            changed = inputs.review_version(state, "head")
+            self.assertNotEqual(original, changed)
+            self.assertEqual(changed, inputs.review_version(state, "head"))
+
+    def test_closing_interrupt_only_retries_disable(self):
+        with (rt.Lock(self.dir) as lock, patch.object(run, "stop_completed") as disable,
+              patch.object(run, "schedule", return_value=dict(enabled=False, instances=1))):
+            session = rt.Session(lock, self.dir)
+            session.update(closing=True)
+            disable.side_effect = commands.Temporary("network")
+            self.assertRaises(commands.Temporary, run.shutdown, session)
+            self.assertTrue(session.state["closing"])
+            self.assertFalse(session.state["completed"])
+            disable.side_effect = None
+            run.shutdown(session)
+            self.assertFalse(session.state["closing"])
+            self.assertTrue(session.state["completed"])
+            session.finish()
+
+    def test_health_is_independent_of_manual_control(self):
+        state = rt.latest(self.dir)[0]
+        epoch = rt.read(self.dir / "epoch.json")
+        task = dict(enabled=False)
+        for manual in ("STOPPED", "PAUSED"):
+            self.assertEqual(health.inspect(state, epoch, task, manual)["issues"], [])
+        self.assertIn("check-disabled-task", health.inspect(state, epoch, task, "READY")["issues"])
+        with rt.Lock(self.dir) as lock:
+            session = rt.Session(lock, self.dir)
+            session.alert("incident")
+            session.resolved("incident")
+            session.alert("incident")
+            self.assertEqual(session.state["notices"], ["incident"])
+            session.finish()
+
+    def test_authorized_upgrade_preserves_history_and_rejects_drift(self):
+        rows = {"01": dict(ids=["01", "02"], status="外部")}
+        prior = dict(version=1, goal=policy.PRIOR, order="00", status="READY", generation=12,
+                     candidate=dict(head="base"), coverage=True, accepted=True, attempts={"01": 1},
+                     blockers={"01": []}, checkpoint=dict(step="next"), proofs=[1, 2])
+        saved = dict(value=prior, hash=policy.signature(prior))
+        change = dict(source=policy.SOURCE, oldGoal=policy.PRIOR, newGoal=policy.APPROVED,
+                      queue=policy.queue(rows), generation=12, head="base", checkpoint=prior["checkpoint"],
+                      prior=saved["hash"])
+        state = dict(prior, maintenance=change, order="00-maintenance", baseline=prior["candidate"])
+        self.assertFalse(run.available(state))
+        result = policy.upgrade(state, saved, rows)
+        self.assertEqual(result["version"], 2)
+        self.assertEqual(state["attempts"], {"01": 1})
+        for diff in (dict(attempts={}), dict(proofs=[]), dict(pending={"index":"pending"}),
+                     dict(maintenance=dict(change, source="unapproved"))):
+            self.assertRaises(rt.Unsafe, policy.upgrade, dict(state, **diff), saved, rows)
+        rows["01"]["ids"].pop()
+        self.assertRaises(rt.Unsafe, policy.upgrade, state, saved, rows)
+
+    def test_staged_shared_blob_must_match_planned_index(self):
+        with patch.object(transport, "git", return_value="expected"):
+            transport.verify_index(["shared.md"], {"shared.md":"expected"})
+            self.assertRaises(rt.Unsafe, transport.verify_index, ["shared.md"], {"shared.md":"other"})
+
+    def test_public_controller_change_is_scoped_to_complete_record(self):
+        with patch.object(orders, "ROOT", self.dir):
+            path = "docs/index.json"
+            file = self.dir / path
+            file.parent.mkdir()
+            file.write_text('[{"name":"FlowController","method":"GET"},{"name":"Other","method":"POST"}]')
+            previous = inputs.scope(path, ["FlowController"])
+            file.write_text('[{"name":"FlowController","method":"GET"},{"name":"Other","method":"GET"}]')
+            self.assertEqual(previous, inputs.scope(path, ["FlowController"]))
+            file.write_text('[{"name":"FlowController","method":"POST"},{"name":"Other","method":"GET"}]')
+            self.assertNotEqual(previous, inputs.scope(path, ["FlowController"]))
+
+    def test_arrival_after_screen_and_before_wait_is_detected(self):
+        with (rt.Lock(self.dir) as lock, patch.object(orders, "ROOT", self.dir),
+              patch.object(run, "ROOT", self.dir), patch.object(run, "control", return_value="READY"),
+              patch.object(delivery, "table", return_value={"01":dict(ids=["01"], status="外部", rank=1, dependencies=[])})):
+            root = self.dir / "artifacts/acceptance"
+            root.mkdir(parents=True)
+            session = rt.Session(lock, self.dir)
+            session.update(coverage=True, accepted=True, blockers={"01":orders.watch(["artifacts/acceptance/01.json"])},
+                           reviewVersion="current")
+            def arrive(*args):
+                (root / "01.json").write_text('{"changed":true}')
+                return "current"
+            with patch.object(inputs, "review_version", side_effect=arrive):
+                self.assertIsNone(delivery.dispatch(session, {"head":"h"}))
+                self.assertTrue(run.available(session.state))
+            session.finish()
+
+    def test_unrelated_missing_receipts_do_not_share_a_budget(self):
+        a = dict(order="01", failure=dict(candidate="a", issues=["missing-evidence"], exit="failed"))
+        _, _, first = delivery.record_failure(a, "missing-evidence")
+        _, _, other = delivery.record_failure(dict(a, order="02"), "missing-evidence")
+        self.assertNotEqual(first, other)
+
+    def test_confirm_disabled_task_can_finish_without_another_trigger(self):
+        with rt.Lock(self.dir) as lock:
+            session = rt.Session(lock, self.dir)
+            session.update(closing=True, closure=dict(head="final"), remotes=dict.fromkeys(commands.REFS, "final"))
+            with patch.object(run, "stop_completed") as stop:
+                run.confirm_disabled(session, dict(enabled=False, instances=0))
+                self.assertTrue(session.state["completed"])
+                stop.assert_not_called()
             session.finish()
 
     def test_live_renewal(self):

@@ -151,9 +151,17 @@ def validate_result(session, result, after):
         raise Unsafe("commit-subject")
     needed = list(dict.fromkeys(result["needed"]))
     for name in needed:
+        if name == "controller":
+            raise Unsafe("controller-reserved")
         command(name)
     if order is None:
-        table()
+        reviewed = table()
+        if state["order"] == REVIEW:
+            for key in state.get("blockers", {}):
+                if key in reviewed and reviewed[key]["status"] in ("待办", "已验") and (
+                        key in state.get("exhausted", {}) or
+                        state.get("screened", {}).get(key, {}).get("finding") != "satisfied"):
+                    raise Unsafe("review-cannot-unblock")
         if issues:
             raise Unsafe(issues[0])
     else:
@@ -223,13 +231,47 @@ def original_notes(state, current):
     return restored
 
 
+def record_failure(state, gate):
+    """One observed failure can affect several orders. Charge once per distinct failed candidate."""
+    from policy import signature
+    attempts = dict(state.get("attempts", {}))
+    failures = dict(state.get("failureGroups", {}))
+    evidence = state["failure"]
+    key = state["order"]
+    location = (sorted(evidence.get("failedFiles", [])) or evidence.get("planNode")
+                or sorted(evidence.get("issues", [])) or evidence.get("details"))
+    # Generic receipt errors in independent orders are not the same defect.
+    if evidence.get("issues") and not evidence.get("planNode"):
+        location = [key, location]
+    if not location or not evidence.get("candidate"):
+        attempts[key] = attempts.get(key, 0) + 1
+        return attempts, failures, None
+    group = signature([gate.split()[0], location,
+                       sorted(evidence.get("positions", [])), evidence.get("exit")])
+    prior = failures.get(group, {})
+    if not prior.get("affected"):
+        prior = {}
+    events = list(prior.get("events", []))
+    candidate = evidence["candidate"]
+    if candidate not in events:
+        events.append(candidate)
+    count = max(prior.get("used", 0), attempts.get(key, 0))
+    if candidate not in prior.get("events", []):
+        count += 1
+    attempts[key] = count
+    affected = sorted(set(prior.get("affected", [])) | {key})
+    failures[group] = dict(events=events, affected=affected, used=count, owner=prior.get("owner", key),
+                           remedies=prior.get("remedies", []))
+    return attempts, failures, group
+
+
 def engineering_block(session, name):
     """Only a changed failure or an explicit, actionable correction can consume another batch."""
     state = session.state
-    attempts = dict(state.get("attempts", {}))
+    attempts, groups, group = record_failure(state, name)
     key = state["order"]
-    count = attempts.get(key, 0) + 1
-    attempts[key] = count
+    count = attempts[key]
+    session.update(failureGroups=groups, failureGroup=group)
     if count >= 3:
         # Preserve every file, leave the failed candidate out of subsequent commits.
         # Independent work can proceed only with a readable, intact formal matrix.
@@ -241,10 +283,12 @@ def engineering_block(session, name):
             except (ValueError, IndexError, Unsafe):
                 independent = False
         if independent:
-            blocked = {**state["blockers"], key: []}
+            affected = groups[group]["affected"] if group else [key]
+            blocked = {**state["blockers"], **{item: [] for item in affected}}
             exhausted = dict(state.get("exhausted", {}))
-            exhausted[key] = dict(gate=name, evidence=state["failure"], affected=state.get("files", []),
-                                  fixes=state.get("fixes", []), at=now().isoformat())
+            for item in affected:
+                exhausted[item] = dict(gate=name, evidence=state["failure"], affected=state.get("files", []),
+                                       cause=group, fixes=state.get("fixes", []), at=now().isoformat())
             session.checkpoint("repair-budget", "select-ready", attempts=attempts, exhausted=exhausted,
                                blockers=blocked, status="READY", error="repair-budget", work=None,
                                fixes=[], candidate=workspace())
@@ -269,11 +313,14 @@ def plan_repair(session, snapshot):
               "对照实际实现和可复核依据，不得把未通过项删掉或改称成功。"
               "run 必须等于 " + state["run"] +
               "。根据实际改动和可读取的证据说明新根因与具体有效修法，没证据时填空。"
-              "只输出 run, order, rootCause, fix。不得输出源码原文、日志原文或凭据。")
+              "只输出 run, order, rootCause, fix, verification。verification 为能推翻修法的具体复验方法。核 failureGroups 中同一定位的原整改，不重复修法。不得输出源码原文、日志原文或凭据。")
     analysis = ask(session, prompt, "repair.json")
-    key = digest((analysis["rootCause"] + analysis["fix"]).encode())
+    key = digest(re.sub(r"\s+", "", analysis["rootCause"] + analysis["fix"]).encode())
+    group = state.get("failureGroups", {}).get(state.get("failureGroup"), {})
     if (analysis["run"] != state["run"] or analysis["order"] != state["order"]
-            or not analysis["rootCause"] or not analysis["fix"] or key in state.get("fixes", [])
+            or not analysis["rootCause"].strip() or not analysis["fix"].strip()
+            or not analysis.get("verification", "").strip() or key in group.get("remedies", [])
+            or key in state.get("fixes", []) or state.get("attempts", {}).get(state["order"], 0) >= 3
             or workspace() != snapshot):
         raise Unsafe("repair-evidence-insufficient")
     return analysis, key
@@ -316,22 +363,26 @@ def dispatch(session, snapshot):
             blockers[item] = external_inputs(orders[item], sources)
     if blockers != state["blockers"]:
         session.update(blockers=dict(blockers))
-    for item, sources in list(blockers.items()):
-        if item in orders and any(map(source_changed, sources)):
-            del blockers[item]
-            orders[item]["status"] = "待办"
-    # A dependent may still be waiting when its external input arrives. Keep the
-    # old watch until its owner is actually dispatched.
-    key = choose(orders, blockers)
-    if key in state["blockers"] and key not in blockers:
-        session.update(blockers={k: v for k, v in state["blockers"].items() if k != key})
+    from inputs import screen, review_version
+    qualified = screen(session, orders, blockers, snapshot, source_changed)
+    # Validate the real dependencies, including blocked or exhausted prerequisites.
+    resumed = {**orders, **qualified}
+    pending = blockers.keys() - qualified.keys()
+    key = choose(resumed, pending | (orders.keys() - qualified.keys()))
+    if key is None:
+        key = choose(orders, blockers)
     if key is not None:
         return key
-    if state.get("review") != snapshot["head"] or any(map(source_changed, state.get("inputs", []))):
+    if state.get("reviewVersion") != review_version(state, snapshot["head"]):
         return REVIEW
     inputs = watch([LOG, "backend-api-contracts/api-metadata.json"])
-    inputs.extend(state.get("reviewInputs", []))
-    inputs.extend(source for group in blockers.values() for source in group)
+    inputs.extend(watch([item["path"] for item in state.get("reviewInputs", [])]))
+    # Keep the editions actually assessed. An arrival after screen() must wake us again.
+    waiting = {item["path"]: item for item in inputs}
+    for key, group in blockers.items():
+        if key in orders and orders[key]["status"] == "外部":
+            waiting.update({source["path"]: source for source in group})
+    inputs = list(waiting.values())
     session.update(status="WAIT_DECISION" if any(row["status"] == "待决" for row in orders.values())
                    else "WAIT_EXTERNAL", inputs=inputs)
     session.alert("waiting-for-input")
@@ -352,15 +403,37 @@ def completed(session, head):
                 block.setdefault(order, watch(row["files"]) + state.get("watch", []))
             elif row["status"] == "已验":
                 block.pop(order, None)
+            elif row["status"] == "待办" and order in block:
+                if (order in state.get("exhausted", {}) or
+                        state.get("screened", {}).get(order, {}).get("finding") != "satisfied"):
+                    raise Unsafe("review-cannot-unblock")
+                block.pop(order)
     if state.get("outcome") in ("external", "decision") and key not in (COVERAGE, REVIEW):
         block[key] = (external_inputs(table()[key], state["watch"])
                       if state["outcome"] == "external" else state["watch"])
+    groups = dict(state.get("failureGroups", {}))
+    for group, issue in groups.items():
+        if key in issue["affected"]:
+            groups[group] = dict(issue, affected=[item for item in issue["affected"] if item != key])
+    from inputs import review_version
+    assessed = dict(state.get("screened", {}))
+    # Keep the pre-verification edition. Never absorb an arrival during gates.
+    for item, scopes in state.get("watchScopes", {}).items():
+        if item in block:
+            assessed[item] = dict(scope=scopes, finding="incomplete")
+    review_sources = state.get("watch", []) if key in (COVERAGE, REVIEW) else state.get("reviewInputs", [])
+    version = state.get("reviewVersion")
+    if key == REVIEW:
+        reviewed = {**state, "reviewInputs": review_sources, "blockers": block}
+        version = review_version(reviewed, head)
+        if any(v["hash"] != w["hash"] for v, w in zip(review_sources, watch([s["path"] for s in review_sources]))):
+            version = None
     session.checkpoint("batch-delivered", "select-ready", status="READY", pending=None, work=None,
                        candidate=workspace(), coverage=key == COVERAGE or state.get("coverage", False),
-                       blockers=block, externalWatches={}, review=head if key == REVIEW else state.get("review"),
+                       blockers=block, failureGroups=groups, externalWatches={}, screened=assessed, watchScopes={}, reviewVersion=version, review=head if key == REVIEW else state.get("review"),
                        reviewInputs=state.get("watch", []) if key in (COVERAGE, REVIEW) else state.get("reviewInputs", []),
                        failures=0, error=None, retry=None, baselineLines={}, fixes=[], inputs=[])
-    session.checkpoint("next-scheduled", "select-ready", order="00")
+    session.checkpoint("next-scheduled", "select-ready", order="00", members=[])
 
 
 def closure_evidence(state, snapshot):
@@ -391,22 +464,24 @@ def confirm_closure(session, snapshot):
         return False
     prompt = ("只读独立复核，勿改文件或调用业务服务。重读总计划完整批准目标、两份规约、"
               "原台账 iteration:final 的二十项证据及各原始取证依据、最终工程门禁和三端回读。"
-              "逐项确认二十八节双向核查、真实验收与运维移交。禁止将模拟、本地测试或声明当作签收。"
+              "逐项确认第二十八节双向核查、第二十九节二十项关闭条件、真实验收与运维移交。禁止将模拟、本地测试或声明当作签收。"
               "不确定时只列缺项，严禁推定通过。按 schema 返回运行身份、HEAD 及逐项有实证的编号（两位数字）。"
               "run 取 artifacts/appworks-iteration/state.json 的 value.run，missing 填缺失编号。")
     result = ask(session, prompt, "closure.json")
     head = snapshot["head"]
     if (result.get("run") != state["run"] or result.get("head") != head or not state["commandCount"]
             or result.get("missing") or result.get("confirmed") != [f"{n:02}" for n in range(1,21)]):
-        session.update(closureDenied=head)
+        missing = [k for k in result.get("missing", []) if re.fullmatch(r"0[1-9]|1\d|20", k)]
+        session.update(closureDenied=state["reviewVersion"], missingFinal=missing or ["independent-review"])
         return False
     permission(session)
     refs = read_refs(remote)
-    if workspace() != snapshot or set(refs.values()) != {head}:
+    from inputs import review_version
+    if (workspace() != snapshot or set(refs.values()) != {head}
+            or state["reviewVersion"] != review_version(state, head)):
         raise Unsafe("final-delivery-drift")
-    session.checkpoint("closure-confirmed", "disable-schedule", completed=True, status="COMPLETED",
+    session.checkpoint("closure-confirmed", "disable-schedule", closing=True, status="DELIVERING",
                        remotes=refs, closure=dict(head=head, evidence=digest(section.encode()), at=now().isoformat()))
-    session.alert("全项目验收与移交已完成")
     return True
 
 
@@ -415,7 +490,7 @@ def advance(session, snapshot):
     if state.get("pending"):
         completed(session, commit(session))
         return
-    if state.get("staging"):
+    if state.get("staging") is not None:
         from transport import resume_stage
         completed(session, resume_stage(session))
         return
@@ -423,13 +498,20 @@ def advance(session, snapshot):
         raise Unsafe("not-current")
     work = state.get("work")
     if not work:
-        if state.get("closureDenied") != snapshot["head"] and confirm_closure(session, snapshot):
+        from inputs import review_version
+        if (state.get("reviewVersion") and state.get("closureDenied") != state["reviewVersion"]
+                and state["reviewVersion"] == review_version(state, snapshot["head"])
+                and confirm_closure(session, snapshot)):
             return
         key = dispatch(session, snapshot)
         if not key:
             return
+        session.resolved("waiting-for-input")
         contract = None if key in (COVERAGE, REVIEW) else order_contract(table(), key)
-        session.checkpoint("order", "baseline", order=key, baseline=snapshot, fixes=[],
+        members = [] if contract is None else table()[key]["ids"]
+        remaining = {k: v for k, v in state["blockers"].items() if k != key}
+        session.checkpoint("order", "baseline", order=key, baseline=snapshot, fixes=[], members=members,
+                           blockers=remaining, watchScopes={}, repairInFlight=False,
                            orderContract=contract, files=[], gates=[], message=None, watch=[],
                            priorValidation=state.get("verified", {}),
                            work="baseline", commit=None, candidate=snapshot, verified={}, writeRoots=None,
@@ -447,7 +529,12 @@ def advance(session, snapshot):
         if state["work"] == "repair":
             fix, identity = plan_repair(session, snapshot)
             prompt += "\n本批仅修复以下已复现失败及全部关联消费者。先核反例，保留已成功的增量。" + fix["rootCause"] + "，" + fix["fix"]
-            session.update(fixes=state.get("fixes", []) + [identity])
+            prompt += "。复验 " + fix.get("verification", "")
+            session.update(plannedRepair=identity)
+        elif state.get("repairInFlight"):
+            original_notes(state, snapshot)
+            prompt += ("纠偏中断。仅接续原失败和原修法，核对 value.failure、候选差异、已修部分和剩余验证。"
+                       "不能确认原修法或归属时报告 decision，禁止重新领取预算。")
         elif changed(state["baseline"], snapshot):
             original_notes(state, snapshot)
             prompt += ("\n本令中断，已有变动，先按原批记录、初始差异和实际文件恢复。仅在能核清归属时接续，"
@@ -456,7 +543,7 @@ def advance(session, snapshot):
             prompt += "\n" + AUDIT
         elif key == REVIEW:
             prompt += ("\n只按第二十八节作全项目双向复核，在台账登记新漏项和必要恢复条件。仅更新已授权表内项，"
-                       "核对 value.exhausted 的超预算事项并将原编号、失败与所需决定交接。未有充分的二十项真实证据禁止宣告关闭。仅在全部满足时在原台账内写最终总结、逐项验收和停机交接，使用 <!-- iteration:final --> 到 <!-- /iteration:final --> 独立段落，按行列 01 至 20，每行格式为两位编号、空格、#原台账证据锚点、空格、具体结论与证据。独立复核和最终三端回读由控制器负责。")
+                       "inputs 列本次独立验收、合同、部署、授权、接收证据和缺项的正式版本来源。核对 value.exhausted 的超预算事项并将原编号、失败与所需决定交接。未有充分的二十项真实证据禁止宣告关闭。仅在全部满足时在原台账内写最终总结、逐项验收和停机交接，使用 <!-- iteration:final --> 到 <!-- /iteration:final --> 独立段落，按行列 01 至 20，每行格式为两位编号、空格、#原台账证据锚点、空格、具体结论与证据。独立复核和最终三端回读由控制器负责。")
         else:
             prompt += "\n" + member_prompt(state)
         if key not in (COVERAGE, REVIEW) and state.get("writeRoots") is None:
@@ -472,12 +559,26 @@ def advance(session, snapshot):
                 raise Unsafe("scope-drift")
             session.update(writeRoots=scope["roots"])
         prompt += ("\n本次返回 run 必须逐字等于 " + state["run"] + "，order 必须等于 " + key +
-                   "。请核实当前代次，勿用上次标识。以本轮 baseline 和主仓根目录的 git status 核文件，"
+                   "。generation 返回本次执行代次整数 " + str(state["generation"]) + "。禁止修改总计划的 iteration:plan 区、授权正文或预算。后端先只读核对授权第十一节指定的后端全景手册。以本轮 baseline 和主仓根目录的 git status 核文件，"
                    "files 列出全部本批差异，含 notes/ 路径前缀。receipt 只填本轮新增锚点 id，不含 #。")
-        session.checkpoint("implementing", "inspect-changes", status="RUNNING")
+        repairing = state["work"] == "repair"
+        session.checkpoint("implementing", "inspect-changes", status="RUNNING", work="implement",
+                           repairInFlight=repairing or state.get("repairInFlight", False))
         result = ask(session, prompt, "result.json", write=True)
         after = workspace()
+        if state.get("version") == 2:
+            from policy import check as check_policy
+            check_policy(state, table())
+            if result.get("generation") != state["generation"]:
+                raise Unsafe("result-generation-mismatch")
         check_report_identity(state, result)
+        if state.get("plannedRepair"):
+            item = state["plannedRepair"]
+            group = state.get("failureGroup")
+            groups = dict(state.get("failureGroups", {}))
+            if group in groups:
+                groups[group] = {**groups[group], "remedies": groups[group]["remedies"] + [item]}
+            session.update(fixes=state.get("fixes", []) + [item], failureGroups=groups, plannedRepair=None)
         if result["result"] == "handoff" and after != snapshot:
             checked_changes(session, result, after)
             session.checkpoint("handoff", "implement", status="RECOVERING", candidate=after, work="implement")
@@ -489,7 +590,7 @@ def advance(session, snapshot):
                            files=changed(state["baseline"], after))
             engineering_block(session, "focused-smoke")
             return
-        if state["work"] == "repair" and after == snapshot:
+        if repairing and after == snapshot:
             # Metadata corrections can be verified against an existing, uncommitted candidate.
             previous = state["failure"].get("issues", [])
             if not previous or not set(previous) <= {"missing-evidence", "missing-increment"}:
@@ -513,7 +614,12 @@ def advance(session, snapshot):
                         if row["status"] == "外部" and order not in state["blockers"]}
         elif result["result"] == "external":
             sources = external_inputs(table()[key], sources)
-        session.checkpoint("changes", "verify", candidate=after, files=files, gates=gates,
+        from inputs import baseline
+        rows = table()
+        scopes = {k: baseline(k, rows[k], saved) for k, saved in external.items()}
+        if key in rows and result["result"] == "external":
+            scopes[key] = baseline(key, rows[key], sources)
+        session.checkpoint("changes", "verify", candidate=after, files=files, gates=gates, watchScopes=scopes,
                            work="verify", outcome=result["result"], message=result["message"],
                            watch=sources, externalWatches=external)
     if state["work"] == "verify":

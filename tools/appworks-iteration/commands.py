@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 import re
 import subprocess as sp
-from runtime import ROOT, HERE, DATA, PLAN, LEDGER, Unsafe, control, digest, now, read
+from runtime import ROOT, HERE, DATA, PLAN, LEDGER, Unsafe, control, digest, now, read, child_activity
 
 REFS = {"origin": "main", "gitlab": "1031", "github": "master"}
 SHELL = str(Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe")
@@ -172,12 +172,65 @@ class Output:
         return bytes(self.tail)
 
 
+def stalled(stage, elapsed, idle, samples):
+    """Require a phase overrun AND multiple complete, unchanged process-tree samples."""
+    limit = {"model": 6 * 3600, "build": 4 * 3600, "test": 6 * 3600,
+             "verify": 3 * 3600, "git": 3600}.get(stage, 6 * 3600)
+    return elapsed >= limit and idle >= max(1800, limit // 2) and samples >= 10
+
+
+def observe(session, proc, stage, output, errors):
+    start = progress = monotonic()
+    last = None
+    quiet = 0
+    while proc.poll() is None:
+        try:
+            proc.wait(timeout=60)
+        except sp.TimeoutExpired:
+            activity = child_activity()
+            current = (activity, output.lines, errors.lines, session.state.get("checkpoint"))
+            if not activity or last != current:
+                progress = monotonic()
+                quiet = 0
+            else:
+                quiet += 1
+            last = current
+            elapsed, idle = int(monotonic() - start), int(monotonic() - progress)
+            session.update(processAlive=proc.poll() is None, childSeconds=elapsed, activity=activity,
+                           lastOutput=output.last, outputLines=output.lines, lastDiagnostic=errors.last,
+                           silentSeconds=idle, stage=stage)
+            if proc.poll() is not None:
+                break
+            if elapsed >= 6 * 3600 and (activity is None or not output.lines):
+                session.alert("inspect-progress-" + stage)
+            stopped = control() == "STOPPED"
+            if stopped or stalled(stage, elapsed, idle, quiet):
+                # Leave ownership intact until Windows has killed this job's descendants.
+                # The next owner verifies birth times, index and previous operation first.
+                reason = "stop-in-flight" if stopped else "stalled-" + stage
+                session.update(status="RECOVERING" if stopped else "WAIT_ENVIRONMENT",
+                               error=reason, retry=None if stopped else backoff(session.state["failures"], Temporary(reason)),
+                               failures=session.state["failures"] + int(not stopped))
+                if not stopped:
+                    session.alert(reason)
+                raise SystemExit(2)
+    return int(monotonic() - start)
+
+
 def execute(session, args, data=b"", *, cwd=ROOT, env=None):
     session.guard()
     if control() != "READY":
         raise Unsafe("manual-control")
-    proc = sp.Popen(args, cwd=cwd, env=env, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE,
-                    creationflags=sp.CREATE_NO_WINDOW)
+    task = Path(args[0]).stem.lower()
+    stage = ("git" if task == "git" else "model" if task == "codex" else
+             "build" if "build" in args else "test" if "test:run" in args or "vitest" in args else "verify")
+    session.update(stage=stage, commandAt=now().isoformat(), commandHash=digest(repr(args).encode()),
+                   childSeconds=0, lastOutput=None, activity=None, silentSeconds=0)
+    try:
+        proc = sp.Popen(args, cwd=cwd, env=env, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE,
+                        creationflags=sp.CREATE_NO_WINDOW)
+    except OSError as exc:
+        raise Temporary("tool-start") from exc
     session.track(proc)
     output, errors = Output(proc.stdout), Output(proc.stderr)
     def supply():
@@ -190,20 +243,12 @@ def execute(session, args, data=b"", *, cwd=ROOT, env=None):
     # Windows denies replacement of the fenced epoch while a child can write.
     with session.epoch.open("rb"):
         session.guard()
-        start = monotonic()
-        while proc.poll() is None:
-            try:
-                proc.wait(timeout=60)
-            except sp.TimeoutExpired:
-                session.update(processAlive=proc.poll() is None,
-                               childSeconds=int(monotonic() - start),
-                               lastOutput=output.last, outputLines=output.lines)
-                if control() == "STOPPED":
-                    raise Unsafe("stop-in-flight")
+        elapsed = observe(session, proc, stage, output, errors)
         stdout, stderr = output.result(), errors.result()
     session.track(None)
     session.update(processAlive=False, exitCode=proc.returncode, outputLines=output.lines,
-                   lastOutput=output.last, childSeconds=int(monotonic() - start))
+                   lastOutput=output.last, childSeconds=elapsed)
+    session.resolved("stalled-" + stage, "inspect-progress-" + stage)
     return proc.returncode, stdout, stderr
 
 

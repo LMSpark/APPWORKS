@@ -1,0 +1,27 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run",
+    "order",
+    "finding"
+  ],
+  "properties": {
+    "run": {
+      "type": "string"
+    },
+    "order": {
+      "type": "string"
+    },
+    "finding": {
+      "type": "string",
+      "enum": [
+        "satisfied",
+        "unverified",
+        "incomplete",
+        "unrelated",
+        "revoked"
+      ]
+    }
+  }
+}

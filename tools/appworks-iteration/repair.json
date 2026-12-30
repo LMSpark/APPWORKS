@@ -5,9 +5,11 @@
     "run",
     "order",
     "rootCause",
-    "fix"
+    "fix",
+    "verification"
   ],
   "properties": {
+    "verification": {"type": "string"},
     "run": {
       "type": "string"
     },

@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 import traceback
 
-from runtime import (ROOT, HERE, TASK, DATA, Unsafe, Busy, Lock, Session, initial, latest, atomic,
+from runtime import (ROOT, HERE, TASK, DATA, Unsafe, Busy, CheckpointBusy, Lock, Session, initial, latest, atomic,
                      goal, digest, now, own_process_tree, control, read)
 from commands import (SHELL, REFS, Temporary, brief, environment, workspace, configure,
                       backoff, prove, remote)
@@ -88,7 +88,9 @@ def tick():
         session = Session(lock)
         try:
             run(session)
-        except Temporary as error:
+        except (Temporary, CheckpointBusy) as error:
+            if isinstance(error, CheckpointBusy):
+                error = Temporary("checkpoint-busy")
             failures = session.state["failures"]
             session.update(status="WAIT_ENVIRONMENT", error=error.reason, failures=failures+1,
                            retry=backoff(failures, error))

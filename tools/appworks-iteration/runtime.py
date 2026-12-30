@@ -8,6 +8,7 @@ import msvcrt
 import os
 from pathlib import Path
 import tempfile
+from time import sleep
 import uuid
 
 ROOT = Path("D:/SPARK_AppWorks")
@@ -22,6 +23,10 @@ kernel = c.WinDLL("kernel32", use_last_error=True)
 
 class Unsafe(RuntimeError):
     """Uncertain ownership, candidate or non-idempotent result. No automatic replay."""
+
+
+class CheckpointBusy(Exception):
+    """The local checkpoint file could not be replaced within the bounded retry window."""
 
 
 class Busy(Exception):
@@ -43,6 +48,20 @@ def goal():
     return section[1].split("<!-- appworks-goal:end -->")[0].strip().replace("<br>\n", "\n")
 
 
+def replace_file(source, target):
+    """Retry only the same local rename while a Windows reader denies replacement."""
+    for delay in (.025, .05, .1, .2, .4, .5, .5, None):
+        try:
+            os.replace(source, target)
+            return
+        except OSError as exc:
+            if getattr(exc, "winerror", None) not in (5, 32, 33):
+                raise
+            if delay is None:
+                raise CheckpointBusy from exc
+            sleep(delay)
+
+
 def atomic(path, value):
     """Flush sibling first. Never unlink the destination, even on a sharing violation."""
     with tempfile.NamedTemporaryFile(dir=path.parent, mode="wb", delete=False) as out:
@@ -50,7 +69,7 @@ def atomic(path, value):
         out.flush()
         os.fsync(out.fileno())
     try:
-        os.replace(out.name, path)
+        replace_file(out.name, path)
     finally:
         Path(out.name).unlink(missing_ok=True)
 
@@ -206,7 +225,7 @@ class Session:
         event = dict(self.identity, time=now().isoformat(), step=step, order=self.state["order"])
         log = self.folder / "events.jsonl"
         if log.exists() and log.stat().st_size >= 512000:
-            os.replace(log, log.with_suffix(".old"))
+            replace_file(log, log.with_suffix(".old"))
         with log.open("a", encoding="utf-8") as output:
             output.write(json.dumps(event) + "\n")
 

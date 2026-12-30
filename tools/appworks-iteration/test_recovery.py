@@ -118,6 +118,60 @@ class Recovery(unittest.TestCase):
             self.assertNotEqual(rt.latest(self.dir)[0]["step"], "overwrite")
         self.assertRaises(rt.Unsafe, session.guard)
 
+    def test_reader_releases_during_checkpoint(self):
+        with rt.Lock(self.dir) as lock:
+            session = rt.Session(lock, self.dir)
+            path = self.dir / "state.json"
+            with path.open("rb") as reader:
+                # Release only after the real Windows sharing failure, without a timer race.
+                def release(delay):
+                    self.assertGreater(delay, 0)
+                    self.assertEqual(rt.latest(self.dir)[0]["step"], "claimed")
+                    reader.close()
+                with patch.object(rt, "sleep", side_effect=release) as wait:
+                    session.checkpoint("verified", "stage")
+                    wait.assert_called_once()
+            self.assertEqual(rt.latest(self.dir)[0]["step"], "verified")
+            self.assertEqual(rt.read(path), rt.read(self.dir / "previous.json"))
+            session.finish()
+
+    def test_persistent_reader_keeps_prior_checkpoint_and_no_temp_file(self):
+        path = self.dir / "state.json"
+        before = {file.name: file.read_bytes() for file in self.dir.iterdir()}
+        with path.open("rb"), patch.object(rt, "sleep") as wait:
+            self.assertRaises(rt.CheckpointBusy, rt.atomic, path, {"invalid": True})
+            self.assertGreater(wait.call_count, 0)
+            self.assertLessEqual(sum(call.args[0] for call in wait.call_args_list), 2)
+        self.assertEqual(before, {file.name: file.read_bytes() for file in self.dir.iterdir()})
+        self.assertEqual(rt.latest(self.dir)[1], "state")
+
+    def test_unrelated_error_is_not_retried(self):
+        with (patch.object(rt.os, "replace", side_effect=PermissionError("different error")) as replace,
+              patch.object(rt, "sleep") as wait):
+            self.assertRaises(PermissionError, rt.atomic, self.dir / "state.json", {})
+            replace.assert_called_once()
+            wait.assert_not_called()
+
+    def test_busy_checkpoint_backs_off_without_replaying_pending_commit(self):
+        def interrupted(session):
+            session.checkpoint("before-commit", "reconcile-head", pending={"tree": "verified"})
+            raise rt.CheckpointBusy()
+        with (patch.object(run, "DATA", self.dir), patch.object(run, "own_process_tree"),
+              patch.object(run, "latest", lambda: rt.latest(self.dir)),
+              patch.object(run, "Session", lambda lock: rt.Session(lock, self.dir)),
+              patch.object(run, "control", lambda: rt.control(self.dir)),
+              patch.object(run, "run", side_effect=interrupted) as dispatch):
+            run.tick()
+            state = rt.latest(self.dir)[0]
+            self.assertEqual(state["status"], "WAIT_ENVIRONMENT")
+            self.assertEqual(state["error"], "checkpoint-busy")
+            self.assertEqual(state["failures"], 1)
+            self.assertEqual(state["pending"]["tree"], "verified")
+            self.assertEqual(state["next"], "reconcile-head")
+            self.assertFalse(run.available(state))
+            run.tick()
+            dispatch.assert_called_once()
+
     def test_damaged_state(self):
         with rt.Lock(self.dir) as lock:
             session = rt.Session(lock, self.dir)

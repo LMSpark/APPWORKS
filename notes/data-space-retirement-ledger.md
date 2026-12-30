@@ -287,6 +287,10 @@
 **工程证据**　改前 main 无差异，候选 d456d5ff327ff4578cce598f45de7f301465d892。改前 pnpm run typecheck 退出 0。复用[上批](#appworks-01-01-02-01-20261230)会话守卫、导航刷新两文件的有效结果，已核源码、配置和测试输入未变。恢复后定向执行 `pnpm exec vitest run tests/app/lowcode/resources/application/lowcode-application-catalog.test.ts tests/app/views/app/app-list-dataview.test.ts tests/runtime/auth-nav/navigation/navigation-authorization-wire.test.ts tests/runtime/auth-nav/navigation/navigation-authorization-resource.test.ts tests/runtime/auth-nav/navigation/lowcode-runtime-navigation.test.ts tests/runtime/auth-nav/navigation/project-navigation-guard.test.ts tests/runtime/auth-nav/navigation/blueprint-maintenance-routes.test.ts`，19:04:44 退出 0，7 文件 356 项通过，20.13 秒。两批按实际覆盖复用，不累计重叠项。
 
 **失败恢复与边界**　第 29 代 CLI 退出 0，记录称 4 文件 150 项通过，但有三次子命令非零且结果一致性检查未通过，不能据此认定原批全过。原记录遗漏同组第二项，第 30 代补验后合并复核。C-01/C-10 仍待认证服务及企业接收人提供获准的冷登录原响应、跨企业及撤权后旧实例证据。平台服务方须提供无应用目录本人入口合同、授权与拒绝样本。恢复时按原会话、企业、应用与节点键只读核对，独立重开验证可见入口和拒绝结果。未知认证不重发。工程已验，正式服务和独立业务验收待补。
+
+**合并工作令收件纠偏**　第 29 代在返回信息一致性检查处被拒收，未提交。旧错误没有保存不符字段，无法确定是运行标识、工作令编号还是文件清单。独立审查另发现[原工作令](#appworks-01-01-04-02-01-20261230)初稿漏核同组的正式入口，已补齐并交付 2b475abf339deb8a808b2be4683b36d6f8614a91。现行 173 行中 75 行合并多个末级项。隔离测试证明旧门禁在身份、文件清单等其余信息匹配时，会接受只覆盖一个成员的回执。
+
+**接收及复验**　普通实施领取时固定分组、依赖、接收方和同表其他行状态，写入范围研判和实施均接收全部末级项。控制器分别核当次身份、命令和文件，逐项检查新回执内的独立结果行和可定位的仓内证据文件。缺项不暂存，保留现场按原预算纠偏。旧锚点、相邻批次、重复行、空结果或失效文件不能补足本批。链接和行数只证明可追查，实服与业务结论仍按原证据核实。19:13:15 改前 pnpm run typecheck 通过，5 个新增用例定向通过，复核另补相邻标题和无结果反例。最终 python -B -X utf8 tools/appworks-iteration/test_recovery.py -v 实跑 32 项，66.690 秒，退出 0。回执摘要见本机 state.json 的 memberGate。未修改产品及根测试输入，沿用本令原工程门禁。
 <!-- /iteration:ledger -->
 
 <a id="appworks-process-1362"></a>

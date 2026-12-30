@@ -273,6 +273,98 @@ class Recovery(unittest.TestCase):
             self.assertEqual(execute.call_count, 2)
             next_session.finish()
 
+    def test_candidate_must_cover_every_assigned_member_in_the_new_receipt(self):
+        ledger = self.dir / "receipt.md"
+        files = [delivery.LOG, "notes/node.md"]
+        rows = {"01": dict(ids=["01", "02"], status="已验", files=["notes/node.md"])}
+        (self.dir / "proof.md").write_text("proof", encoding="utf8")
+        report = dict(order="01", result="candidate", files=files, increment="scope", failed=[],
+                      evidence=files, receipt="receipt", message="docs: 核对入口范围", needed=[])
+        before = dict(head="base", changes={})
+        after = dict(head="base", changes=dict.fromkeys(files, "version"))
+        with (rt.Lock(self.dir) as lock, patch.object(delivery, "LEDGER", ledger),
+              patch.object(delivery, "table", return_value=rows), patch.object(delivery, "git", return_value="")):
+            session = rt.Session(lock, self.dir)
+            session.update(order="01", commandCount=1, baseline=before, writeRoots=[])
+            report["run"] = session.state["run"]
+            session.update(orderContract=delivery.order_contract(rows, "01"))
+            first = '<a id="receipt"></a>\n#### 交接\n- 01 认证范围 [验证](proof.md)\n'
+            ledger.write_text(first, encoding="utf8")
+            with self.assertRaisesRegex(delivery.MissingMember, "02"):
+                delivery.validate_result(session, report, after)
+            ledger.write_text(first + "- 02 个人入口 [验证](proof.md)\n", encoding="utf8")
+            self.assertEqual(delivery.validate_result(session, report, after), (sorted(files), ["tree", "verify:docs"]))
+            self.assertRaisesRegex(rt.Unsafe, "result-files-mismatch", delivery.validate_result, session,
+                                   dict(report, files=files[:1]), after)
+            session.finish()
+
+    def test_result_identity_is_required_before_any_handoff(self):
+        state = dict(run="current", order="01", commandCount=1)
+        report = dict(run="current", order="01")
+        delivery.check_report_identity(state, report)
+        for field in ("run", "order"):
+            self.assertRaisesRegex(rt.Unsafe, "result-" + field + "-mismatch",
+                                   delivery.check_report_identity, state, {**report, field: "other"})
+        self.assertRaisesRegex(rt.Unsafe, "result-no-commands", delivery.check_report_identity,
+                               dict(state, commandCount=0), report)
+
+    def test_order_contract_only_allows_current_status(self):
+        rows = {"01": dict(ids=["01", "02"], status="待办"), "03": dict(ids=["03"], status="待办")}
+        expected = delivery.order_contract(rows, "01")
+        rows["01"]["status"] = "已验"
+        self.assertEqual(delivery.order_contract(rows, "01"), expected)
+        rows["03"]["status"] = "已验"
+        self.assertNotEqual(delivery.order_contract(rows, "01"), expected)
+        rows["03"]["status"] = "待办"
+        rows["01"]["ids"] = ["01"]
+        self.assertNotEqual(delivery.order_contract(rows, "01"), expected)
+
+    def test_grouped_order_cannot_use_one_member_or_a_previous_receipt(self):
+        ledger = self.dir / "ledger.md"
+        anchor = '<a id="current-proof"></a>'
+        prior = '<a id="older"></a>'
+        state = {"baseline": {"head": "base"}}
+        order = {"ids": ["01-01", "01-02"]}
+        (self.dir / "evidence.md").write_text("fixture", encoding="utf8")
+        first = "- 01-01 会话范围 [正常](evidence.md)\n"
+        second = "- 01-02 入口拒绝 [失败](evidence.md#scope)\n"
+        with patch.object(delivery, "LEDGER", ledger), patch.object(delivery, "git", return_value=prior):
+            for missing in ("", prior + "\n" + second, second.replace("01-02", "01-02-01"),
+                            second.replace("evidence.md", "missing.md"), second * 2,
+                            second.replace("入口拒绝 ", ""), "#### 相邻旧批\n" + second):
+                ledger.write_text(anchor + "\n#### 本轮\n" + first + missing, encoding="utf8")
+                self.assertRaisesRegex(delivery.MissingMember, "01-02", delivery.check_members,
+                                       state, anchor, order)
+            for title in ("", "### 本轮\n", "#### 本轮\n"):
+                ledger.write_text(anchor + "\n" + title + first + second, encoding="utf8")
+                delivery.check_members(state, anchor, order)
+            self.assertRaisesRegex(rt.Unsafe, "reused-receipt", delivery.check_members, state, prior, order)
+            self.assertFalse(delivery.valid_reference("ledger.md"))
+            self.assertFalse(delivery.valid_reference("https://example.invalid/file"))
+            self.assertFalse(delivery.valid_reference("C:/Windows/notepad.exe"))
+
+    def test_partial_order_goes_to_original_repair_budget_without_staging(self):
+        with rt.Lock(self.dir) as lock:
+            session = rt.Session(lock, self.dir)
+            base = {"head": "base", "changes": {}}
+            after = dict(base, changes={delivery.LOG: "digest"}, fingerprint="next")
+            row = dict(status="待办", ids=["01","02"], outcome="目录和入口", files=["notes/node.md"])
+            session.update(order="01", orderContract=delivery.order_contract({"01": row}, "01"),
+                           work="implement", writeRoots=[], baseline=base, commandCount=1)
+            result = dict(run=session.state["run"], order="01", result="candidate", files=[delivery.LOG])
+            with (patch.object(delivery, "table", return_value={"01": row}),
+                  patch.object(delivery, "workspace", return_value=after),
+                  patch.object(delivery, "ask", return_value=result) as ask,
+                  patch.object(delivery, "validate_result", side_effect=delivery.MissingMember("02")),
+                  patch.object(delivery, "stage") as stage):
+                delivery.advance(session, base)
+                self.assertIn("01、02", ask.call_args.args[1])
+                self.assertEqual(session.state["failedGate"], "member-evidence-02")
+                self.assertEqual(session.state["work"], "repair")
+                self.assertEqual(session.state["attempts"], {"01": 1})
+                stage.assert_not_called()
+            session.finish()
+
     def test_independent_order_not_starved(self):
         entries = {key: dict(rank=priority, status="待办", dependencies=[]) for key,priority in
                    [("01",1), ("02",3), ("03",8)]}

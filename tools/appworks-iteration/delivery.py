@@ -1,4 +1,5 @@
 """One invocation, one result. Planning and acceptance remain in the WBS and ledger."""
+import json
 from pathlib import Path
 import re
 
@@ -27,13 +28,74 @@ def changed(base, candidate):
     return sorted(k for k in a.keys() | b.keys() if a.get(k) != b.get(k))
 
 
+def order_contract(rows, key):
+    """Only this order's status may change during ordinary implementation."""
+    frozen = {name: dict(row) for name, row in rows.items()}
+    frozen[key].pop("status")
+    return digest(json.dumps(frozen, sort_keys=True).encode())
+
+
+def check_report_identity(state, result):
+    """The same identity is required even for repair and interrupted handoffs."""
+    if result["run"] != state["run"]:
+        raise Unsafe("result-run-mismatch")
+    if result["order"] != state["order"]:
+        raise Unsafe("result-order-mismatch")
+    if not state["commandCount"]:
+        raise Unsafe("result-no-commands")
+
+
+class MissingMember(Exception):
+    """An incomplete receipt is repairable within the original order budget."""
+
+
+def check_members(state, anchor, order):
+    """Require a new receipt and an individual evidence line for each assigned leaf."""
+    original = git("show", state["baseline"]["head"] + ":" + LOG)
+    prior = state.get("baselineLines", {}).get(LOG, [])
+    if anchor in original or digest((anchor + "\n").encode()) in prior or digest(anchor.encode()) in prior:
+        raise Unsafe("result-reused-receipt")
+    tail = LEDGER.read_text("utf-8").split(anchor, 1)[1]
+    body = re.sub(r"\A\s*#{1,6} [^\n]*(?:\n|$)", "", tail, count=1)
+    section = re.split(r'(?m)^[ \t]*(?:<a id=|<!--|#{1,6} )', body, maxsplit=1)[0]
+    for item in order["ids"]:
+        lines = re.findall(r"(?m)^[-*] +`?" + re.escape(item) + r"`? +(.+)$", section)
+        if len(lines) != 1 or lines[0] in original:
+            raise MissingMember(item)
+        link = re.compile(r"\[[^\]]+\]\(([^)#]+)(?:#[^)]*)?\)")
+        if not link.sub("", lines[0]).strip() or not any(valid_reference(path) for path in link.findall(lines[0])):
+            raise MissingMember(item)
+
+
+def valid_reference(target):
+    path = Path(target)
+    if path.drive or path.root or "\\" in target or ":" in target:
+        return False
+    local = (LEDGER.parent / path).resolve()
+    return local.is_relative_to(ROOT) and local != LEDGER and local.is_file()
+
+
+def member_prompt(state):
+    key = state["order"]
+    rows = table()
+    if order_contract(rows, key) != state["orderContract"]:
+        raise Unsafe("order-contract-drift")
+    row = rows[key]
+    return ("本令覆盖同一行所有末级项，不能只做主责编号。成员为 " + "、".join(row["ids"]) +
+            "。逐项核对 " + row["outcome"] + "。主责节点为 " + "、".join(row["files"]) +
+            "。原计划正文用合同全称，平行编号只在台账中引用。"
+            "在本批唯一新增的台账锚点下，紧跟本批标题连续写证据，每个成员分别写一行，行首格式为 - 末级编号 具体结果及接收方 [证据](相对文件路径)。"
+            "链接指向可核对的源码、测试、合同或原节点文件，使用相对台账的仓内 Markdown 文件链接，"
+            "不指回台账自身。逐项写清实测和未验范围。仅当全部成员工程已验才能改本行工程状态为已验。"
+            "有外部或待决项写明各项缺口、依据及恢复条件，标外部或待决。不得改动其他行或更改原令分组。")
+
+
 def validate_result(session, result, after):
     state = session.state
     base = state["baseline"]
     files = changed(base, after)
-    if (result["run"] != state["run"] or result["order"] != state["order"]
-            or sorted(result["files"]) != files or not state["commandCount"]):
-        raise Unsafe("unverified-result")
+    if sorted(result["files"]) != files:
+        raise Unsafe("result-files-mismatch")
     allowed = work_roots(session)
     for file in files:
         path = ROOT / file
@@ -57,11 +119,16 @@ def validate_result(session, result, after):
     if not re.fullmatch(r"(feat|fix|docs|refactor|test|chore)(\([\w-]+\))?: [\w 一-鿿、，。/.-]{4,115}", result["message"]):
         raise Unsafe("commit-subject")
     if state["order"] not in (COVERAGE, REVIEW):
-        order = table()[state["order"]]
+        rows = table()
+        key = state["order"]
+        if key not in rows or order_contract(rows, key) != state["orderContract"]:
+            raise Unsafe("order-contract-drift")
+        order = rows[key]
         expected = {"candidate": "已验", "external": "外部", "decision": "待决"}
         if (order["status"] != expected.get(result["result"])
-                or not set(files).intersection(order["files"])):
+                or not set(order["files"]).issubset(files)):
             raise Unsafe("missing-formal-order-update")
+        check_members(state, anchor, order)
     else:
         table()
     needed = list(dict.fromkeys(result["needed"]))
@@ -281,7 +348,9 @@ def advance(session, snapshot):
         key = dispatch(session, snapshot)
         if not key:
             return
+        contract = None if key in (COVERAGE, REVIEW) else order_contract(table(), key)
         session.checkpoint("order", "baseline", order=key, baseline=snapshot, fixes=[],
+                           orderContract=contract, files=[], gates=[], message=None, watch=[],
                            priorValidation=state.get("verified", {}),
                            work="baseline", commit=None, candidate=snapshot, verified={}, writeRoots=None,
                            baselineLines=lines_for_recovery(snapshot))
@@ -309,11 +378,12 @@ def advance(session, snapshot):
             prompt += ("\n只按第二十八节作全项目双向复核，在台账登记新漏项和必要恢复条件。仅更新已授权表内项，"
                        "核对 value.exhausted 的超预算事项并将原编号、失败与所需决定交接。未有充分的二十项真实证据禁止宣告关闭。仅在全部满足时在原台账内写最终总结、逐项验收和停机交接，使用 <!-- iteration:final --> 到 <!-- /iteration:final --> 独立段落，按行列 01 至 20，每行格式为两位编号、空格、#原台账证据锚点、空格、具体结论与证据。独立复核和最终三端回读由控制器负责。")
         else:
-            prompt += "\n按原行工作，工程退出时只将本行工程状态改为已验，缺输入用外部或待决。不得漏掉业务待验要求。"
+            prompt += "\n" + member_prompt(state)
         if key not in (COVERAGE, REVIEW) and state.get("writeRoots") is None:
             session.checkpoint("select-write-roots", "implement", status="RUNNING")
             scope = ask(session, "仅只读研判本次工作令的必要写入目录，禁止改动。核验主仓两份规约、现行总计划授权、"
-                        "台账原令 " + key + " 及调用链、测试、artifacts/appworks-iteration/state.json 的 value。"
+                        "台账原令 " + key + " 的所有末级交付项 " + "、".join(table()[key]["ids"]) +
+                        " 及调用链、测试、artifacts/appworks-iteration/state.json 的 value。"
                         "按 schema 返回 run、order、roots。notes 已有，无需列出。只列需要编辑的最小现有相对目录，"
                         "限 src 或 packages 的子目录、tests、docs、backend-api-contracts、config 及其子目录。"
                         "路径用 /，禁止根目录、工具及其他目录。", "scope.json")
@@ -321,9 +391,13 @@ def advance(session, snapshot):
                     or workspace() != snapshot):
                 raise Unsafe("scope-drift")
             session.update(writeRoots=scope["roots"])
+        prompt += ("\n本次返回 run 必须逐字等于 " + state["run"] + "，order 必须等于 " + key +
+                   "。请核实当前代次，勿用上次标识。以本轮 baseline 和主仓根目录的 git status 核文件，"
+                   "files 列出全部本批差异，含 notes/ 路径前缀。receipt 只填本轮新增锚点 id，不含 #。")
         session.checkpoint("implementing", "inspect-changes", status="RUNNING")
         result = ask(session, prompt, "result.json", write=True)
         after = workspace()
+        check_report_identity(state, result)
         if result["result"] == "handoff" and after != snapshot:
             session.checkpoint("handoff", "implement", status="RECOVERING", candidate=after, work="implement")
             return
@@ -335,7 +409,13 @@ def advance(session, snapshot):
             return
         if state["work"] == "repair" and after == snapshot:
             raise Unsafe("no-repair-increment")
-        files, gates = validate_result(session, result, after)
+        try:
+            files, gates = validate_result(session, result, after)
+        except MissingMember as missing:
+            session.update(failure=dict(exit="missing-evidence", candidate=after["fingerprint"]),
+                           files=changed(state["baseline"], after))
+            engineering_block(session, "member-evidence-" + str(missing))
+            return
         session.checkpoint("changes", "verify", candidate=after, files=files, gates=gates,
                            work="verify", outcome=result["result"], message=result["message"],
                            watch=watch(result["inputs"]))

@@ -42,7 +42,7 @@
 
 ## 验收标准
 
-当前接收已投影导航树，按[平台适配交付边界](01-01-04-platform-adapters.md#交付与接收)接回节点求交与导航投影，原入口读取和范围复核仍由平台适配负责。
+应用壳通过 [projectBlueprintNavigation](../../packages/spark-app/src/index.ts#L157) 核对同一应用的已发布节点、本人入口及原父链，决定导航层级和可提升的入口。[平台适配](01-01-04-platform-adapters.md#交付与接收)负责读取正式记录、核服务目标及调用范围、装配菜单与复核页面入口。
 
 2026-12-16 第 733 批（01-01-03-03，本地消费者验证）。[同应用换人](../../tests/runtime/auth-nav/navigation/navigation-refresh-lifecycle.test.ts#L69)按甲、乙、甲投影两个同名工单节点，共用工具和场景。各次只保留本人获准的业务节点，首页随之切换，另一地址无路由匹配。换人后原地址在发布模式取不到实例，设计模式在装配场景前拒绝加载。发布回执夹具只收到 mine、team、mine，场景各加载一次。[目录全表](../../tests/app/lowcode/resources/application/lowcode-application-catalog.test.ts#L183)与[按键查询](../../tests/app/lowcode/resources/application/lowcode-application-catalog.test.ts#L388)分别核无业务应用头。第 257 批浏览器记录仅覆盖单企业。正式验收待平台方提供同企业两名获准范围不同的测试人员和对应版本，再按本人菜单、收藏地址、原节点回执与目录请求逐一复核。内部引用另见[入口合同缺口](01-01-03-02-navigation-entry.md#验收标准)。
 
@@ -57,6 +57,8 @@
 供给核对见[人员认证与会话](01-01-access.md#01-01-02)（[企业接入](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-01) · [企业接入及会话](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-01)），接收复验见[应用导航](03-03-blueprint.md#03-03-02)（[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · [导航和两类页面](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-10)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p07)分别留证。
 
 仅目标入口有效时才进入，目录不伪造业务应用。保留本次输入、实际版本、作用范围和接收人核验记录。包内定向检查和跨包消费分别取证，涉及服务时另核正式结果。
+
+2026-12-31 本批（明确应用壳与导航合同、验证实际使用）。[宿主装配](../../src/platform-adapters/application-access/lowcode-navigation.ts#L489)将授权结果交应用壳求交。中间层未返回时沿原蓝图核对上级，维护和父键冲突阻断首页、直达、配置页及原生页。隐藏子菜单只影响展示与自动落点。恢复授权后重新读取，不复用旧实例的入口证明。接收方为应用壳与导航维护人。见[本批台账](../data-space-retirement-ledger.md#appworks-order-01-01-03-01-20261231)，正式人员、租户与发布版本待独立复验。
 
 ## 异常与恢复
 

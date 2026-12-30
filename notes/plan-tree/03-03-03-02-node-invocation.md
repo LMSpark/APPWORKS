@@ -72,7 +72,7 @@
 
 2026-12-16 第 608 批（03-03-03-02-02，本地）。[原生页面装配前](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L174)固定主模型、视图、伙伴空间和必需选项。[必需选项视图](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L361)只能以完整键引用主场景或已声明的伙伴场景。[五项反例](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L322)覆盖等待期间移除必需视图、移除必需模型、追加无关视图、使用短键或引用未声明场景。缺必需项时不发业务查询，声明无效时不加载场景。可选区块仍独立处理。未验实服页面版本和授权。
 
-2026-12-16 第 607 批（03-03-03-02-01，本地）。[Vue 菜单](../../src/platform-adapters/application-access/lowcode-navigation.ts#L477)与[原生工作 Plan](../../src/platform-adapters/application-access/blueprint-navigation-authorization.ts#L124)按同一[节点交付分类](../../src/platform-adapters/application-access/blueprint-navigation-authorization.ts#L139)核入口。[审批页面反例](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1454)保留登记、节点 ID、目标、场景和授权。节点改为分组、服务、外链或未知时，撤下该菜单入口，工作 Plan 在查询个人授权前拒绝；恢复页面后重新查询个人授权。未验实服撤权和已开实例卸载。
+2026-12-16 第 607 批（03-03-03-02-01，本地）。[Vue 菜单](../../src/platform-adapters/application-access/lowcode-navigation.ts#L482)与[原生工作 Plan](../../src/platform-adapters/application-access/blueprint-navigation-authorization.ts#L151)按同一[节点交付分类](../../src/platform-adapters/application-access/blueprint-navigation-authorization.ts#L170)核入口。[审批页面反例](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1454)保留登记、节点 ID、目标、场景和授权。节点改为分组、服务、外链或未知时，撤下该菜单入口，工作 Plan 在查询个人授权前拒绝；恢复页面后重新查询个人授权。未验实服撤权和已开实例卸载。
 
 2026-12-15 第 445 批（03-03-03-02-03，本地验证）。[配置页调用](../../packages/spark-app/src/router/page-runtime-pool.ts#L275-L301)拒绝通过 URL 提供 nodeInputs、viewInputs、pageInputs，保留普通查询及原场景合同。[包内直达](../../packages/spark-app/src/tests/page-runtime-pool-inputs.test.ts#L7-L32)核原文、解析结果和零装配，[发布导航](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L561-L590)核首次登记与运行中改动后的原调用失效。宿主仍从 preparePageCall 交接声明，未增加动态蓝图存储字段。
 
@@ -88,7 +88,7 @@
 
 2026-12-14 第 388 批（本地验证）。[命名视图输入](../../packages/spark-project-model/src/page/node-inputs.ts#L91)即使省略可选值，也拒绝同场景共用参数占用该名称。声明指向的视图在[实际装配时](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L624)核验，延迟场景失败独立释放。[宿主联测](../../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L309)核准省略时保留详情原配置，显式传入 K 仅影响详情，列表保持自身范围。业务节点正式声明来源仍待核。
 
-2026-12-13 第一百一十批贯通[无主场景的显式附加场景](../../src/platform-adapters/application-access/lowcode-navigation.ts#L147)。蓝图节点未指定主场景时，当前人的授权目标必须与完整配置目标相同且 FormKey 为空。发布证明须显式声明主场景为空，核项目、节点、目标摘要、场景集合和原场景入参。[联测](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L646)验证 EXTRA@Orders@default 收到 pending、false、0，拒绝局部键、擅设主场景、换场景、替换原输入和无调用证明。这里只验证已有场景输入合同，页面级 nodeInputs 的正式保存来源仍待核实。
+2026-12-13 第一百一十批贯通[无主场景的显式附加场景](../../src/platform-adapters/application-access/lowcode-navigation.ts#L150)。蓝图节点未指定主场景时，当前人的授权目标必须与完整配置目标相同且 FormKey 为空。发布证明须显式声明主场景为空，核项目、节点、目标摘要、场景集合和原场景入参。[联测](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L646)验证 EXTRA@Orders@default 收到 pending、false、0，拒绝局部键、擅设主场景、换场景、替换原输入和无调用证明。这里只验证已有场景输入合同，页面级 nodeInputs 的正式保存来源仍待核实。
 
 2026-12-13 第一百零八批补齐配置首页从[待提交](../../packages/spark-app/src/router/page-runtime-pool.ts#L359)到[切域释放](../../packages/spark-app/src/router/page-runtime-pool.ts#L853)的交接。执行域失效同时取消准备中的实例，已释放或被占用的调用不能迟到覆盖。用[同应用同节点同页面](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L428)模拟企业 A 完成准备、切域、企业 B 打开、A 迟到移交，核 B 的页面参数、实例及两套数据集的生存状态。另验发布收据迟到时零场景加载及正常移交一次。企业值由测试宿主提供，未证明正式节点存储、跨企业数据授权或实服验收。
 

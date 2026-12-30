@@ -75,7 +75,7 @@ it('accepts an explicitly published embedded Vue entry, without granting a hidde
   const request = vi.spyOn(lowcodeHttp, 'request').mockResolvedValue(menu({mode: 0}))
   const saved = records.map(row => row.nodeId === 'NATIVE' || row.nodeId === 'ORDER'
     ? {...row, navigation: {...row.navigation!, openMode: 'embedded' as const}} : row)
-  const readBlueprintNode = async () => saved.find(row => row.nodeId === 'NATIVE')
+  const readBlueprintNode = async ({nodeId}: Parameters<typeof runtimeSpace.readLowcodeSavedBlueprintNode>[0]) => saved.find(row => row.nodeId === nodeId)
   const verify = () => verifyLowcodeNativeApplicationPlan({
     projectId: 'APP', nodeId: 'NATIVE', scenarioId: 'WORK', routePath, assertCurrent, readBlueprintNode,
   })
@@ -198,6 +198,66 @@ it('uses the requested application and root when another application owns the ex
   await expect(navigation()).rejects.toThrow('父键')
 })
 
+it.each(['grant', 'blueprint', 'moved', 'missing'])('checks %s across an omitted menu level at refresh and entry', async change => {
+  const intermediate = decodeProjectBlueprintRows([
+    {...moduleRow, SysId: 'APP', rowid: 'MID', prowid: 'GROUP', IsShowAtNav: 0},
+  ])
+  const initial = [...intermediate, ...records.map(node => node.parentNodeId === 'GROUP'
+    ? {...node, parentNodeId: 'MID', source:{...node.source, prowid:'MID'}} : node)]
+  let saved = initial
+  const current = (groupStatus: string) => menu({taskParent: 'MID', groupStatus})
+  const request = vi.spyOn(lowcodeHttp, 'request').mockResolvedValue(current('ready'))
+  const readBlueprintNode = vi.spyOn(runtimeSpace, 'readLowcodeSavedBlueprintNode').mockImplementation(async input =>
+    saved.find(node => node.nodeId === input.nodeId && node.projectId === input.projectId))
+  const loadNavigation = async () => {
+    const authorization = await readNavigationAuthorizationDataView({applicationId:'APP', navigationRootId:'ROOT', assertCurrent})
+    return assembleLowcodeRuntimeNavigation({...application, records:saved, authorization})
+  }
+  const router = createRouter({history:createMemoryHistory(), routes:[]})
+  const dynamic = createDynamicRouter({router, pageComponent:defineComponent({}), applicationPathPrefix:'/apps/:projectId',
+    loadNavigation})
+  const config = () => resolveLowcodePageNavigationReceipt({
+    projectId:'APP', nodeId:'ORDER', pageId:'orders', mainScenarioId:'WORK', scenarioIds:['WORK'],
+  })
+  const native = () => verifyLowcodeNativeApplicationPlan({
+    projectId:'APP', nodeId:'NATIVE', scenarioId:'WORK', routePath, assertCurrent, readBlueprintNode,
+  })
+  const direct = (id:string) => router.resolve(`/apps/APP/__page/${id}?scenarioId=WORK`).matched.length
+  const home = () => Array.from(readLowcodeBusinessHomeCandidates(dynamic.getApplicationNavTree()!), item => item.nodeId)
+  try {
+    await dynamic.registerRoutes()
+    expect(direct('ORDER')).toBe(1)
+    await native()
+    if (change === 'blueprint') saved = initial.map(row => row.nodeId === 'GROUP'
+      ? {...row, capability:{...row.capability, deliveryStatus:'maintenance'}} : row)
+    if (change === 'moved') saved = initial.map(row => row.nodeId === 'GROUP' ? {...row, parentNodeId:'OTHER'} : row)
+    if (change === 'missing') saved = initial.filter(row => row.nodeId !== 'GROUP')
+    if (change === 'grant' || change === 'missing') request.mockResolvedValue(current('Maintenance'))
+    await dynamic.refreshRoutes()
+    expect.soft(home()).toEqual(['READY'])
+    expect.soft(direct('ORDER')).toBe(0)
+    expect(direct('READY')).toBe(1)
+    expect.soft((await config()).state).toBe('BLUEPRINT_ONLY')
+    await expect.soft(native()).rejects.toThrow('NATIVE_DATASET_PLAN_NAVIGATION_UNAUTHORIZED')
+    saved = initial
+    request.mockResolvedValue(current('ready'))
+    await dynamic.refreshRoutes()
+    expect(direct('ORDER')).toBe(1)
+    expect(home()).toContain('ORDER')
+    expect((await config()).state).toBe('MANIFEST_MISSING')
+    await native()
+    if (change === 'grant') {
+      readBlueprintNode.mockImplementation(async input => {
+        const row = saved.find(node => node.nodeId === input.nodeId)
+        return row?.nodeId === 'MID' ? {...row, parentNodeId:'', source:{}} : row
+      })
+      await expect(native()).rejects.toThrow('NATIVE_DATASET_PLAN_NAVIGATION_UNAUTHORIZED')
+    }
+  } finally {
+    dynamic.disposePageRuntimes()
+  }
+})
+
 it('does not promote the children of a moved group even when the two left grants still match', async () => {
   vi.spyOn(lowcodeHttp, 'request').mockResolvedValue(menu())
   const authorization = await readNavigationAuthorizationDataView({applicationId: 'APP', navigationRootId: 'ROOT', assertCurrent})
@@ -211,9 +271,10 @@ it.each([{taskParent: 'OTHER'}, {groupStatus: 'maintenance'}])(
   async change => {
     const taskRow = records.find(row => row.nodeId === 'ORDER')
     if (!taskRow) throw Error('Missing saved node')
-    vi.spyOn(runtimeSpace, 'readLowcodeSavedBlueprintNode').mockResolvedValue({
-      ...taskRow, source: {...taskRow.source, VersionId: 'r=1;s=1;t=1;m=1'},
-    })
+    vi.spyOn(runtimeSpace, 'readLowcodeSavedBlueprintNode').mockImplementation(async input =>
+      input.nodeId === taskRow.nodeId
+        ? {...taskRow, source: {...taskRow.source, VersionId: 'r=1;s=1;t=1;m=1'}}
+        : records.find(row => row.nodeId === input.nodeId && row.projectId === input.projectId))
     const request = vi.spyOn(lowcodeHttp, 'request').mockResolvedValue(menu())
     const manifest = await createPageToolPublicationManifest({pageId: 'orders', files: [
       {fileName: 'rule.json', version: 1, text: '[]'},

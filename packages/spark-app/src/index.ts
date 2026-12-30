@@ -154,6 +154,7 @@ export type {
   RuntimeNavigationRegionVisibility,
 } from './navigation/runtime-navigation'
 export { SYSTEM_PAGE_NAVIGATION_ID_QUERY } from './navigation/runtime-navigation'
+export { projectBlueprintNavigation } from './navigation/blueprint-projection'
 export type { TabPage, PageMode } from './navigation/useTabPages'
 export type { PrimaryPreset, NavPreset, NavColorSet, StylePreset, StyleColorSet } from './navigation/useColorScheme'
 

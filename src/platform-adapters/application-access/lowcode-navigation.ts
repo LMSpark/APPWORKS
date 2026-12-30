@@ -7,7 +7,7 @@
 import type * as LowcodePlatform from '@/platform-adapters/api'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
 import type { RuntimeNavigation, RuntimeNavigationItem, RuntimePageNavigationReceipt } from '@spark-appworks/spark-app'
-import { NativePageRuntimeSession, SYSTEM_PAGE_NAVIGATION_ID_QUERY } from '@spark-appworks/spark-app'
+import { NativePageRuntimeSession, projectBlueprintNavigation, SYSTEM_PAGE_NAVIGATION_ID_QUERY } from '@spark-appworks/spark-app'
 import { parseDataViewKey } from '@spark-appworks/spark-data'
 import * as ProjectModel from '@spark-appworks/spark-project-model'
 
@@ -25,7 +25,7 @@ import { capturePublicationManifestFile, readLowcodePageFiles } from '../page-de
 import { readNavigationAuthorizationDataView } from '../resources/shared/navigation-authorization-resource'
 import type { LowcodeNavigationAuthorizationEvidence, LowcodeNavigationAuthorizationItem, LowcodeNavigationTargetKind } from '../resources/shared/navigation-authorization-wire'
 import { applicationDesignItems, lowcodeEnterpriseNavigation, withApplicationDesign } from './system-navigation'
-import { findAvailableBlueprintEntryGrant, indexBlueprintNavigationGrants, isBlueprintNodeInMaintenance, isVuePageNode, matchesConfigPageGrant, matchesDirectPageMode, matchesVuePageGrant } from './blueprint-navigation-authorization'
+import { findAvailableBlueprintEntryGrant, indexBlueprintNavigationGrants, isVuePageNode, matchesConfigPageGrant, matchesDirectPageMode, matchesVuePageGrant } from './blueprint-navigation-authorization'
 
 /** 核验指定应用、节点、页面和场景输入所需的导航回执参数。 */
 type LowcodePageNavigationReceiptCommand = Readonly<{
@@ -134,7 +134,10 @@ export async function resolveLowcodePageNavigationReceipt(
   }
   const authorization = await readAuthorization()
   assertCurrent()
-  const authorizedNode = findAvailableBlueprintEntryGrant(record, authorization.items, record.nodeId)
+  const entry = {projectId:command.projectId, nodeId:command.nodeId, navigationRootId,
+    assertCurrent, readBlueprintNode:readLowcodeSavedBlueprintNode}
+  const authorizedNode = await findAvailableBlueprintEntryGrant({...entry, record, items:authorization.items})
+  assertCurrent()
   if (!authorizedNode) {
     return receipt('BLUEPRINT_ONLY', {assertCurrent, unavailableForLanding:true, reason: '当前蓝图节点没有可用的正式授权入口'})
   }
@@ -272,7 +275,8 @@ export async function resolveLowcodePageNavigationReceipt(
     assertCurrent()
     const [currentRecord, currentAuthorization] = await Promise.all([readRecord(), readAuthorization()])
     assertCurrent()
-    const currentGrant = findAvailableBlueprintEntryGrant(currentRecord, currentAuthorization.items, command.nodeId)
+    const currentGrant = await findAvailableBlueprintEntryGrant({...entry, record:currentRecord, items:currentAuthorization.items})
+    assertCurrent()
     if (!currentRecord || !currentGrant) {
       return receipt('BLUEPRINT_ONLY', {assertCurrent, unavailableForLanding: true, reason: '打开页面期间，原页面入口已撤下或失去授权'})
     }
@@ -486,20 +490,11 @@ export function assembleLowcodeRuntimeNavigation(
   input: LowcodeRuntimeNavigationAssemblyInput,
 ): RuntimeNavigation {
   const records = input.records.filter(record => record.projectId === input.projectId)
-  const {grants, paused} = indexBlueprintNavigationGrants(input.authorization.items, records)
-  const candidates = records.filter(record => {
-    const granted = grants.get(record.nodeId)
-    return record.navigation?.publishInMenu && granted !== undefined
-      && matchesBlueprintEntryAuthorization(record, granted)
+  const projection = projectBlueprintNavigation({
+    projectId:input.projectId, navigationRootId:input.navigationRootId, records,
+    ...indexBlueprintNavigationGrants(input.authorization.items, records), matchesEntry:matchesBlueprintEntryAuthorization,
   })
-  const {roots, hidden, root} = businessNavigationRoots(input, candidates)
-  const childrenByParent = new Map<string, ProjectModel.ProjectBlueprintRecord[]>()
-  for (const record of candidates) {
-    const siblings = childrenByParent.get(record.parentNodeId) ?? []
-    siblings.push(record)
-    childrenByParent.set(record.parentNodeId, siblings)
-  }
-  return applicationNavigation({...input, records}, buildRuntimeNavigationItems(roots, {childrenByParent, hidden, paused}), root)
+  return applicationNavigation({...input, records}, buildRuntimeNavigationItems(projection.roots, projection), projection.root)
 }
 
 /** 系统设计页来自正式页面登记；业务菜单必须由授权后的投影传入。 */
@@ -630,45 +625,6 @@ function readRuntimeDeclaration(target: string, mainScenarioId?: string) {
   } catch {
     return undefined
   }
-}
-
-/** 维护状态阻止注册，显示设置只影响菜单和自动落点。 */
-type NavigationBranch = Readonly<{paused: boolean; hidden: boolean}>
-
-/** 先按同一应用的原层级核对祖先。中间节点未投影时，提升的入口也不能丢失维护或展示约束。 */
-function businessNavigationRoots(input: LowcodeRuntimeNavigationAssemblyInput, candidates: readonly ProjectModel.ProjectBlueprintRecord[]) {
-  const candidateIds = new Set(candidates.map(record => record.nodeId))
-  const records = new Map(input.records.filter(record => record.projectId === input.projectId).map(record => [record.nodeId, record]))
-  const branches = new Map<string, NavigationBranch>()
-  const hidden = new Set<string>()
-  const roots = candidates.filter(record => {
-    const ancestors = new Map<string, ProjectModel.ProjectBlueprintRecord>()
-    let id = record.parentNodeId
-    while (!ProjectModel.isRootBlueprintParent(id) && !branches.has(id)) {
-      const parent = records.get(id)
-      if (!parent) break
-      if (ancestors.has(id)) {
-        branches.set(id, {paused: true, hidden: true})
-        break
-      }
-      ancestors.set(id, parent)
-      id = parent.parentNodeId
-    }
-    let state = branches.get(id) ?? {paused: false, hidden: false}
-    for (const parent of [...ancestors.values()].reverse()) {
-      // 旧查询未返回该字段时，解码的 false 不能当作用户明确关闭子项。
-      const flag = parent.source['IsShowChildItem'] ?? parent.source['isShowChildItem']
-      state = {
-        paused: state.paused || isBlueprintNodeInMaintenance(parent),
-        hidden: state.hidden || (parent.navigation?.showChildren === false && (flag === false || flag === 0 || flag === '0')),
-      }
-      branches.set(parent.nodeId, state)
-    }
-    if (state.hidden) hidden.add(record.nodeId)
-    return !candidateIds.has(record.parentNodeId) && !state.paused
-  })
-  const root = records.get(input.navigationRootId)
-  return {roots, hidden, root}
 }
 
 /** 菜单、首次打开及装配复核都按正式节点种类判断，残留的 cfg 地址不能创建页面调用。 */

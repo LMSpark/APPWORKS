@@ -91,7 +91,7 @@ def member_prompt(state):
     return ("本令覆盖同一行所有末级项，不能只做主责编号。成员为 " + "、".join(row["ids"]) +
             "。逐项核对 " + row["outcome"] + "。主责节点均须记录本批结果，文件为 " + "、".join(row["files"]) +
             "。原计划正文用合同全称，平行编号只在台账中引用。交出前按计划树规则检查新增正文中的平行计划号。"
-            "改前类型基线由控制器执行，查看 value.verified.typecheck。不要重复运行根类型基线或定版门禁。"
+            "改前类型基线由控制器核验，查看 value.typeBaseline 和 value.baselineSource。不得在日常批次运行根工程门禁。"
             "外部条件的 inputs 只填正式合同、接口登记或本项独立取证文件，不填共享计划节点或总台账。"
             "在本批唯一新增的台账锚点下，紧跟本批标题连续写证据，每个成员分别写一行，行首格式为 - 末级编号 具体结果及接收方 [证据](相对文件路径)。"
             "链接指向可核对的源码、测试、合同或原节点文件，使用相对台账的仓内 Markdown 文件链接，"
@@ -190,11 +190,69 @@ def validate_result(session, result, after):
                     raise Unsafe("missing-package-coverage")
         if packages and not any(n.startswith("cross ") for n in needed):
             raise Unsafe("missing-consumer-pair")
-        if any(p.startswith("backend-api-contracts/") for p in files):
-            needed.append("verify:lowcode-contracts")
+    return files, plan_checks(state, files, needed)
+
+
+def phase_exit(state, code, requested):
+    """Only an actual build or the last eligible order of a priority closes a phase."""
+    if "build" in requested:
+        return True
+    if not code and not state.get("phasePending"):
+        return False
+    key = state["order"]
+    if key in (COVERAGE, REVIEW):
+        return key == REVIEW
+    from health import readiness
+    rows = table()
+    rank = rows[key]["rank"]
+    return not any(rows[k]["rank"] == rank for k in readiness(state, rows)["eligible"])
+
+
+def phase_update(state, head):
+    """Retain the original contributors through interrupted commits and documentation orders."""
+    key = state["order"]
+    pending = list(state.get("phasePending", []))
+    owners = dict(state.get("phaseFiles", {}))
+    code = [p for p in state.get("files", []) if not p.endswith(".md")]
+    if code and key not in (COVERAGE, REVIEW, "00-maintenance"):
+        if key not in pending:
+            pending.append(key)
+        owners[key] = sorted(set(owners.get(key, [])) | set(code))
+    if "test:run" not in state.get("gates", []):
+        return dict(phasePending=pending, phaseFiles=owners)
+    proofs = state.get("verified", {})
+    full = proofs.get("test:run", {})
+    counts = full.get("counts")
+    if (proofs.get("verify", {}).get("exit") != 0 or full.get("exit") != 0
+            or not counts or min(counts) < 1):
+        raise Unsafe("missing-phase-proof")
+    return dict(phasePending=[], phaseFiles={}, phaseFailure=None,
+                phaseProof=dict(head=head, orders=pending, files=owners,
+                                verify=proofs["verify"], tests=full))
+
+
+def can_reuse_typecheck(state, snapshot):
+    """A clean worktree and a notes-only delta preserve the original baseline proof."""
+    prior = state.get("typeBaseline")
+    if (not prior or snapshot["changes"] or prior.get("environment") != state["environment"]
+            or prior.get("proof", {}).get("exit") != 0):
+        return False
+    delta = git("diff", "--no-renames", "--name-only", "-z", prior["head"], snapshot["head"], "--")
+    return all(p.endswith(".md") and p.startswith(("docs/", "notes/"))
+               for p in delta.split("\0") if p)
+
+
+def plan_checks(state, files, requested):
+    """Root gates are scheduled by the controller, independently of model suggestions."""
+    code = any(not path.endswith(".md") for path in files)
+    needed = [name for name in requested if name not in ("verify", "test:run", "typecheck", "verify:dist")]
+    if "build" in needed and "verify:dist" in requested:
+        needed.append("verify:dist")
+    if code and any(p.startswith("backend-api-contracts/") for p in files):
+        needed.append("verify:lowcode-contracts")
     if any(p.endswith(".md") for p in files):
         needed.extend(["tree", "verify:docs"])
-    if code:
+    if phase_exit(state, code, needed):
         needed.extend(["verify", "test:run"])
         # Fold automatic post-checks only if the current scripts require them.
         scripts = read(ROOT / "package.json")["scripts"]
@@ -203,9 +261,9 @@ def validate_result(session, result, after):
         if "pnpm run verify:rules" in chain and all(
                 re.fullmatch(r"pnpm run [\w:-]+", step) for step in chain + rules):
             for child in ("verify:docs", "verify:lowcode-contracts"):
-                if child not in result["needed"] and "pnpm run " + child in rules:
+                if child not in requested and "pnpm run " + child in rules:
                     needed = [name for name in needed if name != child]
-    return files, list(dict.fromkeys(needed))
+    return list(dict.fromkeys(needed))
 
 
 def lines_for_recovery(snapshot):
@@ -432,14 +490,15 @@ def completed(session, head):
                        candidate=workspace(), coverage=key == COVERAGE or state.get("coverage", False),
                        blockers=block, failureGroups=groups, externalWatches={}, screened=assessed, watchScopes={}, reviewVersion=version, review=head if key == REVIEW else state.get("review"),
                        reviewInputs=state.get("watch", []) if key in (COVERAGE, REVIEW) else state.get("reviewInputs", []),
-                       failures=0, error=None, retry=None, baselineLines={}, fixes=[], inputs=[])
+                       failures=0, error=None, retry=None, baselineLines={}, fixes=[], inputs=[],
+                       **phase_update(state, head))
     session.checkpoint("next-scheduled", "select-ready", order="00", members=[])
 
 
 def closure_evidence(state, snapshot):
     """A review may ask for closure only with an explicit per-condition evidence index."""
     if (not state.get("accepted") or state.get("review") != snapshot["head"]
-            or state.get("blockers") or state.get("exhausted") or snapshot["changes"]
+            or state.get("phasePending") or state.get("blockers") or state.get("exhausted") or snapshot["changes"]
             or state.get("outcome") != "candidate" or not state.get("coverage")):
         return None
     text = LEDGER.read_text("utf-8")
@@ -520,9 +579,16 @@ def advance(session, snapshot):
     if state["work"] == "baseline":
         if state["baseline"] != snapshot:
             raise Unsafe("baseline-drift")
-        if key not in (COVERAGE, REVIEW) and not check(session, "typecheck"):
-            session.update(status="WAIT_DECISION", error="typecheck-baseline")
-            return
+        if key not in (COVERAGE, REVIEW):
+            if can_reuse_typecheck(state, snapshot):
+                session.checkpoint("reuse-type-baseline", "implement", baselineSource=state["typeBaseline"]["head"])
+            else:
+                if not check(session, "typecheck"):
+                    session.update(status="WAIT_DECISION", error="typecheck-baseline")
+                    return
+                proof = dict(head=snapshot["head"], environment=state["environment"],
+                             proof=state["verified"]["typecheck"]) if not snapshot["changes"] else None
+                session.update(typeBaseline=proof, baselineSource=snapshot["head"])
         session.checkpoint("baseline", "implement", work="implement")
     if state["work"] in ("implement", "repair"):
         prompt = INSTRUCTIONS + "\n" + ("本次正式工作令 " + key + "。")
@@ -627,6 +693,9 @@ def advance(session, snapshot):
             raise Unsafe("verification-drift")
         for name in state["gates"]:
             if not check(session, name):
+                if name in ("verify", "test:run"):
+                    session.update(phaseFailure=dict(gate=name, current=key, files=state["files"],
+                                                    earlier=state.get("phaseFiles", {}), evidence=state["failure"]))
                 engineering_block(session, name)
                 return
         session.checkpoint("verified", "stage", work="stage")
@@ -638,8 +707,8 @@ def advance(session, snapshot):
 
 
 INSTRUCTIONS = """仅接续本仓本次排定的一份工作令。用户一次性正式授权见 notes/plan-tree/00-appworks-plan.md 内 appworks-goal:start 和 appworks-goal:end，包含限制。先读取完整授权、AGENTS.md、ai-coding-kit/AGENTS.md、CONTRIBUTING.md、唯一总计划、notes/data-space-retirement-ledger.md 的矩阵和对应原批、artifacts/appworks-iteration/state.json 的 value 及原计划节点和合同。只处理 value.order，按该令正常、拒绝、反例、已验范围、接收人及恢复条件工作。先运行 git --no-optional-locks status --short --branch。先核实当前差异和上次证据，禁止重写中断现场。每次写前核 value.run 和 generation、epoch.json、control.json 仍健康且允许。不得操作调度、身份、任务、锁、运行状态、Git 索引或历史。绝不另开代理、启动监听、改 Java、操作生产、真实写入、审批、授权、对外发送、触发业务命令、接触凭据或绕开沙箱。禁止编辑 tools/appworks-iteration、其他工作所有的改动和不相关文件。禁止暂存、提交及推送。遇未知只查原次，不自动派发。禁止更改或跳过门禁。你只能在批准范围实施，一次交出一个可验证增量，无新证据不重做。
-控制器负责改前基线、定版门禁、提交与推送。你负责研读、按原主责节点明确工作令、定位并成组修复，先做反例、即时定向烟测和必要整改，记录实际调用、失败恢复、实服和待验状态。把主责、接收方及证据写入原节点和原台账。修改原有未提交文档时只能在不重叠的上下文加入本批独立段落。既有未提交源码、合同或配置不可改动。代码变更还须在 notes/ai-code-metrics.md 留真实度量。不得编造控制器尚未跑的验证或签收。不要运行全量。遇到接近上下文限制时先交接，在原记录写明未做项再退出。
-按照 schema 回应。run、order 使用实际值。result 用 candidate（已形成候选），external（仅外部条件），decision（须决定），repair（有新反例和明确修法）或 handoff（中断待续）。increment 说明实际交付差额，receipt 指向台账中本轮唯一新增的 HTML 锚点 id，message 是中文 Conventional Commit 标题。files 为相对本批初始状态实际改动的所有仓内相对路径，使用 /。verified 列实际通过项。failed 只列尚未解决的工程失败，此时返回 repair，禁止删除失败记录。已修复的失败在原台账写初次错误、整改和复验证据。缺服务条件的事项列入 blocked，不能用模拟通过替代服务验收。没有正式来源和实际调用方时，不增加孤立的产品适配器。evidence 列真实证据路径。blocked、reason、rootCause、fix、recommendation 为受阻事项和已确认根因、修复建议及下一步。external 和 decision 须分别把本工作令行工程状态改为外部或待决，inputs 填可检测的正式依据，限 backend-api-contracts、docs、notes、config、artifacts/acceptance 下的仓内文件相对路径。needed 列控制器须运行的适用命令，定向填 "focused tests/实际文件.test.ts"，公共重构填 "cross packages/实际包内.test.ts tests/实际消费.test.ts"，包内填 "@spark-appworks/实际包名 typecheck" 和 "@spark-appworks/实际包名 test:run"，按需填 generate:class-model-surface、verify:class-model、verify:lowcode-contracts、build、verify:dist。不用填 verify、test:run、tree、verify:docs。各项只能列实际存在且已核实的路径。"""
+控制器负责改前基线、按优先级合并阶段门禁、提交与推送。日常只做本批定向和实际影响范围验证，涉及按阶段合验的失败先看 value.phaseFailure 对照原批归属。你负责研读、按原主责节点明确工作令、定位并成组修复，先做反例、即时定向烟测和必要整改，记录实际调用、失败恢复、实服和待验状态。把主责、接收方及证据写入原节点和原台账。修改原有未提交文档时只能在不重叠的上下文加入本批独立段落。既有未提交源码、合同或配置不可改动。代码变更还须在 notes/ai-code-metrics.md 留真实度量。不得编造控制器尚未跑的验证或签收。不要运行全量。遇到接近上下文限制时先交接，在原记录写明未做项再退出。
+按照 schema 回应。run、order 使用实际值。result 用 candidate（已形成候选），external（仅外部条件），decision（须决定），repair（有新反例和明确修法）或 handoff（中断待续）。increment 说明实际交付差额，receipt 指向台账中本轮唯一新增的 HTML 锚点 id，message 用 fix: 中文说明 或 docs: 中文说明，说明仅用汉字、字母和数字，4 到 115 字。files 为相对本批初始状态实际改动的所有仓内相对路径，使用 /。verified 列实际通过项。failed 只列尚未解决的工程失败，此时返回 repair，禁止删除失败记录。已修复的失败在原台账写初次错误、整改和复验证据。缺服务条件的事项列入 blocked，不能用模拟通过替代服务验收。没有正式来源和实际调用方时，不增加孤立的产品适配器。evidence 列真实证据路径。blocked、reason、rootCause、fix、recommendation 为受阻事项和已确认根因、修复建议及下一步。external 和 decision 须分别把本工作令行工程状态改为外部或待决，inputs 填可检测的正式依据，限 backend-api-contracts、docs、notes、config、artifacts/acceptance 下的仓内文件相对路径。needed 列控制器须运行的适用命令，定向填 "focused tests/实际文件.test.ts"，公共重构填 "cross packages/实际包内.test.ts tests/实际消费.test.ts"，包内填 "@spark-appworks/实际包名 typecheck" 和 "@spark-appworks/实际包名 test:run"，按需填 generate:class-model-surface、verify:class-model、verify:lowcode-contracts、build、verify:dist。仅正式构建交付时成对填写 build 和 verify:dist。不得为普通批次申请构建或根门禁。不用填 verify、test:run、tree、verify:docs。各项只能列实际存在且已核实的路径。"""
 
 AUDIT = """本次只实施总目标第十二、十三节首次全项目对账与一次排令，禁止业务实施。按原编号、现行工作包、原批和证据逐项判断。tools/appworks-iteration/orders.py 的 plan_leaves() 提供从现行计划读取的所有末级编号和文件。查 20 包矩阵、追踪、各项前置及接收，已有结论只复用有效证据。矩阵发生实质失配只交付只读差距和所需决定。请将核查结论和唯一工作令表加入 notes/data-space-retirement-ledger.md 的 G2 本地工作令队列下，按下列格式以独立段落插入，表首尾不放其他正文。表中不得出现例行占位项。
 <!-- iteration:orders -->

@@ -2,9 +2,10 @@
 import json
 from runtime import ROOT, HERE, PLAN, LEDGER, Unsafe, digest, goal
 
-APPROVED = "791c206f110beb6c556508440f162fc09428864b05ca7325c02d5ab62dc13ab6"
-PRIOR = "e6b80f3b90da499d26c0f5df6267038afeac2e968c960e766e8c0bd612d742a8"
-SOURCE = "92537051c887cdef3e323e1096ce3aa38af3b9d18c86d82b1170f6e392cb8add"
+APPROVED = "1493d0c77e9a16b4e291c2698dc03e891fe6a07d16513c44fc8bd0ebaea2c084"
+PRIOR = "791c206f110beb6c556508440f162fc09428864b05ca7325c02d5ab62dc13ab6"
+PREDECESSOR = "f38ce0418bb7d2d8418cf5fe2fad19ac57a8cdc93afb6c84cb422a93608bcfad"
+SOURCE = "ac88b2ccc0aae94fa8bce89a9d9108f1492f136d7ca80309963297319fe97d86"
 
 
 def signature(value):
@@ -44,7 +45,9 @@ def upgrade(state, saved, rows):
     """Check against the sealed predecessor, including counters and every assigned leaf."""
     prior = saved["value"]
     change = state.get("maintenance", {})
-    if (state["version"] != 1 or prior["version"] != 1 or state["order"] != "00-maintenance"
+    if (state["version"] != 2 or prior["version"] != 2 or state["order"] != "00-maintenance"
+            or change.get("controller") != PREDECESSOR or prior.get("controllerVersion") != PREDECESSOR
+            or prior.get("queueVersion") != queue(rows) or prior["candidate"].get("changes")
             or change.get("prior") != signature(prior) or saved["hash"] != change["prior"]
             or state["goal"] != PRIOR or prior["goal"] != PRIOR or change.get("oldGoal") != PRIOR
             or change.get("source") != SOURCE or change.get("newGoal") != APPROVED
@@ -54,12 +57,13 @@ def upgrade(state, saved, rows):
             or prior.get("lease") or prior["status"] != "READY" or not prior["coverage"]
             or not prior["accepted"] or any(prior.get(k) or state.get(k) for k in ("pending", "staging", "completed"))
             or any(state.get(k) != prior.get(k) for k in ("proofs", "root", "accepted", "coverage", "attempts",
-                    "exhausted", "fixes", "lastDelivery", "priorValidation", "project"))
+                    "exhausted", "fixes", "lastDelivery", "priorValidation", "project", "phasePending",
+                    "controllerVersion", "verified", "failureGroups", "screened", "queueVersion", "upgrade"))
             or any(state["blockers"].get(k) != v for k, v in prior["blockers"].items())
             or set(state["blockers"]) != {k for k, v in rows.items() if v["status"] == "外部"}):
         raise Unsafe("migration-incompatible")
     return dict(version=2, goal=APPROVED, controllerVersion=controller(), queueVersion=queue(rows),
-                authorization=authorization(), upgrade=change)
+                authorization=authorization(), cadenceUpgrade=change)
 
 
 def check(state, rows=None):

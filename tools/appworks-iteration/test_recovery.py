@@ -485,9 +485,65 @@ class Recovery(unittest.TestCase):
             self.assertEqual(execute.call_count, 2)
             session.finish()
 
+    def test_phase_exits_only_after_last_ready_order_or_release(self):
+        rows = {"a": dict(status="已验", rank=2, dependencies=[]),
+                "b": dict(status="待办", rank=2, dependencies=["a"]),
+                "c": dict(status="待办", rank=3, dependencies=[])}
+        state = dict(order="a", phasePending=[], blockers={})
+        with patch.object(delivery, "table", return_value=rows):
+            self.assertFalse(delivery.phase_exit(state, True, []))
+            self.assertTrue(delivery.phase_exit(state, True, ["build", "verify:dist"]))
+            state["blockers"] = {"b": []}
+            self.assertTrue(delivery.phase_exit(state, True, []))
+            self.assertFalse(delivery.phase_exit(state, False, []))
+            state["phasePending"] = ["prior"]
+            self.assertTrue(delivery.phase_exit(state, False, []))
+            state.update(order=delivery.REVIEW)
+            self.assertTrue(delivery.phase_exit(state, False, []))
+            state["phasePending"] = []
+            self.assertFalse(delivery.phase_exit(state, False, []))
+
+    def test_daily_orders_keep_focused_checks_and_do_not_fold_specialists(self):
+        files = ["backend-api-contracts/endpoints.ts", delivery.METRICS]
+        focus = "focused tests/one.test.ts"
+        needed = [focus, "verify", "test:run", "typecheck", "verify:dist", "cross tests/a.test.ts tests/b.test.ts",
+                  "@spark-appworks/spark-data test:run", "verify:class-model"]
+        with patch.object(delivery, "phase_exit", return_value=False):
+            self.assertEqual(delivery.plan_checks({}, files, needed), [
+                focus, needed[5], needed[6], "verify:class-model", "verify:lowcode-contracts", "tree", "verify:docs"])
+
+    def test_phase_receipts_survive_documents_until_real_pass(self):
+        state = dict(order="a", gates=["tree"], files=["src/a.ts", delivery.LOG])
+        state.update(delivery.phase_update(state, "one"))
+        self.assertEqual(state["phasePending"], ["a"])
+        state.update(order="b", files=[delivery.LOG])
+        state.update(delivery.phase_update(state, "two"))
+        self.assertEqual(state["phaseFiles"], {"a": ["src/a.ts"]})
+        state.update(gates=["verify", "test:run"], verified={"verify": {"exit": 0}})
+        self.assertRaisesRegex(rt.Unsafe, "missing-phase-proof", delivery.phase_update, state, "three")
+        state["verified"]["test:run"] = {"exit": 0, "counts": [0]}
+        self.assertRaisesRegex(rt.Unsafe, "missing-phase-proof", delivery.phase_update, state, "three")
+        state["verified"]["test:run"]["counts"] = [120]
+        result = delivery.phase_update(state, "three")
+        self.assertEqual(result["phasePending"], [])
+        self.assertEqual(result["phaseProof"]["orders"], ["a"])
+        self.assertEqual(result["phaseProof"]["head"], "three")
+
+    def test_type_baseline_reuse_requires_unchanged_inputs(self):
+        env = {"node": "v24"}
+        state = dict(environment=env, typeBaseline=dict(head="a", environment=env, proof=dict(exit=0)))
+        snapshot = dict(head="b", changes={})
+        with patch.object(delivery, "git", return_value="notes/proof.md") as diff:
+            self.assertTrue(delivery.can_reuse_typecheck(state, snapshot))
+            diff.return_value = "notes/proof.md\0src/change.ts"
+            self.assertFalse(delivery.can_reuse_typecheck(state, snapshot))
+            diff.return_value = ""
+            self.assertFalse(delivery.can_reuse_typecheck(state, dict(snapshot, changes={"src/a.ts":"edit"})))
+            self.assertFalse(delivery.can_reuse_typecheck(dict(state, environment={}), snapshot))
+
     def test_automatic_docs_gate_is_folded_only_for_mandatory_verify_steps(self):
         ledger = self.dir / "ledger.md"
-        row = dict(status="已验", ids=["01"], files=["notes/node.md"])
+        row = dict(status="已验", ids=["01"], files=["notes/node.md"], rank=1, dependencies=[])
         rows = {"01": row}
         files = [delivery.LOG, delivery.METRICS, "notes/node.md", "tests/one.test.ts"]
         focus = "focused tests/one.test.ts"
@@ -861,6 +917,7 @@ class Recovery(unittest.TestCase):
             ledger.write_text(chr(10).join(['<a id="prior"></a>', "<!-- iteration:final -->",
                               *rows, "<!-- /iteration:final -->"]), encoding="utf8")
             self.assertTrue(delivery.closure_evidence(state, snapshot))
+            self.assertIsNone(delivery.closure_evidence(dict(state, phasePending=["a"]), snapshot))
             self.assertIsNone(delivery.closure_evidence({**state, "blockers":{"01":[]}}, snapshot))
             self.assertIsNone(delivery.closure_evidence(state, {**snapshot,"head":"another"}))
 
@@ -993,11 +1050,12 @@ class Recovery(unittest.TestCase):
 
     def test_authorized_upgrade_preserves_history_and_rejects_drift(self):
         rows = {"01": dict(ids=["01", "02"], status="外部")}
-        prior = dict(version=1, goal=policy.PRIOR, order="00", status="READY", generation=12,
+        prior = dict(version=2, goal=policy.PRIOR, order="00", status="READY", generation=12,
+                     controllerVersion=policy.PREDECESSOR, phasePending=["01"], queueVersion=policy.queue(rows),
                      candidate=dict(head="base"), coverage=True, accepted=True, attempts={"01": 1},
                      blockers={"01": []}, checkpoint=dict(step="next"), proofs=[1, 2])
         saved = dict(value=prior, hash=policy.signature(prior))
-        change = dict(source=policy.SOURCE, oldGoal=policy.PRIOR, newGoal=policy.APPROVED,
+        change = dict(source=policy.SOURCE, oldGoal=policy.PRIOR, newGoal=policy.APPROVED, controller=policy.PREDECESSOR,
                       queue=policy.queue(rows), generation=12, head="base", checkpoint=prior["checkpoint"],
                       prior=saved["hash"])
         state = dict(prior, maintenance=change, order="00-maintenance", baseline=prior["candidate"])
@@ -1005,7 +1063,8 @@ class Recovery(unittest.TestCase):
         result = policy.upgrade(state, saved, rows)
         self.assertEqual(result["version"], 2)
         self.assertEqual(state["attempts"], {"01": 1})
-        for diff in (dict(attempts={}), dict(proofs=[]), dict(pending={"index":"pending"}),
+        for diff in (dict(attempts={}), dict(phasePending=[]), dict(controllerVersion="other"),
+                     dict(proofs=[]), dict(pending={"index":"pending"}),
                      dict(maintenance=dict(change, source="unapproved"))):
             self.assertRaises(rt.Unsafe, policy.upgrade, dict(state, **diff), saved, rows)
         rows["01"]["ids"].pop()

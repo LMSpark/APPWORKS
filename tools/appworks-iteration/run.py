@@ -8,7 +8,7 @@ import traceback
 from runtime import (ROOT, HERE, TASK, DATA, Unsafe, Busy, CheckpointBusy, Lock, Session, initial, latest, atomic,
                      goal, digest, now, own_process_tree, control, read)
 from commands import (SHELL, REFS, Temporary, brief, environment, workspace, configure,
-                      backoff, prove, remote)
+                      backoff, prove, remote, read_refs)
 
 
 def schedule():
@@ -52,11 +52,9 @@ def run(session):
     # compares the complete tree and parent before taking any further step.
     snapshot = None if state.get("pending") or state.get("staging") else workspace()
     session.update(scheduler=status, environment=environment(tools), lastExecution=now().isoformat())
-    refs = {}
-    for name in REFS:
-        session.update(checking=name)
-        refs[name] = remote(name)
-        session.update(remotes=dict(refs), checking=None)
+    session.update(checking="remote-refs")
+    refs = read_refs(remote, lambda done: session.update(remotes=done))
+    session.update(checking=None)
     if not state["accepted"]:
         if any(head != snapshot["head"] for head in refs.values()):
             raise Unsafe("probe-head-drift")
@@ -76,7 +74,7 @@ def stop_completed():
            "$t.Enabled=$false;if($t.Enabled){throw 'still active'}"])
 
 
-def tick():
+def tick(*, contained=False):
     with Lock(DATA) as lock:
         state, _ = latest()
         if state["completed"]:
@@ -84,7 +82,8 @@ def tick():
             return
         if not available(state):
             return
-        own_process_tree()
+        if not contained:
+            own_process_tree()
         session = Session(lock)
         try:
             run(session)
@@ -112,13 +111,29 @@ def tick():
             session.finish()
         if session.state["completed"]:
             stop_completed()
+            return False
+        return delivered_cleanly(session.state)
+
+
+def delivered_cleanly(state):
+    """A second lease requires a clean delivery, never an attempt, repair or idle tick."""
+    candidate = state.get("candidate", {})
+    return (state["status"] == "READY" and state["step"] == "next-scheduled"
+            and state["order"] == "00" and not state.get("work") and not state.get("retry")
+            and not state.get("pending") and not state.get("staging")
+            and candidate.get("changes") == {} and bool(candidate.get("head"))
+            and state.get("lastDelivery", {}).get("head") == candidate["head"]
+            and state["remotes"] == dict.fromkeys(REFS, candidate["head"]))
 
 
 def main(command):
     if Path.cwd() != ROOT or HERE != ROOT / "tools/appworks-iteration" or DATA.resolve() != DATA:
         raise Unsafe("not-main-workspace")
     if command == "tick":
-        tick()
+        # Bound each Windows wake to two distinct orders. Reacquire the OS lock
+        # and check pause, credentials, workspace, remotes and queue each time.
+        if tick():
+            tick(contained=True)
     elif command == "init":
         with Lock(DATA):
             configure()

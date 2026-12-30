@@ -45,6 +45,13 @@ def check_report_identity(state, result):
         raise Unsafe("result-no-commands")
 
 
+class ReceiptGap(Exception):
+    """Only fixed diagnostic codes can be stored or sent to the next attempt."""
+    def __init__(self, issues):
+        self.issues = issues
+        super().__init__(", ".join(issues))
+
+
 class MissingMember(Exception):
     """An incomplete receipt is repairable within the original order budget."""
 
@@ -82,7 +89,7 @@ def member_prompt(state):
         raise Unsafe("order-contract-drift")
     row = rows[key]
     return ("本令覆盖同一行所有末级项，不能只做主责编号。成员为 " + "、".join(row["ids"]) +
-            "。逐项核对 " + row["outcome"] + "。主责节点为 " + "、".join(row["files"]) +
+            "。逐项核对 " + row["outcome"] + "。主责节点均须记录本批结果，文件为 " + "、".join(row["files"]) +
             "。原计划正文用合同全称，平行编号只在台账中引用。"
             "在本批唯一新增的台账锚点下，紧跟本批标题连续写证据，每个成员分别写一行，行首格式为 - 末级编号 具体结果及接收方 [证据](相对文件路径)。"
             "链接指向可核对的源码、测试、合同或原节点文件，使用相对台账的仓内 Markdown 文件链接，"
@@ -90,7 +97,8 @@ def member_prompt(state):
             "有外部或待决项写明各项缺口、依据及恢复条件，标外部或待决。不得改动其他行或更改原令分组。")
 
 
-def validate_result(session, result, after):
+def checked_changes(session, result, after):
+    """Check ownership before accepting any kind of handoff or scheduling repairs."""
     state = session.state
     base = state["baseline"]
     files = changed(base, after)
@@ -110,30 +118,56 @@ def validate_result(session, result, after):
             raise Unsafe("preexisting-file")
         if state["order"] in (COVERAGE, REVIEW) and not file.endswith(".md"):
             raise Unsafe("audit-must-be-docs")
-    if not re.fullmatch(r"[a-z][a-z0-9-]{3,96}", result["receipt"]):
-        raise Unsafe("missing-receipt")
-    anchor = '<a id="' + result["receipt"] + '"></a>'
-    if (LOG not in files or LEDGER.read_text("utf-8").count(anchor) != 1 or not result["increment"]
-            or not result["evidence"] or result["failed"]):
-        raise Unsafe("missing-increment-evidence")
-    if not re.fullmatch(r"(feat|fix|docs|refactor|test|chore)(\([\w-]+\))?: [\w 一-鿿、，。/.-]{4,115}", result["message"]):
-        raise Unsafe("commit-subject")
     if state["order"] not in (COVERAGE, REVIEW):
         rows = table()
         key = state["order"]
         if key not in rows or order_contract(rows, key) != state["orderContract"]:
             raise Unsafe("order-contract-drift")
-        order = rows[key]
-        expected = {"candidate": "已验", "external": "外部", "decision": "待决"}
-        if (order["status"] != expected.get(result["result"])
-                or not set(order["files"]).issubset(files)):
-            raise Unsafe("missing-formal-order-update")
-        check_members(state, anchor, order)
-    else:
-        table()
+        return files, rows[key]
+    return files, None
+
+
+def validate_result(session, result, after):
+    state = session.state
+    files, order = checked_changes(session, result, after)
+    if not re.fullmatch(r"[a-z][a-z0-9-]{3,96}", result["receipt"]):
+        raise Unsafe("missing-receipt")
+    anchor = '<a id="' + result["receipt"] + '"></a>'
+    expected = {"candidate": "已验", "external": "外部", "decision": "待决"}
+    if result["result"] not in expected or not files:
+        raise Unsafe("no-delivery-increment")
+    issues = []
+    if LOG not in files or LEDGER.read_text("utf-8").count(anchor) != 1:
+        issues.append("receipt-count")
+    if not result["increment"].strip():
+        issues.append("missing-increment")
+    if not any(item.strip() for item in result["evidence"]):
+        issues.append("missing-evidence")
+    if result["failed"]:
+        issues.append("reported-failures")
+    if not re.fullmatch(r"(feat|fix|docs|refactor|test|chore)(\([\w-]+\))?: [\w 一-鿿、，。/.-]{4,115}", result["message"]):
+        raise Unsafe("commit-subject")
     needed = list(dict.fromkeys(result["needed"]))
     for name in needed:
         command(name)
+    if order is None:
+        table()
+        if issues:
+            raise Unsafe(issues[0])
+    else:
+        if order["status"] != expected[result["result"]]:
+            issues.append("order-status")
+        if not set(order["files"]).issubset(files):
+            issues.append("missing-owner-node")
+        if "receipt-count" not in issues:
+            try:
+                check_members(state, anchor, order)
+            except MissingMember as missing:
+                if not issues:
+                    raise
+                issues.append("member-evidence-" + str(missing))
+        if issues:
+            raise ReceiptGap(issues)
     code = any(not path.endswith(".md") for path in files)
     if code:
         if METRICS not in files or not any(n.startswith("focused ") for n in needed):
@@ -152,6 +186,15 @@ def validate_result(session, result, after):
         needed.extend(["tree", "verify:docs"])
     if code:
         needed.extend(["verify", "test:run"])
+        # Fold automatic post-checks only if the current scripts require them.
+        scripts = read(ROOT / "package.json")["scripts"]
+        chain = scripts.get("verify", "").split(" && ")
+        rules = scripts.get("verify:rules", "").split(" && ")
+        if "pnpm run verify:rules" in chain and all(
+                re.fullmatch(r"pnpm run [\w:-]+", step) for step in chain + rules):
+            for child in ("verify:docs", "verify:lowcode-contracts"):
+                if child not in result["needed"] and "pnpm run " + child in rules:
+                    needed = [name for name in needed if name != child]
     return files, list(dict.fromkeys(needed))
 
 
@@ -219,7 +262,10 @@ def plan_repair(session, snapshot):
     failure = state["failure"]
     prompt = ("只读诊断已批准工作令 " + state["order"] + " 的失败。先核本次目标、根规约、通用规程、"
               "计划树、原台账、持久状态和候选差异。禁止改动、重跑全量、开启服务、实服操作或另开代理。"
-              "已失败命令 " + state["failedGate"] + "，退出码 " + str(failure["exit"]) +
+              "本次未通过的检查 " + state["failedGate"] + "，结果 " + str(failure["exit"]) +
+              "。同时查看 value.failure 的脱敏定位。若为回执问题，核实每个 issues 条目，"
+              "对照实际实现和可复核依据，不得把未通过项删掉或改称成功。"
+              "run 必须等于 " + state["run"] +
               "。根据实际改动和可读取的证据说明新根因与具体有效修法，没证据时填空。"
               "只输出 run, order, rootCause, fix。不得输出源码原文、日志原文或凭据。")
     analysis = ask(session, prompt, "repair.json")
@@ -303,7 +349,7 @@ def closure_evidence(state, snapshot):
 
 
 def confirm_closure(session, snapshot):
-    from commands import remote, REFS
+    from commands import remote, read_refs
     from transport import permission
     state = session.state
     section = closure_evidence(state, snapshot)
@@ -321,7 +367,7 @@ def confirm_closure(session, snapshot):
         session.update(closureDenied=head)
         return False
     permission(session)
-    refs = {name: remote(name) for name in REFS}
+    refs = read_refs(remote)
     if workspace() != snapshot or set(refs.values()) != {head}:
         raise Unsafe("final-delivery-drift")
     session.checkpoint("closure-confirmed", "disable-schedule", completed=True, status="COMPLETED",
@@ -399,26 +445,35 @@ def advance(session, snapshot):
         after = workspace()
         check_report_identity(state, result)
         if result["result"] == "handoff" and after != snapshot:
+            checked_changes(session, result, after)
             session.checkpoint("handoff", "implement", status="RECOVERING", candidate=after, work="implement")
             return
         if result["result"] == "repair" and result["failed"]:
+            checked_changes(session, result, after)
             session.update(failure=dict(exit="reported", candidate=after["fingerprint"],
                                         details=digest(repr(result["failed"]).encode())),
                            files=changed(state["baseline"], after))
             engineering_block(session, "focused-smoke")
             return
         if state["work"] == "repair" and after == snapshot:
-            raise Unsafe("no-repair-increment")
+            # Metadata corrections can be verified against an existing, uncommitted candidate.
+            previous = state["failure"].get("issues", [])
+            if not previous or not set(previous) <= {"missing-evidence", "missing-increment"}:
+                raise Unsafe("no-repair-increment")
+        sources = watch(result.get("inputs", []))
         try:
             files, gates = validate_result(session, result, after)
-        except MissingMember as missing:
-            session.update(failure=dict(exit="missing-evidence", candidate=after["fingerprint"]),
+        except (MissingMember, ReceiptGap) as gap:
+            issues = gap.issues if isinstance(gap, ReceiptGap) else ["member-evidence-" + str(gap)]
+            if workspace() != after:
+                raise Unsafe("repair-drift")
+            session.update(failure=dict(exit="missing-evidence", candidate=after["fingerprint"], issues=issues),
                            files=changed(state["baseline"], after))
-            engineering_block(session, "member-evidence-" + str(missing))
+            engineering_block(session, issues[0])
             return
         session.checkpoint("changes", "verify", candidate=after, files=files, gates=gates,
                            work="verify", outcome=result["result"], message=result["message"],
-                           watch=watch(result["inputs"]))
+                           watch=sources)
     if state["work"] == "verify":
         if workspace() != state["candidate"]:
             raise Unsafe("verification-drift")
@@ -436,7 +491,7 @@ def advance(session, snapshot):
 
 INSTRUCTIONS = """仅接续本仓本次排定的一份工作令。用户一次性正式授权见 notes/plan-tree/00-appworks-plan.md 内 appworks-goal:start 和 appworks-goal:end，包含限制。先读取完整授权、AGENTS.md、ai-coding-kit/AGENTS.md、CONTRIBUTING.md、唯一总计划、notes/data-space-retirement-ledger.md 的矩阵和对应原批、artifacts/appworks-iteration/state.json 的 value 及原计划节点和合同。只处理 value.order，按该令正常、拒绝、反例、已验范围、接收人及恢复条件工作。先运行 git --no-optional-locks status --short --branch。先核实当前差异和上次证据，禁止重写中断现场。每次写前核 value.run 和 generation、epoch.json、control.json 仍健康且允许。不得操作调度、身份、任务、锁、运行状态、Git 索引或历史。绝不另开代理、启动监听、改 Java、操作生产、真实写入、审批、授权、对外发送、触发业务命令、接触凭据或绕开沙箱。禁止编辑 tools/appworks-iteration、其他工作所有的改动和不相关文件。禁止暂存、提交及推送。遇未知只查原次，不自动派发。禁止更改或跳过门禁。你只能在批准范围实施，一次交出一个可验证增量，无新证据不重做。
 控制器负责改前基线、定版门禁、提交与推送。你负责研读、按原主责节点明确工作令、定位并成组修复，先做反例、即时定向烟测和必要整改，记录实际调用、失败恢复、实服和待验状态。把主责、接收方及证据写入原节点和原台账。修改原有未提交文档时只能在不重叠的上下文加入本批独立段落。既有未提交源码、合同或配置不可改动。代码变更还须在 notes/ai-code-metrics.md 留真实度量。不得编造控制器尚未跑的验证或签收。不要运行全量。遇到接近上下文限制时先交接，在原记录写明未做项再退出。
-按照 schema 回应。run、order 使用实际值。result 用 candidate（已形成候选），external（仅外部条件），decision（须决定），repair（有新反例和明确修法）或 handoff（中断待续）。increment 说明实际交付差额，receipt 指向台账中本轮唯一新增的 HTML 锚点 id，message 是中文 Conventional Commit 标题。files 为相对本批初始状态实际改动的所有仓内相对路径，使用 /。verified 和 failed 是本批已验证及未通过项，evidence 为证据路径。blocked、reason、rootCause、fix、recommendation 为受阻事项和已确认根因、修复建议及下一步。inputs 为等待发生变化的授权仓内文件相对路径。needed 列控制器须运行的适用命令，定向填 "focused tests/实际文件.test.ts"，公共重构填 "cross packages/实际包内.test.ts tests/实际消费.test.ts"，包内填 "@spark-appworks/实际包名 typecheck" 和 "@spark-appworks/实际包名 test:run"，按需填 generate:class-model-surface、verify:class-model、verify:lowcode-contracts、build、verify:dist。不用填 verify、test:run、tree、verify:docs。各项只能列实际存在且已核实的路径。"""
+按照 schema 回应。run、order 使用实际值。result 用 candidate（已形成候选），external（仅外部条件），decision（须决定），repair（有新反例和明确修法）或 handoff（中断待续）。increment 说明实际交付差额，receipt 指向台账中本轮唯一新增的 HTML 锚点 id，message 是中文 Conventional Commit 标题。files 为相对本批初始状态实际改动的所有仓内相对路径，使用 /。verified 列实际通过项。failed 只列尚未解决的工程失败，此时返回 repair，禁止删除失败记录。已修复的失败在原台账写初次错误、整改和复验证据。缺服务条件的事项列入 blocked，不能用模拟通过替代服务验收。没有正式来源和实际调用方时，不增加孤立的产品适配器。evidence 列真实证据路径。blocked、reason、rootCause、fix、recommendation 为受阻事项和已确认根因、修复建议及下一步。external 和 decision 须分别把本工作令行工程状态改为外部或待决，inputs 填可检测的正式依据，限 backend-api-contracts、docs、notes、config、artifacts/acceptance 下的仓内文件相对路径。needed 列控制器须运行的适用命令，定向填 "focused tests/实际文件.test.ts"，公共重构填 "cross packages/实际包内.test.ts tests/实际消费.test.ts"，包内填 "@spark-appworks/实际包名 typecheck" 和 "@spark-appworks/实际包名 test:run"，按需填 generate:class-model-surface、verify:class-model、verify:lowcode-contracts、build、verify:dist。不用填 verify、test:run、tree、verify:docs。各项只能列实际存在且已核实的路径。"""
 
 AUDIT = """本次只实施总目标第十二、十三节首次全项目对账与一次排令，禁止业务实施。按原编号、现行工作包、原批和证据逐项判断。tools/appworks-iteration/orders.py 的 plan_leaves() 提供从现行计划读取的所有末级编号和文件。查 20 包矩阵、追踪、各项前置及接收，已有结论只复用有效证据。矩阵发生实质失配只交付只读差距和所需决定。请将核查结论和唯一工作令表加入 notes/data-space-retirement-ledger.md 的 G2 本地工作令队列下，按下列格式以独立段落插入，表首尾不放其他正文。表中不得出现例行占位项。
 <!-- iteration:orders -->

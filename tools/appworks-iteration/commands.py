@@ -1,4 +1,5 @@
 """Only bounded local commands and the installed CLI. Never persist raw model or Git output."""
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import timedelta
 from threading import Thread
 from time import monotonic
@@ -112,6 +113,18 @@ def remote(name):
     return result[0]
 
 
+def read_refs(resolve, progress=None):
+    """Fetch independent refs concurrently. Only the controller records completed reads."""
+    results = {}
+    with ThreadPoolExecutor(max_workers=len(REFS)) as pool:
+        futures = {pool.submit(resolve, name): name for name in REFS}
+        for future in as_completed(futures):
+            results[futures[future]] = future.result()
+            if progress:
+                progress(dict(results))
+    return results
+
+
 def environment(tools):
     who = brief(["whoami.exe"])
     if who.casefold() != tools["identity"].casefold():
@@ -159,11 +172,11 @@ class Output:
         return bytes(self.tail)
 
 
-def execute(session, args, data=b"", *, cwd=ROOT):
+def execute(session, args, data=b"", *, cwd=ROOT, env=None):
     session.guard()
     if control() != "READY":
         raise Unsafe("manual-control")
-    proc = sp.Popen(args, cwd=cwd, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE,
+    proc = sp.Popen(args, cwd=cwd, env=env, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE,
                     creationflags=sp.CREATE_NO_WINDOW)
     session.track(proc)
     output, errors = Output(proc.stdout), Output(proc.stderr)

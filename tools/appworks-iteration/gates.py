@@ -1,5 +1,6 @@
 """Evidence-aware one-shot verification. Success is tied to the exact input fingerprint."""
 from pathlib import Path
+import os
 import re
 import sys
 from runtime import HERE, ROOT, Unsafe, digest, now, read, DATA
@@ -45,16 +46,45 @@ def fingerprint(snapshot, env):
     return digest(repr((snapshot["head"], snapshot["fingerprint"], sorted(env.items()))).encode())
 
 
+def failed_vitest(text):
+    """Keep Vitest file, position and count data only. Never store assertions or case names."""
+    paths = r"(?:tests|src|packages)/[\w./-]+\.test\.[cm]?[jt]sx?"
+    files = []
+    for path in re.findall(r"(?m)^[ \t]*FAIL[ \t]+(" + paths + r")(?=\s|$)", text.replace("\\", "/")):
+        if ".." not in Path(path).parts and path not in files and len(files) < 40:
+            files.append(path)
+    positions = []
+    for path, loc in re.findall(r"(?<![\w./-])(" + paths + r")(:\d+:\d+)\b", text.replace("\\", "/")):
+        if path in files and len(positions) < 40:
+            positions.append(path + loc)
+    totals = {}
+    for label, key in (("Test Files", "files"), ("Tests", "tests")):
+        result = re.search(r"(?m)^[ \t]*" + label + r"\s+(\d+) failed(?:\s*\|\s*(\d+) passed)?[^\n]*?\((\d+)\)", text)
+        if result:
+            totals[key] = [int(n or 0) for n in result.groups()]
+    limits = re.findall(r"Test timed out in (\d+)ms", text)
+    return dict(failedFiles=files, positions=positions, totals=totals,
+                timeoutMs=sorted({int(n) for n in limits}))
+
+
 def check(session, name):
     state = session.state
-    candidate = fingerprint(workspace(), state["environment"])
+    environment = state["environment"]
+    options = {}
+    if name == "test:run":
+        # The limits belong only to this process, and form part of its proof.
+        environment = {**environment, "VITEST_MAX_WORKERS": "4"}
+        options["env"] = {**os.environ, "VITEST_MAX_WORKERS": environment["VITEST_MAX_WORKERS"]}
+    candidate = fingerprint(workspace(), environment)
     prior = state["verified"].get(name)
-    if prior and prior["candidate"] == candidate and prior["exit"] == 0:
+    vitest = name.startswith(("focused ", "cross ")) or name.endswith("test:run")
+    if (prior and prior["candidate"] == candidate and prior["exit"] == 0
+            and (not vitest or (prior["counts"] and min(prior["counts"]) > 0))):
         return True
     argv, data = command(name)
     session.checkpoint("before:" + name, name, status="VERIFYING", activeGate=name)
-    code, output, err = execute(session, argv, data)
-    text = re.sub(r"\x1b\[[0-9;]*m", "", (output + err).decode("utf-8", "replace"))
+    code, output, err = execute(session, argv, data, **options)
+    text = re.sub(r"\x1b\[[0-9;]*m", "", (output + b"\n" + err).decode("utf-8", "replace"))
     counts = [int(n) for n in re.findall(r"\bTests\s+(\d+)\s+passed", text)]
     if name.startswith("cross "):
         counts = [int(passed) for passed, total in re.findall(r"(\d+)/(\d+) passed", text) if passed == total]
@@ -62,10 +92,14 @@ def check(session, name):
             counts = []
     evidence = dict(candidate=candidate, at=now().isoformat(), exit=code, counts=counts,
                     outputHash=digest(output + err))
-    if code or (name.startswith(("focused ", "cross ")) or name.endswith("test:run")) and not counts:
+    if name == "test:run":
+        evidence["workerLimit"] = int(environment["VITEST_MAX_WORKERS"])
+    if code or (vitest and (not counts or min(counts) < 1)):
+        if vitest:
+            evidence.update(failed_vitest(text))
         session.checkpoint("failed:" + name, "diagnose", activeGate=None, failure=evidence)
         return False
-    if fingerprint(workspace(), state["environment"]) != candidate:
+    if fingerprint(workspace(), environment) != candidate:
         raise Unsafe("candidate-changed-during-test")
     session.checkpoint("passed:" + name, "next-gate", activeGate=None,
                        verified={**state["verified"], name: evidence})

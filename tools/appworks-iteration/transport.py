@@ -3,7 +3,7 @@ import re
 import subprocess as sp
 from pathlib import Path
 from runtime import ROOT, DATA, Unsafe, control, now, read
-from commands import REFS, Temporary, git, remote, execute, workspace
+from commands import REFS, Temporary, git, remote, execute, workspace, read_refs
 
 
 def permission(session):
@@ -34,10 +34,7 @@ def missing_refs(current, heads):
 
 
 def publish(session, current):
-    refs = {}
-    for name in REFS:
-        refs[name] = remote(name)
-        session.update(remotes=dict(refs))
+    refs = read_refs(remote, lambda done: session.update(remotes=done))
     for name in missing_refs(current, refs):
         permission(session)
         if git("rev-parse", "HEAD") != current:
@@ -53,7 +50,7 @@ def publish(session, current):
                 raise Temporary("push-" + name)
             raise Unsafe("unconfirmed-" + name)
         session.checkpoint("pushed-" + name, "reconcile-remotes", remotes=dict(refs))
-    actual = {name: remote(name) for name in REFS}
+    actual = read_refs(remote)
     if set(actual.values()) != {current} or git("rev-parse", "HEAD") != current:
         raise Unsafe("final-readback")
     session.checkpoint("readback", "record-handoff", remotes=actual,

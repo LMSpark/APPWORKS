@@ -273,6 +273,240 @@ class Recovery(unittest.TestCase):
             self.assertEqual(execute.call_count, 2)
             next_session.finish()
 
+    def test_handoff_or_reported_failure_cannot_bypass_change_ownership(self):
+        row = dict(ids=["01"], status="待办", files=["notes/owner.md"], outcome="目录")
+        base = dict(head="h", changes={})
+        after = dict(head="h", changes={"src/unsafe.ts": "new"}, fingerprint="f")
+        with (rt.Lock(self.dir) as lock, patch.object(delivery, "table", return_value={"01": row}),
+              patch.object(delivery, "workspace", return_value=after), patch.object(delivery, "ask") as ask,
+              patch.object(delivery, "stage") as stage):
+            session = rt.Session(lock, self.dir)
+            session.update(order="01", orderContract=delivery.order_contract({"01": row}, "01"),
+                           work="implement", writeRoots=[], baseline=base, commandCount=1)
+            for kind in ("repair", "handoff"):
+                ask.return_value = dict(run=session.state["run"], order="01", result=kind,
+                                        files=["src/unsafe.ts"], failed=["test"])
+                self.assertRaisesRegex(rt.Unsafe, "out-of-scope-change", delivery.advance, session, base)
+            stage.assert_not_called()
+            self.assertNotIn("attempts", session.state)
+            session.finish()
+
+    def test_corrected_metadata_requires_independent_verification_of_unchanged_candidate(self):
+        base = dict(head="h", changes={})
+        after = dict(base, changes={delivery.LOG: "new"}, fingerprint="changed")
+        row = dict(ids=["01"], status="已验", files=[delivery.LOG], outcome="目录")
+        with (rt.Lock(self.dir) as lock, patch.object(delivery, "table", return_value={"01": row}),
+              patch.object(delivery, "workspace", return_value=after), patch.object(delivery, "ask") as ask,
+              patch.object(delivery, "plan_repair", return_value=({"rootCause":"证据路径遗漏", "fix":"核对原文件"}, "p")),
+              patch.object(delivery, "validate_result", return_value=([delivery.LOG], ["tree"])) as validate,
+              patch.object(delivery, "check", return_value=False) as verify,
+              patch.object(delivery, "stage") as stage):
+            session = rt.Session(lock, self.dir)
+            session.update(order="01", orderContract=delivery.order_contract({"01": row}, "01"),
+                           work="repair", writeRoots=[], baseline=base, candidate=after, commandCount=1)
+            ask.return_value = dict(run=session.state["run"], order="01", result="candidate", message="docs: 核对入口范围")
+            session.update(failure={"issues": ["reported-failures"]})
+            self.assertRaisesRegex(rt.Unsafe, "no-repair-increment", delivery.advance, session, after)
+            validate.assert_not_called()
+            session.update(failure={"issues": ["missing-evidence"]})
+            delivery.advance(session, after)
+            validate.assert_called_once()
+            verify.assert_called_once_with(session, "tree")
+            stage.assert_not_called()
+            session.finish()
+
+    def test_receipt_failure_is_repairable_only_after_scope_and_order_checks(self):
+        ledger = self.dir / "ledger.md"
+        files = [delivery.LOG, "notes/node.md"]
+        row = dict(status="待办", ids=["01"], outcome="目录", files=files[1:])
+        rows = {"01": row}
+        base = dict(head="base", changes={})
+        after = dict(base, changes=dict.fromkeys(files, "new"), fingerprint="changed")
+        ledger.write_text('<a id="new-proof"></a>\n- 01 已核实 [证据](proof.md)\n', encoding="utf8")
+        (self.dir / "proof.md").write_text("receipt", encoding="utf8")
+        with (rt.Lock(self.dir) as lock, patch.object(delivery, "LEDGER", ledger),
+              patch.object(delivery, "workspace", return_value=after),
+              patch.object(delivery, "git", return_value=""), patch.object(delivery, "stage") as stage,
+              patch.object(delivery, "table", return_value=rows)):
+            session = rt.Session(lock, self.dir)
+            session.update(order="01", orderContract=delivery.order_contract(rows, "01"),
+                           work="implement", writeRoots=[], baseline=base, commandCount=1)
+            report = dict(run=session.state["run"], order="01", result="external", files=files,
+                          increment="核对入口", failed=["private text"], evidence=[], receipt="new-proof",
+                          message="docs: 核对入口凭据", needed=[], inputs=["docs/contract.md"])
+            with patch.object(delivery, "ask", return_value=report):
+                delivery.advance(session, base)
+            state = rt.latest(self.dir)[0]
+            self.assertEqual((state["work"], state["attempts"]), ("repair", {"01": 1}))
+            self.assertEqual(state["failure"]["issues"], ["missing-evidence", "reported-failures", "order-status"])
+            self.assertNotIn("private text", str(state))
+            self.assertEqual(state["candidate"], after)
+            self.assertRaisesRegex(rt.Unsafe, "result-files-mismatch", delivery.validate_result, session,
+                                   dict(report, files=files[:1]), after)
+            outside = files + ["src/unsafe.ts"]
+            self.assertRaisesRegex(rt.Unsafe, "out-of-scope-change", delivery.validate_result, session,
+                                   dict(report, files=outside), dict(after, changes=dict.fromkeys(outside, "new")))
+            row["ids"] = ["01", "02"]
+            self.assertRaisesRegex(rt.Unsafe, "order-contract-drift", delivery.validate_result, session, report, after)
+            row["ids"] = ["01"]
+            row["status"] = "外部"
+            fixed = dict(report, failed=[], evidence=files)
+            self.assertEqual(delivery.validate_result(session, fixed, after), (sorted(files), ["tree", "verify:docs"]))
+            stage.assert_not_called()
+            session.finish()
+
+    def test_receipt_cannot_reuse_prior_or_skip_a_required_node(self):
+        ledger = self.dir / "ledger.md"
+        row = dict(status="已验", ids=["01"], files=["notes/node.md"])
+        rows = {"01": row}
+        report = dict(order="01", result="candidate", files=[delivery.LOG], receipt="new-proof",
+                      increment=" ", failed=[], evidence=[" "], message="docs: 核对入口凭据", needed=[])
+        anchor = '<a id="new-proof"></a>'
+        with (rt.Lock(self.dir) as lock, patch.object(delivery, "table", return_value=rows),
+              patch.object(delivery, "LEDGER", ledger), patch.object(delivery, "git") as git):
+            session = rt.Session(lock, self.dir)
+            session.update(order="01", orderContract=delivery.order_contract(rows, "01"),
+                           baseline=dict(head="base", changes={}), writeRoots=[])
+            after = dict(head="base", changes={delivery.LOG: "new"})
+            git.return_value = anchor
+            ledger.write_text(anchor, encoding="utf8")
+            self.assertRaisesRegex(rt.Unsafe, "reused-receipt", delivery.validate_result, session, report, after)
+            git.return_value = ""
+            for text in ["no anchor", anchor + "\n" + anchor]:
+                ledger.write_text(text, encoding="utf8")
+                with self.assertRaises(delivery.ReceiptGap) as gap:
+                    delivery.validate_result(session, report, after)
+                self.assertEqual(gap.exception.issues,
+                                 ["receipt-count", "missing-increment", "missing-evidence", "missing-owner-node"])
+            session.finish()
+
+    def test_failed_vitest_keeps_location_and_totals_without_fixture_values(self):
+        snapshot = dict(head="prior", fingerprint="first")
+        output = b"Test Files  1 failed | 2 passed (3)\nTests  2 failed | 12 passed (14)"
+        err = (b"FAIL  tests/example.test.ts > private test name\nError: Test timed out in 15000ms.\n"
+               b"  tests/example.test.ts:66:9\nFAIL  ../private.test.ts > hide\n"
+               b"  tests/../escape.test.ts:2:8\nFAIL  tests/another.test.ts > fixture text\n")
+        with (rt.Lock(self.dir) as lock, patch.object(gates, "workspace", return_value=snapshot),
+              patch.object(gates, "command", return_value=(["vitest"], b"")),
+              patch.object(gates, "execute", return_value=(1, output, err))):
+            session = rt.Session(lock, self.dir)
+            session.update(environment={"node": "v24"})
+            self.assertFalse(gates.check(session, "test:run"))
+            proof = rt.latest(self.dir)[0]["failure"]
+            self.assertEqual(proof["failedFiles"], ["tests/example.test.ts", "tests/another.test.ts"])
+            self.assertEqual(proof["positions"], ["tests/example.test.ts:66:9"])
+            self.assertEqual(proof["timeoutMs"], [15000])
+            self.assertEqual(proof["totals"], {"files": [1, 2, 3], "tests": [2, 12, 14]})
+            for phrase in ["private", "fixture", "escape"]:
+                self.assertNotIn(phrase, str(proof))
+            session.finish()
+
+    def test_root_worker_limit_is_bound_to_the_gate_and_the_evidence(self):
+        snapshot = dict(head="prior", fingerprint="first")
+        with (rt.Lock(self.dir) as lock, patch.object(gates, "workspace", return_value=snapshot),
+              patch.object(gates, "execute", return_value=(0, b"Tests 20 passed", b"")) as execute):
+            session = rt.Session(lock, self.dir)
+            session.update(environment={"node": "v24"})
+            self.assertTrue(gates.check(session, "test:run"))
+            self.assertEqual(execute.call_args.kwargs["env"]["VITEST_MAX_WORKERS"], "4")
+            proof = session.state["verified"]["test:run"]
+            self.assertEqual(proof["workerLimit"], 4)
+            self.assertEqual(proof["candidate"], gates.fingerprint(snapshot, {"node": "v24", "VITEST_MAX_WORKERS": "4"}))
+            self.assertTrue(gates.check(session, "test:run"))
+            execute.assert_called_once()
+            self.assertTrue(gates.check(session, "verify"))
+            self.assertNotIn("env", execute.call_args.kwargs)
+            self.assertNotIn("VITEST_MAX_WORKERS", session.state["environment"])
+            session.finish()
+
+    def test_refs_overlap_but_the_owner_records_all_progress(self):
+        import threading
+        owner = threading.get_ident()
+        group = threading.Barrier(len(commands.REFS))
+        progress = []
+
+        def read(name):
+            group.wait(timeout=5)
+            return name + "-head"
+
+        def recorded(values):
+            self.assertEqual(threading.get_ident(), owner)
+            progress.append(values)
+
+        heads = commands.read_refs(read, recorded)
+        self.assertEqual(heads, {name: name + "-head" for name in commands.REFS})
+        self.assertEqual([len(row) for row in progress], [1, 2, 3])
+        self.assertEqual(progress[-1], heads)
+
+    def test_failed_parallel_read_never_pushes(self):
+        def read(name):
+            if name == "gitlab":
+                raise commands.Temporary("network")
+            return "head"
+        with (rt.Lock(self.dir) as lock, patch.object(transport, "remote", side_effect=read),
+              patch.object(transport, "execute") as push):
+            session = rt.Session(lock, self.dir)
+            self.assertRaises(commands.Temporary, transport.publish, session, "head")
+            self.assertNotIn("lastDelivery", session.state)
+            push.assert_not_called()
+            session.finish()
+
+    def test_followup_requires_clean_delivery_and_stops_at_two_claims(self):
+        state = dict(status="READY", step="next-scheduled", order="00", candidate=dict(head="h", changes={}),
+                     lastDelivery=dict(head="h"), remotes=dict.fromkeys(commands.REFS, "h"))
+        self.assertTrue(run.delivered_cleanly(state))
+        for change in (dict(status="WAIT_ENVIRONMENT"), dict(step="repair-required"), dict(remotes={}),
+                       dict(order="01"), dict(pending={"head": "h"}), dict(candidate=dict(head="h", changes={"a":"b"})),
+                       dict(work="repair"), dict(retry="later"), dict(lastDelivery=dict(head="prior"))):
+            self.assertFalse(run.delivered_cleanly({**state, **change}))
+        with patch.object(run, "tick", return_value=True) as tick:
+            run.main("tick")
+            self.assertEqual(tick.call_count, 2)
+            tick.assert_called_with(contained=True)
+        with patch.object(run, "tick", return_value=False) as tick:
+            run.main("tick")
+            tick.assert_called_once_with()
+
+    def test_zero_passed_is_never_a_valid_or_reusable_test_receipt(self):
+        snapshot = dict(head="prior", fingerprint="first")
+        with (rt.Lock(self.dir) as lock, patch.object(gates, "workspace", return_value=snapshot),
+              patch.object(gates, "command", return_value=(["vitest"], b"")),
+              patch.object(gates, "execute", return_value=(0, b"Tests 0 passed", b"")) as execute):
+            session = rt.Session(lock, self.dir)
+            name = "focused tests/a.test.ts"
+            session.update(environment={}, verified={name: dict(candidate=gates.fingerprint(snapshot, {}),
+                                                                  exit=0, counts=[0])})
+            self.assertFalse(gates.check(session, name))
+            execute.return_value = (0, b"0/0 passed\n2/2 passed", b"")
+            self.assertFalse(gates.check(session, "cross x y"))
+            self.assertEqual(execute.call_count, 2)
+            session.finish()
+
+    def test_automatic_docs_gate_is_folded_only_for_mandatory_verify_steps(self):
+        ledger = self.dir / "ledger.md"
+        row = dict(status="已验", ids=["01"], files=["notes/node.md"])
+        rows = {"01": row}
+        files = [delivery.LOG, delivery.METRICS, "notes/node.md", "tests/one.test.ts"]
+        focus = "focused tests/one.test.ts"
+        report = dict(order="01", result="candidate", files=files, receipt="new-proof", increment="修正",
+                      failed=[], evidence=files, message="test: 核对入口凭据", needed=[focus])
+        ledger.write_text('<a id="new-proof"></a>\n- 01 核实 [证据](proof.md)\n', encoding="utf8")
+        (self.dir / "proof.md").write_text("proof", encoding="utf8")
+        with (rt.Lock(self.dir) as lock, patch.object(delivery, "table", return_value=rows),
+              patch.object(delivery, "LEDGER", ledger), patch.object(delivery, "git", return_value=""),
+              patch.object(delivery, "command"), patch.object(delivery, "read") as read):
+            session = rt.Session(lock, self.dir)
+            session.update(order="01", orderContract=delivery.order_contract(rows, "01"),
+                           baseline=dict(head="base", changes={}), writeRoots=["tests"])
+            after = dict(head="base", changes=dict.fromkeys(files, "new"))
+            for rules, folded in [("pnpm run verify:arch && pnpm run verify:docs", True),
+                                  ("pnpm run verify:docs || true", False), ("pnpm run verify:arch", False)]:
+                read.return_value = {"scripts": {"verify": "pnpm run verify:rules", "verify:rules": rules}}
+                planned = delivery.validate_result(session, report, after)[1]
+                expected = [focus, "tree"] + ([] if folded else ["verify:docs"]) + ["verify", "test:run"]
+                self.assertEqual(planned, expected)
+            session.finish()
+
     def test_candidate_must_cover_every_assigned_member_in_the_new_receipt(self):
         ledger = self.dir / "receipt.md"
         files = [delivery.LOG, "notes/node.md"]

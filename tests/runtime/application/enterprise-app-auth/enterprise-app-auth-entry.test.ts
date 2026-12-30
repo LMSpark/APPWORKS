@@ -63,6 +63,56 @@ it.each(['应用改指', '来源变化', '同键异企', '状态不可读', '重
   expect(http.saves).toHaveLength(0)
 })
 
+it.each(['详情', '回执'] as const)('%s 复核明确失效后撤下旧结论，恢复只重读原关系', async surface => {
+  const row = await showActiveRequest(surface)
+  const original = row['source_ent']
+  const detail = surface === '详情'
+  const panel = () => document.querySelector(detail ? '[role="dialog"]' : '.app-auth-submission-result')?.textContent
+  expect(panel()).toContain('已生效')
+  if (detail) http.hiddenFieldsById['enterprise_app_auth'] = {A1: ['auth_status']}
+  else row['source_ent'] = 'THIRD'
+  await click('进入应用')
+  expect(openBusinessHome).not.toHaveBeenCalled()
+  expect(buttons('进入应用')).toHaveLength(0)
+  expect(panel()).not.toContain('已生效')
+  expect(panel()).toContain('无法核对原申请关系')
+  if (!detail) expect(panel()).toContain('已收到保存回执')
+  delete http.hiddenFieldsById['enterprise_app_auth']
+  row['source_ent'] = original
+  if (detail) {
+    await click('关闭')
+    await click('查看当前结果')
+  } else await click('重新核对关系')
+  expect(panel()).toContain('已生效')
+  expect(buttons('进入应用')).toHaveLength(1)
+  expect(http.saves).toHaveLength(detail ? 0 : 1)
+})
+
+it('目录加载期间明确拒读原关系，撤下旧入口并保留申请回执', async () => {
+  await showActiveRequest('回执')
+  const before = reads().length
+  const commit = vi.fn()
+  openBusinessHome.mockImplementationOnce(async (_router, _appId, source: {verifyRelation: () => Promise<void>}) => {
+    const release = http.interceptors.response.use({onResponse: response => {
+      Object.assign(response, {data: {Code: 403, Message: '原申请读取被拒绝', Result: null}})
+      return response
+    }})
+    try {await source.verifyRelation()} finally {release()}
+    commit()
+  })
+  await click('进入应用')
+  expect(openBusinessHome).toHaveBeenCalledOnce()
+  expect(commit).not.toHaveBeenCalled()
+  expect(reads()).toHaveLength(before + 2)
+  expect(buttons('进入应用')).toHaveLength(0)
+  const card = document.querySelector('.app-auth-submission-result')
+  expect(card?.textContent).not.toContain('已生效')
+  expect(card?.textContent).toContain('已收到保存回执')
+  await click('重新核对关系')
+  expect(buttons('进入应用')).toHaveLength(1)
+  expect(http.saves).toHaveLength(1)
+})
+
 it('原关系读取失败后重试仍按原键复核，交由个人业务入口裁决', async () => {
   await showActiveRequest('回执')
   http.beforeDefinitionRead = async () => {throw Error('暂时无法查证')}

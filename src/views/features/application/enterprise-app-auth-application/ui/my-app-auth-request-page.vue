@@ -2,7 +2,7 @@
 @module app:views/features/application/enterprise-app-auth-application/ui/my-app-auth-request-page
 职责：本企业发起的应用授权申请（47DA 场景常驻范围：REQUEST 且申请企业为本企业），支持状态筛选、内嵌申请、取消与重新申请。
 边界：应用名称经同一运行实例内 C06D 应用主表、来源企业经 0221 企业表的选项视图查值显示；取消/重新申请只改本行 auth_status 与 operator 并按记录提交，
-  可用性依据本行 auth_status 写权限及业务状态，不按身份放行。
+  办理前核对原行及末次查询的状态和办理人写权限，只用可见原值识别变化。
 AI用途：按申请企业键和简称限定列表，在确认与提交之间重新核对原申请。
 -->
 <template>
@@ -211,7 +211,9 @@ async function operate(row: DataRow, operation: Operation): Promise<void> {
       || original['request_type'] !== 'REQUEST' || !isAppAuthTextKey(appId)) {
       throw Error('无法确认当前企业和应用的原申请关系')
     }
-    const assertOriginal = view.captureReadRow(original, ['id', 'enterprise_id', 'ent_shortname', 'request_type', 'app_id', 'source_ent', 'auth_status'])
+    // 显示时间会截去小数。只用获准读取的原值识别变化，不能据其相等推定申请轮次。
+    const details = ['requested_at', 'review_comment'].filter(field => view.fieldAccess(original, field).read === 'visible')
+    const assertOriginal = view.captureReadRow(original, ['id', 'enterprise_id', 'ent_shortname', 'request_type', 'app_id', 'source_ent', 'auth_status', ...details])
     const previousStatus = status(view, original)
     if (!allowed(action)) throw new Error('当前申请状态或权限不允许此操作')
     if (!await confirmAppAuth(`确定要${operation.verb.replace('{name}', appLabel(view, original))}吗？`, operation.title, pageService)) return
@@ -221,12 +223,19 @@ async function operate(row: DataRow, operation: Operation): Promise<void> {
     const resultView = runtime.resolveView(resultKey)
     if (!resultView || resultView.dataTable !== view.dataTable) throw Error('缺少同一场景的正式申请关系视图')
     const submission: ConfirmedAppAuthRequestUpdate = {relationId: id, entShortName, userId, appId, sourceEnt, authenticationIsCurrent, requestUpdate: operation.to}
-    const currentStatus = await readAppAuthRelation(resultView, {queryContext: {enterpriseId, entShortName, recordId: id},
-      target: {id, fields: {enterprise_id: enterpriseId, ent_shortname: entShortName, app_id: appId, source_ent: sourceEnt, request_type: 'REQUEST'}}}, read => read.status)
+    await readAppAuthRelation(resultView, {queryContext: {enterpriseId, entShortName, recordId: id},
+      target: {id, fields: {enterprise_id: enterpriseId, ent_shortname: entShortName, app_id: appId, source_ent: sourceEnt, request_type: 'REQUEST'}}}, read => {
+      if (read.status !== previousStatus) throw Error('原申请状态已变化，请刷新申请列表后重新确认')
+      if (!writable(read.view, read.row)) throw Error('当前申请的办理权限已变化，请刷新申请列表后重新确认')
+      if (details.some(field => read.view.fieldAccess(read.row, field).read !== 'visible'
+        || !Object.is(original[field], read.row[field]))) {
+        throw Error('原申请内容已变化或不可读，请刷新申请列表后重新确认')
+      }
+    })
     if (!session.isCurrent(runtime) || listView.value !== view) return
     assertOriginal()
     if (!authenticationIsCurrent()) throw Error('原申请会话已失效')
-    if (currentStatus !== previousStatus) throw Error('原申请状态已变化，请刷新申请列表后重新确认')
+    if (runtime.resolveView(resultKey) !== resultView || runtime.resolveView(viewKey.value) !== view) throw Error('原申请视图已失效，请重新打开')
     if (!allowed(action)) throw new Error('当前申请状态或权限不允许此操作')
     if (view.hasEditingChanges(id) || view.dirtyTracking.hasPendingChanges(id)) throw new Error('当前申请存在另一份待处理的修改')
     confirmedSubmission.value = undefined

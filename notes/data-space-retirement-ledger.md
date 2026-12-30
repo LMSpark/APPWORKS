@@ -84,7 +84,7 @@
 | 02-01-01 | 02-01-01 | 17 | [企业资料和配置](plan-tree/02-01-organization.md#02-01-01)　本企业经办人核回执、重读，使用者另查新旧会话生效值 | - | 6 | 待办 |
 | 02-01-02-01 | 02-01-02-01 02-01-02-02 | 17 | [主数据和任职](plan-tree/02-01-02-organization.md#02-01-02-01)　企业目录独立查到该次变更<br>[人员引用与跨应用选择](plan-tree/02-01-02-organization.md#02-01-02-02)　业务应用获得本次可用人员 | - | 6 | 待办 |
 | 02-02-01 | 02-02-01 | 02 19 | [企业应用管理](plan-tree/02-02-app-use.md#02-02-01)　建设人进入获准维护范围，使用人只见本人适用入口 | - | 1 | 外部 |
-| 02-02-02 | 02-02-02 | 03 19 | [申请、开通与撤销](plan-tree/02-02-app-use.md#02-02-02)　使用人验证初始化、模块、个人导航和实际查询，再核撤销 | - | 1 | 待办 |
+| 02-02-02 | 02-02-02 | 03 19 | [申请、开通与撤销](plan-tree/02-02-app-use.md#02-02-02)　使用人验证初始化、模块、个人导航和实际查询，再核撤销 | - | 1 | 外部 |
 | 02-02-03 | 02-02-03 | 04 19 | [企业资源管理与共享](plan-tree/02-02-app-use.md#02-02-03)　消费应用在自身执行域使用获准视图，记录实际来源 | - | 1 | 待办 |
 | 02-03-01 | 02-03-01 02-03-02 | 17 19 | [企业内部事务](plan-tree/02-03-administration.md#02-03-01)　本企业按原对象查办理结果，内部列表只反映内部事务<br>[进入平台管理应用](plan-tree/02-03-administration.md#02-03-02)　经办人按目标的正式来源办理并在原范围重读结果 | 01-02-01-01 | 6 | 待办 |
 | 03-01-01 | 03-01-01 03-01-02 | 02 | [应用创建与维护](plan-tree/03-01-identity.md#03-01-01)　各使用企业查应用状态、在办处置、共享引用和历史安排<br>[应用配置](plan-tree/03-01-identity.md#03-01-02)　原应用查本次回执与重读结果，各适用企业从实际调用核值 | - | 2 | 待办 |
@@ -302,6 +302,16 @@
 
 **纠偏与验证**　00:13:11 改前 pnpm run typecheck 通过。首轮 7 个定向检查有 3 项失败、2 项报错，修正后全部通过。另在验证期间送达取证文件，复现了定版后才登记摘要导致误选总审。改在定版验证前记录，交付后按原编号重新核对。8 项定向通过，00:16:52 执行 python -B tools/appworks-iteration/test_recovery.py -v 共 49 项通过，68.553 秒，退出 0。见 watchRed、watchRaceRed、watchRaceProof、watchController 及 watchMigration。静态门禁遇平行计划号仅保留节点号及固定错误分类。执行说明明确复用控制器类型基线。只改控制器及记录，应用输入自 876243b05d892637205289d65631f10acd3d739a 未变，复用该版工程门禁与 21951 项根测试。未触发实服写入。
 <!-- /iteration:ledger -->
+
+<a id="appworks-02-02-02-20261231"></a>
+#### 2026-12-31 · 02-02-02 申请、开通与撤销
+- 02-02-02 企业应用负责人和申请人核对[原申请的取消、重申](../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-dispatch.test.ts)及[详情、回执和重新进入](../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts)。确认后撤回写权限或改变申请内容，提交次数为零且不留待保存项。刷新后本人重新确认只提交一次。进入前关系明确失效时撤下旧状态和入口，保留原回执。业务验收人仍须核实开通结果、实际查询和撤销后的访问。
+
+**反例与整改**　main 改前干净，基线 05e1e4c594e53be3ce80c9f3e931b52cf2bc666e，00:21:46 pnpm run typecheck 退出 0。首轮 13 项反例均失败，10 项仍尝试保存，3 项仍留旧入口。补齐[同表原键查询](../config/pages/application/enterprise-app-auth/my-requests/pagedata.json)字段，核对新旧查询的状态和办理人写权限、可读时间原值和备注。由[同一关系读取](../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts)区分明确拒读、关系不符与暂时故障。首轮修正后 12 项通过，余下 1 项定位到入口测试第 104 行。普通异常经 HTTP 适配归为网络失败，不能证明服务拒读。改为目录加载后返回业务码 403，核实前后两次读取、不提交导航和仅重读恢复。连同临时失败及缓存切换，4 项通过，32 项未选，27.67 秒，退出 0。
+
+**消费者**　pnpm exec vitest run 在 tests/runtime/application/enterprise-app-auth 下执行 enterprise-app-auth-dispatch、entry、handoff、pages、receipt 五个测试文件，并发上限 4，289 项通过，退出 0。候选、完整参数和输出摘要见 applicantRed、applicantCheck、applicantRejection、requestConsumerProof。改动限申请办理、入口、查询字段及对应测试。未改审核流程、导航守卫、原提交回执核验或后端。测试只用本地夹具，未操作实服。
+
+**恢复条件**　沿用[企业使用申请、直授、开通与撤销](../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-04)。服务方补两笔同类申请中原次请求键、双方独立回读、并发裁决、许可与原次回执。时间和备注相同不足以证明同一次申请。企业应用负责人提供初始化、模块、个人导航与业务查询结果。验收人按同一关系核撤销前、撤销后已开下一次访问和新实例，并核其余有效关系不受影响。只核原次，不自动重发。待正式合同、接口登记或本项验收材料更新后复验。
 
 <a id="appworks-02-02-01-20261230"></a>
 #### 2026-12-30 · 02-02-01 企业应用管理

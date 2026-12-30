@@ -17,7 +17,7 @@ import {PAGE_RUNTIME, RendererButton, useSparkComponent} from '@spark-appworks/s
 import {isCommittedApplicationPage} from '@/platform-adapters/project/project-shell'
 import {pushApplicationBusinessHome} from '@/services/project/navigation/project-navigation-guard'
 import {isAppAuthRelationId, isAppAuthTextKey} from '@/platform-adapters/resources/system/application-authorization/authorization-identity'
-import {APP_AUTH_SCENARIOS, readAppAuthRelation, readAppAuthSession} from '../model/enterprise-app-auth-application-model'
+import {APP_AUTH_SCENARIOS, AppAuthRelationInvalidated, readAppAuthRelation, readAppAuthSession} from '../model/enterprise-app-auth-application-model'
 
 const props = defineProps<{view: DataView; authenticationIsCurrent: () => boolean}>()
 const emit = defineEmits<{inactive: [message: string]}>()
@@ -81,7 +81,13 @@ async function enter(): Promise<void> {
     // 先拦截已失效的入口，目录加载后在原会话仍有效时再次核对。
     const verifyRelation = async () => {
       assertSourceCurrent()
-      const status = await readAppAuthRelation(props.view, entry.query, read => read.status)
+      const status = await readAppAuthRelation(props.view, entry.query, read => read.status).catch((cause: unknown) => {
+        if (cause instanceof AppAuthRelationInvalidated) {
+          assertSourceCurrent()
+          emit('inactive', '无法核对原申请关系，请重新查看申请结果')
+        }
+        throw cause
+      })
       assertSourceCurrent()
       if (status !== 'ACTIVE') {
         const message = '原申请关系当前未生效，请重新查看申请结果'

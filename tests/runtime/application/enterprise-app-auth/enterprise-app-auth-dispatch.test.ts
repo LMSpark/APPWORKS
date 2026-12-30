@@ -1,7 +1,45 @@
 import {expect, it, vi} from 'vitest'
-import {open, http, ReviewPage, MyPage, bindRequestScope, login} from './enterprise-app-auth-pages.fixture'
+import {open, http, ReviewPage, MyPage, bindRequestScope, login, confirmBox} from './enterprise-app-auth-pages.fixture'
 import {DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
 import {api, MY, REVIEW, buttons, click, settle, typeInput} from './enterprise-app-auth.fixture'
+
+it.each(['取消申请', '重新申请'].flatMap(action =>
+  ['auth_status', 'operator', 'requested_at', 'review_comment', '备注收回'].map(change => ({action, change}))),
+)('$action 确认后原关系的 $change 变化应在暂存前拒绝，刷新后重新确认只提交一次', async ({action, change}) => {
+  const {runtime} = await open(MyPage, MY)
+  const id = action === '取消申请' ? 'A1' : 'A2'
+  const view = runtime().resolveView(`${MY}@enterprise_app_auth@default`)!
+  const original = http.records['enterprise_app_auth']!.find(row => row['id'] === id)!
+  const save = vi.spyOn(view.dataSet!, 'saveRecord')
+  const before = http.reads.length
+  confirmBox.mockImplementationOnce(async () => {
+    if (change === 'auth_status' || change === 'operator') http.readonlyFields['enterprise_app_auth'] = [change]
+    if (change === 'requested_at') original['requested_at'] = '2026-11-01 10:00:00.1'
+    if (change === 'review_comment') original['review_comment'] = '另一轮申请'
+    if (change === '备注收回') http.hiddenFieldsById['enterprise_app_auth'] = {[id]: ['review_comment']}
+    return 'confirm'
+  })
+  await click(action)
+  expect(confirmBox).toHaveBeenCalledOnce()
+  const latest = http.reads.slice(before).filter(read => read.table === 'enterprise_app_auth')
+  expect(JSON.stringify(latest[0]?.data)).toContain(`"Name":"recordId","Value":"${id}"`)
+  expect(save).not.toHaveBeenCalled()
+  expect(http.saves).toHaveLength(0)
+  expect(view.hasEditingChanges(id)).toBe(false)
+  expect(view.dirtyTracking.hasPendingChanges(id)).toBe(false)
+  expect(view.hasUnconfirmedSave).toBe(false)
+  expect(document.body.textContent).toContain('请刷新申请列表后重新确认')
+  delete http.readonlyFields['enterprise_app_auth']
+  delete http.hiddenFieldsById['enterprise_app_auth']
+  await click('查询')
+  await click(action)
+  await vi.waitFor(() => expect(http.saves).toHaveLength(1))
+  expect(confirmBox).toHaveBeenCalledTimes(2)
+  expect(save).toHaveBeenCalledOnce()
+  expect(http.saves[0]?.changed).toEqual([expect.objectContaining({
+    id, operator: 'U1', auth_status: action === '取消申请' ? 'CANCELLED' : 'PENDING',
+  })])
+})
 
 it.each([
   ['不通过', 'review_comment', '后来改写的意见'],

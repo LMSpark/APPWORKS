@@ -98,6 +98,9 @@ type AppAuthRelationInspection = Readonly<{
   view: DataView
 }> & ReturnType<typeof verifyAppAuthRelationRead>
 
+/** 正式拒读或成功读取后原关系无法成立。只在这两种情形撤下旧入口，瞬时故障仍可重查。 */
+export class AppAuthRelationInvalidated extends Error {}
+
 /** 在同一模型的派生视图核原关系。检查在视图仍存活时完成，只可返回值或结束检查。 */
 export async function readAppAuthRelation<Result extends string | void>(
   source: DataView, query: AppAuthRelationQuery, inspect: (read: AppAuthRelationInspection) => Result,
@@ -105,8 +108,15 @@ export async function readAppAuthRelation<Result extends string | void>(
   return await withQueryView(source, 'appAuthRelation', async probe => {
     probe.queryContext = query.queryContext
     const result = await probe.requestRefresh({defer: false})
+    if (probe.readDenial) throw new AppAuthRelationInvalidated('原申请关系读取已被拒绝', {cause: probe.readDenial})
     if (!result.success || result.refreshStatus !== 'read') throw probe.loadingError ?? Error('原申请关系未读取完成')
-    return inspect({view: probe, ...verifyAppAuthRelationRead(probe, query.target)})
+    let relation: ReturnType<typeof verifyAppAuthRelationRead>
+    try {
+      relation = verifyAppAuthRelationRead(probe, query.target)
+    } catch (cause) {
+      throw new AppAuthRelationInvalidated(cause instanceof Error ? cause.message : '无法核对原申请关系', {cause})
+    }
+    return inspect({view: probe, ...relation})
   })
 }
 

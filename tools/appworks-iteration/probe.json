@@ -1,0 +1,36 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "head",
+    "run",
+    "previous",
+    "challenge",
+    "order",
+    "witness",
+    "goal"
+  ],
+  "properties": {
+    "head": {
+      "type": "string"
+    },
+    "run": {
+      "type": "string"
+    },
+    "previous": {
+      "type": "string"
+    },
+    "challenge": {
+      "type": "string"
+    },
+    "order": {
+      "type": "string"
+    },
+    "witness": {
+      "type": "string"
+    },
+    "goal": {
+      "type": "string"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run",
+    "order",
+    "rootCause",
+    "fix"
+  ],
+  "properties": {
+    "run": {
+      "type": "string"
+    },
+    "order": {
+      "type": "string"
+    },
+    "rootCause": {
+      "type": "string"
+    },
+    "fix": {
+      "type": "string"
+    }
+  }
+}

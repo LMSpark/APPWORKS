@@ -1,0 +1,104 @@
+{
+  "type": "object",
+  "properties": {
+    "run": {
+      "type": "string"
+    },
+    "order": {
+      "type": "string"
+    },
+    "result": {
+      "type": "string",
+      "enum": [
+        "candidate",
+        "external",
+        "decision",
+        "repair",
+        "handoff"
+      ]
+    },
+    "increment": {
+      "type": "string"
+    },
+    "receipt": {
+      "type": "string"
+    },
+    "recommendation": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "fix": {
+      "type": "string"
+    },
+    "rootCause": {
+      "type": "string"
+    },
+    "message": {
+      "type": "string"
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "verified": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "failed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "needed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "blocked": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "run",
+    "order",
+    "result",
+    "increment",
+    "receipt",
+    "recommendation",
+    "reason",
+    "fix",
+    "rootCause",
+    "message",
+    "files",
+    "verified",
+    "failed",
+    "needed",
+    "inputs",
+    "evidence",
+    "blocked"
+  ],
+  "additionalProperties": false
+}

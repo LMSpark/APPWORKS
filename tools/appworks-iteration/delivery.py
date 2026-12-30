@@ -1,0 +1,353 @@
+"""One invocation, one result. Planning and acceptance remain in the WBS and ledger."""
+from pathlib import Path
+import re
+
+from runtime import DATA, ROOT, HERE, LEDGER, PLAN, Unsafe, now, digest, read
+from commands import ask, git, workspace
+from gates import check, command
+from orders import table, choose, watch
+from transport import commit, stage
+
+LOG = LEDGER.relative_to(ROOT).as_posix()
+METRICS = "notes/ai-code-metrics.md"
+COVERAGE = "00-coverage"
+REVIEW = "00-review"
+
+
+def records(snapshot):
+    """Only Markdown already open in this batch can receive independently staged hunks."""
+    return {name: (ROOT / name).read_bytes() for name in snapshot["changes"]
+            if name.startswith("notes/") and name.endswith(".md") and (ROOT / name).is_file()}
+
+
+def changed(base, candidate):
+    if candidate["head"] != base["head"]:
+        raise Unsafe("unexpected-commit")
+    a, b = base["changes"], candidate["changes"]
+    return sorted(k for k in a.keys() | b.keys() if a.get(k) != b.get(k))
+
+
+def validate_result(session, result, after):
+    state = session.state
+    base = state["baseline"]
+    files = changed(base, after)
+    if (result["run"] != state["run"] or result["order"] != state["order"]
+            or sorted(result["files"]) != files or not state["commandCount"]):
+        raise Unsafe("unverified-result")
+    for file in files:
+        path = ROOT / file
+        if (not re.fullmatch(r"(?:src|tests|packages|config|backend-api-contracts|notes|docs)/[\w.@ /-]+", file)
+                or ".." in Path(file).parts or not path.resolve().is_relative_to(ROOT)
+                or path.name in ("AGENTS.md", ".env") or path.suffix.lower() not in
+                {".ts", ".js", ".mjs", ".vue", ".css", ".json", ".md", ".scss", ".html"}):
+            raise Unsafe("outside-work-order")
+        if file in base["changes"] and not (file.startswith("notes/") and file.endswith(".md")):
+            raise Unsafe("preexisting-file")
+        if state["order"] in (COVERAGE, REVIEW) and not file.endswith(".md"):
+            raise Unsafe("audit-must-be-docs")
+    if not re.fullmatch(r"[a-z][a-z0-9-]{3,96}", result["receipt"]):
+        raise Unsafe("missing-receipt")
+    anchor = '<a id="' + result["receipt"] + '"></a>'
+    if (LOG not in files or LEDGER.read_text("utf-8").count(anchor) != 1 or not result["increment"]
+            or not result["evidence"] or result["failed"]):
+        raise Unsafe("missing-increment-evidence")
+    if not re.fullmatch(r"(feat|fix|docs|refactor|test|chore)(\([\w-]+\))?: [\w 一-鿿、，。/.-]{4,115}", result["message"]):
+        raise Unsafe("commit-subject")
+    if state["order"] not in (COVERAGE, REVIEW):
+        order = table()[state["order"]]
+        expected = {"candidate": "已验", "external": "外部", "decision": "待决"}
+        if (order["status"] != expected.get(result["result"])
+                or not set(files).intersection(order["files"])):
+            raise Unsafe("missing-formal-order-update")
+    else:
+        table()
+    needed = list(dict.fromkeys(result["needed"]))
+    for name in needed:
+        command(name)
+    code = any(not path.endswith(".md") for path in files)
+    if code:
+        if METRICS not in files or not any(n.startswith("focused ") for n in needed):
+            raise Unsafe("missing-metrics-or-focused-tests")
+        packages = {p.split("/")[1] for p in files if p.startswith("packages/") and not p.endswith(".md")}
+        for package in packages:
+            manifest = read(ROOT / "packages" / package / "package.json")
+            for script in ("typecheck", "test:run"):
+                if script in manifest["scripts"] and manifest["name"] + " " + script not in needed:
+                    raise Unsafe("missing-package-coverage")
+        if packages and not any(n.startswith("cross ") for n in needed):
+            raise Unsafe("missing-consumer-pair")
+        if any(p.startswith("backend-api-contracts/") for p in files):
+            needed.append("verify:lowcode-contracts")
+    if any(p.endswith(".md") for p in files):
+        needed.extend(["tree", "verify:docs"])
+    if code:
+        needed.extend(["verify", "test:run"])
+    return files, list(dict.fromkeys(needed))
+
+
+def lines_for_recovery(snapshot):
+    """Store line fingerprints, never an extra copy of shared notes or private inputs."""
+    return {key: [digest(line) for line in value.replace(b"\r\n", b"\n").splitlines(True)]
+            for key, value in records(snapshot).items()}
+
+
+def original_notes(state, current):
+    """Reconstruct only to isolate our patch; a line not present in HEAD or the working file
+    belongs to another editor and cannot be replaced by the automation.
+    """
+    restored = {}
+    for name, hashes in state.get("baselineLines", {}).items():
+        if state["baseline"]["changes"].get(name) == current["changes"].get(name):
+            continue
+        original = git("show", "HEAD:" + name).encode("utf-8") + b"\n"
+        live = (ROOT / name).read_bytes().replace(b"\r\n", b"\n")
+        lines = {digest(line): line for data in (original, live) for line in data.splitlines(True)}
+        if any(key not in lines for key in hashes):
+            raise Unsafe("overlapping-markdown")
+        restored[name] = b"".join(lines[key] for key in hashes)
+    return restored
+
+
+def engineering_block(session, name):
+    """Only a changed failure or an explicit, actionable correction can consume another batch."""
+    state = session.state
+    attempts = dict(state.get("attempts", {}))
+    key = state["order"]
+    count = attempts.get(key, 0) + 1
+    attempts[key] = count
+    if count >= 3:
+        # Preserve every file, leave the failed candidate out of subsequent commits.
+        # Independent work can proceed only with a readable, intact formal matrix.
+        independent = state.get("coverage") and key not in (COVERAGE, REVIEW)
+        if independent:
+            try:
+                active = table()
+                independent = key in active
+            except (ValueError, IndexError, Unsafe):
+                independent = False
+        if independent:
+            blocked = {**state["blockers"], key: []}
+            exhausted = dict(state.get("exhausted", {}))
+            exhausted[key] = dict(gate=name, evidence=state["failure"], affected=state.get("files", []),
+                                  fixes=state.get("fixes", []), at=now().isoformat())
+            session.checkpoint("repair-budget", "select-ready", attempts=attempts, exhausted=exhausted,
+                               blockers=blocked, status="READY", error="repair-budget", work=None,
+                               fixes=[], candidate=workspace())
+        else:
+            session.checkpoint("repair-budget", "await-decision", attempts=attempts,
+                               status="WAIT_DECISION", error="repair-budget", inputs=[])
+        session.alert("repair-budget-" + key)
+        return
+    session.checkpoint("repair-required", "diagnose", work="repair", status="READY",
+                       failedGate=name, attempts=attempts, candidate=workspace())
+
+
+def plan_repair(session, snapshot):
+    state = session.state
+    if snapshot != state["candidate"]:
+        raise Unsafe("repair-drift")
+    failure = state["failure"]
+    prompt = ("只读诊断已批准工作令 " + state["order"] + " 的失败。先核本次目标、根规约、通用规程、"
+              "计划树、原台账、持久状态和候选差异。禁止改动、重跑全量、开启服务、实服操作或另开代理。"
+              "已失败命令 " + state["failedGate"] + "，退出码 " + str(failure["exit"]) +
+              "。根据实际改动和可读取的证据说明新根因与具体有效修法，没证据时填空。"
+              "只输出 run, order, rootCause, fix。不得输出源码原文、日志原文或凭据。")
+    analysis = ask(session, prompt, "repair.json")
+    key = digest((analysis["rootCause"] + analysis["fix"]).encode())
+    if (analysis["run"] != state["run"] or analysis["order"] != state["order"]
+            or not analysis["rootCause"] or not analysis["fix"] or key in state.get("fixes", [])
+            or workspace() != snapshot):
+        raise Unsafe("repair-evidence-insufficient")
+    return analysis, key
+
+def dispatch(session, snapshot):
+    state = session.state
+    if not state.get("coverage"):
+        return COVERAGE
+    orders = table()
+    from run import source_changed
+    blockers = dict(state["blockers"])
+    for key in state.get("exhausted", {}):
+        blockers[key] = []
+        if key in orders:
+            orders[key]["status"] = "待决"
+    for item, sources in list(blockers.items()):
+        if item in orders and any(map(source_changed, sources)):
+            del blockers[item]
+            orders[item]["status"] = "待办"
+    # A dependent may still be waiting when its external input arrives. Keep the
+    # old watch until its owner is actually dispatched.
+    key = choose(orders, blockers)
+    if key in state["blockers"] and key not in blockers:
+        session.update(blockers={k: v for k, v in state["blockers"].items() if k != key})
+    if key is not None:
+        return key
+    if state.get("review") != snapshot["head"] or any(map(source_changed, state.get("inputs", []))):
+        return REVIEW
+    inputs = watch([LOG, "backend-api-contracts/api-metadata.json"])
+    inputs.extend(state.get("reviewInputs", []))
+    inputs.extend(source for group in blockers.values() for source in group)
+    session.update(status="WAIT_DECISION" if any(row["status"] == "待决" for row in orders.values())
+                   else "WAIT_EXTERNAL", inputs=inputs)
+    session.alert("waiting-for-input")
+    return None
+
+
+def completed(session, head):
+    state = session.state
+    key = state["order"]
+    block = dict(state["blockers"])
+    if key in (COVERAGE, REVIEW):
+        for order, row in table().items():
+            if row["status"] in ("外部", "待决"):
+                block.setdefault(order, watch(row["files"]) + state.get("watch", []))
+            elif row["status"] == "已验":
+                block.pop(order, None)
+    if state.get("outcome") in ("external", "decision") and key not in (COVERAGE, REVIEW):
+        block[key] = state["watch"]
+    session.checkpoint("batch-delivered", "select-ready", status="READY", pending=None, work=None,
+                       candidate=workspace(), coverage=key == COVERAGE or state.get("coverage", False),
+                       blockers=block, review=head if key == REVIEW else state.get("review"),
+                       reviewInputs=state.get("watch", []) if key in (COVERAGE, REVIEW) else state.get("reviewInputs", []),
+                       failures=0, error=None, retry=None, baselineLines={}, fixes=[], inputs=[])
+    session.checkpoint("next-scheduled", "select-ready", order="00")
+
+
+def closure_evidence(state, snapshot):
+    """A review may ask for closure only with an explicit per-condition evidence index."""
+    if (not state.get("accepted") or state.get("review") != snapshot["head"]
+            or state.get("blockers") or state.get("exhausted") or snapshot["changes"]
+            or state.get("outcome") != "candidate" or not state.get("coverage")):
+        return None
+    text = LEDGER.read_text("utf-8")
+    if text.count("<!-- iteration:final -->") != 1 or text.count("<!-- /iteration:final -->") != 1:
+        return None
+    section = text.split("<!-- iteration:final -->")[1].split("<!-- /iteration:final -->")[0]
+    entries = re.findall(r"^([0-9]{2}) +#([a-z][a-z0-9-]+) +(.+)$", section, re.M)
+    if ([i for i, _, _ in entries] != [f"{n:02}" for n in range(1, 21)]
+            or any(text.count('<a id="' + ref + '"></a>') != 1 for _, ref, _ in entries)
+            or len({description for _, _, description in entries}) != 20
+            or not all(row["status"] == "已验" for row in table().values())):
+        return None
+    return section
+
+
+def confirm_closure(session, snapshot):
+    from commands import remote, REFS
+    from transport import permission
+    state = session.state
+    section = closure_evidence(state, snapshot)
+    if not section:
+        return False
+    prompt = ("只读独立复核，勿改文件或调用业务服务。重读总计划完整批准目标、两份规约、"
+              "原台账 iteration:final 的二十项证据及各原始取证依据、最终工程门禁和三端回读。"
+              "逐项确认二十八节双向核查、真实验收与运维移交。禁止将模拟、本地测试或声明当作签收。"
+              "不确定时只列缺项，严禁推定通过。按 schema 返回运行身份、HEAD 及逐项有实证的编号（两位数字）。"
+              "run 取 artifacts/appworks-iteration/state.json 的 value.run，missing 填缺失编号。")
+    result = ask(session, prompt, "closure.json")
+    head = snapshot["head"]
+    if (result.get("run") != state["run"] or result.get("head") != head or not state["commandCount"]
+            or result.get("missing") or result.get("confirmed") != [f"{n:02}" for n in range(1,21)]):
+        session.update(closureDenied=head)
+        return False
+    permission(session)
+    refs = {name: remote(name) for name in REFS}
+    if workspace() != snapshot or set(refs.values()) != {head}:
+        raise Unsafe("final-delivery-drift")
+    session.checkpoint("closure-confirmed", "disable-schedule", completed=True, status="COMPLETED",
+                       remotes=refs, closure=dict(head=head, evidence=digest(section.encode()), at=now().isoformat()))
+    session.alert("全项目验收与移交已完成")
+    return True
+
+
+def advance(session, snapshot):
+    state = session.state
+    if state.get("pending"):
+        completed(session, commit(session))
+        return
+    if state.get("staging"):
+        from transport import resume_stage
+        completed(session, resume_stage(session))
+        return
+    if any(head != snapshot["head"] for head in state["remotes"].values()):
+        raise Unsafe("not-current")
+    work = state.get("work")
+    if not work:
+        if state.get("closureDenied") != snapshot["head"] and confirm_closure(session, snapshot):
+            return
+        key = dispatch(session, snapshot)
+        if not key:
+            return
+        session.checkpoint("order", "baseline", order=key, baseline=snapshot, fixes=[],
+                           priorValidation=state.get("verified", {}),
+                           work="baseline", commit=None, candidate=snapshot, verified={},
+                           baselineLines=lines_for_recovery(snapshot))
+    key = state["order"]
+    if state["work"] == "baseline":
+        if state["baseline"] != snapshot:
+            raise Unsafe("baseline-drift")
+        if key not in (COVERAGE, REVIEW) and not check(session, "typecheck"):
+            session.update(status="WAIT_DECISION", error="typecheck-baseline")
+            return
+        session.checkpoint("baseline", "implement", work="implement")
+    if state["work"] in ("implement", "repair"):
+        prompt = INSTRUCTIONS + "\n" + ("本次正式工作令 " + key + "。")
+        if state["work"] == "repair":
+            fix, identity = plan_repair(session, snapshot)
+            prompt += "\n本批仅修复以下已复现失败及全部关联消费者。先核反例，保留已成功的增量。" + fix["rootCause"] + "，" + fix["fix"]
+            session.update(fixes=state.get("fixes", []) + [identity])
+        elif changed(state["baseline"], snapshot):
+            original_notes(state, snapshot)
+            prompt += ("\n本令中断，已有变动，先按原批记录、初始差异和实际文件恢复。仅在能核清归属时接续，"
+                       "不确定必须报告 decision。返回的 files 按初始 baseline 计算，保留已有验证。")
+        if key == COVERAGE:
+            prompt += "\n" + AUDIT
+        elif key == REVIEW:
+            prompt += ("\n只按第二十八节作全项目双向复核，在台账登记新漏项和必要恢复条件。仅更新已授权表内项，"
+                       "核对 value.exhausted 的超预算事项并将原编号、失败与所需决定交接。未有充分的二十项真实证据禁止宣告关闭。仅在全部满足时在原台账内写最终总结、逐项验收和停机交接，使用 <!-- iteration:final --> 到 <!-- /iteration:final --> 独立段落，按行列 01 至 20，每行格式为两位编号、空格、#原台账证据锚点、空格、具体结论与证据。独立复核和最终三端回读由控制器负责。")
+        else:
+            prompt += "\n按原行工作，工程退出时只将本行工程状态改为已验，缺输入用外部或待决。不得漏掉业务待验要求。"
+        session.checkpoint("implementing", "inspect-changes", status="RUNNING")
+        result = ask(session, prompt, "result.json", write=True)
+        after = workspace()
+        if result["result"] == "handoff" and after != snapshot:
+            session.checkpoint("handoff", "implement", status="RECOVERING", candidate=after, work="implement")
+            return
+        if result["result"] == "repair" and result["failed"]:
+            session.update(failure=dict(exit="reported", candidate=after["fingerprint"],
+                                        details=digest(repr(result["failed"]).encode())),
+                           files=changed(state["baseline"], after))
+            engineering_block(session, "focused-smoke")
+            return
+        if state["work"] == "repair" and after == snapshot:
+            raise Unsafe("no-repair-increment")
+        files, gates = validate_result(session, result, after)
+        session.checkpoint("changes", "verify", candidate=after, files=files, gates=gates,
+                           work="verify", outcome=result["result"], message=result["message"],
+                           watch=watch(result["inputs"]))
+    if state["work"] == "verify":
+        if workspace() != state["candidate"]:
+            raise Unsafe("verification-drift")
+        for name in state["gates"]:
+            if not check(session, name):
+                engineering_block(session, name)
+                return
+        session.checkpoint("verified", "stage", work="stage")
+    if workspace() != state["candidate"]:
+        raise Unsafe("delivery-drift")
+    shared = original_notes(state, state["candidate"])
+    head = stage(session, state["baseline"], state["candidate"], state["files"], shared)
+    completed(session, head)
+
+
+INSTRUCTIONS = """仅接续本仓本次排定的一份工作令。用户一次性正式授权见 notes/plan-tree/00-appworks-plan.md 内 appworks-goal:start 和 appworks-goal:end，包含限制。先读取完整授权、AGENTS.md、ai-coding-kit/AGENTS.md、CONTRIBUTING.md、唯一总计划、notes/data-space-retirement-ledger.md 的矩阵和对应原批、artifacts/appworks-iteration/state.json 的 value 及原计划节点和合同。只处理 value.order，按该令正常、拒绝、反例、已验范围、接收人及恢复条件工作。先运行 git --no-optional-locks status --short --branch。先核实当前差异和上次证据，禁止重写中断现场。每次写前核 value.run 和 generation、epoch.json、control.json 仍健康且允许。不得操作调度、身份、任务、锁、运行状态、Git 索引或历史。绝不另开代理、启动监听、改 Java、操作生产、真实写入、审批、授权、对外发送、触发业务命令、接触凭据或绕开沙箱。禁止编辑 tools/appworks-iteration、其他工作所有的改动和不相关文件。禁止暂存、提交及推送。遇未知只查原次，不自动派发。禁止更改或跳过门禁。你只能在批准范围实施，一次交出一个可验证增量，无新证据不重做。
+控制器负责改前基线、定版门禁、提交与推送。你负责研读、按原主责节点明确工作令、定位并成组修复，先做反例、即时定向烟测和必要整改，记录实际调用、失败恢复、实服和待验状态。把主责、接收方及证据写入原节点和原台账。修改原有未提交文档时只能在不重叠的上下文加入本批独立段落。既有未提交源码、合同或配置不可改动。代码变更还须在 notes/ai-code-metrics.md 留真实度量。不得编造控制器尚未跑的验证或签收。不要运行全量。遇到接近上下文限制时先交接，在原记录写明未做项再退出。
+按照 schema 回应。run、order 使用实际值。result 用 candidate（已形成候选），external（仅外部条件），decision（须决定），repair（有新反例和明确修法）或 handoff（中断待续）。increment 说明实际交付差额，receipt 指向台账中本轮唯一新增的 HTML 锚点 id，message 是中文 Conventional Commit 标题。files 为相对本批初始状态实际改动的所有仓内相对路径，使用 /。verified 和 failed 是本批已验证及未通过项，evidence 为证据路径。blocked、reason、rootCause、fix、recommendation 为受阻事项和已确认根因、修复建议及下一步。inputs 为等待发生变化的授权仓内文件相对路径。needed 列控制器须运行的适用命令，定向填 "focused tests/实际文件.test.ts"，公共重构填 "cross packages/实际包内.test.ts tests/实际消费.test.ts"，包内填 "@spark-appworks/实际包名 typecheck" 和 "@spark-appworks/实际包名 test:run"，按需填 generate:class-model-surface、verify:class-model、verify:lowcode-contracts、build、verify:dist。不用填 verify、test:run、tree、verify:docs。各项只能列实际存在且已核实的路径。"""
+
+AUDIT = """本次只实施总目标第十二、十三节首次全项目对账与一次排令，禁止业务实施。按原编号、现行工作包、原批和证据逐项判断。tools/appworks-iteration/orders.py 的 plan_leaves() 提供从现行计划读取的所有末级编号和文件。查 20 包矩阵、追踪、各项前置及接收，已有结论只复用有效证据。矩阵发生实质失配只交付只读差距和所需决定。请将核查结论和唯一工作令表加入 notes/data-space-retirement-ledger.md 的 G2 本地工作令队列下，按下列格式以独立段落插入，表首尾不放其他正文。表中不得出现例行占位项。
+<!-- iteration:orders -->
+| 主责 | 末级项 | 业务包 | 预期结果及接收方 | 必要前置 | 优先级 | 工程状态 |
+| --- | --- | --- | --- | --- | --- | --- |
+（数据行）
+<!-- /iteration:orders -->
+每个业务结果一行，主责是原末级项编号，末级项是以该编号开头、空格分隔的同一结果的全部原末级编号。全表无遗漏无重复。业务包为 01 至 20 的适用编号，多个空格分隔。前置为 - 或必须已验的其他行的主责编号，空格分隔，不把协作误作前置。优先级按授权第十三节 1 至 8，维度研究最后。状态限 待办、已验、外部、待决，已验仅指本令工程交付，业务签收分开记录，外部和待决须有原责任及恢复条件。继承各原节点输入、范围、合同、业务接收、反例、失败处置与退出条件。已验未变不安排重做，未解断点应有具体交付内容。以命令 python -B -X utf8 -c "import sys;sys.path.insert(0,'tools/appworks-iteration');import orders;print(len(orders.table()))" 核对完整性。注意当前仓内目录名为 tools/appworks-iteration，未安装 Python 时直接按表格交付，由控制器复核。只交增量，不改调度，禁止生产写入。对每个外部或待决根因，按原编号明确责任方、受影响对象、最少输入和恢复动作，在结果 inputs 中列出可检测变化的依据文件。结果 files 必须列出实际改动，message 用 docs: 中文说明，receipt 填不含 # 的英文锚点名。如核验发现漏项，请在本轮内先纠正。"""

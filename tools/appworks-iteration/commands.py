@@ -1,0 +1,290 @@
+"""Only bounded local commands and the installed CLI. Never persist raw model or Git output."""
+from datetime import timedelta
+from threading import Thread
+from time import monotonic
+import json
+import os
+import sys
+from pathlib import Path
+import re
+import subprocess as sp
+from runtime import ROOT, HERE, DATA, PLAN, LEDGER, Unsafe, control, digest, now, read
+
+REFS = {"origin": "main", "gitlab": "1031", "github": "master"}
+SHELL = str(Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe")
+
+
+class Temporary(Exception):
+    def __init__(self, reason, delay=None):
+        self.reason = reason
+        self.delay = delay
+
+
+def failure(raw):
+    msg = raw.decode("utf-8", errors="ignore").lower().replace('\\"', '"')
+    if "model_not_in_accessible_catalog" in msg or "model_not_found" in msg:
+        return Temporary("model-access")
+    retry = re.search(r'retry[-_ ]after[" :=]+(\d+)', msg)
+    delay = int(retry[1]) if retry else None
+    if re.search("usage.limit|quota|out of credits|rate.limit|too many requests", msg):
+        reset = re.search(r'resets?_at[" :=]+(\d{10})\b', msg)
+        if reset:
+            delay = max(1, int(reset[1]) - int(now().timestamp()))
+        return Temporary("quota", delay)
+    if re.search("not logged in|log in again|401 unauthorized|authentication failed|refresh token", msg):
+        return Temporary("authentication", delay)
+    if re.search("connection|timeout|resolve host|network|unreachable|stream disconnected", msg):
+        return Temporary("network", delay)
+    if re.search("sandbox.*(fail|denied|error)", msg):
+        return Temporary("sandbox", delay)
+    return Temporary("tool", delay)
+
+
+def backoff(previous, error):
+    seconds = min(21600, 900 * 2 ** min(previous, 5))
+    if error.reason == "quota":
+        seconds = max(3600, seconds)
+    return (now() + timedelta(seconds=error.delay or seconds)).isoformat()
+
+
+def configure():
+    tools = read(DATA / "paths.json")
+    for name in ("node", "codex", "git", "pnpm"):
+        if not Path(tools[name]).is_file():
+            raise Temporary("missing-" + name)
+    # The scheduled logon may expose only the per-user WindowsApps execution alias.
+    # Resolve the installed shell again after Store package updates.
+    runtime = brief([SHELL, "-NoProfile", "-NonInteractive", "-Command",
+                     "(Get-AppxPackage OpenAI.CodexPrimaryRuntime.* | Sort-Object Version -Descending | "
+                     "Select-Object -First 1).InstallLocation"])
+    location = str(Path(runtime) / "dependencies/native/powershell")
+    if not location or not (Path(location) / "pwsh.exe").is_file():
+        raise Temporary("missing-powershell")
+    os.environ.update(GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never", GIT_OPTIONAL_LOCKS="0",
+                      PATH=os.pathsep.join([location, str(Path(sys.executable).parent)] + [str(Path(tools[name]).parent) for name in ("node", "git", "codex")]
+                                           + [os.environ["PATH"]]))
+    return tools
+
+
+def brief(args, timeout=40):
+    try:
+        p = sp.run(args, cwd=ROOT, capture_output=True, stdin=sp.DEVNULL,
+                   creationflags=sp.CREATE_NO_WINDOW, timeout=timeout)
+    except (sp.TimeoutExpired, OSError) as exc:
+        raise Temporary("tool-timeout") from exc
+    if p.returncode:
+        raise failure(p.stderr + p.stdout)
+    return p.stdout.decode("utf-8", "replace").rstrip("\r\n")
+
+
+def git(*args):
+    return brief(["git", "--no-optional-locks", *args])
+
+
+def workspace():
+    if (Path(git("rev-parse", "--show-toplevel")) != ROOT or git("branch", "--show-current") != "main"
+            or not (ROOT / ".git").is_dir() or git("rev-parse", "--git-dir") != ".git"):
+        raise Unsafe("wrong-workspace")
+    if any((ROOT / ".git" / name).exists() for name in
+           ["index.lock", "HEAD.lock", "MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD"]):
+        raise Temporary("git-in-use")
+    git("status", "--short", "--branch")
+    rows = git("-c", "core.quotepath=false", "status", "--porcelain=v1", "--no-renames", "-z", "-uall")
+    changes = {}
+    for row in rows.split("\0"):
+        if not row:
+            continue
+        path = ROOT / row[3:]
+        if row[:2] != "??" and row[0] != " ":
+            raise Unsafe("index-in-use")
+        if path.is_symlink() or path.is_junction() or not path.resolve().is_relative_to(ROOT):
+            raise Unsafe("unsafe-path")
+        changes[row[3:]] = digest(path.read_bytes()) if path.is_file() else "removed"
+    return dict(head=git("rev-parse", "HEAD"), changes=changes,
+                fingerprint=digest(json.dumps(changes, sort_keys=True).encode()))
+
+
+def remote(name):
+    ref = "refs/heads/" + REFS[name]
+    result = git("ls-remote", name, ref).split()
+    if len(result) != 2 or result[1] != ref or not re.fullmatch("[0-9a-f]{40}", result[0]):
+        raise Unsafe("remote-ref-" + name)
+    return result[0]
+
+
+def environment(tools):
+    who = brief(["whoami.exe"])
+    if who.casefold() != tools["identity"].casefold():
+        raise Unsafe("wrong-windows-user")
+    if brief([tools["codex"], "--version"]).split()[0] != "codex-cli":
+        raise Temporary("codex-version")
+    try:
+        brief([tools["codex"], "login", "status"])
+    except Temporary as exc:
+        raise Temporary("authentication") from exc
+    versions = dict(git=git("--version"), node=brief([tools["node"], "-v"]),
+                    pnpm=brief([tools["node"], tools["pnpm"], "-v"]),
+                    codex=brief([tools["codex"], "--version"]),
+                    manager=git("credential-manager", "--version").split("+")[0], identity="current-user")
+    package = read(ROOT / "package.json")
+    if "pnpm@" + versions["pnpm"] != package["packageManager"]:
+        raise Temporary("pnpm-version")
+    if git("config", "--get", "credential.helper") not in ("manager", "manager-core"):
+        raise Temporary("credential-manager")
+    return versions
+
+
+class Output:
+    """Bound the in-memory tail of verbose tests and CLI transcripts. No raw output on disk."""
+    def __init__(self, pipe):
+        self.tail = bytearray()
+        self.lines = 0
+        self.last = None
+        self.thread = Thread(target=self.drain, args=(pipe,), daemon=True)
+        self.thread.start()
+
+    def drain(self, pipe):
+        with pipe:
+            for chunk in pipe:
+                self.tail.extend(chunk)
+                if len(self.tail) > 8 * 1024 * 1024:
+                    del self.tail[:-4 * 1024 * 1024]
+                self.lines += 1
+                self.last = now().isoformat()
+
+    def result(self):
+        self.thread.join(10)
+        if self.thread.is_alive():
+            raise Unsafe("output-process-still-running")
+        return bytes(self.tail)
+
+
+def execute(session, args, data=b""):
+    session.guard()
+    if control() != "READY":
+        raise Unsafe("manual-control")
+    proc = sp.Popen(args, cwd=ROOT, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE,
+                    creationflags=sp.CREATE_NO_WINDOW)
+    session.track(proc)
+    output, errors = Output(proc.stdout), Output(proc.stderr)
+    def supply():
+        try:
+            with proc.stdin:
+                proc.stdin.write(data)
+        except BrokenPipeError:
+            return
+    Thread(target=supply, daemon=True).start()
+    # Windows denies replacement of the fenced epoch while a child can write.
+    with session.epoch.open("rb"):
+        session.guard()
+        start = monotonic()
+        while proc.poll() is None:
+            try:
+                proc.wait(timeout=60)
+            except sp.TimeoutExpired:
+                session.update(processAlive=proc.poll() is None,
+                               childSeconds=int(monotonic() - start),
+                               lastOutput=output.last, outputLines=output.lines)
+                if control() == "STOPPED":
+                    raise Unsafe("stop-in-flight")
+        stdout, stderr = output.result(), errors.result()
+    session.track(None)
+    session.update(processAlive=False, exitCode=proc.returncode, outputLines=output.lines,
+                   lastOutput=output.last, childSeconds=int(monotonic() - start))
+    return proc.returncode, stdout, stderr
+
+
+def ask(session, prompt, schema, write=False):
+    tools = read(DATA / "paths.json")
+    model = "gpt-5.6-luna"
+    catalog = json.loads(brief([tools["codex"], "debug", "models"]))
+    if not any(m["slug"] == model and m["visibility"] == "list" for m in catalog["models"]):
+        raise Temporary("model-access")
+    effort = "xhigh" if write else "medium"
+    session.update(model=model, effort=effort, modelExit=None, commandCount=None, mismatch=[],
+                   commandErrors=[], turnCompleted=False)
+    args = [tools["codex"], "-c", 'approval_policy="on-request"', "-m", model,
+            "-c", "model_reasoning_effort=" + effort, "exec", "-C", str(ROOT),
+            "--ephemeral", "--sandbox", "workspace-write" if write else "read-only",
+            "--json", "--output-schema", str(HERE / schema), "-"]
+    code, out, err = execute(session, args, prompt.encode())
+    session.update(modelExit=code)
+    if code != 0:
+        raise failure(err + out)
+    messages = []
+    count = 0
+    completed = False
+    categories = set()
+    errors = []
+    for line in out.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        item = event.get("item", {})
+        if event.get("type") == "turn.completed":
+            completed = True
+        if event.get("type") != "item.completed":
+            continue
+        if re.fullmatch("[a-z_]{1,40}", item.get("type", "")):
+            categories.add(item["type"])
+        if item.get("type") == "command_execution":
+            if item.get("exit_code") == 0:
+                count += 1
+            else:
+                output = item.get("aggregated_output", "") or ""
+                errors.append(dict(exit=item.get("exit_code"),
+                    codes=re.findall(r"(?i)(?:0x[0-9a-f]{8}|error \d{1,6}|CreateProcess\w*|denied|timeout|sandbox|not found|拒绝访问|找不到)", output)[:8]))
+        if item.get("type") == "agent_message":
+            messages.append(item["text"])
+    session.update(modelExit=code, commandCount=count, turnCompleted=completed, kinds=sorted(categories),
+                   commandErrors=errors[-5:])
+    if not completed or not messages:
+        raise Temporary("no-final-result")
+    try:
+        return json.loads(messages[-1])
+    except ValueError as exc:
+        raise Temporary("invalid-result") from exc
+
+
+def prove(session):
+    """Two distinct, side-effect-free leases. A response must reference evidence read from disk."""
+    prior = session.state["proofs"]
+    previous = prior[-1]["run"] if prior else "none"
+    batch = LEDGER.read_text("utf-8").split("#### 第 1362 批 · ")[1].split("####")[0]
+    target = re.search(r"04 的停发[^。]+。", batch)[0] if prior else batch.splitlines()[0].split(" ", 1)[1]
+    session.checkpoint("reading-prior" if prior else "reading-root", "verify-witness",
+                       challenge=os.urandom(12).hex())
+    prompt = """只执行本次持续运行基建的只读取证，禁止改动、服务、业务请求或另开代理。用 shell 实际读取主仓
+AGENTS.md 和 ai-coding-kit/AGENTS.md 的约束，notes/plan-tree/00-appworks-plan.md 内 appworks-goal:start 到
+appworks-goal:end 的已批准目标、notes/data-space-retirement-ledger.md 的工作包 10 及第 1362 批、
+artifacts/appworks-iteration/state.json 中 value 的本轮身份和检查点，核 git rev-parse HEAD。按输出结构返回：
+run 和 challenge 取 value.run、value.challenge。previous 取 value.proofs 最后一条 run，无则填 none。
+head 为实际完整哈希，goal 为目标正文首行纯文本（去掉末尾 <br>），order 为 value.order。
+witness 字段只填下方指定的本次取证命令的原文结果，不作改写。
+请用 PowerShell 的 Get-Content -Encoding UTF8、Select-String -Encoding UTF8 和 git 完成，
+无需 Python，禁止整份输出大型台账。只传上述公开工程字段，不输出完整命令结果。"""
+    prompt += "\n本轮 witness 命令为\n" + (
+        "(Select-String -Path notes/data-space-retirement-ledger.md -Encoding utf8 "
+        "-Pattern '04 的停发[^。]+。' | Select-Object -First 1).Matches[0].Value"
+        if prior else
+        "(Select-String -Path notes/data-space-retirement-ledger.md -Encoding utf8 "
+        "-Pattern '^#### 第 1362 批 · [0-9-]+ (.+)$').Matches[0].Groups[1].Value")
+    answer = ask(session, prompt, "probe.json")
+    expected = {k: session.state[k] for k in ("run", "order", "challenge")}
+    expected.update(head=git("rev-parse", "HEAD"), previous=previous,
+                    goal=PLAN.read_text("utf-8").split("<!-- appworks-goal:start -->\n")[1].split("<br>")[0])
+    witness = answer.pop("witness", "")
+    valid = witness == target
+    mismatch = [k for k, v in expected.items() if answer.get(k) != v]
+    if not valid or mismatch or not session.state["commandCount"]:
+        session.update(mismatch=mismatch + ([] if valid else ["witness"]))
+        raise Temporary("read-proof-mismatch")
+    if workspace() != session.state["candidate"]:
+        raise Unsafe("read-only-drift")
+    proof = dict(session.identity, previous=previous, at=now().isoformat(), head=expected["head"],
+                 witness=witness, commands=session.state["commandCount"], exit=0,
+                 scheduler=session.state["scheduler"])
+    session.checkpoint("restored-proof" if prior else "baseline-proof",
+                       "check-acceptance" if prior else "recover-prior", proofs=prior + [proof],
+                       failures=0, retry=None, error=None, status="READY")

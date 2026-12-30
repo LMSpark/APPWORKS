@@ -1,0 +1,30 @@
+{
+  "type": "object",
+  "properties": {
+    "run": {
+      "type": "string"
+    },
+    "head": {
+      "type": "string"
+    },
+    "confirmed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "missing": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "run",
+    "head",
+    "confirmed",
+    "missing"
+  ],
+  "additionalProperties": false
+}

@@ -109,7 +109,7 @@ export function createAppAuthReview({list, audit, isCurrent, hasOriginalViews, o
       if (audit.hasEditingChanges() || audit.dirtyTracking.hasPendingChanges() || audit.hasUnconfirmedSave) {
         throw new Error('上一次审核尚未提交或取消')
       }
-      audit.queryContext = {...audit.queryContext, recordId: String(id), entShortName: publisher}
+      audit.queryContext = {...audit.queryContext, recordId: id, entShortName: publisher}
       const result = await audit.requestRefresh({defer: false})
       if (!owns(record)) return
       if (!actor.authenticationIsCurrent()) throw Error('原审核会话已失效')
@@ -117,7 +117,7 @@ export function createAppAuthReview({list, audit, isCurrent, hasOriginalViews, o
       if (audit.loadingError) throw audit.loadingError
       const auditRow = audit.rows.length === 1 ? audit.rows[0] : undefined
       if (!result.success || result.refreshStatus !== 'read' || !auditRow || !audit.isCompleteResult(1)
-        || audit.getPkKey(auditRow) !== id || !isPendingRequest(audit, auditRow, publisher)) {
+        || audit.getPkKey(auditRow) !== id || auditRow['id'] !== id || !isPendingRequest(audit, auditRow, publisher)) {
         throw new Error('未读取到当前待审范围内唯一可读的原申请记录')
       }
       if (!canWriteDecision(audit, auditRow)) throw new Error('无权审核该申请')
@@ -215,7 +215,7 @@ export function createAppAuthReview({list, audit, isCurrent, hasOriginalViews, o
         record.assertList()
         assertQuery()
         assertAppAuthUpdate(audit, record.id, {auth_status: status, operator: userId, ...(writesComment ? {review_comment: comment} : {})})
-        if (!audit.currentRow || audit.getPkKey(audit.currentRow) !== record.id) throw Error('原审核行已变化')
+        if (!audit.currentRow || audit.getPkKey(audit.currentRow) !== record.id || audit.currentRow['id'] !== record.id) throw Error('原审核行已变化')
       }).catch((cause: unknown) => {
         if (audit.hasUnconfirmedSaveFor([record.id])) unconfirmedDecision = captureAppAuthReceipt(audit, record.id, confirmed)
         throw cause

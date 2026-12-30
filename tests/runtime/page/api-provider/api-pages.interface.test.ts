@@ -886,13 +886,25 @@ it.each([['调用输出','调用'],['输出内容','重新设置输出']])('调�
   if(tab==='输出内容')await vi.waitFor(()=>expect(outputs.rows).toHaveLength(1))
   const rows=records('Base_DataServiceInterface')
   rows.push({...rows.find(row=>row['rowid']==='I1')!,rowid:'I9'})
-  await button(f.wrapper,action)!.trigger('click')
-  await flushPromises()
+  // 控制定义查询，区分复查中的临时命令与明确拒绝后的清理结果。
+  let entered=false,release=()=>{}
+  const pending=new Promise<void>(resolve=>{release=resolve})
+  f.http.beforeDefinitionRead=async table=>{
+    if(table!=='Base_DataServiceInterface'||entered)return
+    entered=true
+    await pending
+  }
+  try{
+    await button(f.wrapper,action)!.trigger('click')
+    await vi.waitFor(()=>expect(entered).toBe(true))
+    expect(calls.rows).toMatchObject([{interfaceId:'I1'}])
+    expect(f.http.invocations).toEqual([])
+  }finally{delete f.http.beforeDefinitionRead;release()}
+  await vi.waitFor(()=>expect(f.wrapper.text()).toContain('接口寻址不唯一'))
   expect(f.http.invocations).toEqual([])
   expect(calls.hasUnconfirmedSave).toBe(false)
   expect(calls.rows).toEqual([])
   expect(outputs.dirtyTracking.hasPendingChanges()).toBe(false)
-  expect(f.wrapper.text()).toContain('接口寻址')
   rows.pop()
   await button(f.wrapper,action)!.trigger('click')
   await vi.waitFor(()=>expect(f.http.invocations).toHaveLength(1))
@@ -915,9 +927,8 @@ it.each(['切换提供方','路径不可读','输入变化'])('调用寻址复�
   }
   await button(f.wrapper,'调用')!.trigger('click')
   await vi.waitFor(()=>expect(checked).toBe(true))
-  await flushPromises()
+  await vi.waitFor(()=>expect(calls.rows).toEqual([]))
   expect(f.http.invocations).toEqual([])
-  expect(calls.rows).toEqual([])
   expect(calls.hasUnconfirmedSave).toBe(false)
   expect(f.http.saves).toEqual([])
 })
@@ -988,12 +999,11 @@ it.each([['调用输出','调用'],['输出内容','重新设置输出']])('P19 
   const source=records('_Base_ParamList')
   source.push({...source.find(row=>row['parid']==='A1')!,parid:'A9',parname:'other'})
   await button(f.wrapper,action)!.trigger('click')
-  await flushPromises()
+  await vi.waitFor(()=>expect(f.wrapper.text()).toContain('输入参数定义已变化'))
   expect(f.http.invocations).toHaveLength(0)
   expect(calls.rows).toEqual([])
   expect(calls.hasUnconfirmedSave).toBe(false)
   expect(inputs.getEditingRow('A1')?.['testvalue']).toBe('本次测试')
-  expect(f.wrapper.text()).toContain('输入参数')
   source.pop()
   await button(f.wrapper,action)!.trigger('click')
   await vi.waitFor(()=>expect(f.http.invocations).toHaveLength(1))
@@ -1008,7 +1018,7 @@ it.each(['parname','parzdtype','pid','parid'])('P19 参数复查期间撤回 %s 
   const original=inputs.rows[0]
   f.http.hiddenFieldsById['_Base_ParamList']={A1:[field]}
   await button(f.wrapper,'调用')!.trigger('click')
-  await flushPromises()
+  await vi.waitFor(()=>expect(f.wrapper.text()).toContain(`_Base_ParamList.${field}不可读`))
   expect(f.http.invocations).toEqual([])
   expect(calls.rows).toEqual([])
   expect(calls.hasUnconfirmedSave).toBe(false)

@@ -25,6 +25,16 @@
 
 ## 验收标准
 
+### 2026-12-30 · 01-02-02-01 与 01-02-02-02 · 申请和拒绝回读
+
+应用授权负责人负责申请、审核、申请人独立重开和结果失效。下列情况已在受控模型及传输响应下通过页面与 DataView 验证，见[定向测试及恢复依据](../data-space-retirement-ledger.md#appworks-01-02-02-01-20261230)。
+
+- [申请表单](../../src/views/features/application/enterprise-app-auth-application/ui/apply-app-auth-content.vue)在用户确认时固定应用、办理人、说明，首次派发核对原行和实际变更。独立页替换原说明、内嵌页追加说明均未发出保存请求，保留新草稿，再次确认只提交一次。
+- [审核](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-review.ts)用关系键原值查询并核对原行和模型解析的键。[我的申请](../../src/views/features/application/enterprise-app-auth-application/ui/my-app-auth-request-page.vue)向[共用详情](../../src/views/features/shared/runtime/use-scoped-record-detail.ts)显式传入关系键判定，其他场景默认仍要求文本键。整数模型用数字零办理拒绝、复核并独立重开。同值文本不能签收。文本模型收到数字也不能借转换值打开审核。
+- [结果重查](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-submission-result.vue)在派发前、返回时和设置当前行后核对命名视图。换绑保留原回执，撤下决定核对结论，恢复后只读一次，未重发。
+
+工程验证由申请方、审核方和当前详情消费者共同覆盖。跨场景单次申请键映射、并发决定、原次终态、获准原因及独立双企业回读按[原服务合同](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-04)取证。没有新材料时只处理上述本地差距，工程证据不能替代正式签收。
+
 2026-12-16 第 751 批（01-02-02-04）。[应用授权与撤销](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L256)提交前重新解析原应用目录，[取消模块授权](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L548)还要核父应用授权与模块导航。[五项换绑反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L175)在确认后首次派发前替换来源，均未写入，也未转入结果未知。已发送的操作仍由原关系核验。服务方另须按撤销范围证明已开实例下次访问、新会话直达均受约束，未撤销范围仍可用。
 
 2026-12-16 第 750 批（01-02-02-03）。[申请入口](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry.vue#L38)从原页面实例按场景、模型和具名视图核对绑定。申请详情和提交回执分别在[点击前或目录加载期间换绑](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L248)，旧入口立即撤下，换绑后不再查询或提交导航。夹具只验证到导航交接。实服仍须按正式开通版本、模块、初始化结果、个人入口与资源绑定完成实际业务查询。

@@ -79,6 +79,9 @@ async function read(): Promise<void> {
       || entShortName !== submission.entShortName || userId !== submission.userId) {
       throw Error('原申请的会话范围已失效')
     }
+    if (id !== undefined && view && runtime?.resolveView(resultKey) !== view) {
+      throw Error('原申请结果视图已失效，请重新核对关系')
+    }
   }
   loading.value = true
   try {

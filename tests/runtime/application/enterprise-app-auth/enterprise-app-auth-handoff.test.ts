@@ -1,6 +1,7 @@
-import {expect, it} from 'vitest'
-import {open, http, MyPage, ReviewPage, bindRequestScope, login} from './enterprise-app-auth-pages.fixture'
-import {click, MY, typeInput, REVIEW} from './enterprise-app-auth.fixture'
+import {expect, it, vi} from 'vitest'
+import {isDataRow} from '@spark-appworks/spark-data'
+import {open, http, ApplyPage, MyPage, ReviewPage, bindRequestScope, login} from './enterprise-app-auth-pages.fixture'
+import {api, APPLY, click, formalModels, MY, typeInput, REVIEW} from './enterprise-app-auth.fixture'
 
 const decisionReads = () => http.reads.filter(read => read.table === 'enterprise_app_auth')
   .map(read => JSON.stringify(read.data)).filter(query => query.includes('"Name":"decisionRecordId"'))
@@ -196,5 +197,175 @@ it('审核查询条件改变后撤下原拒绝意见结论，保留回执并按�
   await click('重新核对关系')
   expect(result()).toContain('当前拒绝意见与本次提交一致')
   expect(decisionReads().at(-1)).toContain('"Name":"decisionRecordId","Value":"R1"')
+  expect(http.saves).toHaveLength(1)
+})
+
+/** 每次装配仍走真实 DataView。只调整本例外部模型与原始行，不替换主键解析。 */
+function useIntegerRelation() {
+  const pending = http.records['enterprise_app_auth']?.find(row => row['id'] === 'R1')
+  if (!pending) throw Error('缺少待审申请')
+  http.records['enterprise_app_auth'] = [{...pending, id: 0}]
+  api.service.readModelBatch.mockImplementation(({dataSpaceId, metaNames}: {dataSpaceId: string; metaNames: string[]}) =>
+    Promise.resolve(formalModels(dataSpaceId).filter(model => metaNames.includes(model.metaName)).map(model =>
+      model.metaName !== 'enterprise_app_auth' ? model : {...model,
+        fields: model.fields.map(field => field.name === 'id' ? {...field, type: 'int'} : field),
+      })))
+  bindRequestScope()
+}
+
+/** 查询仍按原始数字过滤。仅将本次返回的原行改成同值文本，区分缺行与读错行。 */
+function replaceNextRelationKey() {
+  let replaced = false
+  http.interceptors.response.use({onResponse(response) {
+    const result = isDataRow(response.data) ? response.data['Result'] : undefined
+    const data = isDataRow(result) ? result['data'] : undefined
+    const items = isDataRow(data) ? data['Items'] : undefined
+    const row: unknown = Array.isArray(items) && items.length === 1 ? items[0] : undefined
+    if (!replaced && isDataRow(row) && row['id'] === 0 && row['app_id'] === 'APP-M') {
+      row['id'] = '0'
+      replaced = true
+    }
+    return response
+  }})
+  return () => replaced
+}
+
+const recordReads = () => http.reads.filter(read => read.table === 'enterprise_app_auth'
+  && JSON.stringify(read.data).includes('"Name":"recordId"'))
+
+it('数字零贯穿审核、决定复核和申请人独立重开，拒绝同值文本替代', async () => {
+  useIntegerRelation()
+  const reviewer = await open(ReviewPage, REVIEW)
+  const list = reviewer.runtime().resolveView(`${REVIEW}@enterprise_app_auth@default`)
+  const original = list?.rows[0]
+  if (!list || !original) throw Error('缺少审核原行')
+  expect(original['id']).toBe(0)
+  expect(list.getPkKey(original)).toBe(0)
+  await click('审核')
+  await typeInput('可选，拒绝时将写入审批意见', '本次缺少凭据')
+  await click('不通过')
+  expect(http.saves.map(save => save.changed)).toEqual([
+    [expect.objectContaining({id: 0, auth_status: 'REJECTED', review_comment: '本次缺少凭据'})],
+  ])
+  expect(decisionReads().at(-1)).toContain('"Name":"decisionRecordId","Value":0')
+  expect(reviewer.wrapper.get('.app-auth-submission-result').text()).toContain('当前拒绝意见与本次提交一致')
+  expect(recordReads().length).toBeGreaterThanOrEqual(2)
+  reviewer.wrapper.unmount()
+  login(false)
+  const applicant = await open(MyPage, MY)
+  expect(applicant.rows(`${MY}@enterprise_app_auth@default`)).toEqual([0])
+  const replaced = replaceNextRelationKey()
+  await click('查看当前结果')
+  const text = () => document.querySelector('[role="dialog"]')?.textContent ?? ''
+  expect(replaced()).toBe(true)
+  expect(text()).toContain('未能按原申请关系键确认唯一详情')
+  expect(text()).not.toContain('本次缺少凭据')
+  expect(text()).not.toContain('已拒绝')
+  await click('关闭')
+  await click('查看当前结果')
+  expect(text()).toContain('已拒绝')
+  expect(text()).toContain('本次缺少凭据')
+  for (const read of recordReads()) {
+    expect(JSON.stringify(read.data)).toContain('"Name":"recordId","Value":0')
+    expect(read.data).toMatchObject({Table: [{Filter: {Filters: expect.arrayContaining([
+      expect.objectContaining({Field: 'id', Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: 0}}),
+    ])}}]})
+  }
+  expect(http.saves).toHaveLength(1)
+})
+
+it('文本模型收到数字关系键时拒绝审核，不借转换后的主键查询', async () => {
+  const row = http.records['enterprise_app_auth']?.find(item => item['id'] === 'R1')
+  if (!row) throw Error('缺少原申请')
+  http.records['enterprise_app_auth'] = [{...row, id: 0}]
+  await open(ReviewPage, REVIEW)
+  await click('审核')
+  expect(recordReads()).toHaveLength(0)
+  expect(http.saves).toHaveLength(0)
+})
+
+it.each([false, true])('申请说明在首次派发前变化，保留最新草稿且需再次确认，内嵌 %s', async embedded => {
+  const page = await open(embedded ? MyPage : ApplyPage, MY)
+  if (embedded) await click('申请应用授权')
+  await click('申请')
+  if (!embedded) await typeInput('请填写申请说明（可选）', '本次确认的说明')
+  const view = [...page.observed].map(runtime => runtime.resolveView(`${APPLY}@enterprise_app_auth@default`))
+    .find(candidate => candidate?.rows.length === 1)
+  const dataSet = view?.dataSet, row = view?.rows[0]
+  if (!dataSet || !view || !row) throw Error('缺少首次申请表单')
+  const id = view.getPkKey(row)
+  if (id === undefined) throw Error('缺少申请草稿键')
+  const save = dataSet.saveRecord.bind(dataSet)
+  const change = vi.spyOn(dataSet, 'saveRecord').mockImplementationOnce(async (...args) => {
+    view.updateEditingValue(args[1], 'review_comment', '后来修改的说明')
+    return save(...args)
+  })
+  const request = vi.spyOn(http, 'request')
+  const writes = () => request.mock.calls.filter(([entry]) => entry.url === '/api/DataOperation/BatchTableOperateRequestByCRUD')
+  await click('提交申请')
+  expect(change).toHaveBeenCalledOnce()
+  expect(writes()).toHaveLength(0)
+  expect(http.saves).toHaveLength(0)
+  expect(view.hasUnconfirmedSave).toBe(false)
+  expect(view.dirtyTracking.isPendingCreate(id)).toBe(true)
+  expect(view.getEditingRow(id)?.['review_comment']).toBe('后来修改的说明')
+  expect(document.body.textContent).toContain('申请内容已变化')
+  expect(document.body.textContent).not.toContain('已收到保存回执')
+  await click('提交申请')
+  expect(writes()).toHaveLength(1)
+  expect(http.saves.map(item => item.added)).toEqual([[expect.objectContaining({review_comment: '后来修改的说明'})]])
+})
+
+it('审核回读拒绝整数模型返回同值文本，不能进入提交', async () => {
+  useIntegerRelation()
+  await open(ReviewPage, REVIEW)
+  const replaced = replaceNextRelationKey()
+  await click('审核')
+  expect(replaced()).toBe(true)
+  expect(document.body.textContent).toContain('未读取到当前待审范围内唯一可读的原申请记录')
+  expect(http.saves).toHaveLength(0)
+})
+
+it.each(['派发前', '返回时', '设置当前行时'])('决定重查%s换绑，撤下旧结论并仅补读原关系', async phase => {
+  const {wrapper, runtime} = await open(ReviewPage, REVIEW)
+  await click('审核')
+  await typeInput('可选，拒绝时将写入审批意见', '本次拒绝说明')
+  await click('不通过')
+  const result = () => wrapper.get('.app-auth-submission-result').text()
+  expect(result()).toContain('当前拒绝意见与本次提交一致')
+  const page = runtime(), key = `${REVIEW}@enterprise_app_auth@byDecisionId` as const
+  const resolve = page.resolveView.bind(page)
+  const view = resolve(key), other = resolve(`${REVIEW}@enterprise_app_auth@default`)
+  if (!view || !other) throw Error('缺少决定查询或审核列表')
+  const before = decisionReads().length
+  let changed = phase === '派发前'
+  const binding = vi.spyOn(page, 'resolveView').mockImplementation(name => changed && name === key ? other : resolve(name))
+  if (phase === '返回时') http.beforeDefinitionRead = async table => {
+    if (table === 'enterprise_app_auth') changed = true
+  }
+  if (phase === '设置当前行时') {
+    const select = view.setCurrentRow.bind(view)
+    vi.spyOn(view, 'setCurrentRow').mockImplementationOnce((...args) => {
+      const result = select(...args)
+      changed = true
+      return result
+    })
+  }
+  try {
+    await click('重新核对关系')
+    expect(changed).toBe(true)
+    expect(decisionReads()).toHaveLength(before + (phase === '派发前' ? 0 : 1))
+    expect(result()).toContain('已收到「不通过」的保存回执')
+    expect(result()).toContain('原申请结果视图已失效，请重新核对关系')
+    expect(result()).not.toContain('当前拒绝意见与本次提交一致')
+    expect(http.saves).toHaveLength(1)
+  } finally {
+    binding.mockRestore()
+    delete http.beforeDefinitionRead
+  }
+  const failedReads = decisionReads().length
+  await click('重新核对关系')
+  expect(decisionReads()).toHaveLength(failedReads + 1)
+  expect(result()).toContain('当前拒绝意见与本次提交一致')
   expect(http.saves).toHaveLength(1)
 })

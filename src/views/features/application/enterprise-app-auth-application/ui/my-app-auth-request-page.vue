@@ -75,7 +75,7 @@ const host = useFeaturePageRuntime({
 const {viewKey, session, ready, loading, error, loadCurrentRoute} = host
 const detailLogin = shallowRef<() => boolean>()
 const {opening, selectionError, detailError, detailLoading, detailReady, openDetail, closeDetail} = useScopedRecordDetail({
-  host, detailKey, primaryKey: 'id', keyParameter: 'recordId', recordName: '申请关系',
+  host, detailKey, primaryKey: 'id', isValidPrimaryKey: isAppAuthRelationId, keyParameter: 'recordId', recordName: '申请关系',
   readScope(list, original) {
     if (!detailLogin.value?.()) throw Error('原申请的会话范围已失效')
     const {enterpriseId, entShortName} = readAppAuthSession()

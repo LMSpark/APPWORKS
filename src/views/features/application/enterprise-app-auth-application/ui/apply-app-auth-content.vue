@@ -23,6 +23,7 @@ import {buildDataViewKey, isDataRow, type DataRow, type DataSetSaveChangesViewRe
 import {capturePageRoute, RendererButton, SparkPageRenderer} from '@spark-appworks/spark-component'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
+import {matchesAuthorizationChange} from '@/platform-adapters/resources/system/application-authorization/authorization-relation-save'
 import {isAppAuthRelationId, isAppAuthTextKey} from '@/platform-adapters/resources/system/application-authorization/authorization-identity'
 import {APP_AUTH_SCENARIOS, createAppAuthListScope, refreshAppAuthView, commitAppAuthRecord, captureAppAuthReceipt, type PendingAppAuthReceipt,
   type ConfirmedAppAuthSubmission} from '../model/enterprise-app-auth-application-model'
@@ -167,13 +168,16 @@ async function submit(): Promise<void> {
   applyError.value = ''
   try {
     const {submission} = target
+    // 首次派发只接受点击确认时的申请内容。后续输入留给用户重新确认。
+    const values = {app_id: submission.appId, operator: submission.userId, review_comment: view.getEditingRow(id)?.['review_comment']}
     const result = await commitAppAuthRecord(view, id, () => {
       target.assertSource()
-      const draft = view.getEditingRow(id) ?? view.rows.find(row => view.getPkKey(row) === id)
       if (!submission.authenticationIsCurrent() || !session.isCurrent(runtime) || auths.value !== view
-        || applicationTarget !== target || applyId.value !== id || draft?.['app_id'] !== submission.appId
-        || draft['operator'] !== submission.userId || !view.dirtyTracking.isPendingCreate(id)) {
+        || applicationTarget !== target || applyId.value !== id || !view.dirtyTracking.isPendingCreate(id)) {
         throw Error('原申请目标或会话已变化，请重新打开申请')
+      }
+      if (!matchesAuthorizationChange(view, id, {added: true, values})) {
+        throw Error('申请内容已变化，未提交。请核对后重新提交')
       }
     })
     if (!session.isCurrent(runtime) || !submission.authenticationIsCurrent()) return

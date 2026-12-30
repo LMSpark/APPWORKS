@@ -34,6 +34,8 @@ type RecordDetailOptions = Readonly<{
   keyParameter: string
   /** 按记录合同定位目标的主键字段。 */
   primaryKey: string
+  /** 覆盖默认的非空文本键校验，仅由正式模型明确允许的页面传入。 */
+  isValidPrimaryKey?: (value: unknown) => value is string | number
   /** 用于编辑和回读提示的对象名称。 */
   recordName: string
   /** 可显式纳入同表的另一命名视图，并沿该视图核对原行。 */
@@ -44,7 +46,11 @@ type RecordDetailOptions = Readonly<{
   validateDetail?: DetailResultValidator
 }>
 
-type DetailOpening = Readonly<{view: DataView; id: string; assertCurrent: () => void; release: () => void}>
+type DetailOpening = Readonly<{view: DataView; id: string | number; assertCurrent: () => void; release: () => void}>
+
+function isNonEmptyTextPrimaryKey(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() !== ''
+}
 
 function detailQueryShape(view: DataView): string {
   return JSON.stringify([view.scopeFilter, view.filterExpression, view.sortExpression,
@@ -55,6 +61,7 @@ function detailQueryShape(view: DataView): string {
 export function useScopedRecordDetail(options: RecordDetailOptions) {
   const {ready, session, viewKey} = options.host
   const {detailKey, keyParameter, primaryKey, recordName} = options
+  const isValidPrimaryKey = options.isValidPrimaryKey ?? isNonEmptyTextPrimaryKey
   const opening = shallowRef<DetailOpening>()
   const selectionError = ref(''), detailError = ref(''), detailLoading = ref(false), detailReady = ref(false)
 
@@ -85,7 +92,7 @@ export function useScopedRecordDetail(options: RecordDetailOptions) {
     const list = sourceKey ? runtime?.resolveView(sourceKey) : undefined, detail = detailKey ? runtime?.resolveView(detailKey) : undefined
     const original = toRaw(row), id = original[primaryKey]
     if (!runtime || !sourceKey || !list?.dataTable || detail?.dataTable !== list.dataTable
-      || list.primaryKey !== primaryKey || detail.primaryKey !== primaryKey || typeof id !== 'string' || !id.trim()) {
+      || list.primaryKey !== primaryKey || detail.primaryKey !== primaryKey || !isValidPrimaryKey(id) || list.getPkKey(original) !== id) {
       selectionError.value = `无法按正式${recordName}键打开详情`
       return
     }

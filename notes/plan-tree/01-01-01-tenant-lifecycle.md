@@ -51,6 +51,8 @@
 
 A 审核通过但初始化失败，B 被拒绝。分别由申请人查原决定，再由 A 成员在修复后重新登录，确认只生成一家企业。
 
+2026-12-31 本批按[项目治理合同前置与恢复条件](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-01)中的“企业接入、会话、目录与配置”合同、[lowcode-jdk17 后端 API 契约](../../backend-api-contracts/README.md)及现有消费者做静态核对。企业接入申请受理与去重方面，正常注册命令只保留平台原始返回值，明确拒绝后清空敏感字段，允许更正后重新提交，超时或结果未知则保留原命令且不重发。拒绝、同名、目标变更和迟到回执反例由[注册适配器](../../src/platform-adapters/api/platform/lowcode-platform-api.ts#L110-L114)、[登录定向测试](../../tests/app/views/platform/login-view.test.ts)和[初始化定向测试](../../tests/runtime/application/enterprise-regist-manager/enterprise-initialization.test.ts)覆盖。后端全景《企业开通》与[接口登记](../../backend-api-contracts/lowcode-endpoint-ledger.json)中的 `GET /api/Ent/GetEntInfo` 使用入驻管理员会话，参考实现按当前管理员账号读取企业。企业英文简称可核对目标企业，企业行键可定位企业，两者均不能区分同一企业的两次申请。当前接入链未取得可按原申请查询的受理键。审核决定与可展示原因方面，管理端可以在[唯一企业行回读](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-audit-readback.ts)上核对当前审核状态并处理明确拒绝，重复企业键、滞后列表和不完整结果会停止决定或保留已保存事实；现有回读只面向管理端企业状态，没有申请人独立查询决定及允许展示原因的正式字段。[审核恢复测试](../../tests/runtime/application/enterprise-regist-manager/enterprise-approval-recovery.test.ts)已覆盖本地反例。已验范围是本地源码、配置、合同登记和三份既有定向测试，未验申请人页面、服务端权限、正式服务回执及真实重开。接收方均为申请人，管理端仅是现有内部处理方；恢复须由服务责任方提供受理键、查询范围、决定状态、可展示原因来源和两笔正式样本，再按原键分别验证正常、拒绝、未知、同名冲突、错键和独立重开。当前结论为外部，未将本批标为工程已验。
+
 ## 异常与恢复
 
 申请结果未知只核原申请。开通部分成功按初始化分项恢复，停用期间保留原记录。

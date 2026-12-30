@@ -77,7 +77,7 @@
 <!-- iteration:orders -->
 | 主责 | 末级项 | 业务包 | 预期结果及接收方 | 必要前置 | 优先级 | 工程状态 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 01-01-01-01 | 01-01-01-01 01-01-01-02 | 03 19 | [接收与去重](plan-tree/01-01-01-tenant-lifecycle.md#01-01-01-01)　申请人可定位本次受理<br>[审核与告知](plan-tree/01-01-01-tenant-lifecycle.md#01-01-01-02)　申请人独立读决定和允许展示的原因 | - | 2 | 待办 |
+| 01-01-01-01 | 01-01-01-01 01-01-01-02 | 03 19 | [接收与去重](plan-tree/01-01-01-tenant-lifecycle.md#01-01-01-01)　申请人可定位本次受理<br>[审核与告知](plan-tree/01-01-01-tenant-lifecycle.md#01-01-01-02)　申请人独立读决定和允许展示的原因 | - | 2 | 外部 |
 | 01-01-01-03 | 01-01-01-03 01-01-01-04 | 03 19 | [开通与初始化](plan-tree/01-01-01-tenant-lifecycle.md#01-01-01-03)　企业管理员接企业身份和分项结果<br>[停用与恢复](plan-tree/01-01-01-tenant-lifecycle.md#01-01-01-04)　成员下次访问和重新登录反映新状态 | 01-01-01-01 | 2 | 待办 |
 | 01-01-02-01 | 01-01-02-01 01-01-02-02 | 01 | [注册、登录与恢复](plan-tree/01-01-02-identity-session.md#01-01-02-01)　本人从冷会话取得正确企业入口<br>[传输与身份隔离](plan-tree/01-01-02-identity-session.md#01-01-02-02)　目录及应用只接收本域响应 | - | 1 | 已验 |
 | 01-01-03-01 | 01-01-03-01 01-01-03-03 | 01 02 | [明确应用壳与导航合同](plan-tree/01-01-03-application-shell.md#01-01-03-01)　获准人员进入正确租户与应用的目标任务<br>[验证实际使用](plan-tree/01-01-03-application-shell.md#01-01-03-03)　仅目标入口有效时才进入，目录不伪造业务应用 | - | 2 | 待办 |
@@ -4047,3 +4047,9 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 - [ledger-history-part-10.md](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-10.md)：2026-11-14 S4 Agent 工作流整目录删除命令（CW 续）（579 KB）
 - [ledger-history-part-11.md](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-11.md)：I13 流程目录新建语义接续（2026-11-17，implementing）（635 KB）
 - [ledger-history-part-12.md](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-12.md)：四文件统一验收口径（80 KB）
+
+<a id="appworks-order-01-01-01-01-20261231"></a>
+
+#### 2026-12-31 · 本批接收与去重、审核与告知结果
+- 01-01-01-01 企业接入申请受理与去重：接收方是申请人；正常注册只保留平台原始返回值，明确拒绝后可更正再提交，超时或结果未知不重发。入驻管理员按账号读取企业可核对英文简称，不能据此判定同一企业哪笔申请已受理；`vitest --configLoader runner` 下登录页与初始化定向测试通过，已验源码、合同登记及本地反例，未验申请人受理键、服务端去重和真实服务回执；恢复须由服务责任方补受理键、查询范围及两笔正式样本，再按原键独立重开验证。[证据](../tests/app/views/platform/login-view.test.ts)
+- 01-01-01-02 审核决定与可展示原因：接收方是申请人，现有管理端仅为内部处理方；正常情况可在唯一企业行核对当前状态，明确拒绝写入既有审核状态，重复键、滞后列表和不完整结果会停止决定或保留已保存事实；`vitest --configLoader runner` 下审核恢复与初始化反例测试通过，已验管理端唯一性和零重发范围，未验申请人独立读决定、允许展示的原因、服务端权限和真实重开；恢复须由服务责任方补决定状态、原因来源、查询权限及两笔正式样本，再按正常、拒绝、未知、错键独立重开验证。[证据](../src/platform-adapters/resources/system/enterprise-registration/enterprise-audit-readback.ts)

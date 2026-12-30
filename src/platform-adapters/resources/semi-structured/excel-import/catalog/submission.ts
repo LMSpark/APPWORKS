@@ -80,6 +80,19 @@ async function openRegistration(marker:UploadMarker,check:()=>void) {
   return {history,match,file,confirm}
 }
 
+// 失败后仅核原上传标记与文件日志，不打开目标页。未核到登记不代表未写入。
+async function registered(marker:UploadMarker,check:()=>void) {
+  check()
+  try {
+    const {confirm}=await openRegistration(marker,check)
+    await confirm()
+    return true
+  } catch {
+    check()
+    return false
+  }
+}
+
 /** 两类精确复核各自捕获原凭据。两次查询均使用同一个目标视图和正式行键。 */
 type SelectedTarget = Readonly<{
   /** 本次明确选定的业务主键，独立目标不沿用参数行身份。 */
@@ -129,6 +142,7 @@ export function captureImportSubmission({view,logField,targetView,baseline,key,w
     }
     return {
       sourceTable:reader?.sourceTable,
+      registered:()=>registered(batch.locate('submitted'),check),
       uploadName:batch.uploadName,pendingEvidence:batch.pendingEvidence,check,
       async before(){check();await reader?.verify();check()},
       async read(mode:Parameters<typeof batch.locate>[0] | SourceReview) {
@@ -166,6 +180,7 @@ export function captureImportSubmission({view,logField,targetView,baseline,key,w
   const currentLog=()=>reader.currentLog(key)
   return {
     sourceTable:reader.sourceTable,
+    registered:()=>registered(target.locate('submitted'),check),
     uploadName:target.uploadName,
     pendingEvidence:target.pendingEvidence,
     check,

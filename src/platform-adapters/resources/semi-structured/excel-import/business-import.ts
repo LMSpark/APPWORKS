@@ -5,7 +5,7 @@
  * AI用途：两次读取用同一工作簿、原业务参数和外部值，确认后重查本人许可。
  */
 import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
-import {excelSourceQueryKeys,reconcileExcelSourcePage,verifyExcelImportRecords} from '@spark-appworks/spark-batch'
+import {type ExcelImportReply,type ExcelSourcePosition,excelSourceQueryKeys,reconcileExcelSourcePage,verifyExcelImportRecords} from '@spark-appworks/spark-batch'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import type {BusinessFileCall} from '../../shared/business-file-host'
 import {LowcodeExcelImport} from './resource'
@@ -183,25 +183,52 @@ export async function importBusinessWorkbook(call:BusinessFileCall, source:Busin
     const uploadName=submission.uploadName
     const attempt={dispatched:false}
     const submitOrder={...order,claim(){order.claim();attempt.dispatched=true}}
-    let receipt:'accepted'|'unknown'='accepted'
+    let reply:ExcelImportReply|undefined
     try {
-      await submitExcelImport(submitOrder,second.prepared,{scenarioId:designId,uploadName,check:submission.check})
+      reply=await submitExcelImport(submitOrder,second.prepared,{scenarioId:designId,uploadName,check:submission.check})
     } catch (error) {
       if (!attempt.dispatched) throw error
-      receipt='unknown'
     }
     check()
-    const message=receipt==='accepted'?'服务已返回导入成功':'原提交回包待核'
+    const message=reply?.message??'原提交回包待核'
+    const status=reply??{receipt:'unknown',failure:null} as const
     const proofs=Object.freeze([Object.freeze({receipt:submission.pendingEvidence})])
-    const pending=Object.freeze({receipt,target:null,batch:null,proofs,replayAllowed:false,
+    const pending=Object.freeze({...status,target:null,batch:null,proofs,replayAllowed:false,reportedSource:null,
       targets:Object.freeze([]),records:Object.freeze([]),visibility:'unverified',targetScope:'pending',rowOutcome:'unknown',
       message:`${message}，批次未定位，逐行结果待核，禁止重发`} as const)
+    if(reply?.receipt==='failed'){
+      await verifyGrid()
+      const registered=await submission.registered()
+      await verifyGrid()
+      if(registered)return Object.freeze({...pending,message:`${message}，与原批登记冲突，请独立复核，禁止重发`})
+      if(reply.failure.kind!=='rule')return pending
+      const {inputRow}=reply.failure
+      let reportedSource:ExcelSourcePosition|null=null
+      try {
+        const confirmed=await ui.showConfirm(`${message}。是否上传同一工作簿，只读复核原表行？网格截断时会补读同一工作表，不再导入。`,'复核转换输入')
+        await verifyGrid()
+        if(!confirmed)return pending
+        const baseline=first.baseline
+        const parsed=await reviewExcelInput({...input,original:baseline,preview:{kind:'failure',projectId,inputRow,verifyGrid}})
+        const position=parsed.preview?.source
+        if(!parsed.changes.length && position?.sourceRow===inputRow){
+          const latest=await reviewExcelInput({...input,original:baseline})
+          if(!latest.changes.length)reportedSource=position
+        }
+      } catch {
+        // 原件不可读或定位不唯一不改变服务结论。切域与撤权在交付前独立复核。
+        reportedSource=null
+      }
+      await verifyGrid()
+      const hint=reportedSource?`原件复核对应工作表 ${reportedSource.sheetNumber} 第 ${reportedSource.worksheetRow} 行，仅供排查`:'未确认原表位置'
+      return Object.freeze({...pending,reportedSource,message:`${message}。${hint}，逐行结果待核，禁止重发`})
+    }
     try {
       await verify()
       const result=await submission.read('submitted')
       await verify()
       submission.check()
-      return Object.freeze({...result,receipt,replayAllowed:false,message:`${message}。${result.message}`} as const)
+      return Object.freeze({...result,...status,reportedSource:null,replayAllowed:false,message:`${message}。${result.message}`} as const)
     } catch {
       check()
       return pending

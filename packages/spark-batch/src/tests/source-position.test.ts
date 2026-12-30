@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {createSingleExportLayout,readSingleExportLayout,prepareExcelRuleTrial,prepareExcelSourceLookup,prepareExcelSourcePage,reconcileExcelSourcePage} from '../index'
+import {createSingleExportLayout,readSingleExportLayout,prepareExcelRuleTrial,excelImportFailure,prepareExcelFailureLookup,prepareExcelSourceLookup,prepareExcelSourcePage,reconcileExcelSourcePage} from '../index'
 
 async function noGrid():Promise<never>{throw Error('完整预演不应补查工作表')}
 
@@ -29,6 +29,33 @@ function fixture() {
   const input={projectId:'A',nodeId:'C',target,primaryField:'order_id',scheme:{rowid:'S',transform_enabled:0},nodes:[node],fields:[field],rules:[]}
   return {input,parsed,field,node,values,layout,highlights}
 }
+
+it('extracts only the strict input ordinal for the matching endpoint, never the exception text',()=>{
+  const cause='Excel 第 2 行规则“private”执行失败：secret'
+  const result=excelImportFailure('scheme',`导入失败；根因：${cause}`)
+  expect(result).toMatchObject({receipt:'failed',failure:{kind:'rule',inputRow:2}})
+  expect(JSON.stringify(result)).not.toMatch(/secret|private/)
+  expect(excelImportFailure('snapshot',cause)).toEqual(result)
+  for(const text of [`other ${cause}`,`导入失败；根因：${cause}`,...['0','-1','02','1048577','1.5'].map(n=>cause.replace('2',n))]){
+    expect(excelImportFailure('snapshot',text).failure).toEqual({kind:'service'})
+  }
+  expect(excelImportFailure('scheme',cause).failure).toEqual({kind:'service'})
+})
+
+it('requires an unfiltered single detail stream and rechecks the cells before locating a reported input',async()=>{
+  const {input,node,parsed}=fixture()
+  const rule={scheme_id:'S',config_id:'C',enabled:1,rule_type:'TRIM',config_json:'{}'}
+  const base={...input,scheme:{rowid:'S',transform_enabled:1},rules:[rule],inputRow:2,runtime:{params:'{}',values:'{}'}}
+  const reader=prepareExcelFailureLookup(base)
+  await expect(reader.locate(parsed,noGrid)).resolves.toEqual({sheetNumber:1,worksheetRow:7,sourceRow:2})
+  await expect(reader.locate({...parsed,highlights:parsed.highlights.slice(2)},noGrid)).rejects.toThrow()
+  await expect(prepareExcelFailureLookup({...base,inputRow:3}).locate(parsed,noGrid)).rejects.toThrow()
+  for(const change of [{inputRow:0},{inputRow:1.5},{projectId:'wrong'},{nodes:[node,node]},{nodes:[{...node,filters:'{}'}]},
+    {runtime:{params:'{"db@orders":{}}',values:'{}'}},{rules:[]},{rules:[{...rule,config_id:'other'}]},
+    {rules:[{...rule,rule_type:'FILTER'}]},{rules:[{...rule,enabled:0}]}]){
+    expect(()=>prepareExcelFailureLookup({...base,...change})).toThrow()
+  }
+})
 
 it('links a verified physical text key to its original worksheet row across a blank with fill-down',async()=>{
   const {input,parsed}=fixture()

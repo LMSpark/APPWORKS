@@ -1,10 +1,11 @@
 /**
  * @module app:resources/semi-structured/excel-import/import-command
  * 职责：按已保存方案交付原工作簿及两项运行输入，绑定原业务方确认。
- * 边界：服务只返回成功文字，不推算批次键或行结果。
+ * 边界：按端点核受理或明确失败，不推算批次键或行结果。
  * AI用途：只在正式动作许可和同次输入复核通过后提交一次。
  */
-import type {ExcelImportInput, ExcelImportRuntime} from '@spark-appworks/spark-batch'
+import {isRecord} from '@spark-appworks/spark-utils'
+import {excelImportFailure,type ExcelImportInput,type ExcelImportReply,type ExcelImportRuntime} from '@spark-appworks/spark-batch'
 import {lowcodeHttp} from '../../../lowcode-http'
 import {isSuccessfulBusinessResponse,submitBusinessOperation} from '../../shared/file-operation'
 
@@ -28,9 +29,24 @@ type ExcelImportSource = Readonly<{
   check():void
 }>
 
-/** 只认本端点明确的成功文案，不以 HTTP 成功代替正式批次。 */
-export async function submitExcelImport(order:ExcelImportOrder, prepared:Awaited<ReturnType<ExcelImportInput['prepareImport']>>, source:ExcelImportSource) {
-  return submitBusinessOperation({
+/** 只接收两种正式信封，矛盾字段和未知状态交由派发边界处理。 */
+function importReply(body:unknown,mode:'scheme'|'snapshot'):ExcelImportReply {
+  if(isRecord(body) && (body['Result']===undefined||body['Result']===null)){
+    const message=body['Message']
+    if(isSuccessfulBusinessResponse(body) && message==='导入成功'){
+      return Object.freeze({receipt:'accepted',failure:null,message:'服务已返回导入成功'} as const)
+    }
+    if(body['Code']===500 && body['Type']==='error' && typeof message==='string' && message.trim() && message.trim()!=='导入成功'){
+      return excelImportFailure(mode,message)
+    }
+  }
+  throw Error('导入回包未确认')
+}
+
+/** 命令 owner 确认同次回执后才释放脱敏结果。 */
+export async function submitExcelImport(order:ExcelImportOrder, prepared:Awaited<ReturnType<ExcelImportInput['prepareImport']>>, source:ExcelImportSource):Promise<ExcelImportReply> {
+  const attempt:{reply?:ExcelImportReply}={}
+  const receipt=await submitBusinessOperation({
     order,resourceId:'excel:import',scenarioId:source.scenarioId,target:prepared.encodingId,
     check:()=>{
       order.assertCurrent()
@@ -54,8 +70,10 @@ export async function submitExcelImport(order:ExcelImportOrder, prepared:Awaited
         data.append('values',prepared.values)
         body=await lowcodeHttp.request<unknown>({...options,url:'/api/File/importExcel',method:'POST'})
       }
-      if (!isSuccessfulBusinessResponse(body) || body['Message'] !== '导入成功' || (body['Result'] !== undefined && body['Result'] !== null)) throw Error('未取得导入受理证明')
-      return '服务已返回导入成功，批次未定位，逐行结果待核，请勿重复导入'
+      attempt.reply=importReply(body,prepared.kind==='snapshot'?'snapshot':'scheme')
+      return attempt.reply.receipt
     },
   })
+  if(receipt!==attempt.reply?.receipt)throw Error('未核到原导入回执，禁止重发')
+  return attempt.reply
 }

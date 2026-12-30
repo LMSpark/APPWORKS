@@ -257,7 +257,7 @@ it('sends only selected detail rows and projected rules on explicit trial and di
   expect(state.http.saves).toEqual([])
 })
 
-it.each(['success','error'])('rechecks the order and refuses conflicting import receipts (%s) without replay',async type=>{
+it.each(['success','error','failed','invalid','mixed','empty'])('classifies the original import receipt (%s) without replay',async type=>{
   completeDesign()
   for (const node of state.http.records['Base_ImportData_Config']!) node['relatedappid']='D99A1DCE9894698799101EFD70F8FC76'
   const order={schemeId:'E1',params:'{"p":1}',values:'{"dict":{"v":1}}',assertCurrent:vi.fn(),claim:vi.fn()}
@@ -272,11 +272,17 @@ it.each(['success','error'])('rechecks the order and refuses conflicting import 
     if (config.url !== '/api/File/importExcel') return request(config)
     config.onTransportAttempt?.(true)
     if (config.data instanceof FormData) form.push(config.data)
+    if(type==='failed')return {Code:500,Type:'error',Message:'导入失败；根因：Excel 第 2 行规则“PRIVATE”执行失败：secret'}
+    if(type==='invalid')return {Code:500,Type:'success',Message:'导入失败'}
+    if(type==='mixed')return {Code:500,Type:'error',Result:{},Message:'导入失败'}
+    if(type==='empty')return {Code:500,Type:'error',Message:' '}
     return {Code:200,Type:type,Message:'导入成功'}
   })
   try {
     await click('按原方案正式导入')
-    await vi.waitFor(()=>expect(wrapper.text()).toContain(type==='success'?'批次未定位':'禁止重发'))
+    const expected=type==='success'?'批次未定位':type==='failed'?'转换输入第 2 条':'结果待核，禁止重发'
+    await vi.waitFor(()=>expect(wrapper.text()).toContain(expected))
+    expect(wrapper.text()).not.toMatch(/PRIVATE|secret/)
     expect(form).toHaveLength(1)
     expect(form[0]?.get('encodingId')).toBe('E1')
     expect(form[0]?.get('values')).toBe(order.values)
@@ -457,8 +463,10 @@ function longWorksheet(detail:string,sheet:number,pageMode:boolean) {
     truncated:false,messages:['仅网格快照，未执行 Layout 解析']}}
 }
 
-it.each(['extended-drift-exact','multi-extended-other','extended-exact','multi-extended-page','extended-failed','extended-switched','extended-revoked','extended-conflict','extended-count','exact','page','multi-exact','multi-page','multi-snapshot-page','transform-exact','transform-page','snapshot-page','changed','unauthorized','extra','truncated','invalid','cancel','switched'])('reopens the original workbook without another import (%s)',async mode=>{
+it.each(['failure','failure-snapshot-page','failure-cancel','failure-changed','failure-switched','failure-conflict','failure-service',
+  'extended-drift-exact','multi-extended-other','extended-exact','multi-extended-page','extended-failed','extended-switched','extended-revoked','extended-conflict','extended-count','exact','page','multi-exact','multi-page','multi-snapshot-page','transform-exact','transform-page','snapshot-page','changed','unauthorized','extra','truncated','invalid','cancel','switched'])('reopens the original workbook without another import (%s)',async mode=>{
   const pageMode=!mode.endsWith('exact')
+  const failure=mode.startsWith('failure')
   const extended=mode.includes('extended')
   const count=extended?2004:24
   const snapshot=mode.endsWith('snapshot-page')
@@ -478,7 +486,7 @@ it.each(['extended-drift-exact','multi-extended-other','extended-exact','multi-e
   const baseLayout=JSON.stringify(part.document)
   const layout=multiple?baseLayout.replaceAll('"sheet":0','"sheet":1'):baseLayout
   const detail=String(part.detailTable['id'])
-  scheme['transform_enabled']=mode.startsWith('transform-')||snapshot?1:0
+  scheme['transform_enabled']=mode.startsWith('transform-')||snapshot||failure?1:0
   Object.assign(rule,{rule_type:'TRIM',source_field:'order_id',target_field:'note',enabled:1,config_json:'{}'})
   if (snapshot) fields[0]!['index']='A'
   nodes.splice(1)
@@ -518,6 +526,8 @@ it.each(['extended-drift-exact','multi-extended-other','extended-exact','multi-e
       if(!(config.data instanceof FormData))throw Error('未取得工作簿')
       expect(config.data.get('layoutJson')).toBe(layout)
       expect(config.data.get('sheetIndex')).toBe(String(sheet))
+      if(mode==='failure-switched')scope.tenant='other'
+      if(mode==='failure-changed')nodes[0]!['sheetName']='changed'
       if(previews===2)moved=true
       if(large){
         selectedFile=config.data.get('file')
@@ -539,20 +549,42 @@ it.each(['extended-drift-exact','multi-extended-other','extended-exact','multi-e
     writes++
     const file=config.data instanceof FormData?config.data.get('upCtrl_Input'):null
     if(!(file instanceof File))throw Error('未收到导入原件')
+    const hint=mode==='failure-service'?'PRIVATE':'Excel 第 2 行规则“PRIVATE”执行失败：secret'
+    const rejected={Code:500,Type:'error',Message:snapshot?hint:`导入失败；根因：${hint}`}
+    if(failure && mode!=='failure-conflict')return rejected
     records['Base_ImportData_log']=[{rowid:'L3',batch_id:'L3',type:'excel',import_status:'success',uploadFileName:file.name}]
     records['Base_ImportData_log_table']=[{rowid:'D3',log_id:'L3',db_name:'db',table_name:'orders',row_count:pageMode?count:1}]
     if(multiple)records['Base_ImportData_log_table'].unshift({rowid:'D0',log_id:'L3',db_name:'db',table_name:'items',row_count:2})
-    return {Code:200,Type:'success',Message:'导入成功'}
+    return failure?rejected:{Code:200,Type:'success',Message:'导入成功'}
   })
   const showConfirm=vi.fn(async()=>true)
+  if(mode==='failure-cancel')showConfirm.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
   const context={projectId,targetLog:()=>moved?'L4':writes?'L3':'L2',ui:{browseFiles:browse,showConfirm,downloadFile:vi.fn()}}
   const input={...binding,schemeId:'E1',...(snapshot?{importMode:'snapshot'}:{paramsField:'params',valuesField:'values'}),...(pageMode?{}:{logField:'sourceLog'})}
   const f=await businessPage({...context,command:'business.importExcel',input})
   try{
+    if(mode==='failure-switched'){
+      try{await expect(f.run()).rejects.toThrow()}finally{scope.tenant='tenant'}
+      expect([writes,previews]).toEqual([1,1])
+      return
+    }
     const result=await f.run()
     if(!result||typeof result!=='object'||!('proofs' in result)||!Array.isArray(result.proofs))throw Error('缺少原凭据')
     const evidence:unknown=result.proofs[0]?.receipt
     if(typeof evidence!=='string')throw Error('缺少原凭据')
+    if(failure){
+      const located=mode==='failure'||snapshot
+      const service=mode==='failure-service',conflict=mode==='failure-conflict'
+      expect(result).toMatchObject({receipt:'failed',failure:service?{kind:'service'}:{kind:'rule',inputRow:2},
+        reportedSource:located?{sheetNumber:1,sourceRow:2,worksheetRow:7}:null,
+        target:null,batch:null,targets:[],records:[],rowOutcome:'unknown',replayAllowed:false,
+        message:expect.stringContaining(conflict?'冲突':located?'工作表 1 第 7 行':'服务报告导入失败')})
+      expect(JSON.stringify([result,showConfirm.mock.calls])).not.toMatch(/PRIVATE|secret|导入成功/)
+      expect(previews).toBe(service||conflict||mode==='failure-cancel'?0:1)
+      await expect(f.run()).rejects.toThrow('禁止重发')
+      expect(writes).toBe(1)
+      return
+    }
     f.runtime.dispose()
     if(pageMode){
       const queried:string[][]=[]

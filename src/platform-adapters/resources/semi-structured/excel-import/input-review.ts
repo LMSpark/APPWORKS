@@ -5,7 +5,7 @@
  * AI用途：复核时重新选件并取完整配置与模板摘要，不把当前节点、模板路径、最后修改时间或本地缓存当成原版本。
  */
 import {ExcelImportInput, type ExcelImportRuntime, type ExcelSourceTarget, type ExcelSourcePageInput,
-  prepareExcelRuleTrial, prepareExcelSourceLookup, prepareExcelSourcePage} from '@spark-appworks/spark-batch'
+  prepareExcelFailureLookup, prepareExcelRuleTrial, prepareExcelSourceLookup, prepareExcelSourcePage} from '@spark-appworks/spark-batch'
 import type {DataSet, DataViewFilterTree} from '@spark-appworks/spark-data'
 import {fingerprint} from '../../../api/request-input-shared'
 import {lowcodeApi} from '../../../lowcode-http'
@@ -55,6 +55,15 @@ type ExcelPreviewSelection = Readonly<{
   kind:'layout'|'trial'
   /** 设计场景当前行的正式键。 */
   node:string
+}|{
+  /** 严格转换报告只允许按原输入定位，不查目标。 */
+  kind:'failure'
+  /** 原业务命令所属应用。 */
+  projectId:string
+  /** 明确失败回包报告的转换输入序号。 */
+  inputRow:number
+  /** 上传或网格补读前复核原业务权限。 */
+  verifyGrid(): Promise<void>
 }|{
   /** 从已复核的原批目标反查工作表位置。 */
   kind:'source'
@@ -136,6 +145,17 @@ export async function reviewExcelInput(input: ExcelInputReviewRequest) {
   check()
   const selection=input.preview
   if (selection && original && !changes.length) {
+    if (selection.kind==='failure') {
+      if(!input.runtime)throw Error('缺少原次导入参数')
+      const {nodeId,layout,sheet,locate}=prepareExcelFailureLookup({...source,runtime:input.runtime,
+        projectId:selection.projectId,inputRow:selection.inputRow})
+      await selection.verifyGrid()
+      check()
+      const preview=await previewExcelLayout(design,{file,node:nodeId,sheet,layout,
+        operation:{kind:'source',locate,verifyGrid:selection.verifyGrid},check})
+      check()
+      return {baseline,changes,preview,nodes:nodes.length,fields:fields.length,rules:rules.length}
+    }
     if (selection.kind==='source-page') {
       const {origin}=selection
       const {sheet,layout,locate}=prepareExcelSourcePage({...origin,scheme,nodes,fields,rules})

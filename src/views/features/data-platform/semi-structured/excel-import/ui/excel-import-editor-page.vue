@@ -231,7 +231,10 @@ function makeTreeHost(runtime:PageRuntime){
       if (submit) {
         if (!order || !review.prepared) throw Error('未准备原导入命令')
         submitted.value = true
-        result.value = await submitExcelImport(order,review.prepared,{scenarioId:scene,uploadName:review.prepared.file.name,check})
+        const reply = await submitExcelImport(order,review.prepared,{scenarioId:scene,uploadName:review.prepared.file.name,check})
+        check()
+        changed.value = reply.receipt==='failed'
+        result.value = reply.message+'，批次未定位，逐行结果待核，禁止重发'
       } else if (!original) {
         fixedOrder = order
         baseline.value = review.baseline

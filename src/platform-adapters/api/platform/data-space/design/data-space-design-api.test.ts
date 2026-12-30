@@ -160,16 +160,16 @@ class DataSpaceFormalFixtureHttpClient extends HttpClientBase {
   }
 }
 
-function formalApi(http: DataSpaceFormalFixtureHttpClient): LowcodeApi {
+function formalApi(http: DataSpaceFormalFixtureHttpClient, enterpriseId = 'TENANT-1', userId = 'USER-1'): LowcodeApi {
   const values = new Map<string, string>()
   const api = new LowcodeApi({ http, sessionStorage: { getItem: key => values.get(key) ?? null,
     setItem: (key, value) => { values.set(key, value) }, removeItem: key => { values.delete(key) } } })
   api.session.save({ accessToken: 'access', refreshToken: 'refresh', accessExpiresAt: Date.now() + 60_000,
-    refreshExpiresAt: Date.now() + 120_000, identity: { userId: 'USER-1', account: 'fixture', displayName: 'fixture',
-      enterpriseId: 'TENANT-1', enterpriseShortName: 'tenant', role: null, raw: {} },
-    enterprise: { id: 'TENANT-1', name: 'tenant', code: 'tenant', shortName: 'tenant', shortCode: 'tenant', raw: {} } })
+    refreshExpiresAt: Date.now() + 120_000, identity: { userId, account: 'fixture', displayName: 'fixture',
+      enterpriseId, enterpriseShortName: 'tenant', role: null, raw: {} },
+    enterprise: { id: enterpriseId, name: 'tenant', code: 'tenant', shortName: 'tenant', shortCode: 'tenant', raw: {} } })
   api.application.save({ application: { id: 'APP-1', code: 'app', name: 'app', description: '',
-    enterpriseId: 'TENANT-1', enterpriseShortName: 'tenant', isDefault: false }, navigationRootId: 'ROOT' })
+    enterpriseId, enterpriseShortName: 'tenant', isDefault: false }, navigationRootId: 'ROOT' })
   return api
 }
 
@@ -195,7 +195,71 @@ function formalSpaceRow(change: Record<string, unknown> = {}): FormalDesignRow {
   return { rowid: 'SPACE-1', Name: '  薪资正式空间  ', inputParams: '[secret]',
     lingma_sys_key: 'ROW-KEY', lingma_sys_params: { r: ['rowid', 'Name'] }, ...change }
 }
+/** 两个会话使用相同的正式场景、表和记录标识，仅查询执行方不同。 */
+function spaceMetadata() {
+  return SparkData.createDataSet({dataSetName: 'Design metadata', scenarioId: formalSpaceInput.designScenarioId,
+    tables: {Base_DataSet: {tableName: 'Base_DataSet', modelBinding: {modelId: 'MODEL-Base_DataSet', modelName: 'Base_DataSet'},
+      columns: [{name: 'rowid', type: 'string', isPrimaryKey: true}, {name: 'Name', type: 'string'}], views: {default: {}}}}})
+}
+
 describe('DataSpaceDesignApi formal space definition', () => {
+  it.each([
+    {caseName: '换企业', tenant: 'TENANT-2', user: 'USER-1'},
+    {caseName: '同企业换人', tenant: 'TENANT-1', user: 'USER-2'},
+    {caseName: '同人独立登录', tenant: 'TENANT-1', user: 'USER-1'},
+  ])('$caseName 传入同场景同键的其他会话元数据时，双方均不派发', async ({tenant, user}) => {
+    const firstHttp = new DataSpaceFormalFixtureHttpClient()
+    const secondHttp = new DataSpaceFormalFixtureHttpClient()
+    const first = formalApi(firstHttp)
+    const second = formalApi(secondHttp, tenant, user)
+    firstHttp.results.push(formalResult([formalSpaceRow({Name: '甲空间'})]))
+    secondHttp.results.push(formalResult([formalSpaceRow({Name: '乙空间'})]))
+    const foreign = spaceMetadata()
+    const own = spaceMetadata()
+    try {
+      foreign.getView('Base_DataSet')!.bindQueryExecutor(first.dataSpace.runtime)
+      own.getView('Base_DataSet')!.bindQueryExecutor(second.dataSpace.runtime)
+      await expect(second.dataSpace.design.readSpaceDefinition(formalSpaceInput, foreign)).rejects.toThrow('DATA_VIEW_QUERY_IDENTITY')
+      expect(firstHttp.requests).toHaveLength(0)
+      expect(secondHttp.requests).toHaveLength(0)
+      await expect(second.dataSpace.design.readSpaceDefinition(formalSpaceInput, own))
+        .resolves.toEqual({dataSpaceId: 'SPACE-1', name: '乙空间'})
+      expect(firstHttp.requests).toHaveLength(0)
+      expect(secondHttp.requests).toHaveLength(1)
+    } finally {
+      foreign.destroy()
+      own.destroy()
+    }
+  })
+
+  it('拒绝无执行方的源视图或派生时被其他执行方接管的临时视图，释放后原视图仍能查询', async () => {
+    const http = new DataSpaceFormalFixtureHttpClient()
+    const otherHttp = new DataSpaceFormalFixtureHttpClient()
+    const api = formalApi(http)
+    const other = formalApi(otherHttp)
+    const metadata = spaceMetadata()
+    const table = metadata.getTable('Base_DataSet')!
+    const source = table.getView('default')!
+    const read = () => api.dataSpace.design.readSpaceDefinition(formalSpaceInput, metadata)
+    http.results.push(formalResult([formalSpaceRow()]))
+    otherHttp.results.push(formalResult([formalSpaceRow({Name: '其他空间'})]))
+    try {
+      await expect(read()).rejects.toThrow('正式模型元数据查询视图不可用')
+      source.bindQueryExecutor(api.dataSpace.runtime)
+      vi.spyOn(source, 'createQueryView').mockImplementationOnce(id => {
+        const view = table.addView(id)
+        view.bindQueryExecutor(other.dataSpace.runtime)
+        return view
+      })
+      await expect(read()).rejects.toThrow('DATA_VIEW_QUERY_IDENTITY')
+      expect(Object.keys(table.views)).toEqual(['default'])
+      expect(otherHttp.requests).toHaveLength(0)
+      expect(http.requests).toHaveLength(0)
+      await expect(read()).resolves.toMatchObject({dataSpaceId: 'SPACE-1'})
+      expect(http.requests).toHaveLength(1)
+    } finally {metadata.destroy()}
+  })
+
   it('reads formal space, model, fields, and relations through the active metadata DataSet owner', async () => {
     const http = new DataSpaceFormalFixtureHttpClient()
     const api = formalApi(http)

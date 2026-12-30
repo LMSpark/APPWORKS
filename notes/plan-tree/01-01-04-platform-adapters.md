@@ -50,6 +50,12 @@
 
 2026-12-16 第 734 批（01-01-04-01，本地合同复核）。[目标与执行范围分离](../../tests/runtime/auth-nav/navigation/navigation-authorization-resource.test.ts#L31)、[同页换人](../../tests/runtime/auth-nav/navigation/navigation-refresh-lifecycle.test.ts#L69)、[工单同键保存及两端重开](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L184)、[文件视图](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L26)、[命令绑定](../../tests/runtime/data-space/command-resource-assembly.test.ts#L30)及[未知命令不重复提交](../../tests/runtime/page/structured-config/workflow/flow-run-page/command/flow-run-command-resource.test.ts#L7)均由本地夹具验证。未证明投影职责已移交、实服双企业隔离或未知结果可正式查证。
 
+2026-12-31 平台服务适配合同与实际使用复验
+
+- 应用入口按应用、导航根和当前会话读取。目标范围变化、正式拒绝、读取失败和旧结果迟到均停止接纳。见[授权资源](../../src/platform-adapters/resources/shared/navigation-authorization-resource.ts#L38)与[导航宿主](../../src/platform-adapters/application-access/lowcode-navigation.ts#L489)。
+- [设计器装配](../../src/platform-adapters/data-space/runtime.ts#L148)传入元数据后，[正式读取](../../src/platform-adapters/api/platform/data-space/design/data-space-design-api.ts#L760)先核默认视图和派生视图是否已绑定本次查询执行方，接纳结果前复核。未绑定、借用其他登录的来源、派生时换源均在请求前拒绝。临时视图随调用释放，不改绑原视图。
+- [独立会话反例](../../src/platform-adapters/api/platform/data-space/design/data-space-design-api.test.ts#L207)覆盖同模型同键换企业、同企业换人及同人独立登录。乙带甲元数据时双方均零请求，乙改用本源只查询一次。原工单行和保存上下文另见[来源隔离](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L196)。本轮只证实本地执行方隔离，尚未证明正式双企业会话、真实服务拒绝和独立业务回读。[来源身份测试](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L14) · [会话与结果隔离](../../tests/runtime/data-space/formal-owner/runtime-api.test.ts#L288) · [导航迟到结果](../../tests/runtime/auth-nav/navigation/navigation-refresh-lifecycle.test.ts#L18)
+
 供给核对见[平台管理应用与租户绑定](01-02-governance.md#01-02-01)（[企业接入](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-01) · [特殊管理应用](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-02)），接收复验见[应用数据宿主与来源绑定](03-04-resources.md#03-04-02)（[工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06) · [双企业同键隔离](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-17)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p10)分别留证。
 
 B 带 A 引用在查目标前被拒，旧会话结果不串入新会话。保留本次输入、实际版本、作用范围和接收人核验记录。包内定向检查和跨包消费分别取证，涉及服务时另核正式结果。

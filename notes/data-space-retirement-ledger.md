@@ -85,7 +85,7 @@
 | 01-01-03-02-02 | 01-01-03-02-02 | 01 02 | [投影应用导航](plan-tree/01-01-03-02-navigation-entry.md#01-01-03-02-02)　获准人员看到当前可见任务 | - | 2 | 已验 |
 | 01-01-03-02-03 | 01-01-03-02-03 | 01 02 | [核验直达](plan-tree/01-01-03-02-navigation-entry.md#01-01-03-02-03)　页面取得经核验的本次入口 | - | 2 | 已验 |
 | 01-01-03-02-04 | 01-01-03-02-04 | 01 02 | [刷新与退出](plan-tree/01-01-03-02-navigation-entry.md#01-01-03-02-04)　新会话只保留新范围 | - | 2 | 已验 |
-| 01-01-04-01 | 01-01-04-01 01-01-04-03 | 01 | [明确平台服务适配合同](plan-tree/01-01-04-platform-adapters.md#01-01-04-01)　应用壳获得本人入口，数据空间获得正式执行与查询结果<br>[验证实际使用](plan-tree/01-01-04-platform-adapters.md#01-01-04-03)　B 带 A 引用在查目标前被拒，旧会话结果不串入新会话 | - | 2 | 待办 |
+| 01-01-04-01 | 01-01-04-01 01-01-04-03 | 01 | [明确平台服务适配合同](plan-tree/01-01-04-platform-adapters.md#01-01-04-01)　应用壳获得本人入口，数据空间获得正式执行与查询结果<br>[验证实际使用](plan-tree/01-01-04-platform-adapters.md#01-01-04-03)　B 带 A 引用在查目标前被拒，旧会话结果不串入新会话 | - | 2 | 外部 |
 | 01-01-04-02-01 | 01-01-04-02-01 01-01-04-02-02 | 01 | [恢复认证范围](plan-tree/01-01-04-02-service-adaptation.md#01-01-04-02-01)　宿主取得可信范围<br>[读取正式入口](plan-tree/01-01-04-02-service-adaptation.md#01-01-04-02-02)　应用壳取得本人可进入的节点 | - | 1 | 已验 |
 | 01-01-04-02-03 | 01-01-04-02-03 01-01-04-02-04 | 01 | [装配执行端口](plan-tree/01-01-04-02-service-adaptation.md#01-01-04-02-03)　模型按原范围装配执行方<br>[保留原次结果](plan-tree/01-01-04-02-service-adaptation.md#01-01-04-02-04)　数据空间能按原来源复核 | 01-01-04-02-01 | 2 | 待办 |
 | 01-01-05-01 | 01-01-05-01 01-01-05-03 | 01 | [明确平台组合宿主合同](plan-tree/01-01-05-platform-host.md#01-01-05-01)　每次运行取得正确配置、正式来源、执行能力与版本<br>[验证实际使用](plan-tree/01-01-05-platform-host.md#01-01-05-03)　各次入口、绑定、实际页面及结果独立，无需为每个企业复制工程 | - | 2 | 待办 |
@@ -4083,3 +4083,15 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 改前使用 `vitest run --configLoader runner` 定向执行应用范围、运行导航、导航身份、导航守卫、平台动态路由和页面发布六个测试文件，耗时 31.6 秒，退出 0。首次 `pnpm exec vitest` 未解析到命令，直接二进制默认加载器因受限的 `.vite-temp` 写入失败，改用同一二进制的 runner 配置加载器后完成复验；该轮未改源码或业务断言。现有正式接口登记只支持静态链路核对，真实认证会话、租户切换、人员授权、发布版本和后端回执仍属外部待验。
 
 改前类型基线通过。补入上级维护、中间层未授权的反例后，入口身份文件 18 项中 1 项失败，首页、直链、配置页和原生页共 4 处断言失败。首轮修正后 18 项通过。补查保存蓝图单独维护、上级移位、记录缺席和父键缺证后，21 项通过。仅使用本地夹具，未操作真实业务。应用壳类型检查、包内 143 项、跨层 1 项与 21 项、10 个消费文件 500 项通过，跨层与单项存在覆盖重合。宿主类型与 6 个代码文件的 ESLint 均退出 0。计划树首次定版校验退出 1，定位到旧 674、680 行超过迁移后文件范围以及新增源码尚未进入索引，改用应用壳公开导出并校准受影响的证据位置。只改说明与引用，按原提交、代码字节、命令和环境复用代码验证，计划树及文档重验。
+
+<a id="appworks-order-01-01-04-01-20261231"></a>
+
+#### 2026-12-31 · 平台服务适配合同与实际使用复核
+- 01-01-04-01 应用壳接收按本人、应用及导航根限定的入口。目标变化、迟到、拒绝或读取失败均停止接纳。数据空间接收本次执行方装配的默认及派生视图，读取前拒绝缺失或异源绑定，不改绑、不退回直接查询。[入口资源](../src/platform-adapters/resources/shared/navigation-authorization-resource.ts) · [设计装配](../src/platform-adapters/data-space/runtime.ts#L148) · [正式元数据读取](../src/platform-adapters/api/platform/data-space/design/data-space-design-api.ts#L760)
+- 01-01-04-03 设计器和数据空间维护人接收。同场景同模型同键下，乙携甲元数据曾由甲派发并把甲的空间名交给乙。现换企业、同企换人、同人新登录均在派发前拒绝，甲乙零请求。临时视图换源后拒绝并释放，乙使用原来源只查一次。另核工单原行、原查询上下文、迟到响应及原次未知不重投。[双执行方及临时视图](../src/platform-adapters/api/platform/data-space/design/data-space-design-api.test.ts#L207) · [原行归属](../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts) · [会话迟回](../tests/runtime/auth-nav/navigation/navigation-refresh-lifecycle.test.ts)
+
+工程复验覆盖本地夹具。原轮命令解析与默认加载器临时目录写入失败后，改用 runner 配置加载器，5 文件 72 项通过。交接时测试目标格式被拒，恢复时按现存测试文件逐项校验路径。新增反例首次 206/210，失败 4 项，修正后 210/210。两份源测文件的 ESLint 与定向 TypeScript 检查均退出 0。消费链、计划树及文档合验由本候选的交付记录取证，交叉用例不叠加计数。
+
+正式双企业会话、可序列化的工单引用归属、真实服务拒绝及接收方签收仍待核。服务方提供同模型同键的两套授权样本及正式引用合同后，先核乙带甲引用时查目标前即拒绝，再由乙在本域按原键独立回读。未调用实服，未执行真实写入。
+
+交给 01-01-04-02-03 和 01-01-04-02-04 复核原次结果。静态追踪发现[企业应用及模块授权](../config/pages/application/enterprise-regist-manager/pagedata.json)与[脱敏规则](../config/pages/governance/desensitization-rule/pagedata.json)的写模型缺少 requireOriginalReceipt。原回执丢失后，[通用恢复](../packages/spark-data/src/query/formal-owner/request/runtime-api.ts#L710)可能用当前同值或缺行结清原批。先核[企业授权页](../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L684)与[规则页](../tests/runtime/application/desensitization-rule/desensitization-rule-page.test.ts#L219)，区分仅能读到现状与已取得原次回执，核验不能重发。已声明原次策略的申请和审核复用原证据。

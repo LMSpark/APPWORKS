@@ -768,25 +768,29 @@ export class DataSpaceDesignApi {
     }
     const tables = Object.values(dataSet.tables).filter(table => table.modelBinding?.modelName === command.metaName)
     const table = tables.length === 1 ? tables[0] : undefined, source = table?.getView('default')
-    const assertView = () => {
+    if (!source || !table) throw new Error(`正式模型元数据查询视图不可用: ${command.metaName}`)
+    const assertView = (view: SparkData.DataView) => {
       command.assertCurrent()
-      if (dataSet.destroyed || dataSet.scenarioId !== command.designScenarioId || !table || !source || source.destroyed
+      if (dataSet.destroyed || dataSet.scenarioId !== command.designScenarioId || source.destroyed
         || dataSet.getTable(table.tableName) !== table || table.getView('default') !== source
-        || table.modelBinding?.modelName !== command.metaName) throw new Error(`正式模型元数据查询视图不可用: ${command.metaName}`)
+        || table.modelBinding?.modelName !== command.metaName || view.destroyed || table.getView(view.viewId) !== view
+        || !view.hasQueryExecutorBinding()) throw new Error(`正式模型元数据查询视图不可用: ${command.metaName}`)
+      // 两次有效登录可以有完全相同的模型和行键。预检原绑定，不能为未绑定视图补装执行方。
+      view.assertCanBindQueryExecutor(this.runtime)
     }
-    assertView()
-    if (!source || !table) throw new Error(`正式模型元数据查询视图不存在: ${command.metaName}`)
+    assertView(source)
     return SparkData.withQueryView(source, 'formalRead', async view => {
+      assertView(view)
       // 复用同一模型的查询owner；目录工作区的临时投影/查询偏好不改变正式定义读取范围。
       view.queryConfig = {}
       view.fieldProjection = []
       let projection: {value: T} | undefined
-      view.validateQueryResult = result => {assertView(); projection = {value: consume(result)}}
+      view.validateQueryResult = result => {assertView(view); projection = {value: consume(result)}}
       const result = await view.loadFromServer({page: options.page?.index ?? 1, pageSize: options.page?.size ?? 500,
         ...(options.filter ? {filter: options.filter.toJSON()} : {}), sort: options.sort?.map(item => `${item.field}:${item.direction}`).join(',') ?? '',
         allPages: options.allPages ?? false, ...(options.fields ? {fields: options.fields} : {}), treeMode: 'flat', outputType: 'Table'})
-      assertView()
-      if (!result.success || view.destroyed || table.getView(view.viewId) !== view || !projection) throw new Error(`正式模型元数据查询未完成: ${command.metaName}`)
+      assertView(view)
+      if (!result.success || !projection) throw new Error(`正式模型元数据查询未完成: ${command.metaName}`)
       return projection.value
     })
   }

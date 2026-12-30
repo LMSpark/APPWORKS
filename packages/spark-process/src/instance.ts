@@ -232,9 +232,23 @@ export function readRecordedWorkflowEvent(target:RecordedSelection,node:StartDef
   return inspectEvent({...target,eventKey},{...start,eventState:'historical'},execution)
 }
 
+/**
+ * 当前事件可进一步限定业务行持有的实例。仅按执行号或候选查证时显式传空，
+ * 禁止用未核实的实例或业务键代填。
+ */
+type CurrentSelection=EventSelection & Readonly<{
+  /** 原行上的实例号或按后继正式记录查得的实例号。 */
+  instanceId:string|null
+}>
+
 /** 服务把命中行传至起始节点，成功时按原顺序输出。只交付匹配结果，不暴露命中行。 */
-export function readWorkflowEvent(target:EventSelection, node:StartDefinition, execution:StartExecution) {
-  return inspectEvent(target,{...startRows(target,node,execution),eventState:'matched'},execution)
+export function readWorkflowEvent(target:CurrentSelection, node:StartDefinition, execution:StartExecution) {
+  const start=startRows(target,node,execution)
+  const {instanceId,executionId,eventKey,business}=target
+  if(instanceId!==null && (key(instanceId)!==start.instanceId || instanceId===executionId ||
+    instanceId===eventKey || instanceId===business?.rowId))throw Error('起始执行与原实例不符或身份混用')
+  if(executionId===eventKey||executionId===business?.rowId)throw Error('事件、执行和原业务行必须有独立身份')
+  return inspectEvent(target,{...start,eventState:'matched'},execution)
 }
 
 /** 步骤视图只接收身份、状态与证据类型。业务行、事件原值和服务异常不进入结果。 */
@@ -343,7 +357,9 @@ function inspectEvent<Mode extends 'matched'|'historical'>(target:EventSelection
 }
 
 /** 接收页显式提供后继执行号，不能用起始执行、节点定义或实例键代填。 */
-type StepReference = Readonly<{
+type StepReference<Mode> = Readonly<{
+  /** 当前事件与历史查证的交付结果不能混用。 */
+  eventState:Mode
   /** 发布动作选定的流程。 */
   definitionId:string
   /** 接收业务行持有的那一次节点执行。 */
@@ -351,11 +367,14 @@ type StepReference = Readonly<{
 }>
 
 /** 只交付原行引用的这次后继执行。共享输入仅证明事件出现在记录中，不能证明人工签收。 */
-export function selectWorkflowHandoff(target:StepReference,original:ExecutionRow,trace:WorkflowTrace<'historical'>) {
+export function selectWorkflowHandoff<Mode extends 'matched'|'historical'>(
+  target:StepReference<Mode>,original:ExecutionRow,trace:WorkflowTrace<NoInfer<Mode>>,
+):WorkflowEventStep<Mode> {
   const id=key(target.stepId)
   const selected=trace.steps.filter(item=>item.id===id)
   const step=selected[0]
-  if (original.rowid!==id || selected.length!==1 || step?.definitionId!==key(target.definitionId) ||
+  if (trace.eventState!==target.eventState || step?.eventState!==target.eventState ||
+    original.rowid!==id || selected.length!==1 || step.definitionId!==key(target.definitionId) ||
     step.instanceId!==key(original.workflow_instance_id) || step.nodeId!==key(original.node_id) ||
     step.status!==status(original.status) || step.startExecutionId===id || step.input!=='shared') throw Error('未能核实原事件对应的后继执行')
   return step

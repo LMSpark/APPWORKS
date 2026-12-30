@@ -235,8 +235,8 @@ export async function executeBusinessWorkflow(call:BusinessFileCall,intent:Workf
 
 /** 发布动作明确选择事件、实例或执行引用，缺失不能切换查询。 */
 type WorkflowLookup=Readonly<{
-  /** 仅凭原行上的正式实例引用复查当时事件。 */
-  lookup:'instance'
+  /** 按原行正式实例引用查历史，或同时核当前事件。 */
+  lookup:'instance'|'event-instance'
   /** 已发布声明指定的原行字段值。 */
   instanceId:string
   /** 拒绝混入执行或后继定位。 */
@@ -255,8 +255,8 @@ type WorkflowLookup=Readonly<{
 }|{
   /** 实例只从后继记录取得。 */
   instanceId?:never
-  /** 按后继节点的执行号复读当时的原事件。 */
-  lookup:'step'
+  /** 按正式后继查历史，或同时核当前事件。 */
+  lookup:'step'|'event-step'
   /** 原行提供的后继执行号，不能拿来当起始执行号。 */
   stepId:string
   /** 起点由该次执行所属实例定位。 */
@@ -278,10 +278,15 @@ export async function verifyBusinessWorkflow(call:BusinessFileCall,selection:Wor
   const definitionId=options('definitionId')
   const field=options('eventField')
   const keys=[field,...call.business.effectivePkFields]
-  const original:ReviewReference=selection.lookup==='event'?{field,key:read('eventField'),execution:null}
-    :selection.lookup==='instance'?{field,key:null,reference:'instance',execution:{field:options('instanceField'),key:selection.instanceId}}
-    :selection.lookup==='execution'?{field,key:read('eventField'),execution:{field:options('executionField'),key:selection.executionId}}
-    :{field,key:null,reference:'execution',execution:{field:options('executionField'),key:selection.lookup==='step'?selection.stepId:selection.executionId}}
+  const historical=selection.lookup==='history'||selection.lookup==='instance'||selection.lookup==='step'
+  const pointer=selection.instanceId!==undefined?{field:options('instanceField'),key:selection.instanceId}
+    :selection.lookup==='event'?null:{field:options('executionField'),key:selection.stepId??selection.executionId}
+  function captureReference():ReviewReference {
+    if(!historical)return {field,key:read('eventField'),execution:pointer}
+    if(!pointer)throw Error('历史核对缺少原引用')
+    return {field,key:null,reference:selection.lookup==='instance'?'instance':'execution',execution:pointer}
+  }
+  const original=captureReference()
   const {key,execution}=original
   if (execution) keys.push(execution.field)
   if (new Set(keys).size!==keys.length) throw Error('事件、执行和业务主键必须独立')
@@ -298,8 +303,9 @@ export async function verifyBusinessWorkflow(call:BusinessFileCall,selection:Wor
   const reference={eventField:first.eventField,business:first.businessRow}
   const reader=workflowInstanceReader({definitionId,scenarioId,assertCurrent:current})
   const review=async()=>{
-    if (selection.lookup==='instance') return reader.fromInstance({...reference,instanceId:selection.instanceId})
-    if (selection.lookup==='step') return reader.fromStep({...reference,stepId:selection.stepId})
+    const recorded=key===null?{eventState:'historical'} as const:{eventState:'matched',eventKey:key} as const
+    if (selection.instanceId!==undefined) return reader.fromInstance({...reference,...recorded,instanceId:selection.instanceId})
+    if (selection.stepId!==undefined) return reader.fromStep({...reference,...recorded,stepId:selection.stepId})
     if (selection.lookup==='history') return reader.fromHistory({...reference,executionId:selection.executionId})
     if (key===null) throw Error('当前核对缺少原事件键')
     const event={...reference,eventKey:key}
@@ -313,8 +319,10 @@ export async function verifyBusinessWorkflow(call:BusinessFileCall,selection:Wor
   current()
   const detail=delivery(observed)
   const result={...detail,receipt:'reviewed',definitionId,replayAllowed:false} as const
-  if (selection.lookup==='step') return Object.freeze({...result,stepId:selection.stepId,
-    message:`按后继执行 ${selection.stepId} 核到当时的事件，仅列该次步骤。${detail.message}`} as const)
+  if (selection.stepId!==undefined) return Object.freeze({...result,stepId:selection.stepId,
+    message:`按后继执行 ${selection.stepId} 核到${historical?'当时的事件':'当前业务事件'}，仅列该次步骤。${detail.message}`} as const)
+  if (selection.lookup==='event-instance') return Object.freeze({...result,
+    message:`按原行保存的实例核到当前业务事件。${detail.message}`} as const)
   if (selection.lookup==='instance') return Object.freeze({...result,
     message:`按原行保存的实例核到当时的事件，不代表当前事件。${detail.message}`} as const)
   if (detail.eventState==='historical') return Object.freeze({...result,

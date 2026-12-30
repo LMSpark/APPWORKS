@@ -16,11 +16,12 @@
 
 `createWorkflowRunSequence` 由同页的场景、模型、业务主键和定义共同定位。只在同步核到原行业务事件后登记。前次完整查询零命中或步骤尚在运行时，用户选中新事件，`prepare` 先用前次事件复查。原定义和登记、起点、已见实例及逐次执行均须一致，所有已见步骤仍可见且成功，才可进入新事件的单独确认和派发前查重。每次可信复核都保留首次出现的实例、起始执行和新增步骤键。缺旧步骤时仍记录本次新键。同键状态可推进，换键或改挂节点不能放行。取消保留前次身份，不消费新事件。失联、歧义、查询失败或明确失败保留派发锁。旧事件永不重发。
 
-- 当前事件用 `selectWorkflowEventExecution`。宿主先按起点和事件文本筛选，最多读一页 20 条且必须完整。包内只认该起点数组中物理事件列与业务主键命中的行。备注和其他节点同值不算命中，多个执行命中时须按执行号查。可见零条不证明服务端幂等。
+- 当前事件用 `selectWorkflowEventExecution`。宿主先按起点和事件文本筛选，最多读一页 20 条且必须完整。包内只认该起点数组中物理事件列与业务主键命中的行。备注和其他节点同值不算命中，多个执行命中时只按原行已经持有的正式引用核对，不从候选中任选一条。可见零条不证明服务端幂等。
+- 业务行同时保存当前事件与正式实例时，声明 `lookup=event-instance`、`instanceField`、`eventField`。持有后继执行号时用 `lookup=event-step`、`executionField`、`eventField`。两种方式都从授权行读取原值，按实例键与唯一起点查证，不做文本搜索。原行已改事件、引用变化或所选记录不属于同一次执行均停止，不能改按历史核对。`readWorkflowEvent` 必须显式给出 `instanceId`，仅通过起始执行号或候选查证时传 `null`。
 - 历史事件用 `readRecordedWorkflowEvent`。定义、实例、起始执行、物理事件列和业务主键必传。事件值从此执行的输入提取，成功时核同序输出。原行重复、起点改绑或证据不完整时停止核查。
 - [已发布业务按钮](../../src/platform-adapters/resources/shared/business-file-host.ts)使用 `business.verifyWorkflow`。原行保存正式实例号时，声明 `lookup=instance`、`instanceField` 和 `eventField`。若原行保存起始执行号，则用 `lookup=history`、`executionField` 和 `eventField`。两种引用不可混用。实例按原定义的唯一可见起点读回。历史步骤可交付给 `resultPath=steps`，不改变原行或当前事件。
 - `inspectSteps` 返回的每行带 `startExecutionId` 和 `eventState`。当前核查为 `matched`，历史为 `historical`。两种结果都不带业务正文或事件值。步骤的 `eventOutput` 只描述同一输出行中这两个值的出现情况。
-- 接收方需要查特定后继执行时，用 `selectWorkflowHandoff` 对照该执行的原始投影和同实例的历史事件。定义、实例、节点、执行、状态及起点输入必须一致。输出只含这一条步骤。多个执行共用同一节点时，不能按节点选取。
+- 接收方按历史查特定后继用 `lookup=step`，同时查当前事件用 `lookup=event-step`。两次后继点查及中间两次实例明细的执行键、状态、输入和输出须一致。`selectWorkflowHandoff` 按声明的事件来源核对同一实例与指定执行。输出只含这一条步骤。多个执行共用同一节点时，不能按节点选取。
 - 定义变更前后用 `readWorkflowHistoryPage` 比较服务报告的可见总数和按正式键排序的首页键集。即使两次在途查询都为空，也可能出现已结束的新执行。总数和首页相同只表明未发现变化，不能据此删除历史或断定已经停发。
 
 ## 审批图

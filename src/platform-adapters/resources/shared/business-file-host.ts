@@ -144,10 +144,11 @@ export function createBusinessFileHost(source:PublishedPageCommandSource, intera
         if (workflow) {
           const {executeBusinessWorkflow,verifyBusinessWorkflow}=await import('../structured-config/workflow-definition/business-run')
           if (Object.hasOwn(fixed,'instanceField')) {
-            if (name!=='business.verifyWorkflow'||fixed['lookup']!=='instance'||Object.hasOwn(fixed,'executionField')) {
+            const lookup=fixed['lookup']
+            if (name!=='business.verifyWorkflow'||(lookup!=='instance'&&lookup!=='event-instance')||Object.hasOwn(fixed,'executionField')) {
               throw Error('流程核对必须指定唯一定位方式')
             }
-            return await verifyBusinessWorkflow(request,{lookup:'instance',instanceId:call.read('instanceField')})
+            return await verifyBusinessWorkflow(request,{lookup,instanceId:call.read('instanceField')})
           }
           if (name==='business.runWorkflow') {
             if (Object.hasOwn(fixed,'lookup')||Object.hasOwn(fixed,'executionField')) throw Error('正式运行不能指定已有执行或复核方式')
@@ -160,7 +161,7 @@ export function createBusinessFileHost(source:PublishedPageCommandSource, intera
           }
           if (Object.hasOwn(fixed,'lookup')) {
             const lookup=call.options('lookup')
-            if (lookup==='step') return await verifyBusinessWorkflow(request,{lookup,stepId:call.read('executionField')})
+            if (lookup==='step'||lookup==='event-step') return await verifyBusinessWorkflow(request,{lookup,stepId:call.read('executionField')})
             if (lookup==='history') return await verifyBusinessWorkflow(request,{lookup,executionId:call.read('executionField')})
             if (lookup!=='event'||Object.hasOwn(fixed,'executionField')) throw Error('流程核对必须指定唯一定位方式')
             return await verifyBusinessWorkflow(request,{lookup:'event'})

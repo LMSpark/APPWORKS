@@ -51,7 +51,9 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
   const checkRegistration = captureRegisteredSource()
   const source = {...workflowInstanceSource,checkRegistration}
   type Trace=ReturnType<typeof readWorkflowEvent | typeof readRecordedWorkflowEvent>['inspectSteps']
-  async function inspectRun(instanceId:string,trace:Trace|null) {
+  type StepSnapshot=Readonly<Record<typeof stepIdentityFields[number],unknown> & Partial<Record<'input_params'|'output_params',unknown>>>
+  type StepCheck=(rows:readonly StepSnapshot[])=>Promise<void>
+  async function inspectRun(instanceId:string,trace:Trace|null,checkStep?:StepCheck) {
     assertCurrent()
     const readState = () => readRegisteredRecords(lookup,{
       ...source,
@@ -64,12 +66,13 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
       sourceName:workflowStepSource.sourceName,checkRegistration:checkNodes,fields:stepIdentityFields,
       optionalFields:[...workflowStepSource.optionalFields,...(trace?['input_params']:[])],
       equals:{workflow_instance_id:instanceId},single:false,
-    },rows=>{
+    },async rows=>{
       const result = readWorkflowInstance(run,rows,{instanceId,definitionId})
       // 运行中可独立写入节点。只带出摘要，不按返回顺序配对，也不持有业务输出。
       const digest = sha256(JSON.stringify(rows.map(step=>JSON.stringify(step)).sort()))
       const transfer=trace?.(rows)
-      return digest.then(value=>({value,result:{...result,transfer}}))
+      await checkStep?.(rows)
+      return {value:await digest,result:{...result,transfer}}
     })
     const first = await readSteps()
     assertCurrent()
@@ -83,12 +86,12 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
   type EventSource=Omit<Parameters<typeof readWorkflowEvent>[0],'definitionId'>
   type HistorySource=Omit<Parameters<typeof readRecordedWorkflowEvent>[0],'definitionId'|'instanceId'>
   type HistoryLookup=Readonly<{history:HistorySource;instanceId:string|null}>
-  function startGuard(label='原起始执行') {
+  function startGuard(label='原起始执行',checkStep?:StepCheck) {
     let original:string|undefined
     return {
-      node:captureRegisteredSource(),entry:captureRegisteredSource(),
-      async record(step:Readonly<Record<'rowid'|'node_id'|'workflow_instance_id'|'status'|'input_params',unknown>>) {
-        const output='output_params' in step?step.output_params:null
+      node:captureRegisteredSource(),entry:captureRegisteredSource(),checkStep,
+      async record(step:StepSnapshot) {
+        const output=step.output_params
         const digest=await sha256(JSON.stringify([step.rowid,step.node_id,step.workflow_instance_id,step.status,step.input_params,output]))
         original??=digest
         if (original!==digest) throw Error(`${label}已变化，请重新核对`)
@@ -123,7 +126,7 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
       })
     }
     const {start,inspectSteps,eventMatch}=await confirm()
-    const result=await inspectRun(instanceId,inspectSteps)
+    const result=await inspectRun(instanceId,inspectSteps,guard.checkStep)
     const same=result.steps.find(step=>step.id===executionId)
     await confirm()
     if (same?.nodeId!==nodeId || same.status!==start.status) {
@@ -135,7 +138,7 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
     const trace=carried ? `其他节点共享输入命中原事件的执行记录：${carried.observed.join('、')||'未核到'}。另有 ${carried.unavailable.length} 条无法核实。共享输入不证明人工签收。` : ''
     return Object.freeze({...result,start,eventMatch,summary:`${match}起始执行 ${executionId}，节点 ${nodeId}，输入 ${start.inputCount} 行。${trace}${result.summary}`})
   }
-  type BusinessEvent=Omit<EventSource,'executionId'|'business'> & Readonly<{business:NonNullable<EventSource['business']>}>
+  type BusinessEvent=Omit<EventSource,'executionId'|'business'|'instanceId'> & Readonly<{business:NonNullable<EventSource['business']>}>
   async function readStartNode(guard:ReturnType<typeof startGuard>) {
     const nodeId=await readRegisteredRecords(lookup,{
       ...workflowStartSource,
@@ -149,10 +152,23 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
     assertCurrent()
     return nodeId
   }
-  /** 按原行指定的实例或后继所属实例查历史。只认该定义的唯一可见起始执行。 */
-  type InstanceLookup=Omit<HistorySource,'executionId'> & Readonly<{instanceId:string}>
-  async function fromInstance({instanceId,...business}:InstanceLookup) {
-    const guard=startGuard()
+  /** 历史键从起始输入提取，当前键只能来自业务行，不得在不命中时回退到历史。 */
+  type RecordLookup=Pick<HistorySource,'eventField'|'business'> & Readonly<{
+    /** 按原行当前事件查证指定实例。 */
+    eventState:'matched'
+    /** 本次查询已核实的独立事件值。 */
+    eventKey:string
+  }|{
+    /** 仅按原引用读取历史事件。 */
+    eventState:'historical'
+    /** 禁止以当前值代填。 */
+    eventKey?:never
+  }>
+  type InstanceLookup=RecordLookup & Readonly<{instanceId:string}>
+  /** 按原行指定的实例或后继所属实例查证。只认该定义的唯一可见起始执行。 */
+  async function inspectInstance(reference:InstanceLookup,checkStep:StepCheck|undefined) {
+    const {instanceId,business,eventField}=reference
+    const guard=startGuard('原起始执行',checkStep)
     const locate=async()=>{
       const nodeId=await readStartNode(guard)
       return readRegisteredRecords(lookup,{
@@ -166,13 +182,16 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
       })
     }
     const executionId=await locate()
-    const result=await inspectStart(executionId,{history:{...business,executionId},instanceId},guard)
+    const selection=reference.eventState==='matched'
+      ? {business,eventField,executionId,instanceId,eventKey:reference.eventKey}
+      : {history:{business,eventField,executionId},instanceId}
+    const result=await inspectStart(executionId,selection,guard)
     await locate()
     assertCurrent()
     return result
   }
   /** 仅按原行持有的后继执行号查其所属实例，再由同一实例的唯一起点取历史事件。 */
-  type StepLookup=Omit<HistorySource,'executionId'> & Readonly<{stepId:string}>
+  type StepLookup=RecordLookup & Readonly<{stepId:string}>
   async function fromStep({stepId,...business}:StepLookup) {
     const downstream=startGuard('后继执行')
     const original=()=>readRegisteredRecords(lookup,{
@@ -185,15 +204,22 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
       return {row,instanceId:row.workflow_instance_id}
     })
     const {row,instanceId}=await original()
-    const result=await fromInstance({...business,instanceId})
+    // 点查和两次实例快照必须是同一次执行的同一份输入、输出。仅比行键和状态会漏掉中途替换。
+    const result=await inspectInstance({...business,instanceId},async rows=>{
+      const selected=rows.find(item=>item.rowid===stepId)
+      if(!selected)throw Error('原实例未读到指定后继执行')
+      await downstream.record(selected)
+    })
     if (result.start.nodeId===row.node_id) throw Error('须提供后继执行，不能指定起点')
     const trace=result.transfer
-    if (trace?.eventState!=='historical') throw Error('后继执行未取得原事件')
-    const step=selectWorkflowHandoff({definitionId,stepId},row,trace)
+    if (trace?.eventState!==business.eventState) throw Error('后继执行未取得原事件')
+    function onlyStep<Mode extends 'matched'|'historical'>(record:Parameters<typeof selectWorkflowHandoff<Mode>>[2],eventState:Mode) {
+      const step=selectWorkflowHandoff({definitionId,stepId,eventState},row,record)
+      return Object.freeze({eventState,steps:Object.freeze([step]),observed:Object.freeze([stepId]),unavailable:Object.freeze([])})
+    }
+    const transfer=trace.eventState==='matched'?onlyStep(trace,'matched'):onlyStep(trace,'historical')
     await original()
     assertCurrent()
-    const transfer=Object.freeze({eventState:trace.eventState,steps:Object.freeze([step]),
-      observed:Object.freeze([stepId]),unavailable:Object.freeze([])})
     const {start,status,unsettled,eventMatch}=result
     return Object.freeze({start,status,unsettled,eventMatch,transfer})
   }
@@ -233,7 +259,7 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
       if (!first) return null
       assertCurrent()
       if (first===event.eventKey) throw Error('原事件缺少独立身份')
-      const result=await inspectStart(first,{...event,executionId:first},guard)
+      const result=await inspectStart(first,{...event,executionId:first,instanceId:null},guard)
       if (await locate('review')!==first) throw Error('原事件起始执行已变化')
       assertCurrent()
       return result
@@ -253,9 +279,10 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
     }
   }
   return {
-    scenarioId, assertCurrent, read,trackEvent,fromInstance,fromStep,
+    scenarioId, assertCurrent, read,trackEvent,fromStep,
+    fromInstance:(reference:InstanceLookup)=>inspectInstance(reference,undefined),
     fromStart:(executionId:string)=>inspectStart(executionId,null),
-    fromEvent:(event:EventSource)=>inspectStart(event.executionId,event),
+    fromEvent:(event:Omit<EventSource,'instanceId'>)=>inspectStart(event.executionId,{...event,instanceId:null}),
     fromHistory:(history:HistorySource)=>inspectStart(history.executionId,{history,instanceId:null}),
     load: () => loadRegisteredCatalog(lookup,{...source,equals:{workflow_id:definitionId}}),
     async inspect(selected: Readonly<DataRow>, verify: () => Promise<void>) {

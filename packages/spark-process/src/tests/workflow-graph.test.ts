@@ -100,7 +100,7 @@ it('保留原选择的实例和登记状态，不接受跨定义选择',()=>{
 })
 
 it('同一业务对象多次触发只按原次命中的事件键核对起始输入和成功输出',()=>{
-  const target={executionId:'S',definitionId:'D',eventField:'event',eventKey:'private',business:{primary:'order',rowId:'same'}}
+  const target={instanceId:null,executionId:'S',definitionId:'D',eventField:'event',eventKey:'private',business:{primary:'order',rowId:'same'}}
   const node={workflow_id:'D',rowid:'N',position_type:0}
   const rows=[{event:'first',order:'same'},{event:'private',order:'same'}]
   const step={rowid:'S',node_id:'N',workflow_instance_id:'I',status:'SUCCESS',
@@ -157,7 +157,16 @@ it('原行事件变更后，按指定执行的起点原值核查历史步骤，�
   const review=result.inspectSteps([start,step])
   expect(review.steps[1]).toMatchObject({id:'STEP',startExecutionId:'ENTRY',eventState:'historical',input:'shared',eventOutput:'same-pair'})
   expect(result.inspectSteps([start,{...step,output_params:[next]}]).steps[1]?.eventOutput).toBe('unverified')
-  const targetStep={definitionId:'D',stepId:'STEP'}
+  const targetStep={definitionId:'D',stepId:'STEP',eventState:'historical'} as const
+  const selected={...target,eventKey:'original'}
+  const matched=readWorkflowEvent(selected,node,start).inspectSteps([step,start])
+  const handoff={...targetStep,eventState:'matched'} as const
+  expect(selectWorkflowHandoff(handoff,step,matched)).toMatchObject({eventState:'matched',id:'STEP',startExecutionId:'ENTRY'})
+  expect(()=>readWorkflowEvent({...selected,instanceId:'OTHER'},node,start)).toThrow('原实例')
+  expect(()=>readWorkflowEvent({...selected,eventKey:'later'},node,start)).toThrow('未命中原事件')
+  expect(()=>readWorkflowEvent({...selected,instanceId:'ENTRY'},node,{...start,workflow_instance_id:'ENTRY'})).toThrow()
+  expect(()=>selectWorkflowHandoff(handoff,step,{...matched,steps:matched.steps.map(item=>({...item,instanceId:'other'}))})).toThrow()
+  expect(JSON.stringify(matched)).not.toMatch(/original|later|unrelated/)
   expect(selectWorkflowHandoff(targetStep,step,review)).toMatchObject({id:'STEP',input:'shared',eventState:'historical'})
   for (const changed of [{...step,workflow_instance_id:'OTHER'},{...step,node_id:'other'},{...step,status:'FAILED'},start]) {
     expect(()=>selectWorkflowHandoff(targetStep,changed,review)).toThrow()

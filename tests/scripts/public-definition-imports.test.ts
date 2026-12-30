@@ -207,8 +207,11 @@ it('requires registered fields and typed domain receipts at the public boundary'
   expectTypeOf<Result['steps'][number]['retryCount']>().toEqualTypeOf<number|null>()
   type Handoff=Parameters<typeof selectWorkflowHandoff>
   expectTypeOf<{definitionId:string;executionId:string}>().not.toExtend<Handoff[0]>()
-  expectTypeOf<ReturnType<typeof selectWorkflowHandoff>['eventState']>().toEqualTypeOf<'historical'>()
-  expectTypeOf<ReturnType<ReturnType<typeof readWorkflowEvent>['inspectSteps']>>().not.toExtend<Handoff[2]>()
+  expectTypeOf<ReturnType<typeof selectWorkflowHandoff>['eventState']>().toEqualTypeOf<'matched'|'historical'>()
+  type CurrentStep=Parameters<typeof selectWorkflowHandoff<'matched'>>
+  expectTypeOf<Omit<CurrentStep[0],'eventState'>>().not.toExtend<CurrentStep[0]>()
+  expectTypeOf<ReturnType<ReturnType<typeof readRecordedWorkflowEvent>['inspectSteps']>>().not.toExtend<CurrentStep[2]>()
+  expectTypeOf<ReturnType<typeof selectWorkflowHandoff<'matched'>>['eventState']>().toEqualTypeOf<'matched'>()
   type HistoryPage=Parameters<typeof readWorkflowHistoryPage>[0]
   expectTypeOf<Omit<HistoryPage,'countReported'>>().not.toExtend<HistoryPage>()
   expectTypeOf<ReturnType<typeof readWorkflowHistoryPage>['ids']>().toEqualTypeOf<readonly string[]>()
@@ -235,6 +238,8 @@ it('requires registered fields and typed domain receipts at the public boundary'
   expectTypeOf<TracedStep['eventOutput']>().toEqualTypeOf<'same-pair'|'multiple'|'unverified'>()
   expectTypeOf<TracedStep['input']>().toEqualTypeOf<'start'|'shared'|'unavailable'>()
   type EventInput = Parameters<typeof readWorkflowEvent>[0]
+  expectTypeOf<Omit<EventInput,'instanceId'>>().not.toExtend<EventInput>()
+  expectTypeOf<EventInput['instanceId']>().toEqualTypeOf<string|null>()
   expectTypeOf<Omit<EventInput,'business'>>().not.toExtend<EventInput>()
   expectTypeOf<Omit<WorkflowBusinessRow,'primary'>>().not.toExtend<WorkflowBusinessRow>()
   expectTypeOf<Omit<EventInput,'eventKey'>>().not.toExtend<EventInput>()

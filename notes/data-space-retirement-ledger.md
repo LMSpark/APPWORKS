@@ -64,7 +64,7 @@
 | 01-01-03-02-03 | 01-01-03-02-03 | 01 02 | [核验直达](plan-tree/01-01-03-02-navigation-entry.md#01-01-03-02-03)　页面取得经核验的本次入口 | - | 2 | 已验 |
 | 01-01-03-02-04 | 01-01-03-02-04 | 01 02 | [刷新与退出](plan-tree/01-01-03-02-navigation-entry.md#01-01-03-02-04)　新会话只保留新范围 | - | 2 | 已验 |
 | 01-01-04-01 | 01-01-04-01 01-01-04-03 | 01 | [明确平台服务适配合同](plan-tree/01-01-04-platform-adapters.md#01-01-04-01)　应用壳获得本人入口，数据空间获得正式执行与查询结果<br>[验证实际使用](plan-tree/01-01-04-platform-adapters.md#01-01-04-03)　B 带 A 引用在查目标前被拒，旧会话结果不串入新会话 | - | 2 | 待办 |
-| 01-01-04-02-01 | 01-01-04-02-01 01-01-04-02-02 | 01 | [恢复认证范围](plan-tree/01-01-04-02-service-adaptation.md#01-01-04-02-01)　宿主取得可信范围<br>[读取正式入口](plan-tree/01-01-04-02-service-adaptation.md#01-01-04-02-02)　应用壳取得本人可进入的节点 | - | 1 | 待办 |
+| 01-01-04-02-01 | 01-01-04-02-01 01-01-04-02-02 | 01 | [恢复认证范围](plan-tree/01-01-04-02-service-adaptation.md#01-01-04-02-01)　宿主取得可信范围<br>[读取正式入口](plan-tree/01-01-04-02-service-adaptation.md#01-01-04-02-02)　应用壳取得本人可进入的节点 | - | 1 | 已验 |
 | 01-01-04-02-03 | 01-01-04-02-03 01-01-04-02-04 | 01 | [装配执行端口](plan-tree/01-01-04-02-service-adaptation.md#01-01-04-02-03)　模型按原范围装配执行方<br>[保留原次结果](plan-tree/01-01-04-02-service-adaptation.md#01-01-04-02-04)　数据空间能按原来源复核 | 01-01-04-02-01 | 2 | 待办 |
 | 01-01-05-01 | 01-01-05-01 01-01-05-03 | 01 | [明确平台组合宿主合同](plan-tree/01-01-05-platform-host.md#01-01-05-01)　每次运行取得正确配置、正式来源、执行能力与版本<br>[验证实际使用](plan-tree/01-01-05-platform-host.md#01-01-05-03)　各次入口、绑定、实际页面及结果独立，无需为每个企业复制工程 | - | 2 | 待办 |
 | 01-01-05-02-01 | 01-01-05-02-01 01-01-05-02-02 | 01 | [装配基础运行环境](plan-tree/01-01-05-02-platform-assembly.md#01-01-05-02-01)　平台可启动并定位缺失依赖<br>[按范围注入](plan-tree/01-01-05-02-platform-assembly.md#01-01-05-02-02)　各包取得受限执行能力 | - | 2 | 待办 |
@@ -274,6 +274,19 @@
 **检查点占用纠偏**　18:17 第 20 代在原子替换处出现 PermissionError，未确认当时的占用方。已核原进程退出和三份文档归属，按[认证验收](#appworks-01-01-02-01-20261230)补缺，交付 ba5cabd574e5b013427537e474461f20f92baec1，三端一致。临时副本用只读句柄重现 WinError 5，旧文件仍有效。修正仅对 Windows 错误 5、32、33 短暂重试同一文件替换，最多等待 1.775 秒，不重跑原命令。若占用持续且状态可保存，转环境退避，保留待核提交。状态仍不可写时保全有效快照，后继须先核旧进程、代次、工作区及在途操作。其他错误原样抛出。
 
 **恢复复验**　18:23:38 改前 pnpm run typecheck 退出 0。18:24:51 定向 python -B -X utf8 tools/appworks-iteration/test_recovery.py -v 共 27 项，65.414 秒，退出 0。新增实占后释放、持续占用、非共享错误和提交前中断退避四个反例。18:24:58 另用临时副本实测，读占用 180 毫秒，0.190 秒提交双快照。持续占用 1.794 秒后拒绝替换，原双快照一致且无临时残留。脚本摘要及测试回执见本机 state.json 的 storageTest。根工程与 Vitest 输入未变，沿用本令原门禁。本次只修正控制器和取证，不改变计划任务、业务权限或部署。
+
+<a id="appworks-01-01-04-02-01-20261230"></a>
+#### 2026-12-30 · 01-01-04-02-01 恢复认证范围及正式入口工程交接
+
+[原节点](plan-tree/01-01-04-02-service-adaptation.md#01-01-04-02-01)与[工作包矩阵](#appworks-current-work)共同适用。主责为平台适配负责人，接收方为应用壳及后继企业入口。本批覆盖本行两个交付项的工程验证，不改源码，不触发真实服务写入、登录、续期、切企、撤权或部署。
+
+**01-01-04-02-01 恢复认证范围**　正常为同一登录人续期后继续使用当前目录范围；拒绝为换人、换企业、退出、损坏会话或应用选择代次变化后旧请求失效；反例为迟到目录/导航结果、续期竞争消费者及已选应用在传输前变化。四类实际消费者测试均证明旧范围不污染新范围，旧实例释放，新实例保持当前范围。
+
+**01-01-04-02-02 读取正式入口**　应用壳在原执行域取得目标应用已保存的蓝图，通过 [授权视图](../src/platform-adapters/resources/shared/navigation-authorization-resource.ts#L38) 读本人菜单，[按节点装配](../src/platform-adapters/application-access/lowcode-navigation.ts#L611)并核落点、直链和维护状态。明确空菜单可为空，缺失集合、传输失败和正式拒绝分别处理。换应用或导航根后，迟到的授权、拒绝和传输失败均按旧范围失效处理，释放临时视图。无应用平台菜单仍由本地登记投影，不能证明本人有治理许可。
+
+**工程证据**　改前 main 无差异，候选 d456d5ff327ff4578cce598f45de7f301465d892。改前 pnpm run typecheck 退出 0。复用[上批](#appworks-01-01-02-01-20261230)会话守卫、导航刷新两文件的有效结果，已核源码、配置和测试输入未变。恢复后定向执行 `pnpm exec vitest run tests/app/lowcode/resources/application/lowcode-application-catalog.test.ts tests/app/views/app/app-list-dataview.test.ts tests/runtime/auth-nav/navigation/navigation-authorization-wire.test.ts tests/runtime/auth-nav/navigation/navigation-authorization-resource.test.ts tests/runtime/auth-nav/navigation/lowcode-runtime-navigation.test.ts tests/runtime/auth-nav/navigation/project-navigation-guard.test.ts tests/runtime/auth-nav/navigation/blueprint-maintenance-routes.test.ts`，19:04:44 退出 0，7 文件 356 项通过，20.13 秒。两批按实际覆盖复用，不累计重叠项。
+
+**失败恢复与边界**　第 29 代 CLI 退出 0，记录称 4 文件 150 项通过，但有三次子命令非零且结果一致性检查未通过，不能据此认定原批全过。原记录遗漏同组第二项，第 30 代补验后合并复核。C-01/C-10 仍待认证服务及企业接收人提供获准的冷登录原响应、跨企业及撤权后旧实例证据。平台服务方须提供无应用目录本人入口合同、授权与拒绝样本。恢复时按原会话、企业、应用与节点键只读核对，独立重开验证可见入口和拒绝结果。未知认证不重发。工程已验，正式服务和独立业务验收待补。
 <!-- /iteration:ledger -->
 
 <a id="appworks-process-1362"></a>

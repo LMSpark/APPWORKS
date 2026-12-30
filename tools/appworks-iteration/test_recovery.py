@@ -669,13 +669,120 @@ class Recovery(unittest.TestCase):
             self.assertEqual(rt.read(self.dir / "notice.json")["reason"], "other")
             session.finish()
 
+    def test_external_receipt_ignores_shared_records_and_keeps_formal_hashes(self):
+        row = dict(ids=["02-02-01", "02-02-03"], status="外部")
+        formal = {"path": "docs/contract.md", "hash": "original"}
+        explicit = {"path": "artifacts/acceptance/company-check.json", "hash": "sample"}
+        foreign = {"path": "artifacts/acceptance/02-02-02.json", "hash": "unrelated"}
+        sources = orders.watch([delivery.LOG, "notes/plan-tree/02-02-app-use.md"])
+        result = delivery.external_inputs(row, sources + [formal, explicit, foreign, formal])
+        self.assertEqual(result, [formal, explicit] + orders.watch([
+            "artifacts/acceptance/02-02-01.json", "artifacts/acceptance/02-02-03.json"]))
+        self.assertEqual(delivery.external_inputs(row, result), result)
+
+    def test_external_recovery_does_not_reopen_after_another_order_edits_shared_notes(self):
+        row = dict(ids=["02-02-01"], status="外部", rank=1, dependencies=[])
+        rows = {"02-02-01": row, "02-02-02": dict(status="待办", rank=1, dependencies=[])}
+        old = [{"path": path, "hash": "changed"} for path in
+               (delivery.LOG, "notes/plan-tree/02-02-app-use.md")]
+        with rt.Lock(self.dir) as lock, patch.object(delivery, "table", return_value=rows):
+            session = rt.Session(lock, self.dir)
+            session.update(coverage=True, blockers={"02-02-01": old})
+            self.assertEqual(delivery.dispatch(session, {}), "02-02-02")
+            watches = session.state["blockers"]["02-02-01"]
+            self.assertEqual({item["path"] for item in watches}, {
+                "docs/architecture/appworks-project-planning/project-governance-contracts.md",
+                "backend-api-contracts/api-metadata.json", "artifacts/acceptance/02-02-01.json"})
+            self.assertFalse(any(run.source_changed(item) for item in watches))
+            with patch.object(run, "source_changed", side_effect=lambda item: item["path"].endswith("02-02-01.json")):
+                self.assertEqual(delivery.dispatch(session, {}), "02-02-01")
+            self.assertEqual(session.state["blockers"], {})
+            session.finish()
+
+    def test_external_review_separates_evidence_by_order_and_retains_decisions(self):
+        shared = "notes/plan-tree/02-02-app-use.md"
+        rows = {key: dict(ids=[key], status=status, files=[shared]) for key, status in
+                [("02-02-01", "外部"), ("02-02-02", "外部"), ("02-02-03", "待决")]}
+        with (rt.Lock(self.dir) as lock, patch.object(delivery, "table", return_value=rows),
+              patch.object(delivery, "workspace", return_value={"head":"rev", "changes":{}})):
+            session = rt.Session(lock, self.dir)
+            sample = "artifacts/acceptance/02-02-01.json"
+            session.update(order=delivery.REVIEW, watch=orders.watch([delivery.LOG, sample]))
+            delivery.completed(session, "rev")
+            block = session.state["blockers"]
+            paths = lambda key: [item["path"] for item in block[key]]
+            self.assertIn(sample, paths("02-02-01"))
+            self.assertNotIn(sample, paths("02-02-02"))
+            self.assertNotIn(delivery.LOG, paths("02-02-01"))
+            self.assertNotIn(shared, paths("02-02-02"))
+            self.assertIn(shared, paths("02-02-03"))
+            session.finish()
+
+    def test_external_sample_arriving_while_verifying_is_not_absorbed_by_delivery(self):
+        key = "02-02-01"
+        row = dict(ids=[key], status="外部", files=["notes/plan-tree/02-02-app-use.md"],
+                   outcome="目录", rank=1, dependencies=[])
+        rows = {key: row}
+        baseline = {"head": "initial", "changes": {}}
+        sample = f"artifacts/acceptance/{key}.json"
+        root = self.dir / "data"
+        receipt = root / sample
+        receipt.parent.mkdir(parents=True)
+        with (rt.Lock(self.dir) as lock, patch.object(delivery, "table", return_value=rows),
+              patch.object(orders, "ROOT", root), patch.object(run, "ROOT", root),
+              patch.object(delivery, "workspace", return_value=baseline),
+              patch.object(delivery, "validate_result", return_value=([], ["tree"])),
+              patch.object(delivery, "stage", return_value="delivered"),
+              patch.object(delivery, "check") as verify, patch.object(delivery, "ask") as ask):
+            session = rt.Session(lock, self.dir)
+            session.update(coverage=True, order=key, orderContract=delivery.order_contract(rows, key),
+                           work="implement", writeRoots=[], baseline=baseline, commandCount=1)
+            ask.return_value = dict(run=session.state["run"], order=key, result="external",
+                                    inputs=[delivery.LOG], message="docs: 记录入口的外部依赖")
+
+            def receive(*_):
+                receipt.write_text("new proof", encoding="utf8")
+                return True
+
+            verify.side_effect = receive
+            delivery.advance(session, baseline)
+            self.assertEqual(delivery.dispatch(session, baseline), key)
+            self.assertNotIn(key, session.state["blockers"])
+            session.finish()
+
+    def test_external_single_order_uses_scoped_inputs_on_handoff(self):
+        row = dict(ids=["02-02-01"], status="外部")
+        with (rt.Lock(self.dir) as lock, patch.object(delivery, "table", return_value={"02-02-01":row}),
+              patch.object(delivery, "workspace", return_value={"head":"rev", "changes":{}})):
+            session = rt.Session(lock, self.dir)
+            formal = {"path": "docs/proof.md", "hash": "recorded-before-delivery"}
+            session.update(order="02-02-01", outcome="external", watch=orders.watch([delivery.LOG]) + [formal])
+            delivery.completed(session, "rev")
+            self.assertEqual(session.state["blockers"]["02-02-01"],
+                             [formal] + orders.watch(["artifacts/acceptance/02-02-01.json"]))
+            session.finish()
+
+    def test_tree_rejection_keeps_only_node_and_reason(self):
+        snapshot = dict(head="prior", fingerprint="first")
+        failure = "private\nAssertionError [ERR_ASSERTION]: 02-02 正文出现平行计划号\r\nprivate"
+        with (rt.Lock(self.dir) as lock, patch.object(gates, "workspace", return_value=snapshot),
+              patch.object(gates, "command", return_value=(["tree"], b"")),
+              patch.object(gates, "execute", return_value=(1, b"", failure.encode()))):
+            session = rt.Session(lock, self.dir)
+            session.update(environment={})
+            self.assertFalse(gates.check(session, "tree"))
+            self.assertEqual(session.state["failure"]["planNode"], "02-02")
+            self.assertEqual(session.state["failure"]["issues"], ["parallel-plan-number"])
+            self.assertNotIn("private", str(session.state["failure"]))
+            session.finish()
+
     def test_changed_external_input_does_not_lose_its_queue_position(self):
         with (rt.Lock(self.dir) as lock, patch.object(delivery, "table") as read_table,
               patch.object(run, "source_changed", return_value=True)):
             session = rt.Session(lock, self.dir)
             session.update(coverage=True, blockers={"03": [{"path": "sample", "hash": None}]})
             read_table.return_value = {"02": dict(rank=2, status="待办", dependencies=[]),
-                                       "03": dict(rank=3, status="外部", dependencies=["02"])}
+                                       "03": dict(rank=3, ids=["03"], status="外部", dependencies=["02"])}
             self.assertEqual(delivery.dispatch(session, {}), "02")
             self.assertIn("03", session.state["blockers"])
             read_table.return_value["02"]["status"] = "已验"

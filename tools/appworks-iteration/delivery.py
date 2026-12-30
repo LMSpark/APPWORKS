@@ -90,7 +90,9 @@ def member_prompt(state):
     row = rows[key]
     return ("本令覆盖同一行所有末级项，不能只做主责编号。成员为 " + "、".join(row["ids"]) +
             "。逐项核对 " + row["outcome"] + "。主责节点均须记录本批结果，文件为 " + "、".join(row["files"]) +
-            "。原计划正文用合同全称，平行编号只在台账中引用。"
+            "。原计划正文用合同全称，平行编号只在台账中引用。交出前按计划树规则检查新增正文中的平行计划号。"
+            "改前类型基线由控制器执行，查看 value.verified.typecheck。不要重复运行根类型基线或定版门禁。"
+            "外部条件的 inputs 只填正式合同、接口登记或本项独立取证文件，不填共享计划节点或总台账。"
             "在本批唯一新增的台账锚点下，紧跟本批标题连续写证据，每个成员分别写一行，行首格式为 - 末级编号 具体结果及接收方 [证据](相对文件路径)。"
             "链接指向可核对的源码、测试、合同或原节点文件，使用相对台账的仓内 Markdown 文件链接，"
             "不指回台账自身。逐项写清实测和未验范围。仅当全部成员工程已验才能改本行工程状态为已验。"
@@ -276,6 +278,28 @@ def plan_repair(session, snapshot):
         raise Unsafe("repair-evidence-insufficient")
     return analysis, key
 
+
+def external_inputs(row, sources):
+    """Only independent evidence can reopen an external order. Keep prior fingerprints."""
+    members = [f"artifacts/acceptance/{key}.json" for key in row["ids"]]
+    selected = {}
+    for source in sources:
+        path = Path(source["path"]).as_posix()
+        name = path.casefold()
+        if name == LOG.casefold() or name.startswith("notes/plan-tree/") or (ROOT / path).is_dir():
+            continue
+        if re.fullmatch(r"artifacts/acceptance/\d+(?:-\d+)*\.json", name) and name not in members:
+            continue
+        selected.setdefault(name, source)
+    # Older receipts sometimes watched only the shared work plan. Give them
+    # real inputs without resetting any stored hash of a changed contract.
+    extra = []
+    if not any(not name.startswith("artifacts/acceptance/") for name in selected):
+        extra = ["docs/architecture/appworks-project-planning/project-governance-contracts.md",
+                 "backend-api-contracts/api-metadata.json"]
+    return list(selected.values()) + watch([path for path in extra + members if path not in selected])
+
+
 def dispatch(session, snapshot):
     state = session.state
     if not state.get("coverage"):
@@ -287,6 +311,11 @@ def dispatch(session, snapshot):
         blockers[key] = []
         if key in orders:
             orders[key]["status"] = "待决"
+    for item, sources in list(blockers.items()):
+        if item in orders and orders[item]["status"] == "外部":
+            blockers[item] = external_inputs(orders[item], sources)
+    if blockers != state["blockers"]:
+        session.update(blockers=dict(blockers))
     for item, sources in list(blockers.items()):
         if item in orders and any(map(source_changed, sources)):
             del blockers[item]
@@ -315,15 +344,20 @@ def completed(session, head):
     block = dict(state["blockers"])
     if key in (COVERAGE, REVIEW):
         for order, row in table().items():
-            if row["status"] in ("外部", "待决"):
+            if row["status"] == "外部":
+                if order not in block:
+                    pending = state.get("externalWatches", {}).get(order)
+                    block[order] = pending or external_inputs(row, state.get("watch", []))
+            elif row["status"] == "待决":
                 block.setdefault(order, watch(row["files"]) + state.get("watch", []))
             elif row["status"] == "已验":
                 block.pop(order, None)
     if state.get("outcome") in ("external", "decision") and key not in (COVERAGE, REVIEW):
-        block[key] = state["watch"]
+        block[key] = (external_inputs(table()[key], state["watch"])
+                      if state["outcome"] == "external" else state["watch"])
     session.checkpoint("batch-delivered", "select-ready", status="READY", pending=None, work=None,
                        candidate=workspace(), coverage=key == COVERAGE or state.get("coverage", False),
-                       blockers=block, review=head if key == REVIEW else state.get("review"),
+                       blockers=block, externalWatches={}, review=head if key == REVIEW else state.get("review"),
                        reviewInputs=state.get("watch", []) if key in (COVERAGE, REVIEW) else state.get("reviewInputs", []),
                        failures=0, error=None, retry=None, baselineLines={}, fixes=[], inputs=[])
     session.checkpoint("next-scheduled", "select-ready", order="00")
@@ -471,9 +505,17 @@ def advance(session, snapshot):
                            files=changed(state["baseline"], after))
             engineering_block(session, issues[0])
             return
+        # Capture missing evidence as well as existing files before the gates.
+        # A sample delivered during verification must be visible on resumption.
+        external = {}
+        if key in (COVERAGE, REVIEW):
+            external = {order: external_inputs(row, sources) for order, row in table().items()
+                        if row["status"] == "外部" and order not in state["blockers"]}
+        elif result["result"] == "external":
+            sources = external_inputs(table()[key], sources)
         session.checkpoint("changes", "verify", candidate=after, files=files, gates=gates,
                            work="verify", outcome=result["result"], message=result["message"],
-                           watch=sources)
+                           watch=sources, externalWatches=external)
     if state["work"] == "verify":
         if workspace() != state["candidate"]:
             raise Unsafe("verification-drift")

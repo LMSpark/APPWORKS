@@ -97,6 +97,10 @@ def check(session, name):
     if code or (vitest and (not counts or min(counts) < 1)):
         if vitest:
             evidence.update(failed_vitest(text))
+        if name == "tree":
+            match = re.search(r"(?m)^AssertionError \[ERR_ASSERTION\]: (\d{2,}(?:-\d{2,})*) 正文出现平行计划号\r?$", text)
+            if match:
+                evidence.update(planNode=match[1], issues=["parallel-plan-number"])
         session.checkpoint("failed:" + name, "diagnose", activeGate=None, failure=evidence)
         return False
     if fingerprint(workspace(), environment) != candidate:

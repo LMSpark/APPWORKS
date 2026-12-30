@@ -78,17 +78,17 @@ it('registers a user, maps the contact by channel, and signs in with the same ac
 })
 it('reports a registered tenant whose administrator cannot sign in yet',async()=>{
  const f=fixture();f.platform.login.mockRejectedValueOnce(new LowcodeApiError(500,'企业待审核'))
- const {target,id,save}=await f.add('EnterpriseRegistrationRequest',{domainKey:'NewApp',englishName:'New App',chineseName:'新应用',chineseShortName:'新应用',
+ const {target,id,save}=await f.add('EnterpriseRegistrationRequest',{domainKey:'Acme',englishName:'New App',chineseName:'新应用',chineseShortName:'新应用',
   administratorAccount:'admin',administratorPassword:'secret1',channel:'MOBILE',verificationAccount:'13800000000',verificationCode:'1234'})
  await save()
- expect(f.platform.registerEnterprise).toHaveBeenCalledWith(expect.objectContaining({domainKey:'NewApp',phone:'13800000000',email:''}))
+ expect(f.platform.registerEnterprise).toHaveBeenCalledWith(expect.objectContaining({domainKey:'Acme',phone:'13800000000',email:''}))
  const receipt=target.rows.find(item=>target.getPkKey(item)===id)
- expect(receipt).toMatchObject({domainKey:'NewApp',administratorAccount:'admin',outcome:'registered',message:'企业待审核'})
+ expect(receipt).toMatchObject({domainKey:'Acme',administratorAccount:'admin',outcome:'registered',message:'企业待审核'})
  expect(receipt?.['administratorPassword']).toBeUndefined()
 })
 const registrationCases = [
  {table:'UserRegistrationRequest',input:user},
- {table:'EnterpriseRegistrationRequest',input:{domainKey:'NewApp',englishName:'New App',chineseName:'新应用',chineseShortName:'新应用',
+ {table:'EnterpriseRegistrationRequest',input:{domainKey:'Acme',englishName:'New App',chineseName:'新应用',chineseShortName:'新应用',
   administratorAccount:'admin',administratorPassword:'secret1',channel:'MOBILE',verificationAccount:'13800000000',verificationCode:'1234'}},
 ]
 it.each(registrationCases)('does not start automatic login after $table loses its original page',async({table,input})=>{
@@ -133,8 +133,10 @@ it('sends verification codes repeatedly with the declared scene',async()=>{
 class RegistrationHttp extends HttpClientBase {
   readonly replies: unknown[] = []
   readonly requests: string[] = []
+  readonly bodies: unknown[] = []
   protected override async executeRequest(config: RequestConfig): Promise<HttpResponse<unknown>> {
     this.requests.push(config.url)
+    this.bodies.push(config.data)
     if (!this.replies.length) throw Error('Unexpected authentication request')
     return {data: await this.replies.shift(), status: 200, statusText: 'OK', headers: {}}
   }
@@ -154,6 +156,43 @@ function registrationApi(http: RegistrationHttp) {
     removeItem: key => {data.delete(key)},
   }})
 }
+
+it.each([
+  {channel:'MOBILE', account:'13800000000', phone:'13800000000', email:''},
+  {channel:'EMAIL', account:'owner@example.com', phone:'', email:'owner@example.com'},
+])('stops unresolved tenant codes before transport and keeps $channel contact and target separate', async contact => {
+  const http = new RegistrationHttp(), f = fixture(undefined, registrationApi(http))
+  const recipient = {channel:contact.channel, account:contact.account}
+  const unresolved = await f.add('VerificationCodeRequest', {...recipient, scene:'REGISTER_ENT', enterpriseName:'Acme'})
+  await expect(unresolved.save()).rejects.toThrow('入驻发码企业')
+  expect(http.requests).toHaveLength(0)
+
+  // 独立核对账号发码和已持有验证码的申请。后者不代表真实发码已通过。
+  http.replies.push({Code:200}, {Code:200,Result:1}, {Code:400,Message:'企业待审核'})
+  const request = await f.add('VerificationCodeRequest', {...recipient, scene:'REGISTER', enterpriseName:'Acme2'})
+  expect((await request.save()).success).toBe(true)
+  const registration = await f.add('EnterpriseRegistrationRequest', {
+    domainKey:'Acme', englishName:'Acme Trading', chineseName:'示例贸易', chineseShortName:'示例',
+    administratorAccount:'owner', administratorPassword:'Example7!', channel:contact.channel,
+    verificationAccount:contact.account, verificationCode:'123456',
+  })
+  expect((await registration.save()).success).toBe(true)
+  expect(http.requests).toEqual(['/api/message/code/send/public',
+    '/api/Ent/AddEnterprise', '/api/LoginAuthority/UserLoginByEnt'])
+  expect(http.bodies).toMatchObject([
+    {ent:'Acme2', scene:'REGISTER', type:contact.channel, account:contact.account},
+    {type:contact.channel, account:contact.account, ent:{ShortName:'Acme', Name:'Acme Trading', ShortCName:'示例',
+      entInfoUserPhone:contact.phone, entMailbox:contact.email}},
+    {entName:'Acme'},
+  ])
+})
+
+it('requires the selected existing enterprise for account registration', async () => {
+  const f = fixture()
+  const request = await f.add('VerificationCodeRequest', {scene:'REGISTER', channel:'EMAIL', account:'a@example.com', enterpriseName:' '})
+  await expect(request.save()).rejects.toThrow('企业英文简称')
+  expect(f.platform.sendVerificationCode).not.toHaveBeenCalled()
+})
 
 const nextLogin = {enterpriseName:'Next',account:'next',password:'fixture'}
 const selected = {application:{id:'app-next',name:'Next',enterpriseId:'E2'},navigationRootId:'root-next'}

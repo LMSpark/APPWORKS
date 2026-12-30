@@ -13,8 +13,14 @@ import type { DataViewKey } from '@spark-appworks/spark-data'
 import {computed, onBeforeUnmount, ref, watch} from 'vue'
 import {PAGE_RUNTIME, RendererButton, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 
-/** request 为本次发送的企业、验证方式、验证账号与场景；dataViewKey 为发送验证码命令视图。 */
-const props = defineProps<{dataViewKey: DataViewKey; request: Readonly<{enterpriseName: string; channel: string; account: string; scene: string}>; disabled?: boolean}>()
+/** 账号注册传加入企业。企业入驻的发码主体由宿主确定，页面不传候选企业。 */
+type CodeRequest = Readonly<{channel: string; account: string}> & (
+  | Readonly<{scene: 'REGISTER'; enterpriseName: string}>
+  | Readonly<{scene: 'REGISTER_ENT'; enterpriseName?: never}>
+)
+
+/** 申请简称仅供识别填写对象变化，不能随发码命令传给平台。 */
+const props = defineProps<{dataViewKey: DataViewKey; request: CodeRequest; applicantShortName?: string; disabled?: boolean}>()
 const {sparkConsume} = useSparkComponent({type: 'verification-code-button'})
 const pageService = consumeRequiredPageService(sparkConsume, 'verification-code-button')
 
@@ -24,7 +30,7 @@ const label = computed(() => remaining.value > 0 ? `${remaining.value} 秒后重
 
 // 父表单重绘会创建新请求对象，只按实际发送目标换代。改回原值也不能恢复旧点击。
 let revision = 0
-watch([() => props.dataViewKey, () => props.request.enterpriseName, () => props.request.channel,
+watch([() => props.dataViewKey, () => props.applicantShortName, () => props.request.enterpriseName, () => props.request.channel,
   () => props.request.account, () => props.request.scene], () => {revision++}, {flush: 'sync'})
 
 async function send(): Promise<void> {

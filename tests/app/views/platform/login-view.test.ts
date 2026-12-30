@@ -263,16 +263,54 @@ describe('LoginView on the public login scenario', () => {
     await vi.waitFor(() => expect(f.wrapper.findAllComponents(RendererDrawer)).toHaveLength(0))
   })
 
-  async function submitTenant() {
+  it('keeps the existing enterprise login rules for a short name containing a digit', async () => {
+    state.listEnterprises.mockRejectedValueOnce(new Error('目录不可达'))
+    const f = await open()
+    await f.type('企业英文简称', 'Acme2')
+    await f.type('登录账号', 'alice')
+    await f.type('密码', 'secret1')
+    await f.click('登 录')
+    await vi.waitFor(() => expect(state.login).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({enterpriseName: 'Acme2'})))
+  })
+
+  it('does not use the new tenant or preferred login as the issuer when the platform cannot resolve it', async () => {
+    state.sendVerificationCode.mockRejectedValueOnce(new Error('服务端尚未确认入驻发码企业'))
+    localStorage.setItem('spark_login_enterprise', 'lingma')
+    const f = await open()
+    await f.click('注册租户')
+    await vi.waitFor(() => expect(f.wrapper.findAllComponents(RendererDrawer)).toHaveLength(1))
+    await f.type('如 Acme', 'Acme', '.el-drawer')
+    await f.type('管理员手机号', '13800000000', '.el-drawer')
+    await f.click('发送验证码')
+    await vi.waitFor(() => expect(f.pageService.showMessage).toHaveBeenCalledWith(expect.stringContaining('入驻发码企业'), 'error'))
+    expect(state.sendVerificationCode).toHaveBeenCalledExactlyOnceWith({scene:'REGISTER_ENT', channel:'MOBILE', account:'13800000000'})
+    expect(f.pageService.showMessage).not.toHaveBeenCalledWith('验证码已发送', 'success')
+    expect(f.wrapper.findAllComponents(RendererButton).some(item => item.props('label')?.includes('秒后重发'))).toBe(false)
+  })
+
+  it.each(['Acme2', 'Ac_me', 'Ac-me', 'Ac me', 'Ab', 'A'.repeat(33)])('rejects invalid new short name %s before registration', async shortName => {
+    const {drawer} = await submitTenant(shortName)
+    await vi.waitFor(() => expect(document.body.querySelector(drawer)?.textContent).toContain('英文字母'))
+    expect(state.registerEnterprise).not.toHaveBeenCalled()
+    expect(state.login).not.toHaveBeenCalled()
+  })
+
+  it.each(['Abc', 'A'.repeat(32)])('reuses the exact accepted short name %s for login', async shortName => {
+    await submitTenant(shortName)
+    await vi.waitFor(() => expect(state.login).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({enterpriseName: shortName})))
+    expect(state.registerEnterprise).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({domainKey: shortName}))
+  })
+
+  async function submitTenant(shortName = 'Acme') {
     const f = await open()
     await f.click('注册租户')
     const drawer = '.el-drawer'
     await vi.waitFor(() => expect(f.wrapper.findAllComponents(RendererDrawer)).toHaveLength(1))
-    await f.type('如 NewApp', 'NewApp', drawer)
+    await f.type('如 Acme', shortName, drawer)
     await f.type('企业英文名称', 'New App', drawer)
     await f.type('企业中文名称', '新应用', drawer)
     await f.type('企业中文简称', '新应用', drawer)
-    await f.type('至少 6 位', 'secret1', drawer)
+    await f.type('至少 6 位', 'Example7!', drawer)
     await f.type('管理员手机号', '13800000000', drawer)
     await f.type('验证码', '000000', drawer)
     await f.click('注册租户', '注册租户')
@@ -285,7 +323,7 @@ describe('LoginView on the public login scenario', () => {
     await vi.waitFor(() => expect(f.pageService.showMessage).toHaveBeenCalledWith(
       expect.stringContaining('企业开通状态请向平台核实'), 'warning'))
     expect(state.registerEnterprise).toHaveBeenCalledOnce()
-    expect(state.login).toHaveBeenCalledOnce()
+    expect(state.login).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({enterpriseName: 'Acme'}))
   })
 
   it('shows the tenant receipt without navigating when a newer login takes over', async () => {
@@ -311,7 +349,7 @@ describe('LoginView on the public login scenario', () => {
     expect(state.registerEnterprise).toHaveBeenCalledOnce()
     expect(state.login).not.toHaveBeenCalled()
     const scope = document.body.querySelector(drawer) ?? document.body
-    expect(f.input('如 NewApp', scope).value).toBe('NewApp')
+    expect(f.input('如 Acme', scope).value).toBe('Acme')
     expect(f.input('管理员手机号', scope).value).toBe('13800000000')
     expect(f.input('验证码', scope).value).toBe('')
     expect(f.input('至少 6 位', scope).value).toBe('')
@@ -406,13 +444,13 @@ describe('enterprise preference and current directory', () => {
 })
 
 describe('registration request identity', () => {
-  it.each(['close', 'replace', 'roundtrip', 'late', 'late-error'])('keeps code delivery on the original registration (%s)', async mode => {
+  it.each(['close', 'replace', 'roundtrip', 'rename', 'late', 'late-error'])('keeps code delivery on the original registration (%s)', async mode => {
     const late = mode.startsWith('late')
     const tenant = mode !== 'close'
     sessionStorage.setItem('spark_login_tab', tenant ? 'register-tenant' : 'register')
     const f = await open()
     await vi.waitFor(() => expect(f.wrapper.findAllComponents(RendererDrawer)).toHaveLength(1))
-    await f.type(tenant ? '如 NewApp' : '企业英文简称', 'NewApp', '.el-drawer')
+    await f.type(tenant ? '如 Acme' : '企业英文简称', 'Acme', '.el-drawer')
     const field = tenant ? '管理员手机号' : '验证邮箱'
     const original = tenant ? '13800000000' : 'first@example.com'
     await f.type(field, original, '.el-drawer')
@@ -434,10 +472,16 @@ describe('registration request identity', () => {
     try {
       await f.click('发送验证码')
       await vi.waitFor(() => expect(view.rows).toHaveLength(1))
+      if (tenant) {
+        expect(spy.mock.calls[0]?.[0]).not.toHaveProperty('enterpriseName')
+        expect(view.rows[0]?.['enterpriseName']).toBe('')
+      }
       if (late) await vi.waitFor(() => expect(state.sendVerificationCode).toHaveBeenCalledOnce())
       if (mode === 'close') {
         await f.click('取消', '注册账号')
         await vi.waitFor(() => expect(f.wrapper.findAllComponents(RendererDrawer)).toHaveLength(0))
+      } else if (mode === 'rename') {
+        await f.type('如 Acme', 'Other', '.el-drawer')
       } else {
         await f.type(field, '13900000000', '.el-drawer')
         if (mode === 'roundtrip') await f.type(field, original, '.el-drawer')
@@ -453,7 +497,7 @@ describe('registration request identity', () => {
       expect(view.rows).toHaveLength(0)
       if (mode === 'replace') {
         await f.click('发送验证码')
-        await vi.waitFor(() => expect(state.sendVerificationCode).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({account: '13900000000'})))
+        await vi.waitFor(() => expect(state.sendVerificationCode).toHaveBeenCalledExactlyOnceWith({account: '13900000000', scene: 'REGISTER_ENT', channel: 'MOBILE'}))
       }
     }
   })

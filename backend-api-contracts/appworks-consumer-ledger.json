@@ -8,7 +8,7 @@
     "pathCandidateCount compares case-sensitive shapes with whole parameter segments only, methodCandidateCount further requires an explicit literal method on the same request object.",
     "dispatches are observed literal arguments to private methods, not all possible runtime values. No entry proves a request or permission."
   ],
-  "consumerCount": 266,
+  "consumerCount": 269,
   "directUnmatchedCount": 109,
   "productionConsumerCount": 89,
   "consumers": [
@@ -1270,7 +1270,7 @@
     {
       "expression": "/api/LoginAuthority/UserLoginByEnt",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 348,
+      "sourceLine": 347,
       "scope": "app-composition",
       "method": "POST",
       "pathCandidateCount": 1,
@@ -1279,7 +1279,7 @@
     {
       "expression": "/api/DataOperation/GetBaseData",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 384,
+      "sourceLine": 383,
       "scope": "app-composition",
       "method": "POST",
       "pathCandidateCount": 1,
@@ -1288,7 +1288,7 @@
     {
       "expression": "/api/message/code/send/public",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 395,
+      "sourceLine": 397,
       "scope": "app-composition",
       "method": "POST",
       "pathCandidateCount": 1,
@@ -1297,7 +1297,7 @@
     {
       "expression": "/api/LoginAuthority/register",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 410,
+      "sourceLine": 412,
       "scope": "app-composition",
       "method": "POST",
       "pathCandidateCount": 1,
@@ -1306,7 +1306,7 @@
     {
       "expression": "/api/Ent/AddEnterprise",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 434,
+      "sourceLine": 436,
       "scope": "app-composition",
       "method": "POST",
       "pathCandidateCount": 1,
@@ -1315,7 +1315,7 @@
     {
       "expression": "/api/LoginAuthority/refresh",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 483,
+      "sourceLine": 485,
       "scope": "app-composition",
       "method": "POST",
       "pathCandidateCount": 1,
@@ -1324,7 +1324,7 @@
     {
       "expression": "/api/LoginAuthority/UserLogoutByEnt",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 513,
+      "sourceLine": 515,
       "scope": "app-composition",
       "method": "GET",
       "pathCandidateCount": 1,
@@ -1365,6 +1365,24 @@
       "method": "GET",
       "pathCandidateCount": 1,
       "methodCandidateCount": 1
+    },
+    {
+      "expression": "/api/message/code/send/public",
+      "sourceFile": "src/platform-adapters/api/platform/resources/auth/tests/platform-auth-resource.test.ts",
+      "sourceLine": 180,
+      "scope": "test"
+    },
+    {
+      "expression": "/api/Ent/AddEnterprise",
+      "sourceFile": "src/platform-adapters/api/platform/resources/auth/tests/platform-auth-resource.test.ts",
+      "sourceLine": 181,
+      "scope": "test"
+    },
+    {
+      "expression": "/api/LoginAuthority/UserLoginByEnt",
+      "sourceFile": "src/platform-adapters/api/platform/resources/auth/tests/platform-auth-resource.test.ts",
+      "sourceLine": 181,
+      "scope": "test"
     },
     {
       "expression": "/api/dataInterface/callApi/FormData",

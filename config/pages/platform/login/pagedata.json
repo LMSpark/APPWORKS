@@ -45,8 +45,8 @@
       "resourceType": "command", "resourceId": "platform:enterprise-registration",
       "columns": [
         {"name": "commandId", "type": "string", "isPrimaryKey": true},
-        {"name": "domainKey", "label": "四级域名标识", "type": "string", "required": true, "trim": "normalize",
-          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{2,31}$", "patternMessage": "以字母开头，3-32 位字母、数字、下划线或中划线"},
+        {"name": "domainKey", "label": "企业英文简称", "type": "string", "required": true, "trim": "normalize",
+          "pattern": "^[A-Za-z]{3,32}$", "patternMessage": "企业英文简称须为 3 至 32 个英文字母"},
         {"name": "englishName", "label": "企业英文名称", "type": "string", "required": true, "trim": "normalize"},
         {"name": "chineseName", "label": "企业中文名称", "type": "string", "required": true, "trim": "normalize"},
         {"name": "chineseShortName", "label": "企业中文简称", "type": "string", "required": true, "trim": "normalize"},
@@ -64,7 +64,7 @@
       "resourceType": "command", "resourceId": "platform:verification-code",
       "columns": [
         {"name": "commandId", "type": "string", "isPrimaryKey": true},
-        {"name": "enterpriseName", "label": "企业英文简称", "type": "string", "required": true, "trim": "normalize"},
+        {"name": "enterpriseName", "label": "加入企业的英文简称", "type": "string", "trim": "normalize"},
         {"name": "channel", "label": "验证方式", "type": "string", "required": true},
         {"name": "account", "label": "验证账号", "type": "string", "required": true, "trim": "normalize"},
         {"name": "scene", "label": "场景", "type": "string", "required": true},

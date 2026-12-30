@@ -41,17 +41,16 @@ export type LowcodeVerificationScene = Extract<SendCodeScene, 'REGISTER' | 'REGI
 /** 在激活前按应用标识及类型复核当前选择的检查入口。 */
 type ApplicationActivationCheck = (application: Pick<LowcodeApplication, 'id' | 'appType'>) => void | Promise<void>
 
-/** 发送验证码请求；wire 字段 ent、type、account、scene。 */
+/** 账号注册指定加入企业。企业入驻的发码主体只能由服务端解析。 */
 export type LowcodeVerificationRequest = Readonly<{
-  /** 登录或注册表单提交的企业名称。 */
-  enterpriseName: string
   /** 本次验证码使用的发送渠道。 */
   channel: SendCodeType
   /** 本次登录或验证所用的账号。 */
   account: string
-  /** 限定验证码用途的业务场景。 */
-  scene: LowcodeVerificationScene
-}>
+}> & (
+  | Readonly<{scene: Extract<LowcodeVerificationScene, 'REGISTER'>; enterpriseName: string}>
+  | Readonly<{scene: Extract<LowcodeVerificationScene, 'REGISTER_ENT'>; enterpriseName?: never}>
+)
 
 /** 用户注册输入；wire 含 loginName、username、user_types、depId、jobId 等固定键名。 */
 export type LowcodeUserRegistration = Readonly<{
@@ -87,7 +86,7 @@ export type LowcodeEnterpriseRegistration = Readonly<{
   englishName: string
   /** 企业登记使用的中文全称。 */
   chineseName: string
-  /** 定位企业登记域的键。 */
+  /** 申请企业的英文简称 ShortName，供后续企业登录使用。 */
   domainKey: string
   /** 企业登记使用的中文简称。 */
   chineseShortName: string
@@ -389,13 +388,16 @@ export class LowcodePlatformApi {
     return normalizeEnterpriseCatalog(result)
   }
 
-  /** 发送注册/企业注册验证码；公开接口，账号与企业名会先 trim。 */
+  /** 公开发码。入驻服务尚未确认能独立解析发码企业，禁止以申请简称代填 ent。 */
   public async sendVerificationCode(request: LowcodeVerificationRequest): Promise<void> {
+    if (request.scene === 'REGISTER_ENT') {
+      throw new LowcodeApiError(0, '服务端尚未确认入驻发码企业，暂时无法发送验证码，请联系平台管理员。')
+    }
     await this.client.requestResult({
       path: '/api/message/code/send/public',
       method: 'POST',
       data: {
-        ent: request.enterpriseName.trim(),
+        ent: requiredInput(request.enterpriseName, '企业英文简称'),
         type: request.channel,
         account: requiredInput(request.account, '验证码账号'),
         scene: request.scene,
@@ -437,7 +439,7 @@ export class LowcodePlatformApi {
         ent: {
           Name: requiredInput(input.englishName, '企业英文名称'),
           CName: requiredInput(input.chineseName, '企业中文名称'),
-          ShortName: requiredInput(input.domainKey, '四级域名标识'),
+          ShortName: requiredInput(input.domainKey, '企业英文简称'),
           ShortCName: requiredInput(input.chineseShortName, '企业中文简称'),
           entadminAccount: requiredInput(input.administratorAccount, '管理员账号'),
           entadminPassword: requiredInput(input.administratorPassword, '管理员密码'),

@@ -148,7 +148,7 @@ export class PlatformAuthResource {
 
   /** 注册租户后以管理员登录；新企业待审核时登录失败，回执为已注册并说明原因。 */
   enterpriseRegistration(view: DataView): BindCommandSubmitOptions {
-    const credentials = (row: DataRow): LowcodeLoginCredentials => ({enterpriseName: required(row, 'domainKey', '四级域名标识'),
+    const credentials = (row: DataRow): LowcodeLoginCredentials => ({enterpriseName: required(row, 'domainKey', '企业英文简称'),
       account: required(row, 'administratorAccount', '管理员账号'), password: password(row, 'administratorPassword')})
     const identity = (login: LowcodeLoginCredentials): DataRow => ({domainKey: login.enterpriseName, administratorAccount: login.account})
     return this.#command(view, {resourceId: PlatformAuthResource.resources.enterpriseRegistration,
@@ -170,8 +170,11 @@ export class PlatformAuthResource {
   verificationCode(view: DataView): BindCommandSubmitOptions {
     return this.#command(view, {resourceId: PlatformAuthResource.resources.verificationCode, inputFields: ['enterpriseName', 'channel', 'account', 'scene'],
       submit: async row => {
-        await this.input.platform.sendVerificationCode({enterpriseName: text(row, 'enterpriseName'), channel: oneOf(row, 'channel', channels),
-          account: required(row, 'account', '验证账号'), scene: oneOf(row, 'scene', scenes)})
+        const scene = oneOf(row, 'scene', scenes)
+        const recipient = {channel: oneOf(row, 'channel', channels), account: required(row, 'account', '验证账号')}
+        await this.input.platform.sendVerificationCode(scene === 'REGISTER'
+          ? {...recipient, scene, enterpriseName: required(row, 'enterpriseName', '企业英文简称')}
+          : {...recipient, scene})
         return {commandId: row['commandId'], outcome: 'sent'}
       }})
   }

@@ -23,6 +23,10 @@
 
 ## 验收标准
 
+2026-12-31 注册简称与发码主体纠偏。后端全景《企业开通》《企业固定值》及参考实现确认，企业英文简称 `ShortName` 是企业登录标识。企业行键用于关联，中文简称用于显示。[新建表单](../../config/pages/platform/login/pagedata.json)保留原有 3 至 32 位限制，取入驻和后续登录均允许的英文字母，保留名和唯一性由服务核定。已有企业仍按原简称登录。核对申请 `domainKey` 到 `ent.ShortName` 和后续 `entName`，与账号注册的加入企业分开。
+
+用户确认入驻发码企业由服务端解析，客户端不配置主企业。参考 `MessageController.sendCodePublic` 仅在已有受信渠道时能够使用渠道企业，普通匿名请求没有此项保证。`SseMessageServiceImpl` 先核主企业再处理空值，`EntServiceImpl.addEnterprise` 用主企业验码。[发码适配器](../../src/platform-adapters/api/platform/lowcode-platform-api.ts)在发出入驻请求前停止，提示联系平台管理员。[本次验收](../data-space-retirement-ledger.md#appworks-order-01-01-02-01-short-name-20261231)覆盖两类收件渠道、简称变更、后继登录、明确拒绝和未知不重发。服务方确认匿名解析合同和部署版本后，在获准环境核发码、验码和申请人回读。
+
 2026-12-19 第 1221 批（01-01-02-01、01-01-02-02，本地）。在第 81、167 批基础上，补验同页交错与恢复。两类[注册命令](../../src/platform-adapters/api/platform/resources/auth/platform-auth-resource.ts#L203)遇后继登录或退出只交还原注册回执，不续登。[登录接收](../../src/platform-adapters/api/platform/lowcode-platform-api.ts#L372)、[冷恢复](../../src/platform-adapters/api/platform/lowcode-session-store.ts#L101)和[无应用目录](../../src/platform-adapters/api/lowcode-api.ts#L162)共用企业原键校验。有人员归属时须一致，缺省时仍须有正式企业键。[命令](../../src/platform-adapters/api/platform/resources/auth/tests/platform-auth-resource.test.ts#L161)、[登录页](../../tests/app/views/platform/login-view.test.ts#L283)与[存量会话](../../src/platform-adapters/api/lowcode-api.test.ts#L198)验证后继应用未被清除，异常记录不可进入目录。否定、空结果或[无法判定的回执](03-04-03-02-identity-results.md#验收标准)保留待核，再保存不重发。未验证真实注册和跨企业切换。
 
 2026-12-19 第 1218 批（01-01-02-01、01-01-02-02，实服只读烟测）。同一冷会话经一次认证进入[应用列表](../../src/views/app/AppList.vue#L181)，从原应用返回目录再切入另一应用。两次目录均为 73 个不同正式键、73 张卡片，目录查询未附带应用身份。所选两应用的路由和菜单请求分别匹配各自原键。详见[本批记录](../data-space-retirement-ledger.md#appworks-smoke-1218)。仅覆盖同人同企业，跨企业和撤权后旧响应待验。

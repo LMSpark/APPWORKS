@@ -8,7 +8,7 @@ AI用途：区分企业注册的管理员待核状态与可重新发起的明确
   <RendererDrawer :model-value="!minimized" :data-view-key="dataViewKey" title="注册租户" :close-disabled="busy || ownUnconfirmed" @update:model-value="cancel">
     <RendererForm :data-view-key="dataViewKey" data-member="currentRow" :context-row-id="recordId" :grid-columns="1" :auto-columns="false"
       :show-data-view-meta="false" :form-props="{labelPosition: 'top'}">
-      <FieldText field="domainKey" label="四级域名标识" placeholder="如 NewApp" prefix-icon="Postcard" :readonly="locked" />
+      <FieldText field="domainKey" label="企业英文简称（登录标识）" placeholder="如 Acme" prefix-icon="Postcard" :readonly="locked" />
       <FieldText field="englishName" label="企业英文名称" placeholder="企业英文名称" prefix-icon="OfficeBuilding" :readonly="locked" />
       <FieldText field="chineseName" label="企业中文名称" placeholder="企业中文名称" :readonly="locked" />
       <FieldText field="chineseShortName" label="企业中文简称" placeholder="企业中文简称" :readonly="locked" />
@@ -18,8 +18,8 @@ AI用途：区分企业注册的管理员待核状态与可重新发起的明确
       <FieldText field="verificationAccount" label="验证账号" :placeholder="mobile ? '管理员手机号' : '管理员邮箱'" prefix-icon="Message" :readonly="locked" />
       <FieldText field="verificationCode" label="验证码" placeholder="验证码" :readonly="locked" />
     </RendererForm>
-    <VerificationCodeButton :data-view-key="codeDataViewKey" :disabled="locked" :request="{enterpriseName: value('domainKey'),
-      channel: value('channel'), account: value('verificationAccount'), scene: 'REGISTER_ENT'}" />
+    <VerificationCodeButton :data-view-key="codeDataViewKey" :disabled="locked" :applicant-short-name="value('domainKey')"
+      :request="{channel: value('channel'), account: value('verificationAccount'), scene: 'REGISTER_ENT'}" />
     <p v-if="error || shownRejection" class="registration-drawer__error" role="alert">{{ error || shownRejection }}</p>
     <p v-if="ownUnconfirmed" role="status">租户注册结果尚未确认。请联系平台核对原申请。返回登录不会重新提交，也无法确认原注册。</p>
     <template #footer>

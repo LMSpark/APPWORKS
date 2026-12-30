@@ -210,7 +210,8 @@ async function runBoundPlanningSession(
     synchronizeProjectPlanningTreeFromDataView(editor.project, dataViewOwner)
     checkReview()
   } else requirePlanningAttachments(editor.project.blueprintTree)
-  const input = buildProjectPlanningAgentInput(editor.project, command)
+  const scopeNodeIds = review?.scopeNodeIds ?? command.scopeNodeIds
+  const input = buildProjectPlanningAgentInput(editor.project, review?.scopeNodeIds ? {scopeNodeIds:review.scopeNodeIds} : command)
   if (review && !review.matchesRefreshed(editor.project,input)) {
     throw new Error('正式蓝图的节点材料或调用范围已变化，请重新确认需求和附件')
   }
@@ -222,7 +223,7 @@ async function runBoundPlanningSession(
   const originalMaterial = project.readProjectPlanningInput()
   const queryRevision = dataViewOwner?.queryRevision
   const originalNodes = planningNodeSnapshot(project,input.blueprintNodes,
-    command.scopeNodeIds !== undefined ? 'explicit' : command.includeEmptyRequirement ? 'all' : 'material')
+    scopeNodeIds !== undefined ? 'explicit' : command.includeEmptyRequirement ? 'all' : 'material')
   const session = new PlanningToolSession()
   type AcceptedCandidate = Pick<PlanningReview, 'candidateId'> & Pick<ProjectPlanningAiRunResult, 'toolCall'>
   type Decision=Readonly<{origin:AcceptedCandidate;begin:(()=>void)|undefined}>
@@ -307,7 +308,9 @@ async function runBoundPlanningSession(
         },
       }
     }),
-    ...(command.scopeNodeIds === undefined ? {} : { scopedPlanning: createScopedPlanningFacade(editor.project, input) }),
+    ...(scopeNodeIds === undefined ? {} : {
+      scopedPlanning: createScopedPlanningFacade(editor.project, input, review?.scopeNodeIds ? 'revise' : 'read'),
+    }),
     getProjectPlanningEditor: (context) => {
       if (context.moduleInstanceId !== projectId) {
         throw new Error(
@@ -504,13 +507,18 @@ function planningNodeSnapshot(project: ProjectBlueprint, selected: readonly Blue
   }
 }
 
-/** 只展示默认入选的节点。确认前须仍是原工作区，正式查询同步后还要核实际送审范围和原引用。 */
-export function capturePlanningReview(project: ProjectBlueprint) {
-  const nodes = Object.freeze(filterBlueprintPlanningRunNodes(project.readBlueprintPlanningInputs()).map(node=>Object.freeze(node)))
-  const snapshot = planningNodeSnapshot(project,nodes,'material')
+/** 工作台按原键圈定范围。默认材料只列有需求或附件的节点，显式选择可包含空说明。 */
+export function capturePlanningReview(project: ProjectBlueprint, scopeNodeIds?: readonly string[]) {
+  const root = project.blueprintTree.nodeId
+  const all = project.readBlueprintPlanningInputs().map(node => Object.freeze(node))
+  const targets = Object.freeze(all.filter(node => node.nodeId !== root))
+  const nodes = Object.freeze(filterBlueprintPlanningRunNodes(all, scopeNodeIds === undefined ? {} : {scopeNodeIds}))
+  const scope = scopeNodeIds === undefined ? undefined : Object.freeze(nodes.map(node => node.nodeId))
+  if (scope && (!scope.length || scope.includes(root))) throw Error('局部策划选区须包含非根节点且不能包含根节点')
+  const snapshot = planningNodeSnapshot(project,nodes,scope ? 'explicit' : 'material')
   const matches = capturePlanningNodes(project)
   return Object.freeze({
-    nodes,
+    nodes, targets, scopeNodeIds: scope,
     matchesOpened:(current:ProjectBlueprint) => current === project && matches(),
     matchesRefreshed:(current:ProjectBlueprint,input:ProjectPlanningAgentInput) =>
       current === project && input.projectId === snapshot.projectId && input.blueprintNodes.length === nodes.length &&

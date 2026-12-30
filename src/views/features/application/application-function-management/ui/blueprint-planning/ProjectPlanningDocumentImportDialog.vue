@@ -41,10 +41,16 @@ AI用途：排查需求文档到 projectPlanning 的导入链路时，用本模�
         <code>{{ state.projectPlanningAttachmentRef.value }}</code>
       </div>
 
-      <section v-if="state.planningNodes.value.length" class="project-planning-import__files">
-        <h3>本轮节点材料（{{ state.planningNodes.value.length }}）</h3>
+      <RendererButton v-if="state.planningTargets.value.length" v-bind="bindingProps" :disabled="fileBusy"
+        :label="selected ? '返回项目策划' : '指定节点重新生成'" @click="dialogActions.changeScope" />
+      <section v-if="displayedNodes.length" class="project-planning-import__files">
+        <h3>{{ selected ? '可选节点' : '本轮节点材料' }}（{{ displayedNodes.length }}）</h3>
+        <p v-if="selected">只修改所选节点的名称和说明。选择父节点不会选中子节点。保存前可逐项修改、采纳或拒绝。</p>
         <p>开始时会重读蓝图。材料有变化时，请重新打开窗口确认。附件引用只标识来源，正文和版本需另行核对。</p>
-        <div v-for="node in state.planningNodes.value" :key="node.nodeId">
+        <div v-for="node in displayedNodes" :key="node.nodeId">
+          <RendererButton v-if="selected" v-bind="bindingProps" :disabled="fileBusy"
+            :label="(selected.includes(node.nodeId) ? '移除 ' : '选入 ') + node.nodeId"
+            @click="dialogActions.toggle(node.nodeId)" />
           <strong>{{ node.title }}</strong> · {{ node.kind }} · <code>{{ node.nodeId }}</code>
           <p v-if="node.scenarioId">场景 {{ node.scenarioId }}</p>
           <pre v-if="node.requirement" class="project-planning-import__changes">{{ node.requirement }}</pre>
@@ -106,10 +112,10 @@ AI用途：排查需求文档到 projectPlanning 的导入链路时，用本模�
       <RendererButton v-bind="bindingProps" label="取消" @click="dialogActions.close" />
       <RendererButton
         v-bind="bindingProps"
-        :label="state.projectPlanningAiRunning.value ? 'AI 正在策划...' : '开始项目策划'"
+        :label="state.projectPlanningAiRunning.value ? 'AI 正在策划...' : selected ? `重新生成所选节点（${selected.length}）` : '开始项目策划'"
         button-type="primary"
         :loading="state.projectPlanningAiRunning.value"
-        :disabled="picking || state.planningFeedback.value?.requiresReopen || pendingWrite || state.allSaving.value || state.blueprintSaving.value || state.pageIoBusy.value || (!state.projectPlanningAttachmentRef.value && !state.planningRequirement.value.trim()) || state.projectPlanningDocumentUploading.value"
+        :disabled="fileBusy || selected?.length === 0 || (!state.projectPlanningAttachmentRef.value && !state.planningRequirement.value.trim())"
         @click="dialogActions.runImport"
       />
     </template>
@@ -208,7 +214,10 @@ async function revise(field: 'name' | 'memo') {
 }
 
 const picking=shallowRef(false), fileIssue=shallowRef('')
-watch(dialogSession,()=>{fileIssue.value=''})
+// 未进入选区与已进入但尚未选择不同，后者不能回退为整项策划。
+const selected = shallowRef<readonly string[]>()
+const displayedNodes = computed(() => selected.value ? props.state.planningTargets.value : props.state.planningNodes.value)
+watch(dialogSession,()=>{fileIssue.value=''; selected.value=undefined}, {flush:'sync'})
 const fileBlocked=computed(()=>pendingWrite.value || props.state.projectPlanningDocumentUploading.value ||
   props.state.projectPlanningAiRunning.value || props.state.allSaving.value || props.state.blueprintSaving.value ||
   props.state.pageIoBusy.value || !!props.state.planningFeedback.value?.requiresReopen)
@@ -249,7 +258,14 @@ async function copyFileId(captured:ImportDialogSession|undefined) {
 
 function runImport(captured:ImportDialogSession|undefined):void{
   if(!isCurrentDialogSession(captured)){props.state.addStatus('项目或节点 DataView 已切换，不能开始项目策划','warning');return}
-  void props.state.runProjectPlanningDocumentImportAi()
+  if (fileBusy.value) return
+  const ids = selected.value
+  if (ids === undefined) {
+    void props.state.runProjectPlanningDocumentImportAi()
+    return
+  }
+  const ordered = displayedNodes.value.filter(node => ids.includes(node.nodeId)).map(node => node.nodeId)
+  if (ordered.length && ordered.length === ids.length) void props.state.runProjectPlanningDocumentImportAi(ordered)
 }
 const dialogActions=computed(()=>{
   const captured=dialogSession.value
@@ -264,6 +280,14 @@ const dialogActions=computed(()=>{
       if(result&&isCurrentDialogSession(captured))props.state.planningFeedback.value={...result,requiresReopen:true}
     }:undefined,
     close:()=>handleClose(captured),
+    changeScope: () => {
+      if (isCurrentDialogSession(captured) && !fileBusy.value) selected.value = selected.value ? undefined : []
+    },
+    toggle: (id:string) => {
+      const ids = selected.value
+      if (!ids || !isCurrentDialogSession(captured) || fileBusy.value) return
+      selected.value = ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id]
+    },
     runImport:()=>runImport(captured),
     register:()=>chooseDocument(captured,false),
     check:()=>chooseDocument(captured,true),

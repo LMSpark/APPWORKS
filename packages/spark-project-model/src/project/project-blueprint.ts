@@ -13,6 +13,7 @@ import type { NavigationRootPlacement, ProjectBlueprintNodeKind } from '@spark-a
 import { isProjectBlueprintNodeKind } from '@spark-appworks/spark-utils'
 import type { SparkNodeTree } from '@spark-appworks/spark-data'
 import type { ProjectBlueprintNode } from '../blueprint/project-blueprint-node'
+import { planBlueprintRevisions, type BlueprintRevisions, type BlueprintRevisionResult } from '../io/blueprint-adoption'
 import { ProjectBlueprintDesign } from './project-design'
 import {
   createBlueprintNodeDraft,
@@ -245,6 +246,18 @@ closePageDesign(pageId: string): void { this.design.closePageDesign(pageId) }
    */
   readBlueprintPlanningInputs(): readonly BlueprintPlanningInput[] {
     return this.flatRows.map(model => toBlueprintPlanningInput(model.toNodeData()))
+  }
+
+  /**
+   * 修改本地蓝图草稿中指定非根节点的名称或说明。策划脚本由宿主限定选区并等待逐项采纳和回读。
+   * @param input 一组按原节点键定位的文字修改，不能包含层级或排序。
+   */
+  revisePlanningNodes(input: BlueprintRevisions): BlueprintRevisionResult {
+    const tree = this.blueprintTree
+    const ids = this.flatRows.map(node => node.id).filter(id => id !== tree.nodeId)
+    const plan = planBlueprintRevisions(tree, ids, input)
+    this.replaceBlueprintChildren(plan.expectedTree.children)
+    return {nodeIds: plan.commands.map(command => command.nodeId)}
   }
 
   /**

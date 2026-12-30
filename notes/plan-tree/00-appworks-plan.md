@@ -90,11 +90,11 @@
 
 当前规划有 19 个包项目、1 个组合宿主。仓内现有 16 个包，包含构建插件。一项能力可以由多个包和宿主共同提供。点击项目看合同、直接依赖与所有消费者，点击功能看逐项源码、差距和建设动作，按行内编号回到输入、办理、输出及失败条件。从[供给与首个接收方对照](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#对应计划节点)可查每个项目交给谁、在哪个交付点核什么。首个接收节点负责业务复验，版本变化还须核其他受影响消费者。
 
-**工作包 02、20 · 蓝图采纳**　[逐项审查](03-02-03-02-ai-candidates.md#03-02-03-02-02)按独立节点或联动组确认，名称与说明修订后重新审查。按[实际获准的操作](03-02-03-02-ai-candidates.md#03-02-03-02-06)分别核原行修改权和父行新增权。允许修改模块、按序插入子页及单独调序，未改行不写。
+**工作包 02、20 · 蓝图采纳**　工作台可按节点键多选并重新生成名称或说明，含空说明节点。父级入选不含子级，未选与拒绝项保留人工内容。[逐项审查](03-02-03-02-ai-candidates.md#03-02-03-02-02)按独立节点或联动组确认，名称与说明修订后重新审查。按[实际获准的操作](03-02-03-02-ai-candidates.md#03-02-03-02-06)分别核原行修改权和父行新增权。允许修改模块、按序插入子页及单独调序，未改行不写。
 
 **验收**　[工作台](03-02-04-02-design-adoption.md#03-02-04-02-05)只交接原批回读成功的节点。拒绝项保留原稿，未改子页不继承采纳来源。检查原值或父键发现冲突时撤下本批新增，不发请求，不登记待核。已派发后只核原操作，明确未应用时只撤回未变暂存，保留后到编辑。[中断恢复](03-02-03-02-ai-candidates.md#03-02-03-02-10)分别核原命令和工具消息，另次同值保存不抵作原批成功。
 
-**未证条件**　同版本竞争须取得保存方裁决。需求修订与附件的正式归属另验。维度最后研究。[本地验收](../data-space-retirement-ledger.md#appworks-planning-1359)。
+**未证条件**　同版本竞争须取得保存方裁决。需求修订与附件的正式归属另验。维度最后研究。[本地验收](../data-space-retirement-ledger.md#appworks-planning-1360)。
 
 [15 个运行与建设包](../data-space-retirement-ledger.md#appworks-package-function-review)共 66 项功能，53 项本地接通，13 项部分接通，0 项缺交付。按[剩余功能](#公共包剩余功能的实施与验收顺序)逐项验证。完整的本地范围和外部责任见[工作包矩阵](../data-space-retirement-ledger.md#appworks-current-work)。
 
@@ -173,7 +173,7 @@
 | --- | --- | --- |
 | [企业接入](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-01) · 41 | 目录、个人菜单与子调用分别复核。默认入口失效回目录，未决申请只核原次。 [验收依据](02-tenant.md#验收标准) | 发布方交在服版本与应用键映射，部署方逐应用回读委派，服务方交原申请、初始化终态和本人入口。企业以获准普通成员独立登录核验。 |
 | [需求与数据](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-02) · 98 | 需求或附件变化使候选失效。个人 DOCX、字典和物理来源按原键复核，正式项目附件关联待验。 [验收依据](03-02-requirements.md#验收标准) | 建设方交 B 的原需求修订与 A 创建的 X。服务方补附件写前镜像、日志、回读、补偿及 Agent 接纳合同，再按原引用核正文与数据宿主。 |
-| [应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · 156 | 工作台逐项确认。模块文字、子页插入和独立排序按实际批准节点回读，未改子页不接收来源。 成员指南按声明核属性和方法，按同一清单读取分片。 [验收依据](../data-space-retirement-ledger.md#appworks-planning-1359) | 建设方按原候选核蓝图、登记及查询配置的实际采纳差异，另交独立 Vue 分派页来源与版本。 |
+| [应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · 156 | 工作台可指定非根节点重新生成名称和说明，按原键逐项确认。模块文字、子页插入和独立排序按实际批准节点回读，未改子页不接收来源。 成员指南按声明核属性和方法，按同一清单读取分片。 [验收依据](../data-space-retirement-ledger.md#appworks-planning-1360) | 建设方按原候选核蓝图、登记及查询配置的实际采纳差异，另交独立 Vue 分派页来源与版本。 |
 | [定义发布](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-04) · 51 | 发布和存档核整组快照、原文件及版本回执，拒绝混版。 [验收依据](03-05-release.md#验收标准) | 发布方交正式指针、场景、Plan 及原生页版本。独立冷开核加载内容，未决保存按原次查证。 |
 | [企业启用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-05) · 144 | 本地双企业用例区分创建方与使用方。使用方缺模型或租户标识时不派发业务查询。 [验收依据](03-05-04-work-order.md#03-05-04-02) | 两企业各交适用发布版本、启用关系、本人入口、企业与应用配置及逐模型绑定。独立重开核 B 缺项只影响 B。 |
 | [工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06) · 109 | 本地用例覆盖分派人回读、换人及接单人按原键重开。双企业真实签收待验。 [验收依据](03-05-04-work-order.md#03-05-04-03) | 工单方分别交获准登记到接单的真实记录和双企业同键记录。核 A 只读、B 持 A 引用被拒、B 仅分派一次、按原键回读、A 重开未变。 |
@@ -257,9 +257,9 @@
 
 | 原编号与测试入口 | 本地复现与接通路径 | 现有 API、只读查证及责任方 | 验收出口 |
 | --- | --- | --- | --- |
-| [03-02-03-02-02](03-02-03-02-ai-candidates.md#03-02-03-02-02) 采纳与附件 | [起点](../../tests/app/dev/dev-state-project-planning.test.ts#L683) 对照两条独立建议，核修订、拒绝、最终清单和新工作区。再按原需求修订核同名换件、处理版本与撤权。 | 本地逐项决定、修订复核及回读已接通。L1 `GET /api/ai/v1/files/{fileId}` 和 L2 `…/download`（544、546）核本人原件。当前可读的应用和导航模型未见修订持有的附件引用。按原需求修订反查 planningAttachmentRef、原文件和处理版本，不能借原型说明或个人上传号。 | 只交付获准差异，拒绝项无写入。重开旧修订只读原件。错版、撤权时不交件，不把上传成功当作采用。 |
+| [03-02-03-02-02](03-02-03-02-ai-candidates.md#03-02-03-02-02) 采纳与附件 | [起点](../../tests/app/dev/dev-state-project-planning.test.ts#L711) 同名节点中选两项，修订一项、拒绝一项，重开核原值和被采纳的键。再按原需求修订核同名换件、处理版本与撤权。 | 指定范围、逐项复核和回读已接通。L1 `GET /api/ai/v1/files/{fileId}` 和 L2 `…/download`（544、546）核本人原件。当前可读的应用和导航模型未见修订持有的附件引用。按原需求修订反查 planningAttachmentRef、原文件和处理版本，不能借原型说明或个人上传号。 | 只交付获准差异，拒绝项无写入。重开旧修订只读原件。错版、撤权时不交件，不把上传成功当作采用。 |
 | [03-02-03-02-06](03-02-03-02-ai-candidates.md#03-02-03-02-06) 修改 | [起点](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L1073) 在已有模块中修改说明、插入页面和单独调序，核原键、整树及页面来源。改变原值或父键后再交付混合批，确认零写入。另核首派和失联复核的未应用，旧决定不重发。另验同一版本的交错提交只受理一方。 | L4 `POST /api/DataOperation/BatchTableOperateRequestByCRUD`（85）核分表回执。L2 `POST /api/logs/query`（306）可查审计，操作日志的提交数量不证明逐行生效。单节点与多节点已共用采纳范围和原值核对。普通更新按键落库，保存方须证实最终写条件中的预期版本，关联受理、冲突与原批。仅重查不能消除两次操作之间的并发窗口。 | 过期修改不覆盖，成功项按原键重读，失败项可定位，未知项只核原次。 |
-| [03-02-03-02-10](03-02-03-02-ai-candidates.md#03-02-03-02-10) 接续 | [起点](../../tests/app/services/project-planning-ai-runner.test.ts#L1086) 在原批已拒绝后另写同值，重开核拒绝节点及未决消息。另验断线、换域、刷新后按原受理号取生成终态及持久回执。 | L1 `GET /api/ai/v1/conversations/{conversationId}/messages`（494）核消息。先辨别 L3 `POST /api/ai/turns`（483–484）实际受理方。只有原轮次确属 V1 时才按 499、501 核轮次和工具执行。旧子轮次的已消费状态不能证明生成完成。按原调用另核保存方的持久回执。 | 同名调用不串单。原批明确未应用与保存成功分开。只清已核项，未知不重发，工具消息不能证明生成完成。 |
+| [03-02-03-02-10](03-02-03-02-ai-candidates.md#03-02-03-02-10) 接续 | [起点](../../tests/app/services/project-planning-ai-runner.test.ts#L1157) 在原批已拒绝后另写同值，重开核拒绝节点及未决消息。另验断线、换域、刷新后按原受理号取生成终态及持久回执。 | L1 `GET /api/ai/v1/conversations/{conversationId}/messages`（494）核消息。先辨别 L3 `POST /api/ai/turns`（483–484）实际受理方。只有原轮次确属 V1 时才按 499、501 核轮次和工具执行。旧子轮次的已消费状态不能证明生成完成。按原调用另核保存方的持久回执。 | 同名调用不串单。原批明确未应用与保存成功分开。只清已核项，未知不重发，工具消息不能证明生成完成。 |
 | [03-06-07-02-02](03-06-07-02-resource-references.md#03-06-07-02-02) 字典 | [起点](../../packages/spark-reference-data/src/tests/consumer.test.ts#L357) 对同一字典定义分别返回删除标记、缺项、受限和异常值，核写后只读恢复。以同一条目重开旧业务，另核条目明确停用、删除、不可见及新选范围。 | L1 `POST /api/Dict/{Name}/GetDictPage`（104）定位条目，L2 `POST /api/DataOperation/GetData`（88）按原模型重读。区分字典类型、条目与另一张表的 Status。定义与条目已分别核对。字典维护方按原条目核停用状态、时间与可用范围。物理删除标记、流程状态和另表 Status 都不足以证明业务停用。 | 历史值能解释，不追认新键。明确停用不得新选，无权不显示受限内容。另表 Status 不参与判断。 |
 | [03-06-07-02-03](03-06-07-02-resource-references.md#03-06-07-02-03) 维度 | [起点](../../tests/runtime/application/dimension/dimension-source-binding-editor.test.ts#L1008) 用同一事件的两应用来源和同码异键的定义复核原引用。新实例核本次有效定义，跨期换版后对照原业务行，禁止用本次版补历史。 | L2 `GetData`（88）分别按原行、定义键和节点键重读。将业务发生时版本与当前绑定版本分开比对，避免同名重挂。业务方核当时公共或私有归属、维度与节点键、使用版本和有效期。binding_version 只描述绑定。 | 旧业务按原版解释，新选按当期许可。原版不可判定时不自动迁移。 |
 | [03-06-07-02-04](03-06-07-02-resource-references.md#03-06-07-02-04) 撤销 | [起点](../../tests/app/features/application/application-function-management/application-function-page-entry.dimension-and-delivery.test.ts#L993) 从已开导航、桌面和宿主撤回不可用的单项，保留其他修改后保存。再按原人和应用重开，对照正式撤销范围、时间、可见历史及不可见依赖。 | L2 `GetData`（88）按原业务引用和撤销记录重读，再用当前人新查询核实际可见范围。本人空结果不能用于判断无人依赖。资源方核原引用、正式撤销范围、时间及不可见依赖。已查到的本人可用范围不能说明跨应用历史。 | 两实例都拒绝新用，保留允许读取的历史依据。可见结果为空不删除。 |

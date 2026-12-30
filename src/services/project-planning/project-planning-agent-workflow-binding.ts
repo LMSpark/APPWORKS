@@ -11,7 +11,7 @@ import type {
   AiAgentRuntimeContext,
 } from '@spark-appworks/spark-ai/agent'
 import type { ClassModelKnowledgeProvider } from '@spark-appworks/spark-ai/class-model'
-import { deepClone, freezeOwnData, PROJECT_BLUEPRINT_NODE_KINDS } from '@spark-appworks/spark-utils'
+import { deepClone, freezeOwnData, isProjectBlueprintNodeKind, PROJECT_BLUEPRINT_NODE_KINDS } from '@spark-appworks/spark-utils'
 import type {
   ProjectBlueprint,
   ProjectPlanningCompletionResult,
@@ -182,11 +182,14 @@ export type ProjectPlanningBlueprintFacade = Readonly<{
   /** 取得目标节点下的直接子项。 */ getChildNodes: (nodeId?: string) => readonly unknown[]
   /** 按正式标识查找项目节点。 */ findNodeById: (nodeId: string) => unknown
   /** 汇总本轮策划完成情况与待处理项。 */ completeProjectPlanning: ProjectBlueprint['completeProjectPlanning']
+  /** 限定材料时区分只读建议与工作台确认的局部提案。 */ intent?: 'read' | 'revise'
+  /** 只向脚本返回人工采纳并已回读的原节点键。 */
+  revisePlanningNodes: (input: ProjectModel.BlueprintRevisions) => Promise<ProjectModel.BlueprintRevisionResult>
   /** 采纳子树后异步返回回读结果。 */ replaceBlueprintChildren: ApplyPlanningChildren
 }> & Readonly<Record<string, unknown>>
 
 type ProjectPlanningBlueprintGuardOptions = Pick<ProjectPlanningAgentWorkflowBindingOptions,
-  'blueprintDataView' | 'getDataViewCompletionResult' | 'onDataViewCompletionConfirmed' | 'onBlueprintReceipt' | 'onBlueprintDispatch'
+  'scopedPlanning' | 'blueprintDataView' | 'getDataViewCompletionResult' | 'onDataViewCompletionConfirmed' | 'onBlueprintReceipt' | 'onBlueprintDispatch'
   | 'assertPlanningInput' | 'reviewBlueprintChanges' | 'tryBeginDataViewBlueprintWrite' | 'onRepeatedDataViewBlueprintWrite'>
   & Pick<AiAgentRuntimeContext, 'toolCall'>
 
@@ -339,19 +342,11 @@ export function resolveProjectPlanningDomainRoot(
   }
   if (options.scopedPlanning !== undefined) {
     if (options.scopedPlanning.projectId !== moduleInstanceId) throw new Error('策划范围与当前项目不一致')
-    return options.scopedPlanning
+    if (options.scopedPlanning.intent !== 'revise') return options.scopedPlanning
   }
   return guardProjectPlanningBlueprint(editor.project, {
+    ...options,
     ...(ctx.toolCall ? { toolCall: ctx.toolCall } : {}),
-    ...(options.assertPlanningInput === undefined ? {} : { assertPlanningInput: options.assertPlanningInput }),
-    ...(options.reviewBlueprintChanges === undefined ? {} : { reviewBlueprintChanges: options.reviewBlueprintChanges }),
-    ...(options.blueprintDataView === undefined ? {} : { blueprintDataView: options.blueprintDataView }),
-    ...(options.getDataViewCompletionResult === undefined ? {} : { getDataViewCompletionResult: options.getDataViewCompletionResult }),
-    ...(options.onBlueprintDispatch ? {onBlueprintDispatch:options.onBlueprintDispatch} : {}),
-    ...(options.onBlueprintReceipt ? {onBlueprintReceipt:options.onBlueprintReceipt} : {}),
-    ...(options.onDataViewCompletionConfirmed === undefined ? {} : { onDataViewCompletionConfirmed: options.onDataViewCompletionConfirmed }),
-    ...(options.tryBeginDataViewBlueprintWrite === undefined ? {} : { tryBeginDataViewBlueprintWrite: options.tryBeginDataViewBlueprintWrite }),
-    ...(options.onRepeatedDataViewBlueprintWrite === undefined ? {} : { onRepeatedDataViewBlueprintWrite: options.onRepeatedDataViewBlueprintWrite }),
   })
 }
 
@@ -425,7 +420,8 @@ function guardProjectPlanningBlueprint(
   let dataViewCommandStarted = false
   const tree = (): ProjectBlueprint['blueprintTree'] => owner?.treeProjection() ?? project.blueprintTree
   const flatten = (root: ProjectBlueprintTreeNodeData): ProjectBlueprintTreeNodeData[] => [root, ...(root.children ?? []).flatMap(flatten)]
-  const addPlannedChildren: ApplyPlanningChildren = async input => {
+  const scope = options.scopedPlanning
+  const apply = async (build: (before: ProjectBlueprint['blueprintTree']) => ProjectBlueprintReplacementPlan) => {
     if (!owner) throw new Error(PROJECT_PLANNING_BLUEPRINT_WRITE_BLOCKER)
     const alreadyCompleted = options.getDataViewCompletionResult?.(project.projectId)?.ok === true
     if (dataViewCommandStarted || alreadyCompleted) {
@@ -437,9 +433,8 @@ function guardProjectPlanningBlueprint(
       throw new Error('项目策划 DataView 命令要求干净且已完整加载的当前蓝图行集')
     }
     options.assertPlanningInput?.('start')
-    const requestedChildren = Array.isArray(input) ? input : input.children
     const before = snapshot(owner.treeProjection())
-    const proposal = ProjectModel.planProjectBlueprintReplacement(before, requestedChildren, { projectId: owner.projectId })
+    const proposal = build(before)
     const assertUnchangedTree = () => {
       if (unavailable() || !ProjectModel.matchesReviewedBlueprint(before, owner.treeProjection())) {
         throw new Error('审批期间蓝图状态已变化或预检目标已改变，请重新策划')
@@ -564,10 +559,27 @@ function guardProjectPlanningBlueprint(
     }
     confirmReadback(confirmed, confirmedNodes, plan)
     project.replaceBlueprintChildren(confirmed.children)
-    confirmedDataViewCompletion = project.completeProjectPlanning()
+    const nodeIds = plan.commands.map(command => command.nodeId)
+    confirmedDataViewCompletion = scope ? {
+      ok: true, completed: true, summary: '所选节点中已采纳的修改已保存并回读。',
+      nodeCount: nodeIds.length,
+      blueprintKinds: [...new Set(nodeIds.map(id => confirmedNodes.get(id)?.kind ?? 'unknown').filter(isProjectBlueprintNodeKind))],
+    } : project.completeProjectPlanning()
     options.onDataViewCompletionConfirmed?.(project.projectId, confirmedDataViewCompletion)
     project.markBlueprintClean('root')
-    return snapshot(project.blueprintTree)
+    return snapshot(nodeIds)
+  }
+  if (scope) {
+    const ids = scope.readBlueprintPlanningInputs().map(node => node.nodeId)
+    return restrictPlanningFacade(scope, 'revise', {
+      revisePlanningNodes: async input => snapshot({
+        nodeIds: await apply(before => ProjectModel.planBlueprintRevisions(before, ids, input)),
+      }),
+      completeProjectPlanning: () => snapshot(options.getDataViewCompletionResult?.(project.projectId) ?? confirmedDataViewCompletion ?? {
+        ok: false, code: 'PROJECT_PLANNING_SELECTION_NOT_CONFIRMED',
+        msg: '所选节点尚无已确认的修改。', fix: '只提交选区内的文字提案，等候人工确认和正式回读。', requiredCapabilities: ['revisePlanningNodes'],
+      }),
+    })
   }
   const facade: ProjectPlanningBlueprintFacade = {
     __proto__: null,
@@ -595,7 +607,12 @@ function guardProjectPlanningBlueprint(
         ...(summary ? { summary } : {}),
       })
     },
-    replaceBlueprintChildren: addPlannedChildren,
+    revisePlanningNodes: () => { throw Error('请先在策划窗口确认局部策划选区') },
+    replaceBlueprintChildren: async input => {
+      const children = Array.isArray(input) ? input : input.children
+      await apply(before => ProjectModel.planProjectBlueprintReplacement(before, children, {projectId:project.projectId}))
+      return snapshot(project.blueprintTree)
+    },
   }
   Object.freeze(facade)
   return new Proxy(facade, {
@@ -615,11 +632,19 @@ export function cloneFrozenPlanningValue<T>(value: T): T {
 }
 
 
-export function createProjectPlanningSystemPrompt(input: ProjectPlanningAgentInput, scoped = false): string {
+export function createProjectPlanningSystemPrompt(input: ProjectPlanningAgentInput, scoped: boolean | 'revise' = false): string {
   const context = formatProjectPlanningPromptContext({
     ...input,
     blueprintNodes: input.blueprintNodes,
-  }, scoped)
+  }, Boolean(scoped))
+  if (scoped === 'revise') return [
+    context,
+    '本次只为所列节点重新生成名称或说明建议，按原 nodeId 定位。禁止修改层级、排序、其他节点或替换整树。',
+    '先查询 model_action_guide({kind:"ProjectBlueprint",actionName:"revisePlanningNodes"})。将全部差异合为一次 model_script 调用。',
+    '脚本示例使用实际入选键替换示意键：return await this.revisePlanningNodes({revisions:[{nodeId:"入选键",memo:"新说明"}]})',
+    '每项至少给出 name 或 memo 之一，省略字段保留原值。仅以工作台实际采纳并回读的 nodeIds 为准，随后调用 agent_complete。',
+    '没有差异、用户取消或结果未确认时说明原因，不重发，不宣称整项完成。',
+  ].join('\n')
   if (scoped) return [context, '仅可读取项目需求与所列节点材料，禁止读取或替换整树、提交变更或确认整项完成。'].join('\n')
   return [
     `当前 projectPlanning 项目: ${input.projectId}`,
@@ -678,6 +703,7 @@ const PROJECT_ACTION_NAMES = [
   'readProjectPlanningInput',
   'readBlueprintPlanningInputs',
   'replaceBlueprintChildren',
+  'revisePlanningNodes',
 ] as const
 
 const PROJECT_PARAM_TYPE_NAMES = [
@@ -788,26 +814,42 @@ function isProjectParamTypeName(value: string): value is typeof PROJECT_PARAM_TY
 }
 
 /** 局部策划仅提供冻结的材料，避免借父节点、子树或整树操作越过选区。 */
-export function createScopedPlanningFacade(project: ProjectBlueprint, input: ProjectPlanningAgentInput): ProjectPlanningBlueprintFacade {
+export function createScopedPlanningFacade(project: ProjectBlueprint, input: ProjectPlanningAgentInput, intent: 'read' | 'revise' = 'read'): ProjectPlanningBlueprintFacade {
   const ids = new Set(input.blueprintNodes.map(node => node.nodeId))
   const nodes = cloneFrozenPlanningValue(project.readBlueprintPlanningInputs().filter(node => ids.has(node.nodeId)))
   const projectInput = cloneFrozenPlanningValue({
     requirement: input.requirement,
     ...(input.planningAttachmentRef === undefined ? {} : { planningAttachmentRef: input.planningAttachmentRef }),
   })
+  return restrictPlanningFacade({
+    projectId: input.projectId,
+    readProjectPlanningInput: () => projectInput,
+    readBlueprintPlanningInputs: () => nodes,
+  }, intent)
+}
+
+/** 在每次工具调用时绑定当前回执，保留最初确认的材料。脚本不能自行切换意图。 */
+function restrictPlanningFacade(
+  scope: Pick<ProjectPlanningBlueprintFacade, 'projectId' | 'readProjectPlanningInput' | 'readBlueprintPlanningInputs'>,
+  intent: 'read' | 'revise',
+  actions?: Pick<ProjectPlanningBlueprintFacade, 'revisePlanningNodes' | 'completeProjectPlanning'>,
+): ProjectPlanningBlueprintFacade {
+  const nodes = scope.readBlueprintPlanningInputs()
   const unavailable = (): never => { throw new Error('操作超出本次策划材料范围') }
   const facade: ProjectPlanningBlueprintFacade = {
     __proto__: null,
-    projectId: input.projectId,
+    intent,
+    projectId: scope.projectId,
     get blueprintTree(): never { return unavailable() },
     flatRows: nodes,
-    readProjectPlanningInput: () => projectInput,
+    readProjectPlanningInput: scope.readProjectPlanningInput,
     readBlueprintPlanningInputs: () => nodes,
     readBlueprintNodePlanningInput: (nodeId: string) => nodes.find(node => node.nodeId === nodeId) ?? unavailable(),
     findNodeById: (nodeId: string) => nodes.find(node => node.nodeId === nodeId) ?? null,
     getChildNodes: unavailable,
     readPlanningProjection: unavailable,
-    completeProjectPlanning: unavailable,
+    revisePlanningNodes: actions?.revisePlanningNodes ?? unavailable,
+    completeProjectPlanning: actions?.completeProjectPlanning ?? unavailable,
     replaceBlueprintChildren: unavailable,
   }
   return Object.freeze(facade)

@@ -7,7 +7,7 @@ import {sanitizeRichTextHtml} from '@spark-appworks/spark-component'
 import {BLUEPRINT_AI_REJECTED} from '@/views/features/application/application-function-management/ui/application-function-page-contract'
 import {BlueprintWorkspaceDataView} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
-import {installFunctionPageLifecycle, TARGET, catalogDataSet, bindRows, setup, openPlanningDialog, verifyPlanningAdjustment, requireDataViewKey} from './application-function-page-entry.fixtures'
+import {installFunctionPageLifecycle, TARGET, catalogDataSet, bindRows, setup, openPlanningDialog, verifyPlanningAdjustment, verifyPlanningSelection, verifyPendingPlanning, requireDataViewKey} from './application-function-page-entry.fixtures'
 import {fixtureState, aiRunner} from './application-function-page-entry.mock-state'
 
 vi.mock('@/services/sse-events', async importOriginal => ({
@@ -141,15 +141,11 @@ describe('application function page AI and prototype', () => {
     }finally{call.mockRestore()}
   })
 
-  it.each(['pending', 'textOnly', 'missing', 'review', 'switch', 'allow', 'reject'])('opens planning on the current blueprint view (%s)', async mode => {
+  it('局部重新生成按原键多选，同名不串选，空范围不能退回全项目', verifyPlanningSelection)
+  it('存在待核蓝图时只能分别核对原批和工具回传', verifyPendingPlanning)
+
+  it.each(['textOnly', 'missing', 'review', 'switch', 'allow', 'reject'])('opens planning on the current blueprint view (%s)', async mode => {
     const {state, wrapper, router} = await setup({nodeId: 'NODE-1'})
-    const verifyTool=vi.fn(async()=>undefined)
-    const check=vi.fn(async()=>({type:'warning' as const,text:'新增 A 已对上，修改 B 不可读取'}))
-    if (mode === 'pending') {
-      vi.spyOn(state, 'hasUnconfirmedBlueprintWrite').mockReturnValue(true)
-      state.capturePlanningBatchCheck.mockReturnValue(check)
-      state.planningToolChecks.value=[{source:'会话 S',detail:'待核调用',checking:false,check:verifyTool}]
-    }
     if (mode === 'missing' || mode === 'textOnly') state.projectPlanningAttachmentRef.value = ''
     if (mode === 'textOnly') state.planningRequirement.value = '仅按工单需求策划'
     if (mode === 'review') state.planningNodes.value = [
@@ -160,21 +156,7 @@ describe('application function page AI and prototype', () => {
     const start = findButton('开始项目策划')
     start.click()
     await flushPromises()
-    expect(state.runProjectPlanningDocumentImportAi).toHaveBeenCalledTimes(mode === 'missing' || mode === 'pending' ? 0 : 1)
-    if (mode === 'pending') {
-      expect(dialog.textContent).toContain('核验')
-      expect(start.disabled).toBe(true)
-      findButton('只核工具回传').click()
-      await flushPromises()
-      expect(verifyTool).toHaveBeenCalledOnce()
-      expect(check).not.toHaveBeenCalled()
-      findButton('只核原批节点').click()
-      await flushPromises()
-      expect(check).toHaveBeenCalledOnce()
-      expect(dialog.textContent).toContain('新增 A 已对上，修改 B 不可读取')
-      expect(state.runProjectPlanningDocumentImportAi).not.toHaveBeenCalled()
-      return
-    }
+    expect(state.runProjectPlanningDocumentImportAi).toHaveBeenCalledTimes(mode === 'missing' ? 0 : 1)
     if (mode === 'textOnly') {
       expect(dialog.textContent).toContain('仅按工单需求策划')
       state.planningFeedback.value = { text: '请先核对原提交状态', type: 'warning', requiresReopen:true }

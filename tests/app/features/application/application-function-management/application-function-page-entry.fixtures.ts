@@ -327,6 +327,7 @@ export async function setup(query: Record<string, string | string[] | undefined>
     projectPlanningDocumentImportDialogVisible,
     planningToolChecks:ref<{source:string;detail:string;checking:boolean;check:()=>Promise<void>}[]>([]),
     planningNodes:ref<DevState['planningNodes']['value']>([]),
+    planningTargets:ref<DevState['planningTargets']['value']>([]),
     planningAdjustment:ref<DevState['planningAdjustment']['value']>(),
     planningRequirement: ref(''), planningFeedback: ref<{ text: string; type: 'warning'; requiresReopen?: boolean }>(),
     planningFileReview:ref<DevState['planningFileReview']['value']>(),
@@ -429,4 +430,48 @@ export async function verifyPlanningAdjustment(
     expect(dialog.textContent).not.toContain('旧稿迟回')
     expect(state.approveAiTool).not.toHaveBeenCalled()
   } finally { call.mockRestore() }
+}
+
+/** 工作台按原键选取同名节点，清空选区不能回退到整项策划。 */
+export async function verifyPlanningSelection() {
+  const {state,wrapper}=await setup({nodeId:'NODE-1'})
+  state.planningTargets.value=['a','b','c'].map(nodeId=>({nodeId,kind:'page',title:'同名',requirement:`人工${nodeId}`}))
+  const {findButton,dialog}=await openPlanningDialog(wrapper)
+  findButton('指定节点重新生成').click()
+  await flushPromises()
+  expect(findButton('重新生成所选节点（0）').disabled).toBe(true)
+  for(const label of ['选入 a','选入 c','移除 a','选入 b']){
+    findButton(label).click()
+    await flushPromises()
+  }
+  expect(dialog.textContent).toContain('只修改所选节点的名称和说明')
+  findButton('重新生成所选节点（2）').click()
+  await flushPromises()
+  expect(state.runProjectPlanningDocumentImportAi).toHaveBeenCalledWith(['b','c'])
+  expect(state.runProjectPlanningDocumentImportAi).toHaveBeenCalledOnce()
+}
+
+/** 工具回传与蓝图保存回执必须分别只读核验。 */
+export async function verifyPendingPlanning() {
+  const {state, wrapper} = await setup({nodeId: 'NODE-1'})
+  const verifyTool=vi.fn(async()=>undefined)
+  const check=vi.fn(async()=>({type:'warning' as const,text:'新增 A 已对上，修改 B 不可读取'}))
+  vi.spyOn(state, 'hasUnconfirmedBlueprintWrite').mockReturnValue(true)
+  state.capturePlanningBatchCheck.mockReturnValue(check)
+  state.planningToolChecks.value=[{source:'会话 S',detail:'待核调用',checking:false,check:verifyTool}]
+  const {dialog, findButton} = await openPlanningDialog(wrapper)
+  const start = findButton('开始项目策划')
+  start.click()
+  await flushPromises()
+  expect(dialog.textContent).toContain('核验')
+  expect(start.disabled).toBe(true)
+  findButton('只核工具回传').click()
+  await flushPromises()
+  expect(verifyTool).toHaveBeenCalledOnce()
+  expect(check).not.toHaveBeenCalled()
+  findButton('只核原批节点').click()
+  await flushPromises()
+  expect(check).toHaveBeenCalledOnce()
+  expect(dialog.textContent).toContain('新增 A 已对上，修改 B 不可读取')
+  expect(state.runProjectPlanningDocumentImportAi).not.toHaveBeenCalled()
 }

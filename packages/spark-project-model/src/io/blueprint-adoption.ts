@@ -125,6 +125,85 @@ function nodeIndex(tree: ProjectBlueprintTreeData) {
   return nodes
 }
 
+/** 单个已选节点的文字提案。必须使用原节点键，省略字段保留原值。 */
+type BlueprintRevision = Readonly<{
+  /** 本次选中的非根节点正式标识。 */
+  nodeId: string
+} & (
+  | {
+    /** 新名称，不能是空白。 */
+    name: string
+    /** 新说明，空串表示清除。 */
+    memo?: string
+  }
+  | {
+    /** 可选的新名称，不能是空白。 */
+    name?: string
+    /** 本次要求更新的说明。 */
+    memo: string
+  }
+)>
+
+/** 一次提交所有提案。工作台选区独立传入，不能由脚本扩展。 */
+export type BlueprintRevisions = Readonly<{
+  /** 按原键去重，每项至少提供一个文本字段。 */
+  revisions: readonly BlueprintRevision[]
+}>
+
+/** 局部修改只返回实际生效的节点键，不向脚本暴露完整蓝图。 */
+export type BlueprintRevisionResult = Readonly<{
+  /** 本次实际变更的节点键，按蓝图顺序排列。 */
+  nodeIds: readonly string[]
+}>
+
+/** 只从原树派生候选。选中父级不会扩大到子树，脚本无权传入层级、顺序或完整节点。 */
+export function planBlueprintRevisions(
+  before: ProjectBlueprintTreeData,
+  scope: readonly string[],
+  input: BlueprintRevisions,
+): ProjectBlueprintReplacementPlan {
+  const nodes = nodeIndex(before)
+  if (!Array.isArray(scope) || !scope.length || new Set(scope).size !== scope.length ||
+    scope.some((id:string) => !nodes.has(id) || id === before.nodeId || id.trim() === '' || id !== id.trim())) {
+    throw Error('局部策划选区无效，请重新选择非根节点')
+  }
+  if (Object.keys(input).length !== 1 || !Object.hasOwn(input,'revisions') || !Array.isArray(input.revisions)) {
+    throw Error('局部策划只接收节点修订列表')
+  }
+  const selected = new Set(scope)
+  const revisions = new Map<string, BlueprintRevision>()
+  const items: readonly BlueprintRevision[] = input.revisions
+  for (const item of items) {
+    const fields = {...item}
+    const {nodeId, name, memo} = fields
+    if (!selected.has(nodeId) || nodes.get(nodeId)?.kind === 'unknown' || revisions.has(nodeId) || Object.keys(fields).length < 2 ||
+      Object.keys(fields).some(key => !['nodeId','name','memo'].includes(key)) ||
+      ('name' in fields && (typeof name !== 'string' || !name.trim())) ||
+      ('memo' in fields && typeof memo !== 'string')) {
+      throw Error('局部策划仅允许选区内不重复的原节点名称和说明')
+    }
+    revisions.set(nodeId, fields)
+  }
+  function revise(node: ProjectBlueprintTreeNodeData): ProjectBlueprintTreeNodeData {
+    const edit = revisions.get(node.nodeId)
+    return {
+      ...node,
+      capability: {
+        ...node.capability,
+        ...(edit?.name === undefined ? {} : {name: edit.name}),
+        ...(edit?.memo === undefined ? {} : {description: edit.memo}),
+      },
+      ...(node.children ? {children: node.children.map(revise)} : {}),
+    }
+  }
+  const plan = planProjectBlueprintReplacement(before, before.children.map(revise), {projectId:before.projectId})
+  if (!plan.commands.length || plan.commands.some(command => command.kind !== 'update' ||
+    !revisions.has(command.nodeId) || Object.keys(command.fields).some(key => key !== 'name' && key !== 'memo'))) {
+    throw Error('局部策划没有有效差异或包含选区以外的变更')
+  }
+  return plan
+}
+
 /** 从原树保留所有未获准内容。只在变动的父级按正式排序键重排，绝不从候选复制子树。 */
 function reviewedChildren(before: ProjectBlueprintTreeData, proposed: ProjectBlueprintTreeData, accepted: Group) {
   const nodes = nodeIndex(before)

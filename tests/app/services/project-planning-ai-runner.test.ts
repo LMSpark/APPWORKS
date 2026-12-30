@@ -1004,6 +1004,77 @@ describe('runProjectPlanningAiSession', () => {
     }finally{factory.mockRestore()}
   })
 
+  it.each(['采纳并拒绝','越界','整树','过期选区','取消','空选区','未选行先改'])('原窗口局部重生 %s',async mode=>{
+    const editor=createEditor(),project=editor.project
+    const item=project.blueprintTree.children[0]!
+    project.replaceBlueprintChildren(['a','b','manual'].map((nodeId,i)=>({...item,nodeId,
+      navigation:{title:'同名',order:i+1,publishInMenu:false,showChildren:false,beginGroup:false},
+      capability:{name:'同名',description:`人工${nodeId}`}})))
+    project.markBlueprintClean('root')
+    const tree=project.blueprintTree, rows=createBlueprintRuntimeDataSet('demo',tree).snapshotRows()
+    const fixture=createBlueprintRuntimeDataSet('demo',tree,{sharedRows:rows})
+    const owner=new BlueprintWorkspaceDataView(fixture.dataSet,'demo',()=>undefined)
+    project.replaceBlueprintTree(await owner.loadProjectTree())
+    project.markBlueprintClean('root')
+    const ids=['b','a']
+    if(mode==='空选区'){
+      expect(()=>capturePlanningReview(project,[])).toThrow()
+      expect(()=>capturePlanningReview(project,['homepage_root'])).toThrow()
+      return
+    }
+    const review=capturePlanningReview(project,ids)
+    ids.push('manual')
+    expect(review.nodes.map(n=>n.nodeId)).toEqual(['a','b'])
+    if(mode==='过期选区'||mode==='未选行先改'){
+      const row=rows.find(r=>r['rowid']===(mode==='过期选区'?'a':'manual'))!
+      row['memo']='人工最新'
+      await owner.loadProjectTree()
+    }
+    const decide=vi.fn<PlanningReviewer>(async ({commands})=>{
+      if(mode==='取消')return 'cancel'
+      expect(commands.map(c=>c.nodeId)).toEqual(['a','b'])
+      return {decisions:commands.map(command=>command.nodeId==='a'
+        ?{command,decision:'revise',revision:{memo:'确认修订'}}:{command,decision:'reject'}),confirm:async()=>'submit'}
+    })
+    if(mode!=='过期选区')mocks.projectPlanningRun.mockImplementationOnce(async()=>{
+      const binding=mocks.activateProjectPlanningAgentWorkflow.mock.calls.at(-1)?.[0]
+      if(!binding)throw Error('缺少局部策划工作流')
+      const root=resolveProjectPlanningDomainRoot(binding,{moduleInstanceId:'demo'})
+      expect(root.findNodeById('manual')).toBeNull()
+      expect(()=>root.blueprintTree).toThrow()
+      expect(root.completeProjectPlanning().ok).toBe(false)
+      if(mode==='整树')await root.replaceBlueprintChildren([])
+      const applied=await root.revisePlanningNodes({revisions:[
+        {nodeId:'a',memo:'拟修改'},{nodeId:mode==='越界'?'manual':'b',memo:'拟拒绝'},
+      ]})
+      expect(applied).toEqual({nodeIds:['a']})
+      const next=resolveProjectPlanningDomainRoot(binding,{moduleInstanceId:'demo'})
+      expect(next.completeProjectPlanning()).toMatchObject({ok:true,nodeCount:1,blueprintKinds:['page']})
+      expect(JSON.stringify(next.completeProjectPlanning())).not.toContain('manual')
+      return createRunResult()
+    })
+    const pending=runProjectPlanningAiSession({editor,dialog:{isCurrent:()=>true,review},blueprintDataView:owner,
+      saveBlueprintAfterRun:true,reviewBlueprintChanges:decide})
+    if(mode==='采纳并拒绝'||mode==='未选行先改'){
+      const result=await pending
+      expect(result.savedBlueprint).toBe(true)
+      expect(result.confirmedObjects).toEqual([{nodeId:'a',kind:'update',fields:['memo']}])
+      expect(result.input.blueprintNodes.map(item=>item.nodeId)).toEqual(['a','b'])
+      expect(result.matchesConfirmedPlan?.(project,'a')).toBe(true)
+      expect(result.matchesConfirmedPlan?.(project,'b')).toBe(false)
+      expect(result.matchesConfirmedPlan?.(project,'manual')).toBe(false)
+      expect(fixture.readWriteCount()).toBe(1)
+      const reopened=createBlueprintRuntimeDataSet('demo',tree,{sharedRows:rows})
+      const readback=await new BlueprintWorkspaceDataView(reopened.dataSet,'demo',()=>undefined).loadProjectTree()
+      expect(readback.children.map(n=>n.capability.description)).toEqual(['确认修订','人工b',mode==='未选行先改'?'人工最新':'人工manual'])
+      expect(reopened.save).not.toHaveBeenCalled()
+    }else{
+      await expect(pending).rejects.toThrow(/选区|范围|未采纳|材料|确认/u)
+      expect(decide).toHaveBeenCalledTimes(mode==='取消'?1:0)
+      expect(fixture.save).not.toHaveBeenCalled()
+    }
+  })
+
   it.each(['修改并插入','只调整模块顺序'])('工作台交给页面的来源只含获准节点，不扩到子树 %s',async mode=>{
     const editor=createEditor()
     const {nodeId,children}=editor.project.blueprintTree

@@ -573,6 +573,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
   const planningRequirement = ref('')
   const planningReview = shallowRef<ReturnType<typeof capturePlanningReview>>()
   const planningAdjustment = shallowRef<PlanningAdjustment>()
+  const planningTargets = computed(() => planningReview.value?.targets ?? [])
   const planningNodes = computed(() => planningReview.value?.nodes ?? [])
   const {planningToolChecks,releaseToolChecks} = createPlanningToolChecks({
     currentDialog:()=> !disposed && options.projectPlanningDocumentImportDialogVisible.value ? planningDialogRevision.value : undefined,
@@ -728,12 +729,12 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     return true
   }
 
-  async function runProjectPlanningDocumentImportAi(): Promise<void> {
+  async function runProjectPlanningDocumentImportAi(scopeNodeIds?: readonly string[]): Promise<void> {
     if (hasActiveWorkflow() ||
       options.projectPlanningDocumentUploading.value || !options.projectPlanningDocumentImportDialogVisible.value) return
     if (!canStartPlanning()) return
-    const review = planningReview.value
-    if (!matchesOpenedPlan || !review) return
+    const opened = planningReview.value
+    if (!matchesOpenedPlan || !opened) return
     if (!matchesOpenedPlan()) {
       reportPlanning('工作区或蓝图版本已变化，请重新打开策划窗口并重新确认', 'warning', true)
       return
@@ -742,6 +743,13 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     const scope = options.currentScopeKey()
     const dialog = planningDialogRevision.value
     const project = workspace.project
+    let review: typeof opened
+    try {
+      review = scopeNodeIds === undefined ? opened : capturePlanningReview(project, scopeNodeIds)
+    } catch {
+      reportPlanning('选区与原蓝图不一致，请重新打开策划窗口并选择节点', 'warning', true)
+      return
+    }
     const revision = project.revision
     const material = project.readProjectPlanningInput()
     const attachmentRef = material.planningAttachmentRef?.trim()
@@ -852,7 +860,8 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         : undefined
       const details = result.confirmedObjects?.map(item =>
         `${item.kind} ${item.nodeId}（${item.fields.join('、')}）`).join('，')
-      reportResult(`项目策划完成，项目蓝图已保存${details
+      const saved = review.scopeNodeIds ? '所选节点中已采纳的修改已保存' : '项目策划完成，项目蓝图已保存'
+      reportResult(`${saved}${details
         ? ` · 工作区修订 ${revision} · 原命令逐项已回读 ${details} · 服务版本未核` : ''}`, 'success')
       closeProjectPlanningDocumentImportDialog()
     } catch (error) {
@@ -886,7 +895,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     assertCandidateRecovery,
     pageAiReview,
     planningRequirement,
-    planningNodes,
+    planningNodes, planningTargets,
     planningAdjustment,
     planningFeedback,
     planningToolChecks,

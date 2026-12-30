@@ -449,7 +449,7 @@ function planningTaskPrompt(input: JsonParams, binding?: PlanningTaskBinding): s
   const parsed = createProjectPlanningPromptInput(input, binding?.scopedPlanning)
   const original = binding?.planningInput
   if (original) assertPlanningMaterials(input, original)
-  return createProjectPlanningSystemPrompt(original ?? parsed, binding?.scopedPlanning !== undefined)
+  return createProjectPlanningSystemPrompt(original ?? parsed, binding?.scopedPlanning?.intent === 'revise' ? 'revise' : binding?.scopedPlanning !== undefined)
 }
 
 /** 正式运行时使用宿主选定的页面任务，定义预览仍可独立校验输入。 */

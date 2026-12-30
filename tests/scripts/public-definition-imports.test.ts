@@ -14,7 +14,7 @@ import {expect, expectTypeOf, it} from 'vitest'
 import type {ExcelTargetBinding} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/submission'
 import type {readRegisteredRecords} from '@/platform-adapters/data-space/registered-table'
 import {isJsonLiteralValue,parseJsonValue} from '@spark-appworks/spark-json-document'
-import {groupBlueprintChanges,selectBlueprintChanges,type ApprovedBlueprintPlan,type BlueprintChangeDecision,type ProjectBlueprintReplacementPlan,captureBlueprintReceipt,type BlueprintReceiptCheck,type BlueprintSaveReceipt,type BlueprintCandidateCommand, blueprintObservation, captureBlueprintUpdates, readBlueprintBatch, BLUEPRINT_NAVIGATION_OPEN_MODES, isRootBlueprintParent, prepareScenarioDefinitionSave} from '@spark-appworks/spark-project-model'
+import {planBlueprintRevisions,type BlueprintRevisions,groupBlueprintChanges,selectBlueprintChanges,type ApprovedBlueprintPlan,type BlueprintChangeDecision,type ProjectBlueprintReplacementPlan,captureBlueprintReceipt,type BlueprintReceiptCheck,type BlueprintSaveReceipt,type BlueprintCandidateCommand, blueprintObservation, captureBlueprintUpdates, readBlueprintBatch, BLUEPRINT_NAVIGATION_OPEN_MODES, isRootBlueprintParent, prepareScenarioDefinitionSave} from '@spark-appworks/spark-project-model'
 
 it('imports the JSON scalar contract used by ClassModel through the package root', () => {
   expect(parseJsonValue('9007199254740993',{unsafeInteger:'string'})).toBe('9007199254740993')
@@ -71,7 +71,12 @@ it('requires registered fields and typed domain receipts at the public boundary'
   expectTypeOf<ReturnType<AiToolReceiptReview['matchesOwner']>>().toEqualTypeOf<boolean>()
   expectTypeOf<Omit<Reader,'guard'>>().not.toExtend<Reader>()
   expectTypeOf<Omit<Reader,'scenarioId'>>().not.toExtend<Reader>()
-  expectTypeOf<Parameters<typeof groupBlueprintChanges>[0]>().toEqualTypeOf<ProjectBlueprintReplacementPlan['commands']>()
+  expectTypeOf<Parameters<typeof planBlueprintRevisions>[2]>().toEqualTypeOf<BlueprintRevisions>()
+    type BlueprintRevision = BlueprintRevisions['revisions'][number]
+    expectTypeOf<{nodeId:string}>().not.toExtend<BlueprintRevision>()
+    expectTypeOf<{name:string}>().not.toExtend<BlueprintRevision>()
+    expectTypeOf<{nodeId:string;memo:number}>().not.toExtend<BlueprintRevision>()
+    expectTypeOf<Parameters<typeof groupBlueprintChanges>[0]>().toEqualTypeOf<ProjectBlueprintReplacementPlan['commands']>()
   expectTypeOf<Parameters<typeof selectBlueprintChanges>[2]>().toEqualTypeOf<readonly BlueprintChangeDecision[]>()
   expectTypeOf<ReturnType<typeof selectBlueprintChanges>>().toEqualTypeOf<ApprovedBlueprintPlan>()
   expectTypeOf<Omit<BlueprintChangeDecision, 'command'>>().not.toExtend<BlueprintChangeDecision>()

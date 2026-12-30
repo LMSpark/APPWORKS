@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import { groupBlueprintChanges, planProjectBlueprintReplacement, selectBlueprintChanges,
+import { ProjectBlueprint, planBlueprintRevisions, groupBlueprintChanges, planProjectBlueprintReplacement, selectBlueprintChanges,
   type ProjectBlueprintTreeData, type ProjectBlueprintTreeNodeData, type ProjectBlueprintReplacementPlan } from '../../index'
 
 const projectId = 'project'
@@ -135,5 +135,38 @@ describe('本次人工决定与重算后的蓝图', () => {
     const kept = selectBlueprintChanges(current,plan,choose(plan,'d'))
     expect(kept.commands.map(item => item.nodeId)).toEqual(['d'])
     expect(kept.expectedTree.children[0]?.children?.map(item => item.nodeId)).toEqual(['item','left'])
+  })
+})
+
+describe('局部重生成只允许原选区文字',()=>{
+  const child={...node('page','module',1),capability:{name:'同名',description:'人工子页'}}
+  const moduleNode={...node('module','root',1),kind:'module' as const,children:[child]}
+  const other={...node('other','root',2),capability:{name:'同名',description:'范围外人工说明'}}
+  const original=root([moduleNode,other])
+  const valid={nodeId:'module',memo:'新说明'}
+  it('模块改说明保留人工子页、同名节点和显示配置，脚本结果不带整树',()=>{
+    const plan=planBlueprintRevisions(original,['module'],{revisions:[valid]})
+    expect(plan.commands).toMatchObject([{nodeId:'module',kind:'update',fields:{memo:'新说明'}}])
+    expect(plan.expectedTree.children[0]?.children).toEqual([child])
+    expect(plan.expectedTree.children[1]).toEqual(other)
+    const project=new ProjectBlueprint({projectId})
+    project.replaceBlueprintTree(original)
+    expect(project.revisePlanningNodes({revisions:[valid]})).toEqual({nodeIds:['module']})
+    expect(project.readBlueprintNodePlanningInput('module').requirement).toBe('新说明')
+    expect(project.readBlueprintNodePlanningInput('page').requirement).toBe('人工子页')
+    expect(original.children[0]?.capability.description).toBeUndefined()
+  })
+  it.each(['root','other','page','hidden',' module '])('拒绝越界或无效节点 %s',nodeId=>{
+    expect(()=>planBlueprintRevisions(original,['module'],{revisions:[valid,{nodeId,memo:'错位'}]})).toThrow()
+  })
+  it('无效选区、空差异、重复项和夹带结构字段均不得生成计划',()=>{
+    for(const ids of [[],['root'],['module','missing'],['module','module']]){
+      expect(()=>planBlueprintRevisions(original,ids,{revisions:[valid]})).toThrow()
+    }
+    for(const revision of [valid,{...valid,prowid:'page'},{...valid,name:' '},{...valid,FunOrderValue:2}]){
+      const revisions=revision===valid?[valid,valid]:[revision]
+      expect(()=>planBlueprintRevisions(original,['module'],{revisions})).toThrow()
+    }
+    expect(()=>planBlueprintRevisions(original,['module'],{revisions:[{nodeId:'module',name:'module'}]})).toThrow()
   })
 })

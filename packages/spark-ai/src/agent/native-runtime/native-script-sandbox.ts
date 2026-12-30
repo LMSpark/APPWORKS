@@ -81,7 +81,21 @@ function readOriginalToolFailure(error: unknown): AiAgentToolResult<unknown> | u
 }
 
 async function runScript(script: string, context: AiNativeScriptSandboxContext): Promise<unknown> {
-  const contextWithSelf: Record<string, unknown> = { ...context }
+  // 模型属性可能拒绝读取。只转接原上下文公开的键，不能在启动脚本时展开全部属性。
+  const contextWithSelf: Record<string, unknown> = {}
+  // 首次读取时才取得本脚本的局部投影。同一脚本再次访问复用该对象，不能丢失其局部编辑。
+  const local = new Map<string, unknown>()
+  for (const key of Object.keys(context)) {
+    if (key === 'ctx') continue
+    Object.defineProperty(contextWithSelf, key, {
+      enumerable: true,
+      get() {
+        if (!local.has(key)) local.set(key, context[key])
+        return local.get(key)
+      },
+      set(value: unknown) { local.set(key, value) },
+    })
+  }
   contextWithSelf['ctx'] = contextWithSelf
   const source = [
     'return (async function () {',

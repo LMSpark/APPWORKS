@@ -654,8 +654,7 @@ export function useDevState() {
     capturePageAiDecisions,
     hasUnresolvedPageAiFiles,
     pageAiReview,
-    planningRequirement,
-    planningNodes, planningAdjustment,
+    planningRequirement, planningNodes, planningTargets, planningAdjustment,
     planningFeedback,
     planningToolChecks,
     openProjectPlanningDocumentImportDialog,
@@ -962,7 +961,8 @@ export function useDevState() {
     /** 检查由智能任务产生的文件是否仍需处理。 */ hasUnresolvedPageAiFiles,
     pageAiReview,
     /** 送交策划任务的业务要求。 */ planningRequirement,
-    /** 本窗口已展示的节点需求和引用，重新确认后才换用正式查询的新材料。 */ planningNodes,
+    /** 原窗口默认送审的材料。 */ planningNodes,
+    /** 局部重新生成的可选非根节点，含空说明节点。 */ planningTargets,
     /** 当前待审蓝图的名称和说明，返回审批前不进入保存。 */ planningAdjustment,
     /** 本轮项目策划的审查意见。 */ planningFeedback,
     /** 本工作区未获回执的工具消息，只读核对，不重发。 */ planningToolChecks,
@@ -988,7 +988,7 @@ export function useDevState() {
     /** 当次个人资料登记与核对结果。 */ planningFileReview,
     /** 只按原回执核对，不重新上传。 */ recheckPlanningFile,
     /** 显式登记本人文件或核对已有原件。 */ handleProjectPlanningDocumentFileSelected,
-    /** 以已登记附件为输入运行策划导入。 */ runProjectPlanningDocumentImportAi,
+    /** 以已确认需求和附件发起整项策划或所选节点的局部修改。 */ runProjectPlanningDocumentImportAi,
     /** 按当前项目准备蓝图与编辑会话。 */ initialize,
   }
 }

@@ -250,6 +250,34 @@ describe('项目策划附件与人工采纳', () => {
     }finally{scope.stop()}
   })
 
+  it('原策划窗口可指定没有说明的节点，重开后不能沿用旧选区或回退提交全树', async () => {
+    const projectId='APP-A'
+    const fixture=createBlueprintRuntimeDataSet(projectId,blueprintRoot([
+      node('one','同名','cfg:one',projectId,'按原件派单'),node('two','同名','cfg:two',projectId,''),
+    ],projectId))
+    mockBlueprintScenarioFixture(fixture.dataSet)
+    const scope=effectScope(), state=scope.run(()=>useDevState())!
+    const runner=vi.spyOn(planningRunner,'runProjectPlanningAiSession').mockRejectedValue(Error('本次未采纳'))
+    login.userId='U'
+    try {
+      await state.openEditingProject({projectId},{force:true})
+      getAppProjectBlueprintWorkspace({projectId}).project.replaceProjectInfo({description:'工单'})
+      state.openProjectPlanningDocumentImportDialog()
+      expect(state.planningNodes.value.map(item=>item.nodeId)).toEqual(['one'])
+      expect(state.planningTargets.value.map(item=>item.nodeId).sort()).toEqual(['one','two'])
+      await state.runProjectPlanningDocumentImportAi(['two'])
+      const review=runner.mock.calls[0]?.[0].dialog?.review
+      expect(review?.scopeNodeIds).toEqual(['two'])
+      expect(review?.nodes.map(item=>item.nodeId)).toEqual(['two'])
+      state.closeProjectPlanningDocumentImportDialog()
+      state.openProjectPlanningDocumentImportDialog()
+      await state.runProjectPlanningDocumentImportAi([])
+      expect(state.planningFeedback.value?.requiresReopen).toBe(true)
+      expect(runner).toHaveBeenCalledOnce()
+      expect(fixture.save).not.toHaveBeenCalled()
+    } finally {runner.mockRestore();login.userId='';scope.stop()}
+  })
+
   it('项目需求不变时，新出现的节点材料也须重开确认，不能直接交给 Agent',async()=>{
     const projectId='APP-A'
     const fixture=createBlueprintRuntimeDataSet(projectId,blueprintRoot([node('one','同名','cfg:one',projectId,'按原件派单')],projectId))

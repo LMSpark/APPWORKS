@@ -849,6 +849,13 @@ it.each(['项目需求', '项目附件', '节点需求', '节点附件', '场景
     const scopedPlanning = createScopedPlanningFacade(editor.project, input)
     const scoped = createAppAgentWorkflowRuntimeBindings({projectPlanning: {scopedPlanning, getProjectPlanningEditor: () => editor}})
     expect(scoped.systemPromptInterpolator(task)).toContain('登记工单')
+    expect(scoped.systemPromptInterpolator(task)).not.toContain('revisePlanningNodes')
+    const revise = createAppAgentWorkflowRuntimeBindings({projectPlanning: {
+      ...binding, scopedPlanning: createScopedPlanningFacade(editor.project, input, 'revise'),
+    }})
+    expect(revise.systemPromptInterpolator(task)).toContain('return await this.revisePlanningNodes')
+    expect(revise.systemPromptInterpolator(task)).not.toContain('replaceBlueprintChildren')
+    expect(() => revise.systemPromptInterpolator({...task, input: changed})).toThrow()
     const mismatch = mode === '遗漏节点' ? '策划任务身份' : '本轮策划材料'
     expect(() => scoped.systemPromptInterpolator({...task, input: changed})).toThrow(mismatch)
     const replaced = createAppAgentWorkflowRuntimeBindings({projectPlanning: {...binding, scopedPlanning, planningInput: changed}})

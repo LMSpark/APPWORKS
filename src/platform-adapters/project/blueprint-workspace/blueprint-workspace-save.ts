@@ -177,6 +177,18 @@ export class BlueprintWorkspaceSave {
     })
   }
 
+  /** 采纳未应用后结束原命令。旧指令不得接管新日志或代交后来编辑。 */
+  private retireRejectedApproval(receipt:BlueprintReceiptCheck):void{
+    if(this.ledger.receipt!==receipt)return
+    const outcome=receipt.discardRejectedDraft(this.view)
+    if(outcome==='unresolved')return
+    this.ledger.clear()
+    if(outcome==='retained'){
+      this.ledger.blockStage()
+      throw Error('原蓝图命令明确未应用，草稿已变化或未能撤销，已保留，请人工核对')
+    }
+  }
+
   /** 仅当原日志中的唯一视图和行集均匹配时查询原回执。失败或计数异常只能观察现值。 */
   private async verifyUpdateReceipt(updates:BlueprintUpdateBatch):Promise<void>{
     const receipt=this.ledger.receipt
@@ -184,7 +196,7 @@ export class BlueprintWorkspaceSave {
       const state=await receipt.verify(this.view)
       if(this.ledger.updates!==updates)throw Error('原蓝图修改批次已变化')
       if(state==='not-applied'){
-        this.ledger.clear()
+        this.retireRejectedApproval(receipt)
         throw Error('蓝图修改明确未应用，请重新核对后办理')
       }
       if(state==='confirmed')this.#acceptedReceiptPending=true
@@ -313,7 +325,7 @@ export class BlueprintWorkspaceSave {
         const state=await original.verify(this.view)
         if(original!==this.ledger.receipt)throw Error('原移动批次已变化')
         if(state==='not-applied'){
-          this.ledger.clear()
+          this.retireRejectedApproval(original)
           throw Error('原移动明确未应用，请重新核对')
         }
         if(state!=='confirmed')throw Error('原移动回执仍待核验')
@@ -474,7 +486,8 @@ export class BlueprintWorkspaceSave {
     this.#publicationAwaitingReceipt = progress !== undefined
     const save = () => this.dataSet.saveChanges({applyEditingRows: false,
       views: [{tableName: this.view.tableName, viewId: this.view.viewId, ids: changedIds}]})
-    const result = await (receipt?receipt.observe(this.view,changedIds,save):save()).catch(error => {
+    const result = await (receipt?receipt.observe(this.view,changedIds,save)
+      .finally(()=>this.retireRejectedApproval(receipt)):save()).catch(error => {
       if (!this.host.hasUnconfirmedSave() && (error instanceof SparkData.DataSetSavePreflightError
         || (progress && (error instanceof SparkData.DataSpaceApiError || (error instanceof LowcodeApiError && error.code !== 0))))) {
         this.#publicationAwaitingReceipt = false

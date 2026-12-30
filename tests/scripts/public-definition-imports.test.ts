@@ -343,6 +343,13 @@ it('策划批次接收方、目标键和原回执来源不能省略',()=>{
   expectTypeOf<Omit<Input,'commands'>>().not.toExtend<Input>()
   expectTypeOf<Parameters<Input['receive']>[0]>().toEqualTypeOf<BlueprintSaveReceipt>()
   expectTypeOf<BlueprintSaveReceipt['source']>().toEqualTypeOf<'direct'|'verified'>()
-  expectTypeOf<Omit<BlueprintSaveReceipt,'updatedNodeIds'>>().not.toExtend<BlueprintSaveReceipt>()
-  expectTypeOf<Omit<BlueprintSaveReceipt,'createdNodeIds'>>().not.toExtend<BlueprintSaveReceipt>()
+  type Saved=Extract<BlueprintSaveReceipt,{state:'confirmed'}>
+  type Rejected=Extract<BlueprintSaveReceipt,{state:'not-applied'}>
+  expectTypeOf<BlueprintSaveReceipt['state']>().toEqualTypeOf<'confirmed'|'not-applied'>()
+  expectTypeOf<Omit<Saved,'updatedNodeIds'>>().not.toExtend<BlueprintSaveReceipt>()
+  expectTypeOf<Omit<Saved,'createdNodeIds'>>().not.toExtend<BlueprintSaveReceipt>()
+  expectTypeOf<Omit<Saved,'state'>>().not.toExtend<BlueprintSaveReceipt>()
+  expectTypeOf<Omit<Rejected,'rejectedNodeIds'>>().not.toExtend<BlueprintSaveReceipt>()
+  expectTypeOf<Rejected['rejectedNodeIds']>().toEqualTypeOf<readonly string[]>()
+  expectTypeOf<Rejected>().not.toHaveProperty('createdNodeIds')
 })

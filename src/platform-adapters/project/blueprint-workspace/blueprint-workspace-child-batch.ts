@@ -2,7 +2,7 @@
  * @module app:lowcode/project/blueprint-workspace/blueprint-workspace-child-batch
  * 职责：多个叶节点新增、新增加更新的单批 DataSet 提交，以及未知/未应用/阻断回执的原批核验；独占原批命令快照 `#pendingChildBatch`。
  * 边界：只经同一蓝图 DataView 与 DataSet 保存；共享状态经 BlueprintChildBatchHost 与未确认账本读写；
- * unknown 只核验原提交且不自动重发，not-applied 仅在原快照与权限未变时重放同一批，blocked 不放行任何重放。
+ * unknown 只核验原提交且不自动重发，AI 批明确未应用后退回人工决定，普通批重试须核原快照与权限，blocked 不放行任何重放。
  * AI用途：多个叶子一起提交时冻结原命令；结果未知时核验原批，避免重复新增。
  */
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
@@ -305,8 +305,11 @@ export class BlueprintWorkspaceChildBatch {
         const state=await original.receipt.verify(this.view)
         if(this.#pendingChildBatch!==original)throw Error('原蓝图批次已变化')
         if(state==='unknown')throw Error('原批新增回执待核验')
-        this.#pendingChildBatch=Object.freeze({...original,state:state==='confirmed'?'accepted':'not-applied'})
-        if(state==='not-applied')throw Error('原批新增明确未应用，请重新核对')
+        if(state==='not-applied'){
+          this.retireRejectedBatch(original)
+          throw Error('原批新增明确未应用，请重新核对')
+        }
+        this.#pendingChildBatch=Object.freeze({...original,state:'accepted'})
       }else await this.dispatchPendingChildBatch(original)
     }
     const pending=this.#pendingChildBatch
@@ -359,6 +362,17 @@ export class BlueprintWorkspaceChildBatch {
     }))
   }
 
+  private retireRejectedBatch(pending:PendingChildCreateBatch):boolean{
+    const outcome=pending.receipt?.discardRejectedDraft(this.view)
+    if(!outcome||outcome==='unresolved')return false
+    this.#pendingChildBatch=undefined
+    if(outcome==='retained'){
+      this.ledger.blockStage()
+      throw Error('原批新增明确未应用，草稿已变化或未能撤销，已保留，请人工核对')
+    }
+    return true
+  }
+
   private async dispatchPendingChildBatch(pending:PendingChildCreateBatch):Promise<void>{
     const captured=this.#pendingChildBatch
     if(captured!==pending)throw new Error('蓝图 DataView 原批次在派发前已变化')
@@ -369,8 +383,8 @@ export class BlueprintWorkspaceChildBatch {
       if(this.#pendingChildBatch!==pending)throw new Error('蓝图 DataView 原批次回执身份已变化')
       this.#pendingChildBatch=Object.freeze({...pending,state:'accepted'})
     }catch(error){
-      if(this.#pendingChildBatch===pending){
-        const state=error instanceof Error&&error.message.includes('SPARK_SAVE_NOT_APPLIED')?'not-applied'
+      if(this.#pendingChildBatch===pending&&!this.retireRejectedBatch(pending)){
+        const state=!pending.receipt&&error instanceof Error&&error.message.includes('SPARK_SAVE_NOT_APPLIED')?'not-applied'
           :error instanceof Error&&error.message.startsWith('蓝图 DataView 批次回执计数不完整')?'blocked'
             :this.host.hasUnconfirmedSave()?'unknown':'blocked'
         this.#pendingChildBatch=Object.freeze({...pending,state})

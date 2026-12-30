@@ -945,6 +945,33 @@ describe('runProjectPlanningAiSession', () => {
     expect(editor.project.blueprintDirty).toBe(false)
   })
 
+  it.each([true,false])('原批被拒后即使工具截获异常也必须交付未应用结论 %s',async caught=>{
+    const editor=createEditor()
+    editor.project.markBlueprintClean('root')
+    const fixture=createBlueprintRuntimeDataSet('demo',editor.project.blueprintTree,{},false,true)
+    const owner=new BlueprintWorkspaceDataView(fixture.dataSet,'demo',()=>undefined)
+    const tree=await owner.loadProjectTree()
+    mocks.projectPlanningRun.mockImplementationOnce(async()=>{
+      const activation=mocks.activateProjectPlanningAgentWorkflow.mock.calls.at(-1)?.[0]
+      if(!activation)throw Error('缺少正式策划工作流')
+      const root=resolveProjectPlanningDomainRoot(activation,{moduleInstanceId:'demo'})
+      const child=tree.children[0]!
+      try{
+        await root.replaceBlueprintChildren({children:[{...child,capability:{...child.capability,description:'新说明'}}]})
+      }catch(error){if(!caught)throw error}
+      return createRunResult()
+    })
+    const run=runProjectPlanningAiSession({editor,blueprintDataView:owner,reviewBlueprintChanges:async()=>true,saveBlueprintAfterRun:true})
+    await expect(run).rejects.toThrow('明确未应用')
+    await expect(run).rejects.toMatchObject({__sparkAiDeliveryExtras:{delivery:{
+      status:'failed',requestId:expect.any(String),candidateId:expect.any(String),artifacts:[],
+    }}})
+    expect(fixture.save).toHaveBeenCalledOnce()
+    expect(fixture.readWriteCount()).toBe(0)
+    expect(owner.hasPendingBlueprintCommand).toBe(false)
+    expect(owner.dirty).toBe(false)
+  })
+
   it.each(['caught','hostError','aborted','unknown'])('keeps DataView receipt pending even when dirtyTracking is clear (%s)', async mode => {
     const adapter = createAiRunAdapter()
     const editor = createEditor('demo')

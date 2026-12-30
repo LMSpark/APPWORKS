@@ -105,7 +105,9 @@ export function createPlanningToolChecks(host:PlanningCheckHost) {
         const follow = {reply:'已查到后续答复',tools:'已查到下一组工具指令',unknown:'后续消息待核'} as const
         const nodeLabels={matched:'现值相符',unreadable:'不可读取',identity:'身份不符',missing:'未查到',duplicate:'不唯一',different:'字段不符'}
         const receipt=result.blueprintReceipt==='confirmed'?'原批保存回执已核实。':'原批保存回执待核。'
-        const observed=nodes===undefined?'':receipt+(nodes===null?'节点独立回读未完成。':
+        const observed=result.blueprintReceipt==='not-applied'
+          ?`原批明确未应用（${result.rejectedNodeIds.join('、')}），请核对当前草稿并重新审查。`
+          :nodes===undefined?'':receipt+(nodes===null?'节点独立回读未完成。':
           `节点核对：${nodes.map(node=>`${node.nodeId} ${nodeLabels[node.state]}`).join('，')}。`)
         const chain=next==='tools'?(replyObserved?'，连续工具组后已有答复':'，后续答复待核'):''
         const origin=result.origin==='interrupted'?'与原需求之间的工具记录不连续。':

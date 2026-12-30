@@ -21,7 +21,7 @@ import type {
 import type { AiAgentHost, AiAgentToolCallOrigin, AiAgentToolCallRecord } from '@spark-appworks/spark-ai/agent'
 import { createAiAgentHost } from '@spark-appworks/spark-ai/agent'
 import { blueprintObservation } from '@spark-appworks/spark-project-model'
-import type { ProjectBlueprint, ProjectBlueprintTreeNodeData, ProjectWorkspace } from '@spark-appworks/spark-project-model'
+import type { BlueprintSaveReceipt, ProjectBlueprint, ProjectBlueprintTreeNodeData, ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import {
   buildProjectPlanningAgentInput, filterBlueprintPlanningRunNodes,
@@ -181,14 +181,14 @@ async function runBoundPlanningSession(
     throw new Error('策划窗口必须使用原蓝图视图和已确认材料')
   }
   // 原批保存已证与整次策划完成各自记录。每次运行仅可接受一个蓝图写命令。
-  let receiptAccepted=false
+  const originalReceipt:{state:BlueprintSaveReceipt['state']|'unconfirmed'}={state:'unconfirmed'}
   let dataViewBlueprintSaved: boolean | undefined
   const receive = command.events?.onToolReceiptMissing
   const receiptData = dataViewOwner?.dataSet
   const scenarioId = receiptData?.scenarioId
   const receipt = receive && receiptData && scenarioId ? {
     projectId,requestId,
-    blueprintStatus:()=>!receiptAccepted?'unconfirmed' as const:dataViewBlueprintSaved?'complete' as const:'accepted' as const,
+    blueprintStatus:()=>originalReceipt.state==='confirmed'&&dataViewBlueprintSaved?'complete' as const:originalReceipt.state,
     receive:(review:AgentToolReceipt) => receive({...review,projectId,requestId}), scenarioId, guard: () => {
       if (receiptData.destroyed || dataViewOwner.dataSet !== receiptData || receiptData.scenarioId !== scenarioId ||
         editor.project.projectId !== projectId) throw Error('原策划工作区已失效')
@@ -309,7 +309,9 @@ async function runBoundPlanningSession(
     getDataViewCompletionResult: (completionProjectId) => dataViewCompletionSnapshot?.projectId === completionProjectId
       ? dataViewCompletionSnapshot.result
       : undefined,
-    onBlueprintReceipt:proof=>{if(proof.projectId===projectId)receiptAccepted=true},
+    onBlueprintReceipt:proof=>{
+      if(proof.projectId===projectId&&commandState.started&&originalReceipt.state==='unconfirmed')originalReceipt.state=proof.state
+    },
     onDataViewCompletionConfirmed: (completionProjectId, result) => {
       if (completionProjectId !== projectId) throw new Error('项目策划 DataView completion snapshot 项目身份不匹配')
       dataViewCompletionSnapshot = { projectId: completionProjectId, result }
@@ -372,6 +374,10 @@ async function runBoundPlanningSession(
 
   // 即使脚本捕获异常，宿主仍须报告原命令已保存、工作区未同步。
   if (deliveryConflict) throw deliveryConflict
+  if(originalReceipt.state==='not-applied'){
+    const message='原蓝图命令明确未应用，请核对当前草稿并重新审查，勿重发原操作。'
+    throw createAiDeliveryFailureError(message,{...origin(),mode:'manual',status:'failed',message,artifacts:[]})
+  }
   // 仅原命令的待核验状态能证明有未结结果，人工编辑同样会令视图变脏。
   const owner = commandState.started && !dataViewBlueprintSaved ? dataViewOwner : undefined
   const receiptUnknown = owner?.hasUnconfirmedSave === true

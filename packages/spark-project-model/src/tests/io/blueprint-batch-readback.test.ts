@@ -144,26 +144,28 @@ it('只接收采纳时的原命令集，拒绝替换、漏项、额外动作和�
   }
   expect(receive).not.toHaveBeenCalled()
   await track.observe(view,['B','A'],submit)
-  expect(receive).toHaveBeenCalledWith({projectId:'P',source:'direct',createdNodeIds:['A'],updatedNodeIds:['B']})
+  expect(receive).toHaveBeenCalledWith({projectId:'P',state:'confirmed',source:'direct',createdNodeIds:['A'],updatedNodeIds:['B']})
   await expect(track.observe(view,['B','A'],submit)).rejects.toThrow()
   expect(submit).toHaveBeenCalledOnce()
   expect(receive).toHaveBeenCalledOnce()
 })
 
-it.each(['original','changed','wrong-rows','wrong-view','not-applied','partial','unverified','mixed'])('仅按原次保存日志核验迟回 %s',async mode=>{
+it.each(['original','changed','wrong-rows','wrong-view','not-applied','contradiction','wrong-rejection','partial','unverified','mixed'])('仅按原次保存日志核验迟回 %s',async mode=>{
   const {ds,view,track,receive,item}=receiptFixture()
   const entry={tableName:view.tableName,viewId:view.viewId,ids:['B','A'],resourceType:undefined,owner:'database',
     state:'unknown',completed:false,confirmedCount:0,originalError:undefined} as const
   const journal={...ds.saveJournal,batchId:'one',views:[entry],currentRecoverableAction:'verify-original-receipt'} as const
-  const lookup=vi.spyOn(ds,'saveJournal','get').mockReturnValue(journal)
+  const lookup=vi.spyOn(ds,'saveJournal','get').mockReturnValueOnce(ds.saveJournal).mockReturnValue(journal)
   const lost=vi.spyOn(view,'hasUnconfirmedSave','get').mockReturnValue(false)
   const send=vi.fn(async()=>{lost.mockReturnValue(true);throw Error('lost')})
   await expect(track.observe(view,['A','B'],send)).rejects.toThrow('lost')
   const applied={...entry,state:'applied' as const,confirmedCount:mode==='mixed'?1:2,completed:true}
+  const rejected=mode==='not-applied'||mode==='wrong-rejection'
   const verify=vi.spyOn(ds,'verifyViewSave').mockResolvedValue({
-    journal:{...journal,completed:true,views:[applied],currentRecoverableAction:'none'},
-    settlement:mode==='not-applied'?'not-applied':mode==='partial'?'partial':'confirmed',
-    draftCleanup:'untouched',journalReleased:false,readbacks:[],confirmedViewResults:mode==='unverified'?[]:[item],
+    journal:rejected?{...journal,views:[{...entry,state:'not-applied',ids:mode==='wrong-rejection'?['X','A']:entry.ids}],
+      currentRecoverableAction:'discard-not-applied'}:{...journal,completed:true,views:[applied],currentRecoverableAction:'none'},
+    settlement:rejected||mode==='contradiction'?'not-applied':mode==='partial'?'partial':'confirmed',
+    draftCleanup:'untouched',journalReleased:false,readbacks:[],confirmedViewResults:rejected||mode==='unverified'?[]:[item],
   })
   if(mode==='changed')lookup.mockReturnValue({...journal,batchId:'two'})
   if(mode==='wrong-rows')lookup.mockReturnValue({...journal,views:[{...entry,ids:['A','X']}]})
@@ -171,14 +173,37 @@ it.each(['original','changed','wrong-rows','wrong-view','not-applied','partial',
     await expect(track.verify(mode==='wrong-view'?receiptFixture().view:view)).rejects.toThrow('日志')
     expect(verify).not.toHaveBeenCalled()
   }else{
-    if(mode==='unverified'||mode==='mixed')await expect(track.verify(view)).rejects.toThrow('回执')
+    if(['unverified','mixed','contradiction','wrong-rejection'].includes(mode))await expect(track.verify(view)).rejects.toThrow('回执')
     else expect(await track.verify(view)).toBe(mode==='original'?'confirmed':mode==='partial'?'unknown':'not-applied')
     expect(verify).toHaveBeenCalledWith(view,{requireOriginalReceipt:true})
   }
   if(mode==='original'){
-    expect(receive).toHaveBeenCalledWith({projectId:'P',source:'verified',createdNodeIds:['A'],updatedNodeIds:['B']})
+    expect(receive).toHaveBeenCalledWith({projectId:'P',state:'confirmed',source:'verified',createdNodeIds:['A'],updatedNodeIds:['B']})
+    await expect(track.verify(view)).rejects.toThrow()
+  }
+  if(mode==='not-applied'){
+    expect(receive).toHaveBeenCalledWith({projectId:'P',state:'not-applied',source:'verified',rejectedNodeIds:['A','B']})
     await expect(track.verify(view)).rejects.toThrow()
   }
   expect(send).toHaveBeenCalledOnce()
-  expect(receive).toHaveBeenCalledTimes(mode==='original'?1:0)
+  expect(receive).toHaveBeenCalledTimes(mode==='original'||mode==='not-applied'?1:0)
+})
+
+it.each(['old','partial','wrong','changed'])('拒绝结论和清理不能套用别批日志或部分成功 %s',async mode=>{
+  const {ds,view,track,data,receive}=receiptFixture()
+  const entry={tableName:view.tableName,viewId:view.viewId,ids:['B','A'],resourceType:undefined,owner:'database',
+    state:'not-applied',completed:false,confirmedCount:0,originalError:undefined} as const
+  const journal={...ds.saveJournal,batchId:'one',views:[entry],currentRecoverableAction:'discard-not-applied'} as const
+  const lookup=vi.spyOn(ds,'saveJournal','get').mockReturnValue(journal)
+  const discard=vi.spyOn(ds,'discardSaveJournalNotApplied')
+  const send=async()=>{
+    if(mode!=='old')lookup.mockReturnValue({...journal,batchId:'two',views:[{...entry,ids:mode==='wrong'?['A','X']:entry.ids}]})
+    return {success:false,...(mode==='partial'?{data}:{})}
+  }
+  if(mode==='wrong')await expect(track.observe(view,['A','B'],send)).rejects.toThrow('原批节点')
+  else await track.observe(view,['A','B'],send)
+  lookup.mockReturnValue(journal)
+  expect(receive).toHaveBeenCalledTimes(mode==='changed'?1:0)
+  expect(track.discardRejectedDraft(view)).toBe(mode==='changed'?'retained':'unresolved')
+  expect(discard).not.toHaveBeenCalled()
 })

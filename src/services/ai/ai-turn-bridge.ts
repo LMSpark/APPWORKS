@@ -5,7 +5,7 @@
  * AI用途：追踪请求受理、实时事件与前端工具回执分别对应哪一轮对话。
  */
 
-import type {BlueprintObservation} from '@spark-appworks/spark-project-model'
+import type {BlueprintObservation,BlueprintSaveReceipt} from '@spark-appworks/spark-project-model'
 import type {DataView} from '@spark-appworks/spark-data'
 import {beginToolRecovery, readPlanningNodes, recoverToolChecks} from '@/platform-adapters/resources/shared/ai-tool-recovery'
 import {requireCurrentEnterpriseId} from '@/platform-adapters/tenant/enterprise-identity'
@@ -88,6 +88,13 @@ type BlueprintEvidence=Readonly<{
   blueprintReceipt:'confirmed'|'unconfirmed'
   /** 本次独立读取的逐节点证据。null 表示本次未能读取。 */
   nodes:Awaited<ReturnType<BlueprintObservation['inspect']>>|null
+}> | Readonly<{
+  /** 原批已明确未应用，即使后来出现同值行也不得认作本次保存。 */
+  blueprintReceipt:'not-applied'
+  /** 拒绝的原节点按采纳顺序展示。 */
+  rejectedNodeIds:readonly string[]
+  /** 后续节点现值无法改变原批拒绝。 */
+  nodes?:never
 }>
 
 /** 会话失败时仍可独立核蓝图。消息不可用与原查询没有某项回传分开。 */
@@ -104,10 +111,11 @@ type ToolCheckResult=
       replyObserved:false
     }>)
 
-/** 采纳过的命令必须同时有原批确认和按键读回，节点现值相同不能代替原回执。 */
+/** 原消息和连续答复齐全后，未应用可结束查证，成功还须按原键回读。 */
 export function canReleaseToolCheck(result:ToolCheckResult):boolean {
   return (result.origin==='initial'||result.origin==='continued')&&result.replyObserved&&result.items.length>0&&result.items.every(item=>item.status==='recorded')
-    &&(result.nodes===undefined||(result.blueprintReceipt==='confirmed'&&result.nodes!==null&&result.nodes.length>0&&result.nodes.every(node=>node.state==='matched')))
+    &&(result.blueprintReceipt===undefined||result.blueprintReceipt==='not-applied'&&result.rejectedNodeIds.length>0
+      ||(result.blueprintReceipt==='confirmed'&&result.nodes!==null&&result.nodes.length>0&&result.nodes.every(node=>node.state==='matched')))
 }
 
 /** 绑定本次工作区与只读回传核验的接收方。 */
@@ -120,8 +128,8 @@ type ReceiptReceiver = Readonly<{
   scenarioId: string
   /** 已切换或释放原工作区时拒绝读回。 */
   guard: () => void
-  /** accepted 只核原回执。完成整树回读前不能因收到流式答复而清除待核项。 */
-  blueprintStatus?:()=>'unconfirmed'|'accepted'|'complete'
+  /** 原批结论与整树完成分开。答复不能代替蓝图回执。 */
+  blueprintStatus?:()=>BlueprintSaveReceipt['state']|'unconfirmed'|'complete'
   /** 原命令启动后缺少回传、连续答复或蓝图确认时移交。 */
   receive: (review: AgentToolReceipt) => void
 }>
@@ -449,11 +457,14 @@ function bindToolReview(review:AiToolReceiptReview, identity:ReturnType<typeof c
         // 会话消息、原保存确认与节点现值有各自的来源。核节点仍须通过当前工作区的授权视图。
         const result=await messages.catch(()=>({origin:'unavailable',items:null,next:'unknown',replyObserved:false} as const))
         guard()
-        const nodes=binding.blueprintView?await readPlanningNodes(binding.blueprintView,target,guard).catch(()=>null):null
+        const before=turns.status?.()
+        const nodes=before!=='not-applied'&&binding.blueprintView
+          ?await readPlanningNodes(binding.blueprintView,target,guard).catch(()=>null):null
         guard()
         const phase=turns.status?.()
-        const blueprintReceipt=phase==='complete'||phase==='accepted'?'confirmed':'unconfirmed'
-        evidence=Object.freeze({...result,nodes,blueprintReceipt})
+        evidence=phase==='not-applied'
+          ?Object.freeze({...result,blueprintReceipt:phase,rejectedNodeIds:target.nodeIds})
+          :Object.freeze({...result,nodes,blueprintReceipt:phase==='complete'||phase==='confirmed'?'confirmed' as const:'unconfirmed' as const})
       }else{
         evidence=await messages
         guard()

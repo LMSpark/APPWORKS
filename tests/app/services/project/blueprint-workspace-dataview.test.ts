@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest'
 import {captureBlueprintReceipt} from '@spark-appworks/spark-project-model'
 import {blueprintChoiceFields, navigationChoiceKeys} from '@/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-choice-keys'
-import {DataSet, DataSpaceApiError, type DataRow, type DataView} from '@spark-appworks/spark-data'
+import {DataSet, DataSpaceApiError, DataViewSaveNotAppliedError, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
 import {BlueprintWorkspaceDataView} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import * as bindingCatalog from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
@@ -12,7 +12,7 @@ const FIELDS=['rowid','SysId','prowid','FunOrderValue','name','FunName','funCode
   'IsShowAtNav','IsShowChildItem','BeginGroup','memo','htmlDesc','VersionId','DifficultyFactor','Manhour','Number','Sum','Total','personCharge','status']
 type FixtureOptions=Readonly<{hiddenFields?:readonly string[];editableByRow?:Readonly<Record<string,readonly string[]>>;outputFields?:readonly string[];
   omitTotal?:boolean;totalDelta?:number;orphan?:boolean;unknownFirstSave?:boolean;firstSaveRejection?:DataSpaceApiError;loseReceiptBeforeWrite?:boolean;
-  allowAdd?:boolean;allowChild?:boolean;preparedOverride?:Readonly<DataRow>}>
+  verifyRejection?:boolean;allowAdd?:boolean;allowChild?:boolean;preparedOverride?:Readonly<DataRow>}>
 
 function initialRows():DataRow[]{return [
   {rowid:'NAV-ROOT',SysId:PROJECT,prowid:'000000',FunOrderValue:0,name:'APP',FunName:'APP',funCode:'APP',conid:'',conType:'Model',NavigationUrl:''},
@@ -115,6 +115,12 @@ function createFixture(options:FixtureOptions={}){
       pendingSavedRowIds=[]
       return result(rows.filter(row=>row['SysId']===PROJECT))
     },
+    ...(options.verifyRejection?{async verifyPendingSave(command){
+      if(!unknownPending)throw Error('原批尚无证明')
+      verificationIds.push(command.changes.flatMap(({changes})=>[...changes.added??[],...changes.changed??[]].map(row=>String(row['rowid']))))
+      unknownPending=false
+      throw new DataViewSaveNotAppliedError(command.changes,'原批拒绝')
+    }}:{}),
     hasUnconfirmedSave:()=>unknownPending,
   }
   view.bindQueryExecutor(executor)
@@ -395,8 +401,8 @@ describe('BlueprintWorkspaceDataView direct DataSet contract',()=>{
     expect(fixture.owner.treeProjection().children.map(node=>node.nodeId)).toContain('NAV-BOUND')
   })
 
-  it('saves multiple leaf moves and sibling reorder as one exact DataSet command',async()=>{
-    const fixture=createFixture()
+  it.each([true,false])('移动和排序共用一次采纳，拒绝时撤销原批 %s',async reject=>{
+    const fixture=createFixture(reject?{firstSaveRejection:new DataSpaceApiError(409,'拒绝')}:undefined)
     const before=await fixture.owner.loadProjectTree(),group=findNode(before,'NAV-GROUP'),bound=findNode(before,'NAV-BOUND'),bound2=findNode(before,'NAV-BOUND-2'),other=findNode(before,'NAV-OTHER')
     const expected={...before,children:[{...group,children:[withPosition(bound2,'NAV-GROUP',0)]},withPosition(other,'NAV-ROOT',1),withPosition(bound,'NAV-ROOT',2)]}
     const commands=[
@@ -406,8 +412,18 @@ describe('BlueprintWorkspaceDataView direct DataSet contract',()=>{
     ]
     const receive=vi.fn()
     const receipt=captureBlueprintReceipt({projectId:PROJECT,view:fixture.view,commands,receive})
-    await fixture.owner.applyLeafMoveBatch({beforeTree:before,commands,expectedTree:expected,receipt})
-    expect(receive).toHaveBeenCalledWith({projectId:PROJECT,source:'direct',createdNodeIds:[],updatedNodeIds:commands.map(item=>item.nodeId)})
+    const operation=fixture.owner.applyLeafMoveBatch({beforeTree:before,commands,expectedTree:expected,receipt})
+    if(reject){
+      await expect(operation).rejects.toThrow()
+      expect(receive).toHaveBeenCalledExactlyOnceWith({projectId:PROJECT,state:'not-applied',source:'direct',rejectedNodeIds:commands.map(item=>item.nodeId)})
+      expect(fixture.writeCount()).toBe(0)
+      expect(fixture.owner.dirty).toBe(false)
+      expect(fixture.owner.hasPendingBlueprintCommand).toBe(false)
+      expect(findNode(fixture.owner.treeProjection(),'NAV-BOUND')?.parentNodeId).toBe('NAV-GROUP')
+      return
+    }
+    await operation
+    expect(receive).toHaveBeenCalledWith({projectId:PROJECT,state:'confirmed',source:'direct',createdNodeIds:[],updatedNodeIds:commands.map(item=>item.nodeId)})
     expect(fixture.saveRequests).toHaveLength(1)
     expect([...fixture.saveRequests[0]?.ids??[]].sort()).toEqual(['NAV-BOUND','NAV-BOUND-2','NAV-OTHER'])
     expect(findNode(fixture.owner.treeProjection(),'NAV-BOUND-2')?.parentNodeId).toBe('NAV-GROUP')
@@ -1036,6 +1052,55 @@ it.each(['summary', 'fraction', 'success'])('拒绝不一致的蓝图发布回�
   } finally {dataSet.destroy()}
 })
 
+it.each([true,false])('既有节点采纳未应用后不留待核或可重发差异，迟回 %s',async late=>{
+  const fixture=createFixture({editableByRow:{'NAV-OTHER':['memo']},...(late?{loseReceiptBeforeWrite:true,verifyRejection:true}:{firstSaveRejection:new DataSpaceApiError(409,'拒绝')})})
+  const {owner,view}=fixture
+  await owner.loadProjectTree()
+  await owner.load('NAV-OTHER')
+  const commands=[{kind:'update',nodeId:'NAV-OTHER',parentNodeId:'NAV-ROOT',fields:{memo:'新说明'}}] as const
+  const receive=vi.fn()
+  const receipt=captureBlueprintReceipt({projectId:PROJECT,view,commands,receive})
+  view.updateEditingValue('NAV-OTHER','memo','新说明')
+  await expect(owner.saveNodes(['NAV-OTHER'],{commands,receipt})).rejects.toThrow()
+  if(late)await expect(owner.capturePendingBatchVerification()!()).rejects.toThrow('未应用')
+  expect(fixture.verificationIds).toEqual(late?[['NAV-OTHER']]:[])
+  expect(receive).toHaveBeenCalledExactlyOnceWith({projectId:PROJECT,state:'not-applied',source:late?'verified':'direct',rejectedNodeIds:['NAV-OTHER']})
+  expect(fixture.writeCount()).toBe(0)
+  expect(owner.dirty).toBe(false)
+  expect(owner.hasPendingBlueprintCommand).toBe(false)
+})
+
+it.each(['direct','verified','later'])('原新增批明确未应用只回告原决定，不再派发 %s',async source=>{
+  const fixture=createFixture({allowChild:true,editableByRow:{'NAV-ROOT':['SysId','prowid','name','FunOrderValue']},
+    ...(source==='direct'?{firstSaveRejection:new DataSpaceApiError(409,'拒绝')}:{loseReceiptBeforeWrite:true,verifyRejection:true})})
+  const {owner,view}=fixture
+  await owner.loadProjectTree()
+  const receive=vi.fn()
+  const nodeId='NEW-1'
+  const receipt=captureBlueprintReceipt({projectId:PROJECT,view,commands:[{kind:'create',nodeId}],receive})
+  await expect(owner.addChildNode('NAV-ROOT',{name:'新增一',FunOrderValue:3},{nodeId,receipt,beforeStage:vi.fn(),afterCreate:vi.fn()})).rejects.toThrow()
+  if(source!=='direct'){
+    if(source==='later')view.updateEditingValue(nodeId,'name','人工修改')
+    expect(receive).not.toHaveBeenCalled()
+    const verify=owner.capturePendingBatchVerification()!
+    await expect(verify()).rejects.toThrow('未应用')
+    await expect(verify()).rejects.toThrow()
+  }
+  expect(receive).toHaveBeenCalledExactlyOnceWith({projectId:PROJECT,source:source==='later'?'verified':source,state:'not-applied',rejectedNodeIds:[nodeId]})
+  if(source==='later'){
+    expect(view.getEditingRow(nodeId)?.['name']).toBe('人工修改')
+    await expect(owner.save()).rejects.toThrow()
+  }else{
+    expect(owner.dirty).toBe(false)
+    expect(owner.hasPendingBlueprintCommand).toBe(false)
+    expect(view.rows.some(row=>row['rowid']===nodeId)).toBe(false)
+  }
+  expect(fixture.verificationIds).toEqual(source==='direct'?[]:[[nodeId]])
+  expect(fixture.saveAttempts()).toBe(1)
+  expect(fixture.writeCount()).toBe(0)
+  expect(owner.capturePendingBatchVerification()).toBeUndefined()
+})
+
 it.each(['single','siblings','parents','mixed','lost','lostSingle'])('采纳新增后按原请求区分服务回执和整树回读 %s',async mode=>{
   const single=mode==='single'||mode==='lostSingle'
   const fields=['SysId','prowid','name','FunOrderValue']
@@ -1074,7 +1139,7 @@ it.each(['single','siblings','parents','mixed','lost','lostSingle'])('采纳新�
     expect(receive).not.toHaveBeenCalled()
     expect(fixture.verificationIds).toEqual([])
   }else{
-    expect(receive).toHaveBeenCalledWith({projectId:PROJECT,source:'direct',createdNodeIds,updatedNodeIds})
+    expect(receive).toHaveBeenCalledWith({projectId:PROJECT,state:'confirmed',source:'direct',createdNodeIds,updatedNodeIds})
     revise('新增一')
     expect((await owner.capturePendingBatchVerification()!()).complete).toBe(true)
     expect(receive).toHaveBeenCalledOnce()

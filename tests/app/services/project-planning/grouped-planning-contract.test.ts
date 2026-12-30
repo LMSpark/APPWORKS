@@ -313,7 +313,7 @@ describe('projectPlanning formal node input', () => {
     if(mode==='later'||mode==='lost'){
       await expect(apply()).rejects.toThrow()
       if(mode==='later'){
-        expect(confirmed).toHaveBeenCalledWith({projectId,source:'direct',createdNodeIds:[],updatedNodeIds:['CHILD-A']})
+        expect(confirmed).toHaveBeenCalledWith({projectId,state:'confirmed',source:'direct',createdNodeIds:[],updatedNodeIds:['CHILD-A']})
         expect(tree.children[0]?.capability.description).not.toBe('新说明')
       }else expect(confirmed).not.toHaveBeenCalled()
       const verify=owner.capturePendingBatchVerification()!

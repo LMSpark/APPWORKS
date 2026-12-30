@@ -507,7 +507,7 @@ describe('项目策划附件与人工采纳', () => {
       }
     })
 
-  it.each(['late','remount','otherProject','expired','staleRead','closed'])('策划回传跟随本人原项目，释放原页面再独立核对 %s',async mode=>{
+  it.each(['late','remount','otherProject','expired','staleRead','closed','rejected'])('策划回传跟随本人原项目，释放原页面再独立核对 %s',async mode=>{
     const original=createBlueprintRuntimeDataSet('APP-A',blueprintRoot([], 'APP-A'))
     const target=mode==='otherProject'?'APP-B':'APP-A'
     const reopened=createBlueprintRuntimeDataSet(target,blueprintRoot([],target))
@@ -516,6 +516,8 @@ describe('项目策划附件与人工采纳', () => {
     let notify:NonNullable<Parameters<typeof planningRunner.runProjectPlanningAiSession>[0]['events']>['onToolReceiptMissing']
     const inspect=vi.fn(async()=>{
       if(mode==='staleRead')available=false
+      if(mode==='rejected')return {origin:'initial' as const,items:[{toolCallId:'C',toolName:'apply',status:'recorded' as const}],
+        next:'reply' as const,replyObserved:true,blueprintReceipt:'not-applied' as const,rejectedNodeIds:['B','A']}
       return {origin:'initial' as const,items:[{toolCallId:'C',toolName:'apply',status:'recorded' as const}],next:'reply' as const,replyObserved:true}
     })
     const deliver=()=>notify?.({sessionId:'service',acceptedTurnId:'accepted',pendingTurnId:'accepted_1',
@@ -563,6 +565,10 @@ describe('项目策划附件与人工采纳', () => {
       if(mode==='staleRead')expect(detail).not.toMatch(/消息已记录|后续答复/)
       else{
         expect(detail).toMatch(/消息已记录.*后续答复/)
+        if(mode==='rejected'){
+          expect(detail).toMatch(/原批明确未应用（B、A）.*重新审查/)
+          expect(detail).not.toMatch(/保存回执待核|现值相符|保存成功/)
+        }
         next.closeProjectPlanningDocumentImportDialog()
         next.openProjectPlanningDocumentImportDialog()
         expect(next.planningToolChecks.value).toEqual([])

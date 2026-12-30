@@ -46,7 +46,12 @@ src/
 
 工具文件查询、编辑、取消、历史和保存沿正式 `ProjectToolFile` FileResource DataView/DataSet；通用回执、冲突与 unknown attempt 由 spark-data 承接，PageTool 只在已确认且本地内容未变化时接收投影通知。工作文件与历史快照由应用层存储适配连接；发布运行由 PageRuntimePool 按 manifest proof 整组读取，缺少组成段失败关闭。当前应用启动由 `src/main.ts` 注入 `readLowcodePageFiles`，不再额外维护页面文件 loader/cache。场景配置保存不能走工具目录。
 
-采纳蓝图候选时，`captureBlueprintReceipt` 绑定项目、原 DataView 和本次全部命令。新增、修改、移动与排序共用一次 `observe`，由原工作区提交。只有分项和键一致时才交付 `BlueprintSaveReceipt`。失联后 `verify` 只核原保存日志及原回执。服务已确认后，仍需独立核对节点、整树与工具消息。当前值吻合不能补出原回执。
+采纳蓝图候选时，`captureBlueprintReceipt` 绑定项目、原 DataView 和全部命令。新增、修改、移动与排序由原工作区提交一次。`observe` 接收首次结果，失联后 `verify` 只查原批。按 `BlueprintSaveReceipt.state` 处理两类明确结论。
+
+- `confirmed` 分别返回新增与更新键，仍需独立核对节点、整树和工具消息。
+- `not-applied` 只返回原批未应用的节点。宿主用 `discardRejectedDraft` 撤销原视图同批且未变的暂存，后来编辑须保留并交回人工审查。禁止借核验重新派发。
+
+原批仍未知时不通知上述任一结论。节点现值、待处理轮次消失、另一次同值保存均不能补出原回执。
 
 正式蓝图数据为 nodeId/parentNodeId/projectId/kind/capability/navigation?/dataSpace?/prototype?/source，children 只是树投影。源 VersionId 的 rule/script/style 表示发布引用，裸文件表示工作内容。
 

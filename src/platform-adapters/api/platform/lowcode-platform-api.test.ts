@@ -1405,23 +1405,33 @@ describe('LowcodePlatformApi', () => {
     expect(api.session.get()).toBeNull()
   })
 
-  it('maps enterprise registration to AddEntRequest and BaseEnterpriseInfo', async () => {
-    const http = new FixtureHttpClient({ Code: 200, Result: { rowid: 'E2', ROWID: 'R2', userId: 'U2', id: 'I2' } })
+  const enterpriseInput = {
+    englishName: 'Example Technology', chineseName: '示例科技',
+    domainKey: 'EXAMPLE', chineseShortName: '示例',
+    administratorAccount: 'admin',
+    administratorPassword: 'secret-123',
+    channel: 'MOBILE',
+    verificationAccount: '13800138000', verificationCode: '123456',
+    phone: '13800138000', email: '',
+  } as const
+  const assertCurrent = vi.fn(() => undefined), registration = {...enterpriseInput, assertCurrent}
+
+  it('maps enterprise registration to AddEntRequest and narrows its single-row receipt', async () => {
+    const http = new FixtureHttpClient({ Code: 200, Result: 1 })
     const api = new LowcodeApi({ http })
 
-    const result = await api.platform.registerEnterprise({
-      englishName: 'Example Technology',
-      chineseName: '示例科技',
-      domainKey: 'EXAMPLE',
-      chineseShortName: '示例',
-      administratorAccount: 'admin',
-      administratorPassword: 'secret-123',
-      channel: 'MOBILE',
-      verificationAccount: '13800138000',
-      verificationCode: '123456',
-      phone: '13800138000',
-      email: '',
-    })
+    const result = await api.platform.registerEnterprise(registration)
+    expect(assertCurrent).toHaveBeenCalledOnce()
+    type Command = Parameters<typeof api.platform.registerEnterprise>[0]
+    // @ts-expect-error 必须携带原命令守卫。
+    const unguarded: Command = enterpriseInput
+    // @ts-expect-error 派发守卫必须同步结束。
+    const deferredGuard: Command = {...enterpriseInput, assertCurrent: async () => undefined}
+    // @ts-expect-error 多行回执不代表本笔入驻。
+    const multiple: typeof result = {raw: 2}
+    expect(unguarded).not.toHaveProperty('assertCurrent')
+    expect(deferredGuard.assertCurrent).not.toBe(registration.assertCurrent)
+    expect(multiple).not.toEqual(result)
 
     expect(http.requestConfig).toMatchObject({
       url: '/api/Ent/AddEnterprise',
@@ -1442,8 +1452,17 @@ describe('LowcodePlatformApi', () => {
       },
       meta: { lowcodeSkipAuth: true },
     })
-    expect(result).toStrictEqual({ raw: { rowid: 'E2', ROWID: 'R2', userId: 'U2', id: 'I2' } })
+    expect(result).toStrictEqual({ raw: 1 })
   })
+
+  it.each([0, -1, 2, ['accepted'], [1], {Code: 400, Message: '拒绝'}, true, '1'].map(invalidResult => ({invalidResult})))(
+    'rejects a non-single-row enterprise registration receipt $invalidResult', async ({invalidResult}) => {
+      const http = new FixtureHttpClient({Code: 200, Result: invalidResult})
+      const api = new LowcodeApi({http})
+
+      await expect(api.platform.registerEnterprise(registration)).rejects.toEqual(new LowcodeApiError(0, '企业注册回执必须是数字1'))
+    },
+  )
 })
 
 it.each(['tenant', 'person', 'catalog', 'renew'])('宿主复核期间变更身份或入口，按原选择决定是否提交 %s', async mode => {

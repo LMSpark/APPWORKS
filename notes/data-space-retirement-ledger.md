@@ -874,7 +874,7 @@
 
 **合同依据**　参考 Java e1eccc1b5 的 AgentChatService 第 233–249、285–325、365–398 行。当前宿主采用服务会话和受理轮次，前端工具另有待处理轮次。服务先保存助手指令，再派工具。追加先移除待处理项，再保存工具结果并续跑，追加成功与生成答复分开。ConversationStore 第 284–298 行的消息没有原策划子轮次，另一套同路径控制器的单工具接口不能补作本调用的回执。参考仓 1147b00ee 的应用功能页 use-application-function-page.ts 第 3139–3171 行用本地修订控制建树，不提供原次保存证明。
 
-**本人身份如何核**　[前端登录](../src/platform-adapters/api/platform/lowcode-platform-api.ts#L273)优先 ROWID，其次 ID。参考 Java 的 UserInfo 第 18–25 行把两者分开声明，ConversationStore 第 256–258 行按 rowId 记会话，TenantContext 第 33–38 行取 ID 优先。V1ConversationStore 第 28–32 行和 V1TurnStore 第 71–75 行都核 user_id。先在既有授权会话比较两字段是否存在且一致，再按同一会话键和本人结果核对。缺项、不同或不可读时不做别名匹配，不据此断言部署必然失败。旧服务先把待处理轮次置为 2，再追加结果，这个状态也不能当生成终态。
+**本人身份如何核**　[前端登录](../src/platform-adapters/api/platform/lowcode-platform-api.ts#L285)优先 ROWID，其次 ID。参考 Java 的 UserInfo 第 18–25 行把两者分开声明，ConversationStore 第 256–258 行按 rowId 记会话，TenantContext 第 33–38 行取 ID 优先。V1ConversationStore 第 28–32 行和 V1TurnStore 第 71–75 行都核 user_id。先在既有授权会话比较两字段是否存在且一致，再按同一会话键和本人结果核对。缺项、不同或不可读时不做别名匹配，不据此断言部署必然失败。旧服务先把待处理轮次置为 2，再追加结果，这个状态也不能当生成终态。
 
 **从业务调用到独立重开**　[策划采纳](../src/services/project-planning/project-planning-ai-runner.ts#L351)在原命令开始时同步登记，未开始的候选不入账。[宿主](../src/services/ai/ai-turn-bridge.ts#L204)按会话、受理轮次、工具轮次和调用号配对。回传前一次替换原组摘要。没有结果须显式传空标记，参数和结果不能漏传。标签页只保存身份、字段名和摘要。[AI 包](../packages/spark-ai/src/agent/conversation/turn/ai-tool-receipt.ts#L199)前后比对会话头，逐项核首条需求下的原指令、参数和结果，只沿完整连续指令看答复。未收到答复、已换域或失联不靠重发恢复。[项目模型包](../packages/spark-project-model/src/io/blueprint-batch-readback.ts#L338)定义候选命令，主项目差异计划复用。新工作区在本人原企业与应用、原项目租约中通过[独立视图](../src/platform-adapters/resources/shared/ai-tool-recovery.ts#L134)限项目与正式行键读取，核父键、权限及目标字段，不覆盖未提交编辑。[工作台](../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-run-state.ts#L100)分别展示消息、连续答复和节点现值，原保存由蓝图账本确认。
 
@@ -4065,6 +4065,14 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 #### 2026-12-31 · 本批接收与去重、审核与告知结果
 - 01-01-01-01 企业接入申请受理与去重：接收方是申请人；正常注册只保留平台原始返回值，明确拒绝后可更正再提交，超时或结果未知不重发。入驻管理员按账号读取企业可核对英文简称，不能据此判定同一企业哪笔申请已受理；`vitest --configLoader runner` 下登录页与初始化定向测试通过，已验源码、合同登记及本地反例，未验申请人受理键、服务端去重和真实服务回执；恢复须由服务责任方补受理键、查询范围及两笔正式样本，再按原键独立重开验证。[证据](../tests/app/views/platform/login-view.test.ts)
 - 01-01-01-02 审核决定与可展示原因：接收方是申请人，现有管理端仅为内部处理方；正常情况可在唯一企业行核对当前状态，明确拒绝写入既有审核状态，重复键、滞后列表和不完整结果会停止决定或保留已保存事实；`vitest --configLoader runner` 下审核恢复与初始化反例测试通过，已验管理端唯一性和零重发范围，未验申请人独立读决定、允许展示的原因、服务端权限和真实重开；恢复须由服务责任方补决定状态、原因来源、查询权限及两笔正式样本，再按正常、拒绝、未知、错键独立重开验证。[证据](../src/platform-adapters/resources/system/enterprise-registration/enterprise-audit-readback.ts)
+
+<a id="appworks-order-01-01-01-01-20261231-receipt-contract"></a>
+
+#### 2026-12-31 · 企业申请单行受理与原次保护
+- 01-01-01-01 企业接入申请与去重。申请人经公开场景原命令[提交企业](../src/platform-adapters/api/platform/lowcode-platform-api.ts#L447)。早期 6 组异常载荷会触发登录。参考单企业新增的影响行数，现只接纳数字 1。[真实命令测试](../src/platform-adapters/api/platform/resources/auth/tests/platform-auth-resource.test.ts#L189)保留数组原形，含文本数字和多行结果均不重发。请求拦截期间退出页面或改变认证，[末次核对](../src/platform-adapters/api/platform/resources/auth/platform-auth-resource.ts#L225)拒绝旧申请。HTTP 失败、无应答或响应码不符合整数合同时只核原命令。服务方仍须给出申请键、去重范围和两笔正式样本，先按原键区分同企业两笔申请。
+- 01-01-01-02 审核与告知。申请人看到的登记回执不代表通过审核。原申请迟回后，已更换的认证会话保持不变，见[交错回执](../src/platform-adapters/api/platform/resources/auth/tests/platform-auth-resource.test.ts#L282)。管理端的企业登记行不代替申请人查证。待服务方提供原决定、原因字段和申请人查询权限，再由双方按原键独立重开，核对通过与拒绝、原因可见范围和业务接收。
+
+工程状态：外部。
 
 <a id="appworks-order-01-01-02-01-short-name-20261231"></a>
 

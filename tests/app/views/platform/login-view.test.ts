@@ -15,7 +15,7 @@ const state = vi.hoisted(() => ({
   login: vi.fn(async (_credentials: unknown) => ({})),
   listEnterprises: vi.fn(async () => [{id: 'E1', name: '领码科技', shortName: 'lingma', shortCode: 'LM'}]),
   registerUser: vi.fn(async (_input: unknown) => ({raw: {userId: 'U1'}})),
-  registerEnterprise: vi.fn(async (_input: unknown) => ({raw: {rowid: 'E1'}})),
+  registerEnterprise: vi.fn(async (_input: unknown) => ({raw: 1} as const)),
   sendVerificationCode: vi.fn(async (_request: unknown) => undefined),
   reload: vi.fn(async () => undefined),
   landing: vi.fn(async (): Promise<void | (() => boolean)> => undefined),
@@ -331,7 +331,7 @@ describe('LoginView on the public login scenario', () => {
     state.captureAuthenticationScope.mockImplementationOnce(() => () => current)
     state.registerEnterprise.mockImplementationOnce(async () => {
       current = false
-      return {raw: {rowid: 'E1'}}
+      return {raw: 1}
     })
     const {f} = await submitTenant()
     await vi.waitFor(() => expect(f.pageService.showMessage).toHaveBeenCalledWith(

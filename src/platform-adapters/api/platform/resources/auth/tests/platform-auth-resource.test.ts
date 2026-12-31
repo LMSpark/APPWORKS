@@ -17,7 +17,7 @@ function fixture(assertCurrent: () => void = () => undefined, api?: LowcodeApi){
   login:vi.fn(async()=>({})),
   listEnterprises:vi.fn(async()=>[{id:'E1',name:'领码科技',shortName:'lingma',shortCode:'LM'}]),
   registerUser:vi.fn(async()=>({raw:{id:'U1'}})),
-  registerEnterprise:vi.fn(async()=>({raw:{id:'T1'}})),
+  registerEnterprise:vi.fn(async()=>({raw:1} as const)),
   sendVerificationCode:vi.fn(async()=>undefined),
  }
  const ds=DataSet.fromJson({scenarioId:'platform-login',tables:{
@@ -95,10 +95,8 @@ it.each(registrationCases)('does not start automatic login after $table loses it
  let current=true
  const f=fixture(()=>{if(!current)throw new Error('PUBLIC_SCENARIO_RELEASED')})
  const register=table==='UserRegistrationRequest'?f.platform.registerUser:f.platform.registerEnterprise
- register.mockImplementationOnce(async()=>{
-  current=false
-  return {raw:{id:'original'}}
- })
+ if (table==='UserRegistrationRequest') f.platform.registerUser.mockImplementationOnce(async()=>{current=false;return {raw:{id:'original'}}})
+ else f.platform.registerEnterprise.mockImplementationOnce(async()=>{current=false;return {raw:1}})
  const {save}=await f.add(table,input)
  await expect(save()).rejects.toThrow('PUBLIC_SCENARIO_RELEASED')
  expect(register).toHaveBeenCalledOnce()
@@ -187,11 +185,95 @@ it.each([
   ])
 })
 
+it.each([0, -1, 2, ['accepted'], [1], {Code:400, Message:'拒绝'}, true, '1'].map(invalidResult => ({invalidResult})))(
+  'keeps tenant registration unresolved for a non-single-row service receipt $invalidResult', async ({invalidResult}) => {
+    const http = new RegistrationHttp(), api = registrationApi(http)
+    http.replies.push({Code:200, Result:invalidResult}, loginReply('Acme'))
+    const {target, id, save} = await fixture(undefined, api).add('EnterpriseRegistrationRequest', {
+      domainKey:'Acme', englishName:'Acme Trading', chineseName:'示例贸易', chineseShortName:'示例',
+      administratorAccount:'owner', administratorPassword:'Example7!', channel:'MOBILE',
+      verificationAccount:'13800000000', verificationCode:'123456',
+    })
+
+    await expect(save()).rejects.toThrow('结果未知')
+    expect(http.requests).toEqual(['/api/Ent/AddEnterprise'])
+    expect(api.session.get()).toBeNull()
+    expect(target.rows.find(row => target.getPkKey(row) === id)).toMatchObject({domainKey:'Acme'})
+    expect(target.hasUnconfirmedSaveFor([id])).toBe(true)
+    await expect(save()).rejects.toThrow('仍未确认')
+    expect(http.requests).toHaveLength(1)
+  },
+)
+
 it('requires the selected existing enterprise for account registration', async () => {
   const f = fixture()
   const request = await f.add('VerificationCodeRequest', {scene:'REGISTER', channel:'EMAIL', account:'a@example.com', enterpriseName:' '})
   await expect(request.save()).rejects.toThrow('企业英文简称')
   expect(f.platform.sendVerificationCode).not.toHaveBeenCalled()
+})
+
+function tenantRegistration() {
+  const registration = registrationCases.find(entry => entry.table === 'EnterpriseRegistrationRequest')
+  if (!registration) throw Error('缺少企业申请测试输入')
+  return registration
+}
+
+/** 一次企业申请仅发一个请求。失败 HTTP 的冲突业务体不能触发登录或解锁重提。 */
+class EnterpriseTransportFailure extends RegistrationHttp {
+  constructor(private readonly failureBody: unknown, retry: number) {super({retry, retryDelay: 0})}
+
+  protected override async executeRequest(config: RequestConfig): Promise<HttpResponse<unknown>> {
+    if (config.url !== '/api/Ent/AddEnterprise') return super.executeRequest(config)
+    this.requests.push(config.url)
+    throw Object.assign(new Error('HTTP 503'), {name: 'RequestError', config, status: 503, response: this.failureBody})
+  }
+}
+
+it.each([
+  {name: '网关失败但业务体称受理', retry: 0, body: {Code: 200, Result: 1}},
+  {name: '网关失败但业务体称拒绝', retry: 0, body: {Code: 500, Message: '服务暂时不可用'}},
+  {name: '传输配置可重试', retry: 2, body: undefined},
+  {name: '没有可解析的业务体', retry: 0, body: undefined},
+])('企业入驻仅核原命令，$name', async ({retry, body}) => {
+  const http = new EnterpriseTransportFailure(body, retry), api = registrationApi(http)
+  const registration = tenantRegistration()
+  http.replies.push({Code: 400, Message: '不应进入自动登录'})
+  const {target, id, save} = await fixture(undefined, api).add(registration.table, registration.input)
+  await expect.soft(save()).rejects.toThrow('结果未知')
+  expect.soft(target.hasUnconfirmedSaveFor([id])).toBe(true)
+  if (target.hasUnconfirmedSaveFor([id])) await expect(save()).rejects.toThrow('仍未确认')
+  expect(http.requests).toEqual(['/api/Ent/AddEnterprise'])
+  expect(api.session.get()).toBeNull()
+})
+
+it.each(['释放入驻页', '认证变更'])('请求拦截时%s，企业申请零派发', async change => {
+  const http = new RegistrationHttp(), api = registrationApi(http)
+  let active = true
+  http.interceptors.request.use({onRequest: async config => {
+    if (config.url === '/api/Ent/AddEnterprise') {
+      if (change === '释放入驻页') active = false
+      else await api.platform.logout()
+    }
+    return config
+  }})
+  const registration = tenantRegistration()
+  const {target, id, save} = await fixture(() => {if (!active) throw Error('PUBLIC_SCENARIO_RELEASED')}, api).add(registration.table, registration.input)
+  http.replies.push({Code: 200, Result: 1})
+  await expect.soft(save()).rejects.toThrow()
+  expect.soft(http.requests).toEqual([])
+  expect(target.hasUnconfirmedSaveFor([id])).toBe(false)
+})
+
+it.each([200.5, 2147483648, -2147483649, 400])('企业注册按服务整数 Code %s 区分拒绝和协议损坏', async code => {
+  const http = new RegistrationHttp(), api = registrationApi(http)
+  const registration = tenantRegistration()
+  const {target, id, save} = await fixture(undefined, api).add(registration.table, registration.input)
+  const rejected = code === 400
+  http.replies.push({Code: code, Message: '注册校验失败'})
+  await expect.soft(save()).rejects.toThrow(rejected ? '注册校验失败' : '结果未知')
+  expect.soft(target.hasUnconfirmedSaveFor([id])).toBe(!rejected)
+  if (!rejected && target.hasUnconfirmedSaveFor([id])) await expect(save()).rejects.toThrow('仍未确认')
+  expect(http.requests).toEqual(['/api/Ent/AddEnterprise'])
 })
 
 const nextLogin = {enterpriseName:'Next',account:'next',password:'fixture'}
@@ -201,7 +283,8 @@ it.each(registrationCases)('preserves the newer login and application when $tabl
   const http=new RegistrationHttp(), api=registrationApi(http)
   let release!:()=>void
   const response=new Promise<void>(resolve=>{release=resolve})
-  http.replies.push(response.then(()=>({Code:200,Result:{accepted:true}})),loginReply('next'),loginReply('older'))
+  const registrationReceipt = table === 'EnterpriseRegistrationRequest' ? 1 : {accepted:true}
+  http.replies.push(response.then(()=>({Code:200,Result:registrationReceipt})),loginReply('next'),loginReply('older'))
   const {target,id,save}=await fixture(undefined,api).add(table,input)
   const pending=save()
   await vi.waitFor(()=>expect(http.requests).toHaveLength(1))
@@ -221,7 +304,8 @@ it.each(registrationCases)('does not resume automatic login after logout while $
   const http=new RegistrationHttp(), api=registrationApi(http)
   let release!:()=>void
   const response=new Promise<void>(resolve=>{release=resolve})
-  http.replies.push(response.then(()=>({Code:200,Result:{accepted:true}})),loginReply('older'))
+  const registrationReceipt = table === 'EnterpriseRegistrationRequest' ? 1 : {accepted:true}
+  http.replies.push(response.then(()=>({Code:200,Result:registrationReceipt})),loginReply('older'))
   const {target,id,save}=await fixture(undefined,api).add(table,input)
   const pending=save()
   await vi.waitFor(()=>expect(http.requests).toHaveLength(1))

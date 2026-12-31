@@ -82,6 +82,8 @@ export type LowcodeUserRegistration = Readonly<{
 
 /** 企业注册输入；ent 子对象 wire 键为 PascalCase（Name、CName、ShortName、ShortCName 等）。 */
 export type LowcodeEnterpriseRegistration = Readonly<{
+  /** 请求拦截器结束后、原申请派发前，复核入驻页、命令视图与认证状态。 */
+  assertCurrent: () => undefined
   /** 企业登记使用的英文名称。 */
   englishName: string
   /** 企业登记使用的中文全称。 */
@@ -106,10 +108,16 @@ export type LowcodeEnterpriseRegistration = Readonly<{
   email: string
 }>
 
-/** 注册回执仅保留服务原值，账号与企业的返回字段各自解释。 */
+/** 账号注册暂保留服务原值，不能按企业登记行数解释。 */
 export type LowcodeRegistrationResult = Readonly<{
   /** 尚无正式受理键合同，不能用返回对象中的行键查询申请。 */
   raw: unknown
+}>
+
+/** 企业注册服务仅以数字 1 表示唯一一行受理；其他载荷不能触发后续登录。 */
+export type LowcodeEnterpriseRegistrationResult = Readonly<{
+  /** 影响行数仅证明新建一行，不代表申请编号、审核结果或可登录。 */
+  raw: 1
 }>
 
 /** 登录后会话身份；由 userinfo 的 ROWID/ID、LoginName、EntId 等 wire 字段归一化。 */
@@ -255,6 +263,11 @@ function firstString(record: Record<string, unknown>, keys: readonly string[]): 
 function registrationResult(value: unknown): LowcodeRegistrationResult {
   // 不把账号、企业或其他对象的标识合并成通用注册编号。
   return { raw: value }
+}
+
+function enterpriseRegistrationResult(value: unknown): LowcodeEnterpriseRegistrationResult {
+  if (value !== 1) throw new LowcodeApiError(0, '企业注册回执必须是数字1')
+  return {raw: 1}
 }
 
 function stripBearer(token: string): string {
@@ -431,9 +444,13 @@ export class LowcodePlatformApi {
   }
 
   /** 注册企业；ent 子对象 wire 键大小写必须与平台约定一致。 */
-  public async registerEnterprise(input: LowcodeEnterpriseRegistration): Promise<LowcodeRegistrationResult> {
+  public async registerEnterprise(input: LowcodeEnterpriseRegistration): Promise<LowcodeEnterpriseRegistrationResult> {
     const result = await this.client.requestResult({
       path: '/api/Ent/AddEnterprise',
+      // 网关异常既不确认受理也不确认拒绝。原次待核，不让客户端默认策略重发申请。
+      retry: 0,
+      preserveHttpError: true,
+      onTransportAttempt: started => { if (started) input.assertCurrent() },
       method: 'POST',
       data: {
         ent: {
@@ -453,7 +470,7 @@ export class LowcodePlatformApi {
       },
       authenticated: false,
     })
-    return registrationResult(result)
+    return enterpriseRegistrationResult(result)
   }
 
   /** 只刷新当前会话。登录或登出等待服务应答期间暂停新的刷新请求。 */

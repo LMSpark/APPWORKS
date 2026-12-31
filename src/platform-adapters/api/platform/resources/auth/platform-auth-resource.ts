@@ -7,7 +7,7 @@
 import type {BindCommandSubmitOptions, BindReadonlyCommandQueryOptions, DataRow, DataView} from '@spark-appworks/spark-data'
 import {LowcodeApiError} from '../../../core/lowcode-api-error'
 import type {LowcodeEnterpriseCatalogItem} from '../../lowcode-enterprise'
-import type {LowcodeEnterpriseRegistration, LowcodeLoginCredentials, LowcodeRegistrationResult, LowcodeUserRegistration, LowcodeVerificationRequest} from '../../lowcode-platform-api'
+import type {LowcodeEnterpriseRegistration, LowcodeEnterpriseRegistrationResult, LowcodeLoginCredentials, LowcodeRegistrationResult, LowcodeUserRegistration, LowcodeVerificationRequest} from '../../lowcode-platform-api'
 
 /** 公开平台门面中本资源使用的方法；返回值除企业目录外不进入回执。 */
 type PlatformAuthApi = Readonly<{
@@ -20,7 +20,7 @@ type PlatformAuthApi = Readonly<{
   /** 提交当前企业下的用户登记信息。 */
   registerUser: (input: LowcodeUserRegistration) => Promise<LowcodeRegistrationResult>
   /** 提交企业及初始账号的注册信息。 */
-  registerEnterprise: (input: LowcodeEnterpriseRegistration) => Promise<LowcodeRegistrationResult>
+  registerEnterprise: (input: LowcodeEnterpriseRegistration) => Promise<LowcodeEnterpriseRegistrationResult>
   /** 按已选渠道和业务用途申请验证码。 */
   sendVerificationCode: (request: LowcodeVerificationRequest) => Promise<void>
 }>
@@ -47,9 +47,23 @@ type RegistrationCommand = Readonly<{
   credentials: LowcodeLoginCredentials
   identity: DataRow
   assertCurrent: () => void
-  label: string
-  register: () => Promise<LowcodeRegistrationResult>
-}>
+} & (
+  | {label: '注册'; register: () => Promise<LowcodeRegistrationResult>}
+  | {label: '注册租户'; register: (assertDispatch: () => undefined) => Promise<LowcodeEnterpriseRegistrationResult>}
+)>
+
+/** 企业只认一行，个人沿用账号注册协议。增加命令类型须在此声明对应的回执判定。 */
+async function registrationConfirmed(input: RegistrationCommand, assertDispatch: () => undefined): Promise<boolean> {
+  switch (input.label) {
+    case '注册租户':
+      return (await input.register(assertDispatch)).raw === 1
+    case '注册': {
+      const {raw} = await input.register()
+      return raw !== false && raw !== null && raw !== undefined && (typeof raw !== 'string' || Boolean(raw.trim()))
+        && (typeof raw !== 'object' || Object.keys(raw).length > 0)
+    }
+  }
+}
 
 /** 注册请求已发出但结果无法判定；保留原捕获，登录不能确认原注册。 */
 class PlatformAuthUnknown extends Error {}
@@ -85,7 +99,9 @@ function password(row: DataRow, field: string): string {
 
 /** 服务端已应答的业务拒绝是明确失败；无应答、超时或应答不可解析时结果未知。 */
 function classifyRegistration(error: unknown, label: string): Error {
-  if (error instanceof LowcodeApiError && error.code !== 0) return error
+  // AjaxResult.Code 为 Java Integer。协议值损坏时不能按明确拒绝解锁重提。
+  if (error instanceof LowcodeApiError && error.code !== 0 && Number.isInteger(error.code)
+    && error.code >= -2147483648 && error.code <= 2147483647) return error
   const reason = error instanceof Error ? error.message : String(error)
   return new PlatformAuthUnknown(`${label}结果未知（${reason}）；不会重复提交，请联系平台核对原注册`)
 }
@@ -161,7 +177,7 @@ export class PlatformAuthResource {
           verificationCode: required(row, 'verificationCode', '验证码'),
           phone: channel === 'MOBILE' ? account : '', email: channel === 'EMAIL' ? account : ''}
         return this.#registerAndSignIn({row, credentials: login, identity: identity(login), assertCurrent,
-          label: '注册租户', register: () => this.input.platform.registerEnterprise(registration)})
+          label: '注册租户', register: assertDispatch => this.input.platform.registerEnterprise({...registration, assertCurrent: assertDispatch})})
       },
       verify: this.#verifyRegistration})
   }
@@ -204,12 +220,21 @@ export class PlatformAuthResource {
   /** 注册回执属于原命令。只有原页面、原视图及派发时的认证状态仍有效，才可接续自动登录。 */
   async #registerAndSignIn(input: RegistrationCommand): Promise<DataRow> {
     const authenticationIsCurrent = this.input.platform.captureAuthenticationScope()
-    let result: LowcodeRegistrationResult
-    try {result = await input.register()} catch (error) {throw classifyRegistration(error, input.label)}
-    // 服务尚未提供原申请终态合同。空载荷或否定值不能用于自动登录，也不能据此开放重提。
-    const raw = result.raw
-    if (raw === false || raw === null || raw === undefined || (typeof raw === 'string' && !raw.trim())
-      || (typeof raw === 'object' && Object.keys(raw).length === 0)) {
+    // 只在同步守卫确实拦住派发时确认未提交。不能用应答时的页面状态倒推。
+    let withheld: Error | undefined
+    const assertDispatch = (): undefined => {
+      try {
+        input.assertCurrent()
+        if (!authenticationIsCurrent()) throw new Error('登录状态已变化，未提交企业申请')
+      } catch (error) {
+        withheld = error instanceof Error ? error : new Error('入驻页已失效，未提交企业申请')
+        throw withheld
+      }
+    }
+    let confirmed: boolean
+    try {confirmed = await registrationConfirmed(input, assertDispatch)}
+    catch (error) {throw withheld ?? classifyRegistration(error, input.label)}
+    if (!confirmed) {
       throw new PlatformAuthUnknown(`${input.label}结果未知，未取得有效回执，请联系平台核对原注册`)
     }
     const receipt = {commandId: input.row['commandId'], ...input.identity}

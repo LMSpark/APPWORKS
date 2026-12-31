@@ -75,7 +75,7 @@
 
 第 981 批（03-07-04-02）。[模板目录](../../src/views/features/integration/mp-open/ui/catalog-page.vue#L37)及[我的小程序候选](../../src/views/features/integration/mp-open/ui/my-miniapp-candidate-browser.vue#L32)按[正式模型](../../src/platform-adapters/data-space/runtime.ts#L329)区分内部键和外部模板号，业务应用另显原应用键。工作 Plan 缺外部模板字段时装配报错，个人不可读时不借内部键代替。[固定条件](../../src/platform-adapters/resources/integration/mp-open/miniapp-template-scope.ts#L12)同时用于服务端请求和每页回包复核。目录核提供方，候选另核上架和启用。任一行超范围或缺可读范围字段时拒收整页。
 
-[渠道对照](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L1229)覆盖微信与抖音、同名异键、混入错渠道、下架与停用。[隐藏字段](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L1262)区分范围不足与外部模板号不可见。历史模型证据仅用于确认字段来源，实际安装仍须按本次授权、渠道合同及正式回执验收。
+[渠道对照](../../tests/runtime/data-space/native-working-plan.test.ts#L123)覆盖微信与抖音、同名异键、混入错渠道、下架与停用。[隐藏字段](../../tests/runtime/data-space/native-working-plan.test.ts#L156)区分范围不足与外部模板号不可见。历史模型证据仅用于确认字段来源，实际安装仍须按本次授权、渠道合同及正式回执验收。
 
 第 980 批（03-07-04-02）。[安装申请列表](../../src/views/features/integration/mp-open/ui/application-page.vue#L86)按触发行正式键打开独立详情，与账号目录共用[原查询失效处理](../../src/views/features/integration/mp-open/ui/use-directory-selection.ts#L30)。[申请详情](../../src/views/features/integration/mp-open/ui/application-detail.vue#L49)初读及重查都要求完整唯一的原申请，双方均可读的授权 AppId、版本号须一致，审批状态可推进。未获可读结果的字段不参与比对，也不能为相应账号、版本签收。
 

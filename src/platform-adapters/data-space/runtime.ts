@@ -532,6 +532,8 @@ export async function loadLowcodeRuntimeScenario(command: Readonly<{
   const dataSet = await assembleLowcodeRuntimeDataSetPlan({projectId, scenarioId, text, assertCurrent,
    ...(configureViews ? {configureViews} : {}), ...(getPage ? {getPage} : {})})
   try {
+   // 原生工作 Plan 交给页面后，后续查询仍属于同一次调用；不要只保护装配阶段。
+   dataSet.bindFormalQueryGuard(assertCurrent)
    assertCurrent()
    // 文件与正式模型读取期间可能撤权或撤下节点，交付前沿原身份重新核验。
    await verifyEntry()

@@ -91,7 +91,7 @@
 | 01-01-04-02-01 | 01-01-04-02-01 01-01-04-02-02 | 01 | [恢复认证范围](plan-tree/01-01-04-02-service-adaptation.md#01-01-04-02-01)　宿主取得可信范围<br>[读取正式入口](plan-tree/01-01-04-02-service-adaptation.md#01-01-04-02-02)　应用壳取得本人可进入的节点 | - | 1 | 已验 |
 | 01-01-04-02-03 | 01-01-04-02-03 01-01-04-02-04 | 01 | [装配执行端口](plan-tree/01-01-04-02-service-adaptation.md#01-01-04-02-03)　模型按原范围装配执行方<br>[保留原次结果](plan-tree/01-01-04-02-service-adaptation.md#01-01-04-02-04)　数据空间能按原来源复核 | 01-01-04-02-01 | 2 | 外部 |
 | 01-01-05-01 | 01-01-05-01 01-01-05-03 | 01 | [明确平台组合宿主合同](plan-tree/01-01-05-platform-host.md#01-01-05-01)　每次运行取得正确配置、正式来源、执行能力与版本<br>[验证实际使用](plan-tree/01-01-05-platform-host.md#01-01-05-03)　各次入口、绑定、实际页面及结果独立，无需为每个企业复制工程 | - | 2 | 外部 |
-| 01-01-05-02-01 | 01-01-05-02-01 01-01-05-02-02 | 01 | [装配基础运行环境](plan-tree/01-01-05-02-platform-assembly.md#01-01-05-02-01)　平台可启动并定位缺失依赖<br>[按范围注入](plan-tree/01-01-05-02-platform-assembly.md#01-01-05-02-02)　各包取得受限执行能力 | - | 2 | 待办 |
+| 01-01-05-02-01 | 01-01-05-02-01 01-01-05-02-02 | 01 | [装配基础运行环境](plan-tree/01-01-05-02-platform-assembly.md#01-01-05-02-01)　平台可启动并定位缺失依赖<br>[按范围注入](plan-tree/01-01-05-02-platform-assembly.md#01-01-05-02-02)　各包取得受限执行能力 | - | 2 | 外部 |
 | 01-01-05-02-03 | 01-01-05-02-03 01-01-05-02-04 01-01-05-02-05 | 01 | [解析启用组合](plan-tree/01-01-05-02-platform-assembly.md#01-01-05-02-03)　使用方可核本次实际生效来源<br>[启动及隔离](plan-tree/01-01-05-02-platform-assembly.md#01-01-05-02-04)　原任务在正确范围运行<br>[交付运行记录](plan-tree/01-01-05-02-platform-assembly.md#01-01-05-02-05)　运维人能按原范围恢复 | 01-01-05-02-01 | 2 | 待办 |
 | 01-02-01-01 | 01-02-01-01 01-02-01-02 | 01 19 | [绑定管理应用](plan-tree/01-02-01-management-binding.md#01-02-01-01)　宿主按绑定装载管理应用<br>[核初始委派](plan-tree/01-02-01-management-binding.md#01-02-01-02)　受托范围有逐应用凭据 | - | 1 | 外部 |
 | 01-02-01-03 | 01-02-01-03 01-02-01-04 | 01 19 | [维护管理关系](plan-tree/01-02-01-management-binding.md#01-02-01-03)　原受托方与接收方分别查可办范围<br>[办理和切换目标](plan-tree/01-02-01-management-binding.md#01-02-01-04)　管理人员只操作当前目标，已发结果仍归原目标 | 01-02-01-01 | 1 | 待办 |
@@ -2837,7 +2837,7 @@ contracts 按原 27 项逐个核了参考提交 `e1eccc1b56c225212481ba276302d5e
 **2026-12-20 第一千二百四十四批（[03-04-05-02-04](plan-tree/03-04-05-02-data-execution.md#03-04-05-02-04)、[03-04-05-02-05](plan-tree/03-04-05-02-data-execution.md#03-04-05-02-05)、[03-02-03-02-07](plan-tree/03-02-03-02-ai-candidates.md#03-02-03-02-07)，I-02、I-03、I-07，工作包 04、20，1 批，本地已验）。** main 改前干净，三端同版 `e8b4ea4267452c59a7363606ec482e0c862810f0`，改前 `pnpm run typecheck` 退出 0。第 1243 批固定了草稿，但直接给工作区装配数据库视图时仍提交了非定义行。正式设计元数据空间 21 表含 5 个场景定义资源，工作区整空间保存与第 785 批限定定义视图的做法不一致。限项目模型包、既有定义提交和消费者、验证及原记录。按表、资源、目标空间和原命名视图区分，沿原次日志核准选中行，保留其他编辑和原次恢复。用正式装配的混合空间验证无附带数据库写入、定义独立重开、丢回执零重发。保留设计器显式多来源提交及页面分项操作。
 
 - **反向核对**　第 1243 批验证了工作区内部的 `saveAll`。现行[文件编辑器](../src/views/features/application/application-function-management/ui/page-design/DevFileEditor.vue#L17)、[保存场景视图](../src/views/features/application/application-function-management/ui/blueprint-data-space/DevDataSetDesigner.vue#L19)和核验入口分别办理。本次沿[工作台](../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-scenario-document.ts#L170)、[空间历史](../src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-history.ts#L67)与[页面设计交付](../src/services/page-design/page-design-inline-delivery.ts#L174)核实各自选定的视图和行。保留现有页面分工，未恢复已退役的整组保存按钮。
-- **改前证据**　沿[正式装配](../src/platform-adapters/data-space/runtime.ts#L725)与[登记](../config/pages/data-platform/data-space-design/pagedata.json)使用本地服务夹具。[仅数据库草稿与混合编辑](../tests/runtime/data-space/metadata/chain/data-space-chain.main.test.ts#L930)各多发一次数据库写入。场景文件回执丢失后，原次核实完仍把数据库草稿归入场景定义。另在[同视图不同正式行](../tests/runtime/data-space/view-design/scenario-definition-resource.test.ts#L1165)复现第一行丢回执、改选第二行却得到第一行的已确认结果。
+- **改前证据**　沿[正式装配](../src/platform-adapters/data-space/runtime.ts#L728)与[登记](../config/pages/data-platform/data-space-design/pagedata.json)使用本地服务夹具。[仅数据库草稿与混合编辑](../tests/runtime/data-space/metadata/chain/data-space-chain.main.test.ts#L930)各多发一次数据库写入。场景文件回执丢失后，原次核实完仍把数据库草稿归入场景定义。另在[同视图不同正式行](../tests/runtime/data-space/view-design/scenario-definition-resource.test.ts#L1165)复现第一行丢回执、改选第二行却得到第一行的已确认结果。
 - **公共合同**　[工作区](../packages/spark-project-model/src/project/project-workspace.ts#L277)仅捕获定义资源登记中指向目标空间的待处理视图。[原批结算](../packages/spark-project-model/src/scenario/scenario-definition-save.ts#L76)按正式表、文件资源、目标空间及命名视图核对。显式指定行时复核同组原行键，范围不符不收取回执，原批保留。确认、未提交、部分确认、后续处理失败分开处理。数据库草稿由原操作处理，[切换及蓝图保存](../packages/spark-project-model/src/project/project-workspace.ts#L397)仍检查整个空间的未结编辑。未改设计器独立发起的联合保存。
 - **职责移交**　原 `src/services/project/scenario-definition-save-receipt.ts` 经 Git 核对后迁入项目模型包，[根入口](../packages/spark-project-model/src/index.ts#L23)供三处宿主和包内工作区复用。主项目生产源码净减 124 行。包路径、TS、Vite、Vitest 映射和依赖不变，根入口导入测试通过。原路径在改前基线 `e8b4ea4267452c59a7363606ec482e0c862810f0` 上可用 git show 回查，三端已独立核对，原字节与 Git 一致。同步八个计划节点文件中的 25 处源码定位。
 - **行为验证**　改前四项失败，补齐原批行键检查和范围隔离。修正数组类型与条件表达式后，`pnpm run verify:cross-layer` 项目模型包 8/8、元数据装配 51/51 退出 0。相关工作台、历史恢复、行键选择、页面设计和包入口等定向 10 文件 497 项通过。Edge 159 本机与构建后的包入口各核三组。仅数据库草稿未写入，重开页大小为 10 和 15。混合编辑、丢回执均只写一次定义，重开为 37 和 15。错误行不能核销原批，三组均零数据库写入，数据库编辑仍在且切换保护生效。使用内存数据，未操作正式服务。
@@ -4275,3 +4275,16 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 
 - 普通令逐成员交证据，外部和待决只填一次结构化结论。核对本人执行标识、原令、候选、成员证据、阻塞依据、恢复输入、验证覆盖后才把原令待办和本批回执同步。矛盾、缺证、主体或差异漂移拒绝。已验仍需明确工程确认及原验收门禁，不自动提升。
 - 仅当[提前审阅的反例](#appworks-intake-receipt-consistency-20261231)与实际输入一致时，还须核对业务目标源码和对应目录正式测试的差异及执行目标。仅有文字、旧绿例、删除用例或漏验更改入口均不足。当前令先固化修前失败，再按原次输入复验。输入变化或上游已有反证，返回原主责重新审阅，禁止为通过而修改无关文件。
+
+<a id="appworks-platform-assembly-20261231-232"></a>
+### 2026-12-31 · 01-01-05-02-01 · 组合运行环境与受限注入工程回执
+
+- 01-01-05-02-01 装配基础运行环境已实测正式应用、场景、节点和入口身份校验，装配后由真实 DataView 读取；工作来源在查询前失效时零派发，在途失效时迟回不写入行，接收方为平台集成负责人 [证据](../src/platform-adapters/data-space/runtime.ts#L459)
+- 01-01-05-02-02 按范围注入已实测 DataSet 在交付前绑定原调用守卫，查询和结果接纳均沿同一工作来源复核，未增加宿主反向依赖或并行接口，接收方为平台集成负责人 [证据](../src/platform-adapters/data-space/runtime.ts#L536)
+工程状态：外部。
+
+修前反例先在正式测试入口复现：工作来源失效后仍向 DataSpaceRuntimeApi 派发一次 GetData，最终以请求错误结束。整改把 `assertCurrent` 绑定为 DataSet 的 formalQueryGuard；修后同一入口 105 项全部通过，前置失效无请求，查询在途失效保留空行并拒绝迟回结果。[正式测试入口](../tests/runtime/data-space/native-working-plan.test.ts#L54)
+
+本批未运行根工程门禁，未访问正式服务，未写入业务数据。正式部署版本、企业启用、服务端回执和业务签收未验，恢复首项为控制器复核本候选并按原应用、场景、节点和入口重开后取正式读回；不得用本地测试替代服务验收。
+
+第 232 代初次交接同时报告本地候选与未满足条件，程序拒收。第 233 代保留原业务增量与首次失败，在同一测试目录将 1537 行的合并文件按职责拆成场景装配和[原生工作计划](../tests/runtime/data-space/native-working-plan.test.ts#L54)，失效前零派发、迟回不入行，另验[独立重开](../tests/runtime/data-space/native-working-plan.test.ts#L94)按新实例重新读取。两文件合计仍为 105 例，全部通过。文件规模、接口合同（626 接口、269 消费位置）和改动文件 ESLint 通过。保留实服待证条件。部署方提供平台版本、正式应用及本人启用配置后，先核原入口的正式模型读取，查同企业切调用失效后原页无继续请求，新实例按本次范围读取，再交业务方签收。

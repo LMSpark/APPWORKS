@@ -20,6 +20,7 @@ import runtime as rt
 import inputs
 import policy
 import health
+import verified_fixes
 
 
 def contender(folder):
@@ -1227,6 +1228,195 @@ class Recovery(unittest.TestCase):
                 run.confirm_disabled(session, dict(enabled=False, instances=0))
                 self.assertTrue(session.state["completed"])
                 stop.assert_not_called()
+            session.finish()
+
+
+    def test_local_fix_only_original_ready_owners(self):
+        import verified_fixes as fixes
+        rows = {k: dict(ids=[k], dependencies=[], status="待办") for k in "abcdefg"}
+        rows["a"]["status"], rows["b"]["status"] = "外部", "已验"
+        rows["c"]["dependencies"] = ["a"]
+        state = dict(generation=100, approvedIntake=fixes.MANIFEST, blockers={"a": [], "d": []},
+                     attempts={"e": 3}, exhausted={"f": 1}, coverage=True)
+        groups = {k: dict(members=v["ids"]) for k, v in rows.items()}
+        before = policy.signature([state, rows])
+        with patch.object(fixes, "manifest", return_value=dict(groups=groups)), patch.object(delivery, "table", return_value=rows):
+            from types import SimpleNamespace
+            self.assertEqual(delivery.dispatch(SimpleNamespace(state=state), {}), "g")
+            self.assertEqual(fixes.claim(state, rows, "g")["claimed"], 100)
+            self.assertIsNone(fixes.claim(state, rows, "e"))
+            self.assertIsNone(fixes.priority(dict(state, approvedIntake=None), rows))
+            self.assertIsNone(fixes.priority(dict(state, appliedFixes={"g": {}}), rows))
+            self.assertEqual(before, policy.signature([state, rows]))
+
+    def test_local_fix_hash_scope_and_partial_write(self):
+        import verified_fixes as fixes
+        path = self.dir / "test.patch"
+        path.write_bytes(b"test")
+        with patch.object(fixes, "ASSETS", self.dir):
+            self.assertEqual(fixes.asset("test.patch", rt.digest(b"test")), b"test")
+            self.assertRaises(rt.Unsafe, fixes.asset, "../test.patch", rt.digest(b"test"))
+            self.assertRaises(rt.Unsafe, fixes.asset, "test.patch", rt.digest(b"changed"))
+        item = dict(files={"src/a.ts": ["1", "2"], "tests/b.test.ts": ["3", "4"]})
+        actual = {"src/a.ts": "2", "tests/b.test.ts": "3"}
+        self.assertRaises(rt.Unsafe, fixes.versions, item, [])
+        self.assertRaises(rt.Unsafe, fixes.remaining, item, actual, False)
+        self.assertEqual(fixes.remaining(item, actual, True), ["tests/b.test.ts"])
+        actual["tests/b.test.ts"] = "4"
+        self.assertFalse(fixes.remaining(item, actual, True))
+        actual["src/a.ts"] = "unknown"
+        self.assertRaises(rt.Unsafe, fixes.remaining, item, actual, True)
+
+    def test_local_fix_baseline_and_once(self):
+        import verified_fixes as fixes
+        from unittest.mock import Mock
+        key = "one"
+        files = {"src/a.ts": ["1", "2"], "tests/b.test.ts": ["3", "4"]}
+        entry = dict(members=[key], files=files, links=["ref"], sources={"x.patch": "sha"}, detail="test")
+        rows = {key: dict(ids=[key], status="待办", dependencies=[])}
+        base = dict(head="main", changes={})
+        after = dict(head="main", changes={name: pair[1] for name, pair in files.items()})
+        state = dict(approvedIntake=fixes.MANIFEST, generation=1, order=key, members=[key], work="implement",
+                     baseline=base, orderContract=delivery.order_contract(rows, key), blockers={}, environment={},
+                     typeBaseline=dict(head="main", proof=dict(exit=0), environment={}), baselineSource="main")
+        session = Mock(state=state)
+        session.checkpoint.side_effect = lambda *args, **kwargs: state.update(kwargs)
+        with (patch.object(fixes, "manifest", return_value=dict(base="base", groups={key: entry})),
+              patch.object(orders, "table", return_value=rows), patch.object(fixes, "permission"),
+              patch.object(fixes, "git", side_effect=["base", "\n".join(files)]),
+              patch.object(fixes, "asset", return_value=b"verified"), patch.object(fixes, "work_roots"),
+              patch.object(fixes, "workspace", side_effect=[base, base, after]),
+              patch.object(fixes, "versions", side_effect=[{k:v[0] for k,v in files.items()}, after["changes"]]),
+              patch.object(fixes, "execute", return_value=(0, b"", b"")) as execute):
+            state["localFix"] = fixes.claim(state, rows, key)
+            state["pending"] = {"head": "other"}
+            self.assertRaises(rt.Unsafe, fixes.apply_once, session, base)
+            state["pending"] = None
+            self.assertRaises(rt.Unsafe, fixes.apply_once, session, dict(base, head="other"))
+            execute.assert_not_called()
+            fixes.apply_once(session, base)
+            self.assertEqual(state["localFix"]["step"], "applied")
+            self.assertEqual(execute.call_count, 2)
+            self.assertIn("--check", execute.call_args_list[0].args[1])
+            self.assertNotIn("--check", execute.call_args_list[1].args[1])
+            self.assertIn("x.patch", fixes.apply_once(session, after))
+            self.assertEqual(execute.call_count, 2)
+            self.assertRaises(rt.Unsafe, fixes.require_tests, state, ["src/a.ts"], [])
+            needed = []
+            fixes.require_tests(state, list(files), needed)
+            self.assertEqual(needed, ["focused tests/b.test.ts"])
+            state.update(localHead="delivered", commit="delivered", pending=dict(tree="tree"),
+                         outbox=[dict(head="delivered", tree="tree", order=key)])
+            self.assertRaises(rt.Unsafe, fixes.recorded, state, "wrong")
+            state.update(fixes.recorded(state, "delivered"))
+            self.assertIsNone(fixes.priority(state, rows))
+            self.assertIsNone(state["localFix"])
+
+
+    def test_local_orders_continue_through_remote_timeout(self):
+        """Document then two verified orders. Lose one push acknowledgement and restart twice."""
+        tip = "doc"
+        refs = dict.fromkeys(commands.REFS, "base")
+        pushes = []
+        lineage = ["doc base d", "excel doc x", "nodes excel n"]
+        online = False
+
+        def git(*args):
+            if args[0] == "rev-parse":
+                return tip
+            if args[0] == "log":
+                return "\n".join(lineage[:["doc", "excel", "nodes"].index(tip)+1])
+            if args[0] == "show":
+                return next(row.split(" ", 1)[1] for row in lineage if row.startswith(args[-1]+" "))
+            self.fail(str(args))
+
+        def remote(name):
+            if name == "gitlab" and not online:
+                raise commands.Temporary("tool-timeout")
+            return refs[name]
+
+        def send(session, argv):
+            self.assertEqual(argv[:2], ["git", "push"])
+            name, target = argv[2], argv[3].split(":")[0]
+            self.assertEqual(argv[3], target+":refs/heads/"+commands.REFS[name])
+            self.assertNotIn((name, target), pushes)
+            pushes.append((name, target))
+            refs[name] = target
+            if (name, target) == ("github", "excel"):
+                raise commands.Temporary("push-timeout")
+            return 0
+
+        pending = dict(head="base", tree="d", message="docs")
+        snapshot = lambda: dict(head=tip, changes={})
+        with (rt.Lock(self.dir) as lock, patch.object(transport, "git", side_effect=git),
+              patch.object(transport, "permission"), patch.object(transport, "remote", side_effect=remote),
+              patch.object(transport, "bounded_transfer", side_effect=send), patch.object(delivery, "workspace", side_effect=snapshot)):
+            session = rt.Session(lock, self.dir)
+            session.update(localHead="base", lastDelivery=dict(head="base"), outbox=[], pending=pending,
+                           attempts={"untouched": 2}, files=[], gates=[], work="stage", accepted=True)
+            delivery.advance(session, None)
+            transport.flush(session)
+            self.assertEqual(session.state["lastDelivery"]["head"], "base")
+            self.assertTrue(session.state["remoteWait"]["gitlab"]["retry"])
+            self.assertTrue(run.delivered_cleanly(session.state))
+            for key, target, tree in [("one", "excel", "x"), ("two", "nodes", "n")]:
+                session.finish()
+                session = rt.Session(lock, self.dir)
+                session.update(order=key, files=["tests/"+key+".test.ts"],
+                               localFix=dict(order=key, version=verified_fixes.MANIFEST, step="applied"),
+                               pending=dict(head=tip, tree=tree, message=key), work="stage")
+                tip = target
+                # Git already committed. Resume both before and after recording the exact tree.
+                self.assertEqual(transport.commit(session), target)
+                delivery.advance(session, None)
+                self.assertEqual(session.state["appliedFixes"][key]["tree"], tree)
+                transport.flush(session)
+                self.assertTrue(run.delivered_cleanly(session.state))
+                self.assertEqual(session.state["lastDelivery"]["head"], "base")
+                self.assertIsNone(delivery.closure_evidence(session.state, snapshot()))
+            self.assertEqual([i["head"] for i in session.state["outbox"]], ["doc", "excel", "nodes"])
+            session.finish()
+            session = rt.Session(lock, self.dir)
+            online = True
+            transport.flush(session)
+            self.assertEqual(len(pushes), 5)
+            self.assertEqual(session.state["attempts"], {"untouched": 2})
+            for wait in session.state["remoteWait"].values():
+                wait["retry"] = (rt.now()-timedelta(seconds=1)).isoformat()
+            transport.flush(session)
+            transport.flush(session)
+            self.assertEqual(session.state["lastDelivery"]["head"], "nodes")
+            self.assertEqual(session.state["outbox"], [])
+            self.assertEqual(session.state["remoteWait"], {})
+            self.assertEqual(session.state["remoteIntent"], {})
+            for name in refs:
+                self.assertEqual([h for n,h in pushes if n == name], ["doc", "excel", "nodes"])
+            self.assertEqual(len(session.state["deliveryReceipts"]), 3)
+            self.assertEqual(set(session.state["appliedFixes"]), {"one", "two"})
+            session.finish()
+
+    def test_local_transfer_bound_does_not_stall_other_work(self):
+        with rt.Lock(self.dir) as lock:
+            session = rt.Session(lock, self.dir)
+            self.assertRaisesRegex(commands.Temporary, "push-timeout", transport.bounded_transfer,
+                                   session, [sys.executable, "-c", "import time; time.sleep(20)"], .2)
+            self.assertIsNone(session.state["retry"])
+            self.assertIsNone(session.child)
+            self.assertEqual(transport.bounded_transfer(session, [sys.executable,"-c","pass"]), 0)
+            session.finish()
+
+    def test_local_divergence_protects_only_that_ref_and_unowned_chain(self):
+        with (rt.Lock(self.dir) as lock, patch.object(transport, "execute") as write,
+              patch.object(transport, "remote", side_effect=lambda name: "foreign" if name=="gitlab" else "doc"),
+              patch.object(transport, "git", side_effect=["doc", "doc base tree", "unknown"])):
+            session = rt.Session(lock, self.dir)
+            session.update(localHead="doc", lastDelivery=dict(head="base"),
+                           outbox=[dict(head="doc", order="00", parent="base", tree="tree", confirmed={})])
+            transport.flush(session)
+            self.assertIsNone(session.state["remoteWait"]["gitlab"]["retry"])
+            self.assertEqual(set(session.state["outbox"][0]["confirmed"]), {"origin","github"})
+            self.assertRaisesRegex(rt.Unsafe, "unowned-local-head", transport.flush, session)
+            write.assert_not_called()
             session.finish()
 
     def test_live_renewal(self):

@@ -183,6 +183,141 @@ def commit(session):
         current = revision(expected["head"], git("rev-parse", "HEAD"), expected["tree"])
         if current is None:
             raise Unsafe("commit-unconfirmed-" + str(code))
-    session.checkpoint("committed", "read-before-push", commit=current)
-    publish(session, current)
+    if "localHead" in session.state:
+        update = local_revision(session.state, expected, current)
+        session.checkpoint("committed", "record-local-order", commit=current, **update)
+    else:
+        session.checkpoint("committed", "read-before-push", commit=current)
+        publish(session, current)
     return current
+
+
+def local_revision(state, expected, current):
+    """A pending tree may reach HEAD before its checkpoint. Append the verified child only once."""
+    backlog = state["outbox"]
+    if state["localHead"] == current:
+        if not backlog or backlog[-1]["head"] != current or backlog[-1]["tree"] != expected["tree"]:
+            raise Unsafe("unowned-local-commit")
+        return {}
+    parent = state["localHead"]
+    if parent != expected["head"] or revision(parent, current, expected["tree"]) != current:
+        raise Unsafe("local-chain-drift")
+    item = dict(parent=parent, head=current, tree=expected["tree"], message=expected["message"],
+                order=state["order"], confirmed={}, generation=state["generation"])
+    return dict(localHead=current, outbox=[*backlog, item])
+
+
+def due(state):
+    """A remote backoff never delays the next local order."""
+    from datetime import datetime
+    for name in ("origin", "github", "gitlab"):
+        wait = state.get("remoteWait", {}).get(name)
+        if wait and (not wait["retry"] or datetime.fromisoformat(wait["retry"]) > now()):
+            continue
+        if any(name not in item["confirmed"] for item in state.get("outbox", [])):
+            yield name
+
+
+def verify_lineage(state):
+    parent = state["lastDelivery"]["head"]
+    tip = state["localHead"]
+    if git("rev-parse", "HEAD") != tip:
+        raise Unsafe("unowned-local-head")
+    chain = []
+    for item in state["outbox"]:
+        if item["parent"] != parent or any(value["head"] != item["head"] for value in item["confirmed"].values()):
+            raise Unsafe("outbox-drift")
+        chain.append(" ".join([item["head"], parent, item["tree"]]))
+        parent = item["head"]
+    if (parent != tip or git("log", "--reverse", "--first-parent", "--format=%H %P %T",
+                              state["lastDelivery"]["head"] + ".." + tip).splitlines() != chain):
+        raise Unsafe("outbox-history")
+
+
+def bounded_transfer(session, argv, seconds=45):
+    """A private nested Windows job owns only this transfer and its network helpers."""
+    import sys
+    from runtime import HERE
+    wrapper = """
+import subprocess, sys
+sys.path.insert(0, sys.argv[1])
+from runtime import own_process_tree, control
+own_process_tree()
+if control() != 'READY':
+    sys.exit(126)
+try:
+    result = subprocess.run(sys.argv[3:], timeout=float(sys.argv[2]), stdin=subprocess.DEVNULL,
+                            creationflags=subprocess.CREATE_NO_WINDOW)
+    sys.exit(result.returncode)
+except subprocess.TimeoutExpired:
+    sys.exit(124)
+"""
+    code, _, _ = execute(session, [sys.executable, "-B", "-c", wrapper, str(HERE), str(seconds), *argv])
+    if control() != "READY":
+        raise Unsafe("manual-control")
+    if code == 124:
+        raise Temporary("push-timeout")
+    return code
+
+
+def reconcile_ref(session, name, item):
+    """Read a previously unknown result first. Only the exact recorded parent can be advanced."""
+    state = session.state
+    target = item["head"]
+    actual = remote(name)
+    session.update(remotes={**state["remotes"], name: actual})
+    if actual == target:
+        return
+    if actual != item["parent"]:
+        raise Unsafe("remote-drift-" + name)
+    permission(session)
+    if git("rev-parse", "HEAD") != state["localHead"]:
+        raise Unsafe("head-drift")
+    session.update(remoteIntent={**state.get("remoteIntent", {}), name: target})
+    code = bounded_transfer(session, ["git", "push", name, target + ":refs/heads/" + REFS[name]])
+    actual = remote(name)
+    session.update(remotes={**state["remotes"], name: actual})
+    if actual != target:
+        if actual == item["parent"] and code:
+            raise Temporary("push-" + name)
+        raise Unsafe("remote-drift-" + name)
+
+
+def flush(session):
+    """Durable per-ref readback. No second executor, alternate branch or unverified push."""
+    from commands import backoff
+    state = session.state
+    if not state.get("outbox") or state.get("pending") or state.get("staging") is not None:
+        return
+    verify_lineage(state)
+    for name in list(due(state)):
+        for index, item in enumerate(state["outbox"]):
+            if name in item["confirmed"]:
+                continue
+            waits = dict(state.get("remoteWait", {}))
+            try:
+                reconcile_ref(session, name, item)
+            except (Temporary, Unsafe) as error:
+                if isinstance(error, Unsafe) and str(error) not in ("remote-drift-" + name, "remote-ref-" + name):
+                    raise
+                count = waits.get(name, {}).get("failures", 0)
+                retry = backoff(count, error) if isinstance(error, Temporary) else None
+                waits[name] = dict(failures=count+1, retry=retry, target=item["head"],
+                                   error=error.reason if retry else str(error))
+                session.update(remoteWait=waits)
+                if not retry or count >= 2:
+                    session.alert("remote-" + name)
+                break
+            waits.pop(name, None)
+            record = dict(head=item["head"], at=now().isoformat())
+            queue = list(state["outbox"])
+            queue[index] = dict(item, confirmed={**item["confirmed"], name: record})
+            intents = dict(state.get("remoteIntent", {}))
+            intents.pop(name, None)
+            session.update(outbox=queue, remoteWait=waits, remoteIntent=intents)
+            session.resolved("remote-" + name)
+    while state["outbox"] and state["outbox"][0]["confirmed"].keys() == REFS.keys():
+        item = state["outbox"][0]
+        receipt = dict(head=item["head"], at=now().isoformat(), order=item["order"], refs=item["confirmed"])
+        session.update(lastDelivery=receipt, outbox=state["outbox"][1:],
+                       deliveryReceipts={**state.get("deliveryReceipts", {}), item["head"]: receipt})

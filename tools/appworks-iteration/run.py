@@ -44,7 +44,7 @@ def source_changed(item):
     return (digest(file.read_bytes()) if file.is_file() else None) != item["hash"]
 
 
-def run(session):
+def run(session, *, remote_only=False):
     state = session.state
     session.update(commandCount=None, modelExit=None, mismatch=[], commandErrors=[], turnCompleted=False,
                     previousError=state.get("error") or state.get("previousError"), error=None)
@@ -68,6 +68,13 @@ def run(session):
                            scheduledUpgradeCheck=dict(session.identity, at=now().isoformat(), task=status,
                                                       version=state["controllerVersion"], priorHead=state["upgrade"]["head"],
                                                       head=(snapshot or state["candidate"])["head"]))
+    if "localHead" in state and state["accepted"]:
+        from transport import flush
+        from delivery import advance
+        if not remote_only:
+            advance(session, snapshot)
+        flush(session)
+        return
     session.update(checking="remote-refs")
     refs = read_refs(remote, lambda done: session.update(remotes=done))
     session.update(checking=None)
@@ -144,8 +151,13 @@ def tick(*, contained=False):
             if control() == "READY" and schedule()["enabled"]:
                 stop_completed()
             return
-        if not available(state):
-            return
+        remote_only = not available(state)
+        if remote_only:
+            from transport import due
+            if (control() != "READY" or state.get("closing") or state.get("pending")
+                    or state.get("staging") is not None or not state.get("accepted") or not state.get("outbox")
+                    or not (any(due(state)) or state["outbox"][0]["confirmed"].keys() == REFS.keys())):
+                return
         if DATA == ROOT / "artifacts/appworks-iteration":
             from acceptance import task_contract
             task = schedule()
@@ -160,7 +172,11 @@ def tick(*, contained=False):
             own_process_tree()
         session = Session(lock)
         try:
-            if not state.get("closing"):
+            if remote_only:
+                run(session, remote_only=True)
+                session.update(**{key: state.get(key) for key in
+                                 ("step", "next", "status", "error", "waitingSince", "retry", "failures")})
+            elif not state.get("closing"):
                 run(session)
             if session.state.get("closing") and control() == "READY":
                 shutdown(session)
@@ -193,14 +209,16 @@ def tick(*, contained=False):
 
 
 def delivered_cleanly(state):
-    """A second lease requires a clean delivery, never an attempt, repair or idle tick."""
+    """A second lease requires a verified clean local commit, never an attempt, repair or idle tick."""
     candidate = state.get("candidate", {})
     return (state["status"] == "READY" and state["step"] == "next-scheduled"
             and state["order"] == "00" and not state.get("work") and not state.get("retry")
             and not state.get("pending") and not state.get("staging")
             and candidate.get("changes") == {} and bool(candidate.get("head"))
-            and state.get("lastDelivery", {}).get("head") == candidate["head"]
-            and state["remotes"] == dict.fromkeys(REFS, candidate["head"]))
+            and ((state.get("localHead") == candidate["head"] and state.get("outbox")
+                  and state["outbox"][-1]["head"] == candidate["head"])
+                 or (state.get("lastDelivery", {}).get("head") == candidate["head"]
+                     and state["remotes"] == dict.fromkeys(REFS, candidate["head"]))))
 
 
 def main(command):

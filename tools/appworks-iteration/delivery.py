@@ -1,5 +1,6 @@
 """One invocation, one result. Planning and acceptance remain in the WBS and ledger."""
 import json
+import verified_fixes
 from pathlib import Path
 import re
 
@@ -151,6 +152,7 @@ def validate_result(session, result, after):
     if not re.fullmatch(r"(feat|fix|docs|refactor|test|chore)(\([\w-]+\))?: [\w 一-鿿、，。/.-]{4,115}", result["message"]):
         raise Unsafe("commit-subject")
     needed = list(dict.fromkeys(result["needed"]))
+    verified_fixes.require_tests(state, files, needed)
     for name in needed:
         if name == "controller":
             raise Unsafe("controller-reserved")
@@ -420,6 +422,9 @@ def dispatch(session, snapshot):
     if not state.get("coverage"):
         return COVERAGE
     orders = table()
+    priority = verified_fixes.priority(state, orders)
+    if priority:
+        return priority
     from run import source_changed
     blockers = dict(state["blockers"])
     for key in state.get("exhausted", {}):
@@ -499,18 +504,20 @@ def completed(session, head):
         version = review_version(reviewed, head)
         if any(v["hash"] != w["hash"] for v, w in zip(review_sources, watch([s["path"] for s in review_sources]))):
             version = None
-    session.checkpoint("batch-delivered", "select-ready", status="READY", pending=None, work=None,
+    session.checkpoint("batch-committed" if "localHead" in state else "batch-delivered",
+                       "select-ready", status="READY", pending=None, work=None,
                        candidate=workspace(), coverage=key == COVERAGE or state.get("coverage", False),
                        blockers=block, failureGroups=groups, externalWatches={}, screened=assessed, watchScopes={}, reviewVersion=version, review=head if key == REVIEW else state.get("review"),
                        reviewInputs=state.get("watch", []) if key in (COVERAGE, REVIEW) else state.get("reviewInputs", []),
                        failures=0, error=None, retry=None, baselineLines={}, fixes=[], inputs=[],
-                       **phase_update(state, head))
+                       **verified_fixes.recorded(state, head), **phase_update(state, head))
     session.checkpoint("next-scheduled", "select-ready", order="00", members=[])
 
 
 def closure_evidence(state, snapshot):
     """A review may ask for closure only with an explicit per-condition evidence index."""
-    if (not state.get("accepted") or state.get("review") != snapshot["head"]
+    if (state.get("outbox") or state.get("remoteWait") or state.get("remoteIntent")
+            or not state.get("accepted") or state.get("review") != snapshot["head"]
             or state.get("phasePending") or state.get("blockers") or state.get("exhausted") or snapshot["changes"]
             or state.get("outcome") != "candidate" or not state.get("coverage")):
         return None
@@ -566,7 +573,10 @@ def advance(session, snapshot):
         from transport import resume_stage
         completed(session, resume_stage(session))
         return
-    if any(head != snapshot["head"] for head in state["remotes"].values()):
+    if "localHead" in state:
+        if state["localHead"] != snapshot["head"]:
+            raise Unsafe("local-head-drift")
+    elif any(head != snapshot["head"] for head in state["remotes"].values()):
         raise Unsafe("not-current")
     work = state.get("work")
     if not work:
@@ -585,6 +595,7 @@ def advance(session, snapshot):
         session.checkpoint("order", "baseline", order=key, baseline=snapshot, fixes=[], members=members,
                            blockers=remaining, watchScopes={}, repairInFlight=False,
                            orderContract=contract, files=[], gates=[], message=None, watch=[],
+                           localFix=verified_fixes.claim(state, table(), key) if contract else None,
                            priorValidation=state.get("verified", {}),
                            work="baseline", commit=None, candidate=snapshot, verified={}, writeRoots=None,
                            baselineLines=lines_for_recovery(snapshot))
@@ -625,6 +636,16 @@ def advance(session, snapshot):
                        "inputs 列本次独立验收、合同、部署、授权、接收证据和缺项的正式版本来源。核对 value.exhausted 的超预算事项并将原编号、失败与所需决定交接。未有充分的二十项真实证据禁止宣告关闭。仅在全部满足时在原台账内写最终总结、逐项验收和停机交接，使用 <!-- iteration:final --> 到 <!-- /iteration:final --> 独立段落，按行列 01 至 20，每行格式为两位编号、空格、#原台账证据锚点、空格、具体结论与证据。独立复核和最终三端回读由控制器负责。")
         else:
             prompt += "\n" + member_prompt(state)
+            if key == "01-02-02-03":
+                prompt += (" 直授业务已有独立验证候选 artifacts/appworks-implementation-takeover/01-02-02-03-direct.patch，"
+                           "SHA256 为 8067d0d92d3d4f766fada3c7114cc7b8b17528895c122d4b5752abaa91c49431。"
+                           "仅在本令基线核对指纹、原文件、范围和已有差异后接续。禁止重复应用。"
+                           "重键及撤权要零派发，拒绝后保留后来的编辑和未知原次，申请审批前置不变。")
+        if state.get("localFix") and state.get("writeRoots") is None:
+            # The signed intake enumerates exact existing files. Grant only their immediate directories.
+            roots = sorted({Path(path).parent.as_posix() for path in verified_fixes.selected(state)["files"]})
+            session.checkpoint("local-fix-roots", "implement", writeRoots=roots)
+            work_roots(session)
         if key not in (COVERAGE, REVIEW) and state.get("writeRoots") is None:
             session.checkpoint("select-write-roots", "implement", status="RUNNING")
             rows = table()
@@ -639,6 +660,7 @@ def advance(session, snapshot):
                     or workspace() != snapshot):
                 raise Unsafe("scope-drift")
             session.update(writeRoots=scope["roots"])
+        prompt += verified_fixes.apply_once(session, snapshot)
         prompt += ("\n本次返回 run 必须逐字等于 " + state["run"] + "，order 必须等于 " + key +
                    "。generation 返回本次执行代次整数 " + str(state["generation"]) + "。禁止修改总计划的 iteration:plan 区、授权正文或预算。后端先只读核对授权第十一节指定的后端全景手册。以本轮 baseline 和主仓根目录的 git status 核文件，"
                    "files 列出全部本批差异，含 notes/ 路径前缀。receipt 只填本轮新增锚点 id，不含 #。")

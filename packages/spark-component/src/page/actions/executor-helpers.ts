@@ -744,7 +744,7 @@ export function isActionDescriptorDisabled(
       return false
     case 'host-command':
       if (!hostCommandNeedsRow(descriptor.input) && !hostCommandNeedsRow(descriptor.methodArgs)) return false
-      if (scope?.row) return false
+      if (scope && Object.hasOwn(scope, 'row')) return !isRowLike(scope.row)
       return !view.currentRowExplicit || view.currentRow === null
     case 'discard-changes':
       if (descriptor.target === 'current' && !view.currentRowExplicit) return true

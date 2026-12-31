@@ -204,6 +204,47 @@ it.each(confirmDispatchCases())(
     } finally {ds.destroy()}
   })
 
+it.each(['confirm', 'prompt', 'same-row', 'after-dispatch', 'current', 'trigger'] as const)(
+  'pins the host row source through confirmation and delivery (%s)', async mode => {
+    const {view, destroy} = await openConfirmTickets()
+    try {
+      const [first, second] = view.rows
+      if (!first || !second) throw Error('missing ticket rows')
+      view.setCurrentRow(first)
+      const scope = mode === 'trigger' ? {row:second} : {}
+      const service = buildPageService(createRouter({history:createMemoryHistory(),routes:[]}))
+      const show = vi.spyOn(service,'showMessage').mockImplementation(() => {})
+      vi.spyOn(service, 'showConfirm').mockImplementation(async () => {
+        if (mode === 'confirm' || mode === 'same-row') Reflect.set(scope, 'row', mode === 'confirm' ? second : first)
+        return true
+      })
+      vi.spyOn(service, 'showPrompt').mockImplementation(async () => {
+        Reflect.set(scope, 'row', second)
+        return 'confirmed'
+      })
+      const invoke = vi.fn(async (_command: string, _input: unknown) => {
+        if (mode === 'after-dispatch') Reflect.set(scope, 'row', second)
+        return {}
+      })
+      const success = '已办理原工单'
+      const action = {
+        action:'host-command' as const, command:'ticket.open', input:{key:{$rowKey:true}, name:{$row:'name'}},
+        successMessage:success, ...(mode === 'prompt' ? {prompt:{message:'输入'}} : {}),
+      }
+      await executeActionDescriptor({action:'confirm',message:'确认',onConfirm:action}, {
+        getDataSet:()=>view.dataSet ?? null, getDataSource:()=>view, resolveView:()=>view,
+        getRouter:()=>null, getPageService:()=>service, invokeHostCommand:invoke,
+      }, {scope})
+      const chosen = mode === 'trigger' ? second : first
+      const stable = mode === 'current' || mode === 'trigger'
+      if (stable || mode === 'after-dispatch') {
+        expect(invoke).toHaveBeenCalledExactlyOnceWith('ticket.open',{key:chosen['id'],name:chosen['name']})
+      } else expect(invoke).not.toHaveBeenCalled()
+      expect(show.mock.calls.some(([text]) => text === success)).toBe(stable)
+    } finally {destroy()}
+  },
+)
+
 it.each([null,undefined])('does not capture the current row for an explicitly empty navigation scope (%s)',async value=>{
   const ds=SparkData.createDataSet({dataSetName:'Tickets',tables:{Ticket:{tableName:'Ticket',
     columns:[{name:'id',type:'number',isPrimaryKey:true}],views:{default:{rows:[{id:0}]}}}}})

@@ -228,6 +228,34 @@ describe('auto first row is not an explicit business selection', () => {
     } finally {destroy()}
   })
 
+  it.each(['null','undefined','other','copy','original'] as const)(
+    'never substitutes a late host row for the captured order (%s)', async mode => {
+      const {view,destroy} = await openOrders()
+      try {
+        view.setCurrentRowById('B')
+        const first = view.rows[0]
+        if (!first) throw Error('missing first order')
+        const scope = {}
+        const ctx = actionContext(view)
+        const command = {action:'host-command' as const,command:'ticket.open',confirmMessage:'确认办理',
+          input:{key:{$rowKey:true},assignee:{$row:'assignee'}}}
+        const empty = mode === 'null' || mode === 'undefined'
+        if (empty) Reflect.set(scope, 'row', mode === 'null' ? null : undefined)
+        const confirm = vi.spyOn(ctx.getPageService(),'showConfirm').mockImplementation(async () => {
+          if (mode === 'other' || mode === 'copy') Reflect.set(scope,'row',mode === 'other' ? first : {...first})
+          return true
+        })
+        const invokeHostCommand = vi.fn(async () => ({}))
+        await executeActionDescriptor(command,{...ctx,invokeHostCommand},{scope})
+        if (mode === 'original') expect(invokeHostCommand).toHaveBeenCalledExactlyOnceWith('ticket.open',{key:'B',assignee:'second'})
+        else expect(invokeHostCommand).not.toHaveBeenCalled()
+        if (empty) expect(isActionDescriptorDisabled(command,view,scope)).toBe(true)
+        else expect(confirm).toHaveBeenCalledOnce()
+        expect(view.currentRow?.['id']).toBe('B')
+      } finally {destroy()}
+    },
+  )
+
   it('dispatches host-command row inputs only from a trigger row or an explicit current row', async () => {
     const {view, destroy} = await openOrders()
     try {

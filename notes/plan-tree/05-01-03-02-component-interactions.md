@@ -68,17 +68,17 @@
 
 2026-12-25 公共包连续落地（05-01-03-02，本地已验）。[文件字段与实体选择缺页面服务](../../packages/spark-component/src/tests/runtime/file-field-actions.test.ts#L21)明确失败，不再返回空数组或 `null`。根测试 `--maxWorkers=3` 954 文件 21,034 项通过。未接实服回执。
 
-2026-12-25 公共包连续落地（05-01-03-02，本地已验）。[缺页面服务、路由或弹窗](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L597)时动作执行器明确失败。[action-executor.ts 77](../../packages/spark-component/src/page/actions/action-executor.ts#L77) 不再对这类缺口静默返回。根测试 `--maxWorkers=3` 953 文件 21,031 项通过。未接实服回执。
+2026-12-25 公共包连续落地（05-01-03-02，本地已验）。[缺页面服务、路由或弹窗](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L638)时动作执行器明确失败。[action-executor.ts 77](../../packages/spark-component/src/page/actions/action-executor.ts#L77) 不再对这类缺口静默返回。根测试 `--maxWorkers=3` 953 文件 21,031 项通过。未接实服回执。
 
 2026-12-25 公共包连续落地（05-01-03-02，本地已验）。[无视图刷新按钮](../../tests/ui/renderer/layout/renderer-toolbar.test.ts#L1029)点击后提示“数据视图未就绪”，不再静默返回。[dispatchClick](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L264) 对内置动作一律交给执行器反馈。根测试 `--maxWorkers=3` 953 文件 21,016 项通过。未接实服回执。
 
 2026-12-25 公共包连续落地（05-01-03-02，本地已验）。[保存按钮按声明视图核许可](../../tests/ui/renderer/layout/renderer-toolbar.test.ts#L959)：继承工具栏视图可写、声明的 `other` 视图撤写后按钮禁用。[无继承视图的保存按钮](../../tests/ui/renderer/layout/renderer-toolbar.test.ts#L993)按 `scenarioId` 派发，不再静默吞掉点击。[hostActionDisabled](../../packages/spark-component/src/components/containers/layout/action/RendererButton/useActionButtonRuntime.ts#L126) 对 `save-dataset` 走场景范围许可。根测试 `--maxWorkers=3` 953 文件 21,005 项通过。未接实服回执。
 
-2026-12-24 公共包连续落地（05-01-03-02-04，本地已验）。[确认期间剩余动作](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L305)在触发行与当前行不同时按声明取原目标；确认时切行后零误提交。根测试 `--maxWorkers=3` 953 文件 20,986 项通过。未接实服回执。
+2026-12-24 公共包连续落地（05-01-03-02-04，本地已验）。[确认期间剩余动作](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L346)在触发行与当前行不同时按声明取原目标；确认时切行后零误提交。根测试 `--maxWorkers=3` 953 文件 20,986 项通过。未接实服回执。
 
 2026-12-24 公共包连续落地（05-01-03-02-02，本地已验）。[同一调用同表命名视图](../../tests/runtime/page/spark-page-renderer-event-lifecycle.test.ts#L200)一侧改当前行、选择集和草稿后，另一侧保持原值。根测试 `--maxWorkers=3` 953 文件 20,966 项通过。未接实服回执。
 
-2026-12-24 公共包连续落地（05-01-03-02-04，本地已验）。[工具栏宿主命令](../../tests/ui/renderer/layout/renderer-toolbar.test.ts#L822)在自动首选时禁用且零派发，显式选中后只派发原键一次。[新增继承反例](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L555)在自动首选时零 `addRow`，显式选中 B 后只按 B 继承一次。根测试 `--maxWorkers=3` 953 文件 20,959 项通过。未接实服回执。
+2026-12-24 公共包连续落地（05-01-03-02-04，本地已验）。[工具栏宿主命令](../../tests/ui/renderer/layout/renderer-toolbar.test.ts#L822)在自动首选时禁用且零派发，显式选中后只派发原键一次。[新增继承反例](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L583)在自动首选时零 `addRow`，显式选中 B 后只按 B 继承一次。根测试 `--maxWorkers=3` 953 文件 20,959 项通过。未接实服回执。
 
 2026-12-24 公共包连续落地（05-01-03-02-04，本地已验）。[工具栏多选权限](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L120)对 `delete-selected`/`patch-selected` 只认显式选择；自动勾选 A 时按钮禁用且零派发，显式勾选无权行 B 仍禁用，显式勾选 A 后只删原键一次。表单编辑按钮继续按当前行核许可。根测试 `--maxWorkers=3` 953 文件 20,957 项通过。未接实服回执。
 

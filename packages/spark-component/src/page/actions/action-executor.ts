@@ -83,8 +83,8 @@ function executeShowMessage(desc: ShowMessageAction, ctx: ActionExecutionContext
 type HostCommandInputContext=Readonly<{
  pageInputs: Readonly<Record<string, unknown>> | undefined
  query:Readonly<Record<string,unknown>>
- scope:ActionExecutionScope|undefined
- dataSource:DataView|null|undefined
+ readonly row:DataRow|undefined
+ readonly rowKey:ReturnType<DataView['getPkKey']>
  promptValue:string|undefined
 }>
 
@@ -98,9 +98,8 @@ function collectHostCommandRouteKeys(value:unknown,keys:Set<string>):void{
  for(const item of Object.values(value))collectHostCommandRouteKeys(item,keys)
 }
 
-function resolveHostCommandRow(context: Pick<HostCommandInputContext, 'scope' | 'dataSource'>): DataRow | undefined {
-  if (context.scope?.row) return context.scope.row
-  const view = context.dataSource
+function resolveHostCommandRow(scope: ActionExecutionScope | undefined, view: DataView | null | undefined): DataRow | undefined {
+  if (scope && Object.hasOwn(scope, 'row')) return scope.row
   return view?.currentRowExplicit ? view.currentRow ?? undefined : undefined
 }
 
@@ -125,12 +124,9 @@ function resolveHostCommandInput(value:unknown,context:HostCommandInputContext):
   }
   return selected
  }
- if(record['$rowKey']===true) {
-  const row=resolveHostCommandRow(context)
-  return row && context.dataSource ? context.dataSource.getPkKey(row) : undefined
- }
- if(record['$row']===true)return resolveHostCommandRow(context)
- if(typeof record['$row']==='string')return resolveHostCommandRow(context)?.[record['$row']]
+ if(record['$rowKey']===true)return context.rowKey
+ if(record['$row']===true)return context.row
+ if(typeof record['$row']==='string')return context.row?.[record['$row']]
  if(record['$prompt']===true)return context.promptValue
  return Object.fromEntries(Object.entries(record).map(([key,item])=>[key,resolveHostCommandInput(item,context)]))
 }
@@ -606,8 +602,8 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
       }
       if (ctx.isCurrent?.() === false || (descriptor.prompt && !promptValue)) return false
       const inputContext:HostCommandInputContext={
-       pageInputs,query:querySnapshotSource,scope,
-       dataSource:ctx.getDataSource?.()??null,
+       pageInputs,query:querySnapshotSource,row:target.row,
+       rowKey:target.rowKey,
        promptValue:promptValue??undefined,
       }
       assertInputsCurrent()
@@ -748,7 +744,7 @@ const checkedProjection = new WeakMap<DataView, Readonly<{
 
 // 确认、提示与异步返回共用同一目标。只保存动作配置，不复制业务结果行。
 function captureHostTarget(action: HostCommandAction, ctx: ActionExecutionContext, scope: ActionExecutionScope | undefined) {
-  const {checkRow, ownsSource} = captureHostRow(action,ctx,scope)
+  const {row, rowKey, checkRow, ownsSource} = captureHostRow(action,ctx,scope)
   const pageInputs = ctx.getPageInputs?.()
   const invoke = ctx.invokeHostCommand
   const config = () => [action.command,action.input,action.resultMethod,action.methodArgs,action.prompt,
@@ -784,7 +780,7 @@ function captureHostTarget(action: HostCommandAction, ctx: ActionExecutionContex
     }
     read = undefined
   }
-  return {checkRow,pageInputs,resultView,beginDispatch,acceptProjection,withdrawProjection,isLatest,assertResultView() {
+  return {row,rowKey,checkRow,pageInputs,resultView,beginDispatch,acceptProjection,withdrawProjection,isLatest,assertResultView() {
     if (ctx.invokeHostCommand !== invoke || !sameQueryReplacementValue(config(),original)) {
       throw Error('host-command 命令或参数已变化')
     }
@@ -803,25 +799,29 @@ function captureHostRow(action: HostCommandAction, ctx: ActionExecutionContext, 
     const current = hostRowReferences(action)
     if (refs.length !== current.length || refs.some((ref, i) => ref !== current[i])) throw Error('host-command 行参数已变化')
   }
-  if (!refs.length) return {checkRow: checkReferences, ownsSource: () => true}
-  const scoped = Boolean(scope?.row)
+  if (!refs.length) return {row:undefined, rowKey:undefined, checkRow: checkReferences, ownsSource: () => true}
+  const scoped = () => !!scope && Object.hasOwn(scope, 'row')
+  const fromScope = scoped()
   const view = ctx.getDataSource?.()
-  const row = resolveHostCommandRow({scope, dataSource: view})
+  const row = resolveHostCommandRow(scope, view)
+  if (!isRowLike(row)) throw Error('host-command 缺少原记录')
   const query = view?.captureRefreshTarget()
   const read = view?.resultKind === undefined ? undefined : view.captureReadResult()
   const fields = view?.effectivePkFields ?? []
-  const values = fields.map(field => row?.[field])
-  const key = row && view && !view.destroyed ? view.getPkKey(row) : undefined
+  const values = fields.map(field => row[field])
+  const key = view && !view.destroyed ? view.getPkKey(row) : undefined
   const names = hostReadFields(refs, read ? fields : [])
-  if (row && names.some(name => !Object.hasOwn(row, name))) throw Error('host-command 原行字段缺失')
-  const checkFields = names.length && row && view ? view.captureReadRow(row, names) : undefined
+  if (names.some(name => !Object.hasOwn(row, name))) throw Error('host-command 原行字段缺失')
+  const checkFields = names.length && view ? view.captureReadRow(row, names) : undefined
   const checkRow = () => {
     checkReferences()
     if (!query?.()) throw Error('host-command 原行已失效')
     read?.()
     checkFields?.()
-    const stillSame = scoped ? scope?.row === row : !!view && view.currentRowExplicit && view.currentRow === row
-    if (!row || !stillSame || !view || view.destroyed || ctx.getDataSource?.() !== view
+    // 不允许确认期间在显式当前行与事件行之间换源，即使两者暂时是同一对象。
+    const stillSame = scoped() === fromScope && (fromScope ? scope?.row === row
+      : !!view && view.currentRowExplicit && view.currentRow === row)
+    if (!stillSame || !view || view.destroyed || ctx.getDataSource?.() !== view
       || key === undefined || view.getPkKey(row) !== key) throw Error('host-command 原行已失效')
     const current = view.effectivePkFields
     const membership = { present: false }
@@ -829,7 +829,7 @@ function captureHostRow(action: HostCommandAction, ctx: ActionExecutionContext, 
     if (!membership.present || fields.length !== current.length
       || fields.some((field, index) => field !== current[index] || row[field] !== values[index])) throw Error('host-command 原行已失效')
   }
-  return {checkRow, ownsSource: () => !!view && !view.destroyed && ctx.getDataSource?.() === view}
+  return {row, rowKey:key, checkRow, ownsSource: () => !!view && !view.destroyed && ctx.getDataSource?.() === view}
 }
 
 // 缺失的查询不能在确认或办理结束后由新视图接管。

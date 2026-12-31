@@ -905,6 +905,40 @@ describe('application function page navigation and delivery', () => {
     expect(view.getEditingPatch('NODE-1')).toMatchObject({FunName:'核验中的新标题',NavigationType:'3'})
   })
 
+  it.each(['定义删除','定义拒读','条目拒读','同值换键','来源有效','刷新后迟回'])('导航保存期间改备注并遇到%s，保留草稿和独立来源，不再展示失效的原次选项',async mode=>{
+    const {page,view,save,dictionaryRows,dictionaryTypes,beforeChoiceRead,beforeDefinitionRead}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
+    const navigation=page.navigation, key=navigation.openModeOptionsKey
+    dictionaryRows.push({rowid:'A',typeid:'Navigationposition',val:'1',txt:'居中'})
+    await navigation.refreshOptions()
+    const original=page.treeContext.value!.runtime.resolveView(key)!
+    expect(navigation.canChoose(key)).toBe(true)
+    view.updateEditingValue('NODE-1','NavigationType','3')
+    const edit=()=>view.updateEditingValue('NODE-1','memo','新备注')
+    if(mode.startsWith('定义')||mode==='刷新后迟回'){
+      beforeDefinitionRead.mockImplementationOnce(async()=>{
+        edit()
+        if(mode==='定义删除'){dictionaryTypes[0]!['lingma_sys_is_delete']=1;return}
+        if(mode==='刷新后迟回'){
+          dictionaryRows[0]!['rowid']='fresh'
+          await navigation.refreshOptions()
+        }
+        throw Error('定义读取被拒绝')
+      })
+    }else beforeChoiceRead.mockImplementationOnce(()=>{
+      edit()
+      if(mode==='条目拒读')throw Error('条目读取被拒绝')
+      if(mode==='同值换键')dictionaryRows[0]!['rowid']='replacement'
+    })
+    expect(await page.saveBlueprintChanges()).toBe(false)
+    expect(save).not.toHaveBeenCalled()
+    expect(view.getEditingPatch('NODE-1')).toMatchObject({memo:'新备注',NavigationType:'3'})
+    expect(navigation.canChoose(navigation.alignmentOptionsKey)).toBe(true)
+    const available=mode==='来源有效'||mode==='刷新后迟回'
+    expect(navigation.canChoose(key)).toBe(available)
+    if(available)expect(original.rows[0]?.['rowid']).toBe(mode==='来源有效'?'D1':'fresh')
+    else expect(original.rows).toHaveLength(0)
+  })
+
   it.each(['撤回','拒读','定义撤回','定义删除'])('保存前%s原候选，已开页与新实例均不能新选，独立来源和业务修改仍可用',async mode=>{
     fixtureState.patchRows=rows=>Object.assign(rows[0]!,{conType:'Navitem'})
     const {page,view,save,dictionaryRows,dictionaryTypes,beforeChoiceRead,wrapper}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})

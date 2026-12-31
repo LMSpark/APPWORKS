@@ -47,3 +47,10 @@
 ## 异常与恢复
 
 引用不明保持原值，资源方确认版本后再开放选择。资源目录负责人记录受影响对象和原版本，补齐依据后从原消费入口复验。
+
+### 本轮候选交接（2026-12-31）
+
+- 明确来源与参考数据合同：控制器已应用既有字典候选补丁，本轮逐文件审阅字典草稿、消费者和应用功能导航测试，确认备注草稿、其他来源和新一代候选保留，已确认失效的原次候选撤下；接收方为控制器和资源目录负责人，当前主仓最终候选尚待控制器实测。[字典消费者测试](../../packages/spark-reference-data/src/tests/consumer.test.ts) 隔离证据 `artifacts/appworks-implementation-takeover/4b844bb8a-local-evidence.log`
+- 验证实际使用：应用功能导航保存场景覆盖定义删除或拒读、条目拒读、同值换键、有效来源和刷新迟回，确认失效原候选不再展示；接收方为控制器和应用功能负责人，实服停用及历史影响仍待字典责任方取证。[应用功能测试](../../tests/app/features/application/application-function-management/application-function-page-entry.dimension-and-delivery.test.ts) 隔离证据 `artifacts/appworks-implementation-takeover/4b844bb8a-local-evidence.log`
+
+工程状态：外部。隔离候选已有定向测试和静态检查证据，但未证明当前主仓最终候选已由控制器复验，也未证明正式服务停用、影响范围、生效时间和历史解释；恢复条件为控制器完成既定最终目标并取得字典责任方的正式取证。

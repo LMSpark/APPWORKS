@@ -252,6 +252,7 @@ export async function setup(query: Record<string, string | string[] | undefined>
     },
   })
   const spaceCatalogRows = ['SPACE-A', 'SPACE-B', 'SPACE-NEW', 'SPACE-FIRST', 'SPACE-LATER'].map(rowid => ({rowid, Name: '同名业务空间', sysid: 'ORIGINAL-APPLICATION'}))
+  const beforeDefinitionRead = vi.fn<()=>Promise<void>>()
   const beforeChoiceRead = vi.fn<()=>void>()
   const workspaceRevision=ref(0)
   const dictionaryTypes: DataRow[] = DICTIONARY_VIEWS.map(rowid=>({rowid,AppId:'ORIGINAL',dictionaryType:null,lingma_sys_is_delete:0}))
@@ -275,7 +276,10 @@ export async function setup(query: Record<string, string | string[] | undefined>
           columns: ['rowid', 'typeid', 'val', 'txt'].map(name => ({name, type: 'string', isPrimaryKey: name === 'rowid'})),
           views: Object.fromEntries([['default', {autoLoad: false}], ...DICTIONARY_VIEWS.map(viewId => [viewId, {autoLoad: false, valueField: 'val', labelField: 'txt',
             filterExpression: {field: 'typeid', operator: 'eq', value: viewId}}])])}}})
-        bindRows(dictionary.getView('_Base_DictType','optionDefinitions')!, dictionaryTypes)
+        bindRows(dictionary.getView('_Base_DictType','optionDefinitions')!,dictionaryTypes,{readRows:async()=>{
+          await beforeDefinitionRead()
+          return dictionaryTypes
+        }})
         datasets.push(dictionary)
         for (const viewId of DICTIONARY_VIEWS) bindRows(dictionary.getView('_Base_DictData', viewId)!, dictionaryRows,{readRows:()=>{beforeChoiceRead();return dictionaryRows}})
         return dictionary
@@ -386,7 +390,7 @@ export async function setup(query: Record<string, string | string[] | undefined>
   }})
   disposals.push(() => wrapper.unmount())
   await flushPromises()
-  return {page: readPageInstance(), state, owner, view, rows, spaceCatalogRows, save, wrapper, router, path, versionRows, versionSave, receiptSaves, dictionaryRows, dictionaryTypes, beforeChoiceRead}
+  return {page: readPageInstance(), state, owner, view, rows, spaceCatalogRows, save, wrapper, router, path, versionRows, versionSave, receiptSaves, dictionaryRows, dictionaryTypes, beforeChoiceRead, beforeDefinitionRead}
 }
 
 /** 走页面真实入口，按当前模态窗口找按钮。缺少入口或按钮立即失败。 */

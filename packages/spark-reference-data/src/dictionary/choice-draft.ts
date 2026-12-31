@@ -89,11 +89,13 @@ export class DictionaryChoiceDraft {
   /** 按正式行键只核本次变更，同时覆盖编辑中和已暂存的选值。 */
   verify(ids: readonly Id[], guard: () => void): Promise<DictionaryChoiceCheck> | undefined {
     const revision = this.#revision
-    const collect = () => {
+    const view = this.#source
+    const assertScope = () => {
       guard()
-      if (revision!==this.#revision) throw Error('字典核验期间业务草稿已变化，请重新确认')
-      const view = this.#source
       if (this.#released || view.destroyed) throw Error('原字典选用窗口已释放')
+    }
+    const collect = () => {
+      if (revision!==this.#revision) throw Error('字典核验期间业务草稿已变化，请重新确认')
       const result: Choice[] = []
       for (const id of ids) {
         const edit = view.getEditingPatch(id)
@@ -122,9 +124,10 @@ export class DictionaryChoiceDraft {
       }
       return result
     }
+    assertScope()
     const original = collect()
     if (!original.length) return undefined
-    return DictionaryConsumer.verifyChoices(original,()=>{
+    return DictionaryConsumer.verifyChoices(original,assertScope,()=>{
       const latest = collect()
       if (latest.length!==original.length || latest.some((choice,i)=>choice!==original[i])) throw Error('原字典选值已变化，请重新选择')
     })

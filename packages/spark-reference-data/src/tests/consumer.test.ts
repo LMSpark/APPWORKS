@@ -60,7 +60,7 @@ const definitionTable={
   views:{default:{autoLoad:false}},
 } as const
 
-function bindDefinitions(data:DataSet){
+function bindDefinitions(data:DataSet,beforeRead?:()=>void){
   const view=data.getView('_Base_DictType')!
   const definitionKey=buildDataViewKey('_Base_DictType','default',data.scenarioId!)
   const row={rowid:'T',AppId:'SHARED',dictionaryType:'0',lingma_sys_is_delete:0}
@@ -68,6 +68,7 @@ function bindDefinitions(data:DataSet){
   const reply={rows:[row],total:1,reads:0}
   view.bindQueryExecutor({executeQuery:async()=>{
     reply.reads++
+    beforeRead?.()
     return {
       rows:structuredClone(reply.rows),total:reply.total,countReported:true,resultPrimaryKey:'rowid',rowKey:r=>r['rowid'],assertIdentity:()=>undefined,
       readFieldAccess:(_r,field)=>hidden.has(field)?'invisible':'visible',
@@ -245,10 +246,10 @@ it('rejects an unchanged dictionary name and fields when its original owning app
   } finally {data.destroy()}
 })
 
-it.each(['换键','改名','改值','撤销','查询未读全','释放','原视图未刷新','旧查询迟回','文本编码冲突','同类型其他条目撤回'])('字典引用跟随原行和原选项，重读发现%s后不冒用新键',async mode=>{
+function draftFixture(){
   const data=DataSet.fromJson({scenarioId:'choices',tables:{
     _Base_DictType:definitionTable,
-    Items:{modelBinding:{modelId:'items',modelName:'Items'},columns:[{name:'id',type:'number',isPrimaryKey:true},{name:'choice',type:'string'}],
+    Items:{modelBinding:{modelId:'items',modelName:'Items'},columns:[{name:'id',type:'number',isPrimaryKey:true},{name:'choice',type:'string'},{name:'memo',type:'string'}],
       views:{default:{autoLoad:false}}},
     _Base_DictData:{modelBinding:{modelId:'source',modelName:'_Base_DictData'},
       columns:['rowid','typeid','val','txt'].map(name=>({name,type:'string',isPrimaryKey:name==='rowid'})),
@@ -257,7 +258,7 @@ it.each(['换键','改名','改值','撤销','查询未读全','释放','原视�
   const source=data.getView('Items')!, options=data.getView('_Base_DictData')!
   source.commitMode='staged'
   source.bindQueryExecutor({executeQuery:async()=>({
-    rows:[{id:1,choice:'old'},{id:2,choice:'old'}],total:2,countReported:true,resultPrimaryKey:'id',rowKey:row=>row['id'],assertIdentity:()=>undefined,
+    rows:[{id:1,choice:'old',memo:''},{id:2,choice:'old',memo:''}],total:2,countReported:true,resultPrimaryKey:'id',rowKey:row=>row['id'],assertIdentity:()=>undefined,
     readFieldAccess:()=>'visible',fieldAccess:()=>({read:'visible',write:'allowed',component:'editable',required:false,writeMode:'editable'}),
     addActionState:()=>'hidden',editActionState:()=>'enabled',deleteActionState:()=>'hidden',createChildActionState:()=>'hidden',viewActionState:()=>'enabled',
   })})
@@ -277,6 +278,54 @@ it.each(['换键','改名','改值','撤销','查询未读全','释放','原视�
   }})
   const guard=()=>undefined
   const draft=new DictionaryChoiceDraft(source,[{field:'choice',options:()=>options}])
+  const beforeRead=(read:()=>Promise<void>)=>{nextRead=read}
+  return {data,draft,source,options,entry,reply,guard,beforeRead}
+}
+
+it.each(['定义删除','定义拒读','条目拒读','条目空集','同值换键','来源有效','切域','刷新后迟回'])('备注变更与%s并发，只撤下已确认失效的原次候选',async mode=>{
+  const {data,draft,source,options,entry,reply,beforeRead}=draftFixture()
+  try {
+    let current=true
+    const guard=()=>{if(!current)throw Error('执行域已切换')}
+    let onDefinition:(()=>void)|undefined
+    const {definitionKey,view,row}=bindDefinitions(data,()=>onDefinition?.())
+    const key=buildDataViewKey('_Base_DictData','default','choices')
+    const refresh=()=>DictionaryConsumer.refreshOptions({definitionKey,keys:[key],assertCurrent:guard,resolve:k=>k===key?options:view})
+    await source.refresh()
+    const initial=await refresh()
+    source.updateEditingValue(1,'choice','a')
+    const edit=()=>source.updateEditingValue(1,'memo','新备注')
+    if(mode.startsWith('定义')){
+      onDefinition=()=>{
+        edit()
+        if(mode==='定义拒读')throw Error('定义拒读')
+        row.lingma_sys_is_delete=1
+      }
+    }else beforeRead(async()=>{
+      edit()
+      if(mode==='来源有效')return
+      if(mode==='同值换键'){entry.rowid='next';return}
+      if(mode==='条目空集'){reply.rows=[];reply.total=0;return}
+      if(mode==='切域')current=false
+      if(mode==='刷新后迟回'){
+        entry.rowid='fresh'
+        await refresh()
+      }
+      throw Error('原条目拒读')
+    })
+    await expect(draft.verify([1],guard)).rejects.toThrow(mode==='切域'?'执行域已切换':'草稿已变化')
+    expect(source.getEditingPatch(1)).toEqual({choice:'a',memo:'新备注'})
+    if(mode==='刷新后迟回')expect(options.rows[0]?.['rowid']).toBe('fresh')
+    else if(mode==='来源有效'||mode==='切域')expect(options.rows[0]?.['rowid']).toBe('entry')
+    else {
+      expect(options.rows).toHaveLength(0)
+      expect(initial.get(key)?.().kind).toBe('unavailable')
+    }
+  } finally {draft.dispose();data.destroy()}
+})
+
+it.each(['换键','改名','改值','撤销','查询未读全','释放','原视图未刷新','旧查询迟回','文本编码冲突','同类型其他条目撤回'])('字典引用跟随原行和原选项，重读发现%s后不冒用新键',async mode=>{
+  const {data,draft,source,options,entry,reply,guard,beforeRead}=draftFixture()
   try {
     if(mode==='同类型其他条目撤回'){
       reply.rows.push({rowid:'other',typeid:'T',val:'b',txt:'乙'})
@@ -310,11 +359,11 @@ it.each(['换键','改名','改值','撤销','查询未读全','释放','原视�
       return
     }
     if(mode==='旧查询迟回'){
-      nextRead=async()=>{
+      beforeRead(async()=>{
         entry.rowid='new'
         await options.refresh()
         throw Error('上一轮读取被拒绝')
-      }
+      })
       expect(await check.readback(guard)).toEqual({complete:false,items:[{rowId:1,field:'choice',state:'unread'}]})
       expect(options.rows[0]?.['rowid']).toBe('new')
       expect(await check.readback(guard)).toEqual({complete:true,items:[{rowId:1,field:'choice',state:'replaced'}]})

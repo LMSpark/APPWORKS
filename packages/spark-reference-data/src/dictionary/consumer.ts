@@ -265,8 +265,9 @@ async function compareSource(first: ChoiceReference, items: readonly ChoiceRefer
 }
 
 /** 各命名视图分别核对。单项拒读仍查其他来源，切域和改稿则中止整批。 */
-async function compareChoices(references: readonly ChoiceReference[], assertScope: () => void): Promise<ChoiceReadback> {
+async function compareChoices(references: readonly ChoiceReference[], assertScope: () => void, assertSelection?: () => void): Promise<ChoiceReadback> {
   assertScope()
+  assertSelection?.()
   const groups = new Map<DataView,ChoiceReference[]>()
   for (const item of references) {
     const group = groups.get(item.view)
@@ -281,6 +282,8 @@ async function compareChoices(references: readonly ChoiceReference[], assertScop
   const definitions=await readDefinitions(definitionView,new Set(references.map(item=>item.type))).catch(()=>undefined)
   assertScope()
   try {
+    // 一次查询已核到所有定义。即使期间改稿，也先登记其中每个失效来源，再决定是否继续查条目。
+    const pending=[]
     for (const [view,items] of groups) {
       const first = items[0]
       if (!first || view.destroyed) throw Error('原字典视图已释放或缺少选值')
@@ -295,13 +298,19 @@ async function compareChoices(references: readonly ChoiceReference[], assertScop
         for(const item of items) results.set(item,state)
         continue
       }
+      pending.push({first,items,retire})
+    }
+    assertSelection?.()
+    for(const {first,items,retire} of pending){
       const compared=await compareSource(first,items).catch(()=>undefined)
-      // 执行域、草稿和原查询守卫不属于单个来源的读取错误，不能降级为字段提示。
       assertScope()
       if (retire && !compared?.visible) withdraw.add(retire)
+      // 改稿应中止保存和后续查询，不能让本次已拒读或换键的旧选项继续可选。
+      assertSelection?.()
       items.forEach((item,index)=>results.set(item,compared?.states[index] ?? 'unread'))
     }
   } finally {
+    if(withdraw.size)assertScope()
     for (const retire of withdraw) retire()
   }
   const items=Object.freeze(references.map(item=>{
@@ -437,9 +446,9 @@ export class DictionaryConsumer {
     return Object.freeze(original.reference)
   }
 
-  /** 只核选用时已确认的原条目。刷新后同值换键或改名也须重选。 */
-  static async verifyChoices(selections: readonly ChoiceReference[], check: () => void): Promise<DictionaryChoiceCheck> {
-    check()
+  /** 执行域守卫约束查询和撤下候选。草稿守卫仅约束本次提交，改稿不能掩盖已失效的原选项。 */
+  static async verifyChoices(selections: readonly ChoiceReference[], assertScope: () => void, assertDraft?: () => void): Promise<DictionaryChoiceCheck> {
+    assertScope()
     if (!selections.length) throw Error('字典选用范围为空')
     const rows = new Map<string | number,Set<string>>()
     const targets = selections.map(selection => {
@@ -456,12 +465,16 @@ export class DictionaryConsumer {
       }
       return original
     })
-    const assertCurrent = () => {
-      check()
+    const assertSelection = () => {
+      assertDraft?.()
       for (const original of targets) original.check()
     }
+    const assertCurrent = () => {
+      assertScope()
+      assertSelection()
+    }
     const references = targets.map(target => target.reference)
-    const {complete:allRead,items:state} = await compareChoices(references,assertCurrent)
+    const {complete:allRead,items:state} = await compareChoices(references,assertScope,assertSelection)
     if (!allRead) throw Error('原字典选项未读全或编码冲突，请刷新后重新确认')
     if (state.some(item=>item.state==='definitionDeleted')) throw Error('原字典定义已删除，请撤回改选')
     if (state.some(item=>item.state==='definitionRestricted')) throw Error('原字典定义字段不可读，请撤回改选或重新核对权限')
@@ -470,7 +483,7 @@ export class DictionaryConsumer {
     if (state.some(item=>item.state!=='current')) throw Error('原字典条目或显示名称已变化，请重新选择')
     // 同一来源的其他可选项也可能在核验时被收回。新提交须使用仍有效的选择器。
     if (targets.some(({reference})=>reference.view.requestState===RequestState.Idle)) throw Error('字典选项范围已变化，请刷新后重新确认')
-    return {assertCurrent,readback: assertScope => compareChoices(references,assertScope)}
+    return {assertCurrent,readback: guard => compareChoices(references,guard)}
   }
 
   /** 仅在需要选用定义的视图追加归属和删除标记，不改变其他共享场景的投影。 */

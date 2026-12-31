@@ -10,7 +10,18 @@ import type {PageToolPublicationManifest} from '@spark-appworks/spark-page-deliv
 import {sha256} from '@spark-appworks/spark-utils'
 
 /** 对单个候选文件作出的采纳、修改或拒绝决定。 */
-type Decision = 'accept' | 'modified' | 'reject'
+const decisionLabels = {accept:'采纳候选', modified:'人工修改', reject:'拒绝候选'} as const
+type Decision = keyof typeof decisionLabels
+
+/** 人工修改必须交回本人核对的工作稿，空正文也是明确的修改。 */
+export type PageFileReviewArgs = [decision: 'modified', reviewedText: string]
+  | [decision: Exclude<Decision, 'modified'>, reviewedText?: string]
+
+/** 非类型化调用不能用其他决定清除待审记录或生成发布摘要。 */
+export function isPageFileDecision(value: unknown): value is Decision {
+  return typeof value === 'string' && Object.hasOwn(decisionLabels, value)
+}
+
 /** 同一请求可比较的应用、节点和工具，跨节点同名文件不可互认。 */
 type DecisionTarget = Readonly<{
   /** 原应用键。 */
@@ -149,5 +160,5 @@ function keptManualDraft(item: DecisionRecord): boolean {
 function decisionLabel(item: DecisionRecord): string {
   if (keptManualDraft(item)) return item.decidedHash === item.candidateHash
     ? '拒绝候选，保留人工稿（人工稿与已拒绝候选正文相同）' : '拒绝候选，保留人工稿'
-  return {accept:'采纳候选', modified:'人工修改', reject:'拒绝候选'}[item.decision]
+  return decisionLabels[item.decision]
 }

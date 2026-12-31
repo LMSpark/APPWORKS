@@ -8,7 +8,7 @@ import { SPARK_REGISTRY_KEY } from '@spark-appworks/spark-component'
 import { computed, shallowRef, getCurrentScope, hasInjectionContext, inject, nextTick, onScopeDispose, ref, watch } from 'vue'
 import type { ComputedRef, Ref, ShallowRef } from 'vue'
 import {createPageFileResourceTarget} from '@/platform-adapters/page-delivery/page-tool-file-dataview'
-import {digestPageAiDecision} from './page-ai-publication-comparison'
+import {digestPageAiDecision, isPageFileDecision, type PageFileReviewArgs} from './page-ai-publication-comparison'
 import { type PlanningAdjustment, describeToolCall, reviewPlanningChanges, describePlanningOrigin } from './dev-state-ai-tool-display'
 import { createPlanningToolChecks, retainPlanningToolCheck } from './dev-state-ai-run-state'
 import { readAiDeliveryFailure } from '@/services/ai/ai-delivery-port'
@@ -109,7 +109,7 @@ type PageFileReview = Readonly<{
   readDraft: () => string | undefined
   /** 交还审查时工作稿已由本轮以外的编辑替换，拒绝不能撤回该稿。 */
   independentDraft?: boolean
-  decide: (decision: 'accept' | 'modified' | 'reject', reviewedText?: string) => void
+  decide: (...args: PageFileReviewArgs) => void
 }>
 
 export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
@@ -469,8 +469,12 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
           const item: PageFileReview = { ...candidate, independentDraft, description, sourceText, planningText, nodeId, requestId: result.requestId, available,
             validation: name === 'rule.json' ? `${result.ruleValidation}。运行验证未执行` : '本轮未执行脚本或样式运行验证',
             readDraft: () => reviews.value.includes(item) && available() ? page.getFileText(name) : undefined,
-            decide(decision, reviewedText) {
+            decide(...[decision, reviewedText]) {
             if (!reviews.value.includes(item) || !available()) return
+            if (!isPageFileDecision(decision)) {
+              options.addStatus('审查决定无效，请重新核对本次候选', 'warning')
+              return
+            }
             try {
               if (decision !== 'reject' && isRequestCurrent && !isRequestCurrent()) {
                 options.addStatus('需求已变化，请核对本次需求原文，拒绝旧候选后重新生成', 'warning')

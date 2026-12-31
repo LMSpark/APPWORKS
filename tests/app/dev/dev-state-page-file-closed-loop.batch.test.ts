@@ -1,6 +1,6 @@
 import type { DataViewKey } from '@spark-appworks/spark-data'
 import {sha256} from '@spark-appworks/spark-utils'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, expect, expectTypeOf, it, vi } from 'vitest'
 import { createApp, effectScope } from 'vue'
 import { ScenarioViewFile } from '@spark-appworks/spark-project-model'
 import { getAppProjectBlueprintWorkspace } from '@/platform-adapters/project/project-shell'
@@ -9,6 +9,16 @@ import { ensureDevStateActivePageLoaded } from './dev-state-test-fixture'
 import { guardPageDesignEditor } from '@/services/page-design/page-design-operation-guard'
 import { readPageDesignRunContext } from '@/services/page-design/page-design-gates'
 import { blueprintRuntimeTrees, pageDesignAiRun, blueprintRoot, node, createBlueprintRuntimeDataSet, mockBlueprintScenarioFixture, pageFiles, resetDevStatePageFileFixture } from './dev-state-page-file-closed-loop.fixtures'
+
+it('页面审查确认人工稿必须传入核对过的正文，空文本不等于缺失', () => {
+  type Review = ReturnType<typeof useDevState>['pageAiReview']['value'][number]
+  type Inputs = Parameters<Review['decide']>
+  expectTypeOf<['approve', string]>().not.toExtend<Inputs>()
+  expectTypeOf<['modified']>().not.toExtend<Inputs>()
+  expectTypeOf<['modified', undefined]>().not.toExtend<Inputs>()
+  expectTypeOf<['modified', '']>().toExtend<Inputs>()
+  expectTypeOf<['accept'] | ['reject', string]>().toExtend<Inputs>()
+})
 
 vi.mock('@/platform-adapters/data-space/runtime', async importOriginal => (await import('./dev-state-page-file-closed-loop.fixtures')).createDataSpaceRuntimeMock(importOriginal))
 vi.mock('@/services/ai/agent-workflow-bindings', async importOriginal => (await import('./dev-state-page-file-closed-loop.fixtures')).createPageDesignWorkflowMock(importOriginal))
@@ -125,7 +135,7 @@ it.each(['changed', 'added', 'unchanged'])('全部保存只提交启动时确认
   } finally { scope.stop() }
 })
 
-it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','hiddenKey','hiddenVersion','failedKey','revokeDuring','failedHuman','failedRetyped','failedSingle','failedAll','multiSwitch','switchCopy','switchHuman','treeCopy','treeHuman','copyAccept', 'copyReject', 'accept', 'reject', 'modified', 'stale', 'deniedDuringRun', 'deniedDuringReview', 'failed', 'aborted', 'humanAfterFailure', 'multi', 'changedPrompt', 'modifiedPrompt', 'modifiedNode', 'rebound', 'newVersion', 'newAttachment', 'duringPrompt', 'duringHuman', 'latePrompt', 'deliveryPrompt', 'retyped', 'retypedFailure','reloadDuring','reloadReview','detachReview','reattachReview','sameReview',
+it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','hiddenKey','hiddenVersion','failedKey','revokeDuring','failedHuman','failedRetyped','failedSingle','failedAll','multiSwitch','switchCopy','switchHuman','treeCopy','treeHuman','copyAccept', 'copyReject', 'emptyDraft', 'unexpectedDecision', 'accept', 'reject', 'modified', 'stale', 'deniedDuringRun', 'deniedDuringReview', 'failed', 'aborted', 'humanAfterFailure', 'multi', 'changedPrompt', 'modifiedPrompt', 'modifiedNode', 'rebound', 'newVersion', 'newAttachment', 'duringPrompt', 'duringHuman', 'latePrompt', 'deliveryPrompt', 'retyped', 'retypedFailure','reloadDuring','reloadReview','detachReview','reattachReview','sameReview',
   'projectRestored','ancestorRestored','attachmentRestored','invocationRestored'])('按原请求审查页面文件草稿 %s', async mode => {
   const pageNode=node('demo-node','Demo','cfg:demo','APP-A','AI planning')
   pageNode.source={implGate:'open',upstreamContractsSatisfied:true}
@@ -418,6 +428,34 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','hidde
       expect(pageFiles.upload).not.toHaveBeenCalled()
       await state.saveAll()
       expect(pageFiles.files.get('demo/script.js')).toBe(human ? 'human' : 'original draft')
+      return
+    }
+    if (mode === 'unexpectedDecision') {
+      for (const invalid of ['approve', 'toString', ['accept'], null]) {
+        Reflect.apply(review.decide, review, [invalid, review.before])
+      }
+      expect(state.pageAiReview.value).toEqual([review])
+      await expect(state.savePageToolFile({pageId:'demo',fileName:'script.js'})).rejects.toThrow('PAGE_AI_REVIEW_PENDING')
+      expect(pageFiles.upload).not.toHaveBeenCalled()
+      expect(tool.getFileText('script.js')).toBe(review.before)
+      review.decide('reject', review.before)
+      expect(state.pageAiReview.value).toHaveLength(0)
+      return
+    }
+    if (mode === 'emptyDraft') {
+      tool.setFileText('script.js', '')
+      Reflect.apply(review.decide, review, ['modified'])
+      expect(state.pageAiReview.value).toEqual([review])
+      expect(review.readDraft()).toBe('')
+      await expect(state.savePageToolFile({pageId:'demo',fileName:'script.js'})).rejects.toThrow('PAGE_AI_REVIEW_PENDING')
+      expect(pageFiles.upload).not.toHaveBeenCalled()
+      review.decide('modified', '')
+      expect(state.pageAiReview.value).toHaveLength(0)
+      const basis = await state.capturePageAiDecisions('demo-node', 'demo').read()
+      expect(basis).toMatchObject([{requestId:'review',fileName:'script.js',decision:'modified',decidedHash:await sha256('')}])
+      await state.saveAll()
+      expect(pageFiles.upload).toHaveBeenCalledOnce()
+      expect(pageFiles.files.get('demo/script.js')).toBe('')
       return
     }
     if (mode === 'copyAccept' || mode === 'copyReject') {

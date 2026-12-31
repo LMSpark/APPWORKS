@@ -189,7 +189,7 @@ def validate_result(session, result, after):
             raise ReceiptGap(issues)
     code = any(not path.endswith(".md") for path in files)
     if code:
-        if METRICS not in files or not any(n.startswith("focused ") for n in needed):
+        if METRICS not in files or not verified_fixes.covers_consumer(state, needed):
             raise Unsafe("missing-metrics-or-focused-tests")
         packages = {p.split("/")[1] for p in files if p.startswith("packages/") and not p.endswith(".md")}
         for package in packages:
@@ -661,6 +661,8 @@ def advance(session, snapshot):
                 raise Unsafe("scope-drift")
             session.update(writeRoots=scope["roots"])
         prompt += verified_fixes.apply_once(session, snapshot)
+        if state.get("localFix") and not state.get("repairInFlight") and state["work"] == "implement":
+            prompt += verified_fixes.review_scope(state)
         prompt += ("\n本次返回 run 必须逐字等于 " + state["run"] + "，order 必须等于 " + key +
                    "。generation 返回本次执行代次整数 " + str(state["generation"]) + "。禁止修改总计划的 iteration:plan 区、授权正文或预算。后端先只读核对授权第十一节指定的后端全景手册。以本轮 baseline 和主仓根目录的 git status 核文件，"
                    "files 列出全部本批差异，含 notes/ 路径前缀。receipt 只填本轮新增锚点 id，不含 #。")
@@ -698,17 +700,23 @@ def advance(session, snapshot):
             previous = state["failure"].get("issues", [])
             if not previous or not set(previous) <= {"missing-evidence", "missing-increment"}:
                 raise Unsafe("no-repair-increment")
+        verified_fixes.review_checkpoint(session, result, after)
         sources = watch(result.get("inputs", []))
         try:
             files, gates = validate_result(session, result, after)
         except (MissingMember, ReceiptGap) as gap:
-            issues = gap.issues if isinstance(gap, ReceiptGap) else ["member-evidence-" + str(gap)]
-            if workspace() != after:
-                raise Unsafe("repair-drift")
-            session.update(failure=dict(exit="missing-evidence", candidate=after["fingerprint"], issues=issues),
-                           files=changed(state["baseline"], after))
-            engineering_block(session, issues[0])
-            return
+            corrected = verified_fixes.reconcile_receipt(session, result, after, gap)
+            if corrected:
+                after = corrected
+                files, gates = validate_result(session, result, after)
+            else:
+                issues = gap.issues if isinstance(gap, ReceiptGap) else ["member-evidence-" + str(gap)]
+                if workspace() != after:
+                    raise Unsafe("repair-drift")
+                session.update(failure=dict(exit="missing-evidence", candidate=after["fingerprint"], issues=issues),
+                               files=changed(state["baseline"], after))
+                engineering_block(session, issues[0])
+                return
         # Capture missing evidence as well as existing files before the gates.
         # A sample delivered during verification must be visible on resumption.
         external = {}

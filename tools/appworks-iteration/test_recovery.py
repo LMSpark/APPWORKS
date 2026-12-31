@@ -1303,7 +1303,8 @@ class Recovery(unittest.TestCase):
             self.assertEqual(execute.call_count, 2)
             self.assertRaises(rt.Unsafe, fixes.require_tests, state, ["src/a.ts"], [])
             needed = []
-            fixes.require_tests(state, list(files), needed)
+            with patch.object(gates, "command"):
+                fixes.require_tests(state, list(files), needed)
             self.assertEqual(needed, ["focused tests/b.test.ts"])
             state.update(localHead="delivered", commit="delivered", pending=dict(tree="tree"),
                          outbox=[dict(head="delivered", tree="tree", order=key)])
@@ -1418,6 +1419,67 @@ class Recovery(unittest.TestCase):
             self.assertRaisesRegex(rt.Unsafe, "unowned-local-head", transport.flush, session)
             write.assert_not_called()
             session.finish()
+
+
+    def test_local_intake_requires_exact_tests_once(self):
+        fixes = verified_fixes
+        batch = "packages/spark-batch/src/tests/source-position.test.ts"
+        host = "tests/runtime/page/semi-structured/excel-import/excel-import-formal-editor.input.test.ts"
+        state = dict(localFix=dict(step="applied"))
+        entry = dict(files={batch: [], host: [], "tests/runtime/page/runtime/business-file.fixture.ts": []})
+        with patch.object(fixes, "selected", return_value=entry):
+            targets = ["focused " + host, "cross " + batch + " " + host, "focused --configLoader runner " + host,
+                       "@spark-appworks/spark-batch test:run -- --configLoader runner"]
+            fixes.require_tests(state, list(entry["files"]), targets)
+            self.assertEqual(targets, ["cross " + batch + " " + host, "@spark-appworks/spark-batch typecheck",
+                                       "@spark-appworks/spark-batch test:run"])
+            self.assertTrue(fixes.covers_consumer(state, targets))
+            for unsafe in ["tests/missing.test.ts", "../../bad.test.ts", "tests/runtime/page/runtime/business-file.fixture.ts",
+                           host + " --watch", host + " --configLoader unsafe"]:
+                self.assertRaises(rt.Unsafe, fixes.require_tests, state, list(entry["files"]), ["focused " + unsafe])
+        self.assertFalse(fixes.covers_consumer({}, targets))
+
+    def test_local_intake_preserves_additional_consumers(self):
+        approval = "tests/runtime/page/structured-config/workflow/flow-run-page/"
+        hosts = [approval + "command/flow-run-command-binding.test.ts", approval + "flow-run-page-mount.test.ts"]
+        extra = "tests/app/dev/dev-state-project-planning.test.ts"
+        targets = ["focused " + hosts[0] + " " + extra]
+        with patch.object(verified_fixes, "selected", return_value=dict(files=dict.fromkeys(hosts))):
+            verified_fixes.require_tests(dict(localFix=dict(step="applied")), hosts, targets)
+        self.assertEqual(targets, ["focused " + " ".join(hosts), "focused " + extra])
+        project = "packages/spark-project-model/src/tests/io/blueprint-batch-readback.test.ts"
+        page = "tests/app/services/project/blueprint-workspace-dataview.test.ts"
+        files = [project, extra, page]
+        plan = verified_fixes.confirmed_targets(dict(files=files), files)
+        self.assertIn("cross " + project + " " + page, plan)
+        self.assertEqual([t for t in plan if t.startswith("focused ")], ["focused " + extra])
+
+
+    def test_local_only_explicit_external_can_leave_pending(self):
+        order = "| 01 | 01 02 | 01 | work | - | 2 | 待办 |"
+        anchor = '<a id="new-receipt"></a>'
+        text = "\n".join([order, anchor, "### evidence", "- 01 ok", "- 02 ok", "工程状态：外部。"])
+        correct = verified_fixes.external_status
+        self.assertEqual(correct(text, "new-receipt", "01"), text.replace("待办", "外部"))
+        for change in (text.replace("外部", "已验"), text.replace("待办", "已验"), text + "\n工程状态：待决。",
+                       text.replace("工程状态", "### another\n工程状态"), text + anchor, text + "\n" + order):
+            self.assertIsNone(correct(change, "new-receipt", "01"))
+        self.assertIsNone(correct(text, "new-receipt", "02"))
+
+    def test_local_wrong_receipt_or_missing_member_cannot_change_status(self):
+        from types import SimpleNamespace
+        state = dict(localFix=dict(step="applied"), baseline=dict(changes={}), generation=4,
+                     order="01", run="valid", modelExit=0, turnCompleted=True, commandCount=1)
+        result = dict(result="external", receipt="new", run="valid", generation=4, order="01")
+        error = delivery.ReceiptGap(["order-status"])
+        sync = verified_fixes.reconcile_receipt
+        session = SimpleNamespace(state=state)
+        with patch.object(delivery, "checked_changes") as checked:
+            for report in [dict(result, result="candidate"), dict(result, run="late"), dict(result, generation=3)]:
+                self.assertIsNone(sync(session, report, {}, error))
+            for failure in [delivery.ReceiptGap(["order-status", "member-evidence-02"]), delivery.MissingMember("02")]:
+                self.assertIsNone(sync(session, result, {}, failure))
+            checked.assert_not_called()
 
     def test_live_renewal(self):
         with rt.Lock(self.dir) as lock, patch.object(commands, "control", lambda: rt.control(self.dir)):

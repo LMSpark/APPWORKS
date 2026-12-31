@@ -39,6 +39,61 @@ it('does not clear the original selection or draft when an unavailable table emi
  reported.mockRestore()
 })
 
+it.each(['list', 'table', 'card'])('withdraws previously loaded %s rows and actions until a successful retry', async kind => {
+ const ds = DataSet.fromJson({scenarioId:'ORDERS',tables:{Orders:{modelBinding:{modelId:'M',modelName:'Orders'},
+  columns:[{name:'id',type:'string',isPrimaryKey:true}],views:{default:{autoLoad:false}}}}})
+ const view = ds.getView('Orders')
+ if (!view) throw Error('缺少工单视图')
+ let result = 'first'
+ let release: () => void = () => {throw Error('尚未重试')}
+ const pending = new Promise<void>(resolve => {release = resolve})
+ const query = vi.fn(async () => {
+  if (result === 'retry') await pending
+  if (result === 'failed') throw Error('工单无法读取')
+  const table = new DataSpaceQueryTable({scenarioId:'ORDERS',metaName:'Orders'})
+  return new DataSpaceQueryContext({identity:table.identity,scope:'orders',readScope:()=> 'orders',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Items:[{id:result}],Count:1}}})})
+ })
+ view.bindQueryExecutor({executeQuery:query})
+ const runtime = new PageRuntime({pageId:'orders',scenarioIds:['ORDERS'],loadScenario:async()=>ds})
+ await runtime.load()
+ await view.refresh()
+ const Host = defineComponent({setup() {
+  useSparkComponent({type:'orders-host'}).sparkProvide(PAGE_RUNTIME,runtime)
+  onBeforeUnmount(()=>runtime.dispose())
+  return () => kind === 'list'
+   ? h(RendererList,{dataViewKey:'ORDERS@Orders@default',emptyText:'没有工单'}, {default:()=>h('button','办理')})
+   : kind === 'card' ? h(RendererVirtualCard,{dataViewKey:'ORDERS@Orders@default'}, {default:()=>h('button','办理')})
+    : h(RendererTable,{dataViewKey:'ORDERS@Orders@default',autoColumns:false,showRowIndex:true})
+ }})
+ const components = {'el-table':ElTable,'el-table-column':ElTableColumn}
+ const wrapper = mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin()],components,stubs:components}})
+ wrappers.push(wrapper)
+ const rows = () => wrapper.findAll(kind === 'list' ? '.renderer-list-item-body button' : kind === 'card' ? '.renderer-virtual-card-item button' : '.el-table__row')
+ await vi.waitFor(()=>expect(rows()).toHaveLength(1))
+ result = 'failed'
+ await view.refresh()
+ await flushPromises()
+ expect(wrapper.get('[role="alert"]').text()).toContain('工单无法读取')
+ expect(wrapper.text()).not.toMatch(/没有工单|暂无数据|No Data/i)
+ expect(rows()).toHaveLength(0)
+ result = 'retry'
+ const retry = view.refresh()
+ try {
+  await vi.waitFor(()=>expect(query).toHaveBeenCalledTimes(3))
+  await flushPromises()
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  expect(wrapper.find('[data-testid="data-view-meta"]').exists()).toBe(false)
+  expect(wrapper.text()).not.toMatch(/没有工单|暂无数据|No Data/i)
+  expect(rows()).toHaveLength(0)
+ } finally {release(); await retry}
+ await flushPromises()
+ await vi.waitFor(()=>expect(rows()).toHaveLength(1))
+ expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+ expect(view.rows[0]?.['id']).toBe('retry')
+ expect(query).toHaveBeenCalledTimes(3)
+})
+
 describe('data errors without diagnostic metadata',()=>{
  it('shows a failed native DataView query in the bound standard table without enabling operations or showing metadata',async()=>{
   const dataSet=DataSet.fromJson({scenarioId:'ERRORS',tables:{Records:{modelBinding:{modelId:'records-model',modelName:'Records'},columns:[{name:'id',type:'string',isPrimaryKey:true}],views:{default:{}}}}})

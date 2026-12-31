@@ -12,6 +12,8 @@ type ViewportExpose = {
 
 type PagingHarness = {
   view: DataView
+  binding: ReturnType<typeof shallowRef<DataView>>
+  requestState: ReturnType<typeof ref<RequestState>>
   page: ReturnType<typeof ref<number>>
   rows: ReturnType<typeof shallowRef<DataRow[]>>
   total: ReturnType<typeof ref<number>>
@@ -61,6 +63,7 @@ function mountHarness(options: { maxCachedPages?: number; prefetchPages?: number
   const Host = defineComponent({
     setup() {
       const view = createView()
+      const binding = shallowRef(view)
       const page = ref(view.page)
       const rows = shallowRef<DataRow[]>([...view.rows])
       const total = ref(view.total)
@@ -89,7 +92,7 @@ function mountHarness(options: { maxCachedPages?: number; prefetchPages?: number
       }
       const paging = useVirtualCardPaging({
         viewportRef,
-        resolvedView: computed(() => view),
+        resolvedView: computed(() => binding.value),
         rows: computed(() => rows.value),
         total: computed(() => total.value),
         page: computed(() => page.value),
@@ -109,6 +112,8 @@ function mountHarness(options: { maxCachedPages?: number; prefetchPages?: number
 
       state.harness = {
         view,
+        binding,
+        requestState,
         page,
         rows,
         total,
@@ -160,6 +165,32 @@ describe('useVirtualCardPaging', () => {
     unmount()
   })
 
+  it('drops cached rows and pending scroll without querying the replacement view', async () => {
+    vi.useFakeTimers()
+    const {harness, unmount} = mountHarness()
+    const next = createView()
+    const replacePage = vi.spyOn(next, 'setPage')
+    try {
+      await nextTick()
+      harness.paging.handleViewportScroll(200)
+      harness.binding.value = next
+      harness.rows.value = [{id:1, title:'new record'}]
+      await nextTick()
+      expect(harness.paging.rowsForPage(1)).toEqual([{id:1, title:'new record'}])
+      await vi.advanceTimersByTimeAsync(100)
+      expect(harness.dispatchPageChange).not.toHaveBeenCalled()
+      expect(replacePage).not.toHaveBeenCalled()
+      harness.rows.value = []
+      await nextTick()
+      expect(harness.paging.cachedPages.value).toEqual([])
+      expect(harness.paging.rowsForPage(1)).toEqual([])
+    } finally {
+      unmount()
+      harness.view.dataSet?.destroy()
+      next.dataSet?.destroy()
+    }
+  })
+
   it('caches loaded pages and trims to the configured cache limit', async () => {
     const { harness, unmount } = mountHarness({ maxCachedPages: 2 })
 
@@ -180,6 +211,40 @@ describe('useVirtualCardPaging', () => {
     expect(harness.paging.rowsForPage(4)).toMatchObject([{ id: 7, title: 'Card 7' }])
 
     unmount()
+  })
+
+  it.each(['rebind','failed','dispose'] as const)('invalidates old pages and delayed actions on %s', async mode => {
+    const {harness, unmount} = mountHarness()
+    const next = createView()
+    let release: () => void = () => {throw Error('missing page gate')}
+    const pending = new Promise<void>(resolve => {release = resolve})
+    harness.dispatchPageChange.mockImplementationOnce(() => pending)
+    try {
+      await nextTick()
+      const loading = harness.paging.scrollToPage(2)
+      expect(harness.dispatchPageChange).toHaveBeenCalledOnce()
+      if (mode === 'dispose') unmount()
+      else if (mode === 'failed') harness.requestState.value = RequestState.Failed
+      else {
+        harness.binding.value = next
+        harness.page.value = 2
+        harness.rows.value = [{id:1, title:'other binding'}]
+      }
+      await nextTick()
+      release()
+      await loading
+      expect.soft(harness.setPageMock).not.toHaveBeenCalled()
+      expect(harness.paging.rowsForPage(1)).toEqual([])
+      expect(harness.paging.pendingPageNumbers.value).toEqual([])
+      if (mode === 'rebind') {
+        expect(harness.paging.rowsForPage(2)).toEqual([{id:1, title:'other binding'}])
+      }
+    } finally {
+      release()
+      if (mode !== 'dispose') unmount()
+      harness.view.dataSet?.destroy()
+      next.dataSet?.destroy()
+    }
   })
 
   it('slices full local rows without mutating the DataView page', async () => {

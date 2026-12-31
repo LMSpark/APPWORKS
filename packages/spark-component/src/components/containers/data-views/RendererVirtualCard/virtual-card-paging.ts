@@ -96,6 +96,9 @@ export function useVirtualCardPaging(options: VirtualCardPagingOptions) {
   const pendingPages = shallowRef(new Set<number>())
   const notice = ref('')
 
+  // 页码只在本次绑定和可用查询内有意义。旧的滚动、回调和翻页回执不能接管新视图。
+  let generation = 0
+  let disposed = false
   let dragTimer = 0
   let loadTimer = 0
   let resizeTimer = 0
@@ -184,6 +187,7 @@ export function useVirtualCardPaging(options: VirtualCardPagingOptions) {
   }
 
   function rowsForPage(page: number): readonly DataRow[] {
+    if (disposed || options.requestState.value === RequestState.Failed) return []
     if (usesLocalRowsPaging.value) {
       return localRowsForPage(page)
     }
@@ -280,10 +284,12 @@ export function useVirtualCardPaging(options: VirtualCardPagingOptions) {
 
   function handleResize(): void {
     const page = currentPage.value
+    const own = generation
     window.clearTimeout(resizeTimer)
     resizeTimer = window.setTimeout(() => {
       updatePageHeight()
       void nextTick(() => {
+        if (own !== generation) return
         refreshViewportHeight()
         void scrollToPage(page, false)
       })
@@ -315,6 +321,7 @@ export function useVirtualCardPaging(options: VirtualCardPagingOptions) {
   }
 
   async function loadPageWindow(centerPage: number): Promise<void> {
+    if (disposed || options.requestState.value === RequestState.Failed) return
     const targetPage = clamp(centerPage, 1, totalPages.value)
     lastLoadTarget.value = targetPage
 
@@ -333,10 +340,12 @@ export function useVirtualCardPaging(options: VirtualCardPagingOptions) {
     const targetPage = clamp(page, 1, totalPages.value)
     lastLoadTarget.value = targetPage
 
+    const own = generation
+    const current = () => !disposed && own === generation && options.resolvedView.value === view && !view.destroyed
     setPagePending(targetPage, true)
-    await options.dispatchPageChange(targetPage)
-
     try {
+      await options.dispatchPageChange(targetPage)
+      if (!current()) return
       if (targetPage === view.page) {
         if (options.requestState.value === RequestState.Loading || options.requestState.value === RequestState.Preparing) return
         if (options.rows.value.length > 0) {
@@ -350,6 +359,7 @@ export function useVirtualCardPaging(options: VirtualCardPagingOptions) {
 
       await view.setPage(targetPage)
     } catch (error) {
+      if (!current()) return
       setPagePending(targetPage, false)
       notice.value = error instanceof Error ? error.message : String(error)
     }
@@ -407,14 +417,26 @@ export function useVirtualCardPaging(options: VirtualCardPagingOptions) {
     replaceSetValue(pendingPages, nextPending)
   }
 
-  function clearCache(): void {
+  function releasePages(): void {
+    generation++
+    window.clearTimeout(dragTimer)
+    window.clearTimeout(loadTimer)
+    window.clearTimeout(resizeTimer)
+    window.clearTimeout(wheelTimer)
+    wheelDelta = wheelStartAt = wheelLastAt = 0
+    isDragging.value = programmaticScroll.value = false
     pageRowsCache.value = new Map()
     pendingPages.value = new Set()
     notice.value = ''
+  }
+
+  function clearCache(): void {
+    releasePages()
     void loadPageWindow(currentPage.value)
   }
 
   function cacheCurrentRows(): void {
+    if (disposed || options.requestState.value === RequestState.Failed) return
     const rows = options.rows.value
     if (rows.length === 0) return
     if (usesLocalRowsPaging.value) {
@@ -425,9 +447,19 @@ export function useVirtualCardPaging(options: VirtualCardPagingOptions) {
     setPagePending(options.page.value, false)
   }
 
+  watch(options.resolvedView, releasePages, {flush: 'sync'})
+  watch(options.requestState, state => {
+    if (state === RequestState.Failed) releasePages()
+  }, {flush: 'sync'})
+
   watch(
     options.rows,
-    () => {
+    rows => {
+      const state = options.requestState.value
+      if (!rows.length && state !== RequestState.Loading && state !== RequestState.Preparing) {
+        releasePages()
+        return
+      }
       cacheCurrentRows()
     },
     { immediate: true },
@@ -448,7 +480,7 @@ export function useVirtualCardPaging(options: VirtualCardPagingOptions) {
   watch(
     totalPages,
     (nextTotalPages) => {
-      if (currentPage.value <= nextTotalPages) return
+      if (options.requestState.value !== RequestState.Loaded || currentPage.value <= nextTotalPages) return
       void scrollToPage(nextTotalPages, false)
     },
   )
@@ -463,11 +495,9 @@ export function useVirtualCardPaging(options: VirtualCardPagingOptions) {
   })
 
   onBeforeUnmount(() => {
+    disposed = true
+    releasePages()
     window.removeEventListener('resize', handleResize)
-    window.clearTimeout(dragTimer)
-    window.clearTimeout(loadTimer)
-    window.clearTimeout(resizeTimer)
-    window.clearTimeout(wheelTimer)
   })
 
   return {

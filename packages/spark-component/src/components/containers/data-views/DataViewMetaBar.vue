@@ -133,7 +133,8 @@ const selectionAggregateEntries = computed(() =>
   !props.aggregateError && props.showSelectionSummary === true ? toEntries(props.selectionAggregateResult) : [],
 )
 
-const visible = computed(() => props.showDataViewMeta === true && !readFailed.value)
+const visible = computed(() => props.showDataViewMeta === true && !readFailed.value
+  && props.requestState !== RequestState.Loading && props.requestState !== RequestState.Preparing)
 </script>
 
 <style scoped>

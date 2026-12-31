@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { computed, effectScope, reactive, shallowRef } from 'vue'
 import { syncReactiveRow } from '../../components/containers/support/scope/row-mirror-sync'
 import { useRendererTreeViewState } from '../../components/containers/data-views/view-tree-state'
@@ -61,6 +61,47 @@ describe('useDataViewState', () => {
     expect(()=>view[member]).toThrow(failure);expect(view.rows).toHaveLength(2);expect(view.getEditingRow(1)?.['name']).toBe('original draft')
     resolvedView.value=other;expect(state.loadingError.value).toBeNull();expect(state.rows.value).toHaveLength(2)
     getter.mockRestore();view.dataSet?.destroy();other.dataSet?.destroy()
+  })
+
+  it('isolates a failed view projection from drafts and the next binding', () => {
+    const first = createView(), other = createView(), binding = shallowRef(first)
+    const scope = effectScope()
+    scopes.push(scope)
+    const state = scope.run(() => useDataViewState(binding))
+    const row = first.rows[0]
+    if (!state || !row) throw Error('missing original view')
+    try {
+      first.setCurrentRow(row)
+      first.setSelectedRows([row])
+      first.updateEditingValue(1, 'name', 'keep draft')
+      expect(state.rows.value).toHaveLength(2)
+      first.requestState = RequestState.Failed
+      first.events.emit('requestStateChanged', first.requestState)
+      expect(resolveEmptyState(state)).toBe('failed')
+      expect(state.rows.value).toHaveLength(0)
+      expect(state.currentRow.value).toBeNull()
+      expect(state.selectedRows.value).toHaveLength(0)
+      expect(state.editingRows.value).toHaveLength(0)
+      expect(state.total.value).toBe(0)
+      expect(state.countReported.value).toBeUndefined()
+      expect(state.nextPageAvailable.value).toBeUndefined()
+      expect(state.completeResult.value).toBe(false)
+      expect(state.resultReplacementBlocked.value).toBe(true)
+      binding.value = other
+      expect(state.rows.value).toHaveLength(2)
+      expect(state.editingRows.value).toHaveLength(0)
+      expectTypeOf(state.rows.value).not.toExtend<unknown[]>()
+      expectTypeOf(state.countReported.value).toEqualTypeOf<boolean | undefined>()
+      expectTypeOf(state.requestState.value).toEqualTypeOf<RequestState>()
+      expect(first.getEditingRow(1)?.['name']).toBe('keep draft')
+      binding.value = first
+      expect(state.rows.value).toHaveLength(0)
+      first.requestState = RequestState.Loaded
+      first.events.emit('requestStateChanged', first.requestState)
+      expect(state.currentRow.value).toBe(row)
+      expect(state.selectedRows.value).toEqual([row])
+      expect(state.editingRows.value).toHaveLength(1)
+    } finally {first.dataSet?.destroy(); other.dataSet?.destroy()}
   })
 
   it('projects pagination across query configuration and binding changes', () => {

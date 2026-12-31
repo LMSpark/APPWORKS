@@ -65,7 +65,7 @@ export type DataViewPermissionState = {
 
 /** DataView 请求与聚合态：分页、加载状态、聚合结果等运行时动态信息。 */
 export type DataViewRequestAndAggregateState = {
-  /** 当前结果身份校验失败；仅影响展示，不清除原DataView数据、草稿或未确认提交。 */
+  /** 读取失败、被拒或原结果失效。只撤下展示，不清除原视图的行、草稿或回执。 */
   queryUnavailable: ComputedRef<boolean>
   /** 当前数据请求状态，用于 loading/empty/error 渲染。 */
   requestState: ComputedRef<RequestState>
@@ -227,13 +227,21 @@ export function useDataViewState(
     try{return{countReported:resolvedView.value?.countReported,nextPageAvailable:resolvedView.value?.nextPageAvailable,error:null}}
     catch(cause){return{countReported:undefined,nextPageAvailable:undefined,error:cause instanceof Error?cause:new Error(String(cause))}}
   })
-  const queryUnavailable=computed(()=>queryMetadata.value.error!==null)
+  const requestState = computed<RequestState>(() => {
+    revisions.requestRevision.value
+    return resolvedView.value?.requestState ?? RequestState.Idle
+  })
+  const queryUnavailable = computed(() => queryMetadata.value.error !== null
+    || requestState.value === RequestState.Failed || !!resolvedView.value?.loadingError)
+  // 重试开始就会清除 loadingError。新结果到达前，旧行和行操作仍不能重新交给页面。
+  const hideResult = computed(() => queryUnavailable.value
+    || requestState.value === RequestState.Preparing || requestState.value === RequestState.Loading)
   const completeResult = computed(() => {
     revisions.rowsRevision.value
     revisions.requestRevision.value
     revisions.configRevision.value
     revisions.selectionRevision.value
-    return !queryUnavailable.value && resolvedView.value?.isCompleteResult() === true
+    return !hideResult.value && resolvedView.value?.isCompleteResult() === true
   })
 
   const tableName = computed<string>(() => {
@@ -257,7 +265,7 @@ export function useDataViewState(
 
   const rows = computed<readonly DataRow[]>(() => {
     revisions.rowsRevision.value
-    return queryUnavailable.value?EMPTY_ROWS:resolvedView.value?.rows ?? EMPTY_ROWS
+    return hideResult.value ? EMPTY_ROWS : resolvedView.value?.rows ?? EMPTY_ROWS
   })
   const columns = computed<readonly DataColumn[]>(() => {
     revisions.configRevision.value
@@ -266,17 +274,17 @@ export function useDataViewState(
   const currentRow = computed<DataRow | null>(() => {
     revisions.selectionRevision.value
     revisions.rowsRevision.value
-    return queryUnavailable.value?null:resolvedView.value?.currentRow ?? null
+    return hideResult.value ? null : resolvedView.value?.currentRow ?? null
   })
   const selectedRows = computed<readonly DataRow[]>(() => {
     revisions.selectionRevision.value
     revisions.rowsRevision.value
-    return queryUnavailable.value?EMPTY_ROWS:resolvedView.value?.selectedRows ?? EMPTY_ROWS
+    return hideResult.value ? EMPTY_ROWS : resolvedView.value?.selectedRows ?? EMPTY_ROWS
   })
   const editingRows = computed<readonly DataRow[]>(() => {
     revisions.editingRevision.value
     revisions.rowsRevision.value
-    return queryUnavailable.value?EMPTY_ROWS:resolvedView.value?.editingRows ?? EMPTY_ROWS
+    return hideResult.value ? EMPTY_ROWS : resolvedView.value?.editingRows ?? EMPTY_ROWS
   })
   const isMultiSelect = computed<boolean>(() => {
     revisions.configRevision.value
@@ -287,24 +295,19 @@ export function useDataViewState(
     revisions.selectionRevision.value
     revisions.rowsRevision.value
     revisions.configRevision.value
-    return queryUnavailable.value?'':resolvedView.value?.value ?? ''
+    return hideResult.value ? '' : resolvedView.value?.value ?? ''
   })
   const label = computed<string | null>(() => {
     revisions.selectionRevision.value
     revisions.rowsRevision.value
     revisions.configRevision.value
-    return queryUnavailable.value?null:resolvedView.value?.label ?? null
+    return hideResult.value ? null : resolvedView.value?.label ?? null
   })
   const labels = computed<readonly string[]>(() => {
     revisions.selectionRevision.value
     revisions.rowsRevision.value
     revisions.configRevision.value
-    return queryUnavailable.value?EMPTY_LABELS:resolvedView.value?.labels ?? EMPTY_LABELS
-  })
-
-  const requestState = computed<RequestState>(() => {
-    revisions.requestRevision.value
-    return resolvedView.value?.requestState ?? RequestState.Idle
+    return hideResult.value ? EMPTY_LABELS : resolvedView.value?.labels ?? EMPTY_LABELS
   })
 
   const aggregateError = computed(() => {
@@ -317,33 +320,33 @@ export function useDataViewState(
   const aggregateResult = computed<AggregateResultState>(() => {
     revisions.aggregateRevision.value
     revisions.configRevision.value
-    if (queryUnavailable.value||aggregateError.value) return EMPTY_AGGREGATE_RESULT
+    if (hideResult.value || aggregateError.value) return EMPTY_AGGREGATE_RESULT
     return normalizeAggregateResult(resolvedView.value?.aggregateResult, EMPTY_AGGREGATE_RESULT)
   })
 
   const selectionAggregateResult = computed<AggregateResultState>(() => {
     revisions.aggregateRevision.value
     revisions.configRevision.value
-    if (queryUnavailable.value||aggregateError.value) return EMPTY_SELECTION_AGGREGATE_RESULT
+    if (hideResult.value || aggregateError.value) return EMPTY_SELECTION_AGGREGATE_RESULT
     return normalizeAggregateResult(resolvedView.value?.selectionAggregateResult, EMPTY_SELECTION_AGGREGATE_RESULT)
   })
 
   const total = computed<number>(() => {
     revisions.rowsRevision.value
     revisions.configRevision.value
-    return queryUnavailable.value?0:resolvedView.value?.total ?? 0
+    return hideResult.value ? 0 : resolvedView.value?.total ?? 0
   })
   const countReported = computed<boolean | undefined>(() => {
     revisions.rowsRevision.value
     revisions.requestRevision.value
     revisions.configRevision.value
-    return queryMetadata.value.countReported
+    return hideResult.value ? undefined : queryMetadata.value.countReported
   })
   const nextPageAvailable = computed<boolean | undefined>(() => {
     revisions.rowsRevision.value
     revisions.requestRevision.value
     revisions.configRevision.value
-    return queryMetadata.value.nextPageAvailable
+    return hideResult.value ? undefined : queryMetadata.value.nextPageAvailable
   })
   const page = computed<number>(() => {
     revisions.rowsRevision.value

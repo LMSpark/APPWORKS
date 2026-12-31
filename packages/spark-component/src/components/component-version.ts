@@ -44,10 +44,14 @@ export function captureComponentVersionCheck(nodes: readonly SparkNode[], regist
       }
     }
     visitConfig(value.props)
-    // 实体选择器及其预设将这两组节点交给候选表格与筛选区。其他业务对象的 fields 不属于组件。
+    // 实体选择器及其预设将这两组节点交给候选表格与筛选区；可搜索且有筛选字段时还会投影 r-filter。其他业务对象的 fields 不属于组件。
     if (['r-entity-picker','r-user-picker','r-dept-picker','r-product-picker'].includes(value.type)) {
       const candidate = value.props['serverCandidate']
       if (!isRecord(candidate)) return
+      const filterFields = candidate['filterFields']
+      if (scope === 'standard' && value.props['searchable'] !== false && Array.isArray(filterFields) && filterFields.length > 0) {
+        required.add('r-filter')
+      }
       for (const key of ['fields','filterFields']) {
         const fields = candidate[key]
         if (Array.isArray(fields)) fields.forEach(visit)

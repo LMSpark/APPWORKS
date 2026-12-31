@@ -87,6 +87,31 @@ it.each(['r-entity-picker','r-user-picker','r-dept-picker','r-product-picker'])(
     expect(check).toThrow('r-number')
   })
 
+it.each(['r-entity-picker','r-user-picker','r-dept-picker','r-product-picker'])(
+  'requires the projected candidate filter registration for searchable %s', type => {
+    const registry = Spark.createRegistry()
+    registry.register(type, {})
+    registry.register('r-text', {})
+    const check = captureComponentVersionCheck([{type, props: {
+      serverCandidate: {dataViewKey: 'S@User@options', fields: [], filterFields: [{type: 'r-text'}]},
+    }}], registry, 'standard')
+    expect(check).toThrow('r-filter')
+    registry.register('r-filter', {})
+    expect(check).not.toThrow()
+  })
+
+it.each(['r-entity-picker','r-user-picker','r-dept-picker','r-product-picker'])(
+  'does not project a candidate filter when search is disabled for %s', type => {
+    const registry = Spark.createRegistry()
+    registry.register(type, {})
+    registry.register('r-text', {})
+    const check = captureComponentVersionCheck([{type, props: {
+      searchable: false,
+      serverCandidate: {dataViewKey: 'S@User@options', fields: [], filterFields: [{type: 'r-text'}]},
+    }}], registry, 'standard')
+    expect(check).not.toThrow()
+  })
+
 it.each(['r-table', 'r-list', 'r-tree', 'r-form', 'r-detail', 'r-graph', 'r-virtual-card', 'r-tabs', 'r-collapse', 'r-steps'])(
   'checks projected toolbar versions only in active slots of %s', type => {
   const registry = Spark.createRegistry()

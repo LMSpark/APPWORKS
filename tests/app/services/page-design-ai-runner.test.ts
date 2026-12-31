@@ -8,7 +8,7 @@ import {readPageDesignRunContext} from '@/services/page-design/page-design-gates
 import {guardPageDesignEditor} from '@/services/page-design/page-design-operation-guard'
 import {runPageDesignAiSession} from '@/services/page-design/page-design-ai-runner'
 import {createPageFileResourceView} from '@/platform-adapters/page-delivery/page-tool-file-dataview'
-import { Spark, registerAllRenderers } from '@spark-appworks/spark-component'
+import { Spark, registerAllRenderers, type REntityPickerProps } from '@spark-appworks/spark-component'
 registerAllRenderers()
 
 const storage=vi.hoisted(()=>({files:new Map<string,string>()}))
@@ -811,7 +811,8 @@ it('reports all independent rule conflicts without reading undeclared scenarios 
   } finally {dataSet.destroy();editor.dispose()}
 })
 
-it.each(['default','local'])('rechecks projected registration after the final host guard before rule dispatch %s', async mode => {
+it.each(['default', 'local'].flatMap(mode => ['r-table', 'r-entity-picker'].map(type => ({mode, type}))))(
+  'rechecks projected registration after the final host guard before rule dispatch $mode $type', async ({mode, type}) => {
   storage.files.clear()
   const editor = createEditor()
   const root = editor.project.blueprintTree
@@ -824,14 +825,24 @@ it.each(['default','local'])('rechecks projected registration after the final ho
   const {dataSet,savePageFile} = await bindScriptFile(editor,'rule.json')
   const registry = mode === 'local' ? Spark.createRegistry() : Spark.getRegistry()
   if (mode === 'local') {
-    for (const name of ['r-table','r-filter']) registry.register(name,Spark.getRegistry().get(name)!.component)
+    for (const name of ['r-entity-picker','r-text','r-table','r-filter','r-button','r-toolbar']) {
+      const registration = Spark.getRegistry().get(name)
+      if (!registration) throw Error('未登记 ' + name)
+      registry.register(name, registration.component)
+    }
   }
   const original = registry.get('r-filter')!
   const save = vi.fn(savePageFile)
   const readScenarioConfig = vi.fn(() => new ScenarioViewConfig('EXTRA',JSON.stringify({
     scenarioId:'EXTRA',tables:{Orders:{modelBinding:{modelId:'1',modelName:'Orders'},views:{default:{}}}},
   })))
-  const text = JSON.stringify([{type:'r-table',id:'list',props:{filter:{},dataViewKey:'EXTRA@Orders@default' as DataViewKey}}])
+  const dataViewKey: DataViewKey = 'EXTRA@Orders@default'
+  const picker = {
+    multiple: false, optionValueField: 'id',
+    serverCandidate: {dataViewKey, fields: [], filterFields: [{type:'r-text',props:{field:'id'}}]},
+  } satisfies REntityPickerProps
+  const props = type === 'r-table' ? {filter: {}, dataViewKey} : {dataViewKey, ...picker}
+  const text = JSON.stringify([{type, id: 'list', props}])
   try {
     const run = runPageDesignAiSession({
       componentRegistry: mode === 'local' ? registry : undefined,

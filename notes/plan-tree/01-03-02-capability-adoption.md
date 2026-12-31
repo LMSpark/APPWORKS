@@ -25,6 +25,12 @@
 
 若应用选用了[03-06 数据、查询与文件选配](03-06-data-options.md)、[03-07 批量、流程与外部能力选配](03-07-business-options.md)中的公共能力，先逐项确认实际选用版本，再按同样方式核对消费者。未选能力不构成启用前置。
 
+2026-12-31 本轮公共能力复用范围与登记发布交接。标准组件版本预检已按服务端候选选择器的真实装配条件，将非关闭搜索且筛选字段非空时实际投影的 `r-filter` 纳入同一登记合同；业务参数、候选视图和租户配置仍归调用方。人工页面发布、人工智能页面设计保存及组件包登记的正式定向回归均通过，包负责人接收公共能力建设要求和同一版本目录。[本批工程回执](../data-space-retirement-ledger.md#appworks-capability-adoption-20261231-252)
+
+发布方和采用方仍需分别提供正式发布引用、宿主实际装载版本、两个应用的采用记录及部署对应实现；这些是正式发布和实际采用的外部核验，不由本地组件预检推断。
+
+补齐实际选择器的人工发布与人工智能保存用例。八项定向隔离试验在改前四项失败，修正后全部通过。以下为补齐前的验证范围：组件包反例入口 41 项、人工发布和人工智能页面设计保存宿主入口合计 394 项、组件包类型检查及改动文件静态检查均通过。人工发布和人工智能保存均由同一版本预检接收，组件包负责人可接收本地工程结果；正式发布引用、宿主装载版本、两个应用采用记录和部署对应实现仍由发布方与采用方提供后核验。
+
 ## 验收标准
 
 2026-12-21 [第 1258 批](../data-space-retirement-ledger.md#appworks-package-consumers-1258)（01-03-02-04，产品 `59d631b2c`）。升级前从[逐包表](../data-space-retirement-ledger.md#appworks-package-function-review)区分类型、值引用与本版输出。只引类型的消费者仍要验证声明兼容性。主项目保留的值引用覆盖 15 个包，含独立 Worker。开发专用、未接正式入口和运行时注入分开核对。不同应用如何选用与撤下仍由各自正式发布及启用记录证明。
@@ -37,7 +43,7 @@
 
 2026-12-18 第 1116 批（01-03-02-04，本地验证）。[消费者检查](../../scripts/component-consumers.ts#L213)新增 --retire-version，按原配置逐处区分命中、其他版本、未锁和声明无效。[文件清单](../../scripts/component-consumers.ts#L186)与[双应用对照](../../tests/scripts/component-consumers.test.ts#L111)保留原引用位置及 Vue 待核入口。[工具栏与筛选区](../../tests/scripts/component-consumers.test.ts#L342)对照宿主单版撤下，原版仍可用。仓内 46 份 rule.json 中 r-table 涉及 28 份 56 处，均未锁版。发布方应按默认与并存登记、实际发布引用、在途调用逐项复核，未锁版不能签为零影响。
 
-2026-12-18 第 1115 批（01-03-02-02～04，本地验证）。[宿主](../../packages/spark-component/src/core/system/registry.ts#L104)显式登记默认和并存版本，普通覆盖不留旧版。原节点按 requiredComponentVersion 供[候选与发布](../../packages/spark-component/src/components/component-version.ts#L77)和[渲染](../../packages/spark-component/src/components/SparkComponentRenderer.vue#L556)精确选版。直接投影的列组只核默认实现。[登记](../../packages/spark-component/src/tests/capability/vue-plugin.test.ts#L184)核冲突、撤下及恢复。[工单和标包](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L277)在同一 Vue 宿主先用旧版，工单独立重开新版搜索并按键查详情，撤下新版后工单新实例拒绝降级，标包原表未重挂且仍读本应用详情。[AI 决定](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L673)和[发布](../../tests/app/dev/page-publication-component-contracts.ts#L304)核并存版本撤下时不采纳、不切指针。版本由测试宿主显式装入，仍需发布方提供两应用正式引用、企业采用记录及部署对应实现，再核实际装载、权限、源数据和撤版影响。
+2026-12-18 第 1115 批（01-03-02-02～04，本地验证）。[宿主](../../packages/spark-component/src/core/system/registry.ts#L104)显式登记默认和并存版本，普通覆盖不留旧版。原节点按 requiredComponentVersion 供[候选与发布](../../packages/spark-component/src/components/component-version.ts#L77)和[渲染](../../packages/spark-component/src/components/SparkComponentRenderer.vue#L556)精确选版。直接投影的列组只核默认实现。[登记](../../packages/spark-component/src/tests/capability/vue-plugin.test.ts#L184)核冲突、撤下及恢复。[工单和标包](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L277)在同一 Vue 宿主先用旧版，工单独立重开新版搜索并按键查详情，撤下新版后工单新实例拒绝降级，标包原表未重挂且仍读本应用详情。[AI 决定](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L673)和[发布](../../tests/app/dev/page-publication-component-contracts.ts#L334)核并存版本撤下时不采纳、不切指针。版本由测试宿主显式装入，仍需发布方提供两应用正式引用、企业采用记录及部署对应实现，再核实际装载、权限、源数据和撤版影响。
 
 2026-12-18 第 1114 批（01-03-02-02～04，本地验证）。[组件登记](../../packages/spark-component/src/core/system/registry.ts#L68)写入前拒绝空值、非对象和数组，保留原字符串与函数约束。[登记与版本复核](../../packages/spark-component/src/tests/capability/vue-plugin.test.ts#L170)覆盖首次登记与替换，失败不占用名称、不覆盖旧实现，候选无法以无效实现采用新版。对象的具体渲染行为仍须逐消费者验证。
 

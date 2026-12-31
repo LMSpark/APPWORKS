@@ -100,7 +100,7 @@
 | 01-02-03-01 | 01-02-03-01 01-02-03-02 01-02-03-03 | 01 19 | [明确平台管理应用合同](plan-tree/01-02-03-management.md#01-02-03-01)　指定租户的获准人员在原目标范围办理<br>[配置特殊管理应用](plan-tree/01-02-03-management.md#01-02-03-02)　受托方按本人入口核范围，内部事务独立执行<br>[验证实际使用](plan-tree/01-02-03-management.md#01-02-03-03)　两类入口与回读互不串用，适用委派有逐应用部署回读 | 01-02-01-01@正式绑定与受托管理 | 6 | 待办 |
 | 01-03-01-01 | 01-03-01-01 01-03-01-02 | 19 20 | [取得建设入口](plan-tree/01-03-01-development-access.md#01-03-01-01)　工作台显示本人可做的设计任务<br>[提供建设目录](plan-tree/01-03-01-development-access.md#01-03-01-02)　人工选型和 AI 读取相同正式说明 | - | 2 | 外部 |
 | 01-03-01-03 | 01-03-01-03 01-03-01-04 | 19 20 | [组织业务设计](plan-tree/01-03-01-development-access.md#01-03-01-03)　设计人取得可比较的配置与缺口<br>[移交发布审查](plan-tree/01-03-01-development-access.md#01-03-01-04)　发布人取得正式对象与版本范围 | 01-03-01-01 | 2 | 待办 |
-| 01-03-02-01 | 01-03-02-01 01-03-02-02 | 19 20 | [界定复用范围](plan-tree/01-03-02-capability-adoption.md#01-03-02-01)　包负责人接收公共能力建设要求<br>[登记与发布](plan-tree/01-03-02-capability-adoption.md#01-03-02-02)　目录按同一版本提供给人工和 AI | - | 2 | 待办 |
+| 01-03-02-01 | 01-03-02-01 01-03-02-02 | 19 20 | [界定复用范围](plan-tree/01-03-02-capability-adoption.md#01-03-02-01)　包负责人接收公共能力建设要求<br>[登记与发布](plan-tree/01-03-02-capability-adoption.md#01-03-02-02)　目录按同一版本提供给人工和 AI | - | 2 | 外部 |
 | 01-03-02-03 | 01-03-02-03 01-03-02-04 | 19 20 | [逐应用采用](plan-tree/01-03-02-capability-adoption.md#01-03-02-03)　两个应用各有独立来源和使用证据<br>[变更与退役](plan-tree/01-03-02-capability-adoption.md#01-03-02-04)　维护方取得逐项采用与退役结论 | 01-03-02-01 | 2 | 待办 |
 | 01-04-01-01 | 01-04-01-01 | 18 | [问题、缓存与业务恢复](plan-tree/01-04-01-operations.md#01-04-01-01)　原业务用户重开目标确认结果 | - | 8 | 待办 |
 | 01-04-01-02 | 01-04-01-02 | 18 | [流程监控与日志查询](plan-tree/01-04-01-operations.md#01-04-01-02)　运维人员按授权反查原实例 | - | 8 | 待办 |
@@ -4256,6 +4256,17 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 - 01-01-05-01、01-01-05-03 在[个人入口](../src/platform-adapters/application-access/blueprint-navigation-authorization.ts)核原菜单和正式节点。真实 wire 解码与蓝图转换后，菜单无 pid 且叶节点 prowid 被裁剪，配置与原生入口均返回许可，已知维护祖先时则拒绝。试验把祖先的父键证据核对同样用于叶节点，两项均改为拦截，显式根与正常父链仍可用。[入口用例](../tests/runtime/auth-nav/navigation/navigation-entry-identity.test.ts)补验装配前后、零发布请求、同级和独立重开，同步[发布消费者](../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts)。保留正式根语义。
 - 01-01-05-02-01、01-01-05-02-02 在[原生工作 Plan 装配](../src/platform-adapters/data-space/runtime.ts)核基础环境和按调用注入。D99 同人同应用，原入口通过两次复核后仅令 workingSource 失效。真实 DataSpaceRuntimeApi 仍向测试传输派发一次 GetData，原调用守卫执行零次。请求在途时再失效也错误采用一行。试验仅在原生工作分支交付前绑定原调用查询守卫，失效零派发，在途失效拒收零行，正常与新开各收一行。用[场景夹具](../tests/runtime/data-space/runtime-scenario-loader.fixture.ts)覆盖已发迟回、新实例和原稿保留，发布页已有独立守卫，禁止重复绑定。核基础装配必需依赖和可选项的不同失败行为。
 - 01-03-01-01、01-03-01-02 在[建设入口](../src/views/features/application/application-function-management/ui/use-application-function-node-data.ts)核操作人与建设目录。真实成员 DataView 分别将 UserIdField 设为 invisible、masked，均向用户目录派发一次含原值的过滤查询。按原行捕获字段读权后两项均零派发，正常一次，空成员零次。目录查询期间撤权或替换原成员查询时，原代码仍返回候选可用，交付前复核原行可分别拦截。用[真实页面入口](../tests/app/features/application/application-function-management/application-function-page-entry.entry-and-data-space.test.ts)补验迟回、切节点失败和上次候选撤下，保留草稿，核人工与 AI 消费同一正式目录和版本。
+
+<a id="appworks-capability-adoption-20261231-252"></a>
+### 2026-12-31 · 公共能力复用范围与登记发布工程交接
+
+- 01-03-02-01 包负责人按[组件版本检查](../packages/spark-component/src/components/component-version.ts)接收四类选择器的搜索依赖。候选筛选字段非空且没有关闭搜索时必须登记筛选组件。对照[人工发布](../tests/app/dev/page-publication-component-contracts.ts)，首次缺登记不写版本，切换前撤下登记不发布，已登记或关闭搜索可发布。正式引用和采用记录仍由发布方、采用方核验。
+- 01-03-02-02 目录负责人按[人工智能保存](../tests/app/services/page-design-ai-runner.test.ts)接收同版组件登记。全局和局部目录在最终保存前撤下筛选组件均须拒绝派发，保留草稿和原文件。恢复登记只能重新预检。两应用实际装载、采用与部署版本未验，须由发布方、目录负责人及应用采用方分别回读。
+工程状态：外部。
+
+本令从 main `66875032cad01208689b168a7ba797a11d98bc92` 的改前编译基线接续。第 252 代组件反例首次夹具漏登记选择器，补齐选择器后四项均复现漏检。按[候选筛选投影](../packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.vue#L51)整改后四类正反八项通过。原组件入口 41 项、人工发布 310 项及人工智能保存 84 项合计 435 项，原宿主断言仅覆盖表格等已有投影。接续时子环境写临时目录受限，原入口 runner 测试、组件类型与两文件静态检查已过，未据此认定新宿主用例通过。
+
+第 253 代接续时独立按实际调用补充人工发布四项、人工智能保存两种目录各一项，并保留两项表格对照。相同八项内存验例在原提交四项失败、四项通过，当前生产源码八项均通过。复核后将新增用例保留在正式入口，包内、主项目及类型结论按最终候选实测。未访问正式服务或写入业务数据。恢复时先由发布方按同一正式引用核目录与两应用装载，再由采用方分开核采用与退出。
 
 <a id="appworks-platform-host-20261231-219"></a>
 ### 2026-12-31 · 平台组合宿主合同与实际使用

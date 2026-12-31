@@ -4,7 +4,7 @@ import { defineComponent, h, watch } from 'vue'
 import { mount } from '@vue/test-utils'
 import { usePageDesign } from '@/views/features/application/application-function-management/ui/page-design/use-page-design'
 import { createDevStateWithConfigPages, ensureDevStateActivePageLoaded } from './dev-state-test-fixture'
-import { Spark, type ComponentRegistry } from '@spark-appworks/spark-component'
+import { Spark, type ComponentRegistry, type REntityPickerProps } from '@spark-appworks/spark-component'
 import {
   fixtureText, savedVersions, httpGet, httpPut, selectPreviewNode, scenarioCreateCalls, configurePublicationSources, designVersions, scenarioVersions, designWorking, beforePublicationVersionRead,
 } from './use-dev-state-page-data-history.fixtures'
@@ -266,6 +266,36 @@ export function registerPublicationComponentCases(openPublication: OpenPublicati
         expect([designVersions.size, scenarioVersions.size, designWorking.size, save.mock.calls.length]).toEqual([0, 0, 0, 0])
       }
     } finally {wrapper.unmount()}
+  })
+  it.each(['missing','removed','registered','disabled'])('requires the projected picker filter at publication when %s',async mode=>{
+    configurePublicationSources('pagedata')
+    const registry=Spark.createRegistry()
+    for(const name of ['r-entity-picker','r-toolbar','r-button','r-text','r-table'])registry.register(name,{})
+    if(mode==='registered'||mode==='removed')registry.register('r-filter',{})
+    const props = {
+      multiple: false, optionValueField: 'id', searchable: mode !== 'disabled',
+      serverCandidate: {
+        dataViewKey: 'scene@Orders@default', fields: [],
+        filterFields: [{type:'r-text',props:{field:'id'}}],
+      },
+    } satisfies REntityPickerProps
+    const rule = JSON.stringify([{type: 'r-entity-picker', props}])
+    const {page,state,save,wrapper}=await openPublication(rule,'',registry)
+    if(mode==='removed')beforePublicationVersionRead.mockImplementation(async name=>{
+      if(name==='rule.json')registry.unregister('r-filter')
+    })
+    try{
+      await publishAndWait(page)
+      const status=state.statusMessages.value.map(message=>message.text).join(' ')
+      if(mode==='disabled'||mode==='registered'){
+        expect(status).toContain('发布指针已一次切换并读回')
+        expect(save).toHaveBeenCalledOnce()
+      }else{
+        expect(status).toContain('未登记的标准组件 r-filter')
+        expect(save).not.toHaveBeenCalled()
+        if(mode==='missing')expect([designVersions.size,scenarioVersions.size,designWorking.size]).toEqual([0,0,0])
+      }
+    }finally{beforePublicationVersionRead.mockReset();wrapper.unmount()}
   })
   registerStandardPublicationCases(openPublication)
 }

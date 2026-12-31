@@ -124,7 +124,7 @@ it.each([
   } finally {release();if (!originalUnmounted) wrapper.unmount();await flushPromises();pool.reset()}
 })
 
-it.each(['valid','override','overlap','replace','remove','append','inject','nested','equivalent','reused'])('checks native node inputs before first query (%s)', async mode => {
+it.each(['valid','override','overlap','replace','remove','append','inject','nested','hidden-node','getter-node','equivalent','reused'])('checks native node inputs before first query (%s)', async mode => {
   const http = new DataSpaceFixtureHttpClient()
   const {ds,view} = connectedView(http)
   const shared = {kind:'original'}
@@ -141,6 +141,8 @@ it.each(['valid','override','overlap','replace','remove','append','inject','nest
         const filter = item.queryContext['filter']
         if (mode === 'nested' && filter && typeof filter === 'object') Object.assign(filter,{active:true})
         if (mode === 'equivalent') item.queryContext = {...item.queryContext,filter:{limit:0,active:false}}
+        if (mode === 'hidden-node') Object.defineProperty(item.queryContext, 'recordKey', {enumerable: false})
+        if (mode === 'getter-node') Object.defineProperty(item.queryContext, 'recordKey', {get: () => 'ROW-1'})
         if (mode === 'replace') item.queryContext = {recordKey:'ROW-2'}
         if (mode === 'remove') item.queryContext = {}
         if (mode === 'append') item.queryContext = {...item.queryContext,kind:'public'}
@@ -728,7 +730,97 @@ it.each(['before','independent-before','independent-after','optional','optional-
   } finally {wrapper.unmount();if(!ds.destroyed)ds.destroy()}
 })
 
+it.each(['主视图','独立主视图','隐藏主视图','隐藏选项','必需选项','独立选项','可选视图','完整','独立完整'] as const)(
+  '原生入口首读不采用同步替换的办理企业 %s', async mode => {
+    const http = new DataSpaceFixtureHttpClient()
+    const {ds, view, executor} = connectedView(http)
+    const other = ds.getView('Payroll', 'default')
+    if (!other) throw Error('缺少命名选项')
+    other.bindQueryExecutor(executor)
+    const option = 'FORM-1@Payroll@default'
+    const attacked = mode.endsWith('主视图') ? view : other
+    const safe = mode.endsWith('完整')
+    const mutate = vi.fn(() => {
+      if (attacked.queryContext['entShortName'] !== 'ME') return
+      attacked.events.off('configChanged', mutate)
+      if (mode.startsWith('隐藏')) {
+        Object.defineProperty(attacked.queryContext, 'entShortName', {enumerable: false})
+        return
+      }
+      attacked.queryContext = {...attacked.queryContext, ...(safe ? {kind: 'independent'} : {entShortName: 'OTHER'})}
+    })
+    attacked.events.on('configChanged', mutate)
+    nativeLoader.mockReset().mockResolvedValue(ds)
+    let feature!: ReturnType<typeof useFeaturePageRuntime>
+    const page = defineComponent({setup() {
+      feature = useFeaturePageRuntime({scenarioId: 'FORM-1', modelName: 'Payroll', viewId: 'list',
+        componentType: 'native-scope', title: 'Payroll', independentInitialReads: mode.startsWith('独立'),
+        ...(mode === '可选视图' ? {optionalViews: [option]} : {optionViews: [option]}),
+        queryContext: () => ({entShortName: 'ME'})})
+      return () => h('main')
+    }})
+    const path = '/apps/APP-A/initial-scope'
+    const router = createRouter({history: createMemoryHistory(), routes: [{path, component: page, meta: {
+      nodeId: 'formal-node', blueprintScenarioId: 'FORM-1', systemPageIdentityState: 'resolved',
+    }}]})
+    await router.push(path)
+    const wrapper = mount(page, {global: {plugins: [router, Spark.createPlugin()]}})
+    try {
+      await flushPromises()
+      expect(mutate).toHaveBeenCalled()
+      expect.soft(JSON.stringify(http.queryRequests.map(request => request.data))).not.toContain('OTHER')
+      expect.soft(http.queryRequests).toHaveLength(safe ? 2 : mode === '可选视图' ? 1 : 0)
+      if (mode === '可选视图') {
+        expect(feature.ready.value).toBe(true)
+        expect(feature.optionalResults.value.get(option)).toBeInstanceOf(Error)
+      } else {
+        expect(feature.ready.value).toBe(safe)
+        if (!safe) expect(feature.error.value).toContain('共有查询参数')
+      }
+    } finally {
+      attacked.events.off('configChanged', mutate)
+      wrapper.unmount()
+      if (!ds.destroyed) ds.destroy()
+    }
+  },
+)
+
+it('首读只接受同步提供的只读字符串范围，选项必须声明视图键', () => {
+  type Input = Parameters<typeof useFeaturePageRuntime>[0]
+  type Scope = NonNullable<Input['queryContext']>
+  expectTypeOf<Scope>().toEqualTypeOf<() => Readonly<Record<string, string>>>()
+  expectTypeOf<() => {entShortName: number}>().not.toMatchTypeOf<Scope>()
+  expectTypeOf<() => Promise<{entShortName: string}>>().not.toMatchTypeOf<Scope>()
+  expectTypeOf<NonNullable<Input['optionViews']>>().toEqualTypeOf<readonly DataViewKey[]>()
+})
+
 it('keeps optional native view results on DataViewKey', () => {
   expectTypeOf<ReturnType<typeof useFeaturePageRuntime>['optionalResults']['value']>()
     .toEqualTypeOf<ReadonlyMap<DataViewKey, DataView | Error>>()
+})
+
+it('rejects duplicate optional view declarations before scenario loading', async () => {
+  const http = new DataSpaceFixtureHttpClient()
+  const {ds} = connectedView(http)
+  nativeLoader.mockReset().mockResolvedValue(ds)
+  let feature!: ReturnType<typeof useFeaturePageRuntime>
+  const page = defineComponent({setup() {
+    feature = useFeaturePageRuntime({scenarioId: 'FORM-1', modelName: 'Payroll', viewId: 'list',
+      componentType: 'duplicate-optional', title: 'Payroll',
+      optionalViews: ['FORM-1@Payroll@list', 'FORM-1@Payroll@list']})
+    return () => h('main')
+  }})
+  const path = '/apps/APP-A/duplicate-optional'
+  const router = createRouter({history: createMemoryHistory(), routes: [{path, component: page, meta: {
+    nodeId: 'formal-node', blueprintScenarioId: 'FORM-1', systemPageIdentityState: 'resolved',
+  }}]})
+  await router.push(path)
+  const wrapper = mount(page, {global: {plugins: [router, Spark.createPlugin()]}})
+  try {
+    await flushPromises()
+    expect(feature.ready.value).toBe(false)
+    expect(feature.error.value).toContain('重复')
+    expect(nativeLoader).not.toHaveBeenCalled()
+    expect(http.queryRequests).toHaveLength(0)
+  } finally {wrapper.unmount(); if (!ds.destroyed) ds.destroy()}
 })

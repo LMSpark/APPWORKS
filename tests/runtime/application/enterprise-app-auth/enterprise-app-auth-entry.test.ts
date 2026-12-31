@@ -1,8 +1,35 @@
 import {describe, expect, it, vi} from 'vitest'
+import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {defineComponent, h, KeepAlive, nextTick, ref} from 'vue'
 import {flushPromises} from '@vue/test-utils'
-import {open, http, MyPage, ApplyPage, openBusinessHome, replaceLogin, useFeaturePageRuntime} from './enterprise-app-auth-pages.fixture'
-import {APPLY, MY, click, buttons, typeInput} from './enterprise-app-auth.fixture'
+import {open, http, MyPage, ReviewPage, ApplyPage, openBusinessHome, replaceLogin, useFeaturePageRuntime} from './enterprise-app-auth-pages.fixture'
+import {APPLY, MY, REVIEW, click, buttons, typeInput} from './enterprise-app-auth.fixture'
+
+it.each(['enterprise_app_auth', 'Base_Enterprise_Info'])('审核页收到已换企业的 %s 时不发首读', async table => {
+  const original = PageRuntime.prototype.resolveView
+  let attached = false
+  const switched = vi.fn()
+  vi.spyOn(PageRuntime.prototype, 'resolveView').mockImplementation(function(this: PageRuntime, key) {
+    const view = original.call(this, key)
+    if (!attached && view && key === `${REVIEW}@${table}@default`) {
+      attached = true
+      const replace = () => {
+        if (view.queryContext['entShortName'] !== 'ME') return
+        view.events.off('configChanged', replace)
+        switched()
+        view.queryContext = {...view.queryContext, entShortName: 'OTHER'}
+      }
+      view.events.on('configChanged', replace)
+    }
+    return view
+  })
+  const {wrapper} = await open(ReviewPage, REVIEW)
+  expect(switched).toHaveBeenCalledOnce()
+  expect.soft(http.reads.map(item => item.table)).toEqual([])
+  expect.soft(wrapper.text()).toContain('共有查询参数已变化')
+  expect(buttons('审核')).toHaveLength(0)
+  expect(http.saves).toHaveLength(0)
+})
 
 async function showActiveRequest(surface: '详情' | '回执') {
   const row = http.records['enterprise_app_auth']!.find(item => item['id'] === 'A1')!

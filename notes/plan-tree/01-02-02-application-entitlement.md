@@ -56,7 +56,7 @@
 
 2026-12-16 第 751 批（01-02-02-04）。[应用授权与撤销](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L270)提交前重新解析原应用目录，[取消模块授权](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L589)还要核父应用授权与模块导航。[五项换绑反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L175)在确认后首次派发前替换来源，均未写入，也未转入结果未知。已发送的操作仍由原关系核验。服务方另须按撤销范围证明已开实例下次访问、新会话直达均受约束，未撤销范围仍可用。
 
-2026-12-16 第 750 批（01-02-02-03）。[申请入口](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry.vue#L38)从原页面实例按场景、模型和具名视图核对绑定。申请详情和提交回执分别在[点击前或目录加载期间换绑](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L248)，旧入口立即撤下，换绑后不再查询或提交导航。夹具只验证到导航交接。实服仍须按正式开通版本、模块、初始化结果、个人入口与资源绑定完成实际业务查询。
+2026-12-16 第 750 批（01-02-02-03）。[申请入口](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry.vue#L38)从原页面实例按场景、模型和具名视图核对绑定。申请详情和提交回执分别在[点击前或目录加载期间换绑](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L323)，旧入口立即撤下，换绑后不再查询或提交导航。夹具只验证到导航交接。实服仍须按正式开通版本、模块、初始化结果、个人入口与资源绑定完成实际业务查询。
 
 2026-12-16 第 749 批（01-02-02-02）。[审核入口](../../src/views/features/application/enterprise-app-auth-application/ui/enterprise-app-auth-application-page.vue#L58)分别核列表和办理视图，[决定提交](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-review.ts#L107)要求本页原请求键仍唯一命中原行。[通过与拒绝](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-dispatch.test.ts#L169)在复核后、首次派发前分别加入同键异企行、替换列表或替换办理视图，六种情况均未写入，未进入结果未知。已发决定仍沿原批次核验。服务方须以双方原请求键和预期状态验证并发仅一个决定生效，并由申请人重开核决定及可见原因。
 
@@ -90,7 +90,7 @@
 
 2026-12-14 第 263 批（01-02-02-04，本地验证）。[撤销确认](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L507)只携带本次修改的说明供[原关系回读](../../src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts#L50)核对。授权值仅接受对应数字或字符串。回读旧说明或数组状态时保留已保存事实，不报撤销成功；[恢复用例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1144)核实重查后仅一次保存。
 
-2026-12-14 第 262 批（01-02-02-03，本地验证）。[申请结果入口](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry.vue#L46)在缓存页停用时废止原点击，关系复核返回和导航实际提交均核对激活期。[两项反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L79)验证往返后旧选择零提交、旧错误不显示，新点击发现初始化中时停止进入，业务零写入。
+2026-12-14 第 262 批（01-02-02-03，本地验证）。[申请结果入口](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry.vue#L46)在缓存页停用时废止原点击，关系复核返回和导航实际提交均核对激活期。[两项反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L156)验证往返后旧选择零提交、旧错误不显示，新点击发现初始化中时停止进入，业务零写入。
 
 2026-12-14 第 261 批（01-02-02-02，本地验证）。[双笔交接](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-handoff.test.ts#L8)从同企业同应用两笔既有待审申请开始。审核人按 R1 通过、R4 拒绝，分别核决定原键。切换模拟登录后申请人逆序独立打开 R4、R1，分别读到拒绝备注和初始化中，合计两次保存。共享夹具不证明跨场景服务键映射、创建或并发裁决。
 

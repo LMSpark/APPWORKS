@@ -240,7 +240,7 @@
 | 04-01-03-02-03 | 04-01-03-02-03 | 20 | [布局与事件](plan-tree/04-01-03-02-page-runtime.md#04-01-03-02-03)　动作收到本次选择与输入 | - | 7 | 已验 |
 | 04-01-03-02-04 | 04-01-03-02-04 | 20 | [重核与交付](plan-tree/04-01-03-02-page-runtime.md#04-01-03-02-04)　发起页按声明接收结果或正式引用 | - | 7 | 已验 |
 | 04-01-03-02-05 | 04-01-03-02-05 | 20 | [取消与退出](plan-tree/04-01-03-02-page-runtime.md#04-01-03-02-05)　接续人只核原操作 | - | 7 | 已验 |
-| 04-02-01-01 | 04-02-01-01 04-02-01-02 | 01 04 | [入口与实参核验](plan-tree/04-02-01-runtime-inputs.md#04-02-01-01)　页面收到已核参数，允许的空值、false、0 原样保留<br>[场景和视图解析](plan-tree/04-02-01-runtime-inputs.md#04-02-01-02)　页面按声明取本次视图，筛选、选择、编辑相互一致 | - | 2 | 待办 |
+| 04-02-01-01 | 04-02-01-01 04-02-01-02 | 01 04 | [入口与实参核验](plan-tree/04-02-01-runtime-inputs.md#04-02-01-01)　页面收到已核参数，允许的空值、false、0 原样保留<br>[场景和视图解析](plan-tree/04-02-01-runtime-inputs.md#04-02-01-02)　页面按声明取本次视图，筛选、选择、编辑相互一致 | - | 2 | 已验 |
 | 04-02-01-03 | 04-02-01-03 04-02-01-04 | 01 04 19 | [双企业对象引用](plan-tree/04-02-01-runtime-inputs.md#04-02-01-03)　接收人只见本人当前获准的目标与动作<br>[缺失与释放](plan-tree/04-02-01-runtime-inputs.md#04-02-01-04)　缺可选设备只停设备区。缺编辑视图时若另有获准详情视图仍可读 | 04-02-01-01 | 2 | 待办 |
 | 04-02-02 | 04-02-02 04-02-03 | 01 04 | [页面与组件组织](plan-tree/04-02-bindings.md#04-02-02)　列表、详情和表单按绑定消费同次状态，不同视图各自保留选择和草稿<br>[数据查询与展示](plan-tree/04-02-bindings.md#04-02-03)　页面按本次结果展示已读范围、空记录、字段限制及可办动作 | - | 2 | 待办 |
 | 04-03-01 | 04-03-01 04-03-02 04-03-03 | 01 20 | [事件与动作配置](plan-tree/04-03-actions.md#04-03-01)　经本次视图只提交已核改项，按原操作分项回送状态及可用结果<br>[页面入口与交接](plan-tree/04-03-actions.md#04-03-02)　后继页按来源、范围、模型和正式键重新查询，原调用按声明接收选择、取消、提交或确认结果<br>[退出、取消与恢复](plan-tree/04-03-actions.md#04-03-03)　获准人员在原范围查原次、按键重读、恢复下游或继续待核 | - | 2 | 待办 |
@@ -435,6 +435,7 @@
 - 01-02-01-04 定向运行拒绝同键冲突、视图换绑、异步切换、异应用导航根和跨租户迟到结果，2 个文件共 69 项通过；接收方为当前目标办理人员和组合宿主，未验正式目标资源、数据宿主、受托本人入口、正式回执和独立业务接收。[目标隔离反例](../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L11) [入口拒绝反例](../tests/runtime/auth-nav/navigation/management-application-binding.test.ts#L52) 追加覆盖同步变化。[配置读取](../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L190)在每次改条件和派发前核同一办理意图、企业键与视图。[默认应用](../src/views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog.vue#L182)由原窗口核草稿、原企业和候选，[资格查询](../src/views/features/application/enterprise-regist-manager/model/enterprise-default-candidate.ts#L51)再核应用键及固定停用条件，拦截换绑、改选和原地改值。待正式资料到位后，以同一人从 A 切换到 B，复验旧目标不可继续派发、旧回执不转交新目标。
 
 工程状态：外部。
+
 
 初轮 69 项未覆盖设置条件时同步触发的变更。改前[配置](../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L419)六例与[资格](../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L468)五例未拦，两例正常对照通过。内存加载改后候选共 77 项通过，失效目标无后续请求，资格失败时保留原稿，正常对照仍可办理。正式候选以同令定向测试和改后编译记录为准。未向实服发送委派、切换或配置写入，未验正式受托及独立业务接收。[原节点](plan-tree/01-02-01-management-binding.md#交付与接收) [工作包矩阵](#appworks-current-work)
 
@@ -4416,3 +4417,8 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 - 01-02-02-02 核准与拒绝。原交接 22 项中批准出站一项实得 INITIALIZING。改用 approve 与 reject 意图后分别发送 APPROVED 和 REJECTED，夹具仅在批准命令后转为初始化中。按[双笔原键逆序重开](../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-handoff.test.ts#L9)核两方结果。内存核验[编译负例](../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-contract.test.ts#L7)时移除两行预期指令并保留行号，TypeScript 6.0.3 在第 7、9 行均实得 TS2322。接收方为申请方和授权人。正式并发唯一决定、原次理由、独立会话与撤销生效待服务方按原申请查证。
 
 工程状态：外部。
+
+<a id="appworks-04-02-01-01-20261231-293"></a>
+### 2026-12-31 · 工作令 04-02-01-01 入口与视图接收增量
+- 04-02-01-01 入口与实参核验：页面运行宿主保留声明固定值、默认值、显式 null、false 和 0，非法固定覆盖与未声明输入在查询前拒绝，接收方为页面运行实例。[参数合同](../packages/spark-project-model/src/page/node-inputs.ts#L66) [参数回归](../packages/spark-project-model/src/tests/page-runtime.test.ts#L602) [原节点](plan-tree/04-02-01-runtime-inputs.md#04-02-01-01)。正式节点持久化和企业启用仍由发布责任方核验。 [节点原值](../src/views/features/shared/runtime/use-feature-page-runtime.ts#L398)按可枚举数据字段核验。[隐藏或换为取值函数](../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L144)时即使表面值相等也不查询。[实际调用类型](../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L788)要求同步字符串参数与正式选项键，保留原 false、0、空值和未声明的独立筛选。
+- 04-02-01-02 场景和视图解析：页面运行组件保留完整可选视图键并由 PageRuntime 在装配前拒绝重复声明，新增反例确认零场景读取和零业务查询，接收方为页面视图解析组件。[入口实现](../src/views/features/shared/runtime/use-feature-page-runtime.ts#L179) [重复视图合同](../packages/spark-project-model/src/page/runtime-page.ts#L519) [反例回归](../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L802) [原节点](plan-tree/04-02-01-runtime-inputs.md#04-02-01-02)。正式页面版本、租户绑定和服务权限仍由服务责任方核验。 [首读检查](../src/views/features/shared/runtime/use-feature-page-runtime.ts#L249)约束本次必需视图和装配时的企业范围。[审核页](../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L8)两处换企均零读取及保存。[可选视图](../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L734)只在对应区块报告错误。

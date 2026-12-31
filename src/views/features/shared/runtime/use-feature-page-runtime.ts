@@ -41,7 +41,7 @@ type FeaturePageRuntimeOptions = Readonly<{
   /** 已明确为并列的数据区分别呈现 DataView 查询状态。复合入口默认要求所有视图成功。 */
   independentInitialReads?: boolean
   /** 主视图及各选项视图首次查询前写入的查询参数；每次装配时取值，抛错即入口失败。 */
-  queryContext?: () => Readonly<Record<string, string>>
+  queryContext?: () => SharedQueryContext
   /** 每次装配由宿主按正式入口提供节点声明与输入，不从地址推断。 */
   nodeInputs?: () => NonNullable<NativePageRuntimeIdentity['nodeInputs']>
   /** 明确选用本次原生导航的已验证工作 Plan。 */
@@ -176,7 +176,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
       if (peers.some(peer => !peer || peer === scenarioId) || new Set(peers).size !== peers.length) {
         throw new Error(`${title}伙伴数据空间身份无效或重复`)
       }
-      const optional = [...new Set(options.optionalViews)].map(key => {
+      const optional = (options.optionalViews ?? []).map(key => {
         const descriptor = parseDataViewKey(key)
         if (!descriptor?.scope || descriptor.crossPage) throw new Error(`可选视图必须声明完整键：${key}`)
         return {key, scope: descriptor.scope}
@@ -246,8 +246,11 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
         }
       }) : undefined
       // 视图自身的读取状态不能证明同名键仍解析到本次装配的对象。
-      const assertRequiredViews = () => {
-        for (const {inputs} of requiredInputs) assertViewInputs(inputs)
+      const assertRequiredViews = (stage: 'prepared' | 'reading') => {
+        for (const {item, inputs} of requiredInputs) {
+          if (stage === 'reading') assertSharedInputs(item, context)
+          assertViewInputs(inputs)
+        }
         if (runtime.resolveView(buildDataViewKey(modelName, viewId, scenarioId)) !== view
           || requiredOptions().some((item,index) => item !== required[index])) {
           throw new Error(`${title}必需视图已变化，请重新加载`)
@@ -255,7 +258,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
       }
       if (prepareView) {
         prepareView(view)
-        assertRequiredViews()
+        assertRequiredViews('prepared')
         assertViewInputs(original)
       }
       if (context) for (const item of views) item.queryContext = {...item.queryContext, ...context}
@@ -270,11 +273,13 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
           if (optionalView(key) !== item) throw new Error(`${title}可选视图已变化：${key}`)
           if (!views.includes(item) && context) item.queryContext = {...item.queryContext, ...context}
           const inputs = original.filter(input => input.target === item)
+          assertSharedInputs(item, context)
           assertViewInputs(inputs)
           optionalResults.value = new Map(optionalResults.value).set(key, item)
           if (!views.includes(item) && live()) {
             // 交付给同步监听器后，派发前再次核对原实例和声明值。
             if (optionalView(key) !== item) throw new Error(`${title}可选视图已变化：${key}`)
+            assertSharedInputs(item, context)
             assertViewInputs(inputs)
             await item.refresh()
           }
@@ -289,6 +294,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
           if (live() && result && !(result instanceof Error)) {
             try {
               if (optionalView(key) !== result) throw new Error(`${title}可选视图已变化：${key}`)
+              assertSharedInputs(result, context)
               assertViewInputs(original.filter(input => input.target === result))
             } catch (cause) {
               optionalResults.value = new Map(optionalResults.value).set(key, cause instanceof Error ? cause : new Error(String(cause)))
@@ -300,11 +306,12 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
         void Promise.all(optional.map(readOptional)).finally(stopCapture)
       }
       if (independentInitialReads) {
-        const reads = Promise.all(requiredInputs.map(async ({item, inputs}) => {
-          assertViewInputs(inputs)
+        assertRequiredViews('reading')
+        const reads = Promise.all(views.map(async item => {
+          assertRequiredViews('reading')
           await item.refresh()
           // 其他区块可能仍在等待，已返回的区块不能继续展示失效绑定。
-          if (live()) assertRequiredViews()
+          if (live()) assertRequiredViews('reading')
         }))
         sparkProvide(PAGE_RUNTIME, current)
         ready.value = true
@@ -313,15 +320,15 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
         await reads
         return
       }
-      const originalReads = requiredInputs.map(({item, inputs}) => ({inputs, ...observeRequiredInitialRead(item, title)}))
+      const originalReads = views.map(item => observeRequiredInitialRead(item, title))
       try {
-        await Promise.all(originalReads.map(async ({inputs, read}) => {
-          assertViewInputs(inputs)
+        await Promise.all(originalReads.map(async ({read}) => {
+          assertRequiredViews('reading')
           await read()
         }))
         if (!isCurrent(current, own) || target.value !== binding) return
         for (const reading of originalReads) reading.assertCurrent()
-        assertRequiredViews()
+        assertRequiredViews('reading')
       } finally {
         for (const reading of originalReads) reading.disconnect()
       }
@@ -390,8 +397,8 @@ function captureInputs(target: DataView, reserved: readonly string[]) {
 /** 允许追加独立筛选，声明值与缺失状态必须和装配时一致。 */
 function assertViewInputs(original: ReturnType<typeof captureInputs>) {
   for (const {target, name, present, value} of original) {
-    const prepared = target.queryContext
-    if (present !== Object.hasOwn(prepared, name) || !sameQueryReplacementValue(prepared[name], value)) {
+    const field = Object.getOwnPropertyDescriptor(target.queryContext, name)
+    if (present ? !field?.enumerable || !Object.hasOwn(field, 'value') || !sameQueryReplacementValue(field.value, value) : field !== undefined) {
       throw new Error(`nodeInputs 不允许页面准备视图时覆盖参数：${name}`)
     }
   }
@@ -418,8 +425,22 @@ function readPageTool(options: FeaturePageRuntimeOptions, nodeId: string) {
   return tool
 }
 
+/** 每次装配固定一组共有字符串参数。节点类型值和可选筛选由各视图自行持有。 */
+type SharedQueryContext = Readonly<Record<string, string>>
+
+/** 本次入口交给视图的共有参数须保持原值。允许业务另外追加筛选，不能替换本人办理范围。 */
+function assertSharedInputs(view: DataView, context: SharedQueryContext | undefined): void {
+  if (!context) return
+  for (const [name, value] of Object.entries(context)) {
+    const field = Object.getOwnPropertyDescriptor(view.queryContext, name)
+    if (!field?.enumerable || field.value !== value) {
+      throw Error(`共有查询参数已变化：${name}`)
+    }
+  }
+}
+
 /** 宿主必须显式返回具名字符串参数。缺失或无效的查询范围不能按空条件继续读取。 */
-function readSharedQueryContext(options: FeaturePageRuntimeOptions): Readonly<Record<string, string>> | undefined {
+function readSharedQueryContext(options: FeaturePageRuntimeOptions): SharedQueryContext | undefined {
   const provider = options.queryContext
   if (provider === undefined) return undefined
   if (typeof provider !== 'function') throw new Error('共有查询参数必须由本次入口提供')

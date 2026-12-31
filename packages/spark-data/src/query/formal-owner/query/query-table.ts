@@ -7,6 +7,7 @@
 import { isRecord } from '@spark-appworks/spark-utils'
 import type {
   DataSpaceQueryIdentity,
+  DataSpaceQueryPage,
   DataSpaceQueryOptions,
   DataSpaceWireQueryOptions,
   DataSpaceWireQueryRequest,
@@ -23,6 +24,10 @@ type DataSpaceQuerySnapshot = Readonly<{
   total: number
   /** 标记总数是否由服务明确返回。 */
   countReported: boolean
+  /** 仅原始单页可用，正式模型决定 Count 是否仅代表本页。 */
+  mayBePageCount?: true
+  /** 服务报告的实际下一页状态，不从业务行或行数推导。 */
+  nextPageAvailable?: boolean
   /** 定位记录所用的主键定义。 */
   primaryKey: string
   /** 本次查询是否允许新增记录。 */
@@ -65,6 +70,8 @@ function assertQueryStatus(item: Record<string, unknown>): void {
 
 /** 通过查询状态核验的封包，保留原始表元数据和解包后的行来源。 */
 type QueryEnvelope = Readonly<{
+  /** 只保留到达本次结果时实际剥离的外壳，不扫描数组中的业务字段。 */
+  envelopes: readonly unknown[]
   /** 原始表载荷，用于读取正式主键、总数与本次授权。 */
   payload: unknown
   /** 已剥离服务外壳的分页容器、行数组或单行对象。 */
@@ -79,10 +86,12 @@ export function readQueryEnvelope(result: unknown): QueryEnvelope {
   if (outer !== result && isRecord(outer)) assertQueryStatus(outer)
   const payload = isRecord(outer) ? outer['Result'] ?? outer['result'] ?? outer : outer
   if (payload !== outer && isRecord(payload)) assertQueryStatus(payload)
-  return {payload, data: queryData(payload)}
+  const envelopes = [result, outer, payload]
+  const data = queryData(payload, envelopes)
+  return {payload, data, envelopes}
 }
 
-function queryData(payload: unknown): unknown {
+function queryData(payload: unknown, envelopes: unknown[]): unknown {
   if (!isRecord(payload)) return payload
   if ((payload['data'] === null || payload['Data'] === null)
     && ('primaryKeyField' in payload || 'allowAdd' in payload)) return null
@@ -94,17 +103,19 @@ function queryData(payload: unknown): unknown {
     const primaryKey = payload['primaryKeyField']
     const singleRow = typeof primaryKey === 'string' && primaryKey.trim() !== '' && Object.hasOwn(current, primaryKey)
       && !['Code', 'code', 'Status', 'status', 'Items', 'items', 'List', 'list', 'data', 'Data',
-        'Result', 'result', ...countKeys].some(Object.hasOwn.bind(Object, current))
+        'Result', 'result'].some(Object.hasOwn.bind(Object, current))
     if (!singleRow) assertQueryStatus(current)
     const nested = current['data'] ?? current['Data']
     if ((isRecord(nested) || Array.isArray(nested)) && (Object.keys(current).length === 1
       || Object.keys(current).some(key => ['Code', 'Message', 'code', 'errCode', 'errMsg', 'errcode',
         'errmsg', 'globalTicket', 'message', 'success'].includes(key)))) {
+      envelopes.push(current)
       current = nested
       continue
     }
     const result = current['Result'] ?? current['result']
     if ((isRecord(result) || Array.isArray(result)) && explicitEnvelope(current)) {
+      envelopes.push(current)
       current = result
       continue
     }
@@ -135,19 +146,67 @@ function freezeNested(value: unknown, visited = new Set<object>()): void {
   Object.freeze(value)
 }
 
-function reportedCount(data: unknown, payload: unknown): unknown {
-  for (const candidate of [data, payload]) {
-    if (!isRecord(candidate)) continue
-    const direct = candidate['Count'] ?? candidate['count'] ?? candidate['Total'] ?? candidate['total']
-      ?? candidate['TotalCount'] ?? candidate['totalCount']
-    if (direct !== undefined && direct !== null) return direct
-    const page = candidate['Page'] ?? candidate['page'] ?? candidate['PageInfo'] ?? candidate['pageInfo'] ?? candidate['pagination']
-    if (isRecord(page)) {
-      const nested = page['Count'] ?? page['count'] ?? page['Total'] ?? page['total']
-      if (nested !== undefined && nested !== null) return nested
+/** 只在实际分页时记录页码与请求范围，完整读取不接受分片计数。 */
+type QueryWindow = Readonly<{page: DataSpaceQueryPage; mode: 'all' | 'single'}>
+
+/** 返回的 Count 可能表示逻辑视图本页数量，也可能表示数据库总数。正式绑定前不认定矛盾值为总数。 */
+type PageReading = Pick<DataSpaceQuerySnapshot, 'total' | 'countReported' | 'mayBePageCount' | 'nextPageAvailable'>
+
+function readNumber(value: unknown): number {
+  const numeric = typeof value === 'number' ? value
+    : typeof value === 'string' && /^[0-9]+$/u.test(value.trim()) ? Number(value) : Number.NaN
+  return Number.isSafeInteger(numeric) && numeric >= 0 ? numeric : Number.NaN
+}
+
+/** 只核分页容器，不遍历业务行。单行直出时同名字段也不代表总数。 */
+function readPage(owners: readonly unknown[], length: number, window?: QueryWindow): PageReading {
+  const counts = new Set<number>(), totals = new Set<number>(), flags = new Set<boolean>()
+  for (const owner of new Set(owners)) {
+    if (!isRecord(owner)) continue
+    for (const page of [owner, owner['Page'], owner['page'], owner['PageInfo'], owner['pageInfo'], owner['pagination']]) {
+      if (!isRecord(page)) continue
+      for (const key of countKeys) {
+        const value = page[key]
+        if (value === undefined || value === null) continue
+        const target = key === 'Count' || key === 'count' ? counts : totals
+        target.add(readNumber(value))
+      }
+      for (const key of ['hasNextPage', 'HasNextPage']) {
+        const more = page[key]
+        if (more === undefined || more === null) continue
+        if (typeof more !== 'boolean') throw new TypeError('正式查询 hasNextPage 必须是布尔值')
+        flags.add(more)
+      }
     }
   }
-  return undefined
+  if (counts.size > 1 || totals.size > 1 || flags.size > 1) throw Error('正式查询分页元数据冲突')
+  const [count] = counts, [explicit] = totals, [next] = flags
+  const continuation = next === undefined ? {} : {nextPageAvailable: next}
+  const total = explicit ?? count
+  const offset = window ? (window.page.index - 1) * window.page.size : 0
+  const end = offset + length
+  const mismatch = count !== undefined && explicit !== undefined && count !== explicit
+  const reported = total !== undefined && Number.isSafeInteger(total)
+  // 全量收集器按累计行数逐页校验终点，不能将单个分片的长度作为总数。
+  if (window?.mode === 'all' && !mismatch && reported) return {total, countReported: true, ...continuation}
+  // 未指定请求页时只保留续页事实，禁止用本页行数为后续唯一性检查背书。
+  if (!window && !mismatch && reported && next && total === length) {
+    return {total, countReported: false, nextPageAvailable: true}
+  }
+  const validEnd = length === 0 || window?.mode !== 'single' || (reported && total >= end)
+  // 未知页码时，末页不足总数合法，不能按第一页推算。明确还有下一页时至少应有一行未取回。
+  const consistent = next === undefined || (window === undefined && !next) || (reported && next === (end < total))
+  const complete = !mismatch && reported && validEnd && consistent
+  // 有下一页的完整单页和末页均可能只是逻辑视图切片。只有正式模型能确认这一语义。
+  const possibleSlice = window?.mode === 'single' && count === length && length <= window.page.size
+    && (!next || length === window.page.size)
+  const compatibleTotal = explicit === undefined || (Number.isSafeInteger(explicit)
+    && (length === 0 || explicit >= end) && next === (end < explicit))
+  if (possibleSlice && (complete || (next !== undefined && compatibleTotal))) {
+    return {total: complete ? total : length, countReported: complete, mayBePageCount: true, ...continuation}
+  }
+  if (mismatch || ((reported || next === true) && !complete)) throw Error('正式查询总数与分页范围不一致')
+  return {total: reported ? total : length, countReported: reported, ...continuation}
 }
 
 function requireIdentityText(value: string, field: string): string {
@@ -189,26 +248,24 @@ export class DataSpaceQueryTable {
   public get identity(): DataSpaceQueryIdentity { return this.#identity }
 
   /** 将已核对的结果应用到查询表。 */
-  public applyResult(result: unknown): DataSpaceQuerySnapshot {
-    const {payload, data} = readQueryEnvelope(result)
-    const rows = queryRows(data).map(row => {
+  public applyResult(result: unknown, window?: QueryWindow): DataSpaceQuerySnapshot {
+    const {payload, data, envelopes} = readQueryEnvelope(result)
+    const records = queryRows(data)
+    const rows = records.map(row => {
       if (!isRecord(row)) throw new TypeError('SPARK 查询记录必须是对象')
       const snapshot: Record<string, unknown> = structuredClone(row)
       freezeNested(snapshot)
       return snapshot
     })
-    const rawCount = reportedCount(data, payload)
-    // 仅数字和十进制整数字符串能证明总数，避免空串、布尔值和数组被强制转换成删除回读的零行证明。
-    const total = typeof rawCount === 'number' ? rawCount
-      : typeof rawCount === 'string' && /^[0-9]+$/u.test(rawCount.trim()) ? Number(rawCount) : Number.NaN
-    const countReported = Number.isSafeInteger(total) && total >= 0
+    const direct = records.length === 1 && records[0] === data
+    const paging = readPage(direct ? envelopes.filter(item => item !== data) : [...envelopes, data], rows.length, window)
     const metadata = isRecord(payload) ? payload : {}
     const nested = isRecord(metadata['data']) ? metadata['data'] : isRecord(metadata['Data']) ? metadata['Data'] : {}
     const table = metadata['Table'] ?? metadata['table'] ?? nested['Table'] ?? nested['table']
     const descriptor = Array.isArray(table) && isRecord(table[0]) ? table[0] : isRecord(table) ? table : {}
     const primaryKey = metadata['primaryKeyField'] ?? descriptor['PrimaryKeyFields'] ?? descriptor['primaryKeyFields']
       ?? metadata['PrimaryKeyFields'] ?? metadata['primaryKeyFields'] ?? nested['PrimaryKeyFields'] ?? nested['primaryKeyFields']
-    return Object.freeze({ rows: Object.freeze(rows), total: countReported ? total : rows.length, countReported,
+    return Object.freeze({ rows: Object.freeze(rows), ...paging,
       primaryKey: primaryKey === null || primaryKey === undefined ? '' : String(primaryKey).trim(), allowAdd: metadata['allowAdd'] === true,
       systemKey: typeof metadata['lingma_sys_key'] === 'string' ? metadata['lingma_sys_key'] : '' })
   }

@@ -151,7 +151,7 @@
 | 03-04-05-02-04 | 03-04-05-02-04 | 04 05 | [编辑与条件提交](plan-tree/03-04-05-02-data-execution.md#03-04-05-02-04)　正式执行方获得原目标和实际改项 | - | 3 | 已验 |
 | 03-04-05-02-05 | 03-04-05-02-05 | 04 05 | [分项核验和释放](plan-tree/03-04-05-02-data-execution.md#03-04-05-02-05)　接收人能核原业务对象和已生效改项 | - | 3 | 已验 |
 | 03-04-06-01 | 03-04-06-01 03-04-06-03 | 01 04 05 14 | [明确正式服务合同](plan-tree/03-04-06-service-contracts.md#03-04-06-01)　平台适配方能区分拒绝、失败、受理和完成<br>[验证实际使用](plan-tree/03-04-06-service-contracts.md#03-04-06-03)　竞争决定只生效一次，拒绝理由按本人范围可查 | - | 3 | 待办 |
-| 03-04-06-02-01 | 03-04-06-02-01 03-04-06-02-02 | 01 04 05 14 | [身份与入口](plan-tree/03-04-06-02-service-evidence.md#03-04-06-02-01)　适配方能区分无权、未开通及失败<br>[查询与权限](plan-tree/03-04-06-02-service-evidence.md#03-04-06-02-02)　查询执行方保留权威范围 | - | 3 | 待办 |
+| 03-04-06-02-01 | 03-04-06-02-01 03-04-06-02-02 | 01 04 05 14 | [身份与入口](plan-tree/03-04-06-02-service-evidence.md#03-04-06-02-01)　适配方能区分无权、未开通及失败<br>[查询与权限](plan-tree/03-04-06-02-service-evidence.md#03-04-06-02-02)　查询执行方保留权威范围 | - | 3 | 外部 |
 | 03-04-06-02-03 | 03-04-06-02-03 03-04-06-02-04 | 01 04 05 14 | [条件提交](plan-tree/03-04-06-02-service-evidence.md#03-04-06-02-03)　适配方可判本人决定是否实际生效<br>[原次查证](plan-tree/03-04-06-02-service-evidence.md#03-04-06-02-04)　接续方可区分未知与已确认未读回 | 03-04-06-02-01@实服条件提交与原次查证 | 1 | 待办 |
 | 03-05-01-01 | 03-05-01-01 | 20 | [页面组织与隔离预览](plan-tree/03-05-01-page-production.md#03-05-01-01)　设计人核对实际页面结构 | - | 3 | 待办 |
 | 03-05-01-02 | 03-05-01-02 | 20 | [Agent 定义与页面生成](plan-tree/03-05-01-page-production.md#03-05-01-02)　建设人取得可追溯的定义版本与采用差异 | - | 3 | 待办 |
@@ -1153,7 +1153,7 @@
 
 **工作令**　工作包 02、20，[03-02-03-02-06](plan-tree/03-02-03-02-ai-candidates.md#03-02-03-02-06)、[10](plan-tree/03-02-03-02-ai-candidates.md#03-02-03-02-10) 一个合并批。主仓 main 改前干净，类型基线通过。按 00 和 6 个末级文件名核 14 项。弹窗和嵌入仍缺本次授权的正式发起关系。AI 的个人 DOCX 登记不等于需求采用。批量新增和混合修改在首次读取时检查字段权限，阻断后再查却只比较内容，可能把不可读字段和不完整回执误认成整批已确认。策划窗口原先只能提示退出并另找核验入口。
 
-**已有服务与主项目**　只读 Java e1eccc1b5。BasicFunController 第 141–161 行返回 BatchOperateTableByCRUD 结果。CrudModelReturn 分增、改、删返回各表行，BasicFunServiceImpl 第 939–941、1139–1163 行追加原操作行，普通修改先核目标集合，再按主键更新。SPARK Data [动作回执](../packages/spark-data/src/query/formal-owner/save/save-result.ts#L79)及[正式行键](../packages/spark-data/src/query/formal-owner/query/query-context.ts#L498)已核模型、行数、显式新增键及修改行范围。尚不能证明服务使用预期版本进行条件更新。AiController 第 26、43 行分别为创建轮次和追加工具结果，AgentChatService 第 365 行追加结果不能当作恢复查询。
+**已有服务与主项目**　只读 Java e1eccc1b5。BasicFunController 第 141–161 行返回 BatchOperateTableByCRUD 结果。CrudModelReturn 分增、改、删返回各表行，BasicFunServiceImpl 第 939–941、1139–1163 行追加原操作行，普通修改先核目标集合，再按主键更新。SPARK Data [动作回执](../packages/spark-data/src/query/formal-owner/save/save-result.ts#L79)及[正式行键](../packages/spark-data/src/query/formal-owner/query/query-context.ts#L507)已核模型、行数、显式新增键及修改行范围。尚不能证明服务使用预期版本进行条件更新。AiController 第 26、43 行分别为创建轮次和追加工具结果，AgentChatService 第 365 行追加结果不能当作恢复查询。
 
 **参考仓核对**　只读 E:/r/sparkproject。远端 origin/codex/correct-single-web-20260917 回读为 `1147b00ee53a1476d4ee715c61368b453a215192`。该提交的 apps/appworks/src/data/api/ApplicationFunMan/project-blueprint-owner.ts 第 408–439 行核新增回执键集合，再按应用与已接收键复查唯一行和父节点。本仓由 SPARK Data 核正式增改键，再从原工作区的完整查询逐目标核字段。参考仓当前提交 `f22cf9e83112ab2955522099fa50738f5e393c87` 的 packages/data/ai-runtime/src/tool-result-recovery.ts 第 46–58 行还需原轮次、工具调用号、执行版本和未截断的原结果。不能用本地蓝图命令号或其他会话代替。
 
@@ -4071,6 +4071,15 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 #### 2026-12-31 · 企业申请单行受理与原次保护
 - 01-01-01-01 企业接入申请与去重。申请人经公开场景原命令[提交企业](../src/platform-adapters/api/platform/lowcode-platform-api.ts#L447)。早期 6 组异常载荷会触发登录。参考单企业新增的影响行数，现只接纳数字 1。[真实命令测试](../src/platform-adapters/api/platform/resources/auth/tests/platform-auth-resource.test.ts#L189)保留数组原形，含文本数字和多行结果均不重发。请求拦截期间退出页面或改变认证，[末次核对](../src/platform-adapters/api/platform/resources/auth/platform-auth-resource.ts#L225)拒绝旧申请。HTTP 失败、无应答或响应码不符合整数合同时只核原命令。服务方仍须给出申请键、去重范围和两笔正式样本，先按原键区分同企业两笔申请。
 - 01-01-01-02 审核与告知。申请人看到的登记回执不代表通过审核。原申请迟回后，已更换的认证会话保持不变，见[交错回执](../src/platform-adapters/api/platform/resources/auth/tests/platform-auth-resource.test.ts#L282)。管理端的企业登记行不代替申请人查证。待服务方提供原决定、原因字段和申请人查询权限，再由双方按原键独立重开，核对通过与拒绝、原因可见范围和业务接收。
+
+工程状态：外部。
+
+<a id="appworks-service-evidence-20261231-271"></a>
+
+### 2026-12-31 · 应用入口唯一性和正式查询分页
+
+- 03-04-06-02-01 应用访问适配方按原登录人和应用由 [DataView 查询导航根](../tests/app/lowcode/resources/application/lowcode-application-catalog.test.ts#L888)。首版已拦同页仍有后页，内层总数冲突、外层续页与外层总数冲突仍有三例误取 ROOT-1。现统一核对各层，单次读取不写入应用选择。[应用单项](../tests/app/lowcode/resources/application/lowcode-application-catalog.test.ts#L497)继续拒绝伪完整结果。待服务方提供本人入口与委派范围，先以同一人、租户、应用、节点区分放行、无权、未开通及服务失败。
+- 03-04-06-02-02 查询执行方在[结果解码](../packages/spark-data/src/query/formal-owner/query/query-table.ts#L162)核对正式容器，不消费行内同名字段。[分页收集](../packages/spark-data/src/query/formal-owner/query/pagination.ts#L93)按累计行数核对中间页与终页。[正式模型](../packages/spark-data/src/query/formal-owner/query/query-context.ts#L203)识别逻辑视图单页计数，数据库按原请求范围核总数。先由服务方提供模型、版本与本人的行、字段、动作权限样本，复验跨企业隔离、不可见和脱敏、首末页及空结果。正式权限与服务端条件提交仍待独立取证。
 
 工程状态：外部。
 

@@ -34,6 +34,7 @@ let onQueryRequest: (() => void) | undefined
 let queryCountOverride: number | undefined
 let queryCountSequence: readonly number[] | undefined
 let omitQueryCount = false
+let queryNextPageOverride: boolean | undefined
 let queryStatus: {outer?: Record<string, unknown>; nested?: Record<string, unknown>}
 let queryRequestOrdinal: number
 
@@ -90,6 +91,7 @@ beforeEach(() => {
   queryCountOverride = undefined
   queryCountSequence = undefined
   omitQueryCount = false
+  queryNextPageOverride = undefined
   queryStatus = {}
   queryRequestOrdinal = 0
   transport = vi.spyOn(Request.prototype as unknown as {executeRequest: (config: RequestConfig) => Promise<HttpResponse<unknown>>}, 'executeRequest')
@@ -105,7 +107,8 @@ beforeEach(() => {
       const count = queryCountSequence?.[ordinal] ?? queryCountOverride ?? queryRows.length
       const resultData = {...queryStatus.nested, Items: pageRows.map(row => ({...row,
         lingma_sys_key: 'ROW-KEY', lingma_sys_params: {r: requiredFields, e: requiredFields, h: hiddenFields, m: maskedFields, d: false}})),
-        ...(omitQueryCount ? {} : {Count: count})}
+        ...(omitQueryCount ? {} : {Count: count}),
+        ...(queryNextPageOverride === undefined ? {} : {hasNextPage: queryNextPageOverride})}
       return {
         data: {Code: 200, ...queryStatus.outer, Result: {primaryKeyField: 'rowid', data: resultData, allowAdd: false, lingma_sys_key: 'TABLE-KEY'}},
         status: 200, statusText: 'OK', headers: {},
@@ -491,6 +494,16 @@ describe('authenticated application catalog DataView', () => {
     await expect(findLowcodeApplicationById('APP-1', () => undefined)).rejects.toThrow('分页缺少后端总数')
   })
 
+  it('rejects hasNextPage true when Count says the matching application is unique', async () => {
+    saveNavigationRootSession()
+    mockNavigationMetadata(formalModel)
+    queryNextPageOverride = true
+    const {findLowcodeApplicationById} = await import('@/platform-adapters/application-access/lowcode-application-catalog')
+
+    await expect(findLowcodeApplicationById('APP-1', () => undefined)).rejects.toThrow(/hasNextPage|分页|total/i)
+    expect(formalQueryRequests()).toHaveLength(1)
+  })
+
   it('releases the exact-id query after the authenticated session changes in flight', async () => {
     saveNavigationRootSession()
     mockNavigationMetadata(formalModel)
@@ -863,6 +876,29 @@ describe('authenticated application catalog DataView', () => {
       expect(destroy).toHaveBeenCalledTimes(2)
     })
 
+  it.each([
+    {title: '有下一页', nested: {hasNextPage: true}, refuse: true},
+    {title: '总数冲突', nested: {Total: 2}, refuse: true},
+    {title: '外层仍有下一页', outer: {hasNextPage: true}, refuse: true},
+    {title: '外层总数冲突', outer: {Total: 2}, refuse: true},
+    {title: '下一页标志无效', nested: {hasNextPage: 'false'}, refuse: true},
+    {title: '外壳与内层相反', outer: {hasNextPage: false}, nested: {hasNextPage: true}, refuse: true},
+    {title: '明确末页', nested: {hasNextPage: false}, refuse: false},
+    {title: '仅报告总数', nested: {}, refuse: false},
+  ])('导航根只接受同一查询的完整结果 · $title', async item => {
+    saveNavigationRootSession()
+    lowcodeApi.application.clear()
+    mockNavigationMetadata()
+    queryRows = [{rowid: 'ROOT-1', SysId: 'APP-1', prowid: '000000', hasNextPage: true, Total: 9}]
+    queryStatus = {...('outer' in item ? {outer: item.outer} : {}), ...('nested' in item ? {nested: item.nested} : {})}
+    const reader = await requireNavigationRootReader()
+    const result = reader('APP-1', () => undefined)
+    if (item.refuse) await expect(result).rejects.toThrow()
+    else await expect(result).resolves.toBe('ROOT-1')
+    expect(formalQueryRequests()).toHaveLength(1)
+    expect(lowcodeApi.application.get()).toBeFalsy()
+  })
+
   it('rejects an all-pages query without a backend Count instead of deriving completeness from loaded rows', async () => {
     saveNavigationRootSession()
     lowcodeApi.application.clear()
@@ -992,5 +1028,17 @@ describe('authenticated application catalog DataView', () => {
     await expect(reader('APP-1', () => undefined)).rejects.toThrow(/查询/)
     expect(formalQueryRequests()).toHaveLength(1)
     expect(destroy).toHaveBeenCalledTimes(2)
+  })
+
+  it('rejects a navigation root when hasNextPage contradicts its Count', async () => {
+    saveNavigationRootSession()
+    lowcodeApi.application.clear()
+    queryRows = [{rowid: 'ROOT-APP-1', SysId: 'APP-1', prowid: '000000'}]
+    queryNextPageOverride = true
+    mockNavigationMetadata()
+    const reader = await requireNavigationRootReader()
+
+    await expect(reader('APP-1', () => undefined)).rejects.toThrow(/hasNextPage|分页|total/i)
+    expect(formalQueryRequests()).toHaveLength(1)
   })
 })

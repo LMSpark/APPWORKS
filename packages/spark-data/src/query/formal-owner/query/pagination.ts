@@ -15,6 +15,8 @@ type DataSpacePageResponse<T> = Readonly<{
   rows?: readonly T[];
   /** 查询条件下的总行数，须区分服务报告值与本地计数。 */
   total?: unknown
+  /** 服务分页容器报告是否仍有下一页；不从本页行数推导。 */
+  nextPageAvailable?: boolean
 }>
 /** 完成分页一致性检查后返回的行集和总数。 */
 type DataSpacePageCollection<T> = Readonly<{
@@ -70,6 +72,9 @@ export async function collectDataSpaceQueryPages<T>(
       throw new Error('SPARK 批量查询期间 total 已变化，不能返回部分统计')
     }
     expectedTotal = total
+    if (page.nextPageAvailable !== undefined && typeof page.nextPageAvailable !== 'boolean') {
+      throw new Error('SPARK 批量查询返回了无效的 hasNextPage 元数据')
+    }
     if (!isPageRows(page.rows) || page.rows.length !== Math.min(pageSize, total - rows.length)) {
       throw new Error('SPARK 批量查询返回缺页或超出页边界的记录')
     }
@@ -84,6 +89,12 @@ export async function collectDataSpaceQueryPages<T>(
         keys.add(identity)
       }
       rows.push(row)
+    }
+    if (page.nextPageAvailable === true && rows.length >= total) {
+      throw new Error('SPARK 批量查询分页元数据与 total 矛盾')
+    }
+    if (page.nextPageAvailable === false && rows.length < total) {
+      throw new Error('SPARK 批量查询分页提前终止')
     }
     assertActive()
   } while (rows.length < expectedTotal)

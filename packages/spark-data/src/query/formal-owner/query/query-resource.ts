@@ -102,9 +102,13 @@ export class DataSpaceQueryResource {
         ...captured, ...(pageSize === undefined ? {} : { page: { index, size: pageSize } }),
       } }).finally(assertCurrent)
       assertCurrent()
-      const snapshot = table.applyResult(result)
-      if (!selfRef && (pageSize !== undefined || allPages) && !snapshot.countReported) {
+      const snapshot = table.applyResult(result, pageSize === undefined || selfRef || unpaged ? undefined
+        : {page: {index, size: pageSize}, mode: allPages ? 'all' : 'single'})
+      if (!selfRef && (pageSize !== undefined || allPages) && !snapshot.countReported && !snapshot.mayBePageCount) {
         throw new Error(`数据资源分页缺少后端总数: ${table.identity.metaName}`)
+      }
+      if ((selfRef || unpaged) && snapshot.nextPageAvailable) {
+        throw new Error('正式查询返回的集合仍有下一页')
       }
       if ((selfRef || unpaged) && snapshot.rows.length > maxRows) {
         throw new Error(`数据资源${selfRef ? 'SelfRef' : '完整'}集合超过maxRows ${maxRows}: ${table.identity.metaName}`)
@@ -120,7 +124,9 @@ export class DataSpaceQueryResource {
       const collection = await collectDataSpaceQueryPages(async ({ index }) => {
         snapshot = index === firstPageIndex ? first : await queryPage(index)
         assertCurrent()
-        return { rows: snapshot.rows, total: snapshot.total }
+        return snapshot.nextPageAvailable === undefined
+          ? { rows: snapshot.rows, total: snapshot.total }
+          : { rows: snapshot.rows, total: snapshot.total, nextPageAvailable: snapshot.nextPageAvailable }
       }, { pageSize: pageSize ?? 500, maxRows, assertCurrent })
       snapshot = Object.freeze({ ...snapshot, rows: collection.rows, total: collection.total })
     }
@@ -129,6 +135,7 @@ export class DataSpaceQueryResource {
     if (projection?.nested) return DataSpaceQueryNested.read({identity: table.identity, snapshot, scope, readScope,
       mode: projection.nested.mode, node: projection.nested.root, maxRows})
     return new DataSpaceQueryContext({ identity: table.identity, snapshot, scope,
+      ...(snapshot.nextPageAvailable === undefined ? {} : {nextPageAvailable: snapshot.nextPageAvailable}),
       ...(captured.outputType === 'Join' ? {resultKind: 'join' as const} : captured.outputType === 'Navigation'
         ? {resultKind: 'navigation' as const} : captured.outputType === 'HierarchyData' ? {resultKind: 'hierarchy' as const} : {}),
       ...(projection === undefined ? {} : {columns: projection.columns,

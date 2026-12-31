@@ -1,9 +1,12 @@
 import {afterEach,expect,it} from 'vitest'
+import {HttpClientBase, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
+import {DataSpaceRuntimeApi} from '../../../query/formal-owner/request/runtime-api'
 import {DataSpaceQueryTable} from '../../../query/formal-owner/query/query-table'
 import {DataSet} from '../../../dataset/dataset'
 import {RequestState} from '../../../types'
 import {withQueryView} from '../../../data-view/data-view-query-scope'
 import {query} from '../../crud/validation/query-save.fixture'
+import {collectDataSpaceQueryPages} from '../../../query/formal-owner/query/pagination'
 const dataSets:DataSet[]=[]
 afterEach(()=>dataSets.splice(0).forEach(dataSet=>dataSet.destroy()))
 type Remote={rows:number;total:number;countReported:boolean;next?:boolean}
@@ -22,6 +25,40 @@ it.each([0, 1, '0', ' 12 '])('preserves reported decimal count %j', value => {
   const result = table.applyResult({Result: {data: {Items: [], PageInfo: {Total: value}}}})
   expect(result.countReported).toBe(true)
   expect(result.total).toBe(Number(value))
+})
+
+it.each([
+  {hasNextPage: false, expected: false},
+  {hasNextPage: true, expected: true},
+  {hasNextPage: undefined, expected: undefined},
+] as const)('reads hasNextPage only from the formal page container %j', ({hasNextPage, expected}) => {
+  const table = new DataSpaceQueryTable({scenarioId: 'SPACE', metaName: 'Rows'})
+  const data = {Items: [{rowid: 'ROW-1', hasNextPage: true}], Count: 1,
+    ...(hasNextPage === undefined ? {} : {hasNextPage})}
+  const result = table.applyResult({Result: {data, primaryKeyField: 'rowid'}})
+  expect(result.nextPageAvailable).toBe(expected)
+})
+
+it('keeps a normal intermediate page and terminal page as one complete collection', async () => {
+  const pages = [
+    {rows: [{id: 'ROW-1'}], total: 2, nextPageAvailable: true},
+    {rows: [{id: 'ROW-2'}], total: 2, nextPageAvailable: false},
+  ]
+  const result = await collectDataSpaceQueryPages(async ({index}) => {
+    const page = pages[index - 1]
+    if (!page) throw new RangeError('超出原查询范围')
+    return page
+  }, {
+    pageSize: 1, maxRows: 2, key: row => row.id,
+  })
+  expect(result.rows.map(row => row.id)).toEqual(['ROW-1', 'ROW-2'])
+  expect(result.total).toBe(2)
+})
+
+it('rejects a next page marker that contradicts the reported total', async () => {
+  await expect(collectDataSpaceQueryPages(async () => ({
+    rows: [{id: 'ROW-1'}], total: 1, nextPageAvailable: true,
+  }), {pageSize: 1, maxRows: 1, key: row => row.id})).rejects.toThrow(/hasNextPage|total/)
 })
 
 function fixture(){
@@ -187,6 +224,163 @@ it.each([true, false, undefined, null, 'false', 'true', '0', 1, 0, {}, [true]].m
     expect(snapshot.allowAdd).toBe(raw === true)
     expect(snapshot.rows).toEqual([{id: 'K', allowAdd: true}])
   })
+
+/** 实际模型绑定与 DataView 加载，区分数据库总数与逻辑视图的本页数量。 */
+class PageHttp extends HttpClientBase {
+  constructor(private readonly reply: Readonly<{Count: number; hasNextPage: boolean | null}>) {super()}
+  protected override async executeRequest(request: RequestConfig): Promise<HttpResponse<unknown>> {
+    if (request.url !== '/api/DataOperation/GetData') throw Error('未声明的查询入口')
+    const row = {id: 'K', Total: 9, hasNextPage: true, lingma_sys_params: {r: [], e: []}}
+    return {status: 200, statusText: 'OK', headers: {}, data: {Code: 200, Result: {
+      primaryKeyField: 'id', allowAdd: false, data: {...this.reply, Items: [row]},
+    }}}
+  }
+}
+
+type PageCase = Readonly<{
+  sourceType: '视图' | '表' | '数据库视图'
+  page: number
+  count: number
+  more: boolean | null
+}>
+
+function sourcePage(input: PageCase) {
+  const dataSet = DataSet.fromJson({scenarioId: 'SPACE', tables: {
+    Items: {modelBinding: {modelId: 'M', modelName: 'Items'}, columns: [
+      {name: 'id', type: 'string', isPrimaryKey: true},
+    ], views: {default: {pageSize: 1}}},
+  }})
+  dataSets.push(dataSet)
+  const view = dataSet.getView('Items')
+  if (!view) throw Error('缺少正式查询视图')
+  const http = new PageHttp({Count: input.count, hasNextPage: input.more})
+  const runtime = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'scope', headers: {}})})
+  runtime.bindModelView(view, {
+    id: 'M', metaName: 'Items', name: 'Items', sourceType: input.sourceType, sourceName: 'Items', sourceId: 'S',
+    primaryKey: 'id', businessMain: false, raw: {}, fields: [{
+      id: 'F', modelId: 'M', name: 'id', canonicalName: 'id', primaryKey: true, type: 'varchar', computed: false,
+      output: true, order: 0, orderType: '', description: '正式键', raw: {},
+    }],
+  })
+  return {view, load: (allPages = false) => view.loadFromServer({page: input.page, pageSize: 1, allPages})}
+}
+
+it.each([1, 2])('逻辑视图第 %s 页的 Count 不是总数', async page => {
+  const {view, load} = sourcePage({sourceType: '视图', page, count: 1, more: page === 1})
+  await load()
+  expect(view.rows).toHaveLength(1)
+  expect.soft(view.isCompleteResult(1)).toBe(false)
+  expect.soft(view.countReported).toBe(false)
+  expect.soft(view.nextPageAvailable).toBe(page === 1)
+})
+
+it.each(['表', '数据库视图'] as const)('%s 使用服务总数核对首尾页', async sourceType => {
+  for (const page of [1, 2]) {
+    const {view, load} = sourcePage({sourceType, page, count: 2, more: page === 1})
+    await load()
+    expect(view.total).toBe(2)
+    expect(view.countReported).toBe(true)
+    expect(view.isCompleteResult(1)).toBe(false)
+  }
+  const conflict = sourcePage({sourceType, page: 1, count: 1, more: true})
+  await expect(conflict.load()).rejects.toThrow()
+  expect(conflict.view.isCompleteResult(1)).toBe(false)
+})
+
+it('全量读取不能将仍有下一页的单页视作完整结果', async () => {
+  const {view, load} = sourcePage({sourceType: '视图', page: 1, count: 1, more: true})
+  await expect(load(true)).rejects.toThrow()
+  expect(view.isCompleteResult(1)).toBe(false)
+})
+
+it('直出业务行中的 Total 和 hasNextPage 不参与分页判定', () => {
+  const row = {id: 'K', Total: 1, hasNextPage: true}
+  const table = new DataSpaceQueryTable({scenarioId: 'SPACE', metaName: 'Items'})
+  const result = table.applyResult({Result: {primaryKeyField: 'id', data: row}})
+  expect(result.rows).toEqual([row])
+  expect(result.countReported).toBe(false)
+})
+
+it.each(['表', '数据库视图'] as const)('%s 第二页不能以没有下一页标志的错误总数确认唯一', async sourceType => {
+  const valid = sourcePage({sourceType, page: 2, count: 2, more: null})
+  await valid.load()
+  expect(valid.view.countReported).toBe(true)
+  expect(valid.view.isCompleteResult(1)).toBe(false)
+  const invalid = sourcePage({sourceType, page: 2, count: 1, more: null})
+  await expect(invalid.load()).rejects.toThrow()
+  expect(invalid.view.isCompleteResult(1)).toBe(false)
+})
+
+it('逻辑视图第二页漏传下一页标志不得签发唯一证明', async () => {
+  const slice = sourcePage({sourceType: '视图', page: 2, count: 1, more: null})
+  await expect(slice.load()).rejects.toThrow()
+  expect(slice.view.isCompleteResult(1)).toBe(false)
+})
+
+it.each([
+  {Code: 200, PageInfo: {Total: 2}},
+  {Code: 200, Count: 'bad'},
+])('读取嵌套外壳时保留分页约束 %j', metadata => {
+  const table = new DataSpaceQueryTable({scenarioId: 'SPACE', metaName: 'Items'})
+  const page = {Items: [{id: 'K'}], Count: 1}
+  expect(() => table.applyResult({Result: {data: {...metadata, data: page}}})).toThrow()
+  expect(() => table.applyResult({...metadata, Result: {data: page}})).toThrow()
+})
+
+it.each([
+  {Count: 1, Total: 2}, {Count: 1, PageInfo: {Total: 'bad'}},
+  {Count: 1, hasNextPage: 'false'}, {Count: 1, hasNextPage: false, Page: {hasNextPage: true}},
+])('拒绝相互矛盾或格式无效的分页凭据 %j', meta => {
+  const table = new DataSpaceQueryTable({scenarioId: 'SPACE', metaName: 'Items'})
+  expect(() => table.applyResult({Result: {data: {...meta, Items: [{id: 'K'}]}}})).toThrow()
+})
+
+it('业务行中的类型和总数不能被解析成控制字段', () => {
+  const table = new DataSpaceQueryTable({scenarioId: 'SPACE', metaName: 'Items'})
+  const row = {id: 'K', Type: 'business', Total: 8, hasNextPage: true, success: false}
+  const result = table.applyResult({Result: {primaryKeyField: 'id', data: row}})
+  expect(result.rows).toEqual([row])
+  expect(result.countReported).toBe(false)
+})
+
+it('正式单页只按完整且只读的原查询范围解码', () => {
+  const table = new DataSpaceQueryTable({scenarioId: 'SPACE', metaName: 'Items'})
+  const result = {Result: {data: {Items: [{id: 'K'}], Count: 1, hasNextPage: false}}}
+  const response = table.applyResult(result, {page: {index: 1, size: 1}, mode: 'single'})
+  expect(response.countReported).toBe(true)
+  if (false) {
+    // @ts-expect-error 缺少原页码，不能核对偏移量
+    table.applyResult(result, {page: {size: 1}, mode: 'single'})
+    // @ts-expect-error 页大小不能从字符串推断
+    table.applyResult(result, {page: {index: 1, size: '1'}, mode: 'all'})
+    // @ts-expect-error 全量和单页只能选一个
+    table.applyResult(result, {page: {index: 1, size: 1}, mode: ['all', 'single']})
+    // @ts-expect-error 回执不能自行补齐总数
+    response.countReported = true
+  }
+})
+
+it('外壳仍有后页时只保留续页事实，不签发总数', () => {
+  const table = new DataSpaceQueryTable({scenarioId: 'SPACE', metaName: 'Items'})
+  const page = {Items: [{id: 'K'}], Count: 1}
+  const meta = {Code: 200, hasNextPage: true}
+  for (const result of [{Result: {data: {...meta, data: page}}}, {...meta, Result: {data: page}}]) {
+    expect(table.applyResult(result)).toMatchObject({countReported: false, nextPageAvailable: true})
+  }
+})
+
+it('明确还有下一页但缺总数时不能签发完整集', () => {
+  const table = new DataSpaceQueryTable({scenarioId: 'SPACE', metaName: 'Items'})
+  expect(() => table.applyResult({Result: {data: {Items: [{id: 'K'}], hasNextPage: true}}})).toThrow()
+})
+
+it('未传页码时允许部分末页，不凭行数反推首末页相同', () => {
+  const table = new DataSpaceQueryTable({scenarioId: 'SPACE', metaName: 'Items'})
+  const result = table.applyResult({Result: {data: {Items: [{id: 'K'}], Count: 2, hasNextPage: false}}})
+  expect(result.countReported).toBe(true)
+  expect(result.total).toBe(2)
+  expect(result.rows).toHaveLength(1)
+})
 
 function draftScope(reported: number) {
  const dataSet = DataSet.fromJson({scenarioId: 'SPACE', tables: {

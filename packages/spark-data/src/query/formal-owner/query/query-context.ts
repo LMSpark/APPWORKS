@@ -12,6 +12,7 @@ import type { DataSpaceQueryIdentity } from '../../formal-table-contract'
 import {
   resolveFormalFields,
   resolveFormalNewRowFields,
+  resolveFormalTableResource,
   resolveFormalOutputFields,
   type FormalModelDescriptor,
 } from '../model/formal-model'
@@ -199,6 +200,9 @@ export class DataSpaceQueryContext {
       || this.#aggregateResult !== (options.aggregateResult === true))) {
       throw new Error('SPARK_MODEL_CONTEXT_CONFLICT: 同一原查询上下文不能替换正式模型')
     }
+    if (this.#snapshot.mayBePageCount && !this.#snapshot.countReported && resolveFormalTableResource(model).resourceType !== 'logical-view') {
+      throw Error('正式查询分页数量与原模型总数冲突')
+    }
     this.#model = model
     this.#aggregateResult = options.aggregateResult === true
     this.#permissions.clear()
@@ -226,7 +230,7 @@ export class DataSpaceQueryContext {
   /** 从原私有冻结结果派生独立分页元数据，不修改共享读结果或重建页面权限。仅用于未知总数的无键平面只读页。 */
   public withNextPageAvailable(value: boolean): DataSpaceQueryContext {
     this.assertCurrent()
-    if (typeof value !== 'boolean' || this.#snapshot.countReported || this.keyField !== '' || this.#readonlyKind
+    if (typeof value !== 'boolean' || this.#snapshot.countReported || this.#snapshot.mayBePageCount || this.keyField !== '' || this.#readonlyKind
       || this.#aggregateResult || this.#readChild || this.hasPendingSavedRowPermissions) throw new Error('SPARK_NEXT_PAGE_RESULT: 仅支持未知总数、无键的平面只读结果')
     const next = new DataSpaceQueryContext({identity: this.#identity, snapshot: this.#snapshot, scope: this.#scope,
       readScope: () => {this.assertCurrent(); return this.#readScope()}, nextPageAvailable: value,
@@ -271,7 +275,7 @@ export class DataSpaceQueryContext {
       primaryKeyField: this.#snapshot.primaryKey, allowAdd: this.#snapshot.allowAdd, lingma_sys_key: this.#snapshot.systemKey,
     }})
     const next = new DataSpaceQueryContext({identity: this.#identity,
-      snapshot: Object.freeze({...snapshot, countReported: this.#snapshot.countReported}), scope: this.#scope, readScope: this.#readScope,
+      snapshot: Object.freeze({...snapshot, countReported: this.countReported}), scope: this.#scope, readScope: this.#readScope,
       resultKind: this.#readonlyKind ?? 'entity', ...(this.#columns === undefined ? {} : {columns: this.#columns}),
       ...(this.#newRowFields === undefined ? {} : {newRowFields: this.#newRowFields}),
       ...(this.#missingAuthPolicy === undefined ? {} : {missingAuthPolicy: this.#missingAuthPolicy})})
@@ -317,7 +321,7 @@ export class DataSpaceQueryContext {
       primaryKeyField: this.#snapshot.primaryKey, allowAdd: this.#snapshot.allowAdd, lingma_sys_key: this.#snapshot.systemKey,
     }})
     const next = new DataSpaceQueryContext({identity: this.#identity,
-      snapshot: Object.freeze({...snapshot, countReported: this.#snapshot.countReported}), scope: this.#scope, readScope: this.#readScope,
+      snapshot: Object.freeze({...snapshot, countReported: this.countReported}), scope: this.#scope, readScope: this.#readScope,
       resultKind: 'entity', ...(this.#columns === undefined ? {} : {columns: this.#columns}),
       ...(this.#newRowFields === undefined ? {} : {newRowFields: this.#newRowFields}),
       ...(this.#missingAuthPolicy === undefined ? {} : {missingAuthPolicy: this.#missingAuthPolicy})})
@@ -341,7 +345,12 @@ export class DataSpaceQueryContext {
 
   /** 本次操作涉及的行集，分页时只代表已取得的范围。 */ public get rows(): readonly DataSpaceRow[] { this.assertCurrent(); return this.#rows }
   /** 查询条件下的总行数，须区分服务报告值与本地计数。 */ public get total(): number { this.assertCurrent(); return this.#snapshot.total }
-  /** 标记总数是否由服务明确返回。 */ public get countReported(): boolean { this.assertCurrent(); return this.#snapshot.countReported }
+  /** 逻辑视图的分页 Count 来自当前分片，不能证明整个结果唯一。 */
+  public get countReported(): boolean {
+    this.assertCurrent()
+    return this.#snapshot.countReported && !(this.#snapshot.mayBePageCount && this.#model
+      && resolveFormalTableResource(this.#model).resourceType === 'logical-view')
+  }
   /** 本次查询是否允许新增记录。 */ public get allowAdd(): boolean { this.assertCurrent(); return this.keyField === '' ? false : this.#snapshot.allowAdd }
 
   /** 新行只显示本地输入；正式行读取仍由原输出和逐行权限决定，范围本身不授予新增许可。 */
@@ -584,7 +593,7 @@ export class DataSpaceQueryContext {
       allowAdd: this.#snapshot.allowAdd, lingma_sys_key: this.#snapshot.systemKey,
     } })
     const context = new DataSpaceQueryContext({ identity: this.#identity,
-      snapshot: Object.freeze({ ...snapshot, countReported: this.#snapshot.countReported }),
+      snapshot: Object.freeze({ ...snapshot, countReported: this.countReported }),
       scope: this.#scope, readScope: this.#readScope,
       resultKind: this.#readonlyKind ?? 'entity', ...(this.#columns === undefined ? {} : {columns: this.#columns}),
       ...(this.#newRowFields === undefined ? {} : {newRowFields: this.#newRowFields}),
@@ -702,7 +711,7 @@ export class DataSpaceQueryContext {
       primaryKeyField: this.#snapshot.primaryKey, allowAdd: this.#snapshot.allowAdd, lingma_sys_key: this.#snapshot.systemKey,
     }})
     const context = new DataSpaceQueryContext({identity: this.#identity,
-      snapshot: Object.freeze({...snapshot, countReported: this.#snapshot.countReported}),
+      snapshot: Object.freeze({...snapshot, countReported: this.countReported}),
       scope: this.#scope, readScope: this.#readScope, resultKind: 'entity',
       ...(this.#columns === undefined ? {} : {columns: this.#columns}),
       ...(this.#newRowFields === undefined ? {} : {newRowFields: this.#newRowFields}),

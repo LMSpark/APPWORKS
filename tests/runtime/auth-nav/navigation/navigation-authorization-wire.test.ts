@@ -85,6 +85,7 @@ describe('navigation authorization wire', () => {
     {LeftMenus: [{id: 'PAGE', pid: ['GROUP']}]},
     {LeftMenus: [{id: 'GROUP', items: [{id: 'PAGE', SysId: 'OTHER'}]}]},
     {TopMenus: [{id: 'GROUP', items: [{id: 'PAGE', pid: 'OTHER'}]}]},
+    {TopMenus: [{id: 'GROUP', items: [{id: 'PAGE', pid: null}]}]},
     {LeftMenus: [{id: 'A', pid: 'B'}, {id: 'B', pid: 'A'}]},
   ])('rejects conflicting menu identities without classifying them as a denial %j', async result => {
     const http = new AuthorizationFixtureHttpClient()
@@ -119,6 +120,14 @@ describe('navigation authorization wire', () => {
       {id: 'GROUP', parentNodeId: 'ROOT', deliveryStatus: 'maintenance'},
       {id: 'PAGE', parentNodeId: 'GROUP', target: 'cfg:orders'},
     ])
+  })
+
+  it('preserves explicit top-level parents independently from an omitted pid', async () => {
+    const http = new AuthorizationFixtureHttpClient()
+    http.result = {TopMenus:[{id:'TOP', pid:null}], LeftMenus:[{id:'FLAT'}, {id:'HOME', pid:null}]}
+    const {items} = await createNavigationAuthorizationReader(http).readNavigationAuthorization('PROJECT', 'ROOT')
+    expect(items.map(row => row.parentNodeId)).toEqual([null, undefined, null])
+    expect(items[1]).not.toHaveProperty('parentNodeId')
   })
 
   it('returns normalized backend authorization evidence without projecting a runtime menu', async () => {

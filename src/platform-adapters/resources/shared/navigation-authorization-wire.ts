@@ -43,8 +43,8 @@ export type LowcodeNavigationAuthorizationContext = Readonly<{
 export type LowcodeNavigationAuthorizationItem = Readonly<{
   /** 授权树内全局唯一的节点标识。 */
   id: string
-  /** 正式 pid。左栏可能与其父项分列在不同集合中，不按数组位置推断父键。 */
-  parentNodeId?: string
+  /** 正式 pid。null 表示顶层，缺省时只采信实际嵌套，不按上下栏顺序推断。 */
+  parentNodeId?: string | null
   /** 本次查询返回的节点交付状态，缺省时仍须核已保存蓝图。 */
   deliveryStatus?: string
   /** 树形菜单 NavigationType 对应的正式打开方式。数据库空值表示未配置。 */
@@ -121,14 +121,19 @@ function menuValue(raw: Record<string, unknown>, first: string, second: string):
   return normalized[0] ?? ''
 }
 
-function authorizationItem(value: unknown, projectId: string, enclosingId?: string): LowcodeNavigationAuthorizationItem {
+/** 顶栏允许显式顶层或指定导航根。平铺左栏不提供父键，嵌套项必须与所在节点一致。 */
+type MenuPosition = Readonly<{kind:'top'; rootId:string} | {kind:'flat'} | {kind:'child'; parentId:string}>
+
+function authorizationItem(value: unknown, projectId: string, position: MenuPosition): LowcodeNavigationAuthorizationItem {
   const raw = record(value, '运行导航授权项')
   const id = identity(raw['id'], 'id')
   if (Object.hasOwn(raw, 'SysId') && identity(raw['SysId'], 'SysId') !== projectId) {
     throw new LowcodeApiError(0, '运行导航授权项所属应用与请求目标不一致')
   }
-  const parentNodeId = Object.hasOwn(raw, 'pid') ? identity(raw['pid'], 'pid') : undefined
-  if (parentNodeId !== undefined && enclosingId !== undefined && parentNodeId !== enclosingId) {
+  const parentNodeId = !Object.hasOwn(raw, 'pid') ? undefined : raw['pid'] === null ? null : identity(raw['pid'], 'pid')
+  if (parentNodeId !== undefined && (
+    (position.kind === 'child' && parentNodeId !== position.parentId)
+    || (position.kind === 'top' && parentNodeId !== null && parentNodeId !== position.rootId))) {
     throw new LowcodeApiError(0, '运行导航授权项父键与所在菜单不一致')
   }
   const status = raw['status']
@@ -149,7 +154,7 @@ function authorizationItem(value: unknown, projectId: string, enclosingId?: stri
     formKey: kind === 'cfg' || kind === 'route' || kind === 'vue'
       ? menuValue(raw, 'conId', 'conid') || null
       : null,
-    children: rows(raw['items'], '运行导航授权项 items').map(child => authorizationItem(child, projectId, id)),
+    children: rows(raw['items'], '运行导航授权项 items').map(child => authorizationItem(child, projectId, {kind:'child', parentId:id})),
   }
 }
 
@@ -181,7 +186,7 @@ function assertMenuTree(items: readonly LowcodeNavigationAuthorizationItem[]): v
   function collect(nodes: readonly LowcodeNavigationAuthorizationItem[], enclosingId?: string): void {
     for (const item of nodes) {
       if (parents.has(item.id)) throw new LowcodeApiError(0, `运行导航授权项 id 重复：${item.id}`)
-      parents.set(item.id, item.parentNodeId ?? enclosingId)
+      parents.set(item.id, item.parentNodeId === null ? undefined : item.parentNodeId ?? enclosingId)
       collect(item.children, item.id)
     }
   }
@@ -210,8 +215,8 @@ function normalizeLowcodeNavigationAuthorization(value: unknown, projectId: stri
     throw new LowcodeApiError(0, '运行导航授权缺少 TopMenus 或 LeftMenus 菜单集合')
   }
   const items = [
-    ...rows(payload['TopMenus'], '运行导航授权 TopMenus').map(item => authorizationItem(item, projectId, rootId)),
-    ...rows(payload['LeftMenus'], '运行导航授权 LeftMenus').map(item => authorizationItem(item, projectId)),
+    ...rows(payload['TopMenus'], '运行导航授权 TopMenus').map(item => authorizationItem(item, projectId, {kind:'top', rootId})),
+    ...rows(payload['LeftMenus'], '运行导航授权 LeftMenus').map(item => authorizationItem(item, projectId, {kind:'flat'})),
   ]
   assertMenuTree(items)
   const contexts = rows(payload['Relations'], '运行导航授权 Relations')

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, expectTypeOf, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -9,7 +9,7 @@ import { lowcodeApi, lowcodeHttp } from '@/platform-adapters/lowcode-http'
 import { readNavigationAuthorizationDataView } from '@/platform-adapters/resources/shared/navigation-authorization-resource'
 import {captureCodeDesignEntry} from '@/platform-adapters/resources/structured-config/data-code/design-entry'
 import {LowcodeDataCode} from '@/platform-adapters/resources/structured-config/data-code/resource'
-import { verifyLowcodeNativeApplicationPlan } from '@/platform-adapters/application-access/blueprint-navigation-authorization'
+import { indexBlueprintNavigationGrants, verifyLowcodeNativeApplicationPlan } from '@/platform-adapters/application-access/blueprint-navigation-authorization'
 import {
   assembleLowcodeRuntimeNavigation, readLowcodeBusinessHomeCandidates, resolveLowcodePageNavigationReceipt,
 } from '@/platform-adapters/application-access/lowcode-navigation'
@@ -435,4 +435,126 @@ it('discards the configuration read when the leaf loses its parent between two m
   lost = true
   await expect(fresh.recheck?.()).resolves.toMatchObject({state: 'BLUEPRINT_ONLY'})
   expect(files).toHaveBeenCalledTimes(2)
+})
+
+it('keeps flat grants without pid distinct from explicit menu nesting', () => {
+  type Input = Parameters<typeof indexBlueprintNavigationGrants>[0][number]
+  const leaf: Input = {id:'ORDER', target:'cfg:orders', targetKind:'cfg', formKey:'WORK', children:[]}
+  const group: Input = {id:'GROUP', target:'', targetKind:'empty', formKey:null, children:[leaf]}
+  const nested = indexBlueprintNavigationGrants([group], records)
+  expectTypeOf<Input['parentNodeId']>().toEqualTypeOf<string | null | undefined>()
+  expectTypeOf<number>().not.toExtend<Input['parentNodeId']>()
+  expectTypeOf(nested.parents).toEqualTypeOf<ReadonlyMap<string, string | null>>()
+  expectTypeOf(nested.parents).not.toExtend<Map<string, string | null>>()
+  expectTypeOf<ReturnType<typeof nested.parents.get>>().toEqualTypeOf<string | null | undefined>()
+  expect(nested.parents.get(leaf.id)).toBe(group.id)
+  expect(nested.grants.get(leaf.id)).toBe(leaf)
+  expect(leaf).not.toHaveProperty('parentNodeId')
+  const flat = indexBlueprintNavigationGrants([leaf], records)
+  expect(flat.parents.has(leaf.id)).toBe(false)
+  expect(flat.moved.size).toBe(0)
+})
+
+it.each(['leaf', 'ancestor'] as const)('checks nested menu ownership without pid on the %s', async level => {
+  const saved = level === 'leaf' ? records : [
+    ...records.map(row => row.nodeId === 'GROUP'
+      ? {...row, parentNodeId:'PARENT', source:{...row.source, prowid:'PARENT'}} : row),
+    ...decodeProjectBlueprintRows([{...moduleRow, rowid:'PARENT', SysId:'APP', IsShowAtNav:0}]),
+  ]
+  const readBlueprintNode = vi.spyOn(runtimeSpace, 'readLowcodeSavedBlueprintNode').mockImplementation(async input =>
+    saved.find(row => row.nodeId === input.nodeId && row.projectId === input.projectId))
+  const files = vi.fn(async () => ['[]', '', ''])
+  const manifest = vi.spyOn(lowcodeApi.design, 'readFileBytes').mockRejectedValue(Error('unexpected publication request'))
+  const wire = (parent: string) => {
+    const {TopMenus, LeftMenus} = menu().Result
+    const leaves = LeftMenus.map(({id, SysId, NavigationUrl, conId}) => ({id, SysId, NavigationUrl, conId}))
+    const items = level === 'leaf' ? leaves : [{id:'GROUP', SysId:'APP', items:leaves}]
+    const root = {id:parent, SysId:'APP', pid:'ROOT', items}
+    return {Code:200, Result:{TopMenus:[root, ...TopMenus.filter(item => item.id === 'READY')], LeftMenus:[]}}
+  }
+  const expected = level === 'leaf' ? 'GROUP' : 'PARENT'
+  const request = vi.spyOn(lowcodeHttp, 'request').mockResolvedValue(wire(expected))
+  const loadNavigation = async () => {
+    const authorization = await readNavigationAuthorizationDataView({applicationId:'APP', navigationRootId:'ROOT', assertCurrent})
+    return assembleLowcodeRuntimeNavigation({...application, records:saved, authorization})
+  }
+  const router = createRouter({history:createMemoryHistory(),routes:[]})
+  const dynamic = createDynamicRouter({router, pageComponent:defineComponent({}), applicationPathPrefix:'/apps/:projectId', loadNavigation})
+  const direct = (id:string) => router.resolve(`/apps/APP/__page/${id}?scenarioId=WORK`).matched.length
+  const config = () => resolveLowcodePageNavigationReceipt({
+    projectId:'APP', nodeId:'ORDER', pageId:'orders', mainScenarioId:'WORK', scenarioIds:['WORK'],
+  }, files)
+  const native = () => verifyLowcodeNativeApplicationPlan({
+    projectId:'APP', nodeId:'NATIVE', scenarioId:'WORK', routePath, assertCurrent, readBlueprintNode,
+  })
+  try {
+    await dynamic.registerRoutes()
+    expect(direct('ORDER')).toBe(1)
+    expect((await config()).state).toBe('MANIFEST_MISSING')
+    await native()
+    request.mockResolvedValue(wire('OTHER'))
+    await dynamic.refreshRoutes()
+    expect.soft(direct('ORDER')).toBe(0)
+    expect.soft(Array.from(readLowcodeBusinessHomeCandidates(dynamic.getApplicationNavTree()!), item => item.nodeId)).toEqual(['READY'])
+    expect(direct('READY')).toBe(1)
+    expect.soft((await config()).state).toBe('BLUEPRINT_ONLY')
+    await expect.soft(native()).rejects.toThrow('NATIVE_DATASET_PLAN_NAVIGATION_UNAUTHORIZED')
+    expect(files).not.toHaveBeenCalled()
+    expect(manifest).not.toHaveBeenCalled()
+    request.mockResolvedValue(wire(expected))
+    await dynamic.refreshRoutes()
+    expect(direct('ORDER')).toBe(1)
+    expect((await config()).state).toBe('MANIFEST_MISSING')
+    await native()
+  } finally {
+    dynamic.disposePageRuntimes()
+  }
+})
+
+it.each([{raw:null}, {raw:undefined}, {raw:0}, {raw:['GROUP']}, {raw:' GROUP '}, {raw:'000000'}, {raw:'0'}, {raw:'GROUP'}] as const)(
+  'checks saved parents for the home and direct entry, including null at the top level (%j)', async ({raw}) => {
+    grantLeavesWithoutParent()
+    const source = records.find(row => row.nodeId === 'ORDER')?.source
+    if (!source) throw Error('missing ORDER')
+    const saved = [...records.filter(row => row.nodeId !== 'ORDER'), ...decodeProjectBlueprintRows([{...source, prowid:raw}])]
+    vi.spyOn(runtimeSpace, 'readLowcodeSavedBlueprintNode').mockImplementation(async query =>
+      saved.find(row => row.nodeId === query.nodeId && row.projectId === query.projectId))
+    const authorization = await readNavigationAuthorizationDataView({applicationId:'APP', navigationRootId:'ROOT', assertCurrent})
+    const menu = assembleLowcodeRuntimeNavigation({...application, records:saved, authorization})
+    const allowed = raw === null || raw === '000000' || raw === '0' || raw === 'GROUP'
+    const home = Array.from(readLowcodeBusinessHomeCandidates(menu), item => item.nodeId)
+    expect(home.includes('ORDER')).toBe(allowed)
+    expect(home).toContain('READY')
+    const result = await resolveLowcodePageNavigationReceipt({
+      projectId:'APP', nodeId:'ORDER', pageId:'orders', mainScenarioId:'WORK', scenarioIds:['WORK'],
+    })
+    expect(result.state).toBe(allowed ? 'MANIFEST_MISSING' : 'BLUEPRINT_ONLY')
+  },
+)
+
+it.each(['omitted','top','conflict'] as const)('keeps null root distinct from a missing or conflicting parent (%s)', async mode => {
+  const top = decodeProjectBlueprintRows(records.map(row => row.nodeId === 'ORDER' || row.nodeId === 'NATIVE'
+    ? {...row.source, prowid:null} : row.source))
+  const {TopMenus, LeftMenus} = menu().Result
+  const leaves = LeftMenus.map(({id, SysId, NavigationUrl, conId}) => ({
+    id, SysId, NavigationUrl, conId, ...(mode === 'omitted' ? {} : {pid:mode === 'top' ? null : 'GROUP'}),
+  }))
+  vi.spyOn(lowcodeHttp, 'request').mockResolvedValue({Code:200, Result:{TopMenus, LeftMenus:leaves}})
+  const readBlueprintNode = vi.spyOn(runtimeSpace, 'readLowcodeSavedBlueprintNode').mockImplementation(async query =>
+    top.find(row => row.nodeId === query.nodeId && row.projectId === query.projectId))
+  const authorization = await readNavigationAuthorizationDataView({applicationId:'APP', navigationRootId:'ROOT', assertCurrent})
+  const nav = assembleLowcodeRuntimeNavigation({...application, records:top, authorization})
+  const home = Array.from(readLowcodeBusinessHomeCandidates(nav), item => item.nodeId)
+  expect(home).toContain('READY')
+  expect(home.includes('ORDER')).toBe(mode !== 'conflict')
+  expect(home.includes('NATIVE')).toBe(mode !== 'conflict')
+  const result = await resolveLowcodePageNavigationReceipt({
+    projectId:'APP', nodeId:'ORDER', pageId:'orders', mainScenarioId:'WORK', scenarioIds:['WORK'],
+  })
+  expect(result.state).toBe(mode === 'conflict' ? 'BLUEPRINT_ONLY' : 'MANIFEST_MISSING')
+  const native = verifyLowcodeNativeApplicationPlan({
+    projectId:'APP', nodeId:'NATIVE', scenarioId:'WORK', routePath, assertCurrent, readBlueprintNode,
+  })
+  if (mode === 'conflict') await expect(native).rejects.toThrow('NATIVE_DATASET_PLAN_NAVIGATION_UNAUTHORIZED')
+  else await expect(native).resolves.toBeUndefined()
 })

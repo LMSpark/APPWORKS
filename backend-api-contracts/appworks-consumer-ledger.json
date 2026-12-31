@@ -1816,7 +1816,7 @@
     {
       "expression": "/api/Function/GetNavChildPermissions/{dynamic}",
       "sourceFile": "src/platform-adapters/resources/shared/navigation-authorization-wire.ts",
-      "sourceLine": 231,
+      "sourceLine": 236,
       "scope": "app-composition",
       "method": "GET",
       "pathCandidateCount": 1,
@@ -1825,7 +1825,7 @@
     {
       "expression": "/api/FormDesign/GetNavigationMenus/{dynamic}/{dynamic}",
       "sourceFile": "src/platform-adapters/resources/shared/navigation-authorization-wire.ts",
-      "sourceLine": 258,
+      "sourceLine": 263,
       "scope": "app-composition",
       "method": "GET",
       "pathCandidateCount": 1,

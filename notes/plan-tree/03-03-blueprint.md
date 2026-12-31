@@ -37,16 +37,22 @@
 
 接收与协作节点为[04-01 页面设计、预览与发布](04-01-design.md)、[04-02 页面输入与视图绑定](04-02-bindings.md)。
 
+本轮交接：应用蓝图管理向应用模型与调用方交付正式节点定义、原查询字段投影、保存后独立回读及页面调用核对；应用导航向应用壳交付按应用身份、正式父链和本人授权交集形成的动态菜单候选，并保留隐藏任务的正式定义。页面接收节点版本、页面引用、打开方式、逻辑场景、参数和结果去向。正常、拒绝、同页双节点、隐藏任务和迟到回读均完成本地定向核验；正式服务、租户启用和独立业务签收由责任方按原恢复条件继续核验。
+
 ### 需求与源码覆盖
 
 | WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
 | --- | --- | --- | --- | --- | --- | --- |
 | [03-03-01](#03-03-01) 应用蓝图管理 | [FR-02-02](../../docs/architecture/appworks-functional-requirements.md#fr-02-02) 蓝图设计 <a id="fr-02-02"></a> | 可追 | [project-blueprint-node.ts 27](../../packages/spark-project-model/src/blueprint/project-blueprint-node.ts#L27-L86)、[blueprint-node-read.ts 187](../../src/platform-adapters/project/blueprint-node-read.ts#L187)、[blueprint-node-save.ts 202](../../src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-save.ts#L202) | 节点定义、读取和提交后刷新有路径，导航目标只是其中一项 | 设计人核父子顺序、隐藏任务、页面与逻辑场景引用、输入映射和回传，重开读取正式定义 | — |
-| [03-03-02](#03-03-02) 应用导航 | [FR-01-03](../../docs/architecture/appworks-functional-requirements.md#fr-01-03) 切应用与原生伴随页 <a id="fr-01-03"></a> | 可追 | [project-navigation-guard.ts 270](../../src/services/project/navigation/project-navigation-guard.ts#L270)、[blueprint-navigation-authorization.ts 105](../../src/platform-adapters/application-access/blueprint-navigation-authorization.ts#L105-L126)、[lowcode-navigation.ts 484](../../src/platform-adapters/application-access/lowcode-navigation.ts#L484-L485) | 进入应用捕获认证范围，按节点核原生目标及场景 | 同页双节点、伴随页、切应用、失权直达及迟到菜单复验，后继路由不得接收旧身份 | [G-20](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
+| [03-03-02](#03-03-02) 应用导航 | [FR-01-03](../../docs/architecture/appworks-functional-requirements.md#fr-01-03) 切应用与原生伴随页 <a id="fr-01-03"></a> | 可追 | [project-navigation-guard.ts 270](../../src/services/project/navigation/project-navigation-guard.ts#L270)、[blueprint-navigation-authorization.ts 119](../../src/platform-adapters/application-access/blueprint-navigation-authorization.ts#L119)、[lowcode-navigation.ts 484](../../src/platform-adapters/application-access/lowcode-navigation.ts#L484-L485) | 进入应用捕获认证范围，按节点核原生目标及场景 | 同页双节点、伴随页、切应用、失权直达及迟到菜单复验，后继路由不得接收旧身份 | [G-20](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
 
 2026-12-22 [第 1278 批](../data-space-retirement-ledger.md#appworks-dictionary-consumers-1278)（03-03-02，本地已验）。重新选节点或进入导航属性时刷新八个命名视图，读取失败时保留错误并撤下选择框。重进后可重新读取，原节点不因选项变化而被改写。
 
+个人授权菜单的显式父键和实际嵌套都约束入口。[分组索引](../../src/platform-adapters/application-access/blueprint-navigation-authorization.ts#L45)只记录本次查询能证明的父关系，平铺且缺少父键时不按数组顺序推断。[原节点和祖先](../../src/platform-adapters/application-access/blueprint-navigation-authorization.ts#L119)逐级核对。[蓝图与授权菜单](../../src/platform-adapters/resources/shared/navigation-authorization-wire.ts#L125)明确返回的 [null 父键](../../tests/runtime/auth-nav/navigation/navigation-entry-identity.test.ts#L533)表示顶层。未返回字段不等同于 null。嵌套子项不能自称顶层，缺失、类型错误或前后不符的蓝图原行父键不能提升为根。冲突分支不得成为首页，也不注册到直达路由。其余已授权节点独立可用。见[嵌套错位与恢复](../../tests/runtime/auth-nav/navigation/navigation-entry-identity.test.ts#L456)和[失效父键](../../tests/runtime/auth-nav/navigation/navigation-entry-identity.test.ts#L513)。
+
 ## 验收标准
+
+2027-01-01 本轮定向复核通过。应用蓝图管理沿[节点调用捕获](../../packages/spark-project-model/src/blueprint/project-blueprint-node.ts#L243)和[正式节点读取](../../src/platform-adapters/project/blueprint-node-read.ts#L105)核对正常重排、模型范围变化拒绝、原字段投影和保存回读；[蓝图入口测试](../../packages/spark-project-model/src/tests/project-model.test.ts#L43)、[节点核验测试](../../tests/app/features/application/application-function-management/blueprint-node-verify.test.ts#L52)及页面保存测试覆盖配置场景输入、外部地址、未知回执和原稿保留反例。应用导航沿[授权父链核验](../../src/platform-adapters/application-access/blueprint-navigation-authorization.ts#L30)、[应用菜单装配](../../src/platform-adapters/application-access/lowcode-navigation.ts#L489)核对授权交集、正式父链、维护边界、隐藏任务、同页双节点、失权直达和发布 proof；[导航身份测试](../../tests/runtime/auth-nav/navigation/navigation-entry-identity.test.ts#L74)、[运行导航测试](../../tests/runtime/auth-nav/navigation/lowcode-runtime-navigation.test.ts#L900)、[布局测试](../../tests/runtime/auth-nav/navigation/blueprint-maintenance-routes.test.ts#L109)及[页面发布测试](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L781)均退出零。未验正式蓝图回执、在服版本、企业启用、服务端权限和独立业务签收，恢复首项是责任方提供同一应用、节点、场景和本人入口的正式读回后按原调用链重开。
 
 2026-12-20 第 1245 批（03-03-01，本地已验）。[蓝图工作台](../../src/views/features/application/application-function-management/ui/use-application-function-page.ts#L171)按工作区未决状态和场景修订同步更新保存、保存名称与取消入口。[两种编辑顺序](../../tests/app/features/application/application-function-management/application-function-page-entry.entry-and-data-space.test.ts#L351)均保留原节点名称，处理场景后可取消或按原行保存。Edge 本地另核场景回执丢失后不重发。原型正文按[同一工作令](../data-space-retirement-ledger.md#appworks-blueprint-drafts-1245)核验。未验正式回执。
 

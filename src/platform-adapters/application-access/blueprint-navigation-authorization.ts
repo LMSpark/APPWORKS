@@ -15,6 +15,14 @@ function inMaintenance(status: string | undefined): boolean {
   return status?.toLowerCase() === 'maintenance'
 }
 
+/** 本次菜单的只读索引。父关系用于约束入口，不补写原授权项或推断平铺项的父键。 */
+type NavigationGrantIndex = Readonly<{
+  grants: ReadonlyMap<string, LowcodeNavigationAuthorizationItem>
+  parents: ReadonlyMap<string, string | null>
+  paused: ReadonlySet<string>
+  moved: ReadonlySet<string>
+}>
+
 /**
  * 按本次菜单的真实父键关联上下栏。父键与蓝图冲突的分支不能被提升为独立入口。
  * 维护项保留展示，分组及其下级不参与直达、首页或页面装配。
@@ -22,19 +30,25 @@ function inMaintenance(status: string | undefined): boolean {
 export function indexBlueprintNavigationGrants(
   items: readonly LowcodeNavigationAuthorizationItem[],
   records: readonly ProjectBlueprintRecord[],
-) {
+): NavigationGrantIndex {
   const blueprint = new Map(records.map(record => [record.nodeId, record]))
   const grants = new Map<string, LowcodeNavigationAuthorizationItem>()
   const children = new Map<string, string[]>()
-  const moved = new Set<string>()
+  const parents = new Map<string, string | null>()
+  // 完整菜单中的未获准分组也可能是获准叶子的祖先，不能让失效分支提升为根。
+  const moved = new Set(records.filter(hasInvalidSavedParent).map(record => record.nodeId))
   const paused = new Set(records.filter(isBlueprintNodeInMaintenance).map(record => record.nodeId))
   function collect(nodes: readonly LowcodeNavigationAuthorizationItem[], enclosingId?: string): void {
     for (const item of nodes) {
-      const record = blueprint.get(item.id)
-      if (record && item.parentNodeId !== undefined && item.parentNodeId !== record.parentNodeId) moved.add(item.id)
       if (inMaintenance(item.deliveryStatus)) paused.add(item.id)
-      const parent = item.parentNodeId ?? enclosingId
+      // 仅显式 pid 或实际 items 嵌套能证明父关系，上下栏顺序不能。
+      const parent = item.parentNodeId === undefined ? enclosingId : item.parentNodeId
       if (parent !== undefined) {
+        parents.set(item.id, parent)
+        const record = blueprint.get(item.id)
+        if (record && !matchesBlueprintParent(record, parent)) moved.add(item.id)
+      }
+      if (parent !== undefined && parent !== null) {
         const siblings = children.get(parent) ?? []
         siblings.push(item.id)
         children.set(parent, siblings)
@@ -49,7 +63,7 @@ export function indexBlueprintNavigationGrants(
     for (const id of branch) for (const child of children.get(id) ?? []) branch.add(child)
   }
   for (const id of moved) grants.delete(id)
-  return {grants, paused, moved}
+  return {grants, parents, paused, moved}
 }
 
 /** 公开到本人菜单的 Vue 页可嵌入应用壳。隐藏子页、弹窗与无菜单引用不得借此直达。 */
@@ -105,9 +119,9 @@ type EntryGrantQuery = Readonly<{
 export async function findAvailableBlueprintEntryGrant(input: EntryGrantQuery): Promise<LowcodeNavigationAuthorizationItem | undefined> {
   const {record, items, nodeId, navigationRootId, assertCurrent} = input
   if (record?.nodeId !== nodeId || record.projectId !== input.projectId || !isBlueprintEntryPublished(record)) return undefined
-  const {grants, paused} = indexBlueprintNavigationGrants(items, [record])
+  const {grants, parents, paused} = indexBlueprintNavigationGrants(items, [record])
   const grant = grants.get(nodeId)
-  if (!grant || paused.has(nodeId) || !matchesBlueprintParent(record, grant.parentNodeId)) return undefined
+  if (!grant || paused.has(nodeId) || !matchesBlueprintParent(record, parents.get(nodeId))) return undefined
   const seen = new Set([nodeId])
   let id = record.parentNodeId
   while (!isRootBlueprintParent(id) && id !== navigationRootId) {
@@ -118,8 +132,7 @@ export async function findAvailableBlueprintEntryGrant(input: EntryGrantQuery): 
     assertCurrent()
     if (parent?.nodeId !== id || parent.projectId !== record.projectId || isBlueprintNodeInMaintenance(parent)) return undefined
     // 菜单可漏层。按本次原节点查询核实该祖先，不能从缺失的父键推断已到根。
-    const declaredParent = grants.get(id)?.parentNodeId
-    if (!matchesBlueprintParent(parent, declaredParent)) return undefined
+    if (!matchesBlueprintParent(parent, parents.get(id))) return undefined
 
     id = parent.parentNodeId
   }
@@ -172,10 +185,22 @@ export function isVuePageNode(record: ProjectBlueprintRecord): boolean {
     projectNodeDeliveryKind(record) === 'system-page'
 }
 
+/** 正式原行必带 rowid。显式 null 是顶层。缺证、非法类型或冲突的父键不能由蓝图解码时的字符串转换补齐。 */
+function hasInvalidSavedParent(record: ProjectBlueprintRecord): boolean {
+  const row = record.source
+  // 仅领域对象没有正式原行，层级按其类型化父键交给调用方核对。
+  if (!Object.hasOwn(row, 'rowid') && !Object.hasOwn(row, 'prowid')) return false
+  const raw = row['prowid']
+  if (raw === null) return record.parentNodeId !== ''
+  return typeof raw !== 'string' || raw.trim() !== raw || (raw === '000000' ? '' : raw) !== record.parentNodeId
+}
+
 /** 授权菜单可不带父键。蓝图叶节点和祖先解码为空时，都必须有明确的根标记。 */
-function matchesBlueprintParent(record: ProjectBlueprintRecord, declared: string | undefined): boolean {
-  if (declared !== undefined && declared !== record.parentNodeId) return false
+function matchesBlueprintParent(record: ProjectBlueprintRecord, declared: string | null | undefined): boolean {
+  if (hasInvalidSavedParent(record)) return false
+  if (declared === null && !isRootBlueprintParent(record.parentNodeId)) return false
+  if (typeof declared === 'string' && declared !== record.parentNodeId) return false
   if (record.parentNodeId) return true
   const source = record.source['prowid']
-  return typeof source === 'string' && isRootBlueprintParent(source)
+  return source === null || (typeof source === 'string' && isRootBlueprintParent(source))
 }

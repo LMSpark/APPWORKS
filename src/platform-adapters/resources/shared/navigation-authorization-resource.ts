@@ -175,20 +175,25 @@ function parseEvidence(payload: string): LowcodeNavigationAuthorizationEvidence 
 }
 
 function isAuthorizationEvidence(value: unknown): value is LowcodeNavigationAuthorizationEvidence {
-  return isRecord(value) && Array.isArray(value['items']) && value['items'].every(isAuthorizationItem)
+  return isRecord(value) && Array.isArray(value['items']) && value['items'].every(item => isAuthorizationItem(item, undefined))
     && Array.isArray(value['contexts']) && value['contexts'].every(isAuthorizationContext)
 }
 
-function isAuthorizationItem(value: unknown): value is LowcodeNavigationAuthorizationItem {
+function isAuthorizationItem(value: unknown, enclosingId: string | undefined): value is LowcodeNavigationAuthorizationItem {
   if (!isRecord(value)) return false
+  const id = value['id'], parent = value['parentNodeId']
+  if (typeof id !== 'string' || !id.trim()) return false
+  if (parent !== undefined) {
+    if (parent !== null && (typeof parent !== 'string' || !parent.trim())) return false
+    if (enclosingId !== undefined && parent !== enclosingId) return false
+  }
   const kind = value['targetKind']
-  return typeof value['id'] === 'string' && typeof value['target'] === 'string'
-    && (value['parentNodeId'] === undefined || (typeof value['parentNodeId'] === 'string' && value['parentNodeId'].trim() !== ''))
+  return typeof value['target'] === 'string'
     && (value['openMode'] === undefined || BLUEPRINT_NAVIGATION_OPEN_MODES.some(mode => value['openMode'] === mode))
     && (value['deliveryStatus'] === undefined || typeof value['deliveryStatus'] === 'string')
     && (kind === 'cfg' || kind === 'empty' || kind === 'external' || kind === 'route' || kind === 'vue')
     && (value['formKey'] === null || typeof value['formKey'] === 'string')
-    && Array.isArray(value['children']) && value['children'].every(isAuthorizationItem)
+    && Array.isArray(value['children']) && value['children'].every(child => isAuthorizationItem(child, id))
 }
 
 function isAuthorizationContext(value: unknown): value is LowcodeNavigationAuthorizationContext {

@@ -34,7 +34,7 @@
 
 **接收对照。** 分别记录甲用 X、乙用 X、甲用 Y 的实际启用依据、配置结果、页面版本和模型来源。前两次固定应用定义，改变运行企业，核同键隔离；第一和第三次固定企业，改变应用，核同一公共能力的两个消费者。单独停用乙的 X 后验证其已开和新开入口，甲的两个应用仍按自己的有效组合运行。
 
-2026-12-31　[叶节点入口](../../src/platform-adapters/application-access/blueprint-navigation-authorization.ts#L110)以当前人的正式菜单与原次蓝图共同核验。菜单不带父键时，当前叶节点与逐级祖先都要能证明父链。缺失的字段不充当显式根。正常的空串根、约定根标记和完整父链保留。平台集成负责人接收本地结果，部署方仍须提供对应企业的正式应用版本与启用配置。
+2026-12-31　[叶节点入口](../../src/platform-adapters/application-access/blueprint-navigation-authorization.ts#L124)以当前人的正式菜单与原次蓝图共同核验。菜单不带父键时，当前叶节点与逐级祖先都要能证明父链。缺失的字段不充当显式根。正常的空串根、约定根标记和完整父链保留。平台集成负责人接收本地结果，部署方仍须提供对应企业的正式应用版本与启用配置。
 
 实现分工见[项目合同 · platform-host](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#platform-host)。按各应用及当前企业装配会话、入口和执行能力。平台适配提供执行能力，数据空间承接业务读写。
 

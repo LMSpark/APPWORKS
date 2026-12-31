@@ -54,7 +54,7 @@
 
 第七百七十一批（02-03-01）。[脱敏规则校验](../../src/views/features/governance/desensitization-rule/ui/desensitization-rule-page.vue#L113)先按可读编码核唯一选项，再核本次可读名称。分类或全局替换方式的名称为空白或缺失时，不暂存计算样例、不提交。[字典恢复](../../tests/runtime/application/desensitization-rule/desensitization-rule-page.test.ts#L338)后沿用原草稿并只保存一次。个人内部入口、规则引用及业务查询实际脱敏仍需实服核验。
 
-2026-12-15 第 572 批（02-03-02，本地）。[管理列表解析](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L201)在进入和复核时均按当前运行实例与正式场景核对列表。[管理列表改绑内部视图](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L125)后保存被拒，内部查询未变，乙企业草稿保留。恢复原入口后仅提交乙一次。本人正式入口、运行租户绑定及委派有效性仍待服务方证明。
+2026-12-15 第 572 批（02-03-02，本地）。[管理列表解析](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L220)在进入和复核时均按当前运行实例与正式场景核对列表。[管理列表改绑内部视图](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L125)后保存被拒，内部查询未变，乙企业草稿保留。恢复原入口后仅提交乙一次。本人正式入口、运行租户绑定及委派有效性仍待服务方证明。
 
 2026-12-15 第 571 批（02-03-01，本地）。[脱敏规则原保存核验](../../src/views/features/governance/desensitization-rule/ui/desensitization-rule-page.vue#L192)按原批次、视图、来源与唯一规则键核对分项，完整确认后独立判断目录读取。[错批次、错规则、缺回读与错视图](../../tests/runtime/application/desensitization-rule/desensitization-rule-page.test.ts#L291)分别拦截错误确认或报告已确认但目录回读失败，均不重发。仍待实服核个人内部入口、规则引用及业务查询实际脱敏。
 
@@ -70,7 +70,7 @@
 
 2026-12-13 第 160 批核[候选企业归属](../../src/views/features/application/enterprise-regist-manager/model/enterprise-default-candidate.ts#L19)、[打开](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1007)与[提交](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1017)。默认应用选项与提交前资格查询均保留服务端企业过滤，同时核返回的应用键和可读企业键。其他企业的同键或不可判定归属不得展示、提交。
 
-2026-12-13 第 159 批核[企业配置打开](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L159)和[统一读取条件](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts#L40)。见[总数异常](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L992)、[保存后核验](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L102)和[登录目标错键](../../tests/app/services/project/enterprise-landing.test.ts#L369)。企业配置从首次打开到提交前后独立回读，统一要求原企业正式模型、原键、查询上下文和完整单行。缺总数、报告多行时不打开，已保存后只重读。
+2026-12-13 第 159 批核[企业配置打开](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L208)和[统一读取条件](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts#L40)。见[总数异常](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L992)、[保存后核验](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L102)和[登录目标错键](../../tests/app/services/project/enterprise-landing.test.ts#L369)。企业配置从首次打开到提交前后独立回读，统一要求原企业正式模型、原键、查询上下文和完整单行。缺总数、报告多行时不打开，已保存后只重读。
 
 2026-12-13 第十四批（FR-19-02、FR-03-03，1 批）将原企业入口核验延续到应用授权、撤销和模块取消的首次派发，列表重查后旧窗口零写入。原提交的只读核验与新授权分别验证。[应用确认](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L718)及[模块派发](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L583)改前三项均发出写入。改后零写入，列表重查后原应用和模块回执仍可核验。
 

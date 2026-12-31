@@ -179,12 +179,22 @@ async function submit(): Promise<void> {
       if (!choices) throw Error('入驻管理缺少原项目资格核验视图')
       const target = {enterpriseId, applicationId}
       const checkSelection = captureDefaultCandidate(choices, target)
-      const checkQualification = await verifyEnterpriseDefaultCandidate(qualification, target)
-      checkCandidate = () => {
+      const assertSelection = () => {
         if (runtime?.resolveView(props.applicationKey) !== choices || props.resolveQualification() !== qualification) {
           throw Error('默认应用候选视图已变化')
         }
         checkSelection()
+      }
+      const checkQualification = await verifyEnterpriseDefaultCandidate({
+        view: qualification, target, assertCurrent: () => {
+          assertDispatch()
+          assertSelection()
+          if (submission) assertEnterpriseConfigDraft(view, submission, row.value)
+          return undefined
+        },
+      })
+      checkCandidate = () => {
+        assertSelection()
         checkQualification()
       }
     }

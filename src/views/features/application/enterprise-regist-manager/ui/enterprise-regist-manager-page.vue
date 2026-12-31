@@ -136,8 +136,13 @@ async function openDialog(kind: DialogKind, candidate: DataRow): Promise<void> {
       try {assertOriginalQuery()} catch {throw Error('企业列表查询已更新，请重新选择企业')}
     }
     if (kind === 'config') {
-      try {assertConfig = await prepareConfig(recordId)}
-      finally {if (intent === dialogIntent) assertEntry()}
+      try {
+        assertConfig = await prepareConfig({recordId, assertEntry: () => {
+          if (intent !== dialogIntent) throw Error('办理目标已切换')
+          assertEntry()
+          return undefined
+        }})
+      } finally {if (intent === dialogIntent) assertEntry()}
     }
     if (intent !== dialogIntent) return
     dialog.value = {kind, recordId, shortName, title, assertEntry}
@@ -161,8 +166,11 @@ function resolveQualification(): DataView {
   }
   return qualification
 }
+/** 同一次列表操作签发的原键与只读检查，只在打开配置期间使用。 */
+type ConfigurationTarget = Readonly<{recordId: string; assertEntry: () => undefined}>
+
 /** 正式配置原行和自有应用候选使用所选企业同一个原键。 */
-async function prepareConfig(recordId: string): Promise<() => void> {
+async function prepareConfig({recordId, assertEntry}: ConfigurationTarget): Promise<() => void> {
   const current = session.runtime
   const config = current?.resolveView(configKey), applications = current?.resolveView(applicationKey)
   if (!current || !config || !applications) throw new Error('入驻管理缺少企业配置视图')
@@ -178,9 +186,20 @@ async function prepareConfig(recordId: string): Promise<() => void> {
   }
   assertBindings()
   if (config.hasEditingChanges() || config.dirtyTracking.hasPendingChanges() || config.hasUnconfirmedSave) throw new Error('上一次企业配置尚未保存或取消')
-  config.queryContext = {...config.queryContext, enterpriseId: recordId}
-  applications.queryContext = {...applications.queryContext, enterpriseId: recordId}
-  await Promise.all([config.refresh(), applications.refresh()])
+  // 第一项刷新可能同步触发换人、换绑或改选。第二项在修改查询目标之前先核对第一项的企业。
+  const assertOpening = (view: DataView) => {
+    assertEntry()
+    assertBindings()
+    if (view === applications && config.queryContext['enterpriseId'] !== recordId) throw Error('企业配置读取目标已变化')
+  }
+  const readTarget = async (view: DataView) => {
+    assertOpening(view)
+    view.queryContext = {...view.queryContext, enterpriseId: recordId}
+    assertOpening(view)
+    if (view.queryContext['enterpriseId'] !== recordId) throw Error('企业配置读取目标已变化')
+    await view.refresh()
+  }
+  await Promise.all([readTarget(config), readTarget(applications)])
   assertBindings()
   if (config.queryContext['enterpriseId'] !== recordId
     || applications.queryContext['enterpriseId'] !== recordId) throw new Error('企业配置读取目标已变化')

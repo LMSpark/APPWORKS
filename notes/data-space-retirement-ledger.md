@@ -94,7 +94,7 @@
 | 01-01-05-02-01 | 01-01-05-02-01 01-01-05-02-02 | 01 | [装配基础运行环境](plan-tree/01-01-05-02-platform-assembly.md#01-01-05-02-01)　平台可启动并定位缺失依赖<br>[按范围注入](plan-tree/01-01-05-02-platform-assembly.md#01-01-05-02-02)　各包取得受限执行能力 | - | 2 | 外部 |
 | 01-01-05-02-03 | 01-01-05-02-03 01-01-05-02-04 01-01-05-02-05 | 01 | [解析启用组合](plan-tree/01-01-05-02-platform-assembly.md#01-01-05-02-03)　使用方可核本次实际生效来源<br>[启动及隔离](plan-tree/01-01-05-02-platform-assembly.md#01-01-05-02-04)　原任务在正确范围运行<br>[交付运行记录](plan-tree/01-01-05-02-platform-assembly.md#01-01-05-02-05)　运维人能按原范围恢复 | 01-01-05-02-01@正式部署与启用 | 2 | 待办 |
 | 01-02-01-01 | 01-02-01-01 01-02-01-02 | 01 19 | [绑定管理应用](plan-tree/01-02-01-management-binding.md#01-02-01-01)　宿主按绑定装载管理应用<br>[核初始委派](plan-tree/01-02-01-management-binding.md#01-02-01-02)　受托范围有逐应用凭据 | - | 1 | 外部 |
-| 01-02-01-03 | 01-02-01-03 01-02-01-04 | 01 19 | [维护管理关系](plan-tree/01-02-01-management-binding.md#01-02-01-03)　原受托方与接收方分别查可办范围<br>[办理和切换目标](plan-tree/01-02-01-management-binding.md#01-02-01-04)　管理人员只操作当前目标，已发结果仍归原目标 | 01-02-01-01@正式委派维护与目标切换 | 1 | 待办 |
+| 01-02-01-03 | 01-02-01-03 01-02-01-04 | 01 19 | [维护管理关系](plan-tree/01-02-01-management-binding.md#01-02-01-03)　原受托方与接收方分别查可办范围<br>[办理和切换目标](plan-tree/01-02-01-management-binding.md#01-02-01-04)　管理人员只操作当前目标，已发结果仍归原目标 | 01-02-01-01@正式委派维护与目标切换 | 1 | 外部 |
 | 01-02-02-01 | 01-02-02-01 01-02-02-02 | 03 19 | [发现与发起](plan-tree/01-02-02-application-entitlement.md#01-02-02-01)　申请人与授权人得到各自正式事项<br>[核准与拒绝](plan-tree/01-02-02-application-entitlement.md#01-02-02-02)　申请方可查本笔结果 | - | 1 | 外部 |
 | 01-02-02-03 | 01-02-02-03 01-02-02-04 | 03 19 | [按范围开通](plan-tree/01-02-02-application-entitlement.md#01-02-02-03)　使用企业从目录进入并完成获准查询<br>[变更与撤销](plan-tree/01-02-02-application-entitlement.md#01-02-02-04)　原企业与新会话按变更后范围使用 | 01-02-02-01@申请审批路径 | 1 | 外部 |
 | 01-02-03-01 | 01-02-03-01 01-02-03-02 01-02-03-03 | 01 19 | [明确平台管理应用合同](plan-tree/01-02-03-management.md#01-02-03-01)　指定租户的获准人员在原目标范围办理<br>[配置特殊管理应用](plan-tree/01-02-03-management.md#01-02-03-02)　受托方按本人入口核范围，内部事务独立执行<br>[验证实际使用](plan-tree/01-02-03-management.md#01-02-03-03)　两类入口与回读互不串用，适用委派有逐应用部署回读 | 01-02-01-01@正式绑定与受托管理 | 6 | 待办 |
@@ -418,6 +418,16 @@
 同一测试输入，实测默认运行出现 11 个工作进程，第二次仅在测试进程设置 VITEST_MAX_WORKERS=4。20:34:24 至 21:09:11 执行 pnpm run test:run，Vitest 计时 2082.61 秒，实测 4 个工作进程，960 文件、21943 项全部通过，退出 0。未改断言、收集范围或超时。现有证据只说明降低并发后该次通过。复验后仅补录本条和度量，执行计划树与文档核验。原结果及各次验证摘要见本机运行记录 bindingRegression。
 
 **恢复**　服务方先提供同一正式版本按应用、创建归属和运行租户定位的绑定与失效合同，独立只读回查后再核本人入口和目标切换。部署方按同一环境提供完整正式平台应用清单、版本、所有权标识、领码科技稳定租户身份及逐应用原次凭据。先逐个回读当前关系，核异主不覆盖、已解除不复活、原结果未知不重发。不借成员或系统菜单推定授权。仅阻断依赖该合同的工作，继续其他独立工作。
+
+<a id="appworks-01-02-01-03-20261231"></a>
+#### 2026-12-31 · 管理关系边界和企业目标切换
+
+- 01-02-01-03 当前入口只核企业原键和本人当前运行实例，在关系来源、原委派、转移或解除回执缺失时不办理管理关系维护；接收方为平台治理负责人、原受托方和关系接收方，未验双方可办范围及正式关系回读。[入口与原键](../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L120) [治理合同](../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-02) 恢复先核部署方签发的逐应用初始委派、正式绑定与原关系版本。同一委派下原受托方和接收方分别重开，核本人入口、转移或解除前后范围及所有权、使用权未随之改变。
+- 01-02-01-04 定向运行拒绝同键冲突、视图换绑、异步切换、异应用导航根和跨租户迟到结果，2 个文件共 69 项通过；接收方为当前目标办理人员和组合宿主，未验正式目标资源、数据宿主、受托本人入口、正式回执和独立业务接收。[目标隔离反例](../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L11) [入口拒绝反例](../tests/runtime/auth-nav/navigation/management-application-binding.test.ts#L52) 追加覆盖同步变化。[配置读取](../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L190)在每次改条件和派发前核同一办理意图、企业键与视图。[默认应用](../src/views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog.vue#L182)由原窗口核草稿、原企业和候选，[资格查询](../src/views/features/application/enterprise-regist-manager/model/enterprise-default-candidate.ts#L51)再核应用键及固定停用条件，拦截换绑、改选和原地改值。待正式资料到位后，以同一人从 A 切换到 B，复验旧目标不可继续派发、旧回执不转交新目标。
+
+工程状态：外部。
+
+初轮 69 项未覆盖设置条件时同步触发的变更。改前[配置](../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L419)六例与[资格](../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L468)五例未拦，两例正常对照通过。内存加载改后候选共 77 项通过，失效目标无后续请求，资格失败时保留原稿，正常对照仍可办理。正式候选以同令定向测试和改后编译记录为准。未向实服发送委派、切换或配置写入，未验正式受托及独立业务接收。[原节点](plan-tree/01-02-01-management-binding.md#交付与接收) [工作包矩阵](#appworks-current-work)
 
 <a id="appworks-process-1362"></a>
 

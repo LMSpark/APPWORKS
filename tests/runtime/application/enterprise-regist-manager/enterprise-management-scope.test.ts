@@ -414,3 +414,100 @@ it('直授首派后目录重键，未知结果仅按原批次核验', async () =
     views: [{ids: ['AUTH-SECOND'], state: 'unknown'}]})
   expect(backend.saves).toHaveLength(1)
 })
+
+it.each(['原目标失效', '候选被换绑', '配置目标被切换', '写配置时切换', '写候选时切换', '写候选时换配置', '操作仍有效'] as const)(
+  '读取企业配置期间核对后续目标 %s', async mode => {
+    const {row, runtime, backend} = await mountEnterpriseWorkspace()
+    const resolve = runtime.resolveView.bind(runtime)
+    const list = resolve(buildDataViewKey('Base_Enterprise_Info', 'default', scenarioId))
+    const config = resolve(configKey), choices = resolve(candidateKey), other = resolve(eligibilityKey)
+    const action = row.findAll('button').find(item => item.text() === '配置')
+    if (!list || !config || !choices || !other || !action) throw Error('缺少目标视图或入口')
+    const previous = {...other.queryContext}, initial = {...choices.queryContext}
+    const start = backend.reads.length
+    const writingChoices = mode === '写候选时切换' || mode === '写候选时换配置'
+    const triggered = writingChoices ? choices : config
+    const event = writingChoices || mode === '写配置时切换' ? 'configChanged' : 'requestStateChanged'
+    let changed = false
+    const binding = vi.spyOn(runtime, 'resolveView').mockImplementation(key =>
+      changed && key === candidateKey ? other : resolve(key))
+    const change = vi.fn(() => {
+      triggered.events.off(event, change)
+      if (mode === '原目标失效') list.rows.push({rowid: 'E-SECOND', ShortName: 'OTHER'})
+      if (mode === '候选被换绑') changed = true
+      if (mode === '配置目标被切换' || mode === '写配置时切换' || mode === '写候选时换配置') {
+        config.queryContext = {...config.queryContext, enterpriseId: 'E-FIRST'}
+      }
+      if (mode === '写候选时切换') choices.queryContext = {...choices.queryContext, enterpriseId: 'E-FIRST'}
+    })
+    triggered.events.on(event, change)
+    const refresh = vi.spyOn(config, 'refresh'), read = vi.spyOn(choices, 'refresh')
+    try {
+      await action.trigger('click')
+      await flushPromises()
+      const valid = mode === '操作仍有效'
+      expect(change).toHaveBeenCalledOnce()
+      if (mode === '写配置时切换') expect(backend.reads).toHaveLength(start)
+      expect.soft(refresh).toHaveBeenCalledTimes(mode === '写配置时切换' ? 0 : 1)
+      expect.soft(backend.reads.slice(start).filter(item => item.table === 'Base_AppSystemList')).toHaveLength(valid ? 1 : 0)
+      expect.soft(read).toHaveBeenCalledTimes(valid ? 1 : 0)
+      expect(other.queryContext).toEqual(previous)
+      if (!valid && !writingChoices) expect(choices.queryContext).toEqual(initial)
+      expect(document.body.textContent).toContain(valid ? '企业配置 - 乙企业' : '企业配置无法打开')
+      expect(backend.saves).toEqual([])
+    } finally {
+      triggered.events.off(event, change)
+      read.mockRestore()
+      refresh.mockRestore()
+      binding.mockRestore()
+    }
+  },
+)
+
+it.each(['原企业冲突', '资格视图换绑', '应用原键变化', '停用条件变化', '候选失效', '正常'] as const)(
+  '写入资格查询条件后再核有效范围 %s', async mode => {
+    const {runtime, row, backend} = await mountEnterpriseWorkspace()
+    const configure = row.findAll('button').find(item => item.text() === '配置')
+    if (!configure) throw Error('缺少配置入口')
+    await configure.trigger('click')
+    await flushPromises()
+    const resolve = runtime.resolveView.bind(runtime)
+    const config = resolve(configKey), choices = resolve(candidateKey), qualification = resolve(eligibilityKey)
+    const list = resolve(buildDataViewKey('Base_Enterprise_Info', 'default', scenarioId))
+    if (!config || !choices || !qualification || !list) throw Error('未装配原企业资格视图')
+    const member = {field: 'ent_config', path: ['defaultApplicationId']}
+    config.updateEditingMember('E-SECOND', {...member, value: 'APP-SECOND'})
+    const start = backend.reads.length
+    let switched = false
+    const binding = vi.spyOn(runtime, 'resolveView').mockImplementation(key =>
+      switched && key === eligibilityKey ? choices : resolve(key))
+    const read = vi.spyOn(qualification, 'requestRefresh')
+    const change = vi.fn(() => {
+      qualification.events.off('configChanged', change)
+      if (mode === '原企业冲突') list.rows.push({rowid: 'E-SECOND', ShortName: 'OTHER'})
+      if (mode === '资格视图换绑') switched = true
+      if (mode === '应用原键变化') qualification.queryContext = {...qualification.queryContext, applicationId: 'APP-FIRST'}
+      if (mode === '停用条件变化') Object.assign(qualification.queryContext, {stoppedStatus: 'changed'})
+      if (mode === '候选失效') choices.queryContext = {...choices.queryContext, enterpriseId: 'E-FIRST'}
+    })
+    qualification.events.on('configChanged', change)
+    try {
+      await clickDialogAction('保存配置')
+      const valid = mode === '正常'
+      expect(change).toHaveBeenCalledOnce()
+      expect.soft(backend.reads.slice(start).filter(item => item.table === 'Base_AppSystemList')).toHaveLength(valid ? 1 : 0)
+      expect.soft(read).toHaveBeenCalledTimes(valid ? 1 : 0)
+      expect.soft(backend.saves).toHaveLength(valid ? 1 : 0)
+      if (!valid) {
+        const edited = config.getEditingRow('E-SECOND')
+        if (!edited) throw Error('丢失乙企业配置草稿')
+        expect(config.readFieldMember(edited, member)).toBe('APP-SECOND')
+        expect(document.body.textContent).toContain('企业配置 - 乙企业')
+      }
+    } finally {
+      qualification.events.off('configChanged', change)
+      read.mockRestore()
+      binding.mockRestore()
+    }
+  },
+)

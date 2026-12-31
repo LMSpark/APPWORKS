@@ -23,6 +23,14 @@
 
 实现分工见[01-02-03 平台管理应用项目](01-02-03-management.md)、[01-01-05 平台组合宿主项目](01-01-05-platform-host.md)、[01-01-03 应用壳与导航包](01-01-03-application-shell.md)、[01-01-04 平台服务适配包](01-01-04-platform-adapters.md)、[03-04-05 数据空间包](03-04-05-data-space.md)。[02-03 内部事务与受托管理](02-03-administration.md)按实际范围独立复验。对应依据和缺口见[上级需求与源码覆盖](01-02-governance.md#需求与源码覆盖)。
 
+### 2026-12-31 独立路径拒绝反例交接
+
+平台治理负责人主责，接收方为原受托方、关系接收方、当前目标办理人员及组合宿主。本批只核可独立办理的本人入口、目标隔离和拒绝反例，不启用正式委派维护或受托目标切换。现有企业目标入口以当前查询视图的企业原键锁定目标，在同键冲突、视图换绑、异步切换和应用目录根不属于原应用时拒绝继续读取或提交；已发结果仍按原关系回读。[入口实现](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L116) [拒绝反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L148)
+
+初轮工程夹具 2 个文件共 69 项通过，未覆盖查询条件同步变化。未验证正式绑定、创建归属、运行租户、逐应用委派、本人受托入口、目标数据宿主、正式回执及独立业务接收；取得正式绑定、逐应用委派、本人入口和目标资源引用后，再按 A 到 B 复验。[治理合同](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-02) [应用入口拒绝](../../tests/runtime/auth-nav/navigation/management-application-binding.test.ts#L52)
+
+[打开配置](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L190)时，每次设置查询条件前后分别核对列表原行、办理意图、配置及候选视图。首个视图开始读取后如发生换绑、同键冲突或企业变化，后续候选不再派发。选择默认应用时，[原窗口](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog.vue#L182)复核草稿和选择，[资格视图](../../src/views/features/application/enterprise-regist-manager/model/enterprise-default-candidate.ts#L51)按原企业、应用和停用条件复核。拒绝时保留原企业未交草稿，不向新目标写入。两处分别验证[配置读取](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L419)及[资格查询](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L468)，详见[同令回执](../data-space-retirement-ledger.md#appworks-01-02-01-03-20261231)。
+
 ## 验收标准
 
 同一运行租户换人，再由同一人从目标 A 切到 B。核实际目标资源、直达拒绝与 A 在途回执。另验只有内部事务许可的人员。
@@ -33,7 +41,7 @@
 
 01-02-01-04 先核现有[企业目标入口](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L124)。当同一企业键出现两行且简称不同，[配置及应用授权](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L148)均不发目标查询。若打开后出现冲突，保存配置、授权及撤销均不提交。只约束尚未发出的操作，已发结果仍按原次核验。该检查不能证明管理应用已绑定。
 
-2026-12-13 第八十八批核对。[页面登记](../../config/navigation/vue-pages.json#L205-L209)中仅企业审核页声明 platform。[企业配置](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L165-L191)把所选企业键交给配置和应用候选两个视图，核对原实例、目标及配置行。[迟到候选用例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L326)验证后选企业仍生效。这里的企业键只证明查询目标，不能据此认定运行租户、创建归属或数据宿主。
+2026-12-13 第八十八批核对。[页面登记](../../config/navigation/vue-pages.json#L205-L209)中仅企业审核页声明 platform。[企业配置](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L173-L212)把所选企业键交给配置和应用候选两个视图，核对原实例、目标及配置行。[迟到候选用例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L326)验证后选企业仍生效。这里的企业键只证明查询目标，不能据此认定运行租户、创建归属或数据宿主。
 
 恢复 01-02-01-01、04 时，服务方需提供同一管理应用及正式版本的绑定回读、本人入口和两项目标各自的正式资源引用。先固定创建归属与运行租户，再按 A → B 切换并逐次核对引用及回执。若只拿到企业列表、候选应用或菜单，受托入口继续待验。01-02-01-02 另向部署方核逐应用初始委派。
 

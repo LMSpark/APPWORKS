@@ -47,15 +47,29 @@ export function captureDefaultCandidate(view: DataView, target: Candidate): () =
   }
 }
 
+/** 原企业和候选的有效性须由原窗口同步核对，不能沿用其他窗口的核验视图。 */
+type QualificationRequest = Readonly<{
+  view: DataView
+  target: Candidate
+  assertCurrent: () => undefined
+}>
+
 /** 按登记视图筛选目标企业与项目。只接受唯一、可读且仍属本次办理的原键。 */
-export async function verifyEnterpriseDefaultCandidate(view: DataView, target: Candidate): Promise<() => void> {
+export async function verifyEnterpriseDefaultCandidate({view, target, assertCurrent}: QualificationRequest): Promise<() => void> {
   const {enterpriseId, applicationId} = target
-  const context = {enterpriseId, applicationId, stoppedStatus: STOPPED_APPLICATION_STATUS}
-  view.queryContext = context
-  const result = await view.requestRefresh({defer: false})
-  if (view.destroyed || Object.entries(context).some(([key, value]) => view.queryContext[key] !== value)) {
-    throw Error('默认应用核验的办理对象已变化')
+  const assertTarget = () => {
+    if (view.destroyed || view.queryContext['enterpriseId'] !== enterpriseId
+      || view.queryContext['applicationId'] !== applicationId || view.queryContext['stoppedStatus'] !== STOPPED_APPLICATION_STATUS) {
+      throw Error('默认应用核验的办理对象已变化')
+    }
   }
+  assertCurrent()
+  view.queryContext = {enterpriseId, applicationId, stoppedStatus: STOPPED_APPLICATION_STATUS}
+  assertCurrent()
+  assertTarget()
+  const result = await view.requestRefresh({defer: false})
+  assertCurrent()
+  assertTarget()
   if (!result.success || result.refreshStatus !== 'read') throw result.error ?? Error(result.message ?? '目标项目资格查询未完成')
   const row = view.rows[0]
   if (!view.isCompleteResult() || view.total > 1) {
@@ -65,8 +79,6 @@ export async function verifyEnterpriseDefaultCandidate(view: DataView, target: C
   const check = captureDefaultCandidate(view, target)
   return () => {
     check()
-    if (view.queryContext['applicationId'] !== applicationId || view.queryContext['stoppedStatus'] !== STOPPED_APPLICATION_STATUS) {
-      throw Error('默认应用核验的办理对象已变化')
-    }
+    assertTarget()
   }
 }

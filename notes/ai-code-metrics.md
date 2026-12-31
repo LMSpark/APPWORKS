@@ -13470,3 +13470,9 @@
 - 追加反例在首版检出包内 15 项失败、导航根 3 项误放行。合并补查后包内 78 项与应用目录 82 项通过。目录和模型来源初版把省略页码的末页错当首行，15 项失败。按原请求范围核验后，这两处及来源映射 188 项通过，其中映射 2 项只在内存加载。各组分别用时约 3、11、23 秒。正式门禁以最终候选回执为准。
 - [类型合同](../packages/spark-data/src/tests/query/pagination/complete-result.test.ts#L346)由 [DataSpaceQueryResource](../packages/spark-data/src/query/formal-owner/query/query-resource.ts#L105)传入页码、页大小和读取模式。TypeScript 6.0.3 移除测试预期标记后，漏页码实际报 TS2741，错误页大小、混传模式各报 TS2322，改写计数证明报 TS2540，与预期相符。有效调用和原配置定向编译通过。
 - 两轮业务整改、三轮审查，无新增人工决定。参考 Java 只读，未派实服写入，未增知识库条目。2027-01-30 回填存活、返工和[正式验收证据](data-space-retirement-ledger.md#appworks-service-evidence-20261231-271)。
+
+### 2026-12-31 工作令 01-02-01-03 企业办理目标
+
+- 中高复杂度。main 改前类型基线为 `f9389c7f8cea48cc81e7e5a7d797664c21adc835`。3 个生产文件及 1 个正式测试文件，涉及管理目标、默认应用资格及本次草稿。原两文件定向 69 项通过，补充同步变更后原实现 11 项失败、2 项正常通过。两组一起改正后目标文件内存验证 77 项通过，用时约 30 秒。正式结果以同令工作区测试和改后编译为准。
+- [配置入口](../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L190)与[选择窗口](../src/views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog.vue#L182)均传入必填同步核对函数。[只读请求](../src/views/features/application/enterprise-regist-manager/model/enterprise-default-candidate.ts#L51)按原键比较。原严格配置下两处调用分别移除核对函数，得到 TS2345 两次。错传数字键和异步检查得到 TS2322 四次。恢复有效调用后 4 文件定向编译通过。
+- 同令追加一次业务修订，配置和资格分别复查，无新增人工干预，不改生产数据和知识库。2027-01-30 回填存活、返工及[本人入口与接收证据](data-space-retirement-ledger.md#appworks-01-02-01-03-20261231)。

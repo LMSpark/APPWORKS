@@ -58,15 +58,24 @@ async function refreshComplete(view: DataView, label: string, assertCurrent: () 
   if (view.total !== view.rows.length) throw new Error(`${label}读取不完整`)
 }
 
-/**
- * 在蓝图 PageRuntime 中按需装配阶段字典与成员空间，并准备标准选项视图：字典读全量，用户目录按当前应用成员过滤。
- * @returns 当前应用是否存在负责人候选。
- */
-export async function prepareNodeOptionViews(input: Readonly<{
+/** 用本次蓝图调用和获准应用装配选项，每次跨异步边界都须核对该调用仍有效。 */
+type NodeOptionInput = Readonly<{
+  /** 当前蓝图的页面实例。 */
   runtime: PageRuntime
+  /** 已由入口核准的应用标识。 */
   projectId: string
+  /** 原入口、实例或身份失效时抛错。 */
   assertCurrent: () => void
-}>): Promise<boolean> {
+}>
+
+/** 阶段字典已可用时的负责人候选状态。成员标识拒读与正常空结果分别交给页面。 */
+export type PersonOptionResult =
+  | Readonly<{status: 'available'}>
+  | Readonly<{status: 'empty'}>
+  | Readonly<{status: 'unreadable'}>
+
+/** 成员标识仅用于本次用户目录过滤。原成员查询失效时拒收在途结果。 */
+export async function prepareNodeOptionViews(input: NodeOptionInput): Promise<PersonOptionResult> {
   const {runtime, assertCurrent} = input
   await runtime.ensureScenarioLoaded(BLUEPRINT_NODE_STATUS_SCENARIO_ID)
   assertCurrent()
@@ -79,14 +88,20 @@ export async function prepareNodeOptionViews(input: Readonly<{
   members.queryConfig = {...members.queryConfig, allPages: true}
   members.queryContext = {...members.queryContext, appId: input.projectId}
   await refreshComplete(members, '应用成员关系', assertCurrent)
+  const memberReadProofs: Array<() => void> = []
+  for (const row of members.rows) {
+    if (members.fieldAccess(row, 'UserIdField').read !== 'visible') return {status: 'unreadable'}
+    memberReadProofs.push(members.captureReadRow(row, ['UserIdField']))
+  }
   const userIds = [...new Set(members.rows.flatMap(row => readText(row, 'UserIdField').split(','))
     .map(id => id.trim()).filter(id => id.length > 0))]
-  if (userIds.length === 0) return false
+  if (userIds.length === 0) return {status: 'empty'}
   const users = requireView(runtime, BLUEPRINT_NODE_STATUS_SCENARIO_ID, 'Base_UserInfo')
   users.queryConfig = {...users.queryConfig, allPages: true}
   users.filterExpression = DataViewFilter.condition({field: 'rowid', operator: 'in', value: userIds}).toJSON()
   await refreshComplete(users, '应用成员用户目录', assertCurrent)
-  return true
+  memberReadProofs.forEach(assertRead => assertRead())
+  return {status: 'available'}
 }
 
 export function requireView(runtime: PageRuntime, scenarioId: string, modelName: string): DataView {

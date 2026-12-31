@@ -1,11 +1,12 @@
 import {flushPromises} from '@vue/test-utils'
-import {describe, expect, it, vi} from 'vitest'
+import {describe, expect, expectTypeOf, it, vi} from 'vitest'
 import type {DataSet} from '@spark-appworks/spark-data'
 import {FieldText} from '@spark-appworks/spark-component'
 import {prepareScenarioDefinitionSave, ProjectWorkspace, ScenarioDefinitionDocument} from '@spark-appworks/spark-project-model'
 import {createRuntimeMock, fixtureText} from '../../../dev/use-dev-state-page-data-history.fixtures'
 import {BLUEPRINT_DATA_SPACE_CATALOG_KEY} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
+import {prepareNodeOptionViews} from '@/views/features/application/application-function-management/ui/use-application-function-node-data'
 import {installFunctionPageLifecycle, TARGET, setup, requireDataViewKey} from './application-function-page-entry.fixtures'
 import {fixtureState, sceneChoice} from './application-function-page-entry.mock-state'
 
@@ -153,6 +154,53 @@ describe('application function page entry', () => {
     expect(page.peopleAvailable.value).toBe(false)
     expect(page.optionsError.value).toContain('尚无成员')
     expect(state.blueprintPageRuntime.value.resolveView(page.personOptionViewKey)?.rows).toEqual([])
+  })
+
+  it.each(['invisible', 'masked'] as const)('distinguishes unreadable members from an empty list and restores person choices after a fresh read: %s', async read => {
+    const {page, state, wrapper} = await setup({nodeId: 'NODE-1'})
+    const runtime = state.blueprintPageRuntime.value
+    const members = runtime.getDataSet('0C70F74793F9E858B71E0DBDEC784D57')?.getView('Base_MainBody_RoleUser')
+    const users = runtime.resolveView(page.personOptionViewKey)
+    if (!members || !users) throw Error('缺少成员或用户目录正式视图')
+    const access = members.fieldAccess.bind(members)
+    const revoked = vi.spyOn(members, 'fieldAccess').mockImplementation((row, field) => field === 'UserIdField'
+      ? {...access(row, field), read} : access(row, field))
+    const query = vi.spyOn(users, 'refresh')
+    expect(page.peopleAvailable.value).toBe(true)
+    await page.loadTarget()
+    await vi.waitFor(() => expect(page.optionsError.value).not.toBe(''))
+    expect(query).not.toHaveBeenCalled()
+    expect(page.peopleAvailable.value).toBe(false)
+    expect(page.optionsError.value).not.toContain('尚无成员')
+    expect(page.optionsError.value).toContain('不可读')
+    expect(page.optionsReady.value).toBe(true)
+    const keys = () => wrapper.findAllComponents({name: 'FieldSelect'}).map(field => field.props('optionDataViewKey'))
+    expect(keys()).not.toContain(page.personOptionViewKey)
+    expect(keys()).toContain(page.statusOptionViewKey)
+    revoked.mockRestore()
+    await page.loadTarget()
+    await vi.waitFor(() => expect(page.peopleAvailable.value).toBe(true))
+    expect(query).toHaveBeenCalledOnce()
+    expect(page.optionsError.value).toBe('')
+  })
+
+  it('rejects stale person options when the member query is replaced during directory refresh', async () => {
+    const {page, state} = await setup({nodeId: 'NODE-1'})
+    const runtime = state.blueprintPageRuntime.value
+    const members = runtime.getDataSet('0C70F74793F9E858B71E0DBDEC784D57')?.getView('Base_MainBody_RoleUser')
+    const users = runtime.resolveView(page.personOptionViewKey)
+    if (!members || !users) throw Error('缺少成员或用户目录正式视图')
+    const refreshMembers = members.refresh.bind(members)
+    const refreshUsers = users.refresh.bind(users)
+    vi.spyOn(users, 'refresh').mockImplementation(async () => {
+      await refreshMembers()
+      return refreshUsers()
+    })
+
+    await page.loadTarget()
+    await vi.waitFor(() => expect(page.optionsError.value).toContain('负责人候选读取失败'))
+    expect(page.optionsReady.value).toBe(false)
+    expect(page.peopleAvailable.value).toBe(false)
   })
 
   it('locates a node outside the loaded layers and expands its ancestors', async () => {
@@ -745,4 +793,16 @@ describe('application function page data space', () => {
     expect(page.dataSpace.impactError.value).toBe('')
     expect(page.dataSpace.impactLoading.value).toBe(false)
   })
+})
+
+it('requires the original runtime, project and guard and distinguishes every person option outcome', () => {
+  type Input = Parameters<typeof prepareNodeOptionViews>[0]
+  type Result = Awaited<ReturnType<typeof prepareNodeOptionViews>>
+  expectTypeOf<Omit<Input, 'runtime'>>().not.toExtend<Input>()
+  expectTypeOf<Omit<Input, 'projectId'>>().not.toExtend<Input>()
+  expectTypeOf<Omit<Input, 'assertCurrent'>>().not.toExtend<Input>()
+  expectTypeOf<Omit<Input, 'projectId'> & {projectId: number}>().not.toExtend<Input>()
+  expectTypeOf<Result['status']>().toEqualTypeOf<'available' | 'empty' | 'unreadable'>()
+  expectTypeOf<{status: 'unknown'}>().not.toExtend<Result>()
+  expectTypeOf<{available: string; empty: string}>().not.toExtend<Record<Result['status'], string>>()
 })

@@ -34,6 +34,7 @@ import {
   BLUEPRINT_STATUS_OPTION_VIEW_KEY,
   isRootParent,
   prepareNodeOptionViews,
+  type PersonOptionResult,
   readNodeId,
   readText,
   requireView,
@@ -77,6 +78,12 @@ function readQueryString(value: unknown, name: string): string {
   }
   return value.trim()
 }
+
+const personOptionMessages = {
+  available: '',
+  empty: '当前应用尚无成员，负责人暂无候选',
+  unreadable: '应用成员标识不可读，无法提供负责人候选',
+} satisfies Record<PersonOptionResult['status'], string>
 
 /** 蓝图页弹窗输入 DataView 的唯一输入行。 */
 const BLUEPRINT_INPUT_ROW = 'INPUT'
@@ -686,6 +693,9 @@ export function useApplicationFunctionPage() {
     targetReady.value = false
     loading.value = true
     error.value = ''
+    optionsRuntimeId.value = ''
+    peopleAvailable.value = false
+    optionsError.value = ''
     const catalogSession = new NativePageRuntimeSession()
     releasePreflight = () => catalogSession.dispose()
     try {
@@ -750,16 +760,15 @@ export function useApplicationFunctionPage() {
       expandedKeys.value = owner.view.rows.filter(row => isRootParent(row['prowid'])).map(row => readText(row, 'rowid'))
       const optionRuntime = state.blueprintPageRuntime.value
       if (!optionRuntime) throw new Error('蓝图 PageRuntime 尚未就绪')
-      optionsError.value = ''
       void prepareNodeOptionViews({runtime: optionRuntime, projectId, assertCurrent: () => {
         assertCurrent()
         if (state.blueprintPageRuntime.value !== optionRuntime || optionRuntime.destroyed) throw new Error('蓝图 PageRuntime 已切换')
       }}).then(
-        hasPeople => {
+        people => {
           if (revision !== loadRevision) return
-          peopleAvailable.value = hasPeople
+          peopleAvailable.value = people.status === 'available'
           optionsRuntimeId.value = optionRuntime.instanceId
-          if (!hasPeople) optionsError.value = '当前应用尚无成员，负责人暂无候选'
+          optionsError.value = personOptionMessages[people.status]
         },
         cause => { if (revision === loadRevision) optionsError.value = `节点阶段或负责人候选读取失败：${String(cause)}` },
       )

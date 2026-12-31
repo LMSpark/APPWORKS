@@ -5,6 +5,7 @@
   "tables": {
     "Base_Desensitization_Rule": {
       "modelBinding": {"modelId": "6c0aa89f-a132-4082-8a68-73f0dcaca8b6", "modelName": "Base_Desensitization_Rule"},
+      "crudConfig": {"requireOriginalReceipt": true},
       "views": {"default": {
         "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 15,
         "queryConfig": {"autoQuery": false, "fields": ["rowid", "type", "name", "description", "regex", "template", "original_sample", "desensitized_sample", "is_gabale"]}

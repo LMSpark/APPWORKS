@@ -4,6 +4,7 @@ import {defineComponent, h} from 'vue'
 import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
 import ElementPlus from 'element-plus'
 import {PageRuntime, PageTool, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
+import {delayOriginalSaveReceipt} from '../enterprise-regist-manager/original-save-receipt.fixture'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import {FieldSelect, RendererButton, RendererDialog, RendererForm, RendererTable, Spark, registerAllRenderers} from '@spark-appworks/spark-component'
 import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
@@ -116,10 +117,15 @@ async function open(values: Readonly<{type?: string | number; global?: string | 
     if (!node || typeof node !== 'object' || typeof node.props?.['onClick'] !== 'function') throw new Error(`行动作不存在: ${label}`)
     return node.props['onClick']
   }
-  return {http, dataSet, rules, wrapper, router, click, action}
+  return {api, http, dataSet, rules, wrapper, router, click, action}
 }
 
 describe('脱敏规则页面', () => {
+  it('requires the original receipt for rule writes', async () => {
+    const f = await open()
+    expect(f.rules.crudConfig).toMatchObject({requireOriginalReceipt: true})
+  })
+
   it.each([{global: 0, expected: '#ba'}, {global: 1, expected: '#b#'}])('保留数值字典原值并按全局值 $global 计算', async ({global, expected}) => {
     const f = await open({type: 1, global})
     f.action('编辑')(f.rules.rows[0]!)
@@ -231,6 +237,55 @@ describe('脱敏规则页面', () => {
     expect(document.body.textContent).toContain('删除结果未知，保留原提交，不会重复删除。')
     await f.router.push('/clean')
     expect(f.router.currentRoute.value.path).toBe('/rules')
+    const batchId = f.dataSet.saveJournal.batchId
+    const assertPending = () => {
+      expect(f.rules.hasUnconfirmedSave).toBe(true)
+      expect(f.dataSet.saveJournal).toMatchObject({batchId, currentRecoverableAction: 'verify-original-receipt',
+        views: [{ids: ['R1'], state: 'unknown'}]})
+      expect(f.http.saves).toHaveLength(1)
+      expect(document.body.textContent).not.toContain('原保存结果已确认')
+    }
+    const reads = f.http.reads.length
+    await f.click('核验原删除结果')
+    assertPending()
+    expect(f.http.reads.slice(reads).some(read => read.table === 'Base_Desensitization_Rule'
+      && JSON.stringify(read.data).includes('R1'))).toBe(true)
+    await f.click('关闭并保留修改')
+    await f.click('核验原保存结果')
+    expect(f.wrapper.text()).toContain('原保存结果仍未确认')
+    assertPending()
+    await f.router.push('/clean')
+    expect(f.router.currentRoute.value.path).toBe('/rules')
+  })
+
+  it('本次删除未落地，他人随后删除同一条规则不能结清原提交', async () => {
+    const f = await open()
+    const interrupted = vi.fn(async () => {throw new Error('请求中断，未取得回执')})
+    f.http.beforeSave = interrupted
+    f.action('删除')(f.rules.rows[0]!)
+    await flushPromises()
+    await f.click('确定删除')
+    await vi.waitFor(() => expect(f.rules.hasUnconfirmedSave).toBe(true))
+    const batchId = f.dataSet.saveJournal.batchId
+    expect(f.http.records['Base_Desensitization_Rule']).toMatchObject([{rowid: 'R1'}])
+    f.http.records['Base_Desensitization_Rule'] = []
+    const start = f.http.reads.length
+    await f.click('核验原删除结果')
+    expect(f.http.reads.slice(start).some(read => read.table === 'Base_Desensitization_Rule'
+      && JSON.stringify(read.data).includes('R1'))).toBe(true)
+    expect(f.dataSet.saveJournal).toMatchObject({batchId, views: [{ids: ['R1'], state: 'unknown'}]})
+    expect(f.rules.hasUnconfirmedSave).toBe(true)
+    expect(interrupted).toHaveBeenCalledTimes(1)
+    expect(f.http.saves).toHaveLength(0)
+  })
+
+  it('原删除回执延迟到达后才能结清原批次并离开页面', async () => {
+    const f = await open()
+    delayOriginalSaveReceipt(f.api)
+    f.action('删除')(f.rules.rows[0]!)
+    await flushPromises()
+    await f.click('确定删除')
+    await vi.waitFor(() => expect(f.rules.hasUnconfirmedSave).toBe(true))
     await f.click('核验原删除结果')
     await vi.waitFor(() => expect(f.rules.hasUnconfirmedSave).toBe(false))
     expect(f.rules.rows).toEqual([])
@@ -262,7 +317,7 @@ describe('脱敏规则页面', () => {
     const f = await open()
     f.action('删除')(f.rules.rows[0]!)
     await flushPromises()
-    f.http.failAfterWrite = true
+    delayOriginalSaveReceipt(f.api)
     await f.click('确定删除')
     await vi.waitFor(() => expect(f.rules.hasUnconfirmedSave).toBe(true))
     const dataSet = f.rules.dataSet
@@ -292,7 +347,7 @@ describe('脱敏规则页面', () => {
     const f = await open()
     f.action('删除')(f.rules.rows[0]!)
     await flushPromises()
-    f.http.failAfterWrite = true
+    delayOriginalSaveReceipt(f.api)
     await f.click('确定删除')
     await vi.waitFor(() => expect(f.rules.hasUnconfirmedSave).toBe(true))
     await f.click('关闭并保留修改')

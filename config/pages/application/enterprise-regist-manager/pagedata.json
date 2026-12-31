@@ -95,6 +95,7 @@
     },
     "enterprise_app_auth": {
       "modelBinding": {"modelId": "c0a8bedd-0cad-4715-b40e-34ce5ad55c12", "modelName": "enterprise_app_auth"},
+      "crudConfig": {"requireOriginalReceipt": true},
       "columns": [
         {"name": "authStatusText", "type": "string", "label": "授权状态", "computeExpression": "String(authorized) === '1' ? '已授权' : '未授权'"},
         {"name": "authorizedAtText", "type": "string", "label": "授权时间", "computeExpression": "authorized_at || '-'"},
@@ -120,6 +121,7 @@
     },
     "enterprise_module_auth": {
       "modelBinding": {"modelId": "45b6dd3f-58f9-4d45-bc41-901e84c74a18", "modelName": "enterprise_module_auth"},
+      "crudConfig": {"requireOriginalReceipt": true},
       "columns": [{"name": "authStatusText", "type": "string", "label": "授权状态", "computeExpression": "String(authorized) === '1' ? '已授权' : '未授权'"}],
       "views": {"default": {
         "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "commitMode": "staged", "pageSize": 1000,

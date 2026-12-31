@@ -87,7 +87,7 @@
 | 01-01-03-02-04 | 01-01-03-02-04 | 01 02 | [刷新与退出](plan-tree/01-01-03-02-navigation-entry.md#01-01-03-02-04)　新会话只保留新范围 | - | 2 | 已验 |
 | 01-01-04-01 | 01-01-04-01 01-01-04-03 | 01 | [明确平台服务适配合同](plan-tree/01-01-04-platform-adapters.md#01-01-04-01)　应用壳获得本人入口，数据空间获得正式执行与查询结果<br>[验证实际使用](plan-tree/01-01-04-platform-adapters.md#01-01-04-03)　B 带 A 引用在查目标前被拒，旧会话结果不串入新会话 | - | 2 | 外部 |
 | 01-01-04-02-01 | 01-01-04-02-01 01-01-04-02-02 | 01 | [恢复认证范围](plan-tree/01-01-04-02-service-adaptation.md#01-01-04-02-01)　宿主取得可信范围<br>[读取正式入口](plan-tree/01-01-04-02-service-adaptation.md#01-01-04-02-02)　应用壳取得本人可进入的节点 | - | 1 | 已验 |
-| 01-01-04-02-03 | 01-01-04-02-03 01-01-04-02-04 | 01 | [装配执行端口](plan-tree/01-01-04-02-service-adaptation.md#01-01-04-02-03)　模型按原范围装配执行方<br>[保留原次结果](plan-tree/01-01-04-02-service-adaptation.md#01-01-04-02-04)　数据空间能按原来源复核 | 01-01-04-02-01 | 2 | 待办 |
+| 01-01-04-02-03 | 01-01-04-02-03 01-01-04-02-04 | 01 | [装配执行端口](plan-tree/01-01-04-02-service-adaptation.md#01-01-04-02-03)　模型按原范围装配执行方<br>[保留原次结果](plan-tree/01-01-04-02-service-adaptation.md#01-01-04-02-04)　数据空间能按原来源复核 | 01-01-04-02-01 | 2 | 外部 |
 | 01-01-05-01 | 01-01-05-01 01-01-05-03 | 01 | [明确平台组合宿主合同](plan-tree/01-01-05-platform-host.md#01-01-05-01)　每次运行取得正确配置、正式来源、执行能力与版本<br>[验证实际使用](plan-tree/01-01-05-platform-host.md#01-01-05-03)　各次入口、绑定、实际页面及结果独立，无需为每个企业复制工程 | - | 2 | 待办 |
 | 01-01-05-02-01 | 01-01-05-02-01 01-01-05-02-02 | 01 | [装配基础运行环境](plan-tree/01-01-05-02-platform-assembly.md#01-01-05-02-01)　平台可启动并定位缺失依赖<br>[按范围注入](plan-tree/01-01-05-02-platform-assembly.md#01-01-05-02-02)　各包取得受限执行能力 | - | 2 | 待办 |
 | 01-01-05-02-03 | 01-01-05-02-03 01-01-05-02-04 01-01-05-02-05 | 01 | [解析启用组合](plan-tree/01-01-05-02-platform-assembly.md#01-01-05-02-03)　使用方可核本次实际生效来源<br>[启动及隔离](plan-tree/01-01-05-02-platform-assembly.md#01-01-05-02-04)　原任务在正确范围运行<br>[交付运行记录](plan-tree/01-01-05-02-platform-assembly.md#01-01-05-02-05)　运维人能按原范围恢复 | 01-01-05-02-01 | 2 | 待办 |
@@ -4095,3 +4095,13 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 正式双企业会话、可序列化的工单引用归属、真实服务拒绝及接收方签收仍待核。服务方提供同模型同键的两套授权样本及正式引用合同后，先核乙带甲引用时查目标前即拒绝，再由乙在本域按原键独立回读。未调用实服，未执行真实写入。
 
 交给 01-01-04-02-03 和 01-01-04-02-04 复核原次结果。静态追踪发现[企业应用及模块授权](../config/pages/application/enterprise-regist-manager/pagedata.json)与[脱敏规则](../config/pages/governance/desensitization-rule/pagedata.json)的写模型缺少 requireOriginalReceipt。原回执丢失后，[通用恢复](../packages/spark-data/src/query/formal-owner/request/runtime-api.ts#L710)可能用当前同值或缺行结清原批。先核[企业授权页](../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L684)与[规则页](../tests/runtime/application/desensitization-rule/desensitization-rule-page.test.ts#L219)，区分仅能读到现状与已取得原次回执，核验不能重发。已声明原次策略的申请和审核复用原证据。
+
+<a id="appworks-order-01-01-04-02-03-20261231"></a>
+
+#### 2026-12-31 · 装配执行端口与保留原次结果复核
+- 01-01-04-02-03 数据空间和企业应用接收。三个写模型在 DataTable 启用 requireOriginalReceipt，沿原查询视图派发。文件、命令仍走原执行方，未另建页面保存入口。[企业授权](../config/pages/application/enterprise-regist-manager/pagedata.json) · [脱敏规则](../config/pages/governance/desensitization-rule/pagedata.json) · [执行方选择](../packages/spark-data/src/strategies/query-save/query-save-dispatch-delegate.ts#L245)
+- 01-01-04-02-04 企业授权和规则页接收。本次未落地而他人删掉同一条规则，原批仍未知。应用授权、撤销和模块取消授权在回执中断后仅精确读取，不因同值或缺行结清。原执行方确有回执时，核对原查询上下文、模型和变更后接收，目录失败只补读。[授权页](../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts) · [规则页](../tests/runtime/application/desensitization-rule/desensitization-rule-page.test.ts) · [延迟返回原保存回执的夹具](../tests/runtime/application/enterprise-regist-manager/original-save-receipt.fixture.ts)
+
+首次整组 109.5 秒及授权单例 18.58 秒均退出 1。旧断言以当前值或缺行为原次证明，和[原次结果合同](../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-10)冲突。保留严格策略，分测未知、原回执迟到、错批次与确认后目录读失败。两页面 180 项通过，三份测试文件 ESLint 退出 0。独立 TS 探查未解析 Vue 回调类型，正式 vue-tsc 退出 0。相关消费者与文档见本提交的定版检查点。
+
+未执行真实写入。服务方须补按原请求、原操作及逐目标查询终态的正式合同和脱敏样本。先验他人同值仍不误认，再核原执行方的确认或明确未生效、独立重开和下游实际使用。已确认但回读失败仅补读。外部条件未齐时不重发，未签收。

@@ -1,6 +1,7 @@
 import {expect, it, vi} from 'vitest'
 import {DOMWrapper, flushPromises} from '@vue/test-utils'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
+import {delayOriginalSaveReceipt} from './original-save-receipt.fixture'
 import {api, authentication, wrapper, scenarioId, isAuditReadback, mountEnterpriseWorkspace, clickDialogAction} from './enterprise-regist-manager-page.fixture'
 
 async function selectDefaultProject(label: string): Promise<void> {
@@ -17,6 +18,13 @@ async function selectDefaultProject(label: string): Promise<void> {
   option.click()
   await flushPromises()
 }
+
+it('requires original receipts for application and module authorization writes', async () => {
+  const {runtime} = await mountEnterpriseWorkspace('module')
+  for (const model of ['enterprise_app_auth', 'enterprise_module_auth']) {
+    expect(runtime.resolveView(`${scenarioId}@${model}@default`)?.crudConfig).toMatchObject({requireOriginalReceipt: true})
+  }
+})
 
 it('opens configuration for the selected enterprise under separate scenario table keys', async () => {
   const {row, runtime} = await mountEnterpriseWorkspace()
@@ -710,15 +718,15 @@ it('撤销结果未知时暂停应用和模块办理，核验失败后仍只核�
   delete backend.beforeDefinitionRead
   const start = backend.reads.length
   await clickDialogAction('核验原授权结果')
-  await vi.waitFor(() => expect(document.body.textContent).toContain('已撤销应用授权'))
-  expect(dataSet.saveJournal).toMatchObject({batchId, views: [{ids: ['AUTH-SECOND'], state: 'applied'}]})
+  checkPending()
+  expect(auth.hasUnconfirmedSave).toBe(true)
   expect(backend.reads.slice(start).some(read => read.table === 'enterprise_app_auth'
     && JSON.stringify(read.data).includes('AUTH-SECOND'))).toBe(true)
-  expect(authorizationTableRow('甲企业应用')?.textContent).toContain('未授权')
-  expect(backend.saves).toHaveLength(1)
+  await clickDialogAction('核验原授权结果')
+  checkPending()
 })
 
-it.each(['no-op', 'unknown', 'readback-failure'] as const)('uses only the original authorization receipt (%s)', async mode => {
+it.each(['no-op', 'unknown', 'late', 'readback-failure'] as const)('uses only the original authorization receipt (%s)', async mode => {
   const {row, runtime, backend} = await mountEnterpriseWorkspace()
   const auth = runtime.resolveView(`${scenarioId}@enterprise_app_auth@default`)
   const dataSet = auth?.dataSet
@@ -733,6 +741,7 @@ it.each(['no-op', 'unknown', 'readback-failure'] as const)('uses only the origin
     return originalSave(options)
   })
   else if (mode === 'unknown') backend.failAfterWrite = true
+  else if (mode === 'late') delayOriginalSaveReceipt(api.state.runtime)
   else backend.beforeDefinitionRead = async table => {
     if (table === 'enterprise_app_auth' && backend.saves.length > 0) throw Error('隔离列表读取失败')
   }
@@ -763,7 +772,20 @@ it.each(['no-op', 'unknown', 'readback-failure'] as const)('uses only the origin
   const enterprises = runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@default`)
   expect((await enterprises?.requestRefresh({defer: false}))?.refreshStatus).toBe('read')
   const originalReadCount = backend.reads.length
+  const batchId = dataSet.saveJournal.batchId
   await clickDialogAction('核验原授权结果')
+  if (mode === 'unknown') {
+    expect(backend.reads.slice(originalReadCount).some(read => read.table === 'enterprise_app_auth'
+      && JSON.stringify(read.data).includes('AUTH-SECOND'))).toBe(true)
+    expect(auth.hasUnconfirmedSave).toBe(true)
+    expect(dataSet.saveJournal).toMatchObject({batchId, currentRecoverableAction: 'verify-original-receipt',
+      views: [{ids: ['AUTH-SECOND'], state: 'unknown'}]})
+    expect(authorizationTableRow('甲企业应用')?.textContent).toContain('待确认')
+    expect(document.body.textContent).not.toContain('应用授权成功')
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(backend.saves).toHaveLength(1)
+    return
+  }
   await vi.waitFor(() => expect(document.body.textContent).toContain('应用授权成功'))
   expect(save).toHaveBeenCalledTimes(1)
   expect(backend.saves, document.body.querySelector('[role="alert"]')?.textContent ?? "").toHaveLength(1)
@@ -864,7 +886,7 @@ it.each(['original', 'replacement'] as const)('keeps a revoked application pendi
   expect(backend.saves).toHaveLength(1)
 })
 
-it.each(['no-op','unknown','readback-failure','replacement'] as const)('uses only the original module deletion receipt (%s)', async mode => {
+it.each(['no-op','unknown','late','readback-failure','replacement'] as const)('uses only the original module deletion receipt (%s)', async mode => {
   const {row, runtime, backend} = await mountEnterpriseWorkspace('module')
   const apps = runtime.resolveView(`${scenarioId}@Base_AppSystemList@default`)
   const modules = runtime.resolveView(`${scenarioId}@enterprise_module_auth@default`)
@@ -885,6 +907,7 @@ it.each(['no-op','unknown','readback-failure','replacement'] as const)('uses onl
     return originalSave(options)
   })
   else if (mode === 'unknown') backend.failAfterWrite = true
+  else if (mode === 'late') delayOriginalSaveReceipt(api.state.runtime)
   else backend.beforeDefinitionRead = async table => {
     if (table !== 'enterprise_module_auth' || !backend.saves.length) return
     if (mode === 'readback-failure') throw Error('模块回读失败')
@@ -923,7 +946,20 @@ it.each(['no-op','unknown','readback-failure','replacement'] as const)('uses onl
   const enterprises = runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@default`)
   expect((await enterprises?.requestRefresh({defer: false}))?.refreshStatus).toBe('read')
   const originalReadCount = backend.reads.length
+  const batchId = dataSet.saveJournal.batchId
   await clickDialogAction('核验原授权结果')
+  if (mode === 'unknown') {
+    expect(backend.reads.slice(originalReadCount).some(read => read.table === 'enterprise_module_auth'
+      && JSON.stringify(read.data).includes('MODULE-SECOND'))).toBe(true)
+    expect(modules.hasUnconfirmedSave).toBe(true)
+    expect(dataSet.saveJournal).toMatchObject({batchId, currentRecoverableAction: 'verify-original-receipt',
+      views: [{ids: ['MODULE-SECOND'], state: 'unknown'}]})
+    expect(authorizationTableRow('夹具子模块')?.textContent).toContain('待确认')
+    expect(document.body.textContent).not.toContain('已取消模块授权')
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(backend.saves).toHaveLength(1)
+    return
+  }
   await vi.waitFor(() => expect(document.body.textContent).toContain('已取消模块授权'))
   expect(save).toHaveBeenCalledTimes(1)
   expect(backend.saves).toHaveLength(1)

@@ -6,7 +6,7 @@ import re
 from runtime import DATA, ROOT, HERE, LEDGER, PLAN, Unsafe, now, digest, read
 from commands import ask, git, workspace, work_roots
 from gates import check, command
-from orders import table, choose, watch
+from orders import table, choose, watch, action_notice, waiting_actions
 from transport import commit, stage
 
 LOG = LEDGER.relative_to(ROOT).as_posix()
@@ -88,7 +88,8 @@ def member_prompt(state):
     if order_contract(rows, key) != state["orderContract"]:
         raise Unsafe("order-contract-drift")
     row = rows[key]
-    return ("本令覆盖同一行所有末级项，不能只做主责编号。成员为 " + "、".join(row["ids"]) +
+    return (action_notice(row, rows, state.get("exhausted", {})) +
+            "本令覆盖同一行所有末级项，不能只做主责编号。成员为 " + "、".join(row["ids"]) +
             "。逐项核对 " + row["outcome"] + "。主责节点均须记录本批结果，文件为 " + "、".join(row["files"]) +
             "。原计划正文用合同全称，平行编号只在台账中引用。交出前按计划树规则检查新增正文中的平行计划号。"
             "改前类型基线由控制器核验，查看 value.typeBaseline 和 value.baselineSource。不得在日常批次运行根工程门禁。"
@@ -156,6 +157,9 @@ def validate_result(session, result, after):
         command(name)
     if order is None:
         reviewed = table()
+        if any(row["status"] == "已验" and waiting_actions(row, reviewed, state.get("exhausted", {}))
+               for row in reviewed.values()):
+            raise Unsafe("review-missing-action-prerequisite")
         if state["order"] == REVIEW:
             for key in state.get("blockers", {}):
                 if key in reviewed and reviewed[key]["status"] in ("待办", "已验") and (
@@ -165,6 +169,9 @@ def validate_result(session, result, after):
         if issues:
             raise Unsafe(issues[0])
     else:
+        if (result["result"] == "candidate" and order.get("actionDependencies")
+                and waiting_actions(order, table(), state.get("exhausted", {}))):
+            issues.append("missing-action-prerequisite")
         if order["status"] != expected[result["result"]]:
             issues.append("order-status")
         if not set(order["files"]).issubset(files):
@@ -387,6 +394,9 @@ def plan_repair(session, snapshot):
 def external_inputs(row, sources):
     """Only independent evidence can reopen an external order. Keep prior fingerprints."""
     members = [f"artifacts/acceptance/{key}.json" for key in row["ids"]]
+    if row.get("actionDependencies"):
+        from inputs import action_sources
+        members.extend(sorted(action_sources(row, table())))
     selected = {}
     for source in sources:
         path = Path(source["path"]).as_posix()
@@ -476,9 +486,12 @@ def completed(session, head):
     from inputs import review_version
     assessed = dict(state.get("screened", {}))
     # Keep the pre-verification edition. Never absorb an arrival during gates.
+    rows = table() if state.get("watchScopes") else {}
     for item, scopes in state.get("watchScopes", {}).items():
         if item in block:
             assessed[item] = dict(scope=scopes, finding="incomplete")
+            if item in rows and rows[item].get("actionDependencies"):
+                assessed[item]["waitingActions"] = waiting_actions(rows[item], rows, state.get("exhausted", {}))
     review_sources = state.get("watch", []) if key in (COVERAGE, REVIEW) else state.get("reviewInputs", [])
     version = state.get("reviewVersion")
     if key == REVIEW:
@@ -614,9 +627,11 @@ def advance(session, snapshot):
             prompt += "\n" + member_prompt(state)
         if key not in (COVERAGE, REVIEW) and state.get("writeRoots") is None:
             session.checkpoint("select-write-roots", "implement", status="RUNNING")
+            rows = table()
             scope = ask(session, "仅只读研判本次工作令的必要写入目录，禁止改动。核验主仓两份规约、现行总计划授权、"
-                        "台账原令 " + key + " 的所有末级交付项 " + "、".join(table()[key]["ids"]) +
+                        "台账原令 " + key + " 的所有末级交付项 " + "、".join(rows[key]["ids"]) +
                         " 及调用链、测试、artifacts/appworks-iteration/state.json 的 value。"
+                        + action_notice(rows[key], rows, state.get("exhausted", {})) +
                         "按 schema 返回 run、order、roots。notes 已有，无需列出。只列需要编辑的最小现有相对目录，"
                         "限 src 或 packages 的子目录、tests、docs、backend-api-contracts、config 及其子目录。"
                         "路径用 /，禁止根目录、工具及其他目录。", "scope.json")

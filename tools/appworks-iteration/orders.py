@@ -28,6 +28,25 @@ def plan_leaves():
     return {key: inline[key] for key in sorted(inline) if key not in documents}
 
 
+def prerequisites(cell):
+    """A plain key gates the order. A key@action gates only that action and full acceptance."""
+    dependencies, actions = [], {}
+    if cell == "-":
+        return dependencies, actions
+    for token in cell.split():
+        key, suffix, action = token.partition("@")
+        if not re.fullmatch(r"\d{2,}(?:-\d{2,})+", key) or key in dependencies:
+            raise Unsafe("invalid-prerequisite")
+        if suffix:
+            if not re.fullmatch(r"[一-龥]{2,40}", action):
+                raise Unsafe("invalid-action-prerequisite")
+            actions[key] = action
+        dependencies.append(key)
+    if not dependencies:
+        raise Unsafe("missing-prerequisite")
+    return dependencies, actions
+
+
 def table():
     text = LEDGER.read_text("utf-8")
     packages = set(re.findall(r"^\| (\d+) [^|\n]+ \|", text.split("## 工作包矩阵")[1].split("### ")[0], re.M))
@@ -44,8 +63,11 @@ def table():
                 or rank not in set("12345678") or not outcome or status not in ("待办", "已验", "外部", "待决")):
             raise Unsafe("order-fields")
         assignments.extend(ids)
-        work[key] = dict(ids=ids, group=group, dependencies=[] if dependencies == "-" else dependencies.split(),
+        required, actions = prerequisites(dependencies)
+        work[key] = dict(ids=ids, group=group, dependencies=required,
                          rank=int(rank), status=status, outcome=outcome)
+        if actions:
+            work[key]["actionDependencies"] = actions
     if Counter(assignments) != Counter(leaves.keys()):
         raise Unsafe("order-coverage")
     for key, order in work.items():
@@ -61,11 +83,33 @@ def table():
     return work
 
 
+def can_begin(row, done):
+    """An annotated dependency never waives a different, whole-order prerequisite."""
+    return set(row["dependencies"]) - row.get("actionDependencies", {}).keys() <= done
+
+
+def waiting_actions(row, rows, exhausted=()):
+    return {key: action for key, action in row.get("actionDependencies", {}).items()
+            if key in exhausted or rows[key]["status"] != "已验"}
+
+
+def action_notice(row, rows, exhausted=()):
+    if not row.get("actionDependencies"):
+        return ""
+    waiting = waiting_actions(row, rows, exhausted)
+    detail = "、".join(f"{action}（等待 {key}）" for key, action in waiting.items())
+    restriction = ("未就绪的动作须停用，包括" + detail +
+                   "。只核独立路径及拒绝反例，逐成员交接缺口，整令不得标已验。") if detail else ""
+    return (restriction + "先读原节点“责任与前置”中允许独立办理的范围。逐动作核本人入口、正式来源、原回执和独立回读。"
+            "工程前置通过不授予权限。受托仍核逐应用委派，申请来源仍核原申请和并发裁决。"
+            "沿用原令及剩余预算，不重做已验独立动作。")
+
+
 def choose(orders, blocked):
+    done = {key for key, row in orders.items() if row["status"] == "已验"}
     def ready(item):
         key, row = item
-        return (key not in blocked and row["status"] == "待办"
-                and all(orders[dep]["status"] == "已验" for dep in row["dependencies"]))
+        return key not in blocked and row["status"] == "待办" and can_begin(row, done)
     ranked = sorted(filter(ready, orders.items()), key=lambda item: (item[1]["rank"], item[0]))
     return ranked[0][0] if ranked else None
 

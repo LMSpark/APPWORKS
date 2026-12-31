@@ -658,6 +658,115 @@ class Recovery(unittest.TestCase):
                 stage.assert_not_called()
             session.finish()
 
+    def test_action_annotations_preserve_graph_and_hard_prerequisites(self):
+        graph = orders.table()
+        expected = {"01-02-02-03": {"01-02-02-01": "申请审批路径"},
+                    "01-02-03-01": {"01-02-01-01": "正式绑定与受托管理"},
+                    "02-03-01": {"01-02-01-01": "受托管理"}}
+        self.assertEqual({k: v["actionDependencies"] for k, v in graph.items() if v.get("actionDependencies")},
+                         expected)
+        self.assertEqual((len(graph), sum(len(r["ids"]) for r in graph.values())), (173, 263))
+        for raw in ("01-02@", "01-02@受托@重复", "01-02@受托 01-02", "01-02 01-02@受托", "@受托"):
+            self.assertRaises(rt.Unsafe, orders.prerequisites, raw)
+        deps, actions = orders.prerequisites("01-02 01-03@仅受托")
+        mixed = dict(dependencies=deps, actionDependencies=actions)
+        self.assertFalse(orders.can_begin(mixed, {"01-03"}))
+        self.assertTrue(orders.can_begin(mixed, {"01-02"}))
+        for key, mapping in expected.items():
+            parent, action = next(iter(mapping.items()))
+            self.assertEqual(graph[key]["dependencies"], [parent])
+            rows = {key: dict(graph[key], status="待办"), parent: dict(graph[parent], status="外部")}
+            rows["other"] = dict(rows[key], actionDependencies={}, status="待办")
+            self.assertEqual(orders.choose(rows, {parent}), key)
+            self.assertIsNone(orders.choose(rows, {parent, key}))
+            state = dict(order="other", orderContract=delivery.order_contract(rows, key))
+            self.assertEqual(health.readiness(state, rows)["waitingActions"], {key: mapping})
+            with patch.object(delivery, "table", return_value=rows):
+                self.assertFalse(delivery.phase_exit(state, True, []))
+                state["order"] = key
+                self.assertIn(action, delivery.member_prompt(state))
+                rows[parent]["status"] = "已验"
+                self.assertFalse(orders.waiting_actions(rows[key], rows))
+                self.assertEqual(orders.waiting_actions(rows[key], rows, {parent}), mapping)
+                self.assertNotIn("未就绪", orders.action_notice(rows[key], rows))
+                self.assertIn("本人入口", orders.action_notice(rows[key], rows))
+
+    def test_action_order_and_review_cannot_accept_unfinished_path(self):
+        key, dep = "02-03-01", "01-02-01-01"
+        row = dict(status="已验", actionDependencies={dep: "受托管理"}, files=["notes/node.md"])
+        rows = {key: row, dep: dict(status="外部")}
+        files = [delivery.LOG, *row["files"]]
+        ledger = self.dir / "ledger.md"
+        ledger.write_text('<a id="new-proof"></a>', encoding="utf8")
+        report = dict(receipt="new-proof", result="candidate", increment="独立办理", failed=[],
+                      evidence=["notes/node.md"], message="docs: 核对独立办理", needed=[])
+        with (rt.Lock(self.dir) as lock, patch.object(delivery, "LEDGER", ledger),
+              patch.object(delivery, "checked_changes", return_value=(files, row)) as changes,
+              patch.object(delivery, "check_members"), patch.object(delivery, "plan_checks", return_value=[]),
+              patch.object(delivery, "table", return_value=rows)):
+            session = rt.Session(lock, self.dir)
+            session.update(order=key)
+            self.assertRaisesRegex(delivery.ReceiptGap, "missing-action-prerequisite",
+                                   delivery.validate_result, session, report, {})
+            row["status"] = "外部"
+            delivery.validate_result(session, dict(report, result="external"), {})
+            row["status"] = "已验"
+            changes.return_value = (files, None)
+            for special in (delivery.REVIEW, delivery.COVERAGE):
+                session.update(order=special)
+                self.assertRaisesRegex(rt.Unsafe, "review-missing-action-prerequisite",
+                                       delivery.validate_result, session, report, {})
+            changes.return_value = (files, row)
+            rows[dep]["status"] = "已验"
+            session.update(order=key, exhausted={dep: True})
+            self.assertRaises(delivery.ReceiptGap, delivery.validate_result, session, report, {})
+            session.update(exhausted={})
+            self.assertEqual(delivery.validate_result(session, report, {}), (files, []))
+            session.finish()
+
+    def test_only_relevant_proof_can_resume_action_once(self):
+        key, dep, other = "01-02-02-03", "01-02-02-01", "02-02-04"
+        rows = {k: dict(ids=[k], rank=1, status=status, dependencies=[])
+                for k, status in ((key, "外部"), (dep, "外部"), (other, "待办"))}
+        rows[key].update(dependencies=[dep], actionDependencies={dep: "申请审批路径"})
+        rows[dep]["ids"].append("01-02-02-02")
+        parent = "artifacts/acceptance/01-02-02-02.json"
+        own = "artifacts/acceptance/01-02-02-03.json"
+        foreign = "artifacts/acceptance/02-02-04.json"
+        with (rt.Lock(self.dir) as lock, patch.object(orders, "ROOT", self.dir),
+              patch.object(run, "ROOT", self.dir), patch.object(delivery, "table", return_value=rows),
+              patch.object(inputs, "confirm", return_value="unverified") as assess):
+            session = rt.Session(lock, self.dir)
+            (self.dir / parent).parent.mkdir(parents=True, exist_ok=True)
+            saved = delivery.external_inputs(rows[key], orders.watch([foreign]))
+            paths = [s["path"] for s in saved]
+            self.assertIn(parent, paths)
+            self.assertNotIn(foreign, paths)
+            prior = dict(scope=inputs.baseline(key, rows[key], saved), waitingActions=rows[key]["actionDependencies"])
+            session.update(coverage=True, blockers={key: saved}, screened={key: prior}, attempts={key: 1})
+            (self.dir / parent).write_text('{"proof":"early"}')
+            self.assertEqual(delivery.dispatch(session, {}), other)
+            assess.assert_not_called()
+            (self.dir / own).write_text('{"proof":"direct"}')
+            assess.return_value = "satisfied"
+            self.assertEqual(delivery.dispatch(session, {}), key)
+            self.assertEqual(assess.call_args.args[2], [own])
+            self.assertIn("申请审批路径", assess.call_args.args[4])
+            (self.dir / own).write_text("{}")
+            self.assertEqual(delivery.dispatch(session, {}), other)
+            assess.assert_called_once()
+            rows[dep]["status"] = "已验"
+            assess.return_value = "unverified"
+            self.assertEqual(delivery.dispatch(session, {}), other)
+            self.assertEqual(assess.call_args.args[2], [parent])
+            self.assertEqual(delivery.dispatch(session, {}), other)
+            self.assertEqual(assess.call_count, 2)
+            (self.dir / parent).write_text('{"proof":"confirmed"}')
+            assess.return_value = "satisfied"
+            self.assertEqual(delivery.dispatch(session, {}), key)
+            self.assertEqual(session.state["attempts"], {key: 1})
+            session.finish()
+
     def test_independent_order_not_starved(self):
         entries = {key: dict(rank=priority, status="待办", dependencies=[]) for key,priority in
                    [("01",1), ("02",3), ("03",8)]}

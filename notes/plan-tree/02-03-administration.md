@@ -14,6 +14,10 @@
 
 适用条件见[企业接入、会话、目录与配置](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-01)、[特殊管理应用运行绑定与本人入口](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-02)、[平台应用逐应用初始委派](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-03)、[企业使用申请、直授、开通与撤销](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-04)。
 
+**按动作核前置。** 企业内部组织、资料、配置、权限与脱敏规则、应用使用事项，按本企业、本人范围、原对象和原视图分别验证，无须等待初始委派。实际办理仍须会话、本人内部入口及本次原查询结果，配置维护资格不授予业务数据读权。首验只有内部许可时可办，受托失效也不连带停用。
+
+平台管理可先核目标来源、错绑拒绝、换人与迟到结果隔离。正式进入须由治理服务确认绑定及本人入口，受托还须部署方提供逐应用初始委派回读并确认现行委派。由甲切到乙时保持运行租户，重取乙的正式来源，甲的在途提交只在甲的原范围核验。
+
 ## 工作内容
 
 | 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |

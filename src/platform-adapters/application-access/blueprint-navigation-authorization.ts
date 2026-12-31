@@ -107,7 +107,7 @@ export async function findAvailableBlueprintEntryGrant(input: EntryGrantQuery): 
   if (record?.nodeId !== nodeId || record.projectId !== input.projectId || !isBlueprintEntryPublished(record)) return undefined
   const {grants, paused} = indexBlueprintNavigationGrants(items, [record])
   const grant = grants.get(nodeId)
-  if (!grant || paused.has(nodeId)) return undefined
+  if (!grant || paused.has(nodeId) || !matchesBlueprintParent(record, grant.parentNodeId)) return undefined
   const seen = new Set([nodeId])
   let id = record.parentNodeId
   while (!isRootBlueprintParent(id) && id !== navigationRootId) {
@@ -117,10 +117,10 @@ export async function findAvailableBlueprintEntryGrant(input: EntryGrantQuery): 
     const parent = await input.readBlueprintNode({projectId:record.projectId, nodeId:id, assertCurrent})
     assertCurrent()
     if (parent?.nodeId !== id || parent.projectId !== record.projectId || isBlueprintNodeInMaintenance(parent)) return undefined
-    // 可选的 prowid 被裁剪时也会解码为空，不能据此断言已到根。
-    if (!parent.parentNodeId && typeof parent.source['prowid'] !== 'string') return undefined
+    // 菜单可漏层。按本次原节点查询核实该祖先，不能从缺失的父键推断已到根。
     const declaredParent = grants.get(id)?.parentNodeId
-    if (declaredParent !== undefined && declaredParent !== parent.parentNodeId) return undefined
+    if (!matchesBlueprintParent(parent, declaredParent)) return undefined
+
     id = parent.parentNodeId
   }
   return paused.has(id) ? undefined : grant
@@ -170,4 +170,12 @@ export async function verifyLowcodeNativeApplicationPlan(command: Readonly<{
 export function isVuePageNode(record: ProjectBlueprintRecord): boolean {
   return record.kind !== 'unknown' && record.navigation?.target?.startsWith('vue:') === true &&
     projectNodeDeliveryKind(record) === 'system-page'
+}
+
+/** 授权菜单可不带父键。蓝图叶节点和祖先解码为空时，都必须有明确的根标记。 */
+function matchesBlueprintParent(record: ProjectBlueprintRecord, declared: string | undefined): boolean {
+  if (declared !== undefined && declared !== record.parentNodeId) return false
+  if (record.parentNodeId) return true
+  const source = record.source['prowid']
+  return typeof source === 'string' && isRootBlueprintParent(source)
 }

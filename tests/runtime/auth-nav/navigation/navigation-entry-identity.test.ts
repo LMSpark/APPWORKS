@@ -359,3 +359,80 @@ it.each(['cfg:orders','vue:/orders'] as const)('keeps internal calls and mode co
     expect([...readLowcodeBusinessHomeCandidates(projection)]).toEqual([])
   }
 })
+
+function grantLeavesWithoutParent(): void {
+  const {TopMenus, LeftMenus} = menu().Result
+  const items = LeftMenus.map(({id, SysId, NavigationUrl, conId, status}) => ({id, SysId, NavigationUrl, conId, status}))
+  vi.spyOn(lowcodeHttp, 'request').mockResolvedValue({Code: 200, Result: {TopMenus, LeftMenus: items}})
+}
+
+it.each(['ORDER', 'NATIVE'])('refuses a missing parent on leaf %s when the menu supplies no pid', async nodeId => {
+  const original = records.find(row => row.nodeId === nodeId)
+  if (!original) throw Error('missing leaf')
+  grantLeavesWithoutParent()
+  const files = vi.fn(async () => ['[]', '', ''])
+  const manifest = vi.spyOn(lowcodeApi.design, 'readFileBytes').mockRejectedValue(Error('unexpected publication request'))
+  let saved = records
+  const readBlueprintNode = vi.spyOn(runtimeSpace, 'readLowcodeSavedBlueprintNode').mockImplementation(async input =>
+    saved.find(row => row.nodeId === input.nodeId && row.projectId === input.projectId))
+  const config = (id: string) => resolveLowcodePageNavigationReceipt({
+    projectId: 'APP', nodeId: id, pageId: 'orders', mainScenarioId: 'WORK', scenarioIds: ['WORK'],
+  }, files)
+  const native = () => verifyLowcodeNativeApplicationPlan({
+    projectId: 'APP', nodeId: 'NATIVE', scenarioId: 'WORK', routePath, assertCurrent, readBlueprintNode,
+  })
+  const accept = async () => {
+    if (nodeId === 'ORDER') expect((await config(nodeId)).state).toBe('MANIFEST_MISSING')
+    else await expect(native()).resolves.toBeUndefined()
+  }
+  await accept()
+  const leaf = {...original.source}
+  delete leaf['prowid']
+  const withoutParent = decodeProjectBlueprintRows([leaf])
+  saved = [...records.filter(row => row.nodeId !== nodeId), ...withoutParent]
+  if (nodeId === 'ORDER') expect((await config(nodeId)).state).toBe('BLUEPRINT_ONLY')
+  else await expect(native()).rejects.toThrow('NATIVE_DATASET_PLAN_NAVIGATION_UNAUTHORIZED')
+  expect(files).not.toHaveBeenCalled()
+  expect(manifest).not.toHaveBeenCalled()
+  expect((await config('READY')).state).toBe('MANIFEST_MISSING')
+  saved = [...records.filter(row => row.nodeId !== nodeId), ...decodeProjectBlueprintRows([{...leaf, prowid: '000000'}])]
+  await accept()
+  saved = records
+  await accept()
+})
+
+it('discards the configuration read when the leaf loses its parent between two menu reads without pid', async () => {
+  const original = records.find(row => row.nodeId === 'ORDER')
+  if (!original) throw Error('missing ORDER')
+  grantLeavesWithoutParent()
+  let lost = false
+  const source = {...original.source, VersionId: 'r=1;s=1;t=1;m=1'}
+  const [projected] = decodeProjectBlueprintRows([{...source, prowid: undefined}])
+  vi.spyOn(runtimeSpace, 'readLowcodeSavedBlueprintNode').mockImplementation(async input =>
+    input.nodeId === 'ORDER' ? (lost ? projected : {...original, source}) : records.find(row => row.nodeId === input.nodeId))
+  const manifest = await createPageToolPublicationManifest({pageId: 'orders', files: [
+    {fileName: 'rule.json', version: 1, text: '[]'},
+    {fileName: 'script.js', version: 1, text: ''},
+    {fileName: 'style.css', version: 1, text: ''},
+  ], pagedata: [{scenarioId: 'WORK', version: 1, sourceRevision: 'proof', text: '{"scenarioId":"WORK","tables":{}}'}]})
+  vi.spyOn(lowcodeApi.design, 'readFileBytes').mockResolvedValue(new TextEncoder().encode(JSON.stringify(manifest)))
+  const files = vi.fn(async () => ['[]', '', ''])
+  const open = () => resolveLowcodePageNavigationReceipt({
+    projectId: 'APP', nodeId: 'ORDER', pageId: 'orders', mainScenarioId: 'WORK', scenarioIds: ['WORK'],
+  }, files)
+  files.mockImplementationOnce(async () => {
+    lost = true
+    return ['[]', '', '']
+  })
+  const stale = await open()
+  expect(stale.state).toBe('BLUEPRINT_ONLY')
+  expect(stale.publication).toBeUndefined()
+  expect(stale.files).toBeUndefined()
+  expect(files).toHaveBeenCalledTimes(1)
+  lost = false
+  const fresh = await open()
+  expect(fresh.state).toBe('READY')
+  lost = true
+  await expect(fresh.recheck?.()).resolves.toMatchObject({state: 'BLUEPRINT_ONLY'})
+  expect(files).toHaveBeenCalledTimes(2)
+})

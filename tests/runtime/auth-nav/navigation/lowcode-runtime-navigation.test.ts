@@ -1350,7 +1350,7 @@ describe('D99 working Plan navigation admission uses formal node and current aut
   const nodeId = 'B9EB9A416B3AFC711E3787399368D247'
   const routePath = '/features/integration/mp-open/ui/application-page'
   const target = `vue:${routePath}`
-  const leaf = {...record({nodeId, name: '审批', title: '审批', target, scenarioId: nodeId}), projectId}
+  const leaf = {...record({nodeId, parentNodeId: `ROOT-${projectId}`, name: '审批', title: '审批', target, scenarioId: nodeId}), projectId}
   const readBlueprintNode = vi.fn<() => Promise<typeof leaf | undefined>>()
   const command = {projectId, nodeId, scenarioId: nodeId, routePath, assertCurrent: () => undefined, readBlueprintNode}
   const item = {id: nodeId, target, targetKind: 'vue' as const, formKey: nodeId, children: []}

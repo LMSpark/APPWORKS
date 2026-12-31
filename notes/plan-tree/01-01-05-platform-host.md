@@ -34,6 +34,8 @@
 
 **接收对照。** 分别记录甲用 X、乙用 X、甲用 Y 的实际启用依据、配置结果、页面版本和模型来源。前两次固定应用定义，改变运行企业，核同键隔离；第一和第三次固定企业，改变应用，核同一公共能力的两个消费者。单独停用乙的 X 后验证其已开和新开入口，甲的两个应用仍按自己的有效组合运行。
 
+2026-12-31　[叶节点入口](../../src/platform-adapters/application-access/blueprint-navigation-authorization.ts#L110)以当前人的正式菜单与原次蓝图共同核验。菜单不带父键时，当前叶节点与逐级祖先都要能证明父链。缺失的字段不充当显式根。正常的空串根、约定根标记和完整父链保留。平台集成负责人接收本地结果，部署方仍须提供对应企业的正式应用版本与启用配置。
+
 实现分工见[项目合同 · platform-host](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#platform-host)。按各应用及当前企业装配会话、入口和执行能力。平台适配提供执行能力，数据空间承接业务读写。
 
 每次运行取得正确配置、正式来源、执行能力与版本。由[03-05 应用交付与工单联验](03-05-release.md)复验。
@@ -47,6 +49,8 @@
 参与的数据交接见[企业接入、审核与开通](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-01)、[认证前入口与人员会话](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-02)、[平台管理应用绑定租户](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-03)、[企业资料和配置](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-04)、[企业组织、岗位、人员和任职](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-05)、[企业发现及使用应用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-06)、[企业资源引用和使用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-07)、[应用配置](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-09)、[标准组件及公共能力平台化](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-18)、[数据、文件与命令的原次结果](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-23)、[外部业务能力](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-30)、[运行、问题定位和恢复](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-31)、[同一非投标应用的端到端交付](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-32)、[应用创建宿主与数据宿主分离](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-33)。
 
 ## 验收标准
+
+2026-12-31　[验证实际使用](../../tests/runtime/auth-nav/navigation/navigation-entry-identity.test.ts#L369)。旧用例只覆盖中间节点缺证。配置页与原生入口新增反例均在修前失败。修复后四文件 257 例通过，含迟回、拒绝、同级入口和独立重开。[过程及恢复](../data-space-retirement-ledger.md#appworks-platform-host-20261231-219)。企业甲用 X、乙用 X、甲用 Y 的正式入口、服务配置、实际页面和独立签收未验，按同次运行身份取得正式配置和版本后重验。
 
 2026-12-16 第 746 批（01-01-05-03）。[同页同键的三组调用](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L275)共用页面标识、场景、模型与行键 K，按甲 X、乙 X、甲 Y、重开甲 X 逐次创建页面实例。核对模型实际资源、请求企业与应用、返回行。甲 X 的迟到响应未覆盖乙 X，甲 Y 下请求 X 在读取模型前失败。重开后旧实例刷新均未派发。此处使用夹具提供执行域和模型来源，未验证正式启用版本、导航入口、实际渲染与实服数据，仍须按同一组合逐项取证。
 

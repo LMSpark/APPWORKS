@@ -6,7 +6,7 @@
  */
 import {RequestState, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import type {ActionExecutionContext, ActionExecutionScope, MessageRowAction} from './action-types'
-import {createActionNotifier, interpolate, resolveActionDataCapabilities} from './executor-helpers'
+import {messageReadBlock, createActionNotifier, interpolate, resolveActionDataCapabilities} from './executor-helpers'
 
 import {resolveDataViewRow} from '../../components/containers/support/scope/row-mirror-sync'
 
@@ -31,12 +31,12 @@ export function captureMessageTarget(desc: MessageRowAction, ctx: ActionExecutio
   const view = resolveActionDataCapabilities(dataViewKey,ctx).dataSource
   const input = target === 'scope' ? scope?.row : view?.currentRowExplicit ? view.currentRow : undefined
   const row = view && input && originalRow(view,input)
-  if (!view || !row || view.destroyed) return () => false
+  if (!view || !row || messageReadBlock(view)) return () => false
   const state = view.requestState, keys = view.effectivePkFields.map(field => ({field,value:row[field]}))
   const query = state === RequestState.Loaded ? view.captureReadResult() : undefined
   const text = formatRowMessage(view,row,desc)
   return (current: DataView | null) => {
-    if (current !== view || view.destroyed || view.requestState !== state || desc.dataViewKey !== dataViewKey
+    if (current !== view || messageReadBlock(view) || view.requestState !== state || desc.dataViewKey !== dataViewKey
       || desc.target !== target || desc.message !== message || desc.messageType !== messageType
       || fields?.length !== desc.messageFields?.length || fields?.some((field,i) => field !== desc.messageFields?.[i])
       || (target === 'scope' ? scope?.row : view.currentRowExplicit ? view.currentRow : null) !== input || originalRow(view,input) !== row) return false
@@ -52,7 +52,7 @@ export function executeMessageRow(desc: MessageRowAction, ctx: ActionExecutionCo
   execution: Readonly<{scope: ActionExecutionScope | undefined; confirmed?: (view: DataView | null) => boolean}>): boolean {
   const notifier = createActionNotifier(ctx,desc)
   const {dataSource:view} = resolveActionDataCapabilities(desc.dataViewKey,ctx)
-  if (!view || view.destroyed) {
+  if (!view || messageReadBlock(view)) {
     if (desc.emptyMessage) notifier.notify('warning',desc.emptyMessage)
     return false
   }

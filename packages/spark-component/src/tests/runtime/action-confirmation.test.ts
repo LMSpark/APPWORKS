@@ -321,7 +321,46 @@ it('allows an omitted optional route JSON value without accepting a missing requ
   expect(invokeHostCommand).toHaveBeenLastCalledWith('inspect',{source:{key:0}})
 })
 
-async function openConfirmTickets(): Promise<{view: DataView; destroy: () => void}> {
+it.each(['current','scope'] as const)('withdraws %s messages while the original read is unavailable',async target=>{
+  let fail=false
+  const {view,destroy}=await openConfirmTickets(()=>fail)
+  try {
+    const row=view.rows[0]
+    if(!row) throw Error('missing row')
+    view.setCurrentRow(row)
+    const scope={row}
+    const service=buildPageService(createRouter({history:createMemoryHistory(),routes:[]}))
+    const show=vi.spyOn(service,'showMessage').mockImplementation(()=>{})
+    const desc={action:'message-row' as const,target,dataViewKey:'Ticket@default',message:'record:{name}',then:{action:'show-message' as const,message:'continued'}} as const
+    const run=()=>executeActionDescriptor(desc,{getDataSet:()=>view.dataSet??null,resolveView:()=>view,getPageService:()=>service,getRouter:()=>null},{scope})
+    await run()
+    expect(show.mock.calls.map(([text])=>text)).toContain('record:A')
+    show.mockClear()
+    fail=true
+    await view.refresh()
+    expect(view.loadingError?.message).toContain('query denied')
+    expect(view.rows[0]).toBe(row)
+    await run()
+    expect(show.mock.calls.map(([text])=>text).filter(text=>text==='continued'||text.startsWith('record:'))).toEqual([])
+    expect(show).toHaveBeenCalledWith('读取失败，请重新查询','warning')
+    fail=false
+    const retry=view.refresh()
+    show.mockClear()
+    await run()
+    expect(show.mock.calls.map(([text])=>text).filter(text=>text==='continued'||text.startsWith('record:'))).toEqual([])
+    expect(show).toHaveBeenCalledWith('正在读取，请稍后查看','warning')
+    await retry
+    const fresh=view.rows[1]
+    if (!fresh) throw Error('missing new row')
+    view.setCurrentRow(fresh)
+    scope.row=fresh
+    show.mockClear()
+    await run()
+    expect(show.mock.calls.map(([text])=>text)).toEqual(['record:B','continued'])
+  }finally{destroy()}
+})
+
+async function openConfirmTickets(failed?:()=>boolean): Promise<{view: DataView; destroy: () => void}> {
   const dataSet = SparkData.createDataSet({
     dataSetName: 'Tickets', scenarioId: 'SCENE',
     tables: {Ticket: {
@@ -335,10 +374,13 @@ async function openConfirmTickets(): Promise<{view: DataView; destroy: () => voi
   const identity = {scenarioId: 'SCENE', metaName: 'Ticket'}
   const table = new DataSpaceQueryTable(identity)
   const rows = view.rows.map(row => ({...row, lingma_sys_params: {r: [], e: ['name', 'parentId'], d: true, h: [], m: []}}))
-  view.bindQueryExecutor({executeQuery: async () => new DataSpaceQueryContext({
+  view.bindQueryExecutor({executeQuery: async () => {
+    if (failed?.()) throw Error('query denied')
+    return new DataSpaceQueryContext({
     identity, scope: 'fixture', readScope: () => 'fixture',
     snapshot: table.applyResult({Result: {primaryKeyField: 'id', allowAdd: true, data: {Items: rows, Count: rows.length}}}),
-  })})
+    })
+  }})
   await view.loadFromServer()
   return {view, destroy: () => dataSet.destroy()}
 }

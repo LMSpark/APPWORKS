@@ -33,6 +33,8 @@
 
 接收与协作节点为[04-03 页面动作、回传与退出](04-03-actions.md)、[05-01 组件能力与实例隔离](05-01-catalog.md)。
 
+[行消息读取状态](../../packages/spark-component/src/page/actions/executor-helpers.ts#L640)由按钮和执行器共同核对。读取失败后禁止展示原行消息和继续办理，重试期间提示等待，重读成功后只展示本次可读字段。本批由组件交互负责人主责，页面动作与回传负责人、组件能力负责人接收。信息展示已按指定视图和字段读取复核正常值、零值、空值、脱敏、隐藏及读取失败，选择与定位已按显式当前行、选中键、空选、过滤翻页和撤权复核，动作与反馈已按确认取消、换行换键、连击、缺少页面服务、失败、部分完成、待核和已确认复核。实际调用入口为[页面模型视图绑定](../../tests/runtime/page/runtime/page-model-view-binding.test.ts#L50)、[表格选择展示](../../tests/ui/renderer/data-table/renderer-table-select.test.ts#L134)、[显式选择动作](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L209)、[选择字段生命周期](../../tests/ui/field/choice/field-select-lifecycle.test.ts#L169)、[行按钮回调](../../tests/ui/renderer/layout/button-row-callback.test.ts#L43)、[工具栏动作](../../tests/ui/renderer/layout/renderer-toolbar.test.ts#L780)、[动作确认](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L699)和[保存恢复](../../tests/runtime/page/save-dataset-recovery.test.ts#L155)。本地工程范围已验，正式服务回执、部署版本、实际页面启用和业务签收未验；恢复首项为责任方按同一应用、场景、视图、原操作键和本人入口独立重开，核正式结果后再由接收方签收。
+
 ### 需求与源码覆盖
 
 | WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
@@ -75,7 +77,7 @@
 
 2026-12-25 公共包连续落地（05-02-02，本地验证）。[文件字段缺页面服务](../../packages/spark-component/src/tests/runtime/file-field-actions.test.ts#L21)与[选择器缺选择服务](../../packages/spark-component/src/tests/runtime/selector-field-actions.test.ts#L5)改为明确失败，不再静默返回空结果。根测试 `--maxWorkers=3` 954 文件 21,034 项通过。未验实服。
 
-2026-12-25 公共包连续落地（05-02-04，本地验证）。[缺页面服务、路由或弹窗的动作](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L638)给出明确失败，不再静默返回。根测试 `--maxWorkers=3` 953 文件 21,031 项通过。未验实服。
+2026-12-25 公共包连续落地（05-02-04，本地验证）。[缺页面服务、路由或弹窗的动作](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L680)给出明确失败，不再静默返回。根测试 `--maxWorkers=3` 953 文件 21,031 项通过。未验实服。
 
 2026-12-25 公共包连续落地（05-02-04，本地验证）。[无视图刷新按钮](../../tests/ui/renderer/layout/renderer-toolbar.test.ts#L1029)给出明确失败提示。定向工具栏 45 项通过。根测试 `--maxWorkers=3` 953 文件 21,016 项通过。未验实服。
 
@@ -83,19 +85,19 @@
 
 2026-12-24 公共包连续落地（05-02-04，本地验证）。[工具栏连击反例](../../tests/ui/renderer/layout/renderer-toolbar.test.ts#L916)在首次宿主命令尚未返回时再次点击，仍只派发原键一次。反例先写后跑，现状已锁住发起按钮，未改生产路径。定向工具栏 42 项通过。根测试 `--maxWorkers=3` 953 文件 20,992 项通过。未验实服。
 
-2026-12-24 公共包连续落地（05-02-03，本地验证）。[过滤或翻页丢掉显式行](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L649)后，当前行 discard 与表单提交零派发，自动首选行上的草稿不被当前行撤销带走。原行仍在结果中时只按原键提交和撤销；撤写许可后表单提交零派发。反例先失败后修正夹具，未改生产路径。根测试 `--maxWorkers=3` 953 文件 20,990 项通过。未验实服。
+2026-12-24 公共包连续落地（05-02-03，本地验证）。[过滤或翻页丢掉显式行](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L689)后，当前行 discard 与表单提交零派发，自动首选行上的草稿不被当前行撤销带走。原行仍在结果中时只按原键提交和撤销；撤写许可后表单提交零派发。反例先失败后修正夹具，未改生产路径。根测试 `--maxWorkers=3` 953 文件 20,990 项通过。未验实服。
 
-2026-12-24 公共包连续落地（05-02-03，本地验证）。[宿主命令禁用](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L571)和[导航禁用](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L626)在自动首选时成立，显式当前行后解除。[新增继承](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L583)不把自动当前行当父行。[过滤或翻页](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L601)丢掉显式父行后继承和宿主命令零派发。未验实服。
+2026-12-24 公共包连续落地（05-02-03，本地验证）。[宿主命令禁用](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L611)和[导航禁用](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L666)在自动首选时成立，显式当前行后解除。[新增继承](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L623)不把自动当前行当父行。[过滤或翻页](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L641)丢掉显式父行后继承和宿主命令零派发。未验实服。
 
 2026-12-24 公共包连续落地（05-02-03，本地验证）。[工具栏多选反例](../../tests/ui/renderer/layout/renderer-toolbar.test.ts#L865)在自动勾选时删除选择零派发；显式勾选无权行仍禁用；显式勾选许可行后只删原键一次。未验实服。
 
-2026-12-24 公共包连续落地（05-02-03，本地验证）。[动作能力解析](../../packages/spark-component/src/page/actions/executor-helpers.ts#L376)的 `selectedRows` 只返回显式选择；自动首选对外为空。[触发行与当前行不同](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L555)时按声明删除触发行 A，当前行仍为 B。未验实服。
+2026-12-24 公共包连续落地（05-02-03，本地验证）。[动作能力解析](../../packages/spark-component/src/page/actions/executor-helpers.ts#L376)的 `selectedRows` 只返回显式选择；自动首选对外为空。[触发行与当前行不同](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L595)时按声明删除触发行 A，当前行仍为 B。未验实服。
 
-2026-12-24 公共包连续落地（05-02-03，本地验证）。[剩余当前行动作](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L413)在过滤或翻页丢掉显式行后，set-field、navigate、message-row、move 零派发；许可仍在时只按原键派发一次。[选中集撤权](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L499)后 selected delete/patch 零派发。行内触发行仍用本次点击行。未验实服。
+2026-12-24 公共包连续落地（05-02-03，本地验证）。[剩余当前行动作](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L453)在过滤或翻页丢掉显式行后，set-field、navigate、message-row、move 零派发；许可仍在时只按原键派发一次。[选中集撤权](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L539)后 selected delete/patch 零派发。行内触发行仍用本次点击行。未验实服。
 
-2026-12-24 公共包连续落地（05-02-03，本地验证）。[选中集复核](../../packages/spark-data/src/tests/data-view/data-view-selection-origin.test.ts#L90)在刷新丢掉部分行后只保留仍在结果中的显式原键。[过滤或翻页选中反例](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L286)随后 selected delete/patch 零派发；剩余原键只派发一次。[显式当前行撤权](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L327)后 delete/patch 零派发。未验实服。
+2026-12-24 公共包连续落地（05-02-03，本地验证）。[选中集复核](../../packages/spark-data/src/tests/data-view/data-view-selection-origin.test.ts#L90)在刷新丢掉部分行后只保留仍在结果中的显式原键。[过滤或翻页选中反例](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L326)随后 selected delete/patch 零派发；剩余原键只派发一次。[显式当前行撤权](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L367)后 delete/patch 零派发。未验实服。
 
-2026-12-24 公共包连续落地（05-02-03，本地验证）。[显式选择来源](../../packages/spark-data/src/tests/data-view/data-view-selection-origin.test.ts#L60)在再次自动定位后仍保留原行和草稿；原行离开结果集后回到自动指针。[过滤或翻页反例](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L141)随后 delete/patch/host-command 零派发。未验实服。
+2026-12-24 公共包连续落地（05-02-03，本地验证）。[显式选择来源](../../packages/spark-data/src/tests/data-view/data-view-selection-origin.test.ts#L60)在再次自动定位后仍保留原行和草稿；原行离开结果集后回到自动指针。[过滤或翻页反例](../../tests/runtime/data-view/explicit-selection-actions.test.ts#L181)随后 delete/patch/host-command 零派发。未验实服。
 
 2026-12-19 第 1158 批（05-02-03，本地验证）。工作包 02。[表格](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L478)在渲染后核原绑定代次和视图存活状态，用此刻当前行同步高亮，屏蔽同步产生的原生回调。[定位、清空与点击](../../packages/spark-component/src/tests/runtime/table-current-row.test.ts)仅点击分派一次。[应用目录](../../tests/runtime/application/application-manager/application-address-settings.test.ts#L87)程序定位 APP-2 后立即打开 APP-1，最终当前行和唯一打开地址均为 APP-1。未验实服。
 

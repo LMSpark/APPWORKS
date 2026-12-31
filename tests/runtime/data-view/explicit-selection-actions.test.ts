@@ -9,6 +9,46 @@ const TREE_KEY = 'SCENE@Tickets@default' as DataViewKey
 
 type OrderPermission = Readonly<{allowDelete: boolean; allowWrite: boolean}>
 
+it.each(['current','scope'] as const)('withdraws %s messages while the original read is unavailable',async target=>{
+  let fail=false
+  const {view,destroy}=await openOrders(()=>{if(fail) throw Error("query denied");return {allowWrite:true,allowDelete:true}})
+  try {
+    const row=view.rows[0]
+    if(!row) throw Error('missing row')
+    view.setCurrentRow(row)
+    const scope={row}
+    const service=actionContext(view).getPageService()
+    const show=vi.spyOn(service,'showMessage').mockImplementation(()=>{})
+    const desc={action:'message-row' as const,target,dataViewKey:VIEW_KEY,message:'record:{assignee}',then:{action:'show-message' as const,message:'continued'}} as const
+    const run=()=>executeActionDescriptor(desc,{getDataSet:()=>view.dataSet??null,resolveView:()=>view,getPageService:()=>service,getRouter:()=>null},{scope})
+    await run()
+    expect(show.mock.calls.map(([text])=>text)).toContain('record:first')
+    show.mockClear()
+    fail=true
+    await view.refresh()
+    expect(view.loadingError?.message).toContain('query denied')
+    expect(view.rows[0]).toBe(row)
+    await run()
+    expect(show.mock.calls.map(([text])=>text).filter(text=>text==='continued'||text.startsWith('record:'))).toEqual([])
+    expect(isActionDescriptorDisabled(desc,view,scope)).toBe(true)
+    expect(show).toHaveBeenCalledWith('读取失败，请重新查询','warning')
+    fail=false
+    const retry=view.refresh()
+    show.mockClear()
+    await run()
+    expect(show.mock.calls.map(([text])=>text).filter(text=>text==='continued'||text.startsWith('record:'))).toEqual([])
+    expect(show).toHaveBeenCalledWith('正在读取，请稍后查看','warning')
+    await retry
+    const fresh=view.rows[1]
+    if (!fresh) throw Error('missing new row')
+    view.setCurrentRow(fresh)
+    scope.row=fresh
+    show.mockClear()
+    await run()
+    expect(show.mock.calls.map(([text])=>text)).toEqual(['record:second','continued'])
+  }finally{destroy()}
+})
+
 async function openOrders(readPermission?: () => OrderPermission): Promise<{view: DataView; destroy: () => void}> {
   const dataSet = SparkData.createDataSet({
     dataSetName: 'Orders', scenarioId: 'SCENE',

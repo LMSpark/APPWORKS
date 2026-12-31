@@ -47,7 +47,7 @@ import {
   interpolate,
   createActionNotifier,
   confirmIfNeeded,
-  isActionDescriptorPermitted, discardBlockReason,
+  isActionDescriptorPermitted, discardBlockReason, messageReadBlock,
   isDataSetSavePermitted,
   isRowLike,
   resolveActionDataCapabilities,
@@ -396,6 +396,7 @@ function actionExecutionBlock(
   const denied = `后端权限不允许执行 ${descriptor.action}`
   if (descriptor.action === 'save-dataset') return isDataSetSavePermitted(descriptor, ctx) ? undefined : denied
   const { dataSource } = resolveActionDataCapabilitiesForGuard(descriptor, ctx)
+  if (descriptor.action === 'message-row' && dataSource) return messageReadBlock(dataSource)
   const pending = descriptor.action === 'discard-changes' && dataSource ? discardBlockReason(dataSource) : undefined
   return pending ?? (isActionDescriptorPermitted(descriptor, dataSource, scope) ? undefined : denied)
 }

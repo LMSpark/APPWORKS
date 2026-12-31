@@ -21,7 +21,7 @@
  * 10. ActionDescriptor 禁用判断 — isActionDescriptorDisabled
  */
 import {resolveDataViewRow} from '../../components/containers/support/scope/row-mirror-sync'
-import {hasDetachedCreateDrafts,
+import {hasDetachedCreateDrafts, RequestState,
   isDataRow,
   nodeInputProps,
   type DataView,
@@ -636,6 +636,24 @@ export function resolveSetFieldRowId(action: SetFieldAction, view: DataView | nu
   return resolveRowId(row, view.primaryKey)
 }
 
+/** 行消息只展示本次可用结果。请求受阻不等同于后端撤权。 */
+export function messageReadBlock(view: DataView): string | undefined {
+  if (view.destroyed) return '原视图已释放'
+  if (view.readDenial) return '当前记录已不可读'
+  const state = view.requestState
+  switch (state) {
+    case RequestState.Preparing:
+    case RequestState.Loading: return '正在读取，请稍后查看'
+    case RequestState.Failed: return '读取失败，请重新查询'
+    case RequestState.Idle:
+    case RequestState.Loaded: return view.loadingError ? '读取失败，请重新查询' : undefined
+    default: {
+      const unknownState: never = state
+      throw Error(`未知读取状态 ${unknownState}`)
+    }
+  }
+}
+
 /**
  * 判断一个声明式动作在当前视图和行作用域中是否获得后端最终权限。
  * UI 动作与只读刷新不制造数据 mutation；所有数据 mutation 均失败关闭。
@@ -714,6 +732,7 @@ export function isActionDescriptorDisabled(
   scope?: ActionExecutionScope,
 ): boolean {
   if (!isActionDescriptorPermitted(descriptor, view, scope)) return true
+  if (descriptor.action === 'message-row' && (!view || messageReadBlock(view))) return true
   if (!view) return false
 
   const disabledWhenRow = 'disabledWhenRow' in descriptor ? descriptor.disabledWhenRow : undefined

@@ -9,7 +9,7 @@ import {ref, shallowRef, toRaw} from 'vue'
 import {isDataRow, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import {isAppAuthRelationId, isAppAuthTextKey} from '@/platform-adapters/resources/system/application-authorization/authorization-identity'
 import {type captureAppAuthSession, assertAppAuthUpdate, commitAppAuthRecord, formatRequestedAt, readAppAuthRelation, captureAppAuthReceipt, type PendingAppAuthReceipt,
-  type ConfirmedAppAuthDecision} from '../model/enterprise-app-auth-application-model'
+  type AppAuthReviewDecision, type AppAuthWriteStatus, type ConfirmedAppAuthDecision} from '../model/enterprise-app-auth-application-model'
 
 /** Single-call bindings supplied by the native review entry after it resolves both formal views. */
 type ReviewOptions = {
@@ -34,6 +34,13 @@ type ReviewRecord = {
   listRow: DataRow
   assertList: () => void
   read?: {row: DataRow; assertCurrent: () => void; editComment: boolean; originalComment: unknown; disconnect: () => void}
+}
+
+function writeStatusForDecision(decision: AppAuthReviewDecision): AppAuthWriteStatus {
+  switch (decision) {
+    case 'approve': return 'APPROVED'
+    case 'reject': return 'REJECTED'
+  }
 }
 
 const pendingScopeFields = ['auth_status', 'source_ent', 'request_type'] as const
@@ -166,10 +173,10 @@ export function createAppAuthReview({list, audit, isCurrent, hasOriginalViews, o
     }
   }
 
-  async function decide(status: unknown): Promise<void> {
+  async function decide(decision: AppAuthReviewDecision): Promise<void> {
     const record = active.value, read = record?.read
     if (!record || !read || !owns(record) || !ready.value || busy.value || audit.hasUnconfirmedSave) return
-    if (status !== 'INITIALIZING' && status !== 'REJECTED') return
+    const status = writeStatusForDecision(decision)
     busy.value = true
     error.value = ''
     try {
@@ -185,7 +192,7 @@ export function createAppAuthReview({list, audit, isCurrent, hasOriginalViews, o
       const {entShortName, userId, authenticationIsCurrent} = record.actor
       if (entShortName !== record.publisher) throw Error('原审核来源范围已失效')
       const draft = read.editComment ? audit.getEditingRow(record.id)?.['review_comment'] : undefined
-      const comment = status === 'REJECTED' && typeof draft === 'string' ? draft.trim() : ''
+      const comment = decision === 'reject' && typeof draft === 'string' ? draft.trim() : ''
       const nextComment = comment || read.originalComment
       const writesComment = read.editComment && !Object.is(nextComment, read.originalComment)
       const details = readableDetails(audit, read.row)
@@ -209,7 +216,7 @@ export function createAppAuthReview({list, audit, isCurrent, hasOriginalViews, o
       audit.updateEditingValue(record.id, 'auth_status', status)
       audit.updateEditingValue(record.id, 'operator', userId)
       const confirmed: ConfirmedAppAuthDecision = {...record.target, entShortName, userId, authenticationIsCurrent, relationId: record.id,
-        decision: status === 'INITIALIZING' ? 'approve' : 'reject', ...(writesComment ? {submittedComment: comment} : {})}
+        decision, ...(writesComment ? {submittedComment: comment} : {})}
       const result = await commitAppAuthRecord(audit, record.id, () => {
         if (!owns(record) || !authenticationIsCurrent()) throw Error('原审核会话已失效')
         record.assertList()
@@ -292,7 +299,7 @@ export function createAppAuthReview({list, audit, isCurrent, hasOriginalViews, o
     }
   }
 
-  return {formatRequestedAt, originalComment, canAudit, open, close, decide, verifyOriginalReceipt, state: () => ({
+  return {formatRequestedAt, originalComment, canAudit, open, close, approve: () => decide('approve'), reject: () => decide('reject'), verifyOriginalReceipt, state: () => ({
     recordId: active.value?.id, ready: ready.value, loading: loading.value, busy: busy.value,
     commentEditable: active.value?.read?.editComment === true, error: reload.message.value || error.value, unconfirmed: audit.hasUnconfirmedSave,
     verifyReceipt: audit.hasUnconfirmedSave,

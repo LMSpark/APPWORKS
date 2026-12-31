@@ -18,6 +18,12 @@ export const APP_AUTH_SCENARIOS = {
   review: 'C06D41607B6258106F35A0A319B71804',
 } as const
 
+/** 审核调用方提交的命令，不等同于初始化阶段的关系状态。 */
+export type AppAuthReviewDecision = 'approve' | 'reject'
+
+/** 应用授权关系当前允许由前端办理写入的正式状态值。 */
+export type AppAuthWriteStatus = 'APPROVED' | 'REJECTED' | 'CANCELLED' | 'PENDING'
+
 /** 已确认的一次新增提交。关系键缺失时，由页面呈现已确认且无法精确读取。 */
 export type ConfirmedAppAuthSubmission = Readonly<{
   /** 明确指定请求关联的应用身份，独立于企业身份。 */
@@ -37,7 +43,7 @@ export type ConfirmedAppAuthDecision = ConfirmedAppAuthSubmission & Readonly<{
   /** 在所属范围内关联原关系记录的标识。 */
   relationId: string | number
   /** 本次申请所对应的审批决定。 */
-  decision: 'approve' | 'reject'
+  decision: AppAuthReviewDecision
   /** 仅本次实际写入的拒绝意见，用于原键回读比对，不作显示来源。 */
   submittedComment?: string
   /** 原申请指定的企业标识。 */
@@ -177,7 +183,7 @@ export async function confirmAppAuth(
 /** 审核或申请状态变更允许提交的原次值。仅明确填写的拒绝意见可以覆盖备注。 */
 type AppAuthUpdate = Readonly<{
   /** 本次审核拟写入的服务状态值。 */
-  auth_status: string;
+  auth_status: AppAuthWriteStatus;
   /** 原审批记录对应的办理人。 */
   operator: string;
   /** 随本次决定记录的审核意见。 */

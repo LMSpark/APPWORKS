@@ -19,7 +19,7 @@ AI用途：复用同一个申请宿主接入入口，保存和核验均保留原
 <script setup lang="ts">
 import {computed, ref, shallowRef, toRaw, watch, watchEffect} from 'vue'
 import {useRoute} from 'vue-router'
-import {buildDataViewKey, isDataRow, type DataRow, type DataSetSaveChangesViewResult, type DataView} from '@spark-appworks/spark-data'
+import {buildDataViewKey, withQueryView, isDataRow, type DataRow, type DataSetSaveChangesViewResult, type DataView} from '@spark-appworks/spark-data'
 import {capturePageRoute, RendererButton, SparkPageRenderer} from '@spark-appworks/spark-component'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
@@ -170,6 +170,23 @@ async function submit(): Promise<void> {
     const {submission} = target
     // 首次派发只接受点击确认时的申请内容。后续输入留给用户重新确认。
     const values = {app_id: submission.appId, operator: submission.userId, review_comment: view.getEditingRow(id)?.['review_comment']}
+    const source = published.value
+    if (!source || !submission.authenticationIsCurrent()) throw Error('原申请目录已失效')
+    target.assertSource()
+    // 仅复核原键，不复制权限或刷新当前目录。候选仍须可读且仍在原企业的可申请范围内。
+    await withQueryView(source, 'publishedApplicationPreflight', async probe => {
+      probe.queryContext = {...source.queryContext, entShortName: submission.entShortName}
+      probe.queryConfig = {...probe.queryConfig, cacheType: 'none'}
+      probe.pageSize = 2
+      probe.filterExpression = {field: 'rowid', operator: 'eq', value: submission.appId}
+      const result = await probe.requestRefresh({defer: false})
+      const row = probe.rows[0]
+      if (!result.success || result.refreshStatus !== 'read' || probe.readDenial || !probe.isCompleteResult(1)
+        || !row || probe.rows.length !== 1 || publishedApplicationId(probe, row) !== submission.appId) {
+        throw Error('原申请应用不在可申请范围，请重新选择')
+      }
+      probe.captureReadRow(row, ['rowid'])()
+    })
     const result = await commitAppAuthRecord(view, id, () => {
       target.assertSource()
       if (!submission.authenticationIsCurrent() || !session.isCurrent(runtime) || auths.value !== view

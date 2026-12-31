@@ -39,6 +39,6 @@ function bindDialogVerify() { return bindVerify(true) }
 async function openAudit(row) { await review.open(row) }
 async function closeAudit() { await review.close() }
 async function onDialogChange(open) { if (open === false) await closeAudit() }
-async function approve() { await review.decide('INITIALIZING') }
-async function reject() { await review.decide('REJECTED') }
+async function approve() { await review.approve() }
+async function reject() { await review.reject() }
 async function verifyReceipt() { await review.verifyOriginalReceipt() }

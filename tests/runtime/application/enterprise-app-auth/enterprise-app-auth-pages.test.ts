@@ -1151,7 +1151,7 @@ describe('申请列表', () => {
         expect(document.querySelector('[role="dialog"]')?.textContent).toContain('无权修改审核意见')
       } else {
         expect(http.saves).toHaveLength(1)
-        expect(http.saves[0]?.changed[0]).toMatchObject({id: 'R1', auth_status: 'INITIALIZING'})
+        expect(http.saves[0]?.changed[0]).toMatchObject({id: 'R1', auth_status: 'APPROVED'})
         expect(http.saves[0]?.changed[0]).not.toHaveProperty('review_comment')
       }
     },
@@ -1290,14 +1290,14 @@ describe('申请列表', () => {
       expect(document.body.textContent).toContain('拒绝原因（不通过时填写）')
       await click('通过')
       expect(http.saves).toEqual([{table: 'enterprise_app_auth', added: [], deleted: [],
-        changed: [expect.objectContaining({id: 'R1', auth_status: 'INITIALIZING'})]}])
+        changed: [expect.objectContaining({id: 'R1', auth_status: 'APPROVED'})]}])
       expect(rows(`${REVIEW}@enterprise_app_auth@default`)).toEqual([])
     } finally {
       pagedataText[REVIEW] = original
     }
   })
 
-  it('常驻范围只列来源为本企业的待审批 REQUEST；通过只写 INITIALIZING 与操作人', async () => {
+  it('常驻范围只列来源为本企业的待审批 REQUEST；通过只写 APPROVED 与操作人', async () => {
     const {wrapper, rows} = await open(ReviewPage, REVIEW)
     expect(rows(`${REVIEW}@enterprise_app_auth@default`)).toEqual(['R1'])
     const audit = wrapper.findAllComponents(RendererButton).find(item => item.props('label') === '审核')
@@ -1308,7 +1308,7 @@ describe('申请列表', () => {
     expect(document.body.textContent).toContain('拒绝原因（不通过时填写）')
     await click('通过')
     expect(http.saves).toHaveLength(1)
-    expect(http.saves[0]?.changed).toEqual([expect.objectContaining({id: 'R1', auth_status: 'INITIALIZING', operator: 'U1'})])
+    expect(http.saves[0]?.changed).toEqual([expect.objectContaining({id: 'R1', auth_status: 'APPROVED', operator: 'U1'})])
     expect(http.records['enterprise_app_auth']?.find(row => row['id'] === 'R1')?.['review_comment']).toBe('请批准')
     expect(rows(`${REVIEW}@enterprise_app_auth@default`)).toEqual([])
   })

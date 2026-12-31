@@ -22,7 +22,7 @@ it('同企同应用两笔申请分别通过和拒绝，申请人逆序按原键�
   expect(reviewer.wrapper.get('.app-auth-submission-result').text()).toContain('已拒绝')
   expect(decisionReads().at(-1)).toContain('"Name":"decisionRecordId","Value":"R4"')
   expect(http.saves.map(save => save.changed)).toEqual([
-    [expect.objectContaining({id: 'R1', auth_status: 'INITIALIZING'})],
+    [expect.objectContaining({id: 'R1', auth_status: 'APPROVED'})],
     [expect.objectContaining({id: 'R4', auth_status: 'REJECTED', review_comment: '第二笔暂不开放'})],
   ])
   reviewer.wrapper.unmount()
@@ -368,4 +368,40 @@ it.each(['派发前', '返回时', '设置当前行时'])('决定重查%s换绑�
   expect(decisionReads()).toHaveLength(failedReads + 1)
   expect(result()).toContain('当前拒绝意见与本次提交一致')
   expect(http.saves).toHaveLength(1)
+})
+
+it.each([true, false].flatMap(embedded => (['下架', '本企业发布', '撤销键读权', '重复原键', '目录拒读', '另改意见', '仅另一下架', '仍可申请'] as const)
+  .map(change => ({embedded, change}))))('首申确认时按原键独立复查可申请范围，内嵌 $embedded、$change', async ({embedded, change}) => {
+  const page = await open(embedded ? MyPage : ApplyPage, MY)
+  if (embedded) await click('申请应用授权')
+  await click('申请')
+  const view = [...page.observed].map(runtime => runtime.resolveView(`${APPLY}@enterprise_app_auth@default`)).find(form => form?.rows.length === 1)
+  const row = view?.rows[0], apps = http.records['Base_AppSystemList']
+  const target = apps?.find(app => app['rowid'] === 'APP-X')
+  if (!view || !row || !apps || !target) throw Error('缺少原申请或发布记录')
+  const id = view.getPkKey(row)
+  if (id === undefined) throw Error('缺少原申请键')
+  if (change === '下架') target['app_status'] = 'DRAFT'
+  if (change === '本企业发布') target['publisher_ent'] = 'ME'
+  if (change === '撤销键读权') http.hiddenFieldsById['Base_AppSystemList'] = {'APP-X': ['rowid']}
+  if (change === '重复原键') apps.push({...target})
+  if (change === '仅另一下架') {
+    const other = apps.find(app => app['rowid'] === 'APP-Y')
+    if (!other) throw Error('缺少对照应用')
+    other['app_status'] = 'DRAFT'
+  }
+  if (change === '目录拒读' || change === '另改意见') http.beforeDefinitionRead = async model => {
+    if (model !== 'Base_AppSystemList') return
+    if (change === '目录拒读') throw Error('拒读')
+    view.updateEditingValue(id, 'review_comment', '复核期间的新说明')
+  }
+  try {await click('提交申请')} finally {delete http.beforeDefinitionRead}
+  if (change === '仍可申请' || change === '仅另一下架') {
+    expect(http.saves).toHaveLength(1)
+    expect(http.saves[0]?.added).toEqual([expect.objectContaining({app_id: 'APP-X'})])
+  } else {
+    expect(http.saves).toHaveLength(0)
+    expect(view.dirtyTracking.isPendingCreate(id)).toBe(true)
+    if (change === '另改意见') expect(view.getEditingRow(id)?.['review_comment']).toBe('复核期间的新说明')
+  }
 })

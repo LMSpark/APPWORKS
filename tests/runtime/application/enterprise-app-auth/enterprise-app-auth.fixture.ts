@@ -91,10 +91,14 @@ class AppAuthBackend extends ApiBackend {
       || this.saves.length === previousSaveCount || !isDataRow(response.data)) return response
     const save = this.saves.at(-1), result = response.data['Result']
     const added = save?.table === 'enterprise_app_auth' ? save.added[0] : undefined
-    if (!added || !isDataRow(result)) return response
-    const confirmed = this.confirmRequest(added)
-    const records = this.records['enterprise_app_auth']!.filter(row => row['id'] !== added['id'] && row['id'] !== confirmed['id'])
+    const changed = save?.table === 'enterprise_app_auth' ? save.changed[0] : undefined
+    const submitted = added ?? (changed?.['auth_status'] === 'APPROVED' ? changed : undefined)
+    if (!submitted) return response
+    const current = this.records['enterprise_app_auth']!.find(row => row['id'] === submitted['id'])
+    const confirmed = this.confirmRequest(current ? {...current, ...submitted} : submitted)
+    const records = this.records['enterprise_app_auth']!.filter(row => row['id'] !== submitted['id'] && row['id'] !== confirmed['id'])
     this.records['enterprise_app_auth'] = [...records, confirmed]
+    if (!added || !isDataRow(result)) return response
     return {...response, data: {...response.data, Result: {...result, maplistadd: [{enterprise_app_auth: [confirmed]}]}}}
   }
 }
@@ -107,6 +111,7 @@ export function resetEnterpriseAppAuthFixture(): AppAuthBackend {
   const http = new AppAuthBackend()
   http.primaryKeys['enterprise_app_auth'] = 'id'
   http.records = structuredClone(seed)
+  http.confirmRequest = row => row['auth_status'] === 'APPROVED' ? {...row, auth_status: 'INITIALIZING'} : row
   api.state.http = http
   api.state.runtime = new DataSpaceRuntimeApi({http, readScope: api.service.readRequestScope})
   return http

@@ -86,7 +86,7 @@ it.each([
 it.each([
   ['通过', '不通过', 'REJECTED', false],
   ['通过', '不通过', 'REJECTED', true],
-  ['不通过', '通过', 'INITIALIZING', false],
+  ['不通过', '通过', 'APPROVED', false],
 ] as const)('同一申请并发办理，%s 被拒绝时只由 %s 页面接纳回执，状态 %s，隐藏意见 %s', async (first, second, status, hidden) => {
   bindRequestScope()
   const losing = await open(ReviewPage, REVIEW)

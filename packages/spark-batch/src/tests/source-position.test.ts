@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {createSingleExportLayout,readSingleExportLayout,prepareExcelRuleTrial,excelImportFailure,prepareExcelFailureLookup,prepareExcelSourceLookup,prepareExcelSourcePage,reconcileExcelSourcePage} from '../index'
+import {createSingleExportLayout,readSingleExportLayout,prepareExcelRuleTrial,excelImportFailure,prepareExcelFailureLookup,prepareExcelSourceLookup,prepareExcelSourcePage,excelSourceQueryKeys,reconcileExcelSourcePage} from '../index'
 
 async function noGrid():Promise<never>{throw Error('完整预演不应补查工作表')}
 
@@ -15,7 +15,7 @@ function fixture() {
   part.list['fields']=['order_id','group'].map((name,i)=>({name,locate:{mode:'listColumn',column:i?'B':'A'}}))
   part.list['link']={fromTableId:part.rootTable['id']!,fromRegionId:part.form['id']!,parentField:'id',foreignKeyField:'parent'}
   const layout=JSON.stringify(part.document),detail=String(part.detailTable['id'])
-  const data=['A','','B']
+  const data=['A','','B','']
   const values=data.filter(Boolean).map(order_id=>({order_id,group:'private'}))
   const highlights=data.flatMap((raw,i)=>[
     {role:'list',field:'order_id',row:4+i,col:0,raw,value:raw},
@@ -26,7 +26,7 @@ function fixture() {
   const target={model:'Order',db:'db',table:'orders',key:'B',logId:'L',detailKey:'D',rowOutcome:'unknown',replayAllowed:false} as const
   const node={rowid:'C',schemeid:'S',pid:'S',table:'db@orders',relatedappid:'A',sheet:0,filters:null,sheet_layout_json:layout}
   const field={configid:'C',name:'order_id',isReadOnly:0,isDict:0,refTable:null}
-  const input={projectId:'A',nodeId:'C',target,primaryField:'order_id',scheme:{rowid:'S',transform_enabled:0},nodes:[node],fields:[field],rules:[]}
+  const input={projectId:'A',nodeId:'C',runtime:{params:'{}',values:'{}'},target,primaryField:'order_id',scheme:{rowid:'S',transform_enabled:0},nodes:[node],fields:[field],rules:[]}
   return {input,parsed,field,node,values,layout,highlights}
 }
 
@@ -55,6 +55,66 @@ it('requires an unfiltered single detail stream and rechecks the cells before lo
     {rules:[{...rule,rule_type:'FILTER'}]},{rules:[{...rule,enabled:0}]}]){
     expect(()=>prepareExcelFailureLookup({...base,...change})).toThrow()
   }
+})
+
+const detailFilter={Type:'cond',Field:'order_id',Operator:'equal',ValueFun:{Type:'GetConstValue',Value:'OTHER'}}
+
+it.each(['单行','分页'])('%s复核在上传前排除原次同表运行过滤，保留即时配置和异表参数',async mode=>{
+  const {input,parsed}=fixture()
+  const runtime={params:JSON.stringify({'db@orders':detailFilter}),values:'{}'}
+  const prepare=(query:Parameters<typeof prepareExcelSourceLookup>[0])=>mode==='单行'
+    ? prepareExcelSourceLookup(query) : prepareExcelSourcePage({...query,page:1})
+  expect(()=>prepare({...input,runtime})).toThrow('过滤')
+  for(const allowed of [{kind:'snapshot'} as const,{...runtime,params:JSON.stringify({'db@items':detailFilter})}]){
+    const result=await prepare({...input,runtime:allowed}).locate(parsed,noGrid)
+    expect(result).toMatchObject(mode==='单行'?{worksheetRow:7}:{rows:[{sourceKey:'A'},{sourceKey:'B'}]})
+  }
+})
+
+it.each(['单行','分页'])('%s复核拒绝第八行同键但高亮只至第七行，完整重复键不交给目标查询',async mode=>{
+  const {input,parsed,values,highlights}=fixture()
+  const grid=[[],[],[],[],['A','private'],['',''],['B',''],['B','']]
+  const lookup=prepareExcelSourceLookup(input), page=prepareExcelSourcePage({...input,page:1})
+  const reader=mode==='单行'?lookup:page
+  const early={...parsed,grid,highlights:highlights.slice(0,-2)}
+  await expect(reader.locate(early,noGrid)).rejects.toThrow('原格')
+  await expect(reader.locate({...early,grid:undefined},noGrid)).rejects.toThrow('原格')
+  highlights[6]!.raw=highlights[6]!.value='B'
+  values.push({order_id:'B',group:'private'})
+  const complete={...parsed,grid,sections:[{listStartRow:4,listEndRow:7}]}
+  if(mode==='单行')await expect(lookup.locate(complete,noGrid)).rejects.toThrow('唯一')
+  else expect(excelSourceQueryKeys(await page.locate(complete,noGrid))).toEqual(['A'])
+})
+
+it('普通网格在首列锚点前停止，拒绝越过锚点的高亮或仅凭提前结束推断锚点',async()=>{
+  const {input,node,parsed,highlights,values}=fixture()
+  const marked={...node,sheet_layout_json:node.sheet_layout_json.replace('"headerRow"','"stopAnchors":[" 合计 "],"headerRow"')}
+  const query={...input,nodes:[marked]}
+  const lookup=prepareExcelSourceLookup(query), page=prepareExcelSourcePage({...query,page:1})
+  const grid=[[],[],[],[],['A','private'],['',''],['B',''],['  合计金额','']]
+  const early={...parsed,grid,highlights:highlights.slice(0,-2)}
+  await expect(lookup.locate(early,noGrid)).resolves.toMatchObject({worksheetRow:7})
+  expect(excelSourceQueryKeys(await page.locate(early,noGrid))).toEqual(['A','B'])
+  await expect(lookup.locate({...early,grid:undefined},noGrid)).rejects.toThrow()
+  highlights[6]!.raw=highlights[6]!.value='  合计金额'
+  values.push({order_id:'  合计金额',group:'private'})
+  await expect(page.locate({...parsed,grid,sections:[{listStartRow:4,listEndRow:7}]},noGrid)).rejects.toThrow()
+})
+
+it('普通网格按全部原格判空，允许空行停止，向下填充值不计，停后不得再有明细',async()=>{
+  const {input,node,parsed,highlights,values}=fixture()
+  const stop={...node,sheet_layout_json:node.sheet_layout_json.replace('"headerRow"','"emptyRow":"STOP","headerRow"')}
+  const query={...input,nodes:[stop],target:{...input.target,key:'A'}}
+  const lookup=prepareExcelSourceLookup(query), page=prepareExcelSourcePage({...query,page:1})
+  const grid=[[],[],[],[],['A','private'],['',''],['B',''],['','']]
+  await expect(page.locate({...parsed,grid},noGrid)).rejects.toThrow('原格')
+  values.pop()
+  const early={...parsed,grid,sections:[{listStartRow:4,listEndRow:4}],highlights:highlights.slice(0,4)}
+  await expect(lookup.locate(early,noGrid)).resolves.toMatchObject({worksheetRow:5})
+  expect(excelSourceQueryKeys(await page.locate(early,noGrid))).toEqual(['A'])
+  await expect(lookup.locate({...early,highlights:highlights.slice(0,3)},noGrid)).rejects.toThrow()
+  grid[5]![1]='有内容'
+  await expect(page.locate(early,noGrid)).rejects.toThrow()
 })
 
 it('links a verified physical text key to its original worksheet row across a blank with fill-down',async()=>{
@@ -109,7 +169,7 @@ it('逐条核对方向、实际写入列和行数，不凭结果等长推断原�
 it('预演没有回显页号时须由指定工作表的完整网格逐格印证，明确错页始终拒绝',async()=>{
   const {input,parsed}=fixture()
   const lookup=prepareExcelSourceLookup(input)
-  const grid=[[],[],[],[],['A','private'],['',''],['B',''],[]]
+  const grid=[[],[],[],[],['A','private'],['',''],['B',''],['','']]
   for(const sheetIndex of [null,undefined]){
     const snapshot={...parsed,sheetIndex,grid}
     expect((await lookup.locate(snapshot,noGrid)).worksheetRow).toBe(7)
@@ -207,7 +267,6 @@ function wideSheet() {
   grid[4]![128]='A'
   grid[6]![128]='B'
   const highlights=parsed.highlights.map(cell=>({...cell,col:cell.col===0?128:1}))
-  highlights.push(...highlights.slice(2,4).map(cell=>({...cell,row:7})))
   const preview={...parsed,highlights,sheetIndex:null,sourceColCount:129,gridColCount:128,truncated:true,
     grid:grid.map(row=>row.slice(0,128)),
     messages:['layout.version=3','网格已截断：源表 8 行 × 129 列，本次返回 8 行 × 128 列','v3 按 sheetOrder 解析完成：区域步数=3']}

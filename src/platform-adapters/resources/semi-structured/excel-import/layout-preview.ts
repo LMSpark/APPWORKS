@@ -33,14 +33,14 @@ type PreviewOperation = Readonly<{
 }|{
   /** 复核指定目标在原工作簿中的位置。 */
   kind:'source'
-  /** 同一工作簿补读前，重新核对业务入口、原行和本人权限。 */
+  /** 首次上传与每次补读前，重新核对业务入口、原行和本人权限。 */
   verifyGrid(): Promise<void>
   /** 仅返回经原格与目标键双重核对的坐标。 */
   locate:ReturnType<typeof prepareExcelSourceLookup>['locate']
 }|{
   /** 仅在原参数行复核的临时 DataSet 中解析一页。 */
   kind:'source-page'
-  /** 同一工作簿补读前，重新核对业务入口、原行和本人权限。 */
+  /** 首次上传与每次补读前，重新核对业务入口、原行和本人权限。 */
   verifyGrid(): Promise<void>
   /** 本次明确选定的原件明细页码。 */
   page:number
@@ -98,6 +98,11 @@ export function excelPreviewBindings(id: string, input: PreviewBinding) {
           if (active.get(view)!==request) throw Error('预检请求已失效')
           verify()
         }
+        const {operation}=request
+        if (operation.kind==='source' || operation.kind==='source-page') {
+          await operation.verifyGrid()
+          check()
+        }
         const data = new FormData()
         data.append('file', request.file)
         data.append('sheetIndex', String(request.sheet))
@@ -109,7 +114,6 @@ export function excelPreviewBindings(id: string, input: PreviewBinding) {
         check()
         if (!isRecord(response) || response['Code'] !== 200) throw Error('版式预检未取得有效响应，未执行导入')
         const result = readExcelLayoutPreview(response['Result'], request.sheet)
-        const {operation}=request
         if (operation.kind==='layout') return [{id:request.node, ...result}]
         const readGrid: ExcelSourceGridReader = async ({sheetIndex,maxRows,maxCols}) => {
           if ((operation.kind!=='source' && operation.kind!=='source-page') || sheetIndex!==request.sheet) {

@@ -5,11 +5,10 @@
  * AI用途：先核对服务信封，再按原方案与同一份工作簿定位，不能把明细序号当作工作表行号。
  */
 import type {DataRow} from '@spark-appworks/spark-data'
-import {isRecord} from '@spark-appworks/spark-utils'
 import type {ExcelImportRuntime} from './input'
 import {assertExcelPreviewSheet} from './layout/definition'
 import {readSourceGrid,type ExcelSourceGridReader} from './preview'
-import {worksheetRows,type ExcelSourcePosition} from './source-position'
+import {isUnfilteredExcelDetail,worksheetRows,type ExcelSourcePosition} from './source-position'
 import {EXCEL_TRANSFORM_ROW_SHAPES,EXCEL_TRANSFORM_RULE_TYPES,excelTransformEnumValue,readExcelTransformConfig} from './transform/definition'
 
 /** 服务明确回包只说明命令状态。失联和矛盾信封由派发方单独保留为未知。 */
@@ -72,9 +71,8 @@ export function prepareExcelFailureLookup({scheme,nodes,rules,runtime,projectId,
   if(typeof nodeId!=='string'||!nodeId.trim()||nodeId.trim()!==nodeId||nodeId===schemeId||
     typeof sheet!=='number'||typeof layout!=='string'||typeof table!=='string'||!table.trim())throw Error('原方案明细身份不完整')
   const part=assertExcelPreviewSheet(layout,sheet), master=part.rootTable['table']
-  const params:unknown=runtime.kind==='snapshot'?{}:JSON.parse(runtime.params)
   if(part.detailTable['table']!==table||typeof master!=='string'||master.trim().toLowerCase()===table.trim().toLowerCase()||
-    !(node['filters']===null||node['filters']==='')||!isRecord(params)||Object.hasOwn(params,table))throw Error('明细路由或过滤条件不支持原行定位')
+    !isUnfilteredExcelDetail(runtime,table,node['filters']))throw Error('明细路由或过滤条件不支持原行定位')
   let active=false
   for(const rule of rules){
     if(rule['scheme_id']!==schemeId||rule['config_id']!==nodeId)throw Error('规则不属于原明细')

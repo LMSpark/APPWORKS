@@ -20,6 +20,7 @@ type BusinessFileTest = {
   targetLog?:()=>string
   targetKeys?:readonly string[]
   sourcePage?:string
+  params?:string
   onPage?:(keys:string[],logId:string)=>string[]
 }
 
@@ -44,9 +45,9 @@ export async function businessPage(options:BusinessFileTest) {
   return {runtime,view,host,run,controller}
 }
 
-type BusinessFixtureOptions=Pick<BusinessFileTest,'evidence'|'targetLog'|'targetKeys'|'onPage'>
-export function makeBusinessData({evidence,targetLog,targetKeys,onPage}:BusinessFixtureOptions={}) {
-  const row = {orderId:'O1',sourceLog:'L2',targetOrder:'O27',folder:'original/01',receipt:typeof evidence==='string'?evidence:'',params:'{"p":1}',values:'{"dict":{"v":1}}'}
+type BusinessFixtureOptions=Pick<BusinessFileTest,'evidence'|'targetLog'|'targetKeys'|'onPage'|'params'>
+export function makeBusinessData({evidence,targetLog,targetKeys,onPage,params}:BusinessFixtureOptions={}) {
+  const row = {orderId:'O1',sourceLog:'L2',targetOrder:'O27',folder:'original/01',receipt:typeof evidence==='string'?evidence:'',params:params??'{"p":1}',values:'{"dict":{"v":1}}'}
   const fields = Object.keys(row)
   const ds=DataSet.fromJson({scenarioId:'D1',tables:{Receipt:{
     resourceType:'static-data',columns:['rowId','reportId','version','fileName','sha256','receipt'].map(name=>({name,type:'string'})),

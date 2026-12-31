@@ -153,22 +153,25 @@ export async function importBusinessWorkbook(call:BusinessFileCall, source:Busin
       const review=await reviewExcelInput({...input,original:first.baseline})
       if (review.changes.length) throw Error('复核中导入输入已变化')
       await verify()
-      if (row) {
-        // 模板和规则复查也可能等待，完成后再独立核原批全部分表和目标。
-        const latest=await submission.read(original)
-        const current=latest.targets[0]
-        if (latest.targetScope!=='exact'||latest.targets.length!==1||current?.key!==row.key||
-          current.logId!==row.logId||current.detailKey!==row.detailKey||current.model!==row.model||
-          current.db!==row.db||current.table!==row.table) {
-          throw Error('原目标或批次在定位中变化')
-        }
-        verifyExcelImportRecords(result.records,latest.records)
-        await verify()
-      }
+      // 有无原件定位都要复核同一批次。沿用选定页，禁止再次询问或把精确目标降为仅核文件。
+      const initialPage='targetPage' in result ? result.targetPage : null
+      const latest=await submission.read(original,initialPage?.page)
+      const currentPage='targetPage' in latest ? latest.targetPage : null
+      const firstLog=result.batch??result.target, lastLog=latest.batch??latest.target
+      verifyExcelImportRecords(result.records,latest.records)
+      if (latest.targetScope!==result.targetScope || firstLog.logId!==lastLog.logId || firstLog.status!==lastLog.status ||
+        (result.targetScope==='file-only' && latest.targetScope==='file-only' && result.reason!==latest.reason) ||
+        initialPage?.page!==currentPage?.page || initialPage?.visibleTotal!==currentPage?.visibleTotal ||
+        result.targets.length!==latest.targets.length || result.targets.some((item,index)=>{
+          const current=latest.targets[index]
+          return current?.key!==item.key || current.logId!==item.logId || current.detailKey!==item.detailKey ||
+            current.model!==item.model || current.db!==item.db || current.table!==item.table
+        })) throw Error('原目标或批次在复核中变化')
+      await verify()
       submission.check()
       const location=row?`原件同键位于工作表 ${row.sheetNumber} 第 ${row.worksheetRow} 行（明细 ${row.sourceRow}），不推断逐行写入。`:''
-      return Object.freeze({...result,receipt:'reviewed',replayAllowed:false,sources:Object.freeze(row?[row]:[]),
-        message:`原批输入与本次复核一致，未执行导入。${location}${result.message}`} as const)
+      return Object.freeze({...latest,receipt:'reviewed',replayAllowed:false,sources:Object.freeze(row?[row]:[]),
+        message:`原批输入与本次复核一致，未执行导入。${location}${latest.message}`} as const)
     }
     const execution=source.mode==='snapshot'?'按本次核定的工作表配置执行，不传外部参数。':'按已保存方案和业务参数执行。'
     const notice=`${execution}为复核本次导入，上传名将使用 ${submission.uploadName}。本地文件不变。`

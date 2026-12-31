@@ -13343,3 +13343,9 @@
 
 - 高复杂度。12:51 封存，12:57 六项定向通过。复核两轮，人工批准一次，人工改码零次。分离本地与远端确认后再补推送超时边界一次。两处共享测试按合成后指纹验证。隔离演练曾因临时目录映射及交接夹具未隔离而中断，修正演练后六个原令均通过，未计为业务执行。
 - [范围与恢复](data-space-retirement-ledger.md#appworks-local-intake-20261231)。本次维护只计接入与交接，产品代码按原编号分别计量。知识待确认，提交后 30 天复查存活情况。
+
+### 2026-12-31 03-07-01-01 Excel 导入反例收敛
+
+- 中高复杂度。继承原批四类本地反例和既有补丁，复核九个批准文件，逐文件审阅一次，未重放或覆盖现场补丁，人工改码零次；从 13:02:58 类型基线到 13:09:48 包内验收约七分钟。
+- `node node_modules/vitest/vitest.mjs run --configLoader runner packages/spark-batch/src/tests/source-position.test.ts tests/runtime/page/semi-structured/excel-import/excel-import-formal-editor.input.test.ts` 退出 0；`pnpm --filter @spark-appworks/spark-batch run typecheck` 退出 0；`pnpm --filter @spark-appworks/spark-batch run test:run -- --configLoader runner` 四个测试文件 69 项退出 0。首次 `pnpm exec vitest` 和默认配置加载器受未批准临时目录限制，未改权限，改用同一 Vitest 的 runner 加载器完成同范围验证。
+- [本批台账](data-space-retirement-ledger.md#appworks-excel-inspection-20261231-170)。本地候选已交导入人和接收人，实际服务逐行写入、输出键、终态和真实业务签收仍是外部条件；知识条目待确认，提交后 30 天复查反例存活、撤权、换批、过滤、尾行和不重发边界。

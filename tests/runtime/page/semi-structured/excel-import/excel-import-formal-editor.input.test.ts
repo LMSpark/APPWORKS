@@ -15,7 +15,7 @@ vi.mock('@spark-appworks/spark-app', async () => {
   const {NativePageRuntimeSession} = await import('../../../../../packages/spark-app/src/router/native-page-runtime-session')
   return {NativePageRuntimeSession, useSystemPageDirtySource: (source: {isDirty: boolean}) => state.dirtySources.push(source)}
 })
-const scope = vi.hoisted(() => ({tenant:'tenant', digest:'aa'.repeat(32), fail:false, late:false}))
+const scope = vi.hoisted(() => ({tenant:'tenant', digest:'aa'.repeat(32), fail:false, late:false, digestRead:vi.fn<()=>void>()}))
 vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return state.http},
   lowcodeDesignFileUpload: async () => {throw new Error('unexpected upload')},
@@ -24,6 +24,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
       if (scope.fail) throw Error('download lost')
       if (locator.appType !== 'xlsxtemp' || locator.customPath !== 'xlsxtemp' || !locator.fileName) throw Error('模板路径不能定位')
       if (scope.late) scope.tenant = 'another'
+      scope.digestRead()
       return scope.digest
     },
   }, dataSpace: {
@@ -63,6 +64,7 @@ function completeDesign() {
   scope.digest = 'aa'.repeat(32)
   scope.fail = false
   scope.late = false
+  scope.digestRead.mockReset()
   browse.mockReset().mockResolvedValue([workbook()])
   const data = state.http.records
   const scheme = data['Base_Import_solution']![0]!
@@ -332,13 +334,13 @@ it.each(['accepted','revoked','wrongApp','cancel','changed','switchRow'])('publi
   } finally {spy.mockRestore();f.runtime.dispose()}
 })
 
-it.each(['snapshot','snapshot-lost','snapshot-page-lost','snapshot-exact','snapshot-other','insert','insert-lost','duplicate','observed','lost','old','other-upload','changed','revoked','replaced-before'])('follows the submitted target to its formal log without replay (%s)',async mode=>{
+it.each(['snapshot','snapshot-lost','snapshot-page-lost','snapshot-exact','snapshot-other','insert','insert-lost','duplicate','no-node-moved','no-node-count','no-node-denied','snapshot-page-total','snapshot-page-order','observed','lost','old','other-upload','changed','revoked','replaced-before'])('follows the submitted target to its formal log without replay (%s)',async mode=>{
   completeDesign()
   const projectId='D99A1DCE9894698799101EFD70F8FC76'
   for (const node of state.http.records['Base_ImportData_Config']!) node['relatedappid']=projectId
   state.http.records['Base_AppAndSource_Relation']=[{rowid:'R1',sysid:projectId,conid:'D1',conName:'db'}]
   state.http.records['Base_ImportData_Config']![0]!['table']=mode==='snapshot-other'?'other@orders':'db@orders'
-  const pageReview=mode==='snapshot-page-lost'
+  const pageReview=mode.startsWith('snapshot-page-')
   const many=mode==='snapshot-exact'||pageReview
   const scenario=many?{targetKeys:['O1',...Array.from({length:25},(_,i)=>`O1-${String(i).padStart(2,'0')}`),'O27']}:{}
   const snapshot=mode.startsWith('snapshot')
@@ -348,7 +350,10 @@ it.each(['snapshot','snapshot-lost','snapshot-page-lost','snapshot-exact','snaps
   }
   const request=state.http.request.bind(state.http)
   let writes=0, reads=0, grants=0, uploaded=''
+  let afterReview=false
   function targetLog(){
+    if (afterReview && mode==='no-node-denied') throw Error('目标拒读')
+    if (afterReview && mode==='no-node-moved') return 'L4'
     if (!writes) return mode==='replaced-before' && ++reads>1?'OTHER':'L2'
     if (mode==='old') return 'L2'
     return mode==='changed' && ++reads>1?'REPLACED':'L3'
@@ -408,20 +413,37 @@ it.each(['snapshot','snapshot-lost','snapshot-page-lost','snapshot-exact','snaps
     } else if(insert) {
       expect(result).toMatchObject({receipt:mode.endsWith('-lost')?'unknown':'accepted',target:null,batch:{logId:'L3',rowOutcome:'unknown'},
         records:[{key:'D3',logId:'L3',written:many?27:2}],replayAllowed:false})
-    } else if(mode==='observed'||mode==='lost'){
+    } else if(mode==='observed'||mode==='lost'||mode.startsWith('no-node-')){
       expect(result).toMatchObject({receipt:mode==='lost'?'unknown':'accepted',target:{key:'O1',model:'Order',logId:'L3'},
         records:[{key:'D3',logId:'L3',written:2}],replayAllowed:false})
     } else expect(result).toMatchObject({target:null,replayAllowed:false})
-    if (mode==='observed' || mode==='lost' || insert){
+    if (mode==='observed' || mode==='lost' || mode.startsWith('no-node-') || insert){
       if (mode==='duplicate') state.http.records['Base_ImportData_log']!.pop()
       if(!result || typeof result!=='object' || !('proofs' in result) || !Array.isArray(result.proofs)) throw Error('缺少原凭据')
       const evidence:unknown=result.proofs[0]?.receipt
       if(typeof evidence!=='string') throw Error('凭据未回传')
-      const next=await businessPage({projectId,command:'business.verifyExcelImport',targetLog,evidence,...scenario,sourcePage:'2',
+      let prompts=0, digests=0
+      const next=await businessPage({projectId,command:'business.verifyExcelImport',targetLog,evidence,...scenario,get sourcePage(){prompts++;return '2'},
         input:{...binding,schemeId:'E1',...fields,evidenceField:'receipt',...(mode==='snapshot-exact'?{targetKeyField:'targetOrder'}:{})},
         ui:{browseFiles:browse,showConfirm,downloadFile:vi.fn()}})
       try{
+        scope.digestRead.mockImplementation(()=>{
+          if (++digests!==2) return
+          afterReview=true
+          if (mode==='no-node-count') state.http.records['Base_ImportData_log_table']![0]!['row_count']=3
+          if (mode==='snapshot-page-total') scenario.targetKeys?.pop()
+          if (mode==='snapshot-page-order') scenario.targetKeys?.splice(21,1,'O1-20a')
+        })
+        if (mode.startsWith('no-node-') || mode==='snapshot-page-total' || mode==='snapshot-page-order') {
+          await expect(next.run()).rejects.toThrow()
+          expect(afterReview).toBe(true)
+          expect(prompts).toBe(pageReview?1:0)
+          expect(writes).toBe(1)
+          expect(showConfirm).toHaveBeenCalledOnce()
+          return
+        }
         const reopened=await next.run()
+        expect(prompts).toBe(pageReview?1:0)
         expect(reopened).toMatchObject({receipt:'reviewed',sources:[],target:insert?null:{key:'O1',logId:'L3'},records:[{key:'D3'}]})
         if (pageReview) {
           expect(reopened).toMatchObject({targetScope:'page',targetPage:{page:2,visibleTotal:27,hasNextPage:false},
@@ -464,10 +486,12 @@ function longWorksheet(detail:string,sheet:number,pageMode:boolean) {
 }
 
 it.each(['failure','failure-snapshot-page','failure-cancel','failure-changed','failure-switched','failure-conflict','failure-service',
+  'pre-revoked-exact','pre-revoked-page','filtered-exact','filtered-page','tail-exact','tail-page',
   'extended-drift-exact','multi-extended-other','extended-exact','multi-extended-page','extended-failed','extended-switched','extended-revoked','extended-conflict','extended-count','exact','page','multi-exact','multi-page','multi-snapshot-page','transform-exact','transform-page','snapshot-page','changed','unauthorized','extra','truncated','invalid','cancel','switched'])('reopens the original workbook without another import (%s)',async mode=>{
   const pageMode=!mode.endsWith('exact')
   const failure=mode.startsWith('failure')
   const extended=mode.includes('extended')
+  const early=mode.startsWith('pre-revoked-'), filtered=mode.startsWith('filtered-'), tail=mode.startsWith('tail-')
   const count=extended?2004:24
   const snapshot=mode.endsWith('snapshot-page')
   const multiple=mode.startsWith('multi-'), sheet=multiple?1:0
@@ -482,6 +506,10 @@ it.each(['failure','failure-snapshot-page','failure-cancel','failure-changed','f
   if(pageMode || extended) {
     part.list['bounds']={sheet:0,from:'A4',to:`A${count+5}`}
     part.block['bounds']={sheet:0,from:'B6',to:`B${count+6}`}
+  }
+  if (tail) {
+    part.list['bounds']={sheet:0,from:'A4',to:'A8'}
+    part.block['bounds']={sheet:0,from:'B6',to:'B9'}
   }
   const baseLayout=JSON.stringify(part.document)
   const layout=multiple?baseLayout.replaceAll('"sheet":0','"sheet":1'):baseLayout
@@ -502,9 +530,9 @@ it.each(['failure','failure-snapshot-page','failure-cancel','failure-changed','f
   const large=extended?longWorksheet(detail,sheet,pageMode):null
   let reads=0,selectedFile:FormDataEntryValue|null=null
   const request=state.http.request.bind(state.http)
-  let writes=0, previews=0, moved=false
+  let writes=0, previews=0, moved=false, revoked=false
   const spy=vi.spyOn(state.http,'request').mockImplementation(async config=>{
-    if(config.url===`/api/FormDesign/menus/withPermissions/${projectId}/U1`)return menuGrant({...permitted,hasPermission:mode!=='extended-revoked'||!previews})
+    if(config.url===`/api/FormDesign/menus/withPermissions/${projectId}/U1`)return menuGrant({...permitted,hasPermission:!revoked && (mode!=='extended-revoked'||!previews)})
     if(config.url==='/api/File/excel-transform/layout/sheet-grid'){
       reads++
       if(!large || !(config.data instanceof FormData))throw Error('未取得本次原工作表')
@@ -533,6 +561,10 @@ it.each(['failure','failure-snapshot-page','failure-cancel','failure-changed','f
         selectedFile=config.data.get('file')
         return {Code:200,Result:large.preview}
       }
+      if(tail)return {Code:200,Result:{sheetIndex:sheet,grid:[[],[],[],[],[''],['O1'],['O2'],['O1']],
+        sourceRowCount:8,gridRowCount:8,truncated:false,sections:[{listStartRow:5,listEndRow:6}],
+        messages:['layout.version=3'],highlights:['','O1','O2'].map((raw,index)=>({field:'order_id',role:'list',row:4+index,col:0,raw,value:raw})),
+        tableLists:{[detail]:[{order_id:'O1'},{order_id:'O2'}]}}}
       if(pageMode){
         const keys=['DUPLICATE',...Array.from({length:19},(_,i)=>`order-${i+2}`),'DUPLICATE','O22','PRIVATE-23','O24']
         return {Code:200,Result:{sheetIndex:multiple?null:sheet,
@@ -559,7 +591,8 @@ it.each(['failure','failure-snapshot-page','failure-cancel','failure-changed','f
   })
   const showConfirm=vi.fn(async()=>true)
   if(mode==='failure-cancel')showConfirm.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
-  const context={projectId,targetLog:()=>moved?'L4':writes?'L3':'L2',ui:{browseFiles:browse,showConfirm,downloadFile:vi.fn()}}
+  const params=JSON.stringify({'db@orders':{Type:'cond',Field:'order_id',Operator:'equal',ValueFun:{Type:'GetConstValue',Value:'OTHER'}}})
+  const context={projectId,...(filtered?{params}:{}),targetLog:()=>moved?'L4':writes?'L3':'L2',ui:{browseFiles:browse,showConfirm,downloadFile:vi.fn()}}
   const input={...binding,schemeId:'E1',...(snapshot?{importMode:'snapshot'}:{paramsField:'params',valuesField:'values'}),...(pageMode?{}:{logField:'sourceLog'})}
   const f=await businessPage({...context,command:'business.importExcel',input})
   try{
@@ -586,6 +619,20 @@ it.each(['failure','failure-snapshot-page','failure-cancel','failure-changed','f
       return
     }
     f.runtime.dispose()
+    if (early || filtered || tail) {
+      let digests=0
+      scope.digestRead.mockImplementation(()=>{if (++digests===2 && early) revoked=true})
+      const targets=pageMode?{targetViewKey:binding.dataViewKey,targetLogField:'sourceLog'}:{}
+      const review=await businessPage({...context,command:'business.verifyExcelImport',evidence,sourcePage:'1',
+        input:{...input,...targets,evidenceField:'receipt',sourceNodeId:'C1'}})
+      try {
+        await expect(review.run()).rejects.toThrow()
+        expect(showConfirm).toHaveBeenCalledTimes(2)
+        expect([writes,previews,reads]).toEqual([1,tail?1:0,0])
+        expect(digests).toBe(2)
+      } finally {review.runtime.dispose()}
+      return
+    }
     if(pageMode){
       const queried:string[][]=[]
       const config={...input,evidenceField:'receipt',targetViewKey:binding.dataViewKey,targetLogField:'sourceLog',sourceNodeId:'C1'}

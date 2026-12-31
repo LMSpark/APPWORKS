@@ -145,7 +145,7 @@ export function captureImportSubmission({view,logField,targetView,baseline,key,w
       registered:()=>registered(batch.locate('submitted'),check),
       uploadName:batch.uploadName,pendingEvidence:batch.pendingEvidence,check,
       async before(){check();await reader?.verify();check()},
-      async read(mode:Parameters<typeof batch.locate>[0] | SourceReview) {
+      async read(mode:Parameters<typeof batch.locate>[0] | SourceReview, fixedPage?:number) {
         check()
         const keys=mode!=='submitted' && 'sourceKeys' in mode ? mode.sourceKeys : null
         if (keys && (!reader || targetView?.targetKey!==null)) throw Error('原件分页必须指定独立目标视图')
@@ -157,7 +157,7 @@ export function captureImportSubmission({view,logField,targetView,baseline,key,w
         const marker=batch.locate(mode)
         const {history,match,file,confirm}=await openRegistration(marker,check)
         const result=await history.inspect(file,check,reader && targetView && !keys ?
-          log=>reader.page(log,targetView.choosePage) : undefined)
+          log=>reader.page(log,fixedPage===undefined?targetView.choosePage:()=>Promise.resolve(fixedPage)) : undefined)
         const targetScope=keys?'source-page':targetView?'page':'none'
         const targets=result.page?.targets??(reader && keys ? await reader.locate(result,keys) : Object.freeze([]))
         await confirm()

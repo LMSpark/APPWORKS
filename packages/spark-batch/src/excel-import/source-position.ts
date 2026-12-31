@@ -8,6 +8,7 @@ import type {DataRow} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {cell as layoutCell,column,assertExcelPreviewSheet,type ExcelSingleExportLayout} from './layout/definition'
 import type {ExcelTargetReceipt} from './import-ledger'
+import type {ExcelImportRuntime} from './input'
 import {readSourceGrid,type ExcelSourceGridReader} from './preview'
 import {EXCEL_TRANSFORM_ROW_SHAPES,EXCEL_TRANSFORM_RULE_TYPES,excelTransformEnumValue,
   excelTransformPolicy,readExcelTransformConfig} from './transform/definition'
@@ -36,6 +37,8 @@ export type ExcelSourceTarget = Readonly<{
 
 /** 只读取与固定输入相符的正式配置，不消费页面草稿。 */
 type SavedSource = Readonly<{
+  /** 与原工作簿同时核对的运行输入。表级参数可在转换前覆盖保存的筛选条件。 */
+  runtime:ExcelImportRuntime
   /** 已保存方案。 */
   scheme:Readonly<DataRow>
   /** 必须能唯一确定本次目标的来源。 */
@@ -102,10 +105,13 @@ export function worksheetRows(part:ExcelSingleExportLayout, parsed:unknown, {she
   const end=layoutCell(list['bounds']['to']).row
   const anchors:unknown=scan['stopAnchors']
   if(anchors!==null && anchors!==undefined && (!Array.isArray(anchors)||anchors.some((item:unknown)=>typeof item!=='string')))return null
+  // 引擎先读 A 列再决定是否生成本行高亮。有锚点配置却缺该原格时，连本行可否扫描也无法确认。
   const atAnchor=(r:number)=>{
-    const first=supplement?.[r]?.[0]
-    return typeof first==='string' && Array.isArray(anchors) &&
-      anchors.some((anchor:string)=>probeText(first).startsWith(probeText(anchor)))
+    if(!Array.isArray(anchors)||!anchors.length)return false
+    const line:unknown=Array.isArray(grid)?grid[r]:undefined
+    const first:unknown=Array.isArray(line)?line[0]:undefined
+    if(typeof first!=='string')return null
+    return anchors.some((anchor:string)=>probeText(first).startsWith(probeText(anchor)))
   }
   const stopOnBlank=typeof scan['emptyRow']==='string' && scan['emptyRow'].toLowerCase()==='stop'
   let index=header+offset-1, empty=true, stopped=false
@@ -115,7 +121,7 @@ export function worksheetRows(part:ExcelSingleExportLayout, parsed:unknown, {she
     const name=cell['field'], raw=cell['raw']
     if (!Number.isSafeInteger(index)||index<0||index>=1048576||cell['row']!==index||typeof name!=='string'||
       !expected.has(name)||expected.get(name)!==cell['col']||cells.has(name)||!(raw===null||typeof raw==='string')) return null
-    if(supplement && (stopped || index>=end || (!cells.size && atAnchor(index))))return null
+    if(!cells.size && (stopped || index>=end || atAnchor(index)!==false))return null
     if (checkCells) {
       const line:unknown=Array.isArray(grid)?grid[index]:undefined
       const col=expected.get(name)
@@ -136,8 +142,8 @@ export function worksheetRows(part:ExcelSingleExportLayout, parsed:unknown, {she
     index++
     empty=true
   }
-  // 不能用截断点之前的唯一性代表整个明细区。空行停止包含该行，锚点停止不包含锚点行。
-  if(supplement && index<end && !stopped && !atAnchor(index))return null
+  // 普通网格和补读网格都须扫到明细区末行。空行停止包含该行，锚点停止不包含锚点行。
+  if(index<end && !stopped && !atAnchor(index))return null
   const first=positions[0],last=positions.at(-1)
   if (cells.size||positions.length!==rows.length||!first||!last||
     section['listStartRow']!==first-1||section['listEndRow']!==last-1) return null
@@ -165,6 +171,14 @@ function preservesSourceKey(input: SourceLookup | PageLookup): boolean {
   })
 }
 
+/** 转换失败、单行和分页复查须看到同一条未过滤的明细流。即时配置没有表级运行参数。 */
+export function isUnfilteredExcelDetail(runtime:ExcelImportRuntime,table:string,filters:unknown):boolean {
+  if(!isRecord(runtime) || (filters!==null && filters!==''))return false
+  if(runtime.kind==='snapshot')return !('params' in runtime || 'values' in runtime)
+  const params:unknown=JSON.parse(runtime.params)
+  return isRecord(params) && !Object.hasOwn(params,table)
+}
+
 /** v3 每个根节点既可能写明细，也可能另写主表。分表日志只有物理路由，须排除其他写入者。 */
 function sourceLayout(input: SourceLookup | PageLookup) {
   const {nodes,scheme,nodeId,target,projectId}=input
@@ -184,7 +198,7 @@ function sourceLayout(input: SourceLookup | PageLookup) {
       throw Error('主表或明细路由冲突，无法唯一定位原目标')
     }
     if(id!==nodeId)continue
-    if(detail!==route||!(node['filters']===null||node['filters']===''))throw Error('需唯一且无过滤的原方案明细节点')
+    if(detail!==route||!isUnfilteredExcelDetail(input.runtime,detail,node['filters']))throw Error('需唯一且无过滤的原方案明细节点')
     selected={part,layout,sheet}
   }
   if(!selected)throw Error('未找到指定的原方案明细节点')

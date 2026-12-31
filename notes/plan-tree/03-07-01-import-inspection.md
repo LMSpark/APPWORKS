@@ -46,6 +46,11 @@
 
 批量数据负责人须将上述反例固化为回归，联验公共包、原业务动作和接收视图。仅凭同键和同批可见性不能确认逐行写入。部分成功、失败及未知项按[批量结果合同](03-07-05-02-batch-results.md#验收标准)分别取证。
 
+### 2026-12-31 本批候选结果
+
+- **Excel 版式与规则**　批量数据负责人已形成本地工程候选：单行和分页在首次预检发送前撤权均拒绝，原目标换批、分表数量变化和目标拒读均停止并保留原凭据，明细同表运行过滤在上传前拒绝，普通网格尾行同键但高亮不完整时拒绝；合法空行停止和首列停止锚点仍可定位。公共包和业务页定向回归通过，导入人可据此取得输入口径。[源定位回归](../../packages/spark-batch/src/tests/source-position.test.ts)　[业务页回归](../../tests/runtime/page/semi-structured/excel-import/excel-import-formal-editor.input.test.ts)
+- **Excel 正式导入**　批量数据负责人已形成本地工程候选：复查沿原批次和目标键读取，换批、拒读、分表计数变化和分页键变化均停止，导入写入保持单次且结果未知不重发；接收人可按原凭据继续核对。实际服务逐行写入、输出键和终态尚未取证，需服务方按原批补逐源行、逐目标结果及未知查询回执后恢复正式接收。[业务页回归](../../tests/runtime/page/semi-structured/excel-import/excel-import-formal-editor.input.test.ts)　[批量结果合同](03-07-05-02-batch-results.md#验收标准)
+
 第 934 批（03-07-01-04）。[点击历史记录](../../src/views/features/data-platform/semi-structured/pdf-inspect/ui/script.js#L39)时把触发行交给[本实例宿主](../../src/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-list-page.vue#L335)，只在原视图中核同一行对象，再按原查询核任务、请求和规则。即使所有字段相同，[已刷新旧行及复制行](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-inspect-formal-editor.test.ts#L460)均不查询结果。在挂载页面点击标准表格行，核[只读明细](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-inspect-formal-editor.test.ts#L483)实际收到原文件与规则结果，未命中保留 false。
 
 第 933 批（03-07-01-04）。[历史明细](../../src/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-list-page.vue#L228)核原历史行、请求、任务及服务显式返回的规则键。选中后再核本次读取，刷新历史或结果即[撤下失效明细](../../src/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-list-page.vue#L209)。[冷恢复](../../src/platform-adapters/resources/semi-structured/pdf-inspect/init-command.ts#L386)只用本次读取，选中后和清理定位前复核，原查询失效保留定位，单独清理失败保留有效展示。覆盖[历史错规则和刷新](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-inspect-formal-editor.test.ts#L414)、[同键抢先返回与选中后替换](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-execution-resources.test.ts#L156)、[原请求错规则](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-execution-resources.test.ts#L77)。未回显规则时只核任务双键，不据此确认实际版本。

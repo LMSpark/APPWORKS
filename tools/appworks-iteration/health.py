@@ -2,7 +2,7 @@
 from datetime import datetime, timedelta
 from collections import Counter
 from runtime import now, still_owned, Unsafe, read
-from orders import can_begin, waiting_actions
+from orders import can_begin, waiting_actions, priority_order
 
 
 def inspect(state, epoch, task, manual):
@@ -43,15 +43,18 @@ def readiness(state, rows):
     done = {k for k,v in rows.items() if v["status"] == "已验"} - exhausted.keys()
     restored = {k for k, result in state.get("screened", {}).items()
                 if result.get("finding") == "satisfied" and k in state.get("blockers", {})}
+    from commands import local_corrections
+    local = local_corrections(state, rows, state.get("candidate"))
     ready = [k for k, row in rows.items()
              if k not in exhausted and k != state.get("order") and can_begin(row, done)
              and state.get("attempts", {}).get(k, 0) < 3
              and ((row["status"] == "待办" and k not in state.get("blockers", {}))
-                  or (row["status"] == "外部" and k in restored))]
+                  or (row["status"] == "外部" and (k in restored or k in local)))]
+    priority = priority_order(rows)
     limited = {k: waiting for k in ready if (waiting := waiting_actions(rows[k], rows, exhausted))}
     return dict(counts=dict(Counter(row["status"] for row in rows.values())), readyCount=len(ready),
                 waitingActions=limited,
-                eligible=sorted(ready, key=lambda k: (k not in restored, rows[k]["rank"], k)),
+                eligible=sorted(ready, key=lambda k: (k not in restored, k not in local, priority[k])),
                 exhausted=list(exhausted), businessAcceptance="see iteration:final in the ledger")
 
 

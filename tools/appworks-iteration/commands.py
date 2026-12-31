@@ -283,7 +283,28 @@ def verified_roots(requested):
 
 def reviewed_evidence(state):
     """Select the admitted read-only review. Earlier orders retain their own immutable proof."""
-    return state.get("receiptPreflight") or state.get("receiptSingleResult") or state.get("intakeReceiptRepair") or {}
+    return state.get("typedUpgrade") or state.get("receiptPreflight") or state.get("receiptSingleResult") or state.get("intakeReceiptRepair") or {}
+
+
+def local_corrections(state, rows, snapshot):
+    """Verified new local counterexamples cannot grant a remote acceptance or renew a spent correction."""
+    if not state.get("typedUpgrade") or not snapshot or snapshot.get("changes"):
+        return {}
+    from orders import can_begin
+    done = {k for k, row in rows.items() if row["status"] == "已验"} - state.get("exhausted", {}).keys()
+    eligible = {}
+    for key, review in state["typedUpgrade"].get("inspected", {}).items():
+        row = rows.get(key)
+        if (not row or row["status"] != "外部" or not review.get("localFailure")
+                or key not in state.get("blockers", {}) or key in state.get("exhausted", {})
+                or key in state.get("localCorrections", {}) or not can_begin(row, done)
+                or state.get("attempts", {}).get(key, 0) >= 3):
+            continue
+        candidate = dict(state, order=key, members=row["ids"], work="implement", baseline=snapshot,
+                         repairInFlight=False, localCorrection=key)
+        if reviewed_roots(candidate, snapshot, row):
+            eligible[key] = dict(row, status="待办")
+    return eligible
 
 
 def reviewed_roots(state, snapshot, row):
@@ -291,8 +312,11 @@ def reviewed_roots(state, snapshot, row):
     from policy import signature
     record = reviewed_evidence(state)
     evidence = record.get("inspected", {}).get(state["order"])
+    correction = state.get("localCorrection") == state["order"]
     if (not evidence or state.get("work") != "implement" or state.get("repairInFlight")
-            or state.get("baseline") != snapshot or snapshot["changes"] or row["status"] != "待办"
+            or state.get("baseline") != snapshot or snapshot["changes"]
+            or row["status"] != ("外部" if correction else "待办")
+            or correction != bool(evidence.get("localFailure"))
             or record.get("inspectedEnvironment") != signature(state["environment"])
             or record.get("admittedVersion") != state["controllerVersion"]
             or record.get("queue") != state["queueVersion"] or record.get("newGoal") != state["goal"]
@@ -305,19 +329,21 @@ def reviewed_roots(state, snapshot, row):
     if package:
         if not any(path.startswith(package[1] + "/tests/") for path in checks):
             return None
-    elif not source.startswith("src/") or not source.endswith(".ts"):
+    elif not source.startswith("src/") or not source.endswith((".ts", ".vue")):
         return None
-    if (not test.startswith("tests/") or not test.endswith(".test.ts")
-            or any(not path.endswith(".test.ts") or not (path.startswith("tests/")
+    related = evidence.get("related", [])
+    if (any(not p.startswith("src/") or not p.endswith((".vue", ".ts", ".js")) for p in related)
+            or not test.startswith(("tests/", "src/")) or not test.endswith(".test.ts")
+            or any(not path.endswith(".test.ts") or not (path.startswith(("tests/", "src/"))
                     or package and path.startswith(package[1] + "/tests/")) for path in checks)
-            or not {source, test, *checks, *row["files"]} <= evidence["inputs"].keys()):
+            or not {source, test, *checks, *related, *row["files"]} <= evidence["inputs"].keys()):
         return None
     for name, expected in evidence["inputs"].items():
         path = ROOT / name
         if (not path.is_relative_to(ROOT) or path.resolve() != path or not path.is_file()
                 or digest(path.read_bytes()) != expected):
             return None
-    roots = list(dict.fromkeys(Path(name).parent.as_posix() for name in (source, test, *checks)))
+    roots = list(dict.fromkeys(Path(name).parent.as_posix() for name in (source, test, *checks, *related)))
     verified_roots(roots)
     return roots
 

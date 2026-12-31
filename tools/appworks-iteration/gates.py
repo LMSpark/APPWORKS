@@ -87,6 +87,76 @@ def failed_rule(text, scripts):
     return latest
 
 
+def compiler_inputs():
+    """Include the actual compiler installations, manifests, lock files and project settings."""
+    names = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "node_modules/.pnpm/lock.yaml",
+             "node_modules/typescript/package.json", "node_modules/vue-tsc/package.json",
+             "node_modules/@vue/language-core/package.json"]
+    for pattern in ("tsconfig*.json", "packages/*/tsconfig*.json", "packages/*/package.json"):
+        names.extend(path.relative_to(ROOT).as_posix() for path in ROOT.glob(pattern))
+    files = [(name, digest((ROOT/name).read_bytes()) if (ROOT/name).is_file() else None)
+             for name in sorted(set(names))]
+    return digest(repr(files).encode())
+
+
+def phase_compiles(scripts=None):
+    chain = (scripts if scripts is not None else read(ROOT / "package.json")["scripts"]).get("verify", "").split(" && ")
+    return "pnpm run typecheck" in chain and all(re.fullmatch(r"pnpm run [\w:-]+", step) for step in chain)
+
+
+def compile_scope(state, name, snapshot):
+    """Require the changed program and its actual test entry points in the correct project."""
+    if name == "verify":
+        if not phase_compiles():
+            return None
+    elif name != "typecheck" and not name.endswith(" typecheck"):
+        return None
+    project = name.split()[0].split("/")[-1] if name.startswith("@") else "root"
+    inputs = set()
+    if state.get("work") != "baseline":
+        inputs.update(snapshot.get("changes", {}))
+        for gate in state.get("gates", []):
+            if gate.startswith(("focused ", "cross ")):
+                inputs.update(gate.split()[1:])
+        if "test:run" in state.get("gates", []):
+            for paths in state.get("phaseFiles", {}).values():
+                inputs.update(paths)
+            for entry in state.get("phaseChecks", {}).values():
+                inputs.update(entry["consumers"])
+    folder = "packages/" + project + "/"
+    targets = sorted(p for p in inputs if p.endswith((".vue", ".ts", ".tsx", ".mts", ".cts"))
+                     and snapshot.get("changes", {}).get(p) != "removed" and (ROOT / p).is_file()
+                     and (p.startswith(folder) if project != "root" else
+                          not p.startswith("packages/") or (p.startswith("packages/spark-component/src/tests/") and p.endswith(".typecheck.ts"))))
+    return dict(project=project, targets=targets, compiler=compiler_inputs())
+
+
+def collection(scope, output, result):
+    """Read the compiler's own list. Entries in logs or same-named files do not count."""
+    folder = ROOT if scope["project"] == "root" else ROOT / "packages" / scope["project"]
+    files = set()
+    for line in output.decode("utf8", "replace").splitlines():
+        entry = line.strip().replace("\\", "/")
+        if not entry.endswith((".ts", ".tsx", ".vue", ".mts", ".cts")) or "node_modules/" in entry:
+            continue
+        path = folder / entry
+        if ".." in path.parts or not path.is_relative_to(ROOT) or not path.is_file():
+            continue
+        files.add(path.relative_to(ROOT).as_posix())
+    prefix = (folder / "src").relative_to(ROOT).as_posix() + "/"
+    total = sum(p.startswith(prefix) and not p.endswith((".d.ts", ".d.cts", ".d.mts"))
+                and "/tests/" not in p and not p.endswith(".test.ts") for p in files)
+    missing = sorted(set(scope["targets"]) - files)
+    return dict(**scope, collected=len(files), production=total, filesHash=digest("\n".join(sorted(files)).encode()),
+                missing=missing, exit=result)
+
+
+def covers(proof, scope):
+    detail = proof.get("collection") or {}
+    return bool(detail.get("exit") == 0 and detail.get("production") and detail.get("missing") == []
+                and all(detail.get(k) == v for k, v in scope.items()))
+
+
 def check_tree(session, argv, data, snapshot):
     """Allow links to new files of this verified order only. Never touch the worktree index."""
     import tempfile
@@ -131,18 +201,31 @@ def check(session, name):
         options["env"] = {**os.environ, "VITEST_MAX_WORKERS": environment["VITEST_MAX_WORKERS"]}
     snapshot = workspace()
     candidate = fingerprint(snapshot, environment)
+    scope = compile_scope(state, name, snapshot)
     prior = state["verified"].get(name)
     vitest = name.startswith(("focused ", "cross ")) or name.endswith("test:run")
     if (prior and prior["candidate"] == candidate and prior["exit"] == 0
+            and (not scope or covers(prior, scope))
             and (not vitest or (prior["counts"] and min(prior["counts"]) > 0))):
         return True
     argv, data = command(name)
     session.checkpoint("before:" + name, name, status="VERIFYING", activeGate=name)
     started, clock = now().isoformat(), monotonic()
+    listing = None
     if name == "tree":
         code, output, err = check_tree(session, argv, data, snapshot)
+    elif scope and name != "verify":
+        code, output, err = execute(session, argv + ["--listFiles", "--pretty", "false"], data)
+        listing = collection(scope, output, code)
     else:
         code, output, err = execute(session, argv, data, **options)
+        if scope and not code:
+            # verify already compiled. Only collect its project, never count this as a second compilation.
+            if workspace() != snapshot:
+                raise Unsafe("candidate-changed-during-test")
+            collect, _ = command("typecheck")
+            result, paths, _ = execute(session, collect + ["--listFilesOnly", "--pretty", "false"])
+            listing = collection(scope, paths, result)
     elapsed = round(monotonic() - clock, 2)
     text = re.sub(r"\x1b\[[0-9;]*m", "", (output + b"\n" + err).decode("utf-8", "replace"))
     counts = [int(n) for n in re.findall(r"\bTests\s+(\d+)\s+passed", text)]
@@ -154,6 +237,14 @@ def check(session, name):
                     outputHash=digest(output + err))
     if name == "test:run":
         evidence["workerLimit"] = int(environment["VITEST_MAX_WORKERS"])
+    if scope and scope["compiler"] != compiler_inputs():
+        raise Unsafe("compile-input-drift")
+    if listing:
+        evidence["collection"] = listing
+        if not code and not covers(evidence, scope):
+            evidence.update(exit="not-collected", issues=["missing-compiler-targets"], failedFiles=listing["missing"])
+            session.checkpoint("failed:" + name, "diagnose", activeGate=None, failure=evidence)
+            return False
     if code or (vitest and (not counts or min(counts) < 1)):
         if name == "verify":
             rule = failed_rule(text, read(ROOT / "package.json")["scripts"])

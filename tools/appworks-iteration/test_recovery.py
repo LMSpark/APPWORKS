@@ -418,7 +418,9 @@ class Recovery(unittest.TestCase):
             self.assertEqual(proof["candidate"], gates.fingerprint(snapshot, {"node": "v24", "VITEST_MAX_WORKERS": "4"}))
             self.assertTrue(gates.check(session, "test:run"))
             execute.assert_called_once()
+            execute.return_value = (0, b"src/platform-adapters/data-space/runtime.ts\n", b"")
             self.assertTrue(gates.check(session, "verify"))
+            self.assertIn("--listFilesOnly", execute.call_args.args[1])
             self.assertNotIn("env", execute.call_args.kwargs)
             self.assertNotIn("VITEST_MAX_WORKERS", session.state["environment"])
             session.finish()
@@ -464,7 +466,96 @@ class Recovery(unittest.TestCase):
                        dict(work="repair"), dict(retry="later"), dict(lastDelivery=dict(head="prior"))):
             self.assertFalse(run.delivered_cleanly({**state, **change}))
 
-    def test_continuation_takes_three_real_leases_then_idle(self):
+    def test_urgency_local_counterexample_keeps_original_service_wait(self):
+        key = "01"
+        row = dict(status="外部", dependencies=[], ids=[key], rank=2, files=[])
+        rows = {key:row, "02":dict(status="待办", dependencies=[key], ids=["02"], rank=1)}
+        snapshot = dict(head="base", changes={})
+        input_file = "src/platform-adapters/api/platform/lowcode-platform-api.ts"
+        case = "src/platform-adapters/api/platform/resources/auth/tests/platform-auth-resource.test.ts"
+        item = dict(owners=[key], targets=[input_file, case], localFailure=6,
+                    inputs={p: rt.digest((rt.ROOT / p).read_bytes()) for p in [input_file, case]})
+        record = dict(inspected={key:item}, inspectedHashes={key:policy.signature(item)}, newGoal="typed",
+                      queue="queue", admittedVersion="controller", inspectedEnvironment=policy.signature({}))
+        state = dict(typedUpgrade=record, candidate=snapshot, environment={}, queueVersion="queue", goal="typed",
+                     controllerVersion="controller", coverage=True, blockers={key:[]}, screened={key:{"finding":"incomplete"}})
+        self.assertEqual(list(commands.local_corrections(state, rows, snapshot)), [key])
+        self.assertEqual(health.readiness(state, rows)["eligible"], [key])
+        self.assertEqual(row["status"], "外部")
+        self.assertFalse(orders.can_begin(rows["02"], set()))
+        for delta in (dict(localCorrections={key:{}}), dict(exhausted={key:{}}), dict(attempts={key:3}),
+                      dict(blockers={}), dict(goal="changed"), dict(queueVersion="drift"), dict(environment={"new":1})):
+            self.assertEqual(commands.local_corrections(dict(state, **delta), rows, snapshot), {})
+        self.assertEqual(commands.local_corrections(state, rows, dict(snapshot, changes={"file":"changed"})), {})
+        item["inputs"][case] = "stale"
+        record["inspectedHashes"][key] = policy.signature(item)
+        self.assertEqual(commands.local_corrections(state, rows, snapshot), {})
+
+    def test_urgency_reviewed_package_requires_matching_host_and_real_paths(self):
+        host = "tests/app/lowcode/resources/application/lowcode-application-catalog.test.ts"
+        source = "packages/spark-data/src/query/formal-owner/query/query-table.ts"
+        case = "packages/spark-data/src/tests/query/pagination/complete-result.test.ts"
+        proof = dict(targets=[source,host], checks=[case])
+        state = dict(order="01", scopeProof=dict(reviewed=True, order="01"),
+                     typedUpgrade=dict(inspected={"01":proof}))
+        checks = delivery.reviewed_checks(state)
+        self.assertIn(f"cross {case} {host}", checks)
+        self.assertIn("@spark-appworks/spark-data typecheck", checks)
+        self.assertIn("@spark-appworks/spark-data test:run", checks)
+        proof["checks"] = ["--configLoader"]
+        self.assertRaises(rt.Unsafe, delivery.reviewed_checks, state)
+
+    def test_urgency_inherits_across_prerequisites_without_waiving_actual_conditions(self):
+        rows = {"00": dict(rank=1, dependencies=[], status="待办"),
+                "02": dict(rank=3, dependencies=[], status="待办"),
+                "03": dict(rank=4, dependencies=["02"], status="待办"),
+                "04": dict(rank=1, dependencies=["03"], actionDependencies={"03":"实服查证"}, status="待办")}
+        self.assertEqual(orders.choose(rows, set()), "02")
+        self.assertEqual(health.readiness({}, rows)["eligible"], ["02","00","04"])
+        self.assertEqual(health.readiness({}, rows)["waitingActions"], {"04":{"03":"实服查证"}})
+        self.assertEqual(orders.choose(rows, {"02"}), "00")
+        rows["02"]["status"] = "外部"
+        self.assertEqual(orders.choose(rows, set()), "00")
+        rows["02"]["status"] = "已验"
+        self.assertEqual(orders.choose(rows, set()), "03")
+        self.assertEqual(rows["03"]["rank"], 4)
+
+    def test_typed_migration_preserves_versions_members_budgets_and_progress(self):
+        rows = {"01":dict(status="待办", ids=["01", "02"])}
+        rows.update({k:dict(status="待办", ids=[k], dependencies=list(rule))
+                     for k, rule in policy.APPROVED_ACTIONS.items()})
+        approved = {k: dict(v, actionDependencies=policy.APPROVED_ACTIONS[k])
+                    if k in policy.APPROVED_ACTIONS else v for k, v in rows.items()}
+        snapshot = dict(head="local", changes={})
+        prior = dict(accepted=True, coverage=True, version=2, order="00", step="next-scheduled", status="READY",
+                     generation=11, checkpoint={"at": "before"}, controllerVersion="old", goal=policy.CONTINUOUS,
+                     candidate=snapshot, localHead="local", lastDelivery=dict(head="local"), authorization="prior",
+                     queueVersion=policy.queue(rows), attempts={"01":2}, verified={"typecheck":{"exit":0}},
+                     phasePending=["01"], blockers={"03":["contract"]}, phaseFiles={"01":["consumer.ts"]})
+        saved = dict(value=prior, hash=policy.signature(prior))
+        item = dict(oldGoal=policy.CONTINUOUS, newGoal=policy.APPROVED, source=policy.TYPED_SOURCE,
+                    queue=prior["queueVersion"], approvedQueue=policy.queue(approved), head="local", previousAuthorization="prior", generation=11,
+                    checkpoint=prior["checkpoint"], controller="old", prior=saved["hash"], authorization="fresh",
+                    rows=policy.signature(rows), files=["policy.py"])
+        current = dict(prior, maintenance=item, baseline=snapshot, order="00-maintenance", step="maintenance-verified",
+                       typedScope={"policy.py":"new"}, candidate=dict(head="local", changes={"policy.py":"new"}),
+                       maintenanceVersion="version", maintenancePriorProof=prior["verified"])
+        with patch.object(policy,"controller",return_value="version"), patch.object(policy,"authorization",return_value="fresh"):
+            self.assertEqual(policy.admit_types(current, saved, approved), dict(queueVersion=policy.queue(approved),
+                goal=policy.APPROVED, authorization="fresh", controllerVersion="version"))
+            for changes in (dict(attempts={}), dict(blockers={}), dict(phasePending=[]), dict(phaseFiles={}),
+                            dict(maintenance=dict(item, source="unknown")), dict(maintenanceVersion="other"),
+                            dict(candidate=snapshot), dict(maintenancePriorProof={}), dict(goal="unknown")):
+                self.assertRaisesRegex(rt.Unsafe, "typed-migration-incompatible", policy.admit_types,
+                                       dict(current, **changes), saved, approved)
+            first = next(iter(policy.APPROVED_ACTIONS))
+            for changed in (rows, {**approved, "01": dict(rows["01"], status="已验")},
+                            {**approved, "01": dict(rows["01"], ids=["01"])},
+                            {**approved, first: dict(approved[first], dependencies=["other"])},
+                            {**approved, first: dict(approved[first], actionDependencies={})}):
+                self.assertRaisesRegex(rt.Unsafe, "typed-migration-incompatible", policy.admit_types, current, saved, changed)
+
+    def test_continuation_takes_at_most_two_leases_per_wake_then_resumes(self):
         def commit_or_idle(session):
             n = session.state["generation"]
             if n == 4:
@@ -485,8 +576,13 @@ class Recovery(unittest.TestCase):
               patch.object(run, "workspace", side_effect=lambda: rt.latest(self.dir)[0]['candidate']),
               patch.object(run, "run", side_effect=commit_or_idle) as dispatch):
             run.main("tick")
-            self.assertEqual(dispatch.call_count, 4)
+            self.assertEqual(dispatch.call_count, 2)
             contain.assert_called_once()
+            second = rt.latest(self.dir)[0]
+            self.assertEqual((second["generation"], second["localHead"], second["lease"]), (2, "h2", None))
+            run.main("tick")
+            self.assertEqual(dispatch.call_count, 4)
+            self.assertEqual(contain.call_count, 2)
             last = rt.latest(self.dir)[0]
             self.assertEqual((last["generation"], last["localHead"], last["lease"]), (4, "h3", None))
             self.assertEqual(last["status"], "WAIT_EXTERNAL")
@@ -590,6 +686,71 @@ class Recovery(unittest.TestCase):
             self.assertNotIn("hidden", str(proof))
             session.finish()
 
+    def test_collection_rejects_omission_even_on_zero_exit_and_old_green_proof(self):
+        src = "src/platform-adapters/data-space/runtime.ts"
+        host = "tests/runtime/data-space/native-working-plan.test.ts"
+        snap = dict(head="a", fingerprint="one", changes={src:"new"})
+        old = dict(candidate=gates.fingerprint(snap, {}), exit=0)
+        with (rt.Lock(self.dir) as lock, patch.object(gates, "workspace", return_value=snap),
+              patch.object(gates, "execute", return_value=(0, (src + "\n").encode(), b"")) as execute):
+            session = rt.Session(lock, self.dir)
+            session.update(work="verify", environment={}, gates=["focused " + host, "typecheck"],
+                           verified={"typecheck": old})
+            self.assertFalse(gates.check(session, "typecheck"))
+            failure = session.state["failure"]
+            self.assertEqual(failure["exit"], "not-collected")
+            self.assertEqual(failure["failedFiles"], [host])
+            self.assertIn("--listFiles", execute.call_args.args[1])
+            execute.return_value = (0, ("\n".join((src, str(rt.ROOT / host)))).encode(), b"")
+            self.assertTrue(gates.check(session, "typecheck"))
+            self.assertTrue(gates.check(session, "typecheck"))
+            self.assertEqual(execute.call_count, 2)
+            with patch.object(gates, "compiler_inputs", return_value="changed"):
+                execute.return_value = (0, b"", b"")
+                self.assertFalse(gates.check(session, "typecheck"))
+            session.finish()
+
+    def test_collection_package_and_consumer_need_independent_receipts(self):
+        pkg = "packages/spark-component/src/components/component-version.ts"
+        test = "packages/spark-component/src/tests/capability/vue-plugin.test.ts"
+        host = "tests/app/services/page-design-ai-runner.test.ts"
+        app = "src/platform-adapters/data-space/runtime.ts"
+        check = "@spark-appworks/spark-component typecheck"
+        snap = dict(head="a", fingerprint="one", changes={pkg:"new"})
+        state = dict(gates=[check, "cross " + test + " " + host, "typecheck"],
+                     files=[pkg], candidate=snap, verified={}, work="stage", environment={})
+        def proof(name, content):
+            scope = gates.compile_scope(state, name, snap)
+            return dict(candidate=gates.fingerprint(snap, {}), exit=0,
+                        collection=gates.collection(scope, content.encode(), 0))
+        state["verified"][check] = proof(check, "\n".join((str(rt.ROOT / pkg), str(rt.ROOT / test))))
+        self.assertEqual(state["verified"][check]["collection"]["targets"], [pkg, test])
+        for output in (app, host, pkg + "\n" + host, app + "\n" + "other/" + host):
+            state["verified"]["typecheck"] = proof("typecheck", output)
+            self.assertRaisesRegex(rt.Unsafe, "compile-proof-drift", delivery.require_compilers, state)
+        state["verified"]["typecheck"] = proof("typecheck", app + "\n" + host)
+        delivery.require_compilers(state)
+        state["gates"].remove(check)
+        self.assertRaisesRegex(rt.Unsafe, "missing-compiler-project", delivery.require_compilers, state)
+
+    def test_collection_stage_keeps_previous_project_and_exact_consumer_files(self):
+        pkg = "packages/spark-component/src/components/component-version.ts"
+        host = "tests/app/services/page-design-ai-runner.test.ts"
+        cross = "cross packages/spark-component/src/tests/capability/vue-plugin.test.ts " + host
+        state = delivery.phase_update(dict(order="original", files=[pkg], gates=[cross],
+                                           verified={cross:dict(exit=0, counts=[1,1])}), "h")
+        self.assertEqual(state["phaseChecks"]["original"]["head"], "h")
+        state["order"] = "next"
+        with patch.object(delivery, "phase_exit", return_value=True):
+            state["gates"] = delivery.plan_checks(state, [delivery.LOG], [])
+        check = "@spark-appworks/spark-component typecheck"
+        self.assertEqual(state["gates"].count(check), 1)
+        self.assertNotIn("typecheck", state["gates"])
+        self.assertEqual(gates.compile_scope(state, check, {})["targets"], [pkg, cross.split()[1]])
+        self.assertEqual(gates.compile_scope(state, "verify", {})["targets"], [host])
+        with patch.object(delivery, "phase_exit", return_value=False):
+            self.assertIn("typecheck", delivery.plan_checks({}, ["config/pages/page.json"], []))
+
     def test_frontend_candidate_must_compile_once_without_daily_full_run(self):
         with patch.object(delivery, "phase_exit", return_value=False):
             self.assertEqual(delivery.plan_checks({}, ["src/view.vue"], ["typecheck", "test:run"]), ["typecheck"])
@@ -604,7 +765,8 @@ class Recovery(unittest.TestCase):
 
     def test_compile_proof_never_transfers_to_changed_tree_inputs_or_environment(self):
         snapshot = dict(head="before", fingerprint="input", changes={"src/code.ts": "a"})
-        proof = dict(exit=0, candidate=gates.fingerprint(snapshot, {}))
+        proof = dict(exit=0, candidate=gates.fingerprint(snapshot, {}),
+                     collection=self.compiled_root())
         state = dict(pending=dict(tree="tree", head="before"), localHead="after", commit="after",
                      candidate=snapshot, environment={}, verified={"typecheck": proof}, gates=["typecheck"],
                      baseline=dict(head="before", changes={}))
@@ -633,9 +795,13 @@ class Recovery(unittest.TestCase):
         self.assertEqual(result["phaseProof"]["orders"], ["a"])
         self.assertEqual(result["phaseProof"]["head"], "three")
 
+    @staticmethod
+    def compiled_root():
+        return dict(project="root", exit=0, compiler=gates.compiler_inputs(), production=1, missing=[])
+
     def test_type_baseline_reuse_requires_unchanged_inputs(self):
         env = {"node": "v24"}
-        state = dict(environment=env, typeBaseline=dict(head="a", environment=env, proof=dict(exit=0)))
+        state = dict(environment=env, typeBaseline=dict(head="a", environment=env, proof=dict(exit=0, collection=self.compiled_root())))
         snapshot = dict(head="b", changes={})
         with patch.object(delivery, "git", return_value="notes/proof.md") as diff:
             self.assertTrue(delivery.can_reuse_typecheck(state, snapshot))
@@ -765,7 +931,12 @@ class Recovery(unittest.TestCase):
 
     def test_action_annotations_preserve_graph_and_hard_prerequisites(self):
         graph = orders.table()
-        expected = {"01-02-02-03": {"01-02-02-01": "申请审批路径"},
+        expected = {"01-01-01-03": {"01-01-01-01": "正式开通与停用恢复"},
+                    "01-01-05-02-03": {"01-01-05-02-01": "正式部署与启用"},
+                    "01-02-01-03": {"01-02-01-01": "正式委派维护与目标切换"},
+                    "01-03-01-03": {"01-03-01-01": "正式建设与发布"},
+                    "03-04-06-02-03": {"03-04-06-02-01": "实服条件提交与原次查证"},
+                    "01-02-02-03": {"01-02-02-01": "申请审批路径"},
                     "01-02-03-01": {"01-02-01-01": "正式绑定与受托管理"},
                     "02-03-01": {"01-02-01-01": "受托管理"}}
         self.assertEqual({k: v["actionDependencies"] for k, v in graph.items() if v.get("actionDependencies")},
@@ -1150,15 +1321,19 @@ class Recovery(unittest.TestCase):
 
     def test_closure_never_follows_an_empty_queue_alone(self):
         ledger = self.dir / "closure.md"
-        state = dict(accepted=True, review="version", coverage=True, outcome="candidate")
+        state = dict(accepted=True, review="version", coverage=True, outcome="candidate", environment={},
+                     typeBaseline=dict(head="version", environment={}, proof=dict(exit=0, collection=self.compiled_root())))
         snapshot = dict(head="version", changes={})
-        with (patch.object(delivery, "LEDGER", ledger),
+        with (patch.object(delivery, "LEDGER", ledger), patch.object(delivery, "git", return_value=""),
               patch.object(delivery, "table", return_value={"01": {"status": "已验"}})):
             ledger.write_text("no evidence", encoding="utf8")
             self.assertIsNone(delivery.closure_evidence(state, snapshot))
             rows = [f"{n:02} #prior evidence-{n}" for n in range(1,21)]
             ledger.write_text(chr(10).join(['<a id="prior"></a>', "<!-- iteration:final -->",
                               *rows, "<!-- /iteration:final -->"]), encoding="utf8")
+            self.assertIsNone(delivery.closure_evidence(dict(state, typeBaseline=None), snapshot))
+            self.assertIsNone(delivery.closure_evidence(dict(state, phaseFiles={"01": ["late.ts"]}), snapshot))
+            self.assertIsNone(delivery.closure_evidence(dict(state, phaseFailure={"gate": "verify"}), snapshot))
             self.assertTrue(delivery.closure_evidence(state, snapshot))
             self.assertIsNone(delivery.closure_evidence(dict(state, phasePending=["a"]), snapshot))
             self.assertIsNone(delivery.closure_evidence({**state, "blockers":{"01":[]}}, snapshot))
@@ -1726,26 +1901,26 @@ class Recovery(unittest.TestCase):
             self.assertEqual(row["status"], "待办")
             session.finish()
 
-    def test_wake_events_preserve_three_independent_owners_and_exit_reason(self):
+    def test_wake_events_preserve_two_independent_owners_and_exit_reason(self):
         import json
-        for key in ("01-01", "01-02", "01-03"):
+        for key in ("01-01", "01-02"):
             with rt.Lock(self.dir) as lock:
                 session = rt.Session(lock, self.dir)
                 session.checkpoint("order", "baseline", order=key)
-                if key != "01-03":
+                if key != "01-02":
                     session.checkpoint("next-scheduled", "select-ready", order="00")
-                if key == "01-03":
+                if key == "01-02":
                     session.update(status="WAIT_DECISION", error="scope-no-commands")
                 session.finish()
         events = [json.loads(line) for line in (self.dir / "events.jsonl").read_text("utf8").splitlines()]
         entries = [event for event in events if event["step"] == "order"]
         self.assertEqual(len({e["wake"] for e in events}), 1)
-        self.assertEqual(len({e["generation"] for e in entries}), 3)
-        self.assertEqual(len({e["run"] for e in entries}), 3)
-        self.assertEqual([e["order"] for e in entries], ["01-01", "01-02", "01-03"])
+        self.assertEqual(len({e["generation"] for e in entries}), 2)
+        self.assertEqual(len({e["run"] for e in entries}), 2)
+        self.assertEqual([e["order"] for e in entries], ["01-01", "01-02"])
         self.assertEqual((events[-1]["status"], events[-1]["reason"]), ("WAIT_DECISION", "scope-no-commands"))
         self.assertEqual([e["assigned"] for e in events if e["step"] == "lease-finished"],
-                         ["01-01", "01-02", "01-03"])
+                         ["01-01", "01-02"])
 
     def test_handoff_only_moves_unique_source_anchors_and_appended_section(self):
         old = "header\nold\nonce\nold\nsuffix"

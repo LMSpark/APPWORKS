@@ -6,7 +6,7 @@ import re
 
 from runtime import DATA, ROOT, HERE, LEDGER, PLAN, Unsafe, now, digest, read
 from commands import ask, git, workspace, work_roots
-from gates import check, command
+from gates import check, command, compiler_inputs, covers, compile_scope, phase_compiles
 from orders import table, choose, watch, action_notice, waiting_actions
 from transport import commit, stage
 
@@ -97,6 +97,10 @@ def member_prompt(state):
             "。逐项核对 " + row["outcome"] + "。主责节点均须记录本批结果，文件为 " + "、".join(row["files"]) +
             "。原计划正文用合同全称，平行编号只在台账中引用。交出前按计划树规则检查新增正文中的平行计划号。"
             "前端使用稳定类型。优先复用正式声明，用具名类型、可穷尽联合和明确的返回值约束调用方，外部输入先按合同收窄。禁用 any、强制断言、忽略诊断或放宽配置掩盖错误。改前基线见 value.typeBaseline 和 value.baselineSource，定稿由调度核编译。不得在日常批次运行根工程门禁。"
+            "遵守第十五、二十节。明确正式模型、输入输出、身份、状态及消费者。改静态合同时核正确样例与编译反例，"
+            "逐项记录正式签名、实际消费入口、正确与错误调用、预期和实得的诊断位置及代码。用项目配置和真实声明，"
+            "路径导入失败不算反例。验证动态配置和真实消费，编译无法替代权限与服务核验。"
+            "定稿编译由调度按项目核实际收集。把所有适用消费者测试入口放在 focused 或 cross，不填夹具或参数。"
             "外部条件的 inputs 只填正式合同、接口登记或本项独立取证文件，不填共享计划节点或总台账。"
             "人工审阅当次差异与调用链，复用同一候选已核材料。已确认 Node 版本后，宿主烟测可直接用 node node_modules/vitest/vitest.mjs run --configLoader runner 加仓根测试文件。"
             "needed 只能填真实命令描述，不能带运行器选项，不能把夹具当作测试入口。"
@@ -144,6 +148,33 @@ def checked_changes(session, result, after):
     return files, None
 
 
+def reviewed_checks(state):
+    """Pair an inspected package with the actual host; no unrelated focused targets are implied."""
+    from commands import reviewed_evidence
+    scope = state.get("scopeProof") or {}
+    if not scope.get("reviewed") or scope.get("order") != state["order"]:
+        return []
+    review = reviewed_evidence(state)["inspected"][state["order"]]
+    production, host = review["targets"]
+    cases = [host, *review.get("checks", [])]
+    checks = []
+    if production.startswith("packages/"):
+        package = Path(production).parts[1]
+        source = next((p for p in cases if p.startswith(f"packages/{package}/src/tests/")), None)
+        if not source or not host.startswith("tests/"):
+            raise Unsafe("missing-consumer-pair")
+        checks.append(f"cross {source} {host}")
+        cases.remove(source)
+        cases.remove(host)
+        manifest = read(ROOT / "packages" / package / "package.json")
+        checks.extend(manifest["name"] + " " + name for name in ("typecheck", "test:run") if name in manifest["scripts"])
+    if cases:
+        checks.append("focused " + " ".join(cases))
+    for name in checks:
+        command(name)
+    return checks
+
+
 def validate_result(session, result, after):
     state = session.state
     files, order = checked_changes(session, result, after)
@@ -164,6 +195,20 @@ def validate_result(session, result, after):
     if not SUBJECT.fullmatch(result["message"]):
         raise Unsafe("commit-subject")
     needed = list(dict.fromkeys(result["needed"]))
+    required = reviewed_checks(state)
+    if required:
+        for name in needed:
+            command(name)
+        paired = {p for gate in required if gate.startswith(("cross ", "focused ")) for p in gate.split()[1:]}
+        extra = []
+        for name in needed:
+            if name.startswith("focused "):
+                targets = [p for p in name.split()[1:] if p not in paired]
+                if targets:
+                    extra.append("focused " + " ".join(targets))
+            else:
+                extra.append(name)
+        needed = list(dict.fromkeys(required + extra))
     verified_fixes.require_tests(state, files, needed)
     for name in needed:
         if name == "controller":
@@ -190,6 +235,11 @@ def validate_result(session, result, after):
             conclusion = verified_fixes.conclusion(LEDGER.read_text("utf8"), anchor)
             if conclusion is not None and conclusion != ORDER_STATUS[result["result"]]:
                 issues.append("contradictory-receipt")
+        if state.get("localCorrection") and (state["localCorrection"] != state["order"]
+                or not (state.get("scopeProof") or {}).get("reviewed")
+                or result["result"] != "external" or not any(i.strip() for i in result.get("blocked", []))
+                or not any(i.strip() for i in result.get("inputs", []))):
+            issues.append("local-correction-needs-original-wait")
         if not verified_fixes.regression_covered(state, files, needed):
             issues.append("missing-reviewed-regression")
         if result["result"] == "candidate" and result.get("blocked"):
@@ -207,7 +257,8 @@ def validate_result(session, result, after):
                 issues.append("member-evidence-" + str(missing))
     code = any(not path.endswith(".md") for path in files)
     if code:
-        if METRICS not in files or not verified_fixes.covers_consumer(state, needed):
+        paired = any(gate.startswith("cross ") and gate in needed for gate in required)
+        if METRICS not in files or not (paired or verified_fixes.covers_consumer(state, needed)):
             raise Unsafe("missing-metrics-or-focused-tests")
         packages = {p.split("/")[1] for p in files if p.startswith("packages/") and not p.endswith(".md")}
         for package in packages:
@@ -248,16 +299,24 @@ def phase_update(state, head):
         if key not in pending:
             pending.append(key)
         owners[key] = sorted(set(owners.get(key, [])) | set(code))
+    # Remember unchanged consumers too. The next phase check needs their project, not just changed files.
+    checks = dict(state.get("phaseChecks", {}))
+    if code and key in pending:
+        proof = {name: value for name, value in state.get("verified", {}).items()
+                 if name in state["gates"] and (name.startswith(("cross ", "focused ")) or value.get("collection"))}
+        consumers = {p for name in proof if name.startswith(("focused ", "cross ")) for p in name.split()[1:]}
+        checks[key] = dict(head=head, consumers=sorted(set(checks.get(key, {}).get("consumers", [])) | consumers),
+                           gates=proof)
     if "test:run" not in state.get("gates", []):
-        return dict(phasePending=pending, phaseFiles=owners)
+        return dict(phasePending=pending, phaseFiles=owners, phaseChecks=checks)
     proofs = state.get("verified", {})
     full = proofs.get("test:run", {})
     counts = full.get("counts")
     if (proofs.get("verify", {}).get("exit") != 0 or full.get("exit") != 0
             or not counts or min(counts) < 1):
         raise Unsafe("missing-phase-proof")
-    return dict(phasePending=[], phaseFiles={}, phaseFailure=None,
-                phaseProof=dict(head=head, orders=pending, files=owners,
+    return dict(phasePending=[], phaseFiles={}, phaseChecks={}, phaseFailure=None,
+                phaseProof=dict(head=head, orders=pending, files=owners, checks=checks,
                                 verify=proofs["verify"], tests=full))
 
 
@@ -265,7 +324,8 @@ def can_reuse_typecheck(state, snapshot):
     """A clean worktree and a notes-only delta preserve the original baseline proof."""
     prior = state.get("typeBaseline")
     if (not prior or snapshot["changes"] or prior.get("environment") != state["environment"]
-            or prior.get("proof", {}).get("exit") != 0):
+            or prior.get("proof", {}).get("exit") != 0
+            or not covers(prior["proof"], dict(project="root", compiler=compiler_inputs()))):
         return False
     delta = git("diff", "--no-renames", "--name-only", "-z", prior["head"], snapshot["head"], "--")
     return all(p.endswith(".md") and p.startswith(("docs/", "notes/"))
@@ -282,25 +342,59 @@ def plan_checks(state, files, requested):
         needed.append("verify:lowcode-contracts")
     if any(p.endswith(".md") for p in files):
         needed.extend(["tree", "verify:docs"])
-    phase_compiles = False
+    bundled = False
     if phase_exit(state, code, needed):
         needed.extend(["verify", "test:run"])
         # Fold automatic post-checks only if the current scripts require them.
         scripts = read(ROOT / "package.json")["scripts"]
         chain = scripts.get("verify", "").split(" && ")
-        phase_compiles = "pnpm run typecheck" in chain and all(
-            re.fullmatch(r"pnpm run [\w:-]+", step) for step in chain)
+        bundled = phase_compiles(scripts)
+        # Earlier package tests belong to independent projects even with a green root verify.
+        packages = {file.split("/")[1] for paths in state.get("phaseFiles", {}).values()
+                    for file in paths if file.startswith("packages/")}
+        packages.update(p.split("/")[1] for entry in state.get("phaseChecks", {}).values()
+                        for p in entry["consumers"] if p.startswith("packages/"))
+        for package in sorted(packages):
+            manifest = read(ROOT / "packages" / package / "package.json")
+            task = manifest["name"] + " typecheck"
+            if "typecheck" not in manifest["scripts"]:
+                raise Unsafe("missing-package-script")
+            if task not in needed:
+                needed.insert(needed.index("verify"), task)
         rules = scripts.get("verify:rules", "").split(" && ")
         if "pnpm run verify:rules" in chain and all(
                 re.fullmatch(r"pnpm run [\w:-]+", step) for step in chain + rules):
             for child in ("verify:docs", "verify:lowcode-contracts"):
                 if child not in requested and "pnpm run " + child in rules:
                     needed = [name for name in needed if name != child]
-    if any(path.endswith((".vue", ".ts", ".tsx")) for path in files):
+    if code or "verify" in needed:
         # A phase verify already compiles the entire frontend. Keep ordinary batches targeted.
-        if not phase_compiles:
+        if not bundled:
             needed.insert(needed.index("verify") if "verify" in needed else len(needed), "typecheck")
     return list(dict.fromkeys(needed))
+
+
+def require_compilers(state):
+    """Check persisted compiler receipts again on resuming a previously verified candidate."""
+    from gates import fingerprint
+    files = [p for p in state["files"] if not p.endswith(".md")]
+    if not files and "test:run" not in state["gates"]:
+        return
+    projects = {p.split("/")[1] for p in files if p.startswith("packages/")}
+    if "test:run" in state["gates"]:
+        projects.update(p.split("/")[1] for paths in state.get("phaseFiles", {}).values()
+                        for p in paths if p.startswith("packages/"))
+    waiting = {"root", *projects}
+    candidate = fingerprint(state["candidate"], state["environment"])
+    for name in state["gates"]:
+        scope = compile_scope(state, name, state["candidate"])
+        if scope:
+            proof = state["verified"].get(name, {})
+            if not (proof.get("exit") == 0 and proof.get("candidate") == candidate and covers(proof, scope)):
+                raise Unsafe("compile-proof-drift")
+            waiting.discard(scope["project"])
+    if waiting:
+        raise Unsafe("missing-compiler-project")
 
 
 def compiled_baseline(state, head):
@@ -314,7 +408,9 @@ def compiled_baseline(state, head):
     if name not in state["gates"]:
         return {}
     proof = state["verified"].get(name)
-    if not proof or proof.get("exit") != 0 or proof.get("candidate") != fingerprint(state["candidate"], state["environment"]):
+    if (not proof or proof.get("exit") != 0
+            or not covers(proof, dict(project="root", compiler=compiler_inputs()))
+            or proof.get("candidate") != fingerprint(state["candidate"], state["environment"])):
         raise Unsafe("compile-proof-drift")
     tree = pending["tree"]
     if (pending["head"] != state["candidate"]["head"] or git("rev-parse", head + "^{tree}") != tree
@@ -491,6 +587,10 @@ def dispatch(session, snapshot):
     pending = blockers.keys() - qualified.keys()
     key = choose(resumed, pending | (orders.keys() - qualified.keys()))
     if key is None:
+        from commands import local_corrections
+        proven = local_corrections(state, orders, snapshot)
+        key = choose({**orders, **proven}, orders.keys() - proven.keys()) if proven else None
+    if key is None:
         key = choose(orders, blockers)
     if key is not None:
         return key
@@ -532,6 +632,13 @@ def completed(session, head):
     if state.get("outcome") in ("external", "decision") and key not in (COVERAGE, REVIEW):
         block[key] = (external_inputs(table()[key], state["watch"])
                       if state["outcome"] == "external" else state["watch"])
+    corrections = dict(state.get("localCorrections", {}))
+    if state.get("localCorrection"):
+        if state["localCorrection"] != key or state["outcome"] != "external" or key not in state["blockers"]:
+            raise Unsafe("local-correction-lost-wait")
+        block[key] = external_inputs(table()[key], [*state["blockers"][key], *state["watch"]])
+        corrections[key] = dict(head=head, baseline=state["baseline"]["head"],
+                                evidence=state["typedUpgrade"]["inspectedHashes"][key])
     groups = dict(state.get("failureGroups", {}))
     for group, issue in groups.items():
         if key in issue["affected"]:
@@ -541,7 +648,7 @@ def completed(session, head):
     # Keep the pre-verification edition. Never absorb an arrival during gates.
     rows = table() if state.get("watchScopes") else {}
     for item, scopes in state.get("watchScopes", {}).items():
-        if item in block:
+        if item in block and item != state.get("localCorrection"):
             assessed[item] = dict(scope=scopes, finding="incomplete")
             if item in rows and rows[item].get("actionDependencies"):
                 assessed[item]["waitingActions"] = waiting_actions(rows[item], rows, state.get("exhausted", {}))
@@ -555,6 +662,7 @@ def completed(session, head):
     session.checkpoint("batch-committed" if "localHead" in state else "batch-delivered",
                        "select-ready", status="READY", pending=None, work=None,
                        candidate=workspace(), coverage=key == COVERAGE or state.get("coverage", False),
+                       localCorrections=corrections, localCorrection=None,
                        blockers=block, failureGroups=groups, externalWatches={}, screened=assessed, watchScopes={}, reviewVersion=version, review=head if key == REVIEW else state.get("review"),
                        reviewInputs=state.get("watch", []) if key in (COVERAGE, REVIEW) else state.get("reviewInputs", []),
                        failures=0, error=None, retry=None, baselineLines={}, fixes=[], inputs=[],
@@ -566,7 +674,9 @@ def closure_evidence(state, snapshot):
     """A review may ask for closure only with an explicit per-condition evidence index."""
     if (state.get("outbox") or state.get("remoteWait") or state.get("remoteIntent")
             or not state.get("accepted") or state.get("review") != snapshot["head"]
-            or state.get("phasePending") or state.get("blockers") or state.get("exhausted") or snapshot["changes"]
+            or state.get("phasePending") or state.get("phaseFiles") or state.get("phaseChecks") or state.get("phaseFailure")
+            or state.get("blockers") or state.get("exhausted") or snapshot["changes"]
+            or not can_reuse_typecheck(state, snapshot)
             or state.get("outcome") != "candidate" or not state.get("coverage")):
         return None
     text = LEDGER.read_text("utf-8")
@@ -591,6 +701,7 @@ def confirm_closure(session, snapshot):
         return False
     prompt = ("只读独立复核，勿改文件或调用业务服务。重读总计划完整批准目标、两份规约、"
               "原台账 iteration:final 的二十项证据及各原始取证依据、最终工程门禁和三端回读。"
+              "核对第十五、二十节的正式类型、编译反例、实际收集、消费者及阶段证据，未验不得通过。"
               "逐项确认第二十八节双向核查、第二十九节二十项关闭条件、真实验收与运维移交。禁止将模拟、本地测试或声明当作签收。"
               "不确定时只列缺项，严禁推定通过。按 schema 返回运行身份、HEAD 及逐项有实证的编号（两位数字）。"
               "run 取 artifacts/appworks-iteration/state.json 的 value.run，missing 填缺失编号。")
@@ -614,6 +725,9 @@ def confirm_closure(session, snapshot):
 
 def advance(session, snapshot):
     state = session.state
+    if ((state.get("staging") is not None or state.get("pending")) and state.get("typedUpgrade")
+            and state["order"] != "00-maintenance"):
+        require_compilers(state)
     if state.get("pending"):
         completed(session, commit(session))
         return
@@ -639,9 +753,15 @@ def advance(session, snapshot):
         session.resolved("waiting-for-input")
         contract = None if key in (COVERAGE, REVIEW) else order_contract(table(), key)
         members = [] if contract is None else table()[key]["ids"]
-        remaining = {k: v for k, v in state["blockers"].items() if k != key}
+        correction = (key if contract and table()[key]["status"] == "外部"
+                      and state.get("screened", {}).get(key, {}).get("finding") != "satisfied" else None)
+        remaining = {k: v for k, v in state["blockers"].items() if k != key or correction}
+        if correction:
+            from commands import local_corrections
+            if correction not in local_corrections(state, table(), snapshot):
+                raise Unsafe("local-correction-drift")
         session.checkpoint("order", "baseline", order=key, baseline=snapshot, fixes=[], members=members,
-                           blockers=remaining, watchScopes={}, repairInFlight=False,
+                           blockers=remaining, watchScopes={}, repairInFlight=False, localCorrection=correction,
                            orderContract=contract, files=[], gates=[], message=None, watch=[],
                            localFix=verified_fixes.claim(state, table(), key) if contract else None,
                            priorValidation=state.get("verified", {}), scopeProof=None, localReview=None,
@@ -703,6 +823,11 @@ def advance(session, snapshot):
                                                    contract=state["orderContract"], roots=prior, reviewed=True,
                                                    candidate=snapshot["fingerprint"]))
                 work_roots(session)
+        if state.get("localCorrection"):
+            if state["localCorrection"] != key or not (state.get("scopeProof") or {}).get("reviewed"):
+                raise Unsafe("local-correction-scope")
+            prompt += ("仅按授权新反例修复原令本地业务。必须保留原外部项、全部正式缺口及待验范围，禁止推定服务已验。"
+                       "除工程失败或交接外本令结果须为 external、blocked 和 inputs 均非空，矩阵保持外部。")
         if key not in (COVERAGE, REVIEW) and state.get("writeRoots") is None:
             session.checkpoint("select-write-roots", "implement", status="RUNNING")
             rows = table()
@@ -739,13 +864,16 @@ def advance(session, snapshot):
                 from commands import reviewed_evidence
                 review = reviewed_evidence(state)["inspected"][key]
                 items = review["targets"]
+                prompt += ("已按真实调用固定以下必验目标。交接前保留对照和业务审阅。交接后由调度统一运行定稿测试和编译，"
+                           "聚焦新增反例，不重复已有整套烟测。needed 只需补额外影响，不含已列项。"
+                           + "、".join(reviewed_checks(state)) + "。")
                 anchor = review.get("anchor", "appworks-intake-receipt-consistency-20261231")
                 if review.get("checks"):
                     prompt += "按真实调用补包内、跨层和另一消费端验证，另核 " + "、".join(review["checks"]) + "。"
                 prompt += ("\n先核原台账 #" + anchor + " 中本令的隔离反例。"
                            "已核主文件 " + items[0] + " 和正式测试入口 " + items[1] +
                            "。输入指纹与已复现的本地缺陷一致。优先将原反例固化为正式测试，先跑修前失败，再修源码并跑同例和真实消费者。"
-                           "记录修前、修后实测文件及结果，把新增或修改过的实际测试入口列入 focused。测试文件已满可在同目录新增。"
+                           "记录修前、修后实测文件及结果，把额外测试入口列入 focused 或 cross。测试文件已满可在同目录新增。"
                            "只改文档或只跑原绿例无法接收。反例若被上游拦截，按 handoff 交出新增的可复核反证，不能制造无意义差异。"
                            "按原令核全体成员，隔离试改未入仓，不能替代正式回归或签收。")
             prompt += ("\n只读选目录已核本令、基线与范围。直接按所列目录检查真实实现、调用方、测试和缺口。"
@@ -837,6 +965,8 @@ def advance(session, snapshot):
                 engineering_block(session, name)
                 return
         session.checkpoint("verified", "stage", work="stage")
+    if state["work"] == "stage" and key != "00-maintenance":
+        require_compilers(state)
     if workspace() != state["candidate"]:
         raise Unsafe("delivery-drift")
     shared = original_notes(state, state["candidate"])

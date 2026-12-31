@@ -3,7 +3,9 @@ import json
 from runtime import ROOT, HERE, PLAN, LEDGER, Unsafe, digest, goal
 
 TWO_ORDER = "1493d0c77e9a16b4e291c2698dc03e891fe6a07d16513c44fc8bd0ebaea2c084"
-APPROVED = "66a795cd1c5aa4b31393418c90b58028cca939221a281c27be9b36a7820a97f7"
+CONTINUOUS = "66a795cd1c5aa4b31393418c90b58028cca939221a281c27be9b36a7820a97f7"
+TYPED_SOURCE = "a261ffb698b7683cc6f2225f266fb09198ec3fb408342e5e9f1e367391199004"
+APPROVED = "4dfa1b9be2b9f3ce3a64520ca614de072350a7173c764cea28b72e09da4ce54a"
 PRIOR = "791c206f110beb6c556508440f162fc09428864b05ca7325c02d5ab62dc13ab6"
 PREDECESSOR = "f38ce0418bb7d2d8418cf5fe2fad19ac57a8cdc93afb6c84cb422a93608bcfad"
 SOURCE = "ac88b2ccc0aae94fa8bce89a9d9108f1492f136d7ca80309963297319fe97d86"
@@ -65,6 +67,67 @@ def upgrade(state, saved, rows):
         raise Unsafe("migration-incompatible")
     return dict(version=2, goal=TWO_ORDER, controllerVersion=controller(), queueVersion=queue(rows),
                 authorization=authorization(), cadenceUpgrade=change)
+
+
+APPROVED_ACTIONS = {
+    "01-01-01-03": {
+        "01-01-01-01": "正式开通与停用恢复"
+    },
+    "01-01-05-02-03": {
+        "01-01-05-02-01": "正式部署与启用"
+    },
+    "01-02-01-03": {
+        "01-02-01-01": "正式委派维护与目标切换"
+    },
+    "01-03-01-03": {
+        "01-03-01-01": "正式建设与发布"
+    },
+    "03-04-06-02-03": {
+        "03-04-06-02-01": "实服条件提交与原次查证"
+    }
+}
+
+
+def prior_orders(rows):
+    """Only the five approved whole-order dependencies may become action-specific."""
+    original = {key: dict(row) for key, row in rows.items()}
+    for key, rule in APPROVED_ACTIONS.items():
+        row = original.get(key, {})
+        if (row.get("dependencies") != list(rule) or row.get("status") != "待办"
+                or row.pop("actionDependencies", None) != rule):
+            raise Unsafe("typed-migration-incompatible")
+    return original
+
+
+def admit_types(state, archive, rows):
+    """Admit the new text only from a sealed, idle, fully delivered predecessor."""
+    prior = archive["value"]
+    item = state.get("maintenance") or {}
+    original = prior_orders(rows)
+    carry = ("version project root coverage accepted proofs attempts failureGroups exhausted blockers screened "
+             "phasePending phaseFiles phaseProof phaseFailure phaseChecks localHead lastDelivery deliveryReceipts outbox "
+             "remoteIntent remoteWait remotes reviewInputs appliedFixes fixes receiptPreflight queueVersion "
+             "typeBaseline priorValidation authorization controllerVersion goal").split()
+    if (state["order"] != "00-maintenance" or prior["order"] != "00" or prior["version"] != 2
+            or prior["status"] != "READY" or prior["step"] != "next-scheduled" or prior["candidate"]["changes"]
+            or prior["goal"] != CONTINUOUS or item.get("oldGoal") != CONTINUOUS or item.get("newGoal") != APPROVED
+            or item.get("source") != TYPED_SOURCE or item.get("queue") != queue(original)
+            or prior["queueVersion"] != queue(original) or item.get("approvedQueue") != queue(rows)
+            or not prior["accepted"] or not prior["coverage"] or prior["candidate"] != state["baseline"]
+            or item.get("head") != prior["localHead"] or prior["candidate"]["head"] != prior["localHead"]
+            or prior["lastDelivery"]["head"] != prior["localHead"] or item.get("generation") != prior["generation"]
+            or item.get("checkpoint") != prior["checkpoint"] or item.get("controller") != prior["controllerVersion"]
+            or item.get("prior") != signature(prior) or archive["hash"] != item["prior"]
+            or item.get("previousAuthorization") != prior["authorization"] or item.get("authorization") != authorization()
+            or item.get("rows") != signature(original) or any(state.get(k) != prior.get(k) for k in carry)
+            or any(prior.get(k) for k in ("lease", "maintenance", "work", "pending", "staging", "closing", "completed", "outbox"))
+            or any(state.get(k) for k in ("pending", "staging", "completed", "closing", "typedUpgrade"))
+            or state["step"] != "maintenance-verified" or state.get("maintenanceVersion") != controller()
+            or state.get("maintenancePriorProof") != prior["verified"]
+            or state["candidate"]["head"] != item["head"] or state["candidate"]["changes"] != state["typedScope"]
+            or sorted(item["files"]) != sorted(state["typedScope"])):
+        raise Unsafe("typed-migration-incompatible")
+    return dict(goal=APPROVED, controllerVersion=controller(), authorization=authorization(), queueVersion=queue(rows))
 
 
 def check(state, rows=None):

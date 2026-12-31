@@ -225,15 +225,10 @@ def continuation_owner(state):
 
 
 def continue_ready():
-    """Renew ownership per order. No new commit, repeated tip or interruption ends this wake."""
-    progress = tick()
-    seen = set()
-    while progress:
-        seen.add(progress["parent"])
-        if progress["head"] in seen or control() != "READY":
-            return
-        seen.add(progress["head"])
-        progress = tick(contained=True, previous=progress["owner"])
+    """One fresh lease per order. Section seven permits at most two orders in one wake."""
+    first = tick()
+    if first and first["head"] != first["parent"] and control() == "READY":
+        tick(contained=True, previous=first["owner"])
 
 
 def delivered_cleanly(state):

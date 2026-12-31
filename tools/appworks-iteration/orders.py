@@ -105,12 +105,27 @@ def action_notice(row, rows, exhausted=()):
             "沿用原令及剩余预算，不重做已验独立动作。")
 
 
+def priority_order(rows):
+    """An unmet prerequisite inherits the urgency of its consumers, including scoped actions."""
+    from graphlib import TopologicalSorter
+    ranks = {key: row["rank"] for key, row in rows.items()}
+    dependencies = {k: [p for p in row["dependencies"] if p in rows and rows[p]["status"] != "已验"]
+                    for k, row in rows.items() if row["status"] in ("待办", "外部")}
+    suppliers = set()
+    for child in reversed(tuple(TopologicalSorter(dependencies).static_order())):
+        for parent in dependencies.get(child, []):
+            ranks[parent] = min(ranks[parent], ranks[child])
+            suppliers.add(parent)
+    return {key: (rank, key not in suppliers, key) for key, rank in ranks.items()}
+
+
 def choose(orders, blocked):
     done = {key for key, row in orders.items() if row["status"] == "已验"}
     def ready(item):
         key, row = item
         return key not in blocked and row["status"] == "待办" and can_begin(row, done)
-    ranked = sorted(filter(ready, orders.items()), key=lambda item: (item[1]["rank"], item[0]))
+    priority = priority_order(orders)
+    ranked = sorted(filter(ready, orders.items()), key=lambda item: priority[item[0]])
     return ranked[0][0] if ranked else None
 
 

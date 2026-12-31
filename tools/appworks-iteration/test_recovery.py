@@ -1763,6 +1763,35 @@ class Recovery(unittest.TestCase):
         self.assertEqual([t for t in plan if t.startswith("focused ")], ["focused " + extra])
 
 
+    def test_node_context_keeps_only_the_immediate_parent_and_direct_prerequisites(self):
+        leaf = dict(ids=["04-02-01-01"], dependencies=["dep"], files=["notes/plan-tree/04-02-01-runtime.md"])
+        rows = {"dep": dict(status="外部", dependencies=["grand"], outcome="不要带入前置正文"),
+                "grand": dict(status="待办"), "other": dict(status="已验")}
+        plan = self.dir / "00-overview.md"
+        parent = self.dir / "04-02-bindings.md"
+        parent.write_text("# 04-02 绑定\n\n## 目标与边界\n\n只取个人权限。\n\n## 工作内容\n\n不展开其他成员", "utf8")
+        (self.dir / "04-02-03-other.md").write_text("不读取兄弟", "utf8")
+        with patch.object(orders, "PLAN", plan), patch.object(orders, "ROOT", self.dir):
+            text = orders.node_context(leaf, rows)
+            self.assertIn("04-02-bindings.md（只取个人权限。）", text)
+            self.assertIn("dep 外部", text)
+            for omit in ("grand", "待办", "已验", "其他成员", "兄弟", "前置正文", "00-overview"):
+                self.assertNotIn(omit, text)
+            self.assertEqual(orders.node_context(dict(files=["notes/plan-tree/04-app.md"]), {}), "")
+            parent.write_text("# 04-02 绑定\n\n## 目标与边界\n\n" + "长" * 300, "utf8")
+            self.assertIn("04-02-bindings.md#目标与边界", orders.node_context(leaf, rows))
+            self.assertNotIn("长", orders.node_context(leaf, rows))
+            (self.dir / "04-02-shadow.md").write_text("不猜测父级", "utf8")
+            with self.assertRaisesRegex(rt.Unsafe, "plan-parent-identity"):
+                orders.node_context(leaf, rows)
+
+    def test_ordinary_order_does_not_request_full_plan_ledger_or_state(self):
+        for wide in ("先读取完整授权", "唯一总计划", "的矩阵和对应原批"):
+            self.assertNotIn(wide, delivery.INSTRUCTIONS)
+        self.assertIn("本令行和原批证据锚点", delivery.INSTRUCTIONS)
+        self.assertIn("Select-Object run,order,generation", delivery.STATE_FIELDS)
+        self.assertIn("禁止暂存、提交及推送", delivery.INSTRUCTIONS)
+
     def test_member_handoff_matches_validator_without_promoting_local_candidates(self):
         row = dict(status="待办", ids=["01", "02"], outcome="验收", files=["notes/node.md"])
         rows = {"01": row}
@@ -1798,6 +1827,9 @@ class Recovery(unittest.TestCase):
                 self.assertIn(session.state["run"], ask.call_args.args[1])
                 self.assertIsNone(session.state["writeRoots"])
                 self.assertIn("value.run 和 value.order", ask.call_args.args[1])
+                self.assertIn(delivery.STATE_FIELDS, ask.call_args.args[1])
+                self.assertIn("按成员锚点", ask.call_args.args[1])
+                self.assertNotIn("现行总计划", ask.call_args.args[1])
                 self.assertEqual(ask.call_args.args[2], "scope.json")
                 ask.assert_called_once()
                 ask.reset_mock()

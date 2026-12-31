@@ -5,6 +5,32 @@ from runtime import ROOT, PLAN, LEDGER, Unsafe, digest
 from collections import Counter
 
 
+def node_context(row, rows):
+    """Use only the owning nodes, their immediate parent boundaries and direct blockers."""
+    parents = {}
+    for source in row["files"]:
+        number = re.match(r"^(\d+(?:-\d+)*)-", Path(source).name)
+        if not number:
+            continue
+        parent = number[1].rpartition("-")[0]
+        if not parent or parent == "00" or parent in parents:
+            continue
+        choices = [p for p in PLAN.parent.glob(parent + "-*.md")
+                   if not re.match(r"\d+(?:-|\.md$)", p.name[len(parent)+1:])]
+        if len(choices) != 1 or choices[0].resolve() != choices[0] or choices[0] == PLAN:
+            raise Unsafe("plan-parent-identity")
+        path = choices[0]
+        title, _, body = path.read_text("utf8").partition("\n## 目标与边界\n")
+        if not body or title.split()[:2] != ["#", parent]:
+            raise Unsafe("plan-parent-boundary")
+        goal = body.strip().split("\n", 1)[0].strip()
+        link = Path(source).with_name(path.name).as_posix()
+        parents[parent] = link + ("（" + goal + "）" if 0 < len(goal) <= 180 else "#目标与边界")
+    deps = [key + " " + rows[key]["status"] for key in row.get("dependencies", ())]
+    return ("直属父级仅取边界和对应交接 " + "、".join(parents.values()) + "。" if parents else "") + (
+        "直接前置 " + "、".join(deps) + "。" if deps else "")
+
+
 def plan_leaves():
     """An inline row is a leaf only when its numbered child document does not exist."""
     documents = {}

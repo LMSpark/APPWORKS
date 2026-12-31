@@ -7,7 +7,7 @@ import re
 from runtime import DATA, ROOT, HERE, LEDGER, PLAN, Unsafe, now, digest, read
 from commands import ask, git, workspace, work_roots
 from gates import check, command, compiler_inputs, covers, compile_scope, phase_compiles
-from orders import table, choose, watch, action_notice, waiting_actions
+from orders import table, choose, watch, action_notice, waiting_actions, node_context
 from transport import commit, stage
 
 LOG = LEDGER.relative_to(ROOT).as_posix()
@@ -85,6 +85,9 @@ def valid_reference(target):
     return local.is_relative_to(ROOT) and local != LEDGER and local.is_file()
 
 
+STATE_FIELDS = ("状态只按字段读取。PowerShell 用 $v=(Get-Content -Raw -Encoding UTF8 artifacts/appworks-iteration/state.json|"
+                "ConvertFrom-Json).value，再 $v|Select-Object run,order,generation。按需取本令子项，不打印 $v 全文。")
+
 def member_prompt(state):
     key = state["order"]
     rows = table()
@@ -92,7 +95,7 @@ def member_prompt(state):
         raise Unsafe("order-contract-drift")
     row = rows[key]
     statuses = "，".join(f"{result} 对应{label}" for result, label in ORDER_STATUS.items())
-    return (action_notice(row, rows, state.get("exhausted", {})) +
+    return (node_context(row, rows) + action_notice(row, rows, state.get("exhausted", {})) +
             "本令覆盖同一行所有末级项，不能只做主责编号。成员为 " + "、".join(row["ids"]) +
             "。逐项核对 " + row["outcome"] + "。主责节点均须记录本批结果，文件为 " + "、".join(row["files"]) +
             "。原计划正文用合同全称，平行编号只在台账中引用。交出前按计划树规则检查新增正文中的平行计划号。"
@@ -518,7 +521,8 @@ def plan_repair(session, snapshot):
         raise Unsafe("repair-drift")
     failure = state["failure"]
     prompt = ("只读诊断已批准工作令 " + state["order"] + " 的失败。先核本次目标、根规约、通用规程、"
-              "计划树、原台账、持久状态和候选差异。禁止改动、重跑全量、开启服务、实服操作或另开代理。"
+              "本令节点、原回执和对应候选差异，不展开整个计划或无关历史。" + STATE_FIELDS +
+              "禁止改动、重跑全量、开启服务、实服操作或另开代理。"
               "本次未通过的检查 " + state["failedGate"] + "，结果 " + str(failure["exit"]) +
               "。同时查看 value.failure 的脱敏定位。若为回执问题，核实每个 issues 条目，"
               "对照实际实现和可复核依据，不得把未通过项删掉或改称成功。"
@@ -783,7 +787,9 @@ def advance(session, snapshot):
                 session.update(typeBaseline=proof, baselineSource=snapshot["head"])
         session.checkpoint("baseline", "implement", work="implement")
     if state["work"] in ("implement", "repair"):
-        prompt = INSTRUCTIONS + "\n" + ("本次正式工作令 " + key + "。")
+        prompt = INSTRUCTIONS + "\n" + STATE_FIELDS + "本次正式工作令 " + key + "。"
+        if key in (COVERAGE, REVIEW):
+            prompt += "专项按批准范围逐项遍历，逐节点处理，保留完整授权核对与全覆盖验收。"
         if state["work"] == "repair":
             fix, identity = plan_repair(session, snapshot)
             prompt += "\n本批仅修复以下已复现失败及全部关联消费者。先核反例，保留已成功的增量。" + fix["rootCause"] + "，" + fix["fix"]
@@ -831,11 +837,10 @@ def advance(session, snapshot):
         if key not in (COVERAGE, REVIEW) and state.get("writeRoots") is None:
             session.checkpoint("select-write-roots", "implement", status="RUNNING")
             rows = table()
-            scope = ask(session, "仅只读研判本次工作令的必要写入目录，禁止改动。核对主仓两份规约和现行总计划中的目录权限边界、"
-                        "台账原令 " + key + " 的所有末级交付项 " + "、".join(rows[key]["ids"]) +
-                        " 对应的入口和测试目录、artifacts/appworks-iteration/state.json 的 value。"
-                        + action_notice(rows[key], rows, state.get("exhausted", {})) +
-                        "主责文件 " + "、".join(rows[key]["files"]) + "。本次只核范围和目录，不在选目录阶段执行测试或重复实施审阅。"
+            scope = ask(session, "仅只读核必要目录。按两份规约的目录边界和本令成员 " + "、".join(rows[key]["ids"]) +
+                        " 在主责节点按成员锚点定位真实入口和测试，不遍历计划树、总台账或历史，不重复实施审阅。"
+                        + node_context(rows[key], rows) + action_notice(rows[key], rows, state.get("exhausted", {})) +
+                        "主责文件 " + "、".join(rows[key]["files"]) + "。" + STATE_FIELDS +
                         "按 schema 返回 run、order、roots。逐字核对当次 value.run 和 value.order，run 必须是 " +
                         state["run"] + "，order 必须是 " + key + "。当前只读，无需列出 notes。只列必要的最小现有相对目录，"
                         "限 src 或 packages 的子目录、tests、docs、backend-api-contracts、config 及其子目录。"
@@ -882,7 +887,7 @@ def advance(session, snapshot):
         if state.get("localFix") and not state.get("repairInFlight") and state["work"] == "implement":
             prompt += verified_fixes.review_scope(state)
         prompt += ("\n本次返回 run 必须逐字等于 " + state["run"] + "，order 必须等于 " + key +
-                   "。generation 返回本次执行代次整数 " + str(state["generation"]) + "。禁止修改总计划的 iteration:plan 区、授权正文或预算。后端先只读核对授权第十一节指定的后端全景手册。以本轮 baseline 和主仓根目录的 git status 核文件，"
+                   "。generation 返回本次执行代次整数 " + str(state["generation"]) + "。禁止修改总计划的 iteration:plan 区、授权正文或预算。涉及后端先只读核对授权第十一节指定的后端全景手册中相关接口及其调用。以本轮 baseline 和主仓根目录的 git status 核文件，"
                    "files 列出全部本批差异，含 notes/ 路径前缀。receipt 只填本轮新增锚点 id，不含 #。")
         repairing = state["work"] == "repair"
         session.checkpoint("implementing", "inspect-changes", status="RUNNING", work="implement",
@@ -974,7 +979,7 @@ def advance(session, snapshot):
     completed(session, head)
 
 
-INSTRUCTIONS = """仅接续本仓本次排定的一份工作令。用户一次性正式授权见 notes/plan-tree/00-appworks-plan.md 内 appworks-goal:start 和 appworks-goal:end，包含限制。先读取完整授权、AGENTS.md、ai-coding-kit/AGENTS.md、CONTRIBUTING.md、唯一总计划、notes/data-space-retirement-ledger.md 的矩阵和对应原批、artifacts/appworks-iteration/state.json 的 value 及原计划节点和合同。只处理 value.order，按该令正常、拒绝、反例、已验范围、接收人及恢复条件工作。先运行 git --no-optional-locks status --short --branch。先核实当前差异和上次证据，禁止重写中断现场。每次写前核 value.run 和 generation、epoch.json、control.json 仍健康且允许。不得操作调度、身份、任务、锁、运行状态、Git 索引或历史。绝不另开代理、启动监听、改 Java、操作生产、真实写入、审批、授权、对外发送、触发业务命令、接触凭据或绕开沙箱。禁止编辑 tools/appworks-iteration、其他工作所有的改动和不相关文件。禁止暂存、提交及推送。遇未知只查原次，不自动派发。禁止更改或跳过门禁。你只能在批准范围实施，一次交出一个可验证增量，无新证据不重做。
+INSTRUCTIONS = """仅接续本仓本次排定的一份工作令。授权正文位于 notes/plan-tree/00-appworks-plan.md 的 appworks-goal 区，调度逐令核全本版本。遵守 AGENTS.md，改码前读 ai-coding-kit/AGENTS.md，已提供的规约只补缺段。按计划树取本令各成员的目标、约束、交付与验收，父级只核直属边界。notes/data-space-retirement-ledger.md 只定位本令行和原批证据锚点。只沿直接前置、实际调用、失败证据取相关合同。禁止向上下文输出整份总方案、全表、整份运行状态或完整测试日志。遇证据缺口只扩读关联条款，授权不明停相关动作。只处理 value.order，按该令正常、拒绝、反例、已验范围、接收人及恢复条件工作。先运行 git --no-optional-locks status --short --branch。先核实当前差异和上次证据，禁止重写中断现场。每次写前核 value.run 和 generation、epoch.json、control.json 仍健康且允许。不得操作调度、身份、任务、锁、运行状态、Git 索引或历史。绝不另开代理、启动监听、改 Java、操作生产、真实写入、审批、授权、对外发送、触发业务命令、接触凭据或绕开沙箱。禁止编辑 tools/appworks-iteration、其他工作所有的改动和不相关文件。禁止暂存、提交及推送。遇未知只查原次，不自动派发。禁止更改或跳过门禁。你只能在批准范围实施，一次交出一个可验证增量，无新证据不重做。
 控制器负责改前基线、按优先级合并阶段门禁、提交与推送。日常只做本批定向和实际影响范围验证，涉及按阶段合验的失败先看 value.phaseFailure 对照原批归属。你负责研读、按原主责节点明确工作令、定位并成组修复，先做反例、即时定向烟测和必要整改，记录实际调用、失败恢复、实服和待验状态。把主责、接收方及证据写入原节点和原台账。修改原有未提交文档时只能在不重叠的上下文加入本批独立段落。既有未提交源码、合同或配置不可改动。代码变更还须在 notes/ai-code-metrics.md 留真实度量。不得编造控制器尚未跑的验证或签收。不要运行全量。遇到接近上下文限制时先交接，在原记录写明未做项再退出。
 按照 schema 回应。run、order 使用实际值。result 用 candidate（全部成员工程已验，普通工作令的矩阵本行须为已验），external（仅外部条件），decision（须决定），repair（有新反例和明确修法）或 handoff（中断待续）。increment 说明实际交付差额，receipt 指向台账中本轮唯一新增的 HTML 锚点 id，message 用 fix: 中文说明 或 docs: 中文说明，用一个半角空格分隔冒号与说明。例如 fix: 核对原应用授权关系。只取标题，不带句号、引号或反引号，说明仅用汉字、字母和数字，4 到 115 字。files 为相对本批初始状态实际改动的所有仓内相对路径，使用 /。verified 列实际通过项。failed 只列尚未解决的工程失败，此时返回 repair，禁止删除失败记录。已修复的失败在原台账写初次错误、整改和复验证据。blocked 只填阻断本令的事项，不得省略。不可用模拟通过替代服务验收。没有正式来源和实际调用方时，不增加孤立的产品适配器。evidence 列真实证据路径。blocked、reason、rootCause、fix、recommendation 为受阻事项和已确认根因、修复建议及下一步。external 和 decision 须按成员说明明确外部或待决，inputs 填可检测的正式依据，限 backend-api-contracts、docs、notes、config、artifacts/acceptance 下的仓内文件相对路径。needed 列控制器须运行的适用命令，定向填 "focused tests/实际文件.test.ts"，公共重构填 "cross packages/实际包内.test.ts tests/实际消费.test.ts"，包内填 "@spark-appworks/实际包名 typecheck" 和 "@spark-appworks/实际包名 test:run"，按需填 generate:class-model-surface、verify:class-model、verify:lowcode-contracts、build、verify:dist。仅正式构建交付时成对填写 build 和 verify:dist。不得为普通批次申请构建或根门禁。不用填 verify、test:run、tree、verify:docs。各项只能列实际存在且已核实的路径。"""
 

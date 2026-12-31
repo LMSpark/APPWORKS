@@ -13483,3 +13483,5 @@
 - [类型约束](../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-contract.test.ts#L18)固定必传的原申请时间核对结果与已应用分项。严格编译下漏传时间字段报 TS2375，数值时间、无回执却声明已应用报 TS2322，改写时间及回执视图名报 TS2540。恢复真实调用后定向编译通过。两处业务边界复查，未追加人工决定，未改知识库。2027-01-30 核[本令证据](data-space-retirement-ledger.md#appworks-service-evidence-conditional-readback-20261231-277)的存活与返工。
 - 该阶段合验首轮 verify 用时 234.8 秒，根编译后在 lint 退出 1。按原归属合并一轮整改，两处代码检查问题及一项消费索引滞后。文件规模、代码规则、页面配置预检通过，未放宽约束或重领预算。原 286 项、两包编译与计划树仅属修正前证据，最终次数和编译收集以 [同批阶段验证](data-space-retirement-ledger.md#appworks-service-evidence-conditional-readback-20261231-277) 对应的调度回执为准。
 - [原次核验阶段分页整改](data-space-retirement-ledger.md#appworks-service-evidence-conditional-readback-20261231-277)沿用原预算。第 283 代根 verify 用时 388.08 秒，根全量 2,019.56 秒，15 项失败，归于逻辑视图末页证据和分页样本。第二轮整改在原范围补核五个目录，八份变更 ESLint 零错，包内和宿主按实际候选重新验收。外部验证、验收及 30 天状态待回填。
+
+- [普通令上下文维护](data-space-retirement-ledger.md#appworks-iteration-node-context)由用户一次指示，复用原计划树和单一调度。只改目录筛选、交接指令和回归。两轮审查，首轮查出测试根目录与计划路径不一致，改用主责路径定位直属父级。上下文增量统计是字符数，实际额度节省待测。正式耗时及结果见该维护令运行记录，知识待确认，30 天存活待回填。

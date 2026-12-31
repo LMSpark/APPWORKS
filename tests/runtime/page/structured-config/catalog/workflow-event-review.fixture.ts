@@ -6,7 +6,7 @@ import {workflowOrderDefinition} from './formal-topic.fixture'
 /** 同一业务行有前后两次事件，分别核原实例、起始执行及后继。 */
 export const workflowReviewCases=['instance','instance-button','instance-mixed','instance-duplicate','instance-missing','instance-revoked','instance-changed','instance-wrong','history','button','step','step-button','step-missing','step-duplicate','step-wrong','step-start','step-moved','step-hidden','changed','other-row','multiple','hidden','revoked','no-key','wrong-node','invalid-output','rebound','current-only',
   'instance-current','instance-current-button','instance-current-other','instance-current-changed','instance-current-revoked','instance-current-mixed',
-  'step-current','step-current-button','step-current-other','step-current-changed','step-current-revoked','step-current-missing','step-current-drift','step-drift',
+  'step-current-next-button','step-current-denied-button','step-current','step-current-button','step-current-other','step-current-changed','step-current-revoked','step-current-missing','step-current-drift','step-drift',
 ]
 
 type ReviewContext=Readonly<{
@@ -53,9 +53,10 @@ export async function reviewPublishedWorkflow(state:ReviewContext,mode:string) {
   }
   if (mode==='hidden') state.http.hiddenFields['Base_Workflow_NodeInstance']=['input_params']
   const request=state.http.request.bind(state.http)
-  let grants=0,reads=0,events=0
+  let grants=0,reads=0,events=0,second=false
   const spy=vi.spyOn(state.http,'request').mockImplementation(async config=>{
     if (config.url===`/api/FormDesign/menus/withPermissions/${state.appId}/U`) {
+      if(second && mode==='step-current-denied-button') return menuGrant({...permitted,hasPermission:false})
       return (mode==='revoked'||mode.endsWith('-revoked'))&&++grants>1?menuGrant({...permitted,hasPermission:false}):menuGrant()
     }
     return request(config)
@@ -64,8 +65,8 @@ export async function reviewPublishedWorkflow(state:ReviewContext,mode:string) {
     input:{...binding,definitionId:'W1',eventField:'sourceLog',...(byInstance?
       {instanceField:'receipt',lookup:matched?'event-instance':'instance',...(mode.endsWith('-mixed')?{executionField:'receipt'}:{})}:
       {executionField:'receipt',...(mode==='current-only'?{}:{lookup:byStep?matched?'event-step':'step':'history'})})},
-    targetLog:()=>mode.endsWith('-current-changed')&&++events>2?'new':'L2',
-    evidence:()=>byInstance?(mode==='instance-missing'?'I3':mode==='instance-changed'&&++reads>2?'I2':'I1'):
+    targetLog:()=>second && mode==='step-current-next-button'?'L3':mode.endsWith('-current-changed')&&++events>2?'new':'L2',
+    evidence:()=>second && mode==='step-current-next-button'?'NOT-STEP':byInstance?(mode==='instance-missing'?'I3':mode==='instance-changed'&&++reads>2?'I2':'I1'):
       byStep&&mode!=='step-start'?'STEP1':mode==='no-key'?'':mode==='wrong-node'?'STEP1':mode==='changed'&&++reads>2?'START2':'START1',
     ui:{browseFiles:vi.fn(),showConfirm:vi.fn(),downloadFile:vi.fn()}}
   if (mode==='button'||mode.endsWith('-button')) {
@@ -77,6 +78,14 @@ export async function reviewPublishedWorkflow(state:ReviewContext,mode:string) {
       for (const row of view.rows) expect(row).toMatchObject({startExecutionId:'START1',instanceId:'I1',eventState:matched?'matched':'historical',eventOutput:'same-pair'})
       expect(JSON.stringify(view.rows)).not.toMatch(/EARLY|L2|private|START2|source_log/)
       expect(page.view.currentRow?.['sourceLog']).toBe('L2')
+      if (mode==='step-current-next-button'||mode==='step-current-denied-button') {
+        second=true
+        await page.view.refresh()
+        page.view.setCurrentRow(page.view.rows[0]!)
+        await page.again()
+        await vi.waitFor(()=>expect(view.rows).toHaveLength(0))
+        expect(page.view.currentRow?.['sourceLog']).toBe(mode==='step-current-next-button'?'L3':'L2')
+      }
       expect(options.ui.showConfirm).not.toHaveBeenCalled()
       expect(spy.mock.calls.some(([request])=>request.url.startsWith('/api/Workflow/'))).toBe(false)
     } finally {page.dispose();spy.mockRestore()}

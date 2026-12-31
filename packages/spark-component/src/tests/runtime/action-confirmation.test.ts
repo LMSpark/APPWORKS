@@ -772,3 +772,30 @@ it('reports a missing page service instead of silently skipping host-command suc
     expect(error.mock.calls.flat().join(' ')).toContain('PAGE_SERVICE')
   } finally {error.mockRestore()}
 })
+
+it.each(['own','other','changed','ordinary','later','separate'])('withdraws only a failed scoped projection (%s)',async mode=>{
+  const ds=SparkData.createDataSet({dataSetName:'Local',tables:{Result:{tableName:'Result',
+    columns:[{name:'name',type:'string'}],views:{default:{rows:[]},separate:{rows:[]}}}}})
+  const view=ds.getView('Result','default')!
+  const service=buildPageService(createRouter({history:createMemoryHistory(),routes:[]}))
+  vi.spyOn(service,'showMessage').mockImplementation(()=>{})
+  let attempts=0
+  const invokeHostCommand=vi.fn(async()=>{
+    if (++attempts===1) return {steps:[{name:'A'}],...(mode==='ordinary'?{}:{assertCurrent:()=>undefined})}
+    if (attempts===3) return {steps:[{name:'B'}],assertCurrent:()=>undefined}
+    if (mode==='changed') view.replaceRows([{name:'new'}])
+    if (mode==='later') await run('review')
+    throw Error('核验失败')
+  })
+  async function run(command:string):Promise<void> {
+    await executeActionDescriptor({action:'host-command',command,resultPath:'steps',resultDataViewKey:mode==='separate' && attempts===1?'Result@separate':'Result@default'},
+      {getDataSet:()=>ds,getPageService:()=>service,getRouter:()=>null,invokeHostCommand,resolveView:key=>key==='Result@separate'?ds.getView('Result','separate')!:view})
+  }
+  try {
+    await run('review')
+    expect(view.rows[0]?.['name']).toBe('A')
+    await run(mode==='other'?'other':'review')
+    expect(view.rows.map(item=>item['name'])).toEqual(mode==='own'?[]:[mode==='changed'?'new':mode==='later'?'B':'A'])
+    expect(attempts).toBe(mode==='later'?3:2)
+  } finally {ds.destroy()}
+})

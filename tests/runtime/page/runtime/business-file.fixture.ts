@@ -117,7 +117,7 @@ export async function publishedBusinessButton(options:PublishedButton) {
     await view.refresh()
     view.setCurrentRow(view.rows[0]!)
     await wrapper.get('button').trigger('click')
-    return {ds,view,recheck,dispose(){wrapper.unmount();pool.invalidatePageRuntimes()}}
+    return {ds,view,recheck,again:()=>wrapper.get('button').trigger('click'),dispose(){wrapper.unmount();pool.invalidatePageRuntimes()}}
   } catch (error) {
     wrapper.unmount()
     pool.invalidatePageRuntimes()

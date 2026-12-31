@@ -318,7 +318,7 @@ export async function verifyBusinessWorkflow(call:BusinessFileCall,selection:Wor
   await call.verify()
   current()
   const detail=delivery(observed)
-  const result={...detail,receipt:'reviewed',definitionId,replayAllowed:false} as const
+  const result={...detail,receipt:'reviewed',definitionId,replayAllowed:false,assertCurrent:current} as const
   if (selection.stepId!==undefined) return Object.freeze({...result,stepId:selection.stepId,
     message:`按后继执行 ${selection.stepId} 核到${historical?'当时的事件':'当前业务事件'}，仅列该次步骤。${detail.message}`} as const)
   if (selection.lookup==='event-instance') return Object.freeze({...result,

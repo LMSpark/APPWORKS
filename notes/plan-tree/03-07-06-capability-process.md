@@ -36,6 +36,15 @@
 
 参与的数据交接见[标准组件及公共能力平台化](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-18)、[流程和审批](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-28)。
 
+### 事件复查与结果归属（2026-12-31）
+
+本批只审阅控制器已应用的现有候选差异，未重放事件、未覆盖生产代码和正式断言。候选以流程定义版本、原业务对象、当前步骤和结果视图为边界，隔离证据不替代主仓最终实测或正式服务验收。
+
+- 明确业务流程合同：业务流程校验结果保留原对象、定义和当前性证明，动作执行器只在同一目标视图、同一命令和同一投影仍为最新且原证明失效时撤回该投影；动作确认反例覆盖其他视图、其他命令、变更行、普通未证明结果、迟回新结果和独立结果的保留。接收方为流程设计负责人和控制器，正式流程实例、步骤完成和下一环节按原对象接收仍待主仓目标及服务证据核实。[流程校验](../../src/platform-adapters/resources/structured-config/workflow-definition/business-run.ts) [动作撤回](../../packages/spark-component/src/page/actions/action-executor.ts) [动作反例](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts)
+- 验证实际使用：同一发布页的步骤切换和撤权复查覆盖迟回不得清除新结果、其他视图或命令，普通应用不强加审批；夹具同时确认失败复查不再次派发流程命令。接收方为应用业务负责人和控制器，当前只证明本地候选路径，实际消费方、正式接口调用、流程实例回读、下游处理及业务签收未验。[事件复查夹具](../../tests/runtime/page/structured-config/catalog/workflow-event-review.fixture.ts) [业务页夹具](../../tests/runtime/page/runtime/business-file.fixture.ts) [流程合同](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#p16)
+
+工程状态为外部。隔离日志记录首轮反例失败后已完成修复和复验，但不计为当前主仓或正式服务通过；控制器仍须按原工作令执行既定最终目标。若复验或实际消费取证发现原对象、当前步骤、定义版本或下游采用不一致，只撤对应步骤，先查原实例并按原消费入口恢复，不重跑事件。
+
 ## 验收标准
 
 供给核对见[流程与审批](03-07-business-options.md#03-07-02)（[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · [办理能力](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-14)），接收复验见[流程与审批](03-07-business-options.md#03-07-02)（[能力选配与复用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-07) · [办理能力](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-14)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p16)分别留证。

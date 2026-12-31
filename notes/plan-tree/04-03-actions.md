@@ -90,7 +90,7 @@
 
 2026-12-15 第 497 批（04-03-01、03，本地）。[指定结果视图的宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L600)在输入提示前和派发前复核 DataView 的替换条件。[三个时间点](../../tests/ui/component/host-command-result.test.ts#L133)验证已有编辑不弹输入框、提示中新增编辑零派发、派发后新增编辑保留草稿且停止成功分支。后者仅拦截显示，原次业务结果仍需核验。未验正式跨页返回。
 
-2026-12-15 第 495 批（04-03-01、03，本地）。[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L640)向结果视图回送单条记录或完整记录数组。部分行损坏、嵌套数组、空值及布尔值均保留原视图，提示结果格式错误并中止成功提示与后续动作。合法空数组可清空。[六组对照](../../tests/ui/component/host-command-result.test.ts#L107)只验证本地视图交接，正式业务结果仍需原次回执及回读。
+2026-12-15 第 495 批（04-03-01、03，本地）。[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L645)向结果视图回送单条记录或完整记录数组。部分行损坏、嵌套数组、空值及布尔值均保留原视图，提示结果格式错误并中止成功提示与后续动作。合法空数组可清空。[六组对照](../../tests/ui/component/host-command-result.test.ts#L107)只验证本地视图交接，正式业务结果仍需原次回执及回读。
 
 2026-12-15 第 494 批（04-03-02、03，本地）。[声明式跳转](../../packages/spark-component/src/page/actions/action-executor.ts#L235)成功续办与失败提示共用原入口及触发行核对。[五个对照](../../tests/ui/component/navigation-result.test.ts#L5)验证同键重查、路由替换或字段变化后不向新目标报旧错误，原行有效或仅移动当前行时提示一次。各次只跳转一次。正式跨企业资源引用仍待证。
 
@@ -102,11 +102,11 @@
 
 2026-12-15 第 489 批（04-03-01，本地）。[流程办理](../../src/views/features/workflow/flow-runtime/run-page/ui/use-flow-run-page.ts#L328)在读取选项前固定步骤原行、流程实例、入口与表单。选项返回至首次提交期间同键重读须重新办理。[桌面和移动挂载](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L871)验证旧面板保留意见、业务回调与审批派发均为零，关闭再开重新读取；选项加载期间重读也不展示旧选项，重开可办理。正式审批及工单分派另验。
 
-2026-12-15 第 449 批（04-03-03，本地验证）。[异步失败提示](../../packages/spark-component/src/page/actions/action-executor.ts#L574-L639)先复核原页面、输入、结果视图及派发次序。原调用仍有效时按原错提示一次，目标已变时停止界面续办，不重发命令。[十六例](../../tests/ui/component/host-command-result.test.ts#L61-L88)分别在提示输入、命令、结果方法、提示详情处核当前失败、换行集、换路由参数和后发接管。原服务回执未验。
+2026-12-15 第 449 批（04-03-03，本地验证）。[异步失败提示](../../packages/spark-component/src/page/actions/action-executor.ts#L574-L644)先复核原页面、输入、结果视图及派发次序。原调用仍有效时按原错提示一次，目标已变时停止界面续办，不重发命令。[十六例](../../tests/ui/component/host-command-result.test.ts#L61-L88)分别在提示输入、命令、结果方法、提示详情处核当前失败、换行集、换路由参数和后发接管。原服务回执未验。
 
-2026-12-15 第 448 批（04-03-01，本地验证）。[按结果视图固定查询与派发次序](../../packages/spark-component/src/page/actions/action-executor.ts#L708-L744)，同条件重读、替换行或[后发命令接管显示](../../packages/spark-component/src/page/actions/action-executor.ts#L600-L631)后，旧调用不得回填或继续成功分支。已经派发的业务结果仍按原次核验。[七项用例](../../tests/ui/component/host-command-result.test.ts#L8-L59)覆盖确认前后重读、替换行、两种返回次序、不同视图及取消确认。未验实服。
+2026-12-15 第 448 批（04-03-01，本地验证）。[按结果视图固定查询与派发次序](../../packages/spark-component/src/page/actions/action-executor.ts#L713-L757)，同条件重读、替换行或[后发命令接管显示](../../packages/spark-component/src/page/actions/action-executor.ts#L600-L636)后，旧调用不得回填或继续成功分支。已经派发的业务结果仍按原次核验。[七项用例](../../tests/ui/component/host-command-result.test.ts#L8-L59)覆盖确认前后重读、替换行、两种返回次序、不同视图及取消确认。未验实服。
 
-2026-12-15 第 447 批（04-03-01，本地验证）。[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L737-L771)确认前固定命令、参数、页面输入、触发行查询及结果视图，派发与返回时复核。仅移动当前行指针仍取触发行，确认期间改目标零派发，已发后查询变更不向新目标回填。[工单十例](../../tests/ui/component/zero-code-events.test.ts#L805-L839)核对实际调用与两视图行数。未验实服。
+2026-12-15 第 447 批（04-03-01，本地验证）。[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L750-L797)确认前固定命令、参数、页面输入、触发行查询及结果视图，派发与返回时复核。仅移动当前行指针仍取触发行，确认期间改目标零派发，已发后查询变更不向新目标回填。[工单十例](../../tests/ui/component/zero-code-events.test.ts#L805-L839)核对实际调用与两视图行数。未验实服。
 
 2026-12-15 第 446 批（04-03-02，本地验证）。[SmartBid 发布宿主](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/published-page-binding.ts#L80-L96)固定本次声明的场景集合，核对全部场景输入及未声明的页面、视图条件。仅[标准动作入口](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L105-L111)接收已声明的伙伴空间。[动作页](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L624-L630)核增删替换、原数组后改与合法换序，[评审页](../../tests/app/features/application/smart-bid/domain/content/workspace/content-authoring-target.test.ts#L49-L67)核冲突时来源工厂零调用。未验跨企实服。
 
@@ -118,7 +118,7 @@
 
 2026-12-15 第 416 批（04-03-02，本地验证）。[导航](../../packages/spark-component/src/page/actions/action-executor.ts#L193)固定发起路由器，确认后不向替换入口派发。[返回后](../../packages/spark-component/src/page/actions/action-executor.ts#L237)复核原调用、路径和原行读取依据，失效只停续办，不重跳。[九项用例](../../tests/ui/component/zero-code-events.test.ts#L377)覆盖重查、字段改变、释放、原事件行与游标独立及静态跳转。另查 open 仅派发 spark:open，仓内未见接收方，待核同页弹窗和抽屉的实例匹配与实际打开结果。未验实服。
 
-2026-12-15 第 415 批（04-03-01，本地验证）。[set-field](../../packages/spark-component/src/page/actions/action-executor.ts#L862)和[静态 patch](../../packages/spark-component/src/page/actions/action-data.ts#L402)复核最终生效的字段与值，确认期间同字段换值或修改嵌套对象时停发。[页面动作](../../tests/ui/component/zero-code-events.test.ts#L1152)核外层与直接确认、触发行 0 与当前行 1、批中变值只保留首笔原参数且不续办。[覆盖规则](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L210)核显式 0 覆盖同名默认值。未验实服。
+2026-12-15 第 415 批（04-03-01，本地验证）。[set-field](../../packages/spark-component/src/page/actions/action-executor.ts#L888)和[静态 patch](../../packages/spark-component/src/page/actions/action-data.ts#L402)复核最终生效的字段与值，确认期间同字段换值或修改嵌套对象时停发。[页面动作](../../tests/ui/component/zero-code-events.test.ts#L1152)核外层与直接确认、触发行 0 与当前行 1、批中变值只保留首笔原参数且不续办。[覆盖规则](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L210)核显式 0 覆盖同名默认值。未验实服。
 
 2026-12-14 第 391 批（04-03-01，本地验证）。[清空目标](../../packages/spark-component/src/page/actions/action-clear-rows.ts#L13)覆盖所有已加载的标准 children。直接或外层确认期间子行同键替换、改键、追加或许可失效时保留列表并停止续接。[子行用例](../../tests/ui/component/zero-code-events.test.ts#L1423)同时验证稳定列表可清空。只清本地，不查询未加载分支。
 
@@ -164,7 +164,7 @@
 
 2026-12-13 第 209 批（04-03-02，本地验证）。[实例池](../../packages/spark-app/src/router/page-runtime-pool.ts#L348)按路径及具名参数区分同一节点、同一工具的不同对象。[来源到详情联测](../../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L367)通过声明式导航仅传原可读键，宿主按节点声明注入 TARGET@Records@detail，核实际查询过滤、输入、返回行和写入限制。A/B?# 与 0 分别独立装配，关闭前者保留后者，重开重新查询。覆盖提供或省略当前路由读取器两种模式。宿主映射与 HTTP 为夹具，[节点参数正式来源](03-03-03-02-node-invocation.md#验收标准)与实服回读仍待核实。
 
-2026-12-13 第 208 批（04-03-02，本地验证）。[动态路径来源](../../packages/spark-component/src/page/actions/action-executor.ts#L193)由 dataViewKey 或已绑定容器指定，使用原查询的可读标量字段。触发行优先，无事件行和作用域行时才取当前行。[确认分支](../../packages/spark-component/src/page/actions/action-executor.ts#L781)预先捕获各自目标，执行时只复核所选分支。[行与字段用例](../../tests/ui/component/zero-code-events.test.ts#L490)覆盖同键副本、隐藏与脱敏、换行、重查、改值和事件包装。静态路径无需视图。尚未验证目标页正式查询。
+2026-12-13 第 208 批（04-03-02，本地验证）。[动态路径来源](../../packages/spark-component/src/page/actions/action-executor.ts#L193)由 dataViewKey 或已绑定容器指定，使用原查询的可读标量字段。触发行优先，无事件行和作用域行时才取当前行。[确认分支](../../packages/spark-component/src/page/actions/action-executor.ts#L807)预先捕获各自目标，执行时只复核所选分支。[行与字段用例](../../tests/ui/component/zero-code-events.test.ts#L490)覆盖同键副本、隐藏与脱敏、换行、重查、改值和事件包装。静态路径无需视图。尚未验证目标页正式查询。
 
 2026-12-13 第 207 批（04-03-02，本地验证）。[页面事件](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L380)持有原调用检查，[宿主确认](../../packages/spark-component/src/page/services/buildPageService.ts#L255)区分确认、取消与关闭。重载、替换或卸载后旧分支不再跳转。[路径参数](../../packages/spark-component/src/page/actions/action-executor.ts#L219)按标量编码，保留零与 false，缺项、对象、内部字段及无效参数不跳转，路由失败不续办。[静态页面实挂](../../tests/runtime/page/page-dialog-navigation.test.ts#L84)核对目标和零场景加载，[导航对照](../../tests/ui/component/zero-code-events.test.ts#L411)核对参数与结果。尚需核对动态来源的字段可读性、弹窗对象引用与目标重查。
 
@@ -184,13 +184,13 @@
 
 2026-12-13 第 199 批（04-03-01，[原目标](../../packages/spark-component/src/page/actions/action-data.ts#L415)、[输入框](../../packages/spark-component/src/page/actions/action-data.ts#L509)、[批量停止](../../packages/spark-component/src/page/actions/action-data.ts#L544)、[十三项验证](../../tests/ui/component/zero-code-events.test.ts#L1151)）。patch 区分触发行、当前行和原选中项。独立确认、配置确认和输入后重核原视图、行、主键、修改字段与当前写权。只有可见字段可预填原值。已确认项保留结果，未发项遇到目标或权限变化时停止并报告进度，不执行成功续接。
 
-2026-12-13 第 198 批（04-03-01，[首次确认](../../packages/spark-component/src/page/actions/action-executor.ts#L781)、[派发前复核](../../packages/spark-component/src/page/actions/action-executor.ts#L522)、[十项反例与对照](../../tests/ui/component/zero-code-events.test.ts#L1099)）。独立确认前按每个 set-field 的显式或容器视图记录当前行身份。确认、取消、嵌套和成功续接均核原视图、行对象、内部键、实际主键字段和值及赋值字段。变化时零编辑、提示目标失效并停止成功续接。无关视图换行不影响原目标。
+2026-12-13 第 198 批（04-03-01，[首次确认](../../packages/spark-component/src/page/actions/action-executor.ts#L807)、[派发前复核](../../packages/spark-component/src/page/actions/action-executor.ts#L522)、[十项反例与对照](../../tests/ui/component/zero-code-events.test.ts#L1099)）。独立确认前按每个 set-field 的显式或容器视图记录当前行身份。确认、取消、嵌套和成功续接均核原视图、行对象、内部键、实际主键字段和值及赋值字段。变化时零编辑、提示目标失效并停止成功续接。无关视图换行不影响原目标。
 
 2026-12-13 第 197 批（04-03-01，[目标核对](../../packages/spark-component/src/page/actions/executor-helpers.ts#L585)、[执行](../../packages/spark-component/src/page/actions/action-data.ts#L719)、[原键反例](../../tests/runtime/data-space/permission-resolver.test.ts#L135)）。set-field 按声明视图或容器视图的当前行核字段写权，只用视图主键。显式 idField 不一致时停止，键值 0 有效。[确认分支](../../packages/spark-data/src/tests/node-tree/row-bindings.test.ts#L64)中独立视图只作用于当前动作，续接未指定时沿用按钮视图。[AI 候选](../../tests/app/services/page-design-ai-runner.test.ts#L369)核目标视图输出字段，不能以列存在推定写权限。确认等待期间的目标变更见第 198 批。
 
 2026-12-13 第一百零七批接通配置页标准按钮的节点参数。[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L111)在派发前解析 input 和 methodArgs 的 $pageInput，独立于 $route。[渲染测试](../../tests/runtime/page/spark-page-renderer-binding.test.ts#L353)点击真实标准按钮，验证相同名称分别取节点固定值和路由值。[动作测试](../../tests/ui/component/zero-code-events.test.ts#L1060)覆盖缺失、继承属性、空键、显式 null、false、0 及调用释放。节点持久化来源与双企业实服仍需单独验收。
 
-2026-12-13 第一百零六批补齐宿主命令原行复核。[执行器](../../packages/spark-component/src/page/actions/action-executor.ts#L748)对引用行的 input 或 methodArgs 核触发时的视图、行对象、键和主键字段。[动作反例](../../tests/ui/component/zero-code-events.test.ts#L871)覆盖同键替换、原键变化、换视图、作用域换行、只移当前行及回执前换行。SmartBid [读取原版](../../src/views/features/application/smart-bid/authority/page05/rule.json#L38)通过[宿主](../../src/views/features/application/smart-bid/authority/resource-version-reader.ts#L38)复核已加载的完整历史结果，保留原查询与逐行证明，再读取原版本并核对版本身份。[消费者测试](../../tests/app/features/application/smart-bid/domain/content/references/resource-use/resource-version-reader.test.ts#L45)覆盖保留行身份及不完整结果拒绝。没有实服签收。
+2026-12-13 第一百零六批补齐宿主命令原行复核。[执行器](../../packages/spark-component/src/page/actions/action-executor.ts#L761)对引用行的 input 或 methodArgs 核触发时的视图、行对象、键和主键字段。[动作反例](../../tests/ui/component/zero-code-events.test.ts#L871)覆盖同键替换、原键变化、换视图、作用域换行、只移当前行及回执前换行。SmartBid [读取原版](../../src/views/features/application/smart-bid/authority/page05/rule.json#L38)通过[宿主](../../src/views/features/application/smart-bid/authority/resource-version-reader.ts#L38)复核已加载的完整历史结果，保留原查询与逐行证明，再读取原版本并核对版本身份。[消费者测试](../../tests/app/features/application/smart-bid/domain/content/references/resource-use/resource-version-reader.test.ts#L45)覆盖保留行身份及不完整结果拒绝。没有实服签收。
 
 2026-12-13 第一百零五批补齐独立确认的路由目标复核。[首次确认](../../packages/spark-component/src/page/actions/action-executor.ts#L341)记录路由值，确认、取消、嵌套与成功续接沿用原快照。宿主命令按 input 和 methodArgs 实际引用的键复核。[分支及数组用例](../../tests/ui/component/zero-code-events.test.ts#L918)覆盖切换目标、数组原地修改、等值数组替换及无关页签改变。行对象和蓝图输入另验。
 

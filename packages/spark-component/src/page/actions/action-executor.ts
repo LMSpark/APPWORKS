@@ -620,7 +620,12 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
       target.beginDispatch()
       let result: unknown
       try { result = await ctx.invokeHostCommand(descriptor.command,commandInput) }
-      catch (error) { return reportFailure(error) }
+      catch (error) {
+        if (ctx.isCurrent?.() === false || !target.isLatest()) return false
+        try { assertDelivery() } catch { return false }
+        target.withdrawProjection()
+        throw error
+      }
       if (ctx.isCurrent?.() === false || !target.isLatest()) return false
       assertInputsCurrent()
       assertResultView()
@@ -647,7 +652,7 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
        if (ctx.isCurrent?.() === false || !target.isLatest()) return false
        assertDelivery()
        resultView.replaceRows(rows)
-       target.acceptProjection()
+       target.acceptProjection(result)
        if (ctx.isCurrent?.() === false || !target.isLatest()) return false
        assertDelivery()
       }
@@ -733,6 +738,14 @@ function hostRowReferences(action: HostCommandAction) {
 // 只为实际发出的命令登记结果归属。取消确认不抢占旧请求，不同视图互不影响。
 const latestDispatch = new WeakMap<DataView, symbol>()
 
+// 只有带原次有效性证明的结果才随复查失效。按目标视图、命令及投影列区分，不保留宿主或原业务行。
+const checkedProjection = new WeakMap<DataView, Readonly<{
+  command:string
+  method:string|undefined
+  path:string|undefined
+  rows:DataView['rows']
+}>>()
+
 // 确认、提示与异步返回共用同一目标。只保存动作配置，不复制业务结果行。
 function captureHostTarget(action: HostCommandAction, ctx: ActionExecutionContext, scope: ActionExecutionScope | undefined) {
   const {checkRow, ownsSource} = captureHostRow(action,ctx,scope)
@@ -754,11 +767,24 @@ function captureHostTarget(action: HostCommandAction, ctx: ActionExecutionContex
     dispatch = Symbol()
     latestDispatch.set(resultView,dispatch)
   }
-  function acceptProjection() {
+  function withdrawProjection() {
+    if (!resultView || !isLatest()) return
+    const previous=checkedProjection.get(resultView)
+    if (previous?.rows!==resultView.rows || previous.command!==action.command || previous.method!==action.resultMethod || previous.path!==action.resultPath) return
+    resultView.assertResultReplacementAllowed()
+    checkedProjection.delete(resultView)
+    resultView.replaceRows([])
+  }
+  function acceptProjection(result:unknown) {
     rows = resultView?.rows
+    if (resultView && rows) {
+      if (isRecord(result) && typeof result['assertCurrent']==='function') {
+        checkedProjection.set(resultView,{command:action.command,method:action.resultMethod,path:action.resultPath,rows})
+      } else checkedProjection.delete(resultView)
+    }
     read = undefined
   }
-  return {checkRow,pageInputs,resultView,beginDispatch,acceptProjection,isLatest,assertResultView() {
+  return {checkRow,pageInputs,resultView,beginDispatch,acceptProjection,withdrawProjection,isLatest,assertResultView() {
     if (ctx.invokeHostCommand !== invoke || !sameQueryReplacementValue(config(),original)) {
       throw Error('host-command 命令或参数已变化')
     }

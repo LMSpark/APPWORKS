@@ -1639,7 +1639,7 @@
     {
       "expression": "/api/Enterprise/initEnt",
       "sourceFile": "src/platform-adapters/api/platform/resources/system/enterprise-initialization-api.ts",
-      "sourceLine": 32,
+      "sourceLine": 64,
       "scope": "app-composition",
       "method": "POST",
       "pathCandidateCount": 1,

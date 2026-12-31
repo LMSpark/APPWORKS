@@ -116,7 +116,7 @@ class EnterpriseBackend extends ApiBackend {
     }
     this.initializationRequests.push(request.params)
     if (this.loseInitializationReceipt) throw Error('原任务受理回执丢失')
-    return Promise.resolve({status: 200, statusText: 'OK', headers: {}, data: {Code: 200, Result: '任务已受理'}})
+    return Promise.resolve({status: 200, statusText: 'OK', headers: {}, data: {Code: 200, Type: 'success', Message: '初始化任务提交成功，请耐心等待'}})
   }
 }
 

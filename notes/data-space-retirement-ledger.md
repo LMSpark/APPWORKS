@@ -80,7 +80,7 @@
 | 主责 | 末级项 | 业务包 | 预期结果及接收方 | 必要前置 | 优先级 | 工程状态 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 01-01-01-01 | 01-01-01-01 01-01-01-02 | 03 19 | [接收与去重](plan-tree/01-01-01-tenant-lifecycle.md#01-01-01-01)　申请人可定位本次受理<br>[审核与告知](plan-tree/01-01-01-tenant-lifecycle.md#01-01-01-02)　申请人独立读决定和允许展示的原因 | - | 2 | 外部 |
-| 01-01-01-03 | 01-01-01-03 01-01-01-04 | 03 19 | [开通与初始化](plan-tree/01-01-01-tenant-lifecycle.md#01-01-01-03)　企业管理员接企业身份和分项结果<br>[停用与恢复](plan-tree/01-01-01-tenant-lifecycle.md#01-01-01-04)　成员下次访问和重新登录反映新状态 | 01-01-01-01@正式开通与停用恢复 | 2 | 待办 |
+| 01-01-01-03 | 01-01-01-03 01-01-01-04 | 03 19 | [开通与初始化](plan-tree/01-01-01-tenant-lifecycle.md#01-01-01-03)　企业管理员接企业身份和分项结果<br>[停用与恢复](plan-tree/01-01-01-tenant-lifecycle.md#01-01-01-04)　成员下次访问和重新登录反映新状态 | 01-01-01-01@正式开通与停用恢复 | 2 | 外部 |
 | 01-01-02-01 | 01-01-02-01 01-01-02-02 | 01 | [注册、登录与恢复](plan-tree/01-01-02-identity-session.md#01-01-02-01)　本人从冷会话取得正确企业入口<br>[传输与身份隔离](plan-tree/01-01-02-identity-session.md#01-01-02-02)　目录及应用只接收本域响应 | - | 1 | 外部 |
 | 01-01-03-01 | 01-01-03-01 01-01-03-03 | 01 02 | [明确应用壳与导航合同](plan-tree/01-01-03-application-shell.md#01-01-03-01)　获准人员进入正确租户与应用的目标任务<br>[验证实际使用](plan-tree/01-01-03-application-shell.md#01-01-03-03)　仅目标入口有效时才进入，目录不伪造业务应用 | - | 2 | 外部 |
 | 01-01-03-02-01 | 01-01-03-02-01 | 01 02 | [公共与企业入口](plan-tree/01-01-03-02-navigation-entry.md#01-01-03-02-01)　组合宿主取得当前执行范围 | - | 2 | 已验 |
@@ -4416,6 +4416,12 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 - 01-02-02-01 发现与发起。独立和内嵌入口都从原企业已发布目录[按原键复查](../src/views/features/application/enterprise-app-auth-application/ui/apply-app-auth-content.vue#L177)。下架、改为本企业发布、重键、键读权撤销或拒读时零派发，保留申请草稿。复查中改写说明须再确认，其他应用下架不影响原申请。[两入口对照](../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-handoff.test.ts#L373)在内存定向验证 16 项通过，接收方为申请人与应用授权负责人。正式受理键、申请顺序和三场景服务回读待服务方提供。
 - 01-02-02-02 核准与拒绝。原交接 22 项中批准出站一项实得 INITIALIZING。改用 approve 与 reject 意图后分别发送 APPROVED 和 REJECTED，夹具仅在批准命令后转为初始化中。按[双笔原键逆序重开](../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-handoff.test.ts#L9)核两方结果。内存核验[编译负例](../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-contract.test.ts#L7)时移除两行预期指令并保留行号，TypeScript 6.0.3 在第 7、9 行均实得 TS2322。接收方为申请方和授权人。正式并发唯一决定、原次理由、独立会话与撤销生效待服务方按原申请查证。
 
+工程状态：外部。
+
+<a id="appworks-order-01-01-01-03-20270101-300"></a>
+### 2027-01-01 · 工作令 01-01-01-03 独立路径复核
+- 01-01-01-03 企业管理员接收本次初始化任务的受理与原企业状态，两个结论分别核验。修正前 39 项通过但只模拟示例形态。[命令专用解码](../src/platform-adapters/api/platform/resources/system/enterprise-initialization-api.ts#L15)核对 Code、Message、Result、类型与传输状态，服务文案位于 Message、Result 为空时可受理，保留明确的示例形态。新增回执用例在原实现有 11 项失败、9 项对照通过，修正后初始化文件内存验证 51 项通过。[真实提交参数](../tests/runtime/application/enterprise-regist-manager/enterprise-initialization.test.ts#L74)在临时编译反例中漏传派发检查报 TS2345，数字简称和异步检查分别报 TS2322，改写受理状态报 TS2540。普通成功、矛盾状态、派发失联时仍只核原次，不能重发。[派发前撤权](../tests/runtime/application/enterprise-regist-manager/enterprise-initialization.test.ts#L131)和[原企业回读](../src/platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource.ts#L110)保留权限与目标约束。正式开通终态、默认配置、首次进入及实服防重待验。
+- 01-01-01-04 本批未派发停用或恢复动作，接收方为企业成员；现有定向测试仅核初始化原命令在批次、命令、结果和部分完成错配时保留原次并拒绝错误推进，正式状态字段、条件提交、原次回读、会话失效、在途事项和恢复后重新进入仍待服务责任方取证 [证据](../tests/runtime/application/enterprise-regist-manager/enterprise-approval-recovery.test.ts#L22) [节点](plan-tree/01-01-01-tenant-lifecycle.md#01-01-01-04)
 工程状态：外部。
 
 <a id="appworks-04-02-01-01-20261231-293"></a>

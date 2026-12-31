@@ -1,5 +1,6 @@
 // @vitest-environment node
-import {afterEach,expect,it,vi} from 'vitest'
+import {afterEach, expect, expectTypeOf, it, vi} from 'vitest'
+import type {EnterpriseInitializationApi} from '@/platform-adapters/api/platform/resources/system/enterprise-initialization-api'
 import {DataSpaceRuntimeApi,DataSet,bindDataSetCommandSubmit} from '@spark-appworks/spark-data'
 import type {DataSpaceDesignApi} from '@/platform-adapters/api'
 import {EnterpriseInitializationResource} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource'
@@ -9,6 +10,8 @@ type Enterprise={rowid:string;ShortName:string;CheckState:string}
 const initializationPath = '/api/Enterprise/initEnt'
 class EnterpriseHttp extends HttpClientBase{
  enterprises:Enterprise[]=[{rowid:'E1',ShortName:'acme',CheckState:'0'},{rowid:'E2',ShortName:'beta',CheckState:'1'}]
+ fault: 'HTTP 失败' | '异常传输' | null = null
+ responseBody?: unknown
  editable=['CheckState'];posts:unknown[]=[];completeOnPost=true;failure:'none'|'forbidden'|'lost'='none'
  acceptance: string | null = '初始化任务提交成功，请耐心等待'
  readbackCount: number | null | undefined
@@ -19,7 +22,13 @@ class EnterpriseHttp extends HttpClientBase{
    this.posts.push(request.params)
    if(this.failure==='forbidden')return{status:200,statusText:'OK',headers:{},data:{Code:403,Message:'只有主租户可以初始化企业'}}
    if(this.completeOnPost)this.enterprises=this.enterprises.map(item=>isRecord(request.params)&&item.ShortName===request.params['entShortName']?{...item,CheckState:'1'}:item)
-   if(this.failure==='lost')throw Error('lost receipt')
+   if (this.fault) {
+    const body = {Code: 200, Type: 'success', Message: 'OK', Result: this.acceptance}
+    if (this.fault === '异常传输') throw Object.assign(new Error('HTTP 503'), {name: 'RequestError', config: request, status: 503, response: body})
+    return {data: body, status: 503, statusText: 'Unavailable', headers: {}}
+   }
+   if (this.responseBody !== undefined) return {status: 200, statusText: 'OK', headers: {}, data: this.responseBody}
+   if (this.failure === 'lost') throw Error('lost receipt')
    return{status:200,statusText:'OK',headers:{},data:{Code:200,Type:'success',Result:this.acceptance}}
   }
   const body=request.data;if(!isRecord(body)||!Array.isArray(body['Table'])||!isRecord(body['Table'][0]))throw Error('bad request')
@@ -43,7 +52,7 @@ async function fixture(configure:(http:EnterpriseHttp)=>void=()=>undefined){
    columns:[{name:'commandId',type:'string',isPrimaryKey:true},{name:'enterpriseId',type:'string'},{name:'outcome',type:'string'}],
    views:{default:{autoLoad:false,commitMode:'staged',queryConfig:{pagination:'none'}}}}}})
  sets.push(ds)
- const http=new EnterpriseHttp();configure(http)
+ const http=new EnterpriseHttp({retry: 2, retryDelay: 1});configure(http)
  const readScope=()=>({token:'scope',headers:{}}),runtime=new DataSpaceRuntimeApi({http,readScope})
  const formal:Awaited<ReturnType<DataSpaceDesignApi['readModel']>>={id:'ENT',name:'Base_Enterprise_Info',metaName:'Base_Enterprise_Info',
   sourceName:'Base_Enterprise_Info',sourceId:'DB',sourceType:'表',primaryKey:'rowid',businessMain:false,raw:{},
@@ -59,6 +68,82 @@ async function fixture(configure:(http:EnterpriseHttp)=>void=()=>undefined){
  await list.refresh();await command.refresh()
  return{list,readback,command,http,binding,save:()=>ds.saveChanges({views:[{tableName:'EnterpriseInitializationRequest',viewId:'default'}]})}
 }
+
+const acceptedTask = '初始化任务提交成功，请耐心等待'
+
+it('受理回执没有企业键，派发前必须同步复核', () => {
+  type Options = Parameters<EnterpriseInitializationApi['submit']>[0]
+  type Receipt = Awaited<ReturnType<EnterpriseInitializationApi['submit']>>
+  expectTypeOf<Options['beforeDispatch']>().toEqualTypeOf<() => undefined>()
+  expectTypeOf<Omit<Options, 'beforeDispatch'>>().not.toExtend<Options>()
+  expectTypeOf<Receipt>().toEqualTypeOf<Readonly<{status: 'accepted'; source: 'message' | 'result'}>>()
+})
+
+it.each([
+  ['服务正文', {Type: 'success', Message: acceptedTask, Result: null}],
+  ['序列化省略空结果', {Type: 'success', Message: acceptedTask}],
+  ['接口示例', {Type: 'success', Message: 'OK', Result: acceptedTask}],
+  ['合同允许缺省类型', {Message: acceptedTask, Result: null}],
+  ['合同允许空类型', {Message: acceptedTask, Result: null, Type: null}],
+] as const)('企业初始化只接收明确的任务受理回执 %s', async (_, fields) => {
+  const f = await fixture(http => {http.responseBody = {Code: 200, ...fields}})
+  await f.command.addRow({enterpriseId: 'E1'})
+  await f.save()
+  expect(f.command.rows[0]).toMatchObject({enterpriseId: 'E1', outcome: 'accepted-admission-observed'})
+  expect(f.http.posts).toEqual([{entShortName: 'acme'}])
+})
+
+it.each([
+  {Code: 200, Type: 'warn', Message: acceptedTask},
+  {Code: 200, Type: 'error', Message: acceptedTask},
+  {Code: 200, Type: 'success', Message: '操作成功', Result: null},
+  {Code: 200, Type: 'success', Result: '操作成功'},
+  {Code: 200, Type: 'success', Message: acceptedTask, Result: '冲突'},
+  {Code: 200, Type: 'success', Message: ' ', Result: null},
+  {Code: 200, Type: 'success', Message: acceptedTask, code: 403},
+  {Code: 200, Type: 'success', Message: acceptedTask, Success: false},
+  {Code: 200, Type: 'success', Message: acceptedTask, ok: false, error: '未受理'},
+  {Code: 200, Type: 'success', Message: acceptedTask, result: '冲突'},
+  {Code: 403, Type: 'error', Message: ` ${acceptedTask} `},
+  {Code: 403, Type: 'error', Message: '未获准', code: 200},
+  {Code: 403, Type: 'success', Message: acceptedTask},
+  {Code: 401, Type: 'error', Message: '未认证', Result: acceptedTask},
+  {Code: 404, Type: 'error', Message: acceptedTask},
+])('普通文案或矛盾回执只查原次，不重复初始化 %#', async responseBody => {
+  const f = await fixture(http => {http.responseBody = responseBody})
+  await f.command.addRow({enterpriseId: 'E1'})
+  await expect(f.save()).rejects.toThrow('禁止重发')
+  expect(f.command.hasUnconfirmedSave).toBe(true)
+  await expect(f.save()).rejects.toThrow('本次任务受理结果仍未知')
+  expect(f.http.posts).toHaveLength(1)
+})
+
+it.each(['HTTP 失败', '异常传输'] as const)('即使企业已入驻也不采用 %s 中的受理文案', async kind => {
+  const f = await fixture(http => {http.fault = kind})
+  await f.command.addRow({enterpriseId: 'E1'})
+  await expect(f.save()).rejects.toThrow('禁止重发')
+  expect(f.http.enterprises[0]?.CheckState).toBe('1')
+  expect(f.command.hasUnconfirmedSave).toBe(true)
+  await expect(f.save()).rejects.toThrow('本次任务受理结果仍未知')
+  expect(f.http.posts).toHaveLength(1)
+})
+
+it.each(['撤销编辑', '简称变更'])('派发前%s仍守住原始企业行', async kind => {
+  const f = await fixture()
+  await f.command.addRow({enterpriseId: 'E1'})
+  f.http.interceptors.request.use({onRequest: async request => {
+    if (request.url === initializationPath) {
+      if (kind === '撤销编辑') f.http.editable = []
+      else f.http.enterprises = f.http.enterprises.map(row => row.rowid === 'E1' ? {...row, ShortName: 'another'} : row)
+      await f.list.refresh()
+    }
+    return request
+  }})
+  await expect(f.save()).rejects.toThrow()
+  expect(f.http.posts).toEqual([])
+  expect(f.command.hasUnconfirmedSave).toBe(false)
+  expect(f.command.dataSet?.saveJournal.views).toMatchObject([{state: 'not-applied'}])
+})
 
 it('records acceptance and the observed admission of the original enterprise without a readiness claim',async()=>{
  const f=await fixture();await f.command.addRow({enterpriseId:'E1'});expect(f.http.posts).toEqual([])

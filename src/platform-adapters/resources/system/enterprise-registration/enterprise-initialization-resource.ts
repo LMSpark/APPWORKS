@@ -7,7 +7,7 @@
 import {DataSetCommandAttempt,type BindCommandSubmitOptions,type DataRow,type DataView} from '@spark-appworks/spark-data'
 import type {HttpClientBase} from '@spark-appworks/spark-utils'
 import {LowcodeApiError} from '@/platform-adapters/api/core/lowcode-api-error'
-import {EnterpriseInitializationApi} from '@/platform-adapters/api/platform/resources/system/enterprise-initialization-api'
+import {EnterpriseInitializationApi, type InitializationReceipt} from '@/platform-adapters/api/platform/resources/system/enterprise-initialization-api'
 import {readEnterpriseAuditState, uniqueEnterpriseRow} from './enterprise-audit-readback'
 
 /** list为审核列表视图，readback为按enterpriseId输入参数过滤的同模型回读视图，二者与命令视图须属同一DataSet。 */
@@ -23,7 +23,13 @@ type EnterpriseInitializationOptions=Readonly<{
  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
  assertCurrent:()=>void
 }>
-type Intent={enterpriseId:string;shortName:string;assertRead:()=>void;attempt:DataSetCommandAttempt;accepted:boolean}
+type Intent = {
+ readonly enterpriseId: string
+ readonly shortName: string
+ readonly assertRead: () => void
+ readonly attempt: DataSetCommandAttempt
+ acceptance?: InitializationReceipt
+}
 class EnterpriseInitializationUnknown extends Error{}
 
 const admissionsByCommand = new WeakMap<DataView, ReadonlySet<string>>()
@@ -101,7 +107,7 @@ export class EnterpriseInitializationResource{
     throw new EnterpriseInitializationUnknown(`原结果待核：${cause instanceof Error?cause.message:String(cause)}`,{cause})
    }
    if(state!=='1')throw new EnterpriseInitializationUnknown('原企业审核状态尚未变为已入驻；结果未知，请核验原提交')
-   if(!intent.accepted)throw new EnterpriseInitializationUnknown('原企业审核状态为已入驻，本次任务受理结果仍未知；禁止重发')
+   if(!intent.acceptance)throw new EnterpriseInitializationUnknown('原企业审核状态为已入驻，本次任务受理结果仍未知；禁止重发')
    intent.attempt.confirm()
    observedAdmissions.add(intent.enterpriseId)
   }
@@ -117,7 +123,7 @@ export class EnterpriseInitializationResource{
     if(typeof enterpriseId!=='string'||!enterpriseId)throw Error('ENTERPRISE_INIT_CAPTURE: 缺少企业身份')
     const {row:sourceRow,shortName}=source(enterpriseId)
     intents.set(id,{enterpriseId,shortName,assertRead:list.captureReadRow(sourceRow,['rowid','CheckState','ShortName']),
-     attempt:new DataSetCommandAttempt(),accepted:false})
+     attempt:new DataSetCommandAttempt()})
    },
    submit:async row=>{
     guard();const intent=capture(row)
@@ -132,10 +138,10 @@ export class EnterpriseInitializationResource{
         guard()
         assertSource(intent)
         intent.attempt.dispatch()
+        return undefined
        }})
       if(!intent.attempt.isDispatched())throw Error('企业初始化请求未发生正式派发')
-      if(typeof acknowledgement!=='string'||!acknowledgement.trim())throw Error('未收到本次初始化任务受理回执')
-      intent.accepted=true
+      intent.acceptance = acknowledgement
      }catch(cause){
       if(!intent.attempt.isDispatched())throw cause
       if(cause instanceof LowcodeApiError&&[401,403,404].includes(cause.code)){

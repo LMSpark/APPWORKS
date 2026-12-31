@@ -396,7 +396,7 @@ describe('application manager restored with standard components and formal DataV
 
 
   it.each(['normal','current-value-changed','current-value-unreadable','query-rejected','scope-replaced','hidden-key','masked-key','missing-total'] as const)
-  ('verifies the original app URL once and does not post again for %s',async mode=>{
+  ('checks the original app URL before dispatch and once after write and does not post again for %s',async mode=>{
     const {wrapper,view}=await open()
     rowButtonFor(wrapper,'needle description','编辑').click()
     await settle()
@@ -405,8 +405,9 @@ describe('application manager restored with standard components and formal DataV
     const portal=[...document.body.querySelectorAll('.el-form-item')].find(item=>item.textContent?.includes('租户门户'))
     portal?.querySelector<HTMLElement>('.el-switch')?.click()
     await settle()
-    let diverged=false
+    let diverged=false,preflight=0
     http.beforeDefinitionRead=async table=>{
+      if(table==='Base_AppSystemList'&&!http.saves.length)preflight++
       if(table!=='Base_AppSystemList'||diverged||http.saves.length===0)return
       diverged=true
       if(mode==='missing-total')http.amendReadResult=(name,result)=>{
@@ -430,8 +431,9 @@ describe('application manager restored with standard components and formal DataV
     ])
     const exactReads=()=>http.reads.slice(readsBefore).filter(call=>call.table==='Base_AppSystemList'
       &&JSON.stringify(call.data).includes('"Name":"appId","Value":"APP-1"'))
+    expect(preflight).toBe(1)
     if(mode==='normal'){
-      expect(exactReads()).toHaveLength(1)
+      expect(exactReads()).toHaveLength(preflight+1)
       expect(pageUi.showMessage).toHaveBeenCalledWith('保存成功','success')
       expect(defaultApp.save).toHaveBeenCalledExactlyOnceWith('APP-1', '')
       expect(bodyText()).not.toContain('编辑应用系统')
@@ -440,11 +442,11 @@ describe('application manager restored with standard components and formal DataV
     expect(pageUi.showMessage).not.toHaveBeenCalledWith('保存成功','success')
     expect(defaultApp.save).not.toHaveBeenCalled()
     expect(bodyText()).toMatch(/应用已保存，站点运行地址回读未确认/u)
-    expect(exactReads()).toHaveLength(1)
+    expect(exactReads()).toHaveLength(preflight+1)
     expect(button('核验运行地址')).toBeDefined()
     if(mode==='scope-replaced'){
       await click('核验运行地址')
-      expect(exactReads()).toHaveLength(1)
+      expect(exactReads()).toHaveLength(preflight+1)
       expect(http.saves).toHaveLength(1)
       expect(defaultApp.save).not.toHaveBeenCalled()
       expect(bodyText()).toContain('站点运行地址回读未确认')
@@ -456,7 +458,7 @@ describe('application manager restored with standard components and formal DataV
     if(!row)throw Error('Expected original app for current readback')
     row['WebUrl']='/new-runtime-route'
     await click('核验运行地址')
-    expect(exactReads()).toHaveLength(2)
+    expect(exactReads()).toHaveLength(preflight+2)
     expect(http.saves).toHaveLength(1)
     expect(defaultApp.save).toHaveBeenCalledExactlyOnceWith('APP-1', '')
     expect(bodyText()).not.toContain('编辑应用系统')
@@ -517,7 +519,7 @@ describe('application manager restored with standard components and formal DataV
       && JSON.stringify(call.data).includes('"Name":"appId","Value":"APP-1"'))
     await click('保存')
     expect(http.saves.map(item => item.table)).toEqual(['Base_AppSystemList'])
-    expect(exactReads()).toHaveLength(0)
+    expect(exactReads()).toHaveLength(1) // 仅派发前核对，负责人未确认时尚未回读。
     expect(defaultApp.save).not.toHaveBeenCalled()
     expect(bodyText()).toContain('编辑应用系统')
     const row = http.records['Base_AppSystemList']?.find(item => item['rowid'] === 'APP-1')
@@ -526,12 +528,12 @@ describe('application manager restored with standard components and formal DataV
     await click('保存')
     expect(http.saves.map(item => item.table)).toEqual(['Base_AppSystemList', 'Base_MainBody_RoleUser'])
 
-    expect(exactReads()).toHaveLength(1)
+    expect(exactReads()).toHaveLength(2)
     expect(defaultApp.save).not.toHaveBeenCalled()
     expect(bodyText()).toMatch(/应用已保存，站点运行地址回读未确认/u)
     row['WebUrl'] = '/new-runtime-route'
     await click('核验运行地址')
-    expect(exactReads()).toHaveLength(2)
+    expect(exactReads()).toHaveLength(3)
     expect(http.saves.map(item => item.table)).toEqual(['Base_AppSystemList', 'Base_MainBody_RoleUser'])
     expect(defaultApp.save).toHaveBeenCalledExactlyOnceWith('APP-1', '')
     expect(pageUi.showMessage).toHaveBeenCalledWith('保存成功', 'success')

@@ -111,7 +111,7 @@
 | 02-02-02 | 02-02-02 | 03 19 | [申请、开通与撤销](plan-tree/02-02-app-use.md#02-02-02)　使用人验证初始化、模块、个人导航和实际查询，再核撤销 | - | 1 | 外部 |
 | 02-02-03 | 02-02-03 | 04 19 | [企业资源管理与共享](plan-tree/02-02-app-use.md#02-02-03)　消费应用在自身执行域使用获准视图，记录实际来源 | - | 1 | 外部 |
 | 02-03-01 | 02-03-01 02-03-02 | 17 19 | [企业内部事务](plan-tree/02-03-administration.md#02-03-01)　本企业按原对象查办理结果，内部列表只反映内部事务<br>[进入平台管理应用](plan-tree/02-03-administration.md#02-03-02)　经办人按目标的正式来源办理并在原范围重读结果 | 01-02-01-01@受托管理 | 6 | 待办 |
-| 03-01-01 | 03-01-01 03-01-02 | 02 | [应用创建与维护](plan-tree/03-01-identity.md#03-01-01)　各使用企业查应用状态、在办处置、共享引用和历史安排<br>[应用配置](plan-tree/03-01-identity.md#03-01-02)　原应用查本次回执与重读结果，各适用企业从实际调用核值 | - | 2 | 待办 |
+| 03-01-01 | 03-01-01 03-01-02 | 02 | [应用创建与维护](plan-tree/03-01-identity.md#03-01-01)　各使用企业查应用状态、在办处置、共享引用和历史安排<br>[应用配置](plan-tree/03-01-identity.md#03-01-02)　原应用查本次回执与重读结果，各适用企业从实际调用核值 | - | 2 | 外部 |
 | 03-02-01 | 03-02-01 03-02-02 | 20 | [需求收集与澄清](plan-tree/03-02-requirements.md#03-02-01)　设计者收到带修订的对象、输入输出、规则、材料范围和争议项<br>[AI 辅助蓝图生成](plan-tree/03-02-requirements.md#03-02-02)　建设者逐项接受、修改或拒绝，记录与原候选的差异及正式采纳目标 | - | 7 | 待办 |
 | 03-02-03-01 | 03-02-03-01 03-02-03-03 | 20 | [明确 AI 建设合同](plan-tree/03-02-03-ai-kernel.md#03-02-03-01)　工作台可审查蓝图、组件和配置页候选<br>[验证实际使用](plan-tree/03-02-03-ai-kernel.md#03-02-03-03)　实际采用内容可回溯需求，范围外人工改动保留 | - | 7 | 外部 |
 | 03-02-03-02-01 | 03-02-03-02-01 | 02 20 | [限定建设意图](plan-tree/03-02-03-02-ai-candidates.md#03-02-03-02-01)　建设会话取得可用范围 | - | 7 | 已验 |
@@ -4444,3 +4444,11 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 工程状态：外部。
 
 前置正式入口与版本绑定尚未提供，正式建设、发布和企业采用保持停用；本批仅交付本地独立反例与恢复首项，不把工程测试当作正式服务或业务接收证据。
+
+<a id="appworks-order-03-01-01-20270101-314"></a>
+### 2027-01-01 · 工作令 03-01-01 定向核对
+- 03-01-01 应用创建与维护已复核主记录、负责人、依附关联、编辑回读及未知结果保留原批次，现有正常、拒绝和反例入口分别见[应用编排](../src/views/features/application/application-manager/model/application-manager-model.ts#L696)、[创建回执测试](../tests/runtime/application/application-manager/application-create-receipt.test.ts#L5)和[状态回读测试](../tests/runtime/application/application-manager/application-status-readback.test.ts#L5)；本批定向运行因 Vitest 约 123 秒超时未取得摘要，未标工程已验，接收方为建设人员、各使用企业和运维，正式版本启用、服务回执及业务消费待独立回读。 [真实应用编辑](../tests/runtime/application/application-manager/application-edit-readback.test.ts#L76)在撤销字段写权、同字段原值已变两例各误写一次。修正前 2 项失败、13 项通过。[原应用预检](../src/views/features/application/application-manager/model/application-edit-readback.ts#L39)按正式键核验原值、编辑与字段许可，派发前重核草稿。撤读、撤权、冲突或中途改稿均不派发，手动恢复后再提交一次。按[保存入口](../src/views/features/application/application-manager/model/application-manager-model.ts#L771)分开原值预检和提交后回读，保留回读失败不重写的原断言，更新后包含应用管理页在内的五份文件内存实测 241 项通过。客户端比较不替代服务端条件更新。
+- 03-01-02 应用配置已核实[企业默认应用](../src/services/tenant/enterprise-landing.ts#L38)只消费本企业 ent_config，[本机偏好](../src/services/project/project-settings.ts#L11)只写 localStorage，正式资料要求应用配置另有正式来源和适用规则；当前缺接口登记、适用企业版本及实际调用样本，未新增孤立适配器，接收方为应用产品负责人及服务部署责任方，恢复首项为提供正式合同后按原应用和各适用企业重读回执与实际值。
+工程状态：外部。
+
+初查的定向测试命令 `node node_modules/vitest/vitest.mjs run --configLoader runner tests/runtime/application/application-manager/application-manager-page.test.ts tests/runtime/application/application-manager/application-create-receipt.test.ts tests/runtime/application/application-manager/application-edit-readback.test.ts tests/runtime/application/application-manager/application-status-readback.test.ts tests/runtime/application/application-manager/application-address-settings.test.ts tests/app/services/project/application-switch.test.ts tests/app/services/project/enterprise-landing.test.ts` 及拆分的创建回归均退出 124，未产出测试摘要；当次仅形成初查记录。后续修改应用编辑预检和正式用例，按同一候选分组复验并核改后类型，实际计数以原令验证回执为准。全程未访问实服或写入业务数据。

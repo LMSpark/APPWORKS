@@ -16,7 +16,7 @@ import {ApplicationDeletion, isOriginalStagedDelete, type StagedApplicationDelet
 import {assertOwnerApplication, readApplicationOwnerRelation, refreshApplicationOwnerRelation, type ApplicationOwnerRelation} from './application-owner-relation'
 import {applicationCreateMain, applicationFlags, confirmsApplicationCreate, creationMarkers,
   readCreatedApplicationMain, type ApplicationCreateMain} from './application-create-main'
-import {captureApplicationEdit, verifyApplicationEdit, type ApplicationEdit} from './application-edit-readback'
+import {prepareApplicationEdit, verifyApplicationEdit, type ApplicationEdit} from './application-edit-readback'
 import {assertApplicationRecovery, pendingApplicationOwnerBatch} from './application-save-recovery'
 import {ApplicationCreateCompanion, companionReceiptKey} from './application-create-companion'
 import {databaseRelationValues, matchesDatabaseDraft, withApplicationDatabaseSelection} from './application-database-selection'
@@ -485,7 +485,7 @@ export class ApplicationManagerRecord {
     confirmation.readyForReadback = true
     const label = confirmation.label === '运行地址' ? '站点运行地址' : confirmation.label
     try {
-      await verifyApplicationEdit(this.main, this.appId, confirmation)
+      await verifyApplicationEdit(this.main, this.appId, {against: 'submitted', edit: confirmation})
       this.confirmedRuntimeEdit = undefined
       const remaining = this.saveViews.some(view => view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())
       return {success: !remaining, mainSaved: true, message: remaining ? `${label}已确认，仍有未提交修改` : '保存成功'}
@@ -767,15 +767,17 @@ export class ApplicationManagerRecord {
         if (stop) {
           stop.assertCurrent()
           await stop.checkDefaultReference()
-          stop.assertCurrent()
-        } else if (!ownerBatch && this.needsDefaultExitCheck()) throw Error('待提交的停用状态已变化，请重新保存')
+        }
+        const checkedEdit = ownerBatch ? undefined : await prepareApplicationEdit(main, this.appId)
+        if (stop) stop.assertCurrent()
+        else if (!ownerBatch && this.needsDefaultExitCheck()) throw Error('待提交的停用状态已变化，请重新保存')
         ownerIntent.assertCurrent()
         // 等待负责人或默认应用核对期间也可能产生新的主表草稿。
         if (this.confirmedRuntimeEdit && main.hasEditingChanges(this.appId)) return this.verifyRuntimeEdit(this.confirmedRuntimeEdit)
         if (ownerBatch && (ownerBatch !== this.ownerRetryBatch() || !ownerIntent.change)) {
           throw Error('原负责人批次或草稿已变化，请重新核对')
         }
-        const edit = ownerBatch ? undefined : captureApplicationEdit(main, this.appId)
+        const edit = checkedEdit?.()
         const save = this.dispatchSave([{views: [mainTarget, ...ownerTarget]}], ownerIntent)
         const batchId = this.dataSet.saveJournal.batchId
         const result = await save.finally(() => {

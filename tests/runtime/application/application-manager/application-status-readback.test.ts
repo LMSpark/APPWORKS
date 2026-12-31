@@ -14,9 +14,10 @@ it.each(['停用', '字段不可见', '同时更新地址', '原提交未知'])(
     if (mode === '字段不可见' || name !== table || !http.saves.length || !Array.isArray(data['Items'])) return
     for (const row of data['Items']) if (row['rowid'] === 'APP-1') row['AppType'] = '1'
   }
-  if (mode === '字段不可见') http.hiddenFieldsById = {[table]: {'APP-1': ['AppType']}}
+  if (mode === '字段不可见') http.beforeSave = async () => {http.hiddenFieldsById = {[table]: {'APP-1': ['AppType']}}}
   try {await click('保存')} finally {
     delete http.amendReadResult
+    delete http.beforeSave
     http.hiddenFieldsById = {}
   }
   expect(http.saves).toHaveLength(1)
@@ -72,13 +73,16 @@ it.each(['原次返回', '负责人未写入', '新地址尚未填完'])('保留
     form.updateEditingValue('APP-1', 'WebUrl', later)
     return result
   })
-  http.hiddenFieldsById = {[table]: {'APP-1': ['AppType']}}
+  http.beforeSave = async () => {http.hiddenFieldsById = {[table]: {'APP-1': ['AppType']}}}
   try {
     await click('保存')
     if (mode !== '原次返回') await click('保存')
     expect(http.saves.map(item => item.table)).toEqual([table])
     expect(bodyText()).toContain('应用状态回读未确认')
-  } finally {http.hiddenFieldsById = {}}
+  } finally {
+    delete http.beforeSave
+    http.hiddenFieldsById = {}
+  }
   await click('核验应用状态')
   expect(bodyText()).toContain('仍有未提交')
   expect(form.getEditingPatch('APP-1')).toEqual({WebUrl: later})

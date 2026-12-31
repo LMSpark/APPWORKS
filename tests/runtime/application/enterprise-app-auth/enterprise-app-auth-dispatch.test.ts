@@ -192,3 +192,37 @@ it.each([
   expect(audit.hasUnconfirmedSave).toBe(false)
   expect(document.body.textContent).toContain('原审核记录已变化')
 })
+
+it.each([
+  ['通过', 'requested_at', '2026-11-01 10:00:00.9'],
+  ['不通过', 'requested_at', '2026-11-01 10:00:00.9'],
+  ['通过', 'review_comment', '另一轮申请'],
+  ['不通过', 'review_comment', '另一轮申请'],
+] as const)('审核详情隐藏后复核可见值冲突不派发 %s %s', async (label, field, value) => {
+  await open(ReviewPage, REVIEW)
+  http.hiddenFieldsById['enterprise_app_auth'] = {R1: [field]}
+  await click('审核')
+  expect(buttons(label).filter(button => !button.disabled)).toHaveLength(1)
+  const row = http.records['enterprise_app_auth']?.find(item => item['id'] === 'R1')
+  if (!row) throw Error('缺少原申请')
+  delete http.hiddenFieldsById['enterprise_app_auth']
+  row[field] = value
+  await click(label)
+  expect.soft(http.saves).toHaveLength(0)
+  expect.soft(http.reads.filter(read => JSON.stringify(read.data).includes('"Name":"decisionRecordId"'))).toHaveLength(0)
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('原待审关系复核失败')
+  expect(document.querySelector('[role="dialog"]')?.textContent).not.toContain(value)
+  await click('取消')
+  await click('审核')
+  expect(buttons(label).filter(button => !button.disabled)).toHaveLength(1)
+})
+
+it.each(['requested_at', 'review_comment'] as const)('复核重新可见且原值一致时只派发一次 %s', async field => {
+  await open(ReviewPage, REVIEW)
+  http.hiddenFieldsById['enterprise_app_auth'] = {R1: [field]}
+  await click('审核')
+  delete http.hiddenFieldsById['enterprise_app_auth']
+  await click('通过')
+  expect(http.saves).toHaveLength(1)
+  expect(http.saves[0]?.changed).toEqual([expect.objectContaining({id: 'R1', auth_status: 'APPROVED'})])
+})

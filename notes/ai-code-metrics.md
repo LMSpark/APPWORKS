@@ -13476,3 +13476,10 @@
 - 中高复杂度。main 改前类型基线为 `f9389c7f8cea48cc81e7e5a7d797664c21adc835`。3 个生产文件及 1 个正式测试文件，涉及管理目标、默认应用资格及本次草稿。原两文件定向 69 项通过，补充同步变更后原实现 11 项失败、2 项正常通过。两组一起改正后目标文件内存验证 77 项通过，用时约 30 秒。正式结果以同令工作区测试和改后编译为准。
 - [配置入口](../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L190)与[选择窗口](../src/views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog.vue#L182)均传入必填同步核对函数。[只读请求](../src/views/features/application/enterprise-regist-manager/model/enterprise-default-candidate.ts#L51)按原键比较。原严格配置下两处调用分别移除核对函数，得到 TS2345 两次。错传数字键和异步检查得到 TS2322 四次。恢复有效调用后 4 文件定向编译通过。
 - 同令追加一次业务修订，配置和资格分别复查，无新增人工干预，不改生产数据和知识库。2027-01-30 回填存活、返工及[本人入口与接收证据](data-space-retirement-ledger.md#appworks-01-02-01-03-20261231)。
+
+### 2026-12-31 工作令 03-04-06-02-03 审核与原次回读
+
+- 同令核对审核派发与原次回读。主仓改前基线 `ddb3d1ae881a7f48ebb45b8753b9e0bbe83e0473`。首次审核前 4 项冲突未拦，结果复核改次和拒读仍提示意见一致，含正常对照的 3 项均未请求申请时间。恢复新确认缺分项或空分项 6 项误交付。按可读原值、当前权限和原分项修正后，内存候选派发与交接 74 项通过，页面与回执 210 项通过，分别用时约 38、62 秒。正式结果以同令候选回执为准。
+- [类型约束](../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-contract.test.ts#L18)固定必传的原申请时间核对结果与已应用分项。严格编译下漏传时间字段报 TS2375，数值时间、无回执却声明已应用报 TS2322，改写时间及回执视图名报 TS2540。恢复真实调用后定向编译通过。两处业务边界复查，未追加人工决定，未改知识库。2027-01-30 核[本令证据](data-space-retirement-ledger.md#appworks-service-evidence-conditional-readback-20261231-277)的存活与返工。
+- 该阶段合验首轮 verify 用时 234.8 秒，根编译后在 lint 退出 1。按原归属合并一轮整改，两处代码检查问题及一项消费索引滞后。文件规模、代码规则、页面配置预检通过，未放宽约束或重领预算。原 286 项、两包编译与计划树仅属修正前证据，最终次数和编译收集以 [同批阶段验证](data-space-retirement-ledger.md#appworks-service-evidence-conditional-readback-20261231-277) 对应的调度回执为准。
+- [原次核验阶段分页整改](data-space-retirement-ledger.md#appworks-service-evidence-conditional-readback-20261231-277)沿用原预算。第 283 代根 verify 用时 388.08 秒，根全量 2,019.56 秒，15 项失败，归于逻辑视图末页证据和分页样本。第二轮整改在原范围补核五个目录，八份变更 ESLint 零错，包内和宿主按实际候选重新验收。外部验证、验收及 30 天状态待回填。

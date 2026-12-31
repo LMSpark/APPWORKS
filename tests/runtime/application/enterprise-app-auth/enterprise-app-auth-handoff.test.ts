@@ -405,3 +405,31 @@ it.each([true, false].flatMap(embedded => (['下架', '本企业发布', '撤销
     if (change === '另改意见') expect(view.getEditingRow(id)?.['review_comment']).toBe('复核期间的新说明')
   }
 })
+
+it.each(['改次', '拒读', '同次'] as const)('审核后同键同意见只在原申请时间可核对时比较 %s', async mode => {
+  const {wrapper} = await open(ReviewPage, REVIEW)
+  await click('审核')
+  await typeInput('可选，拒绝时将写入审批意见', '资料不齐')
+  await click('不通过')
+  const result = () => wrapper.get('.app-auth-submission-result').text()
+  expect(result()).toContain('当前拒绝意见与本次提交一致')
+  const row = http.records['enterprise_app_auth']?.find(item => item['id'] === 'R1')
+  if (!row) throw Error('缺少原审核关系')
+  const original = row['requested_at']
+  if (mode === '改次') row['requested_at'] = '2026-11-01 10:00:00.9'
+  if (mode === '拒读') http.hiddenFieldsById['enterprise_app_auth'] = {R1: ['requested_at']}
+  await click('重新核对关系')
+  expect(result()).toContain('已收到「不通过」的保存回执')
+  if (mode === '同次') expect(result()).toContain('当前拒绝意见与本次提交一致')
+  else {
+    expect.soft(result()).not.toContain('当前拒绝意见与本次提交一致')
+    expect.soft(result()).toContain('未能核对本次拒绝意见')
+    expect(result()).not.toContain('2026-11-01')
+  }
+  expect.soft(decisionReads().at(-1)).toContain('"Name":"requested_at"')
+  delete http.hiddenFieldsById['enterprise_app_auth']
+  row['requested_at'] = original
+  await click('重新核对关系')
+  expect(result()).toContain('当前拒绝意见与本次提交一致')
+  expect(http.saves).toHaveLength(1)
+})

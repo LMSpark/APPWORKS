@@ -22,9 +22,9 @@ function ownerResult(rows: readonly DataRow[], options: Partial<DataViewQueryRes
   }
 }
 
-async function candidateFixture(detail?: unknown) {
+async function candidateFixture(detail?: unknown, resourceType: 'logical-view' | 'database-table' = 'database-table') {
   const dataSet = DataSet.fromJson({scenarioId: 'SPACE', tables: {Items: {
-    modelBinding: {modelId: 'MODEL', modelName: 'Items'},
+    resourceType, modelBinding: {modelId: 'MODEL', modelName: 'Items'},
     columns: [{name: 'id', type: 'int', isPrimaryKey: true}, {name: 'label', type: 'string'}, {name: 'active', type: 'boolean'}, {name: 'detail', type: 'object'}],
     views: {default: {}, candidate: {page: 2, pageSize: 5, queryConfig: {pagination: 'paged'}, queryContext: {domain: 'enterprise'},
       scopeFilter: {field: 'active', operator: 'eq', value: true}, filterExpression: {field: 'label', operator: 'contains', value: 'candidate'}}},
@@ -309,5 +309,24 @@ describe('server candidate exact readback', () => {
       wrapper.unmount()
       runtime.dispose()
     }
+  })
+
+  it('accepts one exact logical view row only at an explicit first-page end', async () => {
+    const f = await candidateFixture(undefined, 'logical-view')
+    f.executeQuery.mockResolvedValueOnce(ownerResult(f.values, {countReported: false, nextPageAvailable: false}))
+    const assertCurrent = await f.verify()
+    assertCurrent()
+    expect(f.view.rows[0]).toBe(f.row)
+    expect(f.executeQuery.mock.calls[1]?.[0].destroyed).toBe(true)
+  })
+
+  it.each(['no-end', 'more', 'duplicate', 'total', 'database'] as const)('refuses insufficient picker evidence (%s)', async mode => {
+    const f = await candidateFixture(undefined, mode === 'database' ? 'database-table' : 'logical-view')
+    f.executeQuery.mockResolvedValueOnce(ownerResult(mode === 'duplicate' ? [...f.values, ...f.values] : f.values, {
+      countReported: false, total: mode === 'total' ? 2 : 1,
+      ...(mode === 'no-end' ? {} : {nextPageAvailable: mode === 'more'}),
+    }))
+    await expect(f.verify()).rejects.toThrow()
+    expect(f.view.rows[0]).toBe(f.row)
   })
 })

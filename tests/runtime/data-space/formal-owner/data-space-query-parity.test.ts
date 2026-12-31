@@ -166,13 +166,13 @@ describe('SPARK model query execution owner', () => {
     const http = new DataSpaceRequestFixtureHttp()
     http.response = { Code: 0, Result: { primaryKeyField: 'OrderKey', allowAdd: true,
       data: { Items: [{ OrderKey: 0, name: 'first', lingma_sys_key: 'row-token',
-        lingma_sys_params: { e: ['name'], r: ['name'], d: true } }], Count: 12 } } }
+        lingma_sys_params: { e: ['name'], r: ['name'], d: true } }], Count: 21 } } }
     const resource = new DataSpaceQueryResource({ http, readScope: () => ({ token: 'S1', headers: {} }) })
     const context = await resource.query({ scenarioId: 'SCENE', metaName: 'Orders' }, { page: { index: 2, size: 20 } })
     expect(http.calls[0]).toMatchObject({ headers: { 'x-FormKey': 'SCENE' },
       data: { Table: [{ Name: 'Orders' }], PageParam: { index: 2, size: 20 } } })
     expect(context.rows).toEqual([{ OrderKey: 0, name: 'first' }])
-    expect(context.total).toBe(12)
+    expect(context.total).toBe(21)
     expect(context.fieldAccess(0, 'name')).toMatchObject({ write: 'allowed', required: true })
     expect(context.deleteActionState(0)).toBe('enabled')
     expect(context.allowAdd).toBe(true)
@@ -520,7 +520,7 @@ describe('SPARK scenario model request parity', () => {
     ('sends an explicit empty child set for a leaf Join without changing %s query semantics', async outputType => {
       const http = new DataSpaceRequestFixtureHttp()
       http.response = {Code: 200, Result: {primaryKeyField: 'OrderId', allowAdd: false,
-        data: {Items: [{OrderId: 'A', amount: 20, lingma_sys_params: {e: ['amount']}}], Count: 1}}}
+        data: {Items: [{OrderId: 'A', amount: 20, lingma_sys_params: {e: ['amount']}}], Count: outputType === 'SelfRefData' ? 1 : 6}}}
       const resource = new DataSpaceQueryResource({http, readScope: () => ({token: 'S1', headers: {}})})
       const context = await resource.query({scenarioId: 'SCENE', metaName: 'Orders'}, {outputType,
         fields: ['OrderId', 'amount'], page: {index: 2, size: 5}, sort: [{field: 'amount', direction: 'desc'}],
@@ -776,4 +776,16 @@ it('rejects an explicitly unpaged response that reports more rows than it return
   http.response = {Result: {data: {Items: [{id: 1}], Count: 2}}}
   const resource = new DataSpaceQueryResource({http, readScope: () => ({token: 'S1', headers: {}})})
   await expect(resource.query({scenarioId: 'SCENE', metaName: 'Orders'}, {pagination: 'none'})).rejects.toThrow('不完整')
+})
+
+it('rejects a nonempty second page starting beyond the reported total', async () => {
+  const http = new DataSpaceRequestFixtureHttp()
+  http.response = {Code: 200, Result: {primaryKeyField: 'OrderKey', allowAdd: false,
+    data: {Items: [{OrderKey: 0}], Count: 12}}}
+  const resource = new DataSpaceQueryResource({http, readScope: () => ({token: 'S1', headers: {}})})
+  try {
+    await expect(resource.query({scenarioId: 'SCENE', metaName: 'Orders'}, {page: {index: 2, size: 20}}))
+      .rejects.toThrow('正式查询总数与分页范围不一致')
+    expect(http.calls).toHaveLength(1)
+  } finally {resource.dispose()}
 })

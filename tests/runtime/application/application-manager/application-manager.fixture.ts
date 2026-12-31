@@ -81,7 +81,15 @@ class ApplicationManagerBackend extends ApiBackend {
       && isRecord(response.data) && isRecord(response.data['Result']) && isRecord(response.data['Result']['data'])) {
       const queryResult = response.data['Result']['data']
       const items = queryResult['Items']
-      if (Array.isArray(items)) queryResult['Items'] = items.slice((page['index'] - 1) * page['size'], page['index'] * page['size'])
+      if (Array.isArray(items)) {
+        const end = page['index'] * page['size']
+        const rows = items.slice(end - page['size'], end)
+        queryResult['Items'] = rows
+        if (tableName === 'db_relation_sel') {
+          queryResult['Count'] = rows.length
+          queryResult['hasNextPage'] = end < items.length
+        }
+      }
     }
     if (isRecord(response.data) && isRecord(response.data['Result']) && isRecord(response.data['Result']['data'])) {
       this.amendReadResult?.(tableName, response.data['Result']['data'])

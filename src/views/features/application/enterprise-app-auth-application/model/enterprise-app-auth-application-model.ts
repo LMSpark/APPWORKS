@@ -46,6 +46,8 @@ export type ConfirmedAppAuthDecision = ConfirmedAppAuthSubmission & Readonly<{
   decision: AppAuthReviewDecision
   /** 仅本次实际写入的拒绝意见，用于原键回读比对，不作显示来源。 */
   submittedComment?: string
+  /** 仅核对原申请可读的原始申请时间。缺失时不能匹配意见，同值也不能替代正式版本。 */
+  requestedAt: string | null
   /** 原申请指定的企业标识。 */
   targetEnterpriseId: string
   /** 用于展示审批目标的企业简称。 */
@@ -218,7 +220,7 @@ export type AppAuthReceiptVerification =
     /** 区分已确认结果与未解决的回执状态。 */
     state: 'applied';
     /** 定位本笔授权关系或原申请的正式键。 */
-    id: string | number; receipt?: DataSetSaveChangesViewResult}>
+    id: string | number; receipt: Readonly<DataSetSaveChangesViewResult>}>
   | Readonly<{
     /** 区分已确认结果与未解决的回执状态。 */
     state: 'draft-pending';
@@ -283,19 +285,21 @@ export function captureAppAuthReceipt<T>(view: DataView, id: string | number, ta
       || (!released && (currentRecord?.state !== record.state || currentRecord.confirmedCount !== record.confirmedCount))
       || result.settlement !== (record.state === 'applied' ? 'confirmed' : record.state)) throw Error(changed)
     if (record.state === 'applied') {
-      const receipts = result.confirmedViewResults ?? []
-      const [receipt] = receipts
+      // 进入核验前仍是未知。本次若新确认一行，必须同时取得这次接纳的唯一视图分项。
+      const receipts = result.confirmedViewResults
+      const receipt = receipts?.[0]
+      if (record.confirmedCount !== 1 || !Array.isArray(receipts) || receipts.length !== 1) throw Error(changed)
       const mapping = receipt?.createdIdentities?.[0]
       const creating = dataSet.scenarioId === APP_AUTH_SCENARIOS.apply
-      if (record.confirmedCount !== 1 || receipts.length > 1 || receipt && (receipt.tableName !== tableName
+      if (receipt?.tableName !== tableName
         || receipt.viewId !== viewId || receipt.appliedEditingRows !== 0 || receipt.failedCount !== 0 || receipt.failedEditingRows !== 0
         || receipt.failedIds.length !== 0 || Object.keys(receipt.failedErrors).length !== 0
         || (receipt.createdIdentities !== undefined && (!Array.isArray(receipt.createdIdentities)
           || receipt.createdIdentities.length !== receipt.createdCount
           || creating && (mapping?.submittedId !== id || !isAppAuthRelationId(mapping.savedId))))
         || receipt.deletedCount !== 0 || receipt.createdCount !== (creating ? 1 : 0)
-        || receipt.savedCount !== (creating ? 0 : 1))) throw Error(changed)
-      return receipt ? {state: 'applied', id, receipt} : {state: 'applied', id}
+        || receipt.savedCount !== (creating ? 0 : 1)) throw Error(changed)
+      return {state: 'applied', id, receipt}
     }
     // 本次只有一条申请。未生效或未知时不能同时存在已确认分项，否则不得提示重新办理。
     if (record.confirmedCount !== 0 || result.confirmedViewResults?.length) throw Error(changed)

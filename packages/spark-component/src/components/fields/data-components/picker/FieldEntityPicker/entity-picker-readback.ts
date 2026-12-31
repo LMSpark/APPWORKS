@@ -100,7 +100,9 @@ export async function verifyEntityPickerRow({view, row, requiredFields, signal}:
     if (!result.success) throw new Error(readback.loadingError?.message ?? result.message ?? '所选记录回读失败')
     readback.captureReadResult()()
     const [current] = readback.rows
-    if (readback.countReported !== true || readback.total !== 1 || readback.rows.length !== 1 || !current
+    // 按键只读第一页两行。逻辑视图的 Count 可能仅为本页行数，必须有明确的末页证明。
+    const logicalEnd = table.resourceType === 'logical-view' && readback.nextPageAvailable === false
+    if ((!logicalEnd && readback.countReported !== true) || readback.total !== 1 || readback.rows.length !== 1 || !current
       || readback.nextPageAvailable === true || readback.reportedPrimaryKey !== primaryKey
       || readback.effectivePkFields[0] !== primaryKey || !Object.is(current[primaryKey], key)
       || !Object.is(readback.getPkKey(current), key)) {

@@ -107,7 +107,9 @@ async function read(): Promise<void> {
     assertScope(); assertRow(); assertSource()
     originalSource = source
     if (decision?.submittedComment !== undefined) {
-      if (row['auth_status'] === 'REJECTED' && view.fieldAccess(row, 'review_comment').read === 'visible'
+      if (row['auth_status'] === 'REJECTED' && decision.requestedAt !== null
+        && view.fieldAccess(row, 'requested_at').read === 'visible' && row['requested_at'] === decision.requestedAt
+        && view.fieldAccess(row, 'review_comment').read === 'visible'
         && row['review_comment'] === decision.submittedComment) {
         status.value += '，当前拒绝意见与本次提交一致'
       } else error.value = '未能核对本次拒绝意见，请按原关系重新核对'

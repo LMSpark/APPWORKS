@@ -18,7 +18,7 @@ async function searchDatabases(value: string): Promise<void> {
   await settle()
 }
 async function nextDatabasePage(): Promise<void> {
-  const next = databasePicker().querySelector<HTMLButtonElement>('.btn-next')
+  const next = databasePicker().querySelector<HTMLButtonElement>('.btn-next, [data-action="next-page"]')
   if (!next || next.disabled) throw Error('数据库下一页不可用')
   next.click()
   await settle()
@@ -428,5 +428,21 @@ it.each(['relations', 'manager'] as const)('关联库详情在目录失效后撤
   await click('重读数据库信息')
   await vi.waitFor(() => expect(bodyText()).toContain('updated-host'))
   expect(bodyText()).not.toContain('server 1')
+  expect(http.saves).toEqual([])
+})
+
+it.each(['absent', 'more'])('缺少逻辑视图明确末页时拒绝回填数据库并保持零写（%s）', async mode => {
+  await open(true, 'relations')
+  await vi.waitFor(() => expect(bodyText()).toContain('server 1'))
+  await click('添加')
+  http.amendReadResult = (table, result) => {
+    if (table !== 'db_relation_sel') return
+    if (mode === 'absent') delete result['hasNextPage']
+    else result['hasNextPage'] = true
+  }
+  const start = http.reads.length
+  await pickDatabase('database 2', '选择')
+  assertExactDatabaseRead(http.reads.slice(start).find(read => read.table === 'db_relation_sel')?.data, 'DATABASE-2')
+  expect(databasePicker().querySelector('[role="alert"]')?.textContent).toBeTruthy()
   expect(http.saves).toEqual([])
 })

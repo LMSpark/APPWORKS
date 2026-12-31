@@ -659,8 +659,9 @@ describe('scenario view persistence and formal model assembly', () => {
     expect(reopened.http.requests[0]?.data).toMatchObject({Table: [{Name: 'ChildModel'}]})
     const parent = dataSet.getView('Parents', 'shared')!
     reopened.http.result = {primaryKeyField: 'id', allowAdd: false,
-      data: {Items: [{id: 'P1', title: 'one'}], Count: 1}}
+      data: {Items: [{id: 'P1', title: 'one'}], Count: 16}}
     await expect(parent.loadFromServer()).resolves.toMatchObject({success: true})
+    expect(parent.total).toBe(16)
     expect(reopened.http.requests.at(-1)?.data).toMatchObject({Table: [{Name: 'ParentModel',
       Fields: [expect.objectContaining({Name: 'title'}), expect.objectContaining({Name: 'id'})]}]})
     expect(parent.rows[0]?.['id']).toBe('P1')

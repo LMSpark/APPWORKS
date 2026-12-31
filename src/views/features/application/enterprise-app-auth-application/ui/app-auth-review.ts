@@ -32,6 +32,8 @@ type ReviewRecord = {
   publisher: string
   target: Pick<ConfirmedAppAuthDecision, 'appId' | 'targetEnterpriseId' | 'targetEntShortName'>
   listRow: DataRow
+  /** 本次原列表实际可读的申请内容，只用于与后续可读原值核对。 */
+  readonly listDetails: readonly ReviewDetail[]
   assertList: () => void
   read?: {row: DataRow; assertCurrent: () => void; editComment: boolean; originalComment: unknown; disconnect: () => void}
 }
@@ -47,6 +49,7 @@ const pendingScopeFields = ['auth_status', 'source_ent', 'request_type'] as cons
 const targetFields = ['enterprise_id', 'ent_shortname', 'app_id'] as const
 const reviewFields = [...pendingScopeFields, ...targetFields] as const
 const observableDetails = ['requested_at', 'review_comment'] as const
+type ReviewDetail = typeof observableDetails[number]
 
 function readableDetails(view: DataView, row: DataRow) {
   return observableDetails.filter(field => view.fieldAccess(row, field).read === 'visible')
@@ -110,7 +113,7 @@ export function createAppAuthReview({list, audit, isCurrent, hasOriginalViews, o
       }
       assertList()
       record = {id, publisher, actor, target: {targetEnterpriseId, targetEntShortName, appId}, listRow: original,
-        assertList}
+        listDetails, assertList}
       active.value = record
       loading.value = true
       if (audit.hasEditingChanges() || audit.dirtyTracking.hasPendingChanges() || audit.hasUnconfirmedSave) {
@@ -196,13 +199,21 @@ export function createAppAuthReview({list, audit, isCurrent, hasOriginalViews, o
       const nextComment = comment || read.originalComment
       const writesComment = read.editComment && !Object.is(nextComment, read.originalComment)
       const details = readableDetails(audit, read.row)
+      const requestedAt = details.includes('requested_at') ? read.row['requested_at'] : undefined
       await readAppAuthRelation(audit, {queryContext: {...audit.queryContext}, target: {id: record.id, fields: {
         source_ent: record.publisher, request_type: 'REQUEST', enterprise_id: record.target.targetEnterpriseId,
         ent_shortname: record.target.targetEntShortName, app_id: record.target.appId,
       }}}, ({view, row, status: currentStatus}) => {
         if (currentStatus !== 'PENDING' || !canWriteDecision(view, row)) throw Error('原申请已退出待审或当前人不能办理')
-        if (details.length > 0) view.captureReadRow(row, details)()
-        if (details.some(field => !Object.is(read.row[field], row[field]))) throw Error('申请内容已变化，请关闭窗口后重新审核')
+        // 审核详情可能临时隐藏原列表可见的字段。末次查询重新可读时仍须与原列表对照。
+        const recovered = record.listDetails.filter(field =>
+          !details.includes(field) && view.fieldAccess(row, field).read === 'visible')
+        const compared = [...details, ...recovered]
+        if (compared.length) view.captureReadRow(row, compared)()
+        if (details.some(field => !Object.is(read.row[field], row[field]))
+          || recovered.some(field => !Object.is(record.listRow[field], row[field]))) {
+          throw Error('申请内容已变化，请关闭窗口后重新审核')
+        }
         if (writesComment && view.fieldAccess(row, 'review_comment').write !== 'allowed') throw Error('无权修改审核意见')
       }).catch(cause => {throw Error(`原待审关系复核失败：${cause instanceof Error ? cause.message : String(cause)}`)})
       if (!owns(record)) return
@@ -216,7 +227,8 @@ export function createAppAuthReview({list, audit, isCurrent, hasOriginalViews, o
       audit.updateEditingValue(record.id, 'auth_status', status)
       audit.updateEditingValue(record.id, 'operator', userId)
       const confirmed: ConfirmedAppAuthDecision = {...record.target, entShortName, userId, authenticationIsCurrent, relationId: record.id,
-        decision, ...(writesComment ? {submittedComment: comment} : {})}
+        decision, requestedAt: typeof requestedAt === 'string' && requestedAt.trim() ? requestedAt : null,
+        ...(writesComment ? {submittedComment: comment} : {})}
       const result = await commitAppAuthRecord(audit, record.id, () => {
         if (!owns(record) || !authenticationIsCurrent()) throw Error('原审核会话已失效')
         record.assertList()

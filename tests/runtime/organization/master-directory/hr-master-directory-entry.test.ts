@@ -882,7 +882,7 @@ it('rejects relationship rows beyond the reported last page and retries the orig
     openDepartmentRoster()
     await vi.waitFor(() => expect(departmentDialog()?.querySelector('button.btn-next')).not.toBeNull())
     departmentDialog()?.querySelector<HTMLButtonElement>('button.btn-next')?.click()
-    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('无法确认任职登记的分页结果'))
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('正式查询总数与分页范围不一致'))
     expect(departmentDialog()?.textContent).toContain('D-KEY-1')
     expect(departmentDialog()?.querySelector('button.btn-next')).toBeNull()
 

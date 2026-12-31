@@ -205,7 +205,7 @@ describe('formal model alias query ownership', () => {
         return {data: {Code: 200, Result: {primaryKeyField: '', allowAdd: true, data: {Items: [
           {department: 'Sales', area: 'North', total: 30, lingma_sys_key: 'GROUP-IS-NOT-A-ROW',
             lingma_sys_params: {e: ['department', 'total'], m: ['area']}},
-        ], Count: 1}}}, status: 200, statusText: 'OK', headers: {}}
+        ], Count: 2}}}, status: 200, statusText: 'OK', headers: {}}
       }
     }
     const http = new GroupHttp(), runtime = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'SCOPE', headers: {}})})

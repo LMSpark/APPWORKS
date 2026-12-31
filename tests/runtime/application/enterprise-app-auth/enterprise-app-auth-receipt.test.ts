@@ -223,7 +223,7 @@ it.each(receiptCases)('同笔 $submit $problem 时只核验原提交', async ope
   expect(wrapper.find('.app-auth-submission-result').exists()).toBe(false)
 })
 
-const conflicts = ['before-owner', 'before-state', 'live-row', 'live-state', 'result-owner', 'phase-row', 'released', 'edited', 'tenant-switch'] as const
+const conflicts = ['before-owner', 'before-state', 'live-row', 'live-state', 'result-owner', 'phase-row', 'released', 'edited', 'missing-detail', 'empty-detail', 'tenant-switch'] as const
 it.each(operations.flatMap(operation => conflicts.map(conflict => ({...operation, conflict}))))(
   '同批次 $submit 核验不接纳 $conflict', async operation => {
     const {runtime, wrapper} = await open(operation.page, operation.scope)
@@ -257,10 +257,11 @@ it.each(operations.flatMap(operation => conflicts.map(conflict => ({...operation
         journal: {...settled, views: mode === 'result-owner' ? [{...applied, owner: 'command'}] : [applied],
           phases: mode === 'phase-row' ? journal.phases.map(phase => ({...phase, views: [{...applied, ids: ['OTHER']}]})) : settled.phases},
         settlement: 'confirmed', draftCleanup: 'untouched', journalReleased: mode === 'released', readbacks: [],
-        confirmedViewResults: [{tableName: view.tableName, viewId: view.viewId, createdCount: creating ? 1 : 0,
+        ...(mode === 'missing-detail' ? {} : {confirmedViewResults: mode === 'empty-detail' ? [] : [{
+          tableName: view.tableName, viewId: view.viewId, createdCount: creating ? 1 : 0,
           savedCount: creating ? 0 : 1, deletedCount: 0, failedCount: 0, failedIds: [], failedErrors: {},
           appliedEditingRows: mode === 'edited' ? 1 : 0, failedEditingRows: 0,
-          createdIdentities: creating ? [{submittedId: key, savedId: 'A1'}] : []}],
+          createdIdentities: creating ? [{submittedId: key, savedId: 'A1'}] : []}] }),
       }
     })
     const button = buttons(operation.verify)[0]!

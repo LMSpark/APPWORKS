@@ -152,7 +152,7 @@
 | 03-04-05-02-05 | 03-04-05-02-05 | 04 05 | [分项核验和释放](plan-tree/03-04-05-02-data-execution.md#03-04-05-02-05)　接收人能核原业务对象和已生效改项 | - | 3 | 已验 |
 | 03-04-06-01 | 03-04-06-01 03-04-06-03 | 01 04 05 14 | [明确正式服务合同](plan-tree/03-04-06-service-contracts.md#03-04-06-01)　平台适配方能区分拒绝、失败、受理和完成<br>[验证实际使用](plan-tree/03-04-06-service-contracts.md#03-04-06-03)　竞争决定只生效一次，拒绝理由按本人范围可查 | - | 3 | 待办 |
 | 03-04-06-02-01 | 03-04-06-02-01 03-04-06-02-02 | 01 04 05 14 | [身份与入口](plan-tree/03-04-06-02-service-evidence.md#03-04-06-02-01)　适配方能区分无权、未开通及失败<br>[查询与权限](plan-tree/03-04-06-02-service-evidence.md#03-04-06-02-02)　查询执行方保留权威范围 | - | 3 | 外部 |
-| 03-04-06-02-03 | 03-04-06-02-03 03-04-06-02-04 | 01 04 05 14 | [条件提交](plan-tree/03-04-06-02-service-evidence.md#03-04-06-02-03)　适配方可判本人决定是否实际生效<br>[原次查证](plan-tree/03-04-06-02-service-evidence.md#03-04-06-02-04)　接续方可区分未知与已确认未读回 | 03-04-06-02-01@实服条件提交与原次查证 | 1 | 待办 |
+| 03-04-06-02-03 | 03-04-06-02-03 03-04-06-02-04 | 01 04 05 14 | [条件提交](plan-tree/03-04-06-02-service-evidence.md#03-04-06-02-03)　适配方可判本人决定是否实际生效<br>[原次查证](plan-tree/03-04-06-02-service-evidence.md#03-04-06-02-04)　接续方可区分未知与已确认未读回 | 03-04-06-02-01@实服条件提交与原次查证 | 1 | 外部 |
 | 03-05-01-01 | 03-05-01-01 | 20 | [页面组织与隔离预览](plan-tree/03-05-01-page-production.md#03-05-01-01)　设计人核对实际页面结构 | - | 3 | 待办 |
 | 03-05-01-02 | 03-05-01-02 | 20 | [Agent 定义与页面生成](plan-tree/03-05-01-page-production.md#03-05-01-02)　建设人取得可追溯的定义版本与采用差异 | - | 3 | 待办 |
 | 03-05-02 | 03-05-02 | 01 20 | [交付、使用与版本](plan-tree/03-05-release.md#03-05-02)　按原键交接接单人。A、B 对照各自实际来源及状态，已发业务沿原版本查证 | - | 3 | 待办 |
@@ -4092,6 +4092,22 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 - 03-04-06-02-02 查询执行方在[结果解码](../packages/spark-data/src/query/formal-owner/query/query-table.ts#L162)核对正式容器，不消费行内同名字段。[分页收集](../packages/spark-data/src/query/formal-owner/query/pagination.ts#L93)按累计行数核对中间页与终页。[正式模型](../packages/spark-data/src/query/formal-owner/query/query-context.ts#L203)识别逻辑视图单页计数，数据库按原请求范围核总数。先由服务方提供模型、版本与本人的行、字段、动作权限样本，复验跨企业隔离、不可见和脱敏、首末页及空结果。正式权限与服务端条件提交仍待独立取证。
 
 工程状态：外部。
+
+<a id="appworks-service-evidence-conditional-readback-20261231-277"></a>
+
+### 2026-12-31 · 条件提交与原次查证独立反例交接
+
+- 03-04-06-02-03 条件提交本地核实审核页面只在原关系复核和稳定回执后接纳决定；两个独立页面竞争时失败方拒绝确认，原行变化、重复点击和矛盾回执均不重发，交适配方接收正式预期版本、请求键、逐项裁决、重复请求幂等和失败语义，服务提交未验。[并发与拒绝反例](../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-dispatch.test.ts#L90) [同关系复查](../src/views/features/application/enterprise-app-auth-application/ui/app-auth-review.ts#L209)重新取得申请时间或意见读权时，核对原列表可读值，仍由独立审核视图确认写权。[通过与拒绝](../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-dispatch.test.ts#L201)四项冲突均零保存、零决定回读，恢复可读且值未变的两个对照各保存一次。
+- 03-04-06-02-04 原次查证本地核实按原关系键重读状态和意见，状态缺失、改写、不可读、换键和刷新失效均撤下旧结论并仅补读，交接续方接收正式原键查询、终态、跨模型键映射及当前人可读范围，服务回读未验。[原键回读反例](../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-handoff.test.ts#L67) [原次应用](../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L218)必带唯一只读分项。原来[新增、取消、拒绝](../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L226)在汇总声称生效、分项缺失或为空时共六例误报，现在保留未知且不重发。审批结果按[原键](../config/pages/application/enterprise-app-auth/review/pagedata.json#L31)查当前关系。[同键同意见](../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-handoff.test.ts#L409)改次或时间拒读都不得提示本次意见吻合，恢复后只补读，原保存不重复。
+工程状态：外部。
+
+阶段合验第二次整改。第 283 代 865 项定向、计划树、两包编译及根 verify 通过，根全量 22,237 项通过、15 项失败。五个文件单独复现相同 15 项。前序 03-04-06-02-01 将逻辑视图的本页行数与全表总数分开后，选择器仍只认总数。现按[同一候选独立回读](../packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts#L97)核实原键、权限和返回行。逻辑视图只有明确末页才可用单行证据，缺失或仍有下一页时零写。关联页按真实分页入口测试，保留数据库总数要求。分组、查询和元数据重开样本修正第二页与总数矛盾，越界任职由共同查询层拒绝，重试仍绑定原部门与原页。包内新增的单行正例改前失败，改后 33 项通过，宿主 42 项通过，其余四文件 270 项通过。此处为内存预检。改后正式编译、跨层与全量结果按新候选记录，实服与独立验收仍待证。
+
+阶段合验接续。前八令与本令合验时，原候选的 286 项定向、计划树和两个公共包编译通过，根编译后在 ESLint 停止，未进入根全量。复查本阶段 39 份变更定位两处。01-01-01-01 由[网络解码](../src/platform-adapters/api/platform/lowcode-platform-api.ts#L268)判定单行，[企业命令](../src/platform-adapters/api/platform/resources/auth/platform-auth-resource.ts#L59)等待其成功返回，不重复判断已收窄的字面量。01-03-02-01 的 [AI 保存测试](../tests/app/services/page-design-ai-runner.test.ts#L830)改用模板字符串，仍要求逐个取得真实登记。两处内存修正后 ESLint 零错。相邻检查发现[服务消费索引](../backend-api-contracts/appworks-consumer-ledger.json)缺少企业登记和分页查询的六处测试引用，另有注册相关行号变化。按原生成器更新，不新增服务端点。原次回读与审批权限的外部缺口均保留。
+
+只读核对参考 Java e1eccc1b5 的 EnterpriseServiceImpl。重申可沿用关系键并更新申请时间，更新条件中的关系键和租户不能代替独立申请版本。先由服务方给出原申请键、预期版本、提交键及两名独立办理人的竞争裁决样本，再按原次回读各自结果。未发送实服决定，未签收并发、跨企业或独立业务验收。
+
+本批修复本地判断并交接拒绝反例，未提交真实条件写入或原次服务查询。恢复首项是服务合同负责人提供上述正式字段、请求与结果样本，再由适配方和接续方按原键分别复验。
 
 <a id="appworks-order-01-01-02-01-short-name-20261231"></a>
 

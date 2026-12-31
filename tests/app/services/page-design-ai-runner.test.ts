@@ -827,7 +827,7 @@ it.each(['default', 'local'].flatMap(mode => ['r-table', 'r-entity-picker'].map(
   if (mode === 'local') {
     for (const name of ['r-entity-picker','r-text','r-table','r-filter','r-button','r-toolbar']) {
       const registration = Spark.getRegistry().get(name)
-      if (!registration) throw Error('未登记 ' + name)
+      if (!registration) throw Error(`未登记 ${name}`)
       registry.register(name, registration.component)
     }
   }

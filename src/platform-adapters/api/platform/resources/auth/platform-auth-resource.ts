@@ -52,11 +52,12 @@ type RegistrationCommand = Readonly<{
   | {label: '注册租户'; register: (assertDispatch: () => undefined) => Promise<LowcodeEnterpriseRegistrationResult>}
 )>
 
-/** 企业只认一行，个人沿用账号注册协议。增加命令类型须在此声明对应的回执判定。 */
+/** 企业适配器仅在正式回执确认写入一行后返回。个人注册的异构载荷在这里核验。 */
 async function registrationConfirmed(input: RegistrationCommand, assertDispatch: () => undefined): Promise<boolean> {
   switch (input.label) {
     case '注册租户':
-      return (await input.register(assertDispatch)).raw === 1
+      await input.register(assertDispatch)
+      return true
     case '注册': {
       const {raw} = await input.register()
       return raw !== false && raw !== null && raw !== undefined && (typeof raw !== 'string' || Boolean(raw.trim()))

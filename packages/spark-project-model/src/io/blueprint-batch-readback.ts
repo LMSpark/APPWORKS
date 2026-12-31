@@ -6,6 +6,7 @@
  */
 import {isRecord,sha256} from '@spark-appworks/spark-utils'
 import {parseJsonValue} from '@spark-appworks/spark-json-document'
+import type {BlueprintCandidateCommand} from './blueprint-replacement'
 import type {DataRow,DataView} from '@spark-appworks/spark-data'
 import {PROJECT_BLUEPRINT_MUTABLE_FIELDS,type ProjectBlueprintRecordPatch} from './project-blueprint-record-store'
 
@@ -286,18 +287,6 @@ type CandidateIdentity=Readonly<{
   callId:string
   /** 原次人工采纳决定的候选号。 */
   candidateId:string
-}>
-
-/** 独立复读只比较存续节点。删除不能通过查无行认定。 */
-export type BlueprintCandidateCommand=Readonly<{
-  /** 原候选命令类型，删除在捕获时拒绝。 */
-  kind:'create'|'update'|'move'|'reorder'|'delete'
-  /** 正式节点键。 */
-  nodeId:string
-  /** 目标父键。 */
-  parentNodeId:string
-  /** 该目标实际送审的标量字段。 */
-  fields:Readonly<Record<string,string|number|null>>
 }>
 
 /** 只保留待查的正式字段名和整行目标摘要。 */

@@ -2,7 +2,7 @@ import {expect, it, vi} from 'vitest'
 import {DOMWrapper, flushPromises} from '@vue/test-utils'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {delayOriginalSaveReceipt} from './original-save-receipt.fixture'
-import {api, authentication, wrapper, scenarioId, isAuditReadback, mountEnterpriseWorkspace, clickDialogAction} from './enterprise-regist-manager-page.fixture'
+import {api, authorizationTableRow, authentication, wrapper, scenarioId, isAuditReadback, mountEnterpriseWorkspace, clickDialogAction} from './enterprise-regist-manager-page.fixture'
 
 async function selectDefaultProject(label: string): Promise<void> {
   const select = [...document.querySelectorAll<HTMLElement>('.el-select__wrapper')]
@@ -526,10 +526,6 @@ it.each([
   expect.soft(backend.saves).toEqual([])
   expect(backend.records[table]).toEqual(expectedRows)
 })
-
-function authorizationTableRow(text: string): HTMLTableRowElement | undefined {
-  return [...document.body.querySelectorAll<HTMLTableRowElement>('.el-table__body tr')].find(row => row.textContent?.includes(text))
-}
 
 async function openModuleAuthorization(fixture: Awaited<ReturnType<typeof mountEnterpriseWorkspace>>) {
   const {row, runtime} = fixture
@@ -1464,66 +1460,4 @@ it.each(['关系替换', '已撤销', '授权只读', '说明只读', '说明改
     if (mode === '授权只读' || mode === '已撤销') expect(app?.textContent).not.toContain('撤销')
     if (mode === '说明改写') expect(app?.textContent).toContain('另一人已保存')
   }
-})
-
-it.each(['新增遇到已有关系', '新增被禁止', '恢复遇到替换', '恢复遇到重复', '恢复已生效', '恢复只读', '正常新增', '正常恢复'])(
-  '直接授权确认期间%s，只按当前企业和应用的原关系办理', async mode => {
-    const {row, backend, runtime} = await mountEnterpriseWorkspace()
-    const model = 'enterprise_app_auth'
-    const original = backend.records[model]![0]!
-    const other = {...original, id: 'OTHER', enterprise_id: 'E-OTHER', authorized: 1}
-    const adding = mode.includes('新增')
-    backend.records[model] = adding ? [other] : [original, other]
-    backend.assignNewRelationId = 'AUTH-SERVER'
-    await row.findAll('button').find(button => button.text() === '应用授权')!.trigger('click')
-    await clickDialogAction('授权')
-    if (mode === '新增遇到已有关系') backend.records[model]!.push(original)
-    if (mode === '新增被禁止') backend.denyAdd.add(model)
-    if (mode === '恢复遇到替换') original['id'] = 'REPLACED'
-    if (mode === '恢复遇到重复') backend.records[model]!.push({...original, id: 'ANOTHER'})
-    if (mode === '恢复已生效') original['authorized'] = 1
-    if (mode === '恢复只读') backend.readonlyFields[model] = ['authorized']
-    await clickDialogAction('确定')
-    expect(backend.records[model]).toContainEqual(other)
-    if (mode.startsWith('正常')) {
-      expect(backend.saves).toHaveLength(1)
-      expect(backend.saves[0]?.[adding ? 'added' : 'changed']).toHaveLength(1)
-      expect(document.body.textContent).toContain('应用授权成功')
-    } else {
-      expect(backend.saves).toHaveLength(0)
-      expect(runtime.resolveView(`${scenarioId}@enterprise_app_auth@default`)?.hasEditingChanges()).toBe(false)
-      expect(document.body.textContent).not.toContain('应用授权成功')
-      const app = authorizationTableRow('甲企业应用')
-      if (mode === '恢复已生效') expect(app?.textContent).toContain('已授权')
-      if (mode === '恢复遇到重复') expect(app?.textContent).toContain('待确认')
-      if (mode === '恢复只读' || mode === '新增被禁止') {
-        expect([...app!.querySelectorAll('button')].some(button => button.textContent?.trim() === '授权' && !button.disabled)).toBe(false)
-      }
-    }
-  },
-)
-
-it.each(['changed', 'hidden'])('rechecks the submitted enterprise short name for a new grant: %s', async mode => {
-  const {row, backend} = await mountEnterpriseWorkspace()
-  const model = 'enterprise_app_auth'
-  backend.records[model] = []
-  backend.assignNewRelationId = 'AUTH-SERVER'
-  await row.findAll('button').find(button => button.text() === '应用授权')!.trigger('click')
-  backend.beforeDefinitionRead = async table => {
-    if (table !== model || !backend.saves.length) return
-    if (mode === 'changed') backend.records[model]![0]!['ent_shortname'] = 'FIRST'
-    else backend.hiddenFieldsById[model] = {'AUTH-SERVER':['ent_shortname']}
-  }
-  await clickDialogAction('授权')
-  await clickDialogAction('确定')
-  expect(backend.saves[0]?.added[0]).toMatchObject({enterprise_id:'E-SECOND', ent_shortname:'SECOND', app_id:'APP-FIRST'})
-  expect(document.body.textContent).not.toContain('应用授权成功')
-  expect(document.body.textContent).toContain('保存已确认，原应用授权回读未完成')
-  expect(authorizationTableRow('甲企业应用')?.textContent).toContain('待确认')
-  delete backend.beforeDefinitionRead
-  delete backend.hiddenFieldsById[model]
-  backend.records[model]![0]!['ent_shortname'] = 'SECOND'
-  await clickDialogAction('核验原授权结果')
-  expect(document.body.textContent).toContain('应用授权成功')
-  expect(backend.saves).toHaveLength(1)
 })

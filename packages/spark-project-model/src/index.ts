@@ -128,10 +128,10 @@ export {
   compileRule,
 } from './page/compile-files'
 
-export {blueprintObservation, type BlueprintObservation, type BlueprintCandidateCommand, captureBlueprintUpdates, assertBlueprintUpdateOriginals, type BlueprintUpdateBatch, readBlueprintBatch, type BlueprintBatchTarget, type BlueprintBatchReadback} from './io/blueprint-batch-readback'
+export {blueprintObservation, type BlueprintObservation, captureBlueprintUpdates, assertBlueprintUpdateOriginals, type BlueprintUpdateBatch, readBlueprintBatch, type BlueprintBatchTarget, type BlueprintBatchReadback} from './io/blueprint-batch-readback'
 export {captureBlueprintReceipt, type BlueprintReceiptCheck, type BlueprintSaveReceipt} from './io/blueprint-save-receipt'
 export {
   matchesReviewedBlueprint, planProjectBlueprintReplacement,
-  type ProjectBlueprintReplacementCommand, type ProjectBlueprintReplacementPlan,
+  type BlueprintCandidateCommand, type ProjectBlueprintReplacementCommand, type ProjectBlueprintReplacementPlan,
 } from './io/blueprint-replacement'
 export { planBlueprintRevisions, type BlueprintRevisions, type BlueprintRevisionResult, groupBlueprintChanges, selectBlueprintChanges, type BlueprintChangeDecision, type ApprovedBlueprintPlan, type BlueprintPositionCommand } from './io/blueprint-adoption'

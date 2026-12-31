@@ -5,7 +5,7 @@
  * AI用途：区分服务受理、当前节点匹配和整次策划完成。
  */
 import {readSingleViewSaveReceipt,type DataSet,type DataView,type DataSetSaveChangesViewResult} from '@spark-appworks/spark-data'
-import type {BlueprintCandidateCommand} from './blueprint-batch-readback'
+import type {BlueprintCandidateCommand} from './blueprint-replacement'
 
 /** 原项目的一次采纳结果。未应用仅列出原批目标，不提供已保存的节点清单。 */
 export type BlueprintSaveReceipt=Readonly<{

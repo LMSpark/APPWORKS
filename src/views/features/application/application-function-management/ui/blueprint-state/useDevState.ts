@@ -31,6 +31,7 @@ import { BlueprintOwnerSession } from '@/services/project/blueprint-owner-sessio
 import {
   PAGE_FILE_TABLE,
   createLiveTargetProxy,
+  createWorkspaceStatus,
   type StatusMessage,
   type ExternalDataViewSession,
   type PendingPageOperation,
@@ -286,7 +287,7 @@ export function useDevState() {
   }
 
   // ── 状态消息 ──
-  const statusMessages = ref<StatusMessage[]>([])
+  const { statusMessages, addStatus } = createWorkspaceStatus()
 
   let selectionRequest = 0
   const nodeSelectionRevisionSlot = ref(0)
@@ -508,19 +509,6 @@ export function useDevState() {
   function handlePathChange(val: string): void {
     markBlueprintDirty()
     syncActivePageContextByPath(val)
-  }
-
-  // ═══════════════════════════════════════════════════════════
-  // 状态消息
-  // ═══════════════════════════════════════════════════════════
-
-  function addStatus(text: string, type: StatusMessage['type'] = 'info'): void {
-    const now = new Date()
-    const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`
-    statusMessages.value.unshift({ text, type, time })
-    if (statusMessages.value.length > 80) {
-      statusMessages.value = statusMessages.value.slice(0, 80)
-    }
   }
 
   let refreshBlueprintTreeProjection: (session?: ExternalDataViewSession) => void = () => {}

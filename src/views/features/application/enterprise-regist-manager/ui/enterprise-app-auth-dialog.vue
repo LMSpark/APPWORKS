@@ -252,9 +252,23 @@ async function confirmed(message: string, title: string): Promise<boolean> {
   if (accepted) props.assertEntry()
   return accepted
 }
+/** 目录按原查询核字段。另一行即使仍可读，也不能共用原键。 */
+function captureDirectoryRow(view: DataView, row: DataRow, fields: readonly string[]): () => void {
+  const read = view.captureReadRow(row, fields)
+  const key = readText(view, row, 'rowid')
+  const assertCurrent = () => {
+    read()
+    if (!key || view.getPkKey(row) !== key || view.rows.filter(item => item['rowid'] === key).length !== 1) {
+      throw Error('授权目标身份不唯一，请重新办理')
+    }
+  }
+  assertCurrent()
+  return assertCurrent
+}
+
 /** 首派前确认应用仍来自原目录。已发操作沿原关系回读，不依赖当前目录。 */
 function captureApplication(row: DataRow): () => void {
-  const read = apps.captureReadRow(row, ['rowid'])
+  const read = captureDirectoryRow(apps, row, ['rowid'])
   return () => {
     if (originalRuntime?.resolveView(appKey) !== apps) throw Error('应用目录已变化，请重新办理')
     read()
@@ -301,18 +315,39 @@ async function completeAuthorizationSave(operation: AuthorizationSave, receipt?:
   await readConfirmedAuthorization(pending)
 }
 
+/** 应用暂存后只允许原关系对应原目标。模块删除已移出视图，两种键均不得再命中。 */
+function assertUniqueRelation(view: DataView, operation: AuthorizationSave): void {
+  const {application, id} = operation
+  const matches = view.rows.filter(row => row[view.primaryKey] === id
+    || (application ? row['app_id'] === application.appId : row['nav_id'] === operation.module.navId))
+  const row = matches[0]
+  if (application ? matches.length !== 1 || !row || row[view.primaryKey] !== id
+    || row['app_id'] !== application.appId || row['enterprise_id'] !== application.enterpriseId : matches.length !== 0) {
+    throw Error('原企业的授权关系不唯一，请重新办理')
+  }
+}
+
 async function commit(view: DataView, operation: AuthorizationSave, assertTarget: () => void): Promise<boolean> {
   const {id} = operation
   const dataSet = view.dataSet
   if (!dataSet) throw new Error('授权视图未接入数据空间')
+  const unchangedGrant = operation.application?.authorized === '1' ? view.captureDiscardTarget(id) : undefined
+  let refused = false
   const deletion = operation.module && view.dirtyTracking.getPendingDeleteSnapshot(id)
   let receipt: DataSetSaveChangesViewResult | undefined
   try {
     const result = await saveAuthorizationRelation(view, id, () => {
       // 仅首派要求原企业列表仍有效，已发回执继续由原授权视图核验。
-      props.assertEntry()
-      assertAuthorizationOwner(view, (operation.application ?? operation.module).enterpriseId)
-      assertTarget()
+      try {
+        props.assertEntry()
+        assertAuthorizationOwner(view, (operation.application ?? operation.module).enterpriseId)
+        assertTarget()
+        assertUniqueRelation(view, operation)
+        if (unchangedGrant && !unchangedGrant()) throw Error('原授权草稿已更换')
+      } catch (cause) {
+        refused = true
+        throw cause
+      }
     })
     if (!authenticationIsCurrent()) {error.value = '原企业授权会话已失效'; return false}
     receipt = result.viewResults[0]
@@ -324,8 +359,12 @@ async function commit(view: DataView, operation: AuthorizationSave, assertTarget
       error.value = '保存结果未知，请核验原授权结果'
     } else {
       error.value = '保存失败：' + (cause instanceof Error ? cause.message : String(cause))
-      // 首派检查可早于保存日志建立。只撤回本次删除，保留后来替换的草稿。
-      if (deletion && view.dirtyTracking.getPendingDeleteSnapshot(id) === deletion) view.discardPendingChanges([id])
+      // 原次守卫拒绝时只清理未变的自动授权，用户输入的撤销说明留待本人处理。
+      if (refused && unchangedGrant?.() && view.rows.filter(row => row[view.primaryKey] === id).length === 1) {
+        view.discardPendingChanges([id])
+      }
+      if (deletion && view.dirtyTracking.getPendingDeleteSnapshot(id) === deletion
+        && !view.rows.some(row => row[view.primaryKey] === id)) view.discardPendingChanges([id])
       await refreshRejectedAuthorization(view, operation)
     }
     return false
@@ -446,12 +485,14 @@ function authorize(app: DataRow): Promise<void> {
       throw cause
     }
     assertGrant()
+    if (auths.commitMode !== 'staged') throw Error('应用授权需要暂存后按原关系提交')
     const authorized = flag(record?.['authorized'], 1)
     const values = record ? {authorized} : {enterprise_id: application.enterpriseId, ent_shortname: shortName, app_id: appId, authorized}
     let id: string | number
     if (record) {
       id = pk(auths, record)
-      auths.updateEditingValue(id, 'authorized', authorized)
+      if (auths.hasEditingChanges(id) || auths.dirtyTracking.hasPendingChanges(id)
+        || await auths.editRowById(id, {authorized}) !== true) throw Error('原应用关系无法暂存授权')
     } else {
       id = pk(auths, await auths.addRow({...values}))
     }
@@ -540,7 +581,7 @@ function cancelModule(node: DataRow): Promise<void> {
     const module = {enterpriseId: props.recordId, navId: readText(navigation, original, 'rowid')}
     const readApp = captureApplication(app)
     const readParent = auths.captureReadRow(applicationGrant, [auths.primaryKey, 'enterprise_id', 'app_id', 'authorized'])
-    const readNode = navigation.captureReadRow(original, ['rowid', 'SysId', 'prowid'])
+    const readNode = captureDirectoryRow(navigation, original, ['rowid', 'SysId', 'prowid'])
     const readModules = modules.captureReadResult()
     const readRelation = modules.captureReadRow(relation, [modules.primaryKey, 'enterprise_id', 'nav_id', 'parent_nav_id', 'authorized'])
     const assertParent = () => {

@@ -4,6 +4,7 @@
  * 边界：未完成的创建或删除按原项目、节点和文件阶段续办。
  * AI用途：区分已有节点挂载和新增子页，先核对原阶段再决定能否继续。
  */
+import { ref } from 'vue'
 import type * as ProjectBlueprintDomain from '@spark-appworks/spark-project-model'
 import { getSystemScenarioResource } from '@/registries/system-scenario-registry'
 import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
@@ -43,6 +44,20 @@ export type StatusMessage = {
   type: 'success' | 'warning' | 'error' | 'info'
   /** 开发工作台展示这条状态消息的时间。 */
   time: string
+}
+
+/** 每个工作区独立维护最近八十条操作反馈，最新一条始终在首位。 */
+export function createWorkspaceStatus() {
+  const statusMessages = ref<StatusMessage[]>([])
+  function addStatus(text: string, type: StatusMessage['type'] = 'info'): void {
+    const now = new Date()
+    const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`
+    statusMessages.value.unshift({ text, type, time })
+    if (statusMessages.value.length > 80) {
+      statusMessages.value = statusMessages.value.slice(0, 80)
+    }
+  }
+  return { statusMessages, addStatus }
 }
 
 /** 指定开发上下文的参数名、输入占位提示和默认值。 */

@@ -193,3 +193,8 @@ async function clickDialogAction(label: string): Promise<void> {
 }
 
 export {api, authentication, wrapper, scenarioId, isAuditReadback, mountEnterpriseWorkspace, clickDialogAction}
+
+/** 授权页用例按展示文本定位待断言行，关系身份仍由业务行键核对。 */
+export function authorizationTableRow(text: string): HTMLTableRowElement | undefined {
+  return [...document.body.querySelectorAll<HTMLTableRowElement>('.el-table__body tr')].find(row => row.textContent?.includes(text))
+}

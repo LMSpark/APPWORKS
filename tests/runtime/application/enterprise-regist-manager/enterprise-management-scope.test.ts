@@ -265,3 +265,152 @@ it.each(['应用授权', '审核'])('乙企业%s期间不得被甲企业配置�
   expect(document.body.textContent).not.toContain('企业配置 - 甲企业')
   expect(backend.saves).toEqual([])
 })
+
+const directActions = ['新增', '恢复', '撤销', '取消模块'] as const
+type DirectAction = typeof directActions[number]
+
+/** 从乙企业预览原应用或其子模块，分别在确认前、原次保存准备后引入冲突。 */
+async function previewDirectAction(action: DirectAction) {
+  const {row, runtime, backend} = await mountEnterpriseWorkspace(action === '撤销' || action === '取消模块' ? 'module' : undefined)
+  if (action === '新增') {
+    backend.records['enterprise_app_auth'] = []
+    backend.assignNewRelationId = 'AUTH-NEW'
+  }
+  const appKey = buildDataViewKey('Base_AppSystemList', 'default', scenarioId)
+  const apps = runtime.resolveView(appKey)!
+  const nodes = runtime.resolveView(buildDataViewKey('Base_NavigationInfo', 'default', scenarioId))!
+  const model = action === '取消模块' ? 'enterprise_module_auth' : 'enterprise_app_auth'
+  const relations = runtime.resolveView(buildDataViewKey(model, 'default', scenarioId))!
+  const open = async () => {
+    await row.findAll('button').find(button => button.text() === '应用授权')!.trigger('click')
+    await flushPromises()
+    expect(document.body.textContent).not.toContain('上一次应用授权尚未保存或取消')
+    await vi.waitFor(() => expect(document.body.textContent).toContain('甲企业应用'))
+  }
+  await open()
+  if (action === '取消模块') {
+    apps.setCurrentRow(apps.rows.find(item => item['rowid'] === 'APP-FIRST')!)
+    await vi.waitFor(() => expect(document.body.textContent).toContain('夹具子模块'))
+  }
+  await clickDialogAction(action === '撤销' ? '撤销' : action === '取消模块' ? '取消授权' : '授权')
+  const confirm = () => clickDialogAction(action === '撤销' ? '确定撤销' : '确定')
+  const dataSet = relations.dataSet!
+  const beforeDispatch = (change: (id: string | number) => void | Promise<void>) => {
+    const save = dataSet.saveChanges.bind(dataSet)
+    return vi.spyOn(dataSet, 'saveChanges').mockImplementationOnce(async options => {
+      const id = options?.views?.[0]?.ids?.[0]
+      if (id === undefined) throw Error('原授权提交缺少目标键')
+      await change(id)
+      return save(options)
+    })
+  }
+  return {runtime, backend, appKey, apps, nodes, relations, dataSet, open, confirm, beforeDispatch}
+}
+
+it.each(directActions)('直授预览后收回许可，%s 不派发', async action => {
+  const {backend, dataSet, confirm} = await previewDirectAction(action)
+  if (action === '新增') backend.denyAdd.add('enterprise_app_auth')
+  else if (action === '取消模块') backend.denyDelete.add('enterprise_module_auth')
+  else backend.readonlyFields['enterprise_app_auth'] = ['authorized']
+  const save = vi.spyOn(dataSet, 'saveChanges')
+  await confirm()
+  expect(save).not.toHaveBeenCalled()
+  expect(backend.saves).toEqual([])
+})
+
+it.each([
+  ...directActions.flatMap(action => (['目录重键', '无关目录'] as const).map(change => [action, change] as const)),
+  ['取消模块', '导航重键'],
+] as const)('直授预览后 %s 遇到%s，确认时核目录原键', async (action, change) => {
+  const {backend, apps, nodes, dataSet, confirm} = await previewDirectAction(action)
+  if (change === '导航重键') nodes.rows.push({rowid: 'CHILD', SysId: 'APP-SECOND', prowid: 'OTHER'})
+  else apps.rows.push({rowid: change === '目录重键' ? 'APP-FIRST' : 'OTHER', AppName: '其他应用'})
+  const save = vi.spyOn(dataSet, 'saveChanges')
+  await confirm()
+  const count = change === '无关目录' ? 1 : 0
+  expect(save).toHaveBeenCalledTimes(count)
+  expect(backend.saves).toHaveLength(count)
+})
+
+it.each([
+  ...directActions.flatMap(action => (['目录重键', '关系重键', '目标重键', '无关目标'] as const).map(change => [action, change] as const)),
+  ['取消模块', '导航重键'],
+] as const)('直授首派前 %s 遇到%s，核原关系和目标', async (action, change) => {
+  const {backend, apps, nodes, relations, beforeDispatch, confirm} = await previewDirectAction(action)
+  const save = beforeDispatch(id => {
+    if (change === '目录重键') apps.rows.push({rowid: 'APP-FIRST', AppName: '另一个应用'})
+    else if (change === '导航重键') nodes.rows.push({rowid: 'CHILD', SysId: 'APP-SECOND', prowid: 'OTHER'})
+    else {
+      const extra = {id: change === '关系重键' ? id : 'EXTRA', enterprise_id: 'E-SECOND', authorized: 1}
+      relations.rows.push(action === '取消模块'
+        ? {...extra, nav_id: change === '目标重键' ? 'CHILD' : 'OTHER', parent_nav_id: 'PARENT'}
+        : {...extra, app_id: change === '目标重键' ? 'APP-FIRST' : 'APP-SECOND'})
+    }
+  })
+  await confirm()
+  expect(save).toHaveBeenCalledOnce()
+  expect(backend.saves).toHaveLength(change === '无关目标' ? 1 : 0)
+  expect(relations.hasUnconfirmedSave).toBe(false)
+  expect(document.body.textContent).not.toContain('保存结果未知')
+})
+
+it.each(directActions)('直授首派前目录换绑，%s 按原草稿恢复后可重开', async action => {
+  const {backend, appKey, runtime, open, relations, beforeDispatch, confirm} = await previewDirectAction(action)
+  if (action === '撤销') relations.updateEditingValue('AUTH-SECOND', 'description', '用户撤销说明')
+  const resolve = runtime.resolveView.bind(runtime)
+  const save = beforeDispatch(() => {
+    vi.spyOn(runtime, 'resolveView').mockImplementation(key => key === appKey ? resolve(candidateKey) : resolve(key))
+  })
+  await confirm()
+  vi.mocked(runtime.resolveView).mockRestore()
+  expect(save).toHaveBeenCalledOnce()
+  expect(backend.saves).toEqual([])
+  expect(relations.hasUnconfirmedSave).toBe(false)
+  if (action === '撤销') {
+    expect(relations.getEditingRow('AUTH-SECOND')?.['description']).toBe('用户撤销说明')
+    await clickDialogAction('取消')
+  }
+  expect(relations.dirtyTracking.hasPendingChanges()).toBe(false)
+  expect(relations.hasEditingChanges()).toBe(false)
+  await clickDialogAction('关闭')
+  await open()
+  expect(backend.saves).toEqual([])
+})
+
+it.each([
+  ['新增', '后改说明'], ['恢复', '后改说明'], ['撤销', '后改说明'], ['恢复', '同值替换'],
+] as const)('直授首派前 %s 遇到%s，原次不提交也不清理后来草稿', async (action, change) => {
+  const {backend, relations, beforeDispatch, confirm} = await previewDirectAction(action)
+  const save = beforeDispatch(async id => {
+    if (change === '后改说明') relations.updateEditingValue(id, 'description', '后来修改')
+    else {
+      relations.discardPendingChanges([id])
+      await relations.editRowById(id, {authorized: 1})
+    }
+  })
+  await confirm()
+  expect(save).toHaveBeenCalledOnce()
+  expect(backend.saves).toEqual([])
+  expect(relations.hasUnconfirmedSave).toBe(false)
+  expect(relations.dirtyTracking.hasPendingChanges() || relations.hasEditingChanges()).toBe(true)
+  const target = relations.rows.find(item => item['app_id'] === 'APP-FIRST')!
+  const draft = relations.getEditingRow(relations.getPkKey(target)!)
+  if (change === '后改说明') expect(draft?.['description']).toBe('后来修改')
+  else expect(draft?.['authorized']).toBe(1)
+})
+
+it('直授首派后目录重键，未知结果仅按原批次核验', async () => {
+  const {backend, apps, relations, dataSet, confirm} = await previewDirectAction('恢复')
+  backend.failAfterWrite = true
+  await confirm()
+  expect(relations.hasUnconfirmedSave).toBe(true)
+  const batchId = dataSet.saveJournal.batchId
+  apps.rows.push({rowid: 'APP-FIRST', AppName: '另一应用'})
+  const before = backend.reads.length
+  await clickDialogAction('核验原授权结果')
+  expect(backend.reads.slice(before).some(read => read.table === 'enterprise_app_auth'
+    && JSON.stringify(read.data).includes('AUTH-SECOND'))).toBe(true)
+  expect(dataSet.saveJournal).toMatchObject({batchId, currentRecoverableAction: 'verify-original-receipt',
+    views: [{ids: ['AUTH-SECOND'], state: 'unknown'}]})
+  expect(backend.saves).toHaveLength(1)
+})

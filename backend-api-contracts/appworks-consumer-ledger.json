@@ -1192,19 +1192,19 @@
     {
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "src/platform-adapters/api/platform/data-space/design/data-space-design-api.test.ts",
-      "sourceLine": 410,
+      "sourceLine": 474,
       "scope": "test"
     },
     {
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "src/platform-adapters/api/platform/data-space/design/data-space-design-api.test.ts",
-      "sourceLine": 543,
+      "sourceLine": 607,
       "scope": "test"
     },
     {
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "src/platform-adapters/api/platform/data-space/design/data-space-design-api.test.ts",
-      "sourceLine": 1102,
+      "sourceLine": 1166,
       "scope": "test"
     },
     {
@@ -1744,7 +1744,7 @@
     {
       "expression": "/api/File/excel-transform/layout/preview",
       "sourceFile": "src/platform-adapters/resources/semi-structured/excel-import/layout-preview.ts",
-      "sourceLine": 106,
+      "sourceLine": 111,
       "scope": "app-composition",
       "method": "POST",
       "pathCandidateCount": 1,
@@ -1753,7 +1753,7 @@
     {
       "expression": "/api/File/excel-transform/layout/sheet-grid",
       "sourceFile": "src/platform-adapters/resources/semi-structured/excel-import/layout-preview.ts",
-      "sourceLine": 127,
+      "sourceLine": 131,
       "scope": "app-composition",
       "method": "POST",
       "pathCandidateCount": 1,
@@ -1762,7 +1762,7 @@
     {
       "expression": "/api/File/excel-transform/preview",
       "sourceFile": "src/platform-adapters/resources/semi-structured/excel-import/layout-preview.ts",
-      "sourceLine": 147,
+      "sourceLine": 151,
       "scope": "app-composition",
       "method": "POST",
       "pathCandidateCount": 1,

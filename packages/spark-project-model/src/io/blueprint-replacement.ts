@@ -8,10 +8,21 @@ import { deepClone, freezeOwnData, isProjectBlueprintNodeKind } from '@spark-app
 import { BLUEPRINT_NAVIGATION_OPEN_MODES, type ProjectBlueprintTreeData, type ProjectBlueprintTreeNodeData } from '../blueprint/project-blueprint-node'
 import { createProjectBlueprintRecord } from '../blueprint/project-blueprint-record'
 import { encodeProjectBlueprintFields } from './project-blueprint-record-codec'
-import type { BlueprintCandidateCommand } from './blueprint-batch-readback'
 
 /** 拆分蓝图差异命令时可发送的标量字段集合。 */
 type WireFields = Record<string, string | number | null>
+
+/** 候选树差异的原始节点命令。替换计划补充顺序和层级，回执与复读仍按原节点核对。 */
+export type BlueprintCandidateCommand = Readonly<{
+  /** 候选可包含删除，独立复读只对照存续节点。 */
+  kind: 'create' | 'update' | 'move' | 'reorder' | 'delete'
+  /** 正式节点键。 */
+  nodeId: string
+  /** 目标父键。 */
+  parentNodeId: string
+  /** 该目标实际送审的标量字段。 */
+  fields: Readonly<WireFields>
+}>
 
 /** 针对原节点标识的新增、修改、移动、排序或删除命令，保留父级和同级位置。 */
 export type ProjectBlueprintReplacementCommand = BlueprintCandidateCommand & Readonly<{

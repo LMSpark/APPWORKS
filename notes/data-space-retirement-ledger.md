@@ -4303,3 +4303,22 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 补验页面重进时，隐藏和脱敏两例都已停止派发，却把不可读报成无成员。正式入口复现 2 例失败、49 例通过。改用[具名只读输入及三种结果](../src/views/features/application/application-function-management/ui/use-application-function-node-data.ts#L61)，[页面完整映射](../src/views/features/application/application-function-management/ui/use-application-function-page.ts#L82)保留阶段字典、撤下原负责人，明确提示标识不可读。恢复权限后重开只读取一次。正常无成员与已失效查询仍分别处理。
 
 [类型回归](../tests/app/features/application/application-function-management/application-function-page-entry.entry-and-data-space.test.ts#L798)绑定真实函数签名。项目配置下额外使用六个内存编译反例，漏传守卫、错误应用类型、未穷尽状态、未知状态、改写只读输入及结果均被 TypeScript 拒绝。页面、[清单](../tests/scripts/vite-plugin-class-model-static.test.ts#L23)、[人工查询](../tests/ui/views/workflow-designs.test.ts#L196)与 [AI 绑定](../tests/app/services/workflow-designs.test.ts#L619)四份定向用例共 158 项通过，改动文件 ESLint 通过。正式部署版本及业务签收仍未核验，不能据成员目录读取替代建设目录的版本证据。
+
+<a id="appworks-typed-receipt-preflight-20261231"></a>
+### 2026-12-31 · 前端编译与交接复验
+
+上批[建设入口](#appworks-development-access-20261231-240)已提交 `b2fc147eac0fe58afed3d24cce79d2687ce2ac86`，改后 `pnpm run typecheck`、计划树和文档通过，三个远端均回读同一提交。改后编译输出摘要 `1987758e6f0fc70e7f206958f6c5962b322e796aa3b65af505280eab187d8cf9`。这份本地交付不替代正式清单及个人许可验收。
+
+本次由原维护令按用户追加的稳定类型与编译要求、已复现的普通令交接错误和新测试引用失败做条件纠偏。保留原预算、主责成员和所有未核实的服务条件。只改[交付检查](../tools/appworks-iteration/delivery.py)、[定向验证](../tools/appworks-iteration/gates.py)、[已审范围](../tools/appworks-iteration/commands.py)、[反例覆盖](../tools/appworks-iteration/verified_fixes.py)和[恢复用例](../tools/appworks-iteration/test_recovery.py)。退出须经程序回归、计划树、文档检查、原调度接入及三端回读。恢复位置为 `artifacts/appworks-iteration/correction-receipt-preflight-20261231.json` 对应的已核交付和当前检查点。
+
+- 前端按正式声明收窄输入，以具名只读类型和穷尽分支表达不同结果。定稿交付前编译 TypeScript 与 Vue，阶段已有同项编译时不重复。复用须核对候选、执行环境、提交树与后续变动，保留原输出摘要。编译失败不提交。
+- 第 232 代把工程候选和未满足前置同时交回，程序拒收。明确本令仍受阻须如实交代外部或待决，不能从结果删去阻塞。只有另阶段的未验项记入成员证据。本令已验要求全部成员条件具备、无阻塞、无未解决失败。
+- 第 236 代的计划树未识别新测试。第 238 代使用本令独立索引检查原脚本，第 239 代三端回读 `f241d970fcbb4a88c418c5adaf0cbca639bf8344`，12 份文件逐一与索引一致。接续原检查，仅对干净基线、本令全量差异与新增文件归属明确的候选构建临时索引。不改真实索引，不扩大文件许可或跳过任何链接。
+
+<a id="appworks-reviewed-frontends-20261231"></a>
+### 同序原令的本地反例输入
+
+以下只是在 `f241d970fc` 源码上加载内存差异的本地实验。两个原令各自固化用例并核正式交付，不能把实验计入已交付。仅当原文件、规约、执行环境、成员和审核摘要一致时复用读取范围，变化时重核。
+
+- 01-03-02-01、01-03-02-02。人工发布及 AI 保存均用[同一标准组件检查](../packages/spark-component/src/components/component-version.ts)。实体选择器及三个预设有非空筛选字段并允许搜索时，候选弹窗的表格还依赖 `r-filter`。仅移除它，原预检四种选择器均漏检。用[发布套件](../tests/app/dev/use-dev-state-page-data-history.publication.test.ts)的 [registerStandardPublicationCases](../tests/app/dev/page-publication-component-contracts.ts) 试验，起初缺登记与写快照后撤登记均切换了发布指针。恢复登记、关闭搜索两项对照通过。[AI 最后保存](../tests/app/services/page-design-ai-runner.test.ts)在默认和独立宿主撤登记后都错误保存 rule.json。试改只在标准范围、有效筛选区补投影依赖，人工四项和 AI 两项全部通过。按[包内用例](../packages/spark-component/src/tests/capability/vue-plugin.test.ts)补缺失、撤销、恢复、无筛选和关闭搜索，首次缺登记零写，后撤销不切指针，AI 保留草稿，合同不得误判普通业务数据。使用包内与人工发布跨层、AI 定向和包类型及测试。核原两成员、兼容声明和真实消费，企业正式发布、采用与退出另证。
+- 03-01-01、03-01-02。[应用维护](../src/views/features/application/application-manager/model/application-manager-model.ts)校验后等负责人复核，此时编辑主表能将新地址混入原次。在[正式入口夹具](../tests/runtime/application/application-manager/application-manager-page.test.ts)挂起 Base_UserInfo 读取，改 WebUrl 为站外地址后释放。新建、原先改了主表、原先只改负责人三项分别误写 4、2、2 次。路径规范化后用原 DataSet.captureSaveTarget 固定主表保存目标，等待结束后、写 CreateTime 或提交前核对，试改三项均零写，保留草稿和门户未派发，显式更正重提一次通过。核默认项目检查、同值重写和仅补原负责人、未知只读，保留原次回执。原测试文件接近上限，在同目录按职责扩展。原登记的正式启用和业务接收仍须独立取证。

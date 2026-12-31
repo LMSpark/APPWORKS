@@ -573,7 +573,48 @@ class Recovery(unittest.TestCase):
                   "@spark-appworks/spark-data test:run", "verify:class-model"]
         with patch.object(delivery, "phase_exit", return_value=False):
             self.assertEqual(delivery.plan_checks({}, files, needed), [
-                focus, needed[5], needed[6], "verify:class-model", "verify:lowcode-contracts", "tree", "verify:docs"])
+                focus, needed[5], needed[6], "verify:class-model", "verify:lowcode-contracts", "tree", "verify:docs", "typecheck"])
+
+    def test_compile_proof_keeps_only_typed_error_location(self):
+        snap = dict(head="prior", fingerprint="new")
+        output = b"src/One.vue(18,9): error TS2322: secret text\ntests/one.test.ts(2,1): error TS2345: hidden\n"
+        with (rt.Lock(self.dir) as lock, patch.object(gates, "workspace", return_value=snap),
+              patch.object(gates, "command", return_value=(["check"], b"")),
+              patch.object(gates, "execute", return_value=(1, output, b""))):
+            session = rt.Session(lock, self.dir)
+            session.update(environment={})
+            self.assertFalse(gates.check(session, "typecheck"))
+            proof = session.state["failure"]
+            self.assertEqual(proof["positions"], ["src/One.vue(18,9) TS2322", "tests/one.test.ts(2,1) TS2345"])
+            self.assertNotIn("secret", str(proof))
+            self.assertNotIn("hidden", str(proof))
+            session.finish()
+
+    def test_frontend_candidate_must_compile_once_without_daily_full_run(self):
+        with patch.object(delivery, "phase_exit", return_value=False):
+            self.assertEqual(delivery.plan_checks({}, ["src/view.vue"], ["typecheck", "test:run"]), ["typecheck"])
+            self.assertEqual(delivery.plan_checks({}, [delivery.LOG], []), ["tree", "verify:docs"])
+        with patch.object(delivery, "phase_exit", return_value=True):
+            plan = delivery.plan_checks({}, ["src/ui/page.ts"], [])
+            self.assertIn("verify", plan)
+            self.assertNotIn("typecheck", plan)
+            optional = {"scripts": {"verify": "pnpm run typecheck && pnpm run lint || true"}}
+            with patch.object(delivery, "read", return_value=optional):
+                self.assertIn("typecheck", delivery.plan_checks({}, ["src/view.vue"], []))
+
+    def test_compile_proof_never_transfers_to_changed_tree_inputs_or_environment(self):
+        snapshot = dict(head="before", fingerprint="input", changes={"src/code.ts": "a"})
+        proof = dict(exit=0, candidate=gates.fingerprint(snapshot, {}))
+        state = dict(pending=dict(tree="tree", head="before"), localHead="after", commit="after",
+                     candidate=snapshot, environment={}, verified={"typecheck": proof}, gates=["typecheck"],
+                     baseline=dict(head="before", changes={}))
+        with patch.object(delivery, "workspace", return_value=dict(changes={})), patch.object(delivery, "git", return_value="tree") as git:
+            self.assertEqual(delivery.compiled_baseline(state, "after")["typeBaseline"]["proof"], proof)
+            for edit in (dict(verified={}), dict(environment={"compiler": "new"}), dict(candidate=dict(snapshot, fingerprint="other"))):
+                self.assertRaisesRegex(rt.Unsafe, "compile-proof-drift", delivery.compiled_baseline, dict(state, **edit), "after")
+            self.assertEqual(delivery.compiled_baseline(dict(state, baseline=snapshot), "after"), {})
+            git.return_value = "different"
+            self.assertRaisesRegex(rt.Unsafe, "compile-tree-drift", delivery.compiled_baseline, state, "after")
 
     def test_phase_receipts_survive_documents_until_real_pass(self):
         state = dict(order="a", gates=["tree"], files=["src/a.ts", delivery.LOG])
@@ -625,7 +666,8 @@ class Recovery(unittest.TestCase):
                                   ("pnpm run verify:docs || true", False), ("pnpm run verify:arch", False)]:
                 read.return_value = {"scripts": {"verify": "pnpm run verify:rules", "verify:rules": rules}}
                 planned = delivery.validate_result(session, report, after)[1]
-                expected = [focus, "tree"] + ([] if folded else ["verify:docs"]) + ["verify", "test:run"]
+                # This fixture's verify chain runs only rules, so the frontend still needs a compiler.
+                expected = [focus, "tree"] + ([] if folded else ["verify:docs"]) + ["typecheck", "verify", "test:run"]
                 self.assertEqual(planned, expected)
             session.finish()
 
@@ -1001,6 +1043,35 @@ class Recovery(unittest.TestCase):
             delivery.completed(session, "rev")
             self.assertEqual(session.state["blockers"]["02-02-01"],
                              [formal] + orders.watch(["artifacts/acceptance/02-02-01.json"]))
+            session.finish()
+
+    def test_tree_adds_only_reviewed_order_files_in_an_isolated_index(self):
+        paths = ["notes/doc.md", "tests/new.test.ts"]
+        snapshot = dict(head="base", changes=dict.fromkeys(paths, "digest"), fingerprint="fp")
+        with (rt.Lock(self.dir) as lock, patch.object(commands, "git", return_value=paths[1] + "\0") as pending,
+              patch.object(gates, "execute") as execute, patch.object(gates, "workspace", return_value=snapshot)):
+            session = rt.Session(lock, self.dir)
+            session.update(baseline=dict(head="base", changes={}), candidate=snapshot, files=paths, work="verify")
+            execute.side_effect = [(0, b"", b""), (0, b"", b""), (0, "\0".join(paths).encode() + b"\0", b""),
+                                   (1, b"", b"tree rejected an actual error")]
+            check = lambda: gates.check_tree(session, ["node"], b"unchanged-tree", snapshot)
+            self.assertEqual(check()[0], 1)
+            calls = execute.call_args_list
+            self.assertEqual(calls[0].args[1], ["git", "read-tree", "base"])
+            self.assertEqual(calls[1].args[1], ["git", "--literal-pathspecs", "add", "--", *paths])
+            self.assertEqual(calls[-1].args[1:], (["node"], b"unchanged-tree"))
+            index, = {call.kwargs["env"]["GIT_INDEX_FILE"] for call in calls}
+            self.assertTrue(Path(index).is_relative_to(self.dir))
+            self.assertFalse(Path(index).parent.exists())
+            self.assertNotIn("GIT_INDEX_FILE", os.environ)
+            execute.reset_mock()
+            pending.return_value = "tests/unknown.test.ts\0"
+            self.assertRaisesRegex(rt.Unsafe, "tree-index-scope", check)
+            execute.assert_not_called()
+            pending.return_value = paths[1] + "\0"
+            execute.side_effect = [(0, b"", b"")] * 2 + [(0, b"tests/other.ts\0", b"")]
+            self.assertRaisesRegex(rt.Unsafe, "tree-index-drift", check)
+            self.assertEqual(execute.call_count, 3)
             session.finish()
 
     def test_tree_rejection_keeps_only_node_and_reason(self):
@@ -1524,6 +1595,11 @@ class Recovery(unittest.TestCase):
         with patch.object(delivery, "table", return_value=rows):
             prompt = delivery.member_prompt(state)
         self.assertNotIn("candidate（已形成候选）", delivery.INSTRUCTIONS)
+        self.assertNotIn("缺服务条件的事项列入 blocked", delivery.INSTRUCTIONS)
+        self.assertIn("candidate 必须 blocked=[] 且 failed=[]", prompt)
+        self.assertIn("不可为交出 candidate 删掉实际阻塞", prompt)
+        self.assertIn("只属于后续阶段", prompt)
+        self.assertIn("1500 行", prompt)
         for result, label in (("candidate", "已验"), ("external", "外部"), ("decision", "待决")):
             self.assertIn(f"{result} 对应{label}", prompt)
         self.assertIn("本批不要在回执写工程状态", prompt)
@@ -1779,6 +1855,32 @@ class Recovery(unittest.TestCase):
                 self.assertIsNone(commands.reviewed_roots(state, before, row))
             (self.dir / files[-1]).write_bytes(b"changed")
             self.assertIsNone(commands.reviewed_roots(state, before, row))
+
+    def test_package_review_checks_inputs_and_both_consumers(self):
+        key = "01-02"
+        files = ["packages/pkg/src/groups/owner.ts", "tests/dev/manual.test.ts",
+                 "packages/pkg/src/tests/group/owner.test.ts", "tests/ai/consumer.test.ts", "notes/order.md"]
+        for f in files:
+            path = self.dir / f
+            path.parent.mkdir(exist_ok=True, parents=True)
+            path.write_bytes(f.encode())
+        row = dict(ids=[key], status="待办", files=files[-1:])
+        item = dict(owners=[key], targets=files[:2], checks=files[2:4], inputs={f: rt.digest(f.encode()) for f in files})
+        record = dict(inspected={key: item}, inspectedHashes={key: policy.signature(item)},
+                      inspectedEnvironment=policy.signature({}), admittedVersion="v", queue="q", newGoal="g")
+        base = dict(head="same", changes={})
+        state = dict(order=key, members=[key], baseline=base, work="implement", environment={}, controllerVersion="v",
+                     queueVersion="q", goal="g", scopeProof=dict(order=key, reviewed=True), receiptPreflight=record)
+        checks = [f"cross {files[2]} {files[1]}", "focused " + files[3]]
+        with patch.object(commands, "ROOT", self.dir), patch.object(verified_fixes, "ROOT", self.dir):
+            self.assertEqual(commands.reviewed_roots(state, base, row), [Path(f).parent.as_posix() for f in files[:4]])
+            self.assertTrue(verified_fixes.regression_covered(state, files, checks))
+            self.assertFalse(verified_fixes.regression_covered(state, files, checks[:1]))
+            self.assertFalse(verified_fixes.regression_covered(state, files[:2], checks))
+            with patch.dict(item, checks=["packages/other/src/tests/wrong.test.ts"]):
+                self.assertIsNone(commands.reviewed_roots(state, base, row))
+            (self.dir / files[3]).write_bytes(b"changed")
+            self.assertIsNone(commands.reviewed_roots(state, base, row))
 
     def test_ordinary_generated_conclusion_is_scoped_and_does_not_promote(self):
         start = '| 01 | 01 02 | 待办 |\n<a id="new-proof"></a>\n### 结果\n- 02 evidence\n- 01 proof\n'

@@ -96,7 +96,7 @@ def member_prompt(state):
             "本令覆盖同一行所有末级项，不能只做主责编号。成员为 " + "、".join(row["ids"]) +
             "。逐项核对 " + row["outcome"] + "。主责节点均须记录本批结果，文件为 " + "、".join(row["files"]) +
             "。原计划正文用合同全称，平行编号只在台账中引用。交出前按计划树规则检查新增正文中的平行计划号。"
-            "改前类型基线由控制器核验，查看 value.typeBaseline 和 value.baselineSource。不得在日常批次运行根工程门禁。"
+            "前端使用稳定类型。优先复用正式声明，用具名类型、可穷尽联合和明确的返回值约束调用方，外部输入先按合同收窄。禁用 any、强制断言、忽略诊断或放宽配置掩盖错误。改前基线见 value.typeBaseline 和 value.baselineSource，定稿由调度核编译。不得在日常批次运行根工程门禁。"
             "外部条件的 inputs 只填正式合同、接口登记或本项独立取证文件，不填共享计划节点或总台账。"
             "人工审阅当次差异与调用链，复用同一候选已核材料。已确认 Node 版本后，宿主烟测可直接用 node node_modules/vitest/vitest.mjs run --configLoader runner 加仓根测试文件。"
             "needed 只能填真实命令描述，不能带运行器选项，不能把夹具当作测试入口。"
@@ -104,12 +104,13 @@ def member_prompt(state):
             "链接指向可核对的源码、测试、合同或原节点文件，使用相对台账的仓内 Markdown 文件链接，"
             "不指回台账自身。逐项写清实测和未验范围。仅当全部成员工程已验才能改本行工程状态为已验。"
             "逐成员只写事实、证据和待核条件。结论以结构化 result 为准，"+statuses+"。"
-            "只有本地候选且本令所需的正式回读或接收证据仍缺时返回 external，记录缺口、责任方和恢复首项。"
+            "candidate 必须 blocked=[] 且 failed=[]。本令必需的正式回读、前置或接收证据有缺口，只能返回 external 或需要用户决定的 decision。"
+            "不可为交出 candidate 删掉实际阻塞。只属于后续阶段且本令不要求的验收，在逐成员未验范围写责任方、缺口和恢复首项，不放入 blocked。"
             "未解决的工程失败仍按 repair 或 handoff 处理。不得推断已验，不能用“候选”代替矩阵状态。"
             "本批不要在回执写工程状态。external 或 decision 只在返回值填一次结论，blocked 和 inputs 分别写真实缺口与正式来源。"
-            "本行待办保持原样，程序核完后生成矩阵与回执的待证状态。已验仍须逐成员确认证据并明确将本行标为已验，禁止自动提升。"
+            "返回 external 或 decision 时本行待办保持原样，程序核完后生成矩阵与回执的待证状态。已验仍须逐成员确认证据并明确将本行标为已验，禁止自动提升。"
             "不得改其他行或原令分组。"
-            "计划节点沿用六个二级标题，交接写入已有交付与接收栏。核对受改动影响的源码链接、行号标签与 #L 范围，"
+            "交出前核实本批受改动的文件规模，源码不超过 1000 行，测试不超过 1500 行，存量按原基线。超限按职责拆分并补齐测试入口。计划节点沿用六个二级标题，交接写入已有交付与接收栏。核对受改动影响的源码链接、行号标签与 #L 范围，"
             "以实际实现和调用者为准。未入库的隔离日志只用行内代码标路径。")
 
 
@@ -281,18 +282,45 @@ def plan_checks(state, files, requested):
         needed.append("verify:lowcode-contracts")
     if any(p.endswith(".md") for p in files):
         needed.extend(["tree", "verify:docs"])
+    phase_compiles = False
     if phase_exit(state, code, needed):
         needed.extend(["verify", "test:run"])
         # Fold automatic post-checks only if the current scripts require them.
         scripts = read(ROOT / "package.json")["scripts"]
         chain = scripts.get("verify", "").split(" && ")
+        phase_compiles = "pnpm run typecheck" in chain and all(
+            re.fullmatch(r"pnpm run [\w:-]+", step) for step in chain)
         rules = scripts.get("verify:rules", "").split(" && ")
         if "pnpm run verify:rules" in chain and all(
                 re.fullmatch(r"pnpm run [\w:-]+", step) for step in chain + rules):
             for child in ("verify:docs", "verify:lowcode-contracts"):
                 if child not in requested and "pnpm run " + child in rules:
                     needed = [name for name in needed if name != child]
+    if any(path.endswith((".vue", ".ts", ".tsx")) for path in files):
+        # A phase verify already compiles the entire frontend. Keep ordinary batches targeted.
+        if not phase_compiles:
+            needed.insert(needed.index("verify") if "verify" in needed else len(needed), "typecheck")
     return list(dict.fromkeys(needed))
+
+
+def compiled_baseline(state, head):
+    """Reuse the actual pre-commit compilation only for the identical delivered source tree."""
+    from gates import fingerprint
+    pending = state.get("pending") or {}
+    if (not pending.get("tree") or state.get("commit") != head or state.get("localHead") != head
+            or state.get("baseline", {}).get("changes") or state.get("order") == "00-maintenance"):
+        return {}
+    name = "typecheck" if "typecheck" in state["gates"] else "verify"
+    if name not in state["gates"]:
+        return {}
+    proof = state["verified"].get(name)
+    if not proof or proof.get("exit") != 0 or proof.get("candidate") != fingerprint(state["candidate"], state["environment"]):
+        raise Unsafe("compile-proof-drift")
+    tree = pending["tree"]
+    if (pending["head"] != state["candidate"]["head"] or git("rev-parse", head + "^{tree}") != tree
+            or workspace().get("changes")):
+        raise Unsafe("compile-tree-drift")
+    return dict(typeBaseline=dict(head=head, tree=tree, gate=name, environment=state["environment"], proof=proof))
 
 
 def lines_for_recovery(snapshot):
@@ -530,7 +558,7 @@ def completed(session, head):
                        blockers=block, failureGroups=groups, externalWatches={}, screened=assessed, watchScopes={}, reviewVersion=version, review=head if key == REVIEW else state.get("review"),
                        reviewInputs=state.get("watch", []) if key in (COVERAGE, REVIEW) else state.get("reviewInputs", []),
                        failures=0, error=None, retry=None, baselineLines={}, fixes=[], inputs=[],
-                       **verified_fixes.recorded(state, head), **phase_update(state, head))
+                       **verified_fixes.recorded(state, head), **phase_update(state, head), **compiled_baseline(state, head))
     session.checkpoint("next-scheduled", "select-ready", order="00", members=[])
 
 
@@ -708,8 +736,13 @@ def advance(session, snapshot):
                     or scope["candidate"] != state["baseline"]["fingerprint"]):
                 raise Unsafe("scope-proof-drift")
             if scope.get("reviewed"):
-                items = state["intakeReceiptRepair"]["inspected"][key]["targets"]
-                prompt += ("\n先核原台账 #appworks-intake-receipt-consistency-20261231 中本令的隔离反例。"
+                from commands import reviewed_evidence
+                review = reviewed_evidence(state)["inspected"][key]
+                items = review["targets"]
+                anchor = review.get("anchor", "appworks-intake-receipt-consistency-20261231")
+                if review.get("checks"):
+                    prompt += "按真实调用补包内、跨层和另一消费端验证，另核 " + "、".join(review["checks"]) + "。"
+                prompt += ("\n先核原台账 #" + anchor + " 中本令的隔离反例。"
                            "已核主文件 " + items[0] + " 和正式测试入口 " + items[1] +
                            "。输入指纹与已复现的本地缺陷一致。优先将原反例固化为正式测试，先跑修前失败，再修源码并跑同例和真实消费者。"
                            "记录修前、修后实测文件及结果，把新增或修改过的实际测试入口列入 focused。测试文件已满可在同目录新增。"
@@ -813,7 +846,7 @@ def advance(session, snapshot):
 
 INSTRUCTIONS = """仅接续本仓本次排定的一份工作令。用户一次性正式授权见 notes/plan-tree/00-appworks-plan.md 内 appworks-goal:start 和 appworks-goal:end，包含限制。先读取完整授权、AGENTS.md、ai-coding-kit/AGENTS.md、CONTRIBUTING.md、唯一总计划、notes/data-space-retirement-ledger.md 的矩阵和对应原批、artifacts/appworks-iteration/state.json 的 value 及原计划节点和合同。只处理 value.order，按该令正常、拒绝、反例、已验范围、接收人及恢复条件工作。先运行 git --no-optional-locks status --short --branch。先核实当前差异和上次证据，禁止重写中断现场。每次写前核 value.run 和 generation、epoch.json、control.json 仍健康且允许。不得操作调度、身份、任务、锁、运行状态、Git 索引或历史。绝不另开代理、启动监听、改 Java、操作生产、真实写入、审批、授权、对外发送、触发业务命令、接触凭据或绕开沙箱。禁止编辑 tools/appworks-iteration、其他工作所有的改动和不相关文件。禁止暂存、提交及推送。遇未知只查原次，不自动派发。禁止更改或跳过门禁。你只能在批准范围实施，一次交出一个可验证增量，无新证据不重做。
 控制器负责改前基线、按优先级合并阶段门禁、提交与推送。日常只做本批定向和实际影响范围验证，涉及按阶段合验的失败先看 value.phaseFailure 对照原批归属。你负责研读、按原主责节点明确工作令、定位并成组修复，先做反例、即时定向烟测和必要整改，记录实际调用、失败恢复、实服和待验状态。把主责、接收方及证据写入原节点和原台账。修改原有未提交文档时只能在不重叠的上下文加入本批独立段落。既有未提交源码、合同或配置不可改动。代码变更还须在 notes/ai-code-metrics.md 留真实度量。不得编造控制器尚未跑的验证或签收。不要运行全量。遇到接近上下文限制时先交接，在原记录写明未做项再退出。
-按照 schema 回应。run、order 使用实际值。result 用 candidate（全部成员工程已验，普通工作令的矩阵本行须为已验），external（仅外部条件），decision（须决定），repair（有新反例和明确修法）或 handoff（中断待续）。increment 说明实际交付差额，receipt 指向台账中本轮唯一新增的 HTML 锚点 id，message 用 fix: 中文说明 或 docs: 中文说明，用一个半角空格分隔冒号与说明。例如 fix: 核对原应用授权关系。只取标题，不带句号、引号或反引号，说明仅用汉字、字母和数字，4 到 115 字。files 为相对本批初始状态实际改动的所有仓内相对路径，使用 /。verified 列实际通过项。failed 只列尚未解决的工程失败，此时返回 repair，禁止删除失败记录。已修复的失败在原台账写初次错误、整改和复验证据。缺服务条件的事项列入 blocked，不能用模拟通过替代服务验收。没有正式来源和实际调用方时，不增加孤立的产品适配器。evidence 列真实证据路径。blocked、reason、rootCause、fix、recommendation 为受阻事项和已确认根因、修复建议及下一步。external 和 decision 须按成员说明明确外部或待决，inputs 填可检测的正式依据，限 backend-api-contracts、docs、notes、config、artifacts/acceptance 下的仓内文件相对路径。needed 列控制器须运行的适用命令，定向填 "focused tests/实际文件.test.ts"，公共重构填 "cross packages/实际包内.test.ts tests/实际消费.test.ts"，包内填 "@spark-appworks/实际包名 typecheck" 和 "@spark-appworks/实际包名 test:run"，按需填 generate:class-model-surface、verify:class-model、verify:lowcode-contracts、build、verify:dist。仅正式构建交付时成对填写 build 和 verify:dist。不得为普通批次申请构建或根门禁。不用填 verify、test:run、tree、verify:docs。各项只能列实际存在且已核实的路径。"""
+按照 schema 回应。run、order 使用实际值。result 用 candidate（全部成员工程已验，普通工作令的矩阵本行须为已验），external（仅外部条件），decision（须决定），repair（有新反例和明确修法）或 handoff（中断待续）。increment 说明实际交付差额，receipt 指向台账中本轮唯一新增的 HTML 锚点 id，message 用 fix: 中文说明 或 docs: 中文说明，用一个半角空格分隔冒号与说明。例如 fix: 核对原应用授权关系。只取标题，不带句号、引号或反引号，说明仅用汉字、字母和数字，4 到 115 字。files 为相对本批初始状态实际改动的所有仓内相对路径，使用 /。verified 列实际通过项。failed 只列尚未解决的工程失败，此时返回 repair，禁止删除失败记录。已修复的失败在原台账写初次错误、整改和复验证据。blocked 只填阻断本令的事项，不得省略。不可用模拟通过替代服务验收。没有正式来源和实际调用方时，不增加孤立的产品适配器。evidence 列真实证据路径。blocked、reason、rootCause、fix、recommendation 为受阻事项和已确认根因、修复建议及下一步。external 和 decision 须按成员说明明确外部或待决，inputs 填可检测的正式依据，限 backend-api-contracts、docs、notes、config、artifacts/acceptance 下的仓内文件相对路径。needed 列控制器须运行的适用命令，定向填 "focused tests/实际文件.test.ts"，公共重构填 "cross packages/实际包内.test.ts tests/实际消费.test.ts"，包内填 "@spark-appworks/实际包名 typecheck" 和 "@spark-appworks/实际包名 test:run"，按需填 generate:class-model-surface、verify:class-model、verify:lowcode-contracts、build、verify:dist。仅正式构建交付时成对填写 build 和 verify:dist。不得为普通批次申请构建或根门禁。不用填 verify、test:run、tree、verify:docs。各项只能列实际存在且已核实的路径。"""
 
 AUDIT = """本次只实施总目标第十二、十三节首次全项目对账与一次排令，禁止业务实施。按原编号、现行工作包、原批和证据逐项判断。tools/appworks-iteration/orders.py 的 plan_leaves() 提供从现行计划读取的所有末级编号和文件。查 20 包矩阵、追踪、各项前置及接收，已有结论只复用有效证据。矩阵发生实质失配只交付只读差距和所需决定。请将核查结论和唯一工作令表加入 notes/data-space-retirement-ledger.md 的 G2 本地工作令队列下，按下列格式以独立段落插入，表首尾不放其他正文。表中不得出现例行占位项。
 <!-- iteration:orders -->

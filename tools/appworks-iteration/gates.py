@@ -87,6 +87,40 @@ def failed_rule(text, scripts):
     return latest
 
 
+def check_tree(session, argv, data, snapshot):
+    """Allow links to new files of this verified order only. Never touch the worktree index."""
+    import tempfile
+    state = session.state
+    if (state.get("work") != "verify" or not state.get("files") or state["baseline"]["changes"]
+            or not any(not p.endswith(".md") for p in state["files"])):
+        return execute(session, argv, data)
+    files = state["files"]
+    if (snapshot != state["candidate"] or sorted(snapshot["changes"]) != sorted(files)
+            or state["baseline"]["head"] != snapshot["head"] or os.environ.get("GIT_INDEX_FILE")):
+        raise Unsafe("tree-index-scope")
+    from commands import git
+    new = git("ls-files", "--others", "--exclude-standard", "-z")
+    if not new:
+        return execute(session, argv, data)
+    if not set(new.rstrip("\0").split("\0")) <= set(files):
+        raise Unsafe("tree-index-scope")
+    with tempfile.TemporaryDirectory(dir=session.folder, prefix="tree-index-") as folder:
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(folder) / "index"))
+
+        def isolated(*args):
+            code, out, _ = execute(session, ["git", *args], env=env)
+            if code:
+                raise Unsafe("tree-index-failed")
+            return out.decode("utf8")
+
+        isolated("read-tree", snapshot["head"])
+        isolated("--literal-pathspecs", "add", "--", *files)
+        names = isolated("diff", "--cached", "--no-renames", "--name-only", "-z")
+        if sorted(names.rstrip("\0").split("\0")) != sorted(files) or workspace() != snapshot:
+            raise Unsafe("tree-index-drift")
+        return execute(session, argv, data, env=env)
+
+
 def check(session, name):
     state = session.state
     environment = state["environment"]
@@ -95,7 +129,8 @@ def check(session, name):
         # The limits belong only to this process, and form part of its proof.
         environment = {**environment, "VITEST_MAX_WORKERS": "4"}
         options["env"] = {**os.environ, "VITEST_MAX_WORKERS": environment["VITEST_MAX_WORKERS"]}
-    candidate = fingerprint(workspace(), environment)
+    snapshot = workspace()
+    candidate = fingerprint(snapshot, environment)
     prior = state["verified"].get(name)
     vitest = name.startswith(("focused ", "cross ")) or name.endswith("test:run")
     if (prior and prior["candidate"] == candidate and prior["exit"] == 0
@@ -104,7 +139,10 @@ def check(session, name):
     argv, data = command(name)
     session.checkpoint("before:" + name, name, status="VERIFYING", activeGate=name)
     started, clock = now().isoformat(), monotonic()
-    code, output, err = execute(session, argv, data, **options)
+    if name == "tree":
+        code, output, err = check_tree(session, argv, data, snapshot)
+    else:
+        code, output, err = execute(session, argv, data, **options)
     elapsed = round(monotonic() - clock, 2)
     text = re.sub(r"\x1b\[[0-9;]*m", "", (output + b"\n" + err).decode("utf-8", "replace"))
     counts = [int(n) for n in re.findall(r"\bTests\s+(\d+)\s+passed", text)]
@@ -121,6 +159,12 @@ def check(session, name):
             rule = failed_rule(text, read(ROOT / "package.json")["scripts"])
             if rule:
                 evidence["lastRule"] = rule
+        if code and (name == "typecheck" or name.endswith(" typecheck") or evidence.get("lastRule") == "typecheck"):
+            matches = re.findall(r"(?m)^(?:.*?[/\\])?((?:src|packages|tests|backend-api-contracts)[/\\][\w./\\-]+\.(?:vue|tsx?))\((\d+,\d+)\): error (TS\d+):", text)
+            errors = [(p.replace(chr(92), "/"), at, error) for p, at, error in matches if ".." not in Path(p).parts]
+            if errors:
+                evidence.update(failedFiles=sorted({p for p, _, _ in errors})[:40],
+                                positions=[f"{p}({at}) {error}" for p, at, error in errors[:40]])
         if vitest:
             evidence.update(failed_vitest(text))
         if name == "tree":

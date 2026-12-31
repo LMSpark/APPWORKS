@@ -281,10 +281,15 @@ def verified_roots(requested):
     return paths
 
 
+def reviewed_evidence(state):
+    """Select the admitted read-only review. Earlier orders retain their own immutable proof."""
+    return state.get("receiptPreflight") or state.get("receiptSingleResult") or state.get("intakeReceiptRepair") or {}
+
+
 def reviewed_roots(state, snapshot, row):
     """Reuse a prior read-only review only while every inspected input remains byte-identical."""
     from policy import signature
-    record = state.get("receiptSingleResult") or state.get("intakeReceiptRepair") or {}
+    record = reviewed_evidence(state)
     evidence = record.get("inspected", {}).get(state["order"])
     if (not evidence or state.get("work") != "implement" or state.get("repairInFlight")
             or state.get("baseline") != snapshot or snapshot["changes"] or row["status"] != "待办"
@@ -295,15 +300,24 @@ def reviewed_roots(state, snapshot, row):
             or record.get("inspectedHashes", {}).get(state["order"]) != signature(evidence)):
         return None
     source, test = evidence["targets"]
-    if (not source.startswith("src/") or not source.endswith(".ts") or not test.startswith("tests/")
-            or not test.endswith(".test.ts") or not {source, test, *row["files"]} <= evidence["inputs"].keys()):
+    checks = evidence.get("checks", [])
+    package = re.fullmatch(r"(packages/[\w-]+/src)/[\w./-]+\.ts", source)
+    if package:
+        if not any(path.startswith(package[1] + "/tests/") for path in checks):
+            return None
+    elif not source.startswith("src/") or not source.endswith(".ts"):
+        return None
+    if (not test.startswith("tests/") or not test.endswith(".test.ts")
+            or any(not path.endswith(".test.ts") or not (path.startswith("tests/")
+                    or package and path.startswith(package[1] + "/tests/")) for path in checks)
+            or not {source, test, *checks, *row["files"]} <= evidence["inputs"].keys()):
         return None
     for name, expected in evidence["inputs"].items():
         path = ROOT / name
         if (not path.is_relative_to(ROOT) or path.resolve() != path or not path.is_file()
                 or digest(path.read_bytes()) != expected):
             return None
-    roots = [Path(name).parent.as_posix() for name in (source, test)]
+    roots = list(dict.fromkeys(Path(name).parent.as_posix() for name in (source, test, *checks)))
     verified_roots(roots)
     return roots
 

@@ -327,7 +327,8 @@ def regression_covered(state, files, needed):
     scope = state.get("scopeProof") or {}
     if not scope.get("reviewed"):
         return True
-    record = state.get("receiptSingleResult") or state.get("intakeReceiptRepair") or {}
+    from commands import reviewed_evidence
+    record = reviewed_evidence(state)
     proof = record.get("inspected", {}).get(state["order"])
     if not proof or scope["order"] != state["order"] or proof["owners"] != state["members"]:
         return False
@@ -335,6 +336,13 @@ def regression_covered(state, files, needed):
     if source not in files or not (ROOT / source).is_file():
         return False
     covered = {path for gate in needed if gate.startswith(("focused ", "cross ")) for path in gate.split()[1:]}
+    if not set(proof.get("checks", [])) <= covered:
+        return False
+    if source.startswith("packages/"):
+        package = Path(source).parts[1]
+        return (test in covered and any(path.startswith(f"packages/{package}/src/tests/") and path in files
+                                       and path in covered for path in proof.get("checks", []))
+                and any(path.startswith("tests/") and path in files and path in covered for path in (test, *proof.get("checks", []))))
     return any(name.endswith(".test.ts") and name in covered and Path(name).parent == Path(test).parent
                and (ROOT / name).is_file() for name in files)
 

@@ -1,5 +1,6 @@
 """One approved local intake. The ledger still owns orders, budgets and external waits."""
 import json
+from pathlib import Path
 import re
 from runtime import ROOT, Unsafe, digest
 from commands import git, workspace, work_roots, execute
@@ -225,20 +226,74 @@ def covers_consumer(state, needed):
     return bool(entry and any(f"cross {test} {consumer}" in needed for _, test, consumer in paired_targets(entry)))
 
 
+def report_digest(result):
+    fields = ("needed", "increment", "evidence", "failed", "blocked", "inputs")
+    return digest(json.dumps({k: result[k] for k in fields}, sort_keys=True).encode())
+
+
+def matches_review(state, result, after):
+    """Bind corrections to this lease, approved order, environment and exact submitted bytes."""
+    proof = state.get("localReview")
+    return bool(proof and proof.get("contract") and state.get("turnCompleted") and state.get("modelExit") == 0 and state.get("commandCount")
+                and all(result.get(n) == state[n] == proof[n] for n in ("run", "order", "generation"))
+                and result["result"] == proof["result"] and result["receipt"] == proof["receipt"]
+                and proof["members"] == state["members"] and proof["contract"] == state["orderContract"]
+                and proof["environment"] == state["environment"]
+                and proof["head"] == after["head"] == state["baseline"]["head"]
+                and proof["candidate"] == after["fingerprint"]
+                and sorted(result["files"]) == proof["files"]
+                and proof["report"] == report_digest(result))
+
+
 def review_checkpoint(session, result, after):
-    """Bind a minimal validated handoff to the candidate before processing optional model targets."""
+    """Keep only validated identifiers, target names and hashes, never raw model answers."""
+    from delivery import (COVERAGE, REVIEW, LOG, ORDER_STATUS, SUBJECT, check_members,
+                          checked_changes, check_report_identity, MissingMember)
     state = session.state
-    if not state.get("localFix") or result["result"] not in ("candidate", "external", "decision"):
+    if (state["order"] in (COVERAGE, REVIEW) or result["result"] not in ORDER_STATUS
+            or not state.get("turnCompleted") or state.get("modelExit") != 0):
         return
-    from delivery import checked_changes
+    check_report_identity(state, result)
+    if state["generation"] != result.get("generation") or state["baseline"]["head"] != after["head"]:
+        raise Unsafe("review-identity-drift")
     files, order = checked_changes(session, result, after)
-    expected = []
-    require_tests(state, files, expected)
+    if order["ids"] != state["members"] or workspace() != after:
+        raise Unsafe("review-candidate-drift")
     receipt = result["receipt"]
-    if re.fullmatch(r"[a-z][a-z0-9-]{3,96}", receipt):
-        session.update(localReview=dict(order=state["order"], generation=state["generation"], run=state["run"],
-                       head=after["head"], candidate=after["fingerprint"], members=order["ids"],
-                       targets=expected, receipt=receipt, environment=state["environment"]))
+    if not re.fullmatch(r"[a-z][a-z0-9-]{3,96}", receipt):
+        return
+    from gates import command
+    targets = list(dict.fromkeys(result["needed"]))
+    require_tests(state, files, targets)
+    for target in targets:
+        if target == "controller":
+            raise Unsafe("controller-reserved")
+        command(target)
+    proof = dict(order=state["order"], generation=state["generation"], run=state["run"],
+                 head=after["head"], candidate=after["fingerprint"], members=order["ids"],
+                 contract=state["orderContract"], files=files, targets=targets, receipt=receipt,
+                 report=report_digest(result),
+                 environment=state["environment"], result=result["result"], subjectRepaired=False)
+    session.update(localReview=proof)
+    if (SUBJECT.fullmatch(result["message"]) or LOG not in files or result["failed"]
+            or not result["increment"].strip() or not any(item.strip() for item in result["evidence"])
+            or not set(order["files"]).issubset(files) or not matches_review(state, result, after)):
+        return
+    from runtime import LEDGER
+    if LEDGER.read_text("utf8").count('<a id="' + receipt + '"></a>') != 1:
+        return
+    try:
+        check_members(state, '<a id="' + receipt + '"></a>', order)
+    except MissingMember:
+        return
+    # Only the frozen order's title and ID can supply a replacement, never free-form details.
+    names = re.findall(r"\[([\w 一-鿿、，。/.-]{2,40})\]\(", order["outcome"])
+    if names and re.fullmatch(r"\d+(?:-\d+)+", state["order"]):
+        kind = "docs" if all(p.endswith(".md") for p in files) else "fix"
+        title = kind + ": " + state["order"] + " " + "及".join(dict.fromkeys(names))[:78]
+        if SUBJECT.fullmatch(title) and workspace() == after:
+            result["message"] = title
+            session.update(localReview=dict(proof, subjectRepaired=True))
 
 
 def recorded(state, head):
@@ -255,39 +310,56 @@ def recorded(state, head):
     return dict(appliedFixes=history, localFix=None, approvedIntake=None if len(history) == 6 else MANIFEST)
 
 
-def external_status(text, receipt, key):
-    """Recognize one explicit external result. No inference from prose or other orders."""
-    anchor = '<a id="' + receipt + '"></a>'
-    if text.count(anchor) != 1:
-        return None
+def conclusion(text, anchor):
+    """Return None for legacy evidence without a status. Never trust contradictory prose."""
     tail = text.split(anchor, 1)[1].lstrip()
     tail = re.sub(r"^#{1,6} [^\n]*\n", "", tail, count=1)
     body = re.split(r"(?m)^[ \t]*(?:<a id=|<!--|#{1,6} )", tail, maxsplit=1)[0]
-    if re.findall(r"(?m)^工程状态[：:]\s*([^。\n]+)", body) != ["外部"]:
+    count = len(re.findall(r"工程状态[：:]", body))
+    if not count:
+        return None
+    labels = re.findall(r"(?m)^工程状态[：:][ \t]*(已验|外部|待决)。?[ \t]*\r?$", body)
+    return labels[0] if count == 1 and len(labels) == 1 else ""
+
+
+def external_status(text, receipt, key, status="外部"):
+    """A pending row may become blocked only. Never infer acceptance from a candidate."""
+    if status not in ("外部", "待决"):
+        return None
+    anchor = '<a id="' + receipt + '"></a>'
+    if text.count(anchor) != 1:
+        return None
+    if conclusion(text, anchor) != status:
         return None
     lines = [line for line in text.splitlines() if line.startswith("| " + key + " |")]
     if len(lines) != 1 or not lines[0].endswith("| 待办 |"):
         return None
-    return text.replace(lines[0], lines[0].removesuffix("待办 |") + "外部 |")
+    return text.replace(lines[0], lines[0].removesuffix("待办 |") + status + " |")
 
 
 def reconcile_receipt(session, result, after, gap):
-    """Only correct a missing pending-to-external handoff after all original members passed."""
+    """Apply a single pending-to-blocked transition following complete member and coverage checks."""
     from runtime import LEDGER
-    from delivery import LOG, METRICS, checked_changes, check_members, ReceiptGap, changed
+    from delivery import LOG, METRICS, ORDER_STATUS, checked_changes, check_members, ReceiptGap, changed
     state = session.state
-    if (not isinstance(gap, ReceiptGap) or gap.issues != ["order-status"] or result["result"] != "external"
-            or not state.get("localFix") or state["localFix"]["step"] != "applied"
+    if (not isinstance(gap, ReceiptGap) or gap.issues != ["order-status"] or result["result"] not in ("external", "decision")
+            or (state.get("localFix") and state["localFix"]["step"] != "applied")
             or state["baseline"]["changes"] or not state.get("turnCompleted") or state.get("modelExit") != 0
             or result["generation"] != state["generation"] or result["run"] != state["run"]
-            or result["order"] != state["order"] or not state.get("commandCount")):
+            or result["order"] != state["order"] or not state.get("commandCount")
+            or not matches_review(state, result, after) or result["failed"]
+            or not result["increment"].strip() or not any(item.strip() for item in result["evidence"])
+            or not any(item.strip() for item in result.get("blocked", []))
+            or not any(item.strip() for item in result.get("inputs", []))):
         return None
     files, order = checked_changes(session, result, after)
-    if order["status"] != "待办" or LOG not in files or METRICS not in files:
+    if (order["status"] != "待办" or order["ids"] != state["members"] or LOG not in files
+            or not set(order["files"]).issubset(files)
+            or (METRICS not in files and any(not f.endswith(".md") for f in files))):
         return None
     receipt = result["receipt"]
     raw = LEDGER.read_bytes()
-    revised = external_status(raw.decode("utf8"), receipt, state["order"])
+    revised = external_status(raw.decode("utf8"), receipt, state["order"], ORDER_STATUS[result["result"]])
     if revised is None or digest(raw) != after["changes"][LOG]:
         return None
     check_members(state, '<a id="' + receipt + '"></a>', order)
@@ -298,6 +370,120 @@ def reconcile_receipt(session, result, after, gap):
     corrected = workspace()
     if changed(after, corrected) != [LOG] or corrected["changes"][LOG] != digest(revised.encode("utf8")):
         raise Unsafe("receipt-update-drift")
-    session.update(receiptCorrection=dict(order=state["order"], generation=state["generation"],
+    session.update(localReview=dict(state["localReview"], candidate=corrected["fingerprint"]),
+                   receiptCorrection=dict(order=state["order"], generation=state["generation"],
                    receipt=receipt, before=after["fingerprint"], after=corrected["fingerprint"]))
     return corrected
+
+
+def shifted_sources(before, after):
+    """Map only non-empty, identical lines in their original context. Never guess a replacement."""
+    from difflib import SequenceMatcher
+    from collections import Counter
+    old, new = before.splitlines(), after.splitlines()
+    if max(len(old), len(new)) > 5000:
+        return {}
+    old_counts, new_counts = Counter(old), Counter(new)
+    return {a + offset + 1: b + offset + 1
+            for a, b, size in SequenceMatcher(a=old, b=new, autojunk=False).get_matching_blocks()
+            if size >= 3 and a != b
+            for offset in range(size) if old[a + offset].strip()
+            and old_counts[old[a + offset]] == new_counts[old[a + offset]] == 1}
+
+
+def reference_text(text, original, shifts, owner):
+    """Adjust a single appended handoff and old links. Keep unrecognized structures for tree checks."""
+    if owner and text.startswith(original) and original.count("\n## ") == 6:
+        extra = text[len(original):].strip()
+        if (re.fullmatch(r"## (?:本批|本轮|本令|[\d-]+ 本批)(?:候选)?交接[^\n]*\n.+", extra, re.S)
+                and not re.search(r"(?m)^#{1,6} ", extra.split("\n", 1)[1])
+                and original.count("\n## 验收标准\n") == 1
+                and 0 <= original.find("\n## 交付与接收\n") < original.find("\n## 验收标准\n")):
+            text = original.replace("\n## 验收标准\n", "\n#" + extra + "\n\n## 验收标准\n")
+    for path, lines in shifts.items():
+        if path not in text or not lines:
+            continue
+        def update(match):
+            label, target, start, end = match.groups()
+            old = int(start)
+            first = lines.get(old, old)
+            last = lines.get(int(end), int(end)) if end else None
+            if last is not None and (last < first or last - first != int(end) - old):
+                return match[0]
+            name = Path(path).name
+            prior = re.search(re.escape(name) + r" ([0-9]+)$", label)
+            if prior and lines.get(int(prior[1])) == old and int(prior[1]) != old:
+                original_link = match[0].replace("#L" + start, "#L" + prior[1])
+                if original_link in original:
+                    return match[0].replace(name + " " + prior[1] + "]", name + " " + start + "]")
+            if match[0] not in original or text.count(match[0]) != original.count(match[0]):
+                return match[0]
+            if label.endswith(name + " " + start):
+                label = label[:-len(start)] + str(first)
+            suffix = "-L" + str(last) if end else ""
+            return f"[{label}]({target}#L{first}{suffix})"
+        pattern = r"\[([^\]\n]+)\]\(((?:\.\./){1,2}" + re.escape(path) + r")#L(\d+)(?:-L(\d+))?\)"
+        text = re.sub(pattern, update, text)
+    return text
+
+
+def align_references(session, result, after, checks):
+    """Only normalize checked handoffs and tracked Markdown. A new snapshot must pass all original gates."""
+    from runtime import LEDGER, PLAN
+    from delivery import changed, checked_changes, validate_result
+    from policy import region
+    state = session.state
+    files, gates = checks
+    if not matches_review(state, result, after) or state["baseline"]["changes"]:
+        return after, files, gates
+    _, order = checked_changes(session, result, after)
+    sources = [name for name in files if name.endswith((".vue", ".ts", ".js", ".mjs"))]
+    if not sources and not order["files"]:
+        return after, files, gates
+    tracked = set(git("ls-files", "--", "notes/plan-tree", "notes/data-space-retirement-ledger.md",
+                      "src", "packages", "config", "tests").splitlines())
+    shifts = {}
+    for name in sources:
+        if name in tracked and (ROOT / name).is_file():
+            lines = shifted_sources(git("show", after["head"] + ":" + name), (ROOT / name).read_text("utf8"))
+            if lines:
+                shifts[name] = lines
+    edits = {}
+    for file in [LEDGER, *sorted(PLAN.parent.glob("*.md"))]:
+        name = file.relative_to(ROOT).as_posix()
+        if file == PLAN or name not in tracked or file.resolve() != file or not file.is_file():
+            continue
+        raw = file.read_bytes()
+        text = raw.decode("utf8").replace("\r\n", "\n")
+        owner = name in order["files"]
+        if not owner and not any(p in text for p in shifts):
+            continue
+        original = git("show", after["head"] + ":" + name).replace("\r\n", "\n") if name in files else text
+        updated = reference_text(text, original, shifts, owner)
+        if updated == text:
+            continue
+        if file == LEDGER and (region(text, "orders") != region(updated, "orders")
+                               or region(text, "ledger") != region(updated, "ledger")):
+            continue
+        edits[name] = (raw, (updated.replace("\n", "\r\n") if b"\r\n" in raw else updated).encode("utf8"))
+    if not edits:
+        return after, files, gates
+    if workspace() != after:
+        raise Unsafe("reference-target-drift")
+    expected = dict(after["changes"])
+    for name, (raw, revised) in edits.items():
+        permission(session)
+        file = ROOT / name
+        if file.resolve() != file or file.read_bytes() != raw or git("rev-parse", "HEAD") != after["head"]:
+            raise Unsafe("reference-target-drift")
+        file.write_bytes(revised)
+        expected[name] = digest(revised)
+    current = workspace()
+    if current["changes"] != expected or current["head"] != after["head"]:
+        raise Unsafe("reference-output-drift")
+    result["files"] = changed(state["baseline"], current)
+    revised_files, gates = validate_result(session, result, current)
+    session.update(referenceCorrection=dict(order=state["order"], generation=state["generation"],
+                   files=sorted(edits), before=after["fingerprint"], after=current["fingerprint"]),
+                   localReview=dict(state["localReview"], candidate=current["fingerprint"], files=revised_files))
+    return current, revised_files, gates

@@ -1517,13 +1517,275 @@ class Recovery(unittest.TestCase):
         self.assertEqual([t for t in plan if t.startswith("focused ")], ["focused " + extra])
 
 
+    def test_member_handoff_matches_validator_without_promoting_local_candidates(self):
+        row = dict(status="待办", ids=["01", "02"], outcome="验收", files=["notes/node.md"])
+        rows = {"01": row}
+        state = dict(order="01", orderContract=delivery.order_contract(rows, "01"))
+        with patch.object(delivery, "table", return_value=rows):
+            prompt = delivery.member_prompt(state)
+        self.assertNotIn("candidate（已形成候选）", delivery.INSTRUCTIONS)
+        for result, label in (("candidate", "已验"), ("external", "外部"), ("decision", "待决")):
+            self.assertIn(f"{result} 对应{label}", prompt)
+        self.assertIn("工程状态：外部。", prompt)
+        self.assertIn("六个二级标题", prompt)
+        self.assertIn("#L", prompt)
+        self.assertEqual(row["status"], "待办")
+
+    def test_scope_prompt_keeps_current_identity_mandatory_before_writes(self):
+        base = dict(head="same", changes={})
+        rows = {"01": dict(ids=["01", "02"], files=["notes/node.md"], outcome="授权", status="待办")}
+        with (rt.Lock(self.dir) as lock, patch.object(delivery, "workspace", return_value=base),
+              patch.object(delivery, "table", return_value=rows), patch.object(delivery, "ask") as ask):
+            session = rt.Session(lock, self.dir)
+            session.update(order="01", orderContract=delivery.order_contract(rows, "01"), baseline=base,
+                           commandCount=1, work="implement", writeRoots=None)
+            for result in (dict(run="stale", order="01"), dict(run=session.state["run"], order="02")):
+                ask.return_value = dict(result, roots=["tests"])
+                reason = "scope-run-mismatch" if result["run"] == "stale" else "scope-order-mismatch"
+                self.assertRaisesRegex(rt.Unsafe, reason, delivery.advance, session, base)
+                self.assertIn(session.state["run"], ask.call_args.args[1])
+                self.assertIsNone(session.state["writeRoots"])
+                self.assertIn("value.run 和 value.order", ask.call_args.args[1])
+                self.assertEqual(ask.call_args.args[2], "scope.json")
+                ask.assert_called_once()
+                ask.reset_mock()
+            session.finish()
+
+    def test_ordinary_lease_corrects_only_pending_explicit_blockers(self):
+        files = [delivery.LOG, "notes/node.md"]
+        key = "01-01"
+        ledger = self.dir / "ledger.md"
+        (self.dir / "proof.md").write_text("receipt", encoding="utf8")
+        row = dict(status="待办", ids=[key, "01-02"], outcome="[核对授权](entry.md)", files=files[1:])
+        rows = {key: row}
+        base = dict(head="original", changes={})
+        text = ('| 01-01 | 第一令 | 待办 |\n| 01-02 | 第二令 | 待办 |\n<a id="new-proof"></a>\n#### 实施\n'
+                '- 01-01 核范围 [证据](proof.md)\n- 01-02 核入口 [证据](proof.md)\n工程状态：LABEL。\n')
+
+        def snapshot():
+            version = rt.digest(ledger.read_bytes())
+            return dict(base, changes={delivery.LOG: version, files[1]: "node"}, fingerprint=version)
+
+        with (rt.Lock(self.dir) as lock, patch.object(rt, "LEDGER", ledger),
+              patch.object(delivery, "LEDGER", ledger), patch.object(delivery, "table", return_value=rows),
+              patch.object(delivery, "git", return_value=""), patch.object(verified_fixes, "permission") as allowed,
+              patch.object(verified_fixes, "workspace", side_effect=snapshot)):
+            session = rt.Session(lock, self.dir)
+            session.update(order=key, baseline=base, members=row["ids"], work="implement", writeRoots=[],
+                           modelExit=0, commandCount=2, turnCompleted=True, environment={"node": "known"},
+                           orderContract=delivery.order_contract(rows, key))
+            for outcome, status in (("external", "外部"), ("decision", "待决")):
+                ledger.write_bytes(text.replace("LABEL", status).replace("\n", "\r\n").encode())
+                before = snapshot()
+                row["status"] = "待办"
+                result = dict(session.identity, order=key, result=outcome, files=files, needed=[], failed=[],
+                              increment="核对授权", evidence=["proof.md"], message="bad: untrusted", receipt="new-proof",
+                              blocked=["missing evidence"], inputs=["docs/decision.md"])
+                verified_fixes.review_checkpoint(session, result, before)
+                self.assertEqual(result["message"], "docs: 01-01 核对授权")
+                self.assertTrue(session.state["localReview"]["subjectRepaired"])
+                self.assertNotIn("untrusted", str(session.state["localReview"]))
+                with self.assertRaises(delivery.ReceiptGap) as failure:
+                    delivery.validate_result(session, result, before)
+                self.assertEqual(failure.exception.issues, ["order-status"])
+                reconcile = verified_fixes.reconcile_receipt
+                for field, bad in (("run", "wrong"), ("order", "01-02"), ("generation", 0), ("blocked", []),
+                                   ("failed", ["failure"]), ("inputs", []), ("evidence", []), ("needed", ["tree"]),
+                                   ("result", "candidate"), ("receipt", "second")):
+                    self.assertIsNone(reconcile(session, dict(result, **{field: bad}), before, failure.exception))
+                for changed in (dict(before, head="other"), dict(before, fingerprint="different")):
+                    self.assertIsNone(reconcile(session, result, changed, failure.exception))
+                for key_name, value in (("members", ["01-01"]), ("orderContract", "other"),
+                                        ("environment", {}), ("modelExit", 1), ("turnCompleted", False)):
+                    with patch.dict(session.state, {key_name: value}):
+                        self.assertIsNone(reconcile(session, result, before, failure.exception))
+                self.assertEqual(snapshot(), before)
+                corrected = reconcile(session, result, before, failure.exception)
+                self.assertEqual(corrected, snapshot())
+                target = text.replace("LABEL", status).replace("| 待办 |", "| " + status + " |", 1)
+                self.assertEqual(ledger.read_bytes(), target.replace("\n", "\r\n").encode())
+                row["status"] = status
+                self.assertEqual(delivery.validate_result(session, result, corrected),
+                                 (sorted(files), ["tree", "verify:docs"]))
+                self.assertIsNone(reconcile(session, result, before, failure.exception))
+            self.assertEqual(allowed.call_count, 2)
+            self.assertNotIn(key, session.state.get("attempts", {}))
+            session.finish()
+
+    def test_ordinary_ambiguous_or_incomplete_receipt_cannot_be_accepted(self):
+        ledger = self.dir / "ledger.md"
+        key = "01-01"
+        files = [delivery.LOG, "notes/node.md"]
+        row = dict(status="已验", ids=[key, "01-02"], files=files[1:], outcome="[查看授权](node.md)")
+        rows = {key: row}
+        before = dict(head="base", changes={})
+        after = dict(before, fingerprint="fp", changes=dict.fromkeys(files, "new"))
+        (self.dir / "proof.md").write_text("body", encoding="utf8")
+        with (rt.Lock(self.dir) as lock, patch.object(rt, "LEDGER", ledger), patch.object(delivery, "LEDGER", ledger),
+              patch.object(delivery, "git", return_value=""), patch.object(delivery, "table", return_value=rows),
+              patch.object(verified_fixes, "workspace", return_value=after)):
+            session = rt.Session(lock, self.dir)
+            session.update(order=key, baseline=before, members=row["ids"], modelExit=0, turnCompleted=True,
+                           writeRoots=[], environment={}, commandCount=2, orderContract=delivery.order_contract(rows, key))
+            report = dict(session.identity, order=key, receipt="new-proof", result="candidate", files=files,
+                          increment="范围", needed=[], failed=[], evidence=["proof.md"], blocked=[], inputs=[],
+                          message="bad subject")
+            first = '<a id="new-proof"></a>\n- 01-01 查看入口 [依据](proof.md)\n'
+            ledger.write_text(first, encoding="utf8")
+            verified_fixes.review_checkpoint(session, report, after)
+            self.assertEqual(report["message"], "bad subject")
+            report["message"] = "docs: 逐人核准范围"
+            self.assertRaises(delivery.MissingMember, delivery.validate_result, session, report, after)
+            full = first + "- 01-02 查看权限 [依据](proof.md)\n"
+            for suffix in ("候选。", "外部。", "已验。\n工程状态：待决。", "已验。缺少正式证据"):
+                ledger.write_text(full + "工程状态：" + suffix, encoding="utf8")
+                self.assertRaises(delivery.ReceiptGap, delivery.validate_result, session, report, after)
+            ledger.write_text(full + "工程状态：已验。", encoding="utf8")
+            self.assertRaises(delivery.ReceiptGap, delivery.validate_result, session, dict(report, blocked=["x"]), after)
+            self.assertEqual(delivery.validate_result(session, report, after)[0], files)
+            row["status"] = "待办"
+            self.assertRaises(delivery.ReceiptGap, delivery.validate_result, session, report, after)
+            self.assertEqual(row["status"], "待办")
+            session.finish()
+
+    def test_wake_events_preserve_three_independent_owners_and_exit_reason(self):
+        import json
+        for key in ("01-01", "01-02", "01-03"):
+            with rt.Lock(self.dir) as lock:
+                session = rt.Session(lock, self.dir)
+                session.checkpoint("order", "baseline", order=key)
+                if key != "01-03":
+                    session.checkpoint("next-scheduled", "select-ready", order="00")
+                if key == "01-03":
+                    session.update(status="WAIT_DECISION", error="scope-no-commands")
+                session.finish()
+        events = [json.loads(line) for line in (self.dir / "events.jsonl").read_text("utf8").splitlines()]
+        entries = [event for event in events if event["step"] == "order"]
+        self.assertEqual(len({e["wake"] for e in events}), 1)
+        self.assertEqual(len({e["generation"] for e in entries}), 3)
+        self.assertEqual(len({e["run"] for e in entries}), 3)
+        self.assertEqual([e["order"] for e in entries], ["01-01", "01-02", "01-03"])
+        self.assertEqual((events[-1]["status"], events[-1]["reason"]), ("WAIT_DECISION", "scope-no-commands"))
+        self.assertEqual([e["assigned"] for e in events if e["step"] == "lease-finished"],
+                         ["01-01", "01-02", "01-03"])
+
+    def test_handoff_only_moves_unique_source_anchors_and_appended_section(self):
+        old = "header\nold\nonce\nold\nsuffix"
+        shifts = {"src/a.ts": verified_fixes.shifted_sources(old, "prefix\n" + old)}
+        node = "# 节点\n" + "".join("## " + s + "\n\n" for s in ("一", "二", "三", "四", "交付与接收", "验收标准"))
+        link = "[a.ts 3](../../src/a.ts#L3)"
+        original = node + link + "\n[重复](../../src/a.ts#L4)\n"
+        text = original + "\n## 2026-12-31 本批候选交接\n\n复核范围\n"
+        revised = verified_fixes.reference_text(text, original, shifts, True)
+        self.assertEqual(revised.count("\n## "), 6)
+        self.assertIn("### 2026-12-31 本批候选交接", revised)
+        self.assertIn("[a.ts 4](../../src/a.ts#L4)", revised)
+        self.assertIn("[重复](../../src/a.ts#L4)", revised)
+        self.assertLess(revised.index("复核范围"), revised.index("## 验收标准"))
+        already = original.replace("#L3", "#L4")
+        self.assertIn("[a.ts 4](../../src/a.ts#L4)", verified_fixes.reference_text(already, original, shifts, False))
+        for more in (text, text + "\n## 额外章节\n内容"):
+            self.assertEqual(verified_fixes.reference_text(more, original, {}, False), more)
+        self.assertEqual(verified_fixes.reference_text(text + "\n## 二\n说明", original, {}, True),
+                         text + "\n## 二\n说明")
+
+    def test_verify_observations_only_report_known_rules(self):
+        scripts = {"verify": "pnpm run typecheck && pnpm run verify:rules",
+                   "verify:rules": "pnpm run verify:ai-codegen && pnpm run verify:file-size",
+                   "typecheck": "tsc", "verify:ai-codegen": "node ai", "verify:file-size": "node size"}
+        self.assertEqual(gates.failed_rule("> tsc\n$ node ai\n$ node private", scripts), "verify:ai-codegen")
+        self.assertIsNone(gates.failed_rule("private\n$ pnpm run other:command", scripts))
+        self.assertEqual(gates.failed_rule("$ tsc\n> pnpm run verify:file-size", scripts), "verify:file-size")
+
+    def test_ordinary_scope_proof_is_bound_to_order_baseline_and_real_roots(self):
+        base = dict(head="original", changes={}, fingerprint="base")
+        rows = {"01": dict(ids=["01", "02"], files=["notes/node.md"], outcome="权限", status="待办")}
+        with (rt.Lock(self.dir) as lock, patch.object(delivery, "workspace", return_value=base),
+              patch.object(delivery, "table", return_value=rows), patch.object(delivery, "ask") as ask):
+            session = rt.Session(lock, self.dir)
+            session.update(order="01", orderContract=delivery.order_contract(rows, "01"), baseline=base,
+                           commandCount=0, work="implement", writeRoots=None)
+            scope = dict(run=session.identity["run"], order="01", roots=["tests"])
+            ask.return_value = scope
+            self.assertRaisesRegex(rt.Unsafe, "scope-no-commands", delivery.advance, session, base)
+            session.update(commandCount=1)
+            ask.return_value = dict(scope, roots=["tools", "tests"])
+            self.assertRaisesRegex(rt.Unsafe, "invalid-order-root", delivery.advance, session, base)
+            self.assertIsNone(session.state["writeRoots"])
+            ask.return_value = scope
+            with patch.object(delivery, "workspace", return_value=dict(base, fingerprint="other")):
+                self.assertRaisesRegex(rt.Unsafe, "scope-workspace-drift", delivery.advance, session, base)
+            self.assertIsNone(session.state["writeRoots"])
+            ask.side_effect = [scope, commands.Temporary("model-access")]
+            self.assertRaises(commands.Temporary, delivery.advance, session, base)
+            self.assertEqual(session.state["scopeProof"]["roots"], ["tests"])
+            self.assertEqual(session.state["scopeProof"]["head"], "original")
+            ask.reset_mock()
+            session.update(writeRoots=["docs"])
+            self.assertRaisesRegex(rt.Unsafe, "scope-proof-drift", delivery.advance, session, base)
+            ask.assert_not_called()
+            session.finish()
+
+    def test_ordinary_model_times_and_gate_times_do_not_retain_raw_output(self):
+        import json
+        events = [
+            {"type": "item.completed", "item": {"type": "command_execution", "exit_code": 0}},
+            {"type": "item.completed", "item": {"type": "agent_message", "text": '{"value": "not-stored"}'}},
+            {"type": "turn.completed"},
+        ]
+        report = b"\n".join(json.dumps(e).encode() for e in events)
+        catalog = json.dumps({"models": [{"slug": "gpt-5.6-luna", "visibility": "list"}]})
+        with (rt.Lock(self.dir) as lock, patch.object(commands, "brief", return_value=catalog),
+              patch.object(commands, "read", return_value={"codex": "model"}),
+              patch.object(commands, "execute", return_value=(0, report, b"")),
+              patch.object(gates, "command", return_value=(["check"], b"")),
+              patch.object(gates, "workspace", return_value=dict(head="one", changes={}, fingerprint="fp")),
+              patch.object(gates, "execute", return_value=(0, b"not-stored", b""))):
+            session = rt.Session(lock, self.dir)
+            session.update(order="01-01", environment={}, verified={})
+            result = commands.ask(session, "scope", "scope.json")
+            self.assertEqual(result, {"value": "not-stored"})
+            timing = session.state["modelTimings"][-1]
+            self.assertEqual((timing["step"], timing["commands"], timing["failedCommands"]), ("scope.json", 1, 0))
+            self.assertGreaterEqual(timing["seconds"], 0)
+            self.assertTrue(gates.check(session, "tree"))
+            self.assertGreaterEqual(session.state["verified"]["tree"]["seconds"], 0)
+            self.assertNotIn("not-stored", str(session.state))
+            session.finish()
+
+    def test_ordinary_reuse_needs_signed_members_scope_and_unchanged_inputs(self):
+        key = "01-01"
+        files = ["src/ui/page.ts", "tests/ui/page.test.ts", "notes/owner.md"]
+        for name in files:
+            file = self.dir / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(name.encode())
+        row = dict(ids=[key, "01-02"], status="待办", files=files[2:])
+        proof = dict(owners=row["ids"], targets=files[:2], inputs={p: rt.digest(p.encode()) for p in files})
+        before = dict(head="new", changes={}, fingerprint="clean")
+        record = dict(inspected={key: proof}, inspectedHashes={key: policy.signature(proof)}, inspectedEnvironment=policy.signature({}),
+                      admittedVersion="version", queue="queue", newGoal="goal")
+        state = dict(order=key, work="implement", baseline=before, intakeReceiptRepair=record, members=row["ids"], environment={},
+                     controllerVersion="version", queueVersion="queue", goal="goal")
+        with patch.object(commands, "ROOT", self.dir):
+            self.assertEqual(commands.reviewed_roots(state, before, row), ["src/ui", "tests/ui"])
+            for diff in (dict(goal="other"), dict(controllerVersion="other"), dict(order="01-02"),
+                         dict(queueVersion="other"), dict(environment={"node": "other"}), dict(repairInFlight=True), dict(members=["01-01"])):
+                self.assertIsNone(commands.reviewed_roots({**state, **diff}, before, row))
+            self.assertIsNone(commands.reviewed_roots(state, dict(before, changes={"notes/owner.md": "s"}), row))
+            with patch.dict(proof, targets=["src/other.ts", files[1]]):
+                self.assertIsNone(commands.reviewed_roots(state, before, row))
+            (self.dir / files[-1]).write_bytes(b"changed")
+            self.assertIsNone(commands.reviewed_roots(state, before, row))
+
     def test_local_only_explicit_external_can_leave_pending(self):
         order = "| 01 | 01 02 | 01 | work | - | 2 | 待办 |"
         anchor = '<a id="new-receipt"></a>'
         text = "\n".join([order, anchor, "### evidence", "- 01 ok", "- 02 ok", "工程状态：外部。"])
         correct = verified_fixes.external_status
         self.assertEqual(correct(text, "new-receipt", "01"), text.replace("待办", "外部"))
-        for change in (text.replace("外部", "已验"), text.replace("待办", "已验"), text + "\n工程状态：待决。",
+        for change in (text.replace("外部", "候选"), text.replace("工程状态", "复验通过。工程状态"),
+                       text.replace("外部", "已验"), text.replace("待办", "已验"), text + "\n工程状态：待决。",
                        text.replace("工程状态", "### another\n工程状态"), text + anchor, text + "\n" + order):
             self.assertIsNone(correct(change, "new-receipt", "01"))
         self.assertIsNone(correct(text, "new-receipt", "02"))

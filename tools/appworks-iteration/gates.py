@@ -3,6 +3,7 @@ from pathlib import Path
 import os
 import re
 import sys
+from time import monotonic
 from runtime import HERE, ROOT, Unsafe, digest, now, read, DATA
 from commands import execute, workspace
 
@@ -67,6 +68,25 @@ def failed_vitest(text):
                 timeoutMs=sorted({int(n) for n in limits}))
 
 
+def failed_rule(text, scripts):
+    """Record only the last recognized command in the repository's sequential root check."""
+    names = set()
+    for suite in ("verify", "verify:rules"):
+        for entry in scripts.get(suite, "").split(" && "):
+            match = re.fullmatch(r"pnpm run ((?:verify:[a-z0-9-]+|typecheck|lint))", entry)
+            if match and match[1] in scripts:
+                names.add(match[1])
+    latest = None
+    for line in text.splitlines():
+        if not line.startswith(("$ ", "> ")):
+            continue
+        command = line[2:].strip()
+        for name in names:
+            if command == scripts[name] or command == "pnpm run " + name:
+                latest = name
+    return latest
+
+
 def check(session, name):
     state = session.state
     environment = state["environment"]
@@ -83,18 +103,24 @@ def check(session, name):
         return True
     argv, data = command(name)
     session.checkpoint("before:" + name, name, status="VERIFYING", activeGate=name)
+    started, clock = now().isoformat(), monotonic()
     code, output, err = execute(session, argv, data, **options)
+    elapsed = round(monotonic() - clock, 2)
     text = re.sub(r"\x1b\[[0-9;]*m", "", (output + b"\n" + err).decode("utf-8", "replace"))
     counts = [int(n) for n in re.findall(r"\bTests\s+(\d+)\s+passed", text)]
     if name.startswith("cross "):
         counts = [int(passed) for passed, total in re.findall(r"(\d+)/(\d+) passed", text) if passed == total]
         if len(counts) != 2:
             counts = []
-    evidence = dict(candidate=candidate, at=now().isoformat(), exit=code, counts=counts,
+    evidence = dict(candidate=candidate, at=now().isoformat(), started=started, seconds=elapsed, exit=code, counts=counts,
                     outputHash=digest(output + err))
     if name == "test:run":
         evidence["workerLimit"] = int(environment["VITEST_MAX_WORKERS"])
     if code or (vitest and (not counts or min(counts) < 1)):
+        if name == "verify":
+            rule = failed_rule(text, read(ROOT / "package.json")["scripts"])
+            if rule:
+                evidence["lastRule"] = rule
         if vitest:
             evidence.update(failed_vitest(text))
         if name == "tree":

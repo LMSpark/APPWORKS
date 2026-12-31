@@ -14,6 +14,8 @@ LOG = LEDGER.relative_to(ROOT).as_posix()
 METRICS = "notes/ai-code-metrics.md"
 COVERAGE = "00-coverage"
 REVIEW = "00-review"
+ORDER_STATUS = {"candidate": "已验", "external": "外部", "decision": "待决"}
+SUBJECT = re.compile(r"(feat|fix|docs|refactor|test|chore)(\([\w-]+\))?: [\w 一-鿿、，。/.-]{4,115}")
 
 
 def records(snapshot):
@@ -89,16 +91,24 @@ def member_prompt(state):
     if order_contract(rows, key) != state["orderContract"]:
         raise Unsafe("order-contract-drift")
     row = rows[key]
+    statuses = "，".join(f"{result} 对应{label}" for result, label in ORDER_STATUS.items())
     return (action_notice(row, rows, state.get("exhausted", {})) +
             "本令覆盖同一行所有末级项，不能只做主责编号。成员为 " + "、".join(row["ids"]) +
             "。逐项核对 " + row["outcome"] + "。主责节点均须记录本批结果，文件为 " + "、".join(row["files"]) +
             "。原计划正文用合同全称，平行编号只在台账中引用。交出前按计划树规则检查新增正文中的平行计划号。"
             "改前类型基线由控制器核验，查看 value.typeBaseline 和 value.baselineSource。不得在日常批次运行根工程门禁。"
             "外部条件的 inputs 只填正式合同、接口登记或本项独立取证文件，不填共享计划节点或总台账。"
+            "人工审阅当次差异与调用链，复用同一候选已核材料。已确认 Node 版本后，宿主烟测可直接用 node node_modules/vitest/vitest.mjs run --configLoader runner 加仓根测试文件。"
+            "needed 只能填真实命令描述，不能带运行器选项，不能把夹具当作测试入口。"
             "在本批唯一新增的台账锚点下，紧跟本批标题连续写证据，每个成员分别写一行，行首格式为 - 末级编号 具体结果及接收方 [证据](相对文件路径)。"
             "链接指向可核对的源码、测试、合同或原节点文件，使用相对台账的仓内 Markdown 文件链接，"
             "不指回台账自身。逐项写清实测和未验范围。仅当全部成员工程已验才能改本行工程状态为已验。"
-            "有外部或待决项写明各项缺口、依据及恢复条件，标外部或待决。不得改动其他行或更改原令分组。")
+            "交接前对照 result、矩阵本行末列和本批回执。"+statuses+"。"
+            "只有本地候选且本令所需的正式回读或接收证据仍缺时返回 external，记录缺口、责任方和恢复首项。"
+            "未解决的工程失败仍按 repair 或 handoff 处理。不得推断已验，不能用“候选”代替矩阵状态。"
+            "成员证据后单独一行写工程状态，例如「工程状态：外部。」或「工程状态：待决。」。外部或待决时本行待办可保留，校验一致后由程序同步；已验须自行逐成员核实并明示本行已验。不得改其他行或原令分组。"
+            "计划节点沿用六个二级标题，交接写入已有交付与接收栏。核对受改动影响的源码链接、行号标签与 #L 范围，"
+            "以实际实现和调用者为准。未入库的隔离日志只用行内代码标路径。")
 
 
 def checked_changes(session, result, after):
@@ -137,8 +147,7 @@ def validate_result(session, result, after):
     if not re.fullmatch(r"[a-z][a-z0-9-]{3,96}", result["receipt"]):
         raise Unsafe("missing-receipt")
     anchor = '<a id="' + result["receipt"] + '"></a>'
-    expected = {"candidate": "已验", "external": "外部", "decision": "待决"}
-    if result["result"] not in expected or not files:
+    if result["result"] not in ORDER_STATUS or not files:
         raise Unsafe("no-delivery-increment")
     issues = []
     if LOG not in files or LEDGER.read_text("utf-8").count(anchor) != 1:
@@ -149,7 +158,7 @@ def validate_result(session, result, after):
         issues.append("missing-evidence")
     if result["failed"]:
         issues.append("reported-failures")
-    if not re.fullmatch(r"(feat|fix|docs|refactor|test|chore)(\([\w-]+\))?: [\w 一-鿿、，。/.-]{4,115}", result["message"]):
+    if not SUBJECT.fullmatch(result["message"]):
         raise Unsafe("commit-subject")
     needed = list(dict.fromkeys(result["needed"]))
     verified_fixes.require_tests(state, files, needed)
@@ -174,7 +183,13 @@ def validate_result(session, result, after):
         if (result["result"] == "candidate" and order.get("actionDependencies")
                 and waiting_actions(order, table(), state.get("exhausted", {}))):
             issues.append("missing-action-prerequisite")
-        if order["status"] != expected[result["result"]]:
+        if "receipt-count" not in issues:
+            conclusion = verified_fixes.conclusion(LEDGER.read_text("utf8"), anchor)
+            if conclusion is not None and conclusion != ORDER_STATUS[result["result"]]:
+                issues.append("contradictory-receipt")
+        if result["result"] == "candidate" and result.get("blocked"):
+            issues.append("unresolved-member-block")
+        if order["status"] != ORDER_STATUS[result["result"]]:
             issues.append("order-status")
         if not set(order["files"]).issubset(files):
             issues.append("missing-owner-node")
@@ -185,8 +200,6 @@ def validate_result(session, result, after):
                 if not issues:
                     raise
                 issues.append("member-evidence-" + str(missing))
-        if issues:
-            raise ReceiptGap(issues)
     code = any(not path.endswith(".md") for path in files)
     if code:
         if METRICS not in files or not verified_fixes.covers_consumer(state, needed):
@@ -199,7 +212,10 @@ def validate_result(session, result, after):
                     raise Unsafe("missing-package-coverage")
         if packages and not any(n.startswith("cross ") for n in needed):
             raise Unsafe("missing-consumer-pair")
-    return files, plan_checks(state, files, needed)
+    gates = plan_checks(state, files, needed)
+    if issues:
+        raise ReceiptGap(issues)
+    return files, gates
 
 
 def phase_exit(state, code, requested):
@@ -596,7 +612,7 @@ def advance(session, snapshot):
                            blockers=remaining, watchScopes={}, repairInFlight=False,
                            orderContract=contract, files=[], gates=[], message=None, watch=[],
                            localFix=verified_fixes.claim(state, table(), key) if contract else None,
-                           priorValidation=state.get("verified", {}),
+                           priorValidation=state.get("verified", {}), scopeProof=None, localReview=None,
                            work="baseline", commit=None, candidate=snapshot, verified={}, writeRoots=None,
                            baselineLines=lines_for_recovery(snapshot))
     key = state["order"]
@@ -647,19 +663,53 @@ def advance(session, snapshot):
             session.checkpoint("local-fix-roots", "implement", writeRoots=roots)
             work_roots(session)
         if key not in (COVERAGE, REVIEW) and state.get("writeRoots") is None:
+            from commands import reviewed_roots
+            prior = reviewed_roots(state, snapshot, table()[key])
+            if prior and workspace() == snapshot:
+                session.checkpoint("verified-read-scope", "implement", status="RUNNING", writeRoots=prior,
+                                   scopeProof=dict(order=key, head=snapshot["head"], generation=state["generation"],
+                                                   contract=state["orderContract"], roots=prior, reviewed=True,
+                                                   candidate=snapshot["fingerprint"]))
+                work_roots(session)
+        if key not in (COVERAGE, REVIEW) and state.get("writeRoots") is None:
             session.checkpoint("select-write-roots", "implement", status="RUNNING")
             rows = table()
-            scope = ask(session, "仅只读研判本次工作令的必要写入目录，禁止改动。核验主仓两份规约、现行总计划授权、"
+            scope = ask(session, "仅只读研判本次工作令的必要写入目录，禁止改动。核对主仓两份规约和现行总计划中的目录权限边界、"
                         "台账原令 " + key + " 的所有末级交付项 " + "、".join(rows[key]["ids"]) +
-                        " 及调用链、测试、artifacts/appworks-iteration/state.json 的 value。"
+                        " 对应的入口和测试目录、artifacts/appworks-iteration/state.json 的 value。"
                         + action_notice(rows[key], rows, state.get("exhausted", {})) +
-                        "按 schema 返回 run、order、roots。notes 已有，无需列出。只列需要编辑的最小现有相对目录，"
+                        "主责文件 " + "、".join(rows[key]["files"]) + "。本次只核范围和目录，不在选目录阶段执行测试或重复实施审阅。"
+                        "按 schema 返回 run、order、roots。逐字核对当次 value.run 和 value.order，run 必须是 " +
+                        state["run"] + "，order 必须是 " + key + "。当前只读，无需列出 notes。只列必要的最小现有相对目录，"
                         "限 src 或 packages 的子目录、tests、docs、backend-api-contracts、config 及其子目录。"
                         "路径用 /，禁止根目录、工具及其他目录。", "scope.json")
-            if (scope["run"] != state["run"] or scope["order"] != key or not state["commandCount"]
-                    or workspace() != snapshot):
-                raise Unsafe("scope-drift")
-            session.update(writeRoots=scope["roots"])
+            if scope["run"] != state["run"]:
+                raise Unsafe("scope-run-mismatch")
+            if scope["order"] != key:
+                raise Unsafe("scope-order-mismatch")
+            if not state["commandCount"]:
+                raise Unsafe("scope-no-commands")
+            if workspace() != snapshot:
+                raise Unsafe("scope-workspace-drift")
+            roots = list(dict.fromkeys(scope["roots"]))
+            from commands import verified_roots
+            verified_roots(roots)
+            session.update(writeRoots=roots, scopeProof=dict(order=key, head=snapshot["head"],
+                           generation=state["generation"], contract=state["orderContract"],
+                           candidate=state["baseline"]["fingerprint"], roots=roots))
+        scope = state.get("scopeProof")
+        if scope and scope["order"] == key:
+            if (scope["head"] != state["baseline"]["head"] or scope["contract"] != state["orderContract"]
+                    or scope["roots"] != state.get("writeRoots")
+                    or scope["candidate"] != state["baseline"]["fingerprint"]):
+                raise Unsafe("scope-proof-drift")
+            if scope.get("reviewed"):
+                items = state["intakeReceiptRepair"]["inspected"][key]["targets"]
+                prompt += ("\n先核原台账 #appworks-intake-receipt-consistency-20261231 中本令的隔离反例。"
+                           "已核主文件 " + items[0] + " 和正式测试入口 " + items[1] +
+                           "。按原令全部成员做真实消费者回归，隔离试改未入仓，不能替代实测或签收。")
+            prompt += ("\n只读选目录已核本令、基线与范围。直接按所列目录检查真实实现、调用方、测试和缺口。"
+                       "规约及合同按要求读一次，原令已有证据按当次输入复核。无需另做全仓盘点或重选目录。")
         prompt += verified_fixes.apply_once(session, snapshot)
         if state.get("localFix") and not state.get("repairInFlight") and state["work"] == "implement":
             prompt += verified_fixes.review_scope(state)
@@ -700,8 +750,8 @@ def advance(session, snapshot):
             previous = state["failure"].get("issues", [])
             if not previous or not set(previous) <= {"missing-evidence", "missing-increment"}:
                 raise Unsafe("no-repair-increment")
-        verified_fixes.review_checkpoint(session, result, after)
         sources = watch(result.get("inputs", []))
+        verified_fixes.review_checkpoint(session, result, after)
         try:
             files, gates = validate_result(session, result, after)
         except (MissingMember, ReceiptGap) as gap:
@@ -717,6 +767,9 @@ def advance(session, snapshot):
                                files=changed(state["baseline"], after))
                 engineering_block(session, issues[0])
                 return
+        # Only after the original order, evidence, coverage and matrix have all passed.
+        if key not in (COVERAGE, REVIEW):
+            after, files, gates = verified_fixes.align_references(session, result, after, (files, gates))
         # Capture missing evidence as well as existing files before the gates.
         # A sample delivered during verification must be visible on resumption.
         external = {}
@@ -753,7 +806,7 @@ def advance(session, snapshot):
 
 INSTRUCTIONS = """仅接续本仓本次排定的一份工作令。用户一次性正式授权见 notes/plan-tree/00-appworks-plan.md 内 appworks-goal:start 和 appworks-goal:end，包含限制。先读取完整授权、AGENTS.md、ai-coding-kit/AGENTS.md、CONTRIBUTING.md、唯一总计划、notes/data-space-retirement-ledger.md 的矩阵和对应原批、artifacts/appworks-iteration/state.json 的 value 及原计划节点和合同。只处理 value.order，按该令正常、拒绝、反例、已验范围、接收人及恢复条件工作。先运行 git --no-optional-locks status --short --branch。先核实当前差异和上次证据，禁止重写中断现场。每次写前核 value.run 和 generation、epoch.json、control.json 仍健康且允许。不得操作调度、身份、任务、锁、运行状态、Git 索引或历史。绝不另开代理、启动监听、改 Java、操作生产、真实写入、审批、授权、对外发送、触发业务命令、接触凭据或绕开沙箱。禁止编辑 tools/appworks-iteration、其他工作所有的改动和不相关文件。禁止暂存、提交及推送。遇未知只查原次，不自动派发。禁止更改或跳过门禁。你只能在批准范围实施，一次交出一个可验证增量，无新证据不重做。
 控制器负责改前基线、按优先级合并阶段门禁、提交与推送。日常只做本批定向和实际影响范围验证，涉及按阶段合验的失败先看 value.phaseFailure 对照原批归属。你负责研读、按原主责节点明确工作令、定位并成组修复，先做反例、即时定向烟测和必要整改，记录实际调用、失败恢复、实服和待验状态。把主责、接收方及证据写入原节点和原台账。修改原有未提交文档时只能在不重叠的上下文加入本批独立段落。既有未提交源码、合同或配置不可改动。代码变更还须在 notes/ai-code-metrics.md 留真实度量。不得编造控制器尚未跑的验证或签收。不要运行全量。遇到接近上下文限制时先交接，在原记录写明未做项再退出。
-按照 schema 回应。run、order 使用实际值。result 用 candidate（已形成候选），external（仅外部条件），decision（须决定），repair（有新反例和明确修法）或 handoff（中断待续）。increment 说明实际交付差额，receipt 指向台账中本轮唯一新增的 HTML 锚点 id，message 用 fix: 中文说明 或 docs: 中文说明，说明仅用汉字、字母和数字，4 到 115 字。files 为相对本批初始状态实际改动的所有仓内相对路径，使用 /。verified 列实际通过项。failed 只列尚未解决的工程失败，此时返回 repair，禁止删除失败记录。已修复的失败在原台账写初次错误、整改和复验证据。缺服务条件的事项列入 blocked，不能用模拟通过替代服务验收。没有正式来源和实际调用方时，不增加孤立的产品适配器。evidence 列真实证据路径。blocked、reason、rootCause、fix、recommendation 为受阻事项和已确认根因、修复建议及下一步。external 和 decision 须分别把本工作令行工程状态改为外部或待决，inputs 填可检测的正式依据，限 backend-api-contracts、docs、notes、config、artifacts/acceptance 下的仓内文件相对路径。needed 列控制器须运行的适用命令，定向填 "focused tests/实际文件.test.ts"，公共重构填 "cross packages/实际包内.test.ts tests/实际消费.test.ts"，包内填 "@spark-appworks/实际包名 typecheck" 和 "@spark-appworks/实际包名 test:run"，按需填 generate:class-model-surface、verify:class-model、verify:lowcode-contracts、build、verify:dist。仅正式构建交付时成对填写 build 和 verify:dist。不得为普通批次申请构建或根门禁。不用填 verify、test:run、tree、verify:docs。各项只能列实际存在且已核实的路径。"""
+按照 schema 回应。run、order 使用实际值。result 用 candidate（全部成员工程已验，普通工作令的矩阵本行须为已验），external（仅外部条件），decision（须决定），repair（有新反例和明确修法）或 handoff（中断待续）。increment 说明实际交付差额，receipt 指向台账中本轮唯一新增的 HTML 锚点 id，message 用 fix: 中文说明 或 docs: 中文说明，用一个半角空格分隔冒号与说明。例如 fix: 核对原应用授权关系。只取标题，不带句号、引号或反引号，说明仅用汉字、字母和数字，4 到 115 字。files 为相对本批初始状态实际改动的所有仓内相对路径，使用 /。verified 列实际通过项。failed 只列尚未解决的工程失败，此时返回 repair，禁止删除失败记录。已修复的失败在原台账写初次错误、整改和复验证据。缺服务条件的事项列入 blocked，不能用模拟通过替代服务验收。没有正式来源和实际调用方时，不增加孤立的产品适配器。evidence 列真实证据路径。blocked、reason、rootCause、fix、recommendation 为受阻事项和已确认根因、修复建议及下一步。external 和 decision 须按成员说明明确外部或待决，inputs 填可检测的正式依据，限 backend-api-contracts、docs、notes、config、artifacts/acceptance 下的仓内文件相对路径。needed 列控制器须运行的适用命令，定向填 "focused tests/实际文件.test.ts"，公共重构填 "cross packages/实际包内.test.ts tests/实际消费.test.ts"，包内填 "@spark-appworks/实际包名 typecheck" 和 "@spark-appworks/实际包名 test:run"，按需填 generate:class-model-surface、verify:class-model、verify:lowcode-contracts、build、verify:dist。仅正式构建交付时成对填写 build 和 verify:dist。不得为普通批次申请构建或根门禁。不用填 verify、test:run、tree、verify:docs。各项只能列实际存在且已核实的路径。"""
 
 AUDIT = """本次只实施总目标第十二、十三节首次全项目对账与一次排令，禁止业务实施。按原编号、现行工作包、原批和证据逐项判断。tools/appworks-iteration/orders.py 的 plan_leaves() 提供从现行计划读取的所有末级编号和文件。查 20 包矩阵、追踪、各项前置及接收，已有结论只复用有效证据。矩阵发生实质失配只交付只读差距和所需决定。请将核查结论和唯一工作令表加入 notes/data-space-retirement-ledger.md 的 G2 本地工作令队列下，按下列格式以独立段落插入，表首尾不放其他正文。表中不得出现例行占位项。
 <!-- iteration:orders -->

@@ -262,7 +262,12 @@ def work_roots(session):
     requested = session.state.get("writeRoots")
     if requested is None:
         raise Unsafe("missing-order-roots")
-    paths = [notes]
+    return [notes, *verified_roots(requested)]
+
+
+def verified_roots(requested):
+    """Validate an entire read-only scope response before persisting any directory."""
+    paths = []
     for name in requested:
         if (not re.fullmatch(r"(?:(?:src|packages)/[\w@.-]+|tests|docs|backend-api-contracts|config)(?:/[\w@.-]+)*", name)
                 or any(part in (".", "..", "node_modules", "dist", "generated") or part.startswith(".")
@@ -274,6 +279,33 @@ def work_roots(session):
         if path not in paths:
             paths.append(path)
     return paths
+
+
+def reviewed_roots(state, snapshot, row):
+    """Reuse a prior read-only review only while every inspected input remains byte-identical."""
+    from policy import signature
+    record = state.get("intakeReceiptRepair") or {}
+    evidence = record.get("inspected", {}).get(state["order"])
+    if (not evidence or state.get("work") != "implement" or state.get("repairInFlight")
+            or state.get("baseline") != snapshot or snapshot["changes"] or row["status"] != "待办"
+            or record.get("inspectedEnvironment") != signature(state["environment"])
+            or record.get("admittedVersion") != state["controllerVersion"]
+            or record.get("queue") != state["queueVersion"] or record.get("newGoal") != state["goal"]
+            or evidence.get("owners") != row["ids"] or evidence.get("owners") != state["members"]
+            or record.get("inspectedHashes", {}).get(state["order"]) != signature(evidence)):
+        return None
+    source, test = evidence["targets"]
+    if (not source.startswith("src/") or not source.endswith(".ts") or not test.startswith("tests/")
+            or not test.endswith(".test.ts") or not {source, test, *row["files"]} <= evidence["inputs"].keys()):
+        return None
+    for name, expected in evidence["inputs"].items():
+        path = ROOT / name
+        if (not path.is_relative_to(ROOT) or path.resolve() != path or not path.is_file()
+                or digest(path.read_bytes()) != expected):
+            return None
+    roots = [Path(name).parent.as_posix() for name in (source, test)]
+    verified_roots(roots)
+    return roots
 
 
 def ask(session, prompt, schema, write=False):
@@ -296,8 +328,12 @@ def ask(session, prompt, schema, write=False):
             "-c", "model_reasoning_effort=" + effort, "exec", "-C", str(roots[0]), *extra,
             "--ephemeral", "--sandbox", "workspace-write" if write else "read-only",
             "--json", "--output-schema", str(HERE / schema), "-"]
+    start, clock = now().isoformat(), monotonic()
     code, out, err = execute(session, args, prompt.encode(), cwd=roots[0])
-    session.update(modelExit=code)
+    timing = dict(order=session.state["order"], generation=session.state["generation"],
+                  step=schema, started=start, finished=now().isoformat(), seconds=round(monotonic() - clock, 2),
+                  exit=code)
+    session.update(modelExit=code, modelTimings=[*session.state.get("modelTimings", [])[-23:], timing])
     if code != 0:
         raise failure(err + out)
     messages = []
@@ -326,7 +362,9 @@ def ask(session, prompt, schema, write=False):
                     codes=re.findall(r"(?i)(?:0x[0-9a-f]{8}|error \d{1,6}|CreateProcess\w*|denied|timeout|sandbox|not found|拒绝访问|找不到)", output)[:8]))
         if item.get("type") == "agent_message":
             messages.append(item["text"])
-    session.update(modelExit=code, commandCount=count, turnCompleted=completed, kinds=sorted(categories),
+    timing = dict(timing, commands=count, failedCommands=len(errors))
+    session.update(modelTimings=[*session.state["modelTimings"][:-1], timing],
+                   modelExit=code, commandCount=count, turnCompleted=completed, kinds=sorted(categories),
                    commandErrors=errors[-5:])
     if count == 0 and errors and all(any(code.lower() == "sandbox" for code in e["codes"]) for e in errors):
         raise Temporary("sandbox")

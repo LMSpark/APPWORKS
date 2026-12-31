@@ -11,6 +11,9 @@ import tempfile
 from time import sleep
 import uuid
 
+# A fresh process marks a new wake. Each order still acquires a separate lease and run.
+WAKE = uuid.uuid4().hex
+
 ROOT = Path("D:/SPARK_AppWorks")
 HERE = Path(__file__).resolve().parent
 DATA = ROOT / "artifacts/appworks-iteration"
@@ -255,6 +258,7 @@ class Session:
         self.recover = bool(epoch["pids"] or source != "state" or self.state["lease"]
                             or self.state["generation"] != epoch["generation"])
         self.identity = dict(run=uuid.uuid4().hex, generation=epoch["generation"] + 1)
+        self.assigned = self.state["order"]
         self.child = None
         self.state.update(self.identity, previousStep=self.state["step"], lease=None, started=now().isoformat())
         self._stamp()
@@ -292,7 +296,13 @@ class Session:
     def checkpoint(self, step, following, **changes):
         self.update(step=step, next=following, checkpoint=dict(step=step, at=now().isoformat(),
                     run=self.identity["run"]), **changes)
-        event = dict(self.identity, time=now().isoformat(), step=step, order=self.state["order"])
+        if self.state["order"] != "00":
+            self.assigned = self.state["order"]
+        self._event(step)
+
+    def _event(self, step, **detail):
+        event = dict(self.identity, wake=WAKE, time=now().isoformat(), step=step,
+                     order=self.state["order"], **detail)
         log = self.folder / "events.jsonl"
         if log.exists() and log.stat().st_size >= 512000:
             replace_file(log, log.with_suffix(".old"))
@@ -346,3 +356,11 @@ try {
         self.state.update(lease=None, child=None, finished=now().isoformat())
         save(self.folder, self.state)
         atomic(self.epoch, dict(self.identity, pids=[]))
+        # Exit metadata is diagnostic. The durable checkpoint always remains authoritative.
+        status, last = self.state["status"], self.state["step"]
+        error = self.state.get("error")
+        if error not in ("scope-run-mismatch", "scope-order-mismatch", "scope-no-commands",
+                         "scope-workspace-drift", "commit-subject", "candidate-changed-during-test"):
+            error = None
+        self._event("lease-finished", status=status, last=last, reason=error or last, assigned=self.assigned,
+                    head=self.state.get("localHead"))

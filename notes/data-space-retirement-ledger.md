@@ -4237,3 +4237,22 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 - 03-02-03-01 的蓝图回读模块向根入口平铺九项。候选命令结构改由实际生成命令的[替换计划](../packages/spark-project-model/src/io/blueprint-replacement.ts)维护，[原值与编辑许可预检](../packages/spark-project-model/src/io/blueprint-batch-readback.ts)和[保存回执](../packages/spark-project-model/src/io/blueprint-save-receipt.ts)使用同一合同。原公开名称、普通与混合批预检和派发后只读核验不变。工作区文件超限一行，操作消息队列随[消息定义](../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-shared.ts)管理，保留原修订号与同步撤下过期确认的行为。
 - 01-01-04-02-03 的企业登记页测试超限二十九行。将新增及恢复直授、原企业简称复查十例按原文并入[授权恢复](../tests/runtime/application/enterprise-regist-manager/enterprise-grant-recovery.test.ts)，共用[页面夹具](../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.fixture.ts)定位展示行。改后重新收集原三个文件，不能用拆分前的结果代替。
 - [前端消费清单](../backend-api-contracts/appworks-consumer-ledger.json)未跟上消费侧代码，按正式生成器重新取数并校验，保留端点原始合同。没有修改 Java 或放宽基线。按原令保留正式服务、审批路径和企业接收条件，最终工程结果以同一候选阶段回执为准。
+
+<a id="appworks-intake-receipt-consistency-20261231"></a>
+#### 同一次接入的回执状态纠偏
+
+原六令的九份修复均取得三端逐笔回读。字典提交 `6d8cd45b1e01c62980883ade3269d9d2544c9519` 实测跨层 32 与 80 例，包内 153 例。流程事件提交 `e4f386958861ea3ee4f97f5a0cd9cd0b119d8811` 实测跨层 149 与 220 例，组件包 542 例。两组各自的包类型、计划树和文档检查通过。包内测试含跨层的对应文件，不累计重复用例。以上是工程证据，原服务核验、实际接收和签收仍按各令取证。
+
+第 195、199 代的交接把外部结论写入段落或把候选当作工程状态。第 202 代选目录失败时只留有 scope-drift 和命令错误类别，不能据此判定身份不一致的具体原因。第 204 代实施模型约用 13 分 14 秒，退出后标题格式校验未通过。这段时间含研读、编辑、即时烟测和交接，并非都花在测试上。原 11 令在提交 `0656936f73a9f0cf39e65c0ef6f40320419c8b44` 的阶段门禁和全量测试通过，实收 22123 例。直授与撤销定向 217 例，蓝图消费者 183 例，跨层 32 与 132 例，包内 508 例。全量与定向有重合，分别记录。原第 207 代的门禁失败及合并整改归属沿用原交接。
+
+本次按用户要求在上述交付干净退出后，由原专门维护令纠正[普通令交接](../tools/appworks-iteration/delivery.py)及[回执核对](../tools/appworks-iteration/verified_fixes.py)，补[回归](../tools/appworks-iteration/test_recovery.py)。沿用原接入纠偏预算。原 173 份工作令和 263 项成员、授权版本、业务预算与独占执行约束不变。中断时核对 `artifacts/appworks-iteration/correction-local-receipt-20261231.json`、当前代次和候选，按原门禁接续。退出条件为控制程序回归、计划树与文档检查通过，原委托范围及队列不变，由唯一任务加载并完成提交和三端回读。
+
+- candidate 只接收逐成员工程已验且矩阵已验的交接。出现“候选”、缺成员证据或结论冲突均不提升。仅在本次身份、版本、工作令、覆盖、成员、真实增量、证据、缺口与恢复输入一致时，将本令待办同步为明确声明的外部或待决。格式不合格的标题只从已核工作令成员名称及文件种类产生。校正后重新核原候选和门禁。只校正能确认原文及位置的源码链接和追加交接标题，疑义留给原计划树核查。
+- 选目录和实施均核本次身份。下面三组提前审阅只用于定位，不计入工作令完成数。主文件与测试文件、相关输入、规约、主责、环境和授权均未变化时，只复用核过的最小现有目录，所有操作仍由原令独立领取和校验。发生变化则重新审阅。实施模型继续负责完整业务判断、正式回归用例和即时验证。
+- 原事件记录中增加进程唤醒标记，逐令独立记录代次、执行标识和退出状态。模型选择目录、实施和程序验证分段计时，根检查失败记录可确认的最后子命令。只登记脱敏结果，不保留原始模型文本。
+
+以下隔离反例使用当前源码，传输由夹具接替。内存试改仅验证修法方向，不计入主仓工程交付。后续按原次序在主责落正式用例，核同一原查询、迟回、新实例和相邻消费者。
+
+- 01-01-05-01、01-01-05-03 在[个人入口](../src/platform-adapters/application-access/blueprint-navigation-authorization.ts)核原菜单和正式节点。真实 wire 解码与蓝图转换后，菜单无 pid 且叶节点 prowid 被裁剪，配置与原生入口均返回许可，已知维护祖先时则拒绝。试验把祖先的父键证据核对同样用于叶节点，两项均改为拦截，显式根与正常父链仍可用。[入口用例](../tests/runtime/auth-nav/navigation/navigation-entry-identity.test.ts)补验装配前后、零发布请求、同级和独立重开，同步[发布消费者](../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts)。保留正式根语义。
+- 01-01-05-02-01、01-01-05-02-02 在[原生工作 Plan 装配](../src/platform-adapters/data-space/runtime.ts)核基础环境和按调用注入。D99 同人同应用，原入口通过两次复核后仅令 workingSource 失效。真实 DataSpaceRuntimeApi 仍向测试传输派发一次 GetData，原调用守卫执行零次。请求在途时再失效也错误采用一行。试验仅在原生工作分支交付前绑定原调用查询守卫，失效零派发，在途失效拒收零行，正常与新开各收一行。用[场景夹具](../tests/runtime/data-space/runtime-scenario-loader.fixture.ts)覆盖已发迟回、新实例和原稿保留，发布页已有独立守卫，禁止重复绑定。核基础装配必需依赖和可选项的不同失败行为。
+- 01-03-01-01、01-03-01-02 在[建设入口](../src/views/features/application/application-function-management/ui/use-application-function-node-data.ts)核操作人与建设目录。真实成员 DataView 分别将 UserIdField 设为 invisible、masked，均向用户目录派发一次含原值的过滤查询。按原行捕获字段读权后两项均零派发，正常一次，空成员零次。目录查询期间撤权或替换原成员查询时，原代码仍返回候选可用，交付前复核原行可分别拦截。用[真实页面入口](../tests/app/features/application/application-function-management/application-function-page-entry.entry-and-data-space.test.ts)补验迟回、切节点失败和上次候选撤下，保留草稿，核人工与 AI 消费同一正式目录和版本。

@@ -103,10 +103,12 @@ def member_prompt(state):
             "在本批唯一新增的台账锚点下，紧跟本批标题连续写证据，每个成员分别写一行，行首格式为 - 末级编号 具体结果及接收方 [证据](相对文件路径)。"
             "链接指向可核对的源码、测试、合同或原节点文件，使用相对台账的仓内 Markdown 文件链接，"
             "不指回台账自身。逐项写清实测和未验范围。仅当全部成员工程已验才能改本行工程状态为已验。"
-            "交接前对照 result、矩阵本行末列和本批回执。"+statuses+"。"
+            "逐成员只写事实、证据和待核条件。结论以结构化 result 为准，"+statuses+"。"
             "只有本地候选且本令所需的正式回读或接收证据仍缺时返回 external，记录缺口、责任方和恢复首项。"
             "未解决的工程失败仍按 repair 或 handoff 处理。不得推断已验，不能用“候选”代替矩阵状态。"
-            "成员证据后单独一行写工程状态，例如「工程状态：外部。」或「工程状态：待决。」。外部或待决时本行待办可保留，校验一致后由程序同步；已验须自行逐成员核实并明示本行已验。不得改其他行或原令分组。"
+            "本批不要在回执写工程状态。external 或 decision 只在返回值填一次结论，blocked 和 inputs 分别写真实缺口与正式来源。"
+            "本行待办保持原样，程序核完后生成矩阵与回执的待证状态。已验仍须逐成员确认证据并明确将本行标为已验，禁止自动提升。"
+            "不得改其他行或原令分组。"
             "计划节点沿用六个二级标题，交接写入已有交付与接收栏。核对受改动影响的源码链接、行号标签与 #L 范围，"
             "以实际实现和调用者为准。未入库的隔离日志只用行内代码标路径。")
 
@@ -187,6 +189,8 @@ def validate_result(session, result, after):
             conclusion = verified_fixes.conclusion(LEDGER.read_text("utf8"), anchor)
             if conclusion is not None and conclusion != ORDER_STATUS[result["result"]]:
                 issues.append("contradictory-receipt")
+        if not verified_fixes.regression_covered(state, files, needed):
+            issues.append("missing-reviewed-regression")
         if result["result"] == "candidate" and result.get("blocked"):
             issues.append("unresolved-member-block")
         if order["status"] != ORDER_STATUS[result["result"]]:
@@ -707,7 +711,10 @@ def advance(session, snapshot):
                 items = state["intakeReceiptRepair"]["inspected"][key]["targets"]
                 prompt += ("\n先核原台账 #appworks-intake-receipt-consistency-20261231 中本令的隔离反例。"
                            "已核主文件 " + items[0] + " 和正式测试入口 " + items[1] +
-                           "。按原令全部成员做真实消费者回归，隔离试改未入仓，不能替代实测或签收。")
+                           "。输入指纹与已复现的本地缺陷一致。优先将原反例固化为正式测试，先跑修前失败，再修源码并跑同例和真实消费者。"
+                           "记录修前、修后实测文件及结果，把新增或修改过的实际测试入口列入 focused。测试文件已满可在同目录新增。"
+                           "只改文档或只跑原绿例无法接收。反例若被上游拦截，按 handoff 交出新增的可复核反证，不能制造无意义差异。"
+                           "按原令核全体成员，隔离试改未入仓，不能替代正式回归或签收。")
             prompt += ("\n只读选目录已核本令、基线与范围。直接按所列目录检查真实实现、调用方、测试和缺口。"
                        "规约及合同按要求读一次，原令已有证据按当次输入复核。无需另做全仓盘点或重选目录。")
         prompt += verified_fixes.apply_once(session, snapshot)

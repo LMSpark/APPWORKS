@@ -284,7 +284,7 @@ def verified_roots(requested):
 def reviewed_roots(state, snapshot, row):
     """Reuse a prior read-only review only while every inspected input remains byte-identical."""
     from policy import signature
-    record = state.get("intakeReceiptRepair") or {}
+    record = state.get("receiptSingleResult") or state.get("intakeReceiptRepair") or {}
     evidence = record.get("inspected", {}).get(state["order"])
     if (not evidence or state.get("work") != "implement" or state.get("repairInFlight")
             or state.get("baseline") != snapshot or snapshot["changes"] or row["status"] != "待办"

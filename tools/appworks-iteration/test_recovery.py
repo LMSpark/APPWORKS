@@ -1526,7 +1526,8 @@ class Recovery(unittest.TestCase):
         self.assertNotIn("candidate（已形成候选）", delivery.INSTRUCTIONS)
         for result, label in (("candidate", "已验"), ("external", "外部"), ("decision", "待决")):
             self.assertIn(f"{result} 对应{label}", prompt)
-        self.assertIn("工程状态：外部。", prompt)
+        self.assertIn("本批不要在回执写工程状态", prompt)
+        self.assertIn("本行待办保持原样", prompt)
         self.assertIn("六个二级标题", prompt)
         self.assertIn("#L", prompt)
         self.assertEqual(row["status"], "待办")
@@ -1575,7 +1576,8 @@ class Recovery(unittest.TestCase):
                            modelExit=0, commandCount=2, turnCompleted=True, environment={"node": "known"},
                            orderContract=delivery.order_contract(rows, key))
             for outcome, status in (("external", "外部"), ("decision", "待决")):
-                ledger.write_bytes(text.replace("LABEL", status).replace("\n", "\r\n").encode())
+                draft = text.replace("工程状态：LABEL。\n", "")
+                ledger.write_bytes(draft.replace("\n", "\r\n").encode())
                 before = snapshot()
                 row["status"] = "待办"
                 result = dict(session.identity, order=key, result=outcome, files=files, needed=[], failed=[],
@@ -1777,6 +1779,39 @@ class Recovery(unittest.TestCase):
                 self.assertIsNone(commands.reviewed_roots(state, before, row))
             (self.dir / files[-1]).write_bytes(b"changed")
             self.assertIsNone(commands.reviewed_roots(state, before, row))
+
+    def test_ordinary_generated_conclusion_is_scoped_and_does_not_promote(self):
+        start = '| 01 | 01 02 | 待办 |\n<a id="new-proof"></a>\n### 结果\n- 02 evidence\n- 01 proof\n'
+        end = '附记\n<a id="different"></a>\n- 02 elsewhere\n工程状态：已验。\n'
+        before = start + end
+        generate = verified_fixes.external_status
+        args = dict(key="01", receipt="new-proof", members=["01", "02"])
+        after = generate(before, status="待决", **args)
+        self.assertEqual(after, start.replace("待办", "待决") + "工程状态：待决。\n" + end)
+        self.assertIsNone(generate(before, status="已验", **args))
+        self.assertIsNone(generate(after, status="待决", **args))
+        for wrong in (start.replace("待办", "已验"), start.replace("02 evidence", "03 evidence"),
+                      start + "工程状态：已验。", start + "- 01 duplicate", start + "工程状态＝待决"):
+            self.assertIsNone(generate(wrong, **args))
+
+    def test_ordinary_unchanged_reviewed_failure_requires_real_source_and_focused_test(self):
+        source, test, other = "src/app/owner.ts", "tests/app/old.test.ts", "tests/app/new.test.ts"
+        for name in (source, test, other):
+            path = self.dir / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(name, encoding="utf8")
+        state = dict(order="01", members=["01"], scopeProof=dict(reviewed=True, order="01"),
+                     receiptSingleResult=dict(inspected={"01": dict(owners=["01"], targets=[source, test])}))
+        covered = verified_fixes.regression_covered
+        with patch.object(verified_fixes, "ROOT", self.dir):
+            self.assertTrue(covered({}, ["notes/info.md"], []))
+            for changed in (["notes/info.md"], [source], [test], [source, other]):
+                self.assertFalse(covered(state, changed, ["focused " + test]))
+            self.assertTrue(covered(state, [source, test], ["focused " + test]))
+            self.assertTrue(covered(state, [source, other], ["focused " + other]))
+            self.assertFalse(covered(dict(state, members=["02"]), [source, test], ["focused " + test]))
+            (self.dir / source).unlink()
+            self.assertFalse(covered(state, [source, test], ["focused " + test]))
 
     def test_local_only_explicit_external_can_leave_pending(self):
         order = "| 01 | 01 02 | 01 | work | - | 2 | 待办 |"

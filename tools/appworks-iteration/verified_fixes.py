@@ -322,14 +322,50 @@ def conclusion(text, anchor):
     return labels[0] if count == 1 and len(labels) == 1 else ""
 
 
-def external_status(text, receipt, key, status="外部"):
+def regression_covered(state, files, needed):
+    """Only proven local counterexamples require their implementation and a changed, collected suite."""
+    scope = state.get("scopeProof") or {}
+    if not scope.get("reviewed"):
+        return True
+    record = state.get("receiptSingleResult") or state.get("intakeReceiptRepair") or {}
+    proof = record.get("inspected", {}).get(state["order"])
+    if not proof or scope["order"] != state["order"] or proof["owners"] != state["members"]:
+        return False
+    source, test = proof["targets"]
+    if source not in files or not (ROOT / source).is_file():
+        return False
+    covered = {path for gate in needed if gate.startswith(("focused ", "cross ")) for path in gate.split()[1:]}
+    return any(name.endswith(".test.ts") and name in covered and Path(name).parent == Path(test).parent
+               and (ROOT / name).is_file() for name in files)
+
+
+def external_status(text, receipt, key, status="外部", *, members=None):
     """A pending row may become blocked only. Never infer acceptance from a candidate."""
     if status not in ("外部", "待决"):
         return None
     anchor = '<a id="' + receipt + '"></a>'
     if text.count(anchor) != 1:
         return None
-    if conclusion(text, anchor) != status:
+    stated = conclusion(text, anchor)
+    if stated is None and members:
+        start = text.index(anchor) + len(anchor)
+        tail = text[start:]
+        header = re.match(r"\A\s*#{1,6} [^\n]*(?:\n|$)", tail)
+        start += header.end() if header else 0
+        body = re.split(r"(?m)^[ \t]*(?:<a id=|<!--|#{1,6} )", text[start:], maxsplit=1)[0]
+        if "工程状态" in body:
+            return None
+        ends = []
+        for member in members:
+            matches = list(re.finditer(r"(?m)^[-*] +\x60?" + re.escape(member) + r"\x60? +[^\r\n]+", body))
+            if len(matches) != 1:
+                return None
+            ends.append(matches[0].end())
+        position = start + max(ends)
+        newline = "\r\n" if "\r\n" in text else "\n"
+        text = text[:position] + newline + "工程状态：" + status + "。" + text[position:]
+        stated = conclusion(text, anchor)
+    if stated != status:
         return None
     lines = [line for line in text.splitlines() if line.startswith("| " + key + " |")]
     if len(lines) != 1 or not lines[0].endswith("| 待办 |"):
@@ -359,7 +395,8 @@ def reconcile_receipt(session, result, after, gap):
         return None
     receipt = result["receipt"]
     raw = LEDGER.read_bytes()
-    revised = external_status(raw.decode("utf8"), receipt, state["order"], ORDER_STATUS[result["result"]])
+    revised = external_status(raw.decode("utf8"), receipt, state["order"], ORDER_STATUS[result["result"]],
+                              members=order["ids"])
     if revised is None or digest(raw) != after["changes"][LOG]:
         return None
     check_members(state, '<a id="' + receipt + '"></a>', order)

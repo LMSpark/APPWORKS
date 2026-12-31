@@ -35,6 +35,17 @@
 
 ## 验收标准
 
+### Excel 原件复查的四个反例（2026-12-31，已复现，待修复）
+
+按 Excel 版式与规则、正式导入两项成组接收。见[本地复现记录](../data-space-retirement-ledger.md#appworks-review-paths-20261231)和[业务页复查夹具](../../tests/runtime/page/semi-structured/excel-import/excel-import-formal-editor.input.test.ts#L335)。以下均为受控响应，未验实际逐行写入。
+
+1. **首次发送前撤权。** 单行和分页确认后，在第二次读取模板摘要时撤销个人菜单许可，字节和会话不变。[输入复查](../../src/platform-adapters/resources/semi-structured/excel-import/input-review.ts#L148)后两路都拒绝了结果，但[首次预览](../../src/platform-adapters/resources/semi-structured/excel-import/layout-preview.ts#L105)各已交出一次文件。退出时在统一发送边界复核本人入口和原行，首次预览与补读请求均为零。失败定位保留同一保护，首次已发后才撤权时只阻断后续补读。
+2. **未选来源节点。** 在[原目标复查](../../src/platform-adapters/resources/semi-structured/excel-import/business-import.ts#L130)读完原登记后，第二次读模板期间依次单独模拟目标从 L3 换至 L4、分表行数从 2 变为 3、目标拒读。三次仍交出旧的精确结果。退出时按原凭据独立重读原批、各分表和可见目标，拒绝过时结果。开始前已换批仍只核文件，期间换批不得降级交付。分页固定原选页，复核可见总数和有序键，只询问一次。禁止重发。
+3. **运行条件覆盖。** 保存节点无过滤，提交和复查使用相同的 `db@orders` 条件，限定 `order_id` 等于另一键。单行和分页仍返回已复查。[来源定位](../../packages/spark-batch/src/excel-import/source-position.ts#L169)须取得原次运行输入，核实际过滤能否改变明细。不能证明同源时上传前拒绝定位。复验即时配置、无关表参数和[失败定位的既有保护](../../packages/spark-batch/src/excel-import/import-reply.ts#L75)。
+4. **扫描提前结束。** 普通网格第 7、8 行同键，明细区至第 8 行，高亮仅到第 7 行，无空行停止或锚点。单行认定第 7 行，分页交出唯一键。[扫描逻辑](../../packages/spark-batch/src/excel-import/source-position.ts#L103)对普通和补读网格均须证明已读至边界或合法停止。空行按完整原格判断，填充值不计，锚点在该行高亮前判定。复验[单行与分页](../../packages/spark-batch/src/tests/source-position.test.ts#L6)均拒绝不完整来源，完整重复键不进入目标查询，合法空行和停止锚点仍可定位。
+
+批量数据负责人须将上述反例固化为回归，联验公共包、原业务动作和接收视图。仅凭同键和同批可见性不能确认逐行写入。部分成功、失败及未知项按[批量结果合同](03-07-05-02-batch-results.md#验收标准)分别取证。
+
 第 934 批（03-07-01-04）。[点击历史记录](../../src/views/features/data-platform/semi-structured/pdf-inspect/ui/script.js#L39)时把触发行交给[本实例宿主](../../src/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-list-page.vue#L335)，只在原视图中核同一行对象，再按原查询核任务、请求和规则。即使所有字段相同，[已刷新旧行及复制行](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-inspect-formal-editor.test.ts#L460)均不查询结果。在挂载页面点击标准表格行，核[只读明细](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-inspect-formal-editor.test.ts#L483)实际收到原文件与规则结果，未命中保留 false。
 
 第 933 批（03-07-01-04）。[历史明细](../../src/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-list-page.vue#L228)核原历史行、请求、任务及服务显式返回的规则键。选中后再核本次读取，刷新历史或结果即[撤下失效明细](../../src/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-list-page.vue#L209)。[冷恢复](../../src/platform-adapters/resources/semi-structured/pdf-inspect/init-command.ts#L386)只用本次读取，选中后和清理定位前复核，原查询失效保留定位，单独清理失败保留有效展示。覆盖[历史错规则和刷新](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-inspect-formal-editor.test.ts#L414)、[同键抢先返回与选中后替换](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-execution-resources.test.ts#L156)、[原请求错规则](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-execution-resources.test.ts#L77)。未回显规则时只核任务双键，不据此确认实际版本。

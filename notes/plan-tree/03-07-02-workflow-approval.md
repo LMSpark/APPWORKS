@@ -28,6 +28,21 @@
 
 ## 验收标准
 
+### 普通节点删除与在途执行（2026-12-31，已复现，待修复）
+
+技术工作流定义和触发退役两项共同核对。[节点删除夹具](../../tests/runtime/page/structured-config/workflow/graph-layout/workflow-node-removal.test.ts#L62)固定定义 W1、节点 A 和布局，分别放入 READY、RUNNING、暂存后新增的 RUNNING，或令历史查询拒读。[删除提交](../../src/platform-adapters/resources/structured-config/workflow-definition/node-removal.ts#L196)只重查设计依赖，四例均未读实例，模拟数据库保存各 5 次、布局上传各 1 次。另一流程 W2 的在途实例作为对照。
+
+流程设计负责人须从运行历史的正式来源按原定义键核查，暂存后在首次写入前复核。缺权、未读全或发现受影响的在途实例时，两种写入均为零，已暂存修改可取消。仅 W2 在途且其余条件满足时允许 W1 正常办理。状态或版本变更路径的既有检查不能代替节点删除验证。整流停发、并发新到与保留记录由[运行方另行取证](03-07-06-02-process-instance.md#验收标准)。
+
+### 普通审批的实例绑定（2026-12-31，已复现，待修复）
+
+审批模型、办理监控及原办理恢复三项共同核对。保持原视图、步骤和待办不变，只改变独立读取的实例模型键 `WFMID`、业务行键 `BusTblObjID` 或撤回实例读权。
+
+- [决定派发前](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/command/handling-waiting.ts#L109)核提交、退回、强制退回、退回发起人。[命令装配夹具](../../tests/runtime/page/structured-config/workflow/flow-run-page/command/flow-run-command-binding.test.ts#L709)中 12 个反例均未重读实例且各派发一次。退出时按原实例键从正式视图无缓存重查并核对原绑定，反例均零派发，无未知或残留待交。四个未变对照仍各派发一次。
+- [普通分支复核](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/query/handling-readback.ts#L147)保留后继 S2 可读，只变更原实例。[移动端回执丢失夹具](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L1148)三例仍展示 S2，均保留未知且未重发。退出时先独立核原实例，换绑或拒读不展示后继。恢复可读后只核原次，派发总数仍为一。普通分支不得套用结束态判定。
+
+流程业务负责人接收[反例与对照](../data-space-retirement-ledger.md#appworks-review-paths-20261231)，分别补命令装配和页面回归。正式并发唯一生效、后继签收及原业务继续办理按[双方查证合同](03-07-07-02-decision-tracking.md#验收标准)另验。
+
 第 1064 批（03-07-02-04，工作台原行交接）。用实际工作台验证待办行键重复、捕获后出现冲突标识时原跳转失效，保持正常的待办、详情和移动入口，寻址不授予办理资格。[原行证明](../../src/platform-adapters/resources/system/workflow/manage/flow-workbench/flow-workbench-row.ts#L48)在捕获和跳转前核对标识字段集合，并同时检查同页其他行的查询键和原生键。[挂载反例](../../tests/runtime/page/structured-config/workflow/flow-workbench-page.test.ts#L122)验证另一行占用同键或捕获后新增冲突别名时，原证明失效且不调用路由跳转。仅核对当前页，目标页仍须独立查询本人原待办。
 
 第 1063 批（03-07-02-01，执行图完整性）。验证单节点及整流输入打开、派发前独立复读和来源核验。即使行值相同，缺正式总数也须拒绝执行，保留已暂存输入。完整同值刷新可继续，结果未知不得重发。[分页查询](../../packages/spark-data/src/query/formal-owner/query/query-resource.ts#L101)在执行图装配前拒绝缺失总数的响应，保留行数不能充当总数证明。[打开输入](../../tests/runtime/page/structured-config/workflow/trigger/workflow-execution-runtime.test.ts#L9)分别核对单节点和工作流启动参数，未生成命令行。[派发前](../../tests/runtime/page/structured-config/workflow/trigger/workflow-execution-runtime.test.ts#L20)分别核对连线和模型字段，失败时未发出执行请求，恢复正式总数后显式提交原输入仅派发一次。以上为本地夹具证据。

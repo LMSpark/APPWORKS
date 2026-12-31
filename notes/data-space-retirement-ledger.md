@@ -244,7 +244,7 @@
 | 04-02-01-03 | 04-02-01-03 04-02-01-04 | 01 04 19 | [双企业对象引用](plan-tree/04-02-01-runtime-inputs.md#04-02-01-03)　接收人只见本人当前获准的目标与动作<br>[缺失与释放](plan-tree/04-02-01-runtime-inputs.md#04-02-01-04)　缺可选设备只停设备区。缺编辑视图时若另有获准详情视图仍可读 | 04-02-01-01 | 2 | 已验 |
 | 04-02-02 | 04-02-02 04-02-03 | 01 04 | [页面与组件组织](plan-tree/04-02-bindings.md#04-02-02)　列表、详情和表单按绑定消费同次状态，不同视图各自保留选择和草稿<br>[数据查询与展示](plan-tree/04-02-bindings.md#04-02-03)　页面按本次结果展示已读范围、空记录、字段限制及可办动作 | - | 2 | 已验 |
 | 04-03-01 | 04-03-01 04-03-02 04-03-03 | 01 20 | [事件与动作配置](plan-tree/04-03-actions.md#04-03-01)　经本次视图只提交已核改项，按原操作分项回送状态及可用结果<br>[页面入口与交接](plan-tree/04-03-actions.md#04-03-02)　后继页按来源、范围、模型和正式键重新查询，原调用按声明接收选择、取消、提交或确认结果<br>[退出、取消与恢复](plan-tree/04-03-actions.md#04-03-03)　获准人员在原范围查原次、按键重读、恢复下游或继续待核 | - | 2 | 已验 |
-| 05-01-01 | 05-01-01 05-01-02 | 01 20 | [组件能力管理](plan-tree/05-01-catalog.md#05-01-01)　人员和 AI 按一致目录选型，页面按实际能力发布绑定<br>[复用与实例隔离](plan-tree/05-01-catalog.md#05-01-02)　同次同绑定同步，多页多次各自维护焦点、选择、编辑与反馈 | - | 2 | 待办 |
+| 05-01-01 | 05-01-01 05-01-02 | 01 20 | [组件能力管理](plan-tree/05-01-catalog.md#05-01-01)　人员和 AI 按一致目录选型，页面按实际能力发布绑定<br>[复用与实例隔离](plan-tree/05-01-catalog.md#05-01-02)　同次同绑定同步，多页多次各自维护焦点、选择、编辑与反馈 | - | 2 | 已验 |
 | 05-01-03-01 | 05-01-03-01 05-01-03-03 | 01 20 | [明确标准组件合同](plan-tree/05-01-03-standard-components.md#05-01-03-01)　配置页和 Vue 页可使用一致的属性、状态和事件语义<br>[验证实际使用](plan-tree/05-01-03-standard-components.md#05-01-03-03)　同次同绑定同步，独立实例互不影响 | - | 4 | 待办 |
 | 05-01-03-02-01 | 05-01-03-02-01 | 01 20 | [登记能力](plan-tree/05-01-03-02-component-interactions.md#05-01-03-02-01)　人工和 AI 获得一致的能力版本 | - | 2 | 已验 |
 | 05-01-03-02-02 | 05-01-03-02-02 | 01 20 | [实例与视图](plan-tree/05-01-03-02-component-interactions.md#05-01-03-02-02)　表格和表单读取同一调用的正式视图 | - | 2 | 已验 |
@@ -4480,8 +4480,18 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 <a id="appworks-order-04-03-01-20270101-331"></a>
 ### 2027-01-01 · 工作令 04-03-01 页面动作、交接与恢复定向验收
 - 04-03-01 事件与动作配置：动作执行器先捕获原视图、原行、原改项和确认分支，再按声明逐项派发；确认取消、自动首行、选区丢失、权限变化、结果视图换代和宿主结果格式错误均零派发或停止后续动作，稳定对照只办理一次。接收方为组件运行负责人和数据空间负责人。[执行器](../packages/spark-component/src/page/actions/action-executor.ts#L303) [数据动作](../packages/spark-component/src/page/actions/action-data.ts#L154) [确认回归](../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L501) [显式选择反例](../tests/runtime/data-view/explicit-selection-actions.test.ts#L168) [宿主结果](../tests/ui/component/host-command-result.test.ts#L114) 未访问正式服务，正式回执及业务写入仍由服务责任方按原调用补证，恢复首项为按原视图和原键独立重查后再续办。
-- 04-03-02 页面入口与交接：导航按发起事件的原行、原查询字段、页面登记和实例激活期接收，跨页只传声明的可读参数；原页面被替换、路由查询变化、目标行换键或登记失效时拒绝成功续接，同键新实例不接收旧结果。接收方为页面运行负责人、页面交付负责人和入口维护方。[导航捕获](../packages/spark-component/src/page/actions/action-executor.ts#L194) [页面场景交接](../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L388) [导航拒绝](../tests/ui/component/navigation-result.test.ts#L7) [脚本上下文](../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L40) 未验在服页面版本、正式应用授权和业务签收，恢复首项为按正式页面版本、来源范围和正式键重新查询后由原调用接收结果。
+- 04-03-02 页面入口与交接：导航按发起事件的原行、原查询字段、页面登记和实例激活期接收，跨页只传声明的可读参数；原页面被替换、路由查询变化、目标行换键或登记失效时拒绝成功续接，同键新实例不接收旧结果。接收方为页面运行负责人、页面交付负责人和入口维护方。[导航捕获](../packages/spark-component/src/page/actions/action-executor.ts#L194) [页面场景交接](../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L388) [导航拒绝](../tests/ui/component/navigation-result.test.ts#L7) [脚本上下文](../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L71) 未验在服页面版本、正式应用授权和业务签收，恢复首项为按正式页面版本、来源范围和正式键重新查询后由原调用接收结果。
 - 04-03-03 退出、取消与恢复：页面释放、标签切换、原生实例替换和保存结果未知均保留原调用归属；取消只撤未提交草稿，已发事项只按原批次回读，不自动重发，迟到响应不进入新实例。接收方为页面运行负责人、数据空间负责人和运维恢复方。[页面释放](../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L240) [标签释放](../packages/spark-app/src/navigation/useTabPages.ts#L122) [保存恢复](../tests/runtime/page/save-dataset-recovery.test.ts#L770) [原生会话](../packages/spark-app/src/tests/native-page-runtime-session.test.ts#L19) 未验正式服务终态、部署版本和独立业务签收，恢复首项为获准人员在原范围按原请求键查原次回执，再按声明重开或继续待核。
 工程状态：已验。
 
 显式空事件行不借当前行，确认、提示输入和回执接收时拒绝换源，参数从原记录和原主键读取。原实现新增反例 8 项失败，正常对照 3 项通过。内存候选 4 文件共 191 项通过，4 文件类型诊断和 ESLint 均无错误。正式改后编译、包测试和跨层验证见本令执行记录。[包内确认](../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L208) [宿主错派](../tests/runtime/data-view/explicit-selection-actions.test.ts#L232)。改动前执行 `node node_modules/vitest/vitest.mjs run --configLoader runner` 定向覆盖 12 个文件 700 项，退出 0；组件、应用、数据和项目模型四个包类型检查均退出 0。未运行根门禁，未访问正式服务，未写入业务数据。
+
+<a id="appworks-order-05-01-01-20270101-335"></a>
+### 2027-01-01 · 工作令 05-01-01 组件能力与实例隔离
+
+- 05-01-01 组件能力管理。组件维护人核[默认与指定版本](../packages/spark-component/src/tests/capability/vue-plugin.test.ts#L209)，页面设计人核[人工发布](../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L40)和[AI 写入前的实际登记](../tests/app/services/page-design-ai-runner.test.ts#L826)。版本缺失不得替换，登记撤下后停止相应写入。未验部署版本与全部实际消费者，由发布责任方先核两应用登记及在用版本，再按原页面核发布与重开。
+- 05-01-02 复用与实例隔离。页面运行负责人接收[原根绑定清理](../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L415)和[同定义双开](../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L12)。原来卸载后旧根仍能解析父能力，改后仅存活的一侧能够解析。另验[缓存期间迟回](../tests/runtime/page/page-dialog-navigation.test.ts#L215)及[文件字段反馈](../tests/ui/field/file/field-file-lifecycle.test.ts#L138)。未验实服两应用采用与独立签收，由应用责任方以同一发布版双开，分别修改、关闭并复核另一侧的选择、草稿与通知。
+
+工程状态：已验。
+
+原实现双开用例失败，改后内存候选两文件 82 项通过。正式编译、跨层及定向结果按本令执行记录核对。未访问正式服务。

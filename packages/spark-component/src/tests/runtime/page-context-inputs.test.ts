@@ -1,12 +1,43 @@
 import {expect, it, vi} from 'vitest'
-import {ref} from 'vue'
+import {createApp, defineComponent, h, markRaw, nextTick, ref} from 'vue'
+import {sparkResolvePageRootContext, sparkResolveParentContext} from '../../core/capability-context'
 import {createMemoryHistory, createRouter} from 'vue-router'
 import {ElMessageBox} from 'element-plus'
-import {PageRuntime} from '@spark-appworks/spark-project-model'
+import {PageRuntime, PageTool} from '@spark-appworks/spark-project-model'
 import {buildPageContext} from '../../page/context/buildPageContext'
 import {createPageComponentRegistry} from '../../page/context/page-component-registry'
 import {buildPageService} from '../../page/services/buildPageService'
-import {Spark, registerAllRenderers, reloadDisplayLocation} from '../../index'
+import {Spark, SparkPageRenderer, registerAllRenderers, reloadDisplayLocation} from '../../index'
+
+it('releases only the unmounted page root on reuse of one definition', async () => {
+  const tool=new PageTool({pageId:'tickets'})
+  tool.hydrateFileText('rule.json','[]')
+  tool.markLoaded()
+  async function open() {
+    const runtime=markRaw(new PageRuntime({tool,scenarioIds:[],loadScenario:vi.fn()}))
+    const router=createRouter({history:createMemoryHistory(),routes:[{path:'/',component:defineComponent({render:()=>h('div')})}]})
+    await router.push('/')
+    const host=document.createElement('div')
+    const app=createApp({render:()=>h(SparkPageRenderer,{pageRuntime:runtime,routeSnapshot:{path:'/',fullPath:'/',name:null,params:{},query:{},hash:''}})})
+    app.use(Spark.createPlugin()).use(router).mount(host)
+    await vi.waitFor(()=>expect(host.querySelector('.spark-page-container')).toBeTruthy())
+    await nextTick()
+    const root=host.querySelector('.spark-page-container')
+    if (!(root instanceof HTMLElement)) throw Error('missing rendered root')
+    return {root,close:()=>{app.unmount();runtime.dispose()}}
+  }
+  const x=await open(), y=await open()
+  const first=sparkResolvePageRootContext(x.root), second=sparkResolvePageRootContext(y.root)
+  x.close()
+  try {
+    expect(first).toBeTruthy()
+    expect(second).toBeTruthy()
+    expect(second).not.toBe(first)
+    expect(sparkResolveParentContext({pageRoot:y.root})).toBe(second)
+    expect(sparkResolveParentContext({pageRoot:x.root})===null).toBe(true)
+  } finally {y.close()}
+  expect(sparkResolvePageRootContext(y.root)===null).toBe(true)
+})
 
 it('exposes only declared page inputs and expires the script context on abort', async () => {
   const loadScenario=vi.fn()

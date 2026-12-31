@@ -411,8 +411,13 @@ async function loadConfig():Promise<void> {
 }
 onErrorCaptured(errorLike=>{if(activeRuntime && !controller?.signal.aborted)report('render',activeRuntime,errorLike)})
 watch(()=>props.pageRuntime,()=>{void loadConfig().catch(errorLike=>{error.value=String(errorLike);props.onError?.(errorLike instanceof Error ? errorLike : new Error(String(errorLike)))})},{immediate:true,flush:'post'})
-watch(pageContainer,(next,prev)=>{if(prev)sparkUnbindPageRootContext(prev);if(next && capabilityContext)sparkBindPageRootContext(next,capabilityContext)},{immediate:true})
-onUnmounted(()=>{revision++;if(pageContainer.value)sparkUnbindPageRootContext(pageContainer.value);release()})
+// 卸载时模板引用可能已清空。让每次绑定自行释放当时的根元素。
+watch(pageContainer,(root,_previous,onCleanup)=>{
+ if (!root || !capabilityContext) return
+ sparkBindPageRootContext(root,capabilityContext)
+ onCleanup(()=>sparkUnbindPageRootContext(root))
+},{immediate:true})
+onUnmounted(()=>{revision++;release()})
 defineExpose({loadConfig,reload:loadConfig,get pageContext(){return pageContext},get pageRuntime(){return activeRuntime},get nodeTree(){return nodeTree}})
 </script>
 <style scoped>

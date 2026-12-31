@@ -44,6 +44,8 @@
 | [05-01-01](#05-01-01) 组件能力管理 | [NFR-03](../../docs/architecture/appworks-functional-requirements.md#nfr-03) 合同与向后兼容 <a id="nfr-03"></a> | 可追 | [artifact-urls.ts 17](../../src/services/class-model-artifacts/artifact-urls.ts#L17-L23)、[register-renderers.ts 247](../../packages/spark-component/src/components/register-renderers.ts#L247-L253)、[data-view-key.ts 230](../../packages/spark-data/src/core/data-view-key.ts#L230) | 目录 URL、登记和绑定解析可定位 | 核公开接口、清单兼容版本、新旧绑定边界与实际消费。生成 JSON 与源码分离 | — |
 | [05-01-02](#05-01-02) 复用与实例隔离 | 策划补充 | 可追 | [page-runtime-pool.ts 493](../../packages/spark-app/src/router/page-runtime-pool.ts#L493)、[runtime-call.ts 18](../../packages/spark-project-model/src/page/runtime-call.ts#L18)、[native-page-runtime-session.ts 155](../../packages/spark-app/src/router/native-page-runtime-session.ts#L155-L157) | 调用代次和实例释放有守卫 | 同一组件多实例交错切企、重复开关和迟回复验，不能共享编辑与许可 | — |
 
+页面根元素与本次组件能力一起[登记和释放](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L415)。模板引用在卸载后可能已清空，监听结束或替换元素时使用登记时捕获的根。用[同一页面定义打开两次](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L12)，关闭第一份后，通过旧根查找父能力应为空，另一份仍返回自己的上下文。两份关闭后均不可再查得。
+
 ## 验收标准
 
 2026-12-18 第 1043 批（05-01-02，本地验证）。[文件字段反馈](../../packages/spark-component/src/components/fields/actions/useFileFieldActions.ts#L45)随字段作用域释放。[共用消息服务](../../packages/spark-component/src/tests/runtime/file-field-actions.test.ts#L7)时只展示有效实例的失败。[同页双开](../../tests/ui/field/file/field-file-lifecycle.test.ts#L138)逐一验证上传、图片、路径和文件浏览。先卸载一侧，再让两侧请求失败，已卸载侧无提示，另一侧只报自身错误一次，两侧均无编辑。仍在用的字段清空后继续显示原上传的已确认和未确认文件。

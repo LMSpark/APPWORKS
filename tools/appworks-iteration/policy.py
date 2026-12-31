@@ -2,7 +2,8 @@
 import json
 from runtime import ROOT, HERE, PLAN, LEDGER, Unsafe, digest, goal
 
-APPROVED = "1493d0c77e9a16b4e291c2698dc03e891fe6a07d16513c44fc8bd0ebaea2c084"
+TWO_ORDER = "1493d0c77e9a16b4e291c2698dc03e891fe6a07d16513c44fc8bd0ebaea2c084"
+APPROVED = "66a795cd1c5aa4b31393418c90b58028cca939221a281c27be9b36a7820a97f7"
 PRIOR = "791c206f110beb6c556508440f162fc09428864b05ca7325c02d5ab62dc13ab6"
 PREDECESSOR = "f38ce0418bb7d2d8418cf5fe2fad19ac57a8cdc93afb6c84cb422a93608bcfad"
 SOURCE = "ac88b2ccc0aae94fa8bce89a9d9108f1492f136d7ca80309963297319fe97d86"
@@ -50,7 +51,7 @@ def upgrade(state, saved, rows):
             or prior.get("queueVersion") != queue(rows) or prior["candidate"].get("changes")
             or change.get("prior") != signature(prior) or saved["hash"] != change["prior"]
             or state["goal"] != PRIOR or prior["goal"] != PRIOR or change.get("oldGoal") != PRIOR
-            or change.get("source") != SOURCE or change.get("newGoal") != APPROVED
+            or change.get("source") != SOURCE or change.get("newGoal") != TWO_ORDER
             or change.get("queue") != queue(rows) or prior["generation"] != change["generation"]
             or prior["checkpoint"] != change["checkpoint"] or prior["candidate"] != state["baseline"]
             or prior["candidate"]["head"] != change["head"] or prior["order"] != "00"
@@ -62,7 +63,7 @@ def upgrade(state, saved, rows):
             or any(state["blockers"].get(k) != v for k, v in prior["blockers"].items())
             or set(state["blockers"]) != {k for k, v in rows.items() if v["status"] == "外部"}):
         raise Unsafe("migration-incompatible")
-    return dict(version=2, goal=APPROVED, controllerVersion=controller(), queueVersion=queue(rows),
+    return dict(version=2, goal=TWO_ORDER, controllerVersion=controller(), queueVersion=queue(rows),
                 authorization=authorization(), cadenceUpgrade=change)
 
 

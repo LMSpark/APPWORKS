@@ -455,7 +455,7 @@ class Recovery(unittest.TestCase):
             push.assert_not_called()
             session.finish()
 
-    def test_followup_requires_clean_delivery_and_stops_at_two_claims(self):
+    def test_followup_requires_clean_delivery(self):
         state = dict(status="READY", step="next-scheduled", order="00", candidate=dict(head="h", changes={}),
                      lastDelivery=dict(head="h"), remotes=dict.fromkeys(commands.REFS, "h"))
         self.assertTrue(run.delivered_cleanly(state))
@@ -463,13 +463,75 @@ class Recovery(unittest.TestCase):
                        dict(order="01"), dict(pending={"head": "h"}), dict(candidate=dict(head="h", changes={"a":"b"})),
                        dict(work="repair"), dict(retry="later"), dict(lastDelivery=dict(head="prior"))):
             self.assertFalse(run.delivered_cleanly({**state, **change}))
-        with patch.object(run, "tick", return_value=True) as tick:
+
+    def test_continuation_takes_three_real_leases_then_idle(self):
+        def commit_or_idle(session):
+            n = session.state["generation"]
+            if n == 4:
+                session.update(status="WAIT_EXTERNAL", inputs=[])
+                return
+            head = f"h{n}"
+            session.update(order="00", step="next-scheduled", status="READY", work=None,
+                           localHead=head, candidate=dict(head=head, changes={}), commit=head,
+                           outbox=[dict(head=head)], remoteWait=dict(gitlab=dict(retry="later")))
+
+        with rt.Lock(self.dir) as lock:
+            state = rt.latest(self.dir)[0]
+            rt.save(self.dir, dict(state, localHead="h0", accepted=True))
+        with (patch.object(run, "DATA", self.dir), patch.object(run, "own_process_tree") as contain,
+              patch.object(run, "latest", lambda: rt.latest(self.dir)),
+              patch.object(run, "Session", lambda lock: rt.Session(lock, self.dir)),
+              patch.object(run, "control", lambda: rt.control(self.dir)),
+              patch.object(run, "workspace", side_effect=lambda: rt.latest(self.dir)[0]['candidate']),
+              patch.object(run, "run", side_effect=commit_or_idle) as dispatch):
             run.main("tick")
-            self.assertEqual(tick.call_count, 2)
-            tick.assert_called_with(contained=True)
-        with patch.object(run, "tick", return_value=False) as tick:
-            run.main("tick")
+            self.assertEqual(dispatch.call_count, 4)
+            contain.assert_called_once()
+            last = rt.latest(self.dir)[0]
+            self.assertEqual((last["generation"], last["localHead"], last["lease"]), (4, "h3", None))
+            self.assertEqual(last["status"], "WAIT_EXTERNAL")
+
+    def test_continuation_stops_on_repeat_or_pause(self):
+        first = dict(parent="a", head="b", owner="one")
+        for stop in ("PAUSED", "STOPPED"):
+            with patch.object(run, "tick", return_value=first) as tick, patch.object(run, "control", return_value=stop):
+                run.continue_ready()
+                tick.assert_called_once_with()
+        for target in ("a", "b"):
+            with (patch.object(run, "control", return_value="READY"),
+                  patch.object(run, "tick", side_effect=[first, dict(parent="b", head=target, owner="two")]) as tick):
+                run.continue_ready()
+                self.assertEqual(tick.call_count, 2)
+                tick.assert_called_with(contained=True, previous="one")
+        with patch.object(run, "tick", return_value=None) as tick:
+            run.continue_ready()
             tick.assert_called_once_with()
+
+    def test_continuation_rechecks_owner_lock_goal_and_no_progress(self):
+        initial = dict(rt.latest(self.dir)[0], accepted=True, localHead="h", commit="h",
+                       candidate=dict(head="h", changes={}), order="00", status="READY", step="next-scheduled",
+                       lastDelivery=dict(head="h"), remotes=dict.fromkeys(commands.REFS, "h"))
+        rt.save(self.dir, initial)
+        owner = run.continuation_owner(initial)
+        with (patch.object(run, "DATA", self.dir), patch.object(run, "own_process_tree"),
+              patch.object(run, "latest", lambda: rt.latest(self.dir)),
+              patch.object(run, "Session", lambda lock: rt.Session(lock, self.dir)),
+              patch.object(run, "control", lambda: rt.control(self.dir)), patch.object(run, "workspace", return_value=initial["candidate"]) as current,
+              patch.object(run, "run") as dispatch):
+            with rt.Lock(self.dir):
+                self.assertRaises(rt.Busy, run.tick, contained=True, previous=owner)
+            for field in ("run", "goal", "controllerVersion", "queueVersion", "authorization", "localHead"):
+                rt.save(self.dir, {**initial, field: "changed"})
+                self.assertIsNone(run.tick(contained=True, previous=owner))
+            dispatch.assert_not_called()
+            rt.save(self.dir, initial)
+            current.return_value = dict(head="h", changes={"unowned":"file"})
+            self.assertIsNone(run.tick(contained=True, previous=owner))
+            dispatch.assert_not_called()
+            current.return_value = initial["candidate"]
+            dispatch.side_effect = lambda s: s.update(status="READY", step="next-scheduled")
+            self.assertIsNone(run.tick(contained=True, previous=owner))
+            dispatch.assert_called_once()
 
     def test_zero_passed_is_never_a_valid_or_reusable_test_receipt(self):
         snapshot = dict(head="prior", fingerprint="first")
@@ -1165,7 +1227,7 @@ class Recovery(unittest.TestCase):
                      candidate=dict(head="base"), coverage=True, accepted=True, attempts={"01": 1},
                      blockers={"01": []}, checkpoint=dict(step="next"), proofs=[1, 2])
         saved = dict(value=prior, hash=policy.signature(prior))
-        change = dict(source=policy.SOURCE, oldGoal=policy.PRIOR, newGoal=policy.APPROVED, controller=policy.PREDECESSOR,
+        change = dict(source=policy.SOURCE, oldGoal=policy.PRIOR, newGoal=policy.TWO_ORDER, controller=policy.PREDECESSOR,
                       queue=policy.queue(rows), generation=12, head="base", checkpoint=prior["checkpoint"],
                       prior=saved["hash"])
         state = dict(prior, maintenance=change, order="00-maintenance", baseline=prior["candidate"])

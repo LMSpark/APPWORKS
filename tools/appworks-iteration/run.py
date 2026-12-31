@@ -142,10 +142,14 @@ def recover_disabled():
             session.finish()
 
 
-def tick(*, contained=False):
+def tick(*, contained=False, previous=None):
     with Lock(DATA) as lock:
         state, _ = latest()
         if state.get("maintenance"):
+            return
+        if previous is not None and (continuation_owner(state) != previous or state.get("lease")
+                                     or control() != "READY" or not delivered_cleanly(state)
+                                     or workspace() != state["candidate"]):
             return
         if state["completed"]:
             if control() == "READY" and schedule()["enabled"]:
@@ -203,13 +207,37 @@ def tick(*, contained=False):
         finally:
             if session.child is None or session.child.poll() is not None:
                 session.finish()
-        if session.state["completed"]:
-            return False
-        return delivered_cleanly(session.state)
+        final = session.state
+        if remote_only or final["completed"] or not delivered_cleanly(final):
+            return None
+        parent, current = state.get("localHead"), final.get("localHead")
+        if (not parent or not current or current == parent or control() != "READY"
+                or final.get("commit") != current or final["candidate"]["head"] != current
+                or any(not wait.get("retry") for wait in final.get("remoteWait", {}).values())):
+            return None
+        return dict(parent=parent, head=current, owner=continuation_owner(final))
+
+
+def continuation_owner(state):
+    """Match the exact handoff, including the lease epoch and authorized versions."""
+    return tuple(state.get(name) for name in
+                 ("generation", "run", "localHead", "goal", "authorization", "controllerVersion", "queueVersion"))
+
+
+def continue_ready():
+    """Renew ownership per order. No new commit, repeated tip or interruption ends this wake."""
+    progress = tick()
+    seen = set()
+    while progress:
+        seen.add(progress["parent"])
+        if progress["head"] in seen or control() != "READY":
+            return
+        seen.add(progress["head"])
+        progress = tick(contained=True, previous=progress["owner"])
 
 
 def delivered_cleanly(state):
-    """A second lease requires a verified clean local commit, never an attempt, repair or idle tick."""
+    """Each subsequent lease requires a verified clean local commit, never an attempt, repair or idle tick."""
     candidate = state.get("candidate", {})
     return (state["status"] == "READY" and state["step"] == "next-scheduled"
             and state["order"] == "00" and not state.get("work") and not state.get("retry")
@@ -225,10 +253,7 @@ def main(command):
     if Path.cwd() != ROOT or HERE != ROOT / "tools/appworks-iteration" or DATA.resolve() != DATA:
         raise Unsafe("not-main-workspace")
     if command == "tick":
-        # Bound each Windows wake to two distinct orders. Reacquire the OS lock
-        # and check pause, credentials, workspace, remotes and queue each time.
-        if tick():
-            tick(contained=True)
+        continue_ready()
     elif command == "init":
         with Lock(DATA):
             configure()

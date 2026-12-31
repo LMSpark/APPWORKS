@@ -13349,3 +13349,9 @@
 - 中高复杂度。继承原批四类本地反例和既有补丁，复核九个批准文件，逐文件审阅一次，未重放或覆盖现场补丁，人工改码零次；从 13:02:58 类型基线到 13:09:48 包内验收约七分钟。
 - `node node_modules/vitest/vitest.mjs run --configLoader runner packages/spark-batch/src/tests/source-position.test.ts tests/runtime/page/semi-structured/excel-import/excel-import-formal-editor.input.test.ts` 退出 0；`pnpm --filter @spark-appworks/spark-batch run typecheck` 退出 0；`pnpm --filter @spark-appworks/spark-batch run test:run -- --configLoader runner` 四个测试文件 69 项退出 0。首次 `pnpm exec vitest` 和默认配置加载器受未批准临时目录限制，未改权限，改用同一 Vitest 的 runner 加载器完成同范围验证。
 - [本批台账](data-space-retirement-ledger.md#appworks-excel-inspection-20261231-170)。本地候选已交导入人和接收人，实际服务逐行写入、输出键、终态和真实业务签收仍是外部条件；知识条目待确认，提交后 30 天复查反例存活、撤权、换批、过滤、尾行和不重发边界。
+
+### 2026-12-31 03-07-02-01 工作流节点删除前复核
+
+- 中高复杂度。控制器已应用五文件候选，本轮逐文件审阅一次，未再次修改生产文件，人工改码零次；补写原节点、台账和度量各一处，未改变工作令分组。
+- 首次 `pnpm exec vitest` 命令解析失败，默认配置加载器因未批准临时目录写入失败；未改权限，改用 `node node_modules/vitest/vitest.mjs run ... --configLoader runner --maxWorkers=2 --reporter=verbose`，两份指定工作流测试退出 0，运行 103.5 秒。未运行根工程门禁，未访问实服。
+- 反例覆盖待执行、运行中、迟到新增、拒读、隐藏状态、跨页实例和另一流程在途隔离；通过后保持删除前数据库与布局零写，服务端停发、并发裁决和历史保留仍待外部证据。[本批台账](data-space-retirement-ledger.md#appworks-workflow-retirement-20261231-173)。知识沉淀待用户确认，提交后 30 天复查反例存活、正式历史读取、实服停发和保留记录。

@@ -16,7 +16,7 @@ import WorkflowDesignNodePanel from '@/views/features/data-platform/structured-c
 import WorkflowSourceEdit from '@/views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-query-source-edit.vue'
 import {captureWorkflowDialogScope} from '@/views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-dialog-scope'
 import {ApiBackend} from '../../api-provider/api-provider.fixture'
-import {WORKFLOW_DESIGN, workflowDesignModels, workflowDesignText} from './workflow-native-design.fixture'
+import {WORKFLOW_DESIGN, workflowDesignModels, workflowDesignText, readWorkflowInstanceModel} from './workflow-native-design.fixture'
 import {createWorkflowDesignHarness,ExecutionBackend} from './workflow-design.fixtures'
 
 const state=vi.hoisted(()=>({http:undefined as unknown as ApiBackend,runtime:undefined as unknown as DataSpaceRuntimeApi,dirty:[] as Array<{isDirty:boolean}>,layoutText:null as string|null,uploads:[] as string[],denyLayout:false,loseLayoutReceipt:false,scopeToken:'scope'}))
@@ -27,7 +27,7 @@ vi.mock('@spark-appworks/spark-app',async()=>{
 vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp(){return state.http},
   lowcodeDesignFileUpload:{uploadWorkingText:async(input:{text:string})=>{state.uploads.push(input.text);state.layoutText=input.text;if(state.loseLayoutReceipt){state.loseLayoutReceipt=false;throw new Error("layout response lost")}return {}}},
-  lowcodeApi:{design:{readTextFile:async()=>{if(state.denyLayout)throw new LowcodeApiError(403,'布局读取被拒绝');if(state.layoutText===null)throw new LowcodeApiError(404,'missing');return state.layoutText}},readRequestScope:()=>({token:state.scopeToken,headers:{'X-AppId':'APP','tenant-id':'A'}}),dataSpace:{get runtime(){return state.runtime},design:{readSpaceDefinition:async({dataSpaceId}:{dataSpaceId:string})=>({dataSpaceId,name:'工作流设计'}),readModelBatch:async()=>workflowDesignModels(),readRelations:async()=>[]}}},
+  lowcodeApi:{design:{readTextFile:async()=>{if(state.denyLayout)throw new LowcodeApiError(403,'布局读取被拒绝');if(state.layoutText===null)throw new LowcodeApiError(404,'missing');return state.layoutText}},readRequestScope:()=>({token:state.scopeToken,headers:{'X-AppId':'APP','tenant-id':'A'}}),dataSpace:{get runtime(){return state.runtime},design:{readTableModel:(input:Parameters<typeof readWorkflowInstanceModel>[0])=>readWorkflowInstanceModel(input),readSpaceDefinition:async({dataSpaceId}:{dataSpaceId:string})=>({dataSpaceId,name:'工作流设计'}),readModelBatch:async()=>workflowDesignModels(),readRelations:async()=>[]}}},
 }))
 vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways:()=>({scenarioViews:{readText:async(id:string)=>id===WORKFLOW_DESIGN?workflowDesignText:null}}),
@@ -483,6 +483,27 @@ describe('workflow formal design page',()=>{
   const source=f.wrapper.getComponent(WorkflowSourceEdit),ds=source.props('dataSet');ds.getView('Base_DataModel')!.clearAll();await flushPromises()
   expect(f.wrapper.getComponent(WorkflowSourceEdit).vm.$.uid).toBe(source.vm.$.uid);expect(document.body.textContent).toContain('隔离模型名称')
   await f.click('取消来源选择');expect(state.http.saves).toHaveLength(0);expect(state.dirty[0]?.isDirty).toBe(false)
+ })
+ it('keeps a staged retirement cancellable when a workflow starts before save',async()=>{
+  state.http.records['Base_WorkflowConnectors']=[]
+  state.http.records['Base_DataModel_Relation']=[]
+  state.http.records['Base_DataSet']=[{rowid:'W1',Type:'workflow',inputParams:'[]'}]
+  state.layoutText=JSON.stringify({nodes:[{id:'N1',x:1,y:2}],edges:[]})
+  const f=await open()
+  await vi.waitFor(()=>expect(f.wrapper.findComponent(RendererGraph).exists()).toBe(true))
+  f.wrapper.getComponent(RendererGraph).props('onSelect')?.({kind:'node',id:'N1',open:true,control:{cancel:false}})
+  await flushPromises()
+  await f.click('删除查询节点')
+  await f.click('暂存删除')
+  state.http.records['Base_Workflow_Instance']=[{rowid:'I1',workflow_id:'W1',status:'READY'}]
+  await f.click('保存删除')
+  expect(state.http.saves).toHaveLength(0)
+  expect(state.uploads).toHaveLength(0)
+  expect(document.body.textContent).toContain('待执行或运行中的实例')
+  expect(state.dirty[0]?.isDirty).toBe(true)
+  await f.click('取消删除')
+  expect(state.dirty[0]?.isDirty).toBe(false)
+  expect(state.http.records['Base_WorkflowNodeDefinition']!.some(row=>row['rowid']==='N1')).toBe(true)
  })
  it('previews, cancels and saves shared query node deletion without unmounting the original command when selection disappears',async()=>{
   state.http.records['Base_WorkflowNodeDefinition']=[{rowid:'N1',workflow_id:'W1',position_type:1,node_type:'query',node_config:'M1',name:'查询',output_mapping:'[]'},{rowid:'N3',workflow_id:'W1',position_type:1,node_type:'query',node_config:'M1',name:'共享查询',output_mapping:'[]'}]

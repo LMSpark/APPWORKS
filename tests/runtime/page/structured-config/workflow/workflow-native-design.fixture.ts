@@ -5,6 +5,11 @@ import {readFileSync} from 'node:fs'
 import {buildFormalModels} from '../catalog/structured-config-catalog.fixture'
 export const WORKFLOW_DESIGN='0DD8D28D462F51C5790AA6FBFAE39366'
 export const workflowDesignText=readFileSync('config/pages/structured-config/workflow-editor/pagedata.json','utf8')
+/** 运行历史在正式工作流目录登记，设计器空间不得替代该来源。 */
+export async function readWorkflowInstanceModel(input:Readonly<{dataSpaceId:string;sourceName:string}>){
+ if(input.dataSpaceId!=='5E9676B1E38860B023921F48FB4370DE'||input.sourceName!=='Base_Workflow_Instance')throw Error('Unexpected workflow history source')
+ return {...buildFormalModels({Base_Workflow_Instance:['rowid','workflow_id','status']})[0]!,sourceTableId:'RUNS'}
+}
 export function workflowDesignModels(ownerOutput=true){
   const raw=JSON.parse(workflowDesignText) as {tables:Record<string,{modelBinding?:{modelId:string};views:Record<string,{queryConfig:{fields:string[]}}>}>}
   // Formal 0DD8 field metadata repaired against the physical table and design scene on 2026-11-03.

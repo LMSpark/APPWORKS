@@ -10,6 +10,7 @@ import {isRecord} from '@spark-appworks/spark-utils'
 import {DataSpaceDefinitionSave,definitionTargetDraftSignature,verifyDataSpaceDefinitionCapture,type DataSpaceDefinitionCaptureBatch} from '@/platform-adapters/data-space/model-source/data-space-definition-save'
 import {LowcodeDataSpaceModelRemoveReferences} from '@/platform-adapters/data-space/model-source/removal/model-remove-references'
 import {workflowQueryAncestors} from './fields/query-inputs'
+import {captureWorkflowInFlight} from './instance'
 import {WorkflowLayoutDocument} from '@spark-appworks/spark-process'
 import {WORKFLOW_LAYOUT_TABLE} from './layout/layout-resource'
 
@@ -46,6 +47,7 @@ export class WorkflowNodeRemoval{
  readonly #views=new Map<string,DataView>()
  readonly #templates:ReadonlyArray<Readonly<{view:DataView;context:string}>>
  readonly #layout:DataView
+ readonly #inspectRuns:ReturnType<typeof captureWorkflowInFlight>
  readonly #prefix=`workflowNodeRemoval_${crypto.randomUUID().replaceAll('-','')}`
  #status:Status='ready'
  #summary:Summary|undefined
@@ -69,6 +71,7 @@ export class WorkflowNodeRemoval{
   if(!definition||!layout)throw Error('删除缺少正式流程或布局视图')
   this.#templates=[...sources,definition,layout].map(view=>({view,context:JSON.stringify([view.queryContext,view.filterExpression,view.queryConfig])}))
   this.assertCurrent()
+  this.#inspectRuns=captureWorkflowInFlight(definition,input.workflowId,'remove-node')
   for(const source of sources){
    const view=source.createQueryView(this.#prefix)
    view.queryContext={...source.queryContext,workflowId:input.workflowId,dataSpaceId:input.workflowId}
@@ -204,6 +207,8 @@ export class WorkflowNodeRemoval{
     if(source===this.#layout&&this.#layoutText!==undefined&&(!current.rows[0]||current.fieldAccess(current.rows[0],'content').write!=='allowed'))throw Error('当前查询不允许清理布局')
    })
   }
+  // 最后按原定义查运行目录。失败仍可取消暂存；已派发的回执复核不再进入这里。
+  await this.#inspectRuns(()=>this.checkStaged(),'before-save')
  }
  private async readbackDatabase():Promise<void>{
   this.assertCurrent()

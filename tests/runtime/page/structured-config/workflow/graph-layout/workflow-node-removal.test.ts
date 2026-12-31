@@ -7,8 +7,22 @@ import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assemble
 import {createWorkflowLayoutExecutor} from '@/platform-adapters/resources/structured-config/workflow-definition/layout/layout-resource'
 import {openWorkflowNodeRemoval} from '@/platform-adapters/resources/structured-config/workflow-definition/node-removal'
 import {ApiBackend} from '../../../api-provider/api-provider.fixture'
-import {WORKFLOW_DESIGN,workflowDesignModels,workflowDesignText,workflowDesignCommandBindings} from '../workflow-native-design.fixture'
+import {WORKFLOW_DESIGN,workflowDesignModels,workflowDesignText,workflowDesignCommandBindings,readWorkflowInstanceModel} from '../workflow-native-design.fixture'
 
+let history:{http:ApiBackend;runtime:DataSpaceRuntimeApi}
+vi.mock('@/platform-adapters/lowcode-http',()=>({
+ get lowcodeHttp(){return history.http},
+ lowcodeApi:{
+  readRequestScope:()=>({token:'scope',headers:{'X-AppId':'APP'}}),
+  dataSpace:{
+   get runtime(){return history.runtime},
+   design:{
+    readSpaceDefinition:async({dataSpaceId}:{dataSpaceId:string})=>({dataSpaceId,name:'Workflow history'}),
+    readTableModel:(input:Parameters<typeof readWorkflowInstanceModel>[0])=>readWorkflowInstanceModel(input),
+   },
+  },
+ },
+}))
 const pages:PageRuntime[]=[]
 afterEach(()=>{pages.splice(0).forEach(page=>page.dispose());vi.restoreAllMocks()})
 async function fixture(shared=true,layout:string|null=null){
@@ -25,6 +39,7 @@ async function fixture(shared=true,layout:string|null=null){
    {rowid:'BE',workflow_id:'W1',sourceID:'B',targetID:'END',params:'[]'}],
   Base_DataModel_Relation:[{rowid:'CONDITION',dataSetId:'W1',parentModId:'A',childModId:'B',filter:DataViewFilterCodec.serializeStored(DataViewFilter.condition({field:'value',operator:'eq',value:1}))}]}
  const api=new DataSpaceRuntimeApi({http,readScope:()=>({token:'scope',headers:{'X-AppId':'APP'}})})
+ history={http,runtime:api}
  const file={text:layout,loseReceipt:false,rejectBeforeWrite:false}
  const ds=new LowcodeDataSpaceAssembler(api,http).assemble({config:new ScenarioViewConfig(WORKFLOW_DESIGN,workflowDesignText),...workflowDesignCommandBindings(workflowDesignText,http),space:{dataSpaceId:WORKFLOW_DESIGN,name:'Design'},models:workflowDesignModels(),relations:[],
   fileExecutors:{WorkflowLayout:createWorkflowLayoutExecutor({api:{removeFile:async()=>{throw Error('unexpected layout delete')},readTextFile:async()=>{if(file.text===null)throw new LowcodeApiError(404,'missing');return file.text}},fileUpload:{uploadWorkingText:async input=>{if(file.rejectBeforeWrite){file.rejectBeforeWrite=false;throw Error('layout unavailable')}file.text=input.text;uploads.push(input.text);if(file.loseReceipt){file.loseReceipt=false;throw Error('layout response lost')}return{}}},assertCurrent(){}})}}).dataSet
@@ -33,6 +48,45 @@ async function fixture(shared=true,layout:string|null=null){
  return{ds,http,file,uploads,open:()=>openWorkflowNodeRemoval({dataSet:ds,workflowId:'W1',nodeId:'A',assertCurrent(){}})}
 }
 describe('original workflow node removal',()=>{
+ it.each(['READY','RUNNING','late','denied','hidden','later-page'] as const)('blocks unsafe retirement before database and layout writes (%s)',async mode=>{
+  const layout=JSON.stringify({nodes:[{id:'A',x:1,y:2}],edges:[]})
+  const f=await fixture(false,layout)
+  const table='Base_Workflow_Instance'
+  const run={rowid:'I1',workflow_id:'W1',status:'RUNNING'}
+  if(mode==='READY'||mode==='RUNNING')f.http.records[table]=[{...run,status:mode}]
+  if(mode==='later-page'){
+   f.http.paginatedTables.add(table)
+   f.http.records[table]=[...Array.from({length:20},(_,i)=>({...run,rowid:`DONE${i}`,status:'SUCCESS'})),run]
+  }
+  const owner=await f.open()
+  await owner.stage()
+  if(mode==='late')f.http.records[table]=[run]
+  if(mode==='denied')f.http.beforeDefinitionRead=async name=>{if(name===table)throw new LowcodeApiError(403,'history denied')}
+  if(mode==='hidden'){
+   f.http.records[table]=[{...run,status:'SUCCESS'}]
+   f.http.hiddenFields[table]=['status']
+  }
+  const failure=await owner.save().then(()=>null,(error:unknown)=>error)
+  expect({database:f.http.saves.length,layout:f.uploads.length,status:owner.getState().status}).toEqual({database:0,layout:0,status:'staged'})
+  expect(failure).toBeInstanceOf(Error)
+  expect(f.http.reads.some(read=>read.table===table)).toBe(true)
+  expect(f.file.text).toBe(layout)
+  owner.cancel()
+  expect(owner.getState().status).toBe('cancelled')
+  expect(f.ds.getTable('Base_WorkflowNodeDefinition')!.viewList.every(view=>!view.dirtyTracking.hasPendingChanges())).toBe(true)
+ })
+ it('permits retirement of W1 with only completed W1 runs and a running W2',async()=>{
+  const f=await fixture(false,JSON.stringify({nodes:[{id:'A',x:1,y:2}],edges:[]}))
+  const runs=[{rowid:'I1',workflow_id:'W1',status:'SUCCESS'},{rowid:'I2',workflow_id:'W2',status:'RUNNING'}]
+  f.http.records['Base_Workflow_Instance']=structuredClone(runs)
+  const owner=await f.open()
+  await owner.stage()
+  await owner.save()
+  expect(owner.getState().status).toBe('complete')
+  expect(f.http.records['Base_WorkflowNodeDefinition']!.map(row=>row['rowid'])).toEqual(['START','B','END'])
+  expect(f.uploads).toHaveLength(1)
+  expect(f.http.records['Base_Workflow_Instance']).toEqual(runs)
+ })
  it.each(['merge','query','copy','add','edit','delete'])('cancels and deletes an unbound %s node while preserving every model and field',async kind=>{
   const f=await fixture(false,JSON.stringify({nodes:[{id:'A',x:1,y:2},{id:'B',x:3,y:4}],edges:[{id:'AB',points:[]}]}))
   Object.assign(f.http.records['Base_WorkflowNodeDefinition']!.find(row=>row['rowid']==='A')!,{node_type:kind,node_config:'',dataOperateModId:''})

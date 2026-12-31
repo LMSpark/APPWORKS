@@ -9,7 +9,7 @@ import {readWorkflowHistoryPage,selectWorkflowHandoff,readWorkflowEvent,readReco
 import {DataViewSelectionValue,type DataView,type DataRow} from '@spark-appworks/spark-data'
 import {captureRegisteredSource,hasRegisteredFields,readRegisteredRecords,loadRegisteredCatalog} from '../../../data-space/registered-table'
 import {readLowcodeExecutionProject} from '../../../data-space/runtime'
-import {workflowInstanceSource,workflowStepSource,workflowStartSource,stepIdentityFields} from '../../shared/record-sources'
+import {workflowHistoryScenario,workflowInstanceSource,workflowStepSource,workflowStartSource,stepIdentityFields} from '../../shared/record-sources'
 import {lowcodeApi,lowcodeHttp} from '../../../lowcode-http'
 
 /** 运行目录和按键复查共用相同的实例头。 */
@@ -299,8 +299,9 @@ export function workflowInstanceReader({definitionId,scenarioId,assertCurrent}:I
 }
 
 /** 保存前后在同一登记上一次查两种在途状态，首个可见实例即可否决。空集不证明历史可删。 */
-export function captureWorkflowInFlight(editor:DataView, definitionId:string) {
-  const scenarioId = editor.dataSet?.scenarioId
+export function captureWorkflowInFlight(editor:DataView, definitionId:string, operation:'lifecycle'|'remove-node'='lifecycle') {
+  // 节点来自设计器。运行记录只在工作流目录登记，须另查当前人的权限。
+  const scenarioId = operation==='remove-node' ? workflowHistoryScenario : editor.dataSet?.scenarioId
   if (!scenarioId) throw Error('缺少工作流定义的原空间')
   const execution = readLowcodeExecutionProject()
 
@@ -330,6 +331,8 @@ export function captureWorkflowInFlight(editor:DataView, definitionId:string) {
       const page=readWorkflowHistoryPage({definitionId,rows,page:view.page,pageSize:view.pageSize,
         total:view.total,countReported:view.countReported===true})
       const statuses = ['READY','RUNNING']
+      const removalBlocked = '该定义存在待执行或运行中的实例，不能删除节点'
+      if (operation==='remove-node' && rows.some(run=>statuses.some(status=>run.status===status))) throw Error(removalBlocked)
       view.filterExpression = {field:'status',operator:'in',value:statuses}
       const result = await view.requestRefresh({defer:false})
       assertCurrent()
@@ -341,6 +344,7 @@ export function captureWorkflowInFlight(editor:DataView, definitionId:string) {
         view.captureReadRow(row,fields)()
         if (row['workflow_id'] !== definitionId || !statuses.some(status=>row['status']===status) || row['rowid'] !== view.getPkKey(row)) throw Error('在途记录与原定义不符')
         previous=page
+        if (operation==='remove-node') throw Error(removalBlocked)
         throw Error(phase==='after-save' ? '保存后查到待执行或运行中的实例，须核对原定义影响，请勿重发'
           : '该定义存在待执行或运行中的实例，不能变更状态或版本')
       }

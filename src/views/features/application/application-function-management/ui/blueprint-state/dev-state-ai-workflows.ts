@@ -60,6 +60,8 @@ export type DevStateAiWorkflowOptions = Readonly<{
   notifyExternalDataViewChanged: () => void
   /** 文件 DataView 编辑或权限刷新时，重新核验原候选是否仍可审查。 */
   externalDataViewRevision: Ref<number>
+  /** 工作台原蓝图的同步修订号，个人文件的已核结果不能沿用至下一版。 */
+  projectRevision: Ref<number>
   /** 向智能策划任务提供当前项目上下文。 */
   projectPlanningAdapter: ReturnType<typeof createAiRunAdapter>
   /** 指示项目策划任务是否尚未结束。 */
@@ -651,6 +653,12 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     options.projectPlanningDocumentFileName.value = ''
   }
   watch([options.currentEditor,options.currentScopeKey,()=>options.ownerSession.generation],releasePlanningFile,{flush:'sync'})
+  // 在旧按钮的点击事件和异步复制回执之前撤下已核结果。待核登记仍由原调用恢复。
+  watch(options.projectRevision, () => {
+    if (planningFileReview.value?.verified && !matchesOpenedPlan?.()) {
+      reportPlanning('蓝图修订已变化，请重新打开策划窗口并核对原件', 'warning', true)
+    }
+  }, {flush:'sync'})
   if (getCurrentScope()) onScopeDispose(releasePlanningFile)
 
   async function handleProjectPlanningDocumentFileSelected(file: File, existingId?: string): Promise<void> {

@@ -14,7 +14,7 @@ import {expect, expectTypeOf, it} from 'vitest'
 import type {ExcelTargetBinding} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/submission'
 import type {readRegisteredRecords} from '@/platform-adapters/data-space/registered-table'
 import {isJsonLiteralValue,parseJsonValue} from '@spark-appworks/spark-json-document'
-import {planBlueprintRevisions,type BlueprintRevisions,groupBlueprintChanges,selectBlueprintChanges,type ApprovedBlueprintPlan,type BlueprintChangeDecision,type ProjectBlueprintReplacementPlan,captureBlueprintReceipt,type BlueprintReceiptCheck,type BlueprintSaveReceipt,type BlueprintCandidateCommand, blueprintObservation, captureBlueprintUpdates, readBlueprintBatch, BLUEPRINT_NAVIGATION_OPEN_MODES, isRootBlueprintParent, prepareScenarioDefinitionSave} from '@spark-appworks/spark-project-model'
+import {planBlueprintRevisions,type BlueprintRevisions,groupBlueprintChanges,selectBlueprintChanges,type ApprovedBlueprintPlan,type BlueprintChangeDecision,type ProjectBlueprintReplacementPlan,captureBlueprintReceipt,type BlueprintReceiptCheck,type BlueprintSaveReceipt,type BlueprintCandidateCommand, blueprintObservation, captureBlueprintUpdates, assertBlueprintUpdateOriginals, readBlueprintBatch, BLUEPRINT_NAVIGATION_OPEN_MODES, isRootBlueprintParent, prepareScenarioDefinitionSave} from '@spark-appworks/spark-project-model'
 
 it('imports the JSON scalar contract used by ClassModel through the package root', () => {
   expect(parseJsonValue('9007199254740993',{unsafeInteger:'string'})).toBe('9007199254740993')
@@ -27,6 +27,7 @@ it('imports the blueprint root markers shared by record validation and navigatio
   expect(blueprintObservation.prepare).toBeTypeOf('function')
   expect(blueprintObservation.restore).toBeTypeOf('function')
   expect(captureBlueprintUpdates).toBeTypeOf('function')
+  expect(assertBlueprintUpdateOriginals).toBeTypeOf('function')
   expect(readBlueprintBatch).toBeTypeOf('function')
   expect(BLUEPRINT_NAVIGATION_OPEN_MODES).toEqual(['embedded', 'modal', 'new-window', 'current', 'subsystem'])
   expect(['', '0', '000000'].every(isRootBlueprintParent)).toBe(true)

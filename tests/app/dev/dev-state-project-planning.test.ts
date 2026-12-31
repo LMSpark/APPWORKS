@@ -235,7 +235,15 @@ describe('项目策划附件与人工采纳', () => {
       await pending
       expect(state.planningFileReview.value?.text).toContain('处理版本 5')
       expect(state.planningFileReview.value?.verified).toBe(true)
+      const beforeEdit=calls.length
+      const previous=state.planningFileReview.value
       getAppProjectBlueprintWorkspace({projectId}).project.replaceProjectInfo({description:'新修订'})
+      // 同一窗口不点“只核原件”就必须失效，已渲染按钮也无法取得旧 ID。
+      expect(state.planningFileReview.value).not.toBe(previous)
+      expect(state.planningFileReview.value?.verified).not.toBe(true)
+      expect(state.planningFileReview.value?.fileId).toBeUndefined()
+      expect(state.planningFeedback.value?.requiresReopen).toBe(true)
+      expect(calls).toHaveLength(beforeEdit)
       await state.recheckPlanningFile()
       expect(state.planningFileReview.value).toBeUndefined()
       expect(state.planningFeedback.value?.requiresReopen).toBe(true)
@@ -469,7 +477,7 @@ describe('项目策划附件与人工采纳', () => {
     }finally{login.userId='';scope.stop();clearToolRecovery()}
   })
 
-  it.each(['fresh','user','tenant','app','project','conflict','corrupt','late','scope','sibling','detached'])(
+  it.each(['fresh','user','tenant','app','project','conflict','corrupt','late','scope','sibling','detached','mixed-null','mixed-duplicate','mixed-both','mixed-bad'])(
     '刷新后新工作区独立恢复本人同应用原项目工具消息 %s',async mode=>{
       const fixture=createBlueprintRuntimeDataSet('APP-A',blueprintRoot([], 'APP-A'))
       mockBlueprintScenarioFixture(fixture.dataSet)
@@ -483,6 +491,13 @@ describe('项目策划附件与人工采纳', () => {
       saved.release()
       const other=beginToolRecovery({...origin,requestId:'sibling',projectId:mode==='sibling'?'APP-A':'APP-B',pendingTurnId:'T_2'})
       other.release()
+      const extra:Array<string|null>=[]
+      if(mode==='mixed-null'||mode==='mixed-both')extra.push(null)
+      if(mode==='mixed-duplicate'||mode==='mixed-both')extra.push(saved.raw)
+      if(mode==='mixed-bad'||mode==='mixed-both')extra.push('bad')
+      const storageKey='spark_planning_tool_checks'
+      const mixed=JSON.stringify([saved.raw,other.raw,...extra])
+      if(extra.length)window.sessionStorage.setItem(storageKey,mixed)
       if(mode==='corrupt') window.sessionStorage.setItem('spark_planning_tool_checks','["bad"]')
       login.userId=mode==='user'?'someone':'U'
       login.applicationId=mode==='app'?'other':'host'
@@ -500,6 +515,7 @@ describe('项目策划附件与人工采纳', () => {
         }
         const checks=state.planningToolChecks.value
         expect(checks).toHaveLength(mode==='sibling'?2:1)
+        if(extra.length)expect(window.sessionStorage.getItem(storageKey)).toBe(mixed)
         expect(checks[0]!.source).toMatch(/dispatch-id.*S1.*T_1/)
         const head={id:'S1',agent_id:'agent',user_id:'OWNER',message_count:mode==='detached'?5:4,status:1}
         const messages=[{role:'user',content:'私有策划内容'},
@@ -529,7 +545,12 @@ describe('项目策划附件与人工采纳', () => {
         state.openProjectPlanningDocumentImportDialog()
         expect(state.planningToolChecks.value).toHaveLength(['conflict','late','scope','sibling','detached'].includes(mode)?1:0)
         if(mode==='sibling')expect(state.planningToolChecks.value[0]?.source).toContain('sibling')
-        expect(window.sessionStorage.getItem('spark_planning_tool_checks')).toContain('sibling')
+        expect(window.sessionStorage.getItem(storageKey)).toContain('sibling')
+        if(extra.length){
+          expect(httpFns.request).toHaveBeenCalledTimes(3)
+          const retained=JSON.stringify([other.raw,...extra.filter(item=>item!==saved.raw)])
+          expect(window.sessionStorage.getItem(storageKey)).toBe(retained)
+        }
       } finally {
         login.userId=''
         scope.stop()

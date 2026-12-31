@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest'
 import {captureBlueprintReceipt} from '@spark-appworks/spark-project-model'
 import {blueprintChoiceFields, navigationChoiceKeys} from '@/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-choice-keys'
-import {DataSet, DataSpaceApiError, DataViewSaveNotAppliedError, type DataRow, type DataView} from '@spark-appworks/spark-data'
+import {DataSet, DataSpaceApiError, DataSpaceQueryContext, DataSpaceQueryTable, DataViewSaveNotAppliedError, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
 import {BlueprintWorkspaceDataView} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import * as bindingCatalog from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
@@ -10,7 +10,7 @@ const PROJECT='APP-1'
 const FIELDS=['rowid','SysId','prowid','FunOrderValue','name','FunName','funCode','conid','conType','NavigationUrl',
   'NavigationImageWxz','MobileUrl','NavigationType','ChildItemLocation','NavigationShowType','HorizontalAlignment',
   'IsShowAtNav','IsShowChildItem','BeginGroup','memo','htmlDesc','VersionId','DifficultyFactor','Manhour','Number','Sum','Total','personCharge','status']
-type FixtureOptions=Readonly<{hiddenFields?:readonly string[];editableByRow?:Readonly<Record<string,readonly string[]>>;outputFields?:readonly string[];
+type FixtureOptions=Readonly<{probeEditable?:readonly string[];hiddenFields?:readonly string[];editableByRow?:Readonly<Record<string,readonly string[]>>;outputFields?:readonly string[];
   omitTotal?:boolean;totalDelta?:number;orphan?:boolean;unknownFirstSave?:boolean;firstSaveRejection?:DataSpaceApiError;loseReceiptBeforeWrite?:boolean;
   verifyRejection?:boolean;allowAdd?:boolean;allowChild?:boolean;preparedOverride?:Readonly<DataRow>}>
 
@@ -79,7 +79,16 @@ function createFixture(options:FixtureOptions={}){
         if(typeof field==='string'&&condition['operator']==='in'&&Array.isArray(value))return value.map(String).includes(String(row[field]??''))
         return typeof field!=='string'||String(row[field]??'')===String(value??'')
       }
-      return result(rows.filter(row=>row['SysId']===PROJECT&&matches(row,params.filter)))
+      const selected = rows.filter(row=>row['SysId']===PROJECT&&matches(row,params.filter))
+      if (options.probeEditable && _target.viewId.startsWith('blueprintUpdateReadback_')) {
+        const table = new DataSpaceQueryTable({scenarioId:LOWCODE_APPLICATION_CATALOG_FORM_KEY, metaName:'Base_NavigationInfo'})
+        const items = selected.map(row => ({...row, lingma_sys_params:{
+          r:[], h:[], m:[], d:false, e:row['rowid'] === 'NAV-OTHER' ? options.probeEditable : editable[String(row['rowid'])],
+        }}))
+        return new DataSpaceQueryContext({identity:table.identity, scope:PROJECT, readScope:()=>PROJECT,
+          snapshot:table.applyResult({Result:{primaryKeyField:'rowid',allowAdd:false,data:{Items:items,Count:items.length}}})})
+      }
+      return result(selected)
     },
     save:async command=>{
       saveAttempts++
@@ -807,6 +816,55 @@ it.each(['single','batch','mixed'])('rejects a pointer added by row preparation 
   expect(owner.dirty).toBe(false)
   expect(fixture.view.rows.some(row=>row['rowid']===child.nodeId)).toBe(false)
   expect(fixture.view.hasEditingChanges('NAV-OTHER')).toBe(false)
+})
+
+const updateAccessCases = ['ordinary','mixed','mixed-later'].flatMap(path =>
+  (path === 'mixed-later' ? ['row','field'] : ['row','field','allowed']).map(access => ({path, access})))
+
+it.each(updateAccessCases)('独立预检核当前行和实际更新字段的写权 $path $access', async ({path, access}) => {
+  const fixture = createFixture({allowChild:true, editableByRow:{
+    'NAV-ROOT':['SysId','prowid','name','FunOrderValue'], 'NAV-OTHER':['memo','name'],
+    'NAV-BOUND':['name'], 'NAV-BOUND-2':['memo'],
+  }, probeEditable:access === 'row' ? [] : access === 'field' ? ['name'] : ['memo']})
+  const {owner, dataSet, view} = fixture
+  try {
+    await owner.loadProjectTree()
+    await owner.load('NAV-OTHER')
+    const leaf = owner.nodeData()
+    const child = {nodeId:'NEW-1',parentNodeId:'NAV-ROOT',fields:{name:'工单',FunOrderValue:3}}
+    const save = vi.spyOn(dataSet, 'saveChanges')
+    if (path === 'ordinary') {
+      view.updateEditingValue('NAV-BOUND','name','新名称')
+      view.updateEditingValue('NAV-OTHER','memo','新说明')
+    }
+    const gate = path === 'mixed-later' ? fixture.holdNextQuery() : undefined
+    const pending = path === 'ordinary' ? owner.save()
+      : owner.addAndUpdateChildNodes([child],[{...leaf,capability:{...leaf.capability,description:'新说明'}}])
+    if (gate) {
+      await gate.started
+      view.updateEditingValue('NAV-BOUND-2','memo','后到草稿')
+      gate.release()
+    }
+    if (access === 'allowed') {
+      await pending
+      expect(save).toHaveBeenCalledOnce()
+      expect(fixture.writeCount()).toBe(1)
+      expect(fixture.rows.find(row => row['rowid'] === 'NAV-OTHER')?.['memo']).toBe('新说明')
+      return
+    }
+    const result = await Promise.allSettled([pending])
+    expect(save).not.toHaveBeenCalled()
+    expect(result[0]).toMatchObject({status:'rejected', reason:expect.objectContaining({message:expect.stringMatching(/NAV-OTHER.*权限/)})})
+    expect(fixture.saveAttempts()).toBe(0)
+    expect(owner.hasPendingBlueprintCommand).toBe(false)
+    expect(view.dirtyTracking.isPendingCreate('NEW-1')).toBe(false)
+    expect(view.rows.some(row => row['rowid'] === 'NEW-1')).toBe(false)
+    if (path === 'ordinary') {
+      expect(view.getEditingPatch('NAV-BOUND')).toEqual({name:'新名称'})
+      expect(view.getEditingPatch('NAV-OTHER')).toEqual({memo:'新说明'})
+    } else expect(view.hasEditingChanges('NAV-OTHER')).toBe(false)
+    if (gate) expect(view.getEditingPatch('NAV-BOUND-2')).toEqual({memo:'后到草稿'})
+  } finally {dataSet.destroy()}
 })
 
 it.each(['memo','name','failure'])('preserves a later human edit during mixed preparation (%s)',async mode=>{

@@ -65,7 +65,8 @@ it('冻结暂存和编辑的共同原值，换父、错行、编辑改变和无�
   const single = {view:source,projectId:'P',nodeIds:['A']}
   const approved = {kind:'update',nodeId:'A',parentNodeId:'R',fields:{name:'甲'}} as const
   const one=captureBlueprintUpdates({...single,approved:[approved]})
-  one.assertOriginal(view)
+  const independent = {...fixture().view, editActionState:source.editActionState, fieldAccess:source.fieldAccess}
+  one.assertOriginal(independent)
   expect(()=>captureBlueprintUpdates({...single,approved:[]})).toThrow('采纳')
   expect(()=>captureBlueprintUpdates({...single,approved:[{...approved,fields:{name:'另一份'}}]})).toThrow('采纳')
   expect(()=>captureBlueprintUpdates({...single,approved:[{...approved,parentNodeId:'Q'}]})).toThrow('采纳')
@@ -75,14 +76,14 @@ it('冻结暂存和编辑的共同原值，换父、错行、编辑改变和无�
   const nodeIds=['A','B']
   const batch=captureBlueprintUpdates({view:source,projectId:'P',nodeIds})
   nodeIds.reverse()
-  batch.assertOriginal(view)
+  batch.assertOriginal(independent)
   batch.assertCurrent()
   edits['B']!['memo']='丙'
   expect(()=>batch.assertCurrent()).toThrow('编辑已变化')
   const fresh=fixture().view
   fresh.rows[1]!['name']='甲'
   fresh.rows[0]!['memo']='乙'
-  expect(()=>batch.assertOriginal(fresh)).toThrow('原值已变化')
+  expect(()=>batch.assertOriginal({...fresh,editActionState:source.editActionState})).toThrow('原值已变化')
   expect(batch.read(fresh,'unconfirmed').complete).toBe(false)
   expect(batch.read(fresh,'accepted').complete).toBe(true)
   fresh.rows[0]!['prowid']='Q'
@@ -90,6 +91,32 @@ it('冻结暂存和编辑的共同原值，换父、错行、编辑改变和无�
   expect(()=>captureBlueprintUpdates({view:source,projectId:'P',nodeIds:['A','A']})).toThrow()
   edits['B']={VersionId:'伪版本'}
   expect(()=>captureBlueprintUpdates({view:source,projectId:'P',nodeIds})).toThrow()
+})
+
+it.each(['row','field','allowed'])('独立预检核当前行和实际更新字段的写权，回执只核可读结果 %s', mode => {
+  const original = fixture().view
+  const source = {
+    ...original, editActionState: () => 'enabled' as const,
+    fieldAccess: () => ({...original.fieldAccess(), write:'allowed' as const}),
+    dirtyTracking:{isDirty:()=>false, isPendingCreate:()=>false, isPendingDelete:()=>false},
+    getEditingPatch:(id:string|number) => id === 'A' ? {name:'甲'} : {memo:'乙'}, getDirtyChanges:()=>({}),
+  }
+  const batch = captureBlueprintUpdates({projectId:'P', view:source, nodeIds:['A','B']})
+  const fresh = fixture().view
+  const probe = {
+    ...fresh,
+    editActionState: (row:DataRow) => mode === 'row' && row['rowid'] === 'B' ? 'hidden' as const : 'enabled' as const,
+    fieldAccess: (row:DataRow, key:string) => {
+      const allowed = row['rowid'] === 'A' ? key === 'name' : key === 'memo' && mode !== 'field'
+      return allowed ? source.fieldAccess() : fresh.fieldAccess()
+    },
+  }
+  if (mode === 'allowed') batch.assertOriginal(probe)
+  else expect(() => batch.assertOriginal(probe)).toThrow(/B.*权限/)
+  fresh.rows[1]!['name']='甲'
+  fresh.rows[0]!['memo']='乙'
+  expect(batch.read(fresh,'accepted').complete).toBe(true)
+  expect(batch.read(fresh,'unconfirmed').complete).toBe(false)
 })
 
 it('独立重开按节点、父键与采纳字段摘要核现值，不能用存储数据恢复业务行',async()=>{

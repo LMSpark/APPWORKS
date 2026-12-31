@@ -675,6 +675,64 @@ describe('ai-turn-bridge', () => {
     }finally{connection.close();clearToolRecovery()}
   })
 
+  it.each(['mixed-null','mixed-duplicate','mixed-both','mixed-bad'])('混合待核记录不能让相同工具回传再次派发 %s',async mode=>{
+    const connection=lease(1)
+    bridge.wait.mockResolvedValue(connection.value)
+    const replay=async(count:number)=>{
+      const callbacks=createAiAgentTurnCallbacks({receipt:{projectId:'PROJECT',requestId:'req',scenarioId:'workspace',receive:vi.fn(),guard:()=>undefined}})
+      const turnResult=callbacks.executeTurn(input())
+      await vi.waitFor(()=>expect(bridge.start).toHaveBeenCalledTimes(count))
+      emit(1,serverTool('SSE-TURN_0'))
+      await turnResult
+      return callbacks
+    }
+    try{
+      const first=await replay(1)
+      bridge.append.mockRejectedValueOnce(Error('lost'))
+      const payload={...appendInput(),final:true}
+      await expect(first.appendMessages(payload)).rejects.toThrow('未确认')
+      await expect(first.appendMessages(payload)).rejects.toThrow('未确认')
+      const key='spark_planning_tool_checks'
+      const rows:unknown=JSON.parse(window.sessionStorage.getItem(key)??'[]')
+      if(!Array.isArray(rows)||rows.length!==1||typeof rows[0]!=='string')throw Error('原回传缺少待核记录')
+      const raw=rows[0]
+      const extra:Array<string|null>=[]
+      if(mode==='mixed-null'||mode==='mixed-both')extra.push(null)
+      if(mode==='mixed-duplicate'||mode==='mixed-both')extra.push(raw)
+      if(mode==='mixed-bad'||mode==='mixed-both')extra.push('bad')
+      const mixed=JSON.stringify([raw,...extra])
+      window.sessionStorage.setItem(key,mixed)
+      // 模拟新回调收到相同的服务受理和工具通知，只允许核对原次。
+      const fresh=await replay(2)
+      const failure=await fresh.appendMessages(payload).then(()=>null,(error:unknown)=>error)
+      expect(bridge.append).toHaveBeenCalledOnce()
+      expect(failure).toMatchObject({message:expect.stringContaining('禁止重发')})
+      expect(restorePlanningToolChecks('PROJECT')).toHaveLength(1)
+      expect(restorePlanningToolChecks('OTHER')).toHaveLength(0)
+      expect(window.sessionStorage.getItem(key)).toBe(mixed)
+      expect(bridge.read).not.toHaveBeenCalled()
+    }finally{connection.close();clearToolRecovery()}
+  })
+
+  it('待核列表整体不可读时保留本页核验且不覆盖原值',async()=>{
+    const key='spark_planning_tool_checks',connection=lease(1),receive=vi.fn()
+    window.sessionStorage.setItem(key,'{')
+    bridge.wait.mockResolvedValue(connection.value)
+    const callbacks=createAiAgentTurnCallbacks({receipt:{projectId:'PROJECT',requestId:'req',scenarioId:'workspace',receive,guard:()=>undefined}})
+    try{
+      const initial=callbacks.executeTurn(input())
+      await vi.waitFor(()=>expect(bridge.start).toHaveBeenCalledOnce())
+      emit(1,serverTool('SSE-TURN_0'))
+      await initial
+      bridge.append.mockRejectedValueOnce(Error('lost'))
+      await expect(callbacks.appendMessages(appendInput())).rejects.toThrow('未确认')
+      expect(receive).toHaveBeenCalledWith(expect.objectContaining({refreshable:false}))
+      expect(restorePlanningToolChecks('PROJECT')).toHaveLength(0)
+      expect(window.sessionStorage.getItem(key)).toBe('{')
+      expect(bridge.append).toHaveBeenCalledOnce()
+    }finally{connection.close();clearToolRecovery()}
+  })
+
   it('工具已执行但等待回传连接时断开，保留原组只读入口',async()=>{
     const connection=lease(1),receive=vi.fn()
     bridge.wait.mockResolvedValueOnce(connection.value).mockRejectedValueOnce(Error('offline'))

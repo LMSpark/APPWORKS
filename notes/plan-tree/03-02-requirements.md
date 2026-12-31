@@ -53,7 +53,7 @@
 
 **策划材料**　用[项目蓝图](../../packages/spark-project-model/src/project/project-blueprint.ts#L161)当次生效的短需求和附件引用识别修订。改回原文也须重新确认，未被采用的备用值不触发修订。根身份、入选节点的应用、父级、场景、能力名、菜单标题、需求、附件与类型均按原窗口复核。审批使用[冻结的输入、实际指令、工作流来源与候选键](../../src/services/project-planning/project-planning-ai-runner.ts#L267)。个人原件的核对不能证明它属于某个正式需求版本。
 
-**范围与人工决定**　默认策划取有需求或附件的材料，[核对当前树](../../src/services/project-planning/project-planning-ai-runner.ts#L546)时也要识别新出现的材料。只读分析允许显式空范围，此时只读项目需求。工作台[指定节点重新生成](03-02-03-02-ai-candidates.md#03-02-03-02-02)必须选择至少一个非根节点，空说明也能选。缺项、重复、越界、选区变化均不得缩小范围继续。按键修订、采纳或拒绝，不把父级选择扩展至子树。未选行在本次刷新前保存的人工修改须保留。[工作台验证](../../tests/app/dev/dev-state-project-planning.test.ts#L253)、[独立重开](../../tests/app/services/project-planning-ai-runner.test.ts#L1007)。
+**范围与人工决定**　默认策划取有需求或附件的材料，[核对当前树](../../src/services/project-planning/project-planning-ai-runner.ts#L546)时也要识别新出现的材料。只读分析允许显式空范围，此时只读项目需求。工作台[指定节点重新生成](03-02-03-02-ai-candidates.md#03-02-03-02-02)必须选择至少一个非根节点，空说明也能选。缺项、重复、越界、选区变化均不得缩小范围继续。按键修订、采纳或拒绝，不把父级选择扩展至子树。未选行在本次刷新前保存的人工修改须保留。[工作台验证](../../tests/app/dev/dev-state-project-planning.test.ts#L261)、[独立重开](../../tests/app/services/project-planning-ai-runner.test.ts#L1007)。
 
 **派发与接收**　[重载预检](../../src/platform-adapters/project/blueprint-workspace/blueprint-node-form.ts#L135)按原查询和原键比对名称、需求、父级及本次修改字段。未派发即遇冲突时保留其他人工编辑。[命令回读](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L42)须逐项对齐应用、键、父级、类型、原始记录与树投影，再核获准字段。仅本次获准移动可换父级，未设菜单标题时显示名可以随能力改名变化，独立标题不能改变。已保存但投影不符时保留原回执和当前编辑，禁止重发。[错键与错位反例](../../tests/app/services/project-planning/grouped-planning-contract.test.ts#L152)。
 

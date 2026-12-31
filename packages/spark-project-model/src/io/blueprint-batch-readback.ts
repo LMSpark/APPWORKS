@@ -122,22 +122,42 @@ function blueprintReadScope({projectId,view,targets}:ReadScope){
   return {lookup,check:()=>{for(const proof of proofs)proof();check()}}
 }
 
-function readTargets(input:Observation):BlueprintBatchReadback {
+function readTargets(input:Observation, onMatch?:(row:DataRow,fields:readonly string[])=>void):BlueprintBatchReadback {
   const {projectId,targets,receipt}=input
   const rows=blueprintReadScope(input)
   function compare(target:Observation['targets'][number]):Item['state']{
-    const found=rows.lookup(target,Object.keys(target.fields))
+    const names=Object.keys(target.fields)
+    const found=rows.lookup(target,names)
     if(found.state!=='matched')return found.state
     if(Object.entries(target.fields).some(([field,value])=>!matchesField(field,value,found.row[field])))return 'different'
-    return found.confirm()?'matched':'unreadable'
+    if(!found.confirm())return 'unreadable'
+    onMatch?.(found.row,names)
+    return 'matched'
   }
   const items=Object.freeze(targets.map(target=>Object.freeze({nodeId:target.nodeId,kind:target.kind,state:compare(target)})))
   rows.check()
   return Object.freeze({projectId,receipt,items,complete:receipt==='accepted'&&items.every(item=>item.state==='matched')})
 }
 
+/** 独立预检只消费本次查询的编辑许可，不将行或凭据带回保存视图。 */
+type UpdateProbe=Query & Pick<DataView,'editActionState'>
+type OriginalUpdates=Pick<Observation,'projectId'|'targets'> & Readonly<{view:UpdateProbe}>
+
+/** 纯修改与混合批共用。逐键核原值、行编辑和本行实改字段，派发后的查证不要求写权。 */
+export function assertBlueprintUpdateOriginals(input:OriginalUpdates):void {
+  if(input.targets.some(target=>target.kind!=='update'))throw Error('蓝图修改预检只接受已有节点')
+  const {view}=input
+  const result=readTargets({...input,receipt:'unconfirmed'},(row,fields)=>{
+    if(view.editActionState(row)!=='enabled'||fields.some(field=>view.fieldAccess(row,field).write!=='allowed')){
+      throw Error(`蓝图节点 ${String(row['rowid'])} 的编辑或字段写入权限已变化，请重新读取后办理`)
+    }
+  })
+  const changed=result.items.filter(item=>item.state!=='matched')
+  if(changed.length)throw Error(`蓝图节点 ${changed.map(item=>item.nodeId).join('、')} 原值已变化或身份不可核验，请重新读取后办理`)
+}
+
 /** 纯修改批次只允许读原行和本次编辑，不持有保存能力。 */
-type UpdateSource=Query & Pick<DataView,'getEditingPatch'|'getDirtyChanges'|'editActionState'> & Readonly<{
+type UpdateSource=UpdateProbe & Pick<DataView,'getEditingPatch'|'getDirtyChanges'> & Readonly<{
   /** 已暂存修改必须与原来的字段一并捕获。 */
   dirtyTracking:Pick<DataView['dirtyTracking'],'isDirty'|'isPendingCreate'|'isPendingDelete'>
 }>
@@ -150,8 +170,8 @@ export type BlueprintUpdateBatch=Readonly<{
   fields:readonly string[]
   /** 提交前确认原查询、权限、原值与目标仍然一致。 */
   assertCurrent:()=>void
-  /** 仅用新查询核对原值，不能据此推导服务已加锁。 */
-  assertOriginal:(probe:Query)=>void
+  /** 用新查询核对原值和写权，不能据此推导服务已加锁。 */
+  assertOriginal:(probe:UpdateProbe)=>void
   /** 原提交后按键观察各节点，不把现值相符当成回执。 */
   read:(probe:Query,receipt:Receipt)=>BlueprintBatchReadback
 }>
@@ -253,11 +273,7 @@ export function captureBlueprintUpdates(input:UpdateInput):BlueprintUpdateBatch 
       }
       check()
     },
-    assertOriginal(probe:Query){
-      const result=readTargets({projectId,view:probe,targets:before,receipt:'unconfirmed'})
-      const changed=result.items.filter(item=>item.state!=='matched')
-      if(changed.length)throw Error(`蓝图节点 ${changed.map(item=>item.nodeId).join('、')} 原值已变化或身份不可核验，请重新读取后办理`)
-    },
+    assertOriginal:(probe:UpdateProbe)=>assertBlueprintUpdateOriginals({projectId,view:probe,targets:before}),
     read:(probe:Query,receipt:Receipt)=>readTargets({projectId,view:probe,targets:after,receipt}),
   })
 }

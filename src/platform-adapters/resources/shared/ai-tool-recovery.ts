@@ -5,7 +5,7 @@
  * AI用途：区分刷新、原页仍在等待、当前登录失效和独立核验完成。
  */
 import {restoreAiToolReceipt, type AiToolReceiptReview} from '@spark-appworks/spark-ai/agent'
-import {parseJsonValue} from '@spark-appworks/spark-json-document'
+import {parseJsonValue,type JsonValue} from '@spark-appworks/spark-json-document'
 import {blueprintObservation,type BlueprintObservation} from '@spark-appworks/spark-project-model'
 import {withQueryView,type DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -39,13 +39,12 @@ type Dispatch = Location & Readonly<{
 const storageKey='spark_planning_tool_checks'
 const inFlight=new Set<string>()
 
-function readPointers():string[] {
+/** 保留数组中的原项。登记和确认只改本次指针，不能用清洗后的列表覆盖其他待核记录。 */
+function readPointers():readonly JsonValue[] {
   const raw=window.sessionStorage.getItem(storageKey)
   if (raw===null) return []
   const rows=parseJsonValue(raw)
-  if (!Array.isArray(rows) || !rows.every(item=>typeof item==='string') || new Set(rows).size!==rows.length) {
-    throw Error('原工具核对列表损坏')
-  }
+  if (!Array.isArray(rows)) throw Error('原工具核对列表损坏')
   return rows
 }
 
@@ -114,10 +113,11 @@ function createAttempt(raw:string,stored:boolean) {
 
 /** 标签页中的信息只能用于定位。接收方核当前登录和新工作区，以只读 DataView 重新查询。 */
 export function recoverToolChecks(scope:Location) {
-  let rows:string[]
+  let rows:readonly JsonValue[]
   try { rows=readPointers() } catch { return [] }
-  return rows.flatMap(raw=>{
-    if (inFlight.has(raw)) return []
+  // 只在复核入口按完整原指针去重。单项无效不影响同域回传的恢复和派发前查重。
+  return [...new Set(rows)].flatMap(raw=>{
+    if (typeof raw!=='string'||inFlight.has(raw)) return []
     try {
       const item=readEntry(raw)
       if (item.enterpriseId!==scope.enterpriseId || item.applicationId!==scope.applicationId ||

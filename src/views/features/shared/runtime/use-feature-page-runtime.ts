@@ -259,7 +259,15 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
       if (prepareView) {
         prepareView(view)
         assertRequiredViews('prepared')
-        assertViewInputs(original)
+        // 准备期间只改坏可选区的声明值时，保留该区的错误，不能连带撤销独立详情。
+        const optionalOnly = new Set<DataView>()
+        for (const [key, item] of originalViews) {
+          if (item instanceof Error || views.includes(item)) continue
+          optionalOnly.add(item)
+          try {assertViewInputs(original.filter(input => input.target === item))}
+          catch (cause) {originalViews.set(key, cause instanceof Error ? cause : new Error(String(cause)))}
+        }
+        assertViewInputs(original.filter(input => !optionalOnly.has(input.target)))
       }
       if (context) for (const item of views) item.queryContext = {...item.queryContext, ...context}
       const live = () => isCurrent(runtime, own) && target.value === binding && ready.value

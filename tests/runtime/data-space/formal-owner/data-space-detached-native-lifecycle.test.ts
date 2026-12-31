@@ -456,7 +456,9 @@ it.each([undefined,null,false,0,''])('stops before scenario loading when the dec
   } finally {wrapper.unmount();if (!ds.destroyed) ds.destroy()}
 })
 
-it.each(['stable','replace','late','plain-replace','plain-late','active','limit','note','extra','page','sync'])('keeps optional native node inputs on the original view (%s)', async mode => {
+it.each(['stable','replace','late','plain-replace','plain-late','active','limit','note','extra','page','sync',
+  'prepare-change','prepare-drop','prepare-independent',
+])('keeps optional native node inputs on the original view (%s)', async mode => {
   const http = new DataSpaceFixtureHttpClient()
   const {ds,view,executor} = connectedView(http)
   const table = ds.getTable('Payroll')!
@@ -487,7 +489,12 @@ it.each(['stable','replace','late','plain-replace','plain-late','active','limit'
         active:{type:'boolean',fixed:false,viewKey},limit:{type:'number',fixed:0,viewKey},
         note:{type:'string',nullable:true,viewKey},page:{type:'boolean',fixed:false},
       },args:{note:null}})}),
-      prepareView(){if(mode.endsWith('replace')) replace()},
+      prepareView() {
+        if (mode.endsWith('replace')) replace()
+        if (mode === 'prepare-change' || mode === 'prepare-independent') original.queryContext = {...original.queryContext, active: true}
+        if (mode === 'prepare-drop') original.queryContext = {active: false, note: null}
+      },
+      independentInitialReads: mode === 'prepare-independent',
     })
     watch(feature.optionalResults, results => {
       if (results.get(viewKey) !== original) return

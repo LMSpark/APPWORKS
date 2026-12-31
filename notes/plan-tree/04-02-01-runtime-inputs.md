@@ -25,15 +25,19 @@
 
 实现分工见[03-04-05 数据空间包](03-04-05-data-space.md)、[03-03-03 应用模型与调用包](03-03-03-application-model.md)、[04-01-03 页面交付包](04-01-03-page-delivery.md)。
 
-本批交接：入口与实参核验继续由页面运行宿主接收声明、固定值、缺省值和实参快照；场景和视图解析由页面运行组件接收原始完整视图键，重复键在装配前拒绝，不再由入口去重掩盖输入错误。前者的正常零值、显式空值和拒绝覆盖证据见[参数校验回归](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L602)，后者的实现与反例见[可选视图解析](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L179)和[重复视图反例](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L802)。正式页面版本、租户绑定、服务权限和业务回读仍交由后续发布及服务责任方核验。
+本批交接：入口与实参核验继续由页面运行宿主接收声明、固定值、缺省值和实参快照；场景和视图解析由页面运行组件接收原始完整视图键，重复键在装配前拒绝，不再由入口去重掩盖输入错误。前者的正常零值、显式空值和拒绝覆盖证据见[参数校验回归](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L602)，后者的实现与反例见[可选视图解析](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L179)和[重复视图反例](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L809)。正式页面版本、租户绑定、服务权限和业务回读仍交由后续发布及服务责任方核验。
 
-原生页面第一轮查询只使用本次入口提供的范围。[公共参数](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L432)写入视图会通知同步监听器，派发前须再核原值。主视图和必需选项中任一失效就关闭本次入口，可选设备失效只停对应区块。[节点实参](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L398)必须是参与请求的可枚举值，不能以同值的取值函数替换，仍允许追加与原声明无关的筛选。
+原生页面第一轮查询只使用本次入口提供的范围。[公共参数](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L440)写入视图会通知同步监听器，派发前须再核原值。主视图和必需选项中任一失效就关闭本次入口，可选设备失效只停对应区块。[节点实参](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L406)必须是参与请求的可枚举值，不能以同值的取值函数替换，仍允许追加与原声明无关的筛选。
 
-[主区及选项](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L734)覆盖换企业、隐藏参数、独立首读和追加正常筛选。[企业授权审核页](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L8)分别在审核表和企业信息表把原简称改成另一企业，两条路径均要求零读取、零保存且无决定入口。简称只限定本次查询，不能证明个人授权。
+[主区及选项](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L741)覆盖换企业、隐藏参数、独立首读和追加正常筛选。[企业授权审核页](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L8)分别在审核表和企业信息表把原简称改成另一企业，两条路径均要求零读取、零保存且无决定入口。简称只限定本次查询，不能证明个人授权。
+
+本次工作令交接：双企业对象引用由页面动作执行器接收事件行、宿主行和当前行的原来源证明，并交页面路由及数据空间按 B 的正式视图独立重查；缺失与释放由 PageRuntime 和原生会话接收必需场景释放、可选设备分区停用及页面切换后的迟到结果隔离。接收方为页面动作负责人、页面运行负责人和数据空间负责人；正式服务资源引用、企业授权、设备正式共享及业务回读仍待对应责任方提供证据。
+
+本次原生页面的[准备函数](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L259)也要遵守区块边界。只要承担主视图或必需选项职责，声明值受损就拒绝整次装配。只被可选区引用的视图在准备时改掉固定值或删除零值，由原区块接收错误，不交给监听器，不发起该区查询。[独立首读和复合首读](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L459)均保留另一获准视图，重新装配才能重新接收失效区块。
 
 ## 验收标准
 
-2026-12-24 公共包连续落地（04-02-01-04，本地验证）。[原生可选视图结果表](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L121)改为 `ReadonlyMap<DataViewKey, DataView | Error>`。裸模型名不能再作为结果键。[类型反例](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L798)改前编译失败，改后通过。定向 83 项与渠道页 46 项通过。根测试 `--maxWorkers=3` 953 文件 20,991 项通过。未验实服。
+2026-12-24 公共包连续落地（04-02-01-04，本地验证）。[原生可选视图结果表](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L121)改为 `ReadonlyMap<DataViewKey, DataView | Error>`。裸模型名不能再作为结果键。[类型反例](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L805)改前编译失败，改后通过。定向 83 项与渠道页 46 项通过。根测试 `--maxWorkers=3` 953 文件 20,991 项通过。未验实服。
 
 2026-12-18 第 1035 批（04-02-01，四项本地合并复验）。[页面声明](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L201)经[原生会话](../../packages/spark-app/src/router/native-page-runtime-session.ts#L55)把完整可选视图键交给[页面装配](../../packages/spark-project-model/src/page/runtime-page.ts#L420)。参数可省略与视图可缺失分别判断。未显式选为可选的目标仍须存在，节点固定值及类型仍逐项校验。
 
@@ -45,9 +49,9 @@
 
 2026-12-18 第 1033 批（04-02-01-03，本地工单引用）。[动态路径](../../packages/spark-component/src/page/actions/action-executor.ts#L205)按事件首参、宿主显式行、当前行区分来源。确认前后核同一来源、对象和原查询字段。[空行](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L118)不能借当前选择取键。[同键 K](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L778)在 B 查询后切换企业或登录人、显式空行、撤回事件行、删除或清空宿主行时均零跳转、零目标查询。B 原行有效或起初无传行且当前行有效时，分别打开一次新页面并以 B 的范围重查，全程零保存。仅证明发起端和夹具重查，不凭 URL 的 K 认定企业归属。目标端正式资源引用与授权沿用第 411 批前置。
 
-2026-12-18 第 1032 批（04-02-01-02，本地原生页）。[必需视图](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L249)按原场景、正式模型和视图键重新解析，逐个对照装配时的对象。复合入口在交付前核对，独立区块在各自首读返回时核对。[小程序账号关联](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L580)替换已读安装申请或在读渠道部署后，撤下旧列表并提供重试，不刷新同名替代视图。[草稿及待核回执](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L523)由原实例保留，另一查询尚未结束也能拦住重装。解除保留条件后，重试取得新的视图。可选账号区仍独立处理。验证范围止于首读，未证明线上授权或跨企业业务回读。
+2026-12-18 第 1032 批（04-02-01-02，本地原生页）。[必需视图](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L249)按原场景、正式模型和视图键重新解析，逐个对照装配时的对象。复合入口在交付前核对，独立区块在各自首读返回时核对。[小程序账号关联](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L580)替换已读安装申请或在读渠道部署后，撤下旧列表并提供重试，不刷新同名替代视图。[草稿及待核回执](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L530)由原实例保留，另一查询尚未结束也能拦住重装。解除保留条件后，重试取得新的视图。可选账号区仍独立处理。验证范围止于首读，未证明线上授权或跨企业业务回读。
 
-2026-12-18 第 1031 批（04-02-01-01，本地原生入口）。[装配时](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L237)记录声明键是否存在及原值，延后场景在装配通知时固定本次视图。[交给界面前和首次派发前](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L276)逐项核对。[同一实例反例](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L459)覆盖主查询期间改 false、删 0、替换显式 null、混入页面专用参数。四种情况均不向同步监听器交付错误视图，只保留一次主查询。追加独立条件可读，交付瞬间改键则停止可选查询。[延后装配](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L250)将固定 0 改成 10，设备区报错且零读取，主区仍可用。节点正式持久化和企业启用另验。
+2026-12-18 第 1031 批（04-02-01-01，本地原生入口）。[装配时](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L237)记录声明键是否存在及原值，延后场景在装配通知时固定本次视图。[交给界面前和首次派发前](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L284)逐项核对。[同一实例反例](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L459)覆盖主查询期间改 false、删 0、替换显式 null、混入页面专用参数。四种情况均不向同步监听器交付错误视图，只保留一次主查询。追加独立条件可读，交付瞬间改键则停止可选查询。[延后装配](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L250)将固定 0 改成 10，设备区报错且零读取，主区仍可用。节点正式持久化和企业启用另验。
 
 2026-12-16 第 704 批（04-02-01-04，本地验证）。[设备详情与编辑](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L185)共用延后装配的设备空间。分别让详情、编辑排在前面，缺编辑视图时只给编辑区返回错误，主区保持就绪，详情按原参数读一次 D1。退出后主视图、设备视图和设备空间均释放，区块引用清空。若编辑是入口必需项，缺失则在首读前释放。若[延后空间的必需输入](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L581)指向缺失视图，则释放该空间并保留主空间。未验证正式设备共享关系。
 
@@ -74,6 +78,8 @@
 按[双企业调用对照](../../docs/architecture/appworks-project-planning/host-contract-and-data-transfer.md#53-同一工单应用的双企业页面复核)分别保留节点、页面、参数、调用标识、绑定版本、数据宿主与目标。B 进入分派时重新查询，保存动作只消费分派编辑视图。A 独立重开仍须核验原状态。
 
 2026-12-31 本批工程复验：入口与实参核验覆盖正常的 false、0、显式 null、默认值及固定值冲突，页面参数和查询视图均未在错误输入下装载；场景和视图解析覆盖正常命名视图、既有拒绝路径和新增重复可选视图反例，重复声明在首个场景读取前拒绝。未验范围为正式服务回执、企业启用和跨企业业务回读。
+
+2027-01-01 本批工程验收：双企业对象引用、确认前后原行来源核对、同键跨企业拒绝、可选设备缺失分区停用、必需装配释放和切换后的迟到结果隔离均由五个直接消费者测试文件定向通过，共 436 项，退出 0。未验正式服务资源引用、企业授权、正式设备共享及跨企业业务回读。
 
 ## 异常与恢复
 

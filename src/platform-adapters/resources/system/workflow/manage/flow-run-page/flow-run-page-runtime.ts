@@ -5,7 +5,7 @@
  * AI用途：按实例及模型装配业务表单与历史，切换目标后重新取得证明。
  */
 import {captureUniqueFlowStep} from '../flow-step-identity'
-import {buildDataViewKey, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
+import {buildDataViewKey, type DataSet, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {FLOW_DESIGN_SCENARIO_ID} from '../flow-design-client'
 import {FLOW_MONITOR_SCENARIO_ID, FLOW_WORKBENCH_SCENARIO_ID} from '../flow-runtime-client'
@@ -95,6 +95,29 @@ export function captureFlowWorkbenchInstance(view: DataView | undefined, target:
     if ((businessRowId === null ? '' : businessRowId) !== target.businessRowId) throw Error('审批业务行与正式实例不符')
   }
   return assertObject
+}
+
+/** 独立重读原流程实例。决定发送和后继交接只复核绑定，结束状态由结束分支另核。 */
+export async function queryHandlingInstance(ds: DataSet, target: Required<FlowWorkbenchInstanceTarget>, guard: () => void) {
+  guard()
+  const view = ds.getView(FLOW_OBJ_MODEL, 'handlingInstance')
+  if (!view || view === ds.getView(FLOW_OBJ_MODEL) || view.queryConfig.cacheType !== 'none'
+    || typeof target.objectId !== 'string' || !target.objectId.trim()) throw Error('缺少独立的原实例复查视图')
+  view.queryContext = {rowid: target.objectId}
+  const result = await view.requestRefresh({defer:false})
+  guard()
+  if (result.refreshStatus !== 'read' || !view.isCompleteResult(1)) throw Error('原实例复查失败')
+  const checkRow = captureFlowWorkbenchInstance(view, target)
+  const checkResult = view.captureReadResult()
+  const assertCurrent = () => {
+    guard()
+    checkResult()
+    checkRow()
+    if (ds.getView(FLOW_OBJ_MODEL, 'handlingInstance') !== view || view.queryContext['rowid'] !== target.objectId
+      || view.queryConfig.cacheType !== 'none') throw Error('原实例复查结果已变化')
+  }
+  assertCurrent()
+  return {view, assertCurrent}
 }
 
 function assertCompleteForms(view: DataView): void {

@@ -64,13 +64,14 @@ export function createApprovalCommandBindings(input: Input): Pick<LowcodeDataSpa
         const targets = steps?.rows.filter(item => item['rowid'] === row['stepId']) ?? []
         const step = targets[0]
         if (!ds || !steps || targets.length !== 1 || !step || step['WFOBJID'] !== row['flowObjectId']) throw Error('审批命令缺少唯一正式步骤')
-        const assertStep = row['action'] !== 'append' && row['action'] !== 'revoke'
+        const ordinary = row['action'] !== 'append' && row['action'] !== 'revoke'
+        const assertStep = ordinary
           ? captureDecisionStep(steps, step, instances?.rows[0]?.['WFMID'])
           : captureUniqueFlowStep(steps, step, explicit || row['action'] === 'append' ? ['rowid', 'WFOBJID', 'STATUS', 'StepState', 'SendNodeModelId', 'ReceiveNodeModelId', 'LastStepID'] : ['rowid', 'WFOBJID'])
         if (explicit && !canRevokeFlowAppendRecord({STATUS: step['STATUS'], StepState: step['StepState']})) throw Error('原追加步骤当前不可撤回')
-        const assertObject = captureFlowWorkbenchInstance(instances, {objectId: row['flowObjectId'], ...(row['action'] === 'submit'
+        const assertObject = captureFlowWorkbenchInstance(instances, {objectId: row['flowObjectId'], ...(ordinary
           ? {modelId: String(row['flowId'] ?? ''), businessRowId: String(row['busRowid'] ?? '')} : {})})
-        const assertWaiting = row['action'] === 'append' || row['action'] === 'revoke' ? undefined
+        const assertWaiting = !ordinary ? undefined
           : captureHandlingWaiting(ds, step, instances?.rows[0]?.['WFMID'])
         const assertOptions = assertWaiting ? captureHandlingOptions(ds, step, row) : undefined
         const appendConfig = row['action'] === 'append' ? captureAppendConfiguration(ds, row) : undefined
@@ -82,17 +83,22 @@ export function createApprovalCommandBindings(input: Input): Pick<LowcodeDataSpa
           if (resolveSteps() !== steps || ds.getView('WFOBJ_FLOW') !== instances) throw Error('审批命令原步骤或实例视图已变化')
         }
       },
-      dispatch: async (row, onTransportAttempt) => {
+      dispatch: async (row, notifyAttempt) => {
+        let assertInstance: (() => void) | undefined
+        const onTransportAttempt = (started: boolean) => {
+          if (started) assertInstance?.()
+          notifyAttempt(started)
+        }
         const flowObjId = String(row['flowObjectId']), curStepId = String(row['stepId'])
         const params = {flowObjId, curStepId, nodeId: String(row['nodeId'] ?? ''), idea: String(row['idea'] ?? '')}
         if (['submit','back','forceBack','toCreator'].includes(String(row['action']))) {
           try {
             guard()
-            await recheckHandlingWaiting(ds)
+            assertInstance = await recheckHandlingWaiting(ds, String(row['busRowid'] ?? ''))
             guard()
           } catch (cause) {
             onTransportAttempt(false)
-            throw Error('本人待办或步骤复核未通过，本次未发送审批，请重查原任务及办理结果', {cause})
+            throw Error('本人待办、步骤或实例复核未通过，本次未发送审批，请重查原任务及办理结果', {cause})
           }
         }
         switch (row['action']) {

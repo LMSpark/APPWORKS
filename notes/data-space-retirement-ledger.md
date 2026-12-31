@@ -208,7 +208,7 @@
 | 03-07-01-01 | 03-07-01-01 03-07-01-02 | 12 | [Excel 版式与规则](plan-tree/03-07-01-import-inspection.md#03-07-01-01)　导入人取得可验证的输入口径<br>[Excel 正式导入](plan-tree/03-07-01-import-inspection.md#03-07-01-02)　接收人按输出键核落库数据 | - | 3 | 外部 |
 | 03-07-01-03 | 03-07-01-03 03-07-01-04 | 13 | [PDF 文件和校验规则](plan-tree/03-07-01-import-inspection.md#03-07-01-03)　校验人取得固定任务输入<br>[PDF 校验和结果接收](plan-tree/03-07-01-import-inspection.md#03-07-01-04)　复核人取得原批次结果 | - | 3 | 待办 |
 | 03-07-02-01 | 03-07-02-01 03-07-02-02 | 10 | [技术工作流定义](plan-tree/03-07-02-workflow-approval.md#03-07-02-01)　运行人取得适用定义<br>[工作流触发与退役](plan-tree/03-07-02-workflow-approval.md#03-07-02-02)　运维人核实际运行与保留记录 | - | 6 | 外部 |
-| 03-07-02-03 | 03-07-02-03 03-07-02-04 03-07-02-05 | 16 | [业务审批模型](plan-tree/03-07-02-workflow-approval.md#03-07-02-03)　发起人独立打开正确表单<br>[发起、办理与监控](plan-tree/03-07-02-workflow-approval.md#03-07-02-04)　后继人从真实入口接收原事项<br>[原办理恢复](plan-tree/03-07-02-workflow-approval.md#03-07-02-05)　接续人确认原次与后继状态 | - | 6 | 待办 |
+| 03-07-02-03 | 03-07-02-03 03-07-02-04 03-07-02-05 | 16 | [业务审批模型](plan-tree/03-07-02-workflow-approval.md#03-07-02-03)　发起人独立打开正确表单<br>[发起、办理与监控](plan-tree/03-07-02-workflow-approval.md#03-07-02-04)　后继人从真实入口接收原事项<br>[原办理恢复](plan-tree/03-07-02-workflow-approval.md#03-07-02-05)　接续人确认原次与后继状态 | - | 6 | 外部 |
 | 03-07-03-01 | 03-07-03-01 03-07-03-02 | 15 | [报表和版本管理](plan-tree/03-07-03-reports.md#03-07-03-01)　维护人与使用方各自回查版本<br>[模板、预览与正式导出](plan-tree/03-07-03-reports.md#03-07-03-02)　接收方独立打开原产物 | - | 3 | 待办 |
 | 03-07-04-01 | 03-07-04-01 | 14 | [接口定义和执行](plan-tree/03-07-04-external-services.md#03-07-04-01)　业务调用人取得原次结果和错误信息 | - | 3 | 待办 |
 | 03-07-04-02 | 03-07-04-02 | 14 | [渠道和小程序](plan-tree/03-07-04-external-services.md#03-07-04-02)　渠道管理员取得独立关联与运行结果 | - | 3 | 待办 |
@@ -4168,3 +4168,14 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 首个原令已在第 170 代核过原补丁并通过业务审阅，交接时出现 `unsafe-target`。原始参数未留存，不能据此认定哪一项参数错误。第 171 代按 12 文件差异、原令和真实入口重新核交接。第 172 代在同一候选上单跑宿主 88 例，跨层再次实跑同一宿主 88 例和包内 29 例，两次宿主结果不累加。Excel 提交 `8e0df2cde40a8c770616b4aa157982d8997cbd12` 已逐端确认。
 
 接续同一授权、同一预算和原接入范围。测试目标从已核清单和实际差异导出，主责逐成员审阅及合同核查保留。跨层核验必须以包内和实际消费文件为一对，逐项实跑、数量为正且全部通过。精确覆盖的宿主不另派重复命令，其他宿主、包级检查和阶段合验不减。仅在原候选和环境匹配时复用控制器已有回执，隔离演练不能替代正式验收。控制器在校验补充命令前保留原令、候选、证据锚点和所需测试，夹具、目录和运行器参数不能作为测试路径。第 173 代原令只缺表行同步，第 174 代核完两成员证据后仅将该行从待办改为外部，原计次保留。后续仅在当次有效回执和新锚点均明确外部、成员证据齐全、差异与原令相符且只差该表行时同步外部，随后仍跑全套原校验。不得自动改为已验。
+
+<a id="appworks-approval-binding-20261231-182"></a>
+### 2026-12-31 · 审批实例绑定候选交接
+
+- 03-07-02-03 业务审批模型隔离候选命令回归覆盖隐藏模型键、遮蔽业务键、缺失、重复、刷新换绑和撤权，拒绝路径均为零审批发送，未变对照保持一次发送；接收方为控制器和流程业务负责人，当前主仓未重跑且正式服务读权和版本绑定未验。[实例复核](../src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-page-runtime.ts#L100) [命令回归](../tests/runtime/page/structured-config/workflow/flow-run-page/command/flow-run-command-binding.test.ts#L712) [隔离日志](../artifacts/appworks-implementation-takeover/03-07-02-03-approval-final.log)
+- 03-07-02-04 发起、办理与监控隔离候选页面回归覆盖四种普通决定的独立实例复核、真实入口的原事项交接、后继分支冲突和结束态拒读，隔离候选通过但未证明服务端实际接收；接收方为控制器和流程业务负责人，正式入口、并发裁决和后继实际签收待运行方取证。[命令装配](../src/platform-adapters/resources/system/workflow/manage/flow-run-page/command/runtime-bindings.ts#L82) [办理回归](../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L452) [隔离日志](../artifacts/appworks-implementation-takeover/03-07-02-03-approval-final.log)
+- 03-07-02-05 原办理恢复隔离候选回归覆盖确认后原实例回读、业务行换绑、步骤回读失败、结果未知和恢复重试，只保留原次且不重发错误后继；接收方为控制器和流程业务负责人，正式回执、本人决定有效次数和接续人签收仍待实服验证。[原次回读](../src/platform-adapters/resources/system/workflow/manage/flow-run-page/query/handling-readback.ts#L70) [恢复回归](../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L641) [隔离日志](../artifacts/appworks-implementation-takeover/03-07-02-03-approval-final.log)
+
+工程状态：外部。两份隔离测试共 309 项通过，本令仍须在主仓按原目标验收。服务方须提供原实例、步骤、业务行和唯一生效决定的同次凭据，由接续人以独立会话按原键核后继。并发另一方不能生效，失联只查原次。真实服务回执和接续签收未取得前不关闭本项。
+
+初次错误、整改和复验证据：隔离候选首轮在[反例日志](../artifacts/appworks-implementation-takeover/03-07-02-03-approval-red.log)中出现十五项失败，包含四种决定对实例换绑或撤权未在发送前拒绝，以及结果未知时仍展示错绑后继；按原实例无缓存复读和未知结果只保留原次整改，最终[定向日志](../artifacts/appworks-implementation-takeover/03-07-02-03-approval-final.log)两份测试三百零九项通过。首轮规约还报一处不必要可选链，已在[最终规约日志](../artifacts/appworks-implementation-takeover/03-07-02-03-approval-final-lint.log)复验退出码为零。上述隔离修复仍不等于当前主仓或正式服务签收。

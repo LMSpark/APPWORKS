@@ -312,7 +312,9 @@ it.each(['submit', 'back', 'forceBack', 'toCreator', 'revoke'])('releases interc
   const {ds, http, command} = await fixture()
   try {
     const input = {...submission, action, nodeId:'N1'}
-    const remove = http.interceptors.request.use({beforeDispatch: () => {throw Error('审批发送已拦截')}})
+    const remove = http.interceptors.request.use({beforeDispatch: config => {
+      if (config.url?.startsWith('/api/Flow/')) throw Error('审批发送已拦截')
+    }})
     await expect(submitApprovalCommand(ds, input)).rejects.toThrow('审批发送已拦截')
     expect(http.calls).toHaveLength(0)
     expect(command.hasUnconfirmedSave).toBe(false)
@@ -328,6 +330,7 @@ it.each(['input', 'step', 'token', 'application'])('rechecks %s at the transport
   let current = true
   try {
     http.interceptors.request.use({onRequest: async config => {
+      if (config.url === '/api/DataOperation/GetData') return config
       if (change === 'input') current = false
       if (change === 'step') await steps.refresh()
       if (change === 'token') http.token = 'changed'
@@ -543,7 +546,10 @@ it.each(['options', 'submit', 'revoke', 'sent'])('rechecks step uniqueness durin
     }
     await readOptions()
     if (mode === 'sent') http.afterDispatch = collide
-    else http.interceptors.request.use({onRequest: async config => {collide(); return config}})
+    else http.interceptors.request.use({onRequest: async config => {
+      if (config.url?.startsWith('/api/Flow/')) collide()
+      return config
+    }})
     const input = mode === 'revoke' ? {action:'revoke', flowObjectId:'WF1', stepId:'S1'} : submission
     await expect(submitApprovalCommand(ds, input)).rejects.toThrow(mode === 'sent' ? /未知/ : /唯一/)
     expect(command.hasUnconfirmedSave).toBe(mode === 'sent')
@@ -706,6 +712,53 @@ function stepPage(input:readonly {rowid:string;WFOBJID:string}[],params:Readonly
   return DataViewLocalQuery.select({rows,params,primaryKeys:['rowid'],fields:new Set(['rowid','WFOBJID',...Object.keys(defaults)])})
 }
 
+it.each(['hidden-model', 'masked-business', 'missing', 'duplicate', 'refreshed'])('blocks a decision when the instance check is %s', async mode => {
+  const {ds, http, target, command} = await fixture()
+  try {
+    if (mode === 'hidden-model') http.hiddenFields['WFOBJ_FLOW'] = ['WFMID']
+    if (mode === 'masked-business') http.maskedFields['WFOBJ_FLOW'] = ['BusTblObjID']
+    if (mode === 'missing') http.records['WFOBJ_FLOW'] = []
+    if (mode === 'duplicate') http.records['WFOBJ_FLOW'] = [target, {...target}]
+    if (mode === 'refreshed') http.interceptors.request.use({onRequest: async config => {
+      if (config.url?.startsWith('/api/Flow/')) await ds.getView('WFOBJ_FLOW', 'handlingInstance')!.refresh()
+      return config
+    }})
+    await expect(submitApprovalCommand(ds, submission)).rejects.toThrow()
+    expect(http.calls).toHaveLength(0)
+    expect(command.hasUnconfirmedSave).toBe(false)
+    expect(command.dirtyTracking.hasPendingChanges()).toBe(false)
+  } finally {ds.destroy()}
+})
+
+const instanceChecks = ['submit', 'back', 'forceBack', 'toCreator'].flatMap(action =>
+  ['WFMID', 'BusTblObjID', 'denied', 'unchanged'].map(change => ({action, change})))
+
+it.each(instanceChecks)('checks the original instance before $action with $change', async ({action, change}) => {
+  const {ds, http, objects, steps, waiting, command, target} = await fixture()
+  try {
+    const source = objects.rows[0], step = steps.rows[0], task = waiting.rows[0]
+    const reads = http.reads.length
+    if (change === 'denied') http.beforeDefinitionRead = async () => {throw Error('当前人已无实例读权')}
+    if (change === 'WFMID' || change === 'BusTblObjID') {
+      http.records['WFOBJ_FLOW'] = [{...target, [change]:'OTHER'}]
+    }
+    const result = submitApprovalCommand(ds, {...submission, action, nodeId:'N1'})
+    if (change === 'unchanged') {
+      await result
+      expect(http.calls).toHaveLength(1)
+    } else {
+      await expect(result).rejects.toThrow(/未发送审批/)
+      expect(http.calls).toHaveLength(0)
+      expect(http.reads.slice(reads)).toMatchObject([{table:'WFOBJ_FLOW', data:{Table:[{Filter:expect.anything()}]}}])
+    }
+    expect(objects.rows[0]).toBe(source)
+    expect(steps.rows[0]).toBe(step)
+    expect(waiting.rows[0]).toBe(task)
+    expect(command.hasUnconfirmedSave).toBe(false)
+    expect(command.dirtyTracking.hasPendingChanges()).toBe(false)
+  } finally {ds.destroy()}
+})
+
 it.each(['StepState','STATUS','STEPTYPE','ReceiveUserId','ReceiveNodeModelId','LastStepID','WFMID','FlowID','gone','duplicate'])('rechecks decision state after competing change to %s while the waiting row remains',async change=>{
   const rows=[{rowid:'S1',WFOBJID:'WF1'}]
   const {ds,steps,http,command,waiting}=await fixture(rows)
@@ -732,7 +785,10 @@ it.each(['before','after'])('retains decision state proof when the original step
   const {ds,steps,http,command}=await fixture()
   try{
     const change=()=>{steps.rows[0]!['StepState']=1}
-    if(timing==='before')http.interceptors.request.use({onRequest:async config=>{change();return config}})
+    if(timing==='before')http.interceptors.request.use({onRequest:async config=>{
+      if (config.url?.startsWith('/api/Flow/')) change()
+      return config
+    }})
     else http.afterDispatch=change
     await expect(submitApprovalCommand(ds,submission)).rejects.toThrow()
     expect(http.calls).toHaveLength(timing==='before'?0:1)

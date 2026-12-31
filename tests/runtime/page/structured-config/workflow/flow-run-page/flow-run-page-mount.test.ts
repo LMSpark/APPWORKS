@@ -449,14 +449,16 @@ describe('flow run page mount', () => {
     await flushPromises()
     expect(dialog?.props('modelValue')).toBe(false)
   })
-  it.each(['handoff-resumed','mobile-handoff-resumed','handoff-resumed-late','handoff-end','mobile-handoff-end','handoff-end-repeat','handoff-end-revoked','mobile-handoff-end-revoked','handoff-end-hidden','handoff-end-masked','handoff', 'mobile-handoff', 'handoff-actor', 'handoff-outcomes', 'mobile-handoff-outcomes', 'handoff-sibling', 'handoff-empty', 'handoff-other', 'handoff-self', 'handoff-state', 'handoff-kind', 'handoff-uncounted', 'handoff-empty-uncounted', 'handoff-partial', 'handoff-parent', 'handoff-node', 'handoff-model', 'handoff-instance', 'handoff-repeated', 'handoff-duplicate', 'handoff-pending', 'handoff-changed', 'handoff-error', 'readback', 'mobile-readback', 'readback-switch', 'readback-business', 'readback-failure', 'revoke-readback', 'mobile-revoke-readback', 'wrong-current', 'mobile-wrong-current', 'deny-returns', 'mobile-deny-returns', 'waiting-missing', 'mobile-waiting-missing', 'waiting-refresh', 'mobile-waiting-refresh', 'revoke-ok', 'mobile-revoke-ok', 'revoke-refresh', 'mobile-revoke-refresh', 'revoke-navigation', 'revoke-route', 'revoke-command', 'revoke-late', 'revoke-unknown', 'failure-wait', 'mobile-failure-wait', 'command-replaced', 'success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
+  it.each(['mobile-unknown-WFMID', 'mobile-unknown-BusTblObjID', 'mobile-unknown-denied',
+    'handoff-resumed','mobile-handoff-resumed','handoff-resumed-late','handoff-end','mobile-handoff-end','handoff-end-repeat','handoff-end-revoked','mobile-handoff-end-revoked','handoff-end-hidden','handoff-end-masked','handoff', 'mobile-handoff', 'handoff-actor', 'handoff-outcomes', 'mobile-handoff-outcomes', 'handoff-sibling', 'handoff-empty', 'handoff-other', 'handoff-self', 'handoff-state', 'handoff-kind', 'handoff-uncounted', 'handoff-empty-uncounted', 'handoff-partial', 'handoff-parent', 'handoff-node', 'handoff-model', 'handoff-instance', 'handoff-repeated', 'handoff-duplicate', 'handoff-pending', 'handoff-changed', 'handoff-error', 'readback', 'mobile-readback', 'readback-switch', 'readback-business', 'readback-failure', 'revoke-readback', 'mobile-revoke-readback', 'wrong-current', 'mobile-wrong-current', 'deny-returns', 'mobile-deny-returns', 'waiting-missing', 'mobile-waiting-missing', 'waiting-refresh', 'mobile-waiting-refresh', 'revoke-ok', 'mobile-revoke-ok', 'revoke-refresh', 'mobile-revoke-refresh', 'revoke-navigation', 'revoke-route', 'revoke-command', 'revoke-late', 'revoke-unknown', 'failure-wait', 'mobile-failure-wait', 'command-replaced', 'success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
     'append-masked-title', 'append-hidden-parent', 'mobile-success', 'mobile-unknown', 'mobile-directory',
     'identity-conflict', 'mobile-identity-conflict', 'form-proof-open', 'form-proof-gate', 'mobile-form-proof-gate', 'form-proof-sent',
     'pre-save-missing','mobile-pre-save-missing','pre-save-unknown','mobile-pre-save-unknown','pre-save-ok','mobile-pre-save-ok','pre-save-expired','mobile-pre-save-expired','receiver-delete', 'mobile-receiver-delete', 'receiver-remount', 'receiver-change', 'receiver-confirmed', 'receiver-unknown',
     'form-instance-missing', 'mobile-form-instance-gate', 'form-instance-gate', 'form-instance-sent', 'form-instance-unknown',
     'step-refresh-options', 'step-refresh', 'mobile-step-refresh', 'mobile-back', 'mobile-force-back', 'mobile-to-creator'])('uses original parameter views through the %s outcome', async variant => {
     const mobile = variant.startsWith('mobile-')
-    const outcome = mobile ? variant.slice('mobile-'.length) : variant
+    const unknownChange = variant.startsWith('mobile-unknown-') ? variant.slice('mobile-unknown-'.length) : ''
+    const outcome = unknownChange ? 'unknown' : mobile ? variant.slice('mobile-'.length) : variant
     const ending=outcome.startsWith('handoff-end')
     const resumed=outcome.startsWith('handoff-resumed')
     const selectPerson = resumed || outcome === 'directory' || outcome === 'handoff' || outcome === 'handoff-repeated' || outcome==='handoff-outcomes'
@@ -492,7 +494,8 @@ describe('flow run page mount', () => {
       ReceiveUserId:'U2', SendNodeModelId:'N2', ReceiveNodeModelId:'NEXT-1', STEPTYPE:'0', StepState:'1',STATUS:1,Executor:'U2'}
     let mismatch = true
     let nextDecision='original'
-    if (outcome.startsWith('handoff') || outcome==='unknown') {
+    let businessKey='BUS-1'
+    {
       const resource={resourceType:'service-query',resourceId:'instances'} as const
       const source=ensureDataSetResourceView({dataSet:ds,tableName:'WFOBJ_FLOW',resource,
         columns:[{name:'rowid',primary:true},...['WFMID','BusTblObjID','status'].map(name=>({name}))]})
@@ -503,8 +506,11 @@ describe('flow run page mount', () => {
       instance.configure({...config,queryConfig:{...config.queryConfig,cacheType:'none'},filterExpression:filter.value.toJSON()})
       for (const view of [source,instance]) {
         bindDataSetReadonlyCommandQuery(view,{resource,guard:()=>{},loadPage:async()=>{
-          if(view===instance && nextDecision==='revoked') throw Error('原实例不可读')
-          return {rows:[{rowid:'WF-1',WFMID:'FM-1',BusTblObjID:'BUS-1',status:nextDecision==='arrived'?1:0}],total:1}
+          if (view === instance && (nextDecision === 'denied' || ending && nextDecision === 'revoked')) throw Error('原实例不可读')
+          if (view === instance && (nextDecision === 'WFMID' || nextDecision === 'BusTblObjID')) {
+            return {rows:[{rowid:'WF-1', WFMID:'FM-1', BusTblObjID:'BUS-1', [nextDecision]:'OTHER'}], total:1}
+          }
+          return {rows:[{rowid:'WF-1',WFMID:'FM-1',BusTblObjID:businessKey,status:nextDecision==='arrived'?1:0}],total:1}
         }})
       }
     }
@@ -622,7 +628,10 @@ describe('flow run page mount', () => {
     try {
       await flushPromises()
       const setBusinessKey = (key: string) => {
+        businessKey = key
+        // 模拟回读期间的独立换绑，不能提前改写命令仍在核对的原工作台行。
         for (const id of [FLOW_WORKBENCH_SCENARIO_ID, FLOW_MONITOR_SCENARIO_ID]) {
+          if (outcome === 'readback-business' && id === FLOW_WORKBENCH_SCENARIO_ID) continue
           const row = fixturePageRuntime?.getDataSet(id)?.getView('WFOBJ_FLOW')?.rows[0]
           if (!row) throw Error('流程原实例未装配')
           row['BusTblObjID'] = key
@@ -1157,7 +1166,25 @@ describe('flow run page mount', () => {
           expect(dialog()?.props('closeDisabled')).toBe(true)
           dialog()?.vm.$emit('update:modelValue', false); await flushPromises()
           expect(dialog()?.props('modelValue')).toBe(true)
-          await approval().findAll('button').find(item => item.text() === '核验原办理结果')!.trigger('click'); await flushPromises()
+          const verify = async () => {
+            await approval().findAll('button').find(item => item.text() === '核验原办理结果')!.trigger('click')
+            await flushPromises()
+          }
+          const batch = ds.saveJournal.batchId
+          if (unknownChange) {
+            nextDecision = unknownChange
+            await verify()
+            expect(approval().text()).not.toContain('S2')
+            expect(approval().text()).toContain('原命令结果仍待核验，禁止重发')
+            expect(readSuccessors).not.toHaveBeenCalled()
+            expect(command.hasUnconfirmedSave).toBe(true)
+            expect(ds.saveJournal.batchId).toBe(batch)
+            expect(dispatch).toHaveBeenCalledOnce()
+            nextDecision = 'original'
+          }
+          await verify()
+          expect(ds.saveJournal.batchId).toBe(batch)
+          expect(approval().text()).not.toContain('原流程实例仍在运行')
           await vi.waitFor(()=>expect(approval().text()).toContain('原步骤已被抢签，执行人 U2'))
           expect(approval().text()).toContain('原命令结果仍待核验，禁止重发')
           expect(approval().text()).toContain('NEXT-1 未指定人员的分支可见步骤 S2（指定接收人已办理）')

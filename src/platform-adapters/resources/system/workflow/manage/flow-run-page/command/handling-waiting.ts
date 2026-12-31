@@ -2,11 +2,11 @@
  * @module app:lowcode/resources/system/workflow/manage/flow-run-page/command/handling-waiting
  * 职责：核对本人本次待办与原流程步骤，历史步骤可见性不授予办理资格。
  * 边界：仅收窄普通办理，不替代服务端的当前状态、动作许可和并发裁决。
- * AI用途：实际派发前独立重查原步骤和本人待办，拒绝替换目标。
+ * AI用途：实际派发前独立重查原步骤、本人待办和原实例绑定，拒绝替换目标。
  */
 import {withQueryView, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {captureUniqueFlowStep} from '../../flow-step-identity'
-import {captureFlowWorkbenchInstance} from '../flow-run-page-runtime'
+import {captureFlowWorkbenchInstance, queryHandlingInstance} from '../flow-run-page-runtime'
 import {readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
 import {FLOW_WORKBENCH_WAITING_META} from '../../flow-workbench/flow-workbench-filters'
 
@@ -60,10 +60,10 @@ export function captureHandlingWaiting(ds: DataSet, step: DataRow, modelId: unkn
 }
 
 /** 办理参数与业务表单可能耗时。派发前独立重查同一人的原任务，不能用另一个待办替换。 */
-export async function recheckHandlingWaiting(ds: DataSet | undefined): Promise<void> {
+export async function recheckHandlingWaiting(ds: DataSet | undefined, businessRowId: string): Promise<() => void> {
   const view = ds?.getView(FLOW_WORKBENCH_WAITING_META, 'handlingWaiting')
   const original = view?.rows[0], userId = currentUser()
-  if (!view || !original || !view.isCompleteResult(1)) throw Error('缺少本人原待办')
+  if (!ds || !view || !original || !view.isCompleteResult(1)) throw Error('缺少本人原待办')
   const fields = ['rowid','wfid','FlowID','StepID','NodeID','UserID','WFOBJID']
   const keys = fields.filter(key => key !== 'WFOBJID' || Object.hasOwn(original, key))
   const assertOriginal = view.captureReadRow(original, keys)
@@ -77,7 +77,7 @@ export async function recheckHandlingWaiting(ds: DataSet | undefined): Promise<v
     assertQuery(); assertOriginal()
     if (fresh.loadingError) throw fresh.loadingError
     const row = fresh.rows[0]
-    if (currentUser() !== userId || ds?.getView(FLOW_WORKBENCH_WAITING_META,'handlingWaiting') !== view ||
+    if (currentUser() !== userId || ds.getView(FLOW_WORKBENCH_WAITING_META,'handlingWaiting') !== view ||
       !row || !fresh.isCompleteResult(1) ||
       fresh.queryConfig.allPages !== true || fresh.queryConfig.maxRows !== undefined ||
       ['wfid','stepId','currentUserId'].some(key => fresh.queryContext[key] !== view.queryContext[key])) {
@@ -89,6 +89,17 @@ export async function recheckHandlingWaiting(ds: DataSet | undefined): Promise<v
       throw Error('原待办身份已变化')
     }
   })
+  const modelId = original['FlowID']
+  if (typeof modelId !== 'string') throw Error('原待办缺少流程模型键')
+  const binding = {objectId:original['wfid'], modelId, businessRowId}
+  const proof = await queryHandlingInstance(ds, binding, () => {
+    assertQuery()
+    assertOriginal()
+    if (currentUser() !== userId || ds.getView(FLOW_WORKBENCH_WAITING_META, 'handlingWaiting') !== view) {
+      throw Error('原待办或办理人已变化')
+    }
+  })
+  return proof.assertCurrent
 }
 const decisionFields = ['rowid','WFOBJID','WFMID','FlowID','StepState','STATUS','STEPTYPE','ReceiveNodeModelId','ReceiveUserId','LastStepID']
 

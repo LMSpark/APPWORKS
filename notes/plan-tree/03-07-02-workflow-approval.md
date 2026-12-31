@@ -140,3 +140,11 @@
 技术工作流定义与工作流触发与退役共同复核普通节点删除。控制器已应用本批候选，本轮仅逐文件审阅和定向复验，未重放或覆盖补丁。删除命令在首次数据库和布局写入前改从正式工作流历史目录读取当前定义的实例，只接受可读且完整的正式键和状态；READY、RUNNING、迟到新增、拒读、隐藏状态和跨页在途反例均保持数据库与布局零写，暂存修改可取消。仅另一流程有在途而当前定义只有历史完成实例时允许继续本地删除。[节点删除生产复核](../../src/platform-adapters/resources/structured-config/workflow-definition/node-removal.ts#L210) · [实例历史读取](../../src/platform-adapters/resources/structured-config/workflow-definition/instance.ts#L301) · [定向夹具](../../tests/runtime/page/structured-config/workflow/graph-layout/workflow-node-removal.test.ts#L48)
 
 工作流触发与退役的本地工程边界已核对：本地夹具只证明删除前的零写守卫和定义间隔离，不能证明服务端停发、并发新到裁决、实际触发或历史保留。运维人仍须从正式部署按原定义键取证，先核停发后新请求被拒、已有实例可追溯，再核接收和恢复。运行方补齐正式证据后，首项恢复验证为按原定义、请求和实例键独立回读，不重发、不以设计器试跑替代运行验收。首轮命令解析失败和默认配置临时目录受限均已按同一 Vitest 候选改用 runner 配置加载器恢复，定向测试退出 0，未运行根工程门禁、未访问实服、未执行真实删除或工作流写入。
+
+### 2026-12-31 本批审批绑定候选交接
+
+本批共同覆盖业务审批模型、发起、办理与监控、原办理恢复。控制器已应用的六文件候选在隔离环境完成定向验证；当前主仓未重复运行指定目标，正式服务调用、唯一生效次数、后继实际签收和并发裁决仍待控制器及运行方取证。
+
+- 业务审批模型：决定派发前用独立无缓存实例视图重查原流程对象、模型键和业务行键，模型键隐藏、业务键遮蔽、实例缺失、重复结果、刷新换绑和撤权均拒绝发送，未改变原命令状态。实现见[实例复核](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-page-runtime.ts#L100)和[命令反例](../../tests/runtime/page/structured-config/workflow/flow-run-page/command/flow-run-command-binding.test.ts#L712)。
+- 发起、办理与监控：提交、退回、强制退回、退回发起人均在独立复核后才允许真实客户端调用，命令四种实例换绑或撤权反例均零审批发送；未变对照保持一次发送。回读与后继交接保留原流程对象、步骤和业务行键，不把错绑实例交给后继页面。实现见[派发装配](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/command/runtime-bindings.ts#L82)和[办理页回归](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L452)。
+- 原办理恢复：确认后先从原实例键独立复读，再核原步骤、本人决定和后继状态；原实例换绑、拒读、回读失败或结果未知时只保留原次并禁止重发，不展示错误后继，恢复原绑定后允许人工重新核验。实现见[原次回读](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/query/handling-readback.ts#L70)和[回读恢复用例](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L641)。

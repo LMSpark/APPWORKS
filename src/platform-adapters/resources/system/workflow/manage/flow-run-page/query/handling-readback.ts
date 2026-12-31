@@ -11,7 +11,7 @@ import type {DataSet, DataView} from '@spark-appworks/spark-data'
 import {readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
 import {captureHandlingWaiting} from '../command/handling-waiting'
 import {FLOW_WORKBENCH_PROCESSED_META, FLOW_WORKBENCH_WAITING_META} from '../../flow-workbench/flow-workbench-filters'
-import {captureFlowWorkbenchInstance,captureStepHistory,type FlowRunPreparedPage} from '../flow-run-page-runtime'
+import {captureFlowWorkbenchInstance,captureStepHistory,queryHandlingInstance,type FlowRunPreparedPage} from '../flow-run-page-runtime'
 
 function key(value: unknown): string {
   if (typeof value !== 'string' || value.length === 0 || value.trim() !== value) throw Error('办理回读缺少正式键')
@@ -25,26 +25,6 @@ const outcomes={
 
 function describeSteps(steps:readonly ApprovalSuccessorOutcome[]) {
   return steps.map(({step,kind})=>`${step}（${outcomes[kind]}）`).join('、')
-}
-
-async function readEndingInstance(ds:DataSet,binding:Parameters<typeof captureFlowWorkbenchInstance>[1],guard:()=>void) {
-  const view=ds.getView('WFOBJ_FLOW','handlingInstance')
-  if (!view || typeof binding.objectId!=='string') throw Error('缺少结束分支的实例复查视图')
-  guard()
-  view.queryContext={rowid:binding.objectId}
-  const result=await view.requestRefresh({defer:false})
-  guard()
-  if (result.refreshStatus!=='read') throw Error('原实例状态复查失败')
-  const original=captureFlowWorkbenchInstance(view,binding)
-  const status=captureInstanceState(view)
-  const assertCurrent=()=>{
-    original()
-    status.assertCurrent?.()
-    if (ds.getView('WFOBJ_FLOW','handlingInstance')!==view || view.queryContext['rowid']!==binding.objectId)
-      throw Error('结束分支的原实例已变化')
-  }
-  assertCurrent()
-  return Object.freeze({state:status.state,description:status.description,assertCurrent})
 }
 
 function checkResult(view: DataView, context: Record<string,string>): void {
@@ -90,7 +70,7 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
     const step = history?.rows.find(row => row['rowid'] === stepId)
     if (!successors || !history || !step || !decision) throw Error('缺少原步骤或后继回读视图')
     const assertStep = captureUniqueFlowStep(history, step, ['rowid','WFOBJID','ReceiveNodeModelId'])
-    const guard = () => {
+    const checkSource = () => {
       verify()
       if (ds.getView('WFOBJ_FLOW')!==instance) throw Error('原办理实例已切换')
       captureFlowWorkbenchInstance(instance,binding)()
@@ -99,6 +79,11 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
         || ds.getView(FLOW_WORKBENCH_PROCESSED_META) !== history || ds.getView(FLOW_WORKBENCH_PROCESSED_META, 'handlingSuccessors') !== successors
         || ds.getView(FLOW_WORKBENCH_WAITING_META, 'handlingWaiting') !== waiting) throw Error('原办理人、节点或回读视图已变化')
     }
+    const proof = await queryHandlingInstance(ds, binding, checkSource).catch((cause: unknown) => {
+      if (receipt === 'unknown') throw Error('原实例复查失败，原命令结果仍待核验，禁止重发', {cause})
+      throw cause
+    })
+    const guard = proof.assertCurrent
     guard()
     const readActor=()=>queryStepDecision(decision,{...context,nodeId,flowModelId,guard})
     const actor=await readActor()
@@ -145,7 +130,7 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
         status:optional.includes('STATUS')&&row['STATUS']!==undefined&&row['STATUS']!==null?readApprovalStepCode(row['STATUS']):null})
     }
     const ending=selectedTargets.some(item=>item.end)
-    const instanceResult=ending ? await readEndingInstance(ds,binding,guard) : undefined
+    const instanceResult=ending ? captureInstanceState(proof.view) : undefined
     const currentActor=await readActor()
     if (actor.STATUS!==currentActor.STATUS || actor.StepState!==currentActor.StepState || actor.Executor!==currentActor.Executor) {
       throw Error('原办理决定已变化，请复查原步骤')
@@ -155,7 +140,7 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
       stillWaiting?.()
       stillCurrent()
       currentActor.assertCurrent()
-      instanceResult?.assertCurrent()
+      instanceResult?.assertCurrent?.()
       for (const check of guards) check()
     }
     assertCurrent()

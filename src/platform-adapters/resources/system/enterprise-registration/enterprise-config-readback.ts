@@ -40,8 +40,8 @@ type ConfigComparison = 'original' | 'submitted'
 type ConfigReadCheck = Readonly<{
   /** 指定本次核验所依据的原记录。 */
   against: ConfigComparison;
-  /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
-  assertCurrent: () => void
+  /** 采用结果或派发前必须同步检查原调用，异步返回无法阻止本次操作。 */
+  assertCurrent: () => undefined
 }>
 
 /** 只接纳本次原企业查询返回的唯一正式行。 */
@@ -107,6 +107,10 @@ export function assertEnterpriseConfigValues(view: DataView, submission: Enterpr
   if (!row) throw Error('未读取到唯一的原企业配置记录')
   const fields = ['rowid', ...submission.fields.map(item => item.field)]
   view.captureReadRow(row, fields)()
+  if (against === 'original' && (view.editActionState(row) !== 'enabled'
+    || submission.fields.some(item => view.fieldAccess(row, item.field).write !== 'allowed'))) {
+    throw Error('本次企业配置的编辑权限或实改字段写权已变化')
+  }
   if (submission.fields.some(item => !Object.hasOwn(row, item.field) || row[item.field] === undefined)) {
     throw Error('原企业配置回读缺少本次修改字段')
   }

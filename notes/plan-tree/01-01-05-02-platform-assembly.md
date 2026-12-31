@@ -31,6 +31,8 @@
 - 装配基础运行环境：原生工作 Plan 按正式应用、场景、节点和入口校验后读取正式计划、装配模型并交给真实 DataView 消费。工作来源在查询前失效时不派发 GetData，在查询在途失效时丢弃迟回结果，保留原调用边界。[runtime.ts#L459](../../src/platform-adapters/data-space/runtime.ts#L459) [正式反例入口#L54](../../tests/runtime/data-space/native-working-plan.test.ts#L54)
 - 按范围注入：装配后的 DataSet 绑定原调用守卫，查询、迟回接纳和相关消费沿同一工作来源复核，未引入宿主反向依赖或并行接口。[守卫绑定#L536](../../src/platform-adapters/data-space/runtime.ts#L536) [真实消费者#L68](../../tests/runtime/data-space/native-working-plan.test.ts#L68)
 
+2027-01-01 本批由平台集成负责人主责，平台集成负责人接收本地工程结果。解析启用组合按正式企业配置唯一行和本企业应用候选资格核验，启动及隔离按原入口、调用范围和失效迟回拒绝，交付运行记录按发布清单、原生工作计划和独立重开核对。定向结果覆盖正常、拒绝和反例路径；正式应用发布版本、企业启用关系、逐模型资源绑定、服务端回执及业务签收仍待外部责任方提供，恢复首项是按同一企业、应用、本人、场景和入口取得正式回读后重开验证。
+
 ### 现状与建设计划
 
 现有承载见[按运行组合查项目](00-appworks-plan.md#包项目功能与计划)。先固定基础包组合，按企业、应用和实际选用能力装配版本及来源。分开交付受托管理、双企业工单和跨应用复用。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
@@ -39,9 +41,11 @@
 | --- | --- | --- | --- | --- |
 | [01-01-05-02-01](#01-01-05-02-01) 装配基础运行环境 | 根应用启动并装配页面渲染器。[main.ts 311](../../src/main.ts#L311)、[main.ts 338](../../src/main.ts#L338) | 验证复用 | 各包可以导入不能证明已按目标组合启用 | 按当前清单核实际版本、构建插件及冷启动，未选专题不阻断基础运行 |
 | [01-01-05-02-02](#01-01-05-02-02) 按范围注入 | 宿主注入导航依据、场景读取及执行装配。[main.ts 336](../../src/main.ts#L336)、[main.ts 339](../../src/main.ts#L339)、[assembler.ts 376](../../src/platform-adapters/data-space/assembler.ts#L376) | 验证复用 | 入口、视图及服务各自的作用域需要逐次查证 | 按一次调用核身份与执行方，禁止包反向导入宿主 |
-| [01-01-05-02-03](#01-01-05-02-03) 解析启用组合 | 本机布局偏好、企业配置回读和页面发布清单分别可查。[project-settings.ts 62](../../src/services/project/project-settings.ts#L62)、[enterprise-config-readback.ts 119](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts#L119)、[page-tool-publication.ts 288](../../packages/spark-page-delivery/src/page-tool-publication.ts#L288) | 核定合同 | 尚未由这些入口证明各企业应用配置及来源组合 | 取得应用发布、租户启用及资源绑定依据，A、B 分别查同一 X 的实际版本 |
+| [01-01-05-02-03](#01-01-05-02-03) 解析启用组合 | 本机布局偏好、企业配置回读和页面发布清单分别可查。[project-settings.ts 62](../../src/services/project/project-settings.ts#L62)、[enterprise-config-readback.ts 123](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts#L123)、[page-tool-publication.ts 288](../../packages/spark-page-delivery/src/page-tool-publication.ts#L288) | 核定合同 | 尚未由这些入口证明各企业应用配置及来源组合 | 取得应用发布、租户启用及资源绑定依据，A、B 分别查同一 X 的实际版本 |
 | [01-01-05-02-04](#01-01-05-02-04) 启动及隔离 | 宿主准备页面调用，运行池创建实例，平台菜单来自登记。[main.ts 337](../../src/main.ts#L337)、[page-runtime-pool.ts 654](../../packages/spark-app/src/router/page-runtime-pool.ts#L654)、[system-navigation.ts 67](../../src/platform-adapters/application-access/system-navigation.ts#L67) | 补齐功能 | 受托管理应用在指定租户启动与换目标的结果尚待闭合 | 先核绑定、委派和本人入口，再切换目标，保持运行租户不变 |
 | [01-01-05-02-05](#01-01-05-02-05) 交付运行记录 | 发布复核与保存日志可查，缓存删除的原命令核验受限。[page-runtime-pool.ts 600](../../packages/spark-app/src/router/page-runtime-pool.ts#L600)、[dataset-save-journal-delegate.ts 373](../../packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts#L373)、[cache-delete-command-resource.ts 91](../../src/platform-adapters/resources/system/cache-management/cache-delete-command-resource.ts#L91) | 解除限制 | 运维动作恢复不代表原业务已确认 | 按原请求分别核缓存操作和业务回执，无法查询时保留未决事项 |
+
+企业配置保存按原企业键另查一次原值和当前权限。[派发前检查](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts#L110)仅核编辑动作及本次实际改动的字段。权限收回时不发写请求，草稿仍留在原表单。未修改字段的写权变化不阻断其他修改，已确认保存后的[回读](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog.vue#L128)仍按读权核对。[企业配置回归](../../tests/runtime/application/enterprise-regist-manager/enterprise-config-fields.test.ts#L74)覆盖单项、两项撤一、整行撤权、恢复再提交及提交后的权限变化。
 
 ## 验收标准
 
@@ -55,7 +59,7 @@
 
 2026-12-16 第 744 批（01-01-05-02-04）。[管理目标切换](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L326)分别延迟甲企业配置和应用候选，乙弹窗打开后释放甲响应。配置及候选仅显示乙，保存一次只含乙原键和登录策略，重新加载内部默认应用仍为甲。夹具固定甲会话，仅证本地目标隔离。正式验收还须独立核对创建宿主、指定运行租户、有效委派、当前人入口，切换两个管理目标后分别查其数据宿主，核运行租户与操作者未变。
 
-2026-12-16 第 743 批（01-01-05-02-03，正式组合 blocked）。[目录条目](../../src/platform-adapters/api/platform/lowcode-application.ts#L11)描述登记信息，[运行地址](../../tests/runtime/application/application-manager/application-address-settings.test.ts#L18)可独立回读，[企业配置](../../tests/runtime/application/enterprise-regist-manager/enterprise-config-fields.test.ts#L5)按字段核对。以上均未给出企业启用的应用版本。业务方须确认配置适用、冲突和生效时点；服务方须提供企业与应用启用关系、发布版本、可用模块及选配能力、逐项配置与逐模型绑定的可核对来源。取得后按[三处配置对照](02-01-organization.md#验收标准)核实际采用，乙缺必需绑定时仅停止受影响任务，不借甲的来源。未取得依据前不增加前端默认覆盖规则。
+2026-12-16 第 743 批（01-01-05-02-03，正式组合 blocked）。[目录条目](../../src/platform-adapters/api/platform/lowcode-application.ts#L11)描述登记信息，[运行地址](../../tests/runtime/application/application-manager/application-address-settings.test.ts#L18)可独立回读，[企业配置](../../tests/runtime/application/enterprise-regist-manager/enterprise-config-fields.test.ts#L6)按字段核对。以上均未给出企业启用的应用版本。业务方须确认配置适用、冲突和生效时点；服务方须提供企业与应用启用关系、发布版本、可用模块及选配能力、逐项配置与逐模型绑定的可核对来源。取得后按[三处配置对照](02-01-organization.md#验收标准)核实际采用，乙缺必需绑定时仅停止受影响任务，不借甲的来源。未取得依据前不增加前端默认覆盖规则。
 
 2026-12-16 第 742 批（01-01-05-02-02，本地反向审核）。[启动入口](../../src/main.ts#L336)注入页面发布、调用准备与场景加载，复验[换人后的节点入口](../../tests/runtime/auth-nav/navigation/navigation-refresh-lifecycle.test.ts#L69)和[同键工单视图](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L184)。[设计工作台](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L294)按原编辑器、作用范围、页面实例和文件执行方代次约束 AI 操作。[同应用同页重开](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1175)时让旧组件树编辑迟到，分别检查新规则原文与人工草稿。规则文件视图和页面正文均未被替换，脚本不变，无新候选或上传。AI 执行使用夹具，未验证实服模型与企业启用。
 

@@ -113,7 +113,7 @@ function close(): void {
   else cancel()
 }
 
-function assertOriginalScope(enterpriseId: string): void {
+function assertOriginalScope(enterpriseId: string): undefined {
   if (!active || !authenticationIsCurrent() || sparkConsume(PAGE_RUNTIME) !== runtime || view.destroyed
     || props.recordId !== enterpriseId || view.queryContext['enterpriseId'] !== enterpriseId
     || runtime?.resolveView(props.dataViewKey) !== view) throw Error('原企业配置办理范围已失效')
@@ -199,7 +199,7 @@ async function submit(): Promise<void> {
       }
     }
     if (submission) {
-      const assertCurrent = () => {
+      const assertCurrent = (): undefined => {
         assertDispatch()
         if (!current.value) throw Error('原企业配置编辑已失效，请重新打开')
         assertEnterpriseConfigDraft(view, submission, row.value)

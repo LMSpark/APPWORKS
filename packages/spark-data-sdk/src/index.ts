@@ -59,3 +59,5 @@ export function createDataSdk({ currentContext }: CreateDataSdkOptions): DataSdk
     },
   }
 }
+
+export { resolveRuntimeModel, type RuntimeModelRequest } from './runtime-model.js'

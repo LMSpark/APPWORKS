@@ -41,6 +41,10 @@
 
 **正式证据。** B01 至 B04 分核部署身份、授权撤销、运行模型和发布版本，B05 至 B07 核主键、精度及服务端强校验，B08 至 B11 核实际影响、批次关联、幂等及副作用。缺口按前端、配置、部署、证据和服务能力归因，不直接开后端开发令。原关闭条件 01 至 07 纳入五项交付与实际消费者，08 至 12 核回归、隔离及原次恢复，13 核独立包和真实消费工程，14 至 16 核版本、远端及合同一致，17 至 20 核缺口、移交、双向复核和持续运行交接。
 
+**正式运行模型供应交接。** 平台适配负责人向数据空间运行装配方交接现有调用边界。[发布装配入口](../../src/platform-adapters/data-space/runtime.ts#L640)以当前执行域和数据空间标识获取正式空间与模型集合，再核发布绑定摘要并向装配器交付正式描述。该入口仍经[数据空间设计元数据批量读取](../../src/platform-adapters/api/platform/data-space/design/data-space-design-api.ts#L502)。原 [GetData 接口登记](../../backend-api-contracts/lowcode-endpoint-ledger.json#L2804)仅表明通用查询能力。[独立运行模型入口](../../packages/spark-data-sdk/src/runtime-model.ts)直接通过原生查询读取空间、模型、物理表、物理列及完整模型字段。当前获准会话已按键核对来源及投影，未据此认定普通成员免设计权限或推定生成策略。
+
+沿现有宿主定向运行两文件，八项通过，覆盖执行域变化、模型身份拒绝、非输出字段保留和视图投影。普通成员实际可读的模型版本、来源及主键策略，以及全量字段、输出和新增输入的分离回读待核。恢复先由服务与发布责任方提供指定执行域及空间的版本化只读来源、身份授权和对应脱敏回读，平台适配负责人对照原样本与拒绝结果后交装配方核真实消费入口。
+
 **入口读取与导航投影。** 当前[组合宿主](../../src/main.ts#L336)分别注入发布回执、场景加载和导航读取。[一次性授权视图](../../src/platform-adapters/resources/shared/navigation-authorization-resource.ts#L38)分开记录执行应用和目标应用及导航根，复核原范围后返回本人入口结果，释放临时数据集。无权、读取失败和确认空菜单须分别交付。平台系统菜单来自[本地登记](../../src/platform-adapters/application-access/system-navigation.ts#L67)，个人治理入口仍待服务方确认。
 
 [平台适配](../../src/platform-adapters/application-access/lowcode-navigation.ts#L607)按原会话范围读取正式蓝图和本人入口，核服务目标及场景。[宿主装配](../../src/platform-adapters/application-access/lowcode-navigation.ts#L494)通过[应用壳公开入口](../../packages/spark-app/src/index.ts#L157)提交同一应用的蓝图、个人授权和目标核验条件。应用壳负责按节点求交、核祖先和投影层级，宿主将投影装配为运行菜单交[动态路由](../../packages/spark-app/src/router/dynamic.ts#L456)。由[生成菜单并核直达](01-01-03-02-navigation-entry.md#01-01-03-02-02)接收，核同名节点、隐藏任务、维护祖先、换人及撤权后的菜单、首页和路由。切换时删除旧投影路径，禁止应用壳反向导入平台适配器。

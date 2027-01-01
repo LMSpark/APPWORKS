@@ -40,6 +40,10 @@
 
 2026-12-20 [第 1247 批](../data-space-retirement-ledger.md#appworks-capabilities-1247)（03-07-09-02-01）。接口登记及接口清单消费同一路由快照。服务账号、渠道与外部任务原次查证仍由对应适配器持有，不把文件回执当外部渠道成功。
 
+2027-01-01 第351代本批定向复核。确认期间[监听原视图编辑](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L237)，参数或过滤改回原值也须重新确认，确认结束[释放监听](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L92)。参考后端 0133023d 的 ChannelRepository.activateRuntimeApplication 仅允许同一账号一个生效运行应用。按[原账号核运行绑定](../../src/platform-adapters/resources/integration/mp-open/miniapp-query-scope.ts#L13)，若同页多行、正式总数超过一条或明确存在后续页，单独拒绝绑定结果，安装申请、部署仍由各自查询核验。未报告总数时不证明全局唯一。登记能力已由接口命令和页面消费者通过正常调用、未保存或不可读输入、参数变化、结果未知、样本复用及无效输出样本反例；建设人可复用当前有效回执而不重发。接收方为外部服务负责人并交接运行保障与故障恢复，正式操作许可、实际版本、允许副作用范围、原请求与外部操作关联、原域结果查询及接收记录仍待服务方提供，恢复首项为在原执行域只查原请求并核派发次数。
+
+核渠道范围已由账号目录、关联页和原申请部署页通过账号键、渠道、部署键、分页重开、跨账号或渠道不符、缺失渠道、非唯一部署及运行绑定状态反例；建设人可按本次可读账号和渠道独立重开三类关系。接收方为外部服务负责人并交接运行保障与故障恢复，两个企业使用同一应用的正式账号、安装申请、部署模板版本、RUNTIME 和 ACTIVE 运行绑定及跨域拒绝回读仍待服务方提供，恢复首项为按各自登录域冷开原入口并逐对象核对实际版本和运行结果。
+
 ## 验收标准
 
 同名渠道分属两个企业。A 受理后超时，切 B 查另一对象，再回 A 取原结果。核正式调用次数和下游状态。
@@ -52,7 +56,7 @@
 
 第 1017 批（03-07-09-02-02）。从[账号目录触发行](../../src/views/features/integration/mp-open/ui/my-miniapp-page.vue#L71)取得正式账号键、类型及本次可读渠道。按[实际模型字段](../../src/platform-adapters/data-space/runtime.ts#L295)，[部署列表](../../src/views/features/integration/mp-open/ui/my-miniapp-relations.vue#L62)每页核原账号和渠道，[原申请部署](../../src/views/features/integration/mp-open/ui/application-deployment.vue#L31)另核原申请引用的部署键及完整唯一结果。两处都把范围交给查询并复核返回行。缺失、不可读或空白渠道不查部署，不显示详情入口。安装申请仍按原账号读取，运行绑定另核 RUNTIME 和 ACTIVE。三者各用本次独立查询结果，不能从账号显示名称、申请状态或模板候选推断安装成功。
 
-[翻页由微信切到抖音](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L139)、[单页混入其他渠道与重查](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L378)、[同键部署渠道错误或缺失](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L456)、[渠道不可用时保留独立视图](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L552)均为挂载夹具。企业和应用由原授权运行域限定，仍须服务方提供两个企业使用同一应用的正式账号、安装与模板版本关联，按各自登录域重开，核同名账号、跨域引用拒绝、实际安装版本和运行结果。
+[翻页由微信切到抖音](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L140)、[单页混入其他渠道与重查](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L379)、[同键部署渠道错误或缺失](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L482)、[渠道不可用时保留独立视图](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L578)均为挂载夹具。企业和应用由原授权运行域限定，仍须服务方提供两个企业使用同一应用的正式账号、安装与模板版本关联，按各自登录域重开，核同名账号、跨域引用拒绝、实际安装版本和运行结果。
 
 第 1018 批（03-07-09-02-03）。[FormData 合同](../../backend-api-contracts/endpoints.ts#L321)要求提供方 qy_provider、接口名 qy_api 和过滤字段 qy_is_filter 位于表单。[派发](../../src/platform-adapters/api/platform/resources/integration/registered-interface-call-api.ts#L62)按原命令的提供方及接口名各写一次，不在 URL 再传一份。[Body 合同](../../backend-api-contracts/endpoints.ts#L335)继续按 URL 查询参数寻址，嵌套业务参数可与寻址和过滤字段同名。
 
@@ -60,9 +64,9 @@
 
 现有 AjaxResult 载荷未约定可查询的外部操作键。commandId 只关联本地命令，不作为服务凭据。服务方需提供原请求与外部操作的正式对应、本人在原域的结果查询及接收记录。恢复时核超时后仅查询原次、派发总数仍为一、其他企业同名目标无法代查，再交 03-07-09-02-04 验收外部终态和真实使用。
 
-第 1019 批（03-07-09-02-04）。[原输出定义](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L78)、[回执样本](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L96)和[提交前按原键合并的字段集](../../src/platform-adapters/resources/integration/api-management/model-rules.ts#L110)共用[输出名称检查](../../src/platform-adapters/resources/integration/api-management/model-rules.ts#L226)。名称须非空且无首尾空白，忽略大小写查重，保留原拼写。原定义不合格时不发起新调用。返回样本不合格时整组不暂存，保留调用回执和其他编辑，复用该结果不再次派发。
+第 1019 批（03-07-09-02-04）。[原输出定义](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L78)、[回执样本](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L98)和[提交前按原键合并的字段集](../../src/platform-adapters/resources/integration/api-management/model-rules.ts#L110)共用[输出名称检查](../../src/platform-adapters/resources/integration/api-management/model-rules.ts#L226)。名称须非空且无首尾空白，忽略大小写查重，保留原拼写。原定义不合格时不发起新调用。返回样本不合格时整组不暂存，保留调用回执和其他编辑，复用该结果不再次派发。
 
-[异常样本](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L1073)与[不合格原定义](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L1096)分别验证已发和未发两种恢复路径。[重新打开](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L1113)由新实例查询原接口，对照新增输出的原键、名称和类型，实际点击其中一行的设置公共参数，绑定窗口取得该输出键及原接口键。新实例没有旧命令行。此证据限本地夹具中的输出定义交接，未提交公共参数变更。外部业务仍需渠道方按原操作核终态和残项，应用方按原对象独立回读，接收方对账实际使用记录。缺任一项均保留待核。
+[异常样本](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L1082)与[不合格原定义](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L1113)分别验证已发和未发两种恢复路径。[重新打开](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L1130)由新实例查询原接口，对照新增输出的原键、名称和类型，实际点击其中一行的设置公共参数，绑定窗口取得该输出键及原接口键。新实例没有旧命令行。此证据限本地夹具中的输出定义交接，未提交公共参数变更。外部业务仍需渠道方按原操作核终态和残项，应用方按原对象独立回读，接收方对账实际使用记录。缺任一项均保留待核。
 
 ## 异常与恢复
 

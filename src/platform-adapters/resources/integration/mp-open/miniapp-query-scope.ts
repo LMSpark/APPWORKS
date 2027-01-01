@@ -9,6 +9,19 @@ import type {DataView} from '@spark-appworks/spark-data'
 /** 固定范围的字段与原生等值条件。查询与结果复核使用同一组值，零和 false 也是有效限定。 */
 type FixedFields=Readonly<Record<string,string|number|boolean>>
 
+/** 同一账号只允许一个生效运行应用。未报告总数时不把当前页当成完整性证明。 */
+export function bindMiniappRuntimeScope(view:DataView,accountKey:string|number):void {
+  bindMiniappQueryScope(view,'账号关联',{channel_account_id:accountKey,usage_code:'RUNTIME',status:'ACTIVE'})
+  const verify=view.validateQueryResult
+  if(!verify)throw Error('缺少账号关联范围检查')
+  view.validateQueryResult=async result=>{
+    await verify(result)
+    if(result.rows.length>1 || result.nextPageAvailable===true || (result.countReported===true && result.total>1)){
+      throw Error('账号关联查询范围冲突，生效运行绑定不唯一')
+    }
+  }
+}
+
 /** 按视图独立绑定，某一视图拒收时不撤销其他视图的有效结果。 */
 export function bindMiniappQueryScope(view:DataView,label:string,fields:FixedFields):void {
   const expected=Object.entries(fields)

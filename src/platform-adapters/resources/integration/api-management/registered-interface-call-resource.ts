@@ -219,12 +219,37 @@ function captureRequest(views:Pick<RegisteredInterfaceCallOptions,'interfaces'|'
  return{assertRead,request:{provider,name,form,values,resultFilter:resultFilter??originalFilter}}
 }
 
+/** 本次确认只公开目标与字段名。确认结束时调用方须释放原视图上的监听。 */
+type SampleConfirmation = Readonly<{
+ provider:string
+ name:string
+ fields:readonly string[]
+ assertRead():void
+ release():void
+}>
+
 /** 确认新调用之前绑定本次输入，禁止用新值执行旧确认。 */
-export function captureInterfaceSample(interfaces:DataView,interfaceId:string){
+export function captureInterfaceSample(interfaces:DataView,interfaceId:string):SampleConfirmation{
  const parameters=interfaces.dataSet?.getView('_Base_ParamList','default')
  if(!parameters)throw Error('缺少当前接口的输入参数视图')
  const {request,assertRead}=captureRequest({interfaces,parameters},interfaceId)
- return {provider:request.provider,name:request.name,fields:Object.keys(request.values),assertRead}
+ // 只比较实际请求所依赖的编辑值。改回原值不能恢复已失效的确认。
+ let changed=false
+ const verify=()=>{
+  if(changed)return
+  try{assertRead()}catch{changed=true}
+ }
+ const sources=[interfaces,parameters]
+ for(const view of sources)view.events.on('editingChanged',verify)
+ return {provider:request.provider,name:request.name,fields:Object.keys(request.values),
+  assertRead(){
+   if(changed)throw Error('接口输入或过滤已变化，请重新确认')
+   assertRead()
+  },
+  release(){
+   for(const view of sources)view.events.off('editingChanged',verify)
+  },
+ }
 }
 
 /** 与接口参数类型选项的正式值一致，显示文字不能决定实际请求路径。 */

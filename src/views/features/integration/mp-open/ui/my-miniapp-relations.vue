@@ -31,7 +31,7 @@ import {RendererButton, RendererTable, type RToolbarProps} from '@spark-appworks
 import {useDirectorySelection} from './use-directory-selection'
 import ApplicationDeployment from './application-deployment.vue'
 import {buildDataViewKey, type DataRow, type DataView} from '@spark-appworks/spark-data'
-import {bindMiniappQueryScope} from '@/platform-adapters/resources/integration/mp-open/miniapp-query-scope'
+import {bindMiniappQueryScope,bindMiniappRuntimeScope} from '@/platform-adapters/resources/integration/mp-open/miniapp-query-scope'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {readonlyTextFields} from '@/views/features/shared/record/readonly-text-fields'
 
@@ -60,7 +60,7 @@ const {session,ready,loading,error,loadCurrentRoute}=useFeaturePageRuntime({
     const scope={channel_account_id:props.accountKey}
     bindMiniappQueryScope(applicationView,'账号关联',scope)
     if(props.provider)bindMiniappQueryScope(deploy,'账号关联',{...scope,provider:props.provider})
-    bindMiniappQueryScope(binding,'账号关联',{...scope,usage_code:'RUNTIME',status:'ACTIVE'})
+    bindMiniappRuntimeScope(binding,props.accountKey)
   },
 })
 

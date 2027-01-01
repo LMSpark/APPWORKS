@@ -29,19 +29,19 @@
 
 2026-12-22 [第 1275 批](../data-space-retirement-ledger.md#appworks-config-consumers-1275)（03-07-04-01）。参数、请求体和结果四处按标准表单属性交接顶部标签。[原页挂载](../../tests/runtime/page/api-provider/api-pages.providers-and-receipts.test.ts#L339)检查 Params 标签及本次接口视图。未用外部调用验证排版。
 
-第 1093 批（03-07-04-01，本地验证）。[地址变更](../../src/views/features/integration/api-management/ui/interface-list/interface-list-workspace.ts#L35)按原参数对象自有键保留显式 null、false、0 和空串，新键即使与对象方法同名也初始化为空串。[定义保存](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L1204)区分存在公共参数引用时拒绝写入和无引用时保留参数提交，两者均不派发外部调用。
+第 1093 批（03-07-04-01，本地验证）。[地址变更](../../src/views/features/integration/api-management/ui/interface-list/interface-list-workspace.ts#L35)按原参数对象自有键保留显式 null、false、0 和空串，新键即使与对象方法同名也初始化为空串。[定义保存](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L1221)区分存在公共参数引用时拒绝写入和无引用时保留参数提交，两者均不派发外部调用。
 
 第 1086 批（参数保存，本地验证）。[另一个实例的同名视图](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L105)不能承接已确认保存的关联回读。原提交保留确认，提示回读失败，不向新实例派发查询。
 
-第 991 批（03-07-04-01）。[输出内容](../../src/views/features/integration/api-management/ui/interface-list/rule.json#L129)明确区分[采用上次结果与重新设置输出](../../src/views/features/integration/api-management/ui/api-interface-list-page.vue#L171)。前者只消费当前仍有效的原调用回执，失效时不自动调用。后者先确认原目标、输入范围与副作用，确认后才会再次执行接口，可能产生业务变更。两者均核原查询、个人字段权限、公共参数引用和本次输入。单次调用结果未证明输出全集，[样本缺少已有字段](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L129)时保留原定义和已确认结果，整组停止，不按缺项推导删除。
+第 991 批（03-07-04-01）。[输出内容](../../src/views/features/integration/api-management/ui/interface-list/rule.json#L129)明确区分[采用上次结果与重新设置输出](../../src/views/features/integration/api-management/ui/api-interface-list-page.vue#L171)。前者只消费当前仍有效的原调用回执，失效时不自动调用。后者先确认原目标、输入范围与副作用，确认后才会再次执行接口，可能产生业务变更。两者均核原查询、个人字段权限、公共参数引用和本次输入。单次调用结果未证明输出全集，[样本缺少已有字段](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L131)时保留原定义和已确认结果，整组停止，不按缺项推导删除。
 
 [缺项对照](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L925)覆盖空对象、全部换名及缺项伴随新增和改型。[复用与重采样](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L947)核原命令仍在、无重复派发、输入变化禁用复用，明确重采样才产生第二次执行。仅夹具验证。正式删除待服务方提供样本完整性、原输出版本及引用裁决合同，恢复后按用户显式选定范围和原键核本人许可、分项回执、独立重开及实际消费者。
 
-第 990 批（03-07-04-01）。[调用传输](../../src/platform-adapters/api/platform/resources/integration/registered-interface-call-api.ts#L66)只按提供方和名称寻址。[命令提交](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L105)在实际派发前经原空间的[独立定义查询](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L251)按这两个条件核完整结果，不能先用原键过滤其他同名接口。核对原提供方、唯一正式行键、名称、路径、请求方法与正文类型，等待期间仍须原执行域、接口及输入有效。查询失败或不一致时不发业务请求，已发送的未知结果仍只核原次。
+第 990 批（03-07-04-01）。[调用传输](../../src/platform-adapters/api/platform/resources/integration/registered-interface-call-api.ts#L66)只按提供方和名称寻址。[命令提交](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L105)在实际派发前经原空间的[独立定义查询](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L276)按这两个条件核完整结果，不能先用原键过滤其他同名接口。核对原提供方、唯一正式行键、名称、路径、请求方法与正文类型，等待期间仍须原执行域、接口及输入有效。查询失败或不一致时不发业务请求，已发送的未知结果仍只核原次。
 
 [资源验证](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L293)含同名换键、改名、换提供方及路径、方法、正文变更。其他提供方同名不影响原请求。[页面调用及重设输出](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L880)遇到后到重名均停止，消除后由用户手动重新调用。[等待期间切域、权限与输入变化](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L902)及[不完整查询](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L317)均未发业务请求。夹具只证明当前可读范围内的前置检查。服务端仍须在执行时核唯一目标、原版本与当前人许可，提供请求关联及独立终态回读。
 
-第 989 批（03-07-04-01）。[命令准备](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L175)按[实际请求类型](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L231)分派 Body 或 FormData。[类型选项](../../tests/runtime/page/api-provider/api-provider.fixture.ts#L158)中 Body/Json 与 Body/FormData 为显示文字，已修正旧资源夹具。空值、显示文字和未知类型不进入命令行。声明为 object 或 array 的测试值均须[验证 JSON 结构](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L238)，对象不接受 null 或数组。Body 使用解析值，FormData 使用原文。普通测试文字保留首尾空格，[派发前复核](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L192)沿用相同取值规则。
+第 989 批（03-07-04-01）。[命令准备](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L175)按[实际请求类型](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L256)分派 Body 或 FormData。[类型选项](../../tests/runtime/page/api-provider/api-provider.fixture.ts#L158)中 Body/Json 与 Body/FormData 为显示文字，已修正旧资源夹具。空值、显示文字和未知类型不进入命令行。声明为 object 或 array 的测试值均须[验证 JSON 结构](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L263)，对象不接受 null 或数组。Body 使用解析值，FormData 使用原文。普通测试文字保留首尾空格，[派发前复核](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L192)沿用相同取值规则。
 
 [资源对照](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L251)验证无效类型、错形、[正文实参](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L270)与仅空格变化。[页面调用和重设输出](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L859)拒绝时无调用、无待确认命令、无输出修改。仅验证本地传输夹具，服务实际类型字典、执行许可和请求关联仍待核实。
 
@@ -49,7 +49,7 @@
 
 [命名视图](../../tests/runtime/page/api-provider/api-model-rules.test.ts#L201)覆盖两个场景、原键替换、路径变化、读取后出现重名、旧名或新名已有模型、缺宿主及等待期间切域。[其他提供方同名](../../tests/runtime/page/api-provider/api-model-rules.test.ts#L232)允许修改并按原键独立重开。[页面保存](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L840)被公共参数拦截时保留草稿，零写入、零调用。[仅改结果过滤](../../tests/runtime/page/api-provider/api-model-rules.test.ts#L258)不查上述引用。均为本地夹具。尚缺正式别名与并发迁移裁决合同，待服务方明确适用范围，按原接口键核旧名与别名、迁移回执、独立重开及消费应用实际来源。
 
-第 987 批（03-07-04-01）。[输出重设](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L135)按原空间、接口和输出视图记录暂存是否完整。中断时保留草稿供核对，[页面](../../src/views/features/integration/api-management/ui/api-interface-list-page.vue#L177)和[模型引用预检](../../src/platform-adapters/resources/integration/api-management/model-rules.ts#L96)均阻止提交部分输出定义。[撤销输出修改](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L150)只处理本视图，若有未结算日志，要求单一原输出视图且明确未生效，交 SPARK Data 核原草稿。未知结果先核验，不撤销、不重发。
+第 987 批（03-07-04-01）。[输出重设](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L137)按原空间、接口和输出视图记录暂存是否完整。中断时保留草稿供核对，[页面](../../src/views/features/integration/api-management/ui/api-interface-list-page.vue#L177)和[模型引用预检](../../src/platform-adapters/resources/integration/api-management/model-rules.ts#L96)均阻止提交部分输出定义。[撤销输出修改](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L152)只处理本视图，若有未结算日志，要求单一原输出视图且明确未生效，交 SPARK Data 核原草稿。未知结果先核验，不撤销、不重发。
 
 [页面挂载](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L461)对照直接撤销和先经保存预检再撤销。两者均保留输入草稿，用户重新采样后一次保存两项新增。[未知结果](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L771)禁用撤销，仍按原批次回读。仅夹具验证。
 
@@ -59,7 +59,7 @@
 
 第 985 批（03-07-04-02）。[视频号专用账号](../../src/platform-adapters/resources/integration/mp-open/channels-accounts-resource.ts#L87)明确标识服务未报告总数，本次行数只用于展示。[账号区](../../src/views/features/integration/mp-open/ui/channels-page.vue#L21)分别呈现失败、读取中、零行但覆盖未知、完整空集及已返回记录。仅完整结果允许声明无账号。运营号仍用自己的正式查询。[专用列](../../src/views/features/integration/mp-open/ui/channels-page.vue#L59)不启用排序，[查询执行器](../../src/platform-adapters/resources/integration/mp-open/channels-accounts-resource.ts#L71)遇不支持的排序或过滤时拒绝派发。
 
-[空集对照](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L518)以单独夹具提供总数验证完整空集，当前专用服务的数组不提供该证明。[标准表格挂载](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L531)验证样本及无排序表头，[资源用例](../../tests/runtime/data-space/channels-accounts-resource.test.ts#L132)核拒绝、空数组、排序及过滤零派发。未证实在服排序或全量范围。
+[空集对照](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L544)以单独夹具提供总数验证完整空集，当前专用服务的数组不提供该证明。[标准表格挂载](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L557)验证样本及无排序表头，[资源用例](../../tests/runtime/data-space/channels-accounts-resource.test.ts#L132)核拒绝、空数组、排序及过滤零派发。未证实在服排序或全量范围。
 
 第 984 批（03-07-04-02）。视频号专用账号限定在[原应用、身份和场景视图](../../src/platform-adapters/resources/integration/mp-open/channels-accounts-resource.ts#L61)。[实际传输前与返回后](../../src/platform-adapters/resources/integration/mp-open/channels-accounts-resource.ts#L70)同时核对原宿主及 DataView 当次查询。旧请求未发时零读取，已发时不接纳过期回包。已读结果仍须原执行域有效。清空原查询后可由有效实例另行重查，不自动重试。
 
@@ -67,11 +67,11 @@
 
 第 983 批（03-07-04-02）。在我的小程序账号关联中，[查看部署](../../src/views/features/integration/mp-open/ui/my-miniapp-relations.vue#L75)核触发申请原行、账号和部署引用。缺编号不查。[独立实例](../../src/views/features/integration/mp-open/ui/application-deployment.vue#L31)在原应用和授权入口按原账号、渠道及部署键查询，只有[完整唯一结果](../../src/views/features/integration/mp-open/ui/application-deployment.vue#L42)才展示。原申请查询变化释放详情，重试不改列表页码及结果。部署不代表运行绑定或目标应用已可用。
 
-[挂载反例](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L408)核触发行不同于当前行、同账号其他部署占据列表、本页外的目标、空结果、未读全、多条及异账号。[切换与重试](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L467)核旧回包隔离和原次重开，[缺失引用](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L498)核零派发和原查询失效。实服原申请及部署仍须独立签收。
+[挂载反例](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L409)核触发行不同于当前行、同账号其他部署占据列表、本页外的目标、空结果、未读全、多条及异账号。[切换与重试](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L493)核旧回包隔离和原次重开，[缺失引用](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L524)核零派发和原查询失效。实服原申请及部署仍须独立签收。
 
-第 982 批（03-07-04-02）。[账号关联](../../src/views/features/integration/mp-open/ui/my-miniapp-relations.vue#L60)将原账号键分别绑定到申请、部署和运行绑定，部署还限定原账号渠道，运行绑定还限定用途 RUNTIME 和状态 ACTIVE。[每页核验](../../src/platform-adapters/resources/integration/mp-open/miniapp-query-scope.ts#L12)与模板查询共用固定条件。返回行须有唯一可读的正式键，范围字段可读且原值一致。任一行不符时仅该视图拒收整页，保留其他视图原次结果。
+第 982 批（03-07-04-02）。[账号关联](../../src/views/features/integration/mp-open/ui/my-miniapp-relations.vue#L60)将原账号键分别绑定到申请、部署和运行绑定，部署还限定原账号渠道，运行绑定还限定用途 RUNTIME 和状态 ACTIVE。[每页核验](../../src/platform-adapters/resources/integration/mp-open/miniapp-query-scope.ts#L25)与模板查询共用固定条件。返回行须有唯一可读的正式键，范围字段可读且原值一致。任一行不符时仅该视图拒收整页，保留其他视图原次结果。
 
-[独立恢复反例](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L368)覆盖混入其他账号、空或带空格的账号值、无效用途和状态、重复及空白记录键。页面显示失败，正确重查后清除提示。部署列表不足以证明原申请部署，绑定列表也未证明目标应用。
+[独立恢复反例](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L369)覆盖混入其他账号、空或带空格的账号值、无效用途和状态、重复及空白记录键。页面显示失败，正确重查后清除提示。部署列表不足以证明原申请部署，绑定列表也未证明目标应用。
 
 第 981 批（03-07-04-02）。[模板目录](../../src/views/features/integration/mp-open/ui/catalog-page.vue#L37)及[我的小程序候选](../../src/views/features/integration/mp-open/ui/my-miniapp-candidate-browser.vue#L32)按[正式模型](../../src/platform-adapters/data-space/runtime.ts#L329)区分内部键和外部模板号，业务应用另显原应用键。工作 Plan 缺外部模板字段时装配报错，个人不可读时不借内部键代替。[固定条件](../../src/platform-adapters/resources/integration/mp-open/miniapp-template-scope.ts#L12)同时用于服务端请求和每页回包复核。目录核提供方，候选另核上架和启用。任一行超范围或缺可读范围字段时拒收整页。
 
@@ -83,9 +83,9 @@
 
 第 979 批（03-07-04-02）。[我的小程序](../../src/views/features/integration/mp-open/ui/my-miniapp-page.vue#L71)用账号目录原行的正式键及账号类型打开关联窗口。[查询变化时](../../src/views/features/integration/mp-open/ui/use-directory-selection.ts#L30)复核原行，失效即关闭原实例并提示重新选择。每次开窗单独标识，原关闭回调不影响新窗口。[安装申请、渠道部署和生效绑定](../../src/views/features/integration/mp-open/ui/my-miniapp-relations.vue#L60)各自使用[正式命名视图](../../src/platform-adapters/data-space/runtime.ts#L295)并限定本次账号，绑定另限 RUNTIME 和 ACTIVE。
 
-[翻页换账号](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L139)核三项查询范围及结果，原部署迟到不覆盖新账号。[同键重查、翻页和清空](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L177)均释放原实例，旧行不能重开。页面挂载夹具未覆盖真实跨企业授权、实际安装版本或渠道生效。
+[翻页换账号](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L140)核三项查询范围及结果，原部署迟到不覆盖新账号。[同键重查、翻页和清空](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L178)均释放原实例，旧行不能重开。页面挂载夹具未覆盖真实跨企业授权、实际安装版本或渠道生效。
 
-第 978 批（03-07-04-01）。[登记命令](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L118)将最近确认的回执限定在原命令视图，复核原执行域、输入、命令键及可读结果。[页面展示](../../src/views/features/integration/api-management/ui/api-interface-list-page.vue#L135)在输入、过滤或原查询变化时隐藏旧输出，原命令行保留。[重设输出](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L127)在公共参数查询后及逐项暂存时复核同一次回执。失效即停止，已暂存的差异留给用户核对。
+第 978 批（03-07-04-01）。[登记命令](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L118)将最近确认的回执限定在原命令视图，复核原执行域、输入、命令键及可读结果。[页面展示](../../src/views/features/integration/api-management/ui/api-interface-list-page.vue#L135)在输入、过滤或原查询变化时隐藏旧输出，原命令行保留。[重设输出](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L129)在公共参数查询后及逐项暂存时复核同一次回执。失效即停止，已暂存的差异留给用户核对。
 
 [展示及再次调用](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L439)、[暂存中途变化](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L461)和[等待公共参数时变化](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L499)均由页面挂载夹具验证。没有自动保存或重发，未验实服执行。
 

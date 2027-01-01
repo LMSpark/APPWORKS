@@ -1051,7 +1051,7 @@ it.each(['受理','未知'])('P19 调用输出区分%s与外部终态',async out
   expect(f.http.invocations).toHaveLength(1)
 })
 
-it.each(['取消','接口','参数','过滤','确认'])('P19 输出取样确认期间%s仅允许原目标和输入',async mode=>{
+it.each(['取消','接口','参数','过滤','参数改回','过滤改回','确认'])('P19 输出取样确认期间%s仅允许原目标和输入',async mode=>{
   const f=await interfaceFixture()
   f.select('I1')
   await f.tab('输出内容')
@@ -1066,6 +1066,15 @@ it.each(['取消','接口','参数','过滤','确认'])('P19 输出取样确认�
     if(mode==='接口')f.select('I2')
     if(mode==='参数')inputs.updateEditingValue('A1','testvalue','other')
     if(mode==='过滤')f.interfaces.updateEditingValue('I1','resultPath','$.new')
+    if(mode==='参数改回'){
+      inputs.updateEditingValue('A1','testvalue','other')
+      inputs.updateEditingValue('A1','testvalue','private-input')
+    }
+    if(mode==='过滤改回'){
+      const original=f.interfaces.getEditingRow('I1')?.['resultPath']
+      f.interfaces.updateEditingValue('I1','resultPath','$.new')
+      f.interfaces.updateEditingValue('I1','resultPath',original)
+    }
     return 'confirm'
   })
   await button(f.wrapper,'重新设置输出')!.trigger('click')
@@ -1076,8 +1085,16 @@ it.each(['取消','接口','参数','过滤','确认'])('P19 输出取样确认�
   for(const value of ['P1','取令牌','I1','user','真实调用','业务变更'])expect(message).toContain(value)
   expect(message).not.toContain('private-input')
   if(mode==='确认')await vi.waitFor(()=>expect(outputs.rows).toHaveLength(3))
-  else expect(outputs.dirtyTracking.hasPendingChanges()).toBe(false)
   expect(f.http.invocations).toHaveLength(mode==='确认'?1:0)
+  if(mode!=='确认')expect(outputs.dirtyTracking.hasPendingChanges()).toBe(false)
+  if(mode==='参数改回'||mode==='过滤改回'){
+    expect(f.wrapper.text()).toContain('请重新确认')
+    confirmBox.mockResolvedValueOnce('confirm')
+    await button(f.wrapper,'重新设置输出')!.trigger('click')
+    await vi.waitFor(()=>expect(outputs.rows).toHaveLength(3))
+    expect(f.http.invocations).toHaveLength(1)
+    expect(confirmBox).toHaveBeenCalledTimes(2)
+  }
   expect(f.http.saves).toEqual([])
 })
 it.each(['',' bad','bad ','TOKEN','FRESH'])('P19 结果交付拒绝无效样本字段 %j，保留回执和其他草稿',async name=>{

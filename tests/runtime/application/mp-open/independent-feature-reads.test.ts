@@ -59,6 +59,7 @@ async function openFeature(feature: Feature, withCatalog:boolean|'blank'|'missin
   })
   const readSlow = vi.fn(() => pending)
   const readFast = vi.fn(async () => ({rows: rows.map(row => ({...row})), total: rows.length}))
+  const totals=new Map<string,number>()
   const pages=new Map<string,DataRow[]>()
   const views = members.map(([tableName, viewId], index) => {
     const view = dataSet.getView(tableName, viewId)
@@ -68,7 +69,7 @@ async function openFeature(feature: Feature, withCatalog:boolean|'blank'|'missin
       guard: () => {},
       ...(feature==='relations'||(feature==='channels'&&index===1&&counts==='bothReported')?{loadPage:async()=>{
         const page=pages.get(viewId)
-        if(page)return {rows:page,total:page.length}
+        if(page)return {rows:page,total:totals.get(viewId)??page.length}
         if(index===0)return readFast()
         const items=index===1?await readSlow():[]
         return {rows:items,total:items.length}
@@ -132,7 +133,7 @@ async function openFeature(feature: Feature, withCatalog:boolean|'blank'|'missin
       throw error
     }
   }
-  return {wrapper, router, loadScenario, fast, slow, readFast, readSlow, settle, deny, accountDirectory, tables, pages, views}
+  return {wrapper, router, loadScenario, fast, slow, readFast, readSlow, settle, deny, accountDirectory, tables, pages, totals, views}
 }
 
 describe('independent mp-open initial reads', () => {
@@ -419,6 +420,31 @@ it.each([
     f.settle([])
     await flushPromises()
   }
+})
+
+it.each(['同页','跨页'] as const)('同一账号%s存在多份生效运行绑定时拒绝采用并允许独立重查',async mode=>{
+  const f=await openFeature('relations')
+  try{
+    f.settle([{id:'DEP',channel_account_id:'ACCOUNT',provider:'WECHAT_OPEN'}])
+    await vi.waitFor(()=>expect(f.views.every(view=>view.requestState===RequestState.Loaded)).toBe(true))
+    const target=f.views.find(view=>view.viewId==='bindings')
+    if(!target)throw Error('缺少运行绑定视图')
+    const others=f.views.filter(view=>view!==target).map(view=>view.captureReadResult())
+    const one={id:'FIRST',channel_account_id:'ACCOUNT',usage_code:'RUNTIME',status:'ACTIVE'}
+    f.pages.set('bindings',mode==='同页'?[one,{...one,id:'SECOND'}]:[one])
+    f.totals.set('bindings',2)
+    expect((await target.requestRefresh()).refreshStatus).toBe('failed')
+    expect(target.loadingError?.message).toContain('生效运行绑定不唯一')
+    expect(()=>target.captureReadResult()).toThrow()
+    await flushPromises()
+    expect(f.wrapper.text()).not.toContain('FIRST')
+    for(const verify of others)verify()
+    f.totals.delete('bindings')
+    f.pages.set('bindings',[one])
+    expect((await target.requestRefresh()).refreshStatus).toBe('read')
+    expect(target.rows).toMatchObject([one])
+    for(const verify of others)verify()
+  }finally{f.wrapper.unmount();f.settle([]);await flushPromises()}
 })
 
 describe('原申请部署',()=>{

@@ -84,10 +84,12 @@ export async function resetInterfaceOutputs(input: InterfaceOutputResetInput): P
   }
   if (input.sample !== 'current') {
     const target = captureInterfaceSample(interfaces, interfaceId)
-    const names = target.fields.join('、') || '无'
-    if (!await input.sample(`将真实调用服务商 ${target.provider} 的接口“${target.name}”（${interfaceId}），使用当前参数（${names}）生成输出草稿。调用可能产生业务变更，撤销草稿无法撤销外部操作。确认已获准执行并继续？`)) return false
-    check()
-    target.assertRead()
+    try {
+      const names = target.fields.join('、') || '无'
+      if (!await input.sample(`将真实调用服务商 ${target.provider} 的接口“${target.name}”（${interfaceId}），使用当前参数（${names}）生成输出草稿。调用可能产生业务变更，撤销草稿无法撤销外部操作。确认已获准执行并继续？`)) return false
+      check()
+      target.assertRead()
+    } finally {target.release()}
   }
   const receipt = input.sample === 'current' ? currentInterfaceReceipt(calls) : await invokeApi({calls, interfaces})
   if (!receipt) throw Error('上次调用结果已失效，请核对输入，未再次调用接口')

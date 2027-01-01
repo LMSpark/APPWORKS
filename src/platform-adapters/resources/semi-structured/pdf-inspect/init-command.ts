@@ -19,6 +19,7 @@ import type {LowcodeDataSpaceAssemblerInput} from '@/platform-adapters/data-spac
 import {cancelPdfInspectionFile,capturePdfInspectionUpload,PDF_INSPECTION_UPLOAD_TABLE,stagePdfInspectionFile} from './upload-command'
 import {PdfExecutionRuleChanged} from './execution-rule'
 import {PDF_INSPECTION_SCENARIO_ID} from './runtime-bindings'
+import type {PdfInspectionRunStatus} from '../../../api/platform/resources/semi-structured/pdf-inspect/task-api'
 
 class DuplicateUploadPath extends Error {}
 export const PDF_INSPECTION_INIT_TABLE = 'PdfInspectionInit'
@@ -61,7 +62,7 @@ export class PdfInspectionExecutionSession{
   /** 标记原请求回执是否已登记。 */
   receiptRecorded=false
   /** 本次检查回执所处的确认状态。 */
-  receiptStatus?:string
+  receiptStatus?:PdfInspectionRunStatus
   /** 根据当前处理阶段显示的提交文字。 */
   submitLabel='开始核验'
   /** 当前是否正在处理请求。 */
@@ -348,7 +349,7 @@ export async function stagePdfInspectionTask(dataSet: DataSet, input: InitInput)
 }
 
 /** 只在原 DataSet 接纳可读回执后清理恢复定位。 */
-export function settlePdfInspectionTask(dataSet: DataSet, requestId: string): string {
+export function settlePdfInspectionTask(dataSet: DataSet, requestId: string): PdfInspectionRunStatus {
   const binding = bindings.get(dataSet)
   if (binding?.activeId !== requestId) throw Error('PDF_INSPECTION_INIT_BINDING: 原命令未绑定')
   const status = binding.resource.settleConfirmed(binding.view, requestId)

@@ -1,7 +1,7 @@
 // @vitest-environment node
-import {expect,it} from 'vitest'
+import {expect,expectTypeOf,it} from 'vitest'
 import {HttpClientBase,type HttpResponse,type RequestConfig} from '@spark-appworks/spark-utils'
-import {PdfInspectionApi} from './task-api'
+import {PdfInspectionApi,type PdfInspectionFileResult,type PdfInspectionHistoryItem,type PdfInspectionInitReceipt,type PdfInspectionInitStatus,type PdfInspectionJob,type PdfInspectionTaskStatus} from './task-api'
 class Http extends HttpClientBase{
  requests:RequestConfig[]=[]
  result:unknown={protocolVersion:'2.0',inspectJobId:'JOB',status:'PENDING',fileCount:1}
@@ -11,11 +11,33 @@ class Http extends HttpClientBase{
 }
 const input={requestId:'REQ',configId:'RULE',files:[{fileId:'FILE',appType:'filedata',filePath:'original/ack.pdf'}]}
 function fixture(){const http=new Http();let token='scope';const api=new PdfInspectionApi({http,readScope:()=>({token,headers:{'X-AppId':'APP'}})});return{http,api,change:()=>{token='changed'}}}
+type LooseInitReceipt={inspectJobId:string;status:string;fileCount:number;protocolVersion:'2.0'}
+type UnknownHistoryItem=Omit<PdfInspectionHistoryItem,'status'>&{status:'UNKNOWN'}
+it('publishes closed task types to consumers',()=>{
+ expectTypeOf<PdfInspectionInitReceipt['status']>().toEqualTypeOf<PdfInspectionInitStatus>()
+ expectTypeOf<PdfInspectionJob['status']>().toEqualTypeOf<PdfInspectionTaskStatus>()
+ expectTypeOf<PdfInspectionJob['files'][number]>().toEqualTypeOf<PdfInspectionFileResult>()
+ expectTypeOf<LooseInitReceipt>().not.toExtend<PdfInspectionInitReceipt>()
+ expectTypeOf<UnknownHistoryItem>().not.toExtend<PdfInspectionHistoryItem>()
+})
+it.each(['limits','history','recover','result'] as const)('PDF 只读请求在拦截期间切域不发送 %s',async operation=>{
+ const {http,api,change}=fixture()
+ http.interceptors.request.use({onRequest:config=>{change();return config}})
+ const read={
+  limits:()=>api.limits(),
+  history:()=>api.history({page:1,pageSize:10}),
+  recover:()=>api.recover('REQ'),
+  result:()=>api.result('JOB'),
+ }
+ await expect(read[operation]()).rejects.toThrow()
+ expect(http.requests).toHaveLength(0)
+})
 it('submits the captured request identity and ACK path once',async()=>{
  const {http,api}=fixture();expect(await api.init(input)).toMatchObject({inspectJobId:'JOB',fileCount:1})
  expect(http.requests).toHaveLength(1);expect(http.requests[0]).toMatchObject({url:'/api/File/inspect/init',data:input,headers:{'X-AppId':'APP'}})
 })
 it('rejects a wrong result protocol without a retry',async()=>{const {api,http}=fixture();http.result={protocolVersion:'1.0'};await expect(api.init(input)).rejects.toThrow();expect(http.requests).toHaveLength(1)})
+it('rejects an unknown initialization status before exposing a receipt',async()=>{const {api,http}=fixture();http.result={protocolVersion:'2.0',inspectJobId:'JOB',status:'UNKNOWN',fileCount:1};await expect(api.init(input)).rejects.toThrow('初始化状态不在正式值域');expect(http.requests).toHaveLength(1)})
 it('rejects a switched scope before sending a task',async()=>{const f=fixture();f.change();await expect(f.api.init(input)).rejects.toThrow();expect(f.http.requests).toHaveLength(0)})
 it('recovers only the original request and rejects a different request receipt',async()=>{
  const {api,http}=fixture();http.result={protocolVersion:'2.0',inspectJobId:'JOB',requestId:'OTHER',status:'PENDING',progress:{total:1,finished:0},files:[]}

@@ -3,14 +3,15 @@ import {afterEach,expect,it,vi} from 'vitest'
 import {DataSet,bindDataSetCommandSubmit} from '@spark-appworks/spark-data'
 import {PdfInspectionInitResource} from '../../../../../src/platform-adapters/resources/semi-structured/pdf-inspect/init-resource'
 import {PdfInspectionRecoveryJournal} from '@spark-appworks/spark-batch'
-import type {PdfInspectionInitInput} from '../../../../../src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api'
+import {HttpClientBase,type HttpResponse,type RequestConfig} from '@spark-appworks/spark-utils'
+import {PdfInspectionApi,type PdfInspectionInitInput} from '../../../../../src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api'
 const sets:DataSet[]=[]
 afterEach(()=>sets.splice(0).forEach(ds=>ds.destroy()))
 async function fixture(options:Readonly<{writeThenFailRead?:boolean}>={}){
  const ds=DataSet.fromJson({scenarioId:'PDF',tables:{InspectionInit:{resourceType:'command',resourceId:PdfInspectionInitResource.resourceId,
   columns:[{name:'requestId',type:'string',isPrimaryKey:true},{name:'configId',type:'string'},{name:'files',type:'array'},{name:'inspectJobId',type:'string'},{name:'status',type:'string'},{name:'fileCount',type:'number'}],views:{default:{commitMode:'staged',autoLoad:false}}}}});sets.push(ds)
  const view=ds.getView('InspectionInit')!,state={ready:true},files=[{fileId:'F',appType:'filedata',filePath:'exact/ack.pdf'}]
- const api={init:vi.fn(async(_input:PdfInspectionInitInput)=>({protocolVersion:'2.0' as const,inspectJobId:'JOB',status:'PENDING',fileCount:1})),recover:vi.fn(async()=>({protocolVersion:'2.0' as const,inspectJobId:'JOB',requestId:'REQ',status:'COMPLETED',progress:{total:1,finished:1},files:[{fileId:'F'}]}))}
+ const api={init:vi.fn<PdfInspectionApi['init']>(async(_input:PdfInspectionInitInput)=>({protocolVersion:'2.0' as const,inspectJobId:'JOB',status:'PENDING' as const,fileCount:1})),recover:vi.fn(async()=>({protocolVersion:'2.0' as const,inspectJobId:'JOB',requestId:'REQ',status:'COMPLETED' as const,progress:{total:1,finished:1,unit:'FILE' as const},files:[{fileId:'F',rules:[]}]}))}
  const stored=new Map<string,string>(),storageState={failRead:false,failRemoveRead:false,writes:0}
  const storage={get length(){return stored.size},key:(index:number)=>[...stored.keys()][index]??null,
   getItem:(key:string)=>{if(storageState.failRead)throw Error('pointer read unavailable');return stored.get(key)??null},
@@ -24,6 +25,38 @@ async function fixture(options:Readonly<{writeThenFailRead?:boolean}>={}){
  bindDataSetCommandSubmit(view,resource.binding(view));await view.refresh();await view.addRow({requestId:'REQ',configId:'RULE',files})
  return{ds,view,state,api,resource,recovery,storageState,stored,files,save:(id='REQ')=>ds.saveChanges({views:[{tableName:'InspectionInit',viewId:'default',ids:[id]}]})}
 }
+it.each(['rule','scope','pointer'] as const)('PDF 初始化请求拦截期间失效不派发 %s',async mode=>{
+ const f=await fixture()
+ const sent:RequestConfig[]=[]
+ class InspectionTransport extends HttpClientBase{
+  protected override async executeRequest(config:RequestConfig):Promise<HttpResponse<unknown>>{
+   sent.push(config)
+   return {data:{Code:200,Result:{protocolVersion:'2.0',inspectJobId:'JOB',status:'PENDING',fileCount:1}},status:200,statusText:'OK',headers:{}}
+  }
+ }
+ const http=new InspectionTransport(),scope={token:'scope',headers:{'X-AppId':'APP'}}
+ const api=new PdfInspectionApi({http,readScope:()=>scope})
+ let first=true
+ const intercept=vi.fn(()=>{
+  if(!first)return
+  first=false
+  if(mode==='rule')f.state.ready=false
+  if(mode==='scope')scope.headers['X-AppId']='OTHER'
+  if(mode==='pointer')f.storageState.failRead=true
+ })
+ http.interceptors.request.use({onRequest:config=>{intercept();return config}})
+ f.api.init.mockImplementation(api.init.bind(api))
+ await expect(f.save()).rejects.toThrow()
+ expect(intercept).toHaveBeenCalledOnce()
+ expect(sent).toHaveLength(0)
+ expect(f.view.hasUnconfirmedSave).toBe(false)
+ expect([...f.view.dirtyTracking.pendingCreateIds]).toEqual(['REQ'])
+ f.state.ready=true;scope.headers['X-AppId']='APP';f.storageState.failRead=false
+ await f.save()
+ expect(sent).toHaveLength(1)
+ expect(sent[0]?.data).toMatchObject({requestId:'REQ',configId:'RULE'})
+ expect(f.api.recover).not.toHaveBeenCalled()
+})
 it('cancels an unsubmitted native command without calling init',async()=>{const f=await fixture();f.view.discardPendingChanges(['REQ']);expect(f.api.init).not.toHaveBeenCalled()})
 it('rejects a changed rule before dispatch without an unknown write',async()=>{const f=await fixture();f.state.ready=false;await expect(f.save()).rejects.toThrow();expect(f.api.init).not.toHaveBeenCalled();expect(f.view.hasUnconfirmedSave).toBe(false)})
 it('recovers a lost init receipt even if the original rule was later disabled',async()=>{
@@ -75,7 +108,7 @@ it('keeps a second request unknown when init or recovery reuses the first job',a
  await f.view.addRow({requestId:'NEXT',configId:'RULE',files:f.files})
  await expect(f.save('NEXT')).rejects.toThrow('接纳未确认')
  expect(f.view.hasUnconfirmedSave).toBe(true)
- const recovered={protocolVersion:'2.0' as const,requestId:'NEXT',status:'COMPLETED',progress:{total:1,finished:1},files:[{fileId:'F'}]}
+ const recovered={protocolVersion:'2.0' as const,requestId:'NEXT',status:'COMPLETED' as const,progress:{total:1,finished:1,unit:'FILE' as const},files:[{fileId:'F',rules:[]}]}
  f.api.recover.mockResolvedValueOnce({...recovered,inspectJobId:'JOB'}).mockResolvedValueOnce({...recovered,inspectJobId:'NEW'})
  await expect(f.save('NEXT')).rejects.toThrow('原请求仍未核定')
  expect(f.recovery.pending().map(item=>item.requestId)).toEqual(['NEXT'])

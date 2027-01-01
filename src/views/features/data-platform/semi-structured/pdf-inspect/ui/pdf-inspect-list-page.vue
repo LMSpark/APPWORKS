@@ -152,7 +152,7 @@ async function submitInspection(): Promise<void> {
       executionMessage.value = run.uploadMessage + '，请继续本次核验。'
       return
     }
-    const result = run.receiptStatus === 'ACCEPTED' ? '任务已接纳' : `任务状态 ${run.receiptStatus}`
+    const result = run.receiptStatus === 'ACCEPTED' || run.receiptStatus === 'PENDING' ? '任务已接纳' : `任务状态 ${run.receiptStatus}`
     executionMessage.value = `${result}，原请求编号 ${requestId}`
     executionBusy.value = false
     execution.value = undefined

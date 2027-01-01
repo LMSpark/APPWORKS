@@ -196,7 +196,7 @@ describe('formal PDF rule editor', () => {
         } else if (request.url === '/api/File/inspect/recover') {
           this.recoverCalls.push(request)
           result = {protocolVersion:'2.0',inspectJobId:'JOB',requestId:Reflect.get(Object(request.data),'requestId'),
-            status:'ACCEPTED',progress:{total:1,finished:0},files:[]}
+            status:'PENDING',progress:{total:1,finished:0},files:[]}
         } else return super.executeRequest(request)
         return {data:{Code:200,Result:result},status:200,statusText:'OK',headers:{}}
       }

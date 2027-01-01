@@ -1479,19 +1479,19 @@
     {
       "expression": "/api/File/inspect/init",
       "sourceFile": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api.test.ts",
-      "sourceLine": 16,
+      "sourceLine": 37,
       "scope": "test"
     },
     {
       "expression": "/api/File/inspect/recover",
       "sourceFile": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api.test.ts",
-      "sourceLine": 22,
+      "sourceLine": 44,
       "scope": "test"
     },
     {
       "expression": "/api/File/inspect/limits",
       "sourceFile": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api.ts",
-      "sourceLine": 137,
+      "sourceLine": 285,
       "scope": "app-composition",
       "method": "GET",
       "pathCandidateCount": 1,
@@ -1500,31 +1500,31 @@
     {
       "expression": "/api/File/inspect/{dynamic}",
       "sourceFile": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api.ts",
-      "sourceLine": 159,
+      "sourceLine": 306,
       "scope": "app-composition",
       "method": "POST",
       "dispatches": [
         {
           "expression": "/api/File/inspect/init",
-          "sourceLine": 126,
+          "sourceLine": 274,
           "pathCandidateCount": 1,
           "methodCandidateCount": 1
         },
         {
           "expression": "/api/File/inspect/recover",
-          "sourceLine": 132,
+          "sourceLine": 280,
           "pathCandidateCount": 1,
           "methodCandidateCount": 1
         },
         {
           "expression": "/api/File/inspect/result",
-          "sourceLine": 134,
+          "sourceLine": 282,
           "pathCandidateCount": 1,
           "methodCandidateCount": 1
         },
         {
           "expression": "/api/File/inspect/history",
-          "sourceLine": 144,
+          "sourceLine": 292,
           "pathCandidateCount": 1,
           "methodCandidateCount": 1
         }

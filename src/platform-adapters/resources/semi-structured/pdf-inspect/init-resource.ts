@@ -5,9 +5,13 @@
  * AI用途：区分首次初始化与按原请求恢复，避免重复派发任务。
  */
 import type {BindCommandSubmitOptions,DataRow,DataView} from '@spark-appworks/spark-data'
-import type {PdfInspectionApi,PdfInspectionInitInput} from '../../../api/platform/resources/semi-structured/pdf-inspect/task-api'
+import type {PdfInspectionApi,PdfInspectionInitInput,PdfInspectionRunStatus} from '../../../api/platform/resources/semi-structured/pdf-inspect/task-api'
 import {PdfInspectionTaskEvidence,type PdfInspectionRecoveryJournal,type PdfInspectionRecoveryPointer} from '@spark-appworks/spark-batch'
 class Unconfirmed extends Error{}
+function runStatus(value:unknown):PdfInspectionRunStatus{
+ if(value==='ACCEPTED'||value==='PENDING'||value==='EXISTING'||value==='QUEUED'||value==='REJECTED'||value==='RUNNING'||value==='COMPLETED'||value==='CANCELLED'||value==='FAILED')return value
+ throw Error('PDF_INSPECTION_RECEIPT: 原任务状态不在正式值域')
+}
 /** 初始化前固定的请求、压缩包标志和就绪及文件核验函数。 */
 type Prepared=Readonly<{
   /** 当前调用捕获的业务输入。 */
@@ -49,7 +53,7 @@ export class PdfInspectionInitResource{
   const tasks=new PdfInspectionTaskEvidence()
   this.bindings.set(view,{guard,intents,tasks})
   const intent=(row:Readonly<DataRow>)=>{guard();const key=row['requestId'];const found=typeof key==='string'?intents.get(key):undefined;if(!found||row['configId']!==found.prepared.input.configId||JSON.stringify(row['files'])!==JSON.stringify(found.prepared.input.files))throw Error('PDF_INSPECTION_CAPTURE: 原请求输入不匹配');return found}
-  const receipt=(captured:Intent,values:Readonly<{inspectJobId:string;status:string;fileCount:number|null}>)=>{
+  const receipt=(captured:Intent,values:Readonly<{inspectJobId:string;status:PdfInspectionRunStatus;fileCount:number|null}>)=>{
    const {input}=captured.prepared,row={requestId:input.requestId,configId:input.configId,files:structuredClone(input.files),inspectJobId:values.inspectJobId,status:values.status,fileCount:values.fileCount}
    captured.receipt=structuredClone(row);return row
   }
@@ -69,14 +73,27 @@ export class PdfInspectionInitResource{
     this.input.recovery.assertCurrent(captured.pointer);captured.prepared.assertReady('verify');guard()
     // 多文件上传期间原路径可能被替换。派发前重读失败仍属未提交，未知恢复只查原请求。
     await captured.prepared.verifyFiles()
-    this.input.recovery.assertCurrent(captured.pointer);captured.prepared.assertReady();guard()
+    const assertReady=()=>{
+     this.input.recovery.assertCurrent(captured.pointer)
+     captured.prepared.assertReady()
+     guard()
+    }
+    assertReady()
+    // 未提供传输信号时保守按未知处理。只有明确尚未发送，才允许继续原草稿。
     captured.mayHaveDispatched=true
+    let notSent=false
     try{
-     const accepted=await this.input.api.init(structuredClone(captured.prepared.input))
+     const accepted=await this.input.api.init(structuredClone(captured.prepared.input),started=>{
+      if(started)assertReady()
+      notSent=!started
+     })
      guard()
      tasks.confirm(captured.prepared.input.requestId,accepted.inspectJobId)
      return receipt(captured,accepted)
-    }catch{throw new Unconfirmed('PDF核验接纳未确认，请仅核验原requestId')}
+    }catch(error){
+     if(notSent){captured.mayHaveDispatched=false;throw error}
+     throw new Unconfirmed('PDF核验接纳未确认，请仅核验原requestId')
+    }
    },
    verify:async row=>{
     const captured=intent(row)
@@ -112,13 +129,12 @@ export class PdfInspectionInitResource{
   return intent?.mayHaveDispatched===true && intent.prepared.input.files.some(file=>file.fileId===source)
  }
  /** 只在DataSet已接纳原回执后结算定位；HTTP成功本身不触发清理。 */
- settleConfirmed(view:DataView,requestId:string):string{
+  settleConfirmed(view:DataView,requestId:string):PdfInspectionRunStatus{
   const binding=this.bindings.get(view);binding?.guard()
   const captured=binding?.intents.get(requestId),receipt=captured?.receipt,row=view.rows.find(item=>view.getPkKey(item)===requestId)
   if(!captured||!receipt||!row||view.mutating||view.hasUnconfirmedSave||view.dirtyTracking.isPendingCreate(requestId)
    ||view.getEditingPatch(requestId)!==undefined||Object.entries(receipt).some(([field,value])=>view.fieldAccess(row,field).read!=='visible'||JSON.stringify(row[field])!==JSON.stringify(value)))throw Error('PDF_INSPECTION_RECEIPT: 原DataSet尚未接纳可核定回执')
-  const status=receipt['status']
-  if(typeof status!=='string'||!status.trim())throw Error('PDF_INSPECTION_RECEIPT: 缺少原任务状态')
+  const status=runStatus(receipt['status'])
   this.input.recovery.settle(captured.pointer)
   return status
  }

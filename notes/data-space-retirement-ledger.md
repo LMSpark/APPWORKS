@@ -179,7 +179,7 @@
 | 03-04-05-02-03 | 03-04-05-02-03 | 04 05 | [查询和级联](plan-tree/03-04-05-02-data-execution.md#03-04-05-02-03)　本次组件取得有效结果与字段动作能力 | - | 3 | 已验 |
 | 03-04-05-02-04 | 03-04-05-02-04 | 04 05 | [编辑与条件提交](plan-tree/03-04-05-02-data-execution.md#03-04-05-02-04)　正式执行方获得原目标和实际改项 | - | 3 | 已验 |
 | 03-04-05-02-05 | 03-04-05-02-05 | 04 05 | [分项核验和释放](plan-tree/03-04-05-02-data-execution.md#03-04-05-02-05)　接收人能核原业务对象和已生效改项 | - | 3 | 已验 |
-| 03-04-06-01 | 03-04-06-01 03-04-06-03 | 01 04 05 14 | [明确正式服务合同](plan-tree/03-04-06-service-contracts.md#03-04-06-01)　平台适配方能区分拒绝、失败、受理和完成<br>[验证实际使用](plan-tree/03-04-06-service-contracts.md#03-04-06-03)　竞争决定只生效一次，拒绝理由按本人范围可查 | - | 3 | 待办 |
+| 03-04-06-01 | 03-04-06-01 03-04-06-03 | 01 04 05 14 | [明确正式服务合同](plan-tree/03-04-06-service-contracts.md#03-04-06-01)　平台适配方能区分拒绝、失败、受理和完成<br>[验证实际使用](plan-tree/03-04-06-service-contracts.md#03-04-06-03)　竞争决定只生效一次，拒绝理由按本人范围可查 | - | 3 | 外部 |
 | 03-04-06-02-01 | 03-04-06-02-01 03-04-06-02-02 | 01 04 05 14 | [身份与入口](plan-tree/03-04-06-02-service-evidence.md#03-04-06-02-01)　适配方能区分无权、未开通及失败<br>[查询与权限](plan-tree/03-04-06-02-service-evidence.md#03-04-06-02-02)　查询执行方保留权威范围 | - | 3 | 外部 |
 | 03-04-06-02-03 | 03-04-06-02-03 03-04-06-02-04 | 01 04 05 14 | [条件提交](plan-tree/03-04-06-02-service-evidence.md#03-04-06-02-03)　适配方可判本人决定是否实际生效<br>[原次查证](plan-tree/03-04-06-02-service-evidence.md#03-04-06-02-04)　接续方可区分未知与已确认未读回 | 03-04-06-02-01@实服条件提交与原次查证 | 1 | 外部 |
 | 03-05-01-01 | 03-05-01-01 | 20 | [页面组织与隔离预览](plan-tree/03-05-01-page-production.md#03-05-01-01)　设计人核对实际页面结构 | - | 3 | 待办 |
@@ -4568,4 +4568,11 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 ### 2027-01-01 · 工作令 03-04-02 应用数据宿主与来源绑定定向复核
 
 - 03-04-02 本地实际调用覆盖正式模型来源装配、A和B同键独立查询保存回读、错误来源身份拒绝和跨企业原查询上下文拒绝，定向42项通过；接收方为应用数据设计负责人、来源绑定责任方和正式服务适配负责人，正式服务数据宿主、绑定版本、服务端跨源拒绝与真实企业回执未验，恢复首项为取得两企业逐模型正式绑定和原次回执后按原来源独立重查保存回读 [来源绑定测试](../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L14) [运行时请求入口](../packages/spark-data/src/query/formal-owner/request/request.ts#L110) [接口登记](../backend-api-contracts/lowcode-endpoint-ledger.json#L2773)
+工程状态：外部。
+
+<a id="appworks-order-03-04-06-01-20270101-360"></a>
+### 2027-01-01 · 工作令 03-04-06-01 正式服务合同与实际使用定向复核
+
+- 03-04-06-01 明确正式服务合同本地核对通过，保存结果检查25项和合同类型2项通过；正式服务适配负责人接收，正式服务版本、原申请键、条件竞争、逐项裁决和终态语义未取得 [合同节点](plan-tree/03-04-06-service-contracts.md#03-04-06-01) [保存结果](../packages/spark-data/src/query/formal-owner/save/save-result.ts#L154)
+- 03-04-06-03 验证实际使用回执93项、竞争33项、原键重开41项及页面正常拒绝7项通过，覆盖申请、取消、重新申请、通过、拒绝、未知和不重复派发；默认池联合命令首次超时，改用项目既有线程池和测试超时复验通过；应用数据设计负责人、来源绑定责任方和正式服务适配负责人接收，真实企业条件裁决、原次终态回执和本人可读拒绝理由未验 [回执测试](../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L12) [竞争测试](../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-dispatch.test.ts#L6) [原键重开](../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-handoff.test.ts#L9) [页面消费](../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L1006)
 工程状态：外部。

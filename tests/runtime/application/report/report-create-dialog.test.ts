@@ -363,7 +363,9 @@ describe('报表新增的双记录提交', () => {
     const save = f.dataSet.saveChanges.bind(f.dataSet)
     vi.spyOn(f.dataSet, 'saveChanges').mockImplementationOnce(async () => {
       const partial = await save({views: [{tableName: f.info.tableName, viewId: f.info.viewId, ids: ['I']}]})
-      return {...partial, success, message: '另一条尚未提交'}
+      if (!partial.success) throw partial.error ?? new Error('首条记录未保存')
+      const message = '另一条尚未提交'
+      return success ? {...partial, success: true, message} : {...partial, success: false, message}
     })
     await f.click('确定')
     expect(f.closed).not.toHaveBeenCalled()

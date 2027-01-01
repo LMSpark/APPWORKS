@@ -58,6 +58,10 @@
 
 页面可定位每个目标的结果及原操作。保留本次输入、实际版本、作用范围和接收人核验记录。包内定向检查和跨包消费分别取证，涉及服务时另核正式结果。
 
+2027-01-01 [目录交付](../../src/platform-adapters/data-space/metadata.ts#L92)在关系查询结束后复核字段行的空间归属和读取权限。[字段归属对照](../../tests/runtime/data-space/metadata/metadata.load.test.ts#L720)覆盖字段换属和脱敏，拒绝旧批后可以重新读取。
+
+2027-01-01 本批按明确基础类型与结果约定合同，将公开 `CrudResult` 收窄为 `CrudSuccess` 与 `CrudFailure` 的可穷举联合，成功分支固定为 `success: true`，失败分支固定为 `success: false`，数据空间保存与查询调用仅在失败分支读取错误。正确成功和失败调用、将 false 传入成功分支的编译反例见[合同测试](../../packages/spark-data/src/tests/crud/crud-delegates.test.ts#L555)，包级类型检查退出码为 0。验证实际使用由[保存动作](../../packages/spark-component/src/page/actions/action-data.ts#L847)及[保存回执核验](../../packages/spark-component/src/page/actions/action-save-receipt.ts#L10)沿原批次、原表和视图接收结果，[页面恢复测试](../../tests/runtime/page/save-dataset-recovery.test.ts#L188)覆盖未提交、失败、部分完成、待核和已确认路径，六个定向文件共 153 项通过。正式服务权限、真实拒绝回执和接收方独立回读未在本批工程验收内，仍按正式服务合同另行核验。
+
 ## 异常与恢复
 
 遇到不识别的结果保持待核，补齐来源合同再重读。平台基础能力负责人记录受影响对象和原版本，补齐依据后从原消费入口复验。

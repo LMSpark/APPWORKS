@@ -717,7 +717,7 @@ describe('data-space metadata DataSet', () => {
     expect(destroy).toHaveBeenCalled()
   })
 
-  it.each(['cached','shared','empty','input','stable'])('requires the original directory results at batch delivery (%s)', async mode => {
+  it.each(['cached','shared','empty','input','stable','owner','masked'])('requires the original directory results at batch delivery (%s)', async mode => {
     if (mode === 'empty') installRows(rowsFor().set('Base_DataModel_Field', []))
     const dataSet = await loadLowcodeDataSpaceMetadata('SPACE')
     const metadata = new LowcodeDataSpaceMetadata(dataSet, 'SPACE', () => {})
@@ -738,10 +738,20 @@ describe('data-space metadata DataSet', () => {
       expect(read).toHaveBeenCalledTimes(mode === 'cached' ? 0 : 1)
       if (mode === 'empty') expect(fields.rows).toHaveLength(0)
       if (mode === 'input') fields.queryContext = {...fields.queryContext, extra:undefined}
+      else if (mode === 'owner') fields.rows[0]!['dataSetId']='OTHER'
+      else if (mode === 'masked') {
+        const access = fields.fieldAccess.bind(fields)
+        vi.spyOn(fields, 'fieldAccess').mockImplementation((row, field) => {
+          const original = access(row, field)
+          return field === 'dataSetId' ? {...original, read: 'masked' as const} : original
+        })
+      }
       else if (mode !== 'stable') expect((await fields.loadFromServer({allPages:true})).success).toBe(true)
       release()
       if (mode === 'stable') await expect(batch).resolves.toBeUndefined()
       else await expect(batch).rejects.toThrow(/DATA_VIEW_READ_RESULT|DATA_SPACE_METADATA_SCOPE/)
+      if (mode === 'masked') vi.mocked(fields.fieldAccess).mockRestore()
+      if (mode === 'owner') expect((await fields.loadFromServer({allPages:true})).success).toBe(true)
       await metadata.load(['Base_DataModel_Field','Base_DataModel_Relation'])
       expect(saveRequests()).toEqual([])
     } finally {release(); dataSet.destroy()}

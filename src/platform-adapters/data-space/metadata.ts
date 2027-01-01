@@ -88,8 +88,8 @@ export class LowcodeDataSpaceMetadata {
     this.validate(view)
     const assertResult = view.captureReadResult()
     return () => {
-      this.assertScope(view)
       assertResult()
+      this.validate(view)
     }
   }
 }

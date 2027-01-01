@@ -32,7 +32,7 @@
 export type { SparkEventEmitter, DataRow, DataPermissionSets } from './types/foundation'
 export type { ColumnType, ColumnTypeMap, InferColumnValue, ComputedColumnFn, DataColumnOptionSource, DataColumnOptionsView, DataColumnValueFunction, DataColumn, TableResourceType, TableBusinessCategory, TableModelBinding, TableSemanticMetadata, HttpEndpoint, TreeApi, CrudApi, RetrieveRecordOptions, CrudOperationConfig } from './types/column-and-table'
 export type { TableMetadata } from './types/table-metadata'
-export type { SortDirection, SortField, SortExpression, AggregateType, AggregateResultRow, AggregateColumnConfig, DataViewFieldProjection, DataViewQueryContext, DataViewFilterLookupConfig, ViewMetadata, CrudResult, DataViewRefreshResult, DataViewQueryChild, QueryParams, BatchResult } from './types/view-and-query'
+export type { SortDirection, SortField, SortExpression, AggregateType, AggregateResultRow, AggregateColumnConfig, DataViewFieldProjection, DataViewQueryContext, DataViewFilterLookupConfig, ViewMetadata, CrudResultDetails, CrudSuccess, CrudFailure, CrudResult, DataViewRefreshResult, DataViewQueryChild, QueryParams, BatchResult } from './types/view-and-query'
 export type { TreeFieldSelector, TreeConfig, FlatTreeNode, NestedTreeNode, TreePath, NestedTreeSearchResult } from './types/tree'
 export type { DataResourceRelationFieldMapping, DataResourceRelation, DataResourceRelationInput, DataViewCascadeFilterBinding, DataViewCascadeInputBinding, DataViewQueryCascade, DataViewFieldCascade, DataViewCascade, DataViewFieldCascadeAddress, DataViewFieldCascadeState, DataViewCascadeSelector } from './types/resource-relation-and-cascade'
 export type { CommitMode } from './types/request-state'

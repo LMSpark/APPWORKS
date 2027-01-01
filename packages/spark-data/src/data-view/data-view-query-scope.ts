@@ -59,7 +59,10 @@ export async function queryRecordPresence(source: DataView, id: string | number,
       validations++
     }
     const result = await probe.requestRefresh({defer: false})
-    if (result.refreshStatus !== 'read') throw result.error ?? Error(result.message ?? '独立查询未完成')
+    if (result.refreshStatus !== 'read') {
+      const error = result.success === false ? result.error : undefined
+      throw error ?? Error(result.message ?? '独立查询未完成')
+    }
     if (validations === 0) throw Error('DATA_VIEW_RECORD_RESULT: 未取得正式查询结果')
     if (probe.isCompleteResult(0)) return false
     const row = probe.rows[0]

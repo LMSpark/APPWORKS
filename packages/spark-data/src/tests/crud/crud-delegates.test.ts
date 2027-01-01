@@ -13,6 +13,7 @@ import { SelectionDelegate } from '../../strategies/selection/selection-delegate
 import { LocalMutationDelegate } from '../../strategies/crud/local-mutation-delegate'
 import { CrudDelegate } from '../../strategies/crud/crud-delegate'
 import { createRequest } from '@spark-appworks/spark-utils'
+import type { CrudFailure, CrudResult, CrudSuccess } from '@spark-appworks/spark-data'
 import type { CrudApi } from '../../types'
 import type { DataViewFilterTree } from '../../query/filter/data-view-filter-contract'
 import { setMember } from '../test-type-helpers'
@@ -184,7 +185,8 @@ describe('M5: CrudService shared HTTP client', () => {
 
     const result = await service.list()
     expect(result.success).toBe(false)
-    expect(result.error?.message).toContain('Unresolved URL template params')
+    const errorMessage = result.success === false ? result.error?.message : undefined
+    expect(errorMessage).toContain('Unresolved URL template params')
     expect(mockClient.get).not.toHaveBeenCalled()
   })
 
@@ -542,5 +544,30 @@ describe('L1: delegate class exports from index', () => {
   it('CrudDelegate should be importable from index', () => {
     expect(CrudDelegate).toBeDefined()
     expect(typeof CrudDelegate).toBe('function')
+  })
+})
+
+function readSuccessfulValue(result: CrudResult<number>): number | undefined {
+  if (result.success) return result.data
+  return undefined
+}
+
+describe('CRUD result public contract', () => {
+  it('keeps success and failure distinguishable at the consumer boundary', () => {
+    const success: CrudSuccess<number> = {success: true, data: 7}
+    const failure: CrudFailure<number> = {success: false, message: '拒绝'}
+
+    expect(readSuccessfulValue(success)).toBe(7)
+    expect(readSuccessfulValue(failure)).toBeUndefined()
+  })
+
+  it('rejects a false discriminant in the success branch at compile time', () => {
+    // @ts-expect-error success branch only accepts the literal true
+    const invalidSuccess: CrudSuccess<number> = {success: false}
+    // @ts-expect-error 成功回执不能同时带有失败原因
+    const contradictory: CrudResult<number> = { success: true, error: new Error('拒绝') }
+    void contradictory
+    void invalidSuccess
+    expect(true).toBe(true)
   })
 })

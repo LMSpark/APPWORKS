@@ -326,7 +326,8 @@ describe('HTTP source pagination capability', () => {
     ds.setSharedHttpClient(client)
     const result = await ds.getView('Items')!.loadFromServer()
     expect(result.success).toBe(false)
-    expect(result.error?.message).toContain('UNPAGED_UNSUPPORTED')
+    const errorMessage = result.success === false ? result.error?.message : undefined
+    expect(errorMessage).toContain('UNPAGED_UNSUPPORTED')
     expect(get).not.toHaveBeenCalled()
   })
 })

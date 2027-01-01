@@ -106,8 +106,9 @@ export class DataSetSaveTransactionDelegate {
       () => this.host.getRequestTemplateParams(),
     )
     const transactionResult = await service.executeTransaction<DataSetTransactionResponse>(request)
+    const transactionError = transactionResult.success === false ? transactionResult.error : undefined
     if (!transactionResult.success || !transactionResult.data) {
-      const message = transactionResult.message ?? transactionResult.error?.message ?? '事务提交失败'
+      const message = transactionResult.message ?? transactionError?.message ?? '事务提交失败'
       for (const plan of viewPlans) {
         plan.viewResult.createdCount = 0
         plan.viewResult.savedCount = 0
@@ -122,7 +123,7 @@ export class DataSetSaveTransactionDelegate {
         message,
         data: result,
       }
-      if (transactionResult.error !== undefined) failure.error = transactionResult.error
+      if (transactionError !== undefined) failure.error = transactionError
       return failure
     }
 

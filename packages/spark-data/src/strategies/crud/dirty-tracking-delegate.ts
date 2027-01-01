@@ -506,13 +506,13 @@ constructor(
     }
 
     const failedCount = failedIds.length
-    return {
-      success: failedCount === 0,
-      message: failedCount === 0
-        ? `新增 ${createdCount} 行，更新 ${savedCount} 行，删除 ${deletedCount} 行`
-        : `成功：新增 ${createdCount}，更新 ${savedCount}，删除 ${deletedCount}；失败 ${failedCount} 行`,
-      data: { createdCount, savedCount, deletedCount, failedCount, failedIds, failedErrors },
-    }
+    const message = failedCount === 0
+      ? `新增 ${createdCount} 行，更新 ${savedCount} 行，删除 ${deletedCount} 行`
+      : `成功：新增 ${createdCount}，更新 ${savedCount}，删除 ${deletedCount}；失败 ${failedCount} 行`
+    const data = { createdCount, savedCount, deletedCount, failedCount, failedIds, failedErrors }
+    return failedCount === 0
+      ? { success: true, message, data }
+      : { success: false, message, data }
   }
 
   // ─────────────────────────────────────────────

@@ -259,6 +259,7 @@ export class DataSetSaveJournalDelegate {
     result?: CrudResult<DataSetSaveChangesResult>,
   ): void {
     const failure = error === undefined ? undefined : error instanceof Error ? error : new Error(String(error))
+    const resultError = result?.success === false ? result.error : undefined
     for (const record of execution.records) {
       if (record.state === 'applied' || record.draftDiscarded) continue
       const dispatched = execution.dispatched.get(record.view)
@@ -286,7 +287,7 @@ export class DataSetSaveJournalDelegate {
         record.confirmedCount = confirmedSaveRowCount(dispatched === true ? receipt : dispatched?.receipt() ?? receipt)
       }
       if (record.state === 'unknown' || record.state === 'not-applied' && !record.draftDiscarded) {
-        record.originalError ??= failure ?? result?.error ?? (result?.success === false ? new Error(result.message ?? '保存未完成') : undefined)
+        record.originalError ??= failure ?? resultError ?? (result?.success === false ? new Error(result.message ?? '保存未完成') : undefined)
       }
     }
   }

@@ -529,16 +529,14 @@ export class EditingRowsDelegate {
 
     if (appliedCount > 0 && !this.host.isDestroyed() && !this.host.isDisposing()) this.emitEditingChanged()
     const failedCount = failedIds.length
-    return {
-      success: failedCount === 0,
-      message: failedCount === 0 ? `应用 ${appliedCount} 行编辑态变更` : `应用 ${appliedCount} 行，失败 ${failedCount} 行`,
-      data: {
-        appliedCount, failedCount, failedIds, failedErrors,
-        isAppliedRowCurrent: (id, row) => applied.get(id) === row
-          && !this.host.isDestroyed() && !this.host.isDisposing()
-          && this.host.currentQueryResult() === query && queryContextIdentity(this.host.getQueryContext()) === context
-          && this.host.getRowById(id) === row && !this.hasEditingChanges(id),
-      },
+    const message = failedCount === 0 ? `应用 ${appliedCount} 行编辑态变更` : `应用 ${appliedCount} 行，失败 ${failedCount} 行`
+    const data = {
+      appliedCount, failedCount, failedIds, failedErrors,
+      isAppliedRowCurrent: (id: string | number, row: DataRow) => applied.get(id) === row
+        && !this.host.isDestroyed() && !this.host.isDisposing()
+        && this.host.currentQueryResult() === query && queryContextIdentity(this.host.getQueryContext()) === context
+        && this.host.getRowById(id) === row && !this.hasEditingChanges(id),
     }
+    return failedCount === 0 ? { success: true, message, data } : { success: false, message, data }
   }
 }

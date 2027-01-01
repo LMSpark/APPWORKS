@@ -195,16 +195,21 @@ export class CrudToolRowsDelegate {
       }
     }
 
+    if (defaultSuccess) {
+      return {
+        success: true,
+        ...(result !== undefined ? { data: result } : {}),
+      }
+    }
     return {
-      success: defaultSuccess,
+      success: false,
       ...(result !== undefined ? { data: result } : {}),
     }
   }
 
   private toBatchCrudResult(results: CrudResult[]): CrudResult<BatchResult> {
-    const errors = results
-      .map((result) => result.error)
-      .filter((error): error is Error => error instanceof Error)
+    const errors = results.flatMap((result) =>
+      result.success === false && result.error instanceof Error ? [result.error] : [])
     const failureCount = results.filter((result) => result.success === false).length
 
     return {

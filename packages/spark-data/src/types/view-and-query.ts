@@ -273,20 +273,38 @@ export type ViewMetadata = {
 // CRUD 操作结果、查询参数、批量结果和运行策略配置。
 // ═══════════════════════════════════════════════════════
 
-/** CRUD 操作结果 */
-export type CrudResult<T = unknown> = {
-  /** 是否成功 */
-  success: boolean
-  /** 成功时的返回数据 */
-  data?: T
-  /** 错误对象（失败时有效） */
-  error?: Error
-  /** 错误消息 */
+/** CRUD 结果共用的诊断字段；成功和失败必须由 success 判别。 */
+export type CrudResultDetails = {
+  /** 错误消息或成功提示。 */
   message?: string
-  /** 错误码 */
+  /** 机器可读错误码。 */
   code?: string
-  /** 时间戳 */
-  timestamp?: number}
+  /** 结果产生时间。 */
+  timestamp?: number
+}
+
+/** 已确认成功的 CRUD 结果；data 仍可省略以兼容无载荷操作。 */
+export type CrudSuccess<T = unknown> = CrudResultDetails & {
+  /** 成功分支的静态判别值。 */
+  success: true
+  /** 成功不携带失败原因，通用诊断读取此属性只会得到 undefined。 */
+  error?: never
+  /** 成功时的返回数据。 */
+  data?: T
+}
+
+/** 明确失败的 CRUD 结果；失败分支不得被调用方解释为成功。 */
+export type CrudFailure<T = unknown> = CrudResultDetails & {
+  /** 失败分支的静态判别值。 */
+  success: false
+  /** 资源可能附带的失败上下文，不代表写入已应用。 */
+  data?: T
+  /** 失败原因。 */
+  error?: Error
+}
+
+/** CRUD 操作结果；调用方按 success 穷举成功与失败分支。 */
+export type CrudResult<T = unknown> = CrudSuccess<T> | CrudFailure<T>
 
 /** 本次 DataView 刷新调用的结果。延期的 success 表示已登记，实际读取仍待执行。 */
 export type DataViewRefreshResult = Readonly<CrudResult & {

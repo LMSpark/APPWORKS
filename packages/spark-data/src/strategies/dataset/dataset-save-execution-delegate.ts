@@ -76,10 +76,11 @@ export class DataSetSaveExecutionDelegate {
     const prepared = this.host.prepareSaveJournal(selection)
     try {
       const result = await this.host.saveChanges(selection)
+      const resultError = result.success === false ? result.error : undefined
       const batch = result.data
       const detail = batch?.viewResults[0]
       if (result.success === false || detail?.failedCount || detail?.failedEditingRows) {
-        throw Error(detail?.failedErrors[String(id)] ?? result.message ?? result.error?.message ?? '原记录保存失败')
+        throw Error(detail?.failedErrors[String(id)] ?? result.message ?? resultError?.message ?? '原记录保存失败')
       }
       const receipt = readSingleViewSaveReceipt(batch, view)
       if (!Object.is(result.success, true) || !batch || !receipt
@@ -136,11 +137,12 @@ export class DataSetSaveExecutionDelegate {
       return {state, error}
     }
     const receipt = result.data
-    if (!receipt) return {state: 'failed', error: result.error ?? Error(result.message ?? '缺少保存回执')}
+    const resultError = result.success === false ? result.error : undefined
+    if (!receipt) return {state: 'failed', error: resultError ?? Error(result.message ?? '缺少保存回执')}
 
     const confirmed = receipt.createdCount + receipt.savedCount + receipt.deletedCount
     if (!result.success || receipt.failedCount > 0 || receipt.failedEditingRows > 0) {
-      const error = result.error ?? Error(result.message ?? '部分或全部变更保存失败')
+      const error = resultError ?? Error(result.message ?? '部分或全部变更保存失败')
       return confirmed > 0 ? {state: 'partial', receipt, error} : {state: 'failed', error}
     }
     const empty = confirmed === 0 && receipt.viewCount <= 1 && hasConsistentSaveTotals(receipt)
@@ -469,13 +471,11 @@ export class DataSetSaveExecutionDelegate {
         })
       }
 
-      return {
-        success: result.failedCount === 0 && result.failedEditingRows === 0,
-        message: result.failedCount === 0 && result.failedEditingRows === 0
-          ? `保存 ${result.viewResults.length} 个视图：新增 ${result.createdCount}，更新 ${result.savedCount}，删除 ${result.deletedCount}`
-          : `保存 ${result.viewResults.length} 个视图存在失败：编辑态失败 ${result.failedEditingRows}，提交失败 ${result.failedCount}`,
-        data: result,
-      }
+      const success = result.failedCount === 0 && result.failedEditingRows === 0
+      const message = success
+        ? `保存 ${result.viewResults.length} 个视图：新增 ${result.createdCount}，更新 ${result.savedCount}，删除 ${result.deletedCount}`
+        : `保存 ${result.viewResults.length} 个视图存在失败：编辑态失败 ${result.failedEditingRows}，提交失败 ${result.failedCount}`
+      return success ? { success: true, message, data: result } : { success: false, message, data: result }
     })
   }
 

@@ -119,8 +119,15 @@ def compile_scope(state, name, snapshot):
         base = state.get("baseline") or {}
         independent = base.get("changes", {})
         assigned = set(state.get("files", []))
+        move = state.get("researchMove") or {}
+        evidence = {}
+        if (move.get("source") == "notes/research-spark-data-sdk/"
+                and move.get("target") == "notes/evidence/spark-data-sdk/"):
+            evidence = {move["target"] + name: value for name, value in move.get("hashes", {}).items()
+                        if name in ("contracts.ts", "local.ts", "prototype.ts")}
         for path, value in snapshot.get("changes", {}).items():
-            if (path.startswith("notes/research-spark-data-sdk/") and path not in assigned
+            research = (evidence.get(path) == value if move else path.startswith("notes/research-spark-data-sdk/"))
+            if (research and path not in assigned
                     and path.endswith((".ts", ".tsx", ".mts", ".cts", ".vue"))
                     and snapshot.get("head") and snapshot["head"] == base.get("head")
                     and independent.get(path) == value and re.fullmatch("[0-9a-f]{64}", value)

@@ -787,6 +787,29 @@ class Recovery(unittest.TestCase):
             with patch.object(commands, "git", return_value=""):
                 self.assertIn(path, targets())
 
+    def test_moved_sdk_requires_exact_untracked_evidence_and_original_bytes(self):
+        folder = "notes/evidence/spark-data-sdk/"
+        path = folder + "local.ts"
+        value = rt.digest(b"export {}")
+        with tempfile.TemporaryDirectory() as root, patch.object(gates, "ROOT", Path(root)):
+            probe = Path(root) / path
+            probe.parent.mkdir(parents=True)
+            probe.write_bytes(b"export {}")
+            baseline = dict(head="original", changes={path: value})
+            state = dict(work="verify", baseline=baseline, gates=[])
+            with patch.object(commands, "git", return_value=path + "\0"):
+                def targets():
+                    return gates.compile_scope(state, "typecheck", baseline)["targets"]
+                self.assertEqual(targets(), [path])
+                state["researchMove"] = dict(source="notes/research-spark-data-sdk/", target=folder,
+                                             hashes={"local.ts": value})
+                self.assertEqual(targets(), [])
+                state["gates"] = ["focused " + path]
+                self.assertEqual(targets(), [path])
+                state["gates"] = []
+                state["researchMove"]["hashes"]["local.ts"] = "b" * 64
+                self.assertEqual(targets(), [path])
+
     def test_frontend_candidate_must_compile_once_without_daily_full_run(self):
         with patch.object(delivery, "phase_exit", return_value=False):
             self.assertEqual(delivery.plan_checks({}, ["src/view.vue"], ["typecheck", "test:run"]), ["typecheck"])

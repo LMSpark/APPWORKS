@@ -40,6 +40,7 @@
       "@spark-appworks/spark-component/runtime": ["./packages/spark-component/src/runtime/index.ts"],
       "@spark-appworks/spark-component": ["./packages/spark-component/src/index.ts"],
       "@spark-appworks/spark-data": ["./packages/spark-data/src/index.ts"],
+      "@spark-appworks/spark-data-sdk": ["./packages/spark-data-sdk/src/index.ts"],
       "@spark-appworks/spark-app": ["./packages/spark-app/src/index.ts"],
       "@spark-appworks/spark-ai": ["./packages/spark-ai/src/index.ts"],
       "@spark-appworks/spark-ai/agent": ["./packages/spark-ai/src/agent/index.ts"],

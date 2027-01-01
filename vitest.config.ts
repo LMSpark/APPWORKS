@@ -38,6 +38,7 @@ export default defineConfig({
       '@spark-appworks/spark-component/runtime': resolve(root, './packages/spark-component/src/runtime/index.ts'),
       '@spark-appworks/spark-component': resolve(root, './packages/spark-component/src/index.ts'),
       '@spark-appworks/spark-data': resolve(root, './packages/spark-data/src/index.ts'),
+      '@spark-appworks/spark-data-sdk': resolve(root, './packages/spark-data-sdk/src/index.ts'),
       '@/platform-adapters/api': resolve(root, './src/platform-adapters/api/index.ts'),
       '@spark-appworks/spark-project-model': resolve(root, './packages/spark-project-model/src/index.ts'),
       '@spark-appworks/spark-app': resolve(root, './packages/spark-app/src/index.ts'),

@@ -78,6 +78,7 @@
         "@spark-appworks/spark-app": "workspace:*",
         "@spark-appworks/spark-component": "workspace:*",
         "@spark-appworks/spark-data": "workspace:*",
+        "@spark-appworks/spark-data-sdk": "workspace:*",
         "@spark-appworks/spark-files": "workspace:*",
         "@spark-appworks/spark-process": "workspace:*",
         "@spark-appworks/spark-reference-data": "workspace:*",

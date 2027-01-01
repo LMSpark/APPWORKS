@@ -159,6 +159,7 @@ export default [
           './packages/spark-report/tsconfig.json',
           './packages/spark-page-delivery/tsconfig.json',
           './packages/spark-data/tsconfig.json',
+          './packages/spark-data-sdk/tsconfig.json',
           './packages/spark-component/tsconfig.json',
           './packages/spark-json-document/tsconfig.json',
           './packages/spark-project-model/tsconfig.json',

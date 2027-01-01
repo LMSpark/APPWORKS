@@ -27,6 +27,8 @@
 
 ### 现状与建设计划
 
+[独立接入包](00-appworks-plan.md#package-spark-data-sdk)以同一原生内核验证目录执行域和旧实例释放。
+
 现有协作包为[spark-data](00-appworks-plan.md#package-spark-data)、[spark-utils](00-appworks-plan.md#package-spark-utils)。先按正式合同核会话和范围，再由组合宿主向应用壳与数据空间注入能力，核没有第二条业务提交路径。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
 
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |

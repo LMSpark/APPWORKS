@@ -91,6 +91,7 @@ export default defineConfig(({ command, mode, isPreview }) => {
       '@spark-appworks/spark-component/runtime': path.resolve(root, 'packages', 'spark-component', 'src', 'runtime', 'index.ts'),
       '@spark-appworks/spark-component': path.resolve(root, 'packages', 'spark-component', 'src', 'index.ts'),
       '@spark-appworks/spark-data': path.resolve(root, 'packages', 'spark-data', 'src', 'index.ts'),
+      '@spark-appworks/spark-data-sdk': path.resolve(root, 'packages', 'spark-data-sdk', 'src', 'index.ts'),
       '@/platform-adapters/api': path.resolve(root, 'src', 'platform-adapters', 'api', 'index.ts'),
       '@spark-appworks/spark-utils/internal': path.resolve(root, 'packages', 'spark-utils', 'src', 'internal', 'index.ts'),
       '@spark-appworks/spark-utils': path.resolve(root, 'packages', 'spark-utils', 'src', 'index.ts'),

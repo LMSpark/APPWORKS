@@ -28,6 +28,8 @@
 
 ### 现状与建设计划
 
+[独立接入包](00-appworks-plan.md#package-spark-data-sdk)以同一原生内核验证目录执行域和旧实例释放。
+
 共同交付还涉及[spark-report](00-appworks-plan.md#package-spark-report)。直接参与的包有[spark-data](00-appworks-plan.md#package-spark-data)。先核资源绑定和缺权限载荷的正式含义。以同一应用双企业、同键不同源为放行条件，再让各专题接入。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
 
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |

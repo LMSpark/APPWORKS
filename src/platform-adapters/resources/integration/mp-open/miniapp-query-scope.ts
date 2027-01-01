@@ -19,6 +19,9 @@ export function bindMiniappRuntimeScope(view:DataView,accountKey:string|number):
     if(result.rows.length>1 || result.nextPageAvailable===true || (result.countReported===true && result.total>1)){
       throw Error('账号关联查询范围冲突，生效运行绑定不唯一')
     }
+    if(view.page===1 && result.countReported===true && result.total!==result.rows.length){
+      throw Error('账号关联首屏与总数不符，生效运行绑定不完整')
+    }
   }
 }
 

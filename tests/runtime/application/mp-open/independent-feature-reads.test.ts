@@ -422,7 +422,7 @@ it.each([
   }
 })
 
-it.each(['同页','跨页'] as const)('同一账号%s存在多份生效运行绑定时拒绝采用并允许独立重查',async mode=>{
+it.each(['同页','跨页','首屏缺行'] as const)('同一账号生效运行绑定异常时拒绝采用并允许独立重查 %s',async mode=>{
   const f=await openFeature('relations')
   try{
     f.settle([{id:'DEP',channel_account_id:'ACCOUNT',provider:'WECHAT_OPEN'}])
@@ -431,14 +431,20 @@ it.each(['同页','跨页'] as const)('同一账号%s存在多份生效运行绑
     if(!target)throw Error('缺少运行绑定视图')
     const others=f.views.filter(view=>view!==target).map(view=>view.captureReadResult())
     const one={id:'FIRST',channel_account_id:'ACCOUNT',usage_code:'RUNTIME',status:'ACTIVE'}
-    f.pages.set('bindings',mode==='同页'?[one,{...one,id:'SECOND'}]:[one])
-    f.totals.set('bindings',2)
+    f.pages.set('bindings',mode==='同页'?[one,{...one,id:'SECOND'}]:mode==='首屏缺行'?[]:[one])
+    f.totals.set('bindings',mode==='首屏缺行'?1:2)
     expect((await target.requestRefresh()).refreshStatus).toBe('failed')
-    expect(target.loadingError?.message).toContain('生效运行绑定不唯一')
+    expect(target.loadingError?.message).toContain(mode==='首屏缺行'?'生效运行绑定不完整':'生效运行绑定不唯一')
     expect(()=>target.captureReadResult()).toThrow()
     await flushPromises()
     expect(f.wrapper.text()).not.toContain('FIRST')
     for(const verify of others)verify()
+    if(mode==='首屏缺行'){
+      f.totals.set('bindings',0)
+      expect((await target.requestRefresh()).refreshStatus).toBe('read')
+      expect(target.readSnapshot().rows).toHaveLength(0)
+      for(const verify of others)verify()
+    }
     f.totals.delete('bindings')
     f.pages.set('bindings',[one])
     expect((await target.requestRefresh()).refreshStatus).toBe('read')

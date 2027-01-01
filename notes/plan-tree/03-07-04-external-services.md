@@ -21,6 +21,8 @@
 
 实现分工见[03-07-09 外部服务接入包](03-07-09-capability-integration.md)、[01-01-04 平台服务适配包](01-01-04-platform-adapters.md)。各项的正式要求、源码位置和待验条件按本表编号回查[上级的需求与源码覆盖](03-07-business-options.md#需求与源码覆盖)。
 
+2027-01-01 工作令 03-07-04-02 交接：[生效绑定首屏](../../src/platform-adapters/resources/integration/mp-open/miniapp-query-scope.ts#L22)在总数已知时核返回行数，拒绝不完整结果，其他独立视图保留。申请、模板、视频号账号及我的小程序关联入口的工程消费者已按当前账号、渠道、部署和运行绑定分别核验，接收方为渠道管理员和外部服务接入负责人。正式挂载动作、安装版本和渠道概览仍须服务责任方补齐合同后独立复验。
+
 ## 验收标准
 
 2026-12-28 [第 1316 批](../data-space-retirement-ledger.md#appworks-excel-1316)（03-07-04-01，合并验收通过）。[拒绝新增输出](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L744)按原接口和输出键等本次返回，再核权限拒绝、零草稿、零保存和单次调用。未改变接口实现。
@@ -59,7 +61,7 @@
 
 第 985 批（03-07-04-02）。[视频号专用账号](../../src/platform-adapters/resources/integration/mp-open/channels-accounts-resource.ts#L87)明确标识服务未报告总数，本次行数只用于展示。[账号区](../../src/views/features/integration/mp-open/ui/channels-page.vue#L21)分别呈现失败、读取中、零行但覆盖未知、完整空集及已返回记录。仅完整结果允许声明无账号。运营号仍用自己的正式查询。[专用列](../../src/views/features/integration/mp-open/ui/channels-page.vue#L59)不启用排序，[查询执行器](../../src/platform-adapters/resources/integration/mp-open/channels-accounts-resource.ts#L71)遇不支持的排序或过滤时拒绝派发。
 
-[空集对照](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L544)以单独夹具提供总数验证完整空集，当前专用服务的数组不提供该证明。[标准表格挂载](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L557)验证样本及无排序表头，[资源用例](../../tests/runtime/data-space/channels-accounts-resource.test.ts#L132)核拒绝、空数组、排序及过滤零派发。未证实在服排序或全量范围。
+[空集对照](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L550)以单独夹具提供总数验证完整空集，当前专用服务的数组不提供该证明。[标准表格挂载](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L563)验证样本及无排序表头，[资源用例](../../tests/runtime/data-space/channels-accounts-resource.test.ts#L132)核拒绝、空数组、排序及过滤零派发。未证实在服排序或全量范围。
 
 第 984 批（03-07-04-02）。视频号专用账号限定在[原应用、身份和场景视图](../../src/platform-adapters/resources/integration/mp-open/channels-accounts-resource.ts#L61)。[实际传输前与返回后](../../src/platform-adapters/resources/integration/mp-open/channels-accounts-resource.ts#L70)同时核对原宿主及 DataView 当次查询。旧请求未发时零读取，已发时不接纳过期回包。已读结果仍须原执行域有效。清空原查询后可由有效实例另行重查，不自动重试。
 
@@ -67,9 +69,9 @@
 
 第 983 批（03-07-04-02）。在我的小程序账号关联中，[查看部署](../../src/views/features/integration/mp-open/ui/my-miniapp-relations.vue#L75)核触发申请原行、账号和部署引用。缺编号不查。[独立实例](../../src/views/features/integration/mp-open/ui/application-deployment.vue#L31)在原应用和授权入口按原账号、渠道及部署键查询，只有[完整唯一结果](../../src/views/features/integration/mp-open/ui/application-deployment.vue#L42)才展示。原申请查询变化释放详情，重试不改列表页码及结果。部署不代表运行绑定或目标应用已可用。
 
-[挂载反例](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L409)核触发行不同于当前行、同账号其他部署占据列表、本页外的目标、空结果、未读全、多条及异账号。[切换与重试](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L493)核旧回包隔离和原次重开，[缺失引用](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L524)核零派发和原查询失效。实服原申请及部署仍须独立签收。
+[挂载反例](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L409)核触发行不同于当前行、同账号其他部署占据列表、本页外的目标、空结果、未读全、多条及异账号。[切换与重试](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L499)核旧回包隔离和原次重开，[缺失引用](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L530)核零派发和原查询失效。实服原申请及部署仍须独立签收。
 
-第 982 批（03-07-04-02）。[账号关联](../../src/views/features/integration/mp-open/ui/my-miniapp-relations.vue#L60)将原账号键分别绑定到申请、部署和运行绑定，部署还限定原账号渠道，运行绑定还限定用途 RUNTIME 和状态 ACTIVE。[每页核验](../../src/platform-adapters/resources/integration/mp-open/miniapp-query-scope.ts#L25)与模板查询共用固定条件。返回行须有唯一可读的正式键，范围字段可读且原值一致。任一行不符时仅该视图拒收整页，保留其他视图原次结果。
+第 982 批（03-07-04-02）。[账号关联](../../src/views/features/integration/mp-open/ui/my-miniapp-relations.vue#L60)将原账号键分别绑定到申请、部署和运行绑定，部署还限定原账号渠道，运行绑定还限定用途 RUNTIME 和状态 ACTIVE。[每页核验](../../src/platform-adapters/resources/integration/mp-open/miniapp-query-scope.ts#L28)与模板查询共用固定条件。返回行须有唯一可读的正式键，范围字段可读且原值一致。任一行不符时仅该视图拒收整页，保留其他视图原次结果。
 
 [独立恢复反例](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L369)覆盖混入其他账号、空或带空格的账号值、无效用途和状态、重复及空白记录键。页面显示失败，正确重查后清除提示。部署列表不足以证明原申请部署，绑定列表也未证明目标应用。
 
@@ -96,6 +98,8 @@
 同名账号跨企业切换，换参数重试，核采样、真实调用、安装和渠道状态各自生效。
 
 2027-01-01 本令定向回读：[登记参数](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L183)按原名称判重并组装，正文及表单保留与对象内置属性同名的字段。重复参数拒绝派发。本地工程已验证正常 Body 与 FormData 调用、参数与过滤变化拒绝、派发后异常保留原命令且不重复发送；资源入口 73 项、页面实际调用与受理或未知分支 3 项、页面接收回执入口 19 项通过。[正式调用合同](../../backend-api-contracts/endpoints.ts#L318)及[接口登记](../../backend-api-contracts/lowcode-endpoint-ledger.json#L2704)只给出调用端点和 AjaxResult 外壳，未给出原请求关联键、外部终态查询或业务调用人独立接收合同，因此本令不访问正式服务、不写入业务数据，工程状态保留外部。接收方为业务调用人和外部服务接入负责人；恢复首项是由服务责任方提供同一执行域的原请求回执、关联键、终态查询字段与权限范围，再由调用人独立重开并核对结果和错误信息，未知结果继续只核原请求不重发。
+
+2027-01-01 工作令 03-07-04-02 定向回读：申请详情、模板目录、视频号专用账号和我的小程序关联由正式命名视图及专用账号资源分别承接；聚焦工程回归覆盖正常读取、拒绝派发、账号和渠道范围反例、重复生效绑定、迟到回包、翻页重开、缺失部署引用及独立重查。服务端正式登记仅提供端点路径，尚未提供当前人动作许可、原请求与回执键、挂载关系精确读取、安装版本状态来源或渠道概览覆盖，因此未访问正式服务、未写入业务数据，工程结果交外部服务接入负责人和渠道管理员待独立签收。恢复首项是取得上述正式合同和同一原请求回执，再按原账号和目标小程序独立核挂载、版本、状态及下游接收；结果未知只查原次，不重发。
 
 ## 异常与恢复
 

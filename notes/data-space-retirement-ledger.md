@@ -264,7 +264,7 @@
 | 03-07-02-03 | 03-07-02-03 03-07-02-04 03-07-02-05 | 16 | [业务审批模型](plan-tree/03-07-02-workflow-approval.md#03-07-02-03)　发起人独立打开正确表单<br>[发起、办理与监控](plan-tree/03-07-02-workflow-approval.md#03-07-02-04)　后继人从真实入口接收原事项<br>[原办理恢复](plan-tree/03-07-02-workflow-approval.md#03-07-02-05)　接续人确认原次与后继状态 | - | 6 | 外部 |
 | 03-07-03-01 | 03-07-03-01 03-07-03-02 | 15 | [报表和版本管理](plan-tree/03-07-03-reports.md#03-07-03-01)　维护人与使用方各自回查版本<br>[模板、预览与正式导出](plan-tree/03-07-03-reports.md#03-07-03-02)　接收方独立打开原产物 | - | 3 | 外部 |
 | 03-07-04-01 | 03-07-04-01 | 14 | [接口定义和执行](plan-tree/03-07-04-external-services.md#03-07-04-01)　业务调用人取得原次结果和错误信息 | - | 3 | 外部 |
-| 03-07-04-02 | 03-07-04-02 | 14 | [渠道和小程序](plan-tree/03-07-04-external-services.md#03-07-04-02)　渠道管理员取得独立关联与运行结果 | - | 3 | 待办 |
+| 03-07-04-02 | 03-07-04-02 | 14 | [渠道和小程序](plan-tree/03-07-04-external-services.md#03-07-04-02)　渠道管理员取得独立关联与运行结果 | - | 3 | 外部 |
 | 03-07-05-01 | 03-07-05-01 03-07-05-03 | 12 13 | [明确导入与批量处理合同](plan-tree/03-07-05-capability-batch.md#03-07-05-01)　业务接收方可按原批次定位每项对象与结果<br>[验证实际使用](plan-tree/03-07-05-capability-batch.md#03-07-05-03)　逐目标复查，仅可续办项进入下一步 | - | 3 | 待办 |
 | 03-07-05-02-01 | 03-07-05-02-01 | 12 13 | [固定批次](plan-tree/03-07-05-02-batch-results.md#03-07-05-02-01)　办理人能追到原批与分项 | - | 3 | 已验 |
 | 03-07-05-02-02 | 03-07-05-02-02 | 12 | [Excel 导入](plan-tree/03-07-05-02-batch-results.md#03-07-05-02-02)　接收人按正式目标键复查。导入服务方补原批、分项、原行与目标键及终态；恢复按键核混合结果，禁止重发。 | - | 3 | 外部 |
@@ -4680,4 +4680,11 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
   - 拒绝与反例覆盖[派发后结果未知不重发](../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L148)、[迟到回执隔离](../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L156)、[参数与表单不重复调用](../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L415)；页面实际调用与[受理或未知分支](../tests/runtime/page/api-provider/api-pages.interface.test.ts#L1029)精确 3 项通过，未知结果保留原命令并提示核原请求
   - 页面接收入口[独立回执核验](../tests/runtime/page/api-provider/api-pages.providers-and-receipts.test.ts#L371)及正式回执前不宣称保存的 19 项聚焦测试通过；完整页面测试文件在 120 秒内无结果，已拆分为实际调用反例后完成本令范围验证，未将其余 109 项声明通过
   - [正式调用合同](../backend-api-contracts/endpoints.ts#L318)和[接口登记](../backend-api-contracts/lowcode-endpoint-ledger.json#L2704)仅定义调用端点及 AjaxResult 外壳，未提供原请求关联键外部终态查询或业务调用人独立签收；未访问正式服务、未写入业务数据，工程状态保留外部，恢复首项是服务责任方提供同一执行域原请求回执关联键终态查询和权限范围，再由业务调用人独立重开核对结果与错误信息
+工程状态：外部。
+
+<a id="appworks-order-03-07-04-02-20270101-404"></a>
+### 2027-01-01 · 工作令 03-07-04-02 渠道和小程序定向复核
+- 03-07-04-02 申请模板视频号账号和我的小程序关联的正常读取、拒绝、范围反例、迟到回包、翻页重开、独立重查及安装部署关系隔离已由实际页面和资源消费者定向回归验证，原三个目标测试文件 73 项通过。补充[首屏缺行反例](../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L425)，原先误收，改后拒收且旧结果失效，其他视图不受影响。零行零总数及恢复一行均可读取，内存候选 49 项通过。接收方为渠道管理员和外部服务接入负责人，正式挂载动作、安装版本、渠道概览和独立签收仍待补证 [证据](../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L1) [资源证据](../src/platform-adapters/resources/integration/mp-open/channels-accounts-resource.ts#L1) [详情证据](../tests/runtime/application/mp-open/application-detail.test.ts#L1)
+  - 实测范围包含专用视频号账号独立 GET 查询及完整性区分、模板和申请的正式命名视图、原账号渠道和部署键核对、生效运行绑定唯一性，以及原实例失效后零派发或只由有效实例重查 [账号资源](../tests/runtime/data-space/channels-accounts-resource.test.ts#L29) [关联反例](../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L396)
+  - 未验范围是正式服务当前人动作许可、原请求与回执键、挂载关系精确回读、安装版本及各渠道状态来源；后端登记只证明微信渠道挂载和查询端点存在，不证明受理、执行完成或渠道管理员下游接收 [后端端点登记](../backend-api-contracts/lowcode-endpoint-ledger.json#L6064) [渠道账号登记](../backend-api-contracts/lowcode-endpoint-ledger.json#L6084) [计划节点](plan-tree/03-07-04-external-services.md#03-07-04-02)
 工程状态：外部。

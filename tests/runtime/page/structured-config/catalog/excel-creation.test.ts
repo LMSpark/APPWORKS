@@ -349,3 +349,23 @@ it('resumes a rejected coding write from the original allocation after reopening
  expect(next.http.saves.at(-1)?.changed).toEqual([{rowid:id,coding:'EXCEL-002'}])
  expect(readExcelSchemeCreation(next.ds)?.phase).toBe('complete')
 })
+
+it.each(['conflict', 'unverified', 'matching'] as const)('双字段领号回执按原分配核验 %s', async mode => {
+ const f=await fixture(undefined,true),id=await f.start()
+ f.http.allocationBody={Code:200,Type:'success',Message:'EXCEL-005',Result:mode==='conflict'?'OTHER':'EXCEL-005'}
+ f.http.records['CodeLog']=[{rowid:'LOG',CodeDesignId:'A3A38857F7584319844A826EF9AAA881',BusRowid:id,Creator:'U',
+  UesCode:mode==='unverified'?'DIFFERENT':'EXCEL-005'}]
+ if(mode==='matching'){
+  await saveExcelSchemeCreation(f.ds)
+  expect(f.target.rows[0]?.['coding']).toBe('EXCEL-005')
+  expect(f.http.reads.filter(read=>read.table==='CodeLog')).toHaveLength(1)
+ }else{
+  await expect(saveExcelSchemeCreation(f.ds)).rejects.toThrow()
+  expect(f.command.hasUnconfirmedSave).toBe(true)
+  expect(f.http.saves).toHaveLength(1)
+  await saveExcelSchemeCreation(f.ds)
+  expect(f.http.saves).toHaveLength(1)
+  expect(readExcelSchemeCreation(f.ds)?.phase).toBe('writeback')
+ }
+ expect(f.http.allocations).toHaveLength(1)
+})

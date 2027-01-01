@@ -86,3 +86,13 @@ describe('declared one-shot business code assignment',()=>{
   const f=fixture();await f.add();f.http.beforeReturn=()=>{f.scope.headers['tenant-id']='OTHER'};await expect(f.save()).rejects.toThrow();expect(f.view.hasUnconfirmedSave).toBe(true);await expect(f.save()).rejects.toThrow();expect(f.http.requests).toHaveLength(1)
  })
 })
+
+it('双字段相同但缺少原分配查询时保留未知，不能再次领号',async()=>{
+   const f=fixture()
+   f.http.body={Code:200,Message:'EXCEL-001',Result:'EXCEL-001'}
+   await f.add()
+   await expect(f.save()).rejects.toThrow()
+   expect(f.view.hasUnconfirmedSave).toBe(true)
+   await expect(f.save()).rejects.toThrow()
+   expect(f.http.requests).toHaveLength(1)
+  })

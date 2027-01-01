@@ -90,9 +90,12 @@ export class BusinessCodeAssignmentResource{
      intentFor(row)
      if(!isRecord(body)||body['Code']!==200||body['Type']!==undefined&&body['Type']!=='success')throw Error('领码回执未确认成功')
      let code:string
-     if((body['Result']===undefined||body['Result']===null)&&intent.prepared.verifyAllocation){
+     if(body['Message']!==undefined&&body['Message']!==null){
       // 字符串重载将候选编码放在 Message，只有本人原行、原规则的唯一分配记录能证明它是编码。
       const candidate=text(body['Message'],'候选编码')
+      if(!intent.prepared.verifyAllocation||body['Result']!==undefined&&body['Result']!==null&&body['Result']!==candidate){
+       throw Error('领码回执冲突或缺少原分配查询合同')
+      }
       code=text(await intent.prepared.verifyAllocation(),'原分配编码')
       if(intentFor(row)!==intent||code!==candidate)throw Error('领码回执与原分配记录不符')
      }else{

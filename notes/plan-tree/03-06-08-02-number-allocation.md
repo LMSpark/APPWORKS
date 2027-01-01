@@ -22,7 +22,7 @@
 
 ## 交付与接收
 
-实现分工见[当前实现与差距](../../docs/architecture/code-map/README.md#project-p13)。[领号命令](../../src/platform-adapters/api/platform/resources/structured-config/data-code/assignment-resource.ts#L108)的原次核验分支明确拒绝未派发或没有绑定查询合同的意图。已派发且有查询合同时只查原分配，唯一命中后仍须核对原业务行回写。已领未用不得自动重领。先由本项目验证并发分配和未知结果，再由[03-05 应用交付与工单联验](03-05-release.md)接收。核对实际调用的版本、输入、结果及下游使用。
+实现分工见[当前实现与差距](../../docs/architecture/code-map/README.md#project-p13)。[领号命令](../../src/platform-adapters/api/platform/resources/structured-config/data-code/assignment-resource.ts#L111)的原次核验分支明确拒绝未派发或没有绑定查询合同的意图。已派发且有查询合同时只查原分配，唯一命中后仍须核对原业务行回写。已领未用不得自动重领。先由本项目验证并发分配和未知结果，再由[03-05 应用交付与工单联验](03-05-release.md)接收。核对实际调用的版本、输入、结果及下游使用。
 
 ### 现状与建设计划
 

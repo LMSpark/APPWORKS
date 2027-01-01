@@ -617,6 +617,19 @@ describe('logic-view design page', () => {
     expect(params.getEditingRow('P1')?.['testvalue']).toBe('Accepted')
     expect(http.saves).toHaveLength(1)
   })
+  it.each(['same','rename'])('参数删除只认原查询 %s', async mode => {
+    const prepare = vi.spyOn(LowcodeLogicView, 'prepareEditor')
+    const {wrapper} = await openDesigner()
+    const page = prepare.mock.calls[0]![0]
+    const params = page.getDataSet(LowcodeLogicView.parameterScenarioId)!.getView('_Base_ParamList', LowcodeLogicView.parameterViewId)!
+    await wrapper.find('.el-table__body-wrapper tbody tr').trigger('click'); await flushPromises()
+    await wrapper.findAll('button').find(button => button.text() === '删除参数')!.trigger('click'); await flushPromises()
+    if (mode === 'rename') http.records['_Base_ParamList']![0]!['parname'] = 'replaced'
+    await params.refresh(); await flushPromises()
+    await wrapper.findAll('button').find(button => button.text() === '确认删除')!.trigger('click'); await flushPromises()
+    expect(http.saves).toHaveLength(0)
+    expect(params.dirtyTracking.pendingDeleteIds.has('P1')).toBe(false)
+  })
   it('checks the stored design again when a parameter deletion is confirmed', async () => {
     const {wrapper} = await openDesigner()
     await wrapper.find('.el-table__body-wrapper tbody tr').trigger('click'); await flushPromises()

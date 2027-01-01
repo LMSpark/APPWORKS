@@ -89,7 +89,7 @@ const viewId = computed(() => typeof route.query['viewId'] === 'string' ? route.
 const designKey = computed(() => buildDataViewKey(LOGIC_VIEW_DESIGN_VIEW, 'default', scenarioId.value))
 const catalogKey = computed(() => buildDataViewKey(LowcodeLogicView.catalogMetaName, 'editorTarget', scenarioId.value))
 const parameterKey = buildDataViewKey(LowcodeLogicView.parameterModelName, LowcodeLogicView.parameterViewId, LowcodeLogicView.parameterScenarioId)
-const activeTab = ref('basic'), revision = ref(0), deleteId = ref<string | number>(), parameterBusy = ref(false)
+const activeTab = ref('basic'), revision = ref(0), parameterBusy = ref(false)
 const confirmParameterExit=ref(false),exitOriginalParameter=shallowRef<()=>void>()
 const confirmExit=ref(false),nodeEditing=ref(false),completeEditing=ref(false)
 const publication=shallowRef<LogicViewPublication>()
@@ -131,7 +131,7 @@ watch([ready,runtime,activeTab],async()=>{
  finally{if(runtime.value===page)parameterBusy.value=false}
 },{immediate:true})
 const parameterView = computed(() => ready.value && parametersReady.value ? runtime.value?.resolveView(parameterKey) : undefined)
-watch(runtime, () => {confirmExit.value=false;deleteId.value = undefined;publication.value?.dispose();publication.value=undefined})
+watch(runtime, () => {confirmExit.value=false;deletion.value = undefined;publication.value?.dispose();publication.value=undefined})
 onBeforeUnmount(()=>publication.value?.dispose())
 watch(parameterView, (view, _, cleanup) => {
   if (!view) return
@@ -159,11 +159,23 @@ const basicFields: SparkNode[] = [{type: 'r-text', props: {field: 'name', label:
   {type: 'r-text', props: {field: 'description', label: '摘要', readonly: true}}]
 const parameterFields = computed<SparkNode[]>(()=>['parname', 'pardesc', 'testvalue'].map((field, index) => ({type: 'r-text',
   props: {field, label: ['参数名', '中文名', '测试值'][index], editOnDblclick: true, saveOnCellExit: true, readonly: parameterState.value.unknown || publicationState.value.canExitOutputs}})))
+/** 删除确认只对应打开弹窗时的查询行，同键刷新也须重新确认。 */
+type ParameterDeletion = Readonly<{id: string | number; isCurrent: () => boolean}>
+const deletion = shallowRef<ParameterDeletion>()
+const deleteId = computed(() => deletion.value?.id)
+function requestParameterDeletion(): void {
+  const view = parameterView.value, row = view?.currentRow
+  if (!view || !row) return
+  const id = view.getPkKey(row), parent = row['pid'], name = row['parname']
+  if (id === undefined) return
+  deletion.value = {id, isCurrent: () => parameterView.value === view && view.currentRow === row &&
+    view.getPkKey(row) === id && row['pid'] === parent && row['parname'] === name}
+}
 const parameterToolbar = computed<RToolbarProps>(() => ({children: [
   {type: 'r-button', props: {label: '新增参数', action: 'append-row', setCurrentRowOnSuccess: true,
     appendPayload: {parname: '', pardesc: '', testvalue: ''}, disabled: busy.value || publicationState.value.canExitOutputs || parameterState.value.pending || parameterState.value.unknown || parameterState.value.mutating}},
   {type: 'r-button', props: {label: '删除参数', permAction: 'delete', disabled: busy.value || publicationState.value.canExitOutputs || parameterState.value.unknown || parameterState.value.mutating,
-    onClick: () => {const view = parameterView.value, row = view?.currentRow; if (view && row) deleteId.value = view.getPkKey(row)}}},
+    onClick: requestParameterDeletion}},
 ]}))
 async function runPublication(action:()=>Promise<void>|void):Promise<void>{
  if(busy.value||nodeEditing.value||completeEditing.value)return
@@ -215,7 +227,7 @@ async function exitParameters():Promise<void>{
  try{
   if(!exit||view.queryContext['viewId']!==viewId.value)throw Error('缺少原参数核验目标')
   exit()
-  deleteId.value=undefined
+  deletion.value=undefined
   await view.refresh()
   if(view.loadingError)throw view.loadingError
   if(!view.isCompleteResult())throw Error('参数核验已退出，当前参数未完整读取')
@@ -232,7 +244,7 @@ function cancelParameters(): void {
 function cancelDelete(): void {
   const view = parameterView.value, id = deleteId.value
   if (!view || id === undefined || parameterBusy.value || view.hasUnconfirmedSave) return
-  try {if (view.dirtyTracking.pendingDeleteIds.has(id)) view.discardPendingChanges([id]); deleteId.value = undefined; revision.value++}
+  try {if (view.dirtyTracking.pendingDeleteIds.has(id)) view.discardPendingChanges([id]); deletion.value = undefined; revision.value++}
   catch (cause) {error.value = cause instanceof Error ? cause.message : String(cause)}
 }
 async function confirmDelete(): Promise<void> {
@@ -241,12 +253,16 @@ async function confirmDelete(): Promise<void> {
   parameterBusy.value = true
   try {
     if (!view.hasUnconfirmedSave && !view.dirtyTracking.pendingDeleteIds.has(id)) {
+      if (!deletion.value?.isCurrent()) {
+        deletion.value = undefined
+        throw new Error('参数查询或目标已变化，请重新选择后确认删除')
+      }
       const result = await view.removeRow(id)
       if (result === false || typeof result === 'object' && !result.success) throw new Error('参数删除未成功')
     }
     if (view.hasUnconfirmedSave) await verifyOriginalSave(parameterKey)
     else await saveChanges({viewKey: parameterKey, ids: [id]})
-    if (!view.hasUnconfirmedSave && !view.dirtyTracking.pendingDeleteIds.has(id)) deleteId.value = undefined
+    if (!view.hasUnconfirmedSave && !view.dirtyTracking.pendingDeleteIds.has(id)) deletion.value = undefined
   } catch (cause) {error.value = cause instanceof Error ? cause.message : String(cause)}
   finally {parameterBusy.value = false; revision.value++}
 }

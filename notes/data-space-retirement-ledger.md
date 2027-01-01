@@ -242,7 +242,7 @@
 | 03-06-03-02 | 03-06-03-02 | 07 | [启用和实际消费](plan-tree/03-06-03-dimension.md#03-06-03-02)　新页面按适用层级筛选。维度服务方补归属、版本/有效期、并发、启用与生产投影；恢复按原定义、事件与引用逐项重查。 | - | 8 | 外部 |
 | 03-06-04-01 | 03-06-04-01 03-06-04-02 | 08 | [定义与正式领号](plan-tree/03-06-04-identifiers.md#03-06-04-01)　登记对象取得真实分配结果<br>[删除及历史依赖](plan-tree/03-06-04-identifiers.md#03-06-04-02)　目录接收人核历史保留和可用范围 | - | 5 | 待办 |
 | 03-06-05-01 | 03-06-05-01 | 09 | [查询、级联与汇总](plan-tree/03-06-05-query-analysis.md#03-06-05-01)　页面取得对应代次结果及口径 | - | 3 | 外部 |
-| 03-06-05-02 | 03-06-05-02 03-06-05-03 | 09 | [逻辑视图定义与发布](plan-tree/03-06-05-query-analysis.md#03-06-05-02)　调用应用得到已核输出<br>[原提交确认和删除](plan-tree/03-06-05-query-analysis.md#03-06-05-03)　管理员取得可追溯的移除结果 | - | 3 | 待办 |
+| 03-06-05-02 | 03-06-05-02 03-06-05-03 | 09 | [逻辑视图定义与发布](plan-tree/03-06-05-query-analysis.md#03-06-05-02)　调用应用得到已核输出<br>[原提交确认和删除](plan-tree/03-06-05-query-analysis.md#03-06-05-03)　管理员取得可追溯的移除结果 | - | 3 | 外部 |
 | 03-06-06 | 03-06-06 | 11 | [文件与附件](plan-tree/03-06-data-options.md#03-06-06)　接收人按原对象独立打开正式版本。只读路径零上传、零新增引用 | - | 3 | 待办 |
 | 03-06-07-01 | 03-06-07-01 03-06-07-03 | 06 07 | [明确来源与参考数据合同](plan-tree/03-06-07-capability-reference-data.md#03-06-07-01)　应用按正式引用使用适用资源和业务值<br>[验证实际使用](plan-tree/03-06-07-capability-reference-data.md#03-06-07-03)　过期引用不能再查，其他引用与历史仍能按规则解释 | - | 5 | 外部 |
 | 03-06-07-02-01 | 03-06-07-02-01 | 05 | [发现来源](plan-tree/03-06-07-02-resource-references.md#03-06-07-02-01)　建设人获得可选正式引用 | - | 1 | 已验 |
@@ -4631,6 +4631,14 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 工程状态：外部。
 
 改前执行 `node node_modules/vitest/vitest.mjs run --configLoader runner tests/runtime/page/semi-structured/json-document-file.test.ts tests/runtime/page/semi-structured/json-data-page.test.ts`，2 个文件 79 项通过，退出码 0；改前类型基线沿状态值 `30fee58fc1955566f519ed1f4dfd9b837423d6c6` 的 `typecheck` 回执。未访问正式服务，未写入业务数据。FR-11-01 要求的正式服务版本、原次文件回执以及消费模型 Type、DbId、命名视图和独立业务查询仍未取得，矩阵本行保留外部待验；恢复首项为服务责任方提供同一原登记键的正式消费样例，再由消费应用冷开页面按命名视图核正文和业务值。
+
+<a id="appworks-order-03-06-05-02-20270101-386"></a>
+### 2027-01-01 · 工作令 03-06-05-02 逻辑视图定义与发布及原提交确认和删除定向复核
+- 03-06-05-02 逻辑视图定义与发布：本地实际页面消费者完成正常设计保存、正式输出登记、来源复读和新会话重开，且覆盖目标替换、来源变化、重复主键、接口入参变化、无效回执和未知后不重发；定向命令 `node node_modules/vitest/vitest.mjs run --configLoader runner tests/runtime/page/structured-config/logic-view/logic-view-design-route.test.ts tests/runtime/page/structured-config/logic-view/logic-view-design.test.ts tests/runtime/page/structured-config/logic-view/logic-view-list.test.ts tests/runtime/page/structured-config/logic-view/logic-view-native-scenario.test.ts tests/runtime/page/structured-config/logic-view/logic-view-node-commands.test.ts tests/runtime/page/structured-config/logic-view/logic-view-parameters.test.ts tests/runtime/page/structured-config/logic-view/logic-view-source-views.test.ts tests/runtime/page/structured-config/logic-view/output/publication-edit.test.ts tests/runtime/page/structured-config/logic-view/output/publication-plan.test.ts tests/runtime/page/structured-config/logic-view/output/publication.test.ts tests/runtime/page/structured-config/logic-view/staged-design-page-scope.test.ts` 11 个文件 223 项通过，接收方为调用应用负责人；未验正式服务 SaveView 原请求键、终态回执、部署授权、发布后实际业务查询和独立业务签收，恢复首项为按同一 viewId 取得原次回执后由调用应用独立重开核对 [设计发布](../src/platform-adapters/resources/structured-config/logic-view/output/publication.ts#L111) [页面回归](../tests/runtime/page/structured-config/logic-view/logic-view-design.test.ts#L109)
+- 03-06-05-03 原提交确认和删除：[弹窗期间同键刷新及改名](../tests/runtime/page/structured-config/logic-view/logic-view-design.test.ts#L620)原先均误发删除，改后两例零保存、无待删项，内存候选两文件 58 项通过。原复核中目录保存未知、参数原批次确认、输出引用预检和删除权限拒绝均在原目标上通过，覆盖同值现态不能冒签、消费者后到不清理、范围变化保留草稿和原输出未知不重发；本地定向回归仍为 11 个文件 223 项通过，接收方为逻辑视图管理员和恢复负责人；未验整项删除的正式服务条件裁决、逐项删除回执、目录和原文件精确回读及删除后的实际消费者影响，恢复首项为按原 viewId、执行域和原请求键取得服务终态后逐项重开 [删除预检](../src/platform-adapters/resources/structured-config/logic-view/output/publication-edit.ts#L153) [原批次核验](../tests/runtime/page/structured-config/logic-view/logic-view-list.test.ts#L142)
+工程状态：外部。
+
+本批仅完成本地工程和实际页面消费者定向验证，未访问正式服务、未写入业务数据，矩阵本行保留外部待验；正式恢复需补原请求键、终态回执、部署授权、调用应用独立消费及整项删除条件。
 
 <a id="appworks-order-03-06-05-01-20270101-380"></a>
 ### 2027-01-01 · 工作令 03-06-05-01 查询级联与汇总定向修复

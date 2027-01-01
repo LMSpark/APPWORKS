@@ -1,7 +1,8 @@
 import {File as NodeFile} from 'node:buffer'
 import {DataSet} from '@spark-appworks/spark-data'
 import {createDynamicRouter} from '@spark-appworks/spark-app'
-import {LowcodeApiError,type LowcodeBinaryFileUploadReceipt} from '@/platform-adapters/api'
+import {HttpClientBase, type RequestConfig, type HttpResponse} from '@spark-appworks/spark-utils'
+import {LowcodeDesignApi, LowcodeApiError,type LowcodeBinaryFileUploadReceipt} from '@/platform-adapters/api'
 import {FILE_DATA_COLUMNS, FILE_DATA_RESOURCE_ID, FILE_DATA_TABLE, FILE_DATA_VIEWS, FileDataResource} from '@/platform-adapters/resources/semi-structured/file-data/file-data-resource'
 
 import {config,flushPromises,mount} from '@vue/test-utils'
@@ -23,7 +24,7 @@ vi.mock('@spark-appworks/spark-app',async importOriginal=>({
   ...await importOriginal<typeof import('@spark-appworks/spark-app')>(),
   useSystemPageDirtySource:vi.fn(),
 }))
-function fixture(formalDataSet?:DataSet) {
+function fixture(formalDataSet?:DataSet, assertCurrent: () => void = () => undefined) {
   const names = ['a.txt']
   const api = {
     readFileBytes: vi.fn(async () => new Uint8Array([0,255,42])),
@@ -31,7 +32,8 @@ function fixture(formalDataSet?:DataSet) {
       expect(input).toEqual({appType: 'filedata', folderPath: ''})
       return names.map((name, index) => ({name, lastModified: 1769848151208 + index}))
     }),
-    removeFile: vi.fn(async (input: {appType: string; customPath: string; fileName: string}) => {
+    removeFile: vi.fn(async (input: {appType: string; customPath: string; fileName: string}, assertReady?: () => void) => {
+      assertReady?.()
       expect(input).toMatchObject({appType: 'filedata', customPath: ''})
       names.splice(names.indexOf(input.fileName), 1)
     }),
@@ -50,7 +52,7 @@ function fixture(formalDataSet?:DataSet) {
   const dataSet = formalDataSet ?? DataSet.fromJson({scenarioId: 'FILES', tables: {
     [FILE_DATA_TABLE]: {resourceType: 'file', resourceId: FILE_DATA_RESOURCE_ID, columns: [...FILE_DATA_COLUMNS], views: FILE_DATA_VIEWS},
   }})
-  const resource = new FileDataResource({api, fileUpload, assertCurrent: () => undefined})
+  const resource = new FileDataResource({api, fileUpload, assertCurrent})
   const view = dataSet.getView(FILE_DATA_TABLE, 'default')!
   for(const item of dataSet.getTable(FILE_DATA_TABLE)!.viewList)item.bindQueryExecutor(resource, {resource: {resourceType: 'file', resourceId: FILE_DATA_RESOURCE_ID}})
   return {api, fileUpload, dataSet, view}
@@ -159,7 +161,7 @@ describe('filedata DataView resource', () => {
       await view.requestRefresh()
       await view.removeRow('a.txt')
       expect((await view.saveChanges()).success).toBe(true)
-      expect(api.removeFile).toHaveBeenCalledWith({appType: 'filedata', customPath: '', fileName: 'a.txt'})
+      expect(api.removeFile).toHaveBeenCalledWith({appType: 'filedata', customPath: '', fileName: 'a.txt'}, expect.any(Function))
       await view.refresh()
       expect(view.rows).toEqual([])
     } finally {dataSet.destroy()}
@@ -404,6 +406,40 @@ it.each(['upload','delete'])('keeps a rejected %s out of verification even when 
     expect(fileUpload.uploadBinaryVersion).toHaveBeenCalledTimes(operation==='upload'?1:0)
     expect(fileUpload.verifyBinaryVersion).not.toHaveBeenCalled()
   }finally{dataSet.destroy()}
+})
+
+it.each([true, false])('文件删除在发送前复核原目录，拦截期间失效 %s', async stale => {
+  let current = true
+  const {api, view, dataSet} = fixture(undefined, () => {
+    if (!current) throw new Error('目录已失效')
+  })
+  const sent: RequestConfig[] = []
+  class DirectoryTransport extends HttpClientBase {
+    protected override async executeRequest(config: RequestConfig): Promise<HttpResponse<unknown>> {
+      sent.push(config)
+      return {data: {Code: 200, Result: []}, status: 200, statusText: 'OK', headers: {}}
+    }
+  }
+  const http = new DirectoryTransport()
+  http.interceptors.request.use({onRequest: config => {current = !stale; return config}})
+  const design = new LowcodeDesignApi({http, readScope: () => ({token: 'test', headers: {}})})
+  api.removeFile.mockImplementationOnce(design.removeFile.bind(design))
+  try {
+    await view.refresh()
+    await view.removeRow('a.txt')
+    if (!stale) {
+      api.listFiles.mockResolvedValueOnce([])
+      expect((await view.saveChanges()).success).toBe(true)
+      expect(sent.map(request => request.url)).toEqual(['/api/File/RemoveFile', '/api/File/list'])
+      return
+    }
+    await expect(view.saveChanges()).rejects.toThrow()
+    expect(api.removeFile).toHaveBeenCalledOnce()
+    expect(sent).toHaveLength(0)
+    current = true
+    expect(view.hasUnconfirmedSave).toBe(false)
+    expect(view.dirtyTracking.pendingDeleteIds.has('a.txt')).toBe(true)
+  } finally {dataSet.destroy()}
 })
 
 it('does not retry deletion when only its follow-up listing was refused',async()=>{

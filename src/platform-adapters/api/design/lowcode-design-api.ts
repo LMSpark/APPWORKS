@@ -256,7 +256,7 @@ export class LowcodeDesignApi {
   }
 
   /** 正式后端删除端点以请求参数定位；不重试，成功后回列确认文件消失，后续核验失败携带既有fileResourceMutationMayHaveApplied标记，交原文件链只读核验。 */
-  public async removeFile(locator: LowcodeFileLocator): Promise<void> {
+  public async removeFile(locator: LowcodeFileLocator, assertReady?: () => void): Promise<void> {
     const scope = captureFileScope(this.readScope)
     const fileName = exactFileName(locator.fileName), customPath = exactFileContentPath(locator.customPath), appType = requiredText(locator.appType, 'appType')
     let response: unknown
@@ -268,6 +268,7 @@ export class LowcodeDesignApi {
         headers: scope.headers,
         onTransportAttempt: started => {
           scope.onTransportAttempt(started)
+          if (started) assertReady?.()
           dispatched = started
         },
         retry: 0, cache: false, meta: { rawEnvelope: true },

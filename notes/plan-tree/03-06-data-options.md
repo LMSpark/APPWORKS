@@ -39,6 +39,10 @@
 
 交页面可用选项、正式编号、统计结果或文件引用。每个被选分项由实际消费者单独确认。
 
+### 本批交接 2027-01-01 · 工作令 03-06-06
+
+[文件目录删除](../../src/platform-adapters/resources/semi-structured/file-data/file-data-resource.ts#L104)在[传输前](../../src/platform-adapters/api/design/lowcode-design-api.ts#L271)复核原查询和写入条件，失效时保留草稿且不回列。本批主责为文件与附件，接收方为原业务对象接收人和文件资源负责人。实装沿正式文件资源 DataView：正常路径核目录行下载、文件上传 ACK 与原字节回读、JSON 正文保存和删除后目录回列；拒绝路径核无效目标、缺失目录、明确拒绝和执行域失效；反例核删除仍在目录、ACK 缺失、回读不一致、同名换版和未知后不重发。实际聚焦六个测试文件 257 项通过，且低代码文件接口登记核验通过。正式服务版本、当前人权限、原对象关联登记、正式回执、独立接收人重开和真实业务消费仍待外部提供。
+
 实现分工见[03-06-07 来源与参考数据包](03-06-07-capability-reference-data.md)、[03-06-08 业务编号包](03-06-08-capability-identifiers.md)、[03-06-09 文件与引用包](03-06-09-capability-files.md)。
 
 接收与协作节点为[03-04 数据空间与来源绑定](03-04-resources.md)、[04-02 页面输入与视图绑定](04-02-bindings.md)。
@@ -66,13 +70,15 @@
 
 第 907 批（03-06-06，文件请求切域）。[请求身份](../../src/platform-adapters/api/design/file-mutation-state.ts#L43)固定令牌和请求头，拦截后及回读时比对。[删除](../../src/platform-adapters/api/design/lowcode-design-api.ts#L269)派发前切域零发送，派发后切域保留原次，禁止在新域回列确认。[读取和删除反例](../../src/platform-adapters/api/design/lowcode-design-api.test.ts#L321)覆盖同令牌切企业、切应用和迟到的缺失响应。[文本写入](../../src/platform-adapters/api/design/lowcode-design-file-upload.ts#L186)覆盖上传与回退，主接口明确不可用后[未发送的回退](../../src/platform-adapters/api/design/lowcode-design-file-upload.test.ts#L389)不登记为可能写入。服务侧条件删除和正式登记仍待合同。
 
-第 906 批（03-06-06，二进制上传与目录裁决）。[上传派发](../../src/platform-adapters/api/design/lowcode-design-file-upload.ts#L134)在异步请求拦截后核原执行域与[原次写入条件](../../src/platform-adapters/resources/semi-structured/file-data/file-data-resource.ts#L115)。[切应用或权限变化](../../src/platform-adapters/api/design/lowcode-binary-file-upload.test.ts#L81)时零发送。上传或删除[明确拒绝](../../tests/runtime/page/semi-structured/file-data-resource.test.ts#L337)后只重读目录现态，不得据后来出现或消失的同名文件认领成功。超时、服务异常、回执不完整或删除后回列被拒时保留原次。上传已有定位只核原字节，需求附件登记仍待正式合同。
+第 906 批（03-06-06，二进制上传与目录裁决）。[上传派发](../../src/platform-adapters/api/design/lowcode-design-file-upload.ts#L134)在异步请求拦截后核原执行域与[原次写入条件](../../src/platform-adapters/resources/semi-structured/file-data/file-data-resource.ts#L121)。[切应用或权限变化](../../src/platform-adapters/api/design/lowcode-binary-file-upload.test.ts#L81)时零发送。上传或删除[明确拒绝](../../tests/runtime/page/semi-structured/file-data-resource.test.ts#L339)后只重读目录现态，不得据后来出现或消失的同名文件认领成功。超时、服务异常、回执不完整或删除后回列被拒时保留原次。上传已有定位只核原字节，需求附件登记仍待正式合同。
 
 第 905 批（03-06-06，文档上传异常）。[JSON 正文](../../src/platform-adapters/resources/semi-structured/json-data/document-resource.ts#L101)、[流程图](../../src/platform-adapters/resources/system/workflow/manage/flow-design/flow-design-document-resource.ts#L69)与[工作流布局](../../src/platform-adapters/resources/structured-config/workflow-definition/layout/layout-resource.ts#L54)共用[异常判定](../../src/platform-adapters/api/design/file-mutation-state.ts#L35)。本地校验未通过、已证实未派发可修正后再提交。上传后解析失败或带可能生效标记的回读拒绝保留原次，只核验原件。[新建明确被拒后](../../tests/runtime/page/semi-structured/json-document-file.test.ts#L104)，即使同名同文也不得接纳后来出现的文件或代办目录登记。原服务无版本时仍须单验原对象归属。
 
 第 904 批（03-06-06，文件版本恢复）。[保存回读](../../packages/spark-data/src/query/file-resource-adapter.ts#L573)、未知后首次核验及显式补偿均保留首次确认的版本。页面接收中断后，[再次核验](../../packages/spark-data/src/query/file-resource-adapter.ts#L495)与[恢复保存](../../packages/spark-data/src/query/file-resource-adapter.ts#L609)同时比对内容和版本。[同文换版、版本缺失或空串](../../packages/spark-data/src/tests/query/file-resource-adapter.test.ts#L667)保持冲突，原版恢复后只补交结果。来源始终不给版本时仍仅有内容证据，关联登记及独立下载另验。
 
 逐项核业务值、层级、实际分配、完整统计和正式文件。接收人须能从业务对象打开正确版本，不能以当前页推算总量。
+
+本批已验范围仅为本地源码、实际页面消费者和聚焦反例；只读下载路径未调用上传或删除，未知写入只保留原次核验入口。未以本地夹具替代正式文件服务、权限核验或接收签收，恢复首项为服务责任方提供同一原对象、原文件定位和原请求键的正式版本及回执，再由接收人独立冷开原对象核对文件内容和版本。
 
 首个接收方复验见[报表与导出包](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p18)。按实际采用范围逐项留证，未选用的能力不计通过。
 

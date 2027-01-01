@@ -100,7 +100,13 @@ export class FileDataResource {
         if (!change.context.rows.some(row => row['fileName'] === fileName)) throw fileDataError('删除目标不属于原目录查询')
         pending = {kind:'delete',fileName}
         this.#pending.set(change.context,pending)
-        try{await this.#input.api.removeFile({...AREA,fileName})}
+        try {
+          await this.#input.api.removeFile({...AREA,fileName}, () => {
+            command.assertDispatchCurrent?.()
+            command.assertNewWriteCurrent?.()
+            this.assertView(view)
+          })
+        }
         catch(error){
           if(!isDocumentMutationUnknown(error))this.#pending.delete(change.context)
           throw error

@@ -483,6 +483,7 @@ function matchesBlueprintEntryAuthorization(
   const {targetKind} = runtimeTargetProjection(record)
   return granted.targetKind === targetKind && granted.target === (target ?? '')
     && (targetKind !== 'route' || (isLocalPageNode(record) && granted.formKey === (scenarioId ?? null)))
+    && (targetKind !== 'external' || ProjectModel.projectNodeDeliveryKind(record) === 'link')
 }
 
 /** 将 lowcode 记录和后端授权证据直接装配为应用壳唯一运行导航合同。 */

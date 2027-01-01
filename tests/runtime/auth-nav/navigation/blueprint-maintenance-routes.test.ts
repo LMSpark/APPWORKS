@@ -210,6 +210,23 @@ it('reprojects same-title tasks from the current project after revocation and re
   }
 })
 
+it.each(['module','service','unknown','page','content'] as const)('外链节点转为 %s 后撤下旧链接并保留其他入口',kind=>{
+ const target=kind==='page'?'http://example.org/orders':kind==='content'?'//example.org/orders':'https://example.org/orders'
+ const original=page('DISPATCH',0,'',target)
+ const ready=page('READY',1,'')
+ const project=(record:ProjectBlueprintRecord)=>assembleLowcodeRuntimeNavigation({
+   projectId:'PROJECT-1',applicationName:'工单',navigationRootId:'ROOT',records:[record,ready],
+   authorization:{items:[
+     {id:'DISPATCH',target,targetKind:'external',formKey:null,children:[]},
+     {id:'READY',target:'cfg:orders',targetKind:'cfg',formKey:'WORK',children:[]},
+   ],contexts:[]},
+ }).items
+ expect(project({...original,kind:'embedded'}).find(item=>item.id==='DISPATCH')).toMatchObject({path:target,linkTarget:'new-tab'})
+ const changed=project({...original,kind}).map(item=>item.id)
+ expect(changed).toContain('READY')
+ expect(changed).not.toContain('DISPATCH')
+})
+
 it.each(['module','service','embedded','unknown'] as const)(
   'withdraws a stale local route after a page becomes %s without dropping an independent call',async kind=>{
     const target = '/orders/dispatch'

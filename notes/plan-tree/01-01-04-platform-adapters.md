@@ -26,7 +26,7 @@
 
 **入口读取与导航投影。** 当前[组合宿主](../../src/main.ts#L336)分别注入发布回执、场景加载和导航读取。[一次性授权视图](../../src/platform-adapters/resources/shared/navigation-authorization-resource.ts#L38)分开记录执行应用和目标应用及导航根，复核原范围后返回本人入口结果，释放临时数据集。无权、读取失败和确认空菜单须分别交付。平台系统菜单来自[本地登记](../../src/platform-adapters/application-access/system-navigation.ts#L67)，个人治理入口仍待服务方确认。
 
-[平台适配](../../src/platform-adapters/application-access/lowcode-navigation.ts#L606)按原会话范围读取正式蓝图和本人入口，核服务目标及场景。[宿主装配](../../src/platform-adapters/application-access/lowcode-navigation.ts#L493)通过[应用壳公开入口](../../packages/spark-app/src/index.ts#L157)提交同一应用的蓝图、个人授权和目标核验条件。应用壳负责按节点求交、核祖先和投影层级，宿主将投影装配为运行菜单交[动态路由](../../packages/spark-app/src/router/dynamic.ts#L456)。由[生成菜单并核直达](01-01-03-02-navigation-entry.md#01-01-03-02-02)接收，核同名节点、隐藏任务、维护祖先、换人及撤权后的菜单、首页和路由。切换时删除旧投影路径，禁止应用壳反向导入平台适配器。
+[平台适配](../../src/platform-adapters/application-access/lowcode-navigation.ts#L607)按原会话范围读取正式蓝图和本人入口，核服务目标及场景。[宿主装配](../../src/platform-adapters/application-access/lowcode-navigation.ts#L494)通过[应用壳公开入口](../../packages/spark-app/src/index.ts#L157)提交同一应用的蓝图、个人授权和目标核验条件。应用壳负责按节点求交、核祖先和投影层级，宿主将投影装配为运行菜单交[动态路由](../../packages/spark-app/src/router/dynamic.ts#L456)。由[生成菜单并核直达](01-01-03-02-navigation-entry.md#01-01-03-02-02)接收，核同名节点、隐藏任务、维护祖先、换人及撤权后的菜单、首页和路由。切换时删除旧投影路径，禁止应用壳反向导入平台适配器。
 
 **执行与原次结果。** [装配器](../../src/platform-adapters/data-space/assembler.ts#L289)按表资源和模型策略绑定执行能力。页面只消费本次视图，查询失败即停用旧结果。保存只交本次已捕获的行和字段，文件和命令独立确认。结果未知由原执行方按原次查证，缺正式查证合同的操作保持待核，不向新企业同键重发。
 
@@ -52,7 +52,7 @@
 
 2026-12-31 平台服务适配合同与实际使用复验
 
-- 应用入口按应用、导航根和当前会话读取。目标范围变化、正式拒绝、读取失败和旧结果迟到均停止接纳。见[授权资源](../../src/platform-adapters/resources/shared/navigation-authorization-resource.ts#L38)与[导航宿主](../../src/platform-adapters/application-access/lowcode-navigation.ts#L489)。
+- 应用入口按应用、导航根和当前会话读取。目标范围变化、正式拒绝、读取失败和旧结果迟到均停止接纳。见[授权资源](../../src/platform-adapters/resources/shared/navigation-authorization-resource.ts#L38)与[导航宿主](../../src/platform-adapters/application-access/lowcode-navigation.ts#L490)。
 - [设计器装配](../../src/platform-adapters/data-space/runtime.ts#L148)传入元数据后，[正式读取](../../src/platform-adapters/api/platform/data-space/design/data-space-design-api.ts#L760)先核默认视图和派生视图是否已绑定本次查询执行方，接纳结果前复核。未绑定、借用其他登录的来源、派生时换源均在请求前拒绝。临时视图随调用释放，不改绑原视图。
 - [独立会话反例](../../src/platform-adapters/api/platform/data-space/design/data-space-design-api.test.ts#L207)覆盖同模型同键换企业、同企业换人及同人独立登录。乙带甲元数据时双方均零请求，乙改用本源只查询一次。原工单行和保存上下文另见[来源隔离](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L196)。本轮只证实本地执行方隔离，尚未证明正式双企业会话、真实服务拒绝和独立业务回读。[来源身份测试](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L14) · [会话与结果隔离](../../tests/runtime/data-space/formal-owner/runtime-api.test.ts#L288) · [导航迟到结果](../../tests/runtime/auth-nav/navigation/navigation-refresh-lifecycle.test.ts#L18)
 

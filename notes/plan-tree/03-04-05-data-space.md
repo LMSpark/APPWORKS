@@ -48,6 +48,8 @@
 
 03-04-05-01 本地验证。[运行计划装配](../../src/platform-adapters/data-space/assembler.ts#L340)在配置视图前核对计划与正式模型来源类型。[同键同名反例](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts#L74)覆盖数据库表换接口、两种接口互换、数据库视图换逻辑视图。表、table 与数据库表按登记别名解析，保留正式来源名。此检查只证明类型一致，具体企业资源归属和本次权限仍需按正式绑定验证。
 
+2027-01-01 第359代次工作令（明确数据空间合同与验证实际使用，本地工程复核）。本轮未改源码；宿主定向测试两文件104项通过。装配器按正式模型快照、来源类型、字段投影和命名视图装配共享 DataTable，并拒绝配置期间替换计划表或来源身份；双企业实际调用复用了同一场景和模型声明，分别核同键行、视图选择、草稿、原键回读、来源目录不可用、跨企业原行、迟到查询和丢回执反例。[装配入口](../../src/platform-adapters/data-space/assembler.ts#L213)、[独立计划装配](../../src/platform-adapters/data-space/assembler.ts#L337)、[装配反例](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts#L36)、[双企业页面消费](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L196)、[双视图隔离](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L393)。正式服务仍未验：请求层仅发送场景和模型表及执行域头，正式登记未证明两家企业逐模型数据宿主、绑定版本、引用归属、服务端跨源拒绝和原次回执；接收人为应用数据设计负责人、来源绑定责任方和正式服务适配负责人，恢复首项为取得上述正式材料后按原来源独立查询、保存和精确回读。
+
 2026-12-13 第 190 批（03-04-05-01，[查询预览实例](../../src/platform-adapters/data-space/view-design/preview/query-preview.ts#L43)、[同表视图](../../tests/runtime/data-space/view-design/view-design.test.ts#L363)与[模型试填](../../tests/runtime/page/design/native/query-preview/data-space-model-preview-scope.test.ts#L161)本地已核）。命名视图及模型默认预览在交付标准组件前限制整个预览空间的来源写入。已查询行试填后保存被拒，未新增请求，保留编辑且无待核验提交。设计元数据由独立实例按原流程保存。
 
 2026-12-13 第五十四批（视图设计，1 批）核对设计会话、命令校验、字段目录与预览生命周期的声明和生成分片。24 文件 71 项已补齐。字段缓存随文件挂接、定义内容变化和释放失效。三进程回归视图设计、元数据链、来源切换与预览级联 13 文件 533 项通过。

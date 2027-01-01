@@ -263,7 +263,10 @@ function readRequiredStringInput(input: JsonParams, field: string): string {
 
 function readOptionalStringInput(input: JsonParams, field: string): string | undefined {
   const value = input[field]
-  if (typeof value !== 'string') return undefined
+  if (value === undefined) return undefined
+  if (typeof value !== 'string') {
+    throw new Error(`Agent workflow prompt input field "${field}" requires a string.`)
+  }
   const normalized = value.trim()
   return normalized.length > 0 ? normalized : undefined
 }

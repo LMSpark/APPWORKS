@@ -47,7 +47,7 @@
 
 ## 验收标准
 
-**有效输入**　[策划定义](../../config/agent-workflows/lmspark/homepage/agent.workflow.projectPlanning/definition.json#L109)按 projectScopeKey 定位本轮应用，projectId 必须一致。[生成提示词](../../src/services/ai/agent-workflow-bindings.ts#L427)前逐项复核需求、附件及有序节点的身份、场景、标题和类型。换件、遗漏、重复、异应用或混入范围外节点即停止。引用不能证明正文已读取。[材料反例](../../tests/app/services/project-planning/grouped-planning-contract.test.ts#L784)、[身份反例](../../tests/app/services/project-planning/grouped-planning-contract.test.ts#L730)。
+**有效输入**　[策划定义](../../config/agent-workflows/lmspark/homepage/agent.workflow.projectPlanning/definition.json#L109)按 projectScopeKey 定位本轮应用，projectId 必须一致。[生成提示词](../../src/services/ai/agent-workflow-bindings.ts#L430)前逐项复核需求、附件及有序节点的身份、场景、标题和类型。换件、遗漏、重复、异应用或混入范围外节点即停止。引用不能证明正文已读取。[材料反例](../../tests/app/services/project-planning/grouped-planning-contract.test.ts#L784)、[身份反例](../../tests/app/services/project-planning/grouped-planning-contract.test.ts#L730)。
 
 **脚本执行**　[原生脚本](../../packages/spark-ai/src/agent/native-runtime/native-script-sandbox.ts#L84)仅在访问时读取模型属性，同一脚本复用局部投影，新脚本重新读取。只读选区不能提交。工作台明确选择非根节点后，[局部动作](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L574)只提供名称和说明的送审入口。脚本读取整树或提交范围外内容须失败。[执行验证](../../packages/spark-ai/src/tests/script-runtime/native-script-sandbox.test.ts#L6)、[宿主指令](../../tests/app/services/project-planning/grouped-planning-contract.test.ts#L856)。
 

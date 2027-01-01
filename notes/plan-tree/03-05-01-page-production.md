@@ -23,6 +23,8 @@
 
 2027-01-01 本批接收：应用建设负责人完成页面组织与隔离预览的本地工程核验。设计人接收配置页按当前节点、工具三文件和命名场景装配的页面结构证据，页面运行负责人接收原生 Vue 独立导航入口和预览实例释放边界。配置页正常刷新、切换身份或应用后拒绝旧查询、文件正文脱敏或隐藏时不挂载渲染器、主场景读取期间失去许可时停止附加场景，以及原生 Vue 只走独立导航均有实际消费者用例。正式服务权限下发、部署版本、企业启用和实际采用仍由发布与运行责任方按同一页面来源独立重开后核验；恢复首项为取得原次正式入口和权限回读，再按原页面引用冷开。
 
+2027-01-01 本批接收：应用建设负责人接收页面设计工作流正式定义的字符串输入边界和候选审查交接，页面运行负责人接收实际发布消费者回归证据。实际 systemPromptInterpolator 调用对正常字符串输入继续生成，对数字 scenarioId 明确拒绝；正式服务权限、部署版本、企业启用和实际采用未验，恢复首项为取得同一页面来源的正式入口、权限和部署版本回读后独立冷开。
+
 2026-12-19 第 1208 批（03-05-01-01，本地）。[刷新预览](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L294)先保护未保存试填及待核验结果，再终止在途装配并释放旧实例，最后读取节点。[撤权与恢复](../../tests/app/dev/dev-preview-tab-loop.test.ts#L757)分别模拟 NavigationUrl 和 conid 不可读。刷新后旧实例已销毁、渲染器退出、未发业务请求，许可恢复后独立重开。[同源草稿](../../tests/app/dev/use-dev-state-page-data-history.scene-history-and-preview.test.ts#L134)核只读关系图拒绝新增，独立命名编辑视图有草稿时禁止历史覆盖。[未保存试填](../../tests/app/dev/use-dev-state-page-data-history.scene-history-and-preview.test.ts#L799)保留原实例。未验证服务下发。
 
 2026-12-19 第 1209 批（03-05-01-02，本地）。[预览入口](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L287)与发布共用[本页未决文件判定](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L195)。候选隐藏或撤回待核时，即使审查列表为空，也暂停刷新。[原文件审查](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L348)核同页受阻、其他页不受阻。[装配交接](../../tests/app/dev/use-dev-state-page-data-history.scene-history-and-preview.test.ts#L867)模拟未决状态，核自动与切页刷新均不装配，解除后使用最新稿，迟到场景释放。未验证真实模型、Agent 发布采用或实服许可。
@@ -30,6 +32,8 @@
 ## 验收标准
 
 2026-12-17 第 839 批（03-05-01-02，本地）。[生成前逐件核对](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L256)原行、页面键、文件名与正文读取许可，全部装载后复核先前文件。[输入脱敏](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L662)含读取样式期间脚本页面键变为不可读，均未调用模型。[候选审查](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L453)沿用同一条件，[隐藏页面键或文件名](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L129)后不展示或接受候选，恢复许可后可拒绝并返回人工稿。未验证真实模型和服务下发。
+
+2027-01-01 第 366 代（03-05-01-02，本地）。[页面设计输入收窄](../../src/services/ai/agent-workflow-bindings.ts#L264)按正式 Definition 输入合同拒绝非字符串可选字段，[实际入口反例](../../tests/app/services/agent-workflow-bindings.page-design-contract.test.ts#L5)确认数字 scenarioId 在提示词插值前失败；[页面生成与发布消费者](../../tests/app/services/page-design-ai-runner.test.ts#L707)和[发布回归](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L59)定向通过。未验证真实模型、正式服务权限、部署版本、企业启用和实际采用。
 
 2026-12-17 第 838 批（03-05-01-01，本地）。[配置页预览](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L325)读取规则、脚本、样式前核对原文件行以及页面键、文件名与正文的可读状态。等待场景定义和装配后再次核对。[刷新对照](../../tests/app/dev/dev-preview-tab-loop.test.ts#L682)分别将三文件正文改为脱敏或隐藏，均不挂载渲染器。[装载途中撤权](../../tests/app/dev/dev-preview-tab-loop.test.ts#L734)在主场景返回后停止读取附加场景。测试使用模拟字段许可，未证明实服权限下发。原生 Vue 页仍走独立导航。
 
@@ -45,9 +49,9 @@
 
 第 644 批（03-05-01-02，本地）。[页面工作流](../../config/agent-workflows/lmspark/homepage/agent.workflow.pageDesign/design.json)与[编译定义](../../config/agent-workflows/lmspark/homepage/agent.workflow.pageDesign/definition.json)共用五个节点。入口和 AI 调用均按[同一配置节点](../../packages/spark-project-model/src/project/project-blueprint.ts#L659)定位。[文件盘点](../../packages/spark-project-model/src/page/page-tool.ts#L346)逐个核对 rule.json、script.js、style.css 工作视图及可读正文。数据设计按[原场景](../../src/services/page-design/page-design-operation-guard.ts#L175)核对元数据，未指定时不加载。规则编辑和收尾检查当前文件能否组成页面定义。[完成方法](../../packages/spark-project-model/src/project/project-workspace.ts#L807)仅确认候选可解析，引用完整性、人工接受、保存和发布另验。缺少正式视图、实例释放、同页入口不唯一分别见[模型](../../packages/spark-project-model/src/tests/project-model.test.ts#L76)和[受限编辑器](../../tests/app/services/page-design-ai-runner.test.ts#L613)。
 
-[设计器首发与新宿主](../../tests/ui/views/workflow-designs.test.ts#L954)对两类任务使用模拟文件服务。页面设计的发布结果除独立校验的时间戳外逐字段对照仓内编译定义。新宿主核对本次发布原文摘要，撤下后按原路径拒绝激活。[激活前](../../src/services/ai/agent-workflow-bindings.ts#L291)拒绝校验无效、缺失或错用另一任务完成方法的定义。现有部署须由发布方核对旧定义并发布适用版本。尚需独立验证真实工具轮次、人工采纳、发布后重开及企业实际消费。
+[设计器首发与新宿主](../../tests/ui/views/workflow-designs.test.ts#L954)对两类任务使用模拟文件服务。页面设计的发布结果除独立校验的时间戳外逐字段对照仓内编译定义。新宿主核对本次发布原文摘要，撤下后按原路径拒绝激活。[激活前](../../src/services/ai/agent-workflow-bindings.ts#L294)拒绝校验无效、缺失或错用另一任务完成方法的定义。现有部署须由发布方核对旧定义并发布适用版本。尚需独立验证真实工具轮次、人工采纳、发布后重开及企业实际消费。
 
-第 643 批（03-05-01-02，本地）。[任务宿主](../../src/services/ai/agent-workflow-bindings.ts#L281)按构建配置 VITE_PAGE_DESIGN_WORKFLOW_DIRECTORY 和 VITE_PROJECT_PLANNING_WORKFLOW_DIRECTORY 分别定位当前应用 workflow-designs 下的单段目录。部署方提供各应用实际发布所用的目录键，应用之间仍按执行域隔离，同一构建按任务使用同名目录。禁止用含点的内部 ID 拼目录或回退到仓内文件。[缺少或无效键](../../tests/app/services/workflow-designs.test.ts#L541)在创建文件执行方前失败。定义中的内部工作流、来源设计、工具检查和原文摘要另核。
+第 643 批（03-05-01-02，本地）。[任务宿主](../../src/services/ai/agent-workflow-bindings.ts#L284)按构建配置 VITE_PAGE_DESIGN_WORKFLOW_DIRECTORY 和 VITE_PROJECT_PLANNING_WORKFLOW_DIRECTORY 分别定位当前应用 workflow-designs 下的单段目录。部署方提供各应用实际发布所用的目录键，应用之间仍按执行域隔离，同一构建按任务使用同名目录。禁止用含点的内部 ID 拼目录或回退到仓内文件。[缺少或无效键](../../tests/app/services/workflow-designs.test.ts#L541)在创建文件执行方前失败。定义中的内部工作流、来源设计、工具检查和原文摘要另核。
 
 [策划首发](../../tests/ui/views/workflow-designs.test.ts#L954)在模拟文件服务中通过设计器发布项目策划定义，独立宿主经文件视图激活，来源摘要与发布原文一致。撤下后新宿主按原路径报告文件缺失且零注册。第 643 批发现页面设计样本因五个节点缺少完成方法而无法首发，第 644 批已修复并复验。部署方仍需在真实应用提供目录映射、正式发布回读与新会话证据。
 

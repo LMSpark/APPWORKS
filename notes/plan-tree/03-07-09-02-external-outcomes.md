@@ -60,7 +60,7 @@
 
 第 1018 批（03-07-09-02-03）。[FormData 合同](../../backend-api-contracts/endpoints.ts#L321)要求提供方 qy_provider、接口名 qy_api 和过滤字段 qy_is_filter 位于表单。[派发](../../src/platform-adapters/api/platform/resources/integration/registered-interface-call-api.ts#L62)按原命令的提供方及接口名各写一次，不在 URL 再传一份。[Body 合同](../../backend-api-contracts/endpoints.ts#L335)继续按 URL 查询参数寻址，嵌套业务参数可与寻址和过滤字段同名。
 
-[表单冲突](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L407)及[调用、重新设置输出入口](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L816)覆盖去除首尾空白后的重名，冲突不暂存、不派发、不修改输出。[表单回执丢失或结果提取失败](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L388)只保留原次待核，再次保存不重复发送。以上为命令与挂载夹具，未发真实业务请求。
+[表单冲突](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L434)及[调用、重新设置输出入口](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L816)覆盖去除首尾空白后的重名，冲突不暂存、不派发、不修改输出。[表单回执丢失或结果提取失败](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L415)只保留原次待核，再次保存不重复发送。以上为命令与挂载夹具，未发真实业务请求。
 
 现有 AjaxResult 载荷未约定可查询的外部操作键。commandId 只关联本地命令，不作为服务凭据。服务方需提供原请求与外部操作的正式对应、本人在原域的结果查询及接收记录。恢复时核超时后仅查询原次、派发总数仍为一、其他企业同名目标无法代查，再交 03-07-09-02-04 验收外部终态和真实使用。
 

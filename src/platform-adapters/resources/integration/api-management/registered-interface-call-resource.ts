@@ -180,7 +180,7 @@ function captureRequest(views:Pick<RegisteredInterfaceCallOptions,'interfaces'|'
  const originalFilter=readFilter()
  const assertInterface=interfaces.captureReadRow(row,interfaceFields),assertParameters=captureParameters(parameters,interfaces,interfaceId)
  const parameterReads:Array<()=>void>=[]
- const values:Record<string,unknown>={}
+ const values=new Map<string,unknown>()
  for(const source of parameters.rows){
   if(parameterFields.some(field=>parameters.fieldAccess(source,field).read!=='visible'))throw Error('INTERFACE_CALL_PERMISSION: 输入参数不可读')
   if(source['pid']!==interfaceId)throw Error('INTERFACE_CALL_PARAMETERS: 参数查询含其他接口记录')
@@ -200,9 +200,9 @@ function captureRequest(views:Pick<RegisteredInterfaceCallOptions,'interfaces'|'
   })
   const paramName=text(source['parname']).trim(),value=readValue(),type=text(source['parzdtype'])
   RegisteredInterfaceCallApi.assertParameterName(paramName,form)
-  if(Object.hasOwn(values,paramName))throw Error(`INTERFACE_CALL_SOURCE: 输入参数“${paramName}”重复`)
+  if(values.has(paramName))throw Error(`INTERFACE_CALL_SOURCE: 输入参数“${paramName}”重复`)
   const parsed=parseParameterValue(paramName,type,value)
-  values[paramName]=form?value:parsed
+  values.set(paramName,form?value:parsed)
  }
  const assertRead=()=>{
   if(interfaces.currentRow!==row)throw Error('INTERFACE_CALL_SOURCE: 当前接口已切换')
@@ -216,7 +216,7 @@ function captureRequest(views:Pick<RegisteredInterfaceCallOptions,'interfaces'|'
   assertParameters()
   for(const read of parameterReads)read()
  }
- return{assertRead,request:{provider,name,form,values,resultFilter:resultFilter??originalFilter}}
+ return{assertRead,request:{provider,name,form,values:Object.fromEntries(values),resultFilter:resultFilter??originalFilter}}
 }
 
 /** 本次确认只公开目标与字段名。确认结束时调用方须释放原视图上的监听。 */

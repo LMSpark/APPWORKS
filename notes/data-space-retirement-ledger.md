@@ -263,7 +263,7 @@
 | 03-07-02-01 | 03-07-02-01 03-07-02-02 | 10 | [技术工作流定义](plan-tree/03-07-02-workflow-approval.md#03-07-02-01)　运行人取得适用定义<br>[工作流触发与退役](plan-tree/03-07-02-workflow-approval.md#03-07-02-02)　运维人核实际运行与保留记录 | - | 6 | 外部 |
 | 03-07-02-03 | 03-07-02-03 03-07-02-04 03-07-02-05 | 16 | [业务审批模型](plan-tree/03-07-02-workflow-approval.md#03-07-02-03)　发起人独立打开正确表单<br>[发起、办理与监控](plan-tree/03-07-02-workflow-approval.md#03-07-02-04)　后继人从真实入口接收原事项<br>[原办理恢复](plan-tree/03-07-02-workflow-approval.md#03-07-02-05)　接续人确认原次与后继状态 | - | 6 | 外部 |
 | 03-07-03-01 | 03-07-03-01 03-07-03-02 | 15 | [报表和版本管理](plan-tree/03-07-03-reports.md#03-07-03-01)　维护人与使用方各自回查版本<br>[模板、预览与正式导出](plan-tree/03-07-03-reports.md#03-07-03-02)　接收方独立打开原产物 | - | 3 | 外部 |
-| 03-07-04-01 | 03-07-04-01 | 14 | [接口定义和执行](plan-tree/03-07-04-external-services.md#03-07-04-01)　业务调用人取得原次结果和错误信息 | - | 3 | 待办 |
+| 03-07-04-01 | 03-07-04-01 | 14 | [接口定义和执行](plan-tree/03-07-04-external-services.md#03-07-04-01)　业务调用人取得原次结果和错误信息 | - | 3 | 外部 |
 | 03-07-04-02 | 03-07-04-02 | 14 | [渠道和小程序](plan-tree/03-07-04-external-services.md#03-07-04-02)　渠道管理员取得独立关联与运行结果 | - | 3 | 待办 |
 | 03-07-05-01 | 03-07-05-01 03-07-05-03 | 12 13 | [明确导入与批量处理合同](plan-tree/03-07-05-capability-batch.md#03-07-05-01)　业务接收方可按原批次定位每项对象与结果<br>[验证实际使用](plan-tree/03-07-05-capability-batch.md#03-07-05-03)　逐目标复查，仅可续办项进入下一步 | - | 3 | 待办 |
 | 03-07-05-02-01 | 03-07-05-02-01 | 12 13 | [固定批次](plan-tree/03-07-05-02-batch-results.md#03-07-05-02-01)　办理人能追到原批与分项 | - | 3 | 已验 |
@@ -4672,4 +4672,12 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 ### 2027-01-01 · 工作令 03-07-03-01 报表和版本管理及模板预览正式导出定向复核
 - 03-07-03-01 [整表删除确认](../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L771)时，改名、换应用、启用版本切换、目录消失或撤权原先仍提交。单版本标记后兄弟版本换属也未拦截。改后六例零提交，仅排序变化时正常。原批五文件 168 项覆盖正常、明确拒绝、结果未知和回读偏离。维护人与使用方可按原键回查版本，正式服务并发、当前人权限和独立使用方读取仍待补证。 [证据](../src/views/features/integration/report/ui/report-management-page.vue#L124) [版本证据](../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L805)
 - 03-07-03-02 [损坏的成果摘要](../tests/runtime/application/report/business-file-host.test.ts#L127)原先仍触发摘要或文件读取，改后两例零读取且未重新出件。三文件内存候选 139 项通过。正式合同仅登记 POST /api/File/report/export 的路径文件名回包没有 ReportHost 已发布模板版本预览授权导出任务键生成终态产物版本查询或接收方独立打开证据暂不增加适配器接收方及报表服务方待补正式合同和原产物 [证据](../src/platform-adapters/resources/integration/report/output-command.ts#L102) [输出证据](../tests/runtime/application/report/business-file-host.test.ts#L43) [接口合同](../backend-api-contracts/endpoints.ts#L1003)
+工程状态：外部。
+
+<a id="appworks-order-03-07-04-01-20270101-401"></a>
+### 2027-01-01 · 工作令 03-07-04-01 接口定义和执行定向核验
+- 03-07-04-01 [参数名回归](../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L270)中，正文和表单原先都漏传与对象内置属性同名的字段。改后均按原名交付一次，重名零派发，两文件内存候选 187 项通过。原验证的正常路径由[登记接口传输](../src/platform-adapters/api/platform/resources/integration/registered-interface-call-api.ts#L37)按 Body 或 FormData 发送提供方名称输入和过滤，资源适配器在[派发前复核](../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L105)接口地址参数定义执行域和原读取证明；资源入口 73 项通过，接收方为业务调用人和外部服务接入负责人
+  - 拒绝与反例覆盖[派发后结果未知不重发](../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L148)、[迟到回执隔离](../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L156)、[参数与表单不重复调用](../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L415)；页面实际调用与[受理或未知分支](../tests/runtime/page/api-provider/api-pages.interface.test.ts#L1029)精确 3 项通过，未知结果保留原命令并提示核原请求
+  - 页面接收入口[独立回执核验](../tests/runtime/page/api-provider/api-pages.providers-and-receipts.test.ts#L371)及正式回执前不宣称保存的 19 项聚焦测试通过；完整页面测试文件在 120 秒内无结果，已拆分为实际调用反例后完成本令范围验证，未将其余 109 项声明通过
+  - [正式调用合同](../backend-api-contracts/endpoints.ts#L318)和[接口登记](../backend-api-contracts/lowcode-endpoint-ledger.json#L2704)仅定义调用端点及 AjaxResult 外壳，未提供原请求关联键外部终态查询或业务调用人独立签收；未访问正式服务、未写入业务数据，工程状态保留外部，恢复首项是服务责任方提供同一执行域原请求回执关联键终态查询和权限范围，再由业务调用人独立重开核对结果与错误信息
 工程状态：外部。

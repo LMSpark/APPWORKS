@@ -39,11 +39,11 @@
 
 第 990 批（03-07-04-01）。[调用传输](../../src/platform-adapters/api/platform/resources/integration/registered-interface-call-api.ts#L66)只按提供方和名称寻址。[命令提交](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L105)在实际派发前经原空间的[独立定义查询](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L276)按这两个条件核完整结果，不能先用原键过滤其他同名接口。核对原提供方、唯一正式行键、名称、路径、请求方法与正文类型，等待期间仍须原执行域、接口及输入有效。查询失败或不一致时不发业务请求，已发送的未知结果仍只核原次。
 
-[资源验证](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L293)含同名换键、改名、换提供方及路径、方法、正文变更。其他提供方同名不影响原请求。[页面调用及重设输出](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L880)遇到后到重名均停止，消除后由用户手动重新调用。[等待期间切域、权限与输入变化](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L902)及[不完整查询](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L317)均未发业务请求。夹具只证明当前可读范围内的前置检查。服务端仍须在执行时核唯一目标、原版本与当前人许可，提供请求关联及独立终态回读。
+[资源验证](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L320)含同名换键、改名、换提供方及路径、方法、正文变更。其他提供方同名不影响原请求。[页面调用及重设输出](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L880)遇到后到重名均停止，消除后由用户手动重新调用。[等待期间切域、权限与输入变化](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L902)及[不完整查询](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L344)均未发业务请求。夹具只证明当前可读范围内的前置检查。服务端仍须在执行时核唯一目标、原版本与当前人许可，提供请求关联及独立终态回读。
 
 第 989 批（03-07-04-01）。[命令准备](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L175)按[实际请求类型](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L256)分派 Body 或 FormData。[类型选项](../../tests/runtime/page/api-provider/api-provider.fixture.ts#L158)中 Body/Json 与 Body/FormData 为显示文字，已修正旧资源夹具。空值、显示文字和未知类型不进入命令行。声明为 object 或 array 的测试值均须[验证 JSON 结构](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L263)，对象不接受 null 或数组。Body 使用解析值，FormData 使用原文。普通测试文字保留首尾空格，[派发前复核](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L192)沿用相同取值规则。
 
-[资源对照](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L251)验证无效类型、错形、[正文实参](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L270)与仅空格变化。[页面调用和重设输出](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L859)拒绝时无调用、无待确认命令、无输出修改。仅验证本地传输夹具，服务实际类型字典、执行许可和请求关联仍待核实。
+[资源对照](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L251)验证无效类型、错形、[正文实参](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L297)与仅空格变化。[页面调用和重设输出](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L859)拒绝时无调用、无待确认命令、无输出修改。仅验证本地传输夹具，服务实际类型字典、执行许可和请求关联仍待核实。
 
 第 988 批（03-07-04-01）。[接口场景和配置场景](../../src/platform-adapters/resources/integration/api-management/model-rules.ts#L204)共用[寻址预检](../../src/platform-adapters/resources/integration/api-management/model-rules.ts#L138)。改名、改路径或删除先在原提供方按旧名取得唯一正式记录，比对原键、名称和路径，按原键查公共参数。新增或改名还要核新名是否已占用。沿[原页面元数据空间](../../src/platform-adapters/resources/integration/api-management/model-rules.ts#L125)按提供方、接口类型、适用的旧名和新名查正式模型。存在引用或来源不明时停止，不自动修改下游。
 
@@ -94,6 +94,8 @@
 [定向反例](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L215)覆盖同一执行标识切应用、接口改名、修改参数定义、测试值和过滤，以及发送后编辑。外部终态待服务方提供原请求关联及完成查询，按[外部结果](03-07-09-02-external-outcomes.md#03-07-09-02-04)独立验收。
 
 同名账号跨企业切换，换参数重试，核采样、真实调用、安装和渠道状态各自生效。
+
+2027-01-01 本令定向回读：[登记参数](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L183)按原名称判重并组装，正文及表单保留与对象内置属性同名的字段。重复参数拒绝派发。本地工程已验证正常 Body 与 FormData 调用、参数与过滤变化拒绝、派发后异常保留原命令且不重复发送；资源入口 73 项、页面实际调用与受理或未知分支 3 项、页面接收回执入口 19 项通过。[正式调用合同](../../backend-api-contracts/endpoints.ts#L318)及[接口登记](../../backend-api-contracts/lowcode-endpoint-ledger.json#L2704)只给出调用端点和 AjaxResult 外壳，未给出原请求关联键、外部终态查询或业务调用人独立接收合同，因此本令不访问正式服务、不写入业务数据，工程状态保留外部。接收方为业务调用人和外部服务接入负责人；恢复首项是由服务责任方提供同一执行域的原请求回执、关联键、终态查询字段与权限范围，再由调用人独立重开并核对结果和错误信息，未知结果继续只核原请求不重发。
 
 ## 异常与恢复
 

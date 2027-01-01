@@ -267,6 +267,33 @@ it.each([
  expect(f.command.rows).toEqual([])
  expect(f.http.calls).toEqual([])
 })
+it.each(['Body','FormData'])('参数名原样交付且不得重名 %s',async RequestType=>{
+ const field='__proto__'
+ const make=(repeat:boolean)=>fixture(http=>{
+  http.interfaces[0]={...http.interfaces[0]!,RequestType}
+  http.params[0]={...http.params[0]!,parname:field}
+  if(repeat)http.params[1]={...http.params[1]!,parname:field}
+ })
+ const f=await make(false)
+ f.parameters.updateEditingValue('A','testvalue','武汉')
+ await f.command.addRow({interfaceId:'I1',resultFilter:'$.data'})
+ await f.save()
+ expect(f.http.calls).toHaveLength(1)
+ const data=f.http.calls[0]?.data
+ if(RequestType==='FormData'){
+  if(!(data instanceof FormData))throw Error('缺少表单')
+  expect(data.getAll(field)).toEqual(['武汉'])
+ }else{
+  if(!isRecord(data)||!isRecord(data['qy_client_param']))throw Error('缺少参数对象')
+  const params=data['qy_client_param']
+  expect(Object.hasOwn(params,field)).toBe(true)
+  expect(params[field]).toBe('武汉')
+ }
+ const duplicate=await make(true)
+ await expect(duplicate.command.addRow({interfaceId:'I1',resultFilter:'$.data'})).rejects.toThrow('重复')
+ expect(duplicate.http.calls).toHaveLength(0)
+})
+
 it.each(['Body','FormData'])('调用合同保留 %s 文字空格并按正文承载数组',async RequestType=>{
  const raw=' [0, false, null, " x "] ',city='  武汉  '
  const f=await fixture(http=>{

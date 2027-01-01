@@ -113,6 +113,14 @@
 
 工程状态：外部。
 
+<a id="appworks-resource-sources-20270101-374"></a>
+
+#### 2027-01-01 · 工作令 03-06-01 数据库资源来源定向复核
+
+- 03-06-01-01 资源发现与预览：设计人接收物理表和数据库视图的正常分页结果，拒绝公开查询基线、非成功响应、字段归属隐藏重复和同页迟回反例；预览与绑定测试121项、目录页面消费者59项通过，实服权限、同键不同源和隐藏目录样本未验，恢复首项为资源服务方提供正式样本后按原库对象字段及总数重开 [源码与页面](../src/platform-adapters/resources/database/catalog/table/preview-view-ops.ts#L60) [聚焦反例](../tests/runtime/page/database/catalog/preview-view-ops.test.ts#L112)
+- 03-06-01-02 设计、复制和同步：[暂存期间取消或修改](../tests/runtime/page/database/catalog/table-view-ops.test.ts#L1082)三项反例原先各调用一次保存，修正后均零保存，未变与仅切换目录两项正常。以下计数为原批改前复核。目标管理员接收复制表头字段精确回读、同步后字段刷新、字段新增拒绝、部分回执、源字段变化、超时未知和选择漂移反例；目录操作测试98项、页面命令消费者39项通过，实服原次标识、源目标版本、字段关系分项回执未验，恢复首项为服务方提供原批回执后按原引用重开 [复制与同步](../src/platform-adapters/resources/database/catalog/table/copy-view-ops.ts#L330) [同步入口](../src/platform-adapters/resources/database/catalog/table/sync-view-ops.ts#L51) [聚焦反例](../tests/runtime/page/database/catalog/table-view-ops.test.ts#L807)
+- 03-06-01-03 登记与关系设计：空间设计者接收表视图登记、项级拒绝、未知回执原批核验、重复登记、关系端点缺失和异步变化拒绝；目录操作测试98项、登记关系页面消费者98项通过，实服登记回执、关系版本和独立重开未验，恢复首项为服务方提供正式引用和版本样本后重开关系与新实例消费 [登记入口](../src/platform-adapters/resources/database/catalog/table/register-view-ops.ts#L210) [关系预检](../src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts#L169) [聚焦反例](../tests/runtime/page/database/catalog/table-and-view-page.relations-and-commands.test.ts#L647)
+
 **后端参照**　按用户指定的《后端全景》现行离线手册及同目录的《接口目录》《业务链路》《租户判定》《配置核对》《验证记录》核实，入口见[后端合同说明](../backend-api-contracts/README.md)。参考仓 HEAD 为 `e1eccc1b56c225212481ba276302d5e6b288e883`，手册和目录来自工作区，未以该提交代替文档版本。接口目录 SHA-256 为 `38371a58f2082200ddf848223a3398f3cde631c785650d58d92963f78fa21547`。按方法、路径、模块源码文件、控制器和处理方法核[原接口登记](../backend-api-contracts/lowcode-endpoint-ledger.json)，同名文件查询另核 fileUrl 条件。本仓 626 条均匹配。目录 628 条中 438 条在根构建范围内，另 190 条未纳入。仅目录多出的两条是未纳入根构建的设备 RPC（659、660 行）。接口分级描述操作影响，不能据此放行。
 
 **执行边界**　《租户判定》第三节区分授权应用的设计来源与使用企业的业务行。按原授权键、目标企业、来源、应用、初始化结果、有效状态及删除标记查证。使用人仍以自己的企业、应用与个人查询权限访问，不借来源方的会话。工作流和审批依据《业务链路》132 至 135 行分开。缓存版与数据库版调度分别由 WorkflowTimeSyncCacheServiceImpl 和 WorkflowTimeSyncDbServiceImpl 注册同一个 WorkflowTimeJob。第 62 行调用试跑逻辑，不能证明特定部署的定时触发、在途和停发裁决。FlowServiceImpl 第 836 至 847 行仅能说明结束分支的条件更新，普通分支第 1012 至 1020 行按步骤键更新，须另核并发结果。AI 轮次要按原受理服务关联，接口目录 483 和 484 行同路径不能互换，第 499 和 501 行限对应的 V1 轮次。Excel 的 ImportLedgerWriter 第 47 至 63 行记录文件和分表结果，不能据写入量还原每一行。以上为静态核对，未调用真实服务。
@@ -227,7 +235,7 @@
 | 03-05-05-03-07 | 03-05-05-03-07 | 20 | [AI 与配置](plan-tree/03-05-05-03-bid-acceptance.md#03-05-05-03-07)　业务人核每次试用、采用和生效范围 | 03-05-05-03-01 03-05-05-02-03 | 8 | 待办 |
 | 03-05-05-03-08 | 03-05-05-03-08 | 20 | [全生命周期联合验收](plan-tree/03-05-05-03-bid-acceptance.md#03-05-05-03-08)　联合验收人从输出反查原件，从原件正查所有接收人 | 03-05-05-03-01 03-05-05-03-02 03-05-05-03-03 03-05-05-03-04 03-05-05-03-05 03-05-05-03-06 03-05-05-03-07 | 8 | 待办 |
 | 03-05-05-03-09 | 03-05-05-03-09 | 20 | [最终完整性复核](plan-tree/03-05-05-03-bid-acceptance.md#03-05-05-03-09)　交付负责人接收同版结果、遗留责任及复验证据 | 03-05-05-03-08 | 8 | 待办 |
-| 03-06-01-01 | 03-06-01-01 03-06-01-02 03-06-01-03 | 04 05 | [资源发现与预览](plan-tree/03-06-01-resource-sources.md#03-06-01-01)　设计人取得正式来源候选<br>[设计、复制和同步](plan-tree/03-06-01-resource-sources.md#03-06-01-02)　目标管理员核保存后的字段和关系<br>[登记与关系设计](plan-tree/03-06-01-resource-sources.md#03-06-01-03)　空间设计者按正式引用取视图 | - | 3 | 待办 |
+| 03-06-01-01 | 03-06-01-01 03-06-01-02 03-06-01-03 | 04 05 | [资源发现与预览](plan-tree/03-06-01-resource-sources.md#03-06-01-01)　设计人取得正式来源候选<br>[设计、复制和同步](plan-tree/03-06-01-resource-sources.md#03-06-01-02)　目标管理员核保存后的字段和关系<br>[登记与关系设计](plan-tree/03-06-01-resource-sources.md#03-06-01-03)　空间设计者按正式引用取视图 | - | 3 | 已验 |
 | 03-06-01-04 | 03-06-01-04 | 11 | [JSON 定义和业务值](plan-tree/03-06-01-resource-sources.md#03-06-01-04)　业务页收到合法结构和值 | - | 3 | 待办 |
 | 03-06-02-01 | 03-06-02-01 03-06-02-02 | 06 | [定义及条目维护](plan-tree/03-06-02-dictionary.md#03-06-02-01)　表单保存业务值并显示正式名称<br>[整体移除与依赖检查](plan-tree/03-06-02-dictionary.md#03-06-02-02)　目录和消费页各自确认移除范围 | - | 5 | 待办 |
 | 03-06-03-01 | 03-06-03-01 | 07 | [维度与层级设计](plan-tree/03-06-03-dimension.md#03-06-03-01)　配置管理人得到可审查版本。维度服务方补归属、版本/有效期、并发、启用与生产投影；恢复按原定义、事件与引用逐项重查。 | - | 8 | 外部 |
@@ -2860,7 +2868,7 @@ contracts 按原 27 项逐个核了参考提交 `e1eccc1b56c225212481ba276302d5e
 **2026-12-20 第一千二百四十六批（[03-04-05-02-05](plan-tree/03-04-05-02-data-execution.md#03-04-05-02-05)、[03-03-03-02-02](plan-tree/03-03-03-02-node-invocation.md#03-03-03-02-02)，I-03、I-07，工作包 04、05、15、20，1 批，本地已验）。** 用户要求逐项核查 19 个公共包并将主项目的共用规则归回责任包。main 改前干净，三端一致 `6422789df53e83842afba227f09ce4666d4c90d0`，改前 `pnpm run typecheck` 退出 0。以报表入口到保存为实际交接，核对模型定义、复制表和目录登记的实际消费者。范围限数据包的多视图结果、目录登记共用的单记录回执和原键回读、模型包的内置工具装载、直接调用方、测试及原记录。退出条件为原目标和分项一一对应，原次待核不重发，三份正文齐备才交付独立工具，查询授权、编辑与发布证明仍走原路径。
 
 - **装载**　[内置工具](../packages/spark-project-model/src/page/page-tool.ts#L103)替代 30 处装载顺序和完成标志，主项目页面净减 153 行。逐个对照改前工具 ID 表达式、三份输入与调用时点，保留流程办理的路由捕获和待办规则序列化。Edge 159 在本机用实际输入分别走原装载和新入口，30 组工具、55 个根节点的定义相同。同页各装两次，释放一个后另一个仍可用。无外部请求，未模拟正式授权。
-- **回执**　[数据包](../packages/spark-data/src/dataset/dataset-save-journal-support.ts#L149)每批只建立一个表名、视图名索引，逐项核新增、修改、删除计数并消费对应分项。[报表](../packages/spark-report/src/report-save.ts#L127)、[设计](../src/platform-adapters/data-space/model-source/data-space-definition-save.ts#L159)、[复制表](../src/platform-adapters/resources/database/catalog/table/copy-view-ops.ts#L438)沿用各自的范围和恢复规则。报表等待期间追加选择不再影响原结果。注入额外、重复分项不报成功，报表原值按键重开，每例只提交一次。
+- **回执**　[数据包](../packages/spark-data/src/dataset/dataset-save-journal-support.ts#L149)每批只建立一个表名、视图名索引，逐项核新增、修改、删除计数并消费对应分项。[报表](../packages/spark-report/src/report-save.ts#L127)、[设计](../src/platform-adapters/data-space/model-source/data-space-definition-save.ts#L159)、[复制表](../src/platform-adapters/resources/database/catalog/table/copy-view-ops.ts#L457)沿用各自的范围和恢复规则。报表等待期间追加选择不再影响原结果。注入额外、重复分项不报成功，报表原值按键重开，每例只提交一次。
 - **原次核验**　[单记录核验](../packages/spark-data/src/dataset/dataset.ts#L761)在查询前核本实例、本视图和唯一原生行键。服务器、数据库编辑及库表新增不再各自搜索原批次。库表新增共用[登记与回读](../src/platform-adapters/resources/database/catalog/catalog-save.ts#L18)，正式键只取原行映射，回读中断后只重查。撤回草稿零写入，丢失新增回执时保留原次，无法证明服务端替换键时继续待核。原夹具只设置未确认标志、缺日志却模拟成功，现须拒绝，另保留真实 DataSet 在本地传输夹具丢回执的恢复用例。
 
 **19 个包项目的复用复核**　从[业务边界与稳定性标准](../docs/architecture/appworks-project-planning/platform-capability-projects.md#2-从业务需求确定包的边界)回到[包项目功能与计划](plan-tree/00-appworks-plan.md#包项目功能与计划)。按平铺文件的数字编号核 87 项和 217 处源码引用，实施时先改公共供给，再改接收方。下表记录本次取舍，正式运行条件仍按各节点验收。数量为该节点建设项数。

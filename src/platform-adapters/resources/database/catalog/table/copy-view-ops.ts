@@ -357,7 +357,7 @@ export async function databaseCatalogCopyTable(dataSet: DataSet): Promise<string
   if (!capture) throw new Error('复制表来源未捕获，请重新打开复制对话框')
   const commandView = await requireCopyInputView(dataSet)
   if (capture.stage) return recoverOrVerifyCopy(dataSet, capture, commandView)
-  const command = copyInputRow(commandView).current
+  const {id:commandId, current:command} = copyInputRow(commandView)
   const newTableName = scalar(command[copyInputFields.tableName])
   const newTableDesc = scalar(command[copyInputFields.tableDesc])
   if (!newTableName) throw new Error('新表名不能为空')
@@ -374,7 +374,23 @@ export async function databaseCatalogCopyTable(dataSet: DataSet): Promise<string
   if ([capture.tableView, capture.sourceFieldView, capture.stageFieldView].some(view => view.mutating || view.hasUnconfirmedSave)) {
     throw new Error('目录保存进行中，不能复制表')
   }
+  // 复制窗口持有独立来源，目录选中行变化不影响它。异步预检和暂存后只认原命令。
+  const assertOriginalCopy = (): void => {
+    if (dataSet.destroyed || captures.get(dataSet) !== capture || commandView.destroyed
+      || dataSet.getView(DATABASE_CATALOG_COMMAND_INPUT_TABLE, DATABASE_CATALOG_COPY_INPUT_VIEW) !== commandView) {
+      throw new Error('复制表已取消或命令视图已更换')
+    }
+    const {id, current} = copyInputRow(commandView)
+    if (id !== commandId || scalar(current[copyInputFields.sourceTableId]) !== capture.sourceTableId
+      || scalar(current[copyInputFields.sourceDbId]) !== capture.dbId
+      || scalar(current[copyInputFields.tableId]) !== capture.newTableId
+      || scalar(current[copyInputFields.tableName]) !== newTableName
+      || scalar(current[copyInputFields.tableDesc]) !== newTableDesc) {
+      throw new Error('复制表输入已变化，请核对后重新提交')
+    }
+  }
   await assertSourceProof(capture)
+  assertOriginalCopy()
   const duplicates = await capture.tableProofView.queryOptionRows({
     fields: ['rowid'],
     filter: DataViewFilter.group({logic: 'and', filters: [
@@ -392,7 +408,9 @@ export async function databaseCatalogCopyTable(dataSet: DataSet): Promise<string
     ...(schemaField ? {[schemaField]: scalar(capture.sourceTable[schemaField]) || 'dbo'} : {}),
     ...(statusField ? {[statusField]: scalar(capture.sourceTable[statusField]) || '1'} : {}),
   }
+  assertOriginalCopy()
   await configureStageFieldView(capture.stageFieldView, capture.newTableId)
+  assertOriginalCopy()
   if (!capture.tableView.supportsExplicitIdentityCreate || !capture.stageFieldView.supportsExplicitIdentityCreate) {
     throw new Error('当前正式查询不支持复制表和字段身份新增')
   }
@@ -420,6 +438,7 @@ export async function databaseCatalogCopyTable(dataSet: DataSet): Promise<string
   }
   let batch:string|null
   try{
+    assertOriginalCopy()
     batch=dataSet.prepareSaveJournal(selection).batchId
   }catch(error){
     await capture.tableView.removeRow(capture.newTableId)

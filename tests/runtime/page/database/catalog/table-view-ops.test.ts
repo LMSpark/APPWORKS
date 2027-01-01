@@ -1079,6 +1079,34 @@ describe('database/catalog/table/view-ops', () => {
     expect(http.requests).toHaveLength(beforeVerification)
   })
 
+  it.each(['cancel','rename','source','selection','current'])('复制暂存后仅原目标可派发 %s', async mode => {
+    http.allowAddByModel.add(DATABASE_CATALOG_FIELD_MODEL)
+    const ds = await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
+    sets.push(ds)
+    const {tableView,input} = await prepareTableCopy(ds, 'DraftCopy')
+    const stage = ds.getView(DATABASE_CATALOG_FIELD_MODEL, DATABASE_CATALOG_FIELD_COPY_VIEW)!
+    const add = stage.addRowWithIdentity.bind(stage)
+    vi.spyOn(stage,'addRowWithIdentity').mockImplementationOnce(async (...args) => {
+      const result = await add(...args)
+      if (mode === 'cancel') databaseCatalogCancelTableCopy(ds)
+      if (mode === 'source' && input) input.updateEditingValue(input.getPkKey(input.rows[0]!)!, 'copySourceTableId', 'Other')
+      if (mode === 'selection') tableView.setSelectedRows([])
+      if (mode === 'rename' && input) input.updateEditingValue(input.getPkKey(input.rows[0]!)!, 'copyTableName', 'NewDraft')
+      return result
+    })
+    const save = vi.spyOn(ds,'saveChanges')
+    const result = await databaseCatalogCopyTable(ds).catch((error:unknown) => error)
+    expect(save).toHaveBeenCalledTimes(mode === 'current' || mode === 'selection' ? 1 : 0)
+    if (mode === 'current' || mode === 'selection') expect(result).toEqual(expect.any(String))
+    else {
+      expect(result).toBeInstanceOf(Error)
+      expect(http.requests.some(request => request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD')).toBe(false)
+      if (mode === 'rename' && input) expect(input.getEditingRow(input.getPkKey(input.rows[0]!)!)?.['copyTableName']).toBe('NewDraft')
+      expect(tableView.dirtyTracking.hasPendingChanges()).toBe(false)
+      expect(stage.dirtyTracking.hasPendingChanges()).toBe(false)
+    }
+  })
+
   it('recovers a lost table-copy ACK through original table and field captures', async () => {
     http.allowAddByModel.add(DATABASE_CATALOG_FIELD_MODEL)
     http.copySaveLostAck = true

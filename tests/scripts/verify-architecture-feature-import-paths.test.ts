@@ -184,6 +184,38 @@ describe('workspace dependency boundaries', () => {
   const utilityExports = {'.': './dist/index.js', './public': './dist/public.js',
     './parts/*': './dist/parts/*.js', './parts/private': null}
 
+  it.each([
+    ['required peer', true],
+    ['missing', false],
+    ['optional', false],
+    ['version', false],
+    ['development', false],
+    ['duplicate', false],
+    ['bundled', false],
+    ['optional install', false],
+    ['other package', false],
+  ] as const)('checks SDK shared data kernel: %s', (mode, allowed) => {
+    const root = createTempRoot()
+    const data = '@spark-appworks/spark-data'
+    const importer = mode === 'other package' ? 'other' : 'spark-data-sdk'
+    writeFile(root, 'packages/spark-data/package.json', JSON.stringify({
+      name: data, version: '0.5.4', exports: {'.': './dist/index.js'},
+    }))
+    writeFile(root, `packages/${importer}/src/index.ts`, "import {DataSet} from '@spark-appworks/spark-data'\nvoid DataSet\n")
+    writeFile(root, `packages/${importer}/package.json`, JSON.stringify({
+      name: `@spark-appworks/${importer}`,
+      peerDependencies: mode === 'missing' ? {} : {[data]: mode === 'version' ? '^0.6.0' : '^0.5.4'},
+      peerDependenciesMeta: mode === 'optional' ? {[data]: {optional: true}} : {},
+      devDependencies: mode === 'development' ? {} : {[data]: 'workspace:*'},
+      bundledDependencies: mode === 'bundled' ? [data] : [],
+      optionalDependencies: mode === 'optional install' ? {[data]: 'workspace:*'} : {},
+      dependencies: mode === 'duplicate' ? {[data]: 'workspace:*'} : {},
+    }))
+    const result = runArchitectureCheck(root)
+    expect(result.status, result.stderr).toBe(allowed ? 0 : 1)
+    if (!allowed) expect(result.stderr).toContain('spark-data')
+  })
+
   function setupConsumer(root: string, importer: string, specifier: string): void {
     writeFile(root, 'src/app-only.ts', 'export const appOnly = true\n')
     writeFile(root, 'packages/spark-utils/src/private.ts', 'export const privateValue = true\n')

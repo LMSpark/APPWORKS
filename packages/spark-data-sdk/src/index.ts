@@ -61,3 +61,4 @@ export function createDataSdk({ currentContext }: CreateDataSdkOptions): DataSdk
 }
 
 export { resolveRuntimeModel, type RuntimeModelRequest } from './runtime-model.js'
+export { openRuntimeSpace, type OpenRuntimeSpace, type RuntimeExecutionPort } from './runtime-space.js'

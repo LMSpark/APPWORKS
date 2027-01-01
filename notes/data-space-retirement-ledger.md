@@ -152,7 +152,7 @@
 | 01-01-04-02-03 | 01-01-04-02-03 01-01-04-02-04 | 01 | [装配执行端口](plan-tree/01-01-04-02-service-adaptation.md#01-01-04-02-03)　模型按原范围装配执行方<br>[保留原次结果](plan-tree/01-01-04-02-service-adaptation.md#01-01-04-02-04)　数据空间能按原来源复核 | 01-01-04-02-01 | 2 | 外部 |
 | 01-01-04-04 | 01-01-04-04 | 01 | [独立 SDK 包及公共入口](plan-tree/01-01-04-platform-adapters.md#01-01-04-04)　独立应用按公开入口编译并取得同一内核 | - | 3 | 已验 |
 | 01-01-04-05 | 01-01-04-05 | 01 | [正式运行模型供应](plan-tree/01-01-04-platform-adapters.md#01-01-04-05)　装配方取得可追溯的运行模型及缺证范围 | - | 3 | 外部 |
-| 01-01-04-06 | 01-01-04-06 | 01 | [数据空间运行装配](plan-tree/01-01-04-platform-adapters.md#01-01-04-06)　宿主获得隔离实例和可按原次查证的保存结果 | 01-01-04-05@正式模型联接 | 3 | 待办 |
+| 01-01-04-06 | 01-01-04-06 | 01 | [数据空间运行装配](plan-tree/01-01-04-platform-adapters.md#01-01-04-06)　宿主获得隔离实例和可按原次查证的保存结果 | 01-01-04-05@正式模型联接 | 3 | 外部 |
 | 01-01-04-07 | 01-01-04-07 | 01 | [独立前端接入及验证](plan-tree/01-01-04-platform-adapters.md#01-01-04-07)　独立应用和组合宿主取得按目标核对的兼容证据 | 01-01-04-04@安装包消费 01-01-04-06@运行装配联验 | 4 | 待办 |
 | 01-01-04-08 | 01-01-04-08 | 01 | [交付 SDK 版本并验证实际使用](plan-tree/01-01-04-platform-adapters.md#01-01-04-08)　接入方取得可复跑的版本清单、指南和验收范围 | 01-01-04-04@正式产物交付 01-01-04-07@兼容结论 | 8 | 待办 |
 | 01-01-05-01 | 01-01-05-01 01-01-05-03 | 01 | [明确平台组合宿主合同](plan-tree/01-01-05-platform-host.md#01-01-05-01)　每次运行取得正确配置、正式来源、执行能力与版本<br>[验证实际使用](plan-tree/01-01-05-platform-host.md#01-01-05-03)　各次入口、绑定、实际页面及结果独立，无需为每个企业复制工程 | - | 2 | 外部 |
@@ -4767,6 +4767,12 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 
 工程状态：外部。
 - 01-01-04-05 平台适配负责人向数据空间运行装配方交接现有调用边界。Node v24.18.0 下两份宿主测试按模型身份、非输出字段和执行域反例筛选，8 项通过、120 项未选中，退出 0。初次交接仅核宿主，原令状态未同步被拒。补入[独立正式模型供应](../packages/spark-data-sdk/src/runtime-model.ts)与[真实查询上下文反例](../packages/spark-data-sdk/src/tests/runtime-model.test.ts)。未取得普通获准成员无设计管理权限时可访问的版本化运行来源、来源身份及主键策略和完整字段回读。服务与发布责任方先交该执行域和空间的正式只读合同及脱敏回读，再核原样本完整字段、投影、新增输入及真实装配消费。本次使用用户提供会话只读对照。原生查询与独立 HTTP 基准均取得一条空间、模型和来源表，34 条物理列登记，23 条模型字段中 10 条输出，模型标识和业务键一致。来源登记只证明映射，版本与生成不推断。未写实服。[发布装配](../src/platform-adapters/data-space/runtime.ts#L640) [装配证据](../tests/runtime/data-space/lowcode-scenario-assembly.test.ts#L200) [运行加载反例](../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L1038) [正式接口登记](../backend-api-contracts/lowcode-endpoint-ledger.json#L2804)
+
+<a id="sdk-runtime-assembly-485"></a>
+**2027-01-02 · 数据空间运行装配交接**
+
+工程状态：外部。
+- 01-01-04-06 平台适配负责人向组合宿主及数据空间运行负责人交接。Node v24.18.0 定向烟测三文件八项通过、128 项未选中，退出 0。缺文件执行方在读取来源前拒绝，无效查询字段释放候选，本地文件保存后按原来源重开。命令只确认选中命名视图，丢回执时两次核原命令及捕获范围，同键草稿未派发。初次交接未同步矩阵。补入[独立装配](../packages/spark-data-sdk/src/runtime-space.ts)、[输入反例](../packages/spark-data-sdk/src/tests/runtime-space.test.ts)及[宿主五例](../tests/runtime/data-space/formal-owner/sdk-runtime-space.test.ts)。来源错绑、撤权、迟回、换代均拒绝，失联后实测查询、一次保存、原次查询，五例通过。正式模型联接停用，待服务与发布责任方提交普通获准成员的版本化模型、来源身份、完整字段及主键策略；继而由原执行方提供同范围分项终态、独立回读，由宿主接收方重开核验。未访问实服，未取得真实撤权、回执或签收。 [命令原次恢复](../tests/runtime/data-space/command-resource-assembly.test.ts#L107) [文件执行方与释放](../tests/runtime/data-space/lowcode-scenario-assembly.test.ts#L296) [文件独立重开](../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L510) [主责交接](plan-tree/01-01-04-platform-adapters.md#交付与接收)
 
 <a id="sdk-public-entry-04"></a>
 **独立 SDK 首包 · 本地工程交接**

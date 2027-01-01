@@ -66,6 +66,7 @@ export function scanArchitectureRules(options = {}) {
   const violations = []
 
   const packages = collectWorkspacePackages(root)
+  checkSdkKernel(packages, violations)
   checkSrcImplementationRules(root, exclude, {violations, packages})
   checkWorkspacePackageImports(root, exclude, {violations, packages})
   checkWorkspaceDependencyGraph(packages, violations)
@@ -279,6 +280,29 @@ function checkWorkspacePackageImports(root, exclude, {violations, packages}) {
   }
 }
 
+/** SDK 在消费工程与宿主共用同一内核，开发时必须链接工作区的对应版本。 */
+function checkSdkKernel(packages, violations) {
+  const data = '@spark-appworks/spark-data'
+  for (const sdk of packages.filter(pkg => pkg.packageName === '@spark-appworks/spark-data-sdk' || pkg.dirName === 'spark-data-sdk')) {
+    const kernels = packages.filter(pkg => pkg.packageName === data)
+    const version = kernels[0]?.manifest.version
+    const manifest = sdk.manifest
+    if (sdk.dirName !== 'spark-data-sdk' || sdk.packageName !== '@spark-appworks/spark-data-sdk'
+      || kernels.length !== 1 || kernels[0].dirName !== 'spark-data'
+      || typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version)
+      || manifest.peerDependencies?.[data] !== `^${version}`
+      || manifest.devDependencies?.[data] !== 'workspace:*'
+      || manifest.peerDependenciesMeta?.[data]?.optional !== undefined && manifest.peerDependenciesMeta[data].optional !== false
+      || Object.hasOwn(manifest.dependencies ?? {}, data) || Object.hasOwn(manifest.optionalDependencies ?? {}, data)
+      || [manifest.bundleDependencies, manifest.bundledDependencies].some(entries => entries === true || Array.isArray(entries) && entries.includes(data))) {
+      violations.push({file: `packages/${sdk.dirName}/package.json`, line: 1,
+        message: 'spark-data-sdk requires spark-data as a mandatory peer matching the workspace version and a workspace:* development dependency'})
+      continue
+    }
+    sdk.allowedDeps.push(data)
+  }
+}
+
 function collectWorkspacePackages(root) {
   const packagesDir = path.join(root, 'packages')
   if (!fs.existsSync(packagesDir)) return []
@@ -296,6 +320,7 @@ function collectWorkspacePackages(root) {
         dirName: entry.name,
         packageDir,
         packageName: packageJson.name,
+        manifest: packageJson,
         srcDir: path.join(packageDir, 'src'),
         exports: packageJson.exports,
         allowedDeps: Object.keys(packageJson.dependencies ?? {}).filter((depName) => depName.startsWith('@spark-appworks/')),

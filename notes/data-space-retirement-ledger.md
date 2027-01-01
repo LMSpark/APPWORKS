@@ -105,6 +105,14 @@
 
 工程状态：外部。
 
+<a id="appworks-order-03-05-03-20270101-370"></a>
+
+#### 2027-01-01 · 工作令 03-05-03 应用运行与运维定向核验
+
+- 03-05-03 [工作文件补偿](../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L542)切换、切回和释放编辑器均阻止旧重试，未切换仍按原内容补偿。正常版本目录按应用工具文件和版本返回原键与只读字段，错应用范围错文件版本行错目标和视图切换均拒绝；页面运行池正常发布调用按应用节点主场景和实例装载，错节点在读取工具文件前拒绝，迟回和目标变化不进入新实例；保存日志按原批次视图行键资源方和回执状态保留确认未知未应用及核验恢复动作，未知只查原次不重发。四个实际消费者测试文件共173项通过，接收方为运行宿主业务负责人和有权复验人员；正式服务当前人企业范围实际版本业务负责人接收及下游回读未验，恢复首项为责任方提供同一版本的原操作回执后按原应用企业节点实例和对象独立重开 [版本目录](../src/platform-adapters/resources/repository/project-tool-version-resource.ts#L60-L115) [运行池](../packages/spark-app/src/router/page-runtime-pool.ts#L548-L719) [保存日志](../packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts#L241-L375) [聚焦回归](../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L137-L556)
+
+工程状态：外部。
+
 **后端参照**　按用户指定的《后端全景》现行离线手册及同目录的《接口目录》《业务链路》《租户判定》《配置核对》《验证记录》核实，入口见[后端合同说明](../backend-api-contracts/README.md)。参考仓 HEAD 为 `e1eccc1b56c225212481ba276302d5e6b288e883`，手册和目录来自工作区，未以该提交代替文档版本。接口目录 SHA-256 为 `38371a58f2082200ddf848223a3398f3cde631c785650d58d92963f78fa21547`。按方法、路径、模块源码文件、控制器和处理方法核[原接口登记](../backend-api-contracts/lowcode-endpoint-ledger.json)，同名文件查询另核 fileUrl 条件。本仓 626 条均匹配。目录 628 条中 438 条在根构建范围内，另 190 条未纳入。仅目录多出的两条是未纳入根构建的设备 RPC（659、660 行）。接口分级描述操作影响，不能据此放行。
 
 **执行边界**　《租户判定》第三节区分授权应用的设计来源与使用企业的业务行。按原授权键、目标企业、来源、应用、初始化结果、有效状态及删除标记查证。使用人仍以自己的企业、应用与个人查询权限访问，不借来源方的会话。工作流和审批依据《业务链路》132 至 135 行分开。缓存版与数据库版调度分别由 WorkflowTimeSyncCacheServiceImpl 和 WorkflowTimeSyncDbServiceImpl 注册同一个 WorkflowTimeJob。第 62 行调用试跑逻辑，不能证明特定部署的定时触发、在途和停发裁决。FlowServiceImpl 第 836 至 847 行仅能说明结束分支的条件更新，普通分支第 1012 至 1020 行按步骤键更新，须另核并发结果。AI 轮次要按原受理服务关联，接口目录 483 和 484 行同路径不能互换，第 499 和 501 行限对应的 V1 轮次。Excel 的 ImportLedgerWriter 第 47 至 63 行记录文件和分表结果，不能据写入量还原每一行。以上为静态核对，未调用真实服务。
@@ -193,7 +201,7 @@
 | 03-05-01-01 | 03-05-01-01 | 20 | [页面组织与隔离预览](plan-tree/03-05-01-page-production.md#03-05-01-01)　设计人核对实际页面结构 | - | 3 | 已验 |
 | 03-05-01-02 | 03-05-01-02 | 20 | [Agent 定义与页面生成](plan-tree/03-05-01-page-production.md#03-05-01-02)　建设人取得可追溯的定义版本与采用差异 | - | 3 | 已验 |
 | 03-05-02 | 03-05-02 | 01 20 | [交付、使用与版本](plan-tree/03-05-release.md#03-05-02)　按原键交接接单人。A、B 对照各自实际来源及状态，已发业务沿原版本查证 | - | 3 | 外部 |
-| 03-05-03 | 03-05-03 | 01 20 | [应用运行与运维](plan-tree/03-05-release.md#03-05-03)　业务负责人接收处理记录，由有权人员复验原任务及相关下游 | - | 3 | 待办 |
+| 03-05-03 | 03-05-03 | 01 20 | [应用运行与运维](plan-tree/03-05-release.md#03-05-03)　业务负责人接收处理记录，由有权人员复验原任务及相关下游 | - | 3 | 外部 |
 | 03-05-04-01 | 03-05-04-01 03-05-04-02 03-05-04-03 | 01 04 16 20 | [明确工单建设与交付合同](plan-tree/03-05-04-work-order.md#03-05-04-01)　建设与发布人员取得同一应用的正式内容清单、来源版本和启用条件<br>[发布工单应用并分别启用](plan-tree/03-05-04-work-order.md#03-05-04-02)　两家企业分别打开同一查询节点，取得各自正式资源中的 K<br>[验证实际使用](plan-tree/03-05-04-work-order.md#03-05-04-03)　B 仅分派一次，按原键回读并由接单人实际接收。A 只读且同键状态不变 | 04-01-01 | 3 | 待办 |
 | 03-05-05-01 | 03-05-05-01 | 20 | [明确标书业务合同](plan-tree/03-05-05-smartbid.md#03-05-05-01)　获准接收人独立查到同一版本及对应渠道事实 | - | 7 | 待办 |
 | 03-05-05-02-01-01 | 03-05-05-02-01-01 | 20 | [租户生命周期](plan-tree/03-05-05-02-01-bid-project.md#03-05-05-02-01-01)　项目负责人向企业接收人交在途批次和未决事项 | - | 7 | 待办 |
@@ -2210,7 +2218,7 @@ contracts 按原 27 项逐个核了参考提交 `e1eccc1b56c225212481ba276302d5e
 **2026-12-22 第 1281 批（工作包 02、12、15、16、20，I-02、I-03、I-06、I-07，1 批，全仓首次 28 项失败，受影响文件串行与并行复验通过）。** 本次用户指定[逐项表](#appworks-package-lines-1263)中 6 项跨端衔接及 2 项联合验证。原 main 干净，三远端均为 `faa817649ec44d2e842925b3d2c33cc43424a18e`，改前根类型检查退出 0。按文件名从 03-02 到 03-07 逐项核需求、现有接口、包、宿主和接收证据。限原入口及其公共包、测试和计划记录。退出条件为按原来源逐件核对、未决不重发、各项分别说明本地证据与未证合同。不得从版本名称、同一库、关联后继或模板预览推断授权或正式接收。
 
 - **核对口径**　从 00 开始顺排 93 个计划文件，核对 15 个包的 66 项功能名、节点、133 处原调用及 27 个部分接通项的 54 处原定位。八项沿原编号更新，不加分母。逐一对照[需求追踪](../docs/architecture/appworks-project-planning/requirements-traceability.md)、611 条服务登记和 241 处宿主消费登记。7 项补生产调用，1 项在已有运行池补联合反例。均为本地源码、装配和夹具，无正式租户写入或发布。
-- **03-02-03-02-03、07、08**　T-11、T-12、T-14、T-23。[页面决定](../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L451)只携带已校验的本次蓝图摘要，[发布对照](../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L801)核原请求、候选和未泄露附件路径。[工作文件](../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L196)复用 DataSet.saveRecord 检查原键、动作及单件数量，[错项回执](../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L611)不能覆盖后来的草稿。已有[文本读取](../backend-api-contracts/lowcode-endpoint-ledger.json#L2844)和[文件上传](../backend-api-contracts/lowcode-endpoint-ledger.json#L3374)。跨会话由策划与发布方提供需求修订、分项提交及整组采纳和启用回执，按原提交查未知项、不重发，再从新实例独立核同一发布组。
+- **03-02-03-02-03、07、08**　T-11、T-12、T-14、T-23。[页面决定](../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L451)只携带已校验的本次蓝图摘要，[发布对照](../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L801)核原请求、候选和未泄露附件路径。[工作文件](../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L196)复用 DataSet.saveRecord 检查原键、动作及单件数量，[错项回执](../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L649)不能覆盖后来的草稿。已有[文本读取](../backend-api-contracts/lowcode-endpoint-ledger.json#L2844)和[文件上传](../backend-api-contracts/lowcode-endpoint-ledger.json#L3374)。跨会话由策划与发布方提供需求修订、分项提交及整组采纳和启用回执，按原提交查未知项、不重发，再从新实例独立核同一发布组。
 - **03-03-03-02-02**　T-14、T-19。[双节点共用发布组](../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L815)先读第一节点，第二节点文件与清单不符在场景加载前拒绝，缺命名视图时释放本次失败空间。纠正后独立打开，撤下入口后迟到响应不覆盖原行。发布方须用真实发布组与获准双入口复验同组切换和独立重开。
 - **03-06-07-02-01、04**　T-07、T-25。[原关联视图](../config/pages/shared/business-table-selector/pagedata.json#L9)已投影 rowid、sysid、conid、conName。[参考数据包](../packages/spark-reference-data/src/physical-source.ts#L238)保存本次读到的原库关系集合，[旧引用再选](../src/platform-adapters/resources/semi-structured/excel-import/field-reference.ts#L184)及[保存前](../src/platform-adapters/resources/semi-structured/excel-import/mapping-references.ts#L70)独立复查，拒绝用同名新关系承接。未指定应用时允许仍可见的另一条原关系。重开仅依当前获准的目录重新解析。目录服务需给跨页版本、撤销范围与生效依据，撤销后分别以已开、新开实例核实际访问并保留历史说明。
 - **03-07-06-02-03**　T-28。[工作流试跑](../backend-api-contracts/lowcode-endpoint-ledger.json#L5364)、[审批提交](../backend-api-contracts/lowcode-endpoint-ledger.json#L3594)和[步骤历史](../backend-api-contracts/lowcode-endpoint-ledger.json#L3634)是分立入口。[审批包](../packages/spark-approval/src/input/branches.ts#L45)按原选中分支归集[本人获准的关联后继](../src/platform-adapters/resources/system/workflow/manage/flow-run-page/query/handling-readback.ts#L130)，显示缺项和额外节点。[原命令核对](../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L985)失败仅重读，条数不作接收人数。待执行方提供实际命中、人工任务键和原决定映射，由后继人独立查同一任务。

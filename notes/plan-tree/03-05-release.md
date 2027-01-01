@@ -41,6 +41,8 @@
 
 第367代交接：运行宿主接收发布清单中的调用证明和入口身份校验结果，发布负责人接收正常装载与错节点拒绝证据；本地工程已验，企业启用、正式采用及版本回退仍按原条件待外部核验。
 
+第370代运维交接：页面工具文件[显式补偿前复核](../../src/views/features/application/application-function-management/ui/page-design/useDevFileEditor.ts#L107)原选择、当前工作页及未决原行。切换文件、切回或关闭编辑器后停止派发，保留原未决记录，重新核验后再由本人决定。运行宿主和业务负责人接收本批版本目录、页面调用实例及保存原次日志的本地核验记录；版本目录按应用、工具、文件和版本回读，页面运行池按应用、节点、主场景和实例拒绝错目标，保存日志按原批次、视图、行键、回执状态和恢复动作留存。四个实际消费者测试文件共173项通过，详见[版本目录](../../src/platform-adapters/resources/repository/project-tool-version-resource.ts#L60-L115)、[运行池](../../packages/spark-app/src/router/page-runtime-pool.ts#L548-L719)、[保存日志](../../packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts#L241-L375)和[聚焦回归](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L137-L556)；正式服务实际版本、企业范围、当前人、业务负责人接收及下游复验仍待外部提供。
+
 ### 需求与源码覆盖
 
 | WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
@@ -54,11 +56,11 @@
 
 2026-12-19 第 1210 批（03-05-02，本地）。重开时[核对整组记录](../../packages/spark-page-delivery/src/page-tool-publication.ts#L483)。指针要求场景快照均已确认，三文件旧指针不能附带清单或场景证明。场景文件与 Dataset 绑定不能混用，调用证明标记与摘要须符合原类型。[六种冲突与正常对照](../../tests/app/services/project/page-tool-publication.test.ts#L323)均保留原记录。[设计器核验入口](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L289)在恢复记录无效时仍可报告原因并暂停新发布。[重开对照](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L1433)模拟指针已确认而清单仍待核，未保存、未读新稿、未读取新决定、未按该指针回读。未验证实服采用、企业启用及版本回退。
 
-2026-12-19 第 1211 批（03-05-03，本地）。[存档前保存](../../src/views/features/application/application-function-management/ui/page-design/useDevFileEditor.ts#L51)区分干净文件、未提交修改、原提交未决与后续处理失败。[存档](../../src/views/features/application/application-function-management/ui/page-design/DevFileEditor.vue#L366)核原运行实例、工作文件视图、节点及地址，派发前再次检查。按原文件名和版本号核对回执，仅本轮捕获新提交时报告新建。[面板对照](../../tests/app/dev/file-versions/dev-file-editor-versions.test.ts#L407)覆盖目标变化、错版、错文件及旧回执。[保存后续失败](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L585)和[核验时另有新稿](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L844)均不进入存档。[原工作区重开](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L232)沿原文件核验。工作快照不证明正式发布、企业启用或业务结果。
+2026-12-19 第 1211 批（03-05-03，本地）。[存档前保存](../../src/views/features/application/application-function-management/ui/page-design/useDevFileEditor.ts#L59)区分干净文件、未提交修改、原提交未决与后续处理失败。[存档](../../src/views/features/application/application-function-management/ui/page-design/DevFileEditor.vue#L366)核原运行实例、工作文件视图、节点及地址，派发前再次检查。按原文件名和版本号核对回执，仅本轮捕获新提交时报告新建。[面板对照](../../tests/app/dev/file-versions/dev-file-editor-versions.test.ts#L407)覆盖目标变化、错版、错文件及旧回执。[保存后续失败](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L623)和[核验时另有新稿](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L882)均不进入存档。[原工作区重开](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L232)沿原文件核验。工作快照不证明正式发布、企业启用或业务结果。
 
 ## 验收标准
 
-2026-12-17 第 841 批（03-05-03，本地）。[版本面板](../../src/views/features/application/application-function-management/ui/page-design/DevFileEditor.vue#L348)把点击时的原查询行及五个字段的复核函数交给[工作区](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L370)。加载工作文件、列版本、读取快照和暂存返回后均复核，提交后仍沿原文件检查回执。[同键刷新与快照名变化](../../tests/app/dev/file-versions/dev-file-editor-versions.test.ts#L384)均阻止旧操作，[历史正文返回时目录失效](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1370)未暂存、未上传。[确认后切换页面](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L380)保留原次回执。以上为本地夹具，企业实服处理及下游接收待证。
+2026-12-17 第 841 批（03-05-03，本地）。[版本面板](../../src/views/features/application/application-function-management/ui/page-design/DevFileEditor.vue#L348)把点击时的原查询行及五个字段的复核函数交给[工作区](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L370)。加载工作文件、列版本、读取快照和暂存返回后均复核，提交后仍沿原文件检查回执。[同键刷新与快照名变化](../../tests/app/dev/file-versions/dev-file-editor-versions.test.ts#L384)均阻止旧操作，[历史正文返回时目录失效](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1408)未暂存、未上传。[确认后切换页面](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L380)保留原次回执。以上为本地夹具，企业实服处理及下游接收待证。
 
 2026-12-17 第 840 批（03-05-02，本地）。场景快照[算完摘要](../../packages/spark-page-delivery/src/page-tool-publication.ts#L717)后若发布目标已变，不调用版本创建。[回读已有版本](../../packages/spark-page-delivery/src/page-tool-publication.ts#L746)期间若目标变化，即使正文一致，也不登记确认或消费原回执。[两个切换时点与同目标对照](../../tests/app/services/project/page-tool-publication.test.ts#L291)使用模拟文件历史，原目标不变时仅确认一次第 7 版。未验证实服快照、企业启用和版本回退。
 
@@ -91,6 +93,8 @@
 首个接收方复验见[应用设计工作台包](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p11)、[业务编号包](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p13)、[平台组合宿主项目](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-platform-host)。按实际采用范围逐项留证，未选用的能力不计通过。
 
 验收依据见[应用生命周期](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-07)、[需求与 AI 设计](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-08)、[导航和两类页面](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-10)、[运维及恢复](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-15)、[工单建设至接单](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-16)、[双企业同键隔离](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-17)。
+
+本批工程验收只覆盖本地正常查询和装载、错误节点与错版本拒绝、迟回与目标变化反例、原次保存回执及不重发恢复路径；未将夹具或测试通过等同正式服务结果。恢复首项是由发布与运行责任方提供同一版本的应用、企业、当前人、节点、实例、原对象和原操作回执，再由有权人员独立重开并核业务负责人接收记录。
 
 ## 异常与恢复
 

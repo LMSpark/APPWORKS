@@ -4,7 +4,7 @@
  * 边界：工具文件状态与持久化沿正式 DataView/DataSet 链处理。
  * AI用途：需要理解页面设计如何编辑工具文件时，用本模块定位。
  */
-import { computed, ref, type Ref, watch } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref, type Ref, watch } from 'vue'
 import type { DevState } from '../blueprint-state/useDevState'
 import type { PageToolFileName } from '@spark-appworks/spark-project-model'
 
@@ -12,6 +12,14 @@ import type { PageToolFileName } from '@spark-appworks/spark-project-model'
 export function useDevFileEditor(state: DevState, activeFile: Readonly<Ref<PageToolFileName>>) {
   const project = state.project
   const retryableUnconfirmed = ref(false)
+  // 切换后即使回到同名文件，也不能把旧窗口核过的补偿许可交给新选择。
+  let selectionRevision = 0
+  function invalidateSelection() {
+    selectionRevision++
+    retryableUnconfirmed.value = false
+  }
+  watch([state.activePageId, activeFile], invalidateSelection, {flush:'sync'})
+  if (getCurrentScope()) onScopeDispose(invalidateSelection)
   function fileState(name:PageToolFileName){
     void state.externalDataViewRevision.value
     const pageId=state.activePageId.value
@@ -57,6 +65,7 @@ export function useDevFileEditor(state: DevState, activeFile: Readonly<Ref<PageT
     const clean = !isFileDirty(fileName) && !isUnconfirmed.value
     state.pageIoBusy.value = true
     try {
+      const revision = selectionRevision
       const recovered=await state.savePageToolFile({pageId,fileName,reportUnconfirmed:true})
       if(recovered?.state==='follow-up-failed'){
         retryableUnconfirmed.value=false
@@ -69,7 +78,7 @@ export function useDevFileEditor(state: DevState, activeFile: Readonly<Ref<PageT
         return clean && !isFileDirty(fileName) && !isUnconfirmed.value
       }
       if(recovered?.state==='unknown'||recovered?.state==='idle'){
-        retryableUnconfirmed.value=recovered.retryable===true
+        retryableUnconfirmed.value=revision===selectionRevision && recovered.retryable===true
         if(recovered.state==='unknown'){
           state.addStatus(retryableUnconfirmed.value
             ? `${fileName} 原提交仍无法确认，但远端仍是写前基线；可使用单独的同内容补偿重试`
@@ -94,7 +103,15 @@ export function useDevFileEditor(state: DevState, activeFile: Readonly<Ref<PageT
     if(!pageId||!alignActivePage())return
     state.pageIoBusy.value=true
     try{
+      const revision = selectionRevision
+      const original = state.pageToolFileDataViewState(pageId,fileName)
       const view=await state.loadPageToolFileDataView({pageId,fileName})
+      const current = state.pageToolFileDataViewState(pageId,fileName)
+      if (revision !== selectionRevision || !current.unconfirmed
+        || view !== original.view || view !== current.view || current.row !== original.row
+        || current.id !== original.id || project.getActivePage()?.pageId !== pageId) {
+        throw Error('原文件已变化，请先重新核验原提交')
+      }
       const verified=await view.retrySourceWriteAttempt()
       if(verified.state!=='confirmed')throw new Error(verified.message??'同内容补偿重试未确认')
       await state.savePageToolFile({pageId,fileName})

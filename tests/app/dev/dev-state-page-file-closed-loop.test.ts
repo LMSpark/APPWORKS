@@ -9,7 +9,7 @@ import {LOWCODE_APPLICATION_CATALOG_FORM_KEY} from '@/platform-adapters/api'
 import {markFileMutationMayHaveApplied} from '@/platform-adapters/api/design/file-mutation-state'
 import {useDevState} from '@/views/features/application/application-function-management/ui/blueprint-state/useDevState'
 import {createDevStateWithConfigPages, DEMO_PAGE_FIXTURE, ensureDevStateActivePageLoaded, isDevStatePageDocumentDirty} from './dev-state-test-fixture'
-import type {ProjectWorkspace} from '@spark-appworks/spark-project-model'
+import type {PageToolFileName, ProjectWorkspace} from '@spark-appworks/spark-project-model'
 import {guardPageDesignEditor} from '@/services/page-design/page-design-operation-guard'
 import {readPageDesignRunContext} from '@/services/page-design/page-design-gates'
 import {useDevFileEditor} from '@/views/features/application/application-function-management/ui/page-design/useDevFileEditor'
@@ -536,6 +536,44 @@ describe('DevState 页面文件闭环', () => {
         expect(pageFiles.upload).toHaveBeenCalledTimes(1)
         expect(pageFiles.files.get('demo/script.js')).toBe('snapshot')
       }
+    } finally {scope.stop()}
+  })
+
+  it.each(['current','switch','roundtrip','dispose'])('补偿重试仅派发原编辑器文件 %s', async mode => {
+    const root = blueprintRoot([node('demo-node','Demo','cfg:demo','APP-A')],'APP-A')
+    const fixture = createBlueprintRuntimeDataSet('APP-A', root)
+    mockBlueprintScenarioFixture(fixture.dataSet)
+    const scope = effectScope(), state = scope.run(() => useDevState())!
+    try {
+      await state.openEditingProject({projectId:'APP-A'},{force:true})
+      await state.selectNode(state.treeData.value[0]!)
+      pageFiles.files.set('demo/rule.json','[]')
+      pageFiles.files.set('demo/pagedata.json','{"dataSetName":"TestDS","tables":{}}')
+      pageFiles.files.set('demo/script.js','before')
+      pageFiles.files.set('demo/style.css','')
+      await ensureDevStateActivePageLoaded(state)
+      const view = await state.loadPageToolFileDataView({pageId:'demo',fileName:'script.js'})
+      const row = view.currentRow, id = row && view.getPkKey(row)
+      if (id === null || id === undefined || !view.dataSet) throw new Error('missing original working file')
+      await view.editRowById(id,{text:'submitted'})
+      state.stagePageToolFileDataView({pageId:'demo',fileName:'script.js',text:'submitted'})
+      const active = ref<PageToolFileName>('script.js')
+      const editorScope = scope.run(() => effectScope())!
+      const editor = editorScope.run(() => useDevFileEditor(state,active))!
+      pageFiles.upload.mockRejectedValueOnce(markFileMutationMayHaveApplied(Error('lost')))
+      await editor.save().catch(() => false)
+      expect(view.hasUnconfirmedSave).toBe(true)
+      await expect(editor.save()).resolves.toBe(false)
+      expect(editor.retryableUnconfirmed.value).toBe(true)
+      const retry = vi.spyOn(view,'retrySourceWriteAttempt')
+      const call = editor.retryUnconfirmed()
+      if (mode === 'dispose') editorScope.stop()
+      else if (mode !== 'current') active.value = 'style.css'
+      if (mode === 'roundtrip') active.value = 'script.js'
+      await call.catch(() => undefined)
+      expect(retry).toHaveBeenCalledTimes(mode === 'current' ? 1 : 0)
+      expect(pageFiles.files.get('demo/script.js')).toBe(mode === 'current' ? 'submitted' : 'before')
+      expect(view.hasUnconfirmedSave).toBe(mode !== 'current')
     } finally {scope.stop()}
   })
 

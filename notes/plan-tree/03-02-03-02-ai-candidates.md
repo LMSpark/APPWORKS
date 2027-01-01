@@ -68,7 +68,7 @@
 
 **输入与注册**　[任务注册前](../../src/services/ai/agent-workflow-bindings.ts#L479)固定业务、模型、实例和消息字段，禁止跨任务复用。[页面设计任务](../../src/services/page-design/page-design-ai-runner.ts#L230)固定本次输入。对照[策划提示词](../../src/services/ai/agent-workflow-bindings.ts#L439)、审批及冻结的工具输入，按[同键替换](../../tests/app/services/project-planning/grouped-planning-contract.test.ts#L814)逐项改变项目、节点、附件、场景和标题，任一不符均拒绝沿用原决定。
 
-**页面与绑定**　[规则引用检查](../../src/services/page-design/page-tool-call.ts#L70)核场景、模型、命名视图与输出字段。[原候选检查](../../src/services/page-design/page-design-ai-runner.ts#L533)保留绑定冲突及待核场景。[补齐场景](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1043)或更改组件版本后复核发布依据。未执行、失败和本次通过分开记录。
+**页面与绑定**　[规则引用检查](../../src/services/page-design/page-tool-call.ts#L70)核场景、模型、命名视图与输出字段。[原候选检查](../../src/services/page-design/page-design-ai-runner.ts#L533)保留绑定冲突及待核场景。[补齐场景](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1081)或更改组件版本后复核发布依据。未执行、失败和本次通过分开记录。
 
 **会话与原次**　[工具审批](../../src/services/project-planning/project-planning-ai-runner.ts#L641)与[策划工具会话](../../src/services/project-planning/project-planning-ai-runner.ts#L617)限本次调用。核[并行策划](../../tests/app/services/project-planning-ai-runner.test.ts#L1327)、换人、切域及迟回。按原工具组逐项核消息、原命令和后续答复。文件、场景、蓝图各按自身回执复核。[原场景结算](../../packages/spark-project-model/src/scenario/scenario-definition-save.ts#L132)覆盖[部分确认](../../tests/app/services/page-design-inline-delivery.test.ts#L822)和[回执丢失后续核](../../tests/app/services/page-design-inline-delivery.test.ts#L698)。禁止从同值、提示或空结果推断成功。
 

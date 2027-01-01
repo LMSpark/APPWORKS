@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {prepareExcelBatch,prepareExcelTarget,prepareInspectionReview,describeExcelImport,verifyExcelImportRecords,readExcelTargetPage,prepareExcelRuleTrial,createSingleExportLayout,readSingleExportLayout,readExcelLayoutPreview,PdfInspectionTaskEvidence,validatePdfRuleConfig,validateSingleExportLayout} from '../index'
+import {prepareExcelBatch,prepareExcelTarget,prepareInspectionReview,describeExcelImport,verifyExcelImportRecords,readExcelTargetPage,prepareExcelRuleTrial,createSingleExportLayout,readSingleExportLayout,readExcelLayoutPreview,PdfInspectionRecoveryJournal,PdfInspectionTaskEvidence,validatePdfRuleConfig,validateSingleExportLayout} from '../index'
 
 it('requires a scalar id of an earlier rule, never a coerced array',()=>{
   const rule={type:'DB_EXISTS',database:{}}
@@ -10,6 +10,31 @@ it('requires a scalar id of an earlier rule, never a coerced array',()=>{
 
 it('does not replace a broken spreadsheet layout with a blank layout',()=>{
   expect(()=>validateSingleExportLayout('{')).toThrow()
+})
+
+it('按原请求结清时不读取或覆盖同域的损坏定位',()=>{
+  const values=new Map<string,string>()
+  const storage={
+    get length(){return values.size},
+    key:(i:number)=>[...values.keys()][i]??null,
+    getItem:(key:string)=>values.get(key)??null,
+    setItem:(key:string,value:string)=>{values.set(key,value)},
+    removeItem:(key:string)=>{values.delete(key)},
+  }
+  const journal=new PdfInspectionRecoveryJournal({storage,
+    owner:{enterpriseId:'T',enterpriseShortName:'tenant',actorId:'U',applicationId:'APP',scenarioId:'PDF'},
+    resolveUrl:id=>'/pdf?pdfInspectionRequestId='+id})
+  const first=journal.begin('REQ_A')
+  journal.begin('REQ_B')
+  const damaged=storage.key(1)
+  if(!damaged)throw Error('缺少第二条定位')
+  storage.setItem(damaged,'{')
+  expect(journal.findPending('REQ_A')).toEqual(first)
+  journal.settle(first)
+  expect(journal.findPending('REQ_A')).toBeUndefined()
+  expect(()=>journal.findPending('REQ_B')).toThrow()
+  expect(()=>journal.pending()).toThrow()
+  expect(storage.getItem(damaged)).toBe('{')
 })
 
 it('rejects both directions of a conflicting task pair without reserving either unused key',()=>{

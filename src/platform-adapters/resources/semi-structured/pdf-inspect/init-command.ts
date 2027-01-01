@@ -421,7 +421,7 @@ function settleRecoveredPdfInspection(proof:RecoveryProof,resolveUrl:InitInput['
     assertCurrent()
     proof.assertCurrent()
     const journal = proof.binding.openJournal(resolveUrl)
-    const pointer = journal.pending().find(item => item.requestId === proof.requestId)
+    const pointer = journal.findPending(proof.requestId)
     assertCurrent()
     proof.assertCurrent()
     if (!pointer) return {state: 'not-pending'}

@@ -111,7 +111,7 @@ it('refuses distinct upload keys sharing one ACK path before recording or sendin
  }finally{upload.mockRestore();bytes.mockRestore();dataSet.destroy()}
 })
 
-it('owns cold recovery proof before separately settling an original request journal',async()=>{
+it.each([false,true])('owns cold recovery proof before separately settling an original request journal, damaged sibling %s',async damaged=>{
  const requestId='REQ',recoveryUrl=`/pdf?pdfInspectionRequestId=${requestId}`
  window.localStorage.clear()
  const journal=new PdfInspectionRecoveryJournal({storage:window.localStorage,
@@ -148,9 +148,17 @@ it('owns cold recovery proof before separately settling an original request jour
   await expect(recoverPdfInspectionTask({dataSet,requestId,resolveUrl:()=>recoveryUrl,assertCurrent:()=>{}})).rejects.toMatchObject({reason:'unavailable'})
   expect(journal.pending()).toHaveLength(1)
   configId='RULE'
+  const key=window.localStorage.key(0)
+  if(!key||!key.endsWith(':REQ'))throw Error('缺少原请求定位')
+  const sibling=key+'_OTHER'
+  if(damaged)window.localStorage.setItem(sibling,'{')
   const recovered=await recoverPdfInspectionTask({dataSet,requestId,resolveUrl:()=>recoveryUrl,assertCurrent:()=>{}})
   expect(recovered.journal).toEqual({state:'settled'})
-  expect(journal.pending()).toEqual([])
+  expect(window.localStorage.getItem(key)).toBeNull()
+  if(damaged){
+   expect(window.localStorage.getItem(sibling)).toBe('{')
+   expect(()=>journal.pending()).toThrow()
+  }else expect(journal.pending()).toEqual([])
   expect(http.calls.map(call=>call.url)).toEqual([
    '/api/File/inspect/recover','/api/File/inspect/recover','/api/File/inspect/recover','/api/File/inspect/recover','/api/File/inspect/recover',
   ])

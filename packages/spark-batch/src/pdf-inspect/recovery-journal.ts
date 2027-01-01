@@ -72,18 +72,28 @@ export class PdfInspectionRecoveryJournal{
  assertCurrent(pointer:PdfInspectionRecoveryPointer):void{
   if(this.input.storage.getItem(this.key(pointer))!==this.text(pointer))throw Error('PDF_RECOVERY_UNCONFIRMED: 原恢复定位尚未核定')
  }
+ /** 已按原请求回读成功时，只核本人的这一条定位。其他请求即使损坏也不参与本次清理。 */
+ findPending(requestId:string):PdfInspectionRecoveryPointer|undefined{
+  identity(requestId)
+  const key=this.prefix+requestId
+  const raw=this.input.storage.getItem(key)
+  return raw===null?undefined:this.decode(key,raw)
+ }
  /** 仅返回该拥有者的待核定位，拒绝损坏记录，不把空结果解释为任务未执行。 */
  pending():readonly PdfInspectionRecoveryPointer[]{
   const keys=Array.from({length:this.input.storage.length},(_,index)=>this.input.storage.key(index)).filter((key):key is string=>key?.startsWith(this.prefix)===true)
   return keys.map(key=>{
    const raw=this.input.storage.getItem(key)
    if(raw===null)throw Error('PDF_RECOVERY_CHANGED')
+   return this.decode(key,raw)
+  })
+ }
+ private decode(key:string,raw:string):PdfInspectionRecoveryPointer{
    const value:unknown=JSON.parse(raw)
    if(!isRecord(value)||Object.keys(value).length!==3||value['version']!==1||typeof value['requestId']!=='string'||typeof value['recoveryUrl']!=='string')throw Error('PDF_RECOVERY_INVALID')
    const pointer=Object.freeze({version:1 as const,requestId:value['requestId'],recoveryUrl:value['recoveryUrl']})
    if(this.key(pointer)!==key||this.text(pointer)!==raw)throw Error('PDF_RECOVERY_INVALID')
    return pointer
-  })
  }
  /** 调用者先核原DataSet接纳回执/Recover证明，或资源明确证明从未派发；清理失败不能重init。 */
  settle(pointer:PdfInspectionRecoveryPointer):void{

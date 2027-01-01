@@ -169,6 +169,20 @@ it('核对原行、模板、存储目录和再读字节，换行、换件或换�
     const proof=result.verify('a'.repeat(64),'T')
     expect(result.record(proof,'T')).toMatchObject({rowId:'O1',reportId:'R1',version:'V1',fileName:'O1.pdf',receipt:JSON.stringify(proof)})
     expect(()=>captureReportOutput(order,source,{...scope,scopeHash:'f'.repeat(64)}).verify(proof.sha256,'T',proof)).toThrow('已变化')
+    const reopened=captureReportOutput({...order,original:proof},source,scope)
+    const changed={...proof,sha256:'b'.repeat(64)}
+    expect(()=>reopened.verify(changed.sha256,'T')).toThrow('已变化')
+    expect(()=>reopened.verify(changed.sha256,'T',changed)).toThrow('已变化')
+    expect(()=>reopened.record(changed,'T')).toThrow('原出件')
+    expect(reopened.verify(proof.sha256,'T')).toEqual(proof)
+    expect(reopened.record(proof,'T').sha256).toBe(proof.sha256)
+    const extended={...proof,extra:'非交付字段'}
+    expect(JSON.parse(reopened.record(extended,'T').receipt)).toEqual(proof)
+    const mutable={...proof}
+    const captured=captureReportOutput({...order,original:mutable},source,scope)
+    mutable.sha256=changed.sha256
+    expect(()=>captured.verify(mutable.sha256,'T',mutable)).toThrow('已变化')
+    expect(()=>captured.record(mutable,'T')).toThrow('原出件')
     const other=captureReportOutput({...order,outputId:crypto.randomUUID()},source,scope)
     expect(other.data.savePath).not.toEqual(result.data.savePath)
     expect(()=>other.accept(response,'tenant')).toThrow()

@@ -279,7 +279,7 @@
 | 03-07-07-02-02 | 03-07-07-02-02 | 16 | [核表单前置](plan-tree/03-07-07-02-decision-tracking.md#03-07-07-02-02)　决定动作获得有效办理条件 | - | 1 | 已验 |
 | 03-07-07-02-03 | 03-07-07-02-03 | 16 | [提交本人决定](plan-tree/03-07-07-02-decision-tracking.md#03-07-07-02-03)　流程执行方取得原决定和分项状态 | 03-07-07-02-01 03-07-07-02-02 | 1 | 外部 |
 | 03-07-07-02-04 | 03-07-07-02-04 | 16 | [双方查证](plan-tree/03-07-07-02-decision-tracking.md#03-07-07-02-04)　原业务按已生效决定继续。审批服务方补决定、生效人和后继任务键；恢复双会话按同键独立查收并核并发。 | - | 1 | 外部 |
-| 03-07-08-01 | 03-07-08-01 03-07-08-03 | 15 | [明确报表与导出合同](plan-tree/03-07-08-capability-reporting.md#03-07-08-01)　接收人可独立打开与原请求对应的产物<br>[验证实际使用](plan-tree/03-07-08-capability-reporting.md#03-07-08-03)　区分零值与未知总数，样本与授权范围相符 | - | 3 | 待办 |
+| 03-07-08-01 | 03-07-08-01 03-07-08-03 | 15 | [明确报表与导出合同](plan-tree/03-07-08-capability-reporting.md#03-07-08-01)　接收人可独立打开与原请求对应的产物<br>[验证实际使用](plan-tree/03-07-08-capability-reporting.md#03-07-08-03)　区分零值与未知总数，样本与授权范围相符 | - | 3 | 外部 |
 | 03-07-08-02-01 | 03-07-08-02-01 | 15 | [选择模板](plan-tree/03-07-08-02-report-output.md#03-07-08-02-01)　使用人确认输出口径 | - | 3 | 已验 |
 | 03-07-08-02-02 | 03-07-08-02-02 | 15 | [生成正式成果](plan-tree/03-07-08-02-report-output.md#03-07-08-02-02)　接收人按本次任务取得目标版本 | - | 3 | 已验 |
 | 03-07-08-02-03 | 03-07-08-02-03 | 15 | [交付与再访问](plan-tree/03-07-08-02-report-output.md#03-07-08-02-03)　下游独立打开确认内容 | - | 3 | 已验 |
@@ -4672,6 +4672,12 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 ### 2027-01-01 · 工作令 03-07-03-01 报表和版本管理及模板预览正式导出定向复核
 - 03-07-03-01 [整表删除确认](../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L771)时，改名、换应用、启用版本切换、目录消失或撤权原先仍提交。单版本标记后兄弟版本换属也未拦截。改后六例零提交，仅排序变化时正常。原批五文件 168 项覆盖正常、明确拒绝、结果未知和回读偏离。维护人与使用方可按原键回查版本，正式服务并发、当前人权限和独立使用方读取仍待补证。 [证据](../src/views/features/integration/report/ui/report-management-page.vue#L124) [版本证据](../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L805)
 - 03-07-03-02 [损坏的成果摘要](../tests/runtime/application/report/business-file-host.test.ts#L127)原先仍触发摘要或文件读取，改后两例零读取且未重新出件。三文件内存候选 139 项通过。正式合同仅登记 POST /api/File/report/export 的路径文件名回包没有 ReportHost 已发布模板版本预览授权导出任务键生成终态产物版本查询或接收方独立打开证据暂不增加适配器接收方及报表服务方待补正式合同和原产物 [证据](../src/platform-adapters/resources/integration/report/output-command.ts#L102) [输出证据](../tests/runtime/application/report/business-file-host.test.ts#L43) [接口合同](../backend-api-contracts/endpoints.ts#L1003)
+工程状态：外部。
+
+<a id="appworks-order-03-07-08-01-20270101-411"></a>
+### 2027-01-01 · 工作令 03-07-08-01 报表与导出合同及实际使用定向核验
+- 03-07-08-01 [原件核验反例](../packages/spark-report/src/tests/report.test.ts#L172)原先漏传旧证据可接受替换摘要。改后复核和登记均拒绝换件，补传或改写证据不能代替原次。已按原报表键独立读取报表头、所属应用、完整版本集合和唯一启用版本，接收方为报表交付负责人及业务调用方；本地页面和包内合同均核对版本键、RptID归属、模型引用、完整总数和原请求范围，正式模板版本、预览授权、任务终态、产物版本及接收方独立打开仍待报表服务方和业务使用方提供 [证据](../packages/spark-report/src/output-source.ts#L39) [包内证据](../packages/spark-report/src/tests/report.test.ts#L18) [页面证据](../tests/runtime/application/report/report-management-page.create-and-recovery.test.ts#L452)
+- 03-07-08-03 已按同一原业务行和授权范围复核正常出件、明确拒绝、结果未知、撤权、换行、换版、坏摘要、零值与未知总数区分，接收方为业务使用方；原复核根宿主报表聚焦三文件139项、包内合同13项、数据分页完整性78项、包类型检查和静态检查均通过，未访问正式服务，不能据此确认正式产物内容、独立打开或撤权后的真实访问 [证据](../tests/runtime/application/report/business-file-host.test.ts#L43) [接收反例](../tests/runtime/application/report/report-management-page.create-and-recovery.test.ts#L496) [总数证据](../packages/spark-data/src/tests/query/pagination/complete-result.test.ts#L90)
 工程状态：外部。
 
 <a id="appworks-order-03-07-04-01-20270101-401"></a>

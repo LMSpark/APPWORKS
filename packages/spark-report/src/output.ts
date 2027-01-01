@@ -63,6 +63,7 @@ export function captureReportOutput(order:ReportOutputOrder, source:Awaited<Retu
     !['docx','pdf','html','txt'].includes(format)) throw Error('出件键、格式或存储范围无效')
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(outputId) ||
       (order.original && order.original.outputId!==outputId)) throw Error('原出件目录标识无效')
+  const expected = order.original && Object.freeze({...order.original})
   const original = view.captureReadRow(row,[scope.key])
   const check = () => {
     order.assertCurrent()
@@ -77,6 +78,8 @@ export function captureReportOutput(order:ReportOutputOrder, source:Awaited<Retu
   const data = Object.freeze({rowid:rowId,reportid:reportId,saveType,savePath:`${savePath}/${outputId}`,format,isCrossEnt:false})
   if (!/^[0-9a-f]{64}$/.test(scope.scopeHash)) throw Error('模型及关联范围摘要无效')
   const identity = JSON.stringify([source.appId,source.model,scope.modelId,scope.key,version,scope.scopeHash,data])
+  const matches = (proof:ReportFileEvidence|undefined, hash:string, tenantId:string) =>
+    proof === undefined || (proof.outputId===outputId && proof.identity===identity && proof.tenantId===tenantId && proof.sha256===hash)
   return {
     check, data, fileName, identity,
     accept(result:Readonly<Record<string,unknown>>, tenant:string) {
@@ -89,14 +92,15 @@ export function captureReportOutput(order:ReportOutputOrder, source:Awaited<Retu
     /** 只交付本次的已验身份与摘要，不把查询凭据带入接收视图。 */
     record(evidence: ReportFileEvidence, tenantId:string) {
       check()
-      if (!tenantId || evidence.outputId!==outputId || evidence.tenantId !== tenantId || evidence.identity !== identity || !/^[0-9a-f]{64}$/.test(evidence.sha256)) {
+      if (!tenantId || !matches(evidence,evidence.sha256,tenantId) || !matches(expected,evidence.sha256,tenantId) || !/^[0-9a-f]{64}$/.test(evidence.sha256)) {
         throw Error('成果证据不属于原出件')
       }
-      return Object.freeze({rowId,reportId,version,fileName,sha256:evidence.sha256,receipt:JSON.stringify(evidence)})
+      const receipt:ReportFileEvidence = {outputId,identity,tenantId,sha256:evidence.sha256}
+      return Object.freeze({rowId,reportId,version,fileName,sha256:receipt.sha256,receipt:JSON.stringify(receipt)})
     },
     verify(hash:string, tenantId:string, previous?:ReportFileEvidence): ReportFileEvidence {
       check()
-      if (!tenantId || !/^[0-9a-f]{64}$/.test(hash) || (previous && (previous.outputId!==outputId || previous.tenantId !== tenantId || previous.identity !== identity || previous.sha256 !== hash))) {
+      if (!tenantId || !/^[0-9a-f]{64}$/.test(hash) || !matches(expected,hash,tenantId) || !matches(previous,hash,tenantId)) {
         throw Error('原报表文件、目录或内容已变化')
       }
       return Object.freeze({outputId,identity,tenantId,sha256:hash})

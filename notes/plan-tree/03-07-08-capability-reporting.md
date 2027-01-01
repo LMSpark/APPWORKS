@@ -46,6 +46,10 @@
 
 [列表异常](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L1043)、[删除后原键仍在](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L1074)及[漏读与恢复](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L1099)为本地验证。正式预览、模板适用性、获准过滤、服务执行及产物引用沿用[报表服务缺口](03-07-03-reports.md#验收标准)。服务方交付合同后，同一模板版本、数据空间和权限范围下分别核预览限制、原请求任务、全量授权统计和产物版本，独立重开后再验撤权。通用 Excel 端点不能证明 ReportHost 已接入。
 
+2027-01-01 第 411 批（明确报表与导出合同、验证实际使用，目录版本、授权范围与接收边界）。[重开核验](../../packages/spark-report/src/output.ts#L66)固定原出件证据。复核不得漏核原摘要，登记只交付原目录键、归属、执行范围和摘要。[报表来源读取](../../packages/spark-report/src/output-source.ts#L39)按原报表键独立核报表头、唯一启用版本、所属应用和模型，版本范围要求完整结果、已报告总数、原生键唯一及唯一启用状态；[业务出件入口](../../src/platform-adapters/resources/integration/report/business-output.ts#L51)只接收当前业务行和原应用的唯一完整读取。[出件证据](../../packages/spark-report/src/output.ts#L55)固定业务行、报表键、版本、模型关系摘要、格式和独立目录，正式回执与摘要不符时拒收，旧成果只读不重发。
+
+包内合同、页面实际调用和数据分页反例分别通过，覆盖正常出件、明确拒绝、结果未知、撤权、原行变化、版本变化、零值与未知总数的完整性区分；本批未访问正式服务，未写入业务数据，接收人仍不能独立打开正式原产物。正式恢复需由报表服务方提供已发布模板版本、预览授权、导出任务终态、产物版本及独立打开凭据，再由业务使用方按同一授权范围重开并核样本、总数和撤权结果。
+
 ## 异常与恢复
 
 生成已确认时只恢复读取，缺产物另查原任务。报表交付负责人记录受影响对象和原版本，补齐依据后从原消费入口复验。

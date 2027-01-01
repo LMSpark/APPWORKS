@@ -2840,22 +2840,19 @@ setTreeConfig(treeConfig: TreeConfig): void {
 
     /** 导出视图元数据，远端查询行不随配置复制，本地行排除计算列和权限传输字段。 */
 toJson(): ViewMetadata {
-    const serializedRows = this._holdsRemoteRows()
-      ? []
-      : this.rows.map((row) => dataRowFromPartial(withoutPermissionWireFields(this.stripComputedColumns(row))))
-
     const result: ViewMetadata = {
       tableName: this.tableName,
       viewId: this.viewId,
       page: this.page,
       pageSize: this.pageSize,
-      rows: serializedRows,
+      autoCurrentFirst: this.autoCurrentFirst,
+      rows: this._holdsRemoteRows()
+        ? []
+        : this.rows.map((row) => dataRowFromPartial(withoutPermissionWireFields(this.stripComputedColumns(row)))),
     }
     if (this.scopeFilter !== undefined) result.scopeFilter = this.scopeFilter
     if (this.filterExpression !== undefined) result.filterExpression = this.filterExpression
     if (this.sortExpression !== undefined) result.sortExpression = this.sortExpression
-    // 布尔必须显式写出：省略 false 会在重新加载后回到默认 true
-    result.autoCurrentFirst = this.autoCurrentFirst
     // 省略的默认首选只用于定位，序列化不能把它升级为显式级联输入。
     if (this.autoSelectFirstConfigured || !this.autoSelectFirst) result.autoSelectFirst = this.autoSelectFirst
     if (this.treeConfig !== undefined) result.treeConfig = this.treeConfig

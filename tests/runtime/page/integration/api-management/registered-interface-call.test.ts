@@ -2,7 +2,7 @@
 import {afterEach,expect,it,vi} from 'vitest'
 import {DataSpaceRuntimeApi,DataSet,DataViewFilterCodec,DataViewFilterLocal,RequestState,bindDataSetCommandSubmit} from '@spark-appworks/spark-data'
 import type {DataSpaceDesignApi} from '@/platform-adapters/api'
-import {RegisteredInterfaceCallResource} from '@/platform-adapters/resources/integration/api-management/registered-interface-call-resource'
+import {RegisteredInterfaceCallResource,currentInterfaceReceipt} from '@/platform-adapters/resources/integration/api-management/registered-interface-call-resource'
 import {HttpClientBase,isRecord,type HttpResponse,type RequestConfig} from '@spark-appworks/spark-utils'
 
 type Row=Record<string,string>
@@ -70,6 +70,26 @@ async function fixture(configure:(http:InterfaceHttp)=>void=()=>undefined,assert
  return{interfaces,parameters,command,http,binding,headers,select,save:()=>ds.saveChanges({views:[{tableName:'InterfaceCallRequest',viewId:'default'}]})}
 }
 
+it('同轮恢复原值不能复活已失效的采样，迟到的旧证明不影响新调用',async()=>{
+ const f=await fixture()
+ const run=async()=>{
+  await f.command.addRow({interfaceId:'I1',resultFilter:'$.data'})
+  await f.save()
+  f.command.setCurrentRow(f.command.rows.at(-1)!)
+  const proof=currentInterfaceReceipt(f.command)
+  if(!proof)throw Error('未取得原调用证明')
+  return proof
+ }
+ const first=await run()
+ f.parameters.updateEditingValue('A','testvalue','changed')
+ f.parameters.updateEditingValue('A','testvalue','wuhan')
+ expect(currentInterfaceReceipt(f.command)).toBeUndefined()
+ expect(f.http.calls).toHaveLength(1)
+ const second=await run()
+ expect(()=>first.assertCurrent()).toThrow()
+ expect(currentInterfaceReceipt(f.command)).toBe(second)
+ expect(f.http.calls).toHaveLength(2)
+})
 it('calls a json interface once with current test values and keeps the output text as the receipt',async()=>{
  const f=await fixture()
  f.parameters.updateEditingValue('A','testvalue','beijing')

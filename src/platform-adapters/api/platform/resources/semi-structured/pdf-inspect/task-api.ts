@@ -269,7 +269,7 @@ export class PdfInspectionApi{
  async init(input:PdfInspectionInitInput,onAttempt?:(started:boolean)=>void):Promise<PdfInspectionInitReceipt>{
   id(input.requestId);id(input.configId)
   if(!input.files.length||new Set(input.files.map(f=>id(f.fileId))).size!==input.files.length)throw Error('PDF_INSPECTION_INPUT: 文件为空或身份重复')
-  for(const file of input.files){text(file.appType);text(file.filePath)}
+  for(const source of input.files){text(source.appType);text(source.filePath)}
   const original=structuredClone(input)
   const result=version(await this.request('init',original,onAttempt))
   if((Object.hasOwn(result,'requestId')&&result['requestId']!==original.requestId)||

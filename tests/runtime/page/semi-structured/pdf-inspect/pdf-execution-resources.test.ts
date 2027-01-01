@@ -150,7 +150,7 @@ it.each([false,true])('owns cold recovery proof before separately settling an or
   configId='RULE'
   const key=window.localStorage.key(0)
   if(!key||!key.endsWith(':REQ'))throw Error('缺少原请求定位')
-  const sibling=key+'_OTHER'
+  const sibling=`${key}_OTHER`
   if(damaged)window.localStorage.setItem(sibling,'{')
   const recovered=await recoverPdfInspectionTask({dataSet,requestId,resolveUrl:()=>recoveryUrl,assertCurrent:()=>{}})
   expect(recovered.journal).toEqual({state:'settled'})

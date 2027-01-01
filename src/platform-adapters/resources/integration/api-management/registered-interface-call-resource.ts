@@ -95,7 +95,7 @@ export class RegisteredInterfaceCallResource{
     if(typeof id!=='string'||!id||intents.has(id)||command.hasUnconfirmedSave)throw Error('INTERFACE_CALL_CAPTURE: 原调用未处理或命令身份重复')
     if(typeof interfaceId!=='string'||!interfaceId)throw Error('INTERFACE_CALL_CAPTURE: 缺少接口身份')
     const filter=text(row['resultFilter']).trim()||'$'
-    receipts.delete(command)
+    receipts.get(command)?.release()
     intents.set(id,{interfaceId,...captureRequest(this.input,interfaceId,filter),attempt:new DataSetCommandAttempt()})
    },
    submit:async row=>{
@@ -115,7 +115,18 @@ export class RegisteredInterfaceCallResource{
      intent.result=typeof value==='string'?value:JSON.stringify(value===undefined?null:value,null,2)
      intent.attempt.confirm()
      const commandId=row['commandId']
-     const confirmed={result:intent.result,assertCurrent:()=>{
+     // 同一轮编辑可能先改后还原，不能等页面下一次渲染才判断原结果能否采用。
+     const release=()=>{
+      if(receipts.get(command)!==confirmed)return
+      receipts.delete(command)
+      interfaces.events.off('editingChanged',checkInput)
+      parameters.events.off('editingChanged',checkInput)
+      command.events.off('disposing',release)
+     }
+     const checkInput=()=>{
+      try{intent.assertRead()}catch{release()}
+     }
+     const confirmed={result:intent.result,release,assertCurrent:()=>{
       const current=command.currentRow
       try{
        guard()
@@ -123,10 +134,17 @@ export class RegisteredInterfaceCallResource{
        if(receipts.get(command)===confirmed&&!command.hasUnconfirmedSave&&current
         &&current['commandId']===commandId&&current['interfaceId']===intent.interfaceId
         &&current['result']===intent.result&&command.fieldAccess(current,'result').read==='visible')return
-      }catch(cause){throw Error('原调用结果已失效，请核对当前输入',{cause})}
-      throw Error('原调用结果已失效，请核对当前输入')
+       throw Error('原命令行或读取权限已变化')
+      }catch(cause){
+       release()
+       throw Error('原调用结果已失效，请核对当前输入',{cause})
+      }
      }}
+     receipts.get(command)?.release()
      receipts.set(command,confirmed)
+     interfaces.events.on('editingChanged',checkInput)
+     parameters.events.on('editingChanged',checkInput)
+     command.events.on('disposing',release)
      return receipt(row,intent)
     }catch(cause){
      if(!intent.attempt.isDispatched())throw cause
@@ -155,7 +173,8 @@ export type InterfaceReceipt=Readonly<{
   /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
   assertCurrent():void
 }>
-const receipts=new WeakMap<DataView,InterfaceReceipt>()
+type ActiveReceipt=InterfaceReceipt & Readonly<{release:()=>void}>
+const receipts=new WeakMap<DataView,ActiveReceipt>()
 
 /** 原执行域、输入查询、编辑值和当前命令必须同时对应，旧回执仍留在原命令行。 */
 export function currentInterfaceReceipt(command:DataView):InterfaceReceipt|undefined{

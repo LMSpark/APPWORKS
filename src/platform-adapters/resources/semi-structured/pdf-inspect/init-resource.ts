@@ -81,17 +81,17 @@ export class PdfInspectionInitResource{
     assertReady()
     // 未提供传输信号时保守按未知处理。只有明确尚未发送，才允许继续原草稿。
     captured.mayHaveDispatched=true
-    let notSent=false
+    const attempt={notSent:false}
     try{
      const accepted=await this.input.api.init(structuredClone(captured.prepared.input),started=>{
       if(started)assertReady()
-      notSent=!started
+      attempt.notSent=!started
      })
      guard()
      tasks.confirm(captured.prepared.input.requestId,accepted.inspectJobId)
      return receipt(captured,accepted)
     }catch(error){
-     if(notSent){captured.mayHaveDispatched=false;throw error}
+     if(attempt.notSent){captured.mayHaveDispatched=false;throw error}
      throw new Unconfirmed('PDF核验接纳未确认，请仅核验原requestId')
     }
    },

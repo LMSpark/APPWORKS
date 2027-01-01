@@ -776,6 +776,12 @@ describe('native data-space design entry', () => {
     for (const [table, viewId] of [['OrdersAlias', 'shared'], ['CustomersAlias', 'shared'], ['OrdersAlias', 'default']]) {
       expect((await runtime.getView(table!, viewId!)!.loadFromServer()).success).toBe(true)
     }
+    const customers = runtime.getView('CustomersAlias', 'shared')!
+    expect(customers.selectionExplicit).toBe(false)
+    await runtime.refreshFieldCascade({tableName: 'OrdersAlias', viewId: 'default', field: 'parentId'})
+    expect(f.requests.some(request => isRecord(request.data) && JSON.stringify(request.data).includes('"Name":"selectedIds","Value":[]'))).toBe(true)
+    expect(f.requests.some(request => isRecord(request.data) && JSON.stringify(request.data).includes('"Name":"selectedIds","Value":["C1"]'))).toBe(false)
+    customers.setSelectedRows(customers.rows.filter(row => row['rowid'] === 'C1'))
     expect(await runtime.refreshFieldCascade({tableName: 'OrdersAlias', viewId: 'default', field: 'parentId'}))
       .toMatchObject({status: 'ready', valueStatus: 'valid', options: [{rowid: 'C1'}]})
     expect(runtime.getView('OrdersAlias', 'default')!.getEditingRow('O1')?.['parentId']).toBe('C1')

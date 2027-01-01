@@ -93,7 +93,7 @@
 
 #### 2027-01-01 · 登记能力与核渠道范围定向复核
 
-- 03-07-09-02-01 [确认期间修改后还原](../tests/runtime/page/api-provider/api-pages.interface.test.ts#L1054)时旧确认零派发、零暂存，再次确认只派发一次。接口登记命令和页面消费者的正常调用、输入不可读或变化、结果未知、样本复用及无效输出样本拒绝反例通过，已确认回执不重复派发；接收方为外部服务负责人并交接运行保障与故障恢复，正式操作许可、版本、副作用范围、原请求外部操作关联和接收记录待服务方提供，恢复首项为原执行域只查原请求 [证据](../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L73)
+- 03-07-09-02-01 [确认期间修改后还原](../tests/runtime/page/api-provider/api-pages.interface.test.ts#L1059)时旧确认零派发、零暂存，再次确认只派发一次。接口登记命令和页面消费者的正常调用、输入不可读或变化、结果未知、样本复用及无效输出样本拒绝反例通过，已确认回执不重复派发；接收方为外部服务负责人并交接运行保障与故障恢复，正式操作许可、版本、副作用范围、原请求外部操作关联和接收记录待服务方提供，恢复首项为原执行域只查原请求 [证据](../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L93)
 - 03-07-09-02-02 [同页及跨页冲突](../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L425)由[账号关联页](../src/views/features/integration/mp-open/ui/my-miniapp-relations.vue#L63)拒收，重读单条后恢复，其他视图保留原证明。新增反例 4 项。两项旧确认各误派发一次，另两项冲突绑定误收。修正后内存候选取样 7 项、账号关联等 48 项通过。6 文件类型诊断通过。正式定向与根编译按本令执行记录核对。未派发实服操作。账号目录与关联页按账号键、渠道和部署键独立读取，分页重开、跨账号或渠道不符、缺失渠道、非唯一部署及运行绑定状态反例通过；接收方为外部服务负责人并交接运行保障与故障恢复，两个企业同应用的正式账号安装模板版本和运行绑定回读待服务方提供，恢复首项为按各自登录域冷开原入口 [证据](../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L140)
 工程状态：外部。
 
@@ -283,7 +283,7 @@
 | 03-07-08-02-01 | 03-07-08-02-01 | 15 | [选择模板](plan-tree/03-07-08-02-report-output.md#03-07-08-02-01)　使用人确认输出口径 | - | 3 | 已验 |
 | 03-07-08-02-02 | 03-07-08-02-02 | 15 | [生成正式成果](plan-tree/03-07-08-02-report-output.md#03-07-08-02-02)　接收人按本次任务取得目标版本 | - | 3 | 已验 |
 | 03-07-08-02-03 | 03-07-08-02-03 | 15 | [交付与再访问](plan-tree/03-07-08-02-report-output.md#03-07-08-02-03)　下游独立打开确认内容 | - | 3 | 已验 |
-| 03-07-09-01 | 03-07-09-01 03-07-09-03 | 14 | [明确外部服务接入合同](plan-tree/03-07-09-capability-integration.md#03-07-09-01)　页面或下一流程取得可使用的原请求结果<br>[验证实际使用](plan-tree/03-07-09-capability-integration.md#03-07-09-03)　原结果只关联原企业和调用，实际使用独立取证 | - | 3 | 待办 |
+| 03-07-09-01 | 03-07-09-01 03-07-09-03 | 14 | [明确外部服务接入合同](plan-tree/03-07-09-capability-integration.md#03-07-09-01)　页面或下一流程取得可使用的原请求结果<br>[验证实际使用](plan-tree/03-07-09-capability-integration.md#03-07-09-03)　原结果只关联原企业和调用，实际使用独立取证 | - | 3 | 外部 |
 | 03-07-09-02-01 | 03-07-09-02-01 03-07-09-02-02 | 14 | [登记能力](plan-tree/03-07-09-02-external-outcomes.md#03-07-09-02-01)　建设人获得可使用的操作说明<br>[核渠道范围](plan-tree/03-07-09-02-external-outcomes.md#03-07-09-02-02)　应用取得本次许可的执行目标 | - | 3 | 外部 |
 | 03-07-09-02-03 | 03-07-09-02-03 03-07-09-02-04 | 14 | [派发与跟踪](plan-tree/03-07-09-02-external-outcomes.md#03-07-09-02-03)　运维人能查原次终态<br>[交付外部结果](plan-tree/03-07-09-02-external-outcomes.md#03-07-09-02-04)　原应用按真实状态续办 | 03-07-09-02-01 | 3 | 待办 |
 | 04-01-01 | 04-01-01 04-01-02 | 20 | [页面设计与形式选择](plan-tree/04-01-design.md#04-01-01)　交发布人正式页面引用和各自来源，调用者核实际版本<br>[预览与发布](plan-tree/04-01-design.md#04-01-02)　启用方核实际版本、来源与依赖，再由新调用验证生效内容 | - | 7 | 已验 |
@@ -4682,8 +4682,8 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 
 <a id="appworks-order-03-07-04-01-20270101-401"></a>
 ### 2027-01-01 · 工作令 03-07-04-01 接口定义和执行定向核验
-- 03-07-04-01 [参数名回归](../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L270)中，正文和表单原先都漏传与对象内置属性同名的字段。改后均按原名交付一次，重名零派发，两文件内存候选 187 项通过。原验证的正常路径由[登记接口传输](../src/platform-adapters/api/platform/resources/integration/registered-interface-call-api.ts#L37)按 Body 或 FormData 发送提供方名称输入和过滤，资源适配器在[派发前复核](../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L105)接口地址参数定义执行域和原读取证明；资源入口 73 项通过，接收方为业务调用人和外部服务接入负责人
-  - 拒绝与反例覆盖[派发后结果未知不重发](../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L148)、[迟到回执隔离](../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L156)、[参数与表单不重复调用](../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L415)；页面实际调用与[受理或未知分支](../tests/runtime/page/api-provider/api-pages.interface.test.ts#L1029)精确 3 项通过，未知结果保留原命令并提示核原请求
+- 03-07-04-01 [参数名回归](../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L290)中，正文和表单原先都漏传与对象内置属性同名的字段。改后均按原名交付一次，重名零派发，两文件内存候选 187 项通过。原验证的正常路径由[登记接口传输](../src/platform-adapters/api/platform/resources/integration/registered-interface-call-api.ts#L37)按 Body 或 FormData 发送提供方名称输入和过滤，资源适配器在[派发前复核](../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L105)接口地址参数定义执行域和原读取证明；资源入口 73 项通过，接收方为业务调用人和外部服务接入负责人
+  - 拒绝与反例覆盖[派发后结果未知不重发](../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L168)、[迟到回执隔离](../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L176)、[参数与表单不重复调用](../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L435)；页面实际调用与[受理或未知分支](../tests/runtime/page/api-provider/api-pages.interface.test.ts#L1034)精确 3 项通过，未知结果保留原命令并提示核原请求
   - 页面接收入口[独立回执核验](../tests/runtime/page/api-provider/api-pages.providers-and-receipts.test.ts#L371)及正式回执前不宣称保存的 19 项聚焦测试通过；完整页面测试文件在 120 秒内无结果，已拆分为实际调用反例后完成本令范围验证，未将其余 109 项声明通过
   - [正式调用合同](../backend-api-contracts/endpoints.ts#L318)和[接口登记](../backend-api-contracts/lowcode-endpoint-ledger.json#L2704)仅定义调用端点及 AjaxResult 外壳，未提供原请求关联键外部终态查询或业务调用人独立签收；未访问正式服务、未写入业务数据，工程状态保留外部，恢复首项是服务责任方提供同一执行域原请求回执关联键终态查询和权限范围，再由业务调用人独立重开核对结果与错误信息
 工程状态：外部。
@@ -4702,3 +4702,11 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 工程状态：外部。
 
 本批改前主仓基线为 `baf6ef6546c6805fa6f2daec78aa3c23c5856832`，原审查未改源码和测试。补充 PDF 定位隔离后按包和宿主重新验收。原包类型检查退出 0；包脚本 test:run 在 Vitest 配置临时文件写入阶段因 EPERM 未收集，按已确认 Node 版本使用 runner 直接执行三个包测试文件 66 项通过，并执行实际页面消费者 88 项通过。未访问正式服务、未写入业务数据。正式接口登记仅给出 `importExcel`、`importExcelData` 的输入和 `AjaxResult<unknown>` 响应，缺少逐对象终态、原请求关联和接收人独立回读；恢复首项是服务责任方提供同一原批逐项回执与目标键查询结果，再由业务接收方独立重开确认成功、失败、未知、未处理及可续办范围。
+
+<a id="appworks-order-03-07-09-01-20270101-414"></a>
+### 2027-01-01 · 工作令 03-07-09-01 外部服务接入合同与实际使用定向核验
+- 03-07-09-01 明确外部服务接入合同：[同步改回输入](../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L73)原先会恢复旧结果，修复后旧证明失效且不影响新结果。正常路径按 Body 或 FormData 只派发一次并保留本次输入和过滤值，拒绝未保存身份、无效 JSON、未知请求类型、重复参数、完整性不足及执行域或输入变化；注册命令定向测试 75 项通过，接收方为业务调用人和外部服务接入负责人 [证据](../src/platform-adapters/api/platform/resources/integration/registered-interface-call-api.ts#L35) [资源证据](../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L105) [测试证据](../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L93)
+- 03-07-09-03 验证实际使用：[页面改回原值](../tests/runtime/page/api-provider/api-pages.interface.test.ts#L958)原先可再用旧结果，修正后按钮禁用、未重发，明确重调才更新。内存候选 188 项通过。原页面定向核对已收到回包与结果未知 2 项、同应用切换企业后的迟到回包 3 项，原命令保留待核且新会话不显示旧结果；首轮三文件合并命令在 120 秒无结果，按实际入口拆分后复验通过，未将其他跳过用例计入本批；接收方为业务调用人、外部服务接入负责人和下游复核人 [页面证据](../tests/runtime/page/api-provider/api-pages.interface.test.ts#L1034) [隔离证据](../tests/runtime/page/api-provider/api-pages.interface.test.ts#L1171)
+工程状态：外部。
+
+本批改前主仓无未提交差异，补充采样失效修复与两处回归。阶段合验按原归属处理 PDF 传输状态与同批静态检查，保留未发送判断，收拢 DataView 序列化并由生成器更新消费行号。根 verify 通过，首次全量 22421 通过、1 失败。按用户仅本项一次追加授权，03-06-05-01 的设计页重开用例先核未选择时传空数组，再明确选中 C1 核原报文，保留零写断言。内存候选该文件 32 项通过，未放宽业务条件。未访问正式服务、未写入业务数据；仓内正式接口合同与登记仅有两个调用端点和 AjaxResult 外壳，缺原请求关联键、外部终态查询及独立接收记录，矩阵本行保留外部待验。恢复首项是服务责任方提供同一执行域的原请求映射、实际版本、终态和权限范围，再由业务调用人独立重开核结果及错误信息，并由接收方确认实际使用，超时和未知结果均不重发 [接口合同](../backend-api-contracts/endpoints.ts#L318) [接口登记](../backend-api-contracts/lowcode-endpoint-ledger.json#L2704) [计划节点](plan-tree/03-07-09-capability-integration.md#03-07-09-01)。

@@ -23,7 +23,7 @@ it('按原请求结清时不读取或覆盖同域的损坏定位',()=>{
   }
   const journal=new PdfInspectionRecoveryJournal({storage,
     owner:{enterpriseId:'T',enterpriseShortName:'tenant',actorId:'U',applicationId:'APP',scenarioId:'PDF'},
-    resolveUrl:id=>'/pdf?pdfInspectionRequestId='+id})
+    resolveUrl:id=>`/pdf?pdfInspectionRequestId=${id}`})
   const first=journal.begin('REQ_A')
   journal.begin('REQ_B')
   const damaged=storage.key(1)

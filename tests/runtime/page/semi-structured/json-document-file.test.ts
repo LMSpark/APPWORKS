@@ -2,7 +2,8 @@ import {afterEach,describe,expect,it,vi} from 'vitest'
 import {FileMutationNotDispatchedError} from '@/platform-adapters/api/design/file-mutation-state'
 import {DataSet} from '@spark-appworks/spark-data'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
-import { LowcodeApiError } from '@/platform-adapters/api'
+import type {RequestConfig,HttpResponse} from '@spark-appworks/spark-utils'
+import { LowcodeDesignFileUpload, LowcodeApiError } from '@/platform-adapters/api'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
 import {openJsonDocumentView,createJsonDocumentExecutor,JSON_DOCUMENT_COLUMNS,JSON_DOCUMENT_RESOURCE_ID} from '@/platform-adapters/resources/semi-structured/json-data/document-resource'
@@ -10,7 +11,7 @@ import {ApiBackend} from '../api-provider/api-provider.fixture'
 import {buildFormalModels} from '../structured-config/catalog/structured-config-catalog.fixture'
 const sets:DataSet[]=[]
 afterEach(()=>sets.splice(0).forEach(ds=>ds.destroy()))
-async function fixture(){
+async function fixture(transport?:LowcodeDesignFileUpload){
  const http=new ApiBackend();http.records={Base_JsonData:[{rowid:'J1',name:'数据',path:'/NewApp/data.json'},{rowid:'J2',name:'另一个',path:null}]}
  const runtime=new DataSpaceRuntimeApi({http,readScope:()=>({token:'scope',headers:{'X-AppId':'APP'}})})
  const models=buildFormalModels({Base_JsonData:['rowid','name','path']})
@@ -20,18 +21,44 @@ async function fixture(){
  const read=vi.fn(async({fileName}:{fileName:string})=>{const text=files.get(fileName);if(text===undefined)throw new LowcodeApiError(404,'文件不存在');return text})
  const upload=vi.fn(async(input:{fileName:string;text:string})=>{files.set(input.fileName,input.text);if(lose){lose=false;throw new Error('lost response')}return {}})
  const createUpload=vi.fn(upload)
- const options={api:{readTextFile:read},fileUpload:{uploadWorkingText:upload,uploadTextVersion:createUpload},assertCurrent:()=>{if(!current)throw new Error('STALE')}}
+ const options={api:{readTextFile:read},fileUpload:transport??{uploadWorkingText:upload,uploadTextVersion:createUpload},assertCurrent:()=>{if(!current)throw new Error('STALE')}}
  const ds=new LowcodeDataSpaceAssembler(runtime,http).assemble({config,space:{dataSpaceId:'JSON',name:'JSON'},models,relations:[],fileExecutors:{JsonDocumentFile:createJsonDocumentExecutor(options)}}).dataSet;sets.push(ds)
  const catalog=ds.getView('Base_JsonData')!;await catalog.refresh()
  return {http,ds,catalog,read,upload,createUpload,files,lose:()=>{lose=true},stale:()=>{current=false},open:(id='J1',create=false)=>openJsonDocumentView({dataSet:ds,catalog,jsonId:id,...options,...(create?{create:true}:{})})}
 }
 describe('raw JSON document file through SPARK data',()=>{
+ it.each([[true,false],[true,true],[false,false],[false,true]] as const)(
+  'JSON 正文上传前复核目录环境 create=%s fallback=%s',async (create,fallback)=>{
+  const sent:string[]=[]
+  class UploadTransport extends ApiBackend {
+   protected override async executeRequest(request:RequestConfig):Promise<HttpResponse<unknown>> {
+    sent.push(request.url)
+    return {data:{Code:404,Message:'缺少新版上传入口'},status:200,statusText:'OK',headers:{}}
+   }
+  }
+  const http=new UploadTransport()
+  const f=await fixture(new LowcodeDesignFileUpload({http,readScope:()=>({token:'scope',headers:{'X-AppId':'APP'}})}))
+  if(create)await f.catalog.addRow({name:'new',path:''})
+  const id=create?String(f.catalog.getPkKey(f.catalog.dirtyTracking.pendingCreateRows[0]!)):'J1'
+  const view=f.open(id,create)
+  await view.refresh()
+  if(create)await view.addRow({content:'{"created":true}'})
+  else view.updateEditingValue(id,'content','{"changed":true}')
+  const intercept=vi.fn(()=>{if(!fallback||sent.length)f.stale()})
+  http.interceptors.request.use({onRequest:config=>{intercept();return config}})
+  await expect(f.ds.saveChanges({views:[{tableName:view.tableName,viewId:view.viewId}]})).rejects.toThrow()
+  expect(intercept).toHaveBeenCalledTimes(fallback?2:1)
+  expect(sent).toEqual(fallback?['/api/File/v2/UploadFile']:[])
+  expect(view.hasUnconfirmedSave).toBe(false)
+  expect(f.http.saves).toEqual([])
+ })
+
  it('reads the proven jsondatapath locator and preserves nested arrays, null and false on scoped file save',async()=>{
   const f=await fixture(),view=f.open();await view.refresh()
   expect(f.read).toHaveBeenCalledWith({appType:'jsondatapath',customPath:'',fileName:'data.json'})
   const next='{"flag":false,"nested":[[1,null],{}],"new":0}'
   view.updateEditingValue('J1','content',next);await f.ds.saveChanges({views:[{tableName:view.tableName,viewId:view.viewId}]})
-  expect(f.upload).toHaveBeenCalledExactlyOnceWith({appType:'jsondatapath',customPath:'',fileName:'data.json',text:next})
+  expect(f.upload).toHaveBeenCalledExactlyOnceWith({appType:'jsondatapath',customPath:'',fileName:'data.json',text:next,assertReady:expect.any(Function)})
   expect(f.files.get('data.json')).toBe(next)
  })
  it('keeps an absent file distinct and never creates it implicitly',async()=>{

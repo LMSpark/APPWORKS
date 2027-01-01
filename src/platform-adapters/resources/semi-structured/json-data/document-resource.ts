@@ -104,7 +104,18 @@ export function createJsonDocumentExecutor(options:DocumentTransport):Parameters
      parseJsonDocument(text)
      if(baseline!==null&&pendingCreate(target))throw new Error('JSON_DOCUMENT_CREATE_CONFLICT: 新增目录确认前不能覆盖文件')
     }catch(error){throw new FileMutationNotDispatchedError(error)}
-    const command={appType:'jsondatapath' as const,customPath:'',fileName:String(target.fields['fileName']),text}
+    // 首次请求和回退请求都须在异步拦截后核对原目录行及本次写入许可。
+    const catalog=context(target)
+    const row=catalog.rows.find(item=>catalog.getPkKey(item)===target.key)
+    const assertReady=()=>{
+     if(!row||context(target)!==catalog||!catalog.rows.includes(row))throw new Error('JSON_DOCUMENT_TARGET: 原目录行已变化')
+     if(baseline===null){
+      if(!pendingCreate(target))throw new Error('JSON_DOCUMENT_CREATE: 新增许可已失效')
+     }else if(catalog.dirtyTracking.isPendingCreate(target.key)||catalog.editActionState(row)!=='enabled'){
+      throw new Error('JSON_DOCUMENT_TARGET: 原目录编辑许可已失效')
+     }
+    }
+    const command={appType:'jsondatapath' as const,customPath:'',fileName:String(target.fields['fileName']),text,assertReady}
     if(baseline===null){
      try{await options.fileUpload.uploadTextVersion(command)}
      catch(error){

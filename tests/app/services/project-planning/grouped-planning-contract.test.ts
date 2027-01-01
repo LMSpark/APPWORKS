@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { createAppAgentWorkflowRuntimeBindings } from '@/services/ai/agent-workflow-bindings'
 import { createAgentWorkflowDefinitionFromDesign } from '@/services/workflow-design-definition'
-import { createScopedPlanningFacade, evaluateProjectPlanningToolGate, resolveProjectPlanningDomainRoot } from '@/services/project-planning/project-planning-agent-workflow-binding'
+import { createScopedPlanningFacade, evaluateProjectPlanningToolGate, requirePlanningAttachments, resolveProjectPlanningDomainRoot, validPlanningAttachment } from '@/services/project-planning/project-planning-agent-workflow-binding'
 import { captureBlueprintReceipt, ProjectWorkspace, type ProjectBlueprintReplacementPlan } from '@spark-appworks/spark-project-model'
 import type { ProjectBlueprintTreeData, ProjectBlueprintTreeNodeData } from '@spark-appworks/spark-project-model'
 import { decodeProjectBlueprintRows } from '@spark-appworks/spark-project-model'
@@ -861,4 +861,29 @@ it.each(['项目需求', '项目附件', '节点需求', '节点附件', '场景
     const replaced = createAppAgentWorkflowRuntimeBindings({projectPlanning: {...binding, scopedPlanning, planningInput: changed}})
     expect(() => replaced.systemPromptInterpolator({...task, input: changed})).toThrow(mismatch)
   } finally {editor.dispose()}
+})
+
+describe('projectPlanning attachment reference contract', () => {
+  const node = (planningAttachmentRef: unknown): ProjectBlueprintTreeNodeData => ({
+    projectId: 'APP-A', nodeId: 'document', parentNodeId: 'root', kind: 'page', capability: {name: '文档'},
+    source: planningAttachmentRef === undefined ? {} : {planningAttachmentRef},
+  })
+  const tree = (child: ProjectBlueprintTreeNodeData): ProjectBlueprintTreeData => ({
+    projectId: 'APP-A', nodeId: 'root', parentNodeId: '', kind: 'module', capability: {name: '项目'}, source: {}, children: [child],
+  })
+
+  it('accepts a readable existing reference and rejects blank or non-string references', () => {
+    const existing = tree(node('planning.docx'))
+    expect(requirePlanningAttachments(existing)).toBe(existing)
+    expect(validPlanningAttachment(node('planning.docx'))).toBe(true)
+    for (const value of [' \t', 7, {fileName: 'planning.docx'}]) {
+      expect(validPlanningAttachment(node(value))).toBe(false)
+      expect(() => requirePlanningAttachments(tree(node(value)))).toThrow('策划附件引用无效')
+    }
+  })
+
+  it('does not carry a non-empty reference into a newly created node', () => {
+    expect(validPlanningAttachment(node(' \t'), true)).toBe(true)
+    expect(validPlanningAttachment(node('planning.docx'), true)).toBe(false)
+  })
 })

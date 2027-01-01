@@ -858,7 +858,7 @@ function restrictPlanningFacade(
 /** 新增命令不承接附件绑定。已有节点只接受可识别的引用或空值。 */
 export function validPlanningAttachment(node: ProjectBlueprintTreeNodeData, created = false): boolean {
   const ref = node.source['planningAttachmentRef']
-  return ref === undefined || ref === null || (typeof ref === 'string' && (!created || !ref.trim()))
+  return ref === undefined || ref === null || (typeof ref === 'string' && (created ? !ref.trim() : ref.trim().length > 0))
 }
 
 export function requirePlanningAttachments(tree: ProjectBlueprint['blueprintTree']): ProjectBlueprint['blueprintTree'] {

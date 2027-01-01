@@ -253,7 +253,7 @@
 | 03-06-08-02-01 | 03-06-08-02-01 | 08 | [定义适用规则](plan-tree/03-06-08-02-number-allocation.md#03-06-08-02-01)　建设人取得适用规则 | - | 5 | 已验 |
 | 03-06-08-02-02 | 03-06-08-02-02 | 08 | [模拟与正式分配](plan-tree/03-06-08-02-number-allocation.md#03-06-08-02-02)　登记人取得本次正式编号或明确状态 | - | 5 | 已验 |
 | 03-06-08-02-03 | 03-06-08-02-03 | 08 | [关联与退役](plan-tree/03-06-08-02-number-allocation.md#03-06-08-02-03)　使用者可追到原分配 | - | 5 | 已验 |
-| 03-06-09-01 | 03-06-09-01 03-06-09-03 | 11 | [明确文件与引用合同](plan-tree/03-06-09-capability-files.md#03-06-09-01)　获准接收人能从原对象打开对应版本<br>[验证实际使用](plan-tree/03-06-09-capability-files.md#03-06-09-03)　上传、关联及独立打开逐项可查 | - | 3 | 待办 |
+| 03-06-09-01 | 03-06-09-01 03-06-09-03 | 11 | [明确文件与引用合同](plan-tree/03-06-09-capability-files.md#03-06-09-01)　获准接收人能从原对象打开对应版本<br>[验证实际使用](plan-tree/03-06-09-capability-files.md#03-06-09-03)　上传、关联及独立打开逐项可查 | - | 3 | 外部 |
 | 03-06-09-02-01 | 03-06-09-02-01 | 11 | [识别文件版本](plan-tree/03-06-09-02-file-reference.md#03-06-09-02-01)　页面知道所需许可及操作 | - | 3 | 已验 |
 | 03-06-09-02-02 | 03-06-09-02-02 | 11 | [上传与登记](plan-tree/03-06-09-02-file-reference.md#03-06-09-02-02)　对象编辑方取得可用文件引用 | - | 3 | 已验 |
 | 03-06-09-02-03 | 03-06-09-02-03 | 11 | [关联与解除](plan-tree/03-06-09-02-file-reference.md#03-06-09-02-03)　使用者核正式关联清单 | - | 3 | 已验 |
@@ -4627,7 +4627,7 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 
 <a id="appworks-order-03-06-01-04-20270101-377"></a>
 ### 2027-01-01 · 工作令 03-06-01-04 JSON 定义和业务值定向复核
-- 03-06-01-04 [目录输入改变与正常对照](../tests/runtime/page/semi-structured/json-data-page.test.ts#L653)中，原先两项后改输入均被自动登记，修正后零登记，重新确认只提交一次目录。本文改后候选两文件82项通过。本地业务页沿正式 Base_JsonData 目录和 JsonDocumentFile 文件视图收到合法对象、数组、显式空值、布尔值及空根值，缺文件、空白、损坏正文、错键、错路径和作用域失效分别拒绝；未知文件或目录保存只核原调用且不重复上传或登记，接收方为业务页运行负责人 [实现](../src/platform-adapters/resources/semi-structured/json-data/document-resource.ts#L64) [脚本宿主](../src/views/features/data-platform/semi-structured/json-data/ui/json-data-script-host.ts#L64) [文件回归](../tests/runtime/page/semi-structured/json-document-file.test.ts#L28) [页面回归](../tests/runtime/page/semi-structured/json-data-page.test.ts#L229)
+- 03-06-01-04 [目录输入改变与正常对照](../tests/runtime/page/semi-structured/json-data-page.test.ts#L653)中，原先两项后改输入均被自动登记，修正后零登记，重新确认只提交一次目录。本文改后候选两文件82项通过。本地业务页沿正式 Base_JsonData 目录和 JsonDocumentFile 文件视图收到合法对象、数组、显式空值、布尔值及空根值，缺文件、空白、损坏正文、错键、错路径和作用域失效分别拒绝；未知文件或目录保存只核原调用且不重复上传或登记，接收方为业务页运行负责人 [实现](../src/platform-adapters/resources/semi-structured/json-data/document-resource.ts#L64) [脚本宿主](../src/views/features/data-platform/semi-structured/json-data/ui/json-data-script-host.ts#L64) [文件回归](../tests/runtime/page/semi-structured/json-document-file.test.ts#L29) [页面回归](../tests/runtime/page/semi-structured/json-data-page.test.ts#L229)
 工程状态：外部。
 
 改前执行 `node node_modules/vitest/vitest.mjs run --configLoader runner tests/runtime/page/semi-structured/json-document-file.test.ts tests/runtime/page/semi-structured/json-data-page.test.ts`，2 个文件 79 项通过，退出码 0；改前类型基线沿状态值 `30fee58fc1955566f519ed1f4dfd9b837423d6c6` 的 `typecheck` 回执。未访问正式服务，未写入业务数据。FR-11-01 要求的正式服务版本、原次文件回执以及消费模型 Type、DbId、命名视图和独立业务查询仍未取得，矩阵本行保留外部待验；恢复首项为服务责任方提供同一原登记键的正式消费样例，再由消费应用冷开页面按命名视图核正文和业务值。
@@ -4647,7 +4647,15 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 
 <a id="appworks-order-03-06-06-20270101-389"></a>
 ### 2027-01-01 · 工作令 03-06-06 文件与附件定向复核
-- 03-06-06 [删除拦截回归](../tests/runtime/page/semi-structured/file-data-resource.test.ts#L411)中，原目录失效曾发出删除和回列各一次。改后两请求均未发出，保留草稿，正常对照仍删除后回列，内存候选 81 项通过。原复核中本地文件与附件链完成正常目录读取与独立下载、上传 ACK 和原字节回读、JSON 正文保存、删除回列及未知恢复；拒绝和反例覆盖无效目标、明确拒绝、执行域切换、回读不一致、删除后仍存在、缺失 ACK 和未知后禁止重发。实际运行六个聚焦测试文件共 257 项通过，低代码文件接口登记核验通过，接收方为原业务对象接收人和文件资源负责人；未验正式服务版本、当前人权限、原对象关联登记、正式请求回执、接收人独立重开和真实业务消费 [文件资源](../src/platform-adapters/resources/semi-structured/file-data/file-data-resource.ts#L66) [文档资源](../src/platform-adapters/resources/semi-structured/json-data/document-resource.ts#L64) [文件回归](../tests/runtime/page/semi-structured/file-data-resource.test.ts#L66) [JSON 回归](../tests/runtime/page/semi-structured/json-document-file.test.ts#L28) [公共适配](../packages/spark-data/src/query/file-resource-adapter.ts#L290) [原节点](plan-tree/03-06-data-options.md#03-06-06)
+- 03-06-06 [删除拦截回归](../tests/runtime/page/semi-structured/file-data-resource.test.ts#L411)中，原目录失效曾发出删除和回列各一次。改后两请求均未发出，保留草稿，正常对照仍删除后回列，内存候选 81 项通过。原复核中本地文件与附件链完成正常目录读取与独立下载、上传 ACK 和原字节回读、JSON 正文保存、删除回列及未知恢复；拒绝和反例覆盖无效目标、明确拒绝、执行域切换、回读不一致、删除后仍存在、缺失 ACK 和未知后禁止重发。实际运行六个聚焦测试文件共 257 项通过，低代码文件接口登记核验通过，接收方为原业务对象接收人和文件资源负责人；未验正式服务版本、当前人权限、原对象关联登记、正式请求回执、接收人独立重开和真实业务消费 [文件资源](../src/platform-adapters/resources/semi-structured/file-data/file-data-resource.ts#L66) [文档资源](../src/platform-adapters/resources/semi-structured/json-data/document-resource.ts#L64) [文件回归](../tests/runtime/page/semi-structured/file-data-resource.test.ts#L66) [JSON 回归](../tests/runtime/page/semi-structured/json-document-file.test.ts#L29) [公共适配](../packages/spark-data/src/query/file-resource-adapter.ts#L290) [原节点](plan-tree/03-06-data-options.md#03-06-06)
 工程状态：外部。
 
 本批仅完成本地工程和实际页面消费者定向验证，未访问正式服务、未写入业务数据，矩阵本行保留外部待验。正式恢复首项是取得同一原对象的正式文件定位、服务版本、当前人权限、原请求回执及关联登记，再由接收人独立打开原对象核对正式内容和版本；只读路径继续保持零上传、零新增引用。
+
+<a id="appworks-order-03-06-09-01-20270101-392"></a>
+### 2027-01-01 · 工作令 03-06-09-01 文件与引用合同定向修复
+- 03-06-09-01 已实测已有附件引用接受非空字符串或空值并拒绝空白数字对象引用新节点拒绝非空附件接收方为文件服务负责人和项目策划工作台接收人 [证据](../src/services/project-planning/project-planning-agent-workflow-binding.ts#L858)
+- 03-06-09-03 [JSON 正文发送前复核](../tests/runtime/page/semi-structured/json-document-file.test.ts#L31)覆盖新建与覆盖。原先四例均在目录失效后误发，修正后首次或回退发送均被拦截，未登记目录，两文件内存候选 86 项通过。原组合 166 项覆盖上传、目录关联、独立打开、损坏文件显式修复和未知回执恢复。接收方为原业务对象接收人和文件资源负责人，正式服务回执、权限及真实消费仍待外部。 [证据](../tests/runtime/page/semi-structured/json-document-file.test.ts#L29)
+工程状态：外部。
+
+本批源码 2 个文件、测试 2 个文件，未访问正式服务、未写入业务数据。恢复首项是服务责任方提供正式文件版本、当前人权限、原对象关联登记和原请求回执，再由获准接收人从原对象独立打开核对内容与版本，矩阵本行保留外部待验。

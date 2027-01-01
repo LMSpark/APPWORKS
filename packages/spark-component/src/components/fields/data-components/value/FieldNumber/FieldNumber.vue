@@ -118,11 +118,30 @@ const { fieldValue, isCurrentFieldEditable, syncValue } = permission
 const inputMin = computed(() => props.min ?? -Number.MAX_VALUE)
 const inputMax = computed(() => props.max ?? Number.MAX_VALUE)
 
-// 原生控件会把越界的传入值钳制到边界并发出更新。保留原端点，仅展示提示。
-function projectNumber(value: number | null | undefined) {
-  const outside = typeof value === 'number' && (value < inputMin.value || value > inputMax.value)
-  const hint = outside ? `已保存 ${value}，超出输入范围` : hasMember.value && value === null ? '已保存空值' : undefined
-  return {original: value ?? undefined, input: outside ? null : value ?? null, hint}
+/** 控件先按精度舍入再校验边界，越界会主动发出更新。投影不得改写原端点。 */
+type NumberProjection = Readonly<{original: number | undefined; input: number | null; hint: string | undefined}>
+
+function projectNumber(value: number | null | undefined): NumberProjection {
+  if (value == null) {
+    return {original: undefined, input: null, hint: hasMember.value && value === null ? '已保存空值' : undefined}
+  }
+  if (value < inputMin.value || value > inputMax.value) {
+    return {original: value, input: null, hint: `已保存 ${value}，超出输入范围`}
+  }
+  const precision = props.precision
+  if (precision !== undefined && Number.isInteger(precision) && precision >= 0 && precision <= 100) {
+    // 只在边界可能被舍入跨过时核对十进制显示值，保留区间内正常的精度展示。
+    const unit = 10 ** -precision
+    if (value - inputMin.value < unit || inputMax.value - value < unit) {
+      const rounded = precision === 0 ? Math.round(value) : Number(new Intl.NumberFormat('en-US', {
+        maximumFractionDigits: precision, useGrouping: false,
+      }).format(value))
+      if (rounded < inputMin.value || rounded > inputMax.value) {
+        return {original: value, input: null, hint: `已保存 ${value}，按当前精度显示会超出范围`}
+      }
+    }
+  }
+  return {original: value, input: value, hint: undefined}
 }
 
 const scalar = computed(() => projectNumber(Array.isArray(fieldValue.value) ? undefined : fieldValue.value))

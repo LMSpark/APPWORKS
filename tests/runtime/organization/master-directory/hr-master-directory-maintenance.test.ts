@@ -79,7 +79,10 @@ it.each([
       Type: 'or', Filters: expect.arrayContaining([expect.objectContaining({Type: 'cond', Field: field, Operator: 'contains',
         ValueFun: {Type: 'GetConstValue', Value: code}})]),
     }}]})
-    await vi.waitFor(() => expect(f.wrapper.text()).not.toContain(excluded))
+    await vi.waitFor(() => {
+      expect(f.wrapper.text()).not.toContain(excluded)
+      expect(f.wrapper.text()).toContain(code)
+    })
     expect(f.wrapper.text()).toContain(label)
     expect(f.wrapper.text()).toContain(code)
     for (const resultName of names) expect(f.wrapper.text()).toContain(resultName)

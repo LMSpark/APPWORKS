@@ -79,6 +79,8 @@ export type DataViewRequestAndAggregateState = {
   total: ComputedRef<number>
   /** 原来源是否明确报告总数；false为未知，undefined为结果未声明此能力。 */
   countReported: ComputedRef<boolean | undefined>
+  /** 仅标明分页控件形式，等待期间不提供原总数或翻页许可。 */
+  paginationWithoutTotal: ComputedRef<boolean>
   /** 当前命名视图已装载全部记录。换域、再次查询或原查询身份失效时重新判定。 */
   completeResult: ComputedRef<boolean>
   /** 原查询已确认的下一页状态；undefined不表示末页。 */
@@ -398,7 +400,7 @@ export function useDataViewState(
     rows, columns, currentRow, selectedRows, editingRows, isMultiSelect,
     value, label, labels,
     requestState, queryUnavailable, aggregateError, aggregateResult, selectionAggregateResult,
-    total, countReported, completeResult, nextPageAvailable, page, pageSize, paginated, supportsQuerySorting, supportsQueryFiltering,
+    total, countReported, paginationWithoutTotal: computed(() => queryMetadata.value.countReported === false), completeResult, nextPageAvailable, page, pageSize, paginated, supportsQuerySorting, supportsQueryFiltering,
     mutating, mutatingError, loadingError, resultReplacementBlocked,
   }
 }

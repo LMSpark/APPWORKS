@@ -399,8 +399,12 @@ const rows = computed(() => buildTreeTableRows({
   primaryKey: dataState.primaryKey.value,
 }))
 const isLoading = computed(() => dataState.requestState.value === RequestState.Loading)
-const showPagination = computed(() => props.showPagination !== false && dataState.paginated.value
-  && (dataState.countReported.value === false || dataState.total.value > 0))
+const showPagination = computed(() => {
+  const state = dataState.requestState.value
+  if (props.showPagination === false || !dataState.paginated.value || dataState.resolvedView.value?.readDenial) return false
+  return dataState.paginationWithoutTotal.value || dataState.total.value > 0 || viewQueryFailed.value
+    || state === RequestState.Loading || state === RequestState.Preparing
+})
 const { currentRow, isMultiSelect, selectedRows } = dataState
 
 const tableRowKeyValue = computed(() =>

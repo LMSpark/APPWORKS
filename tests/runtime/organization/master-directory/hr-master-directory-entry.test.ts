@@ -25,7 +25,10 @@ it('opens the two original directory entries and searches one personnel master r
     expect(f.http.reads.at(-1)?.data).toMatchObject({PageParam: {index: 1, size: 20}})
     await f.wrapper.get('input[placeholder^="搜索"]').setValue('U-111')
     await f.wrapper.findAll('button').find(button => button.text().trim() === '查询')?.trigger('click')
-    await vi.waitFor(() => expect(f.wrapper.text()).not.toContain('人员乙'))
+    await vi.waitFor(() => {
+      expect(f.wrapper.text()).not.toContain('人员乙')
+      expect(f.wrapper.text()).toContain('无任职人员甲')
+    })
     expect(f.wrapper.text()).toContain('无任职人员甲')
     expect(f.http.saves).toHaveLength(0)
   } finally {f.wrapper.unmount()}

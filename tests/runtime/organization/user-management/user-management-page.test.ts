@@ -355,7 +355,10 @@ describe('reference user page through the organization data space', () => {
     expect(http.reads.at(-1)?.data).toMatchObject({PageParam: {index: 2, size: 10}})
     await pane.get('input[placeholder="请输入人员姓名"]').setValue('  伊宁  ')
     await getButton(pane, '查询').trigger('click')
-    await vi.waitFor(() => expect(pane.text()).not.toContain('FREE-11'))
+    await vi.waitFor(() => {
+      expect(pane.text()).not.toContain('FREE-11')
+      expect(pane.text()).toContain('FREE-13')
+    })
     expect(pane.text()).toContain('FREE-13')
     expect(http.reads.at(-1)?.data).toMatchObject({Table: [{Name: UNASSIGNED_MODEL, Filter: {
       Field: 'UserName', Operator: 'contains', ValueFun: {Value: '伊宁'},

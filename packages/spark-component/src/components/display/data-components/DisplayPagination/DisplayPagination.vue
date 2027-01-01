@@ -13,7 +13,7 @@ AI用途：需要理解 display pagination 的实际渲染结构、slot/toolbar/
     :current-page="resolvedCurrentPage"
     :page-sizes="pageSizes"
     :pager-count="pagerCount"
-    :layout="layout"
+    :layout="unavailable ? 'prev, next' : layout"
     :background="background"
     :small="small"
     :disabled="navigationDisabled"
@@ -68,10 +68,11 @@ const view = dataState.resolvedView
 const resolvedTotal = computed(() => view.value ? dataState.total.value : props.total ?? 0)
 const resolvedPageSize = computed(() => view.value ? dataState.pageSize.value : props.pageSize)
 const resolvedCurrentPage = computed(() => view.value ? dataState.page.value : props.currentPage)
-const unknownTotal = computed(() => !!view.value && dataState.countReported.value === false)
-const navigationDisabled = computed(() => isDisabled.value || !!view.value && (dataState.resultReplacementBlocked.value
-  || dataState.mutating.value || dataState.requestState.value === RequestState.Preparing
-  || dataState.requestState.value === RequestState.Loading || dataState.loadingError.value !== null))
+const unknownTotal = dataState.paginationWithoutTotal
+const unavailable = computed(() => !!view.value && (dataState.queryUnavailable.value
+  || dataState.requestState.value === RequestState.Preparing || dataState.requestState.value === RequestState.Loading))
+const navigationDisabled = computed(() => isDisabled.value || unavailable.value || !!view.value && (dataState.resultReplacementBlocked.value
+  || dataState.mutating.value))
 
 function handleCurrentChange(page: number) {
   if (navigationDisabled.value || !Number.isSafeInteger(page) || page < 1) return

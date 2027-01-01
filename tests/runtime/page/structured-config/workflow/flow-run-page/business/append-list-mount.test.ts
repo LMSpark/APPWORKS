@@ -172,7 +172,16 @@ it.each(['readback-access', 'add-found', 'revoke-absent', 'add-repeat', 'revoke-
     }
     if (outcome.startsWith('stale-')) {
       await (outcome === 'stale-list' ? list : source).refresh()
-      await buttons[0]!.trigger('click'); await revoke; await flushPromises()
+      await flushPromises()
+      const original = buttons[0]!
+      if (outcome === 'stale-list' && !original.element.isConnected) {
+        await original.trigger('click')
+        expect(http.calls).toHaveLength(0)
+        expect(save).not.toHaveBeenCalled()
+      }
+      const active = wrapper.findAll('button').find(button => button.text() === '撤回')
+      if (!active) throw Error('缺少重读后的撤回入口')
+      await active.trigger('click'); await revoke; await flushPromises()
       expect(http.calls).toHaveLength(0)
       expect(command.hasUnconfirmedSave).toBe(false)
       expect(wrapper.text()).toContain('重新查询')

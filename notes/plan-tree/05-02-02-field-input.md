@@ -21,6 +21,8 @@
 
 实现分工见[03-04-05 数据空间包](03-04-05-data-space.md)、[05-01-03 标准组件包](05-01-03-standard-components.md)。各项的正式要求、源码位置和待验条件按本表编号回查[上级的需求与源码覆盖](05-02-interaction.md#需求与源码覆盖)。
 
+2027-01-01 本轮定向交付：普通读取失败或挂起时保留禁用的分页入口，明确拒读时撤下分页，重读成功后按本次结果恢复，接收方为表单字段渲染与组件交互负责人；输入与校验反馈保留请求状态和迟到响应隔离，接收方为 DataView 保存消费者。正式服务回执、部署启用和独立业务签收仍由责任方按原执行域复核。
+
 ## 验收标准
 
 2026-12-25 公共包连续落地（05-02-02，本地验证）。[文件浏览/上传缺服务](../../packages/spark-component/src/tests/runtime/file-field-actions.test.ts#L34)拒绝并提示缺少服务；[错误反馈缺页面服务](../../packages/spark-component/src/tests/runtime/file-field-actions.test.ts#L21)记录 `PAGE_SERVICE`。[实体选择缺服务](../../packages/spark-component/src/tests/runtime/selector-field-actions.test.ts#L5)拒绝，选择器把失败显示在字段下方。根测试 `--maxWorkers=3` 954 文件 21,034 项通过。未验实服。
@@ -37,7 +39,7 @@
 
 [富文本图片](../../packages/spark-component/src/components/fields/data-components/composables/state/useHtmlEditorState.ts#L139)按原绑定接收上传结果，插入时另核本次编辑许可。[编辑器用例](../../tests/ui/renderer/renderer-field-advanced.test.ts#L813)验证锁定再解锁后原请求仍显示等待，完成后提示未插入，正文不变。旧图片失败后解锁，新图片失败仍可手动重试，仅发送新文件。
 
-2026-12-16 第 720 批（05-02-02-02，本地验证）。[数字字段](../../packages/spark-component/src/components/fields/data-components/value/FieldNumber/FieldNumber.vue#L122)将传入空值与有效零分开，超限时以占位提示原值，不把原生控件的边界修正写成编辑。范围两端分别显示，修改一端保留另一端原值。[真实控件](../../tests/ui/field/value/field-basic-value-controls.test.ts#L645)验证 null、未定义、空串、零和清空；[单值与范围](../../tests/ui/field/value/field-basic-value-controls.test.ts#L664)验证接收超限值不发更新、只读不回传、解锁后修改起点保留超限终点。DOM 模拟，未验实服。
+2026-12-16 第 720 批（05-02-02-02，本地验证）。[数字字段](../../packages/spark-component/src/components/fields/data-components/value/FieldNumber/FieldNumber.vue#L124)将传入空值与有效零分开，超限时以占位提示原值，不把原生控件的边界修正写成编辑。范围两端分别显示，修改一端保留另一端原值。[真实控件](../../tests/ui/field/value/field-basic-value-controls.test.ts#L645)验证 null、未定义、空串、零和清空；[单值与范围](../../tests/ui/field/value/field-basic-value-controls.test.ts#L690)验证接收超限值不发更新、只读不回传、解锁后修改起点保留超限终点。DOM 模拟，未验实服。
 
 2026-12-16 第 719 批（05-02-02-01，本地验证）。[提及选择](../../packages/spark-component/src/components/fields/data-components/text/FieldMention/FieldMention.vue#L193)要求正文可编辑、前缀匹配、候选唯一可用且持久化值相符。搜索后复核原绑定与回写字段。附加字段仍由原视图独立判断写许可。[原查询夹具](../../tests/ui/field/value/field-basic-value-controls.test.ts#L624)验证仅正文可写、仅附加字段可写和两者均可写，正文必填不扩大写许可。[交互复验](../../tests/ui/field/field-standard-data-contract.test.ts#L110)覆盖切行、前缀不符、禁用、移除、同名、改回写字段和新行重新搜索。未验实服。
 
@@ -56,3 +58,7 @@
 ## 异常与恢复
 
 权限或原字段无效时阻止继续提交，保留可核错误，重新查询后再编辑。
+
+[数字字段展示](../../packages/spark-component/src/components/fields/data-components/value/FieldNumber/FieldNumber.vue#L124)。字段仅展示时不得产生编辑。原值在范围内但按显示精度舍入会越界时，提示已保存的原值，保留未改端点。上限 9.96、精度一位小数时，9.91 显示为 9.9，9.959 保留原值提示。未裁决的权限默认策略仍待取证。
+
+2027-01-01 本令定向复核由组件交互负责人主责，接收方为表单字段渲染与 DataView 保存消费者。正常场景按原查询权限显示可见字段并保留零值、false 和有效改项，拒绝场景按隐藏、脱敏、只读、必填和校验错误分别阻止越权写入，反例覆盖缺权限载荷、无效数字和保留未修正草稿。`tests/runtime/data-view/dataview-crud-bridge.test.ts`、`tests/ui/field/value/field-basic-value-controls.test.ts`、`packages/spark-data/src/tests/crud/validation/column-validation.test.ts` 与 `packages/spark-component/src/tests/runtime/record-editing.test.ts` 的本次定向执行通过；当前实现对普通正式实体缺少或为 null 的权限载荷仍沿用 allow，正式服务尚未裁决该默认语义，因此不改变实现。恢复首项为权限服务方提供同一 GetData 模型的有效载荷、省略载荷、null 载荷和显式空对象样本及写入裁决，再按结果确定策略并复验本节点。[本轮台账证据](../data-space-retirement-ledger.md#appworks-field-input-20270101-341)

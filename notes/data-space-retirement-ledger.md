@@ -68,6 +68,27 @@
 | 03-07-06-02-04 | [在途变化和历史](#appworks-workflow-1341)已核保存前后可见总数、跨页与同量换键。 | 运行方提供原版本停发生效时间、并发启动结果、定时任务和历史保留记录。先核停发后新请求被拒，已有实例仍可追溯。 |
 | 03-07-07-02-03 | [审批决定和撤回](#appworks-process-1356)已按原步骤及执行人排除旧后继。 | 与 03-07-07-02-04 共用审批方原请求、条件裁决及后继证据。先查同一步普通分支的两次并发请求仅一次有效，结束分支结果不代替此项。 |
 
+<a id="appworks-field-input-20270101-348"></a>
+
+#### 2027-01-01 · 查询期间的分页与页面重读定向修复
+
+- 05-02-02-01 字段能力消费：RendererTable 在明确拒读后撤下分页，普通请求失败或挂起时保留禁用入口，重试成功按新总数恢复，迟到旧响应未恢复旧分页或总数；接收方为表单字段渲染与组件交互负责人，未验正式服务权限范围和独立业务签收。[RendererTable](../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L402) [拒绝与重试反例](../tests/runtime/data-view/remote-aggregate-consumers.test.ts#L98)
+- 05-02-02-02 输入与校验反馈：请求失败、准备及加载期间均不交付旧总数和旧行。明确拒读期间拒绝翻页并撤下入口，实际新查询结果可恢复控件且迟到旧响应不覆盖；组件包类型检查退出 0，相关包内 3 文件 50 项通过，默认包级 test:run 因现有配置临时文件写入和 runner 下未定义 __dirname 未收集，未改配置，待控制器补核；接收方为 DataView 保存消费者，未验正式服务回执、精确回读和独立业务签收。[共享状态](../packages/spark-component/src/components/containers/data-views/view-runtime-state.ts#L236) [新结果恢复](../tests/runtime/data-view/remote-aggregate-consumers.test.ts#L101)
+
+阶段第二次纠偏。第 347 代全量 22,362 项通过，拒读后的两项分页断言失败。网络中断后保留本轮原增量和重读、迟回断言，补核普通失败、等待与明确拒读的区别，内存候选三文件 54 项通过。原权限载荷省略或为 null 的正式裁决仍待服务方提供，首项核对同一模型的查询与写入授权。
+
+工程状态：外部。
+
+<a id="appworks-field-input-20270101-341"></a>
+
+#### 2027-01-01 · 字段能力消费与输入校验反馈定向复核
+
+- 05-02-02-01 字段能力消费：表单按原查询的字段访问结果分别呈现可见、隐藏、脱敏、只读和可写，`dataview-crud-bridge.test.ts` 与 `field-basic-value-controls.test.ts` 定向通过；表单字段渲染和 DataView 保存消费者已接收工程证据，普通正式实体省略或为 null 的权限载荷默认策略未由正式服务裁决，未验实服写拒绝及业务签收。[实现与调用链](../packages/spark-component/src/components/fields/context/useFieldPermission.ts#L161) [查询权限解析](../packages/spark-data/src/query/formal-owner/model/row-permission.ts#L52) [定向测试](../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1294)
+- 05-02-02-02 输入与校验反馈：字段仅展示时不得产生编辑。原值在范围内但按显示精度舍入会越界时，提示已保存的原值，保留未改端点。原实现单值和区间在组件包与宿主共 4 项失败。修正后内存候选三文件 52 项通过，保留 JSON 成员的清空语义。正式包测、跨层和阶段合验按本令记录核对。[包内用例](../packages/spark-component/src/tests/runtime/number-input.test.ts#L8) [表单消费](../tests/ui/field/value/field-basic-value-controls.test.ts#L664)。改前定向通过 `dataview-crud-bridge.test.ts`、`column-validation.test.ts` 和 `record-editing.test.ts`，必填、无效数值、显式清空、false 草稿和原字段错误定位均保留可修正状态；DataView 保存消费者已接收工程证据，未验正式服务回执、精确回读及独立业务接收，权限载荷默认策略待同一外部输入恢复后首项复验。[表单校验入口](../packages/spark-component/src/components/fields/columnFormRules.ts#L58) [列校验](../packages/spark-data/src/validation/validation.ts#L188) [记录编辑测试](../packages/spark-component/src/tests/runtime/record-editing.test.ts#L41)
+阶段合验追溯 04-02-02。第 343 代根测试 22,354 项通过、10 项失败，6 文件独立复测 209 项通过、相同 10 项失败。组织查询等待新记录出现并核旧项消失，接口目录保留原视图行但不再显示旧页，流程撤回分别核失效按钮零写与重读后的原次检查。分页等待时只保留控件形式，禁用翻页并隐藏旧总数。修改后 6 文件内存候选 219 项通过。正式合验按新候选执行记录核对。
+
+工程状态：外部。
+
 **后端参照**　按用户指定的《后端全景》现行离线手册及同目录的《接口目录》《业务链路》《租户判定》《配置核对》《验证记录》核实，入口见[后端合同说明](../backend-api-contracts/README.md)。参考仓 HEAD 为 `e1eccc1b56c225212481ba276302d5e6b288e883`，手册和目录来自工作区，未以该提交代替文档版本。接口目录 SHA-256 为 `38371a58f2082200ddf848223a3398f3cde631c785650d58d92963f78fa21547`。按方法、路径、模块源码文件、控制器和处理方法核[原接口登记](../backend-api-contracts/lowcode-endpoint-ledger.json)，同名文件查询另核 fileUrl 条件。本仓 626 条均匹配。目录 628 条中 438 条在根构建范围内，另 190 条未纳入。仅目录多出的两条是未纳入根构建的设备 RPC（659、660 行）。接口分级描述操作影响，不能据此放行。
 
 **执行边界**　《租户判定》第三节区分授权应用的设计来源与使用企业的业务行。按原授权键、目标企业、来源、应用、初始化结果、有效状态及删除标记查证。使用人仍以自己的企业、应用与个人查询权限访问，不借来源方的会话。工作流和审批依据《业务链路》132 至 135 行分开。缓存版与数据库版调度分别由 WorkflowTimeSyncCacheServiceImpl 和 WorkflowTimeSyncDbServiceImpl 注册同一个 WorkflowTimeJob。第 62 行调用试跑逻辑，不能证明特定部署的定时触发、在途和停发裁决。FlowServiceImpl 第 836 至 847 行仅能说明结束分支的条件更新，普通分支第 1012 至 1020 行按步骤键更新，须另核并发结果。AI 轮次要按原受理服务关联，接口目录 483 和 484 行同路径不能互换，第 499 和 501 行限对应的 V1 轮次。Excel 的 ImportLedgerWriter 第 47 至 63 行记录文件和分表结果，不能据写入量还原每一行。以上为静态核对，未调用真实服务。
@@ -251,7 +272,7 @@
 | 05-01-03-02-03 | 05-01-03-02-03 | 01 20 | [展示与输入](plan-tree/05-01-03-02-component-interactions.md#05-01-03-02-03)　页面拿到获准变化 | - | 2 | 已验 |
 | 05-01-03-02-04 | 05-01-03-02-04 | 01 20 | [事件与销毁](plan-tree/05-01-03-02-component-interactions.md#05-01-03-02-04)　动作接收原目标，其他实例不受影响 | - | 2 | 已验 |
 | 05-02-01 | 05-02-01 05-02-03 05-02-04 | 04 20 | [信息展示](plan-tree/05-02-interaction.md#05-02-01)　用户在列表与详情看到各自获准信息，脱敏值只按许可展示<br>[选择与定位](plan-tree/05-02-interaction.md#05-02-03)　页面收到符合约定的目标或空选，级联消费显式值或选中键<br>[动作与反馈](plan-tree/05-02-interaction.md#05-02-04)　本人可区分未提交、等待、失败、部分完成、待核和已确认 | - | 2 | 已验 |
-| 05-02-02-01 | 05-02-02-01 05-02-02-02 | 04 20 | [字段能力消费](plan-tree/05-02-02-field-input.md#05-02-02-01)　表单按原查询显示可用操作<br>[输入与校验反馈](plan-tree/05-02-02-field-input.md#05-02-02-02)　编辑者获得可修正错误或有效改项 | 05-01-03-02-03 | 2 | 待办 |
+| 05-02-02-01 | 05-02-02-01 05-02-02-02 | 04 20 | [字段能力消费](plan-tree/05-02-02-field-input.md#05-02-02-01)　表单按原查询显示可用操作<br>[输入与校验反馈](plan-tree/05-02-02-field-input.md#05-02-02-02)　编辑者获得可修正错误或有效改项 | 05-01-03-02-03 | 2 | 外部 |
 <!-- /iteration:orders -->
 
 <a id="appworks-01-01-02-01-20261230"></a>
@@ -1831,7 +1852,7 @@ contracts 按原 27 项逐个核了参考提交 `e1eccc1b56c225212481ba276302d5e
 | --- | --- |
 | 新增或改版可提交零、负值、小数或不安全整数，来源和规则随后拒收 | [dimension-reference 59](../packages/spark-reference-data/src/dimension-reference.ts#L59) 与正式读取使用相同正整数检查，先验证十进制文本，再判断可精确表示的范围。新增未填的日期允许无界，改版、改期或启用还核期间。[dimension-design-page.test 270](../tests/runtime/application/dimension/dimension-design-page.test.ts#L270) 失败零派发，保留原窗更正。[dimension-design-page.test 285](../tests/runtime/application/dimension/dimension-design-page.test.ts#L285) 改正后仅写一次，新实例在原规则查询中采用，原键换版后拒绝沿用旧确认。 |
 | 编辑期间原版本、期间、状态或键已变化 | [dimension-directory 42](../packages/spark-reference-data/src/dimension-directory.ts#L42) 和 [dimension-directory 63](../packages/spark-reference-data/src/dimension-directory.ts#L63) 在首写前复核。改版、改期或状态变化按原键取本次记录，不因同码历史版而误报重码。改码复用本批编码占用查询。原键不匹配、不可读、原值漂移及等待中再改均零写。等价的 1 与 true 按宿主状态解释。原值未变的旧错误可单独停用或修正。[dimension-design-page.test 327](../tests/runtime/application/dimension/dimension-design-page.test.ts#L327) 模拟断线后只核原回执，不重发。分类无此版本，单改名称不触发。 |
-| 标准数字控件在校验后自行改写草稿 | 原生输入将未配置边界的 9007199254740992 变成 9007199254740991。[FieldNumber 118](../packages/spark-component/src/components/fields/data-components/value/FieldNumber/FieldNumber.vue#L118) 对未设置的一端传入 Number 的有限边界。[number-input.test 8](../packages/spark-component/src/tests/runtime/number-input.test.ts#L8) 单值和范围展示不再触发修改，[field-basic-value-controls.test 696](../tests/ui/field/value/field-basic-value-controls.test.ts#L696) 键入大值后可修正，显式上下限和只读行为有回归。版本规则仍由模型负责。 |
+| 标准数字控件在校验后自行改写草稿 | 原生输入将未配置边界的 9007199254740992 变成 9007199254740991。[FieldNumber 118](../packages/spark-component/src/components/fields/data-components/value/FieldNumber/FieldNumber.vue#L118) 对未设置的一端传入 Number 的有限边界。[number-input.test 39](../packages/spark-component/src/tests/runtime/number-input.test.ts#L39) 单值和范围展示不再触发修改，[field-basic-value-controls.test 722](../tests/ui/field/value/field-basic-value-controls.test.ts#L722) 键入大值后可修正，显式上下限和只读行为有回归。版本规则仍由模型负责。 |
 
 **尚未证实的交付**　原 11 项中编号分配、文件登记已本地接通。本批处理其中的维度维护。模型登记已支持上述预检，实际企业公共或应用私有归属、历史适用版本、写入时的并发条件仍由维度服务方核实。用同码不同归属、两人同键改版和历史重开核对原读权限、冲突回执、正式终态及下游采用版本。未推定必须加一或自动补版本，未写真实业务数据。原 27 项的[分组与接收条件](#appworks-integration-1285)继续逐项对照，未把本次修复重复计为整项接通。
 
@@ -2287,7 +2308,7 @@ contracts 按原 27 项逐个核了参考提交 `e1eccc1b56c225212481ba276302d5e
 **2026-12-22 第 1275 批（I-03、I-07，工作包 14、15、20，[03-07-03-01](plan-tree/03-07-03-reports.md#03-07-03-01)、[03-07-04-01](plan-tree/03-07-04-external-services.md#03-07-04-01)，1 批，本地已验）。** 接第 1274 批从业务规则到组件目录的反查。报表字段使用未传入列投影的 align，接口表单的 labelPosition 写在透传范围外。第 1093 批的报表回填和接口原参数结论仍有效。起点 main 干净，三端同 `d00fad29f62a45abffb7b345db558e195318554b`，改前根类型检查退出 0。范围为报表目录、接口定义与结果页原规则及原挂载测试，保留全部业务字段、绑定、可见性和回执。按三个列值居中、四个表单标签在上方、值函数原有控件与分域回归验收。
 
 - **报表**　原报告已正确读取应用和版本。本轮沿[报表工具](../src/views/features/integration/report/ui/tool/rule.json#L10)到标准字段，再到表格列，发现填在 align 的值没有进入列。改用已有的 [valueAlign](../packages/spark-component/src/components/fields/context/useFieldContext.ts#L147)，[原页挂载](../tests/runtime/application/report/report-management-page.create-and-recovery.test.ts#L29)读取列投影。改前期望居中、实际靠左。改后三列居中，报表名称仍靠左，未发生保存。该项不证明报表引擎生成或已有正式成果。
-- **接口**　[参数表单](../src/views/features/integration/api-management/ui/interface-list/rule.json#L54)、两种请求体和[调用结果](../src/views/features/integration/api-management/ui/interface-list/rule.json#L116)共四处，把 labelPosition 交到标准表单的 formProps，保留原实例与显隐条件。[原入口选择接口](../tests/runtime/page/api-provider/api-pages.providers-and-receipts.test.ts#L338)后切入 Params，原视图键不变。改前表单无顶部标签，改后挂载的底层表单已取得顶部标签样式。另移除请求头值函数上无读取方的 showCellControl，值函数仍按单元格本身的显示和权限处理，其他字段的同名配置保留。
+- **接口**　[参数表单](../src/views/features/integration/api-management/ui/interface-list/rule.json#L54)、两种请求体和[调用结果](../src/views/features/integration/api-management/ui/interface-list/rule.json#L116)共四处，把 labelPosition 交到标准表单的 formProps，保留原实例与显隐条件。[原入口选择接口](../tests/runtime/page/api-provider/api-pages.providers-and-receipts.test.ts#L339)后切入 Params，原视图键不变。改前表单无顶部标签，改后挂载的底层表单已取得顶部标签样式。另移除请求头值函数上无读取方的 showCellControl，值函数仍按单元格本身的显示和权限处理，其他字段的同名配置保留。
 - **规则核对**　逐层比较两个 JSON 树，只允许上述三处列属性、四处表单属性和一处多余标记变化。未改命令、字段、场景、脚本、样式、接口和保存。两项消费者反例修前均失败，修后均通过。定向名称筛选另 36 项未选。随后对报表、API 提供方、接口、字段对齐和表单范围合并回归，12 文件 455 项全部通过，退出 0。改动测试 ESLint 退出 0。
 - **公共包取舍**　沿用第 1274 批公开配置，无新增同义属性、包入口或脚本分支。按同一知识 Worker 对照 46 份规则、29 类组件和 1,117 个带属性的节点。组件与属性名去重后从 292 组变为 289 组，少了四组旧配置，新增一组已声明的 formProps，valueAlign 原有其他消费者。239 组可直接查属性或方法指南。其余 50 组归[上一批列出的运行、布局与宿主约定](#appworks-component-guides-1274)。角色标记、样式是否传到实际元素需由对应页面单独证明。
 
@@ -2682,8 +2703,8 @@ contracts 按原 27 项逐个核了参考提交 `e1eccc1b56c225212481ba276302d5e
 | [04-01-03-02-05](plan-tree/04-01-03-02-page-runtime.md#04-01-03-02-05) 取消与退出 | spark-page-delivery | 本地接通 | 原生会话释放与本地撤改分离。已发请求按原回执接续，退出不代替撤销服务写入。 | [native-page-runtime-session 198](../packages/spark-app/src/router/native-page-runtime-session.ts#L198)、[action-data 961](../packages/spark-component/src/page/actions/action-data.ts#L961) |
 | [05-01-03-02-01](plan-tree/05-01-03-02-component-interactions.md#05-01-03-02-01) 登记能力 | spark-component | 本地接通 | 构建扫描和运行登记分工，按原声明查组合属性和方法。目录不提供业务许可。 | [vite.config 156](../vite.config.ts#L156)、[register-renderers 247](../packages/spark-component/src/components/register-renderers.ts#L247) |
 | [05-01-03-02-02](plan-tree/05-01-03-02-component-interactions.md#05-01-03-02-02) 实例与视图 | spark-component | 本地接通 | 实例按声明解析命名视图，标准表格消费绑定结果。缺失、重名不退回首项。 | [runtime-page 433](../packages/spark-project-model/src/page/runtime-page.ts#L433)、[RendererTable 16](../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L16) |
-| [05-01-03-02-03](plan-tree/05-01-03-02-component-interactions.md#05-01-03-02-03) 展示与输入 | spark-component | 本地接通 | 字段按读写状态分别呈现隐藏、脱敏或可编辑，必填不授予可读。数字框未设限时按实际有限数值交由模型校验，显式上下限和只读约束保留。本窗首写预检明确拒绝且未派发时保留原行修正。四个文件控件值均为字符串。缺权限载荷的含义仍待服务确认。 | [useFieldPermission 98](../packages/spark-component/src/components/fields/context/useFieldPermission.ts#L98)、[FieldText 56](../packages/spark-component/src/components/fields/data-components/text/FieldText/FieldText.vue#L56)、[useDataViewRecordEditing 221](../packages/spark-component/src/components/containers/support/crud/useDataViewRecordEditing.ts#L221)、[file-field-value-props.test 35](../packages/spark-component/src/tests/runtime/file-field-value-props.test.ts#L35)、[FieldNumber 118](../packages/spark-component/src/components/fields/data-components/value/FieldNumber/FieldNumber.vue#L118)、[field-basic-value-controls.test 696](../tests/ui/field/value/field-basic-value-controls.test.ts#L696) |
-| [05-01-03-02-04](plan-tree/05-01-03-02-component-interactions.md#05-01-03-02-04) 事件与销毁 | spark-component | 本地接通 | 表格确认后核原选择。按钮区分缺少可选参数和错误交接，按原实例回查，释放不沿用。 | [RendererTable 614](../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L614)、[RendererButton 272](../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L272) |
+| [05-01-03-02-03](plan-tree/05-01-03-02-component-interactions.md#05-01-03-02-03) 展示与输入 | spark-component | 本地接通 | 字段按读写状态分别呈现隐藏、脱敏或可编辑，必填不授予可读。数字框未设限时按实际有限数值交由模型校验，显式上下限和只读约束保留。本窗首写预检明确拒绝且未派发时保留原行修正。四个文件控件值均为字符串。缺权限载荷的含义仍待服务确认。 | [useFieldPermission 98](../packages/spark-component/src/components/fields/context/useFieldPermission.ts#L98)、[FieldText 56](../packages/spark-component/src/components/fields/data-components/text/FieldText/FieldText.vue#L56)、[useDataViewRecordEditing 221](../packages/spark-component/src/components/containers/support/crud/useDataViewRecordEditing.ts#L221)、[file-field-value-props.test 35](../packages/spark-component/src/tests/runtime/file-field-value-props.test.ts#L35)、[FieldNumber 118](../packages/spark-component/src/components/fields/data-components/value/FieldNumber/FieldNumber.vue#L118)、[field-basic-value-controls.test 722](../tests/ui/field/value/field-basic-value-controls.test.ts#L722) |
+| [05-01-03-02-04](plan-tree/05-01-03-02-component-interactions.md#05-01-03-02-04) 事件与销毁 | spark-component | 本地接通 | 表格确认后核原选择。按钮区分缺少可选参数和错误交接，按原实例回查，释放不沿用。 | [RendererTable 616](../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L616)、[RendererButton 272](../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L272) |
 
 **四处交付缺口的合同依据**
 
@@ -4473,7 +4494,7 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 ### 2027-01-01 · 工作令 04-02-02 页面绑定与当前查询展示
 
 - 04-02-02 页面与组件组织。列表、详情与表单仍由[同一调用的命名视图](../tests/runtime/page/spark-page-renderer-event-lifecycle.test.ts#L200)提供各自的当前行和草稿。[包内视图切换](../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L66)反复绑定同键两份数据，旧行、选择及草稿不交给另一视图，回到原视图恢复后仍可见原稿。虚拟卡片的[跨视图迟回、释放及失败](../packages/spark-component/src/tests/runtime/renderer-virtual-card-paging.test.ts#L216)均停止翻页，撤下上次缓存；[滚动计时器](../packages/spark-component/src/tests/runtime/renderer-virtual-card-paging.test.ts#L168)不触发新视图查询。由组件与页面编排负责人接收。未核实际部署页面版本和业务签收，恢复时按同一发布版本、两次独立调用核对应行和草稿。
-- 04-02-03 数据查询与展示。原实现查询失败后仍向列表和表格交付旧行，重试时虚拟卡片也会重现失效操作。包和宿主共 7 项反例失败，首次只判失败状态仍在重试期间露出旧行。[共享展示状态](../packages/spark-component/src/components/containers/data-views/view-runtime-state.ts#L237)在等候新结果时一并撤下旧行、选区和汇总，[状态栏](../packages/spark-component/src/components/containers/data-views/DataViewMetaBar.vue#L136)不报告临时零条。由数据展示和业务页面负责人接收。[列表、表格和卡片](../tests/ui/renderer/data-view-errors.test.ts#L42)用正式查询接口夹具分别验证成功、失败、挂起重试、重读新行，逐例共 3 次查询，原视图未被清空。未验正式服务的本人数据范围与现场权限变化，由部署和业务责任方按原执行域、原键及发布版本重新查询核实。
+- 04-02-03 数据查询与展示。原实现查询失败后仍向列表和表格交付旧行，重试时虚拟卡片也会重现失效操作。包和宿主共 7 项反例失败，首次只判失败状态仍在重试期间露出旧行。[共享展示状态](../packages/spark-component/src/components/containers/data-views/view-runtime-state.ts#L239)在等候新结果时一并撤下旧行、选区和汇总，[状态栏](../packages/spark-component/src/components/containers/data-views/DataViewMetaBar.vue#L136)不报告临时零条。由数据展示和业务页面负责人接收。[列表、表格和卡片](../tests/ui/renderer/data-view-errors.test.ts#L42)用正式查询接口夹具分别验证成功、失败、挂起重试、重读新行，逐例共 3 次查询，原视图未被清空。未验正式服务的本人数据范围与现场权限变化，由部署和业务责任方按原执行域、原键及发布版本重新查询核实。
 
 本地合成验证覆盖 6 文件 102 项，另核真实调用签名。保持只读行集合、可缺失的总数能力和原视图引用类型。使用项目严格编译配置在内存中给包测试临时加入写只读行、将未声明的计数能力赋给布尔值、用数字作为视图引用，分别在第 72、73、75 行取得预期 TS2339、TS2322、TS2345。反例未写入源码，正常调用及正式类型断言由包和宿主改后编译检查。正式跨层、包内全测和阶段合验分别登记。本次未访问实服或写入业务数据。
 

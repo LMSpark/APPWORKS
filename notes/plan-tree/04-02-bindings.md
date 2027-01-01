@@ -42,9 +42,11 @@
 | [04-02-02](#04-02-02) 页面与组件组织 | 策划补充 | 可追 | [SparkPageRenderer.vue 382](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L382)、[register-renderers.ts 247](../../packages/spark-component/src/components/register-renderers.ts#L247-L253)、[data-view-key.ts 230](../../packages/spark-data/src/core/data-view-key.ts#L230) | 页面装载使用组件登记，绑定键单独解析 | 核标准表格、表单和字段子组件只消费当前实例的命名视图，缺失与歧义必须报错 | — |
 | [04-02-03](#04-02-03) 数据查询与展示 | [NFR-02](../../docs/architecture/appworks-functional-requirements.md#nfr-02) 响应与一致性 <a id="nfr-02"></a> | 可追 | [data-view.ts 1915](../../packages/spark-data/src/data-view/data-view.ts#L1915-L1916)、[cascade-delegate.ts 98](../../packages/spark-data/src/strategies/cascade/cascade-delegate.ts#L98)、[RendererTable.vue 16](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L16) | 视图刷新、级联监听和表格行读取可追踪 | 乱序返回、分页和撤权后不得残留上次行或权限，空、无权、未完成分别显示 | — |
 
-列表、表格、虚拟卡片只展示本次可用的查询结果。读取失败时[撤下行和行操作](../../packages/spark-component/src/components/containers/data-views/view-runtime-state.ts#L237)，重试尚未返回也不把旧行交给页面。[状态栏](../../packages/spark-component/src/components/containers/data-views/DataViewMetaBar.vue#L136)在等待读取时不把临时空结果说成总数为零。保存失败与查询失败分别处理，原视图继续持有自己的选择、待核事项及草稿。
+列表、表格、虚拟卡片只展示本次可用的查询结果。读取失败时[撤下行和行操作](../../packages/spark-component/src/components/containers/data-views/view-runtime-state.ts#L239)，重试尚未返回也不把旧行交给页面。[状态栏](../../packages/spark-component/src/components/containers/data-views/DataViewMetaBar.vue#L136)在等待读取时不把临时空结果说成总数为零。保存失败与查询失败分别处理，原视图继续持有自己的选择、待核事项及草稿。
 
 虚拟卡片的页码只在同一次绑定中有效。切换视图、读取失败和卸载会[释放原页缓存和计时器](../../packages/spark-component/src/components/containers/data-views/RendererVirtualCard/virtual-card-paging.ts#L420)，翻页事件返回后先[核原绑定](../../packages/spark-component/src/components/containers/data-views/RendererVirtualCard/virtual-card-paging.ts#L344)。[同键切换与迟回](../../packages/spark-component/src/tests/runtime/renderer-virtual-card-paging.test.ts#L216)不得向原对象或新对象补发请求。[挂载核验](../../tests/ui/renderer/data-view-errors.test.ts#L42)从已读一行到失败、等待重试、重读成功，只有最后的新结果能恢复行操作。
+
+查询失败或请求未完成时，[分页导航](../../packages/spark-component/src/components/display/data-components/DisplayPagination/DisplayPagination.vue#L72)保留禁用的入口，不把总数未知改成已知零条，也不恢复旧行或旧操作。[挂起期间的重复点击](../../tests/ui/renderer/pagination/unknown-total.test.ts#L95)与[失败后原页重试](../../tests/ui/renderer/pagination/unknown-total.test.ts#L129)由原视图核对。组织查询同时等待旧项消失和新项可见。
 
 ## 验收标准
 
@@ -60,7 +62,7 @@
 
 2026-12-18 第 1035 批接收[运行输入与视图接收](04-02-01-runtime-inputs.md#验收标准)的本地结果。组件按当前调用取得已核视图。可选区块缺失时展示其错误，不借用同名替代视图，不把该区块的参数传给详情。正式版本、租户绑定和原资源引用仍由工单联验核查。
 
-2026-12-16 第 706 批（04-02-03，本地验证）。[空结果判断](../../packages/spark-component/src/components/containers/data-views/view-runtime-state.ts#L121)由标准列表、表格、虚拟卡片共享。拒读或读取失败保留错误，停止正常空态。返回零行但总数大于零、明确未报告总数或还有下一页时，仅提示当前页没有记录。[计数与失效](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L292)核查询依据变化。[三种组件挂载](../../tests/ui/renderer/data-view-errors.test.ts#L183)从拒读恢复到总数 3 的空页，再读取总数 0，核表格原生提示、列表和卡片自定义文案。未验证实服权限。
+2026-12-16 第 706 批（04-02-03，本地验证）。[空结果判断](../../packages/spark-component/src/components/containers/data-views/view-runtime-state.ts#L123)由标准列表、表格、虚拟卡片共享。拒读或读取失败保留错误，停止正常空态。返回零行但总数大于零、明确未报告总数或还有下一页时，仅提示当前页没有记录。[计数与失效](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L292)核查询依据变化。[三种组件挂载](../../tests/ui/renderer/data-view-errors.test.ts#L183)从拒读恢复到总数 3 的空页，再读取总数 0，核表格原生提示、列表和卡片自定义文案。未验证实服权限。
 
 2026-12-16 第 705 批（04-02-02，本地验证）。[标准表单异步校验](../../packages/spark-component/src/components/containers/data-views/RendererForm/zero-code.ts#L64)期间跟踪视图、原生表单和镜像原行身份。任一切换后再恢复，原校验结果失效，新校验独立执行。结束时移除监听。[包内三种往返](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L264)在改前均误报成功，改后均拒绝旧结果。[同键同值工单挂载](../../tests/ui/renderer/renderer-form-detail.test.ts#L1121)覆盖两个命名视图往返、延迟回调及重验，改前后均通过。校验结果不授予保存权限。
 

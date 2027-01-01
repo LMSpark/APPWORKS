@@ -661,6 +661,32 @@ it.each([null, undefined, '', 0])('preserves an incoming numeric value of %s unt
   } finally {wrapper.unmount()}
 })
 
+it.each([false, true])('does not turn display precision into an edit near a boundary (range=%s)', async range => {
+  const model = reactive({amount: range ? [2, 8] : 2})
+  const update = vi.fn()
+  const props = {min: 0.04, max: 9.96, precision: 1, 'onUpdate:modelValue': update,
+    ...(range ? {filterMode: 'range' as const} : {})}
+  const wrapper = mountFieldInContext({component: FieldNumber, type: 'r-number', model, fieldName: 'amount',
+    componentProps: props, global: {plugins: [ElementPlus], components: {'el-input-number': ElInputNumber},
+      stubs: {'el-form-item': ElFormItemStub}}})
+  try {
+    model.amount = range ? [0.09, 9.91] : 9.91
+    await flushPromises()
+    expect(wrapper.findAll<HTMLInputElement>('input').map(el => el.element.value)).toEqual(range ? ['0.1', '9.9'] : ['9.9'])
+    model.amount = range ? [0.041, 9.959] : 9.959
+    await flushPromises()
+    expect(update).not.toHaveBeenCalled()
+    expect(model.amount).toEqual(range ? [0.041, 9.959] : 9.959)
+    expect(wrapper.findAll('input').map(el => el.attributes('placeholder'))).toEqual(
+      (range ? [0.041, 9.959] : [9.959]).map(value => expect.stringContaining(String(value))))
+    const input = wrapper.get('input')
+    await input.setValue('5.2')
+    await input.trigger('change')
+    await flushPromises()
+    expect(model.amount).toEqual(range ? [5.2, 9.959] : 5.2)
+  } finally {wrapper.unmount()}
+})
+
 it.each([false, true])('does not clamp incoming values into an edit or emit a locked change (range=%s)', async range => {
   const model = reactive({amount: range ? [2, 8] : 2})
   const update = vi.fn()

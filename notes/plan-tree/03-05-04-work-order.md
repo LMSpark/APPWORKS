@@ -34,6 +34,12 @@ A、B 按各自配置和数据宿主启用同一正式定义。由[04-03 页面�
 - 两家企业各自交启用依据、有效配置和各模型的正式绑定。按获准场景分别取同键 K，B 持 A 的引用须在目标查询前被拒绝。
 - 具备资格的登记人独立完成正向登记。隔离用例中 A 只读且零派发。B 只提交已变字段一次，接单人独立回读 B 的原键，A 重开仍未变化。按原绑定验换版、撤销、迟回和恢复。
 
+2027-01-01 第373代次本轮复核（本地工程已验，正式服务与业务接收外部待验）。本批只核直接调用、既有模拟夹具和正式接口登记，未执行真实写入、审批或授权。联合定向运行两个实际测试文件共150项通过。
+
+- 明确工单建设与交付合同：本地复核了 AI 审查稿连续性和发布清单类型，未取得 A 创建的应用 X、B 的需求修订、人工采纳差异或独立 Vue 分派页的正式来源版本。接收方为建设人员和发布人员；恢复首项是提供同一应用的需求修订、采纳差异、页面来源版本及启用条件。[审查稿连续性](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L392) [工单脚本对照](../../tests/app/dev/page-publication-ai-review.ts#L271)
+- 发布工单应用并分别启用：本地夹具按 A、B 运行企业装配同一发布清单，覆盖 B 缺工单模型时零业务查询、正常时按 B 读取 K、切回 A 后按 A 读取 K；未取得正式企业启用记录、两方应用配置、资源归属和授权回执。接收方为发布责任方和两家企业启用方；恢复首项是提供两方正式启用与逐模型绑定后按同一节点独立重开。[发布清单装配](../../packages/spark-page-delivery/src/page-tool-publication.ts#L95) [双企业联验](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1290)
+- 验证实际使用：本地夹具观察到 B 仅提交一次、按 K 回读且 A 同键未变，并覆盖 B 持 A 引用和只读 A 的拒绝路径；未取得正式分派回执、接单人独立实际接收记录或生产服务终态。接收方为业务办理负责人和接单人；恢复首项是用 B 正式引用完成一次分派，再由接单人独立按 K 回读并确认接收。[双企业同键测试](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L196) [分派联验](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1320)
+
 2026-12-19 第 1212 批（03-05-04-01，本地）。[再次生成前](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L392)核前次决定所在节点、原文件绑定与原稿。[拒绝候选时](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L516)复核本轮审查稿，只有延续同一稿件才向发布对照交接前次来源。换稿或丢失原稿连续性时仅记录当轮决定。[工单脚本对照](../../tests/app/dev/page-publication-ai-review.ts#L271)在重新生成前、交还审查后分别人工重建同文稿，连续拒绝两轮后不借用旧采纳来源。原稿未换时保留来源。均核正式指针格式及独立重开后的查询动作，服务、模型与发布存储由夹具模拟。A 创建的 X、B 的正式需求修订及独立 Vue 分派版本待建设方提供，未签收实际采用。
 
 2026-12-19 第 1213 批（03-05-04-02，本地）。[运行租户请求头](../../src/platform-adapters/api/lowcode-api.ts#L176)按原会话企业取值，拒绝首尾空白和控制字符。[工单联验](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1500)固定应用归属 A，登记、查询与[同键分派](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1290)按运行企业取数。[同一发布清单重开](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L339)核 B 的异常标识在读取空间和模型前失败，缺少工单模型时零业务查询，正常时按 B 的三个租户头查询 K。四组均在切回 A 后独立装配并查询 A 的 K。使用模拟会话、正式格式清单及模拟模型服务，未证实正式启用记录、实际资源归属与授权。

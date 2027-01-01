@@ -21,6 +21,8 @@
 
 实现分工见[03-03-03 应用模型与调用包](03-03-03-application-model.md)、[04-01-03 页面交付包](04-01-03-page-delivery.md)、[03-02-04 应用设计工作台包](03-02-04-design-workbench.md)、[03-02-03 AI 建设内核包](03-02-03-ai-kernel.md)。各项的正式要求、源码位置和待验条件按本表编号回查[上级的需求与源码覆盖](03-05-release.md#需求与源码覆盖)。
 
+2027-01-01 本批接收：应用建设负责人完成页面组织与隔离预览的本地工程核验。设计人接收配置页按当前节点、工具三文件和命名场景装配的页面结构证据，页面运行负责人接收原生 Vue 独立导航入口和预览实例释放边界。配置页正常刷新、切换身份或应用后拒绝旧查询、文件正文脱敏或隐藏时不挂载渲染器、主场景读取期间失去许可时停止附加场景，以及原生 Vue 只走独立导航均有实际消费者用例。正式服务权限下发、部署版本、企业启用和实际采用仍由发布与运行责任方按同一页面来源独立重开后核验；恢复首项为取得原次正式入口和权限回读，再按原页面引用冷开。
+
 2026-12-19 第 1208 批（03-05-01-01，本地）。[刷新预览](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L294)先保护未保存试填及待核验结果，再终止在途装配并释放旧实例，最后读取节点。[撤权与恢复](../../tests/app/dev/dev-preview-tab-loop.test.ts#L757)分别模拟 NavigationUrl 和 conid 不可读。刷新后旧实例已销毁、渲染器退出、未发业务请求，许可恢复后独立重开。[同源草稿](../../tests/app/dev/use-dev-state-page-data-history.scene-history-and-preview.test.ts#L134)核只读关系图拒绝新增，独立命名编辑视图有草稿时禁止历史覆盖。[未保存试填](../../tests/app/dev/use-dev-state-page-data-history.scene-history-and-preview.test.ts#L799)保留原实例。未验证服务下发。
 
 2026-12-19 第 1209 批（03-05-01-02，本地）。[预览入口](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L287)与发布共用[本页未决文件判定](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L195)。候选隐藏或撤回待核时，即使审查列表为空，也暂停刷新。[原文件审查](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L348)核同页受阻、其他页不受阻。[装配交接](../../tests/app/dev/use-dev-state-page-data-history.scene-history-and-preview.test.ts#L867)模拟未决状态，核自动与切页刷新均不装配，解除后使用最新稿，迟到场景释放。未验证真实模型、Agent 发布采用或实服许可。

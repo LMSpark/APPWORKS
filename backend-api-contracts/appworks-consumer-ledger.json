@@ -370,62 +370,62 @@
     {
       "expression": "/api/test",
       "sourceFile": "packages/spark-data/src/tests/crud/crud-delegates.test.ts",
-      "sourceLine": 38,
+      "sourceLine": 39,
       "scope": "test",
       "method": "GET"
     },
     {
       "expression": "/api/t",
       "sourceFile": "packages/spark-data/src/tests/crud/crud-delegates.test.ts",
-      "sourceLine": 85,
+      "sourceLine": 86,
       "scope": "test",
       "method": "GET"
     },
     {
       "expression": "/api/filter-expression-cases/query",
       "sourceFile": "packages/spark-data/src/tests/crud/crud-delegates.test.ts",
-      "sourceLine": 253,
+      "sourceLine": 255,
       "scope": "test",
       "method": "POST"
     },
     {
       "expression": "/api/filter-expression-cases/query",
       "sourceFile": "packages/spark-data/src/tests/crud/crud-delegates.test.ts",
-      "sourceLine": 273,
+      "sourceLine": 275,
       "scope": "test"
     },
     {
       "expression": "/api/test",
       "sourceFile": "packages/spark-data/src/tests/crud/crud-delegates.test.ts",
-      "sourceLine": 293,
+      "sourceLine": 295,
       "scope": "test",
       "method": "GET"
     },
     {
       "expression": "/api/test",
-      "sourceFile": "packages/spark-data/src/tests/crud/crud-delegates.test.ts",
-      "sourceLine": 294,
-      "scope": "test",
-      "method": "POST"
-    },
-    {
-      "expression": "/api/test/batch",
       "sourceFile": "packages/spark-data/src/tests/crud/crud-delegates.test.ts",
       "sourceLine": 296,
       "scope": "test",
       "method": "POST"
     },
     {
+      "expression": "/api/test/batch",
+      "sourceFile": "packages/spark-data/src/tests/crud/crud-delegates.test.ts",
+      "sourceLine": 298,
+      "scope": "test",
+      "method": "POST"
+    },
+    {
       "expression": "/api/t/{id}",
       "sourceFile": "packages/spark-data/src/tests/crud/crud-delegates.test.ts",
-      "sourceLine": 337,
+      "sourceLine": 339,
       "scope": "test",
       "method": "GET"
     },
     {
       "expression": "/api/t/{id}",
       "sourceFile": "packages/spark-data/src/tests/crud/crud-delegates.test.ts",
-      "sourceLine": 380,
+      "sourceLine": 382,
       "scope": "test",
       "method": "GET"
     },

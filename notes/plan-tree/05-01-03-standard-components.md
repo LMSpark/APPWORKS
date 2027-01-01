@@ -56,6 +56,8 @@
 
 同次同绑定同步，独立实例互不影响。保留本次输入、实际版本、作用范围和接收人核验记录。包内定向检查和跨包消费分别取证，涉及服务时另核正式结果。
 
+2027-01-02 第 447 批（本地工程验证）。[列表和虚拟卡片](../../packages/spark-component/src/components/containers/data-views/zero-code-shared.ts#L59)在本组件内按点击顺序核对回送资格。较早回调即使迟到也不夺回当前行，仍核原视图、存活状态和业务取消。表单容器以本次行镜像和原生表单引用为唯一模型，配置页与 Vue 页分别加载独立 PageRuntime，正常输入、拒绝输入、迟到校验、切行只读和同键重查均通过。[表单合同](../../packages/spark-component/src/components/containers/data-views/RendererForm/RendererForm.vue#L92) [实际消费者](../../tests/runtime/page/standard-component-consumers.test.ts#L118) 标签页、折叠、对话框、抽屉和步骤组件以具名回调与稳定联合类型传递事件，重绑后旧接收方不再调用、关闭保护和步骤索引零回送均通过。[布局合同](../../packages/spark-component/src/components/containers/layout/navigation/RendererTabs/RendererTabs.props.ts#L17) [布局消费者](../../tests/ui/renderer/layout/renderer-dialog-drawer-steps.test.ts#L141) `@spark-appworks/spark-component` typecheck 通过，三份实际消费者测试共 37 项通过。接收方为标准组件维护人、页面交付维护人和展示输入选择反馈维护人；未验正式应用采用、实服权限、双企业工单和正式发布，恢复时从原消费入口逐应用重开并核真实回执。
+
 ## 异常与恢复
 
 停用不兼容版本前核消费者，修复后逐应用重开。标准组件维护人记录受影响对象和原版本，补齐依据后从原消费入口复验。

@@ -55,11 +55,14 @@ export function createContainerCrudContext(options: CreateContainerCrudContextOp
 /** 列表及虚拟卡片在业务事件结束后只向原视图交付本次点击。 */
 export function createItemCrudContext(options: CreateContainerCrudContextOptions) {
   const context = createContainerCrudContext({...options, eventDefaults:{...options.eventDefaults, 'item-click':{}}})
+  // 同一组件的点击可交错完成，只有最后一次点击能改变当前行。
+  let clickSequence = 0
   const dispatch: typeof context.dispatch = async (event, ...args) => {
+    const click = event === 'item-click' ? ++clickSequence : undefined
     const view = context.resolvedView.value
     const control = await context.dispatch(event, ...args)
     const row = args[0]
-    if (event === 'item-click' && !control.cancel && view && context.isActive()
+    if (click === clickSequence && !control.cancel && view && context.isActive()
       && !view.destroyed && options.resolvedView.value === view && isDataRow(row)) {
       view.setCurrentRow(row)
     }

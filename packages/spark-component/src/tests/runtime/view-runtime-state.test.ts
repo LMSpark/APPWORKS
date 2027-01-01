@@ -184,6 +184,29 @@ it.each(['switch', 'release'])('stops CRUD before dispatch after a binding %s du
   } finally {scope.stop(); original.dataSet?.destroy(); other.dataSet?.destroy()}
 })
 
+it.each(['list', 'card'] as const)('keeps the newer click after a late %s handler', async kind => {
+  const view = createView(), scope = effectScope()
+  let release = () => {}
+  const wait = new Promise<void>(resolve => {release = resolve})
+  const onItemClick = vi.fn().mockReturnValueOnce(wait)
+  const shared = {props: {onItemClick}, resolvedView: shallowRef(view), logger: Logger('click-order'), rows: {value: view.rows}}
+  const item = scope.run(() => kind === 'list' ? createRendererListZeroCode(shared)
+    : createRendererVirtualCardZeroCode({...shared, cachedPages:{value:[]}, pendingPages:{value:[]},
+      visiblePages:{value:[]}, currentPage:{value:1}, totalPages:{value:1}, progressText:{value:''},
+      loadPolicyText:{value:''}, wheelStatusText:{value:''}, scrollToPage:async()=>{}, clearCache:vi.fn()}))!
+  try {
+    const pending = item.dispatch('item-click', view.rows[0])
+    await item.dispatch('item-click', view.rows[1])
+    expect(view.currentRow).toBe(view.rows[1])
+    release()
+    await pending
+    expect(onItemClick).toHaveBeenCalledTimes(2)
+    expect(view.currentRow).toBe(view.rows[1])
+    await item.dispatch('item-click', view.rows[0])
+    expect(view.currentRow).toBe(view.rows[0])
+  } finally {release(); scope.stop(); view.dataSet?.destroy()}
+})
+
 it('keeps validation, item selection and tree expansion on the initiating view', async () => {
   const first = createView(), next = createView(), scope = effectScope()
   const resolvedView = shallowRef(first)

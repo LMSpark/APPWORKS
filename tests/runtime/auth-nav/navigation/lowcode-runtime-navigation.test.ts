@@ -1148,7 +1148,7 @@ describe('lowcode project navigation projection', () => {
   ] as const)('checks the complete %s destination %s against %s and %s', (targetKind, target, other, formKey) => {
     const nodeId = 'REPORT'
     const scenario = targetKind === 'route' ? 'FORM' : null
-    const node = record({nodeId, name: 'Report', title: 'Report', target, ...(scenario ? {scenarioId: scenario} : {})})
+    const node = record({nodeId, name: 'Report', title: 'Report', kind: targetKind === 'external' ? 'embedded' : 'page', target, ...(scenario ? {scenarioId: scenario} : {})})
     const project = {applicationName: 'App', projectId: 'PROJECT-1', navigationRootId: 'ROOT', records: [node]}
     const grant = {id: nodeId, targetKind, target, formKey: scenario, children: []}
     const allowed = assembleLowcodeRuntimeNavigation({...project, authorization: {items: [grant], contexts: []}})

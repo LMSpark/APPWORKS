@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { config, mount } from '@vue/test-utils'
+import { config, flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, nextTick, markRaw } from 'vue'
 import ElementPlus from 'element-plus'
 import { RendererToolbar, RendererList, RendererVirtualCard, RendererTable, RendererSection, RendererButton, FieldText, PAGE_RUNTIME, Spark, useSparkComponent } from '@spark-appworks/spark-component'
@@ -481,6 +481,28 @@ describe('RendererList and RendererSection container integration', () => {
 
     expect(observed).toEqual(['item:null:false'])
     expect(view.currentRow).toBeNull()
+  })
+
+  it('keeps the second row selected when the first list click resolves last', async () => {
+    const ds = SparkData.createDataSet({dataSetName: 'ListClickOrder', tables: {Users: {tableName: 'Users',
+      columns: [{name: 'id', type: 'number', isPrimaryKey: true}], views: {default: {autoCurrentFirst: false, rows: [{id: 1}, {id: 2}]}}}}})
+    const view = ds.getView('Users', 'default')!
+    let release = () => {}
+    const wait = new Promise<void>(resolve => {release = resolve})
+    const onItemClick = vi.fn().mockReturnValueOnce(wait)
+    const wrapper = mountWithPageDataSet(RendererList, {dataSet: ds, props: {dataViewKey: 'Users@default', onItemClick},
+      slots: {default: () => h('div', 'item')}, global: {stubs: {SparkComponentRenderer: SparkActionStub, 'el-card': ElCardStub}}})
+    try {
+      const rows = wrapper.findAll('.renderer-list-item-shell')
+      await rows[0]!.trigger('click')
+      await rows[1]!.trigger('click')
+      await flushPromises()
+      expect(view.currentRow?.['id']).toBe(2)
+      release()
+      await flushPromises()
+      expect(onItemClick).toHaveBeenCalledTimes(2)
+      expect(view.currentRow?.['id']).toBe(2)
+    } finally {release(); wrapper.vm.$.appContext.app.unmount(); ds.destroy()}
   })
 
   it('highlights only the DataView current row when highlightCurrent is enabled', async () => {

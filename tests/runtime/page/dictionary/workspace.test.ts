@@ -1470,3 +1470,26 @@ it('不能用等量删除回执确认字典改名', async () => {
     dataSet.destroy()
   }
 })
+
+it.each(['revoked', 'rebound', 'changed', 'missing', 'allowed'] as const)(
+  '只暂存删除时按原条目和本人最新许可复查 %s', async mode => {
+    const {workspace, http, dataSet} = fixture()
+    try {
+      await workspace.load()
+      await workspace.removeEntry('E1')
+      if (mode === 'revoked') http.denyDeleteIds = ['E1']
+      if (mode === 'rebound') http.records['_Base_DictType']![0]!['AppId'] = 'OTHER'
+      if (mode === 'changed') http.records['_Base_DictData']![0]!['val'] = 'OTHER'
+      if (mode === 'missing') http.records['_Base_DictData'] = []
+      if (mode === 'allowed') {
+        await workspace.saveData()
+        expect(http.saves).toHaveLength(1)
+        expect(http.records['_Base_DictData']).toHaveLength(0)
+      } else {
+        await expect(workspace.saveData()).rejects.toThrow(/不允许|变化/)
+        expect(http.saves).toHaveLength(0)
+        expect(workspace.entries.dirtyTracking.pendingDeleteIds.has('E1')).toBe(true)
+      }
+    } finally {dataSet.destroy()}
+  },
+)

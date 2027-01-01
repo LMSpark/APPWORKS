@@ -86,6 +86,15 @@
 - 03-04-04-01 明确结构化数据合同已验，接收方为页面输入与视图绑定、应用模型与调用、数据空间和平台服务适配负责人；项目模型以具名节点声明接收蓝图输入，运行时按声明、实参和完整视图键定位错误，未声明、固定值覆盖、必填缺失、非法默认值和类型冲突均在装配前拒绝，[声明与运行时](../packages/spark-project-model/src/page/node-inputs.ts#L27-L112) [接收入口](../packages/spark-project-model/src/page/runtime-page.ts#L49-L178) [包内反例](../packages/spark-project-model/src/tests/page-runtime.test.ts#L595-L623)。本地工程已验；正式服务绑定版本、服务端拒绝回执、企业启用和真实接收未验，恢复首项为取得正式逐模型材料后按原入口独立重查并回读。
 - 03-04-04-03 验证实际使用已验，接收方同上；[末个必需视图](../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L698)派发期间将 limit 从 0 改为 9 时，原实现曾短暂就绪。修正后同步观察不再出现就绪，原实例释放，错误定位到 nodeInputs，内存候选 100 项通过。页面池和原生页面入口实际把同一声明交给运行时，四个直接消费者测试共346项通过，合法 false、0、null和空字符串原样交付，类型冲突在输入校验停止且场景装配和请求均为零，[页面池与页面入口](../packages/spark-app/src/router/page-runtime-pool.ts#L455-L460) [原生消费](../src/views/features/shared/runtime/use-feature-page-runtime.ts#L191-L205) [双入口反例](../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L432-L455) [原生生命周期反例](../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L459-L747)。本地工程已验；正式发布、个人授权、企业采用和服务回读属于后续责任方，恢复首项为取得正式接收证据后独立重开。
 
+<a id="appworks-dictionary-20270102-511"></a>
+#### 2027-01-02 · 字典维护和移除定向复核
+
+工程状态：外部。
+- 03-06-02-01 字典维护人交使用应用表单负责人。维护页与工作区夹具通过原编码提交、编码重复拒绝与修正、定义换绑拒绝和未知回执只查原次；实服版本、停用、有效期与并发唯一性及新选和历史显示回读待服务方与使用应用补齐。[证据](../tests/runtime/page/dictionary/dictionary-workflow.test.ts#L747-L778)
+- 03-06-02-02 字典维护人交目录和消费页负责人。夹具通过单条暂存仅写条目模型、整组依赖缺口时拒绝。按名称删除路由的登记待服务方补按原定义键的全部目标、引用、并发裁决及逐项回执，再由目录和消费页独立重开；无实服移除结果。[证据](../tests/runtime/page/dictionary/dictionary-workflow.test.ts#L717-L743)
+
+主仓基线 `ba15539eea8ef6d0597c3dfbc570b5259c24d41a`。Node 24.18.0，宿主定向 5 文件、189 项通过，退出 0。[工作簿映射](../tests/runtime/page/semi-structured/excel-import/excel-import-formal-editor.reference-selector.test.ts)及[导航字典选项](../tests/app/dev/blueprint/navigation-dictionary-options.test.ts)合计 2 文件、16 项通过，退出 0，覆盖定义换键时拒绝旧引用和重读新选项。以上为改前基准。初次回执状态未同步。改前[纯删除反例](../tests/runtime/page/dictionary/workspace.test.ts#L1474)四项失败、允许对照通过。补入[保存前独立复查](../packages/spark-reference-data/src/dictionary/workspace.ts#L361)，撤权、换应用、改码和缺行均零写且保留暂存，合法删除只写一次。改后工作区与维护页 159 项通过，ESLint 通过。参考 Java 0133023d 中整组删除仅回定义行数，未派发实服删除，不能证明依赖及条目全部移除。
+
 <a id="appworks-field-input-20270101-341"></a>
 
 #### 2027-01-01 · 字段能力消费与输入校验反馈定向复核
@@ -249,7 +258,7 @@
 | 03-05-05-03-09 | 03-05-05-03-09 | 20 | [最终完整性复核](plan-tree/03-05-05-03-bid-acceptance.md#03-05-05-03-09)　交付负责人接收同版结果、遗留责任及复验证据 | 03-05-05-03-08 | 8 | 待办 |
 | 03-06-01-01 | 03-06-01-01 03-06-01-02 03-06-01-03 | 04 05 | [资源发现与预览](plan-tree/03-06-01-resource-sources.md#03-06-01-01)　设计人取得正式来源候选<br>[设计、复制和同步](plan-tree/03-06-01-resource-sources.md#03-06-01-02)　目标管理员核保存后的字段和关系<br>[登记与关系设计](plan-tree/03-06-01-resource-sources.md#03-06-01-03)　空间设计者按正式引用取视图 | - | 3 | 已验 |
 | 03-06-01-04 | 03-06-01-04 | 11 | [JSON 定义和业务值](plan-tree/03-06-01-resource-sources.md#03-06-01-04)　业务页收到合法结构和值 | - | 3 | 外部 |
-| 03-06-02-01 | 03-06-02-01 03-06-02-02 | 06 | [定义及条目维护](plan-tree/03-06-02-dictionary.md#03-06-02-01)　表单保存业务值并显示正式名称<br>[整体移除与依赖检查](plan-tree/03-06-02-dictionary.md#03-06-02-02)　目录和消费页各自确认移除范围 | - | 5 | 待办 |
+| 03-06-02-01 | 03-06-02-01 03-06-02-02 | 06 | [定义及条目维护](plan-tree/03-06-02-dictionary.md#03-06-02-01)　表单保存业务值并显示正式名称<br>[整体移除与依赖检查](plan-tree/03-06-02-dictionary.md#03-06-02-02)　目录和消费页各自确认移除范围 | - | 5 | 外部 |
 | 03-06-03-01 | 03-06-03-01 | 07 | [维度与层级设计](plan-tree/03-06-03-dimension.md#03-06-03-01)　配置管理人得到可审查版本。维度服务方补归属、版本/有效期、并发、启用与生产投影；恢复按原定义、事件与引用逐项重查。 | - | 8 | 外部 |
 | 03-06-03-02 | 03-06-03-02 | 07 | [启用和实际消费](plan-tree/03-06-03-dimension.md#03-06-03-02)　新页面按适用层级筛选。维度服务方补归属、版本/有效期、并发、启用与生产投影；恢复按原定义、事件与引用逐项重查。 | - | 8 | 外部 |
 | 03-06-04-01 | 03-06-04-01 03-06-04-02 | 08 | [定义与正式领号](plan-tree/03-06-04-identifiers.md#03-06-04-01)　登记对象取得真实分配结果<br>[删除及历史依赖](plan-tree/03-06-04-identifiers.md#03-06-04-02)　目录接收人核历史保留和可用范围 | - | 5 | 待办 |

@@ -358,7 +358,7 @@ export class DictionaryWorkspace {
       if (!fields || fields.includes('val')) changedCodes.add(id)
     }
     if (changedCodes.size) this.entryCodes(row['dictionaryType'], changedCodes)
-    if (changedCodes.size || changingType) {
+    if (changedCodes.size || changingType || target.dirtyTracking.pendingDeleteIds.size) {
       const matches = original ?? this.#input.dataSet.captureSaveTarget(saveScope())
       const guard = () => {
         this.assertEntryQuery()
@@ -401,7 +401,7 @@ export class DictionaryWorkspace {
     }
   }
 
-  /** 查重以派发前已提交的同类型条目为准。最终并发唯一性仍由服务端决定。 */
+  /** 派发前独立核对同类型编码和暂存删除的原行、删除许可。最终并发裁决归服务端。 */
   private async reviewCodes(input: CodeReview, guard: () => void): Promise<void> {
     const {dictionaryId} = this.#input
     const {changedCodes,changingType,definition} = input

@@ -140,7 +140,10 @@ export class ViewConfigDelegate {
     }
     if (vc.sortExpression !== undefined) view.sortExpression = vc.sortExpression
     if (vc.autoCurrentFirst !== undefined) view.autoCurrentFirst = vc.autoCurrentFirst
-    if (vc.autoSelectFirst !== undefined) view.autoSelectFirst = vc.autoSelectFirst
+    if (vc.autoSelectFirst !== undefined) {
+      view.autoSelectFirst = vc.autoSelectFirst
+      view.autoSelectFirstConfigured = true
+    }
     if (vc.treeConfig !== undefined) {
       this.host.replaceTreeConfig(vc.treeConfig)
     }

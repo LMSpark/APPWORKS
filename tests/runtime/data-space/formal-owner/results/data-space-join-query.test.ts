@@ -51,6 +51,30 @@ function setup(override: Record<string, unknown> = {}, fieldOverride: Record<str
 }
 
 describe('public DataView explicit Join query', () => {
+  it.each(['implicit','enabled','disabled'])('重载配置后仅明确声明的自动选择驱动联查 %s', async mode => {
+    const {ds, view, http} = setup()
+    const table = ds.addTable('Search', [{name:'id', type:'string', isPrimaryKey:true}])
+    table.resourceType = 'static-data'
+    const source = table.getOrCreateView('default')
+    if (mode !== 'implicit') source.configure({autoSelectFirst: mode === 'enabled'})
+    const parent = table.getOrCreateView('restored')
+    parent.configure(source.toJson())
+    parent.replaceRows([{id:'first'}, {id:'second'}])
+    parent.initAutoSelection()
+    expect(parent.selectedRows.map(row => row['id'])).toEqual(mode === 'disabled' ? [] : ['first'])
+    expect(parent.selectionExplicit).toBe(false)
+    view.queryConfig = {...view.queryConfig, autoQuery:false}
+    ds.addCascade({parentTable:'Search', parentViewId:'restored', childTable:'RootConfig', childViewId:'default',
+      filterBindings:[{targetField:'orderId'}]})
+    await view.refresh()
+    expect(http.calls).toHaveLength(mode === 'enabled' ? 1 : 0)
+    if (mode === 'enabled') return
+    parent.setSelectedRows([parent.rows[0]!])
+    await view.refresh()
+    expect(http.calls).toHaveLength(1)
+    expect(JSON.stringify(http.calls[0]?.data)).toContain('first')
+  })
+
   it('resolves formal model names rather than internal table keys and binds flat result columns', async () => {
     const {ds, view, http} = setup()
     const before = JSON.stringify(ds.toJson())

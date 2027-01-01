@@ -548,7 +548,12 @@ describe('declared view operations', () => {
     try {
       const apis = dataSet.getView('Apis')!, params = dataSet.getView('Params')!
       await apis.loadFromServer(); await params.loadFromServer()
+      expect(apis.selectionExplicit).toBe(false)
       apis.setCurrentRowById('A1'); apis.setSelectedRows([apis.rows.find(row => row['id'] === 'A1')!])
+      expect(params.rows).toEqual([])
+      await expect(params.addRow({})).rejects.toThrow('DATA_VIEW_NEW_ROW_OWNER')
+      await params.refresh()
+      expect(params.rows.map(row => row['id'])).toEqual(['X'])
       expect((await params.addRow({}))).toMatchObject({ pid: 'A1' })
       params.discardPendingChanges()
       const draft = await apis.addRow({})

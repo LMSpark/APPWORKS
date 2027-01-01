@@ -750,6 +750,8 @@ sortExpression?: SortExpression
   autoCurrentFirst = true
   /** 请求成功后是否自动 selectedRows = [rows[0]]（默认 true） */
   autoSelectFirst = true
+  /** 是否由正式视图配置明确声明自动首选；未声明的类默认值不能成为业务级联输入。 */
+  autoSelectFirstConfigured = false
   /** 树结构字段配置 */
   treeConfig?: TreeConfig
 
@@ -2854,7 +2856,8 @@ toJson(): ViewMetadata {
     if (this.sortExpression !== undefined) result.sortExpression = this.sortExpression
     // 布尔必须显式写出：省略 false 会在重新加载后回到默认 true
     result.autoCurrentFirst = this.autoCurrentFirst
-    result.autoSelectFirst = this.autoSelectFirst
+    // 省略的默认首选只用于定位，序列化不能把它升级为显式级联输入。
+    if (this.autoSelectFirstConfigured || !this.autoSelectFirst) result.autoSelectFirst = this.autoSelectFirst
     if (this.treeConfig !== undefined) result.treeConfig = this.treeConfig
     if (this.autoLoad !== false) result.autoLoad = this.autoLoad
     if (this.onRequestComplete) result.onRequestComplete = this.onRequestComplete

@@ -123,6 +123,38 @@ describe('query cascade native values', () => {
     } finally { ds.destroy() }
   })
 
+  it('does not dispatch a selection cascade from an automatic first row', async () => {
+    const ds = await values()
+    const child = ds.getView('Child', 'default')!
+    const source = ds.getView('Parent', 'default')!
+    const list = vi.spyOn(child.crud, 'list').mockResolvedValue({success: true, data: []})
+    try {
+      ds.addCascade(selectionCascade)
+      expect(source.selectedRows.map(row => row['id'])).toEqual([1])
+      expect(source.selectionExplicit).toBe(false)
+      await child.requestData()
+      expect(list).not.toHaveBeenCalled()
+      expect(child.rows).toEqual([])
+      source.setSelectedRows([source.rows[1]!])
+      await vi.waitFor(() => expect(list).toHaveBeenCalledOnce())
+      expect(list.mock.calls[0]?.[0]?.filter).toEqual({field: 'id', operator: 'in', value: [2]})
+    } finally {list.mockRestore(); ds.destroy()}
+  })
+
+  it('allows an explicitly declared automatic first row to feed a selection cascade', async () => {
+    const ds = await values()
+    const child = ds.getView('Child', 'default')!
+    const source = ds.getView('Parent', 'default')!
+    const list = vi.spyOn(child.crud, 'list').mockResolvedValue({success: true, data: []})
+    try {
+      source.configure({autoSelectFirst: true})
+      ds.addCascade(selectionCascade)
+      await child.requestData()
+      expect(list).toHaveBeenCalledOnce()
+      expect(list.mock.calls[0]?.[0]?.filter).toEqual({field: 'id', operator: 'in', value: [1]})
+    } finally {list.mockRestore(); ds.destroy()}
+  })
+
   it('rejects unreadable input and obsolete row dependency configurations', async () => {
     const ds = await values('region')
     try {

@@ -42,6 +42,10 @@ export class DataViewCascadeValueBinding {
       if (view.requestState === RequestState.Loading || view.requestState === RequestState.Preparing
         || (view.requestState === RequestState.Idle && view.rows.length === 0)) return undefined
       if (view.requestState === RequestState.Failed) throw new Error('CASCADE_VALUE_PARENT: 输入查询失败')
+      if (source.field === undefined && !view.selectionExplicit && !view.autoSelectFirstConfigured) {
+        values.push([])
+        continue
+      }
       const value = this.read(dataSet, source)
       if (value === undefined) return undefined
       values.push(value)
